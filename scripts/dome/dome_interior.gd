@@ -763,9 +763,9 @@ func _show_reading(sensor: DriftingSensor, ideal: Variant, unit: String, title: 
 	band_label.add_theme_color_override("font_color", DriftingSensor.band_color(band))
 
 
-func _on_skill_leveled(player_id: String, skill_id: String, _level: int) -> void:
+func _on_skill_leveled(player_id: String, skill_id: String, level: int) -> void:
 	if not _holding_audit and (player_id == "" or player_id == GameState.local_player_id):
-		_toast("SKILL UP: %s. %s shows skills." % [GameState.skill_text(skill_id), Controls.prompt(&"open_skills")])
+		_toast(GameState.skill_up_text(skill_id, level))
 
 
 func _on_terrarium_clicked() -> void:

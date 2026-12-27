@@ -1,0 +1,105 @@
+class_name OldShapes
+extends RefCounted
+
+# [PLACEHOLDER] Layer thresholds, spacing, odds, timing and XP.
+const BED := Vector2(83.5, 12)
+const MASTER := [10, 18, 30]
+const VERBS := ["Brush off the dust", "Puff the drift", "Soften the crust", "Something curled up here"]
+const NOTES := {
+	"Curly Stone": "Goes round four times. Then stops to think.",
+	"Ribbed Fan": "Like a shell. The Lab says like.",
+	"Button Star": "Five arms. None of them wave.",
+	"Long Wiggle": "A worm, or a very small river.",
+	"Leaf Print": "No tree has come forward.",
+	"Tiny Steps": "Somebody walked here. In a circle.",
+	"Bubble Row": "Old mud, still holding its breath.",
+	"Folded Fern": "Could be frost. Frost disagrees.",
+	"Big Swirl": "Bigger than a plate. We checked.",
+	"Curled Sleeper": "Looks comfortable. Leave the light off.",
+	"Round Friend": "It seems to be smiling. Stones do that.",
+	"Lost Boot Heel": "Not old at all. Size nine."}
+static var _key: Array = []
+static var _sites: Array[Vector2] = []
+static var side: int
+
+static func sites(world: int, day: int) -> Array[Vector2]:
+	if _key == [world, day]:
+		return _sites
+	_key = [world, day]
+	var ground := FarmBorders.open_ground(world)
+	var kept: Array = [Forage._ground, Forage._morning, Forage._sites, Forage._pearls]
+	Forage._sites = Forage._sites.duplicate()
+	var layout := Forage.layout(world, day)
+	var finds: Array[Dictionary] = layout.finds + Forage.layout(world, day, true).finds
+	Forage._ground = kept[0]
+	Forage._morning = kept[1]
+	Forage._sites = kept[2]
+	Forage._pearls = kept[3]
+	var roll := ZoneDepth.stream(world, "sand", 0, day)
+	var cells := Forage.WIDTH * Forage.BAND
+	_sites = []
+	for turn: int in 4:
+		side = (ZoneDepth.draw(roll, 0, 4) + turn) % 4
+		_sites.clear()
+		for i: int in cells:
+			var at := Forage._candidate((roll + i * 1931) % cells, side, true)
+			if _sites.any(func(p: Vector2) -> bool: return p.distance_to(at) < 12 or p.distance_to(at) > 45):
+				continue
+			if at.distance_to(BED) < 5 or BiomeData.on_road(at) or Terrain.water_depth_m(at, true) > 0:
+				continue
+			if ground.is_free(at, 0.8, {Terrain.cell_at(at): true}) and Forage._free(at, ground, finds, layout.homes):
+				_sites.append(at)
+				if _sites.size() == 3:
+					_sites.make_read_only()
+					return _sites
+	_sites.clear()
+	return _sites
+
+static func layer(world: int, day: int, slot: int, level: int, ordinary: bool = false) -> int:
+	var roll := ZoneDepth.stream(world, "brush", 0, day)
+	var rank := (slot + ZoneDepth.draw(roll, 0, 3)) % 3
+	if not ordinary and rank == 2 and ZoneDepth.draw(roll, 1, 3) == 0:
+		return 3
+	return maxi(0, int(level >= 5) + int(level >= 12) - rank)
+
+static func choose(world: int, day: int, slot: int, band: int, found: Array, done: Array) -> String:
+	var ids := NOTES.keys().slice([0, 4, 7, 9][band], [4, 7, 9, 12][band])
+	var start := ZoneDepth.stream(world, "shape", band, 0 if band == 3 else day)
+	for i: int in ids.size():
+		var item: String = ids[(start + i + (0 if band == 3 else slot)) % ids.size()]
+		if item not in found:
+			return item
+	# Read backwards once full, skipping the newest entries that may have just been added.
+	var old := found.filter(func(item: String) -> bool: return item in ids)
+	return old[(start + day) % 3] if band == 3 else old[-1 - mini(done.size(), old.size() - 1)]
+
+## The day's record. One dated later than the clock keeps its finds and loses only its day,
+## or nobody could brush until that day came.
+static func today(book: Dictionary, day: int) -> Dictionary:
+	return book if book.is_empty() or book.day == day else {"day": day, "done": {}, "found": book.found}
+
+static func valid(book: Variant, players: Array) -> bool:
+	if not book is Dictionary or book.is_empty():
+		return book is Dictionary
+	if book.size() != 3 or not book.get("day") is int or book.day < 0 or book.day > SurveyNails.LIMIT \
+			or not book.get("found") is Array or book.found.size() > 12 or not book.get("done") is Dictionary or book.done.size() > GameState.MAX_KNOWN_GUESTS + 1:
+		return false
+	for item: Variant in book.found:
+		if not item is String or item not in NOTES or book.found.count(item) != 1:
+			return false
+	for who: Variant in book.done:
+		var slots: Variant = book.done[who]
+		if not who is String or who not in players or not slots is Array or slots.size() > 3:
+			return false
+		for slot: Variant in slots:
+			if not slot is int or slot not in [0, 1, 2] or slots.count(slot) != 1:
+				return false
+	return true
+
+static func near(farm: Node, who: String, at: Vector2) -> bool:
+	var walkers: Node = farm._walkers()
+	return farm.place_of(who) == ZonePresence.FARM and walkers.is_out_on_farm(who) and not walkers.is_in_area(who) \
+		and not walkers.is_riding(who) and who not in farm._beds().in_bed and ClaimCase.foot_of(farm, who).distance_to(at) <= Forage.REACH_M
+
+static func open(farm: Node, at: Vector2) -> bool:
+	return Terrain.cell_at(at) not in farm.dug and not farm.forage_covered(at)

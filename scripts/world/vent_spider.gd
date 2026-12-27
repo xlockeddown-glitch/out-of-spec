@@ -38,11 +38,12 @@ const WORDS: Dictionary = {
 }
 
 ## So she reads from the farm camera, on the rim toward it, turned to the grate.
-const SIZE: float = 4.0
+const SIZE: float = 4.65
 const RIM := Vector3(0.75, 0.12, 1.0)
 const FACING: float = 0.5
-const SUNK_M: float = 0.7
-const MOVE_MPS: float = 1.4
+## Clear the whole back and its fur, still taking half a second.
+const SUNK_M: float = 0.96
+const MOVE_MPS: float = SUNK_M / 0.5
 
 ## The last answer of vent_on(), which otherwise draws a whole floor.
 static var _known_key: String = ""
@@ -89,7 +90,7 @@ static func reaches(vent: Dictionary, at: Vector3) -> bool:
 # --- What is seen ----------------------------------------------------------------
 
 func _ready() -> void:
-	var look: Node3D = RareSpiderLook.build(SPECIES)
+	var look := PlushSpider.make(SPECIES)
 	look.scale *= SIZE
 	look.rotation.y = FACING
 	add_child(look)

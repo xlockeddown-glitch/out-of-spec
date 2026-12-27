@@ -1,6 +1,8 @@
 class_name FarmToolbar
 extends Control
 ## One local instrument strip. It never takes focus away from the world.
+signal battery_flat
+
 const Tool = FarmTools.Tool
 const HEIGHT: float = 128.0
 const WIDTH: float = 104.0
@@ -23,6 +25,7 @@ var _held: Dictionary[int, bool] = {}
 var _picked: Tool = Tool.HANDS
 var _crop: String
 var _count: int
+var _charge: int = -1
 var _line: String
 var _off: Dictionary[Tool, String] = {}
 var _new: Array[Tool] = []
@@ -37,6 +40,7 @@ func _ready() -> void:
 	name = "FarmToolbar"
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = MOUSE_FILTER_PASS
+	mouse_force_pass_scroll_events = false
 	mouse_default_cursor_shape = CURSOR_POINTING_HAND
 	GameState.farm_loaded.connect(_reset)
 	_seed_stick()
@@ -49,6 +53,7 @@ func _reset() -> void:
 	_picked = Tool.HANDS
 	_crop = ""
 	_count = 0
+	_charge = -1
 	_line = ""
 	_off = {}
 	_area = Rect2()
@@ -91,13 +96,17 @@ func sync(driving: bool) -> void:
 func present(area: Rect2, line: String, off: Dictionary[Tool, String]) -> void:
 	var crop: String = tools.crop
 	var count: int = FarmTools.seed_count(crop)
-	if tools.slots != _slots or tools.picked() != _picked or crop != _crop or count != _count or _line != line or _off != off:
+	var charge: int = GameState.ride_percent(GameState.local_player_id) if Tool.ELECTRIC in tools.slots else -1
+	if charge == 0 and _charge > 0 and CoopWalkers.rolling.get(GameState.local_player_id) == FirstWheels.ELECTRIC:
+		battery_flat.emit()
+	if charge != _charge or tools.slots != _slots or tools.picked() != _picked or crop != _crop or count != _count or _line != line or _off != off:
 		if tools.slots.size() != _slots.size():
 			_area = Rect2()
 		_slots = tools.slots
 		_picked = tools.picked()
 		_crop = crop
 		_count = count
+		_charge = charge
 		_line = line
 		_off = off
 		queue_redraw()
@@ -187,12 +196,17 @@ func _picture(tool: Tool) -> void:
 		return
 	draw_style_box(_glass, box)
 	match tool:
-		Tool.BOARD, Tool.SCOOTER:
+		Tool.BOARD, Tool.SCOOTER, Tool.ELECTRIC:
 			var y: float = 25 if tool == Tool.BOARD else 35
 			draw_polyline(PackedVector2Array([Vector2(32, y - 4), Vector2(37, y), Vector2(63, y), Vector2(68, y - 4)]), ScopeTheme.TERRA, 5, true)
 			for x: int in [38, 62]:
 				draw_circle(Vector2(x, y + 6), 4, ScopeTheme.ENAMEL_TOP)
-			if tool == Tool.SCOOTER:
+			if tool == Tool.ELECTRIC:
+				draw_rect(Rect2(33, 19, 19, 11), ScopeTheme.ENAMEL_TOP, false, 2)
+				draw_rect(Rect2(52, 22, 3, 5), ScopeTheme.ENAMEL_TOP)
+				if _charge > 0:
+					draw_rect(Rect2(35, 21, 15 * _charge / 100.0, 7), ScopeTheme.AMBER if _charge <= 20 else ScopeTheme.TEAL)
+			if tool != Tool.BOARD:
 				draw_line(Vector2(63, y), Vector2(58, 14), ScopeTheme.ENAMEL_TOP, 4, true)
 				draw_line(Vector2(51, 14), Vector2(65, 14), ScopeTheme.GOLD, 4)
 		Tool.HANDS:
@@ -240,7 +254,7 @@ func switch(event: InputEvent, area: Rect2, in_bay: bool) -> bool:
 	var key := event as InputEventKey
 	if key != null and not in_bay and not key.is_command_or_control_pressed() and not key.alt_pressed:
 		var code: int = key.physical_keycode if key.physical_keycode != 0 else key.keycode
-		if code >= KEY_1 and code <= KEY_8 and not KeyBindings.is_changed(KeyBindings.Kind.KEY, ActionsMenuUI.BUY_ACTIONS[code - KEY_1]):
+		if code >= KEY_1 and code <= KEY_9 and not KeyBindings.is_changed(KeyBindings.Kind.KEY, ActionsMenuUI.BUY_ACTIONS[code - KEY_1]):
 			return tools.pick(code - KEY_0)
 	var click := event as InputEventMouseButton
 	if click != null and area.has_point(click.position):

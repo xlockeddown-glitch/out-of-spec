@@ -19,6 +19,10 @@ import build_models as bm
 import build_new_sheets
 import build_rig
 import build_river_pump
+import cute803_silk_skein
+import cute804_beds
+import cute804_tanks
+import cute_structures
 import cute_dome_bench
 import cute_riverworks
 import cute_marmalade as shop
@@ -360,12 +364,16 @@ def test_riverworks_rebuild_matches_shipped_files(tmp_path: Path) -> None:
         assert _same_model((tmp_path / file).read_bytes(), (CUTE_DIR / file).read_bytes()), file
 
 
-@pytest.mark.parametrize("build", cute_dome_bench.MODELS)
+@pytest.mark.parametrize("build", cute_dome_bench.MODELS + cute803_silk_skein.MODELS)
 def test_bench_closed_and_repeatable(build, tmp_path: Path) -> None:
     model = build()
     path = tmp_path / (model.name + ".glb")
     model.write_glb(path)
     assert _same_model(path.read_bytes(), (CUTE_DIR / path.name).read_bytes())
+    _check_closed(model, closed_chunks=True)
+
+
+def _check_closed(model: MeshModel, *, closed_chunks: bool) -> None:
     for paints in model.parts.values():
         # Weld seam twins, including a change of color across one continuous surface.
         triangles = []
@@ -374,7 +382,8 @@ def test_bench_closed_and_repeatable(build, tmp_path: Path) -> None:
                 a, b, c = points[faces].transpose(1, 0, 2)
                 cross = np.cross(b-a, c-a)
                 assert (np.sum(cross*normals[faces].sum(1), axis=1) > 0).all()
-                assert np.sum(cross*a) > 0
+                if closed_chunks:
+                    assert np.sum(cross*a) > 0
                 triangles.append(points[faces])
         verts = np.concatenate(triangles)
         ids = np.unique(verts.reshape(-1, 3).round(6), axis=0, return_inverse=True)[1].reshape(-1, 3)
@@ -382,6 +391,28 @@ def test_bench_closed_and_repeatable(build, tmp_path: Path) -> None:
         assert sorted(map(tuple, edges)) == sorted(map(tuple, edges[:, ::-1]))
         a, b, c = verts.transpose(1, 0, 2)
         assert np.sum(np.cross(b-a, c-a)*a) > 0  # Positive enclosed volume.
+
+
+@pytest.mark.parametrize("crib", [False, True])
+@pytest.mark.parametrize("damp", [False, True])
+def test_bed_rebuild(crib: bool, damp: bool, tmp_path: Path) -> None:
+    model = cute804_beds.bed(crib, damp)
+    path = tmp_path / (model.name + ".glb")
+    model.write_glb(path)
+    assert _same_model(path.read_bytes(), (CUTE_DIR / path.name).read_bytes())
+    # A bed's colors meet across one continuous surface.
+    _check_closed(model, closed_chunks=False)
+
+
+def test_tank_rebuild(tmp_path: Path) -> None:
+    model, _ = cute_structures.build_structure("terrarium")
+    path = tmp_path / "terrarium.glb"
+    cute_structures.write_structure(model, path, .12)
+    assert _same_model(path.read_bytes(), (CUTE_DIR / path.name).read_bytes())
+    drawing = MeshModel("terrarium")
+    cute804_tanks.furniture(drawing, bm.AMBER)
+    # The end cuts and shell meet along a change of paint.
+    _check_closed(drawing, closed_chunks=False)
 
 
 def test_same_model_forgives_dust_only() -> None:
@@ -419,8 +450,8 @@ def test_contracts_file_layout_and_completeness():
     raw_text = CONTRACTS_PATH.read_text(encoding="utf-8")
     loaded = json.loads(raw_text)
     keys = list(loaded.keys())
-    assert len(keys) == 211
-    assert {"skateboard", "kick_scooter"} <= set(keys)
+    assert len(keys) == 218
+    assert {"skateboard", "kick_scooter", "electric_scooter", "golf_cart"} <= set(keys)
     assert keys == sorted(keys)
     assert set(ALLOWED_ROOT_DIFFS) <= set(keys)
     assert set(ALLOWED_PART_DIFFS) <= set(keys)
@@ -720,6 +751,12 @@ def test_check_classic_works_for_cute_generators():
 
     check_classic(cute425_coffee_cup.coffee_cup())
     check_classic(cute395_river_pump_wheel.river_pump_wheel())
+
+
+def test_skein_rejects_unknown_names() -> None:
+    with pytest.raises(SystemExit) as stop:
+        cute803_silk_skein.main(["missing"])
+    assert stop.value.code != 0
 
 
 def test_marmalade_rejects_unknown_names() -> None:

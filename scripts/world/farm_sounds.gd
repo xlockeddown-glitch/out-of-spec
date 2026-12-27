@@ -12,6 +12,7 @@ extends SceneSounds
 ## The stream, its loudness in dB, the shortest time between two in seconds, and whether
 ## repeats change pitch a little.
 const SOUNDS: Dictionary[StringName, Array] = {
+	&"boop": [preload("res://assets/sounds/farm_boop.wav"), -18.0, 0.15, false],
 	&"start": [preload("res://assets/sounds/farm_start.wav"), -22.0, 0.6, false],
 	&"stop": [preload("res://assets/sounds/farm_stop.wav"), -22.0, 0.6, false],
 	&"drill": [preload("res://assets/sounds/farm_drill.wav"), -7.0, 0.25, true],
@@ -66,8 +67,12 @@ var rover: RoverController
 var below: bool = false
 var _ground := GroundSounds.new()
 var _roll := AudioStreamPlayer.new()
+const WHEEL_PITCH := {FirstWheels.BOARD: 1.4, FirstWheels.SCOOTER: 1.55, FirstWheels.ELECTRIC: 1.15}
 var _wheels: AudioStreamPlayer
+var _hum: AudioStreamPlayer
+var _seated: Array = []
 var _wheel_share: float
+var _hum_share: float
 var _wheel_fade: float
 var _wheel_sample_s: float
 var _wheel_candidate: StringName
@@ -109,11 +114,13 @@ static func build(for_rover: RoverController, in_a_zone: bool = false) -> FarmSo
 func _ready() -> void:
 	if not below:
 		_wheels = AudioStreamPlayer.new()
+		_hum = AudioStreamPlayer.new()
 	super()
 	CoopSession.lost.connect(_hush)
 	_add_loop(_roll, "Tyres", GroundSounds.ROLLS[&"dust"])
 	if not below:
 		_add_loop(_wheels, "Wheels", GroundSounds.ROLLS[&"dust"])
+		_add_loop(_hum, "ScooterHum", MOTORS[&"twin_cell_battery_pack"])
 	_add_loop(_motor, "Motor", MOTOR)
 	_add_loop(_river, "River", RIVER)
 	if not below:
@@ -133,12 +140,15 @@ func _on_phone_message(text: String) -> void:
 
 
 func _hush() -> void:
+	_seated.clear()
 	super()
 	_motor.stop()
 	_roll.stop()
 	if not below:
 		_wheels.stop()
+		_hum.stop()
 		_wheel_share = 0.0
+		_hum_share = 0.0
 		_wheel_fade = 0.0
 		_wheel_sample_s = 0.0
 		_wheel_candidate = &""
@@ -179,7 +189,7 @@ func _step_loops(delta: float) -> void:
 	_step_motor(delta)
 	var camera := get_viewport().get_camera_3d() as IsoCamera
 	var walker := camera.target as Walker if camera != null else null
-	var walking: bool = walker != null and not CoopWalkers.is_riding(GameState.local_player_id) and not CoopWalkers.rolling.has(GameState.local_player_id)
+	var walking: bool = walker != null and not CoopWalkers.is_riding(GameState.local_player_id) and not CoopWalkers.rolling.has(GameState.local_player_id) and not CoopWalkers.driving.has(GameState.local_player_id)
 	if _ground.landed(walker.model if walking else null, walking and (walker is TunnelWalker or walker.is_on_floor())):
 		_boot(_ground.take(_under(walker.global_position)))
 	if below:
@@ -191,12 +201,22 @@ func _step_loops(delta: float) -> void:
 
 
 ## Follow the loudest moving board or scooter, fading through silence at a surface change.
+## The hum follows the loudest one with a charged battery.
 func _step_wheels(ear: Vector3, delta: float) -> void:
-	if CoopWalkers.rolling.is_empty() and _wheel_share == 0.0:
+	var seated: Array = CoopWalkers.driving.keys()
+	for who: String in CoopWalkers.riding:
+		if CoopWalkers.riding_rover(who).begins_with("cart_"):
+			seated.append(who)
+	for who: String in seated:
+		if not who in _seated:
+			ask(&"boop")
+	_seated = seated
+	if CoopWalkers.rolling.is_empty() and seated.is_empty() and _wheel_share == 0.0 and _hum_share == 0.0:
 		return
 	var best: String = ""
 	var loudest: float = 0.0
-	for who: String in CoopWalkers.rolling:
+	var powered: float = 0.0
+	for who: String in CoopWalkers.rolling.keys() + CoopWalkers.driving.keys():
 		if not CoopWalkers.out.has(who):
 			continue
 		var pose: Array = CoopWalkers.out[who]
@@ -205,10 +225,16 @@ func _step_wheels(ear: Vector3, delta: float) -> void:
 		if share > loudest:
 			loudest = share
 			best = who
+		var cart: bool = CoopWalkers.driving.has(who)
+		if (cart or CoopWalkers.rolling.get(who) == FirstWheels.ELECTRIC and GameState.ride_charge(who) > 0.0) and share > powered:
+			powered = share
+			_hum.pitch_scale = 0.8 if cart else 1.0
+	_hum_share = move_toward(_hum_share, powered, FADE_PER_S * delta)
+	_set_loop(_hum, _hum_share, MOTOR_DB - 12.0)
 	_wheel_sample_s -= delta
 	if best != "":
 		var pose: Array = CoopWalkers.out[best]
-		_wheels.pitch_scale = (1.55 if CoopWalkers.rolling[best] == FirstWheels.SCOOTER else 1.4) + absf(pose[4]) * 0.035
+		_wheels.pitch_scale = WHEEL_PITCH.get(CoopWalkers.rolling.get(best), 0.9) + absf(pose[4]) * 0.035
 		if _wheel_sample_s <= 0.0:
 			_wheel_sample_s = 0.2
 			var surface: StringName = _under(CoopWalkers.spot(pose))
@@ -300,8 +326,8 @@ func _sample(best: RoverController) -> void:
 	_candidate = kind
 	var parts: Dictionary = best.look_parts()
 	# A part this build does not know, from a newer friend, gets the plain motor.
-	_next_motor = MOTORS.get(parts.get(Loadout.POWER), MOTOR)
-	_effort = CAB.get(parts.get(Loadout.CHASSIS), 1.0)
+	_next_motor = MOTORS.get(parts.get(Loadout.POWER, &""), MOTOR)
+	_effort = CAB.get(parts.get(Loadout.CHASSIS, &""), 1.0)
 	if (best == _rolling and pos.y > _last_y + 0.06) or GameState.marmalade_state.get("drum_at") == best.rover_id:
 		_effort *= 0.87
 	_last_y = pos.y

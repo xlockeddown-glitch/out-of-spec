@@ -108,8 +108,12 @@ func shows_meter() -> bool:
 	return is_tapping() or (_reading_s > 0.0 and not carries)
 
 
+const WHEEL_RADIUS_M := {FirstWheels.BOARD: 0.11, FirstWheels.SCOOTER: 0.14, FirstWheels.ELECTRIC: 0.17}
+
+
 func ride(model: WalkerModel, kind: String, delta: float) -> void:
 	var board: bool = kind == FirstWheels.BOARD
+	var powered: bool = kind == FirstWheels.ELECTRIC and GameState.ride_charge(model._carrier) > 0.0
 	var still: bool = GameSettings.reduced_effects()
 	var speed: float = absf(model.speed_mps)
 	var yaw: float = model.global_rotation.y
@@ -119,7 +123,7 @@ func ride(model: WalkerModel, kind: String, delta: float) -> void:
 	bump_s = maxf(0.0, bump_s - delta)
 	var hop: float = 0.0 if still else 0.06 * sin(PI * bump_s / 0.26)
 	model._ride_slot.position.y = hop
-	var spin: float = -speed * delta / (0.11 if board else 0.14)
+	var spin: float = -speed * delta / WHEEL_RADIUS_M[kind]
 	for wheel: Node3D in model._wheels:
 		wheel.rotation.x += spin
 	if model._stem != null:
@@ -127,7 +131,7 @@ func ride(model: WalkerModel, kind: String, delta: float) -> void:
 		model._wheels[0].rotation.y = _lean
 
 	_next_kick -= delta
-	if speed < MOVING_MPS or speed < _last_speed - 0.02:
+	if powered or speed < MOVING_MPS or speed < _last_speed - 0.02:
 		_kick = 0.0
 		_next_kick = 0.0
 	elif _next_kick <= 0.0:
@@ -138,14 +142,16 @@ func ride(model: WalkerModel, kind: String, delta: float) -> void:
 	var push: float = sin(PI * _kick / 0.48) * (0.35 if still else 1.0)
 	var lift: float = ((0.3 if board else 0.2) + hop) / model._figure.scale.y
 	model._figure.rotation.y = -1.32 if board else 0.0
-	model.pose_upper(lift - (0.065 if board else 0.0), Vector3(-0.1, 0.4 if board else 0.0, _lean), Vector3.ONE)
+	var crouch: float = 0.065 if board else (0.025 if powered else 0.0)
+	model.pose_upper(lift - crouch, Vector3(-0.1, 0.4 if board else 0.0, _lean), Vector3.ONE)
 	model.pose_head(Vector3(0.08, 0.8 if board else 0.0, 0.0))
 	for side: int in 2:
 		var leg: Node3D = model._legs[side]
 		var sign_x: float = -1.0 if side == 0 else 1.0
 		var kick: float = push if side == 1 else 0.0
 		# Pivot the push at the hip. The boot swings out past the deck before dipping.
-		leg.rotation = Vector3((0.16 if board else 0.0) - 0.68 * kick, 0.0, 0.48 * kick)
+		var bend: float = 0.16 if board else (0.10 if powered else 0.0)
+		leg.rotation = Vector3(bend - 0.68 * kick, 0.0, 0.48 * kick)
 		leg.position = Vector3(sign_x * (0.18 if board else 0.1), model._leg_y + lift, 0.0)
 		if not board:
 			leg.position.z = sign_x * 0.12
@@ -157,7 +163,7 @@ func ride(model: WalkerModel, kind: String, delta: float) -> void:
 		if board:
 			model.pose_arm(side, 0.13, 0.74, 0.12)
 		else:
-			model.pose_arm(side, 1.10, 0.0, 0.52)
+			model.pose_arm(side, 1.16 if powered else 1.10, 0.0, 0.52)
 
 
 func advance(model: WalkerModel, delta: float, drinking: bool = false) -> void:

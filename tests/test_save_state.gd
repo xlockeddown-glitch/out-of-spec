@@ -73,6 +73,8 @@ func test_every_variable_is_saved_or_named_as_not() -> String:
 		problems.append("An old farm starts without a walking trip or ore bill.")
 	if "rover_grades" not in gs.SAVED_LATER or gs.farm_to_dict().get("rover_grades") != {}:
 		problems.append("Every tractor starts ungraded, including those in older books.")
+	if "old_shapes" not in gs.SAVED_LATER or gs.farm_to_dict().get("old_shapes") != {}:
+		problems.append("Old farms need an empty sand bed.")
 	if "crockery" not in gs.SAVED_LATER or gs.farm_to_dict().get("crockery") != {}:
 		problems.append("Old farms need an empty crockery shelf.")
 	if not "animals_met" in gs.SAVED_LATER or gs.farm_to_dict().get("animals_met") != {}:
@@ -200,7 +202,7 @@ func test_bad_data_is_refused_whole() -> String:
 	var before: PackedByteArray = var_to_bytes(good)
 	var sensor_id: String = good["sensors"].keys()[0]
 	var bads: Array[Dictionary] = []
-	for change: Array in [["rides", {"player_1": {}}], ["_ride_m_left", {"player_1": -1.0}],
+	for change: Array in [["carts", {"player_1": {}}], ["rides", {"player_1": {}}], ["_ride_m_left", {"player_1": -1.0}], ["ride_used", {"player_1": 1.0}],
 		["fishing_poles", {"player_1": {"kind": 1}}], ["credits", "many"], ["credits", null], ["plantings", []], ["cal_log", [1]],
 			["cal_log", [{}]], ["certificate_log", [{ "standard_id": 4 }]], ["phone_log", [{}]],
 			["molt_progress", NAN], ["cal_log", [{ "instrument_id": "x", "mpe": NAN }]],

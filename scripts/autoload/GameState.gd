@@ -30,6 +30,7 @@ signal suits_changed
 signal forage_changed
 signal bottles_changed
 signal skipping_changed
+signal old_shapes_changed
 signal crockery_changed
 signal nails_changed
 signal meetings_changed
@@ -77,6 +78,8 @@ signal cooking_changed  # recipes_known or dishes_held changed (slice 330)
 signal hydro_changed  # hydro_trays changed (slice 328B)
 signal fish_market_changed  # fish_market changed: a catch was sold
 signal rides_changed
+signal ride_charge_changed
+signal carts_changed
 signal fishing_poles_changed
 signal fish_paid_changed  # fish_paid changed: the Deep water notebook tab can appear (slice 712)
 signal trade_changed  # trade_day or trade_log changed (slice 328B)
@@ -629,6 +632,8 @@ const Bottles: GDScript = preload("res://scripts/world/river_bottles.gd")
 var bottle_post: Dictionary = {}
 var skip_day: Dictionary = {}
 var skip_records: Dictionary = {}
+var old_shapes: Dictionary = {}
+var _brushing: Dictionary[String, Dictionary] = {}
 var crockery: Dictionary = {}
 var tray_site: Vector2 = Vector2.ZERO
 var echo_charts: Dictionary = {}
@@ -1486,6 +1491,8 @@ var planting_offset_steps: int = 0
 var player_skill_xp: Dictionary = {}
 var skill_picks: Dictionary = {}
 var rides: Dictionary = {}
+var carts: Dictionary = {}
+var ride_used: Dictionary = {}
 var _ride_m_left: Dictionary = {}
 var fishing_poles: Dictionary = {}  # loaners, parts in progress and finished poles
 ## Slice 326 fishing (scripts/systems/fishing.gd owns the shapes): each player's own catch log
@@ -2104,6 +2111,7 @@ func set_world_seed(p_seed: int) -> void:
 	rng.seed = p_seed
 	_seed_sensors()
 	if changed:
+		_brushing.clear()
 		# Today's trays come from the seed, so what was mended today goes with the old one.
 		if not crockery.is_empty():
 			crockery.done = {}
@@ -2203,7 +2211,7 @@ const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "s
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
 	"robot_proposals", "rejection_paid",
-	"fish_market", "fishing_poles", "rides", "_ride_m_left", "skip_day", "skip_records", "bottle_post",
+	"fish_market", "fishing_poles", "rides", "_ride_m_left", "ride_used", "carts", "skip_day", "skip_records", "bottle_post",
 	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "npc_moods", "npc_bonds", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "trip_on_foot", "_ore_at_entry", "zones_unlocked",
@@ -2215,10 +2223,11 @@ const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "s
 	"show_tarantulas", "stray_cases",
 	"vent_spider_lost_day", "pack_wrapped",
 	"letters",
-	"crockery", "station_gifts"]
+	"old_shapes", "crockery", "station_gifts"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
+	"_unknown_perks", "_previous_level",  # Helpers for telling a new level, only while it is told.
 	"gnat_jars", "kite_air", "well_crew", "well_kick",  # Two-player drilling, just for this visit.
 	"ring_stage", "bridge_stage", "bridge_choice", "vote_stage", "vote_choice",
 	"short_stage",
@@ -2230,11 +2239,11 @@ const NOT_SAVED: Array[String] = [
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
 	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "pucker_refuge", "elevator_stage", "elevator_ride", "elevator_book", "elevator_second", "elevator_five", "elevator_told", "elevator_swap", "elevator_vigil", "elevator_left", "elevator_why", "elevator_plate_top", "elevator_tea", "umbra_stage", "burrow_end_stage", "maybe_yard_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_foraging", "_taming", "_pet_bag", "_mining", "_miners", "_pole_steps", "_cooking", "_chefs", "_fish_bites", "_fish_last_bite", "_angling", "_coffee_tickets", "_coffee_shifts", "_last_shift", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
-	"tray_site", "_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
+	"_brushing", "tray_site", "_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage", "line_stage", "somewhere_stage",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
-	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_left_below", "_campers", "_car_sleepers", "_tea_company", "_cold_kept", "_air_stay", "_dose_carried", "_cold_opened_in", "_belt_miss_at", "belt_clock",
+	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_left_below", "_campers", "_car_sleepers", "_tea_company", "_cold_kept", "_air_stay", "_dose_carried", "_cold_opened_in", "_belt_miss_at", "_route_waits", "belt_clock",
 	"rover_in_tunnels", "player_places", "_in_transit", "settle_due", "zone_heat_trip", "_vent_pass", "_vent_pass_vents", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
 	"_tractor_walked_m", "_tractor_start",
 	"_truck_people", "_truck_vehicles", "_npc_vehicles", "_npc_people", "_talks", "_last_talk", "_talk_times", "_prompts", "_npc_scan_in", "_npc_detours", "_npc_detour_dirty", "_npc_detour_key", "_npc_detour_revision",
@@ -2286,6 +2295,8 @@ func saved_to_dict(fields: Array) -> Dictionary:
 	if "star_night" in out and star_night.get("day") != GameClock.get_day_index():
 		out.star_night = {}
 	out["forage_taken"] = Forage.prune(forage_taken, GameClock.get_day_index())
+	if out.has("old_shapes"):
+		out.old_shapes = OldShapes.today(out.old_shapes, GameClock.get_day_index())
 	if out.has("crockery") and not crockery.is_empty() and crockery.day < GameClock.get_day_index():
 		out.crockery.done = {}
 	out["animals_met"] = meetings_today().duplicate(true)
@@ -2731,6 +2742,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 		return "Bad kite book."
 	if StarPictures.problem(data) != "":
 		return StarPictures.BAD
+	if not OldShapes.valid(data.get("old_shapes", {}), [HOST_PLAYER_ID] + data.get("guest_ids", {}).values()):
+		return "Bad old shapes record."
 	if not Crockery.valid(data.get("crockery", {}), data.world_seed, [HOST_PLAYER_ID] + data.get("guest_ids", {}).values()):
 		return "Bad crockery record."
 	if not Chimes.valid(data.get("chimes", {}), data.get("guest_ids", {})):
@@ -2920,7 +2933,9 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 	var fishing_problem: String = Fishing.saved_problem(data)
 	if fishing_problem != "":
 		return fishing_problem
-	if not FirstWheels.valid(data.get("rides", {}), data.get("_ride_m_left", {}), guests.values(), floori(umbra_now) + 1):
+	if not GolfCart.valid(data.get("carts", {}), guests.values()):
+		return "Invalid carts."
+	if not FirstWheels.valid(data.get("rides", {}), data.get("_ride_m_left", {}), guests.values(), floori(umbra_now) + 1, data.get("ride_used", {})):
 		return "Invalid rides or riding distance."
 	var pole_problem: String = Fishing.poles_problem(data.get("fishing_poles", {}), data.get("guest_ids", {}).values())
 	if pole_problem != "":
@@ -3146,6 +3161,12 @@ func farm_from_dict(data: Dictionary) -> String:
 	var problem: String = farm_dict_problem(data)
 	if problem != "":
 		return problem
+	var set_down: Dictionary = {}
+	if self == GameState and not FarmCommands.guest:
+		for rider: String in CoopWalkers.riding:
+			var id := CoopWalkers.riding_rover(rider)
+			if id.begins_with("cart_"):
+				set_down[rider] = id
 	var judged_before: Dictionary = _debris_judged
 	ZoneDepth.arrive_from = ""  # a load or a join forgets a ruin visit's parked pose (slice 324)
 	MealBuffs.clear()
@@ -3164,6 +3185,11 @@ func farm_from_dict(data: Dictionary) -> String:
 	_hold_deep_rover()
 	RiverSave.settle(self)
 	_nudge_surface_rovers()
+	if not FarmCommands.guest:
+		for who: String in carts:
+			var safe := GolfCart.parking(self, who, carts[who].at)
+			if safe.is_finite():
+				carts[who].at = safe
 	_skid_last = []
 	finds_taken = ZoneDepth.prune(finds_taken, GameClock.get_day_index())
 	pools_drained = ZoneDepth.prune(pools_drained, GameClock.get_day_index())
@@ -3185,6 +3211,8 @@ func farm_from_dict(data: Dictionary) -> String:
 		for who: String in CoopWalkers.lines.keys():
 			CoopWalkers.fishing_pose(who, "")  # a loaded farm has no line out, here or on a guest
 	_foraging.clear()
+	_brushing.clear()
+	old_shapes = OldShapes.today(old_shapes, GameClock.get_day_index())
 	_taming.clear()
 	_pet_bag.clear()
 	_mining.clear()
@@ -3252,6 +3280,8 @@ func farm_from_dict(data: Dictionary) -> String:
 		_teach_found_recipes(local_player_id)
 	farm_loaded.emit()
 	rides_changed.emit()
+	ride_charge_changed.emit()
+	carts_changed.emit()
 	fishing_poles_changed.emit()
 	npc_moods_changed.emit()
 	lab_xp_changed.emit()
@@ -3316,6 +3346,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	false_weights_changed.emit()
 	suits_changed.emit()
 	forage_changed.emit()
+	old_shapes_changed.emit()
 	crockery_changed.emit()
 	meetings_changed.emit()
 	dose_changed.emit()
@@ -3361,6 +3392,9 @@ func farm_from_dict(data: Dictionary) -> String:
 	shuttle_license_changed.emit()
 	shuttle_trips_changed.emit()
 	tractor_job_changed.emit()
+	for rider: String in set_down:
+		if (rider == HOST_PLAYER_ID or rider in guest_ids.values()) and CoopWalkers.vehicle(set_down[rider]).here:
+			CoopWalkers.stand(rider, CoopWalkers._clear_side_spot(set_down[rider], 0))
 	return ""
 
 
@@ -4292,7 +4326,10 @@ func go_to_bed(player_id: String = "") -> String:
 		var why: String = CoopBeds.here_refusal()
 		if why != "":
 			return why
-	return CoopBeds.go_to_bed(id)
+	var result := CoopBeds.go_to_bed(id)
+	if result == "" and carts.has(id):
+		_walkers().park_cart(id)
+	return result
 
 
 func get_up(player_id: String = "") -> String:
@@ -4503,6 +4540,10 @@ func borrow_tractor(id: String, player_id: String = "") -> String:
 	crew._go_in(player_id)
 	crew.borrowed[player_id] = id
 	return ""
+
+
+func drive_cart(id: String, aboard: bool, player_id: String = "") -> String:
+	return _walkers().drive_cart(_player(player_id), id, aboard)
 
 
 func ride_rover(rover_id: String, player_id: String = "") -> String:
@@ -5133,6 +5174,60 @@ func skill_level(skill_id: String, player_id: String = "") -> int:
 	return _level_for_xp(skill_xp(skill_id, player_id))
 
 
+## Only changes need a step. Keep its level too so the card can use the same words.
+func _perk_step(perk: Dictionary, level: int) -> Dictionary:
+	if not perk.get("steps") is Array or typeof(perk.get("base")) not in [TYPE_INT, TYPE_FLOAT]:
+		return {}
+	var best: Dictionary = {}
+	for step: Variant in perk.steps:
+		if not step is Dictionary or typeof(step.get("level")) not in [TYPE_INT, TYPE_FLOAT] \
+				or typeof(step.get("value")) not in [TYPE_INT, TYPE_FLOAT]:
+			return {}
+		var value: float = step.value
+		if float(step.level) not in [10.0, 30.0, 60.0] or not is_finite(value) or value < 0.0 \
+				or (perk.base == 1 and value == 0.0) or (perk.base == 0 and value > 1.0):
+			return {}
+		if step.level <= level and step.level > best.get("level", 0):
+			best = step
+	return best
+
+
+## Every perk the game reads: its skill, then what it gives before its first step: 1 is a
+## rate that stays as it is, 0 a bonus that is not there. A new row needs its id here too.
+const PERK_BASES: Dictionary[String, Array] = {
+	"run_drain": ["stamina", 1.0], "stamina_refill": ["stamina", 1.0], "climb_drain": ["climbing", 1.0],
+	"lamp_reach": ["spelunking", 1.0], "air_use": ["suit_ops", 1.0], "extra_refills": ["suit_ops", 0.0],
+	"extra_find": ["scavenging", 0.0],
+}
+
+
+## The unknown ids already told: a card asks again each time it is written.
+var _unknown_perks: Dictionary[String, bool] = {}
+
+
+## The perk's row, or {} when its base or skill is wrong, so it gives and says nothing.
+func _perk_row(perk_id: String) -> Dictionary:
+	if not PERK_BASES.has(perk_id):
+		if not _unknown_perks.has(perk_id):
+			_unknown_perks[perk_id] = true
+			push_error("Perk \"%s\" is not in PERK_BASES, so it does nothing." % perk_id)
+		return {}
+	var perk: Dictionary = DataManager.get_record(SKILLS_TABLE, perk_id, "perks")
+	if typeof(perk.get("base")) not in [TYPE_INT, TYPE_FLOAT] or perk.base != PERK_BASES[perk_id][1] \
+			or not perk.get("skill") is String or perk.skill != PERK_BASES[perk_id][0] or not DataManager.has_record(SKILLS_TABLE, perk.skill, "skills"):
+		return {}
+	return perk
+
+
+func skill_perk(perk_id: String, player_id: String = "") -> float:
+	# Missing multipliers leave the rate alone. Missing bonuses give nothing.
+	var base: float = PERK_BASES[perk_id][1] if PERK_BASES.has(perk_id) else 1.0
+	var perk: Dictionary = _perk_row(perk_id)
+	if perk.is_empty():
+		return base
+	return float(_perk_step(perk, skill_level(perk.skill, player_id)).get("value", base))
+
+
 func take_skill_step(id: String, player_id: String) -> String:
 	return SkillPaths.choose(self, player_id, id, true)
 
@@ -5265,6 +5360,94 @@ func skill_text(skill_id: String, player_id: String = "") -> String:
 		SP811.integer(level), progress, "  farm" if is_farm_skill(skill_id) else ""]
 
 
+## The first level of a jump is known to the host and to FarmSync. Keep it only
+## while notifying listeners, including when one award leads to another.
+var _previous_level: int = 0
+
+
+func announce_skill_level(owner_id: String, skill: String, before: int, level: int) -> void:
+	var held: int = _previous_level
+	_previous_level = before
+	skill_leveled.emit(owner_id, skill, level)
+	_previous_level = held
+
+
+## What a level-up line starts with; the watch shows it as the sender.
+const SKILL_UP: String = "SKILL UP: "
+const MORE_REWARDS: String = " more reward"
+
+
+## The skill's milestones as {level, text}, lowest first, without any broken row
+## and without the words of a perk whose own row is broken or gone.
+func _milestones(skill_id: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var rows: Variant = DataManager.get_record(SKILLS_TABLE, skill_id, "skills").get("milestones")
+	if rows is Array:
+		for row: Variant in rows:
+			if row is Dictionary and typeof(row.get("level")) in [TYPE_INT, TYPE_FLOAT] and row.get("text") is String:
+				out.append({"level": int(row.level), "text": row.text})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.level < b.level)
+	for perk_id: String in PERK_BASES:
+		if PERK_BASES[perk_id][0] == skill_id:
+			return out.filter(func(row: Dictionary) -> bool:
+				return row.level not in [10, 30, 60] or row.level in _perk_levels(skill_id, row.level))
+	return out
+
+
+## A log line as the phone's card draws it. A level-up that counts more rewards
+## leaves out its heading there, or it would take three lines on a small phone.
+static func phone_card_line(line: String) -> String:
+	return line.trim_prefix(SKILL_UP) if line.begins_with(SKILL_UP) and line.contains(MORE_REWARDS) else line
+
+
+## One line for the phone. A jump past several rewards says the highest one and
+## counts the rest: all of them would not fit a small phone with large text.
+func skill_up_text(skill_id: String, level: int) -> String:
+	var skill: Dictionary = DataManager.get_record(SKILLS_TABLE, skill_id, "skills")
+	var line: String = SKILL_UP + "%s %s." % [skill.get("display_name", skill_id), SP811.integer(level)]
+	var before: int = _previous_level if _previous_level > 0 else level - 1
+	var passed: Array[Dictionary] = _milestones(skill_id).filter(func(row: Dictionary) -> bool:
+		return row.level > before and row.level <= level and row.text != "Nothing new yet.")
+	if passed.is_empty():
+		return line
+	var top: Dictionary = passed.pop_back()
+	line += " " + top.text
+	# The Skills page lists the perks in use. A better rate replaces the one before
+	# it, so that one is not a reward missed. Other skills' rewards are not listed there.
+	var perks: Array[int] = _perk_levels(skill_id, level)
+	if not perks.is_empty():
+		passed = passed.filter(func(row: Dictionary) -> bool: return row.level in perks)
+	if passed.is_empty():
+		return line
+	return "%s %s%s%s%s." % [line, SP811.integer(passed.size()), MORE_REWARDS, "" if passed.size() == 1 else "s",
+		"" if perks.is_empty() else " in Skills"]
+
+
+## The levels that gave the skill's perks in use at `level`, leaving older rates behind.
+func _perk_levels(skill_id: String, level: int) -> Array[int]:
+	var levels: Array[int] = []
+	for row: Dictionary in DataManager.get_records(SKILLS_TABLE, "perks"):
+		var perk: Dictionary = _perk_row(str(row.get("id", "")))
+		if perk.get("skill") == skill_id:
+			var step: Dictionary = _perk_step(perk, level)
+			if not step.is_empty():
+				levels.append(int(step.level))
+	return levels
+
+
+## The words for each perk in use, or the first one to come.
+func _perk_text(skill_id: String, player_id: String) -> String:
+	var level: int = skill_level(skill_id, player_id)
+	if level < 10:
+		return skill_milestone_text(skill_id, player_id) if not _perk_levels(skill_id, max_skill_level()).is_empty() else ""
+	var levels: Array[int] = _perk_levels(skill_id, level)
+	var lines: PackedStringArray = []
+	for row: Dictionary in _milestones(skill_id):
+		if row.level in levels:
+			lines.append(row.text)
+	return " ".join(lines)
+
+
 ## What the skill does at this level, and what it unlocks, for the skills view.
 func skill_effects_text(skill_id: String, player_id: String = "") -> String:
 	var parts: PackedStringArray = []
@@ -5281,6 +5464,9 @@ func skill_effects_text(skill_id: String, player_id: String = "") -> String:
 			continue
 		parts.append(str(unlock.get("display_name", unlock.get("id", ""))) if has_skill_unlock(str(unlock.get("id", "")), player_id)
 			else "Level %s: %s" % [SP811.integer(int(needs[skill_id])), unlock.get("display_name", unlock.get("id", ""))])
+	var perks: String = _perk_text(skill_id, player_id)
+	if perks != "":
+		parts.append(perks)
 	return "; ".join(parts) if not parts.is_empty() else "No effect yet"
 
 
@@ -5322,15 +5508,14 @@ func skill_ways_text(skill_id: String) -> String:
 ## The next milestone over the player's level, "Level 10: ...", or the last
 ## one with "(reached)" once every milestone is behind them.
 func skill_milestone_text(skill_id: String, player_id: String = "") -> String:
-	var rows: Variant = DataManager.get_record(SKILLS_TABLE, skill_id, "skills").get("milestones", [])
-	if not rows is Array or (rows as Array).is_empty():
+	var rows: Array[Dictionary] = _milestones(skill_id)
+	if rows.is_empty():
 		return ""
 	var level: int = skill_level(skill_id, player_id)
-	for row: Variant in rows:
-		if row is Dictionary and int(row.get("level", 0)) > level:
-			return "Level %s: %s" % [SP811.integer(int(row["level"])), row.get("text", "")]
-	var last: Dictionary = (rows as Array)[-1]
-	return "Level %s: %s (reached)" % [SP811.integer(int(last.get("level", 0))), last.get("text", "")]
+	for row: Dictionary in rows:
+		if row.level > level:
+			return "Level %s: %s" % [SP811.integer(row.level), row.text]
+	return "Level %s: %s (reached)" % [SP811.integer(rows[-1].level), rows[-1].text]
 
 
 ## Host: gives `amount` XP in any skill to `player_id` ("" is the local player)
@@ -5753,6 +5938,12 @@ func _forget_a_guest(players: Array[String]) -> void:
 			if survey_rows.erase(player_id):
 				nails_changed.emit()
 			_ride_m_left.erase(player_id)
+			if ride_used.erase(player_id):
+				ride_charge_changed.emit()
+			if carts.has(player_id):
+				_walkers().park_cart(player_id)
+				carts.erase(player_id)
+				carts_changed.emit()
 			if rides.erase(player_id):
 				rides_changed.emit()
 			if fishing_poles.erase(player_id):
@@ -5770,6 +5961,9 @@ func _forget_a_guest(players: Array[String]) -> void:
 			if fish_paid.erase(player_id):
 				fish_paid_changed.emit()
 			_foraging.erase(player_id)
+			_brushing.erase(player_id)
+			if old_shapes.get("done", {}).erase(player_id):
+				old_shapes_changed.emit()
 			tame_cancel(player_id)
 			_mining.erase(player_id)
 			_miners.erase(player_id)
@@ -6298,8 +6492,9 @@ func give_skill_xp(skill: String, gained: int, player_id: String) -> void:
 	var owner_id: String = "" if farm else player_id
 	skill_xp_changed.emit(owner_id, skill)
 	var level: int = _level_for_xp(before + gained)
-	if level > _level_for_xp(before):
-		skill_leveled.emit(owner_id, skill, level)
+	var previous: int = _level_for_xp(before)
+	if level > previous:
+		announce_skill_level(owner_id, skill, previous, level)
 
 
 # --- Quests (docs/design/quests_levels_story.md section 5) ----------------------
@@ -8040,6 +8235,8 @@ func _at_terminal_for_party(player_id: String) -> bool:
 		return Shuttle.terminal_near(w.spot(w.out[player_id]), Shuttle.HOST_SLACK_M)
 	if w.is_riding(player_id):
 		var ride_id: String = w.riding_rover(player_id)
+		if ride_id.begins_with("cart_"):
+			return Shuttle.terminal_near(w.vehicle(ride_id).at.origin, Shuttle.HOST_SLACK_M)
 		if not rover_is_away(ride_id):
 			return Shuttle.terminal_near(_rover_pose_now(ride_id), Shuttle.HOST_SLACK_M)
 		return false
@@ -8535,6 +8732,8 @@ func standing_at(player_id: String) -> Variant:
 		return w.spot(w.out[player_id])
 	if w.is_riding(player_id):
 		var ride_id: String = w.riding_rover(player_id)
+		if ride_id.begins_with("cart_"):
+			return w.vehicle(ride_id).at.origin
 		if rover_is_away(ride_id):
 			return null
 		return _rover_pose_now(ride_id)
@@ -8640,6 +8839,9 @@ func _age_structures() -> void:
 
 
 func _on_day_started(day: int) -> void:
+	old_shapes = OldShapes.today(old_shapes, day)
+	prune_shapes()
+	old_shapes_changed.emit()
 	skip_day = Skipping.today(self)
 	skipping_changed.emit()
 	_fade_relay_silk()  # first: as the night left the climate, before anyone calibrates today
@@ -8663,6 +8865,14 @@ func _on_day_started(day: int) -> void:
 	olympus_markers = OlympusDepth.prune_markers(olympus_markers, day)
 	if olympus_markers.size() != markers_before:
 		olympus_changed.emit()
+	if not FarmCommands.guest and not carts.is_empty():
+		for who: String in carts:
+			_walkers().park_cart(who)
+			carts[who].used = 0.0
+		carts_changed.emit()
+	if not FarmCommands.guest and not ride_used.is_empty():
+		ride_used = {}
+		ride_charge_changed.emit()
 	if not FarmCommands.guest and not rover_battery.is_empty():
 		rover_battery = {}  # the pack charges overnight
 		battery_changed.emit()
@@ -10325,6 +10535,8 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 ## Host: puts a player at [place, depth], and starts or ends their cold with it.
 func _set_place(player_id: String, place: String, depth: int) -> void:
 	if place != place_of(player_id):
+		if carts.has(player_id):
+			_walkers().park_cart(player_id)
 		_pole_steps.erase(player_id)
 		if _angling.has(player_id) or _fish_bites.has(player_id):
 			fish_cancel(player_id)
@@ -11618,21 +11830,25 @@ func _walkers() -> Node:
 ## Only a rover this player drives (alone, or the host with nobody else driving) is
 ## asked of its controller, which knows better than the last parking.
 func _rover_pose_now(rover_id: String) -> Variant:
+	var at: Variant = _rover_transform_now(rover_id)
+	return null if at == null else (at as Transform3D).origin
+
+
+## The same, with the way it faces.
+func _rover_transform_now(rover_id: String) -> Variant:
 	var rovers: Node = rovers_node if rovers_node != null else CoopRovers
 	if rovers.together():
 		var heard: Variant = rovers.told_pose(rover_id)
 		if heard != null:
-			return (heard as Transform3D).origin
+			return heard
 	if rovers.driver(rover_id) in ["", local_player_id]:
 		var tree: SceneTree = Engine.get_main_loop() as SceneTree
 		for node: Node in tree.get_nodes_in_group(LIVE_ROVER_GROUP) if tree != null else []:
 			if node.get("rover_id") == rover_id:
 				var live: Variant = node.call("live_transform")
 				if live != null:
-					return (live as Transform3D).origin
-	if not rover_transforms.has(rover_id):
-		return null
-	return parked_rover_transform(rover_id).origin
+					return live
+	return rover_transforms.get(rover_id)
 
 
 ## The [place, depth] of everyone the host knows to be in `zone_id`, including
@@ -12222,7 +12438,7 @@ func fuel_at_bram_bay(player_id: String) -> bool:
 		return at != null and _flat_near(at, bay, RoverFuel.BAY_REACH_M)
 	# A passenger is where the rover they ride is, not where their own is parked.
 	var rid: String = walkers.riding_rover(player_id) if walkers.is_riding(player_id) else rover_for(player_id)
-	if rid == "" or rover_is_away(rid):
+	if rid.begins_with("cart_") or rid == "" or rover_is_away(rid):
 		return false
 	var parked: Variant = _rover_pose_now(rid)
 	return parked is Vector3 and _flat_near(parked, bay, RoverFuel.BAY_INSIDE_M)
@@ -12300,6 +12516,23 @@ func fuel_can_plan(player_id: String = "", rack_only: bool = false) -> Dictionar
 	return {}
 
 
+func ride_charge(player_id: String) -> float:
+	return (FirstWheels.RANGE_M - ride_used.get(player_id, 0.0)) / FirstWheels.RANGE_M
+
+
+func ride_percent(player_id: String) -> int:
+	return ceili(ride_charge(player_id) * 10.0) * 10
+
+
+func drain_ride(player_id: String, meters: float) -> void:
+	if FarmCommands.guest or meters <= 0.0 or not is_finite(meters) or ride_charge(player_id) <= 0.0:
+		return
+	var before: int = ride_percent(player_id)
+	ride_used[player_id] = minf(FirstWheels.RANGE_M, ride_used.get(player_id, 0.0) + meters)
+	if before != ride_percent(player_id):
+		ride_charge_changed.emit()
+
+
 func _give_ride(who: String, kind: String) -> void:
 	var row: Dictionary = rides.get_or_add(who, {"owned": [], "day": 0, "xp": 0})
 	row.owned.append(kind)
@@ -12329,6 +12562,30 @@ func buy_scooter(player_id: String = "") -> String:
 		return why
 	add_credits(-FirstWheels.PRICE_CR)
 	_give_ride(who, FirstWheels.SCOOTER)
+	return ""
+
+
+func buy_cart(player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	var why := GolfCart.problem(self, who)
+	if why != "":
+		return why
+	var at := GolfCart.parking(self, who)
+	if not at.is_finite():
+		return "No room beside the bay."
+	carts[who] = {"at": at, "used": 0.0}
+	add_credits(-GolfCart.PRICE)
+	carts_changed.emit()
+	return ""
+
+
+func buy_electric_scooter(player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	var why: String = FirstWheels.electric_problem(rides, who, skill_level("driving", who), credits)
+	if why != "":
+		return why
+	add_credits(-FirstWheels.ELECTRIC_CR)
+	_give_ride(who, FirstWheels.ELECTRIC)
 	return ""
 
 
@@ -12939,6 +13196,7 @@ func set_rover_route(rover_id: String, stops: Array, player_id: String = "") -> 
 			gauge = SP811.number(floorf(reading * 100.0) / 100.0, 2) + " L"
 		return "Not enough fuel for one loop: it needs %s and the gauge reads %s." % [cost, gauge]
 	rover_routes[rover_id] = { "stops": clean_stops, "index": 0 }
+	_route_waits.erase(rover_id)
 	routes_changed.emit()
 	return ""
 
@@ -12947,8 +13205,14 @@ func set_rover_route(rover_id: String, stops: Array, player_id: String = "") -> 
 func clear_rover_route(rover_id: String) -> void:
 	if FarmCommands.guest:
 		return
+	_route_waits.erase(rover_id)
 	if rover_routes.erase(rover_id):
 		routes_changed.emit()
+
+
+## Seconds each routed rover has now waited behind a cart, and how long it does before it gives up.
+var _route_waits: Dictionary[String, float] = {}
+const ROUTE_WAIT_S: float = 5.0
 
 
 ## Host tick: advances every routed farm rover toward its next stop.
@@ -12972,6 +13236,23 @@ func step_autopilot(delta_s: float) -> void:
 		var current: Transform3D = parked_rover_transform(rover_id, Transform3D(Basis.IDENTITY, ROVER_START_ORIGIN))
 		var aim: Vector3 = RoverAutopilot.waypoint(current.origin, target_pos)
 		var step_result: Dictionary = RoverAutopilot.step_toward(current, aim, delta_s)
+		var blocked := false
+		var here := GolfCart.flat(current.origin)
+		var next := GolfCart.flat(step_result.transform.origin)
+		for cart: Dictionary in carts.values():
+			var at := GolfCart.flat(cart.at.origin)
+			var nearest := Geometry2D.get_closest_point_to_segment(at, here, next)
+			# One that is already too near may still drive away.
+			if not nearest.is_equal_approx(here) and nearest.distance_to(at) < Terrain.ROVER_REACH_M + 1.1:
+				blocked = true
+				break
+		if blocked:
+			_route_waits[rover_id] = _route_waits.get(rover_id, 0.0) + delta_s
+			if _route_waits[rover_id] >= ROUTE_WAIT_S:
+				clear_rover_route(rover_id)
+				post_phone("AUTOPILOT: A cart is in the way. Route stopped.")
+			continue
+		_route_waits.erase(rover_id)
 		park_rover(rover_id, step_result["transform"] as Transform3D)
 		var metres: float = current.origin.distance_to((step_result["transform"] as Transform3D).origin)
 		drain_rover_battery(rover_id, metres)
@@ -17882,6 +18163,11 @@ const STONE_IN_THE_WAY: String = "Stone is built here. Take it up first."
 ## `cached` (the outline, every frame) reuses the beside-the-pad answer, which
 ## copies the dug cells, until the ground, the stone or the pockets change.
 func dig_problem(at: Vector2i, cached: bool = false) -> String:
+	if GolfCart.SITE.has_point(at):
+		return GolfCart.KEEP
+	for row: Dictionary in carts.values():
+		if GolfCart.bounds(row.at).grow(1.0).intersects(Rect2(Vector2(at * Terrain.CELL_M), Vector2.ONE * Terrain.CELL_M)):
+			return GolfCart.KEEP
 	if SurveyNails.SITE.has_point(at):
 		return SurveyNails.KEEP
 	if ColonyRuin.on_footprint(at):  # slice 324: the entrance and pad are laid on undug ground
@@ -17991,7 +18277,7 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 		return RiverPumpSite.DIG_REFUSAL
 	if Structures.covers_cell(at, structures):
 		return Structures.TAKEN_DOWN
-	var problem: String = StonePieces.problem(at, kind, stone_pieces, rovers, dug, world_seed, walkers)
+	var problem: String = StonePieces.problem(at, kind, stone_pieces, rovers, dug, world_seed, walkers, _cart_places())
 	if problem != "":
 		return problem
 	if stone < StonePieces.cost(kind):
@@ -18644,7 +18930,20 @@ func _structure_problem(origin: Vector2i, kind: String, rot: int, player_id: Str
 			if pose.size() >= 3:
 				walkers.append(Vector2(pose[0], pose[2]))
 	walkers.append_array(_npc_farm_places())
-	return Structures.problem(origin, kind, rot, structures, stone_pieces, rovers, dug, world_seed, walkers, skill_level("building", _player(player_id)), skip)
+	var why: String = Structures.problem(origin, kind, rot, structures, stone_pieces, rovers, dug, world_seed, walkers, skill_level("building", _player(player_id)), skip)
+	if why in ["", "Someone is standing there."]:  # the driver counts as someone
+		for cell: Vector2i in Structures.footprint(origin, kind, rot):
+			for cart: Transform3D in _cart_places():
+				if GolfCart.covers(cart, cell):
+					return GolfCart.IN_THE_WAY
+	return why
+
+
+func _cart_places() -> Array[Transform3D]:
+	var places: Array[Transform3D] = []
+	for row: Dictionary in carts.values():
+		places.append(row.at)
+	return places
 
 
 func _spend_structure(cost: Dictionary) -> void:
@@ -20057,6 +20356,95 @@ func dig_survey_nail(slot: int, day: int, player_id: String = "") -> String:
 	return SurveyNails.dig(self, slot, day, _player(player_id))
 
 
+func shape_cancel(player_id: String = "") -> String:
+	var who := _player(player_id)
+	if _brushing.erase(who):
+		_walkers().mining_pose(who, "shape", "0", "")
+	return ""
+
+func _shape_problem(who: String, slot: int, day: int) -> String:
+	if FarmCommands.guest or who not in players_present() or (who != HOST_PLAYER_ID and who not in guest_ids.values()):
+		return "Come back to the farm."
+	if day != GameClock.get_day_index() or day < old_shapes.get("day", 0) or day > SurveyNails.LIMIT or slot < 0 or slot >= OldShapes.sites(world_seed, day).size():
+		return "The ground has changed."
+	if slot in OldShapes.today(old_shapes, day).get("done", {}).get(who, []):
+		return "You brushed this one already."
+	var at := OldShapes.sites(world_seed, day)[slot]
+	if not OldShapes.near(self, who, at):
+		return "Walk a little closer."
+	if not OldShapes.open(self, at):
+		return "It is covered up."
+	return "Finish brushing first." if _brushing.has(who) else ""
+
+func prune_shapes() -> void:
+	for who: String in _brushing.keys():
+		var turn: Dictionary = _brushing[who]
+		if turn.day != GameClock.get_day_index() or Time.get_ticks_msec() > turn.until or not OldShapes.near(self, who, turn.at):
+			shape_cancel(who)
+
+func shape_start(slot: int, day: int, mode: int, play: bool, player_id: String = "") -> Dictionary:
+	var who := _player(player_id)
+	prune_shapes()
+	var why := _shape_problem(who, slot, day)
+	if why != "" or mode not in MinigameSettings.Mode.values():
+		return {"ok": false, "reason": why if why != "" else "Choose a game setting."}
+	var level := skill_level("archaeology", who)
+	var band := OldShapes.layer(world_seed, day, slot, level)
+	if not play and band < 3 and level >= OldShapes.MASTER[band]:
+		return {"ok": false, "reason": "Hold to play."}
+	var under := OldShapes.layer(world_seed, day, slot, level, true)
+	var found: Array = old_shapes.get("found", [])
+	var done: Array = OldShapes.today(old_shapes, day).get("done", {}).get(who, [])
+	var item := OldShapes.choose(world_seed, day, slot, band, found, done)
+	var start := Time.get_ticks_msec()
+	var speed := MinigameSettings.speed_factor(mode)
+	var off := mode == MinigameSettings.Mode.OFF
+	var ticket := Time.get_ticks_usec()
+	_brushing[who] = {"slot": slot, "day": day, "band": band, "ticket": ticket, "item": item, "off": off, "mode": mode,
+		"at": OldShapes.sites(world_seed, day)[slot], "under": under, "fallback": OldShapes.choose(world_seed, day, slot, under, found, done),
+		"from": start + (0 if off else roundi((7000 if band == 3 else 6000) / speed) - 100),
+		# Longer than the round the player sees: a guest's start and finish both travel.
+		"until": start + (0 if off else roundi((7000 if band == 3 else 12000) / speed)) + maxi(CoopSession.answer_timeout_ms, 0) + 2000}
+	if not off:
+		_walkers().mining_pose(who, "shape", str(slot), "brush", mode)
+	return {"ok": true, "ticket": ticket, "item": item, "band": band}
+
+func shape_quick(slot: int, day: int, player_id: String = "") -> Dictionary:
+	var who := _player(player_id)
+	var level := skill_level("archaeology", who)
+	var band := OldShapes.layer(world_seed, day, clampi(slot, 0, 2), level)
+	if band == 3 or level < OldShapes.MASTER[band]:
+		return {"ok": false, "reason": "This one needs a careful hand."}
+	var turn := shape_start(slot, day, MinigameSettings.Mode.OFF, true, who)
+	return shape_finish(turn.ticket, MiningBar.OFF_SCORE, who) if turn.ok else turn
+
+## The score is the player's own word, behind a ticket and the round's shortest time, as in
+## forage_finish and HandMining.finish: friends play together. Off is one press for a set score.
+func shape_finish(ticket: int, quality: int, player_id: String = "") -> Dictionary:
+	var who := _player(player_id)
+	var turn: Dictionary = _brushing.get(who, {})
+	if turn.get("ticket") != ticket or FarmCommands.guest:
+		return {"ok": false, "reason": "That turn is over."}
+	shape_cancel(who)
+	var why := _shape_problem(who, turn.slot, turn.day)
+	var now := Time.get_ticks_msec()
+	if why != "" or quality < 0 or quality > 1000 or (turn.off and quality != MiningBar.OFF_SCORE) or now < turn.from or now > turn.until:
+		return {"ok": false, "reason": why if why != "" else "That turn is over."}
+	var missed: bool = turn.band == 3 and quality < 700
+	var item: String = turn.fallback if missed else turn.item
+	old_shapes = OldShapes.today(old_shapes, turn.day)
+	old_shapes.day = turn.day
+	old_shapes.get_or_add("done", {}).get_or_add(who, []).append(turn.slot)
+	var found: Array = old_shapes.get_or_add("found", [])
+	var fresh := item not in found
+	if fresh:
+		found.append(item)
+	_award_xp("old_shape_" + ["1", "2", "3", "rare"][turn.under if missed else turn.band], who, 1.1 if quality >= 850 else 1.0)
+	_walkers().mining_pose(who, "shape", str(turn.slot + 3 * OldShapes.NOTES.keys().find(item)), "cheer" if turn.band == 3 else "pick")
+	old_shapes_changed.emit()
+	return {"ok": true, "item": item, "fresh": fresh, "missed": missed}
+
+
 func prune_forage() -> void:
 	for who: String in _foraging.keys():
 		var play: Dictionary = _foraging[who]
@@ -20112,17 +20500,21 @@ func forage_finish(ticket: int, quality: int, player_id: String = "") -> Diction
 		if why == TradeRules.room_problem(self, good, 1):
 			why += " The find is still here."
 		return {"ok": false, "reason": why}
-	var extra: bool = play.style == "lucky" and quality >= 700 and TradeRules.room_problem(self, good, 2) == ""
-	_collect_forage(play.id, who, int(extra), quality >= 850, play.style == "lucky")
-	return {"ok": true, "count": 1 + int(extra)}
+	var lucky: bool = play.style == "lucky"
+	var extra: int = _collect_forage(play.id, who, lucky and quality >= 700, quality >= 850, lucky)
+	return {"ok": true, "count": 1 + extra}
 
 
+const SHARP_EYES: String = "Sharp eyes: one extra."
+
+
+## The plain pick uses its existing string reply to tell the picker about a bonus.
 func take_forage(find_id: String, layout_day: int, player_id: String = "") -> String:
 	var who: String = _player(player_id)
 	var why: String = _forage_problem(find_id, layout_day, who)
-	if why == "":
-		_collect_forage(find_id, who)
-	return why
+	if why != "":
+		return why
+	return SHARP_EYES if _collect_forage(find_id, who) > 0 else ""
 
 
 func _forage_problem(find_id: String, layout_day: int, who: String) -> String:
@@ -20158,12 +20550,22 @@ func _forage_problem(find_id: String, layout_day: int, who: String) -> String:
 	return TradeRules.room_problem(self, Forage.good(find.kind), spec.count)
 
 
-func _collect_forage(find_id: String, who: String, extra: int = 0, great: bool = false, lucky: bool = false) -> void:
+## One draw per picker and find. Dew belongs to the same morning on both sides of dawn.
+func _sharp_eyes(find_id: String, day: int, who: String) -> bool:
+	var chance: float = skill_perk("extra_find", who)
+	return chance > 0.0 and ZoneDepth.stream(world_seed, "forage/%s/%s" % [find_id, who], 0, day) % 100 < roundi(chance * 100.0)
+
+
+func _collect_forage(find_id: String, who: String, won_lucky: bool = false, great: bool = false, lucky: bool = false) -> int:
 	var day: int = GameClock.get_day_index()
 	var taken: Array[String] = forage_taken_today()
 	var find: Dictionary = ZoneDepth.find_in(Forage.current(world_seed), find_id)
 	var spec: Dictionary = Forage.KINDS[find.kind]
 	var good: String = Forage.good(find.kind)
+	var extra: int = 0
+	var morning: int = day + int(find.kind == "dew" and Forage.early_dew())
+	if good != "" and (won_lucky or _sharp_eyes(find_id, morning, who)) and TradeRules.room_problem(self, good, spec.count + 1) == "":
+		extra = 1
 	# Keep both mornings in the book if the farm was awake for both.
 	if Forage.early_dew():
 		taken.assign(Forage.prune(forage_taken, day).get("ids", []))
@@ -20191,6 +20593,7 @@ func _collect_forage(find_id: String, who: String, extra: int = 0, great: bool =
 		TradeRules._announce(self, good)
 	_walkers().mining_pose(who, "forage", find.id, "cheer" if lucky else "pick")
 	forage_changed.emit()
+	return extra
 
 
 func gnat_jar(day: int, slot: int, player_id: String) -> String:

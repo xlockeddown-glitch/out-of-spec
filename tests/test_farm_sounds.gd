@@ -4,7 +4,7 @@ extends RefCounted
 ## test waits for a sound to end or needs a sound card.
 
 const ClaimWorld: GDScript = preload("res://tests/test_claim_world.gd")
-const ONE_SHOTS: Array[String] = ["drill", "till", "dig", "no", "phone", "spool", "stamp", "start", "stop"]
+const ONE_SHOTS: Array[String] = ["drill", "till", "dig", "no", "phone", "spool", "stamp", "start", "stop", "boop"]
 const LOOPS: Array[String] = ["motor", "river", "drips"]
 ## The generator's PEAK, and room for rounding.
 const PEAK_LIMIT: float = 0.71
@@ -268,7 +268,7 @@ func test_leaving_the_farm_stops_every_sound() -> String:
 		sounds.ask(&"phone")
 		sounds._process(0.05)
 		var players: Array[Node] = sounds.find_children("*", "AudioStreamPlayer", true, false)
-		if players.size() != FarmSounds.VOICES + 4 or not sounds.has_node("Wheels"):
+		if players.size() != FarmSounds.VOICES + 5 or not sounds.has_node("Wheels") or not sounds.has_node("ScooterHum"):
 			return "Expected a fixed pool of players, got %d" % players.size()
 		var going: int = players.filter(func(player: AudioStreamPlayer) -> bool: return player.playing).size()
 		if going < 4 or not sounds._roll.playing:

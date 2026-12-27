@@ -57,6 +57,7 @@ const SHOWN_BY: Dictionary = {
 	&"gnats_changed": ["gnat_books", "gnat_total", "gnat_jars"],
 	&"kites_changed": ["kite_books", "kite_best", "kite_air"],
 	&"star_pictures_changed": ["star_finds", "star_night", "star_board"],
+	&"old_shapes_changed": ["old_shapes"],
 	&"crockery_changed": ["crockery"],
 	&"skill_picks_changed": ["skill_picks"],
 	&"echo_changed": ["echo_charts", "echo_total"],
@@ -174,13 +175,15 @@ const SHOWN_BY: Dictionary = {
 	&"vent_spider_changed": ["vent_spider_lost_day", "pack_wrapped"],
 	&"letters_changed": ["letters"],
 	&"rides_changed": ["rides"],
+	&"ride_charge_changed": ["ride_used"],
+	&"carts_changed": ["carts"],
 	&"fishing_poles_changed": ["fishing_poles"],
 	&"fish_paid_changed": ["fish_paid"],
 }
 ## Shown fields that farm_to_dict() leaves out (just for this visit); update() adds them to "before".
 const VISIT_ONLY: Array[String] = ["maybe_holder", "well_crew", "hut_holder", "kite_air", "gnat_jars"]
 ## These also show the day.
-const SHOW_THE_DAY: Array[StringName] = [&"skipping_changed", &"nails_changed", &"forage_changed", &"meetings_changed", &"npc_moods_changed", &"molt_changed", &"enclosures_changed", &"fissures_changed", &"jobs_changed", &"larder_changed", &"maybe_changed", &"marmalade_changed", &"drift_exposure_changed", &"door_changed", &"groundfall_changed", &"transfer_changed", &"credential_changed", &"sticks_changed", &"certainty_changed", &"quiet_changed", &"recal_changed", &"line_changed", &"star_pictures_changed"]
+const SHOW_THE_DAY: Array[StringName] = [&"skipping_changed", &"nails_changed", &"old_shapes_changed", &"forage_changed", &"meetings_changed", &"npc_moods_changed", &"molt_changed", &"enclosures_changed", &"fissures_changed", &"jobs_changed", &"larder_changed", &"maybe_changed", &"marmalade_changed", &"drift_exposure_changed", &"door_changed", &"groundfall_changed", &"transfer_changed", &"credential_changed", &"sticks_changed", &"certainty_changed", &"quiet_changed", &"recal_changed", &"line_changed", &"star_pictures_changed"]
 ## The variables some of them carry.
 const CARRIES: Dictionary = {
 	&"molt_changed": ["molt_progress", "molt_stage"], &"silk_changed": ["optical_silk_spools"],
@@ -613,7 +616,7 @@ static func _show_news(farm: Node, before: Dictionary, levels: Dictionary) -> vo
 		if now[owned][0] != was[0]:
 			farm.skill_xp_changed.emit(owned[0], owned[1])
 		if now[owned][1] > was[1]:
-			farm.skill_leveled.emit(owned[0], owned[1], now[owned][1])
+			farm.announce_skill_level(owned[0], owned[1], was[1], now[owned][1])
 
 
 ## [player id, or "" for the farm, skill id] -> [XP, level].

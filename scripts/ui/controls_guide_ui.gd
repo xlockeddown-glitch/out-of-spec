@@ -379,7 +379,7 @@ func _refresh() -> void:
 		for entry: Dictionary in group["lines"]:
 			_rows.add_child(_line(entry["verb"], key_text(entry), pad_text(entry), TEXT, 18))
 			if entry.get("action") == &"walk_run" and group.title == "ON FOOT":
-				_rows.add_child(_line("Board or scooter: pick it on the toolbar, then use it", "7 or 8 / wheel", "RS left or right", TEXT, 18))
+				_rows.add_child(_line("Board or scooter: pick it on the toolbar, then use it", "7, 8 or 9 / wheel", "RS left or right", TEXT, 18))
 			# The toolbar shares the bay numbers. It has no separate binding to change.
 			if entry.get("action") == &"interact" and group.title == "DRIVING":
 				_rows.add_child(_line("Pick a farm tool (or click its slot)", "1 to 6 / wheel", "RS left or right", TEXT, 18))

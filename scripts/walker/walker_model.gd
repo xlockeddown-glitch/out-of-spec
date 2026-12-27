@@ -211,6 +211,11 @@ func _build_cute() -> void:
 
 var _finder: MeshInstance3D
 var _ride_slot: ModelSlot
+const RIDE_MODELS := {
+	FirstWheels.BOARD: "res://assets/voxels_cute/skateboard.glb",
+	FirstWheels.SCOOTER: "res://assets/voxels_cute/kick_scooter.glb",
+	FirstWheels.ELECTRIC: "res://assets/voxels_cute/electric_scooter.glb",
+}
 var _ride_kind: String
 var _mounted: bool
 var _wheels: Array[Node3D] = []
@@ -240,7 +245,7 @@ func show_gear(who: String) -> void:
 			_ride_slot.queue_free()
 		_ride_kind = kind
 		_ride_slot = ModelSlot.new()
-		_ride_slot.model_path = "res://assets/voxels_cute/skateboard.glb" if kind == FirstWheels.BOARD else "res://assets/voxels_cute/kick_scooter.glb"
+		_ride_slot.model_path = RIDE_MODELS[kind]
 		_ride_slot.model_scale = 0.1
 		add_child(_ride_slot)
 		_wheels.clear()
@@ -255,7 +260,9 @@ func show_gear(who: String) -> void:
 		if _stem != null:
 			_stem.rotation = Vector3(PI / 2.0, 0, 0)
 		var turn := Basis(Vector3.BACK, -0.38) * Basis(Vector3.RIGHT, -PI / 2.0)
-		_ride_slot.transform = Transform3D(turn.scaled(Vector3.ONE * 0.78), Vector3(0, 0.91, 0.88))
+		var electric: bool = kind == FirstWheels.ELECTRIC
+		var strap: float = 0.65 if electric else 0.78
+		_ride_slot.transform = Transform3D(turn.scaled(Vector3.ONE * strap), Vector3(0, 0.77 if electric else 0.91, 0.88))
 
 
 func show_finder(held: bool) -> void:
@@ -1049,7 +1056,10 @@ func _gather_pose(play: Dictionary) -> void:
 		_gather = play
 		var toward: Vector3 = to_local(ForageView._ground(play.find.at))
 		_figure.rotation.y = atan2(-toward.x, -toward.z)
-		if lift:
+		if lift and play.find.has("shape"):
+			_find_piece = RoundKit.node(self, "Find", "shape%d" % play.find.shape, OldShapesView.stone.bind(play.find.shape))
+			_find_piece.rotation.x = PI / 2
+		elif lift:
 			var shape: String = Forage.KINDS[play.find.kind].get("shape", play.find.kind)
 			_find_piece = RoundKit.node(self, "Find", "forage_" + shape, ForageView._draw_piece.bind(shape))
 			_find_piece.scale = Vector3.ONE * 0.64
@@ -1061,6 +1071,8 @@ func _gather_pose(play: Dictionary) -> void:
 	var sweep: float = 0
 	if not still and play.phase in ["brush", "dig", "lucky"]:
 		sweep = sin(t * 6.6 * MinigameSettings.speed_factor(play.mode))
+	if play.find.has("shape"):
+		pose_leg(1, -1.2 * bend, 0)
 	pose_upper(0.1 * rise - 0.15 * bend, Vector3(-0.68 * bend, sweep * 0.23, 0), Vector3.ONE)
 	pose_head(Vector3(-0.24 * bend + 0.3 * rise, 0, 0.1 * rise))
 	for side: int in 2:

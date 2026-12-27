@@ -1,8 +1,8 @@
-"""Rebuild the dome tank beds with python tools/voxgen/build_substrates.py."""
+"""Original tank grids. Export with --out outside assets. See cute804_beds.py for the drawings."""
 import math
 import random
 
-from build_models import CRIB, OUT, SHADOW, sentinel_crib, terrarium
+from build_models import CRIB, OUT, SHADOW, parse_out_arg, sentinel_crib, skip_contracted, terrarium
 from voxlib import Model
 
 MOSS = ("#295A49", "#377B56", "#5E9F5B", "#8BC65E", "#C0E580")
@@ -128,14 +128,19 @@ MODELS = [
 ]
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
+    out, explicit, _ = parse_out_arg(argv, OUT)
     x0, x1, z0, z1 = CRIB_SOIL
     print(f"Crib soil: x {x0 // 2}..{x1 // 2}, z {z0 // 2}..{z1 // 2}, top y={SOIL_Y // 2}"
           f" -> half voxels x {x0}..{x1}, z {z0}..{z1}, start y={SOIL_Y}")
     for build in MODELS:
         model = build()
-        model.write_glb(OUT / f"{model.name}.glb")
-        model.write_vox(OUT / "source" / f"{model.name}.vox")
+        if skip_contracted(model.name, out, explicit):
+            print(f"Skipped {model.name} (has model contract)")
+            continue
+        (out / "source").mkdir(parents=True, exist_ok=True)
+        model.write_glb(out / f"{model.name}.glb")
+        model.write_vox(out / "source" / f"{model.name}.vox")
         print(model.name, model.size())
 
 

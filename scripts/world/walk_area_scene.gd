@@ -197,6 +197,8 @@ func _ready() -> void:
 		ledge.open(self)
 		return
 	state = GameState.walk_area_state(area.id)
+	_apply_perks()
+	GameState.farm_loaded.connect(_apply_perks)
 	_build_environment()
 	_build_floor_and_walls()
 	_build_props()
@@ -274,10 +276,30 @@ func _ready() -> void:
 	add_child(PlaceSounds.build(self))
 
 
+## A level changes rates and the visit allowance, never air or stamina already spent.
+func _apply_perks() -> void:
+	stamina.run_mult = GameState.skill_perk("run_drain", GameState.local_player_id)
+	stamina.climb_mult = GameState.skill_perk("climb_drain", GameState.local_player_id)
+	stamina.refill_mult = GameState.skill_perk("stamina_refill", GameState.local_player_id)
+	state.air_perk = GameState.skill_perk("air_use", GameState.local_player_id)
+	state.extra_refills = int(GameState.skill_perk("extra_refills", GameState.local_player_id))
+	state.lamp_mult = GameState.skill_perk("lamp_reach", GameState.local_player_id)
+	if _torch != null:
+		_update_torch()
+	if _readout != null:
+		_readout.text = readout_text()
+
+
+func _update_torch() -> void:
+	_torch.omni_range = WalkAreaState.DARK_TORCH_M if _lamps_out else state.light_reach_m(area.world_to_cell(walker.global_position))
+
+
 ## The farm's level-up line, here too. Deferred, so the toast of the press that earned it does not hide it.
-func _on_skill_leveled(player_id: String, skill_id: String, _level: int) -> void:
+func _on_skill_leveled(player_id: String, skill_id: String, level: int) -> void:
 	if player_id == "" or player_id == GameState.local_player_id:
-		_toast.call_deferred("SKILL UP: %s. %s shows skills." % [GameState.skill_text(skill_id), Controls.prompt(&"open_skills")])
+		if skill_id in ["stamina", "climbing", "spelunking", "suit_ops"]:
+			_apply_perks()
+		_toast.call_deferred(GameState.skill_up_text(skill_id, level))
 
 
 func _exit_tree() -> void:
@@ -394,7 +416,7 @@ func _process(delta: float) -> void:
 	if not _by_side_door and (_elevator == null or not _leaving):  # the host judges a door by the last pose
 		CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, walker.model.speed_mps)
 	_show_friends(delta)
-	_torch.omni_range = WalkAreaState.DARK_TORCH_M if _lamps_out else state.light_reach_m(area.world_to_cell(walker.global_position))
+	_update_torch()
 	if _log_left > 0.0:
 		_log_left -= delta
 		if _log_left <= 0.0:
@@ -662,7 +684,6 @@ func _green_nodes() -> Array[Dictionary]:
 ## The hazard clocks are this visit's; the lever and loot are the farm's.
 func _merged(fresh: WalkAreaState) -> WalkAreaState:
 	state.copy_visit_to(fresh)
-	fresh.refills_used = state.refills_used
 	return fresh
 
 
@@ -1379,7 +1400,7 @@ func track_cell() -> void:
 		return
 	_cell = cell
 	_lamps_out = lamps_out
-	_torch.omni_range = WalkAreaState.DARK_TORCH_M if lamps_out else state.light_reach_at(cell)
+	_update_torch()
 	_env.ambient_light_energy = 0.35 if area.is_dark_cell(cell) or area.has_hazard("dark") else 0.8
 	if area.id == ElevatorRooms.CAR_ID:
 		# The cute look draws with its own copy of the environment, so ask for the one in use.

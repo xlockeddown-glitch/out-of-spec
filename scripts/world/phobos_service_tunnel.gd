@@ -37,7 +37,7 @@ const TOAST_SECONDS: float = PhobosHub.TOAST_SECONDS
 ## Daily stray placement: 3 spiders chosen deterministically from 7 warm spots [PLACEHOLDER].
 const STRAY_COUNT: int = 3
 const STRAY_HASH_SALT: int = 407
-const STRAY_SCALE: float = 1.85
+const STRAY_SCALE: float = 2.15
 const STRAY_IDLE_DEG: float = 7.0
 const STRAY_IDLE_SPEED: float = 1.8
 const STRAY_SPOTS: Array[Vector3] = [
@@ -289,10 +289,10 @@ func _build_strays(day: int) -> void:
 	for i: int in indices.size():
 		var spot: Vector3 = STRAY_SPOTS[indices[i]]
 		var yaw: float = float(MoonLook.hash_int(day, indices[i], STRAY_HASH_SALT + 50) % 360)
-		var spider: Node3D = RareSpiderLook.build(RareSpiderLook.BANDED_ID)
+		var spider := PlushSpider.make(RareSpiderLook.BANDED_ID)
 		spider.name = "Stray_%d" % i
 		spider.position = spot
-		spider.scale = Vector3.ONE * STRAY_SCALE
+		spider.scale *= STRAY_SCALE
 		spider.rotation_degrees.y = yaw
 		spider.set_meta(&"base_yaw", yaw)
 		group.add_child(spider)

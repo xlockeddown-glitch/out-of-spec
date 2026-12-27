@@ -12,10 +12,7 @@ RED, JAM, BLUE = "#F46549", "#AC3843", "#487FA4"
 X = rotation_to((1, 0, 0))
 
 
-def build(scooter: bool) -> None:
-    m = MeshModel("kick_scooter" if scooter else "skateboard")
-    pivots = {}
-
+def parts(m: MeshModel, pivots: dict):
     def pad(part, paint, center, radii, roundness=.42):
         m.add(part, paint, superquadric(center, radii, .48, roundness, None, 6, 12))
 
@@ -32,6 +29,30 @@ def build(scooter: bool) -> None:
         for sign in (-1, 1):
             pad(part, JAM, (sign * (width + .06), .46 * radius, 0), (.05, .12, .12), 1)
 
+    return pad, roll, wheel
+
+
+def write(m: MeshModel, pivots: dict) -> None:
+    # Meshes are built around their own axles so the game only turns the nodes.
+    path = OUT / f"{m.name}.glb"
+    m.write_glb(path)
+    raw = path.read_bytes()
+    size = struct.unpack_from("<I", raw, 12)[0]
+    doc = json.loads(raw[20:20 + size])
+    for node in doc["nodes"]:
+        if node["name"] in pivots:
+            node["translation"] = pivots[node["name"]]
+    data = json.dumps(doc, separators=(",", ":")).encode()
+    data += b" " * (-len(data) % 4)
+    path.write_bytes(struct.pack("<4sIIII", b"glTF", 2, len(raw) + len(data) - size, len(data), 0x4E4F534A)
+                     + data + raw[20 + size:])
+
+
+def build(scooter: bool) -> None:
+    m = MeshModel("kick_scooter" if scooter else "skateboard")
+    pivots = {}
+
+    pad, roll, wheel = parts(m, pivots)
     if scooter:
         wheel((0, 1.4, -5.4), 1.4, .58, INK)
         wheel((0, 1.4, 5.4), 1.4, .58, INK)
@@ -71,19 +92,7 @@ def build(scooter: bool) -> None:
         pad("deck", GOLD, (0, 1.97, 0), (1.38, .12, 1.38), 1)
         pad("deck", RED, (0, 1.89, 0), (2.08, .12, .26))
 
-    # Meshes are built around their own axles so the game only turns the nodes.
-    path = OUT / f"{m.name}.glb"
-    m.write_glb(path)
-    raw = path.read_bytes()
-    size = struct.unpack_from("<I", raw, 12)[0]
-    doc = json.loads(raw[20:20 + size])
-    for node in doc["nodes"]:
-        if node["name"] in pivots:
-            node["translation"] = pivots[node["name"]]
-    data = json.dumps(doc, separators=(",", ":")).encode()
-    data += b" " * (-len(data) % 4)
-    path.write_bytes(struct.pack("<4sIIII", b"glTF", 2, len(raw) + len(data) - size, len(data), 0x4E4F534A)
-                     + data + raw[20 + size:])
+    write(m, pivots)
 
 
 if __name__ == "__main__":

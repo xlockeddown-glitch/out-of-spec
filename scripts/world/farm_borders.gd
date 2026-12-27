@@ -197,6 +197,11 @@ static var _ground_key: Array = []
 static var _open_ground: Taken
 
 
+## Whether open_ground() can answer at once. Laying a farm's ground takes a second or two, so a page asks this first.
+static func ground_known(world_seed: int) -> bool:
+	return OuterFill.same_farm(OuterFill.made_from(world_seed), _ground_key)
+
+
 static func open_ground(world_seed: int) -> Taken:
 	var key: Array = OuterFill.made_from(world_seed)
 	if OuterFill.same_farm(key, _ground_key):

@@ -172,6 +172,7 @@ const RECORD_SECTIONS: Dictionary = {
 		"xp_sources": ["skill", "xp"],
 		"lab_xp_sources": ["xp"],
 		"lab_gates": ["level", "opens"],
+		"perks": ["skill", "base", "steps"],
 		"effects": ["display_name", "skill", "full"],
 		"unlocks": ["display_name", "skill", "level"],
 	},

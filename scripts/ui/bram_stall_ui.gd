@@ -71,7 +71,12 @@ func _say(entry: Dictionary, answer: String) -> void:
 func _settle() -> void:
 	# Another player's spending says nothing about an unanswered wheel or scooter.
 	for id: String in _unknown.keys():
-		if id.begins_with("wheel") or id == "scooter":
+		if (id == FirstWheels.ELECTRIC and FirstWheels.owns(GameState.rides, GameState.local_player_id, id)) or (id == "cart" and GameState.carts.has(GameState.local_player_id)):
+			_uncertain.erase(id)
+			_unknown.erase(id)
+			if hint in [FarmCommands.MAYBE_DONE_TEXT, ZonePresence.NO_ANSWER]:
+				hint = ""
+		elif id.begins_with("wheel") or id in ["cart", FirstWheels.SCOOTER, FirstWheels.ELECTRIC]:
 			_unknown[id].mark = _mark()
 	super()
 
@@ -178,6 +183,16 @@ func _goods(entries: Array[Dictionary]) -> void:
 		entries.append({"id": "scooter", "text": "Kick scooter   " + cost, "price": cost,
 			"why": FirstWheels.scooter_problem(GameState.rides, who, GameState.skill_level("driving", who), GameState.credits),
 			"key": "BUY", "action": &"buy_scooter", "reply": "Both grips are on tight, Doc. Take it for a spin."})
+	elif not FirstWheels.owns(GameState.rides, who, FirstWheels.ELECTRIC):
+		var cost := "%d CR" % FirstWheels.ELECTRIC_CR
+		entries.append({"id": FirstWheels.ELECTRIC, "text": "Electric scooter   " + cost, "price": cost,
+			"why": FirstWheels.electric_problem(GameState.rides, who, GameState.skill_level("driving", who), GameState.credits),
+			"key": "BUY", "action": &"buy_electric_scooter", "reply": "Battery's full, Doc. She sips from the wall every night."})
+	elif not GameState.carts.has(who):
+		var cost := "%d CR" % GolfCart.PRICE
+		entries.append({"id": "cart", "text": "Golf cart for two   " + cost, "price": cost,
+			"why": GolfCart.problem(GameState, who), "key": "BUY", "action": &"buy_cart",
+			"reply": "Parked beside the bay, Doc. Bring a friend."})
 
 
 func choose(entry: Dictionary) -> void:
@@ -205,6 +220,10 @@ func send(entry: Dictionary) -> String:
 		return await FarmCommands.request(&"check_board_wheel", entry.args)
 	if entry.action == &"buy_scooter":
 		return await FarmCommands.request(&"buy_scooter", [])
+	if entry.action == &"buy_cart":
+		return await FarmCommands.request(&"buy_cart", [])
+	if entry.action == &"buy_electric_scooter":
+		return await FarmCommands.request(&"buy_electric_scooter", [])
 	if entry.action == &"service_wheels" and service.is_valid():
 		return await service.call()
 	return await super(entry)

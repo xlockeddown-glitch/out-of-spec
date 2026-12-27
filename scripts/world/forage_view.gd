@@ -201,6 +201,9 @@ func pick_up(use: Dictionary) -> String:
 		message = page.words
 	else:
 		answer = await FarmCommands.request(&"take_forage", [find.id, use.day])
+		if answer == GameState.SHARP_EYES:
+			message = ForageUI.sharp_pickup(find.kind)
+			answer = ""
 	if farm != _loads:
 		return ""
 	_asking = false
