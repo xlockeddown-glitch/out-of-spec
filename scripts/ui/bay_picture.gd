@@ -17,7 +17,10 @@ var island := Control.new()
 var trees := Control.new()
 var rocks := Control.new()
 var mark: Mark = Mark.OPEN
+## Has the focus: the bay that Accept sends.
 var active: bool
+## Only under the mouse.
+var warm: bool
 var elapsed: float
 var duration: float
 var lift: float
@@ -65,6 +68,7 @@ func fill(count: int, kind: int, picked: bool) -> void:
 	group(rocks, ROCKS[kind], kind + 1, [41, 40, 36][kind], 9)
 	rocks.position = Vector2(108 - rocks.size.x / 2, 191 - rocks.size.y)
 	active = false
+	warm = false
 	show_mark(Mark.PICKED if picked else Mark.OPEN)
 
 
@@ -73,12 +77,15 @@ func show_mark(next: Mark) -> void:
 	_react(0.28 if mark == Mark.WRONG else 0.42 if mark == Mark.RIGHT else 0.0)
 
 
-func highlight(on: bool) -> void:
-	if active == on:
+func highlight(focused: bool, hovered: bool = false) -> void:
+	if active == focused and warm == hovered:
 		return
-	active = on
-	if mark in [Mark.OPEN, Mark.PICKED]:
-		_react(0.32 if on else 0.0)
+	var woke: bool = focused and not active or hovered and not warm and not focused
+	active = focused
+	warm = hovered
+	if mark in [Mark.OPEN, Mark.PICKED] and (woke or not active and not warm):
+		_react(0.32 if woke else 0.0)
+	queue_redraw()
 
 
 func _react(seconds: float) -> void:
@@ -95,7 +102,7 @@ func _process(delta: float) -> void:
 	var wave: float = sin(PI * t) if t < 1 else 0.0
 	shake = 6 * (1 - t) * sin(t * TAU * 2) if mark == Mark.WRONG else 0.0
 	hop = absf(sin(t * PI * 1.5)) * 32 * (1 - t) if mark == Mark.RIGHT else 0.0
-	glint = wave if active and mark in [Mark.OPEN, Mark.PICKED] else 0.0
+	glint = wave if (active or warm) and mark in [Mark.OPEN, Mark.PICKED] else 0.0
 	lift = glint * 7
 	_place()
 	set_process(t < 1)
@@ -108,17 +115,25 @@ func _place() -> void:
 	queue_redraw()
 
 
-func _draw() -> void:
-	var edge: Color = EDGE if active or mark != Mark.OPEN else NotebookPaper.PAPER_EDGE
-	var face: Color = NotebookUI.HIGHLIGHTER if active else PAPER.lightened(0.45)
-	var frame := ScopeTheme.box(face, edge, 4 if active else 2, 20, 0)
+## Focus has a thick edge and a second line inside it. A resting mouse only tints the paper.
+func frames() -> Array[StyleBoxFlat]:
+	var edge: Color = EDGE if active or warm or mark != Mark.OPEN else NotebookPaper.PAPER_EDGE
+	var paper: Color = PAPER.lightened(0.45)
+	var face: Color = NotebookUI.HIGHLIGHTER if active else paper.lerp(NotebookUI.HIGHLIGHTER, 0.35) if warm else paper
+	var frame := ScopeTheme.box(face, edge, 5 if active else 2, 20, 0)
 	frame.border_width_bottom += 3
-	draw_style_box(frame, Rect2(Vector2.ZERO, size))
+	var out: Array[StyleBoxFlat] = [frame]
 	if active:
-		var ring := ScopeTheme.box(face, EDGE, 2, 16, 0)
+		var ring := ScopeTheme.box(face, EDGE, 3, 14, 0)
 		ring.draw_center = false
-		draw_style_box(ring, Rect2(Vector2.ZERO, size).grow(-7))
+		ring.set_expand_margin_all(-9)
+		out.append(ring)
+	return out
 
+
+func _draw() -> void:
+	for frame: StyleBoxFlat in frames():
+		draw_style_box(frame, Rect2(Vector2.ZERO, size))
 	if mark == Mark.OPEN:
 		return
 	var seal := Vector2(size.x - 13, 13)

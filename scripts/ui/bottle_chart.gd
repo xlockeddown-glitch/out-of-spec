@@ -220,7 +220,8 @@ func _process(_delta: float) -> void:
 			dismiss()
 		_fit()
 		for bay: Picture in bays:
-			bay.highlight(not paid and not waiting and not bay.disabled and (bay.has_focus() or bay.is_hovered()))
+			var ready: bool = not paid and not waiting and not bay.disabled
+			bay.highlight(ready and bay.has_focus(), ready and bay.is_hovered())
 		return
 	prompt.visible = _available() and post.target() >= 0
 	if prompt.visible:
@@ -286,7 +287,7 @@ func receipt() -> void:
 	if letter.is_empty():
 		return
 	if not paid:
-		bays[pick].show_mark(Picture.Mark.RIGHT)
+		_mark_right()
 	paid = true
 	pick = -1
 	retry.hide()
@@ -298,6 +299,16 @@ func receipt() -> void:
 		GameState.phone_message.emit("Bottle saved. " + letter)
 
 
+# A receipt can belong to an earlier try, so the rules say which bay it was, not the newest pick.
+func _mark_right() -> void:
+	var right: int = Rules.answer(day, slot, GameState.world_seed)
+	for i: int in bays.size():
+		if i == right:
+			bays[i].show_mark(Picture.Mark.RIGHT)
+		elif bays[i].mark in [Picture.Mark.PICKED, Picture.Mark.WAITING]:
+			bays[i].show_mark(Picture.Mark.OPEN)
+
+
 func reply(answer: String) -> void:
 	waiting = false
 	receipt()
@@ -305,7 +316,7 @@ func reply(answer: String) -> void:
 		return
 	if answer in ["", Rules.ALREADY]:
 		message.text = "Saved. Waiting for the letter."
-		bays[pick].show_mark(Picture.Mark.RIGHT)
+		_mark_right()
 		paid = true
 		retry.hide()
 		if page.visible:
@@ -330,6 +341,10 @@ func reply(answer: String) -> void:
 		else:
 			bays[pick].show_mark(Picture.Mark.OPEN)
 			message.text = "This try wasn't saved. " + answer
+			# Send again is about to hide, and a hidden key would take the focus with it.
+			if page.visible and retry.has_focus():
+				bays[pick].grab_focus()
+				guard = Time.get_ticks_msec() + 350
 		retry.hide()
 		pick = -1
 	if expired and not paid:
