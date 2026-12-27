@@ -292,9 +292,15 @@ func _sync_rider(player_id: String, ride_node: Node3D) -> void:
 		_friends.erase(player_id)
 		if player_id == GameState.local_player_id and _own != null and not CoopWalkers.driving.has(player_id):
 			last = _own.model
-			_own.set_physics_process(false)
 		if last != null:
 			made.board(last, _ground_spot(ride_node, player_id) if ride_node is RoverController else Vector3.INF, ride_node.global_position)
+			# The seat has the walker's picture now. A ride can end before the next physics
+			# step, so the empty walker must not wait for one.
+			if _own != null and last == _own.model:
+				_aim(made)
+				_own.set_physics_process(false)
+				_own.queue_free()
+				_own = null
 	var model: Passenger = _riders[player_id]
 	model.dress_suit(player_id)
 	model.set_loadout(_parts_of(player_id))
