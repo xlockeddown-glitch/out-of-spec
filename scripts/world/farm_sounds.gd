@@ -72,6 +72,7 @@ var _wheels: AudioStreamPlayer
 var _hum: AudioStreamPlayer
 var _seated: Array = []
 var _wheel_share: float
+var _hum_share: float
 var _wheel_fade: float
 var _wheel_sample_s: float
 var _wheel_candidate: StringName
@@ -147,6 +148,7 @@ func _hush() -> void:
 		_wheels.stop()
 		_hum.stop()
 		_wheel_share = 0.0
+		_hum_share = 0.0
 		_wheel_fade = 0.0
 		_wheel_sample_s = 0.0
 		_wheel_candidate = &""
@@ -199,6 +201,7 @@ func _step_loops(delta: float) -> void:
 
 
 ## Follow the loudest moving board or scooter, fading through silence at a surface change.
+## The hum follows the loudest one with a charged battery.
 func _step_wheels(ear: Vector3, delta: float) -> void:
 	var seated: Array = CoopWalkers.driving.keys()
 	for who: String in CoopWalkers.riding:
@@ -208,10 +211,11 @@ func _step_wheels(ear: Vector3, delta: float) -> void:
 		if not who in _seated:
 			ask(&"boop")
 	_seated = seated
-	if CoopWalkers.rolling.is_empty() and _wheel_share == 0.0 and seated.is_empty() and not _hum.playing:
+	if CoopWalkers.rolling.is_empty() and seated.is_empty() and _wheel_share == 0.0 and _hum_share == 0.0:
 		return
 	var best: String = ""
 	var loudest: float = 0.0
+	var powered: float = 0.0
 	for who: String in CoopWalkers.rolling.keys() + CoopWalkers.driving.keys():
 		if not CoopWalkers.out.has(who):
 			continue
@@ -221,10 +225,12 @@ func _step_wheels(ear: Vector3, delta: float) -> void:
 		if share > loudest:
 			loudest = share
 			best = who
-	var cart := CoopWalkers.driving.has(best)
-	_hum.pitch_scale = 0.8 if cart else 1.0
-	var powered: bool = cart or CoopWalkers.rolling.get(best) == FirstWheels.ELECTRIC and GameState.ride_charge(best) > 0.0
-	_set_loop(_hum, loudest if powered else 0.0, MOTOR_DB - 12.0)
+		var cart: bool = CoopWalkers.driving.has(who)
+		if (cart or CoopWalkers.rolling.get(who) == FirstWheels.ELECTRIC and GameState.ride_charge(who) > 0.0) and share > powered:
+			powered = share
+			_hum.pitch_scale = 0.8 if cart else 1.0
+	_hum_share = move_toward(_hum_share, powered, FADE_PER_S * delta)
+	_set_loop(_hum, _hum_share, MOTOR_DB - 12.0)
 	_wheel_sample_s -= delta
 	if best != "":
 		var pose: Array = CoopWalkers.out[best]
