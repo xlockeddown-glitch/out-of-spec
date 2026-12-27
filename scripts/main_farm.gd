@@ -669,7 +669,7 @@ func _ready() -> void:
 	_hud.get_parent().add_child(CoopUI.new())
 	var actions := ActionsMenuUI.new(ActionsMenuUI.farm_actions())
 	actions.nearby = here_actions
-	actions.check_here = _fuel.problem
+	actions.check_here = _here_problem
 	actions.use_here = _use_here
 	_hud.get_parent().add_child(actions)
 	_hud.get_parent().add_child(PetsUI.new(_nearby_tame_species))
@@ -1050,7 +1050,7 @@ func _farm_target() -> Dictionary:
 		return {"at": animal["at"], "verb": animal["verb"], "action": &"interact"}
 	var weigh: Dictionary = _weigh_animal_in_reach()
 	if not weigh.is_empty() and GameState.wildlife_survey_active():
-		return {"at": weigh["at"], "verb": weigh["verb"], "action": &"survey"}
+		return {"at": weigh.at, "verb": weigh.verb, "action": &"survey", "group_id": weigh.group_id}
 	var sale: Dictionary = _drum_sale_target()
 	if not sale.is_empty() and not CoopWalkers.on_foot():
 		return sale
@@ -2196,7 +2196,7 @@ func _claim_sight_target() -> Dictionary:
 	var sight: Dictionary = ClaimPatch.sight_at(GameState.claim_state, Vector2(_rover.global_position.x, _rover.global_position.z))
 	if sight.is_empty():
 		return {}
-	return {"at": _rover.global_position, "verb": sight["verb"], "action": &"survey"}
+	return {"at": _rover.global_position, "verb": sight.verb, "action": &"survey", "rover_id": _rover.rover_id}
 
 
 func _use_claim(kind: String) -> void:
@@ -2332,8 +2332,13 @@ func _update_verb_prompt(now: int = Time.get_ticks_msec()) -> void:
 		person = ""
 	_say_prompt(person, now)
 	_verb_prompt.mouse_filter = Control.MOUSE_FILTER_STOP if verb.has("scenery") else Control.MOUSE_FILTER_IGNORE
+	_offers = here_actions(verb)
+	# A sight or a weighing already has the main label. Only the tractor lines fold.
+	if verb.get("action") == &"survey":
+		_offers.erase(verb)
+		if verb.has("reason"):
+			verb = {"at": verb.at, "verb": verb.reason, "action": &""}
 	_point_verb(_verb_prompt, {} if verb.get("verb", "") == VERB_LOOK and _on_errand() else verb, Vector2.ZERO)
-	_offers = here_actions()
 	var first: Dictionary = {} if _offers.is_empty() else _offers[0]
 	for action: StringName in OFFER_ACTIONS:
 		if action != first.get("action", &""):
@@ -2352,7 +2357,7 @@ func _update_verb_prompt(now: int = Time.get_ticks_msec()) -> void:
 			tail = folded
 		else:
 			for i: int in range(1, _offers.size()):
-				tail += "\n" + str(_offers[i].reason) if _offers[i].has("reason") else "\n" + VerbPrompt.text_for(_offers[i].verb, _offers[i].action)
+				tail += "\n" + (_offers[i].reason if _offers[i].has("reason") else VerbPrompt.text_for(_offers[i].verb, _offers[i].action))
 	else:
 		_forget_standing()
 		tail = folded
@@ -2377,13 +2382,37 @@ func _update_verb_prompt(now: int = Time.get_ticks_msec()) -> void:
 		extra.point_at(at, first.verb, first.action, tail)
 
 
-func here_actions() -> Array[Dictionary]:
+func here_actions(verb: Dictionary = verb_target()) -> Array[Dictionary]:
 	var who: String = GameState.local_player_id
 	var tank: Dictionary = GameState.fuel_gauge_target(who)
-	if not _fuel_allowed(tank):
-		return _fuel.here_actions({}, {}, _setup_target())
-	var can: Dictionary = RoverFuel.can_verb(GameState.fuel_can_at(who, tank.get("rover_id", "")))
-	return _fuel.here_actions(tank, can, _setup_target())
+	var can: Dictionary = {}
+	if _fuel_allowed(tank):
+		can = RoverFuel.can_verb(GameState.fuel_can_at(who, tank.get("rover_id", "")))
+	else:
+		tank = {}
+	var rows: Array[Dictionary] = _fuel.here_actions(tank, can, _setup_target())
+	if verb.get("action") == &"survey":
+		verb.player = who
+		var why: String = _here_problem(verb)
+		if why == "":
+			rows.push_front(verb)
+		else:
+			verb.reason = why
+			rows.append(verb)
+	return rows
+
+
+func _here_problem(row: Dictionary) -> String:
+	if row.action != &"survey" or row.player != GameState.local_player_id:
+		return _fuel.problem(row)
+	if row.has("group_id"):
+		if row.group_id != _weigh_animal_in_reach().get("group_id"):
+			return "That animal is out of reach."
+		return GameState.scale_problem()
+	if _rover.rover_id != row.rover_id or CoopWalkers.away_from_own_rover() or _claim_sight_target().get("verb") != row.verb:
+		return ClaimCase.line("nothing_to_sight")
+	var why: String = TagOut.refusal(GameState, GameState.STEERING_ID)
+	return why if why != "" else OrePocket.problem(GameState.get_sensor(GameState.STEERING_ID))
 
 
 func _forget_standing() -> void:
@@ -5053,7 +5082,12 @@ func _buy_can_from_phone() -> void:
 
 
 func _use_here(offer: Dictionary) -> void:
-	if offer.action == &"fuel_can":
+	if offer.action == &"survey":
+		if offer.has("group_id"):
+			_weigh_animal(offer)
+		else:
+			_claim_survey()
+	elif offer.action == &"fuel_can":
 		_use_fuel_can(false, offer.plan)
 	elif offer.action == &"wheel_service":
 		_open_setup(offer.rover_id)

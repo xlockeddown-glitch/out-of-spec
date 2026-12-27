@@ -233,17 +233,15 @@ func rows() -> Array[Dictionary]:
 			groups[JOBS_HEADING].append({ "action": JOB_ACTIONS[i],
 				"label": PlayerText.glue("ACCEPT JOB: " + GameState.job_offer_text(GameState.job_board[i])) })
 	var order: Array = groups.keys()
-	if groups.has(BAY_HEADING):
-		order.erase(BAY_HEADING)
-		order.insert(1 if in_the_bay() else order.size(), BAY_HEADING)
 	var made: Array[Dictionary] = []
 	if nearby.is_valid():
 		var here: Array[Dictionary] = _here if visible else nearby.call()
 		for offer: Dictionary in here:
 			made.append({"action": offer.action, "label": offer.verb, "heading": HERE, "offer": offer})
-		if not here.is_empty() and in_the_bay() and order.has(BAY_HEADING):
-			order.erase(BAY_HEADING)
-			order.push_front(BAY_HEADING)
+	if groups.has(BAY_HEADING):
+		order.erase(BAY_HEADING)
+		var near: int = 1 if made.is_empty() else 0
+		order.insert(near if in_the_bay() else order.size(), BAY_HEADING)
 	for title: String in order:
 		for row: Dictionary in groups[title]:
 			made.append({ "action": row["action"], "label": row["label"], "heading": title })
@@ -468,7 +466,6 @@ func _add_key_cap(button: Button) -> void:
 	cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	(cap.get_child(0) as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(cap)
-	_name_cap(button)
 
 
 func _name_cap(button: Button) -> void:

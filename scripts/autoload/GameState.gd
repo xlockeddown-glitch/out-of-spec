@@ -12336,23 +12336,27 @@ func buy_scooter(player_id: String = "") -> String:
 	return ""
 
 
-func buy_fuel_can(player_id: String = "") -> String:
-	if FarmCommands.guest:
-		return "The host handles fuel cans."
-	var who: String = _player(player_id)
+func buy_can_problem(who: String) -> String:
 	if not fuel_at_bram_bay(who):
 		return "Walk to Bram's bay, or park the rover in it, then buy a can."
 	if RoverFuel.holding(fuel_can_in_hand(who)):
 		return "Your hands are full. Pour the can in or stow it on a rover first."
+	return "" if credits >= RoverFuel.CAN_PRICE_CR else free_can_problem(who)
+
+
+func buy_fuel_can(player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "The host handles fuel cans."
+	var who: String = _player(player_id)
+	var problem: String = buy_can_problem(who)
+	if problem != "":
+		return problem
 	if credits >= RoverFuel.CAN_PRICE_CR:
 		add_credits(-RoverFuel.CAN_PRICE_CR)
 		fuel_in_hand[who] = RoverFuel.CAN_L
 		fuel_changed.emit()
 		post_phone("BRAM: " + _bram_fuel_line("fuel_can", "Ten liters, thirty credits. Pour it before you name the boulder."))
 		return ""
-	var problem: String = free_can_problem(who)
-	if problem != "":
-		return problem
 	_fuel_kind_day[who] = GameClock.get_day_index()
 	fuel_in_hand[who] = RoverFuel.KIND_CAN_L
 	fuel_changed.emit()
@@ -12376,10 +12380,7 @@ func free_can_problem(player_id: String) -> String:
 	return ""
 
 
-func pour_fuel(rover_id: String, player_id: String = "") -> String:
-	if FarmCommands.guest:
-		return "The host handles fuel cans."
-	var who: String = _player(player_id)
+func pour_problem(rover_id: String, who: String) -> String:
 	var target: String = _can_rover_id(rover_id)
 	if rover_id == "" or target == "":
 		return "There is no rover there."
@@ -12387,6 +12388,17 @@ func pour_fuel(rover_id: String, player_id: String = "") -> String:
 		return "Get out of the rover before you pour."
 	if not fuel_actor_near(who, rover_id):
 		return "Stand on foot beside the rover before pouring."
+	return ""
+
+
+func pour_fuel(rover_id: String, player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "The host handles fuel cans."
+	var who: String = _player(player_id)
+	var problem: String = pour_problem(rover_id, who)
+	if problem != "":
+		return problem
+	var target: String = _can_rover_id(rover_id)
 	var tank: float = rover_fuel_liters(rover_id)
 	var hand: float = fuel_can_in_hand(who)
 	var rack: float = fuel_can_on_rover(rover_id)
@@ -19632,6 +19644,15 @@ static func animal_true_weight_kg(seed_value: int, group_id: String, day: int, b
 	return base_kg * (1.0 + frac * spread_frac)
 
 
+func scale_problem() -> String:
+	if is_tagged(HANGING_SCALE_ID):
+		return TagOut.refusal(self, HANGING_SCALE_ID)
+	var scale: DriftingSensor = get_sensor(HANGING_SCALE_ID)
+	if scale == null or scale.get_band() == DriftingSensor.Band.OUT_OF_TOLERANCE or scale.is_overdue(GameClock.get_day_index()):
+		return "Scale out of tolerance. Calibrate it first."
+	return ""
+
+
 ## Weighs one trusting animal from `group_id` on the hanging field scale.
 ## Host-authoritative (one accepted weighing per farm per day [PLACEHOLDER]).
 ## Accepted only when the scale is within MPE (not red) and not overdue.
@@ -19653,17 +19674,15 @@ func weigh_animal(group_id: String, player_id: String = "") -> Dictionary:
 	var true_kg: float = animal_true_weight_kg(world_seed, group_id, today, base_kg, spread)
 	var scale: DriftingSensor = get_sensor(HANGING_SCALE_ID)
 	var reading_kg: float = maxf(0.0, true_kg + (scale.error if scale != null else 0.0))
-	var in_tolerance: bool = (scale != null
-		and scale.get_band() != DriftingSensor.Band.OUT_OF_TOLERANCE
-		and not scale.is_overdue(today))
-	if not in_tolerance:
+	var why: String = scale_problem()
+	if why != "":
 		return {
 			"ok": false,
 			"accepted": false,
 			"group_id": group_id,
 			"reading_kg": reading_kg,
 			"true_kg": true_kg,
-			"reason": "Scale out of tolerance. Calibrate it first.",
+			"reason": why,
 		}
 	animal_weighed_day = today
 	survey_weighings[group_id] = int(survey_weighings.get(group_id, 0)) + 1

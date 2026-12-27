@@ -192,6 +192,13 @@ func test_no_nearby_choice_and_two_players() -> String:
 		await _open()
 		if _menu.rows()[0].heading != "HERE" or _menu.rows()[0].label != "Dip the tank":
 			return "Player two did not see the nearby tractor."
+		var hint: String = "What's next to you is always at the top."
+		if not hint in _menu._hint.text:
+			return "Player two missed the first hint."
+		_tap(JOY_BUTTON_B)
+		await _open()
+		if hint in _menu._hint.text:
+			return "Player two saw the hint twice."
 		_tap(JOY_BUTTON_B)
 		GameState.local_player_id = HOST
 		await _open()
@@ -257,11 +264,12 @@ func test_stale_dip_and_keyboard() -> String:
 		var why: String = await _first("Dip the tank")
 		if why != "":
 			return why
-		var key := InputEventKey.new()
-		key.physical_keycode = KEY_F2
-		key.pressed = true
-		Input.parse_input_event(key)
-		Input.flush_buffered_events()
+		for down: bool in [true, false]:
+			var key := InputEventKey.new()
+			key.physical_keycode = KEY_F2
+			key.pressed = down
+			Input.parse_input_event(key)
+			Input.flush_buffered_events()
 		_tap(JOY_BUTTON_B)
 		Controls.last_device = Controls.Device.KEY
 		_farm._update_verb_prompt(100)
@@ -296,3 +304,38 @@ func test_largest_text_with_phone() -> String:
 			return ""))
 	window.size = old
 	return problem
+
+
+func test_check_post_and_tunnel_menu() -> String:
+	var why: String = await _play(func() -> String:
+		CoopWalkers.out.erase(HOST)
+		GameState.claim_state.met = true
+		GameState.claim_changed.emit()
+		await preload("res://tests/test_claim_world.gd").new()._park(_farm, ClaimCase.MARK_AT)
+		await _open()
+		var first: Button = _menu.buttons()[0]
+		if first.text != ClaimCase.line("verb_sight_post") or not first.has_focus():
+			return "Missing sight at the mark. " + first.text
+		_tap(JOY_BUTTON_A)
+		return "" if _farm._hud._log_lines.has(ClaimCase.line("roz_post")) else "A missed the post.")
+	if why != "":
+		return why
+	var caves := preload("res://tests/test_tunnel_walk_scene.gd").new()
+	var scene: Node = await caves._open()
+	# Aboard, D-pad up switches the lights. Use the existing get-out row.
+	await _open()
+	for i: int in 20:
+		var focused: Control = _tree().root.gui_get_focus_owner()
+		if focused != null and focused.get_meta("action", &"") == &"get_out_in":
+			break
+		_tap(JOY_BUTTON_DPAD_DOWN)
+	_tap(JOY_BUTTON_A)
+	await _tree().process_frame
+	await _tree().process_frame
+	await caves._settle()
+	await _open()
+	var first := _tree().root.gui_get_focus_owner() as Button
+	if first == null or first.text != "Dip the tank":
+		return caves._finish("No dip on foot in the tunnel. %s, %s" % [caves._out(), first.text if first else "no focus"])
+	_tap(JOY_BUTTON_A)
+	return caves._finish("" if scene._fuel.dipped == GameState.TUNNEL_ROVER else "Wrong tunnel tank.")
