@@ -66,3 +66,43 @@ static func hint(dial: Vector2i) -> String:
 	if dial.y - dial.x >= 4:
 		return ""
 	return BIG if dial.x >= 36 else ROUND
+
+
+static func wading(at: Vector2) -> bool:
+	return Terrain.water_depth_m(at) > 0.0 or PitWater.is_wading(at)
+
+
+static func smooth(at: Vector2, paving: Dictionary) -> bool:
+	return paving.get(Terrain.cell_at(at), -1) == StonePieces.PAD or OuterFill.on_drawn_path(at, 0.0)
+
+
+static func speed(kind: String, path: bool, uphill_deg: float) -> float:
+	var top: float = (8.5 if path else 5.0) if kind == BOARD else (10.0 if path else 6.0)
+	return top * (1.0 - 0.5 * clampf((uphill_deg - 12.0) / 23.0, 0.0, 1.0))
+
+
+var path: bool
+var sampled: bool
+var next_ms: int = -1
+var pace: float = 0.0
+
+
+## Two readings on the same side before the wheels feel a change.
+func sample(at: Vector2, paving: Dictionary, now: int) -> bool:
+	if now < next_ms:
+		return false
+	var raw: bool = smooth(at, paving)
+	var changed: bool = next_ms >= 0 and raw == sampled and raw != path
+	if next_ms < 0 or changed:
+		path = raw
+	sampled = raw
+	next_ms = now + 200
+	return changed
+
+
+func coast(kind: String, push: float, slope: float, delta: float) -> float:
+	var top: float = speed(kind, path, slope)
+	var goal: float = top * push
+	var rate: float = top / 1.2 if pace < goal else maxf(top, pace) / 0.7
+	pace = move_toward(pace, goal, rate * delta)
+	return pace

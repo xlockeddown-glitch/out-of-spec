@@ -196,7 +196,7 @@ func use() -> void:
 		if CoopWalkers.finders.has(who):
 			hang()
 		else:
-			CoopWalkers.finders[who] = true
+			CoopWalkers.take_finder(who)
 			hook.hide()
 			sample_in = 0
 			message.emit(SurveyNails.DONE if ids.length() == 3 else "The first surveyors lost their paper. Five lamps mark a brass nail.")

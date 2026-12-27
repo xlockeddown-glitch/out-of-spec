@@ -56,7 +56,10 @@ static func heading(keys: Vector2, view: Basis) -> Vector3:
 
 
 func _physics_process(delta: float) -> void:
-	var keys := Vector2.ZERO if PlaytestNotes.is_typing() or RoverController.input_blocked or RoverController.panel_has_stick(get_tree()) else Vector2(
+	var blocked: bool = PlaytestNotes.is_typing() or RoverController.input_blocked or RoverController.panel_has_stick(get_tree())
+	if blocked:
+		CoopWalkers.step_off(GameState.local_player_id)
+	var keys := Vector2.ZERO if blocked else Vector2(
 		Input.get_axis(&"rover_steer_left", &"rover_steer_right"),
 		Input.get_axis(&"rover_forward", &"rover_reverse"))
 	running = not PlaytestNotes.is_typing() and Input.is_action_pressed(&"walk_run")
@@ -133,17 +136,34 @@ static func speed_for(is_running: bool) -> float:
 	return SPEED_MPS * RUN_MULTIPLIER if is_running else SPEED_MPS
 
 
+func _roll(who: String, here: Vector2, to: Vector3, delta: float) -> Vector3:
+	var road: FirstWheels = CoopWalkers.roads[who]
+	road.sample(here, GameState.stone_pieces, Time.get_ticks_msec())
+	if to != Vector3.ZERO:
+		rotation.y = rotate_toward(rotation.y, atan2(-to.x, -to.z), delta * 5.0)
+	var forward := Vector3.FORWARD.rotated(Vector3.UP, rotation.y)
+	var normal: Vector3 = get_floor_normal() if is_on_floor() else Vector3.UP
+	var uphill: float = rad_to_deg(atan2(-normal.dot(forward), normal.y))
+	running = false
+	return forward * road.coast(CoopWalkers.rolling[who], to.length(), uphill, delta)
+
+
 func walk(to: Vector3, delta: float) -> void:
 	var fall: float = 0.0 if is_on_floor() else velocity.y - FALL_MPS2 * delta
-	running = not PlaytestNotes.is_typing() and Input.is_action_pressed(&"walk_run")
-	var speed_mps: float = speed_for(running) * MealBuffs.factor(MealBuffs.MOVE_SPEED, GameState.local_player_id)
-	# Wading, as the rover does.
+	var who: String = GameState.local_player_id
 	var here := Vector2(global_position.x, global_position.z)
-	if Terrain.water_depth_m(here) > 0.0 or PitWater.is_wading(here):
-		speed_mps *= Terrain.WATER_SPEED
-	velocity = to * speed_mps + Vector3.UP * fall
-	if to != Vector3.ZERO:
-		rotation.y = atan2(-to.x, -to.z)
+	var wet: bool = FirstWheels.wading(here)
+	if CoopWalkers.rolling.has(who) and (wet or not CoopWalkers.on_farm(who) or CoopWalkers.hands_busy(who)):
+		CoopWalkers.step_off(who)
+	if CoopWalkers.rolling.has(who):
+		velocity = _roll(who, here, to, delta)
+	else:
+		running = not PlaytestNotes.is_typing() and Input.is_action_pressed(&"walk_run")
+		var pace: float = speed_for(running) * MealBuffs.factor(MealBuffs.MOVE_SPEED, who)
+		velocity = to * pace * (Terrain.WATER_SPEED if wet else 1.0)
+		if to != Vector3.ZERO:
+			rotation.y = atan2(-to.x, -to.z)
+	velocity.y = fall
 	var before: Vector3 = global_position
 	move_and_slide()
 	# The host refuses deep water by its exact edge; the blocks are coarser.
@@ -158,3 +178,6 @@ func walk(to: Vector3, delta: float) -> void:
 		velocity.y = 0.0
 	var speed: Vector3 = get_real_velocity()
 	model.speed_mps = Vector2(speed.x, speed.z).length()
+	if CoopWalkers.rolling.has(who) and FirstWheels.wading(Vector2(global_position.x, global_position.z)):
+		CoopWalkers.step_off(who)
+		model.speed_mps = 0.0

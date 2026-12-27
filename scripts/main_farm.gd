@@ -284,6 +284,7 @@ const TRACTOR_PART_H_M: float = 0.38
 
 
 func _exit_tree() -> void:
+	CoopWalkers.step_off(GameState.local_player_id)
 	if _prompt_person != "":
 		FarmCommands.request(&"npc_prompt", [""])
 	# A request for a walker's pose that the freed scene was waiting on never lands.
@@ -3231,6 +3232,8 @@ func _show_tools(target: Dictionary) -> void:
 	var picked: FarmTools.Tool = _tool_for(target)
 	var line: String = ""
 	match picked:
+		FarmTools.Tool.BOARD, FarmTools.Tool.SCOOTER:
+			line = "Step off" if CoopWalkers.rolling.has(GameState.local_player_id) else "Ride " + FarmTools.NAMES[picked].to_lower()
 		FarmTools.Tool.HANDS:
 			if not target.is_empty():
 				pass
@@ -3431,17 +3434,22 @@ func _fit_hint() -> void:
 
 
 func _use_tool(target: Dictionary) -> bool:
+	if target.get("action") == &"interact":
+		CoopWalkers.step_off(GameState.local_player_id)
 	if _toolbar == null or not _toolbar.free_to_use():
 		return false
 	_sync_tools()
 	var tool: FarmTools.Tool = _tool_for(target)
 	if tool == FarmTools.Tool.HANDS:
+		CoopWalkers.step_off(GameState.local_player_id)
 		return false
 	var why: String = FarmTools.problem(tool, _rover.cell_under(), _rover.is_stopped(), _block_instrument())
 	if why != "":
 		_say_now_and_then(why)
 		return true
 	match tool:
+		FarmTools.Tool.BOARD, FarmTools.Tool.SCOOTER:
+			CoopWalkers.toggle_ride(GameState.local_player_id, FirstWheels.BOARD if tool == FarmTools.Tool.BOARD else FirstWheels.SCOOTER)
 		FarmTools.Tool.PROBE:
 			_read_probe(Inspectable.inspect_text(SOIL_PROBE_PROP))
 		FarmTools.Tool.SEEDS:
@@ -3470,6 +3478,7 @@ func _input(event: InputEvent) -> void:
 			return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _verb_prompt != null and _verb_prompt.visible and _verb_prompt.get_global_rect().has_point(event.position) and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()) and (verb_target().has("nails") or verb_target().has("forage")):
 		get_viewport().set_input_as_handled()
+		CoopWalkers.step_off(GameState.local_player_id)
 		if verb_target().has("forage"):
 			_pick_forage()
 		else:

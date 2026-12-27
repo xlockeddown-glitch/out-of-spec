@@ -125,3 +125,194 @@ func test_daily_driving_cap() -> String:
 	GameClock.elapsed_days = day
 	farm.free()
 	return "" if ok else "Driving cap or next day carry failed."
+
+
+const Network := preload("res://tests/test_coop_walkers.gd")
+const Tractor := preload("res://tests/test_earn_tractor.gd")
+const Toolbar := preload("res://tests/test_toolbar.gd")
+
+
+func test_tag_requires_ownership_and_speed_budget() -> String:
+	var net := Network.new()
+	var w: Node = net._walkers(net._session())
+	w.stand(FRIEND, Vector3.ZERO, 0)
+	var fast: Array = [1.0, 0.0, 0.0, 0.0, 10.0, "@scooter"]
+	w._on_walked(FRIEND, fast, 100)
+	if w.rolling.has(FRIEND) or w.out[FRIEND][0] != 0.0:
+		return net._end_with("Host believed a borrowed tag.")
+	w._on_walked(FRIEND, net._pose(1.0) + ["@scooter"], 200)
+	if w.rolling.has(FRIEND) or w.out[FRIEND][0] != 1.0:
+		return net._end_with("An unowned tag at walking speed must be stripped.")
+	w.farm._give_ride(FRIEND, "scooter")
+	w._on_walked(FRIEND, [2.0, 0.0, 0.0, 0.0, 10.0], 300)
+	w._on_walked(FRIEND, [3.0, 0.0, 0.0, 0.0, 12.0, "@scooter"], 400)
+	if w.out[FRIEND][0] != 1.0:
+		return net._end_with("Host accepted a fast walker or 12 m/s scooter.")
+	w._reach[FRIEND] = [0.0, 400]
+	fast[0] = 11.0
+	w._on_walked(FRIEND, fast, 1400)
+	if w.out[FRIEND][0] != 1.0:
+		return net._end_with("Time on foot refilled at riding speed.")
+	fast[0] = 10.0
+	w._on_walked(FRIEND, fast, 1400)
+	fast[0] = 20.0
+	w._on_walked(FRIEND, fast, 2400)
+	if w.out[FRIEND][0] != 20.0 or w._tagged(FRIEND, w.out[FRIEND]) != fast:
+		return net._end_with("Owned scooter needs the faster refill and tag.")
+	w._on_walked(FRIEND, net._pose(20.0) + ["@finder"], 2500)
+	if not w.finders.has(FRIEND) or w.rolling.has(FRIEND) or w.is_shape(fast + ["@finder"]):
+		return net._end_with("Finder and scooter shared one pose.")
+	for room: String in ["town", "mine"]:
+		w.stand(FRIEND, Vector3.ZERO)
+		if room == "town":
+			w.in_area[FRIEND] = {"area": "town"}
+		else:
+			w.in_zone[FRIEND] = {"zone": "mine"}
+		fast[0] = 1.0
+		w._on_walked(FRIEND, fast)
+		if w.rolling.has(FRIEND):
+			return net._end_with("Riding in " + room)
+		w.in_area.clear()
+		w.in_zone.clear()
+	return net._end_with("")
+
+
+func test_guest_keeps_own_ride() -> String:
+	var net := Network.new()
+	var w: Node = net._walkers(net._session())
+	w.session.commands.guest = true
+	w.stand(ME, Vector3.ZERO)
+	w._set_ride(ME, "board")
+	w._on_told({ME: net._pose(0.0) + ["@finder"], FRIEND: [1.0, 0.0, 0.0, 0.0, 10.0, "@scooter"]})
+	var ok: bool = w.rolling.get(ME) == "board" and w.rolling.get(FRIEND) == "scooter" and w.out[FRIEND].size() == 5
+	w._on_told({ME: net._pose(0.0)})
+	return net._end_with("" if ok and not w.rolling.has(FRIEND) else "Guest lost their pick or kept a missing rider.")
+
+
+func test_boarding_tractor_steps_off() -> String:
+	var net := Network.new()
+	var w: Node = net._walkers(net._session())
+	w.farm.tractor_job = GameState.TRACTOR_JOB_DONE
+	w.stand(ME, Vector3.RIGHT)
+	w.farm._give_ride(ME, "board")
+	w.toggle_ride(ME, "board")
+	var ok: bool = w.rolling.has(ME) and w.get_in(ME) == "" and not w.rolling.has(ME)
+	return net._end_with("" if ok else "Boarding a tractor must put the board away.")
+
+
+func test_step_off_for_hands_and_travel() -> String:
+	var net := Network.new()
+	var w: Node = net._walkers(net._session())
+	var ways: Dictionary = {
+		"passenger": w.went_riding.bind("rover_2"), "inside": w.went_in,
+		"tunnel": w._put_in_zone.bind(ME, ZoneDepth.ZONE, 1, net._pose(0.0)),
+		"mine": w._put_in_zone.bind(ME, MineDepth.ZONE, 1, net._pose(0.0)),
+		"town": w.enter_area.bind(ME, MaybeShed.ID), "dome": w.went_in,
+		"moon": w.moon_moved.bind(w.moon_rooms().keys()[0], Vector3.ZERO, 0.0, 0.0),
+		"fishing": w.fishing_pose.bind(ME, "cast"), "foraging": w.mining_pose.bind(ME, "forage", "", "pick"),
+		"mining": w.mining_pose.bind(ME, "mine", "", "ready"), "drinking": w.coffee_paid.bind(ME),
+		"petting": w.pet_pose.bind(ME, "curlyhair", "lean"), "taming": w.pet_pose.bind(ME, "curlyhair", "meet"),
+		"finder": w.take_finder.bind(ME), "prune": w._on_rover_place, "load": w.forget,
+	}
+	for way: String in ways:
+		w.forget()
+		w.stand(ME, Vector3.ZERO)
+		w._set_ride(ME, "board")
+		ways[way].call()
+		if w.rolling.has(ME):
+			return net._end_with("Did not step off for " + way)
+	return net._end_with("")
+
+
+func test_speeds_slope_paving_and_surface_cost() -> String:
+	var road := FirstWheels.new()
+	var open := Vector2(-103, 71)
+	var pad: Dictionary = {Terrain.cell_at(open): StonePieces.PAD}
+	road.sample(open, {}, 0)
+	if road.path or road.sample(open, pad, 200) or road.sample(open, pad, 399) or not road.sample(open, pad, 400):
+		return "The path edge must hold for 0.2 s."
+	for kind: String in ["board", "scooter"]:
+		var top: float = 8.5 if kind == "board" else 10.0
+		road.pace = 0.0
+		if not is_equal_approx(road.coast(kind, 1.0, 0.0, 0.6), top / 2.0) or road.coast(kind, 1.0, 12.0, 0.6) != top:
+			return "Wrong acceleration on " + kind
+		if FirstWheels.speed(kind, true, 35.0) != top * 0.5 or FirstWheels.speed(kind, true, 23.5) != top * 0.75 or FirstWheels.speed(kind, true, -40.0) != top:
+			return "Wrong slope on " + kind
+		if FirstWheels.speed(kind, false, 0.0) != (5.0 if kind == "board" else 6.0) or road.coast(kind, 0.0, 0.0, 0.7) > 0.001:
+			return "Wrong open speed or braking."
+	var start: int = Time.get_ticks_usec()
+	for i: int in 2000:
+		FirstWheels.smooth(Vector2(i % 200 - 100, i % 177 - 88), GameState.stone_pieces)
+	print("First wheels surface: %.2f us per sample" % ((Time.get_ticks_usec() - start) / 2000.0))
+	return ""
+
+
+func test_ride_distance_only_on_path_and_never_walking() -> String:
+	var net := Network.new()
+	var w: Node = net._walkers(net._session())
+	w.farm._give_ride(ME, "board")
+	w.stand(ME, Vector3.ZERO)
+	w._set_ride(ME, "board")
+	var open := Vector3(-103, 0, 71)
+	w._count_walk(ME, open + Vector3.RIGHT * 50.0, open)
+	var ok: bool = w.farm.skill_xp("driving", ME) == 0
+	w.roads[ME].next_ms = -1
+	w.farm.stone_pieces[Terrain.cell_at(Vector2.ZERO)] = StonePieces.PAD
+	w._count_walk(ME, Vector3.RIGHT * 50.0, Vector3.ZERO)
+	ok = ok and w.farm.skill_xp("driving", ME) == 1 and not w.farm._walk_m_left.has(ME)
+	return net._end_with("" if ok else "Wrong riding or walking XP.")
+
+
+func test_toolbar_keys_stick_interact_panel_talk_run_meal_and_water() -> String:
+	return Tractor.new()._on_the_farm(GameState.TRACTOR_JOB_DONE, func(farm: Node) -> String:
+		var bar: FarmToolbar = farm._toolbar
+		var keys := Toolbar.new()
+		var world := Rect2(0, 0, 960, 720)
+		bar.sync(false)
+		for code: Key in [KEY_7, KEY_8]:
+			GameState._give_ride(ME, "board" if code == KEY_7 else "scooter")
+			bar.sync(false)
+			var key: InputEventKey = keys._key(code)
+			if bar.switch(key, world, true) or not key.is_action("buy_%d" % (code - KEY_0)):
+				return "Bram lost a shop key."
+			if not bar.switch(key, world, false) or bar.tools.picked() != code - KEY_0 or CoopWalkers.rolling.has(ME):
+				return "Picking must not mount."
+			if not farm._use_tool({}) or not CoopWalkers.rolling.has(ME):
+				return "Interact did not mount."
+		var stick := InputEventJoypadMotion.new()
+		stick.axis = JOY_AXIS_RIGHT_X
+		for number: int in [7, 8]:
+			stick.axis_value = -0.9 if number == 7 else 0.9
+			if not bar.switch(stick, world, false) or bar.tools.picked() != number or CoopWalkers.rolling.has(ME):
+				return "Stick missed a slot or switching kept rolling."
+			stick.axis_value = 0.0
+			bar.switch(stick, world, false)
+		farm._use_tool({})
+		var walker: Walker = farm._walkers._own
+		var saved: Dictionary = MealBuffs._active.duplicate(true)
+		MealBuffs.apply(ME, MealBuffs.MOVE_SPEED, 0.15, 60)
+		Input.action_press(&"walk_run")
+		GameState.stone_pieces[Terrain.cell_at(Vector2(-18, 0))] = StonePieces.PAD
+		walker.walk(Vector3.FORWARD, 1.2)
+		Input.action_release(&"walk_run")
+		MealBuffs._active = saved
+		if walker.running or not is_equal_approx(absf(walker.velocity.z), 10.0):
+			return "Run or meal changed scooter speed."
+		var talk := {"action": &"interact", "at": Vector3.ZERO, "verb": "Talk"}
+		if farm._use_tool(talk) or CoopWalkers.rolling.has(ME):
+			return "Talk must win."
+		farm._use_tool({})
+		RoverController.input_blocked = true
+		walker._physics_process(0.016)
+		RoverController.input_blocked = false
+		if CoopWalkers.rolling.has(ME):
+			return "Screen kept riding."
+		farm._use_tool({})
+		walker.global_position = Vector3(63, 1.3, 10)
+		walker.walk(Vector3.ZERO, 0.016)
+		CoopWalkers.moved(walker.global_position, 0.0, 0.0)
+		farm._use_tool({})
+		if CoopWalkers.rolling.has(ME) or CoopWalkers.ride_problem(ME) == "":
+			return "Wading must step off and prevent mounting."
+		bar.sync(true)
+		return "" if not bar.tools.slots.has(7) and not bar.tools.slots.has(8) else "Rides appeared in rover.")
