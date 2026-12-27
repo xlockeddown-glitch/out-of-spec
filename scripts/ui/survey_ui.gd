@@ -109,6 +109,10 @@ func _ready() -> void:
 	footer.add_child(_close)
 	get_viewport().size_changed.connect(_fit)
 	GameState.survey_changed.connect(_changed)
+	GameState.recal_changed.connect(_map.queue_redraw)
+	GameState.drift_exposure_changed.connect(_map.queue_redraw)
+	GameState.oirm_changed.connect(_map.queue_redraw)
+	GameState.calibration_recorded.connect(_map.queue_redraw.unbind(1))
 	_fit()
 	_refresh()
 
@@ -386,9 +390,21 @@ class SurveyMap extends Control:
 			var cart := to_px(GolfCart.flat(GameState.carts[who].at.origin))
 			draw_rect(Rect2(cart - Vector2(6, 4), Vector2(12, 8)), MARK)
 			_label(cart + Vector2(9, -4), "Cart", MARK)
+		var place: Dictionary = recal_mark()
+		if place.has("at"):
+			var spot: Vector2 = to_px(place.at)
+			draw_circle(spot, 9.0, SurveyUI.PAPER)
+			draw_circle(spot, 6.0, SurveyUI.RUST)
+			_label(spot + Vector2(12, -10), place.name, SurveyUI.RUST)
 		_north()
 		_scale_bar(s)
 		draw_rect(Rect2(Vector2.ZERO, size), ScopeTheme.ENAMEL_LIP, false, 3.0)
+
+	static func recal_mark() -> Dictionary:
+		var who: String = GameState.local_player_id
+		if not GameSettings.show_the_way() or QuestGuide.guided(GameState, who) != RecoveryChain.QUEST:
+			return {}
+		return QuestGuide.where_is(QuestGuide.pinned_place(GameState, who))
 
 	func _pin(row: Dictionary, s: float) -> void:
 		var at: Vector2 = to_px(row.cross)

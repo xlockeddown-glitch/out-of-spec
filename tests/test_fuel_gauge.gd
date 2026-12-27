@@ -622,6 +622,8 @@ func test_walker_prompts_keys_and_guest_requests_on_both_screens() -> String:
 					problem = "%s did not show the dipstick on the selected tractor." % file
 				if farm and scene._rover.has_node("VisualRoot/FuelDipstick"):
 					problem = "Dipping a teammate's tank showed a stick on our tractor."
+				if farm and RecoveryChain.dipped_rover(GameState) != rid:
+					problem = "The guest's Long Recal guide missed the dip."
 				scene._update_verb_prompt()
 			var prompt: VerbPrompt = scene._dip_prompt if dip else scene._calibrate_prompt
 			var verb: String = "Dip the tank" if dip else "Calibrate fuel gauge"

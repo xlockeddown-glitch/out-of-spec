@@ -123,6 +123,8 @@ static func fuel_row(liters: float, with_can: bool = false) -> String:
 ## One instance per view. The host keeps the real dip. A guest can also see
 ## a change of day or fuel before asking the host to use a dip.
 var dipped: String = ""
+## The tank _liters and _day belong to, kept after the player walks off.
+var _known: String = ""
 var _player: String = ""
 var _liters: float
 var _day: int
@@ -132,19 +134,45 @@ var generation: int = 0
 func reset() -> void:
 	generation += 1
 	dipped = ""
+	_known = ""
 
 
-func remember(rid: String) -> void:
+func remember(rid: String, day: int = GameClock.get_day_index()) -> void:
 	_player = GameState.local_player_id
 	dipped = rid
+	_known = rid
 	_liters = GameState.rover_fuel_liters(rid)
-	_day = GameClock.get_day_index()
+	_day = day
+	# The guest sees its own confirmed dip. The host still checks the tank on every request.
+	if FarmCommands.guest and GameState._fuel_dips.get(GameState._tank_id(rid), -1) != day:
+		GameState._fuel_dips[GameState._tank_id(rid)] = day
+		GameState.fuel_changed.emit()
+
+
+func forget(rid: String) -> void:
+	dipped = ""
+	_known = ""
+	if FarmCommands.guest:
+		GameState._fuel_dips.erase(GameState._tank_id(rid))
+		GameState.fuel_changed.emit()
+
+
+## During a Long Recal any dip made today still counts after a walk or a scene change.
+func _recall_dip(rid: String) -> void:
+	if GameState._fuel_dips.get(GameState._tank_id(rid), -1) != GameClock.get_day_index():
+		dipped = ""
+	elif _known != rid or _day != GameClock.get_day_index() or _player != GameState.local_player_id:
+		remember(rid)
+	else:
+		dipped = rid
 
 
 ## Both the prompt and HERE use this order. Keep refusals readable after the live choices.
 func here_actions(tank: Dictionary, can: Dictionary, wheels: Dictionary = {}) -> Array[Dictionary]:
 	var rid: String = tank.get("rover_id", "")
-	if rid != dipped or _player != GameState.local_player_id:
+	if rid != "" and RecoveryChain.is_running(GameState):
+		_recall_dip(rid)
+	elif rid != dipped or _player != GameState.local_player_id:
 		dipped = ""
 	if rid == "" and can.is_empty() and wheels.is_empty():
 		return []

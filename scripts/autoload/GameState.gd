@@ -3437,6 +3437,13 @@ func _nudge_surface_rovers() -> void:
 ## as in farm_dict_problem()): only these are put, and `data` holds this farm's own for the rest.
 func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 	var part: bool = not came.is_empty()
+	# A guest can keep a confirmed dip while a friend drives a different tractor.
+	if not part or not FarmCommands.guest:
+		_fuel_dips.clear()
+	elif came.has("rover_fuel"):
+		for tank: String in _fuel_dips.keys():
+			if data.rover_fuel.get(tank, RoverFuel.TANK_L) != rover_fuel_liters(tank):
+				_fuel_dips.erase(tank)
 	maybe_holder = data.get("maybe_holder", "") if FarmCommands.guest else ""
 	hut_holder = data.get("hut_holder", "") if FarmCommands.guest else ""
 	gnat_jars = data.get("gnat_jars", {}).duplicate(true) if FarmCommands.guest else {}
@@ -3616,7 +3623,6 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 		rover_battery[rid] = clampf(float(rover_battery[rid]), 0.0, 1.0)
 	for rid: Variant in rover_fuel:
 		rover_fuel[rid] = clampf(float(rover_fuel[rid]), 0.0, RoverFuel.TANK_L)
-	_fuel_dips.clear()
 	# A farm predating the gauge receives fresh instruments even late in a game.
 	var today: int = GameClock.get_day_index()
 	if not data["sensors"].has(FUEL_GAUGE_ID):
@@ -4280,6 +4286,8 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 	if was_adjusted:
 		_recall_lost_robot_work(record)
 	_note_exposure(false, today)
+	if traceable:
+		RecoveryChain.settle(self, instrument_id)
 	calibration_recorded.emit(record)
 	Pairing.after_calibration(self, record, prior_drift)
 	NpcMoods.event(self, "calibration", "good" if traceable and result == CalUncertainty.PASS else "poor", performed_by if robot_id == "" else "")
@@ -8074,6 +8082,7 @@ func _hold_relay_lock() -> void:
 		var lapsed: bool = sensor.is_overdue(today)
 		sensor.error = 0.0
 		sensor.cal_due_day = today + sensor.cal_interval_days
+		RecoveryChain.settle(self, id)
 		if certificates[id]["due_day"] != sensor.cal_due_day:
 			# A copy: the certificate log keeps the one that was issued.
 			certificates[id] = certificates[id].duplicate()
@@ -9857,6 +9866,7 @@ func oirm_calibrate(standard_id: String, day: int) -> Dictionary:
 		_recall_unproven(standard_id, previous)
 	elif not cert["as_found_in_tolerance"]:
 		_recall_and_post(standard_id, zeroed["as_found"], int(previous.get("day", 0)))
+	RecoveryChain.settle(self, standard_id)
 	oirm_changed.emit()
 	return cert
 
@@ -12918,6 +12928,7 @@ func dip_fuel_tank(rover_id: String, player_id: String = "") -> Variant:
 	var dipped: float = snappedf(clampf(liters + dip.error, 0.0, RoverFuel.TANK_L), dip.resolution)
 	var gauge: float = NAN if is_tagged(FUEL_GAUGE_ID) else rover_fuel_reading(rover_id)
 	_fuel_dips[_tank_id(rover_id)] = GameClock.get_day_index()
+	fuel_changed.emit()
 	var off: float = gauge - dipped
 	var line: String = "DIPSTICK: %s. The gauge says %s." % [SP811.number(dipped, 2) + " L", RoverFuel.text(gauge)]
 	if is_nan(gauge):

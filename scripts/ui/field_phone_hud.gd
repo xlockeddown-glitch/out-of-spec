@@ -120,6 +120,10 @@ var _exposure_label: Label
 var _certainty_label: Label
 ## The Long Recal's one line (RecoveryChain.phone_text), under Drift Exposure; hidden with none.
 var _recal_label: Label
+var _recal_title: Label
+var _recal_step: Label
+var _recal_short: String = ""
+var _fuel_seen: Array = []
 ## The pinned open quest's title and current step under the clock row; hidden when none.
 var _pinned_label: Label
 ## The molt, once Husbandry shows it on the phone; hidden until then.
@@ -357,6 +361,8 @@ func _make_strip() -> void:
 
 ## Runs before any row is read again, so the new farm is not measured against the old one.
 func _forget_farm() -> void:
+	_alerts.clear()
+	_recal_short = ""
 	_letter = {}
 	_jobs_seen = false
 	_jobs_known = PackedStringArray()
@@ -534,7 +540,6 @@ func _collect_alerts() -> PackedStringArray:
 	elif _status_label.text == TagOut.TAG: alerts.append("Steering tagged out")
 	if _silk_warning: alerts.append("Silk worn")
 	if glitch != "" and GameSettings.reduced_effects(): alerts.append(glitch)
-	if _recal_label != null and _recal_label.visible: alerts.append(_recal_label.text)
 	if _exposure_label != null and _exposure_label.visible and GameState.exposure_tier > 0:
 		alerts.append(_exposure_label.text)
 	if _molt_label != null and _molt_label.visible and _way == "":
@@ -593,6 +598,9 @@ func _refresh_strip() -> void:
 	var pinned: String = _pinned_label.text if _pinned_label != null and _pinned_label.visible else ""
 	# One line for the goal: the pinned step, or else the job under way. The second line takes turns.
 	var next: String = pinned if pinned != "" else job
+	# The Long Recal's own short line, whole, and only while it is the quest that leads the way.
+	var recal: bool = pinned != "" and _recal_short != "" and QuestGuide.guided(GameState, GameState.local_player_id) == RecoveryChain.QUEST
+	if recal: next = _recal_short
 	var others: PackedStringArray = []
 	if pinned != "" and job != "": others.append(job)
 	if _driving and zero_steering_pressed.has_connections(): others.append(_zero_button.text.replace("  ", " "))
@@ -603,6 +611,7 @@ func _refresh_strip() -> void:
 		warning = "%d warnings: %s" % [alerts.size(), warning]
 	var dusty: bool = Weather.storm_on(GameState.world_seed, GameClock.get_day_index())
 	if _way != "" and lights != "": others.append(lights)
+	strip.fit_priority = recal and warning == ""
 	strip.tell(_clock_label.text, _credits_label.text, dusty, next, warning, ", ".join(offers), key, _way if _way != "" else lights, others, _way != "")
 	_watch_readings()
 
@@ -741,6 +750,7 @@ static func _size_key(key: Button, base: int) -> void:
 
 
 func _ready() -> void:
+	mouse_force_pass_scroll_events = false
 	add_to_group(PHONE_GROUP)
 	_keep_width()
 	get_viewport().size_changed.connect(_keep_width)
@@ -910,6 +920,10 @@ func _ready() -> void:
 	for shown: StringName in EXPOSURE_SIGNALS:
 		GameState.connect(shown, _refresh_exposure)
 	GameState.recal_changed.connect(_refresh_exposure)
+	GameState.fuel_changed.connect(_check_dip)
+	GameState.farm_fuel_changed.connect(_refresh_exposure)
+	GameState.credits_changed.connect(_check_credits)
+	GameClock.day_started.connect(_refresh_exposure.unbind(1))
 	GameState.calibration_recorded.connect(_on_calibration_recorded)
 	GameState.tractor_job_changed.connect(_refresh_pinned)
 	GameState.enclosures_changed.connect(_refresh_tanks_card)
@@ -939,6 +953,11 @@ func _exit_tree() -> void:
 	for shown: StringName in EXPOSURE_SIGNALS:
 		if GameState.is_connected(shown, _refresh_exposure):
 			GameState.disconnect(shown, _refresh_exposure)
+	if GameState.fuel_changed.is_connected(_check_dip):
+		GameState.fuel_changed.disconnect(_check_dip)
+		GameState.farm_fuel_changed.disconnect(_refresh_exposure)
+		GameState.credits_changed.disconnect(_check_credits)
+		GameClock.day_started.disconnect(_refresh_exposure.unbind(1))
 	if GameState.recal_changed.is_connected(_refresh_exposure):
 		GameState.recal_changed.disconnect(_refresh_exposure)
 	if GameState.calibration_recorded.is_connected(_on_calibration_recorded):
@@ -994,7 +1013,7 @@ func _find_step() -> void:
 	var lists: Dictionary = QuestLog.of(GameState, GameState.local_player_id)
 	for row: Dictionary in lists.get(QuestLog.OPEN, []):
 		if str(row.get("id", "")) == pinned_id:
-			var step: String = QuestLog.step_text(row)
+			var step: String = _recal_short if row.id == RecoveryChain.QUEST else QuestLog.step_text(row)
 			_pinned_label.text = PlayerText.glue("%s: %s%s" % ["PINNED" if pinned_id == QuestPin.pinned() else NEXT, str(row.get("title", "")), "" if step == "" else " - " + step])
 			_pinned_label.show()
 			if _goal_card != null:
@@ -1050,7 +1069,7 @@ func _refresh_quests_card() -> void:
 		if entries.size() >= MAX_OPEN_QUESTS_SHOWN:
 			break
 		var title: String = str(row.get("title", qid))
-		var step: String = QuestLog.step_text(row)
+		var step: String = _recal_short if row.id == RecoveryChain.QUEST else QuestLog.step_text(row)
 		var label_text: String = PlayerText.glue(("PINNED · " if qid == pinned_id else "PIN · ") + title + ("" if step == "" else " - " + step))
 		entries.append({"id": qid, "text": label_text})
 		sig.append(qid + "|" + label_text)
@@ -1478,7 +1497,12 @@ func _build_pages() -> void:
 	_credibility_card = cred_rows.get_parent() as PanelContainer
 	_tasks_page.add_child(_credibility_card)
 	cred_rows.add_child(_card_caption("LAB & CONTRACT"))
-	for node: Label in [_credibility_label, _certainty_label, _exposure_label, _recal_label, _gauge_label]:
+	_recal_title = _card_caption("")
+	_recal_step = ScopeTheme.label("", ScopeTheme.CARD_INK, scaled_font(16))
+	cred_rows.add_child(_recal_title)
+	cred_rows.add_child(_recal_step)
+	_recal_label.add_theme_font_size_override(&"font_size", scaled_font(13))
+	for node: Label in [_recal_label, _credibility_label, _certainty_label, _exposure_label, _gauge_label]:
 		node.reparent(cred_rows, false)
 		if node != _certainty_label:
 			_ink(node)
@@ -2177,6 +2201,18 @@ func _on_calibration_recorded(_record: Dictionary) -> void:
 	_refresh_exposure()
 
 
+## Fuel for the farm tank or a trip to OIRM may be in reach now, or no longer.
+func _check_credits(_credits: int) -> void:
+	if RecoveryChain.is_running(GameState):
+		_refresh_exposure()
+
+
+## Driving changes fuel constantly. Only a dip or a can changes the guide.
+func _check_dip() -> void:
+	if RecoveryChain.is_running(GameState) and _fuel_seen != RecoveryChain.fuel_marks(GameState):
+		_refresh_exposure()
+
+
 func _refresh_exposure() -> void:
 	_certainty_label.visible = GameState.certainty_stage == "subscribed"
 	if _certainty_label.visible:
@@ -2186,6 +2222,18 @@ func _refresh_exposure() -> void:
 	var recal: String = RecoveryChain.phone_text(GameState)
 	_recal_label.visible = recal != ""
 	_recal_label.text = PlayerText.glue(recal)
+	_recal_title.visible = _recal_label.visible
+	_recal_step.visible = _recal_label.visible
+	var previous: String = _recal_short
+	_recal_short = ""
+	if recal != "":
+		var step: Dictionary = RecoveryChain.next_step(GameState)
+		_recal_title.text = "LONG RECAL  %d of %d" % [step.step, step.of]
+		_recal_step.text = PlayerText.glue(step.text)
+		_recal_short = PlayerText.glue(step.short)
+		_fuel_seen = RecoveryChain.fuel_marks(GameState)
+	if previous != _recal_short:
+		_refresh_pinned()
 	_update_credibility_card()
 	_refresh_strip()
 	# The same signal brings a tag going on or off.
