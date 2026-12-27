@@ -100,7 +100,9 @@ static func smooth(at: Vector2, paving: Dictionary) -> bool:
 	return paving.get(Terrain.cell_at(at), -1) == StonePieces.PAD or OuterFill.on_drawn_path(at, 0.0)
 
 
-static func speed(kind: String, path: bool, uphill_deg: float) -> float:
+static func speed(kind: String, path: bool, uphill_deg: float, empty: bool = false) -> float:
+	if kind == ELECTRIC and empty:
+		return 4.0
 	var top: float = SPEEDS[kind].path if path else SPEEDS[kind].open
 	return top * (1.0 - 0.5 * clampf((uphill_deg - 12.0) / 23.0, 0.0, 1.0))
 
@@ -124,8 +126,8 @@ func sample(at: Vector2, paving: Dictionary, now: int) -> bool:
 	return changed
 
 
-func coast(kind: String, push: float, slope: float, delta: float) -> float:
-	var top: float = speed(kind, path, slope)
+func coast(kind: String, push: float, slope: float, delta: float, empty: bool = false) -> float:
+	var top: float = speed(kind, path, slope, empty)
 	var goal: float = top * push
 	var rate: float = top / 1.2 if pace < goal else maxf(top, pace) / 0.7
 	pace = move_toward(pace, goal, rate * delta)

@@ -129,8 +129,10 @@ var out: Dictionary = {}
 # Cosmetic only. The sixth pose field already carries short place tags.
 const FINDER: String = "@finder"
 var finders: Dictionary[String, bool] = {}
-const ROLL_BURST_MPS := 11.0
-const RIDE_TAGS := {"@board": FirstWheels.BOARD, "@scooter": FirstWheels.SCOOTER}
+# The guest may still be waiting for the farm update that says the pack is flat.
+const FLAT_GRACE_MS := 4000
+var _flat_until: Dictionary[String, int] = {}
+const RIDE_TAGS := {"@board": FirstWheels.BOARD, "@scooter": FirstWheels.SCOOTER, "@electric": FirstWheels.ELECTRIC}
 var rolling: Dictionary[String, String] = {}
 var last_ride: Dictionary[String, String] = {}
 var roads: Dictionary[String, FirstWheels] = {}
@@ -233,6 +235,8 @@ func start(with_session: Node, with_farm: Node, with_rovers: Node) -> void:
 		session.line_told.connect(_show_line)
 		session.session_closed.connect(_clear_lines)
 		session.lost.connect(_clear_lines)
+		session.lost.connect(_put_rides_away)
+		session.session_closed.connect(_put_rides_away)
 	if session.has_signal(&"sip_ready"):
 		session.sip_ready.connect(coffee_ready)
 		session.sip_told.connect(_sip_told)
@@ -245,6 +249,7 @@ func start(with_session: Node, with_farm: Node, with_rovers: Node) -> void:
 	session.player_left.connect(_on_player_left)
 	session.joined.connect(forget.unbind(1))
 	farm.farm_loaded.connect(forget)
+	farm.ride_charge_changed.connect(_recharged)
 	# Slice 336: after the forget above, a farm whose tractor job is unfinished
 	# puts its host back on foot beside the parked rover.
 	farm.farm_loaded.connect(stand_host_for_tractor)
@@ -261,7 +266,14 @@ func _clear_lines() -> void:
 	gathering.clear()
 
 
+func _recharged() -> void:
+	for who: String in _flat_until.keys():
+		if farm.ride_charge(who) == 1.0:
+			_flat_until.erase(who)
+
+
 func step_off(who: String) -> void:
+	_flat_until.erase(who)
 	rolling.erase(who)
 	roads.erase(who)
 
@@ -272,6 +284,7 @@ func _set_ride(who: String, kind: String) -> void:
 		return
 	finders.erase(who)
 	if rolling.get(who) != kind:
+		_flat_until.erase(who)
 		roads[who] = FirstWheels.new()
 		rolling[who] = kind
 		last_ride[who] = kind
@@ -1198,11 +1211,15 @@ func _tractor_job_open() -> bool:
 	return farm.rover_transforms.has(GameState.ROVER) and not farm.rover_is_away(GameState.ROVER)
 
 
-func forget() -> void:
-	_clear_lines()
+func _put_rides_away() -> void:
 	for who: String in rolling.keys():
 		step_off(who)
 	last_ride.clear()
+
+
+func forget() -> void:
+	_clear_lines()
+	_put_rides_away()
 	finders.clear()
 	_clear_cups()
 	borrowed.clear()
@@ -1503,7 +1520,7 @@ func area_walked(player_id: String, pose: Array, now: int) -> void:
 ## Host: counts a walker's step toward Stamina XP (GameState.add_walk_distance).
 ## `max_m` < 0 counts any step. A positive max drops a longer one: a flood or
 ## another snap. The caller still keeps the pose.
-func _count_walk(player_id: String, from: Vector3, to: Vector3, max_m: float = -1.0) -> void:
+func _count_walk(player_id: String, from: Vector3, to: Vector3, max_m: float = -1.0, now: int = Time.get_ticks_msec()) -> void:
 	var step: float = Vector2(to.x - from.x, to.z - from.z).length()
 	if step <= 0.0:
 		return
@@ -1512,8 +1529,10 @@ func _count_walk(player_id: String, from: Vector3, to: Vector3, max_m: float = -
 	if max_m >= 0.0:
 		step = minf(step, max_m)
 	if rolling.has(player_id):
-		if rolling[player_id] == FirstWheels.ELECTRIC:
+		if rolling[player_id] == FirstWheels.ELECTRIC and farm.ride_charge(player_id) > 0.0:
 			farm.drain_ride(player_id, step)
+			if farm.ride_charge(player_id) == 0.0:
+				_flat_until[player_id] = now + FLAT_GRACE_MS
 		var road: FirstWheels = roads[player_id]
 		road.sample(Vector2(to.x, to.z), farm.stone_pieces, Time.get_ticks_msec())
 		if road.sampled:
@@ -1649,6 +1668,14 @@ static func _entry_cells(area: WalkArea) -> Array[Vector2i]:
 	return out
 
 
+func _ride_limit(who: String, kind: String, now: int) -> float:
+	if kind == "":
+		return BURST_MPS
+	if kind == FirstWheels.ELECTRIC and farm.ride_charge(who) == 0.0 and now >= _flat_until.get(who, 0):
+		return BURST_MPS
+	return FirstWheels.SPEEDS[kind].limit
+
+
 ## Host: a guest says where it walks.
 func _on_walked(player_id: String, pose: Array, now: int = Time.get_ticks_msec()) -> void:
 	var holding: bool = pose.size() == 6 and pose[5] == FINDER
@@ -1671,14 +1698,14 @@ func _on_walked(player_id: String, pose: Array, now: int = Time.get_ticks_msec()
 	if kind != "" and (not on_farm(player_id) or not FirstWheels.owns(farm.rides, player_id, kind)
 			or hands_busy(player_id) or not is_pose(pose) or FirstWheels.wading(Vector2(pose[0], pose[2]))):
 		kind = ""
-	var limit: float = ROLL_BURST_MPS if kind != "" else BURST_MPS
+	var limit: float = _ride_limit(player_id, kind, now)
 	if pose.size() != 5 or not is_pose(pose) or absf(pose[4]) > limit:
 		_refuse(player_id, "a walker at %s" % [pose], now)
 		return
 	var to: Vector3 = spot(pose)
 	var reach: Array = _reach.get(player_id, [BURST_M, now])
 	# Only the time after a believed tag can earn the faster refill.
-	var refill: float = limit if rolling.has(player_id) else BURST_MPS
+	var refill: float = _ride_limit(player_id, rolling.get(player_id, ""), now)
 	var left: float = minf(BURST_M, reach[0] + (now - reach[1]) * refill / 1000.0)
 	var distance: float = spot(out[player_id]).distance_to(to)
 	if distance > left:
@@ -1693,7 +1720,7 @@ func _on_walked(player_id: String, pose: Array, now: int = Time.get_ticks_msec()
 	var speed: float = absf(float(pose[4]))
 	var elapsed_s: float = maxf(0.0, (now - heard) / 1000.0)
 	if speed > STOPPED_MPS:
-		_count_walk(player_id, spot(out[player_id]), to, speed * elapsed_s + WALK_SLACK_M)
+		_count_walk(player_id, spot(out[player_id]), to, speed * elapsed_s + WALK_SLACK_M, now)
 		if farm.has_method(&"tractor_note_move"):
 			farm.tractor_note_move(player_id, spot(out[player_id]), to)
 	_reach[player_id] = [left - distance, now]
@@ -1772,6 +1799,7 @@ func _on_told(poses: Dictionary, now: int = Time.get_ticks_msec()) -> void:
 	for player_id: String in rolling.keys():
 		if player_id != own and not poses.has(player_id):
 			step_off(player_id)
+			last_ride.erase(player_id)
 	for player_id: String in finders.keys():
 		if player_id != own and not poses.has(player_id):
 			finders.erase(player_id)

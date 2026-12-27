@@ -129,3 +129,189 @@ func test_overnight_charge() -> String:
 	w.farm.drain_ride(FRIEND, 500.0)
 	w.farm._on_day_started(2)
 	return net._end_with("" if w.farm.ride_used.is_empty() and readings.back() == 100 else "Overnight fill missed a rider.")
+
+
+func test_host_limits_and_empty_grace() -> String:
+	var net := Network.new()
+	var w: Node = net._walkers(net._session())
+	w.stand(FRIEND, Vector3.ZERO, 0)
+	var fast: Array = [1.0, 0.0, 0.0, 0.0, 13.0, "@electric"]
+	w._on_walked(FRIEND, fast, 100)
+	if w.rolling.has(FRIEND) or w.out[FRIEND][0] != 0.0:
+		return net._end_with("Unowned tag.")
+	for kind: String in ["board", "scooter", E]:
+		w.farm._give_ride(FRIEND, kind)
+	w._on_walked(FRIEND, [1.0, 0.0, 0.0, 0.0, 15.0, "@electric"], 200)
+	w._on_walked(FRIEND, [2.0, 0.0, 0.0, 0.0, 11.0, "@board"], 300)
+	if w.out[FRIEND][0] != 0.0:
+		return net._end_with("Fast board or electric.")
+	w._on_walked(FRIEND, net._pose(0.0) + ["@board"], 400)
+	w._reach[FRIEND] = [0.0, 400]
+	fast[0] = 10.0
+	w._on_walked(FRIEND, fast, 1400)
+	if w.out[FRIEND][0] != 0.0 or w.rolling.get(FRIEND) != "board":
+		return net._end_with("Changing rides earned a faster refill.")
+	fast[0] = 9.5
+	w._on_walked(FRIEND, fast, 1400)
+	w.farm.ride_used[FRIEND] = 1999.0
+	fast[0] = 10.5
+	w._on_walked(FRIEND, fast, 1600)
+	fast[0] = 11.5
+	w._on_walked(FRIEND, fast, 1800)
+	if w.out[FRIEND][0] != 11.5 or w.farm.ride_charge(FRIEND) != 0.0 or w.rolling.get(FRIEND) != E:
+		return net._end_with("Guest snapped back before hearing the battery was flat.")
+	fast[0] = 12.5
+	w._on_walked(FRIEND, fast, 6600)
+	if w.out[FRIEND][0] != 11.5:
+		return net._end_with("Still allowed 13 m/s five seconds after empty.")
+	w.farm._on_day_started(2)
+	if w._flat_until.has(FRIEND):
+		return net._end_with("Overnight charge kept the old grace time.")
+	w._count_walk(FRIEND, Vector3.RIGHT * 155, Vector3.ZERO)
+	w.session.player_left.emit(FRIEND)
+	if w.rolling.has(FRIEND) or w.out.has(FRIEND) or w._flat_until.has(FRIEND) or w.last_ride.has(FRIEND):
+		return net._end_with("Guest ride survived leaving.")
+	w.stand(FRIEND, Vector3.ZERO)
+	if w.rolling.has(FRIEND) or w.farm.ride_used.get(FRIEND) != 155.0:
+		return net._end_with("Rejoining changed charge or mounted.")
+	for room: String in ["town", "mine"]:
+		if room == "town":
+			w.in_area[FRIEND] = {"area": room}
+		else:
+			w.in_zone[FRIEND] = {"zone": room}
+		w._on_walked(FRIEND, net._pose(1.0) + ["@electric"])
+		if w.rolling.has(FRIEND):
+			return net._end_with("Riding in " + room)
+		w.in_area.clear()
+		w.in_zone.clear()
+	w._set_ride(FRIEND, E)
+	w.session.lost.emit()
+	if not w.rolling.is_empty() or not w.last_ride.is_empty():
+		return net._end_with("Still riding after the host left.")
+	return net._end_with("")
+
+
+func test_coast_to_a_push() -> String:
+	if FirstWheels.speed(E, true, 0.0) != 13.0 or FirstWheels.speed(E, false, 0.0) != 8.0:
+		return "Wrong electric speeds."
+	return Tractor.new()._on_the_farm(GameState.TRACTOR_JOB_DONE, func(farm: Node) -> String:
+		GameState._give_ride(HOST, E)
+		CoopWalkers.toggle_ride(HOST, E)
+		var walker: Walker = farm._walkers._own
+		var saved: Dictionary = MealBuffs._active.duplicate(true)
+		MealBuffs.apply(HOST, MealBuffs.MOVE_SPEED, 0.15, 60)
+		Input.action_press(&"walk_run")
+		GameState.stone_pieces[Terrain.cell_at(Vector2(-18, 0))] = StonePieces.PAD
+		walker.walk(Vector3.FORWARD, 1.2)
+		Input.action_release(&"walk_run")
+		MealBuffs._active = saved
+		if walker.running or not is_equal_approx(absf(walker.velocity.z), 13.0):
+			return "Run or meal changed electric speed."
+		farm._show_tools({})
+		var notes: Array[int] = []
+		farm._toolbar.battery_flat.connect(func() -> void: notes.append(1))
+		GameState.drain_ride(HOST, 2000.0)
+		farm._show_tools({})
+		farm._show_tools({})
+		if notes.size() != 1 or farm._hover_hint.text != "Battery's flat. It fills up overnight.":
+			return "Missing or repeated flat message."
+		walker.walk(Vector3.FORWARD, 0.1)
+		if absf(walker.velocity.z) >= 13.0 or absf(walker.velocity.z) <= 4.0:
+			return "Did not coast to a push."
+		CoopWalkers.step_off(HOST)
+		CoopWalkers.toggle_ride(HOST, E)
+		if not CoopWalkers.rolling.has(HOST) or FirstWheels.speed(E, false, 35.0, true) != 4.0:
+			return "Cannot push uphill."
+		walker.walk(Vector3.FORWARD, 1.2)
+		return "" if is_equal_approx(absf(walker.velocity.z), 4.0) else "Wrong pushing speed.")
+
+
+const Tool = FarmTools.Tool
+const Toolbar := preload("res://tests/test_toolbar.gd")
+const Tractor := preload("res://tests/test_earn_tractor.gd")
+
+
+func test_electric_toolbar_and_mouse() -> String:
+	return Tractor.new()._on_the_farm(GameState.TRACTOR_JOB_DONE, _toolbar)
+
+
+func _toolbar(farm: Node) -> String:
+	var bar: FarmToolbar = farm._toolbar
+	var keys := Toolbar.new()
+	var area := Rect2(0, 0, 960, 720)
+	bar.sync(false)
+	GameState._give_ride(HOST, E)
+	bar.sync(false)
+	if bar._new != [Tool.ELECTRIC] or not bar.tools.refresh(false).is_empty():
+		return "Announce the electric once."
+	for cab: bool in [true, false]:
+		var loaded := FarmTools.new()
+		if not loaded.refresh(cab).is_empty() or not loaded.refresh(false).is_empty() or not loaded.slots.has(Tool.ELECTRIC):
+			return "A loaded electric was announced or hidden."
+	bar.tools.pick(Tool.HANDS)
+	var key: InputEventKey = keys._key(KEY_9)
+	if bar.switch(key, area, true) or bar.tools.picked() != Tool.HANDS or not key.is_action("buy_9"):
+		return "The bay lost 9."
+	if not bar.switch(key, area, false) or bar.tools.picked() != 9 or CoopWalkers.rolling.has(HOST):
+		return "9 should only pick the electric."
+	var stick := InputEventJoypadMotion.new()
+	stick.axis = JOY_AXIS_RIGHT_X
+	stick.axis_value = -0.9
+	for event: InputEvent in [stick, keys._wheel(MOUSE_BUTTON_WHEEL_UP, area.get_center())]:
+		bar.tools.pick(Tool.HANDS)
+		if not bar.switch(event, area, false) or bar.tools.picked() != Tool.ELECTRIC:
+			return "Stick or wheel missed the electric."
+	bar.tools.pick(Tool.HANDS)
+	GameState.ride_used[HOST] = 600.0
+	farm._show_tools({})
+	var line: String = bar._line
+	GameState.ride_used[HOST] = 1600.0
+	farm._show_tools({})
+	if bar._charge != 20 or bar._line != line:
+		return "The unselected slot missed a low battery."
+	GameState.ride_used[HOST] = 600.0
+	farm._show_tools({})
+	var at: Vector2 = bar.get_global_transform() * bar.slot_rect(bar._slots.find(Tool.ELECTRIC)).get_center()
+	var click: InputEventMouseButton = keys._wheel(MOUSE_BUTTON_LEFT, at)
+	farm._input(click)
+	farm._show_tools({})
+	if bar._charge != 70 or not bar._line.ends_with("Ride electric, 70%") or CoopWalkers.rolling.has(HOST):
+		return "Wrong electric slot or banner after click."
+	if not farm._use_tool({}) or CoopWalkers.rolling.get(HOST) != E:
+		return "Interact did not mount."
+	GameState.ride_used[HOST] = 1600.0
+	farm._show_tools({})
+	if not bar._line.ends_with("Step off, 20% low"):
+		return "Missing low charge."
+	RoverController.input_blocked = true
+	bar._process(0.016)
+	RoverController.input_blocked = false
+	if CoopWalkers.rolling.has(HOST):
+		return "A screen kept the electric rolling."
+	GameState.ride_used[HOST] = 2000.0
+	farm._show_tools({})
+	if bar._charge != 0:
+		return "The electric slot missed an empty battery."
+	GameState.ride_used[HOST] = 600.0
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 23)
+	GameState.gnat_jars[HOST] = {"day": 4, "mask": 0, "seen": 0}
+	farm._gnats.refresh()
+	farm._gnats._process(0.016)
+	CoopWalkers.moved(ForageView._ground(farm._gnats.spots[0]), 0.0, 0.0)
+	var camera: Camera3D = farm._world_camera
+	var fly: Vector3 = farm._gnats.flies[0].position
+	camera.global_transform = Transform3D(Basis.IDENTITY, fly + Vector3.BACK * 2.0)
+	click.position = farm._world_view.position + camera.unproject_position(fly)
+	if farm.verb_target().get("gnat") != 0 or not farm._use_tool({}) or not CoopWalkers.rolling.has(HOST):
+		return "Could not ride beside the gnat."
+	farm._input(click)
+	if CoopWalkers.rolling.has(HOST):
+		return "Clicking a gnat kept rolling."
+	farm._forage.refresh()
+	CoopWalkers.moved(ForageView._ground(farm._forage.left[0].at), 0.0, 0.0)
+	if not farm.verb_target().has("forage") or not farm._use_tool({}) or not CoopWalkers.rolling.has(HOST):
+		return "Could not ride beside the pickup."
+	farm._verb_prompt.show()
+	click.position = farm._verb_prompt.get_global_rect().get_center()
+	farm._input(click)
+	return "Clicking a pickup prompt kept rolling." if CoopWalkers.rolling.has(HOST) else ""

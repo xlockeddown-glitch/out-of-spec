@@ -74,7 +74,8 @@ func _settle() -> void:
 		if id == FirstWheels.ELECTRIC and FirstWheels.owns(GameState.rides, GameState.local_player_id, id):
 			_uncertain.erase(id)
 			_unknown.erase(id)
-			hint = ""
+			if hint in [FarmCommands.MAYBE_DONE_TEXT, ZonePresence.NO_ANSWER]:
+				hint = ""
 		elif id.begins_with("wheel") or id in [FirstWheels.SCOOTER, FirstWheels.ELECTRIC]:
 			_unknown[id].mark = _mark()
 	super()
@@ -212,8 +213,10 @@ func choose(entry: Dictionary) -> void:
 func send(entry: Dictionary) -> String:
 	if entry.action == &"check_board_wheel":
 		return await FarmCommands.request(&"check_board_wheel", entry.args)
-	if entry.action in [&"buy_scooter", &"buy_electric_scooter"]:
-		return await FarmCommands.request(entry.action, [])
+	if entry.action == &"buy_scooter":
+		return await FarmCommands.request(&"buy_scooter", [])
+	if entry.action == &"buy_electric_scooter":
+		return await FarmCommands.request(&"buy_electric_scooter", [])
 	if entry.action == &"service_wheels" and service.is_valid():
 		return await service.call()
 	return await super(entry)
