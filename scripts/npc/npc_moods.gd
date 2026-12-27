@@ -577,7 +577,10 @@ static func _apply_trigger(farm: Node, character: Dictionary, row: Dictionary, k
 	if int(own["fired"].get(key, -1)) == day:
 		return changed
 	own["fired"][key] = day
-	add_friendship(own, int(row["friendship"]), day)
+	var points: int = int(row["friendship"])
+	if points > 0 and row["on"] in ["talk", "gift"]:
+		points = farm.social_gain(points, day, player_id)
+	add_friendship(own, points, day)
 	return true
 
 

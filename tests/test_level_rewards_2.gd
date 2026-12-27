@@ -107,3 +107,35 @@ func test_rare_patch_is_personal_and_stays_brushed() -> String:
 			return "Missing rare turn."
 		farm.player_skill_xp[HOST].archaeology = farm.xp_for_level(60)
 		return "" if not farm.shape_start(slot, bonus_day, 3, true, HOST).ok else "Leveling reopened a find.")
+
+
+func test_chats_gifts_and_chimes_over_ten_days() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var who: String = guest.commands.state.local_player_id
+		for i: int in LEVELS.size():
+			farm.npc_bonds = {}
+			var chats: int = 0
+			var xp: int = 0
+			for day: int in range(i * 10, i * 10 + 10):
+				GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 9)
+				_levels(farm, who, "relationships", LEVELS[i])
+				farm.player_places.erase(who)
+				farm.walkers_node.on_moon.erase(who)
+				var before: int = NpcMoods.bond(farm, "bram", who).friendship
+				if farm.talk_to_npc("bram", who) != "" or farm.talk_to_npc("bram", who) != "":
+					return "No chat."
+				chats += NpcMoods.bond(farm, "bram", who).friendship - before
+				farm.harvest_bin.append({"crop_id": "biscuit_reed"})
+				if farm.npc_gift("bram", "biscuit_reed", who) != "":
+					return "No gift."
+				Trip.stand(farm, who, GameState.Chimes.AT)
+				var prior: int = farm.skill_xp("relationships", who)
+				var reply: Dictionary = farm.play_it_back(day, 0, GameState.Chimes.tune(384, day, 0), who)
+				if not reply.ok or reply.xp != farm.skill_xp("relationships", who) - prior:
+					return "Chime receipt disagrees with XP."
+				xp += reply.xp
+			var factor: int = [10, 11, 11, 12, 12, 13][i]
+			var bond: int = NpcMoods.bond(farm, "bram", who).friendship
+			if chats != 2 * factor or xp != chats or bond != 7 * factor:
+				return "Relationships %d got %d chats, %d total and %d XP." % [LEVELS[i], chats, bond, xp]
+		return "")

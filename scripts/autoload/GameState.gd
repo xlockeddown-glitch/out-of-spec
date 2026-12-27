@@ -5205,6 +5205,7 @@ const PERK_BASES: Dictionary[String, Array] = {
 	"extra_strings": ["electrics", 0.0],
 	"tidy_neat": ["electrics", 0.0],
 	"rare_shape": ["archaeology", 1.0],
+	"social_gain": ["relationships", 1.0],
 }
 
 
@@ -5607,6 +5608,14 @@ func beside_in_dome(npc_id: String, player_id: String = "") -> bool:
 	return place_of(_player(player_id)) == ZonePresence.DOME and str(npc_pose(npc_id).get("zone", "")) == NpcRounds.DOME
 
 
+## Spread tenths over ten days. A higher rate keeps every bonus day the
+## lower rate had, even on a two-point chat. No fractions need saving.
+func social_gain(points: int, day: int, player_id: String) -> int:
+	var tenths: int = roundi(points * skill_perk("social_gain", player_id) * 10)
+	var turn: int = (day * 3) % 10
+	return tenths / 10 + int(turn < tenths % 10)
+
+
 ## Host: Relationships XP and mood effects, once per NPC per day per player.
 func talk_to_npc(npc_id: String, player_id: String = "") -> String:
 	if FarmCommands.guest:
@@ -5628,8 +5637,8 @@ func talk_to_npc(npc_id: String, player_id: String = "") -> String:
 	var day: int = GameClock.get_day_index()
 	var own: Dictionary = _talked_on.get_or_add(who, {})
 	own[npc_id] = day
-	_award_xp("talk_npc", who)
 	NpcMoods.event(self, "talk", "", who, npc_id)
+	_award_xp("talk_npc", who)
 	return ""
 
 
@@ -14459,7 +14468,8 @@ func play_it_back(day: int, slot: int, notes: String, player_id: String = "") ->
 	if not Chimes.valid(next, guest_ids):
 		return {"ok": false, "reason": "The book is full."}
 	chimes = next
-	var xp := int(DataManager.get_record(SKILLS_TABLE, "chimes_%d" % notes.length(), "xp_sources").xp)
+	var source: Dictionary = DataManager.get_record(SKILLS_TABLE, "chimes_%d" % notes.length(), "xp_sources")
+	var xp: int = social_gain(int(source.xp), day, who)
 	_walk_xp("relationships", xp, who)
 	chimes_changed.emit()
 	return {"ok": true, "xp": xp}
