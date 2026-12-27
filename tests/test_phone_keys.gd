@@ -244,6 +244,10 @@ func _with_goals(size: Vector2i, body: Callable) -> String:
 
 func _pin_by_key(hud: FieldPhoneHUD) -> String:
 	hud.enter_keys()
+	for i: int in hud._ideas.size():
+		_action(hud, &"ui_down")
+		if _focus(hud) != hud._idea_buttons[i]:
+			return "Down missed idea %d." % i
 	_action(hud, &"ui_down")
 	var row: Control = _focus(hud)
 	if row == null or not String(row.name).begins_with("PinQuest_"):
@@ -282,7 +286,7 @@ func test_a_goal_out_of_the_window_is_shown_before_it_pins() -> String:
 		await _wait(6)
 		for press: Callable in _presses():
 			hud.enter_keys()
-			for _i: int in 3:
+			for _i: int in 3 + hud._ideas.size():
 				_action(hud, &"ui_down")
 				await _wait()
 			var row: Control = _focus(hud)

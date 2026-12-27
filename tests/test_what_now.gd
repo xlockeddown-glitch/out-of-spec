@@ -58,9 +58,16 @@ func _actions() -> String:
 		return "No free find: %s" % [pick]
 	var find: Dictionary = ZoneDepth.find_in(Forage.current(GameState.world_seed), pick.id)
 	guide._stand(find.at)
-	var got: Dictionary = GameState.forage_start(pick.id, 1, MinigameSettings.Mode.OFF, false, HOST)
-	if not got.ok or not GameState.forage_finish(got.ticket, MiningBar.OFF_SCORE, HOST).ok or _of("Little").get("id") == pick.id:
-		return "The suggested find could not be gathered."
+	var style: String = ForageBar.choose(GameState.world_seed, 1, pick.id, GameState.skill_level("scavenging", HOST))
+	if style == "pick":
+		if GameState.take_forage(pick.id, 1, HOST) not in ["", GameState.SHARP_EYES]:
+			return "Could not pick up a plain find."
+	else:
+		var got: Dictionary = GameState.forage_start(pick.id, 1, MinigameSettings.Mode.OFF, false, HOST)
+		if not got.ok or not GameState.forage_finish(got.ticket, MiningBar.OFF_SCORE, HOST).ok:
+			return "Could not finish gathering."
+	if _of("Little").get("id") == pick.id:
+		return "A gathered find stayed."
 	GameClock.elapsed_days += 1.0
 	var talk: Dictionary = _of("Little")
 	if not str(talk.get("id")).begins_with("talk/"):
@@ -78,4 +85,59 @@ func _actions() -> String:
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 11)
 		if _of("Little").get("id") in ["fish", "mine", "fetch", "gnats"]:
 			return "A locked activity slipped through."
+	return ""
+
+
+const Text: GDScript = preload("res://tests/test_text_size.gd")
+const Phone: GDScript = preload("res://tests/test_phone_keys.gd")
+
+
+func test_rows_and_watch() -> String:
+	return await Guide.new()._apart(func() -> String:
+		var keys: Phone = Phone.new()
+		for factor: float in GameSettings.TEXT_SIZES:
+			var issue: String = await Text.new()._at(factor, func() -> String:
+				var hud: FieldPhoneHUD = keys._hud()
+				var problem: String = await _phone(keys, hud)
+				keys._free(hud)
+				return problem)
+			if issue != "":
+				return "%s: %s" % [factor, issue]
+		return "")
+
+
+func _phone(keys: Phone, hud: FieldPhoneHUD) -> String:
+	GameSettings.set_reduced_effects(true)
+	hud.set_driving(false)
+	hud._toggle()
+	await keys._wait()
+	var watch: Control = hud.strip
+	var height: float = watch.size.y
+	watch.suggest("")
+	watch._flow()
+	hud._refresh_strip()
+	if watch.size.y != height or not watch.suggestion.text.begins_with("NEXT: "):
+		return "NEXT changed the watch height or was missing."
+	GameState.quest_state = {"first_water": Guide.new()._entry()}
+	GameState.quests_changed.emit()
+	hud.enter_keys()
+	keys._action(hud, &"ui_right")
+	await keys._wait(5)
+	for i: int in hud._ideas.size():
+		keys._action(hud, &"ui_down")
+		var button: Button = hud._idea_buttons[i]
+		var scroll: int = hud._page_scroll.scroll_vertical
+		hud._refresh_ideas()
+		await keys._wait()
+		if not button.has_focus() or hud._page_scroll.scroll_vertical != scroll:
+			return "Refresh lost focus or scroll."
+		if not hud._row_in_view(button) or button.size.y < button.get_minimum_size().y or not button.text.contains(hud._ideas[i].why):
+			return "A row was cut off: " + button.text
+		keys._action(hud, &"ui_accept")
+		if hud._choice.get("id") != hud._ideas[i].id:
+			return "Could not choose a row."
+		keys._action(hud, &"ui_accept")
+		if not hud._choice.is_empty():
+			return "Could not let go."
+	GameState.quest_state.clear()
 	return ""
