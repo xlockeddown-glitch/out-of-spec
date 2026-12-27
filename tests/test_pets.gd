@@ -2,6 +2,7 @@ extends RefCounted
 
 const Farm := preload("res://scripts/autoload/GameState.gd")
 const Walkers := preload("res://scripts/autoload/CoopWalkers.gd")
+const Tamer: GDScript = preload("res://tests/helpers/tamer.gd")
 const GUEST := "player_2"
 
 
@@ -33,18 +34,20 @@ func test_taming_success_failure_and_xp() -> String:
 	_park(farm, WildAnimals.HOME_SPOTS.scrub)
 	var cost := int(Pets.species("hen")["cost"])
 	var initial := farm.credits
-	var shy := farm.tame("hen")
-	var passed: bool = shy.contains("shy") and farm.owned_pets().is_empty() and farm.credits == initial - cost
-	passed = passed and farm.skill_xp("taming") == _xp("pet_tame_hen")
-	passed = passed and farm.tame("hen").contains("tomorrow") and farm.credits == initial - cost
+	var shy: String = Tamer.win(farm, "hen")
+	var passed: bool = shy.contains("shy") and farm.owned_pets().is_empty() and farm.credits == initial
+	passed = passed and farm.skill_xp("taming") == 0 and farm._pet_record(farm.local_player_id).days.is_empty()
 	farm._ensure_animal_state("dome_hen")["trust"] = int(Pets.species("hen")["trust"])
+	passed = passed and farm.tame_start("hen", "tame", 0).ok and farm.tame_step() == ""
+	farm.tame_cancel()
+	passed = passed and Tamer.win(farm, "hen").contains("tomorrow") and farm.credits == initial - cost
 	GameClock.elapsed_days += 1.0
-	var tamed := farm.tame("hen")
+	var tamed: String = Tamer.win(farm, "hen")
 	passed = passed and tamed == "" and farm.owned_pets().get("hen") == "taming"
 	passed = passed and farm.skill_xp("taming") == 2 * _xp("pet_tame_hen") and farm.credits == initial - 2 * cost
 	GameClock.elapsed_days = clock
 	_free(farm)
-	return "" if passed else "Expected a paid shy attempt, daily limit, then successful taming, with XP for both."
+	return "" if passed else "Expected free shy refusal, paid first step, daily limit and successful taming next day."
 
 
 func test_species_unlock_by_taming_level() -> String:
@@ -52,9 +55,9 @@ func test_species_unlock_by_taming_level() -> String:
 	_park(farm, WildAnimals.HOME_SPOTS.gulch)
 	farm._ensure_animal_state("dome_rabbit")["trust"] = int(Pets.species("rabbit")["trust"])
 	var level := int(Pets.species("rabbit")["min_level"])
-	var restricted := farm.tame("rabbit").contains("Taming level")
+	var restricted: bool = Tamer.win(farm, "rabbit").contains("Taming level")
 	farm.give_skill_xp("taming", farm.xp_for_level(level), farm.local_player_id)
-	var passed: bool = restricted and farm.tame("rabbit") == "" and farm.owned_pets().has("rabbit")
+	var passed: bool = restricted and Tamer.win(farm, "rabbit") == "" and farm.owned_pets().has("rabbit")
 	_free(farm)
 	return "" if passed else "Reaching the required level should unlock rabbit taming."
 
@@ -402,7 +405,10 @@ func test_tame_prompt_never_overrides_and_goes_away_once_owned() -> String:
 func test_farm_commands_know_the_pet_actions_and_their_arguments() -> String:
 	var problems: Array[String] = []
 	var shapes := {
-		&"tame": [["hen"], [1]],
+		&"tame_start": [["hen", "tame", 0], [1, "tame", 0]],
+		&"tame_step": [[], [1]],
+		&"tame_finish": [[800], ["800"]],
+		&"tame_cancel": [[], [1]],
 		&"set_active_pet": [["hen"], []],
 		&"set_pet_help": [[true], ["yes"]],
 		&"pet_companion": [[], ["extra"]],
@@ -420,11 +426,11 @@ func test_farm_commands_know_the_pet_actions_and_their_arguments() -> String:
 	var was_remote := FarmCommands.remote
 	FarmCommands.guest = true
 	FarmCommands.remote = Callable()
-	var bad: Variant = await FarmCommands.request(&"tame", [7])
-	var offline: Variant = await FarmCommands.request(&"tame", ["hen"])
+	var bad: Variant = await FarmCommands.request(&"tame_start", [7, "tame", 0])
+	var offline: Variant = await FarmCommands.request(&"tame_start", ["hen", "tame", 0])
 	FarmCommands.guest = was_guest
 	FarmCommands.remote = was_remote
-	if not bad is String or bad == "" or not offline is String or offline == "":
+	if not bad is Dictionary or bad.ok or bad.reason == "" or not offline is Dictionary or offline.ok or offline.reason == "":
 		problems.append("A guest request must be refused with a reason, got %s / %s." % [bad, offline])
 	return "\n".join(problems)
 
@@ -433,19 +439,19 @@ func test_tame_refusals() -> String:
 	var farm := _farm()
 	var problems: Array[String] = []
 	_park(farm, Vector3(900.0, 0.5, 900.0))
-	if not farm.tame("hen").contains("Approach"):
+	if not Tamer.win(farm, "hen").contains("Approach"):
 		problems.append("Far from the feeding spot should be refused.")
 	_park(farm, WildAnimals.HOME_SPOTS.scrub)
 	farm.credits = 0
-	if not farm.tame("hen").contains("CR") or farm.owned_pets().has("hen"):
+	if not Tamer.win(farm, "hen").contains("CR") or farm.owned_pets().has("hen"):
 		problems.append("Too little credit should be refused before any attempt.")
 	if farm.skill_xp("taming") != 0:
 		problems.append("A refused attempt must not pay XP.")
-	if not farm.tame("curlyhair").contains("reward"):
+	if not Tamer.win(farm, "curlyhair").contains("reward"):
 		problems.append("A reward-only species cannot be tamed.")
 	farm.credits = 500
 	farm.give_skill_xp("taming", farm.xp_for_level(int(Pets.species("cobalt_sentinel")["min_level"])), farm.local_player_id)
-	if not farm.tame("cobalt_sentinel").contains("enclosure"):
+	if not Tamer.win(farm, "cobalt_sentinel").contains("enclosure"):
 		problems.append("An enclosure species must be tamed in the lab enclosure.")
 	if farm.credits != 500:
 		problems.append("Refusals must not charge credits.")

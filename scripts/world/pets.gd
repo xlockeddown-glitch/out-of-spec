@@ -4,7 +4,7 @@ extends RefCounted
 
 const TABLE := &"pets"
 const TAME_ACTION := "tame"
-const DAILY_ACTIONS := [TAME_ACTION, "pet", "help", "outing"]
+const DAILY_ACTIONS := [TAME_ACTION, "pet", "help", "outing", "best"]
 
 
 static func species(id: String) -> Dictionary:
@@ -50,6 +50,16 @@ static func level_problem(id: String, level: int) -> String:
 	if level < int(row["min_level"]):
 		return "%s requires Taming level %d." % [row["name"], int(row["min_level"])]
 	return ""
+
+
+static func shy(farm: Node, id: String) -> String:
+	var row: Dictionary = species(id)
+	var missing: int = int(row.trust) - farm.animal_trust(row.source_animals[0])
+	if missing <= 0:
+		return ""
+	var gain: int = maxi(1, int(farm.animal_trust_rule("gain_per_fed_day", 1.0)))
+	var days: int = ceili(float(missing) / gain)
+	return "Still shy: leave feed %d more day%s" % [days, "" if days == 1 else "s"]
 
 
 static func near_wild_group(group_id: String, at: Variant, farm: Node) -> bool:
