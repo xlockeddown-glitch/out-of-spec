@@ -3643,12 +3643,7 @@ func _interact_animal(target: Dictionary) -> void:
 				var gift_name: String = str(spec.get(gift_key, spec.get("gift_name", "gift"))).to_lower()
 				_hud.push_log("ANIMALS: Collected %s %s." % [SP811.integer(count), gift_name])
 		"tame":
-			var pet_id: String = target["species"]
-			var problem: String = str(await FarmCommands.request(&"tame", [pet_id]))
-			if not is_inside_tree():
-				return
-			# [PLACEHOLDER] Taming feedback.
-			_hud.push_log("PETS: " + ("%s came home with you." % Pets.species(pet_id)["name"] if problem == "" else problem), problem != "")
+			TamingUI.open(_hud.get_parent(), target.species, "tame")
 		"feed":
 			var problem: String = str(await FarmCommands.request(&"feed_animals", [group_id]))
 			if problem == "":

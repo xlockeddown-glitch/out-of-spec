@@ -31,3 +31,114 @@ static func here(farm: Node, who: String, play: Dictionary) -> bool:
 
 static func expired(play: Dictionary) -> bool:
 	return Time.get_ticks_msec() - play.started > (12000 if not play.begun else duration_ms(play.style, play.mode) + 3500)
+
+
+const TURNS: Dictionary = {"hen": [2.0, 3.4, 5.8, 7.0, 9.4, 10.7],
+	"goat": [1.9, 3.0, 5.0, 6.6, 8.0, 10.4]}
+var style: String
+var rich: bool
+var pace: float
+var width: float
+var elapsed: float = 0
+var marker: float = 0.5
+var target: float = 0.5
+var step_id: int = 0
+var back: float = 0
+var pattern: Array[int] = [0, 1, 0, 1, 0, 1, 1]
+var hits: Array[bool] = []
+var finished: bool = false
+var _inside: float = 0
+var _off: bool
+
+
+func _init(kind: String, mode: int, extra: bool = false) -> void:
+	style = kind
+	rich = extra
+	pace = MinigameSettings.speed_factor(mode)
+	width = (0.085 if style == "rare" else 0.115) * MinigameSettings.sweet_factor(mode)
+	_off = mode == MinigameSettings.Mode.OFF
+	pattern.shuffle()
+	_move(0, false)
+
+
+func thump() -> bool:
+	return rich and style == "rabbit" and elapsed >= 6 and elapsed < 7.5
+
+
+func showing() -> bool:
+	return style == "cobalt_sentinel" and (elapsed < 3 or (elapsed >= 6 and elapsed < 10))
+
+
+func signal_index() -> int:
+	return step_id - (0 if step_id < 3 else (3 if step_id < 10 else 7))
+
+
+func _move(dt: float, held: bool) -> void:
+	match style:
+		"hen", "goat":
+			while step_id < 6 and elapsed >= TURNS[style][step_id]:
+				step_id += 1
+			target = 0.74 if step_id % 2 == 0 else 0.26
+			if style == "hen":
+				marker = 0.74 if held else 0.26
+			else:
+				# The sleeve takes up a little slack each time the goat changes direction.
+				marker = move_toward(marker, 0.74 if held else 0.26, dt * 4.8)
+		"rabbit":
+			if thump():
+				return
+			target = 0.5 + 0.23 * sin(1.4 * elapsed)
+			marker = clampf(marker + dt * (0.7 if held else -0.54), 0, 1)
+			back = maxf(0, back - dt)
+			if marker > target + width and back == 0:
+				back = 0.52
+		"cobalt_sentinel":
+			step_id = mini(13, int(elapsed))
+			marker = fmod(elapsed, 1)
+		"play", "rare":
+			var beat: float = 2.5 if style == "play" else 2.0
+			var clock: float = elapsed if style == "play" else elapsed - 1
+			step_id = floori(clock / beat)
+			marker = maxf(0, fmod(clock, beat) / beat)
+			target = [0.64, 0.42, 0.72][clampi(step_id, 0, 2)]
+
+
+## One answer per signal or throw. Holding the key only works for the continuous games.
+func step(delta: float, held: bool, tap: int = -1) -> void:
+	if finished:
+		return
+	if _off:
+		finished = tap >= 0
+		return
+	if thump() and tap >= 0 and hits.is_empty():
+		hits.append(true)
+	var left: float = delta * pace
+	while left > 0 and not finished:
+		var dt: float = minf(left, 1.0 / 60)
+		left -= dt
+		var answer: int = -1
+		if style == "cobalt_sentinel" and not showing():
+			answer = signal_index()
+		elif style in ["play", "rare"]:
+			answer = step_id
+		if answer >= 0 and hits.size() == answer and tap >= 0:
+			hits.append(tap == pattern[answer] if style == "cobalt_sentinel" else absf(marker - target) <= width)
+		tap = -1
+		var previous: int = step_id
+		if thump():
+			_inside += dt if not hits.is_empty() else 0
+		elif absf(marker - target) <= width or (style == "goat" and held == (target > 0.5)):
+			_inside += dt
+		elapsed += dt
+		finished = elapsed >= SECONDS[style] - 0.00001
+		_move(dt, held)
+		if answer >= 0 and hits.size() == answer and (step_id != previous or finished):
+			hits.append(false)
+
+
+func result() -> int:
+	if _off or style == "pat":
+		return MiningBar.OFF_SCORE
+	if style in ["play", "rare", "cobalt_sentinel"]:
+		return roundi(1000.0 * hits.count(true) / (7 if style == "cobalt_sentinel" else (3 if style == "rare" else 2)))
+	return mini(1000, roundi(1000 * _inside / SECONDS[style]))
