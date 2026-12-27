@@ -274,3 +274,42 @@ func _fit() -> String:
 			if child is Label and child.get_visible_line_count() < child.get_line_count():
 				return "Clipped label " + child.text
 	return ""
+
+
+func test_focus_shows_the_whole_path() -> String:
+	return await _run(_whole_path, 1.25)
+
+
+## Walk up from the last path, as a pad does. The path's name must come along with its step.
+func _whole_path() -> String:
+	_view._flip()
+	await _tree.process_frame
+	await _tree.process_frame
+	var tracks: Array = _view._tracks.values()
+	tracks.reverse()
+	for track: SkillsUI.PathTrack in tracks:
+		track.keys[0].grab_focus()
+		await _tree.process_frame
+		await _tree.process_frame
+		var window: Rect2 = _view._scroll.get_global_rect().grow(1)
+		if track.card.size.y > window.size.y:
+			return "A path is taller than the list."
+		if not window.encloses(track.card.get_global_rect()):
+			return "%s is cut off: %s in %s" % [track.path.name, track.card.get_global_rect(), window]
+	return ""
+
+
+func test_held_words_clear_the_check_mark() -> String:
+	return await _run(_clear_mark, 1.25)
+
+
+func _clear_mark() -> String:
+	_view._flip()
+	GameState.skill_picks = {_who: SkillPaths.book().paths[0].steps.duplicate()}
+	_view._refresh_paths()
+	for id: String in SkillPaths.book().paths[0].steps:
+		var key: Button = _view._steps[id]
+		var mark := key.get_node("HeldMark") as Control
+		if key.get_theme_stylebox(&"normal").content_margin_right < -mark.offset_left:
+			return "Words can run under the mark on " + id
+	return ""

@@ -555,7 +555,8 @@ class LevelBar extends ProgressBar:
 		if fraction < 1.0:
 			var width: float = lerpf(before, ratio, smoothstep(0, 1, fraction))
 			draw_style_box(get_theme_stylebox(&"background"), Rect2(Vector2.ZERO, size))
-			draw_style_box(get_theme_stylebox(&"fill"), Rect2(0, 0, size.x * width, size.y))
+			if width > 0.0:
+				draw_style_box(get_theme_stylebox(&"fill"), Rect2(0, 0, size.x * width, size.y))
 			if gained:
 				draw_rect(Rect2(Vector2.ZERO, size), Color(ScopeTheme.INK, 0.38 * sin(PI * fraction)))
 
@@ -891,6 +892,7 @@ func _build_paths() -> void:
 			_add_ring(key)
 			key.add_theme_stylebox_override(&"focus", StyleBoxEmpty.new())
 			key.focus_entered.connect(_select.bind(id))
+			key.focus_entered.connect(_show_whole_path.bind(track.card, key))
 			key.pressed.connect(_inspect.bind(id))
 			row.add_child(key)
 			track.keys.append(key)
@@ -904,6 +906,15 @@ func _select(id: String) -> void:
 	(_steps[id].get_node("FocusRing") as Panel).show()
 	_hint.text = ""
 	_refresh_action()
+
+
+## Following focus shows only the step, which can leave its path's name and line above the edge.
+## A mouse press must not move the step out from under the pointer.
+func _show_whole_path(card: Control, key: Control) -> void:
+	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		return
+	_scroll.ensure_control_visible.call_deferred(card)
+	_scroll.ensure_control_visible.call_deferred(key)
 
 
 func _inspect(id: String) -> void:
@@ -943,6 +954,8 @@ func _step_face(key: Button, thread: Color, taken: bool, available: bool) -> voi
 	var edge: Color = thread if taken or available else ScopeTheme.GLASS_LINE.lerp(thread, 0.3)
 	var face := ScopeTheme.box(fill, edge, 3 if taken or available else 1, 8, 6)
 	face.content_margin_left = 12
+	# The check mark sits in this corner.
+	face.content_margin_right = 34 if taken else 12
 	var hover := face.duplicate() as StyleBoxFlat
 	hover.bg_color = fill.lightened(0.09 if taken else 0.04)
 	for state: StringName in [&"normal", &"pressed", &"hover", &"hover_pressed"]:
