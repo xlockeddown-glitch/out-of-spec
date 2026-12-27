@@ -35,6 +35,9 @@ const INK_DIM: Color = Color("#6A7C8C")
 const CARD_INK: Color = Color("#1D222B")
 const CARD_INK_MUTED: Color = Color("#4A4336")
 const CARD_ALERT: Color = Color("#9B1C23")
+## Teal and amber for words on cream: the same meaning, dark enough to read there (over 4.5:1).
+const CARD_OK: Color = Color("#0B5F55")
+const CARD_WARN: Color = Color("#704300")
 
 ## Thread colours on the skills screen. Keep the numbers in neutral ink.
 const SKILL_GROUPS: Dictionary[String, Color] = {
@@ -57,6 +60,9 @@ const PHONE_BAND: StringName = &"ScopePhoneBand"
 ## A cream card on the phone's dark glass, and its outlined key.
 const PHONE_CARD: StringName = &"ScopePhoneCard"
 const PHONE_KEY_OUTLINE: StringName = &"ScopePhoneKeyOutline"
+## The phone's page keys: dark glass, and cream with dark ink for the open page.
+const PHONE_TAB: StringName = &"ScopePhoneTab"
+const PHONE_TAB_OPEN: StringName = &"ScopePhoneTabOpen"
 
 ## The focus ring: thick, teal, with a soft glow [PLACEHOLDER].
 const FOCUS_BORDER: int = 5
@@ -196,6 +202,16 @@ static func state_chip_box(state: Color) -> StyleBoxFlat:
 	return style
 
 
+## The colour a state is written in on a cream card. Other colours pass through.
+static func on_card(color: Color) -> Color:
+	match color:
+		TEAL: return CARD_OK
+		AMBER: return CARD_WARN
+		RED: return CARD_ALERT
+		INK_MUTED: return CARD_INK_MUTED
+	return color
+
+
 ## A card on the glass: the quest board's rows and the bench's result plate. `edge`
 ## colours the border (a verdict, or the line colour).
 static func card_box(edge: Color = GLASS_LINE) -> StyleBoxFlat:
@@ -280,6 +296,14 @@ static func _build() -> Theme:
 	for color_name: StringName in [&"font_color", &"font_hover_color", &"font_pressed_color", &"font_focus_color"]:
 		t.set_color(color_name, PHONE_KEY_OUTLINE, CARD_INK)
 	t.set_color(&"font_disabled_color", PHONE_KEY_OUTLINE, Color(CARD_INK, 0.45))
+	for tab: StringName in [PHONE_TAB, PHONE_TAB_OPEN]:
+		t.set_type_variation(tab, &"Button")
+		for state: StringName in [&"normal", &"hover", &"pressed", &"disabled"]:
+			var key: StyleBoxFlat = (t.get_stylebox(state, PHONE_KEY) as StyleBoxFlat).duplicate() as StyleBoxFlat
+			key.bg_color = ENAMEL_TOP if tab == PHONE_TAB_OPEN else GLASS_LINE if state == &"hover" else GLASS_CARD
+			key.border_color = ENAMEL_LIP if tab == PHONE_TAB_OPEN else INK_DIM
+			key.set_border_width_all(2)
+			t.set_stylebox(state, tab, key)
 	# Text fields on the glass: dark recessed box, teal focus ring [PLACEHOLDER].
 	t.set_stylebox(&"normal", &"LineEdit", box(GLASS_DEEP, GLASS_LINE, 2, 8, 10))
 	t.set_stylebox(&"read_only", &"LineEdit", box(GLASS_CARD, GLASS_LINE, 2, 8, 10))
