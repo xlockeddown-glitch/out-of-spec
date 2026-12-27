@@ -156,6 +156,7 @@ func tell(time: String, money: String, storm: bool, goal: String, alert: String,
 	priority.visible = line != ""
 	priority.add_theme_color_override("font_color", ScopeTheme.AMBER if alert != "" else ScopeTheme.INK)
 	key.text = prompt
+	_squeeze(key, 0.5)
 	_live = fixed if live else ""
 	if live and turns.size() == _hints.size():
 		_hints = turns
@@ -178,7 +179,7 @@ func suggest(words: String) -> void:
 	suggestion.visible = words != ""
 	key.get_meta("fit")[1] = 76 if suggestion.visible else 170
 	suggestion.get_meta("fit")[1] = room
-	_squeeze(key)
+	_squeeze(key, 0.5)
 	_squeeze(suggestion)
 
 

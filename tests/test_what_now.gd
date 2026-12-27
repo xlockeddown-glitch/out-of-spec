@@ -116,7 +116,7 @@ func _phone(keys: Phone, hud: FieldPhoneHUD) -> String:
 	watch.suggest("")
 	watch._flow()
 	hud._refresh_strip()
-	if watch.size.y != height or not watch.suggestion.text.begins_with("NEXT: "):
+	if watch.size.y != height or not watch.suggestion.is_visible_in_tree() or not watch.suggestion.text.begins_with("NEXT: "):
 		return "NEXT changed the watch height or was missing."
 	GameState.quest_state = {"first_water": Guide.new()._entry()}
 	GameState.quests_changed.emit()
@@ -163,6 +163,13 @@ func _directions(hud: FieldPhoneHUD, guide: QuestGuide) -> String:
 	hud._choose(at)
 	if guide._place != hud._ideas[at].place or not QuestGuide.showing(guide._place, Vector2(120, 120)).has("at"):
 		return "A chosen site needs a real bearing."
+	var chosen: String = hud._choice.id
+	GameState.player_quest_state = {HOST: {"daily_tibby_hello": Guide.new()._entry()}}
+	hud._refresh_ideas()
+	if hud._choice.get("id") != chosen:
+		return "A new daily ask displaced the chosen outing."
+	GameState.player_quest_state.clear()
+	hud._refresh_ideas()
 	QuestPin.pin("read_the_probe")
 	hud._choose(at)
 	if guide._place != "soil_probe" or not hud._choice.is_empty():
@@ -226,6 +233,8 @@ func _sheet(layer: CanvasLayer) -> String:
 		return "No first sheet on foot."
 	if sheet._lines.size() != 6 or not sheet._lines[5].text.contains(Controls.prompt(&"phone_toggle")) or Text.new()._outside(sheet) != "":
 		return "The sheet did not fit or use the phone binding."
+	if not sheet._lines[2].text.contains(Controls.prompt(&"rover_dig")) or not sheet._lines[4].text.contains(EndDayPage.TITLE):
+		return "The sheet lost the dig key or the bedtime menu entry."
 	var book: RefCounted = preload("res://tests/test_handbook.gd").new()
 	layer.get_viewport().push_input(book._key(KEY_ESCAPE))
 	await world._frames()

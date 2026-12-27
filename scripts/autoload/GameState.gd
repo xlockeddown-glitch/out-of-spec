@@ -19813,6 +19813,10 @@ func harvest_bin_value(player_id: String = "") -> int:
 	return total
 
 
+func lin_counts_in_spec(entry: Dictionary) -> bool:
+	return not entry.has("gift_id") and not entry.get("square", false) and entry.get("in_spec", false)
+
+
 ## Lin buys the whole bin. Returns the credits paid (0 if the bin was empty).
 ## The seller gets XP by the crops' price, before any fronted seed comes out
 ## and without what their Agronomy adds. Gift entries pay their gift price, with
@@ -19837,7 +19841,7 @@ func sell_harvest_to_lin(player_id: String = "") -> int:
 		priced += crop_sale_price(entry)
 		if entry.get("square", false):
 			square += 1
-		elif not entry.get("in_spec", false):
+		elif not lin_counts_in_spec(entry):
 			off_spec += 1
 		else:
 			var crop_id: String = str(entry.get("crop_id", ""))

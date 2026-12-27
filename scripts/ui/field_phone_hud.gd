@@ -1107,9 +1107,15 @@ func _refresh_ideas(reopen: bool = false) -> void:
 	if _idea_hint == null:
 		return
 	_idea_wait = 1.0
-	var fresh: Array[Dictionary] = WhatNow.ideas(GameState, GameState.local_player_id)
 	var day: int = GameClock.get_day_index()
 	var turned: bool = day != _idea_day
+	var keep: Array[String] = []
+	if not turned and not reopen and _tasks_page.is_visible_in_tree():
+		for row: Dictionary in _ideas:
+			keep.append(row.id)
+	elif not turned and not _choice.is_empty() and not _has_pin:
+		keep.append(_choice.id)
+	var fresh: Array[Dictionary] = WhatNow.shortlist(GameState, GameState.local_player_id, keep)
 	_idea_day = day
 	if not _choice.is_empty():
 		var match_at: int = fresh.find_custom(func(row: Dictionary) -> bool: return row.id == _choice.id)

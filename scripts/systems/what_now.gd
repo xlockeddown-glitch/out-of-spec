@@ -4,6 +4,12 @@ extends RefCounted
 ## checks distance and takes the action when the player gets there.
 
 static func ideas(farm: Node, player_id: String) -> Array[Dictionary]:
+	return shortlist(farm, player_id, [])
+
+
+## A page already being read keeps its unfinished rows, even if a new
+## ask would otherwise push a chosen outing out of the first three.
+static func shortlist(farm: Node, player_id: String, keep: Array[String]) -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
 	var day: int = GameClock.get_day_index()
 	var guided: String = QuestGuide.guided(farm, player_id)
@@ -40,15 +46,22 @@ static func ideas(farm: Node, player_id: String) -> Array[Dictionary]:
 		var left: float = quest.steps.size() - entry.steps_done.size() - float(row.have) / maxi(row.need, 1)
 		if id == guided:
 			left = -1.0
+		elif key in keep:
+			left = -0.5
 		if left < best:
 			best = left
 			goal = _idea("Goal", key, words, row.title, place)
 	if not goal.is_empty():
 		rows.append(goal)
 	if home:
-		var chore: Dictionary = _farm(farm, player_id, day)
+		var chore: Dictionary = _farm(farm, player_id)
 		if not chore.is_empty():
 			rows.append(chore)
+	if today.is_empty() and home:
+		for job: Dictionary in farm.active_jobs:
+			if farm.job_bench_problem(job, player_id) == "":
+				today = _idea("Today", "bench/" + job.job_id, "Check " + job.item, job.customer + " is waiting.", "cal_lab")
+				break
 	if today.is_empty() and home:
 		for job: Dictionary in farm.job_board:
 			if farm.job_accept_problem(job) == "":
@@ -56,9 +69,15 @@ static func ideas(farm: Node, player_id: String) -> Array[Dictionary]:
 				break
 	if not today.is_empty():
 		rows.append(today)
-	if home and rows.size() < 3:
-		var little: Dictionary = _little(farm, player_id, day)
-		if not little.is_empty():
+	if home and (rows.size() < 3 or keep.any(func(id: String) -> bool:
+			return not rows.any(func(row: Dictionary) -> bool: return row.id == id))):
+		var little: Dictionary = _little(farm, player_id, day, keep)
+		if rows.size() == 3 and little.get("id") in keep:
+			for i: int in range(2, -1, -1):
+				if rows[i].id not in keep:
+					rows.remove_at(i)
+					break
+		if rows.size() < 3 and not little.is_empty():
 			rows.append(little)
 	if rows.is_empty():
 		rows.append(_idea("Rest", "rest", "A fine time to rest.", "Nothing pressing here."))
@@ -77,6 +96,14 @@ static func _ready_now(farm: Node, who: String, quest: Dictionary, step: Diction
 	match str(step.get("counter", "")):
 		"plant_crop":
 			return drive and farm.current_seed() != "" and farm.plantings.size() < GameState.PLOT.get_area()
+		"crops_sold_in_spec":
+			var ready: int = 0
+			for crop: Dictionary in farm.harvest_bin:
+				if farm.lin_counts_in_spec(crop) and crop.crop_id == step.where.crop_id:
+					ready += 1
+			return home and ready >= need and BurrowVisits.lin(farm) == ""
+		"take_valles_core":
+			return farm.place_of(who) == "valles_marineris"
 		"read_probe":
 			return home and not farm.is_tagged(GameState.SOIL_PROBE_ID)
 		"till":
@@ -91,24 +118,41 @@ static func _ready_now(farm: Node, who: String, quest: Dictionary, step: Diction
 			return _person(farm, who) != "" and DailyOffers.value(farm, {"check": "people_to_greet"}, who) >= need
 		"mine_stone_seam":
 			return drive and _mine(farm, who)
+		"pet_feed_hen":
+			return home and DailyOffers.feed_for(farm, "dome_hen", who) >= need
+		"check_with_block:*", "check_with_block:rover_steering_encoder":
+			return drive and not farm.block_in_hand().is_empty() and not farm.is_tagged(GameState.STEERING_ID)
 		"meet_night_rabbits", "forage_frost":
 			if not farm.forage_night():
 				return false
 		"meet_*":
 			if farm.forage_night():
 				return false
+	if QuestEngine.is_seat_step(step):
+		return home and farm.can_slot_spool()
+	if QuestEngine.is_stack_step(step):
+		return drive and GaugeStack.pieces_of(farm.gauge_pieces().keys()).size() >= GaugeStack.MIN_BLOCKS
+	if QuestEngine.is_service_step(step):
+		return drive and farm.wheels_due()
+	if step.check == "owns_standard":
+		return drive and farm.standard_purchase_problem(step.standard_id, who) == ""
 	if QuestEngine.is_daily(quest):
 		var zone: String = DailyOffers.landing_zone(quest)
 		if (zone != "" and zone != farm.place_of(who)) or (zone == "" and not home):
 			return false
 		var offer: Dictionary = quest.offer.duplicate()
-		if offer.when in ["meetings_left", "finds_lying"]:
+		if offer.when in ["meetings_left", "finds_lying", "landing_finds", "vent_samples_left"]:
 			offer.at_least = need
 		return QuestEngine.offer_holds(farm, offer, [who], who)
 	if step.get("log") == "cal_log":
-		return _bench(farm, who, false, step.get("where", {}).get("instrument_id", "")) != ""
+		if step.get("where", {}).get("interval_evidence", false):
+			return DailyOffers.due_ahead(farm, who) >= need
+		return _bench(farm, who, false, QuestEngine.step_instrument(step)) != ""
+	if step.check == "side_stage" and farm.side_state.has(quest.id):
+		var rule: SideRules = SideCase.rules(quest.id)
+		return rule != null and rule.place_problem(farm, who, farm.side_state[quest.id].stage, "step", "talk") == ""
 	# A passive milestone (an audit, a level, a delivery) isn't an errand.
-	return home and step.check == "side_stage" and QuestEngine.is_begun(farm, quest)
+	return false
 
 
 static func _bench(farm: Node, who: String, overdue: bool, only: String = "") -> String:
@@ -123,7 +167,7 @@ static func _bench(farm: Node, who: String, overdue: bool, only: String = "") ->
 	return ""
 
 
-static func _farm(farm: Node, who: String, day: int) -> Dictionary:
+static func _farm(farm: Node, who: String) -> Dictionary:
 	var rover: String = farm.rover_for(who)
 	if farm.tractor_lock_for(who) == "" and not farm.rover_is_away(rover):
 		for cell: Vector3i in farm.plantings:
@@ -159,7 +203,7 @@ static func _mine(farm: Node, who: String) -> bool:
 	return state != null and HandMining._check(farm, state, state.area.node_in("stone_seam"), who) == ""
 
 
-static func _little(farm: Node, who: String, day: int) -> Dictionary:
+static func _little(farm: Node, who: String, day: int, keep: Array[String]) -> Dictionary:
 	var picks: Array[Dictionary] = []
 	var layout: Dictionary = Forage.current(farm.world_seed)
 	var taken: Array[String] = farm.forage_taken_today()
@@ -168,14 +212,14 @@ static func _little(farm: Node, who: String, day: int) -> Dictionary:
 			continue
 		if farm.forage_site_problem(find.id, find, layout, taken) == "" and farm.forage_room_problem(find, who) == "":
 			var name: String = Forage.KINDS[find.kind].name
-			picks.append(_idea("Little", find.id, "Pick up a " + name.to_lower(), "Still on the ground.", "forage/" + find.id))
+			picks.append(_idea("Little", find.id, "Pick up a " + find.kind, name + " on the ground.", "forage/" + find.id))
 			break
 	var person: String = _person(farm, who)
 	if person != "":
 		picks.append(_idea("Little", "talk/" + person, "Talk to " + NpcFigure.NAMES[person], "No hello yet today.", person))
-	if Fishing.cast_problem(farm, who, Fishing.WEST_RIVER) == "" and Fishing.sold_today(farm, who).is_empty():
+	if Fishing.cast_problem(farm, who, Fishing.WEST_RIVER) == "" and farm._angling.get(who, {}).get("caught_day") != day:
 		picks.append(_idea("Little", "fish", "Fish the West River", "Your pole is ready.", "river_bank"))
-	if farm.tractor_lock_for(who) == "" and _mine(farm, who):
+	if farm.tractor_lock_for(who) == "" and not farm.rover_is_away(farm.rover_for(who)) and _mine(farm, who):
 		picks.append(_idea("Little", "mine", "Mine the Stone Seam", "The crawlspace has stone.", "mine_pad"))
 	if farm.forage_night() and GameState.Gnats.outside(farm, who) and GameState.Gnats.done(farm, who, day) == 0 and farm.gnat_jars.get(who, {}).get("mask", 0) == 0:
 		picks.append(_idea("Little", "gnats", "Look for glow gnats", "Jars are by the tree.", "gnats"))
@@ -184,4 +228,7 @@ static func _little(farm: Node, who: String, day: int) -> Dictionary:
 		picks.append(_idea("Little", "sand", "Build on the red sand", "A plot is free.", "sand"))
 	if farm.fetch_books.get(who, {}).get("day") != day and PetFetch.ready(farm, who, farm.active_pet(who)):
 		picks.append(_idea("Little", "fetch", "Play fetch", "Your pet is here."))
-	return {} if picks.is_empty() else picks[(day - 1) % picks.size()]
+	for pick: Dictionary in picks:
+		if pick.id in keep:
+			return pick
+	return {} if picks.is_empty() else picks[posmod(day - 1, picks.size())]
