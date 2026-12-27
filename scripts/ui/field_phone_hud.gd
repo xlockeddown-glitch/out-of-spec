@@ -360,6 +360,7 @@ func _make_strip() -> void:
 	_on_letters = _latest.bind(true)
 	GameState.letters_changed.connect(_on_letters)
 	GameClock.day_started.connect(_forecast.unbind(1))
+	GameClock.day_started.connect(_refresh_pinned.unbind(1))
 	_cards()
 	add_child(strip)
 	strip.opened.connect(_toggle)
@@ -624,11 +625,16 @@ func _refresh_strip() -> void:
 		warning = "%d warnings: %s" % [alerts.size(), warning]
 	var dusty: bool = Weather.storm_on(GameState.world_seed, GameClock.get_day_index())
 	if _way != "" and lights != "": others.append(lights)
-	strip.fit_priority = recal and warning == ""
-	strip.tell(_clock_label.text, _credits_label.text, dusty, next, warning, ", ".join(offers), key, _way if _way != "" else lights, others, _way != "")
+	strip.fit_priority = (recal or not _choice.is_empty()) and warning == ""
 	var fallback: String = ""
-	if next == "" and warning == "" and not _ideas.is_empty() and GameSettings.phone_card("step"):
-		fallback = NEXT + ": " + str(_choice.get("text", _ideas[0].text))
+	if not _choice.is_empty() and not _has_pin and GameSettings.phone_card("step"):
+		if next == "":
+			fallback = NEXT + ": " + str(_choice.text)
+		else:
+			next = NEXT + ": " + str(_choice.text)
+	elif next == "" and warning == "" and not _ideas.is_empty() and GameSettings.phone_card("step"):
+		fallback = NEXT + ": " + str(_ideas[0].text)
+	strip.tell(_clock_label.text, _credits_label.text, dusty, next, warning, ", ".join(offers), key, _way if _way != "" else lights, others, _way != "")
 	strip.suggest(fallback)
 	_watch_readings()
 
@@ -1081,6 +1087,7 @@ func _make_ideas() -> void:
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		button.focus_mode = FOCUS_NONE
 		_size_key(button, 16)
+		FieldPanel.says_why(button)
 		button.pressed.connect(_choose.bind(i))
 		line.add_child(button)
 		_idea_buttons.append(button)
@@ -1104,9 +1111,19 @@ func _refresh_ideas(reopen: bool = false) -> void:
 	var day: int = GameClock.get_day_index()
 	var turned: bool = day != _idea_day
 	_idea_day = day
-	if not _choice.is_empty() and (turned or _has_pin or not fresh.any(func(row: Dictionary) -> bool: return row.id == _choice.id)):
-		_choice = {}
-		idea_changed.emit()
+	if not _choice.is_empty():
+		var match_at: int = fresh.find_custom(func(row: Dictionary) -> bool: return row.id == _choice.id)
+		if not turned and not _has_pin and match_at >= 0:
+			_choice = fresh[match_at]
+		elif not turned and not _has_pin and str(_choice.id).begins_with("talk/") and not GameState.talked_today(_choice.place, GameState.local_player_id) and not GameState.npc_present(_choice.place):
+			_choice.text = QuestGuide.NOT_HERE % NpcFigure.NAMES[_choice.place]
+			_choice.why = "Choose again to let go."
+			fresh = fresh.filter(func(row: Dictionary) -> bool: return row.kind not in ["Little", "Rest"])
+			fresh.resize(mini(2, fresh.size()))
+			fresh.append(_choice)
+		else:
+			_choice = {}
+			idea_changed.emit()
 	if not reopen and not turned and _tasks_page.is_visible_in_tree():
 		# Keep an unfinished row in its slot when a new, higher priority job arrives.
 		for i: int in mini(_ideas.size(), fresh.size()):
@@ -1130,6 +1147,7 @@ func _draw_ideas() -> void:
 		if not line.visible:
 			continue
 		var row: Dictionary = _ideas[i]
+		button.disabled = _has_pin or row.kind == "Rest"
 		if button.get_meta("kind", "") != row.kind:
 			button.set_meta("kind", row.kind)
 			if line.get_child_count() > 1:

@@ -141,3 +141,36 @@ func _phone(keys: Phone, hud: FieldPhoneHUD) -> String:
 			return "Could not let go."
 	GameState.quest_state.clear()
 	return ""
+
+
+func test_choice_yields_to_a_pin() -> String:
+	return await Guide.new()._apart(func() -> String:
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(1, 11)
+		GameState.quest_state = {"read_the_probe": Guide.new()._entry()}
+		var keys: Phone = Phone.new()
+		var hud: FieldPhoneHUD = keys._hud()
+		var guide: QuestGuide = QuestGuide.make(hud, null)
+		hud.add_child(guide)
+		var problem: String = _directions(hud, guide)
+		keys._free(hud)
+		return problem)
+
+
+func _directions(hud: FieldPhoneHUD, guide: QuestGuide) -> String:
+	var at: int = hud._ideas.find_custom(func(row: Dictionary) -> bool: return row.kind == "Little")
+	if at < 0:
+		return "No little thing to follow."
+	hud._choose(at)
+	if guide._place != hud._ideas[at].place or not QuestGuide.showing(guide._place, Vector2(120, 120)).has("at"):
+		return "A chosen site needs a real bearing."
+	QuestPin.pin("read_the_probe")
+	hud._choose(at)
+	if guide._place != "soil_probe" or not hud._choice.is_empty():
+		return "The choice beat a pin."
+	QuestPin.unpin()
+	hud._choose(0)
+	GameClock.elapsed_days += 1.0
+	hud._refresh_ideas()
+	if not hud._choice.is_empty():
+		return "The choice outlived its day."
+	return ""
