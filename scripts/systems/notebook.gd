@@ -127,7 +127,7 @@ static func _sections(page: StringName, farm: Node, player: String) -> Array[Dic
 			return [_section("CREW LOGS", FARMS, _logs(farm)), _section("OLD STANDARDS", FARMS, _old_standards(farm)),
 				_section("THINGS FOR THE HOUSE", FARMS, _decor(farm)), _section("SHOPPING LISTS", FARMS, _lists(farm)),
 				_section("ODD SOCKS", FARMS, _socks(farm)), _section("KITES", YOURS, _kites(farm, player)),
-				_section("STAR PICTURES", YOURS, _stars(farm, player)), _section("TOWN LIGHTS", FARMS, _lamps(farm.lamp_strings, player)), _section("CROCKERY", FARMS, _crockery(farm)), _section("ON FOOT", YOURS, foot), _section("LOST PROPERTY", YOURS, _cases(farm, player)),
+				_section("STAR PICTURES", YOURS, _stars(farm, player)), _section("TOWN LIGHTS", FARMS, _lamps(farm.lamp_strings, player)), _section("CROCKERY", FARMS, _crockery(farm)), _shapes(farm), _section("ON FOOT", YOURS, foot), _section("LOST PROPERTY", YOURS, _cases(farm, player)),
 				_section("BELT OUTPOST", YOURS, [_row("false_weight", record.count > 0, "Brass weights", summary, "The belt outpost. Two sets a day.")]),
 				_section("OLD SUITS", YOURS, _suits(farm, player)), _section("SURVEY NAILS", YOURS, _survey(farm, player)),
 				_section("PLAY IT BACK", YOURS, [_row("chimes", played > 0, "Chimes", tally_line, "The Hullabaloo square. Three tunes a day.")]),
@@ -349,6 +349,13 @@ static func _lamps(book: Dictionary, player: String) -> Array[Dictionary]:
 	rows[0].text = "%s mended. %s. %s neat by you." % [SP811.integer(total), next, SP811.integer(neat)]
 	return rows
 
+
+static func _shapes(farm: Node) -> Dictionary:
+	OldShapes.sites(farm.world_seed, GameClock.get_day_index())
+	var rows: Array[Dictionary] = []
+	for item: String in OldShapes.NOTES:
+		rows.append(_row("shape_" + item, item in farm.old_shapes.get("found", []), item, OldShapes.NOTES[item], "still under the dust"))
+	return _section("OLD SHAPES", FARMS + "   Today: %s of the farm." % ["south", "east", "north", "west"][OldShapes.side], rows)
 
 static func _crockery(farm: Node) -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []

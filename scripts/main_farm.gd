@@ -195,6 +195,7 @@ const KiteUI: GDScript = preload("res://scripts/ui/kite_ui.gd")
 const GnatView: GDScript = preload("res://scripts/world/gnat_view.gd")
 var _gnats: GnatView
 var _kites: KiteView
+var _sand: OldShapesView
 var _forage: ForageView
 var _glints: PickupGlint
 var _pickup_target: Dictionary = {}
@@ -488,8 +489,11 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(_nails)
 	_forage = ForageView.new()
 	_forage.caption = _hover_hint
+	_sand = OldShapesView.new()
+	_sand.forage = _forage
 	_forage.list_found.connect(SideCardUI.open_list.bind(self))
 	$WorldView/WorldViewport/World.add_child(_forage)
+	$WorldView/WorldViewport/World.add_child(_sand)
 	$WorldView/WorldViewport/World/Sun.daylight_changed.connect(_forage.refresh)
 	var stone_view := StonePiecesView.new()
 	stone_view.name = "StonePieces"
@@ -608,12 +612,12 @@ func _ready() -> void:
 	_gnats.line.connect(_hud.push_log)
 	$WorldView/WorldViewport/World.add_child(_gnats)
 	# The views have already connected, so the batch sees the same rows as the drawings.
-	var capacity := SurveyNails.COUNT + BottleView.Rules.HOURS.size() + SkipRound.View.Rules.COUNT + GnatView.TIPS.size()
+	var capacity := 3 + SurveyNails.COUNT + BottleView.Rules.HOURS.size() + SkipRound.View.Rules.COUNT + GnatView.TIPS.size()
 	for spec: Dictionary in Forage.KINDS.values():
 		capacity += spec.spots
 	_glints = PickupGlint.new(capacity, _show_pickups)
 	$WorldView/WorldViewport/World.add_child(_glints)
-	for changed: Signal in [GameState.forage_changed, GameState.nails_changed, GameState.bottles_changed,
+	for changed: Signal in [GameState.old_shapes_changed, GameState.forage_changed, GameState.nails_changed, GameState.bottles_changed,
 			GameState.skipping_changed, GameState.gnats_changed]:
 		changed.connect(_glints.refresh)
 	_umbra_sun_card.pings = PingMarkers.make(ZonePresence.FARM, 0, _world_camera, _walkers.pet_target)
@@ -1079,6 +1083,10 @@ func _farm_target() -> Dictionary:
 		if not find.is_empty():
 			var kind: String = find.forage.kind
 			find_full = TradeRules.room_problem(GameState, Forage.good(kind), Forage.KINDS[kind].count) != ""
+		var patch: Dictionary = _sand.target() if _sand != null else {}
+		if not patch.is_empty() and (find.is_empty() or _away_m(patch) < _away_m(find)):
+			find = patch
+			find_full = false
 		var pump_target: Dictionary = FarmPumpUI.verb_target()
 		if not pump_target.is_empty():
 			var pump_m: float = _away_m(pump_target)
@@ -2294,6 +2302,9 @@ func _show_pickups(signs: PickupGlint) -> void:
 	# A pickup just changed the finds, so the old choice may be stale.
 	_pickup_target = verb_target()
 	_forage.mark_finds(signs, foot, _pickup_target)
+	for slot: int in _sand.left:
+		var at: Vector2 = _sand.left[slot]
+		signs.mark(ForageView._ground(at), foot, _pickup_target.get("shape") == slot, false, ForageView.lean(at))
 	# A buried nail is a secret until the finder has all five lamps.
 	var nail: int = _nails.target().get("nails", -1)
 	if nail >= 0 and GameState.survey_total < SurveyNails.LIMIT and not _nails.pending.get(nail, [0, false])[1]:
@@ -2309,7 +2320,7 @@ func _show_pickups(signs: PickupGlint) -> void:
 func _chosen_pickup(verb: Dictionary) -> Array:
 	var bottle: int = _bottles.target() if _bottles != null else -1
 	var stone: int = _skipping.beach.target().get("slot", -1) if _skipping != null else -1
-	return [verb.get("forage"), verb.get("nails"), verb.get("gnat"), bottle, stone]
+	return [verb.get("shape"), verb.get("forage"), verb.get("nails"), verb.get("gnat"), bottle, stone]
 
 
 ## Folding the labels leaves every action on its own key.
@@ -3465,6 +3476,18 @@ func _use_tool(target: Dictionary) -> bool:
 
 
 func _pick_forage() -> void:
+	var use := verb_target()
+	if use.has("shape"):
+		var page := ShapeUI.new()
+		_hover_hint.get_parent().add_child(page)
+		if _hover_hint.visible:
+			_hover_hint.hide()
+			page.done.connect(_hover_hint.show.unbind(1))
+		page.start(use.shape, _sand.day, use.mastered)
+		var words: String = await page.done
+		if words != "" and is_inside_tree():
+			_hud.push_log(words)
+		return
 	var message: String = await _forage.pick_up(verb_target())
 	if is_inside_tree() and message != "":
 		_hud.push_log(message)
@@ -3477,10 +3500,10 @@ func _input(event: InputEvent) -> void:
 		if _toolbar.switch(event, _world_view.clear_rect(), _bram_bay.rover_inside):
 			get_viewport().set_input_as_handled()
 			return
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _verb_prompt != null and _verb_prompt.visible and _verb_prompt.get_global_rect().has_point(event.position) and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()) and (verb_target().has("nails") or verb_target().has("forage")):
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _verb_prompt != null and _verb_prompt.visible and _verb_prompt.get_global_rect().has_point(event.position) and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()) and (verb_target().has("nails") or (verb_target().has("forage") or verb_target().has("shape"))):
 		get_viewport().set_input_as_handled()
 		CoopWalkers.step_off(GameState.local_player_id)
-		if verb_target().has("forage"):
+		if (verb_target().has("forage") or verb_target().has("shape")):
 			_pick_forage()
 		else:
 			_nails.use()
@@ -3829,7 +3852,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and verb_target().has("nails") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_nails.use()
-	elif event.is_action_pressed(&"interact") and verb_target().has("forage") and not QuestsUI.other_panel_open(get_tree()):
+	elif event.is_action_pressed(&"interact") and (verb_target().has("forage") or verb_target().has("shape")) and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_pick_forage()
 	elif event.is_action_pressed(&"interact") and verb_target().has("pucker") and not QuestsUI.other_panel_open(get_tree()):

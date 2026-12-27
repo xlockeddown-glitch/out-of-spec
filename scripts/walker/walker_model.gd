@@ -1049,7 +1049,10 @@ func _gather_pose(play: Dictionary) -> void:
 		_gather = play
 		var toward: Vector3 = to_local(ForageView._ground(play.find.at))
 		_figure.rotation.y = atan2(-toward.x, -toward.z)
-		if lift:
+		if lift and play.find.has("shape"):
+			_find_piece = RoundKit.node(self, "Find", "shape%d" % play.find.shape, OldShapesView.stone.bind(play.find.shape))
+			_find_piece.rotation.x = PI / 2
+		elif lift:
 			var shape: String = Forage.KINDS[play.find.kind].get("shape", play.find.kind)
 			_find_piece = RoundKit.node(self, "Find", "forage_" + shape, ForageView._draw_piece.bind(shape))
 			_find_piece.scale = Vector3.ONE * 0.64
@@ -1061,6 +1064,8 @@ func _gather_pose(play: Dictionary) -> void:
 	var sweep: float = 0
 	if not still and play.phase in ["brush", "dig", "lucky"]:
 		sweep = sin(t * 6.6 * MinigameSettings.speed_factor(play.mode))
+	if play.find.has("shape"):
+		pose_leg(1, -1.2 * bend, 0)
 	pose_upper(0.1 * rise - 0.15 * bend, Vector3(-0.68 * bend, sweep * 0.23, 0), Vector3.ONE)
 	pose_head(Vector3(-0.24 * bend + 0.3 * rise, 0, 0.1 * rise))
 	for side: int in 2:
