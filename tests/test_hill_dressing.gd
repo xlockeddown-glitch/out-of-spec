@@ -591,3 +591,16 @@ func test_plants_differ_by_seed_but_repeat_for_one_seed() -> String:
 	if same:
 		return "Two seeds gave the same plants."
 	return ""
+
+
+func test_no_plant_touches_an_ore_cluster() -> String:
+	var plants: Array[HillDressing.Placed] = HillDressing.plants(0)
+	if plants.size() < 100:
+		return "Only %d plants were drawn for world_seed 0." % plants.size()
+	for placed: HillDressing.Placed in plants:
+		var at := Vector2(placed.at.x, placed.at.z)
+		for spot: Vector2 in OreFissure.SPOTS:
+			if absf(at.x - spot.x) < OreFissure.REACH_M + placed.half_m() and absf(at.y - spot.y) < OreFissure.REACH_M + placed.half_m():
+				return "The %s at %s stands against the cluster at %s." % [placed.plant, at, spot]
+	return ""
+

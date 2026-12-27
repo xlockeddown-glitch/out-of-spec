@@ -129,7 +129,8 @@ func _draws(asked: String, seen: Dictionary[String, bool]) -> String:
 
 ## Every path that is put together while the game runs.
 func _built_paths() -> Array[String]:
-	var asked: Array[String] = [OreFissure.MODEL_PATH, HillDressing.LOOSE_SHRUB_MODEL]
+	var asked: Array[String] = [HillDressing.LOOSE_SHRUB_MODEL]
+	asked.append_array(OreFissure.CLUSTER_MODELS)
 	for model: StringName in EnvScatter.ALLOWED_MODELS:
 		asked.append(EnvScatter.model_path(model))
 	asked.append_array(HillDressing.ROCK_MODELS.values())

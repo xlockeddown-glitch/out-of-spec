@@ -196,11 +196,37 @@ def test_plants_have_round_fruit_or_flowers():
 
 
 def test_crystals_keep_their_glow(bases):
-    for name in ("crystal_ore_fissure", "ore_fissure", "cavern_crystal_grotto"):
+    for name in ("ore_fissure", "cavern_crystal_grotto"):
         built, _ = cn.build_nature(name)
         assert emit_voxels(bases[name]) == {p: v for p, v in emit_voxels(built).items() if p in bases[name].voxels}
         assert emit_voxels(bases[name]).items() <= built.voxels.items()
         assert any(part.startswith("emit_") for part, _ in built.voxels.values())
+
+
+@pytest.mark.parametrize("name", cn.ORE_CLUSTER_NAMES)
+def test_ore_clusters_glow_in_their_real_shapes(name, tmp_path):
+    """The cluster meshes come from ORE_SPECS, not from the voxel guide, so read the written file."""
+    model, _ = cn.build_nature(name)
+    target = tmp_path / f"{name}.glb"
+    cn.write_nature(model, target, 0.12)
+    data = target.read_bytes()
+    length, = struct.unpack_from("<I", data, 12)
+    doc = json.loads(data[20:20 + length])
+    verts = {}
+    emissive = {}
+    for node in doc["nodes"]:
+        if "mesh" not in node:
+            continue
+        for prim in doc["meshes"][node["mesh"]]["primitives"]:
+            count = doc["accessors"][prim["attributes"]["POSITION"]]["count"]
+            verts[node["name"]] = verts.get(node["name"], 0) + count
+            glows = "emissiveFactor" in doc["materials"][prim["material"]]
+            emissive.setdefault(node["name"], set()).add(glows)
+    gems, stumps = cn.ORE_SPECS[name][3], cn.ORE_SPECS[name][4]
+    assert verts["emit_crystals"] == 42 * len(gems)  # six faces: one quad and one triangle fan each
+    assert verts["stumps"] == 30 * len(stumps)
+    assert emissive["emit_crystals"] == {True}
+    assert emissive["rock"] == {False} and emissive["stumps"] == {False}
 
 
 def test_output_refuses_shipped_assets(tmp_path):
@@ -328,8 +354,8 @@ def test_export_parts_and_geometry(name):
                     assert np.allclose(np.linalg.norm(values, axis=1), 1, atol=1e-5)
     assert emitted == expected
     if name in cn.GEMS and expected:
-        # Five crystals, each with six side quads and six crown triangles.
-        assert emit_indices == 5 * (6 * 2 + 6) * 3
+        # Each crystal has six side quads and six crown triangles.
+        assert emit_indices == cn.gem_count(name) * (6 * 2 + 6) * 3
 
 
 @pytest.mark.parametrize("name", cn.NATURE)

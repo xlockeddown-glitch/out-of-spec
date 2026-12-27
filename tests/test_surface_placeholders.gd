@@ -200,7 +200,8 @@ func _flow_problem(piece: Node3D) -> String:
 
 
 func test_fissure_crystals_keep_their_stone() -> String:
-	if not is_equal_approx(OreFissure.FOOTPRINT_HALF_M, 0.8):
+	# Slice 779: the clusters reach about 1.04 m, so the footprint grew from 0.8 to 1.05 (test_ore_clusters checks it against the art).
+	if not is_equal_approx(OreFissure.FOOTPRINT_HALF_M, 1.05):
 		return "the fissure footprint changed"
 	if OreFissure.CRYSTAL_EMIT >= 1.0:
 		return "crystal emission is still a flat lamp"
