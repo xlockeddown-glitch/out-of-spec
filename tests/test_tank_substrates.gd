@@ -355,6 +355,8 @@ func _check_dome() -> String:
 	main.activate()
 	if panel.visible or not dome._toast_text.contains("likes") or dome.get_node("Terrarium/SubstrateModel").visible:
 		problems.append("A bare tank with no stock must just show its usual toast.")
+	if not dome._toast_text.contains("in tolerance."):
+		problems.append("The first tank says which gauges to keep true: '%s'" % dome._toast_text)
 	GameState.substrate_stock = {MOSS: 2, SAND: 1}
 	sentinel.activate()
 	if panel.visible or not dome._toast_text.contains("Empty tank"):
@@ -465,6 +467,10 @@ func _check_dome() -> String:
 	sentinel.activate()
 	if panel.visible or not dome._toast_text.contains("likes"):
 		problems.append("The same bed alone must leave the normal status toast.")
+	# What she does comes before the bed, so the bed shows when the look leaves room for it.
+	var with_bed: String = GameState.tank_card(SENTINEL, panel._description)
+	if GameState.substrate_line(SENTINEL) == "" or not with_bed.contains(GameState.substrate_line(SENTINEL).strip_edges()):
+		problems.append("The card says what bed is in: '%s'" % with_bed)
 	panel.close()
 	GameState.molt_progress = 1.0
 	GameState.molt_stage = GameState.MoltStage.MOLTED

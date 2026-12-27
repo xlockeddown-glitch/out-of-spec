@@ -146,6 +146,57 @@ func test_every_thing_reads_at_a_glance() -> String:
 		return out)
 
 
+## The same by a real click on each tank in the dome: its own words, the gauges tagged or far out, silk
+## on its way or ready. No warning gives way to anything.
+func test_a_click_on_a_tank_keeps_its_warning() -> String:
+	var mood: RefCounted = load("res://tests/test_spider_mood.gd").new()
+	var caught: Array[String] = []
+	for id: Variant in GameState.CATCHABLE:
+		caught.append(String(id))
+	return await mood._dome(func(dome: Node) -> String:
+		var said: String = ""
+		var gauges: Array[String] = [GameState.HYGROMETER_ID, GameState.THERMOMETER_ID]
+		for tagged: Array in [[], [gauges[0]], [gauges[1]], gauges]:
+			for off: float in [0.0, 60.0]:
+				for stage: int in [GameState.MoltStage.ACTIVE, GameState.MoltStage.MOLTED]:
+					GameState.tagged_instruments.clear()
+					for id: String in gauges:
+						mood._shown(id, off)
+						if id in tagged:
+							GameState.tagged_instruments.append(id)
+					GameState.molt_stage = stage
+					GameState.molt_progress = 0.5 if stage == GameState.MoltStage.ACTIVE else 1.0
+					for id: String in GameState.enclosures:
+						GameState.enclosures[id]["molt_stage"] = stage
+						GameState.enclosures[id]["molt_progress"] = GameState.molt_progress
+					mood._settle(dome)
+					for tank: Terrarium in dome._moody_tanks:
+						if tank.species_id != "" and not GameState.is_caught(tank.species_id):
+							continue
+						dome._toast_left = 0.0
+						dome._toast_text = ""
+						dome._moody_tanks[tank].activate()
+						var card: String = dome._toast_text
+						var status: String = GameState.molt_text() if tank.species_id == "" else GameState.enclosure_status(tank.species_id)
+						var where: String = "\n%s, tagged %s, off %s: '%s'" % [tank.name, tagged, off, card]
+						said += _card(card)
+						if not card.contains(mood._name(tank)):
+							said += where + " has no name."
+						if status.begins_with("WEBBING PAUSED") and not card.begins_with(status):
+							said += where + " does not start with '%s'." % status
+						if status.begins_with("SILK READY") and tank.species_id != "" and not card.contains(status):
+							said += where + " does not say '%s'." % status
+						if status.begins_with("WEBBING PAUSED") and tank.species_id != "":
+							# A long description gives way, never the warning.
+							var long: String = GameState.tank_card(tank.species_id, "%s: %s." % [mood._name(tank), "she likes it warm ".repeat(6)])
+							said += _card(long)
+							if not long.begins_with(status) or not long.contains(mood._name(tank)):
+								said += "\n%s: a long description pushed out the warning: '%s'" % [tank.name, long]
+						if tank == dome._sentinel_tank and gauges[0] in tagged and not card.contains("hygrometer tagged DO NOT USE"):
+							said += where + " hides the tag."
+		return said.left(1500), caught)
+
+
 ## Every tank the farm can have, with a look at a spider that has the most to say.
 func test_a_tank_reads_at_a_glance() -> String:
 	var dome: Node = load("res://scenes/dome_interior.tscn").instantiate()

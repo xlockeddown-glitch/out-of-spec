@@ -309,7 +309,7 @@
         "daily_core_done": "Another core logged. OIRM has asked how long the book is. I have told them it is a canyon.",
         "window_dressing_offer": "Calibrate a gauge out in a zone, not on the farm or in the dome, before the next Phobos window opens. A gauge from the field is worth ten from the shelf.",
         "window_dressing_done": "A gauge calibrated in the field, and in time for the window. The window will not thank you. I do.",
-        "daily_due_offer": "Calibrate one gauge before its due day, please, and it never has to explain itself to me. The first one after an untraceable adjustment does not count.",
+        "daily_due_offer": "Calibrate one gauge by its due day, please, and it never has to explain itself to me. The first one after an untraceable adjustment does not count.",
         "daily_due_done": "Done early, and on the record. I had a red pen ready. I have put it away."
       }
     },
@@ -323,7 +323,7 @@
         "paperwork_from_orbit_done": "Account open, one standard received, one certificate issued. 100 CR is credited toward your next trip.",
         "master_audit_offer": "Your lab has reached level 52. Keep audits clean, and chain, climate, interlocks and robots in order. Then request the two-morning master audit at the bench.",
         "master_audit_done": "Two clean mornings on file. The master audit certificate is issued. Mars has a surface lab we can cross-examine without wincing.",
-        "intrinsic_silk_offer": "Lab level 56 noted. A surface primary needs a relay spool, 3 whole Crystal Weaver silk spools and 5 traceable calibrations, none first after an untraceable one.",
+        "intrinsic_silk_offer": "Lab level 56. A surface primary needs a relay spool, 3 whole Crystal Weaver silk spools, 5 traceable calibrations, none first after an untraceable adjustment.",
         "intrinsic_silk_done": "Intrinsic silk standard recognized. Your traceability chain now ends at your conservatory. 800 CR and 2 000 lab XP credited.",
         "colony_wildlife_survey_offer": "The colony registry needs yearly weights of the feral stock. Weigh a hen, a goat and a rabbit with the hanging field scale. The scale has to be calibrated.",
         "colony_wildlife_survey_done": "Three species logged on a calibrated scale. The colony registry is updated; 120 CR and 150 lab XP are credited to your account.",

@@ -70,6 +70,12 @@ func _tanks(dome: Node) -> Array[Terrarium]:
 	return out
 
 
+func _name(tank: Terrarium) -> String:
+	var species: Dictionary = GameState.get_dome_species() if tank.species_id == "" \
+		else DataManager.get_record(GameState.SPECIES_TABLE, StringName(tank.species_id))
+	return str(species["common_name"])
+
+
 ## Long enough for every spider to have turned.
 func _settle(dome: Node) -> void:
 	for tank: Terrarium in _tanks(dome):
@@ -370,8 +376,19 @@ func test_a_click_adds_the_look_to_the_toast_or_the_bed_panel() -> String:
 		for tank: Terrarium in [dome.get_node("Terrarium"), dome._sentinel_tank, dome._terracotta_tank]:
 			dome._toast_left = 0.0
 			clicks[tank].activate()
-			if tank.mood_text() == "" or not dome._toast_text.contains(tank.mood_text()):
-				return "%s: the click says '%s'." % [tank.name, dome._toast_text]
+			var card: String = dome._toast_text
+			if tank.mood_text() == "" or card.count(tank.mood_text()) != 1 or card.count(_name(tank)) != 1 or card.length() > GameState.CARD_MAX:
+				return "%s: the click says '%s'." % [tank.name, card]
+		_shown(GameState.HYGROMETER_ID, 30.0)
+		_settle(dome)
+		for tank: Terrarium in [dome.get_node("Terrarium"), dome._sentinel_tank, dome._terracotta_tank]:
+			dome._toast_left = 0.0
+			clicks[tank].activate()
+			var card: String = dome._toast_text
+			if not card.begins_with("WEBBING PAUSED") or card.count(_name(tank)) != 1 or card.length() > GameState.CARD_MAX:
+				return "%s: the warning comes first: '%s'." % [tank.name, card]
+		_hidden(GameState.HYGROMETER_ID, 9.0)
+		_settle(dome)
 		GameState.substrate_stock = { "frontier_moss": 1 }
 		clicks[dome._sentinel_tank].activate()
 		var panel: SubstratePanel = dome._substrates

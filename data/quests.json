@@ -348,7 +348,7 @@
       "offer": { "when": "due_ahead" },
       "offer_line": "npcs/vance/quests/daily_due_offer",
       "steps": [
-        { "id": "calibrate", "text": "Calibrate an instrument past half its interval but not overdue, with a standard in date.",
+        { "id": "calibrate", "text": "Calibrate a gauge at least halfway to its due day but not past it. Use a standard in date.",
           "check": "count", "log": "cal_log", "where": { "traceable": true, "on_time": true, "interval_evidence": true } }
       ],
       "rewards": { "credits": 50, "xp_certificate": 25, "phone": "npcs/vance/quests/daily_due_done" }
@@ -1121,7 +1121,7 @@
           "check": "relay_spool", "species": "orbital_silk_spinner" },
         { "id": "crystal_silk", "text": "Hold 3 whole Crystal Weaver silk spools. Kestrel sells the spider on solar flare nights.",
           "check": "silk_stock", "species": "crystal_weaver", "at_least": 3 },
-        { "id": "calibrations", "text": "From now on, log 5 traceable, on-time calibrations by hand, each past half its interval.",
+        { "id": "calibrations", "text": "From now on, log 5 traceable, on-time calibrations by hand, each at least halfway to due.",
           "check": "count", "log": "cal_log",
           "where": { "traceable": true, "on_time": true, "interval_evidence": true, "not_performed_by": "Manager", "programmed_by": "" },
           "at_least": 5 }
@@ -1249,7 +1249,7 @@
       "steps": [
         { "id": "calibrate", "text": "Calibrate the hygrometer at the bench with the humidity generator.",
           "check": "count", "log": "cal_log", "where": { "instrument_id": "hygrometer", "traceable": true, "not_performed_by": "Manager", "programmed_by": "" }, "ever": true },
-        { "id": "catch", "text": "Lamp off in the tunnels. Give the Sentinel room. Set the cup to the hygrometer's number.",
+        { "id": "catch", "text": "Walk the tunnels, lamp off. Give the Sentinel room. Set the cup to the hygrometer number.",
           "check": "caught_species", "species": "cobalt_sentinel" }
       ],
       "rewards": { "credits": 80, "lab_xp": 0, "phone": "npcs/masa/quests/masa_sticky_catch_done" }
@@ -2305,7 +2305,7 @@
       "offer": { "when": "always" },
       "offer_line": "If it's going to disappoint us, I'd like to know how fast.",
       "steps": [
-        { "id": "speed", "text": "Drive the Society rover to East Stone. Leave a meter or friend at each end, tell Hester.",
+        { "id": "speed", "text": "Time the same pass at camp and East Stone by meter or friend. Tell Hester speed and width.",
           "check": "state_is", "state": "umbra_stage", "is": ["timed", "centered", "sided", "dark"] }
       ],
       "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 80, "phone": "I’ve timed the disappointment. A personal best." }

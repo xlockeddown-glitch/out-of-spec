@@ -337,6 +337,22 @@ func test_the_sentinel_line_comes_once_on_a_day_it_is_out() -> String:
 		return "")
 
 
+## A farm saved on such a day before slice 800 has the longer words in its log.
+func test_the_sentinel_line_is_not_said_again_in_new_words() -> String:
+	return await _on_farm(func(farm: Node) -> String:
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 6.5)
+		GameState.sentinel_out = true
+		GameState.quest_state[STICKY] = { "accepted": 2, "steps_done": [], "base": {}, "shown": {}, "players": [HOST], "done": -1 }
+		GameState.phone_log.append("DAY 3  [MASA] Our tunnel logger counted eight quiet feet this morning, so your Cobalt Sentinel is out today. Lamp off, quiet feet. If you miss it, it will come out again another morning. - Desk 4, MASA")
+		var size: int = GameState.phone_log.size()
+		farm._tell_sentinel()
+		if GameState.phone_log.size() != size:
+			return "Said twice on one day: '%s'" % GameState.phone_log[-1]
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 6.5)
+		farm._tell_sentinel()
+		return "" if GameState.phone_log.size() == size + 1 else "The next day it is said again.")
+
+
 func test_the_sentinel_line_does_not_come_after_it_was_seen() -> String:
 	return await _on_farm(func(farm: Node) -> String:
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 6.5)

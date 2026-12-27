@@ -7896,7 +7896,7 @@ func phone_replay_lines(count: int) -> PackedStringArray:
 	var oldest_heard: int = maxi(phone_log.size() - count * 2, 0)
 	for index: int in range(first_unheard - 1, oldest_heard - 1, -1):
 		var line: String = phone_log[index]
-		if not is_quest_or_job_notice(line) and not dialogue.has(line):
+		if not is_quest_or_job_notice(line) and not dialogue.has(line) and not QuestEngine.is_old_notice(line):
 			out.insert(0, line)
 			if out.size() >= count:
 				break
@@ -16134,6 +16134,7 @@ const CARD_MAX: int = 140
 ## What a click on a tank ("main" or a species) says. Paused webbing comes first, then `description`
 ## ("Name: what she likes."), then as many of `looks` and the tank's own lines as fit CARD_MAX, the
 ## first ones first. If a look wouldn't fit, what she likes gives way, unless the climate is the trouble.
+## It gives way too when the card is too long by itself. A tag that only `description` names always stays.
 func tank_card(tank: String, description: String, looks: Array[String] = []) -> String:
 	var status: String = molt_text() if tank == "main" else enclosure_status(tank)
 	var paused: bool = status.begins_with("WEBBING PAUSED")
@@ -16145,7 +16146,9 @@ func tank_card(tank: String, description: String, looks: Array[String] = []) -> 
 	parts.append_array(_tank_extras(tank))
 	var told: Array = parts.filter(func(part: String) -> bool: return part != "")
 	var text: String = first + description + last
-	if not told.is_empty() and not status.contains("out of range") and (text + " " + told[0]).length() > CARD_MAX:
+	var crowded: bool = not told.is_empty() and not status.contains("out of range") and (text + " " + told[0]).length() > CARD_MAX
+	var only_tag: bool = description.contains(TagOut.TAG) and not first.contains(TagOut.TAG)
+	if (crowded or text.length() > CARD_MAX) and not only_tag:
 		text = first + description.get_slice(":", 0) + ":" + last
 	for part: String in told:
 		if (text + " " + part).length() <= CARD_MAX:

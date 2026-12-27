@@ -40,6 +40,7 @@ const DOME_DOOR_REACH_M: float = 4.0
 const VERB_LOOK: String = "Look"  # [PLACEHOLDER]
 const SENTINEL_QUEST: String = "masa_sticky_catch"
 const SENTINEL_LINE: String = "npcs/masa/quests/masa_sticky_catch_out"
+const SENTINEL_OPENING: String = "Our tunnel logger counted eight quiet feet"
 ## The farm's seed and the Sentinel line last posted: a busy day can push it off the phone log.
 static var _sentinel_told: String = ""
 ## Slice 338: the lights key on the farm, where the headlights switch themselves.
@@ -5008,7 +5009,9 @@ func _tell_sentinel() -> void:
 		return
 	var line: String = PlayerText.clean("DAY %d  [MASA] %s" % [GameClock.get_day_index(), QuestEngine.phone_line(SENTINEL_LINE)])
 	var told: String = "%d %s" % [GameState.world_seed, line]
-	if _sentinel_told == told or GameState.phone_log.has(line):
+	# A farm saved before the line got shorter has the older words, with the same opening.
+	var opening: String = PlayerText.clean("DAY %d  [MASA] %s" % [GameClock.get_day_index(), SENTINEL_OPENING])
+	if _sentinel_told == told or GameState.phone_log.any(func(old: String) -> bool: return old == line or old.begins_with(opening)):
 		return
 	_sentinel_told = told
 	GameState.post_phone(line)

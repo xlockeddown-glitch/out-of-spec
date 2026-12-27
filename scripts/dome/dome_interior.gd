@@ -791,7 +791,7 @@ func _on_sentinel_clicked() -> void:
 	var reading: float = GameState.enclosure_humidity_reading(id)
 	_substrates.inspect(id, "%s: likes humidity (%s ± %s) %%, now %s." % [_sentinel_name(),
 		_field(species, "ideal_humidity_pct", "?"), _field(species, "humidity_tolerance_pct", "?"),
-		TagOut.NO_READING if GameState.is_tagged(GameState.HYGROMETER_ID)
+		"%s (hygrometer tagged %s)" % [TagOut.NO_READING, TagOut.TAG] if GameState.is_tagged(GameState.HYGROMETER_ID)
 		else "not set" if is_nan(reading) else SP811.number(reading, 1) + " %"])
 
 

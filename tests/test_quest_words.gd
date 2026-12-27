@@ -76,6 +76,10 @@ const WORDS: Dictionary[String, int] = {
 ## One that asks for "interval_evidence" also passes over the first one after an untraceable adjustment.
 const HALF_INTERVAL: Array[String] = ["on_the_dot/steps/on_time", "intrinsic_silk/steps/calibrations",
 	"second_contract/steps/calibrations"]
+## Exactly half counts.
+const HALFWAY: Array[String] = ["after half its interval has passed", "at least halfway to due"]
+const NOT_THE_FIRST: Array[String] = ["none first after an untraceable adjustment",
+	"The first one after an untraceable adjustment does not count"]
 
 
 func _raw(path: String) -> Dictionary:
@@ -221,7 +225,7 @@ func test_a_step_names_what_a_night_and_a_calibration_need() -> String:
 			if strict:
 				strict_steps += 1
 				var offer: String = QuestEngine.phone_line(str(quest["offer_line"]))
-				if not "untraceable" in offer:
+				if not NOT_THE_FIRST.any(func(said: String) -> bool: return said in offer):
 					return "%s: the offer does not say that one after an untraceable adjustment does not count: %s" % [quest["id"], offer]
 			if str(step.get("counter", "")).begins_with("camp_night"):
 				nights += 1
@@ -234,6 +238,31 @@ func test_a_step_names_what_a_night_and_a_calibration_need() -> String:
 		return "%d steps ask for a night at a camp, not 7." % nights
 	for path: String in HALF_INTERVAL:
 		var text: String = str(_at(raw, "quests/%s/text" % path))
-		if not "traceable, on-time" in text or not "half its interval" in text:
+		if not "traceable, on-time" in text or not HALFWAY.any(func(said: String) -> bool: return said in text):
 			return "%s does not say which calibrations count: %s" % [path, text]
+	return ""
+
+
+## The day it is halfway counts, and so does the due day.
+func test_the_daily_calibration_says_its_first_and_last_day() -> String:
+	var raw: Dictionary = _raw(FILE)
+	var text: String = str(_at(raw, "quests/daily_vance_due/steps/calibrate/text"))
+	for said: String in ["at least halfway to its due day", "not past it", "standard in date"]:
+		if not said in text:
+			return "The step does not say '%s': %s" % [said, text]
+	var offer: String = QuestEngine.phone_line(str(_at(raw, "quests/daily_vance_due/offer_line")))
+	return "" if "by its due day" in offer else "The due day counts too: %s" % offer
+
+
+func test_a_short_step_keeps_the_rule_that_fails_it() -> String:
+	var raw: Dictionary = _raw(FILE)
+	for row: Array in [
+			["masa_sticky_catch", "Set the cup to the hygrometer", ["Walk", "lamp off", "room"]],  # Running scares her off for the day.
+			["stand_in_a_line", "East Stone", ["the same pass at camp and East Stone", "meter or friend", "speed and width"]]]:  # Only a pair counts.
+		var steps: Array = (_at(raw, "quests/%s/steps" % row[0]) as Array).filter(func(step: Dictionary) -> bool: return row[1] in step["text"])
+		if steps.size() != 1:
+			return "%s: %d steps say '%s'." % [row[0], steps.size(), row[1]]
+		for said: String in row[2]:
+			if not said in steps[0]["text"]:
+				return "%s does not say '%s': %s" % [row[0], said, steps[0]["text"]]
 	return ""

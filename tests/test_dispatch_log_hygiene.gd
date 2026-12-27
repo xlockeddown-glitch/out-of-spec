@@ -209,6 +209,48 @@ func test_a_scene_change_does_not_replay_quest_or_job_notices() -> String:
 	return ""
 
 
+## The thanks that slice 800 made shorter, as a farm saved before it has them in its log.
+const THANKS_BEFORE_800: Array[String] = [
+	"ODALYS: Your first audit is on file. The form says warning, so that is what I filed. Someone sat up with your paperwork so that it would say no more than that, and left a mug on your bench. I am told the ring comes out. I would not hurry. Warmly, Dispatch.",
+	"CHET: The customer says it reads right, and on the day, and the paperwork goes all the way up. I checked. I did not know it could do that. The whole envelope is yours, and I owe you one. Tell nobody.",
+	"CHET: Well, it is back. Not when I said it would be, or not with paperwork I can show anyone, and I had to eyeball an excuse for the customer. Half the envelope is yours. We are square.",
+	"BRAM: Two rooms wedged tight and the depth 3 lift running again. That roof will outlast the both of us now. Dana Pike has a day on my tab whenever you book her at the console.",
+	"ORIN: Nobody moves a colony for the length of a greenhouse. The maps get a correction in the morning. My name on it, spelled properly. Then I may sit down for a while.",
+	"ONDINE QUILL: A log I can plan by, and a robot that says its errors out loud. Wide rings, then, and an honest search. Ballast says it knows how fast Mother's rover left, to a real number. I think we had better hear it.",
+	"ONDINE QUILL: That's five chairs at our table, counting yours, and nobody is missing. I've checked twice. The ship is nearly ready to go somewhere. Or to stay. I'll need to think about that one.",
+	"VANCE: Core certified and logged. The layers are in order, and so is the list of everyone who touched it. Here is the lab credit, and a certificate for your own ledger.",
+	"ODALYS: Gossamer link is up on my board. Your rover uplink lag drops an extra 20 % while that Silk-Spinner spool stays whole in the dish. Swap it out or damage it and the link stutters until one is seated again. Warmly, Dispatch.",
+	"ODALYS: Project Sunsetting is canceled. The memo says “paused for learnings”, which is how BNH spells it. Lin sealed the silk and Kestrel has the export crew manifest. That was the last item on my list. I have started a nicer list. Warmly, Dispatch.",
+	"ODALYS: I listened in. I am sorry, and I would do it again. She said the safe number out loud and nobody argued with it. I have started a form for seventy. Warmly, Dispatch.",
+	"ODALYS: I have moved seventy people from one column to another and left the light on. There is a small box for you. I waved, at my desk. It is a large desk. Warmly, Dispatch.",
+	"VANCE: The wind log is complete: every gust of the night with its hour beside it, and one line near dawn that says only 'quiet'. I would normally query that. I have let it stand.",
+	"BRAM: So you lay on your back under a hole in a volcano and counted until you lost count. That is the best use anyone has made of that tube. Worth the climb, then. I will take your word for it.",
+	"ODALYS: I looked up B Shift. BNH has them down as “due back shortly”. That was twenty-six years ago. I have asked who signs Form 12. Nobody has said “not me” yet, but I can hear them thinking it. Warmly, Dispatch.",
+	"ODALYS: Form 12 has come in, signed. B Shift is off duty. There is a note pinned to it asking who warms the bar house on Sundays. Eleven people have volunteered. Warmly, Dispatch.",
+	"ODALYS: Form 12 has come in, signed. B Shift is off duty. It came with a card that says ASK HOW COLD IT IS. I asked. It was fine. I have kept the card. Warmly, Dispatch.",
+	"ODALYS: Two hundred and twelve letters. I run a post office of sorts, and I have had to sit down. Nobody is to post them yet. They should be handed over properly, by a person. Warmly, Dispatch.",
+	"ODALYS: I heard the bell from here. That can’t be true, but I am leaving it in. A meter that never rings is only a clock with nothing on it. Thank you for asking it the hard question. Warmly, Dispatch.",
+	"ODALYS: A small card has reached me by post. It says EVERYONE IS HERE. IT IS COLD. IT IS GOOD. I have put it where I can see it. I asked the first hard question on my list today, and I didn’t offer anyone tea. Warmly, Dispatch.",
+	"ODALYS: I rang the Quiet House this morning. It said the number, and then hello. I found that I didn’t mind the order. I have written 41 on my pad, and I am leaving it there. Warmly, Dispatch.",
+]
+
+
+func test_an_old_farm_does_not_replay_thanks_in_their_older_words() -> String:
+	for signed: bool in [false, true]:
+		for line: String in THANKS_BEFORE_800:
+			var gs: GameStateScript = GameStateScript.new()
+			for said: String in ["SYS: one", TransferCase.hers(PlayerText.clean(line)) if signed else PlayerText.clean(line), "OIRM: two"]:
+				gs.post_phone(said)
+			gs.phone_mark_shown(3)
+			gs.phone_mark_shown(2)
+			gs.phone_mark_shown(1)
+			var replay: PackedStringArray = gs.phone_replay_lines(6)
+			gs.free()
+			if replay != PackedStringArray(["SYS: one", "OIRM: two"]):
+				return "Replayed: %s" % [replay]
+	return "" if not QuestEngine.is_old_notice("LIN: Your first audit is on file.") else "Lin did not say that."
+
+
 func test_an_undelivered_new_farm_notice_is_shown_once() -> String:
 	var gs: GameStateScript = GameStateScript.new()
 	var notice: String = _offer("first_water")
