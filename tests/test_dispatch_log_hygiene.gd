@@ -32,7 +32,7 @@ func _offer(id: String) -> String:
 
 func _hud() -> FieldPhoneHUD:
 	var hud: FieldPhoneHUD = HudScene.instantiate() as FieldPhoneHUD
-	(Engine.get_main_loop() as SceneTree).root.add_child(hud)
+	preload("res://tests/test_phone_scope.gd").mount_open((Engine.get_main_loop() as SceneTree).root, hud)
 	return hud
 
 
@@ -605,7 +605,7 @@ func test_the_phone_fits_a_short_viewport() -> String:
 		viewport.disable_3d = true
 		tree.root.add_child(viewport)
 		var hud: FieldPhoneHUD = HudScene.instantiate() as FieldPhoneHUD
-		viewport.add_child(hud)
+		preload("res://tests/test_phone_scope.gd").mount_open(viewport, hud)
 		hud.set_credibility("TRUSTED, 40 % to ACCREDITED", "OIRM CONTRACT: On-time calibrations 3/5", "Lab bench certified, Tier 1 standards open")
 		hud.show_jobs(PackedStringArray(["JOB-0003 Lin: a soil probe, due day 7, 100 CR", "JOB-0004 Dome: a hygrometer, due day 9, 80 CR"]), [
 			{ "text": "Rover crew: a tire pressure gauge (pressure), 150 CR, 2 days", "disabled": false },
@@ -646,7 +646,7 @@ func _phone_view() -> Array:
 	viewport.disable_3d = true
 	(Engine.get_main_loop() as SceneTree).root.add_child(viewport)
 	var hud: FieldPhoneHUD = HudScene.instantiate() as FieldPhoneHUD
-	viewport.add_child(hud)
+	preload("res://tests/test_phone_scope.gd").mount_open(viewport, hud)
 	return [viewport, hud]
 
 

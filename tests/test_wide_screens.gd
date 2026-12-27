@@ -263,7 +263,7 @@ func test_the_phone_is_no_wider_on_a_wide_screen() -> String:
 	for shape: Array in [SHAPES[2], SHAPES[1], SHAPES[4], SHAPES[5]]:
 		await _shaped(shape[1], func() -> String:
 			var hud: Control = (load("res://ui/field_phone_hud.tscn") as PackedScene).instantiate()
-			_tree().root.add_child(hud)
+			preload("res://tests/test_phone_scope.gd").mount_open(_tree().root, hud)
 			await _frames(2)
 			widths.append(hud.size.x)
 			var robots := RobotsUI.new()

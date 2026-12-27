@@ -35,7 +35,7 @@ func test_the_theme_knows_when_the_pixel_font_is_blank() -> String:
 
 func test_every_key_on_the_phone_shows_its_words() -> String:
 	var hud: FieldPhoneHUD = HudScene.instantiate() as FieldPhoneHUD
-	_root().add_child(hud)
+	preload("res://tests/test_phone_scope.gd").mount_open(_root(), hud)
 	var stock: Array[Dictionary] = [{"id": "reference_gauge", "text": "BUY REFERENCE GAUGE: 450 CR", "disabled": false}]
 	var jobs: Array[Dictionary] = [{"text": "Recal", "disabled": false}, {"text": "Dome seal", "disabled": true}]
 	hud.show_bram("Treads for ore.", 6, 9, false)

@@ -14,12 +14,22 @@ func _own(body: Callable) -> String:
 	GameSettings.path = "user://test_phone_scope_settings.cfg"
 	DirAccess.remove_absolute(GameSettings.path)
 	GameSettings.reset()
+	GameSettings._config().set_value("phone", "put_away", false)
 	var out: String = await body.call()
 	DirAccess.remove_absolute(GameSettings.path)
 	GameSettings.path = _kept_path
 	GameSettings.reset()
 	return out
 
+
+
+## For tests that measure the open glass. Restore the exact previous key without saving.
+static func mount_open(parent: Node, hud: Node) -> void:
+	var config: ConfigFile = GameSettings._config()
+	var before: Variant = config.get_value("phone", "put_away") if config.has_section_key("phone", "put_away") else null
+	config.set_value("phone", "put_away", false)
+	parent.add_child(hud)
+	hud.tree_exited.connect(func() -> void: config.set_value("phone", "put_away", before), CONNECT_ONE_SHOT)
 
 
 func _hud() -> FieldPhoneHUD:

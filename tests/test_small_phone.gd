@@ -85,6 +85,7 @@ func _home(echo: bool = false) -> void:
 
 
 func _toggle_and_click_the_world() -> String:
+	GameSettings.toggle_phone()
 	GameSettings.set_reduced_effects(true)
 	return await Photo.new()._in_scene(SceneSwitcher.FARM_SCENE, func(farm: Node) -> String:
 		var hud: FieldPhoneHUD = farm._hud
@@ -126,14 +127,15 @@ func _toggle_and_click_the_world() -> String:
 
 func _restart_and_change_place() -> String:
 	GameSettings._config().set_value("phone", "put_away", "false")
-	if GameSettings.put_away(): return "Broken setting hid the phone."
+	if not GameSettings.put_away(): return "A broken setting must read as the default, the phone put away."
 	GameSettings.toggle_phone()
 	GameSettings.reset()
+	if GameSettings.put_away(): return "Taking the phone out was not kept."
 	for path: String in [SceneSwitcher.TUNNELS_SCENE, SceneSwitcher.ICE_SCENE]:
 		var problem: String = await Photo.new()._in_scene(path, func(zone: Node) -> String:
 			GameState.farm_loaded.emit()
 			await tree.process_frame
-			return "" if zone._hud.strip.visible and not zone._hud._bezel.visible else "Lost setting in " + path)
+			return "" if not zone._hud.strip.visible and zone._hud._bezel.visible else "Lost setting in " + path)
 		if problem != "": return problem
 	GameSettings.toggle_phone()
 	return ""
@@ -149,14 +151,15 @@ func _refusal_survives_ten_lines() -> String:
 		hud.push_log("Chat %d" % i)
 	hud.push_log("Chat 9")
 	var problem: String = ""
-	if hud.strip.slips[1].text != refused or hud.strip.slips[0].text != "Chat 9":
+	if hud.strip.sender.text != "JOB NOT ACCEPTED" or hud.strip.body.text != "stop first.":
 		problem = "Chat pushed out a refusal."
-	elif hud.strip.missed != 9 or not hud.strip.heading.text.contains("+9"):
-		problem = "Nine lines never reached the screen."
-	hud.strip._process(4.9)
-	if not hud.strip.slips[0].visible: problem = "Too short."
-	hud.strip._process(0.2)
-	if hud.strip.is_processing() or hud.strip.slips[0].visible: problem = "Toasts stayed."
+	elif hud.strip.unread != 11 or hud.strip.badge.text != "11":
+		problem = "Unread count lost lines."
+	for words: String in ["stop first.", "Chat 8", "Chat 9"]:
+		hud.strip._process(4.9)
+		if not hud.strip.body.visible or hud.strip.body.text != words: problem = "Lost " + words
+		hud.strip._process(0.2)
+	if hud.strip.is_processing() or hud.strip.body.visible: problem = "Toasts stayed."
 	GameSettings.toggle_phone()
 	if hud._log_label.text.split("\n").size() != 11 or not hud._log_label.text.ends_with(refused):
 		problem = "Lost log entries."
@@ -164,7 +167,7 @@ func _refusal_survives_ten_lines() -> String:
 	hud.push_log("The lender says no.", true)
 	for i: int in 10:
 		hud.push_log("Chat %d" % i)
-	if hud.strip.slips[1].text != "The lender says no.": problem = "Lost a marked refusal."
+	if hud.strip.body.text != "The lender says no.": problem = "Lost a marked refusal."
 	GameSettings.toggle_phone()
 	hud.free()
 	return problem
@@ -186,7 +189,7 @@ func _first_job_press_does_not_accept() -> String:
 		hud.show_bram("Trade", 4, 4, false)
 		for action: StringName in ActionsMenuUI.JOB_ACTIONS:
 			if not hud.put_away: GameSettings.toggle_phone()
-			if not hud.strip.choice.text.contains("Jobs"): return "Jobs not announced."
+			if not hud.strip.offers.contains("Jobs"): return "Jobs not announced."
 			check._asked.clear()
 			farm._unhandled_input(check._press(action))
 			hud._show_jobs()
@@ -228,15 +231,15 @@ func _bay_and_spool_keys() -> String:
 		for action: StringName in cases:
 			if not hud.put_away: GameSettings.toggle_phone()
 			shelf.call()
-			if not hud.strip.choice.text.contains(cases[action]):
+			if not hud.strip.offers.contains(cases[action]):
 				problem = "No notice for " + action
 				break
 			farm._armed_standard = ""
 			check._asked.clear()
 			farm._unhandled_input(check._press(action))
 			if action == &"interact":
-				if not farm._stall.visible or not hud.put_away or not check._asked.is_empty():
-					problem = "E must open the stall without spending or taking out the phone."
+				if not farm._stall.visible or hud.put_away or not check._asked.is_empty():
+					problem = "E must open the stall and phone without spending."
 					break
 				farm._stall.close()
 				farm._reveal_row(&"trade")
@@ -287,13 +290,13 @@ func _warnings_binding_and_fit() -> String:
 	KeyBindings.apply_plan(KeyBindings.plan(KeyBindings.Kind.KEY, &"phone_toggle", key))
 	hud._refresh_strip()
 	var problem: String = ""
-	if hud.strip.warning.text != "4 warnings: Steering out of tolerance":
-		problem = "Warnings were not the first and a count: " + hud.strip.warning.text
-	if not hud.strip.choice.text.ends_with("End"): problem = "Old binding."
+	if hud.strip.priority.text != "4 warnings: Steering out of tolerance":
+		problem = "Warnings were not the first and a count: " + hud.strip.priority.text
+	if not hud.strip.key.text.ends_with("End"): problem = "Old binding."
 	Controls.pad_present_override = true
 	Controls.last_device = Controls.Device.PAD
 	hud._refresh_keys()
-	if not hud.strip.choice.text.ends_with(ActionsMenuUI.CHORD_TEXT): problem = "Missing pad chord."
+	if not hud.strip.key.text.ends_with(ActionsMenuUI.CHORD_TEXT): problem = "Missing pad chord."
 	Controls.pad_present_override = kept_pad
 	Controls.last_device = kept_device
 	KeyBindings.reset_all()
@@ -306,6 +309,7 @@ func _warnings_binding_and_fit() -> String:
 	hud.show_standards([{"id":"a", "text":"Buy", "disabled":false}], "")
 	hud.show_jobs([], [{"text":"Offer", "disabled":false}], "")
 	hud.set_encoder_wrap(true, true)
+	hud.strip.clear()
 	var fits: int = hud._fit_runs
 	var scale: float = tree.root.content_scale_factor
 	for factor: float in GameSettings.TEXT_SIZES:
@@ -318,11 +322,12 @@ func _warnings_binding_and_fit() -> String:
 				var share: float = face.get_area() / screen.get_area()
 				print("Strip ", screen.size, " ", share)
 				if not screen.grow(1).encloses(face) or share > 0.06: return "Strip outside budget."
-				var last: float = face.position.y
-				for label: Label in hud.strip.rows.get_children():
-					if label.visible:
-						if label.global_position.y < last or label.get_global_rect().end.y > face.end.y: return "Overlap."
-						last = label.get_global_rect().end.y
+				var boxes: Array[Rect2] = []
+				for label: Label in hud.strip.face.get_children():
+					if not label.visible: continue
+					var box: Rect2 = label.get_global_rect()
+					if not face.encloses(box) or boxes.any(func(other: Rect2) -> bool: return other.intersects(box)): return "Overlap: %s %s" % [label.text, box]
+					boxes.append(box)
 				return "")
 			if issue != "": problem = issue
 	tree.root.content_scale_factor = scale
@@ -331,13 +336,14 @@ func _warnings_binding_and_fit() -> String:
 	hud.set_battery(1)
 	hud.set_fuel(30)
 	hud.set_drift(0, DriftingSensor.Band.IN_BAND)
-	if hud.strip.warning.visible: problem = "Warning stayed."
+	if hud.strip.priority.text != hud._pinned_label.text: problem = "Warning stayed: " + hud.strip.priority.text
 	hud.free()
 	GameSettings.toggle_phone()
 	return problem
 
 
 func _on_foot_readings_and_lesson() -> String:
+	GameSettings.toggle_phone()
 	var hud: FieldPhoneHUD = Phone.instantiate()
 	tree.root.add_child(hud)
 	hud.set_speed(1)
@@ -544,9 +550,18 @@ func _keys_need_a_real_row() -> String:
 		farm._unhandled_input(check._press(&"fuel_can"))
 		if hud.put_away or not check._asked.is_empty(): problem = "The fuel can key did not only show the row."
 		check._asked.clear()
+		# A refusal, or no answer at all, keeps the offer up so the player can try again.
+		check._reply = "Walk to Bram's bay."
 		farm._unhandled_input(check._press(&"fuel_can"))
-		if not buy.call(check._asked): problem = "The second fuel can press did not buy: %s" % [check._asked]
-		GameSettings.toggle_phone()
+		if not buy.call(check._asked) or hud.put_away: problem = "A refused can closed the phone: %s" % [check._asked]
+		check._reply = null
+		farm._unhandled_input(check._press(&"fuel_can"))
+		if hud.put_away: problem = "A can with no answer closed the phone."
+		check._asked.clear()
+		check._reply = ""
+		farm._unhandled_input(check._press(&"fuel_can"))
+		if not buy.call(check._asked) or not hud.put_away: problem = "Fuel can did not buy and close: %s" % [check._asked]
+		check._reply = null
 		# 5. On foot, or riding, the farm keeps its own refusal: the key does not bring the phone out
 		# and it still gives its command or its words.
 		# The can is Bram's to sell to whoever is really at his bay: a walker standing there, or a
@@ -576,7 +591,7 @@ func _keys_need_a_real_row() -> String:
 				if not _acts(check, farm, action): problem = "%s: %s gave no command and no words." % [who, action]
 				if not hud.put_away: problem = "%s: %s took the phone out." % [who, action]
 			farm._unhandled_input(check._press(&"interact"))
-			if not hud.put_away: problem = who + ": E took the phone out."
+			if hud.put_away == farm._stall.visible: problem = who + ": Phone did not follow the stall."
 			if farm._stall.visible != (who == "on foot"): problem = who + ": wrong stall access."
 			farm._stall.close()
 			CoopWalkers.riding.erase(me)
@@ -641,25 +656,26 @@ func _strip_keeps_warnings_and_jobs() -> String:
 	tree.root.add_child(hud)
 	var problem: String = ""
 	hud.set_uplink(false, 0.0, 0.0)
-	if not hud.strip.warning.text.contains("Link"): problem = "Link blocked hidden."
+	if not hud.strip.priority.text.contains("Link"): problem = "Link blocked hidden."
 	hud.set_uplink(true, 1.0, 0.0)
-	if hud.strip.warning.text.contains("Link"): problem = "Link warning stayed."
+	if hud.strip.priority.text.contains("Link"): problem = "Link warning stayed."
 	hud.set_glitch("Steering pulls left")
-	if not hud.strip.warning.text.contains("pulls left"): problem = "Glitch hidden."
+	if not hud.strip.priority.text.contains("pulls left"): problem = "Glitch hidden."
 	hud.set_glitch("")
-	if hud.strip.warning.text.contains("pulls"): problem = "Glitch stayed."
+	if hud.strip.priority.text.contains("pulls"): problem = "Glitch stayed."
 	hud._status_color = FieldPhoneHUD.COLOR_WARN
 	hud._refresh_strip()
-	if not hud.strip.warning.text.contains("Steering"): problem = "Near-limit steering hidden."
+	if not hud.strip.priority.text.contains("Steering"): problem = "Near-limit steering hidden."
 	hud._status_color = FieldPhoneHUD.COLOR_OK
 	hud._refresh_strip()
 	var shut: Array[Dictionary] = [{"text":"Offer", "disabled":true}]
 	hud.show_jobs([], shut, "")
-	if hud.strip.choice.text.contains("Jobs"): problem = "Jobs hinted with every offer shut."
+	if hud.strip.offers.contains("Jobs"): problem = "Jobs hinted with every offer shut."
+	hud.strip.clear()
 	hud.show_jobs(PackedStringArray(["Fix a gauge", "Other"]), shut, "")
-	if not hud.strip.job.text.contains("Fix a gauge") or not hud.strip.job.text.contains("2 jobs") or not hud.strip.job.visible: problem = "Active jobs hidden."
+	if not hud.strip.body.text.contains("Fix a gauge") or not hud.strip.body.text.contains("2 jobs") or not hud.strip.body.visible: problem = "Active jobs hidden."
 	hud.show_jobs([], [{"text":"Offer", "disabled":false}], "")
-	if not hud.strip.choice.text.contains("Jobs"): problem = "Open job not hinted."
+	if not hud.strip.offers.contains("Jobs"): problem = "Open job not hinted."
 	hud.free()
 	return problem
 
@@ -668,8 +684,7 @@ func test_strip_renders_job_and_warnings() -> String:
 	return await _own(_strip_renders_job_and_warnings)
 
 
-## What the player sees, not the text behind it: a long pinned step cannot push the taken job off
-## the case, and a pile of warnings is one line plus a count.
+## A long pin yields to the warning, and an accepted job still gets its preview.
 func _strip_renders_job_and_warnings() -> String:
 	if not GameSettings.put_away(): GameSettings.toggle_phone()
 	var hud: FieldPhoneHUD = Phone.instantiate()
@@ -682,17 +697,19 @@ func _strip_renders_job_and_warnings() -> String:
 	hud.set_glitch("Steering pulls left")
 	hud._pinned_label.text = "A long step with many words in it. ".repeat(12)
 	hud._pinned_label.show()
+	hud.show_jobs([], [], "")  # the first look at the board is silent
+	hud.strip.clear()
 	hud.show_jobs(PackedStringArray(["Fix a gauge", "Other"]), [], "")
 	await tree.process_frame
 	await tree.process_frame
 	var strip: Node = hud.strip
 	var face: Rect2 = strip.face.get_global_rect()
 	var problem: String = ""
-	if not strip.job.is_visible_in_tree() or strip.job.get_visible_line_count() < 1 or not face.grow(1).encloses(strip.job.get_global_rect()):
+	if not strip.body.is_visible_in_tree() or strip.body.get_visible_line_count() < 1 or not face.grow(1).encloses(strip.body.get_global_rect()):
 		problem = "The taken job is not on the case."
-	if strip.step.get_visible_line_count() > 2: problem = "The step took more than two lines."
-	if strip.warning.get_line_count() != 1 or strip.warning.text != "6 warnings: Steering pulls left":
-		problem = "Warnings were not one line and a count: %s" % strip.warning.text
+	if strip.priority.get_visible_line_count() > 1: problem = "The priority took more than one line."
+	if strip.priority.get_line_count() != 1 or strip.priority.text != "6 warnings: Steering pulls left":
+		problem = "Warnings were not one line and a count: %s" % strip.priority.text
 	hud.free()
 	return problem
 
@@ -712,9 +729,11 @@ func _counts_stay_on_the_strip() -> String:
 		if line.length() > job.length(): job = line
 	var hud: FieldPhoneHUD = Phone.instantiate()
 	tree.root.add_child(hud)
-	hud.show_jobs(PackedStringArray([job, "Other", "Third"]), [], "")
 	hud.set_battery(0.01)
 	hud.set_glitch("WARNING: left and right are about to swap. The steering encoder is due. " + "A step ".repeat(20))
+	hud.show_jobs([], [], "")  # the first look at the board is silent
+	hud.strip.clear()
+	hud.show_jobs(PackedStringArray([job, "Other", "Third"]), [], "")
 	var problem: String = ""
 	var scale: float = tree.root.content_scale_factor
 	for factor: float in GameSettings.TEXT_SIZES:
@@ -722,9 +741,9 @@ func _counts_stay_on_the_strip() -> String:
 		for size: Vector2i in [Wide.TALL, Vector2i(1920, 1080), Wide.WIDE]:
 			var issue: String = await Wide.new()._shaped(size, func() -> String:
 				await Wide.new()._frames()
-				if hud.strip.job.get_line_count() < 2 or hud.strip.warning.get_line_count() < 3: return "Test setup: the lines are too short to be cut."
-				if not _drawn(hud.strip, hud.strip.job, "3 jobs: "): return "The job count is cut off."
-				if not _drawn(hud.strip, hud.strip.warning, "2 warnings: "): return "The warning count is cut off."
+				if hud.strip.body.get_line_count() < 2 or hud.strip.priority.get_line_count() < 3: return "Test setup: the lines are too short to be cut."
+				if not _drawn(hud.strip, hud.strip.body, "3 jobs: "): return "The job count is cut off."
+				if not _drawn(hud.strip, hud.strip.priority, "2 warnings: "): return "The warning count is cut off."
 				return "")
 			if issue != "": problem = "At %s, %s: %s" % [factor, size, issue]
 	tree.root.content_scale_factor = scale
@@ -750,20 +769,20 @@ func _warnings_come_by_urgency() -> String:
 	var seen: PackedStringArray = []
 	for clear: Callable in [hud.set_glitch.bind(""), hud.set_drift.bind(0, DriftingSensor.Band.IN_BAND),
 			hud.set_uplink.bind(true, 1.0, 0.0), hud.set_battery.bind(1.0), hud.set_fuel.bind(30.0), hud.set_storm_badge.bind("")]:
-		seen.append(hud.strip.warning.text.get_slice(": ", 1) if hud.strip.warning.text.contains(": ") else hud.strip.warning.text)
+		seen.append(hud.strip.priority.text.get_slice(": ", 1) if hud.strip.priority.text.contains(": ") else hud.strip.priority.text)
 		clear.call()
 	var want: PackedStringArray = ["L = R", "Steering out of tolerance", "Link blocked", "Low battery", "Low fuel", PlayerText.glue(StormForecast.BADGE_TOMORROW)]
 	var problem: String = "" if seen == want else "Warnings came as %s" % [seen]
 	hud.set_storm_badge(StormForecast.BADGE_TODAY)
 	hud.set_battery(0.01)
-	if not hud.strip.warning.text.contains("Low battery"): problem = "Storm today came before a low battery."
+	if not hud.strip.priority.text.contains("Low battery"): problem = "Storm today came before a low battery."
 	# With reduced effects the glitch line stands all day: it waits behind what is wrong now.
 	GameSettings.set_reduced_effects(true)
 	hud.set_storm_badge("")
 	hud.set_glitch(SteerGlitch.line("Steering encoder", SteerGlitch.Phase.WAITING, true))
-	if hud.strip.warning.text != "2 warnings: Low battery": problem = "A standing line hid a low battery: %s" % hud.strip.warning.text
+	if hud.strip.priority.text != "2 warnings: Low battery": problem = "A standing line hid a low battery: %s" % hud.strip.priority.text
 	hud.set_battery(1.0)
-	if not hud.strip.warning.text.contains("is due"): problem = "The standing line was lost: %s" % hud.strip.warning.text
+	if not hud.strip.priority.text.contains("is due"): problem = "The standing line was lost: %s" % hud.strip.priority.text
 	hud.free()
 	return problem
 
@@ -807,7 +826,7 @@ func _slips_rules() -> String:
 	hud.push_log("On foot. Lin gets back in the rover.")
 	for i: int in 6:
 		hud.push_log("Chat %d" % i)
-	if hud.strip.slips.any(func(slip: Label) -> bool: return slip.text.begins_with("On foot")):
+	if hud.strip._lines.any(func(item: Dictionary) -> bool: return item.text.begins_with("On foot")):
 		problem = "A status line was kept as a refusal."
 	# The same line again renews its time.
 	hud.strip.clear()
@@ -815,19 +834,19 @@ func _slips_rules() -> String:
 	hud.strip._process(4.0)
 	hud.strip.post("Same words", false)
 	hud.strip._process(4.0)
-	if not hud.strip.slips.any(func(slip: Label) -> bool: return slip.visible and slip.text == "Same words"):
+	if not hud.strip.body.visible or hud.strip.body.text != "Same words" or hud.strip.unread != 1:
 		problem = "A repeat did not renew the slip."
-	# Two marked lines hold; a plain line arriving behind them is counted, not shown.
+	# Both refusals stay ahead of the chat.
 	hud.strip.clear()
 	hud.push_log("Stop one.", true)
 	hud.push_log("Stop two.", true)
 	hud.push_log("Plain chat")
-	if hud.strip.slips.any(func(slip: Label) -> bool: return slip.text == "Plain chat") or hud.strip.missed < 1:
+	if hud.strip.body.text == "Plain chat" or hud.strip.unread != 3 or not hud.strip._lines[1].urgent:
 		problem = "Plain chat pushed out a refusal."
 	# A loaded farm clears slips and attention.
 	if hud._attention.is_stopped(): problem = "Test setup: attention never started."
 	GameState.farm_loaded.emit()
-	if hud.strip.slips.any(func(slip: Label) -> bool: return slip.visible) or not hud._attention.is_stopped():
+	if hud.strip.body.visible or not hud.strip._lines.is_empty() or not hud._attention.is_stopped():
 		problem = "Old slips survived a load."
 	hud.free()
 	return problem
@@ -842,10 +861,13 @@ func _prompt_keeps_clear_of_slips() -> String:
 	var hud: FieldPhoneHUD = Phone.instantiate()
 	tree.root.add_child(hud)
 	await tree.process_frame
+	GameSettings.set_reduced_effects(false)
 	var bare: Rect2 = hud.strip.corner_rect()
 	hud.push_log("A long refusal that makes a slip.", true)
-	var with_slip: Rect2 = hud.strip.corner_rect()
 	var problem: String = ""
+	if hud.strip._growth == null or hud.strip.size.y != bare.size.y: problem = "No gradual growth."
+	await tree.create_timer(0.25).timeout
+	var with_slip: Rect2 = hud.strip.corner_rect()
 	if with_slip.end.y <= bare.end.y: problem = "The corner ignores slips."
 	var prompt := VerbPrompt.new()
 	tree.root.add_child(prompt)
