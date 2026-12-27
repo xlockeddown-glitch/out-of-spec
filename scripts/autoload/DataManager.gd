@@ -20,6 +20,7 @@ signal table_failed(table: StringName, reason: String)
 
 ## Table name -> res:// path.
 const DATA_FILES: Dictionary = {
+	&"jokes": "res://data/jokes.json",
 	&"show_and_tell": "res://data/show_and_tell.json",
 	&"character_bram": "res://data/character_bram.json",
 	&"character_lin": "res://data/character_lin.json",

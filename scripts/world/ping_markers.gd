@@ -72,10 +72,10 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if PlaytestNotes.is_typing() or (not CoopPing.together() and not event.is_action_pressed(&"ping_wave")):
+	if PlaytestNotes.is_typing():
 		return
 	for action: StringName in CoopPing.ACTIONS:
-		if event.is_action_pressed(action):
+		if (CoopPing.together() or CoopPing.ACTIONS[action] == CoopPing.WAVE) and event.is_action_pressed(action):
 			get_viewport().set_input_as_handled()
 			if not QuestsUI.other_panel_open(get_tree()):
 				_signal(CoopPing.ACTIONS[action], event as InputEventMouse)

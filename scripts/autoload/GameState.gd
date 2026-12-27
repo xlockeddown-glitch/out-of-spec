@@ -5621,6 +5621,10 @@ func talk_to_npc(npc_id: String, player_id: String = "") -> String:
 	return ""
 
 
+func npc_joke(npc_id: String, day: int, key: String, ending: int, player_id: String = "") -> String:
+	return Jokes.swap(self, npc_id, _player(player_id), day, key, ending)
+
+
 func npc_choose(npc_id: String, choice_id: String, player_id: String = "") -> String:
 	if FarmCommands.guest:
 		return "Only the host can record conversations."

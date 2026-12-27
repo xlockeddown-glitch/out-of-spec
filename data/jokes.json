@@ -1,0 +1,123 @@
+{
+  "_note": "Each row gives the subject, question and three endings. The teller's ending comes first here. Keep row keys stable in the farm book.",
+  "bram": {
+    "groans": ["coffee", "goats", "dust"],
+    "right": "Ha! You found the right socket, Doc.",
+    "wrong": "Ha! Your version's got better mileage, Doc.",
+    "laugh": "Ha! I'm telling that one to the tow crew.",
+    "groan": "Oof, Doc. I felt that in the wrench.",
+    "ask": "Your turn, Doc. Got one for me?",
+    "rows": {
+      "horn": ["rovers", "Why did I put the horn under the rover, Doc?", "I spend more time there.", "The dust kept honking it.", "It scares off loose nuts."],
+      "socket": ["calibration", "What did my wrench read after I set it to zero?", "The rest of the manual.", "My last will and warranty.", "A note from the nut."],
+      "garage": ["spiders", "Why's there a spider under my bench?", "I pay by the foot.", "Free flies with every oil change.", "It spins my spare tires."],
+      "brake": ["goats", "How can I tell a goat's been at the brakes?", "They stop at every shrub.", "The pedal wants a snack.", "There's a bell on the dash."],
+      "kettle": ["coffee", "How strong is the coffee in my bay?", "It lifts its own kettle.", "I tow it in.", "It stirs the spoon."]
+    }
+  },
+  "lin": {
+    "groans": ["crops", "calibration", "coffee"],
+    "right": "Ha. An exact match. I am delighted.",
+    "wrong": "Ha! A new result. I shall keep both.",
+    "laugh": "That counts as a laugh. I spilled a drop.",
+    "groan": "Oh, dear. I need a longer scale for that groan.",
+    "ask": "I am collecting jokes. May I have a sample?",
+    "rows": {
+      "fern": ["crops", "Why did I give the fern its own lab book?", "It kept turning my pages.", "It has excellent margins.", "It asked for a plot."],
+      "tare": ["calibration", "What happened when I weighed a sigh?", "The scale let one out.", "I ran out of jars.", "The reading looked relieved."],
+      "dust": ["dust", "How did the dust get into my sealed sample?", "It signed in as staff.", "It grew a tiny airlock.", "It was born with a key."],
+      "mug": ["coffee", "Why is my mug in the plant tray?", "I am growing a refill.", "It put down roots.", "The beans asked to visit."],
+      "labels": ["colony", "Why does the label drawer have two labels?", "One is the control.", "One came to supervise.", "The first felt lonely."]
+    }
+  },
+  "kestrel": {
+    "groans": ["dust", "rovers", "colony"],
+    "right": "Ha. Same orbit.",
+    "wrong": "Ha. Keep that one. Good trade.",
+    "laugh": "Heh. Worth the landing.",
+    "groan": "Ugh. That one needs a heat shield.",
+    "ask": "One joke. Light enough to take up.",
+    "rows": {
+      "parcel": ["dust", "Cheapest way to ship dust?", "Open the box here.", "Send it downwind.", "Bill the next storm."],
+      "orbit": ["rovers", "Why take a rover into orbit?", "No tire wear.", "Best view of the parking lot.", "Shorter line at the pump."],
+      "cargo": ["goats", "Why charge a goat twice for freight?", "It ate the first receipt.", "One fare per horn.", "It checked a hill."],
+      "stamp": ["colony", "What did the airlock put on my passport?", "A nice round dent.", "Half a glove print.", "Please close me."],
+      "stars": ["calibration", "How do you check a star counter?", "Cover one star. Wait.", "Shake out the spare stars.", "Ask the sky for a total."]
+    }
+  },
+  "roz": {
+    "groans": ["rovers", "coffee", "calibration"],
+    "right": "Ha! We're in business. I'll get the hats.",
+    "wrong": "Ha! I'll take a dozen of yours too.",
+    "laugh": "Ha! I just put all three phones on speaker.",
+    "groan": "Ohhh. Even my hat curled up.",
+    "ask": "Give me your best one. I've got a buyer.",
+    "rows": {
+      "hat": ["dust", "How much Mars fits in my hat?", "Depends which way I tip it.", "All the good bits.", "Enough to start a farm."],
+      "calls": ["colony", "Why did I buy a fourth phone?", "To call the other three.", "My hat needed a number.", "The third one took a job."],
+      "well": ["coffee", "What did we strike under the coffee truck?", "A rich vein of spoons.", "A pothole full of foam.", "Hot and cold running mugs."],
+      "lease": ["spiders", "Why did I rent the corners of my office to spiders?", "Eight tenants, one chair.", "They pay in silk.", "They catch my dropped calls."],
+      "axle": ["rovers", "What's so grand about a rover stuck in a puddle?", "Waterfront property!", "Free wheel wash!", "A boat with a horn!"]
+    }
+  },
+  "rill": {
+    "groans": ["calibration", "goats", "spiders"],
+    "right": "Ha! We both checked the same box.",
+    "wrong": "Ha! Wait, I need to add a box for that.",
+    "laugh": "Ha! I drew a little star by that one.",
+    "groan": "Ooh. Can I write that down and groan again later?",
+    "ask": "I saved a spot on my clipboard for a joke. Got one?",
+    "rows": {
+      "boots": ["calibration", "How did I check the flood alarm?", "I listened to my socks.", "I asked the puddle.", "I rang it underwater."],
+      "form": ["colony", "Why did my clipboard float away?", "I filed a river report.", "It got promoted to raft.", "The pump wanted a copy."],
+      "tap": ["goats", "Why did I put a bell on the faucet?", "The goat kept answering it.", "The drip needed a beat.", "To hear the water walk off."],
+      "bean": ["crops", "How did I know the beans got enough water?", "One handed me a towel.", "They floated a petition.", "The row swam a lap."],
+      "leak": ["dust", "How do you find a leak in a dust storm?", "Look for the clean spot.", "Follow the busy mud.", "Count the wet sneezes."]
+    }
+  },
+  "ondine": {
+    "groans": ["colony", "crops", "rovers"],
+    "right": "Ha. We arrived together.",
+    "wrong": "Ha! I like the view from your route.",
+    "laugh": "Oh, I shall have to log that laugh.",
+    "groan": "Ohhh. That carried all the way to the stern.",
+    "ask": "A joke would travel well. Do you have one?",
+    "rows": {
+      "map": ["coffee", "What is the round lake on my chart?", "Where I parked my cup.", "A very tired compass.", "The shadow of a donut."],
+      "drift": ["dust", "Why do I draw the dunes in pencil?", "They travel more than I do.", "Ink sticks to the wind.", "They like a soft landing."],
+      "course": ["goats", "How do you steer a ship full of goats?", "Move the salad.", "Put a hill on the map.", "Point the horns north."],
+      "compass": ["spiders", "Why did I hire a spider to point the way?", "It can point all eight.", "It brings its own rigging.", "It can tie a map down."],
+      "turn": ["rovers", "When is a wrong turn on Mars a good one?", "When you meet your spare tire.", "When lunch is that way.", "When the road follows you."]
+    }
+  },
+  "nana": {
+    "groans": ["spiders", "crops", "goats"],
+    "right": "Ha! Two needles, one stitch.",
+    "wrong": "Ha! Yours is going on a pillow.",
+    "laugh": "Ha! Mind you, I can laugh and knit at once.",
+    "groan": "Oh, my wool. I dropped a whole row.",
+    "ask": "Tell me one while I finish this row.",
+    "rows": {
+      "mittens": ["spiders", "When do I start knitting mittens for a spider?", "Before I meet it.", "Three winters early.", "When the yarn starts waving."],
+      "sleeve": ["goats", "Why did I knit the goat a third sleeve?", "One to chew on the ride home.", "To keep the bell warm.", "A pocket for the fence."],
+      "jumper": ["crops", "How do I fit a sweater on a turnip?", "I knit it in the ground.", "I let it grow into one.", "I ask its square size."],
+      "seat": ["rovers", "Why does my rover have a rocking chair?", "I like a smooth ride.", "To rock the tires to sleep.", "I pass myself downhill."],
+      "tape": ["calibration", "What did I use to check my tape measure?", "A scarf I know by heart.", "The length of a good nap.", "A ruler in a warm coat."]
+    }
+  },
+  "odile": {
+    "groans": ["coffee", "dust", "colony"],
+    "right": "Ha. Right on the whistle.",
+    "wrong": "Ha! Yours can stay in the deep end.",
+    "laugh": "Ha. Good thing I took the whistle out.",
+    "groan": "Ugh. I could hear that one coming from shore.",
+    "ask": "Your turn. Keep it above water.",
+    "rows": {
+      "chair": ["dust", "Why did I give the dust a swimming lesson?", "It was already in my chair.", "It came in waves.", "It brought its own beach."],
+      "buoy": ["crops", "Why put a melon on the swimming rope?", "It floats until lunch.", "It marks the snack lane.", "The peas kept diving."],
+      "float": ["spiders", "Why did I blow the whistle at the spider?", "Eight feet on the diving board.", "It roped off the whole lake.", "It was running on water."],
+      "thermos": ["coffee", "What did I pull out of the deep end?", "A very, very weak coffee.", "A cup doing the backstroke.", "A bean in a life vest."],
+      "rules": ["colony", "Why did I put a chair outside the airlock?", "The air needed a time-out.", "To give the line a rest.", "I was training a spare chair."]
+    }
+  }
+}

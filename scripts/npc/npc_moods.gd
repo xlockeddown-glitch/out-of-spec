@@ -721,11 +721,15 @@ static func bonds_problem(raw: Variant, today: int = 2147483647, players: Array 
 			if npc_id not in IDS:
 				return "npc_bonds has unknown character '%s'" % str(npc_id)
 			var own: Variant = raw[who][npc_id]
-			var issue: String = _fields(own, ["friendship", "day", "gained", "fired", "memory", "offer", "declined"], ["shown", "waved"])
+			var issue: String = _fields(own, ["friendship", "day", "gained", "fired", "memory", "offer", "declined"], ["shown", "waved", "joked", "heard", "groan"])
 			if issue != "":
 				return "npc_bonds/%s/%s: %s" % [who, npc_id, issue]
-			if own.has("waved") and (not NpcRounds.has(npc_id) or not _whole(own.waved, 0, today)
-					or raw.size() > GameState.MAX_KNOWN_GUESTS + 1 or (not players.is_empty() and who not in players)):
+			if not Jokes.valid(npc_id, own, today):
+				return "Invalid joke history."
+			if (own.has("waved") or own.has("joked")) and (raw.size() > GameState.MAX_KNOWN_GUESTS + 1
+					or (not players.is_empty() and who not in players)):
+				return "Unknown player in greeting history."
+			if own.has("waved") and (not NpcRounds.has(npc_id) or not _whole(own.waved, 0, today)):
 				return "Invalid wave history."
 			var shown: Variant = own.get("shown", {})
 			if not shown is Dictionary or shown.size() > ShowAndTell.MAX_SHOWN or not _stamps(shown):

@@ -46,6 +46,10 @@ const SCROLL_FLOOR: float = 96.0
 const LAKE_SLOT: float = 260.0
 const DETAIL_LINES: int = 2
 const MORE: String = "More..."
+const JOKE := "Know any jokes?"
+var _joke: Dictionary = {}
+var _joke_wait: bool = false
+var _joked: int = -1
 const GIFT: String = "Give a gift"
 const SHOW: String = "Show them something"
 const BED: String = "Buy bedding"
@@ -287,6 +291,7 @@ func _release() -> void:
 
 
 func _exit_tree() -> void:
+	_cancel_joke()
 	_release()
 	RoverController.input_blocked = _blocked_before
 	if not is_instance_valid(_focus_before) or not _focus_before.is_inside_tree() or not _focus_before.is_visible_in_tree():
@@ -302,6 +307,7 @@ func close() -> void:
 	if _closing:
 		return
 	_closing = true
+	_cancel_joke()
 	_release()
 	queue_free()
 
@@ -316,7 +322,7 @@ func _process(delta: float) -> void:
 		_note_was_open = false
 		_refocus()
 	if not PlaytestNotes.is_open() and _scroll.get_v_scroll_bar().visible:
-		var axis: float = Input.get_axis(&"phone_scroll_up", &"phone_scroll_down")
+		var axis: float = Pads.scroll_axis()
 		var step: int = roundi(axis * 2.0 * FieldPhoneHUD.LOG_STICK_SPEED * delta)
 		if step != 0:
 			_reading = false  # The player is reading elsewhere now.
@@ -638,7 +644,7 @@ func _refresh() -> void:
 	_stops.clear()
 	var who: String = GameState.local_player_id
 	var day: int = GameClock.get_day_index()
-	if _picking_show and day != _drawn_day:
+	if (_picking_show or JOKE in _path) and day != _drawn_day:
 		_path.clear()
 	_drawn_day = day
 	# She has left the dome: the talk ends with her line, and stays ended.
@@ -690,7 +696,9 @@ func _refresh() -> void:
 		_answer.focus_mode = Control.FOCUS_ALL
 		PaperPanel.ring_inside(_answer)
 	var offer: Dictionary = {}
-	if _picking_gift:
+	if JOKE in _path:
+		_draw_joke()
+	elif _picking_gift:
 		_draw_gifts(gifts)
 	elif _picking_show:
 		_draw_show(pages, bond)
@@ -863,13 +871,60 @@ func _draw_talk(offer: Dictionary, gifts: Array[Dictionary], mood: Dictionary, w
 		_add_action(choice["text"], FarmCommands.request.bind(&"npc_choose", [npc_id, choice["id"]]), replies.get(mood["mood"], replies[_character["normal_mood"]])).set_meta(&"safe", true)
 	if not gifts.is_empty():
 		_add_action(GIFT, _turn.bind(GIFT), "", true).set_meta(&"safe", true)
-	if ShowAndTell.available(GameState, npc_id, who):
-		_add_action(SHOW, _turn.bind(SHOW), "", true).set_meta(&"safe", true)
 	if npc_id == "lin":
 		_add_action(BED, _turn.bind(BED), "", true).set_meta(&"safe", true)
+	if ShowAndTell.available(GameState, npc_id, who):
+		_add_action(SHOW, _turn.bind(SHOW), "", true).set_meta(&"safe", true)
+	if _drawn_day != _joked and NpcMoods.bond(GameState, npc_id, who).get("joked", -1) != _drawn_day and Jokes.near(GameState, npc_id, who):
+		_add_action(JOKE, _open_joke, "", true).set_meta(&"safe", true)
 	if npc_id == PuckerCase.NPC and GameState.pucker_stage == "stocked" and PuckerCase.quest_open(GameState, PuckerCase.QUEST_OPENING):
 		_offered_open = true
 		_open_button = _add_action(PuckerCase.line("talk_open"), _pucker_do.bind("open", ""), PuckerCase.line("done_q7"))
+
+
+func _open_joke() -> String:
+	_joke = Jokes.deal(GameState, npc_id, GameState.local_player_id, GameClock.get_day_index())
+	if _joke.is_empty():
+		return "Come back tomorrow for another joke."
+	_reply = ""
+	return _turn(JOKE)
+
+
+func _draw_joke() -> void:
+	var words := Jokes.words(npc_id)
+	if _joke.has("tell"):
+		_hear(_label(words.ask, PaperPanel.INK, 26))
+		for key: String in _joke.tell:
+			var row: Array = _joke.tell[key]
+			var answer: String = words.groan if row[0] in words.groans else words.laugh
+			_add_action(row[2], _swap.bind(key, Jokes.TELL), "%s %s\n%s" % [row[1], row[2], answer])
+	else:
+		var row: Array = _joke.row
+		_hear(_label(row[1], PaperPanel.INK, 26))
+		for i: int in 3:
+			var ending: int = (_joke.start + i) % 3
+			var answer: String = words.right if ending == 0 else words.wrong
+			_add_action(row[2 + ending], _swap.bind(_joke.key, ending), row[2] + " " + answer)
+
+
+func _cancel_joke() -> void:
+	if _joke_wait:
+		_joke_wait = false
+		FarmCommands.cancel_wait()
+
+
+func _swap(key: String, ending: int) -> String:
+	_joke_wait = FarmCommands.guest and not FarmCommands._waiting
+	var issue: String = await FarmCommands.request(&"npc_joke", [npc_id, _joke.day, key, ending])
+	_joke_wait = false
+	if not _closing and is_inside_tree():
+		if issue == "":
+			_joked = _joke.day
+			_path.clear()
+			_reading = true
+		elif FarmCommands.guest and FarmCommands._no_answer.get(&"npc_joke", false):
+			return "No answer from the host. Check your joke page when the farm catches up."
+	return issue
 
 
 func _replay_opening() -> String:
@@ -966,7 +1021,7 @@ func _paginate() -> bool:
 	if open != null:
 		items.erase(open)
 	var grid: bool = _picking_gift or _picking_show
-	var sub: bool = grid or BED in _path
+	var sub: bool = grid or BED in _path or JOKE in _path
 	var depth: int = 0
 	for page: String in _path:
 		depth = depth + 1 if page == MORE else 0
@@ -1136,7 +1191,7 @@ func _hold_sticks() -> void:
 	_pushed.clear()
 	for device: int in Pads.connected():
 		for axis: int in 4:
-			var value: float = Input.get_joy_axis(device, axis as JoyAxis)
+			var value: float = Pads.axis_value(device, axis as JoyAxis)
 			if absf(value) >= _push_at():
 				_pushed[_stick_key(device, axis)] = 1 if value > 0.0 else -1
 
