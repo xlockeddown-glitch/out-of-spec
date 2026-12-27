@@ -9,9 +9,9 @@ func test_new_farm_and_each_block_keep_the_same_numbers() -> String:
 	var tools := FarmTools.new()
 	var added: Array[Tool] = tools.refresh(true)
 	var start: Array[Tool] = tools.slots
-	GameState.found_blocks[Vector2i.ZERO] = true
+	GameState.found_blocks[LowExpansionBlocks.cells(Shuttle.PHOBOS)[0]] = true
 	var first: Array[Tool] = tools.refresh(true)
-	GameState.found_blocks[Vector2i.ONE] = true
+	GameState.found_blocks[LowExpansionBlocks.cells(Shuttle.PHOBOS)[1]] = true
 	var second: Array[Tool] = tools.refresh(true)
 	var all: Array[Tool] = tools.slots
 	tools.refresh(false)
@@ -126,7 +126,7 @@ func test_bar_fits_the_clear_view_and_lifts_the_pick() -> String:
 	var bar := FarmToolbar.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(bar)
 	var blocks: Dictionary[Vector2i, bool] = GameState.found_blocks
-	GameState.found_blocks = {Vector2i.ZERO: true, Vector2i.ONE: true}
+	GameState.found_blocks = {LowExpansionBlocks.cells(Shuttle.PHOBOS)[0]: true, LowExpansionBlocks.cells(Shuttle.PHOBOS)[1]: true}
 	bar.sync(true)
 	bar.tools.pick(Tool.STACK)
 	var problem: String = ""
@@ -154,7 +154,7 @@ func test_new_tools_only_move_with_effects() -> String:
 	var reduced: bool = GameSettings.reduced_effects()
 	GameState.found_blocks = {}
 	bar.sync(true)
-	GameState.found_blocks[Vector2i.ZERO] = true
+	GameState.found_blocks[LowExpansionBlocks.cells(Shuttle.PHOBOS)[0]] = true
 	bar.sync(true)
 	bar.present(Rect2(0, 0, 960, 720), "", {})
 	GameSettings.set_reduced_effects(false)
@@ -167,3 +167,97 @@ func test_new_tools_only_move_with_effects() -> String:
 	GameState.found_blocks = blocks
 	bar.free()
 	return "" if start != still and still == settled else "A newly found block must slide once, unless motion is off."
+
+
+func _key(code: Key) -> InputEventKey:
+	var key := InputEventKey.new()
+	key.keycode = code
+	key.physical_keycode = code
+	key.pressed = true
+	return key
+
+
+func test_key_click_wheel_and_each_players_stick() -> String:
+	var bar := FarmToolbar.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(bar)
+	bar.sync(true)
+	var world := Rect2(0, 0, 960, 720)
+	bar.present(world, "", {})
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = bar.get_global_transform() * bar.slot_rect(1).get_center()
+	var ok: bool = bar.switch(_key(KEY_3), world, false) and bar.tools.picked() == Tool.SEEDS
+	ok = ok and not bar.switch(_key(KEY_1), world, true)
+	ok = ok and bar.switch(click, world, false) and bar.tools.picked() == Tool.PROBE
+	click.button_index = MOUSE_BUTTON_WHEEL_UP
+	ok = ok and bar.switch(click, world, false) and bar.tools.picked() == Tool.HANDS
+	click.position.x = world.end.x + 1
+	ok = ok and not bar.switch(click, world, false)
+	var stick := InputEventJoypadMotion.new()
+	stick.axis = JOY_AXIS_RIGHT_X
+	stick.axis_value = 0.9
+	var active: bool = Pads.active
+	var claimed: int = Pads.claimed
+	Pads.active = true
+	Pads.claimed = 1
+	stick.device = 2
+	ok = ok and not bar.switch(stick, world, false)
+	stick.device = 1
+	ok = ok and bar.switch(stick, world, false) and not bar.switch(stick, world, false)
+	ok = ok and bar.tools.picked() == Tool.PROBE
+	stick.axis_value = 0.0
+	bar.switch(stick, world, false)
+	stick.axis_value = -0.9
+	ok = ok and bar.switch(stick, world, false) and bar.tools.picked() == Tool.HANDS
+	Pads.active = active
+	Pads.claimed = claimed
+	bar.free()
+	return "" if ok else "A farm input picked the wrong slot or the other player's stick got through."
+
+
+func test_main_button_and_shortcuts_on_the_farm() -> String:
+	var fixture := preload("res://tests/test_earn_tractor.gd").new()
+	return fixture._on_the_farm(GameState.TRACTOR_JOB_DONE, func(farm: Node) -> String:
+		CoopWalkers.out.clear()
+		var rover: RoverController = farm._rover
+		var bar: FarmToolbar = farm._toolbar
+		rover.global_position = rover.soil_grid.to_global(rover.soil_grid.map_to_local(Vector3i.ZERO))
+		GameState.found_blocks = {LowExpansionBlocks.cells(Shuttle.PHOBOS)[0]: true, LowExpansionBlocks.cells(Shuttle.PHOBOS)[1]: true}
+		GameState.tilled_cells.clear()
+		GameState.plantings.clear()
+		farm._show_tools({})
+		var calls: Array[StringName] = []
+		var remote: Callable = FarmCommands.remote
+		var mode: int = MinigameSettings.mode()
+		MinigameSettings.set_mode(MinigameSettings.Mode.OFF)
+		FarmCommands.guest = true
+		FarmCommands.remote = func(action: StringName, _args: Array) -> Variant:
+			calls.append(action)
+			return "" if action in [&"read_probe", &"plant_crop"] else {}
+		var ok: bool = true
+		for key: Key in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6]:
+			farm._unhandled_input(_key(key))
+			ok = ok and bar.tools.picked() == key - KEY_0
+			farm._unhandled_input(_key(KEY_E))
+		ok = ok and calls == [&"read_probe", &"check_with_block", &"build_block_stack", &"survey_ore"] and rover._commands.is_empty()
+		var seed: String = GameState.current_seed()
+		farm._unhandled_input(_key(KEY_C))
+		ok = ok and GameState.current_seed() != seed and bar.tools.picked() == Tool.SEEDS
+		GameState.tilled_cells[rover.cell_under()] = true
+		farm._unhandled_input(_key(KEY_E))
+		if rover._commands.size() == 1:
+			rover._execute(rover._commands.pop_front())
+		else:
+			ok = false
+		ok = ok and calls.has(&"plant_crop")
+		for key: Key in [KEY_Q, KEY_J, KEY_V]:
+			farm._unhandled_input(_key(key))
+			ok = ok and bar.tools.picked() == {KEY_Q: Tool.CHECK, KEY_J: Tool.STACK, KEY_V: Tool.SURVEY}[key]
+		ok = ok and calls.slice(-3) == [&"check_with_block", &"build_block_stack", &"survey_ore"]
+		rover._input(_key(KEY_SPACE))
+		ok = ok and rover._till_presses.size() == 1
+		FarmCommands.guest = false
+		FarmCommands.remote = remote
+		MinigameSettings.set_mode(mode)
+		return "" if ok else "Wrong tool or shortcut on the farm. Host received %s." % [calls])

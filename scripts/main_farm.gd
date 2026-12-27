@@ -3342,7 +3342,37 @@ func _fit_hint() -> void:
 	_hover_hint.anchor_right = 1.0 if _hud.put_away else _hud.anchor_left
 
 
+func _use_tool(target: Dictionary) -> bool:
+	if _toolbar == null or not _toolbar.free_to_use():
+		return false
+	_sync_tools()
+	var tool: FarmTools.Tool = _toolbar.tools.for_press(target)
+	if tool == FarmTools.Tool.HANDS:
+		return false
+	var why: String = FarmTools.problem(tool, _rover.cell_under(), _rover.is_stopped(), _block_instrument())
+	if why != "":
+		_say_now_and_then(why)
+		return true
+	match tool:
+		FarmTools.Tool.PROBE:
+			_read_probe(Inspectable.inspect_text(SOIL_PROBE_PROP))
+		FarmTools.Tool.SEEDS:
+			_rover.queue_command(RoverController.Command.PLANT, GameState.current_seed(), GameState.planting_offset_steps)
+		FarmTools.Tool.CHECK:
+			_check_with_block()
+		FarmTools.Tool.STACK:
+			_build_block_stack()
+		FarmTools.Tool.SURVEY:
+			_survey()
+	return true
+
+
 func _input(event: InputEvent) -> void:
+	# Take a slot click before the scenery behind it can hear it.
+	if _toolbar != null and (event is InputEventMouseButton or event is InputEventJoypadMotion):
+		if _toolbar.switch(event, _world_view.clear_rect(), _bram_bay.rover_inside):
+			get_viewport().set_input_as_handled()
+			return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _verb_prompt != null and _verb_prompt.visible and _verb_prompt.get_global_rect().has_point(event.position) and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()) and verb_target().has("nails"):
 		get_viewport().set_input_as_handled()
 		_nails.use()
@@ -3550,9 +3580,26 @@ func _unhandled_input(event: InputEvent) -> void:
 			if edges != null:
 				edges.visible = not _rover.ground.is_showing_biomes()
 		return
+	if _toolbar != null and not event is InputEventJoypadMotion and event.is_pressed() and not event.is_echo() and _toolbar.free_to_use():
+		_sync_tools()
+		if event is InputEventKey and _toolbar.switch(event, _world_view.clear_rect(), _bram_bay.rover_inside and not CoopWalkers.on_foot()):
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed(&"rover_till") and not CoopWalkers.away_from_own_rover():
+			var cell: Vector3i = _rover.cell_under()
+			var plant: bool = GameState.tilled_cells.has(cell) and not GameState.plantings.has(cell)
+			_toolbar.tools.pick(FarmTools.Tool.SEEDS if plant else FarmTools.Tool.HANDS)
+		for shortcut: StringName in FarmTools.SHORTCUTS:
+			if event.is_action_pressed(shortcut):
+				_toolbar.tools.pick(FarmTools.SHORTCUTS[shortcut])
+				break
 	var away: bool = _rover.away_text() != ""
 	if event.is_action_pressed(&"interact") and not QuestsUI.other_panel_open(get_tree()):
-		var sheet: OfferSheet = verb_target().get("sheet")
+		var nearby: Dictionary = verb_target()
+		if _use_tool(nearby):
+			get_viewport().set_input_as_handled()
+			return
+		var sheet: OfferSheet = nearby.get("sheet")
 		if sheet != null:
 			get_viewport().set_input_as_handled()
 			if sheet.open() and _armed_standard != "":
@@ -4844,6 +4891,9 @@ func _tell_sentinel() -> void:
 ## counted (FarmCommands read_probe) for the Read the Probe starter job. A refusal
 ## is shown too.
 func _read_probe(text: String) -> void:
+	if _toolbar != null:
+		_sync_tools()
+		_toolbar.tools.pick(FarmTools.Tool.PROBE)
 	_show_inspect(text + " " + GameState.soil_probe_text())
 	var refused: Variant = await FarmCommands.request(&"read_probe")
 	if is_inside_tree() and refused is String and refused != "":

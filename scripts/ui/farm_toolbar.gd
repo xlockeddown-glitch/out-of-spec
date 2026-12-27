@@ -16,6 +16,7 @@ const PICTURES: Dictionary[String, Texture2D] = {
 
 var tools: FarmTools
 var _slots: Array[Tool] = []
+var _held: Dictionary[int, bool] = {}
 var _picked: Tool = Tool.HANDS
 var _crop: String
 var _count: int
@@ -33,9 +34,11 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = MOUSE_FILTER_IGNORE
 	GameState.farm_loaded.connect(_reset)
+	_seed_stick()
 
 
 func _reset() -> void:
+	_seed_stick()
 	tools = null
 	_new.clear()
 	_time = 0.0
@@ -47,7 +50,10 @@ func free_to_use() -> bool:
 
 
 func _process(delta: float) -> void:
-	visible = tools != null and free_to_use()
+	var show_bar: bool = tools != null and free_to_use()
+	if not visible and show_bar:
+		_seed_stick()
+	visible = show_bar
 	if visible and _time > 0.0:
 		_time = maxf(0.0, _time - delta)
 		if _time == 0.0:
@@ -143,3 +149,44 @@ func _picture(tool: Tool) -> void:
 			draw_line(Vector2(50, 25), Vector2(43, 15), ScopeTheme.GOLD, 5, true)
 			draw_circle(Vector2(50, 31), 10, ScopeTheme.ENAMEL_TOP)
 			draw_line(Vector2(50, 40), Vector2(47, 45), ScopeTheme.ENAMEL_TOP, 3, true)
+
+
+## A stick already held when a panel closes must come back to rest.
+func _seed_stick() -> void:
+	_held.clear()
+	for device: int in Pads.connected():
+		if absf(Pads.axis_value(device, JOY_AXIS_RIGHT_X)) >= 0.3:
+			_held[device] = true
+
+
+func switch(event: InputEvent, area: Rect2, in_bay: bool) -> bool:
+	if not Pads.passes(event):
+		return false
+	var motion := event as InputEventJoypadMotion
+	if motion != null and motion.axis == JOY_AXIS_RIGHT_X:
+		if absf(motion.axis_value) < 0.3:
+			_held.erase(motion.device)
+		elif absf(motion.axis_value) >= 0.7 and not _held.has(motion.device):
+			_held[motion.device] = true
+			if tools != null and free_to_use():
+				tools.step(signi(roundi(motion.axis_value)))
+				return true
+		return false
+	if tools == null or not event.is_pressed() or event.is_echo() or not free_to_use():
+		return false
+	var key := event as InputEventKey
+	if key != null and not in_bay and not key.is_command_or_control_pressed() and not key.alt_pressed:
+		var code: int = key.physical_keycode if key.physical_keycode != 0 else key.keycode
+		if code >= KEY_1 and code <= KEY_6 and not KeyBindings.is_changed(KeyBindings.Kind.KEY, ActionsMenuUI.BUY_ACTIONS[code - KEY_1]):
+			return tools.pick(code - KEY_0)
+	var click := event as InputEventMouseButton
+	if click != null and area.has_point(click.position):
+		if click.button_index == MOUSE_BUTTON_LEFT:
+			var at: Vector2 = get_global_transform().affine_inverse() * click.position
+			for i: int in _slots.size():
+				if slot_rect(i).has_point(at):
+					return tools.pick(_slots[i])
+		elif click.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			tools.step(1 if click.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
+			return true
+	return false

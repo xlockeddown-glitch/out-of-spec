@@ -69,6 +69,7 @@ Open `project.godot` in Godot 4.7 and press F5. Up to five farms are kept, liste
 | Input | Action |
 |---|---|
 | WASD / arrows | Drive rover (through the uplink lag) |
+| 1 to 6, click a slot, mouse wheel or right stick left / right | Pick a farm tool. In Bram's bay the number keys still shop. |
 | Space | Drill a crystal ore fissure under the rover or a boulder close in front, or till the soil tile; again on tilled soil harvests or plants |
 | Shift | Run on foot in on-foot areas (costs stamina) |
 | C | Next seed (cost, growth days, soil moisture target in the log) |
@@ -82,7 +83,7 @@ Open `project.godot` in Godot 4.7 and press F5. Up to five farms are kept, liste
 | J | Wring a stack of gauge blocks to a named length from the stopped rover (Wring the Blocks; needs two blocks; Esc skips) |
 | F (D-pad up on a pad) | Get out of the stopped rover on the farm and walk (WASD), or get back in from 6 m |
 | R or ZERO STEERING button | Re-zero steering drift remotely |
-| E | At a pad, bay, tunnel mouth or the catch cup: use it (field cal pad, enter or leave the tunnels, trade 6 crystal ore for wide treads, open the catch cup by the Sentinel) |
+| E (A on a pad) | Use the picked tool. A nearby prompt comes first. Hands keeps the usual action. Seeds shows how many are prepaid. At a pad, bay, tunnel mouth or the catch cup: use it (field cal pad, enter or leave the tunnels, trade 6 crystal ore for wide treads, open the catch cup by the Sentinel) |
 | 1, 2, 3, 4, 5, 6, 7, 8, 9 (in Bram's bay) | Buy Bram's Tier 1 standards in catalog order, once unlocked (press twice to confirm) |
 | L (in Bram's bay) | Sell the harvest bin to Lin |
 | L (in the tunnels) | Rover lights on or low (the Sentinel bolts from lights on). On the farm the headlights are automatic: on at night and in storms |
