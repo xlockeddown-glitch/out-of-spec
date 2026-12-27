@@ -324,7 +324,7 @@ func _with_waiting_cast(body: Callable) -> String:
 		FarmCommands.remote = func(action: StringName, _args: Array) -> Variant:
 			while not gate.open:
 				await (Engine.get_main_loop() as SceneTree).process_frame
-			return {"ok": true, "level": 1, "difficulty": 0.5} if action == &"fish_bite" else {"ok": false}
+			return {"ok": true, "level": 1, "difficulty": 0.5, "style": "steady", "special": false, "hot": false} if action == &"fish_bite" else {"ok": false}
 		FarmCommands.guest = true
 		var ui: FishingUI = FishingUI.open_fishing((Engine.get_main_loop() as SceneTree).root, RIVER)
 		await (Engine.get_main_loop() as SceneTree).process_frame
@@ -391,6 +391,7 @@ func test_pad_a_stops_the_marker_but_presses_a_focused_button() -> String:
 		if not key_stopped:
 			return "The interact key must stop the marker, whatever has the focus."
 		ui._pressed = false
+		ui._close.grab_focus()  # stopping the marker put the focus on the bar
 		_pad_a()
 		if ui._pressed or not ui.is_queued_for_deletion():
 			return "Pad A on a focused CLOSE must press it, not the marker."
