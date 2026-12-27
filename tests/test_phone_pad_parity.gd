@@ -152,11 +152,20 @@ func test_loom_has_a_key_and_a_menu_row() -> String:
 	return problem
 
 
+## The rover standing in Bram's bay, in the pose the game keeps and in the bay's own box.
+func _park_in_bay(scene: Node) -> void:
+	var who: String = GameState.local_player_id
+	var at: Vector3 = RoverAutopilot.stop_position("bram_bay")
+	GameState.rover_transforms[GameState.rover_for(who)] = Transform3D(Basis.IDENTITY, at)
+	scene._rover.global_position = at
+	scene._bram_bay.rover_inside = true
+
+
 ## Had its route before this slice (Y, a handler and a menu row): held here so it stays.
 func test_wheel_service_has_a_key_and_a_menu_row() -> String:
 	return _check(&"wheel_service", [FARM],
 		func(scene: Node) -> void: scene._hud.wheel_service_pressed.emit(), "WHEELS",
-		func(scene: Node) -> void: scene._bram_bay.rover_inside = true)
+		func(scene: Node) -> void: _park_in_bay(scene))
 
 
 ## Had its route before this slice (1 to 9, a handler and menu rows): held here so it stays.
@@ -170,7 +179,7 @@ func test_buy_standard_has_a_key_and_a_menu_row() -> String:
 			func(scene: Node) -> void: scene._hud.buy_standard_pressed.emit(id), "BUY %s" % id,
 			func(scene: Node) -> void:
 				GameState.tier1_unlocked = true
-				scene._bram_bay.rover_inside = true)
+				_park_in_bay(scene))
 		if problem != "":
 			return problem
 	return ""

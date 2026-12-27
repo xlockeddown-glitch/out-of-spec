@@ -103,6 +103,37 @@ func test_job_cards_fit_and_refresh_keeps_place() -> String:
 		return await Stall.new().check_layout(ui))
 
 
+func test_host_checks_accept_job_for_a_walker() -> String:
+	return await Panels.new()._on_a_farm(func(holder: Node) -> String:
+		var bay: BramBay = _setup(holder)
+		var first: Dictionary = preload("res://tests/test_jobs.gd").new()._template(GameState, "lin_soil_probe")
+		GameState.job_board.assign([first])
+		var who: String = "player_2"
+		GameState.player_places[who] = [ZonePresence.FARM, 0]
+		var near: Vector3 = bay.board.global_position
+		CoopWalkers.out[who] = [near.x + 60.0, 0.0, near.z, 0.0, 0.0]
+		var far: Variant = FarmCommands.execute(who, &"accept_job", [0, first.id])
+		var short: Variant = FarmCommands.execute(who, &"accept_job", [0])
+		var empty: Variant = FarmCommands.execute(who, &"accept_job", [0, ""])
+		var typed: Variant = FarmCommands.execute(who, &"accept_job", [0, 7])
+		var index: Variant = FarmCommands.execute(who, &"accept_job", ["0", first.id])
+		CoopWalkers.out[who] = [near.x, 0.0, near.z, 0.0, 0.0]
+		var short_near: Variant = FarmCommands.execute(who, &"accept_job", [0])
+		var kept: bool = GameState.job_board == [first] and GameState.active_jobs.is_empty()
+		var bad: PackedStringArray = []
+		if far != FarmCommands.JOB_BOARD_WALK:
+			bad.append("a walker away from the board: '%s'" % [far])
+		for line: Variant in [short, empty, typed, index, short_near]:
+			if not line is String or line == "":
+				bad.append("a bad ask was taken: '%s'" % [line])
+		if empty != "That job is gone.":
+			bad.append("the empty id: '%s'" % [empty])
+		if not kept:
+			bad.append("the board changed")
+		CoopWalkers.out.erase(who)
+		return ", ".join(bad))
+
+
 func test_interact_opens_the_nearer_sheet_on_foot_and_driving() -> String:
 	var prior: Dictionary = CoopWalkers.out.duplicate(true)
 	var result: String = await preload("res://tests/test_photo_mode.gd").new()._in_scene(SceneSwitcher.FARM_SCENE, func(farm: Node) -> String:

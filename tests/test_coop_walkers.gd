@@ -197,15 +197,15 @@ func test_on_foot_only_a_few_things_are_done() -> String:
 	var all: Array = _pair()
 	all[2].get_out("player_2", 2.0, 0.0)
 	CoopWalkers.out["player_2"] = _pose(2.0)
-	var got: Array = _request(all[1], &"accept_job", [0])
+	var got: Array = _request(all[1], &"accept_job", [0, "gone"])
 	_until(func() -> bool: return not got.is_empty())
-	if got != [WalkersScript.REFUSAL]:
+	if got != [FarmCommands.JOB_BOARD_WALK]:
 		return _end_with("The host must refuse farm work, got %s" % [got])
 	var commands: Node = all[0].commands
-	if commands.execute("player_1", &"accept_job", [0]) == WalkersScript.REFUSAL:
+	if commands.execute("player_1", &"accept_job", [0, "gone"]) == FarmCommands.JOB_BOARD_WALK:
 		return _end_with("Who is in the rover works")
 	CoopWalkers.out.clear()
-	return _end_with("" if commands.execute("player_2", &"accept_job", [0]) != WalkersScript.REFUSAL else "Back in, they work")
+	return _end_with("" if commands.execute("player_2", &"accept_job", [0, "gone"]) != FarmCommands.JOB_BOARD_WALK else "Back in, they work")
 
 
 func test_a_walker_cannot_drive() -> String:

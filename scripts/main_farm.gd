@@ -1146,7 +1146,7 @@ func _farm_target() -> Dictionary:
 		pad = _olympus_pad if _tunnel_open() else null
 	elif _polar_pad != null and _polar_pad.rover_inside:
 		pad = _polar_pad if _tunnel_open() else null
-	elif _bram_bay.rover_inside and GameState.fuel_at_bram_bay(GameState.local_player_id):
+	elif _in_bay() and GameState.fuel_at_bram_bay(GameState.local_player_id):
 		return {"at": BramBay.pose().origin, "verb": VERB_TRADE, "action": &"interact", "sheet": _stall}
 	if pad == null:
 		# A pad the rover is on takes the key even when it refuses: no talking there.
@@ -3795,7 +3795,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"sell_lin") and _bram_bay.rover_inside:
 		get_viewport().set_input_as_handled()
 		_sell_to_lin()
-	elif event.is_action_pressed(&"wheel_service") and _bram_bay.rover_inside:
+	elif event.is_action_pressed(&"wheel_service") and _in_bay():
 		get_viewport().set_input_as_handled()
 		if not _reveal_row(&"wheels"):
 			_try_wheel_service()
@@ -4250,13 +4250,19 @@ func _play_joint_setup(game: TorqueToSpec) -> Array:
 	return [score, _round_helper]
 
 
+## Whether the local rover stands in Bram's bay, as the host counts it: the one
+## meaning the prompt, the stall and the wheel service share.
+func _in_bay() -> bool:
+	return GameState.bram_rover_parked(GameState.local_player_id)
+
+
 ## Bram re-torques the wheel nuts: one press, and only when they are due. While
 ## this player has an open quest step that carries Torque to Spec, the player
 ## does the five nuts first; the service is the same whatever the score.
 func _try_wheel_service() -> void:
 	if _refuse_on_foot():
 		return
-	if not _bram_bay.rover_inside:
+	if not _in_bay():
 		return
 	if _torque_game != null and _torque_game.is_playing():
 		return
@@ -4264,7 +4270,7 @@ func _try_wheel_service() -> void:
 	var problem: String = await _service_at_stall()
 	if not is_inside_tree():
 		return
-	if not _bram_bay.rover_inside:
+	if not _in_bay():
 		return
 	if problem.is_empty():
 		_bram_line = "Five nuts, star order, each to the click. You're good for another %s m." % SP811.integer(roundi(GameState.wheel_service_due_m()))
@@ -4278,7 +4284,7 @@ func _service_at_stall() -> String:
 	var arguments: Array = []
 	var torque: String = ""
 	var due: bool = QuestEngine.has_minigame_step(GameState, MinigameScore.TORQUE_TO_SPEC, "", GameState.local_player_id)
-	if due and GameState.wheels_due() and not GameState.rover_is_away(_rover.rover_id) and MinigameSettings.mode() != MinigameSettings.Mode.OFF:
+	if due and GameState.wheels_due() and _in_bay() and MinigameSettings.mode() != MinigameSettings.Mode.OFF:
 		# The game takes the rover's controls: a rover that is rolling through
 		# the bay is stopped first, as for Thread the Spool.
 		if _rover.away_text() == "" and not _rover.is_stopped():
@@ -4297,6 +4303,8 @@ func _service_at_stall() -> String:
 		if at_stall:
 			_stall.sheet.show()
 			if not _stall.visible:
+				# The stall closed under the game, and the game gave back the block it saw.
+				_stall.unblock()
 				return "Left the stall. Nothing was serviced."
 			_stall.message.grab_focus()
 		if not GameState.bram_rover_parked(GameState.local_player_id):

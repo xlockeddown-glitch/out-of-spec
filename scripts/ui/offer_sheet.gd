@@ -17,6 +17,8 @@ var _held: Dictionary[int, int] = {}
 var _elapsed: float = 0.0
 var _shown: Array[Dictionary] = []
 var _uncertain: Dictionary[String, String] = {}
+## What each unanswered row asked and what the farm looked like then (see _mark).
+var _unknown: Dictionary[String, Dictionary] = {}
 
 
 func _ready() -> void:
@@ -45,6 +47,7 @@ func _ready() -> void:
 	GameState.farm_loaded.connect(_reset)
 	CoopSession.lost.connect(_reset)
 	CoopSession.session_closed.connect(_reset)
+	CoopSession.late_answer.connect(_late)
 
 
 func _fit() -> void:
@@ -64,6 +67,7 @@ func open() -> bool:
 	if visible or not can_open() or SceneSwitcher.swap_pending() or QuestsUI.other_panel_open(get_tree()):
 		return false
 	_before = get_viewport().gui_get_focus_owner()
+	hint = ""
 	_blocked = RoverController.input_blocked
 	RoverController.input_blocked = true
 	_held.clear()
@@ -88,13 +92,20 @@ func close() -> void:
 	if not visible:
 		return
 	visit += 1
+	hint = ""
 	hide()
-	RoverController.input_blocked = _blocked
+	unblock()
 	if is_instance_valid(_before) and _before.is_visible_in_tree():
 		if PlaytestNotes.is_open():
 			PlaytestNotes.return_focus_to(_before)
 		else:
 			_before.grab_focus()
+
+
+## Gives driving back as it was before the sheet opened, also when a game that
+## began under the sheet ends after the sheet is gone.
+func unblock() -> void:
+	RoverController.input_blocked = _blocked
 
 
 func _exit_tree() -> void:
@@ -107,6 +118,46 @@ func _reset() -> void:
 	busy = false
 	hint = ""
 	_uncertain.clear()
+	_unknown.clear()
+
+
+## The things a sale here changes. A row that got no answer opens again once these move.
+func _mark() -> Array:
+	return [GameState.credits, GameState.crystal_ore, GameState.owned_standards.size(), GameState.has_wide_treads,
+		GameState.has_ice_studs, GameState.fuel_can_in_hand(GameState.local_player_id), GameState.wheels_due(), GameState.active_jobs.size(), GameState.job_board.size()]
+
+
+func _settle() -> void:
+	if _unknown.is_empty():
+		return
+	var now: Array = _mark()
+	for id: String in _unknown.keys():
+		if _unknown[id].mark != now:
+			_uncertain.erase(id)
+			_unknown.erase(id)
+
+
+## The host's real answer to a press that timed out: the row may be pressed again.
+func _late(action: StringName, arguments: Array, answer: Variant) -> void:
+	for id: String in _unknown.keys():
+		var entry: Dictionary = _unknown[id].entry
+		# A wheel service may go out with a score, so only its action is compared.
+		if entry.action != action or (action != &"service_wheels" and entry.get("args", []) != arguments):
+			continue
+		_uncertain.erase(id)
+		_unknown.erase(id)
+		if answer is String:
+			_say(entry, answer)
+			if visible:
+				hint = answer if answer != "" else entry.reply
+				refresh()
+
+
+func _say(entry: Dictionary, answer: String) -> void:
+	if answer != "":
+		GameState.phone_message.emit(answer)
+	elif entry.action == &"service_wheels":
+		GameState.phone_message.emit("BRAM: " + str(entry.reply))
 
 
 func _process(delta: float) -> void:
@@ -128,6 +179,7 @@ func refresh() -> void:
 
 func draw_list(entries: Array[Dictionary], greeting: String) -> void:
 	_elapsed = 0.0
+	_settle()
 	message.text = FarmCommands.WAITING_TEXT if busy else (hint if hint != "" else greeting)
 	for button: Button in sheet.footer.get_children():
 		button.disabled = busy and button != dismiss
@@ -182,6 +234,7 @@ func submit(entry: Dictionary) -> void:
 		return
 	var ticket: int = visit
 	var book: int = _book
+	var before: Array = _mark()
 	busy = true
 	refresh()
 	var answer: String = await send(entry)
@@ -191,10 +244,8 @@ func submit(entry: Dictionary) -> void:
 	# A missing reply gives no permission to repeat a paid request.
 	if answer in [FarmCommands.MAYBE_DONE_TEXT, ZonePresence.NO_ANSWER]:
 		_uncertain[entry.id] = answer
-	if answer != "":
-		GameState.phone_message.emit(answer)
-	elif entry.action == &"service_wheels":
-		GameState.phone_message.emit("BRAM: " + str(entry.reply))
+		_unknown[entry.id] = {"entry": entry, "mark": before}
+	_say(entry, answer)
 	if visible:
 		if ticket == visit:
 			hint = answer if answer != "" else entry.reply

@@ -6,6 +6,8 @@ extends Node
 ## peer. There are no RPCs, so nothing in the game can be called from outside
 ## except FarmCommands' actions. Nobody at the other end is trusted.
 
+## The host's answer to a press nobody waits for any more (its timeout passed): the action, its arguments and the answer.
+signal late_answer(action: StringName, arguments: Array, answer: Variant)
 ## Host and guests: someone else is in, or out.
 signal player_joined(player_id: String)
 signal player_left(player_id: String)
@@ -890,6 +892,8 @@ func _guest_read(packet: PackedByteArray) -> bool:
 		return true
 	if _is_shape(message, [ANSWER, TYPE_INT, TYPE_MAX]):
 		if message[1] == _pressed:
+			if not _asks.has(message[1]) and _pressed_what.size() == 2:
+				late_answer.emit(_pressed_what[0], _pressed_what[1], message[2])
 			_pressed = 0
 		_answer(message[1], message[2])
 	elif _is_shape(message, [STATE, TYPE_DICTIONARY]):

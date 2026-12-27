@@ -100,6 +100,8 @@ const FAR_REFUSAL: String = "Too far from the rover."
 ## report, the airlock) keeps ZonePresence.NO_ANSWER, which its sender looks for, and so does a press cut
 ## off with the connection.
 const WAITING_TEXT: String = "Still waiting for the host."
+## A walker too far from the board.
+const JOB_BOARD_WALK: String = "On foot. Walk to the job board first."
 const MAYBE_DONE_TEXT: String = "No answer from the host yet. It may have worked: look before you press again." # [PLACEHOLDER]
 const NO_ANSWER_SALE_TEXT: String = "No answer from the host yet. The sale may have gone through: look at your stock and your CR before you sell again." # [PLACEHOLDER]
 ## Slice 352: the build and edit actions at a farm cell. A guest whose rover is away (the
@@ -371,7 +373,7 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		reason = "Stand on foot beside the rover."
 	# A driver's phone still takes jobs anywhere. A walker reads the board in person.
 	if reason == "" and action == &"accept_job" and (_walkers().is_out(player_id) or _walkers().is_in_area(player_id)) and not _farm().at_job_board(player_id):
-		reason = CoopWalkers.REFUSAL
+		reason = JOB_BOARD_WALK
 	if reason == "" and action in [&"buy_standard", &"buy_wide_treads", &"buy_ice_studs", &"service_wheels"]:
 		if not _farm().fuel_at_bram_bay(player_id):
 			if _walkers().is_out(player_id):
@@ -679,7 +681,7 @@ func on_foot_line(action: StringName, arguments: Array, player_id: String) -> St
 			# Only what Bram's panel offers has a price to quote; anything else would read "0 CR".
 			var id: String = str(arguments[0]) if not arguments.is_empty() else ""
 			var price: String = _farm().standard_price_text(id, player_id) if _farm().bram_catalog().has(id) else ""
-			return "On foot. Bram's standard%s is bought with the rover in his bay. %s" % [" (%s)" % price if price != "" else "", need]
+			return "On foot. Bram's standard%s is sold at his stall. Walk to Bram's bay.%s" % [" (%s)" % price if price != "" else "", " " + errand if errand != "" else ""]
 		&"swap_scene":
 			return "On foot. The dome's airlock takes the %s, not a walker. %s" % ["tractor" if errand != "" else "rover", need]  # [PLACEHOLDER]
 		&"interact":
@@ -696,8 +698,6 @@ func problem(action: StringName, arguments: Array) -> String:
 	if _player_index(action) >= 0:
 		expected = expected.slice(0, _player_index(action))
 	var given: int = arguments.size()
-	if action == &"accept_job" and given == 1:
-		expected = expected.slice(0, 1)
 	if action in SCORED:
 		if given == expected.size() + 2:
 			if typeof(arguments[-1]) != TYPE_STRING:

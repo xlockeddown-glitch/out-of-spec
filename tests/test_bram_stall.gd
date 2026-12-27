@@ -142,6 +142,182 @@ func test_host_checks_the_asking_walker_before_selling() -> String:
 		return "" if bought and GameState.credits < 5000 else "The guest could not buy on foot.")
 
 
+## Presses `id` while the reply is held back, then lets the wait run out.
+func _lose(ui: OfferSheet, id: String) -> bool:
+	var pressed: bool = _press(ui, id) and ui.busy
+	reply.emit(null)
+	return pressed and ui._uncertain.has(id)
+
+
+func _as_guest(body: Callable) -> Variant:
+	var remote: Callable = FarmCommands.remote
+	FarmCommands.guest = true
+	FarmCommands.remote = func(_action: StringName, _args: Array) -> Variant: return await reply
+	var out: Variant = await body.call()
+	reply.emit("")
+	FarmCommands.cancel_wait()
+	FarmCommands.remote = remote
+	FarmCommands.guest = false
+	return out
+
+
+func test_a_late_answer_opens_the_row_again() -> String:
+	return await _at_stall(func(ui: BramStallUI) -> String:
+		return await _as_guest(func() -> String:
+			for late: String in ["", "No room."]:
+				if not _lose(ui, "can") or _press(ui, "can"):
+					return "A lost reply must lock the row."
+				CoopSession.late_answer.emit(&"buy_fuel_can", [], late)
+				if ui._uncertain.has("can") or ui.hint != (late if late != "" else "Here's your can, Doc. Cap's on tight."):
+					return "A late answer %s must open the row and show it, saw '%s'." % [late, ui.hint]
+				if not _press(ui, "can"):
+					return "The row stayed locked after the real answer."
+				reply.emit("No room.")
+			if not _lose(ui, "can"):
+				return "Locked again."
+			CoopSession.late_answer.emit(&"buy_fuel_can", [1], "")
+			CoopSession.late_answer.emit(&"buy_wide_treads", [], "")
+			if not ui._uncertain.has("can"):
+				return "Another press's answer must not open the row."
+			GameState.credits -= 1
+			ui.refresh()
+			return "" if not ui._uncertain.has("can") and _press(ui, "can") else "The farm showing the outcome must open the row.")
+	)
+
+
+func test_hint_does_not_outlive_the_visit() -> String:
+	return await _at_stall(func(ui: BramStallUI) -> String:
+		if not _press(ui, "nuts") or ui.hint == "":
+			return "A sale must leave a line."
+		ui.close()
+		if not ui.open() or ui.hint != "" or ui.message.text != "What needs fixing, Doc?":
+			return "The old sale's line replaced the greeting: '%s'." % ui.message.text
+		return "")
+
+
+func test_leaving_while_an_answer_is_pending() -> String:
+	return await _at_stall(func(ui: BramStallUI) -> String:
+		return await _as_guest(func() -> String:
+			var keys: Array[InputEvent] = []
+			var esc := InputEventKey.new()
+			esc.keycode = KEY_ESCAPE
+			esc.physical_keycode = KEY_ESCAPE
+			esc.pressed = true
+			keys.append(esc)
+			var back := InputEventJoypadButton.new()
+			back.button_index = JOY_BUTTON_B
+			back.pressed = true
+			keys.append(back)
+			for key: InputEvent in keys:
+				if not _press(ui, "can") or not ui.busy:
+					return "No pending press."
+				ui._input(key)
+				if ui.visible or RoverController.input_blocked:
+					return "Esc or B must leave the stall with the answer pending."
+				reply.emit("No room.")
+				if ui.hint != "" or ui.busy:
+					return "The answer came to a closed stall and left a line."
+				if not ui.open():
+					return "Could not reopen."
+			return "")
+	)
+
+
+func test_a_stick_held_at_opening_does_not_move_focus() -> String:
+	return await _at_stall(func(ui: BramStallUI) -> String:
+		ui.close()
+		var list: Callable = Pads.list
+		Pads.list = func() -> Array[int]: return [0] as Array[int]
+		var motion := InputEventJoypadMotion.new()
+		motion.device = 0
+		motion.axis = JOY_AXIS_LEFT_Y
+		motion.axis_value = 1.0
+		Input.parse_input_event(motion.duplicate())
+		Input.flush_buffered_events()
+		var opened: bool = ui.open()
+		var first: Control = ui.get_viewport().gui_get_focus_owner()
+		ui._input(motion)
+		var kept: bool = ui.get_viewport().gui_get_focus_owner() == first
+		motion.axis_value = 0.0
+		Input.parse_input_event(motion.duplicate())
+		Input.flush_buffered_events()
+		ui._input(motion)
+		motion.axis_value = 1.0
+		ui._input(motion)
+		var moved: bool = ui.get_viewport().gui_get_focus_owner() != first
+		Pads.list = list
+		return "" if opened and kept and moved else "A held stick must not act until it is let go: kept %s, moved %s." % [kept, moved])
+
+
+func test_a_note_over_the_sheet_takes_the_keys() -> String:
+	return await _at_stall(func(ui: BramStallUI) -> String:
+		var key := InputEventAction.new()
+		key.action = &"ui_cancel"
+		key.pressed = true
+		var focus: Control = ui.get_viewport().gui_get_focus_owner()
+		PlaytestNotes._box.show()
+		ui._input(key)
+		var stayed: bool = ui.visible
+		PlaytestNotes._box.hide()
+		ui._input(key)
+		return "" if stayed and not ui.visible and focus != null else "Esc for the note must not close the sheet under it.")
+
+
+func test_service_wheels_needs_the_askers_own_rover_in_the_bay() -> String:
+	return await _at_stall(func(ui: BramStallUI) -> String:
+		var who: String = "player_2"
+		var bay: Vector3 = BramBay.pose().origin
+		CoopWalkers.out[who] = [bay.x, 0.0, bay.z, 0.0, 0.0]
+		var due: bool = GameState.wheels_due()
+		var said: Variant = FarmCommands.execute(who, &"service_wheels", [])
+		CoopWalkers.out.erase(who)
+		var far: Variant = FarmCommands.execute(who, &"service_wheels", [])
+		return "" if due and said == GameState.BRAM_PARK and far != "" and GameState.wheels_due() else "A friend's rover in the bay serviced someone else's wheels: '%s', '%s'." % [said, far])
+
+func test_driving_comes_back_when_the_stall_closes_under_the_torque_game() -> String:
+	var held_out: Dictionary = CoopWalkers.out.duplicate(true)
+	var result: String = await preload("res://tests/test_photo_mode.gd").new()._in_scene(SceneSwitcher.FARM_SCENE, func(farm: Node) -> String:
+		var who: String = GameState.local_player_id
+		var bay: Vector3 = RoverAutopilot.stop_position("bram_bay")
+		GameState.player_places[who] = [ZonePresence.FARM, 0]
+		CoopWalkers.out.clear()
+		GameState.tier1_unlocked = true
+		GameState.lab_gates_kept = GameState.all_lab_gate_ids()
+		GameState.wheel_meters = GameState.wheel_service_due_m() + 10.0
+		GameState.park_rover(GameState.rover_for(who), Transform3D(Basis.IDENTITY, bay))
+		farm._rover.global_position = bay
+		farm._bram_bay.rover_inside = true
+		MinigameSettings.mark_practiced(MinigameScore.TORQUE_TO_SPEC)
+		GameState.update_quests([who] as Array[String], true)
+		if not QuestEngine.has_minigame_step(GameState, MinigameScore.TORQUE_TO_SPEC, "", who):
+			return "The Torque to Spec step did not open."
+		RoverController.input_blocked = false
+		if not farm._stall.open() or not RoverController.input_blocked:
+			return "The stall must open and take the controls."
+		var done: Array = []
+		var service: Callable = func() -> void: done.append(await farm._service_at_stall())
+		service.call()
+		for frame: int in 30:
+			if farm._torque_game != null and farm._torque_game.is_playing():
+				break
+			await farm.get_tree().process_frame
+		if farm._torque_game == null or not farm._torque_game.is_playing():
+			return "The torque game did not start."
+		GameState.park_rover(GameState.rover_for(who), Transform3D(Basis.IDENTITY, bay + Vector3(40.0, 0.0, 0.0)))
+		farm._rover.global_position = bay + Vector3(40.0, 0.0, 0.0)
+		farm._stall._process(0.3)
+		if farm._stall.visible:
+			return "The stall must close when the rover leaves."
+		farm._torque_game.finished.emit(80)
+		for frame: int in 5:
+			await farm.get_tree().process_frame
+		if done.is_empty() or RoverController.input_blocked:
+			return "Driving stayed locked after the stall closed under the game: %s." % [done]
+		return "")
+	CoopWalkers.out = held_out
+	return result
+
+
 func test_stall_fits_and_refresh_keeps_place() -> String:
 	return await _at_stall(func(ui: BramStallUI) -> String:
 		ui.tools.pressed.emit()
