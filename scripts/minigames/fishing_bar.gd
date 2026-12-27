@@ -177,7 +177,30 @@ func _score(quality: float) -> Event:
 	return Event.HIT if quality > 0.0 else Event.MISS
 
 
+## Seconds the needle stays inside the zone of the current step. For tuning and tests.
+func window_time() -> float:
+	return width / (0.55 * _pace if tug() else speed)
+
+
+## The tightest timing step of the whole fight, in the same seconds.
+func tightest_window() -> float:
+	if special and not off:
+		return minf(width / (0.55 * _pace), _landing_width / speed)
+	return window_time()
+
+
 func result() -> Dictionary:
+	if special and not off:
+		# Tire it and land it are the timing steps: miss both and it is gone.
+		# Turning it the wrong way costs a quarter of the quality, never the catch.
+		var timing: float = 0.0
+		var steered: bool = false
+		for i: int in qualities.size():
+			if i == 1:
+				steered = qualities[i] > 0.0
+			else:
+				timing += qualities[i]
+		return { "caught": timing > 0.0, "quality": timing / 2.0 * (1.0 if steered else 0.75) }
 	var total: float = 0.0
 	for q: float in qualities:
 		total += q

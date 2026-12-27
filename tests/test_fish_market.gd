@@ -134,6 +134,16 @@ func test_a_long_day_of_fishing_pays_well_but_not_wildly() -> String:
 	return "\n".join(problems)
 
 
+## Slice 789: the lifted rare odds must not turn a busy tank or the river into a gold mine.
+func test_lifted_odds_keep_a_tank_and_the_river_modest() -> String:
+	var problems: Array[String] = []
+	for row: Array in [["farm_tank", 60, 1050.0], ["west_river", 40, 900.0], ["farm_tank", 99, 1150.0]]:
+		var pay: float = _day_pay(row[0], row[1], 8)
+		if pay > float(row[2]):
+			problems.append("8 hours at %s at level %d pays %.0f CR, over %.0f." % [row[0], row[1], pay, row[2]])
+	return "\n".join(problems)
+
+
 func test_the_price_falls_with_each_sale_and_is_back_at_dawn() -> String:
 	var problems: Array[String] = []
 	var gs: GameStateScript = _farm()

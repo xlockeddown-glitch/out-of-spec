@@ -179,25 +179,59 @@ static func pick_species(spot_id: String, level: int, rng: RandomNumberGenerator
 		tiers.get_or_add(species(id).rarity, []).append(id)
 	if tiers.is_empty():
 		return ""
-	var tier: String = roll_tier(tiers, streak, rng)
+	var tier: String = roll_tier(tiers, level, streak, rng)
 	var pool: Array = tiers[tier]
 	return pool[rng.randi_range(0, pool.size() - 1)]
 
 
-static func roll_tier(tiers: Dictionary, streak: int, rng: RandomNumberGenerator) -> String:
-	var bonus: int = clampi(streak - 2, 0, 5)
-	var roll: int = rng.randi_range(1, 100)
-	# Unavailable special tiers give their share back to ordinary fish.
-	var extra: Dictionary = {"legendary": bonus >> 1, "rare": (bonus + 1) >> 1}
-	for tier: String in ["legendary", "rare", "uncommon"]:
-		if tiers.has(tier):
-			roll -= int(rarity_weight(tier)) + int(extra.get(tier, 0))
-			if roll <= 0:
-				return tier
+## The most Fishing level and a hot streak can lift the rare and legendary share: half again.
+const SPECIAL_LIFT_MAX: float = 0.5
+const SPECIAL_LIFT_LEVEL: int = 60
+const SPECIAL_LIFT_SHARE: float = 0.5
+
+
+## The chance of each tier at this water, from `tiers` (tier: species list or count).
+## The base is the water's own per-species weights, as before slice 789. Level and a streak
+## lift rare and legendary together by up to SPECIAL_LIFT_MAX of their base, taking it from the rest.
+static func tier_odds(tiers: Dictionary, level: int, streak: int) -> Dictionary:
+	var odds: Dictionary = {}
+	var total: float = 0.0
+	for tier: String in tiers:
+		var count: int = (tiers[tier] as Array).size() if tiers[tier] is Array else int(tiers[tier])
+		odds[tier] = rarity_weight(tier) * float(count)
+		total += odds[tier]
+	if total <= 0.0:
+		return {}
+	var lift: float = SPECIAL_LIFT_MAX * (SPECIAL_LIFT_SHARE * clampf(float(level) / float(SPECIAL_LIFT_LEVEL), 0.0, 1.0)
+			+ (1.0 - SPECIAL_LIFT_SHARE) * float(clampi(streak - 2, 0, 5)) / 5.0)
+	var special: float = 0.0
+	var plain: float = 0.0
+	for tier: String in odds:
+		odds[tier] /= total
+		if tier in ["rare", "legendary"]:
+			special += odds[tier]
+		else:
+			plain += odds[tier]
+	var extra: float = minf(special * lift, plain)
+	for tier: String in odds:
+		if tier in ["rare", "legendary"]:
+			odds[tier] *= 1.0 + extra / special
+		else:
+			odds[tier] *= 1.0 - extra / plain
+	return odds
+
+
+static func roll_tier(tiers: Dictionary, level: int, streak: int, rng: RandomNumberGenerator) -> String:
+	var odds: Dictionary = tier_odds(tiers, level, streak)
+	var roll: float = rng.randf()
+	var last: String = ""
 	for tier: String in ["common", "uncommon", "rare", "legendary"]:
-		if tiers.has(tier):
-			return tier
-	return ""
+		if odds.has(tier):
+			last = tier
+			roll -= float(odds[tier])
+			if roll < 0.0:
+				return tier
+	return last
 
 
 static func styles(level: int) -> Array[String]:
@@ -497,9 +531,16 @@ static func at_spot(gs: Node, player: String, spot_id: String) -> bool:
 static func public_bite(the_bite: Dictionary) -> Dictionary:
 	if not bool(the_bite.get("ok", false)):
 		return the_bite
-	# The special fight shares the easiest rare difficulty. A unique speed could name a fish.
-	return {"ok": true, "difficulty": 0.32 if the_bite.special else the_bite.difficulty, "level": the_bite.level,
-		"style": the_bite.style, "special": the_bite.special, "hot": the_bite.hot}
+	# The special fight follows the listed difficulty, squeezed and rounded so it names no fish.
+	# Its style is the same for all: the screen plays the fixed tire, turn and land steps.
+	var special: bool = bool(the_bite.special)
+	return {"ok": true, "difficulty": special_difficulty(float(the_bite.difficulty)) if special else the_bite.difficulty,
+		"level": the_bite.level, "style": "steady" if special else the_bite.style, "special": special, "hot": the_bite.hot}
+
+
+## A rare or legendary fight's difficulty from the listed one: gently squeezed, to the nearest 0.05.
+static func special_difficulty(listed: float) -> float:
+	return snappedf(lerpf(0.40, 0.75, clampf(listed, 0.0, 1.0)), 0.05)
 
 
 ## Host: a bite for `player` at `spot_id`.
@@ -557,7 +598,7 @@ static func reel(gs: Node, player: String, the_bite: Dictionary, quality_pm: int
 	var spot_id: String = str(the_bite.get("spot", ""))
 	var is_new: bool = record_catch(gs, player, got)
 	var species_id: String = str(got["species"])
-	var sources: Array[String] = xp_sources_for(gs, player, got, spot_id, is_new)
+	var sources: Array[String] = xp_sources_for(gs, player, got, spot_id, is_new, str(the_bite.get("style", "")))
 	var xp: int = 0
 	for source: String in sources:
 		var amount: int = int(DataManager.get_record(&"skills", StringName(source), "xp_sources").get("xp", 0))
@@ -591,7 +632,7 @@ static func apply_reply(gs: Node, player: String, got: Dictionary) -> void:
 
 
 ## The xp_sources a catch earns (only ones that exist in skills.json). Call after record_catch.
-static func xp_sources_for(gs: Node, player: String, got: Dictionary, spot_id: String, is_new: bool) -> Array[String]:
+static func xp_sources_for(gs: Node, player: String, got: Dictionary, spot_id: String, is_new: bool, style: String = "") -> Array[String]:
 	var wanted: Array[String] = [str(spot(spot_id).get("xp_source", ""))]
 	var id: String = str(got["species"])
 	var rarity: String = str(species(id).get("rarity", "common"))
@@ -616,7 +657,8 @@ static func xp_sources_for(gs: Node, player: String, got: Dictionary, spot_id: S
 		wanted.append("fish_top_grade")
 	if int(got["stars"]) >= MAX_STARS:
 		wanted.append("fish_ten_star")
-	if float(got.get("quality", 0.0)) >= 0.9:
+	# One press on a wide mark is not a perfect reel.
+	if float(got.get("quality", 0.0)) >= 0.9 and style != "easy":
 		wanted.append("fish_perfect_reel")
 	if float(got["size_pos"]) >= 0.9:
 		wanted.append("fish_big_one")

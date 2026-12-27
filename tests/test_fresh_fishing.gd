@@ -39,19 +39,83 @@ func test_unlocks_and_every_species_lean() -> String:
 	return ""
 
 
-func test_seeded_tiers_and_streak_cap() -> String:
-	var rng := RandomNumberGenerator.new()
-	var tiers: Dictionary = {"common": [], "uncommon": [], "rare": [], "legendary": []}
+## The shares a water had before slice 789: each species weighs its tier's weight.
+func _old_shares(spot_id: String, level: int, water_now: Dictionary) -> Dictionary:
+	var shares: Dictionary = {}
+	var total: float = 0.0
+	for id: String in Fishing.eligible(spot_id, level, water_now):
+		var tier: String = Fishing.species(id).rarity
+		shares[tier] = float(shares.get(tier, 0.0)) + Fishing.rarity_weight(tier)
+		total += Fishing.rarity_weight(tier)
+	for tier: String in shares:
+		shares[tier] /= total
+	return shares
+
+
+func _tiers_of(spot_id: String, level: int, water_now: Dictionary) -> Dictionary:
+	var tiers: Dictionary = {}
+	for id: String in Fishing.eligible(spot_id, level, water_now):
+		tiers.get_or_add(Fishing.species(id).rarity, []).append(id)
+	return tiers
+
+
+func test_rare_odds_never_fall_below_the_old_share_or_pass_half_again() -> String:
+	var checked: int = 0
+	var waters: Array[Dictionary] = [{"night": false, "lake": false}, {"night": true, "lake": true, "storm": true}]
+	for spot_id: StringName in Fishing.spot_ids():
+		for water_now: Dictionary in waters:
+			for level: int in [1, 5, 10, 18, 25, 40, 60, 85, 99]:
+				var old: Dictionary = _old_shares(String(spot_id), level, water_now)
+				if old.is_empty():
+					continue
+				var tiers: Dictionary = _tiers_of(String(spot_id), level, water_now)
+				for streak: int in [0, 2, 3, 5, 7, 100]:
+					var odds: Dictionary = Fishing.tier_odds(tiers, level, streak)
+					var sum: float = 0.0
+					for tier: String in odds:
+						sum += odds[tier]
+						if odds[tier] < -0.000001:
+							return "Negative odds at %s" % spot_id
+					if absf(sum - 1.0) > 0.000001:
+						return "Odds do not add up at %s level %d" % [spot_id, level]
+					for tier: String in ["rare", "legendary"]:
+						if not old.has(tier):
+							continue
+						if odds[tier] < old[tier] - 0.000001 or odds[tier] > old[tier] * 1.5 + 0.000001:
+							return "%s %s at level %d streak %d is %.3f, was %.3f" % [spot_id, tier, level, streak, odds[tier], old[tier]]
+						checked += 1
+	return "" if checked > 500 else "Too few waters checked: %d" % checked
+
+
+func test_quoted_odds_at_the_tank_lake_and_lava_pool() -> String:
+	var dry: Dictionary = {"night": false, "lake": false}
+	var at_tank: Dictionary = Fishing.tier_odds(_tiers_of(TANK, 40, dry), 40, 0)
+	var old_tank: Dictionary = _old_shares(TANK, 40, dry)
+	var lava: Dictionary = Fishing.tier_odds(_tiers_of("lava_pool", 60, dry), 60, 0)
+	var old_lava: Dictionary = _old_shares("lava_pool", 60, dry)
+	var lake: Dictionary = Fishing.tier_odds(_tiers_of(Fishing.WEST_RIVER, 40, {"night": false, "lake": true}), 40, 0)
+	var old_lake: Dictionary = _old_shares(Fishing.WEST_RIVER, 40, {"night": false, "lake": true})
+	print("Odds tank L40 ", at_tank, " old ", old_tank, "\nlake L40 ", lake, " old ", old_lake, "\nlava L60 ", lava, " old ", old_lava)
+	if at_tank.legendary > 0.0135 or at_tank.rare > 0.06 or lake.get("legendary", 0.0) > old_lake.get("legendary", 0.0) * 1.5 + 0.0001:
+		return "Tank or lake odds are too high"
+	if lava.rare < old_lava.rare or lava.rare > old_lava.rare * 1.5 + 0.0001:
+		return "Lava pool rare odds moved too much"
+	return ""
+
+
+func test_seeded_tiers_follow_the_odds() -> String:
+	var tiers: Dictionary = _tiers_of("lava_pool", 60, {"night": false, "lake": false})
 	for streak: int in [0, 100]:
+		var odds: Dictionary = Fishing.tier_odds(tiers, 60, streak)
+		var rng := RandomNumberGenerator.new()
 		rng.seed = 789
-		var counts: Dictionary = {"rare": 0, "legendary": 0}
+		var counts: Dictionary = {}
 		for cast: int in 50000:
-			var tier: String = Fishing.roll_tier(tiers, streak, rng)
-			if counts.has(tier):
-				counts[tier] += 1
-		print("Streak ", streak, " in 50000: ", counts)
-		if absf(counts.rare / 500.0 - (12 if streak == 0 else 15)) > 0.6 or absf(counts.legendary / 500.0 - (3 if streak == 0 else 5)) > 0.4:
-			return "Unexpected tier odds"
+			var tier: String = Fishing.roll_tier(tiers, 60, streak, rng)
+			counts[tier] = int(counts.get(tier, 0)) + 1
+		for tier: String in odds:
+			if absf(float(counts.get(tier, 0)) / 50000.0 - odds[tier]) > 0.012:
+				return "Rolled %s %d of 50000 at streak %d, expected %.3f" % [tier, counts.get(tier, 0), streak, odds[tier]]
 	return ""
 
 
@@ -91,24 +155,105 @@ func test_simulated_angler_each_setting() -> String:
 	return ""
 
 
-func test_tugs_and_missed_rare_steps() -> String:
+func test_tugs_and_release_reel() -> String:
 	var bar := FishingBar.new(15, 0.5, null, "long")
 	bar.step(0, true)
 	bar.step(1.236, false, true)
 	if bar.qualities.size() != 1 or bar.qualities[0] < 0.9:
 		return "Release did not reel"
-	for hit: int in [-1, 0, 1, 2]:
-		bar = FishingBar.new(15, 0.5, null, "steady", true)
-		bar.step(1.5, true)
-		if bar.reeling or not bar.tug():
-			return "Hint ate a press"
-		bar.step(0, true)
-		bar.step(1.236 if hit == 0 else 0.3, true)
-		bar.step(0, false, false, bar.turn if hit == 1 else -bar.turn)
-		bar.marker = bar.center if hit == 2 else 0.0
-		bar.step(0, true)
-		if not bar.finished or bar.result().caught != (hit >= 0) or bar.result().quality > 0.34:
-			return "Wrong rare miss rule"
+	return ""
+
+
+## Plays a rare fight: tire it (hit or miss), turn it (right, wrong, or not at all), land it (hit or miss).
+func _fight(tire: bool, steer: int, land: bool) -> Dictionary:
+	var bar := FishingBar.new(15, 0.5, null, "steady", true)
+	bar.step(1.5, true)
+	if bar.reeling or not bar.tug():
+		return {}
+	bar.step(0, true)
+	bar.step(1.236 if tire else 0.3, true)
+	bar.step(0, false, false, bar.turn * steer)
+	if steer == 0:
+		bar.step(6.1, false)  # never turned: the step times out
+	bar.marker = bar.center if land else 0.0
+	bar.step(0, true)
+	if not bar.finished:
+		return {}
+	return bar.result()
+
+
+func test_a_rare_fish_is_lost_without_a_timing_step_whatever_the_steering() -> String:
+	for steer: int in [1, -1, 0]:
+		var lost: Dictionary = _fight(false, steer, false)
+		if lost.is_empty() or lost.caught or lost.quality != 0.0:
+			return "Steering %d alone landed it: %s" % [steer, lost]
+	for tire: bool in [true, false]:
+		var caught: Dictionary = _fight(tire, 1, not tire)
+		if caught.is_empty() or not caught.caught or caught.quality <= 0.0:
+			return "One timing step should land it: %s" % [caught]
+	return ""
+
+
+func test_turning_it_the_wrong_way_costs_value_not_the_catch_and_gives_no_floor() -> String:
+	var right: Dictionary = _fight(true, 1, true)
+	var wrong: Dictionary = _fight(true, -1, true)
+	var skipped: Dictionary = _fight(true, 0, true)
+	if not wrong.caught or wrong.quality >= right.quality or not skipped.caught or skipped.quality >= right.quality:
+		return "Wrong steering must pay less: %s %s %s" % [right, wrong, skipped]
+	# Only one timing step hit, a wrong turn: well under the old 0.33 floor plus half.
+	var thin: Dictionary = _fight(false, -1, true)
+	if thin.quality > 0.5 or _fight(true, 1, false).quality > 0.5:
+		return "One hit step with a wrong turn pays too much: %s" % [thin]
+	return ""
+
+
+func test_special_difficulty_follows_the_species_gently_and_names_nothing() -> String:
+	var seen: Dictionary = {}
+	for id: StringName in Fishing.all_species_ids():
+		var rec: Dictionary = Fishing.species(String(id))
+		var special: bool = rec.rarity in ["rare", "legendary"]
+		var public: Dictionary = Fishing.public_bite({"ok": true, "species": String(id), "name": rec.name, "style": "long", "special": special,
+				"hot": false, "difficulty": float(rec.difficulty), "level": 30})
+		if public.has("species") or public.has("name") or public.style != ("steady" if special else "long"):
+			return "Public bite leaks for " + String(id)
+		if not special:
+			if public.difficulty != float(rec.difficulty):
+				return "Ordinary difficulty changed for " + String(id)
+			continue
+		var steps: float = public.difficulty / 0.05
+		if absf(steps - roundf(steps)) > 0.0001 or public.difficulty < 0.4 or public.difficulty > 0.75 or public.difficulty != Fishing.special_difficulty(float(rec.difficulty)):
+			return "Bad special difficulty %s for %s" % [public.difficulty, id]
+		seen[public.difficulty] = true
+	if seen.size() < 5:
+		return "Special fights all feel the same: %s" % [seen.keys()]
+	if Fishing.special_difficulty(0.97) <= Fishing.special_difficulty(0.7) or Fishing.special_difficulty(0.32) >= Fishing.special_difficulty(0.55):
+		return "Not in order"
+	return ""
+
+
+func test_the_leviathan_is_tighter_than_the_blindfish_in_every_style_and_gentle_mode_is_calmer() -> String:
+	var blind_listed: float = float(Fishing.species("basalt_blindfish").difficulty)
+	var lev_listed: float = float(Fishing.species("lava_lamp_leviathan").difficulty)
+	if blind_listed >= lev_listed or Fishing.species("basalt_blindfish").rarity != "uncommon":
+		return "Data changed"
+	var lev_public: float = Fishing.special_difficulty(lev_listed)
+	for level: int in [1, 10, 20, 40, 60, 99]:
+		var lev := FishingBar.new(level, lev_public, null, "steady", true)
+		var tight: float = lev.tightest_window()
+		for kind: String in ["steady", "double", "turner", "long"]:
+			var blind := FishingBar.new(level, blind_listed, null, kind)
+			if tight >= blind.tightest_window():
+				return "Leviathan not tighter than the blindfish (%s) at level %d: %.3f vs %.3f" % [kind, level, tight, blind.tightest_window()]
+		var calm := FishingBar.new(level, lev_public, null, "steady", true, MinigameSettings.Mode.RELAXED)
+		if calm.tightest_window() <= tight or calm.speed >= lev.speed:
+			return "Relaxed mode is not calmer at level %d" % level
+	# Every rare and legendary fish plays harder the higher it is listed.
+	var last: float = 0.0
+	for listed: float in [0.32, 0.55, 0.7, 0.8, 0.9, 0.97]:
+		var window: float = FishingBar.new(30, Fishing.special_difficulty(listed), null, "steady", true).tightest_window()
+		if last > 0.0 and window > last + 0.0001:
+			return "Harder fish got an easier fight at %s" % listed
+		last = window
 	return ""
 
 
@@ -339,3 +484,81 @@ func test_rare_pose_reduced_effects_and_cleanup() -> String:
 	model.free()
 	GameSettings.set_reduced_effects(prior)
 	return why
+
+
+func test_the_limit_just_under_and_over_for_easy_double_junk_and_rare() -> String:
+	var helper: Helper = Helper.new()
+	var farm: State = helper._state()
+	helper._in_dome(farm, ME)
+	var why: String = ""
+	for kind: String in ["easy", "double", "junk", "steady", "special"]:
+		var limit: int = FishingBar.deadline({"style": kind, "special": kind == "special"})
+		if limit != (FishingBar.MAX_MSEC if kind == "special" else (20000 if kind == "steady" else 8000)):
+			why = "Limit for " + kind
+		for age: int in [limit - 600, limit + 600]:
+			farm._fish_last_bite.clear()
+			farm._angling.clear()
+			if not farm.fish_bite(TANK, ME).ok:
+				why = "No bite for " + kind
+				continue
+			var held: Dictionary = farm._fish_bites[ME]
+			held.t -= age
+			held.style = "steady" if kind == "special" else kind
+			held.special = kind == "special"
+			var got: Dictionary = farm.fish_reel(600, ME)
+			if bool(got.get("ok", false)) != (age < limit):
+				why = "%s reel %d ms in %s" % [kind, age, got]
+			farm.fish_cancel(ME)
+	helper._done(farm)
+	return why
+
+
+func test_easy_never_pays_the_perfect_reel_bonus() -> String:
+	var helper: Helper = Helper.new()
+	var farm: State = helper._state()
+	var rng: RandomNumberGenerator = helper._rng(789)
+	var got: Dictionary = Fishing.roll_catch("tilapia", 0.95, 30, rng)
+	var steady: Array[String] = Fishing.xp_sources_for(farm, ME, got, TANK, false, "steady")
+	var easy: Array[String] = Fishing.xp_sources_for(farm, ME, got, TANK, false, "easy")
+	var plain: Array[String] = Fishing.xp_sources_for(farm, ME, got, TANK, false)
+	helper._done(farm)
+	if "fish_perfect_reel" not in steady or "fish_perfect_reel" not in plain or "fish_perfect_reel" in easy:
+		return "Perfect reel: steady %s, easy %s" % [steady, easy]
+	return ""
+
+
+func test_progress_steps_differ_without_colour() -> String:
+	var seen: Array[float] = [1.0, 0.0]
+	var marks: Array[String] = [FishingUI.step_mark(seen, 0), FishingUI.step_mark(seen, 1), FishingUI.step_mark(seen, 2)]
+	return "" if marks == ["tick", "cross", "empty"] else "Marks %s" % [marks]
+
+
+func test_held_keys_and_echoes_do_not_press_or_steer() -> String:
+	return await Pages.new()._with_state(func() -> String:
+		var root: Window = (Engine.get_main_loop() as SceneTree).root
+		var ui: FishingUI = FishingUI.open_fishing(root, TANK)
+		ui.set_process(false)
+		var why: String = ""
+		for kind: String in ["steady", "special"]:
+			ui._begin(_bite(kind), MinigameSettings.Mode.STANDARD)
+			ui._skip_input = false
+			ui._pressed = false
+			ui._way = 0
+			for code: Key in [KEY_E, KEY_LEFT, KEY_RIGHT]:
+				var echo := InputEventKey.new()
+				echo.keycode = code
+				echo.physical_keycode = code
+				echo.pressed = true
+				echo.echo = true
+				ui._input(echo)
+			if ui._pressed or ui._way != 0:
+				why = "A held key acted again in " + kind
+			var fresh := InputEventKey.new()
+			fresh.keycode = KEY_E
+			fresh.physical_keycode = KEY_E
+			fresh.pressed = true
+			ui._input(fresh)
+			if not ui._pressed:
+				why = "A fresh press did nothing in " + kind
+		ui.free()
+		return why)

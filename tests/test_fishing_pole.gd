@@ -252,6 +252,51 @@ func test_guest_whose_cancel_answer_is_lost_can_cancel_again() -> String:
 		return "" if _both(func() -> bool: return _no_lines(farm, guest) == "") else _no_lines(farm, guest))
 
 
+func test_a_late_reply_for_a_cancelled_cast_cannot_stand_in_for_the_next_cast() -> String:
+	if not FarmCommands.asks_again(&"fish_bite") or FarmCommands.asks_again(&"fish_reel"):
+		return "Only the cast should always be sent again."
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var who: String = _cast_as_guest(farm, guest)
+		var first: Array = _request(guest, &"fish_bite", [RIVER])
+		guest._answer(guest._last_number, null)
+		if first.is_empty():
+			return "The first cast should have timed out."
+		if not _both(func() -> bool: return farm._fish_bites.has(who)):
+			return "The host never got the first cast."
+		farm.fish_cancel(who)
+		farm._fish_last_bite.clear()
+		var number: int = guest._last_number
+		var second: Variant = _ask(guest, &"fish_bite", [RIVER])
+		if guest._last_number != number + 1:
+			return "The second cast reused the first one's wait."
+		if not second is Dictionary or not second.get("ok", false) or not farm._fish_bites.has(who):
+			return "The second cast got no bite: %s" % [second]
+		_ask(guest, &"fish_cancel")
+		return "")
+
+
+func test_the_hosts_tick_drops_a_bite_only_after_its_own_limit() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var who: String = _cast_as_guest(farm, guest)
+		_walk(who, WestRiver.bridge_at())
+		for kind: String in ["easy", "double", "junk", "steady", "special"]:
+			var limit: int = FishingBar.MAX_MSEC if kind == "special" else (20000 if kind == "steady" else 8000)
+			for age: int in [limit - 600, limit + 600]:
+				farm._fish_last_bite.clear()
+				if not farm.fish_bite(RIVER, who).ok:
+					return "No bite for " + kind
+				var held: Dictionary = farm._fish_bites[who]
+				held.style = "steady" if kind == "special" else kind
+				held.special = kind == "special"
+				held.t = Time.get_ticks_msec() - age
+				farm.walkers_node._heard_at[who] = _now
+				farm.walkers_node.tick(_now)
+				if farm._fish_bites.has(who) != (age < limit):
+					return "%s bite at %d ms of %d: kept %s" % [kind, age, limit, farm._fish_bites.has(who)]
+				farm.fish_cancel(who)
+		return "")
+
+
 func test_guest_who_walks_off_before_the_bite_reply_leaves_no_line() -> String:
 	return _play(func(farm: GameStateScript, guest: Node) -> String:
 		var who: String = _cast_as_guest(farm, guest)

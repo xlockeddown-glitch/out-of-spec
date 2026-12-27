@@ -7,7 +7,7 @@ extends Control
 ## Press interact / accept to stop the marker inside the zone; cancel closes.
 ## While a line is out the pad starts on the track, where A stops the marker.
 
-const BAR_SIZE: Vector2 = Vector2(640, 44)
+const BAR_SIZE: Vector2 = Vector2(640, 52)
 ## [PLACEHOLDER] How far one press of up or down moves the catch log, px.
 const LOG_STEP_PX: int = 140
 ## The bag shows this many fish, the best ones; the rest move up as fish are sold.
@@ -44,6 +44,7 @@ var _lesson: String
 var _stamp: Label
 var _flourish: Tween
 var _skip_input: bool = false
+var _cast_count: int = 0
 ## The log, the bag or the notebook opened from this panel: while it is up, a press is its own.
 var _over: Control
 ## The bag: its rows, the SELL button of each, every button by what it sells (a fish id, or a
@@ -465,6 +466,8 @@ func _play_input(event: InputEvent) -> void:
 
 
 func _cast() -> void:
+	_cast_count += 1
+	var mine: int = _cast_count
 	_track.grab_focus()  # not CLOSE: a second tap of pad A while waiting must not close the panel
 	_reset_card()
 	_again.hide()
@@ -477,7 +480,8 @@ func _cast() -> void:
 	_water.text = Fishing.water_text(GameState, GameState.local_player_id, _spot)
 	_water.visible = _water.text != ""
 	var bite: Variant = await FarmCommands.request(&"fish_bite", [_spot])
-	if not is_inside_tree() or is_queued_for_deletion():
+	# A reply to an older cast describes a bite the host may have cancelled since.
+	if not is_inside_tree() or is_queued_for_deletion() or mine != _cast_count:
 		return
 	if _lost(bite):
 		return
@@ -743,13 +747,29 @@ func _draw_track() -> void:
 		_track.draw_rect(Rect2(_bar.marker * w - 3, 0, 6, 34), ScopeTheme.INK)
 		if _bar.press_quality() > 0:
 			_track.draw_circle(Vector2(_bar.marker * w, 17), 8, ScopeTheme.INK)
+	# Steps differ by shape as well as colour: an empty box, a box with a tick, a box with a cross.
 	for i: int in _bar.rounds:
 		var span: float = w / _bar.rounds
-		var color: Color = ScopeTheme.INK_DIM
-		if i < _bar.qualities.size():
-			color = ScopeTheme.TEAL if _bar.qualities[i] > 0 else ScopeTheme.RED
-		var segment := Rect2(i * span + 2, 37, span - 4, 5)
-		_track.draw_rect(segment, color, color != ScopeTheme.RED)
+		var segment := Rect2(i * span + 2, 38, span - 4, 12)
+		var mark: String = step_mark(_bar.qualities, i)
+		if mark == "empty":
+			_track.draw_rect(segment, ScopeTheme.INK_DIM, false, 2)
+			continue
+		var color: Color = ScopeTheme.TEAL if mark == "tick" else ScopeTheme.RED
+		_track.draw_rect(segment, color, mark == "tick")
+		var mid: Vector2 = segment.get_center()
+		if mark == "tick":
+			_track.draw_polyline(PackedVector2Array([mid + Vector2(-5, 0), mid + Vector2(-2, 3), mid + Vector2(5, -4)]), ScopeTheme.GLASS_DEEP, 2)
+		else:
+			_track.draw_line(mid + Vector2(-4, -4), mid + Vector2(4, 4), color, 2)
+			_track.draw_line(mid + Vector2(-4, 4), mid + Vector2(4, -4), color, 2)
+
+
+## How step `i` of the fight shows: "empty" not played yet, "tick" hit, "cross" missed.
+static func step_mark(qualities: Array[float], i: int) -> String:
+	if i >= qualities.size():
+		return "empty"
+	return "tick" if qualities[i] > 0.0 else "cross"
 
 
 func _mark(x: float, color: Color) -> void:
