@@ -23,6 +23,28 @@ func _init() -> void:
 
 func _process(_delta: float) -> void:
 	_closing = false
+	if _toast.visible:
+		# The farm places its prompts after the camera moves.
+		_place_toast.call_deferred()
+
+
+func _place_toast() -> void:
+	# The phone is on the right and the hint and tools keep the bottom.
+	_toast.reset_size()
+	var at := Vector2(24, 18)
+	var scene: Node = get_tree().current_scene
+	var hud: Node = scene.get_node_or_null("HUDLayer") if scene != null else null
+	if hud != null:
+		var boxes: Array[Rect2] = []
+		for child: Node in hud.get_children():
+			var prompt := child as VerbPrompt
+			if prompt != null and prompt.is_visible_in_tree():
+				boxes.append(prompt.get_global_rect().grow(16))
+		boxes.sort_custom(func(a: Rect2, b: Rect2) -> bool: return a.position.y < b.position.y)
+		for box: Rect2 in boxes:
+			if box.intersects(Rect2(at, _toast.size)):
+				at.y = box.end.y
+	_toast.position = at
 
 
 func _ready() -> void:
@@ -67,15 +89,7 @@ func _ready() -> void:
 	_field.focus_neighbor_bottom = field_path
 	_toast = Label.new()
 	layer.add_child(_toast)
-	_toast.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_toast.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_toast.offset_left = -360.0
-	_toast.offset_right = 360.0
-	_toast.offset_top = -68.0
-	_toast.offset_bottom = -24.0
-	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_toast.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_toast.position = Vector2(24, 18)
 	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast.add_theme_color_override(&"font_color", ScopeTheme.INK)
 	_toast.add_theme_color_override(&"font_outline_color", ScopeTheme.SHADOW)
@@ -161,6 +175,7 @@ func _close(submit: bool) -> void:
 			_fade.kill()
 		_toast.modulate = Color.WHITE
 		_toast.show()
+		_place_toast()
 		_fade = create_tween()
 		_fade.tween_interval(2.1)
 		_fade.tween_property(_toast, "modulate:a", 0.0, 0.4)
