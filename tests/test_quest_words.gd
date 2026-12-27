@@ -243,15 +243,15 @@ func test_a_step_names_what_a_night_and_a_calibration_need() -> String:
 	return ""
 
 
-## The day it is halfway counts, and so does the due day.
+## Halfway counts, and so does the due day. Distance can bring both sooner, so no day is named.
 func test_the_daily_calibration_says_its_first_and_last_day() -> String:
 	var raw: Dictionary = _raw(FILE)
 	var text: String = str(_at(raw, "quests/daily_vance_due/steps/calibrate/text"))
-	for said: String in ["at least halfway to its due day", "not past it", "standard in date"]:
+	for said: String in ["at least halfway into its interval", "not overdue", "standard in date"]:
 		if not said in text:
 			return "The step does not say '%s': %s" % [said, text]
 	var offer: String = QuestEngine.phone_line(str(_at(raw, "quests/daily_vance_due/offer_line")))
-	return "" if "by its due day" in offer else "The due day counts too: %s" % offer
+	return "" if "before it is overdue" in offer else "The due day counts too, and driving can end it sooner: %s" % offer
 
 
 func test_a_short_step_keeps_the_rule_that_fails_it() -> String:

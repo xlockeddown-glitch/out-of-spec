@@ -309,7 +309,7 @@
         "daily_core_done": "Another core logged. OIRM has asked how long the book is. I have told them it is a canyon.",
         "window_dressing_offer": "Calibrate a gauge out in a zone, not on the farm or in the dome, before the next Phobos window opens. A gauge from the field is worth ten from the shelf.",
         "window_dressing_done": "A gauge calibrated in the field, and in time for the window. The window will not thank you. I do.",
-        "daily_due_offer": "Calibrate one gauge by its due day, please, and it never has to explain itself to me. The first one after an untraceable adjustment does not count.",
+        "daily_due_offer": "Calibrate one gauge before it is overdue, please, and it never has to explain itself to me. The first one after an untraceable adjustment does not count.",
         "daily_due_done": "Done early, and on the record. I had a red pen ready. I have put it away."
       }
     },

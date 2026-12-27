@@ -982,6 +982,9 @@ func _say_mood(tank: Terrarium) -> void:
 	elif _toast_left > 0.0 and _toast_frame == Engine.get_process_frames():
 		var plain: String = GameState.tank_card(_substrates._tank, _substrates._description)
 		if _toast_text.contains(plain):
+			# Why a robot left her spool comes before the last of her looks, where she sits.
+			var shelf: String = GameState.silk_shelf_line(_substrates._tank).strip_edges()
+			looks.insert(4, shelf + "." if shelf != "" else "")
 			text = _toast_text.replace(plain, GameState.tank_card(_substrates._tank, _substrates._description, looks))
 			_toast_text = ""
 			_toast_left = 0.0

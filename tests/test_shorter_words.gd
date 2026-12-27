@@ -274,3 +274,37 @@ func test_every_step_and_beat_is_short() -> String:
 	if counted.x < 300 or counted.y < 1000:
 		out += "\nOnly %s steps and beats were found." % counted
 	return out
+
+
+## A ready spool behind a full shelf, in a tank whose words name the tagged gauge: the card says all of it.
+func test_a_full_shelf_still_fits_beside_a_tag() -> String:
+	var mood: RefCounted = load("res://tests/test_spider_mood.gd").new()
+	return await mood._dome(func(dome: Node) -> String:
+		var id: String = mood.SENTINEL
+		mood._shown(GameState.HYGROMETER_ID, 0.0)
+		mood._shown(GameState.THERMOMETER_ID, 0.0)
+		GameState.tagged_instruments.append(GameState.HYGROMETER_ID)
+		GameState.enclosures[id]["molt_progress"] = 1.0
+		GameState.enclosures[id]["molt_stage"] = int(GameState.MoltStage.MOLTED)
+		GameState._spool_species.clear()
+		GameState._spool_damaged.clear()
+		for i: int in GameState.SILK_SHELF:
+			GameState._add_spool(StringName(id), false)
+		GameState.robots["TR-9"] = { "name": "TR-9", "state": "released", "cards": [{ "job": GameState.JOB_COLLECT }] }
+		mood._settle(dome)
+		var shelf: String = GameState.silk_shelf_line(id).strip_edges()
+		if shelf == "":
+			return "The shelf is not full, so this test checks nothing."
+		for tank: Terrarium in dome._moody_tanks:
+			if tank.species_id != id:
+				continue
+			dome._toast_left = 0.0
+			dome._toast_text = ""
+			dome._moody_tanks[tank].activate()
+			var card: String = dome._toast_text
+			var out: String = _card(card)
+			for part: String in [mood._name(tank), "hygrometer tagged DO NOT USE", GameState.enclosure_status(id), shelf]:
+				if not card.contains(part):
+					out += "\nNo '%s' in '%s'" % [part, card]
+			return out
+		return "Her tank is not in the dome.")

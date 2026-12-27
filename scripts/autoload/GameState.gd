@@ -16133,8 +16133,10 @@ const CARD_MAX: int = 140
 
 ## What a click on a tank ("main" or a species) says. Paused webbing comes first, then `description`
 ## ("Name: what she likes."), then as many of `looks` and the tank's own lines as fit CARD_MAX, the
-## first ones first. If a look wouldn't fit, what she likes gives way, unless the climate is the trouble.
-## It gives way too when the card is too long by itself. A tag that only `description` names always stays.
+## first ones first. If the first look or a full silk shelf wouldn't fit, what she likes gives way, unless
+## the climate is the trouble.
+## It gives way too when the card is too long by itself. A tag that only `description` names, in
+## brackets at its end, always stays.
 func tank_card(tank: String, description: String, looks: Array[String] = []) -> String:
 	var status: String = molt_text() if tank == "main" else enclosure_status(tank)
 	var paused: bool = status.begins_with("WEBBING PAUSED")
@@ -16143,13 +16145,24 @@ func tank_card(tank: String, description: String, looks: Array[String] = []) -> 
 	var parts: Array[String] = looks.duplicate()
 	if tank == VentSpider.SPECIES:
 		parts.append(VentSpider.WORDS["tank"] + ".")
-	parts.append_array(_tank_extras(tank))
+	for line: String in _tank_extras(tank):
+		if line not in parts:
+			parts.append(line)
 	var told: Array = parts.filter(func(part: String) -> bool: return part != "")
+	# The first look and a full silk shelf are what the words have to leave room for.
+	var shelf: String = silk_shelf_line(tank).strip_edges()
+	var needed: String = "" if told.is_empty() else " " + told[0]
+	if shelf != "" and not needed.contains(shelf):
+		needed += " " + shelf + "."
 	var text: String = first + description + last
-	var crowded: bool = not told.is_empty() and not status.contains("out of range") and (text + " " + told[0]).length() > CARD_MAX
+	var crowded: bool = not status.contains("out of range") and (text + needed).length() > CARD_MAX
 	var only_tag: bool = description.contains(TagOut.TAG) and not first.contains(TagOut.TAG)
-	if (crowded or text.length() > CARD_MAX) and not only_tag:
-		text = first + description.get_slice(":", 0) + ":" + last
+	if crowded or text.length() > CARD_MAX:
+		var tag_at: int = description.rfind("(") if only_tag else -1
+		if tag_at >= 0:
+			text = first + description.get_slice(":", 0) + ": " + description.substr(tag_at + 1).trim_suffix(".").trim_suffix(")") + "." + last
+		elif not only_tag:
+			text = first + description.get_slice(":", 0) + ":" + last
 	for part: String in told:
 		if (text + " " + part).length() <= CARD_MAX:
 			text += " " + part

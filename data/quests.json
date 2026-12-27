@@ -348,7 +348,7 @@
       "offer": { "when": "due_ahead" },
       "offer_line": "npcs/vance/quests/daily_due_offer",
       "steps": [
-        { "id": "calibrate", "text": "Calibrate a gauge at least halfway to its due day but not past it. Use a standard in date.",
+        { "id": "calibrate", "text": "Calibrate a gauge at least halfway into its interval, not overdue. Use a standard in date.",
           "check": "count", "log": "cal_log", "where": { "traceable": true, "on_time": true, "interval_evidence": true } }
       ],
       "rewards": { "credits": 50, "xp_certificate": 25, "phone": "npcs/vance/quests/daily_due_done" }

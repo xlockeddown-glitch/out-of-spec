@@ -467,8 +467,20 @@ func _check_dome() -> String:
 	sentinel.activate()
 	if panel.visible or not dome._toast_text.contains("likes"):
 		problems.append("The same bed alone must leave the normal status toast.")
-	# What she does comes before the bed, so the bed shows when the look leaves room for it.
-	var with_bed: String = GameState.tank_card(SENTINEL, panel._description)
+	# The real card, at night: she is out, so no look takes the room of the bed.
+	var day: float = GameClock.elapsed_days
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(1, 22.0)
+	for i: int in 3:
+		await tree.process_frame
+	var mood: RefCounted = load("res://tests/test_spider_mood.gd").new()
+	for id: String in [GameState.HYGROMETER_ID, GameState.THERMOMETER_ID]:
+		mood._shown(id, 0.0)
+	mood._settle(dome)
+	dome._toast_left = 0.0
+	dome._toast_text = ""
+	sentinel.activate()
+	var with_bed: String = dome._toast_text
+	GameClock.elapsed_days = day
 	if GameState.substrate_line(SENTINEL) == "" or not with_bed.contains(GameState.substrate_line(SENTINEL).strip_edges()):
 		problems.append("The card says what bed is in: '%s'" % with_bed)
 	panel.close()
