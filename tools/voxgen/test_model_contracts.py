@@ -19,6 +19,7 @@ import build_models as bm
 import build_new_sheets
 import build_rig
 import build_river_pump
+import cute_dome_bench
 import cute_riverworks
 from check_cute_model import check_classic
 from cute_mesh_glb import MeshModel
@@ -38,6 +39,11 @@ ALLOWED_ROOT_DIFFS: dict[str, str] = {
 
 # Intentional part (child node) differences in cute replacements, listed explicitly by model name.
 ALLOWED_PART_DIFFS: dict[str, list[str]] = {
+    "chilled_mirror_hygrometer": ["body", "display", "mirror"],
+    "md2p_humidity_generator": ["emit_display", "emit_standby_led", "eyes", "eyes_shut", "robot__Body", "robot__Frame", "robot__Lamp"],
+    "env_chamber_cart": ["body"],
+    "dry_well_calibrator": ["body", "display", "well"],
+    "lab_calibration_bench": ["body"],
     "bram_fuel_stand": ["awning", "badge", "cans", "drum", "pump", "rack", "sign"],
     "buying_meter": ["base", "bolts", "dial", "frame", "hood", "name", "pan", "posts", "sticker", "trim"],
     "farm_fuel_pump": ["badge", "bezel", "dial", "enamel", "globe", "hose", "lever", "meter", "nozzle"],
@@ -351,6 +357,25 @@ def test_riverworks_rebuild_matches_shipped_files(tmp_path: Path) -> None:
         assert _same_model((tmp_path / file).read_bytes(), (CUTE_DIR / file).read_bytes()), file
 
 
+@pytest.mark.parametrize("build", cute_dome_bench.MODELS)
+def test_bench_closed_and_repeatable(build, tmp_path: Path) -> None:
+    model = build()
+    path = tmp_path / (model.name + ".glb")
+    model.write_glb(path)
+    assert _same_model(path.read_bytes(), (CUTE_DIR / path.name).read_bytes())
+    for paints in model.parts.values():
+        for chunks in paints.values():
+            for points, normals, faces in chunks:
+                # Weld seam twins. Every oriented edge needs its opposite.
+                ids = np.unique(points.round(6), axis=0, return_inverse=True)[1].reshape(-1)[faces]
+                edges = np.stack((ids, np.roll(ids, 1, axis=1)), axis=-1).reshape(-1, 2)
+                assert sorted(map(tuple, edges)) == sorted(map(tuple, edges[:, ::-1]))
+                a, b, c = points[faces].transpose(1, 0, 2)
+                cross = np.cross(b-a, c-a)
+                assert (np.sum(cross*normals[faces].sum(1), axis=1) > 0).all()
+                assert np.sum(cross*a) > 0  # Positive enclosed volume.
+
+
 def test_same_model_forgives_dust_only() -> None:
     data = (CUTE_DIR / "river_pipe.glb").read_bytes()
     jlen, = struct.unpack_from("<I", data, 12)
@@ -386,7 +411,7 @@ def test_contracts_file_layout_and_completeness():
     raw_text = CONTRACTS_PATH.read_text(encoding="utf-8")
     loaded = json.loads(raw_text)
     keys = list(loaded.keys())
-    assert len(keys) == 187
+    assert len(keys) == 192
     assert keys == sorted(keys)
     assert set(ALLOWED_ROOT_DIFFS) <= set(keys)
     assert set(ALLOWED_PART_DIFFS) <= set(keys)

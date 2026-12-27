@@ -697,6 +697,7 @@
     ]
   },
   "check_post": {"root": "check_post", "parts": ["concrete", "rod", "target"], "min": [-6.0, 0.0, -6.0], "max": [6.0, 52.0, 6.0], "sha256": "cb3734db20679db8f27748e391f58636765700291ebfb7050a2df1bbfadd9314", "glowing_materials": [], "triangle_budget": 5000},
+  "chilled_mirror_hygrometer": {"root": "chilled_mirror_hygrometer", "parts": ["prop"], "min": [-7.0, 0.0, -6.0], "max": [7.0, 6.0, 6.0], "sha256": "51f5e27ff197886de921aad3199955a1af9a5ab8d765caef210c7686b67d39d4", "glowing_materials": [], "unit": 0.025, "triangle_budget": 3000},
   "city_farm_pumping_engine": {
     "root": "city_farm_pumping_engine",
     "parts": [
@@ -1223,6 +1224,7 @@
     "unit": 0.2,
     "byte_budget": 319999
   },
+  "dry_well_calibrator": {"root": "dry_well_calibrator", "parts": ["prop"], "min": [-5.0, 0.0, -5.0], "max": [5.0, 14.0, 5.0], "sha256": "198704574ff161253da2ce6a2b12c8b130ea74052142f4ea987f60f4fa18f024", "glowing_materials": [], "unit": 0.025, "triangle_budget": 3000},
   "env_basalt_rubble_variant": {
     "root": "env_basalt_rubble_variant",
     "parts": [
@@ -1248,6 +1250,7 @@
     ],
     "byte_budget": 319999
   },
+  "env_chamber_cart": {"root": "env_chamber_cart", "parts": ["prop"], "min": [-7.0, 0.0, -5.0], "max": [7.0, 16.0, 5.0], "sha256": "2629ae7d39db22f30527af25eb391fb8dfb6cea99824e9b1f5e4dc55f81f1db3", "glowing_materials": [], "unit": 0.1, "triangle_budget": 3000},
   "env_crater_rim_small": {
     "root": "env_crater_rim_small",
     "parts": [
@@ -1886,6 +1889,7 @@
     "origin": "ground level",
     "unit": 0.1
   },
+  "lab_calibration_bench": {"root": "lab_calibration_bench", "parts": ["prop"], "min": [-10.0, 0.0, -7.0], "max": [10.0, 10.0, 7.0], "sha256": "f96d5eedb08721ecdcf8210ff5f52131d4de0b19dabf752538f6d76857b41959", "glowing_materials": [], "unit": 0.1, "triangle_budget": 5000},
   "lab_quarter_antenna": {
     "root": "lab_quarter_antenna",
     "parts": [
@@ -2024,6 +2028,7 @@
     "unit": 0.1,
     "triangle_budget": 10000
   },
+  "md2p_humidity_generator": {"root": "md2p_humidity_generator", "parts": ["emit_display", "emit_standby_led", "prop"], "min": [-3.5, 0.0, -3.0], "max": [3.5, 12.0, 3.0], "sha256": "fce83e78e9d94a9a984781f74c4076d0549c6bcf2856c92574e08525ac665fbf", "glowing_materials": ["emit_38E1C6", "emit_F5A623"], "unit": 0.1, "triangle_budget": 3000},
   "mesa_arch_span": {
     "root": "mesa_arch_span",
     "parts": [

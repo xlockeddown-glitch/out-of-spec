@@ -120,7 +120,7 @@ func test_the_props_stand_in_for_the_old_boxes() -> String:
 			if art.is_processing() or art.get_script() != null:
 				return "%s works every frame, and it never moves." % id
 			var triangles: int = art.mesh.get_faces().size() / 3 + _triangles(art)
-			var bytes: int = FileAccess.get_file_as_bytes(DomePropArt.folder + "prop_%s.glb" % id).size()
+			var bytes: int = FileAccess.get_file_as_bytes(DomePropArt.folder + DomePropArt.file(id)).size()
 			if triangles < 1500 or triangles > MOST_PROP_TRIANGLES or bytes > MOST_PROP_BYTES:
 				return "%s has %d triangles in %d bytes." % [id, triangles, bytes]
 			var problem: String = _same_place(id, _box(dome.get_node(path), true), _box(dome.get_node(path), false))
@@ -222,7 +222,7 @@ func test_missing_models_keep_the_boxes() -> String:
 		return problem
 	# The robot's file is there, and is no model.
 	var parts: Dictionary = RobotArt._read(DomePropArt.HUMID)
-	return await _with_file_as(RobotArt.PATH % DomePropArt.HUMID, BoxMesh.new(), func() -> String:
+	return await _with_file_as(RobotArt.HUMID_PATH, BoxMesh.new(), func() -> String:
 		RobotArt._parts.erase(DomePropArt.HUMID)
 		var said: String = await _in_dome(DomePropArt.folder, _only_this_stays.bind(ROBOT))
 		RobotArt._parts[DomePropArt.HUMID] = parts
@@ -248,7 +248,7 @@ func _only_this_stays(dome: Node, path: String) -> String:
 
 func test_one_missing_model_costs_only_its_own_piece() -> String:
 	for path: String in PROPS:
-		var file: String = DomePropArt.folder + "prop_%s.glb" % PROPS[path]
+		var file: String = DomePropArt.folder + DomePropArt.file(PROPS[path])
 		if DomePropArt.mesh(PROPS[path]) == null:
 			return "%s can't be read." % file
 		var parts: Dictionary = DomePropArt._read_parts[file]
@@ -265,7 +265,7 @@ func test_a_model_without_its_part_keeps_the_boxes() -> String:
 	var folder: String = "res://partless/"
 	var other: Dictionary = {"lid": BoxMesh.new()}
 	for id: String in PROPS.values() + ["terrarium_bench", "calibration_bench", "chamber_cart", "tank_stand", "airlock"]:
-		DomePropArt._read_parts[folder + "prop_%s.glb" % id] = other
+		DomePropArt._read_parts[folder + DomePropArt.file(id)] = other
 	# A tank with a stand, and no glass.
 	DomePropArt._read_parts[folder + "prop_sentinel_crib.glb"] = {"body": BoxMesh.new(), "bed": BoxMesh.new(), "back": BoxMesh.new()}
 	# Lamps with a shade and no cable.

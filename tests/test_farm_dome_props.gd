@@ -109,7 +109,7 @@ func test_every_model_reads_and_keeps_to_its_budget() -> String:
 			if mesh == null:
 				return "prop_%s.glb can't be read." % id
 			var triangles: int = mesh.get_faces().size() / 3
-			var size: int = FileAccess.get_file_as_bytes(DomePropArt.folder + "prop_%s.glb" % id).size()
+			var size: int = FileAccess.get_file_as_bytes(DomePropArt.folder + DomePropArt.file(id)).size()
 			if triangles < 1500 or triangles > MOST_TRIANGLES or size > MOST_BYTES:
 				return "prop_%s has %d triangles in %d bytes." % [id, triangles, size]
 			if absf(mesh.get_aabb().position.y) > FLOOR_M:
@@ -281,7 +281,7 @@ func test_models_that_cannot_be_read_leave_the_old_pieces() -> String:
 	var files: Array[Resource] = []
 	for id: String in PROPS:
 		var file := BoxMesh.new()
-		file.take_over_path(folder + "prop_%s.glb" % id)
+		file.take_over_path(folder + DomePropArt.file(id))
 		files.append(file)
 		if not ResourceLoader.exists(file.resource_path):
 			return "The test's own prop_%s.glb is not found." % id
@@ -296,7 +296,7 @@ func test_one_missing_model_costs_only_its_own_piece() -> String:
 	if problem != "":
 		return problem
 	for id: String in PROPS:
-		var path: String = DomePropArt.folder + "prop_%s.glb" % id
+		var path: String = DomePropArt.folder + DomePropArt.file(id)
 		if DomePropArt.mesh(id) == null:
 			return "prop_%s.glb can't be read." % id
 		var parts: Dictionary = DomePropArt._read_parts[path]
