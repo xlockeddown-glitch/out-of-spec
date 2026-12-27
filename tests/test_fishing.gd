@@ -22,6 +22,8 @@ func _state() -> GameStateScript:
 
 func _done(gs: GameStateScript) -> void:
 	GameClock.elapsed_days = float(gs.get_meta(&"saved_clock"))
+	if gs.walkers_node != null:
+		gs.walkers_node.free()
 	gs.free()
 
 
@@ -342,6 +344,13 @@ func test_every_crawl_spot_works_inside_its_area_and_farm_spots_on_the_farm() ->
 				problems.append("The farm spots should not work inside %s." % area_id)
 	CoopWalkers.in_area.erase(ME)
 	gs.player_places[ME] = [ZonePresence.FARM, 0]
+	var before: Dictionary = CoopWalkers.out.duplicate(true)
+	var pools: Dictionary = FrostDressing.feature_footprints(gs.world_seed)
+	for label: String in pools:
+		if label.begins_with("FrozenPool"):
+			var center: Vector2 = pools[label].get_center()
+			CoopWalkers.out[ME] = [center.x, 0.0, center.y, 0.0, 0.0]
+			break
 	if not Fishing.at_spot(gs, ME, "frost_hole"):
 		problems.append("The frost hole should work on the farm.")
 	if Fishing.at_spot(gs, ME, "farm_tank"):
@@ -349,6 +358,7 @@ func test_every_crawl_spot_works_inside_its_area_and_farm_spots_on_the_farm() ->
 	_in_dome(gs, ME)
 	if not Fishing.at_spot(gs, ME, "farm_tank"):
 		problems.append("The tank should work in the dome.")
+	CoopWalkers.out = before
 	CoopWalkers.in_area = saved
 	_done(gs)
 	return "" if problems.is_empty() else "\n".join(problems)
@@ -526,7 +536,10 @@ func test_forgetting_a_guest_erases_their_fish_data() -> String:
 
 func _by_river(gs: GameStateScript, at: Vector2) -> void:
 	gs.player_places[ME] = [ZonePresence.FARM, 0]
-	gs.rover_transforms[gs.rover_for(ME)] = Transform3D(Basis.IDENTITY, Vector3(at.x, 0.0, at.y))
+	if gs.walkers_node == null:
+		gs.walkers_node = CoopWalkers.get_script().new()
+		gs.walkers_node.farm = gs
+	gs.walkers_node.stand(ME, Vector3(at.x, 0.0, at.y))
 
 
 func test_the_river_is_fished_from_its_bank_at_level_1() -> String:

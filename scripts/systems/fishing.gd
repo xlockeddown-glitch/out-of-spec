@@ -19,6 +19,7 @@ const WEST_RIVER: String = "west_river"
 const PUCKER_LAKE: String = "pucker_lake"
 ## The fish that always go back. Save checks use this fixed list, not the data's `release` flag.
 const RELEASED: Array[String] = ["pucker_dace", "rustwhisker_mudminnow", "grumble_tetra", "dribble_goby", "pickle_eel"]
+const GET_OUT: String = "Get out first to fish"
 const RIVER_REACH_M: float = 2.5
 ## How close to Rick a player sells to them: far enough to reach the bank by the pump house [PLACEHOLDER].
 const RICK_BUYS_M: float = 8.0
@@ -352,12 +353,16 @@ static func at_spot(gs: Node, player: String, spot_id: String) -> bool:
 	var place: String = ZonePresence.DOME if spot_id == "farm_tank" else ZonePresence.FARM
 	if gs.place_of(player) != place or gs._walkers().is_in_area(player):
 		return false
-	if spot_id not in [WEST_RIVER, PUCKER_LAKE]:
+	if place == ZonePresence.DOME:
 		return true
+	if not gs._walkers().is_out_on_farm(player) or gs._walkers().is_riding(player):
+		return false
 	var at: Variant = gs.standing_at(player)
 	if not at is Vector3:
 		return false
 	var bank := Vector2(at.x, at.z)
+	if spot_id == "frost_hole":
+		return not FrostDressing.pool_near(bank, RIVER_REACH_M, gs.world_seed).is_empty()
 	return by_pucker(bank) if spot_id == PUCKER_LAKE else by_river(bank)
 
 

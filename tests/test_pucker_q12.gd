@@ -476,6 +476,7 @@ func test_a_reeled_fish_counts_the_same_moment() -> String:
 		var gs: State = _farm()
 		gs.update_quests()
 		_do(gs, "meet")
+		_stand(gs, PuckerLook.DOCK_AT)
 		gs._fish_bites[ME] = {"ok": true, "spot": "pucker_lake", "species": _odd_fish(), "name": "", "difficulty": 0.5, "level": 1,
 			"t": Time.get_ticks_msec() - Fishing.MIN_REEL_MSEC - 1}
 		var got: Dictionary = gs.fish_reel(700, ME)

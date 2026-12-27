@@ -30,6 +30,8 @@ var _close: Button
 var _scroll: ScrollContainer
 var _focus_before: Control
 var _playing: bool = false
+var _watch_spot: bool = false
+var _pressed: bool = false
 var _skip_input: bool = false
 ## The log, the bag or the notebook opened from this panel: while it is up, a press is its own.
 var _over: Control
@@ -111,6 +113,8 @@ func _ready() -> void:
 		_fill_bag()
 		GameState.fish_market_changed.connect(_on_market_changed)
 	else:
+		GameState.farm_loaded.connect(_on_load)
+		_watch_spot = Fishing.at_spot(GameState, GameState.local_player_id, _spot)
 		_cast()
 
 
@@ -348,6 +352,10 @@ func _open_log() -> void:
 
 ## The log's lines are only text: up and down scroll them, and the focus stays on CLOSE.
 func _input(event: InputEvent) -> void:
+	if _playing and not is_instance_valid(_over) and not PlaytestNotes.is_typing() and not Pads.is_key_down(KEY_ALT):
+		if event.is_action_pressed(&"interact") or event.is_action_pressed(&"ui_accept"):
+			_pressed = true
+			get_viewport().set_input_as_handled()
 	if not _log_mode or PlaytestNotes.is_typing():
 		return
 	var way: int = 0
@@ -371,7 +379,7 @@ func _cast() -> void:
 	_water.text = Fishing.water_text(GameState, GameState.local_player_id, _spot)
 	_water.visible = _water.text != ""
 	var bite: Variant = await FarmCommands.request(&"fish_bite", [_spot])
-	if not is_inside_tree():
+	if not is_inside_tree() or is_queued_for_deletion():
 		return
 	if not bite is Dictionary or not bool((bite as Dictionary).get("ok", false)):
 		_info.text = str((bite as Dictionary).get("reason", "No bite.")) if bite is Dictionary else "No bite."
@@ -388,6 +396,9 @@ func _cast() -> void:
 
 
 func _process(delta: float) -> void:
+	if _watch_spot and not Fishing.at_spot(GameState, GameState.local_player_id, _spot):
+		close()
+		return
 	if _bag_mode and not _busy and GameClock.get_day_index() != _bag_day:
 		_refill()  # dawn: full prices and a new order
 	if _armed != null and not _busy and Fishing.quote(GameState, GameState.local_player_id, _armed_species) != _armed_deal:
@@ -395,7 +406,8 @@ func _process(delta: float) -> void:
 	if not _playing or _bar == null:
 		return
 	# The press that cast the line (or answered the last catch) must not stop the marker, nor Alt+Enter.
-	var pressed: bool = not is_instance_valid(_over) and not PlaytestNotes.is_typing() and not _skip_input and not Pads.is_key_down(KEY_ALT) and (Input.is_action_just_pressed(&"interact") or Input.is_action_just_pressed(&"ui_accept"))
+	var pressed: bool = _pressed and not _skip_input
+	_pressed = false
 	_skip_input = false
 	_step(delta, pressed)
 
@@ -418,7 +430,7 @@ func _reel() -> void:
 	var outcome: Dictionary = _bar.result()
 	var pm: int = roundi(float(outcome["quality"]) * 1000.0) if bool(outcome["caught"]) else 0
 	var got: Variant = await FarmCommands.request(&"fish_reel", [pm])
-	if not is_inside_tree():
+	if not is_inside_tree() or is_queued_for_deletion():
 		return
 	if got is Dictionary and bool((got as Dictionary).get("ok", false)):
 		var catch: Dictionary = got
@@ -488,7 +500,18 @@ func _draw_track() -> void:
 	_track.draw_rect(Rect2(_bar.marker * size_px.x - 3.0, 0.0, 6.0, size_px.y), ScopeTheme.INK)
 
 
+func _on_load() -> void:
+	_watch_spot = false
+	close()
+
+
 func close() -> void:
+	if is_queued_for_deletion():
+		return
+	if is_instance_valid(_over):
+		_over.close()
+	if _watch_spot:
+		FarmCommands.request(&"fish_cancel")
 	_playing = false
 	if is_instance_valid(_focus_before) and _focus_before.is_inside_tree() and _focus_before.is_visible_in_tree():
 		_focus_before.grab_focus()

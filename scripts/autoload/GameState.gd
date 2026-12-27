@@ -1526,6 +1526,12 @@ func fish_bite(spot_id: String, player_id: String = "") -> Dictionary:
 	return Fishing.public_bite(bite)
 
 
+## A closed screen can still be waiting for the host to answer the cast.
+func fish_cancel(player_id: String = "") -> String:
+	_fish_bites.erase(_player(player_id))
+	return ""
+
+
 ## Host: ends the bite from fish_bite. `quality_pm` (0 to 1000) is the minigame
 ## result in thousandths, 0 when the fish got away. Returns the catch (with the player's
 ## log entry and the bag of that species, for a guest to keep) or { ok: false }.
@@ -1535,7 +1541,7 @@ func fish_reel(quality_pm: int, player_id: String = "") -> Dictionary:
 	_fish_bites.erase(player)
 	if not bite.is_empty() and Time.get_ticks_msec() - int(bite.get("t", 0)) < Fishing.MIN_REEL_MSEC:
 		return { "ok": false, "reason": "It got away." }
-	if bite.get("spot", "") in Fishing.LOCAL_POOLS and not Fishing.at_spot(self, player, bite.spot):
+	if not bite.is_empty() and not Fishing.at_spot(self, player, bite.spot):
 		return { "ok": false, "reason": "It got away." }
 	var got: Dictionary = Fishing.reel(self, player, bite, quality_pm)
 	DownstreamCase.landed(self, player, got)
@@ -10139,6 +10145,7 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 ## Host: puts a player at [place, depth], and starts or ends their cold with it.
 func _set_place(player_id: String, place: String, depth: int) -> void:
 	if place != place_of(player_id):
+		_fish_bites.erase(player_id)
 		_end_visit(player_id)
 		_air_stay.erase(player_id)
 		if _walkers().has_method(&"forget_room"):

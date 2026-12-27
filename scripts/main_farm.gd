@@ -996,6 +996,9 @@ func verb_target() -> Dictionary:
 	if not sale.is_empty() and not CoopWalkers.on_foot():
 		return sale
 	if CoopWalkers.is_riding(GameState.local_player_id):
+		var water: Dictionary = _frost_pool_in_reach()
+		if not water.is_empty():
+			return {"at": water.at, "verb": Fishing.GET_OUT, "action": &"get_out_in"}
 		var ride_node: RoverController = rover_node_for_id(CoopWalkers.riding_rover(GameState.local_player_id))
 		if ride_node != null and not GameState.rover_is_away(ride_node.rover_id):
 			return {"at": ride_node.global_position, "verb": VERB_HOP_OFF, "action": &"get_out_in"}
@@ -2195,6 +2198,8 @@ func _frost_pool_target() -> Dictionary:
 	var frost_pool: Dictionary = _frost_pool_in_reach()
 	if frost_pool.is_empty():
 		return {}
+	if not CoopWalkers.is_out_on_farm(GameState.local_player_id):
+		return {"at": frost_pool.at, "verb": Fishing.GET_OUT, "action": &"get_out_in"}
 	return {"at": frost_pool["at"], "verb": frost_pool["verb"], "action": &"interact", "away_m": frost_pool["away_m"]}
 
 
@@ -3361,6 +3366,8 @@ func _frost_pool_in_reach() -> Dictionary:
 
 func _fish_frost_pool() -> void:
 	var spot_id: String = str(_frost_pool_in_reach().get("spot", "frost_hole"))
+	if not Fishing.at_spot(GameState, GameState.local_player_id, spot_id):
+		return
 	var why: String = Fishing.gate_reason(spot_id, GameState.skill_level("fishing"))
 	if why != "":
 		_hud.push_log(why)
