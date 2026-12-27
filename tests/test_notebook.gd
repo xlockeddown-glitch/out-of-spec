@@ -600,6 +600,7 @@ func _find_all(farm: Node, player: String) -> void:
 	farm.lamp_strings = {"total": 40, "players": {player: {"day": 14, "mask": 1, "count": 40, "neat": 40}}}
 	farm.chimes = {"total": 40, "players": {player: {"day": 14, "mask": 1, "count": 40, "sets": 13}}}
 	farm.crockery = {"shelf": Crockery.WARE.keys(), "counts": {player: 12}, "day": 1, "done": {}}
+	farm.snow_play[player] = {"day": 1, "found": SnowPlay.FINDS, "angels": [], "friends": [], "built": 0}
 	farm.old_shapes = {"day": 1, "done": {}, "found": OldShapes.NOTES.keys()}
 	farm.slab_climbs[player] = {"total": 1200, "smooth": 123}
 	farm.stray_cases = {"total": 40, "players": {player: {"day": 20, "mask": 3, "opened": 40, "clean": 12}}}

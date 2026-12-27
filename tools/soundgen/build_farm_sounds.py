@@ -156,8 +156,23 @@ def drips():
     return out
 
 
+def angel():
+    t = clock(0.54)
+    return band(0.54, 420, 3100) * (bump(t, 0, 0.32, 0.4) + bump(t, 0.21, 0.33, 0.48))
+
+
+def snowball():
+    t = clock(0.24)
+    return 0.52 * clunk(t, 0.008) + band(0.24, 210, 1300) * bump(t, 0, 0.22)
+
+
+def snow_friend():
+    t = clock(0.5)
+    return pluck(t, 0, 550, 10) + 0.7 * pluck(t, 0.11, 825, 11)
+
+
 LOOPS = [motor, river, drips]
-SOUNDS = [motor, drill, till, dig, no, phone, spool, stamp, river, drips]
+SOUNDS = [motor, drill, till, dig, no, phone, spool, stamp, river, drips, angel, snowball, snow_friend]
 
 
 def write(sounds, loops, prefix, seed, peak: float = PEAK, folder: Path = OUT):

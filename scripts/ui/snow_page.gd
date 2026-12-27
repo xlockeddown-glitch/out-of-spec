@@ -46,7 +46,11 @@ func _ready() -> void:
 			var word: String = options[j]
 			var key := _key(word, Vector2(54 + j * width, y + 42), width - 8, _choose.bind(i, word))
 			key.add_theme_font_size_override(&"font_size", 24 if i == 1 else 28)
-			key.add_theme_constant_override(&"outline_size", 0)
+			for state: StringName in [&"normal", &"pressed", &"hover", &"hover_pressed"]:
+				var face := key.get_theme_stylebox(state) as StyleBoxFlat
+				face.content_margin_top = 31
+				face.content_margin_left = 2
+				face.content_margin_right = 2
 			key.size.y = 96
 			key.toggle_mode = true
 			key.button_group = group
@@ -70,12 +74,12 @@ func _ready() -> void:
 	view.add_child(camera)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-40, -30, 0)
-	sun.light_energy = 1.3
+	sun.light_energy = 0.88
 	view.add_child(sun)
 	camera.environment = Environment.new()
 	camera.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	camera.environment.ambient_light_color = NotebookPaper.PAPER
-	camera.environment.ambient_light_energy = 0.72
+	camera.environment.ambient_light_energy = 0.56
 	_choose(0, picks[0])
 	_hint.position = Vector2(641, 502)
 	_hint.size = Vector2(452, 88)
@@ -102,6 +106,11 @@ func _label(words: String, at: Vector2, points: int) -> void:
 func _key(words: String, at: Vector2, wide: float, press: Callable) -> Button:
 	var key := NotebookUI._paper_button(words, NotebookSticker.COLOURS[2], false)
 	key.add_theme_font_size_override(&"font_size", 28)
+	var ring := ScopeTheme.focus_box(12)
+	ring.shadow_size = 0
+	ring.draw_center = false
+	ring.border_color = NotebookSticker.INK
+	key.add_theme_stylebox_override(&"focus", ring)
 	key.position = at
 	key.size = Vector2(wide, 72)
 	key.pressed.connect(press)
@@ -172,9 +181,12 @@ func _ask() -> void:
 	_drop.grab_focus()
 	_hint.text = "Stack each ball in the middle."
 
+func _land() -> void:
+	SnowPlayView.sound(self, preload("res://assets/sounds/farm_snowball.wav"))
+
 func _press() -> void:
-	if game and not GameClock.paused:
-		game.step(0, true)
+	if game and not GameClock.paused and game.step(0, true):
+		_land()
 
 func _stack() -> void:
 	if not game:
@@ -193,7 +205,8 @@ func _process(delta: float) -> void:
 	if _closed or PlaytestNotes.is_typing() or GameClock.paused:
 		return
 	if game:
-		game.step(delta, false)
+		if game.step(delta, false):
+			_land()
 		paper.queue_redraw()
 		if game.elapsed >= 6:
 			_finish(game.hits)
@@ -227,6 +240,7 @@ func _answer(reply: Dictionary) -> void:
 	_lost.clear()
 	_ticket = 0
 	if reply.ok:
+		SnowPlayView.sound(get_parent(), preload("res://assets/sounds/farm_snow_friend.wav"))
 		close()
 		return
 	_hint.text = reply.reason

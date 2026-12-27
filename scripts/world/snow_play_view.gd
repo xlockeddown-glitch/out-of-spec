@@ -103,10 +103,10 @@ func _point(p: Vector2) -> Vector4:
 			continue
 		var q: Vector2 = (p - a.at).rotated(a.yaw)
 		q.x = absf(q.x)
-		var wing := ((q - Vector2(0.19, 0.11)) / Vector2(0.71, 0.51)).length()
-		var boots := maxf(absf(q.x - 0.26) / 0.29, absf(q.y + 0.51) / 0.27)
-		var body := (q / Vector2(0.25, 0.53)).length()
-		var head := q.distance_to(Vector2(0, 0.62)) / 0.26
+		var wing := maxf(q.distance_to(Vector2(0.18, 0.12)) / 0.72, absf(q.y - 0.12) / (0.075 + 0.56 * q.x))
+		var boots := maxf(absf(q.x + q.y * 0.49) / 0.16, absf(q.y + 0.48) / 0.29)
+		var body := (q / Vector2(0.22, 0.46)).length()
+		var head := q.distance_to(Vector2(0, 0.65)) / 0.235
 		sink = 1 - smoothstep(0.69, 1.04, minf(minf(wing, boots), minf(body, head)))
 	var v := ForageView._ground(p)
 	return Vector4(v.x, v.y + lerpf(height, 0.025, sink), v.z, maxf(sink, 0.45 * smoothstep(3.33, 3.8, edge)))
@@ -193,6 +193,7 @@ func use(target_row: Dictionary) -> void:
 		line.emit(answer.reason)
 	elif slot < 0:
 		_ticket = answer.ticket
+		sound(get_parent(), preload("res://assets/sounds/farm_angel.wav"))
 		_elapsed = 0
 
 func _input(event: InputEvent) -> void:
@@ -226,6 +227,14 @@ func _process(delta: float) -> void:
 func _late(action: StringName, args: Array, reply: Variant) -> void:
 	if action == &"snow_start" and args[0] == -1 and reply is Dictionary and reply.ok:
 		FarmCommands.request(&"snow_cancel", [reply.ticket])
+
+static func sound(parent: Node, stream: AudioStream) -> void:
+	var audio := AudioStreamPlayer.new()
+	audio.stream = stream
+	audio.volume_db = -15
+	parent.add_child(audio)
+	audio.finished.connect(audio.queue_free)
+	audio.play()
 
 static func friend_mesh(style: String, lean: bool = false, bird: bool = false) -> ArrayMesh:
 	var k := RoundKit.new()
