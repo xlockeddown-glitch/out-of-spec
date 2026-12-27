@@ -847,7 +847,7 @@ func test_the_panel_shows_the_rivers_water_and_the_log_its_hints() -> String:
 	var page: FishingUI = FishingUI.open_log(tree.root)
 	await tree.process_frame
 	var hinted: int = 0
-	for label: Label in page._scroll.get_child(0).get_children():
+	for label: Label in page._scroll.get_child(0).find_children("*", "Label", true, false):
 		hinted += 1 if label.text.begins_with("???   something in the West River bites only") else 0
 	if hinted < 2:
 		problems.append("The log shows %d hints." % hinted)

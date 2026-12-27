@@ -330,14 +330,14 @@ func test_register_art_and_all_eight_tabs_fit_at_each_text_size() -> String:
 				var line: Control = book._rows[i]
 				var badge := line.get_child(0) as NotebookSticker
 				var art := line.find_children("*", "TextureRect", false, false)
-				if badge == null or badge._found != (i == 0) or art.size() != int(i == 0):
+				if badge == null or badge._found != (i == 0) or art.size() != 1:
 					problems.append("Wrong sticker or picture for %s." % IDS[i])
 				elif i == 0:
 					var picture := art[0] as TextureRect
 					if picture.texture != PuckerFish.picture(IDS[0]) or picture.get_rect() != badge.get_rect() or picture.stretch_mode != TextureRect.STRETCH_KEEP_ASPECT_CENTERED:
 						problems.append("The Dace should fit the sticker.")
-				elif not badge.visible:
-					problems.append("An unseen fish needs a question mark.")
+				elif badge.visible or (art[0] as TextureRect).texture != FishPictures.OUTLINE:
+					problems.append("An unseen fish needs just the outline.")
 			# The hints first, then the ten cards.
 			for full: bool in [false, true]:
 				if full:
@@ -453,8 +453,8 @@ func test_the_lake_panel_shows_each_catch_and_fits_at_each_text_size() -> String
 		root.content_scale_factor = prior
 		var river: FishingUI = FishingUI.open_fishing(root, "west_river")
 		river._show_catch(_caught("tilapia", 0.004))
-		if river._picture != null or not river.find_children("*", "TextureRect", true, false).is_empty() or river._info.get_parent() != river._track.get_parent():
-			problems.append("The river's panel changed.")
+		if not river._picture.visible or river._picture.texture != FishPictures.picture("tilapia") or river._picture.get_parent() != river._info.get_parent():
+			problems.append("The river needs the tilapia beside its name.")
 		river.free()
 		return "\n".join(problems))
 
