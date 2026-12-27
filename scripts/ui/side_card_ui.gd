@@ -160,6 +160,8 @@ func _ready() -> void:
 		for direction: int in [-1, 1]:
 			if Pads.leaning(axis, direction, DialUI.STICK_REST):
 				_pushed[axis] = direction
+	# Only a notice needs the clock. A found shopping list has no quest to look up again.
+	set_process(false)
 	layer = 90
 	_before = get_viewport().gui_get_focus_owner()
 	_blocked = RoverController.input_blocked
@@ -208,7 +210,6 @@ func _ready() -> void:
 	# A friend's edit keeps the draft. Loading a book always starts a fresh entry.
 	GameState.farm_loaded.connect(_loaded)
 	_fit()
-	set_process(false)
 	_refresh()
 
 ## Room kept clear between the card and the phone's edge.

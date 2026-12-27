@@ -435,6 +435,30 @@ func test_cards_stay_beside_the_phone() -> String:
 			return "At %s: %s" % [size, said]
 	return ""
 
+# Reading a found list for half a second crashed the game: the card looked up a quest it never had.
+func test_found_list_can_be_read_for_a_while() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var lists: Array = GameState.shopping_lists.duplicate()
+	GameState.shopping_lists.assign(["bread"])
+	var holder := Node.new()
+	tree.root.add_child(holder)
+	SideCardUI.open_list(holder)
+	var page: SideCardUI = null
+	if holder.get_child_count() > 0:
+		page = holder.get_child(0) as SideCardUI
+	var problem: String = "No list opened." if page == null else ""
+	if page != null:
+		var until: int = Time.get_ticks_msec() + 700
+		while Time.get_ticks_msec() < until:
+			await tree.process_frame
+		if not is_instance_valid(page) or page.is_queued_for_deletion():
+			problem = "The list closed by itself."
+		elif page.is_processing() or page._look > 0.0:
+			problem = "The list keeps looking for a quest it does not have."
+	holder.free()
+	GameState.shopping_lists.assign(lists)
+	return problem
+
 # Slice 765 review: a finished house always comes back, and the first move-in follows the gates.
 func test_house_returns_on_reload() -> String:
 	return await Hill.Ground.new()._on_the_farm(_returns, _offer.bind(GameState))
