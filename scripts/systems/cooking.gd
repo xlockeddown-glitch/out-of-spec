@@ -381,7 +381,7 @@ static func mastered(farm: Node, pid: String, id: String) -> bool:
 
 
 static func _at_stove(farm: Node, pid: String) -> bool:
-	return not FarmCommands.guest and pid != "" and pid != GameState.MANAGER_ID and not farm.robots.has(pid) \
+	return not FarmCommands.guest and pid != "" and pid in farm.players_present() and pid != GameState.MANAGER_ID and not farm.robots.has(pid) \
 		and farm.place_of(pid) == ZonePresence.DOME and not farm._in_transit.has(pid)
 
 

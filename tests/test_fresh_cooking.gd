@@ -68,6 +68,10 @@ func _play(kind: String, mode: int, delay: int) -> float:
 	if mode == MinigameSettings.Mode.OFF:
 		return CookingBar.OFF_SCORE / 10.0
 	var bar := CookingBar.new(kind, mode)
+	# Cycle through every placement without relying on the session shuffle.
+	bar.spots.sort()
+	for turn: int in delay % 3:
+		bar.spots.push_back(bar.spots.pop_front())
 	var held: bool = false
 	for frame: int in 481:
 		var tap: int = -1
@@ -98,6 +102,10 @@ func test_simulated_chef() -> String:
 		for kind: String in means:
 			if means[kind] < 60 or absf(means[kind] - means.stir) > 10:
 				return "Cooking quality drift %s." % means
+	var idle := CookingBar.new("simmer")
+	idle.step(5.1, false)
+	if not idle.boiled or idle.result() >= 700:
+		return "Boiled over and still paid."
 	var miss := CookingBar.new("special")
 	miss.step(6, false)
 	return "" if miss.finished and miss.result() < 700 else "Cannot miss the order."
@@ -170,10 +178,16 @@ func test_reservations_and_forgeries() -> String:
 		for args: Array in [[DISH, "0"], ["missing", 0], ["berry_broth", 0], ["turnip_soup", 0], [DISH, 8], [3, 0]]:
 			if FarmCommands.execute(ME, &"cook_start", args).ok:
 				return "Invalid start."
+		if FarmCommands.execute("", &"cook_start", [DISH, 0]).ok or farm.cook_finish(1, 750, ME).ok:
+			return "Unknown cook or missing start."
 		var old: Dictionary = _start()
 		if not old.ok or not _start().ok or farm.cook_finish(old.ticket, 900, ME).ok or farm.cook_dish(DISH, ME).ok:
 			return "Replaced ticket or plain bypass."
-		if _finish(farm, 850, 0).ok or not _start().ok or _finish(farm, 850, 20000).ok:
+		farm.player_places.erase(ME)
+		if _finish(farm, 850).ok:
+			return "Finished outside the kitchen."
+		farm.player_places[ME] = [ZonePresence.DOME, 0]
+		if not _start().ok or _finish(farm, 850, 0).ok or not _start().ok or _finish(farm, 850, 20000).ok:
 			return "Clock bypass."
 		for score: Variant in ["850", -1, 1001, true]:
 			var start: Dictionary = _start()
@@ -337,7 +351,15 @@ func _check_screen(root: Window, page: CookingUI, phone: FieldPhoneHUD) -> Strin
 	key.pressed.emit()
 	if not page._fancy or page._bar != null or Cooking.cooked_count(GameState, who, DISH) != 12:
 		return "Off did not serve the special."
-	page._process(3)
+	_tap(page, "key", true)
+	_tap(page, "key", false)
+	if not page._busy:
+		return "Skipped the lid too soon."
+	page._process(1.1)
+	_tap(page, "key", true)
+	_tap(page, "key", false)
+	if page._busy:
+		return "Could not skip the lid."
 	for frame: int in 3:
 		await root.get_tree().process_frame
 	if page._scroll.scroll_vertical != scroll or root.gui_get_focus_owner().get_meta(PadPlace.KEY, "") != "cook " + DISH:
@@ -379,3 +401,57 @@ func _tap(page: CookingUI, device: String, pressed: bool) -> void:
 		event = key
 	event.set("pressed", pressed)
 	page._input(event)
+
+
+func test_two_cooks_same_order_and_save() -> String:
+	var net: RefCounted = preload("res://tests/test_pucker_coop.gd").new()
+	return net._play(func(farm: Farm, guest: Node) -> String:
+		var friend: String = guest.commands.state.local_player_id
+		while not CookingBar.special(farm.world_seed, GameClock.get_day_index(), DISH):
+			GameClock.elapsed_days += 1
+		Pantry.new()._crops(farm, "biscuit_reed", 8)
+		var args: Array = [DISH, MinigameSettings.Mode.OFF]
+		if net._send(guest, &"cook_start", args).ok:
+			return "Cooked outside the dome."
+		for who: String in [ME, friend]:
+			farm.player_places[who] = [ZonePresence.DOME, 0]
+		var host: Dictionary = net._host_end.commands.execute(ME, &"cook_start", args)
+		var start: Dictionary = net._send(guest, &"cook_start", args)
+		if not start.ok or not host.ok or start.style != "special" or start.style != host.style:
+			return "Different orders."
+		if net._send(guest, &"cook_finish", [host.ticket, 750]).ok:
+			return "Guest used the host's ticket."
+		if not net._send(guest, &"cook_finish", [start.ticket, 750]).ok or not farm.cook_finish(host.ticket, 750, ME).ok:
+			return "One cook took another's order."
+		if farm.dishes_held[ME][DISH] != 2 or farm.dishes_held[friend][DISH] != 2:
+			return "Missing second plate."
+		if not farm.cook_start(DISH, 0, ME).ok or farm.farm_from_dict(farm.farm_to_dict()) != "" or not farm._cooking.is_empty():
+			return "Load kept a turn."
+		farm.player_places[ME] = [ZonePresence.DOME, 0]
+		host = farm.cook_start(DISH, 3, ME)
+		if not host.ok or not farm.cook_finish(host.ticket, 750, ME).ok or farm.dishes_held[ME][DISH] != 3:
+			return "Reload paid twice."
+		return "")
+
+
+func test_local_chef_and_still_picture() -> String:
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	var before: bool = GameSettings.reduced_effects()
+	var station := CookingStation.new()
+	root.add_child(station)
+	var why: String = ""
+	for still: bool in [false, true]:
+		GameSettings.set_reduced_effects(still)
+		station.pose("flip")
+		station._process(0.1)
+		var arm: Transform3D = station._chef._arms[1].transform
+		var steam: Vector3 = station._steam.position
+		station._process(0.35)
+		if not station._stage.visible or still != arm.is_equal_approx(station._chef._arms[1].transform) or still != steam.is_equal_approx(station._steam.position):
+			why = "Wrong cooking motion."
+		station.pose("")
+		if station._stage.visible or station.is_processing():
+			why = "Stove still on."
+	station.free()
+	GameSettings.set_reduced_effects(before)
+	return why

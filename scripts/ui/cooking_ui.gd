@@ -4,6 +4,8 @@ extends Control
 ## or hand to a friend), EXPERIMENT (try ingredients together), RECIPE BOOK (what you know, what is locked, hints).
 ## Every command goes through FarmCommands, so a guest asks the host. Every text is a [PLACEHOLDER].
 
+signal stove(task: String)
+
 const TAB_COOK: int = 0
 const TAB_EXPERIMENT: int = 1
 const TAB_BOOK: int = 2
@@ -47,6 +49,9 @@ var _held: bool = false
 var _choice: int = 0
 var _lesson: String
 var _prompt: String
+var _pose: String
+var _quick: float = 0
+var _bowl: Control
 var _words: String
 var _finish_time: float = -1
 var _failed: bool
@@ -84,7 +89,14 @@ func _ready() -> void:
 	_note = ScopeTheme.label("", ScopeTheme.AMBER, 18)
 	_note.max_lines_visible = 2
 	_note.custom_minimum_size.y = 48
-	_shell.body.add_child(_note)
+	var foot := HBoxContainer.new()
+	_shell.body.add_child(foot)
+	_note.size_flags_horizontal = SIZE_EXPAND_FILL
+	foot.add_child(_note)
+	_bowl = Control.new()
+	_bowl.custom_minimum_size.x = 68
+	_bowl.draw.connect(_draw_bowl)
+	foot.add_child(_bowl)
 	_close_button = _shell.close
 	_close_button.pressed.connect(hide)
 	GameState.cooking_changed.connect(_refresh)
@@ -384,6 +396,8 @@ func _request(action: StringName, args: Array) -> void:
 	var serial: int = _serial
 	if not _game.visible:
 		_giving = ""
+		_quick = 0
+		_bowl.queue_redraw()
 		_place = PadPlace.note(_body)
 		_scroll_at = _scroll.scroll_vertical
 		_body.hide()
@@ -425,6 +439,9 @@ func _request(action: StringName, args: Array) -> void:
 		_result(answer)
 		if action == &"cook_dish" and not _fancy:
 			_return_to_list(_words)
+			_quick = 0.85
+			_bowl.queue_redraw()
+			stove.emit("stir")
 
 
 func _result(answer: Dictionary) -> void:
@@ -432,6 +449,7 @@ func _result(answer: Dictionary) -> void:
 	if randi_range(1, 12) == 1 and tab == TAB_COOK:
 		_words += " " + MiningBar.surprise(_bag, CookingBar.SURPRISES)
 	_finish_time = 0
+	stove.emit("serve")
 	_failed = answer.get("result") == "failed"
 	_fancy = tab == TAB_EXPERIMENT or answer.get("celebrate", false) or Cooking._uses_rare(Cooking.recipe(_recipe).get("ingredients", {}))
 	_hint.text = _words
@@ -463,6 +481,10 @@ func _restore_scroll(at: int, serial: int) -> void:
 
 func _abort() -> void:
 	_serial += 1
+	_pose = ""
+	_quick = 0
+	_bowl.queue_redraw()
+	stove.emit("")
 	_bar = null
 	_held = false
 	_choice = 0
@@ -511,7 +533,9 @@ func _input(event: InputEvent) -> void:
 	if not _game.visible or Pads.is_key_down(KEY_ALT):
 		return
 	if event is InputEventMouseButton:
-		if event.button_index != MOUSE_BUTTON_LEFT or (event.pressed and not _track.get_global_rect().has_point(event.position)):
+		if event.button_index != MOUSE_BUTTON_LEFT or (not event.pressed and not _held):
+			return
+		if event.pressed and not _track.get_global_rect().has_point(event.position):
 			return
 		if event.pressed:
 			_track.grab_focus()
@@ -527,6 +551,7 @@ func _input(event: InputEvent) -> void:
 		if event.is_pressed() and not _held:
 			if _bar != null:
 				_bar.step(0, true, _choice)
+				_track.queue_redraw()
 			elif _finish_time >= 1:
 				_return_to_list(_words)
 				return
@@ -536,6 +561,11 @@ func _input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if not visible:
 		return
+	if _quick > 0:
+		_quick -= delta
+		_bowl.queue_redraw()
+		if _quick <= 0:
+			stove.emit("")
 	if _in_dome and GameState.place_of(GameState.local_player_id) != ZonePresence.DOME:
 		hide()
 	elif _bar != null:
@@ -557,6 +587,9 @@ func _process(delta: float) -> void:
 
 func _cue() -> void:
 	var task: String = _bar.task()
+	if task != _pose:
+		_pose = task
+		stove.emit(task)
 	var words: String = {"stir": "Hold to go right. Let go to go left.", "flip": "Tap in the gold band.",
 		"plate": "Plate it! Tap to stop each topping.", "simmer": "Tap to lift the lid. Stay in the band.",
 		"season": "Pick a shaker."}[task]
@@ -657,12 +690,23 @@ func _build_book() -> void:
 				card.add_child(DomeShell.row(_text("???  (level %d)  %s" % [int(r["min_level"]), str(r["hint"])], ScopeTheme.INK_MUTED), [DomeShell.chip("NOT FOUND", DomeShell.OFF)]))
 
 
+func _draw_bowl() -> void:
+	if _quick <= 0:
+		return
+	var x: float = 34 if GameSettings.reduced_effects() else 34 + 15 * sin(12 * _quick)
+	_bowl.draw_line(Vector2(x, 28), Vector2(x + 8, 4), ScopeTheme.ENAMEL, 5)
+	_bowl.draw_rect(Rect2(10, 23, 48, 16), ScopeTheme.TERRA)
+	_bowl.draw_rect(Rect2(7, 21, 54, 5), ScopeTheme.GOLD)
+
+
 func _draw_game() -> void:
 	var w: float = _track.size.x
 	_track.draw_rect(Rect2(Vector2.ZERO, _track.size), ScopeTheme.GLASS_DEEP)
 	if _track.has_focus():
 		_track.draw_rect(Rect2(Vector2.ZERO, _track.size).grow(3), ScopeTheme.TEAL, false, 2)
 	if _bar == null:
+		if _finish_time >= 0:
+			_draw_finish(_track.size / 2)
 		return
 	var task: String = _bar.task()
 	var span: float = w - 48
@@ -722,3 +766,34 @@ func _draw_shakers(w: float) -> void:
 					star.append(at + Vector2.UP.rotated(PI * tip / 5) * (11 if tip % 2 == 0 else 5))
 				_track.draw_colored_polygon(star, ink)
 		_track.draw_string(ScopeTheme.body_font(), Vector2(i * w / 3, 45), CookingBar.SHAKERS[i], HORIZONTAL_ALIGNMENT_CENTER, w / 3, 17, ink)
+
+
+## A little moon curls off the lid. Reduced effects holds the final pose from the first frame.
+func _draw_finish(at: Vector2) -> void:
+	var t: float = 1.2 if GameSettings.reduced_effects() else _finish_time
+	var lift: float = smoothstep(0, 0.48, t)
+	var pop: float = smoothstep(0.25, 0.8, t)
+	var pot: Vector2 = at + Vector2(0, 24)
+	for i: int in 3:
+		var curl := Vector2(26 * lift + i * 9, -19 - i * 8 - 13 * lift)
+		_track.draw_circle(pot + curl, (6 + i * 2) * lift, ScopeTheme.TEAL if _failed else ScopeTheme.ENAMEL)
+	if _fancy and not _failed:
+		var moon: Vector2 = pot + Vector2(50, -54) * lift
+		_track.draw_circle(moon, 16 * lift, ScopeTheme.INK)
+		_track.draw_circle(moon + Vector2(7, -4) * lift, 13 * lift, ScopeTheme.GLASS_DEEP)
+		_track.draw_circle(moon + Vector2(-9, -1) * lift, 2 * lift, ScopeTheme.GLASS_DEEP)
+	_track.draw_rect(Rect2(pot - Vector2(42, 6), Vector2(84, 7)), ScopeTheme.ENAMEL_LIP)
+	_track.draw_rect(Rect2(pot - Vector2(32, 11), Vector2(64, 31)), ScopeTheme.TERRA)
+	_track.draw_rect(Rect2(pot - Vector2(36, 13), Vector2(72, 6)), ScopeTheme.AMBER)
+	var lid: Vector2 = pot + Vector2(-63 * lift, -17 - 31 * lift)
+	_track.draw_rect(Rect2(lid - Vector2(30, 4), Vector2(60, 8)), ScopeTheme.ENAMEL)
+	_track.draw_circle(lid + Vector2.UP * 8, 6, ScopeTheme.GOLD)
+	if _failed or pop <= 0:
+		return
+	var dish: Vector2 = pot + Vector2.UP * (12 + 27 * pop + 9 * sin(PI * pop))
+	_track.draw_circle(dish, 18 * pop, ScopeTheme.GOLD)
+	for side: int in [-1, 1]:
+		_track.draw_line(dish + Vector2(14 * side, 5), dish + Vector2(26 * side, -6), ScopeTheme.ENAMEL, 4)
+		_track.draw_circle(dish + Vector2(7 * side, -3), 2.5, ScopeTheme.GLASS_DEEP)
+	_track.draw_arc(dish, 7, 0.25, PI - 0.25, 12, ScopeTheme.GLASS_DEEP, 2)
+	_track.draw_rect(Rect2(dish + Vector2(-25, 12), Vector2(50, 6)), ScopeTheme.TEAL)
