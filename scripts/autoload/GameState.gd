@@ -1640,7 +1640,10 @@ func fish_cancel(player_id: String = "") -> String:
 	var who: String = _player(player_id)
 	_fish_bites.erase(who)
 	if _angling.has(who):
-		_angling[who].streak = 0
+		var memory: Dictionary = _angling[who]
+		# After a slip nothing is on the line, so a guest who gave up on a late reply loses no streak.
+		if not (memory.has("quick") and memory.quick == memory.get("spot") and Fishing.at_spot(self, who, memory.spot)):
+			memory.streak = 0
 	_walkers().fishing_pose(who, "")
 	return ""
 

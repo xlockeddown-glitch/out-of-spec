@@ -204,6 +204,139 @@ func test_slip_keeps_the_streak_and_pays_only_once() -> String:
 		return "")
 
 
+## The real screen over a real link. The first cast slips and its reply comes after the guest gave up.
+func test_a_timed_out_cast_keeps_what_the_slip_kept() -> String:
+	return await Pages.new()._with_state(func() -> String:
+		var remote: Callable = FarmCommands.remote
+		var link := Link.new()
+		var why: String = link._play(func(farm: Node, guest: Node) -> String:
+			return _time_out(link, farm, guest))
+		FarmCommands.guest = false
+		FarmCommands.remote = remote
+		return why)
+
+
+func _time_out(link: RefCounted, farm: Node, guest: Node) -> String:
+	var who: String = guest.commands.state.local_player_id
+	var spot: String = Fishing.PUCKER_LAKE
+	farm.fishing_poles[who] = {"kind": "spare"}
+	link._walk(who, PuckerLook.DOCK_AT)
+	for id: String in Fishing.eligible(spot, 1, Fishing.water(farm, who, spot)):
+		Fishing.record_catch(farm, who, Helper.new()._catch(id, 2, 9))
+	var cast: int = 6
+	while Fishing.slip_line(farm.world_seed, who, GameClock.get_day_index(), cast, 0, MinigameSettings.mode(), "common", true, false) == "":
+		cast += 1
+	farm.action_counts[who] = {"fish_cast": {"count": cast - 1, "xp": 0}}
+	farm._angling[who] = {"spot": spot, "streak": 4}
+	var xp: int = farm.skill_xp("fishing", who)
+	FarmCommands.remote = guest._ask
+	FarmCommands.guest = true
+	var ui := FishingUI.new()
+	ui._spot = spot
+	var why: String = _late_casts(link, farm, guest, ui, who, cast, xp)
+	ui.free()
+	return why
+
+
+func _late_casts(link: RefCounted, farm: Node, guest: Node, ui: FishingUI, who: String, cast: int, xp: int) -> String:
+	# Opening the screen is the first cast.
+	var open: Callable = func() -> void:
+		(Engine.get_main_loop() as SceneTree).root.add_child(ui)
+		ui.set_process(false)
+	if not _give_up(link, farm, guest, ui, open, who, cast):
+		return "The slipped cast did not time out: %s" % ui._info.text
+	if farm._angling[who].streak != 4 or farm.skill_xp("fishing", who) != xp + 1 or farm._fish_bites.has(who):
+		return "A late slip should keep the streak and pay 1 XP once: %s" % [farm._angling[who]]
+	# The next cast works, is a new one, and still shows the streak.
+	farm._fish_last_bite[who] -= Fishing.QUICK_MSEC + 10
+	FarmCommands.guest = true
+	ui._cast()
+	link._both(func() -> bool: return ui._playing)
+	if not ui._playing or not ui._hot or farm.action_count("fish_cast", who) != cast + 1 or farm.skill_xp("fishing", who) != xp + 1:
+		return "Stuck after a late slip: %s" % ui._info.text
+	# A late reply about a hooked fish: it gets away, with the streak.
+	farm.fish_cancel(who)
+	farm._angling[who].streak = 4
+	farm._fish_last_bite.erase(who)
+	if not _give_up(link, farm, guest, ui, ui._cast, who, cast + 2):
+		return "The hooked cast did not time out: %s" % ui._info.text
+	if farm._angling[who].streak != 0 or farm._fish_bites.has(who) or farm.skill_xp("fishing", who) != xp + 1:
+		return "A late bite should clear the line and the streak"
+	return ""
+
+
+## Casts, lets the host settle it, and has the guest's wait run out with the reply unread.
+func _give_up(link: RefCounted, farm: Node, guest: Node, ui: FishingUI, start: Callable, who: String, cast: int) -> bool:
+	for end: Dictionary in link._host_end._links.values():
+		end.tokens = float(link.SessionScript.BURST)
+	guest.answer_timeout_ms = -1
+	FarmCommands.guest = true
+	start.call()
+	FarmCommands.guest = false
+	for i: int in 500:
+		guest._peer.poll()
+		link._host_end.poll()
+		OS.delay_msec(1)
+		if farm.action_count("fish_cast", who) == cast and guest._peer.get_available_packet_count() > 0:
+			break
+	if not guest._asks.has(guest._last_number) or farm.action_count("fish_cast", who) != cast:
+		return false
+	FarmCommands.guest = true
+	guest.poll()
+	var gave_up: bool = ui._info.text.begins_with("No reply") and ui._again.visible
+	guest.answer_timeout_ms = 3000
+	var cancelled: int = guest._last_number
+	link._both(func() -> bool: return not guest._asks.has(cancelled))
+	return gave_up and farm.action_count("fish_cast", who) == cast
+
+
+## The same budget through the bite a player really gets. The old pick reads the same seed.
+func test_real_bites_keep_the_budget_and_easy_commons_can_slip() -> String:
+	var helper := Helper.new()
+	var farm := helper._state()
+	var day: float = GameClock.elapsed_days
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 8.0)
+	farm.world_seed = 816
+	farm.downstream_state.marks.append("fish")
+	farm.fish_log[ME] = {}
+	for id: StringName in Fishing.all_species_ids():
+		farm.fish_log[ME][String(id)] = {"count": 1, "best_cm": 1.0, "best_kg": 0.1, "best_stars": 1}
+	var issues: Array[String] = []
+	for spot: String in [TANK, Fishing.WEST_RIVER]:
+		for level: int in [1, 10, 30]:
+			farm.action_counts[ME] = {}
+			farm._angling[ME] = {}
+			var size_roll: RandomNumberGenerator = helper._rng(2026)
+			var before := Vector2.ZERO
+			var after := Vector2.ZERO
+			var easy: int = 0
+			for cast: int in range(1, 2001):
+				farm.player_skill_xp[ME] = {"fishing": farm.xp_for_level(level)}  # A slip's XP must not change the level.
+				var old := RandomNumberGenerator.new()
+				old.seed = ZoneDepth.stream(farm.world_seed, "bite_" + ME, cast, GameClock.get_day_index())
+				var id: String = Fishing.base_pick(spot, level, old, Fishing.water(farm, ME, spot), 0)
+				var bite: Dictionary = Fishing.bite(farm, ME, spot)
+				if bite.style == "junk":
+					continue
+				var state: int = size_roll.state
+				before += _pay(farm, spot, level, id, size_roll)
+				if Fishing.settle_slip(farm, ME, bite).is_empty():
+					size_roll.state = state
+					after += _pay(farm, spot, level, bite.species, size_roll)
+				else:
+					after.y += 1
+					easy += int(bite.style == "easy" and Fishing.species(bite.species).get("page") != "fry")
+			var drop: Vector2 = Vector2.ONE - after / before
+			print("Real bites %s %d drops %.1f %.1f, %d easy slips" % [spot, level, drop.x * 100, drop.y * 100, easy])
+			if drop.x < 0.10 or drop.x > 0.20 or drop.y > 0.15:
+				issues.append("%s level %d outside budget: %s" % [spot, level, drop])
+			if (easy > 0) != (level >= 11):
+				issues.append("%s level %d had %d easy slips" % [spot, level, easy])
+	GameClock.elapsed_days = day
+	helper._done(farm)
+	return "\n".join(issues)
+
+
 ## Paired casts on a calm spring bank, repeat catches at 75% quality.
 ## Compare the card value before market steps. Use the same size and junk rolls.
 func test_balance_per_cast() -> String:
@@ -287,6 +420,15 @@ func test_splash_before_the_bar_and_quiet_repeat_card() -> String:
 		var why: String = ""
 		if ui._playing or ui._bar != null or not ui._hot or ui._splash <= 0 or not Fishing.SLIPS[0] in ui._info.text:
 			why = "A splash should come before any fight"
+		var reduced: bool = GameSettings.reduced_effects()
+		for still: bool in [true, false]:
+			GameSettings.set_reduced_effects(still)
+			ui._splash = 0.5
+			var first: float = ui._splash_step()
+			ui._splash = 0.1
+			if is_equal_approx(first, ui._splash_step()) != still:
+				why = "The splash should move only without reduced effects"
+		GameSettings.set_reduced_effects(reduced)
 		ui._process(0.6)
 		if not ui._again.has_focus():
 			why = "Missing focus after a slip"

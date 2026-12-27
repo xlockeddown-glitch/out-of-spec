@@ -833,6 +833,11 @@ func _offer_again() -> void:
 	_focus_next()
 
 
+## How far the splash has spread, 0 to 1. It stands still with reduced effects.
+func _splash_step() -> float:
+	return 0.5 if GameSettings.reduced_effects() else 1.0 - _splash * 1000.0 / Fishing.QUICK_MSEC
+
+
 func _draw_track() -> void:
 	var rect := Rect2(Vector2.ZERO, _track.size)
 	_track.draw_rect(rect, ScopeTheme.GLASS_DEEP)
@@ -841,7 +846,7 @@ func _draw_track() -> void:
 	if _hot:
 		_track.draw_rect(rect, ScopeTheme.AMBER, false, 3)
 	if _splash > 0.0:
-		var t: float = 0.5 if GameSettings.reduced_effects() else 1.0 - _splash * 1000.0 / Fishing.QUICK_MSEC
+		var t: float = _splash_step()
 		var at: Vector2 = rect.get_center() + Vector2.DOWN * 12
 		_track.draw_set_transform(at, 0.0, Vector2(4, 1))
 		_track.draw_circle(Vector2.ZERO, 5 + 5 * t, ScopeTheme.TEAL, false, 2)

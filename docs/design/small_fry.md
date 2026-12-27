@@ -14,6 +14,8 @@ The host protects the first river report, the Old One, Odile's sample, today's o
 
 After an escape, six casts are safe. The next eligible cast has one chance in eight to slip, or one in 22 on Relaxed or Off. In a run of eligible bites that averages one in 14 or 28. The host uses its own setting because the guest sends only the spot. The seed, player, day and cast count fix the draw. The last cast request number and reply stay on the connection to answer duplicates.
 
+A guest who waits too long for a cast lets go of the line. If that cast slipped on the host, the streak and the 1 XP stay as they were. If a fish was on the line, it gets away and the streak ends. The next press is a new cast.
+
 The existing per-player action counts store the cast number and last escape. Missing counts read as zero. The game checks both on load. No command or save field was added. Protocol 225 stays pinned. Play with matching builds because older clients lack the new species.
 
 ## Balance per cast

@@ -611,6 +611,7 @@ func test_the_old_one_keeps_to_the_lake_and_leaves_other_fishing_alone() -> Stri
 		var why: String = _story(farm, "the_old_one")
 		if why != "":
 			return why
+		var fry: Dictionary = {}
 		# From a beginner to one good enough to hook the species by themselves.
 		for level: int in [1, 60]:
 			farm.player_skill_xp[HOST] = {Fishing.SKILL: farm.xp_for_level(level)}
@@ -619,8 +620,10 @@ func test_the_old_one_keeps_to_the_lake_and_leaves_other_fishing_alone() -> Stri
 				var lake: bool = at.y >= WestRiver.LAKE_Z
 				var usual: Array[String] = Fishing.eligible(Fishing.WEST_RIVER, level, {"night": false, "lake": false})
 				usual.append_array(Fishing.eligible(Fishing.WEST_RIVER, level, {"night": false, "lake": false}, true))
-				for cast: int in 5:
+				for cast: int in 5 if lake else 60:
 					var id: String = str(Fishing.bite(farm, HOST, Fishing.WEST_RIVER).get("species", ""))
+					if Fishing.species(id).get("page") == "fry":
+						fry[Fishing.WEST_RIVER] = true
 					if (id != DownstreamCase.OLD_ONE) if lake else (not id in usual):
 						return "At level %d by %s, '%s' took the line." % [level, at, id]
 			# Still by the lake: another spot's line is not the lake's.
@@ -630,10 +633,14 @@ func test_the_old_one_keeps_to_the_lake_and_leaves_other_fishing_alone() -> Stri
 					continue
 				var usual: Array[String] = Fishing.eligible(here, level)
 				usual.append_array(Fishing.eligible(here, level, Fishing.water(farm, HOST, here), true))
-				for cast: int in 5:
+				for cast: int in 60 if here in ["farm_tank", "aquifer_pool", "frost_hole"] else 5:
 					var bite: Dictionary = Fishing.bite(farm, HOST, here)
+					if bite.ok and Fishing.species(bite.species).get("page") == "fry":
+						fry[here] = true
 					if bite.ok == usual.is_empty() or (bite.ok and not bite.species in usual):
 						return "At level %d, %s gave %s." % [level, here, bite]
+		if fry.size() != 4:
+			return "Small fry should bite at the river, the tank, the aquifer and the frost hole: %s" % [fry.keys()]
 		# Where the one who casts stands is what counts, not where a friend does.
 		farm.player_skill_xp.erase(HOST)
 		_walk(HOST, WestRiver.bridge_at())

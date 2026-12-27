@@ -576,14 +576,22 @@ func test_the_fish_tab_draws_its_later_sections() -> String:
 			book.open()
 			book._select(Notebook.FISH)
 			var stickers: Array[StringName] = []
+			var fry_heads: int = 0
+			var fry_rows: int = 0
 			for sheet: int in book._sheets:
 				if sheet > 0:
 					book._turn(1)
+				for heading: Node in book._leaves.find_children("Heading*", "Label", false, false):
+					fry_heads += int(heading.text == NotebookUI.sentence("SMALL FRY"))
 				for row: Control in book._rows:
 					stickers.append((row.find_children("*", "NotebookSticker", false, false)[0] as NotebookSticker)._kind)
+					fry_rows += int((row.get_node(^"Name") as Label).text == "Dust bunny")
 			var fish: int = stickers.count(&"fish")
 			if stickers.size() != _rows(Notebook.FISH).size() or fish != stickers.size() - keys.size():
 				problem = "%s: %d rows drawn of %d, %d with a fish." % [keys, stickers.size(), _rows(Notebook.FISH).size(), fish]
+			var wanted: int = 1 if keys.is_empty() else 0
+			if fry_heads != wanted or fry_rows != wanted:
+				problem = "%s: %d Small fry headings and %d Dust bunny rows drawn, not %d." % [keys, fry_heads, fry_rows, wanted]
 			book.close()
 			book.free()
 		return problem)
