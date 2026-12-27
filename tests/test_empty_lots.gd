@@ -157,15 +157,58 @@ func test_all_four_houses() -> String:
 					or not home.has_node(person.porch) or not home.has_node(person.house.to_pascal_case()) \
 					or home.find_children("*", "StaticBody3D", true, false).size() != 2:
 				why = "Wrong owner, porch or solids for " + pick
+			var model := home.get_node_or_null(person.house.to_pascal_case()) as MeshInstance3D
+			var lit := false
+			if model:
+				for index: int in model.mesh.get_surface_count():
+					if model.get_surface_override_material(index) == home.window: lit = true
+			if not lit: why = "No window for " + pick
 			home.free()
 	lots.free()
 	return why
 
 func test_old_book_and_bad_rows() -> String:
 	if SideCase.filled({}).west_lot != SideCase.EMPTY: return "Old book lost its blank row."
-	for bad: Dictionary in [{"stage": "home"}, {"stage": "pegs", "pick": "ida", "wait_until": 1.0},
+	for bad: Dictionary in [{"stage": "picked", "pick": "juna", "wait_until": 1.0, "found": 2},
+			{"stage": "pegs", "pick": "juna", "wait_until": 1.0, "found": 4, "value": 3.0},
+			{"stage": "home"}, {"stage": "pegs", "pick": "ida", "wait_until": 1.0},
 			{"stage": "waiting", "pick": "juna", "wait_until": 1.5}, {"stage": "pegs", "pick": "juna", "found": 14}]:
 		if SideCase.problem({"west_lot": bad}, 0.0) == "": return "Accepted " + str(bad)
+	return ""
+
+func test_guest_card_after_refusal_and_lost_answer() -> String:
+	var keys := preload("res://tests/test_side_card_ui.gd").new()
+	return await keys._run(_guest_card.bind(keys))
+
+func _guest_card(keys: RefCounted) -> String:
+	keys.page.free()
+	var id := "west_lot"
+	var rule := SideCase.rules(id) as SideCase.LotQuest
+	var row: Dictionary = GameState.side_state[id]
+	row.merge({"stage": "pegs", "pick": rule.picks("").front(), "wait_until": 1.0}, true)
+	var page := SideCardUI.new()
+	keys.page = page
+	page.quest = id
+	page.describe = rule.card.bind(false)
+	keys.root.add_child(page)
+	var calls: Array[float] = []
+	FarmCommands.remote = func(_action: StringName, args: Array) -> Variant:
+		calls.append(args[1])
+		await keys.root.get_tree().process_frame
+		if calls.size() == 1: return {"ok": false, "line": "Come closer."}
+		return null
+	for frame: int in 4: await keys.root.get_tree().process_frame
+	var peg := page._actions.get_child(0) as Button
+	peg.grab_focus()
+	for press: int in 2:
+		page._hold_until = 0
+		keys._press(KEY_ENTER)
+		await keys.root.get_tree().process_frame
+		await keys.root.get_tree().process_frame
+		if press == 0 and not peg.has_focus(): return "A refusal moved focus."
+	if calls != [1.0, 1.0] or not page._again.has_focus(): return "Lost reply moved to a paid choice."
+	for button: Button in page._actions.get_children():
+		if not button.disabled: return "A missing reply left a peg live."
 	return ""
 
 func test_mail_by_tractor_and_house_after_sleep() -> String:

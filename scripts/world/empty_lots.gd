@@ -31,7 +31,7 @@ const ROWS := {
 				"lines": ["Thanks for the porch. A fine breeze lives here too.",
 					"I gave that gust a B. It brought my hat back.",
 					"Ida sent a sign from her new house. It says THIS SIDE UP on both sides."],
-				"letter": "Barnaby Rook here. I collect wind. Yours has good manners.",
+				"letter": "Barnaby Rook here. I grade the wind. Yours gets an A for manners.",
 				"ask": "Fetch the ribbon by the soil probe. It caught a promising gust.", "take": "Take the ribbon"},
 		}},
 }

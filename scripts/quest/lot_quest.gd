@@ -16,7 +16,14 @@ func picks(_stage: String) -> Array[String]:
 func valid(row: Dictionary) -> bool:
 	if row.pick == "" or int(row.found) & ~14 or row.found == 14:
 		return false
-	return row.wait_until >= 1 and row.wait_until == floorf(row.wait_until)
+	if row.wait_until < 1 or row.wait_until != floorf(row.wait_until):
+		return false
+	if row.stage == "picked":
+		return row.found == 0 and row.value == 0
+	if row.stage == "pegs":
+		if row.found == 0: return row.value == 0
+		return row.value in [1.0, 2.0, 3.0] and (int(row.found) & (1 << int(row.value))) != 0
+	return true
 
 func line(key: String) -> String:
 	return DataManager.get_value(&"side_quests", "quests/" + id + "/" + key)
@@ -102,6 +109,7 @@ func card(row: Dictionary, away: bool) -> Dictionary:
 	page.title = person.name
 	match row.stage:
 		"picked":
+			lines.append(person.letter)
 			lines.append("Ready to level the ground?")
 			page.choices = actions(row.pick)
 		"pegs":
