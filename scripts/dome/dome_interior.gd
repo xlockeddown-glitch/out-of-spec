@@ -339,6 +339,10 @@ func _ready() -> void:
 
 	var species: Dictionary = GameState.get_dome_species()
 	_species_label.text = "%s  (%s)" % [_field(species, "common_name", "Unknown"), _field(species, "scientific_name", "Unclassified")]
+	# The inspect box and both mug anchors still use the original sunken slot.
+	var ring := _mug_ring as ModelSlot
+	if ring.has_model():
+		ring.raise_model(0.021)
 	_build_odalys_mug()
 	_transfer = TransferSpot.new()
 	_transfer.name = "TransferSpot"
@@ -397,6 +401,9 @@ func _build_odalys_mug() -> void:
 	coffee_mat.roughness = 0.3
 	coffee.material_override = coffee_mat
 	_odalys_mug.add_child(coffee)
+	# Seat the ceramic on the mat without moving its click box.
+	for piece: Node3D in [cup, handle, coffee]:
+		piece.position.y += 0.013
 	_odalys_mug_click = Clickable.new()
 	_odalys_mug_click.name = "OdalysMugClick"
 	_odalys_mug_click.collision_layer = 8

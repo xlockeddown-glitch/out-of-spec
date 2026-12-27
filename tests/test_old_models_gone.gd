@@ -57,6 +57,9 @@ const HELD_BESIDE: Array[String] = [
 	"river_pebbles", "river_pipe", "river_pipe_dive", "river_pipe_tee", "river_plant_drum",
 	"river_plant_filter", "river_plant_panel", "river_plant_tank", "river_reeds", "river_sedge", "river_spout",
 	"river_weigh_tank", "sighting_mark", "well_pipe",
+	# Dome calibration bench and instruments.
+	"chilled_mirror_hygrometer", "dry_well_calibrator", "fm3_field_meter_case", "lab_calibration_bench",
+	"mug_ring", "ref_meter_ls85",
 ]
 ## The remaining originals, grouped by where to look for them.
 const HELD_ALONE: Array[String] = [
@@ -66,9 +69,8 @@ const HELD_ALONE: Array[String] = [
 	"soil_tilled", "soil_untilled", "basalt_column_cluster_mossy", "basalt_column_cluster_overrun",
 	"basalt_column_cluster_rain", "basalt_column_cluster_snow", "bitterberry_shrub_mossy",
 	"bitterberry_shrub_overrun", "bitterberry_shrub_rain", "bitterberry_shrub_snow",
-	# Dome calibration bench and instruments.
-	"chilled_mirror_hygrometer", "dry_well_calibrator", "env_chamber_cart", "fm3_field_meter_case",
-	"lab_calibration_bench", "md2p_humidity_generator", "mug_ring", "ref_meter_ls85",
+	# Dome chamber cart and humidity robot, under their drawn art.
+	"env_chamber_cart", "md2p_humidity_generator",
 	# Dome terrariums, mister tray and silk bench.
 	"sentinel_crib", "silk_winding_spool", "substrate_frontier_moss", "substrate_frontier_moss_crib",
 	"substrate_rust_sand", "substrate_rust_sand_crib", "tarantula_exuvia", "tarantula_silk_skein",

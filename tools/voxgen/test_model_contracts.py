@@ -19,6 +19,7 @@ import build_models as bm
 import build_new_sheets
 import build_rig
 import build_river_pump
+import cute_dome_bench
 import cute_riverworks
 import cute_marmalade as shop
 from check_cute_model import check_classic
@@ -39,6 +40,11 @@ ALLOWED_ROOT_DIFFS: dict[str, str] = {
 
 # Intentional part (child node) differences in cute replacements, listed explicitly by model name.
 ALLOWED_PART_DIFFS: dict[str, list[str]] = {
+    "fm3_field_meter_case": ["body", "leads", "meter"],
+    "ref_meter_ls85": ["body", "display", "probe"],
+    "chilled_mirror_hygrometer": ["body", "display", "mirror"],
+    "dry_well_calibrator": ["body", "display", "well"],
+    "lab_calibration_bench": ["body"],
     "bram_fuel_stand": ["awning", "badge", "cans", "drum", "pump", "rack", "sign"],
     "buying_meter": ["base", "bolts", "dial", "frame", "hood", "name", "pan", "posts", "sticker", "trim"],
     "farm_fuel_pump": ["badge", "bezel", "dial", "enamel", "globe", "hose", "lever", "meter", "nozzle"],
@@ -126,6 +132,8 @@ ALLOWED_PART_DIFFS: dict[str, list[str]] = {
 
 # Intentional signed bounding-box deltas (lo_x, lo_y, lo_z, hi_x, hi_y, hi_z) in voxel units.
 ALLOWED_BOUNDS_DELTAS: dict[str, tuple[float, float, float, float, float, float]] = {
+    # Thin stain, lifted above the mat at the slot.
+    "mug_ring": (0., 0., 0., 0., -.92, 0.),
     # Slice 357 smooth tractors (test_cute_structures.py): round tyres and omitted rear hitch.
     "tractor": (-0.832, 0.0, -0.2, 0.832, -0.47232, -1.5),
     "tractor_wide": (-0.35, 0.0, -0.2, 0.35, -0.47232, -1.7),
@@ -352,6 +360,30 @@ def test_riverworks_rebuild_matches_shipped_files(tmp_path: Path) -> None:
         assert _same_model((tmp_path / file).read_bytes(), (CUTE_DIR / file).read_bytes()), file
 
 
+@pytest.mark.parametrize("build", cute_dome_bench.MODELS)
+def test_bench_closed_and_repeatable(build, tmp_path: Path) -> None:
+    model = build()
+    path = tmp_path / (model.name + ".glb")
+    model.write_glb(path)
+    assert _same_model(path.read_bytes(), (CUTE_DIR / path.name).read_bytes())
+    for paints in model.parts.values():
+        # Weld seam twins, including a change of color across one continuous surface.
+        triangles = []
+        for chunks in paints.values():
+            for points, normals, faces in chunks:
+                a, b, c = points[faces].transpose(1, 0, 2)
+                cross = np.cross(b-a, c-a)
+                assert (np.sum(cross*normals[faces].sum(1), axis=1) > 0).all()
+                assert np.sum(cross*a) > 0
+                triangles.append(points[faces])
+        verts = np.concatenate(triangles)
+        ids = np.unique(verts.reshape(-1, 3).round(6), axis=0, return_inverse=True)[1].reshape(-1, 3)
+        edges = np.stack((ids, np.roll(ids, 1, axis=1)), axis=-1).reshape(-1, 2)
+        assert sorted(map(tuple, edges)) == sorted(map(tuple, edges[:, ::-1]))
+        a, b, c = verts.transpose(1, 0, 2)
+        assert np.sum(np.cross(b-a, c-a)*a) > 0  # Positive enclosed volume.
+
+
 def test_same_model_forgives_dust_only() -> None:
     data = (CUTE_DIR / "river_pipe.glb").read_bytes()
     jlen, = struct.unpack_from("<I", data, 12)
@@ -387,7 +419,7 @@ def test_contracts_file_layout_and_completeness():
     raw_text = CONTRACTS_PATH.read_text(encoding="utf-8")
     loaded = json.loads(raw_text)
     keys = list(loaded.keys())
-    assert len(keys) == 203
+    assert len(keys) == 203 193
     assert keys == sorted(keys)
     assert set(ALLOWED_ROOT_DIFFS) <= set(keys)
     assert set(ALLOWED_PART_DIFFS) <= set(keys)
@@ -661,6 +693,7 @@ def test_generators_skip_contracted_by_default_and_write_outside_assets(tmp_path
     models_default = fake_assets / "voxels_models"
     monkeypatch.setattr(bm, "OUT", models_default)
     subset = [
+        (bm.tarantula_exuvia, 0.1),
         (bm.mug_ring, 0.025),
         (bm.aud1t, 0.2),
     ]
@@ -669,12 +702,15 @@ def test_generators_skip_contracted_by_default_and_write_outside_assets(tmp_path
     models_text = capsys.readouterr().out
     assert "aud1t" in models_text
     assert not (models_default / "aud1t.glb").exists()
-    assert (models_default / "mug_ring.glb").exists()
+    assert "mug_ring" in models_text
+    assert not (models_default / "mug_ring.glb").exists()
+    assert (models_default / "tarantula_exuvia.glb").exists()
 
     models_ext = outside / "models"
     bm.main(["--out", str(models_ext)])
     assert (models_ext / "aud1t.glb").exists()
     assert (models_ext / "mug_ring.glb").exists()
+    assert (models_ext / "tarantula_exuvia.glb").exists()
 
 
 def test_check_classic_works_for_cute_generators():
