@@ -274,7 +274,7 @@ func box(size: Vector3, tint: Color, at: Vector3 = Vector3.ZERO, turn: Vector3 =
 
 
 ## A box with sharp edges and only 16 triangles: for what there is a lot of, or what is too small to see an edge on.
-func square_box(size: Vector3, tint: Color, at: Vector3 = Vector3.ZERO) -> void:
+func square_box(size: Vector3, tint: Color, at: Vector3 = Vector3.ZERO, kind: int = MATTE) -> void:
 	var rows: Array[PackedVector3Array] = []
 	for step: Vector2 in [Vector2(0, -0.5), Vector2(1, -0.5), Vector2(1, 0.5), Vector2(0, 0.5)] as Array[Vector2]:
 		var row := PackedVector3Array()
@@ -282,7 +282,7 @@ func square_box(size: Vector3, tint: Color, at: Vector3 = Vector3.ZERO) -> void:
 			row.append(Vector3(corner.x * step.x, step.y, corner.y * step.x) * size)
 		rows.append(row)
 	_put(rows, pose(at))
-	skin(rows, [tint], true, MATTE, false, false, false, true)
+	skin(rows, [tint], true, kind, false, false, false, true)
 
 
 func _outline(size: Vector3, corner: float, inset: float, y: float, shut: bool = false) -> PackedVector3Array:

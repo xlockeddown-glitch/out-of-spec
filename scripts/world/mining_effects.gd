@@ -20,7 +20,13 @@ static func mark(click: Clickable, shine: bool, row: Dictionary) -> void:
 		made.name = "Shine"
 		click.add_child(made)
 		made.position.y = -0.27
-		made._jewel()
+		# It stays all day, so it is one glowing drawing and no lamp: a cave may hold a few.
+		made._stars = RoundKit.node(made, "Glow", "mining_shine", func(k: RoundKit) -> void:
+			_heart(k, RoundKit.GLOW)
+			for i: int in 4:
+				var at: Vector3 = _star_at(i)
+				k.square_box(Vector3(0.2, 0.07, 0.07), CREAM, at, RoundKit.GLOW)
+				k.square_box(Vector3(0.07, 0.26, 0.07), CREAM, at, RoundKit.GLOW))
 		marker = made
 	if marker != null:
 		marker.visible = shine
@@ -29,14 +35,23 @@ static func mark(click: Clickable, shine: bool, row: Dictionary) -> void:
 			"Mine %s · Hand Mining %d" % [row.display_name, int(row.min_level)])
 
 
+static func _heart(k: RoundKit, kind: int) -> void:
+	k.box(Vector3(0.4, 0.7, 0.4), HONEY, Vector3.ZERO, Vector3(9, 32, -16), 0.13, -1.0, kind)
+	k.box(Vector3(0.2, 0.5, 0.2), CREAM, Vector3(-0.2, -0.1, 0), Vector3(0, 24, 23), -1.0, -1.0, kind)
+	k.ball(Vector3(0.25, 0.18, 0.25), CREAM, Vector3(0.1, 0.3, 0), Vector3.ZERO, 12, kind)
+
+
+static func _star_at(i: int) -> Vector3:
+	return Vector3(0.42 * cos(i * 1.7), 0.2 + 0.17 * i, 0.36 * sin(i * 1.7))
+
+
+## The prize inside a split deposit, with its own lamp for the moment it shows.
 func _jewel() -> void:
 	piece = RoundKit.node(self, "Heart", "mining_heart", func(k: RoundKit) -> void:
-		k.box(Vector3(0.4, 0.7, 0.4), HONEY, Vector3.ZERO, Vector3(9, 32, -16), 0.13)
-		k.box(Vector3(0.2, 0.5, 0.2), CREAM, Vector3(-0.2, -0.1, 0), Vector3(0, 24, 23))
-		k.ball(Vector3(0.25, 0.18, 0.25), CREAM, Vector3(0.1, 0.3, 0)))
+		_heart(k, RoundKit.MATTE))
 	_stars = RoundKit.node(self, "Stars", "mining_stars", func(k: RoundKit) -> void:
 		for i: int in 4:
-			var at := Vector3(0.42 * cos(i * 1.7), 0.2 + 0.17 * i, 0.36 * sin(i * 1.7))
+			var at: Vector3 = _star_at(i)
 			k.box(Vector3(0.18, 0.06, 0.06), CREAM, at)
 			k.box(Vector3(0.06, 0.24, 0.06), CREAM, at))
 	var light := OmniLight3D.new()
