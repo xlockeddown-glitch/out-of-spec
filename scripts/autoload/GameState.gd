@@ -5179,17 +5179,32 @@ func _perk_step(perk: Dictionary, level: int) -> Dictionary:
 	if not perk.get("steps") is Array or typeof(perk.get("base")) not in [TYPE_INT, TYPE_FLOAT]:
 		return {}
 	var best: Dictionary = {}
+	var previous: int = 0
 	for step: Variant in perk.steps:
 		if not step is Dictionary or typeof(step.get("level")) not in [TYPE_INT, TYPE_FLOAT] \
 				or typeof(step.get("value")) not in [TYPE_INT, TYPE_FLOAT]:
 			return {}
 		var value: float = step.value
-		if float(step.level) not in [10.0, 30.0, 60.0] or not is_finite(value) or value < 0.0 \
-				or (perk.base == 1 and value == 0.0) or (perk.base == 0 and value > 1.0 and perk.id != "extra_strings"):
+		if float(step.level) not in [10.0, 30.0, 60.0] or step.level <= previous or not is_finite(value) or value <= 0.0:
 			return {}
-		if perk.id == "extra_strings" and value not in [1.0, 2.0]:
-			return {}
-		if step.level <= level and step.level > best.get("level", 0):
+		previous = int(step.level)
+		match perk.id:
+			"extra_strings":
+				if value not in [1.0, 2.0]:
+					return {}
+			"extra_weight", "tidy_neat", "extra_refills":
+				if value != 1.0:
+					return {}
+			"weight_hint", "shuttle_fare":
+				if value < 0.5 or value >= 1.0:
+					return {}
+			"vent_trail", "case_presses", "rare_shape", "social_gain":
+				if value <= 1.0 or value > 2.0:
+					return {}
+			_:
+				if perk.base == 0 and value > 1.0:
+					return {}
+		if step.level <= level:
 			best = step
 	return best
 
@@ -5207,6 +5222,8 @@ const PERK_BASES: Dictionary[String, Array] = {
 	"rare_shape": ["archaeology", 1.0],
 	"social_gain": ["relationships", 1.0],
 	"shuttle_fare": ["piloting", 1.0],
+	"weight_hint": ["metrology_theory", 1.0],
+	"extra_weight": ["metrology_theory", 0.0],
 }
 
 
@@ -20095,9 +20112,9 @@ func solve_false_weight(day: int, kind: int, named: int, proof: String, player_i
 	if FarmCommands.guest or not _on_belt_trip(who) or depth_of(who) != 0 or walkers.is_riding(who) or CoopBeds.in_bed.has(who) \
 			or entry.get("moon") != Shuttle.BELT or not walkers.spot(entry.pose).distance_to(FalseWeight.TABLE) <= reach:
 		return "Stand beside the round table at the belt."
-	if day != GameClock.get_day_index() or kind not in [0, 1]:
+	if day != GameClock.get_day_index() or kind < 0 or kind >= FalseWeight.daily(self, who):
 		return "The prospectors have brought fresh sets."
-	var game := FalseWeight.new(kind, FalseWeight.answer(world_seed, day, kind))
+	var game := FalseWeight.puzzle(self, who, day, kind)
 	if not game.proves(named, proof):
 		return "Those weighings do not prove it."
 	var previous: Dictionary = FalseWeight.row(false_weights, who)

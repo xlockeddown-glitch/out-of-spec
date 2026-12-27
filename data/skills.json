@@ -1043,6 +1043,10 @@
     { "id": "lab_grown", "xp": 500 }
   ],
   "perks": [
+    { "id": "extra_weight", "skill": "metrology_theory", "base": 0, "steps": [
+      { "level": 60, "value": 1 } ] },
+    { "id": "weight_hint", "skill": "metrology_theory", "base": 1.0, "steps": [
+      { "level": 10, "value": 0.6666666666666666 }, { "level": 30, "value": 0.5 } ] },
     { "id": "shuttle_fare", "skill": "piloting", "base": 1.0, "steps": [
       { "level": 10, "value": 0.95 }, { "level": 30, "value": 0.9 }, { "level": 60, "value": 0.85 } ] },
     { "id": "social_gain", "skill": "relationships", "base": 1.0, "steps": [

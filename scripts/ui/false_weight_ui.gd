@@ -58,7 +58,7 @@ func _process(_delta: float) -> void:
 		queue_free()
 
 func _start(kind: int) -> void:
-	game = W.new(kind, W.answer(GameState.world_seed, day, kind))
+	game = W.puzzle(GameState, who, day, kind)
 	left = 0
 	right = 0
 	cursor = 0
@@ -120,6 +120,9 @@ func _numbers(mask: int) -> String:
 			ids.append(str(i+1))
 	return " ".join(ids)
 
+func _next_set() -> int:
+	return (game.kind + 1) % W.daily(GameState, who)
+
 func press(other_pan: bool = false) -> void:
 	var n: int = game.marks.size()
 	queue_redraw()
@@ -130,7 +133,7 @@ func press(other_pan: bool = false) -> void:
 	elif sending:
 		return
 	elif cursor == n+3:
-		_start(1-game.kind)
+		_start(_next_set())
 	elif saved:
 		return
 	elif cursor == n+2:
@@ -239,7 +242,9 @@ func _draw() -> void:
 	draw_style_box(ScopeTheme.box(INK,GOLD,4,32),Rect2(Vector2.ZERO,CARD))
 	var n: int = game.marks.size()
 	_text("Find the false weight",660,48,34,GOLD)
-	_text("Easy set    •    One is too light" if n==9 else "Harder set    •    One is too light or too heavy",660,85,24)
+	var sets: Array[String] = ["Easy set", "Harder set", "Extra set"]
+	var clue: String = "One is too light" if n == 9 else "One is too light or too heavy"
+	_text(sets[game.kind] + "    •    " + clue,660,85,24)
 	draw_line(Vector2(450,151),Vector2(450,329),GOLD,17)
 	draw_line(Vector2(363,329),Vector2(537,329),GOLD,21)
 	for side: int in [-1,1]:
@@ -284,7 +289,7 @@ func _draw() -> void:
 		_text("Left   |   Right" if pan == "" else pan+"   •   Return",center.x,center.y+92,17,PAPER,133)
 	_text("Enter or A for left    •    X for right    •    Press again to return    •    Click either half",660,660,21)
 	var claim: String = "That's the one" if game.count()==1 else "%d possible" % game.count()
-	var labels: Array[String] = ["Weigh","Saved" if saved else ("Send again" if retry else claim),"Start again","Harder set" if n==9 else "Easy set","More results","Close"]
+	var labels: Array[String] = ["Weigh","Saved" if saved else ("Send again" if retry else claim),"Start again",sets[_next_set()],"More results","Close"]
 	for i: int in labels.size():
 		var rect: Rect2 = slot(n+i)
 		var disabled: bool = (i<3 and (saved or sending)) or (i==0 and game.count()==1) or (i==1 and game.count()!=1) or (i==4 and history.size()<=8)

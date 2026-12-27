@@ -12,12 +12,20 @@ func _levels(farm: GameStateScript, who: String, skill: String, level: int) -> v
 
 func test_vent_trail() -> String:
 	return preload("res://tests/test_level_rewards.gd").new()._visit(func(scene: WalkAreaScene, who: String) -> String:
+		GameState.give_skill_xp("navigation", GameState.xp_for_level(9), who)
+		if GameState.take_skill_step("stride", who) != "":
+			return "No On Foot path."
 		for level: int in LEVELS:
 			GameState.give_skill_xp("navigation", GameState.xp_for_level(level) - GameState.skill_xp("navigation", who), who)
 			var scale: float = 2.0 if level >= 60 else 1.5 if level >= 30 else 1.0
 			if not is_equal_approx(scene.vent_map.trail_radius(), VentMap.PX * 0.17 * scale):
 				return "Wrong trail at %d." % level
-		return "", VentMaze.ID)
+		var farm: GameStateScript = GameStateScript.new()
+		farm.skill_picks = GameState.skill_picks.duplicate(true)
+		farm.add_walk_distance(95.0, who)
+		var gained: int = farm.skill_xp("stamina", who)
+		farm.free()
+		return "" if gained == 1 else "The wider trail lost Stride.", VentMaze.ID)
 
 
 func test_case_press_limits() -> String:
@@ -193,3 +201,49 @@ func test_bad_fare_keeps_base_price() -> String:
 	rows[&"shuttle_fare"] = good
 	farm.free()
 	return error
+
+
+func test_weights_share_answers_but_not_hints_or_limits() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var copy: GameStateScript = guest.commands.state
+		var who: String = copy.local_player_id
+		farm.credits = 5000
+		farm.shuttle_licensed = true
+		farm.lab_xp = farm.xp_for_level(40)
+		_walk(HOST, Shuttle.TERMINAL_AT)
+		_walk(who, Shuttle.TERMINAL_AT)
+		GameClock.elapsed_days = preload("res://tests/test_shuttle_ui.gd").new()._open_haul_day(Shuttle.BELT)
+		var total: int = Shuttle.haul_cost(Shuttle.BELT, 2, farm.camp_supplies).total
+		var issue: String = farm.book_long_haul(Shuttle.BELT, [HOST, who], total, HOST)
+		if issue != "":
+			return issue
+		var day: int = GameClock.get_day_index()
+		var at: Vector3 = FalseWeight.TABLE
+		farm.walkers_node._moon_walked(who, [at.x, at.y, at.z, 0.0, 0.0, CoopWalkers.moon_tag(Shuttle.BELT)], Time.get_ticks_msec())
+		for i: int in LEVELS.size():
+			farm.false_weights = {}
+			_levels(farm, who, "metrology_theory", LEVELS[i])
+			copy.player_skill_xp = farm.player_skill_xp.duplicate(true)
+			for kind: int in 3:
+				var game: FalseWeight = FalseWeight.puzzle(copy, who, day, kind)
+				var expected: int = [9, 6, 6, 5, 5, 5][i] - int(kind == 1)
+				if game.count() != expected or game.hidden != FalseWeight.puzzle(farm, HOST, day, kind).hidden:
+					return "Wrong hint or answer at %d." % LEVELS[i]
+				# Compare each suspect to a known true weight when the hints supply one.
+				var proof: String = FalseWeight.plan(game.hidden, kind)
+				if 0 in game.marks:
+					var good: int = 1 << game.marks.find(0)
+					for index: int in game.marks.size():
+						if game.marks[index] and game.count() > 1:
+							game.weigh(1 << index, good)
+					proof = game.proof
+				var args: Array = [day, kind, absi(game.hidden), proof]
+				var answer: Variant = _ask(guest, &"solve_false_weight", args)
+				if (answer == "") != (kind < 2 or LEVELS[i] >= 60):
+					return "Weight %d at %d got '%s'." % [kind, LEVELS[i], answer]
+				if answer == "":
+					var again: Variant = _ask(guest, &"solve_false_weight", args)
+					if again != FalseWeight.SAVED or farm.false_weights.total != kind + 1:
+						return "Weight %d at %d repeated with %s, %s." % [kind, LEVELS[i], again, farm.false_weights]
+		var book: Dictionary = farm.false_weights
+		return "" if book.total == 3 and FalseWeight.valid(book) else "Lost the extra weight.")
