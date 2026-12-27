@@ -20,6 +20,7 @@ import build_new_sheets
 import build_rig
 import build_river_pump
 import cute803_silk_skein
+import cute804_beds
 import cute804_tanks
 import cute_structures
 import cute_dome_bench
@@ -392,6 +393,16 @@ def _check_closed(model: MeshModel, *, closed_chunks: bool) -> None:
         assert np.sum(np.cross(b-a, c-a)*a) > 0  # Positive enclosed volume.
 
 
+@pytest.mark.parametrize("crib", [False, True])
+@pytest.mark.parametrize("damp", [False, True])
+def test_bed_rebuild(crib: bool, damp: bool, tmp_path: Path) -> None:
+    model = cute804_beds.bed(crib, damp)
+    path = tmp_path / (model.name + ".glb")
+    model.write_glb(path)
+    assert _same_model(path.read_bytes(), (CUTE_DIR / path.name).read_bytes())
+    _check_closed(model, closed_chunks=True)
+
+
 def test_tank_rebuild(tmp_path: Path) -> None:
     model, _ = cute_structures.build_structure("terrarium")
     path = tmp_path / "terrarium.glb"
@@ -438,7 +449,7 @@ def test_contracts_file_layout_and_completeness():
     raw_text = CONTRACTS_PATH.read_text(encoding="utf-8")
     loaded = json.loads(raw_text)
     keys = list(loaded.keys())
-    assert len(keys) == 212
+    assert len(keys) == 216
     assert {"skateboard", "kick_scooter"} <= set(keys)
     assert keys == sorted(keys)
     assert set(ALLOWED_ROOT_DIFFS) <= set(keys)

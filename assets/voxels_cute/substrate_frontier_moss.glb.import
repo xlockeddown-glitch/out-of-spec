@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://ce56gf43pap5t"
-path="res://.godot/imported/substrate_rust_sand_crib.glb-510626191224d46f797adca4252a509c.scn"
+uid="uid://debjfr8v4wx8r"
+path="res://.godot/imported/substrate_frontier_moss.glb-4e12e29a5422cd76b3685263cd18bede.scn"
 
 [deps]
 
-source_file="res://assets/voxels/substrate_rust_sand_crib.glb"
-dest_files=["res://.godot/imported/substrate_rust_sand_crib.glb-510626191224d46f797adca4252a509c.scn"]
+source_file="res://assets/voxels_cute/substrate_frontier_moss.glb"
+dest_files=["res://.godot/imported/substrate_frontier_moss.glb-4e12e29a5422cd76b3685263cd18bede.scn"]
 
 [params]
 

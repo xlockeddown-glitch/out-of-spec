@@ -2945,6 +2945,10 @@
       2.0
     ]
   },
+  "substrate_frontier_moss": {"root": "substrate_frontier_moss", "parts": ["bed"], "min": [-12.0, 6.0, -8.0], "max": [12.0, 10.0, 8.0], "sha256": "cf8da9228fa90cfbd9b4c1b778feadc02aa95116d0447e58b7b3b0fde3980805", "glowing_materials": [], "unit": 0.05, "triangle_budget": 3999},
+  "substrate_frontier_moss_crib": {"root": "substrate_frontier_moss_crib", "parts": ["bed"], "min": [-10.0, 6.0, -8.0], "max": [10.0, 10.0, 8.0], "sha256": "e98a488bd2ec710f6f676e2f7d34e96500e5b1758edd35d3780c6625df1820af", "glowing_materials": [], "unit": 0.025, "triangle_budget": 3999},
+  "substrate_rust_sand": {"root": "substrate_rust_sand", "parts": ["bed"], "min": [-12.0, 6.0, -8.0], "max": [12.0, 8.0, 8.0], "sha256": "152c7f4c78668afa7db20623c04c38efdf0b8768f4231e0e55ab8660231b6892", "glowing_materials": [], "unit": 0.05, "triangle_budget": 3999},
+  "substrate_rust_sand_crib": {"root": "substrate_rust_sand_crib", "parts": ["bed"], "min": [-10.0, 6.0, -8.0], "max": [10.0, 8.0, 8.0], "sha256": "96701a1ae5478351fb74db09a3e9c58649e117ea6fe6c8be0488a12b5641a638", "glowing_materials": [], "unit": 0.025, "triangle_budget": 3999},
   "tarantula_silk_skein": {"root": "tarantula_silk_skein", "parts": ["prop"], "min": [-3.0, 0.0, -3.0], "max": [3.0, 4.0, 3.0], "sha256": "c64ac4b32ea3c9f4e20edffc1520a28cd7ed01f8408c4f9d12f5c8771e1a25c6", "glowing_materials": [], "unit": 0.1, "triangle_budget": 3000},
   "terrace_mid_deck": {
     "root": "terrace_mid_deck",

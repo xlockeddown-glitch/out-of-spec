@@ -179,3 +179,61 @@ func test_standard_tanks_in_the_full_dome() -> String:
 				return why
 			count += 1
 		return "" if count >= 13 else "Only %d standard tanks in the full dome." % count)
+
+
+## The crib's glass slot turns around, then its dressing turns back. Measure in
+## room axes, like SpiderDish, so an unturned bed cannot pass on a flat floor.
+func _in_tank(tank: ModelSlot, piece: MeshInstance3D) -> PackedVector3Array:
+	var local: Transform3D = tank.get_parent_node_3d().global_transform.affine_inverse() * piece.global_transform
+	local.origin -= tank.position
+	return local.scaled(Vector3.ONE / (tank.scale * tank.model_scale)) * piece.mesh.get_faces()
+
+
+func _bed(home: Terrarium, id: String, crib: bool) -> String:
+	var key: String = home.species_id if crib else "main"
+	GameState.tank_substrates[key] = id
+	home._show_bed()
+	var tank := home.get_node("TankModel") as ModelSlot
+	var slot := home.get_node("SubstrateModel") as ModelSlot
+	var file: String = "substrate_%s%s.glb" % [id, "_crib" if crib else ""]
+	var why: String = _budget(slot, file, 4000, 9 if id == "frontier_moss" else 6)
+	if why != "":
+		return why
+	var drawing := slot._model.find_child("bed", true, false) as MeshInstance3D
+	if drawing == null or not drawing.is_visible_in_tree():
+		return "Missing bed in " + file
+	var floor_mesh := tank.get_node("Art") as MeshInstance3D if crib else tank._model.find_child("substrate", true, false) as MeshInstance3D
+	var soil: PackedVector3Array = _in_tank(tank, floor_mesh)
+	var bed: PackedVector3Array = _in_tank(tank, drawing)
+	var dish: Vector2 = SpiderDish.PLACES[tank.model_path.get_file()].dish
+	var door := Rect2(-4.35, -0.2, 2.75, 1.1) if crib else Rect2(-1, -3.25, 1, 2.5)
+	var center: Vector3 = (TankRoom.on_the_floor(tank) - tank.position) / (tank.scale * tank.model_scale)
+	var contacts: Dictionary[Vector2, bool] = {}
+	for i: int in bed.size():
+		var p: Vector3 = bed[i]
+		var at := Vector2(p.x, p.z)
+		var next: Vector3 = bed[i - i % 3 + (i + 1) % 3]
+		var edge := Vector2(next.x, next.z)
+		var near: Vector2 = Geometry2D.get_closest_point_to_segment(dish, at, edge)
+		if near.distance_to(dish) < (SpiderDish.DISH_R if crib else 1.6) or door.has_point(at) or door.has_point(at.lerp(edge, 0.5)):
+			return "%s covers the dish or doorway at %s." % [file, at]
+		if at.distance_to(Vector2(center.x, center.z)) < 1.0:
+			return "%s covers her place at %s." % [file, at]
+		if p.y > TankRoom.FLOOR + EPS or contacts.has(at):
+			continue
+		contacts[at] = true
+		var y: float = 3.05 - _first(soil, Vector3(p.x, 3.05, p.z), Vector3.DOWN)
+		if absf(y - p.y) * tank.model_scale * tank.scale.y > 0.01:
+			return "%s misses the soil at %s, ground %s." % [file, p, y]
+	return "" if contacts.size() >= 10 else "Too few points resting on the soil in " + file
+
+
+func test_laid_beds_touch_soil_and_leave_dish_and_door_clear() -> String:
+	return FIT.new()._with_dome(func(dome: Node) -> String:
+		for crib: bool in [false, true]:
+			var home := dome.get_node("SentinelTank" if crib else "Terrarium") as Terrarium
+			for id: String in ["frontier_moss", "rust_sand"]:
+				var why: String = _bed(home, id, crib)
+				if why != "":
+					return why
+		return "")
