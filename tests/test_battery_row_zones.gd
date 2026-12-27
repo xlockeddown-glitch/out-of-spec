@@ -125,7 +125,7 @@ func test_the_row_reads_a_known_charge_at_ready_then_clears_when_the_rover_leave
 				problem = "An away rover must clear the fuel reading and colour."
 			elif label.text != "BATTERY  --":
 				problem = "An away rover must show 'BATTERY  --', got '%s'." % label.text
-			elif label.has_theme_color_override("font_color"):
+			elif label.get_theme_color("font_color") != ScopeTheme.CARD_INK_MUTED:
 				problem = "An away rover must clear the battery colour override."
 	root.remove_child(zone)
 	zone.free()
