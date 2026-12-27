@@ -5,9 +5,9 @@ extends RefCounted
 const ClaimWorld: GDScript = preload("res://tests/test_claim_world.gd")
 const Rules: GDScript = preload("res://tests/test_ring_case.gd")
 const SORT: Array[String] = ["rooms_room", "rooms_unit", "units_room", "units_unit"]
-const PLOT: Array[String] = ["slope_-10", "slope_10", "doubt_-1", "doubt_1", "days"]
-const SCRUB: Array[String] = ["scrub_-100", "scrub_-10", "scrub_-1", "scrub_1", "scrub_10", "scrub_100", "scrub"]
-const PLACES: Array[String] = ["places_-10", "places_-1", "places_1", "places_10", "places"]
+const PLOT: Array[String] = ["slope_-10", "slope_10", "days"]
+const SCRUB: Array[String] = ["in", "caught", "out"]
+const PLACES: Array[String] = ["places_-10", "places_10", "places"]
 
 
 func _on_the_farm(body: Callable) -> String:
@@ -118,19 +118,18 @@ func test_both_quests_play_through_on_the_screen() -> String:
 			why = await _press(world, screen, "slope_10", PLOT, "", 4)
 		if why == "" and (not screen._reach.text.contains("35") or screen._plot.slope != 100.0):
 			why = "At 100 a day the line meets the limit in 35 days: " + screen._reach.text
-		if why == "":
-			why = await _wrong(world, screen, "days", PLOT)
-		if why == "":
-			why = await _press(world, screen, "doubt_1", PLOT, "", 3)
+		if why == "" and screen._plot.doubt != 4:
+			why = "The plot should supply the four-day band."
 		if why == "":
 			why = await _press(world, screen, "days", SCRUB, "good")
 		if why == "":
-			why = await _wrong(world, screen, "scrub", SCRUB)
-		for turn: Array in [["scrub_100", 2], ["scrub_-10", 2]]:
-			if why == "":
-				why = await _press(world, screen, turn[0], SCRUB, "", turn[1])
+			why = await _wrong(world, screen, "in", SCRUB)
 		if why == "":
-			why = await _press(world, screen, "scrub", PLACES, "good")
+			why = await _wrong(world, screen, "out", SCRUB)
+		if why == "":
+			why = await _press(world, screen, "caught", PLACES, "good")
+		if why == "" and not _words(screen).contains("180"):
+			why = "The game should give the scrubber result."
 		if why == "":
 			why = await _wrong(world, screen, "places", PLACES)
 		if why == "":

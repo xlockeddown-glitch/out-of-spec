@@ -104,8 +104,8 @@ func test_every_variable_is_saved_or_named_as_not() -> String:
 			problems.append("Older books start with an empty " + field)
 	if "kite_air" not in gs.NOT_SAVED or gs.farm_to_dict().has("kite_air"):
 		problems.append("Flights cannot resume from a save.")
-	for key: String in ["slab_climbs", "slab_total", "echo_charts", "echo_total"]:
-		if key not in gs.SAVED_LATER or gs.farm_to_dict().get(key) != ({} if key in ["slab_climbs", "echo_charts"] else 0):
+	for key: String in ["slab_climbs", "slab_total", "echo_charts", "echo_total", "skill_picks"]:
+		if key not in gs.SAVED_LATER or gs.farm_to_dict().get(key) != ({} if key in ["slab_climbs", "echo_charts", "skill_picks"] else 0):
 			problems.append("Missing optional on-foot record " + key)
 	if "gnat_jars" not in gs.NOT_SAVED or gs.farm_to_dict().has("gnat_jars"):
 		problems.append("A jar goes back on load.")
@@ -200,7 +200,8 @@ func test_bad_data_is_refused_whole() -> String:
 	var before: PackedByteArray = var_to_bytes(good)
 	var sensor_id: String = good["sensors"].keys()[0]
 	var bads: Array[Dictionary] = []
-	for change: Array in [["credits", "many"], ["credits", null], ["plantings", []], ["cal_log", [1]],
+	for change: Array in [["rides", {"player_1": {}}], ["_ride_m_left", {"player_1": -1.0}],
+		["fishing_poles", {"player_1": {"kind": 1}}], ["credits", "many"], ["credits", null], ["plantings", []], ["cal_log", [1]],
 			["cal_log", [{}]], ["certificate_log", [{ "standard_id": 4 }]], ["phone_log", [{}]],
 			["molt_progress", NAN], ["cal_log", [{ "instrument_id": "x", "mpe": NAN }]],
 			["plantings", { Vector3i.ZERO: { "deep": [NAN] } }], ["rng_state", 1.5], ["sensors", []],

@@ -15,6 +15,7 @@ func _state() -> GameStateScript:
 	gs.build_registry()
 	gs.set_world_seed(326326)
 	gs.local_player_id = ME
+	gs.fishing_poles[ME] = {"kind": "spare"}
 	gs.set_meta(&"saved_clock", GameClock.elapsed_days)
 	GameClock.elapsed_days = 0.125
 	return gs
@@ -22,6 +23,8 @@ func _state() -> GameStateScript:
 
 func _done(gs: GameStateScript) -> void:
 	GameClock.elapsed_days = float(gs.get_meta(&"saved_clock"))
+	if gs.walkers_node != null:
+		gs.walkers_node.free()
 	gs.free()
 
 
@@ -335,13 +338,21 @@ func test_every_crawl_spot_works_inside_its_area_and_farm_spots_on_the_farm() ->
 			problems.append("%s has no areas key in fish.json." % spot_id)
 			continue
 		for area_id: Variant in areas:
-			CoopWalkers.in_area[ME] = { "area": str(area_id), "pose": [0.0, 0.0, 0.0, 0.0, 0.0] }
+			var pool: Vector3 = WalkArea.get_area(area_id).cell_to_world(Fishing.AREA_SPOT_CELLS[area_id][1])
+			CoopWalkers.in_area[ME] = { "area": str(area_id), "pose": [pool.x, pool.y, pool.z, 0.0, 0.0] }
 			if not Fishing.at_spot(gs, ME, spot_id):
 				problems.append("%s should work for a player inside %s." % [spot_id, area_id])
 			if Fishing.at_spot(gs, ME, "farm_tank") or Fishing.at_spot(gs, ME, "frost_hole"):
 				problems.append("The farm spots should not work inside %s." % area_id)
 	CoopWalkers.in_area.erase(ME)
 	gs.player_places[ME] = [ZonePresence.FARM, 0]
+	var before: Dictionary = CoopWalkers.out.duplicate(true)
+	var pools: Dictionary = FrostDressing.feature_footprints(gs.world_seed)
+	for label: String in pools:
+		if label.begins_with("FrozenPool"):
+			var center: Vector2 = pools[label].get_center()
+			CoopWalkers.out[ME] = [center.x, 0.0, center.y, 0.0, 0.0]
+			break
 	if not Fishing.at_spot(gs, ME, "frost_hole"):
 		problems.append("The frost hole should work on the farm.")
 	if Fishing.at_spot(gs, ME, "farm_tank"):
@@ -349,6 +360,7 @@ func test_every_crawl_spot_works_inside_its_area_and_farm_spots_on_the_farm() ->
 	_in_dome(gs, ME)
 	if not Fishing.at_spot(gs, ME, "farm_tank"):
 		problems.append("The tank should work in the dome.")
+	CoopWalkers.out = before
 	CoopWalkers.in_area = saved
 	_done(gs)
 	return "" if problems.is_empty() else "\n".join(problems)
@@ -526,7 +538,10 @@ func test_forgetting_a_guest_erases_their_fish_data() -> String:
 
 func _by_river(gs: GameStateScript, at: Vector2) -> void:
 	gs.player_places[ME] = [ZonePresence.FARM, 0]
-	gs.rover_transforms[gs.rover_for(ME)] = Transform3D(Basis.IDENTITY, Vector3(at.x, 0.0, at.y))
+	if gs.walkers_node == null:
+		gs.walkers_node = CoopWalkers.get_script().new()
+		gs.walkers_node.farm = gs
+	gs.walkers_node.stand(ME, Vector3(at.x, 0.0, at.y))
 
 
 func test_the_river_is_fished_from_its_bank_at_level_1() -> String:
@@ -554,8 +569,10 @@ func test_the_river_is_fished_from_its_bank_at_level_1() -> String:
 	var bite: Dictionary = gs.fish_bite("west_river", ME)
 	if not bool(bite.get("ok", false)):
 		problems.append("A level 1 player must get a bite: %s" % [bite])
+	if bite.get("steady") != 0 or bite.get("smooth") != 0:
+		problems.append("The spare pole changed the bar.")
 	for key: Variant in bite:
-		if not str(key) in ["ok", "difficulty", "level"]:
+		if not str(key) in ["ok", "difficulty", "level", "style", "special", "hot", "steady", "smooth"]:
 			problems.append("The bite tells the player its %s." % key)
 	if Fishing.eligible("west_river", 1).size() < 2 or not Fishing.spot("west_river").has("xp_source"):
 		problems.append("The river must have fish at level 1.")

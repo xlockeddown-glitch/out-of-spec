@@ -703,7 +703,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _on_foot() and not GameState.trip_on_foot and (event.is_action_pressed(&"install_spool") or ROVER_KEYS.any(func(key: StringName) -> bool: return event.is_action_pressed(key))):
 		get_viewport().set_input_as_handled()
 		# The drive axes walk the player; the remaining rover controls are refused.
-		if event.is_action_pressed(&"interact") or not (event.is_action_pressed(&"rover_forward") or event.is_action_pressed(&"rover_reverse")):
+		if not (event.is_action_pressed(&"rover_forward") or event.is_action_pressed(&"rover_reverse")):
 			_hud.push_log("The tractor stayed on the farm." if GameState.trip_on_foot else CoopWalkers.REFUSAL, true)
 		return
 	if event.is_action_pressed(&"interact") and SceneSwitcher.is_busy():
@@ -1479,7 +1479,7 @@ func _refresh_jobs_hud() -> void:
 	var offers: Array[Dictionary] = []
 	for job: Dictionary in GameState.job_board:
 		var problem: String = GameState.job_accept_problem(job)
-		offers.append({ "text": GameState.job_offer_text(job) + (" (%s)" % problem if problem != "" else ""),
+		offers.append({ "id": job.id, "text": GameState.job_offer_text(job) + (" (%s)" % problem if problem != "" else ""),
 			"disabled": problem != "", "tooltip": problem })
 	_hud.show_jobs(active, offers, GameState.job_board_note(), GameState.job_board_slot_note())
 
@@ -1488,7 +1488,7 @@ func _try_accept_job(index: int) -> void:
 	if _on_foot():
 		_hud.push_log("The tractor stayed on the farm." if GameState.trip_on_foot else CoopWalkers.REFUSAL, true)
 		return
-	var problem: String = await FarmCommands.request(&"accept_job", [index])
+	var problem: String = await FarmCommands.request(&"accept_job", [index, _hud.job_offer_id(index)])
 	if is_inside_tree() and problem != "":
 		_hud.push_log("JOB NOT ACCEPTED: " + problem, true)
 

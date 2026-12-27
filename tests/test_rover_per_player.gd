@@ -52,7 +52,7 @@ func test_guest_joining_gets_own_rover_and_persists_through_save_load() -> Strin
 		return _end("Guest must own rover_player_2, got '%s' -> '%s'" % [guest_rover, gs.owner_of_rover(guest_rover)])
 	if not gs.rover_transforms.has(guest_rover):
 		return _end("Guest's rover must be parked in rover_transforms on first join.")
-	var moved := Transform3D(Basis(Vector3.UP, 0.75), Vector3(14.0, 0.05, -6.0))
+	var moved := Transform3D(Basis(Vector3.UP, 0.75), Vector3(14.0, 0.05, -9.0))
 	gs.park_rover(guest_rover, moved)
 	var bytes: PackedByteArray = SaveGame.to_bytes({ "clock": { "elapsed_days": 0.25 }, "farm": gs.farm_to_dict() })
 	var unpacked: Dictionary = SaveGame.from_bytes(bytes, "memory")

@@ -297,6 +297,9 @@ func _visit(world: World, farm: Node, view: MeetingsView) -> String:
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 12 if m.has("stone") else 23 + 0.5 / 60)
 		var hops: bool = m.kind == "night_rabbits"
 		await world._stand(m.at + Vector2.RIGHT * (8 if hops else 1))
+		# Animals in the picture take 20 s to change over, and where the camera is by now depends on the machine.
+		m.shown = 1.0
+		view._process(0.016)
 		if _patch_sizes(view, m).size() != Meetings.KINDS[m.kind].count:
 			return "Misplaced shadow under %s." % m.id
 		if hops:
@@ -313,8 +316,12 @@ func _visit(world: World, farm: Node, view: MeetingsView) -> String:
 				return "The rabbits wait in the air."
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 12)
 	var hen := ZoneDepth.find_in({"finds": view.groups}, "chicks_0")
+	hen.shown = 1.0
 	await world._stand(hen.at + Vector2.RIGHT)
-	await world._frames(5)
+	for frame: int in 60:
+		if farm._verb_prompt.visible and farm._verb_prompt.text.contains("Hen with three chicks"):
+			break
+		await world._frames(1)
 	if not farm._verb_prompt.visible or not farm._verb_prompt.text.contains("Hen with three chicks  Count them"):
 		return "Wrong E label %s." % farm._verb_prompt.text
 	GameSettings.set_reduced_effects(true)

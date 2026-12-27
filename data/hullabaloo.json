@@ -1,7 +1,7 @@
 {
   "_note": "Hullabaloo and its town Ta-Dah (Hullabaloo, HullabalooHub), slice 427. The words were finished in slice 679.",
   "lines": {
-    "leaflet": "[Bunting] VISIT HULLABALOO! Mars has a third moon now! We painted it ourselves! Voucher enclosed: one day trip, whole party, FREE! Hand it in at the shuttle terminal!",
+    "leaflet": "[Bunting] VISIT HULLABALOO! Mars has a third moon now! We painted it ourselves! One day trip, whole party, FREE! Hand this voucher in at the shuttle terminal!",
     "voucher_held": "Leaflet voucher: the first trip is free for the whole party. It works once.",
     "voucher_total": "To Hullabaloo: %s CR in total, on the leaflet's voucher.",
     "phobos_first": "The shuttle has no chart for Hullabaloo yet. Fly to Phobos once, and the chart comes with it.",

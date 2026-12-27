@@ -376,59 +376,55 @@ func test_soil_probe_reads_each_planting_at_its_set_point() -> String:
 	if problem == "" and not is_equal_approx(reading, snappedf(setpoint, 0.1)):
 		problem = "The probe must read the set point %s %%, got %s %%." % [setpoint, reading]
 	var text: String = gs.soil_probe_text()
-	var want: String = "(%d, %d) %s %%" % [CELL.x, CELL.z, SP811.number(reading, 1)]
-	if problem == "" and (want not in text or "due day" not in text):
-		problem = "The readout must hold '%s' and the due day, got '%s'." % [want, text]
+	var want: String = "1 plot, %s %%." % SP811.number(reading, 0)
+	if problem == "" and (text != want or "due day" not in gs.soil_probe_card()):
+		problem = "The readout must be '%s', and the card must have the due day, got '%s'." % [want, gs.soil_probe_card()]
 	_done(gs)
 	return problem
 
 
-## The readout lists the first cells, counts the rest, and flags an overdue probe.
-func test_soil_probe_text_caps_cells_and_flags_overdue() -> String:
+## The readout sums the plots up, and the card says first that the probe is overdue.
+func test_soil_probe_text_sums_up_and_flags_overdue() -> String:
 	var gs: GameStateScript = _make_state()
 	gs.credits = 100000
 	var problem: String = ""
-	var count: int = gs.SOIL_PROBE_TEXT_CELLS + 2
-	for x: int in count:
+	for x: int in 7:
 		var cell := Vector3i(x, 0, 5)
 		gs.tilled_cells[cell] = true
 		var refused: String = gs.plant_crop(cell)
 		if problem == "" and refused != "":
 			problem = "Could not plant %s for the test: %s" % [cell, refused]
+		gs.plantings[cell]["setpoint"] = 0.33 if x == 6 else 0.4
 	var probe: DriftingSensor = gs.get_sensor(gs.SOIL_PROBE_ID)
 	probe.cal_due_day = GameClock.get_day_index() - 1
 	var text: String = gs.soil_probe_text()
-	var listed: int = text.get_slice(" more.", 0).count(" %,")
-	if problem == "" and not text.begins_with("Reads "):
-		problem = "The readout must start 'Reads ', got '%s'." % text
-	if problem == "" and (listed != gs.SOIL_PROBE_TEXT_CELLS or ", 2 more." not in text):
-		problem = "The readout must list %d cells then '2 more', got '%s'." % [gs.SOIL_PROBE_TEXT_CELLS, text]
-	if problem == "" and not text.ends_with("CAL " + DriftingSensor.overdue_text(probe.cal_due_day) + "."):
-		problem = "An overdue probe must say so, got '%s'." % text
+	if problem == "" and text != "7 plots, 39 % on average. Driest: 33 %.":
+		problem = "The readout must give the count, the average and the driest, got '%s'." % text
+	if problem == "" and not gs.soil_probe_card().begins_with("CAL " + DriftingSensor.overdue_text(probe.cal_due_day) + "."):
+		problem = "An overdue probe must say so first, got '%s'." % gs.soil_probe_card()
 	_done(gs)
 	return problem
 
 
-## Ryan (2026-11-22): "both". The readout flags the probe's drift and band, as
-## the dome's displays do, since its soil readings sit on the set point.
-func test_soil_probe_text_flags_drift_band() -> String:
+## Ryan (2026-11-22): "both". The card flags the probe's band, as the dome's displays do, since its
+## soil readings sit on the set point.
+func test_soil_probe_card_flags_the_band() -> String:
 	var gs: GameStateScript = _make_state()
 	var probe: DriftingSensor = gs.get_sensor(gs.SOIL_PROBE_ID)
 	var problem: String = ""
 	for ratio: float in [0.5, 0.9, 1.5]:
 		probe.error = probe.mpe * ratio
-		var want: String = "Drift %s, %s." % [probe.format_value(probe.observed_error),
-			DriftingSensor.band_label(probe.get_observed_band())]
-		var text: String = gs.soil_probe_text()
-		if problem == "" and want not in text:
-			problem = "At %s × MPE the readout must hold '%s', got '%s'." % [ratio, want, text]
-	if problem == "" and "OUT OF TOLERANCE" not in gs.soil_probe_text():
-		problem = "Past MPE the readout must say OUT OF TOLERANCE."
+		var want: String = DriftingSensor.band_label(probe.get_observed_band()) + "."
+		var card: String = gs.soil_probe_card()
+		if problem == "" and (want not in card or card.begins_with(want) != (ratio > 0.8)):
+			problem = "At %s × MPE the card must hold '%s', in front when it is a warning, got '%s'." % [ratio, want, card]
+	if problem == "" and "OUT OF TOLERANCE" not in gs.soil_probe_card():
+		problem = "Past MPE the card must say OUT OF TOLERANCE."
 	# A standard that was off at the last zero hides that much drift: the
-	# readout shows the observed error, not the true one.
+	# card shows the observed band, not the true one.
 	probe.error = probe.mpe * 1.5
 	probe.reference_offset = probe.mpe * 1.0
-	if problem == "" and "Drift %s, IN TOLERANCE." % probe.format_value(probe.mpe * 0.5) not in gs.soil_probe_text():
-		problem = "The drift line must show the observed error, got '%s'." % gs.soil_probe_text()
+	if problem == "" and " IN TOLERANCE." not in gs.soil_probe_card():
+		problem = "The card must show the observed band, got '%s'." % gs.soil_probe_card()
 	_done(gs)
 	return problem

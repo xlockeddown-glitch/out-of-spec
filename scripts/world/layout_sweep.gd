@@ -47,7 +47,7 @@ static func lane_result(world_seed: int, context: Dictionary) -> Dictionary:
 	var fixed: Dictionary[Vector2i, String] = context["fixed"]
 	var obstacles: Dictionary[Vector2i, String] = fixed.duplicate()
 	for prop: Dictionary in BigScatter.props(world_seed):
-		if prop.cells.any(SnowBank.on_footprint):
+		if prop.cells.any(SnowBank.on_footprint) or prop.cells.any(func(cell: Vector2i) -> bool: return Structures.Lots.cells().has(cell)):
 			continue
 		var size: Vector3 = prop["size"]
 		_box(obstacles, prop["at"], Vector2(size.x, size.z) * 0.5, str(prop["kind"]))
@@ -221,6 +221,10 @@ static func _fixed_obstacles(world: Node3D) -> Dictionary[Vector2i, String]:
 		_box(result, block.get_center(), block.size * 0.5, "pucker deep water")
 	for at: Vector2 in WestRiver.bridge_wall_points():
 		_box(result, at, Vector2.ONE * WestRiver.BRIDGE_WALL_THICK_M * 0.5, "bridge wall")
+	# Slice 772: the bay builds its job board at run time.
+	var board_pose := Transform3D(Basis(Vector3.UP, deg_to_rad(BramBay.BOARD_TURN)), BramBay.BOARD)
+	var board: AABB = (world.get_node("BramBay") as Node3D).transform * board_pose * AABB(-BramBay.BOARD_SIZE * 0.5, BramBay.BOARD_SIZE)
+	_box(result, _xz(board.get_center()), _xz(board.size) * 0.5, "job board")
 	# These authored footprints are also treated as obstacles for clear routes.
 	for fissure: Node3D in world.get_node("Fissures").get_children():
 		_box(result, _xz(fissure.position), Vector2.ONE * OreFissure.FOOTPRINT_HALF_M, str(fissure.name))
@@ -272,10 +276,13 @@ static func _fixed_obstacles(world: Node3D) -> Dictionary[Vector2i, String]:
 	var quill_ship: QuillShip = QuillShip.build()  # slice 408
 	_scene_colliders(result, quill_ship, Transform3D.IDENTITY)
 	quill_ship.free()
+	for box: Rect2 in Structures.Lots.footprints().values():
+		_box(result, box.get_center(), box.size * 0.5, "house lot")
 	for prop: Rect2 in WonkyColony.footprints():  # the collapse: not solid, but nobody wants them in a lane
 		_box(result, prop.get_center(), prop.size * 0.5, "wonky colony")
 	_box(result, HonestyTin.FOOTPRINT.get_center(), HonestyTin.FOOTPRINT.size * 0.5, "honesty tin")  # not solid either
 	_box(result, RobotStand.FOOTPRINT.get_center(), RobotStand.FOOTPRINT.size * 0.5, "robot stand")  # nor are these
+	_box(result, Fishing.BENCH_FOOT.get_center(), Fishing.BENCH_FOOT.size * 0.5, "rod bench")
 	for id: String in StationGifts.ids():  # as if the farm had given all of them
 		for part: Dictionary in StationGifts.parts(id):
 			var ground: Rect2 = StationGifts.footprint(part)
@@ -325,7 +332,10 @@ static func _targets(world: Node3D) -> Dictionary[String, Vector2]:
 				result["%s way in" % zone] = _xz(GameState.TUNNEL_PAD) if zone == &"lava_tubes" else at
 	for entry: Vector3 in BigScatter.surface_ways_in():
 		result["surface way in %s" % entry] = _xz(entry)
-	for pad: String in ["FieldCalPad", "TunnelPad", "BramBay"]:
+	# No 2 m cell centre lies down the middle between the two posts.
+	# Sweep the last stretch with the actual box in test_drawn_paths.
+	result["BramBay"] = DrawnPaths.target("bram_bay", "works_gate").at + Vector2.RIGHT * 2.0
+	for pad: String in ["FieldCalPad", "TunnelPad"]:
 		result[pad] = _xz((world.get_node(pad) as Node3D).position)
 	result["The Maybe"] = MaybeShed.PARK_AT
 	result["Marmalade sighting mark"] = ClaimCase.MARK_AT  # slice 381

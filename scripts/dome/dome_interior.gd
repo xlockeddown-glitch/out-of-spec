@@ -265,6 +265,7 @@ func _ready() -> void:
 	kitchen.position = Vector3(-2.3, 0, -2.4)
 	add_child(kitchen)
 	kitchen.clicked.connect(cooking_ui.open)
+	kitchen.follow(cooking_ui)
 	var old_standards := OldStandardsStand.new()
 	old_standards.name = "OldStandardsStand"
 	old_standards.position = Vector3(2.88, 0.0, 2.8)  # [PLACEHOLDER] spot, clear of the tanks and the rounds
@@ -338,6 +339,10 @@ func _ready() -> void:
 
 	var species: Dictionary = GameState.get_dome_species()
 	_species_label.text = "%s  (%s)" % [_field(species, "common_name", "Unknown"), _field(species, "scientific_name", "Unclassified")]
+	# The inspect box and both mug anchors still use the original sunken slot.
+	var ring := _mug_ring as ModelSlot
+	if ring.has_model():
+		ring.raise_model(0.021)
 	_build_odalys_mug()
 	_transfer = TransferSpot.new()
 	_transfer.name = "TransferSpot"
@@ -396,6 +401,9 @@ func _build_odalys_mug() -> void:
 	coffee_mat.roughness = 0.3
 	coffee.material_override = coffee_mat
 	_odalys_mug.add_child(coffee)
+	# Seat the ceramic on the mat without moving its click box.
+	for piece: Node3D in [cup, handle, coffee]:
+		piece.position.y += 0.013
 	_odalys_mug_click = Clickable.new()
 	_odalys_mug_click.name = "OdalysMugClick"
 	_odalys_mug_click.collision_layer = 8
@@ -462,7 +470,12 @@ func _build_fish_tank() -> void:
 	shape.shape = hit
 	shape.position = Vector3(0.0, 0.3, 0.0)
 	click.add_child(shape)
-	click.clicked.connect(func() -> void: FishingUI.open_fishing($UI, "farm_tank"))
+	click.clicked.connect(func() -> void:
+		var why: String = Fishing.cast_reason("farm_tank")
+		if why != "":
+			_toast(why)
+		else:
+			FishingUI.open_fishing($UI, "farm_tank"))
 	tank.add_child(click)
 	add_child(tank)
 
@@ -526,7 +539,65 @@ func _show_mug_ring() -> void:
 				Clickable.hovered = null
 
 
+var _pet_visitors: Dictionary[String, WalkerModel] = {}
+var _pat_visits: Dictionary = {}
+var _tank_heart: Node3D
+var _showing_pet: bool
+
+
+## The dome has no walking controls. Seat visitors beside the actual tank.
+func _visit_pets(delta: float) -> void:
+	if CoopWalkers.pet_poses.is_empty() and _pet_visitors.is_empty():
+		return
+	var pats: Dictionary = {}
+	var showing: bool = false
+	for who: String in _pet_visitors.keys():
+		if not CoopWalkers.pet_poses.has(who) or GameState.place_of(who) != ZonePresence.DOME:
+			_pet_visitors[who].queue_free()
+			_pet_visitors.erase(who)
+	for who: String in CoopWalkers.pet_poses:
+		if GameState.place_of(who) != ZonePresence.DOME:
+			continue
+		var moment: PetMoment = CoopWalkers.pet_poses[who]
+		# The other animals are greeted out on the farm.
+		if moment.courting() and moment.species != "cobalt_sentinel":
+			continue
+		if not _pet_visitors.has(who):
+			var actor := WalkerModel.new(who)
+			add_child(actor)
+			actor.dress_suit(who)
+			_pet_visitors[who] = actor
+		var walker: WalkerModel = _pet_visitors[who]
+		if not moment.courting():
+			walker.position = Vector3(-1.5 + 1.8 * pats.size(), 0, 0.4)
+			pats[who] = walker
+			continue
+		showing = true
+		walker.position = _sentinel_tank.position + Vector3(1.3, -0.6, 0)
+		if moment != PetMoment.lead(CoopWalkers.pet_poses, moment.species):
+			walker.position.z += 0.9
+			continue
+		var spider: Node3D = _sentinel_tank.tarantula
+		_sentinel_tank._pose()
+		moment.point = spider.global_position
+		if not GameSettings.reduced_effects():
+			var t: float = moment.clock()
+			spider.rotation.y += 0.48 * sin(PI * t)
+			if moment.rich and t >= 6 and t < 7:
+				spider.rotation.x -= 0.4 * sin(PI * t)
+			spider.position.y += (0.14 if moment.phase == "happy" else 0.045) * absf(sin(PI * t))
+		if _tank_heart == null:
+			_tank_heart = PetMoment.heart(_sentinel_tank, 1.1)
+		_tank_heart.visible = moment.phase in ["home", "happy", "late"]
+	if _showing_pet and not showing:
+		_sentinel_tank._pose()
+		_tank_heart.hide()
+	_showing_pet = showing
+	PetFollower.sync(self, _pat_visits, pats, null, delta)
+
+
 func _process(delta: float) -> void:
+	_visit_pets(delta)
 	# Close to a tank the card stays as it was: the lens frames her beside it, so a change nudges the lens.
 	_fold_card(_card_whole if closeup != null and closeup.tank_shown() != null else _on_main_tank())
 	_refresh_status()
@@ -570,6 +641,8 @@ func _process(delta: float) -> void:
 				next_hint = _plain_hint()
 		else:
 			next_hint = SILK_HINT if _gives_silk(shown) else shown.hint if shown.hint != "" else _plain_hint()
+			if shown.name == &"FishTankClick" and not GameState.fishing_poles.has(GameState.local_player_id):
+				next_hint = Fishing.NEED_POLE
 	if _hint_label.text != next_hint:
 		_hint_label.text = next_hint
 
@@ -610,6 +683,8 @@ func _update_verb_prompt() -> void:
 
 
 func _name_of(item: Clickable) -> String:
+	if item.name == &"FishTankClick" and not GameState.fishing_poles.has(GameState.local_player_id):
+		return Fishing.NEED_POLE
 	if _gives_silk(item):
 		return SILK_NAME
 	return item.hint if item.hint != "" else String(item.name)
@@ -695,10 +770,8 @@ func _on_skill_leveled(player_id: String, skill_id: String, _level: int) -> void
 
 func _on_terrarium_clicked() -> void:
 	var species: Dictionary = GameState.get_dome_species()
-	var which: String = ("the thermometer and hygrometer" if GameState.is_in_service(GameState.THERMOMETER_ID)
-		else "the hygrometer")
-	_substrates.inspect("main", "%s: ideal %s °C, relative humidity %s %%. Keep %s within MPE and she keeps webbing." % [
-		_field(species, "common_name", "?"), _field(species, "ideal_temp_c", "?"), _field(species, "ideal_humidity_pct", "?"), which])
+	_substrates.inspect("main", "%s: likes %s °C, humidity %s %%." % [
+		_field(species, "common_name", "?"), _field(species, "ideal_temp_c", "?"), _field(species, "ideal_humidity_pct", "?")])
 
 
 func _on_spool_clicked() -> void:
@@ -723,9 +796,9 @@ func _on_sentinel_clicked() -> void:
 		return
 	var species: Dictionary = DataManager.get_record(GameState.SPECIES_TABLE, StringName(id))
 	var reading: float = GameState.enclosure_humidity_reading(id)
-	_substrates.inspect(id, "%s: ideal relative humidity (%s ± %s) %%, now %s." % [_sentinel_name(),
+	_substrates.inspect(id, "%s: likes humidity (%s ± %s) %%, now %s." % [_sentinel_name(),
 		_field(species, "ideal_humidity_pct", "?"), _field(species, "humidity_tolerance_pct", "?"),
-		TagOut.NO_READING + " (hygrometer tagged %s)" % TagOut.TAG if GameState.is_tagged(GameState.HYGROMETER_ID)
+		"%s (hygrometer tagged %s)" % [TagOut.NO_READING, TagOut.TAG] if GameState.is_tagged(GameState.HYGROMETER_ID)
 		else "not set" if is_nan(reading) else SP811.number(reading, 1) + " %"])
 
 
@@ -760,10 +833,10 @@ func _on_terracotta_clicked() -> void:
 	_substrates.inspect(_terracotta_tank.species_id, _climate_text(_terracotta_tank.species_id))
 
 
-## "Terracotta Knee: ideal (27 ± 2.5) °C and relative humidity (40 ± 6) %."
+## "Terracotta Knee: likes (27 ± 2.5) °C, humidity (40 ± 6) %."
 func _climate_text(id: String) -> String:
 	var species: Dictionary = DataManager.get_record(GameState.SPECIES_TABLE, StringName(id))
-	return "%s: ideal (%s ± %s) °C and relative humidity (%s ± %s) %%." % [_field(species, "common_name", "?"),
+	return "%s: likes (%s ± %s) °C, humidity (%s ± %s) %%." % [_field(species, "common_name", "?"),
 		_field(species, "ideal_temp_c", "?"), _field(species, "temp_tolerance_c", "?"),
 		_field(species, "ideal_humidity_pct", "?"), _field(species, "humidity_tolerance_pct", "?")]
 
@@ -899,10 +972,14 @@ func _watch_moods() -> void:
 		tank.sulk_changed.connect(_on_sulk_changed)
 
 
-## Under what the click on the tank has just shown: the toast, or the panel that offers a bed.
+## With what the click on the tank has just shown: in the toast as far as it fits, the most
+## pressing first, or under the panel that offers a bed.
 func _say_mood(tank: Terrarium) -> void:
 	var care: String = SpiderCare.look_text(GameState, SpiderCare.MAIN if tank.species_id == "" else tank.species_id)
-	var text: String = " ".join([tank.molt_text(), tank.mood_text(), tank.habit_text(), tank.hoard_text(), care].filter(func(part: String) -> bool: return part != ""))
+	var looks: Array[String] = [tank.molt_text(), tank.mood_text(), tank.hoard_text(), care, tank.habit_text()]
+	if tank.species_id == "":
+		looks.append("Keep both dials in tolerance." if GameState.is_in_service(GameState.THERMOMETER_ID) else "Keep the hygrometer in tolerance.")
+	var text: String = " ".join(looks.filter(func(part: String) -> bool: return part != ""))
 	if text == "":
 		return
 	if _substrates.visible:
@@ -910,6 +987,14 @@ func _say_mood(tank: Terrarium) -> void:
 			_substrates._description += "\n" + text
 			_substrates._refresh_status()
 	elif _toast_left > 0.0 and _toast_frame == Engine.get_process_frames():
+		var plain: String = GameState.tank_card(_substrates._tank, _substrates._description)
+		if _toast_text.contains(plain):
+			# Why a robot left her spool comes before the last of her looks, where she sits.
+			var shelf: String = GameState.silk_shelf_line(_substrates._tank).strip_edges()
+			looks.insert(4, shelf + "." if shelf != "" else "")
+			text = _toast_text.replace(plain, GameState.tank_card(_substrates._tank, _substrates._description, looks))
+			_toast_text = ""
+			_toast_left = 0.0
 		_toast(text)
 
 

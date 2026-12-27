@@ -49,7 +49,7 @@ func _mount(window: Vector2i) -> SubViewport:
 func _full_phone(window: Vector2i, gossamer: String, damaged: bool, at_bay: bool = false) -> FieldPhoneHUD:
 	var viewport: SubViewport = _mount(window)
 	var hud: FieldPhoneHUD = HudScene.instantiate() as FieldPhoneHUD
-	viewport.add_child(hud)
+	preload("res://tests/test_phone_scope.gd").mount_open(viewport, hud)
 	hud.set_clock("DAY 12  14:30")
 	hud.set_credits(12345)
 	hud.set_ore(2)
@@ -145,7 +145,7 @@ func test_relay_status_fully_shown_and_phone_inside_screen() -> String:
 func test_a_faded_silk_says_so_on_the_relay_line() -> String:
 	var viewport: SubViewport = _mount(SIZES[0])
 	var hud: FieldPhoneHUD = HudScene.instantiate() as FieldPhoneHUD
-	viewport.add_child(hud)
+	preload("res://tests/test_phone_scope.gd").mount_open(viewport, hud)
 	var said: Array[String] = []
 	for word: String in ["", "fresh", "tired", "nearly spent"]:
 		hud.set_relay(true, false, "1", true, "", true, word)
@@ -187,7 +187,7 @@ func test_the_exposure_line_follows_a_new_rover_and_lets_go() -> String:
 	GameState.suspect_units["hygrometer"] = 0
 	var hud: FieldPhoneHUD = HudScene.instantiate() as FieldPhoneHUD
 	var viewport: SubViewport = _mount(Vector2i(1280, 720))
-	viewport.add_child(hud)
+	preload("res://tests/test_phone_scope.gd").mount_open(viewport, hud)
 	await _frames()
 	var label: Label = hud.find_child("ExposureLabel", true, false)
 	var before: String = label.text
@@ -506,7 +506,7 @@ func test_term_explanations_exist_and_guide_rows_are_whole() -> String:
 	if not terms[0].contains(Controls.prompt(&"rover_zero_steering")):
 		return "The drift line must name the live zero-steering key"
 	var hud: FieldPhoneHUD = HudScene.instantiate() as FieldPhoneHUD
-	_tree().root.add_child(hud)
+	preload("res://tests/test_phone_scope.gd").mount_open(_tree().root, hud)
 	await _frames(2)
 	var problem: String = ""
 	var drift: Label = hud.get_node("%DriftValue")

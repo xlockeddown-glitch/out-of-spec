@@ -3,19 +3,22 @@ extends RefCounted
 ## and no other sign moved, neither its spot in the game nor the spot where it is drawn.
 
 const POLAR := &"polar_caps"
-## Where the other signs stood before slice 390 (their x, z), so a stray move shows.
+## Where the other signs stood before slice 390 (their x, z), so a stray move shows. The Badlands sign has
+## since moved past the drive to Bram's bay.
 const OTHERS: Dictionary[StringName, Vector2] = {
-	&"lab_quarter": Vector2(-17.6, 2.5), &"badlands": Vector2(24.56, -0.92), &"basalt_ridge": Vector2(34.0, -5.0),
+	&"lab_quarter": Vector2(-17.6, 2.5), &"badlands": Vector2(36.16, -2.12), &"basalt_ridge": Vector2(34.0, -5.0),
 	&"landing_field": Vector2(13.0, 19.6), &"flooded_aquifer": Vector2(-42.37816, -4.467742),
 	&"valles_marineris": Vector2(42.39945, 5.78307), &"olympus_caves": Vector2(6.707108, 39.77818),
 	&"colony_mine": Vector2(19.56925, -23.63385), &"frost_flats": Vector2(8.809269, -23.161926),
 	&"ice_caves": Vector2(-0.77262974, -46.88992),
 }
+## A sign drawn beside its spot, not on it: the walk to the south road crosses the Olympus sign's own spot.
+const DRAWN: Dictionary[StringName, Vector2] = {&"olympus_caves": Vector2(5.783228, 40.16086)}
 ## Where each built sign's foot is: its spot, and the height of the ground there.
 const FEET: Dictionary[StringName, Vector3] = {
-	&"lab_quarter": Vector3(-17.6, 0.0, 2.5), &"badlands": Vector3(24.56, 0.0, -0.92), &"basalt_ridge": Vector3(34.0, -0.0039, -5.0),
+	&"lab_quarter": Vector3(-17.6, 0.0, 2.5), &"badlands": Vector3(36.16, -0.0156, -2.12), &"basalt_ridge": Vector3(34.0, -0.0039, -5.0),
 	&"landing_field": Vector3(13.0, 0.0, 19.6), &"flooded_aquifer": Vector3(-42.3782, -0.049, -4.4677),
-	&"valles_marineris": Vector3(42.3994, 0.1704, 5.7831), &"olympus_caves": Vector3(6.7071, 0.0307, 39.7782),
+	&"valles_marineris": Vector3(42.3994, 0.1704, 5.7831), &"olympus_caves": Vector3(5.7832, 0.0374, 40.1609),
 	&"colony_mine": Vector3(19.5693, 0.0, -23.6339), &"frost_flats": Vector3(8.8093, 0.0, -23.1619),
 	&"ice_caves": Vector3(-0.7726, -0.312, -46.8899), &"polar_caps": Vector3(-45.2033, -0.2005, -0.5224),
 }
@@ -58,7 +61,7 @@ func test_polar_caps_sign_is_out_from_behind_the_pump_house() -> String:
 			return "the %s sign is gone" % id
 		if (other["at"] as Vector2).distance_to(OTHERS[id]) > 0.01:
 			return "the %s sign moved to %s" % [id, other["at"]]
-		if DrawnPosts.exit_sign(other).distance_to(OTHERS[id]) > 0.01:
+		if DrawnPosts.exit_sign(other).distance_to(DRAWN.get(id, OTHERS[id])) > 0.01:
 			return "the %s sign is drawn at %s" % [id, DrawnPosts.exit_sign(other)]
 	return ""
 

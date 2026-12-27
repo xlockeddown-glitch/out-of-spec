@@ -2,7 +2,8 @@ extends RefCounted
 
 
 const FillSites: GDScript = preload("res://tests/helpers/fill_sites.gd")
-const PINNED: Array = [[1, 380, 1080767014], [2, 375, 1807978003], [4, 373, 2600221895], [357, 330, 3529469414]]  # [seed, pieces, hash]; recorded again when the ground round the Zero Stone was kept clear (the fill lays itself round it), as was done for the Quiet House and the landing ground (before: 380, 324, 373, 349 pieces)
+# Re-pinned in slice 761: the new foot trails and the turned bay drive keep pieces off more ground, and every blocked piece shifts the rolls after it.
+const PINNED: Array = [[1, 349, 1019976882], [2, 360, 1585758324], [4, 374, 3446394867], [357, 352, 2401392827]]  # seeds 4 and 357 recorded again when the Badlands sign moved past the drive to Bram's bay (before: 372 and 348 pieces); [seed, pieces, hash]; recorded again when the ground round the Zero Stone was kept clear (the fill lays itself round it), as was done for the Quiet House and the landing ground (before: 380, 324, 373, 349 pieces)
 
 func test_seeded_clearance_and_spaced_clumps() -> String:
 	var fill := OuterFill.new()
@@ -111,7 +112,8 @@ func _check_layout(list: Array[Dictionary], world_seed: int, clumps_needed: bool
 		for start: int in clumps:
 			if list[start].biome == biome:
 				groups += 1
-		if clumps_needed and groups < (6 if biome == OuterFill.L else 2):
+		# The landing field keeps one: the shuttle and market trails, the slab and the gantry groups leave room for about two.
+		if clumps_needed and groups < (6 if biome == OuterFill.L else 1 if biome == OuterFill.P else 2):
 			return "Too few clumps in %s: %d" % [biome, groups]
 	for start: int in clumps:
 		var centre: Vector2 = list[start].at
@@ -278,7 +280,7 @@ func _drawn_problem(fill: OuterFill, world_seed: int) -> String:
 	if fill.find_children("*", "CPUParticles3D", true, false).size() != steam or fill.get_child_count() != fill._groups.size() + steam:
 		return "Seed %d has %d outer nodes for %d groups and %d vents" % [world_seed, fill.get_child_count(), fill._groups.size(), steam]
 	var over := {}
-	for cells: Dictionary in [UmbraCamp.cells(), CupboardCrack.cells(), SnowBank.cells(), GameState.dug, GameState.stone_pieces]:
+	for cells: Dictionary in [UmbraCamp.cells(), CupboardCrack.cells(), SnowBank.cells(), GameState.dug, GameState.stone_pieces, Structures.Lots.cells()]:
 		over.merge(cells)
 	for origin: Vector2i in GameState.structures:
 		for cell: Vector2i in Structures.footprint(origin, str(GameState.structures[origin].kind), int(GameState.structures[origin].get("rot", 0))):

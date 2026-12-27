@@ -106,9 +106,13 @@ def no():
 
 
 def phone():
-    """The field phone: ti-ding."""
+    """The field phone: two soft, low notes going down. Bright rising ones sounded like a coin."""
     t = clock(0.7)
-    return 0.6 * pluck(t, 0.0, 1174.7, 14) + 0.75 * pluck(t, 0.1, 1568.0, 8)
+    out = np.zeros(t.size)
+    for at, pitch, loud in [(0.0, 523.3, 0.7), (0.15, 392.0, 0.6)]:
+        x = np.maximum(t - at, 0)
+        out += loud * np.minimum(x * 90, 1) * np.exp(-12 * x) * np.sin(2 * np.pi * pitch * x)
+    return out
 
 
 def spool():

@@ -81,7 +81,7 @@ func test_cooking_consumes_ingredients_and_gives_a_dish_and_xp() -> String:
 	gs.player_skill_xp = {}
 	_crops(gs, "biscuit_reed", 3)
 	var before: int = gs.skill_xp("cooking")
-	var out: Dictionary = gs.cook_dish("reed_porridge", ME)
+	var out: Dictionary = preload("res://tests/helpers/cook.gd").cook(gs, "reed_porridge", ME)
 	var problem := ""
 	if not bool(out.get("ok", false)):
 		problem = "Cooking failed: %s" % [out]
@@ -100,7 +100,7 @@ func test_cooking_consumes_ingredients_and_gives_a_dish_and_xp() -> String:
 func test_cooking_refuses_when_ingredients_are_short_and_takes_nothing() -> String:
 	var gs: GameStateScript = _state()
 	_crops(gs, "biscuit_reed", 1)
-	var out: Dictionary = gs.cook_dish("reed_porridge", ME)
+	var out: Dictionary = preload("res://tests/helpers/cook.gd").cook(gs, "reed_porridge", ME)
 	var problem := ""
 	if bool(out.get("ok", true)):
 		problem = "Cooking with one reed should be refused."
@@ -118,9 +118,9 @@ func test_cooking_refuses_below_the_recipe_level_and_unknown_recipes() -> String
 	_crops(gs, "lensberry", 3)
 	_crops(gs, "bubble_pods", 3)
 	var problem := ""
-	if bool(gs.cook_dish("berry_broth", ME).get("ok", true)):
+	if bool(preload("res://tests/helpers/cook.gd").cook(gs, "berry_broth", ME).get("ok", true)):
 		problem = "An experiment recipe cooked without being discovered."
-	elif bool(gs.cook_dish("no_such_dish", ME).get("ok", true)):
+	elif bool(preload("res://tests/helpers/cook.gd").cook(gs, "no_such_dish", ME).get("ok", true)):
 		problem = "A missing recipe cooked."
 	elif Cooking.status(gs, ME, "turnip_soup") != "locked":
 		problem = "A level 8 start recipe should be locked at level 1, is %s." % Cooking.status(gs, ME, "turnip_soup")
@@ -148,7 +148,7 @@ func test_experiment_discovers_a_recipe_then_it_can_be_cooked() -> String:
 	else:
 		_crops(gs, "lensberry", 2)
 		_crops(gs, "bubble_pods", 1)
-		if not bool(gs.cook_dish("berry_broth", ME).get("ok", false)):
+		if not bool(preload("res://tests/helpers/cook.gd").cook(gs, "berry_broth", ME).get("ok", false)):
 			problem = "A discovered recipe would not cook."
 	gs.free()
 	return problem
@@ -244,7 +244,7 @@ func test_fish_are_taken_by_the_id_fishing_listed_and_a_failed_take_gives_no_dis
 	var gs: GameStateScript = _state()
 	_crops(gs, "biscuit_reed", 1)
 	Cooking.fishing_override = _fake_fishing(["fish_carp"], false)
-	var ok: Dictionary = gs.cook_dish("fish_fry", ME)
+	var ok: Dictionary = preload("res://tests/helpers/cook.gd").cook(gs, "fish_fry", ME)
 	if not bool(ok.get("ok", false)) or not (Cooking.fishing_override.get("held") as Array).is_empty():
 		problem = "A fish listed as fish_carp should be taken as fish_carp: %s." % [ok]
 	gs.free()
@@ -252,7 +252,7 @@ func test_fish_are_taken_by_the_id_fishing_listed_and_a_failed_take_gives_no_dis
 		gs = _state()
 		_crops(gs, "biscuit_reed", 1)
 		Cooking.fishing_override = _fake_fishing(["carp"], true)
-		var out: Dictionary = gs.cook_dish("fish_fry", ME)
+		var out: Dictionary = preload("res://tests/helpers/cook.gd").cook(gs, "fish_fry", ME)
 		if bool(out.get("ok", true)) or gs.dishes_held.has(ME) or _crop_count(gs, "biscuit_reed") != 1:
 			problem = "A failed fish take must refuse with nothing used: %s." % [out]
 		gs.free()
@@ -314,7 +314,7 @@ func test_a_recipe_card_teaches_once_and_unlocks_cooking() -> String:
 		_crops(gs, "dust_turnip", 3)
 		_crops(gs, "suncatch_squash", 1)
 		var xp_before: int = gs.skill_xp("cooking")
-		var out: Dictionary = gs.cook_dish("turnip_bake", ME)
+		var out: Dictionary = preload("res://tests/helpers/cook.gd").cook(gs, "turnip_bake", ME)
 		if not bool(out.get("ok", false)):
 			problem = "The learned recipe would not cook: %s" % [out]
 		elif gs.skill_xp("cooking") - xp_before < Cooking.source_xp(Cooking.CARD_SOURCE):
@@ -707,7 +707,7 @@ func test_fish_hook_returns_nothing_when_fishing_is_absent() -> String:
 	var problem := ""
 	if Cooking.have(gs, ME, "fish_any") != 0:
 		problem = "No fish should be held."
-	elif bool(gs.cook_dish("fish_fry", ME).get("ok", true)):
+	elif bool(preload("res://tests/helpers/cook.gd").cook(gs, "fish_fry", ME).get("ok", true)):
 		problem = "A fish recipe cooked with no fish."
 	gs.free()
 	return problem

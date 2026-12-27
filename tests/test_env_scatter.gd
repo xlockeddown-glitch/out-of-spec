@@ -135,6 +135,40 @@ func test_season_for_day_boundaries() -> String:
 	return ""
 
 
+func test_sparse_swirls_keep_the_same_cells_and_turns() -> String:
+	var models: Array[StringName] = [&"env_dust_devil_track", &"env_dust_devil_track_b", &"env_dust_devil_track_c"]
+	var seen: Array[StringName] = []
+	for world: int in SEEDS:
+		var spring := EnvScatter._seasonal_for(world, &"spring", false)
+		var expected: Dictionary[Vector2, StringName] = {}
+		for cell: Vector2i in EnvScatter._accepted_cells:
+			# Ten of 256 rolls, down from 28. The other salts stay independent.
+			if (SurfaceScatter.cell_hash(world, cell.x, cell.y, EnvScatter.SALT_SEASON_ROLL) & 255) >= 10:
+				continue
+			var at := EnvScatter._jitter_in_cell(world, cell, EnvScatter.SALT_SEASON_JX, EnvScatter.SALT_SEASON_JZ)
+			if EnvScatter._is_point_clear(at, Terrain.cell_at(at)) and EnvScatter._is_flat(at):
+				expected[at] = models[SurfaceScatter.cell_hash(world, cell.x, cell.y, EnvScatter.SALT_SEASON_MODEL) % 3]
+		if spring.size() != expected.size():
+			return "Seed %d had %d spring tracks instead of %d." % [world, spring.size(), expected.size()]
+		for prop: Dictionary in spring:
+			if prop.kind != &"track" or expected.get(prop.at) != prop.model:
+				return "A swirl lost its steady position or shape."
+			var cell := Vector2i((prop.at / EnvScatter.CELL_M).floor())
+			var turn := SurfaceScatter.cell_hash(world, cell.x, cell.y, EnvScatter.SALT_SEASON_YAW) % 64
+			if not is_equal_approx(prop.yaw, turn * TAU / 64.0):
+				return "A swirl lost its turn."
+			if prop.model not in seen:
+				seen.append(prop.model)
+		for prop: Dictionary in EnvScatter._seasonal_for(world, &"summer", false):
+			if prop.model in models or prop.kind == &"track":
+				if prop.kind != &"track" or expected.get(prop.at) != prop.model:
+					return "A summer swirl changed its place or shape."
+		for prop: Dictionary in EnvScatter._seasonal_for(world, &"winter", false):
+			if prop.model in models:
+				return "A swirl replaced winter frost."
+	return "" if seen.size() == 3 else "Missing a dust swirl."
+
+
 func test_seasonal_models_by_season() -> String:
 	for seed_value: int in SEEDS:
 		var winter: Array[Dictionary] = EnvScatter.seasonal_props(seed_value, 22)
@@ -150,14 +184,14 @@ func test_seasonal_models_by_season() -> String:
 		var summer_counts: Dictionary[StringName, int] = _models_in(summer)
 		if summer_counts.get(&"env_greenhouse_moss_patch", 0) == 0:
 			return "Seed %d summer has no env_greenhouse_moss_patch" % seed_value
-		if summer_counts.get(&"env_dust_devil_track", 0) == 0:
-			return "Seed %d summer has no env_dust_devil_track" % seed_value
+		if not summer.any(func(prop: Dictionary) -> bool: return prop.kind == &"track" and prop.model in EnvScatter.TRACKS):
+			return "Seed %d summer has no dust swirl" % seed_value
 		if summer_counts.get(&"env_frost_patch", 0) > 0 or summer_counts.get(&"env_frost_rock", 0) > 0:
 			return "Seed %d summer has frost props" % seed_value
 
 		var autumn: Array[Dictionary] = EnvScatter.seasonal_props(seed_value, 15)
 		var autumn_counts: Dictionary[StringName, int] = _models_in(autumn)
-		for forbidden: StringName in [&"env_frost_patch", &"env_frost_rock", &"env_greenhouse_moss_patch", &"env_greenhouse_moss_patch_dormant", &"env_dust_devil_track"]:
+		for forbidden: StringName in [&"env_frost_patch", &"env_frost_rock", &"env_greenhouse_moss_patch", &"env_greenhouse_moss_patch_dormant", &"env_dust_devil_track", &"env_dust_devil_track_b", &"env_dust_devil_track_c"]:
 			if autumn_counts.get(forbidden, 0) > 0:
 				return "Seed %d autumn has forbidden prop %s" % [seed_value, forbidden]
 

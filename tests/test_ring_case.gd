@@ -9,7 +9,7 @@ const STAY: String = RingCase.STAY_QUEST
 const LANDED: Dictionary = { "step": 9, "reads": ["shelter", "zero", "span", "here", "card"], "air": 3990, "why": true, "day": 7 }
 ## Every press from the call to the end, and the stage each leads to.
 const PLAY: Array[Array] = [[["answer"], "ring_read"], [["swap"], "swapped"], [["sort", "room_unit", 0, 0], "sorted"], [["span"], "wall_wrong"],
-	[["days", "", 100, 4], "days_given"], [["scrub", "", 180, 0], "scrubber_known"], [["places", "", 170, 0], "places_known"], [["tell"], "told"]]
+	[["days", "", 100, 0], "days_given"], [["scrub", "caught", 0, 0], "scrubber_known"], [["places", "", 170, 0], "places_known"], [["tell"], "told"]]
 var _first: First = First.new()
 
 
@@ -87,11 +87,10 @@ func test_wrong_answers_cost_an_hour_and_give_a_hint_and_never_a_dead_end() -> S
 		var line: Callable = RingCase.line
 		for part: Array in [
 				["swapped", [["sort", "room_room", 0, 0, line.call("sort_room_room") % "1800"], ["sort", "unit_unit", 0, 0, line.call("sort_unit_unit") % "1300"], ["sort", "unit_room", 0, 0, line.call("sort_unit_room")]]],
-				["wall_wrong", [["days", "", 60, 4, line.call("slope_low")], ["days", "", 150, 4, line.call("slope_high")], ["days", "", 100, 0, line.call("doubt_narrow")],
-					["days", "", 100, 3, line.call("doubt_narrow")], ["days", "", 100, 7, line.call("doubt_wide")]]],
-				["days_given", [["scrub", "", 295, 0, line.call("scrub_in")], ["scrub", "", 115, 0, line.call("scrub_out")], ["scrub", "", 180000, 0, line.call("scrub_grams")], ["scrub", "", 0, 0, line.call("scrub_sum")]]],
+				["wall_wrong", [["days", "", 60, 0, line.call("slope_low")], ["days", "", 150, 0, line.call("slope_high")]]],
+				["days_given", [["scrub", "in", 0, 0, line.call("scrub_in")], ["scrub", "out", 0, 0, line.call("scrub_out")]]],
 				["scrubber_known", [["places", "", 240, 0, line.call("places_most")], ["places", "", 190, 0, line.call("places_best")], ["places", "", 180, 0, line.call("places_middle")],
-					["places", "", 171, 0, line.call("places_middle")], ["places", "", 160, 0, line.call("places_few") % "10"]]]]:
+					["places", "", 160, 0, line.call("places_few") % "10"]]]]:
 			var why: String = _called(farm, walkers, part[0])
 			if why != "":
 				return why
@@ -148,7 +147,7 @@ func test_steps_out_of_order_and_nonsense_are_refused_for_free() -> String:
 			for other: int in PLAY.size():
 				if other != at and _do(farm, PLAY[other][0]).ok:
 					return "%s shouldn't work at '%s'." % [PLAY[other][0], farm.ring_stage]
-			for bad: Array in [["lunch"], ["vote", "", 1, 1], ["sort", "both", 0, 0], ["sort", "", 0, 0], ["days", "room_unit", 100, 4], ["days", "", -100, 4], ["days", "", 100, -4], ["scrub", "", 2000000, 0]]:
+			for bad: Array in [["lunch"], ["vote", "", 1, 1], ["sort", "both", 0, 0], ["sort", "", 0, 0], ["days", "room_unit", 100, 4], ["days", "", -100, 4], ["days", "", 100, -4], ["scrub", "", 2000000, 0], ["places", "", 171, 0], ["days", "", 100, 4], ["scrub", "", 180000, 0]]:
 				if _do(farm, bad).ok:
 					return "%s should be refused." % [bad]
 			if farm.groundfall_state != before or GameClock.elapsed_days != now:
@@ -208,7 +207,7 @@ func test_the_days_never_tick() -> String:
 		var before: Dictionary = farm.groundfall_state.duplicate(true)
 		GameClock.elapsed_days += 60.0
 		farm.claim_quests()
-		if why == "" and (farm.groundfall_state != before or farm.ring_stage != "days_given" or not farm.ring_answer("scrub", "", 180).ok):
+		if why == "" and (farm.groundfall_state != before or farm.ring_stage != "days_given" or not farm.ring_answer("scrub", "caught", 0).ok):
 			why = "Sixty days later the card should be just as it was."
 		return why
 	)
@@ -311,7 +310,7 @@ func test_a_guest_does_every_step_and_is_sent_only_what_was_found() -> String:
 		farm.groundfall_state = LANDED.duplicate(true)
 		walkers.stand(HOST, Vector3(RingCase.RADIO_AT.x, 0, RingCase.RADIO_AT.y))
 		FarmCommands.guest = true
-		var direct: Array = [farm.ring_step("answer"), farm.ring_answer("scrub", "", 180)]
+		var direct: Array = [farm.ring_step("answer"), farm.ring_answer("scrub", "caught", 0)]
 		FarmCommands.guest = false
 		for answer: Dictionary in direct:
 			if answer.ok or answer.line != RingCase.line("not_host"):

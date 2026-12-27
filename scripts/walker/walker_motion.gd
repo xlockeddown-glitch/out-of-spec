@@ -6,10 +6,9 @@ extends RefCounted
 ## model itself, its collider or its speed. Every number here is a [PLACEHOLDER].
 
 const MOVING_MPS: float = 0.1
-## Steps a second at most: a faster walk takes longer steps, so the feet never blur.
-const MAX_STEPS_PER_S: float = 4.6
+## Cap the cadence beyond a normal run, even with a speed bonus.
+const MAX_STEPS_PER_S: float = 9.2
 const EASE_PER_S: float = 11.0
-const LEG_RAD: float = 0.92
 const FOOT_LIFT_M: float = 0.15
 const BOB_M: float = 0.085
 const LEAN_RAD: float = 0.15
@@ -59,6 +58,12 @@ const CARRY_SWING: float = 0.2
 ## Whether the fuel can hangs in its right hand.
 var carries: bool = false
 
+var bump_s: float = 0.0
+var _last_speed: float = 0.0
+var _last_yaw: float = 0.0
+var _lean: float = 0.0
+var _kick: float = 0.0
+var _next_kick: float = 0.0
 var _phase: float = 0.0
 var _gait: float = 0.0
 var _still_s: float = 0.0
@@ -73,6 +78,11 @@ var _burden: float = 0.0
 
 ## Forgets the walk and the pose, for a model that was put back at rest.
 func reset() -> void:
+	_last_speed = 0.0
+	_lean = 0.0
+	_kick = 0.0
+	_next_kick = 0.0
+	bump_s = 0.0
 	_phase = 0.0
 	_gait = 0.0
 	_still_s = 0.0
@@ -98,6 +108,58 @@ func shows_meter() -> bool:
 	return is_tapping() or (_reading_s > 0.0 and not carries)
 
 
+func ride(model: WalkerModel, kind: String, delta: float) -> void:
+	var board: bool = kind == FirstWheels.BOARD
+	var still: bool = GameSettings.reduced_effects()
+	var speed: float = absf(model.speed_mps)
+	var yaw: float = model.global_rotation.y
+	var turn: float = angle_difference(_last_yaw, yaw) / maxf(delta, 0.001) if _last_speed > 0.0 else 0.0
+	_last_yaw = yaw
+	_lean = 0.0 if still else move_toward(_lean, clampf(turn * 0.04, -0.17, 0.17), delta)
+	bump_s = maxf(0.0, bump_s - delta)
+	var hop: float = 0.0 if still else 0.06 * sin(PI * bump_s / 0.26)
+	model._ride_slot.position.y = hop
+	var spin: float = -speed * delta / (0.11 if board else 0.14)
+	for wheel: Node3D in model._wheels:
+		wheel.rotation.x += spin
+	if model._stem != null:
+		model._stem.rotation = Vector3(0, _lean, 0)
+		model._wheels[0].rotation.y = _lean
+
+	_next_kick -= delta
+	if speed < MOVING_MPS or speed < _last_speed - 0.02:
+		_kick = 0.0
+		_next_kick = 0.0
+	elif _next_kick <= 0.0:
+		_kick = 0.48
+		_next_kick = 0.62 if speed > _last_speed + 0.02 else 2.1
+	_last_speed = speed
+	_kick = maxf(0.0, _kick - delta)
+	var push: float = sin(PI * _kick / 0.48) * (0.35 if still else 1.0)
+	var lift: float = ((0.3 if board else 0.2) + hop) / model._figure.scale.y
+	model._figure.rotation.y = -1.32 if board else 0.0
+	model.pose_upper(lift - (0.065 if board else 0.0), Vector3(-0.1, 0.4 if board else 0.0, _lean), Vector3.ONE)
+	model.pose_head(Vector3(0.08, 0.8 if board else 0.0, 0.0))
+	for side: int in 2:
+		var leg: Node3D = model._legs[side]
+		var sign_x: float = -1.0 if side == 0 else 1.0
+		var kick: float = push if side == 1 else 0.0
+		# Pivot the push at the hip. The boot swings out past the deck before dipping.
+		leg.rotation = Vector3((0.16 if board else 0.0) - 0.68 * kick, 0.0, 0.48 * kick)
+		leg.position = Vector3(sign_x * (0.18 if board else 0.1), model._leg_y + lift, 0.0)
+		if not board:
+			leg.position.z = sign_x * 0.12
+		var hip := Vector3.UP * model._leg_y
+		leg.position += (hip - leg.basis * hip) * kick
+		# Follow the measured sole, including the tilted boot on the board.
+		leg.position.y += lift - (leg.transform * model._soles[side]).position.y
+		leg.position.y -= 0.055 * kick * kick
+		if board:
+			model.pose_arm(side, 0.13, 0.74, 0.12)
+		else:
+			model.pose_arm(side, 1.10, 0.0, 0.52)
+
+
 func advance(model: WalkerModel, delta: float, drinking: bool = false) -> void:
 	var speed: float = model.speed_mps
 	var moving: bool = speed >= MOVING_MPS
@@ -108,14 +170,18 @@ func advance(model: WalkerModel, delta: float, drinking: bool = false) -> void:
 	_reading_s = 0.0 if moving else maxf(_reading_s - delta, 0.0)
 	_gait = move_toward(lerpf(_gait, 1.0 if moving else 0.0, share), 1.0 if moving else 0.0, delta * 0.5)
 	if moving:
-		var step_m: float = maxf(WalkerModel.STEP_M, speed / MAX_STEPS_PER_S)
+		var step_m: float = maxf(WalkerModel.STEP_M * WalkerModel.FIGURE_SCALE, speed / MAX_STEPS_PER_S)
 		_phase = fmod(_phase + speed * delta * PI / step_m, TAU)
 	elif _gait <= 0.0:
 		_phase = 0.0
 	var front: float = sin(_phase) * _gait
 	var rise: float = cos(_phase) * _gait
-	model.pose_leg(0, front * LEG_RAD, maxf(rise, 0.0) * FOOT_LIFT_M)
-	model.pose_leg(1, -front * LEG_RAD, maxf(-rise, 0.0) * FOOT_LIFT_M)
+	# Move the planted sole back at ground speed for one step. The other foot
+	# travels forward the same distance while lifted.
+	var travel: float = asin(sin(_phase)) / PI * WalkerModel.STEP_M * _gait
+	var angle: float = asin(travel / (2.0 * model._leg_y))
+	model.pose_leg(0, angle, maxf(rise, 0.0) * FOOT_LIFT_M)
+	model.pose_leg(1, -angle, maxf(-rise, 0.0) * FOOT_LIFT_M)
 
 	var breath: float = sin(_time * BREATH_RAD_S) * (1.0 - _gait)
 	var spring: float = absf(rise)
@@ -132,6 +198,40 @@ func advance(model: WalkerModel, delta: float, drinking: bool = false) -> void:
 	# The needle trembles at rest and jumps with each step. The dial faces back, so left is positive.
 	model.pose_needle(0.35 + 0.12 * sin(_time * 2.3) * sin(_time * 0.9) - (0.9 + 0.5 * sin(_phase * 2.0)) * _gait)
 	model.show_meter(shows_meter())
+
+
+## The game starts at once. The cast and splash play over its first sweep.
+func fish(model: WalkerModel, water: Vector3, phase: String, age: float) -> void:
+	var still: bool = GameSettings.reduced_effects()
+	var hot: bool = phase.begins_with("hot_")
+	phase = phase.trim_prefix("hot_")
+	var prize: bool = phase == "prize"
+	var swing: float = 0.0
+	var lift: float = 1.0 if still and prize else 0.0
+	var dip: float = 0.0
+	var flight: float = 1.0
+	if not still:
+		if phase in ["cast", "strike"]:
+			swing = smoothstep(0.0, 0.19, age) - smoothstep(0.19, 0.43, age)
+			flight = smoothstep(0.24, 0.57, age)
+			dip = smoothstep(0.74, 0.85, age) - smoothstep(0.85, 1.04, age)
+			if phase == "strike":
+				swing -= 0.11 * smoothstep(0.65, 1.0, age)
+		else:
+			swing = 0.55 * (smoothstep(0.0, 0.15, age) - smoothstep(0.15, 0.34, age))
+			flight = 1.0 - smoothstep(0.0, 0.34, age)
+			if phase == "catch":
+				lift = smoothstep(0.25, 0.48, age) - smoothstep(0.48, 0.85, age)
+			elif prize:
+				swing *= 1.6
+				lift = smoothstep(0.23, 0.65, age)
+	var raise: float = swing + lift * 0.7
+	model.pose_upper(lift * 0.095, Vector3(raise * (0.36 if prize else 0.12), 0, -lift * 0.08), Vector3.ONE)
+	model.pose_head(Vector3(-0.13 + lift * 0.29, 0, 0))
+	model.pose_arm(1, 0.55 + raise * 1.18, 0.13, 0.73, 0.0)
+	model.pose_arm(0, 0.48 + lift * (1.65 if prize else 0.9), -0.36 + lift * 0.7, 0.96, 0.0)
+	model.place_line(water, -1.2 + 1.68 * swing + 0.86 * lift, flight, dip, phase == "strike")
+	model.fishing_effects(water, phase, hot, age, still)
 
 
 func _pose_arms(model: WalkerModel, front: float, breath: float, share: float) -> void:
@@ -170,3 +270,21 @@ func _pose_head(model: WalkerModel, front: float, breath: float, delta: float) -
 	model.pose_head(Vector3(-TAP_NOD_RAD * _raised[0] + LEAN_RAD * 0.7 * _gait + breath * 0.012, _glance,
 		-front * ROLL_RAD * 0.8 - _glance * 0.08) + ALOFT_LOOK * _aloft)
 	model.pose_eyes(fmod(_time, BLINK_EVERY_S) > BLINK_EVERY_S - BLINK_S)
+
+
+## The shoulder leads the pick. The wrist follows through just after contact.
+func mine(model: WalkerModel, phase: String, age: float) -> void:
+	var big: bool = phase == "split"
+	var still: bool = GameSettings.reduced_effects()
+	var t: float = 0.0 if phase == "ready" else (0.41 if still else age)
+	var wind: float = smoothstep(0, 0.24, t) - smoothstep(0.24, 0.38, t)
+	var hit: float = smoothstep(0.24, 0.38, t) - smoothstep(0.4, 0.74, t)
+	var cheer: float = (1.0 if still else smoothstep(0.56, 0.85, t)) if big else 0.0
+	var lift: float = wind * (1.5 if big else 1.1) + cheer
+	var stagger: float = 0 if still else sin(PI * clampf((t - 0.38) / 0.24, 0, 1))
+	model.pose_upper(0.1 * cheer - 0.08 * hit, Vector3(0.18 * lift - 0.48 * hit, wind * 0.2, -0.13 * stagger), Vector3.ONE)
+	model.pose_head(Vector3(0.24 * cheer - hit * 0.16, 0, 0))
+	model.pose_arm(1, 0.85 + lift - hit * 0.42, 0.24, 0.53 + wind * 0.3, 0)
+	model.pose_arm(0, 0.43 + 1.7 * cheer, 0.22 + hit * 0.4, 0.38, 0)
+	model.pose_leg(0, -0.22 * stagger, 0.06 * stagger)
+	model._pick.rotation.x = -1.88 - hit * 0.45

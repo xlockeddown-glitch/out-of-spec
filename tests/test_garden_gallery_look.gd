@@ -358,11 +358,13 @@ func test_repeat_and_budget() -> String:
 					# Only the kept scenery has an owner. The dust in the sunbeam moves with the game clock.
 					if part.owner != null and part.name in ["Solid", "Panes"]:
 						surfaces.append([JoinedParts._from(scene._root, part), part.mesh.surface_get_arrays(0)])
+				# A deposit that shines today carries one more draw, its glowing mark.
+				var shines: int = scene._root.find_children("Shine", "", true, false).size()
 				scene.free()
 				if triangles > 60000:
 					return "%s exceeds the triangle budget at %d." % [id, triangles]
 				var original: int = 43 if id == W.ID else 7  # Four deposits and one pool in the gallery.
-				if draws > original + 2:
+				if draws > original + 2 + shines:
 					return "%s grew from %d to %d mesh surfaces." % [id, original, draws]
 				if pass_index == 1:
 					print("%s has %d triangles and %d mesh surfaces." % [id, triangles, draws])

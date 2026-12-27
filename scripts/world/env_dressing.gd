@@ -148,7 +148,7 @@ func _build_decals(list: Array[Dictionary]) -> void:
 	var buckets: Dictionary[String, Array] = {}
 	var order: PackedStringArray = []
 	for decal: Dictionary in list:
-		if DrawnPaths.on_drawn_path(decal["at"], float(decal["rx"])):
+		if DrawnPaths.on_drawn_path(decal["at"], maxf(decal.rx, decal.rz)):
 			continue
 		var kind := StringName(decal["kind"])
 		var variant: int = _decal_variant(decal["at"])
@@ -175,7 +175,7 @@ func _build_decals(list: Array[Dictionary]) -> void:
 func _populate(parent: Node3D, props: Array[Dictionary], drawn: Array[Dictionary]) -> void:
 	drawn.clear()
 	for prop: Dictionary in props:
-		if DrawnPaths.on_drawn_path(prop["at"], 0.5):
+		if DrawnPaths.on_drawn_path(prop["at"], EnvScatter.path_gap(prop.model, float(prop.scale))):
 			continue
 		var scene: PackedScene = _load_scene(prop["model"])
 		if scene == null:
@@ -244,7 +244,7 @@ func _refresh_decals() -> void:
 		var shown: int = 0
 		for decal: Dictionary in group["spots"]:
 			var at: Vector2 = decal["at"]
-			if _footprint_disturbed(at, float(decal["rx"])) or UmbraCamp.covers(at, maxf(decal["rx"], decal["rz"])) or CupboardCrack.covers(at, maxf(decal["rx"], decal["rz"])) or SnowBank.covers(at, maxf(decal["rx"], decal["rz"])):
+			if _footprint_disturbed(at, float(decal["rx"])) or Structures.Lots.covers(at, maxf(decal["rx"], decal["rz"])) or UmbraCamp.covers(at, maxf(decal["rx"], decal["rz"])) or CupboardCrack.covers(at, maxf(decal["rx"], decal["rz"])) or SnowBank.covers(at, maxf(decal["rx"], decal["rz"])):
 				continue
 			var basis := Basis(Vector3.UP, float(decal["yaw"])) * Basis.from_scale(Vector3(decal["rx"], 1.0, decal["rz"]))
 			multi.set_instance_transform(shown, Transform3D(basis, Vector3(at.x, Terrain.height(at, {}, true) + DECAL_THICK_M * DECAL_CENTRE_LIFT, at.y)))
@@ -345,4 +345,6 @@ func _refresh_visibility() -> void:
 			node.visible = (GameState.dug.get(cell, 0) <= 0 and not GameState.stone_pieces.has(cell)
 					and not CupboardCrack.covers(Vector2(node.position.x, node.position.z), CAMP_GAP_M)
 					and not SnowBank.covers(Vector2(node.position.x, node.position.z), CAMP_GAP_M)
-					and not UmbraCamp.covers(Vector2(node.position.x, node.position.z), CAMP_GAP_M))
+					and not Structures.Lots.covers(Vector2(node.position.x, node.position.z), CAMP_GAP_M)
+					and not UmbraCamp.covers(Vector2(node.position.x, node.position.z), CAMP_GAP_M)
+					and not Fishing.covers_bench(Vector2(node.position.x, node.position.z), CAMP_GAP_M))

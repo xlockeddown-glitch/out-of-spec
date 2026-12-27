@@ -3,6 +3,7 @@ extends Node3D
 
 signal list_found
 
+var caption: Label
 var day: int = -1
 var left: Array[Dictionary] = []
 var _spots: Array[Dictionary] = []
@@ -11,9 +12,14 @@ var _last_at: Vector2 = Vector2.INF
 var _target: Dictionary = {}
 var _dew: int = -1
 var _asking: bool = false
+var _loads: int = 0
 var _waiting: bool = false
 var _stop_waiting: Callable = Callable()
-var _sound := AudioStreamPlayer.new()
+var _sound: AudioStreamPlayer
+var _hints: Dictionary[String, MeshInstance3D] = {}
+var _kinds: Array[String] = []
+var _streak_day: int = -1
+static var _bag: Dictionary = {}
 
 
 func _exit_tree() -> void:
@@ -22,6 +28,7 @@ func _exit_tree() -> void:
 
 
 func _ready() -> void:
+	_sound = AudioStreamPlayer.new()
 	_sound.stream = PlaceSounds.MOONS[&"take"][0]
 	_sound.volume_db = PlaceSounds.DB[&"take"]
 	add_child(_sound)
@@ -29,9 +36,18 @@ func _ready() -> void:
 	GameClock.guest_time_shown.connect(_clock)
 	GameClock.day_started.connect(refresh.unbind(1))
 	GameState.world_seed_changed.connect(_redraw)
+	GameState.farm_loaded.connect(_loaded)
+	GameSettings.bus().reduced_effects_changed.connect(_redraw.unbind(1))
 	for changed: Signal in [GameState.forage_changed, GameState.structures_changed, GameState.crops_changed,
 			GameState.stone_changed, GameState.terrain_changed]:
 		changed.connect(refresh)
+	_redraw()
+
+
+func _loaded() -> void:
+	_loads += 1
+	_kinds.clear()
+	_asking = false
 	_redraw()
 
 
@@ -44,6 +60,11 @@ static func _ground(at: Vector2) -> Vector3:
 	return Vector3(at.x, Terrain.height(at, GameState.dug), at.y)
 
 
+## The slope's upward direction for a pickup ring.
+static func lean(at: Vector2) -> Vector3:
+	return PickupGlint.tilt(at, func(spot: Vector2) -> float: return Terrain.height(spot, GameState.dug))
+
+
 func _clock(_days: float = 0.0) -> void:
 	if _dew != Forage.dew_morning():
 		refresh()
@@ -52,12 +73,18 @@ func _clock(_days: float = 0.0) -> void:
 func refresh() -> void:
 	var morning: int = Forage.dew_morning()
 	if day != GameClock.get_day_index() or _dew != morning:
+		for hint: MeshInstance3D in _hints.values():
+			hint.hide()
+			hint.queue_free()
+		_hints.clear()
 		_dew = morning
 		day = GameClock.get_day_index()
 		_spots = Forage.current(GameState.world_seed).finds.duplicate(true)
 	_last_at = Vector2.INF
 	_target = {}
 	left.clear()
+	for hint: MeshInstance3D in _hints.values():
+		hint.hide()
 	for group: MultiMesh in _groups.values():
 		group.visible_instance_count = 0
 	var night: bool = GameState.forage_night()
@@ -72,6 +99,10 @@ func refresh() -> void:
 		if find.id in taken or not Forage.available(find.kind, GameState.shopping_lists) or (spec.night and not night) or GameState.forage_covered(find.at):
 			continue
 		left.append(find)
+		if ForageBar.lucky(GameState.world_seed, day, find.id, _dew > day):
+			if not _hints.has(find.id):
+				_hints[find.id] = _shimmer(find.at)
+			_hints[find.id].show()
 		# Both flowers share one drawing. The salty one has pink petals.
 		var shape: String = spec.get("shape", find.kind)
 		if not _groups.has(shape):
@@ -87,6 +118,29 @@ func refresh() -> void:
 		group.visible_instance_count += 1
 
 
+# A pair of four-point stars floats above the ordinary pickup ring.
+func _shimmer(at: Vector2) -> MeshInstance3D:
+	var hint := RoundKit.node(self, "OddFind", "odd_find", func(kit: RoundKit) -> void:
+		for side: int in [-1, 1]:
+			var center := Vector3(side * 0.34, side * 0.14, 0)
+			for angle: int in [0, 90]:
+				kit.box(Vector3(0.2, 0.6, 0.2), Color("#ffb840"), center, Vector3(0, 0, angle))
+			kit.box(Vector3.ONE * 0.3, Color("#fff4b8"), center, Vector3(0, 0, 45)))
+	hint.position = _ground(at) + Vector3.UP * 1.45
+	if not GameSettings.reduced_effects():
+		var pulse: Tween = hint.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+		pulse.tween_property(hint, "scale", Vector3.ONE * 0.64, 1.1)
+		pulse.tween_property(hint, "scale", Vector3.ONE, 1.1)
+	return hint
+
+
+func mark_finds(signs: PickupGlint, foot: Vector2, chosen: Dictionary) -> void:
+	for find: Dictionary in left:
+		var kind: String = find.kind
+		if TradeRules.room_problem(GameState, Forage.good(kind), Forage.KINDS[kind].count) == "":
+			signs.mark(_ground(find.at), foot, chosen.get("forage") == find, kind == "print", lean(find.at))
+
+
 func target() -> Dictionary:
 	var at: Vector2 = ClaimCase.foot_of(GameState, GameState.local_player_id)
 	if at == _last_at:
@@ -99,8 +153,30 @@ func target() -> Dictionary:
 		if away <= nearest:
 			nearest = away
 			_target = {"at": _ground(find.at), "action": &"interact", "forage": find, "day": day,
-				"verb": "%s  %s" % [Forage.KINDS[find.kind].name, {"print": "Follow", "heap": "Search"}.get(find.kind, "Pick up")]}
+				"verb": "%s %s" % [{"print": "Follow", "heap": "Search"}.get(find.kind, "Pick up"), Forage.KINDS[find.kind].name.to_lower()]}
+	if not _target.is_empty():
+		var id: String = _target.forage.id
+		var level: int = GameState.skill_level("scavenging", GameState.local_player_id)
+		var style: String = ForageBar.choose(GameState.world_seed, day, id, level, false, Forage.early_dew())
+		if style == "lucky":
+			_target.verb = "Something odd here"
+		elif style != "pick":
+			_target.verb = ForageUI.NAMES[style]
+		elif MinigameSettings.mode() != MinigameSettings.Mode.OFF and ForageBar.choose(GameState.world_seed, day, id, level, true, Forage.early_dew()) != "pick":
+			_target.mastered = true
+			_target.verb += " (hold to play)"
+		_target.style = style
 	return _target
+
+
+# The farm caption draws above the world, across the same strip as the track.
+func _panel() -> ForageUI:
+	var page := ForageUI.new()
+	caption.get_parent().add_child(page)
+	if caption.visible:
+		caption.hide()
+		page.done.connect(caption.show.unbind(1))
+	return page
 
 
 func pick_up(use: Dictionary) -> String:
@@ -109,20 +185,53 @@ func pick_up(use: Dictionary) -> String:
 	_asking = true
 	var find: Dictionary = use.forage
 	var before: int = GameState.shopping_lists.size()
-	var answer: String = await FarmCommands.request(&"take_forage", [find.id, use.day])
+	var first: bool = not GameState.action_counts.get(GameState.local_player_id, {}).has("forage_" + find.kind)
+	var farm := _loads
+	var answer: String
+	var message: String = ""
+	if use.get("style", "pick") != "pick" or use.get("mastered", false):
+		var page: ForageUI = _panel()
+		page.start(find, use.day, use.get("mastered", false))
+		answer = await page.done
+		if farm != _loads:
+			return ""
+		_asking = false
+		if not page.paid:
+			return answer
+		message = page.words
+	else:
+		answer = await FarmCommands.request(&"take_forage", [find.id, use.day])
+	if farm != _loads:
+		return ""
 	_asking = false
 	if answer != "" or not is_inside_tree():
 		return answer
 	_sound.play()
+	if _streak_day != use.day:
+		_streak_day = use.day
+		_kinds.clear()
+	var streak: bool = _kinds.size() == 4 and not _kinds.has(find.kind)
+	if not _kinds.has(find.kind):
+		_kinds.append(find.kind)
 	if find.kind == "print":
-		return "The trail goes on."
-	if find.kind == "list":
+		message = "The trail goes on."
+	elif find.kind == "list":
 		if GameState.shopping_lists.size() > before:
 			list_found.emit()
 		else:
 			_wait_for_list(before)
-		return ""
-	return "Picked up %s." % TradeRules.good_name(Forage.good(find.kind))
+	elif message == "":
+		message = "Picked up %s." % TradeRules.good_name(Forage.good(find.kind))
+	if first:
+		message += " Your first %s!" % Forage.KINDS[find.kind].name.to_lower()
+	if streak:
+		message += " Five kinds in one day!"
+		var stars: MeshInstance3D = _shimmer(ClaimCase.foot_of(GameState, GameState.local_player_id))
+		stars.position.y += 1.2
+		get_tree().create_timer(1.2).timeout.connect(stars.queue_free)
+	if randi_range(1, 12) == 1:
+		message += " " + MiningBar.surprise(_bag, ForageBar.SURPRISES)
+	return message.strip_edges()
 
 
 # A guest's farm copy may still be waiting for a full resync. Show the card once it holds the new list.

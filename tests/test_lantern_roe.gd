@@ -13,7 +13,12 @@ func _alone(body: Callable) -> String:
 	farm.build_registry()
 	farm.set_world_seed(463)
 	farm.local_player_id = HOST
+	var bank := WestRiver.bridge_at()
+	farm.walkers_node = WalkersScript.new()
+	farm.walkers_node.farm = farm
+	farm.walkers_node.stand(HOST, Vector3(bank.x, 0, bank.y))
 	var problem: String = body.call(farm)
+	farm.walkers_node.free()
 	farm.free()
 	return problem
 
@@ -108,7 +113,7 @@ func test_a_guest_gets_exactly_one() -> String:
 		farm.downstream_changed.emit()
 		var copy: GameStateScript = guest.commands.state
 		var who: String = copy.local_player_id
-		_walk(who, DownstreamCase.RILL_AT)
+		_walk(who, WestRiver.bridge_at())
 		farm._fish_bites[who] = _bite("lantern_perch")
 		var got: Variant = _ask(guest, &"fish_reel", [900])
 		if not got is Dictionary or not got.get("ok", false) or int(got.get("roe", 0)) != 1:
@@ -211,7 +216,7 @@ func test_both_dishes_cook_within_their_tier() -> String:
 						farm.harvest_bin.append({"crop_id": part, "in_spec": true})
 					else:
 						farm.walk_collectibles[part] = int(farm.walk_collectibles.get(part, 0)) + 1
-			var out: Dictionary = Cooking.experiment(farm, HOST, pot) if r.how_learned == "experiment" else farm.cook_dish(id, HOST)
+			var out: Dictionary = Cooking.experiment(farm, HOST, pot) if r.how_learned == "experiment" else preload("res://tests/helpers/cook.gd").cook(farm, id, HOST)
 			if not out.get("ok", false) or out.get("dish") != id or int(farm.dishes_held[HOST].get(id, 0)) != 1 or _roe(farm) != 0:
 				return "%s did not cook: %s" % [id, out]
 			# Cooked again it pays its tier's XP and no more.
@@ -221,7 +226,7 @@ func test_both_dishes_cook_within_their_tier() -> String:
 						farm.harvest_bin.append({"crop_id": part, "in_spec": true})
 					else:
 						farm.walk_collectibles[part] = int(farm.walk_collectibles.get(part, 0)) + 1
-			var paid: int = int(farm.cook_dish(id, HOST).get("xp", 0))
+			var paid: int = int(preload("res://tests/helpers/cook.gd").cook(farm, id, HOST).get("xp", 0))
 			var mates: int = 0
 			for other: String in Cooking.recipe_ids():
 				var mate: Dictionary = Cooking.recipe(other)
@@ -243,6 +248,9 @@ func test_both_dishes_cook_within_their_tier() -> String:
 
 
 func test_the_catch_card_says_so_and_fits() -> String:
+	var out: Dictionary = CoopWalkers.out.duplicate(true)
+	var bank := WestRiver.bridge_at()
+	CoopWalkers.out[GameState.local_player_id] = [bank.x, 0.0, bank.y, 0.0, 0.0]
 	var held: Dictionary = {"story": GameState.downstream_state, "items": GameState.walk_collectibles.duplicate(),
 		"bags": GameState.fish_bags.duplicate(true), "log": GameState.fish_log.duplicate(true), "xp": GameState.player_skill_xp.duplicate(true)}
 	var problem: String = ""
@@ -273,6 +281,7 @@ func test_the_catch_card_says_so_and_fits() -> String:
 	GameState.fish_bags = held.bags
 	GameState.fish_log = held.log
 	GameState.player_skill_xp = held.xp
+	CoopWalkers.out = out
 	GameState._fish_bites.clear()
 	return problem
 

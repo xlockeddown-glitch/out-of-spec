@@ -201,3 +201,57 @@ func test_one_push_of_the_stick_is_one_step() -> String:
 
 func test_mouse() -> String:
 	return await _run(_mouse)
+
+# Slice 765 review: news on the open page keeps the focus and the scroll, and the notice follows the world.
+var _crowd: int = 3
+var _notice: String = ""
+
+func _long(_row: Dictionary) -> Dictionary:
+	var lines: Array[String] = []
+	for i: int in 60: lines.append("Line %d of a long page." % i)
+	var card: Dictionary = {"title": "Long", "lines": lines, "again": "Read again", "action": &"side_step", "choices": {}}
+	for i: int in _crowd: card.choices[str(i)] = "Pick " + str(i)
+	if _notice != "": card.notice = _notice
+	return card
+
+func test_background_news_keeps_focus_and_scroll() -> String:
+	return await _run(func() -> String:
+		page.describe = _long
+		_crowd = 3
+		_notice = ""
+		GameState.side_state[ID].stage = "pick"
+		GameState.side_changed.emit()
+		await root.get_tree().process_frame
+		# Hold a choice that survives the news, so a refocus to "Read again" shows.
+		var pick: Button = page._actions.get_child(0)
+		if pick.text != "Pick 0": return "No first choice."
+		pick.grab_focus()
+		page._scroll.scroll_vertical = 120
+		await root.get_tree().process_frame
+		var held: int = page._scroll.scroll_vertical
+		if held == 0: return "The page does not scroll."
+		_crowd = 2
+		GameState.side_changed.emit()
+		for i: int in 3: await root.get_tree().process_frame
+		if page._actions.get_child_count() != 2: return "The page did not change."
+		var now := root.gui_get_focus_owner() as Button
+		if now == null or now.text != "Pick 0": return "News moved the focus."
+		if page._scroll.scroll_vertical != held: return "News moved the scroll."
+		_notice = "Take up the stone inside the string."
+		GameState.stone_changed.emit()
+		if page._shell.note.text != _notice: return "No notice."
+		_notice = ""
+		GameState.stone_changed.emit()
+		if page._shell.note.text != "": return "The notice stayed after the stone was gone."
+		# A rover leaving sends no signal, so the card looks again by itself.
+		_notice = "Drive the rover clear of the string."
+		GameState.stone_changed.emit()
+		if page._shell.note.text != _notice: return "No rover notice."
+		var focus_before: Control = root.gui_get_focus_owner()
+		var scroll_before: int = page._scroll.scroll_vertical
+		_notice = ""
+		await root.get_tree().create_timer(0.8).timeout
+		if page._shell.note.text != "": return "The rover notice stayed after the rover moved."
+		if root.gui_get_focus_owner() != focus_before: return "The check moved the focus."
+		if page._scroll.scroll_vertical != scroll_before: return "The check moved the scroll."
+		return "")

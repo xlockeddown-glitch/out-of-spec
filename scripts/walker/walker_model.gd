@@ -4,6 +4,8 @@ extends Node3D
 ## pack with a gauge (OperatorArt). Faces -Z with the origin at the feet when standing and
 ## at the hips when seated. WalkerMotion moves its joints.
 
+## Match the median adult at the crown. Keep the feet or seated hips at the origin.
+const FIGURE_SCALE: float = 1.12
 const VOXEL_M: float = 0.2
 ## The host's suit, and the solo one: blue, the opposite of the orange ground of Mars.
 const SUIT := Color("#4a86dc")
@@ -27,11 +29,11 @@ const CUTE_PALM := Vector3(0.0, -1.2, 0.0)
 ## tallest hat and a signal (PingMarkers.HEAD_M). It never bobs [PLACEHOLDER].
 const NAME_TAG_M: float = 2.3
 ## The same for somebody in the dome, seen from a few metres off.
-const NAME_TAG_CLOSE_M: float = 1.92
+const NAME_TAG_CLOSE_M: float = 2.1
 ## The size of the pack on a seat, so it fits between the deck, the backrest and the fuel can.
-const SEATED_PACK := Vector3(0.49, 0.58, 0.54)
+const SEATED_PACK := Vector3(0.49 / FIGURE_SCALE, 0.58, 0.54)
 ## How much of their length coats keep on a seat, so the hem clears it, and the height they hang from.
-const SEATED_HEM: float = 0.75
+const SEATED_HEM: float = 0.72
 const COLLAR_M: float = 0.9
 ## The big round boots would sink into a seat by this much.
 const SEATED_BOOT_LIFT_M: float = 0.07
@@ -62,6 +64,8 @@ var _seated: bool = false
 var _hip_voxels: float = CUTE_HIP_VOXELS
 var _leg_y: float
 var _shadow: Node3D
+var _figure := Node3D.new()
+var _soles: Array[AABB] = []
 var _upper: Node3D = Node3D.new()
 var _legs: Array[MeshInstance3D] = []
 var _arms: Array[Node3D] = []
@@ -81,8 +85,24 @@ var _coat_root: Node3D = null
 var _coat_sleeves: Array[MeshInstance3D] = []
 var _name_tag: NameTag = null
 var _seen_close: bool = false
+var _petting: bool
 var _carrier: String
 var _fuel_can: Node3D
+var _pick: MeshInstance3D
+var _find_piece: MeshInstance3D
+var _gather: Dictionary = {}
+var _pole: Node3D
+var _shaft: MeshInstance3D
+var _loaner: Mesh
+var _straight: Mesh
+var _bent: ArrayMesh
+var _prize: MeshInstance3D
+var _school: MeshInstance3D
+var _ripples: MeshInstance3D
+var _spray: MeshInstance3D
+var _stars: MeshInstance3D
+var _line: MeshInstance3D
+var _float: Node3D
 var _cup: Node3D
 ## The sip lies over the pose of the walk: how far the right hand has left that pose, how high
 ## the cup is, and the last pose of the head and the right arm without it.
@@ -98,6 +118,8 @@ var _motion := WalkerMotion.new()
 ## wrench loose in its holster.
 var _head: Node3D = null
 var _pack: Node3D = null
+var _pin_owner: String = ""
+var _pins: Array[Node3D] = []
 ## Holds the coat, coverall or vest.
 var _hem: Node3D = null
 var _elbows: Array[Node3D] = []
@@ -115,8 +137,13 @@ var _readings: int = 0
 
 
 func _init(player_id: String = "") -> void:
-	add_child(_upper)
+	_figure.scale = Vector3.ONE * FIGURE_SCALE
+	add_child(_figure)
+	_figure.add_child(_upper)
 	_build_cute()
+	GameState.skill_picks_changed.connect(_stitch_pins)
+	_pin_owner = player_id
+	_stitch_pins()
 	# Only walkers have a carrier. Seated passengers and picker previews do not.
 	if player_id != "":
 		_carrier = player_id
@@ -135,10 +162,12 @@ func _build_cute() -> void:
 	for side: int in 2:
 		var end: String = OperatorArt.SIDES[side]
 		var leg: MeshInstance3D = _dyed(OperatorArt.made("leg%s_suit" % end))
-		add_child(leg)
+		_figure.add_child(leg)
 		_leg_y = leg.position.y
 		for piece: String in ["boot%s", "boot%s_detail", "leg%s_detail"]:
 			leg.add_child(OperatorArt.made(piece % end, leg.position))
+		var sole := leg.get_child(1) as MeshInstance3D
+		_soles.append(sole.transform * sole.get_aabb())
 		_legs.append(leg)
 		var shoulder: Vector3 = _shoulder(side)
 		var arm: Node3D = _joint(_upper, "Arm" + end, shoulder + _upper_from_ground())
@@ -177,10 +206,56 @@ func _build_cute() -> void:
 	_pack.add_child(_needle)
 	pose_needle(0.0)
 	# Soft contact shadow, a little wider than the boots so they sit in it.
-	_shadow = CuteLook.add_blob_shadow(self, Vector2(0.62, 0.62), 0.6)
+	_shadow = CuteLook.add_blob_shadow(_figure, Vector2(0.62, 0.62), 0.6)
 
 
 var _finder: MeshInstance3D
+var _ride_slot: ModelSlot
+var _ride_kind: String
+var _mounted: bool
+var _wheels: Array[Node3D] = []
+var _stem: Node3D
+
+
+## Only farm figures carry wheels. A friend uses the same joints and deck as this player.
+func show_gear(who: String) -> void:
+	var held: bool = CoopWalkers.finders.has(who)
+	show_finder(held)
+	var kind: String = CoopWalkers.rolling.get(who, CoopWalkers.last_ride.get(who, ""))
+	var mounted: bool = CoopWalkers.rolling.has(who)
+	if mounted != _mounted:
+		_figure.rotation = Vector3.ZERO
+		for side: int in 2:
+			_legs[side].position = _leg_joint(side)
+			_legs[side].rotation = Vector3.ZERO
+		_rest()
+		_mounted = mounted
+	if kind == "":
+		if _ride_slot != null:
+			_ride_slot.hide()
+		return
+	if kind != _ride_kind:
+		if _ride_slot != null:
+			_ride_slot.hide()
+			_ride_slot.queue_free()
+		_ride_kind = kind
+		_ride_slot = ModelSlot.new()
+		_ride_slot.model_path = "res://assets/voxels_cute/skateboard.glb" if kind == FirstWheels.BOARD else "res://assets/voxels_cute/kick_scooter.glb"
+		_ride_slot.model_scale = 0.1
+		add_child(_ride_slot)
+		_wheels.clear()
+		for part: Node3D in _ride_slot.find_children("wheel_*", "MeshInstance3D", true, false):
+			_wheels.append(part)
+		_stem = _ride_slot.find_child("stem", true, false) as Node3D
+	_ride_slot.visible = not held and not CoopWalkers.hands_busy(who) and not _seated
+	if _mounted:
+		_ride_slot.transform = Transform3D.IDENTITY
+	else:
+		# Fold the handle down and strap the last deck to the outside of the pack.
+		if _stem != null:
+			_stem.rotation = Vector3(PI / 2.0, 0, 0)
+		var turn := Basis(Vector3.BACK, -0.38) * Basis(Vector3.RIGHT, -PI / 2.0)
+		_ride_slot.transform = Transform3D(turn.scaled(Vector3.ONE * 0.78), Vector3(0, 0.91, 0.88))
 
 
 func show_finder(held: bool) -> void:
@@ -224,6 +299,8 @@ func _readings_taken() -> int:
 
 
 func _process(delta: float) -> void:
+	if _pick != null and _pick.visible:
+		return
 	var read_one: bool = false
 	if _carrier != "":
 		var taken: int = _readings_taken()
@@ -232,16 +309,183 @@ func _process(delta: float) -> void:
 	# A walker in a menu, another level or a vehicle is hidden, and rests until it shows again.
 	if _seated or (is_inside_tree() and not is_visible_in_tree()):
 		return
+	if CoopWalkers.gathering.has(_carrier) and is_inside_tree():
+		_gather_pose(CoopWalkers.gathering[_carrier])
+		return
+	if not _gather.is_empty():
+		_drop_find()
+	if CoopWalkers.pet_poses.has(_carrier) and is_inside_tree():
+		if not _petting:
+			_put_away_pole()
+			_put_away_cup()
+			_rest()
+			_petting = true
+		CoopWalkers.pet_poses[_carrier].pose(self)
+		return
+	if _petting:
+		_petting = false
+		_figure.rotation.y = 0
+		_rest()
+	if CoopWalkers.lines.has(_carrier) and is_inside_tree():
+		var line: Dictionary = CoopWalkers.lines[_carrier]
+		if _pole == null or not _pole.visible:
+			_put_away_cup()
+			_rest()
+		_motion.fish(self, line.water, line.phase, (Time.get_ticks_msec() - int(line.start)) * 0.001)
+		return
+	_put_away_pole()
+	if _mounted:
+		_put_away_cup()
+		_motion.ride(self, _ride_kind, delta)
+		return
 	if read_one:
 		_stop_sipping()
 		_motion.read()
 	var drinking: bool = _carrier != "" and CoopWalkers.has_coffee(_carrier) and not _has_stopped()
 	_motion.advance(self, delta, drinking)
+	if _ride_slot != null and _motion.shows_meter():
+		_ride_slot.hide()
 	if drinking or (_cup != null and _cup.visible):
 		_show_coffee(Time.get_ticks_msec())
 	if _sip_hold > 0.0 and not _cup.visible:
 		_sip_hold = move_toward(_sip_hold, 0.0, delta * 1000.0 / SIP_EASE_MS)
 		_pose_sip()
+
+
+func _put_away_pole() -> void:
+	if _pole != null and _pole.visible:
+		_pole.hide()
+		_line.hide()
+		_float.hide()
+		_prize.hide()
+		_school.hide()
+		_ripples.hide()
+		_spray.hide()
+		_stars.hide()
+		if _carrier == GameState.local_player_id:
+			rotation.y = 0.0
+		_refresh_can()
+
+
+func _fit_pole() -> void:
+	var pole: Dictionary = GameState.fishing_poles.get(_carrier, {})
+	var mesh: Mesh = _loaner
+	if pole.get("kind") == "own":
+		var worst: int = pole.parts.values().min()
+		var rings: int = maxi(1, Fishing.rank_of(worst))
+		mesh = RoundKit.made("pole_%s_%d" % [pole.color, rings], RiverLook.own_pole.bind(Color(Fishing.PAINT[pole.color]), rings))
+	if mesh != _straight:
+		var bent: bool = _bent != null and _shaft.mesh == _bent
+		_straight = mesh
+		_bent = null
+		_bend_pole(bent)
+
+
+func _bend_pole(bent: bool) -> void:
+	if bent and _bent == null:
+		# Curve the painted tip once. Leave the shared mesh untouched.
+		var arrays: Array = _straight.surface_get_arrays(0)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		for i: int in points.size():
+			points[i].z -= 0.32 * pow(points[i].y / 2.06, 3)
+		arrays[Mesh.ARRAY_VERTEX] = points
+		_bent = ArrayMesh.new()
+		_bent.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_shaft.mesh = _bent if bent else _straight
+
+
+func place_line(water: Vector3, tilt: float, flight: float, dip: float, bent: bool = false) -> void:
+	if _pole == null:
+		_pole = RiverLook.fishing_gear("pole")
+		_hands[1].add_child(_pole)
+		_shaft = _pole.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+		_loaner = _shaft.mesh
+		GameState.fishing_poles_changed.connect(_fit_pole)
+		GameState.farm_loaded.connect(_put_away_pole)
+		_fit_pole()
+		_prize = RoundKit.node(self, "Catch", "rod_catch", _draw_prize)
+		_school = RoundKit.node(self, "Shadow", "rod_shadow", _draw_shadow)
+		_ripples = RoundKit.node(self, "Ripples", "rod_ring", _draw_ring)
+		_spray = RoundKit.node(self, "Splash", "rod_splash", _draw_splash)
+		_stars = RoundKit.node(self, "Stars", "rod_stars", _draw_stars)
+		for part: MeshInstance3D in [_school, _ripples, _spray, _stars]:
+			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_line = TunnelLook.part(TunnelLook.box(Vector3(0.016, 1, 0.016)), Vector3.ZERO, TunnelLook.flat_mat(Color("#f4e6c4")))
+		add_child(_line)
+		_float = TunnelLook.part(TunnelLook.sphere(0.13), Vector3.ZERO, TunnelLook.flat_mat(Color("#de5846")))
+		_float.add_child(TunnelLook.part(TunnelLook.sphere(0.085), Vector3.UP * 0.12, TunnelLook.flat_mat(Color("#fff0ce"))))
+		add_child(_float)
+	if _fuel_can != null:
+		_fuel_can.hide()
+	_pole.show()
+	_line.show()
+	_float.show()
+	var toward: Vector3 = water - global_position
+	global_rotation.y = atan2(-toward.x, -toward.z)
+	var pole_basis := global_basis * Basis(Vector3.RIGHT, tilt)
+	_pole.global_transform = Transform3D(pole_basis, _hands[1].global_position - pole_basis.y * 0.23)
+	_bend_pole(bent)
+	var tip := _pole.global_position + pole_basis.y * 2.06 - pole_basis.z * (0.32 if bent else 0.0)
+	var end := (tip + Vector3.DOWN * 0.45).lerp(water, flight)
+	end.y += 2.0 * flight * (1.0 - flight) - 0.15 * dip
+	_float.global_position = end
+	var span: Vector3 = end - tip
+	var turn := Basis(Quaternion(Vector3.DOWN, span.normalized()))
+	_line.global_transform = Transform3D(turn.scaled_local(Vector3(1, span.length(), 1)), (tip + end) * 0.5)
+
+
+func fishing_effects(water: Vector3, phase: String, hot: bool, age: float, still: bool) -> void:
+	var prize: bool = phase == "prize"
+	_school.visible = phase == "strike" and age < FishingBar.HINT
+	_school.global_position = water + global_basis * Vector3(0.05, 0.04, -0.45)
+	_school.rotation.y = 0.0 if still else 0.32 * sin(age * 3)
+	_ripples.visible = hot
+	_ripples.global_position = water + Vector3.UP * 0.025
+	_ripples.scale = Vector3.ONE * (1.0 if still else 1.0 + 0.06 * sin(age * 3))
+	_prize.visible = prize and (still or age >= 0.32)
+	_prize.global_position = _hands[0].global_position + global_basis * Vector3(-0.14, 0.24, -0.12)
+	_stars.visible = _prize.visible and (still or age < 1.25)
+	_stars.position = _prize.position
+	_stars.scale = Vector3.ONE * (1.0 if still else smoothstep(0.32, 0.85, age))
+	_spray.visible = prize and not still and age < 0.55
+	var t: float = clampf(age / 0.55, 0.0, 1.0)
+	_spray.global_position = water + Vector3.UP * 2.4 * t * (1.0 - t)
+	_spray.scale = Vector3.ONE * (0.25 + t)
+	if prize:
+		_line.hide()
+		_float.hide()
+
+
+static func _draw_prize(kit: RoundKit) -> void:
+	kit.box(Vector3(0.6, 0.3, 0.2), Color("#ffae56"))
+	kit.box(Vector3(0.4, 0.1, 0.2), Color("#fff2cb"), Vector3.DOWN * 0.15)
+	kit.box(Vector3(0.2, 0.4, 0.1), Color("#f07450"), Vector3.RIGHT * 0.38)
+	kit.box(Vector3(0.3, 0.1, 0.1), Color("#f07450"), Vector3.UP * 0.18)
+	kit.box(Vector3(0.1, 0.1, 0.22), Color("#382e47"), Vector3(-0.18, 0.04, 0))
+
+
+static func _draw_shadow(kit: RoundKit) -> void:
+	kit.box(Vector3(1.5, 0.04, 0.6), Color("#275661"), Vector3.ZERO, Vector3.ZERO, 0.28)
+	for side: float in [-1.0, 1.0]:
+		kit.box(Vector3(0.5, 0.04, 0.22), Color("#275661"), Vector3(0.81, 0, 0.13 * side), Vector3(0, -35 * side, 0))
+	for i: int in 4:
+		kit.lathe([Vector2(0.08, 0), Vector2(0.1, 0.05), Vector2(0.04, 0.12)], [Color("#cef9ed")], Vector3(i * 0.25 - 0.5, 0.05, 0.24 * cos(i * 3)))
+
+
+static func _draw_ring(kit: RoundKit) -> void:
+	for r: float in [1.1, 1.4]:
+		kit.lathe([Vector2(r, 0), Vector2(r + 0.05, 0.02), Vector2(r + 0.1, 0)], [Color("#93f1ce")])
+
+
+static func _draw_splash(kit: RoundKit) -> void:
+	for i: int in 9:
+		kit.box(Vector3(0.1, 0.2, 0.1), Color("#b9eff7"), Vector3(0.5, 0.06 * (i % 3), 0).rotated(Vector3.UP, i * TAU / 9))
+
+
+static func _draw_stars(kit: RoundKit) -> void:
+	for at: Vector3 in [Vector3(-0.5, 0.1, 0), Vector3(0.15, 0.43, 0), Vector3(0.6, 0.26, 0)]:
+		kit.square_box(Vector3(0.06, 0.22, 0.06), Color("#ffda73"), at)
+		kit.square_box(Vector3(0.19, 0.06, 0.06), Color("#fff1ae"), at)
 
 
 ## Busy hands put the cup away. Only this player's own walker gives the cup up: a friend's is
@@ -316,11 +560,15 @@ func _pose_sip() -> void:
 ## foot `lift_m` off the ground.
 func pose_leg(side: int, angle: float, lift_m: float) -> void:
 	var leg: MeshInstance3D = _legs[side]
-	var half: float = _leg_y
-	var hang: Vector3 = Vector3(0.0, -half, 0.0).rotated(Vector3.RIGHT, angle)
 	leg.rotation.x = angle
-	leg.position.y = half * 2.0 + hang.y + lift_m
-	leg.position.z = hang.z
+	leg.position.y = _leg_y + lift_m
+	leg.position.z = 0.0
+	if not is_zero_approx(angle):
+		# Roll onto the toe or heel without pushing it through the floor.
+		var sole: AABB = _soles[side]
+		var turned: AABB = leg.transform * sole
+		leg.position.y += lift_m - turned.position.y
+		leg.position.z = sole.get_center().z - turned.get_center().z - sin(angle) * _leg_y * 2.0
 
 
 ## Swings arm `side` forward by `angle` and away from the body by `outward`, with the elbow
@@ -344,7 +592,7 @@ func pose_upper(lift_m: float, turn: Vector3, stretch: Vector3) -> void:
 ## The dyed coat panels follow the body, and the coat they lie on.
 func _place_coat() -> void:
 	if _coat_root != null:
-		_coat_root.transform = _upper.transform * (_hem.transform if _hem != null else Transform3D.IDENTITY)
+		_coat_root.transform = _figure.transform * _upper.transform * (_hem.transform if _hem != null else Transform3D.IDENTITY)
 
 
 func pose_head(turn: Vector3) -> void:
@@ -422,6 +670,8 @@ func set_seated(on: bool) -> void:
 	if _seated == on:
 		return
 	_seated = on
+	_drop_find()
+	_put_away_pole()
 	_rest()
 	if _carrier != "":
 		_refresh_can()
@@ -439,6 +689,8 @@ func set_seated(on: bool) -> void:
 	for leg: MeshInstance3D in _legs:
 		# A positive X rotation takes the downward leg toward -Z.
 		leg.rotation.x = SEATED_LEG_RAD if on else 0.0
+		# Keep the thickness of the greaves over a chair cushion.
+		leg.scale.z = 1.0 / FIGURE_SCALE if on else 1.0
 		leg.position.y = seated_center.y if on else _leg_y
 		leg.position.z = seated_center.z if on else 0.0
 	if _pack != null:
@@ -502,8 +754,46 @@ func suit_finish() -> String:
 
 ## The suit of `player_id` as everybody sees it: their own color, and the finish they wear.
 func dress_suit(player_id: String) -> void:
+	if player_id != _pin_owner:
+		_pin_owner = player_id
+		_stitch_pins()
 	set_suit(suit_for(player_id, CoopSession.players))
 	set_suit_finish(GameState.finish_worn(FinishLook.SUIT, player_id))
+
+
+## Wears the finished-path pins of `player_id` and leaves the suit as it is (the picker's preview).
+func wear_pins_of(player_id: String) -> void:
+	if player_id != _pin_owner:
+		_pin_owner = player_id
+		_stitch_pins()
+
+
+## The pins sit on the blanket roll. Only the last step of a path wears one.
+func _stitch_pins() -> void:
+	for old: Node3D in _pins:
+		old.free()
+	_pins.clear()
+	if not GameState.skill_picks.has(_pin_owner):
+		return
+	for path: Dictionary in SkillPaths.book().paths:
+		if path.steps.back() not in GameState.skill_picks[_pin_owner]:
+			continue
+		var pin := Node3D.new()
+		pin.name = path.pin
+		_pack.add_child(pin)
+		_pins.append(pin)
+		var stitch := BoxMesh.new()
+		stitch.size = Vector3(0.05, 0.05, 0.07)
+		stitch.material = OperatorArt.edged(_material(Color(path.color)))
+		for y: int in path.shape.size():
+			for x: int in 3:
+				if path.shape[y][x] == "1":
+					var bit := MeshInstance3D.new()
+					bit.mesh = stitch
+					bit.position = Vector3(x - 1, 1 - y, 0) * 0.05
+					pin.add_child(bit)
+	for i: int in _pins.size():
+		_pins[i].position = Vector3((i - (_pins.size() - 1) * 0.5) * 0.18, 0.02, 0.345)
 
 
 ## The player's own color on the pack: the rolled blanket.
@@ -643,7 +933,7 @@ func set_name_tag(text: String, close: bool = false, rider_id: String = "") -> v
 ## Above the head, standing or seated. It hangs on the model itself, so it never bobs.
 func _place_name_tag() -> void:
 	if _name_tag != null:
-		_name_tag.position.y = (NAME_TAG_CLOSE_M if _seen_close else NAME_TAG_M) - (_hip_voxels * VOXEL_M if _seated else 0.0) + _name_tag.lift_m
+		_name_tag.position.y = (NAME_TAG_CLOSE_M if _seen_close else NAME_TAG_M) - (_hip_voxels * VOXEL_M * FIGURE_SCALE if _seated else 0.0) + _name_tag.lift_m
 
 
 func name_tag_text() -> String:
@@ -705,3 +995,78 @@ func _material(color: Color) -> StandardMaterial3D:
 	material.albedo_color = color
 	material.roughness = 0.75
 	return material
+
+
+func mine_pose(phase: String, age: float, at: Vector3) -> void:
+	if _pick == null:
+		_pick = RoundKit.node(_hands[1], "Pickaxe", "hand_pick", func(k: RoundKit) -> void:
+			k.box(Vector3(0.1, 1.1, 0.1), Color("#bf724b"), Vector3.UP * 0.3)
+			k.box(Vector3(0.2, 0.2, 0.8), Color("#63718b"), Vector3.UP * 0.8)
+			for end: int in [-1, 1]:
+				k.box(Vector3(0.1, 0.1, 0.3), Color("#bad2dd"), Vector3(0, 0.7, end * 0.45), Vector3(25 * end, 0, 0))
+			k.box(Vector3(0.22, 0.24, 0.22), Color("#ffb558"), Vector3.UP * 0.8))
+		_pick.hide()
+	if not _pick.visible:
+		_put_away_cup()
+		_put_away_pole()
+		_rest()
+		if _fuel_can != null:
+			_fuel_can.hide()
+		_pick.show()
+	var toward: Vector3 = to_local(at)
+	_figure.rotation.y = atan2(-toward.x, -toward.z)
+	_motion.mine(self, phase, age)
+
+
+func put_away_pick() -> void:
+	if _pick != null and _pick.visible:
+		_pick.hide()
+		_figure.rotation.y = 0
+		_rest()
+		_refresh_can()
+
+
+func _drop_find() -> void:
+	if _gather.is_empty():
+		return
+	_gather = {}
+	if _find_piece != null:
+		_find_piece.queue_free()
+		_find_piece = null
+	_figure.rotation.y = 0
+	_rest()
+	_refresh_can()
+
+
+func _gather_pose(play: Dictionary) -> void:
+	var cheer: bool = play.phase == "cheer"
+	var lift: bool = cheer or play.phase == "pick"
+	if not is_same(_gather, play):
+		_drop_find()
+		_put_away_cup()
+		_put_away_pole()
+		_rest()
+		_gather = play
+		var toward: Vector3 = to_local(ForageView._ground(play.find.at))
+		_figure.rotation.y = atan2(-toward.x, -toward.z)
+		if lift:
+			var shape: String = Forage.KINDS[play.find.kind].get("shape", play.find.kind)
+			_find_piece = RoundKit.node(self, "Find", "forage_" + shape, ForageView._draw_piece.bind(shape))
+			_find_piece.scale = Vector3.ONE * 0.64
+	var still: bool = GameSettings.reduced_effects()
+	var age: float = (Time.get_ticks_msec() - int(play.start)) * 0.001
+	var t: float = 1.0 if still else age
+	var rise: float = smoothstep(0.16, 0.75 if cheer else 0.55, t) if lift else 0
+	var bend: float = (1 - rise) * (smoothstep(0, 0.16, t) if lift else 1.0)
+	var sweep: float = 0
+	if not still and play.phase in ["brush", "dig", "lucky"]:
+		sweep = sin(t * 6.6 * MinigameSettings.speed_factor(play.mode))
+	pose_upper(0.1 * rise - 0.15 * bend, Vector3(-0.68 * bend, sweep * 0.23, 0), Vector3.ONE)
+	pose_head(Vector3(-0.24 * bend + 0.3 * rise, 0, 0.1 * rise))
+	for side: int in 2:
+		pose_arm(side, 0.94 * bend + (2.48 if cheer else 1.12) * rise, 0.33 + 0.24 * sweep, 0.28, 0)
+	if lift:
+		var hand: Vector3 = _hands[1].global_position
+		var goal: Vector3 = hand + Vector3.UP * (0.36 if cheer else 0.05)
+		_find_piece.global_position = ForageView._ground(play.find.at).lerp(goal, rise) + Vector3.UP * sin(PI * rise) * 0.65
+		_find_piece.rotation.y = TAU * rise if cheer and not still else 0

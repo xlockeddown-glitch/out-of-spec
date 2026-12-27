@@ -200,6 +200,26 @@ func test_env_dressing_storm_group() -> String:
 	return ""
 
 
+func test_every_seed_shows_all_its_beacons() -> String:
+	for world_seed: int in [0, 1, 2, 3, 7, 42, 99, 384]:
+		var day: int = 1
+		while day < 400 and not Weather.storm_on(world_seed, day):
+			day += 1
+		var dressing := EnvDressing.new()
+		dressing.build(world_seed, day)
+		var group: Node = dressing.get_node_or_null("Storm")
+		var count: int = group.get_child_count() if group != null else -1
+		var sock: bool = dressing.find_child("WindSock", true, false) != null
+		dressing.free()
+		if count != EnvScatter.BEACON_COUNT or not sock:
+			return "Seed %d shows %d beacons on storm day %d, wind sock %s." % [world_seed, count, day, sock]
+	for world_seed: int in 60:
+		var mast: Dictionary = EnvScatter.fixed_props(world_seed)[0]
+		if DrawnPaths.on_drawn_path(mast["at"], EnvScatter.path_gap(mast.model, 1.0)):
+			return "Seed %d leaves the wind sock out." % world_seed
+	return ""
+
+
 func test_badge_text_only_when_storm_forecast_or_on() -> String:
 	var seen_tomorrow: int = 0
 	var seen_today: int = 0

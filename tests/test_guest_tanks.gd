@@ -180,7 +180,7 @@ func test_a_look_and_a_pickup_from_the_dome() -> String:
 				await _frame()  # two toasts in one frame would stack
 				GuestTanks.inspect_of(tank).activate()
 				said.append(hint.text)
-			if not said[0].contains(Substrates.species_name(species)) or not said[0].contains("ideal (") or said[0] != said[1]:
+			if not said[0].contains(Substrates.species_name(species)) or not said[0].contains("likes (") or said[0] != said[1]:
 				return "%s: the look says '%s', then '%s'." % [species, said[0], said[1]]
 			_molted(species)
 			if not tank.spool_pickup.visible or not tank.spool_pickup.enabled or not tank.tarantula.visible or tank.exuvia.visible:

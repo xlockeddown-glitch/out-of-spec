@@ -109,7 +109,9 @@ static func _work_out(world_seed: int, raw: bool) -> Array[Dictionary]:
 				continue
 			var prop: Dictionary = _cell_prop(world_seed, Vector2i(x, z), roll, packed, weights, blocked, packed_blocked, raw)
 			if not prop.is_empty():
-				out.append(prop)
+				var size: Vector3 = prop.size
+				if raw or not DrawnPaths.on_drawn_path(prop.at, Vector2(size.x, size.z).length() * 0.5):
+					out.append(prop)
 	return out
 
 
@@ -163,6 +165,7 @@ static func _cell_prop(world_seed: int, cell: Vector2i, roll: int, packed: bool,
 static func keep_clear(world_seed: int, use_drive_limit: bool = false, reserve_env: bool = false) -> Dictionary[Vector2i, bool]:
 	var blocked: Dictionary[Vector2i, bool] = SurfaceScatter.shared_keep_clear(world_seed, use_drive_limit)
 	mark_keep_clear(blocked)
+	SurfaceScatter._mark_footprints(blocked, Fishing.landmark_footprints())
 	# Slice 310: no block stands against the wind sock mast or a storm beacon. EnvScatter works
 	# its spots out from the clearance without this, so the two never wait on each other.
 	if reserve_env:
@@ -299,7 +302,7 @@ func is_hidden(index: int) -> bool:
 
 func refresh() -> void:
 	var hidden_now: Dictionary[int, bool] = {}
-	for edits: Dictionary in [GameState.dug, GameState.stone_pieces, UmbraCamp.cells(), CupboardCrack.cells(), SnowBank.cells()]:
+	for edits: Dictionary in [GameState.dug, GameState.stone_pieces, Structures.Lots.cells(), UmbraCamp.cells(), CupboardCrack.cells(), SnowBank.cells()]:
 		for cell: Vector2i in edits:
 			for index: int in big_props_at(cell):
 				hidden_now[index] = true

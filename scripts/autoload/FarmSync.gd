@@ -58,6 +58,7 @@ const SHOWN_BY: Dictionary = {
 	&"kites_changed": ["kite_books", "kite_best", "kite_air"],
 	&"star_pictures_changed": ["star_finds", "star_night", "star_board"],
 	&"crockery_changed": ["crockery"],
+	&"skill_picks_changed": ["skill_picks"],
 	&"echo_changed": ["echo_charts", "echo_total"],
 	&"slab_changed": ["slab_climbs", "slab_total"],
 	&"stray_cases_changed": ["stray_cases"],
@@ -172,6 +173,8 @@ const SHOWN_BY: Dictionary = {
 	&"tractor_job_changed": ["tractor_job"],
 	&"vent_spider_changed": ["vent_spider_lost_day", "pack_wrapped"],
 	&"letters_changed": ["letters"],
+	&"rides_changed": ["rides"],
+	&"fishing_poles_changed": ["fishing_poles"],
 	&"fish_paid_changed": ["fish_paid"],
 }
 ## Shown fields that farm_to_dict() leaves out (just for this visit); update() adds them to "before".

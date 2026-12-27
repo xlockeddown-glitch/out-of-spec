@@ -472,7 +472,8 @@ func jobs() -> void:
 	if GameState.ice_cores_held + GameState.deep_ice_cores_held > 0 and money() > KEEP_CR * 2:
 		await act(&"send_ice_core")
 	for i: int in range(GameState.job_board.size() - 1, -1, -1):
-		await act(&"accept_job", [i])
+		if i < GameState.job_board.size():
+			await act(&"accept_job", [i, str(GameState.job_board[i].id)])
 	if not GameState.active_jobs.is_empty() and await to_dome():
 		for id: Variant in GameState.active_jobs.map(func(job: Dictionary) -> Variant: return job["job_id"]):
 			await act(&"complete_job", [id])
@@ -1005,6 +1006,9 @@ func area_floor(area: WalkArea) -> void:
 				match action:
 					&"enter_walk_keypad": arguments.append(str(thing.get("code", "")))
 					&"use_walk_piece": arguments.append(_one(["", "turn", "0", "1", "2", "left", "right"]))
+				if action == &"walk_mine_node" and thing["kind"] != "green":
+					done += int(await mine(arguments))
+					continue
 				done += int(await act(action, arguments))
 		if done == 0:
 			break
@@ -1023,6 +1027,17 @@ func _cell_by(area: WalkArea, thing: Dictionary) -> Vector2i:
 		if Vector2(cell).distance_squared_to(Vector2(target)) < Vector2(best).distance_squared_to(Vector2(target)):
 			best = cell
 	return best
+
+
+func mine(arguments: Array) -> bool:
+	if not await act(&"mine_start", arguments + [MinigameSettings.Mode.STANDARD]):
+		return false
+	# The round is in real seconds; the farmer takes it as played.
+	var play: Dictionary = GameState._mining.get(who, {})
+	var plain: bool = play.get("style", "plain") == "plain"
+	if not plain:
+		play["started"] -= 5300
+	return await act(&"mine_finish", [0 if plain else rng.randi_range(0, 1000)])
 
 
 func fish(spot_id: String) -> void:

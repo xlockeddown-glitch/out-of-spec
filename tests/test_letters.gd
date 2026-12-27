@@ -357,7 +357,7 @@ func _grown_phone(size: float, credibility: String) -> FieldPhoneHUD:
 	viewport.disable_3d = true
 	_tree().root.add_child(viewport)
 	var hud: FieldPhoneHUD = HudScene.instantiate() as FieldPhoneHUD
-	viewport.add_child(hud)
+	preload("res://tests/test_phone_scope.gd").mount_open(viewport, hud)
 	hud.set_clock("DAY 61  07:12")
 	hud.set_credits(48210)
 	hud.set_ore(12)

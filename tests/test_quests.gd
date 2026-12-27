@@ -118,7 +118,11 @@ func test_shipped_quests_are_readable() -> String:
 		for line: String in [str(quest.get("rewards", {}).get("phone", "")), str(quest.get("offer_line", ""))]:
 			if line.contains("/") and QuestEngine.phone_line(line) == line:
 				return "%s's phone line or offer line is a path with no text at it." % quest["id"]
-	return "" if L1 in ids and L3 in ids and "nine_out_of_ten" in ids and "geralds_thirty" in ids and "the_goat_ate_the_small_print" in ids and "stand_in_a_line" in ids else "L1, L3, the survey, the goat and Stand in a Line must ship: %s" % [ids]
+	for required: String in [L1, L3, "nine_out_of_ten", "west_lot", "south_lot", "east_lot", "far_south_lot",
+			"geralds_thirty", "the_goat_ate_the_small_print", "stand_in_a_line"]:
+		if required not in ids:
+			return "%s must ship: %s" % [required, ids]
+	return ""
 
 
 func test_l1_comes_with_the_first_audit_and_is_paid_by_a_clean_one() -> String:

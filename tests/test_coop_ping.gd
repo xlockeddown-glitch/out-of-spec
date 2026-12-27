@@ -288,7 +288,10 @@ func test_middle_mouse_marks_the_spot_under_the_pointer() -> String:
 		if not CoopPing.marks.is_empty():
 			return "With a panel open middle mouse does nothing"
 		var phone: Control = farm.get(&"_hud")
+		var away: bool = GameSettings.put_away()
+		if away: GameSettings.toggle_phone()
 		root.push_input(_middle(phone.get_global_rect().get_center()), true)
+		if away: GameSettings.toggle_phone()
 		if not CoopPing.marks.is_empty():
 			return "Middle mouse over the phone does nothing"
 		CoopSession.players.clear()

@@ -21,7 +21,7 @@ const FITS: Array[String] = ["offset", "gain"]
 const WHYS: Array[String] = ["pressure", "battery", "ground"]
 const DEFAULTS: Dictionary = { "TRUE_PPM": 4000, "SPAN_PPM": 2000, "LIMIT_PPM": 5000, "STEP_PPM": 10,
 	"SETUP_KPA": 70, "HERE_KPA": 100, "U_READ_PPM": 120, "U_ZERO_PPM": 30, "U_BOTTLE_PCT": 2,
-	"NEAR_PPM": 50, "WRONG_H": 1, "REACH_M": 4.5 }
+	"WRONG_H": 1, "REACH_M": 4.5 }
 const AIR_MOST: int = 1000000  # A million molecules in a million.
 
 
@@ -184,7 +184,7 @@ static func do_step(farm: Node, who: String, job: String, step: int = -1) -> Dic
 	return _done(farm, read_line(job), "read")
 
 
-## An answer on the card: "fit" (offset or gain, with the corrected ppm) or "why" (one of
+## An answer on the card: "fit" (offset or gain) or "why" (one of
 ## WHYS). A wrong one costs WRONG_H of the day and earns a hint, never a dead end. It moves
 ## the card's step on too, so the same answer sent twice is only charged once.
 static func answer(farm: Node, who: String, question: String, choice: String, ppm: int, step: int = -1) -> Dictionary:
@@ -194,6 +194,8 @@ static func answer(farm: Node, who: String, question: String, choice: String, pp
 	if why == "":
 		if state.is_empty():
 			why = line("meet_first")
+		elif ppm != 0:  # The old number slot stays empty on the wire.
+			why = line("bad_job")
 		elif question == "fit" and choice in FITS:
 			if stage in ["solved", "explained"]:
 				why = line("moved_on")
@@ -212,7 +214,7 @@ static func answer(farm: Node, who: String, question: String, choice: String, pp
 		why = GameState.NO_TIME_TONIGHT
 	if why != "":
 		return _reply(farm, false, why)
-	var hint: String = _fit_hint(state, choice, ppm) if question == "fit" else ("" if choice == "pressure" else line("why_" + choice))
+	var hint: String = _fit_hint(state, choice) if question == "fit" else ("" if choice == "pressure" else line("why_" + choice))
 	if hint != "":
 		state.step += 1
 		farm.groundfall_changed.emit()
@@ -228,13 +230,11 @@ static func answer(farm: Node, who: String, question: String, choice: String, pp
 
 
 ## "" when the answer is right. One bottle alone can't tell the two kinds of error apart.
-static func _fit_hint(state: Dictionary, choice: String, ppm: int) -> String:
+static func _fit_hint(state: Dictionary, choice: String) -> String:
 	if not has_read(state, "zero"):
-		return line("fit_no_zero") % [band_text(as_offset()), SP811.number(num("LIMIT_PPM"), 0)]
+		return line("fit_no_zero")
 	if choice == "offset":
 		return line("fit_offset")
-	if absf(ppm - float(as_gain().air)) > num("NEAR_PPM"):
-		return line("fit_sum") % [SP811.number(num("SPAN_PPM"), 0), SP811.number(shown_ppm("span"), 0)]
 	return ""
 
 

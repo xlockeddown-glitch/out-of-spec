@@ -8,7 +8,8 @@ const AGAIN_M: float = 4.0
 const AGAIN_MS: int = 20000
 const SMALL: Array[String] = ["patch", "ground_cover", "pebbles_a", "pebbles_b",
 	"env_hematite_blueberries", "env_greenhouse_moss_patch", "env_greenhouse_moss_patch_dormant",
-	"env_dust_devil_track", "env_frost_patch", "scatter_pebbles_cluster", "snow_pebbles"]
+	"env_dust_devil_track", "env_dust_devil_track_b", "env_dust_devil_track_c",
+	"env_frost_patch", "scatter_pebbles_cluster", "snow_pebbles"]
 
 var fixed: Dictionary[Vector2i, Array] = {}
 var daily: Dictionary[Vector2i, Array] = {}
@@ -83,6 +84,7 @@ func rebuild() -> void:
 	_reserved = UmbraCamp.cells().duplicate()
 	_reserved.merge(CupboardCrack.cells())
 	_reserved.merge(SnowBank.cells())
+	_reserved.merge(Structures.Lots.cells())
 	read_words(FILE)
 	if words.is_empty():
 		return
@@ -142,7 +144,8 @@ func _environment(grid: Dictionary, props: Array[Dictionary]) -> void:
 	for piece: Dictionary in props:
 		var at: Vector2 = piece.at
 		if piece.model in SMALL or CupboardCrack.covers(at, EnvDressing.CAMP_GAP_M) \
-				or SnowBank.covers(at, EnvDressing.CAMP_GAP_M) or UmbraCamp.covers(at, EnvDressing.CAMP_GAP_M):
+				or Structures.Lots.covers(at, EnvDressing.CAMP_GAP_M) or SnowBank.covers(at, EnvDressing.CAMP_GAP_M) or UmbraCamp.covers(at, EnvDressing.CAMP_GAP_M) \
+				or Fishing.covers_bench(at, EnvDressing.CAMP_GAP_M):
 			continue
 		var half: Vector2 = _env.half_sizes[piece.model] * EnvDressing.draw_scale(piece)
 		add(grid, piece.model, at, half, [Terrain.cell_at(at)], piece.yaw)

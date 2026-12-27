@@ -12,6 +12,7 @@ func _ask(end: Node, action: StringName, args: Array = []) -> Variant:
 
 
 func _stand_by_pool(who: String, area_id: String, distance: float = 0.0) -> void:
+	_host_end.commands.state.fishing_poles[who] = {"kind": "spare"}
 	var cell: Vector2i = Fishing.AREA_SPOT_CELLS[area_id][1]
 	var at: Vector3 = WalkArea.get_area(area_id).cell_to_world(cell)
 	_host_end.commands.walkers.enter_area(who, area_id, [at.x + distance, at.y, at.z, 0.0, 0.0])

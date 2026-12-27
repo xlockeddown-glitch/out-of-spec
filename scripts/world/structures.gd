@@ -1,4 +1,6 @@
 class_name Structures
+
+const Lots := preload("res://scripts/world/empty_lots.gd")
 ## Farm structures the Building skill places: fences, paths, sheds and the
 ## later families. Rules and data only. GameState keeps the stock and the
 ## records (origin cell of Terrain -> {kind, rot, day_built, wear, upgraded,
@@ -292,7 +294,9 @@ static func bare_ground_problem(cell: Vector2i, world_seed: int) -> String:
 	return _cell_problem(cell, {}, {}, {}, world_seed, NO_ORIGIN)
 
 
-static func _cell_problem(cell: Vector2i, structures: Dictionary, pieces: Dictionary, dug: Dictionary, world_seed: int, skip: Vector2i) -> String:
+## The part of bare_ground_problem that no loose rock or lot has a say in. OrePocket asks this
+## while it draws, and the loose rocks are laid round its pockets, so it must not ask about them.
+static func site_problem(cell: Vector2i, world_seed: int) -> String:
 	if cell == Terrain.cell_at(GameState.Gnats.TREE):
 		return "Keep the jar tree clear."
 	if PuckerLake.is_near(cell):
@@ -307,6 +311,8 @@ static func _cell_problem(cell: Vector2i, structures: Dictionary, pieces: Dictio
 		return SurveyNails.KEEP
 	if RiverPumpSite.on_footprint(cell):  # slice 389
 		return RiverPumpSite.DIG_REFUSAL
+	if Fishing.on_bench(cell):
+		return Fishing.BENCH_REFUSAL
 	if GroundfallCamp.on_footprint(cell):  # slice 416
 		return GroundfallCamp.DIG_REFUSAL
 	if BShiftHatch.on_footprint(cell):  # slice 420
@@ -343,11 +349,20 @@ static func _cell_problem(cell: Vector2i, structures: Dictionary, pieces: Dictio
 		return "A building is in the way."
 	if cell in RobotStand.ground_cells():  # slice 494
 		return RobotStand.KEPT_TEXT
+	return ""
+
+
+static func _cell_problem(cell: Vector2i, structures: Dictionary, pieces: Dictionary, dug: Dictionary, world_seed: int, skip: Vector2i) -> String:
+	var site: String = site_problem(cell, world_seed)
+	if site != "":
+		return site
 	var scatter: String = SurfaceScatter.ground_edit_problem(cell, _typed(dug), _typed(pieces), world_seed)
 	if scatter != "":
 		return scatter
 	if StonePieces.cell_range_m(cell, _typed(dug)) > STEEP_M:
 		return "Too steep to build."
+	if Lots.cells().has(cell):
+		return Lots.KEEP
 	if int(dug.get(cell, 0)) > 0:
 		return "Fill it in first."
 	if pieces.has(cell):
@@ -398,19 +413,21 @@ static func _building_hit(cell: Vector2i, world_seed: int) -> bool:
 	var rect := Rect2(Vector2(cell) * Terrain.CELL_M, Vector2(Terrain.CELL_M, Terrain.CELL_M))
 	if rect.intersects(BuyingMeter.FOOTPRINT):  # slice 407
 		return true
-	for solid: Rect2 in _yard_solids(world_seed):
+	for solid: Rect2 in _yard_solids(world_seed, false):
 		if rect.intersects(solid):
 			return true
 	return false
 
 
 ## The built things, landmarks, signs and lamps, as ground rects.
-static func _yard_solids(world_seed: int) -> Array[Rect2]:
+static func _yard_solids(world_seed: int, include_lots: bool = true) -> Array[Rect2]:
 	var out: Array[Rect2] = []
 	for box: Vector4 in BiomeData.spots(world_seed):
 		if not _authored_rock(box):
 			out.append(_box_rect(Vector2(box.x, box.y), Vector2(box.z, box.w)))
 	out.append_array(FarmYard.landmark_footprints().values())
+	if include_lots:
+		out.append_array(Lots.footprints().values())
 	out.append(_box_rect(SurveyNails.POST, Vector2(0.31, 0.31)))
 	out.append(_box_rect(SurveyNails.BOARD, Vector2(1.8, 0.34)))
 	out.append(RiverPumpSite.STATION)  # slice 389

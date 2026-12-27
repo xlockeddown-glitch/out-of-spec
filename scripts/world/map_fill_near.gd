@@ -590,7 +590,8 @@ static func _set_bench(piece: Dictionary) -> void:
 
 
 static func _visible_site(piece: Dictionary) -> bool:
-	return not CupboardCrack.covers(piece.at, piece.radius) and not SnowBank.covers(piece.at, piece.radius)
+	return not CupboardCrack.covers(piece.at, piece.radius) and not SnowBank.covers(piece.at, piece.radius) \
+			and not Fishing.covers_bench(piece.at, piece.radius)
 
 
 static func telescope(world_seed: int) -> Vector2:
@@ -776,7 +777,7 @@ func build(world_seed: int) -> void:
 ## Repack visible instances on edits only. Patches share the same footprint index.
 func _refresh() -> void:
 	var hidden: Dictionary[int, bool] = {}
-	for edits: Dictionary in [GameState.dug, GameState.stone_pieces]:
+	for edits: Dictionary in [GameState.dug, GameState.stone_pieces, Structures.Lots.cells()]:
 		for cell: Vector2i in edits:
 			for index: int in _by_cell.get(cell, []):
 				hidden[index] = true

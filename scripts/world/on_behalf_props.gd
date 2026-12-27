@@ -17,8 +17,6 @@ const CARDS: Dictionary[String, Vector2] = { "rover": Vector2(1.15, 0.75), "scal
 ## The rover's straight line, inside the ring it used to drive, and how often it goes up and back.
 const LINE_DEG: float = 45.0
 const LAPS_PER_DAY: float = 60.0
-## The parts of the door's model that slide now: its leaf and what hangs on it, not the frame's straps.
-const LEAF: Array[String] = ["panel", "handle", "sun", "thermometer", "rollers"]
 ## What a thing says once it is right: how big (metres per pixel), and where. The scale's two lines are
 ## smaller than its one wrong one, and the door's hang on the sign over the opening, under the prompt.
 const MARKS: Dictionary[String, Array] = { "scale": [0.0045, Vector3(0, 2.05, 0)], "door": [0.005, Vector3(0, 2.32, -0.42)] }
@@ -46,11 +44,11 @@ func join(colony: WonkyColony) -> void:
 	add_child(dot)
 	dot.add_child(body)
 	body.set_suit(SUIT)
-	_box(dot, Vector3(0.0, 1.02, -0.42), Vector3(0.34, 0.16, 0.24), TIN)
-	_box(dot, Vector3(0.0, 1.115, -0.42), Vector3(0.37, 0.04, 0.27), PAPER)
+	_box(body._figure, Vector3(0.0, 1.02, -0.42), Vector3(0.34, 0.16, 0.24), TIN)
+	_box(body._figure, Vector3(0.0, 1.115, -0.42), Vector3(0.37, 0.04, 0.27), PAPER)
 	for id: String in CARDS:
 		cards[id] = _card(id)
-	for part: String in LEAF:
+	for part: String in WonkyColony.LEAF:  # The whole leaf: nothing of it stays in the opening.
 		for found: Node in colony.props["door"].find_children(part, "MeshInstance3D", true, false):
 			_leaf[found as Node3D] = (found as Node3D).position
 	for id: String in MARKS:
@@ -135,6 +133,8 @@ static func rover_along(days: float) -> float:
 
 
 func _process(delta: float) -> void:
+	if GameClock.paused:
+		return
 	_move(delta)
 
 

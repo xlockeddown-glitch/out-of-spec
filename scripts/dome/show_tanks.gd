@@ -98,7 +98,7 @@ func _hang(id: String) -> Node3D:
 	shape.shape = box
 	shape.position.y = out.y / 2.0
 	click.add_child(shape)
-	click.clicked.connect(func() -> void: said.emit(SpecialPets.look_text(GameState, id)))
+	click.clicked.connect(func() -> void: said.emit(SpecialPets.look_text(id)))
 	holder.add_child(click)
 	return holder
 

@@ -180,8 +180,8 @@ func test_buy_standard_on_foot_quotes_the_price_bram_shows() -> String:
 		problem = "The refusal must quote the price Bram's panel shows ('%s'), got '%s'." % [shown, said]
 	elif not quoted.begins_with("%s CR + %d crystal ore" % [SP811.integer(credits), ore]):
 		problem = "The refusal must quote the data file's %d CR + %d ore, got '%s'." % [credits, ore, said]
-	elif not said.contains("rover"):
-		problem = "The standard's refusal must say the rover is needed, got '%s'." % said
+	elif not said.contains("Bram's bay"):
+		problem = "The standard's refusal must say where to walk, got '%s'." % said
 	return _end(made, problem)
 
 
@@ -189,7 +189,7 @@ func test_buy_standard_on_foot_for_a_non_standard_quotes_no_price() -> String:
 	var commands: Node = _commands()
 	var said: String = commands.on_foot_line(&"buy_standard", [commands.state.HYGROMETER_ID], "player_2")
 	_free(commands)
-	if said.contains(" CR") or not said.contains("rover"):
+	if said.contains(" CR") or not said.contains("Bram's bay"):
 		return "Something Bram does not sell must not get a price, got '%s'." % said
 	return ""
 
@@ -237,7 +237,7 @@ func test_a_guest_on_foot_hears_the_refusals_through_request() -> String:
 	var bad: PackedStringArray = []
 	if not pump.contains("150 CR") or not pump.ends_with("Get in the rover first."):
 		bad.append("guest pump: '%s'" % pump)
-	if id == "" or price == "" or not standard.contains(price) or not standard.ends_with("Get in the rover first."):
+	if id == "" or price == "" or not standard.contains(price) or not standard.ends_with("Walk to Bram's bay."):
 		bad.append("guest standard (%s): '%s'" % [price, standard])
 	if treads_guest != CoopWalkers.REFUSAL:
 		bad.append("guest, host's tractor locked, must get the plain on-foot line: '%s'" % treads_guest)

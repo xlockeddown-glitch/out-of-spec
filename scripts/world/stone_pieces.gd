@@ -53,6 +53,8 @@ static func next_kind(kind: int) -> int:
 static func problem(cell: Vector2i, kind: int, pieces: Dictionary[Vector2i, int], rovers: Array[Transform3D], dug: Dictionary[Vector2i, int], world_seed: int, walkers: Array[Vector2] = []) -> String:
 	if not is_kind(kind):
 		return "There is no such piece."
+	if Structures.Lots.cells().has(cell):
+		return Structures.Lots.KEEP
 	# Level ground holds the plot, the pads, the gates, the props, the relay and
 	# the spawn; the land's edge and what is near a rock go too.
 	if not Terrain.can_dig(cell) or HillDressing.is_at_rock(cell, world_seed):
@@ -63,6 +65,8 @@ static func problem(cell: Vector2i, kind: int, pieces: Dictionary[Vector2i, int]
 		return SurveyNails.KEEP
 	if RiverPumpSite.on_footprint(cell):  # slice 389
 		return RiverPumpSite.DIG_REFUSAL
+	if Fishing.on_bench(cell):
+		return Fishing.BENCH_REFUSAL
 	if GroundfallCamp.on_footprint(cell):  # slice 416
 		return GroundfallCamp.DIG_REFUSAL
 	if BShiftHatch.on_footprint(cell):  # slice 420

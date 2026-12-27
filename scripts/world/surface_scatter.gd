@@ -194,6 +194,8 @@ static func forget_props() -> void:
 static func keep_clear(world_seed: int, use_drive_limit: bool = false) -> Dictionary[Vector2i, bool]:
 	var blocked: Dictionary[Vector2i, bool] = shared_keep_clear(world_seed, use_drive_limit)
 	blocked.merge(lab_quarter_blocked())
+	# Not in the shared clearance: MapFillNear rolls in order there, so one more cell would move its other props.
+	_mark_footprints(blocked, Fishing.landmark_footprints())
 	return blocked
 
 
@@ -692,7 +694,7 @@ static func nearest_clear_cell(start: Vector2i, blocked: Dictionary[Vector2i, bo
 ## Mirrors BigScatter.refresh: any edit on a footprint cell hides the prop.
 static func _big_prop_hidden(index: int, dug: Dictionary[Vector2i, int], pieces: Dictionary[Vector2i, int]) -> bool:
 	for cell: Vector2i in _big_footprints[index]:
-		if dug.get(cell, 0) > 0 or pieces.has(cell) or UmbraCamp.on_footprint(cell) or CupboardCrack.on_footprint(cell) or SnowBank.on_footprint(cell):
+		if dug.get(cell, 0) > 0 or pieces.has(cell) or Structures.Lots.cells().has(cell) or UmbraCamp.on_footprint(cell) or CupboardCrack.on_footprint(cell) or SnowBank.on_footprint(cell):
 			return true
 	return false
 
@@ -751,11 +753,9 @@ func build(world_seed: int) -> void:
 	landmark_cells.merge(UmbraCamp.cells())
 	landmark_cells.merge(CupboardCrack.cells())
 	landmark_cells.merge(SnowBank.cells())
+	landmark_cells.merge(Structures.Lots.cells())
 	for cell: Vector2i in landmark_cells:
 		for index: int in props_at(cell):
-			_landmark_hidden[index] = true
-	for index: int in _transforms.size():
-		if DrawnPaths.on_drawn_path(Vector2(_transforms[index].origin.x, _transforms[index].origin.z), 0.4):
 			_landmark_hidden[index] = true
 	# _hidden stays empty here, so the first _refresh() hides these in the MultiMesh.
 	for group: Vector3i in _groups:
@@ -778,6 +778,10 @@ func _index_prop(prop: Dictionary, kinds: Array[StringName]) -> void:
 	var index: int = _transforms.size()
 	var scale_m: float = prop["scale"]
 	var size: Vector3i = SMALL[prop["kind"]][1]
+	# A turned cable can reach well past its centre. Keep the roll and its index.
+	var reach: float = Vector2(size.x, size.z).length() * scale_m / (_PARTS * 2.0)
+	if DrawnPaths.on_drawn_path(at, maxf(0.4, reach + 0.1)):
+		_landmark_hidden[index] = true
 	var y: float = Terrain.height(at, {}, true) + float(size.y) * scale_m / (_PARTS * 2.0)
 	var orientation := Basis(Vector3.UP, prop["yaw"])
 	_transforms.append(Transform3D(orientation.scaled(Vector3.ONE * scale_m), Vector3(at.x, y, at.y)))

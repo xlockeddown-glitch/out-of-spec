@@ -17,6 +17,7 @@ var _number: LineEdit
 var _busy: bool = false
 var _hold_until: int = 0
 var _shown: Array = []
+var _notice: String = ""  # The card's own note, so a stale one can be dropped.
 var _said: Array = []  # The lines this page shows, as printed.
 var _pushed: Dictionary[int, int] = {}
 var _blocked: bool
@@ -71,9 +72,64 @@ class Pictures extends Control:
 				draw_circle(center, 6, ScopeTheme.TERRA, true, -1, true)
 			draw_string(get_theme_default_font(), Vector2(i * width, 101), views[i].caption, HORIZONTAL_ALIGNMENT_CENTER, width, 20, ScopeTheme.INK)
 
+## The picture follows the same reading as the buttons.
+class LotGauge extends Control:
+	var lean := 0.0
+	var motion: Tween
+	var reading: Dictionary = {}
+
+	func _ready() -> void:
+		custom_minimum_size.y = 88
+		GameSettings.bus().reduced_effects_changed.connect(_reduce)
+
+	func _reduce(on: bool) -> void:
+		if on and motion:
+			motion.kill()
+			_set_lean(reading.get("lean", 0))
+
+	func _set_lean(amount: float) -> void:
+		lean = amount
+		queue_redraw()
+
+	func show_reading(next: Dictionary) -> void:
+		if next == reading: return
+		reading = next
+		if motion: motion.kill()
+		if lean > 0 and next.get("lean") == 0 and not GameSettings.reduced_effects():
+			motion = create_tween()
+			motion.tween_method(_set_lean, lean, 0.0, 0.4).set_trans(Tween.TRANS_SINE)
+		else:
+			_set_lean(next.get("lean", 0))
+
+	func _draw() -> void:
+		var mid := size * 0.5
+		if reading.has("target"):
+			# One tick per lumen. Brackets mark the full allowed range.
+			var half: int = reading.band * 14
+			draw_line(mid - Vector2(140, 0), mid + Vector2(140, 0), ScopeTheme.INK, 3)
+			draw_rect(Rect2(mid - Vector2(half, 14), Vector2(half * 2, 28)), ScopeTheme.TEAL, false, 3)
+			for i: int in range(-10, 11):
+				var tick := mid + Vector2(i * 14, 0)
+				draw_line(tick, tick + Vector2.UP * (26 if i == 0 else 7), ScopeTheme.INK, 3)
+			draw_string(get_theme_default_font(), mid + Vector2(-60, 39), "%d lm" % reading.target, HORIZONTAL_ALIGNMENT_CENTER, 120, 18, ScopeTheme.INK)
+			return
+		draw_line(mid + Vector2(-98, 38), mid + Vector2(98, 38), ScopeTheme.INK_MUTED, 2)
+		draw_set_transform(mid, -lean * 0.016)
+		for x: int in [-52, 52]:
+			draw_line(Vector2(x, 38), Vector2(x, -16), ScopeTheme.TERRA, 9)
+		draw_rect(Rect2(-70, -24, 140, 24), ScopeTheme.AMBER)
+		draw_rect(Rect2(-54, -21, 108, 18), ScopeTheme.GLASS_DEEP)
+		for x: int in [-11, 11]:
+			draw_line(Vector2(x, -21), Vector2(x, -3), ScopeTheme.INK, 2)
+		draw_circle(Vector2(lean * 3.5, -12), 7, ScopeTheme.TEAL)
+
+var _gauge: LotGauge
 var _pictures: Pictures
 
 func _loaded() -> void:
+	if Structures.Lots.ROWS.has(quest) and not FarmCommands.guest:
+		queue_free()
+		return
 	if not FarmCommands.guest:
 		_shell.note.text = ""
 		if is_instance_valid(_number):
@@ -100,6 +156,10 @@ static func open_for(parent: Node, id: String, make_card: Callable) -> void:
 	parent.add_child(page)
 
 func _ready() -> void:
+	for axis: JoyAxis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
+		for direction: int in [-1, 1]:
+			if Pads.leaning(axis, direction, DialUI.STICK_REST):
+				_pushed[axis] = direction
 	layer = 90
 	_before = get_viewport().gui_get_focus_owner()
 	_blocked = RoverController.input_blocked
@@ -127,6 +187,7 @@ func _ready() -> void:
 		_hold_until = Time.get_ticks_msec() + ElevatorMissingUI.HOLD_MS
 		GameState.farm_loaded.connect(queue_free)
 		get_viewport().size_changed.connect(_fit)
+		GameSettings.bus().phone_changed.connect(_fit)
 		_fit()
 		return
 	_shell = FieldPanel.build(host, "", 960.0, true)
@@ -139,19 +200,52 @@ func _ready() -> void:
 	_actions = FieldPanel.stack(column, 8)
 	_close = _shell.close_key(SideCase.words("close"), queue_free)
 	get_viewport().size_changed.connect(_fit)
+	GameSettings.bus().phone_changed.connect(_fit)
 	GameState.side_changed.connect(_refresh)
+	# A neighbor's lot can clear while the card is open.
+	for change: Signal in [GameState.structures_changed, GameState.terrain_changed, GameState.stone_changed]:
+		change.connect(_refresh)
 	# A friend's edit keeps the draft. Loading a book always starts a fresh entry.
 	GameState.farm_loaded.connect(_loaded)
 	_fit()
+	set_process(false)
 	_refresh()
+
+## Room kept clear between the card and the phone's edge.
+const PHONE_GAP: float = 28.0
+
+## The phone drawn beside this card, or null when there is none. On the farm the world is
+## a SubViewport and the phone sits in the HUD above it, so look from the viewport up
+## to the nearest parent that holds a phone. A scene without one (or a split-screen
+## half that has none) keeps the whole width.
+func _phone() -> FieldPhoneHUD:
+	if GameSettings.put_away():
+		return null
+	var node: Node = get_viewport()
+	while node != null:
+		for found: Node in node.find_children("*", "FieldPhoneHUD", true, false):
+			var hud: FieldPhoneHUD = found as FieldPhoneHUD
+			if hud != null and hud.is_visible_in_tree() and not hud.put_away:
+				return hud
+		node = node.get_parent()
+	return null
+
+func _phone_right() -> float:
+	var hud: FieldPhoneHUD = _phone()
+	return hud.anchor_left if hud != null else 1.0
 
 func _fit() -> void:
 	var size: Vector2 = get_viewport().get_visible_rect().size
+	var center: Control = _shell.panel.get_parent()
+	var right: float = _phone_right()
+	center.anchor_right = right
+	# The card sits beside the phone, so it has the width that is left, not the whole screen.
+	var room: float = size.x * right - (PHONE_GAP + 16.0 if right < 1.0 else 32.0)
 	if not _paper.is_empty():
-		_shell.panel.custom_minimum_size.x = minf(620.0, size.x - 32.0)
+		_shell.panel.custom_minimum_size.x = minf(620.0, room)
 		_scroll.custom_minimum_size.y = clampf(size.y - 320.0, 120.0, 172.0)
 		return
-	_shell.panel.custom_minimum_size.x = minf(1040.0, size.x - 32.0)
+	_shell.panel.custom_minimum_size.x = minf(1040.0, room)
 	_scroll.custom_minimum_size.y = minf(540.0, size.y - 320.0)
 
 func _exit_tree() -> void:
@@ -166,6 +260,15 @@ func _button(parent: Control, text: String, press: Callable) -> void:
 	parent.add_child(button)
 	_stops.append(button)
 
+## A notice about a parked rover has no signal of its own, so look again twice a second.
+var _look: float = 0.0
+
+func _process(delta: float) -> void:
+	_look += delta
+	if _look < 0.5: return
+	_look = 0.0
+	_refresh()
+
 func _refresh() -> void:
 	var row: Dictionary = GameState.side_state[quest]
 	var card: Dictionary = describe.call(row.duplicate())
@@ -177,6 +280,15 @@ func _refresh() -> void:
 		lines.append(PlayerText.glue(SideCase.words("reading").format(reading)))
 	_said = lines
 	FieldPanel.set_lines(_lines, lines, "", 22)
+	if card.has("gauge"):
+		if not _gauge:
+			_gauge = LotGauge.new()
+			_lines.get_parent().add_child(_gauge)
+			_lines.get_parent().move_child(_gauge, _actions.get_index())
+		_gauge.show_reading(card.gauge)
+	elif _gauge:
+		_gauge.free()
+		_gauge = null
 	var choices: Dictionary = card.get("choices", {})
 	var action: StringName = card.get("action", &"side_choose")
 	var again: String = card.get("again", "")
@@ -198,8 +310,19 @@ func _refresh() -> void:
 				return
 	elif again != "" and not card.has("unit"):
 		shown.append(row)
+	var notice: String = card.get("notice", "")
 	if shown == _shown:
-		return  # Keep the player's number while friends take readings.
+		# Keep the player's number while friends take readings.
+		if notice != _notice:
+			if _shell.note.text in ["", _notice]: _shell.note.text = notice
+			_notice = notice
+			set_process(_notice != "")
+		return
+	# News on the same page leaves the focus and the scroll where the player put them.
+	var same_page: bool = not _shown.is_empty() and _shown[0] == row.stage
+	var held: Control = get_viewport().gui_get_focus_owner() if same_page else null
+	var held_text: String = (held as Button).text if held is Button else ""
+	var held_scroll: int = _scroll.scroll_vertical
 	if not _shown.is_empty():
 		# A friend can advance the card while our last hint is still visible.
 		if _shown[0] != row.stage:
@@ -217,7 +340,12 @@ func _refresh() -> void:
 		if _again.visible:
 			_again.text = again
 			_stops.append(_again)
-			_scroll.scroll_vertical = 0
+			if not same_page: _scroll.scroll_vertical = 0
+	if _shell.note.text == _notice: _shell.note.text = ""
+	_notice = notice
+	set_process(_notice != "")
+	if card.has("notice"):
+		_shell.note.text = card.notice
 	_stops.back().grab_focus()
 	for child: Node in _actions.get_children():
 		_actions.remove_child(child)
@@ -239,7 +367,22 @@ func _refresh() -> void:
 		_button(_actions, SideCase.words("answer"), _answer)
 	elif action in [&"side_step", &"side_read", &"side_answer", &"side_choose"]:
 		for arg: Variant in choices:
-			_button(_actions, choices[arg], _send.bind(action, arg))
+			if arg is String and arg == "later" and Structures.Lots.ROWS.has(quest):
+				_button(_actions, choices[arg], queue_free)
+				_stops.back().grab_focus()
+			else:
+				_button(_actions, choices[arg], _send.bind(action, arg))
+	if Structures.Lots.ROWS.has(quest):
+		# A transparent center still lets a shadow tint the words underneath.
+		var ring := ScopeTheme.focus_box()
+		ring.shadow_size = 0
+		for stop: Control in _stops:
+			stop.add_theme_stylebox_override("focus", ring)
+	if same_page:
+		for stop: Control in _stops:
+			if stop == held or (held_text != "" and stop is Button and (stop as Button).text == held_text):
+				stop.grab_focus()
+		_scroll.set_deferred("scroll_vertical", held_scroll)
 
 func _answer() -> void:
 	var text: String = _number.text.strip_edges()
@@ -254,6 +397,7 @@ func _send(action: StringName, arg: Variant) -> void:
 			_again.grab_focus()
 		return
 	_busy = true
+	var before := _shown
 	var answer: Variant = await FarmCommands.request(action, [quest, arg])
 	if not is_inside_tree() or is_queued_for_deletion():
 		return
@@ -264,7 +408,25 @@ func _send(action: StringName, arg: Variant) -> void:
 	if _again != null:
 		for line: String in _said:
 			said = said.replace(line, "") if line != "" else said
-	_shell.note.text = said.strip_edges()
+	var lot := Structures.Lots.ROWS.has(quest)
+	var lost := lot and action == &"side_answer" and said == FarmCommands.MAYBE_DONE_TEXT
+	if lost and Structures.Lots.ROWS[quest].has("job"):
+		said = "No reply yet. Wait for the host to confirm the answer."
+	if lost and before == _shown:
+		# Wait for the host's book. Reopening is also safe since a paid peg stays marked.
+		for choice: Button in _actions.get_children():
+			choice.disabled = true
+			if Structures.Lots.ROWS[quest].has("job"):
+				choice.text += " (waiting)"
+				FieldPanel.says_why(choice)
+			_stops.erase(choice)
+	if lost and before != _shown:
+		# The host's news got here first, so the page already shows what came of it.
+		_shell.note.text = _notice
+	elif said.strip_edges() != "" or not lot:
+		_shell.note.text = said.strip_edges()
+	if lot and not lost and before == _shown and answer is Dictionary and not answer.get("ok", false):
+		return
 	_hold_until = Time.get_ticks_msec() + ElevatorMissingUI.HOLD_MS
 	(_again if _again != null and _again.visible else _close).grab_focus()
 

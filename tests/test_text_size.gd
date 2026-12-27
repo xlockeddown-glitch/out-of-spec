@@ -41,6 +41,7 @@ func _at(size: float, body: Callable) -> String:
 	GameSettings.path = TEMP
 	DirAccess.remove_absolute(TEMP)
 	GameSettings.reset()
+	GameSettings._config().set_value("phone", "put_away", false)
 	root.content_scale_factor = size
 	var problem: String = await body.call()
 	root.content_scale_factor = size_before

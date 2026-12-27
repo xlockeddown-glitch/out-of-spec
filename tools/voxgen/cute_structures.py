@@ -14,6 +14,7 @@ from cute_mesh_glb import MeshModel, superquadric, tube
 from voxbevel import bevel_geometry
 
 import build_models as bm
+import build_maybe
 import cute_basalt
 import cute_landing
 import cute_survey
@@ -22,7 +23,7 @@ from voxlib import Model, hex_rgb
 
 STRUCTURES = (
     "scatter_pebbles_cluster", "field_survey_tripod", "steering_encoder_jig",
-    "bram_bay", "drop_pod", "aud1t", "relay_mast",
+    "bram_bay", "drop_pod", "aud1t", "relay_mast", "maybe_shed",
     "geodesic_lab", "dome_room", "dome_bench", "cal_station", "dome_hvac_chiller",
     "cal_pad_sign", "water_cistern", "solar_array_skid", "twin_column_air_dryer",
     "portable_core_drill", "px1_rotary_table", "seismic_thumper", "rover_docking_pad",
@@ -155,6 +156,7 @@ def _index() -> dict[str, tuple]:
         found[name] = (lambda n=name: cute_survey.source_model(n), scale)
     for name in cute_landing.SOURCE_LIGHTS:
         found[name] = (lambda n=name: cute_landing.source_model(bm.OUT / "source", n), .2)
+    found["maybe_shed"] = (build_maybe.maybe_shed, .1)
     return found
 
 
@@ -1020,20 +1022,6 @@ def _windsock(s):
     _arch(s, YELLOW, 7, 17, 3, 2.35, -2.35, .23, np.pi/2)
 
 
-def _relay(s):
-    s.part = "mast"
-    _tower(s, 0, 0, 5, 34)
-    s.light("emit_beacon", (0, 34, 0), (1, 1, 1), 1, 1)
-    s.body(SAGE, (2, 7, 0), (3, 2.4, 2.35))
-    s.light("emit_bay_lamp", (4, 7.5, -1.55), (.73, .65, .64))
-    s.pipe(CLAY, .66, [(2, 8, 1), (3.5, 10, 3), (3.5, 26, 3), (0, 31, 0)])
-    s.add("emit_fiber", s.lights["emit_fiber"], tube([(4, 10, 3.4), (4, 26, 3.4), (1, 30, .4)], .38))
-    s.pipe(INK, .88, [(0, 22, 0), (2, 25, 3)])
-    s.body(CREAM, (2, 25, 3.5), (5, 5, 2), 1, 1)
-    s.body(TEAL, (2, 25, 4.32), (4.27, 4.27, 1.5), 1, 1)
-    s.pipe(YELLOW, .69, [(2, 25, 5), (2, 25, 6.31)])
-
-
 def _pod(s):
     s.part = "hull"
     for x in (-7.4, 7.4):
@@ -1160,12 +1148,18 @@ SCULPTS = {
     "px1_rotary_table": _rotary, "seismic_thumper": _thumper,
     "portable_core_drill": _drill, "ore_sorting_skip": _skip,
     "plateau_weather_mast": _weather, "env_wind_sock_mast": _windsock,
-    "relay_mast": _relay, "drop_pod": _pod, "aud1t": _audit, "cal_station": _station,
+    "drop_pod": _pod, "aud1t": _audit, "cal_station": _station,
 }
 CANOPIES = {"geodesic_lab": _lab, "dome_room": _room, "terrarium": _terrarium, "bram_bay": _bay}
 
 
 def write_structure(model, target, bevel):
+    if model.name in ("relay_mast", "maybe_shed"):
+        # The shuttle tools import the palette above while loading.
+        from cute_round_buildings import relay, shed
+        drawing = relay() if model.name == "relay_mast" else shed()
+        drawing.write_glb(target)
+        return
     if model.name not in SCULPTS and model.name not in CANOPIES:
         model.write_glb(target, bevel=bevel)
         return

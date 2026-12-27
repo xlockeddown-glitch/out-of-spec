@@ -83,8 +83,14 @@ var valve_nodes: Dictionary[String, Node3D] = {}
 var bulkhead_nodes: Dictionary[String, Node3D] = {}
 var puzzle_nodes: Array[Dictionary] = []
 var cache_nodes: Dictionary = {}
+var _glints: PickupGlint
+var _reachable_caches: Array[String] = []
+var _reachable_greens: Array[String] = []
+var _cache_state: Dictionary = {}
+var _caches_checked: bool = false
 var _cupboard: AiringCupboardRoom
 var _sock_click: Clickable
+var _swings: Dictionary[String, MiningEffects] = {}
 var deposit_clicks: Dictionary = {}
 var door_bodies: Dictionary = {}
 var piece_nodes: Dictionary = {}
@@ -251,6 +257,17 @@ func _ready() -> void:
 	if area.id in HandMining.NODES or Meetings.has_room(area.id):
 		cave_meeting = CaveMeeting.new()
 		add_child(cave_meeting)
+	var greens: int = _green_nodes().size()
+	if not cache_nodes.is_empty() or _cupboard != null or greens > 0:
+		_glints = PickupGlint.new(cache_nodes.size() + 1 + greens, _show_pickups)
+		_root.add_child(_glints)
+		if not GameState.farm_loaded.is_connected(refresh):
+			GameState.farm_loaded.connect(refresh)
+	if area.id in HandMining.NODES:
+		CoopWalkers.pick_shown.connect(_pick_shown)
+		GameState.farm_loaded.connect(_clear_picks)
+		CoopSession.lost.connect(_clear_picks)
+		CoopSession.session_closed.connect(_clear_picks)
 	_bind_deposits()
 	_deposit_day = GameClock.get_day_index()
 	_refresh_deposits()
@@ -327,6 +344,11 @@ func _refresh_deposits() -> void:
 
 func _input(event: InputEvent) -> void:
 	if PlaytestNotes.is_typing():
+		return
+	var effect: MiningEffects = _swings.get(GameState.local_player_id)
+	if is_instance_valid(effect) and (event.is_action_pressed(&"ui_cancel") or event.is_action_pressed(&"interact")
+			or event.is_action_pressed(&"ui_accept") or (event is InputEventMouseButton and event.pressed)) and effect.skip():
+		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed(&"swap_scene"):
 		get_viewport().set_input_as_handled()
@@ -568,6 +590,8 @@ func refresh() -> void:
 			click.visible = state.is_thrown(node.breaker)
 			click.get_node("Plant").visible = click.enabled
 			click.get_node("Sprout").visible = not click.enabled
+		else:
+			MiningEffects.mark(click, click.enabled and MiningBar.special(GameState.world_seed, day, node), node)
 	if pieces != null:
 		pieces.refresh()
 	for door_id: String in _side_door_clicks:
@@ -591,6 +615,48 @@ func refresh() -> void:
 		elif door_id == DeepLockers.LADDER and area.id == BShift.ID:
 			click.hint = "%s: press %s." % [DeepLockers.line("down"), Controls.prompt(&"interact")]
 	_refresh_valves()
+	if _glints != null:
+		# The half-second refresh usually has exactly the same doors and loot.
+		# A breaker thrown in another room opens doors here without touching this room's save.
+		var saved: Dictionary = {"saved": GameState.walk_areas.get(area.id, {}), "linked": state.linked}
+		if (not cache_nodes.is_empty() or not _green_nodes().is_empty()) and (not _caches_checked or saved != _cache_state):
+			_caches_checked = true
+			_cache_state = saved.duplicate(true)
+			_reachable_caches.clear()
+			_reachable_greens.clear()
+			var cells := state.reachable(area.spawn_cell)
+			for cache: Dictionary in area.caches:
+				if not state.is_looted(cache.id) and cells.has(cache.cell):
+					_reachable_caches.append(cache.id)
+			for node: Dictionary in _green_nodes():
+				if cells.has(node.cell):
+					_reachable_greens.append(node.id)
+		_glints.refresh()
+
+
+func _show_pickups(signs: PickupGlint) -> void:
+	if _leaving or _asleep_in_car():
+		return
+	var foot := Vector2(walker.global_position.x, walker.global_position.z)
+	var chosen: String = _hint_target(0.0).get("pickup", "")
+	for id: String in _reachable_caches:
+		signs.mark(area.cell_to_world(area.cache_in(id).cell), foot, chosen == "cache:" + id)
+	for id: String in _reachable_greens:
+		var click: Clickable = deposit_clicks[id]
+		if click.enabled and HandMining.problem(GameState, area.node_in(id), GameState.local_player_id) == "":
+			signs.mark(area.cell_to_world(area.node_in(id).cell), foot, chosen == "deposit:" + id)
+	if _sock_click != null and _sock_click.enabled and AiringCupboard.is_open(GameState):
+		var slot := AiringCupboard.slot(GameState)
+		if slot >= 0:
+			signs.mark(area.cell_to_world(AiringCupboard.SLOTS[slot]), foot, chosen == "sock")
+
+
+func _green_nodes() -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	for node: Dictionary in area.nodes:
+		if node.kind == "green":
+			found.append(node)
+	return found
 
 
 ## The hazard clocks are this visit's; the lever and loot are the farm's.
@@ -711,7 +777,7 @@ func nearest_target() -> Dictionary:
 	if best == "" and _cupboard != null:
 		var slot := AiringCupboard.slot(GameState)
 		if slot >= 0 and _dist(area.cell_to_world(AiringCupboard.SLOTS[slot])) <= REACH_M:
-			return {"call": _pick_sock.bind(slot), "hint": "[%s] %s" % [Controls.prompt(&"interact"), AiringCupboard.line("pickup")]}
+			return {"pickup": "sock", "call": _pick_sock.bind(slot), "hint": "[%s] %s" % [Controls.prompt(&"interact"), AiringCupboard.line("pickup")]}
 	if best == "":
 		# The book only borrows E where no station or door can use it.
 		var id: String = DailyDials.PLACES.get(area.id, "")
@@ -728,9 +794,11 @@ func nearest_target() -> Dictionary:
 		return {}
 	var click: Variant = interaction[1]
 	var hint: String = (click as Clickable).hint if is_instance_valid(click) else ""
+	if best.begins_with("fish:") and not GameState.fishing_poles.has(GameState.local_player_id):
+		hint = Fishing.NEED_POLE
 	if hint == "":
 		hint = "[%s] use" % Controls.prompt(&"interact")
-	return {"call": interaction[0], "hint": hint}
+	return {"call": interaction[0], "hint": hint, "pickup": best if best.begins_with("cache:") or best.trim_prefix("deposit:") in _reachable_greens else ""}
 
 
 func echo_near() -> bool:
@@ -744,7 +812,7 @@ func _shout() -> void:
 
 ## Slice 326: E at a pool opens the fishing panel (the level gate answers in it).
 func _fish_at(spot_id: String) -> void:
-	var why: String = Fishing.gate_reason(spot_id, GameState.skill_level("fishing"))
+	var why: String = Fishing.cast_reason(spot_id)
 	if why != "":
 		_toast(why)
 		return
@@ -823,10 +891,49 @@ func _on_cache(cache_id: String) -> void:
 		_toast_left = maxf(TOAST_SECONDS, found.length() * TIP_SECONDS_PER_CHAR)  # up to ten parts to read
 
 
+func _pick_shown(who: String, room: String, deposit: String, phase: String, mode: int) -> void:
+	if area.id != room or not deposit_clicks.has(deposit):
+		return
+	if is_instance_valid(_swings.get(who)):
+		_swings[who].stop()
+	if phase == "":
+		return
+	if who != GameState.local_player_id and not friends.has(who) and CoopWalkers.is_in_area(who, room):
+		_show_friend(who, CoopWalkers.in_area[who].pose, 0)
+	var miner: WalkerModel = walker.model if who == GameState.local_player_id else friends.get(who)
+	if not is_instance_valid(miner):
+		return
+	var row: Dictionary = area.node_in(deposit)
+	var effect := MiningEffects.new()
+	_swings[who] = effect
+	effect.tree_exiting.connect(func() -> void:
+		if _swings.get(who) == effect:
+			_swings.erase(who))
+	_root.add_child(effect)
+	effect.begin(miner, phase, row.kind, area.cell_to_world(row.cell), mode)
+
+
+func _clear_picks() -> void:
+	for who: String in _swings:
+		if is_instance_valid(_swings[who]):
+			_swings[who].stop()
+	_swings.clear()
+
+
 func _on_deposit(node: Dictionary) -> void:
 	if _busy or not _near(area.cell_to_world(node.cell)):
 		return
 	_busy = true
+	if node.kind != "green":
+		var page := MiningUI.new()
+		$UI.add_child(page)
+		page.knock.connect(($PlaceSounds as PlaceSounds).ask.bind(&"chip"))
+		page.done.connect(func(words: String) -> void:
+			_busy = false
+			if words != "":
+				_toast(words))
+		page.start(self, node)
+		return
 	var problem: Variant = await FarmCommands.request(&"walk_mine_node", [area.id, node.id])
 	_busy = false
 	refresh()
@@ -1606,7 +1713,7 @@ func _build_props() -> void:
 	for node: Dictionary in area.nodes:
 		var at := area.cell_to_world(node.cell)
 		if node.kind == "green":
-			var plant := _click(at, "Pick " + node.display_name.to_lower(), _on_deposit.bind(node), "deposit:" + node.id)
+			var plant := _click(at, "[%s] Pick %s" % [Controls.prompt(&"interact"), node.display_name.to_lower()], _on_deposit.bind(node), "deposit:" + node.id)
 			for part: String in ["Plant", "Sprout"]:
 				RoundKit.node(plant, part, part + node.id, ColonyRuin.plant.bind(node, part == "Sprout"), Vector3.DOWN * 0.82)
 			deposit_clicks[node.id] = plant
@@ -1622,14 +1729,14 @@ func _build_props() -> void:
 		prop.add_child(TunnelLook.label(cache.get("label", "CACHE"), Vector3(0.0, 1.2, 0.0), CACHE_COLOR))
 		_root.add_child(prop)
 		cache_nodes[str(cache["id"])] = prop
-		cache_clicks[str(cache["id"])] = _click(at, "Cache: press %s to open it." % Controls.prompt(&"interact"), _on_cache.bind(str(cache["id"])), "cache:" + str(cache["id"]))
+		cache_clicks[str(cache["id"])] = _click(at, "[%s] Open cache" % Controls.prompt(&"interact"), _on_cache.bind(str(cache["id"])), "cache:" + str(cache["id"]))
 	for pool: Dictionary in area.fishing_spots:
 		var at: Vector3 = area.cell_to_world(pool["cell"])
 		var basin: MeshInstance3D = MoonProps.place(_root, "Pool", CrawlMarks.pool(pool.id), at)
 		if pool.id in Fishing.LOCAL_POOLS:
 			_ripple_pool = basin
 		_root.add_child(TunnelLook.label(Fishing.spot_name(str(pool["id"])).to_upper(), at + Vector3(0.0, 1.2, 0.0), POOL_COLOR))
-		_click(at, "%s: press %s to fish." % [Fishing.spot_name(str(pool["id"])), Controls.prompt(&"interact")], _fish_at.bind(str(pool["id"])), "fish:" + str(pool["id"]), pool.id in Fishing.LOCAL_POOLS)
+		_click(at, "%s: press %s to fish." % [Fishing.spot_name(str(pool["id"])), Controls.prompt(&"interact")], _fish_at.bind(str(pool["id"])), "fish:" + str(pool["id"]), true)
 	pieces = WalkAreaPieces.new(self)
 	pieces.build(_root)
 	_build_puzzle_props()

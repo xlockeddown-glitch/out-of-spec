@@ -67,7 +67,7 @@ const PIT_SEARCH_M: float = 16.0
 const PIT_SEARCH_STEP_M: float = 0.25
 const PIT_SEARCH_WAYS: int = 24
 
-enum Command { TILL, ZERO_STEERING, DIG, FILL }
+enum Command { TILL, ZERO_STEERING, DIG, FILL, PLANT }
 
 
 ## One timestamped control sample travelling up the link.
@@ -264,6 +264,7 @@ func _exit_tree() -> void:
 
 
 func _unpark() -> void:
+	_commands = _commands.filter(func(cmd: UplinkCommand) -> bool: return cmd.command != Command.PLANT)
 	CoopRovers.reset_biome_crossing(rover_id)
 	global_transform = CoopRovers.place(rover_id) if CoopRovers.together() and CoopRovers.has_place(rover_id) else GameState.parked_rover_transform(rover_id, _start_transform)
 	_put_back_on_land()
@@ -470,6 +471,9 @@ func queue_command(command: Command, seed_id: String = "", offset_steps: int = 0
 		seed_id = GameState.current_seed()
 		offset_steps = GameState.planting_offset_steps
 	var sent := UplinkCommand.new(_uplink_clock, command, seed_id, offset_steps)
+	if command == Command.PLANT:
+		var under: Vector3i = cell_under()
+		sent.cell = Vector2i(under.x, under.z)
 	if command == Command.DIG:
 		# The cell in front now, as the outline shows it when nothing is in flight;
 		# with one in flight the outline keeps showing that one until it lands.
@@ -593,6 +597,14 @@ func _deliver_uplink() -> void:
 
 func _execute(cmd: UplinkCommand) -> void:
 	match cmd.command:
+		Command.PLANT:
+			# Keep the uplink lag, but never drill, harvest or plant a different
+			# cell if the rover moved while the seed was on its way.
+			var cell: Vector3i = cell_under()
+			if cmd.cell != Vector2i(cell.x, cell.z) or not GameState.tilled_cells.has(cell) or GameState.plantings.has(cell):
+				till_rejected.emit("The planting spot changed.")
+			else:
+				tilled_cell_used.emit(cell, cmd.seed_id, cmd.offset_steps)
 		Command.TILL:
 			_till_under_rover(cmd.seed_id, cmd.offset_steps)
 		Command.ZERO_STEERING:

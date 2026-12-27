@@ -133,7 +133,7 @@ func _ready() -> void:
 	_close_button.add_child(_glyph)
 	column.add_child(_close_button)
 	# What the roll shows changes with these.
-	for changed: Signal in [GameState.crops_changed, GameState.blocks_changed, GameState.stone_changed,
+	for changed: Signal in [GameState.fishing_poles_changed, GameState.crops_changed, GameState.blocks_changed, GameState.stone_changed,
 			GameState.upgrades_changed, GameState.farm_loaded, GameState.lab_changed,
 			GameState.oirm_changed, GameState.drift_exposure_changed, GameState.elevator_changed]:
 		changed.connect(_on_changed)
@@ -260,6 +260,9 @@ static func slots(tab: StringName) -> Array[Dictionary]:
 					elif GameState.is_tagged(id):
 						away = "Tagged " + TagOut.TAG
 					out.append(_slot("standard:" + id, GameState.instrument_name(id, true), "1", away, "wrench"))
+			if GameState.fishing_poles.has(GameState.local_player_id):
+				var own: bool = GameState.fishing_poles[GameState.local_player_id].kind == "own"
+				out.append(_slot("fishing_pole", "Your fishing pole" if own else "Spare fishing pole", "1", "Used at the water", ""))
 			if GameState.has_wide_treads:
 				out.append(_slot("wide_treads", "Wide treads", "1", "Fitted to the rover", ""))
 		TAB_CROPS:

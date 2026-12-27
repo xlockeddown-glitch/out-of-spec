@@ -27,8 +27,8 @@ TARGETS = {
         (-10, 0, -5), (10, 6, 5), ["594E66", "887581", "A693A1", "A8BE78"]),
     "zone_valles_layered_slab": (
         (-4, 0, -3), (4, 6, 3), ["594E66", "887581", "A693A1", "FFE4AC"]),
-    "env_dust_devil_track": (
-        (-12, 0, -6), (12, 1, 6), ["3E2723", "8E3522", "C26B4A", "DE9674"]),
+    **{name: ((-12, 0, -6), (12, 1, 6), ["E3B489", "EABC90", "F0C597"])
+       for name in ("env_dust_devil_track", "env_dust_devil_track_b", "env_dust_devil_track_c")},
 }
 
 
@@ -44,7 +44,7 @@ class TestNearNature(unittest.TestCase):
         self.assertEqual(self.files.keys(), TARGETS.keys())
         for name, (low, high, _) in TARGETS.items():
             with self.subTest(name=name):
-                contract = CONTRACTS[name]
+                contract = CONTRACTS["env_dust_devil_track" if name.startswith("env_dust_devil_track") else name]
                 doc, points, triangles = read_glb(self.files[name])
                 np.testing.assert_array_equal(points.min(0), low)
                 np.testing.assert_array_equal(points.max(0), high)
@@ -59,6 +59,26 @@ class TestNearNature(unittest.TestCase):
                 a, b, c = points.reshape(-1, 3, 3).transpose(1, 0, 2)
                 area = np.linalg.norm(np.cross(b-a, c-a), axis=1)
                 self.assertGreater(area.min(), 0)
+
+    def test_three_broad_pale_swirls(self):
+        shapes = set()
+        for suffix in ("", "_b", "_c"):
+            doc, points, _ = read_glb(self.files["env_dust_devil_track" + suffix])
+            shapes.add(points.tobytes())
+            rgb = np.array([m["pbrMetallicRoughness"]["baseColorFactor"][:3]
+                            for m in doc["materials"]])
+            light = rgb @ [.2126, .7152, .0722]
+            self.assertGreater(light.min(), .45)
+            self.assertLess(np.ptp(light), .14)
+            # A broad footprint with a raised centre, even between the curls.
+            a, b, c = points.reshape(-1, 3, 3).transpose(1, 0, 2)
+            up = np.cross(b-a, c-a)[:, 1]
+            self.assertGreater(up[up > 0].sum() / 2, 24 * 12 * .6)
+            middle = np.linalg.norm(points[:, [0, 2]] / [12, 6], axis=1) < .42
+            top = points[middle & (points[:, 1] > 0), 1]
+            self.assertGreater(len(top), 100)
+            self.assertGreater(top.min(), .52)
+        self.assertEqual(len(shapes), 3)
 
     def test_scatter_layout(self):
         for name, (_, _, colors) in TARGETS.items():

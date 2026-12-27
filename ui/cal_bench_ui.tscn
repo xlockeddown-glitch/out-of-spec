@@ -71,6 +71,7 @@ mouse_filter = 2
 
 [node name="Glass" type="PanelContainer" parent="Panel/Content"]
 layout_mode = 2
+size_flags_vertical = 3
 theme_type_variation = &"ScopeGlass"
 
 [node name="GlassBox" type="VBoxContainer" parent="Panel/Content/Glass"]
@@ -100,22 +101,20 @@ visible = false
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 
-[node name="GameSpacer" type="Control" parent="Panel/Content/Glass/GlassBox/InstrumentRow"]
+[node name="DetailHint" type="Label" parent="Panel/Content/Glass/GlassBox/InstrumentRow"]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 18
+horizontal_alignment = 2
+autowrap_mode = 3
 
-[node name="CarefulCheck" type="CheckButton" parent="Panel/Content/Glass/GlassBox/InstrumentRow"]
+[node name="DetailsButton" type="Button" parent="Panel/Content/Glass/GlassBox/InstrumentRow"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(172, 44)
 layout_mode = 2
-theme_override_font_sizes/font_size = 16
-text = "CAREFUL"
-
-[node name="GameOption" type="OptionButton" parent="Panel/Content/Glass/GlassBox/InstrumentRow"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 44)
-layout_mode = 2
-tooltip_text = "Set the Zero comes up at key moments. Rewards are the same on every setting. OFF: always one click."
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 20
+text = "DETAILS"
 
 [node name="ReadingsRow" type="HBoxContainer" parent="Panel/Content/Glass/GlassBox"]
 layout_mode = 2
@@ -127,8 +126,9 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_type_variation = &"ScopeCard"
 
-[node name="VBox" type="VBoxContainer" parent="Panel/Content/Glass/GlassBox/ReadingsRow/FoundCol"]
+[node name="VBox" type="BoxContainer" parent="Panel/Content/Glass/GlassBox/ReadingsRow/FoundCol"]
 layout_mode = 2
+vertical = true
 theme_override_constants/separation = 6
 
 [node name="FoundCaption" type="Label" parent="Panel/Content/Glass/GlassBox/ReadingsRow/FoundCol/VBox"]
@@ -191,28 +191,6 @@ custom_minimum_size = Vector2(0, 52)
 layout_mode = 2
 script = ExtResource("2_meter")
 
-[node name="MpeLabel" type="Label" parent="Panel/Content/Glass/GlassBox"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_colors/font_color = Color(0.2196, 0.8824, 0.7765, 1)
-theme_override_font_sizes/font_size = 20
-horizontal_alignment = 1
-
-[node name="StandardLabel" type="Label" parent="Panel/Content/Glass/GlassBox"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_type_variation = &"ScopeCaption"
-theme_override_font_sizes/font_size = 18
-horizontal_alignment = 1
-autowrap_mode = 3
-
-[node name="ChainRow" type="HFlowContainer" parent="Panel/Content/Glass/GlassBox"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_constants/h_separation = 8
-theme_override_constants/v_separation = 6
-alignment = 1
-
 [node name="ResultPlate" type="PanelContainer" parent="Panel/Content/Glass/GlassBox"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -248,13 +226,83 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "OVERHAUL"
 
-[node name="ResultLabel" type="Label" parent="Panel/Content/Glass/GlassBox/ResultPlate/Lines"]
+[node name="Summary" type="Label" parent="Panel/Content/Glass/GlassBox/ResultPlate/Lines"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="Warning" type="Label" parent="Panel/Content/Glass/GlassBox/ResultPlate/Lines"]
+unique_name_in_owner = true
+visible = false
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 horizontal_alignment = 1
 autowrap_mode = 3
+
+[node name="Details" type="ScrollContainer" parent="Panel/Content/Glass/GlassBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+follow_focus = true
+
+[node name="Measures" type="VBoxContainer" parent="Panel/Content/Glass/GlassBox/Details"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="MpeLabel" type="Label" parent="Panel/Content/Glass/GlassBox/Details/Measures"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+horizontal_alignment = 1
+
+[node name="StandardLabel" type="Label" parent="Panel/Content/Glass/GlassBox/Details/Measures"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"ScopeCaption"
+theme_override_font_sizes/font_size = 18
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="ChainRow" type="HFlowContainer" parent="Panel/Content/Glass/GlassBox/Details/Measures"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 6
+alignment = 1
+
+[node name="ResultLabel" type="Label" parent="Panel/Content/Glass/GlassBox/Details/Measures"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="Choices" type="HBoxContainer" parent="Panel/Content/Glass/GlassBox/Details/Measures"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 16
+
+[node name="CarefulCheck" type="CheckButton" parent="Panel/Content/Glass/GlassBox/Details/Measures/Choices"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "CAREFUL"
+
+[node name="GameOption" type="OptionButton" parent="Panel/Content/Glass/GlassBox/Details/Measures/Choices"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+tooltip_text = "Set the Zero comes up at key moments. Rewards are the same on every setting. OFF: always one click."
+theme_override_font_sizes/font_size = 16
+
+[node name="Services" type="HBoxContainer" parent="Panel/Content/Glass/GlassBox/Details/Measures"]
+layout_mode = 2
+theme_override_constants/separation = 12
 
 [node name="ButtonRow" type="HBoxContainer" parent="Panel/Content"]
 layout_mode = 2

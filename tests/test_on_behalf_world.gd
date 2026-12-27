@@ -28,6 +28,8 @@ func _do(colony: WonkyColony, id: String) -> void:
 
 func test_each_one_changes_for_good_when_it_is_right() -> String:
 	return await _world._with_state(func() -> void:
+		var paused: bool = GameClock.paused
+		GameClock.paused = false  # They hold still while it is.
 		var colony: WonkyColony = _colony()
 		var after: OnBehalfProps = colony.after
 		Case.folded(GameState)
@@ -56,7 +58,7 @@ func test_each_one_changes_for_good_when_it_is_right() -> String:
 		if not mark.visible or mark.text != "(5.000 ± 0.006) kg\nHello." or after.cards["scale"].visible or not after.cards["door"].visible:
 			_problem("The scale: %s" % mark.text)
 		_do(colony, "door")
-		if after._leaf.size() != OnBehalfProps.LEAF.size() or after._leaf.keys().any(func(part: Node3D) -> bool: return part.position.x >= after._leaf[part].x) or colony.props["door"].get_node(^"Mark").text != "After you":
+		if after._leaf.size() != colony._leaf.size() or after._leaf.keys().any(func(part: Node3D) -> bool: return part.position.x >= after._leaf[part].x) or colony.props["door"].get_node(^"Mark").text != "After you":
 			_problem("The door opens the other way.")
 		_do(colony, "rover")
 		var seen: Array[Vector3] = []
@@ -91,6 +93,7 @@ func test_each_one_changes_for_good_when_it_is_right() -> String:
 		GameState.certainty_changed.emit()
 		if colony.props["rover"].visible or after.is_processing() or not mark.visible or mark.text != CertaintyCase.line("wonky/scale/mark") or not is_equal_approx(mark.pixel_size, 0.006) or colony.props["door"].get_node(^"Mark").position != Vector3(0, 2.6, 0):
 			_problem("Another farm starts afresh: %s" % mark.text)
+		GameClock.paused = paused
 		colony.free())
 
 

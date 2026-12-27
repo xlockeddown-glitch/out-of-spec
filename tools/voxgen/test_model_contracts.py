@@ -19,6 +19,9 @@ import build_models as bm
 import build_new_sheets
 import build_rig
 import build_river_pump
+import cute_dome_bench
+import cute_riverworks
+import cute_marmalade as shop
 from check_cute_model import check_classic
 from cute_mesh_glb import MeshModel
 
@@ -37,6 +40,24 @@ ALLOWED_ROOT_DIFFS: dict[str, str] = {
 
 # Intentional part (child node) differences in cute replacements, listed explicitly by model name.
 ALLOWED_PART_DIFFS: dict[str, list[str]] = {
+    "fm3_field_meter_case": ["body", "leads", "meter"],
+    "ref_meter_ls85": ["body", "display", "probe"],
+    "chilled_mirror_hygrometer": ["body", "display", "mirror"],
+    "dry_well_calibrator": ["body", "display", "well"],
+    "lab_calibration_bench": ["body"],
+    "bram_fuel_stand": ["awning", "badge", "cans", "drum", "pump", "rack", "sign"],
+    "buying_meter": ["base", "bolts", "dial", "frame", "hood", "name", "pan", "posts", "sticker", "trim"],
+    "farm_fuel_pump": ["badge", "bezel", "dial", "enamel", "globe", "hose", "lever", "meter", "nozzle"],
+    "river_outfall": ["grate", "lip", "moss", "pipe", "socket", "stone"],
+    "river_pipe_tee": ["collar", "pipe", "saddles", "socket"],
+    "river_plant_drum": ["bottom", "cuffs", "hoops", "hose", "scale", "staves", "stub", "water"],
+    "river_plant_filter": ["cartridge", "clamps", "dial", "drain", "hinge", "lid", "pipe", "socket", "stand", "tubes"],
+    "river_plant_panel": ["beacon", "buttons", "cabinet", "plinth", "roof", "screen", "test"],
+    "claim_board": ["arm", "back", "bail", "dial", "emit_wax", "hook", "map", "pail", "posts", "ridge", "roof", "scale", "scraps", "shoe", "straps"],
+    "claim_stake": ["cap", "flag", "plate", "posts", "shoe", "ties"],
+    "patch_sign": ["board", "cap", "flag", "patch", "pole", "shoe", "ties"],
+    "maybe_shed": ["awning", "door", "roof", "sign", "sill", "stacks", "walls", "windows"],
+    "relay_mast": ["dish", "emit_bay_lamp", "emit_beacon", "emit_fiber", "mast", "receiver"],
     # Single-"Body" mesh exports from cute_nature.py and cute_props.py (for HillDressing / scatter loaders).
     "basalt_column_cluster": ["Body"],
     "boulder_a": ["Body"],
@@ -111,6 +132,8 @@ ALLOWED_PART_DIFFS: dict[str, list[str]] = {
 
 # Intentional signed bounding-box deltas (lo_x, lo_y, lo_z, hi_x, hi_y, hi_z) in voxel units.
 ALLOWED_BOUNDS_DELTAS: dict[str, tuple[float, float, float, float, float, float]] = {
+    # Thin stain, lifted above the mat at the slot.
+    "mug_ring": (0., 0., 0., 0., -.92, 0.),
     # Slice 357 smooth tractors (test_cute_structures.py): round tyres and omitted rear hitch.
     "tractor": (-0.832, 0.0, -0.2, 0.832, -0.47232, -1.5),
     "tractor_wide": (-0.35, 0.0, -0.2, 0.35, -0.47232, -1.7),
@@ -141,7 +164,7 @@ EXACT_BOUNDS_MODELS: frozenset[str] = frozenset({
     "env_dust_drift",
     "env_crater_rim_small",
     "zone_valles_layered_slab",
-    "env_dust_devil_track",
+    "env_dust_devil_track", "env_dust_devil_track_b", "env_dust_devil_track_c",
 })
 
 # Intentional glowing-material differences in cute replacements.
@@ -225,7 +248,12 @@ def validate_cute_glb(name: str, data: bytes, contract: dict) -> None:
     g_min = np.asarray(info["min"], dtype=float)
     g_max = np.asarray(info["max"], dtype=float)
 
-    if name in CREATURE_TOLERANCE:
+    if "render_bounds" in contract:
+        # The old plinth extended outside the tower's hover box.
+        assert np.allclose(np.r_[g_min, g_max], contract["render_bounds"], atol=1e-5, rtol=0), name
+        assert g_min[1] == c_min[1] == 0 and g_max[1] == c_max[1]
+        assert np.all(g_min >= c_min) and np.all(g_max <= c_max)
+    elif name in CREATURE_TOLERANCE:
         tol = CREATURE_TOLERANCE[name]
         want_size = np.asarray(contract["size_voxels"], dtype=float)
         got_size = g_max - g_min
@@ -283,11 +311,116 @@ def _rewrite_glb_json(data: bytes, mutate) -> bytes:
     return struct.pack("<4sIII4s", b"glTF", 2, total, len(raw_json), b"JSON") + raw_json + tail
 
 
+@pytest.mark.parametrize("suffix", ["_b", "_c"])
+def test_new_dust_swirls_share_the_track_footprint(suffix):
+    # Only the original had an old file. Both siblings inherit its full contract.
+    name = "env_dust_devil_track" + suffix
+    contract = dict(CONTRACTS["env_dust_devil_track"], root=name)
+    validate_cute_glb(name, (CUTE_DIR / f"{name}.glb").read_bytes(), contract)
+
+
+DUST = 1e-6  # Rounding differs a little between PCs; a real edit moves far more.
+
+
+def _glb_parts(data: bytes) -> tuple[dict, list, list[tuple[int, np.ndarray]]]:
+    """The description without its ranges, the ranges, and each accessor's numbers with their type."""
+    jlen, = struct.unpack_from("<I", data, 12)
+    doc = json.loads(data[20:20 + jlen])
+    body = data[28 + jlen:]
+    ranges, numbers = [], []
+    for accessor in doc["accessors"]:
+        ranges.append([accessor.pop("min", []), accessor.pop("max", [])])
+        view = doc["bufferViews"][accessor["bufferView"]]
+        assert "byteStride" not in view and "sparse" not in accessor
+        kind = accessor["componentType"]
+        width = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}[accessor["type"]]
+        numbers.append((kind, np.frombuffer(body, {5126: "<f4", 5125: "<u4", 5123: "<u2"}[kind], accessor["count"] * width,
+                                            view.get("byteOffset", 0) + accessor.get("byteOffset", 0))))
+    return doc, ranges, numbers
+
+
+def _same_model(a: bytes, b: bytes) -> bool:
+    """Whole numbers and words must match exactly, decimals to within DUST."""
+    (doc_a, ranges_a, numbers_a), (doc_b, ranges_b, numbers_b) = _glb_parts(a), _glb_parts(b)
+    if doc_a != doc_b or len(a) - struct.unpack_from("<I", a, 12)[0] != len(b) - struct.unpack_from("<I", b, 12)[0]:
+        return False
+    for pair_a, pair_b in zip(ranges_a, ranges_b):
+        for x, y in zip(pair_a, pair_b):
+            if len(x) != len(y) or not np.allclose(x, y, rtol=0, atol=DUST):
+                return False
+    return all(np.allclose(x, y, rtol=0, atol=DUST) if kind == 5126 else np.array_equal(x, y)
+               for (kind, x), (_, y) in zip(numbers_a, numbers_b))
+
+
+def test_riverworks_rebuild_matches_shipped_files(tmp_path: Path) -> None:
+    for build in cute_riverworks.MODELS:
+        model = build()
+        file = model.name + ".glb"
+        model.write_glb(tmp_path / file)
+        assert _same_model((tmp_path / file).read_bytes(), (CUTE_DIR / file).read_bytes()), file
+
+
+@pytest.mark.parametrize("build", cute_dome_bench.MODELS)
+def test_bench_closed_and_repeatable(build, tmp_path: Path) -> None:
+    model = build()
+    path = tmp_path / (model.name + ".glb")
+    model.write_glb(path)
+    assert _same_model(path.read_bytes(), (CUTE_DIR / path.name).read_bytes())
+    for paints in model.parts.values():
+        # Weld seam twins, including a change of color across one continuous surface.
+        triangles = []
+        for chunks in paints.values():
+            for points, normals, faces in chunks:
+                a, b, c = points[faces].transpose(1, 0, 2)
+                cross = np.cross(b-a, c-a)
+                assert (np.sum(cross*normals[faces].sum(1), axis=1) > 0).all()
+                assert np.sum(cross*a) > 0
+                triangles.append(points[faces])
+        verts = np.concatenate(triangles)
+        ids = np.unique(verts.reshape(-1, 3).round(6), axis=0, return_inverse=True)[1].reshape(-1, 3)
+        edges = np.stack((ids, np.roll(ids, 1, axis=1)), axis=-1).reshape(-1, 2)
+        assert sorted(map(tuple, edges)) == sorted(map(tuple, edges[:, ::-1]))
+        a, b, c = verts.transpose(1, 0, 2)
+        assert np.sum(np.cross(b-a, c-a)*a) > 0  # Positive enclosed volume.
+
+
+def test_same_model_forgives_dust_only() -> None:
+    data = (CUTE_DIR / "river_pipe.glb").read_bytes()
+    jlen, = struct.unpack_from("<I", data, 12)
+    doc = json.loads(data[20:20 + jlen])
+
+    def start(kind: int) -> int:
+        accessor = next(a for a in doc["accessors"] if a["componentType"] == kind)
+        return 28 + jlen + doc["bufferViews"][accessor["bufferView"]].get("byteOffset", 0)
+
+    def nudged(by: float) -> bytes:
+        out = bytearray(data)
+        struct.pack_into("<f", out, start(5126), struct.unpack_from("<f", data, start(5126))[0] + by)
+        return bytes(out)
+
+    def ranged(by: float) -> bytes:
+        def mutate(d: dict) -> None:
+            next(a for a in d["accessors"] if "min" in a)["min"][0] += by
+        return _rewrite_glb_json(data, mutate)
+
+    swapped = bytearray(data)
+    first, second = struct.unpack_from("<2I", data, start(5125))
+    assert first != second
+    struct.pack_into("<2I", swapped, start(5125), second, first)
+    assert _same_model(data, data)
+    assert _same_model(data, ranged(1e-9))
+    assert not _same_model(data, nudged(0.001))
+    assert not _same_model(data, ranged(0.001))
+    assert not _same_model(data, bytes(swapped))
+    assert not _same_model(data, _rewrite_glb_json(data, lambda d: d["nodes"][-1].update(name="other")))
+
+
 def test_contracts_file_layout_and_completeness():
     raw_text = CONTRACTS_PATH.read_text(encoding="utf-8")
     loaded = json.loads(raw_text)
     keys = list(loaded.keys())
-    assert len(keys) == 157
+    assert len(keys) == 211
+    assert {"skateboard", "kick_scooter"} <= set(keys)
     assert keys == sorted(keys)
     assert set(ALLOWED_ROOT_DIFFS) <= set(keys)
     assert set(ALLOWED_PART_DIFFS) <= set(keys)
@@ -418,7 +551,14 @@ def test_script_never_writes_contracted_models_into_assets(script, tmp_path, mon
     monkeypatch.setattr(sys, "argv", [script])
     runpy.run_path(str(VOXGEN / script), run_name="__main__")
     written = {p.stem for p in fake_assets.rglob("*") if p.suffix in (".glb", ".vox")}
-    assert written or script == "build_river_pump.py", "the script wrote nothing"
+    if not written:
+        # A fully contracted set must still export the originals outside assets.
+        outside = tmp_path / "export"
+        monkeypatch.setattr(sys, "argv", [script, "--out", str(outside)])
+        runpy.run_path(str(VOXGEN / script), run_name="__main__")
+        exported = {p.stem for p in outside.glob("*.glb")}
+        assert exported and exported <= set(CONTRACTS)
+        assert not list(fake_assets.rglob("*.glb"))
     assert not written & set(CONTRACTS), sorted(written & set(CONTRACTS))
 
 
@@ -461,20 +601,20 @@ def test_generators_skip_contracted_by_default_and_write_outside_assets(tmp_path
     monkeypatch.setattr(build_rig, "OUT", fake_voxels)
     monkeypatch.setattr(build_river_pump, "OUT", fake_voxels)
 
-    # 1. build_rig: skips well_rig & well_gauge by default, still writes well_pipe.
+    # 1. build_rig: all three now have contracts.
     build_rig.main([])
     out_text = capsys.readouterr().out
     assert "well_rig" in out_text and "well_gauge" in out_text
     assert not (fake_voxels / "well_rig.glb").exists()
     assert not (fake_voxels / "well_gauge.glb").exists()
-    assert (fake_voxels / "well_pipe.glb").exists()
-    assert (fake_voxels / "source" / "well_pipe.vox").exists()
+    assert not (fake_voxels / "well_pipe.glb").exists()
+    assert not (fake_voxels / "source" / "well_pipe.vox").exists()
 
     # Even with explicit --out inside assets/, contracted models remain skipped.
     inside_sub = fake_assets / "other_sub"
     build_rig.main(["--out", str(inside_sub)])
     assert not (inside_sub / "well_rig.glb").exists()
-    assert (inside_sub / "well_pipe.glb").exists()
+    assert not (inside_sub / "well_pipe.glb").exists()
 
     # With --out outside assets/, contracted models are written too.
     rig_ext = outside / "rig"
@@ -482,26 +622,30 @@ def test_generators_skip_contracted_by_default_and_write_outside_assets(tmp_path
     assert (rig_ext / "well_rig.glb").exists()
     assert (rig_ext / "well_gauge.glb").exists()
     assert (rig_ext / "well_pipe.glb").exists()
+    assert (rig_ext / "source" / "well_pipe.vox").exists()
 
     # `--out=DIR` does the same, and build_maybe writes its robot only out there.
     build_rig.main([f"--out={outside / 'rig2'}"])
     assert (outside / "rig2" / "well_rig.glb").exists()
     build_maybe.main([f"--out={outside / 'maybe'}"])
     assert (outside / "maybe" / "maybe_robot.glb").exists()
+    assert (outside / "maybe" / "maybe_shed.glb").exists()
     capsys.readouterr()
 
-    # 2. build_fuel: skips fuel_can by default, writes the 5 non-contracted fuel props.
+    # 2. build_fuel: only the dipstick and prover can are uncontracted.
     fuel_default = fake_assets / "voxels_fuel"
     monkeypatch.setattr(build_fuel, "OUT", fuel_default)
     build_fuel.main([])
     fuel_text = capsys.readouterr().out
     assert "fuel_can" in fuel_text
     assert not (fuel_default / "fuel_can.glb").exists()
-    for kept in ("fuel_dipstick", "bram_fuel_stand", "farm_fuel_tank", "farm_fuel_pump", "prover_can"):
+    for kept in ("fuel_dipstick", "prover_can"):
         assert (fuel_default / f"{kept}.glb").exists(), kept
     fuel_ext = outside / "fuel"
     build_fuel.main(["--out", str(fuel_ext)])
-    assert (fuel_ext / "fuel_can.glb").exists()
+    for name in ("fuel_can", "bram_fuel_stand", "farm_fuel_tank", "farm_fuel_pump"):
+        assert not (fuel_default / f"{name}.glb").exists()
+        assert (fuel_ext / f"{name}.glb").exists()
 
     # 3. build_river_pump: skips both contracted models by default, writes outside assets/.
     pump_default = fake_assets / "voxels_pump"
@@ -550,6 +694,7 @@ def test_generators_skip_contracted_by_default_and_write_outside_assets(tmp_path
     models_default = fake_assets / "voxels_models"
     monkeypatch.setattr(bm, "OUT", models_default)
     subset = [
+        (bm.tarantula_exuvia, 0.1),
         (bm.mug_ring, 0.025),
         (bm.aud1t, 0.2),
     ]
@@ -558,12 +703,15 @@ def test_generators_skip_contracted_by_default_and_write_outside_assets(tmp_path
     models_text = capsys.readouterr().out
     assert "aud1t" in models_text
     assert not (models_default / "aud1t.glb").exists()
-    assert (models_default / "mug_ring.glb").exists()
+    assert "mug_ring" in models_text
+    assert not (models_default / "mug_ring.glb").exists()
+    assert (models_default / "tarantula_exuvia.glb").exists()
 
     models_ext = outside / "models"
     bm.main(["--out", str(models_ext)])
     assert (models_ext / "aud1t.glb").exists()
     assert (models_ext / "mug_ring.glb").exists()
+    assert (models_ext / "tarantula_exuvia.glb").exists()
 
 
 def test_check_classic_works_for_cute_generators():
@@ -572,3 +720,51 @@ def test_check_classic_works_for_cute_generators():
 
     check_classic(cute425_coffee_cup.coffee_cup())
     check_classic(cute395_river_pump_wheel.river_pump_wheel())
+
+
+def test_marmalade_rejects_unknown_names() -> None:
+    with pytest.raises(SystemExit) as stop:
+        shop.main(["missing"])
+    assert stop.value.code != 0
+
+
+@pytest.mark.parametrize("name", sorted(shop.MODELS))
+def test_marmalade_rebuild(name: str, tmp_path: Path) -> None:
+    target = tmp_path / (name + ".glb")
+    shop.MODELS[name]().write_glb(target)
+    old, new = (CUTE_DIR / target.name).read_bytes(), target.read_bytes()
+    docs = [inspect_glb_bytes(data)["doc"] for data in (old, new)]
+    for a, b in zip(*(doc["accessors"] for doc in docs), strict=True):
+        arrays = []
+        for doc, data, acc in zip(docs, (old, new), (a, b)):
+            view = doc["bufferViews"][acc["bufferView"]]
+            start = 28 + struct.unpack_from("<I", data, 12)[0] + view["byteOffset"]
+            dtype = {5126: "<f4", 5125: "<u4", 5123: "<u2"}[acc["componentType"]]
+            arrays.append(np.frombuffer(data[start:start+view["byteLength"]], dtype))
+        if a["componentType"] == 5126:
+            np.testing.assert_allclose(*arrays, atol=1e-5, rtol=0)
+            for key in ("min", "max"):
+                np.testing.assert_allclose(a.pop(key, []), b.pop(key, []), atol=1e-5, rtol=0)
+        else:
+            np.testing.assert_array_equal(*arrays)
+    assert docs[0] == docs[1]
+
+
+@pytest.mark.parametrize("name", sorted(shop.MODELS))
+def test_marmalade_closed_surfaces(name: str) -> None:
+    from collections import Counter
+
+    for part, paints in shop.MODELS[name]().parts.items():
+        # Weld across paint boundaries. Each edge must return in reverse.
+        edges: Counter = Counter()
+        volume = 0.0
+        for chunks in paints.values():
+            for points, normals, faces in chunks:
+                assert np.allclose(np.linalg.norm(normals, axis=1), 1, atol=1e-5)
+                xyz = points.astype("<f4")
+                vertices = list(map(tuple, xyz))
+                for a, b, c in faces:
+                    edges.update([(vertices[a], vertices[b]), (vertices[b], vertices[c]), (vertices[c], vertices[a])])
+                tri = xyz[faces]
+                volume += np.sum(tri[:, 0] * np.cross(tri[:, 1], tri[:, 2])) / 6
+        assert volume > 0 and all(edges[b, a] == n for (a, b), n in edges.items()), part

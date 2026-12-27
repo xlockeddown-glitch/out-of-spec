@@ -14,8 +14,19 @@ const PLATE_SIZE := Vector3(3.6, 0.12, 3.6)
 const GAUGE_AT := Vector3(2.3, 0.0, -0.6)
 const DIAL_AT := Vector3(0.0, 1.1, -0.2)
 const NEEDLE_SIZE := Vector3(0.2, 0.025, 0.02)
+## The string sinks into the well as it grows: its top stands this high with no pipe, and this much
+## higher with each. All three on end would run through the derrick's crown.
+const STRING_M: float = 0.6
+const STRING_STEP_M: float = 0.3
 ## How far the bit rod drops for a section drilled but not piped.
-const ROD_DROP_M: float = 0.8
+const ROD_DROP_M: float = 0.3
+## The rod from its top down: a six-sided kelly, a grip with a bar through it that shows the rod turn
+## and drop, and a stem that fits the pipes' bore. The grip stays between the pipes' top and the
+## derrick's tie, in every state. Each piece: radius, length, sides, middle, colour.
+const ROD_Y: float = 1.61
+const ROD_PIECES: Dictionary[String, Array] = {
+	"Kelly": [0.1, 1.24, 6, 0.62, STEEL], "Grip": [0.14, 0.12, 16, 0.0, ORANGE],
+	"Bar": [0.04, 0.46, 10, 0.0, STEEL], "Stem": [0.05, 1.2, 10, -0.6, STEEL] }
 ## A rig not bolted down leans a little.
 const LOOSE_TILT_DEG: float = 4.0
 const SPRAY_S: float = 1.2
@@ -32,7 +43,10 @@ var _plate: MeshInstance3D
 var _rig: Node3D
 var _bolts: Node3D
 var _pipes: Array[Node3D] = []
-var _rod: MeshInstance3D
+var _rod: Node3D
+## The derrick's own drill string: its auger works with the rod, and its still rod shows only at rest.
+var _auger: Node3D
+var _still_rod: Node3D
 var _cap: MeshInstance3D
 var _gauge: Node3D
 var _needle: Node3D
@@ -55,7 +69,9 @@ static func build() -> WellSite:
 	site._rig.name = "Derrick"
 	site._rig.position.y = PLATE_SIZE.y
 	site._root.add_child(site._rig)
-	ClaimPatch.model(site._rig, "well_rig", 0.05, RIG_SIZE)
+	var derrick: Node3D = ClaimPatch.model(site._rig, "well_rig", 0.05, RIG_SIZE)
+	site._auger = derrick.find_child("bit", true, false) as Node3D
+	site._still_rod = derrick.find_child("rod", true, false) as Node3D
 	site._bolts = Node3D.new()
 	site._bolts.name = "Bolts"
 	site._root.add_child(site._bolts)
@@ -65,12 +81,22 @@ static func build() -> WellSite:
 	for i: int in 3:
 		var pipe := Node3D.new()
 		pipe.name = "Pipe%d" % i
-		pipe.position = Vector3(0, PLATE_SIZE.y + i * PIPE_SIZE.y * 0.5, 0)
 		ClaimPatch.model(pipe, "well_pipe", 0.05, PIPE_SIZE)
 		site._root.add_child(pipe)
 		site._pipes.append(pipe)
-	site._rod = TunnelLook.part(TunnelLook.box(Vector3(0.1, 2.0, 0.1)), Vector3(0, 1.5, 0), TunnelLook.flat_mat(STEEL))
+	site._rod = Node3D.new()
 	site._rod.name = "BitRod"
+	site._rod.position.y = ROD_Y
+	for key: String in ROD_PIECES:
+		var row: Array = ROD_PIECES[key]
+		var tube := TunnelLook.cylinder(row[0], row[1])
+		tube.radial_segments = row[2]
+		tube.rings = 0
+		var piece := TunnelLook.part(tube, Vector3(0, row[3], 0), TunnelLook.flat_mat(row[4]))
+		piece.name = key
+		if key == "Bar":
+			piece.rotation.x = PI * 0.5
+		site._rod.add_child(piece)
 	site._root.add_child(site._rod)
 	site._cap = TunnelLook.part(TunnelLook.cylinder(0.35, 0.5), Vector3(0, PLATE_SIZE.y + 0.25, 0), TunnelLook.flat_mat(ORANGE))
 	site._cap.name = "Wellhead"
@@ -95,7 +121,16 @@ static func build() -> WellSite:
 
 
 func _process(delta: float) -> void:
+	if GameClock.paused or GameSettings.reduced_effects():
+		return
 	_rod.rotation.y = wrapf(_rod.rotation.y + ROD_TURN_RAD_S * delta, 0.0, TAU)
+	if _auger != null:
+		_auger.rotation.y = _rod.rotation.y
+
+
+## How high the top of a string of `pipes` stands.
+static func string_top(pipes: int) -> float:
+	return STRING_M + STRING_STEP_M * pipes
 
 
 func _ready() -> void:
@@ -139,8 +174,16 @@ func refresh(state: Dictionary, _claim_state: Dictionary = {}, crew: Dictionary 
 	var pipes: int = int(state.pipes)
 	for i: int in _pipes.size():
 		_pipes[i].visible = i < pipes and not done
+		_pipes[i].position.y = string_top(pipes) + (i - pipes) * PIPE_SIZE.y
 	_rod.visible = not done and stage != "set"
-	_rod.position.y = 1.5 - (ROD_DROP_M if int(state.depth) > pipes else ROD_DROP_M * 0.5 if run else 0.0)
+	var drop: float = ROD_DROP_M if int(state.depth) > pipes else ROD_DROP_M * 0.5 if run else 0.0
+	_rod.position.y = ROD_Y - drop
+	if _still_rod != null:
+		_still_rod.visible = not _rod.visible
+	if _auger != null:
+		_auger.visible = pipes == 0  # Later it is down the pipes.
+		_auger.position.y = -drop / 0.05
+		_auger.rotation.y = _rod.rotation.y
 	_needle.rotation.z = needle_roll(float(crew.dial) if run else float(state.dial))
 	# The derrick is the solid: it goes when the rig is done (the derrick is hidden) and returns with it.
 	if done and is_instance_valid(_solid):

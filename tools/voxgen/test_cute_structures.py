@@ -18,6 +18,8 @@ CONTRACTS = json.loads((Path(__file__).resolve().parent / "model_contracts.json"
 
 def contract_bounds(name):
     contract = CONTRACTS[name]
+    if "render_bounds" in contract:
+        return tuple(contract["render_bounds"])
     return tuple(contract["min"]) + tuple(contract["max"])
 
 
@@ -345,7 +347,7 @@ def test_slab_rounding_and_symmetry():
 
 
 
-@pytest.mark.parametrize("name", [*cs.SCULPTS, *cs.CANOPIES])
+@pytest.mark.parametrize("name", [*cs.SCULPTS, *cs.CANOPIES, "relay_mast", "maybe_shed"])
 def test_smooth_export_parts_and_geometry(name):
     import numpy as np
 
@@ -354,7 +356,11 @@ def test_smooth_export_parts_and_geometry(name):
     length, = struct.unpack_from("<I", data, 12)
     doc = json.loads(data[20:20 + length])
     parts = {mesh["name"]: mesh["primitives"] for mesh in doc["meshes"]}
-    assert set(cs.part_cells(model)) <= parts.keys()
+    if name == "maybe_shed":
+        # The smooth shed is its own drawing: the voxel yard props are not parts of it.
+        assert set(parts) == {"awning", "door", "roof", "sign", "sill", "stacks", "walls", "windows"}
+    else:
+        assert set(cs.part_cells(model)) <= parts.keys()
     for part, primitives in parts.items():
         for prim in primitives:
             mat = doc["materials"][prim["material"]]

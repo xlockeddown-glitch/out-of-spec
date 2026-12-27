@@ -14,8 +14,13 @@ var _caption := Label.new()
 var _waiting: bool = false
 
 
+func _can_take() -> bool:
+	return slot < 0 and not _waiting and _available()
+
+
 func _ready() -> void:
 	hide()
+	beach.usable = _can_take
 	theme = ScopeTheme.theme()
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_caption.add_theme_font_size_override(&"font_size", 22)
@@ -31,6 +36,7 @@ func _ready() -> void:
 func cancel() -> void:
 	slot = -1
 	_held = null
+	remove_from_group(FarmToolbar.BUSY_GROUP)
 	hide()
 
 
@@ -66,7 +72,7 @@ func _process(delta: float) -> void:
 		_caption.text = use.verb if use.has("hint") else ("Hold " if use.has("throw") else "") + VerbPrompt.text_for(use.verb, ACTION)
 	var room := world.clear_rect().size
 	size = Vector2(minf(380, room.x - 24), 84 if slot >= 0 else 46)
-	position = Vector2((room.x - size.x) * 0.5, room.y - 110 - size.y)
+	position = Vector2((room.x - size.x) * 0.5, room.y - FarmToolbar.HEIGHT - 8 - size.y)
 	_caption.size = Vector2(size.x, 44)
 	show()
 	queue_redraw()
@@ -114,6 +120,7 @@ func _input(event: InputEvent) -> void:
 		day = beach.day
 		if use.has("throw"):
 			slot = use.slot
+			add_to_group(FarmToolbar.BUSY_GROUP)
 			_held = event
 			elapsed = 0.0
 		elif use.has("slot"):

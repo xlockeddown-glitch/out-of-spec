@@ -18,6 +18,7 @@ class _Bus extends RefCounted:
 	signal music_changed
 	signal cards_changed
 	signal phone_changed
+	var offer_phone: Node
 	signal reduced_effects_changed(enabled: bool)
 	signal comic_look_changed(level: int)
 
@@ -65,15 +66,44 @@ static func _save_cards() -> void:
 
 
 static func put_away() -> bool:
-	var kept: Variant = _config().get_value("phone", "put_away", false)
-	return kept if kept is bool else false
+	if is_instance_valid(bus().offer_phone):
+		return false
+	var kept: Variant = _config().get_value("phone", "put_away", true)
+	# A missing or broken setting means the same thing: the phone stays in the pocket.
+	return kept if kept is bool else true
 
 
 static func toggle_phone() -> void:
+	# A press acts on what is visible, even during a temporary offer.
 	_config().set_value("phone", "put_away", not put_away())
-	if _config().save(path) != OK:
-		push_warning("Could not save phone settings.")
+	bus().offer_phone = null
+	var temp: String = path + ".tmp"
+	var step: String = "restore"
+	var err: Error = _restore_copy(temp)
+	if err == OK:
+		step = "write"
+		err = _config().save(temp)
+	if err == OK:
+		step = "rename"
+		err = DirAccess.rename_absolute(temp, path)
+	if err != OK:
+		_drop_temp(temp, step == "write")
+		push_warning("GameSettings: could not save phone settings (%s step, error %d)" % [step, err])
 	bus().phone_changed.emit()
+
+
+## The only copy goes back in its place before a new one is written over it.
+static func _restore_copy(temp: String) -> Error:
+	if FileAccess.file_exists(temp) and not FileAccess.file_exists(path):
+		return DirAccess.rename_absolute(temp, path)
+	return OK
+
+
+## A spare copy must not sit beside the real file. A failed rename on Windows may have taken the real
+## file away first: then the whole copy is all that is left, and it stays.
+static func _drop_temp(temp: String, half_written: bool) -> void:
+	if FileAccess.file_exists(temp) and (half_written or FileAccess.file_exists(path) or DirAccess.dir_exists_absolute(path)):
+		DirAccess.remove_absolute(temp)
 
 
 static func reduced_effects() -> bool:
@@ -93,7 +123,8 @@ static func set_reduced_effects(enabled: bool) -> void:
 static func _config() -> ConfigFile:
 	if _file == null or _loaded_from != path:
 		_file = ConfigFile.new()
-		var err: Error = _file.load(path)
+		var temp: String = path + ".tmp"
+		var err: Error = _file.load(temp if FileAccess.file_exists(temp) and not FileAccess.file_exists(path) else path)
 		if err != OK and err != ERR_FILE_NOT_FOUND:
 			push_warning("GameSettings: could not read %s (error %d); using defaults" % [path, err])
 		_loaded_from = path

@@ -263,7 +263,7 @@ func test_only_kept_fish_can_be_cooked_or_mounted() -> String:
 			var id: String = IDS[i]
 			GameState.harvest_bin.append({"crop_id": "biscuit_reed", "in_spec": true})
 			Fishing.record_catch(GameState, ME, _fish(id))
-			var cooked: Dictionary = GameState.cook_dish("fish_fry", ME)
+			var cooked: Dictionary = preload("res://tests/helpers/cook.gd").cook(GameState, "fish_fry", ME)
 			if cooked["ok"] != (i >= 5) or not Fishing.fish_items(GameState, ME).is_empty():
 				return "Wrong cooking result for %s: %s." % [id, cooked]
 			var why: String = GameState.buy_decor("decor_trophy_mount", ME)
@@ -577,6 +577,7 @@ func test_the_fish_on_the_line_stays_when_the_lake_changes() -> String:
 		var walkers: Walkers = Walkers.new()
 		gs.walkers_node = walkers
 		walkers.farm = gs
+		gs.fishing_poles[ME] = {"kind": "spare"}
 		walkers.stand(ME, Vector3(PuckerLook.DOCK_AT.x, 0, PuckerLook.DOCK_AT.y))
 		var problems: Array[String] = []
 		# Cast as the last fish leave open water, reel after, and the other way round.

@@ -2,7 +2,7 @@
 
 Add --preview to render the contact sheet with Pillow 10.1 or later.
 """
-import sys
+import build_models as bm
 from math import cos, hypot, sin, sqrt
 from pathlib import Path
 
@@ -520,9 +520,13 @@ def preview_sheet(models):
 
 if __name__ == "__main__":
     models = (marmalade_rover(), claim_board(), claim_stake(), sighting_mark(), check_post(), patch_sign())
+    out, explicit, rest = bm.parse_out_arg(None, OUT, ("--preview",))
     for model in models:
-        model.write_glb(OUT / f"{model.name}.glb")
-        model.write_vox(OUT / "source" / f"{model.name}.vox")
+        if bm.skip_contracted(model.name, out, explicit):
+            continue
+        (out / "source").mkdir(parents=True, exist_ok=True)
+        model.write_glb(out / f"{model.name}.glb")
+        model.write_vox(out / "source" / f"{model.name}.vox")
         print(model.name, model.size())
-    if "--preview" in sys.argv:
+    if "--preview" in rest:
         preview_sheet(models)

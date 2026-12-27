@@ -8,12 +8,19 @@ var _ground: Ground = Ground.new()
 
 
 func test_original_six_for_sixty_days() -> String:
-	# Slice 707, including slot ids, kinds, order and coordinates.
-	var expected: Dictionary[int, int] = {7: 1876378488, 384: 3332506364}
+	# Slice 707, including slot ids, kinds, order and coordinates. Slice 765 moved only the finds
+	# that lay on the two house lots, and the few that those then took the place of.
+	# Batch 66 (footpaths, the turned bay and its job board, the moved Badlands sign) closed some spots and opened a few;
+	# only finds on those spots, and the few they displaced, moved. Ids and kinds are unchanged.
+	var expected: Dictionary[int, int] = {7: 2096071368, 384: 268776029}
 	for world_seed: int in expected:
 		var days: Array[Dictionary] = []
 		for day: int in range(1, 61):
 			days.append_array(Forage.for_day(world_seed, day).slice(0, 20))
+			for find: Dictionary in Forage.for_day(world_seed, day):
+				for lot: Rect2 in Structures.Lots.footprints().values():
+					if lot.has_point(find.at):
+						return "%s lies on a house lot on day %d." % [find.id, day]
 		if hash(var_to_str(days)) != expected[world_seed]:
 			return "An original find moved for seed %d." % world_seed
 	return ""

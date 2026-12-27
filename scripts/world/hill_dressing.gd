@@ -526,6 +526,8 @@ static func _plants_for(world_seed: int) -> Array[Placed]:
 			continue
 		if ClaimPatch.covers(at, placed.half_m()):  # slice 381
 			continue
+		if at.distance_to(Fishing.BENCH) < 1.0 + placed.half_m():
+			continue
 		if RiverPumpSite.covers(at, placed.half_m()):  # slice 389
 			continue
 		if GroundfallCamp.covers(at, placed.half_m()):  # slice 416
@@ -538,6 +540,8 @@ static func _plants_for(world_seed: int) -> Array[Placed]:
 			continue
 		if QuillShip.covers(at, placed.half_m()):  # slice 408
 			continue
+		if OreFissure.covers(at, placed.half_m()):  # slice 779
+			continue
 		if BiomeData.road_gap(at) <= BiomeData.ROAD_HALF_M + placed.half_m():
 			continue
 		var first: Vector2i = Terrain.cell_at(at - half)
@@ -547,7 +551,7 @@ static func _plants_for(world_seed: int) -> Array[Placed]:
 			for z: int in range(first.y, last.y + 1):
 				if BiomeData.is_road_cell(Vector2i(x, z)):
 					on_road = true
-		if not on_road:
+		if not on_road and not DrawnPaths.on_drawn_path(at, placed.half_m()):
 			kept.append(placed)
 	return kept
 
@@ -710,6 +714,8 @@ func _refresh() -> void:
 	# A plant is gone under a stone piece as under digging.
 	var gone: Dictionary[Vector2i, int] = GameState.dug.duplicate()
 	gone.merge(GameState.stone_pieces)
+	for cell: Vector2i in Structures.Lots.cells():
+		gone[cell] = 1
 	for multi: MultiMesh in _drawn:
 		var shown: int = 0
 		for placed: Placed in _drawn[multi]:

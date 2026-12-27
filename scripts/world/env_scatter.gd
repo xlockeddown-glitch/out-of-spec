@@ -66,7 +66,8 @@ const CLUSTER_DIST_SPAN_16: int = 16
 const _SATELLITE_SCALES: Array[int] = [8, 10, 12, 13]
 const SEASON_FROST_CHANCE: int = 32 # ~1 in 8 cells in winter.
 const SEASON_MOSS_CHANCE: int = 128 # ~1 in 2 cells in the farm ring.
-const SEASON_TRACK_CHANCE: int = 28 # ~1 in 9 flat cells in spring/summer.
+const SEASON_TRACK_CHANCE: int = 10 # About one in 25 flat cells in spring and summer.
+const TRACKS: Array[StringName] = [&"env_dust_devil_track", &"env_dust_devil_track_b", &"env_dust_devil_track_c"]
 const SEASON_DRIFT_CHANCE: int = 85 # ~1 in 3 permanent rocks when drift is active.
 
 ## Ground decals (slice 299), all [PLACEHOLDER]: puddles in autumn, snow patches in winter, sand drifts against rocks on drift days.
@@ -143,7 +144,7 @@ const ALLOWED_MODELS: Array[StringName] = [
 	&"env_frost_rock",
 	&"env_greenhouse_moss_patch",
 	&"env_greenhouse_moss_patch_dormant",
-	&"env_dust_devil_track",
+	TRACKS[0], TRACKS[1], TRACKS[2],
 	&"env_dust_drift",
 	&"env_storm_marker_beacon",
 ]
@@ -269,6 +270,7 @@ static var _spots_ready: bool = false
 static var _spots_seed: int = 0
 static var _spots: Array[Vector2] = []
 static var _reserved: Dictionary[Vector2i, bool] = {}
+static var _beacons_at: Array[Vector2] = []
 
 
 ## Clears all static caches.
@@ -285,6 +287,7 @@ static func reset() -> void:
 	_spots_ready = false
 	_spots_seed = 0
 	_spots.clear()
+	_beacons_at.clear()
 	_reserved.clear()
 	SurfaceScatter.forget_props()
 
@@ -319,6 +322,14 @@ static func state_key(world_seed: int, day: int) -> String:
 ## Metres per voxel for `model` as drawn on the surface (multiply by the prop's "scale").
 static func voxel_m(model: StringName) -> float:
 	return LANDMARK_VOXEL_M.get(model, VOXEL_M)
+
+
+## How far a prop's middle must stay from a drawn path. EnvDressing leaves out any prop that is closer.
+## The wind sock is a thin mast that the kite rack and the finds are placed around, so it stays put.
+static func path_gap(model: StringName, scale: float) -> float:
+	if model == &"env_wind_sock_mast":
+		return 0.5
+	return maxf(0.5, 14.0 * scale * voxel_m(model))
 
 
 ## Resource path for a voxel prop model.
@@ -392,9 +403,65 @@ static func _ensure_spots(world_seed: int) -> void:
 		spots.append(at)
 		SurfaceScatter._mark_circle(reserved, at, PROP_CLEAR_M)
 	_spots = spots
+	_beacons_at.clear()
 	_reserved = reserved
 	_spots_seed = world_seed
 	_spots_ready = true
+
+
+## Where the storm beacons really stand, clear of the mast, the small dressing and each other.
+static func _beacon_stands(world_seed: int) -> Array[Vector2]:
+	_ensure_spots(world_seed)
+	if _beacons_at.is_empty():
+		var taken: Dictionary[Vector2i, bool] = {}
+		for prop: Dictionary in permanent_props(world_seed):
+			taken[Terrain.cell_at(prop["at"])] = true
+		var stands: Array[Vector2] = []
+		for i: int in BEACON_COUNT:
+			var at: Vector2 = _off_path(world_seed, _spots[i + 1], &"env_storm_marker_beacon", taken)
+			taken[Terrain.cell_at(at)] = true
+			stands.append(at)
+		_beacons_at = stands
+	return _beacons_at
+
+
+## Cells whose middle is nearer than PROP_CLEAR_M to a block or stone. Those keep clear of the
+## reserved spots only, so a marker that leaves its spot has to keep clear of them.
+static func _near_big_props(world_seed: int) -> Dictionary[Vector2i, bool]:
+	var out: Dictionary[Vector2i, bool] = {}
+	for big: Dictionary in BigScatter.props(world_seed):
+		var size: Vector3 = big["size"]
+		var body := Rect2(big["at"] - Vector2(size.x, size.z) * 0.5, Vector2(size.x, size.z))
+		var from: Vector2i = Terrain.cell_at(body.position - Vector2.ONE * PROP_CLEAR_M)
+		var to: Vector2i = Terrain.cell_at(body.end + Vector2.ONE * PROP_CLEAR_M)
+		for z: int in range(from.y, to.y + 1):
+			for x: int in range(from.x, to.x + 1):
+				var at: Vector2 = (Vector2(x, z) + Vector2(0.5, 0.5)) * Terrain.CELL_M
+				if at.distance_to(at.clamp(body.position, body.end)) < PROP_CLEAR_M:
+					out[Vector2i(x, z)] = true
+	return out
+
+
+## EnvDressing never draws a prop on a path, so a marker whose spot is on one steps aside to free
+## ground. The reserved cells stay where they were: moving them would move rocks on existing farms.
+static func _off_path(world_seed: int, spot: Vector2, model: StringName, taken: Dictionary[Vector2i, bool]) -> Vector2:
+	var gap: float = path_gap(model, 1.0)
+	if not DrawnPaths.on_drawn_path(spot, gap):
+		return spot
+	_ensure_seed_cache(world_seed)
+	var busy: Dictionary[Vector2i, bool] = _blocked.duplicate()
+	busy.merge(taken)
+	busy.merge(_near_big_props(world_seed))
+	var start: Vector2i = Terrain.cell_at(spot)
+	while true:
+		var cell: Vector2i = SurfaceScatter.nearest_clear_cell(start, busy)
+		if busy.has(cell):
+			return spot
+		var at: Vector2 = (Vector2(cell) + Vector2(0.5, 0.5)) * Terrain.CELL_M
+		if not BiomeData.is_road_cell(cell) and not DrawnPaths.on_drawn_path(at, gap):
+			return at
+		busy[cell] = true
+	return spot
 
 
 ## Fixed permanent props (currently the wind sock mast near the farm circle).
@@ -415,11 +482,11 @@ static func storm_props(world_seed: int, day: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if not Weather.storm_on(world_seed, day):
 		return out
-	_ensure_spots(world_seed)
+	var stands: Array[Vector2] = _beacon_stands(world_seed)
 	for i: int in BEACON_COUNT:
 		out.append({
 			"model": &"env_storm_marker_beacon",
-			"at": _spots[i + 1],
+			"at": stands[i],
 			"yaw": float(SurfaceScatter.cell_hash(world_seed, i, 0, SALT_BEACON_YAW) % _TURN_STEPS) * TAU / float(_TURN_STEPS),
 			"scale": 1.0,
 			"kind": &"beacon",
@@ -621,17 +688,13 @@ static func _seasonal_for(world_seed: int, season: StringName, drift: bool) -> A
 					var pick: int = SurfaceScatter.cell_hash(world_seed, cell.x, cell.y, SALT_SEASON_MODEL) & 3
 					model = &"env_frost_rock" if pick == 0 else &"env_frost_patch"
 					kind = &"frost"
-			elif season == &"summer":
-				if in_moss_ring and roll < SEASON_MOSS_CHANCE:
-					model = &"env_greenhouse_moss_patch"
-					kind = &"moss"
-				elif roll < SEASON_TRACK_CHANCE and _is_flat(at):
-					model = &"env_dust_devil_track"
-					kind = &"track"
-			elif season == &"spring":
-				if roll < SEASON_TRACK_CHANCE and _is_flat(at):
-					model = &"env_dust_devil_track"
-					kind = &"track"
+			elif season == &"summer" and in_moss_ring and roll < SEASON_MOSS_CHANCE:
+				model = &"env_greenhouse_moss_patch"
+				kind = &"moss"
+			elif season in [&"spring", &"summer"] and roll < SEASON_TRACK_CHANCE and _is_flat(at):
+				var pick := SurfaceScatter.cell_hash(world_seed, cell.x, cell.y, SALT_SEASON_MODEL)
+				model = TRACKS[pick % TRACKS.size()]
+				kind = &"track"
 			if model == &"":
 				continue
 			var yaw: float = float(SurfaceScatter.cell_hash(world_seed, cell.x, cell.y, SALT_SEASON_YAW) % _TURN_STEPS) * TAU / float(_TURN_STEPS)

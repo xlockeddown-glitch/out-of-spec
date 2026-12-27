@@ -398,5 +398,5 @@ func build(world_seed: int, dug: Dictionary[Vector2i, int]) -> void:
 func _refresh() -> void:
 	super._refresh()
 	for piece: Node3D in _feet:
-		if CupboardCrack.footprint().intersects(_feet[piece]) or SnowBank.footprint().intersects(_feet[piece]):
+		if Structures.Lots.footprints().values().any(func(box: Rect2) -> bool: return box.intersects(_feet[piece])) or CupboardCrack.footprint().intersects(_feet[piece]) or SnowBank.footprint().intersects(_feet[piece]):
 			piece.hide()

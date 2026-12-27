@@ -24,8 +24,8 @@ const RIGHT_SORT: String = "room_unit"
 const MOLAR_G: float = 44.01
 const GAS_R: float = 8.314
 const DEFAULTS: Dictionary = { "HALL_PPM": 6500, "GREEN_PPM": 5200, "WALL_LOW_PPM": 1800, "SPAN_PPM": 2000,
-	"LIMIT_PPM": 10000, "U_READ_PPM": 120, "SLOPE_NEAR": 5, "DOUBT_WIDE": 6, "FLOW_M3": 36000, "IN_G": 8.2,
-	"OUT_G": 3.2, "U_SCRUB_KG": 10, "SCRUB_NEAR": 2, "PEOPLE": 240, "BREATH_KG": 1.0, "AIR_M3": 475000,
+	"LIMIT_PPM": 10000, "U_READ_PPM": 120, "SLOPE_NEAR": 25, "FLOW_M3": 36000, "IN_G": 8.2,
+	"OUT_G": 3.2, "U_SCRUB_KG": 10, "PEOPLE": 240, "BREATH_KG": 1.0, "AIR_M3": 475000,
 	"RING_KPA": 70, "RING_C": 20, "WRONG_H": 1, "REACH_M": 2.8 }
 const MOST: int = 1000000
 
@@ -245,15 +245,30 @@ static func _shown(room: String, unit: String) -> String:
 const ASKED_AT: Dictionary[String, String] = { "sort": "swapped", "days": "wall_wrong", "scrub": "days_given", "places": "scrubber_known" }
 
 
-## An answer on the card. "sort" takes one of SORTS; "days" takes the line's tilt and the give
-## or take in days; "scrub" takes kg per day; "places" takes people. A wrong one costs WRONG_H of
-## the day and earns a hint, never a dead end. It moves the card's step on too, so the same
-## answer sent twice is only charged once.
+const SCRUB_PICKS: Array[String] = ["in", "caught", "out"]
+const MIN_TILT: int = 10
+const MAX_TILT: int = 200
+
+
+## Only accept settings that exist on the card. Unused wire slots must be empty.
+static func _valid(question: String, choice: String, value: int) -> bool:
+	match question:
+		"sort":
+			return choice in SORTS and value == 0
+		"scrub":
+			return choice in SCRUB_PICKS and value == 0
+		"days":
+			return choice == "" and value % 10 == 0 and value >= MIN_TILT and value <= MAX_TILT
+		"places":
+			return choice == "" and value % 10 == 0 and value >= 0 and value <= num("PEOPLE")
+	return false
+
+
 static func answer(farm: Node, who: String, question: String, choice: String, value: int, doubt: int, step: int = -1) -> Dictionary:
 	var why: String = _guard(farm, who, step)
 	var state: Dictionary = state_of(farm)
 	if why == "":
-		if not ASKED_AT.has(question) or (question == "sort") != (choice in SORTS) or value < 0 or value > MOST or doubt < 0 or doubt > MOST:
+		if doubt != 0 or not _valid(question, choice, value):
 			why = line("bad_job")
 		elif state.is_empty():
 			why = line("answer_first")
@@ -265,7 +280,7 @@ static func answer(farm: Node, who: String, question: String, choice: String, va
 		why = GameState.NO_TIME_TONIGHT
 	if why != "":
 		return _reply(farm, false, why)
-	var hint: String = _hint(question, choice, value, doubt)
+	var hint: String = _hint(question, choice, value)
 	if hint != "":
 		state.step += 1
 		farm.groundfall_changed.emit()
@@ -279,8 +294,8 @@ static func answer(farm: Node, who: String, question: String, choice: String, va
 			return _done(farm, line("sort_good") % [say(rooms_apart()), say(num("WALL_LOW_PPM"))], "good")
 		"days":
 			state.days = roundi(days_at(fit().slope))
-			state.doubt = doubt
-			return _done(farm, line("days_good") % [say(state.days), say(doubt)], "good")
+			state.doubt = ceili(days_doubt())
+			return _done(farm, line("days_good") % [say(state.days), say(state.doubt)], "good")
 		"scrub":
 			state.scrub = roundi(scrub_kg())
 			var stays: float = breath_kg() - scrub_kg()
@@ -300,7 +315,7 @@ static func _is_answered(state: Dictionary, question: String) -> bool:
 
 
 ## "" when the answer is right.
-static func _hint(question: String, choice: String, value: int, doubt: int) -> String:
+static func _hint(question: String, choice: String, value: int) -> String:
 	match question:
 		"sort":
 			match choice:
@@ -315,11 +330,9 @@ static func _hint(question: String, choice: String, value: int, doubt: int) -> S
 			var off: float = value - float(fit().slope)
 			if absf(off) > num("SLOPE_NEAR"):
 				return line("slope_low" if off < 0.0 else "slope_high")
-			if doubt < roundi(days_doubt()):
-				return line("doubt_narrow")
-			return line("doubt_wide") if doubt > num("DOUBT_WIDE") else ""
+			return ""
 		"scrub":
-			return _scrub_hint(value)
+			return "" if choice == "caught" else line("scrub_" + choice)
 	# Rounded, so 180 people against 180 kg isn't settled by the last binary digit.
 	if value > roundi((scrub_kg() + num("U_SCRUB_KG")) / num("BREATH_KG")):
 		return line("places_most")
@@ -328,17 +341,6 @@ static func _hint(question: String, choice: String, value: int, doubt: int) -> S
 	if value > safe_places():
 		return line("places_middle")
 	return line("places_few") % say(safe_places() - value) if value < safe_places() else ""
-
-
-static func _scrub_hint(kg: int) -> String:
-	var near: float = num("SCRUB_NEAR")
-	if absf(kg - scrub_kg()) <= near:
-		return ""
-	if absf(kg - num("FLOW_M3") * num("IN_G") / 1000.0) <= near:
-		return line("scrub_in")
-	if absf(kg - num("FLOW_M3") * num("OUT_G") / 1000.0) <= near:
-		return line("scrub_out")
-	return line("scrub_grams" if absf(kg - scrub_kg() * 1000.0) <= near * 1000.0 else "scrub_sum")
 
 
 ## What the radio says on `day` once the ring has its number.

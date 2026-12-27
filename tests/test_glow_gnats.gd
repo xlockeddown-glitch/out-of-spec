@@ -354,7 +354,17 @@ func _exercise(world: World, farm: Node, view: Node) -> String:
 	mouse.pressed = true
 	mouse.button_index = MOUSE_BUTTON_LEFT
 	mouse.position = farm._world_view.position + camera.unproject_position(view.tree.position + Vector3.UP)
+	var rides: Dictionary = GameState.rides.duplicate(true)
+	GameState._give_ride(ME, "board")
+	CoopWalkers._set_ride(ME, "board")
+	await world._frames()
+	var rode: bool = CoopWalkers.rolling.has(ME)
 	world._tree().root.push_input(mouse, true)
+	var still: bool = CoopWalkers.rolling.has(ME)
+	CoopWalkers.step_off(ME)
+	GameState.rides = rides
+	if not rode or still:
+		return "Clicking the shelf must step off the board. rode %s, still %s" % [rode, still]
 	await world._frames()
 	if world._verb(farm) != "Put the jar back" or ME not in view.jars:
 		return "No jar in hand. %s %s %s" % [mouse.position, view.clicked(camera, mouse.position - farm._world_view.position, G.TAKE), world._verb(farm)]

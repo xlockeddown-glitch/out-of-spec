@@ -66,6 +66,20 @@ static func sections(page: StringName, farm: Node, player: String) -> Array[Dict
 	var result: Array[Dictionary] = _sections(page, farm, player)
 	if page in ShowAndTell.PAGES:
 		ShowAndTell.mark(result, page, farm, player)
+	if page == FISH:
+		var notes: Array[Dictionary] = []
+		for i: int in Fishing.NOTES.size():
+			var key: String = "note_%d" % i
+			if farm.fish_paid.get(player, {}).has(key):
+				notes.append(_row(key, true, "Bottle %d" % (i + 1), Fishing.NOTES[i], ""))
+		if not notes.is_empty():
+			result.append(_section("BOTTLE NOTES", YOURS, notes))
+		var stones: Array[Dictionary] = []
+		for kind: String in MiningBar.NOTES:
+			if farm.fish_paid.get(player, {}).has("mine_" + kind):
+				stones.append(_row("mine_" + kind, true, kind.capitalize(), MiningBar.NOTES[kind], ""))
+		if not stones.is_empty():
+			result.append(_section("INSIDE THE ROCK", YOURS, stones))
 	return result
 
 

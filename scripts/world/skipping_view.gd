@@ -11,6 +11,8 @@ var day: int = -1
 var loose := MultiMesh.new()
 var cairn := MeshInstance3D.new()
 var _seen: Dictionary = {}
+## Set by the round that owns the key: true when a press would take a stone.
+var usable: Callable
 var _flights := Node3D.new()
 var _plip := AudioStreamWAV.new()
 
@@ -82,6 +84,23 @@ func refresh() -> void:
 	if cairn.visible:
 		cairn.position = PuckerLook.on_ground(Rules.CAIRN)
 		cairn.mesh = RoundKit.made("cairn_%d" % count, _draw.bind(count))
+
+
+func mark_stones(signs: PickupGlint, foot: Vector2) -> void:
+	if sites.is_empty() or day != GameClock.get_day_index():
+		return
+	var use := target()
+	# A held stone means the key throws, and a busy round or panel takes nothing.
+	if use.has("throw") or (usable.is_valid() and not usable.call()):
+		return
+	var taken: Dictionary = Rules.slots(GameState)
+	for i: int in sites.size():
+		if not taken.has(i):
+			signs.mark(PuckerLook.on_ground(sites[i]), foot, use.get("slot") == i, false, _lean(sites[i]))
+
+
+static func _lean(at: Vector2) -> Vector3:
+	return PickupGlint.tilt(at, func(spot: Vector2) -> float: return PuckerLook.on_ground(spot).y)
 
 
 func target() -> Dictionary:

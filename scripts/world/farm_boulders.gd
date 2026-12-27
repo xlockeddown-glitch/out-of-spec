@@ -73,10 +73,11 @@ static func _place(world_seed: int, result: Dictionary[StringName, Vector2]) -> 
 	# Every other one stays where it is on the farms already saved.
 	slot = 0
 	for id: StringName in ROCKS:
-		if near_pump(result[id], id):
+		var reach: float = half_size(id).length()
+		if near_pump(result[id], id) or DrawnPaths.on_drawn_path(result[id], reach):
 			for attempt: int in range(ATTEMPTS, ATTEMPTS + PUMP_ATTEMPTS):
 				var at: Vector2 = _draw(world_seed, slot, attempt)
-				if _in_range(at) and not near_pump(at, id) and _clear(at, id, result, boxes, posts):
+				if _in_range(at) and not near_pump(at, id) and not DrawnPaths.on_drawn_path(at, reach) and _clear(at, id, result, boxes, posts):
 					result[id] = at
 					break
 		slot += 1

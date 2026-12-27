@@ -2,13 +2,15 @@ extends "res://tests/coop_farm.gd"
 
 const HOST: String = GameState.HOST_PLAYER_ID
 const Ground: GDScript = preload("res://tests/test_forage.gd")
-# Slot names and coordinates in draw order, days 0 through 39 at 3002290.
+# Slot names and coordinates in draw order, days 0 through 39.
+# Batch 66 closed or opened the ground under some of them: the footpaths, the two house lots, Bram's
+# turned bay with its fuel stand, and the Badlands sign. With those undone, the old places all return.
 const BASE: Dictionary[int, String] = {
-	0: "212e36971451818d9c77dcf6ffc8eaaf2ab05647db82a82ed5978cd037837ee0",
-	7: "71c676b915ddd3565a0d32f80a27546e60b0de47e799ab2579ebce4b9d058d71",
-	99: "a59de3f72995ccd0b72dc710bd9a4c512a691d2f70325cb2f3eb757e83e41531",
-	384: "df063f7d22a36b25c9b887b6cfa060b6f0cbf52d99af1e77be921a285feb118d",
-	424242: "b9d6324d20c9e5ede9cdda79d5ce65a123800daa8f43dd52107bdb9b790d32a1",
+	0: "340528c38b5371318aabeec21f617f905599025f4959d39e070435ac170e51a2",
+	7: "5283529d3e7af71a2792a63e1992fcaf78d8f663995ee0b1cdfc6011e7f85d85",
+	99: "07a9fb7820e260657662b5964cd9e2c660018bf8f29ba3b47105335a5ea946f9",
+	384: "c5d1517ddd752dac221698121a1a36c84c0da95e14db2ba73cc73fc6a8673cf2",
+	424242: "ead04e5a90214a5f69c243b9ea79dff63b4e0c8c2fa995e67de2fa1263bbcfc2",
 }
 
 
@@ -370,7 +372,7 @@ func _follow(world: World, farm: Node, view: ForageView) -> String:
 			var facing: Vector3 = -view._groups["print"].get_instance_transform(0).basis.z
 			if not Vector2(facing.x, facing.z).is_equal_approx(spot.stride):
 				return "The toes point away from the next print."
-		var verb: String = {"heap": "Burrow heap  Search", "dew": "Dew pearl  Pick up"}.get(spot.kind, "Paw prints  Follow")
+		var verb: String = {"heap": "Search burrow heap", "dew": "Pick up dew pearl"}.get(spot.kind, "Follow paw prints")
 		if farm.verb_target().verb != verb:
 			return "%s asks for %s." % [id, farm.verb_target().verb]
 		world._tree().root.push_input(world._press(KEY_E))

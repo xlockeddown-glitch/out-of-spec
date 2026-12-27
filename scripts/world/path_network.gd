@@ -203,6 +203,9 @@ static func end_at(id: String, toward: Vector2) -> Vector2:
 		var run: Vector2 = toward - at
 		var most: float = maxf(absf(run.x), absf(run.y))
 		return at if most <= 0.0 else at + run * (BiomeData.PAD_HALF_M / most)
+	# The strip ends at the turning space. The drawn drive rounds into the deck.
+	if id == "bram_bay":
+		return at + Vector2.RIGHT * 7.0
 	var box: Rect2 = footprint(id)
 	if box.has_area():
 		return Vector2(clampf(toward.x, box.position.x, box.end.x), clampf(toward.y, box.position.y, box.end.y))

@@ -96,19 +96,18 @@ func build(root: Node3D) -> void:
 				_shown[id] = look
 				prop.add_child(TunnelLook.label("LADDER", Vector3(0.0, 1.4, 0.0), LADDER_COLOR))
 				clicks[id] = scene._click(at, "Ladder: press %s to let it down." % Controls.prompt(&"interact"), use.bind(id), "mechanism:" + id)
-				_build_planks(root, id, piece, "rungs", LADDER_COLOR, 0.2)
 			"winch":
 				var look: Node3D = CaveProps.build("winch", Vector3.ZERO, Vector3(0.7, 0.9, 0.7), WINCH_COLOR)
 				prop.add_child(look)
 				_shown[id] = look
 				prop.add_child(TunnelLook.label("WINCH", Vector3(0.0, 1.5, 0.0), WINCH_COLOR))
 				clicks[id] = scene._click(at, "Winch: press %s to crank it." % Controls.prompt(&"interact"), use.bind(id), "mechanism:" + id)
-				_build_planks(root, id, piece, "bridge", WINCH_COLOR, 0.08)
 	refresh()
 
 
-## What a solved piece lays over its ledge cells: planks (the bridge) or rungs (the ladder).
-func _build_planks(root: Node3D, id: String, piece: Dictionary, look: String, color: Color, height: float) -> void:
+## What a solved piece lays over its ledge cells: planks (the bridge) or rungs (the ladder). They are built when
+## the piece is solved, so an unsolved cave carries nothing for them.
+func _build_planks(id: String, piece: Dictionary, look: String, color: Color, height: float) -> void:
 	var holder := Node3D.new()
 	holder.name = "Planks_" + id
 	for cell: Vector2i in piece.get("covers", []):
@@ -118,7 +117,7 @@ func _build_planks(root: Node3D, id: String, piece: Dictionary, look: String, co
 		if CaveProps.is_model(laid) and out.x > out.y:
 			laid.rotation.y = PI / 2.0  # It runs out from the piece that lays it.
 		holder.add_child(laid)
-	root.add_child(holder)
+	_beam.get_parent().add_child(holder)
 	_planks[id] = holder
 
 
@@ -150,8 +149,6 @@ func refresh() -> void:
 	if key == _beam_key:
 		return
 	_beam_key = key
-	for id: String in _planks:
-		(_planks[id] as Node3D).visible = id in state.solved
 	for id: String in nodes:
 		var piece: Dictionary = _area().piece_in(id)
 		match str(piece["kind"]):
@@ -162,6 +159,11 @@ func refresh() -> void:
 				CaveProps.set_state(_shown[id], float(id in state.solved))
 			"ladder", "winch":
 				var done: bool = id in state.solved
+				if done and not _planks.has(id):
+					var rungs: bool = piece["kind"] == "ladder"
+					_build_planks(id, piece, "rungs" if rungs else "bridge", LADDER_COLOR if rungs else WINCH_COLOR, 0.2 if rungs else 0.08)
+				if _planks.has(id):
+					(_planks[id] as Node3D).visible = done
 				CaveProps.set_state(_shown[id], float(done) if piece["kind"] == "ladder" else float(int(piece.get("turns", WalkAreaState.WINCH_TURNS)) - state.winch_turns_left(id)))
 				(clicks[id] as Clickable).enabled = not done
 				(clicks[id] as Clickable).collision_layer = 0 if done else 8

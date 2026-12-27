@@ -2,7 +2,7 @@
 import math
 import random
 
-from build_models import OUT
+from build_models import OUT, parse_out_arg, skip_contracted
 from voxlib import Model
 
 GREENS = ("#295A49", "#377B56", "#5E9F5B", "#8BC65E")
@@ -137,10 +137,14 @@ MODELS = [river_reeds, river_sedge, river_pebbles]
 
 
 def main() -> None:
+    out, explicit, _ = parse_out_arg(None, OUT)
     for build in MODELS:
         model = build()
-        model.write_glb(OUT / f"{model.name}.glb")
-        model.write_vox(OUT / "source" / f"{model.name}.vox")
+        if skip_contracted(model.name, out, explicit):
+            continue
+        (out / "source").mkdir(parents=True, exist_ok=True)
+        model.write_glb(out / f"{model.name}.glb")
+        model.write_vox(out / "source" / f"{model.name}.vox")
         print(model.name, model.size(), len(model.voxels), "voxels")
 
 

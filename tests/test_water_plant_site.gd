@@ -61,8 +61,8 @@ func test_stakes_gone_and_models_load() -> String:
 		if problem != "":
 			break
 		var node: Node3D = _site_node(site, piece)
-		if not ResourceLoader.exists("res://assets/voxels/%s.glb" % PIECES[piece]):
-			problem = "assets/voxels/%s.glb is missing." % PIECES[piece]
+		if not ResourceLoader.exists("res://assets/voxels_cute/%s.glb" % PIECES[piece]):
+			problem = "assets/voxels_cute/%s.glb is missing." % PIECES[piece]
 		elif node == null or node.find_child("Fallback", true, false) != null:
 			problem = "%s failed to load its model." % piece
 	site.free()
@@ -324,7 +324,7 @@ func _piece_problem(site: RiverPumpSite, piece: String) -> String:
 	var turn: Basis = node.transform.basis
 	if node.position.distance_to(Vector3(place.x, place.y, place.z)) > 0.001 or not turn.is_equal_approx(Basis(Vector3.UP, deg_to_rad(place.w))):
 		return "%s stands at %s." % [piece, node.transform]
-	var file: String = "res://assets/voxels/%s.glb" % PIECES[piece]
+	var file: String = "res://assets/voxels_cute/%s.glb" % PIECES[piece]
 	var drawn: int = 0
 	for child: Node in node.get_children():
 		# The model's node is named for its file; the rest are solids and moving parts.

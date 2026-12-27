@@ -19,7 +19,7 @@ const DOOR_AT := Vector2(1.0, -40.5)
 const DOOR_SIZE := Vector3(1.96, 2.24, 1.68)
 const DOOR_VOXEL_M: float = 0.07
 ## The parts of the door's model that slide, how far, and who sets it off.
-const LEAF: Array[String] = ["panel", "braces", "handle", "straps", "sun", "rollers"]
+const LEAF: Array[String] = ["panel", "braces", "handle", "straps", "sun", "rollers", "thermometer"]
 const LEAF_M: float = 1.1
 const DOOR_NEAR_M: float = 3.5
 const DOOR_MPS: float = 1.2
@@ -208,6 +208,8 @@ func refresh() -> void:
 
 
 func _process(delta: float) -> void:
+	if GameClock.paused:
+		return
 	_move(delta)
 
 

@@ -20,7 +20,7 @@ const OFFER_DAYS: Dictionary = {
 	STEERING: 3,
 	"masa_silk_in_the_uplink": 3,
 }
-const ORIENTATION_OFFER: String = "Welcome to Pavonis Shelf. BNH's lease says you're 'self-orienting', so here is the cheat sheet. Start at the farm board. Dr. Lin left your first water and soil-probe notices there. - Desk 4, MASA"
+const ORIENTATION_OFFER: String = "Welcome to Pavonis Shelf. BNH's lease calls you 'self-orienting', so start at the farm board. Dr. Lin left your first notices there. - Desk 4, MASA"
 
 
 func _quest(id: String) -> Dictionary:

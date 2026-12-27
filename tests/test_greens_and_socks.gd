@@ -5,6 +5,7 @@ const Rooms := preload("res://tests/test_cupboard_lockers_look.gd")
 const Claim := preload("res://tests/test_claim_case.gd")
 const UPPER: String = ColonyRuin.UPPER_ID
 const HOST: String = GameState.HOST_PLAYER_ID
+const Miner: GDScript = preload("res://tests/helpers/miner.gd")
 
 
 func test_dark_planters_and_the_old_pickaxe_rule() -> String:
@@ -17,7 +18,7 @@ func test_dark_planters_and_the_old_pickaxe_rule() -> String:
 		if farm.farm_to_dict() != before:
 			return "Picking in the dark changed the farm."
 		farm.add_skill_xp(HOST, "hand_mining", farm.xp_for_level(99))
-		return "" if farm.walk_mine_node("mine_crawl", "quartz_seam").contains("pickaxe") else "Free quartz.")
+		return "" if Miner.mine(farm, "mine_crawl", "quartz_seam").contains("pickaxe") else "Free quartz.")
 
 
 func test_four_first_picks_and_return_days() -> String:
@@ -90,7 +91,7 @@ func _sprouts(scene: WalkAreaScene) -> String:
 	for row: Dictionary in scene.area.nodes:
 		var click: Clickable = scene.deposit_clicks[row.id]
 		scene.walker.position = scene.area.cell_to_world(row.cell)
-		if not click.get_node("Plant").is_visible_in_tree() or scene.nearest_target().get("hint") != "Pick " + row.display_name.to_lower():
+		if not click.get_node("Plant").is_visible_in_tree() or scene.nearest_target().get("hint") != "[%s] Pick %s" % [Controls.prompt(&"interact"), row.display_name.to_lower()]:
 			return "Missing " + row.id
 		scene.state.node_taken_days[row.id] = floori(GameClock.elapsed_days)
 	GameState.save_walk_area(UPPER, scene.state)
