@@ -1043,6 +1043,8 @@
     { "id": "lab_grown", "xp": 500 }
   ],
   "perks": [
+    { "id": "rare_shape", "skill": "archaeology", "base": 1.0, "steps": [
+      { "level": 60, "value": 1.5 } ] },
     { "id": "tidy_neat", "skill": "electrics", "base": 0, "steps": [
       { "level": 30, "value": 1 } ] },
     { "id": "extra_strings", "skill": "electrics", "base": 0, "steps": [

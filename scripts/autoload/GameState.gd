@@ -5204,6 +5204,7 @@ const PERK_BASES: Dictionary[String, Array] = {
 	"case_presses": ["bypass", 1.0],
 	"extra_strings": ["electrics", 0.0],
 	"tidy_neat": ["electrics", 0.0],
+	"rare_shape": ["archaeology", 1.0],
 }
 
 
@@ -5433,8 +5434,10 @@ func skill_up_text(skill_id: String, level: int) -> String:
 func _perk_levels(skill_id: String, level: int) -> Array[int]:
 	var levels: Array[int] = []
 	# The maze map and brush shortcuts predate the perk table.
-	if skill_id == "navigation" and level >= 10:
+	if skill_id in ["navigation", "archaeology"] and level >= 10:
 		levels.append(10)
+	if skill_id == "archaeology" and level >= 30:
+		levels.append(30)
 	for row: Dictionary in DataManager.get_records(SKILLS_TABLE, "perks"):
 		var perk: Dictionary = _perk_row(str(row.get("id", "")))
 		if perk.get("skill") == skill_id:
@@ -20398,7 +20401,7 @@ func shape_start(slot: int, day: int, mode: int, play: bool, player_id: String =
 	if why != "" or mode not in MinigameSettings.Mode.values():
 		return {"ok": false, "reason": why if why != "" else "Choose a game setting."}
 	var level := skill_level("archaeology", who)
-	var band := OldShapes.layer(world_seed, day, slot, level)
+	var band := OldShapes.layer(world_seed, day, slot, level, false, skill_perk("rare_shape", who))
 	if not play and band < 3 and level >= OldShapes.MASTER[band]:
 		return {"ok": false, "reason": "Hold to play."}
 	var under := OldShapes.layer(world_seed, day, slot, level, true)
@@ -20421,7 +20424,7 @@ func shape_start(slot: int, day: int, mode: int, play: bool, player_id: String =
 func shape_quick(slot: int, day: int, player_id: String = "") -> Dictionary:
 	var who := _player(player_id)
 	var level := skill_level("archaeology", who)
-	var band := OldShapes.layer(world_seed, day, clampi(slot, 0, 2), level)
+	var band := OldShapes.layer(world_seed, day, clampi(slot, 0, 2), level, false, skill_perk("rare_shape", who))
 	if band == 3 or level < OldShapes.MASTER[band]:
 		return {"ok": false, "reason": "This one needs a careful hand."}
 	var turn := shape_start(slot, day, MinigameSettings.Mode.OFF, true, who)

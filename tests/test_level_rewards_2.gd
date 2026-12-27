@@ -67,3 +67,43 @@ func test_lamp_box_and_tidy_grade() -> String:
 			if not Lamps.valid(farm.lamp_strings) or farm.lamp_strings.players[who].neat != (daily if level >= 30 else 0):
 				return "Wrong saved strings at %d." % level
 		return "")
+
+
+func test_rare_patch_is_personal_and_stays_brushed() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var who: String = guest.commands.state.local_player_id
+		var bonus_day: int = -1
+		var slot: int = -1
+		var counts: Array[int] = [0, 0]
+		for day: int in 3000:
+			for i: int in 3:
+				var ordinary: bool = OldShapes.layer(384, day, i, 59) != 3
+				var rare: bool = OldShapes.layer(384, day, i, 60, false, 1.5) == 3
+				if not ordinary and not rare:
+					return "Lost a rare patch."
+				counts[0] += int(not ordinary)
+				counts[1] += int(rare)
+				if ordinary and rare and bonus_day < 0:
+					bonus_day = day
+					slot = i
+		if bonus_day < 0 or absi(counts[0] - 1000) > 100 or absi(counts[1] - 1500) > 100:
+			return "Wrong rare odds %s." % [counts]
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(bonus_day, 9)
+		var sites: Array[Vector2] = OldShapes.sites(384, bonus_day)
+		if sites.size() <= slot:
+			return "No bonus patch."
+		for id: String in [HOST, who]:
+			_walk(id, sites[slot])
+		_levels(farm, who, "archaeology", 59)
+		if farm.shape_start(slot, bonus_day, 3, true, who).get("band") != 0:
+			return "Rare too soon."
+		farm.shape_cancel(who)
+		_levels(farm, who, "archaeology", 60)
+		farm.player_skill_xp[HOST].archaeology = farm.xp_for_level(59)
+		if farm.shape_quick(slot, bonus_day, who).ok or not farm.shape_quick(slot, bonus_day, HOST).ok:
+			return "Wrong player needs a careful hand."
+		var turn: Dictionary = farm.shape_start(slot, bonus_day, MinigameSettings.Mode.OFF, true, who)
+		if turn.get("band") != 3 or not farm.shape_finish(turn.ticket, MiningBar.OFF_SCORE, who).ok:
+			return "Missing rare turn."
+		farm.player_skill_xp[HOST].archaeology = farm.xp_for_level(60)
+		return "" if not farm.shape_start(slot, bonus_day, 3, true, HOST).ok else "Leveling reopened a find.")
