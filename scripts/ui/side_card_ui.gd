@@ -156,6 +156,7 @@ func _ready() -> void:
 	# A friend's edit keeps the draft. Loading a book always starts a fresh entry.
 	GameState.farm_loaded.connect(_loaded)
 	_fit()
+	set_process(false)
 	_refresh()
 
 ## Room kept clear between the card and the phone's edge.
@@ -207,6 +208,15 @@ func _button(parent: Control, text: String, press: Callable) -> void:
 	parent.add_child(button)
 	_stops.append(button)
 
+## A notice about a parked rover has no signal of its own, so look again twice a second.
+var _look: float = 0.0
+
+func _process(delta: float) -> void:
+	_look += delta
+	if _look < 0.5: return
+	_look = 0.0
+	_refresh()
+
 func _refresh() -> void:
 	var row: Dictionary = GameState.side_state[quest]
 	var card: Dictionary = describe.call(row.duplicate())
@@ -245,6 +255,7 @@ func _refresh() -> void:
 		if notice != _notice:
 			if _shell.note.text in ["", _notice]: _shell.note.text = notice
 			_notice = notice
+			set_process(_notice != "")
 		return
 	# News on the same page leaves the focus and the scroll where the player put them.
 	var same_page: bool = not _shown.is_empty() and _shown[0] == row.stage
@@ -271,6 +282,7 @@ func _refresh() -> void:
 			if not same_page: _scroll.scroll_vertical = 0
 	if _shell.note.text == _notice: _shell.note.text = ""
 	_notice = notice
+	set_process(_notice != "")
 	if card.has("notice"):
 		_shell.note.text = card.notice
 	_stops.back().grab_focus()

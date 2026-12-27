@@ -465,6 +465,21 @@ func _returns(world: RefCounted, farm: Node) -> String:
 	await world._stand(center + Vector2(3.5, 3.0))
 	await _reload(world, lots, id)
 	if not site.has_node("Home"): return "A player beside the house held it back."
+	# A friend chatting beside the owner never hides the house from a guest.
+	var talk := center + Vector2(1.9, 3.1)
+	CoopWalkers.out["player_1"] = [talk.x, Terrain.height(talk, GameState.dug), talk.y, 0.0, 0.0]
+	FarmCommands.guest = true
+	await _reload(world, lots, id)
+	FarmCommands.guest = false
+	CoopWalkers.out.erase("player_1")
+	if not site.has_node("Home"): return "A friend at the talking spot hid the house."
+	# This screen's walker waits only for the real shapes, grown by the walker's size.
+	await world._stand(center + Vector2(0, 1.4))
+	await _reload(world, lots, id)
+	if not site.has_node("Home"): return "A walker just outside the wall held the house back."
+	await world._stand(center + Vector2(0, 0.7))
+	await _reload(world, lots, id, 1)
+	if site.has_node("Home") or not lots.pending.has(id): return "Built the house into a wall around a walker."
 	# Someone standing in the house's own room: it waits and says why, then comes.
 	await world._stand(center + Vector2(0, -1))
 	await _reload(world, lots, id, 1)
@@ -476,6 +491,23 @@ func _returns(world: RefCounted, farm: Node) -> String:
 	await _settle(world, lots)
 	if not site.has_node("Home") or lots._describe(row, id, false).get("notice", "") != "":
 		return "The house did not come once the room was free."
+	# The first move-in also waits for an animal inside the string.
+	await world._stand(center + Vector2(40, 40))
+	var pet := Node3D.new()
+	farm.add_child(pet)
+	pet.global_position = ClaimPatch.ground(center)
+	var herd := WildAnimals.new()
+	herd._groups = {"test": {"animals": [{"node": pet}]}}
+	lots.animals = herd
+	var blocked: bool = not lots._clear(id)
+	pet.global_position = ClaimPatch.ground(center + Vector2(40, 40))
+	var freed: bool = lots._clear(id)
+	lots.animals = null
+	herd.free()
+	pet.free()
+	if not blocked: return "An animal in the lot did not hold the move-in."
+	if not freed: return "The lot stayed blocked after the animal left."
+	await world._stand(center + Vector2(3.5, 3.0))
 	# A guest never starts the move, but sees the house that stands.
 	FarmCommands.guest = true
 	await _reload(world, lots, id)

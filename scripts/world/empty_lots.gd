@@ -90,9 +90,15 @@ static func obstruction(farm: Node, id: String) -> String:
 			if farm.dug.get(cell, 0) > 0: return "Fill the holes inside the string so the house can go in."
 	return ""
 
+## Half the rover's body, kept clear around the house shapes.
+const ROVER_M: float = 1.2
+
 ## Where a standing house, its porch and its owner take up room.
-static func house_spot(id: String) -> Rect2:
-	return Rect2(ROWS[id].center + Vector2(-2.8, -2.4), Vector2(5.6, 5.8))
+static func house_shapes(id: String) -> Array[Rect2]:
+	var c: Vector2 = ROWS[id].center
+	return [Rect2(c + Vector2(-2.2, -2.3), Vector2(4.4, 3.2)),
+		Rect2(c + Vector2(-2.05, 1.05), Vector2(1.9, 1.9)),
+		Rect2(c + Vector2(1.6, 1.5), Vector2(0.8, 0.8))]
 
 static func parked(farm: Node, id: String, area: Rect2 = Rect2()) -> String:
 	var box := area if area.has_area() else ground(id).grow(1.5)
@@ -176,10 +182,15 @@ func _walker_in(box: Rect2) -> bool:
 	var walker: Node3D = own_walker.call() if own_walker.is_valid() else null
 	return is_instance_valid(walker) and box.has_point(Vector2(walker.global_position.x, walker.global_position.z))
 
-## What keeps a finished house from standing now. It waits only for the house's own room.
+## What keeps a finished house from standing now. Only this screen's walker and a rover count.
 func crowded(id: String) -> String:
-	if _walker_in(house_spot(id)): return "Step clear of the new house."
-	return parked(GameState, id, house_spot(id))
+	var walker: Node3D = own_walker.call() if own_walker.is_valid() else null
+	for shape: Rect2 in house_shapes(id):
+		if is_instance_valid(walker) and shape.grow(Walker.FREE_M).has_point(Vector2(walker.global_position.x, walker.global_position.z)):
+			return "Step clear of the new house."
+		var rover := parked(GameState, id, shape.grow(ROVER_M))
+		if rover != "": return rover
+	return ""
 
 func _clear(id: String) -> bool:
 	var box := ground(id).grow(Walker.FREE_M)

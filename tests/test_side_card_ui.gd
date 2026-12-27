@@ -222,7 +222,10 @@ func test_background_news_keeps_focus_and_scroll() -> String:
 		GameState.side_state[ID].stage = "pick"
 		GameState.side_changed.emit()
 		await root.get_tree().process_frame
-		page._again.grab_focus()
+		# Hold a choice that survives the news, so a refocus to "Read again" shows.
+		var pick: Button = page._actions.get_child(0)
+		if pick.text != "Pick 0": return "No first choice."
+		pick.grab_focus()
 		page._scroll.scroll_vertical = 120
 		await root.get_tree().process_frame
 		var held: int = page._scroll.scroll_vertical
@@ -231,7 +234,8 @@ func test_background_news_keeps_focus_and_scroll() -> String:
 		GameState.side_changed.emit()
 		for i: int in 3: await root.get_tree().process_frame
 		if page._actions.get_child_count() != 2: return "The page did not change."
-		if root.gui_get_focus_owner() != page._again: return "News moved the focus."
+		var now := root.gui_get_focus_owner() as Button
+		if now == null or now.text != "Pick 0": return "News moved the focus."
 		if page._scroll.scroll_vertical != held: return "News moved the scroll."
 		_notice = "Take up the stone inside the string."
 		GameState.stone_changed.emit()
@@ -239,4 +243,15 @@ func test_background_news_keeps_focus_and_scroll() -> String:
 		_notice = ""
 		GameState.stone_changed.emit()
 		if page._shell.note.text != "": return "The notice stayed after the stone was gone."
+		# A rover leaving sends no signal, so the card looks again by itself.
+		_notice = "Drive the rover clear of the string."
+		GameState.stone_changed.emit()
+		if page._shell.note.text != _notice: return "No rover notice."
+		var focus_before: Control = root.gui_get_focus_owner()
+		var scroll_before: int = page._scroll.scroll_vertical
+		_notice = ""
+		await root.get_tree().create_timer(0.8).timeout
+		if page._shell.note.text != "": return "The rover notice stayed after the rover moved."
+		if root.gui_get_focus_owner() != focus_before: return "The check moved the focus."
+		if page._scroll.scroll_vertical != scroll_before: return "The check moved the scroll."
 		return "")
