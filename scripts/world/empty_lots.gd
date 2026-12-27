@@ -293,12 +293,11 @@ func _build(id: String, pick: String) -> void:
 		home.position.y = ClaimPatch.ground(house_shapes(id)[0].end).y
 	site.get_child(0).hide()
 	site.add_child(home)
-	var person: Dictionary = ROWS[id].people[pick]
 	if home is SharedPlace:
 		home.position = ClaimPatch.ground(center)
 		home.furnish(pick)
 	else:
-		(home as LotHouse).furnish(person, pick)
+		(home as LotHouse).furnish(ROWS[id].people[pick], pick)
 
 func target() -> Dictionary:
 	var who: String = GameState.local_player_id
@@ -348,7 +347,7 @@ func open(spot: Dictionary) -> void:
 	card.quest = spot.lot
 	card.describe = _describe.bind(spot.lot, false)
 	add_child(card)
-	home.visit(card, own_walker.call() as Walker)
+	home.visit(card, own_walker.call() as Walker if own_walker.is_valid() else null)
 
 func _describe(row: Dictionary, id: String, away: bool) -> Dictionary:
 	var rule := SideCase.rules(id) as SideCase.LotQuest
@@ -407,7 +406,7 @@ class LotHouse extends Node3D:
 			"signs": _signs(kit)
 			"wind": _wind(kit, porch)
 			"doors", "umbrellas":
-				kit.box(Vector3(1.6, 0.3, 1.1), WOOD, Vector3.UP * 0.05)
+				kit.box(Vector3(1.6, 0.4, 1.1), WOOD, Vector3.ZERO)
 				if pick == "wren":
 					_doors(kit)
 				else:
@@ -560,9 +559,9 @@ class SharedPlace extends Node3D:
 		_reduce(GameSettings.reduced_effects())
 
 	func _nook(kit: RoundKit) -> void:
-		kit.box(Vector3(3.6, 2.5, 0.2), TEAL, Vector3(0, 1.25, -1.1))
+		kit.box(Vector3(3.6, 2.6, 0.2), TEAL, Vector3(0, 1.2, -1.1))
 		for side: int in [-1, 1]:
-			kit.square_box(Vector3(0.2, 2.5, 0.6), WOOD, Vector3(side * 1.7, 1.25, -0.9))
+			kit.square_box(Vector3(0.2, 2.6, 0.6), WOOD, Vector3(side * 1.7, 1.2, -0.9))
 			kit.square_box(Vector3(0.3, 0.4, 0.5), WOOD, Vector3(side * 0.8, 0.2, 0.3))
 		kit.box(Vector3(2, 0.2, 0.6), HONEY, Vector3(0, 0.4, 0.3))
 		for i: int in 11:

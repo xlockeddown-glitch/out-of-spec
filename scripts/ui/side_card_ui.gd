@@ -410,10 +410,15 @@ func _send(action: StringName, arg: Variant) -> void:
 			said = said.replace(line, "") if line != "" else said
 	var lot := Structures.Lots.ROWS.has(quest)
 	var lost := lot and action == &"side_answer" and said == FarmCommands.MAYBE_DONE_TEXT
+	if lost and Structures.Lots.ROWS[quest].has("job"):
+		said = "No reply yet. Wait for the host to confirm the answer."
 	if lost and before == _shown:
 		# Wait for the host's book. Reopening is also safe since a paid peg stays marked.
 		for choice: Button in _actions.get_children():
 			choice.disabled = true
+			if Structures.Lots.ROWS[quest].has("job"):
+				choice.text += " (waiting)"
+				FieldPanel.says_why(choice)
 			_stops.erase(choice)
 	if said.strip_edges() != "" or not lot:
 		_shell.note.text = said.strip_edges()

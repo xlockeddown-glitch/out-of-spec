@@ -4,7 +4,7 @@ const Lots := preload("res://scripts/world/empty_lots.gd")
 const HINT := "Two pegs match the check. Pick the one that doesn't."
 const CHANGED := "Someone already answered. Check the mailbox again."
 const DOOR_HINT := "Lift the low side by exactly the gap. Match the two numbers."
-const LAMP_HINT := "Check both sides of the target. A bulb can be a little brighter or dimmer."
+const LAMP_HINT := "Find the gap between each bulb and the target. A gap of 2 lm or less works."
 const BAND := 2
 var id: String
 
@@ -63,6 +63,9 @@ func actions(pick: String) -> Dictionary:
 	var names := picks("picked")
 	var first: bool = names.front() == pick
 	var other: String = names.back() if first else names.front()
+	if id == "far_south_lot":
+		return {"open" if first else "play": "Build the " + Lots.ROWS[id].people[pick].name.to_lower(),
+			"talk" if first else "serve": "Switch to the " + Lots.ROWS[id].people[other].name.to_lower()}
 	return {"open" if first else "play": "Start work for " + Lots.ROWS[id].people[pick].name,
 		"talk" if first else "serve": "Switch to " + Lots.ROWS[id].people[other].name}
 
