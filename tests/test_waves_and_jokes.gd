@@ -281,3 +281,20 @@ func test_every_joke_has_three_short_unique_endings() -> String:
 				lines[line] = true
 	_check(lines.size() == 160, "40 complete jokes")
 	return ", ".join(errors)
+
+
+func test_notebook_earns_stickers_and_names_the_teller() -> String:
+	return await _visit(func() -> void:
+		for id: String in Jokes.PEOPLE:
+			var own := NpcMoods.bond(GameState, id, ME, true)
+			own.groan = 5
+			own.joked = 5
+			if id in ["lin", "bram"]:
+				own.heard = {}
+				for key: String in Jokes.words(id).rows:
+					own.heard[key] = own.heard.size()
+		var book := Notebook.sections(Notebook.JOKES, GameState, ME)
+		_check(Notebook.tally(book) == [12, 45], "ten jokes, two stickers")
+		var first: Dictionary = book[1].rows[0]
+		_check(first.name == "Bram" and first.text.ends_with(Jokes.words("bram").rows.horn[2]), "teller and ending")
+		_check(Notebook.tally(Notebook.sections(Notebook.JOKES, GameState, FRIEND)) == [0, 45], "private page"))

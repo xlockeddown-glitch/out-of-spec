@@ -33,13 +33,13 @@ const STAMP_INK: Color = Color("#B4508C")
 ## One colour per tab, in page order. The wheat is the story tab; gauge blocks keep the last blue.
 const TAB_COLOURS: Array[Color] = [
 	Color("#BFE0EE"), Color("#AEE2D8"), Color("#DEC8EC"), Color("#F9D3A8"),
-	Color("#CFE3B4"), Color("#F7C6C0"), Color("#FDE7C7"), Color("#C9D3F2"),
+	Color("#CFE3B4"), Color("#F7C6C0"), NOTE, Color("#FDE7C7"), Color("#C9D3F2"),
 ]
 ## The sticker beside each section's lines.
 const STICKERS: Dictionary[StringName, Array] = {
 	Notebook.FISH: [&"fish"], Notebook.DEEP: [&"fish"], Notebook.REGISTER: [&"fish"], Notebook.SPIDERS: [&"spider"], Notebook.RECIPES: [&"pot"],
 	Notebook.ANIMALS: [&"paw", &"heart", &"lamp"], Notebook.COLONY: [&"log", &"weight", &"house", &"log", &"sock", &"heart", &"star", &"lamp", &"pot", &"star", &"weight", &"heart", &"weight", &"heart", &"log", &"heart", &"log"], Notebook.STORY: [&"frame"],
-	Notebook.BLOCKS: [&"block"],
+	Notebook.JOKES: [&"star", &"log"], Notebook.BLOCKS: [&"block"],
 }
 const ROW_SIZE: Vector2 = Vector2(NotebookPaper.PAGE.x - NotebookPaper.MARGIN - 22.0, NotebookPaper.LINE - 4.0)
 
@@ -182,8 +182,7 @@ func _sync_tabs() -> void:
 		var entry: Dictionary = pages[i]
 		var colour: Color = Color("9ee1de") if entry.id == Notebook.DEEP else TAB_COLOURS[Notebook.PAGES.find(entry)]
 		var button: Button = _paper_button(sentence(entry["label"]), colour, true)
-		if deep:
-			button.add_theme_font_size_override(&"font_size", 21)
+		button.add_theme_font_size_override(&"font_size", 19 if deep else 21)
 		button.name = "Tab_%s" % entry["id"]
 		button.toggle_mode = true
 		button.button_group = group
@@ -400,7 +399,7 @@ func _on_changed() -> void:
 
 
 func _on_moods_changed() -> void:
-	if visible and ShowAndTell.favorites(_page, GameState, GameState.local_player_id) != _marks:
+	if visible and (_page == Notebook.JOKES or ShowAndTell.favorites(_page, GameState, GameState.local_player_id) != _marks):
 		_on_changed()
 
 
