@@ -172,6 +172,11 @@ static func is_physical_key_down(key: Key) -> bool:
 	return _hears_keys() and Input.is_physical_key_pressed(key)
 
 
+static func is_action_down(action: StringName) -> bool:
+	# The input map already carries the claimed controller's number.
+	return Input.is_action_pressed(action)
+
+
 static func is_mouse_down(button: MouseButton) -> bool:
 	return _hears_keys() and Input.is_mouse_button_pressed(button)
 
