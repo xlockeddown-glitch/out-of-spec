@@ -607,6 +607,7 @@ func _find_all(farm: Node, player: String) -> void:
 	farm.false_weights = FalseWeight.record({}, player, 0, 0, "neat")
 	farm.suit_rows[player] = SuitPatches.record({}, 0, 0, true)
 	farm.suits_mended = 1
+	farm.sand_castles = {"players": {player: PackedInt32Array([40, 12, 511])}, "plots": {}}
 	farm.survey_rows[player] = {"total": 15, "complete": 5, "days": {0: "012", 1: "120", 2: "201", 3: "012", 4: "120"}}
 	farm.survey_total = 15
 	farm.odd_socks = {"found": AiringCupboard.order(farm.world_seed), "day": 14}
