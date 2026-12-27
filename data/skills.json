@@ -387,9 +387,9 @@
       { "min_level": 1, "xp": 3, "source": "echo_4" } ],
       "description": "Finding your way through caves and tunnels on foot.",
       "milestones": [
-        { "level": 10, "text": "Your lamp reaches 15 % farther in the dark." },
-        { "level": 30, "text": "Your lamp reaches 30 % farther in the dark." },
-        { "level": 60, "text": "Your lamp reaches 50 % farther in the dark." },
+        { "level": 10, "text": "Your lamp reaches 15 % farther." },
+        { "level": 30, "text": "Your lamp reaches 30 % farther." },
+        { "level": 60, "text": "Your lamp reaches 50 % farther." },
         { "level": 99, "text": "Your certificates can carry the title Spelunking 99." } ] },
     { "id": "climbing", "display_name": "Climbing", "scope": "player", "group": "On foot", "training": [
       { "min_level": 1, "xp": 1, "source": "slab_0" },
@@ -416,7 +416,7 @@
       "milestones": [
         { "level": 10, "text": "Your suit uses 10 % less air." },
         { "level": 30, "text": "Your suit uses 20 % less air." },
-        { "level": 60, "text": "You get 1 extra air refill per visit." },
+        { "level": 60, "text": "1 extra air refill per visit." },
         { "level": 99, "text": "Your certificates can carry the title Suit Ops 99." } ] },
     { "id": "bypass", "display_name": "Bypass", "scope": "player", "group": "On foot", "training": [
       { "min_level": 1, "xp": 1, "source": "stray_open" },
@@ -458,9 +458,9 @@
       { "min_level": 1, "xp": 14, "source": "forage_star" } ],
       "description": "Finding what is still useful in what was left behind.",
       "milestones": [
-        { "level": 10, "text": "You have a 10 % chance to find one extra item." },
-        { "level": 30, "text": "You have a 15 % chance to find one extra item." },
-        { "level": 60, "text": "You have a 25 % chance to find one extra item." },
+        { "level": 10, "text": "10 % chance of one extra item." },
+        { "level": 30, "text": "15 % chance of one extra item." },
+        { "level": 60, "text": "25 % chance of one extra item." },
         { "level": 99, "text": "Your certificates can carry the title Scavenging 99." } ] },
     { "id": "archaeology", "display_name": "Archaeology", "scope": "player", "group": "On foot", "training": [],
       "description": "Reading the old colony's relics and what they tell.",

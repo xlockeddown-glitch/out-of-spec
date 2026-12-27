@@ -292,10 +292,10 @@ func _numbers() -> Array[Array]:
 		"run_drain": "Running tires you %s % slower.",
 		"stamina_refill": "Stamina returns %s % faster.",
 		"climb_drain": "Climbing tires you %s % slower.",
-		"lamp_reach": "Your lamp reaches %s % farther in the dark.",
+		"lamp_reach": "Your lamp reaches %s % farther.",
 		"air_use": "Your suit uses %s % less air.",
-		"extra_refills": "You get %s extra air refill per visit.",
-		"extra_find": "You have a %s % chance to find one extra item.",
+		"extra_refills": "%s extra air refill per visit.",
+		"extra_find": "%s % chance of one extra item.",
 	}
 	for perk: Dictionary in skills.perks:
 		for step: Dictionary in perk.steps:
