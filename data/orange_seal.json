@@ -13,7 +13,7 @@
   "ui_sealed": "The crate is sealed. It will go up as it is.",
   "only_clear": "Only clear wax is in the jar.",
   "only_cloudy": "Only cloudy wax is in the jar.",
-  "wrong": "LIN: Oh, nearly. A whole seal tells you nobody opened the crate. It cannot see inside. The certificate says whether the silk is in tolerance, and that is a different piece of paper. Have another go.",
+  "wrong": "LIN: Oh, nearly. A whole seal tells you nobody opened the crate. It cannot see inside. Which paper says whether the silk is in tolerance? Have another go.",
   "sealed_clear": "LIN: Pressed and set. Whole means unopened. If anyone checks later, the seal is evidence of that. For the silk itself, there is the certificate.",
   "sealed_cloudy": "LIN: Pressed and set. It is a little cloudy, but the wax only has to show the crate stayed shut. The certificate is the proof about the silk.",
   "keepsake": " The crate wears an orange seal of %s wax, pressed with the lab's own mark.",
