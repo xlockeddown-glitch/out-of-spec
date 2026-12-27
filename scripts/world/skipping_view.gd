@@ -84,6 +84,16 @@ func refresh() -> void:
 		cairn.mesh = RoundKit.made("cairn_%d" % count, _draw.bind(count))
 
 
+func mark_stones(signs: PickupGlint, foot: Vector2) -> void:
+	if sites.is_empty() or day != GameClock.get_day_index():
+		return
+	var taken: Dictionary = Rules.slots(GameState)
+	var use := target()
+	for i: int in sites.size():
+		if not taken.has(i):
+			signs.mark(PuckerLook.on_ground(sites[i]), foot, use.get("slot") == i)
+
+
 func target() -> Dictionary:
 	var who: String = GameState.local_player_id
 	var foot := ClaimCase.foot_of(GameState, who)

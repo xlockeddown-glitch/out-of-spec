@@ -370,7 +370,7 @@ func _follow(world: World, farm: Node, view: ForageView) -> String:
 			var facing: Vector3 = -view._groups["print"].get_instance_transform(0).basis.z
 			if not Vector2(facing.x, facing.z).is_equal_approx(spot.stride):
 				return "The toes point away from the next print."
-		var verb: String = {"heap": "Burrow heap  Search", "dew": "Dew pearl  Pick up"}.get(spot.kind, "Paw prints  Follow")
+		var verb: String = {"heap": "Search burrow heap", "dew": "Pick up dew pearl"}.get(spot.kind, "Follow paw prints")
 		if farm.verb_target().verb != verb:
 			return "%s asks for %s." % [id, farm.verb_target().verb]
 		world._tree().root.push_input(world._press(KEY_E))

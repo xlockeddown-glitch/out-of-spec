@@ -168,6 +168,14 @@ func refresh() -> void:
 			board.append(Loadout.clean_name(CoopUI.player_name(id)))
 		names.text = "\n".join(board)
 
+func mark_flies(signs: PickupGlint, foot: Vector2, chosen: Dictionary) -> void:
+	if day < 0 or pending or GameState.gnat_jars.get(GameState.local_player_id, {}).get("day") != day:
+		return
+	for i: int in spots.size():
+		if not ((_held | _paid) & (1 << i)):
+			signs.mark(ForageView._ground(spots[i]), foot, chosen.get("gnat") == i)
+
+
 # Early: only what is worth E before the rover and the ping map, so not the daytime line.
 func target(early: bool = false) -> Dictionary:
 	var who: String = GameState.local_player_id

@@ -83,6 +83,10 @@ var valve_nodes: Dictionary[String, Node3D] = {}
 var bulkhead_nodes: Dictionary[String, Node3D] = {}
 var puzzle_nodes: Array[Dictionary] = []
 var cache_nodes: Dictionary = {}
+var _glints: PickupGlint
+var _reachable_caches: Array[String] = []
+var _cache_state: Dictionary = {}
+var _caches_checked: bool = false
 var _cupboard: AiringCupboardRoom
 var _sock_click: Clickable
 var deposit_clicks: Dictionary = {}
@@ -251,6 +255,11 @@ func _ready() -> void:
 	if area.id in HandMining.NODES or Meetings.has_room(area.id):
 		cave_meeting = CaveMeeting.new()
 		add_child(cave_meeting)
+	if not cache_nodes.is_empty() or _cupboard != null:
+		_glints = PickupGlint.new(cache_nodes.size() + 1, _show_pickups)
+		_root.add_child(_glints)
+		if not GameState.farm_loaded.is_connected(refresh):
+			GameState.farm_loaded.connect(refresh)
 	_bind_deposits()
 	_deposit_day = GameClock.get_day_index()
 	_refresh_deposits()
@@ -591,6 +600,31 @@ func refresh() -> void:
 		elif door_id == DeepLockers.LADDER and area.id == BShift.ID:
 			click.hint = "%s: press %s." % [DeepLockers.line("down"), Controls.prompt(&"interact")]
 	_refresh_valves()
+	if _glints != null:
+		# The half-second refresh usually has exactly the same doors and loot.
+		var saved: Dictionary = GameState.walk_areas.get(area.id, {})
+		if not cache_nodes.is_empty() and (not _caches_checked or saved != _cache_state):
+			_caches_checked = true
+			_cache_state = saved.duplicate(true)
+			_reachable_caches.clear()
+			var cells := state.reachable(area.spawn_cell)
+			for cache: Dictionary in area.caches:
+				if not state.is_looted(cache.id) and cells.has(cache.cell):
+					_reachable_caches.append(cache.id)
+		_glints.refresh()
+
+
+func _show_pickups(signs: PickupGlint) -> void:
+	if _leaving or _asleep_in_car():
+		return
+	var foot := Vector2(walker.global_position.x, walker.global_position.z)
+	var chosen: String = _hint_target(0.0).get("pickup", "")
+	for id: String in _reachable_caches:
+		signs.mark(area.cell_to_world(area.cache_in(id).cell), foot, chosen == "cache:" + id)
+	if _sock_click != null and _sock_click.enabled and AiringCupboard.is_open(GameState):
+		var slot := AiringCupboard.slot(GameState)
+		if slot >= 0:
+			signs.mark(area.cell_to_world(AiringCupboard.SLOTS[slot]), foot, chosen == "sock")
 
 
 ## The hazard clocks are this visit's; the lever and loot are the farm's.
@@ -711,7 +745,7 @@ func nearest_target() -> Dictionary:
 	if best == "" and _cupboard != null:
 		var slot := AiringCupboard.slot(GameState)
 		if slot >= 0 and _dist(area.cell_to_world(AiringCupboard.SLOTS[slot])) <= REACH_M:
-			return {"call": _pick_sock.bind(slot), "hint": "[%s] %s" % [Controls.prompt(&"interact"), AiringCupboard.line("pickup")]}
+			return {"pickup": "sock", "call": _pick_sock.bind(slot), "hint": "[%s] %s" % [Controls.prompt(&"interact"), AiringCupboard.line("pickup")]}
 	if best == "":
 		# The book only borrows E where no station or door can use it.
 		var id: String = DailyDials.PLACES.get(area.id, "")
@@ -730,7 +764,7 @@ func nearest_target() -> Dictionary:
 	var hint: String = (click as Clickable).hint if is_instance_valid(click) else ""
 	if hint == "":
 		hint = "[%s] use" % Controls.prompt(&"interact")
-	return {"call": interaction[0], "hint": hint}
+	return {"call": interaction[0], "hint": hint, "pickup": best if best.begins_with("cache:") else ""}
 
 
 func echo_near() -> bool:
@@ -1622,7 +1656,7 @@ func _build_props() -> void:
 		prop.add_child(TunnelLook.label(cache.get("label", "CACHE"), Vector3(0.0, 1.2, 0.0), CACHE_COLOR))
 		_root.add_child(prop)
 		cache_nodes[str(cache["id"])] = prop
-		cache_clicks[str(cache["id"])] = _click(at, "Cache: press %s to open it." % Controls.prompt(&"interact"), _on_cache.bind(str(cache["id"])), "cache:" + str(cache["id"]))
+		cache_clicks[str(cache["id"])] = _click(at, "[%s] Open cache" % Controls.prompt(&"interact"), _on_cache.bind(str(cache["id"])), "cache:" + str(cache["id"]))
 	for pool: Dictionary in area.fishing_spots:
 		var at: Vector3 = area.cell_to_world(pool["cell"])
 		var basin: MeshInstance3D = MoonProps.place(_root, "Pool", CrawlMarks.pool(pool.id), at)

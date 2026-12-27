@@ -121,6 +121,17 @@ func refresh() -> void:
 	_arrived = seen
 
 
+func mark_bottles(signs: PickupGlint, foot: Vector2) -> void:
+	if not Rules.bank(foot) or _reads.size() >= 10000 or day > PuckerCase.MAX_DAY:
+		return
+	var scoop := target()
+	for i: int in bottles.size():
+		if bottles[i].visible:
+			var at := bottles[i].position
+			at.y = WestRiver.level_m(Vector2(at.x, at.z))
+			signs.mark(at, foot, scoop == i)
+
+
 func target() -> int:
 	var foot: Vector2 = ClaimCase.foot_of(GameState, GameState.local_player_id)
 	if day != GameClock.get_day_index() or not flag.visible or not Rules.bank(foot) or GameState.place_of(GameState.local_player_id) != ZonePresence.FARM or CoopWalkers.is_in_area(GameState.local_player_id) or CoopWalkers.is_riding(GameState.local_player_id):

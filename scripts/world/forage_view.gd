@@ -11,6 +11,7 @@ var _last_at: Vector2 = Vector2.INF
 var _target: Dictionary = {}
 var _dew: int = -1
 var _asking: bool = false
+var _loads: int = 0
 var _waiting: bool = false
 var _stop_waiting: Callable = Callable()
 var _sound := AudioStreamPlayer.new()
@@ -29,9 +30,16 @@ func _ready() -> void:
 	GameClock.guest_time_shown.connect(_clock)
 	GameClock.day_started.connect(refresh.unbind(1))
 	GameState.world_seed_changed.connect(_redraw)
+	GameState.farm_loaded.connect(_loaded)
 	for changed: Signal in [GameState.forage_changed, GameState.structures_changed, GameState.crops_changed,
 			GameState.stone_changed, GameState.terrain_changed]:
 		changed.connect(refresh)
+	_redraw()
+
+
+func _loaded() -> void:
+	_loads += 1
+	_asking = false
 	_redraw()
 
 
@@ -87,6 +95,13 @@ func refresh() -> void:
 		group.visible_instance_count += 1
 
 
+func mark_finds(signs: PickupGlint, foot: Vector2, chosen: Dictionary) -> void:
+	for find: Dictionary in left:
+		var kind: String = find.kind
+		if TradeRules.room_problem(GameState, Forage.good(kind), Forage.KINDS[kind].count) == "":
+			signs.mark(_ground(find.at), foot, chosen.get("forage") == find, kind == "print")
+
+
 func target() -> Dictionary:
 	var at: Vector2 = ClaimCase.foot_of(GameState, GameState.local_player_id)
 	if at == _last_at:
@@ -99,7 +114,7 @@ func target() -> Dictionary:
 		if away <= nearest:
 			nearest = away
 			_target = {"at": _ground(find.at), "action": &"interact", "forage": find, "day": day,
-				"verb": "%s  %s" % [Forage.KINDS[find.kind].name, {"print": "Follow", "heap": "Search"}.get(find.kind, "Pick up")]}
+				"verb": "%s %s" % [{"print": "Follow", "heap": "Search"}.get(find.kind, "Pick up"), Forage.KINDS[find.kind].name.to_lower()]}
 	return _target
 
 
@@ -109,7 +124,10 @@ func pick_up(use: Dictionary) -> String:
 	_asking = true
 	var find: Dictionary = use.forage
 	var before: int = GameState.shopping_lists.size()
+	var farm := _loads
 	var answer: String = await FarmCommands.request(&"take_forage", [find.id, use.day])
+	if farm != _loads:
+		return ""
 	_asking = false
 	if answer != "" or not is_inside_tree():
 		return answer
