@@ -251,7 +251,7 @@
         { "level": 30, "text": "Wring the Blocks: green band 50 % wider." },
         { "level": 60, "text": "Wring the Blocks: green band 75 % wider." },
         { "level": 99, "text": "Wring the Blocks: green band 100 % wider." } ] },
-    { "id": "driving", "display_name": "Driving", "scope": "player", "group": "Field", "training": [ { "min_level": 1, "xp": 1, "source": "drive_distance"  } ],
+    { "id": "driving", "display_name": "Driving", "scope": "player", "group": "Field", "training": [ { "min_level": 1, "xp": 1, "source": "drive_distance"  }, { "min_level": 1, "xp": 1, "source": "ride_distance" } ],
       "description": "Driving the rovers: less steering drift for every meter you drive.",
       "milestones": [
         { "level": 10, "text": "Steering drift from driving −7 %." },
@@ -811,6 +811,7 @@
     { "id": "weigh_belt_sample", "skill": "calibration", "xp": 5, "how": "weigh belt samples" },
     { "id": "log_dose_badge", "skill": "calibration", "xp": 5, "how": "log dose badges" },
     { "id": "take_moon_core", "skill": "calibration", "xp": 5, "how": "take moon cores" },
+    { "id": "ride_distance", "skill": "driving", "xp": 1, "per_m": 50, "how": "ride a board or scooter on paths" },
     { "id": "drive_distance", "skill": "driving", "xp": 1, "per_m": 50, "how": "drive the rovers" },
     { "id": "shuttle_trip", "skill": "piloting", "xp": 100, "how": "fly the shuttle" },
     { "id": "chimes_4", "skill": "relationships", "xp": 2, "how": "play back 4 notes in Hullabaloo" },

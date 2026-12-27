@@ -9,6 +9,8 @@ var talk: Button = PaperPanel.button("Talk to Bram", _talk)
 var page: int = 0
 var armed: String = ""
 var _price: String = ""
+var _wheel_hint: String = ""
+const WHEELS := -1
 
 
 func _ready() -> void:
@@ -45,6 +47,7 @@ func _focus_changed(control: Control) -> void:
 
 func _page(step: int) -> void:
 	armed = ""
+	hint = ""
 	page = maxi(0, page + step)
 	turn()
 
@@ -54,8 +57,58 @@ func _talk() -> void:
 	ConversationUI.open_for(self, "bram")
 
 
+func _reset() -> void:
+	_wheel_hint = ""
+	super()
+
+
+func _say(entry: Dictionary, answer: String) -> void:
+	if answer in [FirstWheels.BIG, FirstWheels.ROUND]:
+		_wheel_hint = answer
+	super(entry, answer)
+
+
+func _settle() -> void:
+	# Another player's spending says nothing about an unanswered wheel or scooter.
+	for id: String in _unknown.keys():
+		if id.begins_with("wheel") or id == "scooter":
+			_unknown[id].mark = _mark()
+	super()
+
+
+func _wheels() -> void:
+	sheet.title.text = "The wobbly deck"
+	talk.hide()
+	back.show()
+	tools.hide()
+	var pending: String = ""
+	for id: String in _uncertain:
+		if id.begins_with("wheel"):
+			pending = _uncertain[id]
+	var readings: Array[Vector2i] = FirstWheels.wheels(GameState.world_seed, GameState.local_player_id)
+	var entries: Array[Dictionary] = []
+	var greeting := "Four wheels, and one of them is out of round. Spin each one against the dial and tell me which."
+	for i: int in readings.size():
+		var id := "wheel%d" % i
+		var dial: Vector2i = readings[i]
+		entries.append({"id": id, "text": "Wheel %d   %d mm to %d mm" % [i + 1, dial.x, dial.y],
+			"key": "CONFIRM" if armed == id else "PICK", "why": pending, "price": "hour",
+			"action": &"check_board_wheel", "args": [i], "reply": FirstWheels.FIXED})
+	draw_list(entries, greeting)
+	if armed != "" and not busy:
+		message.text = "A wrong pick costs an hour."
+
+
 func refresh() -> void:
 	wallet.text = "You have %s CR and %s ore" % [SP811.integer(GameState.credits), SP811.integer(GameState.crystal_ore)]
+	if page == WHEELS:
+		if not FirstWheels.owns(GameState.rides, GameState.local_player_id, FirstWheels.BOARD):
+			_wheels()
+			return
+		page = 0
+		armed = ""
+		message.grab_focus()
+		scroll.scroll_vertical = 0
 	var catalog: Array[String] = []
 	if GameState.tier1_unlocked:
 		for id: String in GameState.bram_catalog():
@@ -117,8 +170,23 @@ func _goods(entries: Array[Dictionary]) -> void:
 		entries.append({"id": "nuts", "text": "Wheel nuts   Free", "why": park,
 			"key": "TIGHTEN", "action": &"service_wheels", "reply": "Five clicks, Doc. All snug."})
 
+	var who: String = GameState.local_player_id
+	if not FirstWheels.owns(GameState.rides, who, FirstWheels.BOARD):
+		entries.append({"id": "deck", "text": "The wobbly deck", "key": "LOOK"})
+	if not FirstWheels.owns(GameState.rides, who, FirstWheels.SCOOTER):
+		var cost := "%d CR" % FirstWheels.PRICE_CR
+		entries.append({"id": "scooter", "text": "Kick scooter   " + cost, "price": cost,
+			"why": FirstWheels.scooter_problem(GameState.rides, who, GameState.skill_level("driving", who), GameState.credits),
+			"key": "BUY", "action": &"buy_scooter", "reply": "Both grips are on tight, Doc. Take it for a spin."})
+
 
 func choose(entry: Dictionary) -> void:
+	if entry.id == "deck":
+		page = WHEELS
+		armed = ""
+		hint = _wheel_hint
+		turn()
+		return
 	if entry.has("price"):
 		var price: String = entry.price
 		if entry.action == &"buy_standard":
@@ -133,6 +201,10 @@ func choose(entry: Dictionary) -> void:
 
 
 func send(entry: Dictionary) -> String:
+	if entry.action == &"check_board_wheel":
+		return await FarmCommands.request(&"check_board_wheel", entry.args)
+	if entry.action == &"buy_scooter":
+		return await FarmCommands.request(&"buy_scooter", [])
 	if entry.action == &"service_wheels" and service.is_valid():
 		return await service.call()
 	return await super(entry)

@@ -210,6 +210,52 @@ func _build_cute() -> void:
 
 
 var _finder: MeshInstance3D
+var _ride_slot: ModelSlot
+var _ride_kind: String
+var _mounted: bool
+var _wheels: Array[Node3D] = []
+var _stem: Node3D
+
+
+## Only farm figures carry wheels. A friend uses the same joints and deck as this player.
+func show_gear(who: String) -> void:
+	var held: bool = CoopWalkers.finders.has(who)
+	show_finder(held)
+	var kind: String = CoopWalkers.rolling.get(who, CoopWalkers.last_ride.get(who, ""))
+	var mounted: bool = CoopWalkers.rolling.has(who)
+	if mounted != _mounted:
+		_figure.rotation = Vector3.ZERO
+		for side: int in 2:
+			_legs[side].position = _leg_joint(side)
+			_legs[side].rotation = Vector3.ZERO
+		_rest()
+		_mounted = mounted
+	if kind == "":
+		if _ride_slot != null:
+			_ride_slot.hide()
+		return
+	if kind != _ride_kind:
+		if _ride_slot != null:
+			_ride_slot.hide()
+			_ride_slot.queue_free()
+		_ride_kind = kind
+		_ride_slot = ModelSlot.new()
+		_ride_slot.model_path = "res://assets/voxels_cute/skateboard.glb" if kind == FirstWheels.BOARD else "res://assets/voxels_cute/kick_scooter.glb"
+		_ride_slot.model_scale = 0.1
+		add_child(_ride_slot)
+		_wheels.clear()
+		for part: Node3D in _ride_slot.find_children("wheel_*", "MeshInstance3D", true, false):
+			_wheels.append(part)
+		_stem = _ride_slot.find_child("stem", true, false) as Node3D
+	_ride_slot.visible = not held and not CoopWalkers.hands_busy(who) and not _seated
+	if _mounted:
+		_ride_slot.transform = Transform3D.IDENTITY
+	else:
+		# Fold the handle down and strap the last deck to the outside of the pack.
+		if _stem != null:
+			_stem.rotation = Vector3(PI / 2.0, 0, 0)
+		var turn := Basis(Vector3.BACK, -0.38) * Basis(Vector3.RIGHT, -PI / 2.0)
+		_ride_slot.transform = Transform3D(turn.scaled(Vector3.ONE * 0.78), Vector3(0, 0.91, 0.88))
 
 
 func show_finder(held: bool) -> void:
@@ -288,11 +334,17 @@ func _process(delta: float) -> void:
 		_motion.fish(self, line.water, line.phase, (Time.get_ticks_msec() - int(line.start)) * 0.001)
 		return
 	_put_away_pole()
+	if _mounted:
+		_put_away_cup()
+		_motion.ride(self, _ride_kind, delta)
+		return
 	if read_one:
 		_stop_sipping()
 		_motion.read()
 	var drinking: bool = _carrier != "" and CoopWalkers.has_coffee(_carrier) and not _has_stopped()
 	_motion.advance(self, delta, drinking)
+	if _ride_slot != null and _motion.shows_meter():
+		_ride_slot.hide()
 	if drinking or (_cup != null and _cup.visible):
 		_show_coffee(Time.get_ticks_msec())
 	if _sip_hold > 0.0 and not _cup.visible:

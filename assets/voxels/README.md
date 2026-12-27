@@ -5,6 +5,8 @@ Players get the cute model set (`assets/voxels_cute/`): `ModelSlot` and `CuteLoo
 | File | Game uses | Replaces | Notes |
 |---|---|---|---|
 | `tractor.glb` | `assets/voxels_cute` (old file gone) | Rover greybox (`Rover/VisualRoot`) | Origin at ground level, center of the wheelbase, front facing −Z. Collision stays on `Rover/CollisionShape3D`. |
+| `skateboard.glb` | `assets/voxels_cute` | Farm walker, underfoot or on the pack | 0.1 m units, deck at 0.3 m, four 0.11 m radius wheels. Built by `tools/voxgen/cute799_first_wheels.py`. |
+| `kick_scooter.glb` | `assets/voxels_cute` | Farm walker, underfoot or on the pack | 0.1 m units, deck at 0.2 m, grips at 1.085 m, two 0.14 m radius wheels. Built by `tools/voxgen/cute799_first_wheels.py`. |
 | `fuel_can.glb` | `assets/voxels_cute` (old file gone) | Right hand of each on-foot walker or rear right rack of its tractor (including lent tractors) | 0.05 m voxels, 0.4 × 0.5 × 0.2 m, origin at base center. Built by `tools/voxgen/build_fuel.py`. |
 | `fuel_dipstick.glb` | `assets/voxels` | At the tractor tank beside the hood, briefly on the dipping player’s screen | 0.05 m voxels, 0.8 m tall, origin at bottom tip. Built by `tools/voxgen/build_fuel.py`. |
 | `bram_fuel_stand.glb` | `assets/voxels_cute` | East of Bram's bay on the farm (`BramFuelStand/Model`), facing +Z | 0.1 m voxels, 1.4 × 1.6 × 0.8 m, origin at ground level, open side facing +Z. 4664 triangles. Run `python tools/voxgen/cute_riverworks.py bram_fuel_stand` for the model and sheet. |

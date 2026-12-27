@@ -173,6 +173,7 @@ const SHOWN_BY: Dictionary = {
 	&"tractor_job_changed": ["tractor_job"],
 	&"vent_spider_changed": ["vent_spider_lost_day", "pack_wrapped"],
 	&"letters_changed": ["letters"],
+	&"rides_changed": ["rides"],
 	&"fishing_poles_changed": ["fishing_poles"],
 	&"fish_paid_changed": ["fish_paid"],
 }
