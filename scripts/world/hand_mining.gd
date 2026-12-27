@@ -92,19 +92,92 @@ static func mine(farm: Node, area_id: String, node_id: String, player_id: String
 	if state == null:
 		return "There is no such area."
 	var node := state.area.node_in(node_id)
-	if node.is_empty() or not state.reachable(state.area.spawn_cell).has(node.cell):
-		return "The deposit is inaccessible."
-	if not state.powered(node.get("breaker", "")):
-		return ColonyRuin.logs_data()["planters_dark"]
-	var day := floori(GameClock.elapsed_days)
-	if not available(state, node, day):
-		return Shuttle.text("moon_find_taken") if node.kind == "green" else "This deposit is depleted."
-	var why: String = problem(farm, node, player_id)
+	var why: String = _check(farm, state, node, player_id)
 	if why != "":
 		return why
-	state.node_taken_days[node_id] = day
-	farm.save_walk_area(area_id, state)
-	return award(farm, node, player_id)
+	_take(farm, state, node, player_id)
+	return ""
+
+
+static func _check(farm: Node, state: WalkAreaState, node: Dictionary, who: String, playing: bool = false) -> String:
+	var area: WalkArea = state.area
+	if node.is_empty() or not state.reachable(area.spawn_cell).has(node.cell):
+		return "The deposit is inaccessible."
+	if playing:
+		var walkers: Node = farm._walkers()
+		if not walkers.is_in_area(who, area.id) or (Meetings.has_room(area.id) and (
+				farm.place_of(who) != ZonePresence.FARM or not Meetings.room_open(farm, area.id))):
+			return "You are outside that area."
+		var at: Vector3 = walkers.spot(walkers.in_area[who].pose)
+		if not state.reachable(area.world_to_cell(at)).has(node.cell):
+			return "The path is blocked."
+		if at.distance_to(area.cell_to_world(node.cell)) > WalkAreaScene.REACH_M + CoopWalkers.AREA_SLACK_M:
+			return "Too far."
+	if not state.powered(node.get("breaker", "")):
+		return ColonyRuin.logs_data()["planters_dark"]
+	if not available(state, node, floori(GameClock.elapsed_days)):
+		if playing:
+			return "A friend got there first. This spot will fill up again."
+		return Shuttle.text("moon_find_taken") if node.kind == "green" else "This deposit is depleted."
+	return problem(farm, node, who)
+
+
+static func _take(farm: Node, state: WalkAreaState, node: Dictionary, who: String, great: bool = false) -> void:
+	state.node_taken_days[node.id] = floori(GameClock.elapsed_days)
+	farm.save_walk_area(state.area.id, state)
+	award(farm, node, who, great)
+
+
+static func start(farm: Node, area_id: String, node_id: String, off: bool, who: String) -> Dictionary:
+	var state: WalkAreaState = farm.walk_area_state(area_id) if NODES.has(area_id) else null
+	var node: Dictionary = state.area.node_in(node_id) if state != null else {}
+	if node.is_empty() or node.kind == "green":
+		return {"ok": false, "reason": "There is no deposit here."}
+	var why: String = _check(farm, state, node, who, true)
+	if why != "":
+		return {"ok": false, "reason": why}
+	var day: int = floori(GameClock.elapsed_days)
+	var style: String = MiningBar.choose(node, farm.skill_level("hand_mining", who),
+			MiningBar.special(farm.world_seed, day, node), farm._miners.get_or_add(who, {}))
+	farm._mining[who] = {"area": area_id, "id": node_id, "day": day, "style": style,
+		"off": off, "started": Time.get_ticks_msec(), "at": state.area.cell_to_world(node.cell)}
+	return {"ok": true, "style": style}
+
+
+static func finish(farm: Node, quality: int, who: String) -> Dictionary:
+	var play: Dictionary = farm._mining.get(who, {})
+	farm._mining.erase(who)
+	var expired: Dictionary = {"ok": false, "reason": "That swing is over."}
+	if play.is_empty() or not NODES.has(play.area) or play.day != floori(GameClock.elapsed_days) or quality < 0 or quality > 1000:
+		return expired
+	var plain: bool = play.style == "plain"
+	if not plain and play.style not in MiningBar.STYLES:
+		return expired
+	if (plain and quality != 0) or (not plain and play.off and quality != MiningBar.OFF_SCORE):
+		return expired
+	if not MiningBar.in_time(play.style, Time.get_ticks_msec() - play.started, plain or play.off):
+		return expired
+	var state: WalkAreaState = farm.walk_area_state(play.area)
+	var node: Dictionary = state.area.node_in(play.id).duplicate()
+	var why: String = _check(farm, state, node, who, true)
+	if why != "":
+		return {"ok": false, "reason": why}
+	var special: bool = play.style == "special"
+	if special and quality >= 700:
+		node.count += ceili(node.count * 0.5)
+	if special:
+		var key: String = "mine_" + str(node.kind)
+		var notes: Dictionary = farm.fish_paid.get_or_add(who, {})
+		if not notes.has(key):
+			notes[key] = true
+			farm.fish_paid_changed.emit()
+	_take(farm, state, node, who, quality >= 850)
+	var extra: String = ""
+	if special and quality < 700:
+		extra = "A tricky crack. You still got every piece."
+	elif not plain and randi_range(1, 12) == 1:
+		extra = MiningBar.surprise(farm._miners[who])
+	return {"ok": true, "count": node.count, "extra": extra}
 
 
 # Draw on the original floor so clearing the rubble never moves a seam.
@@ -140,7 +213,7 @@ static func problem(farm: Node, node: Dictionary, player_id: String) -> String:
 	return ""
 
 
-static func award(farm: Node, node: Dictionary, player_id: String) -> String:
+static func award(farm: Node, node: Dictionary, player_id: String, great: bool = false) -> String:
 	var count: int = int(node.count)
 	match node.reward:
 		"stone":
@@ -151,7 +224,7 @@ static func award(farm: Node, node: Dictionary, player_id: String) -> String:
 			farm.ore_changed.emit(farm.crystal_ore)
 		_:
 			farm.walk_collectibles[node.reward] = int(farm.walk_collectibles.get(node.reward, 0)) + count
-	farm._award_xp(node.source, player_id)
+	farm._award_xp(node.source, player_id, 1.1 if great else 1.0)
 	if node.kind == "green":
 		farm.cooking_changed.emit()
 		return ""
