@@ -164,10 +164,27 @@ func _buttons(world: World, scene: Node, panel: Control) -> String:
 		if (run.caught == ME) != (n != 1) or GameState.fetch_books[ME].best != 1:
 			return "Wrong catch or record %d: %s." % [n, run]
 		PetFetch.advance(GameState, 4)
+	var gate := Node.new()
+	gate.add_user_signal(&"answer")
+	var remote := FarmCommands.remote
+	FarmCommands.guest = true
+	FarmCommands.remote = func(_action: StringName, _args: Array) -> Variant:
+		await Signal(gate, &"answer")
+		return null
 	panel._process(0)
-	MinigameSettings.set_mode(0)
 	root.push_input(world._press(KEY_SPACE))
+	var sent: bool = panel._waiting
 	CoopWalkers.forgotten.emit()
+	gate.emit_signal(&"answer")
+	gate.free()
+	FarmCommands.guest = false
+	FarmCommands.remote = remote
+	if not sent or panel._waiting or FarmCommands._waiting or GameState.fetch_books[ME].total != 4:
+		return "Lost reply left a wait or threw twice."
+	MinigameSettings.set_mode(0)
+	panel._process(0)
+	root.push_input(world._press(KEY_SPACE))
+	GameState.farm_loaded.emit()
 	return "" if panel._held == null else "Still charging after load."
 
 
@@ -189,3 +206,57 @@ func test_all_kinds() -> String:
 			if farm.fetch_runs.has(ME):
 				return "Pet still out."
 		return "" if farm.fetch_books[ME].pets.size() == n else "Missing pet stickers.")
+
+
+func _ask(end: Node, action: StringName, args: Array = []) -> Variant:
+	for link: Dictionary in _host_end._links.values():
+		link.tokens = float(SessionScript.BURST)
+	return super._ask(end, action, args)
+
+
+func test_together() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var copy: Node = guest.commands.state
+		var who: String = copy.local_player_id
+		_pet(farm, ME)
+		_pet(farm, who, "goat")
+		if _ask(guest, &"fetch_throw", ["hen", 1, 0.5, 0]) == "":
+			return "Borrowed the host's hen."
+		if farm.fetch_throw("hen", 1, 0.5, 0, ME) != "" or _ask(guest, &"fetch_throw", ["goat", 1, 0.5, 0]) != "":
+			return "Two throws refused."
+		if not _both(func() -> bool: return copy.fetch_runs == farm.fetch_runs and copy.fetch_books == farm.fetch_books):
+			return "Missing path."
+		PetFetch.advance(farm, PetFetch.toss(farm.fetch_runs[ME]))
+		_walk(who, START + Vector2.RIGHT * 5)
+		if _ask(guest, &"fetch_catch", [ME, 1]) == "":
+			return "Caught from too far away."
+		_walk(who, START + Vector2.UP)
+		if _ask(guest, &"fetch_catch", [ME, 1]) != "" or _ask(guest, &"fetch_catch", [ME, 1]) == "":
+			return "A friend must catch exactly once."
+		if farm.fetch_runs[ME].caught != who or farm.fetch_books[ME].best != 1 or farm.fetch_books[who].best != 0:
+			return "Wrong streak."
+		guest.leave()
+		if not _both(func() -> bool: return not farm.fetch_runs.has(who)):
+			return "Still fetching after leaving."
+		return "" if farm.fetch_books[who].pets.goat else "Guest lost a sticker.")
+
+
+func test_cancel_and_bad_sync() -> String:
+	return _farm(func(farm: Node) -> String:
+		for n: int in range(1, 4):
+			_pet(farm, ME)
+			farm.fetch_throw("hen", n, 0.5, 0, ME)
+			var bad: Dictionary = farm.fetch_runs.duplicate(true)
+			for key: String in ["age", "toy", "find", "kind", "mode"]:
+				var broken: Dictionary = bad.duplicate(true)
+				broken[ME][key] = {"age": NAN, "toy": Vector2.INF, "find": "bad", "kind": "bad", "mode": true}[key]
+				if PetFetch.valid_runs(broken, farm.fetch_books):
+					return "Bad sync " + key
+			match n:
+				1: farm.set_active_pet("", ME)
+				2: farm.walkers_node.out.clear()
+				3: farm.player_places[ME] = [ZonePresence.DOME, 0]
+			PetFetch.advance(farm, 0.01)
+			if farm.fetch_runs.has(ME):
+				return "Still out after leaving %d." % n
+		return "")

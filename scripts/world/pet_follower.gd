@@ -292,6 +292,10 @@ func _fetch(target: Node3D, player: String, run: Dictionary, delta: float) -> vo
 		carry = Vector3(0, 0.24, 0.94)
 	var land := GolfCart.ground(GameState, end) + Vector3.UP * 0.24
 	var hand := target.global_position + Vector3.UP * 1.05
+	if run.caught != "" and run.caught != player:
+		var friend := ClaimCase.foot_of(GameState, run.caught)
+		if friend.is_finite():
+			hand = GolfCart.ground(GameState, friend) + Vector3.UP * 1.05
 	var ball := _toy.get_node("Ball") as Node3D
 	var rock := _toy.get_node("Rock") as Node3D
 	var thread := _toy.get_node("Thread") as Node3D

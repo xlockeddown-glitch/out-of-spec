@@ -2785,6 +2785,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 			return "Invalid walk collectible."
 	if not PetFetch.valid(data.get("fetch_books", {}), data.get("guest_ids", {})):
 		return "Invalid fetch book."
+	if not PetFetch.valid_runs(data.get("fetch_runs", {}), data.get("fetch_books", {})):
+		return "Invalid fetch run."
 	if data.has("player_pets"):
 		var pet_problem := Pets.saved_problem(data["player_pets"])
 		if pet_problem != "":
@@ -3421,7 +3423,7 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 	maybe_holder = data.get("maybe_holder", "") if FarmCommands.guest else ""
 	hut_holder = data.get("hut_holder", "") if FarmCommands.guest else ""
 	gnat_jars = data.get("gnat_jars", {}).duplicate(true) if FarmCommands.guest else {}
-	fetch_runs.clear()
+	fetch_runs = data.get("fetch_runs", {}).duplicate(true) if FarmCommands.guest else {}
 	kite_air = data.get("kite_air", {}).duplicate(true) if FarmCommands.guest else {}
 	well_crew = (data.get("well_crew", {}) as Dictionary).duplicate() if FarmCommands.guest else {}
 	well_kick = 0

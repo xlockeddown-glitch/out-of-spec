@@ -34,6 +34,34 @@ static func valid(books: Variant, guests: Variant) -> bool:
 	return true
 
 
+## The host sends these only for a visit. A late join starts partway along
+## the same segment. The guests advance their own clocks between snapshots.
+static func valid_runs(runs: Variant, books: Dictionary) -> bool:
+	if not runs is Dictionary or runs.is_typed() or runs.size() > CoopSession.MAX_PLAYERS:
+		return false
+	for owner: Variant in runs:
+		var run: Variant = runs[owner]
+		if not owner is String or not books.has(owner) or not run is Dictionary or run.is_typed() or run.size() != 9:
+			return false
+		if not run.get("kind") is String or not books[owner].pets.has(run.kind) or not run.get("number") is int or run.number != books[owner].total:
+			return false
+		if not run.get("mode") is int or run.mode not in MinigameSettings.Mode.values() or not run.get("streak") is int or run.streak < 0 or run.streak > run.number:
+			return false
+		if not run.get("age") is float or not is_finite(run.age) or run.age < 0 or run.age > 12:
+			return false
+		if not run.get("caught") is String or (run.caught != "" and not GameState.Skipping._player(run.caught)):
+			return false
+		if not run.get("find") is String or (run.find != "" and not books[owner].finds.has(run.find)):
+			return false
+		for key: String in ["home", "toy"]:
+			var at: Variant = run.get(key)
+			if not at is Vector2 or not at.is_finite() or maxf(absf(at.x), absf(at.y)) > Terrain.HALF_M:
+				return false
+		if run.home.distance_to(run.toy) > 12.001:
+			return false
+	return true
+
+
 static func find_for(world_seed: int, day: int, who: String, number: int) -> String:
 	var roll := ZoneDepth.draw(ZoneDepth.stream(world_seed, "fetch_" + who, number, day), 0, 8 * FINDS.size())
 	return FINDS[roll] if roll < FINDS.size() else ""
@@ -119,7 +147,7 @@ static func near(farm: Node, who: String, run: Dictionary) -> bool:
 static func take(farm: Node, who: String, owner: String, number: int) -> String:
 	var run: Dictionary = farm.fetch_runs.get(owner, {})
 	if FarmCommands.guest or who not in farm.players_present() or run.get("number") != number or run.caught != "" \
-			or run.mode == OFF or not ready(farm, owner, run.kind) or not near(farm, who, run):
+			or owner not in farm.players_present() or run.mode == OFF or not ready(farm, owner, run.kind) or not near(farm, who, run):
 		return "Stay close for the toss."
 	if absf(run.age - toss(run)) > width(run):
 		return "Wait for the toy between the posts."
@@ -141,7 +169,7 @@ static func cancel(farm: Node, who: String) -> void:
 static func advance(farm: Node, delta: float) -> void:
 	for owner: String in farm.fetch_runs.keys():
 		var run: Dictionary = farm.fetch_runs[owner]
-		run.age += delta
+		run.age = minf(12, run.age + delta)
 		if FarmCommands.guest:
 			continue
 		if not ready(farm, owner, run.kind) or owner not in farm.players_present():

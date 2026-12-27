@@ -1218,6 +1218,7 @@ func tick(now: int) -> void:
 	var guest: bool = _is_guest()
 	if _was_guest and not guest:
 		farm.gnat_jars.clear()
+		farm.fetch_runs.clear()
 		farm.kite_air.clear()
 		forget()  # left the host's farm
 	_was_guest = guest
@@ -2182,6 +2183,7 @@ func _go_in(player_id: String) -> void:
 		fishing_pose(player_id, "")
 	finders.erase(player_id)
 	if farm != null and not _is_guest():
+		PetFetch.cancel(farm, player_id)
 		farm.return_jar(player_id)
 	drop_cup(player_id)
 	out.erase(player_id)
