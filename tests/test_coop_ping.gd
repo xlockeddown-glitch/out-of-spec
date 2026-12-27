@@ -204,7 +204,14 @@ func test_the_menu_has_the_rows_only_with_a_friend_in() -> String:
 	CoopSession.players.clear()
 	if _signals_in(ActionsMenuUI.farm_actions()) != [&"ping_wave"]:
 		problem = "Alone only Wave shows"
+	var menu := ActionsMenuUI.new()
+	menu.offered = ActionsMenuUI.farm_actions()
+	if _wave_heading(menu) != ActionsMenuUI.DAY_HEADING:
+		problem = "Alone there are no friends to wave to, got %s" % _wave_heading(menu)
 	CoopSession.players.assign(TWO)
+	if _wave_heading(menu) != ActionsMenuUI.FRIENDS_HEADING:
+		problem = "With a friend in, Wave is under the friends' heading"
+	menu.free()
 	if _signals_in(ActionsMenuUI.farm_actions()) != here + ActionsMenuUI.SIGNAL_ACTIONS:
 		problem = "The farm has all four, got %s" % [_signals_in(ActionsMenuUI.farm_actions())]
 	elif _signals_in(ActionsMenuUI.tunnel_actions()) != ActionsMenuUI.SIGNAL_ACTIONS:
@@ -213,6 +220,13 @@ func test_the_menu_has_the_rows_only_with_a_friend_in() -> String:
 		problem = "The dome shows no other players, so its panels alone have none"
 	CoopSession.players.assign(held)
 	return problem
+
+
+func _wave_heading(menu: ActionsMenuUI) -> String:
+	for row: Dictionary in menu.rows():
+		if row.action == &"ping_wave":
+			return row.heading
+	return ""
 
 
 func test_an_arrow_stays_inside_the_view() -> String:
@@ -321,6 +335,45 @@ func test_a_menu_row_marks_the_spot_in_front_of_the_player() -> String:
 		markers.show_marks(Time.get_ticks_msec(), false)
 		var over: Vector3 = markers._shown["player_1"].global_position - rover.global_position
 		return "" if over.is_equal_approx(Vector3.UP * PingMarkers.ROVER_M) else "The wave is over the player's own rover, got %s" % over)
+
+
+func test_alone_the_row_waves_and_an_answer_moves_the_hand_aside() -> String:
+	return await _on_farm(func(farm: Node, markers: PingMarkers) -> String:
+		CoopSession.players.clear()
+		GameState.npc_rounds.clear()
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(2, 11.0)
+		var bram: Vector2 = GameState.npc_pose("bram").at
+		var sideways: Vector3 = markers.camera.global_basis.x
+		CoopWalkers.out["player_1"] = [bram.x, 0.0, bram.y + 1.5, 0.0, 0.0]
+		var body := Node3D.new()
+		farm.add_child(body)
+		markers.node_of = func(_player_id: String) -> Node3D: return body
+		var row := InputEventAction.new()
+		row.action = &"ping_wave"
+		row.pressed = true
+		(Engine.get_main_loop() as SceneTree).root.push_input(row)
+		if CoopPing.marks.get("player_1", {}).get("answer", "") != "bram":
+			return "Alone, the row's wave must reach Bram, got %s" % [CoopPing.marks]
+		var now: int = Time.get_ticks_msec()
+		# In line with him it goes right; else away from him. It keeps its side for as long as it shows.
+		for case: Array in [[0.0, 1.0], [2.0, 1.0], [-2.0, -1.0]]:
+			markers._drop("player_1")
+			var spot: Vector3 = Vector3(bram.x, 0.0, bram.y) + sideways * case[0]
+			body.global_position = spot
+			markers.show_marks(now, true)
+			var shown: PingMarkers.Mark = markers._shown["player_1"]
+			var aside: float = (shown.global_position - body.global_position).dot(sideways)
+			if not is_equal_approx(aside, PingMarkers.ASIDE_M * case[1]) or shown.label.visible:
+				return "At %.0f m beside him the hand is %.2f m aside" % [case[0], aside]
+			body.global_position -= sideways * case[0] * 2.0
+			markers.show_marks(now + 10, true)
+			if (shown.global_position - body.global_position).dot(sideways) * case[1] < 0.0:
+				return "The hand jumped to the other side"
+		CoopPing.forget()
+		CoopPing._keep("player_1", ["wave", "farm", 0, 0.0, 0.0], now)
+		markers.show_marks(now, true)
+		var over: Vector3 = markers._shown["player_1"].global_position - body.global_position
+		return "" if over.is_equal_approx(Vector3.UP * PingMarkers.HEAD_M) else "With no answer it stays over the player, got %s" % over)
 
 
 func test_the_markers_show_who_and_an_arrow_when_out_of_view() -> String:

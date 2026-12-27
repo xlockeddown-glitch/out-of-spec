@@ -194,7 +194,8 @@ func rows() -> Array[Dictionary]:
 		groups[DAY_HEADING].append({"action": &"phone_cards", "label": "PHONE"})
 	for entry: Dictionary in FRIEND_ENTRIES:
 		if offered.has(entry.action) and (CoopPing.together() or entry.action == &"ping_wave"):
-			groups.get_or_add(FRIENDS_HEADING, []).append(entry)
+			# Alone, the only wave is to the people who live here.
+			groups.get_or_add(FRIENDS_HEADING if CoopPing.together() else DAY_HEADING, []).append(entry)
 	var heading: String = DAY_HEADING
 	for entry: Dictionary in ENTRIES:
 		heading = HEADINGS.get(entry["action"], heading)

@@ -42,6 +42,7 @@ func test_solo_wave_nearest_in_front_and_daily_credit() -> String:
 	_check(ping.ping("wave", Vector2.ZERO, 0) and ping.replies.keys() == ["bram"], "nearest")
 	ping.ping("wave", Vector2.ZERO, 19999)
 	_check(ping.replies.get("bram", {}).get("made") == 0, "early wave")
+	_check(ping.marks[ME].get("answer") == "lin", "the next nearest answers while Bram rests")
 	ping._taken_at.clear()
 	ping._asked_at = 0
 	ping.ping("wave", Vector2.ZERO, 20000)
@@ -79,10 +80,106 @@ func test_no_wave_during_talk_scene_or_sleep() -> String:
 	ping.ping("wave", Vector2.ZERO, 20000)
 	lake.free()
 	_check(ping.replies.is_empty(), "answered during scene")
-	GameClock.elapsed_days = 0.8
-	ping.ping("wave", Vector2.ZERO, 40000)
-	_check(ping.replies.is_empty(), "asleep")
+	# From here the only thing that changes is the hour, or the bed.
+	var now: int = 40000
+	for night: Array in [[1, 20.9, true], [1, 21.0, false], [2, 2.0, false], [2, 5.9, false], [3, 6.0, true]]:
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(night[0], night[1])
+		for id: String in ["bram", "lin"]:
+			var pose: Dictionary = ping.farm.npc_pose(id)
+			ping.replies.clear()
+			ping.walkers.out.clear()
+			if pose.zone == "dome":
+				ping.farm.player_places[ME] = ["dome", 0]
+			else:
+				ping.farm.player_places.erase(ME)
+				ping.walkers.out[ME] = [pose.at.x, 0.0, pose.at.y + 2, 0.0, 0.0]
+			ping.ping("wave", Vector2.ZERO, now)
+			now += 20000
+			_check(ping.replies.has(id) == night[2], "%s at %s" % [id, night[1]])
+	ping.farm.player_places.erase(ME)
+	at = ping.farm.npc_pose("bram").at
+	ping.walkers.out[ME] = [at.x, 0.0, at.y + 2, 0.0, 0.0]
+	ping.replies.clear()
+	var beds := CoopBeds.in_bed.duplicate()
+	CoopBeds.in_bed.append(ME)
+	ping.ping("wave", Vector2.ZERO, now)
+	CoopBeds.in_bed.assign(beds)
+	_check(ping.replies.is_empty(), "waved from bed")
 	return _done([ping], elapsed)
+
+
+func test_wave_from_a_rover_goes_the_way_it_faces() -> String:
+	errors.clear()
+	var elapsed := GameClock.elapsed_days
+	GameClock.elapsed_days = 0
+	var ping := _waves(_session())
+	var farm: Node = ping.farm
+	var at: Vector2 = farm.npc_pose("bram").at
+	var rover: String = farm.rover_for(ME)
+	farm.rover_transforms[rover] = Transform3D(Basis(Vector3.UP, PI), Vector3(at.x, 0, at.y + 4))
+	ping.ping("wave", Vector2.ZERO, 0)
+	_check(ping.marks.has(ME) and ping.replies.is_empty(), "the rover's back is to Bram")
+	farm.rover_transforms[rover] = Transform3D(Basis.IDENTITY, Vector3(at.x, 0, at.y + 4))
+	ping.ping("wave", Vector2.ZERO, 20000)
+	_check(ping.marks[ME].get("answer") == "bram" and NpcMoods.bond(farm, "bram", ME).friendship == 1, "the rover faces Bram")
+	return _done([ping], elapsed)
+
+
+func test_a_lost_reply_leaves_the_guest_free_and_pays_once() -> String:
+	errors.clear()
+	var elapsed := GameClock.elapsed_days
+	GameClock.elapsed_days = 0
+	var host := _host()
+	var other := _guest(host)
+	var a := _waves(host)
+	var b := _waves(other)
+	var at: Vector2 = a.farm.npc_pose("bram").at
+	a.walkers.out[FRIEND] = [at.x, 0.0, at.y + 2, 0.0, 0.0]
+	other.ping_told.disconnect(b._on_told)
+	_check(b.ping("wave", Vector2.ZERO, 0) and _until(func() -> bool: return a.replies.has("bram")), "the host answers")
+	_until(func() -> bool: return other.players.is_empty())  # Whatever is under way arrives, unheard.
+	_check(b.marks.is_empty() and b.replies.is_empty() and not b.answering("bram"), "nothing shows for a lost reply")
+	other.ping_told.connect(b._on_told)
+	a.replies.bram.made -= Ping.REST_MS
+	a._taken_at.clear()
+	_check(b.ping("wave", Vector2.ZERO, Ping.REST_MS) and _until(func() -> bool: return b.replies.has("bram")), "the next wave is answered")
+	_check(NpcMoods.bond(a.farm, "bram", FRIEND).friendship == 1, "one hello a day")
+	return _done([a, b], elapsed)
+
+
+func test_waving_figure_has_the_pose_and_words_and_stays_put() -> String:
+	return await _visit(func() -> void:
+		var marks := CoopPing.marks.duplicate(true)
+		var replies := CoopPing.replies.duplicate(true)
+		CoopPing.replies.clear()
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(2, 9.9)
+		GameState.npc_rounds.clear()
+		GameState.tick_npc_rounds(0.1)
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(2, 10.1)
+		GameState.tick_npc_rounds(1.0)
+		var view := NpcView.make("farm")
+		helper._tree().root.add_child(view)
+		view.set_process(false)
+		view.sync(0.0)
+		var figure: NpcFigure = view.figure("bram")
+		var tag: NameTag = figure.get_node("NameTag")
+		var icon: Node3D = figure.get_node("MoodIcon")
+		_check(tag.words == "Bram" and icon.visible, "before the wave")
+		var from: Vector2 = GameState.npc_pose("bram").at
+		CoopPing._keep(ME, ["wave", "farm", 0, 0.0, 0.0, "bram", 1.0, "steady"], Time.get_ticks_msec())
+		view.sync(0.0)
+		_check(tag.words == "Bram: " + CoopPing.HELLO.bram.steady and not icon.visible, "words: " + tag.words)
+		_check(figure._poses != null and figure._poses.pose == FigurePoses.WAVE, "pose")
+		GameState.tick_npc_rounds(1.0)
+		_check(GameState.npc_pose("bram").at == from, "walked off while waving")
+		CoopPing.replies.bram.made -= Ping.REPLY_MS
+		view.sync(0.0)
+		_check(tag.words == "Bram" and icon.visible and figure._poses.pose != FigurePoses.WAVE, "after the wave")
+		GameState.tick_npc_rounds(1.0)
+		_check(GameState.npc_pose("bram").at != from, "never walked on")
+		view.free()
+		CoopPing.marks = marks
+		CoopPing.replies = replies)
 
 
 func test_friends_see_the_same_wave() -> String:
@@ -104,7 +201,12 @@ func test_friends_see_the_same_wave() -> String:
 	a.walkers.out[ME] = a.walkers.out[FRIEND]
 	var made: int = a.replies.bram.made
 	a.ping("wave", Vector2.ZERO, made + 1000)
-	_check(a.replies.bram.made == made and NpcMoods.bond(a.farm, "bram", ME).friendship == 1, "shared pause")
+	var own := NpcMoods.bond(a.farm, "bram", ME)
+	_check(a.marks[ME].size() == 6 and a.replies.bram.made == made, "shared pause")
+	_check(own.friendship == 0 and own.get("waved", -1) == -1, "a wave with no answer costs and earns nothing")
+	a._taken_at.clear()
+	a.ping("wave", Vector2.ZERO, made + Ping.REST_MS)
+	_check(a.replies.bram.made == made + Ping.REST_MS and NpcMoods.bond(a.farm, "bram", ME).friendship == 1, "own first hello")
 	return _done([a, b], elapsed)
 
 
@@ -148,6 +250,45 @@ func _page() -> ConversationUI:
 		more.pressed.emit()
 	errors.append("no joke button")
 	return talk
+
+
+func test_a_new_day_with_a_talk_open_needs_a_new_hello() -> String:
+	return await _visit(func() -> void:
+		_beside_bram(1)
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(1, 5.95)
+		var talk := ConversationUI.new()
+		talk.npc_id = "bram"
+		talk._character = NpcMoods.definition("bram")
+		helper._tree().root.add_child(talk)
+		talk._refresh()
+		_check(_offers_joke(talk), "a joke before the day turns")
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(2, 6.05)
+		talk._path.clear()
+		_check(talk._open_joke() != "" and ConversationUI.JOKE not in talk._path, "a press right after it")
+		await helper._tree().process_frame
+		await helper._tree().process_frame
+		_check(is_instance_valid(talk) and not talk._closing and talk._drawn_day == 2, "the talk stays open")
+		_check(not _offers_joke(talk), "a joke the host refuses")
+		_check(GameState.npc_joke("bram", 2, "horn", 0, ME) != "", "the host refuses")
+		# A guest's hello can come in with the farm, with no signal of its own.
+		GameState._talked_on[ME].bram = 2
+		talk._path.clear()
+		talk._dirty = false
+		await helper._tree().process_frame
+		await helper._tree().process_frame
+		_check(_offers_joke(talk), "a joke after the new hello")
+		talk.free())
+
+
+func _offers_joke(talk: ConversationUI) -> bool:
+	for i: int in 4:
+		if helper._find_button(talk, ConversationUI.JOKE) != null:
+			return true
+		var more := helper._find_button(talk, ConversationUI.MORE)
+		if more == null:
+			break
+		more.pressed.emit()
+	return false
 
 
 func test_both_endings_and_a_groan_through_buttons() -> String:
@@ -358,13 +499,20 @@ func test_pet_hops_once_for_its_owner() -> String:
 	var target := Node3D.new()
 	helper._tree().root.add_child(target)
 	target.add_child(pet)
+	var other := PetFollower.new()
+	other.species_id = "curlyhair"
+	target.add_child(other)
 	var marks := CoopPing.marks.duplicate(true)
 	CoopPing._keep(ME, ["wave", "farm", 0, 0.0, 0.0], Time.get_ticks_msec() - 250)
 	pet.follow(target, null, 0.01, ME)
+	other.follow(target, null, 0.01, FRIEND)
+	var others: float = other._visual.position.y
 	var up: float = pet._visual.position.y
 	CoopPing.marks[ME].made -= 500
 	pet.follow(target, null, 0.01, ME)
 	var down: float = pet._visual.position.y
 	CoopPing.marks = marks
 	target.free()
+	if others > 0.05:
+		return "Only the pet of the player who waves hops."
 	return "" if up > 0.2 and down < 0.05 else "The spider should hop and land."

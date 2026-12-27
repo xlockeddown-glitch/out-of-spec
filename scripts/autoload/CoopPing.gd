@@ -193,6 +193,9 @@ func _answer(who: String, told: Array, now: int) -> void:
 		var pose: Dictionary = farm.npc_pose(id)
 		if pose.get("zone") != told[1] or id in busy:
 			continue
+		# Someone with their hand still up lets the next nearest person answer.
+		if replies.has(id) and now - int(replies[id].made) < REST_MS:
+			continue
 		if id != "kestrel" and (GameClock.get_hour() >= 21 or GameClock.get_hour() < 6):
 			continue
 		var way: Vector2 = pose.at - Vector2(at.x, at.z)
@@ -202,9 +205,8 @@ func _answer(who: String, told: Array, now: int) -> void:
 			yaw = atan2(-way.x, -way.y)
 	if speaker == "":
 		return
-	# The answer is shared, but each player's first hello counts.
-	if now - int(replies.get(speaker, {}).get("made", now - REST_MS)) >= REST_MS:
-		told.append_array([speaker, yaw, farm.npc_mood(speaker).mood])
+	# The answer is shared. Only a wave that gets one counts.
+	told.append_array([speaker, yaw, farm.npc_mood(speaker).mood])
 	var day := GameClock.get_day_index()
 	var own := NpcMoods.bond(farm, speaker, who, true)
 	if own.get("waved", -1) != day:

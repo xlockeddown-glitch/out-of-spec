@@ -9,7 +9,7 @@
     "ask": "Your turn, Doc. Got one for me?",
     "rows": {
       "horn": ["rovers", "Why did I put the horn under the rover, Doc?", "I spend more time there.", "The dust kept honking it.", "It scares off loose nuts."],
-      "socket": ["calibration", "What did my wrench read after I set it to zero?", "The rest of the manual.", "My last will and warranty.", "A note from the nut."],
+      "socket": ["calibration", "How'd I get a nervous wrench through calibration, Doc?", "We had a long torque about it.", "I turned on the charm.", "I held its handle."],
       "garage": ["spiders", "Why's there a spider under my bench?", "I pay by the foot.", "Free flies with every oil change.", "It spins my spare tires."],
       "brake": ["goats", "How can I tell a goat's been at the brakes?", "They stop at every shrub.", "The pedal wants a snack.", "There's a bell on the dash."],
       "kettle": ["coffee", "How strong is the coffee in my bay?", "It lifts its own kettle.", "I tow it in.", "It stirs the spoon."]
@@ -24,7 +24,7 @@
     "ask": "I am collecting jokes. May I have a sample?",
     "rows": {
       "fern": ["crops", "Why did I give the fern its own lab book?", "It kept turning my pages.", "It has excellent margins.", "It asked for a plot."],
-      "tare": ["calibration", "What happened when I weighed a sigh?", "The scale let one out.", "I ran out of jars.", "The reading looked relieved."],
+      "tare": ["calibration", "Why do I tell my secrets to a calibrated scale?", "It will not tip anyone off.", "It weighs every word.", "It has zero to say."],
       "dust": ["dust", "How did the dust get into my sealed sample?", "It signed in as staff.", "It grew a tiny airlock.", "It was born with a key."],
       "mug": ["coffee", "Why is my mug in the plant tray?", "I am growing a refill.", "It put down roots.", "The beans asked to visit."],
       "labels": ["colony", "Why does the label drawer have two labels?", "One is the control.", "One came to supervise.", "The first felt lonely."]
@@ -117,7 +117,7 @@
       "buoy": ["crops", "Why put a melon on the swimming rope?", "It floats until lunch.", "It marks the snack lane.", "The peas kept diving."],
       "float": ["spiders", "Why did I blow the whistle at the spider?", "Eight feet on the diving board.", "It roped off the whole lake.", "It was running on water."],
       "thermos": ["coffee", "What did I pull out of the deep end?", "A very, very weak coffee.", "A cup doing the backstroke.", "A bean in a life vest."],
-      "rules": ["colony", "Why did I put a chair outside the airlock?", "The air needed a time-out.", "To give the line a rest.", "I was training a spare chair."]
+      "rules": ["colony", "Why is the airlock on my swim team?", "It does a fine breath stroke.", "It never skips a lap at the door.", "It holds its air the longest."]
     }
   }
 }

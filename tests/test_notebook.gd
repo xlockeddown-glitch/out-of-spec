@@ -805,7 +805,18 @@ func _with_story_book(page: StringName, body: Callable) -> String:
 ## Nine tabs, and the words of each one sit inside it, at every text size. The book itself
 ## stays one size.
 func test_nine_tabs_fit_at_every_text_size() -> String:
+	return await _tabs_fit(9)
+
+
+## Whoever has seen the deep water has a tenth tab.
+func test_ten_tabs_fit_at_every_text_size() -> String:
+	return await _tabs_fit(10)
+
+
+func _tabs_fit(count: int) -> String:
 	return await _on_a_new_farm(func() -> String:
+		if count == 10:
+			GameState.fish_paid[ME] = {"deep_seen": true}
 		if Notebook.PAGES.size() != 9 or NotebookUI.TAB_COLOURS.size() != 9:
 			return "The book needs nine tabs and nine colours, not %d and %d." % [Notebook.PAGES.size(), NotebookUI.TAB_COLOURS.size()]
 		var root: Window = _tree().root
@@ -825,6 +836,8 @@ func test_nine_tabs_fit_at_every_text_size() -> String:
 					tabs = child as HBoxContainer
 			if tabs == null:
 				problem = "The tabs are missing."
+			elif tabs.get_child_count() != count:
+				problem = "The book has %d tabs, not %d." % [tabs.get_child_count(), count]
 			else:
 				var edge: float = -1.0
 				for button: Node in tabs.get_children():

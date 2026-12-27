@@ -1,6 +1,6 @@
 # Waves and a joke a day
 
-Choose Wave from the actions menu, even when playing alone. The host looks up to 8 m ahead of the walker or vehicle and picks the nearest person on their rounds. Bram and Dr. Lin rest from their 21:00 stop until 06:00. Kestrel works nights. A conversation or the lake opening takes priority. Give a friend 20 seconds to put their hand down. Two players can earn their own first hello even when only one wave comes back.
+Choose Wave from the actions menu, even when playing alone. The host looks up to 8 m ahead of the walker or vehicle and picks the nearest person on their rounds. Bram and Dr. Lin rest from their 21:00 stop until 06:00. Kestrel works nights. A conversation or the lake opening takes priority. Someone who waved back rests for 20 seconds; until then the next nearest person ahead answers. A wave that nobody answers earns nothing and does not use up the day's hello. Every player who sees a wave come back to them earns their own first hello. An answered hand sign stands beside the player, clear of the face that answers. Alone, Wave is under "The day" in the actions menu.
 
 Choose “Know any jokes?” in person. Some days you get three possible endings. Pick any one and hear the teller's own ending too. Other days, pick a punch line from somebody else. A groan counts as a win. With an empty list, listen first. Both a first wave and a joke add one friendship point within the daily limit.
 

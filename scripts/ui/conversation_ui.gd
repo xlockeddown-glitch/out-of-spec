@@ -70,6 +70,8 @@ var _pushed: Dictionary[int, int] = {}
 var _seen_offer: String = ""
 var _seen_day: int = -1
 var _drawn_day: int = -1
+## If today's hello counted yet. A guest's comes with the host's farm, maybe after the page.
+var _drawn_hello: bool = false
 var _closing: bool = false
 var _token: int = 0
 var _pulse: int = 0
@@ -343,7 +345,7 @@ func _process(delta: float) -> void:
 		_refresh()
 	elif _picking_show and not _busy and GameState.npc_reach_problem(npc_id, GameState.local_player_id) != "":
 		close()
-	elif GameClock.get_day_index() != _drawn_day:
+	elif GameClock.get_day_index() != _drawn_day or (not _busy and GameState.talked_today(npc_id, GameState.local_player_id) != _drawn_hello):
 		_refresh()
 
 
@@ -651,6 +653,7 @@ func _refresh() -> void:
 	if (_picking_show or JOKE in _path) and day != _drawn_day:
 		_path.clear()
 	_drawn_day = day
+	_drawn_hello = GameState.talked_today(npc_id, who)
 	# She has left the dome: the talk ends with her line, and stays ended.
 	_left_dome = _left_dome or _has_left()
 	if _over and not _left_dome and not _busy:
@@ -879,7 +882,7 @@ func _draw_talk(offer: Dictionary, gifts: Array[Dictionary], mood: Dictionary, w
 		_add_action(BED, _turn.bind(BED), "", true).set_meta(&"safe", true)
 	if ShowAndTell.available(GameState, npc_id, who):
 		_add_action(SHOW, _turn.bind(SHOW), "", true).set_meta(&"safe", true)
-	if _drawn_day != _joked and NpcMoods.bond(GameState, npc_id, who).get("joked", -1) != _drawn_day and Jokes.near(GameState, npc_id, who):
+	if _drawn_hello and _drawn_day != _joked and NpcMoods.bond(GameState, npc_id, who).get("joked", -1) != _drawn_day and Jokes.near(GameState, npc_id, who):
 		_add_action(JOKE, _open_joke, "", true).set_meta(&"safe", true)
 	if npc_id == PuckerCase.NPC and GameState.pucker_stage == "stocked" and PuckerCase.quest_open(GameState, PuckerCase.QUEST_OPENING):
 		_offered_open = true
@@ -887,6 +890,8 @@ func _draw_talk(offer: Dictionary, gifts: Array[Dictionary], mood: Dictionary, w
 
 
 func _open_joke() -> String:
+	if not GameState.talked_today(npc_id, GameState.local_player_id):
+		return "Say hello again first."  # The day turned before the page was drawn again.
 	_joke = Jokes.deal(GameState, npc_id, GameState.local_player_id, GameClock.get_day_index())
 	if _joke.is_empty():
 		return "Come back tomorrow for another joke."

@@ -16,6 +16,8 @@ const HEAD_M: float = 2.6
 const ROVER_M: float = 3.4
 ## Players in one rover stack this far apart [PLACEHOLDER].
 const STACK_M: float = 2.4
+## A wave with an answer moves this far aside, clear of the face that answers [PLACEHOLDER].
+const ASIDE_M: float = 1.3
 ## [PLACEHOLDER] How far the pointer bobs, how often, and how far the hand swings.
 const BOB_M: float = 0.25
 const BOB_HZ: float = 1.0
@@ -46,6 +48,8 @@ var _overlay: CanvasLayer
 class Mark extends Node3D:
 	var made: int = 0
 	var kind: String = ""
+	## The side an answered wave stands on, seen from the camera: 1 right, -1 left.
+	var side: float = 0.0
 	var label := Label3D.new()
 	## What moves: the pointer or the hand.
 	var moving := Node3D.new()
@@ -154,10 +158,25 @@ func show_marks(now: int, still: bool) -> void:
 		shown.global_position = at
 		_look(shown, CoopPing.strength(mark, now), 0.0 if still else (now - shown.made) / 1000.0)
 		if shown.kind == CoopPing.WAVE:
-			# Give the greeting room while the hand is up.
-			shown.label.visible = not CoopPing.answering(mark.get("answer", ""))
+			# Give the greeting and its face room while the hand is up.
+			var answer: String = mark.get("answer", "")
+			shown.label.visible = not CoopPing.answering(answer)
+			if answer != "" and camera != null:
+				if shown.side == 0.0:
+					shown.side = _side_away(answer, at)
+				shown.global_position += camera.global_basis.x * ASIDE_M * shown.side
 		else:
 			_point(shown, at)
+
+
+## The side of `at` away from the person who answers. In line with them it is the right:
+## they face the player, so their raised hand is on the left.
+func _side_away(answer: String, at: Vector3) -> float:
+	var pose: Dictionary = GameState.npc_pose(answer)
+	if pose.is_empty():
+		return 1.0
+	var way := Vector3(pose.at.x - at.x, 0.0, pose.at.y - at.z)
+	return -1.0 if way.dot(camera.global_basis.x) > 0.3 else 1.0
 
 
 func _is_here(mark: Dictionary) -> bool:
