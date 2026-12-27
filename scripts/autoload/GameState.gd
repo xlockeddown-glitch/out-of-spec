@@ -5199,6 +5199,7 @@ const PERK_BASES: Dictionary[String, Array] = {
 	"lamp_reach": ["spelunking", 1.0], "air_use": ["suit_ops", 1.0], "extra_refills": ["suit_ops", 0.0],
 	"extra_find": ["scavenging", 0.0],
 	"vent_trail": ["navigation", 1.0],
+	"case_presses": ["bypass", 1.0],
 }
 
 
@@ -20259,7 +20260,7 @@ func open_stray_case(day: int, which: int, presses: String, claim: String, playe
 	var lock := StrayCases.new()
 	lock.order = StrayCases.pins(world_seed, day, which)
 	var total: int = stray_cases.get("total", 0)
-	if not lock.replay(presses, claim) or total >= StrayCases.MAX_COUNT:
+	if not lock.replay(presses, claim, skill_perk("case_presses", who)) or total >= StrayCases.MAX_COUNT:
 		return {"ok": false, "reason": "The lock record didn't match."}
 	var opened: int = row.get("opened", 0)
 	var inside := StrayCases.inside(world_seed, opened)

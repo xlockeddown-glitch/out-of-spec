@@ -1043,6 +1043,8 @@
     { "id": "lab_grown", "xp": 500 }
   ],
   "perks": [
+    { "id": "case_presses", "skill": "bypass", "base": 1.0, "steps": [
+      { "level": 10, "value": 1.15 }, { "level": 30, "value": 1.3 }, { "level": 60, "value": 1.5 } ] },
     { "id": "vent_trail", "skill": "navigation", "base": 1.0, "steps": [
       { "level": 30, "value": 1.5 }, { "level": 60, "value": 2.0 } ] },
     { "id": "run_drain", "skill": "stamina", "base": 1.0, "steps": [

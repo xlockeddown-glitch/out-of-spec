@@ -131,7 +131,9 @@ func _send() -> void:
 	retry.hide()
 	buttons[lock.up.back()].grab_focus()
 	message.text = "Checking the lock…"
-	var result: Dictionary = await FarmCommands.request(&"open_stray_case", [day, which, lock.presses, StrayCases.grade(buttons.size(), lock.count)])
+	var allowance: float = GameState.skill_perk("case_presses", GameState.local_player_id)
+	var grade: String = StrayCases.grade(buttons.size(), lock.count, allowance)
+	var result: Dictionary = await FarmCommands.request(&"open_stray_case", [day, which, lock.presses, grade])
 	if not is_inside_tree() or is_queued_for_deletion():
 		return
 	sending = false

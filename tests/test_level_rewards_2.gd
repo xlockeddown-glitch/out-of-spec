@@ -18,3 +18,24 @@ func test_vent_trail() -> String:
 			if not is_equal_approx(scene.vent_map.trail_radius(), VentMap.PX * 0.17 * scale):
 				return "Wrong trail at %d." % level
 		return "", VentMaze.ID)
+
+
+func test_case_press_limits() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var who: String = guest.commands.state.local_player_id
+		preload("res://tests/test_stray_cases.gd").new()._stand(farm, who)
+		var day: int = GameClock.get_day_index()
+		var keys: String = "".join(StrayCases.pins(farm.world_seed, day, 0))
+		for i: int in LEVELS.size():
+			var factor: float = [1.0, 1.15, 1.15, 1.3, 1.3, 1.5][i]
+			var clean: int = roundi(11 * factor)
+			var tidy: int = roundi(17 * factor)
+			for count: int in [clean, clean + 1, tidy, tidy + 1]:
+				farm.stray_cases = {}
+				_levels(farm, who, "bypass", LEVELS[i])
+				var presses: String = keys.right(1).repeat(count - 5) + keys
+				var grade: String = "clean" if count <= clean else "tidy" if count <= tidy else "open"
+				var answer: Dictionary = _ask(guest, &"open_stray_case", [day, 0, presses, grade])
+				if answer.get("grade") != grade:
+					return "Bypass %d, %d presses got %s." % [LEVELS[i], count, answer]
+		return "")
