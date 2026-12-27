@@ -1367,8 +1367,9 @@ func show_jobs(active: PackedStringArray, offers: Array[Dictionary], note: Strin
 		for row: Dictionary in offers:
 			if not row.disabled and not _jobs_offers.has(row):
 				strip.notify_line("Job board", row.text)
-		if active != _jobs_active and not active.is_empty():
-			strip.notify_line("Job board", ("%d jobs: " % active.size() if active.size() > 1 else "") + active[0])
+		for job: String in active:
+			if not _jobs_active.has(job):
+				strip.notify_line("Job board", ("%d jobs: " % active.size() if active.size() > 1 else "") + job)
 	_jobs_told = true
 	_jobs_active = active
 	_jobs_offers = offers

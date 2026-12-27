@@ -76,7 +76,8 @@ static func toggle_phone() -> void:
 	# A press acts on what is visible, even during a temporary offer.
 	_config().set_value("phone", "put_away", not put_away())
 	bus().offer_phone = null
-	if _config().save(path) != OK:
+	var temp: String = path + ".tmp"
+	if _config().save(temp) != OK or DirAccess.rename_absolute(temp, path) != OK:
 		push_warning("Could not save phone settings.")
 	bus().phone_changed.emit()
 

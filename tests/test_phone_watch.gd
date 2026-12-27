@@ -103,6 +103,15 @@ func test_line_and_driving() -> String:
 		return "")
 
 
+func test_new_job_behind_an_active_one() -> String:
+	return await _with_watch(func(hud: FieldPhoneHUD) -> String:
+		hud.show_jobs(["First"], [], "")
+		hud.strip.clear()
+		hud.show_jobs(["First", "Second"], [], "")
+		hud.show_jobs(["Second"], [], "")
+		return "" if hud.strip.unread == 1 and hud.strip.body.text == "2 jobs: Second" else "Preview missed the new job.")
+
+
 func test_alert_first() -> String:
 	return await _with_watch(func(hud: FieldPhoneHUD) -> String:
 		var watch: Control = hud.strip
