@@ -70,7 +70,11 @@ func refresh(driving: bool) -> Array[Tool]:
 
 func picked() -> Tool:
 	var tool: Tool = _picked.get(_driving, Tool.HANDS)
-	return tool if slots.has(tool) else Tool.HANDS
+	if slots.has(tool):
+		return tool
+	# A tool that is gone is forgotten, so it does not jump back when it returns.
+	_picked.erase(_driving)
+	return Tool.HANDS
 
 
 func pick(number: int) -> bool:

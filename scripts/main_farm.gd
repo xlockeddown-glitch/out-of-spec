@@ -3137,6 +3137,22 @@ func _sync_tools() -> void:
 	_toolbar.sync(not CoopWalkers.away_from_own_rover() and not GameState.rover_is_away(_rover.rover_id))
 
 
+## The tool the next E press uses, shared by the bar and the press itself. Where the old
+## interact code still has something to do or say (rejoining the rover, a pad's answer or
+## refusal, the tubes), Hands keeps the press: a tool never swallows it.
+func _tool_for(target: Dictionary) -> FarmTools.Tool:
+	var tool: FarmTools.Tool = _toolbar.tools.for_press(target)
+	if tool != FarmTools.Tool.HANDS and _legacy_press_owns_e():
+		return FarmTools.Tool.HANDS
+	return tool
+
+
+func _legacy_press_owns_e() -> bool:
+	if _by_tubes():
+		return true
+	return not CoopWalkers.away_from_own_rover() and (_rover.away_text() != "" or _rover_on_a_pad())
+
+
 func _show_tools(target: Dictionary) -> void:
 	_sync_tools()
 	var tools: FarmTools = _toolbar.tools
@@ -3147,11 +3163,15 @@ func _show_tools(target: Dictionary) -> void:
 		var why: String = FarmTools.problem(tool, cell, _rover.is_stopped(), instrument)
 		if why != "":
 			off[tool] = why
-	var picked: FarmTools.Tool = tools.for_press(target)
+	var picked: FarmTools.Tool = _tool_for(target)
 	var line: String = ""
 	match picked:
 		FarmTools.Tool.HANDS:
-			if target.is_empty():
+			if not target.is_empty():
+				pass
+			elif _by_tubes() or (_rover.away_text() != "" and not CoopWalkers.away_from_own_rover()):
+				line = "Go to the rover"
+			elif not _rover_on_a_pad() or CoopWalkers.away_from_own_rover():
 				line = "Nothing in reach"
 		FarmTools.Tool.PROBE:
 			line = "Read soil probe"
@@ -3346,7 +3366,7 @@ func _use_tool(target: Dictionary) -> bool:
 	if _toolbar == null or not _toolbar.free_to_use():
 		return false
 	_sync_tools()
-	var tool: FarmTools.Tool = _toolbar.tools.for_press(target)
+	var tool: FarmTools.Tool = _tool_for(target)
 	if tool == FarmTools.Tool.HANDS:
 		return false
 	var why: String = FarmTools.problem(tool, _rover.cell_under(), _rover.is_stopped(), _block_instrument())
@@ -3370,6 +3390,7 @@ func _use_tool(target: Dictionary) -> bool:
 func _input(event: InputEvent) -> void:
 	# Take a slot click before the scenery behind it can hear it.
 	if _toolbar != null and (event is InputEventMouseButton or event is InputEventJoypadMotion):
+		_sync_tools()
 		if _toolbar.switch(event, _world_view.clear_rect(), _bram_bay.rover_inside):
 			get_viewport().set_input_as_handled()
 			return
@@ -3582,7 +3603,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _toolbar != null and not event is InputEventJoypadMotion and event.is_pressed() and not event.is_echo() and _toolbar.free_to_use():
 		_sync_tools()
-		if event is InputEventKey and _toolbar.switch(event, _world_view.clear_rect(), _bram_bay.rover_inside and not CoopWalkers.on_foot()):
+		if event is InputEventKey and _toolbar.switch(event, _world_view.clear_rect(), _bram_bay.rover_inside and not CoopWalkers.away_from_own_rover()):
 			get_viewport().set_input_as_handled()
 			return
 		if event.is_action_pressed(&"rover_till") and not CoopWalkers.away_from_own_rover():

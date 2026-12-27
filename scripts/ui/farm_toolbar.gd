@@ -5,6 +5,9 @@ const Tool = FarmTools.Tool
 const HEIGHT: float = 128.0
 const WIDTH: float = 104.0
 const LIFT: float = 8.0
+## Nodes in this group (a stone throw in progress) keep the wheel and stick off the bar.
+const BANNER_PX: int = 19
+const BUSY_GROUP: StringName = &"farm_toolbar_busy"
 const PICTURES: Dictionary[String, Texture2D] = {
 	"probe": preload("res://assets/icons/probe.png"),
 	"blocks": preload("res://assets/icons/gauge_block_set.png"),
@@ -42,13 +45,20 @@ func _ready() -> void:
 func _reset() -> void:
 	_seed_stick()
 	tools = null
+	_slots = []
+	_picked = Tool.HANDS
+	_crop = ""
+	_count = 0
+	_line = ""
+	_off = {}
+	_area = Rect2()
 	_new.clear()
 	_time = 0.0
 	hide()
 
 
 func free_to_use() -> bool:
-	return not RoverController.input_blocked and not PlaytestNotes.is_typing() and not VerbPrompt.screen_held(get_tree())
+	return not RoverController.input_blocked and not PlaytestNotes.is_typing() and not VerbPrompt.screen_held(get_tree()) and get_tree().get_first_node_in_group(BUSY_GROUP) == null
 
 
 func _process(delta: float) -> void:
@@ -123,6 +133,16 @@ func _get_tooltip(at: Vector2) -> String:
 	return _off.get(slot, "")
 
 
+## The banner's box width and font size: it shrinks to stay inside the bar.
+func banner_fit(line: String) -> Vector2:
+	var pixels: int = BANNER_PX
+	var width: float = ScopeTheme.body_font().get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, pixels).x + 28
+	while width > size.x and pixels > 11:
+		pixels -= 1
+		width = ScopeTheme.body_font().get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, pixels).x + 28
+	return Vector2(minf(width, size.x), pixels)
+
+
 func _draw() -> void:
 	var line: String = _line
 	if not _new.is_empty():
@@ -131,9 +151,11 @@ func _draw() -> void:
 			names.append(FarmTools.NAMES[tool])
 		line = "New tool: " + ", ".join(names)
 	if line != "":
-		var width: float = ScopeTheme.body_font().get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x + 28
+		var fit: Vector2 = banner_fit(line)
+		var width: float = fit.x
+		var pixels: int = int(fit.y)
 		draw_style_box(_glass, Rect2((size.x - width) * 0.5, 0, width, 29))
-		draw_string(ScopeTheme.body_font(), Vector2((size.x - width) * 0.5, 21), line, HORIZONTAL_ALIGNMENT_CENTER, width, 19, ScopeTheme.INK)
+		draw_string(ScopeTheme.body_font(), Vector2((size.x - width) * 0.5, 21), line, HORIZONTAL_ALIGNMENT_CENTER, width, pixels, ScopeTheme.INK)
 	for index: int in _slots.size():
 		var tool: Tool = _slots[index]
 		var rect: Rect2 = slot_rect(index)

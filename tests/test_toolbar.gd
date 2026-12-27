@@ -116,10 +116,30 @@ func test_bar_hides_under_a_screen_and_forgets_a_loaded_farm() -> String:
 	bar._process(0.0)
 	var back: bool = bar.visible
 	bar.tools.pick(Tool.SEEDS)
-	bar._reset()
-	var cleared: bool = bar.tools == null and not bar.visible
+	bar.present(Rect2(0, 0, 960, 720), "Plant", {Tool.SEEDS: "Needs tilled soil"})
+	GameState.farm_loaded.emit()
+	var cleared: bool = bar.tools == null and not bar.visible and bar._slots.is_empty() and bar._picked == Tool.HANDS
+	cleared = cleared and bar._crop == "" and bar._count == 0 and bar._line == "" and bar._off.is_empty() and bar._area == Rect2()
 	bar.free()
-	return "" if shown and not covered and back and cleared else "The toolbar must hide under a screen and reset on load."
+	return "" if shown and not covered and back and cleared else "The toolbar must hide under a screen and reset on a loaded farm."
+
+
+func test_a_vanished_tool_is_forgotten() -> String:
+	var held: Dictionary = GameState.elevator_state
+	var seed: String = GameState.current_seed()
+	var tools := FarmTools.new()
+	tools.refresh(true)
+	tools.pick(Tool.SEEDS)
+	var had: bool = tools.picked() == Tool.SEEDS
+	tools.slots = [Tool.HANDS, Tool.PROBE, Tool.SURVEY] as Array[Tool]
+	var gone: bool = tools.picked() == Tool.HANDS
+	tools.slots = [Tool.HANDS, Tool.PROBE, Tool.SEEDS, Tool.SURVEY] as Array[Tool]
+	var back: bool = tools.picked() == Tool.HANDS
+	# Seeds that run out stay on the bar, counting 0, and the selection stays.
+	GameState.elevator_state = {"seeds": 0}
+	var empty: int = FarmTools.seed_count(ElevatorLasts.CROP)
+	GameState.elevator_state = held
+	return "" if had and gone and back and empty == 0 and seed == GameState.current_seed() else "A tool that came back took the selection back."
 
 
 func test_bar_fits_the_clear_view_and_lifts_the_pick() -> String:
@@ -322,3 +342,240 @@ func test_seed_count_is_for_the_selected_crop() -> String:
 	var other: int = FarmTools.seed_count("dust_turnip")
 	GameState.elevator_state = held
 	return "" if paid == 7 and other == 0 else "The bag counted another crop's seeds."
+
+
+func _wheel(direction: MouseButton, at: Vector2) -> InputEventMouseButton:
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = direction
+	wheel.pressed = true
+	wheel.position = at
+	return wheel
+
+
+func test_switching_is_refused_behind_a_screen_while_typing_and_with_a_held_stick() -> String:
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	var bar := FarmToolbar.new()
+	root.add_child(bar)
+	bar.sync(true)
+	var world := Rect2(0, 0, 960, 720)
+	bar.present(world, "", {})
+	var at := Vector2(10, 10)
+	var problems: PackedStringArray = []
+	if not bar.switch(_wheel(MOUSE_BUTTON_WHEEL_DOWN, at), world, false) or bar.tools.picked() != Tool.PROBE:
+		problems.append("the wheel should switch when free")
+	bar.tools.pick(Tool.HANDS)
+	var screen := Control.new()
+	root.add_child(screen)
+	screen.add_to_group(QuestsUI.MODAL_GROUP)
+	if bar.switch(_key(KEY_3), world, false) or bar.switch(_wheel(MOUSE_BUTTON_WHEEL_DOWN, at), world, false):
+		problems.append("a screen is open")
+	screen.free()
+	RoverController.input_blocked = true
+	if bar.switch(_key(KEY_3), world, false):
+		problems.append("input is blocked")
+	RoverController.input_blocked = false
+	var closing: bool = PlaytestNotes._closing
+	PlaytestNotes._closing = true
+	if bar.switch(_key(KEY_3), world, false) or bar.switch(_wheel(MOUSE_BUTTON_WHEEL_DOWN, at), world, false):
+		problems.append("the playtest note is being typed")
+	PlaytestNotes._closing = closing
+	var busy := Node.new()
+	root.add_child(busy)
+	busy.add_to_group(FarmToolbar.BUSY_GROUP)
+	if bar.switch(_wheel(MOUSE_BUTTON_WHEEL_DOWN, at), world, false) or bar.free_to_use():
+		problems.append("a stone throw is on")
+	busy.free()
+	var echo: InputEventKey = _key(KEY_3)
+	echo.echo = true
+	if bar.switch(echo, world, false) or bar.tools.picked() != Tool.HANDS:
+		problems.append("a held key repeated")
+	var changed: Dictionary = KeyBindings._changes[KeyBindings.Kind.KEY]
+	changed[ActionsMenuUI.BUY_ACTIONS[2]] = true
+	if bar.switch(_key(KEY_3), world, false) or not bar.switch(_key(KEY_2), world, false):
+		problems.append("a rebound buy key still picked a slot")
+	changed.erase(ActionsMenuUI.BUY_ACTIONS[2])
+	var stick := InputEventJoypadMotion.new()
+	stick.axis = JOY_AXIS_RIGHT_X
+	stick.axis_value = 0.9
+	stick.device = 1
+	var active: bool = Pads.active
+	var claimed: int = Pads.claimed
+	Pads.active = true
+	Pads.claimed = 1
+	bar.tools.pick(Tool.HANDS)
+	bar._held[1] = true
+	if bar.switch(stick, world, false) or bar.tools.picked() != Tool.HANDS:
+		problems.append("a stick already held stepped the bar")
+	Pads.active = active
+	Pads.claimed = claimed
+	bar.free()
+	return "; ".join(problems)
+
+
+func _bar_on_the_farm_presses_e(farm: Node, key: Key, tool: Tool, calls: Array[StringName]) -> String:
+	var bar: FarmToolbar = farm._toolbar
+	farm._sync_tools()
+	bar.tools.pick(tool)
+	farm._hud._log_lines.clear()
+	farm._hud._last_log_msec = 0
+	farm._unhandled_input(_key(key))
+	return "\n".join(farm._hud._log_lines)
+
+
+func _farm_rig(farm: Node, calls: Array[StringName]) -> Array:
+	GameState.found_blocks = {LowExpansionBlocks.cells(Shuttle.PHOBOS)[0]: true, LowExpansionBlocks.cells(Shuttle.PHOBOS)[1]: true}
+	var rover: RoverController = farm._rover
+	rover.global_position = rover.soil_grid.to_global(rover.soil_grid.map_to_local(Vector3i.ZERO))
+	FarmCommands.guest = true
+	var remote: Callable = FarmCommands.remote
+	FarmCommands.remote = func(action: StringName, _args: Array) -> Variant:
+		calls.append(action)
+		return "" if action in [&"read_probe", &"plant_crop"] else {}
+	return [remote]
+
+
+func test_e_is_not_swallowed_by_a_tool_at_the_tubes_with_the_mouth_closed() -> String:
+	var fixture := preload("res://tests/test_earn_tractor.gd").new()
+	return fixture._on_the_farm(GameState.TRACTOR_JOB_DONE, func(farm: Node) -> String:
+		var calls: Array[StringName] = []
+		var remote: Callable = _farm_rig(farm, calls)[0]
+		var days: float = GameClock.elapsed_days
+		GameClock.elapsed_days = TunnelRecall.at_hour(1, 3.0)
+		var spot: Vector3 = GameState.TUNNEL_PAD
+		CoopWalkers.out[GameState.local_player_id] = [spot.x, spot.y, spot.z, 0.0, 0.0]
+		(farm.get(&"_walkers") as FarmWalkers)._physics_process(0.016)
+		var said: String = _bar_on_the_farm_presses_e(farm, KEY_E, Tool.PROBE, calls)
+		farm._show_tools(farm.verb_target())
+		var line: String = farm._toolbar._line
+		GameClock.elapsed_days = days
+		CoopWalkers.out.clear()
+		FarmCommands.guest = false
+		FarmCommands.remote = remote
+		if not calls.has(&"walk_tubes") or calls.has(&"read_probe") or farm._toolbar.tools.picked() != Tool.PROBE:
+			return "The probe took E at the closed tubes: %s %s" % [said, calls]
+		return "" if line.ends_with("Go to the rover") else "The bar promised %s where E rejoins the rover." % line)
+
+
+func test_e_is_not_swallowed_by_a_tool_with_the_rover_away() -> String:
+	var fixture := preload("res://tests/test_earn_tractor.gd").new()
+	return fixture._on_the_farm(GameState.TRACTOR_JOB_DONE, func(farm: Node) -> String:
+		CoopWalkers.out.clear()
+		var calls: Array[StringName] = []
+		var remote: Callable = _farm_rig(farm, calls)[0]
+		var days: float = GameClock.elapsed_days
+		GameClock.elapsed_days = TunnelRecall.at_hour(1, 3.0)
+		GameState.rover_in_tunnels = true
+		var said: String = _bar_on_the_farm_presses_e(farm, KEY_E, Tool.PROBE, calls)
+		farm._show_tools(farm.verb_target())
+		var line: String = farm._toolbar._line
+		GameState.rover_in_tunnels = false
+		GameClock.elapsed_days = days
+		FarmCommands.guest = false
+		FarmCommands.remote = remote
+		if not said.contains("TUNNEL MOUTH") or calls.has(&"read_probe"):
+			return "A tool took E while the rover was away: %s %s" % [said, calls]
+		return "" if line.ends_with("Go to the rover") else "The bar said %s where E joins the rover." % line)
+
+
+func test_e_on_a_refusing_pad_says_so_with_a_driving_tool_picked() -> String:
+	var fixture := preload("res://tests/test_earn_tractor.gd").new()
+	return fixture._on_the_farm(GameState.TRACTOR_JOB_DONE, func(farm: Node) -> String:
+		CoopWalkers.out.clear()
+		var calls: Array[StringName] = []
+		var remote: Callable = _farm_rig(farm, calls)[0]
+		var rover: RoverController = farm._rover
+		var gate: bool = GameState.mine_gate_open
+		GameState.mine_gate_open = false
+		farm._mine_pad.rover_inside = true
+		var mine: String = _bar_on_the_farm_presses_e(farm, KEY_E, Tool.SURVEY, calls)
+		farm._show_tools(farm.verb_target())
+		var line: String = farm._toolbar._line
+		farm._mine_pad.rover_inside = false
+		farm._maybe_pad.rover_inside = true
+		rover._speed_mps = 1.0
+		var maybe: String = _bar_on_the_farm_presses_e(farm, KEY_E, Tool.SEEDS, calls)
+		farm._maybe_pad.rover_inside = false
+		rover._speed_mps = 0.0
+		GameState.mine_gate_open = gate
+		FarmCommands.guest = false
+		FarmCommands.remote = remote
+		if not mine.contains("MINE GATE") or not maybe.contains("Stop the rover on the pad first") or not calls.is_empty():
+			return "A tool swallowed a pad's answer: '%s' '%s' %s" % [mine, maybe, calls]
+		return "" if line == "" else "The bar promised '%s' on a refusing pad." % line)
+
+
+func test_digits_in_the_bay_shop_but_a_passenger_picks_tools() -> String:
+	var fixture := preload("res://tests/test_earn_tractor.gd").new()
+	return fixture._on_the_farm(GameState.TRACTOR_JOB_DONE, func(farm: Node) -> String:
+		CoopWalkers.out.clear()
+		var calls: Array[StringName] = []
+		var remote: Callable = _farm_rig(farm, calls)[0]
+		var bar: FarmToolbar = farm._toolbar
+		farm._bram_bay.rover_inside = true
+		farm._sync_tools()
+		bar.tools.pick(Tool.HANDS)
+		farm._unhandled_input(_key(KEY_3))
+		var driving_picks: bool = bar.tools.picked() != Tool.HANDS
+		CoopWalkers.riding[GameState.local_player_id] = "someone_else"
+		farm._sync_tools()
+		bar.tools.pick(Tool.HANDS)
+		farm._unhandled_input(_key(KEY_2))
+		var passenger: Tool = bar.tools.picked()
+		CoopWalkers.riding.clear()
+		farm._bram_bay.rover_inside = false
+		FarmCommands.guest = false
+		FarmCommands.remote = remote
+		if driving_picks:
+			return "1-6 must shop for Bram while this player's own rover is in his bay."
+		return "" if passenger == Tool.PROBE else "A passenger's 2 did not pick the probe in the bay.")
+
+
+func test_the_bar_is_synced_before_the_first_input_of_a_loaded_farm() -> String:
+	var fixture := preload("res://tests/test_earn_tractor.gd").new()
+	return fixture._on_the_farm(GameState.TRACTOR_JOB_DONE, func(farm: Node) -> String:
+		var bar: FarmToolbar = farm._toolbar
+		GameState.farm_loaded.emit()
+		var cleared: bool = bar.tools == null
+		var wheel: InputEventMouseButton = _wheel(MOUSE_BUTTON_WHEEL_DOWN, Vector2.ZERO)
+		wheel.position = farm._world_view.clear_rect().get_center()
+		farm._input(wheel)
+		return "" if cleared and bar.tools != null and bar.tools.picked() == Tool.PROBE else "The first wheel turn after a load saw no tools.")
+
+
+func test_the_bar_fits_beside_the_real_phone_compass_and_hint() -> String:
+	var fixture := preload("res://tests/test_look_closer.gd").new()
+	return await fixture._on_farm(func(farm: Node) -> String:
+		var root: Window = fixture._tree().root
+		var scale: float = root.content_scale_factor
+		var window: Vector2i = root.size
+		var problems: PackedStringArray = []
+		root.size = Vector2i(1280, 720)
+		root.content_scale_factor = 1.25
+		await fixture._frames(3)
+		var bar: FarmToolbar = farm._toolbar
+		GameState.found_blocks = {LowExpansionBlocks.cells(Shuttle.PHOBOS)[0]: true, LowExpansionBlocks.cells(Shuttle.PHOBOS)[1]: true}
+		farm._sync_tools()
+		for on_foot: bool in [false, true]:
+			for put_away: bool in [false, true]:
+				if on_foot:
+					fixture._stand(fixture._flat(farm._rover.global_position + Vector3.RIGHT * 3))
+				else:
+					CoopWalkers.out.clear()
+				farm._hud.put_away = put_away
+				bar._area = Rect2()
+				await fixture._frames(3)
+				var clear: Rect2 = farm._world_view.clear_rect()
+				var box: Rect2 = bar.get_global_rect()
+				if not clear.grow(1.0).encloses(box):
+					problems.append("bar %s leaves the clear view %s" % [box, clear])
+				for item: Node in bar.get_parent().get_children():
+					if item is NorthMark or item == farm._hover_hint or item == farm._hud and not put_away:
+						var control := item as Control
+						if control.visible and control.get_global_rect().intersects(box):
+							problems.append("bar covers %s" % control.name)
+				var banner: Vector2 = bar.banner_fit("[E] Probe tagged out")
+				if banner.x > bar.size.x or ScopeTheme.body_font().get_string_size("New tool: Check, Stack", HORIZONTAL_ALIGNMENT_LEFT, -1, int(bar.banner_fit("New tool: Check, Stack").y)).x + 28.0 > bar.size.x:
+					problems.append("a banner is wider than the %s px bar" % bar.size.x)
+		root.content_scale_factor = scale
+		root.size = window
+		return "; ".join(problems))
