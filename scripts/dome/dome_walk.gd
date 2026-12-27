@@ -33,6 +33,7 @@ const LENS_LOW: float = 0.98
 var model := WalkerModel.new(GameState.local_player_id)
 var friends: Dictionary[String, WalkerModel] = {}
 var waves: PingMarkers
+var _listener := Node3D.new()
 var camera: Camera3D
 var closeup: TankCloseup
 var facing := Vector2.DOWN
@@ -51,6 +52,9 @@ func _ready() -> void:
 	camera = get_parent().get_node("Camera3D")
 	closeup = get_parent().get_node("TankCloseup")
 	add_child(model)
+	_listener.top_level = true
+	_listener.position = Vector3(GameState.DOME_LISTENER.x, 0, GameState.DOME_LISTENER.y)
+	add_child(_listener)
 	waves = PingMarkers.make(ZonePresence.DOME, 0, camera, _waving)
 	add_child(waves)
 	# The dome already handles the wave key and has no ground pings.
@@ -112,6 +116,8 @@ func dress(actor: WalkerModel, who: String) -> void:
 	actor.set_coat_color(GameState.lab_coat_color(who))
 	if who != GameState.local_player_id:
 		actor.set_name_tag(Cosmetics.name_tag_text(GameState, who), true)
+		# Finish lifting the tag before the room checks it against the sign.
+		actor._name_tag.process_priority = process_priority
 
 
 func _retag() -> void:
@@ -120,9 +126,11 @@ func _retag() -> void:
 
 
 func _waving(who: String) -> Node3D:
+	if GameState.place_of(who) != ZonePresence.DOME:
+		return null
 	if who == GameState.local_player_id:
 		return model
-	return friends.get(who)
+	return friends[who] if friends.has(who) else _listener
 
 
 func _drop_friend(who: String) -> void:

@@ -592,14 +592,15 @@ func _visit_pets(delta: float) -> void:
 		walker.rotation.y = 0.0
 		walker.speed_mps = 0.0
 		if not moment.courting():
-			walker.position = Vector3(-1.5 + 1.8 * pats.size(), 0, 0.4)
+			walker.position = Vector3(-1.95 + pats.size(), 0, 1.55)
 			pats[who] = walker
 			continue
-		showing = true
-		walker.position = _sentinel_tank.position + Vector3(1.3, -0.6, 0)
+		walker.position = _sentinel_tank.position + Vector3(0.3, -0.6, 0.96)
 		if moment != PetMoment.lead(CoopWalkers.pet_poses, moment.species):
-			walker.position.z += 0.9
+			walker.position.x += 1.1
 			continue
+		# The greeting can arrive before the lead visitor's first step.
+		showing = true
 		var spider: Node3D = _sentinel_tank.tarantula
 		_sentinel_tank._pose()
 		moment.point = spider.global_position

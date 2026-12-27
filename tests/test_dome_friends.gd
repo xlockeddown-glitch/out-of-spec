@@ -170,6 +170,7 @@ func _visit(check: Callable) -> String:
 		var why: String = await check.call(room)
 		CoopWalkers.in_dome.clear()
 		CoopWalkers.pet_poses.erase(GUEST)
+		CoopWalkers.pet_poses.erase(THIRD)
 		CoopPing.drop(GUEST)
 		CoopSession.players.assign(people)
 		return why)
@@ -231,6 +232,46 @@ func test_leaving_frees_both_the_figure_and_tag() -> String:
 		return "")
 
 
+func test_hatch_and_a_reload_with_input_held() -> String:
+	return await _visit(func(room: Room) -> String:
+		var wing: HouseWing = room.dome.get_node("HouseWing")
+		_put(0.0, 1.0)
+		await room._frames()
+		if not CoopWalkers.in_dome.has(HOST):
+			return "No host in the dome."
+		wing.view_floor(0)
+		await room._frames()
+		var away: bool = not CoopWalkers.in_dome.has(HOST) and not room.walk.friends[GUEST].is_visible_in_tree()
+		wing.restore_camera()
+		await room._frames()
+		if not away or not CoopWalkers.in_dome.has(HOST) or not room.walk.friends[GUEST].is_visible_in_tree():
+			return "The picture did not follow the hatch."
+		room._stand(2.35, -1.4, Vector2.DOWN)
+		RoverController.input_blocked = true
+		GameState.farm_loaded.emit()
+		await room._frames()
+		if not room.walk.friends.is_empty() or not room.walk.position.is_equal_approx(DomeWalk.ARRIVAL):
+			return "An old position survived a blocked reload."
+		return "" if RoverController.input_blocked else "The reload took input from the panel.")
+
+
+func test_a_greeting_can_arrive_before_the_lead_visitor() -> String:
+	return await _visit(func(room: Room) -> String:
+		CoopSession.players.append(THIRD)
+		_here(GameState, THIRD)
+		_put(0.0, 1.0)
+		CoopWalkers.pet_pose(GUEST, "cobalt_sentinel", "home")
+		CoopWalkers.pet_pose(THIRD, "cobalt_sentinel", "wait")
+		await room._frames()
+		if room.dome._showing_pet or room.walk.friends.has(THIRD):
+			return "Started the tank scene before the visitor arrived."
+		var at: Vector3 = room.walk.friends[GUEST].position
+		CoopWalkers.pet_pose(GUEST, "cobalt_sentinel", "")
+		CoopWalkers.pet_pose(THIRD, "cobalt_sentinel", "")
+		await room._frames()
+		return "" if room.walk.clear_at(Vector2(at.x, at.z)) else "The second visitor sat in a tank.")
+
+
 func test_one_figure_for_a_pet_and_a_short_step_back() -> String:
 	return await _visit(func(room: Room) -> String:
 		var walk: DomeWalk = room.walk
@@ -246,6 +287,8 @@ func test_one_figure_for_a_pet_and_a_short_step_back() -> String:
 				count += 1
 		if count != 1 or not room.dome._showing_pet or at.distance_to(walk.position) < 1.0:
 			return "At the tank: %d figures at %s." % [count, at]
+		if not walk.clear_at(Vector2(at.x, at.z)):
+			return "The visitor sat inside furniture at %s." % at
 		CoopWalkers.pet_pose(GUEST, "cobalt_sentinel", "")
 		walk._show_friends(0.15)
 		if actor.position == at or actor.position.distance_to(at) > Walker.RADIUS_M + 0.001:
@@ -265,6 +308,12 @@ func test_a_station_wins_room_and_a_wave_follows_its_owner() -> String:
 	return await _visit(func(room: Room) -> String:
 		var walk: DomeWalk = room.walk
 		room._stand(0.0, -2.75, Vector2.UP)
+		var now: int = Time.get_ticks_msec()
+		CoopPing._keep(GUEST, [CoopPing.WAVE, ZonePresence.DOME, 0, 0.0, 0.0], now)
+		walk.waves.show_marks(now, true)
+		var hand: Node3D = walk.waves._shown[GUEST]
+		if not hand.global_position.is_equal_approx(Vector3(GameState.DOME_LISTENER.x, PingMarkers.HEAD_M, GameState.DOME_LISTENER.y)):
+			return "A wave before the first step missed the listener."
 		_put(1.0, 0.0)
 		await room._frames()
 		var actor: WalkerModel = walk.friends[GUEST]
@@ -279,10 +328,7 @@ func test_a_station_wins_room_and_a_wave_follows_its_owner() -> String:
 		walk.clear_station_name(room.dome._verb_prompt)
 		if not tag.visible:
 			return "Lost the name after walking away."
-		var now: int = Time.get_ticks_msec()
-		CoopPing._keep(GUEST, [CoopPing.WAVE, ZonePresence.DOME, 0, 0.0, 0.0], now)
 		walk.waves.show_marks(now, true)
-		var hand: Node3D = walk.waves._shown[GUEST]
 		if not hand.global_position.is_equal_approx(actor.global_position + Vector3.UP * PingMarkers.HEAD_M):
 			return "A wave missed its owner."
 		return "")
