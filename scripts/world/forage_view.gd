@@ -52,6 +52,11 @@ static func _ground(at: Vector2) -> Vector3:
 	return Vector3(at.x, Terrain.height(at, GameState.dug), at.y)
 
 
+## The slope's upward direction for a pickup ring.
+static func lean(at: Vector2) -> Vector3:
+	return PickupGlint.tilt(at, func(spot: Vector2) -> float: return Terrain.height(spot, GameState.dug))
+
+
 func _clock(_days: float = 0.0) -> void:
 	if _dew != Forage.dew_morning():
 		refresh()
@@ -99,7 +104,7 @@ func mark_finds(signs: PickupGlint, foot: Vector2, chosen: Dictionary) -> void:
 	for find: Dictionary in left:
 		var kind: String = find.kind
 		if TradeRules.room_problem(GameState, Forage.good(kind), Forage.KINDS[kind].count) == "":
-			signs.mark(_ground(find.at), foot, chosen.get("forage") == find, kind == "print")
+			signs.mark(_ground(find.at), foot, chosen.get("forage") == find, kind == "print", lean(find.at))
 
 
 func target() -> Dictionary:

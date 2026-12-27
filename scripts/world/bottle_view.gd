@@ -18,6 +18,8 @@ var day: int = -1
 var _wait: float = 0
 var _arrived: int = 0
 var _reads := PackedInt32Array()
+## Set by the chart that owns the key: true when a press would open it.
+var usable: Callable
 
 
 func _ready() -> void:
@@ -122,14 +124,20 @@ func refresh() -> void:
 
 
 func mark_bottles(signs: PickupGlint, foot: Vector2) -> void:
-	if not Rules.bank(foot) or _reads.size() >= 10000 or day > PuckerCase.MAX_DAY:
+	if not Rules.bank(foot) or _reads.size() >= 10000 or day > PuckerCase.MAX_DAY or day != GameClock.get_day_index() or not flag.visible:
+		return
+	if usable.is_valid() and not usable.call():
 		return
 	var scoop := target()
 	for i: int in bottles.size():
 		if bottles[i].visible:
-			var at := bottles[i].position
-			at.y = WestRiver.level_m(Vector2(at.x, at.z))
-			signs.mark(at, foot, scoop == i)
+			var spot := Vector2(bottles[i].position.x, bottles[i].position.z)
+			signs.mark(Vector3(spot.x, _surface(spot), spot.y), foot, scoop == i, false, PickupGlint.tilt(spot, _surface))
+
+
+## What the eye sees: the water, or the bank where it rises above it.
+static func _surface(at: Vector2) -> float:
+	return maxf(WestRiver.level_m(at), Terrain.height(at, GameState.dug))
 
 
 func target() -> int:

@@ -193,6 +193,7 @@ var _kites: KiteView
 var _forage: ForageView
 var _glints: PickupGlint
 var _pickup_target: Dictionary = {}
+var _chosen_pickups: Array = []
 var _nails: SurveyNailsView
 var _meetings: MeetingsView
 ## Slice 336: route discs, the site beacon, the part, and the fit beacon.
@@ -2235,11 +2236,13 @@ func _show_pickups(signs: PickupGlint) -> void:
 	if not GnatView.G.outside(GameState, who):
 		return
 	var foot := ClaimCase.foot_of(GameState, who)
+	# A pickup just changed the finds, so the old choice may be stale.
+	_pickup_target = verb_target()
 	_forage.mark_finds(signs, foot, _pickup_target)
 	# A buried nail is a secret until the finder has all five lamps.
 	var nail: int = _nails.target().get("nails", -1)
 	if nail >= 0 and GameState.survey_total < SurveyNails.LIMIT and not _nails.pending.get(nail, [0, false])[1]:
-		signs.mark(ForageView._ground(_nails.sites[nail]), foot, _pickup_target.get("nails") == nail)
+		signs.mark(ForageView._ground(_nails.sites[nail]), foot, _pickup_target.get("nails") == nail, false, ForageView.lean(_nails.sites[nail]))
 	if _bottles != null:
 		_bottles.mark_bottles(signs, foot)
 	if _skipping != null:
@@ -2247,11 +2250,22 @@ func _show_pickups(signs: PickupGlint) -> void:
 	_gnats.mark_flies(signs, foot, _pickup_target)
 
 
+## Which find each ring batch shows as the one E would take.
+func _chosen_pickup(verb: Dictionary) -> Array:
+	var bottle: int = _bottles.target() if _bottles != null else -1
+	var stone: int = _skipping.beach.target().get("slot", -1) if _skipping != null else -1
+	return [verb.get("forage"), verb.get("nails"), verb.get("gnat"), bottle, stone]
+
+
 ## Folding the labels leaves every action on its own key.
 func _update_verb_prompt(now: int = Time.get_ticks_msec()) -> void:
 	# Slice 443: until the first drive the errand is the one thing to do, so nothing asks this
 	# player to look closer or to see to the fuel.
 	var verb: Dictionary = verb_target()
+	var chosen: Array = _chosen_pickup(verb)
+	if chosen != _chosen_pickups and _glints != null:
+		_chosen_pickups = chosen
+		_glints.refresh()  # Walked into or out of reach: do not wait for the next tick.
 	_pickup_target = verb
 	# Only the actual E target gets the extra half meter.
 	var person: String = verb.get("npc", "") if CoopWalkers.on_foot() else ""
@@ -3246,6 +3260,7 @@ func _show_dug() -> void:
 
 func _on_farm_loaded_rovers() -> void:
 	_pickup_target = {}
+	_chosen_pickups = []
 	_rover.set_rover_id(GameState.rover_for(GameState.local_player_id))
 	_sync_other_rovers()
 

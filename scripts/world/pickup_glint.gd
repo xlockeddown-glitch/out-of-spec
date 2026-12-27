@@ -107,11 +107,25 @@ static func strength(distance: float, selected: bool) -> float:
 	return 1.0 if selected else lerpf(0.72, 0.12, smoothstep(8.0, 24.0, distance))
 
 
-func mark(at: Vector3, foot: Vector2, selected: bool, ring_only: bool = false) -> void:
+## The ground's upward direction at a spot, from its height a ring's reach away on each side.
+static func tilt(at: Vector2, height: Callable) -> Vector3:
+	var reach: float = 0.9
+	return Vector3(
+		float(height.call(at - Vector2(reach, 0))) - float(height.call(at + Vector2(reach, 0))), reach * 2.0,
+		float(height.call(at - Vector2(0, reach))) - float(height.call(at + Vector2(0, reach)))).normalized()
+
+
+## A ring of this width lying on the ground whose upward direction is up.
+static func pose_at(at: Vector3, up: Vector3, diameter: float) -> Transform3D:
+	var lean := Basis(Quaternion(Vector3.UP, up.normalized())).scaled(Vector3.ONE * diameter)
+	return Transform3D(lean, at + up.normalized() * 0.065)
+
+
+## Pass the ground's upward direction on a slope so the ring lies on it. Flat floors keep up.
+func mark(at: Vector3, foot: Vector2, selected: bool, ring_only: bool = false, up: Vector3 = Vector3.UP) -> void:
 	var spot := Vector2(at.x, at.z)
 	var ink := Color(strength(spot.distance_to(foot), selected), float(selected), fposmod(at.x * 0.37 + at.z * 0.13, 1.0))
-	var diameter: float = 2.1 if selected else 1.8
-	var pose := Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * diameter), at + Vector3.UP * 0.055)
+	var pose := pose_at(at, up, 2.1 if selected else 1.8)
 	_stamp(rings, pose, ink)
 	if not ring_only and not _still:
 		_stamp(sparks, pose, ink)

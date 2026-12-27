@@ -31,6 +31,7 @@ var seeded: Array[StringName] = []
 
 func _ready() -> void:
 	name = "BottleChart"
+	post.usable = _available
 	layer = 90
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	prompt.theme = ScopeTheme.theme()

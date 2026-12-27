@@ -85,6 +85,7 @@ var puzzle_nodes: Array[Dictionary] = []
 var cache_nodes: Dictionary = {}
 var _glints: PickupGlint
 var _reachable_caches: Array[String] = []
+var _reachable_greens: Array[String] = []
 var _cache_state: Dictionary = {}
 var _caches_checked: bool = false
 var _cupboard: AiringCupboardRoom
@@ -255,8 +256,9 @@ func _ready() -> void:
 	if area.id in HandMining.NODES or Meetings.has_room(area.id):
 		cave_meeting = CaveMeeting.new()
 		add_child(cave_meeting)
-	if not cache_nodes.is_empty() or _cupboard != null:
-		_glints = PickupGlint.new(cache_nodes.size() + 1, _show_pickups)
+	var greens: int = _green_nodes().size()
+	if not cache_nodes.is_empty() or _cupboard != null or greens > 0:
+		_glints = PickupGlint.new(cache_nodes.size() + 1 + greens, _show_pickups)
 		_root.add_child(_glints)
 		if not GameState.farm_loaded.is_connected(refresh):
 			GameState.farm_loaded.connect(refresh)
@@ -602,15 +604,20 @@ func refresh() -> void:
 	_refresh_valves()
 	if _glints != null:
 		# The half-second refresh usually has exactly the same doors and loot.
-		var saved: Dictionary = GameState.walk_areas.get(area.id, {})
-		if not cache_nodes.is_empty() and (not _caches_checked or saved != _cache_state):
+		# A breaker thrown in another room opens doors here without touching this room's save.
+		var saved: Dictionary = {"saved": GameState.walk_areas.get(area.id, {}), "linked": state.linked}
+		if (not cache_nodes.is_empty() or not _green_nodes().is_empty()) and (not _caches_checked or saved != _cache_state):
 			_caches_checked = true
 			_cache_state = saved.duplicate(true)
 			_reachable_caches.clear()
+			_reachable_greens.clear()
 			var cells := state.reachable(area.spawn_cell)
 			for cache: Dictionary in area.caches:
 				if not state.is_looted(cache.id) and cells.has(cache.cell):
 					_reachable_caches.append(cache.id)
+			for node: Dictionary in _green_nodes():
+				if cells.has(node.cell):
+					_reachable_greens.append(node.id)
 		_glints.refresh()
 
 
@@ -621,10 +628,22 @@ func _show_pickups(signs: PickupGlint) -> void:
 	var chosen: String = _hint_target(0.0).get("pickup", "")
 	for id: String in _reachable_caches:
 		signs.mark(area.cell_to_world(area.cache_in(id).cell), foot, chosen == "cache:" + id)
+	for id: String in _reachable_greens:
+		var click: Clickable = deposit_clicks[id]
+		if click.enabled and HandMining.problem(GameState, area.node_in(id), GameState.local_player_id) == "":
+			signs.mark(area.cell_to_world(area.node_in(id).cell), foot, chosen == "deposit:" + id)
 	if _sock_click != null and _sock_click.enabled and AiringCupboard.is_open(GameState):
 		var slot := AiringCupboard.slot(GameState)
 		if slot >= 0:
 			signs.mark(area.cell_to_world(AiringCupboard.SLOTS[slot]), foot, chosen == "sock")
+
+
+func _green_nodes() -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	for node: Dictionary in area.nodes:
+		if node.kind == "green":
+			found.append(node)
+	return found
 
 
 ## The hazard clocks are this visit's; the lever and loot are the farm's.
@@ -764,7 +783,7 @@ func nearest_target() -> Dictionary:
 	var hint: String = (click as Clickable).hint if is_instance_valid(click) else ""
 	if hint == "":
 		hint = "[%s] use" % Controls.prompt(&"interact")
-	return {"call": interaction[0], "hint": hint, "pickup": best if best.begins_with("cache:") else ""}
+	return {"call": interaction[0], "hint": hint, "pickup": best if best.begins_with("cache:") or best.trim_prefix("deposit:") in _reachable_greens else ""}
 
 
 func echo_near() -> bool:
@@ -1640,7 +1659,7 @@ func _build_props() -> void:
 	for node: Dictionary in area.nodes:
 		var at := area.cell_to_world(node.cell)
 		if node.kind == "green":
-			var plant := _click(at, "Pick " + node.display_name.to_lower(), _on_deposit.bind(node), "deposit:" + node.id)
+			var plant := _click(at, "[%s] Pick %s" % [Controls.prompt(&"interact"), node.display_name.to_lower()], _on_deposit.bind(node), "deposit:" + node.id)
 			for part: String in ["Plant", "Sprout"]:
 				RoundKit.node(plant, part, part + node.id, ColonyRuin.plant.bind(node, part == "Sprout"), Vector3.DOWN * 0.82)
 			deposit_clicks[node.id] = plant

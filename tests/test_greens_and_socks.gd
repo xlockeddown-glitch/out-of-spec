@@ -90,7 +90,7 @@ func _sprouts(scene: WalkAreaScene) -> String:
 	for row: Dictionary in scene.area.nodes:
 		var click: Clickable = scene.deposit_clicks[row.id]
 		scene.walker.position = scene.area.cell_to_world(row.cell)
-		if not click.get_node("Plant").is_visible_in_tree() or scene.nearest_target().get("hint") != "Pick " + row.display_name.to_lower():
+		if not click.get_node("Plant").is_visible_in_tree() or scene.nearest_target().get("hint") != "[%s] Pick %s" % [Controls.prompt(&"interact"), row.display_name.to_lower()]:
 			return "Missing " + row.id
 		scene.state.node_taken_days[row.id] = floori(GameClock.elapsed_days)
 	GameState.save_walk_area(UPPER, scene.state)

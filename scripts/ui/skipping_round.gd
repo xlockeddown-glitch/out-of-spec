@@ -14,8 +14,13 @@ var _caption := Label.new()
 var _waiting: bool = false
 
 
+func _can_take() -> bool:
+	return slot < 0 and not _waiting and _available()
+
+
 func _ready() -> void:
 	hide()
+	beach.usable = _can_take
 	theme = ScopeTheme.theme()
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_caption.add_theme_font_size_override(&"font_size", 22)
