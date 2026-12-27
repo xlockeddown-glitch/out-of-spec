@@ -47,9 +47,15 @@ func _model(piece: Node3D, file: String, unit: float = 0.05, index: int = 0) -> 
 func test_pipe_seats_meet_on_the_rig() -> String:
 	_errors.clear()
 	var site := WellSite.build()
+	var derrick: Node3D = site.find_child("Derrick", true, false)
+	var crown: float = _bounds(derrick, site._root, "crown").position.y
+	var tie: float = _bounds(derrick, site._root, "tie").position.y
+	var last: float = _bounds(derrick, site._root, "collar").end.y
 	for n: int in range(1, 4):
 		site.refresh(WellTests._state("drilling", n, n))
-		var seat := Vector3.UP * WellSite.PLATE_SIZE.y
+		# The string goes down the well as it grows. Each seat is the pipe's below.
+		var seat := Vector3.UP * (site._pipes[0].position.y)
+		_check(seat.y < WellSite.PLATE_SIZE.y + 0.03, "Pipes hang over the plate")
 		for i: int in n:
 			var pipe: Node3D = site._pipes[i]
 			var model: Node3D = _model(pipe, "well_pipe")
@@ -58,8 +64,52 @@ func test_pipe_seats_meet_on_the_rig() -> String:
 			_check(pipe.visible and foot.distance_to(seat) < 0.03, "Pipe %d joint at %s, expected %s" % [i, foot, seat])
 			_check((pipe.basis * model.basis.y).normalized().is_equal_approx(Vector3.UP), "Pipe %d turned" % i)
 			seat = foot + Vector3.UP * box.size.y
-		_check(absf(seat.y - WellSite.PLATE_SIZE.y - n) < 0.03, "Pipe string height")
+		_check(absf(seat.y - site._pipes[0].position.y - n) < 0.03, "Pipe string height")
+		_check(seat.y > last + 0.2 and seat.y < tie and seat.y < crown, "Top of %d pipes at %.2f: each stands higher, under the crown" % [n, seat.y])
+		last = seat.y
 	site.free()
+	return ", ".join(_errors)
+
+
+func test_the_rod_works_in_sight_above_the_pipes() -> String:
+	_errors.clear()
+	var paused: bool = GameClock.paused
+	var reduced: bool = GameSettings.reduced_effects()
+	GameClock.paused = false
+	GameSettings.set_reduced_effects(false)
+	var site := WellSite.build()
+	var derrick: Node3D = site.find_child("Derrick", true, false)
+	var tie: float = _bounds(derrick, site._root, "tie").position.y
+	var crown: AABB = _bounds(derrick, site._root, "crown")
+	var bore: float = 1.45 * 0.05
+	for n: int in 3:
+		site.refresh(WellTests._state("drilling", n, n))
+		var up: float = _bounds(site._rod, site._root, "Grip").position.y
+		for run: bool in [true, false]:
+			var what: String = "%d pipes, %s: " % [n, "running" if run else "drilled"]
+			site.refresh(WellTests._state("drilling", n, n if run else n + 1), {}, {"run": run, "dial": 0.0})
+			var top: float = _bounds(derrick, site._root, "collar").end.y
+			for i: int in n:
+				top = maxf(top, _bounds(site._pipes[i], site._root).end.y)
+			var grip: AABB = _bounds(site._rod, site._root, "Grip")
+			var bar: AABB = _bounds(site._rod, site._root, "Bar")
+			_check(site._rod.is_visible() and grip.position.y > top + 0.03 and grip.end.y < tie, what + "grip out of sight")
+			_check(up - grip.position.y > 0.1, what + "no drop to see")
+			var kelly: AABB = _bounds(site._rod, site._root, "Kelly")
+			_check(kelly.end.y > crown.position.y and kelly.end.y < crown.end.y - 0.1, what + "rod leaves the crown")
+			_check(_bounds(site._rod, site._root, "Stem").size.x * 0.5 < bore, what + "stem wider than the bore")
+			# Nothing of the derrick's own string may hide it.
+			for part: String in ["rod", "bit"]:
+				var own: MeshInstance3D = derrick.find_child(part, true, false)
+				_check(not own.visible or bar.position.y > _bounds(own.get_parent(), site._root, part).end.y, what + "hidden by the derrick's " + part)
+			if run:
+				var was: Basis = site._rod.basis
+				site._process(0.1)
+				_check(not site._rod.basis.is_equal_approx(was), what + "doesn't turn")
+				_check(n > 0 or site._auger.visible and is_equal_approx(site._auger.rotation.y, site._rod.rotation.y), "The auger turns with it")
+	site.free()
+	GameClock.paused = paused
+	GameSettings.set_reduced_effects(reduced)
 	return ", ".join(_errors)
 
 
@@ -145,6 +195,24 @@ func test_motion_rests() -> String:
 		site._process(0.75)
 		well._process(0.75)
 		_check(is_zero_approx(site._phase) and is_zero_approx(well._rod.rotation.y), "Movement during rest")
+	# And begun mid-stroke: a pause holds it there, reduced effects bring it level.
+	GameClock.paused = false
+	GameSettings.set_reduced_effects(false)
+	site._process(BarrelSite.PERIOD_S / 4)
+	well._process(0.1)
+	var tilt: float = site._beam.rotation.z
+	var turn: float = well._rod.rotation.y
+	_check(absf(tilt) > 0.1 and turn > 0.1, "Not mid-stroke")
+	GameClock.paused = true
+	site._process(0.3)
+	well._process(0.3)
+	_check(site._beam.rotation.z == tilt and well._rod.rotation.y == turn, "Moved while paused mid-stroke")
+	GameClock.paused = false
+	GameSettings.set_reduced_effects(true)
+	site._process(0.3)
+	well._process(0.3)
+	_check(is_zero_approx(site._beam.rotation.z) and is_zero_approx(site._phase), "Beam froze tilted")
+	_check(well._rod.rotation.y == turn, "Rod turned with reduced effects")
 	GameSettings.set_reduced_effects(reduced)
 	GameClock.paused = paused
 	site.free()
@@ -165,6 +233,12 @@ func test_patch_and_town_share_the_rover() -> String:
 		_check(mesh.visible == (str(mesh.name) not in WonkyColony.NOT_OURS), "Town " + str(mesh.name))
 		_check(mesh.mesh == (here.find_child(str(mesh.name), true, false) as MeshInstance3D).mesh, "Rover mesh changed")
 	_check(absf(_bounds(there, town.props.rover, "tyres").position.y) < 0.002, "Floating tyres")
+	var wax := here.find_child("wax", true, false) as MeshInstance3D
+	var laid: Transform3D = roz.transform * here.transform * wax.transform
+	for v: Vector3 in wax.mesh.get_faces():
+		if v.y < 0.02:
+			var at: Vector3 = laid * v
+			_check(absf(at.y - ClaimPatch.ground(Vector2(at.x, at.z)).y) < 0.03, "Puddle's edge off the ground")
 	var mark := patch.get_node("SightingMark") as Node3D
 	var target: Node3D = _model(mark, "sighting_mark")
 	_check(mark.position == ClaimPatch.ground(ClaimCase.MARK_AT), "Mark moved")
@@ -266,4 +340,66 @@ func test_sliding_leaf_and_rover_rest() -> String:
 	GameClock.paused = paused
 	GameSettings.set_reduced_effects(reduced)
 	town.free()
+	return ", ".join(_errors)
+
+
+## Where every part of a door's model is, by name.
+func _parts(door: Node3D) -> Dictionary[String, Vector3]:
+	var out: Dictionary[String, Vector3] = {}
+	for mesh: MeshInstance3D in door.get_child(1).find_children("*", "MeshInstance3D", true, false):
+		out[str(mesh.name)] = _bounds(mesh.get_parent(), door, str(mesh.name)).get_center()
+	return out
+
+
+## Only the frame, its feet and its rail stay: read off the model, not off the list of what slides.
+func _all_slid(door: Node3D, shut: Dictionary[String, Vector3], by: float, who: String) -> void:
+	var now: Dictionary[String, Vector3] = _parts(door)
+	_check(now.size() == 10, who + " door's parts: %d" % now.size())
+	for part: String in now:
+		var want: float = 0.0 if part in ["frame", "feet", "rail"] else by
+		_check(now[part].distance_to(shut[part] + Vector3(want, 0, 0)) < 0.002, "%s door: %s moved %s" % [who, part, now[part] - shut[part]])
+
+
+func test_the_whole_leaf_slides_for_both_and_holds_mid_way() -> String:
+	_errors.clear()
+	var paused: bool = GameClock.paused
+	var reduced: bool = GameSettings.reduced_effects()
+	GameClock.paused = false
+	GameSettings.set_reduced_effects(false)
+	var town := WonkyColony.new()
+	var after: OnBehalfProps = town.after
+	var door: Node3D = town.props.door
+	var rover: Node3D = town.props.rover
+	var shut: Dictionary[String, Vector3] = _parts(door)
+	town._look_left_s = 99.0
+	after._look_left_s = 99.0
+	town._somebody_near = true
+	town._process(5.0)
+	_all_slid(door, shut, WonkyColony.LEAF_M, "Wonky")
+	town._somebody_near = false
+	town._process(5.0)
+	_all_slid(door, shut, 0.0, "Wonky")
+	after._near = true
+	after._process(5.0)
+	_all_slid(door, shut, -WonkyColony.LEAF_M, "Repaired")
+	after._near = false
+	after._process(0.4)
+	# Mid-way, with the flag up: a pause holds all of it, reduced effects put it to rest.
+	after.flag.visible = true
+	after._process(0.1)
+	var part_open: float = after._open_m
+	var was: Array[Transform3D] = [rover.transform, after.flag.transform]
+	_check(part_open > 0.1 and part_open < 1.0 and after.flag.rotation.y != 0.0, "Not mid-way")
+	GameClock.paused = true
+	after._process(0.3)
+	_all_slid(door, shut, -part_open, "Paused")
+	_check(rover.transform == was[0] and after.flag.transform == was[1], "Rover or flag moved while paused")
+	GameClock.paused = false
+	GameSettings.set_reduced_effects(true)
+	after._process(0.3)
+	_all_slid(door, shut, 0.0, "Still")
+	_check(after.flag.rotation.y == 0.0 and rover.position.is_equal_approx(ClaimPatch.ground(WonkyColony.ROVER_AT)), "Rover or flag not at rest")
+	town.free()
+	GameClock.paused = paused
+	GameSettings.set_reduced_effects(reduced)
 	return ", ".join(_errors)

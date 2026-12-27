@@ -168,7 +168,11 @@ func refresh(state: Dictionary, well_state: Dictionary) -> void:
 
 
 func _process(delta: float) -> void:
-	if GameClock.paused or GameSettings.reduced_effects():
+	if GameSettings.reduced_effects():  # Perhaps switched on mid-stroke: rest level.
+		_phase = 0.0
+		_beam.rotation.z = 0.0
+		return
+	if GameClock.paused:
 		return
 	_phase = fmod(_phase + delta * TAU / PERIOD_S, TAU)
 	_beam.rotation.z = sin(_phase) * deg_to_rad(ROCK_DEG)
