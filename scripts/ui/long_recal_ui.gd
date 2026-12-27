@@ -18,6 +18,10 @@ const PANEL_MARGIN: float = 24.0
 const SLIP_PX: float = 8.0
 const BURST_MS: int = 1000
 
+const SIGN_WIDTH: float = 346.0
+const SIGN_GAP: int = 36
+var _sign := PanelContainer.new()
+var _sign_keys: VBoxContainer
 var _panel: PanelContainer
 var _rows: VBoxContainer
 var _scroll: ScrollContainer
@@ -59,7 +63,26 @@ func _ready() -> void:
 	_panel = panel
 	panel.theme_type_variation = ScopeTheme.SHELL
 	panel.custom_minimum_size = Vector2(980, 0)
-	center.add_child(panel)
+	var pair: HBoxContainer = FieldPanel.side_by_side(center)
+	pair.add_theme_constant_override(&"separation", SIGN_GAP)
+	pair.add_child(panel)
+	_sign.custom_minimum_size.x = SIGN_WIDTH
+	_sign.theme_type_variation = ScopeTheme.SHELL
+	pair.add_child(_sign)
+	var side: VBoxContainer = FieldPanel.stack(_sign, 10)
+	var notice := ScrollContainer.new()
+	notice.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	notice.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	notice.follow_focus = true
+	side.add_child(notice)
+	var terms: VBoxContainer = FieldPanel.stack(FieldPanel.ring_room(notice), 12)
+	terms.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for key: String in ["sign", "stops", "cost", "back"]:
+		var words: String = ZoneSign.line(key)
+		var label: Label = _text(terms, words % ZoneSign.MORNINGS if key == "back" else words, ScopeTheme.CARD_INK)
+		label.focus_mode = Control.FOCUS_ALL
+	_sign_keys = FieldPanel.stack(side, 8)
+	get_viewport().size_changed.connect(_fit)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 10)
 	panel.add_child(column)
@@ -162,13 +185,17 @@ func open() -> void:
 	_zone_up = ZoneSign.is_up(GameState)
 	_zone_expected = -1
 	_let_press()
-	if is_inside_tree():
-		var tall: float = get_viewport_rect().size.y
-		_panel.custom_minimum_size.y = tall - PANEL_MARGIN
 	show()
 	_refresh()
 	_scroll.scroll_vertical = 0
 	_close_button.grab_focus()  # Nothing is taken on or paid for by a second press.
+
+
+func _fit() -> void:
+	var room: Vector2 = get_viewport_rect().size - Vector2.ONE * PANEL_MARGIN
+	if _sign.visible:
+		room.x -= SIGN_WIDTH + SIGN_GAP
+	_panel.custom_minimum_size = Vector2(minf(980.0, room.x), room.y)
 
 
 func close() -> void:
@@ -199,7 +226,7 @@ func _on_changed() -> void:
 
 ## A live button by its job (tests press them), or null.
 func button_for(job: String) -> Button:
-	for box: VBoxContainer in [_rows, _jobs]:
+	for box: VBoxContainer in [_rows, _jobs, _sign_keys]:
 		for child: Node in box.find_children("*", "Button", true, false):
 			if str(child.get_meta(&"job", "")) == job:
 				return child
@@ -210,15 +237,12 @@ func _refresh() -> void:
 	var focused: Control = get_viewport().gui_get_focus_owner() if is_inside_tree() else null
 	var scroll: int = _scroll.scroll_vertical
 	var was: String = str(focused.get_meta(&"job", "")) if focused != null and is_ancestor_of(focused) else ""
-	for box: VBoxContainer in [_rows, _jobs]:
+	for box: VBoxContainer in [_rows, _jobs, _sign_keys]:
 		for child: Node in box.get_children():
 			box.remove_child(child)
 			child.queue_free()
-	if _zone_up or ZoneSign.offered(GameState):
-		_text(_rows, ZoneSign.line("sign"))
-		_text(_rows, ZoneSign.line("stops"))
-		_text(_rows, ZoneSign.line("cost"))
-		_text(_rows, ZoneSign.line("back") % ZoneSign.MORNINGS)
+	_sign.visible = _zone_up or ZoneSign.offered(GameState)
+	_fit()
 	match GameState.recal_stage:
 		"offered":
 			_build_offer()
@@ -226,8 +250,11 @@ func _refresh() -> void:
 			_build_running(GameState.recal_stage)
 		_:
 			_build_stamps()
-	_button(_jobs, "zone", ZoneSign.line("take" if _zone_up else "hang"), _zone_up or ZoneSign.offered(GameState))
-	_button(_jobs, "zone_yes", ZoneSign.line("yes_take" if _zone_up else "yes_hang"), _zone_sure and (_zone_up or ZoneSign.offered(GameState)))
+	var allowed: bool = _zone_up or (_sign.visible and not RecoveryChain.is_running(GameState))
+	var first: String = ZoneSign.line("take" if _zone_up else "hang")
+	_button(_sign_keys, "zone", first if allowed else ZoneSign.line("recal"), allowed)
+	var yes: String = ZoneSign.line("yes_take" if _zone_up else "yes_hang")
+	_button(_sign_keys, "zone_yes", yes if _zone_sure else "Choose the sign first", _zone_sure and allowed)
 	if was != "" and visible:
 		var next: Control = button_for(was)
 		if focused is Label:
@@ -244,7 +271,7 @@ func _refresh() -> void:
 ## A line in the list takes the focus, so a pad can walk down it and it scrolls along.
 func _text(parent: Control, words: String, color: Color = TEXT, size: int = 17) -> Label:
 	var label: Label = ScopeTheme.label(PlayerText.glue(words), color, size)
-	if parent == _rows or _rows.is_ancestor_of(parent):
+	if _rows != null and (parent == _rows or _rows.is_ancestor_of(parent)):
 		label.set_meta(&"job", "line:" + words)
 		label.focus_mode = Control.FOCUS_ALL
 	parent.add_child(label)

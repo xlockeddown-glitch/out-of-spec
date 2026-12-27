@@ -264,3 +264,54 @@ func _compare(bench: CalBenchUI, hud: FieldPhoneHUD, panels: PanelTests) -> Stri
 		if "✓" in words or not "dawn" in words:
 			return "Missing restart at dawn for " + id
 	return ""
+
+
+func test_sign_buttons_fit_each_screen_and_text_size() -> String:
+	const Screens: GDScript = preload("res://tests/test_wide_screens.gd")
+	var screens: Screens = Screens.new()
+	var checks: TextSize = TextSize.new()
+	var tests: PanelTests = PanelTests.new()
+	return await tests._at_bench(func(bench: CalBenchUI) -> String:
+		GameState.set_world_seed(514)
+		var panel: LongRecalUI = bench._recal
+		var root: Window = bench.get_tree().root
+		var held: float = root.content_scale_factor
+		var sizes: Array[Vector2i] = [Screens.WIDE]
+		for shape: Array in Screens.SHAPES:
+			sizes.append(shape[1])
+		for size: Vector2i in sizes:
+			for factor: float in [1.0, 1.15, 1.25]:
+				root.content_scale_factor = factor
+				var why: String = await screens._shaped(size, func() -> String:
+					for up: bool in [false, true]:
+						GameState.burrow_end_state = BurrowCase.clean()
+						if up:
+							GameState.burrow_end_state["sign"] = PanelTests.Recal.today()
+						else:
+							GameState.burrow_end_state["rogue_mornings"] = ZoneSign.MORNINGS
+						GameState.burrow_end_changed.emit()
+						panel.open()
+						await tests._frames()
+						var spot: Rect2 = panel.button_for("zone").get_global_rect()
+						for armed: bool in [false, true]:
+							if armed:
+								panel.button_for("zone").pressed.emit()
+								await tests._frames()
+							var out: String = checks._outside(panel)
+							if out != "":
+								return out
+							if panel._panel.get_global_rect().grow(28).intersects(panel._sign.get_global_rect(), true):
+								return "The sign or its shadow meets the page."
+							var first: Button = panel.button_for("zone")
+							var yes: Button = panel.button_for("zone_yes")
+							if first.disabled or yes.disabled == armed or not first.is_visible_in_tree() or not yes.is_visible_in_tree():
+								return "Check both sign buttons with the sign %s." % ("up" if up else "down")
+							if first.get_global_rect() != spot or spot.intersects(yes.get_global_rect()):
+								return "The sign button moved or met Yes."
+						panel.close()
+					return "")
+				panel.close()
+				root.content_scale_factor = held
+				if why != "":
+					return "At %s with text %s, %s" % [size, factor, why]
+		return "")
