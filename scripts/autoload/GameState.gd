@@ -12555,7 +12555,11 @@ func fuel_gauge_target(player_id: String = "") -> Dictionary:
 ## rack_only (the menu's TAKE OR STOW row) never pours or buys.
 func fuel_can_plan(player_id: String = "", rack_only: bool = false) -> Dictionary:
 	var who: String = _player(player_id)
-	var beside: String = _fuel_beside(who)
+	return fuel_can_at(who, _fuel_beside(who), rack_only)
+
+
+## The open menu keeps the original rover even if another one comes closer.
+func fuel_can_at(who: String, beside: String, rack_only: bool = false) -> Dictionary:
 	if beside != "":
 		var there: Variant = _rover_pose_now(beside)
 		var at: Vector3 = there if there is Vector3 else Vector3.ZERO
@@ -12648,23 +12652,27 @@ func buy_electric_scooter(player_id: String = "") -> String:
 	return ""
 
 
-func buy_fuel_can(player_id: String = "") -> String:
-	if FarmCommands.guest:
-		return "The host handles fuel cans."
-	var who: String = _player(player_id)
+func buy_can_problem(who: String) -> String:
 	if not fuel_at_bram_bay(who):
 		return "Walk to Bram's bay, or park the rover in it, then buy a can."
 	if RoverFuel.holding(fuel_can_in_hand(who)):
 		return "Your hands are full. Pour the can in or stow it on a rover first."
+	return "" if credits >= RoverFuel.CAN_PRICE_CR else free_can_problem(who)
+
+
+func buy_fuel_can(player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "The host handles fuel cans."
+	var who: String = _player(player_id)
+	var problem: String = buy_can_problem(who)
+	if problem != "":
+		return problem
 	if credits >= RoverFuel.CAN_PRICE_CR:
 		add_credits(-RoverFuel.CAN_PRICE_CR)
 		fuel_in_hand[who] = RoverFuel.CAN_L
 		fuel_changed.emit()
 		post_phone("BRAM: " + _bram_fuel_line("fuel_can", "Ten liters, thirty credits. Pour it before you name the boulder."))
 		return ""
-	var problem: String = free_can_problem(who)
-	if problem != "":
-		return problem
 	_fuel_kind_day[who] = GameClock.get_day_index()
 	fuel_in_hand[who] = RoverFuel.KIND_CAN_L
 	fuel_changed.emit()
@@ -12688,10 +12696,7 @@ func free_can_problem(player_id: String) -> String:
 	return ""
 
 
-func pour_fuel(rover_id: String, player_id: String = "") -> String:
-	if FarmCommands.guest:
-		return "The host handles fuel cans."
-	var who: String = _player(player_id)
+func pour_problem(rover_id: String, who: String) -> String:
 	var target: String = _can_rover_id(rover_id)
 	if rover_id == "" or target == "":
 		return "There is no rover there."
@@ -12699,6 +12704,17 @@ func pour_fuel(rover_id: String, player_id: String = "") -> String:
 		return "Get out of the rover before you pour."
 	if not fuel_actor_near(who, rover_id):
 		return "Stand on foot beside the rover before pouring."
+	return ""
+
+
+func pour_fuel(rover_id: String, player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "The host handles fuel cans."
+	var who: String = _player(player_id)
+	var problem: String = pour_problem(rover_id, who)
+	if problem != "":
+		return problem
+	var target: String = _can_rover_id(rover_id)
 	var tank: float = rover_fuel_liters(rover_id)
 	var hand: float = fuel_can_in_hand(who)
 	var rack: float = fuel_can_on_rover(rover_id)
@@ -12804,8 +12820,6 @@ var _fuel_dips: Dictionary = {}
 
 ## Why `who` cannot work at `rover_id`'s tank on foot right now, or "".
 func _fuel_tank_problem(rover_id: String, who: String) -> String:
-	if FarmCommands.guest:
-		return "The host handles the fuel tank."
 	if rover_id == "" or _tank_id(rover_id) == "":
 		return "There is no rover there."
 	if _walkers().is_riding(who) or not _walkers().is_out(who):
@@ -12828,11 +12842,8 @@ func rover_stopped(rover_id: String) -> bool:
 	return true
 
 
-## Dips `rover_id`'s tank with the dipstick (slice 374). Costs FUEL_DIP_MINUTES.
-## Returns a refusal string or { liters, gauge, text, band }.
-## Counted in action_counts (FUEL_DIP_COUNT, no XP).
-func dip_fuel_tank(rover_id: String, player_id: String = "") -> Variant:
-	var who: String = _player(player_id)
+## The same checks for a preview and for the host, before any clock or sensor changes.
+func dip_problem(rover_id: String, who: String) -> String:
 	var problem: String = _fuel_tank_problem(rover_id, who)
 	if problem == "" and not owned_standards.has(DIPSTICK_ID):
 		problem = "The dipstick is not on the colony."
@@ -12842,6 +12853,17 @@ func dip_fuel_tank(rover_id: String, player_id: String = "") -> Variant:
 		problem = TagOut.refusal(self, DIPSTICK_ID)
 	if problem == "" and GameClock.waits_within(FUEL_DIP_MINUTES / 1440.0):
 		problem = NO_TIME_TONIGHT
+	return problem
+
+
+## Dips `rover_id`'s tank with the dipstick (slice 374). Costs FUEL_DIP_MINUTES.
+## Returns a refusal string or { liters, gauge, text, band }.
+## Counted in action_counts (FUEL_DIP_COUNT, no XP).
+func dip_fuel_tank(rover_id: String, player_id: String = "") -> Variant:
+	var who: String = _player(player_id)
+	if FarmCommands.guest:
+		return "The host handles the fuel tank."
+	var problem: String = dip_problem(rover_id, who)
 	if problem != "":
 		return problem
 	GameClock.advance(FUEL_DIP_MINUTES / 1440.0)
@@ -12864,16 +12886,29 @@ func dip_fuel_tank(rover_id: String, player_id: String = "") -> Variant:
 	return { "liters": dipped, "gauge": gauge, "text": line, "band": band }
 
 
+const DIP_FIRST: String = "Dip the tank first, so the gauge has something to match."
+
+
+func gauge_problem(rover_id: String, who: String) -> String:
+	var problem: String = _fuel_tank_problem(rover_id, who)
+	if problem != "":
+		return problem
+	# Only the host keeps the dip ledger. Guests preview their accepted dip.
+	if not FarmCommands.guest and _fuel_dips.get(_tank_id(rover_id), -1) != GameClock.get_day_index():
+		return DIP_FIRST
+	return ""
+
+
 ## Calibrates the shared fuel gauge against the dipstick beside `rover_id`, after
 ## a dip of that rover the same day with no driving or pouring since. Goes through
 ## calibrate(), so it leaves a normal record. Returns "" or the refusal.
 func calibrate_fuel_gauge(rover_id: String, player_id: String = "") -> String:
 	var who: String = _player(player_id)
-	var problem: String = _fuel_tank_problem(rover_id, who)
+	if FarmCommands.guest:
+		return "The host handles the fuel tank."
+	var problem: String = gauge_problem(rover_id, who)
 	if problem != "":
 		return problem
-	if _fuel_dips.get(_tank_id(rover_id), -1) != GameClock.get_day_index():
-		return "Dip the tank first, so the gauge has something to match."
 	var record: Dictionary = calibrate(FUEL_GAUGE_ID, who, true, 0.0, "", true)
 	if record.is_empty():
 		return "The fuel gauge could not be calibrated."
@@ -19975,6 +20010,15 @@ static func animal_true_weight_kg(seed_value: int, group_id: String, day: int, b
 	return base_kg * (1.0 + frac * spread_frac)
 
 
+func scale_problem() -> String:
+	if is_tagged(HANGING_SCALE_ID):
+		return TagOut.refusal(self, HANGING_SCALE_ID)
+	var scale: DriftingSensor = get_sensor(HANGING_SCALE_ID)
+	if scale == null or scale.get_band() == DriftingSensor.Band.OUT_OF_TOLERANCE or scale.is_overdue(GameClock.get_day_index()):
+		return "Scale out of tolerance. Calibrate it first."
+	return ""
+
+
 ## Weighs one trusting animal from `group_id` on the hanging field scale.
 ## Host-authoritative (one accepted weighing per farm per day [PLACEHOLDER]).
 ## Accepted only when the scale is within MPE (not red) and not overdue.
@@ -19996,17 +20040,15 @@ func weigh_animal(group_id: String, player_id: String = "") -> Dictionary:
 	var true_kg: float = animal_true_weight_kg(world_seed, group_id, today, base_kg, spread)
 	var scale: DriftingSensor = get_sensor(HANGING_SCALE_ID)
 	var reading_kg: float = maxf(0.0, true_kg + (scale.error if scale != null else 0.0))
-	var in_tolerance: bool = (scale != null
-		and scale.get_band() != DriftingSensor.Band.OUT_OF_TOLERANCE
-		and not scale.is_overdue(today))
-	if not in_tolerance:
+	var why: String = scale_problem()
+	if why != "":
 		return {
 			"ok": false,
 			"accepted": false,
 			"group_id": group_id,
 			"reading_kg": reading_kg,
 			"true_kg": true_kg,
-			"reason": "Scale out of tolerance. Calibrate it first.",
+			"reason": why,
 		}
 	animal_weighed_day = today
 	survey_weighings[group_id] = int(survey_weighings.get(group_id, 0)) + 1

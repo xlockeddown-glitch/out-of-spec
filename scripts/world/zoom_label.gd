@@ -145,8 +145,13 @@ static func _settle(camera: Camera3D) -> void:
 	var taken: Array[Rect2] = []
 	for node: Node in camera.get_tree().get_nodes_in_group(COVER):
 		var cover := node as Control
-		if cover != null and cover.is_visible_in_tree() and cover.get_viewport() == view:
+		if cover == null or not cover.is_visible_in_tree():
+			continue
+		if cover.get_viewport() == view:
 			taken.append(cover.get_global_rect())
+		elif view.get_parent() is PhoneWorldView and view.get_parent().get_viewport() == cover.get_viewport():
+			# The farm hint lives beside the world view, in the same screen units.
+			taken.append(Rect2(cover.global_position - (view.get_parent() as PhoneWorldView).global_position, cover.size))
 	for entry: Dictionary in near:
 		var box: Rect2 = entry["box"]
 		var room: bool = not taken.any(box.intersects)

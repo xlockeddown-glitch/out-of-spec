@@ -2,6 +2,12 @@
 
 Short log of calls that shape code and data. Newest first.
 
+## 2026-12-27 Nearby actions on a controller (slice 813)
+
+On the farm and in walkable tunnels, LB + RB opens HERE when the prompt has a menu action. A takes the first row. The other rows include everything folded into "+N more". Each row keeps the same tractor until the menu closes. A gray row says why it stopped working. The usual groups still have all their rows.
+
+At a low tank, move down to Dip the tank before pouring. Open the menu again and press A to calibrate. Pouring or driving changes the fuel, so a new dip is needed. The pump keeps A outside the menu.
+
 ## 2026-12-23: Pictures for the other three endings (slice 579)
 
 Naming the Standard-Bearer, signing the Dealer Agreement and hanging the compliance sign each get a chapter card and a picture: `bearer`, `breeder` and `wild`. They follow the same rules as the five of slice 576.

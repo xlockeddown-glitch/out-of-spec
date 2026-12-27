@@ -63,11 +63,16 @@ static func is_seen(kind: StringName, player_id: String) -> bool:
 static func tell(kind: StringName, player_id: String) -> String:
 	if not WORDS.has(kind) or player_id == "" or player_id != GameState.local_player_id:
 		return ""
-	if is_seen(kind, player_id):
-		return ""
-	_config().set_value(SECTION, key_of(kind, player_id), true)
+	return str(WORDS[kind]) if first_time(key_of(kind, player_id)) else ""
+
+
+## Local hints can also belong to the player across farms.
+static func first_time(key: String) -> bool:
+	if _config().has_section_key(SECTION, key):
+		return false
+	_config().set_value(SECTION, key, true)
 	_config().save(path)
-	return str(WORDS[kind])
+	return true
 
 
 static func _config() -> ConfigFile:

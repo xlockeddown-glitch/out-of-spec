@@ -551,13 +551,13 @@ func test_hidden_tractor_keys() -> String:
 		GameState.wheel_meters = GameState.wheel_service_due_m()
 		farm._world_camera.look_at_from_position(Vector3(-10, 14, 10), Vector3(-19, 0, 0))
 		errand._stand(farm, Vector3(-22, 0.05, 0))
-		farm._dipped_rover = rid
 		var extras: Array[VerbPrompt] = [farm._fuel_prompt, farm._calibrate_prompt, farm._setup_prompt, farm._dip_prompt]
 		for i: int in extras.size():
 			if i == 1:
 				GameState.rover_fuel[rid] = RoverFuel.CAN_L
+				farm._use_fuel_gauge(&"dip_fuel_tank")
 			if i == 2:
-				farm._dipped_rover = ""
+				farm._use_fuel_gauge(&"calibrate_fuel_gauge")
 			if i == 3:
 				GameState.wheel_meters = 0
 			farm._update_verb_prompt(100)

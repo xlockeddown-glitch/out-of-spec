@@ -60,6 +60,10 @@ func _process(_delta: float) -> void:
 
 ## "[E] Calibrate": the key or button now in use and the verb ("Use" when it has none).
 static func text_for(verb: String, action: StringName = &"interact") -> String:
+	if action == &"":
+		return verb  # A reason, with no key to press.
+	if (action in RoverFuel.OFFER_ACTIONS or action == &"survey") and Controls.shown_pad():
+		return "[%s] %s" % [ActionsMenuUI.CHORD_TEXT, verb]
 	var key: String = Controls.prompt(action)
 	# On a pad the menu path can already spell out the whole verb.
 	if verb != "" and key == Controls.MENU_WORDS % verb.to_upper():

@@ -183,7 +183,8 @@ func test_prompt_key_errand_tank_get_in_and_real_round() -> String:
 		var now: int = Time.get_ticks_msec()
 		for dipped: bool in [false, true]:
 			errand._stand(farm, Vector3(-22.0 if dipped else -18.0, 0.05, 0.0))
-			farm._dipped_rover = TRACTOR if dipped else ""
+			if dipped:
+				farm._use_fuel_gauge(&"dip_fuel_tank")
 			farm._update_verb_prompt(now)
 			var extra: VerbPrompt = farm._calibrate_prompt if dipped else farm._dip_prompt
 			if not farm._verb_prompt.visible or not extra.visible or farm._setup_prompt.visible or farm._fuel_prompt.visible or farm._calibrate_prompt.visible != dipped:

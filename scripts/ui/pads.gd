@@ -160,6 +160,10 @@ static func leaning(axis: JoyAxis, direction: int, rest: float) -> bool:
 	return false
 
 
+static func is_button_down(device: int, button: JoyButton) -> bool:
+	return device in connected() and Input.is_joy_button_pressed(device, button)
+
+
 static func is_key_down(key: Key) -> bool:
 	return _hears_keys() and Input.is_key_pressed(key)
 
