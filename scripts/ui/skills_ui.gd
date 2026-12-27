@@ -28,6 +28,15 @@ var _paths: MarginContainer
 var _panel: PanelContainer
 var _fit_queued: bool = false
 var _steps: Dictionary[String, Button] = {}
+var _tracks: Dictionary[String, PathTrack] = {}
+var _path_cards: Array[PanelContainer] = []
+var _arrival: Tween
+var _rising: Array[Control] = []
+var _lift: Dictionary[Control, float] = {}
+var _edges: Array[Panel] = []
+var _breath: float = 0.0
+var _gliding: Array[LevelBar] = []
+var _visit: int = 0
 var _picked: String = ""
 var _hint: Label
 var _action: Button
@@ -82,6 +91,10 @@ func _ready() -> void:
 	panel.add_child(column)
 	var header := PanelContainer.new()
 	header.theme_type_variation = ScopeTheme.HEADER
+	var plate := theme.get_stylebox(&"panel", ScopeTheme.HEADER).duplicate() as StyleBoxFlat
+	plate.bg_color = ScopeTheme.TERRA_DARK
+	plate.border_color = ScopeTheme.TERRA_DARK.darkened(0.25)
+	header.add_theme_stylebox_override(&"panel", plate)
 	var header_row := HBoxContainer.new()
 	header.add_child(header_row)
 	var title := Label.new()
@@ -130,8 +143,10 @@ func _ready() -> void:
 	_action.hide()
 	_action.pressed.connect(_choose)
 	FieldPanel.says_why(_action)
+	_action.add_theme_color_override(&"font_disabled_color", ScopeTheme.CARD_INK)
 	bottom.add_child(_action)
 	_page = ScopeTheme.button("PATHS")
+	_page.add_theme_stylebox_override(&"focus", _selection_ring())
 	_page.pressed.connect(_flip)
 	bottom.add_child(_page)
 	_close_button = ScopeTheme.button("CLOSE  (%s or %s)" % [Controls.key_label(&"open_skills"), Controls.key_label(&"ui_cancel")], 22)
@@ -149,6 +164,7 @@ func _ready() -> void:
 	_toast.hide()
 	_earned = SkillPaths.earned(GameState, GameState.local_player_id)
 	GameState.farm_loaded.connect(_loaded)
+	GameSettings.bus().reduced_effects_changed.connect(_stop_motion.unbind(1))
 	GameState.skill_leveled.connect(_level)
 	GameState.skill_picks_changed.connect(_on_picks_changed)
 	GameState.skill_xp_changed.connect(_on_xp_changed)
@@ -174,11 +190,15 @@ func _process(delta: float) -> void:
 		# Ready before the first press of K.
 		if _cards.size() <= _ids.size():
 			_make_next_card()
+		elif _toast_time <= 0:
+			set_process(false)
 		return
 	if _changed:
-		_refresh()
+		_refresh(true)
 	if _laid_out < _cards.size():
 		_lay_out(CARDS_A_FRAME)
+	if not GameSettings.reduced_effects():
+		_paint(delta)
 	ScopeTheme.refresh_badge(_glyph)
 	if _picker.visible or PlaytestNotes.is_typing():
 		return
@@ -223,6 +243,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func open() -> void:
+	set_process(true)
 	if not visible:
 		_blocked = RoverController.input_blocked
 		_before = get_viewport().gui_get_focus_owner()
@@ -243,6 +264,75 @@ func open() -> void:
 	show()
 	_scroll.scroll_vertical = 0
 	_focus_soon(_close_button)
+	_arrive()
+
+
+func _arrive() -> void:
+	if GameSettings.reduced_effects():
+		return
+	_rising.assign(_path_cards if _paths.visible else _cards.values())
+	_rise(0.0)
+	_arrival = create_tween()
+	_arrival.tween_method(_rise, 0.0, 0.32, 0.32)
+	_arrival.finished.connect(_rising.clear)
+
+
+# One clock for the whole page, including cards laid out a few frames later.
+func _rise(seconds: float) -> void:
+	for i: int in _rising.size():
+		var card: Control = _rising[i]
+		var left: float = 1.0 - smoothstep(0.0, 0.17, seconds - 0.15 * i / maxi(1, _rising.size() - 1))
+		card.modulate.a = 1.0 - 0.65 * left
+		_offset(card, 7 * left - _lift.get(card, 0.0))
+
+
+# Move only the paint. Scrolling and clicks use the original rectangle.
+func _offset(card: Control, drop: float) -> void:
+	RenderingServer.canvas_item_set_transform(card.get_canvas_item(), card.get_transform().translated(Vector2.DOWN * drop))
+
+
+func _paint(delta: float, settle: bool = false) -> void:
+	if _paths.visible:
+		_breath = fmod(_breath + delta, 3.2)
+		for edge: Panel in _edges:
+			edge.modulate.a = 0.5 - 0.5 * cos(TAU * _breath / 3.2)
+	var hover: Control = get_viewport().gui_get_hovered_control()
+	for source: Control in [get_viewport().gui_get_focus_owner(), hover]:
+		var target: Control = source
+		while target != null and target != self:
+			if (target is PanelContainer and target.get_parent() == _rows) or (target is Button and _paths.is_ancestor_of(target)):
+				if not _lift.has(target):
+					_lift[target] = 0.0
+				break
+			target = target.get_parent_control()
+	for card: Control in _lift.keys():
+		var hot: bool = card.has_focus() or hover == card or (hover != null and card.is_ancestor_of(hover))
+		_lift[card] = move_toward(_lift[card], 2.0 if hot else 0.0, 2.0 if settle else delta * 22)
+		if card not in _rising:
+			_offset(card, -_lift[card])
+		if _lift[card] == 0:
+			_lift.erase(card)
+
+
+func _stop_motion() -> void:
+	for bar: LevelBar in _gliding:
+		bar.glide.kill()
+		bar.paint(1.0)
+	_gliding.clear()
+	for card: Control in _lift:
+		_offset(card, 0.0)
+	_lift.clear()
+	for edge: Panel in _edges:
+		edge.modulate.a = 0.0
+	_breath = 0.0
+	for track: PathTrack in _tracks.values():
+		if track.is_processing():
+			track.stop()
+	if _arrival != null:
+		_arrival.kill()
+		_arrival = null
+		_rise(0.32)
+		_rising.clear()
 
 
 ## Focus to `target` now and a frame later, unless something else took it or the view was closed.
@@ -286,17 +376,28 @@ func _focus_under() -> Control.FocusMode:
 
 ## Brings the view up to date: the lab's card, the total, the spend button, and the card of each
 ## skill whose XP is not the one it shows.
-func _refresh() -> void:
+func _refresh(live: bool = false) -> void:
+	var phase: float = _breath
+	_stop_motion()
 	_changed = false
 	refreshes += 1
 	while _cards.size() <= _ids.size():
 		_make_next_card()
 	_total_label.text = total_level_text()
-	_points.text = "Points to spend: %d" % SkillPaths.left(GameState, GameState.local_player_id)
+	var left: int = SkillPaths.left(GameState, GameState.local_player_id)
+	var bright: bool = left > 0
+	_points.text = "Points to spend: %d" % left
+	_points.add_theme_color_override(&"font_color", ScopeTheme.CARD_INK if bright else TEXT)
+	var chip: Color = ScopeTheme.ENAMEL_TOP if bright else ScopeTheme.TERRA_DARK
+	_points.add_theme_stylebox_override(&"normal", ScopeTheme.chip_box(chip, chip))
+	FieldPanel.set_primary(_page, bright and not _paths.visible)
+	if bright and not _paths.visible:
+		_page.add_theme_color_override(&"font_hover_color", TEXT)
 	if _paths.visible:
 		_refresh_paths()
 	_fit()
-	_write_card(LAB)
+	var glide: bool = live and _rows.visible and _shown_player == GameState.local_player_id and not GameSettings.reduced_effects()
+	_write_card(LAB, glide)
 	# A new level can open something that a second skill's card names too, so then all are read.
 	var every: bool = _shown_player != GameState.local_player_id
 	for id: String in _shown_level:
@@ -304,8 +405,12 @@ func _refresh() -> void:
 	_shown_player = GameState.local_player_id
 	for id: String in _shown_xp:
 		if every or GameState.skill_xp(id) != _shown_xp[id]:
-			_write_card(id)
+			_write_card(id, glide)
 	_refresh_spend()
+	# A background update must not restart the pulse or lift the same key twice.
+	if visible and not GameSettings.reduced_effects():
+		_breath = phase
+		_paint(0.0, true)
 
 
 func _queue_fit() -> void:
@@ -360,16 +465,17 @@ func _refresh_spend() -> void:
 func _make_next_card() -> void:
 	var at: int = _cards.size() - 1
 	var id: String = LAB if at < 0 else _ids[at]
-	if at >= 0 and (at == 0 or GameState.skill_group(id) != GameState.skill_group(_ids[at - 1])):
-		var group: String = GameState.skill_group(id)
-		var heading: Label = ScopeTheme.label(group.to_upper(), ScopeTheme.ENAMEL_TOP, 18)
+	var group: String = "Lab" if id == LAB else GameState.skill_group(id)
+	var thread: Color = ScopeTheme.SKILL_GROUPS[group]
+	if at >= 0 and (at == 0 or group != GameState.skill_group(_ids[at - 1])):
+		var heading: Label = ScopeTheme.label(group.to_upper(), thread, 18)
 		heading.name = "Group_%s" % group.replace(" ", "_")
 		heading.hide()
 		_rows.add_child(heading)
 	var lines: Array[String] = ["", ""]
 	if id != LAB:
 		lines.assign(["", "", "    " + GameState.skill_description(id), "    " + GameState.skill_ways_text(id), ""])
-	var card: PanelContainer = _skill_card(lines, _focus_under(), ScopeTheme.TEAL if id == LAB else ScopeTheme.GLASS_LINE)
+	var card: PanelContainer = _skill_card(lines, _focus_under(), thread)
 	card.hide()
 	var before: PanelContainer = _cards.values()[-1] if at >= 0 else null
 	_cards[id] = card
@@ -394,15 +500,31 @@ func _lay_out(count: int) -> void:
 
 
 ## The words of a card that can change: its level and XP, what it does, and what comes next.
-func _write_card(id: String) -> void:
+func _write_card(id: String, glide: bool = false) -> void:
 	cards_written += 1
 	var words: Node = _cards[id].get_child(0)
+	var level: int = GameState.lab_level() if id == LAB else GameState.skill_level(id)
+	var xp: int = GameState.lab_xp if id == LAB else GameState.skill_xp(id)
+	var bar := words.get_node("LevelBar") as LevelBar
+	bar.before = bar.ratio
+	if level >= GameState.max_skill_level():
+		bar.ratio = 1.0
+	else:
+		var start: int = GameState.xp_for_level(level)
+		bar.ratio = float(xp - start) / (GameState.xp_for_level(level + 1) - start)
+	if glide and (bar.before != bar.ratio or level > bar.level):
+		_gliding.append(bar)
+		bar.gained = level > bar.level
+		bar.paint(0.0)
+		bar.glide = create_tween()
+		bar.glide.tween_method(bar.paint, 0.0, 1.0, 0.26)
+	bar.level = level
 	if id == LAB:
 		(words.get_child(0) as Label).text = GameState.lab_text()
 		(words.get_child(1) as Label).text = "    " + GameState.lab_effects_text()
 		return
-	_shown_xp[id] = GameState.skill_xp(id)
-	_shown_level[id] = GameState.skill_level(id)
+	_shown_xp[id] = xp
+	_shown_level[id] = level
 	(words.get_child(0) as Label).text = GameState.skill_text(id)
 	(words.get_child(1) as Label).text = "    " + GameState.skill_effects_text(id)
 	var next: Label = words.get_child(4)
@@ -417,6 +539,35 @@ static func total_level_text(farm: Node = GameState, player_id: String = "") -> 
 	return "Total level %s  ·  %s" % [SP811.integer(total), title] if title != "" else "Total level %s" % SP811.integer(total)
 
 
+# The Range and its text already hold the new value. Only the ink lags behind.
+class LevelBar extends ProgressBar:
+	var before: float
+	var level: int
+	var gained: bool
+	var glide: Tween
+	var fraction: float = 1.0
+
+	func paint(t: float) -> void:
+		fraction = t
+		queue_redraw()
+
+	func _draw() -> void:
+		if fraction < 1.0:
+			var width: float = lerpf(before, ratio, smoothstep(0, 1, fraction))
+			draw_style_box(get_theme_stylebox(&"background"), Rect2(Vector2.ZERO, size))
+			draw_style_box(get_theme_stylebox(&"fill"), Rect2(0, 0, size.x * width, size.y))
+			if gained:
+				draw_rect(Rect2(Vector2.ZERO, size), Color(ScopeTheme.INK, 0.38 * sin(PI * fraction)))
+
+
+func _striped_face(edge: Color) -> StyleBoxFlat:
+	var face := ScopeTheme.card_box(edge)
+	face.set_border_width_all(1)
+	face.border_width_left = 8
+	face.content_margin_left = 20
+	return face
+
+
 ## A card of `lines`: the first is the heading, the rest smaller under it. It
 ## takes focus (`focus`) with a ScopeTheme ring, and lets the wheel reach the scroll.
 func _skill_card(lines: Array[String], focus: Control.FocusMode, edge: Color = ScopeTheme.GLASS_LINE) -> PanelContainer:
@@ -424,8 +575,7 @@ func _skill_card(lines: Array[String], focus: Control.FocusMode, edge: Color = S
 	card.theme_type_variation = ScopeTheme.CARD
 	card.focus_mode = focus
 	card.mouse_filter = Control.MOUSE_FILTER_PASS
-	if edge != ScopeTheme.GLASS_LINE:
-		card.add_theme_stylebox_override(&"panel", ScopeTheme.card_box(edge))
+	card.add_theme_stylebox_override(&"panel", _striped_face(edge))
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override(&"separation", 2)
 	box.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -434,12 +584,16 @@ func _skill_card(lines: Array[String], focus: Control.FocusMode, edge: Color = S
 		var line: Label = ScopeTheme.label(lines[i], TEXT if i == 0 else (DIM if i != 2 else TEXT), 20 if i == 0 else 16)
 		line.visible = i < 2 or lines[i].strip_edges() != ""
 		box.add_child(line)
-	var ring := Panel.new()
-	ring.name = &"FocusRing"
-	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ring.add_theme_stylebox_override(&"panel", ScopeTheme.focus_box())
-	ring.hide()
-	card.add_child(ring)
+	var bar := LevelBar.new()
+	bar.name = &"LevelBar"
+	bar.show_percentage = false
+	bar.step = 0.0
+	bar.custom_minimum_size.y = 5
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_theme_stylebox_override(&"background", ScopeTheme.box(ScopeTheme.GLASS_LINE, Color.TRANSPARENT, 0, 3, 0))
+	bar.add_theme_stylebox_override(&"fill", ScopeTheme.box(edge, Color.TRANSPARENT, 0, 3, 0))
+	box.add_child(bar)
+	var ring: Panel = _add_ring(card)
 	card.focus_entered.connect(ring.show)
 	card.focus_exited.connect(ring.hide)
 	return card
@@ -453,7 +607,10 @@ func _exit_tree() -> void:
 
 
 func close() -> void:
+	_visit += 1
+	_stop_motion()
 	hide()
+	set_process(_toast_time > 0)
 	RoverController.input_blocked = _blocked
 	if is_instance_valid(_before) and _before.is_visible_in_tree():
 		_before.grab_focus()
@@ -481,6 +638,7 @@ func _level(player: String, _skill: String, _now: int) -> void:
 		var total: int = SkillPaths.earned(GameState, GameState.local_player_id)
 		if total > _earned:
 			_toast_time = 3.0
+			set_process(true)
 		_earned = total
 
 
@@ -501,6 +659,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _flip() -> void:
+	_visit += 1
 	var paths: bool = not _paths.visible
 	if paths and _steps.is_empty():
 		_build_paths()
@@ -514,6 +673,182 @@ func _flip() -> void:
 	_refresh()
 	if visible:
 		_focus_soon(_steps.values()[0] if paths else _page)
+		_arrive()
+
+
+## An overlay sits above the ink. Keep the usual ring but leave its centre clear.
+func _selection_ring() -> StyleBoxFlat:
+	var ring := ScopeTheme.focus_box()
+	ring.draw_center = false
+	ring.shadow_size = 0
+	ring.set_expand_margin_all(ScopeTheme.FOCUS_BORDER + 1)
+	return ring
+
+
+func _add_ring(parent: Control) -> Panel:
+	var ring := Panel.new()
+	ring.name = &"FocusRing"
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ring.add_theme_stylebox_override(&"panel", _selection_ring())
+	ring.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ring.hide()
+	parent.add_child(ring)
+	return ring
+
+
+## The display font has no check mark. Leave it clear of the cost in the top right.
+class HeldMark extends Control:
+	var ink: Color = ScopeTheme.GLASS_DEEP
+
+	func _init() -> void:
+		name = &"HeldMark"
+		pivot_offset = Vector2(10, 10)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		offset_left = -30
+		offset_right = -10
+		offset_top = 10
+		offset_bottom = 30
+
+	func _draw() -> void:
+		var points := PackedVector2Array([Vector2(2, 9), Vector2(8, 15), Vector2(18, 3)])
+		draw_polyline(points, ink, 4, true)
+
+
+## A branch ends at each key's centre. The short lead-in belongs to the first step.
+class PathTrack extends Control:
+	var path: Dictionary
+	var thread: Color
+	var pin := Control.new()
+	var stitch: StyleBoxFlat
+	var keys: Array[Button] = []
+	var ends := PackedVector2Array()
+	var count: int = 0
+	var pulse: float = 0.0
+	var moving: int = -1
+	var progress: float = 0.0
+	var card: PanelContainer
+	var mark: HeldMark
+	var stitches: Array[Vector2] = []
+	var outline: StyleBoxFlat
+	var solid: StyleBoxFlat
+
+	func _init(data: Dictionary) -> void:
+		path = data
+		thread = Color(path.color)
+		custom_minimum_size.y = 12
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pin.custom_minimum_size = Vector2(24, 28)
+		pin.draw.connect(_draw_pin)
+		stitch = ScopeTheme.box(thread, thread.lightened(0.55), 1, 2, 0)
+		solid = stitch.duplicate() as StyleBoxFlat
+		stitch.draw_center = false
+		outline = stitch.duplicate() as StyleBoxFlat
+		for y: int in path.shape.size():
+			for x: int in path.shape[y].length():
+				if path.shape[y][x] == "1":
+					stitches.append(Vector2(x, y) * 7)
+		visibility_changed.connect(stop)
+		stop()
+
+	func update_steps(held: Array) -> void:
+		var now: int = 0
+		for id: String in path.steps:
+			if id not in held:
+				break
+			now += 1
+		if count != now:
+			stop()
+			count = now
+			stitch.draw_center = count == path.steps.size()
+			pin.queue_redraw()
+			queue_redraw()
+
+	func _draw_pin() -> void:
+		var origin := (pin.size - Vector2(3, path.shape.size()) * 7) * 0.5
+		var sewing: bool = moving == keys.size() - 1 and moving >= 0
+		var sewn: int = roundi(stitches.size() * smoothstep(0.4, 0.85, progress))
+		for i: int in stitches.size():
+			var box: StyleBoxFlat = (solid if i < sewn else outline) if sewing else stitch
+			pin.draw_style_box(box, Rect2(origin + stitches[i], Vector2(6, 6)))
+		if sewing and pulse > 0 and progress > 0.7:
+			var tip := Vector2(pin.size.x, 3)
+			var ray: float = 5 * sin(PI * (progress - 0.7) / 0.3)
+			for axis: Vector2 in [Vector2.RIGHT, Vector2.UP]:
+				pin.draw_line(tip - axis * ray, tip + axis * ray, thread, 2)
+
+	func segment_color(index: int) -> Color:
+		return thread if index < count else ScopeTheme.GLASS_LINE.lerp(thread, 0.24)
+
+	# The row can finish distributing its space after the first draw.
+	func align_keys() -> void:
+		ends.clear()
+		for key: Button in keys:
+			ends.append(Vector2(key.get_rect().get_center().x, 5))
+		queue_redraw()
+
+	func _draw() -> void:
+		var start := Vector2(0, 5)
+		for i: int in ends.size():
+			var end: Vector2 = ends[i]
+			var ink: Color = segment_color(i)
+			if i == moving:
+				var spot := start.lerp(end, smoothstep(0.0, 0.48, progress))
+				draw_line(start, spot, thread, 4)
+				draw_line(spot, end, segment_color(count), 4)
+				ink = thread if progress >= 0.48 else segment_color(count)
+				if pulse > 0 and progress < 0.48:
+					draw_circle(spot, 5, ScopeTheme.INK, true, -1, true)
+			else:
+				draw_line(start, end, ink, 4)
+			draw_line(end, end + Vector2(0, 13), ink, 4)
+			draw_circle(end, 5, ink, true, -1, true)
+			start = end + Vector2(4, 0)
+
+	func flash(reverse: bool = false) -> void:
+		moving = count if reverse else count - 1
+		progress = 1.0 if reverse else 0.0
+		pulse = 1.0 - progress
+		if reverse:
+			# The real mark is already off. Lift its imprint from the dark face.
+			mark = HeldMark.new()
+			mark.ink = ScopeTheme.INK
+			keys[moving].add_child(mark)
+		else:
+			mark = keys[moving].get_node("HeldMark") as HeldMark
+		set_process(true)
+		_process(0.0)
+
+	func stop() -> void:
+		if moving >= 0:
+			card.scale = Vector2.ONE
+			mark.scale = Vector2.ONE
+			mark.modulate.a = 1.0
+			if moving == count:
+				mark.free()
+				mark = null
+			moving = -1
+			pin.queue_redraw()
+		progress = 0.0
+		pulse = 0.0
+		set_process(false)
+		queue_redraw()
+
+	func _process(delta: float) -> void:
+		var reverse: bool = moving == count
+		progress += -delta / 0.18 if reverse else delta / 0.36
+		if moving < 0 or (progress <= 0 if reverse else progress >= 1) or GameSettings.reduced_effects():
+			stop()
+			return
+		pulse = 0.0 if reverse else 1.0 - progress
+		var pop: float = sin(PI * smoothstep(0.32, 0.92, progress))
+		card.scale = Vector2.ONE * (1.0 + pop * (-0.008 if reverse else 0.008))
+		mark.modulate.a = smoothstep(0.32, 0.5, progress)
+		mark.scale = Vector2.ONE * (1.0 + 0.45 * (1.0 - smoothstep(0.4, 0.68, progress)))
+		if moving == keys.size() - 1:
+			pin.queue_redraw()
+		queue_redraw()
 
 
 func _build_paths() -> void:
@@ -522,24 +857,51 @@ func _build_paths() -> void:
 		SkillPaths.book().levels_per_point, SkillPaths.book().max_points], TEXT))
 	for path: Dictionary in SkillPaths.book().paths:
 		var card := FieldPanel.card(column)
-		card.add_child(ScopeTheme.label("%s   ·   %s" % [path.name, path.purpose], TEXT, 20))
+		_path_cards.append(card.get_parent() as PanelContainer)
+		var track := PathTrack.new(path)
+		track.card = _path_cards.back()
+		track.card.pivot_offset_ratio = Vector2.ONE * 0.5
+		_tracks[path.name] = track
+		var face := _striped_face(track.thread)
+		face.bg_color = ScopeTheme.GLASS_DEEP.lerp(track.thread, 0.09)
+		track.card.add_theme_stylebox_override(&"panel", face)
+		var title := FieldPanel.side_by_side(card)
+		title.add_child(track.pin)
+		var words := ScopeTheme.label(path.name, track.thread.lightened(0.25), 20)
+		words.autowrap_mode = TextServer.AUTOWRAP_OFF
+		title.add_child(words)
+		var purpose := ScopeTheme.label("·   " + path.purpose, TEXT, 18)
+		purpose.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		title.add_child(purpose)
+		card.add_child(track)
 		var row := FieldPanel.side_by_side(card)
+		row.sort_children.connect(track.align_keys)
 		for id: String in path.steps:
-			var key := FieldPanel.row_key("", 96)
+			var key := FieldPanel.row_key("", 88)
 			key.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			key.add_theme_font_size_override(&"font_size", 16)
-			key.toggle_mode = true
+			key.add_child(HeldMark.new())
+			var edge := Panel.new()
+			edge.name = &"ReadyEdge"
+			edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			edge.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			edge.add_theme_stylebox_override(&"panel", ScopeTheme.box(Color.TRANSPARENT, track.thread.lightened(0.3), 3, 8, 0))
+			key.add_child(edge)
+			# Keep the ring when focus moves down to Take.
+			_add_ring(key)
+			key.add_theme_stylebox_override(&"focus", StyleBoxEmpty.new())
 			key.focus_entered.connect(_select.bind(id))
 			key.pressed.connect(_inspect.bind(id))
 			row.add_child(key)
+			track.keys.append(key)
 			_steps[id] = key
 	_picked = _steps.keys()[0]
 
 
 func _select(id: String) -> void:
-	_steps[_picked].set_pressed_no_signal(false)
+	(_steps[_picked].get_node("FocusRing") as Panel).hide()
 	_picked = id
-	_steps[id].set_pressed_no_signal(true)
+	(_steps[id].get_node("FocusRing") as Panel).show()
 	_hint.text = ""
 	_refresh_action()
 
@@ -551,13 +913,42 @@ func _inspect(id: String) -> void:
 
 
 func _refresh_paths() -> void:
+	_edges.clear()
 	var held: Array = GameState.skill_picks.get(GameState.local_player_id, [])
+	for track: PathTrack in _tracks.values():
+		track.update_steps(held)
 	for id: String in _steps:
 		var step: Array = SkillPaths.book().steps[id]
 		var cost: int = SkillPaths.cost(id)
-		_steps[id].text = "%d point%s\n%s\n%d %% %s" % [cost, "" if cost == 1 else "s",
-			"Held" if id in held else "Not held", absi(int(step[0])), str(step[1]).to_lower()]
+		var taken: bool = id in held
+		var available: bool = not taken and SkillPaths.reason(GameState, GameState.local_player_id, id, true) == ""
+		var state: String = "Held" if taken else ("Ready" if available else "Not held")
+		var key: Button = _steps[id]
+		var edge := key.get_node("ReadyEdge") as Panel
+		edge.modulate.a = 0.0
+		if available:
+			_edges.append(edge)
+		var words: String = "%d point%s  %s\n%d %% %s" % [cost, "" if cost == 1 else "s",
+			state, absi(int(step[0])), str(step[1]).to_lower()]
+		if key.text != words:
+			key.text = words
+			(key.get_node("HeldMark") as HeldMark).visible = taken
+			_step_face(key, _tracks[SkillPaths.path_for(id).name].thread, taken, available)
 	_refresh_action()
+
+
+func _step_face(key: Button, thread: Color, taken: bool, available: bool) -> void:
+	var ink: Color = ScopeTheme.GLASS_DEEP if taken else (TEXT if available else DIM)
+	var fill: Color = thread.lightened(0.2) if taken else ScopeTheme.GLASS_DEEP
+	var edge: Color = thread if taken or available else ScopeTheme.GLASS_LINE.lerp(thread, 0.3)
+	var face := ScopeTheme.box(fill, edge, 3 if taken or available else 1, 8, 6)
+	face.content_margin_left = 12
+	var hover := face.duplicate() as StyleBoxFlat
+	hover.bg_color = fill.lightened(0.09 if taken else 0.04)
+	for state: StringName in [&"normal", &"pressed", &"hover", &"hover_pressed"]:
+		key.add_theme_stylebox_override(state, hover if state in [&"hover", &"hover_pressed"] else face)
+	for color: StringName in [&"font_color", &"font_focus_color", &"font_pressed_color", &"font_hover_color", &"font_hover_pressed_color"]:
+		key.add_theme_color_override(color, ink)
 
 
 func _refresh_action() -> void:
@@ -576,7 +967,9 @@ func _choose() -> void:
 		return
 	var id: String = _picked
 	var book: int = _book
-	var held: bool = id in GameState.skill_picks.get(GameState.local_player_id, [])
+	var visit: int = _visit
+	var who: String = GameState.local_player_id
+	var held: bool = id in GameState.skill_picks.get(who, [])
 	_steps[id].grab_focus()
 	_pending = true
 	_refresh_action()
@@ -591,4 +984,10 @@ func _choose() -> void:
 		# Focus moved on while waiting: say which step the refusal is about.
 		var path: Dictionary = SkillPaths.path_for(id)
 		_hint.text = "%s, step %d: %s" % [path.name, path.steps.find(id) + 1, answer]
-	_changed = true
+	if visible:
+		_refresh()
+	if visible and answer == "" and visit == _visit and who == GameState.local_player_id and not GameSettings.reduced_effects():
+		var track: PathTrack = _tracks[SkillPaths.path_for(id).name]
+		# A newer host snapshot may have moved the end of the line again.
+		if track.path.steps.find(id) == (track.count if held else track.count - 1):
+			track.flash(held)

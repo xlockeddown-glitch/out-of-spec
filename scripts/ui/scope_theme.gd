@@ -36,6 +36,12 @@ const CARD_INK: Color = Color("#1D222B")
 const CARD_INK_MUTED: Color = Color("#4A4336")
 const CARD_ALERT: Color = Color("#9B1C23")
 
+## Thread colours on the skills screen. Keep the numbers in neutral ink.
+const SKILL_GROUPS: Dictionary[String, Color] = {
+	"Lab": Color("#52C9ED"), "Farm": Color("#7DBC54"), "Field": Color("#F5BD39"),
+	"On foot": Color("#F080A3"), "Craft": Color("#F29466"), "Social": Color("#B78AEE"),
+}
+
 ## Theme type variations a panel names with `theme_type_variation`.
 const SHELL: StringName = &"ScopeShell"
 const HEADER: StringName = &"ScopeHeader"
