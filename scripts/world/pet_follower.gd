@@ -1,6 +1,6 @@
 class_name PetFollower
 extends Node3D
-## Each screen moves its own companion along the host’s fetch path.
+## Each screen moves its own companion along the host's fetch path.
 
 const Paws := preload("res://scripts/world/soft_paws.gd")
 
@@ -13,6 +13,7 @@ const SPEECH_DURATION := 2.8
 
 var species_id: String
 var _toy: Node3D
+var _cheer: ZoomLabel
 var _ball: Node3D
 var _tail: Node3D
 var _reacting: bool
@@ -104,6 +105,8 @@ func follow(target: Node3D, area: WalkArea, delta: float, player: String = "") -
 		return
 	if _toy != null and _toy.visible:
 		_toy.hide()
+		_cheer.hide()
+		_speech_left = 0
 		_placed = false
 	var moment: PetMoment = CoopWalkers.pet_poses.get(player)
 	if moment != null and not moment.courting() and moment.species == species_id:
@@ -227,6 +230,10 @@ const FETCH_LINES := {
 
 
 func _make_toy() -> void:
+	_cheer = ZoomLabel.new()
+	_cheer.by_screen = true
+	ZoomLabel.dress(_cheer, ScopeTheme.INK)
+	add_child(_cheer)
 	_toy = Node3D.new()
 	add_child(_toy)
 	RoundKit.node(_toy, "Ball", "fetch_ball", func(k: RoundKit) -> void:
@@ -256,12 +263,12 @@ func _fetch(target: Node3D, player: String, run: Dictionary, delta: float) -> vo
 	var t := 0.0 if still else age
 	var home: Vector2 = run.home
 	var end: Vector2 = run.toy
-	var give := home.move_toward(end, 1.35)
+	var give := PetFetch.give_at(run)
 	var forget := species_id in ["hen", "goat"] and back > 0 and back < 0.36
 	var progress := back
-	if species_id in ["hen", "goat"]:
+	if species_id in ["hen", "goat"] and back > 0:
 		progress = minf(back, 0.36 - back) * 1.5 if forget else (back - 0.36) / 0.64
-	var at := home.lerp(end, age / leg) if age < leg else end.lerp(give, progress)
+	var at := home.lerp(end, age / leg) if age <= leg else end.lerp(give, progress)
 	var before := global_position
 	global_position = GolfCart.ground(GameState, at)
 	var way := end - home if age < leg or (forget and back > 0.18) else home - end
@@ -290,7 +297,8 @@ func _fetch(target: Node3D, player: String, run: Dictionary, delta: float) -> vo
 	var silk := species_id == "curlyhair" and back > 0 and back < 1
 	if silk:
 		carry = Vector3(0, 0.24, 0.94)
-	var land := GolfCart.ground(GameState, end) + Vector3.UP * 0.24
+	# No room at all, even at the shore: take it straight from the hand.
+	var land := GolfCart.ground(GameState, end) + Vector3.UP * (0.76 if home == end else 0.24)
 	var hand := target.global_position + Vector3.UP * 1.05
 	if run.caught != "" and run.caught != player:
 		var friend := ClaimCase.foot_of(GameState, run.caught)
@@ -315,12 +323,27 @@ func _fetch(target: Node3D, player: String, run: Dictionary, delta: float) -> vo
 		if age > center + PetFetch.width(run) and run.caught == "" and not still:
 			var drop := clampf(age - center - PetFetch.width(run), 0, 0.9)
 			ball.position = Vector3(0, 0.24 + 0.75 * absf(cos(8 * drop)) * (1 - drop), -0.85)
-	_bubble.position.y = maxf(_bubble.position.y, 1.35)
-	_bubble.visible = back > 0
-	_bubble.text = FETCH_LINES[species_id][0]
+	_bubble.hide()
+	_cheer.position = Vector3.UP * (2.68 if back == 1 else 1.55)
+	_cheer.visible = back > 0
+	_cheer.text = FETCH_LINES[species_id][0]
 	if run.caught != "":
-		_bubble.text = "You two!" if run.caught != player else "Caught! %d in a row." % run.streak if run.mode != PetFetch.OFF else "Got it!"
+		_cheer.text = "Got it!" if run.mode == PetFetch.OFF else "Caught! %d in a row." % run.streak
+		if run.caught != player:
+			_cheer.text = "You two! %d in a row." % run.streak
 	elif age > center + PetFetch.width(run):
-		_bubble.text = FETCH_LINES[species_id][1]
+		_cheer.text = FETCH_LINES[species_id][1]
 	if run.find != "":
-		_bubble.text += "\n" + run.find + "!"
+		_cheer.text += "\n" + run.find + "!"
+
+
+func clear_prompt(prompt: VerbPrompt) -> void:
+	if _cheer == null or not _cheer.visible or not prompt.visible:
+		return
+	var camera := prompt.label_camera
+	var box := _cheer.box_on(camera)
+	box.position += prompt.label_origin
+	var cover := prompt.get_rect().grow(10)
+	if box.intersects(cover):
+		var lift := (box.end.y - cover.position.y) * ZoomLabel.view_height_m(camera, _cheer.global_position) / camera.get_viewport().get_visible_rect().size.y
+		_cheer.global_position += camera.global_basis.y * lift

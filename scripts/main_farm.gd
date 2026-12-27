@@ -375,6 +375,7 @@ func _ready() -> void:
 		_hud.get_parent().add_child(_skipping)
 	var fetch := preload("res://scripts/ui/fetch_round.gd").new()
 	fetch.world = _world_view
+	fetch.floor_px = HINT_CLEAR_PX
 	fetch.beach_busy = func() -> bool: return (_skipping != null and _skipping.visible) or (_bottles != null and _bottles.target() >= 0)
 	_hud.get_parent().add_child(fetch)
 	$WorldView/WorldViewport/World.add_child(CupboardCrack.build())
@@ -2509,6 +2510,9 @@ func _point_verb(prompt: VerbPrompt, target: Dictionary, shift: Vector2, tail: S
 			prompt.floor_px = maxf(prompt.floor_px, _pucker_lake.opening().caption_height())
 	prompt.label_origin = view.position
 	prompt.point_at(view.position + camera.unproject_position(at) + shift, String(target["verb"]), target["action"] as StringName, tail)
+	if not GameState.fetch_runs.is_empty():
+		for pet: PetFollower in _pet_followers.values():
+			pet.clear_prompt(prompt)
 
 
 ## The local player on foot and every rover in the scene, parked ones too, as circles the size

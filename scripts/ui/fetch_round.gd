@@ -4,6 +4,7 @@ extends Control
 const ACTION := &"rover_till"
 const FILL := 1.25
 var world: PhoneWorldView
+var floor_px: float
 var beach_busy: Callable
 var _held: InputEvent
 var _power: float
@@ -56,7 +57,8 @@ func _process(delta: float) -> void:
 	var pet := GameState.active_pet(me)
 	var ours := PetFetch.ready(GameState, me, pet)
 	if (not ours and GameState.fetch_runs.is_empty()) or not _free() or (_held != null and (_kind != pet or not ours)):
-		cancel()
+		if visible or _waiting:
+			cancel()
 		return
 	_owner = ""
 	_band = 0
@@ -68,7 +70,7 @@ func _process(delta: float) -> void:
 		for who: String in GameState.fetch_runs:
 			var run: Dictionary = GameState.fetch_runs[who]
 			var left: float = PetFetch.toss(run) - run.age
-			if run.caught != "" or run.mode == PetFetch.OFF or left > 1.4 or left < -PetFetch.width(run) or not PetFetch.near(GameState, me, run):
+			if run.caught != "" or me in run.tried or run.mode == PetFetch.OFF or left > 1.4 or left < -PetFetch.width(run) or not PetFetch.near(GameState, me, run):
 				continue
 			_owner = who
 			_number = run.number
@@ -84,7 +86,7 @@ func _process(delta: float) -> void:
 	if visible:
 		var room := world.clear_rect().size if world != null else get_viewport_rect().size
 		size = Vector2(minf(540, room.x - 16), 84 if _held != null or _band > 0 else 50)
-		position = Vector2((room.x - size.x) * 0.5, room.y - FarmToolbar.HEIGHT - 8 - size.y)
+		position = Vector2((room.x - size.x) * 0.5, room.y - floor_px - size.y)
 		_label.text = words
 		_label.size = Vector2(size.x, 46)
 		queue_redraw()

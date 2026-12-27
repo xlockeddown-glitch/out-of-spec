@@ -75,8 +75,9 @@ func test_seed() -> String:
 
 func test_water() -> String:
 	return _farm(func(farm: Node) -> String:
-		var at := PetFetch.landing(farm, Vector2(53, 8), Vector2.RIGHT, 10)
-		return "" if not FirstWheels.wading(at) and at.x < 60 and at.x > 53 else "Wet toy at %s." % at)
+		# Clear sight across the bank. A wall before the water would hide a wet landing.
+		var at := PetFetch.landing(farm, Vector2(92, -82), Vector2.UP, 10)
+		return "" if not FirstWheels.wading(at) and at.y < -82 and at.y > -85 else "Wet toy at %s." % at)
 
 
 func test_deadline() -> String:
@@ -163,6 +164,10 @@ func _buttons(world: World, scene: Node, panel: Control) -> String:
 			root.push_input(press, true)
 		if (run.caught == ME) != (n != 1) or GameState.fetch_books[ME].best != 1:
 			return "Wrong catch or record %d: %s." % [n, run]
+		if n == 1:
+			PetFetch.advance(GameState, 0.68)
+			if GameState.fetch_catch(ME, run.number, ME) == "":
+				return "Replayed an early press."
 		PetFetch.advance(GameState, 4)
 	var gate := Node.new()
 	gate.add_user_signal(&"answer")
@@ -199,7 +204,23 @@ func test_all_kinds() -> String:
 			var run: Dictionary = farm.fetch_runs[ME]
 			if run.home.distance_to(run.toy) > (4.0 if id == &"tortoise" else 12.0):
 				return "Too far."
-			PetFetch.advance(farm, PetFetch.toss(run))
+			var pet := PetFollower.new()
+			pet.species_id = id
+			GameState.get_tree().root.add_child(pet)
+			var target := Node3D.new()
+			GameState.get_tree().root.add_child(target)
+			target.position = GolfCart.ground(farm, run.home)
+			var center := PetFetch.toss(run)
+			PetFetch.advance(farm, (center - 0.9) * 0.5)
+			pet._fetch(target, ME, run, 0.05)
+			var pickup := GolfCart.flat(pet.global_position)
+			PetFetch.advance(farm, center - run.age)
+			pet._fetch(target, ME, run, 0.05)
+			var returned := GolfCart.flat(pet.global_position)
+			pet.free()
+			target.free()
+			if not pickup.is_equal_approx(run.toy) or returned.distance_to(run.home) > 1.36 or center > 12:
+				return "Missed a leg for " + id
 			if farm.fetch_catch(ME, n, ME) != "" or farm.fetch_catch(ME, n, ME) == "":
 				return "Missed toss or repeated catch."
 			PetFetch.advance(farm, 12 - run.age)

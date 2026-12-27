@@ -41,7 +41,7 @@ static func valid_runs(runs: Variant, books: Dictionary) -> bool:
 		return false
 	for owner: Variant in runs:
 		var run: Variant = runs[owner]
-		if not owner is String or not books.has(owner) or not run is Dictionary or run.is_typed() or run.size() != 9:
+		if not owner is String or not books.has(owner) or not run is Dictionary or run.is_typed() or run.size() != 10:
 			return false
 		if not run.get("kind") is String or not books[owner].pets.has(run.kind) or not run.get("number") is int or run.number != books[owner].total:
 			return false
@@ -49,6 +49,11 @@ static func valid_runs(runs: Variant, books: Dictionary) -> bool:
 			return false
 		if not run.get("age") is float or not is_finite(run.age) or run.age < 0 or run.age > 12:
 			return false
+		if not run.get("tried") is PackedStringArray or run.tried.size() > CoopSession.MAX_PLAYERS:
+			return false
+		for who: String in run.tried:
+			if not GameState.Skipping._player(who) or run.tried.count(who) != 1:
+				return false
 		if not run.get("caught") is String or (run.caught != "" and not GameState.Skipping._player(run.caught)):
 			return false
 		if not run.get("find") is String or (run.find != "" and not books[owner].finds.has(run.find)):
@@ -87,7 +92,7 @@ static func landing(farm: Node, home: Vector2, facing: Vector2, meters: float) -
 	solids.append_array(NpcDetours.built_rects(farm.structures, farm.stone_pieces))
 	for id: String in farm.rover_transforms:
 		if id != GameState.TUNNEL_ROVER and not farm.rover_is_away(id):
-			solids.append(GolfCart.bounds(GolfCart._rover_at(farm, id), Vector3(2.4, 1, 3.2)))
+			solids.append(GolfCart.bounds(GolfCart._rover_at(farm, id), Vector3(GolfCart.ROVER_HALF.x, 0, GolfCart.ROVER_HALF.y) * 2))
 	for cart: Dictionary in farm.carts.values():
 		solids.append(GolfCart.bounds(cart.at))
 	var nearby: Array[Rect2] = []
@@ -124,7 +129,7 @@ static func start(farm: Node, who: String, kind: String, number: int, power: flo
 	book.pets[kind] = true
 	farm.fetch_books[who] = book
 	farm.fetch_runs[who] = {"kind": kind, "number": number, "mode": mode, "home": home, "toy": toy, "age": 0.0,
-		"caught": "", "find": "", "streak": farm._walkers().fetch_streak.get(who, 0)}
+		"caught": "", "find": "", "tried": PackedStringArray(), "streak": farm._walkers().fetch_streak.get(who, 0)}
 	# Petting trains Taming. A throw is never a walk-area outing or quest step.
 	if book.today <= 3:
 		farm.give_skill_xp("taming", 1, who)
@@ -140,8 +145,12 @@ static func width(run: Dictionary) -> float:
 	return BAND * MinigameSettings.sweet_factor(run.mode)
 
 
+static func give_at(run: Dictionary) -> Vector2:
+	return run.home.move_toward(run.toy, 1.35)
+
+
 static func near(farm: Node, who: String, run: Dictionary) -> bool:
-	return on_foot(farm, who) and ClaimCase.foot_of(farm, who).distance_to(run.home) <= REACH
+	return on_foot(farm, who) and BiomeData.segment_gap(ClaimCase.foot_of(farm, who), run.home, give_at(run)) <= REACH
 
 
 static func take(farm: Node, who: String, owner: String, number: int) -> String:
@@ -149,8 +158,13 @@ static func take(farm: Node, who: String, owner: String, number: int) -> String:
 	if FarmCommands.guest or who not in farm.players_present() or run.get("number") != number or run.caught != "" \
 			or owner not in farm.players_present() or run.mode == OFF or not ready(farm, owner, run.kind) or not near(farm, who, run):
 		return "Stay close for the toss."
+	if who in run.tried or run.tried.size() >= CoopSession.MAX_PLAYERS:
+		return "One try each."
+	# An early press cannot turn into a catch on replay. Friends still get a turn.
+	run.tried.append(who)
 	if absf(run.age - toss(run)) > width(run):
-		return "Wait for the toy between the posts."
+		farm.fetch_changed.emit()
+		return "That one slipped by."
 	run.caught = who
 	run.streak += 1
 	farm._walkers().fetch_streak[owner] = run.streak
@@ -169,14 +183,15 @@ static func cancel(farm: Node, who: String) -> void:
 static func advance(farm: Node, delta: float) -> void:
 	for owner: String in farm.fetch_runs.keys():
 		var run: Dictionary = farm.fetch_runs[owner]
-		run.age = minf(12, run.age + delta)
+		var before: float = run.age
+		run.age = minf(12, before + delta)
 		if FarmCommands.guest:
 			continue
 		if not ready(farm, owner, run.kind) or owner not in farm.players_present():
 			cancel(farm, owner)
 			continue
 		var center := toss(run)
-		if run.age >= center and run.age - delta < center:
+		if run.age >= center and before < center:
 			var book: Dictionary = farm.fetch_books[owner]
 			run.find = find_for(farm.world_seed, book.day, owner, run.number)
 			if run.find != "":
