@@ -2572,10 +2572,9 @@ func _point_verb(prompt: VerbPrompt, target: Dictionary, shift: Vector2, tail: S
 		return
 	prompt.corner = _hud.strip.corner_rect() if _hud.put_away else Rect2()
 	prompt.limit = view.clear_rect().size
-	if prompt == _verb_prompt:
-		prompt.floor_px = _prompt_floor()
-		if _fetch != null and _fetch.visible:
-			prompt.floor_px += _fetch.size.y + VerbPrompt.EDGE_PX
+	prompt.floor_px = _prompt_floor()
+	if _fetch != null and _fetch.visible:
+		prompt.floor_px += _fetch.size.y + VerbPrompt.EDGE_PX
 	prompt.label_origin = view.position
 	prompt.point_at(view.position + camera.unproject_position(at) + shift, String(target["verb"]), target["action"] as StringName, tail)
 	if not GameState.fetch_runs.is_empty():

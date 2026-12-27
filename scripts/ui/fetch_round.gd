@@ -86,7 +86,7 @@ func _process(delta: float) -> void:
 	if visible:
 		var room := world.clear_rect().size if world != null else get_viewport_rect().size
 		size = Vector2(minf(540, room.x - 16), 84 if _held != null or _band > 0 else 50)
-		position = Vector2((room.x - size.x) * 0.5, room.y - floor_at.call() - VerbPrompt.EDGE_PX - size.y)
+		position = Vector2((room.x - size.x) * 0.5, room.y - (float(floor_at.call()) if floor_at.is_valid() else 0.0) - VerbPrompt.EDGE_PX - size.y)
 		_label.text = words
 		_label.size = Vector2(size.x, 46)
 		queue_redraw()

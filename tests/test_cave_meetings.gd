@@ -7,7 +7,7 @@ const Deposits: GDScript = preload("res://tests/test_crawl_deposits.gd")
 # Batch 68: the same for slice 808's snow patch, which keeps the ground at the snow angels clear.
 # Slice 818 moved these twice: its finds keep off the sand shelves and homes keep clear of finds,
 # then the homes keep off the sand too. With both undone, the older hashes come back.
-const FARM: Dictionary[int, int] = {0: 0, 7: 0, 99: 0, 384: 0, 424242: 0}
+const FARM: Dictionary[int, int] = {0: 2077443288, 7: 196556319, 99: 3359460117, 384: 2858105241, 424242: 1088957679}
 
 
 func test_sixty_days() -> String:

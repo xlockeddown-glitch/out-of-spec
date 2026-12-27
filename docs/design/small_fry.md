@@ -16,7 +16,7 @@ After an escape, six casts are safe. The next eligible cast has one chance in ei
 
 A guest who waits too long for a cast lets go of the line. If that cast slipped on the host, the streak and the 1 XP stay as they were. If a fish was on the line, it gets away and the streak ends. The next press is a new cast.
 
-The existing per-player action counts store the cast number and last escape. Missing counts read as zero. The game checks both on load. No command or save field was added. Protocol 225 stays pinned. Play with matching builds because older clients lack the new species.
+The existing per-player action counts store the cast number and last escape. Missing counts read as zero. The game checks both on load. No command or save field was added. Play with matching builds because older clients lack the new species.
 
 ## Balance per cast
 

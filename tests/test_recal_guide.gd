@@ -464,8 +464,12 @@ func test_a_standard_that_failed_goes_up_again() -> String:
 		if step.action != "send_one" or step.instrument != id:
 			return "Send it by the ordinary way: %s" % step
 		farm.recal_state.audit = Recal.today() + 1
+		if RecoveryChain.next_step(farm).action != "send_one":
+			return "With an audit booked, a standard that is away costs no fine."
+		farm.credits = 0
 		if RecoveryChain.next_step(farm).action != "audit":
-			return "It would miss the booked audit."
+			return "Without the fee there is only the booked audit to wait for."
+		farm.credits = 5000
 		farm.recal_state.audit = -1
 		var sent: Dictionary = farm.send_to_oirm(id)
 		if not sent.ok:
