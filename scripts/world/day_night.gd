@@ -14,6 +14,14 @@ const COLOR_LOW_SUN := Color(1.0, 0.62, 0.38)
 const COLOR_HIGH_SUN := Color(1.0, 0.97, 0.92)
 const COLOR_MOON := Color(0.55, 0.65, 1.0)
 
+## A turning sun redraws every shadow's edge each frame, and the edges crawl. So it turns in steps:
+## a shadow's tip moves about this far for each metre of the thing's height, then holds still.
+const SHADOW_STEP_M: float = 0.02
+## Each stretch of this many hours is cut into even steps, more of them where shadows move fast.
+const STRETCH_HOURS: float = 0.25
+## The clock counts days, so the same hour differs by a hair from day to day: a step starts this early.
+const CLOCK_SLACK_HOURS: float = 0.00001
+
 @export var environment_node: WorldEnvironment
 @export var day_energy: float = 1.0
 ## [PLACEHOLDER] The darkest ambient (a clear night): raised from 0.25 so plot lines can
@@ -76,16 +84,7 @@ func _process(_delta: float) -> void:
 	var daylight: float = clampf(sin(clampf(t, 0.0, 1.0) * PI), 0.0, 1.0)
 	var is_day: bool = t > 0.0 and t < 1.0
 
-	var elevation: float = maxf(daylight * _max_elevation_deg, _min_elevation_deg)
-	var yaw: float = lerpf(_dawn_yaw_deg, _dusk_yaw_deg, clampf(t, 0.0, 1.0))
-	if not is_day:
-		# Count from dusk across midnight, then ease toward the next dawn azimuth.
-		var night_hours: float = GameClock.HOURS_PER_DAY - (_dusk_hour - _dawn_hour)
-		var hours_since_dusk: float = fposmod(hour - _dusk_hour, GameClock.HOURS_PER_DAY)
-		var night_progress: float = smoothstep(0.0, 1.0, hours_since_dusk / night_hours)
-		var night_arc_deg: float = fposmod(_dawn_yaw_deg - _dusk_yaw_deg, rad_to_deg(TAU))
-		yaw = _dusk_yaw_deg + night_arc_deg * night_progress
-	rotation_degrees = Vector3(-elevation, yaw, 0.0)
+	rotation_degrees = sun_degrees(held_hour(hour))
 
 	# Phobos before the Sun, from the clock alone. Reduced effects doesn't change it: it is slow
 	# (no flash), it is what the quest is about, and all players must see the same light.
@@ -110,6 +109,36 @@ func _process(_delta: float) -> void:
 		env.background_energy_multiplier = level
 		env.ambient_light_energy = level
 	_update_sky()
+
+
+## Where the sun stands at `hour`, degrees, turning smoothly.
+func sun_degrees(hour: float) -> Vector3:
+	var t: float = inverse_lerp(_dawn_hour, _dusk_hour, hour)
+	var elevation: float = maxf(sin(clampf(t, 0.0, 1.0) * PI) * _max_elevation_deg, _min_elevation_deg)
+	var yaw: float = lerpf(_dawn_yaw_deg, _dusk_yaw_deg, clampf(t, 0.0, 1.0))
+	if t <= 0.0 or t >= 1.0:
+		# Count from dusk across midnight, then ease toward the next dawn azimuth.
+		var night_hours: float = GameClock.HOURS_PER_DAY - (_dusk_hour - _dawn_hour)
+		var hours_since_dusk: float = fposmod(hour - _dusk_hour, GameClock.HOURS_PER_DAY)
+		var night_progress: float = smoothstep(0.0, 1.0, hours_since_dusk / night_hours)
+		var night_arc_deg: float = fposmod(_dawn_yaw_deg - _dusk_yaw_deg, rad_to_deg(TAU))
+		yaw = _dusk_yaw_deg + night_arc_deg * night_progress
+	return Vector3(-elevation, yaw, 0.0)
+
+
+## The hour the sun's direction is held at. From the clock alone, so a sleep or a clock put back
+## lands right and all players see the same shadows.
+func held_hour(hour: float) -> float:
+	hour += CLOCK_SLACK_HOURS
+	var start: float = floorf(hour / STRETCH_HOURS) * STRETCH_HOURS
+	var moved_m: float = shadow_tip(sun_degrees(start)).distance_to(shadow_tip(sun_degrees(start + STRETCH_HOURS)))
+	var steps: float = maxf(1.0, ceilf(moved_m / SHADOW_STEP_M))
+	return start + floorf((hour - start) / STRETCH_HOURS * steps) / steps * STRETCH_HOURS
+
+
+## Where the shadow of a point 1 m up falls on flat ground, m, for a sun at `degrees`.
+static func shadow_tip(degrees: Vector3) -> Vector2:
+	return Vector2.from_angle(deg_to_rad(degrees.y)) / tan(deg_to_rad(maxf(-degrees.x, 1.0)))
 
 
 ## The sky material is shared with the packed scene: put the scene's own colours back on exit
