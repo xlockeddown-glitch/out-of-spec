@@ -18,6 +18,9 @@ var value: float = MAX
 var exhausted: bool = false
 ## Slice 330: a meal's stamina buff, below 1 (MealBuffs.factor). Scales only the drain.
 var drain_mult: float = 1.0
+var run_mult: float = 1.0
+var climb_mult: float = 1.0
+var refill_mult: float = 1.0
 
 
 ## One tick of `delta` s. Returns true when the walker may run this tick.
@@ -25,15 +28,15 @@ func tick(delta: float, running: bool, climbing: bool = false) -> bool:
 	var may_run: bool = not exhausted
 	var drain: float = 0.0
 	if climbing:
-		drain = CLIMB_DRAIN
+		drain = CLIMB_DRAIN * climb_mult
 	elif running and may_run:
-		drain = RUN_DRAIN
+		drain = RUN_DRAIN * run_mult
 	if drain > 0.0:
 		value = maxf(0.0, value - drain * drain_mult * delta)
 		if value <= 0.0:
 			exhausted = true
 	else:
-		value = minf(MAX, value + REFILL * delta)
+		value = minf(MAX, value + REFILL * refill_mult * delta)
 		if exhausted and value >= RECOVER_AT:
 			exhausted = false
 	return may_run and not exhausted

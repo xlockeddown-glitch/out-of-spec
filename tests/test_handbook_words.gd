@@ -288,6 +288,21 @@ func _numbers() -> Array[Array]:
 			["trading", level, "pay %s % of", TradeRules.sell_factor(level) * 100.0],
 			["decorating", level, "%s decor slots", House.slot_cap(level)],
 		])
+	var wording: Dictionary = {
+		"run_drain": "Running tires you %s % slower.",
+		"stamina_refill": "Stamina returns %s % faster.",
+		"climb_drain": "Climbing tires you %s % slower.",
+		"lamp_reach": "Your lamp reaches %s % farther.",
+		"air_use": "Your suit uses %s % less air.",
+		"extra_refills": "%s extra air refill per visit.",
+		"extra_find": "%s % chance of one extra item.",
+	}
+	for perk: Dictionary in skills.perks:
+		for step: Dictionary in perk.steps:
+			var amount: float = step.value
+			if perk.id != "extra_refills":
+				amount = absf(amount - perk.base) * 100.0
+			out.append([perk.skill, int(step.level), wording[perk.id], amount])
 	# The title a certificate carries is the skill's own name with the level that gives it.
 	for skill: Dictionary in skills["skills"]:
 		var line: String = str(skill["milestones"][3]["text"])
@@ -440,6 +455,10 @@ func test_a_level_with_nothing_new_opens_nothing() -> String:
 			var needs: Dictionary = row.get("requires", {row["skill"]: row["level"]})
 			if needs.has(skill["id"]):
 				opens[str(row["id"])] = int(needs[skill["id"]])
+		for perk: Dictionary in skills.perks:
+			if perk.skill == skill.id:
+				for step: Dictionary in perk.steps:
+					opens["%s at %d" % [perk.id, step.level]] = int(step.level)
 		var before: int = 1
 		for milestone: Dictionary in skill["milestones"]:
 			var level: int = int(milestone["level"])
@@ -451,7 +470,7 @@ func test_a_level_with_nothing_new_opens_nothing() -> String:
 					if opens[thing] > before and opens[thing] <= level:
 						return "%s %d says nothing is new, but '%s' opens at %d." % [skill["id"], level, thing, opens[thing]]
 			before = level
-	return "" if quiet == 33 else "%d quiet levels were read, not 33." % quiet
+	return "" if quiet == 18 else "%d quiet levels were read, not 18." % quiet
 
 
 func test_level_99_opens_every_structure_recipe_fish_tray_and_decor_piece() -> String:

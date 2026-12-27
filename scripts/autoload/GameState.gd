@@ -5144,6 +5144,59 @@ func skill_level(skill_id: String, player_id: String = "") -> int:
 	return _level_for_xp(skill_xp(skill_id, player_id))
 
 
+## Only changes need a step. Keep its level too so the card can use the same words.
+func _perk_step(perk: Dictionary, level: int) -> Dictionary:
+	if not perk.get("steps") is Array or typeof(perk.get("base")) not in [TYPE_INT, TYPE_FLOAT]:
+		return {}
+	var best: Dictionary = {}
+	for step: Variant in perk.steps:
+		if not step is Dictionary or typeof(step.get("level")) not in [TYPE_INT, TYPE_FLOAT] \
+				or typeof(step.get("value")) not in [TYPE_INT, TYPE_FLOAT]:
+			return {}
+		var value: float = step.value
+		if float(step.level) not in [10.0, 30.0, 60.0] or not is_finite(value) or value < 0.0 \
+				or (perk.base == 1 and value == 0.0) or (perk.base == 0 and value > 1.0):
+			return {}
+		if step.level <= level and step.level > best.get("level", 0):
+			best = step
+	return best
+
+
+## Every perk the game reads, with what it gives before its first step: 1 is a rate
+## that stays as it is, 0 a bonus that is not there. A new row needs its id here too.
+const PERK_BASES: Dictionary[String, float] = {
+	"run_drain": 1.0, "stamina_refill": 1.0, "climb_drain": 1.0, "lamp_reach": 1.0,
+	"air_use": 1.0, "extra_refills": 0.0, "extra_find": 0.0,
+}
+
+
+## The unknown ids already told: a card asks again each time it is written.
+var _unknown_perks: Dictionary[String, bool] = {}
+
+
+## The perk's row, or {} when its base or skill is wrong, so it gives and says nothing.
+func _perk_row(perk_id: String) -> Dictionary:
+	if not PERK_BASES.has(perk_id):
+		if not _unknown_perks.has(perk_id):
+			_unknown_perks[perk_id] = true
+			push_error("Perk \"%s\" is not in PERK_BASES, so it does nothing." % perk_id)
+		return {}
+	var perk: Dictionary = DataManager.get_record(SKILLS_TABLE, perk_id, "perks")
+	if typeof(perk.get("base")) not in [TYPE_INT, TYPE_FLOAT] or perk.base != PERK_BASES[perk_id] \
+			or not perk.get("skill") is String or not DataManager.has_record(SKILLS_TABLE, perk.skill, "skills"):
+		return {}
+	return perk
+
+
+func skill_perk(perk_id: String, player_id: String = "") -> float:
+	# Missing multipliers leave the rate alone. Missing bonuses give nothing.
+	var base: float = PERK_BASES.get(perk_id, 1.0)
+	var perk: Dictionary = _perk_row(perk_id)
+	if perk.is_empty():
+		return base
+	return float(_perk_step(perk, skill_level(perk.skill, player_id)).get("value", base))
+
+
 func take_skill_step(id: String, player_id: String) -> String:
 	return SkillPaths.choose(self, player_id, id, true)
 
@@ -5276,6 +5329,94 @@ func skill_text(skill_id: String, player_id: String = "") -> String:
 		SP811.integer(level), progress, "  farm" if is_farm_skill(skill_id) else ""]
 
 
+## The first level of a jump is known to the host and to FarmSync. Keep it only
+## while notifying listeners, including when one award leads to another.
+var _previous_level: int = 0
+
+
+func announce_skill_level(owner_id: String, skill: String, before: int, level: int) -> void:
+	var held: int = _previous_level
+	_previous_level = before
+	skill_leveled.emit(owner_id, skill, level)
+	_previous_level = held
+
+
+## What a level-up line starts with; the watch shows it as the sender.
+const SKILL_UP: String = "SKILL UP: "
+const MORE_REWARDS: String = " more reward"
+
+
+## The skill's milestones as {level, text}, lowest first, without any broken row
+## and without the words of a perk whose own row is broken.
+func _milestones(skill_id: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var rows: Variant = DataManager.get_record(SKILLS_TABLE, skill_id, "skills").get("milestones")
+	if rows is Array:
+		for row: Variant in rows:
+			if row is Dictionary and typeof(row.get("level")) in [TYPE_INT, TYPE_FLOAT] and row.get("text") is String:
+				out.append({"level": int(row.level), "text": row.text})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.level < b.level)
+	for perk: Dictionary in DataManager.get_records(SKILLS_TABLE, "perks"):
+		if perk.get("skill") is String and perk.skill == skill_id and PERK_BASES.has(str(perk.get("id", ""))):
+			return out.filter(func(row: Dictionary) -> bool:
+				return row.level not in [10, 30, 60] or row.level in _perk_levels(skill_id, row.level))
+	return out
+
+
+## A log line as the phone's card draws it. A level-up that counts more rewards
+## leaves out its heading there, or it would take three lines on a small phone.
+static func phone_card_line(line: String) -> String:
+	return line.trim_prefix(SKILL_UP) if line.begins_with(SKILL_UP) and line.contains(MORE_REWARDS) else line
+
+
+## One line for the phone. A jump past several rewards says the highest one and
+## counts the rest: all of them would not fit a small phone with large text.
+func skill_up_text(skill_id: String, level: int) -> String:
+	var skill: Dictionary = DataManager.get_record(SKILLS_TABLE, skill_id, "skills")
+	var line: String = SKILL_UP + "%s %s." % [skill.get("display_name", skill_id), SP811.integer(level)]
+	var before: int = _previous_level if _previous_level > 0 else level - 1
+	var passed: Array[Dictionary] = _milestones(skill_id).filter(func(row: Dictionary) -> bool:
+		return row.level > before and row.level <= level and row.text != "Nothing new yet.")
+	if passed.is_empty():
+		return line
+	var top: Dictionary = passed.pop_back()
+	line += " " + top.text
+	# The Skills page lists the perks in use. A better rate replaces the one before
+	# it, so that one is not a reward missed. Other skills' rewards are not listed there.
+	var perks: Array[int] = _perk_levels(skill_id, level)
+	if not perks.is_empty():
+		passed = passed.filter(func(row: Dictionary) -> bool: return row.level in perks)
+	if passed.is_empty():
+		return line
+	return "%s %s%s%s%s." % [line, SP811.integer(passed.size()), MORE_REWARDS, "" if passed.size() == 1 else "s",
+		"" if perks.is_empty() else " in Skills"]
+
+
+## The levels that gave the skill's perks in use at `level`, leaving older rates behind.
+func _perk_levels(skill_id: String, level: int) -> Array[int]:
+	var levels: Array[int] = []
+	for row: Dictionary in DataManager.get_records(SKILLS_TABLE, "perks"):
+		var perk: Dictionary = _perk_row(str(row.get("id", "")))
+		if perk.get("skill") == skill_id:
+			var step: Dictionary = _perk_step(perk, level)
+			if not step.is_empty():
+				levels.append(int(step.level))
+	return levels
+
+
+## The words for each perk in use, or the first one to come.
+func _perk_text(skill_id: String, player_id: String) -> String:
+	var level: int = skill_level(skill_id, player_id)
+	if level < 10:
+		return skill_milestone_text(skill_id, player_id) if not _perk_levels(skill_id, max_skill_level()).is_empty() else ""
+	var levels: Array[int] = _perk_levels(skill_id, level)
+	var lines: PackedStringArray = []
+	for row: Dictionary in _milestones(skill_id):
+		if row.level in levels:
+			lines.append(row.text)
+	return " ".join(lines)
+
+
 ## What the skill does at this level, and what it unlocks, for the skills view.
 func skill_effects_text(skill_id: String, player_id: String = "") -> String:
 	var parts: PackedStringArray = []
@@ -5292,6 +5433,9 @@ func skill_effects_text(skill_id: String, player_id: String = "") -> String:
 			continue
 		parts.append(str(unlock.get("display_name", unlock.get("id", ""))) if has_skill_unlock(str(unlock.get("id", "")), player_id)
 			else "Level %s: %s" % [SP811.integer(int(needs[skill_id])), unlock.get("display_name", unlock.get("id", ""))])
+	var perks: String = _perk_text(skill_id, player_id)
+	if perks != "":
+		parts.append(perks)
 	return "; ".join(parts) if not parts.is_empty() else "No effect yet"
 
 
@@ -5333,15 +5477,14 @@ func skill_ways_text(skill_id: String) -> String:
 ## The next milestone over the player's level, "Level 10: ...", or the last
 ## one with "(reached)" once every milestone is behind them.
 func skill_milestone_text(skill_id: String, player_id: String = "") -> String:
-	var rows: Variant = DataManager.get_record(SKILLS_TABLE, skill_id, "skills").get("milestones", [])
-	if not rows is Array or (rows as Array).is_empty():
+	var rows: Array[Dictionary] = _milestones(skill_id)
+	if rows.is_empty():
 		return ""
 	var level: int = skill_level(skill_id, player_id)
-	for row: Variant in rows:
-		if row is Dictionary and int(row.get("level", 0)) > level:
-			return "Level %s: %s" % [SP811.integer(int(row["level"])), row.get("text", "")]
-	var last: Dictionary = (rows as Array)[-1]
-	return "Level %s: %s (reached)" % [SP811.integer(int(last.get("level", 0))), last.get("text", "")]
+	for row: Dictionary in rows:
+		if row.level > level:
+			return "Level %s: %s" % [SP811.integer(row.level), row.text]
+	return "Level %s: %s (reached)" % [SP811.integer(rows[-1].level), rows[-1].text]
 
 
 ## Host: gives `amount` XP in any skill to `player_id` ("" is the local player)
@@ -6312,8 +6455,9 @@ func give_skill_xp(skill: String, gained: int, player_id: String) -> void:
 	var owner_id: String = "" if farm else player_id
 	skill_xp_changed.emit(owner_id, skill)
 	var level: int = _level_for_xp(before + gained)
-	if level > _level_for_xp(before):
-		skill_leveled.emit(owner_id, skill, level)
+	var previous: int = _level_for_xp(before)
+	if level > previous:
+		announce_skill_level(owner_id, skill, previous, level)
 
 
 # --- Quests (docs/design/quests_levels_story.md section 5) ----------------------
@@ -20218,17 +20362,21 @@ func forage_finish(ticket: int, quality: int, player_id: String = "") -> Diction
 		if why == TradeRules.room_problem(self, good, 1):
 			why += " The find is still here."
 		return {"ok": false, "reason": why}
-	var extra: bool = play.style == "lucky" and quality >= 700 and TradeRules.room_problem(self, good, 2) == ""
-	_collect_forage(play.id, who, int(extra), quality >= 850, play.style == "lucky")
-	return {"ok": true, "count": 1 + int(extra)}
+	var lucky: bool = play.style == "lucky"
+	var extra: int = _collect_forage(play.id, who, lucky and quality >= 700, quality >= 850, lucky)
+	return {"ok": true, "count": 1 + extra}
 
 
+const SHARP_EYES: String = "Sharp eyes: one extra."
+
+
+## The plain pick uses its existing string reply to tell the picker about a bonus.
 func take_forage(find_id: String, layout_day: int, player_id: String = "") -> String:
 	var who: String = _player(player_id)
 	var why: String = _forage_problem(find_id, layout_day, who)
-	if why == "":
-		_collect_forage(find_id, who)
-	return why
+	if why != "":
+		return why
+	return SHARP_EYES if _collect_forage(find_id, who) > 0 else ""
 
 
 func _forage_problem(find_id: String, layout_day: int, who: String) -> String:
@@ -20264,12 +20412,22 @@ func _forage_problem(find_id: String, layout_day: int, who: String) -> String:
 	return TradeRules.room_problem(self, Forage.good(find.kind), spec.count)
 
 
-func _collect_forage(find_id: String, who: String, extra: int = 0, great: bool = false, lucky: bool = false) -> void:
+## One draw per picker and find. Dew belongs to the same morning on both sides of dawn.
+func _sharp_eyes(find_id: String, day: int, who: String) -> bool:
+	var chance: float = skill_perk("extra_find", who)
+	return chance > 0.0 and ZoneDepth.stream(world_seed, "forage/%s/%s" % [find_id, who], 0, day) % 100 < roundi(chance * 100.0)
+
+
+func _collect_forage(find_id: String, who: String, won_lucky: bool = false, great: bool = false, lucky: bool = false) -> int:
 	var day: int = GameClock.get_day_index()
 	var taken: Array[String] = forage_taken_today()
 	var find: Dictionary = ZoneDepth.find_in(Forage.current(world_seed), find_id)
 	var spec: Dictionary = Forage.KINDS[find.kind]
 	var good: String = Forage.good(find.kind)
+	var extra: int = 0
+	var morning: int = day + int(find.kind == "dew" and Forage.early_dew())
+	if good != "" and (won_lucky or _sharp_eyes(find_id, morning, who)) and TradeRules.room_problem(self, good, spec.count + 1) == "":
+		extra = 1
 	# Keep both mornings in the book if the farm was awake for both.
 	if Forage.early_dew():
 		taken.assign(Forage.prune(forage_taken, day).get("ids", []))
@@ -20297,6 +20455,7 @@ func _collect_forage(find_id: String, who: String, extra: int = 0, great: bool =
 		TradeRules._announce(self, good)
 	_walkers().mining_pose(who, "forage", find.id, "cheer" if lucky else "pick")
 	forage_changed.emit()
+	return extra
 
 
 func gnat_jar(day: int, slot: int, player_id: String) -> String:

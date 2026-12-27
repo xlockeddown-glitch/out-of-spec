@@ -214,7 +214,9 @@ func _resize(animate: bool = false) -> void:
 	if _growth:
 		_growth.kill()
 		_growth = null
-	var height: float = key.position.y + 25 + (EXTRA if not _lines.is_empty() else 0.0)
+	var height: float = key.position.y + 25
+	if not _lines.is_empty():
+		height += EXTRA + ROW * maxi(0, mini(body.get_line_count(), body.max_lines_visible) - 2)
 	if animate and not GameSettings.reduced_effects() and height != face.size.y:
 		_growth = create_tween()
 		_growth.tween_method(_height, face.size.y, height, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
@@ -279,6 +281,8 @@ func _preview(animate: bool) -> void:
 	if shown:
 		sender.text = _lines[0].who
 		body.text = _lines[0].text
+		# A level-up is told whole, so the watch grows by a row if it needs a third line.
+		body.max_lines_visible = 3 if GameState.SKILL_UP == sender.text + ": " else 2
 		sender.add_theme_color_override("font_color", ScopeTheme.AMBER if _lines[0].urgent else ScopeTheme.TEAL)
 	_resize(animate)
 

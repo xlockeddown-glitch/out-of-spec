@@ -45,6 +45,9 @@ var clock_s: float = 0.0
 var air_used_s: float = 0.0
 ## Slice 330: a meal's suit_air buff, below 1 (MealBuffs.factor): the scene sets it each tick.
 var air_use_mult: float = 1.0
+var air_perk: float = 1.0
+var lamp_mult: float = 1.0
+var extra_refills: int = 0
 var cold_used_s: float = 0.0
 ## This visit's refills taken (not saved).
 var refills_used: int = 0
@@ -514,7 +517,7 @@ func refill_air() -> void:
 
 func tick_air(delta: float) -> void:
 	if area.has_hazard("air"):
-		air_used_s += delta * air_use_mult
+		air_used_s += delta * air_use_mult * air_perk
 
 
 func tick_cold(delta: float) -> void:
@@ -548,18 +551,19 @@ func cold_left_s() -> float:
 ## (a powered room is lit).
 func light_reach_m(cell: Variant = null) -> float:
 	if cell is Vector2i:
-		return LIT_TORCH_M if lit_at(cell) else DARK_TORCH_M
-	return DARK_TORCH_M if area.has_hazard("dark") else LIT_TORCH_M
+		return light_reach_at(cell)
+	return DARK_TORCH_M * lamp_mult if area.has_hazard("dark") else LIT_TORCH_M
 
 
-## The torch's reach standing in `cell`: short only inside the area's dark section.
+## A room's breaker takes precedence over the dark section of a crawl.
 func light_reach_at(cell: Vector2i) -> float:
-	return DARK_TORCH_M if area.is_dark_cell(cell) else LIT_TORCH_M
+	var dark: bool = area.is_dark_cell(cell) if area.rooms.is_empty() else not lit_at(cell)
+	return DARK_TORCH_M * lamp_mult if dark else LIT_TORCH_M
 
 
-## A refill station's air, at most REFILL_USES a visit. "" or why not.
+## Stations share one allowance for this visit.
 func use_refill() -> String:
-	if refills_used >= REFILL_USES:
+	if refills_left() == 0:
 		return "Empty"
 	refills_used += 1
 	air_used_s = 0.0
@@ -567,7 +571,7 @@ func use_refill() -> String:
 
 
 func refills_left() -> int:
-	return maxi(0, REFILL_USES - refills_used)
+	return maxi(0, REFILL_USES + extra_refills - refills_used)
 
 
 ## True when stepping to `cell` is a fall (a ledge, in an area with falls).
@@ -605,6 +609,9 @@ func copy_visit_to(other: WalkAreaState) -> void:
 	other.air_used_s = air_used_s
 	other.cold_used_s = cold_used_s
 	other.refills_used = refills_used
+	other.air_perk = air_perk
+	other.lamp_mult = lamp_mult
+	other.extra_refills = extra_refills
 	other.carrying = carrying
 	other.thaw_s = thaw_s.duplicate()
 
