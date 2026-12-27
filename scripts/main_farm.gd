@@ -3561,7 +3561,7 @@ func _take_pole() -> void:
 	elif answer != "":
 		_hud.push_log(str(answer))
 	else:
-		_hud.push_log("You took a spare pole.")
+		_hud.push_log("It's a loaner. You can build your own at the bench.")
 
 
 func _fish_frost_pool() -> void:

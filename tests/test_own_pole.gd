@@ -234,3 +234,84 @@ func test_bar_uses_host_not_local_pole() -> String:
 		var matches: bool = is_equal_approx(ui._bar.width, 0.24 * 1.12) and is_equal_approx(ui._bar.speed, 1.6 * 0.91)
 		ui.close()
 		return "" if matches else "The client replaced the host's fit.")
+
+
+const Bench := preload("res://scripts/ui/rod_bench_ui.gd")
+
+
+func _tap(view: Window, event: InputEvent) -> void:
+	for down: bool in [true, false]:
+		event.set("pressed", down)
+		view.push_input(event, true)
+
+
+func test_bench_with_phone_and_each_device() -> String:
+	return await preload("res://tests/test_planboard_kestrel_ui.gd").new()._with_state(func() -> String:
+		var tree := Engine.get_main_loop() as SceneTree
+		var root: Window = tree.root
+		var scale_before: float = root.content_scale_factor
+		var mode: int = MinigameSettings.mode()
+		var blocked: bool = RoverController.input_blocked
+		var hud: FieldPhoneHUD = preload("res://ui/field_phone_hud.tscn").instantiate()
+		GameState.new_farm()
+		GameState.stone = 10
+		GameState.crystal_ore = 1
+		CoopWalkers.stand(ME, Vector3(Fishing.BENCH.x, 0, Fishing.BENCH.y))
+		root.content_scale_factor = 1.25
+		root.content_scale_factor = 1.25 * root.get_visible_rect().size.x / 1024
+		root.add_child(hud)
+		var ui := Bench.new()
+		root.add_child(ui)
+		MinigameSettings.set_mode(MinigameSettings.Mode.STANDARD)
+		ui.open()
+		await tree.process_frame
+		var why: String = ""
+		var room: Rect2 = root.get_visible_rect()
+		room.size.x *= FieldPhoneHUD.left_anchor(room.size)
+		if not ui._close.has_focus() or not room.encloses(ui._book.get_global_rect()):
+			why = "Unsafe focus or page under the phone."
+		for i: int in 3:
+			var key := ui._keys[i]
+			if i == 0:
+				var click := InputEventMouseButton.new()
+				click.button_index = MOUSE_BUTTON_LEFT
+				click.position = key.get_global_rect().get_center()
+				_tap(root, click)
+			elif i == 1:
+				key.grab_focus()
+				var enter := InputEventKey.new()
+				enter.keycode = KEY_ENTER
+				_tap(root, enter)
+			else:
+				var pad := InputEventJoypadButton.new()
+				pad.button_index = JOY_BUTTON_DPAD_UP
+				_tap(root, pad)
+				pad.button_index = JOY_BUTTON_A
+				_tap(root, pad)
+			await tree.process_frame
+			if ui._game == null or not room.encloses(ui._game.get_node("Panel").get_global_rect()):
+				why += " Missing or clipped game %d." % i
+				break
+			ui._game.skip()
+			await tree.process_frame
+			if not ui._close.has_focus() or GameState.fishing_poles.get(ME, {}).get("parts", {}).get(Fishing.PARTS[i]) != 0:
+				why += " Skip did not fit %d safely." % i
+		if ui._color.visible:
+			var colors: Dictionary = {}
+			for i: int in 5:
+				ui._color.pressed.emit()
+				colors[GameState.fishing_poles[ME].color] = true
+			if colors.size() != 5 or GameState.stone != 6 or GameState.crystal_ore != 0:
+				why += " Paint was not free."
+		else:
+			why += " No paint."
+		var back := InputEventJoypadButton.new()
+		back.button_index = JOY_BUTTON_B
+		_tap(root, back)
+		if ui.visible or blocked != RoverController.input_blocked:
+			why += " Could not leave the bench."
+		ui.free()
+		hud.free()
+		MinigameSettings.set_mode(mode)
+		root.content_scale_factor = scale_before
+		return why)

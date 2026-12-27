@@ -72,6 +72,8 @@ const COLOR_SPOOL := Color(1, 1, 1)
 
 ## True for the un-scored practice swing before a player's first real round.
 var practice: bool = false
+## The rod bench uses the same motion to lower a line ring.
+var setup_hint: String = ""
 ## Display name of a co-op helper holding the standard steady, or "" when alone.
 var helper_name: String = ""
 
@@ -370,18 +372,22 @@ func _begin(next: Stage) -> void:
 	_time = 0.0
 	# A push never carries into a stage: each takes a press of its own.
 	_let_go()
+	var hint: String = MinigameHelper.with_hint(MinigameScore.practice_hint(setup_hint if setup_hint != "" else SKIP_HINT, practice), helper_name, practice)
 	match next:
 		Stage.READY:
 			_stage_label.text = "THE SPOOL IS SWAYING"
-			_hint_label.text = "Left and Right move your hand. Keep the spool over the slot as it lowers. Press either to start.\n" + MinigameHelper.with_hint(MinigameScore.practice_hint(SKIP_HINT, practice), helper_name, practice)
+			_hint_label.text = "Left and Right move your hand. Keep the spool over the slot as it lowers. Press either to start.\n" + hint
 		Stage.LOWER:
 			_stage_label.text = "THREAD THE SPOOL"
-			_hint_label.text = "Left and Right move your hand. It counts as the spool goes into the slot.\n" + MinigameHelper.with_hint(MinigameScore.practice_hint(SKIP_HINT, practice), helper_name, practice)
+			_hint_label.text = "Left and Right move your hand. It counts as the spool goes into the slot.\n" + hint
 		Stage.RESULT:
 			_stage_label.text = "SPOOL SEATED"
-			_hint_label.text = MinigameScore.practice_result(_score, MinigameScore.seat_text(_score), practice)
+			_hint_label.text = MinigameScore.practice_result(_score, MinigameScore.setup_result_text(_score) if setup_hint != "" else MinigameScore.seat_text(_score), practice)
 			_left_button.disabled = true
 			_right_button.disabled = true
+	if setup_hint != "":
+		_stage_label.text = _stage_label.text.replace("THE SPOOL", "THE RING").replace("SPOOL SEATED", "RING SEATED")
+		_hint_label.text = _hint_label.text.replace("spool", "ring")
 	_view.queue_redraw()
 
 
@@ -467,11 +473,14 @@ func _draw_view() -> void:
 	_view.draw_colored_polygon(PackedVector2Array([
 		Vector2(hand_x - 9.0, 4.0), Vector2(hand_x + 9.0, 4.0), Vector2(hand_x, 16.0)]), COLOR_SPOOL)
 	_view.draw_line(Vector2(hand_x, 16.0), Vector2(spool_x, spool_y - spool_h * 0.5), COLOR_TICK, 2.0)
-	var core_w: float = 12.0
-	var flange_w: float = 24.0
-	_view.draw_rect(Rect2(spool_x - core_w * 0.5, spool_y - spool_h * 0.5, core_w, spool_h), COLOR_SPOOL)
-	_view.draw_rect(Rect2(spool_x - flange_w * 0.5, spool_y - spool_h * 0.5, flange_w, 5.0), mark)
-	_view.draw_rect(Rect2(spool_x - flange_w * 0.5, spool_y + spool_h * 0.5 - 5.0, flange_w, 5.0), mark)
+	if setup_hint != "":
+		_view.draw_arc(Vector2(spool_x, spool_y), 13.0, 0, TAU, 20, mark, 5.0, true)
+	else:
+		var core_w: float = 12.0
+		var flange_w: float = 24.0
+		_view.draw_rect(Rect2(spool_x - core_w * 0.5, spool_y - spool_h * 0.5, core_w, spool_h), COLOR_SPOOL)
+		_view.draw_rect(Rect2(spool_x - flange_w * 0.5, spool_y - spool_h * 0.5, flange_w, 5.0), mark)
+		_view.draw_rect(Rect2(spool_x - flange_w * 0.5, spool_y + spool_h * 0.5 - 5.0, flange_w, 5.0), mark)
 	# In words too.
 	var font: Font = get_theme_default_font()
 	if _stage == Stage.LOWER:

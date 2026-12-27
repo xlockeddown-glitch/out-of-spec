@@ -338,6 +338,11 @@ func _build_bar(column: VBoxContainer) -> void:
 	_water = ScopeTheme.label("", ScopeTheme.CARD_INK_MUTED, 18)
 	_water.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_water)
+	var pole: Dictionary = GameState.fishing_poles.get(GameState.local_player_id, {})
+	if pole.get("kind") == "own":
+		var line: String = "Your pole: Steady %s, Smooth %s, Reach %s" % [MinigameScore.grade_name(pole.parts.rod),
+			MinigameScore.grade_name(pole.parts.drag), MinigameScore.grade_name(pole.parts.rings)]
+		column.add_child(ScopeTheme.label(line, ScopeTheme.CARD_INK_MUTED, 18))
 	_info = ScopeTheme.label("Casting...", ScopeTheme.CARD_INK, 20)
 	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if _spot == Fishing.PUCKER_LAKE:
