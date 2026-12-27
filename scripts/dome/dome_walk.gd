@@ -27,6 +27,8 @@ func _ready() -> void:
 	GameState.farm_loaded.connect(_arrive)
 	# Keep hearing pause even when the rest of the scene stops.
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# The room projects the station name and the verb onto this frame's view.
+	process_priority = get_parent().process_priority - 1
 	model.process_mode = Node.PROCESS_MODE_PAUSABLE
 	_measure()
 	get_tree().node_removed.connect(_forget)
@@ -45,12 +47,15 @@ func _changed(_node: Node) -> void:
 
 
 func _forget(node: Node) -> void:
+	if node is Label3D:
+		_cards.erase(node)
 	if node is GeometryInstance3D:
 		_solids.erase(node)
 		_cover.erase(node)
 		_faded.erase(node)
 	if node is Clickable:
 		stations.erase(node)
+		_marks.erase(node)
 		if node == target:
 			target = null
 
@@ -58,8 +63,8 @@ func _forget(node: Node) -> void:
 func _dress() -> void:
 	var who: String = GameState.local_player_id
 	model.dress_suit(who)
-	model.set_loadout(GameState.loadout_of(GameState.local_player_id)["parts"])
-	model.set_coat_color(GameState.lab_coat_color(GameState.local_player_id))
+	model.set_loadout(GameState.loadout_of(who)["parts"])
+	model.set_coat_color(GameState.lab_coat_color(who))
 
 
 func _arrive() -> void:
@@ -234,15 +239,25 @@ func _stations() -> void:
 		_track(node)
 	get_tree().node_added.connect(_track)
 	var feeder: FeederBox = get_parent().get_node("FeederBox")
-	for item: Clickable in [feeder.box_click, feeder.tap_click, get_parent().get_node("TransferSpot").tray_click]:
-		var mark := Label3D.new()
-		mark.text = "!"
-		mark.font_size = 42
-		mark.position = Vector3.UP * 1.12
-		ZoomLabel.dress(mark, ScopeTheme.AMBER)
-		mark.hide()
-		item.add_child(mark)
-		_marks[item] = mark
+	var board: CorkBoard = get_parent().get_node("CorkBoard")
+	_mark(feeder.box_click)
+	_mark(feeder.tap_click)
+	_mark(get_parent().get_node("TransferSpot").tray_click)
+	_mark(board.click, 0.55)
+	# The status card already announces this spool. Its click appears with it.
+	_mark(get_parent().get_node("%SpoolPickup"), 0.45).show()
+
+
+func _mark(item: Clickable, height: float = 1.12) -> Label3D:
+	var mark := Label3D.new()
+	mark.text = "!"
+	mark.font_size = 42
+	mark.position = Vector3.UP * height
+	ZoomLabel.dress(mark, ScopeTheme.AMBER)
+	mark.hide()
+	item.add_child(mark)
+	_marks[item] = mark
+	return mark
 
 
 func _track(node: Node) -> void:
@@ -269,6 +284,8 @@ func _attention(delta: float) -> void:
 	_marks[feeder.box_click].visible = not SpiderCare.hungry(GameState).is_empty()
 	_marks[feeder.tap_click].visible = SpiderCare.water_is_due(GameState)
 	_marks[get_parent().get_node("TransferSpot").tray_click].visible = GameState.transfer_stage in ["draft", "case"]
+	var board: CorkBoard = get_parent().get_node("CorkBoard")
+	_marks[board.click].visible = GameState.credential_stage == FormC1.POSTED
 
 
 ## Use the center of the first hit shape, including those whose parent is the
@@ -314,6 +331,8 @@ func pick() -> Clickable:
 
 
 func station_name(item: Clickable) -> String:
+	if item.name == &"SpoolPickup":
+		return "SILK SPOOL"
 	if item.name == &"FishTankClick":
 		return "FISH TANK"
 	if item.name == &"FabricationBench":
@@ -335,7 +354,7 @@ func station_name(item: Clickable) -> String:
 		return "OLD STANDARDS"
 	if item.name == &"TrayClick":
 		return item.hint.to_upper()
-	var words: String = item.hint.get_slice(":", 0).trim_prefix("Look at the ").strip_edges()
+	var words: String = item.hint.get_slice(":", 0).trim_prefix("Look at the ").trim_prefix("Inspect the ").strip_edges()
 	return (words if words != "" else VerbPrompt.verb_of(item)).to_upper()
 
 
