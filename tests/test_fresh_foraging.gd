@@ -204,3 +204,157 @@ func _together(farm: GameStateScript, guest: Node) -> String:
 			return "Leaving kept the find busy."
 		return farm.take_forage(find.id, day, ME)
 	return "No buried find."
+
+
+# Sample the marks a few frames apart, just as on the panel.
+func _simulate(style: String, mode: int, delay: int) -> float:
+	if mode == MinigameSettings.Mode.OFF:
+		return MiningBar.OFF_SCORE / 10.0
+	var bar := ForageBar.new(style, mode)
+	var held: bool = false
+	for frame: int in 370:
+		var was: bool = held
+		if frame % delay == 0:
+			if style == "dig" and not bar.pressing:
+				bar.select(3 - bar.index)
+			if bar.task() == "glow":
+				held = bar.marker >= bar.target
+			else:
+				held = bar.marker <= bar.target and bar.scores.size() == bar.index
+		bar.step(1.0 / 60, held, held and not was, was and not held)
+		if bar.finished:
+			if frame < 119 or frame > 361 or not MiningBar.beats_in_time(ForageBar.BEATS[style], roundi((frame + 1) * 1000.0 / 60), mode):
+				return -10000
+			return bar.result() / 10.0
+	return -10000
+
+
+func test_simulated_player() -> String:
+	for mode: int in MinigameSettings.Mode.values():
+		var means: Dictionary = {}
+		for style: String in ForageBar.BEATS:
+			var total: float = 0
+			for delay: int in range(2, 6):
+				total += _simulate(style, mode, delay)
+			means[style] = total / 4
+		print("Foraging mode ", mode, " ", means)
+		for style: String in means:
+			if means[style] < 60 or absf(means[style] - means.brush) > 10:
+				return "Quality drift in %s." % style
+	return ""
+
+
+func test_small_panel_replies_controls_and_cleanup() -> String:
+	return await preload("res://tests/test_planboard_kestrel_ui.gd").new()._with_state(_pages)
+
+
+func _pages() -> String:
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	var size: Vector2i = root.size
+	var scale: float = root.content_scale_factor
+	var away: bool = GameSettings.put_away()
+	var before: Callable = FarmCommands.remote
+	var outside: Dictionary = CoopWalkers.out.duplicate(true)
+	var riding: Dictionary = CoopWalkers.riding.duplicate()
+	var reduced: bool = GameSettings.reduced_effects()
+	var mode: int = MinigameSettings.mode()
+	root.size = Vector2i(1024, 576)
+	root.content_scale_factor = 1.25
+	if away:
+		GameSettings.toggle_phone()
+	var phone: FieldPhoneHUD = preload("res://ui/field_phone_hud.tscn").instantiate()
+	root.add_child(phone)
+	MinigameSettings.set_mode(0)
+	FarmCommands.guest = true
+	var why: String = await _exercise(root, phone)
+	phone.free()
+	CoopWalkers.out.assign(outside)
+	CoopWalkers.riding.assign(riding)
+	FarmCommands.remote = before
+	GameSettings.set_reduced_effects(reduced)
+	MinigameSettings.set_mode(mode)
+	if away:
+		GameSettings.toggle_phone()
+	root.size = size
+	root.content_scale_factor = scale
+	return why
+
+
+func _exercise(root: Window, phone: FieldPhoneHUD) -> String:
+	var who: String = GameState.local_player_id
+	var find: Dictionary = {"id": "stone_0", "kind": "stone", "at": Vector2.ZERO}
+	var blocked: bool = RoverController.input_blocked
+	var calls: Array[StringName] = []
+	var host: Dictionary = {"style": "", "pay": false}
+	FarmCommands.remote = func(action: StringName, _args: Array) -> Variant:
+		calls.append(action)
+		if action == &"forage_cancel":
+			return ""
+		if action == &"forage_start" and host.style != "":
+			return {"ok": true, "style": host.style, "ticket": 42}
+		return {"ok": true, "count": 2} if host.pay else null
+	for way: String in ["lost", "mouse", "pad", "key", "brush", "dig", "lift", "walk", "ride", "load", "result"]:
+		CoopWalkers.riding.erase(who)
+		CoopWalkers.stand(who, Vector3.UP * 9)
+		host.style = {"lost": "", "mouse": "brush", "key": "glow", "pad": "dig"}.get(way, "lucky")
+		host.pay = way == "result"
+		calls.clear()
+		var page := ForageUI.new()
+		root.add_child(page)
+		page.set_process(false)
+		page._find = find
+		page._ask(false)
+		if way != "lost":
+			await root.get_tree().process_frame
+			await root.get_tree().process_frame
+			var panel: Rect2 = page._panel.get_global_rect()
+			if not page._track.has_focus() or phone.put_away or panel.intersects(phone.get_global_rect()) or not page.get_global_rect().encloses(panel):
+				return "Bad first focus or panel %s beside phone %s." % [panel, phone.get_global_rect()]
+			match way:
+				"mouse", "pad", "key":
+					var event: InputEvent
+					if way == "mouse":
+						var click := InputEventMouseButton.new()
+						click.position = page._track.get_global_rect().get_center()
+						click.button_index = MOUSE_BUTTON_LEFT
+						event = click
+					elif way == "pad":
+						var pad := InputEventJoypadButton.new()
+						pad.button_index = JOY_BUTTON_A
+						event = pad
+					else:
+						page._process(0.69)
+						event = preload("res://tests/test_claim_world.gd").new()._press(KEY_E)
+					event.set("pressed", true)
+					page._input(event)
+					page._process(0.45 if way == "mouse" else 0.26)
+					event.set("pressed", false)
+					page._input(event)
+					if page._bar.scores.is_empty() or page._bar.scores[0] < 0.85:
+						return "Missed input by " + way
+					page._process(5)
+					if not calls.has(&"forage_finish"):
+						return "Never asked to finish."
+				"walk":
+					CoopWalkers.stand(who, Vector3.RIGHT * 3.51)
+					page._process(0)
+				"ride":
+					CoopWalkers.riding[who] = GameState.ROVER
+					page._process(0)
+				"load": GameState.farm_loaded.emit()
+				_:
+					page._process(0.4 if way == "brush" else (1.2 if way == "dig" else 2.5))
+					if way == "result":
+						GameSettings.set_reduced_effects(true)
+						page._process(2)
+						if not page.paid or page._finish_time != 0:
+							return "Lost the still picture."
+					var back := InputEventJoypadButton.new()
+					back.button_index = JOY_BUTTON_B
+					back.pressed = true
+					page._input(back)
+		if not page._closed or page._held or RoverController.input_blocked != blocked or FarmCommands._waiting:
+			return "Panel stayed open after " + way
+		if calls.has(&"forage_cancel") == host.pay:
+			return "Wrong reservation after " + way
+	return ""

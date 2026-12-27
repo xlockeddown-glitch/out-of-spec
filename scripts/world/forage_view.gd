@@ -3,6 +3,7 @@ extends Node3D
 
 signal list_found
 
+var screen: Node
 var day: int = -1
 var left: Array[Dictionary] = []
 var _spots: Array[Dictionary] = []
@@ -120,6 +121,18 @@ func target() -> Dictionary:
 			nearest = away
 			_target = {"at": _ground(find.at), "action": &"interact", "forage": find, "day": day,
 				"verb": "%s %s" % [{"print": "Follow", "heap": "Search"}.get(find.kind, "Pick up"), Forage.KINDS[find.kind].name.to_lower()]}
+	if not _target.is_empty():
+		var id: String = _target.forage.id
+		var level: int = GameState.skill_level("scavenging", GameState.local_player_id)
+		var style: String = ForageBar.choose(GameState.world_seed, day, id, level, false, Forage.early_dew())
+		if style == "lucky":
+			_target.verb = "Something odd here"
+		elif style != "pick":
+			_target.verb = ForageUI.NAMES[style]
+		elif MinigameSettings.mode() != MinigameSettings.Mode.OFF and ForageBar.choose(GameState.world_seed, day, id, level, true, Forage.early_dew()) != "pick":
+			_target.mastered = true
+			_target.verb += " (hold to play)"
+		_target.style = style
 	return _target
 
 
@@ -130,7 +143,21 @@ func pick_up(use: Dictionary) -> String:
 	var find: Dictionary = use.forage
 	var before: int = GameState.shopping_lists.size()
 	var farm := _loads
-	var answer: String = await FarmCommands.request(&"take_forage", [find.id, use.day])
+	var answer: String
+	var message: String = ""
+	if use.get("style", "pick") != "pick" or use.get("mastered", false):
+		var page := ForageUI.new()
+		screen.add_child(page)
+		page.start(find, use.day, use.get("mastered", false))
+		answer = await page.done
+		if farm != _loads:
+			return ""
+		_asking = false
+		if not page.paid:
+			return answer
+		message = page.words
+	else:
+		answer = await FarmCommands.request(&"take_forage", [find.id, use.day])
 	if farm != _loads:
 		return ""
 	_asking = false
@@ -145,7 +172,7 @@ func pick_up(use: Dictionary) -> String:
 		else:
 			_wait_for_list(before)
 		return ""
-	return "Picked up %s." % TradeRules.good_name(Forage.good(find.kind))
+	return message if message != "" else "Picked up %s." % TradeRules.good_name(Forage.good(find.kind))
 
 
 # A guest's farm copy may still be waiting for a full resync. Show the card once it holds the new list.

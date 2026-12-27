@@ -485,6 +485,7 @@ func _ready() -> void:
 	_nails.message.connect(_hud.push_log)
 	$WorldView/WorldViewport/World.add_child(_nails)
 	_forage = ForageView.new()
+	_forage.screen = self
 	_forage.list_found.connect(SideCardUI.open_list.bind(self))
 	$WorldView/WorldViewport/World.add_child(_forage)
 	$WorldView/WorldViewport/World/Sun.daylight_changed.connect(_forage.refresh)
@@ -3452,6 +3453,12 @@ func _use_tool(target: Dictionary) -> bool:
 	return true
 
 
+func _pick_forage() -> void:
+	var message: String = await _forage.pick_up(verb_target())
+	if is_inside_tree() and message != "":
+		_hud.push_log(message)
+
+
 func _input(event: InputEvent) -> void:
 	# Take a slot click before the scenery behind it can hear it.
 	if _toolbar != null and (event is InputEventMouseButton or event is InputEventJoypadMotion):
@@ -3459,9 +3466,12 @@ func _input(event: InputEvent) -> void:
 		if _toolbar.switch(event, _world_view.clear_rect(), _bram_bay.rover_inside):
 			get_viewport().set_input_as_handled()
 			return
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _verb_prompt != null and _verb_prompt.visible and _verb_prompt.get_global_rect().has_point(event.position) and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()) and verb_target().has("nails"):
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _verb_prompt != null and _verb_prompt.visible and _verb_prompt.get_global_rect().has_point(event.position) and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()) and (verb_target().has("nails") or verb_target().has("forage")):
 		get_viewport().set_input_as_handled()
-		_nails.use()
+		if verb_target().has("forage"):
+			_pick_forage()
+		else:
+			_nails.use()
 		return
 	if PlaytestNotes.is_typing():
 		return
@@ -3811,9 +3821,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_nails.use()
 	elif event.is_action_pressed(&"interact") and verb_target().has("forage") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
-		var message: String = await _forage.pick_up(verb_target())
-		if is_inside_tree() and message != "":
-			_hud.push_log(message)
+		_pick_forage()
 	elif event.is_action_pressed(&"interact") and verb_target().has("pucker") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 483: a stream's bucket or meter, and the pan
 		_use_pucker(verb_target()["pucker"])
