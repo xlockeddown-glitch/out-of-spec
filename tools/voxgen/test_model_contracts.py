@@ -387,7 +387,7 @@ def test_contracts_file_layout_and_completeness():
     raw_text = CONTRACTS_PATH.read_text(encoding="utf-8")
     loaded = json.loads(raw_text)
     keys = list(loaded.keys())
-    assert len(keys) == 187 178
+    assert len(keys) == 203
     assert keys == sorted(keys)
     assert set(ALLOWED_ROOT_DIFFS) <= set(keys)
     assert set(ALLOWED_PART_DIFFS) <= set(keys)
@@ -518,18 +518,14 @@ def test_script_never_writes_contracted_models_into_assets(script, tmp_path, mon
     monkeypatch.setattr(sys, "argv", [script])
     runpy.run_path(str(VOXGEN / script), run_name="__main__")
     written = {p.stem for p in fake_assets.rglob("*") if p.suffix in (".glb", ".vox")}
-    if script in ("build_river_pump.py", "build_river_plants.py", "build_river_bridge.py",
-                  "build_river_plant_small.py", "build_river_plant.py", "build_river_pipes.py", "build_short_measure.py"):
-        assert not written
-        out = tmp_path / "outside" not written:
+    if not written:
         # A fully contracted set must still export the originals outside assets.
         outside = tmp_path / "export"
-        monkeypatch.setattr(sys, "argv", [script, "--out", str(out) str(outside)])
+        monkeypatch.setattr(sys, "argv", [script, "--out", str(outside)])
         runpy.run_path(str(VOXGEN / script), run_name="__main__")
-        exported = {p.stem for p in out.glob("*.glb")} outside.glob("*.glb")}
+        exported = {p.stem for p in outside.glob("*.glb")}
         assert exported and exported <= set(CONTRACTS)
-    else:
-        assert written, "the script wrote nothing"        assert not list(fake_assets.rglob("*.glb"))
+        assert not list(fake_assets.rglob("*.glb"))
     assert not written & set(CONTRACTS), sorted(written & set(CONTRACTS))
 
 

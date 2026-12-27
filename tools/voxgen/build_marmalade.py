@@ -7,7 +7,7 @@ from math import cos, hypot, sin, sqrt
 from pathlib import Path
 
 from build_maybe import disc, preview, stack
-from build_models import OUT, parse_out_arg, skip_contracted
+from build_models import OUT
 from voxlib import Model
 
 # Cream enamel, baked clay, patched saddle leather and dusty sage.
@@ -520,10 +520,9 @@ def preview_sheet(models):
 
 if __name__ == "__main__":
     models = (marmalade_rover(), claim_board(), claim_stake(), sighting_mark(), check_post(), patch_sign())
-    out, explicit, _ = parse_out_arg(None, OUT, ("--preview",))
     out, explicit, rest = bm.parse_out_arg(None, OUT, ("--preview",))
     for model in models:
-        if skip_contracted(model.name, bm.skip_contracted(model.name, out, explicit):
+        if bm.skip_contracted(model.name, out, explicit):
             continue
         (out / "source").mkdir(parents=True, exist_ok=True)
         model.write_glb(out / f"{model.name}.glb")
