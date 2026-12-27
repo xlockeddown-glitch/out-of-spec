@@ -10,9 +10,9 @@ var _ground: Ground = Ground.new()
 func test_original_six_for_sixty_days() -> String:
 	# Slice 707, including slot ids, kinds, order and coordinates. Slice 765 moved only the finds
 	# that lay on the two house lots, and the few that those then took the place of.
-	# Batch 66 (footpaths, the turned bay and its job board) closed some spots and opened a few;
+	# Batch 66 (footpaths, the turned bay and its job board, the moved Badlands sign) closed some spots and opened a few;
 	# only finds on those spots, and the few they displaced, moved. Ids and kinds are unchanged.
-	var expected: Dictionary[int, int] = {7: 205390851, 384: 2258596166}
+	var expected: Dictionary[int, int] = {7: 2096071368, 384: 268776029}
 	for world_seed: int in expected:
 		var days: Array[Dictionary] = []
 		for day: int in range(1, 61):
