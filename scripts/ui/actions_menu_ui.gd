@@ -442,6 +442,10 @@ func _name_keys() -> void:
 	if cancel == "":
 		cancel = Controls.key_label(&"ui_cancel")
 	_hint.text = "%s picks, %s closes." % [pick, cancel]
+	if offered.has(&"buy_1"):
+		var change: String = "RS left or right" if _pad_keys else "1 to 6 or wheel"
+		var use: String = Controls.pad_label(&"interact") if _pad_keys else Controls.key_label(&"interact")
+		_hint.text += "  Farm tools: %s to pick, %s to use." % [change, use]
 	_close_button.text = "CLOSE  (%s)" % cancel
 	for button: Button in buttons():
 		_name_cap(button)

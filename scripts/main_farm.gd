@@ -100,6 +100,7 @@ var _other_rovers: Dictionary = {}
 @onready var _hover_hint: Label = %HoverHint
 ## The "[E] verb" label over what the interact key would use (VerbPrompt).
 var _verb_prompt: VerbPrompt
+var _toolbar: FarmToolbar
 var _scenery: LookAround = LookAround.new()
 ## The fuel-can key's own verb. It never replaces E.
 var _fuel_prompt: VerbPrompt
@@ -262,7 +263,7 @@ const VERB_HEIGHT_M: float = 2.2
 const HINT_FONT_SIZE: int = 30
 ## [PLACEHOLDER] How far up from the bottom of the world view the hint line reaches, px;
 ## the verb prompt keeps clear of it.
-const HINT_CLEAR_PX: float = 90.0
+const HINT_CLEAR_PX: float = 90.0 + FarmToolbar.HEIGHT
 const OFFER_ACTIONS: Array[StringName] = [&"fuel_can", &"dip_fuel_tank", &"calibrate_fuel_gauge", &"wheel_service"]
 ## [PLACEHOLDER] Meters the player may drift and still count as standing still.
 const STAND_STILL_M: float = 0.05
@@ -728,6 +729,11 @@ func _ready() -> void:
 
 ## The hint line is centred, bigger and in Scope ink; the verb prompt floats over the target.
 func _setup_hint_and_prompt() -> void:
+	_toolbar = FarmToolbar.new()
+	_hover_hint.get_parent().add_child(_toolbar)
+	_hover_hint.offset_top -= FarmToolbar.HEIGHT
+	_hover_hint.offset_bottom -= FarmToolbar.HEIGHT
+	_hover_hint.offset_right -= NorthMark.BOX_PX
 	_hover_hint.add_theme_color_override(&"font_color", ScopeTheme.INK)
 	_hover_hint.add_theme_color_override(&"font_outline_color", ScopeTheme.SHADOW)
 	_hover_hint.add_theme_font_size_override(&"font_size", HINT_FONT_SIZE)
@@ -2309,6 +2315,8 @@ func _update_verb_prompt(now: int = Time.get_ticks_msec()) -> void:
 		_chosen_pickups = chosen
 		_glints.refresh()  # Walked into or out of reach: do not wait for the next tick.
 	_pickup_target = verb
+	if _toolbar != null:
+		_show_tools(verb)
 	# Only the actual E target gets the extra half meter.
 	var person: String = verb.get("npc", "") if CoopWalkers.on_foot() else ""
 	if not NpcRounds.has(person):
@@ -3180,6 +3188,68 @@ func _survey() -> void:
 			SP811.number(record["bearing"], 1), SP811.number(record["mpe"], 1)])
 
 
+func _block_instrument() -> String:
+	var at := Vector2(_rover.global_position.x, _rover.global_position.z)
+	return DISH_ID if at.distance_to(Terrain.RELAY) <= DISH_REACH_M else GameState.STEERING_ID
+
+
+func _sync_tools() -> void:
+	_toolbar.sync(not CoopWalkers.away_from_own_rover() and not GameState.rover_is_away(_rover.rover_id))
+
+
+## The tool the next E press uses, shared by the bar and the press itself. Where the old
+## interact code still has something to do or say (rejoining the rover, a pad's answer or
+## refusal, the tubes), Hands keeps the press: a tool never swallows it.
+func _tool_for(target: Dictionary) -> FarmTools.Tool:
+	var tool: FarmTools.Tool = _toolbar.tools.for_press(target)
+	if tool != FarmTools.Tool.HANDS and _legacy_press_owns_e():
+		return FarmTools.Tool.HANDS
+	return tool
+
+
+func _legacy_press_owns_e() -> bool:
+	if _by_tubes():
+		return true
+	return not CoopWalkers.away_from_own_rover() and (_rover.away_text() != "" or _rover_on_a_pad())
+
+
+func _show_tools(target: Dictionary) -> void:
+	_sync_tools()
+	var tools: FarmTools = _toolbar.tools
+	var off: Dictionary[FarmTools.Tool, String] = {}
+	var cell: Vector3i = _rover.cell_under()
+	var instrument: String = _block_instrument()
+	for tool: FarmTools.Tool in tools.slots:
+		var why: String = FarmTools.problem(tool, cell, _rover.is_stopped(), instrument)
+		if why != "":
+			off[tool] = why
+	var picked: FarmTools.Tool = _tool_for(target)
+	var line: String = ""
+	match picked:
+		FarmTools.Tool.HANDS:
+			if not target.is_empty():
+				pass
+			elif _by_tubes() or (_rover.away_text() != "" and not CoopWalkers.away_from_own_rover()):
+				line = "Go to the rover"
+			elif not _rover_on_a_pad() or CoopWalkers.away_from_own_rover():
+				line = "Nothing in reach"
+		FarmTools.Tool.PROBE:
+			line = "Read soil probe"
+		FarmTools.Tool.SEEDS:
+			var seed: String = tools.crop
+			line = "Plant %s (%s CR)" % [GameState.crop_name(seed), SP811.integer(GameState.seed_cost(seed))]
+		FarmTools.Tool.CHECK:
+			line = "Check dish" if instrument == DISH_ID else "Check steering"
+		FarmTools.Tool.STACK:
+			line = "Wring blocks"
+		FarmTools.Tool.SURVEY:
+			var at := Vector2(_rover.global_position.x, _rover.global_position.z)
+			line = "Survey ore" if ClaimCase.survey_kind(GameState.claim_state, at) == "" else "Survey claim"
+	if line != "":
+		line = VerbPrompt.text_for(off.get(picked, line))
+	_toolbar.present(_world_view.clear_rect(), line, off)
+
+
 ## Q: puts the dish (at the relay) or the rover's steering encoder against a block.
 func _check_with_block() -> void:
 	if _rover.away_text() != "":
@@ -3188,8 +3258,7 @@ func _check_with_block() -> void:
 	if not _rover.is_stopped():
 		_hud.push_log("BLOCK CHECK: stop the rover first.")
 		return
-	var at := Vector2(_rover.global_position.x, _rover.global_position.z)
-	var id: String = DISH_ID if at.distance_to(Terrain.RELAY) <= DISH_REACH_M else GameState.STEERING_ID
+	var id: String = _block_instrument()
 	var record: Dictionary = await FarmCommands.request(&"check_with_block", [id])
 	if record.is_empty() or not is_inside_tree():
 		return
@@ -3356,7 +3425,38 @@ func _fit_hint() -> void:
 	_hover_hint.anchor_right = 1.0 if _hud.put_away else _hud.anchor_left
 
 
+func _use_tool(target: Dictionary) -> bool:
+	if _toolbar == null or not _toolbar.free_to_use():
+		return false
+	_sync_tools()
+	var tool: FarmTools.Tool = _tool_for(target)
+	if tool == FarmTools.Tool.HANDS:
+		return false
+	var why: String = FarmTools.problem(tool, _rover.cell_under(), _rover.is_stopped(), _block_instrument())
+	if why != "":
+		_say_now_and_then(why)
+		return true
+	match tool:
+		FarmTools.Tool.PROBE:
+			_read_probe(Inspectable.inspect_text(SOIL_PROBE_PROP))
+		FarmTools.Tool.SEEDS:
+			_rover.queue_command(RoverController.Command.PLANT, GameState.current_seed(), GameState.planting_offset_steps)
+		FarmTools.Tool.CHECK:
+			_check_with_block()
+		FarmTools.Tool.STACK:
+			_build_block_stack()
+		FarmTools.Tool.SURVEY:
+			_survey()
+	return true
+
+
 func _input(event: InputEvent) -> void:
+	# Take a slot click before the scenery behind it can hear it.
+	if _toolbar != null and (event is InputEventMouseButton or event is InputEventJoypadMotion):
+		_sync_tools()
+		if _toolbar.switch(event, _world_view.clear_rect(), _bram_bay.rover_inside):
+			get_viewport().set_input_as_handled()
+			return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _verb_prompt != null and _verb_prompt.visible and _verb_prompt.get_global_rect().has_point(event.position) and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()) and verb_target().has("nails"):
 		get_viewport().set_input_as_handled()
 		_nails.use()
@@ -3582,9 +3682,26 @@ func _unhandled_input(event: InputEvent) -> void:
 			if edges != null:
 				edges.visible = not _rover.ground.is_showing_biomes()
 		return
+	if _toolbar != null and not event is InputEventJoypadMotion and event.is_pressed() and not event.is_echo() and _toolbar.free_to_use():
+		_sync_tools()
+		if event is InputEventKey and _toolbar.switch(event, _world_view.clear_rect(), _bram_bay.rover_inside and not CoopWalkers.away_from_own_rover()):
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed(&"rover_till") and not CoopWalkers.away_from_own_rover():
+			var cell: Vector3i = _rover.cell_under()
+			var plant: bool = GameState.tilled_cells.has(cell) and not GameState.plantings.has(cell)
+			_toolbar.tools.pick(FarmTools.Tool.SEEDS if plant else FarmTools.Tool.HANDS)
+		for shortcut: StringName in FarmTools.SHORTCUTS:
+			if event.is_action_pressed(shortcut):
+				_toolbar.tools.pick(FarmTools.SHORTCUTS[shortcut])
+				break
 	var away: bool = _rover.away_text() != ""
 	if event.is_action_pressed(&"interact") and not QuestsUI.other_panel_open(get_tree()):
-		var sheet: OfferSheet = verb_target().get("sheet")
+		var nearby: Dictionary = verb_target()
+		if _use_tool(nearby):
+			get_viewport().set_input_as_handled()
+			return
+		var sheet: OfferSheet = nearby.get("sheet")
 		if sheet != null:
 			get_viewport().set_input_as_handled()
 			if sheet.open() and _armed_standard != "":
@@ -4886,6 +5003,9 @@ func _tell_sentinel() -> void:
 ## counted (FarmCommands read_probe) for the Read the Probe starter job. A refusal
 ## is shown too.
 func _read_probe(text: String) -> void:
+	if _toolbar != null:
+		_sync_tools()
+		_toolbar.tools.pick(FarmTools.Tool.PROBE)
 	_show_inspect(text + " " + GameState.soil_probe_text())
 	var refused: Variant = await FarmCommands.request(&"read_probe")
 	if is_inside_tree() and refused is String and refused != "":
