@@ -4,7 +4,7 @@ extends RefCounted
 
 const ClaimWorld: GDScript = preload("res://tests/test_claim_world.gd")
 const READS: Array[String] = ["shelter", "zero", "span", "here", "card"]
-const FIT: Array[String] = ["offset", "gain", "ppm_-1000", "ppm_-100", "ppm_-10", "ppm_10", "ppm_100", "ppm_1000"]
+const FIT: Array[String] = ["offset", "gain"]
 
 
 ## `before` runs just before the farm scene opens, as a load does.
@@ -114,28 +114,18 @@ func _play(world: ClaimWorld, farm: Node) -> String:
 			why = "%s should stay on the card." % what
 	if why != "":
 		return why
-	# Gain with no zero reading: a hint, an hour gone, and the choice kept.
 	var hour: float = GameClock.elapsed_days
-	why = await _press(world, screen, "gain", ["zero", "send"] + FIT)
-	if why == "" and (screen.button_for("gain").text == GroundfallCase.line("ui_gain") or screen.button_for("offset").text != GroundfallCase.line("ui_offset")):
-		why = "The chosen answer should be marked, and only that one."
-	if why == "":
-		why = await _press(world, screen, "send", ["zero", "send"] + FIT, "bad")
+	why = await _press(world, screen, "gain", ["zero"] + FIT, "bad")
 	if why == "" and (GameClock.elapsed_days <= hour or screen._message.text == ""):
 		why = "A wrong answer should cost time and say why."
 	if why == "":
-		why = await _again(world, screen, "send", ["zero", "send"] + FIT)
+		why = await _again(world, screen, "gain", ["zero"] + FIT)
 	if why == "":
-		why = await _press(world, screen, "zero", ["send"] + FIT, "read")
-	if why == "" and screen._ppm != 5710:
-		why = "The sum should start from the monitor's reading, not %d." % screen._ppm
-	for key: String in ["ppm_-1000", "ppm_-1000", "ppm_100", "ppm_100", "ppm_100"]:
-		if why == "":
-			why = await _press(world, screen, key, ["send"] + FIT)
-	if why == "" and (screen._ppm != 4010 or not screen._ppm_label.text.contains("4010")):
-		why = "The nudges should add up to 4010 ppm: %s" % screen._ppm_label.text
+		why = await _press(world, screen, "zero", FIT, "read")
+	if why == "" and (not screen._bottles.visible or screen.button_for("send") != null):
+		why = "Compare both bottles and pick once."
 	if why == "":
-		why = await _press(world, screen, "send", GroundfallCase.WHYS, "good")
+		why = await _press(world, screen, "gain", GroundfallCase.WHYS, "good")
 	if why == "" and (not GroundfallUI.true_text("shelter").contains("3990 ± 200") or not screen._result.visible):
 		why = "The card should show the corrected reading: %s" % GroundfallUI.true_text("shelter")
 	if why == "":
@@ -258,27 +248,24 @@ func test_the_card_forgets_a_wrong_answer_when_a_reading_changes_it() -> String:
 			left.erase(what)
 			if why == "":
 				why = await _press(world, screen, what, left + (FIT if "shelter" not in left and "span" not in left else []), "page" if what == "meet" else "read")
-		if why == "":
-			why = await _press(world, screen, "gain", left + ["send"] + FIT)
 		if why != "":
 			return why
-		screen._nudge(-1700)
 		var morning: float = GameClock.elapsed_days
 		GameClock.morning_waits = true
 		GameClock.elapsed_days = floorf(morning) + 1.0 - 0.5 / GameClock.HOURS_PER_DAY
-		why = await _press(world, screen, "send", left + ["send"] + FIT)
+		why = await _press(world, screen, "gain", left + FIT)
 		if why == "" and (not screen._wrong.is_empty() or screen._message.text != PlayerText.glue(GameState.NO_TIME_TONIGHT)):
 			why = "Too late tonight should be free and forgotten: %s" % screen._message.text
 		GameClock.morning_waits = false
 		GameClock.elapsed_days = morning
 		if why == "":
-			why = await _press(world, screen, "send", left + ["send"] + FIT, "bad")
+			why = await _press(world, screen, "gain", left + FIT, "bad")
 		left.erase("zero")
 		if why == "":
-			why = await _press(world, screen, "zero", left + ["send"] + FIT, "read")
+			why = await _press(world, screen, "zero", left + FIT, "read")
 		if why == "":
-			why = await _press(world, screen, "send", left, "good")
-		return why if why != "" or GameState.groundfall_stage == "solved" else "The same sum is right once zero is read."
+			why = await _press(world, screen, "gain", left, "good")
+		return why if why != "" or GameState.groundfall_stage == "solved" else "The same pick is right once zero is read."
 	)
 
 

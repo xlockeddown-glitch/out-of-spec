@@ -17,7 +17,7 @@ func test_two_guests_at_once_count_once() -> String:
 		_call(farm)
 		for end: Node in [one, two]:
 			_net._walk((end.commands.state as GameStateScript).local_player_id, HATCH)
-		for job: Array in [["meet"], ["shelter"], ["zero"], ["span"], ["fit", "gain", 3990], ["here"], ["card"], ["why", "pressure", 0], ["sign"]]:
+		for job: Array in [["meet"], ["shelter"], ["zero"], ["span"], ["fit", "gain", 0], ["here"], ["card"], ["why", "pressure", 0], ["sign"]]:
 			var step: int = int(farm.groundfall_state.get("step", 0))
 			var answers: Array = _net._race(one, two, _action(job), job + [step])
 			if answers.size() != 2:
@@ -41,7 +41,7 @@ func test_the_same_wrong_answer_twice_costs_one_hour() -> String:
 		_call(farm)
 		for end: Node in [one, two]:
 			_net._walk((end.commands.state as GameStateScript).local_player_id, HATCH)
-		for job: Array in [["meet"], ["shelter"], ["zero"], ["span"], ["fit", "offset", 4850], ["fit", "gain", 3990], ["here"], ["card"], ["why", "battery", 0]]:
+		for job: Array in [["meet"], ["shelter"], ["zero"], ["span"], ["fit", "offset", 0], ["fit", "gain", 0], ["here"], ["card"], ["why", "battery", 0]]:
 			var step: int = int(farm.groundfall_state.get("step", 0))
 			var before: float = GameClock.elapsed_days
 			var answers: Array = _net._race(one, two, _action(job), job + [step])
@@ -90,7 +90,7 @@ func test_a_guest_plays_from_the_call_to_the_camp() -> String:
 			return "The guest is nowhere near the hatch."
 		_net._walk(copy.local_player_id, HATCH)
 		var credits: int = farm.credits
-		for job: Array in [["meet"], ["zero"], ["span"], ["shelter"], ["card"], ["fit", "gain", 4000], ["here"], ["why", "pressure", 0], ["sign"]]:
+		for job: Array in [["meet"], ["zero"], ["span"], ["shelter"], ["card"], ["fit", "gain", 0], ["here"], ["why", "pressure", 0], ["sign"]]:
 			var answer: Variant = _net._ask(guest, _action(job), job + [int(copy.groundfall_state.get("step", 0))])
 			if not answer is Dictionary or not answer.ok:
 				return "%s answered %s." % [job, answer]
@@ -126,7 +126,7 @@ func test_a_late_guest_can_go_on_and_the_host_finishes_when_they_leave() -> Stri
 			return "The late guest didn't leave."
 		_net._stopped.clear()
 		CoopSession.players.assign(_net._host_end.players)
-		for job: Array in [["fit", "gain", 3990], ["here"], ["card"], ["why", "pressure"], ["sign"]]:
+		for job: Array in [["fit", "gain", 0], ["here"], ["card"], ["why", "pressure"], ["sign"]]:
 			var mine: Dictionary = _call_farm(farm, job)
 			if not mine.ok:
 				return "The host couldn't go on with %s: %s" % [job, mine.line]
