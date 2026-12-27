@@ -241,6 +241,7 @@ var _slide: Tween
 var _page_tween: Tween
 var _pulse_tween: Tween
 var _replaying: bool
+var _replay_unread: bool = false
 var _replay_time: String
 var _job_buttons: Dictionary[int, Button] = {}
 var _job_requested: bool
@@ -665,10 +666,13 @@ func reveal(kind: StringName, index: int = 0) -> bool:
 	return true
 
 
-## The whole row is inside the page window, or fills it when the row is the taller one.
+## The one rule for every key that acts on a row, a shortcut or the focused one: the whole row is
+## inside the page window, or fills it when the row is the taller one. What does not scroll is in view.
 func _row_in_view(row: Control) -> bool:
 	if not row.is_visible_in_tree():
 		return false
+	if not _page_scroll.is_ancestor_of(row):
+		return true
 	var window: Rect2 = _page_scroll.get_global_rect()
 	var box: Rect2 = row.get_global_rect()
 	var seen: float = minf(box.end.y, window.end.y) - maxf(box.position.y, window.position.y)
@@ -1055,6 +1059,8 @@ func _refresh_quests_card() -> void:
 		# A pin pressed by key is redrawn with new words: the keys stay on it.
 		var held: Control = _held_stop()
 		var held_name: StringName = held.name if held != null else &""
+		var held_at: int = held.get_index() if held != null and held.get_parent() == _open_quests_box else -1
+		var held_y: float = held.get_global_rect().get_center().y if held != null else 0.0
 		for child: Node in _open_quests_box.get_children():
 			_open_quests_box.remove_child(child)
 			child.queue_free()
@@ -1073,7 +1079,29 @@ func _refresh_quests_card() -> void:
 			_open_quests_box.add_child(btn)
 			if _keys_in and btn.name == held_name:
 				btn.grab_focus()
+		# The guided quest has no row here, so a pin takes its own row away: the keys go to the next one.
+		if _keys_in and held_at >= 0 and _held_stop() == null and not entries.is_empty():
+			(_open_quests_box.get_child(mini(held_at, entries.size() - 1)) as Control).grab_focus()
+			_settle_on_quest(held_y)
 	_quests_card.visible = _pinned_label.visible or _daily_ask_label.visible or not entries.is_empty()
+
+
+## Once the new rows have their places: a quest out of the window passes the keys to the one in it
+## that is nearest to `y`, where the player was looking. The page scrolls only when there is none.
+func _settle_on_quest(y: float) -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var held: Control = _held_stop()
+	if not _keys_in or held == null or held.get_parent() != _open_quests_box or _row_in_view(held):
+		return
+	var nearest: Control = null
+	for row: Control in _open_quests_box.get_children():
+		if _row_in_view(row) and (nearest == null or absf(row.get_global_rect().get_center().y - y) < absf(nearest.get_global_rect().get_center().y - y)):
+			nearest = row
+	if nearest != null:
+		nearest.grab_focus()
+	else:
+		_show_stop(held)
 
 
 func _refresh_tanks_card() -> void:
@@ -1586,7 +1614,7 @@ func enter_keys() -> bool:
 		if absf(Pads.left_stick()[axis]) >= STICK_REST:
 			_stick_spent[axis] = true
 	_set_stops(Control.FOCUS_ALL)
-	_first_stop().grab_focus()
+	_take_first_stop()
 	return true
 
 
@@ -1617,6 +1645,17 @@ func _first_stop() -> Control:
 	return _bay_back_button if _bay_open else _page_buttons[_page]
 
 
+## BACK is brought into view when the bay was scrolled past it.
+func _take_first_stop() -> void:
+	_first_stop().grab_focus()
+	_show_stop(_first_stop())
+
+
+func _show_stop(stop: Control) -> void:
+	if _page_scroll.is_ancestor_of(stop):
+		_page_scroll.ensure_control_visible(stop)
+
+
 ## The phone's own key that has the focus, if any.
 func _held_stop() -> Control:
 	if not is_inside_tree():
@@ -1642,7 +1681,7 @@ func _mind_the_keys() -> void:
 	if put_away or not is_visible_in_tree() or QuestsUI.other_panel_open(get_tree(), self):
 		leave_keys()
 	elif get_viewport().gui_get_focus_owner() == null:
-		_first_stop().grab_focus()
+		_take_first_stop()
 	elif _held_stop() == null:
 		leave_keys()
 
@@ -1671,7 +1710,13 @@ func _input(event: InputEvent) -> void:
 		_move_stop(-1)
 	elif event.is_action_pressed(&"ui_down", true) or event.is_action_pressed(&"ui_focus_next", true):
 		_move_stop(1)
-	elif event.is_action_pressed(&"ui_accept", true) or event.is_action(&"phone_scroll_up") or event.is_action(&"phone_scroll_down"):
+	elif event.is_action_pressed(&"ui_accept", true):
+		var held: Control = _held_stop()
+		if held == null or _row_in_view(held):
+			return
+		# Scrolled out of the window: this press only shows it, the next one acts.
+		_show_stop(held)
+	elif event.is_action(&"phone_scroll_up") or event.is_action(&"phone_scroll_down"):
 		return
 	else:
 		# Any other key is the player going on with the game, and it still does its own job.
@@ -1721,8 +1766,8 @@ func _move_stop(way: int) -> void:
 	if at == 0:
 		_page_scroll.scroll_vertical = 0
 		_place_held = false
-	elif stops[at] != _bay_back_button:
-		_page_scroll.ensure_control_visible(stops[at])
+	else:
+		_show_stop(stops[at])
 
 
 func current_page() -> Page:
@@ -1809,8 +1854,9 @@ func _see_comms() -> void:
 
 
 func _forget_unread() -> void:
-	GameState.phone_unread_log = false
-	GameState.phone_unread_letter = false
+	GameState.phone_forget_unread()
+	for entry: Dictionary in _comms_entries:
+		entry.unread = false
 	_update_comms_dot()
 
 
@@ -2669,7 +2715,7 @@ func _parse_comms_entry(clean: String, stamp: String) -> Dictionary:
 			sender = "Alert"
 			body = clean
 	_entry_id += 1
-	return {"id": _entry_id, "sender": sender, "time": stamp, "body": body, "raw": clean}
+	return {"id": _entry_id, "sender": sender, "time": stamp, "body": body, "raw": clean, "unread": _replay_unread}
 
 
 func _trim_comms_capacity() -> void:
@@ -2736,15 +2782,20 @@ func _entry_box(entry: Dictionary) -> Control:
 
 
 ## `times` is when each line came, "" where nobody knows: old saves replay lines without
-## a time, and none is made up for them.
-func replay_log(lines: PackedStringArray, times: PackedStringArray = []) -> void:
+## a time, and none is made up for them. `unread` is which lines the player has not looked at:
+## the dot follows those that are listed here, not lines only the last scene's phone had.
+func replay_log(lines: PackedStringArray, times: PackedStringArray = [], unread: Array[bool] = []) -> void:
 	_log_capacity = MAX_LOG_LINES
 	_replaying = true
 	for i: int in lines.size():
 		_replay_time = times[i] if i < times.size() else ""
+		_replay_unread = i < unread.size() and unread[i]
 		push_log(lines[i])
 	_replay_time = ""
+	_replay_unread = false
 	_replaying = false
+	GameState.phone_unread_log = _comms_entries.any(func(entry: Dictionary) -> bool: return entry.unread)
+	_see_comms()
 	_draw_log()
 
 
@@ -2822,6 +2873,7 @@ func _news(words: String, urgent: bool = false, who: String = "") -> void:
 	var clean: String = PlayerText.glue(PlayerText.clean(line))
 	_log_lines.append(clean)
 	_comms_entries.append(_parse_comms_entry(clean, GameClock.format_now()))
+	_comms_entries[-1].unread = true
 	_keep_unread()
 	GameState.phone_unread_log = true
 	_update_comms_dot()
@@ -2839,6 +2891,7 @@ func push_log(line: String, refused: bool = false) -> void:
 	# The same line twice in a row within a moment (a signal firing twice) shows once.
 	var now_msec: int = Time.get_ticks_msec()
 	if not _log_lines.is_empty() and _log_lines[-1] == clean and now_msec - _last_log_msec < DUPLICATE_LOG_MSEC:
+		_same_line_is_unread(clean)
 		return
 	# A hub prompt repeats whenever the rover fidgets. Keep the last one for a few seconds.
 	if _is_prompt(clean):
@@ -2846,6 +2899,7 @@ func push_log(line: String, refused: bool = false) -> void:
 			if now_msec - int(_prompt_at[old]) >= PROMPT_COOLDOWN_MSEC:
 				_prompt_at.erase(old)
 		if _prompt_at.has(clean):
+			_same_line_is_unread(clean)
 			return
 		_prompt_at[clean] = now_msec
 	_last_log_msec = now_msec
@@ -2857,7 +2911,8 @@ func push_log(line: String, refused: bool = false) -> void:
 	if not _replaying and not GameSettings.phone_card("log") and (urgent or _is_prompt(clean) or GameState.is_quest_or_job_notice(clean) or _is_urgent_notice(clean)):
 		_attention.start(Strip.SECONDS)
 	if not _replaying and not _comms_seen():
-		GameState.phone_unread_log = true
+		_comms_entries[-1].unread = true
+		GameState.phone_note_unread()
 		_update_comms_dot()
 	if put_away:
 		_keep_unread()
@@ -2867,6 +2922,16 @@ func push_log(line: String, refused: bool = false) -> void:
 	_trim_comms_capacity()
 	_draw_log()
 	_queue_fit_to_viewport()
+
+
+## A replayed line that is not listed twice still leaves its one entry unread.
+func _same_line_is_unread(clean: String) -> void:
+	if not _replay_unread:
+		return
+	for i: int in range(_comms_entries.size() - 1, -1, -1):
+		if _comms_entries[i].raw == clean:
+			_comms_entries[i].unread = true
+			return
 
 
 func _update_zero_pulse() -> void:

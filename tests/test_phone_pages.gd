@@ -13,11 +13,9 @@ func _own(body: Callable) -> String:
 	DirAccess.remove_absolute(GameSettings.path)
 	GameSettings.reset()
 	GameSettings._config().set_value("phone", "put_away", false)
-	GameState.phone_unread_log = false
-	GameState.phone_unread_letter = false
+	GameState.phone_forget_unread()
 	var out: String = await body.call()
-	GameState.phone_unread_log = false
-	GameState.phone_unread_letter = false
+	GameState.phone_forget_unread()
 	DirAccess.remove_absolute(GameSettings.path)
 	GameSettings.path = _kept_path
 	GameSettings.reset()

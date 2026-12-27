@@ -534,7 +534,7 @@ func _ready() -> void:
 	GameState.quests_changed.connect(_on_quests_changed)
 	# Replay first, then listen: lines no phone has shown, and recent lines that are
 	# not quest or job notices, so a scene change does not paint those again.
-	_hud.replay_log(GameState.phone_replay_lines(LOG_REPLAY_LINES), GameState.phone_replay_times)
+	_hud.replay_log(GameState.phone_replay_lines(LOG_REPLAY_LINES), GameState.phone_replay_times, GameState.phone_replay_unread)
 	GameState.phone_message.connect(_log_phone_line)
 	# After GameState's own morning, which rolls whether the Sentinel is out.
 	GameClock.day_started.connect(_tell_sentinel.unbind(1))

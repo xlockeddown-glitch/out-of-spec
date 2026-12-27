@@ -5,6 +5,7 @@ extends RefCounted
 const PAD_ENTRY: StringName = ActionsMenuUI.PHONE_PAGES
 const HudScene: PackedScene = preload("res://ui/field_phone_hud.tscn")
 
+var _link: Callable
 var _pages: RefCounted = preload("res://tests/test_phone_pages.gd").new()
 
 
@@ -215,9 +216,14 @@ func test_the_keys_never_start_on_a_key_that_pays() -> String:
 		return "")
 
 
-## The pinned row is redrawn with new words, and the keys stay on it.
+## A redrawn row keeps the keys; a pinned one goes, and passes them to the next goal in the window.
 func test_a_pin_by_key_keeps_the_focus() -> String:
-	return await _in_view(Vector2i(1920, 1080), func(hud: FieldPhoneHUD) -> String:
+	return await _with_goals(Vector2i(1920, 1080), _pin_by_key)
+
+
+## Runs `body` on TASKS with some goals open, and puts the player's own goals and pins back.
+func _with_goals(size: Vector2i, body: Callable) -> String:
+	return await _in_view(size, func(hud: FieldPhoneHUD) -> String:
 		var kept: Dictionary = GameState.quest_state.duplicate(true)
 		var kept_pins: String = QuestPin.path
 		QuestPin.path = "user://test_phone_keys_pins.cfg"
@@ -226,7 +232,9 @@ func test_a_pin_by_key_keeps_the_focus() -> String:
 			if str(quest.get("scope", "")) == "farm" and str(quest.get("kind", "")) in ["story", "lab"] and GameState.quest_state.size() < 4:
 				GameState.quest_state[str(quest["id"])] = { "accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1 }
 		hud.set_page(FieldPhoneHUD.Page.TASKS, false)
-		var problem: String = await _pin_by_key(hud)
+		hud._refresh_quests_card()
+		await _wait(4)
+		var problem: String = await body.call(hud)
 		GameState.quest_state = kept
 		DirAccess.remove_absolute(QuestPin.path)
 		QuestPin.path = kept_pins
@@ -235,8 +243,6 @@ func test_a_pin_by_key_keeps_the_focus() -> String:
 
 
 func _pin_by_key(hud: FieldPhoneHUD) -> String:
-	hud._refresh_quests_card()
-	await _wait(3)
 	hud.enter_keys()
 	_action(hud, &"ui_down")
 	var row: Control = _focus(hud)
@@ -249,13 +255,130 @@ func _pin_by_key(hud: FieldPhoneHUD) -> String:
 	await _wait(3)
 	if _focus(hud) == null or _focus(hud).name != kept_name:
 		return "A redrawn goal keeps the focus."
-	_action(hud, &"ui_accept")
-	await _wait(3)
-	if QuestPin.pinned() != String(kept_name).trim_prefix("PinQuest_"):
-		return "The key pins the goal."
-	if _focus(hud) == null or not hud.has_keys():
-		return "Pinning by key lost the focus."
+	# Each pin, from the first row and then from the last one, takes its own row away.
+	for steps: int in [0, 3]:
+		for _i: int in steps:
+			_action(hud, &"ui_down")
+			await _wait()
+		kept_name = _focus(hud).name
+		var scrolled: int = hud._page_scroll.scroll_vertical
+		_action(hud, &"ui_accept")
+		await _wait(6)
+		if QuestPin.pinned() != String(kept_name).trim_prefix("PinQuest_"):
+			return "The key pins the goal %s, not %s." % [kept_name, QuestPin.pinned()]
+		row = _focus(hud)
+		if hud._open_quests_box.get_children().any(func(child: Node) -> bool: return child.name == kept_name):
+			return "This test needs the pinned goal's row to go."
+		if row == null or not hud.has_keys() or row.get_parent() != hud._open_quests_box:
+			return "Pinning by key passes the keys to a goal beside it, not %s." % [row]
+		if not hud._row_in_view(row) or hud._page_scroll.scroll_vertical != scrolled:
+			return "The goal with the keys is in view and the page did not jump: %d to %d." % [scrolled, hud._page_scroll.scroll_vertical]
 	return ""
+
+
+func test_a_goal_out_of_the_window_is_shown_before_it_pins() -> String:
+	return await _with_goals(Vector2i(1200, 640), func(hud: FieldPhoneHUD) -> String:
+		hud.show_jobs(PackedStringArray(), _job_rows(5), "")
+		await _wait(6)
+		for press: Callable in _presses():
+			hud.enter_keys()
+			for _i: int in 3:
+				_action(hud, &"ui_down")
+				await _wait()
+			var row: Control = _focus(hud)
+			if row == null or row != hud._open_quests_box.get_child(-1):
+				return "This test needs the keys on the last goal, not %s." % [row]
+			var goal: String = String(row.name).trim_prefix("PinQuest_")
+			var acted: Callable = func() -> bool: return QuestPin.pinned() == goal
+			var problem: String = await _shown_then_acts(hud, row, press, acted)
+			if problem != "":
+				return "A goal: " + problem
+			hud.leave_keys()
+			await _wait()
+		return "")
+
+
+func test_back_out_of_the_window_is_shown_before_it_closes_the_bay() -> String:
+	return await _in_view(Vector2i(1200, 640), func(hud: FieldPhoneHUD) -> String:
+		hud.show_bram("Bring ore for treads. ".repeat(40), 4, 5, false)
+		var acted: Callable = func() -> bool: return not hud.is_bay_open()
+		for press: Callable in _presses():
+			hud.open_bay(false)
+			await _wait(8)
+			hud.enter_keys()
+			var problem: String = await _shown_then_acts(hud, hud._bay_back_button, press, acted)
+			if problem != "":
+				return "BACK: " + problem
+			hud.leave_keys()
+		# The keys that start in a bay scrolled past BACK start with it in view.
+		hud.open_bay(false)
+		await _wait(8)
+		hud.enter_keys()
+		for _i: int in 12:
+			_action(hud, &"ui_down")
+			await _wait()
+		_pad(hud, JOY_BUTTON_B)
+		await _wait()
+		if hud.has_keys() or hud._row_in_view(hud._bay_back_button):
+			return "This test needs a bay left scrolled past BACK."
+		hud.enter_keys()
+		await _wait()
+		return "" if _focus(hud) == hud._bay_back_button and hud._row_in_view(hud._bay_back_button) else "The keys start on BACK, in view.")
+
+
+func test_the_arrow_key_out_of_the_window_is_shown_before_it_acts() -> String:
+	return await _with_goals(Vector2i(1200, 360), func(hud: FieldPhoneHUD) -> String:
+		hud.set_uplink(true, 0.8, 0.05)
+		hud.set_relay(true, false, "2", false)
+		hud.set_driving(true)
+		hud.set_speed(3.0)
+		hud.set_battery(0.8)
+		hud.set_drift(3.2, DriftingSensor.Band.OUT_OF_TOLERANCE)
+		QuestPin.pin(str(GameState.quest_state.keys()[0]))
+		hud._refresh_pinned()
+		hud.set_page(FieldPhoneHUD.Page.DRIVE, false)
+		await _wait(8)
+		for press: Callable in _presses():
+			hud.enter_keys()
+			_action(hud, &"ui_down")
+			await _wait()
+			if _focus(hud) != hud._goal_button:
+				return "This test needs the keys on the arrow's key, not %s." % [_focus(hud)]
+			var before: bool = GameSettings.show_the_way()
+			var acted: Callable = func() -> bool: return GameSettings.show_the_way() != before
+			var problem: String = await _shown_then_acts(hud, hud._goal_button, press, acted)
+			if problem != "":
+				return "The arrow: " + problem
+			hud.leave_keys()
+			await _wait()
+		return "")
+
+
+func _presses() -> Array[Callable]:
+	return [
+		func(hud: FieldPhoneHUD) -> void: _pad(hud, JOY_BUTTON_A),
+		func(hud: FieldPhoneHUD) -> void: _key(hud, KEY_SPACE),
+		func(hud: FieldPhoneHUD) -> void: _key(hud, KEY_ENTER),
+	]
+
+
+## Down past the last key scrolls `stop`, which has the focus, out of the window. One press then
+## only shows it, the next one acts.
+func _shown_then_acts(hud: FieldPhoneHUD, stop: Control, press: Callable, acted: Callable) -> String:
+	for _i: int in 12:
+		_action(hud, &"ui_down")
+		await _wait()
+	if _focus(hud) != stop or hud._row_in_view(stop):
+		return "this test needs it focused and out of the window, not %s at %s in %s." % [_focus(hud), stop.get_global_rect(), hud._page_scroll.get_global_rect()]
+	press.call(hud)
+	await _wait(3)
+	if acted.call():
+		return "a press out of the window acted unseen."
+	if _focus(hud) != stop or not hud._row_in_view(stop):
+		return "the first press brings it into view."
+	press.call(hud)
+	await _wait(4)
+	return "" if acted.call() else "in view, the press acts."
 
 
 func test_a_scrolled_out_row_is_shown_before_it_acts() -> String:
@@ -451,18 +574,111 @@ func test_times_and_unread_outlive_a_scene() -> String:
 		var problem: String = ""
 		for scene: int in 2:
 			var hud: FieldPhoneHUD = _hud()
-			hud.replay_log(gs.phone_replay_lines(6), gs.phone_replay_times)
+			hud.replay_log(gs.phone_replay_lines(6), gs.phone_replay_times, gs.phone_replay_unread)
 			var times: Array = hud._comms_entries.map(func(entry: Dictionary) -> bool: return str(entry.time) != "")
 			if times != [false, true]:
 				problem = "Scene %d: the old line has no time, the new one keeps its own: %s." % [scene, times]
-			if scene == 0:
-				hud.push_log("SYS: Unread at the door")
-			elif not hud._comms_dot.visible:
-				problem = "The unread dot comes along to the next scene."
 			_free(hud)
-		gs._forget_phone_session()
-		gs.phone_replay_lines(6)
-		if Array(gs.phone_replay_times).any(func(time: String) -> bool: return time != ""):
-			problem = "A loaded farm starts with no times."
 		gs.free()
 		return problem)
+
+
+## A phone in a scene of its own, showing the farm's lines as the farm's scene does.
+func _scene_phone() -> FieldPhoneHUD:
+	var hud: FieldPhoneHUD = _hud()
+	hud.replay_log(GameState.phone_replay_lines(6), GameState.phone_replay_times, GameState.phone_replay_unread)
+	GameState.phone_mark_shown()
+	_link = func(line: String) -> void:
+		hud.push_log(line)
+		GameState.phone_mark_shown()
+	GameState.phone_message.connect(_link)
+	return hud
+
+
+func _leave_scene(hud: FieldPhoneHUD) -> void:
+	GameState.phone_message.disconnect(_link)
+	_free(hud)
+
+
+## Runs `body` on the real farm and puts the farm, its clock and its phone back.
+func _on_the_farm(body: Callable) -> String:
+	return await _own(func() -> String:
+		var held: Dictionary = SaveGame.snapshot().duplicate(true)
+		var kept: Array = [SaveGame.farm_open, SaveGame.open_scene, GameClock.seconds_per_day, GameClock.paused]
+		var problem: String = await body.call(held)
+		var back: String = SaveGame.restore(held)
+		SaveGame.farm_open = kept[0]
+		SaveGame.open_scene = kept[1]
+		GameClock.seconds_per_day = kept[2]
+		GameClock.paused = kept[3]
+		return problem if problem != "" else back)
+
+
+## The dot goes with the lines the next scene still lists, and with nothing else.
+func test_the_dot_outlives_a_scene_only_with_its_line() -> String:
+	return await _on_the_farm(func(_held: Dictionary) -> String:
+		var hud: FieldPhoneHUD = _scene_phone()
+		hud.push_log("SYS: Saved.")
+		var lit: bool = hud._comms_dot.visible
+		_leave_scene(hud)
+		if not lit:
+			return "A new line lights the dot."
+		hud = _scene_phone()
+		lit = hud._comms_dot.visible
+		if not lit:
+			GameState.post_phone("SYS: The bench is free.")
+			hud.push_log("SYS: Saved.")
+		_leave_scene(hud)
+		if lit:
+			return "Saved. is gone with its scene, and so is its dot."
+		for scene: int in 2:
+			hud = _scene_phone()
+			lit = hud._comms_dot.visible
+			var unread: Array = hud._comms_entries.filter(func(entry: Dictionary) -> bool: return entry.unread).map(func(entry: Dictionary) -> String: return entry.raw)
+			_leave_scene(hud)
+			if not lit or unread != ["SYS: The bench is free."]:
+				return "Scene %d: the kept line is still unread, dot %s, %s." % [scene, lit, unread]
+		hud = _scene_phone()
+		hud.set_page(FieldPhoneHUD.Page.COMMS, false)
+		await _wait()
+		_leave_scene(hud)
+		hud = _scene_phone()
+		lit = hud._comms_dot.visible
+		_leave_scene(hud)
+		return "The line was read on COMMS: no dot." if lit else "")
+
+
+## Another farm's lines carry the same numbers. A load and a join both start with none of this
+## session's times or unread marks on them.
+func test_another_farm_starts_with_no_times_and_nothing_unread() -> String:
+	return await _on_the_farm(func(held: Dictionary) -> String:
+		GameState.post_phone("SYS: The other farm's line")
+		var number: int = GameState.phone_count
+		var save: Dictionary = SaveGame.snapshot().duplicate(true)
+		var bytes: PackedByteArray = FarmSync.capture(GameState)
+		for way: String in ["load", "join"]:
+			var problem: String = SaveGame.restore(held.duplicate(true))
+			if problem != "":
+				return problem
+			var hud: FieldPhoneHUD = _scene_phone()
+			GameState.post_phone("SYS: This farm's line")
+			var lit: bool = hud._comms_dot.visible
+			_leave_scene(hud)
+			GameState.phone_replay_lines(6)
+			if not lit or GameState.phone_count != number or GameState.phone_replay_times[-1] == "" or not GameState.phone_replay_unread[-1]:
+				return "This test needs an unread line with a time and the other line's number."
+			var guest: bool = FarmCommands.guest
+			FarmCommands.guest = way == "join"
+			problem = SaveGame.restore(save.duplicate(true)) if way == "load" else FarmSync.join(bytes)
+			FarmCommands.guest = guest
+			if problem != "":
+				return "%s: %s" % [way, problem]
+			hud = _scene_phone()
+			lit = hud._comms_dot.visible
+			var last: Dictionary = hud._comms_entries[-1] if not hud._comms_entries.is_empty() else {}
+			_leave_scene(hud)
+			if GameState.phone_count != number or last.get("raw", "") != "SYS: The other farm's line":
+				return "After a %s the phone lists the other farm's line, not %s." % [way, last]
+			if last.time != "" or last.unread or lit:
+				return "After a %s the other farm's line has no time and is not unread: %s, dot %s." % [way, last, lit]
+		return "")
