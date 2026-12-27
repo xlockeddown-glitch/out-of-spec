@@ -478,11 +478,15 @@ func _cast() -> void:
 	if _lost(bite):
 		return
 	if not bite.get("ok", false):
+		if bite.get("escaped", false):
+			_hot = false
+			_title.text = Fishing.spot_name(_spot).to_upper()
 		_info.text = str(bite.get("reason", "No bite."))
 		_again.visible = bite.get("escaped", false) or bite.get("retry", false)
 		_focus_next()
 		return
-	if not bite.get("style") is String or bite.style not in FishingBar.STYLES or not bite.get("special") is bool:
+	if not bite.get("style") is String or bite.style not in FishingBar.STYLES or not bite.get("special") is bool \
+			or not bite.get("hot") is bool or not bite.get("level") is int or not bite.get("difficulty") is float:
 		_clear_line("Unknown bite. The line is in.")
 		return
 	_begin(bite, MinigameSettings.mode())
@@ -622,8 +626,8 @@ func _reel() -> void:
 
 ## What came up: its name, size and worth, and at Pucker Lake its picture.
 func _show_catch(catch: Dictionary) -> void:
-	_info.text = "%s%s: %s cm, %s, %s stars" % [
-		catch["name"], " (new!)" if bool(catch.get("new", false)) else "",
+	_info.text = "%s: %s cm, %s, %s stars" % [
+		catch["name"],
 		SP811.number(float(catch["length_cm"]), 1), Fishing.weight_text(str(catch["species"]), float(catch["weight_kg"])),
 		SP811.integer(int(catch["stars"]))]
 	if catch.get("released", false):
@@ -636,9 +640,10 @@ func _show_catch(catch: Dictionary) -> void:
 	if int(catch.get("roe", 0)) > 0:
 		_info.text += "\n" + DownstreamCase.line("roe_line")
 	if _stamp != null:
-		var rare: bool = Fishing.species(catch.species).get("rarity") in ["rare", "legendary"]
+		var rarity: String = Fishing.species(catch.species).get("rarity", "")
+		var rare: bool = rarity in ["rare", "legendary"]
 		var fresh: bool = catch.get("new", false)
-		_stamp.text = ("New!    " if fresh else "") + ("A rare catch!" if rare else "Landed!")
+		_stamp.text = ("New!    " if fresh else "") + (rarity.capitalize() + "!" if rare else "Landed!")
 		if rare or fresh:
 			EverydaySounds.ask(&"harvest")
 			_celebrate(_stamp, _info)
@@ -737,7 +742,8 @@ func _draw_track() -> void:
 		var color: Color = ScopeTheme.INK_DIM
 		if i < _bar.qualities.size():
 			color = ScopeTheme.TEAL if _bar.qualities[i] > 0 else ScopeTheme.RED
-		_track.draw_rect(Rect2(i * span + 2, 37, span - 4, 5), color)
+		var segment := Rect2(i * span + 2, 37, span - 4, 5)
+		_track.draw_rect(segment, color, color != ScopeTheme.RED)
 
 
 func _mark(x: float, color: Color) -> void:

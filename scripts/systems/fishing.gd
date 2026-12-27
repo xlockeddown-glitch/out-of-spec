@@ -497,7 +497,8 @@ static func at_spot(gs: Node, player: String, spot_id: String) -> bool:
 static func public_bite(the_bite: Dictionary) -> Dictionary:
 	if not bool(the_bite.get("ok", false)):
 		return the_bite
-	return {"ok": true, "difficulty": the_bite.difficulty, "level": the_bite.level,
+	# The special fight shares the easiest rare difficulty. A unique speed could name a fish.
+	return {"ok": true, "difficulty": 0.32 if the_bite.special else the_bite.difficulty, "level": the_bite.level,
 		"style": the_bite.style, "special": the_bite.special, "hot": the_bite.hot}
 
 

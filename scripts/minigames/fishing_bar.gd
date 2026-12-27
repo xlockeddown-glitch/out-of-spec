@@ -29,6 +29,7 @@ var _pace: float
 var _phase: float = 0.0
 var _origin: float
 var _span: float
+var _landing_width: float
 
 enum Event { NONE, HIT, MISS, FINISHED }
 
@@ -85,6 +86,8 @@ func _init(level: int = 1, difficulty: float = 0.5, rng: RandomNumberGenerator =
 	elif style == "turner":
 		speed *= 0.85
 	if tug():
+		# Tension rises more slowly than the marker. Keep a little extra time to let go.
+		_landing_width = width
 		width *= 0.66 / marker_speed(difficulty)
 	_new_zone()
 
@@ -164,7 +167,7 @@ func step(delta: float, press: bool, release: bool = false, way: int = 0) -> Eve
 
 func _score(quality: float) -> Event:
 	if tug() and special:
-		width *= speed / (_pace * 0.66)
+		width = _landing_width
 	qualities.append(quality)
 	round_index += 1
 	if round_index >= rounds:

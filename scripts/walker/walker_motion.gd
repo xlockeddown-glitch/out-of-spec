@@ -163,7 +163,7 @@ func fish(model: WalkerModel, water: Vector3, phase: String, age: float) -> void
 	model.pose_upper(lift * 0.095, Vector3(raise * (0.36 if prize else 0.12), 0, -lift * 0.08), Vector3.ONE)
 	model.pose_head(Vector3(-0.13 + lift * 0.29, 0, 0))
 	model.pose_arm(1, 0.55 + raise * 1.18, 0.13, 0.73, 0.0)
-	model.pose_arm(0, 0.48 + lift * 0.9, -0.36 + lift * 0.7, 0.96, 0.0)
+	model.pose_arm(0, 0.48 + lift * (1.65 if prize else 0.9), -0.36 + lift * 0.7, 0.96, 0.0)
 	model.place_line(water, -1.2 + 1.68 * swing + 0.86 * lift, flight, dip, phase == "strike")
 	model.fishing_effects(water, phase, hot, age, still)
 

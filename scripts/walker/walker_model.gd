@@ -332,13 +332,13 @@ func place_line(water: Vector3, tilt: float, flight: float, dip: float, bent: bo
 func fishing_effects(water: Vector3, phase: String, hot: bool, age: float, still: bool) -> void:
 	var prize: bool = phase == "prize"
 	_school.visible = phase == "strike" and age < FishingBar.HINT
-	_school.global_position = water + Vector3.UP * 0.04
+	_school.global_position = water + global_basis * Vector3(0.05, 0.04, -0.45)
 	_school.rotation.y = 0.0 if still else 0.32 * sin(age * 3)
 	_ripples.visible = hot
 	_ripples.global_position = water + Vector3.UP * 0.025
 	_ripples.scale = Vector3.ONE * (1.0 if still else 1.0 + 0.06 * sin(age * 3))
 	_prize.visible = prize and (still or age >= 0.32)
-	_prize.global_position = _hands[0].global_position + global_basis * Vector3(-0.1, 0.18, -0.19)
+	_prize.global_position = _hands[0].global_position + global_basis * Vector3(-0.14, 0.24, -0.12)
 	_stars.visible = _prize.visible and (still or age < 1.25)
 	_stars.position = _prize.position
 	_stars.scale = Vector3.ONE * (1.0 if still else smoothstep(0.32, 0.85, age))
@@ -361,7 +361,8 @@ static func _draw_prize(kit: RoundKit) -> void:
 
 static func _draw_shadow(kit: RoundKit) -> void:
 	kit.box(Vector3(1.5, 0.04, 0.6), Color("#275661"), Vector3.ZERO, Vector3.ZERO, 0.28)
-	kit.box(Vector3(0.4, 0.04, 0.7), Color("#275661"), Vector3.RIGHT * 0.8)
+	for side: float in [-1.0, 1.0]:
+		kit.box(Vector3(0.5, 0.04, 0.22), Color("#275661"), Vector3(0.81, 0, 0.13 * side), Vector3(0, -35 * side, 0))
 	for i: int in 4:
 		kit.lathe([Vector2(0.08, 0), Vector2(0.1, 0.05), Vector2(0.04, 0.12)], [Color("#cef9ed")], Vector3(i * 0.25 - 0.5, 0.05, 0.24 * cos(i * 3)))
 

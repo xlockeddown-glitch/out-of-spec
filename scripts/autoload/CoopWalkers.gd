@@ -1723,9 +1723,10 @@ func _on_player_joined(player_id: String) -> void:
 
 
 func _go_in(player_id: String) -> void:
-	fishing_pose(player_id, "")
-	if farm != null:
+	if farm != null and (farm._fish_bites.has(player_id) or farm._angling.has(player_id)):
 		farm.fish_cancel(player_id)
+	else:
+		fishing_pose(player_id, "")
 	finders.erase(player_id)
 	if farm != null and not _is_guest():
 		farm.return_jar(player_id)

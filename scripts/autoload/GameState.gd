@@ -5660,7 +5660,8 @@ func _forget_a_guest(players: Array[String]) -> void:
 			(fish_market.get("sold", {}) as Dictionary).erase(player_id)
 			fuel_in_hand.erase(player_id)
 			_fuel_kind_day.erase(player_id)
-			fish_paid.erase(player_id)
+			if fish_paid.erase(player_id):
+				fish_paid_changed.emit()
 			_fish_bites.erase(player_id)
 			_fish_last_bite.erase(player_id)
 			_angling.erase(player_id)
