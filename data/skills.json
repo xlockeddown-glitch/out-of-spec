@@ -387,9 +387,9 @@
       { "min_level": 1, "xp": 3, "source": "echo_4" } ],
       "description": "Finding your way through caves and tunnels on foot.",
       "milestones": [
-        { "level": 10, "text": "Nothing new yet." },
-        { "level": 30, "text": "Nothing new yet." },
-        { "level": 60, "text": "Nothing new yet." },
+        { "level": 10, "text": "Your lamp reaches 15 % farther in the dark." },
+        { "level": 30, "text": "Your lamp reaches 30 % farther in the dark." },
+        { "level": 60, "text": "Your lamp reaches 50 % farther in the dark." },
         { "level": 99, "text": "Your certificates can carry the title Spelunking 99." } ] },
     { "id": "climbing", "display_name": "Climbing", "scope": "player", "group": "On foot", "training": [
       { "min_level": 1, "xp": 1, "source": "slab_0" },
@@ -397,9 +397,9 @@
       { "min_level": 1, "xp": 3, "source": "slab_2" } ],
       "description": "Getting up ledges, shafts and cliffs.",
       "milestones": [
-        { "level": 10, "text": "Nothing new yet." },
-        { "level": 30, "text": "Nothing new yet." },
-        { "level": 60, "text": "Nothing new yet." },
+        { "level": 10, "text": "Climbing tires you 10 % slower." },
+        { "level": 30, "text": "Climbing tires you 20 % slower." },
+        { "level": 60, "text": "Climbing tires you 30 % slower." },
         { "level": 99, "text": "Your certificates can carry the title Climbing 99." } ] },
     { "id": "navigation", "display_name": "Navigation", "scope": "player", "group": "On foot", "training": [ { "min_level": 1, "xp": 2, "source": "star_picture" }, { "min_level": 1, "xp": 2, "source": "read_bottle" } ],
       "description": "Knowing where you are and how to get back.",
@@ -414,9 +414,9 @@
       { "min_level": 1, "xp": 4, "source": "suit_neat" } ],
       "description": "Looking after your suit: air, heat and seals.",
       "milestones": [
-        { "level": 10, "text": "Nothing new yet." },
-        { "level": 30, "text": "Nothing new yet." },
-        { "level": 60, "text": "Nothing new yet." },
+        { "level": 10, "text": "Your suit uses 10 % less air." },
+        { "level": 30, "text": "Your suit uses 20 % less air." },
+        { "level": 60, "text": "You get 1 extra air refill per visit." },
         { "level": 99, "text": "Your certificates can carry the title Suit Ops 99." } ] },
     { "id": "bypass", "display_name": "Bypass", "scope": "player", "group": "On foot", "training": [
       { "min_level": 1, "xp": 1, "source": "stray_open" },
@@ -458,9 +458,9 @@
       { "min_level": 1, "xp": 14, "source": "forage_star" } ],
       "description": "Finding what is still useful in what was left behind.",
       "milestones": [
-        { "level": 10, "text": "Nothing new yet." },
-        { "level": 30, "text": "Nothing new yet." },
-        { "level": 60, "text": "Nothing new yet." },
+        { "level": 10, "text": "You have a 10 % chance to find one extra item." },
+        { "level": 30, "text": "You have a 15 % chance to find one extra item." },
+        { "level": 60, "text": "You have a 25 % chance to find one extra item." },
         { "level": 99, "text": "Your certificates can carry the title Scavenging 99." } ] },
     { "id": "archaeology", "display_name": "Archaeology", "scope": "player", "group": "On foot", "training": [],
       "description": "Reading the old colony's relics and what they tell.",
@@ -472,9 +472,9 @@
     { "id": "stamina", "display_name": "Stamina", "scope": "player", "group": "On foot", "training": [ { "min_level": 1, "xp": 1, "source": "walk_on_foot" }, { "min_level": 1, "xp": 1, "source": "fly_kite" } ],
       "description": "Walking further and carrying more on foot.",
       "milestones": [
-        { "level": 10, "text": "Nothing new yet." },
-        { "level": 30, "text": "Nothing new yet." },
-        { "level": 60, "text": "Nothing new yet." },
+        { "level": 10, "text": "Running tires you 10 % slower." },
+        { "level": 30, "text": "Stamina returns 20 % faster." },
+        { "level": 60, "text": "Running tires you 25 % slower." },
         { "level": 99, "text": "Your certificates can carry the title Stamina 99." } ] },
     { "id": "mechanics", "display_name": "Mechanics", "scope": "player", "group": "Craft", "training": [
       { "min_level": 1, "xp": 25, "source": "repair_rover" },

@@ -377,6 +377,7 @@ func _focus_under() -> Control.FocusMode:
 ## Brings the view up to date: the lab's card, the total, the spend button, and the card of each
 ## skill whose XP is not the one it shows.
 func _refresh(live: bool = false) -> void:
+	var who: String = GameState.local_player_id
 	var phase: float = _breath
 	_stop_motion()
 	_changed = false
@@ -401,10 +402,10 @@ func _refresh(live: bool = false) -> void:
 	# A new level can open something that a second skill's card names too, so then all are read.
 	var every: bool = _shown_player != GameState.local_player_id
 	for id: String in _shown_level:
-		every = every or (GameState.skill_xp(id) != _shown_xp[id] and GameState.skill_level(id) != _shown_level[id])
+		every = every or (GameState.skill_xp(id, who) != _shown_xp[id] and GameState.skill_level(id, who) != _shown_level[id])
 	_shown_player = GameState.local_player_id
 	for id: String in _shown_xp:
-		if every or GameState.skill_xp(id) != _shown_xp[id]:
+		if every or GameState.skill_xp(id, who) != _shown_xp[id]:
 			_write_card(id, glide)
 	_refresh_spend()
 	# A background update must not restart the pulse or lift the same key twice.
@@ -501,10 +502,11 @@ func _lay_out(count: int) -> void:
 
 ## The words of a card that can change: its level and XP, what it does, and what comes next.
 func _write_card(id: String, glide: bool = false) -> void:
+	var who: String = GameState.local_player_id
 	cards_written += 1
 	var words: Node = _cards[id].get_child(0)
-	var level: int = GameState.lab_level() if id == LAB else GameState.skill_level(id)
-	var xp: int = GameState.lab_xp if id == LAB else GameState.skill_xp(id)
+	var level: int = GameState.lab_level() if id == LAB else GameState.skill_level(id, who)
+	var xp: int = GameState.lab_xp if id == LAB else GameState.skill_xp(id, who)
 	var bar := words.get_node("LevelBar") as LevelBar
 	bar.before = bar.ratio
 	if level >= GameState.max_skill_level():
@@ -525,11 +527,12 @@ func _write_card(id: String, glide: bool = false) -> void:
 		return
 	_shown_xp[id] = xp
 	_shown_level[id] = level
-	(words.get_child(0) as Label).text = GameState.skill_text(id)
-	(words.get_child(1) as Label).text = "    " + GameState.skill_effects_text(id)
+	(words.get_child(0) as Label).text = GameState.skill_text(id, who)
+	var effects: String = GameState.skill_effects_text(id, who)
+	(words.get_child(1) as Label).text = "    " + effects
 	var next: Label = words.get_child(4)
-	next.text = "    " + GameState.skill_milestone_text(id)
-	next.visible = next.text.strip_edges() != ""
+	next.text = "    " + GameState.skill_milestone_text(id, who)
+	next.visible = next.text.strip_edges() not in ["", effects]
 
 
 ## Formatted total-level heading for the SKILLS view, including milestone title when reached.

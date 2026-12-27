@@ -296,11 +296,11 @@ func _update_torch() -> void:
 
 
 ## The farm's level-up line, here too. Deferred, so the toast of the press that earned it does not hide it.
-func _on_skill_leveled(player_id: String, skill_id: String, _level: int) -> void:
+func _on_skill_leveled(player_id: String, skill_id: String, level: int) -> void:
 	if player_id == "" or player_id == GameState.local_player_id:
 		if skill_id in ["stamina", "climbing", "spelunking", "suit_ops"]:
 			_apply_perks()
-		_toast.call_deferred("SKILL UP: %s. %s shows skills." % [GameState.skill_text(skill_id), Controls.prompt(&"open_skills")])
+		_toast.call_deferred(GameState.skill_up_text(skill_id, level))
 
 
 func _exit_tree() -> void:

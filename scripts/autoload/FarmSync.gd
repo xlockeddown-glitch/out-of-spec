@@ -613,7 +613,7 @@ static func _show_news(farm: Node, before: Dictionary, levels: Dictionary) -> vo
 		if now[owned][0] != was[0]:
 			farm.skill_xp_changed.emit(owned[0], owned[1])
 		if now[owned][1] > was[1]:
-			farm.skill_leveled.emit(owned[0], owned[1], now[owned][1])
+			farm.announce_skill_level(owned[0], owned[1], was[1], now[owned][1])
 
 
 ## [player id, or "" for the farm, skill id] -> [XP, level].

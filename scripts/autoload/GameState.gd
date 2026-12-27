@@ -5135,7 +5135,7 @@ func skill_level(skill_id: String, player_id: String = "") -> int:
 
 ## Only changes need a step. Keep its level too so the card can use the same words.
 func _perk_step(perk: Dictionary, level: int) -> Dictionary:
-	if not perk.get("steps") is Array:
+	if not perk.get("steps") is Array or typeof(perk.get("base")) not in [TYPE_INT, TYPE_FLOAT]:
 		return {}
 	var best: Dictionary = {}
 	for step: Variant in perk.steps:
@@ -5293,6 +5293,50 @@ func skill_text(skill_id: String, player_id: String = "") -> String:
 		SP811.integer(level), progress, "  farm" if is_farm_skill(skill_id) else ""]
 
 
+## The first level of a jump is known to the host and to FarmSync. Keep it only
+## while notifying listeners, including when one award leads to another.
+var _previous_level: int = 0
+
+
+func announce_skill_level(owner_id: String, skill: String, before: int, level: int) -> void:
+	var held: int = _previous_level
+	_previous_level = before
+	skill_leveled.emit(owner_id, skill, level)
+	_previous_level = held
+
+
+func skill_up_text(skill_id: String, level: int) -> String:
+	var skill: Dictionary = DataManager.get_record(SKILLS_TABLE, skill_id, "skills")
+	var line: String = "SKILL UP: %s %s." % [skill.get("display_name", skill_id), SP811.integer(level)]
+	var before: int = _previous_level if _previous_level > 0 else level - 1
+	var reward: String = ""
+	for row: Dictionary in skill.get("milestones", []):
+		if row.level > before and row.level <= level and row.text != "Nothing new yet.":
+			reward = row.text
+	return line if reward.is_empty() else line + " " + reward
+
+
+## Reuse the line that gave each current perk, leaving older rates behind.
+func _perk_text(skill_id: String, player_id: String) -> String:
+	var levels: Array[int] = []
+	var level: int = skill_level(skill_id, player_id)
+	for perk: Dictionary in DataManager.get_records(SKILLS_TABLE, "perks"):
+		if perk.get("skill") != skill_id:
+			continue
+		if level < 10:
+			return skill_milestone_text(skill_id, player_id)
+		var step: Dictionary = _perk_step(perk, level)
+		if not step.is_empty():
+			levels.append(int(step.level))
+	if levels.is_empty():
+		return ""
+	var lines: PackedStringArray = []
+	for row: Dictionary in DataManager.get_record(SKILLS_TABLE, skill_id, "skills").milestones:
+		if int(row.level) in levels:
+			lines.append(row.text)
+	return " ".join(lines)
+
+
 ## What the skill does at this level, and what it unlocks, for the skills view.
 func skill_effects_text(skill_id: String, player_id: String = "") -> String:
 	var parts: PackedStringArray = []
@@ -5309,6 +5353,9 @@ func skill_effects_text(skill_id: String, player_id: String = "") -> String:
 			continue
 		parts.append(str(unlock.get("display_name", unlock.get("id", ""))) if has_skill_unlock(str(unlock.get("id", "")), player_id)
 			else "Level %s: %s" % [SP811.integer(int(needs[skill_id])), unlock.get("display_name", unlock.get("id", ""))])
+	var perks: String = _perk_text(skill_id, player_id)
+	if perks != "":
+		parts.append(perks)
 	return "; ".join(parts) if not parts.is_empty() else "No effect yet"
 
 
@@ -6326,8 +6373,9 @@ func give_skill_xp(skill: String, gained: int, player_id: String) -> void:
 	var owner_id: String = "" if farm else player_id
 	skill_xp_changed.emit(owner_id, skill)
 	var level: int = _level_for_xp(before + gained)
-	if level > _level_for_xp(before):
-		skill_leveled.emit(owner_id, skill, level)
+	var previous: int = _level_for_xp(before)
+	if level > previous:
+		announce_skill_level(owner_id, skill, previous, level)
 
 
 # --- Quests (docs/design/quests_levels_story.md section 5) ----------------------
