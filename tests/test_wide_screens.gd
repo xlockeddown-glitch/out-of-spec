@@ -151,12 +151,16 @@ func test_the_domes_signs_stay_in_the_picture() -> String:
 		var picture: Rect2 = _tree().root.get_visible_rect()
 		var found: int = 0
 		var problem: String = ""
-		for node: Node in dome.find_children("*", "Label3D", true, false):
-			var sign := node as ZoomLabel
-			if sign != null and sign.text in ["HOUSE", "RADIO", "FAST TRAVEL"]:
-				found += 1
-				if not picture.encloses(sign.box_on(camera)):
-					problem = "%s is at %s of %s." % [sign.text, sign.box_on(camera), picture.size]
+		for click: Clickable in dome.walk.stations:
+			if dome.walk.station_name(click) not in ["HOUSE", "RADIO", "FAST TRAVEL"] or not click.enabled:
+				continue
+			click.set_hover(true)
+			await _frames(2)
+			var sign: ZoomLabel = dome.walk.sign
+			found += 1
+			if not sign.is_visible_in_tree() or not picture.encloses(sign.box_on(camera)):
+				problem = "%s is at %s of %s." % [sign.text, sign.box_on(camera), picture.size]
+			click.set_hover(false)
 		dome.free()
 		return problem if problem != "" or found >= 2 else "Test setup: %d signs." % found)
 

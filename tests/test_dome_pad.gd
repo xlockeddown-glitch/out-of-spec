@@ -84,6 +84,15 @@ func test_dpad_and_stick_move_selection_and_sync_clickable_hover() -> String:
 	var out: String = ""
 
 	await _send(_button(JOY_BUTTON_DPAD_RIGHT))
+	if pointer.selected != null:
+		out = "The D-pad moved a free pointer in the room"
+	var tank: Clickable = dome.get_node("%TerrariumClick")
+	tank.activate()
+	if dome._substrates.visible:
+		dome._substrates.close()
+	if not dome.closeup.is_away():
+		out = "No tank close-up"
+	await _send(_button(JOY_BUTTON_DPAD_RIGHT))
 	var first: Clickable = pointer.active_selection()
 	if first == null:
 		out = "D-pad right selected nothing"
@@ -117,7 +126,8 @@ func test_accept_activates_through_same_path_as_mouse_click() -> String:
 	var target: Clickable = dome.get_node("%TerrariumClick") as Clickable
 	var clicks: Array[int] = [0]
 	target.clicked.connect(func() -> void: clicks[0] += 1)
-	pointer.set_selection(target)
+	dome.walk.position = Vector3(-3.0, 0, -1.35)
+	dome.walk.facing = Vector2.DOWN
 	await _frame()
 
 	# 1. Pad accept (A button).
@@ -138,7 +148,9 @@ func test_accept_activates_through_same_path_as_mouse_click() -> String:
 	var after_disabled: int = clicks[0]
 
 	var out: String = ""
-	if after_pad != 1:
+	if pointer.selected != null:
+		out = "A room press made a free pointer"
+	elif after_pad != 1:
 		out = "pad accept fired %d times (expected 1)" % after_pad
 	elif after_mouse != 2:
 		out = "mouse click fired %d times total (expected 2)" % after_mouse

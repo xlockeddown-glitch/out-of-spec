@@ -170,6 +170,11 @@ func _process(delta: float) -> void:
 	if not blocked():
 		hint_left = maxf(0.0, hint_left - delta)
 	_attention(delta)
+	var tank: Clickable = closeup.tank_shown()
+	if tank != _reading:
+		_reading = tank
+		for line: Label3D in _cards:
+			line.layers = 1 if tank != null and line.get_parent() == tank.get_parent() else 0
 	model.visible = not closeup.is_away() and not CoopWalkers.pet_poses.has(GameState.local_player_id)
 	follow(delta)
 
@@ -213,6 +218,8 @@ var target: Clickable
 var mouse: bool = true
 var _marks: Dictionary[Clickable, Label3D] = {}
 var _mark_wait: float = 0.0
+var _cards: Array[Label3D] = []
+var _reading: Clickable
 
 
 func _stations() -> void:
@@ -243,6 +250,10 @@ func _track(node: Node) -> void:
 		return
 	if node is Clickable:
 		stations.append(node)
+	elif node is GuestTanks.CardLine or node.get_parent().get_parent() is ShowTanks:
+		# Let the letters fit their boards as the lens moves. Read them up close.
+		_cards.append(node)
+		(node as Label3D).layers = 0
 	elif node != sign and node is ZoomLabel and node.is_in_group(ZoomLabel.GROUP):
 		var label := node as Label3D
 		label.hide()

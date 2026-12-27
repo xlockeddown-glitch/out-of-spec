@@ -86,3 +86,26 @@ func test_authored_scale_is_kept_and_multiplied() -> String:
 	var ok: bool = label.scale.is_equal_approx(want)
 	viewport.free()
 	return "" if ok else "Authored scale was lost"
+
+
+func test_dome_name_holds_its_size_as_the_camera_follows() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var dome: Node = preload("res://scenes/dome_interior.tscn").instantiate()
+	tree.root.add_child(dome)
+	var walk: Node3D = dome.get_node("DomeWalk")
+	var sign: ZoomLabel = walk.sign
+	var height: float = 0.0
+	var problem: String = ""
+	for z: float in [-2.75, 3.0]:
+		walk.position.z = z
+		walk.follow(0.0)
+		Clickable.hovered = dome.get_node("%BenchClick")
+		for frame: int in 3:
+			await tree.process_frame
+		var now: float = sign.box_on(walk.camera).size.y
+		if not sign.shows() or now <= 0.0 or (height > 0.0 and absf(height - now) > 1.0):
+			problem = "Bench name changed from %s to %s pixels." % [height, now]
+		height = now
+	Clickable.hovered = null
+	dome.free()
+	return problem

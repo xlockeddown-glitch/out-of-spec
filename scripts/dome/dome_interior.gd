@@ -5,7 +5,7 @@ extends Node3D
 ## The standing shortcuts stay available after the first walking hint.
 static func default_hint() -> String:
 	if Controls.shown_pad():
-		return "%s  ·  %s  ·  %s: back to farm" % [
+		return "%s  ·  %s  ·  %s: leave" % [
 			Controls.prompt(&"open_skills"), Controls.prompt(&"open_coop"), Controls.prompt(&"swap_scene")]
 	return "%s: skills  ·  %s: co-op  ·  Airlock or %s: back to farm" % [
 		Controls.prompt(&"open_skills"), Controls.prompt(&"open_coop"), Controls.prompt(&"swap_scene")]
