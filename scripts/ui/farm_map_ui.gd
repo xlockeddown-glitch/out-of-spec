@@ -54,13 +54,14 @@ var _refresh_wait: float = 0.0
 ## Opens the map once from `from` (phone or actions menu).
 static func open_for(from: Node) -> FarmMapUI:
 	var tree: SceneTree = from.get_tree() if from != null else null
-	if tree == null or tree.current_scene == null or QuestsUI.other_panel_open(tree):
+	if tree == null or QuestsUI.other_panel_open(tree):
 		return null
 	var existing: Node = tree.get_first_node_in_group(GROUP)
 	if existing is FarmMapUI:
 		return existing as FarmMapUI
 	var ui := FarmMapUI.new()
-	tree.current_scene.add_child(ui)
+	var host: Node = tree.current_scene if tree.current_scene != null else tree.root
+	host.add_child(ui)
 	return ui
 
 

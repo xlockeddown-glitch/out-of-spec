@@ -224,6 +224,7 @@ var strip: Strip
 var put_away: bool = false
 var _phone_key: Button
 var _messages_key: Button
+var _map_key: Button
 var _message := ScopeTheme.label("", ScopeTheme.INK, 15)
 var _weather_label := ScopeTheme.label("Clear", ScopeTheme.CARD_INK_MUTED, 14)
 var _attention := Timer.new()
@@ -353,6 +354,7 @@ func _make_strip() -> void:
 	_shortcut("PUT AWAY", _toggle)
 	_phone_key = _shortcut("PHONE", SettingsRows.open_phone.bind(self))
 	_messages_key = _shortcut("MESSAGES", MessagesUI.open_for.bind(self))
+	_map_key = _shortcut("MAP", FarmMapUI.open_for.bind(self))
 	_message.max_lines_visible = 2
 	_message.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_attention.one_shot = true
@@ -407,6 +409,8 @@ func _cards() -> void:
 	_latest()
 	_show_jobs()
 	_show_log()
+	if _map_key != null:
+		_map_key.visible = GameSettings.phone_card("map")
 	_battery_label.visible = not _battery_label.text.ends_with("--") and (_low_battery or GameSettings.phone_card("power"))
 	# A level that ends in "?" (the gauge is overdue) stays up even with the power card off:
 	# a reading the player cannot trust is not one to hide.

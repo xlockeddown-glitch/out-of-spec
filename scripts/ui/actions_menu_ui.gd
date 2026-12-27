@@ -60,6 +60,7 @@ const PICTURE: StringName = &"take_picture"
 const AUDIT_REPORT: StringName = &"audit_report"
 ## Opens the page of what people said on the phone (MessagesUI), from the row before the audit report's, in every scene.
 const MESSAGES: StringName = &"messages"
+const FARM_MAP: StringName = &"farm_map"
 ## [PLACEHOLDER] headings. Each one starts at its action in ENTRIES and runs to the next.
 const HERE: String = "HERE"
 const DAY_HEADING: String = "THE DAY"
@@ -220,6 +221,7 @@ func rows() -> Array[Dictionary]:
 		if offered.has(entry["action"]):
 			group.append(entry)
 	groups[heading].append({ "action": MESSAGES, "label": MessagesUI.TITLE })
+	groups[heading].append({ "action": FARM_MAP, "label": FarmMapUI.TITLE })
 	groups[heading].append({ "action": AUDIT_REPORT, "label": AuditReportUI.TITLE })
 	groups[heading].append({ "action": RELIABILITY, "label": ReliabilityUI.MENU_LABEL })
 	groups[heading].append({ "action": PICTURE, "label": PhotoMode.TITLE })
@@ -548,6 +550,9 @@ func _pick(action: StringName) -> void:
 		return
 	if action == MESSAGES:
 		MessagesUI.open_for(self)
+		return
+	if action == FARM_MAP:
+		FarmMapUI.open_for(self)
 		return
 	if action == AUDIT_REPORT:
 		AuditReportUI.open_for(self)
