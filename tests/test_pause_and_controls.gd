@@ -472,18 +472,19 @@ func test_e_with_nothing_in_reach_says_so_now_and_then() -> String:
 	if problem == "" and (_said(farm, CoopWalkers.REFUSAL) != 1 or _said(farm, line) != 3):
 		problem = "E on foot must say the on-foot refusal, not the nothing-to-use line."
 	CoopWalkers.out.erase("player_1")
-	# A real target wins: in Bram's bay, E really trades (treads go on, ore goes).
-	GameState.crystal_ore = GameState.treads_ore_cost()
-	GameState.has_wide_treads = false
-	(farm.get(&"_bram_bay") as ParkingPad).rover_inside = true
+	# A real target wins: parked in Bram's bay, E opens his stall (slice 772).
+	rover.global_position = BramBay.pose().origin
+	rover.reset_physics_interpolation()
+	await _tree().process_frame
+	await _tree().process_frame
 	farm.get(&"_hints_said").clear()
 	_forget_last_log(farm)
 	_tree().root.push_input(_press(KEY_E))
 	await _tree().process_frame
-	await _tree().process_frame
-	if problem == "" and (not GameState.has_wide_treads or GameState.crystal_ore != 0 or _said(farm, line) != 3):
-		problem = "In Bram's bay, E must trade: treads %s, ore %d, fallback said %d." % [GameState.has_wide_treads, GameState.crystal_ore, _said(farm, line)]
-	(farm.get(&"_bram_bay") as ParkingPad).rover_inside = false
+	var stall: Control = farm.get(&"_stall")
+	if problem == "" and (not stall.visible or _said(farm, line) != 3):
+		problem = "In Bram's bay, E must open his stall: open %s, fallback said %d." % [stall.visible, _said(farm, line)]
+	stall.call(&"close")
 	return _end_farm(made, problem)
 
 
@@ -579,18 +580,18 @@ func test_the_menu_names_the_keys_of_the_device_in_use() -> String:
 	if problem == "" and not Controls.shown_pad():
 		problem = "Setup must still be inside the settle time when F2 arrives."
 	menu._unhandled_input(_press(KEY_F2))
-	if not menu.visible or menu._hint.text != "Space picks, Esc closes." or menu._close_button.text != "CLOSE  (Esc)":
+	if not menu.visible or menu._hint.text != "Space picks, Esc closes.  Farm tools: 1 to 6 or wheel to pick, E to use." or menu._close_button.text != "CLOSE  (Esc)":
 		problem = "F2 after pad play must name Space and Esc at once, got '%s', '%s'." % [menu._hint.text, menu._close_button.text]
 	# Switching device while it is open renames the keys, no settle wait.
 	Controls.note_event(_pad(JOY_BUTTON_A))
 	menu._input(_pad(JOY_BUTTON_A))
 	await _tree().process_frame
-	if problem == "" and (menu._hint.text != "A picks, B closes." or menu._close_button.text != "CLOSE  (B)"):
+	if problem == "" and (menu._hint.text != "A picks, B closes.  Farm tools: RS left or right to pick, %s to use." % Controls.pad_label(&"interact") or menu._close_button.text != "CLOSE  (B)"):
 		problem = "Switching to a pad while open must name A and B, got '%s', '%s'." % [menu._hint.text, menu._close_button.text]
 	Controls.note_event(_press(KEY_A))
 	menu._input(_press(KEY_A))
 	await _tree().process_frame
-	if problem == "" and menu._hint.text != "Space picks, Esc closes.":
+	if problem == "" and menu._hint.text != "Space picks, Esc closes.  Farm tools: 1 to 6 or wheel to pick, E to use.":
 		problem = "Switching to a keyboard while open must name Space and Esc, got '%s'." % menu._hint.text
 	menu.close()
 	# The chord is the pad, whatever the last device was.
@@ -598,7 +599,7 @@ func test_the_menu_names_the_keys_of_the_device_in_use() -> String:
 	Controls.pad_present_override = true
 	menu._input(_pad(JOY_BUTTON_LEFT_SHOULDER))
 	menu._input(_pad(JOY_BUTTON_RIGHT_SHOULDER))
-	if problem == "" and (not menu.visible or menu._hint.text != "A picks, B closes." or menu._close_button.text != "CLOSE  (B)"):
+	if problem == "" and (not menu.visible or menu._hint.text != "A picks, B closes.  Farm tools: RS left or right to pick, %s to use." % Controls.pad_label(&"interact") or menu._close_button.text != "CLOSE  (B)"):
 		problem = "The LB + RB chord must name A and B, got '%s', '%s'." % [menu._hint.text, menu._close_button.text]
 	menu.close()
 	menu.free()

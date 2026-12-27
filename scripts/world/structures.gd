@@ -294,7 +294,9 @@ static func bare_ground_problem(cell: Vector2i, world_seed: int) -> String:
 	return _cell_problem(cell, {}, {}, {}, world_seed, NO_ORIGIN)
 
 
-static func _cell_problem(cell: Vector2i, structures: Dictionary, pieces: Dictionary, dug: Dictionary, world_seed: int, skip: Vector2i) -> String:
+## The part of bare_ground_problem that no loose rock or lot has a say in. OrePocket asks this
+## while it draws, and the loose rocks are laid round its pockets, so it must not ask about them.
+static func site_problem(cell: Vector2i, world_seed: int) -> String:
 	if cell == Terrain.cell_at(GameState.Gnats.TREE):
 		return "Keep the jar tree clear."
 	if PuckerLake.is_near(cell):
@@ -309,6 +311,8 @@ static func _cell_problem(cell: Vector2i, structures: Dictionary, pieces: Dictio
 		return SurveyNails.KEEP
 	if RiverPumpSite.on_footprint(cell):  # slice 389
 		return RiverPumpSite.DIG_REFUSAL
+	if Fishing.on_bench(cell):
+		return Fishing.BENCH_REFUSAL
 	if GroundfallCamp.on_footprint(cell):  # slice 416
 		return GroundfallCamp.DIG_REFUSAL
 	if BShiftHatch.on_footprint(cell):  # slice 420
@@ -345,6 +349,13 @@ static func _cell_problem(cell: Vector2i, structures: Dictionary, pieces: Dictio
 		return "A building is in the way."
 	if cell in RobotStand.ground_cells():  # slice 494
 		return RobotStand.KEPT_TEXT
+	return ""
+
+
+static func _cell_problem(cell: Vector2i, structures: Dictionary, pieces: Dictionary, dug: Dictionary, world_seed: int, skip: Vector2i) -> String:
+	var site: String = site_problem(cell, world_seed)
+	if site != "":
+		return site
 	var scatter: String = SurfaceScatter.ground_edit_problem(cell, _typed(dug), _typed(pieces), world_seed)
 	if scatter != "":
 		return scatter

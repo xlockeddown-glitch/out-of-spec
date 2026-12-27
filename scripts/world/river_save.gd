@@ -26,6 +26,7 @@ const OFF_GROUND_M: float = 0.5
 static func settle(gs: Node) -> int:
 	if FarmCommands.guest:
 		return 0
+	var off_lots: int = _settle_lot_pockets(gs)
 	var taken: int = _take_up_structures(gs, WestRiver.is_near) + _take_up_stone(gs, WestRiver.is_near, true)
 	var moved: int = _move_pockets(gs, WestRiver.is_near) + _move_rovers(gs) + _move_bay_rovers(gs)
 	var pucker: int = _settle_pucker(gs)
@@ -46,7 +47,7 @@ static func settle(gs: Node) -> int:
 	if way_taken > 0 and gs.is_inside_tree():
 		gs.post_phone(TRUCK_PHONE_TEXT)
 	return taken + moved + pucker + pump_taken + pump_moved + _settle_camp(gs) + _settle_b_shift(gs) \
-		+ _settle_quiet_house(gs) + _settle_quill_ship(gs) + _settle_zero_stone(gs) + _settle_burrow_end(gs) + _settle_umbra_camp(gs) + _settle_crack(gs) + _settle_snow_bank(gs) + way_taken
+		+ _settle_quiet_house(gs) + _settle_quill_ship(gs) + _settle_zero_stone(gs) + _settle_burrow_end(gs) + _settle_umbra_camp(gs) + _settle_crack(gs) + _settle_snow_bank(gs) + way_taken + off_lots
 
 
 ## Whether a hole on a cell is one to fill for the coffee truck: on its way and not an ore pocket's.
@@ -266,6 +267,28 @@ static func _move_pockets(gs: Node, is_cell_mine: Callable) -> int:
 			gs.new_pockets[i] = grown
 			count += 1
 	return count
+
+
+## Ore under the lots (slice 776) lies elsewhere now. A pocket already dug there stays found where it
+## moved to, with nothing given again. This goes first: the farm's pockets must be settled before
+## any grown one is moved among them.
+static func _settle_lot_pockets(gs: Node) -> int:
+	var count: int = 0
+	var moved: Dictionary[Vector2i, Vector2i] = OrePocket.moved(gs.world_seed)
+	# One grown where a moved pocket now lies goes elsewhere, or one dig would pay for both.
+	for i: int in gs.new_pockets.size():
+		var cell: Vector2i = gs.new_pockets[i]
+		if gs.found_pockets.has(cell) or not cell in moved.values():
+			continue
+		var grown: Vector2i = OrePocket.replacement(gs.world_seed, cell, gs.dug, gs.found_pockets, gs.new_pockets, gs.stone_pieces)
+		if grown != OrePocket.NONE:
+			gs.new_pockets[i] = grown
+			count += 1
+	for from: Vector2i in moved:
+		if gs.found_pockets.has(from) and not gs.found_pockets.has(moved[from]):
+			gs.found_pockets[moved[from]] = true
+			count += 1
+	return count + _move_pockets(gs, func(cell: Vector2i) -> bool: return Structures.Lots.cells().has(cell))
 
 
 static func _move_rovers(gs: Node) -> int:

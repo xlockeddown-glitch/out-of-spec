@@ -194,6 +194,9 @@ func _with_walk_state(body: Callable) -> String:
 	var held_pending: bool = ZoneDepth.arrive_pending
 	var held_from: String = ZoneDepth.arrive_from
 	GameState.walk_areas = {}
+	# With a pole, the pools offer fishing (slice 783: without one they say where to get it).
+	var held_poles: Dictionary = GameState.fishing_poles
+	GameState.fishing_poles = {GameState.local_player_id: {"kind": "spare"}}
 	Clickable.hovered = null
 	var held_airlock: bool = SceneSwitcher._airlock_pending
 	var held_travel: bool = FastTravel.pending
@@ -206,6 +209,7 @@ func _with_walk_state(body: Callable) -> String:
 	FastTravel.pending = held_travel
 	tree.current_scene = held_scene
 	GameState.walk_areas = held_areas
+	GameState.fishing_poles = held_poles
 	WalkAreaScene.area_id = held_area
 	WalkAreaScene.arrive_cell = held_cell
 	SceneSwitcher.swap_hook = held_hook

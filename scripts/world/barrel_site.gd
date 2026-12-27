@@ -92,8 +92,10 @@ static func _label(parent: Node3D, node_name: String, text: String, at: Vector3,
 
 
 func _bar(a: Vector3, b: Vector3, width: float, color: Color) -> void:
-	var size: Vector3 = Vector3(width, a.distance_to(b) + width, width)
-	var bar: MeshInstance3D = TunnelLook.part(TunnelLook.box(size), (a + b) * 0.5, TunnelLook.flat_mat(color))
+	var tube := TunnelLook.cylinder(width * 0.5, a.distance_to(b) + width * 0.6)
+	tube.radial_segments = 12
+	tube.rings = 0
+	var bar := TunnelLook.part(tube, (a + b) * 0.5, TunnelLook.flat_mat(color))
 	bar.quaternion = Quaternion(Vector3.UP, (b - a).normalized())
 	_root.add_child(bar)
 
@@ -166,6 +168,12 @@ func refresh(state: Dictionary, well_state: Dictionary) -> void:
 
 
 func _process(delta: float) -> void:
+	if GameSettings.reduced_effects():  # Perhaps switched on mid-stroke: rest level.
+		_phase = 0.0
+		_beam.rotation.z = 0.0
+		return
+	if GameClock.paused:
+		return
 	_phase = fmod(_phase + delta * TAU / PERIOD_S, TAU)
 	_beam.rotation.z = sin(_phase) * deg_to_rad(ROCK_DEG)
 

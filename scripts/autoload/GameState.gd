@@ -76,6 +76,7 @@ signal phobos_finds_changed  # a Phobos station find was taken today, on deck 1 
 signal cooking_changed  # recipes_known or dishes_held changed (slice 330)
 signal hydro_changed  # hydro_trays changed (slice 328B)
 signal fish_market_changed  # fish_market changed: a catch was sold
+signal rides_changed
 signal fishing_poles_changed
 signal fish_paid_changed  # fish_paid changed: the Deep water notebook tab can appear (slice 712)
 signal trade_changed  # trade_day or trade_log changed (slice 328B)
@@ -1484,10 +1485,12 @@ var planting_offset_steps: int = 0
 ## Player id -> { skill id: XP }, for the skills each player has of their own.
 var player_skill_xp: Dictionary = {}
 var skill_picks: Dictionary = {}
+var rides: Dictionary = {}
+var _ride_m_left: Dictionary = {}
+var fishing_poles: Dictionary = {}  # loaners, parts in progress and finished poles
 ## Slice 326 fishing (scripts/systems/fishing.gd owns the shapes): each player's own catch log
 ## { player: { species: { count, best_cm, best_kg, best_stars } } } and fish bag
 ## { player: { species: [[length_cm, weight_kg, stars, fish id number], ...] } }. Nothing here is shared.
-var fishing_poles: Dictionary = {}  # player to {kind}, kept between trips
 var fish_log: Dictionary = {}
 var fish_bags: Dictionary = {}
 ## The last fish id number given out (each fish keeps its own, see Fishing.fish_items), and
@@ -1497,10 +1500,19 @@ var fish_paid: Dictionary = {}
 ## The fish sold today, for the falling price: { day, sold: { player: { species: count } } }, or {}
 ## before the first sale. Another day's is out of date (Fishing.sold_today). Saved, shared.
 var fish_market: Dictionary = {}
+var _foraging: Dictionary[String, Dictionary] = {}
+var _taming: Dictionary = {}
+var _pet_bag: Dictionary = {}
+var _mining: Dictionary = {}
+var _miners: Dictionary = {}
+var _pole_steps: Dictionary = {}
+var _cooking: Dictionary = {}
+var _chefs: Dictionary = {}
 ## Host only, not saved: the bite each player is playing now { player: { spot, species, level, t } }
 ## (t = when, in msec), and when each player last had one.
 var _fish_bites: Dictionary = {}
 var _fish_last_bite: Dictionary = {}
+var _angling: Dictionary = {}  # water, streak and recent styles, never saved
 
 
 func take_spare_pole(player_id: String = "") -> String:
@@ -1514,7 +1526,77 @@ func take_spare_pole(player_id: String = "") -> String:
 	return ""
 
 
-## Host: a fish takes the line at `spot_id`. Returns { ok, difficulty, level } (the species
+func _can_fit(who: String) -> bool:
+	return not FarmCommands.guest and (who == HOST_PLAYER_ID or who in guest_ids.values()) and Fishing.at_bench(self, who)
+
+
+func pole_start(part: String, player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	if not _can_fit(who):
+		return "Walk up to the rod bench."
+	if part not in Fishing.PARTS:
+		return "Pick a pole part."
+	if _pole_steps.has(who) and Time.get_ticks_msec() - int(_pole_steps[who].t) <= Fishing.STEP_LIMIT_MS:
+		return "Finish the other part first."
+	var why: String = Fishing.missing(self, Fishing.cost(part, fishing_poles.get(who, {})))
+	if why != "":
+		return why
+	_pole_steps[who] = {"part": part, "t": Time.get_ticks_msec(), "cap": Fishing.standard(self, part).cap}
+	return ""
+
+
+func pole_cancel(player_id: String = "") -> String:
+	_pole_steps.erase(_player(player_id))
+	return ""
+
+
+func pole_finish(score: int, player_id: String = "") -> Dictionary:
+	var who: String = _player(player_id)
+	var step: Dictionary = _pole_steps.get(who, {})
+	_pole_steps.erase(who)
+	if step.is_empty() or not _can_fit(who):
+		return {"ok": false, "reason": "Start a part at the rod bench."}
+	var elapsed: int = Time.get_ticks_msec() - int(step.t)
+	if elapsed > Fishing.STEP_LIMIT_MS:
+		return {"ok": false, "reason": Fishing.STEP_RAN_OUT}
+	# Off and Skip send zero right away. Only a played round can earn a grade.
+	if score < 0 or score > 100 or elapsed < 0 or (score > 0 and elapsed < 4000):
+		return {"ok": false, "reason": "That round did not count."}
+	var pole: Dictionary = fishing_poles.get(who, {"kind": "spare"})
+	var part: String = step.part
+	var price: Vector2i = Fishing.cost(part, pole)
+	var why: String = Fishing.missing(self, price)
+	var earned: int = mini(score, mini(step.cap, Fishing.standard(self, part).cap))
+	if why != "":
+		return {"ok": false, "reason": why, "earned": earned}
+	var parts: Dictionary = pole.get_or_add("parts", {})
+	var previous: int = parts.get(part, -1)
+	parts[part] = maxi(previous, earned)
+	var completed: bool = pole.kind == "spare" and parts.size() == Fishing.PARTS.size()
+	if completed:
+		pole.kind = "own"
+		pole.color = "berry"
+	fishing_poles[who] = pole
+	stone -= price.x
+	crystal_ore -= price.y
+	stone_changed.emit()
+	if price.y > 0:
+		ore_changed.emit(crystal_ore)
+	fishing_poles_changed.emit()
+	return {"ok": true, "earned": earned, "kept": parts[part], "completed": completed,
+		"improved": previous >= 0 and Fishing.rank_of(earned) > Fishing.rank_of(previous)}
+
+
+func pole_color(id: String, player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	if not _can_fit(who) or fishing_poles.get(who, {}).get("kind") != "own" or not Fishing.PAINT.has(id):
+		return "Pick a color for your finished pole at the rod bench."
+	fishing_poles[who].color = id
+	fishing_poles_changed.emit()
+	return ""
+
+
+## Host: a fish takes the line at `spot_id`. Returns the public cues (the species
 ## stays with the host until the reel) or { ok: false, reason }. The rod waits on this
 ## answer, then plays the minigame and calls fish_reel with how well it went.
 func fish_bite(spot_id: String, player_id: String = "") -> Dictionary:
@@ -1539,7 +1621,8 @@ func fish_bite(spot_id: String, player_id: String = "") -> Dictionary:
 		_fish_bites[player] = bite
 		_fish_last_bite[player] = now
 		if spot_id in Fishing.OUTDOORS:
-			_walkers().fishing_pose(player, "cast", Fishing.float_at(self, player, spot_id))
+			var phase: String = "strike" if bite.special else "cast"
+			_walkers().fishing_pose(player, ("hot_" if bite.hot else "") + phase, Fishing.float_at(self, player, spot_id))
 	return Fishing.public_bite(bite)
 
 
@@ -1547,6 +1630,8 @@ func fish_bite(spot_id: String, player_id: String = "") -> Dictionary:
 func fish_cancel(player_id: String = "") -> String:
 	var who: String = _player(player_id)
 	_fish_bites.erase(who)
+	if _angling.has(who):
+		_angling[who].streak = 0
 	_walkers().fishing_pose(who, "")
 	return ""
 
@@ -1559,16 +1644,25 @@ func fish_reel(quality_pm: int, player_id: String = "") -> Dictionary:
 	var bite: Dictionary = _fish_bites.get(player, {})
 	_fish_bites.erase(player)
 	var outside: bool = bite.get("spot", "") in Fishing.OUTDOORS
-	if not bite.is_empty() and not Fishing.at_spot(self, player, bite.spot):
+	if bite.is_empty():
+		return {"ok": false, "reason": "Nothing on the line."}
+	var elapsed: int = Time.get_ticks_msec() - int(bite.get("t", 0))
+	if quality_pm < 0 or quality_pm > 1000 or bite.get("style", "steady") not in FishingBar.STYLES \
+			or elapsed < Fishing.MIN_REEL_MSEC or elapsed > FishingBar.deadline(bite) or not Fishing.at_spot(self, player, bite.spot):
 		fish_cancel(player)
-		return { "ok": false, "reason": "It got away." }
-	if not bite.is_empty() and Time.get_ticks_msec() - int(bite.get("t", 0)) < Fishing.MIN_REEL_MSEC:
-		if outside:
-			_walkers().fishing_pose(player, "reel")
-		return { "ok": false, "reason": "It got away." }
+		return {"ok": false, "reason": "It got away."}
 	var got: Dictionary = Fishing.reel(self, player, bite, quality_pm)
+	var memory: Dictionary = _angling.get_or_add(player, {"spot": bite.spot})
+	if not got.get("ok", false):
+		memory.streak = 0
+	elif not got.has("junk"):
+		memory.streak = int(memory.get("streak", 0)) + 1
+	got.hot = memory.get("streak", 0) >= 3
 	if outside:
-		_walkers().fishing_pose(player, "catch" if got.get("ok", false) else "reel")
+		var phase: String = "reel"
+		if got.has("species"):
+			phase = "prize" if bite.get("special", false) else "catch"
+		_walkers().fishing_pose(player, ("hot_" if got.hot else "") + phase)
 	DownstreamCase.landed(self, player, got)
 	PuckerCase.landed(self)
 	return got
@@ -2109,7 +2203,7 @@ const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "s
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
 	"robot_proposals", "rejection_paid",
-	"fish_market", "fishing_poles", "skip_day", "skip_records", "bottle_post",
+	"fish_market", "fishing_poles", "rides", "_ride_m_left", "skip_day", "skip_records", "bottle_post",
 	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "npc_moods", "npc_bonds", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "trip_on_foot", "_ore_at_entry", "zones_unlocked",
@@ -2135,7 +2229,7 @@ const NOT_SAVED: Array[String] = [
 	"certainty_stage", "certainty_log",
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
 	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "pucker_refuge", "elevator_stage", "elevator_ride", "elevator_book", "elevator_second", "elevator_five", "elevator_told", "elevator_swap", "elevator_vigil", "elevator_left", "elevator_why", "elevator_plate_top", "elevator_tea", "umbra_stage", "burrow_end_stage", "maybe_yard_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
-	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_coffee_shifts", "_last_shift", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
+	"walk_heaters", "_foraging", "_taming", "_pet_bag", "_mining", "_miners", "_pole_steps", "_cooking", "_chefs", "_fish_bites", "_fish_last_bite", "_angling", "_coffee_tickets", "_coffee_shifts", "_last_shift", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"tray_site", "_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage", "line_stage", "somewhere_stage",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
@@ -2152,6 +2246,12 @@ const NOT_SAVED: Array[String] = [
 ## Vector3i, Transform3D). It is a copy: later play doesn't change it.
 func farm_to_dict() -> Dictionary:
 	var out: Dictionary = saved_to_dict(SAVED_FIELDS + SAVED_LATER)
+	# A save cannot resume the warning. Loading it should be like leaving before the cue.
+	for who: String in _taming:
+		var play: Dictionary = _taming[who]
+		if not play.begun:
+			out.credits += play.cost
+			out.player_pets[who].days.erase(Pets.daily_key("tame", play.species))
 	_save_elevator_air(out["cold_since"])
 	# FarmSync reads saved_to_dict directly and still sees the actual truck.
 	if not _coffee_shifts.is_empty():
@@ -2820,6 +2920,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 	var fishing_problem: String = Fishing.saved_problem(data)
 	if fishing_problem != "":
 		return fishing_problem
+	if not FirstWheels.valid(data.get("rides", {}), data.get("_ride_m_left", {}), guests.values(), floori(umbra_now) + 1):
+		return "Invalid rides or riding distance."
 	var pole_problem: String = Fishing.poles_problem(data.get("fishing_poles", {}), data.get("guest_ids", {}).values())
 	if pole_problem != "":
 		return pole_problem
@@ -3082,9 +3184,18 @@ func farm_from_dict(data: Dictionary) -> String:
 	if self == GameState:
 		for who: String in CoopWalkers.lines.keys():
 			CoopWalkers.fishing_pose(who, "")  # a loaded farm has no line out, here or on a guest
+	_foraging.clear()
+	_taming.clear()
+	_pet_bag.clear()
+	_mining.clear()
+	_miners.clear()
+	_pole_steps.clear()
+	_cooking.clear()
+	_chefs.clear()
 	_fish_bites.clear()
 	_coffee_tickets.clear()
 	_fish_last_bite.clear()
+	_angling.clear()
 	_in_transit.clear()
 	var cold_left: Array = _cold_left_with()
 	_prune_cold()
@@ -3140,6 +3251,7 @@ func farm_from_dict(data: Dictionary) -> String:
 		QuestEngine.backfill_recipe_rewards(self)
 		_teach_found_recipes(local_player_id)
 	farm_loaded.emit()
+	rides_changed.emit()
 	fishing_poles_changed.emit()
 	npc_moods_changed.emit()
 	lab_xp_changed.emit()
@@ -5640,6 +5752,9 @@ func _forget_a_guest(players: Array[String]) -> void:
 				crockery_changed.emit()
 			if survey_rows.erase(player_id):
 				nails_changed.emit()
+			_ride_m_left.erase(player_id)
+			if rides.erase(player_id):
+				rides_changed.emit()
 			if fishing_poles.erase(player_id):
 				fishing_poles_changed.emit()
 			fish_log.erase(player_id)
@@ -5652,9 +5767,18 @@ func _forget_a_guest(players: Array[String]) -> void:
 			(fish_market.get("sold", {}) as Dictionary).erase(player_id)
 			fuel_in_hand.erase(player_id)
 			_fuel_kind_day.erase(player_id)
-			fish_paid.erase(player_id)
+			if fish_paid.erase(player_id):
+				fish_paid_changed.emit()
+			_foraging.erase(player_id)
+			tame_cancel(player_id)
+			_mining.erase(player_id)
+			_miners.erase(player_id)
+			_pole_steps.erase(player_id)
+			_cooking.erase(player_id)
+			_chefs.erase(player_id)
 			_fish_bites.erase(player_id)
 			_fish_last_bite.erase(player_id)
+			_angling.erase(player_id)
 			skill_effect_floor.erase(player_id)
 			action_counts.erase(player_id)
 			_talked_on.erase(player_id)
@@ -7781,7 +7905,7 @@ func phone_replay_lines(count: int) -> PackedStringArray:
 	var oldest_heard: int = maxi(phone_log.size() - count * 2, 0)
 	for index: int in range(first_unheard - 1, oldest_heard - 1, -1):
 		var line: String = phone_log[index]
-		if not is_quest_or_job_notice(line) and not dialogue.has(line):
+		if not is_quest_or_job_notice(line) and not dialogue.has(line) and not QuestEngine.is_old_notice(line):
 			out.insert(0, line)
 			if out.size() >= count:
 				break
@@ -9951,6 +10075,25 @@ var _drive_m_left: Dictionary = {}
 var _walk_m_left: Dictionary = {}
 
 
+func add_ride_distance(meters: float, who: String) -> void:
+	if not rides.has(who) or who == MANAGER_ID or not is_finite(meters) or meters <= 0.0:
+		return
+	var row: Dictionary = rides[who]
+	var day: int = GameClock.get_day_index()
+	var earned: int = row.xp if row.day == day else 0
+	if earned >= FirstWheels.DAILY_XP:
+		return
+	var per_m: float = DataManager.get_record(SKILLS_TABLE, "ride_distance", "xp_sources").per_m
+	var total: float = _ride_m_left.get(who, 0.0) + meters
+	var give: int = mini(floori(total / per_m), FirstWheels.DAILY_XP - earned)
+	_ride_m_left[who] = 0.0 if earned + give == FirstWheels.DAILY_XP else total - give * per_m
+	if give > 0:
+		row.day = day
+		row.xp = earned + give
+		_award_xp("ride_distance", who, give)
+		rides_changed.emit()
+
+
 ## Records the horizontal distance a player walked on the host.
 func add_walk_distance(meters: float, player_id: String) -> void:
 	_award_distance_xp("walk_on_foot", meters * SkillPaths.factor(self, "stride", player_id), player_id, _walk_m_left)
@@ -10182,7 +10325,9 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 ## Host: puts a player at [place, depth], and starts or ends their cold with it.
 func _set_place(player_id: String, place: String, depth: int) -> void:
 	if place != place_of(player_id):
-		_fish_bites.erase(player_id)
+		_pole_steps.erase(player_id)
+		if _angling.has(player_id) or _fish_bites.has(player_id):
+			fish_cancel(player_id)
 		_end_visit(player_id)
 		_air_stay.erase(player_id)
 		if _walkers().has_method(&"forget_room"):
@@ -12155,6 +12300,38 @@ func fuel_can_plan(player_id: String = "", rack_only: bool = false) -> Dictionar
 	return {}
 
 
+func _give_ride(who: String, kind: String) -> void:
+	var row: Dictionary = rides.get_or_add(who, {"owned": [], "day": 0, "xp": 0})
+	row.owned.append(kind)
+	rides_changed.emit()
+
+
+func check_board_wheel(wheel: int, player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	if wheel < 0 or wheel >= 4:
+		return "Pick one of the four wheels."
+	if FirstWheels.owns(rides, who, FirstWheels.BOARD):
+		return "You've got a board, Doc."
+	var hint: String = FirstWheels.hint(FirstWheels.wheels(world_seed, who)[wheel])
+	if hint != "":
+		if GameClock.waits_within(FirstWheels.HOUR):
+			return NO_TIME_TONIGHT
+		GameClock.advance(FirstWheels.HOUR)
+		return hint
+	_give_ride(who, FirstWheels.BOARD)
+	return ""
+
+
+func buy_scooter(player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	var why: String = FirstWheels.scooter_problem(rides, who, skill_level("driving", who), credits)
+	if why != "":
+		return why
+	add_credits(-FirstWheels.PRICE_CR)
+	_give_ride(who, FirstWheels.SCOOTER)
+	return ""
+
+
 func buy_fuel_can(player_id: String = "") -> String:
 	if FarmCommands.guest:
 		return "The host handles fuel cans."
@@ -13459,10 +13636,15 @@ func _npc_farm_places() -> Array[Vector2]:
 
 # `keep` is a player whose screen stays open: a host opening or ending a session.
 func _clear_visits(keep: String = "") -> void:
+	for who: String in _taming.keys():
+		if who != keep:
+			_drop_taming(who)
+	if keep == "":
+		_pet_bag.clear()
 	for who: String in _coffee_shifts.keys():
 		if who != keep:
 			_coffee_forget(who)
-	for held: Dictionary in [_last_shift, _talks, _last_talk, _prompts]:
+	for held: Dictionary in [_last_shift, _talks, _last_talk, _prompts, _cooking]:
 		for who: String in held.keys():
 			if who != keep:
 				held.erase(who)
@@ -13472,6 +13654,9 @@ func _clear_visits(keep: String = "") -> void:
 
 
 func _end_visit(who: String) -> void:
+	if _taming.has(who):
+		tame_cancel(who)
+	_cooking.erase(who)
 	if _coffee_shifts.has(who):
 		_coffee_forget(who)
 	_talks.erase(who)
@@ -14531,6 +14716,32 @@ func mech_upgrade(target: String, upgrade_id: String, player_id: String = "") ->
 	return MechRules.apply(self, upgrade, _player(player_id), false)
 
 
+func mine_start(area_id: String, node_id: String, mode: int, player_id: String = "") -> Dictionary:
+	if FarmCommands.guest:
+		return {"ok": false, "reason": "Only the host can mine a deposit."}
+	mine_cancel(player_id)
+	return HandMining.start(self, area_id, node_id, mode, _player(player_id))
+
+
+func mine_finish(quality: int, player_id: String = "") -> Dictionary:
+	if FarmCommands.guest:
+		return {"ok": false, "reason": "Only the host can mine a deposit."}
+	var who: String = _player(player_id)
+	var play: Dictionary = _mining.get(who, {})
+	var result: Dictionary = HandMining.finish(self, quality, who)
+	if not result.ok and not play.is_empty():
+		_walkers().mining_pose(who, play.area, play.id, "")
+	return result
+
+
+func mine_cancel(player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	var play: Dictionary = _mining.get(who, {})
+	if _mining.erase(who):
+		_walkers().mining_pose(who, play.area, play.id, "")
+	return ""
+
+
 func walk_mine_node(area_id: String, node_id: String, player_id: String = "") -> String:
 	if FarmCommands.guest:
 		return "Only the host can mine a deposit."
@@ -14607,6 +14818,21 @@ func _teach_found_recipes(player: String) -> int:
 	if taught > 0:
 		cooking_changed.emit()
 	return taught
+
+
+func cook_start(recipe_id: String, mode: int, player_id: String = "") -> Dictionary:
+	return Cooking.start(self, _player(player_id), recipe_id, mode)
+
+
+func cook_finish(ticket: int, quality: int, player_id: String = "") -> Dictionary:
+	return Cooking.finish(self, _player(player_id), ticket, quality)
+
+
+func cook_cancel(player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "Only the host cooks."
+	_cooking.erase(_player(player_id))
+	return ""
 
 
 ## Host: cooks a recipe at the station for the player. { "ok", "text", ... } (Cooking.cook).
@@ -15944,33 +16170,86 @@ func is_enclosure_spool_ready(species_id: String) -> bool:
 		and not Molts.leave_her_be(self, species_id)
 
 
-## As molt_text(), or "" before the catch.
-func enclosure_text(species_id: String) -> String:
+## How far a caught one's webbing is, or what holds it, as molt_text(). "" before the catch.
+func enclosure_status(species_id: String) -> String:
 	if not is_caught(species_id):
 		return ""
 	var away: String = Pairing.busy_reason(self, species_id)
 	var line: String = _molt_line(enclosures[species_id]["molt_progress"], enclosures[species_id]["molt_stage"],
 		away if away != "" else shown_pause_reason(species_id))
-	line = Molts.STATUS.get(Molts.stage(self, species_id), line)
+	return Molts.STATUS.get(Molts.stage(self, species_id), line)
+
+
+## Where a caught one came from, as one plain line.
+const ENCLOSURE_ORIGIN_LINES: Dictionary[String, String] = {
+	ORIN_ORIGIN: ORIN_LINE, STATION_ORIGIN: STATION_LINE, TEST_POD_ORIGIN: TEST_POD_LINE, CACHE_ORIGIN: CACHE_LINE,
+	BELT_ORIGIN: BELT_LINE, PRESTIGE_ORIGIN: PRESTIGE_LINE, KESTREL_ORIGIN: KESTREL_LINE,
+}
+
+
+## The longest a look-at card gets: two lines at a glance.
+const CARD_MAX: int = 140
+
+
+## What a click on a tank ("main" or a species) says. Paused webbing comes first, then `description`
+## ("Name: what she likes."), then as many of `looks` and the tank's own lines as fit CARD_MAX, the
+## first ones first. If the first look or a full silk shelf wouldn't fit, what she likes gives way, unless
+## the climate is the trouble.
+## It gives way too when the card is too long by itself. A tag that only `description` names, in
+## brackets at its end, always stays.
+func tank_card(tank: String, description: String, looks: Array[String] = []) -> String:
+	var status: String = molt_text() if tank == "main" else enclosure_status(tank)
+	var paused: bool = status.begins_with("WEBBING PAUSED")
+	var first: String = status + ". " if paused else ""
+	var last: String = "" if paused or tank == "main" or status == "" else " %s." % status
+	var parts: Array[String] = looks.duplicate()
+	if tank == VentSpider.SPECIES:
+		parts.append(VentSpider.WORDS["tank"] + ".")
+	for line: String in _tank_extras(tank):
+		if line not in parts:
+			parts.append(line)
+	var told: Array = parts.filter(func(part: String) -> bool: return part != "")
+	# The first look and a full silk shelf are what the words have to leave room for.
+	var shelf: String = silk_shelf_line(tank).strip_edges()
+	var needed: String = "" if told.is_empty() else " " + told[0]
+	if shelf != "" and not needed.contains(shelf):
+		needed += " " + shelf + "."
+	var text: String = first + description + last
+	var crowded: bool = not status.contains("out of range") and (text + needed).length() > CARD_MAX
+	var only_tag: bool = description.contains(TagOut.TAG) and not first.contains(TagOut.TAG)
+	if crowded or text.length() > CARD_MAX:
+		var tag_at: int = description.rfind("(") if only_tag else -1
+		if tag_at >= 0:
+			text = first + description.get_slice(":", 0) + ": " + description.substr(tag_at + 1).trim_suffix(".").trim_suffix(")") + "." + last
+		elif not only_tag:
+			text = first + description.get_slice(":", 0) + ":" + last
+	for part: String in told:
+		if (text + " " + part).length() <= CARD_MAX:
+			text += " " + part
+	return text
+
+
+## The lines of a tank that can wait: a full silk shelf, the bed and where she came from.
+func _tank_extras(tank: String) -> Array[String]:
+	var out: Array[String] = []
+	for line: String in [silk_shelf_line(tank), substrate_line(tank), ENCLOSURE_ORIGIN_LINES.get(str(enclosure_origins.get(tank, "")), "")]:
+		if line != "":
+			out.append(line.strip_edges() + ".")
+	return out
+
+
+## As molt_text(), or "" before the catch.
+func enclosure_text(species_id: String) -> String:
+	if not is_caught(species_id):
+		return ""
+	var line: String = enclosure_status(species_id)
 	var bed: String = substrate_line(species_id) + silk_shelf_line(species_id)
 	if species_id == VentSpider.SPECIES:
 		return line + ". " + VentSpider.WORDS["tank"] + bed
 	# One plain line says where it came from (no full stop: the caller ends the sentence).
-	var origin: String = str(enclosure_origins.get(species_id, ""))
-	if origin == ORIN_ORIGIN:
-		return line + ". " + ORIN_LINE + bed
-	if origin == STATION_ORIGIN:
-		return line + ". " + STATION_LINE + bed
-	if origin == TEST_POD_ORIGIN:
-		return line + ". " + TEST_POD_LINE + bed
-	if origin == CACHE_ORIGIN:
-		return line + ". " + CACHE_LINE + bed
-	if origin == BELT_ORIGIN:
-		return line + ". " + BELT_LINE + bed
-	if origin == PRESTIGE_ORIGIN:
-		return line + ". " + PRESTIGE_LINE + bed
-	if origin == KESTREL_ORIGIN:
-		return line + ". " + KESTREL_LINE + bed
+	var origin: String = ENCLOSURE_ORIGIN_LINES.get(str(enclosure_origins.get(species_id, "")), "")
+	if origin != "":
+		return line + ". " + origin + bed
 	return line + bed
 
 
@@ -17633,6 +17912,8 @@ func dig_problem(at: Vector2i, cached: bool = false) -> String:
 		return WellRig.PAD_REFUSAL
 	if RiverPumpSite.on_footprint(at):  # slice 389
 		return RiverPumpSite.DIG_REFUSAL
+	if Fishing.on_bench(at):  # slice 785: also for an ore pocket
+		return Fishing.BENCH_REFUSAL
 	if stone_pieces.has(at):
 		return STONE_IN_THE_WAY
 	if Structures.covers_cell(at, structures):
@@ -18733,37 +19014,53 @@ func soil_probe_reading(cell: Vector3i) -> float:
 	return snappedf(reading, probe.resolution) if probe.resolution > 0.0 else reading
 
 
-## Planted cells the soil probe's readout lists before "N more".
-const SOIL_PROBE_TEXT_CELLS: int = 4
+## What is wrong with the soil probe, for the front of its card, or "". The band is the one the
+## last reference saw. Corners on a crop say that it is overdue, and by how long.
+func soil_probe_warning() -> String:
+	var probe: DriftingSensor = get_sensor(SOIL_PROBE_ID)
+	if probe == null:
+		return ""
+	var today: int = GameClock.get_day_index()
+	var out: PackedStringArray = []
+	if probe.get_observed_band() != DriftingSensor.Band.IN_BAND:
+		out.append(DriftingSensor.band_label(probe.get_observed_band()) + ".")
+	if plantings.keys().any(func(cell: Vector3i) -> bool: return Glitches.is_square(self, cell, today)):
+		out.append(Glitches.corners_note(self, SOIL_PROBE_ID, today))
+	elif probe.is_overdue(today):
+		out.append("CAL %s." % DriftingSensor.overdue_text(probe.cal_due_day))
+	return " ".join(out)
 
 
-## The soil probe's readout for its inspect text: each planted cell's reading
-## (the first few, then a count of the rest), then its drift and band and its
-## calibration due day.
-## "Reads beans (1, 2) 32.0 %. Drift +1.30 %, IN TOLERANCE. Cal due day 9."
+## The soil probe's one reading line: how many plots, their average and the driest, never a list.
+## "27 plots, 40 % on average. Driest: 38 %."
 func soil_probe_text() -> String:
 	if is_tagged(SOIL_PROBE_ID):
 		return TagOut.refusal(self, SOIL_PROBE_ID)
-	var readings: PackedStringArray = []
+	if plantings.is_empty():
+		return "Nothing planted to read."
+	var total: float = 0.0
+	var driest: float = INF
 	for cell: Vector3i in plantings:
-		if readings.size() == SOIL_PROBE_TEXT_CELLS:
-			readings.append("%s more" % SP811.integer(plantings.size() - SOIL_PROBE_TEXT_CELLS))
-			break
-		readings.append("%s (%s, %s) %s %%" % [
-			crop_name(plantings[cell]["crop_id"]).to_lower(), SP811.integer(cell.x), SP811.integer(cell.z),
-			SP811.number(soil_probe_reading(cell), 1)])
-	var text: String = ("Nothing planted to read." if readings.is_empty()
-		else "Reads %s." % ", ".join(readings))
+		var reading: float = soil_probe_reading(cell)
+		total += reading
+		driest = minf(driest, reading)
+	if plantings.size() == 1:
+		return "1 plot, %s %%." % SP811.number(total, 0)
+	return "%s plots, %s %% on average. Driest: %s %%." % [SP811.integer(plantings.size()),
+		SP811.number(total / plantings.size(), 0), SP811.number(driest, 0)]
+
+
+## The soil probe's whole card, for a click and for E: what is wrong comes first.
+## "Soil Moisture Probe: The plots are watered by this dial. 1 plot, 40 %. IN TOLERANCE. Cal due day 5."
+func soil_probe_card() -> String:
+	if is_tagged(SOIL_PROBE_ID):
+		return soil_probe_text()
+	var warning: String = soil_probe_warning()
+	if warning != "":
+		return "%s %s: %s" % [warning, Inspectable.display_name("soil_moisture_probe"), soil_probe_text()]
+	var text: String = "%s %s" % [Inspectable.inspect_text("soil_moisture_probe"), soil_probe_text()]
 	var probe: DriftingSensor = get_sensor(SOIL_PROBE_ID)
-	if probe != null:
-		# Like the dome's displays: the drift as the last reference saw it.
-		text += " Drift %s, %s." % [probe.format_value(probe.observed_error),
-			DriftingSensor.band_label(probe.get_observed_band())]
-		text += (" CAL %s." % DriftingSensor.overdue_text(probe.cal_due_day) if probe.is_overdue(GameClock.get_day_index())
-			else " Cal due day %d." % probe.cal_due_day)
-	if plantings.keys().any(func(cell: Vector3i) -> bool: return Glitches.is_square(self, cell, GameClock.get_day_index())):
-		text += " " + Glitches.corners_note(self, SOIL_PROBE_ID, GameClock.get_day_index())
-	return text
+	return text if probe == null else "%s %s. Cal due day %d." % [text, DriftingSensor.band_label(probe.get_observed_band()), probe.cal_due_day]
 
 
 func is_soil_in_band(cell: Vector3i) -> bool:
@@ -18855,7 +19152,12 @@ func cistern_text() -> String:
 		return "Cistern: %s L, with clean water from the plant on top of the free %s L." % [
 			SP811.integer(ceili(cistern_liters)), SP811.integer(roundi(CISTERN_CAPACITY_L))]
 	var text: String = "Cistern: %s L of %s L." % [SP811.integer(ceili(cistern_liters)), SP811.integer(roundi(CISTERN_CAPACITY_L))]
-	return text + " Empty. " + CISTERN_DRY_HINT if cistern_liters <= 0.0 else text
+	return "Empty. %s %s" % [CISTERN_DRY_HINT, text] if cistern_liters <= 0.0 else text
+
+
+## The cistern's whole card. An empty one says so first.
+func cistern_card() -> String:
+	return cistern_text() if cistern_liters <= 0.0 else "%s %s" % [Inspectable.inspect_text("water_cistern"), cistern_text().trim_prefix("Cistern: ")]
 
 
 ## Moves the irrigation offset new plantings start with by `steps` × 1 %.
@@ -19755,9 +20057,75 @@ func dig_survey_nail(slot: int, day: int, player_id: String = "") -> String:
 	return SurveyNails.dig(self, slot, day, _player(player_id))
 
 
+func prune_forage() -> void:
+	for who: String in _foraging.keys():
+		var play: Dictionary = _foraging[who]
+		if place_of(who) != ZonePresence.FARM or not _walkers().is_out_on_farm(who) \
+				or ClaimCase.foot_of(self, who).distance_to(play.at) > Forage.REACH_M \
+				or Time.get_ticks_msec() - play.started > ForageBar.deadline(play.style, play.mode):
+			forage_cancel(who)
+
+
+func forage_cancel(player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	if _foraging.has(who):
+		var id: String = _foraging[who].id
+		_foraging.erase(who)
+		_walkers().mining_pose(who, "forage", id, "")
+	return ""
+
+
 ## The client names a slot. Only the host looks up its position and reward.
+func forage_start(find_id: String, layout_day: int, mode: int, play: bool, player_id: String = "") -> Dictionary:
+	var who: String = _player(player_id)
+	forage_cancel(who)
+	var why: String = _forage_problem(find_id, layout_day, who)
+	if why != "":
+		return {"ok": false, "reason": why}
+	var style: String = ForageBar.choose(world_seed, layout_day, find_id, skill_level("scavenging", who), play, Forage.early_dew())
+	if mode not in MinigameSettings.Mode.values() or not ForageBar.BEATS.has(style):
+		return {"ok": false, "reason": "There is no game here."}
+	var find: Dictionary = ZoneDepth.find_in(Forage.current(world_seed), find_id)
+	var ticket: int = Time.get_ticks_usec()
+	_foraging[who] = {"id": find_id, "day": layout_day, "at": find.at, "style": style,
+		"mode": mode, "ticket": ticket, "started": Time.get_ticks_msec()}
+	if mode != MinigameSettings.Mode.OFF:
+		_walkers().mining_pose(who, "forage", find_id, style, mode)
+	return {"ok": true, "style": style, "ticket": ticket}
+
+
+func forage_finish(ticket: int, quality: int, player_id: String = "") -> Dictionary:
+	var who: String = _player(player_id)
+	var play: Dictionary = _foraging.get(who, {})
+	var over: Dictionary = {"ok": false, "reason": "That turn is over."}
+	if FarmCommands.guest or play.get("ticket") != ticket:
+		return over
+	forage_cancel(who)
+	if quality < 0 or quality > 1000 or not ForageBar.BEATS.has(play.style) or play.mode not in MinigameSettings.Mode.values() \
+			or (play.mode == MinigameSettings.Mode.OFF and quality != MiningBar.OFF_SCORE) \
+			or not MiningBar.beats_in_time(ForageBar.BEATS[play.style], Time.get_ticks_msec() - play.started, play.mode):
+		return over
+	var good: String = Forage.good(play.id.get_slice("_", 0))
+	var why: String = _forage_problem(play.id, play.day, who)
+	if why != "":
+		# A friend may fill the last space during the round. The find waits on the ground.
+		if why == TradeRules.room_problem(self, good, 1):
+			why += " The find is still here."
+		return {"ok": false, "reason": why}
+	var extra: bool = play.style == "lucky" and quality >= 700 and TradeRules.room_problem(self, good, 2) == ""
+	_collect_forage(play.id, who, int(extra), quality >= 850, play.style == "lucky")
+	return {"ok": true, "count": 1 + int(extra)}
+
+
 func take_forage(find_id: String, layout_day: int, player_id: String = "") -> String:
 	var who: String = _player(player_id)
+	var why: String = _forage_problem(find_id, layout_day, who)
+	if why == "":
+		_collect_forage(find_id, who)
+	return why
+
+
+func _forage_problem(find_id: String, layout_day: int, who: String) -> String:
 	var day: int = GameClock.get_day_index()
 	if FarmCommands.guest or place_of(who) != ZonePresence.FARM or not _walkers().is_out_on_farm(who):
 		return "Walk over to pick it up."
@@ -19781,10 +20149,21 @@ func take_forage(find_id: String, layout_day: int, player_id: String = "") -> St
 		return "Follow the paw prints first."
 	if ClaimCase.foot_of(self, who).distance_to(find.at) > Forage.REACH_M:
 		return "Walk a little closer."
+	prune_forage()
+	if _foraging.has(who):
+		return "Finish your find first."
+	for other: Dictionary in _foraging.values():
+		if other.id == find_id:
+			return "Your friend is on it."
+	return TradeRules.room_problem(self, Forage.good(find.kind), spec.count)
+
+
+func _collect_forage(find_id: String, who: String, extra: int = 0, great: bool = false, lucky: bool = false) -> void:
+	var day: int = GameClock.get_day_index()
+	var taken: Array[String] = forage_taken_today()
+	var find: Dictionary = ZoneDepth.find_in(Forage.current(world_seed), find_id)
+	var spec: Dictionary = Forage.KINDS[find.kind]
 	var good: String = Forage.good(find.kind)
-	var full: String = TradeRules.room_problem(self, good, spec.count)
-	if full != "":
-		return full
 	# Keep both mornings in the book if the farm was awake for both.
 	if Forage.early_dew():
 		taken.assign(Forage.prune(forage_taken, day).get("ids", []))
@@ -19805,12 +20184,13 @@ func take_forage(find_id: String, layout_day: int, player_id: String = "") -> St
 			decor_found[Forage.FRIDGE] = int(decor_found.get(Forage.FRIDGE, 0)) + 1
 			house_changed.emit()
 	elif good != "":
-		TradeRules._add(self, good, spec.count)
-	_award_xp("forage_" + find.kind, who)
+		TradeRules._add(self, good, spec.count + extra)
+	var bonus: int = ceili(spec.xp * 0.1) if great else 0
+	_award_xp("forage_" + find.kind, who, 1.0 + float(bonus) / spec.xp)
 	if good != "":
 		TradeRules._announce(self, good)
+	_walkers().mining_pose(who, "forage", find.id, "cheer" if lucky else "pick")
 	forage_changed.emit()
-	return ""
 
 
 func gnat_jar(day: int, slot: int, player_id: String) -> String:
@@ -21713,33 +22093,168 @@ func set_active_pet(id: String, player_id: String = "") -> String:
 	return ""
 
 
+## Kept for local price and eligibility queries only.
 func tame(species: String, player_id: String = "") -> String:
-	var id := _player(player_id)
-	var problem := Pets.level_problem(species, skill_level("taming", id))
+	var why: String = tame_problem(species, _player(player_id))
+	return why if why != "" else "Start a taming round first."
+
+
+func tame_problem(species: String, id: String, paid: bool = false) -> String:
+	var problem: String = Pets.level_problem(species, skill_level("taming", id))
 	if problem != "":
 		return problem
 	if owned_pets(id).has(species):
 		return "You already have this pet."
-	if not pet_home_allowed(id):
+	if not pet_home_allowed(id) or _walkers().is_riding(id):
 		return "Tame animals at home."
-	var row := Pets.species(species)
-	var animal: String = row["source_animals"][0]
-	var wild := animal_group_exists(animal)
-	if wild:
+	var row: Dictionary = Pets.species(species)
+	var animal: String = row.source_animals[0]
+	if animal_group_exists(animal):
 		if place_of(id) != ZonePresence.FARM or not Pets.near_wild_group(animal, standing_at(id), self):
 			return "Approach this animal's feeding spot."
 	elif place_of(id) != ZonePresence.DOME or not enclosures.has(animal):
 		return "Visit the animal's enclosure in the lab."
-	var cost := int(row["cost"])
-	if credits < cost:
-		return "This attempt needs %s CR." % SP811.integer(cost)
-	if not _award_pet_daily("tame", species, id):
-		return "Try again tomorrow."
-	add_credits(-cost)
-	if wild and animal_trust(animal) < int(row["trust"]):
-		return "The animal is still shy. Keep leaving feed."
-	grant_pet(species, "taming", id)
+	if not paid:
+		if credits < row.cost:
+			return "This attempt needs %s CR." % SP811.integer(int(row.cost))
+		if _pet_day(id, "tame", species) == GameClock.get_day_index():
+			return "Try again tomorrow."
+	return Pets.shy(self, species)
+
+
+func _pet_day(who: String, activity: String, species: String) -> int:
+	return int(player_pets.get(who, {}).get("days", {}).get(Pets.daily_key(activity, species), -1))
+
+
+func tame_start(species: String, activity: String, mode: int, player_id: String = "") -> Dictionary:
+	var who: String = _player(player_id)
+	if FarmCommands.guest or mode not in MinigameSettings.Mode.values() or activity not in ["tame", "pat", "play"] or Pets.species(species).is_empty():
+		return {"ok": false, "reason": "Unknown pet game."}
+	for other: String in _taming.keys():
+		var current: Dictionary = _taming[other]
+		if TamingBar.expired(current) or not TamingBar.here(self, other, current):
+			tame_cancel(other)
+		elif other == who:
+			if current.species == species and current.activity == activity and current.mode == mode:
+				return current.answer.duplicate()
+			return {"ok": false, "reason": "Finish your turn first."}
+		elif activity == "tame" and current.activity == "tame" and current.species == species:
+			return {"ok": false, "reason": "Your friend is with it."}
+	var day: int = GameClock.get_day_index()
+	var level: int = skill_level("taming", who)
+	var row: Dictionary = Pets.species(species)
+	var style: String = species
+	var cost: int = 0
+	if activity == "tame":
+		var why: String = tame_problem(species, who)
+		if why != "":
+			return {"ok": false, "reason": why}
+		cost = int(row.cost)
+	else:
+		if active_pet(who) != species or not pet_home_allowed(who) or _walkers().is_riding(who):
+			return {"ok": false, "reason": "Bring out a pet at home first."}
+		if activity == "play" and level < 15:
+			return {"ok": false, "reason": "Play needs Taming level 15."}
+		if _pet_day(who, "pet", species) == day:
+			return {"ok": false, "reason": "You already petted this companion today."}
+		style = "rare" if TamingBar.rare(world_seed, day, who, species) else activity
+	var at: Variant = standing_at(who)
+	var answer: Dictionary = {"ok": true, "style": style, "rich": level >= int(row.get("min_level", 1)) + 10}
+	_taming[who] = {"species": species, "activity": activity, "day": day, "style": style, "mode": mode,
+		"place": place_of(who), "at": Vector2(at.x, at.z) if at is Vector3 else Vector2.ZERO,
+		"started": Time.get_ticks_msec(), "begun": activity != "tame", "cost": cost, "answer": answer}
+	if activity == "tame":
+		_pet_record(who).days[Pets.daily_key("tame", species)] = day
+		add_credits(-cost)
+		pets_changed.emit()
+	_walkers().pet_pose(who, species, "wait" if activity == "tame" else style, mode, answer.rich)
+	return answer.duplicate()
+
+
+## The warning is still refundable until the first cue starts.
+func tame_step(player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	var play: Dictionary = _taming.get(who, {})
+	if FarmCommands.guest or play.is_empty() or TamingBar.expired(play) or not TamingBar.here(self, who, play):
+		return "That turn is over."
+	if not play.begun:
+		play.begun = true
+		_walkers().pet_pose(who, play.species, "meet", play.mode, play.answer.rich)
+		play.started = Time.get_ticks_msec()
+		_award_pet_training_xp("tame", play.species, who)
 	return ""
+
+
+func tame_cancel(player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	var play: Dictionary = _taming.get(who, {})
+	if FarmCommands.guest:
+		return ""
+	if not play.is_empty():
+		_drop_taming(who)
+	elif _walkers().pet_poses.has(who):
+		var moment: PetMoment = _walkers().pet_poses[who]
+		if moment.phase != "dance" or moment.age() >= 1:
+			_walkers().pet_pose(who, moment.species, "")
+	return ""
+
+
+## Ends a turn with no result. One that never began gives back its fee and its day.
+func _drop_taming(who: String) -> void:
+	var play: Dictionary = _taming[who]
+	_taming.erase(who)
+	_walkers().pet_pose(who, play.species, "")
+	if not play.begun:
+		_pet_record(who).days.erase(Pets.daily_key("tame", play.species))
+		add_credits(play.cost)
+		pets_changed.emit()
+
+
+func tame_finish(quality: int, player_id: String = "") -> Dictionary:
+	var who: String = _player(player_id)
+	var play: Dictionary = _taming.get(who, {})
+	if FarmCommands.guest or play.is_empty() or not play.begun or TamingBar.expired(play) or not TamingBar.here(self, who, play):
+		return {"ok": false, "reason": "That turn is over."}
+	var age: int = Time.get_ticks_msec() - play.started
+	var quick: bool = play.mode == MinigameSettings.Mode.OFF or play.style == "pat"
+	if quality < 0 or quality > 1000 or (quick and quality != MiningBar.OFF_SCORE) or age < TamingBar.duration_ms(play.style, play.mode) - 100:
+		return {"ok": false, "reason": "That score or time doesn't fit."}
+	_taming.erase(who)
+	var species: String = play.species
+	var great: bool = quality >= 850
+	var words: String = ""
+	var source: String = Pets.source("tame", species)
+	if play.activity == "tame":
+		grant_pet(species, "taming", who)
+		words = "Coming home! Right after one last snack." if quality < 500 else "You have a new friend!"
+		if great:
+			words = "Right at your heels already!"
+		if owned_pets(who).values().count("taming") == 3:
+			words += " Three friends! That's a parade."
+	else:
+		source = Pets.source("pet", species)
+		if not _award_pet_daily("pet", species, who, play.day):
+			_walkers().pet_pose(who, species, "")
+			return {"ok": false, "reason": "You already petted this companion today."}
+		great = great and play.style == "rare"
+		if play.style != "rare":
+			words = MiningBar.surprise(_pet_bag, TamingBar.SURPRISES)
+		else:
+			words = "You caught it together!" if great else "It got away. You still get a nuzzle."
+			if great:
+				_pet_record(who).days[Pets.daily_key("best", species)] = play.day
+				pets_changed.emit()
+	if great and _pet_day(who, "tame" if play.activity == "tame" else "pet", species) == play.day:
+		var reward: Dictionary = DataManager.get_record(SKILLS_TABLE, source, "xp_sources")
+		var base: int = roundi(float(reward.xp) * SkillPaths.xp(self, reward, who))
+		give_skill_xp("taming", maxi(1, ceili(base / 10.0)), who)
+	var phase: String = PetMoment.reaction(species, play.day)
+	if play.activity == "tame":
+		phase = "happy" if great else ("late" if quality < 500 else "home")
+	elif great:
+		phase = "dance"
+	_walkers().pet_pose(who, species, phase)
+	return {"ok": true, "words": words}
 
 
 ## Kestrel's Long List, the page PETS (SpecialPets): a companion for whoever asks, or a show tarantula
@@ -21766,11 +22281,14 @@ func set_pet_help(enabled: bool, player_id: String = "") -> String:
 	return ""
 
 
+## The old one-press pat. No screen asks for it now; the tests still use it.
 func pet_companion(player_id: String = "") -> String:
 	var id := _player(player_id)
 	var companion := active_pet(id)
 	if companion.is_empty() or not pet_home_allowed(id):
 		return "Bring out a pet at home first."
+	if _taming.has(id):
+		return "Finish your turn first."
 	if not _award_pet_daily("pet", companion, id):
 		return "You already petted this companion today."
 	return ""
@@ -21799,10 +22317,9 @@ func ask_pet_help(player_id: String = "") -> String:
 	return ""
 
 
-func _award_pet_daily(activity: String, species: String, player_id: String) -> bool:
+func _award_pet_daily(activity: String, species: String, player_id: String, day: int = GameClock.get_day_index()) -> bool:
 	var key := Pets.daily_key(activity, species)
 	var days: Dictionary = _pet_record(player_id)["days"]
-	var day := GameClock.get_day_index()
 	if int(days.get(key, -1)) == day:
 		return false
 	# Below the training tier the activity is cosmetic and leaves the day open.

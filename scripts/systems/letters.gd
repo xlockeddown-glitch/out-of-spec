@@ -91,7 +91,8 @@ static func _signed(row: Array[String]) -> Array[String]:
 
 
 static func _is_quests(line: String, words: String) -> bool:
-	return words.begins_with("New quest, ") or words.contains("Today's ask: ") or QuestEngine.dialogue_notices().has(line)
+	return words.begins_with("New quest, ") or words.contains("Today's ask: ") or QuestEngine.dialogue_notices().has(line) \
+		or QuestEngine.is_old_notice(line)
 
 
 ## Whether these words fill in one of the receipts that Dispatch signs: the sitter, the recall, the shuttle.

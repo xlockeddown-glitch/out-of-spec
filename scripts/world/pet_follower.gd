@@ -12,6 +12,9 @@ const SPEECH_INTERVAL := Vector2(15.0, 27.0)
 const SPEECH_DURATION := 2.8
 
 var species_id: String
+var _ball: Node3D
+var _tail: Node3D
+var _reacting: bool
 var _visual: Node3D
 var _bubble: Label3D
 var _phase: float
@@ -41,7 +44,7 @@ static func sync(parent: Node3D, followers: Dictionary, targets: Dictionary, are
 			follower.species_id = id
 			parent.add_child(follower)
 			followers[player] = follower
-		follower.follow(targets[player], area, delta)
+		follower.follow(targets[player], area, delta, player)
 
 
 ## True while this player's companion is beside them: on the farm, or in a cave that lets it in.
@@ -109,7 +112,43 @@ func _add_bubble() -> void:
 	_speech_in = randf_range(SPEECH_INTERVAL.x, SPEECH_INTERVAL.y)
 
 
-func follow(target: Node3D, area: WalkArea, delta: float) -> void:
+func follow(target: Node3D, area: WalkArea, delta: float, player: String = "") -> void:
+	var moment: PetMoment = CoopWalkers.pet_poses.get(player)
+	if moment != null and not moment.courting() and moment.species == species_id:
+		_reacting = true
+		_bubble.hide()
+		global_position = target.global_position + PetMoment.SIDE * 1.4
+		if GameState.place_of(player) == ZonePresence.FARM:
+			global_position.y = Terrain.height(Vector2(global_position.x, global_position.z), GameState.dug)
+		rotation.y = PI * 0.75
+		moment.point = global_position
+		moment.react(_visual)
+		if moment.phase in ["play", "rare"] and _ball == null:
+			_ball = RoundKit.node(self, "Pebble", "pet_pebble", func(k: RoundKit) -> void:
+				k.box(Vector3(0.24, 0.2, 0.22), CuteLook.CREAM, Vector3.ZERO))
+		if _ball != null:
+			var t: float = moment.clock()
+			_ball.visible = moment.phase == "play" or (moment.phase == "rare" and t >= 5)
+			var flight: float = clampf((t - 1.6) / 1.95, 0, 1) if moment.phase == "play" else clampf((t - 5) / 1.5, 0, 1)
+			if GameSettings.reduced_effects():
+				flight = 1
+			_ball.position = Vector3(0, 0.35 + 1.25 * sin(PI * flight), -1.1 * absf(2 * flight - 1))
+		if moment.phase == "rare" and _tail == null:
+			_tail = RoundKit.node(self, "Tail", "proud_tail", func(k: RoundKit) -> void:
+				k.box(Vector3(0.14, 0.6, 0.14), CuteLook.CLAY, Vector3.ZERO)
+				k.box(Vector3.ONE * 0.16, CuteLook.CREAM, Vector3.UP * 0.3),
+				Vector3(0, 0.56, 0.44), Vector3(20, 0, 0))
+		if _tail != null:
+			_tail.visible = moment.phase == "rare"
+		return
+	if _reacting:
+		_reacting = false
+		_visual.rotation = Vector3.ZERO
+		_visual.position = Vector3.ZERO
+		if _tail != null:
+			_tail.hide()
+		if _ball != null:
+			_ball.hide()
 	var offset := FOLLOW_OFFSET.rotated(Vector3.UP, target.global_rotation.y)
 	var at := target.global_position + offset
 	if area != null:
@@ -154,6 +193,13 @@ func follow(target: Node3D, area: WalkArea, delta: float) -> void:
 			paws.ground(global_position)
 	else:
 		_visual.position.y = absf(sin(_phase)) * (0.09 if moving else 0.015) * _hop
+	if not moving and CoopWalkers.lines.has(player):
+		var line: Dictionary = CoopWalkers.lines[player]
+		var toward: Vector3 = line.water - global_position
+		rotation.y = atan2(-toward.x, -toward.z)
+		if not GameSettings.reduced_effects() and line.phase.trim_prefix("hot_") in ["catch", "prize"]:
+			var t: float = clampf((Time.get_ticks_msec() - line.start) / 480.0, 0, 1)
+			_visual.position.y += 0.8 * t * (1.0 - t)
 	if _visual is TarantulaRig:
 		(_visual as TarantulaRig).pace = 1.0 if moving else 0.0
 	elif _visual is PetModel:

@@ -321,6 +321,21 @@ func test_a_heading_is_a_reading() -> String:
 		return "" if watch.unread == 0 and watch.hint.text == "Offers: Jobs" else "Old news on the way up.")
 
 
+## Nothing on the row is a first line too: the molt that ends after it is news, once per farm.
+func test_the_first_molt_after_an_empty_row_is_told() -> String:
+	return await _with_watch(func(hud: FieldPhoneHUD) -> String:
+		var ready: String = "SILK READY: click the tank"
+		hud.set_molt("")
+		hud.set_molt(ready)
+		if hud._log_lines.size() != 1: return "The first molt was told %d times." % hud._log_lines.size()
+		# The loaded farm's row reads the same: old news there, and the next change is new.
+		hud._forget_farm()
+		hud.set_molt(ready)
+		if hud._log_lines.size() != 1: return "The loaded farm's row was told as news."
+		hud.set_molt("MOLT PAUSED: too dry")
+		return "" if hud._log_lines.size() == 2 else "The change after a load was not told.")
+
+
 func test_an_offer_that_opens_again_is_not_new() -> String:
 	return await _with_watch(func(hud: FieldPhoneHUD) -> String:
 		var board: Callable = func(shut: bool) -> void: hud.show_jobs([], [{"id":"a", "text":"Check", "disabled":shut}], "")
@@ -370,6 +385,10 @@ func test_the_last_copy_of_the_settings_stays() -> String:
 		GameSettings._drop_temp(temp, false)
 		GameSettings.reset()
 		var kept: bool = FileAccess.file_exists(temp) and GameSettings.put_away() == chosen
+		# The next save puts the copy back first, so a write that fails cannot spoil it.
+		if GameSettings._restore_copy(temp) != OK or not FileAccess.file_exists(GameSettings.path) or FileAccess.file_exists(temp):
+			return "The only copy was not put back."
+		DirAccess.rename_absolute(GameSettings.path, temp)
 		GameSettings.toggle_phone()
 		var left: bool = FileAccess.file_exists(temp)
 		DirAccess.remove_absolute(temp)

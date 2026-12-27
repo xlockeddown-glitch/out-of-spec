@@ -13,6 +13,8 @@ const PEOPLE: Array[String] = ["cust_elder", "cust_parent", "cust_hauler", "cust
 const CLOTHES: Array[String] = ["a", "b"]
 ## Who has a cup already: there is always one of them.
 const WITH_CUP: Array[String] = ["cust_hauler_a", "cust_hauler_b", "cust_teen_b"]
+## Whom no resident of the lots looks like (Structures.Lots.ROWS), to stand in for one who does.
+const SPARE: Array[String] = ["cust_teen_b", "cust_hauler_b"]
 ## Who pushes a pram, and so stands where there is room in front.
 const WITH_PRAM: String = "cust_parent"
 const PRAM_M: float = 0.8
@@ -104,6 +106,22 @@ static func who(stop_id: String, day: int) -> Array[Dictionary]:
 	return out
 
 
+## `people` (who()) with nobody in `cast`'s clothes: that customer is somebody no lot resident looks
+## like and whose double isn't in the queue, or stays away.
+static func without(people: Array[Dictionary], cast: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for customer: Dictionary in people:
+		if customer.id != cast:
+			out.append(customer)
+	for customer: Dictionary in people:
+		if customer.id == cast:
+			for other: String in SPARE:
+				if not out.any(func(one: Dictionary) -> bool: return one.id.left(-2) == other.left(-2)):
+					out.append({"id": other, "place": customer.place})
+					break
+	return out
+
+
 ## Place `index` beside a truck at `at` facing `yaw` (CoffeeTruck.pose), on the farm's ground.
 static func place(stop_id: String, index: int, at: Vector2, yaw: float) -> Vector2:
 	return _out(PLACES[stop_id][index], at, yaw)
@@ -135,8 +153,14 @@ func sync(pose: Dictionary, open: bool, delta: float) -> void:
 		return
 	var stop_id: String = str(pose["stop"])
 	var key: String = "%s/%d" % [stop_id, day_of(GameClock.elapsed_days)]
+	var east: Dictionary = GameState.side_state.get("east_lot", {})
+	var resident: String = east.pick if east.get("stage") == "home" else ""
+	key += resident
 	if key != _key:
 		_gather(stop_id, key, pose)
+		# A neighbor on the porch cannot also be waiting for coffee.
+		if resident != "":
+			_coming = without(_coming, Structures.Lots.ROWS.east_lot.people[resident].cast)
 	if not _coming.is_empty():
 		# One body a frame, so a full stop does not cost one long frame.
 		var one: Dictionary = _coming.pop_front()

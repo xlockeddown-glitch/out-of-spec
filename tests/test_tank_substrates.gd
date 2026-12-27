@@ -353,8 +353,10 @@ func _check_dome() -> String:
 	var main := dome.get_node("%TerrariumClick") as Clickable
 	var sentinel := dome.get_node("%SentinelClick") as Clickable
 	main.activate()
-	if panel.visible or not dome._toast_text.contains("MPE") or dome.get_node("Terrarium/SubstrateModel").visible:
+	if panel.visible or not dome._toast_text.contains("likes") or dome.get_node("Terrarium/SubstrateModel").visible:
 		problems.append("A bare tank with no stock must just show its usual toast.")
+	if not dome._toast_text.contains("in tolerance."):
+		problems.append("The first tank says which gauges to keep true: '%s'" % dome._toast_text)
 	GameState.substrate_stock = {MOSS: 2, SAND: 1}
 	sentinel.activate()
 	if panel.visible or not dome._toast_text.contains("Empty tank"):
@@ -463,8 +465,24 @@ func _check_dome() -> String:
 	panel.close()
 	GameState.substrate_stock = {MOSS: 1}
 	sentinel.activate()
-	if panel.visible or not dome._toast_text.contains("Frontier moss"):
+	if panel.visible or not dome._toast_text.contains("likes"):
 		problems.append("The same bed alone must leave the normal status toast.")
+	# The real card, at night: she is out, so no look takes the room of the bed.
+	var day: float = GameClock.elapsed_days
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(1, 22.0)
+	for i: int in 3:
+		await tree.process_frame
+	var mood: RefCounted = load("res://tests/test_spider_mood.gd").new()
+	for id: String in [GameState.HYGROMETER_ID, GameState.THERMOMETER_ID]:
+		mood._shown(id, 0.0)
+	mood._settle(dome)
+	dome._toast_left = 0.0
+	dome._toast_text = ""
+	sentinel.activate()
+	var with_bed: String = dome._toast_text
+	GameClock.elapsed_days = day
+	if GameState.substrate_line(SENTINEL) == "" or not with_bed.contains(GameState.substrate_line(SENTINEL).strip_edges()):
+		problems.append("The card says what bed is in: '%s'" % with_bed)
 	panel.close()
 	GameState.molt_progress = 1.0
 	GameState.molt_stage = GameState.MoltStage.MOLTED

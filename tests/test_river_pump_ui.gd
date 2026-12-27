@@ -470,6 +470,8 @@ func test_the_real_game_takes_the_keys_on_the_panel() -> String:
 	_fake = RealHelper.new()
 	return await _run(func(from: Node) -> void:
 		MinigameSettings.set_mode(MinigameSettings.Mode.STANDARD)
+		# The bench games stand still while the farm is paused; _run puts it back.
+		GameClock.paused = false
 		GameState.owned_standards[WD1] = 0
 		_open(from)
 		_screen.button_for("test_before").pressed.emit()

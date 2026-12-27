@@ -3,7 +3,7 @@ extends RefCounted
 
 const FillSites: GDScript = preload("res://tests/helpers/fill_sites.gd")
 # Re-pinned in slice 761: the new foot trails and the turned bay drive keep pieces off more ground, and every blocked piece shifts the rolls after it.
-const PINNED: Array = [[1, 349, 1019976882], [2, 360, 1585758324], [4, 372, 79467265], [357, 348, 3095596437]]  # [seed, pieces, hash]; recorded again when the ground round the Zero Stone was kept clear (the fill lays itself round it), as was done for the Quiet House and the landing ground (before: 380, 324, 373, 349 pieces)
+const PINNED: Array = [[1, 349, 1019976882], [2, 360, 1585758324], [4, 374, 3446394867], [357, 352, 2401392827]]  # seeds 4 and 357 recorded again when the Badlands sign moved past the drive to Bram's bay (before: 372 and 348 pieces); [seed, pieces, hash]; recorded again when the ground round the Zero Stone was kept clear (the fill lays itself round it), as was done for the Quiet House and the landing ground (before: 380, 324, 373, 349 pieces)
 
 func test_seeded_clearance_and_spaced_clumps() -> String:
 	var fill := OuterFill.new()

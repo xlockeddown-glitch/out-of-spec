@@ -6,10 +6,11 @@ extends Node
 ## What a screen may ask for. Each is a GameState function; its own types are
 ## the argument types, and its player argument is filled in here.
 const ACTIONS: Array[StringName] = [
+	&"check_board_wheel", &"buy_scooter",
 	&"walk_tubes", &"borrow_tractor", &"solve_false_weight",
 	&"take_flat_stone", &"skip_stone", &"read_bottle",
 	&"gnat_jar", &"let_gnats_go", &"start_kite", &"steer_kite", &"stop_kite", &"land_kite",
-	&"mend_crockery", &"chart_echo", &"climb_slab", &"open_stray_case", &"patch_suit", &"dig_survey_nail", &"take_forage", &"meet_animal", &"overhaul_unit", &"setup_tractor", &"overhaul_tractor", &"setup_robot", &"overhaul_robot",
+	&"mend_crockery", &"chart_echo", &"climb_slab", &"open_stray_case", &"patch_suit", &"dig_survey_nail", &"take_forage", &"forage_start", &"forage_finish", &"forage_cancel", &"meet_animal", &"overhaul_unit", &"setup_tractor", &"overhaul_tractor", &"setup_robot", &"overhaul_robot",
 	&"side_step", &"side_read", &"side_answer", &"side_choose",
 	&"survey_sight", &"survey_look", &"survey_leave_out", &"survey_answer", &"survey_dig",
 	&"breakfast_talk", &"breakfast_read", &"breakfast_answer",
@@ -48,16 +49,16 @@ const ACTIONS: Array[StringName] = [
 	&"burrow_probe", &"burrow_bed", &"burrow_settle", &"burrow_walk", &"burrow_round", &"burrow_order", &"burrow_sign", &"burrow_last", &"burrow_zone_sign",
 	&"recal_start", &"recal_send", &"recal_ask", &"recal_stop", &"walk_in_step", &"on_behalf_step",
 	&"maybe_open", &"maybe_hear", &"maybe_hold_bench", &"maybe_read", &"maybe_compare", &"maybe_name_cause", &"maybe_fix", &"maybe_tea", &"maybe_sign_out",
-	&"tame", &"set_active_pet", &"set_pet_help", &"pet_companion", &"ask_pet_help", &"tractor_pick_up", &"tractor_fit", &"tractor_inventory_opened",
+	&"tame_start", &"tame_step", &"tame_finish", &"tame_cancel", &"set_active_pet", &"set_pet_help", &"ask_pet_help", &"tractor_pick_up", &"tractor_fit", &"tractor_inventory_opened",
 	&"buy_substrate", &"lay_substrate", &"buy_kestrel_spider", &"set_tag_out",
 	&"start_pairing", &"sell_slings", &"line_measure", &"line_plan", &"line_name",
 	&"feed_spider", &"fill_dishes",
 	&"buy_decor", &"place_decor", &"move_decor", &"remove_decor", &"mount_trophy", &"display_dish_at", &"upgrade_house", &"buy_house_room",
-	&"fab_craft", &"mech_repair", &"mech_upgrade", &"walk_mine_node",
+	&"fab_craft", &"mech_repair", &"mech_upgrade", &"walk_mine_node", &"mine_start", &"mine_finish", &"mine_cancel",
 	&"hydro_plant", &"hydro_tend", &"hydro_harvest", &"trade_buy", &"trade_sell", &"trade_barter",
-	&"sell_fish", &"fish_cancel", &"take_spare_pole",
+	&"sell_fish", &"fish_cancel", &"pole_start", &"pole_finish", &"pole_cancel", &"pole_color", &"take_spare_pole",
 	&"give_dish",
-	&"fish_bite", &"fish_reel", &"cook_dish", &"experiment_dish", &"eat_dish", &"loot_walk_cache", &"pull_walk_lever", &"turn_walk_valve", &"step_walk_plate", &"pull_walk_switch", &"use_walk_piece",
+	&"fish_bite", &"fish_reel", &"cook_start", &"cook_finish", &"cook_cancel", &"cook_dish", &"experiment_dish", &"eat_dish", &"loot_walk_cache", &"pull_walk_lever", &"turn_walk_valve", &"step_walk_plate", &"pull_walk_switch", &"use_walk_piece",
 	&"throw_walk_breaker", &"enter_walk_keypad", &"pry_walk_bulkhead", &"read_walk_log", &"use_walk_aid",
 	&"accept_job", &"add_robot_calibrate_card", &"add_robot_card", &"add_robot_collect_card",
 	&"answer_jig_proposal", &"set_robot_card_signing",
@@ -77,7 +78,7 @@ const ACTIONS: Array[StringName] = [
 ]
 ## What a player in bed may do and stay in bed: going to bed, paperwork, and
 ## saying where they are.
-const NO_WAKE: Array[StringName] = [&"take_spare_pole", &"fish_cancel", &"chart_echo", &"play_it_back", &"read_bottle", &"gnat_jar", &"let_gnats_go", &"coffee_shift", &"npc_conversation", &"npc_prompt", &"mend_lamps", &"mend_crockery", &"open_stray_case", &"solve_false_weight", &"patch_suit", &"dig_survey_nail", &"setup_tractor", &"overhaul_tractor", &"setup_robot", &"overhaul_robot", &"buy_camp_supplies", &"go_to_bed", &"elevator_doze", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"take_skill_step", &"return_skill_step", &"spend_xp_certificate", &"set_lab_coat_color", &"set_tag_out"]
+const NO_WAKE: Array[StringName] = [&"forage_start", &"forage_cancel", &"forage_finish", &"tame_start", &"tame_step", &"tame_finish", &"tame_cancel", &"cook_start", &"cook_finish", &"cook_cancel", &"mine_start", &"mine_cancel", &"mine_finish", &"pole_start", &"pole_finish", &"pole_cancel", &"pole_color", &"take_spare_pole", &"fish_cancel", &"chart_echo", &"play_it_back", &"read_bottle", &"gnat_jar", &"let_gnats_go", &"coffee_shift", &"npc_conversation", &"npc_prompt", &"mend_lamps", &"mend_crockery", &"open_stray_case", &"solve_false_weight", &"patch_suit", &"dig_survey_nail", &"setup_tractor", &"overhaul_tractor", &"setup_robot", &"overhaul_robot", &"buy_camp_supplies", &"go_to_bed", &"elevator_doze", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"take_skill_step", &"return_skill_step", &"spend_xp_certificate", &"set_lab_coat_color", &"set_tag_out"]
 ## What is done only in a zone. A late one from a player already carried out (a command
 ## in flight at the 02:00 rescue) is refused by the farm and must not wake them from the
 ## bed they were put in.
@@ -169,7 +170,7 @@ var _waiting_id: int = 0
 ## hut_leave goes with closing the hut's screen, also while a job there is still being answered. It is
 ## never held back, not even by another one: the host takes commands in the order they were sent, so
 ## it can't pass the take it follows, and it does nothing for a player who has no seat.
-const SIDE_ACTIONS: Array[StringName] = [&"fish_cancel", &"coffee_shift", &"npc_conversation", &"npc_prompt", &"stop_kite", &"steer_kite", &"report_place", &"talk_to_npc", &"npc_choose", &"npc_offer_seen", &"use_walk_aid", &"hut_leave"]
+const SIDE_ACTIONS: Array[StringName] = [&"pole_cancel", &"forage_cancel", &"tame_step", &"tame_cancel", &"mine_cancel", &"cook_cancel", &"fish_cancel", &"coffee_shift", &"npc_conversation", &"npc_prompt", &"stop_kite", &"steer_kite", &"report_place", &"talk_to_npc", &"npc_choose", &"npc_offer_seen", &"use_walk_aid", &"hut_leave"]
 var _waiting_side: Dictionary = {}
 ## Host-side validated helper recorded when a real mini-game round starts,
 ## keyed by "player_id|place". Consumed when the round's command arrives.
@@ -238,9 +239,10 @@ func request(action: StringName, arguments: Array = []) -> Variant:
 
 
 ## What has its own way on from no answer: a place is said again until the host takes it, and the airlock
-## says where its player still is (SceneSwitcher). Any other press is not sent twice (CoopSession._ask).
+## says where its player still is (SceneSwitcher). A cast is a new cast each time: a late reply to an
+## old one may describe a bite the host has cancelled. Any other press is not sent twice (CoopSession._ask).
 static func asks_again(action: StringName) -> bool:
-	return action in SIDE_ACTIONS or action in [&"use_airlock", &"open_stray_case"]
+	return action in SIDE_ACTIONS or action in [&"use_airlock", &"open_stray_case", &"pole_start", &"fish_bite", &"mine_start", &"mine_finish", &"cook_start", &"forage_start", &"tame_start", &"tame_finish"]
 
 
 ## Why a guest's request would be refused here, before it reaches the host ("" if
@@ -251,7 +253,7 @@ func local_refusal(action: StringName, arguments: Array = []) -> String:
 		return _bad_request(action, checked)
 	if not remote.is_valid():
 		return "Not connected to the host."
-	if action in [&"hut_leave", &"coffee_shift", &"npc_conversation", &"npc_prompt", &"fish_cancel"]:
+	if action in [&"hut_leave", &"coffee_shift", &"npc_conversation", &"npc_prompt", &"pole_cancel", &"fish_cancel", &"mine_cancel", &"cook_cancel", &"forage_cancel", &"tame_step", &"tame_cancel"]:
 		return ""
 	# A second press before the answer must not act twice.
 	if _waiting_side.has(_side_key(action, arguments)) if action in SIDE_ACTIONS else _waiting:
@@ -384,6 +386,8 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 				reason = "Walk to Bram or park your rover in his bay."
 		elif action != &"buy_standard" and not _farm().bram_rover_parked(player_id):
 			reason = GameState.BRAM_PARK
+	if reason == "" and action in [&"check_board_wheel", &"buy_scooter"] and not _farm().fuel_at_bram_bay(player_id):
+		reason = "Walk to Bram or park your rover in his bay."
 	if reason == "" and action == &"buy_fuel_can" and not _farm().fuel_at_bram_bay(player_id):
 		reason = "Walk to Bram's bay or park the rover in it before buying a can."
 	if reason == "" and action in [&"pour_into_farm_tank", &"pump_into_can", &"prove_pump_meter", &"adjust_pump_meter"] and not _farm().farm_fuel_actor_near_pump(player_id):
@@ -408,6 +412,10 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 			CoopSession.note_refusal(player_id, "refused %s: too far from the rover" % action)
 	if reason != "":
 		return refusal(action, reason)
+	# Scripts may still collect the base find directly. A client must play an odd find.
+	if action == &"take_forage" and arguments[1] == GameClock.get_day_index() and ForageBar.lucky(_farm().world_seed, arguments[1], arguments[0], Forage.early_dew()):
+		var why: String = _farm()._forage_problem(arguments[0], arguments[1], player_id)
+		return why if why != "" else "Take a closer look first."
 	# A flight does not wake a bed. A landing that paid may move a quest on; a refusal never does.
 	if action in [&"start_kite", &"steer_kite", &"stop_kite", &"land_kite"]:
 		var was_up: bool = _farm().kite_air.has(player_id)
@@ -503,7 +511,9 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		MinigameScore.arm(_farm(), str(passed[0]), score)
 	var walk_before: Dictionary = WalkAreaXp.before(_farm(), player_id, action, arguments)
 	var result: Variant = (self if action in DONE_HERE else _farm()).callv(action, passed)
-	if action in [&"take_spare_pole", &"fish_cancel", &"gnat_jar"] or (action == &"let_gnats_go" and result != ""):
+	if action in [&"forage_start", &"forage_cancel", &"mine_start", &"mine_cancel", &"cook_start", &"cook_cancel", &"tame_start", &"tame_step", &"tame_cancel"] or (action in [&"forage_finish", &"mine_finish", &"cook_finish", &"tame_finish"] and not result.ok):
+		return result
+	if action in [&"pole_start", &"pole_finish", &"pole_cancel", &"pole_color", &"take_spare_pole", &"fish_cancel", &"gnat_jar"] or (action == &"let_gnats_go" and result != ""):
 		return result
 	if action == &"star_picture" and result != "":
 		return result  # A refused picture cannot advance a quest.

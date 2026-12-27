@@ -78,8 +78,11 @@ static func toggle_phone() -> void:
 	_config().set_value("phone", "put_away", not put_away())
 	bus().offer_phone = null
 	var temp: String = path + ".tmp"
-	var step: String = "write"
-	var err: Error = _config().save(temp)
+	var step: String = "restore"
+	var err: Error = _restore_copy(temp)
+	if err == OK:
+		step = "write"
+		err = _config().save(temp)
 	if err == OK:
 		step = "rename"
 		err = DirAccess.rename_absolute(temp, path)
@@ -87,6 +90,13 @@ static func toggle_phone() -> void:
 		_drop_temp(temp, step == "write")
 		push_warning("GameSettings: could not save phone settings (%s step, error %d)" % [step, err])
 	bus().phone_changed.emit()
+
+
+## The only copy goes back in its place before a new one is written over it.
+static func _restore_copy(temp: String) -> Error:
+	if FileAccess.file_exists(temp) and not FileAccess.file_exists(path):
+		return DirAccess.rename_absolute(temp, path)
+	return OK
 
 
 ## A spare copy must not sit beside the real file. A failed rename on Windows may have taken the real

@@ -40,6 +40,7 @@ const DOME_DOOR_REACH_M: float = 4.0
 const VERB_LOOK: String = "Look"  # [PLACEHOLDER]
 const SENTINEL_QUEST: String = "masa_sticky_catch"
 const SENTINEL_LINE: String = "npcs/masa/quests/masa_sticky_catch_out"
+const SENTINEL_OPENING: String = "Our tunnel logger counted eight quiet feet"
 ## The farm's seed and the Sentinel line last posted: a busy day can push it off the phone log.
 static var _sentinel_told: String = ""
 ## Slice 338: the lights key on the farm, where the headlights switch themselves.
@@ -170,9 +171,9 @@ var _notice_pad: ParkingPad
 var _robots_ui: RobotsUI
 var _shuttle_ui: ShuttleUI
 var _landing: LandingDressing
-## Whether Bram's buttons were last drawn for the pad.
 var _job_board: JobBoardUI
 var _stall: BramStallUI
+## Whether Bram's buttons were last drawn for the pad.
 var _bram_pad: bool = false
 ## Wring the Blocks, made the first time J opens it.
 var _wring_game: WringTheBlocks
@@ -284,6 +285,7 @@ const TRACTOR_PART_H_M: float = 0.38
 
 
 func _exit_tree() -> void:
+	CoopWalkers.step_off(GameState.local_player_id)
 	if _prompt_person != "":
 		FarmCommands.request(&"npc_prompt", [""])
 	# A request for a walker's pose that the freed scene was waiting on never lands.
@@ -485,6 +487,7 @@ func _ready() -> void:
 	_nails.message.connect(_hud.push_log)
 	$WorldView/WorldViewport/World.add_child(_nails)
 	_forage = ForageView.new()
+	_forage.caption = _hover_hint
 	_forage.list_found.connect(SideCardUI.open_list.bind(self))
 	$WorldView/WorldViewport/World.add_child(_forage)
 	$WorldView/WorldViewport/World/Sun.daylight_changed.connect(_forage.refresh)
@@ -519,10 +522,10 @@ func _ready() -> void:
 		# push dispatches and audits out of it.
 		if prop.prop_id == SOIL_PROBE_PROP:
 			# Ryan (2026-11-22): "both". The probe also reads out the plot.
-			prop.inspected.connect(_read_probe)
+			prop.inspected.connect(_read_probe.unbind(1))
 		elif prop.prop_id == CISTERN_PROP:
-			prop.inspected.connect(func(text: String) -> void:
-				_show_inspect(text + " " + GameState.cistern_text()))
+			prop.inspected.connect(func(_text: String) -> void:
+				_show_inspect(GameState.cistern_card()))
 		elif not prop.inspected.is_connected(_show_inspect):  # WonkyColony's come with it.
 			prop.inspected.connect(_show_inspect)
 	# Bound methods so the autoload drops them when this scene is freed.
@@ -655,7 +658,7 @@ func _ready() -> void:
 	# The red tags, on the instruments that stand on the farm [PLACEHOLDER spots].
 	RedTag.hang($WorldView/WorldViewport/World/SoilProbeModel, GameState.SOIL_PROBE_ID, Vector3(0.0, 1.3, -0.25), 1.6)
 	RedTag.hang($WorldView/WorldViewport/World/HangingFieldScalePost, GameState.HANGING_SCALE_ID, Vector3(0.18, 1.0, 0.2), 1.4)
-	RedTag.hang($WorldView/WorldViewport/World/SatelliteRelay, GameState.DISH_ID, Vector3(1.92, 2.35, 1.92), 4.0, 45.0)
+	RedTag.hang($WorldView/WorldViewport/World/SatelliteRelay, GameState.DISH_ID, SatelliteRelay.TAG_AT, 4.0, 45.0).rotation_degrees.x = SatelliteRelay.TAG_LEAN_DEG
 	_hud.get_parent().add_child(ToolRollUI.new())
 	_hud.get_parent().add_child(NotebookUI.new())
 	_hud.get_parent().add_child(PickerUI.new())
@@ -2251,6 +2254,8 @@ func _frost_pool_target() -> Dictionary:
 	var who: String = GameState.local_player_id
 	if not GameState.fishing_poles.has(who) and Fishing.at_rack(GameState, who):
 		return {"at": ClaimPatch.ground(Fishing.RACK) + Vector3.UP, "verb": "Take a spare pole", "action": &"interact", "rack": true}
+	if Fishing.at_bench(GameState, who):
+		return {"at": ClaimPatch.ground(Fishing.BENCH) + Vector3.UP, "verb": "Rod bench", "action": &"interact", "rod_bench": true}
 	var frost_pool: Dictionary = _frost_pool_in_reach()
 	if frost_pool.is_empty():
 		return {}
@@ -3228,6 +3233,8 @@ func _show_tools(target: Dictionary) -> void:
 	var picked: FarmTools.Tool = _tool_for(target)
 	var line: String = ""
 	match picked:
+		FarmTools.Tool.BOARD, FarmTools.Tool.SCOOTER:
+			line = "Step off" if CoopWalkers.rolling.has(GameState.local_player_id) else "Ride " + FarmTools.NAMES[picked].to_lower()
 		FarmTools.Tool.HANDS:
 			if not target.is_empty():
 				pass
@@ -3428,19 +3435,24 @@ func _fit_hint() -> void:
 
 
 func _use_tool(target: Dictionary) -> bool:
+	if target.get("action") == &"interact":
+		CoopWalkers.step_off(GameState.local_player_id)
 	if _toolbar == null or not _toolbar.free_to_use():
 		return false
 	_sync_tools()
 	var tool: FarmTools.Tool = _tool_for(target)
 	if tool == FarmTools.Tool.HANDS:
+		CoopWalkers.step_off(GameState.local_player_id)
 		return false
 	var why: String = FarmTools.problem(tool, _rover.cell_under(), _rover.is_stopped(), _block_instrument())
 	if why != "":
 		_say_now_and_then(why)
 		return true
 	match tool:
+		FarmTools.Tool.BOARD, FarmTools.Tool.SCOOTER:
+			CoopWalkers.toggle_ride(GameState.local_player_id, FirstWheels.BOARD if tool == FarmTools.Tool.BOARD else FirstWheels.SCOOTER)
 		FarmTools.Tool.PROBE:
-			_read_probe(Inspectable.inspect_text(SOIL_PROBE_PROP))
+			_read_probe()
 		FarmTools.Tool.SEEDS:
 			_rover.queue_command(RoverController.Command.PLANT, GameState.current_seed(), GameState.planting_offset_steps)
 		FarmTools.Tool.CHECK:
@@ -3452,6 +3464,12 @@ func _use_tool(target: Dictionary) -> bool:
 	return true
 
 
+func _pick_forage() -> void:
+	var message: String = await _forage.pick_up(verb_target())
+	if is_inside_tree() and message != "":
+		_hud.push_log(message)
+
+
 func _input(event: InputEvent) -> void:
 	# Take a slot click before the scenery behind it can hear it.
 	if _toolbar != null and (event is InputEventMouseButton or event is InputEventJoypadMotion):
@@ -3459,9 +3477,13 @@ func _input(event: InputEvent) -> void:
 		if _toolbar.switch(event, _world_view.clear_rect(), _bram_bay.rover_inside):
 			get_viewport().set_input_as_handled()
 			return
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _verb_prompt != null and _verb_prompt.visible and _verb_prompt.get_global_rect().has_point(event.position) and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()) and verb_target().has("nails"):
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _verb_prompt != null and _verb_prompt.visible and _verb_prompt.get_global_rect().has_point(event.position) and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()) and (verb_target().has("nails") or verb_target().has("forage")):
 		get_viewport().set_input_as_handled()
-		_nails.use()
+		CoopWalkers.step_off(GameState.local_player_id)
+		if verb_target().has("forage"):
+			_pick_forage()
+		else:
+			_nails.use()
 		return
 	if PlaytestNotes.is_typing():
 		return
@@ -3469,6 +3491,7 @@ func _input(event: InputEvent) -> void:
 		var aimed: Dictionary = verb_target()
 		if aimed.has("gnat") and _gnats.clicked(_world_camera, event.position - _world_view.position, aimed.gnat):
 			get_viewport().set_input_as_handled()
+			CoopWalkers.step_off(GameState.local_player_id)
 			_gnats.use(aimed.gnat)
 			return
 	if event.is_action_pressed(&"rover_dig") and not RoverController.input_blocked and not (is_inside_tree() and get_tree().paused):
@@ -3550,6 +3573,8 @@ func _frost_pool_in_reach() -> Dictionary:
 		"away_m": maxf(0.0, me.distance_to(Vector2(shape.x, shape.y)) - shape.z)}
 
 
+const RodBench := preload("res://scripts/ui/rod_bench_ui.gd")
+var _rod_bench: RodBench
 var _rack_visit: int = 0
 
 
@@ -3563,7 +3588,7 @@ func _take_pole() -> void:
 	elif answer != "":
 		_hud.push_log(str(answer))
 	else:
-		_hud.push_log("You took a spare pole.")
+		_hud.push_log("It's a loaner. You can build your own at the bench.")
 
 
 func _fish_frost_pool() -> void:
@@ -3639,12 +3664,7 @@ func _interact_animal(target: Dictionary) -> void:
 				var gift_name: String = str(spec.get(gift_key, spec.get("gift_name", "gift"))).to_lower()
 				_hud.push_log("ANIMALS: Collected %s %s." % [SP811.integer(count), gift_name])
 		"tame":
-			var pet_id: String = target["species"]
-			var problem: String = str(await FarmCommands.request(&"tame", [pet_id]))
-			if not is_inside_tree():
-				return
-			# [PLACEHOLDER] Taming feedback.
-			_hud.push_log("PETS: " + ("%s came home with you." % Pets.species(pet_id)["name"] if problem == "" else problem), problem != "")
+			TamingUI.open(_hud.get_parent(), target.species, "tame")
 		"feed":
 			var problem: String = str(await FarmCommands.request(&"feed_animals", [group_id]))
 			if problem == "":
@@ -3811,9 +3831,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_nails.use()
 	elif event.is_action_pressed(&"interact") and verb_target().has("forage") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
-		var message: String = await _forage.pick_up(verb_target())
-		if is_inside_tree() and message != "":
-			_hud.push_log(message)
+		_pick_forage()
 	elif event.is_action_pressed(&"interact") and verb_target().has("pucker") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 483: a stream's bucket or meter, and the pan
 		_use_pucker(verb_target()["pucker"])
@@ -3859,6 +3877,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and verb_target().has("rack") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_take_pole()
+	elif event.is_action_pressed(&"interact") and verb_target().has("rod_bench") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()
+		if _rod_bench == null:
+			_rod_bench = RodBench.new()
+			_hud.get_parent().add_child(_rod_bench)
+		_rod_bench.open()
 	elif event.is_action_pressed(&"interact") and _frost_pool_chosen() and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_fish_frost_pool()
@@ -4995,7 +5019,9 @@ func _tell_sentinel() -> void:
 		return
 	var line: String = PlayerText.clean("DAY %d  [MASA] %s" % [GameClock.get_day_index(), QuestEngine.phone_line(SENTINEL_LINE)])
 	var told: String = "%d %s" % [GameState.world_seed, line]
-	if _sentinel_told == told or GameState.phone_log.has(line):
+	# A farm saved before the line got shorter has the older words, with the same opening.
+	var opening: String = PlayerText.clean("DAY %d  [MASA] %s" % [GameClock.get_day_index(), SENTINEL_OPENING])
+	if _sentinel_told == told or GameState.phone_log.any(func(old: String) -> bool: return old == line or old.begins_with(opening)):
 		return
 	_sentinel_told = told
 	GameState.post_phone(line)
@@ -5004,11 +5030,11 @@ func _tell_sentinel() -> void:
 ## The soil probe was read (E on foot, or a click): its text and the plot's readout, and the read is
 ## counted (FarmCommands read_probe) for the Read the Probe starter job. A refusal
 ## is shown too.
-func _read_probe(text: String) -> void:
+func _read_probe() -> void:
 	if _toolbar != null:
 		_sync_tools()
 		_toolbar.tools.pick(FarmTools.Tool.PROBE)
-	_show_inspect(text + " " + GameState.soil_probe_text())
+	_show_inspect(GameState.soil_probe_card())
 	var refused: Variant = await FarmCommands.request(&"read_probe")
 	if is_inside_tree() and refused is String and refused != "":
 		_hud.push_log(refused, true)

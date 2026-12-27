@@ -258,7 +258,7 @@ func test_l4_on_a_farm_that_is_already_medium_says_what_the_fit_needs() -> Strin
 		if _steps(gs, L4) != ["grow", "move_in"] or _done(gs, L4):
 			return "An already medium lab has done the grow and the move-in, and not the fit: %s" % [_entry(gs, L4)]
 		var fit_text: String = str(_shipped(L4)["steps"][2]["text"])
-		if not fit_text.contains("never had") or not fit_text.contains("clear"):
+		if not fit_text.contains("never had") or not fit_text.contains("Clear one"):
 			return "The step says a full lab must clear a space: %s" % fit_text
 		# Clearing a space and fitting another area is a new space for that area,
 		# so the quest can be finished without a bigger lab.

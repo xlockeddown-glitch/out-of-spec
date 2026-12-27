@@ -296,6 +296,9 @@ func test_only_one_bram_shows_on_the_farm() -> String:
 			problem = "The greybox %s should stay hidden." % stand_in
 	var brams: int = 0
 	for node: Node in farm.find_children("*", "NpcFigure", true, false):
+		# His portrait on the stall's own sheet is a figure in a small view of its own.
+		if node.get_viewport() != farm.get(&"_world_view").get_node(^"WorldViewport"):
+			continue
 		if (node as NpcFigure).npc_id == "bram" and (node as NpcFigure).is_visible_in_tree():
 			brams += 1
 	if problem == "" and brams != 1:
@@ -515,11 +518,21 @@ func test_a_pad_bram_trade_or_animal_keeps_e() -> String:
 	# Bram's bay: the trade.
 	var bay: ParkingPad = farm.get(&"_bram_bay")
 	bay.rover_inside = true
+	# He sells to a rover that really stands there, not to the pad's own flag.
+	rover.global_position = RoverAutopilot.stop_position("bram_bay")
+	await _frames()
 	if problem == "" and _verb(farm) != VerbPrompt.verb_of(bay):
 		problem = "In Bram's bay the trade should win, got %s." % [farm.verb_target()]
 	if problem == "" and await _e_talks(farm):
 		problem = "E in Bram's bay must trade, not talk."
+	var stall: CanvasItem = farm.get(&"_stall")
+	if problem == "" and not stall.visible:
+		problem = "E in Bram's bay should open his stall."
+	stall.hide()
 	bay.rover_inside = false
+	bram = _bram_at(farm)
+	rover.global_position = Vector3(bram.x - 1.8, rover.global_position.y, bram.z)
+	await _frames()
 	# An animal to feed beside Bram.
 	var animals: WildAnimals = farm.get(&"_animals")
 	var stand_in := AnimalHere.new()
@@ -533,8 +546,14 @@ func test_a_pad_bram_trade_or_animal_keeps_e() -> String:
 	stand_in.free()
 	# Nothing else in reach: Bram again, and the key talks.
 	# He has been stepping aside for the rover all this time, further on a slow machine.
-	bram = _bram_at(farm)
-	rover.global_position = Vector3(bram.x - 1.8, rover.global_position.y, bram.z)
+	for attempt: int in 10:
+		bram = _bram_at(farm)
+		rover.global_position = Vector3(bram.x - 1.8, rover.global_position.y, bram.z)
+		await _frames()
+		if _verb(farm) == NpcTalk.verb("bram"):
+			break
+	if problem == "" and _verb(farm) != NpcTalk.verb("bram"):
+		problem = "With the pads, bay and animal gone the prompt should be Bram's, got %s." % [farm.verb_target()]
 	if problem == "" and not await _e_talks(farm):
 		problem = "With the pads, bay and animal gone, E should talk to Bram."
 	_end_farm(made)

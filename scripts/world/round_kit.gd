@@ -102,6 +102,15 @@ func skin(rows: Array[PackedVector3Array], tints: Array[Color], closed: bool = t
 	for p: Vector3 in at:
 		middle += p
 	middle /= float(high * wide)
+	# A bent tube's own middle can lie outside it, so a closed skin looks out from the middle of each row.
+	var hearts := PackedVector3Array()
+	for i: int in high if closed else 0:
+		var heart := Vector3.ZERO
+		for j: int in wide:
+			heart += at[i * wide + j]
+		hearts.append(heart / wide)
+	var ringed: float = 0.0
+	var reach: float = 0.0
 	var soft := PackedVector3Array()
 	soft.resize(high * wide)
 	var facing: float = 0.0
@@ -113,6 +122,10 @@ func skin(rows: Array[PackedVector3Array], tints: Array[Color], closed: bool = t
 			var pc: Vector3 = at[b + wide]
 			var out: Vector3 = (pc - pa).cross(at[b] - at[a + wide])
 			facing += out.dot(pa + pc - middle * 2.0)
+			if closed:
+				var arm: Vector3 = pa + pc - hearts[i] - hearts[i + 1]
+				ringed += out.dot(arm)
+				reach += out.length() * arm.length()
 			soft[a] += out
 			soft[b] += out
 			soft[a + wide] += out
@@ -124,6 +137,8 @@ func skin(rows: Array[PackedVector3Array], tints: Array[Color], closed: bool = t
 				sum += soft[i * wide + j]
 			for j: int in wide:
 				soft[i * wide + j] = sum
+	if absf(ringed) > 0.05 * reach:  # Rows lying in one flat face say nothing, so those keep the whole middle.
+		facing = ringed
 	var flip: bool = (facing > 0.0) != inside  # An unturned face looks against these sums.
 	for side: int in (2 if both else 1):
 		_faces(at, soft, wide, across, tints, kind, flip != (side == 1), by_column, flat)
@@ -259,7 +274,7 @@ func box(size: Vector3, tint: Color, at: Vector3 = Vector3.ZERO, turn: Vector3 =
 
 
 ## A box with sharp edges and only 16 triangles: for what there is a lot of, or what is too small to see an edge on.
-func square_box(size: Vector3, tint: Color, at: Vector3 = Vector3.ZERO) -> void:
+func square_box(size: Vector3, tint: Color, at: Vector3 = Vector3.ZERO, kind: int = MATTE) -> void:
 	var rows: Array[PackedVector3Array] = []
 	for step: Vector2 in [Vector2(0, -0.5), Vector2(1, -0.5), Vector2(1, 0.5), Vector2(0, 0.5)] as Array[Vector2]:
 		var row := PackedVector3Array()
@@ -267,7 +282,7 @@ func square_box(size: Vector3, tint: Color, at: Vector3 = Vector3.ZERO) -> void:
 			row.append(Vector3(corner.x * step.x, step.y, corner.y * step.x) * size)
 		rows.append(row)
 	_put(rows, pose(at))
-	skin(rows, [tint], true, MATTE, false, false, false, true)
+	skin(rows, [tint], true, kind, false, false, false, true)
 
 
 func _outline(size: Vector3, corner: float, inset: float, y: float, shut: bool = false) -> PackedVector3Array:

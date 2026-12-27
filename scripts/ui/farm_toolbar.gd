@@ -63,6 +63,9 @@ func free_to_use() -> bool:
 
 func _process(delta: float) -> void:
 	var show_bar: bool = tools != null and free_to_use()
+	# The walker may be paused for the entire life of a screen.
+	if not show_bar and tools != null and CoopWalkers.rolling.has(GameState.local_player_id):
+		CoopWalkers.step_off(GameState.local_player_id)
 	if not visible and show_bar:
 		_seed_stick()
 	visible = show_bar
@@ -184,6 +187,14 @@ func _picture(tool: Tool) -> void:
 		return
 	draw_style_box(_glass, box)
 	match tool:
+		Tool.BOARD, Tool.SCOOTER:
+			var y: float = 25 if tool == Tool.BOARD else 35
+			draw_polyline(PackedVector2Array([Vector2(32, y - 4), Vector2(37, y), Vector2(63, y), Vector2(68, y - 4)]), ScopeTheme.TERRA, 5, true)
+			for x: int in [38, 62]:
+				draw_circle(Vector2(x, y + 6), 4, ScopeTheme.ENAMEL_TOP)
+			if tool == Tool.SCOOTER:
+				draw_line(Vector2(63, y), Vector2(58, 14), ScopeTheme.ENAMEL_TOP, 4, true)
+				draw_line(Vector2(51, 14), Vector2(65, 14), ScopeTheme.GOLD, 4)
 		Tool.HANDS:
 			# A work glove with a cuff and a bent thumb.
 			for i: int in 4:
@@ -229,7 +240,7 @@ func switch(event: InputEvent, area: Rect2, in_bay: bool) -> bool:
 	var key := event as InputEventKey
 	if key != null and not in_bay and not key.is_command_or_control_pressed() and not key.alt_pressed:
 		var code: int = key.physical_keycode if key.physical_keycode != 0 else key.keycode
-		if code >= KEY_1 and code <= KEY_6 and not KeyBindings.is_changed(KeyBindings.Kind.KEY, ActionsMenuUI.BUY_ACTIONS[code - KEY_1]):
+		if code >= KEY_1 and code <= KEY_8 and not KeyBindings.is_changed(KeyBindings.Kind.KEY, ActionsMenuUI.BUY_ACTIONS[code - KEY_1]):
 			return tools.pick(code - KEY_0)
 	var click := event as InputEventMouseButton
 	if click != null and area.has_point(click.position):

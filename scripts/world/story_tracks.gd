@@ -405,7 +405,9 @@ class Clear:
 		_soft = [SurfaceScatter._layout_cells(world_seed), SurfaceScatter._frost_cells(world_seed)]
 		for spot: Vector4 in BiomeData.spots(world_seed):
 			_box(Vector2(spot.x, spot.y), Vector2(spot.z, spot.w))
-		for foot: Rect2 in FrostDressing.rolled_footprints(world_seed).values() + WonkyColony.footprints():
+		# The frost as rolled, and where the snow bank made a piece of it move to.
+		for foot: Rect2 in FrostDressing.rolled_footprints(world_seed).values() + FrostDressing.feature_footprints(world_seed).values() \
+				+ WonkyColony.footprints():
 			_box(foot.get_center(), foot.size * 0.5)
 		for vent: Vector2 in BasaltDressing.spots(world_seed):
 			_box(vent, Vector2.ONE * BasaltDressing.VENT_HALF_M)

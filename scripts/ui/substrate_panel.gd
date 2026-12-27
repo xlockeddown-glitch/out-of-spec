@@ -106,10 +106,7 @@ func inspect(tank: String, description: String) -> void:
 	_tank = tank
 	_description = description
 	if not Substrates.has_tank(tank, GameState.enclosures) or _options().is_empty():
-		if tank == "main" or tank == String(GameState.TEST_POD_SPECIES):
-			inspected.emit(description + GameState.substrate_line(tank) + (GameState.silk_shelf_line(tank) if tank == "main" else ""))
-		else:
-			inspected.emit(description + " " + GameState.enclosure_text(tank) + ".")
+		inspected.emit(GameState.tank_card(tank, description))
 		return
 	_blocked_before = RoverController.input_blocked
 	RoverController.input_blocked = true

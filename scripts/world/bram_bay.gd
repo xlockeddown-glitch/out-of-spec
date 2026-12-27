@@ -3,6 +3,8 @@ extends ParkingPad
 
 const Parts: GDScript = preload("res://scripts/world/cute_props.gd")
 const BOARD := Vector3(1.5, 0, 4.4)
+const BOARD_SIZE := Vector3(1.94, 1.8, 0.3)
+const BOARD_TURN := 25.0
 const GROUP: StringName = &"bram_bay"
 var board: StaticBody3D
 var papers: Array[MeshInstance3D] = []
@@ -20,16 +22,16 @@ func _ready() -> void:
 	board = StaticBody3D.new()
 	board.name = "JobBoard"
 	board.position = BOARD
-	board.rotation_degrees.y = 25.0
+	board.rotation_degrees.y = BOARD_TURN
 	board.collision_layer = 5
 	board.collision_mask = 0
 	add_child(board)
 	var solid := CollisionShape3D.new()
 	solid.name = "Shape"
 	var box := BoxShape3D.new()
-	box.size = Vector3(1.94, 1.8, 0.3)
+	box.size = BOARD_SIZE
 	solid.shape = box
-	solid.position.y = 0.9
+	solid.position.y = BOARD_SIZE.y * 0.5
 	board.add_child(solid)
 	board.add_child(TunnelLook.label("JOB BOARD", Vector3.UP * PlaceLabels.HEIGHT_M, LavaHubProps.CYAN))
 	Parts.board_frame(board)

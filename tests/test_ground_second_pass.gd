@@ -11,7 +11,7 @@ const NEAR_BORDER_M: float = 10.0
 ## A small piece lies on the drawn ground, which is this near the true height.
 const SMALL_OFF_M: float = 0.08
 ## [seed, stones, drifts, hash of each one's rock and cell]. Record them again only when the borders are meant to change.
-const LAID: Array = [[357, 1159, 51, 2778954191], [7, 1173, 54, 3963161933]]
+const LAID: Array = [[357, 1117, 55, 205411916], [7, 1173, 54, 3963161933]]  # seed 357 recorded again when the Badlands sign moved past the drive to Bram's bay (before: 1159 and 51)
 
 
 static func _borders(world_seed: int) -> FarmBorders:
@@ -298,7 +298,7 @@ func test_the_bank_rises_past_the_edge() -> String:
 ## The numbers of the pieces that something covers: a dug, paved or built cell, or what stands there for the story.
 static func _covered(pieces: Array) -> Array[int]:
 	var over: Dictionary = {}
-	for cells: Dictionary in [UmbraCamp.cells(), CupboardCrack.cells(), SnowBank.cells(), GameState.dug, GameState.stone_pieces]:
+	for cells: Dictionary in [UmbraCamp.cells(), CupboardCrack.cells(), SnowBank.cells(), Structures.Lots.cells(), GameState.dug, GameState.stone_pieces]:
 		over.merge(cells)
 	for cell: Vector2i in PingCase.pod_cells(PingCase.of(GameState.second_state)) + NanaCase.kept_cells(NanaCase.of(GameState.second_state)):
 		over[cell] = true

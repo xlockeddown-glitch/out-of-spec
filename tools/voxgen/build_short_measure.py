@@ -8,7 +8,7 @@ from pathlib import Path
 
 from build_marmalade import BARK, BRASS, CREAM, GOLD, INK, MILK, SEA
 from build_maybe import TEAL, preview, stack
-from build_models import OUT
+from build_models import OUT, parse_out_arg, skip_contracted
 from voxlib import Model, hex_rgb
 
 # Vermilion enamel with a darker return on the underside of each casting.
@@ -241,8 +241,12 @@ def preview_sheet(models):
 
 if __name__ == "__main__":
     models = (buying_meter(), bram_bench())
+    out, explicit, _ = parse_out_arg(None, OUT, ("--preview",))
     for model in models:
-        model.write_glb(OUT / f"{model.name}.glb")
+        if skip_contracted(model.name, out, explicit):
+            continue
+        (out / "source").mkdir(parents=True, exist_ok=True)
+        model.write_glb(out / f"{model.name}.glb")
         print(model.name, model.size(), "voxels,", tuple(n / 20 for n in model.size()), "m")
     if "--preview" in sys.argv:
         preview_sheet(models)

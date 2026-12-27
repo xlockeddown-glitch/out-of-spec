@@ -227,7 +227,11 @@ func test_the_view_stays_near_the_player_and_never_shows_more() -> String:
 	BeltClaim.local_depth = held
 	if below != PhotoMode.ZONE_M:
 		return "Below a hub it is a zone's %s m, not %s." % [PhotoMode.ZONE_M, below]
-	return await _in_scene(TUNNELS, func(scene: Node) -> String:
+	# The phone is in the pocket until it is taken out, and only then takes room from the view.
+	var away: bool = GameSettings.put_away()
+	if away:
+		GameSettings.toggle_phone()
+	var problem: String = await _in_scene(TUNNELS, func(scene: Node) -> String:
 		var game := scene.get_node(^"WorldView/WorldViewport/World/IsoCamera") as Camera3D
 		var world_view := scene.get_node(^"WorldView") as PhoneWorldView
 		var clear: float = world_view.clear_rect().size.x / world_view.size.x
@@ -244,6 +248,9 @@ func test_the_view_stays_near_the_player_and_never_shows_more() -> String:
 		var closest: float = mode.zoom
 		mode.close()
 		return "" if is_equal_approx(closest, PhotoMode.CLOSEST) else "The closest is %s." % closest)
+	if away:
+		GameSettings.toggle_phone()
+	return problem
 
 
 func test_what_wants_the_screen_closes_it() -> String:

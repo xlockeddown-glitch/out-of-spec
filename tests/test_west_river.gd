@@ -26,7 +26,7 @@ const COURSE: Array[Vector4] = [
 const PLANTS_AT: Dictionary[String, Array] = {
 	"river_reeds": [
 		Vector4(-47.535, -32.867, -1.443, 0.962), Vector4(-48.681, -32.706, 2.336, 0.789), Vector4(-41.185, 17.144, 0.144, 1.043), Vector4(-41.616, 17.673, -2.390, 1.023),
-		Vector4(-40.841, 18.218, -2.938, 1.010), Vector4(-49.915, -5.314, -2.982, 0.848), Vector4(-73.240, 48.075, 0.332, 1.145), Vector4(-69.954, 40.630, -0.867, 1.002),
+		Vector4(-49.915, -5.314, -2.982, 0.848), Vector4(-73.240, 48.075, 0.332, 1.145), Vector4(-69.954, 40.630, -0.867, 1.002),
 		Vector4(-70.577, 42.187, -1.418, 0.936), Vector4(-70.028, 40.161, 2.621, 0.953), Vector4(-63.192, 40.508, -1.430, 0.939), Vector4(-66.687, 36.090, -2.376, 1.082),
 		Vector4(-66.840, 36.730, 0.549, 0.896), Vector4(-51.667, 23.702, -2.069, 1.089), Vector4(-51.303, -13.140, -1.534, 0.887), Vector4(-66.312, 56.847, -1.280, 0.812),
 		Vector4(-47.139, 1.133, -1.295, 0.947), Vector4(-54.902, -0.726, 0.971, 1.105), Vector4(-68.996, 38.944, 2.428, 1.124), Vector4(-69.407, 40.395, -1.879, 0.862),
@@ -649,6 +649,8 @@ func test_every_reed_and_stone_stands_at_its_place() -> String:
 		for i: int in expected.size():
 			var place: Transform3D = places[model][i]
 			var mark: Vector4 = expected[i]
+			if Vector2(place.origin.x, place.origin.z).distance_to(Fishing.RACK) < 1.1:
+				problems.append("%s at the fishing rack." % model)
 			var turned: float = absf(angle_difference(place.basis.get_euler().y, mark.z))
 			if Vector2(place.origin.x, place.origin.z).distance_to(Vector2(mark.x, mark.y)) > 0.002 or turned > 0.002 or absf(place.basis.get_scale().x - mark.w) > 0.002:
 				problems.append("%s %d stands at %s, not at %s." % [model, i, place, mark])
@@ -656,7 +658,7 @@ func test_every_reed_and_stone_stands_at_its_place() -> String:
 		var shown := river.get_node_or_null(NodePath(model.to_pascal_case())) as MultiMeshInstance3D
 		if shown == null or not shown.visible or shown.multimesh.instance_count != expected.size() or not shown.multimesh.visible_instance_count in [-1, expected.size()]:
 			problems.append("%s is not all drawn." % model)
-		elif not shown.multimesh.mesh.resource_path.begins_with("res://assets/voxels/%s.glb::" % model):
+		elif not shown.multimesh.mesh.resource_path.begins_with("res://assets/voxels_cute/%s.glb::" % model):
 			problems.append("%s is drawn as %s." % [model, shown.multimesh.mesh.resource_path])
 	return _done(river, problems)
 

@@ -520,6 +520,10 @@ func _check_f11_over_talk() -> String:
 
 func test_talk_entry_buttons() -> String:
 	var tree := Engine.get_main_loop() as SceneTree
+	# The buttons are on the phone, which starts in the pocket.
+	var away: bool = GameSettings.put_away()
+	if away:
+		GameSettings.toggle_phone()
 	var phone := preload("res://ui/field_phone_hud.tscn").instantiate()
 	var shop := KestrelUI.new()
 	tree.root.add_child(phone)
@@ -536,6 +540,8 @@ func test_talk_entry_buttons() -> String:
 		found = found and not bram.is_visible_in_tree() and not lin.is_visible_in_tree()
 	phone.free()
 	shop.free()
+	if away:
+		GameSettings.toggle_phone()
 	if remote_tibby:
 		return "Tibby should only be available in The Maybe."
 	if remote_roz:

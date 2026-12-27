@@ -211,7 +211,7 @@ func test_a_tagged_soil_probe_reads_nothing() -> String:
 			return "Could not plant."
 		farm.get_sensor(farm.SOIL_PROBE_ID).error = 0.0
 		var plain: String = farm.soil_probe_text()
-		if plain.contains(TagOut.TAG) or not plain.begins_with("Reads"):
+		if plain.contains(TagOut.TAG) or not plain.begins_with("1 plot"):
 			return "Untagged, the probe should read the planted cell: '%s'" % plain
 		var count: int = _count(farm, farm.READ_PROBE_COUNT)
 		if farm.read_probe(HOST) != "" or _count(farm, farm.READ_PROBE_COUNT) != count + 1:

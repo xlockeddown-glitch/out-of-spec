@@ -32,7 +32,8 @@ func test_small_layout_signatures() -> String:
 	# Slice 418: the 6 props that stood on the camp's yard went (0, 2, 1 and 3), and no others: 7, 99 and 424242 moved.
 	# Slice 422: the one ice chip that stood on the Quiet House plot went, and no others: 424242 moved.
 	# Slice 510: the 55 props that stood on Burrow End and its footpath went (16, 19, 10 and 10), and no others: all four moved.
-	var expected: Dictionary[int, int] = {0: 3910968892, 7: 2857710985, 99: 1911251864, 424242: 3859566614}  # slice 335: lab pads moved off the path, so seed 7's clutter moved with them
+	# Slice 761: the four glass shards by the Works lane went when Bram's bay turned east, and no others: 424242 moved.
+	var expected: Dictionary[int, int] = {0: 3910968892, 7: 2857710985, 99: 1911251864, 424242: 1856174926}  # slice 335: lab pads moved off the path, so seed 7's clutter moved with them
 	# Slice 480. Keep every old signature and check the entire resulting list,
 	# including order. Only clusters touching the bare ground should disappear.
 	var original: Dictionary[int, Array] = {}
@@ -319,7 +320,7 @@ func test_clearing_dig_keeps_big_prop_hidden_while_stone_covers_it() -> String:
 ## Guards the BFS's obstacle list: every script that builds a surface StaticBody3D at
 ## runtime must be one the BFS models (or save state it may ignore).
 func test_runtime_surface_colliders_are_all_modelled() -> String:
-	var known: Array[String] = ["big_scatter.gd", "ford.gd", "hill_dressing.gd", "pit_water_view.gd", "stone_pieces_view.gd", "west_river.gd"]
+	var known: Array[String] = ["big_scatter.gd", "bram_bay.gd", "ford.gd", "hill_dressing.gd", "pit_water_view.gd", "stone_pieces_view.gd", "west_river.gd"]
 	var farm: String = FileAccess.get_file_as_string(LandMeasure.SCENE_PATH)
 	var dir := DirAccess.open("res://scripts/world")
 	for file: String in dir.get_files():

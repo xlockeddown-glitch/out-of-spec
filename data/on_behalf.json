@@ -149,7 +149,7 @@
       "done": "It drives straight ahead, stops, and drives straight back, just because it can. The driver waves a flag each time.",
       "steps": [
         {
-          "say": "The steering encoder tells the rover which way its wheels point. It’s wrong, but is it off by the same amount everywhere, or by more the further it turns? What do you read?",
+          "say": "The steering encoder says which way the rover’s wheels point. It’s wrong, but is it off by the same amount everywhere, or by more the further it turns?",
           "right": "two",
           "options": {
             "one": { "caption": "Wheels straight, once", "said": "It’s off by {offset}° there. But one point can’t tell a shift from a stretch: both could give that. Take a second one, with the wheels turned." },

@@ -93,6 +93,7 @@ HillDressing/@StaticBody3D@ S5,0 11 2.783281 -61 | @ 11 4.183281 -61 Box 2.4 2.8
 HillDressing/@StaticBody3D@ S5,0 57 4.489062 45 | @ 57 5.489062 45 Box 2 2 2
 HillDressing/@StaticBody3D@ S5,0 43 4.270312 -55 | @ 43 5.270312 -55 Box 2 2 2
 HillDressing/@StaticBody3D@ S5,0 -53 4.289844 51 | @ -53 5.289844 51 Box 2 2 2
+WestRiver/RodBench/Solid S1,0 -37 1.375555 18.6 | @ -37 0.945555 18.6 Box 1.6 0.98 0.8
 WestRiver/BridgeWall S1,0 -43.03668 -1.85 12.08369 y-140.9061 | @ -39.83521 -0.34375 9.482498 Box 2.75 3.0125 0.5
 	| @ -41.96952 -0.23125 11.21663 Box 2.75 3.2375 0.5 | @ -44.10384 -0.11875 12.95076 Box 2.75 3.4625 0.5
 	| @ -46.23815 -0.00625 14.68489 Box 2.75 3.6875 0.5
@@ -717,7 +718,7 @@ func test_nothing_solid_moves_with_the_look() -> String:
 		for part: int in range(3, before.size()):
 			if typeof(before[part]) != typeof(after[part]) or not _same(before[part], after[part]):
 				return "%s changed: %s is written, %s is there" % [before[0], before.slice(3), after.slice(3)]
-	return "" if written.size() == 987 and real.size() == 987 else "%d solid things are written and %d stand, not 987" % [written.size(), real.size()]
+	return "" if written.size() == 989 and real.size() == 989 else "%d solid things are written and %d stand, not 989" % [written.size(), real.size()]
 
 
 func _same(left: Variant, right: Variant) -> bool:
@@ -816,3 +817,38 @@ func test_only_the_waterline_is_let_off() -> String:
 		if _is_waterline(["WestRiver/SoftWater", "ground"], Vector2i.ZERO, cache):
 			return "water on level ground is let off"
 		return "")
+
+# Finished lots are absent from the new farm in SOLIDS. Each entry here is
+# one body and its box, in the order _solids visits them.
+const LOT_SOLIDS := {
+	"wren": [Vector3(3.2, 3.7935, 3.2), Vector3(1.6, 0.7, 1.1)],
+	"tobias": [Vector3(3.2, 3.7935, 3.2), Vector3(1.6, 1.3, 1.1)],
+	"nook": [Vector3(3.6, 2.5, 0.6), Vector3(2, 0.5, 0.6)],
+	"tea": [Vector3(2, 1, 2), Vector3.ONE * 0.6, Vector3.ONE * 0.6, Vector3.ONE * 0.6],
+}
+
+func test_finished_lot_solids() -> String:
+	var lots := Structures.Lots.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(lots)
+	var why := ""
+	for id: String in Structures.Lots.ROWS:
+		for pick: String in Structures.Lots.ROWS[id].people:
+			if not LOT_SOLIDS.has(pick): continue
+			lots._build(id, pick)
+			var home := lots.get_node(id + "/Home")
+			var rows := _solids(home)
+			var footprints := Structures.Lots.house_shapes(id, pick)
+			if rows.size() != LOT_SOLIDS[pick].size() * 2:
+				lots.free()
+				return "Wrong solid count for " + pick
+			for i: int in LOT_SOLIDS[pick].size():
+				var body: Array = rows[i * 2]
+				var shape: Array = rows[i * 2 + 1]
+				var at: Vector3 = shape[2].origin
+				if body[1] != "StaticBody3D" or body.slice(3) != [1, 0] or shape[1] != "CollisionShape3D" or shape[3] \
+						or shape[4] != "BoxShape3D" or not shape[5].is_equal_approx(LOT_SOLIDS[pick][i]) \
+						or not Vector2(at.x, at.z).is_equal_approx(footprints[i].get_center()):
+					why = "Wrong body or box for %s at %d" % [pick, i]
+			home.free()
+	lots.free()
+	return why

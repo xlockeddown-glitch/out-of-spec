@@ -318,7 +318,7 @@ func interact_target(player_pos: Vector3) -> Dictionary:
 					best_dist = sdist
 					# [PLACEHOLDER] Taming prompt at the feeding spot.
 					best = { "kind": "tame", "group_id": group_id, "species": pet_id,
-						"at": spot, "verb": "Tame %s" % Pets.species(pet_id)["name"] }
+						"at": spot, "verb": "Tame %s" % Pets.species(pet_id)["name"], "action": &"interact" }
 	return best
 
 
@@ -331,6 +331,25 @@ func _process(delta: float) -> void:
 	var night := is_night()
 	if night != _asleep:
 		_sleep(night)
+	# A held animal still has a turn after the rest of the group goes to bed.
+	for moment: PetMoment in CoopWalkers.pet_poses.values():
+		var group_id: String = "dome_" + moment.species
+		if _groups.has(group_id) and moment == PetMoment.lead(CoopWalkers.pet_poses, moment.species):
+			var first: Dictionary = _groups[group_id].animals[0]
+			first.held = true
+			moment.approach(first, delta)
+	for g: Dictionary in _groups.values():
+		var first: Dictionary = g.animals[0]
+		if first.get("held", false):
+			first.held = false
+			first.playing = true
+		elif first.get("playing", false):
+			first.playing = false
+			first.visual.reset()
+			first.visual.visible = not night
+			for part: String in ["Heart", "Chick"]:
+				if first.node.has_node(part):
+					first.node.get_node(part).hide()
 	if night:
 		return
 	var standing: Variant = GameState.standing_at(GameState.local_player_id)
@@ -357,6 +376,8 @@ func _process(delta: float) -> void:
 
 		for entry: Dictionary in g["animals"]:
 			var node := entry["node"] as Node3D
+			if entry.get("playing", false):
+				continue
 			if not node.is_visible_in_tree() or (camera != null and not camera.is_position_in_frustum(node.global_position + Vector3.UP * 0.5)):
 				entry.visual.joy = 0
 				continue

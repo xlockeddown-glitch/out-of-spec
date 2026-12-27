@@ -480,6 +480,7 @@ func _farm(offered: bool = true, due: bool = true) -> Node:
 	gs.set_world_seed(FARM_SEED)
 	gs.reset_credibility()
 	_nodes.append(gs)
+	_park(gs, HOST)
 	if due:
 		gs.add_rover_usage(gs.wheel_service_due_m(), HOST)
 	if offered:
@@ -489,6 +490,11 @@ func _farm(offered: bool = true, due: bool = true) -> Node:
 	commands.state = gs
 	_nodes.append(commands)
 	return commands
+
+
+## Bram services only a rover that stands in his bay.
+func _park(gs: Node, player_id: String) -> void:
+	gs.park_rover(gs.rover_for(player_id), Transform3D(Basis.IDENTITY, RoverAutopilot.stop_position("bram_bay")))
 
 
 func _lines(gs: Node, part: String) -> int:
@@ -660,6 +666,7 @@ func test_a_score_with_no_open_step_is_a_skip() -> String:
 		var id: String = host.let_in_guest(KEY, {}, [HOST] as Array[String], ProfileScript.no_record())
 		if id == "":
 			return "The guest was not let in."
+		_park(host, id)
 		CoopSession.players.assign([HOST, id])
 		if MinigameScore.service_allowed(host, id, 100) != MinigameScore.SKIPPED or commands.execute(id, SERVICE, [100]) != "":
 			return "A guest's score with no open step is a skip, and the nuts are serviced all the same."
@@ -699,6 +706,7 @@ func test_a_guest_s_service_is_graded_like_the_host_s() -> String:
 		var id: String = host.let_in_guest(KEY, {}, [HOST] as Array[String], ProfileScript.no_record())
 		if id == "":
 			return "The guest was not let in."
+		_park(host, id)
 		CoopSession.players.assign([HOST, id])
 		host.update_quests()
 		# The rover is the farm's, and so is the ask: the guest's service does it.
@@ -721,7 +729,7 @@ func test_a_refused_service_takes_no_score() -> String:
 		var gs: Node = commands.state
 		var before: String = var_to_str(gs.farm_to_dict())
 		var refused: Variant = commands.execute(HOST, SERVICE, [100])
-		if not refused is String or refused == "" or var_to_str(gs.farm_to_dict()) != before:
+		if not refused is String or not "The wheel nuts are not due" in refused or var_to_str(gs.farm_to_dict()) != before:
 			return "A service that is not due is refused in words and changes nothing, whatever the score: %s" % [refused]
 		return "")
 

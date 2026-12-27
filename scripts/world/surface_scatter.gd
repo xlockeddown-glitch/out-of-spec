@@ -194,6 +194,8 @@ static func forget_props() -> void:
 static func keep_clear(world_seed: int, use_drive_limit: bool = false) -> Dictionary[Vector2i, bool]:
 	var blocked: Dictionary[Vector2i, bool] = shared_keep_clear(world_seed, use_drive_limit)
 	blocked.merge(lab_quarter_blocked())
+	# Not in the shared clearance: MapFillNear rolls in order there, so one more cell would move its other props.
+	_mark_footprints(blocked, Fishing.landmark_footprints())
 	return blocked
 
 

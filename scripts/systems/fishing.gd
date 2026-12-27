@@ -22,6 +22,17 @@ const RELEASED: Array[String] = ["pucker_dace", "rustwhisker_mudminnow", "grumbl
 const OUTDOORS: Array[String] = [WEST_RIVER, PUCKER_LAKE, "frost_hole"]
 const RACK := Vector2(-40.5, 18.6)
 const RACK_REACH_M: float = 1.8
+const BENCH := Vector2(-37.0, 18.6)
+const BENCH_REACH_M: float = 1.6
+## The bench top, as RiverLook draws it (width and depth in metres).
+const BENCH_SIZE := Vector2(1.6, 0.8)
+const BENCH_FOOT := Rect2(BENCH - BENCH_SIZE * 0.5, BENCH_SIZE)
+const BENCH_REFUSAL: String = "Leave the ground by the rod bench clear."
+const PARTS: Array[String] = ["rod", "drag", "rings"]
+const PAINT: Dictionary = {"berry": "#c34b63", "lake": "#347bad", "fern": "#398263", "honey": "#e7a434", "plum": "#8059a0"}
+## How long the host keeps a started part. Walking away frees it sooner.
+const STEP_LIMIT_MS: int = 600000
+const STEP_RAN_OUT: String = "That took too long, so the try wasn't saved. Nothing was used."
 const NEED_POLE: String = "You need a fishing pole. There are spares in the rack by the river."
 const GET_OUT: String = "Get out first to fish"
 const RIVER_REACH_M: float = 2.5
@@ -32,6 +43,20 @@ const STAR_STEP: float = 0.06
 const MIN_REEL_MSEC: int = 1500
 ## The wait between one player's bites [PLACEHOLDER].
 const BITE_COOLDOWN_MSEC: int = 2000
+## The rod bench as a landmark: scatter, digging and building keep off it.
+static func landmark_footprints() -> Dictionary[String, Rect2]:
+	return {"RodBench": BENCH_FOOT}
+
+
+static func on_bench(cell: Vector2i) -> bool:
+	return Rect2(Vector2(cell) * Terrain.CELL_M, Vector2.ONE * Terrain.CELL_M).intersects(BENCH_FOOT)
+
+
+## Whether something this wide at `at` would touch the bench.
+static func covers_bench(at: Vector2, radius: float) -> bool:
+	return at.distance_to(at.clamp(BENCH_FOOT.position, BENCH_FOOT.end)) <= radius
+
+
 ## Most a saved log count may be.
 const MOST_COUNT: float = 1.0e9
 ## Log sizes that pay a once-only XP source.
@@ -172,20 +197,136 @@ static func rarity_weight(rarity: String) -> float:
 	return float(DataManager.get_record(TABLE, StringName(rarity), "rarity").get("weight", 1.0))
 
 
-## Rarity-weighted pick among the eligible species; "" if none.
-static func pick_species(spot_id: String, level: int, rng: RandomNumberGenerator, water_now: Dictionary = {}) -> String:
-	var ids: Array[String] = eligible(spot_id, level, water_now)
-	if ids.is_empty():
+## One roll per tier; a tier weighs what its species here weigh together, so a second legendary adds to its odds.
+static func pick_species(spot_id: String, level: int, rng: RandomNumberGenerator, water_now: Dictionary = {}, streak: int = 0) -> String:
+	var tiers: Dictionary = {}
+	for id: String in eligible(spot_id, level, water_now):
+		tiers.get_or_add(species(id).rarity, []).append(id)
+	if tiers.is_empty():
 		return ""
+	var tier: String = roll_tier(tiers, level, streak, rng)
+	var pool: Array = tiers[tier]
+	return pool[rng.randi_range(0, pool.size() - 1)]
+
+
+## The most Fishing level and a hot streak can lift the rare and legendary share: half again.
+const SPECIAL_LIFT_MAX: float = 0.5
+const SPECIAL_LIFT_LEVEL: int = 60
+const SPECIAL_LIFT_SHARE: float = 0.5
+
+
+## The chance of each tier at this water, from `tiers` (tier: species list or count).
+## The base is the water's own per-species weights, as before slice 789. Level and a streak
+## lift rare and legendary together by up to SPECIAL_LIFT_MAX of their base, taking it from the rest.
+static func tier_odds(tiers: Dictionary, level: int, streak: int) -> Dictionary:
+	var odds: Dictionary = {}
 	var total: float = 0.0
-	for id: String in ids:
-		total += rarity_weight(str(species(id).get("rarity", "common")))
-	var roll: float = rng.randf() * total
-	for id: String in ids:
-		roll -= rarity_weight(str(species(id).get("rarity", "common")))
-		if roll <= 0.0:
-			return id
-	return ids[ids.size() - 1]
+	for tier: String in tiers:
+		var count: int = (tiers[tier] as Array).size() if tiers[tier] is Array else int(tiers[tier])
+		odds[tier] = rarity_weight(tier) * float(count)
+		total += odds[tier]
+	if total <= 0.0:
+		return {}
+	var lift: float = SPECIAL_LIFT_MAX * (SPECIAL_LIFT_SHARE * clampf(float(level) / float(SPECIAL_LIFT_LEVEL), 0.0, 1.0)
+			+ (1.0 - SPECIAL_LIFT_SHARE) * float(clampi(streak - 2, 0, 5)) / 5.0)
+	var special: float = 0.0
+	var plain: float = 0.0
+	for tier: String in odds:
+		odds[tier] /= total
+		if tier in ["rare", "legendary"]:
+			special += odds[tier]
+		else:
+			plain += odds[tier]
+	var extra: float = minf(special * lift, plain)
+	for tier: String in odds:
+		if tier in ["rare", "legendary"]:
+			odds[tier] *= 1.0 + extra / special
+		else:
+			odds[tier] *= 1.0 - extra / plain
+	return odds
+
+
+static func roll_tier(tiers: Dictionary, level: int, streak: int, rng: RandomNumberGenerator) -> String:
+	var odds: Dictionary = tier_odds(tiers, level, streak)
+	var roll: float = rng.randf()
+	var last: String = ""
+	for tier: String in ["common", "uncommon", "rare", "legendary"]:
+		if odds.has(tier):
+			last = tier
+			roll -= float(odds[tier])
+			if roll < 0.0:
+				return tier
+	return last
+
+
+static func styles(level: int) -> Array[String]:
+	var open: Array[String] = ["steady"]
+	if level >= 5:
+		open.append("double")
+	if level >= 10:
+		open.append("turner")
+	if level >= 15:
+		open.append("long")
+	return open
+
+
+## Prefer familiar moves, with an occasional change even for a one-style fish.
+static func choose_style(rec: Dictionary, level: int, memory: Dictionary, rng: RandomNumberGenerator) -> String:
+	var choices: Array[String] = styles(level)
+	if rec.rarity == "common" and level >= int(rec.min_fishing_level) + 10:
+		choices.append("easy")
+	if choices.size() > 1 and memory.get("run", 0) >= 2:
+		choices.erase(memory.last)
+	var preferred: Array[String] = []
+	for kind: String in rec.lean:
+		if kind in choices:
+			preferred.append(kind)
+	if "easy" in choices:
+		choices = ["easy"]
+	elif not preferred.is_empty() and rng.randf() < 0.8:
+		choices = preferred
+	var pick: String = choices[rng.randi_range(0, choices.size() - 1)]
+	memory.run = int(memory.get("run", 0)) + 1 if memory.get("last") == pick else 1
+	memory.last = pick
+	return pick
+
+
+const NOTES: Array[String] = [
+	"I put this bottle back. It knows the way.",
+	"Please water my rock. It likes the attention.",
+	"The fish voted. More crumbs.",
+	"I measured this pond. It is one pond wide.",
+	"Dear fish, the worm has plans.",
+	"My other sock is out here somewhere.",
+	"The cork is the captain.",
+	"Do bubbles ever get homesick?",
+	"I taught a fish to sit. It sank a bit.",
+	"Please send a smaller bottle. I have less to say.",
+	"I can see my lunch from here.",
+	"If you find my boot, it answers to Left.",
+]
+
+
+static func junk(gs: Node, player: String, kind: int, rng: RandomNumberGenerator) -> Dictionary:
+	var line: String = "An old boot. Just your size."
+	if kind == 1:
+		line = "Empty hook. The bait thief left a crumb."
+	elif kind == 2:
+		var paid: Dictionary = gs.fish_paid.get_or_add(player, {})
+		var left: Array[int] = []
+		for i: int in NOTES.size():
+			if not paid.has("read_%d" % i):
+				left.append(i)
+		if left.is_empty():
+			for i: int in NOTES.size():
+				paid.erase("read_%d" % i)
+				left.append(i)
+		var index: int = left[rng.randi_range(0, left.size() - 1)]
+		paid["read_%d" % index] = true
+		paid["note_%d" % index] = true
+		gs.fish_paid_changed.emit()
+		line = "Bottle note: " + NOTES[index]
+	return {"ok": true, "junk": line}
 
 
 ## 0..1 where in the species' size range this fish falls; higher levels skew bigger.
@@ -230,12 +371,12 @@ static func size_pos_of(species_id: String, length_cm: float) -> float:
 
 
 ## One catch: { species, length_cm, weight_kg, size_pos, stars, value, quality }.
-static func roll_catch(species_id: String, quality: float, level: int, rng: RandomNumberGenerator) -> Dictionary:
+static func roll_catch(species_id: String, quality: float, level: int, rng: RandomNumberGenerator, lift: int = 0) -> Dictionary:
 	var rec: Dictionary = species(species_id)
 	if rec.is_empty():
 		return {}
 	var span: Array = rec.get("length_cm", [1, 2])
-	var size_pos: float = roll_size(level, rng)
+	var size_pos: float = minf(1.0, roll_size(level, rng) * (1.0 + lift / 100.0))
 	var length: float = snappedf(lerpf(float(span[0]), float(span[1]), size_pos), 0.1)
 	var weight: float = snappedf(length * float(rec.get("weight_per_cm", 0.01)) * rng.randf_range(0.85, 1.15), 0.001)
 	var stars: int = grade_stars(size_pos, quality)
@@ -293,11 +434,67 @@ static func float_at(gs: Node, who: String, spot_id: String) -> Vector3:
 
 
 static func at_rack(gs: Node, who: String) -> bool:
+	return _near(gs, who, RACK, RACK_REACH_M)
+
+
+static func at_bench(gs: Node, who: String) -> bool:
+	return _near(gs, who, BENCH, BENCH_REACH_M)
+
+
+static func _near(gs: Node, who: String, point: Vector2, reach: float) -> bool:
 	var walkers: Node = gs._walkers()
 	if gs.place_of(who) != ZonePresence.FARM or not walkers.is_out_on_farm(who) or walkers.is_riding(who) or walkers.is_in_area(who):
 		return false
 	var at: Variant = gs.standing_at(who)
-	return at is Vector3 and Vector2(at.x, at.z).distance_to(RACK) <= RACK_REACH_M
+	return at is Vector3 and Vector2(at.x, at.z).distance_to(point) <= reach
+
+
+## Stone and crystal ore. A refit always uses just one stone.
+static func cost(part: String, pole: Dictionary) -> Vector2i:
+	if pole.get("parts", {}).has(part):
+		return Vector2i(1, 0)
+	return Vector2i(1, 1) if part == "drag" else Vector2i(2 if part == "rod" else 1, 0)
+
+
+static func missing(gs: Node, price: Vector2i) -> String:
+	if gs.stone < price.x:
+		return "Need %d stone." % price.x
+	return "Need 1 crystal ore." if gs.crystal_ore < price.y else ""
+
+
+static func standard(gs: Node, part: String) -> Dictionary:
+	if part == "rings":
+		if gs.gauge_pieces().is_empty():
+			return {"cap": 94, "hint": "A ruler reaches Fine. Find a gauge block for Reference."}
+		return {"cap": 100, "hint": "Use a gauge block to space the rings."}
+	var rod: bool = part == "rod"
+	var id: String = "rotary_table" if rod else "reference_mass_set"
+	var tool: String = "rotary table" if rod else "mass set"
+	var why: String = ""
+	if gs.at_oirm.has(id):
+		why = "at the lab"
+	elif not gs.owned_standards.has(id):  # The mass set is certified before the first scale quest.
+		why = "missing"
+	else:
+		match gs.standard_problem(id):
+			"": return {"cap": 100, "hint": "The rotary table shows how far to bend the rod." if rod else "The mass set shows when the reel should slip."}
+			"suspect": why = "marked suspect"
+			_: why = "due for calibration"
+	return {"cap": 79, "hint": "The %s is %s. The best fit is Good." % [tool, why]}
+
+
+static func rank_of(score: int) -> int:
+	for i: int in MinigameScore.GRADES.size():
+		if score >= int(MinigameScore.GRADES[i].from):
+			return MinigameScore.GRADES.size() - i
+	return 0
+
+
+## [PLACEHOLDER] Whole percentages. The size lift stays on the host.
+static func bonuses(pole: Dictionary) -> Vector3i:
+	if pole.get("kind") != "own":
+		return Vector3i.ZERO
+	return Vector3i(4 * rank_of(pole.parts.rod), 3 * rank_of(pole.parts.drag), 2 * rank_of(pole.parts.rings))
 
 
 static func cast_reason(spot_id: String) -> String:
@@ -415,7 +612,17 @@ static func at_spot(gs: Node, player: String, spot_id: String) -> bool:
 static func public_bite(the_bite: Dictionary) -> Dictionary:
 	if not bool(the_bite.get("ok", false)):
 		return the_bite
-	return { "ok": true, "difficulty": the_bite["difficulty"], "level": the_bite["level"] }
+	# The special fight follows the listed difficulty, squeezed and rounded so it names no fish.
+	# Its style is the same for all: the screen plays the fixed tire, turn and land steps.
+	var special: bool = bool(the_bite.special)
+	return {"ok": true, "difficulty": special_difficulty(float(the_bite.difficulty)) if special else the_bite.difficulty,
+		"steady": the_bite.get("steady", 0), "smooth": the_bite.get("smooth", 0),
+		"level": the_bite.level, "style": "steady" if special else the_bite.style, "special": special, "hot": the_bite.hot}
+
+
+## A rare or legendary fight's difficulty from the listed one, in steps of 0.05. The number can hint at the fish; the page never shows it.
+static func special_difficulty(listed: float) -> float:
+	return snappedf(lerpf(0.40, 0.75, clampf(listed, 0.0, 1.0)), 0.05)
 
 
 ## Host: a bite for `player` at `spot_id`.
@@ -427,14 +634,31 @@ static func bite(gs: Node, player: String, spot_id: String) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	var here: Dictionary = water(gs, player, spot_id)
-	var id: String = pick_species(spot_id, level, rng, here)
+	var memory: Dictionary = gs._angling.get_or_add(player, {})
+	if memory.get("spot") != spot_id:
+		memory.spot = spot_id
+		memory.streak = 0
+	var id: String = pick_species(spot_id, level, rng, here, memory.streak)
 	# Slice 391: while its quest is open, the Old One takes any line cast in the lake.
-	if spot_id == WEST_RIVER and bool(here["lake"]) and DownstreamCase.old_one_bites(gs):
+	var promised: bool = spot_id == WEST_RIVER and bool(here["lake"]) and DownstreamCase.old_one_bites(gs)
+	if promised:
 		id = DownstreamCase.OLD_ONE
 	if id == "":
 		return { "ok": false, "reason": "Nothing bites here yet." }
 	var rec: Dictionary = species(id)
-	return { "ok": true, "spot": spot_id, "species": id, "name": str(rec.get("name", id)),
+	var special: bool = rec.rarity in ["rare", "legendary"]
+	var style: String
+	# Teach fishing first. Leave special and quest bites alone.
+	memory.casts = int(memory.get("casts", 0)) + 1
+	if memory.casts > 3 and not promised and not special and memory.get("last") != "junk" and rng.randi_range(1, 21) == 1:
+		style = "junk"
+		memory.last = style
+		memory.run = 1
+	else:
+		style = choose_style(rec, level, memory, rng)
+	var boost: Vector3i = bonuses(gs.fishing_poles.get(player, {}))
+	return { "ok": true, "steady": boost.x, "smooth": boost.y, "spot": spot_id, "species": id, "name": str(rec.get("name", id)),
+		"style": style, "special": special, "hot": memory.streak >= 3,
 		"difficulty": float(rec.get("difficulty", 0.5)), "level": level }
 
 
@@ -448,14 +672,16 @@ static func reel(gs: Node, player: String, the_bite: Dictionary, quality_pm: int
 	if roller == null:
 		roller = RandomNumberGenerator.new()
 		roller.randomize()
+	if the_bite.get("style") == "junk":
+		return junk(gs, player, roller.randi_range(0, 2), roller)
 	var level: int = gs.skill_level(SKILL, player)
-	var got: Dictionary = roll_catch(str(the_bite["species"]), clampf(float(quality_pm) / 1000.0, 0.0, 1.0), level, roller)
+	var got: Dictionary = roll_catch(str(the_bite["species"]), clampf(float(quality_pm) / 1000.0, 0.0, 1.0), level, roller, bonuses(gs.fishing_poles.get(player, {})).z)
 	if got.is_empty():
 		return { "ok": false, "reason": "Nothing on the line." }
 	var spot_id: String = str(the_bite.get("spot", ""))
 	var is_new: bool = record_catch(gs, player, got)
 	var species_id: String = str(got["species"])
-	var sources: Array[String] = xp_sources_for(gs, player, got, spot_id, is_new)
+	var sources: Array[String] = xp_sources_for(gs, player, got, spot_id, is_new, str(the_bite.get("style", "")))
 	var xp: int = 0
 	for source: String in sources:
 		var amount: int = int(DataManager.get_record(&"skills", StringName(source), "xp_sources").get("xp", 0))
@@ -489,7 +715,7 @@ static func apply_reply(gs: Node, player: String, got: Dictionary) -> void:
 
 
 ## The xp_sources a catch earns (only ones that exist in skills.json). Call after record_catch.
-static func xp_sources_for(gs: Node, player: String, got: Dictionary, spot_id: String, is_new: bool) -> Array[String]:
+static func xp_sources_for(gs: Node, player: String, got: Dictionary, spot_id: String, is_new: bool, style: String = "") -> Array[String]:
 	var wanted: Array[String] = [str(spot(spot_id).get("xp_source", ""))]
 	var id: String = str(got["species"])
 	var rarity: String = str(species(id).get("rarity", "common"))
@@ -514,7 +740,8 @@ static func xp_sources_for(gs: Node, player: String, got: Dictionary, spot_id: S
 		wanted.append("fish_top_grade")
 	if int(got["stars"]) >= MAX_STARS:
 		wanted.append("fish_ten_star")
-	if float(got.get("quality", 0.0)) >= 0.9:
+	# One press on a wide mark is not a perfect reel.
+	if float(got.get("quality", 0.0)) >= 0.9 and style != "easy":
 		wanted.append("fish_perfect_reel")
 	if float(got["size_pos"]) >= 0.9:
 		wanted.append("fish_big_one")
@@ -921,9 +1148,27 @@ static func poles_problem(poles: Variant, guests: Array) -> String:
 		return "Invalid fishing pole list."
 	for owner: Variant in poles:
 		if not owner is String or (owner != GameState.HOST_PLAYER_ID and owner not in guests) \
-				or not poles[owner] is Dictionary or poles[owner] != {"kind": "spare"}:
+				or not _valid_pole(poles[owner]):
 			return "Invalid fishing pole."
 	return ""
+
+
+static func _valid_pole(pole: Variant) -> bool:
+	if not pole is Dictionary or not pole.get("kind") is String:
+		return false
+	if pole == {"kind": "spare"}:
+		return true
+	var parts: Variant = pole.get("parts")
+	if not parts is Dictionary or parts.is_empty() or parts.size() > PARTS.size():
+		return false
+	for part: Variant in parts:
+		var score: Variant = parts[part]
+		if not part is String or part not in PARTS or not (score is int or score is float) \
+				or not is_finite(score) or score < 0 or score > 100 or score != int(score):
+			return false
+	if parts.size() < PARTS.size():
+		return pole.kind == "spare" and pole.size() == 2
+	return pole.kind == "own" and pole.size() == 3 and pole.get("color") is String and PAINT.has(pole.color)
 
 
 ## Why a saved farm's fish_log / fish_bags / fish_market are unusable, or "".
@@ -990,6 +1235,14 @@ static func saved_problem(data: Dictionary) -> String:
 	for player: Variant in (paid as Dictionary):
 		if not player is String or not (paid[player] is Dictionary):
 			return "fish_paid has a bad player entry"
+		for key: Variant in paid[player]:
+			if key is String and key.begins_with("mine_"):
+				if not MiningBar.NOTES.has(key.trim_prefix("mine_")) or not is_same(paid[player][key], true):
+					return "Invalid deposit note."
+			if key is String and (key.begins_with("note_") or key.begins_with("read_")):
+				var index: int = int(key.substr(5))
+				if index < 0 or index >= NOTES.size() or str(index) != key.substr(5) or not is_same(paid[player][key], true):
+					return "Invalid bottle note."
 		for key: String in ["deep_seen", "fish_deep_complete"]:
 			if paid[player].has(key) and not is_same(paid[player][key], true):
 				return "fish_paid has a bad deep water entry"

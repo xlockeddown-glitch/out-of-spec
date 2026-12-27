@@ -662,11 +662,12 @@ prop_id = "mug_ring"
 shape = SubResource("Inspect_mug_ring")
 
 
-[node name="HygrometerModel" type="Node3D" parent="."]
+[node name="HygrometerModel" type="Node3D" parent="." node_paths=PackedStringArray("greybox")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 3.82, 0.9, 0.3)
 script = ExtResource("5_slot")
 model_path = "res://assets/voxels/chilled_mirror_hygrometer.glb"
 model_scale = 0.025
+greybox = [NodePath("../CalStation/SilkTray")]
 [node name="Inspect" type="Area3D" parent="HygrometerModel"]
 position = Vector3(0, 0.075, 0)
 collision_layer = 8
@@ -679,7 +680,7 @@ shape = SubResource("Inspect_chilled_mirror_hygrometer")
 
 
 [node name="DryWellModel" type="Node3D" parent="."]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 3.8, 0.9, -0.55)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 3.8, 0.9, -0.49)
 script = ExtResource("5_slot")
 model_path = "res://assets/voxels/dry_well_calibrator.glb"
 model_scale = 0.025

@@ -308,6 +308,8 @@ func _run_one(suite: RefCounted, method_name: String) -> String:
 		state.set(&"world_seed", 0)
 		# Props cached for a seed hold the plants of the seed that was live then, so forget them too.
 		(load("res://scripts/world/surface_scatter.gd") as GDScript).call(&"reset")
+	# The cave map is shared by every script, so one an earlier test drove down to must not be left lying about.
+	(load("res://scripts/world/zone_depth.gd") as GDScript).call(&"set_local", 0, {})
 	var result: Variant = await suite.call(method_name)
 	var new_errors: int = _errors.count() - errors_before
 	_accounted += new_errors

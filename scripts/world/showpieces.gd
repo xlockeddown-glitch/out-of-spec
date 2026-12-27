@@ -138,8 +138,10 @@ static func press_text(farm: Node, id: String) -> String:
 		STACK:
 			said = _stack_text(said, FarmFuel.ambient_temp_c(GameClock.get_hour()))
 		CLOCK:
-			said = "%s %s %s" % [said, Shuttle.window_line(Shuttle.PHOBOS, GameClock.elapsed_days), Shuttle.window_line(Shuttle.DEIMOS, GameClock.elapsed_days)]
-	return PlayerText.clean((said + " " + bought_text(farm, id)).strip_edges())
+			said = "%s %s %s" % [said, Shuttle.short_line(Shuttle.PHOBOS, GameClock.elapsed_days), Shuttle.short_line(Shuttle.DEIMOS, GameClock.elapsed_days)]
+	# Who bought it is in the shop's list too, so it is here only when it fits.
+	var whole: String = PlayerText.clean((said + " " + bought_text(farm, id)).strip_edges())
+	return whole if whole.length() <= GameState.CARD_MAX else PlayerText.clean(said)
 
 
 ## The name on the farm sign.

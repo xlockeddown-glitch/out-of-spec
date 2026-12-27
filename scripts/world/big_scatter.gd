@@ -165,6 +165,7 @@ static func _cell_prop(world_seed: int, cell: Vector2i, roll: int, packed: bool,
 static func keep_clear(world_seed: int, use_drive_limit: bool = false, reserve_env: bool = false) -> Dictionary[Vector2i, bool]:
 	var blocked: Dictionary[Vector2i, bool] = SurfaceScatter.shared_keep_clear(world_seed, use_drive_limit)
 	mark_keep_clear(blocked)
+	SurfaceScatter._mark_footprints(blocked, Fishing.landmark_footprints())
 	# Slice 310: no block stands against the wind sock mast or a storm beacon. EnvScatter works
 	# its spots out from the clearance without this, so the two never wait on each other.
 	if reserve_env:

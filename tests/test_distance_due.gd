@@ -307,3 +307,26 @@ func test_an_older_save_gets_the_halved_tire_wear() -> String:
 		farm["sensors"][TIRE]["usage_since_cal"] = 108.68302
 		var again: String = gs.farm_from_dict(farm)
 		return again if gs.get_sensor(TIRE).usage_since_cal == 108.68302 else "Loading moved the count to %.12f." % gs.get_sensor(TIRE).usage_since_cal)
+
+
+## The daily step says "at least halfway into its interval, not overdue": by days or by distance.
+func test_the_daily_calibration_counts_distance_as_well_as_days() -> String:
+	return _with_farm(func(gs: GameStateScript) -> String:
+		for id: String in gs.sensors:
+			var other: DriftingSensor = gs.sensors[id]
+			other.last_cal_day = 3
+			other.cal_due_day = 1000
+			other.cal_interval_days = 997
+		var tire: DriftingSensor = gs.get_sensor(TIRE)
+		tire.last_cal_day = 2
+		tire.cal_interval_days = 10
+		tire.cal_due_day = 12
+		_set_day(3)
+		var limit: float = tire.distance_limit()
+		for row: Array in [[0.4, 0], [0.5, 1], [1.0, 1]]:
+			tire.usage_since_cal = limit * float(row[0])
+			var ahead: int = DailyOffers.due_ahead(gs, "player_1")
+			if ahead != row[1]:
+				return "One day in, %s of its distance driven: %d gauges count, not %d." % [row[0], ahead, row[1]]
+		tire.usage_since_cal = limit + 1.0
+		return "" if DailyOffers.due_ahead(gs, "player_1") == 0 else "Past its distance it is overdue, whatever its due day says.")

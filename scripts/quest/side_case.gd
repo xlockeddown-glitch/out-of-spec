@@ -5,14 +5,13 @@ extends RefCounted
 ## data/quest_places.json and a case to tests/test_load_offers.gd.
 
 const LotQuest := preload("res://scripts/quest/lot_quest.gd")
-const KEYS: Array[String] = [
+static var KEYS: Array[String] = [
 	"twelve_hundred_tall", "the_goat_ate_the_small_print", "nine_out_of_ten", "the_hill_breathes",
 	"geralds_thirty", "eight_months_late", "seven_watches", "a_small_cloud", "the_tray_that_stood_still",
 	"soup_for_a_spider", "the_well_that_wandered", "the_honest_dipstick", "colder_said_the_robot",
-	"nana_says_its_in_tune", "soup_for_two", "west_lot", "south_lot",
+	"nana_says_its_in_tune", "soup_for_two",
 ]
-const RULES: Dictionary = {
-	"west_lot": LotQuest, "south_lot": LotQuest,
+static var RULES: Dictionary = {
 	"soup_for_two": preload("res://scripts/quest/supper_quest.gd"),
 	"twelve_hundred_tall": preload("res://scripts/quest/footnote_quests.gd"),
 	"the_hill_breathes": preload("res://scripts/quest/hill_quests.gd"),
@@ -38,6 +37,11 @@ const MAX_WAIT: float = 122.0
 const MAX_DAY: float = 9007199254740991.0  # Last day before doubles skip whole days.
 const MAX_ID: int = 64
 const WRONG_DAYS: float = 1.0 / GameClock.HOURS_PER_DAY
+
+static func _static_init() -> void:
+	for id: String in LotQuest.Lots.ROWS:
+		KEYS.append(id)
+		RULES[id] = LotQuest
 
 static func rules(quest: String) -> SideRules:
 	var script: Variant = test_rules.get(quest, RULES.get(quest))

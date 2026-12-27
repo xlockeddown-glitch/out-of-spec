@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Farm: GDScript = preload("res://scripts/autoload/GameState.gd")
+const Miner: GDScript = preload("res://tests/helpers/miner.gd")
 const ME: String = "player_1"
 const LEVELS: Dictionary = {
 	SingingCave.ID: [2, 24, 49, 69], LowerGallery.ID: [9, 34, 59, 84],
@@ -198,7 +199,7 @@ func test_gates_keep_their_deposits() -> String:
 					first = i
 					break
 				farm.walk_areas[id] = state.to_dict()
-				if farm.walk_mine_node(id, row.id, ME) != "The deposit is inaccessible.":
+				if Miner.mine(farm, id, row.id, ME) != "The deposit is inaccessible.":
 					problems.append("Mined through a gate at " + row.id)
 			var band: String = str(first)
 			match id:
@@ -241,6 +242,9 @@ func test_old_save_and_every_return_day() -> String:
 	loaded.build_registry()
 	var held: float = GameClock.elapsed_days
 	GameClock.elapsed_days = 0.0
+	preload("res://tests/test_load_offers.gd")._done(farm, EchoCase.QUEST_ID)
+	farm.side_state[GalleryQuests.ID].stage = "agreed"
+	farm.side_state[DeepLockers.QUEST].merge({"stage": "told", "found": 7}, true)
 	# A book that has already solved these puzzles, before there were deposits.
 	for id: String in LEVELS:
 		farm.walk_areas[id] = stages(WalkArea.get_area(id)).back().to_dict()
@@ -268,7 +272,7 @@ func _mine_and_load(farm: Farm, loaded: Farm, old: Dictionary, id: String, row: 
 	var before: int = stock(farm, row)
 	farm.add_skill_xp(ME, "hand_mining", farm.xp_for_level(row.min_level - 1))
 	farm.tools["ice_pickaxe"] = 1
-	if farm.walk_mine_node(id, row.id, ME) != "Requires Hand Mining %d." % row.min_level:
+	if Miner.mine(farm, id, row.id, ME) != "Requires Hand Mining %d." % row.min_level:
 		return "A good tool skipped the level."
 	var xp: int = farm.xp_for_level(row.min_level)
 	farm.add_skill_xp(ME, "hand_mining", xp - farm.skill_xp("hand_mining", ME))
@@ -278,10 +282,10 @@ func _mine_and_load(farm: Farm, loaded: Farm, old: Dictionary, id: String, row: 
 		var tier: int = HandMining.PICKAXES.find(row.tool)
 		if tier > 0:
 			farm.tools[HandMining.PICKAXES[tier - 1]] = 1
-		if farm.walk_mine_node(id, row.id, ME) != "Requires a %s." % FabRules.material_name(row.tool):
+		if Miner.mine(farm, id, row.id, ME) != "Requires a %s." % FabRules.material_name(row.tool):
 			return "Wrong tool accepted."
 		farm.tools[row.tool] = 1
-	if farm.walk_mine_node(id, row.id, ME) != "" or farm.walk_mine_node(id, row.id, ME) != "This deposit is depleted.":
+	if Miner.mine(farm, id, row.id, ME) != "" or Miner.mine(farm, id, row.id, ME) != Miner.TAKEN:
 		return "Must pay exactly once on day zero."
 	if stock(farm, row) != before + row.count or farm.skill_xp("hand_mining", ME) != xp + _xp(row):
 		return "Wrong reward or XP."
@@ -292,10 +296,10 @@ func _mine_and_load(farm: Farm, loaded: Farm, old: Dictionary, id: String, row: 
 		return "Lost the mining day. " + problem
 	for day: int in row.respawn_days:
 		GameClock.elapsed_days = float(day)
-		if loaded.walk_mine_node(id, row.id, ME) != "This deposit is depleted.":
+		if Miner.mine(loaded, id, row.id, ME) != Miner.TAKEN:
 			return "Ready too early on day %d." % day
 	GameClock.elapsed_days = float(row.respawn_days)
-	if loaded.walk_mine_node(id, row.id, ME) != "" or stock(loaded, row) != before + 2 * row.count:
+	if Miner.mine(loaded, id, row.id, ME) != "" or stock(loaded, row) != before + 2 * row.count:
 		return "Missed its return day."
 	return ""
 

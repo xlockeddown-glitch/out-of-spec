@@ -22,10 +22,12 @@ func _make(seed_value: int = SEED) -> Node:
 func _block_cells(seed_value: int = SEED) -> Array[Vector2i]:
 	var none: Dictionary[Vector2i, int] = {}
 	var out: Array[Vector2i] = []
+	# Nobody digs on the two lots kept for neighbors' houses (slice 765).
+	var lots: Dictionary[Vector2i, bool] = Structures.Lots.cells()
 	for x: int in range(-60, 60):
 		for z: int in range(-60, 60):
 			var cell := Vector2i(x, z)
-			if Terrain.dig_problem(cell, none, seed_value, {}) == "" and not ReferenceBlock.at(seed_value, cell).is_empty():
+			if not lots.has(cell) and Terrain.dig_problem(cell, none, seed_value, {}) == "" and not ReferenceBlock.at(seed_value, cell).is_empty():
 				out.append(cell)
 	return out
 

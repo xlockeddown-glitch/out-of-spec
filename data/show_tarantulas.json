@@ -22,7 +22,7 @@
       "habit": "ground",
       "inside_m": [1.02, 0.42, 0.44],
       "home": "Rainforests of northern South America",
-      "fact": "The heaviest spider known. She lives in a burrow that she lines with silk, and she hardly ever eats a bird.",
+      "fact": "The heaviest spider known. She lines her burrow with silk, and she hardly ever eats a bird.",
       "source": "Guinness World Records, Largest spider: \"The world's largest known spider by mass is the goliath bird-eating tarantula (Theraphosa blondi).\", \"The species can be found in the rainforests of northern South America\". National Geographic, World's Biggest Spider Explained: \"The spider lives in burrows beneath the forest floor, which it lines with silk to give the structure more stability.\", \"T. blondi only rarely devours birds\"."
     },
     {
@@ -35,7 +35,7 @@
       "habit": "tree",
       "inside_m": [0.42, 0.72, 0.38],
       "home": "Forest in the Eastern Ghats of India",
-      "fact": "She lives in holes in tall trees. Her blue is no pigment: fine structures in her outer skin make it out of light.",
+      "fact": "She lives in holes in tall trees. Her blue is no pigment. Fine structures in her skin make it out of light.",
       "source": "Journal of Threatened Taxa 11(10): 14373: \"restricted to a 100km2 highly degraded forest between Nandyal and Giddalur in the Eastern Ghats of Andhra Pradesh\". Encyclopedia of Life, Poecilotheria metallica: \"In the wild, P. metallica lives in holes of tall trees where it makes asymmetric funnel webs.\" University of Akron, Even tarantulas get the blues: \"using nanostructures in their exoskeletons, rather than pigments\"."
     },
     {

@@ -123,7 +123,7 @@ func test_overdue_has_one_wording_and_never_day_0() -> String:
 		var probe: DriftingSensor = farm.get_sensor(farm.SOIL_PROBE_ID)
 		probe.cal_due_day = 0
 		farm.hygrometer.cal_due_day = 0
-		var texts: Array[String] = [farm.soil_probe_text(), farm.traceability_chain(farm.SOIL_PROBE_ID)["text"],
+		var texts: Array[String] = [farm.soil_probe_card(), farm.traceability_chain(farm.SOIL_PROBE_ID)["text"],
 			farm.traceability_chain(farm.HYGROMETER_ID)["text"]]
 		for text: String in texts:
 			if "due day 0" in text or "lapsed" in text:

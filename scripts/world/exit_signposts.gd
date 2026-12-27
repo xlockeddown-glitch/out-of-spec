@@ -20,6 +20,9 @@ const CuteProps := preload("res://scripts/world/cute_props.gd")
 const SIDE_M: float = 5.0
 ## Metres along the road from its start to try the sign at, nearest first.
 const ALONG_M: Array[float] = [4.0, 6.0, 8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 24.0, 26.0, 28.0]
+## A road's own first try. The Badlands sign stands past the drive to Bram's bay, and far enough on to leave
+## the Basalt Ridge sign its place.
+const FIRST_TRY: Dictionary[StringName, Vector2] = {&"badlands": Vector2(24.0, -SIDE_M)}  # [PLACEHOLDER]
 ## The post's footprint half width, for the layout sweep.
 const FOOTPRINT_HALF_M: float = 0.3
 ## A sign keeps this far from another sign or a lamp.
@@ -101,6 +104,8 @@ static func _tries(id: StringName) -> Array[Vector2]:
 	var out: Array[Vector2] = []
 	if RiverPumpSite.SIGN_FIRST_TRY.has(id):
 		out.append(RiverPumpSite.SIGN_FIRST_TRY[id])
+	if FIRST_TRY.has(id):
+		out.append(FIRST_TRY[id])
 	for along: float in ALONG_M:
 		for trial: float in [-1.0, 1.0]:
 			out.append(Vector2(along, SIDE_M * trial))

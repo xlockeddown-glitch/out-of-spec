@@ -592,8 +592,12 @@ func _check_view(view: SkillsUI, me: String) -> String:
 	# Another farm (a save loaded, a host joined) may hold the same id: it shows.
 	picker._spent.assign(["lump#1"])
 	GameState.farm_loaded.emit()
+	if view.visible:
+		return "Another farm closes the skills view."
 	GameState.xp_certificates = { me: { "lump#1": 200 } }
 	GameState.xp_certificates_changed.emit()
+	view.open()
+	picker.open()
 	await _shown()
 	if not picker._spent.is_empty() or picker.spendable() != { "lump#1": 200 } or _buttons(picker._rows).is_empty():
 		return "A certificate of another farm is not hidden by one spent on the last."

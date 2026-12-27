@@ -62,18 +62,18 @@ var _risk: String = ""
 var _budget: Dictionary = {}
 var _limit: float = 0.0
 ## Standards only: sends the selected one to OIRM.
-var _send_button := Button.new()
+@onready var _send_button := Button.new()
 ## The same trip with Chet (ChetErrands), while he is a courier.
-var _chet_button := Button.new()
+@onready var _chet_button := Button.new()
 ## Sends a held ice core sample from the cold box on the OIRM pod.
-var _send_core_button := Button.new()
+@onready var _send_core_button := Button.new()
 ## Requests the OIRM two-morning master audit (lab 52, Trusted, 3 clean audits in a row).
-var _master_audit_button := Button.new()
-var _larder_crate_button := Button.new()
+@onready var _master_audit_button := Button.new()
+@onready var _larder_crate_button := Button.new()
 var _larder_busy: bool = false
 ## Opens the Long Recal over the bench, while there is one to take on or under way.
-var _recal_button := Button.new()
-var _recal := LongRecalUI.new()
+@onready var _recal_button := Button.new()
+@onready var _recal := LongRecalUI.new()
 
 ## After the U and TUR of a record a Hold the Reading score made smaller.
 const STEADY_HOLD_NOTE: String = "U and TUR with your steady hold"
@@ -121,7 +121,23 @@ var _played_game: String = MinigameScore.SET_THE_ZERO
 ## The co-op helper decided when the real bench round started, or "".
 var _round_helper: String = ""
 ## Glitch Pack B: rain and webs on this bench.
-var _glitch_layer := BenchGlitchLayer.new()
+@onready var _glitch_layer := BenchGlitchLayer.new()
+@onready var _quiet := QuietNeedle.new()
+var _last_move: String = "new"
+## The move each round was dealt, by its motion seed and game: leaving before the
+## first press and coming back finds the same round.
+var _dealt: Dictionary = {}
+## CLOSE takes no press this soon after a round opens: the second half of a double
+## click on CALIBRATE must not leave it.
+const CLOSE_ARM_MS: int = 400
+var _round_opened_ms: int = 0
+var _was_touched: bool = false
+@onready var _round_close := Button.new()
+@onready var _aside := Label.new()
+var _playing: Control
+@onready var _result := BenchResult.new()
+var _streak: int = 0
+var _surprise_left: float = 0.0
 
 
 func _ready() -> void:
@@ -198,7 +214,22 @@ func _ready() -> void:
 	GameState.upgrades_changed.connect(_on_upgrades_changed)
 	GameClock.time_advanced.connect(_on_time_advanced.unbind(1))
 	GameClock.guest_time_shown.connect(_on_time_advanced)
-	_glitch_layer.attach(self, $Panel, $Panel/Content/HeaderPlate, _found_col, [_zero_game, _hold_game, _fixed_game, _pump_game])
+	add_child(_result)
+	_result.hide()
+	add_child(_quiet)
+	_round_close.text = "CLOSE"
+	_round_close.focus_mode = Control.FOCUS_ALL
+	_round_close.set_meta(BenchMoves.CLOSE_MARK, true)
+	BenchMoves.forget_lessons()
+	_round_close.pressed.connect(_close_round)
+	_aside.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_aside.add_theme_font_size_override(&"font_size", 18)
+	_aside.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_child(_round_close)
+	add_child(_aside)
+	_round_close.hide()
+	_aside.hide()
+	_glitch_layer.attach(self, $Panel, $Panel/Content/HeaderPlate, _found_col, [_zero_game, _hold_game, _fixed_game, _pump_game, _quiet])
 	_glitch_layer.web_gone.connect(_web_went)
 	for control: Control in [_warning, _chet_button, _left_col]:
 		control.visibility_changed.connect(_arrange_reading)
@@ -293,43 +324,184 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Ends any game still open, with no score.
 func _skip_games() -> void:
-	for game: BenchGame in [_fixed_game, _pump_game]:
+	for game: BenchGame in [_fixed_game, _pump_game, _quiet]:
 		game.skip()
 	_zero_game.skip()
 	_hold_game.skip()
 
 
+## Before the first press of the scored round CLOSE leaves, and nothing is calibrated.
+## After it CLOSE does what SKIP does. A finished score is kept.
+func _close_round() -> void:
+	if Time.get_ticks_msec() - _round_opened_ms < CLOSE_ARM_MS:
+		_playing.grab_focus()
+		return
+	var finished_round: bool = int(_playing.get("_score")) >= 0
+	if _playing.get("practice"):
+		if finished_round:
+			MinigameSettings.mark_practiced(str(_playing.get_meta(&"game_id")))
+		close()
+	elif finished_round or _playing.get("touched"):
+		_playing.call("skip")
+	else:
+		close()
+
+
+## Says on CLOSE what it does now.
+func _show_close() -> void:
+	var text: String = "CLOSE"
+	var tip: String = "Leave without calibrating. You can come back to this same round."
+	if not _playing.get("practice"):
+		if int(_playing.get("_score")) >= 0:
+			tip = "Your score is kept."
+		elif _playing.get("touched"):
+			text = "CLOSE, NO SCORE"
+			tip = "Calibrates without a score, like SKIP."
+	if _round_close.text != text:
+		_round_close.text = text
+	_round_close.tooltip_text = tip
+
+
+## The game holds the focus first. The arrows, the D-pad and Tab go to CLOSE and back.
+func _wire_close(game: Control) -> void:
+	for pair: Array in [[game, _round_close], [_round_close, game]]:
+		var from: Control = pair[0]
+		var path: NodePath = from.get_path_to(pair[1])
+		for side: Side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+			from.set_focus_neighbor(side, path)
+		from.focus_next = path
+		from.focus_previous = path
+
+
+## From the first press on, the arrows and the stick stay with the game: a nudge must
+## not turn the next press into CLOSE. Tab, the mouse and Esc or B still leave.
+## A practice swing keeps the way to its free CLOSE, for a controller has no other.
+func _keep_focus(game: Control) -> void:
+	if not game.get("practice"):
+		for side: Side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+			game.set_focus_neighbor(side, ^".")
+	game.grab_focus()
+
+
+## The same instrument, day and player get the same round until a calibration of it
+## has gone through.
+func _motion_seed(id: String) -> int:
+	var times: int = 0
+	for record: Dictionary in GameState.cal_log:
+		times += int(record.get("instrument_id", "") == id)
+	return hash([GameState.world_seed, id, GameClock.get_day_index(), GameState.local_player_id, times])
+
+
+func _calibrated_today(id: String) -> bool:
+	for i: int in range(GameState.cal_log.size() - 1, -1, -1):
+		var record: Dictionary = GameState.cal_log[i]
+		if int(record.get("day", -1)) == GameClock.get_day_index() and record.get("instrument_id", "") == id:
+			return true
+	return false
+
+
+func _start_round(game: Control, game_id: String, share: float, mode: int, motion_seed: int, subject: String) -> void:
+	_result.hide()
+	_playing = game
+	var title: Label = game.get("_title_label")
+	var row: Control = title.get_parent()
+	var content: VBoxContainer = row.get_parent()
+	var panel: PanelContainer = content.get_parent()
+	if _round_close.get_parent() != row:
+		_round_close.reparent(row, false)
+		_aside.reparent(content, false)
+		content.move_child(_aside, 1)
+	_round_close.show()
+	if game == _zero_game or game == _hold_game:
+		game.theme = ScopeTheme.calibration_theme()
+		panel.remove_theme_stylebox_override(&"panel")
+		panel.theme_type_variation = ScopeTheme.GLASS
+		title.remove_theme_color_override(&"font_color")
+		title.theme_type_variation = ScopeTheme.TITLE
+	# Leave the whole chart and both buttons in view at the largest text size.
+	var tight: bool = get_viewport_rect().size.y < 610
+	panel.custom_minimum_size = Vector2(minf(860, get_viewport_rect().size.x - 30), 0)
+	_hold_game._chart.custom_minimum_size.y = 130 if tight else 170
+	title.add_theme_font_size_override(&"font_size", 32 if tight else 44)
+	content.add_theme_constant_override(&"separation", 5 if tight else 10)
+	# Give wrapping labels their width before filling them. At zero width
+	# their first minimum height can be a whole line per letter.
+	panel.size = panel.custom_minimum_size
+	panel.position = (get_viewport_rect().size - panel.size) * 0.5
+	_aside.size.x = panel.custom_minimum_size.x - 60
+	var hint: Label = game.get("_hint_label")
+	hint.size.x = _aside.size.x
+	var tip: String = BenchMoves.lesson("quiet" if game == _quiet else game_id, GameState.local_player_id, game.get("practice"))
+	_aside.text = tip
+	_aside.visible = tip != ""
+	var fault: String = GameState.standard_problem(_budget.standard_id) if _budget.get("standard_id", "") != "" else ""
+	if _is_standard(_current_id) and GameState.standard_problem(_current_id) != "":
+		fault = GameState.standard_problem(_current_id)
+	if fault != "":
+		_aside.text = "The standard is %s. " % fault + tip
+		_aside.show()
+	_surprise_left = 0.0
+	# A single sweep may finish almost immediately. Only use longer rounds.
+	if not _aside.visible and game in [_pump_game, _hold_game, _quiet] and not game.get("practice") and motion_seed % 3 == 0:
+		_aside.text = BenchMoves.surprise()
+		_aside.show()
+		_surprise_left = 1.8
+	game.call("play", share, mode, motion_seed, subject)
+	game.set_meta(&"game_id", game_id)
+	game.focus_mode = Control.FOCUS_ALL
+	_wire_close(game)
+	game.grab_focus()
+	_round_opened_ms = Time.get_ticks_msec()
+	_was_touched = false
+	_show_close()
+	CoopWatch.begin(game, game_id)
+
+
 ## Runs an un-scored practice swing first the very first time this machine plays
-## `game_id`, then the real round with a fresh motion seed. Returns SKIPPED if
+## `game_id` (on another motion seed), then the real round. Returns SKIPPED if
 ## the bench was closed or switched rows while a round was open.
 func _play_bench_game(game: Control, game_id: String, share: float, mode: int, motion_seed: int, subject: String, visit: int) -> int:
 	_round_helper = ""
+	var player: String = GameState.local_player_id
+	var day: int = GameClock.get_day_index()
+	var level: int = GameState.skill_level(MinigameScore.SKILL, player)
+	var move: String = BenchMoves.choose(game_id, level, GameState.world_seed, _current_id, day, _last_move)
+	var round_key: String = "%d %s" % [motion_seed, game_id]
+	move = _dealt.get_or_add(round_key, move)
+	game.set("move", move)
 	if not MinigameSettings.practiced(game_id):
 		game.set(&"practice", true)
 		game.set(&"helper_name", "")
-		game.call(&"play", share, mode, motion_seed, subject)
-		CoopWatch.begin(game, game_id)
+		_start_round(game, game_id, share, mode, hash([motion_seed, "practice"]), subject)
 		await Signal(game, &"finished")
 		game.set(&"practice", false)
 		if _visit != visit:
 			return MinigameScore.SKIPPED
 		MinigameSettings.mark_practiced(game_id)
-		motion_seed = hash([motion_seed, 1])
 	game.set(&"practice", false)
 	var claimed: String = MinigameHelper.find_helper(GameState.local_player_id, CoopWatch.BENCH)
 	var started: Variant = await FarmCommands.request(&"start_minigame", [CoopWatch.BENCH, claimed])
 	if _visit != visit:
 		return MinigameScore.SKIPPED
 	_round_helper = str((started as Dictionary).get("helper", "")) if started is Dictionary and (started as Dictionary).get("ok", false) else ""
+	if BenchMoves.quiet(GameState.world_seed, _current_id, day, player) and not _calibrated_today(_current_id):
+		_quiet.ordinary = game_id
+		game = _quiet
+		share = 0.0
+		_last_move = "quiet"
+	else:
+		_last_move = move
 	game.set(&"helper_name", CoopUI.player_name(_round_helper) if _round_helper != "" else "")
-	game.call(&"play", share, mode, motion_seed, subject)
-	CoopWatch.begin(game, game_id)
+	_start_round(game, game_id, share, mode, motion_seed, subject)
 	var score: int = await Signal(game, &"finished")
 	game.set(&"helper_name", "")
 	return score
 
 
 func open(instrument_id: String = "hygrometer") -> void:
+	_last_move = "new"
+	_streak = 0
+	_result.hide()
 	_visit += 1
 	# A game still open from before ends with no score, and nothing is calibrated.
 	_skip_games()
@@ -391,9 +563,31 @@ func _dress() -> void:
 		_glyphs.append(glyph)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if not visible:
 		return
+	if _playing != null and _playing.visible:
+		if _surprise_left > 0 and not GameClock.paused:
+			_surprise_left -= delta
+			if _surprise_left <= 0:
+				_aside.text = ""
+		var score: int = _playing.get("_score")
+		_show_close()
+		if _playing.get("touched") and not _was_touched:
+			# The next Space or A is the game's again.
+			_was_touched = true
+			_keep_focus(_playing)
+		if _playing == _zero_game or _playing == _hold_game:
+			var skip: Button = _playing.get("_skip_button")
+			skip.text = ("KEEP" if score >= 0 else "SKIP") + "  [%s]" % Controls.short_prompt(&"ui_cancel")
+			if _playing == _hold_game:
+				_hold_game._hold_button.text = "HOLD  [%s]" % Controls.short_prompt(&"ui_accept")
+		if not _result.visible and not _playing.get("practice") and score >= 60:
+			var chart: Control = _hold_game._chart if _playing == _hold_game else _playing.get("_scale")
+			var kind: String = "quiet" if _playing == _quiet and score >= 95 else MinigameScore.grade_name(score)
+			_result.begin(chart, kind, _streak + 1 if score >= 80 else 0)
+	if _result.is_visible_in_tree() and _result.progress < 1:
+		_result.step(delta)
 	# The charge and a friend's purchase can arrive together with other spending.
 	# Follow this unit, even when the total credits did not change.
 	if (_overhaul.visible or _waiting_for_overhaul) and GameState.get_sensor(_current_id).overhaul != "" and not _game_is_up():
@@ -684,6 +878,7 @@ func _is_standard(instrument_id: String) -> bool:
 
 func _on_row_picked(index: int) -> void:
 	_visit += 1
+	_skip_games()
 	_on_instrument_selected(index)
 
 
@@ -693,6 +888,8 @@ func _on_instrument_selected(index: int) -> void:
 
 
 func _on_farm_loaded() -> void:
+	BenchMoves.forget_lessons()
+	_dealt.clear()
 	if visible:
 		close()
 
@@ -765,6 +962,8 @@ func _show_unit_grade(unit: DriftingSensor, answer: Dictionary = {}) -> void:
 	_grade_line.add_theme_color_override(&"font_color", ink)
 	if answer.has("unit_grade"):
 		# Only the host's answer says this press settled it. A sync can arrive first.
+		if grade == MinigameScore.RARE:
+			_result.begin($Panel/Content/HeaderPlate, grade)
 		_grade_line.text = MinigameScore.reveal(answer, "A little star for the bench!")
 		_grade_line.show()
 	elif unit.overhaul == "pending":
@@ -776,6 +975,7 @@ func _show_unit_grade(unit: DriftingSensor, answer: Dictionary = {}) -> void:
 
 
 func _select(index: int) -> void:
+	_result.hide()
 	_current_id = _ids[index]
 	_calibrated = false
 	_left_col.hide()
@@ -1000,7 +1200,7 @@ func _on_zone_changed() -> void:
 
 
 func _game_is_up() -> bool:
-	return [_zero_game, _hold_game, _fixed_game, _pump_game].any(func(game: Control) -> bool: return game.visible)
+	return [_zero_game, _hold_game, _fixed_game, _pump_game, _quiet].any(func(game: Control) -> bool: return game.visible)
 
 
 func _show_send() -> void:
@@ -1230,8 +1430,7 @@ func _on_calibrate_pressed() -> void:
 		_send_core_button.disabled = true
 		# While a game is up, A and the D-pad are the game's, not the bench's.
 		_bench_focus(false)
-		# The clock is in the seed: opening the bench again is not the same sweep.
-		var motion_seed: int = hash([id, GameState.cal_log.size(), Time.get_ticks_usec()])
+		var motion_seed: int = _motion_seed(id)
 		var subject: String = GameState.instrument_name(id, true)
 		var mode: int = MinigameSettings.mode()
 		var share: float = MinigameScore.sweet_share(GameState, GameState.local_player_id)
@@ -1270,6 +1469,7 @@ func _on_calibrate_pressed() -> void:
 	# One calibration per session with this instrument; re-enabled when the
 	# player switches instrument or reopens the bench.
 	_calibrated = true
+	_streak = _streak + 1 if int(record.get(MinigameScore.RECORD_KEY, -1)) >= 80 else 0
 	_game_name_label.hide()
 	_calibrate_button.disabled = true
 	var sensor: DriftingSensor = GameState.get_sensor(_current_id)

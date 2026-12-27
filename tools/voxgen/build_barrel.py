@@ -2,7 +2,7 @@
 
 Add --preview to render the contact sheet with Pillow 10.1 or later.
 """
-import sys
+import build_models as bm
 from math import hypot
 from pathlib import Path
 
@@ -236,10 +236,14 @@ def preview_sheet(models):
 
 if __name__ == "__main__":
     models = (barrel_pump(), barrel_beam(), barrel_tank(), barrel_weight())
+    out, explicit, rest = bm.parse_out_arg(None, OUT, ("--preview",))
     for model in models:
-        model.write_glb(OUT / f"{model.name}.glb")
-        model.write_vox(OUT / "source" / f"{model.name}.vox")
+        if bm.skip_contracted(model.name, out, explicit):
+            continue
+        (out / "source").mkdir(parents=True, exist_ok=True)
+        model.write_glb(out / f"{model.name}.glb")
+        model.write_vox(out / "source" / f"{model.name}.vox")
         print(model.name, model.size(), "voxels,", tuple(n / 20 for n in model.size()), "m")
     print("Blank dial face centre", tuple(n / 20 for n in DIAL), "m")
-    if "--preview" in sys.argv:
+    if "--preview" in rest:
         preview_sheet(models)

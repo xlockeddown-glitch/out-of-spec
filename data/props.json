@@ -6,15 +6,15 @@
   },
   "steering_encoder_jig": {
     "display_name": "Steering Encoder Jig",
-    "description": "Clamps a wheel in its channel. The spirit level on the bridge plate shows when the wheel sits square."
+    "description": "Holds a rover wheel still. The bubble shows when it sits square."
   },
   "irrigation_junction": {
     "display_name": "Irrigation Junction",
-    "description": "Valve manifold that splits the cistern's water into the plot's irrigation lines."
+    "description": "Splits the cistern's water between the plots."
   },
   "soil_moisture_probe": {
     "display_name": "Soil Moisture Probe",
-    "description": "The plot's auto-irrigation waters by this dial."
+    "description": "The plots are watered by this dial."
   },
   "water_cistern": {
     "display_name": "Water Cistern",
@@ -38,15 +38,15 @@
   },
   "mexican_redknee_tank": {
     "display_name": "Mexican Redknee",
-    "description": "Brachypelma hamorii, in a small tank of its own: tarantulas don't share a tank."
+    "description": "Brachypelma hamorii. Tarantulas don't share a tank."
   },
   "brazilian_black_tank": {
     "display_name": "Brazilian Black",
-    "description": "Grammostola pulchra, in a small tank of its own: tarantulas don't share a tank."
+    "description": "Grammostola pulchra. Tarantulas don't share a tank."
   },
   "spinner_tank": {
     "display_name": "Rime Carapace Spinner",
-    "description": "Cryopelma pruinosa, in a small tank of its own: tarantulas don't share a tank."
+    "description": "Cryopelma pruinosa. Tarantulas don't share a tank."
   },
   "fm3_field_meter_case": {
     "display_name": "FM-3 Field Meter",
@@ -54,15 +54,15 @@
   },
   "chilled_mirror_hygrometer": {
     "display_name": "Chilled-Mirror Hygrometer",
-    "description": "Humidity reference: it cools a small mirror until dew forms on it and reads the dew point."
+    "description": "Checks humidity. It cools a mirror until dew forms."
   },
   "dry_well_calibrator": {
     "display_name": "Dry-Well Calibrator",
-    "description": "Temperature reference: a heated metal block with a well for the probe under test."
+    "description": "Checks thermometers. It is a hot metal block with a hole for the probe."
   },
   "px1_rotary_table": {
     "display_name": "PX-1 Rotary Table",
-    "description": "Angle reference: it turns to set angles, and the steering encoder on the jig is checked against them."
+    "description": "Checks steering. It turns to an exact angle, and the encoder has to agree."
   },
   "silk_winding_spool": {
     "display_name": "Silk Winding Spool",
@@ -74,7 +74,7 @@
   },
   "md2p_humidity_generator": {
     "display_name": "MD-2P Humidity Generator",
-    "description": "Humidity reference: it makes air at a set relative humidity for the hygrometer under test."
+    "description": "Checks hygrometers. It makes air at a set relative humidity."
   },
   "gulch_culvert_bridge": {
     "display_name": "Culvert Bridge",
@@ -82,7 +82,7 @@
   },
   "plateau_weather_mast": {
     "display_name": "Weather Mast",
-    "description": "Weather instruments on a pole: a louvered sensor shield on the mast and instruments on top."
+    "description": "Weather instruments on a pole."
   },
   "solar_array_skid": {
     "display_name": "Solar Skid",
@@ -110,23 +110,23 @@
   },
   "mug_ring": {
     "display_name": "Mug Ring",
-    "description": "A ring of dried coffee on the bench top. Somebody set a mug down here, and it was not you."
+    "description": "A ring of dried coffee. Somebody set a mug down here. It was not you."
   },
   "deimos_cache": {
     "display_name": "Smuggler Cache",
-    "description": "A stack of ochre crates under one tidy padlock, swept clean of dust on purpose. Locked. Needs Kestrel's proof to open."
+    "description": "Locked. Needs Kestrel's proof to open. Somebody dusted these crates on purpose."
   },
   "deimos_test_pod": {
     "display_name": "Test Pod",
-    "description": "A pale pod with fogged glass, warm to the hand through the frost. It is an empty frame. Kestrel says the working one is under the polar ice."
+    "description": "Warm glass, and nobody home. Kestrel says the working one is under the polar ice."
   },
   "phobos_shed_skin": {
     "display_name": "Shed Skin by the Grille",
-    "description": "A papery shed skin, caught on the torn mesh of a service-tunnel grille. Something went through here, and it was warm in there."
+    "description": "A papery skin on a torn grille. Something went through here, and it was warm in there."
   },
   "field_hanging_scale": {
     "display_name": "Hanging Field Scale",
-    "description": "A hanging spring scale on a short post by the scrub, used to weigh feral stock."
+    "description": "A spring scale for weighing hens, goats and rabbits."
   },
   "dome_hvac_chiller": {
     "display_name": "Lab Chiller",
