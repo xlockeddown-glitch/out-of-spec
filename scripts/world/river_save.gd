@@ -275,6 +275,15 @@ static func _move_pockets(gs: Node, is_cell_mine: Callable) -> int:
 static func _settle_lot_pockets(gs: Node) -> int:
 	var count: int = 0
 	var moved: Dictionary[Vector2i, Vector2i] = OrePocket.moved(gs.world_seed)
+	# One grown where a moved pocket now lies goes elsewhere, or one dig would pay for both.
+	for i: int in gs.new_pockets.size():
+		var cell: Vector2i = gs.new_pockets[i]
+		if gs.found_pockets.has(cell) or not cell in moved.values():
+			continue
+		var grown: Vector2i = OrePocket.replacement(gs.world_seed, cell, gs.dug, gs.found_pockets, gs.new_pockets, gs.stone_pieces)
+		if grown != OrePocket.NONE:
+			gs.new_pockets[i] = grown
+			count += 1
 	for from: Vector2i in moved:
 		if gs.found_pockets.has(from) and not gs.found_pockets.has(moved[from]):
 			gs.found_pockets[moved[from]] = true

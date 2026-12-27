@@ -20,8 +20,6 @@ const MOVE_CELLS: int = 10
 const MAX_DRAWS: int = 400
 ## No cell: the farm has no room for a new pocket just now.
 const NONE: Vector2i = Vector2i(2147483647, 2147483647)
-## The ground under the rod bench by the river, for a pocket moved off a lot.
-const ROD_BENCH: Vector2i = Vector2i(-19, 9)
 ## How far away a survey feels a pocket [PLACEHOLDER]. At this range 4 degrees,
 ## the encoder's MPE, is 2.8 m off, or 1.4 cells.
 const RANGE_M: float = 40.0
@@ -89,7 +87,7 @@ static func _move_off_lots(world_seed: int) -> void:
 
 ## Whether a pocket moved off a lot can't go to `cell`: a lot, water, a rock or any place kept clear.
 static func _is_kept(cell: Vector2i, world_seed: int) -> bool:
-	return Structures.Lots.cells().has(cell) or cell == ROD_BENCH or Structures.site_problem(cell, world_seed) != ""
+	return Structures.Lots.cells().has(cell) or Fishing.on_bench(cell) or Structures.site_problem(cell, world_seed) != ""
 
 
 ## Where the pocket that replaces the one dug at `from` appears: drawn from the

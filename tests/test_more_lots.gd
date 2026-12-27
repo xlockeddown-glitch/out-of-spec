@@ -252,6 +252,8 @@ func _build(world: RefCounted, farm: Node, id: String, pick: String) -> String:
 		if not lots.get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): return "Hidden prompt."
 		if id == EAST:
 			if target.verb != "Talk to " + person.name: return "Wrong talk prompt."
+			var due_line: String = Lots.talk_line(id, person.lines, int(GameState.side_state[id].wait_until))
+			if not String(target.said).begins_with(due_line.get_slice("{", 0)): return "The visitor said another day's line."
 			seen.append(target.said)
 		else:
 			lots.open(target)
@@ -347,7 +349,7 @@ func _lot_of(cell: Vector2i) -> String:
 
 func _bad_ground(cell: Vector2i, world_seed: int) -> String:
 	if _lot_of(cell) != "": return "a lot"
-	if cell == OrePocket.ROD_BENCH: return "the rod bench"
+	if Fishing.on_bench(cell): return "the rod bench"
 	if not Terrain.in_old_land(cell): return "new land"
 	if not ReferenceBlock.at(world_seed, cell).is_empty(): return "a block"
 	var why := Terrain.dig_problem(cell, {}, world_seed, {}, true)
@@ -439,6 +441,17 @@ func test_moved_ore_on_farms() -> String:
 		RiverSave.settle(farm)
 		if farm.new_pockets.size() != 2 or farm.new_pockets[1] != grown[1] or _bad_ground(farm.new_pockets[0], world_seed) != "":
 			why = "Ore stayed under a lot: %s" % [farm.new_pockets]
+		# One grown where the moved pocket now lies makes way, also when the moved one was dug before.
+		for dug_before: bool in [false, true]:
+			farm.found_pockets.erase(from)
+			farm.found_pockets.erase(to)
+			if dug_before: farm.found_pockets[from] = true
+			grown.assign([to, Vector2i(30, 30)])
+			farm.new_pockets.assign(grown)
+			RiverSave.settle(farm)
+			var now: Vector2i = farm.new_pockets[0]
+			if farm.new_pockets.size() != 2 or now == to or farm.found_pockets.has(now) or not farm.is_live_pocket(now) or farm.is_live_pocket(to) == dug_before:
+				why = "Two pockets lie at %s: %s" % [to, farm.new_pockets]
 		if why != "": break
 	farm.free()
 	if why == "" and tried.size() != Lots.ROWS.size(): why = "Only tried " + str(tried.keys())
