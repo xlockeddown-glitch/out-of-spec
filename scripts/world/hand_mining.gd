@@ -87,18 +87,18 @@ static func available(state: WalkAreaState, node: Dictionary, day: int) -> bool:
 	return not state.node_taken_days.has(id) or day >= int(state.node_taken_days[id]) + int(node.respawn_days)
 
 
+## Plants only: every deposit is paid by start() and finish().
 static func mine(farm: Node, area_id: String, node_id: String, player_id: String) -> String:
 	var state: WalkAreaState = farm.walk_area_state(area_id)
 	if state == null:
 		return "There is no such area."
 	var node := state.area.node_in(node_id)
+	if node.get("kind", "green") != "green":
+		return "Start a swing to mine this deposit."
 	var why: String = _check(farm, state, node, player_id)
-	if why != "":
-		return why
-	_take(farm, state, node, player_id)
-	if node.kind != "green":
-		farm._walkers().mining_pose(player_id, area_id, node_id, "hit")
-	return ""
+	if why == "":
+		_take(farm, state, node, player_id)
+	return why
 
 
 static func _check(farm: Node, state: WalkAreaState, node: Dictionary, who: String, playing: bool = false) -> String:
@@ -119,9 +119,7 @@ static func _check(farm: Node, state: WalkAreaState, node: Dictionary, who: Stri
 	if not state.powered(node.get("breaker", "")):
 		return ColonyRuin.logs_data()["planters_dark"]
 	if not available(state, node, floori(GameClock.elapsed_days)):
-		if playing:
-			return "A friend got there first. This spot will fill up again."
-		return Shuttle.text("moon_find_taken") if node.kind == "green" else "This deposit is depleted."
+		return "A friend got there first. This spot will fill up again." if playing else Shuttle.text("moon_find_taken")
 	return problem(farm, node, who)
 
 

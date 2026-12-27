@@ -2,6 +2,7 @@ extends RefCounted
 
 const Farm: GDScript = preload("res://scripts/autoload/GameState.gd")
 const ME: String = "player_1"
+const Miner: GDScript = preload("res://tests/helpers/miner.gd")
 
 
 func test_unlocks_runs_and_surprises() -> String:
@@ -186,6 +187,51 @@ func _check_plant(farm: Farm, _seam: Dictionary) -> String:
 	return FarmCommands.execute(ME, &"walk_mine_node", [area.id, "lettuce"])
 
 
+func test_plain_harvest_cannot_take_a_deposit_with_a_game() -> String:
+	for special: bool in [false, true]:
+		for reserved: bool in [false, true]:
+			var problem: String = _host_case(_check_bypass.bind(special, reserved), special)
+			if problem != "":
+				return "Special %s, reserved %s: %s" % [special, reserved, problem]
+	return ""
+
+
+func _check_bypass(farm: Farm, seam: Dictionary, special: bool, reserved: bool) -> String:
+	var miner: String = "player_2" if reserved else ME
+	_place_miner(farm, miner, WalkArea.get_area(MineCrawl.ID), seam)
+	if reserved and not _start_seam(miner).ok:
+		return "Could not start."
+	if FarmCommands.execute(ME, &"walk_mine_node", [MineCrawl.ID, seam.id]) != "Start a swing to mine this deposit.":
+		return "Skipped the game."
+	if farm.stone != 0 or farm.skill_xp("hand_mining", ME) != 0 or farm.walk_area_state(MineCrawl.ID).node_taken_days.has(seam.id):
+		return "The refusal took the deposit."
+	if not reserved and not _start_seam(miner).ok:
+		return "The refusal blocked the game."
+	if not _finish_seam(farm, 700, miner).ok or farm.stone != seam.count + int(special):
+		return "The round lost its pay."
+	return "" if farm.fish_paid.get(miner, {}).has("mine_ore") == special else "Wrong notebook entry."
+
+
+func test_leaving_or_cancelling_frees_the_deposit() -> String:
+	var net: RefCounted = preload("res://tests/test_pucker_coop.gd").new()
+	return net._play(func(farm: Farm, guest: Node) -> String:
+		var who: String = guest.commands.state.local_player_id
+		var area: WalkArea = WalkArea.get_area(MineCrawl.ID)
+		var seam: Dictionary = area.node_in("stone_seam")
+		var args: Array = [area.id, seam.id, 0]
+		for leave: bool in [false, true]:
+			_place_miner(farm, who, area, seam)
+			if not net._send(guest, &"mine_start", args).ok or not farm._mining.has(who):
+				return "Could not start."
+			if leave:
+				farm._walkers().leave_area(who)
+			else:
+				net._send(guest, &"mine_cancel", [])
+			if farm._mining.has(who) or farm.walk_area_state(area.id).node_taken_days.has(seam.id):
+				return "The round stayed behind."
+		return "" if Miner.mine(farm, area.id, seam.id, ME) == "" and farm.stone == seam.count else "The deposit was not free.")
+
+
 func test_host_rewards_against_plain_seam() -> String:
 	for mode: String in ["ordinary", "special", "off", "mastered"]:
 		var scores: Array = {"ordinary": [0, 700, 850], "special": [699, 700], "off": [750], "mastered": [0]}[mode]
@@ -200,7 +246,7 @@ func _check_reward(farm: Farm, seam: Dictionary, mode: String, score: int) -> St
 	if mode == "mastered":
 		farm.add_skill_xp(ME, "hand_mining", farm.xp_for_level(30))
 	var before: int = farm.skill_xp("hand_mining", ME)
-	var reason: String = FarmCommands.execute(ME, &"walk_mine_node", [MineCrawl.ID, seam.id])
+	var reason: String = Miner.mine(farm, MineCrawl.ID, seam.id, ME)
 	var base: int = farm.skill_xp("hand_mining", ME) - before
 	if reason != "" or base != 25 or farm.stone != seam.count:
 		return "Plain mining failed %s" % reason

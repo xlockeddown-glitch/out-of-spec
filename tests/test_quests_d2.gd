@@ -982,7 +982,7 @@ func _do_later(gs: Node, ask: String, player: String = HOST) -> void:
 		MEND:
 			gs.mech_repair(MechRules.ROVER_TARGET, "", player)
 		SEAM:
-			gs.walk_mine_node("mine_crawl", "stone_seam", player)
+			preload("res://tests/helpers/miner.gd").mine(gs, "mine_crawl", "stone_seam", player)
 		HENS:
 			gs.feed_animals("dome_hen", player)
 		WHEELS:

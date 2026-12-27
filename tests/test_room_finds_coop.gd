@@ -2,6 +2,7 @@ extends "res://tests/coop_net.gd"
 
 const Cave: GDScript = preload("res://tests/test_echo_coop.gd")
 const HOST: String = GameState.HOST_PLAYER_ID
+const Miner: GDScript = preload("res://tests/helpers/miner.gd")
 var cave: Cave = Cave.new()
 
 
@@ -36,25 +37,28 @@ func _visit(farm: GameStateScript, guest: Node) -> String:
 	var row: Dictionary = area.nodes.front()
 	farm.add_skill_xp(who, "hand_mining", farm.xp_for_level(row.min_level))
 	cave._stand(guest, row.cell)
-	var args: Array = [area.id, row.id]
+	var args: Array = [area.id, row.id, 0]
 	var stone := farm.stone
 	var quest: Dictionary = farm.quest_state[EchoCase.QUEST_ID]
 	farm.quest_state.erase(EchoCase.QUEST_ID)
-	var shut: Variant = net._ask(guest, &"walk_mine_node", args)
+	var shut: Variant = net._ask(guest, &"mine_start", args)
 	farm.quest_state[EchoCase.QUEST_ID] = quest
-	if shut != "You are outside that area." or farm.stone != stone:
+	if shut.ok or shut.reason != "You are outside that area." or farm.stone != stone:
 		return "Mined through a shut door."
-	if net._ask(guest, &"walk_mine_node", [area.id, "fake"]) != "There is no such object here.":
+	if net._ask(guest, &"mine_start", [area.id, "fake", 0]).reason != "There is no deposit here.":
 		return "Accepted a forged seam."
 	cave._stand(guest, SingingCave.SPAWN)
-	if net._ask(guest, &"walk_mine_node", args) != "Too far.":
+	if net._ask(guest, &"mine_start", args).reason != "Too far.":
 		return "Mined from the landing."
 	cave._stand(guest, row.cell)
 	_refill()
-	if net._ask(guest, &"walk_mine_node", args) != "" or farm.stone != stone + row.count:
+	if not net._ask(guest, &"mine_start", args).ok:
+		return "Guest could not start."
+	Miner.wait(farm, who)
+	if not net._ask(guest, &"mine_finish", [0]).ok or farm.stone != stone + row.count:
 		return "Guest lost the stone."
 	cave._stand(net._host_end, row.cell)
-	if net._host_end.commands.execute(HOST, &"walk_mine_node", args) != "This deposit is depleted.":
+	if net._host_end.commands.execute(HOST, &"mine_start", args).reason != Miner.TAKEN:
 		return "Host could mine a friend's deposit."
 	for end: Node in [guest, net._host_end]:
 		cave._stand(end, rabbit.cell)

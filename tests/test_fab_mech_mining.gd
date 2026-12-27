@@ -2,6 +2,7 @@ extends RefCounted
 ## Slice 328A workshop commands, crawlspace deposits and save compatibility.
 
 const FarmScript: GDScript = preload("res://scripts/autoload/GameState.gd")
+const Miner: GDScript = preload("res://tests/helpers/miner.gd")
 const ME: String = "player_1"
 const WORKSHOP_FIELDS: Array[String] = ["parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "rover_grades", "upgrades_done"]
 ## Slice 380: ME's own rover, whose condition these tests read (each rover has its own).
@@ -81,24 +82,24 @@ func test_deposits_deplete_respawn_and_gate_higher_tiers() -> String:
 	farm.crystal_ore = 0
 	var area := WalkArea.get_area(MineCrawl.ID)
 	var seam := area.node_in("stone_seam")
-	if farm.walk_mine_node(area.id, seam.id, ME) != "" or farm.stone != int(seam.count):
+	if Miner.mine(farm, area.id, seam.id, ME) != "" or farm.stone != int(seam.count):
 		problems.append("The starting seam should yield stone.")
 	GameClock.elapsed_days += float(seam.respawn_days) - 0.1
-	if farm.walk_mine_node(area.id, seam.id, ME) == "" or farm.skill_xp("hand_mining", ME) != _xp(seam.source):
+	if Miner.mine(farm, area.id, seam.id, ME) == "" or farm.skill_xp("hand_mining", ME) != _xp(seam.source):
 		problems.append("The seam should remain depleted until its respawn day.")
 	GameClock.elapsed_days = 12.0 + float(seam.respawn_days)
-	if farm.walk_mine_node(area.id, seam.id, ME) != "" or farm.stone != 2 * int(seam.count):
+	if Miner.mine(farm, area.id, seam.id, ME) != "" or farm.stone != 2 * int(seam.count):
 		problems.append("The seam should yield again on its respawn day.")
 	var quartz := area.node_in("quartz_seam")
 	farm.tools["stone_pickaxe"] = 1
-	if farm.walk_mine_node(area.id, quartz.id, ME) == "" or farm.crystal_ore != 0:
+	if Miner.mine(farm, area.id, quartz.id, ME) == "" or farm.crystal_ore != 0:
 		problems.append("A pickaxe alone should not bypass the mining level gate.")
 	farm.tools.clear()
 	_level(farm, "hand_mining", int(quartz.min_level))
-	if farm.walk_mine_node(area.id, quartz.id, ME) == "" or farm.crystal_ore != 0:
+	if Miner.mine(farm, area.id, quartz.id, ME) == "" or farm.crystal_ore != 0:
 		problems.append("Meeting the mining level should not bypass the pickaxe requirement.")
 	farm.tools["stone_pickaxe"] = 1
-	if farm.walk_mine_node(area.id, quartz.id, ME) != "" or farm.crystal_ore != int(quartz.count):
+	if Miner.mine(farm, area.id, quartz.id, ME) != "" or farm.crystal_ore != int(quartz.count):
 		problems.append("The quartz seam should yield ore with the required level and pickaxe.")
 	GameClock.elapsed_days = previous_day
 	farm.free()
@@ -172,7 +173,7 @@ func test_workshop_state_round_trips_and_old_saves_take_defaults() -> String:
 		var refusal := farm.fab_craft(recipe, ME)
 		if refusal != "":
 			problems.append("Round trip setup could not craft %s. %s" % [recipe, refusal])
-	if farm.mech_upgrade("rover", "rover_tires", ME) != "" or farm.walk_mine_node(MineCrawl.ID, "stone_seam", ME) != "":
+	if farm.mech_upgrade("rover", "rover_tires", ME) != "" or Miner.mine(farm, MineCrawl.ID, "stone_seam", ME) != "":
 		problems.append("Round trip setup could not install the upgrade or mine the seam.")
 	farm.rover_condition[HOST_ROVER] = 64.5
 	var old: Dictionary = farm.farm_to_dict()
@@ -273,7 +274,7 @@ func test_wear_lowers_condition_until_zero_and_a_guest_is_spared() -> String:
 	GameClock.elapsed_days = 4.0
 	farm.gear_condition["suit"] = MechRules.FULL
 	before_signal = signals[0]
-	if farm.walk_mine_node(MineCrawl.ID, "stone_seam", ME) != "" or not is_equal_approx(float(farm.gear_condition["suit"]), MechRules.FULL - MechRules.SUIT_WEAR_PER_NODE):
+	if Miner.mine(farm, MineCrawl.ID, "stone_seam", ME) != "" or not is_equal_approx(float(farm.gear_condition["suit"]), MechRules.FULL - MechRules.SUIT_WEAR_PER_NODE):
 		problems.append("Mining should wear the suit: %s." % farm.gear_condition["suit"])
 	elif signals[0] < before_signal + 1:
 		problems.append("Mining wear should emit workshop_changed.")
@@ -299,7 +300,7 @@ func test_wear_lowers_condition_until_zero_and_a_guest_is_spared() -> String:
 	farm.dig(Vector3i(24, 0, 20))
 	farm.add_rover_usage(5000.0)
 	farm._wear_robot("no-robot", "calibrate")
-	farm.walk_mine_node(MineCrawl.ID, "ironstone_vein", ME)
+	Miner.mine(farm, MineCrawl.ID, "ironstone_vein", ME)
 	MechRules.wear(farm, "rover", 10.0, HOST_ROVER)
 	FarmCommands.guest = was_guest
 	GameClock.elapsed_days = previous_day
@@ -392,7 +393,8 @@ func test_mining_command_checks_area_and_reach() -> String:
 	var far: Variant = FarmCommands.execute(ME, &"walk_mine_node", [area.id, seam.id])
 	var at := area.cell_to_world(seam.cell)
 	CoopWalkers.in_area[ME] = {"area": area.id, "pose": [at.x, at.y, at.z, 0.0, 0.0]}
-	var mined: Variant = FarmCommands.execute(ME, &"walk_mine_node", [area.id, seam.id])
+	var plain: Variant = FarmCommands.execute(ME, &"walk_mine_node", [area.id, seam.id])
+	var mined: String = Miner.mine(farm, area.id, seam.id, ME)
 	if had:
 		CoopWalkers.in_area[ME] = old_pose
 	else:
@@ -405,7 +407,7 @@ func test_mining_command_checks_area_and_reach() -> String:
 		problem = "Absent mining returned '%s'." % str(absent)
 	elif far != "Too far.":
 		problem = "Far mining returned '%s'." % str(far)
-	elif mined != "" or farm.stone != int(seam.count):
+	elif plain != "Start a swing to mine this deposit." or mined != "" or farm.stone != int(seam.count):
 		problem = "Mining in reach returned '%s' with stone %s." % [str(mined), farm.stone]
 	farm.free()
 	return problem
@@ -455,7 +457,7 @@ func test_mined_ice_round_trips_through_both_collectible_checks() -> String:
 	_level(farm, "hand_mining", 26)
 	farm.tools["stone_pickaxe"] = 1
 	var node := WalkArea.get_area(IceCrawl.ID).node_in("frost_crust")
-	if farm.walk_mine_node(IceCrawl.ID, "frost_crust", ME) != "" or int(farm.walk_collectibles.get("ice_shard", 0)) != int(node.count):
+	if Miner.mine(farm, IceCrawl.ID, "frost_crust", ME) != "" or int(farm.walk_collectibles.get("ice_shard", 0)) != int(node.count):
 		problems.append("Frost crust should add ice shards to walk_collectibles.")
 	var saved := farm.farm_to_dict()
 	if WalkAreaState.items_problem(saved["walk_collectibles"]) != "":
@@ -586,7 +588,7 @@ func test_a_host_craft_or_mine_emits_workshop_changed() -> String:
 	var previous_day: float = GameClock.elapsed_days
 	GameClock.elapsed_days = 3.0
 	before = signals[0]
-	if farm.walk_mine_node(MineCrawl.ID, "stone_seam", ME) != "" or signals[0] <= before:
+	if Miner.mine(farm, MineCrawl.ID, "stone_seam", ME) != "" or signals[0] <= before:
 		problems.append("A host mining action should emit workshop_changed, got %d." % (signals[0] - before))
 	GameClock.elapsed_days = previous_day
 	farm.free()
