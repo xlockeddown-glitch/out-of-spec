@@ -83,8 +83,7 @@ func _lay(id: String, spot: Array) -> void:
 		pet.head.rotation.x = -0.25
 		for eye: MeshInstance3D in pet.eyes:
 			eye.scale.y = 0.09
-	if pet is TarantulaRig:
-		(pet as TarantulaRig).idles = false
+	PlushSpider.walk(pet, 0.0, false)
 	lying.add_child(pet)
 	var box: AABB = _box_of(lying, pet)
 	var room: Vector3 = spot[2]

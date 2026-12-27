@@ -46,8 +46,8 @@ const GONE: Array[String] = [
 	"terrace_switchback_block", "terrace_upper_bluff", "terrarium", "twin_column_air_dryer", "water_cistern",
 	"woodlands_generator",
 ]
-## These have a drawn file too, and the old one stays for now: a pet loads it, the mural painter
-## falls back to it, and the model gallery shows the spider. The newer drawings keep their sources for comparison.
+## These have a drawn file too, and the old one stays for now: the mural painter falls
+## back to it, and the model gallery shows the spider. The newer drawings keep their sources for comparison.
 const HELD_BESIDE: Array[String] = [
 	"barrel_beam", "barrel_pump", "barrel_tank", "barrel_weight", "bram_bench", "bram_fuel_stand",
 	"buying_meter", "check_post", "claim_board", "claim_stake", "curlyhair", "farm_fuel_pump",
