@@ -85,6 +85,7 @@ var _coat_root: Node3D = null
 var _coat_sleeves: Array[MeshInstance3D] = []
 var _name_tag: NameTag = null
 var _seen_close: bool = false
+var _petting: bool
 var _carrier: String
 var _fuel_can: Node3D
 var _pick: MeshInstance3D
@@ -267,6 +268,18 @@ func _process(delta: float) -> void:
 		return
 	if not _gather.is_empty():
 		_drop_find()
+	if CoopWalkers.pet_poses.has(_carrier) and is_inside_tree():
+		if not _petting:
+			_put_away_pole()
+			_put_away_cup()
+			_rest()
+			_petting = true
+		CoopWalkers.pet_poses[_carrier].pose(self)
+		return
+	if _petting:
+		_petting = false
+		_figure.rotation.y = 0
+		_rest()
 	if CoopWalkers.lines.has(_carrier) and is_inside_tree():
 		var line: Dictionary = CoopWalkers.lines[_carrier]
 		if _pole == null or not _pole.visible:

@@ -1500,6 +1500,8 @@ var fish_market: Dictionary = {}
 ## Host only, not saved: the bite each player is playing now { player: { spot, species, level, t } }
 ## (t = when, in msec), and when each player last had one.
 var _foraging: Dictionary[String, Dictionary] = {}
+var _taming: Dictionary = {}
+var _pet_bag: Dictionary = {}
 var _mining: Dictionary = {}
 var _miners: Dictionary = {}
 var _pole_steps: Dictionary = {}
@@ -2224,7 +2226,7 @@ const NOT_SAVED: Array[String] = [
 	"certainty_stage", "certainty_log",
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
 	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "pucker_refuge", "elevator_stage", "elevator_ride", "elevator_book", "elevator_second", "elevator_five", "elevator_told", "elevator_swap", "elevator_vigil", "elevator_left", "elevator_why", "elevator_plate_top", "elevator_tea", "umbra_stage", "burrow_end_stage", "maybe_yard_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
-	"walk_heaters", "_foraging", "_mining", "_miners", "_pole_steps", "_cooking", "_chefs", "_fish_bites", "_fish_last_bite", "_angling", "_coffee_tickets", "_coffee_shifts", "_last_shift", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
+	"walk_heaters", "_foraging", "_taming", "_pet_bag", "_mining", "_miners", "_pole_steps", "_cooking", "_chefs", "_fish_bites", "_fish_last_bite", "_angling", "_coffee_tickets", "_coffee_shifts", "_last_shift", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"tray_site", "_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage", "line_stage", "somewhere_stage",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
@@ -2241,6 +2243,12 @@ const NOT_SAVED: Array[String] = [
 ## Vector3i, Transform3D). It is a copy: later play doesn't change it.
 func farm_to_dict() -> Dictionary:
 	var out: Dictionary = saved_to_dict(SAVED_FIELDS + SAVED_LATER)
+	# A save cannot resume the warning. Loading it should be like leaving before the cue.
+	for who: String in _taming:
+		var play: Dictionary = _taming[who]
+		if not play.begun:
+			out.credits += play.cost
+			out.player_pets[who].days.erase(Pets.daily_key("tame", play.species))
 	_save_elevator_air(out["cold_since"])
 	# FarmSync reads saved_to_dict directly and still sees the actual truck.
 	if not _coffee_shifts.is_empty():
@@ -3172,6 +3180,8 @@ func farm_from_dict(data: Dictionary) -> String:
 		for who: String in CoopWalkers.lines.keys():
 			CoopWalkers.fishing_pose(who, "")  # a loaded farm has no line out, here or on a guest
 	_foraging.clear()
+	_taming.clear()
+	_pet_bag.clear()
 	_mining.clear()
 	_miners.clear()
 	_pole_steps.clear()
@@ -5751,6 +5761,7 @@ func _forget_a_guest(players: Array[String]) -> void:
 			if fish_paid.erase(player_id):
 				fish_paid_changed.emit()
 			_foraging.erase(player_id)
+			tame_cancel(player_id)
 			_mining.erase(player_id)
 			_miners.erase(player_id)
 			_pole_steps.erase(player_id)
@@ -13565,6 +13576,11 @@ func _npc_farm_places() -> Array[Vector2]:
 
 # `keep` is a player whose screen stays open: a host opening or ending a session.
 func _clear_visits(keep: String = "") -> void:
+	for who: String in _taming.keys():
+		if who != keep:
+			_drop_taming(who)
+	if keep == "":
+		_pet_bag.clear()
 	for who: String in _coffee_shifts.keys():
 		if who != keep:
 			_coffee_forget(who)
@@ -13578,6 +13594,8 @@ func _clear_visits(keep: String = "") -> void:
 
 
 func _end_visit(who: String) -> void:
+	if _taming.has(who):
+		tame_cancel(who)
 	_cooking.erase(who)
 	if _coffee_shifts.has(who):
 		_coffee_forget(who)
@@ -21941,33 +21959,168 @@ func set_active_pet(id: String, player_id: String = "") -> String:
 	return ""
 
 
+## Kept for local price and eligibility queries only.
 func tame(species: String, player_id: String = "") -> String:
-	var id := _player(player_id)
-	var problem := Pets.level_problem(species, skill_level("taming", id))
+	var why: String = tame_problem(species, _player(player_id))
+	return why if why != "" else "Start a taming round first."
+
+
+func tame_problem(species: String, id: String, paid: bool = false) -> String:
+	var problem: String = Pets.level_problem(species, skill_level("taming", id))
 	if problem != "":
 		return problem
 	if owned_pets(id).has(species):
 		return "You already have this pet."
-	if not pet_home_allowed(id):
+	if not pet_home_allowed(id) or _walkers().is_riding(id):
 		return "Tame animals at home."
-	var row := Pets.species(species)
-	var animal: String = row["source_animals"][0]
-	var wild := animal_group_exists(animal)
-	if wild:
+	var row: Dictionary = Pets.species(species)
+	var animal: String = row.source_animals[0]
+	if animal_group_exists(animal):
 		if place_of(id) != ZonePresence.FARM or not Pets.near_wild_group(animal, standing_at(id), self):
 			return "Approach this animal's feeding spot."
 	elif place_of(id) != ZonePresence.DOME or not enclosures.has(animal):
 		return "Visit the animal's enclosure in the lab."
-	var cost := int(row["cost"])
-	if credits < cost:
-		return "This attempt needs %s CR." % SP811.integer(cost)
-	if not _award_pet_daily("tame", species, id):
-		return "Try again tomorrow."
-	add_credits(-cost)
-	if wild and animal_trust(animal) < int(row["trust"]):
-		return "The animal is still shy. Keep leaving feed."
-	grant_pet(species, "taming", id)
+	if not paid:
+		if credits < row.cost:
+			return "This attempt needs %s CR." % SP811.integer(int(row.cost))
+		if _pet_day(id, "tame", species) == GameClock.get_day_index():
+			return "Try again tomorrow."
+	return Pets.shy(self, species)
+
+
+func _pet_day(who: String, activity: String, species: String) -> int:
+	return int(player_pets.get(who, {}).get("days", {}).get(Pets.daily_key(activity, species), -1))
+
+
+func tame_start(species: String, activity: String, mode: int, player_id: String = "") -> Dictionary:
+	var who: String = _player(player_id)
+	if FarmCommands.guest or mode not in MinigameSettings.Mode.values() or activity not in ["tame", "pat", "play"] or Pets.species(species).is_empty():
+		return {"ok": false, "reason": "Unknown pet game."}
+	for other: String in _taming.keys():
+		var current: Dictionary = _taming[other]
+		if TamingBar.expired(current) or not TamingBar.here(self, other, current):
+			tame_cancel(other)
+		elif other == who:
+			if current.species == species and current.activity == activity and current.mode == mode:
+				return current.answer.duplicate()
+			return {"ok": false, "reason": "Finish your turn first."}
+		elif activity == "tame" and current.activity == "tame" and current.species == species:
+			return {"ok": false, "reason": "Your friend is with it."}
+	var day: int = GameClock.get_day_index()
+	var level: int = skill_level("taming", who)
+	var row: Dictionary = Pets.species(species)
+	var style: String = species
+	var cost: int = 0
+	if activity == "tame":
+		var why: String = tame_problem(species, who)
+		if why != "":
+			return {"ok": false, "reason": why}
+		cost = int(row.cost)
+	else:
+		if active_pet(who) != species or not pet_home_allowed(who) or _walkers().is_riding(who):
+			return {"ok": false, "reason": "Bring out a pet at home first."}
+		if activity == "play" and level < 15:
+			return {"ok": false, "reason": "Play needs Taming level 15."}
+		if _pet_day(who, "pet", species) == day:
+			return {"ok": false, "reason": "You already petted this companion today."}
+		style = "rare" if TamingBar.rare(world_seed, day, who, species) else activity
+	var at: Variant = standing_at(who)
+	var answer: Dictionary = {"ok": true, "style": style, "rich": level >= int(row.get("min_level", 1)) + 10}
+	_taming[who] = {"species": species, "activity": activity, "day": day, "style": style, "mode": mode,
+		"place": place_of(who), "at": Vector2(at.x, at.z) if at is Vector3 else Vector2.ZERO,
+		"started": Time.get_ticks_msec(), "begun": activity != "tame", "cost": cost, "answer": answer}
+	if activity == "tame":
+		_pet_record(who).days[Pets.daily_key("tame", species)] = day
+		add_credits(-cost)
+		pets_changed.emit()
+	_walkers().pet_pose(who, species, "wait" if activity == "tame" else style, mode, answer.rich)
+	return answer.duplicate()
+
+
+## The warning is still refundable until the first cue starts.
+func tame_step(player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	var play: Dictionary = _taming.get(who, {})
+	if FarmCommands.guest or play.is_empty() or TamingBar.expired(play) or not TamingBar.here(self, who, play):
+		return "That turn is over."
+	if not play.begun:
+		play.begun = true
+		_walkers().pet_pose(who, play.species, "meet", play.mode, play.answer.rich)
+		play.started = Time.get_ticks_msec()
+		_award_pet_training_xp("tame", play.species, who)
 	return ""
+
+
+func tame_cancel(player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	var play: Dictionary = _taming.get(who, {})
+	if FarmCommands.guest:
+		return ""
+	if not play.is_empty():
+		_drop_taming(who)
+	elif _walkers().pet_poses.has(who):
+		var moment: PetMoment = _walkers().pet_poses[who]
+		if moment.phase != "dance" or moment.age() >= 1:
+			_walkers().pet_pose(who, moment.species, "")
+	return ""
+
+
+## Ends a turn with no result. One that never began gives back its fee and its day.
+func _drop_taming(who: String) -> void:
+	var play: Dictionary = _taming[who]
+	_taming.erase(who)
+	_walkers().pet_pose(who, play.species, "")
+	if not play.begun:
+		_pet_record(who).days.erase(Pets.daily_key("tame", play.species))
+		add_credits(play.cost)
+		pets_changed.emit()
+
+
+func tame_finish(quality: int, player_id: String = "") -> Dictionary:
+	var who: String = _player(player_id)
+	var play: Dictionary = _taming.get(who, {})
+	if FarmCommands.guest or play.is_empty() or not play.begun or TamingBar.expired(play) or not TamingBar.here(self, who, play):
+		return {"ok": false, "reason": "That turn is over."}
+	var age: int = Time.get_ticks_msec() - play.started
+	var quick: bool = play.mode == MinigameSettings.Mode.OFF or play.style == "pat"
+	if quality < 0 or quality > 1000 or (quick and quality != MiningBar.OFF_SCORE) or age < TamingBar.duration_ms(play.style, play.mode) - 100:
+		return {"ok": false, "reason": "That score or time doesn't fit."}
+	_taming.erase(who)
+	var species: String = play.species
+	var great: bool = quality >= 850
+	var words: String = ""
+	var source: String = Pets.source("tame", species)
+	if play.activity == "tame":
+		grant_pet(species, "taming", who)
+		words = "Coming home! Right after one last snack." if quality < 500 else "You have a new friend!"
+		if great:
+			words = "Right at your heels already!"
+		if owned_pets(who).values().count("taming") == 3:
+			words += " Three friends! That's a parade."
+	else:
+		source = Pets.source("pet", species)
+		if not _award_pet_daily("pet", species, who, play.day):
+			_walkers().pet_pose(who, species, "")
+			return {"ok": false, "reason": "You already petted this companion today."}
+		great = great and play.style == "rare"
+		if play.style != "rare":
+			words = MiningBar.surprise(_pet_bag, TamingBar.SURPRISES)
+		else:
+			words = "You caught it together!" if great else "It got away. You still get a nuzzle."
+			if great:
+				_pet_record(who).days[Pets.daily_key("best", species)] = play.day
+				pets_changed.emit()
+	if great and _pet_day(who, "tame" if play.activity == "tame" else "pet", species) == play.day:
+		var reward: Dictionary = DataManager.get_record(SKILLS_TABLE, source, "xp_sources")
+		var base: int = roundi(float(reward.xp) * SkillPaths.xp(self, reward, who))
+		give_skill_xp("taming", maxi(1, ceili(base / 10.0)), who)
+	var phase: String = PetMoment.reaction(species, play.day)
+	if play.activity == "tame":
+		phase = "happy" if great else ("late" if quality < 500 else "home")
+	elif great:
+		phase = "dance"
+	_walkers().pet_pose(who, species, phase)
+	return {"ok": true, "words": words}
 
 
 ## Kestrel's Long List, the page PETS (SpecialPets): a companion for whoever asks, or a show tarantula
@@ -21994,11 +22147,14 @@ func set_pet_help(enabled: bool, player_id: String = "") -> String:
 	return ""
 
 
+## The old one-press pat. No screen asks for it now; the tests still use it.
 func pet_companion(player_id: String = "") -> String:
 	var id := _player(player_id)
 	var companion := active_pet(id)
 	if companion.is_empty() or not pet_home_allowed(id):
 		return "Bring out a pet at home first."
+	if _taming.has(id):
+		return "Finish your turn first."
 	if not _award_pet_daily("pet", companion, id):
 		return "You already petted this companion today."
 	return ""
@@ -22027,10 +22183,9 @@ func ask_pet_help(player_id: String = "") -> String:
 	return ""
 
 
-func _award_pet_daily(activity: String, species: String, player_id: String) -> bool:
+func _award_pet_daily(activity: String, species: String, player_id: String, day: int = GameClock.get_day_index()) -> bool:
 	var key := Pets.daily_key(activity, species)
 	var days: Dictionary = _pet_record(player_id)["days"]
-	var day := GameClock.get_day_index()
 	if int(days.get(key, -1)) == day:
 		return false
 	# Below the training tier the activity is cosmetic and leaves the day open.

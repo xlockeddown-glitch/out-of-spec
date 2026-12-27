@@ -282,16 +282,25 @@ static func pets(farmer: RefCounted) -> void:
 		if GameState.animal_group_exists(animal):
 			var home: Vector3 = WildAnimals.HOME_SPOTS[GameState.animal_group(animal)["home_kind"]]
 			await farmer.on_foot(Vector2(home.x + 1.0, home.z))
-			await farmer.act(&"tame", [str(row["id"])])
+			await _tame(farmer, str(row["id"]), "tame")
 		elif GameState.enclosures.has(animal) and await farmer.to_dome():
-			await farmer.act(&"tame", [str(row["id"])])
+			await _tame(farmer, str(row["id"]), "tame")
 	owned = GameState.owned_pets(farmer.who)
 	if owned.is_empty() or not await farmer.to_dome():
 		return
-	await farmer.act(&"set_active_pet", [str(owned.keys()[GameClock.get_day_index() % owned.size()])])
+	var companion: String = owned.keys()[GameClock.get_day_index() % owned.size()]
+	await farmer.act(&"set_active_pet", [companion])
 	await farmer.act(&"set_pet_help", [true])
-	await farmer.act(&"pet_companion")
+	await _tame(farmer, companion, "pat")
 	await farmer.act(&"ask_pet_help")
+
+
+## A turn with the mini games off.
+static func _tame(farmer: RefCounted, species: String, activity: String) -> void:
+	var start: Variant = await farmer.ask(&"tame_start", [species, activity, MinigameSettings.Mode.OFF])
+	if start is Dictionary and start.get("ok", false):
+		await farmer.act(&"tame_step")
+		await farmer.act(&"tame_finish", [MiningBar.OFF_SCORE])
 
 
 ## Moves, enlarges and takes down what was built, lays a stone, fills a hole, turns a bed's water.

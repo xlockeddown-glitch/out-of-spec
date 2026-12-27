@@ -67,6 +67,11 @@ func test_taming_a_pet() -> String:
 		var panel := PetsUI.new()
 		holder.add_child(panel)
 		panel._nearby_species = func() -> String: return "goat"
+		GameState.credits = RICH
+		GameState.give_skill_xp("taming", GameState.xp_for_level(21), GameState.local_player_id)
+		GameState._ensure_animal_state("dome_goat").trust = 3
+		GameState.player_places[GameState.local_player_id] = [ZonePresence.FARM, 0]
+		GameState.rover_transforms[GameState.ROVER] = Transform3D(Basis.IDENTITY, WildAnimals.HOME_SPOTS.plateau_rim)
 		return await _at_price(Pets.TABLE, "species", "goat", "cost", func() -> String:
 			panel._refresh()
 			for button: Node in panel._rows.get_children():

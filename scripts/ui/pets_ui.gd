@@ -13,6 +13,9 @@ var _status: Label
 var _close_button: Button
 var _blocked_before: bool
 var _busy: bool
+var _serial: int
+var _day: int
+var _before: Control
 
 
 func _init(nearby_species: Callable = Callable()) -> void:
@@ -27,6 +30,7 @@ func _ready() -> void:
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.follow_focus = true
+	_scroll.mouse_force_pass_scroll_events = false
 	shell.body.add_child(_scroll)
 	_rows = FieldPanel.stack(FieldPanel.ring_room(_scroll), 8)
 	_rows.minimum_size_changed.connect(_fit)
@@ -35,6 +39,8 @@ func _ready() -> void:
 	shell.body.add_child(_status)
 	_close_button = shell.close_key("CLOSE  (%s or %s)" % [Controls.key_label(&"open_pets"), Controls.key_label(&"ui_cancel")], _close)
 	GameState.pets_changed.connect(_on_pets_changed)
+	GameState.animals_changed.connect(_on_pets_changed)
+	GameState.farm_loaded.connect(_reset)
 	hide()
 
 
@@ -52,6 +58,7 @@ func _input(event: InputEvent) -> void:
 			_close()
 			get_viewport().set_input_as_handled()
 		elif GameState.pet_home_allowed(GameState.local_player_id) and not QuestsUI.other_panel_open(get_tree(), self):
+			_before = get_viewport().gui_get_focus_owner()
 			_blocked_before = RoverController.input_blocked
 			RoverController.input_blocked = true
 			_status.text = ""
@@ -69,9 +76,24 @@ func _exit_tree() -> void:
 		RoverController.input_blocked = _blocked_before
 
 
+func _reset() -> void:
+	_serial += 1
+	_busy = false
+	_status.text = ""
+	if visible:
+		_close()
+
+
 func _close() -> void:
 	hide()
 	RoverController.input_blocked = _blocked_before
+	if is_instance_valid(_before) and _before.is_visible_in_tree():
+		_before.grab_focus()
+
+
+func _process(_delta: float) -> void:
+	if visible and _day != GameClock.get_day_index():
+		_refresh()
 
 
 func _on_pets_changed() -> void:
@@ -80,6 +102,7 @@ func _on_pets_changed() -> void:
 
 
 func _refresh() -> void:
+	_day = GameClock.get_day_index()
 	var place: Dictionary = PadPlace.note(_rows)
 	for child: Node in _rows.get_children():
 		_rows.remove_child(child)
@@ -92,13 +115,18 @@ func _refresh() -> void:
 		var label: String = Pets.species(id)["name"]
 		if id == active:
 			label += " (out)"
+		var best: int = GameState._pet_day(GameState.local_player_id, "best", id)
+		if best >= 0:
+			label += "   Best moment: Day %d" % best
 		_add_action("pet " + id, label, FarmCommands.request.bind(&"set_active_pet", [id]),
 			"Companion selected.", id == active)
 	if active != "":
 		_add_action("away", "Put pet away", FarmCommands.request.bind(&"set_active_pet", [""]),
 			"Companion put away.")
-		_add_action("stroke", "Pet companion", FarmCommands.request.bind(&"pet_companion"),
-			str(Pets.species(active)["speech"][0]))
+		var used: bool = GameState._pet_day(GameState.local_player_id, "pet", active) == _day
+		_game_key("stroke", "Pet companion", active, "pat", "Already petted today" if used else "")
+		if GameState.skill_level("taming", GameState.local_player_id) >= 15:
+			_game_key("play", "Play", active, "play", "Play again tomorrow" if used else "")
 	var enabled := GameState.pet_help_enabled(GameState.local_player_id)
 	_add_action("help", "Disable pet help" if enabled else "Enable pet help",
 		FarmCommands.request.bind(&"set_pet_help", [not enabled]), "Pet help updated.")
@@ -108,18 +136,31 @@ func _refresh() -> void:
 	var nearby: String = _nearby_species.call() if _nearby_species.is_valid() else ""
 	if nearby != "" and not owned.has(nearby):
 		var species := Pets.species(nearby)
-		_add_action("tame", "Tame %s (%s CR)" % [species["name"], SP811.integer(int(species["cost"]))],
-			FarmCommands.request.bind(&"tame", [nearby]), "Companion added.", false, true)
+		var why: String = Pets.shy(GameState, nearby)
+		if why == "":
+			why = GameState.tame_problem(nearby, GameState.local_player_id)
+		_game_key("tame", "Tame %s (%s CR)" % [species.name, SP811.integer(int(species.cost))], nearby, "tame", why)
 	PadPlace.put_back(_rows, place, _close_button)
 
 
-func _add_action(key: String, label: String, command: Callable, done: String, disabled: bool = false, careful: bool = false) -> void:
-	# What costs credits is the main key, and stands out from the rest.
-	var button: Button = ScopeTheme.button(label) if careful else FieldPanel.row_key(label, 44.0)
-	if careful:
+func _game_key(key: String, label: String, species: String, activity: String, why: String) -> void:
+	var button: Button = ScopeTheme.button(label if why == "" else why)
+	if activity == "tame" and why == "":
 		FieldPanel.set_primary(button)
+	button.disabled = why != ""
+	FieldPanel.says_why(button)
+	PadPlace.tag(button, key, true)
+	button.pressed.connect(func() -> void:
+		if not _busy:
+			_close()
+			TamingUI.open(get_parent(), species, activity))
+	_rows.add_child(button)
+
+
+func _add_action(key: String, label: String, command: Callable, done: String, disabled: bool = false) -> void:
+	var button: Button = FieldPanel.row_key(label, 44.0)
 	button.disabled = disabled
-	PadPlace.tag(button, key, careful)
+	PadPlace.tag(button, key)
 	button.pressed.connect(_ask.bind(command, done))
 	_rows.add_child(button)
 
@@ -128,8 +169,9 @@ func _ask(command: Callable, done: String) -> void:
 	if _busy:
 		return
 	_busy = true
+	var visit: int = _serial
 	var problem := str(await command.call())
-	if not is_inside_tree():
+	if not is_inside_tree() or visit != _serial:
 		return
 	_busy = false
 	_status.text = done if problem == "" else problem
