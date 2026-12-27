@@ -5198,6 +5198,7 @@ const PERK_BASES: Dictionary[String, Array] = {
 	"run_drain": ["stamina", 1.0], "stamina_refill": ["stamina", 1.0], "climb_drain": ["climbing", 1.0],
 	"lamp_reach": ["spelunking", 1.0], "air_use": ["suit_ops", 1.0], "extra_refills": ["suit_ops", 0.0],
 	"extra_find": ["scavenging", 0.0],
+	"vent_trail": ["navigation", 1.0],
 }
 
 
@@ -5426,6 +5427,9 @@ func skill_up_text(skill_id: String, level: int) -> String:
 ## The levels that gave the skill's perks in use at `level`, leaving older rates behind.
 func _perk_levels(skill_id: String, level: int) -> Array[int]:
 	var levels: Array[int] = []
+	# The maze map and brush shortcuts predate the perk table.
+	if skill_id == "navigation" and level >= 10:
+		levels.append(10)
 	for row: Dictionary in DataManager.get_records(SKILLS_TABLE, "perks"):
 		var perk: Dictionary = _perk_row(str(row.get("id", "")))
 		if perk.get("skill") == skill_id:

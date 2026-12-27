@@ -1043,6 +1043,8 @@
     { "id": "lab_grown", "xp": 500 }
   ],
   "perks": [
+    { "id": "vent_trail", "skill": "navigation", "base": 1.0, "steps": [
+      { "level": 30, "value": 1.5 }, { "level": 60, "value": 2.0 } ] },
     { "id": "run_drain", "skill": "stamina", "base": 1.0, "steps": [
       { "level": 10, "value": 0.9 }, { "level": 60, "value": 0.75 } ] },
     { "id": "stamina_refill", "skill": "stamina", "base": 1.0, "steps": [
