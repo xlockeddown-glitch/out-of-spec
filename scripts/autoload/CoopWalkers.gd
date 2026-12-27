@@ -130,6 +130,7 @@ var out: Dictionary = {}
 const FINDER: String = "@finder"
 var finders: Dictionary[String, bool] = {}
 signal pick_shown(who: String, room: String, deposit: String, phase: String, mode: int)
+var pet_poses: Dictionary[String, PetMoment] = {}
 var lines: Dictionary[String, Dictionary] = {}  # pose, water point and local start time
 ## Passenger player id -> farm rover id. Session-only: never saved.
 var riding: Dictionary = {}
@@ -217,6 +218,8 @@ func start(with_session: Node, with_farm: Node, with_rovers: Node) -> void:
 	rovers = with_rovers
 	session.walked.connect(_on_walked)
 	session.walkers_told.connect(_on_told)
+	if session.has_signal(&"pet_told"):
+		session.pet_told.connect(_show_pet)
 	if session.has_signal(&"pick_told"):
 		session.pick_told.connect(pick_shown.emit)
 	if session.has_signal(&"line_told"):
@@ -246,7 +249,21 @@ func start(with_session: Node, with_farm: Node, with_rovers: Node) -> void:
 
 
 func _clear_lines() -> void:
+	pet_poses.clear()
 	lines.clear()
+
+
+func _show_pet(who: String, species: String, phase: String, mode: int, rich: bool) -> void:
+	if phase == "":
+		pet_poses.erase(who)
+	else:
+		pet_poses[who] = PetMoment.new(who, species, phase, mode, rich)
+
+
+func pet_pose(who: String, species: String, phase: String, mode: int = 0, rich: bool = false) -> void:
+	_show_pet(who, species, phase, mode, rich)
+	if session != null and session.has_method(&"tell_pet"):
+		session.tell_pet(who, species, phase, mode, rich)
 
 
 func _show_line(who: String, phase: String, water: Vector3) -> void:
@@ -913,6 +930,10 @@ func moved(at: Vector3, yaw: float, speed_mps: float, now: int = Time.get_ticks_
 
 ## Host: says who is out and where.
 func tick(now: int) -> void:
+	if not pet_poses.is_empty():
+		for who: String in pet_poses.keys():
+			if is_riding(who) or pet_poses[who].over() or farm.place_of(who) not in [ZonePresence.FARM, ZonePresence.DOME]:
+				pet_poses.erase(who)
 	for who: String in _cups.keys():
 		cup_age(who, now)
 	var guest: bool = _is_guest()
@@ -1085,7 +1106,7 @@ func _tractor_job_open() -> bool:
 
 
 func forget() -> void:
-	lines.clear()
+	_clear_lines()
 	finders.clear()
 	_clear_cups()
 	borrowed.clear()
@@ -1741,6 +1762,9 @@ func _on_player_left(player_id: String) -> void:
 
 func _on_player_joined(player_id: String) -> void:
 	if session != null and session.is_hosting():
+		for who: String in pet_poses:
+			var pet: PetMoment = pet_poses[who]
+			session.tell_pet(who, pet.species, pet.phase, pet.mode, pet.rich, player_id)
 		for who: String in farm._mining:
 			var play: Dictionary = farm._mining[who]
 			if play.style in MiningBar.STYLES and play.mode != MinigameSettings.Mode.OFF:
@@ -1752,8 +1776,10 @@ func _on_player_joined(player_id: String) -> void:
 
 
 func _go_in(player_id: String) -> void:
+	pet_poses.erase(player_id)
 	if farm != null:
-		farm.tame_cancel(player_id)
+		if farm._taming.has(player_id):
+			farm.tame_cancel(player_id)
 		farm.pole_cancel(player_id)
 	if farm != null and (farm._fish_bites.has(player_id) or farm._angling.has(player_id)):
 		farm.fish_cancel(player_id)

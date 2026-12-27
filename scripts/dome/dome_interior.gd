@@ -532,7 +532,59 @@ func _show_mug_ring() -> void:
 				Clickable.hovered = null
 
 
+var _pet_visitors: Dictionary[String, WalkerModel] = {}
+var _pat_visits: Dictionary = {}
+var _tank_heart: Node3D
+var _showing_pet: bool
+
+
+## The dome has no walking controls. Seat visitors beside the actual tank.
+func _visit_pets(delta: float) -> void:
+	if CoopWalkers.pet_poses.is_empty() and _pet_visitors.is_empty():
+		return
+	var pats: Dictionary = {}
+	var showing: bool = false
+	for who: String in _pet_visitors.keys():
+		if not CoopWalkers.pet_poses.has(who) or GameState.place_of(who) != ZonePresence.DOME:
+			_pet_visitors[who].queue_free()
+			_pet_visitors.erase(who)
+	for who: String in CoopWalkers.pet_poses:
+		if GameState.place_of(who) != ZonePresence.DOME:
+			continue
+		var moment: PetMoment = CoopWalkers.pet_poses[who]
+		if not _pet_visitors.has(who):
+			var actor := WalkerModel.new(who)
+			add_child(actor)
+			actor.dress_suit(who)
+			_pet_visitors[who] = actor
+		var walker: WalkerModel = _pet_visitors[who]
+		if not moment.courting():
+			walker.position = Vector3(-1.5 + 1.8 * pats.size(), 0, 0.4)
+			pats[who] = walker
+			continue
+		showing = true
+		walker.position = _sentinel_tank.position + Vector3(1.3, -0.6, 0)
+		var spider: Node3D = _sentinel_tank.tarantula
+		_sentinel_tank._pose()
+		moment.point = spider.global_position
+		if not GameSettings.reduced_effects():
+			var t: float = moment.clock()
+			spider.rotation.y += 0.48 * sin(PI * t)
+			if moment.rich and t >= 6 and t < 7:
+				spider.rotation.x -= 0.4 * sin(PI * t)
+			spider.position.y += (0.14 if moment.phase == "happy" else 0.045) * absf(sin(PI * t))
+		if _tank_heart == null:
+			_tank_heart = PetMoment.heart(_sentinel_tank, 1.1)
+		_tank_heart.visible = moment.phase in ["home", "happy", "late"]
+	if _showing_pet and not showing:
+		_sentinel_tank._pose()
+		_tank_heart.hide()
+	_showing_pet = showing
+	PetFollower.sync(self, _pat_visits, pats, null, delta)
+
+
 func _process(delta: float) -> void:
+	_visit_pets(delta)
 	# Close to a tank the card stays as it was: the lens frames her beside it, so a change nudges the lens.
 	_fold_card(_card_whole if closeup != null and closeup.tank_shown() != null else _on_main_tank())
 	_refresh_status()

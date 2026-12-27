@@ -44,6 +44,9 @@ func test_reservation_retry_and_refund() -> String:
 		var start: Dictionary = farm.tame_start("hen", "tame", 0)
 		if not start.ok or farm.tame_start("hen", "tame", 0) != start or farm.credits != 498 or farm._pet_day(ME, "tame", "hen") != GameClock.get_day_index():
 			return "A repeated start charged twice or lost the day."
+		var save: Dictionary = farm.farm_to_dict()
+		if save.credits != 500 or save.player_pets[ME].days.has("tame/hen") or farm.credits != 498:
+			return "A load would keep the fee for a turn that never began."
 		if farm.tame_start("hen", "tame", 0, PAL).get("reason") != "Your friend is with it.":
 			return "Second reservation."
 		if farm.tame_start("bad", "tame", 0).ok or farm.tame_start("hen", "bad", 0).ok or farm.tame_start("hen", "tame", 4).ok:
@@ -279,4 +282,108 @@ func test_level_gate_and_wider_bands() -> String:
 			var relaxed := TamingBar.new(style, 1)
 			if normal.width >= relaxed.width or normal.pace <= relaxed.pace or normal.width <= TamingBar.new(style, 2).width:
 				return "Difficulty for " + style
+		return "")
+
+
+func test_live_guest_and_two_walkers() -> String:
+	var net: RefCounted = preload("res://tests/test_pucker_coop.gd").new()
+	return net._play(func(farm: Farm, guest: Node) -> String:
+		var friend: String = guest.commands.state.local_player_id
+		var actors: Node = guest.commands.walkers
+		for id: String in [ME, friend]:
+			farm.walkers_node.out[id] = [-22.0, 0.0, 10.0, 0.0, 0.0]
+		farm.credits = 100
+		farm._ensure_animal_state("dome_hen").trust = 1
+		var args: Array = ["hen", "tame", 0]
+		if net._send(guest, &"tame", ["hen"]) == "" or net._send(guest, &"tame_start", ["hen", "tame", true]).ok:
+			return "Guest took a shortcut."
+		if not farm.tame_start("hen", "tame", 0).ok or net._send(guest, &"tame_start", args).get("reason") != "Your friend is with it.":
+			return "Guest got the host's animal."
+		if not actors.pet_poses.has(ME):
+			return "Guest missed the crouch."
+		farm.tame_cancel()
+		if not net._send(guest, &"tame_start", args).ok or net._send(guest, &"tame_step", []) != "":
+			return "Guest could not start."
+		farm._taming[friend].started -= 12000
+		if not net._send(guest, &"tame_finish", [850]).ok or farm.credits != 98 or actors.pet_poses.has(ME):
+			return "Wrong price or pose after handoff."
+		return "" if actors.pet_poses[friend].phase == "happy" and farm.owned_pets(friend).has("hen") else "Missed the arrival.")
+
+
+func test_reduced_effects_and_dusk() -> String:
+	return await Pages.new()._with_state(func() -> String:
+		var world := WildAnimals.new()
+		GameState.get_tree().root.add_child(world)
+		var entry: Dictionary = world._groups.dome_hen.animals[0]
+		var was: bool = GameSettings.reduced_effects()
+		var out: Dictionary = CoopWalkers.out.duplicate()
+		CoopWalkers.out[ME] = [-22.0, 0.0, 10.0, 0.0, 0.0]
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 23)
+		GameSettings.set_reduced_effects(false)
+		CoopWalkers.pet_pose(ME, "hen", "happy")
+		world._process(0.1)
+		var ok: bool = entry.visual.visible and entry.node.get_node("Heart").visible
+		GameSettings.set_reduced_effects(true)
+		world._process(0.2)
+		var still: Transform3D = entry.node.transform
+		world._process(0.2)
+		ok = ok and still == entry.node.transform and entry.visual.position.y == 0
+		CoopWalkers.pet_pose(ME, "hen", "")
+		world._process(0.2)
+		ok = ok and not entry.visual.visible and not entry.node.get_node("Heart").visible
+		CoopWalkers.out = out
+		GameSettings.set_reduced_effects(was)
+		world.free()
+		return "" if ok else "Dusk or reduced effects left a moving pet.")
+
+
+signal reply_ready
+
+
+func test_reload_and_lost_step_release_controls() -> String:
+	return await Pages.new()._with_state(func() -> String:
+		var blocked: bool = RoverController.input_blocked
+		var saved: Callable = FarmCommands.remote
+		var mode: int = MinigameSettings.mode()
+		MinigameSettings.set_mode(0)
+		GameState.player_places[ME] = [ZonePresence.DOME, 0]
+		FarmCommands.guest = true
+		var calls: Array[StringName] = []
+		FarmCommands.remote = func(action: StringName, _args: Array) -> Variant:
+			calls.append(action)
+			if action == &"tame_step":
+				return null
+			if action == &"tame_cancel":
+				return ""
+			if action == &"tame_finish":
+				await reply_ready
+				return {"ok": true, "words": "Home!"}
+			return {"ok": true, "style": "cobalt_sentinel", "rich": true}
+		var page := TamingUI.new()
+		GameState.get_tree().root.add_child(page)
+		page.start("cobalt_sentinel", "tame")
+		page._process(1.7)
+		page._process(14.1)
+		page._held = true
+		GameState.farm_loaded.emit()
+		reply_ready.emit()
+		var ok: bool = page._closed and not page._held and page._result < 0 and RoverController.input_blocked == blocked
+		ok = ok and not FarmCommands._waiting and calls == [&"tame_start", &"tame_step", &"tame_finish", &"tame_cancel"]
+		FarmCommands.remote = saved
+		MinigameSettings.set_mode(mode)
+		return "" if ok else "Late result after loading: %s" % [calls])
+
+
+func test_off_and_day_reactions() -> String:
+	for row: Dictionary in DataManager.get_records(Pets.TABLE, "species"):
+		var seen: Dictionary = {}
+		for day: int in 4:
+			seen[PetMoment.reaction(row.id, day)] = true
+		if seen.size() < 4:
+			return "Repeated pat for " + str(row.id)
+	return _case(func(farm: Farm) -> String:
+		if not farm.tame_start("hen", "tame", MinigameSettings.Mode.OFF).ok or farm.tame_step() != "":
+			return "Could not use Off."
+		if farm.tame_finish(850).ok or not farm.tame_finish(750).ok or farm.skill_xp("taming") != 50:
+			return "Off must take only the fair score."
 		return "")

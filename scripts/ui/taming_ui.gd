@@ -17,6 +17,7 @@ var _pending: bool
 var _waiting: bool
 var _held: bool
 var _mouse: bool
+var _species: String
 var _tap: int = -1
 var _bar: TamingBar
 var _warning: float = 0
@@ -79,6 +80,7 @@ func _ready() -> void:
 
 
 func start(species: String, activity: String) -> void:
+	_species = species if activity == "tame" else ""
 	_place = GameState.place_of(GameState.local_player_id)
 	var pos: Variant = GameState.standing_at(GameState.local_player_id)
 	if pos is Vector3:
@@ -89,7 +91,7 @@ func start(species: String, activity: String) -> void:
 	var reply: Dictionary = await FarmCommands.request(&"tame_start", [species, activity, mode])
 	if not _accepted(reply, true):
 		return
-	if not TITLES.has(reply.get("style")) or not reply.get("rich") is bool:
+	if not reply.get("style") is String or not TITLES.has(reply.style) or not reply.get("rich") is bool:
 		_show_result(LOST, true)
 		return
 	_title.text = TITLES[reply.style]
@@ -98,17 +100,16 @@ func start(species: String, activity: String) -> void:
 		_warning = 1.6
 	_bar = TamingBar.new(reply.style, mode, reply.rich)
 	if activity == "tame" and _warning == 0:
-		await _first_step()
+		_first_step()
 	if not _closed and _bar != null and (mode == MinigameSettings.Mode.OFF or reply.style == "pat"):
 		_finish(MiningBar.OFF_SCORE)
 
 
+## Reliable commands travel in order. Keep playing if the cue's answer goes missing.
 func _first_step() -> void:
-	_waiting = FarmCommands.guest
 	var why: String = await FarmCommands.request(&"tame_step")
-	_waiting = false
-	if not _closed and why != "":
-		_show_result(LOST if why in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT] else why, true)
+	if not _closed and _bar != null and why not in ["", ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT]:
+		_show_result(why, true)
 
 
 func _accepted(reply: Dictionary, starting: bool) -> bool:
@@ -193,8 +194,10 @@ func _process(delta: float) -> void:
 	var who: String = GameState.local_player_id
 	if _place != "":
 		var pos: Variant = GameState.standing_at(GameState.local_player_id)
-		if GameState.place_of(GameState.local_player_id) != _place or not GameState.pet_home_allowed(GameState.local_player_id) or CoopWalkers.is_riding(who) or (
-				_place == ZonePresence.FARM and (not pos is Vector3 or Vector2(pos.x, pos.z).distance_to(_at) > WildAnimals.INTERACT_REACH_M)):
+		var away: bool = _place == ZonePresence.FARM and (not pos is Vector3 or Vector2(pos.x, pos.z).distance_to(_at) > WildAnimals.INTERACT_REACH_M)
+		if _place == ZonePresence.FARM and _species in ["hen", "goat", "rabbit"]:
+			away = not Pets.near_wild_group("dome_" + _species, pos, GameState)
+		if GameState.place_of(GameState.local_player_id) != _place or not GameState.pet_home_allowed(GameState.local_player_id) or CoopWalkers.is_riding(who) or away:
 			close()
 			return
 	if _result >= 0:
@@ -207,8 +210,11 @@ func _process(delta: float) -> void:
 	if _warning > 0:
 		_warning -= delta
 		if _warning <= 0:
+			_hint.text = _cue()
 			_first_step()
 		return
+	if CoopWalkers.pet_poses.has(who):
+		CoopWalkers.pet_poses[who].bar = _bar
 	var beat: int = _bar.step_id
 	_bar.step(delta, _held, _tap)
 	_tap = -1
@@ -240,6 +246,8 @@ func _cue() -> String:
 		"cobalt_sentinel":
 			var count: int = 3 if i < 6 else 4
 			var what: String = "Watch" if _bar.showing() else "Repeat"
+			if i == 6 and _bar.rich:
+				what = "A nod! Watch"
 			return "%s %d of %d. Left or right key, pad or click." % [what, i % count + 1 if i < 6 else (i - 6) % count + 1, count]
 		"rare":
 			if i < 0:
@@ -267,7 +275,7 @@ func _draw_track() -> void:
 		var gap: float = absf(_bar.marker - _bar.target) / _bar.width
 		var color: Color = ScopeTheme.TEAL if gap <= 1 else (ScopeTheme.AMBER if gap < 1.45 else ScopeTheme.RED)
 		_track.draw_rect(Rect2((_bar.target - _bar.width) * w, 7, _bar.width * 2 * w, 36), ScopeTheme.TEAL.darkened(0.4))
-		var mark := Vector2(w * _bar.marker, 25)
+		var mark := Vector2(clampf(w * _bar.marker, 10, w - 10), 25)
 		_track.draw_line(mark + Vector2.UP * 20, mark + Vector2.DOWN * 20, ScopeTheme.INK, 4)
 		_track.draw_circle(mark, 9, color, gap <= 1, -1 if gap <= 1 else 3)
 	for index: int in _bar.hits.size():
@@ -289,7 +297,7 @@ func close() -> void:
 	hide()
 	if _waiting:
 		FarmCommands.cancel_wait()
-	if _pending:
+	if _pending or (_result >= 1 and CoopWalkers.pet_poses.has(GameState.local_player_id)):
 		FarmCommands.request(&"tame_cancel")
 	RoverController.input_blocked = _blocked
 	if is_instance_valid(_before) and _before.is_visible_in_tree():

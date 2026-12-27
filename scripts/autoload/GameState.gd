@@ -2242,6 +2242,12 @@ const NOT_SAVED: Array[String] = [
 ## Vector3i, Transform3D). It is a copy: later play doesn't change it.
 func farm_to_dict() -> Dictionary:
 	var out: Dictionary = saved_to_dict(SAVED_FIELDS + SAVED_LATER)
+	# A save cannot resume the warning. Loading it should be like leaving before the cue.
+	for who: String in _taming:
+		var play: Dictionary = _taming[who]
+		if not play.begun:
+			out.credits += play.cost
+			out.player_pets[who].days.erase(Pets.daily_key("tame", play.species))
 	_save_elevator_air(out["cold_since"])
 	# FarmSync reads saved_to_dict directly and still sees the actual truck.
 	if not _coffee_shifts.is_empty():
@@ -13587,7 +13593,8 @@ func _clear_visits(keep: String = "") -> void:
 
 
 func _end_visit(who: String) -> void:
-	tame_cancel(who)
+	if _taming.has(who):
+		tame_cancel(who)
 	_cooking.erase(who)
 	if _coffee_shifts.has(who):
 		_coffee_forget(who)
@@ -21947,6 +21954,7 @@ func tame_start(species: String, activity: String, mode: int, player_id: String 
 		_pet_record(who).days[Pets.daily_key("tame", species)] = day
 		add_credits(-cost)
 		pets_changed.emit()
+	_walkers().pet_pose(who, species, "wait" if activity == "tame" else style, mode, answer.rich)
 	return answer.duplicate()
 
 
@@ -21958,6 +21966,7 @@ func tame_step(player_id: String = "") -> String:
 		return "That turn is over."
 	if not play.begun:
 		play.begun = true
+		_walkers().pet_pose(who, play.species, "meet", play.mode, play.answer.rich)
 		play.started = Time.get_ticks_msec()
 		_award_pet_training_xp("tame", play.species, who)
 	return ""
@@ -21966,11 +21975,18 @@ func tame_step(player_id: String = "") -> String:
 func tame_cancel(player_id: String = "") -> String:
 	var who: String = _player(player_id)
 	var play: Dictionary = _taming.get(who, {})
-	if not FarmCommands.guest and _taming.erase(who):
+	if FarmCommands.guest:
+		return ""
+	if _taming.erase(who):
+		_walkers().pet_pose(who, play.species, "")
 		if not play.begun:
 			_pet_record(who).days.erase(Pets.daily_key("tame", play.species))
 			add_credits(play.cost)
 			pets_changed.emit()
+	elif _walkers().pet_poses.has(who):
+		var moment: PetMoment = _walkers().pet_poses[who]
+		if moment.phase != "dance" or moment.age() >= 1:
+			_walkers().pet_pose(who, moment.species, "")
 	return ""
 
 
@@ -22008,8 +22024,15 @@ func tame_finish(quality: int, player_id: String = "") -> Dictionary:
 				_pet_record(who).days[Pets.daily_key("best", species)] = play.day
 				pets_changed.emit()
 	if great and _pet_day(who, "tame" if play.activity == "tame" else "pet", species) == play.day:
-		var base: int = int(DataManager.get_record(SKILLS_TABLE, source, "xp_sources").xp)
-		give_skill_xp("taming", ceili(base / 10.0), who)
+		var reward: Dictionary = DataManager.get_record(SKILLS_TABLE, source, "xp_sources")
+		var base: int = roundi(float(reward.xp) * SkillPaths.xp(self, reward, who))
+		give_skill_xp("taming", maxi(1, ceili(base / 10.0)), who)
+	var phase: String = PetMoment.reaction(species, play.day)
+	if play.activity == "tame":
+		phase = "happy" if great else ("late" if quality < 500 else "home")
+	elif great:
+		phase = "dance"
+	_walkers().pet_pose(who, species, phase)
 	return {"ok": true, "words": words}
 
 
