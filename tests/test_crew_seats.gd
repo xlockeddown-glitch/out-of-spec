@@ -377,7 +377,7 @@ func test_prompts_and_seated_visual_in_farm_scene() -> String:
 	var guest_id: String = GameState.let_in_guest(KEY_A, {}, ["player_1"] as Array[String], ProfileScript.no_record())
 	var guest_rover_id: String = GameState.rover_for(guest_id)
 	GameState.park_rover(GameState.ROVER, Transform3D(Basis.IDENTITY, Vector3(-20.0, 0.05, 0.0)))
-	GameState.park_rover(guest_rover_id, Transform3D(Basis.IDENTITY, Vector3(10.0, 0.05, 0.0)))
+	GameState.park_rover(guest_rover_id, Transform3D(Basis.IDENTITY, Vector3(3.0, 0.05, 0.0)))
 
 	var farm: Node = FarmScene.instantiate()
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
@@ -386,7 +386,7 @@ func test_prompts_and_seated_visual_in_farm_scene() -> String:
 	var guest_rover: RoverController = farm.call(&"rover_node_for_id", guest_rover_id) as RoverController
 
 	# Put local player on foot beside guest's rover (far from own rover).
-	CoopWalkers.out["player_1"] = [11.5, 0.05, 0.0, 0.0, 0.0]
+	CoopWalkers.out["player_1"] = [4.5, 0.05, 0.0, 0.0, 0.0]
 	walkers._physics_process(0.016)
 	var ride_hint: String = walkers.hint()
 	var ride_verb: Dictionary = farm.call(&"verb_target")

@@ -999,9 +999,12 @@ func verb_target() -> Dictionary:
 		var board: Vector3 = _bram_bay.board.global_position
 		if nearest.is_empty() or _nearer_to_me(board, nearest.at):
 			nearest = {"at": board, "verb": "Read the job board", "action": &"interact", "sheet": _job_board}
-	if nearest.is_empty() or (other.get("action") == &"interact" and _away_m(other) <= _away_m(nearest)):
+	if nearest.is_empty():
 		return other
-	return nearest
+	# The pad Bram parks on is only something to look at, and sits right under his stall.
+	if nearest.sheet == _stall and other.has("prop") and ((other.at - _bram_bay.global_position) * Vector3(1, 0, 1)).length() < 1.0:
+		return nearest
+	return other if other.get("action") == &"interact" and _away_m(other) <= _away_m(nearest) else nearest
 
 
 func _farm_target() -> Dictionary:

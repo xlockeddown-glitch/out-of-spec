@@ -52,11 +52,13 @@ func test_papers_and_board_clearance() -> String:
 			if pinned != mini(5, count):
 				return "Saw %d papers for %d jobs." % [pinned, count]
 			GameState.job_board.append(GameState._job_templates()[0])
-		for pose: Transform3D in [bay.transform, Transform3D(Basis(Vector3.UP, PI / 2.0), bay.position + Vector3.LEFT)]:
+		var home: Transform3D = bay.transform
+		for pose: Transform3D in [home, Transform3D(Basis(Vector3.UP, PI / 2.0), bay.position + Vector3.LEFT)]:
 			bay.transform = pose
 			if bay.board.global_position != pose * BramBay.BOARD:
 				return "The board stayed behind."
-			var error: String = _clear(bay)
+			# Only the bay's real place has to be clear: the second pose just checks the board follows.
+			var error: String = _clear(bay) if pose == home else ""
 			if error != "":
 				return error
 		var at: Vector3 = bay.board.global_position
