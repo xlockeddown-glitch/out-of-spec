@@ -6,6 +6,25 @@ extends Node3D
 ## voxel crystals are built in code if that model is missing.
 
 const MODEL_PATH: String = "res://assets/voxels/crystal_ore_fissure.glb"
+const CLUSTER_MODELS: Array[String] = [
+	MODEL_PATH,
+	"res://assets/voxels/crystal_ore_fan.glb",
+	"res://assets/voxels/crystal_ore_split.glb",
+	"res://assets/voxels/crystal_ore_seam.glb",
+	"res://assets/voxels/crystal_ore_arch.glb",
+]
+## Fixed per-spot shape, turn and size so every start, host and guest match,
+## and no two neighbours share a cluster shape.
+const SPOT_CLUSTERS: Dictionary[StringName, Dictionary] = {
+	&"FissureA": {"shape": 0, "turn_deg": 18.0, "size": 1.04},
+	&"FissureB": {"shape": 2, "turn_deg": 128.0, "size": 0.96},
+	&"FissureC": {"shape": 1, "turn_deg": 236.0, "size": 1.10},
+	&"FissureD": {"shape": 3, "turn_deg": 64.0, "size": 0.92},
+	&"FissureE": {"shape": 4, "turn_deg": 308.0, "size": 1.06},
+	&"FissureF": {"shape": 2, "turn_deg": 282.0, "size": 1.13},
+	&"FissureG": {"shape": 0, "turn_deg": 196.0, "size": 0.91},
+	&"FissureH": {"shape": 1, "turn_deg": 42.0, "size": 1.00},
+}
 const MINE_RADIUS_M: float = 2.0
 ## crystal_ore_fissure is 2 m across at 0.2. 0.16 keeps the 1.6 m footprint.
 const MODEL_SCALE: float = 0.16 # [PLACEHOLDER]
@@ -39,6 +58,39 @@ func is_available() -> bool:
 	return GameState.is_fissure_available(fissure_id)
 
 
+func spot_shape() -> int:
+	var key: StringName = _spot_key()
+	if SPOT_CLUSTERS.has(key):
+		return int(SPOT_CLUSTERS[key]["shape"])
+	if key == &"":
+		return 0
+	return absi(String(key).hash()) % CLUSTER_MODELS.size()
+
+
+func spot_turn_deg() -> float:
+	var key: StringName = _spot_key()
+	if SPOT_CLUSTERS.has(key):
+		return float(SPOT_CLUSTERS[key]["turn_deg"])
+	return 0.0 if key == &"" else float((absi(String(key).hash()) * 73) % 360)
+
+
+func spot_size() -> float:
+	var key: StringName = _spot_key()
+	if SPOT_CLUSTERS.has(key):
+		return float(SPOT_CLUSTERS[key]["size"])
+	return 1.0
+
+
+func cluster_model_path() -> String:
+	if model_path != MODEL_PATH:
+		return model_path
+	return CLUSTER_MODELS[clampi(spot_shape(), 0, CLUSTER_MODELS.size() - 1)]
+
+
+func _spot_key() -> StringName:
+	return fissure_id if fissure_id != &"" else StringName(name)
+
+
 ## Horizontal distance check against the rover's position.
 func is_in_reach(world_pos: Vector3) -> bool:
 	var d := Vector2(world_pos.x - global_position.x, world_pos.z - global_position.z)
@@ -64,7 +116,11 @@ func _refresh() -> void:
 
 func _build_visual() -> Node3D:
 	# The file that is drawn is worked out first: only that one has to exist.
-	var path: String = CuteLook.model_path(model_path)
+	var asked: String = cluster_model_path()
+	var path: String = CuteLook.model_path(asked)
+	var use_spot: bool = model_path == MODEL_PATH and _spot_key() != &""
+	var size_scale: float = spot_size() if use_spot else 1.0
+	var yaw_rad: float = deg_to_rad(spot_turn_deg()) if use_spot else 0.0
 	if ResourceLoader.exists(path):
 		var scene := load(path) as PackedScene
 		var model: Node3D = null
@@ -74,7 +130,11 @@ func _build_visual() -> Node3D:
 			if model == null:
 				loaded.free()
 		if model != null:
-			model.scale = Vector3.ONE * MODEL_SCALE
+			model.scale = Vector3.ONE * (MODEL_SCALE * size_scale)
+			model.rotation.y = yaw_rad
+			var stumps := model.get_node_or_null("stumps") as Node3D
+			if stumps != null:
+				stumps.visible = false
 			_accent_crystals(model)
 			return model
 		push_warning("OreFissure: %s is not a scene; using voxel fallback." % path)
@@ -82,6 +142,8 @@ func _build_visual() -> Node3D:
 	_accent_crystals(crystals, true)
 	var root := Node3D.new()
 	crystals.position.y = FALLBACK_SIZE.y * 0.5
+	root.scale = Vector3.ONE * size_scale
+	root.rotation.y = yaw_rad
 	root.add_child(crystals)
 	return root
 

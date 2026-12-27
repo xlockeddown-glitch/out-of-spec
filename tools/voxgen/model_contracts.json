@@ -1014,30 +1014,28 @@
     "unit": 0.1,
     "byte_budget": 319999
   },
+  "crystal_ore_arch": {"root": "crystal_ore_arch", "parts": ["emit_crystals", "rock", "stumps"], "min": [-5.647270679473877, -1.159999966621399, -5.342809677124023], "max": [5.438415050506592, 4.949999809265137, 5.5926384925842285], "sha256": null, "origin": "ground level", "unit": 0.2, "glowing_materials": ["emit_38E1C6"]},
+  "crystal_ore_fan": {"root": "crystal_ore_fan", "parts": ["emit_crystals", "rock", "stumps"], "min": [-5.895789623260498, -1.159999966621399, -5.24229097366333], "max": [5.773741245269775, 4.150000095367432, 5.501371383666992], "sha256": null, "origin": "ground level", "unit": 0.2, "glowing_materials": ["emit_38E1C6"]},
   "crystal_ore_fissure": {
     "root": "crystal_ore_fissure",
     "parts": [
       "emit_crystals",
-      "rock"
+      "rock",
+      "stumps"
     ],
     "min": [
-      -5.0,
-      0.0,
-      -5.0
+      -5.4799628257751465,
+      -1.159999966621399,
+      -5.597560405731201
     ],
     "max": [
-      5.0,
-      8.0,
-      5.0
+      5.701855182647705,
+      5.199999809265137,
+      3.911957025527954
     ],
     "sha256": "0242ba14db55e6929276623e338a765d26187d4934c2808d9a6e3b60fde85c26",
     "origin": "ground level",
     "unit": 0.2,
-    "size_m": [
-      2.0,
-      1.6,
-      2.0
-    ],
     "glowing_materials": [
       "emit_38E1C6"
     ]
@@ -1061,6 +1059,8 @@
     "origin": "ground level",
     "unit": 0.2
   },
+  "crystal_ore_seam": {"root": "crystal_ore_seam", "parts": ["emit_crystals", "rock", "stumps"], "min": [-6.095184326171875, -1.159999966621399, -4.859363079071045], "max": [6.137374401092529, 4.349999904632568, 5.006655693054199], "sha256": null, "origin": "ground level", "unit": 0.2, "glowing_materials": ["emit_38E1C6"]},
+  "crystal_ore_split": {"root": "crystal_ore_split", "parts": ["emit_crystals", "rock", "stumps"], "min": [-5.6021881103515625, -1.159999966621399, -5.511458873748779], "max": [5.473788738250732, 4.550000190734863, 5.664142608642578], "sha256": null, "origin": "ground level", "unit": 0.2, "glowing_materials": ["emit_38E1C6"]},
   "curlyhair": {
     "root": "curlyhair",
     "parts": [

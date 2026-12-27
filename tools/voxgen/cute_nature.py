@@ -51,8 +51,18 @@ NATURE = (
     "zone_valles_layered_slab", "zone_lava_glass_shard", "zone_olympus_lava_bomb",
     "zone_polar_co2_slab", "zone_salt_crust", "zone_belt_ore_chunk",
     "zone_aquifer_mineral_crust",
-    "crystal_ore_fissure", "crystal_ore_fissure_depleted", "ore_fissure",
+    "crystal_ore_fissure", "crystal_ore_fan", "crystal_ore_split",
+    "crystal_ore_seam", "crystal_ore_arch",
+    "crystal_ore_fissure_depleted", "ore_fissure",
     "cavern_crystal_grotto",
+)
+
+ORE_CLUSTER_NAMES = (
+    "crystal_ore_fissure",
+    "crystal_ore_fan",
+    "crystal_ore_split",
+    "crystal_ore_seam",
+    "crystal_ore_arch",
 )
 
 # 0.2 m voxels (README). Everything else in NATURE that is not in MODELS is 0.1 m.
@@ -113,6 +123,12 @@ def base_model(name: str) -> tuple[Model, float]:
         guide.disc_y("crop", w/2, d/2, w/2, 0, SOIL)
         guide.box("crop", w//2, w//2, 1, h-1, d//2, d//2, SAGE)
         return guide, .1
+    if name in ORE_CLUSTER_NAMES and name not in _index():
+        guide = Model(name, (-5, 0, -5))
+        guide.disc_y("rock", 5, 5, 5, 0, ROCK)
+        guide.box("rock", 3, 6, 1, 3, 3, 6, ROCK)
+        guide.box("emit_crystals", 4, 5, 4, 7, 4, 5, bm.TEAL)
+        return guide, .2
     if name in _index():
         build, voxel_m = _index()[name]
         model = build()
@@ -315,6 +331,10 @@ THEMES = {
     "zone_belt_ore_chunk": (ROCKY, "accent"),
     "zone_aquifer_mineral_crust": (SALTY, "accent"),
     "crystal_ore_fissure": (ROCKY, "crystal"),
+    "crystal_ore_fan": (ROCKY, "crystal"),
+    "crystal_ore_split": (ROCKY, "crystal"),
+    "crystal_ore_seam": (ROCKY, "crystal"),
+    "crystal_ore_arch": (ROCKY, "crystal"),
     "crystal_ore_fissure_depleted": (ROCKY, "dome"),
     "ore_fissure": (ROCKY, "crystal"),
     "cavern_crystal_grotto": (ROCKY, "crystal"),
@@ -901,7 +921,7 @@ ICE_FORMS = {
     "env_ice_cliff_chunk": (.61, .59, .38, .4, .76, .64),
     "zone_polar_co2_slab": (.47, .49, .46, .45, .47, .56),
 }
-GEMS = {"zone_lava_glass_shard", "crystal_ore_fissure", "crystal_ore_fissure_depleted",
+GEMS = {"zone_lava_glass_shard", *ORE_CLUSTER_NAMES, "crystal_ore_fissure_depleted",
         "ore_fissure", "cavern_crystal_grotto"}
 PLANTS = FIELD_SIZES.keys() | {name for name in HEROES if "_stage_" in name} | {"bitterberry_shrub", "plateau_poppy"}
 
@@ -1154,7 +1174,259 @@ def _plant(s):
         s.blob(INK, (.5, .81, .5), (.1, .09, .1))
 
 
+ORE_SPECS = {
+    # mound: (rx, rz, mh, lobe3, lobe5, phase)
+    # cracks: (x, y, z, rx, ry, rz, yaw)
+    # stones: (x, y, z, rx, ry, rz, yaw, pitch, color)
+    # gems:   (x, z, dx, dz, height, radius, spin)
+    # stumps: (x, z, dx, dz, height, radius, spin)
+    "crystal_ore_fissure": (
+        (4.55, 4.15, .72, .08, .04, .3),
+        ((-.35, .52, -.18, 1.45, .26, .42, 28), (.75, .50, .34, 1.25, .24, .38, 22)),
+        (
+            (-2.35, .20, 1.45, .92, .48, .74, 24, 9, SOIL_TOP),
+            (2.45, .18, -1.25, .86, .45, .68, -35, -8, CLAY),
+            (1.55, .26, 1.95, .78, .46, .62, 52, 11, ROCK),
+            (-1.65, .24, -1.95, .72, .44, .58, -18, -10, ROCK_LIGHT),
+            (3.65, .10, .85, .58, .38, .48, 15, 7, SOIL_DARK),
+            (-3.45, .10, -.95, .54, .36, .45, -42, 6, ROCK_SHADOW),
+            (5.35, .04, 1.75, .36, .34, .31, 33, 8, ROCK),
+            (-5.15, .04, 2.05, .33, .34, .30, -27, -6, CLAY),
+            (2.15, .04, -5.25, .35, .34, .31, 61, 5, ROCK_LIGHT),
+            (-3.95, .04, -4.10, .32, .33, .29, 12, -7, SOIL_TOP),
+        ),
+        (
+            (.12, .08, .82, .42, 5.20, .86, .18),
+            (-.88, .36, -.66, .28, 2.82, .54, .72),
+            (.86, -.44, .44, -.54, 2.34, .46, 1.24),
+            (-.36, -.52, -.30, -.36, 1.62, .35, .45),
+        ),
+        (
+            (.12, .08, .18, .10, 1.38, .74, .18),
+            (-.86, .34, -.16, .08, 1.12, .48, .72),
+            (.84, -.42, .12, -.14, 1.00, .40, 1.24),
+        ),
+    ),
+    "crystal_ore_fan": (
+        (5.05, 3.95, .64, .07, .05, 1.1),
+        ((-.85, .48, .15, 1.40, .24, .44, -16), (.85, .48, -.10, 1.45, .24, .42, 18)),
+        (
+            (-2.95, .18, -1.35, .96, .45, .72, -22, 8, CLAY),
+            (2.85, .18, 1.30, .90, .44, .70, 31, -9, SOIL_TOP),
+            (-.35, .22, -2.15, .82, .46, .64, 14, 10, ROCK),
+            (1.75, .20, -1.85, .68, .42, .56, -48, -7, ROCK_LIGHT),
+            (-3.85, .09, 1.25, .56, .37, .46, 38, 6, SOIL_DARK),
+            (3.95, .09, -.95, .52, .36, .44, -19, 8, ROCK_SHADOW),
+            (-5.55, .04, -.65, .35, .34, .30, 19, -5, ROCK_LIGHT),
+            (5.45, .04, 1.55, .34, .34, .30, -41, 7, CLAY),
+            (.85, .04, 5.15, .36, .34, .32, 54, -6, ROCK),
+            (-1.95, .04, -4.95, .32, .33, .29, -12, 6, SOIL_TOP),
+        ),
+        (
+            (-.32, .06, -.46, .24, 4.15, .66, .10),
+            (.38, -.04, .56, -.18, 3.92, .64, .64),
+            (-.92, .42, -.84, .88, 3.28, .52, 1.15),
+            (.88, -.38, .78, -.86, 3.12, .50, .38),
+            (-1.32, -.10, -1.36, -.12, 2.94, .55, .88),
+            (1.30, .14, 1.38, .16, 2.78, .53, 1.42),
+            (.08, .56, .14, 1.02, 2.24, .42, .52),
+        ),
+        (
+            (-1.26, -.08, -.28, -.04, 1.04, .48, .88),
+            (-.44, .16, -.12, .08, 1.24, .58, .10),
+            (.36, -.06, .14, -.06, 1.18, .56, .64),
+            (.86, -.34, .18, -.18, 1.02, .44, .38),
+            (1.26, .12, .28, .04, .96, .46, 1.42),
+        ),
+    ),
+    "crystal_ore_split": (
+        (4.50, 4.45, .66, .06, .05, 2.0),
+        ((-.10, .58, -.65, .52, .32, 1.45, 8), (.08, .58, .68, .50, .32, 1.40, -6)),
+        (
+            (-1.28, .82, -.12, 1.18, 1.36, 1.56, 10, -20, ROCK),
+            (-1.52, .54, .65, .88, .92, .96, 24, -14, ROCK_LIGHT),
+            (1.32, .76, .14, 1.14, 1.24, 1.48, -12, 22, ROCK_SHADOW),
+            (1.48, .50, -.72, .84, .86, .92, -28, 15, ROCK),
+            (-.25, .22, 2.35, .78, .44, .62, 42, 8, SOIL_TOP),
+            (.30, .20, -2.40, .74, .42, .58, -36, -9, CLAY),
+            (-3.45, .10, -1.65, .56, .37, .46, 19, 7, ROCK_LIGHT),
+            (3.55, .10, 1.55, .54, .36, .45, -24, -6, SOIL_DARK),
+            (-5.25, .04, 1.85, .36, .34, .31, -33, 6, ROCK),
+            (5.15, .04, -2.05, .34, .34, .30, 47, -7, ROCK_LIGHT),
+            (1.45, .04, 5.35, .35, .34, .31, 15, 5, CLAY),
+            (-1.65, .04, -5.20, .32, .33, .29, -52, 6, SOIL_TOP),
+        ),
+        (
+            (-.06, -.12, -.24, -.16, 4.55, .72, .26),
+            (.10, .36, .30, .34, 3.78, .60, .84),
+            (-.14, -.86, -.18, -.62, 3.02, .50, 1.36),
+            (.14, .96, .22, .68, 2.56, .46, .52),
+            (-.04, 1.42, -.12, .74, 2.12, .38, 1.04),
+        ),
+        (
+            (-.12, -.84, -.06, -.14, 1.10, .44, 1.36),
+            (-.05, -.12, -.08, -.05, 1.42, .62, .26),
+            (.09, .36, .09, .10, 1.28, .52, .84),
+            (.12, .98, .06, .16, 1.04, .40, .52),
+        ),
+    ),
+    "crystal_ore_seam": (
+        (5.45, 3.35, .60, .05, .04, .8),
+        (
+            (-2.15, .45, -.24, 1.35, .24, .38, 14),
+            (-.65, .48, .12, 1.30, .25, .40, -10),
+            (.95, .48, -.08, 1.30, .25, .40, 12),
+            (2.35, .44, .22, 1.25, .23, .36, -14),
+        ),
+        (
+            (-2.65, .20, 1.15, .86, .44, .62, 18, 9, SOIL_TOP),
+            (-.85, .22, -1.25, .88, .46, .64, -14, -10, ROCK),
+            (1.15, .22, 1.20, .84, .45, .60, 22, 8, CLAY),
+            (2.85, .18, -1.05, .78, .42, .56, -26, -8, ROCK_LIGHT),
+            (-4.15, .10, -.55, .56, .37, .46, 35, 6, ROCK_SHADOW),
+            (4.25, .10, .65, .54, .36, .44, -31, 7, SOIL_DARK),
+            (-5.75, .04, .95, .35, .34, .30, -18, 6, ROCK),
+            (5.80, .04, -1.10, .34, .34, .30, 29, -5, CLAY),
+            (.45, .04, 4.65, .36, .34, .31, 64, 6, ROCK_LIGHT),
+            (-1.25, .04, -4.55, .32, .33, .29, -44, -6, SOIL_TOP),
+        ),
+        (
+            (-2.45, -.22, -.52, -.18, 2.15, .42, .20),
+            (-1.45, .06, -.24, .32, 3.16, .52, .74),
+            (-.40, .14, -.12, -.28, 4.35, .68, 1.28),
+            (.68, -.06, .18, .26, 3.82, .60, .44),
+            (1.72, .08, .34, -.24, 2.86, .50, .96),
+            (2.62, .24, .56, .20, 1.96, .38, 1.48),
+        ),
+        (
+            (-2.38, -.20, -.12, -.05, .96, .38, .20),
+            (-1.42, .06, -.06, .08, 1.14, .46, .74),
+            (-.38, .12, -.04, -.08, 1.30, .58, 1.28),
+            (.68, -.05, .06, .08, 1.20, .52, .44),
+            (1.88, .12, .12, -.06, 1.00, .42, .96),
+        ),
+    ),
+    "crystal_ore_arch": (
+        (4.70, 4.55, .68, .09, .05, 2.7),
+        ((-.48, .50, -.24, 1.35, .26, .44, 34), (1.35, .46, .95, 1.05, .23, .38, -28)),
+        (
+            (-2.15, .24, -1.55, .94, .50, .74, -28, 10, ROCK),
+            (-.25, .22, 1.95, .86, .46, .66, 19, 9, SOIL_TOP),
+            (2.45, .20, -.95, .82, .44, .64, 41, -8, CLAY),
+            (2.55, .18, 2.05, .72, .42, .56, -34, 8, ROCK_LIGHT),
+            (-3.65, .10, 1.15, .58, .38, .48, 26, -7, SOIL_DARK),
+            (.85, .10, -3.35, .54, .36, .44, -15, 6, ROCK_SHADOW),
+            (-5.30, .04, -.85, .36, .34, .31, 37, -6, ROCK_LIGHT),
+            (5.10, .04, 1.95, .34, .34, .30, -23, 6, ROCK),
+            (-.95, .04, 5.25, .35, .34, .31, -55, 5, CLAY),
+            (2.35, .04, -5.05, .32, .33, .29, 14, -6, SOIL_TOP),
+        ),
+        (
+            (-.68, -.32, -1.06, -.44, 4.95, .74, .14),
+            (-.18, -.14, 1.12, -.52, 4.42, .68, .78),
+            (1.48, .92, .34, .42, 2.46, .45, 1.22),
+            (1.92, .74, .56, -.28, 2.08, .39, .48),
+            (1.36, 1.34, -.26, .48, 1.74, .34, .94),
+        ),
+        (
+            (-.66, -.30, -.22, -.10, 1.38, .64, .14),
+            (-.18, -.14, .24, -.12, 1.28, .58, .78),
+            (1.48, .92, .08, .10, .98, .40, 1.22),
+            (1.86, .82, .12, -.06, .90, .35, .48),
+        ),
+    ),
+}
+
+
+def gem_count(name: str) -> int:
+    return len(ORE_SPECS[name][3]) if name in ORE_SPECS else 5
+
+
+def _tilt_rot(yaw_deg: float, pitch_deg: float = 0.0) -> np.ndarray:
+    y, p = math.radians(yaw_deg), math.radians(pitch_deg)
+    cy, sy, cp, sp = math.cos(y), math.sin(y), math.cos(p), math.sin(p)
+    return np.array([[cy, sy * sp, sy * cp], [0.0, cp, -sp], [-sy, cy * sp, cy * cp]])
+
+
+def _ore_gem(s: NatureShell, x: float, z: float, dx: float, dz: float,
+             height: float, radius: float, spin: float = 0.0, base: float = .14) -> None:
+    angles = spin + np.arange(6) * (math.pi / 3)
+
+    def ring(t: float, r: float) -> np.ndarray:
+        return np.array([(x + t * dx + r * radius * math.cos(a),
+                          base + t * (height - base),
+                          z + t * dz + r * radius * math.sin(a)) for a in angles])
+
+    foot, rim = ring(0.0, 1.0), ring(.71, .66)
+    tip = np.array([x + dx, height, z + dz])
+    part, color = s.glow if s.glow else (s.part, TEAL)
+    for i in range(6):
+        a, b, c, d = foot[i - 1], foot[i], rim[i], rim[i - 1]
+        for points, axis_t in (([a, d, c, b], .35), ([d, tip, c], .85)):
+            pts = np.asarray(points, dtype=float)
+            normal = np.cross(pts[1] - pts[0], pts[2] - pts[0])
+            normal /= np.linalg.norm(normal)
+            axis_pt = np.array([x + axis_t * dx, base + axis_t * (height - base), z + axis_t * dz])
+            if np.dot(normal, pts.mean(0) - axis_pt) < 0:
+                normal = -normal
+            faces = [(0, 1, 2)] if len(pts) == 3 else [(0, 1, 2), (0, 2, 3)]
+            s.add(part, color, (pts, [normal] * len(pts), faces))
+
+
+def _ore_stump(s: NatureShell, x: float, z: float, dx: float, dz: float,
+               height: float, radius: float, spin: float = 0.0, base: float = .08) -> None:
+    angles = spin + np.arange(6) * (math.pi / 3)
+    foot = np.array([(x + radius * math.cos(a), base, z + radius * math.sin(a)) for a in angles])
+    top = np.array([(
+        x + dx + .86 * radius * math.cos(a),
+        height + .20 * radius * math.cos(a - spin - .45),
+        z + dz + .86 * radius * math.sin(a),
+    ) for a in angles])
+    for i in range(6):
+        pts = np.array([foot[i - 1], top[i - 1], top[i], foot[i]])
+        normal = np.cross(pts[1] - pts[0], pts[2] - pts[0])
+        normal /= np.linalg.norm(normal)
+        axis_pt = np.array([x + .5 * dx, .5 * (base + height), z + .5 * dz])
+        if np.dot(normal, pts.mean(0) - axis_pt) < 0:
+            normal = -normal
+        s.add("stumps", ROCK if i % 2 else ROCK_SHADOW, (pts, [normal] * 4, [(0, 1, 2), (0, 2, 3)]))
+    cap_n = np.cross(top[2] - top[0], top[4] - top[0])
+    cap_n /= np.linalg.norm(cap_n)
+    if cap_n[1] < 0:
+        cap_n = -cap_n
+    s.add("stumps", ROCK_LIGHT, (top, [cap_n] * 6, [(0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 5)]))
+
+
+def _ore_cluster(s: NatureShell) -> None:
+    (rx, rz, mh, lobe3, lobe5, phase), cracks, stones, gems, stumps = ORE_SPECS[s.name]
+    a = np.arange(48) * (2 * math.pi / 48)
+    rad = 1.0 + lobe3 * np.sin(3 * a + phase) + lobe5 * np.cos(5 * a - .7 * phase)
+    plan = np.column_stack((rx * rad * np.cos(a), rz * rad * np.sin(a)))
+    rip = .08 * np.sin(3 * a + .6 + phase) + .05 * np.cos(4 * a - phase)
+    cute_terrain._loft(s, (0.0, 0.0), plan, [
+        (0.0, -1.16), (.38, -1.08), (.74, -.82), (.96, -.42),
+        (1.0, -.15 + .35 * rip), (.86, .08 + .7 * rip),
+        (.66, .48 * mh + rip), (.44, .86 * mh + .8 * rip),
+        (.26, mh + .4 * rip), (.14, .62 * mh), (0.0, .48 * mh),
+    ], [(5, "rock", GROUND), (6, "rock", CLAY), (7, "rock", SOIL),
+        (8, "rock", SOIL_TOP), (9, "rock", SOIL_DARK), (10, "rock", INK)])
+    for cx, cy, cz, sx, sy, sz, yaw in cracks:
+        s.add("rock", INK, superquadric((cx, cy, cz), (sx, sy, sz), .72, .78, _tilt_rot(yaw), lat=8, lon=14))
+    for sx, sy, sz, rx_s, ry_s, rz_s, yaw, pitch, col in stones:
+        s.add("rock", col, superquadric((sx, sy, sz), (rx_s, ry_s, rz_s), .88, .92, _tilt_rot(yaw, pitch), lat=10, lon=14))
+    for gx, gz, dx, dz, h, r, spin in gems:
+        _ore_gem(s, gx, gz, dx, dz, h, r, spin)
+    for tx, tz, dx, dz, h, r, spin in stumps:
+        _ore_stump(s, tx, tz, dx, dz, h, r, spin)
+
+
 def write_nature(model, target, bevel):
+    if model.name in ORE_SPECS:
+        shell = NatureShell(model)
+        shell.offset = (0.0, 0.0, 0.0)
+        _ore_cluster(shell)
+        shell.write_glb(target)
+        return
     if model.name in cute_terrain.NATURE_SCULPTS:
         shell = NatureShell(model)
         cute_terrain.NATURE_SCULPTS[model.name](shell)

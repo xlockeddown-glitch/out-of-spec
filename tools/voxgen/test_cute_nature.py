@@ -196,7 +196,7 @@ def test_plants_have_round_fruit_or_flowers():
 
 
 def test_crystals_keep_their_glow(bases):
-    for name in ("crystal_ore_fissure", "ore_fissure", "cavern_crystal_grotto"):
+    for name in (*cn.ORE_CLUSTER_NAMES, "ore_fissure", "cavern_crystal_grotto"):
         built, _ = cn.build_nature(name)
         assert emit_voxels(bases[name]) == {p: v for p, v in emit_voxels(built).items() if p in bases[name].voxels}
         assert emit_voxels(bases[name]).items() <= built.voxels.items()
@@ -328,8 +328,8 @@ def test_export_parts_and_geometry(name):
                     assert np.allclose(np.linalg.norm(values, axis=1), 1, atol=1e-5)
     assert emitted == expected
     if name in cn.GEMS and expected:
-        # Five crystals, each with six side quads and six crown triangles.
-        assert emit_indices == 5 * (6 * 2 + 6) * 3
+        # Each crystal has six side quads and six crown triangles.
+        assert emit_indices == cn.gem_count(name) * (6 * 2 + 6) * 3
 
 
 @pytest.mark.parametrize("name", cn.NATURE)
