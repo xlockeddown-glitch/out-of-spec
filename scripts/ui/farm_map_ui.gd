@@ -249,8 +249,11 @@ func _ready() -> void:
 	_blocked_before = RoverController.input_blocked
 	_focus_before = get_viewport().gui_get_focus_owner()
 	RoverController.input_blocked = true
-	_stick_held = absf(Pads.axis_value(JOY_AXIS_LEFT_Y)) > DialUI.STICK_REST
-	_stick_h_held = absf(Pads.axis_value(JOY_AXIS_LEFT_X)) > DialUI.STICK_REST
+	for pad: int in Pads.connected():
+		if absf(Pads.axis_value(pad, JOY_AXIS_LEFT_Y)) > DialUI.STICK_REST:
+			_stick_held = true
+		if absf(Pads.axis_value(pad, JOY_AXIS_LEFT_X)) > DialUI.STICK_REST:
+			_stick_h_held = true
 	_root = Control.new()
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.add_to_group(QuestsUI.MODAL_GROUP)
@@ -324,7 +327,7 @@ func _fit() -> void:
 	var vp: Vector2 = get_viewport().get_visible_rect().size
 	var panel_w: float = minf(WIDTH, vp.x - 40.0)
 	_shell.panel.custom_minimum_size.x = panel_w
-	var scale_f: float = GameSettings.text_scale()
+	var scale_f: float = GameSettings.text_size()
 	var map_side: float = clampf(vp.y - 250.0 * scale_f, 260.0, 420.0)
 	_canvas.custom_minimum_size = Vector2(map_side, map_side)
 	_scroll.custom_minimum_size = Vector2(280.0, map_side - 36.0)
@@ -444,16 +447,23 @@ func _refresh_controls() -> void:
 		_lead_button.text = LEAD_TEXT
 		_lead_button.disabled = not can_pick
 	FieldPanel.set_primary(_lead_button, not _lead_button.disabled)
-	_stop_button.visible = false
-	_stop_button.disabled = true
+	var leading: String = QuestGuide.map_target()
+	_stop_button.visible = leading != ""
+	_stop_button.disabled = leading == ""
 
 
 func _on_lead_pressed() -> void:
-	pass
+	var picked: Dictionary = _selected_row()
+	if not is_on_farm() or not GameSettings.show_the_way() or picked.is_empty() or not bool(picked.get("present", false)):
+		return
+	QuestGuide.lead_to(str(picked["id"]))
+	close()
 
 
 func _on_stop_pressed() -> void:
-	pass
+	QuestGuide.stop_leading()
+	_refresh_controls()
+	_canvas.queue_redraw()
 
 
 func _process(delta: float) -> void:
