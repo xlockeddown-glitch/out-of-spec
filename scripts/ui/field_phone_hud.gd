@@ -293,6 +293,12 @@ var _letters_card: PanelContainer
 var _comms_list: VBoxContainer
 var _comms_empty_label: Label
 var _comms_entries: Array[Dictionary] = []
+var _bay_page: VBoxContainer
+var _bay_title_label: Label
+var _bay_back_button: Button
+var _bay_banner_button: Button
+var _bay_present: bool = false
+var _bay_open: bool = false
 var _reveal_action: StringName = &""
 var _tab_stick_held: bool = false
 
@@ -349,6 +355,8 @@ func _forget_farm() -> void:
 func _on_farm_loaded() -> void:
 	finish_offer(_offer)
 	_attention.stop()
+	_bay_present = false
+	_bay_open = false
 	set_page(Page.DRIVE, false)
 	_comms_unread = false
 	_update_comms_dot()
@@ -601,9 +609,11 @@ func reveal(kind: StringName, index: int = 0) -> bool:
 	if target == null or not target.visible or target.disabled:
 		return false
 	var shop: bool = kind in [&"trade", &"wheels", &"can", &"buy"]
-	if shop and not _bram_scroll.visible:
+	if shop and not _bay_present:
 		return false
-	if kind == &"job":
+	if shop:
+		open_bay(false)
+	elif kind == &"job":
 		set_page(Page.TASKS, false)
 	elif kind in [&"spool", &"wrap"]:
 		set_page(Page.DRIVE, false)
@@ -612,7 +622,7 @@ func reveal(kind: StringName, index: int = 0) -> bool:
 		_job_requested = true
 		_show_jobs()
 	if kind in [&"job", &"trade", &"wheels", &"can", &"buy"]:
-		_focus_row(_page_scroll if kind == &"job" else _bram_scroll, target)
+		_focus_row(_page_scroll, target)
 	return true
 
 
@@ -1296,8 +1306,54 @@ func _build_pages() -> void:
 	_update_goal_way_chip()
 	_goal_card.hide()
 
-	# Bram's scroll stays parked in the stack until Part B moves it to its own bay page.
-	_bram_scroll.reparent(_page_stack, false)
+	# Quick re-entry button on DRIVE when parked in Bram's bay after pressing BACK.
+	_bay_banner_button = Button.new()
+	_bay_banner_button.name = "OpenBayButton"
+	_bay_banner_button.text = "OPEN BRAM'S BAY"
+	_bay_banner_button.theme_type_variation = ScopeTheme.PHONE_KEY
+	_bay_banner_button.focus_mode = Control.FOCUS_ALL
+	_bay_banner_button.custom_minimum_size = Vector2(0, scaled(36.0))
+	_size_key(_bay_banner_button, 14)
+	_bay_banner_button.pressed.connect(func() -> void: open_bay())
+	_bay_banner_button.hide()
+	_drive_page.add_child(_bay_banner_button)
+	_drive_page.move_child(_bay_banner_button, 0)
+
+	# --- BRAM'S BAY PAGE AREA (parked rows only; own title + BACK, no nested scrollbar) ---
+	_bay_page = VBoxContainer.new()
+	_bay_page.name = "BayPage"
+	_bay_page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_bay_page.add_theme_constant_override(&"separation", roundi(scaled(8.0)))
+	_bay_page.hide()
+	_page_stack.add_child(_bay_page)
+	var bay_head_rows := _make_card("BayHeaderCard")
+	_bay_page.add_child(bay_head_rows.get_parent())
+	var bay_head := HBoxContainer.new()
+	bay_head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_bay_title_label = Label.new()
+	_bay_title_label.name = "BayTitleLabel"
+	_bay_title_label.text = "BRAM'S BAY"
+	_bay_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_bay_title_label.add_theme_font_size_override(&"font_size", scaled_font(16))
+	_ink(_bay_title_label)
+	bay_head.add_child(_bay_title_label)
+	_bay_back_button = Button.new()
+	_bay_back_button.name = "BayBackButton"
+	_bay_back_button.text = "BACK"
+	_bay_back_button.theme_type_variation = ScopeTheme.PHONE_KEY_OUTLINE
+	_bay_back_button.focus_mode = Control.FOCUS_ALL
+	_size_key(_bay_back_button, 13)
+	_bay_back_button.pressed.connect(close_bay)
+	bay_head.add_child(_bay_back_button)
+	bay_head_rows.add_child(bay_head)
+	var bay_body_rows := _make_card("BayBodyCard")
+	_bay_page.add_child(bay_body_rows.get_parent())
+	_bram_scroll.reparent(bay_body_rows, false)
+	_bram_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_bram_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_bram_scroll.custom_minimum_size = Vector2.ZERO
+	_bram_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ink(_bram_label)
 
 	# --- TASKS PAGE (max 4 blocks) ---
 	_tasks_page = VBoxContainer.new()
@@ -1432,30 +1488,59 @@ func current_page() -> Page:
 	return _page
 
 
+func is_bay_open() -> bool:
+	return _bay_open
+
+
+func open_bay(animate: bool = true) -> void:
+	if not _bay_present:
+		return
+	var changed: bool = not _bay_open
+	_bay_open = true
+	_sync_pages(changed, animate)
+
+
+func close_bay() -> void:
+	if not _bay_open:
+		return
+	_bay_open = false
+	_sync_pages(true, true)
+
+
 func set_page(page: Page, animate: bool = true) -> void:
-	var changed: bool = _page != page
+	var changed: bool = _page != page or _bay_open
 	_page = page
+	_bay_open = false
+	_sync_pages(changed, animate)
+
+
+func _sync_pages(changed: bool, animate: bool) -> void:
 	if _drive_page == null:
 		return
-	_drive_page.visible = _page == Page.DRIVE
-	_tasks_page.visible = _page == Page.TASKS
-	_comms_page.visible = _page == Page.COMMS
-	if _page == Page.COMMS and not put_away:
+	_drive_page.visible = not _bay_open and _page == Page.DRIVE
+	_tasks_page.visible = not _bay_open and _page == Page.TASKS
+	_comms_page.visible = not _bay_open and _page == Page.COMMS
+	if _bay_page != null:
+		_bay_page.visible = _bay_open and _bay_present
+	if _bay_banner_button != null:
+		_bay_banner_button.visible = _bay_present and not _bay_open
+	if not _bay_open and _page == Page.COMMS and not put_away:
 		_comms_unread = false
 		_update_comms_dot()
 	_style_page_bar()
 	if changed:
 		_page_scroll.scroll_vertical = 0
+		var active_node: Control = _bay_page if (_bay_open and _bay_present) else [_drive_page, _tasks_page, _comms_page][int(_page)]
 		if animate and not GameSettings.reduced_effects() and is_inside_tree():
-			var active_node: Control = [_drive_page, _tasks_page, _comms_page][int(_page)]
 			if _page_tween != null:
 				_page_tween.kill()
 			active_node.modulate.a = 0.0
 			_page_tween = create_tween()
 			_page_tween.tween_property(active_node, "modulate:a", 1.0, PAGE_TURN_SECONDS).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		else:
-			for p: Control in [_drive_page, _tasks_page, _comms_page]:
-				p.modulate.a = 1.0
+			for p: Control in [_drive_page, _tasks_page, _comms_page, _bay_page]:
+				if p != null:
+					p.modulate.a = 1.0
 	_queue_fit_to_viewport()
 
 
@@ -1904,8 +1989,13 @@ func set_ore(ore: int) -> void:
 
 ## Bram's panel while the rover is parked in his bay.
 func show_bram(line: String, cost: int, ore: int, owned: bool) -> void:
+	var arrived: bool = not _bay_present
+	_bay_present = true
 	_bram_panel.show()
 	_bram_scroll.show()
+	if arrived:
+		_bay_open = true
+		_sync_pages(true, false)
 	_show_jobs()
 	_show_readings()
 	_bram_label.text = PlayerText.glue("BRAM: " + line)
@@ -2165,8 +2255,6 @@ func _fit_once() -> void:
 	_show_readings()
 	var content: VBoxContainer = _bezel.get_node("Screen/Content")
 	content.add_theme_constant_override("separation", roundi(scaled(8.0)))
-	if _bram_scroll.visible:
-		_bram_scroll.custom_minimum_size.y = minf(_bram_panel.get_combined_minimum_size().y, scaled(260.0))
 
 
 ## How much of `box` fits in `room` px from its top with no line of text and no key cut through: all of
@@ -2207,9 +2295,12 @@ static func _row_ends(box: VBoxContainer, top: float) -> Array[float]:
 func hide_bram() -> void:
 	if _offer in [&"trade", &"buy", &"can", &"wheels"]:
 		finish_offer(_offer)
+	_bay_present = false
+	_bay_open = false
 	_bram_panel.hide()
 	_bram_scroll.hide()
 	_job_requested = false
+	_sync_pages(true, false)
 	_refresh_strip()
 	_show_readings()
 	_show_jobs()
