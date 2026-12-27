@@ -5185,7 +5185,9 @@ func _perk_step(perk: Dictionary, level: int) -> Dictionary:
 			return {}
 		var value: float = step.value
 		if float(step.level) not in [10.0, 30.0, 60.0] or not is_finite(value) or value < 0.0 \
-				or (perk.base == 1 and value == 0.0) or (perk.base == 0 and value > 1.0):
+				or (perk.base == 1 and value == 0.0) or (perk.base == 0 and value > 1.0 and perk.id != "extra_strings"):
+			return {}
+		if perk.id == "extra_strings" and value not in [1.0, 2.0]:
 			return {}
 		if step.level <= level and step.level > best.get("level", 0):
 			best = step
@@ -5200,6 +5202,8 @@ const PERK_BASES: Dictionary[String, Array] = {
 	"extra_find": ["scavenging", 0.0],
 	"vent_trail": ["navigation", 1.0],
 	"case_presses": ["bypass", 1.0],
+	"extra_strings": ["electrics", 0.0],
+	"tidy_neat": ["electrics", 0.0],
 }
 
 
@@ -5215,7 +5219,7 @@ func _perk_row(perk_id: String) -> Dictionary:
 			push_error("Perk \"%s\" is not in PERK_BASES, so it does nothing." % perk_id)
 		return {}
 	var perk: Dictionary = DataManager.get_record(SKILLS_TABLE, perk_id, "perks")
-	if typeof(perk.get("base")) not in [TYPE_INT, TYPE_FLOAT] or perk.base != PERK_BASES[perk_id][1] \
+	if perk.get("id") != perk_id or typeof(perk.get("base")) not in [TYPE_INT, TYPE_FLOAT] or perk.base != PERK_BASES[perk_id][1] \
 			or not perk.get("skill") is String or perk.skill != PERK_BASES[perk_id][0] or not DataManager.has_record(SKILLS_TABLE, perk.skill, "skills"):
 		return {}
 	return perk
@@ -14468,23 +14472,23 @@ func mend_lamps(day: int, slot: int, actions: String, grade: String, player_id: 
 	if day != GameClock.get_day_index():
 		return {"ok": false, "reason": Lamps.NEW_DAY}
 	var mask := Lamps.today(lamp_strings, who, day)
-	if slot < 0 or slot >= Lamps.DAILY or mask & (1 << slot):
+	if slot < 0 or slot >= Lamps.daily(self, who) or mask & (1 << slot):
 		return {"ok": false, "reason": Lamps.GONE}
 	var job := Lamps.new(Lamps.draw(world_seed, day, slot))
-	if not job.replay(actions) or job.grade() != grade:
+	if not job.replay(actions) or job.grade(skill_perk("tidy_neat", who) > 0) != grade:
 		return {"ok": false, "reason": "Check the string again."}
 	var players: Dictionary = lamp_strings.get("players", {}).duplicate()
 	var row: Dictionary = players.get(who, {})
 	players[who] = {"day": day, "mask": mask | (1 << slot), "count": row.get("count", 0) + 1,
-		"neat": row.get("neat", 0) + int(job.grade() == "neat")}
+		"neat": row.get("neat", 0) + int(grade == "neat")}
 	var next := {"total": lamp_strings.get("total", 0) + 1, "players": players}
 	if not Lamps.valid(next):
 		return {"ok": false, "reason": "The book is full."}
 	lamp_strings = next
-	var xp := int(DataManager.get_record(SKILLS_TABLE, "lamp_" + job.grade(), "xp_sources").xp)
+	var xp := int(DataManager.get_record(SKILLS_TABLE, "lamp_" + grade, "xp_sources").xp)
 	_walk_xp("electrics", xp, who)
 	lamps_changed.emit()
-	return {"ok": true, "grade": job.grade(), "xp": xp}
+	return {"ok": true, "grade": grade, "xp": xp}
 
 
 ## Host: digs one of today's finds out of Returns Mountain (CurioCase) into `player_id`'s hands,

@@ -39,3 +39,31 @@ func test_case_press_limits() -> String:
 				if answer.get("grade") != grade:
 					return "Bypass %d, %d presses got %s." % [LEVELS[i], count, answer]
 		return "")
+
+
+const Lamps: GDScript = preload("res://scripts/world/lamp_strings.gd")
+const Trip: GDScript = preload("res://tests/test_twelve_hundred_tall.gd")
+
+
+func test_lamp_box_and_tidy_grade() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var who: String = guest.commands.state.local_player_id
+		Trip.stand(farm, who, Lamps.AT)
+		var day: int = GameClock.get_day_index()
+		for level: int in LEVELS:
+			farm.lamp_strings = {}
+			var daily: int = 3 + int(level >= 10) + int(level >= 60)
+			for slot: int in daily + 1:
+				_levels(farm, who, "electrics", level)
+				var job: Lamps = Lamps.new(Lamps.draw(farm.world_seed, day, slot))
+				for i: int in 5 * job.faults:
+					job.touch(1)
+				for lamp: int in job.dead.duplicate():
+					job.swap(lamp)
+				var grade: String = "neat" if level >= 30 else "tidy"
+				var reply: Dictionary = _ask(guest, &"mend_lamps", [day, slot, job.history, grade])
+				if reply.ok != (slot < daily) or (reply.ok and reply.xp != (3 if level >= 30 else 2)):
+					return "Electrics %d, slot %d got %s." % [level, slot, reply]
+			if not Lamps.valid(farm.lamp_strings) or farm.lamp_strings.players[who].neat != (daily if level >= 30 else 0):
+				return "Wrong saved strings at %d." % level
+		return "")
