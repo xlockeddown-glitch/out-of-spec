@@ -220,7 +220,6 @@ var put_away: bool = false
 var _phone_key: Button
 var _messages_key: Button
 var _message := ScopeTheme.label("", ScopeTheme.INK, 15)
-var _season := ScopeTheme.label("", ScopeTheme.INK_MUTED, 14)
 var _weather_label := ScopeTheme.label("Clear", ScopeTheme.CARD_INK_MUTED, 14)
 var _attention := Timer.new()
 var _shortcuts := HBoxContainer.new()
@@ -242,6 +241,7 @@ var _slide: Tween
 var _page_tween: Tween
 var _pulse_tween: Tween
 var _replaying: bool
+var _replay_time: String
 var _job_buttons: Dictionary[int, Button] = {}
 var _job_requested: bool
 var _offer: StringName
@@ -259,13 +259,22 @@ var _build_told: PackedStringArray = []
 ## The way back in the Olympus tube. It changes with every metre, so it is a reading and never news.
 var _way: String
 
+## Every phone on screen, so the actions menu can hand the keys to it.
+const PHONE_GROUP: StringName = &"field_phone"
+## Keys or a pad are turning the phone's pages. The phone is then an open panel to everybody
+## else, so the rover and the walkers wait. Nothing on it takes focus at any other time.
+var _keys_in: bool = false
+## Stick axes that already made their one move in this push.
+var _stick_spent: Dictionary[int, bool] = {}
+const STICK_PUSH: float = 0.5
+const STICK_REST: float = 0.3
+
 ## Three-page layout state (DRIVE, TASKS, COMMS).
 var _page: Page = Page.DRIVE
 var _page_bar: HBoxContainer
 var _page_buttons: Array[Button] = []
 var _page_icons: Array[_PageIcon] = []
 var _comms_dot: _UnreadDot
-var _comms_unread: bool = false
 ## The entry a scrolled reader is on while new ones settle in above it, while `_place_held`.
 var _place_box: Control
 var _place_held: bool = false
@@ -281,6 +290,7 @@ var _tasks_page: VBoxContainer
 var _comms_page: VBoxContainer
 var _footer_bar: HBoxContainer
 var _telemetry_card: PanelContainer
+var _way_label: Label
 var _drift_meter: BandMeter
 var _goal_card: PanelContainer
 var _goal_button: Button
@@ -353,8 +363,7 @@ func _forget_farm() -> void:
 	_molt_seen = false
 	_molt_told = ""
 	_build_told.clear()
-	_comms_unread = false
-	_update_comms_dot()
+	_forget_unread()
 
 
 ## A loaded farm has no unread news from the previous one and starts back on DRIVE.
@@ -364,8 +373,7 @@ func _on_farm_loaded() -> void:
 	_bay_present = false
 	_bay_open = false
 	set_page(Page.DRIVE, false)
-	_comms_unread = false
-	_update_comms_dot()
+	_forget_unread()
 	_cards()
 	strip.clear()
 
@@ -387,8 +395,7 @@ func _cards() -> void:
 func _forecast() -> void:
 	var season_name: String = String(Weather.season_for_day(GameClock.get_day_index())).capitalize()
 	var dusty: bool = Weather.storm_on(GameState.world_seed, GameClock.get_day_index())
-	_season.text = season_name
-	_season.visible = GameSettings.phone_card("weather") and not _storm_badge_label.visible
+	_weather_label.visible = GameSettings.phone_card("weather")
 	var sky: String = "Dust storm" if dusty else "Clear"
 	if _storm_badge_label != null and _storm_badge_label.visible:
 		sky = _storm_badge_label.text
@@ -403,8 +410,7 @@ func _latest(arrived: bool = false) -> void:
 		if put_away:
 			strip.notify_line(latest.who, PlayerText.glue(latest.text))
 		if not _comms_seen():
-			_comms_unread = true
-			_update_comms_dot()
+			GameState.phone_unread_letter = true
 		_keep_place()
 	_letter = latest
 	_messages_key.visible = GameSettings.phone_card("messages")
@@ -413,6 +419,7 @@ func _latest(arrived: bool = false) -> void:
 		_message.text = PlayerText.glue("%s: %s" % [letters[0].who, letters[0].text])
 	if _letters_card != null:
 		_letters_card.visible = _message.visible
+	_update_comms_dot()
 
 
 func _show_jobs() -> void:
@@ -433,6 +440,7 @@ func _show_log() -> void:
 	_comms_list.visible = on and not _comms_entries.is_empty()
 	_comms_empty_label.visible = not _comms_list.visible
 	_comms_empty_label.text = "No messages yet." if on else "The log is off in Settings."
+	_update_comms_dot()
 
 
 func _toggle() -> void:
@@ -470,6 +478,8 @@ func _switch(animate: bool = true) -> void:
 	if GameSettings.bus().offer_phone != self:
 		_offer = &""
 	put_away = GameSettings.put_away()
+	if put_away:
+		leave_keys()
 	_bezel.visible = not put_away
 	$Band.visible = not put_away
 	_shortcuts.visible = not put_away
@@ -612,8 +622,8 @@ func takes_jobs() -> bool:
 
 ## The scene has resolved shared keys (especially E) before asking to reveal a row. A key brings
 ## the phone out only for a row that can be pressed now; otherwise the key does what it always did.
-## With the phone out, a job or shop row on another page is shown first too: no key takes a job or
-## spends credits on a row the player cannot see.
+## With the phone out, a job or shop row on another page or scrolled out of the window is shown
+## first too: no key takes a job or spends credits on a row the player cannot see.
 func reveal(kind: StringName, index: int = 0) -> bool:
 	if not is_visible_in_tree() or PlaytestNotes.is_typing() or QuestsUI.other_panel_open(get_tree()):
 		return false
@@ -630,7 +640,7 @@ func reveal(kind: StringName, index: int = 0) -> bool:
 				target = _standards_box.get_child(index) as Button
 	if target == null or target.disabled:
 		return false
-	if not put_away and (kind in [&"spool", &"wrap"] or target.is_visible_in_tree()):
+	if not put_away and (kind in [&"spool", &"wrap"] or _row_in_view(target)):
 		return false
 	if kind == &"wrap" and not _wrap_open:
 		return false
@@ -655,6 +665,16 @@ func reveal(kind: StringName, index: int = 0) -> bool:
 	return true
 
 
+## The whole row is inside the page window, or fills it when the row is the taller one.
+func _row_in_view(row: Control) -> bool:
+	if not row.is_visible_in_tree():
+		return false
+	var window: Rect2 = _page_scroll.get_global_rect()
+	var box: Rect2 = row.get_global_rect()
+	var seen: float = minf(box.end.y, window.end.y) - maxf(box.position.y, window.position.y)
+	return seen >= minf(box.size.y, window.size.y) - 2.0
+
+
 func _focus_row(scroll: ScrollContainer, row: Control) -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -663,6 +683,8 @@ func _focus_row(scroll: ScrollContainer, row: Control) -> void:
 
 
 func _process(delta: float) -> void:
+	if _keys_in:
+		_mind_the_keys()
 	if not _keys_known or Controls.shown_pad() != _keys_pad:
 		_refresh_keys()
 	_commit_los()
@@ -715,6 +737,7 @@ static func _size_key(key: Button, base: int) -> void:
 
 
 func _ready() -> void:
+	add_to_group(PHONE_GROUP)
 	_keep_width()
 	get_viewport().size_changed.connect(_keep_width)
 	theme = ScopeTheme.theme()
@@ -897,6 +920,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	leave_keys()
 	if GameSettings.bus().offer_phone == self:
 		GameSettings.bus().offer_phone = null
 	QuestPin.remove_listener(_refresh_pinned)
@@ -1028,6 +1052,9 @@ func _refresh_quests_card() -> void:
 		sig.append(qid + "|" + label_text)
 	if sig != _open_quest_signature:
 		_open_quest_signature = sig
+		# A pin pressed by key is redrawn with new words: the keys stay on it.
+		var held: Control = _held_stop()
+		var held_name: StringName = held.name if held != null else &""
 		for child: Node in _open_quests_box.get_children():
 			_open_quests_box.remove_child(child)
 			child.queue_free()
@@ -1036,7 +1063,7 @@ func _refresh_quests_card() -> void:
 			var btn := Button.new()
 			btn.name = "PinQuest_" + qid
 			btn.theme_type_variation = ScopeTheme.PHONE_KEY_OUTLINE
-			btn.focus_mode = Control.FOCUS_ALL
+			btn.focus_mode = Control.FOCUS_ALL if _keys_in else Control.FOCUS_NONE
 			btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1044,6 +1071,8 @@ func _refresh_quests_card() -> void:
 			btn.text = str(entry["text"])
 			btn.pressed.connect(func() -> void: QuestPin.pin(qid))
 			_open_quests_box.add_child(btn)
+			if _keys_in and btn.name == held_name:
+				btn.grab_focus()
 	_quests_card.visible = _pinned_label.visible or _daily_ask_label.visible or not entries.is_empty()
 
 
@@ -1067,8 +1096,10 @@ func _refresh_tanks_card() -> void:
 		_ink(lbl)
 		_extra_tanks_box.add_child(lbl)
 		extra_count += 1
-	var main_tank: bool = _molt_label != null and _molt_label.visible
-	_tanks_caption.text = "WAY BACK" if _way != "" and extra_count == 0 else "DOME TANKS"
+	# The way back uses the same line of words but is on DRIVE.
+	var main_tank: bool = _molt_label != null and _molt_label.text != "" and _way == ""
+	if _molt_label != null:
+		_molt_label.visible = main_tank
 	_tanks_card.visible = main_tank or extra_count > 0
 
 
@@ -1202,7 +1233,7 @@ func _build_pages() -> void:
 	for i: int in PAGE_NAMES.size():
 		var btn := Button.new()
 		btn.name = "Page" + PAGE_NAMES[i].capitalize()
-		btn.focus_mode = Control.FOCUS_ALL
+		btn.focus_mode = Control.FOCUS_NONE
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.custom_minimum_size = Vector2(0, scaled(46.0))
 		btn.theme_type_variation = ScopeTheme.PHONE_TAB
@@ -1238,14 +1269,9 @@ func _build_pages() -> void:
 			btn.add_child(_comms_dot)
 		var idx: int = i
 		btn.pressed.connect(func() -> void: set_page(idx as Page))
-		btn.focus_entered.connect(func() -> void: set_page(idx as Page))
-		btn.gui_input.connect(_on_page_button_gui_input.bind(idx))
 		_page_bar.add_child(btn)
 		_page_buttons.append(btn)
 		_page_icons.append(icon)
-	for i: int in _page_buttons.size():
-		_page_buttons[i].focus_neighbor_left = _page_buttons[(i + _page_buttons.size() - 1) % _page_buttons.size()].get_path()
-		_page_buttons[i].focus_neighbor_right = _page_buttons[(i + 1) % _page_buttons.size()].get_path()
 
 	# 2. One-line warning banner under the page buttons, visible on all pages.
 	_warning_banner = PanelContainer.new()
@@ -1296,6 +1322,14 @@ func _build_pages() -> void:
 	_telemetry_card = telem_rows.get_parent() as PanelContainer
 	_drive_page.add_child(_telemetry_card)
 	var signal_row: Node = _link_label.get_parent()
+	# In the Olympus tube the way back is the first thing to read, on foot too.
+	_way_label = Label.new()
+	_way_label.name = "WayBackLabel"
+	_way_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_way_label.add_theme_font_size_override(&"font_size", scaled_font(18))
+	_ink(_way_label)
+	_way_label.hide()
+	telem_rows.add_child(_way_label)
 	_relay_label.reparent(telem_rows, false)
 	signal_row.reparent(telem_rows, false)
 	_lag_label.reparent(telem_rows, false)
@@ -1323,7 +1357,7 @@ func _build_pages() -> void:
 	_goal_button = Button.new()
 	_goal_button.name = "GoalToggleButton"
 	_goal_button.flat = true
-	_goal_button.focus_mode = Control.FOCUS_ALL
+	_goal_button.focus_mode = Control.FOCUS_NONE
 	_goal_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_goal_button.pressed.connect(_on_goal_pressed)
 	var goal_hbox := HBoxContainer.new()
@@ -1359,7 +1393,7 @@ func _build_pages() -> void:
 	_bay_banner_button.name = "OpenBayButton"
 	_bay_banner_button.text = "OPEN BRAM'S BAY"
 	_bay_banner_button.theme_type_variation = ScopeTheme.PHONE_KEY
-	_bay_banner_button.focus_mode = Control.FOCUS_ALL
+	_bay_banner_button.focus_mode = Control.FOCUS_NONE
 	_bay_banner_button.custom_minimum_size = Vector2(0, scaled(36.0))
 	_size_key(_bay_banner_button, 14)
 	_bay_banner_button.pressed.connect(func() -> void: open_bay())
@@ -1389,7 +1423,7 @@ func _build_pages() -> void:
 	_bay_back_button.name = "BayBackButton"
 	_bay_back_button.text = "BACK"
 	_bay_back_button.theme_type_variation = ScopeTheme.PHONE_KEY_OUTLINE
-	_bay_back_button.focus_mode = Control.FOCUS_ALL
+	_bay_back_button.focus_mode = Control.FOCUS_NONE
 	_size_key(_bay_back_button, 13)
 	_bay_back_button.pressed.connect(close_bay)
 	bay_head.add_child(_bay_back_button)
@@ -1533,6 +1567,164 @@ func _keep_unique_names() -> void:
 		bar.unique_name_in_owner = true
 
 
+## Hands the keys and the pad to the phone: arrows or the stick turn its pages and move over
+## its keys, B or Esc gives them back, and so does any key that drives. The first stop is a page
+## name or BACK, never a key that pays or accepts.
+func enter_keys() -> bool:
+	if _keys_in:
+		return true
+	if not is_visible_in_tree() or PlaytestNotes.is_typing() or QuestsUI.other_panel_open(get_tree(), self):
+		return false
+	if put_away:
+		GameSettings.toggle_phone()
+		if put_away:
+			return false
+	_keys_in = true
+	add_to_group(QuestsUI.MODAL_GROUP)
+	_stick_spent.clear()
+	for axis: JoyAxis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
+		if absf(Pads.left_stick()[axis]) >= STICK_REST:
+			_stick_spent[axis] = true
+	_set_stops(Control.FOCUS_ALL)
+	_first_stop().grab_focus()
+	return true
+
+
+func leave_keys() -> void:
+	if not _keys_in:
+		return
+	_keys_in = false
+	remove_from_group(QuestsUI.MODAL_GROUP)
+	var held: Control = _held_stop()
+	if held != null:
+		held.release_focus()
+	_set_stops(Control.FOCUS_NONE)
+
+
+func has_keys() -> bool:
+	return _keys_in
+
+
+func _set_stops(mode: Control.FocusMode) -> void:
+	var all: Array[Node] = _open_quests_box.get_children()
+	all.append_array(_page_buttons)
+	all.append_array([_goal_button, _bay_banner_button, _bay_back_button])
+	for stop: Control in all:
+		stop.focus_mode = mode
+
+
+func _first_stop() -> Control:
+	return _bay_back_button if _bay_open else _page_buttons[_page]
+
+
+## The phone's own key that has the focus, if any.
+func _held_stop() -> Control:
+	if not is_inside_tree():
+		return null
+	var held: Control = get_viewport().gui_get_focus_owner()
+	return held if held != null and is_ancestor_of(held) else null
+
+
+## What up and down move over: the page names as one row, then the open page's keys.
+func _stops() -> Array[Control]:
+	var stops: Array[Control] = [_page_buttons[_page]]
+	var rows: Array[Control] = [_bay_back_button, _bay_banner_button, _goal_button]
+	rows.append_array(_open_quests_box.get_children())
+	for row: Control in rows:
+		if row.is_visible_in_tree():
+			stops.append(row)
+	return stops
+
+
+## A panel that opened, or a phone that went away, takes the keys back. A stop that vanished
+## (BACK, after the bay closed) passes them to the next safe one.
+func _mind_the_keys() -> void:
+	if put_away or not is_visible_in_tree() or QuestsUI.other_panel_open(get_tree(), self):
+		leave_keys()
+	elif get_viewport().gui_get_focus_owner() == null:
+		_first_stop().grab_focus()
+	elif _held_stop() == null:
+		leave_keys()
+
+
+func _input(event: InputEvent) -> void:
+	if not _keys_in:
+		return
+	if event is InputEventMouseButton or event is InputEventScreenTouch:
+		if event.is_pressed():
+			leave_keys()
+		return
+	var stick := event as InputEventJoypadMotion
+	if stick != null:
+		_push_stick(stick)
+		return
+	var key := event as InputEventKey
+	if not event.is_pressed() or key != null and key.keycode in [KEY_SHIFT, KEY_CTRL, KEY_ALT, KEY_META]:
+		return
+	if event.is_action_pressed(&"ui_cancel"):
+		leave_keys()
+	elif event.is_action_pressed(&"ui_left", true):
+		_turn_page(-1)
+	elif event.is_action_pressed(&"ui_right", true):
+		_turn_page(1)
+	elif event.is_action_pressed(&"ui_up", true) or event.is_action_pressed(&"ui_focus_prev", true):
+		_move_stop(-1)
+	elif event.is_action_pressed(&"ui_down", true) or event.is_action_pressed(&"ui_focus_next", true):
+		_move_stop(1)
+	elif event.is_action_pressed(&"ui_accept", true) or event.is_action(&"phone_scroll_up") or event.is_action(&"phone_scroll_down"):
+		return
+	else:
+		# Any other key is the player going on with the game, and it still does its own job.
+		leave_keys()
+		return
+	get_viewport().set_input_as_handled()
+
+
+## One push of the stick is one move. A trigger is the throttle: the player drives on.
+func _push_stick(stick: InputEventJoypadMotion) -> void:
+	if stick.axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
+		if stick.axis_value >= STICK_PUSH:
+			leave_keys()
+		return
+	if not stick.axis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
+		return
+	get_viewport().set_input_as_handled()
+	if absf(stick.axis_value) < STICK_REST:
+		_stick_spent.erase(stick.axis)
+	elif absf(stick.axis_value) >= STICK_PUSH and not _stick_spent.has(stick.axis):
+		_stick_spent[stick.axis] = true
+		var way: int = 1 if stick.axis_value > 0.0 else -1
+		if stick.axis == JOY_AXIS_LEFT_X:
+			_turn_page(way)
+		else:
+			_move_stop(way)
+
+
+func _turn_page(way: int) -> void:
+	set_page(posmod(int(_page) + way, _page_buttons.size()) as Page)
+	_page_buttons[_page].grab_focus()
+
+
+## Past the last key, up and down scroll the page, so a page with nothing to press can be read.
+func _move_stop(way: int) -> void:
+	var stops: Array[Control] = _stops()
+	var at: int = maxi(stops.find(_held_stop()), 0)
+	var last: bool = at == stops.size() - 1
+	if way > 0 and last:
+		_scroll_log_by(_log_page_step() / 2)
+		return
+	if way < 0 and last and _page_scroll.scroll_vertical > 0 and (at == 0 or not _row_in_view(stops[at])):
+		_scroll_log_by(-_log_page_step() / 2)
+		return
+	at = clampi(at + way, 0, stops.size() - 1)
+	stops[at].grab_focus()
+	if at == 0:
+		_page_scroll.scroll_vertical = 0
+		_place_held = false
+	elif stops[at] != _bay_back_button:
+		_page_scroll.ensure_control_visible(stops[at])
+
+
 func current_page() -> Page:
 	return _page
 
@@ -1612,35 +1804,32 @@ func _comms_seen() -> bool:
 
 
 func _see_comms() -> void:
-	if _comms_seen() and _comms_unread:
-		_comms_unread = false
-		_update_comms_dot()
+	if _comms_seen():
+		_forget_unread()
 
 
+func _forget_unread() -> void:
+	GameState.phone_unread_log = false
+	GameState.phone_unread_letter = false
+	_update_comms_dot()
+
+
+## The dot speaks only for what COMMS would show: a card turned off in Settings is quiet here too.
 func _update_comms_dot() -> void:
-	if _comms_dot != null:
-		_comms_dot.visible = _comms_unread
-
-
-func _on_page_button_gui_input(event: InputEvent, idx: int) -> void:
-	if event.is_action_pressed(&"ui_right"):
-		var next: int = (idx + 1) % _page_buttons.size()
-		_page_buttons[next].grab_focus()
-		set_page(next as Page)
-		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed(&"ui_left"):
-		var prev: int = (idx + _page_buttons.size() - 1) % _page_buttons.size()
-		_page_buttons[prev].grab_focus()
-		set_page(prev as Page)
-		get_viewport().set_input_as_handled()
+	if _comms_dot == null:
+		return
+	var log_on: bool = GameSettings.phone_card("log") or not _attention.is_stopped()
+	_comms_dot.visible = GameState.phone_unread_log and log_on or GameState.phone_unread_letter and GameSettings.phone_card("messages")
 
 
 func _refresh_footer_buttons() -> void:
 	if _footer_bar == null:
 		return
+	# One key at a time, and one that works: a grey key shows only when none of the three can be used.
 	var spool_ready: bool = not _slot_spool_button.disabled
-	var show_spool: bool = spool_ready and (_offer == &"spool" or not _wrap_open)
-	var show_wrap: bool = _wrap_open and not show_spool
+	var wrap_ready: bool = _wrap_open and not _wrap_encoder_button.disabled
+	var show_spool: bool = spool_ready and (_offer == &"spool" or not wrap_ready)
+	var show_wrap: bool = not show_spool and (wrap_ready or _wrap_open and _loom_button.disabled)
 	var show_loom: bool = not show_wrap and not show_spool
 	_wrap_encoder_button.visible = show_wrap
 	_slot_spool_button.visible = show_spool
@@ -1988,13 +2177,15 @@ func set_molt(text: String, way: bool = false) -> void:
 		# The first line on a farm is where things stand, even an empty one or the row's old words.
 		_molt_seen = true
 		_molt_told = "" if progress else shown
-	if _molt_label.text == shown and _molt_label.visible == (text != "") and _way == (shown if way else ""):
+	if _molt_label.text == shown and _way == (shown if way else ""):
 		return
-	_molt_label.visible = text != ""
 	_molt_label.text = shown
 	var heading: String = shown if way else ""
 	if _way != heading:
 		_way = heading
+	_way_label.text = _way
+	_way_label.visible = _way != ""
+	_show_readings()
 	_refresh_tanks_card()
 	_refresh_strip()
 	if not way:
@@ -2097,11 +2288,11 @@ func _show_readings() -> void:
 	_relay_label.visible = signals
 	_link_label.get_parent().visible = signals
 	_lag_label.visible = signals
-	_relay_status_label.visible = rover_here and (driving or _silk_warning or not _slot_spool_button.disabled)
-	_spool_label.visible = rover_here and _has_spools and (not _slot_spool_button.disabled or _silk_warning)
+	_relay_status_label.visible = driving or _silk_warning or not _slot_spool_button.disabled
+	_spool_label.visible = _has_spools and _relay_status_label.visible
 	var has_readings: bool = _readings.visible and (_speed_label.visible or _battery_label.visible or _fuel_label.visible)
 	if _telemetry_card != null:
-		_telemetry_card.visible = signals or has_readings or _relay_status_label.visible or _spool_label.visible or _lights_label.visible or _build_label.visible
+		_telemetry_card.visible = _way != "" or signals or has_readings or _relay_status_label.visible or _spool_label.visible or _lights_label.visible or _build_label.visible
 	# Pulling to Starboard explicitly asks for this key, even with a different pin.
 	var lesson: Dictionary = GameState.quest_state.get("masa_pulling_to_starboard", {})
 	var zero: bool = not lesson.is_empty() and int(lesson.get("done", -1)) < 0 and not "zero" in lesson.get("steps_done", [])
@@ -2323,12 +2514,14 @@ func _fit_once() -> void:
 func hide_bram() -> void:
 	if _offer in [&"trade", &"buy", &"can", &"wheels"]:
 		finish_offer(_offer)
+	# Only a page that was covered by the bay starts at its top; one being read stays put.
+	var uncovered: bool = _bay_open
 	_bay_present = false
 	_bay_open = false
 	_bram_panel.hide()
 	_bram_scroll.hide()
 	_job_requested = false
-	_sync_pages(true, false)
+	_sync_pages(uncovered, false)
 	_refresh_strip()
 	_show_readings()
 	_show_jobs()
@@ -2542,12 +2735,15 @@ func _entry_box(entry: Dictionary) -> Control:
 	return box
 
 
-## Old saves replay lines without timestamps; never invent a time for them.
-func replay_log(lines: PackedStringArray) -> void:
+## `times` is when each line came, "" where nobody knows: old saves replay lines without
+## a time, and none is made up for them.
+func replay_log(lines: PackedStringArray, times: PackedStringArray = []) -> void:
 	_log_capacity = MAX_LOG_LINES
 	_replaying = true
-	for line: String in lines:
-		push_log(line)
+	for i: int in lines.size():
+		_replay_time = times[i] if i < times.size() else ""
+		push_log(lines[i])
+	_replay_time = ""
 	_replaying = false
 	_draw_log()
 
@@ -2627,7 +2823,7 @@ func _news(words: String, urgent: bool = false, who: String = "") -> void:
 	_log_lines.append(clean)
 	_comms_entries.append(_parse_comms_entry(clean, GameClock.format_now()))
 	_keep_unread()
-	_comms_unread = true
+	GameState.phone_unread_log = true
 	_update_comms_dot()
 	strip.post(line, urgent)
 
@@ -2654,15 +2850,15 @@ func push_log(line: String, refused: bool = false) -> void:
 		_prompt_at[clean] = now_msec
 	_last_log_msec = now_msec
 	_log_lines.append(clean)
-	var stamp: String = "" if _replaying else GameClock.format_now()
+	var stamp: String = _replay_time if _replaying else GameClock.format_now()
 	_comms_entries.append(_parse_comms_entry(clean, stamp))
 	var urgent: bool = refused or _refusal(clean)
-	if not _replaying and not _comms_seen():
-		_comms_unread = true
-		_update_comms_dot()
 	# A scene's old lines replayed on load are not new.
 	if not _replaying and not GameSettings.phone_card("log") and (urgent or _is_prompt(clean) or GameState.is_quest_or_job_notice(clean) or _is_urgent_notice(clean)):
 		_attention.start(Strip.SECONDS)
+	if not _replaying and not _comms_seen():
+		GameState.phone_unread_log = true
+		_update_comms_dot()
 	if put_away:
 		_keep_unread()
 		if not _replaying:

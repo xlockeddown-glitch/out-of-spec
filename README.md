@@ -106,7 +106,7 @@ Open `project.godot` in Godot 4.7 and press F5. Up to five farms are kept, liste
 | Esc | Close a panel |
 | F9 (debug builds) | Skip to the next morning |
 | F8 (debug builds) | Colour the ground by biome (press again to turn it off) |
-| Home | Take out the field phone or put it away. The watch shows news by default. Click it to open the phone |
+| Home | Take out the field phone or put it away. The watch shows news by default. Click it to open the phone. To turn its pages without a mouse, pick PHONE: TURN PAGES in the actions menu: arrows or the left stick move, Esc or B gives the keys back |
 | F11 | Open a playtest note. Enter saves, Esc or F11 cancels |
 | F12 | Tag out an instrument: hang a DO NOT USE tag on it, or take the tag off. F12 or Esc goes back, then closes it |
 | Tab, airlock, or ENTER DOME | Swap farm <-> dome |
