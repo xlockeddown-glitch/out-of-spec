@@ -653,7 +653,7 @@ func _refresh() -> void:
 	if (_picking_show or JOKE in _path) and day != _drawn_day:
 		_path.clear()
 	_drawn_day = day
-	_drawn_hello = GameState.talked_today(npc_id, who)
+	_drawn_hello = GameState.talked_today(npc_id, GameState.local_player_id)
 	# She has left the dome: the talk ends with her line, and stays ended.
 	_left_dome = _left_dome or _has_left()
 	if _over and not _left_dome and not _busy:

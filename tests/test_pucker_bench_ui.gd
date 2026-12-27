@@ -1188,6 +1188,8 @@ func test_open_appears_without_taking_a_choices_place() -> String:
 			GameSettings.set_text_size(size)
 			for at: int in 3:
 				_at("clear")
+				# Her joke for today is told, so it does not make a fourth choice.
+				NpcMoods.bond(GameState, PuckerCase.NPC, GameState.local_player_id, true)["joked"] = GameClock.get_day_index()
 				var talk: ConversationUI = await _odile_talk()
 				if talk == null or talk._choices.size() != 3:
 					_problems.append("Odile should have three things to talk about.")

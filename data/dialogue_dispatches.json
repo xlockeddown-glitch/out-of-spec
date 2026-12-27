@@ -720,6 +720,7 @@
     "row_renew": "Calibrate before the audit. It will be overdue by then",
     "row_gauge": "%s1. Dip the tank  %s2. Calibrate the gauge, the same day",
     "row_meter": "%s1. Test the pump meter  %s2. Adjust the meter, the same day",
+    "row_done": "Done: ",
     "row_fuel": " The farm tank needs fuel first",
     "row_fuel_wait": " Fuel for the farm tank comes tomorrow morning",
     "row_failed": "failed the last strict audit. Calibrate it again",

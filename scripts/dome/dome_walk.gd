@@ -92,7 +92,7 @@ func _dress() -> void:
 	var who: String = GameState.local_player_id
 	model.dress_suit(who)
 	model.set_loadout(GameState.loadout_of(who)["parts"])
-	model.set_coat_color(GameState.lab_coat_color(who))
+	model.set_coat_color(GameState.lab_coat_color(GameState.local_player_id))
 
 
 func _arrive() -> void:

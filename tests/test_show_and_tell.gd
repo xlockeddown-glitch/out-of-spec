@@ -200,8 +200,10 @@ func _talk(id: String) -> ConversationUI:
 
 func _on_page(talk: ConversationUI, words: String) -> Button:
 	var helper := State.new()
-	var more: Button = helper._find_button(talk, "More...")
-	if more != null and helper._find_button(talk, words) == null:
+	for turn: int in 4:  # A long talk can hold a choice more than one page on.
+		var more: Button = helper._find_button(talk, "More...")
+		if more == null or helper._find_button(talk, words) != null:
+			break
 		more.pressed.emit()
 	return helper._find_button(talk, words)
 
@@ -466,7 +468,7 @@ func test_catalog_comes_from_the_data() -> String:
 
 
 ## The Colony sections that hold goals, not finds: nobody can show a kite or a star picture.
-const GOALS: Array[String] = ["KITES", "STAR PICTURES", "TOWN LIGHTS", "OLD SUITS", "SURVEY NAILS", "PLAY IT BACK", "CROCKERY", "OLD SHAPES", "SNOW FRIENDS", "ON FOOT", "LOST PROPERTY", "BELT OUTPOST", "BOTTLE POST", "GLOW GNATS"]
+const GOALS: Array[String] = ["KITES", "STAR PICTURES", "TOWN LIGHTS", "OLD SUITS", "SURVEY NAILS", "PLAY IT BACK", "CROCKERY", "OLD SHAPES", "SNOW FRIENDS", "ON FOOT", "LOST PROPERTY", "BELT OUTPOST", "BOTTLE POST", "GLOW GNATS", "SAND CASTLES"]
 
 
 ## Every find the notebook can offer has its key in the data's list, found or not, and no goal has.

@@ -12,7 +12,8 @@ func test_original_six_for_sixty_days() -> String:
 	# that lay on the two house lots, and the few that those then took the place of.
 	# Batch 66 (footpaths, the turned bay and its job board, the moved Badlands sign) closed some spots and opened a few;
 	# only finds on those spots, and the few they displaced, moved. Ids and kinds are unchanged.
-	var expected: Dictionary[int, int] = {7: 2096071368, 384: 268776029}
+	# Batch 69 (the sand castle beach) closed the ground by the sand: the same, 53 and 26 finds of 1,200 moved.
+	var expected: Dictionary[int, int] = {7: 1127582727, 384: 721090788}
 	for world_seed: int in expected:
 		var days: Array[Dictionary] = []
 		for day: int in range(1, 61):

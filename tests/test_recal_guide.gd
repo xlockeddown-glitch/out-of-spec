@@ -65,7 +65,7 @@ func test_from_offer_to_stamp() -> String:
 						return "Could not calibrate " + id
 			if why != "":
 				return why
-			if id in [GAUGE, METER] and RecoveryChain.row_text(farm, id, "done").count("✓") != 2:
+			if id in [GAUGE, METER] and RecoveryChain.row_text(farm, id, "done").count(RecoveryChain.line("row_done")) != 2:
 				return "Show both checks after finishing " + id
 			if RecoveryChain.next_step(farm).step <= before.step:
 				return "No progress after " + id
@@ -308,12 +308,12 @@ func _compare(bench: CalBenchUI, hud: FieldPhoneHUD, panels: PanelTests) -> Stri
 	if panel._next.text != hud._recal_step.text or not "today" in panel._next.text:
 		return "The page and phone should see the dip."
 	for id: String in [GAUGE, METER]:
-		if not "✓" in RecoveryChain.row_text(GameState, id):
+		if not RecoveryChain.line("row_done") in RecoveryChain.row_text(GameState, id):
 			return "Missing first check for " + id
 	Days.set_day(Recal.today() + 1)
 	for id: String in [GAUGE, METER]:
 		var words: String = RecoveryChain.row_text(GameState, id)
-		if "✓" in words or not "dawn" in words:
+		if RecoveryChain.line("row_done") in words or not "dawn" in words:
 			return "Missing restart at dawn for " + id
 	return ""
 

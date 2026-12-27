@@ -788,14 +788,14 @@ static func row_text(farm: Node, id: String, action: String = "") -> String:
 	if id in [farm.FUEL_GAUGE_ID, farm.PUMP_METER_ID]:
 		var steps: String = line("row_gauge" if id == farm.FUEL_GAUGE_ID else "row_meter")
 		var finished: bool = action == "done" and farm._last_traceable_record(id).get("day", -1) == GameClock.get_day_index()
-		var first: String = "✓ " if finished or first_done(farm, id) else ""
+		var first: String = line("row_done") if finished or first_done(farm, id) else ""
 		var again: bool = action != "done" and first == ""
 		var fuel: String = ""
 		if action in ["pour", "take_can", "order", "buy_can", "earn_can"]:
 			fuel = line("row_fuel")
 		elif action == "fuel_wait":
 			fuel = line("row_fuel_wait")
-		return words + "." + fuel + "\n" + (steps % [first, "✓ " if finished else ""]) + (line("row_dawn") if again else "")
+		return words + "." + fuel + "\n" + (steps % [first, line("row_done") if finished else ""]) + (line("row_dawn") if again else "")
 	return words
 
 
