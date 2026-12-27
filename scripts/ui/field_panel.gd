@@ -81,10 +81,20 @@ func key(words: String, pressed: Callable) -> Button:
 ## The CLOSE key. On a pad it wears the badge of the button that does the same.
 func close_key(words: String, pressed: Callable) -> Button:
 	var button: Button = key(words, pressed)
+	close_badge(button)
+	return button
+
+
+static func close_badge(button: Button) -> void:
 	var badge: Label = ScopeTheme.badge(&"ui_cancel")
 	button.add_child(badge)
 	button.add_child(BadgeKeeper.new(badge))
-	return button
+	# Keep the same space as devices change so the keys beside Close stay put.
+	for state: StringName in [&"normal", &"hover", &"pressed", &"disabled", &"hover_pressed"]:
+		var face: StyleBox = button.get_theme_stylebox(state).duplicate()
+		face.content_margin_left = maxf(face.content_margin_left, 38)
+		face.content_margin_right = maxf(face.content_margin_right, 38)
+		button.add_theme_stylebox_override(state, face)
 
 
 ## Keeps a badge up to date while its key can be seen, so no panel has to.
