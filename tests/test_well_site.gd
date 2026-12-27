@@ -99,14 +99,19 @@ func test_each_stage_shows_its_parts() -> String:
 	var bolts: Node3D = site.find_child("Bolts", true, false)
 	var derrick: Node3D = site.find_child("Derrick", true, false)
 	var rod: Node3D = site.find_child("BitRod", true, false)
+	var still: Node3D = derrick.find_child("rod", true, false)
 	var cap: Node3D = site.find_child("Wellhead", true, false)
 	var problem: String = ""
 	site.refresh(_state("set"))
+	if not still.visible:
+		problem = "The derrick keeps its own rod until it is bolted."
 	if bolts.visible or is_zero_approx(derrick.rotation.x) or rod.visible or cap.visible:
 		problem = "A rig only set up stands unbolted, leaning, with no rod down."
 	site.refresh(_state("bolted"))
 	if problem == "" and (not bolts.visible or not is_zero_approx(derrick.rotation.x) or not rod.visible):
 		problem = "A bolted rig stands upright on its bolts."
+	if problem == "" and still.visible:
+		problem = "The working rod takes the place of the derrick's own."
 	var raised: float = rod.position.y
 	site.refresh(_state("drilling", 0, 1))
 	if problem == "" and rod.position.y >= raised:

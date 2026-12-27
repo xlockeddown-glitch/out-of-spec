@@ -98,6 +98,7 @@ func test_the_rod_works_in_sight_above_the_pipes() -> String:
 			var kelly: AABB = _bounds(site._rod, site._root, "Kelly")
 			_check(kelly.end.y > crown.position.y and kelly.end.y < crown.end.y - 0.1, what + "rod leaves the crown")
 			_check(_bounds(site._rod, site._root, "Stem").size.x * 0.5 < bore, what + "stem wider than the bore")
+			_check(site._auger.visible == (n == 0), what + "the auger shows only before the first pipe")
 			# Nothing of the derrick's own string may hide it.
 			for part: String in ["rod", "bit"]:
 				var own: MeshInstance3D = derrick.find_child(part, true, false)
