@@ -253,7 +253,7 @@ func _show_line(who: String, phase: String, water: Vector3) -> void:
 
 
 func fishing_pose(who: String, phase: String, water: Vector3 = Vector3.ZERO) -> void:
-	if phase != "cast":
+	if phase.trim_prefix("hot_") not in ["cast", "strike"]:
 		if not lines.has(who):
 			return
 		water = lines[who].water
@@ -916,7 +916,12 @@ func tick(now: int) -> void:
 		return
 	# A guest can move or leave before the reply to a cast arrives.
 	for who: String in farm._fish_bites.keys():
-		if not Fishing.at_spot(farm, who, farm._fish_bites[who].spot):
+		var bite: Dictionary = farm._fish_bites[who]
+		if Time.get_ticks_msec() - int(bite.t) > FishingBar.deadline(bite) or not Fishing.at_spot(farm, who, bite.spot):
+			farm.fish_cancel(who)
+	for who: String in farm._angling:
+		var memory: Dictionary = farm._angling[who]
+		if not farm._fish_bites.has(who) and (memory.streak > 0 or lines.has(who)) and not Fishing.at_spot(farm, who, memory.spot):
 			farm.fish_cancel(who)
 	for who: String in lines.keys():
 		if not is_out_on_farm(who) or farm.place_of(who) != ZonePresence.FARM:
@@ -1115,7 +1120,7 @@ func enter_area(player_id: String, area_id: String, pose: Array = [0.0, 0.0, 0.0
 func _move_area(player_id: String, to: String, move: Callable) -> void:
 	var from: String = _area_of(player_id)
 	if from != to and Fishing.AREA_SPOT_CELLS.has(from) and not _is_guest():
-		farm._fish_bites.erase(player_id)
+		farm.fish_cancel(player_id)
 	if _is_guest() or from == to or not (ElevatorRooms.has(from) or ElevatorRooms.has(to)):
 		move.call()
 	else:
@@ -1720,7 +1725,7 @@ func _on_player_joined(player_id: String) -> void:
 func _go_in(player_id: String) -> void:
 	fishing_pose(player_id, "")
 	if farm != null:
-		farm._fish_bites.erase(player_id)
+		farm.fish_cancel(player_id)
 	finders.erase(player_id)
 	if farm != null and not _is_guest():
 		farm.return_jar(player_id)

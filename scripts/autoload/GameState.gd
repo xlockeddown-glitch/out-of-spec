@@ -1540,7 +1540,8 @@ func fish_bite(spot_id: String, player_id: String = "") -> Dictionary:
 		_fish_bites[player] = bite
 		_fish_last_bite[player] = now
 		if spot_id in Fishing.OUTDOORS:
-			_walkers().fishing_pose(player, "cast", Fishing.float_at(self, player, spot_id))
+			var phase: String = "strike" if bite.special else "cast"
+			_walkers().fishing_pose(player, ("hot_" if bite.hot else "") + phase, Fishing.float_at(self, player, spot_id))
 	return Fishing.public_bite(bite)
 
 
@@ -1577,7 +1578,10 @@ func fish_reel(quality_pm: int, player_id: String = "") -> Dictionary:
 		memory.streak = int(memory.get("streak", 0)) + 1
 	got.hot = memory.get("streak", 0) >= 3
 	if outside:
-		_walkers().fishing_pose(player, "catch" if got.get("ok", false) else "reel")
+		var phase: String = "reel"
+		if got.has("species"):
+			phase = "prize" if bite.get("special", false) else "catch"
+		_walkers().fishing_pose(player, ("hot_" if got.hot else "") + phase)
 	DownstreamCase.landed(self, player, got)
 	PuckerCase.landed(self)
 	return got
@@ -10188,7 +10192,8 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 ## Host: puts a player at [place, depth], and starts or ends their cold with it.
 func _set_place(player_id: String, place: String, depth: int) -> void:
 	if place != place_of(player_id):
-		_fish_bites.erase(player_id)
+		if _angling.has(player_id) or _fish_bites.has(player_id):
+			fish_cancel(player_id)
 		_end_visit(player_id)
 		_air_stay.erase(player_id)
 		if _walkers().has_method(&"forget_room"):

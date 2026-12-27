@@ -41,6 +41,8 @@ var _landing: bool = false
 var _hot: bool = false
 var _press_word: String
 var _lesson: String
+var _stamp: Label
+var _flourish: Tween
 var _skip_input: bool = false
 ## The log, the bag or the notebook opened from this panel: while it is up, a press is its own.
 var _over: Control
@@ -347,6 +349,12 @@ func _build_bar(column: VBoxContainer) -> void:
 	_track.custom_minimum_size = BAR_SIZE
 	_track.draw.connect(_draw_track)
 	column.add_child(_track)
+	_stamp = ScopeTheme.label("", ScopeTheme.AMBER, 22)
+	_stamp.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_stamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_stamp.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_stamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_track.add_child(_stamp)
 	_again = ScopeTheme.button("CAST AGAIN", 22)
 	_again.pressed.connect(_cast)
 	_again.visible = false
@@ -454,6 +462,7 @@ func _play_input(event: InputEvent) -> void:
 
 func _cast() -> void:
 	_track.grab_focus()
+	_reset_card()
 	_again.hide()
 	_playing = false
 	_bar = null
@@ -481,6 +490,7 @@ func _cast() -> void:
 
 func _begin(bite: Dictionary, mode: int) -> void:
 	_hot = bite.get("hot", false)
+	_title.text = Fishing.spot_name(_spot).to_upper() + ("    Hot streak!" if _hot else "")
 	_bar = FishingBar.new(bite.level, bite.difficulty, null, bite.style, bite.special, mode)
 	_earliest = Time.get_ticks_msec() + Fishing.MIN_REEL_MSEC
 	_playing = true
@@ -526,7 +536,6 @@ func _cue() -> void:
 		words = "Easy catch. " + words
 	elif _bar.style == "steady":
 		words = "Steady. " + words
-	_title.text = Fishing.spot_name(_spot).to_upper() + ("    Hot streak!" if _hot else "")
 	_info.text = words + ("  " + _lesson if _lesson != "" else "")
 
 
@@ -596,6 +605,7 @@ func _reel() -> void:
 	_hot = got.get("hot", false)
 	_title.text = Fishing.spot_name(_spot).to_upper() + ("    Hot streak!" if _hot else "")
 	_track.queue_redraw()
+	_stamp.text = ""
 	if got.has("junk"):
 		_info.text = got.junk
 	elif got.get("ok", false):
@@ -625,6 +635,33 @@ func _show_catch(catch: Dictionary) -> void:
 		_picture.visible = _picture.texture != null
 	if int(catch.get("roe", 0)) > 0:
 		_info.text += "\n" + DownstreamCase.line("roe_line")
+	if _stamp != null:
+		var rare: bool = Fishing.species(catch.species).get("rarity") in ["rare", "legendary"]
+		var fresh: bool = catch.get("new", false)
+		_stamp.text = ("New!    " if fresh else "") + ("A rare catch!" if rare else "Landed!")
+		if rare or fresh:
+			EverydaySounds.ask(&"harvest")
+			_celebrate(_stamp, _info)
+
+
+func _reset_card() -> void:
+	if _flourish != null:
+		_flourish.kill()
+	_stamp.text = ""
+	_stamp.scale = Vector2.ONE
+	_stamp.rotation = 0
+	_info.scale = Vector2.ONE
+
+
+func _celebrate(stamp: Control, card: Control) -> void:
+	if GameSettings.reduced_effects():
+		return
+	stamp.pivot_offset = stamp.size / 2
+	card.pivot_offset = card.size / 2
+	_flourish = create_tween().set_parallel()
+	_flourish.tween_property(stamp, "scale", Vector2.ONE, 0.24).from(Vector2.ONE * 1.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_flourish.tween_property(stamp, "rotation", 0.0, 0.22).from(-0.06)
+	_flourish.tween_property(card, "scale", Vector2.ONE, 0.25).from(Vector2.ONE * 0.91).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 ## The line is in: a pad goes on from CAST AGAIN, or from CLOSE where there is no more to cast.

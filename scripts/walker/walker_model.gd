@@ -84,6 +84,14 @@ var _seen_close: bool = false
 var _carrier: String
 var _fuel_can: Node3D
 var _pole: Node3D
+var _shaft: MeshInstance3D
+var _straight: Mesh
+var _bent: ArrayMesh
+var _prize: MeshInstance3D
+var _school: MeshInstance3D
+var _ripples: MeshInstance3D
+var _spray: MeshInstance3D
+var _stars: MeshInstance3D
 var _line: MeshInstance3D
 var _float: Node3D
 var _cup: Node3D
@@ -265,15 +273,29 @@ func _put_away_pole() -> void:
 		_pole.hide()
 		_line.hide()
 		_float.hide()
+		_prize.hide()
+		_school.hide()
+		_ripples.hide()
+		_spray.hide()
+		_stars.hide()
 		if _carrier == GameState.local_player_id:
 			rotation.y = 0.0
 		_refresh_can()
 
 
-func place_line(water: Vector3, tilt: float, flight: float, dip: float) -> void:
+func place_line(water: Vector3, tilt: float, flight: float, dip: float, bent: bool = false) -> void:
 	if _pole == null:
 		_pole = RiverLook.fishing_gear("pole")
 		_hands[1].add_child(_pole)
+		_shaft = _pole.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+		_straight = _shaft.mesh
+		_prize = RoundKit.node(self, "Catch", "rod_catch", _draw_prize)
+		_school = RoundKit.node(self, "Shadow", "rod_shadow", _draw_shadow)
+		_ripples = RoundKit.node(self, "Ripples", "rod_ring", _draw_ring)
+		_spray = RoundKit.node(self, "Splash", "rod_splash", _draw_splash)
+		_stars = RoundKit.node(self, "Stars", "rod_stars", _draw_stars)
+		for part: MeshInstance3D in [_school, _ripples, _spray, _stars]:
+			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_line = TunnelLook.part(TunnelLook.box(Vector3(0.016, 1, 0.016)), Vector3.ZERO, TunnelLook.flat_mat(Color("#f4e6c4")))
 		add_child(_line)
 		_float = TunnelLook.part(TunnelLook.sphere(0.13), Vector3.ZERO, TunnelLook.flat_mat(Color("#de5846")))
@@ -288,13 +310,76 @@ func place_line(water: Vector3, tilt: float, flight: float, dip: float) -> void:
 	global_rotation.y = atan2(-toward.x, -toward.z)
 	var pole_basis := global_basis * Basis(Vector3.RIGHT, tilt)
 	_pole.global_transform = Transform3D(pole_basis, _hands[1].global_position - pole_basis.y * 0.23)
-	var tip := _pole.global_position + pole_basis.y * 2.06
+	if bent and _bent == null:
+		# Curve the painted tip once. Leave the shared mesh untouched.
+		var arrays: Array = _straight.surface_get_arrays(0)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		for i: int in points.size():
+			points[i].z -= 0.32 * pow(points[i].y / 2.06, 3)
+		arrays[Mesh.ARRAY_VERTEX] = points
+		_bent = ArrayMesh.new()
+		_bent.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_shaft.mesh = _bent if bent else _straight
+	var tip := _pole.global_position + pole_basis.y * 2.06 - pole_basis.z * (0.32 if bent else 0.0)
 	var end := (tip + Vector3.DOWN * 0.45).lerp(water, flight)
 	end.y += 2.0 * flight * (1.0 - flight) - 0.15 * dip
 	_float.global_position = end
 	var span: Vector3 = end - tip
 	var turn := Basis(Quaternion(Vector3.DOWN, span.normalized()))
 	_line.global_transform = Transform3D(turn.scaled_local(Vector3(1, span.length(), 1)), (tip + end) * 0.5)
+
+
+func fishing_effects(water: Vector3, phase: String, hot: bool, age: float, still: bool) -> void:
+	var prize: bool = phase == "prize"
+	_school.visible = phase == "strike" and age < FishingBar.HINT
+	_school.global_position = water + Vector3.UP * 0.04
+	_school.rotation.y = 0.0 if still else 0.32 * sin(age * 3)
+	_ripples.visible = hot
+	_ripples.global_position = water + Vector3.UP * 0.025
+	_ripples.scale = Vector3.ONE * (1.0 if still else 1.0 + 0.06 * sin(age * 3))
+	_prize.visible = prize and (still or age >= 0.32)
+	_prize.global_position = _hands[0].global_position + global_basis * Vector3(-0.1, 0.18, -0.19)
+	_stars.visible = _prize.visible and (still or age < 1.25)
+	_stars.position = _prize.position
+	_stars.scale = Vector3.ONE * (1.0 if still else smoothstep(0.32, 0.85, age))
+	_spray.visible = prize and not still and age < 0.55
+	var t: float = clampf(age / 0.55, 0.0, 1.0)
+	_spray.global_position = water + Vector3.UP * 2.4 * t * (1.0 - t)
+	_spray.scale = Vector3.ONE * (0.25 + t)
+	if prize:
+		_line.hide()
+		_float.hide()
+
+
+static func _draw_prize(kit: RoundKit) -> void:
+	kit.box(Vector3(0.6, 0.3, 0.2), Color("#ffae56"))
+	kit.box(Vector3(0.4, 0.1, 0.2), Color("#fff2cb"), Vector3.DOWN * 0.15)
+	kit.box(Vector3(0.2, 0.4, 0.1), Color("#f07450"), Vector3.RIGHT * 0.38)
+	kit.box(Vector3(0.3, 0.1, 0.1), Color("#f07450"), Vector3.UP * 0.18)
+	kit.box(Vector3(0.1, 0.1, 0.22), Color("#382e47"), Vector3(-0.18, 0.04, 0))
+
+
+static func _draw_shadow(kit: RoundKit) -> void:
+	kit.box(Vector3(1.5, 0.04, 0.6), Color("#275661"), Vector3.ZERO, Vector3.ZERO, 0.28)
+	kit.box(Vector3(0.4, 0.04, 0.7), Color("#275661"), Vector3.RIGHT * 0.8)
+	for i: int in 4:
+		kit.lathe([Vector2(0.08, 0), Vector2(0.1, 0.05), Vector2(0.04, 0.12)], [Color("#cef9ed")], Vector3(i * 0.25 - 0.5, 0.05, 0.24 * cos(i * 3)))
+
+
+static func _draw_ring(kit: RoundKit) -> void:
+	for r: float in [1.1, 1.4]:
+		kit.lathe([Vector2(r, 0), Vector2(r + 0.05, 0.02), Vector2(r + 0.1, 0)], [Color("#93f1ce")])
+
+
+static func _draw_splash(kit: RoundKit) -> void:
+	for i: int in 9:
+		kit.box(Vector3(0.1, 0.2, 0.1), Color("#b9eff7"), Vector3(0.5, 0.06 * (i % 3), 0).rotated(Vector3.UP, i * TAU / 9))
+
+
+static func _draw_stars(kit: RoundKit) -> void:
+	for at: Vector3 in [Vector3(-0.5, 0.1, 0), Vector3(0.15, 0.43, 0), Vector3(0.6, 0.26, 0)]:
+		kit.square_box(Vector3(0.06, 0.22, 0.06), Color("#ffda73"), at)
+		kit.square_box(Vector3(0.19, 0.06, 0.06), Color("#fff1ae"), at)
 
 
 ## Busy hands put the cup away. Only this player's own walker gives the cup up: a friend's is

@@ -41,7 +41,7 @@ static func sync(parent: Node3D, followers: Dictionary, targets: Dictionary, are
 			follower.species_id = id
 			parent.add_child(follower)
 			followers[player] = follower
-		follower.follow(targets[player], area, delta)
+		follower.follow(targets[player], area, delta, player)
 
 
 ## True while this player's companion is beside them: on the farm, or in a cave that lets it in.
@@ -109,7 +109,7 @@ func _add_bubble() -> void:
 	_speech_in = randf_range(SPEECH_INTERVAL.x, SPEECH_INTERVAL.y)
 
 
-func follow(target: Node3D, area: WalkArea, delta: float) -> void:
+func follow(target: Node3D, area: WalkArea, delta: float, player: String = "") -> void:
 	var offset := FOLLOW_OFFSET.rotated(Vector3.UP, target.global_rotation.y)
 	var at := target.global_position + offset
 	if area != null:
@@ -154,6 +154,13 @@ func follow(target: Node3D, area: WalkArea, delta: float) -> void:
 			paws.ground(global_position)
 	else:
 		_visual.position.y = absf(sin(_phase)) * (0.09 if moving else 0.015) * _hop
+	if not moving and CoopWalkers.lines.has(player):
+		var line: Dictionary = CoopWalkers.lines[player]
+		var toward: Vector3 = line.water - global_position
+		rotation.y = atan2(-toward.x, -toward.z)
+		if not GameSettings.reduced_effects() and line.phase.trim_prefix("hot_") in ["catch", "prize"]:
+			var t: float = clampf((Time.get_ticks_msec() - line.start) / 480.0, 0, 1)
+			_visual.position.y += 0.8 * t * (1.0 - t)
 	if _visual is TarantulaRig:
 		(_visual as TarantulaRig).pace = 1.0 if moving else 0.0
 	elif _visual is PetModel:

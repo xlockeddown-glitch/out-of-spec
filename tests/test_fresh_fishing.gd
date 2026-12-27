@@ -169,3 +169,173 @@ func test_host_privacy_streak_and_rejected_reels() -> String:
 			why = "Accepted invalid reel " + str(attempt)
 	helper._done(farm)
 	return why
+
+
+const Pages: GDScript = preload("res://tests/test_planboard_kestrel_ui.gd")
+const Friends: GDScript = preload("res://tests/test_fishing_pole.gd")
+
+
+func _press(ui: FishingUI, device: String, side: int = 0) -> void:
+	var event: InputEvent
+	match device:
+		"mouse":
+			var click := InputEventMouseButton.new()
+			click.button_index = MOUSE_BUTTON_LEFT
+			click.position = ui._track.get_global_rect().get_center() + Vector2(side * 60, 0)
+			click.pressed = true
+			event = click
+		"pad":
+			var pad := InputEventJoypadButton.new()
+			pad.button_index = JOY_BUTTON_A if side == 0 else (JOY_BUTTON_DPAD_LEFT if side < 0 else JOY_BUTTON_DPAD_RIGHT)
+			pad.pressed = true
+			event = pad
+		_:
+			var key := InputEventKey.new()
+			key.keycode = KEY_E if side == 0 else (KEY_LEFT if side < 0 else KEY_RIGHT)
+			key.physical_keycode = key.keycode
+			key.pressed = true
+			event = key
+	ui._input(event)
+	ui._process(0.0)
+
+
+func _bite(kind: String) -> Dictionary:
+	return {"ok": true, "level": 20, "difficulty": 0.5, "style": "steady" if kind == "special" else kind, "special": kind == "special"}
+
+
+func test_all_steps_from_each_device_beside_the_phone() -> String:
+	return await Pages.new()._with_state(func() -> String:
+		var root: Window = (Engine.get_main_loop() as SceneTree).root
+		var prior: float = root.content_scale_factor
+		var size: Vector2i = root.size
+		root.size = Vector2i(1024, 576)
+		root.content_scale_factor = 1.25
+		var phone: FieldPhoneHUD = preload("res://ui/field_phone_hud.tscn").instantiate()
+		root.add_child(phone)
+		var ui: FishingUI = FishingUI.open_fishing(root, TANK)
+		ui.set_process(false)
+		var why: String = ""
+		for device: String in ["key", "mouse", "pad"]:
+			for kind: String in GAMES + ["junk"]:
+				ui._begin(_bite(kind), MinigameSettings.Mode.STANDARD)
+				ui._landing = false
+				ui._process(0.0)
+				var bar: FishingBar = ui._bar
+				for frame: int in 3:
+					await root.get_tree().process_frame
+				var panel: Control = ui._title.get_parent().get_parent().get_parent()
+				if panel.get_global_rect().intersects(phone.get_global_rect()) or not ui.get_global_rect().encloses(panel.get_global_rect()) or phone.put_away:
+					why = "Panel %s beside phone %s" % [panel.get_global_rect(), phone.get_global_rect()]
+				if bar.special:
+					_press(ui, device)
+					if bar.reeling or not "shadow" in ui._info.text:
+						why = "No hint"
+					ui._process(1.5)
+				for i: int in bar.rounds:
+					if bar.tug():
+						_press(ui, device)
+						ui._process(1.236)
+					elif not bar.steering():
+						bar.marker = bar.center
+					_press(ui, device, bar.turn if bar.steering() else 0)
+				if not bar.finished or bar.result().quality < 0.74 or not ui._landing:
+					why = "Could not play %s by %s" % [kind, device]
+		ui.free()
+		phone.free()
+		root.size = size
+		root.content_scale_factor = prior
+		return why)
+
+
+func test_lost_cast_and_reel_and_close_during_each_step() -> String:
+	return await Pages.new()._with_state(func() -> String:
+		var root: Window = (Engine.get_main_loop() as SceneTree).root
+		var saved: Callable = FarmCommands.remote
+		var actions: Array[StringName] = []
+		var why: String = ""
+		FarmCommands.guest = true
+		FarmCommands.remote = func(action: StringName, _args: Array) -> Variant:
+			actions.append(action)
+			return "" if action == &"fish_cancel" else null
+		var ui: FishingUI = FishingUI.open_fishing(root, TANK)
+		if not "No reply" in ui._info.text or actions != [&"fish_bite", &"fish_cancel"]:
+			why = "Lost cast"
+		ui._begin(_bite("special"), MinigameSettings.Mode.OFF)
+		ui._step(1.5, false)
+		ui._step(0, true)
+		ui._earliest = 0
+		ui._process(0)
+		if ui._bar != null or not "No reply" in ui._info.text or actions.slice(2) != [&"fish_reel", &"fish_cancel"]:
+			why = "Lost reel"
+		ui.free()
+		FarmCommands.remote = saved
+		FarmCommands.guest = false
+		GameState.new_farm()
+		GameState.fishing_poles[ME] = {"kind": "spare"}
+		var at: Vector2 = WestRiver.bridge_at()
+		CoopWalkers.stand(ME, Vector3(at.x, 0, at.y))
+		for step: int in 4:
+			GameState._fish_last_bite.clear()
+			ui = FishingUI.open_fishing(root, Fishing.WEST_RIVER)
+			ui._begin(_bite("special"), MinigameSettings.Mode.STANDARD)
+			for i: int in step:
+				ui._step(6, false)
+			ui.close()
+			if CoopWalkers.lines.has(ME) or GameState._fish_bites.has(ME) or ui._playing:
+				why = "Closing left a line"
+			await root.get_tree().process_frame
+		return why)
+
+
+func test_two_players_share_water_but_not_bites() -> String:
+	var link: Friends = Friends.new()
+	return link._play(func(farm: State, guest: Node) -> String:
+		var who: String = guest.commands.state.local_player_id
+		for player: String in [ME, who]:
+			farm.fishing_poles[player] = {"kind": "spare"}
+			link._walk(player, WestRiver.bridge_at())
+		farm.player_skill_xp[who] = {"fishing": farm.xp_for_level(5)}
+		farm._angling[who] = {"last": "steady", "run": 2}
+		var mine: Dictionary = farm.fish_bite(Fishing.WEST_RIVER, ME)
+		var theirs: Dictionary = link._ask(guest, &"fish_bite", [Fishing.WEST_RIVER])
+		if mine.get("style") != "steady" or theirs.get("style") != "double" or farm._fish_bites.size() != 2:
+			return "The two bites did not stay separate"
+		if FarmCommands.problem(&"fish_reel", [800, "steady"]) == "":
+			return "Guest picked a style"
+		farm._fish_bites[who].special = true
+		farm.walkers_node.fishing_pose(who, "strike", farm.walkers_node.lines[who].water)
+		farm._fish_bites[who].t -= 2000
+		var got: Dictionary = link._ask(guest, &"fish_reel", [750])
+		if not got.ok or not farm._fish_bites.has(ME) or farm._angling[who].streak != 1 or farm._angling[ME].streak != 0:
+			return "Guest reeled the host's fish"
+		if guest.commands.walkers.lines[who].phase != "prize" or farm.walkers_node.lines[ME].phase != "cast":
+			return "The host did not share the rare finish"
+		link._walk(who, Vector2.ZERO)
+		farm.walkers_node.tick(Time.get_ticks_msec())
+		if farm.walkers_node.lines.has(who) or farm._angling[who].streak != 0:
+			return "Streak or pose followed the guest"
+		farm.fish_cancel(ME)
+		return "")
+
+
+func test_rare_pose_reduced_effects_and_cleanup() -> String:
+	var prior: bool = GameSettings.reduced_effects()
+	var model := WalkerModel.new(ME)
+	(Engine.get_main_loop() as SceneTree).root.add_child(model)
+	var why: String = ""
+	for reduced: bool in [false, true]:
+		GameSettings.set_reduced_effects(reduced)
+		for phase: String in ["hot_strike", "prize"]:
+			model._motion.fish(model, Vector3(0, 0, -4), phase, 0.13)
+			var start: Transform3D = model._arms[1].transform
+			model._motion.fish(model, Vector3(0, 0, -4), phase, 0.85)
+			if reduced != start.is_equal_approx(model._arms[1].transform):
+				why = "Wrong motion for " + phase
+			if phase == "prize" and not model._prize.visible:
+				why = "No fish in hand"
+	model._put_away_pole()
+	if model._prize.visible or model._school.visible or model._ripples.visible:
+		why = "Fishing effects left behind"
+	model.free()
+	GameSettings.set_reduced_effects(prior)
+	return why
