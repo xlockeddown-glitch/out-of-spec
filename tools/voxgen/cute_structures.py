@@ -14,6 +14,7 @@ from cute_mesh_glb import MeshModel, superquadric, tube
 from voxbevel import bevel_geometry
 
 import build_models as bm
+import build_maybe
 import cute_basalt
 import cute_landing
 import cute_survey
@@ -22,7 +23,7 @@ from voxlib import Model, hex_rgb
 
 STRUCTURES = (
     "scatter_pebbles_cluster", "field_survey_tripod", "steering_encoder_jig",
-    "bram_bay", "drop_pod", "aud1t", "relay_mast",
+    "bram_bay", "drop_pod", "aud1t", "relay_mast", "maybe_shed",
     "geodesic_lab", "dome_room", "dome_bench", "cal_station", "dome_hvac_chiller",
     "cal_pad_sign", "water_cistern", "solar_array_skid", "twin_column_air_dryer",
     "portable_core_drill", "px1_rotary_table", "seismic_thumper", "rover_docking_pad",
@@ -155,6 +156,7 @@ def _index() -> dict[str, tuple]:
         found[name] = (lambda n=name: cute_survey.source_model(n), scale)
     for name in cute_landing.SOURCE_LIGHTS:
         found[name] = (lambda n=name: cute_landing.source_model(bm.OUT / "source", n), .2)
+    found["maybe_shed"] = (build_maybe.maybe_shed, .1)
     return found
 
 
@@ -1152,9 +1154,11 @@ CANOPIES = {"geodesic_lab": _lab, "dome_room": _room, "terrarium": _terrarium, "
 
 
 def write_structure(model, target, bevel):
-    if model.name == "relay_mast":
-        import cute_round_buildings
-        cute_round_buildings.relay().write_glb(target)
+    if model.name in ("relay_mast", "maybe_shed"):
+        # The shuttle tools import the palette above while loading.
+        from cute_round_buildings import relay, shed
+        drawing = relay() if model.name == "relay_mast" else shed()
+        drawing.write_glb(target)
         return
     if model.name not in SCULPTS and model.name not in CANOPIES:
         model.write_glb(target, bevel=bevel)

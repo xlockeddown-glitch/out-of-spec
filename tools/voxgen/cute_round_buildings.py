@@ -132,5 +132,83 @@ def sheet(m: Hopper, yaw: float, width: int) -> None:
     proof.save(Path(__file__).parent / "sheets" / (m.name+".png"))
 
 
+def shed() -> Hopper:
+    """The Maybe. Tenth-meter grid, front on -Z. Keep the three smoke origins."""
+    import build_maybe as c
+    from cute413_shuttle import outline
+
+    m = Hopper("maybe_shed")
+    m.roughness = .91
+    m.deck("walls", c.WALNUT, (0, 1.5, 1), (57, 3, 45), 11, .7, 6)
+    m.deck("walls", c.CREAM, (0, 16, 1), (56, 28, 44), 11, 1.7, 6)
+    for y, tint in ((4, c.CEDAR), (28, c.OAK)):
+        m.deck("walls", tint, (0, y, 1), (57, 2.9, 45), 11.5, .66, 6)
+
+    # A rolled moss cap pulled down over one ear. The brow lifts above the door.
+    rows: list[np.ndarray] = []
+    for y, scale in ((27, .86), (27, .97), (28, 1), (29.6, 1), (31, .97),
+                     (34, .82), (36.4, .61), (37.6, .38), (38, .12)):
+        x, z = outline(66, 53, 18, 8, 6, 3).T*scale
+        rise = np.exp(-((x/14)**2))*np.maximum(z, 0)/6 - x/14
+        rows.append(np.stack([x, y+rise*scale, 2.5-z], axis=1))
+    m.skin("roof", [(2, c.PINE), (4, c.LEAF), (8, c.MOSS)], rows, ends=True)
+    # The old sewn patch follows the slope of the roof above the locker.
+    patch = np.array([17., 35.77, -9.])
+    tilt = rotation_to(unit(np.array([.277, 1., -.122])))
+    m.deck("roof", c.BISCUIT, patch, (10, 1.2, 8), 1.55, .35, rot=tilt)
+    for side in (-1, 1):
+        for z in (-2, 0, 2):
+            m.oval("roof", c.GOLD, patch+tilt @ [4*side, .61, z], (.69, .25, .28), lat=4, lon=8)
+    for i, (x, z, top, r) in enumerate(((-19, 6, 47, 2.55), (1, 5, 50, 4), (16, 1, 45, 3))):
+        for y, radius, h, tint in ((top-6, r, 10, [c.COPPER, c.CREAM, c.STEEL][i]),
+                                   (top-7, r+1, 2, c.PATINA), (top-2, r+.85, 2, c.BRASS),
+                                   (top-.8, r+.65, 1.6, c.WALNUT), (top-.2, r-.5, .4, c.INK)):
+            m.disc("stacks", tint, (x, y, z), Y, radius, h, 16)
+    # Different sizes, different tilts. Even the panes can't agree on square.
+    for x, y, r, angle in ((-17.5, 14.7, 4.7, -.24), (17.5, 16, 5.6, .34)):
+        center = np.array([x, y, -21.3])
+        for tint, size, depth in ((c.WALNUT, r, 0), (c.BRASS, r-.6, 1), (c.SEA, r-1.25, 1.5)):
+            m.disc("windows", tint, center-depth*Z, Z, size, 2, 24)
+        for a in (angle, angle+pi/2):
+            reach = (r-1)*(X*np.cos(a)+Y*np.sin(a))
+            m.pipe("windows", c.MAPLE, [center-reach-2.55*Z, center+reach-2.55*Z], .4)
+        m.box("windows", c.OAK, (x, y-r, -22), (2*r+1, 1.35, 5), .6, .44)
+        m.disc("windows", c.MINT, center+X*1.4+Y*2.3-Z*2.51, Z, .58, .2, 10)
+
+    # One sill has a tiny pot with a pair of leaves.
+    m.disc("windows", c.COPPER, (20, 11.9, -24), Y, 1.42, 2.2)
+    m.disc("windows", c.GOLD, (20, 12.92, -24), Y, 1.6, .52)
+    for side in (-1, 1):
+        m.oval("windows", c.LEAF if side < 0 else c.LIME, (20+side, 14, -24),
+               (.67, 1.83, .72), .9, axis=(side, 1, 0), lon=8)
+
+    # An arched door with a little ship's wheel for a window.
+    for tint, w, h, z in ((c.WALNUT, 19, 22, -21.4), (c.TOAST, 17.5, 21, -22.6),
+                          (c.CEDAR, 15, 20, -23.25)):
+        m.box("door", tint, (0, h/2+1, z), (w, h, 2.1), w*.49, .43, steps=6)
+    for tint, r, z in ((c.WALNUT, 4.5, -24), (c.GOLD, 3.87, -24.5), (c.SEA, 3.06, -25)):
+        m.disc("door", tint, (0, 14, z), Z, r, 1.4, 24)
+    for v in (X, Y):
+        m.pipe("door", c.MAPLE, [Y*14-Z*25.8-v*3.3, Y*14-Z*25.8+v*3.3], .35)
+    m.oval("door", c.GOLD, (5.35, 8, -24.6), (1.12,)*3, 1)
+    for y, w, z, tint in ((.7, 20, -28, c.TOAST), (2, 18, -25, c.BISCUIT)):
+        m.deck("sill", tint, (0, y, z), (w, 1.4, 10), 2.7, .45)
+    for tint, z, w, h in ((c.WALNUT, -23, 24, 8.5), (c.MILK, -25, 22.6, 7.6)):
+        m.box("sign", tint, (0, 26, z), (w, h, 2.6), 2, .55, steps=4)
+    for side in (-1, 1):
+        m.disc("sign", c.BRASS, (side*10, 26, -26.3), Z, .56, .32, 10)
+
+    # Tool locker under the short side roof, with a brass latch and air vents.
+    m.deck("awning", c.PINE, (30, 21, 1), (14, 2.7, 27), 4, .8)
+    m.deck("awning", c.LEAF, (30, 22.3, 1), (14, 1.6, 27), 4, .54)
+    m.deck("walls", c.OAK, (28, 9.9, 1), (6, 19.8, 20), 2, .8)
+    m.deck("walls", c.COPPER, (30, 11, 1), (3, 15, 16), 1.3, .65)
+    for y in (12, 14, 16):
+        m.box("walls", c.PATINA, (31.55, y, 1), (.65, 1, 10), .31, .24)
+    m.disc("walls", c.GOLD, (31.75, 8, 1), X, 1.3, 1.4)
+    return m
+
+
 if __name__ == "__main__":
     sheet(relay(), 45, 380)
+    sheet(shed(), 135, 700)

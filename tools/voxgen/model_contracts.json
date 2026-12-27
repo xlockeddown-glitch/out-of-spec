@@ -1981,6 +1981,41 @@
       1.2
     ]
   },
+  "maybe_shed": {
+    "root": "maybe_shed",
+    "parts": [
+      "awning",
+      "crates",
+      "door",
+      "gears",
+      "jars",
+      "lamp",
+      "leaves",
+      "posts",
+      "roof",
+      "sign",
+      "sill",
+      "springs",
+      "stacks",
+      "stones",
+      "tank",
+      "walls",
+      "windows"
+    ],
+    "min": [
+      -33.0,
+      0.0,
+      -33.0
+    ],
+    "max": [
+      37.0,
+      50.0,
+      29.0
+    ],
+    "sha256": "8285451081aaba529751450e27e08e2132599dfd12b502b3dac6d87060030961",
+    "unit": 0.1,
+    "triangle_budget": 10000
+  },
   "mesa_arch_span": {
     "root": "mesa_arch_span",
     "parts": [

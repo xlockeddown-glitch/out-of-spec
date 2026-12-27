@@ -143,7 +143,8 @@ static func build_entrance() -> Node3D:
 	body.add_child(shape)
 	root.add_child(body)
 	var sign := DoorSign.new()
-	sign.position = Vector3(0, 2.6, -2.42)
+	sign.position = Vector3(0, 2.6, -2.66)
+	sign.pixel_size = 0.0075
 	sign.rotation.y = PI
 	root.add_child(sign)
 	var smoke := Puffs.new()
