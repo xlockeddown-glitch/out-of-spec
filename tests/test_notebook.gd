@@ -532,6 +532,34 @@ func test_an_unfound_sticker_tells_nothing() -> String:
 		return problem)
 
 
+## The drawing on the empty last page is the sticker of the section before it, not of one still to come.
+func test_the_empty_page_repeats_the_last_sections_sticker() -> String:
+	return await _on_a_new_farm(func() -> String:
+		var book := NotebookUI.new()
+		_tree().root.add_child(book)
+		var problem: String = ""
+		GameState.fish_paid[ME] = {}
+		# The log may fill its last sheet. Then hold back one leaf of fish, so an empty page follows.
+		var tables: Dictionary = DataManager._records[Fishing.TABLE]
+		var all_fish: Dictionary = tables["species"]
+		if NotebookUI.leaves(Notebook.sections(Notebook.FISH, GameState, ME)).size() % 2 == 0:
+			var fewer: Dictionary = all_fish.duplicate()
+			for id: StringName in Fishing.species_ids().slice(0, NotebookPaper.LINES):
+				fewer.erase(id)
+			tables["species"] = fewer
+		book.open()
+		book._select(Notebook.FISH)
+		while book._sheet < book._sheets - 1:
+			book._turn(1)
+		var drawn: Array[Node] = book._leaves.find_children("*", "NotebookSticker", false, false)
+		if drawn.size() != 1 or (drawn[0] as NotebookSticker)._kind != &"fish":
+			problem = "The empty page after the fish should show a fish: %s" % [drawn.map(func(s: NotebookSticker) -> StringName: return s._kind)]
+		tables["species"] = all_fish
+		book.close()
+		book.free()
+		return problem)
+
+
 ## A bottle note and a mining find each add a section to the fish tab. Every row of it is drawn, with its sticker.
 func test_the_fish_tab_draws_its_later_sections() -> String:
 	return await _on_a_new_farm(func() -> String:

@@ -109,7 +109,7 @@ func _fresh(body: Callable) -> String:
 		GameSettings.set_reduced_effects(false)
 		GameState.new_farm()
 		FishingUI._forget_seen()
-		var why: String = body.call()
+		var why: String = await body.call()
 		FishingUI._forget_seen()
 		GameSettings.set_reduced_effects(reduced)
 		return why)
@@ -233,23 +233,101 @@ func test_a_press_or_hold_during_growth_counts() -> String:
 			ui.free()
 			if why != "":
 				return why
-		FishingUI._forget_seen()
 		_cast(_bite())
-		var sweep: FishingUI = _panel(_bite({"level": 10}))
-		sweep._step(0.6, true)
-		var early: int = sweep._bar.round_index
-		sweep._step(0.02, false)
-		sweep._step(0.02, false)
-		var after: int = sweep._bar.round_index
-		sweep._begin(_bite({"level": 20}), STANDARD)
-		sweep._step(0.2, true)
-		sweep._begin(_bite({"level": 20}), STANDARD)
-		sweep._step(0.02, false)
-		var carried: int = sweep._bar.round_index
-		sweep.free()
-		if early != 0 or after != 1:
-			return "A press on a sweep counts once, on the first live frame."
-		return "" if carried == 0 else "A press went over to the next cast.")
+		var next: FishingUI = _panel(_bite({"level": 20, "style": "long"}))
+		next._step(0.2, true)
+		next._begin(_bite({"level": 20, "style": "long"}), STANDARD)
+		next._step(0.02, false)
+		var carried: bool = next._bar.reeling
+		next.free()
+		return "A press went over to the next cast." if carried else "")
+
+
+func test_a_press_during_growth_never_costs_a_sweep() -> String:
+	return await _fresh(func() -> String:
+		for style: String in ["steady", "easy", "turner", "double"]:
+			FishingUI._forget_seen()
+			_cast(_bite())
+			var ui: FishingUI = _panel(_bite({"level": 10, "style": style}))
+			ui._skip_input = false
+			for i: int in 6:
+				ui._pressed = true
+				ui._process(0.1)
+			var why: String = "" if ui._grow_left == 0 and ui._bar.marker == 0 else "The mark did not grow first."
+			for i: int in 3:
+				ui._process(0.016)
+			if ui._bar.round_index != 0 or ui._bar.finished or ui._bar.marker <= 0:
+				why = "An early press ended the first round of " + style
+			# The same mark can still be hit with a new press.
+			for i: int in 300:
+				if ui._bar.press_quality() > 0.3:
+					break
+				ui._process(0.01)
+			ui._pressed = true
+			ui._process(0.001)
+			if ui._bar.qualities.size() != 1 or ui._bar.qualities[0] <= 0:
+				why = "No fresh press on " + style
+			ui.free()
+			if why != "":
+				return why
+		return "")
+
+
+## A guest opens the log or the bag while the host is still answering the cast: the bar starts behind it.
+func test_growth_behind_a_page_is_kept_for_the_next_cast() -> String:
+	var remote: Callable = FarmCommands.remote
+	var why: String = await _fresh(func() -> String:
+		var tree: SceneTree = Engine.get_main_loop()
+		for page_name: String in ["log", "bag"]:
+			for peek: bool in [false, true]:
+				var case: String = "%s, closed %s: " % [page_name, "midway" if peek else "late"]
+				FishingUI._forget_seen()
+				_cast(_bite())
+				var line: Dictionary = {"waits": true}
+				FarmCommands.remote = func(action: StringName, _arguments: Array) -> Variant:
+					if action != &"fish_bite":
+						return FarmCommands.refusal(action, "")
+					while line.waits:
+						await tree.process_frame
+					return _bite({"ok": true, "hot": false, "smooth": 0, "level": 10})
+				FarmCommands.guest = true
+				var ui: FishingUI = FishingUI.open_fishing(tree.root, "farm_tank")
+				ui.set_process(false)
+				ui._watch_spot = false
+				if page_name == "log":
+					ui._open_log()
+				else:
+					ui._go_to(FishingUI.open_bag(tree.root))
+				var page: FishingUI = ui._over
+				var early: bool = ui._playing
+				line.waits = false
+				for i: int in 3:
+					await tree.process_frame
+				FarmCommands.guest = false
+				var problem: String = ""
+				if early or not ui._playing or ui._grow_left <= 0 or not is_instance_valid(page):
+					problem = "The bite did not land behind the page."
+				else:
+					ui._process(0.3)
+					if not peek:
+						ui._process(0.3)
+						ui._process(0.1)
+						if ui._bar.time_in_round <= 0:
+							problem = "The time stood still."
+					page.close()
+					for i: int in 2:
+						await tree.process_frame
+					if ui._over != null:
+						problem = "The page stayed."
+					ui._process(0.05)
+				ui.free()
+				if problem == "" and _cast(_bite({"level": 10})) == peek:
+					problem = "Growth the player saw came back." if peek else "Growth nobody saw was used up."
+				if problem != "":
+					return case + problem
+		return "")
+	FarmCommands.remote = remote
+	return why
 
 
 func test_the_limit_allows_for_the_growth() -> String:
@@ -270,6 +348,14 @@ func test_each_farm_and_player_has_its_own_last_bar() -> String:
 		GameState.local_player_id = me
 		if other or not _cast(_bite({"level": 10})):
 			return "Players share one last bar."
+		# Another farm has its own, without a load that forgets them all.
+		_cast(_bite())
+		var world: int = GameState.world_seed
+		GameState.world_seed = world + 1
+		other = _cast(_bite({"level": 10}))
+		GameState.world_seed = world
+		if other or not _cast(_bite({"level": 10})):
+			return "Farms share one last bar."
 		var saved: Dictionary = GameState.farm_to_dict()
 		var problem: String = GameState.farm_from_dict(saved)
 		if problem != "" or not FishingUI._seen.is_empty():

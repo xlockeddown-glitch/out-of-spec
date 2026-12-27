@@ -31,7 +31,7 @@ static var _seen: Dictionary[String, Vector2i] = {}
 var _level: int = 0
 var _rod: int = 0
 var _news: bool = false  # this bar's size isn't in _seen yet
-var _early: bool = false  # pressed while the mark grew
+var _early: bool = false  # the reel was pressed while the mark grew
 var _grow_left: float = 0.0
 var _from_width: float
 var _track: Control
@@ -661,15 +661,19 @@ func _process(delta: float) -> void:
 
 
 func _step(delta: float, press: bool) -> void:
-	if _news and _bar.hint_left <= 0.0:
+	# Behind the log or the bag the time runs on for the host's limit, but nobody sees the mark.
+	if _news and _bar.hint_left <= 0.0 and not is_instance_valid(_over):
 		_news = false
 		_seen[_seen_key()] = Vector2i(_level, _rod)
 	if _grow_left > 0.0 and _bar.hint_left <= 0.0:
-		_early = _early or press
+		# Starting the reel early is safe. On a sweep the marker is still at the edge, so that press would only miss.
+		_early = _early or (press and _bar.tug())
 		_grow_left = maxf(0.0, _grow_left - delta)
+		if _grow_left <= 0.0:
+			_news = false  # grown unseen: the next cast shows it
 		_track.queue_redraw()
 		return
-	# A press made while the mark grew counts on the first live frame. A hold goes on from there.
+	# The reel starts on the first live frame. A hold goes on from there.
 	var event: FishingBar.Event = _bar.step(delta, press or _early, _released, _way)
 	_early = false
 	_track.queue_redraw()
