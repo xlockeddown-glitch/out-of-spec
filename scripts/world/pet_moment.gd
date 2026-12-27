@@ -31,6 +31,21 @@ func courting() -> bool:
 	return phase in ["wait", "meet", "happy", "home", "late"]
 
 
+## The one visit that moves this kind's wild animal: a turn being played, else the newest greeting.
+static func lead(poses: Dictionary[String, PetMoment], id: String) -> PetMoment:
+	var best: PetMoment = null
+	for moment: PetMoment in poses.values():
+		if moment.species != id or not moment.courting():
+			continue
+		if best == null or moment._rank() > best._rank():
+			best = moment
+	return best
+
+
+func _rank() -> int:
+	return started + (1 << 40 if phase in ["wait", "meet"] else 0)
+
+
 func age() -> float:
 	return (Time.get_ticks_msec() - started) * 0.001
 

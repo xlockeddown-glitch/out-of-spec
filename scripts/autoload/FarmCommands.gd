@@ -48,7 +48,7 @@ const ACTIONS: Array[StringName] = [
 	&"burrow_probe", &"burrow_bed", &"burrow_settle", &"burrow_walk", &"burrow_round", &"burrow_order", &"burrow_sign", &"burrow_last", &"burrow_zone_sign",
 	&"recal_start", &"recal_send", &"recal_ask", &"recal_stop", &"walk_in_step", &"on_behalf_step",
 	&"maybe_open", &"maybe_hear", &"maybe_hold_bench", &"maybe_read", &"maybe_compare", &"maybe_name_cause", &"maybe_fix", &"maybe_tea", &"maybe_sign_out",
-	&"tame_start", &"tame_step", &"tame_finish", &"tame_cancel", &"set_active_pet", &"set_pet_help", &"pet_companion", &"ask_pet_help", &"tractor_pick_up", &"tractor_fit", &"tractor_inventory_opened",
+	&"tame_start", &"tame_step", &"tame_finish", &"tame_cancel", &"set_active_pet", &"set_pet_help", &"ask_pet_help", &"tractor_pick_up", &"tractor_fit", &"tractor_inventory_opened",
 	&"buy_substrate", &"lay_substrate", &"buy_kestrel_spider", &"set_tag_out",
 	&"start_pairing", &"sell_slings", &"line_measure", &"line_plan", &"line_name",
 	&"feed_spider", &"fill_dishes",
@@ -241,7 +241,7 @@ func request(action: StringName, arguments: Array = []) -> Variant:
 ## says where its player still is (SceneSwitcher). A cast is a new cast each time: a late reply to an
 ## old one may describe a bite the host has cancelled. Any other press is not sent twice (CoopSession._ask).
 static func asks_again(action: StringName) -> bool:
-	return action in SIDE_ACTIONS or action in [&"tame_start", &"use_airlock", &"open_stray_case", &"pole_start", &"fish_bite", &"mine_start", &"mine_finish", &"cook_start"]
+	return action in SIDE_ACTIONS or action in [&"tame_start", &"use_airlock", &"open_stray_case", &"pole_start", &"fish_bite", &"mine_start", &"mine_finish", &"cook_start", &"tame_finish"]
 
 
 ## Why a guest's request would be refused here, before it reaches the host ("" if

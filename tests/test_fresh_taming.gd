@@ -257,6 +257,8 @@ func test_lost_replies_and_day_with_result() -> String:
 		var blocked: bool = RoverController.input_blocked
 		var calls: Array[StringName] = []
 		var why: String = ""
+		var mode: int = MinigameSettings.mode()
+		MinigameSettings.set_mode(MinigameSettings.Mode.STANDARD)
 		FarmCommands.guest = true
 		GameState.player_places[ME] = [ZonePresence.DOME, 0]
 		for lost: StringName in [&"tame_start", &"tame_finish", &""]:
@@ -277,6 +279,7 @@ func test_lost_replies_and_day_with_result() -> String:
 			if RoverController.input_blocked != blocked or FarmCommands._waiting:
 				why = "Waiting after close."
 		FarmCommands.remote = saved
+		MinigameSettings.set_mode(mode)
 		return why)
 
 
@@ -360,6 +363,410 @@ func test_reduced_effects_and_dusk() -> String:
 signal reply_ready
 
 
+## Plays on what was on screen 0.2 s ago. `lapses` answers go wrong.
+func _careful(style: String, mode: int, rich: bool = false, lapses: int = 0, lag: int = 12) -> int:
+	var bar := TamingBar.new(style, mode, rich)
+	var views: Array[Dictionary] = []
+	var seen: Array[int] = []
+	var given: int = -99
+	var held: bool = false
+	for frame: int in 1501:
+		var tap: int = -1
+		if bar.showing() and seen.size() == bar.signal_index():
+			seen.append(bar.pattern[bar.signal_index()])
+		var gap: float = bar.marker - bar.target
+		views.append({"hold": gap < 0 if style == "rabbit" else bar.target > 0.5, "thump": bar.thump(),
+			"step": bar.step_id, "answer": style == "cobalt_sentinel" and not bar.showing(),
+			"ready": bar.step_id >= 0 and (absf(gap) <= bar.width or (lapses > 0 and gap > -0.4))})
+		if frame >= lag:
+			var view: Dictionary = views[frame - lag]
+			held = view.hold
+			if view.thump and bar.thump():
+				tap = 0
+			elif given != bar.step_id and view.step == bar.step_id and (view.answer or (style in ["play", "rare"] and view.ready)):
+				given = bar.step_id
+				tap = 0
+				if style == "cobalt_sentinel":
+					tap = seen[bar.signal_index()]
+					if lapses > 0:
+						tap = 1 - tap
+				lapses -= 1
+		bar.step(1.0 / 60, held, tap)
+		if bar.finished:
+			return bar.result()
+	return -10000
+
+
+func test_careful_player_scores() -> String:
+	for mode: int in [MinigameSettings.Mode.STANDARD, MinigameSettings.Mode.RELAXED, MinigameSettings.Mode.SHARP]:
+		var row: Dictionary = {}
+		for style: String in ["hen", "rabbit", "goat"]:
+			row[style] = [_careful(style, mode), _careful(style, mode, true)]
+		for style: String in ["cobalt_sentinel", "play", "rare"]:
+			row[style] = [_careful(style, mode), _careful(style, mode, false, 1)]
+		print("Careful mode ", mode, " ", row)
+		if mode == MinigameSettings.Mode.STANDARD:
+			for style: String in ["hen", "rabbit", "goat"]:
+				if row[style].min() < 800 or row[style].max() > 920:
+					return "%s pays %s for a careful round." % [style, row[style]]
+		if row.cobalt_sentinel != [1000, 857] or (1000 + 857) / 2 > 950:
+			return "One slip in every other pattern must stay under 95: %s" % [row.cobalt_sentinel]
+		if row.play != [1000, 500] or row.rare != [1000, 667] or row.rare[1] >= 850:
+			return "One miss must cost the big prize: %s" % [row]
+	for style: String in ["hen", "rabbit", "goat", "cobalt_sentinel", "play", "rare", "pat"]:
+		var easy := TamingBar.new(style, MinigameSettings.Mode.OFF, true)
+		easy.step(0.1, false, 1)
+		if not easy.finished or easy.result() >= 850:
+			return "One tap paid the perfect bonus for " + style
+	return ""
+
+
+## Letting go late costs more with the goat than with the hen.
+func test_goat_needs_slack() -> String:
+	var hen: int = _careful("hen", 0, false, 0, 30)
+	var goat: int = _careful("goat", 0, false, 0, 30)
+	return "" if goat <= hen - 60 else "Slack is free: hen %s, goat %s." % [hen, goat]
+
+
+func _key(code: Key, down: bool) -> InputEventKey:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.physical_keycode = code
+	event.pressed = down
+	return event
+
+
+func _click(at: Vector2, down: bool) -> InputEventMouseButton:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.position = at
+	event.pressed = down
+	return event
+
+
+## A page on a running round. `check` gets it, and it is closed after.
+func _on_page(style: String, check: Callable) -> String:
+	return await Pages.new()._with_state(func() -> String:
+		var mode: int = MinigameSettings.mode()
+		var blocked: bool = RoverController.input_blocked
+		MinigameSettings.set_mode(MinigameSettings.Mode.STANDARD)
+		var root: Window = GameState.get_tree().root
+		var page := TamingUI.new()
+		root.add_child(page)
+		page.set_process(false)
+		page._bar = TamingBar.new(style, 0)
+		for i: int in 3:
+			await root.get_tree().process_frame
+		var why: Variant = await check.call(page, root)
+		page.close()
+		MinigameSettings.set_mode(mode)
+		if RoverController.input_blocked != blocked:
+			return "The controls stayed blocked."
+		return why if why is String else "The page test stopped early.")
+
+
+func test_rollover_presses_and_stick_answers() -> String:
+	return await _on_page("cobalt_sentinel", func(page: TamingUI, root: Window) -> String:
+		var got: Array[int] = []
+		var echo: InputEventKey = _key(KEY_LEFT, true)
+		echo.echo = true
+		# Right goes down before left is up, then left again before right is up.
+		for event: InputEvent in [_key(KEY_LEFT, true), echo, _key(KEY_RIGHT, true), _key(KEY_LEFT, false), _key(KEY_LEFT, true), _key(KEY_RIGHT, false), _key(KEY_LEFT, false)]:
+			page._tap = -1
+			root.push_input(event, true)
+			got.append(page._tap)
+		if got != [0, -1, 1, -1, 0, -1, -1]:
+			return "Rollover presses gave %s." % [got]
+		got.clear()
+		for lean: float in [0.4, 0.8, 1.0, 0.5, 0.9, 0.1, -0.9, -1.0, 0.9, 0.0, 0.7]:
+			var stick := InputEventJoypadMotion.new()
+			stick.axis = JOY_AXIS_LEFT_X
+			stick.axis_value = lean
+			page._tap = -1
+			root.push_input(stick, true)
+			got.append(page._tap)
+		if got != [-1, 1, -1, -1, -1, -1, 0, -1, -1, -1, 1]:
+			return "Stick flicks gave %s." % [got]
+		page._stick = 1
+		page._tap = -1
+		var held := InputEventJoypadMotion.new()
+		held.axis = JOY_AXIS_LEFT_X
+		held.axis_value = 1
+		root.push_input(held, true)
+		if page._tap != -1 or not page._track.has_focus():
+			return "A stick held from before answered."
+		page._show_result("Done", true)
+		root.push_input(held, true)
+		return "" if page._title.text != "Pets" and page._stick == 1 else "The stick still played after the round.")
+
+
+func test_mouse_and_key_hold_apart() -> String:
+	return await _on_page("goat", func(page: TamingUI, root: Window) -> String:
+		var at: Vector2 = page._track.get_global_rect().get_center()
+		var pulled: Array[bool] = []
+		for event: InputEvent in [_key(KEY_ENTER, true), _click(at, true), _click(at, false), _key(KEY_ENTER, false),
+				_click(at, true), _key(KEY_ENTER, true), _key(KEY_ENTER, false), _click(at, false)]:
+			root.push_input(event, true)
+			page._bar.marker = 0.5
+			page._process(0.01)
+			pulled.append(page._bar.marker > 0.5)
+		return "" if pulled == [true, true, true, false, true, true, true, false] else "Holds mixed: %s" % [pulled])
+
+
+func test_cues_fit_and_follow_the_window() -> String:
+	return await _on_page("hen", func(page: TamingUI, root: Window) -> String:
+		var size: Vector2i = root.size
+		var scale: float = root.content_scale_factor
+		var why: String = ""
+		for shape: Array in [[Vector2i(1280, 720), 1.25], [Vector2i(1024, 576), 1.25], [Vector2i(1280, 720), 1.0]]:
+			root.size = shape[0]
+			root.content_scale_factor = shape[1]
+			for style: String in ["hen", "goat", "rabbit", "cobalt_sentinel", "play", "rare"]:
+				page._bar = TamingBar.new(style, 0, true)
+				page._title.text = TamingUI.TITLES[style]
+				var longest: String = "Leaving now ends today's try"
+				while not page._bar.finished:
+					page._bar.step(0.1, false)
+					if not page._bar.finished and page._cue().length() > longest.length():
+						longest = page._cue()
+				page._hint.text = longest
+				for i: int in 4:
+					await root.get_tree().process_frame
+				var rect: Rect2 = page._panel.get_global_rect()
+				var edge: float = page.size.x * FieldPhoneHUD.left_anchor(page.size)
+				var text: Rect2 = page._hint.get_global_rect()
+				if rect.position.y < 0 or rect.position.x < 0 or rect.end.x > edge + 1 or rect.end.y > page.size.y - 110 \
+						or not rect.encloses(text) or text.size.y + 1 < page._hint.get_line_count() * page._hint.get_line_height() \
+						or page._track.get_global_rect().intersects(text):
+					why = "%s at %s does not fit: %s, text %s, edge %s." % [style, shape, rect, text, edge]
+		root.size = size
+		root.content_scale_factor = scale
+		return why)
+
+
+## Off sends its score only once the first step is answered.
+func test_off_waits_for_the_first_step() -> String:
+	for refusal: String in ["", "That turn is over."]:
+		var why: String = await Pages.new()._with_state(func() -> String:
+			var saved: Callable = FarmCommands.remote
+			var mode: int = MinigameSettings.mode()
+			MinigameSettings.set_mode(MinigameSettings.Mode.OFF)
+			GameState.player_places[ME] = [ZonePresence.DOME, 0]
+			FarmCommands.guest = true
+			var calls: Array[StringName] = []
+			FarmCommands.remote = func(action: StringName, _args: Array) -> Variant:
+				calls.append(action)
+				if action == &"tame_step":
+					await reply_ready
+					return refusal
+				return "" if action == &"tame_cancel" else {"ok": true, "style": "cobalt_sentinel", "rich": false, "words": "Home!"}
+			var page := TamingUI.new()
+			GameState.get_tree().root.add_child(page)
+			page.start("cobalt_sentinel", "tame")
+			page._process(0.1)
+			var early: Array = calls.duplicate()
+			reply_ready.emit()
+			var words: String = page._hint.text
+			page.close()
+			FarmCommands.remote = saved
+			MinigameSettings.set_mode(mode)
+			var good: bool = calls.has(&"tame_finish") == (refusal == "") and words == ("Home!" if refusal == "" else refusal)
+			return "" if good and early == [&"tame_start", &"tame_step"] and not FarmCommands._waiting else "Off sent %s, then %s: %s" % [early, calls, words])
+		if why != "":
+			return why
+	return ""
+
+
+func test_leaving_gives_back_only_turns_not_begun() -> String:
+	return _case(func(farm: Farm) -> String:
+		farm._ensure_animal_state("dome_goat").trust = 3
+		farm.player_skill_xp[PAL] = {"taming": farm.xp_for_level(50)}
+		var at: Vector3 = WildAnimals.HOME_SPOTS[farm.animal_group("dome_goat").home_kind]
+		farm.walkers_node.out[PAL] = [at.x, 0.0, at.z, 0.0, 0.0]
+		var start: int = farm.credits
+		if not farm.tame_start("hen", "tame", 0).ok or farm.tame_step() != "":
+			return "No first turn."
+		var paid: int = farm.credits
+		var other: Dictionary = farm.tame_start("goat", "tame", 0, PAL)
+		if not other.ok or farm.credits >= paid or paid >= start:
+			return "No second turn: %s" % [other]
+		farm._clear_visits("")
+		if farm.credits != paid or not farm._taming.is_empty() or not farm.walkers_node.pet_poses.is_empty():
+			return "Clearing kept a fee: %d, not %d." % [farm.credits, paid]
+		if farm._pet_day(PAL, "tame", "goat") != -1 or farm._pet_day(ME, "tame", "hen") != GameClock.get_day_index():
+			return "The wrong day came back."
+		return "")
+
+
+func test_poses_clear_and_one_visit_leads() -> String:
+	return _case(func(farm: Farm) -> String:
+		var walkers: Node = farm.walkers_node
+		farm.grant_pet("hen", "taming")
+		farm.set_active_pet("hen")
+		while TamingBar.rare(farm.world_seed, GameClock.get_day_index(), ME, "hen"):
+			GameClock.elapsed_days += 1
+		if not farm.tame_start("hen", "pat", 0).ok or not walkers.pet_poses.has(ME):
+			return "No pat."
+		farm._pet_record(ME).days[Pets.daily_key("pet", "hen")] = GameClock.get_day_index()
+		if farm.tame_finish(750).ok or walkers.pet_poses.has(ME):
+			return "A refused pat left its pose."
+		walkers.pet_pose(PAL, "hen", "wait")
+		walkers.pet_pose(ME, "hen", "home")
+		walkers.pet_poses[ME].started += 50
+		if PetMoment.lead(walkers.pet_poses, "hen") != walkers.pet_poses[PAL]:
+			return "A greeting took the animal from a turn."
+		walkers.pet_pose(PAL, "hen", "happy")
+		walkers.pet_poses[PAL].started -= 500
+		if PetMoment.lead(walkers.pet_poses, "hen") != walkers.pet_poses[ME] or PetMoment.lead(walkers.pet_poses, "goat") != null:
+			return "The newest greeting must lead."
+		walkers.pet_poses.clear()
+		return "")
+
+
+## Two greetings at one animal: it goes to the newer one and stays there.
+func test_two_players_do_not_share_one_hen() -> String:
+	return await Pages.new()._with_state(func() -> String:
+		var world := WildAnimals.new()
+		GameState.get_tree().root.add_child(world)
+		world.set_process(false)
+		var out: Dictionary = CoopWalkers.out.duplicate()
+		CoopWalkers.out[ME] = [-22.0, 0.0, 10.0, 0.0, 0.0]
+		CoopWalkers.out[PAL] = [-26.0, 0.0, 10.0, 0.0, 0.0]
+		CoopWalkers.pet_pose(PAL, "hen", "wait")
+		CoopWalkers.pet_pose(ME, "hen", "home")
+		var alone := PetMoment.new(PAL, "hen", "wait", 0, false)
+		var entry: Dictionary = world._groups.dome_hen.animals[0]
+		for i: int in 60:
+			world._process(0.1)
+		var at: Vector3 = entry.node.position
+		alone.approach(entry, 0.1)
+		var apart: float = at.distance_to(entry.node.position)
+		CoopWalkers.pet_pose(PAL, "hen", "")
+		CoopWalkers.pet_pose(ME, "hen", "")
+		CoopWalkers.out = out
+		world.free()
+		return "" if apart < 0.05 else "The hen was pulled %.2f m between two players." % apart)
+
+
+## The dome tank only answers the sentinel's own visit.
+func test_dome_ignores_a_farm_greeting() -> String:
+	return await Pages.new()._with_state(func() -> String:
+		var dome: Node = preload("res://scenes/dome_interior.tscn").instantiate()
+		GameState.get_tree().root.add_child(dome)
+		dome.set_process(false)
+		GameState.player_places[ME] = [ZonePresence.DOME, 0]
+		CoopWalkers.pet_pose(ME, "hen", "home")
+		dome._visit_pets(0.1)
+		var wrong: bool = dome._showing_pet
+		CoopWalkers.pet_pose(ME, "cobalt_sentinel", "wait")
+		dome._visit_pets(0.1)
+		var right: bool = dome._showing_pet
+		CoopWalkers.pet_pose(ME, "cobalt_sentinel", "")
+		dome._visit_pets(0.1)
+		dome.free()
+		return "" if right and not wrong else "The tank spider answered the hen's visit.")
+
+
+## A guest on the live link, standing by a hen that knows the farm. The host starts with 100 CR.
+func _beside_the_hen(check: Callable) -> String:
+	var net: RefCounted = preload("res://tests/test_pucker_coop.gd").new()
+	return net._play(func(farm: Farm, guest: Node) -> String:
+		var friend: String = guest.commands.state.local_player_id
+		farm.walkers_node.out[friend] = [-22.0, 0.0, 10.0, 0.0, 0.0]
+		farm.credits = 100
+		farm._ensure_animal_state("dome_hen").trust = 1
+		var why: Variant = check.call(net, farm, guest, friend)
+		return why if why is String else "The live test stopped early.")
+
+
+## Sends, and gives up on the answer before it can come. The host still gets the press.
+func _lose(net: RefCounted, guest: Node, action: StringName, args: Array, arrived: Callable) -> Array:
+	for link: Dictionary in net._host_end._links.values():
+		link["tokens"] = 20.0
+	var got: Array = []
+	var wait_ms: int = guest.answer_timeout_ms
+	guest.answer_timeout_ms = -1
+	var ask: Callable = func() -> void: got.append(await guest.commands.remote.call(action, args))
+	ask.call()
+	guest.poll()
+	guest.answer_timeout_ms = wait_ms
+	# Only the host looks, so the late answer stays unread.
+	var end: int = Time.get_ticks_msec() + 3000
+	while not arrived.call() and Time.get_ticks_msec() < end:
+		net._host_end.poll()
+		guest._peer.poll()
+		OS.delay_msec(1)
+	return got
+
+
+func test_a_lost_finish_is_asked_again_and_pays_once() -> String:
+	return _beside_the_hen(func(net: RefCounted, farm: Farm, guest: Node, friend: String) -> String:
+		if not net._send(guest, &"tame_start", ["hen", "tame", 0]).ok or net._send(guest, &"tame_step", []) != "":
+			return "No turn."
+		farm._taming[friend].started -= 12000
+		var lost: Array = _lose(net, guest, &"tame_finish", [900], func() -> bool: return farm.owned_pets(friend).has("hen"))
+		var xp: int = farm.skill_xp("taming", friend)
+		if lost != [null]:
+			return "The lost finish said %s." % [lost]
+		if farm.credits != 98 or xp == 0 or not farm.owned_pets(friend).has("hen"):
+			return "The first finish did not land."
+		if not FarmCommands.asks_again(&"tame_finish") or guest._pressed_what.has(&"tame_finish"):
+			return "The next finish would wait on the lost one."
+		var second: Variant = net._send(guest, &"tame_finish", [900])
+		if not second is Dictionary or second.ok or second.reason != "That turn is over.":
+			return "The second finish got %s." % [second]
+		return "" if farm.credits == 98 and farm.skill_xp("taming", friend) == xp else "Paid twice.")
+
+
+func test_a_lost_start_gives_the_fee_and_day_back() -> String:
+	return _beside_the_hen(func(net: RefCounted, farm: Farm, guest: Node, friend: String) -> String:
+		_lose(net, guest, &"tame_start", ["hen", "tame", 0], func() -> bool: return farm._taming.has(friend))
+		if farm.credits != 98 or farm._pet_day(friend, "tame", "hen") != GameClock.get_day_index():
+			return "The start did not land."
+		net._send(guest, &"tame_cancel", [])
+		if farm.credits != 100 or farm._pet_day(friend, "tame", "hen") != -1 or farm._taming.has(friend):
+			return "A lost start kept the fee or the day: %d CR." % farm.credits
+		return "" if net._send(guest, &"tame_start", ["hen", "tame", 0]).ok else "No second try after a lost start.")
+
+
+func test_disconnect_around_the_first_step() -> String:
+	for begun: bool in [false, true]:
+		var why: String = _beside_the_hen(func(net: RefCounted, farm: Farm, guest: Node, friend: String) -> String:
+			if not net._send(guest, &"tame_start", ["hen", "tame", 0]).ok or (begun and net._send(guest, &"tame_step", []) != ""):
+				return "No turn."
+			guest.leave()
+			if not net._both(func() -> bool: return not farm._taming.has(friend)):
+				return "The turn outlived its player."
+			if farm.walkers_node.pet_poses.has(friend):
+				return "The pose outlived its player."
+			return "" if farm.credits == (98 if begun else 100) else "%d CR after a drop, begun %s." % [farm.credits, begun])
+		if why != "":
+			return why
+	return ""
+
+
+func test_rover_and_bad_poses_on_the_link() -> String:
+	return _beside_the_hen(func(net: RefCounted, farm: Farm, guest: Node, friend: String) -> String:
+		var poses: Dictionary = guest.commands.walkers.pet_poses
+		farm.walkers_node.out[ME] = [-22.0, 0.0, 10.0, 0.0, 0.0]
+		farm.walkers_node.pet_pose(ME, "hen", "happy")
+		if not net._both(func() -> bool: return poses.has(ME)):
+			return "The guest never saw the greeting."
+		farm.walkers_node._go_in(ME)
+		if not net._both(func() -> bool: return not poses.has(ME)) or farm.walkers_node.pet_poses.has(ME):
+			return "The greeting stayed after the ride."
+		var kind: int = CoopSession.PET_TOLD
+		for bad: Array in [[kind], [kind, ME, "hen", "wait", 0], [kind, ME, "hen", "wait", 0, 1], [kind, ME, "hen", "wait", 9, false],
+				[kind, ME, "hen", "fly", 0, false], [kind, ME, "none", "wait", 0, false], [kind, 1, "hen", "wait", 0, false],
+				[kind, ME, "hen", "wait", 0.0, false], [kind, ME, "hen", "wait", 0, false, 1]]:
+			if guest._guest_read(var_to_bytes(bad)) or not poses.is_empty():
+				return "Took a bad pose: %s" % [bad]
+		guest._guest_read(var_to_bytes([kind, "player_9", "hen", "wait", 0, false]))
+		if not poses.is_empty():
+			return "Took a stranger's pose."
+		return "" if guest._guest_read(var_to_bytes([kind, ME, "hen", "wait", 0, false])) and poses.has(ME) else "Refused a good pose.")
+
+
 func test_reload_and_lost_step_release_controls() -> String:
 	return await Pages.new()._with_state(func() -> String:
 		var blocked: bool = RoverController.input_blocked
@@ -382,7 +789,7 @@ func test_reload_and_lost_step_release_controls() -> String:
 		var page := TamingUI.new()
 		GameState.get_tree().root.add_child(page)
 		page.start("cobalt_sentinel", "tame")
-		page._process(1.7)
+		page._process(2.5)
 		page._process(14.1)
 		page._held = true
 		GameState.farm_loaded.emit()

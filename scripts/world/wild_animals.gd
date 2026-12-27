@@ -334,7 +334,7 @@ func _process(delta: float) -> void:
 	# A held animal still has a turn after the rest of the group goes to bed.
 	for moment: PetMoment in CoopWalkers.pet_poses.values():
 		var group_id: String = "dome_" + moment.species
-		if moment.courting() and _groups.has(group_id):
+		if _groups.has(group_id) and moment == PetMoment.lead(CoopWalkers.pet_poses, moment.species):
 			var first: Dictionary = _groups[group_id].animals[0]
 			first.held = true
 			moment.approach(first, delta)

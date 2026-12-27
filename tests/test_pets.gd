@@ -411,7 +411,6 @@ func test_farm_commands_know_the_pet_actions_and_their_arguments() -> String:
 		&"tame_cancel": [[], [1]],
 		&"set_active_pet": [["hen"], []],
 		&"set_pet_help": [[true], ["yes"]],
-		&"pet_companion": [[], ["extra"]],
 		&"ask_pet_help": [[], ["extra"]],
 	}
 	for action: StringName in shapes:

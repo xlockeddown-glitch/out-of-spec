@@ -5,6 +5,9 @@ const TITLES: Dictionary = {"hen": "Sit still", "rabbit": "The slow hand", "goat
 	"cobalt_sentinel": "Answer the pattern", "pat": "A little pat", "play": "Fetch", "rare": "What's in there?"}
 const LOST: String = "No reply from the host. Check your pets."
 
+const WARNING_S: float = 2.4
+
+var _center: CenterContainer
 var _panel: PanelContainer
 var _title: Label
 var _hint: Label
@@ -15,8 +18,10 @@ var _blocked: bool
 var _closed: bool
 var _pending: bool
 var _waiting: bool
+## The key or pad button, and the mouse button: letting go of one keeps the other.
 var _held: bool
 var _mouse: bool
+var _stick: int = 0
 var _species: String
 var _tap: int = -1
 var _bar: TamingBar
@@ -41,17 +46,17 @@ func _ready() -> void:
 	mouse_force_pass_scroll_events = false
 	theme = ScopeTheme.theme()
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	var center := CenterContainer.new()
-	add_child(center)
-	center.set_anchors_and_offsets_preset(PRESET_CENTER_BOTTOM)
-	center.anchor_left = 0
-	center.anchor_right = FieldPhoneHUD.left_anchor(get_viewport_rect().size)
-	center.grow_vertical = GROW_DIRECTION_BEGIN
-	center.offset_bottom = -116
+	_center = CenterContainer.new()
+	add_child(_center)
+	_center.set_anchors_and_offsets_preset(PRESET_CENTER_BOTTOM)
+	_center.anchor_left = 0
+	_center.grow_vertical = GROW_DIRECTION_BEGIN
+	_center.offset_bottom = -116
 	_panel = PanelContainer.new()
 	_panel.theme_type_variation = ScopeTheme.SHELL
-	_panel.custom_minimum_size.x = minf(560, get_viewport_rect().size.x * center.anchor_right - 16)
-	center.add_child(_panel)
+	_center.add_child(_panel)
+	_fit()
+	get_viewport().size_changed.connect(_fit)
 	var stack: VBoxContainer = FieldPanel.stack(_panel, 8)
 	var header := HBoxContainer.new()
 	stack.add_child(header)
@@ -73,10 +78,24 @@ func _ready() -> void:
 	_track.focus_mode = FOCUS_ALL
 	_track.draw.connect(_draw_track)
 	stack.add_child(_track)
+	# An early left or right during the warning stays on the track.
+	_track.focus_neighbor_left = ^"."
+	_track.focus_neighbor_right = ^"."
 	_track.grab_focus()
+	# A stick already pushed when the page opens is no answer.
+	for side: int in [-1, 1]:
+		if Pads.leaning(JOY_AXIS_LEFT_X, side, DialUI.STICK_REST):
+			_stick = side
 	_key = Controls.prompt(&"interact")
 	GameState.farm_loaded.connect(close)
 	CoopSession.lost.connect(close)
+
+
+## Beside the phone at any window and text size.
+func _fit() -> void:
+	var view: Vector2 = get_viewport_rect().size
+	_center.anchor_right = FieldPhoneHUD.left_anchor(view)
+	_panel.custom_minimum_size.x = minf(560, view.x * _center.anchor_right - 16)
 
 
 func start(species: String, activity: String) -> void:
@@ -97,10 +116,13 @@ func start(species: String, activity: String) -> void:
 	_title.text = TITLES[reply.style]
 	if activity == "tame" and mode != MinigameSettings.Mode.OFF:
 		_hint.text = "Leaving now ends today's try"
-		_warning = 1.6
+		_warning = WARNING_S
 	_bar = TamingBar.new(reply.style, mode, reply.rich)
 	if activity == "tame" and _warning == 0:
-		_first_step()
+		# With no round to play, the score must not overtake the first step.
+		_waiting = FarmCommands.guest
+		await _first_step()
+		_waiting = false
 	if not _closed and _bar != null and (mode == MinigameSettings.Mode.OFF or reply.style == "pat"):
 		_finish(MiningBar.OFF_SCORE)
 
@@ -142,7 +164,7 @@ func _show_result(words: String, failed: bool) -> void:
 		FarmCommands.request(&"tame_cancel")
 		_pending = false
 	if failed:
-		_title.text = "Pets"
+		_title.text = "That didn't work"
 	else:
 		EverydaySounds.ask(&"harvest")
 	_result = 0
@@ -159,11 +181,14 @@ func _input(event: InputEvent) -> void:
 		close()
 		return
 	if event is InputEventJoypadMotion:
-		accept_event()
+		if _bar != null:
+			accept_event()
+			_push_stick(event)
 		return
 	if _bar == null or _waiting or _warning > 0 or Pads.is_key_down(KEY_ALT):
 		return
 	var choice: int = 0
+	var was: bool = _mouse
 	if event is InputEventMouseButton:
 		if event.button_index != MOUSE_BUTTON_LEFT:
 			return
@@ -183,9 +208,23 @@ func _input(event: InputEvent) -> void:
 	accept_event()
 	if not event.is_echo():
 		_track.grab_focus()
-		if event.is_pressed() and not _held:
+		if event.is_pressed() and (_bar.style == "cobalt_sentinel" or not (was or _held)):
 			_tap = choice
-		_held = event.is_pressed()
+		if not event is InputEventMouseButton:
+			_held = event.is_pressed()
+
+
+## One answer a push: the stick must come back near the middle before the next.
+func _push_stick(event: InputEventJoypadMotion) -> void:
+	if event.axis != JOY_AXIS_LEFT_X:
+		return
+	var lean: float = absf(event.axis_value)
+	if lean < DialUI.STICK_REST:
+		_stick = 0
+	elif lean >= DialUI.STICK_PUSH and _stick == 0:
+		_stick = 1 if event.axis_value > 0 else -1
+		if _bar.style == "cobalt_sentinel" and not _waiting and _warning <= 0 and _track.has_focus() and not Pads.is_key_down(KEY_ALT):
+			_tap = int(_stick > 0)
 
 
 func _process(delta: float) -> void:
@@ -220,7 +259,7 @@ func _process(delta: float) -> void:
 		_held = false
 		_mouse = false
 	var beat: int = _bar.step_id
-	_bar.step(delta, _held, _tap)
+	_bar.step(delta, _held or _mouse, _tap)
 	_tap = -1
 	if beat != _bar.step_id:
 		EverydaySounds.ask(&"plant")

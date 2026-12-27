@@ -552,6 +552,9 @@ func _visit_pets(delta: float) -> void:
 		if GameState.place_of(who) != ZonePresence.DOME:
 			continue
 		var moment: PetMoment = CoopWalkers.pet_poses[who]
+		# The other animals are greeted out on the farm.
+		if moment.courting() and moment.species != "cobalt_sentinel":
+			continue
 		if not _pet_visitors.has(who):
 			var actor := WalkerModel.new(who)
 			add_child(actor)
@@ -564,6 +567,9 @@ func _visit_pets(delta: float) -> void:
 			continue
 		showing = true
 		walker.position = _sentinel_tank.position + Vector3(1.3, -0.6, 0)
+		if moment != PetMoment.lead(CoopWalkers.pet_poses, moment.species):
+			walker.position.z += 0.9
+			continue
 		var spider: Node3D = _sentinel_tank.tarantula
 		_sentinel_tank._pose()
 		moment.point = spider.global_position

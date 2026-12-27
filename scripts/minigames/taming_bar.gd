@@ -55,7 +55,11 @@ func _init(kind: String, mode: int, extra: bool = false) -> void:
 	style = kind
 	rich = extra
 	pace = MinigameSettings.speed_factor(mode)
-	width = (0.085 if style == "rare" else 0.115) * MinigameSettings.sweet_factor(mode)
+	var sweet: float = MinigameSettings.sweet_factor(mode)
+	width = (0.085 if style == "rare" else 0.115) * sweet
+	if style == "rabbit":
+		# She never stops moving, so her band changes half as much with the setting.
+		width = 0.138 * lerpf(1, sweet, 0.5)
 	_off = mode == MinigameSettings.Mode.OFF
 	pattern.shuffle()
 	_move(0, false)
@@ -82,13 +86,15 @@ func _move(dt: float, held: bool) -> void:
 			if style == "hen":
 				marker = 0.74 if held else 0.26
 			else:
-				# The sleeve takes up a little slack each time the goat changes direction.
-				marker = move_toward(marker, 0.74 if held else 0.26, dt * 4.8)
+				# Pulling through a tug takes the sleeve to the end, and slack comes back slowly.
+				var tug: bool = held and target < 0.5
+				marker = move_toward(marker, 1.0 if tug else (0.74 if held else 0.26),
+					dt * (2.0 if tug else (6.0 if held else 3.0)))
 		"rabbit":
 			if thump():
 				return
 			target = 0.5 + 0.23 * sin(1.4 * elapsed)
-			marker = clampf(marker + dt * (0.7 if held else -0.54), 0, 1)
+			marker = clampf(marker + dt * (0.6 if held else -0.48), 0, 1)
 			back = maxf(0, back - dt)
 			if marker > target + width and back == 0:
 				back = 0.52
@@ -127,7 +133,7 @@ func step(delta: float, held: bool, tap: int = -1) -> void:
 		var previous: int = step_id
 		if thump():
 			_inside += dt if not hits.is_empty() else 0
-		elif absf(marker - target) <= width or (style == "goat" and held == (target > 0.5)):
+		elif absf(marker - target) <= width:
 			_inside += dt
 		elapsed += dt
 		finished = elapsed >= SECONDS[style] - 0.00001

@@ -13573,13 +13573,11 @@ func _npc_farm_places() -> Array[Vector2]:
 
 # `keep` is a player whose screen stays open: a host opening or ending a session.
 func _clear_visits(keep: String = "") -> void:
+	for who: String in _taming.keys():
+		if who != keep:
+			_drop_taming(who)
 	if keep == "":
-		_taming.clear()
 		_pet_bag.clear()
-	else:
-		for who: String in _taming.keys():
-			if who != keep:
-				tame_cancel(who)
 	for who: String in _coffee_shifts.keys():
 		if who != keep:
 			_coffee_forget(who)
@@ -21977,17 +21975,24 @@ func tame_cancel(player_id: String = "") -> String:
 	var play: Dictionary = _taming.get(who, {})
 	if FarmCommands.guest:
 		return ""
-	if _taming.erase(who):
-		_walkers().pet_pose(who, play.species, "")
-		if not play.begun:
-			_pet_record(who).days.erase(Pets.daily_key("tame", play.species))
-			add_credits(play.cost)
-			pets_changed.emit()
+	if not play.is_empty():
+		_drop_taming(who)
 	elif _walkers().pet_poses.has(who):
 		var moment: PetMoment = _walkers().pet_poses[who]
 		if moment.phase != "dance" or moment.age() >= 1:
 			_walkers().pet_pose(who, moment.species, "")
 	return ""
+
+
+## Ends a turn with no result. One that never began gives back its fee and its day.
+func _drop_taming(who: String) -> void:
+	var play: Dictionary = _taming[who]
+	_taming.erase(who)
+	_walkers().pet_pose(who, play.species, "")
+	if not play.begun:
+		_pet_record(who).days.erase(Pets.daily_key("tame", play.species))
+		add_credits(play.cost)
+		pets_changed.emit()
 
 
 func tame_finish(quality: int, player_id: String = "") -> Dictionary:
@@ -22014,6 +22019,7 @@ func tame_finish(quality: int, player_id: String = "") -> Dictionary:
 	else:
 		source = Pets.source("pet", species)
 		if not _award_pet_daily("pet", species, who, play.day):
+			_walkers().pet_pose(who, species, "")
 			return {"ok": false, "reason": "You already petted this companion today."}
 		great = great and play.style == "rare"
 		if play.style != "rare":
