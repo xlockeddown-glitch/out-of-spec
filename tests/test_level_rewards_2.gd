@@ -247,3 +247,48 @@ func test_weights_share_answers_but_not_hints_or_limits() -> String:
 						return "Weight %d at %d repeated with %s, %s." % [kind, LEVELS[i], again, farm.false_weights]
 		var book: Dictionary = farm.false_weights
 		return "" if book.total == 3 and FalseWeight.valid(book) else "Lost the extra weight.")
+
+
+const NUMBERS: Dictionary = {
+	"navigation": ["", "1.5 times", "2 times"],
+	"bypass": ["15 %", "30 %", "50 %"],
+	"electrics": ["1 extra", "1 neat", "2 extra"],
+	"archaeology": ["", "", "1.5 times"],
+	"relationships": ["10 %", "20 %", "30 %"],
+	"piloting": ["5 %", "10 %", "15 %"],
+	"metrology_theory": ["1/3", "1/2", "1 extra"],
+}
+
+
+func test_all_announcements_fit_the_large_phone() -> String:
+	var sizing := preload("res://tests/test_text_size.gd").new()
+	return await sizing._on_a_farm(1.25, func(holder: Node) -> String:
+		var hud: FieldPhoneHUD = sizing.HudScene.instantiate()
+		holder.add_child(hud)
+		var farm: GameStateScript = GameStateScript.new()
+		var messages: Array[String] = []
+		farm.skill_leveled.connect(func(_who: String, skill: String, level: int) -> void:
+			messages.append(farm.skill_up_text(skill, level)))
+		var errors: Array[String] = []
+		for skill: String in NUMBERS:
+			var rows: Array = DataManager.get_record(&"skills", skill, "skills").milestones
+			for i: int in 3:
+				var number: String = NUMBERS[skill][i]
+				var level: int = rows[i].level
+				var words: String = rows[i].text
+				farm.player_skill_xp = {HOST: {skill: farm.xp_for_level(level)}}
+				if not words in farm.skill_effects_text(skill, HOST) or (number != "" and not number in words):
+					errors.append("Missing %s on %s at %d." % [number, skill, level])
+				if number == "":
+					continue
+				for before: int in [level - 1, 1]:
+					farm.announce_skill_level(HOST, skill, before, level)
+					var line: String = messages.back()
+					hud._log_lines.clear()
+					hud.push_log(line)
+					await sizing._frames(4)
+					if not words in line or hud._log_label.text != PlayerText.glue(GameState.phone_card_line(line)) \
+							or hud._log_label.size.y > hud._log_scroll.size.y or hud._log_label.size.x > hud._log_scroll.size.x:
+						errors.append("Phone clipped or lost " + line)
+		farm.free()
+		return "\n".join(errors))

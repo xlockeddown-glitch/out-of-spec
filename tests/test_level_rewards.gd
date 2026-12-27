@@ -570,8 +570,10 @@ func test_milestone_cards_and_toasts() -> String:
 	var jump: String = "SKILL UP: Stamina 31. Stamina returns 20 % faster. 1 more reward in Skills."
 	if messages != ["SKILL UP: Stamina 9.", "SKILL UP: Stamina 10. Running tires you 10 % slower.", "SKILL UP: Stamina 11.", jump, jump]:
 		errors.append("Wrong host or guest toast: %s" % [messages])
-	if farm.skill_up_text("bypass", 10) != "SKILL UP: Bypass 10.":
-		errors.append("A quiet milestone added words.")
+	if farm.skill_up_text("bypass", 10) != "SKILL UP: Bypass 10. Stray cases allow 15 % more presses.":
+		errors.append("Bypass lost its first reward.")
+	if farm.skill_up_text("bypass", 11) != "SKILL UP: Bypass 11.":
+		errors.append("A quiet level added words.")
 	# From, to, words. A better rate takes the place of the one before it.
 	for row: Array in [
 			["stamina", 1, 60, "SKILL UP: Stamina 60. Running tires you 25 % slower. 1 more reward in Skills."],

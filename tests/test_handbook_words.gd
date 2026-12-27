@@ -296,12 +296,25 @@ func _numbers() -> Array[Array]:
 		"air_use": "Your suit uses %s % less air.",
 		"extra_refills": "%s extra air refill per visit.",
 		"extra_find": "%s % chance of one extra item.",
+		"vent_trail": "Vent map dots are %s times as wide.",
+		"rare_shape": "Rare shapes turn up %s times as often.",
+		"case_presses": "Stray cases allow %s % more presses.",
+		"extra_strings": "%s extra lamp",
+		"tidy_neat": "Each tidy string counts as %s neat string.",
+		"social_gain": "%s % more friendship from chats and gifts",
+		"shuttle_fare": "Shuttle fares cost %s % less.",
+		"weight_hint": "1/%s fewer possible weights.",
+		"extra_weight": "%s extra weight set a day.",
 	}
 	for perk: Dictionary in skills.perks:
 		for step: Dictionary in perk.steps:
 			var amount: float = step.value
-			if perk.id != "extra_refills":
+			if perk.id == "weight_hint":
+				amount = 1.0 / (1.0 - amount)
+			elif perk.id not in ["extra_refills", "extra_strings", "tidy_neat", "extra_weight", "vent_trail", "rare_shape"]:
 				amount = absf(amount - perk.base) * 100.0
+			if perk.id == "social_gain":
+				out.append([perk.skill, int(step.level), "%s % more chime XP.", amount])
 			out.append([perk.skill, int(step.level), wording[perk.id], amount])
 	# The title a certificate carries is the skill's own name with the level that gives it.
 	for skill: Dictionary in skills["skills"]:
@@ -311,9 +324,9 @@ func _numbers() -> Array[Array]:
 	return out
 
 
-## A number as a milestone writes it: whole, but for Lin's half percents.
+## A number as a milestone writes it: including half percents and multipliers.
 func _written(value: float, skill: String) -> String:
-	if skill == "agronomy":
+	if skill in ["agronomy", "navigation", "archaeology"]:
 		return String.num(snappedf(value, 0.1), 1).trim_suffix(".0")
 	return str(roundi(value + 0.000001))
 
@@ -470,7 +483,7 @@ func test_a_level_with_nothing_new_opens_nothing() -> String:
 					if opens[thing] > before and opens[thing] <= level:
 						return "%s %d says nothing is new, but '%s' opens at %d." % [skill["id"], level, thing, opens[thing]]
 			before = level
-	return "" if quiet == 18 else "%d quiet levels were read, not 18." % quiet
+	return "" if quiet == 0 else "%d quiet levels were read, expected 0." % quiet
 
 
 func test_level_99_opens_every_structure_recipe_fish_tray_and_decor_piece() -> String:

@@ -64,9 +64,9 @@
       { "min_level": 1, "xp": 3, "source": "weight_neat" } ],
       "description": "The science behind measurement: traceability, units and error budgets.",
       "milestones": [
-        { "level": 10, "text": "Nothing new yet." },
-        { "level": 30, "text": "Nothing new yet." },
-        { "level": 60, "text": "Nothing new yet." },
+        { "level": 10, "text": "1/3 fewer possible weights." },
+        { "level": 30, "text": "1/2 fewer possible weights." },
+        { "level": 60, "text": "1 extra weight set a day." },
         { "level": 99, "text": "Your certificates can carry the title Metrology Theory 99." } ] },
     { "id": "husbandry", "display_name": "Husbandry", "scope": "player", "group": "Farm", "training": [ { "min_level": 1, "xp": 50, "source": "collect_spool" }, { "min_level": 1, "xp": 30, "source": "count_doors" }, { "min_level": 1, "xp": 25, "source": "slot_spool" }, { "min_level": 1, "xp": 15, "source": "lay_substrate" }, { "min_level": 1, "xp": 1, "source": "glow_gnat" } ],
       "description": "Keeping the dome's spiders well: quicker webbing, and the silk it gives.",
@@ -261,9 +261,9 @@
     { "id": "piloting", "display_name": "Piloting", "scope": "player", "group": "Field", "training": [ { "min_level": 1, "xp": 100, "source": "shuttle_trip"  } ],
       "description": "Flying the shuttle to the moons and back.",
       "milestones": [
-        { "level": 10, "text": "Nothing new yet." },
-        { "level": 30, "text": "Nothing new yet." },
-        { "level": 60, "text": "Nothing new yet." },
+        { "level": 10, "text": "Shuttle fares cost 5 % less." },
+        { "level": 30, "text": "Shuttle fares cost 10 % less." },
+        { "level": 60, "text": "Shuttle fares cost 15 % less." },
         { "level": 99, "text": "Your certificates can carry the title Piloting 99." } ] },
     { "id": "prospecting", "display_name": "Prospecting", "scope": "player", "group": "Field", "training": [
       { "min_level": 1, "xp": 25, "source": "prospect_survey_pocket" },
@@ -405,8 +405,8 @@
       "description": "Knowing where you are and how to get back.",
       "milestones": [
         { "level": 10, "text": "The vent maze's map is there when you arrive (from level 5)." },
-        { "level": 30, "text": "Nothing new yet." },
-        { "level": 60, "text": "Nothing new yet." },
+        { "level": 30, "text": "Vent map dots are 1.5 times as wide." },
+        { "level": 60, "text": "Vent map dots are 2 times as wide." },
         { "level": 99, "text": "Your certificates can carry the title Navigation 99." } ] },
     { "id": "suit_ops", "display_name": "Suit Ops", "scope": "player", "group": "On foot", "training": [
       { "min_level": 1, "xp": 2, "source": "suit_patched" },
@@ -424,9 +424,9 @@
       { "min_level": 1, "xp": 3, "source": "stray_clean" } ],
       "description": "Getting past locked doors and stuck hatches.",
       "milestones": [
-        { "level": 10, "text": "Nothing new yet." },
-        { "level": 30, "text": "Nothing new yet." },
-        { "level": 60, "text": "Nothing new yet." },
+        { "level": 10, "text": "Stray cases allow 15 % more presses." },
+        { "level": 30, "text": "Stray cases allow 30 % more presses." },
+        { "level": 60, "text": "Stray cases allow 50 % more presses." },
         { "level": 99, "text": "Your certificates can carry the title Bypass 99." } ] },
     { "id": "electrics", "display_name": "Electrics", "scope": "player", "group": "On foot", "training": [
       { "min_level": 1, "xp": 3, "source": "lamp_neat" },
@@ -434,9 +434,9 @@
       { "min_level": 1, "xp": 1, "source": "lamp_done" } ],
       "description": "Wiring, fuses and dead panels in old places.",
       "milestones": [
-        { "level": 10, "text": "Nothing new yet." },
-        { "level": 30, "text": "Nothing new yet." },
-        { "level": 60, "text": "Nothing new yet." },
+        { "level": 10, "text": "1 extra lamp string a day." },
+        { "level": 30, "text": "Each tidy string counts as 1 neat string." },
+        { "level": 60, "text": "2 extra lamp strings a day." },
         { "level": 99, "text": "Your certificates can carry the title Electrics 99." } ] },
     { "id": "scavenging", "display_name": "Scavenging", "scope": "player", "group": "On foot", "training": [
       { "min_level": 1, "xp": 2, "source": "forage_print" },
@@ -471,7 +471,7 @@
       "milestones": [
         { "level": 10, "text": "A plain dusting takes one press." },
         { "level": 30, "text": "Only the odd patches still ask for a careful hand." },
-        { "level": 60, "text": "Nothing new yet." },
+        { "level": 60, "text": "Rare shapes turn up 1.5 times as often." },
         { "level": 99, "text": "Your certificates can carry the title Archaeology 99." } ] },
     { "id": "stamina", "display_name": "Stamina", "scope": "player", "group": "On foot", "training": [ { "min_level": 1, "xp": 1, "source": "walk_on_foot" }, { "min_level": 1, "xp": 1, "source": "fly_kite" } ],
       "description": "Walking further and carrying more on foot.",
@@ -564,9 +564,9 @@
     { "id": "relationships", "display_name": "Relationships", "scope": "player", "group": "Social", "training": [ { "min_level": 1, "xp": 2, "source": "chimes_4" }, { "min_level": 1, "xp": 3, "source": "chimes_5" }, { "min_level": 1, "xp": 4, "source": "chimes_7" }, { "min_level": 1, "xp": 5, "source": "talk_npc" }, { "min_level": 1, "xp": 10, "source": "show_npc" }, { "min_level": 1, "xp": 25, "source": "gift_npc" } ],
       "description": "Getting to know the people of the colony.",
       "milestones": [
-        { "level": 10, "text": "Nothing new yet." },
-        { "level": 30, "text": "Nothing new yet." },
-        { "level": 60, "text": "Nothing new yet." },
+        { "level": 10, "text": "10 % more friendship from chats and gifts, 10 % more chime XP." },
+        { "level": 30, "text": "20 % more friendship from chats and gifts, 20 % more chime XP." },
+        { "level": 60, "text": "30 % more friendship from chats and gifts, 30 % more chime XP." },
         { "level": 99, "text": "Your certificates can carry the title Relationships 99." } ] },
     { "id": "decorating", "display_name": "Decorating", "scope": "player", "group": "Social", "training": [{ "min_level": 1, "xp": 25, "source": "decor_place_furniture" }, { "min_level": 3, "xp": 35, "source": "decor_hang_wall" }, { "min_level": 5, "xp": 45, "source": "decor_lay_floor" }, { "min_level": 7, "xp": 55, "source": "decor_light_room" }, { "min_level": 9, "xp": 65, "source": "decor_place_plant" }, { "min_level": 12, "xp": 75, "source": "decor_place_keepsake" }, { "min_level": 15, "xp": 85, "source": "decor_place_shop" }, { "min_level": 18, "xp": 95, "source": "decor_mount_trophy" }, { "min_level": 21, "xp": 105, "source": "decor_display_dish" }, { "min_level": 24, "xp": 115, "source": "decor_place_pet_bed" }, { "min_level": 27, "xp": 125, "source": "decor_place_loot" }, { "min_level": 30, "xp": 135, "source": "decor_place_ruin" }, { "min_level": 33, "xp": 150, "source": "decor_room_set" }, { "min_level": 36, "xp": 165, "source": "decor_trophy_five_star" }, { "min_level": 40, "xp": 180, "source": "decor_place_crafted_1" }, { "min_level": 43, "xp": 195, "source": "decor_display_rare_dish" }, { "min_level": 46, "xp": 210, "source": "decor_trophy_rare" }, { "min_level": 50, "xp": 230, "source": "decor_place_crafted_2" }, { "min_level": 54, "xp": 250, "source": "decor_decorate_bigger" }, { "min_level": 58, "xp": 270, "source": "decor_decorate_loft" }, { "min_level": 62, "xp": 290, "source": "decor_place_large" }, { "min_level": 66, "xp": 310, "source": "decor_fill_room" }, { "min_level": 70, "xp": 340, "source": "decor_trophy_legendary" }, { "min_level": 74, "xp": 370, "source": "decor_place_crafted_3" }, { "min_level": 78, "xp": 400, "source": "decor_decorate_storey" }, { "min_level": 82, "xp": 430, "source": "decor_place_quest" }, { "min_level": 86, "xp": 460, "source": "decor_three_themes" }, { "min_level": 90, "xp": 490, "source": "decor_all_floors" }, { "min_level": 95, "xp": 520, "source": "decor_masterpiece" }],
       "description": "Making the farm and the habitat feel like home.",
