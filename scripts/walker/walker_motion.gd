@@ -207,3 +207,21 @@ func _pose_head(model: WalkerModel, front: float, breath: float, delta: float) -
 	model.pose_head(Vector3(-TAP_NOD_RAD * _raised[0] + LEAN_RAD * 0.7 * _gait + breath * 0.012, _glance,
 		-front * ROLL_RAD * 0.8 - _glance * 0.08) + ALOFT_LOOK * _aloft)
 	model.pose_eyes(fmod(_time, BLINK_EVERY_S) > BLINK_EVERY_S - BLINK_S)
+
+
+## The shoulder leads the pick. The wrist follows through just after contact.
+func mine(model: WalkerModel, phase: String, age: float) -> void:
+	var big: bool = phase == "split"
+	var still: bool = GameSettings.reduced_effects()
+	var t: float = 0.0 if phase == "ready" else (0.41 if still else age)
+	var wind: float = smoothstep(0, 0.24, t) - smoothstep(0.24, 0.38, t)
+	var hit: float = smoothstep(0.24, 0.38, t) - smoothstep(0.4, 0.74, t)
+	var cheer: float = (1.0 if still else smoothstep(0.56, 0.85, t)) if big else 0.0
+	var lift: float = wind * (1.5 if big else 1.1) + cheer
+	var stagger: float = 0 if still else sin(PI * clampf((t - 0.38) / 0.24, 0, 1))
+	model.pose_upper(0.1 * cheer - 0.08 * hit, Vector3(0.18 * lift - 0.48 * hit, wind * 0.2, -0.13 * stagger), Vector3.ONE)
+	model.pose_head(Vector3(0.24 * cheer - hit * 0.16, 0, 0))
+	model.pose_arm(1, 0.85 + lift - hit * 0.42, 0.24, 0.53 + wind * 0.3, 0)
+	model.pose_arm(0, 0.43 + 1.7 * cheer, 0.22 + hit * 0.4, 0.38, 0)
+	model.pose_leg(0, -0.22 * stagger, 0.06 * stagger)
+	model._pick.rotation.x = -1.88 - hit * 0.45

@@ -1135,6 +1135,9 @@ static func saved_problem(data: Dictionary) -> String:
 		if not player is String or not (paid[player] is Dictionary):
 			return "fish_paid has a bad player entry"
 		for key: Variant in paid[player]:
+			if key is String and key.begins_with("mine_"):
+				if not MiningBar.NOTES.has(key.trim_prefix("mine_")) or not is_same(paid[player][key], true):
+					return "Invalid deposit note."
 			if key is String and (key.begins_with("note_") or key.begins_with("read_")):
 				var index: int = int(key.substr(5))
 				if index < 0 or index >= NOTES.size() or str(index) != key.substr(5) or not is_same(paid[player][key], true):

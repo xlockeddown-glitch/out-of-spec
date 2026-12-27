@@ -2,6 +2,7 @@ extends "res://tests/coop_farm.gd"
 
 const FARM: String = ZonePresence.FARM
 const HOST: String = GameState.HOST_PLAYER_ID
+const Miner: GDScript = preload("res://tests/helpers/miner.gd")
 const FAR := Vector3(999, 0, 999)
 var _ears: Array[Ear] = []
 
@@ -121,8 +122,9 @@ func test_one_chip_per_deposit_and_no_echo_on_join() -> String:
 		var friend := _listen(guest, area.id, at)
 		var far := _listen(guest, area.id, FAR)
 		var away := _listen(guest, SingingCave.ID, at)
+		farm.side_state[GalleryQuests.ID].stage = "agreed"
 		farm.add_skill_xp(HOST, "hand_mining", farm.xp_for_level(row.min_level))
-		if farm.walk_mine_node(area.id, row.id) != "" or farm.walk_mine_node(area.id, row.id) == "":
+		if Miner.mine(farm, area.id, row.id) != "" or Miner.mine(farm, area.id, row.id) == "":
 			return "Expected exactly one successful strike."
 		_host_sync.send_farm()
 		if not _both(func() -> bool: return guest.commands.state.action_count(row.source, HOST) == 1):

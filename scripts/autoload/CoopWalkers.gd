@@ -98,11 +98,11 @@ const ON_FOOT: Array[StringName] = [
 	&"walk_in_step", &"on_behalf_step",
 	&"put_in_moon_jar", &"take_from_moon_jar", &"sign_moon", &"book_own_moon", &"plant_moon_flag",
 	&"maybe_open", &"maybe_hear", &"maybe_hold_bench", &"maybe_read", &"maybe_compare", &"maybe_name_cause", &"maybe_fix", &"maybe_tea", &"maybe_sign_out",
-	&"sell_fish", &"fish_cancel", &"take_spare_pole",
+	&"mine_start", &"mine_finish", &"mine_cancel", &"sell_fish", &"fish_cancel", &"take_spare_pole",
 	&"tame", &"buy_showpiece", &"buy_pet", &"give_to_station", &"set_active_pet", &"set_pet_help", &"pet_companion", &"ask_pet_help", &"get_into_rover", &"ride_rover", &"tractor_pick_up", &"tractor_fit", &"tractor_inventory_opened", &"get_up", &"fish_bite", &"fish_reel", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"check_rover_battery", &"buy_fuel_can", &"pour_fuel", &"dip_fuel_tank", &"calibrate_fuel_gauge", &"stow_fuel_can", &"take_fuel_can", &"order_bulk_fuel", &"pour_into_farm_tank", &"pump_into_tractor", &"pump_into_can", &"prove_pump_meter", &"adjust_pump_meter", &"collect_animal_find", &"collect_animal_gifts", &"feed_animals", &"go_to_bed", &"larder_export", &"larder_seal", &"larder_harvest", &"read_cave_probe", &"read_probe", &"read_station_log", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"shuttle_home", &"take_skill_step", &"return_skill_step", &"spend_xp_certificate", &"set_lab_coat_color", &"npc_conversation", &"npc_prompt", &"talk_to_npc", &"weigh_animal", &"place_structure", &"remove_structure", &"move_structure", &"repair_structure", &"upgrade_structure", &"npc_choose", &"npc_gift", &"npc_show", &"buy_substrate", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
 ]
 ## What someone riding as a passenger may ask for [ASSUMPTION].
-const WHILE_RIDING: Array[StringName] = [&"fish_cancel", &"npc_conversation", &"set_tag_out", &"buy_showpiece", &"buy_pet", &"give_to_station", &"marmalade_sell", &"tame", &"set_active_pet", &"set_pet_help", &"pet_companion", &"ask_pet_help", &"hop_off_rover", &"get_up", &"go_to_bed", &"larder_export", &"larder_seal", &"larder_harvest", &"read_cave_probe", &"read_probe", &"check_rover_battery", &"buy_fuel_can", &"order_bulk_fuel", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"shuttle_home", &"take_skill_step", &"return_skill_step", &"spend_xp_certificate", &"set_lab_coat_color", &"talk_to_npc", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"npc_choose", &"npc_gift", &"npc_show", &"buy_substrate", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
+const WHILE_RIDING: Array[StringName] = [&"mine_cancel", &"fish_cancel", &"npc_conversation", &"set_tag_out", &"buy_showpiece", &"buy_pet", &"give_to_station", &"marmalade_sell", &"tame", &"set_active_pet", &"set_pet_help", &"pet_companion", &"ask_pet_help", &"hop_off_rover", &"get_up", &"go_to_bed", &"larder_export", &"larder_seal", &"larder_harvest", &"read_cave_probe", &"read_probe", &"check_rover_battery", &"buy_fuel_can", &"order_bulk_fuel", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"shuttle_home", &"take_skill_step", &"return_skill_step", &"spend_xp_certificate", &"set_lab_coat_color", &"talk_to_npc", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"npc_choose", &"npc_gift", &"npc_show", &"buy_substrate", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
 	&"put_in_moon_jar", &"take_from_moon_jar", &"sign_moon", &"book_own_moon"]
 const REFUSAL: String = "On foot. Get in the rover first."
 const RIDING_REFUSAL: String = "Riding as a passenger. Hop off first."
@@ -129,6 +129,7 @@ var out: Dictionary = {}
 # Cosmetic only. The sixth pose field already carries short place tags.
 const FINDER: String = "@finder"
 var finders: Dictionary[String, bool] = {}
+signal pick_shown(who: String, room: String, deposit: String, phase: String, mode: int)
 var lines: Dictionary[String, Dictionary] = {}  # pose, water point and local start time
 ## Passenger player id -> farm rover id. Session-only: never saved.
 var riding: Dictionary = {}
@@ -216,6 +217,8 @@ func start(with_session: Node, with_farm: Node, with_rovers: Node) -> void:
 	rovers = with_rovers
 	session.walked.connect(_on_walked)
 	session.walkers_told.connect(_on_told)
+	if session.has_signal(&"pick_told"):
+		session.pick_told.connect(pick_shown.emit)
 	if session.has_signal(&"line_told"):
 		session.line_told.connect(_show_line)
 		session.session_closed.connect(_clear_lines)
@@ -251,6 +254,12 @@ func _show_line(who: String, phase: String, water: Vector3) -> void:
 		lines.erase(who)
 	else:
 		lines[who] = {"phase": phase, "water": water, "start": Time.get_ticks_msec()}
+
+
+func mining_pose(who: String, room: String, deposit: String, phase: String, mode: int = 0) -> void:
+	pick_shown.emit(who, room, deposit, phase, mode)
+	if session != null and session.has_method(&"tell_pick"):
+		session.tell_pick(who, room, deposit, phase, mode)
 
 
 func fishing_pose(who: String, phase: String, water: Vector3 = Vector3.ZERO) -> void:
@@ -915,6 +924,11 @@ func tick(now: int) -> void:
 	prune_zone()
 	if guest:
 		return
+	for who: String in farm._mining.keys():
+		var play: Dictionary = farm._mining[who]
+		if not is_in_area(who, play.area) or Time.get_ticks_msec() - play.started > 10000 or (
+				spot(in_area[who].pose).distance_to(play.at) > WalkAreaScene.REACH_M + AREA_SLACK_M):
+			farm.mine_cancel(who)
 	# A guest can move or leave before the reply to a cast arrives.
 	for who: String in farm._fish_bites.keys():
 		var bite: Dictionary = farm._fish_bites[who]
@@ -1120,6 +1134,8 @@ func enter_area(player_id: String, area_id: String, pose: Array = [0.0, 0.0, 0.0
 ## also stops or starts the canyon's suit clock (slice 531).
 func _move_area(player_id: String, to: String, move: Callable) -> void:
 	var from: String = _area_of(player_id)
+	if from != to and farm != null and farm._mining.has(player_id):
+		farm.mine_cancel(player_id)
 	if from != to and Fishing.AREA_SPOT_CELLS.has(from) and not _is_guest():
 		farm.fish_cancel(player_id)
 	if _is_guest() or from == to or not (ElevatorRooms.has(from) or ElevatorRooms.has(to)):
@@ -1717,6 +1733,10 @@ func _on_player_left(player_id: String) -> void:
 
 func _on_player_joined(player_id: String) -> void:
 	if session != null and session.is_hosting():
+		for who: String in farm._mining:
+			var play: Dictionary = farm._mining[who]
+			if play.style in MiningBar.STYLES and play.mode != MinigameSettings.Mode.OFF:
+				session.tell_pick(who, play.area, play.id, play.style, play.mode, player_id)
 		for who: String in lines:
 			session.tell_line(who, lines[who].phase, lines[who].water, player_id)
 	if session != null and session.is_hosting() and not riding.is_empty():

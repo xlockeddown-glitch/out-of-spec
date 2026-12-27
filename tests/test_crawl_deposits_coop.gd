@@ -4,7 +4,7 @@ extends RefCounted
 const Net: GDScript = preload("res://tests/test_pucker_coop.gd")
 const Deposits: GDScript = preload("res://tests/test_crawl_deposits.gd")
 const Farm: GDScript = preload("res://scripts/autoload/GameState.gd")
-const EMPTY: String = "This deposit is depleted."
+const Miner: GDScript = preload("res://tests/helpers/miner.gd")
 
 var _net: Net
 
@@ -51,19 +51,23 @@ func _race(farm: Farm, guest: Node, area: WalkArea, row: Dictionary, guest_first
 	var stock: int = Deposits.stock(farm, row)
 	for link: Dictionary in host._links.values():
 		link.tokens = float(Net.SessionScript.BURST)
-	var args: Array = [area.id, row.id]
+	for who: String in before:
+		if not host.commands.execute(who, &"mine_start", [area.id, row.id, 0]).ok:
+			return "Could not start for " + who
+		Miner.wait(farm, who)
 	FarmCommands.guest = true
-	var reply: Array = _net._request(guest, &"walk_mine_node", args)
+	var reply: Array = _net._request(guest, &"mine_finish", [0])
 	FarmCommands.guest = false
 	if not reply.is_empty():
 		return "The guest request never reached the wire."
 	# Both presses are in flight before the guest gets an answer.
 	if guest_first and not _net._both(func() -> bool: return Deposits.stock(farm, row) > stock):
 		return "The guest failed to mine first."
-	var answer: String = host.commands.execute(farm.local_player_id, &"walk_mine_node", args)
+	var answer: Dictionary = host.commands.execute(farm.local_player_id, &"mine_finish", [0])
 	if not _net._both(func() -> bool: return not reply.is_empty() and Deposits.stock(copy, row) > stock):
 		return "Missing reply or farm update."
-	if [answer, reply[0]] != ([EMPTY, ""] if guest_first else ["", EMPTY]):
+	var lost: Dictionary = answer if guest_first else reply[0]
+	if answer.ok == guest_first or reply[0].ok != guest_first or lost.reason != Miner.TAKEN:
 		return "Unexpected answers %s and %s." % [answer, reply]
 	var winner: String = copy.local_player_id if guest_first else farm.local_player_id
 	var xp: int = int(DataManager.get_record(&"skills", row.source, "xp_sources").xp)
