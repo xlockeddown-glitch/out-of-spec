@@ -216,7 +216,7 @@ func test_both_dishes_cook_within_their_tier() -> String:
 						farm.harvest_bin.append({"crop_id": part, "in_spec": true})
 					else:
 						farm.walk_collectibles[part] = int(farm.walk_collectibles.get(part, 0)) + 1
-			var out: Dictionary = Cooking.experiment(farm, HOST, pot) if r.how_learned == "experiment" else farm.cook_dish(id, HOST)
+			var out: Dictionary = Cooking.experiment(farm, HOST, pot) if r.how_learned == "experiment" else preload("res://tests/helpers/cook.gd").cook(farm, id, HOST)
 			if not out.get("ok", false) or out.get("dish") != id or int(farm.dishes_held[HOST].get(id, 0)) != 1 or _roe(farm) != 0:
 				return "%s did not cook: %s" % [id, out]
 			# Cooked again it pays its tier's XP and no more.
@@ -226,7 +226,7 @@ func test_both_dishes_cook_within_their_tier() -> String:
 						farm.harvest_bin.append({"crop_id": part, "in_spec": true})
 					else:
 						farm.walk_collectibles[part] = int(farm.walk_collectibles.get(part, 0)) + 1
-			var paid: int = int(farm.cook_dish(id, HOST).get("xp", 0))
+			var paid: int = int(preload("res://tests/helpers/cook.gd").cook(farm, id, HOST).get("xp", 0))
 			var mates: int = 0
 			for other: String in Cooking.recipe_ids():
 				var mate: Dictionary = Cooking.recipe(other)

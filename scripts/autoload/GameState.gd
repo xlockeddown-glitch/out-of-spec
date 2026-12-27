@@ -13491,7 +13491,7 @@ func _clear_visits(keep: String = "") -> void:
 	for who: String in _coffee_shifts.keys():
 		if who != keep:
 			_coffee_forget(who)
-	for held: Dictionary in [_last_shift, _talks, _last_talk, _prompts]:
+	for held: Dictionary in [_last_shift, _talks, _last_talk, _prompts, _cooking]:
 		for who: String in held.keys():
 			if who != keep:
 				held.erase(who)
@@ -14674,6 +14674,8 @@ func cook_finish(ticket: int, quality: int, player_id: String = "") -> Dictionar
 
 
 func cook_cancel(player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "Only the host cooks."
 	_cooking.erase(_player(player_id))
 	return ""
 
