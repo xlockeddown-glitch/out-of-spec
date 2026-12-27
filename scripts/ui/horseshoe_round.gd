@@ -27,6 +27,7 @@ var generation := 0
 var words := Label.new()
 var note := ""
 var last := ""
+var dismissed := false
 
 
 func _ready() -> void:
@@ -41,13 +42,14 @@ func _ready() -> void:
 	words.add_theme_color_override(&"font_color", ScopeTheme.CARD_INK)
 	words.add_theme_font_size_override(&"font_size", 17)
 	add_child(words)
-	for changed: Signal in [GameState.farm_loaded, CoopSession.lost, CoopWalkers.forgotten]:
+	for changed: Signal in [GameState.farm_loaded, CoopSession.lost, CoopSession.session_closed, CoopWalkers.forgotten]:
 		changed.connect(reset)
 	GameClock.day_started.connect(reset.unbind(1))
 
 
 func reset() -> void:
 	generation += 1
+	dismissed = false
 	if waiting:
 		FarmCommands.cancel_wait()
 	held = null
@@ -91,8 +93,11 @@ func available() -> bool:
 
 func _process(delta: float) -> void:
 	if not available():
+		dismissed = false
 		if visible:
 			close()
+		return
+	if dismissed:
 		return
 	var r: Dictionary = GameState.pitch_runs.get(GameState.local_player_id, {})
 	var row := ""
@@ -115,7 +120,7 @@ func _process(delta: float) -> void:
 		if line:
 			row += "   Far line"
 	if r.has("shots") and r.number == number:
-		if r.held and r.news >= 0:
+		if r.news >= 0 and (r.held or r.age < Rules.FLIGHT):
 			row = Rules.NEWS[r.news]
 		elif not r.held and r.age >= Rules.FLIGHT:
 			var result := int(r.shots[-1].z)
@@ -148,7 +153,7 @@ func _draw() -> void:
 			draw_arc(p, 7, -0.7, PI + 0.7, 14, View.TINT[i], 4, true)
 	var font := get_theme_default_font()
 	var can_call: bool = level >= Rules.TWISTS[2]
-	draw_string(font, Vector2(100, 25), last, HORIZONTAL_ALIGNMENT_CENTER, size.x - (210 if can_call else 143), 16, ScopeTheme.INK)
+	draw_string(font, Vector2(100, 25), last if last != "" else ("Far line" if line else "Horseshoes"), HORIZONTAL_ALIGNMENT_CENTER, size.x - (210 if can_call else 143), 16, ScopeTheme.INK)
 	if can_call:
 		draw_string(font, Vector2(size.x - 107, 25), CALLS[called], HORIZONTAL_ALIGNMENT_CENTER, 71, 16, ScopeTheme.INK)
 	draw_string(font, Vector2(size.x - 29, 25), "X", HORIZONTAL_ALIGNMENT_CENTER, 20, 16, ScopeTheme.INK)
@@ -175,9 +180,10 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"ui_cancel") or click and (event.button_index == MOUSE_BUTTON_RIGHT or p.y < 35 and p.x > size.x - 35):
 		accept_event()
 		close()
+		dismissed = true
 	elif not available():
 		return
-	elif level >= Rules.TWISTS[2] and (click and p.y < 35 and p.x >= size.x - 108 or event.is_action_pressed(&"ui_up") and not event is InputEventJoypadMotion):
+	elif level >= Rules.TWISTS[2] and not released and (click and p.y < 35 and p.x >= size.x - 108 or event.is_action_pressed(&"ui_up") and (held != null or event is InputEventJoypadButton) and not event is InputEventJoypadMotion):
 		accept_event()
 		called = (called + 1) % 3
 	elif held:
@@ -209,6 +215,8 @@ func _input(event: InputEvent) -> void:
 			return
 		waiting = false
 		if reply != "":
+			if reply == FarmCommands.MAYBE_DONE_TEXT or reply == ZonePresence.NO_ANSWER:
+				FarmCommands.request(&"stop_pitch", [number, day])
 			reset()
 			note = reply
 		elif released or mode == MinigameSettings.Mode.OFF:

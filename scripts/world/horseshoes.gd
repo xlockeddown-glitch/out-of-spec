@@ -150,7 +150,7 @@ static func play(farm: Node, who: String, n: int, day: int, line: int, mode: int
 			shots = PackedVector3Array()
 		var news := -1
 		for i: int in TWISTS.size():
-			if level >= TWISTS[i] and not tally[2] & (4 << i) and (i > 0 or wind(farm.world_seed, day, level, mode) != 0):
+			if level >= TWISTS[i] and (tally[2] & (4 << i)) == 0 and (i > 0 or wind(farm.world_seed, day, level, mode) != 0):
 				tally[2] |= 4 << i
 				news = i
 				break
@@ -165,8 +165,11 @@ static func play(farm: Node, who: String, n: int, day: int, line: int, mode: int
 		r.held = false
 		r.age = 0.0
 		var bit := 1 if shot.z == 2 else (2 if shot.z == 4 else 0)
-		r.first = bit != 0 and not tally[2] & bit
+		r.first = bit != 0 and (tally[2] & bit) == 0
 		tally[2] |= bit
+		var pet: String = farm.active_pet(who)
+		if bit and PetFetch.ready(farm, who, pet) and not farm.fetch_runs.has(who):
+			farm._walkers().pet_pose(who, pet, "lean" if bit == 1 else "spin")
 		if r.shots.size() == 4:
 			if tally[0] != day:
 				tally[0] = day
@@ -192,7 +195,8 @@ static func advance(farm: Node, delta: float) -> void:
 		var r: Dictionary = farm.pitch_runs[who]
 		if not r.has("shots"):
 			continue
-		if not FarmCommands.guest and (who not in farm.players_present() or r.day != GameClock.get_day_index() or not near(farm, who, r.at, r.line)):
+		if not FarmCommands.guest and (who not in farm.players_present() or r.day != GameClock.get_day_index() \
+				or not near(farm, who, r.at, r.line) and (r.held or not near(farm, who, r.at, 1 - r.line))):
 			cancel(farm, who)
 		else:
 			r.age = minf(4, r.age + delta)

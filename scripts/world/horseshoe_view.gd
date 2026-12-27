@@ -6,6 +6,19 @@ const MILK := Color("#fff1c3")
 const SAND := Color("#f5bc71")
 const WOOD := Color("#ae5338")
 const DARK := Color("#593c47")
+const BRAM := Vector2(14.6, 51)
+const ASIDES := [
+	["The sand caught it.", "Uncertainty: one horseshoe, more or less.", "A small crater. Our very own."],
+	["Close counts here. Quality has filed a complaint.", "Within tolerance. The stake disagrees."],
+	["Leaner. Technically still in contact with the standard.", "The stake offered a shoulder."],
+	["Right on the button.", "A perfect fit. Keep the receipt."],
+	["One for each ear.", "The stake asked for an encore."]]
+const BRAM_LINES := [
+	["Doc, that's where I keep my spare nuts.", "Good catch, sand. You're hired."],
+	["One washer short, Doc.", "I'd count it. My wrench is wider."],
+	["That's how I stand after a long shift.", "Easy, Doc. It's having a little rest."],
+	["Fits like a socket, Doc.", "That's the sound of a tidy toolbox."],
+	["Twice! I thought that was my kettle.", "Doc, you've found the doorbell."]]
 var center := Vector2.INF
 var rack: Array[MeshInstance3D] = []
 var cap: MeshInstance3D
@@ -33,18 +46,21 @@ func ground(offset: Vector2) -> Vector3:
 
 
 func refresh() -> void:
+	var next := Rules.site(GameState)
+	if center == next:
+		return
 	reset()
 	for child: Node in get_children():
 		child.free()
 	rack.clear()
-	center = Rules.site(GameState)
+	center = next
 	if not center.is_finite():
 		return
 	position = Vector3(center.x, Terrain.height(center, GameState.dug), center.y)
 	RoundKit.node(self, "Sand", "pitch_pit", _pit)
 	cap = RoundKit.node(self, "Button", "pitch_cap", _cap, Vector3.UP * 1.06)
 	ribbon = RoundKit.node(self, "Windsock", "pitch_flag", _flag, Vector3(-0.85, 1.12, -0.93))
-	var shelf := ground(Vector2(-0.93, 4.1))
+	var shelf := ground(Vector2(-0.93, 2.5))
 	RoundKit.node(self, "Rack", "pitch_rack", _rack, shelf)
 	for i: int in 4:
 		var shoe := _shoe(self, i, i)
@@ -166,6 +182,9 @@ func _group(who: String) -> Node3D:
 func _process(_delta: float) -> void:
 	if not center.is_finite():
 		return
+	var camera := get_viewport().get_camera_3d()
+	if GameState.pitch_runs.is_empty() and sets.is_empty() and camera and not camera.is_position_in_frustum(global_position) and not camera.is_position_in_frustum(global_position + Vector3.BACK * 5):
+		return
 	var me := GameState.local_player_id
 	var breeze := Rules.wind(GameState.world_seed, GameClock.get_day_index(), GameState.skill_level("stamina", me), MinigameSettings.mode())
 	ribbon.rotation.z = -1.15 if breeze == 0 else -0.08
@@ -180,6 +199,11 @@ func _process(_delta: float) -> void:
 			_show(who, r)
 			if who == me:
 				used = r.shots.size() + int(r.held)
+	if active.is_empty() and bram_here():
+		var turn := bram_turn(GameState.world_seed, GameClock.get_day_index(), GameClock.get_hour())
+		if not turn.is_empty():
+			active.append("bram")
+			_show("bram", turn)
 	for who: String in sets.keys():
 		if who not in active:
 			sets[who].free()
@@ -192,7 +216,14 @@ func _show(who: String, r: Dictionary) -> void:
 	var group: Node3D = sets[who] if sets.has(who) else _group(who)
 	var still := GameSettings.reduced_effects()
 	var start := ground(Rules.LINE + Vector2(0.42, r.line)) + Vector3.UP * 1.0
+	if who == "bram":
+		start = ground(BRAM - center + Vector2(-0.4, 0)) + Vector3.UP
+	else:
+		var foot := ClaimCase.foot_of(GameState, who)
+		if foot.is_finite() and foot.distance_to(center + Rules.LINE) < 2:
+			start = ground(foot - center + Vector2(0.42, 0)) + Vector3.UP
 	var count: int = r.shots.size()
+	var rings := 0
 	var star: Node3D = group.get_child(8)
 	star.hide()
 	for i: int in 4:
@@ -210,7 +241,8 @@ func _show(who: String, r: Dictionary) -> void:
 		var last: bool = not r.held and i == count - 1
 		var age: float = r.age - Rules.FLIGHT if last else 5.0
 		var t := 1.0 if still else clampf(1 + age / Rules.FLIGHT, 0, 1)
-		var end := Vector3(shot.x, 0.29 + (i * 0.105 if shot.z >= 3 else 0.0), shot.y)
+		var end := Vector3(shot.x, 0.29 + (rings * 0.105 if shot.z >= 3 else 0.0), shot.y)
+		rings += int(shot.z >= 3)
 		if shot.z == 2:
 			end.y += 0.12
 		shoe.position = start.lerp(end, t) + Vector3.UP * 5.6 * t * (1 - t)
@@ -219,7 +251,7 @@ func _show(who: String, r: Dictionary) -> void:
 			continue
 		dent.visible = shot.z < 2
 		dent.position = Vector3(shot.x, 0.23, shot.y)
-		if last and group.get_meta("heard", -1) != r.number:
+		if last and age >= 0 and group.get_meta("heard", -1) != r.number:
 			group.set_meta("heard", r.number)
 			if age < 0.45:
 				if sounds.is_empty():
@@ -239,5 +271,32 @@ func _show(who: String, r: Dictionary) -> void:
 			star.rotation.y = age * 3
 
 
+func bram_here() -> bool:
+	if center != Rules.SITES[0] or GameClock.get_hour() < 19.5 or GameClock.get_hour() >= 21:
+		return false
+	var pose := GameState.npc_pose("bram")
+	return not pose.is_empty() and not pose.walking and BRAM.distance_to(pose.at) < 0.3
+
+
+# Two short windows after the walk from the square. A player always goes first.
+static func bram_turn(world: int, day: int, hour: float) -> Dictionary:
+	var elapsed := (hour - 19.5) * GameClock.DEFAULT_SECONDS_PER_DAY / 24 - 21
+	if elapsed < 0 or hour >= 21:
+		return {}
+	var n := floori(elapsed / 12)
+	var t := elapsed - n * 12
+	if t >= 5:
+		return {}
+	var roll := ZoneDepth.stream(world, "bram_shoe", n, day)
+	var shots := PackedVector3Array()
+	if t >= 1.5:
+		shots.append(Rules.land(world, day, "bram", n, (ZoneDepth.draw(roll, 0, 17) - 8) * 0.075, 0.6, 0, -1))
+	return {"number": n, "age": maxf(0, t - 1.5), "shots": shots, "held": shots.is_empty(), "first": false, "line": 0}
+
+
 func comment(result: int, n: int) -> String:
-	return ["The sand caught it.", "Close counts here. Quality has filed a complaint.", "Leaner. Technically still in contact with the standard.", "Right on the button.", "One for each ear."][result]
+	var day := GameClock.get_day_index()
+	if bram_here():
+		return "Bram: " + NpcMoods.daily_line(GameState.world_seed, day, "bram", str(result), BRAM_LINES[result])
+	var lines: Array = ASIDES[result]
+	return lines[(day + n) % lines.size()]
