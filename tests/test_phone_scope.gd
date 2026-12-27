@@ -184,15 +184,15 @@ func _the_case_is_the_same_size_and_the_other_keys_still_work() -> String:
 		if problem == "" and key.theme_type_variation != ScopeTheme.PHONE_KEY:
 			problem = "%s must be a phone key." % key.name
 	hud.set_relay(false, false, "0", false)
-	if problem == "" and hud._relay_status_label.get_theme_color("font_color") != ScopeTheme.INK_MUTED:
+	if problem == "" and hud._relay_status_label.get_theme_color("font_color") != ScopeTheme.CARD_INK_MUTED:
 		problem = "A stock relay must be muted."
 	hud.set_relay(true, true, "0", false)
-	if problem == "" and hud._relay_status_label.get_theme_color("font_color") != FieldPhoneHUD.COLOR_WARN:
+	if problem == "" and hud._relay_status_label.get_theme_color("font_color") != ScopeTheme.CARD_WARN:
 		problem = "A damaged relay must be amber."
 	hud.set_relay(true, false, "0", false)
-	if problem == "" and hud._relay_status_label.get_theme_color("font_color") != ScopeTheme.TEAL:
+	if problem == "" and hud._relay_status_label.get_theme_color("font_color") != ScopeTheme.CARD_OK:
 		problem = "A working relay must be teal."
-	if problem == "" and hud._link_label.get_theme_color("font_color") != ScopeTheme.INK_MUTED:
+	if problem == "" and hud._link_label.get_theme_color("font_color") != ScopeTheme.CARD_INK_MUTED:
 		problem = "The link text must be muted until the uplink is set."
 	hud.set_speed(6.0)
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree

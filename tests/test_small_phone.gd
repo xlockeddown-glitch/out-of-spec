@@ -351,7 +351,7 @@ func _on_foot_readings_and_lesson() -> String:
 	hud.set_relay(false, false, "0", false)
 	hud.set_driving(false)
 	var problem: String = ""
-	for row: Control in [hud._speed_label, hud._lag_label, hud._relay_status_label, hud._drift_card, hud._spool_label, hud._log_scroll]:
+	for row: Control in [hud._speed_label, hud._lag_label, hud._relay_status_label, hud._drift_card, hud._spool_label, hud._comms_list]:
 		if row.is_visible_in_tree(): problem = "Idle row " + row.name
 	hud.set_drift(1, DriftingSensor.Band.OUT_OF_TOLERANCE)
 	hud.set_uplink(false, 0, 1)
@@ -362,7 +362,10 @@ func _on_foot_readings_and_lesson() -> String:
 	hud._refresh_pinned()
 	if not hud._zero_button.is_visible_in_tree(): problem = "The lesson needs ZERO STEERING."
 	GameState.quest_state = saved
-	if not hud._pinned_label.is_visible_in_tree() or hud._pinned_label.get_theme_font_size("font_size") <= hud._log_label.get_theme_font_size("font_size"):
+	# With a goal pinned, its card is on the first page, right under the readings and the steering.
+	hud._pinned_label.show()
+	hud._goal_card.show()
+	if hud._page != FieldPhoneHUD.Page.DRIVE or hud._goal_card.get_index() != hud._drift_card.get_index() + 1 or not hud._pinned_label.is_visible_in_tree() or hud._pinned_label.get_theme_font_size("font_size") <= hud._log_label.get_theme_font_size("font_size"):
 		problem = "Step must lead and be larger than the log."
 	hud.free()
 	return problem
@@ -614,6 +617,11 @@ func _tunnels_keys_on_foot() -> String:
 		var hud: FieldPhoneHUD = zone._hud
 		var me: String = GameState.local_player_id
 		var problem: String = ""
+		# With the rover on the farm nobody here is driving: the phone has no job rows, and the key says so.
+		zone._try_accept_job(0)
+		if hud.takes_jobs() or not check._asked.is_empty() or not str(hud._log_lines).contains(FieldPhoneHUD.BOARD_ONLY):
+			problem = "Tunnels: a job was taken with no rover here."
+		hud.set_driving(true)
 		GameState.job_board.clear()
 		for i: int in 3:
 			GameState.job_board.append(GameState._job_templates()[0].duplicate(true))
