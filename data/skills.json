@@ -183,6 +183,7 @@
         { "level": 99, "text": "Every recipe is within your level, feasts too." } ] },
     { "id": "fishing", "display_name": "Fishing", "scope": "player", "group": "Farm", "training": [
         { "min_level": 1, "xp": 8, "source": "fish_farm_tank" },
+        { "min_level": 1, "xp": 2, "source": "fish_small_fry" },
         { "min_level": 1, "xp": 8, "source": "fish_west_river" },
         { "min_level": 1, "xp": 8, "source": "fish_pucker_lake" },
         { "min_level": 1, "xp": 1, "source": "skip_stone" },
@@ -872,6 +873,7 @@
     { "id": "fly_kite", "skill": "stamina", "xp": 1, "how": "fly a kite by the wind sock" },
     { "id": "walk_on_foot", "skill": "stamina", "xp": 1, "per_m": 100, "how": "walk on foot" },
     { "id": "fish_farm_tank", "skill": "fishing", "xp": 8, "how": "fish the aquaponics tank" },
+    { "id": "fish_small_fry", "skill": "fishing", "xp": 2, "how": "catch a small fry" },
     { "id": "fish_west_river", "skill": "fishing", "xp": 8, "how": "fish the West River" },
     { "id": "fish_uncommon_west_river", "skill": "fishing", "xp": 14, "how": "land an uncommon fish from the West River" },
     { "id": "fish_rare_west_river", "skill": "fishing", "xp": 50, "how": "land a rare fish from the West River" },
