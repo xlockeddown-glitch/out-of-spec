@@ -711,7 +711,7 @@ static func _meter_step(farm: Node) -> String:
 
 
 ## A standard whose papers hold but that failed the strict audit. The pick-up for all of them
-## doesn't take it, so it goes up the ordinary way, unless it would then miss the audit.
+## doesn't take it, so it goes up the ordinary way, unless an audit is booked and it can't go now.
 static func _trip_step(farm: Node, sensor: DriftingSensor) -> String:
 	var no_account: bool = sensor.tier >= 1 and not farm.has_oirm_account() and not farm.lab_gate_open("oirm_account")
 	# With the audit booked, a standard that can go now is better away: that costs no fine.

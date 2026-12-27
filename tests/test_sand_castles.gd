@@ -466,6 +466,11 @@ func _ground(world: World, farm: Node) -> String:
 	GameState.crops_changed.emit()
 	if moves[0] != 0:
 		return "A far crop redid the ground."
+	# No border runs by a shelf, so lay a border stone on each: stone 0 on shelf 0, and so on.
+	var borders := root.get_node("FarmBorders") as FarmBorders
+	for i: int in GROUND.size():
+		borders._note([GROUND[i].position + Vector2i(3, 3)], i)
+	borders._refresh()
 	var seen := [0, 0, 0, 0]
 	for i: int in GROUND.size():
 		if i > 0:
@@ -483,6 +488,8 @@ func _ground(world: World, farm: Node) -> String:
 			stones._refresh()
 			if kept != stones._hidden:
 				return "%s still clears the old shelf at shelf %d." % [label, i]
+		if range(GROUND.size()).filter(func(stone: int) -> bool: return borders._hidden.has(stone)) != [i]:
+			return "Only the border stone on shelf %d should be hidden." % i
 		var answer := _cleared(root, i, seen)
 		if answer != "":
 			return answer
