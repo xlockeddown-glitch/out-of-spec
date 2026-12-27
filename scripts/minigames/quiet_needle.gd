@@ -74,6 +74,8 @@ func _step(_seconds: float) -> void:
 	if _point == 0:
 		_hum.volume_linear = db_to_linear(-24.0) * clampf(absf(offset), 0.0, 1.0)
 	if offset >= LATE:
+		# A missed step is a started round: leaving must not draw it again.
+		touched = true
 		_point_done(0)
 
 

@@ -373,6 +373,14 @@ func _wire_close(game: Control) -> void:
 		from.focus_previous = path
 
 
+## From the first press on, the arrows and the stick stay with the game: a nudge must
+## not turn the next press into CLOSE. Tab, the mouse and Esc or B still leave.
+func _keep_focus(game: Control) -> void:
+	for side: Side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		game.set_focus_neighbor(side, ^".")
+	game.grab_focus()
+
+
 ## The same instrument, day and player get the same round until a calibration of it
 ## has gone through.
 func _motion_seed(id: String) -> int:
@@ -566,7 +574,7 @@ func _process(delta: float) -> void:
 		if _playing.get("touched") and not _was_touched:
 			# The next Space or A is the game's again.
 			_was_touched = true
-			_playing.grab_focus()
+			_keep_focus(_playing)
 		if _playing == _zero_game or _playing == _hold_game:
 			var skip: Button = _playing.get("_skip_button")
 			skip.text = ("KEEP" if score >= 0 else "SKIP") + "  [%s]" % Controls.short_prompt(&"ui_cancel")

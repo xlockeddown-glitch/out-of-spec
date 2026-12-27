@@ -49,10 +49,6 @@ const STICK_S: float = 0.26
 const TAP_S: float = 0.5
 const STUCK_S: float = 1.0
 const KNOCK_COST: int = 6
-const TAPPED_PERIOD: float = 1.25
-## From both sides: one leg that is far off spoils the middle. Its own error counts
-## against a mark this many times as wide.
-const LEG_WIDTH: float = 1.5
 
 const COLOR_BAR := Color(0.03, 0.06, 0.04)
 const COLOR_EDGE := Color(0.3, 0.45, 0.33)
@@ -171,7 +167,7 @@ func play(share: float, mode: int, motion_seed: int, subject: String = "") -> vo
 	_knocked = false
 	_fine_period = FINE_PERIOD_S
 	_first_stop = 0.0
-	_tip = BenchMoves.lesson("both", GameState.local_player_id, practice) if move == "both" else ""
+	_tip = ""
 	_score = MinigameScore.SKIPPED
 	target = 0.0
 	stuck = false
@@ -277,10 +273,11 @@ func _tap_is_light() -> bool:
 	return _time * _speed < STICK_S + TAP_S
 
 
-## The needle jumps to a new place and runs at a new pace: slowly after a light tap.
+## The needle jumps to a new place and runs at a new pace: the ordinary one after a
+## light tap, else a little faster.
 func _free_glass(tapped: bool) -> void:
 	_knocked = tapped and not _tap_is_light()
-	_fine_period = _free_period * (TAPPED_PERIOD if tapped and not _knocked else 1.0)
+	_fine_period = FINE_PERIOD_S if tapped and not _knocked else _free_period
 	_fine_phase = _free_phase
 	_freed = true
 	stuck = false
@@ -288,10 +285,11 @@ func _free_glass(tapped: bool) -> void:
 	_stage_label.text = "HARD KNOCK. READ IT AGAIN" if _knocked else "FREE AGAIN. FIND THE ZERO"
 
 
-## The score of both legs: the middle, held back by the worse leg.
+## The score of both legs: the middle, but never more than the two stops would earn on
+## average as ordinary ones.
 static func both_score(coarse_stop: float, first: float, second: float, sweet_half: float) -> int:
-	var worse: float = maxf(absf(first), absf(second))
-	return mini(score(coarse_stop, (first + second) * 0.5, sweet_half), score(coarse_stop, worse, sweet_half * LEG_WIDTH))
+	var legs: int = score(coarse_stop, first, sweet_half) + score(coarse_stop, second, sweet_half)
+	return mini(score(coarse_stop, (first + second) * 0.5, sweet_half), floori(legs * 0.5))
 
 
 ## The one button: stops the needle, and at the result goes on.
@@ -351,6 +349,9 @@ func _begin(next: Stage) -> void:
 			if move == "stick":
 				_fine_phase = 0.5
 			elif move == "both":
+				if not _returning:
+					# Read out in this step, so a round left earlier does not use it up.
+					_tip = BenchMoves.lesson("both", GameState.local_player_id, practice)
 				_fine_phase = _return_phase if _returning else 0.5
 				_fine_period = _return_period if _returning else FINE_PERIOD_S
 			_fine_sweep()

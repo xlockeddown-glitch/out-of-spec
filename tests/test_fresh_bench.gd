@@ -292,7 +292,7 @@ func test_zero_moves() -> String:
 		zero.press()
 		scores.append(zero._score)
 		paces.append(zero._fine_period)
-	if scores != [100, 100 - SetTheZero.KNOCK_COST, 100] or paces[0] <= paces[1] or paces[1] != paces[2]:
+	if scores != [100, 100 - SetTheZero.KNOCK_COST, 100] or paces[0] <= paces[1] or paces[1] != paces[2] or paces[0] > SetTheZero.FINE_PERIOD_S:
 		problem = "Tap, knock and wait: %s at %s" % [scores, paces]
 	zero.free()
 	return problem
@@ -320,7 +320,8 @@ func test_equal_times_in_both_legs_do_not_cancel() -> String:
 			far += maxf(absf(first), absf(second)) / 800
 			if zero._score != SetTheZero.both_score(0.5, first, second, zero.sweet_half()):
 				problem = "The round does not use the legs"
-			if zero._score >= 60:
+			# One lucky leg and one miss are worth 60, as in two ordinary rounds.
+			if zero._score > 60:
 				problem = "Seed %d: %.3f and %.3f scored %d" % [motion_seed, first, second, zero._score]
 			early = maxi(early, zero._score)
 		phases["%.3f %.3f" % [zero._return_phase, zero._return_period]] = true
@@ -331,6 +332,12 @@ func test_equal_times_in_both_legs_do_not_cancel() -> String:
 	# Two big opposite errors, and two good readings.
 	if SetTheZero.both_score(0.5, -0.3, 0.3, 0.03) > 25 or SetTheZero.both_score(0.5, -0.01, 0.01, 0.03) < 95:
 		problem = "The legs' own errors do not count"
+	# Never better than the same two stops in ordinary rounds.
+	for first: float in [-0.12, -0.06, -0.03, 0.0, 0.03, 0.06, 0.12]:
+		for second: float in [-0.12, -0.06, -0.03, 0.0, 0.03, 0.06, 0.12]:
+			var plain: float = (SetTheZero.score(0.5, first, 0.03) + SetTheZero.score(0.5, second, 0.03)) / 2.0
+			if SetTheZero.both_score(0.5, first, second, 0.03) > plain:
+				problem = "%.2f and %.2f beat two ordinary stops" % [first, second]
 	zero.free()
 	return problem
 
@@ -445,8 +452,8 @@ func test_hold_moves_and_two_inputs() -> String:
 			if game.is_held():
 				problem = "Held after focus loss"
 		game.advance(4)
-		if move == "friend" and game.band() <= base:
-			problem = "The friend did not steady the bracket"
+		if move == "friend" and game.band() != base:
+			problem = "The friend made the round easier"
 		if move == "door" and not "OPENING" in game._stage_label.text:
 			problem = "No warning before the draft"
 		var high: float = game.reading()
@@ -515,8 +522,8 @@ func test_a_friend_nods_off() -> String:
 		var base: float = game.band()
 		game.hold(true)
 		game.advance(game._doze_at - 0.5)
-		if not "NODDING" in game._stage_label.text or game.band() < base * 1.19:
-			problem = "No warning, or no help before the nod"
+		if not "NODDING" in game._stage_label.text or not is_equal_approx(game.band(), base):
+			problem = "No warning, or the friend changed the band"
 		# This hold began before the nod: it wakes nobody.
 		game.hold(false)
 		game.hold(true)
@@ -529,7 +536,7 @@ func test_a_friend_nods_off() -> String:
 		if not game.is_dozing():
 			problem = "A tap woke the friend"
 		game.advance(0.2)
-		if game.is_dozing() or game.band() < base * 1.19:
+		if game.is_dozing() or not is_equal_approx(game.band(), base):
 			problem = "One longer hold did not wake the friend"
 		game.skip()
 	if nods.size() < 15:
@@ -771,6 +778,64 @@ func test_close_with_a_controller() -> String:
 		return "")
 
 
+## Once a round has been touched, a nudge of the stick or an arrow leaves the focus.
+func test_a_nudge_does_not_reach_close() -> String:
+	var problem: String = await _nudge(false)
+	return problem if problem != "" else await _nudge(true)
+
+
+func _nudge(quiet: bool) -> String:
+	return await BenchTest.new()._at_bench(_prepare, func(bench: CalBenchUI) -> String:
+		var root: Window = bench.get_tree().root
+		_day(quiet)
+		bench.open()
+		bench._on_calibrate_pressed()
+		var game: Control = bench._playing
+		await bench.get_tree().process_frame
+		if game.get("touched") or (game is QuietNeedle) != quiet:
+			return "The wrong round began"
+		# On CLOSE before the first press; the round takes the focus back.
+		bench._round_close.grab_focus()
+		game.set("touched", true)
+		bench._process(0.0)
+		if root.gui_get_focus_owner() != game:
+			return "The touched round did not take the focus back"
+		for button: JoyButton in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
+			root.push_input(_pad(button, true), true)
+			root.push_input(_pad(button, false), true)
+			if root.gui_get_focus_owner() != game:
+				return "A nudge went to CLOSE"
+		game.call("skip")
+		return "")
+
+
+## A quiet step that ran out counts as a started round: CLOSE says so, and leaving
+## calibrates without a score instead of keeping the round for another try.
+func test_close_after_a_missed_quiet_step() -> String:
+	return await BenchTest.new()._at_bench(_prepare, func(bench: CalBenchUI) -> String:
+		_day(true)
+		bench.open()
+		bench._on_calibrate_pressed()
+		var game: QuietNeedle = bench._quiet
+		if not game.visible or game.touched:
+			return "No fresh quiet round"
+		var point: int = game._point
+		for i: int in 110:
+			if game._point == point and game.stage() != BenchGame.Stage.RESULT:
+				game.advance(0.05)
+		if not game.touched or game._score >= 0:
+			return "A missed step did not start the round"
+		bench._show_close()
+		if bench._round_close.text != "CLOSE, NO SCORE":
+			return "CLOSE does not say what it does"
+		var count: int = GameState.cal_log.size()
+		bench._round_opened_ms -= 1000
+		bench._close_round()
+		if GameState.cal_log.size() != count + 1:
+			return "Leaving kept the missed round"
+		return "")
+
+
 func test_lessons() -> String:
 	return await BenchTest.new()._at_bench(_prepare, func(bench: CalBenchUI) -> String:
 		_day(false)
@@ -805,10 +870,15 @@ func test_lessons() -> String:
 		GameState.farm_loaded.emit()
 		if BenchMoves.lesson(id, GameState.local_player_id) != line:
 			return "A loaded farm has no lessons"
-		# The tip for both sides stays for the second leg.
+		# The tip for both sides stays for the second leg. A round left before that step
+		# has not shown it.
 		var zero: SetTheZero = bench._zero_game
 		zero.practice = false
 		zero.move = "both"
+		zero.play(0, 0, 5)
+		zero.advance(0.4)
+		zero.press()
+		zero.skip()
 		zero.play(0, 0, 5)
 		zero.advance(0.4)
 		zero.press()

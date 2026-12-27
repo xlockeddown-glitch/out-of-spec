@@ -57,11 +57,9 @@ const STEP_SLACK_S: float = 0.000001
 const SKIP_HINT: String = "Esc/Skip calibrates without the game."
 ## How much of the run the chart's trace shows, in seconds.
 const TRACE_S: float = 4.0
-## A friend at the bench: steadies the bracket (a wider one) from the first time,
-## nods off, and wakes to one hold this long. Asleep, the reading nods
+## A friend at the bench: sits down at the first time, nods off, and wakes to one hold this long. Asleep, the reading nods
 ## along by this much, or by this many half bands if that is less.
 const FRIEND_S: float = 3.0
-const FRIEND_HELP: float = 0.2
 const DOZE_WARN_S: float = 1.0
 const WAKE_HOLD_S: float = 0.3
 const NOD_SIZE: float = 0.22
@@ -102,10 +100,7 @@ var _wander_speed: float = 1.0
 var _phases: Array[float] = []
 var _band: float = BASE_BAND:
 	get:
-		var help: float = 0.0
-		if move == "friend" and _stage == Stage.HOLD and not is_dozing():
-			help = FRIEND_HELP * clampf((_time - FRIEND_S) / 0.5, 0.0, 1.0)
-		return _band * SkillPaths.factor(GameState, "sweet") * (1.0 + help)
+		return _band * SkillPaths.factor(GameState, "sweet")
 var _reading: float = 0.0
 var _bracket: float = 0.0
 var _bracket_speed: float = 0.0
@@ -354,7 +349,7 @@ func _run_friend(seconds: float) -> void:
 		_reading += minf(NOD_SIZE, NOD_BANDS * band()) * sin(TAU * NOD_HZ * (_time - _doze_at))
 		_stage_label.text = "ASLEEP. ONE LONGER HOLD WAKES YOUR FRIEND"
 	elif _friend_woken:
-		_stage_label.text = "AWAKE AGAIN. YOUR FRIEND HOLDS IT STEADY"
+		_stage_label.text = "AWAKE AGAIN. YOUR FRIEND WATCHES WITH YOU"
 	elif _time >= _doze_at - DOZE_WARN_S:
 		_stage_label.text = "YOUR FRIEND IS NODDING OFF"
 	else:
