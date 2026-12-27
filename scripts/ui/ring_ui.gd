@@ -5,7 +5,7 @@ extends CanvasLayer
 ## shared card or is this player's own unsent answer. Sizes and colours are [PLACEHOLDER].
 
 const GROUP: StringName = &"ring_screen"
-const PAPER := Color("#fff1d3")
+const PAPER := NotebookPaper.PAPER
 const INK := ScopeTheme.CARD_INK
 const REACH_SLACK: float = 1.0
 const BODY: int = 24
@@ -46,7 +46,7 @@ var _capacity: Control
 var _count: Label
 var _output: Label
 var _rooms: Control
-var _message: Label = PlanBoardUI._label("", ScopeTheme.AMBER, SMALL)
+var _message: Label = ScopeTheme.label("", ScopeTheme.AMBER, SMALL)
 var _buttons: Dictionary[String, Button] = {}
 var _stops: Array[Control] = []
 var _close: Button
@@ -93,15 +93,12 @@ func _ready() -> void:
 	RoverController.input_blocked = true
 	_focus_before = get_viewport().gui_get_focus_owner()
 	var shade: ColorRect = ColorRect.new()
-	shade.color = Color(0.08, 0.05, 0.08, 0.68)
+	shade.color = Color(ScopeTheme.GLASS_DEEP, 0.68)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.add_to_group(QuestsUI.MODAL_GROUP)
 	shade.theme = ScopeTheme.theme()
 	add_child(shade)
-	var style: StyleBoxFlat = PlanBoardUI._panel_style()
-	style.bg_color = Color("#243337")
-	style.border_color = ScopeTheme.ENAMEL_LIP
-	style.set_content_margin_all(18)
+	var style: StyleBoxFlat = ScopeTheme.box(ScopeTheme.SHADOW, ScopeTheme.ENAMEL_LIP, 3, 14, 18)
 	_panel.add_theme_stylebox_override(&"panel", style)
 	var center: CenterContainer = CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -121,7 +118,7 @@ func _ready() -> void:
 	_message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	footer.add_child(_message)
-	_close = PlanBoardUI._button(line("ui_close"))
+	_close = ScopeTheme.button(line("ui_close"))
 	_close.add_theme_font_size_override(&"font_size", BODY)
 	_close.custom_minimum_size = Vector2(170, 52)
 	_close.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -207,7 +204,8 @@ func _build_plot(parent: Control) -> void:
 	_plot.custom_minimum_size = Vector2(0, 330)
 	_plot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left.add_child(_plot)
-	_text(left, line("ui_plot_note"), SMALL, ScopeTheme.CARD_INK_MUTED)
+	var early: int = roundi(RingCase.days_at(RingCase.fit().slope)) - int(_plot.doubt)
+	_text(left, line("ui_plot_note") % RingCase.say(early), SMALL, ScopeTheme.CARD_INK_MUTED)
 	var right: VBoxContainer = _column(page, 8)
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_text(right, line("ui_slope"), BODY, ScopeTheme.INK)
@@ -246,12 +244,10 @@ func _build_scrub(parent: Control) -> void:
 	_text(page, line("ui_scrub_ask"), BODY, ScopeTheme.INK)
 	GroundfallUI.picture(page, 80, _draw_flow)
 	for choice: String in RingCase.SCRUB_PICKS:
-		var row: HBoxContainer = _row(page)
-		var pick: Button = _button(row, choice, line("ui_piece_" + choice))
-		pick.size_flags_horizontal = Control.SIZE_FILL
-		pick.custom_minimum_size.x = 118
+		var pick: Button = _button(page, choice, line("ui_piece_" + choice))
+		pick.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		pick.draw.connect(_draw_piece.bind(pick, choice))
 		pick.pressed.connect(_send.bind("scrub", choice))
-		GroundfallUI.picture(row, 50, _draw_piece.bind(choice))
 	_cost(page)
 
 
@@ -266,9 +262,9 @@ func _draw_flow(art: Control) -> void:
 func _draw_piece(art: Control, choice: String) -> void:
 	var left: float = RingCase.num("OUT_G") / RingCase.num("IN_G")
 	var fraction: float = { "in": 1.0, "caught": 1.0 - left, "out": left }[choice]
-	var w: float = art.size.x - 10
-	art.draw_rect(Rect2(0, 13, w, 24), ScopeTheme.GLASS_DEEP)
-	art.draw_rect(Rect2(w * (1 - fraction), 13, w * fraction, 24), ScopeTheme.AMBER)
+	var w: float = art.size.x - 140
+	art.draw_rect(Rect2(130, 13, w, 24), ScopeTheme.GLASS_DEEP)
+	art.draw_rect(Rect2(130 + w * (1 - fraction), 13, w * fraction, 24), ScopeTheme.AMBER)
 
 
 func _build_places(parent: Control) -> void:
@@ -286,7 +282,8 @@ func _build_places(parent: Control) -> void:
 func _draw_places(art: Control) -> void:
 	var width: float = (art.size.x - 20) * 10 / RingCase.num("PEOPLE")
 	var edge: float = 10 + width * RingCase.safe_places() / 10
-	art.draw_rect(Rect2(10, 64, edge - 10, 16), ScopeTheme.TEAL)
+	var gap: int = _dial.places - RingCase.safe_places()
+	art.draw_rect(Rect2(10, 64, edge - 10, 16), ScopeTheme.AMBER if gap < 0 else ScopeTheme.TEAL)
 	art.draw_line(Vector2(edge, 4), Vector2(edge, 86), ScopeTheme.INK, 4)
 	for i: int in int(RingCase.num("PEOPLE") / 10):
 		var at := Vector2(10 + (i + 0.5) * width, 15)
@@ -344,7 +341,7 @@ func _card(parent: Control) -> VBoxContainer:
 
 
 func _text(parent: Control, said: String = "", size: int = SMALL, color: Color = INK) -> Label:
-	var label: Label = PlanBoardUI._label(PlayerText.glue(said), color, size)
+	var label: Label = ScopeTheme.label(PlayerText.glue(said), color, size)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(label)
@@ -352,7 +349,7 @@ func _text(parent: Control, said: String = "", size: int = SMALL, color: Color =
 
 
 func _button(parent: Control, key: String, caption: String, height: float = 50.0) -> Button:
-	var button: Button = PlanBoardUI._button(caption)
+	var button: Button = ScopeTheme.button(caption)
 	button.theme_type_variation = ScopeTheme.PHONE_KEY
 	button.add_theme_font_size_override(&"font_size", SMALL)
 	button.custom_minimum_size.y = height
@@ -475,7 +472,7 @@ func _refresh() -> void:
 	_rooms.queue_redraw()
 	_capacity.queue_redraw()
 	var gap: int = _dial.places - RingCase.safe_places()
-	var status: String = "Too many" if gap > 0 else ("OK" if gap == 0 else ("Close" if gap == -10 else "Room for more"))
+	var status: String = "Too many" if gap > 0 else ("OK" if gap == 0 else ("Close. Room for more." if gap == -10 else "Room for more"))
 	_count.text = line("ui_places_value") % [RingCase.say(_dial.places), status]
 	_output.text = PlayerText.glue(line("ui_places_out") % [RingCase.say(RingCase.state_of(GameState).get("scrub", 0)), RingCase.say(RingCase.num("U_SCRUB_KG"))])
 	_plot.slope = _dial.slope
@@ -607,7 +604,7 @@ func _unhandled_input(_event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
-## The last 20 days of the hall's air, and the player's line carried on to the limit.
+## The player tilts the solid line. The dashed forecast always uses the best fit.
 class Plot extends Control:
 	const LEFT: float = 78.0
 	const BOTTOM: float = 52.0
@@ -616,9 +613,9 @@ class Plot extends Control:
 	const FROM_PPM: float = 4000.0
 	const TO_PPM: float = 11000.0
 	const FONT_PX: int = 18
-	const LINE := Color("#2f6f8f")
-	const LIMIT := Color("#b23a2e")
-	const FAINT := Color(0.85, 0.78, 0.62)
+	const LINE := NotebookPaper.CLOTH_DARK
+	const LIMIT := ScopeTheme.CARD_ALERT
+	const FAINT := NotebookPaper.PAPER_EDGE
 	var slope: float = 60.0
 	var doubt: float = ceili(RingCase.days_doubt())
 
@@ -647,8 +644,10 @@ class Plot extends Control:
 			draw_rect(Rect2(at(early, limit) - Vector2(0, 7), Vector2(at(late, limit).x - at(early, limit).x, 14)), Color(LINE, 0.35))
 		var log_read: Array[float] = RingCase.log_ppm()
 		var start: float = 1.0 - log_read.size()
-		var end: float = minf(RingCase.days_at(slope), TO_DAY)
-		draw_line(at(maxf(start, (FROM_PPM - today) / slope), maxf(FROM_PPM, today + slope * start)), at(end, today + slope * end), LINE, 3.0, true)
+		var first: float = maxf(start, (FROM_PPM - today) / slope)
+		draw_line(at(first, today + slope * first), at(0, today), LINE, 4.0, true)
+		draw_dashed_line(at(0, today), at(meets, limit), LINE, 3.0, 8.0)
+		draw_line(at(early, limit) - Vector2(0, 13), at(early, limit) + Vector2(0, 13), LIMIT, 3)
 		for i: int in log_read.size():
 			draw_circle(at(start + i, log_read[i] + RingCase.num("WALL_LOW_PPM")), 4.5, RingUI.INK)
 		if meets <= TO_DAY:

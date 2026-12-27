@@ -105,7 +105,7 @@ func test_wrong_answers_cost_an_hour_and_give_a_hint_and_never_a_dead_end() -> S
 		var why: String = _reads(farm, ["meet", "shelter", "span"])
 		if why != "":
 			return why
-		var no_zero: String = GroundfallCase.line("fit_no_zero") % [GroundfallCase.band_text(GroundfallCase.as_offset()), "5000"]
+		var no_zero: String = GroundfallCase.line("fit_no_zero")
 		for case: Array in [["fit", "gain", 0, no_zero, ""], ["fit", "offset", 0, no_zero, "zero"],
 				["fit", "offset", 0, GroundfallCase.line("fit_offset"), ""]]:
 			var step: int = farm.groundfall_state.step

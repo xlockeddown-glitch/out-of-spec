@@ -21,7 +21,7 @@ const FITS: Array[String] = ["offset", "gain"]
 const WHYS: Array[String] = ["pressure", "battery", "ground"]
 const DEFAULTS: Dictionary = { "TRUE_PPM": 4000, "SPAN_PPM": 2000, "LIMIT_PPM": 5000, "STEP_PPM": 10,
 	"SETUP_KPA": 70, "HERE_KPA": 100, "U_READ_PPM": 120, "U_ZERO_PPM": 30, "U_BOTTLE_PCT": 2,
-	"NEAR_PPM": 50, "WRONG_H": 1, "REACH_M": 4.5 }
+	"WRONG_H": 1, "REACH_M": 4.5 }
 const AIR_MOST: int = 1000000  # A million molecules in a million.
 
 
@@ -232,7 +232,7 @@ static func answer(farm: Node, who: String, question: String, choice: String, pp
 ## "" when the answer is right. One bottle alone can't tell the two kinds of error apart.
 static func _fit_hint(state: Dictionary, choice: String) -> String:
 	if not has_read(state, "zero"):
-		return line("fit_no_zero") % [band_text(as_offset()), SP811.number(num("LIMIT_PPM"), 0)]
+		return line("fit_no_zero")
 	if choice == "offset":
 		return line("fit_offset")
 	return ""

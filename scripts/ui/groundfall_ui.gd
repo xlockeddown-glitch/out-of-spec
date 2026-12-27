@@ -5,7 +5,7 @@ extends CanvasLayer
 ## changes nothing. Sizes and colours are [PLACEHOLDER].
 
 const GROUP: StringName = &"groundfall_screen"
-const PAPER := Color("#fff1d3")
+const PAPER := NotebookPaper.PAPER
 const INK := ScopeTheme.CARD_INK
 const REACH_SLACK: float = 1.0
 const BODY: int = 24
@@ -37,10 +37,11 @@ var _true: Dictionary[String, Label] = {}
 var _shown: Dictionary[String, Label] = {}
 var _fit_part: Control
 var _why_part: Control
+var _guide: Label
 var _bottles: Control
 var _limits: Control
 var _result: Label
-var _message: Label = PlanBoardUI._label("", ScopeTheme.AMBER, SMALL)
+var _message: Label = ScopeTheme.label("", ScopeTheme.AMBER, SMALL)
 var _buttons: Dictionary[String, Button] = {}
 var _stops: Array[Control] = []
 var _close: Button
@@ -94,15 +95,12 @@ func _ready() -> void:
 	RoverController.input_blocked = true
 	_focus_before = get_viewport().gui_get_focus_owner()
 	var shade: ColorRect = ColorRect.new()
-	shade.color = Color(0.08, 0.05, 0.08, 0.68)
+	shade.color = Color(ScopeTheme.GLASS_DEEP, 0.68)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.add_to_group(QuestsUI.MODAL_GROUP)
 	shade.theme = ScopeTheme.theme()
 	add_child(shade)
-	var style: StyleBoxFlat = PlanBoardUI._panel_style()
-	style.bg_color = Color("#243337")
-	style.border_color = ScopeTheme.ENAMEL_LIP
-	style.set_content_margin_all(18)
+	var style: StyleBoxFlat = ScopeTheme.box(ScopeTheme.SHADOW, ScopeTheme.ENAMEL_LIP, 3, 14, 18)
 	_panel.add_theme_stylebox_override(&"panel", style)
 	var center: CenterContainer = CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -119,7 +117,7 @@ func _ready() -> void:
 	_message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	footer.add_child(_message)
-	_close = PlanBoardUI._button(line("ui_close"))
+	_close = ScopeTheme.button(line("ui_close"))
 	_close.add_theme_font_size_override(&"font_size", BODY)
 	_close.custom_minimum_size = Vector2(170, 52)
 	_close.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -142,7 +140,7 @@ func _ready() -> void:
 	_refresh()
 	_said_step = _card_step()
 	var last: Dictionary = _wrong.get("last", {})
-	_message.text = PlayerText.glue(last.line if last.get("step", -1) == _card_step() else _opening())
+	_message.text = PlayerText.glue(_hint_text(last.line) if last.get("step", -1) == _card_step() else _opening())
 
 
 ## The hatch before the card, and the camp after it: one page of talk.
@@ -182,9 +180,9 @@ func _build_card(parent: Control) -> void:
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_result = _text(right, "", BODY, ScopeTheme.INK)
 	_limits = picture(right, 60, _draw_limits)
+	_guide = _text(right, "", BODY, ScopeTheme.INK)
+	_bottles = picture(right, 110, _draw_bottles)
 	_fit_part = _column(right, 8)
-	_text(_fit_part, line("ui_fit"), BODY, ScopeTheme.INK)
-	_bottles = picture(_fit_part, 110, _draw_bottles)
 	for choice: String in GroundfallCase.FITS:
 		var row: HBoxContainer = _row(_fit_part)
 		picture(row, 50, _draw_pick.bind(choice), 96)
@@ -226,7 +224,7 @@ class Stick:
 			return false
 		if absf(event.axis_value) < DialUI.STICK_REST:
 			held[axis] = 0.0
-		if absf(event.axis_value) < DialUI.STICK_PUSH or held[axis] * event.axis_value > 0.0:
+		if absf(event.axis_value) < DialUI.STICK_PUSH or held[axis] * signf(event.axis_value) >= DialUI.STICK_REST:
 			return false
 		held[axis] = event.axis_value
 		return true
@@ -267,14 +265,16 @@ func _draw_pressure(art: Control) -> void:
 func _draw_bottles(art: Control) -> void:
 	for i: int in 2:
 		var x: float = art.size.x * (0.25 + i * 0.5)
-		var read: bool = i == 1 or GroundfallCase.has_read(GameState.groundfall_state, "zero")
+		var read: bool = GroundfallCase.has_read(GameState.groundfall_state, "zero" if i == 0 else "span")
 		art.draw_rect(Rect2(x - 13, 3, 26, 10), ScopeTheme.ENAMEL)
 		art.draw_rect(Rect2(x - 26, 14, 52, 60), ScopeTheme.INK, false, 3)
-		if i == 1:
+		if i == 1 and read:
 			art.draw_rect(Rect2(x - 22, 20, 44, 51), ScopeTheme.AMBER)
 		var mark: float = 71 - i * 51 * GroundfallCase.num("SPAN_PPM") / GroundfallCase.shown_ppm("span")
 		art.draw_line(Vector2(x - 33, mark), Vector2(x + 33, mark), ScopeTheme.INK, 4)
-		var words: String = "Test: too high" if i == 1 else ("Empty: right" if read else "Empty: ?")
+		var words: String = "Empty: right" if i == 0 else "Test: too high"
+		if not read:
+			words = "Empty: ?" if i == 0 else "Test: ?"
 		art.draw_string(art.get_theme_default_font(), Vector2(x - 100, 101), words, HORIZONTAL_ALIGNMENT_CENTER, 200, 20, ScopeTheme.INK)
 
 
@@ -314,7 +314,7 @@ func _card(parent: Control) -> VBoxContainer:
 
 
 func _text(parent: Control, said: String = "", size: int = SMALL, color: Color = INK) -> Label:
-	var label: Label = PlanBoardUI._label(PlayerText.glue(said), color, size)
+	var label: Label = ScopeTheme.label(PlayerText.glue(said), color, size)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(label)
@@ -322,7 +322,7 @@ func _text(parent: Control, said: String = "", size: int = SMALL, color: Color =
 
 
 func _button(parent: Control, key: String, caption: String, height: float = 50.0) -> Button:
-	var button: Button = PlanBoardUI._button(caption)
+	var button: Button = ScopeTheme.button(caption)
 	button.theme_type_variation = ScopeTheme.PHONE_KEY
 	button.add_theme_font_size_override(&"font_size", SMALL)
 	button.custom_minimum_size.y = height
@@ -436,6 +436,9 @@ func _refresh() -> void:
 	_result.visible = stage in ["solved", "explained"]
 	_result.text = PlayerText.glue(line("ui_result") % _saved_band())
 	_limits.visible = _result.visible
+	_bottles.visible = not _result.visible
+	_guide.visible = _bottles.visible or (stage == "solved" and not _why_part.visible)
+	_guide.text = line("ui_fit" if can_fit else "ui_solved_unread" if _result.visible else "ui_met")
 	_stops.clear()
 	_stops.append(_title)
 	for key: String in _buttons:
@@ -510,9 +513,13 @@ func _ask(request: Callable, tried: String = "") -> void:
 	_refresh()
 
 
+static func _hint_text(said: String) -> String:
+	return said + " " + line("ui_why_hint") if said in [line("why_battery"), line("why_ground")] else said
+
+
 func _show_answer(answer: Variant) -> void:
 	_said_step = maxi(_card_step(), int(answer.get("step", -1)) if answer is Dictionary else -1)
-	var said: String = WellUI.said_by(answer)
+	var said: String = _hint_text(WellUI.said_by(answer))
 	_message.text = PlayerText.glue("No reply. Check the card. The hour may have been spent." if said in [FarmCommands.MAYBE_DONE_TEXT, ZonePresence.NO_ANSWER] else said)
 	if answer is Dictionary and SOUNDS.has(answer.get("sound", "")):
 		_sound.stream = SOUNDS[answer.sound]

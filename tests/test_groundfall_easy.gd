@@ -221,3 +221,35 @@ func _play(world: World, pad: bool) -> String:
 		if is_instance_valid(screen):
 			return "Could not close the card."
 	return "" if GameState.ring_stage == "told" and GameState.groundfall_stage == "landed" else "Never finished."
+
+
+func test_paid_hint_survives_close_but_not_a_load_or_late_reply() -> String:
+	var world := World.new()
+	var saved: Dictionary = world._saved()
+	GameState.local_player_id = Air.HOST
+	FarmCommands.guest = false
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 8.0)
+	GameState.groundfall_state = { "step": 4, "reads": ["shelter", "zero", "span"], "air": 0, "why": false, "day": -1 }
+	await world._stand(GroundfallCase.HATCH_AT)
+	var card := GroundfallUI.new()
+	world._tree().root.add_child(card)
+	card.button_for("offset").pressed.emit()
+	var hour: float = GameClock.elapsed_days
+	var hint: String = card._message.text
+	card.free()
+	card = GroundfallUI.new()
+	world._tree().root.add_child(card)
+	var why: String = ""
+	if card._message.text != hint or hint != PlayerText.glue(GroundfallCase.line("fit_offset")):
+		why = "Reopening lost the paid hint."
+	card.button_for("offset").pressed.emit()
+	if GameClock.elapsed_days != hour:
+		why = "Reopening charged the same pick again."
+	card._ask(func() -> Dictionary:
+		GameState.farm_loaded.emit()
+		return { "sound": "bad", "line": "Old reply", "step": 5 }, "old")
+	if not card._closing or not card._wrong.is_empty() or card._message.text == "Old reply":
+		why = "A load should dismiss the card and forget the old farm."
+	await world._frames()
+	world._put_back(saved)
+	return why
