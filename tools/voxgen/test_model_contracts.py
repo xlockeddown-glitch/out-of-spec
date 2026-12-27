@@ -311,12 +311,23 @@ def test_new_dust_swirls_share_the_track_footprint(suffix):
     validate_cute_glb(name, (CUTE_DIR / f"{name}.glb").read_bytes(), contract)
 
 
+def _without_dust(path: Path) -> tuple[bytes, bytes]:
+    """The file's description and its numbers. Rounding leaves values near 1e-16 that differ between PCs; those count as 0."""
+    raw = path.read_bytes()
+    start = 20 + int.from_bytes(raw[12:16], "little") + 8
+    words = np.frombuffer(raw[start:], dtype="<f4").copy()
+    size = np.abs(words)
+    # Whole-number indices read as far smaller floats than 1e-30, so they are still compared exactly.
+    words[(words == 0) | ((size > 1e-30) & (size < 1e-12))] = 0
+    return raw[:start], words.tobytes()
+
+
 def test_riverworks_rebuild_matches_shipped_files(tmp_path: Path) -> None:
     for build in cute_riverworks.MODELS:
         model = build()
         file = model.name + ".glb"
         model.write_glb(tmp_path / file)
-        assert (tmp_path / file).read_bytes() == (CUTE_DIR / file).read_bytes(), file
+        assert _without_dust(tmp_path / file) == _without_dust(CUTE_DIR / file), file
 
 
 def test_contracts_file_layout_and_completeness():
