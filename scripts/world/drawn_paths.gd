@@ -7,6 +7,8 @@ extends RefCounted
 ## file adjusts only copies of them. It depends on the layout data alone, never on the world seed,
 ## the clock or build order.
 
+const FootPaths: GDScript = preload("res://scripts/world/foot_paths.gd")
+
 ## Half the width of a short branch to one target.
 const SPUR_HALF_M: float = 1.25
 ## A path is never drawn narrower than this, half across.
@@ -108,9 +110,9 @@ static func _make_targets() -> Dictionary[String, Dictionary]:
 			"lead": 3.0, "fork": ["gate_south", "lab_yard", 0, 25.2]}),
 		"notice_board": _edge(LandmarkDressing.footprint(board, Vector2(1.35, 0.25)), Vector2.DOWN).merged({
 			"half": 1.6, "lead": 5.5}),
-		# The way in between the stall's back post and the air dryer.
-		"bram_bay": {"at": Vector2(18.4, -3.3), "out": Vector2.RIGHT, "half": 1.2, "lead": 4.2,
-			"cut": Rect2(13.2, -4.8, 5.2, 4.6), "fork": ["farm", "works_gate", 0, 22.6]},
+		# The east-facing deck ends a metre inside the parking trigger.
+		"bram_bay": {"at": Vector2(17.5, -2), "out": Vector2.RIGHT, "half": 2.5, "lead": 6.3,
+			"cut": Rect2(13.5, -4.4, 4.0, 4.8), "via": []},
 		"tunnel_pad": _pad_edge("tunnel_pad", Vector2.DOWN, {"fork": ["farm", "works_gate", 0, 20.5]}),
 		"basalt_ridge": _pad_edge("basalt_ridge", Vector2.DOWN, {"lead": 3.0, "via": []}),
 		# The pad's fixed sign stands at its east edge, so the branch comes in from the north.
@@ -309,7 +311,7 @@ static func apron_inset(apron: Dictionary, at: Vector2) -> float:
 
 ## Signed depth inside the drawn path (roads, plazas and doorsteps), in metres: positive on it,
 ## negative off it, never less than -FAR_M. Targets' own floors count as path.
-static func inset_at(at: Vector2) -> float:
+static func road_inset(at: Vector2) -> float:
 	var field: Image = field_image()
 	var spot := Vector2i(((at + RoadSurface.ORIGIN) * RoadSurface.SCALE).floor())
 	if spot.x >= 0 and spot.y >= 0 and spot.x < RoadSurface.SIDE and spot.y < RoadSurface.SIDE:
@@ -330,6 +332,11 @@ static func inset_at(at: Vector2) -> float:
 		if step.z - at.distance_to(Vector2(step.x, step.y)) > best:
 			best = maxf(best, apron_inset(_step_list[i], at))
 	return minf(best, -FIELD_REACH_M)
+
+
+static func inset_at(at: Vector2) -> float:
+	var road: float = road_inset(at)
+	return maxf(road, FootPaths.inset(at))
 
 
 ## The one shared check: is `at` on the drawn path, or within `margin_m` of it?
@@ -386,7 +393,7 @@ static func _bake() -> void:
 	field.fill(-3.0)
 	var active := PackedInt32Array()
 	_cuts = Image.create_empty(side, side, false, Image.FORMAT_R8)
-	_stone = Image.create_empty(side, side, false, Image.FORMAT_RG8)
+	_stone = Image.create_empty(side, side, false, Image.FORMAT_RGBA8)
 	_step_list = aprons()
 	_step_reach.clear()
 	for apron: Dictionary in _step_list:
@@ -415,6 +422,7 @@ static func _bake() -> void:
 		_pave(middle, reach + STONE_BAND_M, inset)
 		if apron.has("cut"):
 			_cut(apron.cut, apron.get("round", false))
+	FootPaths.bake(_stone)
 	_field = RoadSurface.close_field(field, active)
 
 
@@ -446,7 +454,7 @@ static func _pave(middle: Vector2, reach: float, inset: Callable, inlay: Vector2
 				continue
 			var was: Color = _stone.get_pixel(x, z)
 			var near: float = 0.0 if inlay == Vector2.INF else maxf(0.0, 1.0 - at.distance_to(inlay))
-			_stone.set_pixel(x, z, Color(maxf(was.r, minf(1.0, 0.5 + depth * 0.5 / STONE_BAND_M)), maxf(was.g, near), 0.0))
+			_stone.set_pixel(x, z, Color(maxf(was.r, minf(1.0, 0.5 + depth * 0.5 / STONE_BAND_M)), maxf(was.g, near), 0.0, 0.0))
 
 
 ## Rounded inwards, so a path always reaches its target.

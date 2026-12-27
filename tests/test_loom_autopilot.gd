@@ -65,7 +65,9 @@ func test_multi_rover_advances_and_loops() -> String:
 		var dist_after: float = GameState.parked_rover_transform(r1).origin.distance_to(stop_b)
 		if dist_after >= dist_before:
 			problem = "Host tick should advance routed rover toward its next stop."
-		if GameState.parked_rover_transform(r2).origin.distance_to(start_a) >= stop_b.distance_to(start_a):
+		# The second rover first has to pull out through the east opening.
+		var out: Vector3 = GameState.parked_rover_transform(r2).origin
+		if out.x < stop_b.x + 2.0 or absf(out.z - stop_b.z) > 1.0:
 			problem = "Second routed rover should advance simultaneously."
 	if problem == "":
 		# Leg is ~16 m at SPEED_MPS; step until each arrival rather than a fixed count.

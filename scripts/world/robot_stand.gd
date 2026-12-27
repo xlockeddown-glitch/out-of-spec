@@ -13,11 +13,12 @@ const STEP_X: float = 1.25
 ## The group's middle: the grass on the bay's right as the farm camera sees it, so that neither
 ## the bay nor the dome hides them (slice 494).
 const AT := Vector3(18.3, 0.0, -6.6)
-## The first five, from AT: far, left, right, near, then between far and left. From the
-## farm camera no robot covers another's face. They face it, each turned a little.
+## The first five, from AT: far, left, right, far right, then between far and left. The fuel stand
+## (19.7, -5.1) is in front of the right of the row as the farm camera sees it, so the right ones keep to
+## the far side of it. From the farm camera no robot covers another's face. They face it, each turned a little.
 const PLACES: Array[Vector2] = [
-	Vector2(-0.50, -0.92), Vector2(-0.81, 0.74), Vector2(0.71, -0.35),
-	Vector2(0.64, 0.57), Vector2(-0.64, -0.07)]
+	Vector2(-0.50, -0.92), Vector2(-0.81, 0.74), Vector2(0.35, -0.3),
+	Vector2(1.04, -0.95), Vector2(-0.64, -0.07)]
 const FACING_DEG: float = 45.0
 const TURN_DEG: Array[float] = [6.0, 12.0, -10.0, -4.0, 0.0]
 ## Any further ones line up behind the bay: the kept ground has no room where a sixth would be seen.

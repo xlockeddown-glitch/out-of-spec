@@ -7,8 +7,8 @@ extends RefCounted
 ## Metres. A floor's top must clear the ground under it by at least this.
 const CLEAR_M: float = 0.03
 ## Bram's bay floor ends level with the ground in the model; his docking pad's deck ends 0.01 m under it.
-const BAY_LIFT_M: float = 0.03
-const DOCK_LIFT_M: float = 0.07
+const BAY_LIFT_M: float = 0.05
+const DOCK_LIFT_M: float = 0.12
 const GULCH_LIFT_M: float = 0.03
 ## Neighbouring Lab Quarter pads overlap at a corner, so each stands this much over the last.
 const LAB_STEP_M: float = 0.015

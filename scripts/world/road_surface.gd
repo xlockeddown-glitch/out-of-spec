@@ -317,7 +317,13 @@ func _build_field(shader: ShaderMaterial) -> void:
 
 func _coverage_mask() -> Image:
 	var image: Image = _cuts.duplicate()
-	for cell: Vector2i in _dug:
+	var covered: Dictionary = _dug.duplicate()
+	covered.merge(GameState.stone_pieces)
+	for origin: Vector2i in GameState.structures:
+		var building: Dictionary = GameState.structures[origin]
+		for cell: Vector2i in Structures.footprint(origin, building.kind, building.get("rot", 0)):
+			covered[cell] = 1
+	for cell: Vector2i in covered:
 		var corner := Vector2i((Vector2(cell * Terrain.CELL_M) + ORIGIN) * SCALE)
 		image.fill_rect(Rect2i(corner, Vector2i.ONE * Terrain.CELL_M * SCALE), Color.WHITE)
 	return image
@@ -347,6 +353,9 @@ func _ready() -> void:
 	_dug = GameState.dug.duplicate()
 	if material is ShaderMaterial:
 		_build_field(material)
+		GameState.structures_changed.connect(_update_mask)
+		GameState.stone_changed.connect(_update_mask)
+		GameState.farm_loaded.connect(_update_mask)
 	else:
 		for i: int in _lines.size():
 			_build(i)

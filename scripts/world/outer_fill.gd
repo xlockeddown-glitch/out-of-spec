@@ -105,7 +105,11 @@ static var _made_occupied: Dictionary[Vector2i, Array] = {}
 
 ## The shared drawn-path check (DrawnPaths, slice 364), plus every pad and target floor.
 static func on_drawn_path(at: Vector2, margin: float) -> bool:
-	if DrawnPaths.on_drawn_path(at, margin):
+	return _on_path(at, margin, true)
+
+
+static func _on_path(at: Vector2, margin: float, walks: bool) -> bool:
+	if (DrawnPaths.inset_at(at) if walks else DrawnPaths.road_inset(at)) > -margin:
 		return true
 	if _pads.is_empty():
 		_pads = RoadSurface.pad_rects()
@@ -403,6 +407,8 @@ static func made_from(world_seed: int) -> Array:
 ## Drops the kept layout.
 static func forget() -> void:
 	_made = []
+	_pads.clear()
+	_circles.clear()
 
 
 static func same_farm(a: Array, b: Array) -> bool:

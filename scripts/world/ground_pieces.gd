@@ -120,6 +120,28 @@ static func layout_clods(world_seed: int, taken: Dictionary[Vector2i, bool]) -> 
 				if not cells.is_empty():
 					out.append({"at": at, "turn": TAU * _dice(world_seed, index, side, 4), "scale": lerpf(0.65, 1.25, _dice(world_seed, index, side, 5)), "cells": cells})
 		walked += long
+	out.append_array(trail_stones(world_seed, taken))
+	return out
+
+
+## Use a separate sequence so editing a walk cannot move the roadside stones.
+static func trail_stones(world_seed: int, taken: Dictionary[Vector2i, bool]) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var index: int = 0
+	for line: Array in DrawnPaths.FootPaths.lines().values():
+		for i: int in line.size() - 1:
+			var a: Vector2 = line[i]
+			var b: Vector2 = line[i + 1]
+			var way: Vector2 = a.direction_to(b)
+			for step: int in range(2, floori(a.distance_to(b)), 5):
+				index += 1
+				var side: int = 1 if _dice(world_seed, index, 0, 6) < 0.5 else -1
+				var at: Vector2 = a + way * (step + _dice(world_seed, index, 0, 7)) + way.orthogonal() * side
+				if DrawnPaths.on_drawn_path(at, 0.33):
+					continue
+				var cells: Array[Vector2i] = _free(at, 0.33, taken)
+				if not cells.is_empty():
+					out.append({"at": at, "turn": TAU * _dice(world_seed, index, side, 8), "scale": 0.7, "cells": cells})
 	return out
 
 

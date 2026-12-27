@@ -1,5 +1,5 @@
 {
-  "_note": "Slice 334 station layout: districts, plazas and junction nodes on the surface, in metres (x, z; north is -z). The terrain is fixed (old saves depend on it), so the layout uses the flat ground there is: a core on the farm's level ground, four districts on the flat lobes around it, and frontier outposts on the flat belt near the edge. Sites are not listed with positions here: scripts/world/station_layout.gd reads them from their own constants, so nothing is kept twice. Junctions are the named nodes the path network connects; links are slice 334's suggested trunk lines, kept as history. Slice 335's paths are the roads: each is {from, to, via}, from and to are node ids (a junction, a site, or a biome with a marker) and via holds optional bends [x, z]; scripts/world/path_network.gd works out where each end stops (a pad's edge, a building's door, a junction's point). served_by names the node a site with no path of its own is reached through. [PLACEHOLDER] names and sizes.",
+  "_note": "Slice 334 station layout: districts, plazas and junction nodes on the surface, in metres (x, z; north is -z). The terrain is fixed (old saves depend on it), so the layout uses the flat ground there is: a core on the farm's level ground, four districts on the flat lobes around it, and frontier outposts on the flat belt near the edge. Sites are not listed with positions here: scripts/world/station_layout.gd reads them from their own constants, so nothing is kept twice. Junctions are the named nodes the path network connects; links are slice 334's suggested trunk lines, kept as history. Slice 335's paths are the roads: each is {from, to, via}, from and to are node ids (a junction, a site, or a biome with a marker) and via holds optional bends [x, z]; scripts/world/path_network.gd works out where each end stops (a pad's edge, a building's door, a junction's point). foot_paths are painted walking routes with a unique id, site or [x, z] ends and [x, z] bends. served_by names the node a site with no path of its own is reached through. [PLACEHOLDER] names and sizes.",
   "layout_version": 1,
   "districts": [
     {"id": "core", "name": "Station Core", "role": "core", "centre": [0, 0], "radius_m": 40,
@@ -46,6 +46,16 @@
     ["gate_west", "polar_gate"], ["polar_gate", "polar_pad"]
   ],
   "served_by": {"house": "cal_lab", "rover_start": "farm"},
+  "foot_paths": [
+    {"id": "shuttle", "from": "gate_south", "to": [8, 91], "via": [[7, 41], [10.5, 55], [10.5, 69], [7, 79]]},
+    {"id": "market", "from": [7, 79], "to": [-13.53, 79], "via": []},
+    {"id": "board", "from": [4.5, 12], "to": [2.6, 17.8], "via": [[4.2, 15.4]]},
+    {"id": "scale", "from": [0, 17.8], "to": [-5.1, 15.9], "via": [[-2.1, 17.4]]},
+    {"id": "bench", "from": [-7, 19.4], "to": "tunnel_exit", "via": [[-4, 22.5], [-4, 26]]},
+    {"id": "cistern", "from": [-13.6, 4], "to": [-12.9, 13.2], "via": [[-14, 8], [-13.6, 11.6]]},
+    {"id": "stall", "from": [16, 0.4], "to": [13.5, 13], "via": [[15, 1.2], [12.8, 2.6], [12.7, 8.5]]},
+    {"id": "airlock", "from": [13.5, 13], "to": [22.9, 12.1], "via": [[16, 13.35], [20, 13]]}
+  ],
   "paths": [
     {"from": "farm", "to": "gate_west", "via": [[-22, -2.5]]},
     {"from": "farm", "to": "gate_north", "via": [[13, -20], [16.5, -30], [16.5, -38]]},

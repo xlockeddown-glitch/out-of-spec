@@ -325,7 +325,10 @@ static func _targets(world: Node3D) -> Dictionary[String, Vector2]:
 				result["%s way in" % zone] = _xz(GameState.TUNNEL_PAD) if zone == &"lava_tubes" else at
 	for entry: Vector3 in BigScatter.surface_ways_in():
 		result["surface way in %s" % entry] = _xz(entry)
-	for pad: String in ["FieldCalPad", "TunnelPad", "BramBay"]:
+	# No 2 m cell centre lies down the middle between the two posts.
+	# Sweep the last stretch with the actual box in test_drawn_paths.
+	result["BramBay"] = DrawnPaths.target("bram_bay", "works_gate").at + Vector2.RIGHT * 2.0
+	for pad: String in ["FieldCalPad", "TunnelPad"]:
 		result[pad] = _xz((world.get_node(pad) as Node3D).position)
 	result["The Maybe"] = MaybeShed.PARK_AT
 	result["Marmalade sighting mark"] = ClaimCase.MARK_AT  # slice 381

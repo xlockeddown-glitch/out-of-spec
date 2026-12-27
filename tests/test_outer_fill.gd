@@ -2,7 +2,8 @@ extends RefCounted
 
 
 const FillSites: GDScript = preload("res://tests/helpers/fill_sites.gd")
-const PINNED: Array = [[1, 380, 1080767014], [2, 375, 1807978003], [4, 373, 2600221895], [357, 330, 3529469414]]  # [seed, pieces, hash]; recorded again when the ground round the Zero Stone was kept clear (the fill lays itself round it), as was done for the Quiet House and the landing ground (before: 380, 324, 373, 349 pieces)
+# Re-pinned in slice 761: the new foot trails and the turned bay drive keep pieces off more ground, and every blocked piece shifts the rolls after it.
+const PINNED: Array = [[1, 349, 1019976882], [2, 360, 1585758324], [4, 372, 79467265], [357, 348, 3095596437]]  # [seed, pieces, hash]; recorded again when the ground round the Zero Stone was kept clear (the fill lays itself round it), as was done for the Quiet House and the landing ground (before: 380, 324, 373, 349 pieces)
 
 func test_seeded_clearance_and_spaced_clumps() -> String:
 	var fill := OuterFill.new()
@@ -111,7 +112,8 @@ func _check_layout(list: Array[Dictionary], world_seed: int, clumps_needed: bool
 		for start: int in clumps:
 			if list[start].biome == biome:
 				groups += 1
-		if clumps_needed and groups < (6 if biome == OuterFill.L else 2):
+		# The landing field keeps one: the shuttle and market trails, the slab and the gantry groups leave room for about two.
+		if clumps_needed and groups < (6 if biome == OuterFill.L else 1 if biome == OuterFill.P else 2):
 			return "Too few clumps in %s: %d" % [biome, groups]
 	for start: int in clumps:
 		var centre: Vector2 = list[start].at
