@@ -304,8 +304,9 @@ func test_priority_order_every_pair() -> String:
 		QuestGuide.lead_to("bram_bay")
 		t = QuestGuide.active_target(GameState, HOST, {})
 		if t.get("source") != "map" or t.get("place") != "bram_bay" or guide._place != "bram_bay":
+			var gp: String = guide._place
 			keys._free(hud)
-			return "Map choice must beat pinned quest: %s (guide=%s)" % [t, guide._place]
+			return "Map choice must beat pinned quest: %s (guide=%s)" % [t, gp]
 		# 4. Tractor errand beats map choice.
 		GameState.tractor_job = GameState.TRACTOR_JOB_PICK_UP
 		t = QuestGuide.active_target(GameState, HOST, {})
