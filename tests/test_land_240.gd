@@ -29,8 +29,10 @@ const OLD_REPLACEMENTS_HASH: int = 1370416230
 ## Slices 205 and 206 dropped the 15 plants on the branch roads; the others did not move.
 ## Slice 335 keeps plants off every network road cell and out of plazas while
 ## preserving the random draw and the positions of the remaining plants.
-const OLD_PLANTS: int = 479
-const OLD_PLANTS_HASH: int = 3786037491
+## Slice 761 dropped three on the drawn walking paths, slice 779 six on the ore crack.
+## The others did not move.
+const OLD_PLANTS: int = 470
+const OLD_PLANTS_HASH: int = 2926078340
 
 
 func test_the_land_is_240_m_and_keeps_the_old_edge() -> String:
