@@ -666,6 +666,10 @@ func _ready() -> void:
 	_npc_view = NpcView.make(NpcRounds.FARM)
 	$WorldView/WorldViewport/World.add_child(_npc_view)
 	_npc_view.sync(0.0)
+	var fence := preload("res://scripts/world/field_fence.gd").new()
+	fence.walkers = _walkers
+	fence.people = _npc_view
+	$WorldView/WorldViewport/World.add_child(fence)
 	_coffee_truck_view = CoffeeTruckView.make()
 	_coffee_truck_view.local_spots = _coffee_truck_guard_spots
 	$WorldView/WorldViewport/World.add_child(_coffee_truck_view)
@@ -2689,7 +2693,10 @@ func tractor_hint_line() -> String:
 func _first_plant_hint() -> String:
 	if CoopWalkers.away_from_own_rover() or _rover.away_text() != "" or _rover.soil_grid == null:
 		return ""
-	return GameState.first_plant_hint(GameState.local_player_id, _rover.soil_grid.get_cell_item(_rover.soil_grid.world_to_cell(_rover.global_position)))
+	var cell: Vector3i = _rover.cell_under()
+	var hint: String = GameState.first_plant_hint(GameState.local_player_id, _rover.soil_grid.get_cell_item(cell))
+	var why: String = GameState.field_problem(cell)
+	return why if hint != "" and why in [GameState.FIELD_LANE, GameState.RESTING_SOIL] else hint
 
 
 ## The walkers' caption line, or "" when the world prompt on screen already says the
