@@ -190,6 +190,11 @@ func follow(target: Node3D, area: WalkArea, delta: float, player: String = "") -
 			paws.ground(global_position)
 	else:
 		_visual.position.y = absf(sin(_phase)) * (0.09 if moving else 0.015) * _hop
+	var mark: Dictionary = CoopPing.marks.get(player, {})
+	if mark.get("kind") == CoopPing.WAVE and not GameSettings.reduced_effects():
+		var hop: float = clampf((Time.get_ticks_msec() - mark.made) / 500.0, 0, 1)
+		if hop < 1:
+			_visual.position.y = 1.2 * hop * (1.0 - hop)
 	if not moving and CoopWalkers.lines.has(player):
 		var line: Dictionary = CoopWalkers.lines[player]
 		var toward: Vector3 = line.water - global_position

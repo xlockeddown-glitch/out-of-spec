@@ -2989,7 +2989,7 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 		return pole_problem
 	var npc_problem: String = NpcMoods.moods_problem(data.get("npc_moods", {}))
 	if npc_problem == "":
-		npc_problem = NpcMoods.bonds_problem(data.get("npc_bonds", {}))
+		npc_problem = NpcMoods.bonds_problem(data.get("npc_bonds", {}), floori(umbra_now) + 1, [HOST_PLAYER_ID] + guests.values())
 	if npc_problem != "":
 		return npc_problem
 	var talks: Dictionary = data.get("_talked_on", {})
@@ -5724,6 +5724,10 @@ func talk_to_npc(npc_id: String, player_id: String = "") -> String:
 	NpcMoods.event(self, "talk", "", who, npc_id)
 	_award_xp("talk_npc", who)
 	return ""
+
+
+func npc_joke(npc_id: String, day: int, key: String, ending: int, player_id: String = "") -> String:
+	return Jokes.swap(self, npc_id, _player(player_id), day, key, ending)
 
 
 func npc_choose(npc_id: String, choice_id: String, player_id: String = "") -> String:
@@ -14133,12 +14137,15 @@ func _end_visit(who: String) -> void:
 
 
 # The dome is a point and click room. Everybody sees it from this camera.
+const DOME_LISTENER := Vector2(0.0, 6.5)
+
+
 func _listener(id: String, who: String) -> Vector2:
 	var pose: Dictionary = npc_pose(id)
 	if pose.is_empty() or place_of(who) != pose.zone or who not in players_present() or who == MANAGER_ID or robots.has(who) or _in_transit.has(who) or _walkers().is_in_area(who):
 		return Vector2.INF
 	if pose.zone == NpcRounds.DOME:
-		return Vector2(0.0, 6.5)
+		return DOME_LISTENER
 	var at: Variant = standing_at(who)
 	if at is Vector3:
 		var here := Vector2(at.x, at.z)
@@ -14262,6 +14269,8 @@ func tick_npc_rounds(seconds: float) -> void:
 				state.yaw = atan2(way.x, way.y)
 			# The ordinary wait runs alongside a talk. Never skip a rover check.
 			state.held = minf(NpcRounds.WAIT_S, state.held + seconds) if _walkers().is_out_on_farm(listener) else 0.0
+			continue
+		if self == CoopPing.farm and CoopPing.answering(id):
 			continue
 		# Only a figure out on the farm has anything to step round.
 		if not looked and not state.is_empty() and NpcRounds.point_at(id, float(state.get("s", 0.0)), npc_detour(id)).get("zone") == NpcRounds.FARM:

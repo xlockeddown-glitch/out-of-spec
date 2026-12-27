@@ -296,14 +296,14 @@ func test_the_menu_opens_on_both_shoulders_and_sends_the_pick() -> String:
 	if menu.visible:
 		problem = "One shoulder must not open it."
 	menu._input(_shoulder(JOY_BUTTON_RIGHT_SHOULDER, true))
-	# The +8: the day's end, the panel rows the neighbours count, and the phone's three rows
+	# The +8: Wave, the day's end, the panel rows the neighbours count, and the phone's three rows
 	# (PHONE: PUT AWAY, PHONE and PHONE: TURN PAGES), which the menu adds itself when the spool can be installed.
 	if not menu.visible or not RoverController.input_blocked:
 		problem = "LB and RB together must open it and hold the rover."
 	elif menu.buttons().size() != ActionsMenuUI.ENTRIES.size() + 8 or not menu.buttons()[0].has_focus():
 		problem = "It must list every entry and focus the first."
 	else:
-		menu.buttons()[11].pressed.emit()  # survey: after the day group (end day, the phone's three rows)
+		menu.buttons()[11].pressed.emit()  # Survey follows the day group (end day, the phone's three rows) and Wave.
 		if menu.visible or RoverController.input_blocked or sent != [&"survey"]:
 			problem = "A pick must close it, free the rover and send its action: %s" % [sent]
 	menu.free()

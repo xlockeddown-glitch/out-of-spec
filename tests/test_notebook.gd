@@ -54,6 +54,10 @@ func _row(page: StringName, id: String, farm: Node = GameState, player: String =
 
 ## One find for every section, for `player`, by the farm's own rules where they need no scene.
 func _find_one_of_each(farm: Node, player: String) -> void:
+	if player == GUEST:
+		farm.guest_ids["visitor"] = GUEST
+		farm.next_player_number = 3
+	NpcMoods.bond(farm, "bram", player, true).merge({"joked": 1, "heard": {"horn": 1}})
 	farm.fish_log[player] = { "tilapia": { "count": 3, "best_cm": 31.5, "best_kg": 0.6, "best_stars": 2 } }
 	farm.fish_bags[player] = { "tilapia": [[31.5, 0.6, 2, 1]] }
 	farm.fish_next_id = 1
@@ -101,7 +105,7 @@ func test_one_of_each_shows_and_the_total_stays() -> String:
 			before[page] = _count(page)
 		_find_one_of_each(GameState, ME)
 		var more: Dictionary = { Notebook.FISH: 1, Notebook.SPIDERS: 1, Notebook.RECIPES: 1, Notebook.ANIMALS: 3,
-			Notebook.COLONY: 4, Notebook.BLOCKS: 1, Notebook.REGISTER: 1, Notebook.STORY: 1 }  # A tamed hen: the hens are known too. The opened cache held two old standards. The larder export opens one chapter.
+			Notebook.COLONY: 4, Notebook.JOKES: 1, Notebook.BLOCKS: 1, Notebook.REGISTER: 1, Notebook.STORY: 1 }  # A tamed hen: the hens are known too. The opened cache held two old standards. The larder export opens one chapter.
 		for page: StringName in _page_ids():
 			var now: Array[int] = _count(page)
 			if now[1] != before[page][1] or now[0] != before[page][0] + more[page]:
@@ -666,6 +670,11 @@ func _find_all(farm: Node, player: String) -> void:
 		farm.fetch_books[player].pets[String(id)] = true
 	for item: String in PetFetch.FINDS:
 		farm.fetch_books[player].finds[item] = true
+	for id: String in Jokes.PEOPLE:
+		var known: Dictionary = {}
+		for key: String in Jokes.words(id).rows:
+			known[key] = known.size()
+		NpcMoods.bond(farm, id, player, true).merge({"joked": 5, "groan": 5, "heard": known}, true)
 	farm.gnat_total = 10000000
 	farm.gnat_books[player] = {"day": 2000000, "mask": 31, "seen": 15, "total": 10000000, "full": 2000000}
 	farm.kite_books[player] = {"day": 0, "paid": 1, "won": Kites.designs().keys().filter(func(id: String) -> bool: return id != "hen")}
@@ -874,12 +883,23 @@ func _with_story_book(page: StringName, body: Callable) -> String:
 	return problem
 
 
-## Eight tabs, and the words of each one sit inside it, at every text size. The book itself
+## Nine tabs, and the words of each one sit inside it, at every text size. The book itself
 ## stays one size.
-func test_eight_tabs_fit_at_every_text_size() -> String:
+func test_nine_tabs_fit_at_every_text_size() -> String:
+	return await _tabs_fit(9)
+
+
+## Whoever has seen the deep water has a tenth tab.
+func test_ten_tabs_fit_at_every_text_size() -> String:
+	return await _tabs_fit(10)
+
+
+func _tabs_fit(count: int) -> String:
 	return await _on_a_new_farm(func() -> String:
-		if Notebook.PAGES.size() != 8 or NotebookUI.TAB_COLOURS.size() != 8:
-			return "The book needs eight tabs and eight colours, not %d and %d." % [Notebook.PAGES.size(), NotebookUI.TAB_COLOURS.size()]
+		if count == 10:
+			GameState.fish_paid[ME] = {"deep_seen": true}
+		if Notebook.PAGES.size() != 9 or NotebookUI.TAB_COLOURS.size() != 9:
+			return "The book needs nine tabs and nine colours, not %d and %d." % [Notebook.PAGES.size(), NotebookUI.TAB_COLOURS.size()]
 		var root: Window = _tree().root
 		var prior: float = root.content_scale_factor
 		var problem: String = ""
@@ -897,6 +917,8 @@ func test_eight_tabs_fit_at_every_text_size() -> String:
 					tabs = child as HBoxContainer
 			if tabs == null:
 				problem = "The tabs are missing."
+			elif tabs.get_child_count() != count:
+				problem = "The book has %d tabs, not %d." % [tabs.get_child_count(), count]
 			else:
 				var edge: float = -1.0
 				for button: Node in tabs.get_children():

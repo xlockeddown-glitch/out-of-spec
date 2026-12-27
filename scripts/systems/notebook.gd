@@ -14,6 +14,7 @@ const SPIDERS: StringName = &"tarantulas"
 const RECIPES: StringName = &"recipes"
 const ANIMALS: StringName = &"animals"
 const COLONY: StringName = &"colony"
+const JOKES: StringName = &"jokes"
 const STORY: StringName = &"story"
 const BLOCKS: StringName = &"blocks"
 ## The pages, in order: id and the words on the tab. Story sits ahead of the gauge blocks so the
@@ -25,6 +26,7 @@ const PAGES: Array[Dictionary] = [
 	{ "id": RECIPES, "label": "RECIPES" },
 	{ "id": ANIMALS, "label": "ANIMALS AND PETS" },
 	{ "id": COLONY, "label": "COLONY FINDS" },
+	{ "id": JOKES, "label": "JOKES" },
 	{ "id": STORY, "label": "STORY" },
 	{ "id": BLOCKS, "label": "GAUGE BLOCKS" },
 ]
@@ -88,6 +90,8 @@ static func sections(page: StringName, farm: Node, player: String) -> Array[Dict
 
 static func _sections(page: StringName, farm: Node, player: String) -> Array[Dictionary]:
 	match page:
+		JOKES:
+			return _jokes(farm, player)
 		FISH:
 			return [_section("CATCH LOG", YOURS, _fish(farm, player))]
 		REGISTER:
@@ -180,6 +184,30 @@ static func _castles(farm: Node, player: String) -> Array[Dictionary]:
 	if Terrain.river_cut and not GameState.Castles.site(farm).is_finite():
 		rows[0].text = "The sand has no room. Fill holes or clear crops, stones or buildings by the West River."
 	return rows
+
+
+## Only the open tab reads the eight small records. Put the jokes we know first.
+static func _jokes(farm: Node, player: String) -> Array[Dictionary]:
+	var heard: Array[Dictionary] = []
+	var missing: Array[Dictionary] = []
+	var stickers: Array[Dictionary] = []
+	var groans: int = 0
+	for id: String in Jokes.PEOPLE:
+		var own := NpcMoods.bond(farm, id, player)
+		groans += int(own.has("groan"))
+		var rows: Dictionary = Jokes.words(id).rows
+		for key: String in rows:
+			var full := id + "/" + key
+			if key in own.get("heard", {}):
+				var row: Array = rows[key]
+				heard.append(_row(full, true, NpcMoods.definition(id).name, row[1] + " " + row[2], ""))
+			else:
+				missing.append(_row(full, false, "", "", "Ask someone for a joke."))
+	for n: int in range(10, heard.size() + missing.size() + 1, 10):
+		stickers.append(_row("laugh_%d" % n, heard.size() >= n, "%d jokes" % n, "Heard from friends.", "Hear %d different jokes." % n))
+	var progress := "A groan from %d of %d friends." % [groans, Jokes.PEOPLE.size()]
+	stickers.append(_row("chorus", groans == Jokes.PEOPLE.size(), "A full chorus", progress, progress))
+	return [_section("STICKERS", YOURS, stickers), _section("JOKES", YOURS, heard + missing)]
 
 
 static func _kites(farm: Node, player: String) -> Array[Dictionary]:
