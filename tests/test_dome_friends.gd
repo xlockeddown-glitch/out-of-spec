@@ -1,0 +1,156 @@
+extends "res://tests/coop_farm.gd"
+## The same WALK stream goes both ways. A room pose is for the picture alone.
+
+const HOST: String = "player_1"
+const GUEST: String = "player_2"
+const THIRD: String = "player_3"
+const TAG: String = WalkersScript.DOME_TAG
+
+
+func _said(x: float = 0.0, z: float = 0.0) -> Array:
+	return [x, 0.0, z, 0.5, 4.0, TAG]
+
+
+func _here(farm: GameStateScript, who: String) -> void:
+	farm.player_places[who] = [ZonePresence.DOME, 0]
+
+
+func test_each_hears_the_others_within_a_second() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var third: Node = _join()
+		if third == null:
+			return "No second guest."
+		for who: String in [HOST, GUEST, THIRD]:
+			_here(farm, who)
+		_now += 1000000
+		_host_sync.tick(_now)
+		if not _both(func() -> bool:
+			return guest.commands.state.player_places == farm.player_places and third.commands.state.player_places == farm.player_places):
+			return "The visits did not reach both guests."
+		var start: int = Time.get_ticks_msec()
+		for i: int in _walkers.size():
+			_walkers[i].dome_moved(Vector3(i - 1, 0, 1), 0.5, 4.0)
+		var arrived: bool = _both(func() -> bool:
+			_walkers[0].tick(Time.get_ticks_msec())
+			for walkers: Node in _walkers:
+				for i: int in 3:
+					var who: String = [HOST, GUEST, THIRD][i]
+					if who == walkers.farm.local_player_id:
+						continue
+					var entry: Dictionary = walkers.in_dome.get(who, {})
+					if entry.get("pose", []) != _said(i - 1, 1.0).slice(0, 5):
+						return false
+			return true)
+		if not arrived or Time.get_ticks_msec() - start > 1000:
+			return "Did not see all three in time: %s, %s, %s." % [_walkers[0].in_dome, _walkers[1].in_dome, _walkers[2].in_dome]
+		for walkers: Node in _walkers:
+			if not walkers.out.is_empty() or not walkers.in_area.is_empty() or not walkers.in_zone.is_empty():
+				return "An indoor pose escaped."
+		_walkers[1].dome_left(start + 100)
+		if not _both(func() -> bool:
+			_walkers[0].tick(Time.get_ticks_msec())
+			return not _walkers[0].in_dome.has(GUEST) and not _walkers[2].in_dome.has(GUEST)):
+			return "The house still has a figure in the dome."
+		third.leave()
+		if not _both(func() -> bool: return not _walkers[0].in_dome.has(THIRD)):
+			return "A disconnected guest is still here."
+		return "")
+
+
+func test_only_in_the_dome_and_never_after_leaving() -> String:
+	return _play(func(farm: GameStateScript, _guest_end: Node) -> String:
+		var host: Node = _walkers[0]
+		host._on_walked(GUEST, _said(), 1000)
+		if host.in_dome.has(GUEST):
+			return "A farm walker appeared in the dome."
+		_here(farm, GUEST)
+		host._on_walked(GUEST, _said(), 1010)
+		if not host.in_dome.has(GUEST):
+			return "The first pose was lost."
+		farm._set_place(GUEST, ZonePresence.FARM, 0)
+		if host.in_dome.has(GUEST):
+			return "Still here after the airlock."
+		host._on_walked(GUEST, _said(), 1020)
+		return "" if host.in_dome.is_empty() and host.out.is_empty() else "A late pose brought a guest back.")
+
+
+func test_refusal_keeps_the_last_pose_and_its_budget() -> String:
+	return _play(func(farm: GameStateScript, _guest_end: Node) -> String:
+		_here(farm, GUEST)
+		var host: Node = _walkers[0]
+		host._on_walked(GUEST, _said(), 1000)
+		var old: Dictionary = host.in_dome.duplicate(true)
+		for bad: Array in [_said(7.5), _said(-7.5), _said(0, -4.5), _said(0, 6.5), _said(NAN),
+				[0.0, 1.0, 0.0, 0.0, 0.0, TAG], [0.0, 0.0, 0.0, INF, 0.0, TAG],
+				[0.0, 0.0, 0.0, 0.0, 12.0, TAG], [0.0, 0.0, 0.0, 0.0, -1.0, TAG], _said(5.0)]:
+			host._on_walked(GUEST, bad, 1010)
+			if host.in_dome != old:
+				return "Changed the pose or its clock for %s." % [bad]
+		host._on_walked(GUEST, _said(5.0), 2000)
+		if host.in_dome[GUEST].pose[0] != 5.0:
+			return "Even after time to walk there."
+		return "")
+
+
+func test_room_steps_stay_out_of_the_book_and_off_the_farm() -> String:
+	return _play(func(farm: GameStateScript, _guest_end: Node) -> String:
+		_here(farm, HOST)
+		_here(farm, GUEST)
+		var host: Node = _walkers[0]
+		var saved: Dictionary = farm.farm_to_dict().duplicate(true)
+		var earned: Dictionary = farm._walk_m_left.duplicate()
+		for i: int in 40:
+			var x: float = float(i % 3)
+			host.dome_moved(Vector3(x, 0, 1), 0.5, 4.0)
+			host._on_walked(GUEST, _said(x, 1.0), 1000 + i * 500)
+		if host.in_dome.size() != 2 or host.is_out(GUEST) or host.is_out(HOST) or not host.riding.is_empty():
+			return "The visitors are in the wrong table."
+		if earned != farm._walk_m_left or saved != farm.farm_to_dict():
+			return "A dome step left a trace in the farm or earned distance."
+		farm.farm_loaded.emit()
+		return "" if host.in_dome.is_empty() else "A visitor came with the next farm.")
+
+
+func test_sleep_travel_and_silence() -> String:
+	return _play(func(farm: GameStateScript, _guest_end: Node) -> String:
+		var host: Node = _walkers[0]
+		_here(farm, GUEST)
+		for why: String in ["sleep", "travel", "ride", "quiet"]:
+			host._on_walked(GUEST, _said(), 1000)
+			if not host.in_dome.has(GUEST):
+				return "No visit before " + why
+			match why:
+				"sleep": CoopBeds.in_bed.append(GUEST)
+				"travel": farm._in_transit[GUEST] = [ZonePresence.FARM, 0]
+				"ride": host.riding[GUEST] = "rover_1"
+			host.tick(5000 if why == "quiet" else 1100)
+			if why != "quiet":
+				host._on_walked(GUEST, _said(), 1200)
+			if host.in_dome.has(GUEST):
+				return "Still standing during " + why
+			CoopBeds.in_bed.erase(GUEST)
+			farm._in_transit.erase(GUEST)
+			host.riding.erase(GUEST)
+		return "")
+
+
+func test_same_pace_as_the_moon_and_nothing_alone() -> String:
+	return _play(func(_farm: GameStateScript, guest: Node) -> String:
+		var visitor: Node = _walkers[1]
+		_here(guest.commands.state, GUEST)
+		visitor.dome_moved(Vector3.ZERO, 0.0, 0.0, 1000)
+		for i: int in range(1, WalkersScript.STILL_MS):
+			visitor.dome_moved(Vector3.ZERO, 0.0, 0.0, 1000 + i)
+		if visitor._sent_at != 1000:
+			return "Spoke again while still."
+		visitor.dome_moved(Vector3.ZERO, 0.0, 0.0, 2000)
+		visitor.dome_moved(Vector3.RIGHT, 0.0, 4.0, 2001)
+		if visitor._sent_at != 2000:
+			return "Wrong interval between steps."
+		visitor.dome_moved(Vector3.RIGHT, 0.0, 4.0, 2050)
+		if visitor._sent_at != 2050:
+			return "Did not send the step."
+		guest.players.erase(HOST)
+		visitor.dome_moved(Vector3.ZERO, 0.0, 0.0, 4000)
+		visitor.dome_left(5000)
+		return "" if visitor._sent_at == 2050 else "Sent while alone.")

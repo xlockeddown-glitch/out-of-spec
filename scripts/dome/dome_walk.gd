@@ -66,6 +66,10 @@ func _ready() -> void:
 		hint_left = 7.0
 
 
+func _exit_tree() -> void:
+	CoopWalkers.dome_left()
+
+
 func _changed(_node: Node) -> void:
 	if not _pending:
 		_pending = true
@@ -167,6 +171,14 @@ func blocked() -> bool:
 
 
 func _physics_process(delta: float) -> void:
+	_step(delta)
+	if camera.current:
+		CoopWalkers.dome_moved(position, model.rotation.y, model.speed_mps)
+	else:
+		CoopWalkers.dome_left()
+
+
+func _step(delta: float) -> void:
 	model.speed_mps = 0.0
 	if blocked():
 		_rest = true
