@@ -652,7 +652,8 @@ func _update_verb_prompt() -> void:
 	var prompts: Dictionary = {&"fuel_can": _fuel_prompt, &"dip_fuel_tank": _dip_prompt, &"calibrate_fuel_gauge": _calibrate_prompt}
 	var shifts: Dictionary = {&"fuel_can": 40, &"dip_fuel_tank": -40, &"calibrate_fuel_gauge": -80}
 	for offer: Dictionary in here_actions():
-		_point_verb(prompts[offer.action], offer, Vector2(0, shifts[offer.action]))
+		var shown: Dictionary = {"at": offer.at, "verb": offer.reason, "action": &""} if offer.has("reason") else offer
+		_point_verb(prompts[offer.action], shown, Vector2(0, shifts[offer.action]))
 		prompts.erase(offer.action)
 	for unused: VerbPrompt in prompts.values():
 		unused.clear()

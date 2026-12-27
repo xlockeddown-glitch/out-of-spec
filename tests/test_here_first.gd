@@ -135,7 +135,7 @@ func test_first_focus_and_one_host_action() -> String:
 		var why: String = await _first("Dip the tank")
 		if why != "":
 			return why
-		why = await _first("Calibrate fuel gauge")
+		why = await _first("Calibrate the fuel gauge")
 		if why != "":
 			return why
 		if _sent != [&"dip_fuel_tank", &"calibrate_fuel_gauge"] or not GameState.last_cal_records.has(GameState.FUEL_GAUGE_ID):
@@ -212,3 +212,87 @@ func test_held_pad_and_bay_order() -> String:
 			return "Held stick or A moved or picked the first choice."
 		var rows: Array[Dictionary] = _menu.rows()
 		return "" if rows[0].heading == "HERE" and rows[_farm.here_actions().size()].heading == ActionsMenuUI.BAY_HEADING else "Bram should follow HERE.")
+
+
+func test_folded_words_all_choices_and_dip_calibrate_pour() -> String:
+	return await _play(func() -> String:
+		GameState.rover_fuel[TRACTOR] = 1.0
+		var seen: Array[StringName] = []
+		for pick: String in ["Dip the tank", "Calibrate the fuel gauge", "Pour fuel"]:
+			var choices: Array[Dictionary] = _farm.here_actions()
+			_farm._forget_standing()
+			_farm._update_verb_prompt(100)
+			var prompt: VerbPrompt = _farm._offer_prompt(choices[0].action)
+			if not prompt.text.ends_with("+%d more" % (choices.size() - 1)):
+				return "The folded count is wrong. " + prompt.text
+			_farm._update_verb_prompt(1600)
+			var expanded: String = prompt.text
+			await _open()
+			var rows: Array[Dictionary] = _menu.rows()
+			var index: int = -1
+			for i: int in choices.size():
+				var offer: Dictionary = choices[i]
+				seen.append(offer.action)
+				if rows[i].heading != "HERE" or rows[i].action != offer.action or rows[i].label != offer.verb or _menu.buttons()[i].text != offer.verb:
+					return "HERE disagreed with offer %d (%s)." % [i, offer.verb]
+				if not ("[LB + RB] " + offer.verb) in expanded:
+					return "Wrong pad words for %s in %s." % [offer.verb, expanded]
+				if offer.verb == pick:
+					index = i
+			if index < 0 or (pick != "Dip the tank" and index != 0):
+				return "Could not reach %s at the expected place." % pick
+			for step: int in index:
+				_tap(JOY_BUTTON_DPAD_DOWN)
+			_tap(JOY_BUTTON_A)
+			await _tree().process_frame
+		for action: StringName in _farm.OFFER_ACTIONS:
+			if not action in seen:
+				return "Did not exercise " + action
+		return "" if _sent == [&"dip_fuel_tank", &"calibrate_fuel_gauge", &"pour_fuel"] else "Wrong host requests %s" % str(_sent))
+
+
+func test_stale_dip_and_keyboard() -> String:
+	return await _play(func() -> String:
+		GameState.rover_fuel[TRACTOR] = 10.0
+		var why: String = await _first("Dip the tank")
+		if why != "":
+			return why
+		var key := InputEventKey.new()
+		key.physical_keycode = KEY_F2
+		key.pressed = true
+		Input.parse_input_event(key)
+		Input.flush_buffered_events()
+		_tap(JOY_BUTTON_B)
+		Controls.last_device = Controls.Device.KEY
+		_farm._update_verb_prompt(100)
+		if not _farm._calibrate_prompt.text.begins_with("[0] Calibrate fuel gauge"):
+			return "Keyboard calibration changed. " + _farm._calibrate_prompt.text
+		Controls.last_device = Controls.Device.PAD
+		await _open()
+		var first: Button = _menu.buttons()[0]
+		GameState.drain_rover_fuel(TRACTOR, 10.0)
+		await _tree().process_frame
+		await _tree().process_frame
+		if not first.disabled or not first.has_focus() or not GameState.DIP_FIRST in first.text:
+			return "Driving did not explain the lost dip. " + first.text
+		_tap(JOY_BUTTON_B)
+		_farm._forget_standing()
+		_farm._update_verb_prompt(100)
+		_farm._update_verb_prompt(1600)
+		return "" if GameState.DIP_FIRST in _farm._dip_prompt.text else "The pad missed the reason. " + _farm._dip_prompt.text)
+
+
+func test_largest_text_with_phone() -> String:
+	var window: Window = _tree().root
+	var old: Vector2i = window.size
+	window.size = Vector2i(1280, 720)
+	var problem: String = await preload("res://tests/test_text_size.gd").new()._at(1.25, func() -> String:
+		return await _play(func() -> String:
+			await _open()
+			var first: Button = _menu.buttons()[0]
+			var box: Rect2 = first.get_global_rect()
+			if _farm._hud.put_away or not first.has_focus() or not _menu._scroll.get_global_rect().encloses(box) or not window.get_visible_rect().encloses(box):
+				return "First choice outside the open list %s at %s." % [box, window.get_visible_rect()]
+			return ""))
+	window.size = old
+	return problem

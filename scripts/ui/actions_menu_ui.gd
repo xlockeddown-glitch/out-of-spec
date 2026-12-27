@@ -122,6 +122,7 @@ var _close_button: Button
 ## while it is open. No settling delay here: Controls.prompt() would wait for
 ## the device to settle, so the opener's device names the keys at once.
 var _hint: Label
+var _teach_here: bool = false
 var _pad_keys: bool = false
 ## True when the event that is opening the menu has just said its device.
 var _pad_keys_from_event: bool = false
@@ -371,7 +372,6 @@ func open() -> void:
 	_blocked_before = RoverController.input_blocked
 	# The stick moves the menu's focus, not the rover.
 	RoverController.input_blocked = true
-	_name_keys()
 	for child: Node in _rows.get_children():
 		_rows.remove_child(child)
 		child.queue_free()
@@ -394,6 +394,8 @@ func open() -> void:
 		_rows.add_child(button)
 		if first == null:
 			first = button
+	_teach_here = _pad_keys and not _here.is_empty() and HazardHints.first_time("here|" + GameState.local_player_id)
+	_name_keys()
 	_title.text = "ACTIONS"
 	_end_day.hide()
 	_scroll.show()
@@ -517,6 +519,8 @@ func _name_keys() -> void:
 		var change: String = "RS left or right" if _pad_keys else "1 to 6 or wheel"
 		var use: String = Controls.pad_label(&"interact") if _pad_keys else Controls.key_label(&"interact")
 		_hint.text += "  Farm tools: %s to pick, %s to use." % [change, use]
+	if _teach_here and _pad_keys:
+		_hint.text += "\nWhat's next to you is always at the top."
 	_close_button.text = "CLOSE  (%s)" % cancel
 	for button: Button in buttons():
 		_name_cap(button)

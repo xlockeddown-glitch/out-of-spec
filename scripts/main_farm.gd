@@ -265,7 +265,7 @@ const HINT_FONT_SIZE: int = 30
 ## [PLACEHOLDER] How far up from the bottom of the world view the hint line reaches, px;
 ## the verb prompt keeps clear of it.
 const HINT_CLEAR_PX: float = 90.0 + FarmToolbar.HEIGHT
-const OFFER_ACTIONS: Array[StringName] = [&"fuel_can", &"dip_fuel_tank", &"calibrate_fuel_gauge", &"wheel_service"]
+const OFFER_ACTIONS: Array[StringName] = RoverFuel.OFFER_ACTIONS
 ## [PLACEHOLDER] Meters the player may drift and still count as standing still.
 const STAND_STILL_M: float = 0.05
 ## Slice 336: discs along the errand, far enough apart to read at the farm zoom.
@@ -750,7 +750,7 @@ func _setup_hint_and_prompt() -> void:
 	_hud.resized.connect(_fit_hint)
 	GameSettings.bus().phone_changed.connect(_fit_hint)
 	_fit_hint()
-	HintChip.behind(_hover_hint)
+	HintChip.behind(_hover_hint).add_to_group(ZoomLabel.COVER)
 	_cal_pad.verb = VERB_CAL_PAD
 	_tunnel_pad.verb = VERB_TUNNEL
 	_aquifer_pad.verb = VERB_SINKHOLE
@@ -2352,13 +2352,15 @@ func _update_verb_prompt(now: int = Time.get_ticks_msec()) -> void:
 			tail = folded
 		else:
 			for i: int in range(1, _offers.size()):
-				tail += "\n" + VerbPrompt.text_for(_offers[i].verb, _offers[i].action)
+				tail += "\n" + str(_offers[i].reason) if _offers[i].has("reason") else "\n" + VerbPrompt.text_for(_offers[i].verb, _offers[i].action)
 	else:
 		_forget_standing()
 		tail = folded
 	if first.is_empty():
 		return
 	var extra: VerbPrompt = _offer_prompt(first.action)
+	if first.has("reason"):
+		first = {"at": first.at, "verb": first.reason, "action": &""}
 	_point_verb(extra, first, Vector2(0, -48), tail)
 	if not extra.visible or not _verb_prompt.visible:
 		return

@@ -25,6 +25,7 @@ const KIND_BELOW_L: float = 1.0
 const BAY_REACH_M: float = 6.0
 ## A rover counts as in the bay inside this (the pad is 5 m across) [PLACEHOLDER].
 const BAY_INSIDE_M: float = 3.6
+const OFFER_ACTIONS: Array[StringName] = [&"fuel_can", &"dip_fuel_tank", &"calibrate_fuel_gauge", &"wheel_service"]
 const VERB_POUR: String = "Pour fuel"
 const VERB_STOW: String = "Stow can"
 const VERB_TAKE: String = "Take can"
@@ -71,6 +72,8 @@ static func gauge_verb(tank: Dictionary, action: StringName) -> Dictionary:
 	if tank.is_empty():
 		return {}
 	var verb: String = "Dip the tank" if action == &"dip_fuel_tank" else "Calibrate fuel gauge"
+	if action == &"calibrate_fuel_gauge" and Controls.shown_pad():
+		verb = "Calibrate the fuel gauge"
 	return {"at": tank["at"], "action": action, "verb": verb, "rover_id": tank.rover_id}
 
 
@@ -141,6 +144,8 @@ func here_actions(tank: Dictionary, can: Dictionary, wheels: Dictionary = {}) ->
 	var rid: String = tank.get("rover_id", "")
 	if rid != dipped:
 		dipped = ""
+	if rid == "" and can.is_empty() and wheels.is_empty():
+		return []
 	var low: bool = rid != "" and band(GameState.rover_fuel_liters(rid)) != OK
 	var due: bool = not wheels.is_empty() and GameState.wheels_due()
 	var rows: Array[Dictionary] = []
