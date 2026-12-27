@@ -79,6 +79,8 @@ static func problem(cell: Vector2i, kind: int, pieces: Dictionary[Vector2i, int]
 		return UmbraCamp.DIG_REFUSAL
 	if CupboardCrack.on_footprint(cell):
 		return AiringCupboard.line("dig")
+	if SnowPlay.reserved(cell):
+		return SnowPlay.KEEP
 	if SnowBank.on_footprint(cell):
 		return WhiteWalk.line("dig")
 	if QuillShip.on_footprint(cell):  # slice 408

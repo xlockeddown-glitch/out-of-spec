@@ -217,6 +217,8 @@ const RIDE_MODELS := {
 	FirstWheels.ELECTRIC: "res://assets/voxels_cute/electric_scooter.glb",
 }
 var _ride_kind: String
+var _lying := false
+var _snow_fade: Array[GeometryInstance3D] = []
 var _mounted: bool
 var _wheels: Array[Node3D] = []
 var _stem: Node3D
@@ -313,8 +315,22 @@ func _process(delta: float) -> void:
 		var taken: int = _readings_taken()
 		read_one = taken > _readings
 		_readings = taken
+	if _lying and (_seated or not CoopWalkers.angels.has(_carrier)):
+		_lying = false
+		_end_snow_fade()
+		_figure.rotation = Vector3.ZERO
+		_figure.position = Vector3.ZERO
+		for leg: MeshInstance3D in _legs:
+			leg.rotation.z = 0
+		if _shadow:
+			_shadow.visible = not _seated
+		if not _seated:
+			_rest()
 	# A walker in a menu, another level or a vehicle is hidden, and rests until it shows again.
 	if _seated or (is_inside_tree() and not is_visible_in_tree()):
+		return
+	if _carrier in CoopWalkers.angels and is_inside_tree():
+		_snow_pose((Time.get_ticks_msec() - CoopWalkers.angels[_carrier].start) * 0.001)
 		return
 	if CoopWalkers.gathering.has(_carrier) and is_inside_tree():
 		_gather_pose(CoopWalkers.gathering[_carrier])
@@ -1044,6 +1060,38 @@ func _drop_find() -> void:
 	_rest()
 	_refresh_can()
 
+
+func _end_snow_fade() -> void:
+	for part: GeometryInstance3D in _snow_fade:
+		if is_instance_valid(part):
+			part.transparency = 0
+	_snow_fade.clear()
+
+
+func _snow_pose(age: float) -> void:
+	if not _lying:
+		_lying = true
+		_rest()
+		_put_away_pole()
+		_put_away_cup()
+		if _shadow:
+			_shadow.hide()
+	var still := GameSettings.reduced_effects()
+	if still and _snow_fade.is_empty():
+		_snow_fade.assign(_figure.find_children("*", "GeometryInstance3D", true, false))
+	elif not still and not _snow_fade.is_empty():
+		_end_snow_fade()
+	for part: GeometryInstance3D in _snow_fade:
+		if is_instance_valid(part):
+			part.transparency = 0.55 * (1 - smoothstep(0, 0.2, age) + smoothstep(2.8, 3, age))
+	var down := 1.0 if still else smoothstep(0, 0.35, age) * (1 - smoothstep(2.65, 3, age))
+	var sweep := 0.65 if still else 0.5 + 0.5 * cos(age * TAU * 1.25)
+	_figure.rotation.x = down * PI / 2
+	_figure.position = Vector3(0, 0.43, -0.83) * down
+	for i: int in 2:
+		pose_arm(i, 0, down * (0.55 + sweep * 1.55), 0, 0)
+		_legs[i].rotation.z = (1 if i else -1) * down * (0.1 + sweep * 0.52)
+	_place_coat()
 
 func _gather_pose(play: Dictionary) -> void:
 	var cheer: bool = play.phase == "cheer"

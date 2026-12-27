@@ -30,6 +30,7 @@ signal suits_changed
 signal forage_changed
 signal bottles_changed
 signal skipping_changed
+signal snow_play_changed
 signal old_shapes_changed
 signal crockery_changed
 signal nails_changed
@@ -632,6 +633,8 @@ const Bottles: GDScript = preload("res://scripts/world/river_bottles.gd")
 var bottle_post: Dictionary = {}
 var skip_day: Dictionary = {}
 var skip_records: Dictionary = {}
+var snow_play: Dictionary = {}
+var _snow_turns: Dictionary[String, Dictionary] = {}
 var old_shapes: Dictionary = {}
 var _brushing: Dictionary[String, Dictionary] = {}
 var crockery: Dictionary = {}
@@ -2111,6 +2114,7 @@ func set_world_seed(p_seed: int) -> void:
 	rng.seed = p_seed
 	_seed_sensors()
 	if changed:
+		_snow_turns.clear()
 		_brushing.clear()
 		# Today's trays come from the seed, so what was mended today goes with the old one.
 		if not crockery.is_empty():
@@ -2223,7 +2227,7 @@ const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "s
 	"show_tarantulas", "stray_cases",
 	"vent_spider_lost_day", "pack_wrapped",
 	"letters",
-	"old_shapes", "crockery", "station_gifts"]
+	"snow_play", "old_shapes", "crockery", "station_gifts"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
@@ -2239,7 +2243,7 @@ const NOT_SAVED: Array[String] = [
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
 	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "pucker_refuge", "elevator_stage", "elevator_ride", "elevator_book", "elevator_second", "elevator_five", "elevator_told", "elevator_swap", "elevator_vigil", "elevator_left", "elevator_why", "elevator_plate_top", "elevator_tea", "umbra_stage", "burrow_end_stage", "maybe_yard_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_foraging", "_taming", "_pet_bag", "_mining", "_miners", "_pole_steps", "_cooking", "_chefs", "_fish_bites", "_fish_last_bite", "_angling", "_coffee_tickets", "_coffee_shifts", "_last_shift", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
-	"_brushing", "tray_site", "_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
+	"_snow_turns", "_brushing", "tray_site", "_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage", "line_stage", "somewhere_stage",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
@@ -2742,6 +2746,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 		return "Bad kite book."
 	if StarPictures.problem(data) != "":
 		return StarPictures.BAD
+	if not SnowPlay.valid(data.get("snow_play", {}), [HOST_PLAYER_ID] + data.get("guest_ids", {}).values(), floori(umbra_now) + 1):
+		return "Bad snow record."
 	if not OldShapes.valid(data.get("old_shapes", {}), [HOST_PLAYER_ID] + data.get("guest_ids", {}).values()):
 		return "Bad old shapes record."
 	if not Crockery.valid(data.get("crockery", {}), data.world_seed, [HOST_PLAYER_ID] + data.get("guest_ids", {}).values()):
@@ -3211,6 +3217,8 @@ func farm_from_dict(data: Dictionary) -> String:
 		for who: String in CoopWalkers.lines.keys():
 			CoopWalkers.fishing_pose(who, "")  # a loaded farm has no line out, here or on a guest
 	_foraging.clear()
+	_snow_turns.clear()
+	SnowPlay.thaw(snow_play, GameClock.get_day_index())
 	_brushing.clear()
 	old_shapes = OldShapes.today(old_shapes, GameClock.get_day_index())
 	_taming.clear()
@@ -3346,6 +3354,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	false_weights_changed.emit()
 	suits_changed.emit()
 	forage_changed.emit()
+	snow_play_changed.emit()
 	old_shapes_changed.emit()
 	crockery_changed.emit()
 	meetings_changed.emit()
@@ -5961,6 +5970,9 @@ func _forget_a_guest(players: Array[String]) -> void:
 			if fish_paid.erase(player_id):
 				fish_paid_changed.emit()
 			_foraging.erase(player_id)
+			_snow_turns.erase(player_id)
+			if snow_play.erase(player_id):
+				snow_play_changed.emit()
 			_brushing.erase(player_id)
 			if old_shapes.get("done", {}).erase(player_id):
 				old_shapes_changed.emit()
@@ -8839,8 +8851,11 @@ func _age_structures() -> void:
 
 
 func _on_day_started(day: int) -> void:
+	SnowPlay.thaw(snow_play, day)
+	prune_snow()
 	old_shapes = OldShapes.today(old_shapes, day)
 	prune_shapes()
+	snow_play_changed.emit()
 	old_shapes_changed.emit()
 	skip_day = Skipping.today(self)
 	skipping_changed.emit()
@@ -18190,6 +18205,8 @@ func dig_problem(at: Vector2i, cached: bool = false) -> String:
 		return UmbraCamp.DIG_REFUSAL
 	if CupboardCrack.on_footprint(at):
 		return AiringCupboard.line("dig")
+	if SnowPlay.reserved(at):
+		return SnowPlay.KEEP
 	if SnowBank.on_footprint(at):
 		return WhiteWalk.line("dig")
 	if QuillShip.on_footprint(at):  # slice 408
@@ -18267,6 +18284,8 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 		return UmbraCamp.DIG_REFUSAL
 	if CupboardCrack.on_footprint(at):
 		return AiringCupboard.line("dig")
+	if SnowPlay.reserved(at):
+		return SnowPlay.KEEP
 	if SnowBank.on_footprint(at):
 		return WhiteWalk.line("dig")
 	if QuillShip.on_footprint(at):  # slice 408
@@ -20354,6 +20373,83 @@ func patch_suit(day: int, slot: int, proof: String, player_id: String = "") -> S
 
 func dig_survey_nail(slot: int, day: int, player_id: String = "") -> String:
 	return SurveyNails.dig(self, slot, day, _player(player_id))
+
+
+func snow_cancel(ticket: int, player_id: String = "") -> String:
+	var who := _player(player_id)
+	# Zero cancels a start whose ticket has not arrived. Commands from
+	# the same peer are ordered, so this precedes any later start.
+	if who in _snow_turns and (ticket == 0 or _snow_turns[who].ticket == ticket):
+		var turn: Dictionary = _snow_turns[who]
+		_snow_turns.erase(who)
+		if turn.slot == -1:
+			_walkers().snow_pose(who, turn.at, false)
+	return ""
+
+func prune_snow() -> void:
+	for who: String in _snow_turns.keys():
+		var turn: Dictionary = _snow_turns[who]
+		if turn.day != GameClock.get_day_index() or Time.get_ticks_msec() > turn.until or not SnowPlay.here(self, who, turn.at, turn.slot == -1):
+			snow_cancel(turn.ticket, who)
+
+func _snow_problem(who: String, slot: int, at: Vector2, day: int) -> String:
+	if FarmCommands.guest or who not in players_present() or (who != HOST_PLAYER_ID and who not in guest_ids.values()) or day != GameClock.get_day_index():
+		return "The snow has changed."
+	if not SnowPlay.here(self, who, at, slot == -1):
+		return SnowPlay.NEAR
+	if not SnowPlay.open(self, at):
+		return "That snow is covered."
+	if slot == -1:
+		return SnowPlay.problem(snow_play, who, at)
+	return "" if SnowPlay.friend(snow_play, slot).is_empty() else "Someone built here already."
+
+func snow_start(slot: int, day: int, style: String, mode: int, player_id: String = "") -> Dictionary:
+	var who := _player(player_id)
+	prune_snow()
+	if slot not in [-1, 0, 1, 2] or mode not in MinigameSettings.Mode.values() or (style != "" if slot == -1 else not SnowPlay.design(style)):
+		return {"ok": false, "reason": "Check the pieces."}
+	var pose: Array = _walkers().out.get(who, [])
+	if not _walkers().is_pose(pose):
+		return {"ok": false, "reason": SnowPlay.NEAR}
+	var at: Vector2 = Vector2(pose[0], pose[2]) if slot == -1 else SnowPlay.STANDS[slot]
+	var why := _snow_problem(who, slot, at, day)
+	if why != "" or who in _snow_turns or _walkers().hands_busy(who):
+		return {"ok": false, "reason": why if why != "" else "Free your hands first."}
+	var ticket := Time.get_ticks_usec()
+	var quick := slot != -1 and mode in [MinigameSettings.Mode.OFF, MinigameSettings.Mode.RELAXED]
+	var now := Time.get_ticks_msec()
+	_snow_turns[who] = {"ticket": ticket, "day": day, "slot": slot, "at": at, "yaw": pose[3], "style": style,
+		"quick": quick, "from": now + (0 if quick else (2900 if slot == -1 else 5800)),
+		# A stand's turn holds up nobody else, so it waits out a pause or a note. The day still ends it.
+		"until": now + 30000 if slot == -1 else INF}
+	if slot == -1:
+		_walkers().snow_pose(who, at, true)
+	return {"ok": true, "ticket": ticket}
+
+func snow_finish(ticket: int, hits: int, player_id: String = "") -> Dictionary:
+	var who := _player(player_id)
+	var turn: Dictionary = _snow_turns.get(who, {})
+	if turn.get("ticket") != ticket or FarmCommands.guest:
+		return {"ok": false, "reason": "That turn is over."}
+	snow_cancel(ticket, who)
+	var why := _snow_problem(who, turn.slot, turn.at, turn.day)
+	var now := Time.get_ticks_msec()
+	if why != "" or now < turn.from or now > turn.until or hits not in range(4) or (turn.quick and hits != 3) or (turn.slot == -1 and hits != 0):
+		return {"ok": false, "reason": why if why != "" else "That turn is over."}
+	SnowPlay.finish(self, who, turn, hits)
+	return {"ok": true}
+
+func snow_remove(slot: int, day: int, number: int, player_id: String = "") -> Dictionary:
+	var who := _player(player_id)
+	var b := SnowPlay.friend(snow_play, slot)
+	if FarmCommands.guest or b.get("who") != who or b.day != day or b.number != number or who not in players_present():
+		return {"ok": false, "reason": "Only the maker can do that."}
+	if not SnowPlay.here(self, who, SnowPlay.STANDS[slot], false):
+		return {"ok": false, "reason": SnowPlay.NEAR}
+	b.erase("who")
+	snow_play[who].friends.erase(b)
+	snow_play_changed.emit()
+	return {"ok": true}
 
 
 func shape_cancel(player_id: String = "") -> String:

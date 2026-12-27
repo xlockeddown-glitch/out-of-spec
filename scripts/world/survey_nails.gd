@@ -66,7 +66,7 @@ static func paths(farm: Node) -> Dictionary[Vector2i, bool]:
 			_fixed = LayoutSweep.fixed_cells()
 		var blocked: Dictionary[Vector2i, String] = _fixed.duplicate()
 		for prop: Dictionary in BigScatter.props(farm.world_seed):
-			if prop.cells.any(SnowBank.on_footprint):
+			if prop.cells.any(SnowBank.on_footprint) or prop.cells.any(func(cell: Vector2i) -> bool: return cell in SnowPlay.cells()):
 				continue
 			LayoutSweep._box(blocked, prop.at, Vector2(prop.size.x, prop.size.z) * 0.5, "rock")
 		for origin: Vector2i in farm.structures:

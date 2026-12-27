@@ -60,7 +60,7 @@ const ON_FOOT: Array[StringName] = [
 	&"buy_wide_treads", &"buy_standard", &"buy_ice_studs", &"service_wheels", &"accept_job",
 	&"take_flat_stone", &"skip_stone", &"read_bottle",
 	&"gnat_jar", &"let_gnats_go", &"start_kite", &"steer_kite", &"stop_kite", &"land_kite",
-	&"shape_quick", &"shape_start", &"shape_finish", &"shape_cancel", &"mend_crockery", &"chart_echo", &"climb_slab", &"open_stray_case", &"solve_false_weight", &"patch_suit", &"dig_survey_nail", &"take_forage", &"forage_start", &"forage_finish", &"forage_cancel", &"meet_animal", &"setup_tractor", &"overhaul_tractor",
+	&"snow_start", &"snow_finish", &"snow_cancel", &"snow_remove", &"shape_quick", &"shape_start", &"shape_finish", &"shape_cancel", &"mend_crockery", &"chart_echo", &"climb_slab", &"open_stray_case", &"solve_false_weight", &"patch_suit", &"dig_survey_nail", &"take_forage", &"forage_start", &"forage_finish", &"forage_cancel", &"meet_animal", &"setup_tractor", &"overhaul_tractor",
 	&"side_step", &"side_read", &"side_answer", &"side_choose",
 	&"set_tag_out",
 	&"survey_sight", &"survey_look", &"survey_leave_out", &"survey_answer", &"survey_dig",
@@ -102,7 +102,7 @@ const ON_FOOT: Array[StringName] = [
 	&"tame_start", &"tame_step", &"tame_finish", &"tame_cancel", &"buy_showpiece", &"buy_pet", &"give_to_station", &"set_active_pet", &"set_pet_help", &"ask_pet_help", &"get_into_rover", &"ride_rover", &"tractor_pick_up", &"tractor_fit", &"tractor_inventory_opened", &"get_up", &"fish_bite", &"fish_reel", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"check_rover_battery", &"buy_fuel_can", &"check_board_wheel", &"buy_scooter", &"buy_electric_scooter", &"buy_cart", &"drive_cart", &"pour_fuel", &"dip_fuel_tank", &"calibrate_fuel_gauge", &"stow_fuel_can", &"take_fuel_can", &"order_bulk_fuel", &"pour_into_farm_tank", &"pump_into_tractor", &"pump_into_can", &"prove_pump_meter", &"adjust_pump_meter", &"collect_animal_find", &"collect_animal_gifts", &"feed_animals", &"go_to_bed", &"larder_export", &"larder_seal", &"larder_harvest", &"read_cave_probe", &"read_probe", &"read_station_log", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"shuttle_home", &"take_skill_step", &"return_skill_step", &"spend_xp_certificate", &"set_lab_coat_color", &"npc_conversation", &"npc_prompt", &"talk_to_npc", &"weigh_animal", &"place_structure", &"remove_structure", &"move_structure", &"repair_structure", &"upgrade_structure", &"npc_choose", &"npc_gift", &"npc_show", &"buy_substrate", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
 ]
 ## What someone riding as a passenger may ask for [ASSUMPTION].
-const WHILE_RIDING: Array[StringName] = [&"pole_cancel", &"shape_cancel", &"forage_cancel", &"mine_cancel", &"cook_cancel", &"fish_cancel", &"npc_conversation", &"set_tag_out", &"buy_showpiece", &"buy_pet", &"give_to_station", &"marmalade_sell", &"tame_cancel", &"set_active_pet", &"set_pet_help", &"ask_pet_help", &"hop_off_rover", &"get_up", &"go_to_bed", &"larder_export", &"larder_seal", &"larder_harvest", &"read_cave_probe", &"read_probe", &"check_rover_battery", &"buy_fuel_can", &"check_board_wheel", &"buy_scooter", &"buy_electric_scooter", &"buy_cart", &"order_bulk_fuel", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"shuttle_home", &"take_skill_step", &"return_skill_step", &"spend_xp_certificate", &"set_lab_coat_color", &"talk_to_npc", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"npc_choose", &"npc_gift", &"npc_show", &"buy_substrate", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
+const WHILE_RIDING: Array[StringName] = [&"pole_cancel", &"snow_cancel", &"shape_cancel", &"forage_cancel", &"mine_cancel", &"cook_cancel", &"fish_cancel", &"npc_conversation", &"set_tag_out", &"buy_showpiece", &"buy_pet", &"give_to_station", &"marmalade_sell", &"tame_cancel", &"set_active_pet", &"set_pet_help", &"ask_pet_help", &"hop_off_rover", &"get_up", &"go_to_bed", &"larder_export", &"larder_seal", &"larder_harvest", &"read_cave_probe", &"read_probe", &"check_rover_battery", &"buy_fuel_can", &"check_board_wheel", &"buy_scooter", &"buy_electric_scooter", &"buy_cart", &"order_bulk_fuel", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"shuttle_home", &"take_skill_step", &"return_skill_step", &"spend_xp_certificate", &"set_lab_coat_color", &"talk_to_npc", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"npc_choose", &"npc_gift", &"npc_show", &"buy_substrate", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
 	&"put_in_moon_jar", &"take_from_moon_jar", &"sign_moon", &"book_own_moon"]
 const REFUSAL: String = "On foot. Get in the rover first."
 const RIDING_REFUSAL: String = "Riding as a passenger. Hop off first."
@@ -137,6 +137,7 @@ var rolling: Dictionary[String, String] = {}
 var last_ride: Dictionary[String, String] = {}
 var roads: Dictionary[String, FirstWheels] = {}
 signal pick_shown(who: String, room: String, deposit: String, phase: String, mode: int)
+var angels: Dictionary[String, Dictionary] = {}
 var gathering: Dictionary[String, Dictionary] = {}
 var pet_poses: Dictionary[String, PetMoment] = {}
 var lines: Dictionary[String, Dictionary] = {}  # pose, water point and local start time
@@ -261,6 +262,7 @@ func start(with_session: Node, with_farm: Node, with_rovers: Node) -> void:
 
 
 func _clear_lines() -> void:
+	angels.clear()
 	pet_poses.clear()
 	lines.clear()
 	gathering.clear()
@@ -404,13 +406,16 @@ func step_off(who: String) -> void:
 	if driving.has(who):
 		park_cart(who)
 	_flat_until.erase(who)
+	if angels.erase(who) and farm != null and who in farm._snow_turns:
+		farm.snow_cancel(farm._snow_turns[who].ticket, who)
 	rolling.erase(who)
 	roads.erase(who)
 
 
 func _set_ride(who: String, kind: String) -> void:
 	if kind == "":
-		step_off(who)
+		if rolling.has(who):
+			step_off(who)
 		return
 	finders.erase(who)
 	if rolling.get(who) != kind:
@@ -426,7 +431,7 @@ func on_farm(who: String) -> bool:
 
 
 func hands_busy(who: String) -> bool:
-	return lines.has(who) or gathering.has(who) or pet_poses.has(who) or has_coffee(who) \
+	return angels.has(who) or lines.has(who) or gathering.has(who) or pet_poses.has(who) or has_coffee(who) \
 		or farm._taming.has(who) or farm._foraging.has(who) or farm._mining.has(who) or farm.fuel_can_in_hand(who) > 0.0
 
 
@@ -495,7 +500,20 @@ func pet_pose(who: String, species: String, phase: String, mode: int = 0, rich: 
 		session.tell_pet(who, species, phase, mode, rich)
 
 
+func snow_pose(who: String, at: Vector2, down: bool) -> void:
+	var phase := "snow" if down else "rise"
+	var point := Vector3(at.x, 0, at.y)
+	_show_line(who, phase, point)
+	if session != null and session.has_method(&"tell_line"):
+		session.tell_line(who, phase, point)
+
 func _show_line(who: String, phase: String, water: Vector3) -> void:
+	if phase == "snow":
+		angels[who] = {"at": Vector2(water.x, water.z), "start": Time.get_ticks_msec() - roundi(water.y * 1000)}
+		return
+	if phase == "rise":
+		angels.erase(who)
+		return
 	if phase == "":
 		lines.erase(who)
 	else:
@@ -1201,6 +1219,16 @@ func moved(at: Vector3, yaw: float, speed_mps: float, now: int = Time.get_ticks_
 
 ## Host: says who is out and where.
 func tick(now: int) -> void:
+	for who: String in angels.keys():
+		var pose: Dictionary = angels[who]
+		var there: bool = is_out_on_farm(who) and ClaimCase.foot_of(farm, who).distance_to(pose.at) <= 0.08
+		# The word that a friend lay down can pass the word of where they walked. So a guest
+		# waits to see a friend there once before their place counts against them.
+		if there:
+			pose.seen = true
+		var known: bool = not _is_guest() or who == farm.local_player_id or pose.has("seen")
+		if is_riding(who) or Time.get_ticks_msec() - pose.start > 6000 or (known and not there):
+			step_off(who)
 	for who: String in gathering.keys():
 		var pose: Dictionary = gathering[who]
 		if not is_out_on_farm(who) or is_riding(who) or Time.get_ticks_msec() - pose.start > pose.ms:
@@ -1221,6 +1249,7 @@ func tick(now: int) -> void:
 	if guest:
 		return
 	farm.prune_forage()
+	farm.prune_snow()
 	farm.prune_shapes()
 	for who: String in farm._taming.keys():
 		var turn: Dictionary = farm._taming[who]
@@ -2152,6 +2181,9 @@ func _on_player_joined(player_id: String) -> void:
 			var play: Dictionary = farm._mining[who]
 			if play.style in MiningBar.STYLES and play.mode != MinigameSettings.Mode.OFF:
 				session.tell_pick(who, play.area, play.id, play.style, play.mode, player_id)
+		for who: String in angels:
+			var pose: Dictionary = angels[who]
+			session.tell_line(who, "snow", Vector3(pose.at.x, (Time.get_ticks_msec() - pose.start) * 0.001, pose.at.y), player_id)
 		for who: String in lines:
 			session.tell_line(who, lines[who].phase, lines[who].water, player_id)
 	if session != null and session.is_hosting() and not riding.is_empty():
@@ -2170,6 +2202,8 @@ func _go_in(player_id: String) -> void:
 	gathering.erase(player_id)
 	if farm != null and farm._foraging.has(player_id):
 		farm.forage_cancel(player_id)
+	if farm != null and farm._snow_turns.has(player_id):
+		farm.snow_cancel(farm._snow_turns[player_id].ticket, player_id)
 	if farm != null and farm._brushing.has(player_id):
 		farm.shape_cancel(player_id)
 	if farm != null and (farm._fish_bites.has(player_id) or farm._angling.has(player_id)):

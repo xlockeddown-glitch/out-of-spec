@@ -877,6 +877,8 @@
     { "id": "forage_salt", "skill": "scavenging", "xp": 12, "how": "pick salt frost flowers" },
     { "id": "forage_heap", "skill": "scavenging", "xp": 14, "how": "search a burrow heap" },
     { "id": "forage_star", "skill": "scavenging", "xp": 14, "how": "collect fallen stars" },
+    { "id": "snow_angel", "skill": "stamina", "xp": 1, "how": "make a snow angel" },
+    { "id": "snow_friend", "skill": "stamina", "xp": 2, "how": "build a snow friend" },
     { "id": "fly_kite", "skill": "stamina", "xp": 1, "how": "fly a kite by the wind sock" },
     { "id": "walk_on_foot", "skill": "stamina", "xp": 1, "per_m": 100, "how": "walk on foot" },
     { "id": "fish_farm_tank", "skill": "fishing", "xp": 8, "how": "fish the aquaponics tank" },

@@ -368,12 +368,13 @@ func test_seed_sweep_keeps_all_kinds_clear() -> String:
 ## Only what lay there has moved, and every farm still has each pool to fish in.
 func test_nothing_frozen_lies_on_the_quiet_houses_ground_and_the_rest_stays() -> String:
 	var bank: Rect2 = SnowBank.footprint()
+	var patch := SnowPlay.PATCH.grow(2)
 	SnowBank._foot = Rect2(Vector2.ONE * 1000, Vector2.ONE)
 	SnowBank._cells.clear()
 	var why: String = _quiet_pass()
 	var before: Dictionary[int, Dictionary] = {}
 	for world: int in range(60) + [2043]:
-		before[world] = FrostDressing.feature_footprints(world)
+		before[world] = FrostDressing.rolled_footprints(world)
 	SnowBank._foot = bank
 	SnowBank._cells.clear()
 	FrostDressing.reset()
@@ -385,7 +386,8 @@ func test_nothing_frozen_lies_on_the_quiet_houses_ground_and_the_rest_stays() ->
 		for label: String in layout.feet:
 			var was: Rect2 = before[world][label]
 			var now: Rect2 = layout.feet[label]
-			if now.intersects(bank) or FrostDressing.on_quiet_ground(now) or (was != now and not was.intersects(bank)):
+			if now.intersects(bank) or now.intersects(patch) or FrostDressing.on_quiet_ground(now) \
+					or (was != now and not was.intersects(bank) and not was.intersects(patch)):
 				return "Unexpected change to %s on seed %d" % [label, world]
 		for feature: Dictionary in layout.features:
 			var at: Vector2 = layout.feet[feature.label].get_center()
@@ -396,12 +398,13 @@ func test_nothing_frozen_lies_on_the_quiet_houses_ground_and_the_rest_stays() ->
 
 func _quiet_pass() -> String:
 	var moved: int = 0
+	var patch := SnowPlay.PATCH.grow(2)
 	var door := LandmarkDressing.footprint(QuietCase.DOOR_AT, Vector2.ONE * FrostDressing.DOOR_CLEAR_M)
 	for world_seed: int in range(60) + [2043]:
 		FrostDressing.reset()
 		var feet: Dictionary[String, Rect2] = FrostDressing.feature_footprints(world_seed)
 		for label: String in feet:
-			if feet[label].intersects(QuietHouseDoor.footprint()) or feet[label].intersects(door):
+			if feet[label].intersects(patch) or feet[label].intersects(QuietHouseDoor.footprint()) or feet[label].intersects(door):
 				return "Seed %d: %s lies at the Quiet House." % [world_seed, label]
 		# As it was before the house's ground was kept clear.
 		var before: Dictionary[String, Rect2] = {}
@@ -420,7 +423,7 @@ func _quiet_pass() -> String:
 		for label: String in feet:
 			if before[label].intersects(QuietHouseDoor.footprint()) or before[label].intersects(door):
 				moved += 1
-			elif before[label] != feet[label]:
+			elif before[label] != feet[label] and not patch.intersects(before[label]):
 				return "Seed %d: %s moved, and it was in nobody's way." % [world_seed, label]
 		var pools: int = 0
 		for feature: Dictionary in FrostDressing._layout(world_seed).features:

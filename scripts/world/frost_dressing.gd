@@ -160,7 +160,8 @@ static func _layout(world_seed: int) -> Layout:
 		return _layouts[world_seed]
 	var layout: Layout = _rolled(world_seed)
 	var bank: Rect2 = SnowBank.footprint()
-	if layout.feet.values().any(bank.intersects):
+	var snow := SnowPlay.PATCH.grow(2)
+	if layout.feet.values().any(bank.intersects) or layout.feet.values().any(snow.intersects):
 		var copy := Layout.new()
 		copy.feet = layout.feet.duplicate()
 		copy.features = layout.features.duplicate(true)
@@ -168,6 +169,7 @@ static func _layout(world_seed: int) -> Layout:
 		layout = copy
 		var blockers: Dictionary = _blockers(world_seed)
 		blockers.feet.append(bank)
+		blockers.feet.append(snow)
 		# A cell set, not one rectangle per prop. The search tries thousands of spots.
 		var busy: Dictionary[Vector2i, bool] = {}
 		var centre: Vector2 = BiomeData.centre(&"frost_flats")
@@ -195,7 +197,7 @@ static func _layout(world_seed: int) -> Layout:
 			var kind: int = KIND_NAMES.find(label.get_slice("_", 0))
 			if kind == Kind.ROCK:
 				rock += 1
-			if not bank.intersects(layout.feet[label]):
+			if not bank.intersects(layout.feet[label]) and not snow.intersects(layout.feet[label]):
 				continue
 			var slot: int = kind * 16 + int(label.get_slice("_", 1))
 			var found: Dictionary = _first_clear(world_seed, slot, 0, blockers, layout.feet, true, true, busy)

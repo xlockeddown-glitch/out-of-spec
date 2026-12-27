@@ -590,7 +590,7 @@ static func _set_bench(piece: Dictionary) -> void:
 
 
 static func _visible_site(piece: Dictionary) -> bool:
-	return not CupboardCrack.covers(piece.at, piece.radius) and not SnowBank.covers(piece.at, piece.radius) \
+	return not CupboardCrack.covers(piece.at, piece.radius) and not SnowBank.covers(piece.at, piece.radius) and not SnowPlay.covers(piece.at, piece.radius) \
 			and not Fishing.covers_bench(piece.at, piece.radius)
 
 
