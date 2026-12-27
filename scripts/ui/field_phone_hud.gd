@@ -1763,7 +1763,9 @@ func _scroll_log_stick(delta: float) -> void:
 ## scrolled down keeps their place; at the top the newest line is in view as it lands.
 func _draw_log() -> void:
 	_show_log()
-	var newest_first: PackedStringArray = _log_lines.duplicate()
+	var newest_first: PackedStringArray = []
+	for line: String in _log_lines:
+		newest_first.append(GameState.phone_card_line(line))
 	newest_first.reverse()
 	if _log_scroll_anchor > 0:
 		_log_scroll_anchor += newest_first[0].length() + 1

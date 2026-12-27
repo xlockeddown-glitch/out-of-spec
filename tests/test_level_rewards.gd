@@ -56,7 +56,43 @@ func test_broken_or_missing_rows_leave_rates_alone() -> String:
 	farm.player_skill_xp[HOST].bypass = farm.xp_for_level(99)
 	if farm.skill_perk("wings", HOST) != 1.0 or farm.skill_perk("no_such_perk", HOST) != 1.0 or "Nothing new" in farm.skill_effects_text("bypass", HOST):
 		errors.append("An unknown perk paid or showed.")
+	var log := ErrorLog.new()
+	OS.add_logger(log)
+	rows[&"horns"] = rows[&"wings"].merged({"id": "horns"}, true)
+	for i: int in 3:
+		farm.skill_effects_text("bypass", HOST)
+		farm.skill_up_text("bypass", 10)
+	OS.remove_logger(log)
+	if log.told.size() != 1 or not "horns" in log.told[0]:
+		errors.append("An unknown perk was told %d times." % log.told.size())
+	rows.erase(&"horns")
 	rows.erase(&"wings")
+	farm.free()
+	return "\n".join(errors)
+
+
+## One broken perk takes only its own words away: the skill's other perk is still promised.
+func test_one_broken_perk_is_not_promised() -> String:
+	var rows: Dictionary = DataManager._records[&"skills"]["perks"]
+	var farm: GameStateScript = GameStateScript.new()
+	farm._previous_level = 1
+	var errors: Array[String] = []
+	for case: Array in [
+			[&"run_drain", "stamina", "Level 10: Running tires you 10 % slower.", "Level 30: Stamina returns 20 % faster."],
+			[&"air_use", "suit_ops", "Level 10: Your suit uses 10 % less air.", "Level 60: 1 extra air refill per visit."]]:
+		var held: Dictionary = rows[case[0]]
+		for broken: bool in [false, true]:
+			for wrong: Dictionary in [{"steps": null}, {"base": "1"}] if broken else [{}]:
+				rows[case[0]] = held.merged(wrong, true)
+				for level: int in [1, 9]:
+					farm.player_skill_xp = {HOST: {case[1]: farm.xp_for_level(level)}}
+					# The card shows both; the second line hides itself when they are the same.
+					for said: String in [farm.skill_effects_text(case[1], HOST), farm.skill_milestone_text(case[1], HOST)]:
+						if said != case[3 if broken else 2]:
+							errors.append("%s at %d with %s: %s" % [case[1], level, wrong, said])
+				if ("%" in farm.skill_up_text(case[1], 10)) == broken:
+					errors.append("%s announced %s." % [case[1], farm.skill_up_text(case[1], 10)])
+		rows[case[0]] = held
 	farm.free()
 	return "\n".join(errors)
 
@@ -85,7 +121,7 @@ func test_broken_milestones_keep_the_good_ones() -> String:
 			if keep and not rows is Array:
 				continue
 			skills[&"stamina"] = held.duplicate()
-			skills[&"stamina"].milestones = [good] + rows if keep else rows
+			skills[&"stamina"].milestones = rows + [good] if keep else rows
 			var words: Array[String] = []
 			for level: int in [1, 60]:
 				farm.player_skill_xp = {HOST: {"stamina": farm.xp_for_level(level)}}
@@ -100,6 +136,16 @@ func test_broken_milestones_keep_the_good_ones() -> String:
 				expected = ["Level 10: Ten.", "Level 10: Ten.", "Level 10: Ten. (reached)", "No effect yet", "SKILL UP: Stamina 11. Ten."]
 			if words != expected:
 				errors.append("%s gave %s." % [rows, words])
+	# Rows out of order: the next one is the lowest above the level, the last one the highest.
+	skills[&"stamina"] = held.duplicate()
+	skills[&"stamina"].milestones = [{"level": 60, "text": "Sixty."}, null, {"level": 30, "text": "Thirty."}, good]
+	for step: Array in [[1, "Level 10: Ten."], [10, "Level 30: Thirty."], [30, "Level 60: Sixty."], [60, "Level 60: Sixty. (reached)"]]:
+		farm.player_skill_xp = {HOST: {"stamina": farm.xp_for_level(step[0])}}
+		if farm.skill_milestone_text("stamina", HOST) != step[1]:
+			errors.append("Out of order at %d: %s" % [step[0], farm.skill_milestone_text("stamina", HOST)])
+	farm._previous_level = 1
+	if not farm.skill_up_text("stamina", 60).begins_with("SKILL UP: Stamina 60. Sixty."):
+		errors.append("Out of order jump: " + farm.skill_up_text("stamina", 60))
 	skills[&"stamina"] = held
 	farm.free()
 	return "\n".join(errors)
@@ -490,17 +536,17 @@ func test_milestone_cards_and_toasts() -> String:
 	var old: Dictionary = FarmSync._levels(farm)
 	farm.give_skill_xp("stamina", farm.xp_for_level(31) - farm.xp_for_level(8), HOST)
 	FarmSync._show_news(farm, {}, old)
-	var jump: String = "Stamina 31. Stamina returns 20 % faster. 1 more reward in Skills."
+	var jump: String = "SKILL UP: Stamina 31. Stamina returns 20 % faster. 1 more reward in Skills."
 	if messages != ["SKILL UP: Stamina 9.", "SKILL UP: Stamina 10. Running tires you 10 % slower.", "SKILL UP: Stamina 11.", jump, jump]:
 		errors.append("Wrong host or guest toast: %s" % [messages])
 	if farm.skill_up_text("bypass", 10) != "SKILL UP: Bypass 10.":
 		errors.append("A quiet milestone added words.")
 	# From, to, words. A better rate takes the place of the one before it.
 	for row: Array in [
-			["stamina", 1, 60, "Stamina 60. Running tires you 25 % slower. 1 more reward in Skills."],
-			["stamina", 1, 99, "Stamina 99. Your certificates can carry the title Stamina 99. 2 more rewards in Skills."],
+			["stamina", 1, 60, "SKILL UP: Stamina 60. Running tires you 25 % slower. 1 more reward in Skills."],
+			["stamina", 1, 99, "SKILL UP: Stamina 99. Your certificates can carry the title Stamina 99. 2 more rewards in Skills."],
 			["stamina", 30, 60, "SKILL UP: Stamina 60. Running tires you 25 % slower."],
-			["suit_ops", 9, 61, "Suit Ops 61. 1 extra air refill per visit. 1 more reward in Skills."],
+			["suit_ops", 9, 61, "SKILL UP: Suit Ops 61. 1 extra air refill per visit. 1 more reward in Skills."],
 			["scavenging", 1, 60, "SKILL UP: Scavenging 60. 25 % chance of one extra item."]]:
 		farm._previous_level = row[1]
 		farm.player_skill_xp[HOST][row[0]] = farm.xp_for_level(row[2])
@@ -513,7 +559,7 @@ func test_milestone_cards_and_toasts() -> String:
 		var told: String = farm.skill_up_text("cooking", level)
 		var top: String = DataManager.get_record(&"skills", "cooking", "skills").milestones.filter(
 			func(at: Dictionary) -> bool: return at.level == level)[0].text
-		if told != "Cooking %d. %s %s" % [level, top, "1 more reward." if level == 30 else "2 more rewards."]:
+		if told != "SKILL UP: Cooking %d. %s %s" % [level, top, "1 more reward." if level == 30 else "2 more rewards."]:
 			errors.append("Cooking said: " + told)
 	farm._previous_level = 0
 	farm.player_skill_xp[HOST].stamina = farm.xp_for_level(99)
@@ -583,27 +629,70 @@ func test_large_text_with_the_phone_open() -> String:
 		menu.open()
 		menu._lay_out(GameState.skill_ids().size() + 1)
 		await sizing._frames(8)
-		var problem: String = sizing._outside(menu) + sizing._outside(hud)
+		var problems: Array[String] = [sizing._outside(menu) + sizing._outside(hud)]
 		if hud.put_away or not hud._log_label.is_visible_in_tree() or not hud._log_label.text.contains(PlayerText.glue(line)) \
 				or hud._log_label.size.y > hud._log_scroll.size.y or hud._log_label.size.x > hud._log_scroll.size.x:
-			problem = "The level-up line did not fit the open phone."
+			problems.append("The level-up line did not fit the open phone.")
 		# The longest jumps short of level 99, whose title alone takes three lines.
-		for row: Array in [["stamina", 60], ["stamina", 59], ["suit_ops", 60]]:
+		# Earthworks takes three as well: its own sentence is long, and it still fits the card.
+		for row: Array in [["stamina", 60], ["stamina", 59], ["suit_ops", 60], ["earthworks", 60]]:
 			hud._log_lines.clear()
 			GameState._previous_level = 1
 			line = GameState.skill_up_text(row[0], row[1])
 			GameState._previous_level = 0
 			hud.push_log(line)
 			await sizing._frames(4)
-			if not line.ends_with("1 more reward in Skills.") or not hud._log_label.text.contains(PlayerText.glue(line)) \
-					or hud._log_label.get_line_count() != 2 or hud._log_label.size.x > hud._log_scroll.size.x:
-				problem = "%d lines on the phone: %s" % [hud._log_label.get_line_count(), line]
+			# The card leaves the heading out here, and only here.
+			if not line.contains(" more reward") or hud._log_label.text != PlayerText.glue(line.trim_prefix("SKILL UP: ")) \
+					or hud._log_label.get_line_count() != (3 if row[0] == "earthworks" else 2) or hud._log_label.size.x > hud._log_scroll.size.x \
+					or hud._log_label.size.y > hud._log_scroll.size.y:
+				problems.append("%d lines, %s in %s: %s" % [hud._log_label.get_line_count(), hud._log_label.size, hud._log_scroll.size, hud._log_label.text])
 		for id: String in ["stamina", "suit_ops", "scavenging"]:
 			var card: PanelContainer = menu._cards[id]
 			var effects: Label = card.get_child(0).get_child(1)
 			if card.size.y > menu._scroll.size.y or effects.text.strip_edges() != GameState.skill_effects_text(id, who):
-				problem = "The %s card did not fit or showed the wrong rewards." % id
+				problems.append("The %s card did not fit or showed the wrong rewards." % id)
 			if id == "scavenging" and card.get_child(0).get_child(4).visible:
-				problem = "The card repeated its level 10 preview."
+				problems.append("The card repeated its level 10 preview.")
 		menu.close()
-		return problem)
+		return "\n".join(problems.filter(func(problem: String) -> bool: return problem != "")))
+
+
+## Put away, the watch names SKILL UP and says the whole sentence, whatever colons it has.
+func test_level_lines_on_the_watch() -> String:
+	return await preload("res://tests/test_phone_watch.gd").new()._with_watch(func(hud: FieldPhoneHUD) -> String:
+		if not hud.put_away:
+			return "The phone is out."
+		var errors: Array[String] = []
+		for row: Array in [
+				["earthworks", 1, 60, "Earthworks 60. Wring the Blocks: green band 75 % wider. 2 more rewards."],
+				["earthworks", 9, 10, "Earthworks 10. Wring the Blocks: green band 25 % wider."],
+				["stamina", 8, 31, "Stamina 31. Stamina returns 20 % faster. 1 more reward in Skills."],
+				["stamina", 9, 10, "Stamina 10. Running tires you 10 % slower."],
+				["stamina", 10, 11, "Stamina 11."]]:
+			hud.strip.clear()
+			GameState._previous_level = row[1]
+			var line: String = GameState.skill_up_text(row[0], row[2])
+			GameState._previous_level = 0
+			hud.push_log(line)
+			await (Engine.get_main_loop() as SceneTree).process_frame
+			var sender: Label = hud.strip.sender
+			var body: Label = hud.strip.body
+			if not body.visible or sender.text != "SKILL UP" or body.text != PlayerText.glue(row[3]) or body.get_line_count() > body.max_lines_visible \
+					or body.position.y + body.size.y * body.scale.y > hud.strip.face.size.y - 6.0:
+				errors.append("%s | %s (%d lines)" % [sender.text, body.text, body.get_line_count()])
+		# Other news keeps the watch's two lines.
+		hud.strip.clear()
+		hud.push_log("SYS: " + "The link is slow. ".repeat(12))
+		await (Engine.get_main_loop() as SceneTree).process_frame
+		if hud.strip.body.max_lines_visible != 2 or hud.strip.face.size.y != hud.strip.key.position.y + 25 + hud.strip.EXTRA:
+			errors.append("Other news grew the watch.")
+		return "\n".join(errors))
+
+
+## Engine errors told while it listens.
+class ErrorLog extends Logger:
+	var told: Array[String] = []
+
+	func _log_error(_function: String, _file: String, _line: int, code: String, rationale: String, _editor_notify: bool, _error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
+		told.append(rationale if rationale != "" else code)
