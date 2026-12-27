@@ -86,6 +86,40 @@ static func news(before: Dictionary, after: Dictionary, kind: String = TRAIL) ->
 	return lines
 
 
+## Each scene starts with what is already in the book. Walk areas have no phone.
+class Watch extends Node:
+	var _before: Dictionary
+	var _earned: Callable
+	var _quiet: Callable
+
+	func _init(got: Callable, progress_line: Callable) -> void:
+		_earned = got
+		_quiet = progress_line
+
+	func _ready() -> void:
+		_reset()
+		GameState.farm_loaded.connect(_reset)
+		# Wait for both counts of a tube find, and any quest that finished with it.
+		GameState.skill_xp_changed.connect(_compare.unbind(2), CONNECT_DEFERRED)
+		GameState.quests_changed.connect(_compare, CONNECT_DEFERRED)
+
+	func _reset() -> void:
+		_before = BuiltWheels.progress(GameState, GameState.local_player_id)
+
+	func _compare() -> void:
+		var who: String = GameState.local_player_id
+		if not is_inside_tree() or FirstWheels.owns(GameState.rides, who, TRAIL):
+			return
+		var now: Dictionary = BuiltWheels.progress(GameState, who)
+		if now == _before:
+			return
+		var tell: Callable = _earned if BuiltWheels.earned(now) > BuiltWheels.earned(_before) else _quiet
+		var lines: Array[String] = BuiltWheels.news(_before, now)
+		_before = now
+		if not lines.is_empty():
+			tell.call("  ".join(lines))
+
+
 static func valid(rows: Dictionary, built: Dictionary) -> bool:
 	if built.size() > rows.size():
 		return false

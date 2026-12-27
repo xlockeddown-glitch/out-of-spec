@@ -120,7 +120,10 @@ func test_work_from_seat() -> String:
 		return net._end_with("Mining from the seat.")
 	if w.session.commands.execute(PAL, &"fetch_throw", ["hen", 1, 0.5, 0]) != GolfCart.OUT or w.session.commands.execute(PAL, &"fetch_catch", [PAL, 1]) != GolfCart.OUT:
 		return net._end_with("Playing fetch from the seat.")
-	if CoopWalkers.ON_FOOT.size() != 320:
+	for action: StringName in [&"build_ride", &"calibrate_ride"]:
+		if action not in CoopWalkers.ON_FOOT or w.session.commands.execute(PAL, action, ["trail"]) != GolfCart.OUT:
+			return net._end_with("Workbench from the driver seat.")
+	if CoopWalkers.ON_FOOT.size() != 322:
 		return net._end_with("Review new actions for the driver's seat.")
 	for action: StringName in CoopWalkers.ON_FOOT:
 		if action not in FarmCommands.ACTIONS:

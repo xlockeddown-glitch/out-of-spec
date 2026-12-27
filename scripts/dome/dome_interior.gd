@@ -345,6 +345,7 @@ func _ready() -> void:
 	add_child(DomeSounds.build(self))
 	GameState.calibration_recorded.connect(_on_calibration_recorded)
 	GameState.phone_message.connect(_on_phone_message)
+	add_child(BuiltWheels.Watch.new(_toast, _toast))
 	GameState.skill_leveled.connect(_on_skill_leveled)
 	SaveGame.save_failed.connect(_toast)
 	# An audit posts several phone lines in one frame; this fires after them,

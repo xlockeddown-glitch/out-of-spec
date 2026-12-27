@@ -225,6 +225,8 @@ func test_step_off_for_hands_and_travel() -> String:
 
 
 func test_speeds_slope_paving_and_surface_cost() -> String:
+	if FirstWheels.SPEEDS.trail != {"path": 10.5, "open": 9.5, "limit": 11.5}:
+		return "Wrong trail speeds."
 	var road := FirstWheels.new()
 	var open := Vector2(-103, 71)
 	var pad: Dictionary = {Terrain.cell_at(open): StonePieces.PAD}
