@@ -1404,12 +1404,14 @@ def _ore_cluster(s: NatureShell) -> None:
     plan = np.column_stack((rx * rad * np.cos(a), rz * rad * np.sin(a)))
     rip = .08 * np.sin(3 * a + .6 + phase) + .05 * np.cos(4 * a - phase)
     cute_terrain._loft(s, (0.0, 0.0), plan, [
-        (0.0, -1.16), (.38, -1.08), (.74, -.82), (.96, -.42),
-        (1.0, -.15 + .35 * rip), (.86, .08 + .7 * rip),
+        # A straight skirt reaches ~0.35 m down so ground dug away beside the
+        # cluster never shows a gap under the rim.
+        (0.0, -2.4), (.62, -2.36), (.92, -2.05), (1.0, -1.4), (.99, -.8),
+        (.96, -.42), (1.0, -.15 + .35 * rip), (.86, .08 + .7 * rip),
         (.66, .48 * mh + rip), (.44, .86 * mh + .8 * rip),
         (.26, mh + .4 * rip), (.14, .62 * mh), (0.0, .48 * mh),
-    ], [(5, "rock", GROUND), (6, "rock", CLAY), (7, "rock", SOIL),
-        (8, "rock", SOIL_TOP), (9, "rock", SOIL_DARK), (10, "rock", INK)])
+    ], [(7, "rock", GROUND), (8, "rock", CLAY), (9, "rock", SOIL),
+        (10, "rock", SOIL_TOP), (11, "rock", SOIL_DARK), (12, "rock", INK)])
     for cx, cy, cz, sx, sy, sz, yaw in cracks:
         s.add("rock", INK, superquadric((cx, cy, cz), (sx, sy, sz), .72, .78, _tilt_rot(yaw), lat=8, lon=14))
     for sx, sy, sz, rx_s, ry_s, rz_s, yaw, pitch, col in stones:

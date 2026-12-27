@@ -8,6 +8,7 @@ const HIP_MIN_M: float = 0.55
 const CHEST_MAX_M: float = 0.98
 const FIST_MIN_M: float = 0.08
 const FIST_MAX_M: float = 0.16
+const STUMP_MIN_TOP_M: float = 0.12
 
 
 func _live_fissures() -> Array:
@@ -31,6 +32,36 @@ func _cleanup(holder: Node) -> void:
 		if holder.get_parent() != null:
 			holder.get_parent().remove_child(holder)
 		holder.free()
+
+
+## Single cells around the spot that can be dug, so each can be tried alone.
+func _dig_cells_near(fissure: OreFissure) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	var middle := Vector2i(floori(fissure.position.x / Terrain.CELL_M), floori(fissure.position.z / Terrain.CELL_M))
+	for dx: int in range(-1, 2):
+		for dz: int in range(-1, 2):
+			var cell: Vector2i = middle + Vector2i(dx, dz)
+			if Terrain.can_dig(cell) and not Terrain.is_near_water(cell):
+				cells.append(cell)
+	return cells
+
+
+## How far the highest stump vertex stands above the ground at the spot's centre.
+func _stump_top_above_ground(fissure: OreFissure, dug: Dictionary[Vector2i, int]) -> float:
+	var stumps := fissure._visual.find_child("stumps", true, false) as Node3D
+	var center := Vector2(fissure.global_position.x, fissure.global_position.z)
+	var ground: float = Terrain.height(center, dug)
+	var top: float = -INF
+	for v: Vector3 in _world_vertices(stumps):
+		top = maxf(top, v.y - ground)
+	return top
+
+
+func _ground_normal(center: Vector2, dug: Dictionary[Vector2i, int]) -> Vector3:
+	var s: float = 0.75
+	var tx := Vector3(2.0 * s, Terrain.height(center + Vector2(s, 0.0), dug) - Terrain.height(center - Vector2(s, 0.0), dug), 0.0)
+	var tz := Vector3(0.0, Terrain.height(center + Vector2(0.0, s), dug) - Terrain.height(center - Vector2(0.0, s), dug), 2.0 * s)
+	return tz.cross(tx).normalized()
 
 
 func _world_vertices(root: Node3D) -> PackedVector3Array:
@@ -83,6 +114,38 @@ func _stone_components(mi: MeshInstance3D) -> Array[AABB]:
 		for box: AABB in groups.values():
 			boxes.append(box)
 	return boxes
+
+
+## The vertices of the mound itself: the largest connected piece of the rock mesh
+## (the stones around it are separate pieces).
+func _mound_vertices(mi: MeshInstance3D) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	if mi == null or mi.mesh == null:
+		return out
+	var xf: Transform3D = mi.global_transform
+	for s: int in mi.mesh.get_surface_count():
+		var arrays: Array = mi.mesh.surface_get_arrays(s)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var parent := PackedInt32Array()
+		parent.resize(verts.size())
+		for i: int in verts.size():
+			parent[i] = i
+		for tri: int in range(0, indices.size(), 3):
+			_union(parent, indices[tri], indices[tri + 1])
+			_union(parent, indices[tri], indices[tri + 2])
+		var count: Dictionary[int, int] = {}
+		for i: int in verts.size():
+			var r: int = _find(parent, i)
+			count[r] = count.get(r, 0) + 1
+		var best: int = -1
+		for r: int in count:
+			if best == -1 or count[r] > count[best]:
+				best = r
+		for i: int in verts.size():
+			if _find(parent, i) == best:
+				out.append(xf * verts[i])
+	return out
 
 
 func _find(parent: PackedInt32Array, x: int) -> int:
@@ -184,6 +247,7 @@ func test_every_clusters_lowest_point_is_in_the_ground_at_all_eight_spots() -> S
 	var fissures: Array[OreFissure] = live[1]
 	var problem: String = ""
 	var empty_dug: Dictionary[Vector2i, int] = {}
+	var max_slope_deg: float = 0.0
 	for fissure: OreFissure in fissures:
 		var center := Vector2(fissure.global_position.x, fissure.global_position.z)
 		var verts: PackedVector3Array = _world_vertices(fissure._visual)
@@ -219,6 +283,31 @@ func test_every_clusters_lowest_point_is_in_the_ground_at_all_eight_spots() -> S
 		if low_ys.size() < 8 or low_ys[low_ys.size() - 1] - low_ys[0] < 0.05:
 			problem = "%s underside is flat instead of rounded into the soil." % fissure.name
 			break
+		var normal: Vector3 = _ground_normal(center, empty_dug)
+		var up: Vector3 = fissure._visual.global_transform.basis.y.normalized()
+		var off_deg: float = rad_to_deg(up.angle_to(normal))
+		if off_deg > 4.0:
+			problem = "%s leans %.1f degrees off the slope (limit 4)." % [fissure.name, off_deg]
+			break
+		max_slope_deg = maxf(max_slope_deg, rad_to_deg(Vector3.UP.angle_to(normal)))
+		# The widest part of the skirt rim must meet the ground, not float: one
+		# vertex in every sector between 0.55 and 1.0 m within 6 cm of it.
+		var rim_near := PackedFloat32Array()
+		rim_near.resize(8)
+		rim_near.fill(INF)
+		for v: Vector3 in verts:
+			var o := Vector2(v.x, v.z) - center
+			if o.length() >= 0.55 and o.length() <= 1.0:
+				var b: int = posmod(int(floor((atan2(o.y, o.x) + PI) / (TAU / 8.0))), 8)
+				rim_near[b] = minf(rim_near[b], absf(v.y - Terrain.height(Vector2(v.x, v.z), empty_dug)))
+		for b: int in 8:
+			if rim_near[b] > 0.06:
+				problem = "%s rim floats or is buried in sector %d (nearest %.3f m from the ground)." % [fissure.name, b, rim_near[b]]
+				break
+		if problem != "":
+			break
+	if problem == "" and max_slope_deg < 3.0:
+		problem = "No spot is on a slope of 3 degrees or more (max %.1f), so the tilt is not tested." % max_slope_deg
 	_cleanup(holder)
 	GameState.dug = saved_dug
 	return problem
@@ -300,6 +389,8 @@ func test_ore_shows_before_mining_stumps_after_and_ore_again_after_regrowth() ->
 			problem = "After mining, mound and broken stumps must show while ore crystals hide."
 		elif stumps.mesh == null or stumps.mesh.get_surface_count() == 0:
 			problem = "Mined stumps mesh has no geometry."
+		elif _stump_top_above_ground(target, GameState.dug) < STUMP_MIN_TOP_M:
+			problem = "Mined stumps rise only %.3f m above the ground (expected %.2f m or more)." % [_stump_top_above_ground(target, GameState.dug), STUMP_MIN_TOP_M]
 		else:
 			for s: int in stumps.mesh.get_surface_count():
 				var mat := stumps.get_active_material(s) as StandardMaterial3D
@@ -318,7 +409,14 @@ func test_ore_shows_before_mining_stumps_after_and_ore_again_after_regrowth() ->
 	return problem
 
 
-func test_farm_loaded_resets_the_view() -> String:
+## A real load or join, not a hand-fired signal: the fissure nodes hear what the
+## game itself emits. `how`: "load" is farm_from_dict (a host or solo load),
+## "join" is FarmSync.join and "update" is FarmSync.update, a guest in play
+## (which goes through put_farm and shows only what changed).
+func _load_case(how: String) -> String:
+	var saved_guest: bool = FarmCommands.guest
+	var saved_open: bool = SaveGame.farm_open
+	var original: Dictionary = bytes_to_var(var_to_bytes(GameState.farm_to_dict()))
 	var saved_mined: Dictionary = GameState.mined_fissures.duplicate()
 	var saved_dug: Dictionary[Vector2i, int] = GameState.dug.duplicate()
 	GameState.mined_fissures.clear()
@@ -332,30 +430,163 @@ func test_farm_loaded_resets_the_view() -> String:
 	else:
 		var uncut: OreFissure = fissures[0]
 		var mined: OreFissure = fissures[1]
-		var wanted_uncut_pos: Vector3 = uncut._visual.position
-		uncut._visual.visible = false
-		uncut._visual.position.y += 1.25
-		(uncut._visual.find_child("rock", true, false) as Node3D).visible = false
-		(uncut._visual.find_child("emit_crystals", true, false) as Node3D).visible = false
-		(uncut._visual.find_child("stumps", true, false) as Node3D).visible = true
-		mined._visual.visible = false
-		(mined._visual.find_child("rock", true, false) as Node3D).visible = false
-		(mined._visual.find_child("emit_crystals", true, false) as Node3D).visible = true
-		(mined._visual.find_child("stumps", true, false) as Node3D).visible = false
-		GameState.mined_fissures[mined.fissure_id] = GameClock.get_day_index()
-		GameState.farm_loaded.emit()
-		if not uncut._visual.visible or not (uncut._visual.find_child("rock", true, false) as Node3D).visible:
-			problem = "farm_loaded did not restore uncut fissure mound visibility."
-		elif not (uncut._visual.find_child("emit_crystals", true, false) as Node3D).visible or (uncut._visual.find_child("stumps", true, false) as Node3D).visible:
-			problem = "farm_loaded did not restore uncut fissure crystal/stump state."
-		elif not uncut._visual.position.is_equal_approx(wanted_uncut_pos):
-			problem = "farm_loaded did not re-seat displaced visual (%s vs %s)." % [uncut._visual.position, wanted_uncut_pos]
-		elif not mined._visual.visible or not (mined._visual.find_child("rock", true, false) as Node3D).visible:
-			problem = "farm_loaded did not keep mined fissure mound visible."
-		elif (mined._visual.find_child("emit_crystals", true, false) as Node3D).visible or not (mined._visual.find_child("stumps", true, false) as Node3D).visible:
-			problem = "farm_loaded did not show broken stumps on loaded mined fissure."
+		var dug_cells: Array[Vector2i] = _dig_cells_near(uncut)
+		if dug_cells.is_empty():
+			problem = "No diggable cell beside %s." % uncut.name
+		else:
+			# The save to load: one fissure mined and a cell dug beside the other.
+			GameState.mined_fissures[mined.fissure_id] = GameClock.get_day_index()
+			GameState.dug = {dug_cells[0]: 1}
+			var data: Dictionary = bytes_to_var(var_to_bytes(GameState.farm_to_dict()))
+			var bytes: PackedByteArray = FarmSync.capture()
+			GameState.mined_fissures.clear()
+			GameState.dug.clear()
+			# Wreck the views, as if the save came to a world drawn from another farm.
+			uncut._visual.visible = false
+			uncut._visual.position.y += 1.25
+			(uncut._visual.find_child("rock", true, false) as Node3D).visible = false
+			(uncut._visual.find_child("emit_crystals", true, false) as Node3D).visible = false
+			(uncut._visual.find_child("stumps", true, false) as Node3D).visible = true
+			mined._visual.visible = false
+			(mined._visual.find_child("emit_crystals", true, false) as Node3D).visible = true
+			(mined._visual.find_child("stumps", true, false) as Node3D).visible = false
+			match how:
+				"join":
+					FarmCommands.guest = true
+					problem = FarmSync.join(bytes)
+				"update":
+					FarmCommands.guest = true
+					problem = FarmSync.update(bytes)
+				_:
+					problem = GameState.farm_from_dict(data)
+			FarmCommands.guest = saved_guest
+			if problem != "":
+				problem = "The test save was refused: %s" % problem
+			elif not uncut._visual.visible or not (uncut._visual.find_child("rock", true, false) as Node3D).visible:
+				problem = "The load did not restore the uncut fissure mound."
+			elif not (uncut._visual.find_child("emit_crystals", true, false) as Node3D).visible or (uncut._visual.find_child("stumps", true, false) as Node3D).visible:
+				problem = "The load did not restore the uncut fissure crystals and stumps."
+			elif GameState.dug.is_empty():
+				problem = "The loaded save lost the digging beside the cluster."
+			elif absf(uncut._visual.position.y - _expected_visual_y(uncut)) > 0.001:
+				problem = "The load left the cluster at %.3f, not seated at %.3f." % [uncut._visual.position.y, _expected_visual_y(uncut)]
+			elif not mined._visual.visible or not (mined._visual.find_child("rock", true, false) as Node3D).visible:
+				problem = "The load did not keep the mined fissure mound."
+			elif (mined._visual.find_child("emit_crystals", true, false) as Node3D).visible or not (mined._visual.find_child("stumps", true, false) as Node3D).visible:
+				problem = "The load did not show broken stumps on the mined fissure."
+	FarmCommands.guest = saved_guest
+	_cleanup(holder)
+	GameState.farm_from_dict(original)
+	SaveGame.farm_open = saved_open
+	GameState.dug = saved_dug
+	GameState.mined_fissures = saved_mined
+	GameState.fissures_changed.emit()
+	GameState.terrain_changed.emit()
+	return problem
+
+
+## What _settle() puts the visual's y at now, worked out again from the ground.
+func _expected_visual_y(fissure: OreFissure) -> float:
+	var node := OreFissure.new()
+	node.name = fissure.name
+	node.position = fissure.position
+	(Engine.get_main_loop() as SceneTree).root.add_child(node)
+	var y: float = node._visual.position.y
+	(Engine.get_main_loop() as SceneTree).root.remove_child(node)
+	node.free()
+	return y
+
+
+func test_a_host_or_solo_load_resets_every_cluster_view() -> String:
+	return _load_case("load")
+
+
+func test_a_guest_join_resets_every_cluster_view() -> String:
+	return _load_case("join")
+
+
+func test_a_guest_update_resets_every_cluster_view() -> String:
+	return _load_case("update")
+
+
+func test_digging_beside_a_mined_cluster_never_buries_stumps_or_opens_a_gap() -> String:
+	var saved_mined: Dictionary = GameState.mined_fissures.duplicate()
+	var saved_dug: Dictionary[Vector2i, int] = GameState.dug.duplicate()
+	GameState.dug.clear()
+	GameState.mined_fissures.clear()
+	var live: Array = _live_fissures()
+	var holder: Node = live[0]
+	var fissures: Array[OreFissure] = live[1]
+	var problem: String = ""
+	var tried: int = 0
+	for fissure: OreFissure in fissures:
+		GameState.mined_fissures[fissure.fissure_id] = GameClock.get_day_index()
+	GameState.fissures_changed.emit()
+	for fissure: OreFissure in fissures:
+		var center := Vector2(fissure.global_position.x, fissure.global_position.z)
+		for cell: Vector2i in _dig_cells_near(fissure):
+			var dug: Dictionary[Vector2i, int] = {cell: 1}
+			GameState.dug = dug
+			GameState.terrain_changed.emit()
+			tried += 1
+			var rise: float = _stump_top_above_ground(fissure, dug)
+			if rise < STUMP_MIN_TOP_M:
+				problem = "%s with cell %s dug: stumps rise only %.3f m (expected %.2f m or more)." % [fissure.name, cell, rise, STUMP_MIN_TOP_M]
+				break
+			var rock := fissure._visual.find_child("rock", true, false) as Node3D
+			# The rim of the mound: in every sector, its outermost vertices. One of
+			# them must be below the ground there, or the ground shows under it.
+			var far := PackedFloat32Array()
+			far.resize(8)
+			var sector_low := PackedFloat32Array()
+			sector_low.resize(8)
+			sector_low.fill(INF)
+			var mound: PackedVector3Array = _mound_vertices(rock as MeshInstance3D)
+			for v: Vector3 in mound:
+				var o := Vector2(v.x, v.z) - center
+				var b: int = posmod(int(floor((atan2(o.y, o.x) + PI) / (TAU / 8.0))), 8)
+				far[b] = maxf(far[b], o.length())
+			for v: Vector3 in mound:
+				var o := Vector2(v.x, v.z) - center
+				var b: int = posmod(int(floor((atan2(o.y, o.x) + PI) / (TAU / 8.0))), 8)
+				if o.length() >= far[b] - 0.06:
+					sector_low[b] = minf(sector_low[b], v.y - Terrain.height(Vector2(v.x, v.z), dug))
+			for b: int in 8:
+				if sector_low[b] > -0.03:
+					problem = "%s with cell %s dug: the rim stands clear of the ground in sector %d (lowest outer vertex %.3f m)." % [fissure.name, cell, b, sector_low[b]]
+					break
+			if problem != "":
+				break
+		if problem != "":
+			break
+	if problem == "" and tried < 8:
+		problem = "Only %d dig cases ran; the test needs diggable cells next to the spots." % tried
 	_cleanup(holder)
 	GameState.dug = saved_dug
 	GameState.mined_fissures = saved_mined
 	GameState.fissures_changed.emit()
+	GameState.terrain_changed.emit()
+	return problem
+
+
+func test_footprint_matches_how_far_the_art_reaches() -> String:
+	var live: Array = _live_fissures()
+	var holder: Node = live[0]
+	var fissures: Array[OreFissure] = live[1]
+	var problem: String = ""
+	var widest: float = 0.0
+	for fissure: OreFissure in fissures:
+		var center := Vector2(fissure.global_position.x, fissure.global_position.z)
+		for v: Vector3 in _world_vertices(fissure._visual):
+			var reach: float = absf(v.x - center.x)
+			reach = maxf(reach, absf(v.z - center.y))
+			widest = maxf(widest, reach)
+			if reach > OreFissure.FOOTPRINT_HALF_M + 0.02:
+				problem = "%s reaches %.2f m along an axis, past the %.2f m footprint." % [fissure.name, reach, OreFissure.FOOTPRINT_HALF_M]
+				break
+		if problem != "":
+			break
+	if problem == "" and widest < OreFissure.FOOTPRINT_HALF_M - 0.25:
+		problem = "The widest cluster reaches only %.2f m, so the %.2f m footprint is far too big." % [widest, OreFissure.FOOTPRINT_HALF_M]
+	_cleanup(holder)
 	return problem

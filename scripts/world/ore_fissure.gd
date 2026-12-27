@@ -26,10 +26,14 @@ const SPOT_CLUSTERS: Dictionary[StringName, Dictionary] = {
 	&"FissureH": {"shape": 1, "turn_deg": 42.0, "size": 1.00},
 }
 const MINE_RADIUS_M: float = 2.0
-## crystal_ore_fissure is 2 m across at 0.2. 0.16 keeps the 1.6 m footprint.
+## The cluster models are drawn at 0.16 m per unit (an old fissure was 1.6 m).
 const MODEL_SCALE: float = 0.16 # [PLACEHOLDER]
-## Half of that 1.6 m.
-const FOOTPRINT_HALF_M: float = 0.8
+## Half the footprint. The widest cluster (the seam, the fan, the 1.13 split)
+## reaches about 1.04 m from its centre, so 1.05 m: the 2.1 m square.
+const FOOTPRINT_HALF_M: float = 1.05
+## The most a cluster sinks beyond the tilted plane. Small, so stumps (about
+## 0.19 m tall) are never buried: the model's skirt covers dug-away ground.
+const MAX_EXTRA_DROP_M: float = 0.05
 ## [PLACEHOLDER] Crystal glow is an accent. The stone stays lit by the sun.
 const CRYSTAL_EMIT: float = 0.28
 const FALLBACK_SIZE := Vector3(1.6, 0.9, 1.25) # [PLACEHOLDER]
@@ -126,7 +130,7 @@ func _settle() -> void:
 		var plane_y: float = center_y - (up.x * offset.x + up.z * offset.y) / up.y
 		var drop: float = plane_y - Terrain.height(center + offset, dug)
 		if drop > 0.03:
-			extra_drop = maxf(extra_drop, minf(drop - 0.03, 0.22))
+			extra_drop = maxf(extra_drop, minf(drop - 0.03, MAX_EXTRA_DROP_M))
 	var use_spot: bool = model_path == MODEL_PATH and _spot_key() != &""
 	var size_scale: float = spot_size() if use_spot else 1.0
 	var yaw_rad: float = deg_to_rad(spot_turn_deg()) if use_spot else 0.0
