@@ -351,11 +351,15 @@ static func _lamps(book: Dictionary, player: String) -> Array[Dictionary]:
 
 
 static func _shapes(farm: Node) -> Dictionary:
-	OldShapes.sites(farm.world_seed, GameClock.get_day_index())
+	# The side is told once the farm has laid its ground: opening a page must not stop the game to lay it.
+	var today: String = ""
+	if FarmBorders.ground_known(farm.world_seed):
+		OldShapes.sites(farm.world_seed, GameClock.get_day_index())
+		today = "   Today: %s of the farm." % ["south", "east", "north", "west"][OldShapes.side]
 	var rows: Array[Dictionary] = []
 	for item: String in OldShapes.NOTES:
 		rows.append(_row("shape_" + item, item in farm.old_shapes.get("found", []), item, OldShapes.NOTES[item], "still under the dust"))
-	return _section("OLD SHAPES", FARMS + "   Today: %s of the farm." % ["south", "east", "north", "west"][OldShapes.side], rows)
+	return _section("OLD SHAPES", FARMS + today, rows)
 
 static func _crockery(farm: Node) -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []

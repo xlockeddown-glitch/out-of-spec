@@ -550,3 +550,26 @@ func _answers(host: Dictionary) -> String:
 			return "%s: said %s." % [round, host.words]
 		GameState.old_shapes = {}
 	return ""
+
+
+func test_notebook_never_lays_the_ground() -> String:
+	var kept := [FarmBorders._ground_key, FarmBorders._open_ground]
+	FarmBorders._ground_key = []
+	var without := _shapes_heading()
+	var laid := FarmBorders.ground_known(GameState.world_seed)
+	FarmBorders.open_ground(GameState.world_seed)
+	var with := _shapes_heading()
+	FarmBorders._ground_key = kept[0]
+	FarmBorders._open_ground = kept[1]
+	if laid:
+		return "Opening the notebook laid the whole farm's ground, which stops the game for a second."
+	if without == "" or without.contains("Today:") or not with.contains("Today:"):
+		return "The side should be told only once the ground is laid: '%s', then '%s'." % [without, with]
+	return ""
+
+
+func _shapes_heading() -> String:
+	for section: Dictionary in Notebook.sections(Notebook.COLONY, GameState, ME):
+		if section.title == "OLD SHAPES":
+			return section.whose
+	return ""

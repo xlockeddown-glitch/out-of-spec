@@ -29,6 +29,8 @@ const DRIVER_TAG_M: float = 2.7
 const Passenger := preload("res://scripts/walker/tractor_passenger.gd")
 
 var _own: Walker
+## Whether the cart hides the own figure now. Only a change touches `visible`, so other scenes may hide it too.
+var _own_in_cart := false
 ## Player -> model (on foot).
 var _friends: Dictionary[String, WalkerModel] = {}
 ## Player -> model (seated as a passenger on a rover).
@@ -161,6 +163,7 @@ func _physics_process(_delta: float) -> void:
 		if GameState.within_reach(at, GameState.TUNNEL_PAD):
 			at = _clear_mouth(at)
 		_own = Walker.new()
+		_own_in_cart = false
 		_own.name = "Walker"
 		_own.camera = camera
 		_own.position = at
@@ -177,7 +180,9 @@ func _physics_process(_delta: float) -> void:
 
 func _show_own(own: String) -> void:
 	_aim(_own)
-	_own.model.visible = not CoopWalkers.driving.has(own)
+	if _own_in_cart != CoopWalkers.driving.has(own):
+		_own_in_cart = not _own_in_cart
+		_own.model.visible = not _own_in_cart
 	_own.model.show_gear(own)
 	_own.model.dress_suit(own)
 	_own.model.set_loadout(_parts_of(own))
