@@ -14,7 +14,6 @@ const FINDS := [
 	["Sun drop", "rare", Color("ffe66a"), "Tapped, matched, opened. Quality has no notes."],
 	["Pool star", "rare", Color("58edda"), "A little bit of sky got in."],
 	["Little knock", "legendary", Color("ffd5a2"), "It wanted to do one too."]]
-static var _paths: Dictionary[Vector2i, bool] = {}
 static var _key: Array = []
 static var _spots: Array[Vector2] = []
 
@@ -37,24 +36,26 @@ static func spots(world: int, day: int) -> Array[Vector2]:
 	var layout := Forage.layout(world, day)
 	var finds: Array[Dictionary] = layout.finds + Forage.layout(world, day, true).finds
 	var sand := OldShapes.sites(world, day)
+	# Start clear of the nails on bare land. A building can shift a nail later.
+	var bare: Node = GameState.get_script().new()
+	bare.world_seed = world
+	var paths := SurveyNails.paths(bare)
+	var nails := SurveyNails.spots(bare, day)
+	bare.free()
 	Forage._ground = kept[0]
 	Forage._morning = kept[1]
 	Forage._sites = kept[2]
 	Forage._pearls = kept[3]
-	# Filter all twelve choices, including the spares, before dealing.
-	if _key.is_empty() or _key[0] != world:
-		var blocked := LayoutSweep.fixed_cells().duplicate()
-		for prop: Dictionary in BigScatter.props(world):
-			LayoutSweep._box(blocked, prop.at, Vector2(prop.size.x, prop.size.z) * 0.5, "rock")
-		_paths = LayoutSweep._reachable(blocked)
 	var roll := ZoneDepth.stream(world, "knock", 0, day)
 	var cells := Forage.WIDTH * Forage.WIDTH
 	_spots = []
 	for i: int in cells:
 		var at := Forage._candidate((roll + i * 1931) % cells, 0, false)
-		if Terrain.cell_at(at) not in _paths or BiomeData.on_road(at) or Terrain.water_depth_m(at, true) > 0:
+		if Terrain.cell_at(at) not in paths or BiomeData.on_road(at) or Terrain.water_depth_m(at, true) > 0:
 			continue
 		if not ground.is_free(at, RADIUS_M, {Terrain.cell_at(at): true}) or not Forage._free(at, ground, finds, layout.homes):
+			continue
+		if nails.any(func(p: Vector2) -> bool: return p.distance_to(at) <= 2.5):
 			continue
 		if sand.any(func(p: Vector2) -> bool: return p.distance_to(at) < 3):
 			continue
@@ -94,3 +95,31 @@ static func valid(book: Variant, players: Array) -> bool:
 			if not slot is int or slot < 0 or slot >= COUNT or slots.count(slot) != 1:
 				return false
 	return true
+
+# A joiner can see a tap before the farm arrives. Send the exact inner-grid cell.
+static func pose_id(at: Vector2, item: int = 0) -> String:
+	return str((int(at.x + 77) / 2 + Forage.WIDTH * (int(at.y + 77) / 2)) * 10 + item)
+
+static func pose(walkers: Node, who: String, id: String, phase: String, mode: int) -> void:
+	var held: Dictionary = walkers.gathering.get(who, {})
+	var play := {"phase": phase, "mode": mode, "start": Time.get_ticks_msec(), "ms": 3100 if phase == "cheer" else 190000,
+		"find": {"at": Forage._candidate(id.to_int() / 10, 0, false), "knock": id.to_int() % 10}}
+	# Hold each prize through the lift and another 2.3 seconds. A tap can be superseded.
+	while held.get("phase") == "cheer" and held.find.has("knock"):
+		if held.get("next", {}).get("phase") != "cheer":
+			if phase.is_empty():
+				held.erase("next")
+			else:
+				held.next = play
+			return
+		held = held.next
+	if phase.is_empty():
+		walkers.gathering.erase(who)
+	else:
+		walkers.gathering[who] = play
+
+static func tell_joiner(walkers: Node, player: String) -> void:
+	for who: String in walkers.farm._knocking:
+		var turn: Dictionary = walkers.farm._knocking[who]
+		if not turn.seams.is_empty():
+			walkers.session.tell_pick(who, "knock", pose_id(turn.at), "tap", turn.answer.mode, player)

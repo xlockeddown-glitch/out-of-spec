@@ -15,6 +15,7 @@ var _picks := 0
 var _chosen := 0
 var _heard: Array[int] = []
 var _keys: Array[Button] = []
+var _back: Button
 var _wedge: Button
 var _sound := AudioStreamPlayer.new()
 var _rest := true
@@ -42,17 +43,21 @@ func start(slot: int, day: int) -> void:
 	if size.x > 960:
 		center.anchor_right = FieldPhoneHUD.left_anchor(size)
 	_panel.custom_minimum_size.x = minf(660, size.x - 24)
-	_track.custom_minimum_size.y = 196
+	_track.custom_minimum_size.y = clampf(size.y - 174, 92, 196)
 	_track.focus_mode = FOCUS_NONE
+	if size.y < 430:
+		(_track.get_parent() as VBoxContainer).add_theme_constant_override(&"separation", 3)
+		_title.add_theme_font_size_override(&"font_size", 20)
+		_hint.add_theme_font_size_override(&"font_size", 16)
 	var footer := FieldPanel.side_by_side(_track.get_parent())
-	var back := _title.get_parent().get_child(1) as Button
+	_back = _title.get_parent().get_child(1) as Button
 	_wedge = ScopeTheme.button("Set the wedge", 18)
 	_wedge.size_flags_horizontal = SIZE_EXPAND_FILL
-	_wedge.add_theme_stylebox_override(&"focus", back.get_theme_stylebox(&"focus"))
+	_wedge.add_theme_stylebox_override(&"focus", _back.get_theme_stylebox(&"focus"))
 	_wedge.pressed.connect(_set_wedge)
 	footer.add_child(_wedge)
-	back.reparent(footer)
-	back.text = "Close"
+	_back.reparent(footer)
+	_back.text = "Close"
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override(&"separation", 0)
 	_track.add_child(row)
@@ -71,7 +76,7 @@ func start(slot: int, day: int) -> void:
 		_keys[i].hide()
 	_axes = {JOY_AXIS_LEFT_X: int(signf(Pads.left_stick().x)), JOY_AXIS_LEFT_Y: int(signf(Pads.left_stick().y))}
 	_wedge.hide()
-	back.grab_focus()
+	_back.grab_focus()
 	_request()
 
 func _request() -> void:
@@ -143,6 +148,7 @@ func _set_wedge() -> void:
 	if _end >= 0:
 		_end = 3
 		_wedge.hide()
+		_back.grab_focus()
 		_track.queue_redraw()
 		return
 	if _step < _rows.size():
@@ -178,7 +184,7 @@ func _open(answer: Dictionary) -> void:
 		key.hide()
 	_wedge.text = "Skip"
 	_wedge.visible = _item == 9 and not GameSettings.reduced_effects()
-	(_wedge if _wedge.visible else _wedge.get_parent().get_child(1)).grab_focus()
+	(_wedge if _wedge.visible else _back).grab_focus()
 	_play(6)
 	_track.queue_redraw()
 
@@ -216,11 +222,11 @@ func _process(delta: float) -> void:
 		if _item == 9 and _end < 3.1 and not GameSettings.reduced_effects():
 			for t: float in [1.35, 1.87, 2.4]:
 				if before < t and _end >= t:
-					_play(6 if t > 2 else 1)
-		if _end >= 3 and _wedge.visible:
+					_play(6 if t > 2 else 0)
+		if (_end >= 3 or GameSettings.reduced_effects()) and _wedge.visible:
 			_wedge.hide()
-			(_wedge.get_parent().get_child(1) as Button).grab_focus()
-		if _item >= 7 and not GameSettings.reduced_effects():
+			_back.grab_focus()
+		if (_item >= 7 or before <= 0.26) and not GameSettings.reduced_effects():
 			_track.queue_redraw()
 	elif _day != GameClock.get_day_index() or not OldShapes.near(GameState, who, _at) or not OldShapes.open(GameState, _at):
 		close("The stone will wait.")
@@ -229,17 +235,19 @@ func _process(delta: float) -> void:
 		_track.queue_redraw()
 
 func _oval(p: Vector2, radii: Vector2, tint: Color) -> void:
-	_track.draw_set_transform(p, 0, radii)
-	_track.draw_circle(Vector2.ZERO, 1, tint, true, -1, true)
-	_track.draw_set_transform(Vector2.ZERO)
+	var edge := PackedVector2Array()
+	for i: int in 64:
+		edge.append(p + Vector2.from_angle(i * TAU / 64) * radii)
+	_track.draw_colored_polygon(edge, tint)
 
 func _draw_track() -> void:
-	var c := _track.size * 0.5
+	_track.draw_set_transform(Vector2.ZERO, 0, Vector2(1, _track.size.y / 196))
+	var c := Vector2(_track.size.x * 0.5, 98)
 	var clay: Color = KnockStonesView.CLAY[(_day + _slot) % 4]
 	var ink := ScopeTheme.CARD_INK
 	var fx := 0.0 if GameSettings.reduced_effects() else _effect
 	_oval(c + Vector2.DOWN * 64, Vector2(c.x * 0.97, 21), ScopeTheme.ENAMEL_LIP)
-	if _end >= 0:
+	if _end >= 0 and (_rows.is_empty() or _end >= 0.26 or GameSettings.reduced_effects()):
 		_reveal(c, clay)
 		return
 	var row := "" if _rows.is_empty() else _rows[mini(_step, _rows.size() - 1)]
@@ -248,11 +256,11 @@ func _draw_track() -> void:
 	var width := c.x * 0.94 if row.is_empty() else (c.x - gap * 0.5) * 0.98
 	_oval(mid, Vector2(width, 56), clay.darkened(0.28))
 	_oval(mid + Vector2.UP * 8, Vector2(width, 56), clay)
-	_oval(mid + Vector2.DOWN * 17, Vector2(width * 0.93, 31), clay.lightened(0.42))
+	_oval(mid + Vector2.DOWN * 22, Vector2(width * 0.93, 28), clay.lightened(0.42))
 	for i: int in 19:
 		_track.draw_circle(mid + Vector2(sin(i * 2.5) * width * 0.78, 25 + sin(i * 3.7) * 13), 2 + i % 3, clay)
 	for i: int in row.length():
-		var p := Vector2((i + 0.5) * gap, 115 if i else 133)
+		var p := Vector2((i + 0.5) * gap, 127 if i else 134)
 		var r := minf(33, gap * 0.36)
 		if _keys[i].has_focus() or _keys[i].is_hovered():
 			_track.draw_circle(p, r + 6, ink, false, 4, true)
@@ -274,10 +282,11 @@ func _draw_track() -> void:
 			_track.draw_string(_title.get_theme_font(&"font"), Vector2(p.x - gap / 2, 79), KnockBar.RINGS[note], HORIZONTAL_ALIGNMENT_CENTER, gap, 18, ink)
 		if _strike == 4 and fx > 0 and _chosen == i:
 			for j: int in 7:
-				_track.draw_circle(p + Vector2.RIGHT.rotated(-j * 0.5) * (67 - fx * 76), 13 * fx, ScopeTheme.ENAMEL)
+				_track.draw_circle(p + Vector2.RIGHT.rotated(j * 0.5) * (67 - fx * 76), 13 * fx, ScopeTheme.ENAMEL)
 	if _step:
 		var seam := PackedVector2Array()
-		for i: int in 15:
+		var growth := clampf(_end / 0.22, 0, 1) if _end >= 0 else (1 - fx / 0.46 if _strike == 5 else 1.0)
+		for i: int in 2 + int(growth * 13):
 			seam.append(mid + Vector2(width * (i - 7) / 8, 34 + (i % 2) * 7))
 		_track.draw_polyline(seam, ScopeTheme.INK, 4 + fx * 6, true)
 
@@ -307,7 +316,10 @@ func _reveal(c: Vector2, clay: Color) -> void:
 	for i: int in 3 + _item % 3:
 		var lean := (i - (2 + _item % 3) * 0.5)
 		var p := c + Vector2(lean * 23, absf(lean) * 8)
-		if _item in [4, 5, 7]:
+		if _item == 4:
+			for layer: int in 4:
+				_oval(p + Vector2.DOWN * layer * 10, Vector2(18 - layer * 2, 15), tint.lightened(0.13 * layer))
+		elif _item in [5, 7]:
 			_oval(p, Vector2(20, 36 - absf(lean) * 8), tint.darkened(0.2))
 			_oval(p - Vector2(2, 6), Vector2(16, 26 - absf(lean) * 7), tint)
 		else:
@@ -317,5 +329,7 @@ func _reveal(c: Vector2, clay: Color) -> void:
 			_track.draw_colored_polygon(PackedVector2Array([tip, p + Vector2.RIGHT * 20, foot]), tint.darkened(0.25))
 	if _item >= 7:
 		var star := c + Vector2(35 * sin(3 * t), -43)
+		for i: int in 6:
+			_track.draw_circle(star, 5 + 3 * i, Color(ScopeTheme.INK, 0.1))
 		for axis: Vector2 in [Vector2.RIGHT, Vector2.DOWN]:
 			_track.draw_line(star - axis * 13, star + axis * 13, ScopeTheme.INK, 4, true)

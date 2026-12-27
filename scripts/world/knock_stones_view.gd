@@ -14,7 +14,7 @@ func _ready() -> void:
 		stones.append(MeshInstance3D.new())
 		add_child(stones.back())
 	for changed: Signal in [GameState.knock_stones_changed, GameState.world_seed_changed, GameState.farm_loaded,
-			GameState.terrain_changed, GameState.structures_changed, GameState.stone_changed, GameState.crops_changed, GameState.nails_changed]:
+			GameState.terrain_changed, GameState.structures_changed, GameState.stone_changed, GameState.crops_changed, GameState.nails_changed, GameState.well_changed]:
 		changed.connect(refresh)
 	GameSettings.bus().reduced_effects_changed.connect(refresh.unbind(1))
 	refresh()
@@ -65,14 +65,15 @@ static func body(k: RoundKit, style: int, item: int) -> void:
 			crystal(k, item, center + Vector3.UP * 0.27)
 		return
 	var h := 0.61 + 0.07 * (style % 3)
-	k.box(Vector3(1.09, h, 0.95), clay, Vector3.UP * h * 0.52, Vector3(0, 0, style % 3 * 6 - 6), 0.32)
+	k.ball(Vector3(1.17, h, 1.02), clay, Vector3.UP * h * 0.58, Vector3(0, 0, style % 3 * 8 - 8))
+	k.ball(Vector3(0.73, h * 0.89, 0.86), clay, Vector3(-0.19, h * 0.55, -0.01))
 	k.ball(Vector3(0.82, h, 0.88), clay.lightened(0.08), Vector3(0.13, h * 0.58, -0.06))
-	k.ball(Vector3(1.11, 0.42, 1.01), cream, Vector3.UP * 0.25)
+	k.ball(Vector3(1.19, 0.49, 1.09), cream, Vector3.UP * 0.25)
 	for i: int in 16:
-		k.ball(Vector3(0.08, 0.06, 0.05), clay, Vector3(0, 0.26 + sin(i * 4) * 0.08, 0.49).rotated(Vector3.UP, TAU * i / 16))
+		k.ball(Vector3(0.08, 0.06, 0.05), clay, Vector3(0.58 * sin(TAU * i / 16), 0.25 + sin(i * 4) * 0.06, 0.53 * cos(TAU * i / 16)))
 	for i: int in 3 + style % 2:
 		var x := (i - 1.0 - 0.5 * (style % 2)) * 0.24
-		var p := Vector3(x, h * 0.92 - absf(x) * 0.19, 0.22)
+		var p := Vector3(x, h * 1.04 - absf(x) * 0.35, 0.22)
 		k.ball(Vector3.ONE * 0.26, clay.darkened(0.22), p)
 		k.ball(Vector3.ONE * 0.22, cream, p + Vector3(0, 0.05, 0.04))
 

@@ -1569,6 +1569,8 @@ func _can_fit(who: String) -> bool:
 
 func pole_start(part: String, player_id: String = "") -> String:
 	var who: String = _player(player_id)
+	if who in _knocking:
+		return "Free your hands first."
 	if not _can_fit(who):
 		return "Walk up to the rod bench."
 	if part not in Fishing.PARTS:
@@ -2043,6 +2045,7 @@ func _init() -> void:
 	farm_loaded.connect(_clear_visits)
 	for changed: Signal in [terrain_changed, stone_changed, structures_changed, crops_changed, farm_loaded, world_seed_changed]:
 		changed.connect(func() -> void: tray_site = Vector2.ZERO)
+		changed.connect(_check_knock_sites)
 	for changed: Signal in [structures_changed, stone_changed, boulders_changed]:
 		changed.connect(_mark_npc_detours_dirty)
 	for changed: Signal in [farm_loaded, world_seed_changed]:
@@ -3282,7 +3285,6 @@ func farm_from_dict(data: Dictionary) -> String:
 	SnowPlay.thaw(snow_play, GameClock.get_day_index())
 	_knocking.clear()
 	_knock_answers.clear()
-	knock_stones = KnockStones.today(knock_stones, GameClock.get_day_index())
 	_brushing.clear()
 	old_shapes = OldShapes.today(old_shapes, GameClock.get_day_index())
 	_taming.clear()
@@ -3559,7 +3561,9 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 		if part and not field in came:
 			continue
 		var value: Variant = data.get(field, fresh.get(field))
-		if field == "dial_days":
+		if field == "knock_stones":
+			knock_stones = KnockStones.today(value, GameClock.get_day_index()).duplicate(true)
+		elif field == "dial_days":
 			dial_days = DailyDials.clean(value, [HOST_PLAYER_ID] + guest_ids.values())
 		elif field == "barrel_state":
 			barrel_state = value.duplicate() if well_state.get("stage") == "done" and BarrelCase.problem(value) == "" else {}
@@ -11002,6 +11006,7 @@ func players_in(place: String, among: Array[String]) -> Array[String]:
 
 ## Host: a player left, or dropped.
 func forget_place(player_id: String) -> void:
+	_knock_answers.erase(player_id)
 	_end_visit(player_id)
 	_last_talk.erase(player_id)
 	_last_shift.erase(player_id)
@@ -14147,7 +14152,7 @@ func _clear_visits(keep: String = "") -> void:
 	for who: String in _coffee_shifts.keys():
 		if who != keep:
 			_coffee_forget(who)
-	for held: Dictionary in [_last_shift, _talks, _last_talk, _prompts, _cooking]:
+	for held: Dictionary in [_knocking, _knock_answers, _last_shift, _talks, _last_talk, _prompts, _cooking]:
 		for who: String in held.keys():
 			if who != keep:
 				held.erase(who)
@@ -14157,6 +14162,8 @@ func _clear_visits(keep: String = "") -> void:
 
 
 func _end_visit(who: String) -> void:
+	if who in _knocking:
+		knock_cancel(_knocking[who].ticket, who)
 	if _taming.has(who):
 		tame_cancel(who)
 	_cooking.erase(who)
@@ -20696,6 +20703,12 @@ func knock_cancel(ticket: int, player_id: String = "") -> String:
 			_walkers().mining_pose(who, "knock", str(turn.slot), "")
 	return ""
 
+func _check_knock_sites() -> void:
+	for who: String in _knocking.keys():
+		var turn: Dictionary = _knocking[who]
+		if KnockStones.place(self, turn.slot, turn.day) != turn.at:
+			knock_cancel(turn.ticket, who)
+
 func _prune_knocks() -> void:
 	for who: String in _knocking.keys():
 		var turn: Dictionary = _knocking[who]
@@ -20726,7 +20739,8 @@ func knock_start(slot: int, day: int, mode: int, player_id: String = "") -> Dict
 			return {"ok": false, "reason": "Finish the other stone first."}
 		turn.until = deadline
 		return turn.answer.duplicate(true)
-	if _walkers().hands_busy(who) or who in _brushing or who in _snow_turns or who in _fish_bites or who in _angling:
+	if _walkers().hands_busy(who) or who in _brushing or who in _snow_turns or who in _fish_bites or who in _angling \
+			or (who in _pole_steps and now - int(_pole_steps[who].t) <= Fishing.STEP_LIMIT_MS):
 		return {"ok": false, "reason": "Free your hands first."}
 	var seams := KnockBar.seams(world_seed, day, slot, skill_level("earthworks", who), mode)
 	var item := KnockStones.find_index(world_seed, day, slot)
@@ -20738,7 +20752,7 @@ func knock_start(slot: int, day: int, mode: int, player_id: String = "") -> Dict
 	_knocking[who] = {"slot": slot, "day": day, "at": at, "ticket": ticket, "seams": seams, "good": good,
 		"from": now + 1000 * seams.size(), "until": deadline, "answer": answer}
 	if not seams.is_empty():
-		_walkers().mining_pose(who, "knock", str(slot), "tap", mode)
+		_walkers().mining_pose(who, "knock", KnockStones.pose_id(at), "tap", mode)
 	return answer.duplicate(true)
 
 func knock_finish(ticket: int, picks: int, player_id: String = "") -> Dictionary:
@@ -20770,7 +20784,7 @@ func knock_finish(ticket: int, picks: int, player_id: String = "") -> Dictionary
 		TradeRules._add(self, turn.good, 1)
 		TradeRules._announce(self, turn.good)
 	_award_xp("knock_" + KnockStones.FINDS[item][1], who)
-	_walkers().mining_pose(who, "knock", str(item * 4 + turn.slot), "cheer")
+	_walkers().mining_pose(who, "knock", KnockStones.pose_id(turn.at, item), "cheer")
 	knock_stones_changed.emit()
 	return answer.duplicate()
 
@@ -20793,7 +20807,9 @@ func _shape_problem(who: String, slot: int, day: int) -> String:
 		return "Walk a little closer."
 	if not OldShapes.open(self, at):
 		return "It is covered up."
-	return "Finish brushing first." if _brushing.has(who) or who in _knocking else ""
+	if who in _knocking:
+		return "Free your hands first."
+	return "Finish brushing first." if _brushing.has(who) else ""
 
 func prune_shapes() -> void:
 	_prune_knocks()

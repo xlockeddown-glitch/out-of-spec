@@ -433,7 +433,7 @@ func on_farm(who: String) -> bool:
 
 
 func hands_busy(who: String) -> bool:
-	return angels.has(who) or lines.has(who) or gathering.has(who) or pet_poses.has(who) or has_coffee(who) \
+	return angels.has(who) or lines.has(who) or (gathering.has(who) and not gathering[who].find.has("knock")) or pet_poses.has(who) or has_coffee(who) \
 		or farm._knocking.has(who) or farm._taming.has(who) or farm._foraging.has(who) or farm._mining.has(who) or farm.fuel_can_in_hand(who) > 0.0
 
 
@@ -469,6 +469,9 @@ func _tagged(who: String, pose: Array) -> Array:
 func _show_find(who: String, room: String, id: String, phase: String, mode: int) -> void:
 	if phase != "":
 		step_off(who)
+	if room == "knock":
+		KnockStones.pose(self, who, id, phase, mode)
+		return
 	if room not in ["forage", "shape"]:
 		return
 	gathering.erase(who)
@@ -1244,6 +1247,9 @@ func tick(now: int) -> void:
 		var pose: Dictionary = gathering[who]
 		if not is_out_on_farm(who) or is_riding(who) or Time.get_ticks_msec() - pose.start > pose.ms:
 			gathering.erase(who)
+			if pose.has("next") and is_out_on_farm(who) and not is_riding(who):
+				pose.next.start = Time.get_ticks_msec()
+				gathering[who] = pose.next
 	if not pet_poses.is_empty():
 		for who: String in pet_poses.keys():
 			if is_riding(who) or pet_poses[who].over() or farm.place_of(who) not in [ZonePresence.FARM, ZonePresence.DOME]:
@@ -2203,6 +2209,7 @@ func _on_player_joined(player_id: String) -> void:
 			var round: Dictionary = farm._foraging[who]
 			if round.mode != MinigameSettings.Mode.OFF:
 				session.tell_pick(who, "forage", round.id, round.style, round.mode, player_id)
+		KnockStones.tell_joiner(self, player_id)
 		for who: String in farm._brushing:
 			var turn: Dictionary = farm._brushing[who]
 			if not turn.off:
