@@ -212,7 +212,7 @@ func test_nothing_a_seed_puts_out_is_on_the_camp() -> String:
 
 
 func _reserved(cell: Vector2i) -> bool:
-	return SnowBank.on_footprint(cell) or Structures.Lots.cells().has(cell) or SnowPlay.cells().has(cell)
+	return SnowBank.on_footprint(cell) or Structures.Lots.cells().has(cell) or SnowPlay.cells().has(cell) or GameState.Castles.clearing().has(cell)
 
 
 ## What `world_seed` lays on the whole map, as built: [layer, at, reach, whether it is drawn].
