@@ -15,6 +15,8 @@ const PROMPT_AT := Vector3(2.12, -1.5, 2.12)
 const CLOSED: String = "The night ended. The jar is back."
 const LOST: String = "The jar is back at the tree."
 const LOST_FULL: String = "The jar is back at the tree. The gnats flew home."
+const FIRST_SIGHT: StringName = &"glow_gnats"
+const SIGHT_REACH: float = 6.0
 signal line(text: String)
 var walkers: FarmWalkers
 var tree := MeshInstance3D.new()
@@ -39,6 +41,9 @@ var _time: Array[float] = [0, 0, 0, 0, 0]
 var _from: Array[Vector3] = []
 var _kinds: Array[int] = []
 var _load_id: int = 0
+var _sight_done: bool = false
+var _sight_seed: int = -1
+var _sight_player: String = ""
 
 func _ready() -> void:
 	name = "GlowGnats"
@@ -107,6 +112,9 @@ func _load() -> void:
 	day = -1
 	_had = -1
 	_returning = false
+	_sight_done = false
+	_sight_seed = -1
+	_sight_player = ""
 	# Warm the routes while the farm loads: the fixed cells take about 0.4 s to build, the walk 15 ms.
 	G.reachable(GameState, FarmBorders.open_ground(GameState.world_seed))
 	refresh()
@@ -257,6 +265,7 @@ func _process(delta: float) -> void:
 		jars[who].position = model._hands[1].global_position + Vector3(0.14, -0.33, 0.14)
 	var ear: Vector2 = ClaimCase.foot_of(GameState, GameState.local_player_id)
 	var distance: float = 6
+	var near: bool = false
 	for i: int in spots.size():
 		var p: Vector2 = spots[i]
 		var fly: MeshInstance3D = flies[i]
@@ -275,7 +284,10 @@ func _process(delta: float) -> void:
 			end = jars[GameState.local_player_id].position + Vector3.UP * 0.22 if jars.has(GameState.local_player_id) else _from[i]
 			scale_m = _time[i] * 2
 		else:
-			distance = minf(distance, ear.distance_to(p))
+			var gap: float = ear.distance_to(p)
+			distance = minf(distance, gap)
+			if gap <= SIGHT_REACH:
+				near = true
 			if not _reduced:
 				end += Vector3(cos(phase), sin(phase * 1.3), 0) * 0.32
 				var beat: float = fmod(phase, 3.6)
@@ -284,11 +296,30 @@ func _process(delta: float) -> void:
 		var t: float = _time[i] / 0.45
 		fly.position = end.lerp(_from[i], t) + Vector3.UP * sin(t * PI) * 0.65
 		fly.scale = Vector3.ONE * scale_m
+	if near:
+		_tell_first_sight()
 	hum.volume_linear = (6 - distance) * 0.009
 	if distance < 6 and not hum.playing:
 		hum.play()
 	elif distance >= 6:
 		hum.stop()
+
+func _tell_first_sight() -> void:
+	var who: String = GameState.local_player_id
+	if who == "" or (_sight_done and _sight_seed == GameState.world_seed and _sight_player == who):
+		return
+	if not G.outside(GameState, who):
+		return
+	if GameState.gnat_jars.get(who, {}).get("day") == day or int(GameState.gnat_books.get(who, {}).get("total", 0)) > 0:
+		return
+	if RoverController.input_blocked or PlaytestNotes.is_typing() or (is_inside_tree() and QuestsUI.other_panel_open(get_tree())):
+		return
+	var tip: String = HazardHints.tell(FIRST_SIGHT, who)
+	_sight_done = true
+	_sight_seed = GameState.world_seed
+	_sight_player = who
+	if tip != "":
+		line.emit(tip)
 
 static func _clear(alpha: float) -> StandardMaterial3D:
 	var mat: StandardMaterial3D = RoundKit._material(RoundKit.GLOW).duplicate()
