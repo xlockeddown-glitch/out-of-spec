@@ -173,7 +173,7 @@ func test_jump_seats() -> String:
 			for hat: Dictionary in Loadout.parts_of(Loadout.HEAD):
 				rider.set_loadout({Loadout.HEAD: hat.id})
 				var head: AABB = _bounds(rider._head)
-				if head.end.y >= rider._name_tag.global_position.y:
+				if head.end.y >= rider._name_tag.global_position.y - rider._name_tag.pixel_size * rider._name_tag.font_size * 0.5:
 					problem = "Name covered by %s." % hat.id
 				for mesh: MeshInstance3D in visual._model.find_children("*", "MeshInstance3D", true, false):
 					if mesh.is_visible_in_tree() and head.intersects(mesh.global_transform * mesh.get_aabb()):
@@ -201,4 +201,20 @@ func test_tags_clear_moving_hats() -> String:
 						problem = "%s at %.3f m reaches the tag at %.3f m." % [hat.id, top, tag.global_position.y]
 			player.set_seated(false)
 		player.free()
+	return problem
+
+
+func test_dyed_coat_stays_on_the_body() -> String:
+	var problem: String = ""
+	var player := WalkerModel.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(player)
+	player.set_coat_color("teal")
+	for seated: bool in [false, true]:
+		player.set_seated(seated)
+		player.speed_mps = 0.0 if seated else Walker.SPEED_MPS
+		for frame: int in 30:
+			player._process(1.0 / 60.0)
+			if not player._coat_root.global_transform.is_equal_approx(player._hem.global_transform):
+				problem = "The dyed coat left the body %s." % ("seated" if seated else "walking")
+	player.free()
 	return problem

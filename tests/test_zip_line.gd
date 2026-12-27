@@ -86,6 +86,10 @@ func _interrupt(hub: HullabalooHub, left: Array[String], reason: String) -> Stri
 	hub._use_field("Grip")
 	for i: int in 181:
 		hub.zip_line._physics_process(1.0 / 60)
+		if i % 30 == 0:
+			var loose: String = _handle_problem(hub)
+			if loose != "":
+				return loose
 	if hub.zip_line.drawn_at.is_equal_approx(home):
 		return "The handle stayed behind."
 	var at: float = hub.zip_line._time
@@ -187,3 +191,27 @@ func test_clearance_cost_and_camera() -> String:
 				await hub.get_tree().process_frame
 			print("Zip end %d, %d triangles, center %s, %.2f ms per headless frame" % [i, triangles, screen, (Time.get_ticks_usec() - start) / 30000.0])
 		return "")
+
+## The bar goes with the gloves, and the straps keep hanging from the wire.
+func _handle_problem(hub: HullabalooHub) -> String:
+	var line := hub.zip_line
+	var bar: Vector3 = line.wire(0) - Vector3.UP * (Zip.RISE_M + 0.45)
+	var held: Vector3 = _middle(line, bar + Vector3.LEFT * 0.52, bar + Vector3.RIGHT * 0.52)
+	var top: Vector3 = _middle(line, line.wire(0), line.wire(0))
+	var hands: Array[Node3D] = hub.walker.model._hands
+	var gloves: Vector3 = line.to_local((hands[0].global_position + hands[1].global_position) * 0.5)
+	if held.distance_to(gloves) > 0.03:
+		return "The bar is %.2f m from the gloves." % held.distance_to(gloves)
+	var on_wire: Vector3 = Geometry3D.get_closest_point_to_segment(top, line.wire(0), line.wire(1))
+	if top.distance_to(on_wire) > 0.03:
+		return "The straps are %.2f m off the wire." % top.distance_to(on_wire)
+	return ""
+
+## Where the part of the handle that rests between `from` and `to` is drawn now.
+func _middle(line: Node3D, from: Vector3, to: Vector3) -> Vector3:
+	var box := AABB(Vector3.INF, Vector3.ZERO)
+	for i: int in line._grip.size():
+		var rest: Vector3 = line._grip[i]
+		if rest.distance_to(Geometry3D.get_closest_point_to_segment(rest, from, to)) < 0.14:
+			box = box.expand(line._posed[i]) if box.position.is_finite() else AABB(line._posed[i], Vector3.ZERO)
+	return box.get_center()

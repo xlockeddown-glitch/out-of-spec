@@ -21,6 +21,7 @@ var _pick: String = "unset"
 var _labels: Array[Label3D] = []
 var _grip_at: int
 var _grip := PackedVector3Array()
+var _posed := PackedVector3Array()
 
 static func wire(t: float) -> Vector3:
 	return HullabalooTown.spot_in(Footnotes.LAUNCH.lerp(Footnotes.LANDING, t), GRIP_M + RISE_M * (1.0 - t))
@@ -106,6 +107,7 @@ func _slide() -> void:
 
 func _draw_handle(posed: PackedVector3Array) -> void:
 	drawn_at = posed[0]
+	_posed = posed
 	(mesh as ArrayMesh).surface_update_vertex_region(0, _grip_at * 12, posed.to_byte_array())
 
 # Both hands on the bar, after the walk cycle has had its say.
