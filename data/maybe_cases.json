@@ -9,7 +9,7 @@
     "phone": "Dr. Overton: \"There's a form on the case board. I have to sign something, and I'd rather not do it alone.\"",
     "opening": [
       "Inspector Vance has left a form on the case board. It has one line on it, for one thermometer.",
-      "Tibby: \"Professor Pell gave it to me the day I left. 'Check everything,' she said. I did. Except this.\" She signs it out of service and is slow to drop the pen.",
+      "Tibby: \"Professor Pell gave it to me the day I left. 'Check everything,' she said. I did. Except this.\" She signs it out, and is slow to let go of the pen.",
       "Tibby: \"It isn't a bad thermometer. It just can't be the one that decides. Where should it go?\""
     ],
     "confirm": "Tibby is holding it very carefully. Press again if you're sure.",

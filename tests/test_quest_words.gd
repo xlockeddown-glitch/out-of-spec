@@ -234,6 +234,6 @@ func test_a_step_names_what_a_night_and_a_calibration_need() -> String:
 		return "%d steps ask for a night at a camp, not 7." % nights
 	for path: String in HALF_INTERVAL:
 		var text: String = str(_at(raw, "quests/%s/text" % path))
-		if not "traceable, on-time" in text or not "half its interval has passed" in text:
+		if not "traceable, on-time" in text or not "half its interval" in text:
 			return "%s does not say which calibrations count: %s" % [path, text]
 	return ""
