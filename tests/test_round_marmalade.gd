@@ -21,8 +21,8 @@ func _bounds(model: Node3D, root: Node3D, part: String = "*") -> AABB:
 	return box
 
 
-func _model(piece: Node3D, file: String, unit: float = 0.05) -> Node3D:
-	var model := piece.get_child(0) as Node3D
+func _model(piece: Node3D, file: String, unit: float = 0.05, index: int = 0) -> Node3D:
+	var model := piece.get_child(index) as Node3D
 	_check(model.scene_file_path == DRAWN + file + ".glb" and model.visible, file + " missing cute scene")
 	_check(model.scale.is_equal_approx(Vector3.ONE * unit), file + " scale")
 	var old := (load("res://assets/voxels/" + file + ".glb") as PackedScene).instantiate() as Node3D
@@ -150,4 +150,31 @@ func test_motion_rests() -> String:
 	GameClock.paused = paused
 	site.free()
 	well.free()
+	return ", ".join(_errors)
+
+
+func test_patch_and_town_share_the_rover() -> String:
+	_errors.clear()
+	var patch := ClaimPatch.build()
+	var town := WonkyColony.new()
+	var roz := patch.get_node("RozRover") as Node3D
+	var here: Node3D = _model(roz, "marmalade_rover", 0.1)
+	var there: Node3D = _model(town.props.rover, "marmalade_rover", WonkyColony.ROVER_HALF_M / 30, 1)
+	_check(roz.position == ClaimPatch.ground(ClaimCase.ROVER_AT), "Patch ground")
+	_check(here.basis.is_equal_approx(ClaimPatch.lean(ClaimCase.ROVER_AT, 3.0).scaled(Vector3.ONE * 0.1)), "Wax slope")
+	for mesh: MeshInstance3D in there.find_children("*", "MeshInstance3D", true, false):
+		_check(mesh.visible == (str(mesh.name) not in WonkyColony.NOT_OURS), "Town " + str(mesh.name))
+		_check(mesh.mesh == (here.find_child(str(mesh.name), true, false) as MeshInstance3D).mesh, "Rover mesh changed")
+	_check(absf(_bounds(there, town.props.rover, "tyres").position.y) < 0.002, "Floating tyres")
+	var mark := patch.get_node("SightingMark") as Node3D
+	var target: Node3D = _model(mark, "sighting_mark")
+	_check(mark.position == ClaimPatch.ground(ClaimCase.MARK_AT), "Mark moved")
+	var paint: AABB = _bounds(target, mark, "arrow")
+	_check(absf(paint.get_center().x) < 0.001 and absf(paint.end.y - 0.05) < 0.001 and absf(paint.position.z + 1) < 0.001, "Aim paint")
+	var plate: AABB = _bounds(target, mark, "plate")
+	var face := Vector3(plate.get_center().x, plate.get_center().y, plate.end.z)
+	_check(face.distance_to(Vector3(1.15, 0.875, -1.35)) < 0.001, "Bearing face")
+	_check((mark.get_node("MarkText") as Label3D).position.distance_to(face + Vector3.BACK * 0.02) < 0.001, "Bearing text")
+	town.free()
+	patch.free()
 	return ", ".join(_errors)

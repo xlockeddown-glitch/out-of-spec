@@ -1981,6 +1981,16 @@
       7
     ]
   },
+  "marmalade_rover": {
+    "root": "marmalade_rover",
+    "parts": ["arches", "bed", "bonnet", "cab", "casks", "emit_lights", "emit_wax", "frame", "grille", "lamps", "patch", "roof", "tyres", "wax"],
+    "min": [-30.0, 0.0, -30.0],
+    "max": [30.0, 22.0, 30.0],
+    "sha256": "932ed1fc55807d9a6636ac5a425511661a14c6f07a7927456948023e91ba893d",
+    "glowing_materials": ["emit_28E7C8", "emit_ACFFDE", "emit_FFBF22", "emit_FFE583"],
+    "unit": 0.1,
+    "triangle_budget": 6000
+  },
   "maybe_robot": {
     "root": "maybe_robot",
     "parts": [
@@ -2674,6 +2684,16 @@
       0.3,
       1.2
     ]
+  },
+  "sighting_mark": {
+    "root": "sighting_mark",
+    "parts": ["anchors", "arrow", "plate", "post", "rails", "stops"],
+    "min": [-32.0, 0.0, -36.0],
+    "max": [32.0, 22.0, 36.0],
+    "sha256": "d47454757f3260b0a9b9e0dfda34f58cd1dd996d8d50e4975c2672ef4f635588",
+    "glowing_materials": [],
+    "unit": 0.05,
+    "triangle_budget": 3000
   },
   "snow_pebbles": {
     "root": "snow_pebbles",

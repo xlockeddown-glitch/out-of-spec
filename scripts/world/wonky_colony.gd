@@ -208,6 +208,8 @@ func refresh() -> void:
 
 
 func _process(delta: float) -> void:
+	if GameClock.paused:
+		return
 	_move(delta)
 
 

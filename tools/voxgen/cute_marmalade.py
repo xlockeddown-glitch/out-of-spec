@@ -32,6 +32,9 @@ class Shop(Hopper):
         for p, t in zip(path, tangents):
             u = unit(u - t*np.dot(t, u))
             rows.append(p + radius*(np.outer(np.cos(a), u) + np.outer(np.sin(a), np.cross(t, u))))
+        if len(path) == 2:
+            # The caps have flat normals. Give straight runs a smooth equator too.
+            rows.insert(1, (rows[0]+rows[1])*.5)
         self.skin(part, color, rows, ends=True)
 
     def dot(self, part: str, color: str, at: Point, radii: Point) -> None:
@@ -92,7 +95,7 @@ def barrel_pump() -> Shop:
         m.turn("shoes", (8*s, 0, 0), [(4, 4, c.RUST), (7, 4.1, c.BRASS), (9, 3.4, "")], 10)
         m.oval("legs", c.MOSS, (7*s, 11, 0), (3.1, 4, 3.3), .4, axis=(-.25*s, 1, 0), lat=4, lon=10)
         for z in (-3, 0, 3):
-            m.dot("vents", c.IRON, (8.7*s, 17.8, z), (.55, 2.3, .64))
+            m.oval("vents", c.IRON, (8.7*s, 17.8, z), (.55, 2.3, .64), .7, lat=4, lon=6)
         m.box("fork", c.SAGE, (0, 26, s*4.45), (8, 12, 2.9), 3.85, .6)
         m.disc("fork", c.SAGE, (0, 30, s*4.45), Z, 4, 3.3, 12)
         m.disc("bearing", c.BRONZE, (0, 30, s*6), Z, 3.24, 2.2, 12)
@@ -149,7 +152,109 @@ def barrel_tank() -> Shop:
     return m
 
 
-MODELS = {f.__name__: f for f in (barrel_pump, barrel_weight, barrel_beam, barrel_tank, well_pipe)}
+def marmalade_rover() -> Shop:
+    m = Shop("marmalade_rover")
+    # One scalloped tide line, rolled under at the edge and punctuated by bubbles.
+    a = np.arange(40)*tau/40
+    r = 24 + 2.3*np.sin(5*a) + 1.7*np.cos(9*a)
+    ring = np.c_[np.cos(a), a*0, -np.sin(a)]
+    m.skin("wax", [(1, c.PEEL), (2, c.JAM), (4, c.ORANGE)],
+           [ring*14, ring*r[:, None]+.66*Y, ring*r[:, None]*.94+1.48*Y, ring*18+1.75*Y, ring*6+1.8*Y], ends=True)
+    for x, z, radius in ((-28, -6, 2), (28, -6, 2), (1, 28, 2), (3, -28, 2),
+                         (-18, -6, 3), (-12, 11, 2), (13, 14, 2.7), (20, -10, 2)):
+        y = .64 if max(abs(x), abs(z)) >= 22 else 1.76
+        m.oval("wax", c.JAM, (x, y, z), (radius, y, radius), .83, lat=4, lon=8 if y < 1 else 6)
+        m.oval("emit_wax", c.LEMON if x < 0 else c.AMBER, (x+.33, 2*y-.17, z), (.66, .26, .45), lat=3, lon=6)
+
+    # Keep the wheels on the ground even when the colony takes the wax away.
+    m.deck("frame", c.IRON, (5, 4.6, -5), (14, 3, 30), 3, 1, 1)
+    for s in (-1, 1):
+        x = 5+9.5*s
+        for z in (-16, 6):
+            m.turn("tyres", (x, 4.7, z), [(-3, 3.1, c.INK), (-2.6, 4.1, c.INK), (-1.7, 4.7, c.IRON),
+                   (1.6, 4.7, c.INK), (2.65, 4.1, c.INK), (3, 3, c.BRONZE), (3.25, 2.35, c.BISCUIT),
+                   (3.32, 1.4, c.IRON), (3.65, .86, "")], 12, s*X)
+            m.cord("arches", c.CREAM, [(x, 4.7+5.58*cos(b), z+5.58*sin(b))
+                   for b in np.linspace(-1.2, 1.2, 7)], .79)
+        m.cord("wax", c.ORANGE, [(x, 2, -12), (x, 4, -9), (x, 3, -6), (x, 4, -2), (x, 2, 1)], 1.37)
+        m.dot("emit_wax", c.AMBER, (x, 5, -9), (.82, .5, .87))
+
+    m.oval("bonnet", c.CREAM, (5, 9, -16), (8.7, 4.35, 5.8), .56, .57, lat=8, lon=16)
+    m.box("grille", c.BRONZE, (5, 8.2, -21.45), (8, 4.55, 1.4), 2.16, .6, steps=2)
+    for x in (2.7, 5, 7.3):
+        m.oval("grille", c.DEEP, (x, 8.1, -22.13), (.65, 1.64, .34), lat=3, lon=6)
+    # A crease under one headlamp pulls the smile up crookedly.
+    m.cord("bonnet", c.RUST, [(-4, 6, -20), (-2, 5.8, -22), (0, 6.3, -21.4),
+           (2, 5.24, -22.3), (8, 5.2, -22.3), (12, 5.8, -22), (14, 6, -20)], 1.13, 10)
+    for s in (-1, 1):
+        x = 5+s*6.35
+        m.turn("lamps", (x, 9.55, -18), [(0, 2.8, c.RUST), (2, 3.25, c.BRASS), (3.4, 3, c.DEEP),
+               (4, 2.45, c.DEEP), (4.32, 1.9, "")], 12, -Z)
+        m.disc("emit_lights", c.TEAL, (x, 9.55, -22.2), Z, 1.53, 1.15, 12)
+        m.dot("emit_lights", c.MINT, (x+.53, 10.14, -22.7), (.5, .5, .26))
+        m.oval("bonnet", c.GOLD, (x, 5.63, -22.94), (.59, .5, .36), lat=3, lon=6)
+
+    m.deck("cab", c.SAGE, (5, 8, -9), (17, 8.6, 9), 3, 1.4)
+    m.oval("cab", c.SEA, (5, 15, -9), (8.27, 4.7, 5.21), .39, .42, lat=8, lon=16)
+    for s in (-1, 1):
+        for z in (-12, -6):
+            m.cord("cab", c.CREAM, [(5+s*7.76, y, z) for y in (11, 19)], .72)
+        m.cord("cab", c.BRONZE, [(5+s*8, 12, -11), (5+s*10.4, 13, -11)], .42)
+        m.dot("cab", c.BISCUIT, (5+s*10.4, 14, -11), (1.13, 1.64, .72))
+        m.cord("cab", c.SKY, [(4+s*3, 14, -14.25), (6+s*3, 16.8, -14.22)], .39)
+    m.deck("roof", c.RUST, (5, 18.6, -9), (19.5, 1.6, 12), 4, .69)
+    m.oval("roof", c.MILK, (5, 19.6, -9), (9.8, 1.72, 6.14), .61, .55, lon=16)
+    m.deck("patch", c.HIDE, (4, 21.26, -9), (8, 1.08, 6), 1.77, .46)
+    for z in (-11.6, -6.4):
+        for x in (1.8, 4, 6.2):
+            m.oval("patch", c.THREAD, (x, 21.77, z), (.29, .23, .59), lat=3, lon=6)
+
+    m.deck("bed", c.RUST, (5, 6.4, 4), (20, 2.8, 17.8), 2.5, .85, 2)
+    for s in (-1, 1):
+        m.box("bed", c.SAGE, (5+9*s, 9, 4), (2, 4.6, 16), .9, .66)
+        m.cord("bed", c.LEAF, [(5+9*s, 11, z) for z in (-4, 12)], .72)
+        m.oval("bed", c.RED, (5+8*s, 8, 12.3), (1, 1, .77), lat=3, lon=6)
+    m.box("bed", c.MOSS, (5, 8.7, 11.65), (18.3, 3.7, 2), 1.36, .69)
+    # Three preserve jars, each with a dark hoop, a bung and a rope over its lid.
+    for x, z, h in ((.7, .4, 17), (9.3, .4, 18), (5, 7, 19)):
+        m.turn("casks", (x, 0, z), [(7.4, 3.1, c.CEDAR), (9, 4, c.IRON), (10, 4.1, c.HONEY),
+               (h-3, 4, c.IRON), (h-2, 3.9, c.HIDE), (h-1, 3.3, c.IRON), (h, 3.54, c.GRAIN),
+               (h+.26, 2.83, "")], 10)
+        m.oval("casks", c.BARK, (x-1.5, h+.43, z-1), (.71, .61, .71), lat=3, lon=6)
+        m.cord("casks", c.THREAD, [(x+v, y, z) for v, y in
+               ((-4, 8), (-4, h-1), (-3.2, h+.4), (3.2, h+.4), (4, h-1), (4, 8))], .31)
+    return m
+
+
+def sighting_mark() -> Shop:
+    m = Shop("sighting_mark")
+    for s in (-1, 1):
+        x = s*19
+        m.deck("rails", c.BRONZE, (x, .72, 4.5), (14, 1.44, 63), 3, .62)
+        for i in range(8):
+            m.oval("rails", c.MILK if i%2 else c.ORANGE, (x, 1.54, -19+i*7), (6, .46, 3.48), .3, .38, lat=4, lon=8)
+        m.oval("stops", c.SAGE, (x, 2.5, -25), (7, 2.5, 3.25), .54, .45)
+        for dx in (-4.5, 4.5):
+            m.disc("stops", c.GOLD, (x+dx, 4.5, -25), Y, .9, .85, 8)
+        for z in (-25, 27):
+            m.deck("anchors", c.IRON, (28.5*s, .52, z), (7, 1.04, 7.5), 2.9, .42, 1)
+            m.disc("anchors", c.BRASS, (29*s, 1.8, z), Y, 2, 2.4, 8)
+    for z, length in ((2, 19.8), (15.5, 3.8), (21.5, 2.98)):
+        m.deck("arrow", c.ORANGE, (0, .42, z), (6, .84, length), 1.2, .32, 1)
+        m.deck("arrow", c.MILK, (0, .79, z), (4, .42, length-.4), .71, .16, 1)
+    for y, w, color in ((.43, 10, c.ORANGE), (.8, 8, c.MILK)):
+        m.skin("arrow", color, [np.array([(x*k, y+dy, -10+(z+10)*k) for x, z in ((-w, -6), (w, -6), (0, -6-1.4*w))])
+               for dy, k in ((-.19, .98), (0, 1), (.19, .98))], ends=True)
+    m.turn("post", (23, 0, -32), [(0, 3.6, c.IRON), (2, 4, c.BRASS), (3, 4, c.MOSS),
+           (4, 2.5, c.MOSS), (11, 2.5, c.BRONZE), (13, 3, c.SAGE), (19, 2.5, "")])
+    m.box("plate", c.PINE, (23, 17.5, -29), (18, 9, 2.6), 2, .68)
+    m.box("plate", c.MILK, (23, 17.5, -27.59), (16, 7, 1.18), 1.24, .38)
+    for x in (14.65, 31.35):
+        m.dot("plate", c.GOLD, (x, 17.5, -27.67), (.55, .55, .43))
+    return m
+
+
+MODELS = {f.__name__: f for f in (barrel_pump, barrel_weight, barrel_beam, barrel_tank, well_pipe, marmalade_rover, sighting_mark)}
 
 
 def main(args: list[str] | None = None) -> None:
@@ -163,7 +268,7 @@ def main(args: list[str] | None = None) -> None:
         m = MODELS[name]()
         m.write_glb(Path(__file__).resolve().parents[2] / "assets/voxels_cute" / (name+".glb"))
         if opts.sheet:
-            sheet(m, 155, 620)
+            sheet(m, 25 if name == "sighting_mark" else 155, 620)
 
 
 if __name__ == "__main__":
