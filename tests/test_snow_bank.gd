@@ -90,7 +90,8 @@ func test_seed_layers_with_and_without_the_site() -> String:
 		paths._forget()
 		SnowBank._foot = Rect2(Vector2.ONE * 1000, Vector2.ONE)
 		var before: Array = _layers(world, paths, old)
-		var original: Dictionary = FrostDressing.feature_footprints(world).duplicate()
+		# Even with the bank absent, the other patch has its own moves.
+		var original: Dictionary = FrostDressing.rolled_footprints(world).duplicate()
 		SnowBank._foot = foot
 		var after: Array = _layers(world, paths, old)
 		problem = _frost(world)
@@ -189,13 +190,16 @@ func test_no_work_for_host_or_guest() -> String:
 	return why
 
 func _frost(world: int) -> String:
+	var patch := SnowPlay.PATCH.grow(2)
 	var first: FrostDressing.Layout = FrostDressing._rolled(world)
 	var last: FrostDressing.Layout = FrostDressing._layout(world)
 	if first.feet.keys() != last.feet.keys() or first.rocks.size() != last.rocks.size():
 		return "Lost a feature"
 	for label: String in first.feet:
 		var box: Rect2 = last.feet[label]
-		if foot.intersects(box) or FrostDressing.on_quiet_ground(box) or (box != first.feet[label] and not foot.intersects(first.feet[label])):
+		if foot.intersects(box) or patch.intersects(box) or FrostDressing.on_quiet_ground(box):
+			return "Blocked snow at " + label
+		if box != first.feet[label] and not foot.intersects(first.feet[label]) and not patch.intersects(first.feet[label]):
 			return "Bad frost move " + label
 	var rocks: int = 0
 	if first.features.size() != last.features.size():
@@ -210,7 +214,7 @@ func _frost(world: int) -> String:
 	for i: int in last.features.size():
 		var piece: Dictionary = last.features[i]
 		var prior: Dictionary = first.features[i]
-		if piece.label != prior.label or (piece != prior and not foot.intersects(first.feet[prior.label])):
+		if piece.label != prior.label or (piece != prior and not foot.intersects(first.feet[prior.label]) and not patch.intersects(first.feet[prior.label])):
 			return "Unrelated feature changed " + prior.label
 		if last.feet[piece.label] != FrostDressing._footprint(piece.shape):
 			return "Wrong drawing"

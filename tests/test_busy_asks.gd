@@ -394,6 +394,14 @@ func test_the_box_ask_by_cash_licence_and_place() -> String:
 		farm.credits = Shuttle.fare() - 1
 		if left(farm, BOX) != 0:
 			return "Asked with less than the fare."
+		# Only the asked player's own Piloting makes the seat cheaper.
+		farm.credits = 34
+		farm.player_skill_xp["player_2"] = {"piloting": farm.xp_for_level(60)}
+		if left(farm, BOX) != 0 or left(farm, BOX, "player_2") != 1:
+			return "The ask must use the player's own fare."
+		farm.credits = 33
+		if left(farm, BOX, "player_2") != 0:
+			return "Asked with less than the cheaper fare."
 		farm.credits = Shuttle.fare()
 		farm.shuttle_licensed = false
 		if left(farm, BOX) != 0:

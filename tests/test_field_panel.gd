@@ -156,6 +156,16 @@ func _cap(menu: ActionsMenuUI, action: StringName) -> String:
 	return "no such row"
 
 
+func _cap_outside(menu: ActionsMenuUI) -> String:
+	for button: Button in menu.buttons():
+		var cap := button.get_node("KeyCap") as Control
+		if cap.visible and not button.get_global_rect().encloses(cap.get_global_rect()):
+			return "%s: its key at %s must lie in the row %s." % [button.text, cap.get_global_rect(), button.get_global_rect()]
+		if cap.visible and not is_equal_approx(button.size.x - cap.get_rect().end.x, 8.0):
+			return "%s: its key must end 8 px from the row's end, ends %s." % [button.text, button.size.x - cap.get_rect().end.x]
+	return ""
+
+
 func test_each_row_shows_its_key_and_follows_a_changed_one() -> String:
 	return await PadStays.new()._pads._on_a_farm(func(holder: Node) -> String:
 		var menu: ActionsMenuUI = _menu(holder)
@@ -167,10 +177,9 @@ func test_each_row_shows_its_key_and_follows_a_changed_one() -> String:
 		if _cap(menu, ActionsMenuUI.END_DAY) != "":
 			return "The day's end has no key to show, shows '%s'." % _cap(menu, ActionsMenuUI.END_DAY)
 		await _frames()
-		for button: Button in menu.buttons():
-			var cap := button.get_node("KeyCap") as Control
-			if cap.visible and not button.get_global_rect().encloses(cap.get_global_rect()):
-				return "%s: its key at %s must lie in the row %s." % [button.text, cap.get_global_rect(), button.get_global_rect()]
+		var outside: String = _cap_outside(menu)
+		if outside != "":
+			return outside
 		# As CHANGE KEYS does it: another key for the action in the InputMap.
 		var before: Array[InputEvent] = InputMap.action_get_events(&"open_quests")
 		InputMap.action_erase_events(&"open_quests")
@@ -185,12 +194,24 @@ func test_each_row_shows_its_key_and_follows_a_changed_one() -> String:
 		press.pressed = true
 		menu._input(press)
 		var on_pad: String = _cap(menu, &"survey")
+		await _frames()
+		var switched_outside: String = _cap_outside(menu)
+		# And back to the keys, where the hidden caps grow again.
+		var key := InputEventKey.new()
+		key.keycode = KEY_F24
+		key.pressed = true
+		menu._input(key)
+		await _frames()
+		if switched_outside == "":
+			switched_outside = _cap_outside(menu)
 		InputMap.action_erase_events(&"open_quests")
 		for event: InputEvent in before:
 			InputMap.action_add_event(&"open_quests", event)
 		menu.close()
 		if changed != "F9":
 			return "A changed key must show, shows '%s'." % changed
+		if switched_outside != "":
+			return "After a change of device, " + switched_outside
 		return "" if on_pad == Controls.pad_label(&"survey") else "On a pad a row shows the pad's button or none, shows '%s'." % on_pad)
 
 

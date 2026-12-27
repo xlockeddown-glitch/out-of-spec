@@ -5,12 +5,13 @@ const Ground: GDScript = preload("res://tests/test_forage.gd")
 # Slot names and coordinates in draw order, days 0 through 39.
 # Batch 66 closed or opened the ground under some of them: the footpaths, the two house lots, Bram's
 # turned bay with its fuel stand, and the Badlands sign. With those undone, the old places all return.
+# Batch 68: slice 808's snow patch moved some; with it undone, the older hashes come back.
 const BASE: Dictionary[int, String] = {
-	0: "340528c38b5371318aabeec21f617f905599025f4959d39e070435ac170e51a2",
-	7: "5283529d3e7af71a2792a63e1992fcaf78d8f663995ee0b1cdfc6011e7f85d85",
-	99: "07a9fb7820e260657662b5964cd9e2c660018bf8f29ba3b47105335a5ea946f9",
-	384: "c5d1517ddd752dac221698121a1a36c84c0da95e14db2ba73cc73fc6a8673cf2",
-	424242: "ead04e5a90214a5f69c243b9ea79dff63b4e0c8c2fa995e67de2fa1263bbcfc2",
+	0: "0d0e2467ebeae13f4488c149ffa78ad2076f89ea7e03a19813d3a6f2c477a828",
+	7: "385a44c2c4d38d76337421a40179f7ae718ab18806ba350144c55be2201701f2",
+	99: "18023a3de694d35d42965b58c16543b2255b48c7f1e3ec59802f60cba4a03b5e",
+	384: "73d75968e156c0b748e953f085a86578a83a026f84249abb7f833059cb38677a",
+	424242: "13c18d75c3d794bcce09db1c204f12d831bfdf3e43d431e2752b603ca1e7d210",
 }
 
 

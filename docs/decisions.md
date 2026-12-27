@@ -2,6 +2,12 @@
 
 Short log of calls that shape code and data. Newest first.
 
+## 2026-12-27 Nearby actions on a controller (slice 813)
+
+On the farm and in walkable tunnels, LB + RB opens HERE when the prompt has a menu action. A takes the first row. The other rows include everything folded into "+N more". Each row keeps the same tractor until the menu closes. A gray row says why it stopped working. The usual groups still have all their rows.
+
+At a low tank, move down to Dip the tank before pouring. Open the menu again and press A to calibrate. Pouring or driving changes the fuel, so a new dip is needed. The pump keeps A outside the menu.
+
 ## 2026-12-23: Pictures for the other three endings (slice 579)
 
 Naming the Standard-Bearer, signing the Dealer Agreement and hanging the compliance sign each get a chapter card and a picture: `bearer`, `breeder` and `wild`. They follow the same rules as the five of slice 576.
@@ -4231,3 +4237,13 @@ PLAY TOGETHER ON THIS PC on the title screen starts a second copy on another mon
 ## 2026-12-26 - The people and places of the side quests are canon (slice 627)
 
 The side quests can add people and places of their own. `docs/canon.md` now names six more neighbors and the places in the fifteen quests, and says what stays there after the players go home. Where the players get a choice, the book leaves it to them.
+
+## 2026-12-27 - The remaining skill rewards (slice 807)
+
+All 18 quiet milestones now have rewards. The host uses the acting player's steps in `data/skills.json`. A step replaces the earlier value for that perk. The vent map at level 5 and both brush shortcuts still work.
+
+- The maze map already shows every passage on arrival. Navigation widens the trail dots so it is easier to retrace a walk. Stray cases have no timer. Bypass gives more presses for both clean and tidy, rounded to whole presses. The host replays a lamp string or case and grades it at its own level for that player. It ignores the grade the guest sends, so a level-up on the way never loses finished work.
+- Electrics adds slots to the same daily box. Tidy repairs count as neat from level 30. Archaeology keeps every rare patch and adds one more winning face out of six for the same day's patch.
+- A chat gives only 2 friendship points. To make small gains count, Relationships spreads tenths across ten farm days. A higher level keeps each earlier bonus day. Only positive chat and gift gains and chime XP grow. The daily friendship cap stays in place.
+- Piloting uses the person booking for every seat. The terminal and host round each seat before adding supplies. The voucher still covers the party. Recovery flights keep their own price.
+- The Belt table marks some true weights at the start. The host checks the proof with the same marks. Each set keeps its own answer, including the third set at level 60, which steps by 7 a day so it matches the easy set only one day in nine. The existing daily stamps and lamp mask have room for the extra work. No new fields or commands.

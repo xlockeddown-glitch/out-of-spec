@@ -127,8 +127,8 @@ static func _sections(page: StringName, farm: Node, player: String) -> Array[Dic
 			return [_section("CREW LOGS", FARMS, _logs(farm)), _section("OLD STANDARDS", FARMS, _old_standards(farm)),
 				_section("THINGS FOR THE HOUSE", FARMS, _decor(farm)), _section("SHOPPING LISTS", FARMS, _lists(farm)),
 				_section("ODD SOCKS", FARMS, _socks(farm)), _section("KITES", YOURS, _kites(farm, player)),
-				_section("STAR PICTURES", YOURS, _stars(farm, player)), _section("TOWN LIGHTS", FARMS, _lamps(farm.lamp_strings, player)), _section("CROCKERY", FARMS, _crockery(farm)), _shapes(farm), _section("ON FOOT", YOURS, foot), _section("LOST PROPERTY", YOURS, _cases(farm, player)),
-				_section("BELT OUTPOST", YOURS, [_row("false_weight", record.count > 0, "Brass weights", summary, "The belt outpost. Two sets a day.")]),
+				_section("STAR PICTURES", YOURS, _stars(farm, player)), _section("TOWN LIGHTS", FARMS, _lamps(farm.lamp_strings, player)), _section("CROCKERY", FARMS, _crockery(farm)), _shapes(farm), _snow(farm, player), _section("ON FOOT", YOURS, foot), _section("LOST PROPERTY", YOURS, _cases(farm, player)),
+				_section("BELT OUTPOST", YOURS, [_row("false_weight", record.count > 0, "Brass weights", summary, "The belt outpost. Two sets a day." if FalseWeight.daily(farm, player) == 2 else "The belt outpost. Three sets a day.")]),
 				_section("OLD SUITS", YOURS, _suits(farm, player)), _section("SURVEY NAILS", YOURS, _survey(farm, player)),
 				_section("PLAY IT BACK", YOURS, [_row("chimes", played > 0, "Chimes", tally_line, "The Hullabaloo square. Three tunes a day.")]),
 				_section("BOTTLE POST", YOURS, [bottles])]
@@ -349,6 +349,17 @@ static func _lamps(book: Dictionary, player: String) -> Array[Dictionary]:
 	rows[0].text = "%s mended. %s. %s neat by you." % [SP811.integer(total), next, SP811.integer(neat)]
 	return rows
 
+
+static func _snow(farm: Node, player: String) -> Dictionary:
+	var found: Array = farm.snow_play.get(player, {}).get("found", [])
+	var names := ["Snow angel", "Holding hands", "Tall friend", "Round friend", "Tiny friend", "The lean", "Hat guest"]
+	var notes := ["A whole set of wings.", "Two friends, four wings.", "Can see over the others.", "Ready to roll.",
+		"Just the right size.", "Practicing for a hill.", "A bird helped with the top."]
+	var rows: Array[Dictionary] = []
+	for i: int in SnowPlay.FINDS.size():
+		var hint := "Try the soft snow east of the snowbank." if i < 2 else "Visit the stands by the snowbank."
+		rows.append(_row("snow_%d" % i, SnowPlay.FINDS[i] in found, names[i], notes[i], hint))
+	return _section("SNOW FRIENDS", YOURS, rows)
 
 static func _shapes(farm: Node) -> Dictionary:
 	# The side is told once the farm has laid its ground: opening a page must not stop the game to lay it.

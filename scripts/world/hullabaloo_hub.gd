@@ -197,13 +197,14 @@ func _mend() -> void:
 	if not can_mend() or QuestsUI.other_panel_open(get_tree()):
 		return
 	var mask := Lamps.today(GameState.lamp_strings, GameState.local_player_id, GameClock.get_day_index())
-	for i: int in Lamps.DAILY:
+	var daily: int = Lamps.daily(GameState, GameState.local_player_id)
+	for i: int in daily:
 		if not mask & (1 << i):
 			var page := Repair.new()
 			page.slot = i
 			add_child(page)
 			return
-	_toast("All three mended. Even the knots look tidy.")
+	_toast("All three mended. Even the knots look tidy." if daily == Lamps.DAILY else "All %d mended. Even the knots look tidy." % daily)
 
 
 func _field_click(key: String, at: Vector2, size: Vector3) -> void:

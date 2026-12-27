@@ -570,8 +570,10 @@ func test_milestone_cards_and_toasts() -> String:
 	var jump: String = "SKILL UP: Stamina 31. Stamina returns 20 % faster. 1 more reward in Skills."
 	if messages != ["SKILL UP: Stamina 9.", "SKILL UP: Stamina 10. Running tires you 10 % slower.", "SKILL UP: Stamina 11.", jump, jump]:
 		errors.append("Wrong host or guest toast: %s" % [messages])
-	if farm.skill_up_text("bypass", 10) != "SKILL UP: Bypass 10.":
-		errors.append("A quiet milestone added words.")
+	if farm.skill_up_text("bypass", 10) != "SKILL UP: Bypass 10. Stray cases allow 15 % more presses.":
+		errors.append("Bypass lost its first reward.")
+	if farm.skill_up_text("bypass", 11) != "SKILL UP: Bypass 11.":
+		errors.append("A quiet level added words.")
 	# From, to, words. A better rate takes the place of the one before it.
 	for row: Array in [
 			["stamina", 1, 60, "SKILL UP: Stamina 60. Running tires you 25 % slower. 1 more reward in Skills."],
@@ -646,6 +648,23 @@ func test_plain_pickup_says_the_extra() -> String:
 		return why)
 
 
+## The newest message as the player sees it on the phone's message page, or what is wrong with it.
+static func newest_message_problem(hud: FieldPhoneHUD, line: String) -> String:
+	if hud.put_away or hud._comms_list.get_child_count() == 0:
+		return "No message is listed."
+	var row: Control = hud._comms_list.get_child(0)
+	var labels: Array[Node] = row.find_children("*", "Label", true, false)
+	var body: Label = labels[-1]
+	if PlayerText.glue(labels[0].text + ": " + body.text) != PlayerText.glue(line):
+		return "It says '%s: %s'." % [labels[0].text, body.text]
+	if not body.is_visible_in_tree() or body.clip_text or body.max_lines_visible != -1 or body.get_visible_line_count() != body.get_line_count():
+		return "Not every line shows."
+	var seen: Rect2 = hud._page_scroll.get_global_rect().grow(1.0)
+	if not seen.encloses(row.get_global_rect()):
+		return "%s is outside the page %s." % [row.get_global_rect(), seen]
+	return ""
+
+
 func test_large_text_with_the_phone_open() -> String:
 	var sizing := preload("res://tests/test_text_size.gd").new()
 	return await sizing._on_a_farm(1.25, func(holder: Node) -> String:
@@ -653,6 +672,7 @@ func test_large_text_with_the_phone_open() -> String:
 		GameState.player_skill_xp[who] = {"stamina": GameState.xp_for_level(60), "suit_ops": GameState.xp_for_level(60)}
 		var hud: FieldPhoneHUD = sizing.HudScene.instantiate()
 		holder.add_child(hud)
+		hud.set_page(FieldPhoneHUD.Page.COMMS, false)
 		var line: String = GameState.skill_up_text("scavenging", 60)
 		hud.push_log(line)
 		var menu := SkillsUI.new()
@@ -661,11 +681,10 @@ func test_large_text_with_the_phone_open() -> String:
 		menu._lay_out(GameState.skill_ids().size() + 1)
 		await sizing._frames(8)
 		var problems: Array[String] = [sizing._outside(menu) + sizing._outside(hud)]
-		if hud.put_away or not hud._log_label.is_visible_in_tree() or not hud._log_label.text.contains(PlayerText.glue(line)) \
-				or hud._log_label.size.y > hud._log_scroll.size.y or hud._log_label.size.x > hud._log_scroll.size.x:
-			problems.append("The level-up line did not fit the open phone.")
-		# The longest jumps short of level 99, whose title alone takes three lines.
-		# Earthworks takes three as well: its own sentence is long, and it still fits the card.
+		var misfit: String = newest_message_problem(hud, line)
+		if misfit != "":
+			problems.append("The level-up line did not fit the open phone: " + misfit)
+		# The longest jumps short of level 99.
 		for row: Array in [["stamina", 60], ["stamina", 59], ["suit_ops", 60], ["earthworks", 60]]:
 			hud._log_lines.clear()
 			GameState._previous_level = 1
@@ -673,11 +692,9 @@ func test_large_text_with_the_phone_open() -> String:
 			GameState._previous_level = 0
 			hud.push_log(line)
 			await sizing._frames(4)
-			# The card leaves the heading out here, and only here.
-			if not line.contains(" more reward") or hud._log_label.text != PlayerText.glue(line.trim_prefix("SKILL UP: ")) \
-					or hud._log_label.get_line_count() != (3 if row[0] == "earthworks" else 2) or hud._log_label.size.x > hud._log_scroll.size.x \
-					or hud._log_label.size.y > hud._log_scroll.size.y:
-				problems.append("%d lines, %s in %s: %s" % [hud._log_label.get_line_count(), hud._log_label.size, hud._log_scroll.size, hud._log_label.text])
+			misfit = newest_message_problem(hud, line)
+			if not line.contains(" more reward") or misfit != "":
+				problems.append("%s: %s" % [line, misfit])
 		for id: String in ["stamina", "suit_ops", "scavenging"]:
 			var card: PanelContainer = menu._cards[id]
 			var effects: Label = card.get_child(0).get_child(1)

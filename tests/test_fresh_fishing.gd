@@ -360,6 +360,7 @@ func test_all_steps_from_each_device_beside_the_phone() -> String:
 		if away: GameSettings.toggle_phone()
 		var phone: FieldPhoneHUD = preload("res://ui/field_phone_hud.tscn").instantiate()
 		root.add_child(phone)
+		FishingUI._forget_seen()  # another suite may have shown a smaller mark
 		var ui: FishingUI = FishingUI.open_fishing(root, TANK)
 		ui.set_process(false)
 		var why: String = ""
@@ -497,9 +498,9 @@ func test_the_limit_just_under_and_over_for_easy_double_junk_and_rare() -> Strin
 	var why: String = ""
 	for kind: String in ["easy", "double", "junk", "steady", "special"]:
 		var limit: int = FishingBar.deadline({"style": kind, "special": kind == "special"})
-		if limit != (FishingBar.MAX_MSEC if kind == "special" else (20000 if kind == "steady" else 8000)):
+		if limit != (FishingBar.MAX_MSEC if kind == "special" else (20550 if kind == "steady" else 8550)):
 			why = "Limit for " + kind
-		for age: int in [limit - 600, limit + 600]:
+		for age: int in [limit - 600, limit - 250, limit + 600]:
 			farm._fish_last_bite.clear()
 			farm._angling.clear()
 			if not farm.fish_bite(TANK, ME).ok:

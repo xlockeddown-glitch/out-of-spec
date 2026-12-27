@@ -30,6 +30,7 @@ signal suits_changed
 signal forage_changed
 signal bottles_changed
 signal skipping_changed
+signal snow_play_changed
 signal old_shapes_changed
 signal crockery_changed
 signal nails_changed
@@ -632,6 +633,8 @@ const Bottles: GDScript = preload("res://scripts/world/river_bottles.gd")
 var bottle_post: Dictionary = {}
 var skip_day: Dictionary = {}
 var skip_records: Dictionary = {}
+var snow_play: Dictionary = {}
+var _snow_turns: Dictionary[String, Dictionary] = {}
 var old_shapes: Dictionary = {}
 var _brushing: Dictionary[String, Dictionary] = {}
 var crockery: Dictionary = {}
@@ -1190,6 +1193,19 @@ var _phone_shown: int = 0
 ## Live delivery can overtake a backlog of unheard notices.
 var _phone_shown_ahead: Dictionary = {}
 var _phone_delivery_serial: int = 0
+## Serial to the clock time a line came in, for the kept lines of this session. A scene change
+## keeps them; a loaded farm's old lines have none. Per machine, not saved, like the two below.
+var _phone_times: Dictionary = {}
+## The times that go with the last phone_replay_lines, line by line.
+var phone_replay_times: PackedStringArray = []
+## Which of those lines this player has not looked at, line by line.
+var phone_replay_unread: Array[bool] = []
+## News on the phone's COMMS page that this player has not looked at.
+var phone_unread_log: bool = false
+## The serials of the kept lines among it. A line only the phone itself wrote ("Saved.") has none
+## and is gone with its scene.
+var _phone_unread: Dictionary = {}
+var phone_unread_letter: bool = false
 ## Last day the evening storm forecast / the storm-morning line was posted to the phone (-1 = never).
 ## Saved, so neither repeats after a scene change or a load.
 var _storm_forecast_day: int = -1
@@ -2031,6 +2047,7 @@ func new_farm() -> void:
 	else:
 		_phone_shown = 0
 		_phone_shown_ahead.clear()
+		_forget_phone_session()
 
 
 ## A new farm gets a new seed once; everything random follows from it.
@@ -2111,6 +2128,7 @@ func set_world_seed(p_seed: int) -> void:
 	rng.seed = p_seed
 	_seed_sensors()
 	if changed:
+		_snow_turns.clear()
 		_brushing.clear()
 		# Today's trays come from the seed, so what was mended today goes with the old one.
 		if not crockery.is_empty():
@@ -2223,7 +2241,7 @@ const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "s
 	"show_tarantulas", "stray_cases",
 	"vent_spider_lost_day", "pack_wrapped",
 	"letters",
-	"old_shapes", "crockery", "station_gifts"]
+	"snow_play", "old_shapes", "crockery", "station_gifts"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
@@ -2238,8 +2256,8 @@ const NOT_SAVED: Array[String] = [
 	"certainty_stage", "certainty_log",
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
 	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "pucker_refuge", "elevator_stage", "elevator_ride", "elevator_book", "elevator_second", "elevator_five", "elevator_told", "elevator_swap", "elevator_vigil", "elevator_left", "elevator_why", "elevator_plate_top", "elevator_tea", "umbra_stage", "burrow_end_stage", "maybe_yard_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
-	"walk_heaters", "_foraging", "_taming", "_pet_bag", "_mining", "_miners", "_pole_steps", "_cooking", "_chefs", "_fish_bites", "_fish_last_bite", "_angling", "_coffee_tickets", "_coffee_shifts", "_last_shift", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
-	"_brushing", "tray_site", "_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
+	"walk_heaters", "_foraging", "_taming", "_pet_bag", "_mining", "_miners", "_pole_steps", "_cooking", "_chefs", "_fish_bites", "_fish_last_bite", "_angling", "_coffee_tickets", "_coffee_shifts", "_last_shift", "_phone_shown", "_phone_shown_ahead", "_phone_times", "_phone_unread", "phone_replay_unread", "phone_replay_times", "phone_unread_log", "phone_unread_letter", "_phone_delivery_serial",
+	"_snow_turns", "_brushing", "tray_site", "_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage", "line_stage", "somewhere_stage",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
@@ -2742,6 +2760,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 		return "Bad kite book."
 	if StarPictures.problem(data) != "":
 		return StarPictures.BAD
+	if not SnowPlay.valid(data.get("snow_play", {}), [HOST_PLAYER_ID] + data.get("guest_ids", {}).values(), floori(umbra_now) + 1):
+		return "Bad snow record."
 	if not OldShapes.valid(data.get("old_shapes", {}), [HOST_PLAYER_ID] + data.get("guest_ids", {}).values()):
 		return "Bad old shapes record."
 	if not Crockery.valid(data.get("crockery", {}), data.world_seed, [HOST_PLAYER_ID] + data.get("guest_ids", {}).values()):
@@ -3182,6 +3202,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	# put_farm alone, so lines a toast-only scene received stay unheard for the phone.
 	_phone_shown = phone_count
 	_phone_shown_ahead.clear()
+	_forget_phone_session()
 	_hold_deep_rover()
 	RiverSave.settle(self)
 	_nudge_surface_rovers()
@@ -3211,6 +3232,8 @@ func farm_from_dict(data: Dictionary) -> String:
 		for who: String in CoopWalkers.lines.keys():
 			CoopWalkers.fishing_pose(who, "")  # a loaded farm has no line out, here or on a guest
 	_foraging.clear()
+	_snow_turns.clear()
+	SnowPlay.thaw(snow_play, GameClock.get_day_index())
 	_brushing.clear()
 	old_shapes = OldShapes.today(old_shapes, GameClock.get_day_index())
 	_taming.clear()
@@ -3346,6 +3369,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	false_weights_changed.emit()
 	suits_changed.emit()
 	forage_changed.emit()
+	snow_play_changed.emit()
 	old_shapes_changed.emit()
 	crockery_changed.emit()
 	meetings_changed.emit()
@@ -5179,15 +5203,32 @@ func _perk_step(perk: Dictionary, level: int) -> Dictionary:
 	if not perk.get("steps") is Array or typeof(perk.get("base")) not in [TYPE_INT, TYPE_FLOAT]:
 		return {}
 	var best: Dictionary = {}
+	var previous: int = 0
 	for step: Variant in perk.steps:
 		if not step is Dictionary or typeof(step.get("level")) not in [TYPE_INT, TYPE_FLOAT] \
 				or typeof(step.get("value")) not in [TYPE_INT, TYPE_FLOAT]:
 			return {}
 		var value: float = step.value
-		if float(step.level) not in [10.0, 30.0, 60.0] or not is_finite(value) or value < 0.0 \
-				or (perk.base == 1 and value == 0.0) or (perk.base == 0 and value > 1.0):
+		if float(step.level) not in [10.0, 30.0, 60.0] or step.level <= previous or not is_finite(value) or value <= 0.0:
 			return {}
-		if step.level <= level and step.level > best.get("level", 0):
+		previous = int(step.level)
+		match perk.id:
+			"extra_strings":
+				if value not in [1.0, 2.0]:
+					return {}
+			"extra_weight", "tidy_neat", "extra_refills":
+				if value != 1.0:
+					return {}
+			"weight_hint", "shuttle_fare":
+				if value < 0.5 or value >= 1.0:
+					return {}
+			"vent_trail", "case_presses", "rare_shape", "social_gain":
+				if value <= 1.0 or value > 2.0:
+					return {}
+			_:
+				if perk.base == 0 and value > 1.0:
+					return {}
+		if step.level <= level:
 			best = step
 	return best
 
@@ -5198,6 +5239,15 @@ const PERK_BASES: Dictionary[String, Array] = {
 	"run_drain": ["stamina", 1.0], "stamina_refill": ["stamina", 1.0], "climb_drain": ["climbing", 1.0],
 	"lamp_reach": ["spelunking", 1.0], "air_use": ["suit_ops", 1.0], "extra_refills": ["suit_ops", 0.0],
 	"extra_find": ["scavenging", 0.0],
+	"vent_trail": ["navigation", 1.0],
+	"case_presses": ["bypass", 1.0],
+	"extra_strings": ["electrics", 0.0],
+	"tidy_neat": ["electrics", 0.0],
+	"rare_shape": ["archaeology", 1.0],
+	"social_gain": ["relationships", 1.0],
+	"shuttle_fare": ["piloting", 1.0],
+	"weight_hint": ["metrology_theory", 1.0],
+	"extra_weight": ["metrology_theory", 0.0],
 }
 
 
@@ -5213,7 +5263,8 @@ func _perk_row(perk_id: String) -> Dictionary:
 			push_error("Perk \"%s\" is not in PERK_BASES, so it does nothing." % perk_id)
 		return {}
 	var perk: Dictionary = DataManager.get_record(SKILLS_TABLE, perk_id, "perks")
-	if typeof(perk.get("base")) not in [TYPE_INT, TYPE_FLOAT] or perk.base != PERK_BASES[perk_id][1] \
+	if not perk.get("id") is String or perk.id != perk_id \
+			or typeof(perk.get("base")) not in [TYPE_INT, TYPE_FLOAT] or perk.base != PERK_BASES[perk_id][1] \
 			or not perk.get("skill") is String or perk.skill != PERK_BASES[perk_id][0] or not DataManager.has_record(SKILLS_TABLE, perk.skill, "skills"):
 		return {}
 	return perk
@@ -5426,8 +5477,15 @@ func skill_up_text(skill_id: String, level: int) -> String:
 ## The levels that gave the skill's perks in use at `level`, leaving older rates behind.
 func _perk_levels(skill_id: String, level: int) -> Array[int]:
 	var levels: Array[int] = []
+	# The maze map and brush shortcuts predate the perk table.
+	if skill_id in ["navigation", "archaeology"] and level >= 10:
+		levels.append(10)
+	if skill_id == "archaeology" and level >= 30:
+		levels.append(30)
 	for row: Dictionary in DataManager.get_records(SKILLS_TABLE, "perks"):
-		var perk: Dictionary = _perk_row(str(row.get("id", "")))
+		if not row.get("skill") is String or row.skill != skill_id or not row.get("id") is String:
+			continue
+		var perk: Dictionary = _perk_row(row.id)
 		if perk.get("skill") == skill_id:
 			var step: Dictionary = _perk_step(perk, level)
 			if not step.is_empty():
@@ -5595,6 +5653,14 @@ func beside_in_dome(npc_id: String, player_id: String = "") -> bool:
 	return place_of(_player(player_id)) == ZonePresence.DOME and str(npc_pose(npc_id).get("zone", "")) == NpcRounds.DOME
 
 
+## Spread tenths over ten days. A higher rate keeps every bonus day the
+## lower rate had, even on a two-point chat. No fractions need saving.
+func social_gain(points: int, day: int, player_id: String) -> int:
+	var tenths: int = roundi(points * skill_perk("social_gain", player_id) * 10)
+	var turn: int = (day * 3) % 10
+	return tenths / 10 + int(turn < tenths % 10)
+
+
 ## Host: Relationships XP and mood effects, once per NPC per day per player.
 func talk_to_npc(npc_id: String, player_id: String = "") -> String:
 	if FarmCommands.guest:
@@ -5616,8 +5682,8 @@ func talk_to_npc(npc_id: String, player_id: String = "") -> String:
 	var day: int = GameClock.get_day_index()
 	var own: Dictionary = _talked_on.get_or_add(who, {})
 	own[npc_id] = day
-	_award_xp("talk_npc", who)
 	NpcMoods.event(self, "talk", "", who, npc_id)
+	_award_xp("talk_npc", who)
 	return ""
 
 
@@ -5961,6 +6027,9 @@ func _forget_a_guest(players: Array[String]) -> void:
 			if fish_paid.erase(player_id):
 				fish_paid_changed.emit()
 			_foraging.erase(player_id)
+			_snow_turns.erase(player_id)
+			if snow_play.erase(player_id):
+				snow_play_changed.emit()
 			_brushing.erase(player_id)
 			if old_shapes.get("done", {}).erase(player_id):
 				old_shapes_changed.emit()
@@ -8046,8 +8115,30 @@ func post_phone(text_in: String, owner_id: String = "") -> void:
 func phone_deliver(text: String, serial: int) -> void:
 	var previous: int = _phone_delivery_serial
 	_phone_delivery_serial = serial
+	_phone_times[serial] = GameClock.format_now()
+	_phone_times.erase(serial - PHONE_LOG_MAX)
+	_phone_unread.erase(serial - PHONE_LOG_MAX)
 	phone_message.emit(text)
 	_phone_delivery_serial = previous
+
+
+func _forget_phone_session() -> void:
+	_phone_times.clear()
+	phone_forget_unread()
+
+
+## COMMS is open: everything on it is read.
+func phone_forget_unread() -> void:
+	phone_unread_log = false
+	phone_unread_letter = false
+	_phone_unread.clear()
+
+
+## The phone shows a new line on a page nobody is looking at, a kept one while it is delivered.
+func phone_note_unread() -> void:
+	phone_unread_log = true
+	if _phone_delivery_serial > 0:
+		_phone_unread[_phone_delivery_serial] = true
 
 
 ## Quest offers, quest progress and job-board lines. A scene reload must not
@@ -8083,6 +8174,8 @@ func phone_mark_shown(serial: int = 0) -> void:
 ## Fill spare room up to count with recent ordinary lines, within a bounded lookback.
 func phone_replay_lines(count: int) -> PackedStringArray:
 	var out: PackedStringArray = PackedStringArray()
+	phone_replay_times = PackedStringArray()
+	phone_replay_unread = []
 	if count <= 0:
 		return out
 	var dialogue: Dictionary = QuestEngine.dialogue_notices()
@@ -8094,6 +8187,11 @@ func phone_replay_lines(count: int) -> PackedStringArray:
 			continue
 		first_unheard = mini(first_unheard, index)
 		out.append(phone_log[index])
+		phone_replay_times.append(_phone_times.get(serial, ""))
+		# Lines that came without a phone on screen join older news still waiting: they may push it out.
+		if not _phone_unread.is_empty():
+			_phone_unread[serial] = true
+		phone_replay_unread.append(_phone_unread.has(serial))
 		phone_mark_shown(serial)
 	if out.size() >= count:
 		return out
@@ -8102,6 +8200,8 @@ func phone_replay_lines(count: int) -> PackedStringArray:
 		var line: String = phone_log[index]
 		if not is_quest_or_job_notice(line) and not dialogue.has(line) and not QuestEngine.is_old_notice(line):
 			out.insert(0, line)
+			phone_replay_times.insert(0, _phone_times.get(first_serial + index, ""))
+			phone_replay_unread.insert(0, _phone_unread.has(first_serial + index))
 			if out.size() >= count:
 				break
 	return out
@@ -8276,12 +8376,13 @@ func book_shuttle(moon: String, party_ids: Array, player_id: String = "") -> Str
 	var hub_ready: bool = Shuttle.is_moon(moon) and ZoneData.is_playable(StringName(moon))
 	if moon == Shuttle.HULLABALOO and not has_reached(Shuttle.PHOBOS):
 		return Hullabaloo.line("phobos_first")
-	var total: int = Shuttle.fare() * party.size()
+	var rate: float = skill_perk("shuttle_fare", id)
+	var total: int = Shuttle.fare(rate) * party.size()
 	# The leaflet's voucher pays for everyone. Two who press at once stand in one party, so the
 	# second press finds them gone from the farm: nobody pays for a trip they thought was free.
 	var free: bool = moon == Shuttle.HULLABALOO and hullabaloo_voucher == Hullabaloo.HELD
 	var purse: int = maxi(credits, total) if free else credits
-	var reason: String = Shuttle.trip_problem(moon, lab_level(), shuttle_licensed, purse, party.size(), GameClock.elapsed_days, hub_ready)
+	var reason: String = Shuttle.trip_problem(moon, lab_level(), shuttle_licensed, purse, party.size(), GameClock.elapsed_days, hub_ready, rate)
 	if reason != "":
 		return reason
 	if free:
@@ -8386,8 +8487,8 @@ func expedition_quest_taken(player_id: String) -> bool:
 ## What an expedition would cost the party at the terminal now ({ fare, needed, buy,
 ## supplies, total }, Shuttle.expedition_cost): the host books with it, and the terminal's
 ## panel shows it (a guest's copy has the synced camp supplies).
-func expedition_cost(people: int) -> Dictionary:
-	return Shuttle.expedition_cost(people, camp_supplies)
+func expedition_cost(people: int, player_id: String = "") -> Dictionary:
+	return Shuttle.expedition_cost(people, camp_supplies, skill_perk("shuttle_fare", player_id))
 
 
 ## Books an expedition to `moon` (Deimos) for the party at the pad's terminal. Runs on
@@ -8413,10 +8514,10 @@ func book_expedition(moon: String, party_ids: Array, shown_total: int, player_id
 	if expedition_quest_taken(id):
 		open_camp(moon)
 	var reason: String = Shuttle.expedition_problem(moon, lab_level(), shuttle_licensed, credits, party.size(), GameClock.elapsed_days,
-		hub_ready, lab_gate_level(permit), lab_gate_open(permit), expedition_quest_taken(id), camp_supplies)
+		hub_ready, lab_gate_level(permit), lab_gate_open(permit), expedition_quest_taken(id), camp_supplies, skill_perk("shuttle_fare", id))
 	if reason != "":
 		return reason
-	var cost: Dictionary = expedition_cost(party.size())
+	var cost: Dictionary = expedition_cost(party.size(), id)
 	if shown_total != int(cost["total"]):
 		return Shuttle.text("expedition_changed_text") % SP811.integer(int(cost["total"]))
 	add_credits(-int(cost["total"]))
@@ -8457,11 +8558,12 @@ func book_long_haul(place: String, party_ids: Array, shown_total: int, player_id
 		if shuttle_trips.has(flyer):
 			return Shuttle.text("haul_already_text")
 	var permit: String = "expedition_permit"
+	var rate: float = skill_perk("shuttle_fare", id)
 	var reason: String = Shuttle.haul_problem(place, lab_level(), shuttle_licensed, credits, party.size(), GameClock.elapsed_days,
-		_haul_hub_ready(place), lab_gate_level(permit), lab_gate_open(permit), camp_supplies)
+		_haul_hub_ready(place), lab_gate_level(permit), lab_gate_open(permit), camp_supplies, rate)
 	if reason != "":
 		return reason
-	var cost: Dictionary = Shuttle.haul_cost(place, party.size(), camp_supplies)
+	var cost: Dictionary = Shuttle.haul_cost(place, party.size(), camp_supplies, rate)
 	if shown_total != int(cost["total"]):
 		return Shuttle.text("expedition_changed_text") % SP811.integer(int(cost["total"]))
 	add_credits(-int(cost["total"]))
@@ -8839,8 +8941,11 @@ func _age_structures() -> void:
 
 
 func _on_day_started(day: int) -> void:
+	SnowPlay.thaw(snow_play, day)
+	prune_snow()
 	old_shapes = OldShapes.today(old_shapes, day)
 	prune_shapes()
+	snow_play_changed.emit()
 	old_shapes_changed.emit()
 	skip_day = Skipping.today(self)
 	skipping_changed.emit()
@@ -12496,7 +12601,11 @@ func fuel_gauge_target(player_id: String = "") -> Dictionary:
 ## rack_only (the menu's TAKE OR STOW row) never pours or buys.
 func fuel_can_plan(player_id: String = "", rack_only: bool = false) -> Dictionary:
 	var who: String = _player(player_id)
-	var beside: String = _fuel_beside(who)
+	return fuel_can_at(who, _fuel_beside(who), rack_only)
+
+
+## The open menu keeps the original rover even if another one comes closer.
+func fuel_can_at(who: String, beside: String, rack_only: bool = false) -> Dictionary:
 	if beside != "":
 		var there: Variant = _rover_pose_now(beside)
 		var at: Vector3 = there if there is Vector3 else Vector3.ZERO
@@ -12589,23 +12698,27 @@ func buy_electric_scooter(player_id: String = "") -> String:
 	return ""
 
 
-func buy_fuel_can(player_id: String = "") -> String:
-	if FarmCommands.guest:
-		return "The host handles fuel cans."
-	var who: String = _player(player_id)
+func buy_can_problem(who: String) -> String:
 	if not fuel_at_bram_bay(who):
 		return "Walk to Bram's bay, or park the rover in it, then buy a can."
 	if RoverFuel.holding(fuel_can_in_hand(who)):
 		return "Your hands are full. Pour the can in or stow it on a rover first."
+	return "" if credits >= RoverFuel.CAN_PRICE_CR else free_can_problem(who)
+
+
+func buy_fuel_can(player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "The host handles fuel cans."
+	var who: String = _player(player_id)
+	var problem: String = buy_can_problem(who)
+	if problem != "":
+		return problem
 	if credits >= RoverFuel.CAN_PRICE_CR:
 		add_credits(-RoverFuel.CAN_PRICE_CR)
 		fuel_in_hand[who] = RoverFuel.CAN_L
 		fuel_changed.emit()
 		post_phone("BRAM: " + _bram_fuel_line("fuel_can", "Ten liters, thirty credits. Pour it before you name the boulder."))
 		return ""
-	var problem: String = free_can_problem(who)
-	if problem != "":
-		return problem
 	_fuel_kind_day[who] = GameClock.get_day_index()
 	fuel_in_hand[who] = RoverFuel.KIND_CAN_L
 	fuel_changed.emit()
@@ -12629,10 +12742,7 @@ func free_can_problem(player_id: String) -> String:
 	return ""
 
 
-func pour_fuel(rover_id: String, player_id: String = "") -> String:
-	if FarmCommands.guest:
-		return "The host handles fuel cans."
-	var who: String = _player(player_id)
+func pour_problem(rover_id: String, who: String) -> String:
 	var target: String = _can_rover_id(rover_id)
 	if rover_id == "" or target == "":
 		return "There is no rover there."
@@ -12640,6 +12750,17 @@ func pour_fuel(rover_id: String, player_id: String = "") -> String:
 		return "Get out of the rover before you pour."
 	if not fuel_actor_near(who, rover_id):
 		return "Stand on foot beside the rover before pouring."
+	return ""
+
+
+func pour_fuel(rover_id: String, player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "The host handles fuel cans."
+	var who: String = _player(player_id)
+	var problem: String = pour_problem(rover_id, who)
+	if problem != "":
+		return problem
+	var target: String = _can_rover_id(rover_id)
 	var tank: float = rover_fuel_liters(rover_id)
 	var hand: float = fuel_can_in_hand(who)
 	var rack: float = fuel_can_on_rover(rover_id)
@@ -12745,8 +12866,6 @@ var _fuel_dips: Dictionary = {}
 
 ## Why `who` cannot work at `rover_id`'s tank on foot right now, or "".
 func _fuel_tank_problem(rover_id: String, who: String) -> String:
-	if FarmCommands.guest:
-		return "The host handles the fuel tank."
 	if rover_id == "" or _tank_id(rover_id) == "":
 		return "There is no rover there."
 	if _walkers().is_riding(who) or not _walkers().is_out(who):
@@ -12769,11 +12888,8 @@ func rover_stopped(rover_id: String) -> bool:
 	return true
 
 
-## Dips `rover_id`'s tank with the dipstick (slice 374). Costs FUEL_DIP_MINUTES.
-## Returns a refusal string or { liters, gauge, text, band }.
-## Counted in action_counts (FUEL_DIP_COUNT, no XP).
-func dip_fuel_tank(rover_id: String, player_id: String = "") -> Variant:
-	var who: String = _player(player_id)
+## The same checks for a preview and for the host, before any clock or sensor changes.
+func dip_problem(rover_id: String, who: String) -> String:
 	var problem: String = _fuel_tank_problem(rover_id, who)
 	if problem == "" and not owned_standards.has(DIPSTICK_ID):
 		problem = "The dipstick is not on the colony."
@@ -12783,6 +12899,17 @@ func dip_fuel_tank(rover_id: String, player_id: String = "") -> Variant:
 		problem = TagOut.refusal(self, DIPSTICK_ID)
 	if problem == "" and GameClock.waits_within(FUEL_DIP_MINUTES / 1440.0):
 		problem = NO_TIME_TONIGHT
+	return problem
+
+
+## Dips `rover_id`'s tank with the dipstick (slice 374). Costs FUEL_DIP_MINUTES.
+## Returns a refusal string or { liters, gauge, text, band }.
+## Counted in action_counts (FUEL_DIP_COUNT, no XP).
+func dip_fuel_tank(rover_id: String, player_id: String = "") -> Variant:
+	var who: String = _player(player_id)
+	if FarmCommands.guest:
+		return "The host handles the fuel tank."
+	var problem: String = dip_problem(rover_id, who)
 	if problem != "":
 		return problem
 	GameClock.advance(FUEL_DIP_MINUTES / 1440.0)
@@ -12805,16 +12932,29 @@ func dip_fuel_tank(rover_id: String, player_id: String = "") -> Variant:
 	return { "liters": dipped, "gauge": gauge, "text": line, "band": band }
 
 
+const DIP_FIRST: String = "Dip the tank first, so the gauge has something to match."
+
+
+func gauge_problem(rover_id: String, who: String) -> String:
+	var problem: String = _fuel_tank_problem(rover_id, who)
+	if problem != "":
+		return problem
+	# Only the host keeps the dip ledger. Guests preview their accepted dip.
+	if not FarmCommands.guest and _fuel_dips.get(_tank_id(rover_id), -1) != GameClock.get_day_index():
+		return DIP_FIRST
+	return ""
+
+
 ## Calibrates the shared fuel gauge against the dipstick beside `rover_id`, after
 ## a dip of that rover the same day with no driving or pouring since. Goes through
 ## calibrate(), so it leaves a normal record. Returns "" or the refusal.
 func calibrate_fuel_gauge(rover_id: String, player_id: String = "") -> String:
 	var who: String = _player(player_id)
-	var problem: String = _fuel_tank_problem(rover_id, who)
+	if FarmCommands.guest:
+		return "The host handles the fuel tank."
+	var problem: String = gauge_problem(rover_id, who)
 	if problem != "":
 		return problem
-	if _fuel_dips.get(_tank_id(rover_id), -1) != GameClock.get_day_index():
-		return "Dip the tank first, so the gauge has something to match."
 	var record: Dictionary = calibrate(FUEL_GAUGE_ID, who, true, 0.0, "", true)
 	if record.is_empty():
 		return "The fuel gauge could not be calibrated."
@@ -14447,13 +14587,16 @@ func play_it_back(day: int, slot: int, notes: String, player_id: String = "") ->
 	if not Chimes.valid(next, guest_ids):
 		return {"ok": false, "reason": "The book is full."}
 	chimes = next
-	var xp := int(DataManager.get_record(SKILLS_TABLE, "chimes_%d" % notes.length(), "xp_sources").xp)
+	var source: Dictionary = DataManager.get_record(SKILLS_TABLE, "chimes_%d" % notes.length(), "xp_sources")
+	var xp: int = social_gain(int(source.xp), day, who)
 	_walk_xp("relationships", xp, who)
 	chimes_changed.emit()
 	return {"ok": true, "xp": xp}
 
 
-func mend_lamps(day: int, slot: int, actions: String, grade: String, player_id: String = "") -> Dictionary:
+## The host grades the replayed log at its own level for the player. The guest's claim is ignored,
+## since a guest can level up on the host before its copy hears of it.
+func mend_lamps(day: int, slot: int, actions: String, _claim: String, player_id: String = "") -> Dictionary:
 	var who := _player(player_id)
 	var walkers := _walkers()
 	var pose: Array = walkers.moon_poses(Shuttle.HULLABALOO).get(who, [])
@@ -14463,23 +14606,24 @@ func mend_lamps(day: int, slot: int, actions: String, grade: String, player_id: 
 	if day != GameClock.get_day_index():
 		return {"ok": false, "reason": Lamps.NEW_DAY}
 	var mask := Lamps.today(lamp_strings, who, day)
-	if slot < 0 or slot >= Lamps.DAILY or mask & (1 << slot):
+	if slot < 0 or slot >= Lamps.daily(self, who) or mask & (1 << slot):
 		return {"ok": false, "reason": Lamps.GONE}
 	var job := Lamps.new(Lamps.draw(world_seed, day, slot))
-	if not job.replay(actions) or job.grade() != grade:
+	if not job.replay(actions):
 		return {"ok": false, "reason": "Check the string again."}
+	var grade: String = job.grade(skill_perk("tidy_neat", who) > 0)
 	var players: Dictionary = lamp_strings.get("players", {}).duplicate()
 	var row: Dictionary = players.get(who, {})
 	players[who] = {"day": day, "mask": mask | (1 << slot), "count": row.get("count", 0) + 1,
-		"neat": row.get("neat", 0) + int(job.grade() == "neat")}
+		"neat": row.get("neat", 0) + int(grade == "neat")}
 	var next := {"total": lamp_strings.get("total", 0) + 1, "players": players}
 	if not Lamps.valid(next):
 		return {"ok": false, "reason": "The book is full."}
 	lamp_strings = next
-	var xp := int(DataManager.get_record(SKILLS_TABLE, "lamp_" + job.grade(), "xp_sources").xp)
+	var xp := int(DataManager.get_record(SKILLS_TABLE, "lamp_" + grade, "xp_sources").xp)
 	_walk_xp("electrics", xp, who)
 	lamps_changed.emit()
-	return {"ok": true, "grade": job.grade(), "xp": xp}
+	return {"ok": true, "grade": grade, "xp": xp}
 
 
 ## Host: digs one of today's finds out of Returns Mountain (CurioCase) into `player_id`'s hands,
@@ -18190,6 +18334,8 @@ func dig_problem(at: Vector2i, cached: bool = false) -> String:
 		return UmbraCamp.DIG_REFUSAL
 	if CupboardCrack.on_footprint(at):
 		return AiringCupboard.line("dig")
+	if SnowPlay.reserved(at):
+		return SnowPlay.KEEP
 	if SnowBank.on_footprint(at):
 		return WhiteWalk.line("dig")
 	if QuillShip.on_footprint(at):  # slice 408
@@ -18267,6 +18413,8 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 		return UmbraCamp.DIG_REFUSAL
 	if CupboardCrack.on_footprint(at):
 		return AiringCupboard.line("dig")
+	if SnowPlay.reserved(at):
+		return SnowPlay.KEEP
 	if SnowBank.on_footprint(at):
 		return WhiteWalk.line("dig")
 	if QuillShip.on_footprint(at):  # slice 408
@@ -19908,6 +20056,15 @@ static func animal_true_weight_kg(seed_value: int, group_id: String, day: int, b
 	return base_kg * (1.0 + frac * spread_frac)
 
 
+func scale_problem() -> String:
+	if is_tagged(HANGING_SCALE_ID):
+		return TagOut.refusal(self, HANGING_SCALE_ID)
+	var scale: DriftingSensor = get_sensor(HANGING_SCALE_ID)
+	if scale == null or scale.get_band() == DriftingSensor.Band.OUT_OF_TOLERANCE or scale.is_overdue(GameClock.get_day_index()):
+		return "Scale out of tolerance. Calibrate it first."
+	return ""
+
+
 ## Weighs one trusting animal from `group_id` on the hanging field scale.
 ## Host-authoritative (one accepted weighing per farm per day [PLACEHOLDER]).
 ## Accepted only when the scale is within MPE (not red) and not overdue.
@@ -19929,17 +20086,15 @@ func weigh_animal(group_id: String, player_id: String = "") -> Dictionary:
 	var true_kg: float = animal_true_weight_kg(world_seed, group_id, today, base_kg, spread)
 	var scale: DriftingSensor = get_sensor(HANGING_SCALE_ID)
 	var reading_kg: float = maxf(0.0, true_kg + (scale.error if scale != null else 0.0))
-	var in_tolerance: bool = (scale != null
-		and scale.get_band() != DriftingSensor.Band.OUT_OF_TOLERANCE
-		and not scale.is_overdue(today))
-	if not in_tolerance:
+	var why: String = scale_problem()
+	if why != "":
 		return {
 			"ok": false,
 			"accepted": false,
 			"group_id": group_id,
 			"reading_kg": reading_kg,
 			"true_kg": true_kg,
-			"reason": "Scale out of tolerance. Calibrate it first.",
+			"reason": why,
 		}
 	animal_weighed_day = today
 	survey_weighings[group_id] = int(survey_weighings.get(group_id, 0)) + 1
@@ -20070,9 +20225,9 @@ func solve_false_weight(day: int, kind: int, named: int, proof: String, player_i
 	if FarmCommands.guest or not _on_belt_trip(who) or depth_of(who) != 0 or walkers.is_riding(who) or CoopBeds.in_bed.has(who) \
 			or entry.get("moon") != Shuttle.BELT or not walkers.spot(entry.pose).distance_to(FalseWeight.TABLE) <= reach:
 		return "Stand beside the round table at the belt."
-	if day != GameClock.get_day_index() or kind not in [0, 1]:
+	if day != GameClock.get_day_index() or kind < 0 or kind >= FalseWeight.daily(self, who):
 		return "The prospectors have brought fresh sets."
-	var game := FalseWeight.new(kind, FalseWeight.answer(world_seed, day, kind))
+	var game := FalseWeight.puzzle(self, who, day, kind)
 	if not game.proves(named, proof):
 		return "Those weighings do not prove it."
 	var previous: Dictionary = FalseWeight.row(false_weights, who)
@@ -20237,7 +20392,8 @@ func climb_slab(day: int, route: int, moves: String, player_id: String = "") -> 
 	return ""
 
 
-func open_stray_case(day: int, which: int, presses: String, claim: String, player_id: String = "") -> Dictionary:
+## Graded by the host like mend_lamps. The guest's claim is ignored.
+func open_stray_case(day: int, which: int, presses: String, _claim: String, player_id: String = "") -> Dictionary:
 	var who := _player(player_id)
 	var walkers := _walkers()
 	var poses: Dictionary = walkers.moon_poses(Shuttle.DEIMOS)
@@ -20255,16 +20411,17 @@ func open_stray_case(day: int, which: int, presses: String, claim: String, playe
 	var lock := StrayCases.new()
 	lock.order = StrayCases.pins(world_seed, day, which)
 	var total: int = stray_cases.get("total", 0)
-	if not lock.replay(presses, claim) or total >= StrayCases.MAX_COUNT:
+	if not lock.replay(presses) or total >= StrayCases.MAX_COUNT:
 		return {"ok": false, "reason": "The lock record didn't match."}
+	var grade: String = StrayCases.grade(lock.order.size(), lock.count, skill_perk("case_presses", who))
 	var opened: int = row.get("opened", 0)
 	var inside := StrayCases.inside(world_seed, opened)
-	players[who] = {"opened": opened + 1, "clean": int(row.get("clean", 0)) + int(claim == "clean"),
+	players[who] = {"opened": opened + 1, "clean": int(row.get("clean", 0)) + int(grade == "clean"),
 		"day": day, "mask": mask | (1 << which)}
 	stray_cases = {"total": total + 1, "players": players}
-	_award_xp("stray_" + claim, who)
+	_award_xp("stray_" + grade, who)
 	stray_cases_changed.emit()
-	return {"ok": true, "grade": claim, "inside": inside}
+	return {"ok": true, "grade": grade, "inside": inside}
 
 
 func forage_taken_today() -> Array[String]:
@@ -20356,6 +20513,83 @@ func dig_survey_nail(slot: int, day: int, player_id: String = "") -> String:
 	return SurveyNails.dig(self, slot, day, _player(player_id))
 
 
+func snow_cancel(ticket: int, player_id: String = "") -> String:
+	var who := _player(player_id)
+	# Zero cancels a start whose ticket has not arrived. Commands from
+	# the same peer are ordered, so this precedes any later start.
+	if who in _snow_turns and (ticket == 0 or _snow_turns[who].ticket == ticket):
+		var turn: Dictionary = _snow_turns[who]
+		_snow_turns.erase(who)
+		if turn.slot == -1:
+			_walkers().snow_pose(who, turn.at, false)
+	return ""
+
+func prune_snow() -> void:
+	for who: String in _snow_turns.keys():
+		var turn: Dictionary = _snow_turns[who]
+		if turn.day != GameClock.get_day_index() or Time.get_ticks_msec() > turn.until or not SnowPlay.here(self, who, turn.at, turn.slot == -1):
+			snow_cancel(turn.ticket, who)
+
+func _snow_problem(who: String, slot: int, at: Vector2, day: int) -> String:
+	if FarmCommands.guest or who not in players_present() or (who != HOST_PLAYER_ID and who not in guest_ids.values()) or day != GameClock.get_day_index():
+		return "The snow has changed."
+	if not SnowPlay.here(self, who, at, slot == -1):
+		return SnowPlay.NEAR
+	if not SnowPlay.open(self, at):
+		return "That snow is covered."
+	if slot == -1:
+		return SnowPlay.problem(snow_play, who, at)
+	return "" if SnowPlay.friend(snow_play, slot).is_empty() else "Someone built here already."
+
+func snow_start(slot: int, day: int, style: String, mode: int, player_id: String = "") -> Dictionary:
+	var who := _player(player_id)
+	prune_snow()
+	if slot not in [-1, 0, 1, 2] or mode not in MinigameSettings.Mode.values() or (style != "" if slot == -1 else not SnowPlay.design(style)):
+		return {"ok": false, "reason": "Check the pieces."}
+	var pose: Array = _walkers().out.get(who, [])
+	if not _walkers().is_pose(pose):
+		return {"ok": false, "reason": SnowPlay.NEAR}
+	var at: Vector2 = Vector2(pose[0], pose[2]) if slot == -1 else SnowPlay.STANDS[slot]
+	var why := _snow_problem(who, slot, at, day)
+	if why != "" or who in _snow_turns or _walkers().hands_busy(who):
+		return {"ok": false, "reason": why if why != "" else "Free your hands first."}
+	var ticket := Time.get_ticks_usec()
+	var quick := slot != -1 and mode in [MinigameSettings.Mode.OFF, MinigameSettings.Mode.RELAXED]
+	var now := Time.get_ticks_msec()
+	_snow_turns[who] = {"ticket": ticket, "day": day, "slot": slot, "at": at, "yaw": pose[3], "style": style,
+		"quick": quick, "from": now + (0 if quick else (2900 if slot == -1 else 5800)),
+		# A stand's turn holds up nobody else, so it waits out a pause or a note. The day still ends it.
+		"until": now + 30000 if slot == -1 else INF}
+	if slot == -1:
+		_walkers().snow_pose(who, at, true)
+	return {"ok": true, "ticket": ticket}
+
+func snow_finish(ticket: int, hits: int, player_id: String = "") -> Dictionary:
+	var who := _player(player_id)
+	var turn: Dictionary = _snow_turns.get(who, {})
+	if turn.get("ticket") != ticket or FarmCommands.guest:
+		return {"ok": false, "reason": "That turn is over."}
+	snow_cancel(ticket, who)
+	var why := _snow_problem(who, turn.slot, turn.at, turn.day)
+	var now := Time.get_ticks_msec()
+	if why != "" or now < turn.from or now > turn.until or hits not in range(4) or (turn.quick and hits != 3) or (turn.slot == -1 and hits != 0):
+		return {"ok": false, "reason": why if why != "" else "That turn is over."}
+	SnowPlay.finish(self, who, turn, hits)
+	return {"ok": true}
+
+func snow_remove(slot: int, day: int, number: int, player_id: String = "") -> Dictionary:
+	var who := _player(player_id)
+	var b := SnowPlay.friend(snow_play, slot)
+	if FarmCommands.guest or b.get("who") != who or b.day != day or b.number != number or who not in players_present():
+		return {"ok": false, "reason": "Only the maker can do that."}
+	if not SnowPlay.here(self, who, SnowPlay.STANDS[slot], false):
+		return {"ok": false, "reason": SnowPlay.NEAR}
+	b.erase("who")
+	snow_play[who].friends.erase(b)
+	snow_play_changed.emit()
+	return {"ok": true}
+
+
 func shape_cancel(player_id: String = "") -> String:
 	var who := _player(player_id)
 	if _brushing.erase(who):
@@ -20389,7 +20623,7 @@ func shape_start(slot: int, day: int, mode: int, play: bool, player_id: String =
 	if why != "" or mode not in MinigameSettings.Mode.values():
 		return {"ok": false, "reason": why if why != "" else "Choose a game setting."}
 	var level := skill_level("archaeology", who)
-	var band := OldShapes.layer(world_seed, day, slot, level)
+	var band := OldShapes.layer(world_seed, day, slot, level, false, skill_perk("rare_shape", who))
 	if not play and band < 3 and level >= OldShapes.MASTER[band]:
 		return {"ok": false, "reason": "Hold to play."}
 	var under := OldShapes.layer(world_seed, day, slot, level, true)
@@ -20412,7 +20646,7 @@ func shape_start(slot: int, day: int, mode: int, play: bool, player_id: String =
 func shape_quick(slot: int, day: int, player_id: String = "") -> Dictionary:
 	var who := _player(player_id)
 	var level := skill_level("archaeology", who)
-	var band := OldShapes.layer(world_seed, day, clampi(slot, 0, 2), level)
+	var band := OldShapes.layer(world_seed, day, clampi(slot, 0, 2), level, false, skill_perk("rare_shape", who))
 	if band == 3 or level < OldShapes.MASTER[band]:
 		return {"ok": false, "reason": "This one needs a careful hand."}
 	var turn := shape_start(slot, day, MinigameSettings.Mode.OFF, true, who)

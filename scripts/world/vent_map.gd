@@ -17,6 +17,7 @@ var area: WalkArea
 var visited: Dictionary = {}
 var player: Vector2i
 var mapped: bool = false
+var trail_scale: float = 1.0
 
 
 func _init(for_area: WalkArea) -> void:
@@ -49,6 +50,10 @@ func _center(cell: Vector2i) -> Vector2:
 	return (Vector2(cell) + Vector2.ONE * 0.5) * PX
 
 
+func trail_radius() -> float:
+	return PX * 0.17 * trail_scale
+
+
 func _draw() -> void:
 	for y: int in area.height():
 		for x: int in area.width():
@@ -62,7 +67,7 @@ func _draw() -> void:
 					color = BLAST
 			draw_rect(Rect2(Vector2(cell) * PX, Vector2.ONE * PX), color)
 			if visited.has(cell):
-				draw_circle(_center(cell), PX * 0.17, TRAIL)
+				draw_circle(_center(cell), trail_radius(), TRAIL)
 	if mapped:
 		for door: Dictionary in area.doors:
 			draw_circle(_center(door.cell), PX * 0.4, FAN)

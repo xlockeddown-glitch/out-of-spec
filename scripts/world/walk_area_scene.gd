@@ -278,6 +278,8 @@ func _ready() -> void:
 
 ## A level changes rates and the visit allowance, never air or stamina already spent.
 func _apply_perks() -> void:
+	if vent_map != null:
+		_update_map_trail()
 	stamina.run_mult = GameState.skill_perk("run_drain", GameState.local_player_id)
 	stamina.climb_mult = GameState.skill_perk("climb_drain", GameState.local_player_id)
 	stamina.refill_mult = GameState.skill_perk("stamina_refill", GameState.local_player_id)
@@ -290,6 +292,11 @@ func _apply_perks() -> void:
 		_readout.text = readout_text()
 
 
+func _update_map_trail() -> void:
+	vent_map.trail_scale = GameState.skill_perk("vent_trail", GameState.local_player_id)
+	vent_map.queue_redraw()
+
+
 func _update_torch() -> void:
 	_torch.omni_range = WalkAreaState.DARK_TORCH_M if _lamps_out else state.light_reach_m(area.world_to_cell(walker.global_position))
 
@@ -297,7 +304,7 @@ func _update_torch() -> void:
 ## The farm's level-up line, here too. Deferred, so the toast of the press that earned it does not hide it.
 func _on_skill_leveled(player_id: String, skill_id: String, level: int) -> void:
 	if player_id == "" or player_id == GameState.local_player_id:
-		if skill_id in ["stamina", "climbing", "spelunking", "suit_ops"]:
+		if skill_id in ["stamina", "climbing", "spelunking", "suit_ops", "navigation"]:
 			_apply_perks()
 		_toast.call_deferred(GameState.skill_up_text(skill_id, level))
 
@@ -2429,8 +2436,9 @@ func _build_hud() -> void:
 	if area.id == VentMaze.ID:
 		vent_map = VentMap.new(area)
 		ui.add_child(vent_map)
+		_update_map_trail()
 		## Navigation level MAP_LEVEL reveals the map on arrival.
-		if GameState.skill_level("navigation") >= MAP_LEVEL:
+		if GameState.skill_level("navigation", GameState.local_player_id) >= MAP_LEVEL:
 			_reveal_map(false)
 	_build_keypad_panel(ui)
 	log_panel = PanelContainer.new()

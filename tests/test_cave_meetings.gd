@@ -4,7 +4,8 @@ const Deposits: GDScript = preload("res://tests/test_crawl_deposits.gd")
 # Hash of all sixty daily farm layouts per seed, recorded on fc49c114.
 # Batch 66 moved some animals: slice 761's walks and turned bay for Bram (with the Badlands sign past
 # its drive) and slice 765's two house lots take ground. With those undone, the older hashes come back.
-const FARM: Dictionary[int, int] = {0: 4121744627, 7: 2601097532, 99: 1084108089, 384: 2682570433, 424242: 3133414700}
+# Batch 68: the same for slice 808's snow patch, which keeps the ground at the snow angels clear.
+const FARM: Dictionary[int, int] = {0: 4121744627, 7: 173377148, 99: 1084108089, 384: 1065103146, 424242: 913370099}
 
 
 func test_sixty_days() -> String:

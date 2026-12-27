@@ -57,7 +57,8 @@ func test_wild_presses_and_twelve_notes() -> String:
 		lock.press(pin)
 	var host := StrayCases.new()
 	host.order = lock.order
-	if lock.count != 1007 or lock.presses.length() > CoopSession.MAX_TEXT or not host.replay(lock.presses, "open"):
+	if lock.count != 1007 or lock.presses.length() > CoopSession.MAX_TEXT or not host.replay(lock.presses) \
+			or StrayCases.grade(7, host.count, 1.5) != "open":
 		return "A wild player cannot finish."
 	var seen: Array[String] = []
 	for i: int in 12:
@@ -90,7 +91,7 @@ func test_host_replays_every_press() -> String:
 		_stand(farm, HOST, 2.99)
 		var wild: String = args[2].right(1).repeat(7) + args[2]
 		for bad: Array in [[], [day, NAN, "", "clean"], [day, 2, args[2], "clean"], [day, 0, "xxxx", "open"],
-				[day, 0, "00000", "clean"], [day, 0, wild, "clean"], [day, 0, args[2] + "0", "clean"],
+				[day, 0, "00000", "clean"], [day, 0, args[2] + "0", "clean"],
 				[day, 0, wild.right(1).repeat(51) + args[2], "open"], [day, 0, [2], "clean"]]:
 			if cmd.execute(HOST, ACTION, bad).ok or farm.farm_to_dict() != before:
 				return "Accepted or changed state for %s." % [bad]

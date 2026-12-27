@@ -101,12 +101,12 @@ Open `project.godot` in Godot 4.7 and press F5. Up to five farms are kept, liste
 | F7 | Co-op panel (host or see who is here) |
 | Middle mouse (co-op, on the farm) | Show friends the spot under the pointer. LOOK HERE, HELP, WAIT and WAVE are also rows in the actions menu while a friend is in |
 | F1 | Controls guide: every verb in plain English, grouped, with its key and its pad button. F1 or Esc closes it. On a pad: LB + RB, then CONTROLS |
-| F2 | F2, or LB + RB together on a pad, opens the actions menu: END THE DAY first (it has no key), then the verbs that have no button of their own. F2 or Esc closes it |
+| F2 | F2 or LB + RB opens the actions menu. HERE puts nearby actions first. Press A for the first one. With nothing nearby, END THE DAY comes first. F2, Esc or B closes it |
 | PageUp / PageDown | Scroll the field phone's dispatch log (right stick up / down on a pad) |
 | Esc | Close a panel |
 | F9 (debug builds) | Skip to the next morning |
 | F8 (debug builds) | Colour the ground by biome (press again to turn it off) |
-| Home | Take out the field phone or put it away. The watch shows news by default. Click it to open the phone |
+| Home | Take out the field phone or put it away. The watch shows news by default. Click it to open the phone. To turn its pages without a mouse, pick PHONE: TURN PAGES in the actions menu: arrows or the left stick move, Esc or B gives the keys back |
 | F11 | Open a playtest note. Enter saves, Esc or F11 cancels |
 | F12 | Tag out an instrument: hang a DO NOT USE tag on it, or take the tag off. F12 or Esc goes back, then closes it |
 | Tab, airlock, or ENTER DOME | Swap farm <-> dome |

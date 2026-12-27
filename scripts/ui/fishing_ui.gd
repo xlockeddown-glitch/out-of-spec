@@ -12,8 +12,8 @@ const BAR_SIZE: Vector2 = Vector2(640, 52)
 const LOG_STEP_PX: int = 140
 ## The bag shows this many fish, the best ones; the rest move up as fish are sold.
 const MOST_ROWS: int = 60
-## A Pucker Lake catch beside its line, px: the pictures are 256 x 160.
-const PICTURE_SIZE: Vector2 = Vector2(154, 96)
+## At 1024 by 576 with large text, this leaves 154 by 96 screen pixels.
+const PICTURE_SIZE: Vector2 = Vector2(232, 145)
 const OUT_OF_DATE: String = "Your fish or their price changed. Look again before you sell."  # [PLACEHOLDER]
 
 var _spot: String = ""
@@ -23,7 +23,17 @@ var _bar: FishingBar
 var _title: Label
 var _info: Label
 var _water: Label  # conditions at the West River or Pucker Lake
-var _picture: TextureRect  # the catch, at Pucker Lake only
+var _picture: TextureRect
+var _size_line: Label
+## The Fishing level and rod bonus (x, y) of the last bar each player saw, by farm and player.
+## Kept here because every cast from the bank opens a new panel. Never saved.
+static var _seen: Dictionary[String, Vector2i] = {}
+var _level: int = 0
+var _rod: int = 0
+var _news: bool = false  # this bar's size isn't in _seen yet
+var _early: bool = false  # the reel was pressed while the mark grew
+var _grow_left: float = 0.0
+var _from_width: float
 var _track: Control
 var _buttons: Container
 var _again: Button
@@ -44,6 +54,7 @@ var _press_word: String
 var _lesson: String
 var _stamp: Label
 var _flourish: Tween
+var _pop: Tween
 var _skip_input: bool = false
 var _cast_count: int = 0
 ## The log, the bag or the notebook opened from this panel: while it is up, a press is its own.
@@ -91,6 +102,7 @@ func _ready() -> void:
 	theme = ScopeTheme.theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_force_pass_scroll_events = false
 	var center := CenterContainer.new()
 	if _spot != "":
 		# Keep the walker and the cast in view above the controls.
@@ -131,14 +143,15 @@ func _ready() -> void:
 		_build_bar(column)
 	_close = ScopeTheme.button("CLOSE  (%s)" % Controls.key_label(&"ui_cancel"), 22)
 	_close.pressed.connect(close)
+	var ring: StyleBoxFlat = ScopeTheme.focus_box()
+	ring.draw_center = false
+	ring.shadow_size = 0
 	if _spot != "":
 		_buttons.add_child(_close)
-		var ring: StyleBoxFlat = ScopeTheme.focus_box()
-		ring.draw_center = false
-		ring.shadow_size = 0
 		for button: Control in _buttons.get_children():
 			button.add_theme_stylebox_override(&"focus", ring)
 	else:
+		_close.add_theme_stylebox_override(&"focus", ring)
 		column.add_child(_close)
 	if _log_mode or _bag_mode:
 		_focus_before = get_viewport().gui_get_focus_owner()
@@ -150,6 +163,8 @@ func _ready() -> void:
 	else:
 		GameState.farm_loaded.connect(_on_load)
 		CoopSession.lost.connect(_on_load)
+		if not GameState.farm_loaded.is_connected(_forget_seen):
+			GameState.farm_loaded.connect(_forget_seen)
 		_watch_spot = Fishing.at_spot(GameState, GameState.local_player_id, _spot)
 		_cast()
 
@@ -159,13 +174,19 @@ func _build_log(column: VBoxContainer) -> void:
 	_title.text = "CATCH LOG  %s of %s" % [SP811.integer(Fishing.species_found(GameState, player)), SP811.integer(Fishing.species_ids().size())]
 	_scroll = ScrollContainer.new()
 	_scroll.custom_minimum_size = Vector2(0, 420)
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	column.add_child(_scroll)
 	var rows := VBoxContainer.new()
 	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(rows)
 	for line: Dictionary in Fishing.log_lines(GameState, player):
 		var label := ScopeTheme.label("%s   %s" % [line["name"], line["text"]] if line["name"] != line["text"] else "???", ScopeTheme.CARD_INK if bool(line["known"]) else ScopeTheme.CARD_INK_MUTED, 18)
-		rows.add_child(label)
+		var row := HBoxContainer.new()
+		rows.add_child(row)
+		row.add_child(FishPictures.thumbnail(line["id"] if line["known"] else "", Vector2(96, 60)))
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(label)
 
 
 func _build_bag(column: VBoxContainer) -> void:
@@ -344,12 +365,11 @@ func _build_bar(column: VBoxContainer) -> void:
 		var line: String = "Your pole: Steady %s, Smooth %s, Reach %s" % [MinigameScore.grade_name(pole.parts.rod),
 			MinigameScore.grade_name(pole.parts.drag), MinigameScore.grade_name(pole.parts.rings)]
 		column.add_child(ScopeTheme.label(line, ScopeTheme.CARD_INK_MUTED, 18))
+	_size_line = ScopeTheme.label("", ScopeTheme.CARD_INK, 18)
+	column.add_child(_size_line)
 	_info = ScopeTheme.label("Casting...", ScopeTheme.CARD_INK, 20)
 	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	if _spot == Fishing.PUCKER_LAKE:
-		_build_catch(column)
-	else:
-		column.add_child(_info)
+	_build_catch(column)
 	_track = Control.new()
 	_track.focus_mode = Control.FOCUS_ALL
 	_track.focus_exited.connect(_track.queue_redraw)
@@ -377,7 +397,7 @@ func _build_bar(column: VBoxContainer) -> void:
 	_buttons.add_child(bag_button)
 
 
-## Pucker Lake: the caught fish's picture, and the words beside it.
+## Hidden art takes no space on a cast, a miss or a bottle note.
 func _build_catch(column: VBoxContainer) -> void:
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override(&"separation", 14)
@@ -404,7 +424,7 @@ func _open_log() -> void:
 		_go_to(FishingUI.open_log(get_parent()))
 
 
-## The log's lines are only text: up and down scroll them, and the focus stays on CLOSE.
+## Up and down scroll the log. Focus stays on CLOSE.
 func _input(event: InputEvent) -> void:
 	if PlaytestNotes.is_typing() or is_instance_valid(_over) or is_queued_for_deletion():
 		return
@@ -481,13 +501,14 @@ func _cast() -> void:
 	var mine: int = _cast_count
 	_track.grab_focus()  # not CLOSE: a second tap of pad A while waiting must not close the panel
 	_reset_card()
+	_size_line.hide()
 	_again.hide()
 	_playing = false
 	_bar = null
 	_track.queue_redraw()
 	_info.text = "Waiting for a bite..."
-	if _picture != null:
-		_picture.hide()
+	_picture.hide()
+	_picture.texture = null
 	_water.text = Fishing.water_text(GameState, GameState.local_player_id, _spot)
 	_water.visible = _water.text != ""
 	var bite: Variant = await FarmCommands.request(&"fish_bite", [_spot])
@@ -512,14 +533,28 @@ func _cast() -> void:
 
 
 static func valid_bonus(bite: Dictionary) -> bool:
-	return bite.get("steady") is int and bite.steady in [0, 4, 8, 12] \
-			and bite.get("smooth") is int and bite.smooth in [0, 3, 6, 9]
+	return bite.get("steady") is int and bite.steady in Fishing.STEADY \
+			and bite.get("smooth") is int and bite.smooth in Fishing.SMOOTH
 
 
 func _begin(bite: Dictionary, mode: int) -> void:
 	_hot = bite.get("hot", false)
 	_title.text = Fishing.spot_name(_spot).to_upper() + ("    Hot streak!" if _hot else "")
 	_bar = FishingBar.new(bite.level, bite.difficulty, null, bite.style, bite.special, mode, bite.get("steady", 0), bite.get("smooth", 0))
+	# Compare the same fish and mode with the last cast's gear and skill.
+	_level = bite.level
+	_rod = bite.get("steady", 0)
+	_early = false
+	_grow_left = 0.0
+	_news = not _bar.off
+	if _news and _seen.has(_seen_key()):
+		var last: Vector2i = _seen[_seen_key()]
+		_from_width = FishingBar.new(last.x, bite.difficulty, null, bite.style, bite.special, mode, last.y).width
+		# A mark already at its cap shows no growth, so the next fish still can.
+		_news = not is_equal_approx(_from_width, _bar.width)
+		if _news and _from_width < _bar.width and not GameSettings.reduced_effects():
+			_grow_left = FishingBar.GROW_SECONDS
+	_update_size()
 	_earliest = Time.get_ticks_msec() + Fishing.MIN_REEL_MSEC
 	_playing = true
 	_skip_input = true
@@ -539,6 +574,20 @@ func _begin(bite: Dictionary, mode: int) -> void:
 		MinigameSettings.mark_practiced(key)
 	_cue()
 	_focus_next()
+
+
+static func _seen_key() -> String:
+	return "%d:%s" % [GameState.world_seed, GameState.local_player_id]
+
+
+static func _forget_seen() -> void:
+	_seen.clear()
+
+
+func _update_size() -> void:
+	_size_line.visible = not _bar.off and not _bar.steering() and not _bar.finished
+	_size_line.text = "Bar size: %s %%   Fishing %s, rod +%s %%" % [
+		SP811.number(_bar.width * 100.0, 1), SP811.integer(_level), SP811.integer(_rod)]
 
 
 func _cue() -> void:
@@ -612,8 +661,24 @@ func _process(delta: float) -> void:
 
 
 func _step(delta: float, press: bool) -> void:
-	var event: FishingBar.Event = _bar.step(delta, press, _released, _way)
+	# Behind the log or the bag the time runs on for the host's limit, but nobody sees the mark.
+	if _news and _bar.hint_left <= 0.0 and not is_instance_valid(_over):
+		_news = false
+		_seen[_seen_key()] = Vector2i(_level, _rod)
+	if _grow_left > 0.0 and _bar.hint_left <= 0.0:
+		# Starting the reel early is safe. On a sweep the marker is still at the edge, so that press would only miss.
+		_early = _early or (press and _bar.tug())
+		_grow_left = maxf(0.0, _grow_left - delta)
+		if _grow_left <= 0.0:
+			_news = false  # grown unseen: the next cast shows it
+		_track.queue_redraw()
+		return
+	# The reel starts on the first live frame. A hold goes on from there.
+	var event: FishingBar.Event = _bar.step(delta, press or _early, _released, _way)
+	_early = false
 	_track.queue_redraw()
+	if event != FishingBar.Event.NONE:
+		_update_size()
 	if event == FishingBar.Event.FINISHED:
 		_playing = false
 		_landing = true
@@ -650,9 +715,9 @@ func _reel() -> void:
 	_focus_next()
 
 
-## What came up: its name, size and worth, and at Pucker Lake its picture.
+## What came up: its name, size and worth, and its picture.
 func _show_catch(catch: Dictionary) -> void:
-	_info.text = "%s: %s cm, %s, %s stars" % [
+	_info.text = "%s:\n%s cm, %s, %s stars" % [
 		catch["name"],
 		SP811.number(float(catch["length_cm"]), 1), Fishing.weight_text(str(catch["species"]), float(catch["weight_kg"])),
 		SP811.integer(int(catch["stars"]))]
@@ -661,8 +726,15 @@ func _show_catch(catch: Dictionary) -> void:
 	else:
 		_info.text += ", worth %s CR." % SP811.integer(int(catch["value"]))
 	if _picture != null:
-		_picture.texture = PuckerFish.picture(str(catch["species"]))
-		_picture.visible = _picture.texture != null
+		_picture.texture = FishPictures.picture(str(catch["species"]))
+		_picture.show()
+		if _pop != null:
+			_pop.kill()
+		_picture.scale = Vector2.ONE
+		if not GameSettings.reduced_effects():
+			_picture.pivot_offset = PICTURE_SIZE / 2
+			_pop = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			_pop.tween_property(_picture, "scale", Vector2.ONE, 0.25).from(Vector2.ONE * 0.85)
 	if int(catch.get("roe", 0)) > 0:
 		_info.text += "\n" + DownstreamCase.line("roe_line")
 	if _stamp != null:
@@ -676,6 +748,9 @@ func _show_catch(catch: Dictionary) -> void:
 
 
 func _reset_card() -> void:
+	if _pop != null:
+		_pop.kill()
+	_picture.scale = Vector2.ONE
 	if _flourish != null:
 		_flourish.kill()
 	_stamp.text = ""
@@ -788,8 +863,18 @@ static func step_mark(qualities: Array[float], i: int) -> String:
 	return "tick" if qualities[i] > 0.0 else "cross"
 
 
+func _shown_width() -> float:
+	return lerpf(_from_width, _bar.width, smoothstep(0.0, FishingBar.GROW_SECONDS, FishingBar.GROW_SECONDS - _grow_left))
+
+
 func _mark(x: float, color: Color) -> void:
-	var width: float = _bar.width * _track.size.x
+	var width: float = _shown_width() * _track.size.x
+	if _grow_left > 0.0:
+		var light: float = sin(PI * _grow_left / FishingBar.GROW_SECONDS)
+		for edge: int in range(10, 0, -2):
+			var rim: float = minf(edge, minf(x, _track.size.x - x) - width / 2)
+			_track.draw_rect(Rect2(x - width / 2 - rim, 0, width + rim * 2, 33), ScopeTheme.GLASS_DEEP.lerp(color, light * (12 - edge) / 16))
+		color = color.lerp(ScopeTheme.INK, 0.35 * light)
 	_track.draw_rect(Rect2(x - width / 2, 0, width, 33), color.darkened(0.25))
 	_track.draw_line(Vector2(x, 0), Vector2(x, 33), ScopeTheme.GLASS_DEEP, 3)
 

@@ -56,7 +56,7 @@ func _every_card_off_and_broken_settings() -> String:
 	hud.set_storm_badge("")
 	hud.push_log("A chat")
 	hud.show_jobs([], [], "No jobs")
-	for row: Control in [hud._pinned_label, hud._battery_label, hud._fuel_label, hud._drift_card, hud._speed_label, hud._spool_label, hud._log_scroll, hud._jobs_scroll, hud._message, hud._season]:
+	for row: Control in [hud._pinned_label, hud._battery_label, hud._fuel_label, hud._drift_card, hud._speed_label, hud._spool_label, hud._comms_page, hud._jobs_scroll, hud._message, hud._weather_label]:
 		if row.is_visible_in_tree(): problem = "Still showing " + row.name
 	hud.set_battery(0)
 	hud.set_fuel(0)
@@ -65,8 +65,13 @@ func _every_card_off_and_broken_settings() -> String:
 	hud.set_relay(false, false, "1", true)
 	hud.show_jobs([], [{"text":"Check", "disabled":false}], "")
 	hud.push_log("Stop first.", true)
-	for row: Control in [hud._clock_label, hud._credits_label, hud._storm_badge_label, hud._battery_label, hud._fuel_label, hud._drift_card, hud._slot_spool_button, hud._jobs_scroll, hud._log_scroll]:
+	for row: Control in [hud._clock_label, hud._credits_label, hud._storm_badge_label, hud._battery_label, hud._fuel_label, hud._drift_card, hud._slot_spool_button, hud._page_scroll]:
 		if not row.is_visible_in_tree(): problem = "Lost " + row.name
+	hud.set_page(FieldPhoneHUD.Page.TASKS, false)
+	if problem == "" and not hud._jobs_scroll.is_visible_in_tree(): problem = "Lost " + hud._jobs_scroll.name
+	hud.set_page(FieldPhoneHUD.Page.COMMS, false)
+	if problem == "" and not hud._comms_list.is_visible_in_tree(): problem = "Lost " + hud._comms_list.name
+	hud.set_page(FieldPhoneHUD.Page.DRIVE, false)
 	GameSettings.reset_phone_cards()
 	if not hud._speed_label.visible or not GameSettings.phone_card("messages"): problem = "Reset failed."
 	hud.free()

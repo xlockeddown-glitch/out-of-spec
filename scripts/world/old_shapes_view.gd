@@ -8,6 +8,7 @@ var left: Dictionary[int, Vector2] = {}
 var forage: ForageView
 var glimmer: MeshInstance3D
 var day: int
+var rare_rate: float = 1.0
 
 func _ready() -> void:
 	var bed := RoundKit.node(self, "SandBed", "sand_bed", _bed, ForageView._ground(OldShapes.BED))
@@ -27,6 +28,7 @@ func _ready() -> void:
 		add_child(patches.back())
 	for changed: Signal in [GameState.old_shapes_changed, GameState.farm_loaded, GameState.world_seed_changed, GameState.terrain_changed, GameState.structures_changed, GameState.stone_changed, GameState.crops_changed]:
 		changed.connect(refresh)
+	GameState.skill_leveled.connect(_level_up)
 	GameSettings.bus().reduced_effects_changed.connect(refresh.unbind(1))
 	refresh()
 
@@ -55,7 +57,12 @@ func _patch(k: RoundKit, done: bool) -> void:
 	k.rod(foot, foot + pole, 0.045, CrockeryView.INK)
 	k.box(Vector3(0.54, 0.36, 0.1), CrockeryView.CORAL, foot + pole + (Vector3(0, 0, 0.17) if done else Vector3(0.22, -0.15, 0)), Vector3(90 if done else 0, 0, 0))
 
+func _level_up(who: String, skill: String, level: int) -> void:
+	if who == GameState.local_player_id and skill == "archaeology" and level >= 60 and rare_rate == 1.0:
+		refresh()
+
 func refresh() -> void:
+	rare_rate = GameState.skill_perk("rare_shape", GameState.local_player_id)
 	day = GameClock.get_day_index()
 	var book := OldShapes.today(GameState.old_shapes, day)
 	var found: Array = book.get("found", [])
@@ -78,7 +85,7 @@ func refresh() -> void:
 			patch.mesh = RoundKit.made("sand_patch" + str(done), _patch.bind(done))
 			if not done:
 				left[slot] = sites[slot]
-				if forage and OldShapes.layer(GameState.world_seed, day, slot, 1) == 3:
+				if forage and OldShapes.layer(GameState.world_seed, day, slot, 1, false, rare_rate) == 3:
 					glimmer = forage._shimmer(sites[slot])
 					glimmer.position.y += 0.6
 
@@ -87,7 +94,7 @@ func target() -> Dictionary:
 	for slot: int in left:
 		if OldShapes.near(GameState, who, left[slot]):
 			var level := GameState.skill_level("archaeology", who)
-			var band := OldShapes.layer(GameState.world_seed, day, slot, level)
+			var band := OldShapes.layer(GameState.world_seed, day, slot, level, false, rare_rate)
 			var quick: bool = band < 3 and level >= OldShapes.MASTER[band]
 			return {"shape": slot, "at": patches[slot].position, "action": &"interact", "mastered": quick, "verb": OldShapes.VERBS[band] + (" (hold to play)" if quick else "")}
 	return {}

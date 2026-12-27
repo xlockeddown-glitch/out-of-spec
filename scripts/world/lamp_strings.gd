@@ -21,6 +21,9 @@ var high: int = SIZE
 var history: String = ""
 var message: String = "Power starts on the left. Try the middle gap."
 
+static func daily(farm: Node, who: String) -> int:
+	return DAILY + int(farm.skill_perk("extra_strings", who))
+
 static func draw(world_seed: int, day: int, slot: int) -> Array[int]:
 	var roll := ZoneDepth.stream(world_seed, "lamps", slot, day)
 	var first := ZoneDepth.draw(roll, 0, SIZE)
@@ -37,8 +40,11 @@ func _init(broken: Array[int]) -> void:
 	dead = broken.duplicate()
 	faults = dead.size()
 
-func grade() -> String:
-	return "neat" if touches <= 4 * faults else "tidy" if touches <= 6 * faults else "done"
+func neat_limit(tidy_neat: bool) -> int:
+	return (6 if tidy_neat else 4) * faults
+
+func grade(tidy_neat: bool = false) -> String:
+	return "neat" if touches <= neat_limit(tidy_neat) else "tidy" if touches <= 6 * faults else "done"
 
 # A capital records power. Replaying the reading checks both position and answer.
 func touch(gap: int) -> void:
@@ -118,7 +124,7 @@ static func valid(book: Dictionary) -> bool:
 		for key: String in ["day", "mask", "count", "neat"]:
 			if not row.get(key) is int or row[key] < 0 or row[key] > 1000000000:
 				return false
-		if row.mask < 1 or row.mask > 7 or row.count < [0, 1, 1, 2, 1, 2, 2, 3][row.mask] or row.neat > row.count:
+		if row.mask < 1 or row.mask > 31 or row.count < String.num_int64(row.mask, 2).count("1") or row.neat > row.count:
 			return false
 		sum += row.count
 	return book.total > 0 and sum <= book.total and book.total <= 1000000000

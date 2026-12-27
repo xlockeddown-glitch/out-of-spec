@@ -379,6 +379,8 @@ static func dig_problem(cell: Vector2i, dug: Dictionary[Vector2i, int], world_se
 		return UmbraCamp.DIG_REFUSAL
 	if not pad_ok and CupboardCrack.on_footprint(cell):
 		return AiringCupboard.line("dig")
+	if SnowPlay.reserved(cell):
+		return SnowPlay.KEEP
 	if not pad_ok and SnowBank.on_footprint(cell):
 		return WhiteWalk.line("dig")
 	if QuillShip.on_footprint(cell):  # slice 408

@@ -57,7 +57,8 @@ static func heading(keys: Vector2, view: Basis) -> Vector3:
 
 func _physics_process(delta: float) -> void:
 	var blocked: bool = PlaytestNotes.is_typing() or RoverController.input_blocked or RoverController.panel_has_stick(get_tree())
-	if blocked and not CoopWalkers.driving.has(GameState.local_player_id):
+	# Someone in the snow lies still anyway: a note or a panel lets the angel finish.
+	if blocked and not CoopWalkers.driving.has(GameState.local_player_id) and GameState.local_player_id not in CoopWalkers.angels:
 		CoopWalkers.step_off(GameState.local_player_id)
 	var keys := Vector2.ZERO if blocked else Vector2(
 		Input.get_axis(&"rover_steer_left", &"rover_steer_right"),

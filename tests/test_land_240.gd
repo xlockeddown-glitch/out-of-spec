@@ -130,9 +130,11 @@ func _old_land_the_plants_stand_where_they_stood() -> String:
 
 func test_the_ring_can_be_dug_but_not_its_edge() -> String:
 	var none: Dictionary[Vector2i, int] = {}
-	for cell: Vector2i in [Vector2i(50, 50), Vector2i(-55, 20), Vector2i(20, -55), Vector2i(-55, -55)]:
+	for cell: Vector2i in [Vector2i(50, 50), Vector2i(-55, 20), Vector2i(10, -55), Vector2i(-55, -55)]:
 		if Terrain.in_old_land(cell) or Terrain.dig_problem(cell, none, SEED, {}) != "":
 			return "The ring cell %s can't be dug: %s" % [cell, Terrain.dig_problem(cell, none, SEED, {})]
+	if Terrain.dig_problem(Vector2i(20, -55), none, SEED, {}) != SnowPlay.KEEP:
+		return "The snow patch in the ring must stay whole."
 	for cell: Vector2i in [Vector2i(59, 0), Vector2i(0, -60), Vector2i(-61, 5)]:
 		if Terrain.can_dig(cell):
 			return "The edge cell %s must not be diggable." % cell

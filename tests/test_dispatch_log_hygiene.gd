@@ -575,108 +575,126 @@ func test_los_lost_restored_lost_ends_on_lost() -> String:
 
 func test_long_notices_are_readable_by_scrolling() -> String:
 	var hud: FieldPhoneHUD = _hud()
+	hud.set_page(FieldPhoneHUD.Page.COMMS, false)
 	var notice: String = _offer("masa_as_found")
 	var long: String = notice + " The reading was 4.5 kPa and Dr. Lin signed for it at the bench.".repeat(40)
 	hud.push_log("SYS: short")
 	hud.push_log(long)
-	var tree: SceneTree = Engine.get_main_loop() as SceneTree
-	for i: int in 4:
-		await tree.process_frame
+	await _frames(4)
 	var problem: String = ""
-	if hud._log_label.text != long + "\nSYS: short":
+	var box: Control = hud._comms_list.get_child(0)
+	var body: Label = box.find_children("*", "Label", true, false)[-1]
+	if hud._log_label.text != long + "\nSYS: short" or hud._comms_list.get_child_count() != 2:
 		problem = "Every notice must retain its full text."
-	elif hud._log_label.clip_text or hud._log_label.get_visible_line_count() != hud._log_label.get_line_count():
-		problem = "The log label must show every wrapped line."
-	elif hud._log_scroll.get_v_scroll_bar().max_value <= hud._log_scroll.get_v_scroll_bar().page:
+	elif body.text == "" or not long.ends_with(body.text) or body.text.length() < long.length() - 40:
+		problem = "The entry must hold the whole notice, not a part: %d of %d letters." % [body.text.length(), long.length()]
+	elif body.clip_text or body.max_lines_visible != -1 or body.get_visible_line_count() != body.get_line_count():
+		problem = "An entry must show every wrapped line."
+	elif _log_limit(hud) <= 0:
 		problem = "Long notices must be scrollable."
+	else:
+		hud._scroll_log_by(_log_limit(hud))
+		await _frames(2)
+		if box.get_global_rect().end.y > hud._page_scroll.get_global_rect().end.y + 1.0:
+			problem = "Scrolled to the end, the last line of the notice must be on screen."
 	hud.free()
 	return problem
 
 
 func test_a_push_does_not_move_a_reader_who_scrolled() -> String:
 	var hud: FieldPhoneHUD = _hud()
-	for i: int in 4:
-		hud.push_log("SYS: line %d. " % i + "The reading was 4.5 kPa and Dr. Lin signed for it at the bench. ".repeat(6))
+	hud.set_page(FieldPhoneHUD.Page.COMMS, false)
+	_fill_long_log(hud)
 	await _frames()
 	var problem: String = ""
-	if hud._log_scroll.scroll_vertical != 0:
+	if hud._page_scroll.scroll_vertical != 0:
 		problem = "Unscrolled, the newest line is on top."
-	hud._log_scroll.scroll_vertical = 60
+	hud._page_scroll.scroll_vertical = 300
 	await _frames(2)
-	var held: int = hud._log_scroll.scroll_vertical
-	var old_height: float = hud._log_label.size.y
+	var held: int = hud._page_scroll.scroll_vertical
+	var reading: Control = _reading(hud)
+	var at: float = reading.global_position.y
+	var newest: Control = hud._comms_list.get_child(0)
+	var old_top: float = _top(hud, newest)
 	hud.push_log("SYS: lands while reading. " + "A wrapped notice. ".repeat(10))
 	hud.push_log("SYS: another line before layout settles")
 	await _frames()
-	var added: int = roundi(hud._log_label.size.y - old_height)
-	if problem == "" and (held <= 0 or added <= 0 or hud._log_scroll.scroll_vertical != held + added):
-		problem = "A new passage must shift the scroll by its rendered height: %d + %d, got %d" % [held, added, hud._log_scroll.scroll_vertical]
+	var added: int = roundi(_top(hud, newest) - old_top)
+	if problem == "" and (held <= 0 or added <= 0 or hud._page_scroll.scroll_vertical != held + added or absf(reading.global_position.y - at) > 1.0):
+		problem = "New passages must shift the scroll by their rendered height: %d + %d, got %d, words moved %.1f." % [held, added, hud._page_scroll.scroll_vertical, reading.global_position.y - at]
 	# A full rolling log drops its oldest message. That must not cancel the
 	# downward shift of the passage still being read near the top.
-	while hud._log_lines.size() < FieldPhoneHUD.MAX_LOG_LINES:
-		hud.push_log("SYS: fill %d" % hud._log_lines.size())
+	while hud._comms_entries.size() < FieldPhoneHUD.MAX_LOG_LINES:
+		hud.push_log("SYS: fill %d" % hud._comms_entries.size())
 	await _frames()
-	hud._log_scroll.scroll_vertical = 60
+	hud._page_scroll.scroll_vertical = 60
 	await _frames(2)
-	held = hud._log_scroll.scroll_vertical
-	var previous_top: float = hud._log_label.get_character_bounds(0).position.y
-	var inserted: String = "SYS: full log receives a line"
-	hud.push_log(inserted)
+	reading = _reading(hud)
+	at = reading.global_position.y
+	var oldest: Node = hud._comms_list.get_child(-1)
+	hud.push_log("SYS: full log receives a line")
 	await _frames()
-	var displaced: float = hud._log_label.get_character_bounds(inserted.length() + 1).position.y - previous_top
-	if problem == "" and (displaced <= 0 or hud._log_scroll.scroll_vertical != held + roundi(displaced)):
-		problem = "Evicting an older message must preserve the reader's passage."
-	hud._log_scroll.scroll_vertical = 0
+	if problem == "" and (is_instance_valid(oldest) or absf(reading.global_position.y - at) > 1.0 or hud._page_scroll.scroll_vertical <= 60):
+		problem = "Evicting an older message must preserve the reader's passage: moved %.1f." % (reading.global_position.y - at)
+	hud._page_scroll.scroll_vertical = 0
 	hud.push_log("SYS: lands at the top")
 	await _frames()
-	if problem == "" and (hud._log_scroll.scroll_vertical != 0 or not hud._log_label.text.begins_with("SYS: lands at the top")):
+	if problem == "" and (hud._page_scroll.scroll_vertical != 0 or not hud._log_label.text.begins_with("SYS: lands at the top")):
 		problem = "At the top the newest line is in view."
 	hud.free()
 	return problem
 
 
-## A short screen: the job list gives way first, then the log, and the phone still fits.
+## A short screen: the page's window gives way, nothing runs off, and each page can be read to its end.
 func test_the_phone_fits_a_short_viewport() -> String:
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
 	var problem: String = ""
-	var log_gave: bool = false
-	# The game's logical height is always 1080; 860 is far shorter than it ever lays out.
-	for height: int in [1080, 900, 860]:
-		var viewport := SubViewport.new()
-		viewport.size = Vector2i(1920, height)
-		viewport.disable_3d = true
-		tree.root.add_child(viewport)
-		var hud: FieldPhoneHUD = HudScene.instantiate() as FieldPhoneHUD
-		preload("res://tests/test_phone_scope.gd").mount_open(viewport, hud)
-		hud.set_credibility("TRUSTED, 40 % to ACCREDITED", "OIRM CONTRACT: On-time calibrations 3/5", "Lab bench certified, Tier 1 standards open")
-		hud.show_jobs(PackedStringArray(["JOB-0003 Lin: a soil probe, due day 7, 100 CR", "JOB-0004 Dome: a hygrometer, due day 9, 80 CR"]), [
-			{ "text": "Rover crew: a tire pressure gauge (pressure), 150 CR, 2 days", "disabled": false },
-			{ "text": "Lin: a soil probe (moisture), 100 CR, 3 days", "disabled": false },
-		], "", "A fourth job at lab level 28.")
-		for i: int in FieldPhoneHUD.MAX_LOG_LINES:
-			hud.push_log("SYS: dispatch line %d. " % i + "The reading was 4.5 kPa. ".repeat(4))
-		await _frames(10)
-		var bezel: Control = hud.get_node("Bezel")
-		var bottom: float = bezel.get_global_rect().end.y
-		var log_min: float = hud._log_scroll.custom_minimum_size.y
-		var jobs_min: float = hud._jobs_scroll.custom_minimum_size.y
-		var floor_min: float = FieldPhoneHUD.scaled(FieldPhoneHUD.SCROLL_MIN_HEIGHT)
-		if log_min < FieldPhoneHUD.scaled(FieldPhoneHUD.LOG_MIN_HEIGHT) - 0.5:
-			log_gave = true
-			if jobs_min > floor_min + 0.5:
-				problem = "The job list gives way before the log at %d." % height
-		if problem == "" and (log_min < floor_min - 0.5 or jobs_min < floor_min - 0.5):
-			problem = "Nothing is cut below its floor at %d: jobs %.1f, log %.1f." % [height, jobs_min, log_min]
-		if problem == "" and bottom > float(height) + 0.5:
-			problem = "The phone runs off a %d px screen: bottom %.1f." % [height, bottom]
-		viewport.remove_child(hud)
-		hud.free()
-		tree.root.remove_child(viewport)
-		viewport.free()
-		if problem != "":
-			break
-	if problem == "" and not log_gave:
-		problem = "One of these screens must be short enough to cut the log."
+	var was: float = GameSettings.text_size()
+	# The game's logical height is always 1080 (720p is scaled to it); 860 is far shorter than it ever lays out.
+	# Bigger text is a smaller screen in the game's units, so 1.25 is laid out in 1536 x 864.
+	for size: float in [1.0, 1.25]:
+		GameSettings.set_text_size(size)
+		for full: int in [1080, 900, 860] if size == 1.0 else [1080]:
+			var height: int = roundi(full / size)
+			var width: int = roundi(1920.0 / size)
+			var viewport := SubViewport.new()
+			viewport.size = Vector2i(width, height)
+			viewport.disable_3d = true
+			tree.root.add_child(viewport)
+			var hud: FieldPhoneHUD = HudScene.instantiate() as FieldPhoneHUD
+			preload("res://tests/test_phone_scope.gd").mount_open(viewport, hud)
+			hud.set_credibility("TRUSTED, 40 % to ACCREDITED", "OIRM CONTRACT: On-time calibrations 3/5", "Lab bench certified, Tier 1 standards open")
+			hud.show_jobs(PackedStringArray(["JOB-0003 Lin: a soil probe, due day 7, 100 CR", "JOB-0004 Dome: a hygrometer, due day 9, 80 CR"]), [
+				{ "text": "Rover crew: a tire pressure gauge (pressure), 150 CR, 2 days", "disabled": false },
+				{ "text": "Lin: a soil probe (moisture), 100 CR, 3 days", "disabled": false },
+			], "", "A fourth job at lab level 28.")
+			for i: int in FieldPhoneHUD.MAX_LOG_LINES:
+				hud.push_log("SYS: dispatch line %d. " % i + "The reading was 4.5 kPa. ".repeat(4))
+			for page: int in 3:
+				hud.set_page(page as FieldPhoneHUD.Page, false)
+				await _frames(10)
+				var where: String = "page %d, %d px, text size %.2f" % [page, height, size]
+				var bezel: Rect2 = (hud.get_node("Bezel") as Control).get_global_rect()
+				var window: Rect2 = hud._page_scroll.get_global_rect()
+				var stack: Control = hud._page_stack
+				if problem != "":
+					break
+				if bezel.end.y > float(height) + 0.5 or bezel.end.x > width + 0.5 or bezel.position.x < 0.0 or bezel.position.y < 0.0:
+					problem = "The phone runs off the screen (%s): %s." % [where, bezel]
+				elif window.size.y < FieldPhoneHUD.scaled(FieldPhoneHUD.LOG_MIN_HEIGHT) or window.end.y > bezel.end.y:
+					problem = "The page's window is too small to read (%s): %s." % [where, window]
+				elif stack.get_global_rect().end.x > window.end.x + 0.5:
+					problem = "The page is cut at the side (%s)." % where
+				else:
+					hud._page_scroll.scroll_vertical = _log_limit(hud)
+					await _frames(2)
+					if stack.get_global_rect().end.y > window.end.y + 1.0:
+						problem = "The end of the page cannot be reached (%s): %.1f past %.1f." % [where, stack.get_global_rect().end.y, window.end.y]
+			viewport.remove_child(hud)
+			hud.free()
+			tree.root.remove_child(viewport)
+			viewport.free()
+	GameSettings.set_text_size(was)
 	return problem
 
 
@@ -689,6 +707,7 @@ func _phone_view() -> Array:
 	(Engine.get_main_loop() as SceneTree).root.add_child(viewport)
 	var hud: FieldPhoneHUD = HudScene.instantiate() as FieldPhoneHUD
 	preload("res://tests/test_phone_scope.gd").mount_open(viewport, hud)
+	hud.set_page(FieldPhoneHUD.Page.COMMS, false)
 	return [viewport, hud]
 
 
@@ -720,8 +739,21 @@ func _log_limit(hud: FieldPhoneHUD) -> int:
 
 
 func _fill_long_log(hud: FieldPhoneHUD) -> void:
-	for i: int in 5:
+	for i: int in 24:
 		hud.push_log("SYS: line %d. " % i + "The reading was 4.5 kPa and Dr. Lin signed for it at the bench. ".repeat(8))
+
+
+## Where an entry starts on the scrolled page.
+func _top(hud: FieldPhoneHUD, entry: Control) -> float:
+	return entry.global_position.y - hud._page_stack.global_position.y
+
+
+## The entry at the top of the window: the words the reader is on.
+func _reading(hud: FieldPhoneHUD) -> Control:
+	for entry: Control in hud._comms_list.get_children():
+		if entry.get_global_rect().end.y > hud._page_scroll.global_position.y:
+			return entry
+	return null
 
 
 func _release_log_stick() -> void:
@@ -920,7 +952,7 @@ func test_a_key_scroll_keeps_the_readers_place_through_a_burst() -> String:
 	var opened: Array = _phone_view()
 	var viewport := opened[0] as SubViewport
 	var hud := opened[1] as FieldPhoneHUD
-	for i: int in FieldPhoneHUD.MAX_LOG_LINES - 5:
+	for i: int in FieldPhoneHUD.MAX_LOG_LINES - 24:
 		hud.push_log("SYS: older line %d" % i)
 	_fill_long_log(hud)
 	await _frames()
@@ -931,15 +963,15 @@ func test_a_key_scroll_keeps_the_readers_place_through_a_burst() -> String:
 	var limit: int = _log_limit(hud)
 	if held <= 0 or held >= limit:
 		problem = "Page Down must leave the reader part way down the log: at %d of %d." % [held, limit]
-	var old_top: float = hud._log_label.get_character_bounds(0).position.y
+	var newest: Control = hud._comms_list.get_child(0)
+	var old_top: float = _top(hud, newest)
 	if problem == "":
 		var first: String = "SYS: lands while reading. " + "A wrapped notice. ".repeat(10)
 		var second: String = "SYS: another line before layout settles"
 		hud.push_log(first)
 		hud.push_log(second)
 		await _frames()
-		var anchor: int = first.length() + second.length() + 2
-		var added: int = roundi(hud._log_label.get_character_bounds(anchor).position.y - old_top)
+		var added: int = roundi(_top(hud, newest) - old_top)
 		if added <= 0 or hud._log_scroll.scroll_vertical != held + added:
 			problem = "A burst after Page Down must keep the reader's place: %d + %d, got %d." % [held, added, hud._log_scroll.scroll_vertical]
 	_close_phone(viewport)
@@ -1223,13 +1255,14 @@ func test_a_stick_scroll_during_a_burst_keeps_the_place() -> String:
 	var problem: String = ""
 	if held <= 0 or held >= _log_limit(hud):
 		problem = "The stick burst needs the reader part way down: at %d of %d." % [held, _log_limit(hud)]
-	var old_top: float = hud._log_label.get_character_bounds(0).position.y
+	var newest: Control = hud._comms_list.get_child(0)
+	var old_top: float = _top(hud, newest)
 	var line: String = "SYS: lands while the stick is held. " + "A wrapped notice. ".repeat(8)
 	var next_line: String = "SYS: another notice follows."
 	var stick_moved: int = 0
 	if problem == "":
 		hud.push_log(line)
-		if hud._log_scroll_anchor <= 0:
+		if not hud._place_held:
 			problem = "A new line while scrolled must keep a place."
 		else:
 			Input.parse_input_event(_stick_y(1.0))
@@ -1239,14 +1272,14 @@ func test_a_stick_scroll_during_a_burst_keeps_the_place() -> String:
 			stick_moved = hud._log_scroll.scroll_vertical - before
 			if stick_moved < 38 or stick_moved > 42:
 				problem = "The stick must move while a line is landing: moved %d." % stick_moved
-			elif hud._log_scroll_kept != held + stick_moved:
-				problem = "That move must join the kept place: want %d, kept %d." % [held + stick_moved, hud._log_scroll_kept]
+			elif hud._place_kept != held + stick_moved:
+				problem = "That move must join the kept place: want %d, kept %d." % [held + stick_moved, hud._place_kept]
 		hud.push_log(next_line)
 	# Let go before the frames, or the stick keeps moving after the place is restored.
 	_rest_log_input(saved_device)
 	await _frames()
 	if problem == "":
-		var added: int = roundi(hud._log_label.get_character_bounds(line.length() + next_line.length() + 2).position.y - old_top)
+		var added: int = roundi(_top(hud, newest) - old_top)
 		if added <= 0 or hud._log_scroll.scroll_vertical != held + stick_moved + added:
 			problem = "A burst during a stick scroll must keep both: %d + %d + %d, got %d." % [held, stick_moved, added, hud._log_scroll.scroll_vertical]
 	_close_phone(viewport)
@@ -1266,7 +1299,8 @@ func test_a_key_scroll_during_a_burst_keeps_the_place() -> String:
 	var problem: String = ""
 	if held <= 0 or held + step >= _log_limit(hud):
 		problem = "The key burst needs room for another page: at %d, step %d, limit %d." % [held, step, _log_limit(hud)]
-	var old_top: float = hud._log_label.get_character_bounds(0).position.y
+	var newest: Control = hud._comms_list.get_child(0)
+	var old_top: float = _top(hud, newest)
 	var line: String = "SYS: lands while paging. " + "A wrapped notice. ".repeat(8)
 	var key_moved: int = 0
 	if problem == "":
@@ -1275,11 +1309,11 @@ func test_a_key_scroll_during_a_burst_keeps_the_place() -> String:
 		key_moved = hud._log_scroll.scroll_vertical - held
 		if key_moved != step:
 			problem = "Page Down during a burst must still move a page: want %d, moved %d." % [step, key_moved]
-		elif hud._log_scroll_kept != held + key_moved:
-			problem = "That page must join the kept place: want %d, kept %d." % [held + key_moved, hud._log_scroll_kept]
+		elif hud._place_kept != held + key_moved:
+			problem = "That page must join the kept place: want %d, kept %d." % [held + key_moved, hud._place_kept]
 	await _frames()
 	if problem == "":
-		var added: int = roundi(hud._log_label.get_character_bounds(line.length() + 1).position.y - old_top)
+		var added: int = roundi(_top(hud, newest) - old_top)
 		if added <= 0 or hud._log_scroll.scroll_vertical != held + key_moved + added:
 			problem = "A page during a burst must keep both: %d + %d + %d, got %d." % [held, key_moved, added, hud._log_scroll.scroll_vertical]
 	_close_phone(viewport)
@@ -1296,7 +1330,7 @@ func test_returning_to_the_top_cancels_a_pending_log_anchor() -> String:
 	hud.push_log("SYS: a new notice at the top. " + "A wrapped notice. ".repeat(8))
 	viewport.push_input(_page_key(KEY_PAGEUP))
 	var problem: String = ""
-	if hud._log_scroll.scroll_vertical != 0 or hud._log_scroll_anchor != 0:
+	if hud._log_scroll.scroll_vertical != 0 or hud._place_held:
 		problem = "Returning to the newest line must cancel the previous place."
 	viewport.push_input(_page_key(KEY_PAGEDOWN))
 	var at: int = hud._log_scroll.scroll_vertical

@@ -53,7 +53,7 @@ signal pinged(player_id: String, entry: Array)
 signal ping_told(player_id: String, told: Array)
 
 ## Raise it whenever two versions could disagree about the farm or the messages.
-const PROTOCOL: int = 226
+const PROTOCOL: int = 227
 const DEFAULT_PORT: int = 24711
 const MAX_PLAYERS: int = 4
 
@@ -934,7 +934,7 @@ func _guest_read(packet: PackedByteArray) -> bool:
 		return true
 	if _is_shape(message, [LINE_TOLD, TYPE_STRING, TYPE_STRING, TYPE_FLOAT, TYPE_FLOAT, TYPE_FLOAT]):
 		var water := Vector3(message[3], message[4], message[5])
-		if not water.is_finite() or water.length() > Terrain.HALF_M * 2.0 or message[2] not in ["", "cast", "strike", "reel", "catch", "prize", "hot_cast", "hot_strike", "hot_catch", "hot_reel", "hot_prize"]:
+		if not water.is_finite() or water.length() > Terrain.HALF_M * 2.0 or message[2] not in ["snow", "rise", "", "cast", "strike", "reel", "catch", "prize", "hot_cast", "hot_strike", "hot_catch", "hot_reel", "hot_prize"]:
 			return false
 		if message[1] in players:
 			line_told.emit(message[1], message[2], water)
