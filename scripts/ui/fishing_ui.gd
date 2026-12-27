@@ -5,7 +5,7 @@ extends Control
 ## open_log(parent) lists every species (unknown ones as ???); open_bag(parent) lists the
 ## fish the player holds and sells them. Each player fishes alone.
 ## Press interact / accept to stop the marker inside the zone; cancel closes.
-## Nothing has the focus while a line is out, so a pad's A only ever stops the marker.
+## While a line is out the pad starts on the track, where A stops the marker.
 
 const BAR_SIZE: Vector2 = Vector2(640, 44)
 ## [PLACEHOLDER] How far one press of up or down moves the catch log, px.
@@ -25,11 +25,14 @@ var _info: Label
 var _water: Label  # conditions at the West River or Pucker Lake
 var _picture: TextureRect  # the catch, at Pucker Lake only
 var _track: Control
+var _buttons: Container
 var _again: Button
 var _close: Button
 var _scroll: ScrollContainer
 var _focus_before: Control
 var _playing: bool = false
+var _watch_spot: bool = false
+var _pressed: bool = false
 var _skip_input: bool = false
 ## The log, the bag or the notebook opened from this panel: while it is up, a press is its own.
 var _over: Control
@@ -77,21 +80,33 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if _spot in Fishing.OUTDOORS:
+		# Keep the walker and the cast in view above the controls.
+		center.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+		center.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		center.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		# The farm's on-foot hint occupies the last row.
+		center.offset_bottom = -84
+	else:
+		center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	var panel := PanelContainer.new()
 	panel.theme_type_variation = ScopeTheme.SHELL
 	panel.custom_minimum_size = Vector2(1000 if _bag_mode else 720, 0)
 	center.add_child(panel)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override(&"separation", 12)
+	column.add_theme_constant_override(&"separation", 8 if _spot in Fishing.OUTDOORS else 12)
 	panel.add_child(column)
-	# The title sits on the terracotta header strip, as on the other panels: its light ink would vanish on the cream shell.
 	var header := PanelContainer.new()
-	header.theme_type_variation = ScopeTheme.HEADER
-	_title = Label.new()
-	_title.theme_type_variation = ScopeTheme.TITLE
-	_title.add_theme_font_size_override(&"font_size", 50)
+	if _spot in Fishing.OUTDOORS:
+		# Leave room above the river report for the walker at large text sizes.
+		header.add_theme_stylebox_override(&"panel", StyleBoxEmpty.new())
+		_title = ScopeTheme.label("", ScopeTheme.CARD_INK, 24)
+	else:
+		header.theme_type_variation = ScopeTheme.HEADER
+		_title = Label.new()
+		_title.theme_type_variation = ScopeTheme.TITLE
+		_title.add_theme_font_size_override(&"font_size", 50)
 	header.add_child(_title)
 	column.add_child(header)
 	if _log_mode:
@@ -102,7 +117,15 @@ func _ready() -> void:
 		_build_bar(column)
 	_close = ScopeTheme.button("CLOSE  (%s)" % Controls.key_label(&"ui_cancel"), 22)
 	_close.pressed.connect(close)
-	column.add_child(_close)
+	if _spot in Fishing.OUTDOORS:
+		_buttons.add_child(_close)
+		var ring: StyleBoxFlat = ScopeTheme.focus_box()
+		ring.draw_center = false
+		ring.shadow_size = 0
+		for button: Control in _buttons.get_children():
+			button.add_theme_stylebox_override(&"focus", ring)
+	else:
+		column.add_child(_close)
 	if _log_mode or _bag_mode:
 		_focus_before = get_viewport().gui_get_focus_owner()
 	if _log_mode:
@@ -111,6 +134,8 @@ func _ready() -> void:
 		_fill_bag()
 		GameState.fish_market_changed.connect(_on_market_changed)
 	else:
+		GameState.farm_loaded.connect(_on_load)
+		_watch_spot = Fishing.at_spot(GameState, GameState.local_player_id, _spot)
 		_cast()
 
 
@@ -304,19 +329,26 @@ func _build_bar(column: VBoxContainer) -> void:
 	else:
 		column.add_child(_info)
 	_track = Control.new()
+	_track.focus_mode = Control.FOCUS_ALL
+	_track.focus_exited.connect(_track.queue_redraw)
 	_track.custom_minimum_size = BAR_SIZE
 	_track.draw.connect(_draw_track)
 	column.add_child(_track)
 	_again = ScopeTheme.button("CAST AGAIN", 22)
 	_again.pressed.connect(_cast)
 	_again.visible = false
-	column.add_child(_again)
+	_buttons = column
+	if _spot in Fishing.OUTDOORS:
+		_buttons = HBoxContainer.new()
+		_buttons.add_theme_constant_override(&"separation", 14)
+		column.add_child(_buttons)
+	_buttons.add_child(_again)
 	var log_button: Button = ScopeTheme.button("DEEP WATER" if _spot in Fishing.LOCAL_POOLS else "CATCH LOG", 22)
 	log_button.pressed.connect(_open_log)
-	column.add_child(log_button)
+	_buttons.add_child(log_button)
 	var bag_button: Button = ScopeTheme.button("BAG AND SELL", 22)
 	bag_button.pressed.connect(func() -> void: _go_to(FishingUI.open_bag(get_parent())))
-	column.add_child(bag_button)
+	_buttons.add_child(bag_button)
 
 
 ## Pucker Lake: the caught fish's picture, and the words beside it.
@@ -348,6 +380,13 @@ func _open_log() -> void:
 
 ## The log's lines are only text: up and down scroll them, and the focus stays on CLOSE.
 func _input(event: InputEvent) -> void:
+	if _playing and not is_instance_valid(_over) and not PlaytestNotes.is_typing() and not Pads.is_key_down(KEY_ALT):
+		var focus: Control = get_viewport().gui_get_focus_owner()
+		# Pad A is both: with CLOSE, LOG or BAG focused it presses that button, not the marker.
+		var on_button: bool = focus is Button and event is InputEventJoypadButton
+		if (event.is_action_pressed(&"interact") and not on_button) or (event.is_action_pressed(&"ui_accept") and (focus == null or focus == _track)):
+			_pressed = true
+			get_viewport().set_input_as_handled()
 	if not _log_mode or PlaytestNotes.is_typing():
 		return
 	var way: int = 0
@@ -360,9 +399,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _cast() -> void:
-	var focused: Control = get_viewport().gui_get_focus_owner()
-	if focused != null and is_ancestor_of(focused):
-		focused.release_focus()
+	_track.grab_focus()  # not CLOSE: a second tap of pad A while waiting must not close the panel
 	_again.visible = false
 	_playing = false
 	_info.text = "Waiting for a bite..."
@@ -371,7 +408,7 @@ func _cast() -> void:
 	_water.text = Fishing.water_text(GameState, GameState.local_player_id, _spot)
 	_water.visible = _water.text != ""
 	var bite: Variant = await FarmCommands.request(&"fish_bite", [_spot])
-	if not is_inside_tree():
+	if not is_inside_tree() or is_queued_for_deletion():
 		return
 	if not bite is Dictionary or not bool((bite as Dictionary).get("ok", false)):
 		_info.text = str((bite as Dictionary).get("reason", "No bite.")) if bite is Dictionary else "No bite."
@@ -385,9 +422,13 @@ func _cast() -> void:
 	_info.text = "A bite! Press %s with the marker in the zone." % Controls.key_label(&"interact")
 	_playing = true
 	_skip_input = true
+	_focus_next()
 
 
 func _process(delta: float) -> void:
+	if _watch_spot and not Fishing.at_spot(GameState, GameState.local_player_id, _spot):
+		close()
+		return
 	if _bag_mode and not _busy and GameClock.get_day_index() != _bag_day:
 		_refill()  # dawn: full prices and a new order
 	if _armed != null and not _busy and Fishing.quote(GameState, GameState.local_player_id, _armed_species) != _armed_deal:
@@ -395,7 +436,8 @@ func _process(delta: float) -> void:
 	if not _playing or _bar == null:
 		return
 	# The press that cast the line (or answered the last catch) must not stop the marker, nor Alt+Enter.
-	var pressed: bool = not is_instance_valid(_over) and not PlaytestNotes.is_typing() and not _skip_input and not Pads.is_key_down(KEY_ALT) and (Input.is_action_just_pressed(&"interact") or Input.is_action_just_pressed(&"ui_accept"))
+	var pressed: bool = _pressed and not _skip_input
+	_pressed = false
 	_skip_input = false
 	_step(delta, pressed)
 
@@ -415,10 +457,12 @@ func _step(delta: float, press: bool) -> void:
 
 
 func _reel() -> void:
+	if not is_instance_valid(_over):
+		_track.grab_focus()
 	var outcome: Dictionary = _bar.result()
 	var pm: int = roundi(float(outcome["quality"]) * 1000.0) if bool(outcome["caught"]) else 0
 	var got: Variant = await FarmCommands.request(&"fish_reel", [pm])
-	if not is_inside_tree():
+	if not is_inside_tree() or is_queued_for_deletion():
 		return
 	if got is Dictionary and bool((got as Dictionary).get("ok", false)):
 		var catch: Dictionary = got
@@ -427,7 +471,7 @@ func _reel() -> void:
 			Fishing.apply_reply(GameState, GameState.local_player_id, catch)
 		_show_catch(catch)
 	else:
-		_info.text = "It got away."
+		_info.text = str(got.get("reason", "It got away.")) if got is Dictionary else "It got away."
 	_again.visible = true
 	_focus_next()
 
@@ -456,7 +500,10 @@ func _focus_next() -> void:
 	for node: Node in get_parent().get_children():
 		if node is FishingUI and ((node as FishingUI)._log_mode or (node as FishingUI)._bag_mode):
 			return  # The catch log or the bag is open over this panel.
-	(_again if _again.visible else _close).grab_focus()
+	if _playing:
+		_track.grab_focus()
+	else:
+		(_again if _again.visible else _close).grab_focus()
 
 
 ## The log or the bag is up; when it closes the pad comes back here.
@@ -471,11 +518,9 @@ func _on_page_closed() -> void:
 		_offer_again()
 
 
-## Back from the log or the bag, the pad and the arrow keys start on CAST AGAIN. With a line out
-## or nothing to cast it is hidden, and the focus stays where the page put it back.
+## A page can close before the host has answered the cast or reel.
 func _offer_again() -> void:
-	if _again.is_visible_in_tree() and not is_instance_valid(_over):
-		_again.grab_focus()
+	_focus_next()
 
 
 func _draw_track() -> void:
@@ -486,9 +531,22 @@ func _draw_track() -> void:
 	var zone := Rect2((_bar.center - _bar.width * 0.5) * size_px.x, 0.0, _bar.width * size_px.x, size_px.y)
 	_track.draw_rect(zone, ScopeTheme.TEAL.darkened(0.2))
 	_track.draw_rect(Rect2(_bar.marker * size_px.x - 3.0, 0.0, 6.0, size_px.y), ScopeTheme.INK)
+	if _track.has_focus():
+		_track.draw_rect(Rect2(Vector2.ZERO, size_px).grow(4), ScopeTheme.TEAL, false, ScopeTheme.FOCUS_BORDER)
+
+
+func _on_load() -> void:
+	_watch_spot = false
+	close()
 
 
 func close() -> void:
+	if is_queued_for_deletion():
+		return
+	if is_instance_valid(_over):
+		_over.close()
+	if _watch_spot:
+		FarmCommands.request(&"fish_cancel")
 	_playing = false
 	if is_instance_valid(_focus_before) and _focus_before.is_inside_tree() and _focus_before.is_visible_in_tree():
 		_focus_before.grab_focus()

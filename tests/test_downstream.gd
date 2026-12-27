@@ -168,6 +168,7 @@ func _lake() -> Vector2:
 ## Casts and lands at once: the bite is made old enough to reel.
 func _land(farm: GameStateScript, who: String) -> Dictionary:
 	_walk(who, _lake())
+	farm.fishing_poles[who] = {"kind": "spare"}
 	var bite: Dictionary = farm.fish_bite(Fishing.WEST_RIVER, who)
 	if not bite.get("ok", false):
 		return bite
@@ -454,6 +455,7 @@ func test_the_old_one_bites_until_landed_and_a_full_bag_keeps_it() -> String:
 			Fishing.record_catch(farm, HOST, {"species": DownstreamCase.OLD_ONE, "length_cm": 900.0, "weight_kg": 90.0, "stars": Fishing.MAX_STARS})
 		_walk(HOST, _lake())
 		# One that is let slip leaves the next bite to the Old One.
+		farm.fishing_poles[HOST] = {"kind": "spare"}
 		farm.fish_bite(Fishing.WEST_RIVER, HOST)
 		farm._fish_bites.erase(HOST)
 		farm._fish_last_bite.erase(HOST)
@@ -638,6 +640,7 @@ func test_the_old_one_keeps_to_the_lake_and_leaves_other_fishing_alone() -> Stri
 			return "Only the player at the lake should meet the Old One."
 		# An ordinary catch upstream is an ordinary catch.
 		var before: Dictionary = farm.downstream_state.duplicate(true)
+		farm.fishing_poles[HOST] = {"kind": "spare"}
 		var hooked: Dictionary = farm.fish_bite(Fishing.WEST_RIVER, HOST)
 		if not hooked.ok:
 			return "The bridge should give a bite: %s" % [hooked]

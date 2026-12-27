@@ -335,6 +335,7 @@ func test_prompts_effects_and_fishing_through_hazards() -> String:
 
 
 func _at_pool(scene: WalkAreaScene, area: WalkArea) -> String:
+	GameState.fishing_poles[ME] = {"kind": "spare"}
 	var pool: Dictionary = area.fishing_spots[0]
 	var at: Vector3 = area.cell_to_world(pool.cell)
 	var player: Node3D = scene.walker

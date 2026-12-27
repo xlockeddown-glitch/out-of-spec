@@ -577,6 +577,7 @@ func test_the_fish_on_the_line_stays_when_the_lake_changes() -> String:
 		var walkers: Walkers = Walkers.new()
 		gs.walkers_node = walkers
 		walkers.farm = gs
+		gs.fishing_poles[ME] = {"kind": "spare"}
 		walkers.stand(ME, Vector3(PuckerLook.DOCK_AT.x, 0, PuckerLook.DOCK_AT.y))
 		var problems: Array[String] = []
 		# Cast as the last fish leave open water, reel after, and the other way round.

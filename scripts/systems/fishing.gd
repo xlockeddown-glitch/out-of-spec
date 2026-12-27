@@ -19,6 +19,11 @@ const WEST_RIVER: String = "west_river"
 const PUCKER_LAKE: String = "pucker_lake"
 ## The fish that always go back. Save checks use this fixed list, not the data's `release` flag.
 const RELEASED: Array[String] = ["pucker_dace", "rustwhisker_mudminnow", "grumble_tetra", "dribble_goby", "pickle_eel"]
+const OUTDOORS: Array[String] = [WEST_RIVER, PUCKER_LAKE, "frost_hole"]
+const RACK := Vector2(-40.5, 18.6)
+const RACK_REACH_M: float = 1.8
+const NEED_POLE: String = "You need a fishing pole. There are spares in the rack by the river."
+const GET_OUT: String = "Get out first to fish"
 const RIVER_REACH_M: float = 2.5
 ## How close to Rick a player sells to them: far enough to reach the bank by the pump house [PLACEHOLDER].
 const RICK_BUYS_M: float = 8.0
@@ -263,6 +268,45 @@ static func by_local_pool(area_id: String, at: Vector3, slack_m: float = 0.0) ->
 	return Vector2(gap.x, gap.z).length() <= WalkArea.REACH_M + slack_m
 
 
+## Choose the landing once at cast time. Near the bridge the line clears the road.
+static func float_at(gs: Node, who: String, spot_id: String) -> Vector3:
+	var foot: Vector3 = gs.standing_at(who)
+	var at := Vector2(foot.x, foot.z)
+	if spot_id == PUCKER_LAKE:
+		return PuckerLook.on_water(at.move_toward(PuckerLake.CENTER, 4.0))
+	if spot_id == "frost_hole":
+		var shape: Vector4 = FrostDressing.pool_near(at, RIVER_REACH_M, gs.world_seed).shape
+		var center := Vector2(shape.x, shape.y)
+		return Vector3(center.x, RoadSurface.ground_m(center, gs.dug, {}) + FrostDressing.POOL_RINGS[0].y, center.y)
+	var best := at
+	var depth: float = INF
+	for radius: float in [4.0, 6.0, 8.0]:
+		for i: int in 24:
+			var point := at + Vector2.from_angle(i * TAU / 24.0) * radius
+			var shore := WestRiver.shore_m(point)
+			if shore < depth and not WestRiver.on_bridge(point, 0.6):
+				best = point
+				depth = shore
+		if depth < -1.0:
+			break
+	return Vector3(best.x, WestRiver.level_m(best) + RiverLook.WATER_LIFT_M, best.y)
+
+
+static func at_rack(gs: Node, who: String) -> bool:
+	var walkers: Node = gs._walkers()
+	if gs.place_of(who) != ZonePresence.FARM or not walkers.is_out_on_farm(who) or walkers.is_riding(who) or walkers.is_in_area(who):
+		return false
+	var at: Variant = gs.standing_at(who)
+	return at is Vector3 and Vector2(at.x, at.z).distance_to(RACK) <= RACK_REACH_M
+
+
+static func cast_reason(spot_id: String) -> String:
+	var who: String = GameState.local_player_id
+	if not GameState.fishing_poles.has(who):
+		return NEED_POLE
+	return gate_reason(spot_id, GameState.skill_level(SKILL, who))
+
+
 ## Whether a point on the farm is close enough to the West River to fish it.
 static func by_river(at: Vector2) -> bool:
 	return WestRiver.shore_m(at) <= RIVER_REACH_M
@@ -347,17 +391,23 @@ static func at_spot(gs: Node, player: String, spot_id: String) -> bool:
 		var walkers: Node = gs._walkers()
 		for area_id: String in areas:
 			if walkers.is_in_area(player, area_id):
-				return spot_id not in LOCAL_POOLS or by_local_pool(area_id, walkers.spot(walkers.in_area[player].pose), walkers.AREA_SLACK_M)
+				var cell: Vector2i = AREA_SPOT_CELLS[area_id][1]
+				var gap: Vector3 = WalkArea.get_area(area_id).cell_to_world(cell) - walkers.spot(walkers.in_area[player].pose)
+				return Vector2(gap.x, gap.z).length() <= WalkArea.REACH_M + walkers.AREA_SLACK_M
 		return false
 	var place: String = ZonePresence.DOME if spot_id == "farm_tank" else ZonePresence.FARM
 	if gs.place_of(player) != place or gs._walkers().is_in_area(player):
 		return false
-	if spot_id not in [WEST_RIVER, PUCKER_LAKE]:
+	if place == ZonePresence.DOME:
 		return true
+	if not gs._walkers().is_out_on_farm(player) or gs._walkers().is_riding(player):
+		return false
 	var at: Variant = gs.standing_at(player)
 	if not at is Vector3:
 		return false
 	var bank := Vector2(at.x, at.z)
+	if spot_id == "frost_hole":
+		return not FrostDressing.pool_near(bank, RIVER_REACH_M, gs.world_seed).is_empty()
 	return by_pucker(bank) if spot_id == PUCKER_LAKE else by_river(bank)
 
 
@@ -867,6 +917,13 @@ static func _is_count(value: Variant) -> bool:
 
 ## Why a saved farm's fish_log / fish_bags / fish_market are unusable, or "".
 static func saved_problem(data: Dictionary) -> String:
+	var poles: Variant = data.get("fishing_poles", {})
+	if not poles is Dictionary or poles.size() > GameState.MAX_KNOWN_GUESTS + 1:
+		return "Invalid fishing pole list."
+	var owners: Array = [GameState.HOST_PLAYER_ID] + data.get("guest_ids", {}).values()
+	for owner: Variant in poles:
+		if not owner is String or owner not in owners or not poles[owner] is Dictionary or poles[owner] != {"kind": "spare"}:
+			return "Invalid fishing pole."
 	var log_of: Variant = data.get("fish_log", {})
 	if not log_of is Dictionary:
 		return "fish_log must be a dictionary"

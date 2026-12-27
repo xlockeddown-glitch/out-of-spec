@@ -76,6 +76,7 @@ signal phobos_finds_changed  # a Phobos station find was taken today, on deck 1 
 signal cooking_changed  # recipes_known or dishes_held changed (slice 330)
 signal hydro_changed  # hydro_trays changed (slice 328B)
 signal fish_market_changed  # fish_market changed: a catch was sold
+signal fishing_poles_changed
 signal fish_paid_changed  # fish_paid changed: the Deep water notebook tab can appear (slice 712)
 signal trade_changed  # trade_day or trade_log changed (slice 328B)
 signal prospecting_changed  # prospect_log changed (slice 328B)
@@ -1486,6 +1487,7 @@ var skill_picks: Dictionary = {}
 ## Slice 326 fishing (scripts/systems/fishing.gd owns the shapes): each player's own catch log
 ## { player: { species: { count, best_cm, best_kg, best_stars } } } and fish bag
 ## { player: { species: [[length_cm, weight_kg, stars, fish id number], ...] } }. Nothing here is shared.
+var fishing_poles: Dictionary = {}  # player to {kind}, kept between trips
 var fish_log: Dictionary = {}
 var fish_bags: Dictionary = {}
 ## The last fish id number given out (each fish keeps its own, see Fishing.fish_items), and
@@ -1501,6 +1503,17 @@ var _fish_bites: Dictionary = {}
 var _fish_last_bite: Dictionary = {}
 
 
+func take_spare_pole(player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	if FarmCommands.guest or not Fishing.at_rack(self, who):
+		return "Walk up to the pole rack."
+	if fishing_poles.has(who):
+		return "You already have a fishing pole."
+	fishing_poles[who] = {"kind": "spare"}
+	fishing_poles_changed.emit()
+	return ""
+
+
 ## Host: a fish takes the line at `spot_id`. Returns { ok, difficulty, level } (the species
 ## stays with the host until the reel) or { ok: false, reason }. The rod waits on this
 ## answer, then plays the minigame and calls fish_reel with how well it went.
@@ -1509,10 +1522,12 @@ func fish_bite(spot_id: String, player_id: String = "") -> Dictionary:
 	var now: int = Time.get_ticks_msec()
 	if _fish_bites.has(player):
 		# A bite is already waiting: the old one gets away, and nothing is rolled.
-		_fish_bites.erase(player)
+		fish_cancel(player)
 		return { "ok": false, "escaped": true, "reason": "The last fish got away." }
 	if not Fishing.at_spot(self, player, spot_id):
 		return { "ok": false, "reason": "You are not at that water." }
+	if not fishing_poles.has(player):
+		return {"ok": false, "reason": Fishing.NEED_POLE}
 	if now - int(_fish_last_bite.get(player, now - Fishing.BITE_COOLDOWN_MSEC)) < Fishing.BITE_COOLDOWN_MSEC:
 		return { "ok": false, "retry": true, "reason": "The line is still settling." }
 	var bite: Dictionary = Fishing.bite(self, player, spot_id)
@@ -1523,7 +1538,17 @@ func fish_bite(spot_id: String, player_id: String = "") -> Dictionary:
 			bite.bank = Vector2(at.x, at.z)
 		_fish_bites[player] = bite
 		_fish_last_bite[player] = now
+		if spot_id in Fishing.OUTDOORS:
+			_walkers().fishing_pose(player, "cast", Fishing.float_at(self, player, spot_id))
 	return Fishing.public_bite(bite)
+
+
+## A closed screen can still be waiting for the host to answer the cast.
+func fish_cancel(player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	_fish_bites.erase(who)
+	_walkers().fishing_pose(who, "")
+	return ""
 
 
 ## Host: ends the bite from fish_bite. `quality_pm` (0 to 1000) is the minigame
@@ -1533,11 +1558,17 @@ func fish_reel(quality_pm: int, player_id: String = "") -> Dictionary:
 	var player: String = _player(player_id)
 	var bite: Dictionary = _fish_bites.get(player, {})
 	_fish_bites.erase(player)
-	if not bite.is_empty() and Time.get_ticks_msec() - int(bite.get("t", 0)) < Fishing.MIN_REEL_MSEC:
+	var outside: bool = bite.get("spot", "") in Fishing.OUTDOORS
+	if not bite.is_empty() and not Fishing.at_spot(self, player, bite.spot):
+		fish_cancel(player)
 		return { "ok": false, "reason": "It got away." }
-	if bite.get("spot", "") in Fishing.LOCAL_POOLS and not Fishing.at_spot(self, player, bite.spot):
+	if not bite.is_empty() and Time.get_ticks_msec() - int(bite.get("t", 0)) < Fishing.MIN_REEL_MSEC:
+		if outside:
+			_walkers().fishing_pose(player, "reel")
 		return { "ok": false, "reason": "It got away." }
 	var got: Dictionary = Fishing.reel(self, player, bite, quality_pm)
+	if outside:
+		_walkers().fishing_pose(player, "catch" if got.get("ok", false) else "reel")
 	DownstreamCase.landed(self, player, got)
 	PuckerCase.landed(self)
 	return got
@@ -2078,7 +2109,7 @@ const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "s
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
 	"robot_proposals", "rejection_paid",
-	"fish_market", "skip_day", "skip_records", "bottle_post",
+	"fish_market", "fishing_poles", "skip_day", "skip_records", "bottle_post",
 	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "npc_moods", "npc_bonds", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "trip_on_foot", "_ore_at_entry", "zones_unlocked",
@@ -3014,6 +3045,10 @@ func farm_from_dict(data: Dictionary) -> String:
 	ZoneDepth.arrive_from = ""  # a load or a join forgets a ruin visit's parked pose (slice 324)
 	MealBuffs.clear()
 	put_farm(data)
+	if not data.has("fishing_poles"):
+		for who: String in [HOST_PLAYER_ID] + guest_ids.values():
+			if skill_xp(Fishing.SKILL, who) > 0 or not fish_bags.get(who, {}).is_empty() or not fish_log.get(who, {}).is_empty() or not fish_paid.get(who, {}).is_empty():
+				fishing_poles[who] = {"kind": "spare"}
 	elevator_state = ElevatorCase.filled(elevator_state)
 	pairing_state = Pairing.from_save(pairing_state)
 	# Treat a loaded or joined farm's history as read. The quests view still
@@ -3041,6 +3076,9 @@ func farm_from_dict(data: Dictionary) -> String:
 	_vent_spider_told_day = 0
 	corners_told_day = -1
 	player_places.clear()
+	if self == GameState:
+		for who: String in CoopWalkers.lines.keys():
+			CoopWalkers.fishing_pose(who, "")  # a loaded farm has no line out, here or on a guest
 	_fish_bites.clear()
 	_coffee_tickets.clear()
 	_fish_last_bite.clear()
@@ -3099,6 +3137,7 @@ func farm_from_dict(data: Dictionary) -> String:
 		QuestEngine.backfill_recipe_rewards(self)
 		_teach_found_recipes(local_player_id)
 	farm_loaded.emit()
+	fishing_poles_changed.emit()
 	npc_moods_changed.emit()
 	lab_xp_changed.emit()
 	quests_changed.emit()
@@ -5598,6 +5637,8 @@ func _forget_a_guest(players: Array[String]) -> void:
 				crockery_changed.emit()
 			if survey_rows.erase(player_id):
 				nails_changed.emit()
+			if fishing_poles.erase(player_id):
+				fishing_poles_changed.emit()
 			fish_log.erase(player_id)
 			fish_bags.erase(player_id)
 			if chimes.get("players", {}).erase(player_id):
@@ -10138,6 +10179,7 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 ## Host: puts a player at [place, depth], and starts or ends their cold with it.
 func _set_place(player_id: String, place: String, depth: int) -> void:
 	if place != place_of(player_id):
+		_fish_bites.erase(player_id)
 		_end_visit(player_id)
 		_air_stay.erase(player_id)
 		if _walkers().has_method(&"forget_room"):

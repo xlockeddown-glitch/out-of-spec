@@ -254,6 +254,7 @@ func test_pim_only_after_a_catch_once_per_day() -> String:
 
 
 func _talk(yard: Yard) -> String:
+	GameState.fishing_poles[ME] = {"kind": "spare"}
 	var hall: WalkAreaScene = yard._scene(G.ID, CELL)
 	var room: LowerGalleryRoom = hall._root.get_node("LowerGalleryRoom")
 	var problems: Array[String] = []

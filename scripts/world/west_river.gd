@@ -420,6 +420,11 @@ func _ready() -> void:
 		return
 	RiverLook.add_water(self)
 	RiverLook.add_plants(self)
+	var rack := RiverLook.fishing_gear("rack")
+	rack.name = "SparePoles"
+	rack.position = ClaimPatch.ground(Fishing.RACK)
+	rack.basis = ClaimPatch.lean(Fishing.RACK, 0.4) * Basis(Vector3.UP, -PI * 0.5)
+	add_child(rack)
 	add_child(RiverLeaper.new())
 	for middle: Vector2 in bridge_walls():
 		_add_wall(middle)

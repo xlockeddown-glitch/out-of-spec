@@ -33,6 +33,7 @@ signal walked(player_id: String, pose: Array)
 signal walkers_told(poses: Dictionary)
 signal sip_ready(player_id: String)
 signal sip_told(player_id: String)
+signal line_told(who: String, phase: String, water: Vector3)
 signal session_closed
 ## Guest: the host says who is riding in which farm rover (player -> rover_id).
 ## See CoopWalkers.
@@ -54,7 +55,7 @@ const PROTOCOL: int = 225
 const DEFAULT_PORT: int = 24711
 const MAX_PLAYERS: int = 4
 
-enum { HELLO, COMMAND, WELCOME, REFUSED, JOINED, LEFT, ANSWER, STATE, DRIVE, ROVER, WALK, WALKERS, RECALL, WATCH, WATCHERS, CREW, PING, PING_TOLD, FARM_WANTED, BURROW_SIT, SIP_READY, SIP_TOLD }
+enum { HELLO, COMMAND, WELCOME, REFUSED, JOINED, LEFT, ANSWER, STATE, DRIVE, ROVER, WALK, WALKERS, RECALL, WATCH, WATCHERS, CREW, PING, PING_TOLD, FARM_WANTED, BURROW_SIT, SIP_READY, SIP_TOLD, LINE_TOLD }
 
 const REASONS: Dictionary = {
 	"full": "The farm is full.",
@@ -373,6 +374,12 @@ func ready_to_sip() -> void:
 func tell_sip(player_id: String) -> void:
 	if _hosting:
 		_tell_guests([SIP_TOLD, player_id])
+
+
+## Only the host sends fishing poses. No species or score goes with them.
+func tell_line(who: String, phase: String, water: Vector3, only: String = "") -> void:
+	if _hosting:
+		_tell_guests([LINE_TOLD, who, phase, water.x, water.y, water.z], only)
 
 
 ## Host: tells every guest who is out of the rover, and where.
@@ -765,8 +772,10 @@ func _drop(id: int, gone: bool = false) -> void:
 		player_left.emit(player_id)
 
 
-func _tell_guests(message: Array) -> void:
+func _tell_guests(message: Array, only: String = "") -> void:
 	for id: int in _links:
+		if only != "" and _links[id].player != only:
+			continue
 		if _links[id]["player"] != "" and not _links[id].get("gone", false):
 			_send(id, message)
 
@@ -884,6 +893,13 @@ func _guest_read(packet: PackedByteArray) -> bool:
 		if not message[1] in TunnelRecall.STEPS:
 			return false
 		recalled.emit(message[1])
+		return true
+	if _is_shape(message, [LINE_TOLD, TYPE_STRING, TYPE_STRING, TYPE_FLOAT, TYPE_FLOAT, TYPE_FLOAT]):
+		var water := Vector3(message[3], message[4], message[5])
+		if not water.is_finite() or water.length() > Terrain.HALF_M * 2.0 or message[2] not in ["", "cast", "reel", "catch"]:
+			return false
+		if message[1] in players:
+			line_told.emit(message[1], message[2], water)
 		return true
 	if not message.is_empty() and message[0] is int and message[0] == SIP_TOLD:
 		if _is_shape(message, [SIP_TOLD, TYPE_STRING]) and message[1] in players:

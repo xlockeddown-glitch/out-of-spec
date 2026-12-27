@@ -335,7 +335,7 @@ static func plant_places() -> Dictionary[String, Array]:
 				if roll <= 0.0:
 					break
 			var shore: float = WestRiver.shore_m(at)
-			if shore < PLANTS[model].x or shore > PLANTS[model].y or WestRiver.gap_m(at) > 2.6 or WestRiver.on_bridge(at, 1.2):
+			if at.distance_to(Fishing.RACK) < 1.1 or shore < PLANTS[model].x or shore > PLANTS[model].y or WestRiver.gap_m(at) > 2.6 or WestRiver.on_bridge(at, 1.2):
 				continue
 			(out[model] as Array).append(Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * size), Vector3(at.x, _ground(at), at.y)))
 	return out
@@ -358,6 +358,14 @@ static func add_plants(parent: Node3D) -> void:
 		drawing.name = model.to_pascal_case()
 		drawing.multimesh = multi
 		parent.add_child(drawing)
+
+
+## The rack and pole are painted at their vertices and already built in meters.
+static func fishing_gear(kind: String) -> Node3D:
+	var model := (load("res://assets/voxels_cute/fishing_%s.glb" % kind) as PackedScene).instantiate() as Node3D
+	for piece: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		piece.material_override = StoryClay.matte()
+	return model
 
 
 ## The single mesh of a voxel model, or null when the file is missing.
