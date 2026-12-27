@@ -1,0 +1,145 @@
+class_name FarmToolbar
+extends Control
+## One local instrument strip. It never takes focus away from the world.
+const Tool = FarmTools.Tool
+const HEIGHT: float = 128.0
+const WIDTH: float = 104.0
+const LIFT: float = 8.0
+const PICTURES: Dictionary[String, Texture2D] = {
+	"probe": preload("res://assets/icons/probe.png"),
+	"blocks": preload("res://assets/icons/gauge_block_set.png"),
+	"biscuit_reed": preload("res://assets/icons/biscuit_reed.png"),
+	"bubble_pods": preload("res://assets/icons/bubble_pods.png"),
+	"lensberry": preload("res://assets/icons/lensberry.png"),
+	"suncatch_squash": preload("res://assets/icons/suncatch_squash.png"),
+}
+
+var tools: FarmTools
+var _slots: Array[Tool] = []
+var _picked: Tool = Tool.HANDS
+var _crop: String
+var _count: int
+var _line: String
+var _off: Dictionary[Tool, String] = {}
+var _new: Array[Tool] = []
+var _time: float = 0.0
+var _face := ScopeTheme.box(ScopeTheme.ENAMEL, ScopeTheme.SHADOW, 3, 10)
+var _rim := ScopeTheme.box(ScopeTheme.ENAMEL_TOP, ScopeTheme.TERRA_DARK, 5, 10)
+var _glass := ScopeTheme.box(ScopeTheme.GLASS_DEEP, ScopeTheme.ENAMEL_INSET, 2, 8)
+
+
+func _ready() -> void:
+	name = "FarmToolbar"
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	mouse_filter = MOUSE_FILTER_IGNORE
+	GameState.farm_loaded.connect(_reset)
+
+
+func _reset() -> void:
+	tools = null
+	_new.clear()
+	_time = 0.0
+	hide()
+
+
+func free_to_use() -> bool:
+	return not RoverController.input_blocked and not PlaytestNotes.is_typing() and not VerbPrompt.screen_held(get_tree())
+
+
+func _process(delta: float) -> void:
+	visible = tools != null and free_to_use()
+	if visible and _time > 0.0:
+		_time = maxf(0.0, _time - delta)
+		if _time == 0.0:
+			_new.clear()
+		queue_redraw()
+
+
+func sync(driving: bool) -> void:
+	tools = FarmTools.for_player(GameState.local_player_id)
+	var added: Array[Tool] = tools.refresh(driving)
+	if not added.is_empty():
+		_new = added
+		_time = 2.0
+
+
+func present(area: Rect2, line: String, off: Dictionary[Tool, String]) -> void:
+	var crop: String = GameState.current_seed()
+	var count: int = FarmTools.seed_count(crop)
+	if tools.slots != _slots or tools.picked() != _picked or crop != _crop or count != _count or _line != line or _off != off:
+		_slots = tools.slots
+		_picked = tools.picked()
+		_crop = crop
+		_count = count
+		_line = line
+		_off = off
+		queue_redraw()
+	size = Vector2(WIDTH * _slots.size(), HEIGHT)
+	scale = Vector2.ONE * minf(1.0, (area.size.x - 16.0) / size.x)
+	position = Vector2(area.get_center().x - size.x * scale.x * 0.5, area.end.y - HEIGHT * scale.y).round()
+
+
+func slot_rect(index: int) -> Rect2:
+	var tool: Tool = _slots[index]
+	var y: float = 40.0 - (LIFT if _picked == tool else 0.0)
+	if _new.has(tool) and not GameSettings.reduced_effects():
+		y += 8.0 * clampf((_time - 1.8) / 0.2, 0.0, 1.0)
+	return Rect2(index * WIDTH + 2.0, y, WIDTH - 4.0, 78.0)
+
+
+func _draw() -> void:
+	var line: String = _line
+	if not _new.is_empty():
+		var names: PackedStringArray = []
+		for tool: Tool in _new:
+			names.append(FarmTools.NAMES[tool])
+		line = "New tool: " + ", ".join(names)
+	if line != "":
+		var width: float = ScopeTheme.body_font().get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x + 28
+		draw_style_box(_glass, Rect2((size.x - width) * 0.5, 0, width, 29))
+		draw_string(ScopeTheme.body_font(), Vector2(0, 21), line, HORIZONTAL_ALIGNMENT_CENTER, size.x, 19, ScopeTheme.INK)
+	for index: int in _slots.size():
+		var tool: Tool = _slots[index]
+		var rect: Rect2 = slot_rect(index)
+		draw_set_transform(rect.position)
+		draw_style_box(_rim if tool == _picked else _face, Rect2(Vector2.ZERO, rect.size))
+		var ink: Color = ScopeTheme.CARD_INK_MUTED if _off.has(tool) else ScopeTheme.CARD_INK
+		draw_string(ScopeTheme.display_font(), Vector2(10, 29), str(tool), HORIZONTAL_ALIGNMENT_LEFT, -1, 25, ink)
+		_picture(tool)
+		if _off.has(tool):
+			draw_line(Vector2(70, 11), Vector2(32, 47), ScopeTheme.ENAMEL_TOP, 5, true)
+			draw_line(Vector2(70, 11), Vector2(32, 47), ScopeTheme.CARD_INK_MUTED, 3, true)
+		var title: String = FarmTools.NAMES[tool]
+		if tool == Tool.SEEDS:
+			title += " " + SP811.integer(_count)
+		draw_string(ScopeTheme.body_font(), Vector2(0, 67), title, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 18, ink)
+	draw_set_transform(Vector2.ZERO)
+
+
+func _picture(tool: Tool) -> void:
+	var icon: String = "probe" if tool == Tool.PROBE else _crop if tool == Tool.SEEDS else "blocks"
+	var box := Rect2(28, 7, 44, 44)
+	if tool in [Tool.CHECK, Tool.STACK, Tool.PROBE, Tool.SEEDS] and PICTURES.has(icon):
+		draw_texture_rect(PICTURES[icon], box, false)
+		if tool == Tool.CHECK:
+			draw_polyline(PackedVector2Array([Vector2(67, 38), Vector2(73, 44), Vector2(84, 29)]), ScopeTheme.TERRA_DARK, 4, true)
+		return
+	draw_style_box(_glass, box)
+	match tool:
+		Tool.HANDS:
+			# A work glove with a cuff and a bent thumb.
+			for i: int in 4:
+				draw_line(Vector2(43 + 6 * i, 29), Vector2(43 + 6 * i, 13 + absi(1 - i) * 3), ScopeTheme.ENAMEL_TOP, 5)
+			draw_line(Vector2(44, 35), Vector2(35, 24), ScopeTheme.ENAMEL_TOP, 6, true)
+			draw_rect(Rect2(41, 27, 22, 12), ScopeTheme.ENAMEL_TOP)
+			draw_rect(Rect2(42, 39, 20, 6), ScopeTheme.TERRA)
+		Tool.SURVEY:
+			draw_circle(Vector2(50, 29), 15, ScopeTheme.ENAMEL_TOP, false, 2, true)
+			draw_colored_polygon(PackedVector2Array([Vector2(39, 40), Vector2(46, 24), Vector2(55, 33)]), ScopeTheme.ENAMEL)
+			draw_colored_polygon(PackedVector2Array([Vector2(62, 16), Vector2(46, 24), Vector2(55, 33)]), ScopeTheme.TERRA)
+		Tool.SEEDS:
+			# Dust turnip has no inventory picture.
+			draw_line(Vector2(50, 25), Vector2(59, 14), ScopeTheme.GOLD, 5, true)
+			draw_line(Vector2(50, 25), Vector2(43, 15), ScopeTheme.GOLD, 5, true)
+			draw_circle(Vector2(50, 31), 10, ScopeTheme.ENAMEL_TOP)
+			draw_line(Vector2(50, 40), Vector2(47, 45), ScopeTheme.ENAMEL_TOP, 3, true)

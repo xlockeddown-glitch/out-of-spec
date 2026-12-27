@@ -98,3 +98,72 @@ func test_each_tool_knows_when_it_can_work() -> String:
 	GameState.tilled_cells = tilled
 	GameState.plantings = planted
 	return "" if ok else "The toolbar promised an unavailable action or blocked a valid one."
+
+
+func test_bar_hides_under_a_screen_and_forgets_a_loaded_farm() -> String:
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	var bar := FarmToolbar.new()
+	root.add_child(bar)
+	bar.sync(true)
+	bar._process(0.0)
+	var shown: bool = bar.visible
+	var screen := Control.new()
+	root.add_child(screen)
+	screen.add_to_group(QuestsUI.MODAL_GROUP)
+	bar._process(0.0)
+	var covered: bool = bar.visible
+	screen.free()
+	bar._process(0.0)
+	var back: bool = bar.visible
+	bar.tools.pick(Tool.SEEDS)
+	bar._reset()
+	var cleared: bool = bar.tools == null and not bar.visible
+	bar.free()
+	return "" if shown and not covered and back and cleared else "The toolbar must hide under a screen and reset on load."
+
+
+func test_bar_fits_the_clear_view_and_lifts_the_pick() -> String:
+	var bar := FarmToolbar.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(bar)
+	var blocks: Dictionary[Vector2i, bool] = GameState.found_blocks
+	GameState.found_blocks = {Vector2i.ZERO: true, Vector2i.ONE: true}
+	bar.sync(true)
+	bar.tools.pick(Tool.STACK)
+	var problem: String = ""
+	for pixels: Vector2 in [Vector2(1280, 720), Vector2(1920, 1080)]:
+		for zoom: float in [1.0, 1.25]:
+			for share: float in [1.0, 0.5]:
+				var screen: Vector2 = pixels / zoom
+				var area := Rect2(0, 0, screen.x * share * 0.70, screen.y)
+				bar.present(area, "Wring blocks", {})
+				var box: Rect2 = bar.get_global_rect()
+				var north := Rect2(area.end - Vector2(72, 190), Vector2(60, 60))
+				if not area.grow(1).encloses(box) or box.intersects(north) or box.position.y < area.end.y - FarmToolbar.HEIGHT:
+					problem = "Bar %s crosses the phone, compass or hint line at %s." % [box, area]
+				if bar.slot_rect(4).position.y >= bar.slot_rect(3).position.y:
+					problem = "The selected slot did not lift."
+	GameState.found_blocks = blocks
+	bar.free()
+	return problem
+
+
+func test_new_tools_only_move_with_effects() -> String:
+	var bar := FarmToolbar.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(bar)
+	var blocks: Dictionary[Vector2i, bool] = GameState.found_blocks
+	var reduced: bool = GameSettings.reduced_effects()
+	GameState.found_blocks = {}
+	bar.sync(true)
+	GameState.found_blocks[Vector2i.ZERO] = true
+	bar.sync(true)
+	bar.present(Rect2(0, 0, 960, 720), "", {})
+	GameSettings.set_reduced_effects(false)
+	var start: Rect2 = bar.slot_rect(3)
+	GameSettings.set_reduced_effects(true)
+	var still: Rect2 = bar.slot_rect(3)
+	bar._process(0.25)
+	var settled: Rect2 = bar.slot_rect(3)
+	GameSettings.set_reduced_effects(reduced)
+	GameState.found_blocks = blocks
+	bar.free()
+	return "" if start != still and still == settled else "A newly found block must slide once, unless motion is off."

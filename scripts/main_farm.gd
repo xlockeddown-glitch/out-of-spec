@@ -100,6 +100,7 @@ var _other_rovers: Dictionary = {}
 @onready var _hover_hint: Label = %HoverHint
 ## The "[E] verb" label over what the interact key would use (VerbPrompt).
 var _verb_prompt: VerbPrompt
+var _toolbar: FarmToolbar
 var _scenery: LookAround = LookAround.new()
 ## The fuel-can key's own verb. It never replaces E.
 var _fuel_prompt: VerbPrompt
@@ -258,7 +259,7 @@ const VERB_HEIGHT_M: float = 2.2
 const HINT_FONT_SIZE: int = 30
 ## [PLACEHOLDER] How far up from the bottom of the world view the hint line reaches, px;
 ## the verb prompt keeps clear of it.
-const HINT_CLEAR_PX: float = 90.0
+const HINT_CLEAR_PX: float = 90.0 + FarmToolbar.HEIGHT
 const OFFER_ACTIONS: Array[StringName] = [&"fuel_can", &"dip_fuel_tank", &"calibrate_fuel_gauge", &"wheel_service"]
 ## [PLACEHOLDER] Meters the player may drift and still count as standing still.
 const STAND_STILL_M: float = 0.05
@@ -711,6 +712,11 @@ func _ready() -> void:
 
 ## The hint line is centred, bigger and in Scope ink; the verb prompt floats over the target.
 func _setup_hint_and_prompt() -> void:
+	_toolbar = FarmToolbar.new()
+	_hover_hint.get_parent().add_child(_toolbar)
+	_hover_hint.offset_top -= FarmToolbar.HEIGHT
+	_hover_hint.offset_bottom -= FarmToolbar.HEIGHT
+	_hover_hint.offset_right -= NorthMark.BOX_PX
 	_hover_hint.add_theme_color_override(&"font_color", ScopeTheme.INK)
 	_hover_hint.add_theme_color_override(&"font_outline_color", ScopeTheme.SHADOW)
 	_hover_hint.add_theme_font_size_override(&"font_size", HINT_FONT_SIZE)
@@ -2249,6 +2255,8 @@ func _update_verb_prompt(now: int = Time.get_ticks_msec()) -> void:
 	# Slice 443: until the first drive the errand is the one thing to do, so nothing asks this
 	# player to look closer or to see to the fuel.
 	var verb: Dictionary = verb_target()
+	if _toolbar != null:
+		_show_tools(verb)
 	# Only the actual E target gets the extra half meter.
 	var person: String = verb.get("npc", "") if CoopWalkers.on_foot() else ""
 	if not NpcRounds.has(person):
@@ -3120,6 +3128,48 @@ func _survey() -> void:
 			SP811.number(record["bearing"], 1), SP811.number(record["mpe"], 1)])
 
 
+func _block_instrument() -> String:
+	var at := Vector2(_rover.global_position.x, _rover.global_position.z)
+	return DISH_ID if at.distance_to(Terrain.RELAY) <= DISH_REACH_M else GameState.STEERING_ID
+
+
+func _sync_tools() -> void:
+	_toolbar.sync(not CoopWalkers.away_from_own_rover() and not GameState.rover_is_away(_rover.rover_id))
+
+
+func _show_tools(target: Dictionary) -> void:
+	_sync_tools()
+	var tools: FarmTools = _toolbar.tools
+	var off: Dictionary[FarmTools.Tool, String] = {}
+	var cell: Vector3i = _rover.cell_under()
+	var instrument: String = _block_instrument()
+	for tool: FarmTools.Tool in tools.slots:
+		var why: String = FarmTools.problem(tool, cell, _rover.is_stopped(), instrument)
+		if why != "":
+			off[tool] = why
+	var picked: FarmTools.Tool = tools.for_press(target)
+	var line: String = ""
+	match picked:
+		FarmTools.Tool.HANDS:
+			if target.is_empty():
+				line = "Nothing in reach"
+		FarmTools.Tool.PROBE:
+			line = "Read soil probe"
+		FarmTools.Tool.SEEDS:
+			var seed: String = GameState.current_seed()
+			line = "Plant %s (%s CR)" % [GameState.crop_name(seed), SP811.integer(GameState.seed_cost(seed))]
+		FarmTools.Tool.CHECK:
+			line = "Check dish" if instrument == DISH_ID else "Check steering"
+		FarmTools.Tool.STACK:
+			line = "Wring blocks"
+		FarmTools.Tool.SURVEY:
+			var at := Vector2(_rover.global_position.x, _rover.global_position.z)
+			line = "Survey ore" if ClaimCase.survey_kind(GameState.claim_state, at) == "" else "Survey claim"
+	if line != "":
+		line = VerbPrompt.text_for(off.get(picked, line))
+	_toolbar.present(_world_view.clear_rect(), line, off)
+
+
 ## Q: puts the dish (at the relay) or the rover's steering encoder against a block.
 func _check_with_block() -> void:
 	if _rover.away_text() != "":
@@ -3128,8 +3178,7 @@ func _check_with_block() -> void:
 	if not _rover.is_stopped():
 		_hud.push_log("BLOCK CHECK: stop the rover first.")
 		return
-	var at := Vector2(_rover.global_position.x, _rover.global_position.z)
-	var id: String = DISH_ID if at.distance_to(Terrain.RELAY) <= DISH_REACH_M else GameState.STEERING_ID
+	var id: String = _block_instrument()
 	var record: Dictionary = await FarmCommands.request(&"check_with_block", [id])
 	if record.is_empty() or not is_inside_tree():
 		return
