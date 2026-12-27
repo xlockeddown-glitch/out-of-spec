@@ -205,6 +205,9 @@ func test_bad_data_is_refused_whole() -> String:
 	var sensor_id: String = good["sensors"].keys()[0]
 	var bads: Array[Dictionary] = []
 	for change: Array in [["carts", {"player_1": {}}], ["rides", {"player_1": {}}], ["_ride_m_left", {"player_1": -1.0}], ["ride_used", {"player_1": 1.0}],
+		["action_counts", {"player_1": {"fish_cast": {"count": "many", "xp": 0}}}],
+		["action_counts", {"player_1": {"fish_last_escape": {"count": 7, "xp": 0}}}],
+		["action_counts", {"player_1": {"fish_cast": {"count": 1000000001, "xp": 0}}}],
 		["fishing_poles", {"player_1": {"kind": 1}}], ["credits", "many"], ["credits", null], ["plantings", []], ["cal_log", [1]],
 			["cal_log", [{}]], ["certificate_log", [{ "standard_id": 4 }]], ["phone_log", [{}]],
 			["molt_progress", NAN], ["cal_log", [{ "instrument_id": "x", "mpe": NAN }]],

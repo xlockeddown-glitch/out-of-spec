@@ -5,7 +5,7 @@ extends RefCounted
 ## data/fish.json and here. Functions that touch a player take `gs` (the GameState
 ## node) so tests can use their own instance.
 ##
-## Real play rolls with a fresh RandomNumberGenerator; tests pass a seeded one.
+## Bites follow the farm seed. Reels use fresh rolls unless a test passes a seeded one.
 
 const TABLE: StringName = &"fish"
 const SKILL: String = "fishing"
@@ -45,6 +45,7 @@ const STAR_STEP: float = 0.06
 const MIN_REEL_MSEC: int = 1500
 ## The wait between one player's bites [PLACEHOLDER].
 const BITE_COOLDOWN_MSEC: int = 2000
+const QUICK_MSEC: int = 550
 ## The rod bench as a landmark: scatter, digging and building keep off it.
 static func landmark_footprints() -> Dictionary[String, Rect2]:
 	return {"RodBench": BENCH_FOOT}
@@ -129,15 +130,15 @@ static func level_needed(species_id: String, spot_id: String) -> int:
 	return maxi(int(species(species_id).get("min_fishing_level", 1)), int(spot(spot_id).get("min_level", 1)))
 
 
-## Species that can be caught at `spot_id` by someone at `level`. `water` is what water()
-## says of the hour, the place and the weather; a key left out holds nothing back, so {} is every species.
-static func eligible(spot_id: String, level: int, water_now: Dictionary = {}) -> Array[String]:
+## Species that set the tier weights, or the fry that share them.
+## A missing water condition allows any hour, place or weather.
+static func eligible(spot_id: String, level: int, water_now: Dictionary = {}, fry: bool = false) -> Array[String]:
 	var out: Array[String] = []
 	if level < int(spot(spot_id).get("min_level", 1)):
 		return out
-	for id: StringName in all_species_ids():
+	for id: StringName in (page_ids("fry") if fry else all_species_ids()):
 		var rec: Dictionary = species(String(id))
-		if not spot_id in (rec.get("spots", []) as Array) or level < int(rec.get("min_fishing_level", 1)):
+		if (rec.get("page") == "fry") != fry or not spot_id in (rec.get("spots", []) as Array) or level < int(rec.get("min_fishing_level", 1)):
 			continue
 		if bool(rec.get("night", false)) and not bool(water_now.get("night", true)):
 			continue
@@ -201,6 +202,11 @@ static func rarity_weight(rarity: String) -> float:
 
 ## One roll per tier; a tier weighs what its species here weigh together, so a second legendary adds to its odds.
 static func pick_species(spot_id: String, level: int, rng: RandomNumberGenerator, water_now: Dictionary = {}, streak: int = 0) -> String:
+	var id: String = base_pick(spot_id, level, rng, water_now, streak)
+	return with_fry(id, spot_id, level, water_now, rng, false)
+
+
+static func base_pick(spot_id: String, level: int, rng: RandomNumberGenerator, water_now: Dictionary, streak: int) -> String:
 	var tiers: Dictionary = {}
 	for id: String in eligible(spot_id, level, water_now):
 		tiers.get_or_add(species(id).rarity, []).append(id)
@@ -209,6 +215,40 @@ static func pick_species(spot_id: String, level: int, rng: RandomNumberGenerator
 	var tier: String = roll_tier(tiers, level, streak, rng)
 	var pool: Array = tiers[tier]
 	return pool[rng.randi_range(0, pool.size() - 1)]
+
+
+## Split only the common share. A new fry never adds weight to a water.
+static func with_fry(id: String, spot_id: String, level: int, here: Dictionary, rng: RandomNumberGenerator, promised: bool) -> String:
+	if promised or id == "" or species(id).rarity != "common":
+		return id
+	# Where almost everything is common, leave more of the better earners alone.
+	var share: float = 0.28
+	if spot_id in ["farm_tank", WEST_RIVER]:
+		var price: int = int(species(id).value)
+		if price < 10:
+			share = 0.42
+		elif price >= 18:
+			share = 0.12
+		if level < 4 and price >= 10:
+			share = 0.10
+	elif spot_id in ["aquifer_pool", PUCKER_LAKE]:
+		share = 0.22 if level < 4 else 0.26
+	if rng.randf() >= share:
+		return id
+	var fry: Array[String] = eligible(spot_id, level, here, true)
+	return id if fry.is_empty() else fry[rng.randi_range(0, fry.size() - 1)]
+
+
+## The first river report, Odile's sample, the market order and the catch log's hints.
+static func promised_bite(gs: Node, player: String, id: String, spot_id: String, level: int) -> bool:
+	if spot_id == PUCKER_LAKE:
+		return gs.pucker_state.get("mark") == "met"
+	if spot_id == WEST_RIVER:
+		if not DownstreamCase.has_mark(gs, "fish"):
+			return true
+		if log_entry(gs, player, id).is_empty() and _unknown_text(id, level, river_catches(gs, player)) != "???":
+			return true
+	return not species(id).has("page") and id == todays_order(gs, player)
 
 
 ## The most Fishing level and a hot streak can lift the rare and legendary share: half again.
@@ -352,12 +392,14 @@ static func grade_stars(size_pos: float, quality: float) -> int:
 
 
 ## Credits for a fish: base value x size factor x star multiplier.
-## Kept fish rise by at least 1 credit with every star.
+## Apart from small fry, kept fish rise by at least 1 credit with every star.
 static func value_of(species_id: String, size_pos: float, stars: int) -> int:
 	var rec: Dictionary = species(species_id)
 	if rec.get("release", false):
 		return 0
 	var base: float = float(rec.get("value", 1)) * size_factor(size_pos)
+	if rec.get("page") == "fry":
+		return clampi(roundi(base * star_multiplier(stars)), 2, 6)
 	var value: int = maxi(1, roundi(base * star_multiplier(1)))
 	for star: int in range(2, clampi(stars, 1, MAX_STARS) + 1):
 		value = maxi(roundi(base * star_multiplier(star)), value + 1)
@@ -390,7 +432,7 @@ static func roll_catch(species_id: String, quality: float, level: int, rng: Rand
 
 ## Whether this weight reads in grams: small fish on the separate pages.
 static func in_grams(species_id: String, kg: float) -> bool:
-	return species(species_id).get("page", "") in ["pucker", "deep"] and kg < 0.1
+	return species(species_id).get("page", "") in ["pucker", "deep", "fry"] and kg < 0.1
 
 
 ## A fish's weight for the screen, never "0.00 kg" for a small lake fish.
@@ -627,41 +669,90 @@ static func special_difficulty(listed: float) -> float:
 	return snappedf(lerpf(0.40, 0.75, clampf(listed, 0.0, 1.0)), 0.05)
 
 
+const SLIPS: Array[String] = [
+	"It winked and left.",
+	"It had a bus to catch.",
+	"It took one look at the sky and ducked.",
+	"It forgot to turn off the tap.",
+	"It went back for its other fin.",
+	"It left a bubble as a tip.",
+	"It has a date with a pebble.",
+	"It waved all the way down.",
+]
+
+
+## Six quiet casts plus an average wait of eight more make fourteen.
+static func slip_line(seed_value: int, player: String, day: int, cast: int, last: int, mode: int,
+		rarity: String, known: bool, promised: bool) -> String:
+	if promised or not known or rarity not in ["common", "uncommon"] or cast <= 5 or (last > 0 and cast - last <= 6):
+		return ""
+	var wait: int = 22 if mode in [MinigameSettings.Mode.OFF, MinigameSettings.Mode.RELAXED] else 8
+	var roll: int = ZoneDepth.stream(seed_value, "slip_" + player, cast, day)
+	return SLIPS[ZoneDepth.draw(roll, 1, SLIPS.size())] if roll % wait == 0 else ""
+
+
 ## Host: a bite for `player` at `spot_id`.
 static func bite(gs: Node, player: String, spot_id: String) -> Dictionary:
 	var level: int = gs.skill_level(SKILL, player)
 	var why: String = gate_reason(spot_id, level)
 	if why != "":
 		return { "ok": false, "reason": why }
+	var cast: int = gs.action_count("fish_cast", player) + 1
 	var rng := RandomNumberGenerator.new()
-	rng.randomize()
+	# The species and junk checks also decide whether the line can slip.
+	rng.seed = ZoneDepth.stream(gs.world_seed, "bite_" + player, cast, GameClock.get_day_index())
 	var here: Dictionary = water(gs, player, spot_id)
 	var memory: Dictionary = gs._angling.get_or_add(player, {})
 	if memory.get("spot") != spot_id:
 		memory.spot = spot_id
 		memory.streak = 0
-	var id: String = pick_species(spot_id, level, rng, here, memory.streak)
+	var id: String = base_pick(spot_id, level, rng, here, memory.streak)
 	# Slice 391: while its quest is open, the Old One takes any line cast in the lake.
 	var promised: bool = spot_id == WEST_RIVER and bool(here["lake"]) and DownstreamCase.old_one_bites(gs)
 	if promised:
 		id = DownstreamCase.OLD_ONE
 	if id == "":
 		return { "ok": false, "reason": "Nothing bites here yet." }
+	promised = promised or promised_bite(gs, player, id, spot_id, level)
+	memory.casts = int(memory.get("casts", 0)) + 1
+	if memory.casts > 3:
+		id = with_fry(id, spot_id, level, here, rng, promised)
 	var rec: Dictionary = species(id)
+	var counts: Dictionary = gs.action_counts.get_or_add(player, {})
+	counts["fish_cast"] = {"count": cast, "xp": 0}
 	var special: bool = rec.rarity in ["rare", "legendary"]
 	var style: String
 	# Teach fishing first. Leave special and quest bites alone.
-	memory.casts = int(memory.get("casts", 0)) + 1
 	if memory.casts > 3 and not promised and not special and memory.get("last") != "junk" and rng.randi_range(1, 21) == 1:
 		style = "junk"
+		memory.last = style
+		memory.run = 1
+	elif rec.get("page") == "fry":
+		style = "easy"
 		memory.last = style
 		memory.run = 1
 	else:
 		style = choose_style(rec, level, memory, rng)
 	var boost: Vector3i = bonuses(gs.fishing_poles.get(player, {}))
 	return { "ok": true, "steady": boost.x, "smooth": boost.y, "spot": spot_id, "species": id, "name": str(rec.get("name", id)),
-		"style": style, "special": special, "hot": memory.streak >= 3,
+		"style": style, "special": special, "promised": promised, "hot": memory.streak >= 3,
 		"difficulty": float(rec.get("difficulty", 0.5)), "level": level }
+
+
+## Only the host accepting a cast can settle a slip. Nothing is left to reel.
+static func settle_slip(gs: Node, player: String, rolled: Dictionary) -> Dictionary:
+	if not rolled.ok or rolled.style == "junk":
+		return {}
+	var cast: int = gs.action_count("fish_cast", player)
+	var line: String = slip_line(gs.world_seed, player, GameClock.get_day_index(), cast,
+			gs.action_count("fish_last_escape", player), MinigameSettings.mode(), species(rolled.species).rarity,
+			not log_entry(gs, player, rolled.species).is_empty(), rolled.promised)
+	if line.is_empty():
+		return {}
+	gs.action_counts[player]["fish_last_escape"] = {"count": cast, "xp": 0}
+	gs._angling[player].quick = rolled.spot
+	gs.add_skill_xp(player, SKILL, 1, "fish_slip")
+	return {"ok": false, "escaped": true, "slip": true, "reason": line, "xp": 1, "hot": rolled.hot}
 
 
 ## Host: finishes a bite. quality_pm is 0 to 1000; 0 means the fish got away.
@@ -720,6 +811,8 @@ static func apply_reply(gs: Node, player: String, got: Dictionary) -> void:
 static func xp_sources_for(gs: Node, player: String, got: Dictionary, spot_id: String, is_new: bool, style: String = "") -> Array[String]:
 	var wanted: Array[String] = [str(spot(spot_id).get("xp_source", ""))]
 	var id: String = str(got["species"])
+	if species(id).get("page") == "fry":
+		wanted[0] = "fish_small_fry"
 	var rarity: String = str(species(id).get("rarity", "common"))
 	if rarity != "common" and rarity != "legendary":
 		wanted.append("fish_" + rarity)
@@ -1101,7 +1194,7 @@ static func pucker_catches(gs: Node, player: String) -> int:
 ## How many West River fish `player` has landed, of every kind.
 static func river_catches(gs: Node, player: String) -> int:
 	var total: int = 0
-	for id: StringName in species_ids():
+	for id: StringName in species_ids() + page_ids("fry"):
 		if WEST_RIVER in (species(String(id)).get("spots", []) as Array):
 			total += int(log_entry(gs, player, String(id)).get("count", 0))
 	return total

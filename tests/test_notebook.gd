@@ -516,7 +516,8 @@ func test_an_unfound_sticker_tells_nothing() -> String:
 		var book := NotebookUI.new()
 		_tree().root.add_child(book)
 		var problem: String = ""
-		GameState.fish_paid[ME] = {"note_0": true, "mine_ore": true}  # The fish tab's two later sections.
+		GameState.fish_paid[ME] = {"note_0": true, "mine_ore": true}
+		Fishing.record_catch(GameState, ME, {"species": "dust_bunny", "length_cm": 4.0, "weight_kg": 0.004, "stars": 2})
 		book.open()
 		for page: StringName in _page_ids():
 			if NotebookUI.STICKERS[page].size() != Notebook.sections(page, GameState, ME).size():
@@ -564,7 +565,9 @@ func test_the_empty_page_repeats_the_last_sections_sticker() -> String:
 func test_the_fish_tab_draws_its_later_sections() -> String:
 	return await _on_a_new_farm(func() -> String:
 		var problem: String = ""
-		for keys: Array in [["note_0"], ["mine_ore"], ["note_0", "note_1", "mine_ore", "mine_ice"]]:
+		for keys: Array in [["note_0"], ["mine_ore"], ["note_0", "note_1", "mine_ore", "mine_ice"], []]:
+			if keys.is_empty():
+				Fishing.record_catch(GameState, ME, {"species": "dust_bunny", "length_cm": 4.0, "weight_kg": 0.004, "stars": 2})
 			GameState.fish_paid[ME] = {}
 			for key: String in keys:
 				GameState.fish_paid[ME][key] = true
@@ -573,14 +576,22 @@ func test_the_fish_tab_draws_its_later_sections() -> String:
 			book.open()
 			book._select(Notebook.FISH)
 			var stickers: Array[StringName] = []
+			var fry_heads: int = 0
+			var fry_rows: int = 0
 			for sheet: int in book._sheets:
 				if sheet > 0:
 					book._turn(1)
+				for heading: Node in book._leaves.find_children("Heading*", "Label", false, false):
+					fry_heads += int(heading.text == NotebookUI.sentence("SMALL FRY"))
 				for row: Control in book._rows:
 					stickers.append((row.find_children("*", "NotebookSticker", false, false)[0] as NotebookSticker)._kind)
+					fry_rows += int((row.get_node(^"Name") as Label).text == "Dust bunny")
 			var fish: int = stickers.count(&"fish")
 			if stickers.size() != _rows(Notebook.FISH).size() or fish != stickers.size() - keys.size():
 				problem = "%s: %d rows drawn of %d, %d with a fish." % [keys, stickers.size(), _rows(Notebook.FISH).size(), fish]
+			var wanted: int = 1 if keys.is_empty() else 0
+			if fry_heads != wanted or fry_rows != wanted:
+				problem = "%s: %d Small fry headings and %d Dust bunny rows drawn, not %d." % [keys, fry_heads, fry_rows, wanted]
 			book.close()
 			book.free()
 		return problem)

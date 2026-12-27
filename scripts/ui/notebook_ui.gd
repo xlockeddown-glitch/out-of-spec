@@ -35,9 +35,9 @@ const TAB_COLOURS: Array[Color] = [
 	Color("#BFE0EE"), Color("#AEE2D8"), Color("#DEC8EC"), Color("#F9D3A8"),
 	Color("#CFE3B4"), Color("#F7C6C0"), Color("#FDE7C7"), Color("#C9D3F2"),
 ]
-## The sticker beside each section's lines. The fish tab's later two come with the first note of their kind.
+## The sticker beside each section's lines. The fish tab can also hold fry and two kinds of notes.
 const STICKERS: Dictionary[StringName, Array] = {
-	Notebook.FISH: [&"fish", &"star", &"star"], Notebook.DEEP: [&"fish"], Notebook.REGISTER: [&"fish"], Notebook.SPIDERS: [&"spider"], Notebook.RECIPES: [&"pot"],
+	Notebook.FISH: [&"fish", &"star", &"star", &"star"], Notebook.DEEP: [&"fish"], Notebook.REGISTER: [&"fish"], Notebook.SPIDERS: [&"spider"], Notebook.RECIPES: [&"pot"],
 	Notebook.ANIMALS: [&"paw", &"heart", &"lamp"], Notebook.COLONY: [&"log", &"weight", &"house", &"log", &"sock", &"heart", &"star", &"lamp", &"pot", &"star", &"heart", &"weight", &"heart", &"weight", &"heart", &"log", &"heart", &"log"], Notebook.STORY: [&"frame"],
 	Notebook.BLOCKS: [&"block"],
 }
@@ -456,7 +456,7 @@ func _refresh() -> void:
 		if _sheet * 2 + side < pages.size():
 			sides[side] = _write_page(side, pages[_sheet * 2 + side])
 		else:
-			_doodle(side, pages[-1]["at"] if not pages.is_empty() else 0)
+			_doodle(side, _sticker(pages[-1]) if not pages.is_empty() else STICKERS[_page][0])
 	_rows.assign(sides[0] + sides[1])
 	_link(sides)
 	# Nothing behind the card can take a key, a pad press or a click.
@@ -467,6 +467,11 @@ func _refresh() -> void:
 		_focus_story_row(back_to)
 	elif focused >= 0:
 		(_rows[mini(focused, _rows.size() - 1)] if not _rows.is_empty() else _tab_buttons[_page] as Control).grab_focus()
+
+
+## The optional fry page can take the slot of either kind of note.
+func _sticker(leaf: Dictionary) -> StringName:
+	return &"fish" if leaf.section.title == "SMALL FRY" else STICKERS[_page][leaf.at]
 
 
 ## Writes one leaf on the left (0) or right (1) page and returns its rows.
@@ -486,8 +491,9 @@ func _write_page(side: int, leaf: Dictionary) -> Array:
 		whose.position = corner + Vector2(6, 52)
 		_leaves.add_child(whose)
 	var out: Array = []
+	var sticker: StringName = _sticker(leaf)
 	for i: int in (leaf["rows"] as Array).size():
-		var row: Control = _row_node(leaf["rows"][i], STICKERS[_page][leaf["at"]])
+		var row: Control = _row_node(leaf["rows"][i], sticker)
 		row.position = corner + Vector2(0, NotebookPaper.HEAD + i * NotebookPaper.LINE + 2.0)
 		_leaves.add_child(row)
 		out.append(row)
@@ -495,8 +501,8 @@ func _write_page(side: int, leaf: Dictionary) -> Array:
 
 
 ## The empty page after a tab's last leaf gets a little drawing, not a blank: the sticker of that leaf.
-func _doodle(side: int, at: int) -> void:
-	var doodle := NotebookSticker.new(STICKERS[_page][at], true, String(_page), 190.0)
+func _doodle(side: int, sticker: StringName) -> void:
+	var doodle := NotebookSticker.new(sticker, true, String(_page), 190.0)
 	doodle.position = NotebookPaper.page_at(side) + (NotebookPaper.PAGE - doodle.size) / 2.0
 	doodle.modulate.a = 0.75
 	_leaves.add_child(doodle)

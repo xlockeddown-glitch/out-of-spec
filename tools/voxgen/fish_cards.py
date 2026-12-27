@@ -79,6 +79,14 @@ soot_catfish cat 106 63 59 83 dots 3a3c4b ec7240 f8a65a -5
 hush_minnow tiny 79 47 26 87 stripe 8c79c4 5db4dc f4e2fd 3
 lamp_darter flat 94 49 59 91 moons 2a766b f5ae30 fffe86 -1
 humming_loach loach 126 50 52 72 stripe 2599aa 40478b e8f792 -3
+dome_button disk 74 75 28 48 moons 23a593 ffc443 fff5cb 14
+pea_puffer round 73 78 32 57 dots 96be43 57ac8b 385842 -17
+dust_bunny cat 79 56 88 67 bars c76845 fcb393 8b373b -12
+moon_bean tiny 92 43 53 82 moons 635798 58b5c6 ffe690 16
+suit_zipper loach 132 37 23 61 studs 228ba5 f1a242 fff1af -14
+float_crumb tiny 63 59 30 86 bands ff8758 f14b49 fff3d9 3
+drip_skipper flat 83 47 89 112 stripe 439de3 523884 b7ffff 18
+snow_pea tiny 64 55 67 46 dots c8f1c8 68bba2 427eb4 -20
 """
 
 
