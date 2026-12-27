@@ -570,7 +570,7 @@ func test_the_river_is_fished_from_its_bank_at_level_1() -> String:
 	if not bool(bite.get("ok", false)):
 		problems.append("A level 1 player must get a bite: %s" % [bite])
 	for key: Variant in bite:
-		if not str(key) in ["ok", "difficulty", "level"]:
+		if not str(key) in ["ok", "difficulty", "level", "style", "special", "hot"]:
 			problems.append("The bite tells the player its %s." % key)
 	if Fishing.eligible("west_river", 1).size() < 2 or not Fishing.spot("west_river").has("xp_source"):
 		problems.append("The river must have fish at level 1.")

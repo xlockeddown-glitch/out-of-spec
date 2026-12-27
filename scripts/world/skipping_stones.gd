@@ -10,11 +10,11 @@ const SECONDS: float = 4.0
 const SOURCE: String = "skip_stone"
 ## The throw lies north of this line (y grows southward).
 const NORTH_LINE_Y: float = -87.95
-## A bite lasts three of the bar's rounds. A line older than that, with a little
+## Allow the hint and the longest fight. A line older than that, with a little
 ## slack, was walked away from: the host keeps it until that angler casts again.
 ## Real time is right: the game only pauses when one player is alone (a joining
 ## guest lifts it), so no other angler's line can wait through a pause.
-const LINE_MSEC: int = int(FishingBar.ROUNDS * FishingBar.ROUND_TIME * 1000.0) + 2000
+const LINE_MSEC: int = FishingBar.MAX_MSEC
 
 
 static func open(farm: Node) -> bool:
