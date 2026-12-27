@@ -409,7 +409,7 @@ func test_careful_player_scores() -> String:
 			for style: String in ["hen", "rabbit", "goat"]:
 				if row[style].min() < 800 or row[style].max() > 920:
 					return "%s pays %s for a careful round." % [style, row[style]]
-		if row.cobalt_sentinel != [1000, 857] or (row.cobalt_sentinel[0] + row.cobalt_sentinel[1]) / 2 > 950:
+		if row.cobalt_sentinel != [1000, 857]:
 			return "One slip in every other pattern must stay under 95: %s" % [row.cobalt_sentinel]
 		if row.play != [1000, 500] or row.rare != [1000, 667] or row.rare[1] >= 850:
 			return "One miss must cost the big prize: %s" % [row]
