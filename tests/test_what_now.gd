@@ -643,27 +643,34 @@ const Link: GDScript = preload("res://tests/test_pucker_fishing_coop.gd")
 func test_a_guest_leaves_after_a_catch() -> String:
 	var link: RefCounted = Link.new()
 	return link._play(func(farm: Node, guest: Node) -> String:
-		var who: String = guest.commands.state.local_player_id
+		var copy: Node = guest.commands.state
+		var who: String = copy.local_player_id
 		farm.fishing_poles[who] = {"kind": "spare"}
-		link._walk(who, PuckerLook.DOCK_AT)
-		var bite: Variant = link._ask(guest, &"fish_bite", [Fishing.PUCKER_LAKE])
+		link._walk(who, WestRiver.bridge_at())
+		var bite: Variant = link._ask(guest, &"fish_bite", [Fishing.WEST_RIVER])
 		if not bite is Dictionary or not bite.get("ok", false):
 			return "No bite: %s" % [bite]
+		# A plain fish, never junk or a slip.
+		farm._fish_bites[who].merge({"species": "red_mud_minnow", "style": "steady"}, true)
 		farm._fish_bites[who]["t"] -= Fishing.MIN_REEL_MSEC
-		farm._angling.erase(who)
 		var got: Variant = link._ask(guest, &"fish_reel", [750])
-		if not got is Dictionary or not got.get("ok", false) or not farm._angling.has(who):
+		if not got is Dictionary or not got.get("ok", false) or got.get("spot") != Fishing.WEST_RIVER:
 			return "No catch: %s" % [got]
-		var entry: Dictionary = farm._angling[who]
-		if not entry.has("streak") or not entry.has("spot"):
-			return "The catch left half an entry: %s" % [entry]
-		var walkers: Node = link._host_end.commands.walkers
+		copy._angling.clear()
+		Fishing.apply_reply(copy, who, got)
+		var entry: Dictionary = copy._angling.get(who, {})
+		if not entry.has("caught_day") or not entry.has("streak") or not entry.has("spot"):
+			return "The guest's catch left half an entry: %s" % [entry]
+		var walkers: Node = guest.commands.walkers
 		walkers.tick(Time.get_ticks_msec())
 		guest.leave()
 		if not link._both(func() -> bool: return who not in link._host_end.players):
 			return "The guest never left."
-		# An older entry without the two is safe to look at too.
-		farm._angling[who] = {"caught_day": 1}
+		if walkers._is_guest():
+			return "The guest's farm still thinks it is visiting."
+		# With the catch as it was kept, then with half an entry.
 		walkers.tick(Time.get_ticks_msec() + 1000)
+		copy._angling[who] = {"caught_day": 1}
+		walkers.tick(Time.get_ticks_msec() + 2000)
 		link._stopped.clear()
 		return "")
