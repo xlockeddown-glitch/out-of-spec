@@ -328,10 +328,12 @@ const NUMBERS: Dictionary = {
 
 
 func test_all_announcements_fit_the_large_phone() -> String:
+	var rewards := preload("res://tests/test_level_rewards.gd")
 	var sizing := preload("res://tests/test_text_size.gd").new()
 	return await sizing._on_a_farm(1.25, func(holder: Node) -> String:
 		var hud: FieldPhoneHUD = sizing.HudScene.instantiate()
 		holder.add_child(hud)
+		hud.set_page(FieldPhoneHUD.Page.COMMS, false)
 		var farm: GameStateScript = GameStateScript.new()
 		var messages: Array[String] = []
 		farm.skill_leveled.connect(func(_who: String, skill: String, level: int) -> void:
@@ -354,9 +356,9 @@ func test_all_announcements_fit_the_large_phone() -> String:
 					hud._log_lines.clear()
 					hud.push_log(line)
 					await sizing._frames(4)
-					if not words in line or hud._log_label.text != PlayerText.glue(GameState.phone_card_line(line)) \
-							or hud._log_label.size.y > hud._log_scroll.size.y or hud._log_label.size.x > hud._log_scroll.size.x:
-						errors.append("Phone clipped or lost " + line)
+					var misfit: String = rewards.newest_message_problem(hud, line)
+					if not words in line or misfit != "":
+						errors.append("Phone clipped or lost %s: %s" % [line, misfit])
 		farm.free()
 		return "\n".join(errors))
 
