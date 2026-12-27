@@ -359,7 +359,6 @@ func _screen() -> String:
 const LONG: String = "You cook Red Planet Ketchup. You already had today's extra helping. Great work! 10 % more XP. Your first one!"
 
 
-## Everything a round shows, measured on the screen. "" or what is cut off.
 ## CLOSE takes a real click during a turn at the stove, also with a key held down.
 func _close_by_mouse(root: Window, page: CookingUI) -> String:
 	MinigameSettings.set_mode(MinigameSettings.Mode.STANDARD)
@@ -393,6 +392,7 @@ func _close_by_mouse(root: Window, page: CookingUI) -> String:
 	return ""
 
 
+## Everything a round shows, measured on the screen. "" or what is cut off.
 func _cut(root: Window, page: CookingUI) -> String:
 	for frame: int in 5:
 		await root.get_tree().process_frame

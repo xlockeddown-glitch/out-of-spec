@@ -546,8 +546,14 @@ func test_a_pad_bram_trade_or_animal_keeps_e() -> String:
 	stand_in.free()
 	# Nothing else in reach: Bram again, and the key talks.
 	# He has been stepping aside for the rover all this time, further on a slow machine.
-	bram = _bram_at(farm)
-	rover.global_position = Vector3(bram.x - 1.8, rover.global_position.y, bram.z)
+	for attempt: int in 10:
+		bram = _bram_at(farm)
+		rover.global_position = Vector3(bram.x - 1.8, rover.global_position.y, bram.z)
+		await _frames()
+		if _verb(farm) == NpcTalk.verb("bram"):
+			break
+	if problem == "" and _verb(farm) != NpcTalk.verb("bram"):
+		problem = "With the pads, bay and animal gone the prompt should be Bram's, got %s." % [farm.verb_target()]
 	if problem == "" and not await _e_talks(farm):
 		problem = "With the pads, bay and animal gone, E should talk to Bram."
 	_end_farm(made)

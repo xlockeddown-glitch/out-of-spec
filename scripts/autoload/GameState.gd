@@ -1485,12 +1485,12 @@ var planting_offset_steps: int = 0
 ## Player id -> { skill id: XP }, for the skills each player has of their own.
 var player_skill_xp: Dictionary = {}
 var skill_picks: Dictionary = {}
-## Slice 326 fishing (scripts/systems/fishing.gd owns the shapes): each player's own catch log
-## { player: { species: { count, best_cm, best_kg, best_stars } } } and fish bag
-## { player: { species: [[length_cm, weight_kg, stars, fish id number], ...] } }. Nothing here is shared.
 var rides: Dictionary = {}
 var _ride_m_left: Dictionary = {}
 var fishing_poles: Dictionary = {}  # loaners, parts in progress and finished poles
+## Slice 326 fishing (scripts/systems/fishing.gd owns the shapes): each player's own catch log
+## { player: { species: { count, best_cm, best_kg, best_stars } } } and fish bag
+## { player: { species: [[length_cm, weight_kg, stars, fish id number], ...] } }. Nothing here is shared.
 var fish_log: Dictionary = {}
 var fish_bags: Dictionary = {}
 ## The last fish id number given out (each fish keeps its own, see Fishing.fish_items), and
@@ -1500,8 +1500,6 @@ var fish_paid: Dictionary = {}
 ## The fish sold today, for the falling price: { day, sold: { player: { species: count } } }, or {}
 ## before the first sale. Another day's is out of date (Fishing.sold_today). Saved, shared.
 var fish_market: Dictionary = {}
-## Host only, not saved: the bite each player is playing now { player: { spot, species, level, t } }
-## (t = when, in msec), and when each player last had one.
 var _foraging: Dictionary[String, Dictionary] = {}
 var _taming: Dictionary = {}
 var _pet_bag: Dictionary = {}
@@ -1510,6 +1508,8 @@ var _miners: Dictionary = {}
 var _pole_steps: Dictionary = {}
 var _cooking: Dictionary = {}
 var _chefs: Dictionary = {}
+## Host only, not saved: the bite each player is playing now { player: { spot, species, level, t } }
+## (t = when, in msec), and when each player last had one.
 var _fish_bites: Dictionary = {}
 var _fish_last_bite: Dictionary = {}
 var _angling: Dictionary = {}  # water, streak and recent styles, never saved

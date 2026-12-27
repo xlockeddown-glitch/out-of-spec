@@ -171,9 +171,9 @@ var _notice_pad: ParkingPad
 var _robots_ui: RobotsUI
 var _shuttle_ui: ShuttleUI
 var _landing: LandingDressing
-## Whether Bram's buttons were last drawn for the pad.
 var _job_board: JobBoardUI
 var _stall: BramStallUI
+## Whether Bram's buttons were last drawn for the pad.
 var _bram_pad: bool = false
 ## Wring the Blocks, made the first time J opens it.
 var _wring_game: WringTheBlocks
