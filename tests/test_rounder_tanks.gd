@@ -217,15 +217,46 @@ func _bed(home: Terrarium, id: String, crib: bool) -> String:
 		var near: Vector2 = Geometry2D.get_closest_point_to_segment(dish, at, edge)
 		if near.distance_to(dish) < (SpiderDish.DISH_R if crib else 1.6) or door.has_point(at) or door.has_point(at.lerp(edge, 0.5)):
 			return "%s covers the dish or doorway at %s." % [file, at]
-		if at.distance_to(Vector2(center.x, center.z)) < 1.0:
-			return "%s covers her place at %s." % [file, at]
 		if p.y > TankRoom.FLOOR + EPS or contacts.has(at):
 			continue
 		contacts[at] = true
 		var y: float = 3.05 - _first(soil, Vector3(p.x, 3.05, p.z), Vector3.DOWN)
 		if absf(y - p.y) * tank.model_scale * tank.scale.y > 0.01:
 			return "%s misses the soil at %s, ground %s." % [file, p, y]
-	return "" if contacts.size() >= 10 else "Too few points resting on the soil in " + file
+	if contacts.size() < 10:
+		return "Too few points resting on the soil in " + file
+	# Hides, plants, stones and the burrow with its doormat stand on the floor.
+	var things: PackedVector3Array = _in_tank(tank, tank.get_node("Art/Bed") as MeshInstance3D if crib else tank._model.find_child("decor", true, false) as MeshInstance3D)
+	if crib:
+		things.append_array(_in_tank(tank, home.get_node("Retreat/Walls") as MeshInstance3D))
+	return _spread(file, soil, things, bed, Vector2(center.x, center.z), 0.01 / (tank.model_scale * tank.scale.y), func(at: Vector2) -> bool:
+		return at.distance_to(dish) >= (SpiderDish.DISH_R if crib else 1.6) and not door.has_point(at))
+
+
+## A bed lies over most of the open floor, and thin under her (one centimeter in the room).
+func _spread(file: String, soil: PackedVector3Array, things: PackedVector3Array, bed: PackedVector3Array, center: Vector2, thin: float, open: Callable) -> String:
+	var spots: int = 0
+	var laid: int = 0
+	var under: int = 0
+	var reached: int = 0
+	for x: int in range(-10, 11):
+		for z: int in range(-7, 8):
+			var at := Vector2(x, z) * 0.5
+			var ground: float = _first(soil, Vector3(at.x, 3.05, at.y), Vector3.DOWN)
+			if ground > 0.2 or not open.call(at) or _first(things, Vector3(at.x, 3.05, at.y), Vector3.UP) < 3.0:
+				continue
+			var top: float = 5.0 - _first(bed, Vector3(at.x, 5.0, at.y), Vector3.DOWN)
+			var covered: bool = top > 3.05 - ground
+			var near: bool = at.distance_to(center) < 1.5
+			spots += 1
+			laid += int(covered)
+			under += int(near)
+			reached += int(near and covered)
+			if near and top > TankRoom.FLOOR + thin:
+				return "%s is %.2f high under her at %s." % [file, top - TankRoom.FLOOR, at]
+	if reached * 2 < under:
+		return "%s reaches only %d of %d spots under her." % [file, reached, under]
+	return "" if laid * 2 > spots else "%s covers only %d of %d spots on the open floor." % [file, laid, spots]
 
 
 func test_laid_beds_touch_soil_and_leave_dish_and_door_clear() -> String:

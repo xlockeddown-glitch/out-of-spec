@@ -400,7 +400,8 @@ def test_bed_rebuild(crib: bool, damp: bool, tmp_path: Path) -> None:
     path = tmp_path / (model.name + ".glb")
     model.write_glb(path)
     assert _same_model(path.read_bytes(), (CUTE_DIR / path.name).read_bytes())
-    _check_closed(model, closed_chunks=True)
+    # A bed's colors meet across one continuous surface.
+    _check_closed(model, closed_chunks=False)
 
 
 def test_tank_rebuild(tmp_path: Path) -> None:
