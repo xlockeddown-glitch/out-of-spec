@@ -405,7 +405,7 @@ func test_nothing_else_hears_the_pad_meanwhile() -> String:
 		for item: Clickable in wing.get_node(^"HouseDoor").find_children("*", "Clickable", true, false):
 			door = item
 		var pointer: DomePadPointer = dome.get_node(^"DomePadPointer")
-		dome.walk.position = Vector3(6.2, 0, -1.2)
+		dome.walk.position = Vector3(5.45, 0, -1.0)
 		dome.walk.facing = Vector2.RIGHT
 		await _frames()
 		if dome.walk.target != door:
@@ -428,8 +428,8 @@ func test_nothing_else_hears_the_pad_meanwhile() -> String:
 		if wing._cell != at or not wing.placing() or skills.visible:
 			return "With SKILLS open the buttons are its own: %s to %s, placing %s." % [at, wing._cell, wing.placing()]
 		await _press(JOY_BUTTON_A)
-		if _placed().size() != 1 or dome.walk.position != Vector3(6.2, 0, -1.2) or not pointer._stick_held.is_empty():
-			return "Placed, the pad is on the door again: %s." % [pointer.selected]
+		if _placed().size() != 1 or dome.walk.target != door or dome.walk.position != Vector3(5.45, 0, -1.0) or not pointer._stick_held.is_empty():
+			return "Placed, the pad is on the door again: %s, %s at %s." % [_placed().size(), dome.walk.target, dome.walk.position]
 		return "")
 
 

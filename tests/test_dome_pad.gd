@@ -134,7 +134,10 @@ func test_accept_activates_through_same_path_as_mouse_click() -> String:
 	await _send(_button(JOY_BUTTON_A))
 	var after_pad: int = clicks[0]
 
-	# 2. Direct mouse click event on the same Clickable.
+	# 2. Direct mouse click event on the same Clickable, a moment later: one in the same step
+	# as the key is dropped (test_dome_walk).
+	for step: int in 3:
+		await (Engine.get_main_loop() as SceneTree).physics_frame
 	var mb := InputEventMouseButton.new()
 	mb.button_index = MOUSE_BUTTON_LEFT
 	mb.pressed = true
@@ -220,6 +223,7 @@ func test_mouse_hover_and_click_still_work() -> String:
 	bench.clicked.connect(func() -> void: clicks[0] += 1)
 
 	bench._mouse_enter()
+	dome.walk.mouse_moved(DomePadPointer.MOUSE_TAKEOVER_PX)
 	await _frame()
 	var hovered_ok: bool = Clickable.hovered == bench
 	var hint_hovered: String = _hint(dome).text

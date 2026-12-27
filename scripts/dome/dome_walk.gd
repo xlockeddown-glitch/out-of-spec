@@ -6,6 +6,26 @@ extends Node3D
 const ARRIVAL := Vector3(0, 0, -2.75)
 const FLOOR := Rect2(-6.85, -3.85, 13.7, 9.85)
 const FOLLOW: float = 7.0
+## The arch leans in: at the shoulders its ribs stand 6.4 m from the middle, and the pack
+## reaches 0.8 m from the feet whichever way the walker turns.
+const WALL_X: float = 5.55
+## The grid that finds a free spot, m.
+const CELL: float = 0.15
+## The lens in the back of the room, and how much it rises and tips down as the walker comes to
+## the front, so the picture ends at the shell and not in the grey around it.
+const LENS_TALL_M: float = 4.2
+const LENS_RISE_M: float = 0.7
+const LENS_BACK_M: float = 2.0
+const LENS_NEAREST_Z: float = 6.5
+const LENS_PITCH: float = -25.0
+const LENS_TIP: float = -20.0
+const TIP_FROM_Z: float = -0.5
+const TIP_TO_Z: float = 5.7
+## The lens goes sideways with this share of the walker's way, and further only to keep the
+## walker inside this share of the picture.
+const LENS_SIDE: float = 0.2
+const LENS_KEEP: float = 0.88
+const HALF_BODY_M: float = 0.45
 var model := WalkerModel.new(GameState.local_player_id)
 var camera: Camera3D
 var closeup: TankCloseup
@@ -58,6 +78,8 @@ func _forget(node: Node) -> void:
 		_marks.erase(node)
 		if node == target:
 			target = null
+		if node == named:
+			named = null
 
 
 func _dress() -> void:
@@ -72,6 +94,8 @@ func _arrive() -> void:
 	facing = Vector2.DOWN
 	model.rotation.y = PI
 	_rest = true
+	mouse = false
+	_mouse_travel = 0.0
 	_dress()
 	follow(0.0)
 
@@ -113,7 +137,7 @@ func _measure() -> void:
 
 
 func clear_at(at: Vector2, radius: float = Walker.RADIUS_M) -> bool:
-	if not FLOOR.grow(-radius).has_point(at):
+	if absf(at.x) > WALL_X or not FLOOR.grow(-radius).has_point(at):
 		return false
 	for part: Node3D in _solids:
 		if is_instance_valid(part) and part.is_visible_in_tree():
@@ -144,6 +168,7 @@ func _physics_process(delta: float) -> void:
 		here = _free_spot(here)
 	if to != Vector3.ZERO:
 		mouse = false
+		_mouse_travel = 0.0
 		facing = Vector2(to.x, to.z).normalized()
 		model.rotation.y = atan2(-to.x, -to.z)
 		var speed: float = Walker.speed_for(Pads.running()) * MealBuffs.factor(MealBuffs.MOVE_SPEED, GameState.local_player_id)
@@ -158,13 +183,42 @@ func _physics_process(delta: float) -> void:
 	position = Vector3(here.x, 0.0, here.y)
 
 
+## The nearest spot to `here` on the floor that the airlock opens on, or on the widest floor
+## there is when something stands in front of the airlock. Never a pocket behind the furniture.
 func _free_spot(here: Vector2) -> Vector2:
-	for ring: int in range(1, 25):
-		for way: int in 16:
-			var spot: Vector2 = here + Vector2.from_angle(way * TAU / 16.0) * ring * 0.1
-			if clear_at(spot):
-				return spot
-	return Vector2(ARRIVAL.x, ARRIVAL.z)
+	var free: Dictionary[Vector2i, bool] = {}
+	var size_cells := Vector2i((FLOOR.size / CELL).floor())
+	for x: int in size_cells.x + 1:
+		for y: int in size_cells.y + 1:
+			if clear_at(FLOOR.position + Vector2(x, y) * CELL):
+				free[Vector2i(x, y)] = true
+	var door := Vector2i(((Vector2(ARRIVAL.x, ARRIVAL.z) - FLOOR.position) / CELL).round())
+	var room: Array[Vector2i] = _joined(door, free)
+	if room.is_empty():
+		while not free.is_empty():
+			var part: Array[Vector2i] = _joined(free.keys()[0], free)
+			if part.size() > room.size():
+				room = part
+	var best: Vector2 = here
+	var far: float = INF
+	for cell: Vector2i in room:
+		var spot: Vector2 = FLOOR.position + Vector2(cell) * CELL
+		if spot.distance_squared_to(here) < far:
+			far = spot.distance_squared_to(here)
+			best = spot
+	return best
+
+
+## Takes out of `free` every cell that can be walked to from `start`.
+static func _joined(start: Vector2i, free: Dictionary[Vector2i, bool]) -> Array[Vector2i]:
+	var room: Array[Vector2i] = []
+	if free.erase(start):
+		room.append(start)
+	for cell: Vector2i in room:
+		for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			if free.erase(cell + step):
+				room.append(cell + step)
+	return room
 
 
 func _process(delta: float) -> void:
@@ -188,12 +242,20 @@ func follow(delta: float) -> void:
 	if closeup.is_away() or not camera.current:
 		_restore()
 		return
-	# Look through the open end of the arch. Keep the original pitch and stay
-	# inside the arch's shoulders even when the walker hugs a side wall.
-	var goal := Vector3(clampf(position.x * 0.76, -3.25, 3.25),
-		clampf(4.02 - 0.2 * position.z, 3.25, 4.02), maxf(6.32, position.z + 5.35))
+	# Look through the open end of the arch.
+	var tip: float = clampf(inverse_lerp(TIP_FROM_Z, TIP_TO_Z, position.z), 0.0, 1.0)
+	var pitch: float = deg_to_rad(LENS_PITCH + LENS_TIP * tip)
+	var goal := Vector3(0.0, LENS_TALL_M + LENS_RISE_M * tip, maxf(LENS_NEAREST_Z, position.z + LENS_BACK_M))
+	# How far the walker's head is in front of the lens, and half the picture's width there.
+	var ahead: float = (goal.z - position.z) * cos(pitch) - (goal.y - 2.0) * sin(pitch)
+	var picture: Vector2 = get_viewport().get_visible_rect().size
+	var half: float = tan(deg_to_rad(camera.fov) / 2.0) * picture.aspect() * ahead
+	goal.x = signf(position.x) * maxf(absf(position.x) * LENS_SIDE, absf(position.x) + HALF_BODY_M - LENS_KEEP * half)
 	var weight: float = 1.0 if delta == 0.0 or GameSettings.reduced_effects() else 1.0 - exp(-FOLLOW * delta)
 	camera.position = camera.position.lerp(goal, weight)
+	# A lens at rest keeps its transform to the last digit.
+	if absf(angle_difference(camera.rotation.x, pitch)) > 0.00001:
+		camera.rotation.x = lerp_angle(camera.rotation.x, pitch, weight)
 	var head: Vector3 = global_position + Vector3.UP * 1.38
 	for part: GeometryInstance3D in _cover:
 		if not is_instance_valid(part):
@@ -220,7 +282,11 @@ func _restore() -> void:
 var stations: Array[Clickable] = []
 var sign := ZoomLabel.new()
 var target: Clickable
-var mouse: bool = true
+## What the sign names, and what the action key uses.
+var named: Clickable
+## The mouse has the sign: it moved DomePadPointer.MOUSE_TAKEOVER_PX in all since the last step or key.
+var mouse: bool = false
+var _mouse_travel: float = 0.0
 var _marks: Dictionary[Clickable, Label3D] = {}
 var _mark_wait: float = 0.0
 var _cards: Array[Label3D] = []
@@ -330,6 +396,36 @@ func pick() -> Clickable:
 	return target
 
 
+func mouse_moved(pixels: float) -> void:
+	_mouse_travel += pixels
+	if _mouse_travel >= DomePadPointer.MOUSE_TAKEOVER_PX:
+		mouse = true
+
+
+func _usable(item: Clickable) -> bool:
+	return item != null and item in stations and item.enabled and item.is_visible_in_tree()
+
+
+## The station under the mouse, while the mouse has the sign.
+func hovered() -> Clickable:
+	return Clickable.hovered if mouse and not blocked() and _usable(Clickable.hovered) else null
+
+
+## The action key: the station named on screen, or null. A click still waiting for this physics
+## step is dropped, so one tick never opens two screens.
+func use_named() -> Clickable:
+	if blocked() or not _usable(named):
+		return null
+	_mouse_travel = 0.0
+	Clickable.hold_clicks()
+	return named
+
+
+func hide_name() -> void:
+	named = null
+	sign.hide()
+
+
 func station_name(item: Clickable) -> String:
 	if item.name == &"SpoolPickup":
 		return "SILK SPOOL"
@@ -358,11 +454,11 @@ func station_name(item: Clickable) -> String:
 	return (words if words != "" else VerbPrompt.verb_of(item)).to_upper()
 
 
-func show_target(prompt: VerbPrompt, card: Control, silk: String) -> void:
-	var item: Clickable = target
-	var hover: Clickable = Clickable.hovered if mouse and not blocked() else null
-	if hover != null and hover in stations and hover.is_visible_in_tree() and hover.enabled:
-		item = hover
+func show_target(prompt: VerbPrompt, card: Control, silk: Callable) -> void:
+	var item: Clickable = hovered()
+	if item == null:
+		item = target
+	named = item
 	sign.visible = item != null
 	if item == null:
 		prompt.clear()
@@ -374,10 +470,8 @@ func show_target(prompt: VerbPrompt, card: Control, silk: String) -> void:
 	sign.global_position = camera.project_position(pixel, 4.0)
 	sign._fit(camera)
 	var half: Vector2 = sign.box_on(camera).size * 0.5
-	if item == target:
-		prompt.point_at(pixel, silk if silk != "" else VerbPrompt.verb_of(item))
-	else:
-		prompt.clear()
+	var verb: String = silk.call(item)
+	prompt.point_at(pixel, verb if verb != "" else VerbPrompt.verb_of(item))
 	var below: float = prompt.size.y + 12.0 if prompt.visible else 0.0
 	area.end.y -= 96.0 + below
 	pixel.y -= VerbPrompt.LIFT_PX + below + half.y

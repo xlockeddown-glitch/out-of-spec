@@ -155,19 +155,49 @@ func _apart_and_inside(size: Vector2i, signs: Array[Array], dome: Node) -> Strin
 	return ""
 
 
+## The dome names one station at a time. Under the mouse each of them has its one sign, whole in
+## the picture, off the status panel and large enough; every name of `wants` is there once.
+func _one_at_a_time(size: Vector2i, dome: Node, wants: Array[String]) -> String:
+	var walk: Node = dome.get(&"walk")
+	var camera: Camera3D = dome.get_node(^"Camera3D")
+	var words: Array[String] = []
+	var problem: String = ""
+	walk.mouse = true
+	for click: Clickable in walk.stations:
+		if not click.enabled or not click.is_visible_in_tree() or click.is_in_group(NpcView.CLICK_GROUP):
+			continue
+		Clickable.hovered = click
+		dome.call(&"_update_verb_prompt")
+		var sign: ZoomLabel = walk.sign
+		if not sign.is_visible_in_tree() or sign.text != walk.station_name(click):
+			problem = "%s has no sign under the mouse." % walk.station_name(click)
+			break
+		words.append(sign.text)
+		var box: Rect2 = sign.box_on(camera)
+		# 11.5 px of letters' box was what ANGLE had at 720 lines.
+		if box.size.y < size.y * 0.025:
+			problem = "%s is %.0f px high." % [sign.text, box.size.y]
+		else:
+			problem = _apart_and_inside(size, [[sign.text, box]] as Array[Array], dome)
+		if problem != "":
+			break
+	Clickable.hovered = null
+	if problem != "":
+		return problem
+	for want: String in wants:
+		if words.count(want) != 1:
+			return "%s stands %d times among %s." % [want, words.count(want), words]
+	return ""
+
+
 func test_the_domes_signs_stand_apart_on_the_first_day() -> String:
 	return await _apart(func() -> String:
 		GameState.new_farm()
 		for size: Vector2i in SIZES:
 			var problem: String = await _signs(size, func(signs: Array[Array], dome: Node) -> String:
-				var words: Array = signs.map(func(sign: Array) -> String: return sign[0])
-				for want: String in ["CALIBRATION BENCH", "FAB", "TRAYS", "TRADE", "HOUSE", "KITCHEN", "PAIRING TANK", "ANGLE", "HUMIDITY", "SOIL"]:
-					if words.count(want) != 1:
-						return "%s stands %d times among %s." % [want, words.count(want), words]
-				for sign: Array in signs:
-					# 11.5 px of letters' box was what ANGLE had at 720 lines.
-					if sign[0] in ["ANGLE", "HUMIDITY", "SOIL"] and (sign[1] as Rect2).size.y < size.y * 0.025:
-						return "%s is %.0f px high." % [sign[0], (sign[1] as Rect2).size.y]
+				var problem: String = _one_at_a_time(size, dome, ["CALIBRATION BENCH", "FAB", "TRAYS", "TRADER", "HOUSE", "KITCHEN", "PAIRING TANK", "LOOM", "CERTIFICATE WALL"])
+				if problem != "":
+					return problem
 				return _apart_and_inside(size, signs, dome))
 			if problem != "":
 				return problem
@@ -187,10 +217,11 @@ func test_the_domes_signs_stand_apart_on_a_later_farm() -> String:
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(20, 9.5)
 		for size: Vector2i in SIZES:
 			var problem: String = await _signs(size, func(signs: Array[Array], dome: Node) -> String:
-				var words: Array = signs.map(func(sign: Array) -> String: return sign[0])
-				for want: String in ["CAL DUE", "ELECTRICAL", "PRESSURE", "TEMP", "HUMIDITY", "SOIL", "ANGLE"]:
-					if not want in words:
-						return "%s should stand among %s." % [want, words]
+				if not signs.any(func(sign: Array) -> bool: return sign[0] == "CAL DUE"):
+					return "The hygrometer's sticker should show."
+				var problem: String = _one_at_a_time(size, dome, ["CALIBRATION BENCH", "CHILLED-MIRROR HYGROMETER", "DRY-WELL CALIBRATOR"])
+				if problem != "":
+					return problem
 				if not (dome.get(&"_temp_label") as Label).visible:
 					return "The thermometer should read on the panel."
 				return _apart_and_inside(size, signs, dome))

@@ -93,6 +93,7 @@ func test_every_sign_is_large_enough_and_none_covers_another() -> String:
 			var walking: bool = scene.has_node("DomeWalk")
 			if walking:
 				Clickable.hovered = scene.get_node("%BenchClick")
+				scene.walk.mouse = true
 				await _frames()
 			var signs: Array[ZoomLabel] = _signs(scene, camera)
 			if (walking and signs.size() != 1) or (not walking and signs.size() < 3):
@@ -165,6 +166,11 @@ func test_every_thing_to_use_at_a_zones_entrance_has_a_sign() -> String:
 		return "" if found.size() >= 3 else "only %s could be used" % [found.keys()])
 
 
+## What is written over the dome's own stations, by node.
+const DOME_NAMES: Dictionary[StringName, String] = {&"BenchClick": "CALIBRATION BENCH", &"AirlockClick": "AIRLOCK",
+	&"FabricationBench": "FAB", &"HydroponicTrays": "TRAYS", &"FishTankClick": "FISH TANK"}
+
+
 func test_every_station_in_the_dome_has_a_sign() -> String:
 	return await _in_each([DOME], 1.0, func(scene: Node, camera: Camera3D) -> String:
 		var names: Array[String] = []
@@ -173,10 +179,18 @@ func test_every_station_in_the_dome_has_a_sign() -> String:
 			if not click.enabled or not click.is_visible_in_tree():
 				continue
 			click.set_hover(true)
+			scene.walk.mouse = true
 			await _frames(2)
 			var signs: Array[ZoomLabel] = _signs(scene, camera)
-			if signs.size() != 1 or not signs[0].shows() or signs[0].text != scene.walk.station_name(click):
+			if signs.size() != 1 or not signs[0].shows() or signs[0].text.strip_edges() == "" or ":" in signs[0].text:
 				return "%s has no single name" % click.hint
+			# Over the thing itself (higher when the walker's head is in between), for all that are in the picture from the airlock.
+			var shape: Vector2 = camera.unproject_position((click.find_children("*", "CollisionShape3D", true, false)[0] as Node3D).global_position)
+			if camera.get_viewport().get_visible_rect().grow(-120.0).has_point(shape) and absf(signs[0].box_on(camera).get_center().x - shape.x) > 240.0:
+				return "%s is named %s px away" % [click.hint, signs[0].box_on(camera).get_center() - shape]
+			var path: String = str(scene.get_path_to(click))
+			if DOME_NAMES.has(click.name) and signs[0].text != DOME_NAMES[click.name]:
+				return "%s is named %s" % [path, signs[0].text]
 			names.append(signs[0].text)
 			click.set_hover(false)
 		for word: String in ["AIRLOCK", "FAST TRAVEL", "LOOM", "KITCHEN", "PAIRING TANK", "DOME PLAN BOARD", "CALIBRATION BENCH"]:
@@ -228,6 +242,7 @@ func test_no_sign_of_a_bench_stands_in_front_of_a_tank() -> String:
 	return await _in_each([DOME], 1.0, func(scene: Node, camera: Camera3D) -> String:
 		for path: String in ["FabricationBench", "HydroponicTrays", "BenchClick"]:
 			Clickable.hovered = scene.get_node("CalStation/" + path)
+			scene.walk.mouse = true
 			await _frames()
 			var signs: Array[ZoomLabel] = _signs(scene, camera)
 			if signs.size() != 1 or not signs[0].text in ["FAB", "TRAYS", "CALIBRATION BENCH"]:
@@ -344,6 +359,7 @@ func test_the_domes_card_is_folded_and_opens_at_the_main_tank() -> String:
 				if sign.box_on(camera).intersects(card.get_global_rect()):
 					return "%s is under the folded card" % sign.text
 			Clickable.hovered = scene.get_node("%TerrariumClick")
+			scene.walk.mouse = true
 			await _frames()
 			if (parts.call() as Array).size() < folded.size() + 3 or card.size.y <= small.y:
 				return "at the main tank it still shows only %s" % [parts.call()]

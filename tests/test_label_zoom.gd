@@ -101,6 +101,7 @@ func test_dome_name_holds_its_size_as_the_camera_follows() -> String:
 		walk.position.z = z
 		walk.follow(0.0)
 		Clickable.hovered = dome.get_node("%BenchClick")
+		walk.mouse = true
 		for frame: int in 3:
 			await tree.process_frame
 		var now: float = sign.box_on(walk.camera).size.y

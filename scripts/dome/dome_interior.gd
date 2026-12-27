@@ -90,6 +90,11 @@ var _pad_pick: Clickable:
 var _toast_text: String = ""
 ## The default line and the "use" words, built for the settled device.
 var _hint_pad: bool = false
+const HINT_MARGIN := Vector2(14.0, 6.0)
+var _hint_plate: Panel
+var _plate_text: String = ""
+var _plate_for := Vector2.ZERO
+var _plate_font: int = 0
 var _default_text: String = ""
 var _use_text: String = ""
 
@@ -165,7 +170,9 @@ func _card_fits() -> bool:
 func _on_main_tank() -> bool:
 	var picked: Clickable = _pad_pointer.active_selection()
 	if picked == null:
-		picked = Clickable.hovered if walk.mouse and Clickable.hovered != null else walk.target
+		picked = Clickable.hovered if closeup.is_away() and Clickable.hovered != null else walk.hovered()
+	if picked == null:
+		picked = walk.target
 	return picked in [_terrarium_click, _spool]
 
 
@@ -638,7 +645,7 @@ func _process(delta: float) -> void:
 		next_hint = _toast_text + ("\n" + pick_line if picked else "")
 	else:
 		_holding_audit = false
-		var shown: Clickable = Clickable.hovered if walk.mouse or closeup.is_away() else null
+		var shown: Clickable = Clickable.hovered if closeup.is_away() else walk.hovered()
 		if picked:
 			next_hint = pick_line + (closeup.pick_tail() if closeup != null else "")
 		elif QuestsUI.other_panel_open(get_tree()) or _house_wing.placing():
@@ -657,6 +664,31 @@ func _process(delta: float) -> void:
 				next_hint = Fishing.NEED_POLE
 	if _hint_label.text != next_hint:
 		_hint_label.text = next_hint
+	_fit_hint_plate()
+
+
+## The dark glass behind the hint line's words, as wide as they are. Close to a tank TankCloseup
+## has its own under the whole line.
+func _fit_hint_plate() -> void:
+	if _hint_plate == null:
+		_hint_plate = Panel.new()
+		_hint_plate.name = "HintPlate"
+		_hint_plate.show_behind_parent = true
+		_hint_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_hint_plate.add_theme_stylebox_override(&"panel", ScopeTheme.box(ScopeTheme.GLASS_DEEP, ScopeTheme.GLASS_LINE, 2))
+		_hint_label.add_child(_hint_plate)
+	_hint_plate.visible = _hint_label.text != "" and not _hint_label.has_theme_stylebox_override(&"normal")
+	var font_size: int = _hint_label.get_theme_font_size(&"font_size")
+	if not _hint_plate.visible or (_hint_label.text == _plate_text and _hint_label.size == _plate_for and font_size == _plate_font):
+		return
+	_plate_text = _hint_label.text
+	_plate_for = _hint_label.size
+	_plate_font = font_size
+	var words: Vector2 = _hint_label.get_theme_font(&"font").get_multiline_string_size(_plate_text, HORIZONTAL_ALIGNMENT_CENTER,
+		_plate_for.x, font_size)
+	words.y = _hint_label.get_line_count() * _hint_label.get_line_height()
+	_hint_plate.size = words + 2.0 * HINT_MARGIN
+	_hint_plate.position = Vector2((_plate_for.x - words.x) / 2.0, 0.0) - HINT_MARGIN
 
 
 ## The line when nothing else has it: the room's, or the closer look's while the lens is at a tank. In
@@ -689,9 +721,9 @@ func _refresh_prompts() -> void:
 ## it has no key to show); hidden when nothing is picked or a panel is open.
 func _update_verb_prompt() -> void:
 	if not closeup.is_away() and _pad_pointer.active_selection() == null:
-		walk.show_target(_verb_prompt, $UI/StatusPanel, VERB_SILK if walk.target != null and _gives_silk(walk.target) else "")
+		walk.show_target(_verb_prompt, $UI/StatusPanel, func(item: Clickable) -> String: return VERB_SILK if _gives_silk(item) else "")
 		return
-	walk.sign.hide()
+	walk.hide_name()
 	# sync_state() has just cleared an invalid pick or paused for an open panel.
 	var active_pick: Clickable = _pad_pointer.active_selection()
 	var camera: Camera3D = get_viewport().get_camera_3d()
@@ -726,8 +758,8 @@ func pad_step(direction: Vector2) -> void:
 func _input(event: InputEvent) -> void:
 	if PlaytestNotes.is_typing():
 		return
-	if event is InputEventMouseMotion and (event as InputEventMouseMotion).relative.length() >= 1.0:
-		walk.mouse = true
+	if event is InputEventMouseMotion:
+		walk.mouse_moved((event as InputEventMouseMotion).relative.length())
 	_pad_pointer.handle_input(event)
 
 
@@ -735,10 +767,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if closeup.is_away():
 		if closeup.tank_shown() != null:
 			_pad_pointer.handle_unhandled_input(event)
-	elif event.is_action_pressed(&"interact") and not walk.blocked():
-		var item: Clickable = walk.pick()
+	elif event.is_action_pressed(&"interact"):
+		var item: Clickable = walk.use_named()
 		if item != null:
-			walk.mouse = false
 			get_viewport().set_input_as_handled()
 			item.activate()
 

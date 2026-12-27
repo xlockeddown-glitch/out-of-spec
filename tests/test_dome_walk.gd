@@ -295,7 +295,7 @@ func test_key_pad_and_mouse_use_the_same_stations() -> String:
 
 func test_house_returns_to_the_door() -> String:
 	return await _in_dome(func() -> String:
-		_stand(6.2, -1.2, Vector2.RIGHT)
+		_stand(5.45, -1.0, Vector2.RIGHT)
 		await _frames()
 		var here: Vector3 = walk.position
 		var door: Clickable = dome.get_node("HouseWing/HouseDoor").find_children("*", "Clickable", true, false)[0]
@@ -321,7 +321,7 @@ func _corners() -> String:
 	var scale: float = _tree().root.content_scale_factor
 	GameSettings.set_text_size(1.25)
 	var problem: String = ""
-	for x: float in [-6.5, 6.5]:
+	for x: float in [-Walk.WALL_X, Walk.WALL_X]:
 		for z: float in [-3.5, 5.6]:
 			_stand(x, z, Vector2.UP)
 			var view: Rect2 = walk.get_viewport().get_visible_rect()
@@ -372,3 +372,377 @@ func test_hint_survives_a_save_and_load() -> String:
 	GameSettings.reset()
 	_drop_hint_file()
 	return problem
+
+
+# --- One name, one action -----------------------------------------------------------------------
+
+func _move_mouse(pixels: float) -> void:
+	var event := InputEventMouseMotion.new()
+	event.relative = Vector2(pixels, 0.0)
+	dome._input(event)
+
+
+func test_the_key_uses_the_station_on_the_sign() -> String:
+	return await _in_dome(func() -> String:
+		var bench: Clickable = dome.get_node("%BenchClick")
+		var airlock: Clickable = dome.get_node("%AirlockClick")
+		var used: Array[String] = []
+		for item: Clickable in [bench, airlock]:
+			item.instead = func() -> void: used.append(walk.station_name(item))
+		_stand(0.0, -2.75, Vector2.UP)
+		# The mouse rests on the bench from before we came in, and shakes a little.
+		Clickable.hovered = bench
+		_move_mouse(3.0)
+		await _frames()
+		if walk.mouse or walk.sign.text != "AIRLOCK":
+			return "A resting mouse took the sign: %s." % walk.sign.text
+		_move_mouse(3.5)
+		await _frames()
+		var prompt: VerbPrompt = dome._verb_prompt
+		if walk.sign.text != "CALIBRATION BENCH" or not prompt.visible:
+			return "6 px of mouse show %s, prompt %s." % [walk.sign.text, prompt.visible]
+		await _press(0, bench)
+		if used != ["CALIBRATION BENCH"]:
+			return "The sign says the bench and the key used %s." % [used]
+		# A step takes the sign back, and the key goes with it.
+		_key(KEY_W, true)
+		await _frames()
+		_key(KEY_W, false)
+		await _frames()
+		if walk.mouse or walk.sign.text != "AIRLOCK" or not prompt.visible:
+			return "After a step the sign says %s." % walk.sign.text
+		await _press(0, airlock)
+		return "" if used == ["CALIBRATION BENCH", "AIRLOCK"] else "Used %s." % [used])
+
+
+func test_a_click_and_the_key_together_open_one_screen() -> String:
+	return await _in_dome(func() -> String:
+		var tank: Clickable = dome.get_node("%TerrariumClick")
+		var clicks: Array[int] = [0]
+		tank.clicked.connect(func() -> void: clicks[0] += 1)
+		_stand(2.35, -1.4, Vector2.DOWN)
+		await _frames()
+		var pixel: Vector2 = _tree().root.get_final_transform() * walk.closeup.pointer.screen_point(tank)
+		var both: Callable = func(key: bool) -> void:
+			var click := InputEventMouseButton.new()
+			click.button_index = MOUSE_BUTTON_LEFT
+			click.position = pixel
+			click.global_position = pixel
+			click.pressed = true
+			_tree().root.push_input(click)
+			if key:
+				var press := InputEventKey.new()
+				press.physical_keycode = KEY_E
+				press.keycode = KEY_E
+				press.pressed = true
+				_tree().root.push_input(press)
+		both.call(true)
+		await _frames(5)
+		_key(KEY_E, false)
+		var bench: CalBenchUI = dome.get_node("%CalBenchUI")
+		if not bench.visible or clicks[0] != 0 or walk.closeup.is_away():
+			return "Bench %s, tank clicks %d." % [bench.visible, clicks[0]]
+		bench.close()
+		await _frames(5)
+		both.call(false)
+		await _frames(5)
+		return "" if clicks[0] == 1 else "Precondition: the same click alone reaches the tank, got %d." % clicks[0])
+
+
+func test_the_pad_reads_a_over_a_station() -> String:
+	var held: Array = [Controls.pad_present_override, Controls.last_device, Controls.settle_text]
+	Controls.pad_present_override = true
+	Controls.last_device = Controls.Device.PAD
+	Controls.settle_text = false
+	Controls.reset_shown()
+	var problem: String = await _in_dome(func() -> String:
+		_stand(0.0, -2.75, Vector2.UP)
+		await _frames()
+		var prompt: VerbPrompt = dome._verb_prompt
+		var words: String = prompt.text if prompt.get(&"text") != null else ""
+		for node: Node in prompt.find_children("*", "Label", true, false):
+			words += (node as Label).text
+		return "" if prompt.visible and words.contains("[A]") else "The pad's prompt says '%s'." % words)
+	Controls.pad_present_override = held[0]
+	Controls.last_device = held[1]
+	Controls.settle_text = held[2]
+	Controls.reset_shown()
+	return problem
+
+
+# --- Solid things and free floor ----------------------------------------------------------------
+
+func _box(size: Vector3, at: Vector3) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	node.mesh = mesh
+	node.position = at
+	dome.get_node("LabFloor").add_child(node)
+	return node
+
+
+func test_walking_into_the_bench_stops_there() -> String:
+	return await _in_dome(func() -> String:
+		var art: GeometryInstance3D = dome.get_node("RightBenchModel/Art")
+		var bench: AABB = art.global_transform * art.get_aabb()
+		if bench.position.x > 2.35 or bench.end.x < 2.35:
+			return "Test setup: the bench is not in the way."
+		_stand(2.35, -2.3, Vector2.DOWN)
+		await _frames()
+		var from: Vector3 = walk.position
+		_key(KEY_S, true)
+		await _frames(90)
+		var stopped: Vector3 = walk.position
+		await _frames(20)
+		var still: bool = walk.position.is_equal_approx(stopped)
+		_key(KEY_S, false)
+		await _frames()
+		if stopped.z <= from.z + 0.3:
+			return "Did not walk from %s." % from
+		return "" if still and stopped.z < bench.position.z - 0.2 else "Walked to %s; the bench starts at z %.2f." % [stopped, bench.position.z])
+
+
+func test_something_new_under_the_walker_moves_them_to_the_room() -> String:
+	return await _in_dome(func() -> String:
+		# A closed pen round the walker, with room to stand inside it: no way out.
+		_stand(0.0, 1.0, Vector2.UP)
+		await _frames()
+		for side: float in [-1.0, 1.0]:
+			_box(Vector3(0.2, 1.0, 2.6), Vector3(side * 1.2, 0.5, 1.0))
+			_box(Vector3(2.6, 1.0, 0.2), Vector3(0.0, 0.5, 1.0 + side * 1.2))
+		var crate: MeshInstance3D = _box(Vector3(0.3, 1.0, 0.3), Vector3(0.0, 0.5, 1.0))
+		await _frames()
+		if absf(walk.position.x) < 1.2 and absf(walk.position.z - 1.0) < 1.2:
+			return "Still in the pen at %s." % walk.position
+		if not walk.clear_at(Vector2(walk.position.x, walk.position.z)):
+			return "Moved into something at %s." % walk.position
+		# With the arrival spot covered as well, still a clear place on the open floor.
+		crate.position = Vector3(0.0, 0.5, -2.75)
+		walk._measure()
+		var spot: Vector2 = walk._free_spot(Vector2(0.0, 1.0))
+		return "" if walk.clear_at(spot) and not Rect2(-1.2, -0.2, 2.4, 2.4).has_point(spot) else "The fallback gave %s." % spot)
+
+
+func test_a_larger_lab_is_measured_again() -> String:
+	return await _in_dome(func() -> String:
+		var before: Array = walk._solids.keys()
+		GameState.lab_size = GameState.lab_sizes().size() - 1
+		GameState.lab_xp = GameState.xp_for_level(GameState.max_skill_level())
+		for id: String in ShowTanks.PLACES:
+			GameState.show_tarantulas[id] = true
+		GameState.lab_changed.emit()
+		await _frames(6)
+		await _tree().process_frame
+		await _frames(6)
+		var fresh: int = 0
+		for part: Variant in walk._solids.keys():
+			if part not in before:
+				fresh += 1
+		if fresh == 0:
+			return "The larger lab brought nothing solid (%d)." % walk._solids.size()
+		for part: Node3D in walk._solids:
+			if part.is_visible_in_tree() and walk.clear_at(walk._solids[part].get_center()):
+				return "%s can be walked through." % dome.get_path_to(part)
+		return "" if walk.clear_at(Vector2(walk.position.x, walk.position.z)) else "Stuck in new furniture.")
+
+
+func test_what_hides_the_walker_fades_and_comes_back() -> String:
+	return await _in_dome(func() -> String:
+		_stand(0.0, -2.75, Vector2.UP)
+		var screen: MeshInstance3D = _box(Vector3(1.5, 2.6, 0.1), Vector3(0.0, 1.3, -1.6))
+		screen.transparency = 0.1
+		await _frames()
+		walk.follow(0.0)
+		if screen.transparency < 0.5:
+			return "Hidden behind a screen at %.2f." % screen.transparency
+		_stand(4.5, 2.6, Vector2.UP)
+		if not is_equal_approx(screen.transparency, 0.1):
+			return "The screen stayed at %.2f." % screen.transparency
+		return "")
+
+
+## Every way round at the walls, no part of the suit is in the shell.
+func test_the_suit_stays_clear_of_the_arch() -> String:
+	return await _in_dome(func() -> String:
+		var shell: Dictionary[int, float] = {}
+		for node: Node in dome.get_node("Room").find_children("*", "MeshInstance3D", true, false):
+			var part := node as MeshInstance3D
+			if not part.is_visible_in_tree() or part.get_aabb().size.x * part.global_basis.x.length() < 10.0:
+				continue
+			for vertex: Vector3 in part.mesh.get_faces():
+				var at: Vector3 = part.global_transform * vertex
+				if absf(at.x) > 4.5 and at.y > 0.15 and at.y < 2.9 and at.z > -3.4:
+					var band: int = floori(at.y / 0.25)
+					shell[band] = minf(shell.get(band, INF), absf(at.x))
+		if shell.size() < 5:
+			return "Test setup: %d bands of the arch." % shell.size()
+		walk.set_physics_process(false)
+		for side: float in [-1.0, 1.0]:
+			# As far as the walker is let, whatever the furniture.
+			var x: float = 0.0
+			walk._solids.clear()
+			while walk.clear_at(Vector2(side * (x + 0.05), 2.0)):
+				x += 0.05
+			if x < 5.0:
+				return "The walker is held at %.2f m." % x
+			walk.position = Vector3(side * x, 0.0, 2.0)
+			for turn: int in 8:
+				walk.model.rotation.y = turn * PI / 4.0
+				for node: Node in walk.model.find_children("*", "MeshInstance3D", true, false):
+					var part := node as MeshInstance3D
+					if not part.is_visible_in_tree():
+						continue
+					for vertex: Vector3 in part.mesh.get_faces():
+						var at: Vector3 = part.global_transform * vertex
+						var band: int = floori(at.y / 0.25)
+						if at.y > 0.15 and absf(at.x) > shell.get(band, INF):
+							return "Turned %d, %s is at %.2f m; the arch is at %.2f there." % [turn, part.name, absf(at.x), shell[band]]
+		return "")
+
+
+# --- The picture --------------------------------------------------------------------------------
+
+const FEW: int = 24
+
+
+## The share of the picture that shows neither the floor nor the arch's end wall.
+func _outside(lens: Transform3D, fov: float, aspect: float) -> float:
+	var half: float = tan(deg_to_rad(fov) / 2.0)
+	var across: int = int(FEW * aspect)
+	var out: int = 0
+	for row: int in FEW:
+		for column: int in across:
+			var way: Vector3 = lens.basis * Vector3(((column + 0.5) / across * 2.0 - 1.0) * half * aspect, (1.0 - (row + 0.5) / FEW * 2.0) * half, -1.0)
+			var from: Vector3 = lens.origin
+			var on_floor: Vector3 = from - way * (from.y / way.y) if way.y < 0.0 else Vector3.INF
+			var on_wall: Vector3 = from + way * ((-4.0 - from.z) / way.z) if way.z < 0.0 else Vector3.INF
+			if absf(on_floor.x) <= 6.9 and on_floor.z >= -4.0 and on_floor.z <= 6.0:
+				continue
+			if on_wall.y >= 0.0 and Vector2(on_wall.x / 6.9, on_wall.y / 5.5).length() <= 1.0:
+				continue
+			out += 1
+	return float(out) / (FEW * across)
+
+
+## The fixed lens the dome had before one could walk.
+func test_the_picture_shows_no_more_outside_than_the_fixed_lens() -> String:
+	for size: Vector2i in [Vector2i(1920, 1080), Vector2i(2520, 1080)]:
+		var problem: String = await preload("res://tests/test_wide_screens.gd").new()._shaped(size, func() -> String:
+			return await _in_dome(func() -> String:
+				walk.set_physics_process(false)
+				var aspect: float = walk.get_viewport().get_visible_rect().size.aspect()
+				var before: float = _outside(Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-25.0)), Vector3(0.0, 4.2, 6.5)), walk.camera.fov, aspect)
+				for x: float in [-Walk.WALL_X, -3.0, 0.0, 3.0, Walk.WALL_X]:
+					for z: float in [-3.5, -1.0, 1.0, 3.0, 4.5, 5.6]:
+						_stand(x, z, Vector2.UP)
+						var now: float = _outside(walk.camera.global_transform, walk.camera.fov, aspect)
+						if now > before + 0.02:
+							return "At %s the picture is %.2f outside, before %.2f." % [walk.position, now, before]
+						for side: float in [-0.4, 0.4]:
+							for height: float in [0.0, 2.0]:
+								var at: Vector2 = walk.camera.unproject_position(walk.position + Vector3(side, height, 0.0))
+								if not walk.get_viewport().get_visible_rect().has_point(at):
+									return "The walker at %s is out of the picture at %s." % [walk.position, at]
+				return ""))
+		if problem != "":
+			return "%s: %s" % [size, problem]
+	return ""
+
+
+func test_the_hint_stands_on_glass() -> String:
+	return await _in_dome(func() -> String:
+		await _frames()
+		var hint: Label = dome._hint_label
+		var plate: Panel = hint.get_node("HintPlate")
+		if hint.text == "" or not plate.is_visible_in_tree() or plate.size.x < 100.0 or plate.size.y < hint.get_line_height():
+			return "'%s' has a plate of %s." % [hint.text, plate.size]
+		if (plate.get_theme_stylebox(&"panel") as StyleBoxFlat).bg_color.a < 0.7:
+			return "The plate is too thin to read on."
+		if absf(plate.get_global_rect().get_center().x - hint.get_global_rect().get_center().x) > 2.0:
+			return "The plate is beside the words."
+		return "")
+
+
+# --- People, a new morning and a rescue ---------------------------------------------------------
+
+## Where on the open floor someone can be picked, or INF.
+func _spot_for(item: Clickable) -> Vector2:
+	var queue: Array[Vector2i] = [Vector2i.ZERO]
+	var seen: Dictionary[Vector2i, bool] = {Vector2i.ZERO: true}
+	var start := Vector2(Walk.ARRIVAL.x, Walk.ARRIVAL.z)
+	for cell: Vector2i in queue:
+		var here: Vector2 = start + Vector2(cell) * GRID
+		var at: Vector3 = walk.point(item)
+		var way: Vector2 = Vector2.from_angle(snappedf((Vector2(at.x, at.z) - here).angle(), PI / 4.0))
+		if walk.nearest(here, way) == item:
+			_stand(here.x, here.y, way)
+			return here
+		for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var next: Vector2i = cell + step
+			if not seen.has(next) and walk.clear_at(start + Vector2(next) * GRID, WIDTH / 2.0):
+				seen[next] = true
+				queue.append(next)
+	return Vector2.INF
+
+
+func test_dr_lin_and_kestrel_can_be_reached_on_foot() -> String:
+	for who: Array in [["lin", 1, 7.0], ["kestrel", 0, 21.0]]:
+		var problem: String = await _in_dome(func() -> String:
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(int(DataManager.get_number(&"sensor_drift_config", "flares/first_day", 0.0)) + who[1], who[2])
+			GameState.npc_rounds.clear()
+			GameState._talked_on.clear()
+			var view: NpcView = dome._npc_view
+			await _frames(4)
+			view.refresh_clicks()
+			var person: Clickable = view.click_of(who[0])
+			if person == null:
+				return "Test setup: %s is not here, %s." % [who[0], view.shown_ids()]
+			var spot: Vector2 = _spot_for(person)
+			if spot == Vector2.INF:
+				return "No way to %s." % who[0]
+			await _frames()
+			view.refresh_clicks()
+			await _frames()
+			if walk.named != person:
+				return "Beside %s the sign says %s." % [who[0], walk.sign.text]
+			await _press(0, person)
+			return "" if GameState.talked_today(who[0], GameState.local_player_id) else "The key did not talk to %s." % who[0])
+		if problem != "":
+			return problem
+	return ""
+
+
+func _step_works() -> bool:
+	var from: float = walk.position.z
+	_key(KEY_S, true)
+	await _frames(8)
+	_key(KEY_S, false)
+	await _frames()
+	return walk.position.z > from + 0.1
+
+
+## Nobody faints in the dome. The nearest thing is the rescue from below, which can end a day
+## for a player whose own dome is open.
+func test_a_new_day_and_a_rescue_leave_the_walker_be() -> String:
+	return await _in_dome(func() -> String:
+		_stand(0.0, -2.75, Vector2.UP)
+		await _frames()
+		var here: Vector3 = walk.position
+		var day: int = GameClock.get_day_index()
+		GameClock.skip_to_next_morning()
+		await _frames(5)
+		if GameClock.get_day_index() == day:
+			return "Test setup: no new day."
+		if VerbPrompt.screen_held(_tree()):
+			return "Test setup: a morning screen is open."
+		if walk.position != here or walk.named != dome.get_node("%AirlockClick"):
+			return "After the night at %s, naming %s." % [walk.position, walk.named]
+		if not await _step_works():
+			return "No walking after the night."
+		here = walk.position
+		GameState.rescue_from_tunnels(GameState.local_player_id)
+		await _frames(5)
+		if walk.position != here:
+			return "The rescue moved the walker to %s." % walk.position
+		return "" if await _step_works() else "No walking after the rescue.")

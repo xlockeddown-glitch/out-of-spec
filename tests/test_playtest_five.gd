@@ -150,6 +150,8 @@ func test_mouse_and_pad_are_told_that_the_click_takes_the_silk() -> String:
 		var click: Clickable = t._dome._terrarium_click
 		var label: Label = t._dome.get_node("%HintLabel")
 		t._dome._toast_left = 0.0
+		t._dome.walk.hint_left = 0.0
+		t._dome.walk.mouse = true
 		click.set_hover(true)
 		await _frames()
 		var usual: String = label.text
@@ -244,6 +246,8 @@ func test_the_domes_bottom_line_rests_under_a_panel_and_speaks_for_the_house() -
 		var label: Label = dome.get_node("%HintLabel")
 		var board: Clickable = dome.get_node("%PlanBoardClick")
 		dome._toast_left = 0.0
+		dome.walk.hint_left = 0.0
+		dome.walk.mouse = true
 		await _frames()
 		if label.text != dome._default_text:
 			return "Setup: in the room the line is the room's, got '%s'." % label.text
