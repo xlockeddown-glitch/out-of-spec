@@ -207,7 +207,10 @@ func test_accept_job_has_a_key_and_a_menu_row_for_each_offer() -> String:
 				GameState.job_board.clear()
 				for n: int in most:
 					GameState.job_board.append(templates[n % templates.size()].duplicate(true))
-				scene._refresh_jobs_hud())
+				# At the wheel with the job rows on screen: the key does what the row's button does.
+				scene._hud.set_driving(true)
+				scene._refresh_jobs_hud()
+				scene._hud.set_page(FieldPhoneHUD.Page.TASKS, false))
 		if problem != "":
 			return problem
 		if _asked.is_empty() or _asked[-1] != [&"accept_job", [i, templates[i % templates.size()].id]]:

@@ -118,11 +118,13 @@ func _the_phone_uses_the_scope_theme() -> String:
 func _the_cards_are_cream_with_dark_ink_and_a_state_chip() -> String:
 	var hud: FieldPhoneHUD = _hud()
 	var problem: String = ""
-	var cards: Array[PanelContainer] = []
-	for card_name: String in ["HeaderCard", "DriftCard", "LogCard"]:
-		cards.append(hud.get_node("Bezel/Screen/Content/" + card_name) as PanelContainer)
+	var cards: Array[PanelContainer] = [
+		hud.get_node("Bezel/Screen/Content/HeaderCard") as PanelContainer,
+		hud.get_node("Bezel/Screen/Content/PageScroll/PageStack/DrivePage/DriftCard") as PanelContainer,
+		hud.get_node("Bezel/Screen/Content/PageScroll/PageStack/CommsPage/LogCard") as PanelContainer,
+	]
 	var captions: Array[Label] = [hud._tolerance_label, hud._drift_value.get_parent().get_child(0) as Label,
-		hud._log_scroll.get_parent().get_child(0) as Label]
+		cards[2].get_child(0).get_child(0) as Label]
 	var plain: Array[Label] = [hud._clock_label, hud._credits_label, hud._drift_value, hud._log_label]
 	hud.set_credits(5)
 	hud.set_drift(0.3, DriftingSensor.Band.GUARDBAND)
@@ -152,7 +154,7 @@ func _the_cards_are_cream_with_dark_ink_and_a_state_chip() -> String:
 		problem = "The chip must sit on the drift card."
 	if problem == "" and hud._clock_label.get_parent().get_parent().get_parent() != cards[0]:
 		problem = "Day, time and credits must sit on the header card."
-	if problem == "" and (hud._zero_button.get_parent().get_parent() != cards[1] or hud._log_scroll.get_parent().get_parent() != cards[2]):
+	if problem == "" and (hud._zero_button.get_parent().get_parent() != cards[1] or hud._log_label.get_parent().get_parent() != cards[2]):
 		problem = "The zero key belongs on the drift card and the log on the log card."
 	if problem == "" and hud._zero_button.theme_type_variation != ScopeTheme.PHONE_KEY_OUTLINE:
 		problem = "The zero key must be outlined."
@@ -182,15 +184,15 @@ func _the_case_is_the_same_size_and_the_other_keys_still_work() -> String:
 		if problem == "" and key.theme_type_variation != ScopeTheme.PHONE_KEY:
 			problem = "%s must be a phone key." % key.name
 	hud.set_relay(false, false, "0", false)
-	if problem == "" and hud._relay_status_label.get_theme_color("font_color") != ScopeTheme.INK_MUTED:
+	if problem == "" and hud._relay_status_label.get_theme_color("font_color") != ScopeTheme.CARD_INK_MUTED:
 		problem = "A stock relay must be muted."
 	hud.set_relay(true, true, "0", false)
-	if problem == "" and hud._relay_status_label.get_theme_color("font_color") != FieldPhoneHUD.COLOR_WARN:
+	if problem == "" and hud._relay_status_label.get_theme_color("font_color") != ScopeTheme.CARD_WARN:
 		problem = "A damaged relay must be amber."
 	hud.set_relay(true, false, "0", false)
-	if problem == "" and hud._relay_status_label.get_theme_color("font_color") != ScopeTheme.TEAL:
+	if problem == "" and hud._relay_status_label.get_theme_color("font_color") != ScopeTheme.CARD_OK:
 		problem = "A working relay must be teal."
-	if problem == "" and hud._link_label.get_theme_color("font_color") != ScopeTheme.INK_MUTED:
+	if problem == "" and hud._link_label.get_theme_color("font_color") != ScopeTheme.CARD_INK_MUTED:
 		problem = "The link text must be muted until the uplink is set."
 	hud.set_speed(6.0)
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
@@ -230,7 +232,7 @@ func _every_row_the_phone_showed_is_still_there() -> String:
 		"spools": hud._spool_label.text, "ore": hud._ore_label.text, "cred": hud._credibility_label.text,
 		"gauge": hud._gauge_label.text, "lights": hud._lights_label.text, "log": hud._log_label.text,
 		"title": (hud.get_node("Bezel/Screen/Content/Title") as Label).text,
-		"caption": ((hud.get_node("Bezel/Screen/Content/DriftCard") as Control).get_child(0).get_child(0) as Label).text,
+		"caption": ((hud.get_node("Bezel/Screen/Content/PageScroll/PageStack/DrivePage/DriftCard") as Control).get_child(0).get_child(0) as Label).text,
 	}
 	var want: Dictionary[String, String] = {
 		"clock": "DAY 3  09:40", "credits": "1 240 CR", "relay": "SAT-RELAY", "link": "LINK OK",
@@ -307,7 +309,7 @@ func _bram_and_the_jobs_keep_their_rows_and_work() -> String:
 		old.free()
 	hud.show_jobs(PackedStringArray(), empty, "No offers today")
 	if problem == "" and ((hud._jobs_box.get_child(0) as Label).text != "No offers today" \
-			or (hud._jobs_box.get_child(0) as Label).get_theme_color("font_color") != ScopeTheme.INK_MUTED):
+			or (hud._jobs_box.get_child(0) as Label).get_theme_color("font_color") != ScopeTheme.CARD_INK_MUTED):
 		problem = "The jobs note must be a muted caption."
 	hud.hide_bram()
 	if problem == "" and hud._bram_panel.visible:

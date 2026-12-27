@@ -548,7 +548,7 @@ func _ready() -> void:
 	GameState.quests_changed.connect(_on_quests_changed)
 	# Replay first, then listen: lines no phone has shown, and recent lines that are
 	# not quest or job notices, so a scene change does not paint those again.
-	_hud.replay_log(GameState.phone_replay_lines(LOG_REPLAY_LINES))
+	_hud.replay_log(GameState.phone_replay_lines(LOG_REPLAY_LINES), GameState.phone_replay_times, GameState.phone_replay_unread)
 	GameState.phone_message.connect(_log_phone_line)
 	# After GameState's own morning, which rolls whether the Sentinel is out.
 	GameClock.day_started.connect(_tell_sentinel.unbind(1))
@@ -4287,6 +4287,9 @@ func _reveal_row(kind: StringName, index: int = 0) -> bool:
 
 func _try_accept_job(index: int) -> void:
 	if _refuse_on_foot():
+		return
+	if not _hud.takes_jobs():
+		_hud.push_log(FieldPhoneHUD.BOARD_ONLY, true)
 		return
 	var problem: String = await FarmCommands.request(&"accept_job", [index, _hud.job_offer_id(index)])
 	if is_inside_tree() and problem != "":

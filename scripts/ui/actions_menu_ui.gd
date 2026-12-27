@@ -94,6 +94,8 @@ const BUY_ACTIONS: Array[StringName] = [
 	&"buy_1", &"buy_2", &"buy_3", &"buy_4", &"buy_5", &"buy_6", &"buy_7", &"buy_8", &"buy_9"]
 ## The phone's job offers: one for each offer the board can hold (3, and 2 more behind lab gates).
 const JOB_ACTIONS: Array[StringName] = [&"accept_job_1", &"accept_job_2", &"accept_job_3", &"accept_job_4", &"accept_job_5"]
+## Hands the keys or the pad to the phone, to turn its pages.
+const PHONE_PAGES: StringName = &"phone_pages"
 ## The phone's own buttons that the tunnels show too (slice 355): the wrap is the farm's only.
 const PHONE_ACTIONS: Array[StringName] = [&"install_spool", &"open_loom"]
 ## What the dome has, and the tunnels under their phone verbs: no farm verbs there.
@@ -204,6 +206,7 @@ func rows() -> Array[Dictionary]:
 	if offered.has(&"install_spool"):
 		groups[DAY_HEADING].append({"action": &"phone_toggle", "label": "PHONE: TAKE OUT" if GameSettings.put_away() else "PHONE: PUT AWAY"})
 		groups[DAY_HEADING].append({"action": &"phone_cards", "label": "PHONE"})
+		groups[DAY_HEADING].append({"action": PHONE_PAGES, "label": "PHONE: TURN PAGES"})
 	# Alone there is nobody to signal to, so the rows are not there.
 	if CoopPing.together():
 		for entry: Dictionary in FRIEND_ENTRIES:
@@ -538,6 +541,11 @@ func _pick(action: StringName) -> void:
 		return
 	if action == &"phone_cards":
 		SettingsRows.open_phone(self)
+		return
+	if action == PHONE_PAGES:
+		for phone: Node in get_tree().get_nodes_in_group(FieldPhoneHUD.PHONE_GROUP):
+			if (phone as FieldPhoneHUD).enter_keys():
+				return
 		return
 	if action == MESSAGES:
 		MessagesUI.open_for(self)

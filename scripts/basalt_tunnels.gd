@@ -153,7 +153,7 @@ func _ready() -> void:
 	GameState.relay_changed.connect(_on_relay_changed)
 	GameState.quests_changed.connect(_on_quests_changed)
 	# Replay first, then listen (see main_farm.gd).
-	_hud.replay_log(GameState.phone_replay_lines(LOG_REPLAY_LINES))
+	_hud.replay_log(GameState.phone_replay_lines(LOG_REPLAY_LINES), GameState.phone_replay_times, GameState.phone_replay_unread)
 	GameState.phone_message.connect(_log_phone_line)
 	GameState.skill_leveled.connect(_on_skill_leveled)
 	SaveGame.save_failed.connect(_hud.push_log)
@@ -1512,6 +1512,9 @@ func _refresh_jobs_hud() -> void:
 func _try_accept_job(index: int) -> void:
 	if _on_foot():
 		_hud.push_log("The tractor stayed on the farm." if GameState.trip_on_foot else CoopWalkers.REFUSAL, true)
+		return
+	if not _hud.takes_jobs():
+		_hud.push_log(FieldPhoneHUD.BOARD_ONLY, true)
 		return
 	var problem: String = await FarmCommands.request(&"accept_job", [index, _hud.job_offer_id(index)])
 	if is_inside_tree() and problem != "":
