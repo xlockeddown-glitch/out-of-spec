@@ -205,7 +205,7 @@ func _process(delta: float) -> void:
 	# Any pad plugged in, not only the first: the one tilted most.
 	var tilt: float = 0.0
 	for device: int in Pads.connected():
-		var axis: float = Input.get_joy_axis(device, JOY_AXIS_RIGHT_Y)
+		var axis: float = Pads.axis_value(device, JOY_AXIS_RIGHT_Y)
 		if absf(axis) > absf(tilt):
 			tilt = axis
 	if absf(tilt) <= STICK_DEADZONE:
@@ -911,7 +911,7 @@ func _select(id: String) -> void:
 ## Following focus shows only the step, which can leave its path's name and line above the edge.
 ## A mouse press must not move the step out from under the pointer.
 func _show_whole_path(card: Control, key: Control) -> void:
-	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+	if Pads.is_mouse_down(MOUSE_BUTTON_LEFT):
 		return
 	_scroll.ensure_control_visible.call_deferred(card)
 	_scroll.ensure_control_visible.call_deferred(key)
