@@ -8,6 +8,8 @@ const GROUP: StringName = &"ring_screen"
 const PAPER := NotebookPaper.PAPER
 const INK := ScopeTheme.CARD_INK
 const REACH_SLACK: float = 1.0
+const EDGE: float = 12.0
+const SCROLL_STEP: int = 120
 const BODY: int = 24
 const SMALL: int = 22
 const SOUND_DB: float = -8.0  # [PLACEHOLDER]
@@ -32,6 +34,7 @@ var _told_before: bool = false
 ## The card's step the message is about. Once a friend moves the card past it, the message is old.
 var _said_step: int = -1
 var _panel: PanelContainer = PanelContainer.new()
+var _scroll: ScrollContainer = ScrollContainer.new()
 var _title: Label
 var _talk: Control
 var _said: Label
@@ -100,25 +103,26 @@ func _ready() -> void:
 	add_child(shade)
 	var style: StyleBoxFlat = ScopeTheme.box(ScopeTheme.SHADOW, ScopeTheme.ENAMEL_LIP, 3, 14, 18)
 	_panel.add_theme_stylebox_override(&"panel", style)
-	# The card is centred; when the largest text makes it taller than the screen, it scrolls.
-	var scroll: ScrollContainer = ScrollContainer.new()
-	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.follow_focus = true
-	shade.add_child(scroll)
+	# The card is centred. The title and the footer stay put; when the largest text makes the card
+	# taller than the screen, only the body between them scrolls.
 	var center: CenterContainer = CenterContainer.new()
-	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.add_child(center)
 	center.add_child(_panel)
 	var column: VBoxContainer = _column(_panel, 10)
 	_title = _text(column, "", 32, ScopeTheme.INK)
 	GroundfallUI.safe_focus(_title)
-	_build_talk(column)
-	_build_table(column)
-	_build_plot(column)
-	_build_scrub(column)
-	_build_places(column)
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.follow_focus = true
+	column.add_child(_scroll)
+	var body: VBoxContainer = _column(_scroll, 10)
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.minimum_size_changed.connect(_fit)  # Wrapped text only knows its height once it has its width.
+	_build_talk(body)
+	_build_table(body)
+	_build_plot(body)
+	_build_scrub(body)
+	_build_places(body)
 	var footer: HBoxContainer = _row(column)
 	_message.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_message.custom_minimum_size = Vector2(700, 96)  # Room for three lines before the first layout.
@@ -322,7 +326,24 @@ func _cost(parent: Control) -> void:
 
 
 func _fit() -> void:
+	if not is_inside_tree():
+		return
 	_panel.custom_minimum_size.x = minf(get_viewport().get_visible_rect().size.x, 1144.0) - 24.0
+	# The body gets the height it needs, up to what the screen has left beside the title and footer.
+	_scroll.custom_minimum_size.y = 0.0
+	var around: float = _panel.get_combined_minimum_size().y
+	var room: float = get_viewport().get_visible_rect().size.y - 2.0 * EDGE - around
+	_scroll.custom_minimum_size.y = maxf(80.0, minf(_scroll.get_child(0).get_combined_minimum_size().y, room))
+	_show_focus.call_deferred()
+
+
+## A body that has just grown or shrunk may have left the focused button where follow_focus could not reach it.
+func _show_focus() -> void:
+	if _closing or not is_inside_tree():
+		return
+	var focused: Control = get_viewport().gui_get_focus_owner()
+	if focused != null and _scroll.is_ancestor_of(focused):
+		_scroll.ensure_control_visible(focused)
 
 
 func _column(parent: Control, gap: int) -> VBoxContainer:
@@ -583,7 +604,9 @@ func _input(event: InputEvent) -> void:
 	if not (event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion or event is InputEventAction):
 		return
 	get_viewport().set_input_as_handled()
-	if _closing or (event is InputEventJoypadMotion and not _stick.fresh(event)):
+	if _closing:
+		return
+	if _scroll_by(event) or (event is InputEventJoypadMotion and not _stick.fresh(event)):
 		return
 	if event.is_action_pressed(&"ui_cancel"):
 		close()
@@ -605,6 +628,21 @@ func _input(event: InputEvent) -> void:
 		_stops[posmod(_stops.find(focused) + direction, _stops.size())].grab_focus()
 	elif event.is_action_pressed(&"ui_accept") and focused is Button and focused in _stops and not focused.disabled:
 		focused.pressed.emit()
+
+
+## Page Up, Page Down, Home, End and the phone's scroll actions move the body, which no button may be showing.
+func _scroll_by(event: InputEvent) -> bool:
+	if event.is_action_pressed(&"phone_scroll_up", true) or (event is InputEventKey and event.pressed and event.keycode == KEY_PAGEUP):
+		_scroll.scroll_vertical -= SCROLL_STEP
+	elif event.is_action_pressed(&"phone_scroll_down", true) or (event is InputEventKey and event.pressed and event.keycode == KEY_PAGEDOWN):
+		_scroll.scroll_vertical += SCROLL_STEP
+	elif event is InputEventKey and event.pressed and event.keycode == KEY_HOME:
+		_scroll.scroll_vertical = 0
+	elif event is InputEventKey and event.pressed and event.keycode == KEY_END:
+		_scroll.scroll_vertical = int(_scroll.get_v_scroll_bar().max_value)
+	else:
+		return false
+	return true
 
 
 func _unhandled_input(_event: InputEvent) -> void:
