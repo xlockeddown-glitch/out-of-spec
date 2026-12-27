@@ -17936,6 +17936,8 @@ func dig_problem(at: Vector2i, cached: bool = false) -> String:
 		return UmbraCamp.DIG_REFUSAL
 	if CupboardCrack.on_footprint(at):
 		return AiringCupboard.line("dig")
+	if SnowPlay.reserved(at):
+		return SnowPlay.KEEP
 	if SnowBank.on_footprint(at):
 		return WhiteWalk.line("dig")
 	if QuillShip.on_footprint(at):  # slice 408
@@ -18013,6 +18015,8 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 		return UmbraCamp.DIG_REFUSAL
 	if CupboardCrack.on_footprint(at):
 		return AiringCupboard.line("dig")
+	if SnowPlay.reserved(at):
+		return SnowPlay.KEEP
 	if SnowBank.on_footprint(at):
 		return WhiteWalk.line("dig")
 	if QuillShip.on_footprint(at):  # slice 408
@@ -20092,7 +20096,10 @@ func dig_survey_nail(slot: int, day: int, player_id: String = "") -> String:
 func snow_cancel(ticket: int, player_id: String = "") -> String:
 	var who := _player(player_id)
 	if _snow_turns.get(who, {}).get("ticket") == ticket:
+		var turn: Dictionary = _snow_turns[who]
 		_snow_turns.erase(who)
+		if turn.slot == -1:
+			_walkers().snow_pose(who, turn.at, false)
 	return ""
 
 func prune_snow() -> void:
@@ -20129,6 +20136,8 @@ func snow_start(slot: int, day: int, style: String, mode: int, player_id: String
 	var now := Time.get_ticks_msec()
 	_snow_turns[who] = {"ticket": ticket, "day": day, "slot": slot, "at": at, "yaw": pose[3], "style": style,
 		"quick": quick, "from": now + (0 if quick else (2900 if slot == -1 else 5800)), "until": now + 30000}
+	if slot == -1:
+		_walkers().snow_pose(who, at, true)
 	return {"ok": true, "ticket": ticket}
 
 func snow_finish(ticket: int, hits: int, player_id: String = "") -> Dictionary:

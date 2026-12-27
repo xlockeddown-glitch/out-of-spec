@@ -1,6 +1,8 @@
 class_name SnowPlay
 extends RefCounted
 
+# Half-meter samples east and west of the bank. Here the rise is 0.40 m
+# across the square and the gap to the bank and its rover lane is 4 m.
 const CENTER := Vector2(40, -106)
 const PATCH := Rect2(CENTER - Vector2.ONE * 4, Vector2.ONE * 8)
 const RADIUS := 0.94
@@ -10,6 +12,20 @@ const PARTS := [["Tall", "Round", "Tiny"], ["None", "Bucket", "Flower pot", "Kni
 const FINDS := ["Angel", "Hands", "Tall", "Round", "Tiny", "Lean", "Bird"]
 const FULL := "The patch is full until morning."
 const NEAR := "Walk a little closer."
+
+const KEEP := "Leave the soft snow for snow angels."
+static var _clear: Dictionary[Vector2i, bool] = {}
+
+static func cells() -> Dictionary[Vector2i, bool]:
+	if _clear.is_empty():
+		SurfaceScatter._mark_box(_clear, CENTER, Vector2.ONE * 5.999)
+	return _clear
+
+static func reserved(cell: Vector2i) -> bool:
+	return PATCH.has_point(Vector2(cell * Terrain.CELL_M))
+
+static func covers(at: Vector2, extra: float) -> bool:
+	return at.distance_to(at.clamp(PATCH.position, PATCH.end)) < extra + 2.0
 
 static func design(style: String) -> bool:
 	var words := style.split("/")
@@ -71,9 +87,9 @@ static func friend(book: Dictionary, slot: int) -> Dictionary:
 
 static func heart(a: Dictionary, b: Dictionary) -> Vector2:
 	for side: int in [-1, 1]:
-		var hand: Vector2 = a.at + Vector2(side * 0.9, -0.12).rotated(-a.yaw)
+		var hand: Vector2 = a.at + Vector2(side * 0.9, 0.12).rotated(-a.yaw)
 		for other: int in [-1, 1]:
-			var near: Vector2 = b.at + Vector2(other * 0.9, -0.12).rotated(-b.yaw)
+			var near: Vector2 = b.at + Vector2(other * 0.9, 0.12).rotated(-b.yaw)
 			if hand.distance_to(near) < 0.39:
 				return (hand + near) * 0.5
 	return Vector2.INF

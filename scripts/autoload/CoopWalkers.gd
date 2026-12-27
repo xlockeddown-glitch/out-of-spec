@@ -135,6 +135,7 @@ var rolling: Dictionary[String, String] = {}
 var last_ride: Dictionary[String, String] = {}
 var roads: Dictionary[String, FirstWheels] = {}
 signal pick_shown(who: String, room: String, deposit: String, phase: String, mode: int)
+var angels: Dictionary[String, Dictionary] = {}
 var gathering: Dictionary[String, Dictionary] = {}
 var pet_poses: Dictionary[String, PetMoment] = {}
 var lines: Dictionary[String, Dictionary] = {}  # pose, water point and local start time
@@ -256,19 +257,23 @@ func start(with_session: Node, with_farm: Node, with_rovers: Node) -> void:
 
 
 func _clear_lines() -> void:
+	angels.clear()
 	pet_poses.clear()
 	lines.clear()
 	gathering.clear()
 
 
 func step_off(who: String) -> void:
+	if angels.erase(who) and farm != null and who in farm._snow_turns:
+		farm.snow_cancel(farm._snow_turns[who].ticket, who)
 	rolling.erase(who)
 	roads.erase(who)
 
 
 func _set_ride(who: String, kind: String) -> void:
 	if kind == "":
-		step_off(who)
+		if rolling.has(who):
+			step_off(who)
 		return
 	finders.erase(who)
 	if rolling.get(who) != kind:
@@ -283,7 +288,7 @@ func on_farm(who: String) -> bool:
 
 
 func hands_busy(who: String) -> bool:
-	return lines.has(who) or gathering.has(who) or pet_poses.has(who) or has_coffee(who) \
+	return angels.has(who) or lines.has(who) or gathering.has(who) or pet_poses.has(who) or has_coffee(who) \
 		or farm._taming.has(who) or farm._foraging.has(who) or farm._mining.has(who) or farm.fuel_can_in_hand(who) > 0.0
 
 
@@ -350,7 +355,20 @@ func pet_pose(who: String, species: String, phase: String, mode: int = 0, rich: 
 		session.tell_pet(who, species, phase, mode, rich)
 
 
+func snow_pose(who: String, at: Vector2, down: bool) -> void:
+	var phase := "snow" if down else "rise"
+	var point := Vector3(at.x, 0, at.y)
+	_show_line(who, phase, point)
+	if session != null and session.has_method(&"tell_line"):
+		session.tell_line(who, phase, point)
+
 func _show_line(who: String, phase: String, water: Vector3) -> void:
+	if phase == "snow":
+		angels[who] = {"at": Vector2(water.x, water.z), "start": Time.get_ticks_msec() - roundi(water.y * 1000)}
+		return
+	if phase == "rise":
+		angels.erase(who)
+		return
 	if phase == "":
 		lines.erase(who)
 	else:
@@ -1023,6 +1041,10 @@ func moved(at: Vector3, yaw: float, speed_mps: float, now: int = Time.get_ticks_
 
 ## Host: says who is out and where.
 func tick(now: int) -> void:
+	for who: String in angels.keys():
+		var age: int = Time.get_ticks_msec() - angels[who].start
+		if is_riding(who) or age > 6000 or (who in out and ClaimCase.foot_of(farm, who).distance_to(angels[who].at) > 0.08):
+			step_off(who)
 	for who: String in gathering.keys():
 		var pose: Dictionary = gathering[who]
 		if not is_out_on_farm(who) or is_riding(who) or Time.get_ticks_msec() - pose.start > pose.ms:
@@ -1905,6 +1927,9 @@ func _on_player_joined(player_id: String) -> void:
 			var play: Dictionary = farm._mining[who]
 			if play.style in MiningBar.STYLES and play.mode != MinigameSettings.Mode.OFF:
 				session.tell_pick(who, play.area, play.id, play.style, play.mode, player_id)
+		for who: String in angels:
+			var pose: Dictionary = angels[who]
+			session.tell_line(who, "snow", Vector3(pose.at.x, (Time.get_ticks_msec() - pose.start) * 0.001, pose.at.y), player_id)
 		for who: String in lines:
 			session.tell_line(who, lines[who].phase, lines[who].water, player_id)
 	if session != null and session.is_hosting() and not riding.is_empty():

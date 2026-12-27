@@ -195,6 +195,7 @@ const KiteUI: GDScript = preload("res://scripts/ui/kite_ui.gd")
 const GnatView: GDScript = preload("res://scripts/world/gnat_view.gd")
 var _gnats: GnatView
 var _kites: KiteView
+var _snow: SnowPlayView
 var _sand: OldShapesView
 var _forage: ForageView
 var _glints: PickupGlint
@@ -489,6 +490,9 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(_nails)
 	_forage = ForageView.new()
 	_forage.caption = _hover_hint
+	_snow = SnowPlayView.new()
+	_snow.line.connect(func(words: String) -> void: _hud.push_log(words))
+	$WorldView/WorldViewport/World.add_child(_snow)
 	_sand = OldShapesView.new()
 	_sand.forage = _forage
 	_forage.list_found.connect(SideCardUI.open_list.bind(self))
@@ -1137,6 +1141,10 @@ func _farm_target() -> Dictionary:
 			var dig: Dictionary = _nails.target()
 			if not dig.is_empty() and not _rover_nearer_than(_away_m(dig), true):
 				return dig
+		if _snow and beside.is_empty() and find.is_empty():
+			var snow := _snow.target()
+			if not snow.is_empty() and not _rover_nearer_than(maxf(1, _away_m(snow)), true):
+				return snow
 		# A locked tractor shows no get-in verb; the lock line is in the hint line.
 		if _walkers != null and _walkers.rover_in_reach() and not GameState.tractor_locked(_rover.rover_id):
 			return {"at": _rover.global_position, "verb": VERB_ROVER, "action": &"get_out_in"}
@@ -3477,6 +3485,9 @@ func _use_tool(target: Dictionary) -> bool:
 
 func _pick_forage() -> void:
 	var use := verb_target()
+	if use.has("snow"):
+		_snow.use(use)
+		return
 	if use.has("shape"):
 		var page := ShapeUI.new()
 		_hover_hint.get_parent().add_child(page)
@@ -3500,10 +3511,10 @@ func _input(event: InputEvent) -> void:
 		if _toolbar.switch(event, _world_view.clear_rect(), _bram_bay.rover_inside):
 			get_viewport().set_input_as_handled()
 			return
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _verb_prompt != null and _verb_prompt.visible and _verb_prompt.get_global_rect().has_point(event.position) and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()) and (verb_target().has("nails") or (verb_target().has("forage") or verb_target().has("shape"))):
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _verb_prompt != null and _verb_prompt.visible and _verb_prompt.get_global_rect().has_point(event.position) and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()) and (verb_target().has("nails") or (verb_target().has("forage") or verb_target().has("shape") or verb_target().has("snow"))):
 		get_viewport().set_input_as_handled()
 		CoopWalkers.step_off(GameState.local_player_id)
-		if (verb_target().has("forage") or verb_target().has("shape")):
+		if (verb_target().has("forage") or verb_target().has("shape") or verb_target().has("snow")):
 			_pick_forage()
 		else:
 			_nails.use()
@@ -3852,7 +3863,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and verb_target().has("nails") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_nails.use()
-	elif event.is_action_pressed(&"interact") and (verb_target().has("forage") or verb_target().has("shape")) and not QuestsUI.other_panel_open(get_tree()):
+	elif event.is_action_pressed(&"interact") and (verb_target().has("forage") or verb_target().has("shape") or verb_target().has("snow")) and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_pick_forage()
 	elif event.is_action_pressed(&"interact") and verb_target().has("pucker") and not QuestsUI.other_panel_open(get_tree()):

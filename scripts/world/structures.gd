@@ -325,6 +325,8 @@ static func site_problem(cell: Vector2i, world_seed: int) -> String:
 		return UmbraCamp.DIG_REFUSAL
 	if CupboardCrack.on_footprint(cell):
 		return AiringCupboard.line("dig")
+	if SnowPlay.reserved(cell):
+		return SnowPlay.KEEP
 	if SnowBank.on_footprint(cell):
 		return WhiteWalk.line("dig")
 	if QuillShip.on_footprint(cell):  # slice 408

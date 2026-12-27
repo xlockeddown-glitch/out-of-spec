@@ -121,3 +121,66 @@ func _share(farm: GameStateScript, guest: Node) -> String:
 		if not _sync_snow(farm, copy) or not copy.snow_play[who].angels.is_empty() or copy.snow_play[who].friends.size() != int(offset < 5):
 			return "Wrong thaw on day %d." % offset
 	return ""
+
+func test_open_ground() -> String:
+	var box := SnowPlay.PATCH.grow(2)
+	if box.intersects(SnowBank.footprint().expand(Vector2(32, -98))) or Terrain.cell_at(P) not in LayoutSweep._reachable(LayoutSweep.fixed_cells()):
+		return "Bank or approach blocked."
+	var heights := PackedFloat32Array()
+	for x: int in range(-12, 13):
+		for z: int in range(-12, 13):
+			var at := P + Vector2(x, z) * 0.5
+			var cell := Terrain.cell_at(at)
+			if BiomeData.on_road(at) or DrawnPaths.on_drawn_path(at) or Terrain.is_near_water(cell) or WestRiver.is_near(cell) or BiomeMarkers.is_pad_cell(cell) or BiomeMarkers.is_blocked_cell(cell):
+				return "Ground already taken at %s." % at
+			if maxi(absi(x), absi(z)) <= 8:
+				heights.append(Terrain.height(at, {}))
+			if SnowPlay.reserved(cell) and GameState.dig_problem(cell) != SnowPlay.KEEP:
+				return "Dig at %s." % cell
+	heights.sort()
+	print("Patch height range ", heights[-1] - heights[0])
+	if heights[-1] - heights[0] > 0.42:
+		return "Too steep."
+	var doors: Dictionary[String, Vector2] = {}
+	for id: String in StoryTracks.IDS:
+		doors[id] = preload("res://tests/test_umbra_site.gd").WELL_AT if id == "well" else StoryTracks.door(id, GameState)
+	for seed: int in [1, 384, 808]:
+		for path: PackedVector2Array in StoryTracks.plan(seed, doors).values():
+			for point: Vector2 in path:
+				if SnowPlay.covers(point, StoryTracks.HALF_M):
+					return "On a story track."
+		for spot: Dictionary in Forage.layout(seed, 3).finds:
+			if box.has_point(spot.at):
+				return "On a find."
+		for foot: Rect2 in FrostDressing.feature_footprints(seed).values():
+			if box.intersects(foot):
+				return "Frost on a stand."
+	return ""
+
+func test_pose_with_a_joiner() -> String:
+	return _play(_pose)
+
+func _pose(farm: GameStateScript, guest: Node) -> String:
+	var walkers: Node = farm.walkers_node
+	var who: String = guest.commands.state.local_player_id
+	for why: String in ["move", "ride", "leave"]:
+		_walk(who, P)
+		var start := farm.snow_start(-1, GameClock.get_day_index(), "", 0, who)
+		if not start.ok or not walkers.hands_busy(who) or start.has("bird"):
+			return "No pose or early surprise."
+		if why == "move":
+			if not _both(func() -> bool: return who in guest.commands.walkers.angels):
+				return "Pose missing."
+			var newcomer := _join()
+			if not newcomer or not _both(func() -> bool: return who in newcomer.commands.walkers.angels):
+				return "No replay."
+			_walk(who, P + Vector2.RIGHT)
+		elif why == "ride":
+			walkers.riding[who] = GameState.ROVER
+		else:
+			guest.leave()
+			_both(func() -> bool: return not walkers.is_out(who))
+		walkers.tick(Time.get_ticks_msec())
+		if who in walkers.angels or who in farm._snow_turns or farm.snow_finish(start.ticket, 0, who).ok:
+			return "Still down after " + why
+	return ""
