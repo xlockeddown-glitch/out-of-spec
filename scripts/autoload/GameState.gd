@@ -1522,7 +1522,7 @@ func fish_bite(spot_id: String, player_id: String = "") -> Dictionary:
 	var now: int = Time.get_ticks_msec()
 	if _fish_bites.has(player):
 		# A bite is already waiting: the old one gets away, and nothing is rolled.
-		_fish_bites.erase(player)
+		fish_cancel(player)
 		return { "ok": false, "escaped": true, "reason": "The last fish got away." }
 	if not Fishing.at_spot(self, player, spot_id):
 		return { "ok": false, "reason": "You are not at that water." }
@@ -1538,12 +1538,16 @@ func fish_bite(spot_id: String, player_id: String = "") -> Dictionary:
 			bite.bank = Vector2(at.x, at.z)
 		_fish_bites[player] = bite
 		_fish_last_bite[player] = now
+		if spot_id in Fishing.OUTDOORS:
+			_walkers().fishing_pose(player, "cast", Fishing.float_at(self, player, spot_id))
 	return Fishing.public_bite(bite)
 
 
 ## A closed screen can still be waiting for the host to answer the cast.
 func fish_cancel(player_id: String = "") -> String:
-	_fish_bites.erase(_player(player_id))
+	var who: String = _player(player_id)
+	_fish_bites.erase(who)
+	_walkers().fishing_pose(who, "")
 	return ""
 
 
@@ -1554,11 +1558,17 @@ func fish_reel(quality_pm: int, player_id: String = "") -> Dictionary:
 	var player: String = _player(player_id)
 	var bite: Dictionary = _fish_bites.get(player, {})
 	_fish_bites.erase(player)
-	if not bite.is_empty() and Time.get_ticks_msec() - int(bite.get("t", 0)) < Fishing.MIN_REEL_MSEC:
-		return { "ok": false, "reason": "It got away." }
+	var outside: bool = bite.get("spot", "") in Fishing.OUTDOORS
 	if not bite.is_empty() and not Fishing.at_spot(self, player, bite.spot):
+		fish_cancel(player)
+		return { "ok": false, "reason": "It got away." }
+	if not bite.is_empty() and Time.get_ticks_msec() - int(bite.get("t", 0)) < Fishing.MIN_REEL_MSEC:
+		if outside:
+			_walkers().fishing_pose(player, "reel")
 		return { "ok": false, "reason": "It got away." }
 	var got: Dictionary = Fishing.reel(self, player, bite, quality_pm)
+	if outside:
+		_walkers().fishing_pose(player, "catch" if got.get("ok", false) else "reel")
 	DownstreamCase.landed(self, player, got)
 	PuckerCase.landed(self)
 	return got

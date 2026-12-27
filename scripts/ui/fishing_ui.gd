@@ -25,6 +25,7 @@ var _info: Label
 var _water: Label  # conditions at the West River or Pucker Lake
 var _picture: TextureRect  # the catch, at Pucker Lake only
 var _track: Control
+var _buttons: Container
 var _again: Button
 var _close: Button
 var _scroll: ScrollContainer
@@ -79,7 +80,14 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if _spot in Fishing.OUTDOORS:
+		# Keep the walker and the cast in view above the controls.
+		center.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+		center.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		center.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		center.offset_bottom = -12
+	else:
+		center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	var panel := PanelContainer.new()
 	panel.theme_type_variation = ScopeTheme.SHELL
@@ -104,7 +112,15 @@ func _ready() -> void:
 		_build_bar(column)
 	_close = ScopeTheme.button("CLOSE  (%s)" % Controls.key_label(&"ui_cancel"), 22)
 	_close.pressed.connect(close)
-	column.add_child(_close)
+	if _spot in Fishing.OUTDOORS:
+		_buttons.add_child(_close)
+		var ring: StyleBoxFlat = ScopeTheme.focus_box()
+		ring.draw_center = false
+		ring.shadow_size = 0
+		for button: Control in _buttons.get_children():
+			button.add_theme_stylebox_override(&"focus", ring)
+	else:
+		column.add_child(_close)
 	if _log_mode or _bag_mode:
 		_focus_before = get_viewport().gui_get_focus_owner()
 	if _log_mode:
@@ -314,13 +330,18 @@ func _build_bar(column: VBoxContainer) -> void:
 	_again = ScopeTheme.button("CAST AGAIN", 22)
 	_again.pressed.connect(_cast)
 	_again.visible = false
-	column.add_child(_again)
+	_buttons = column
+	if _spot in Fishing.OUTDOORS:
+		_buttons = HBoxContainer.new()
+		_buttons.add_theme_constant_override(&"separation", 14)
+		column.add_child(_buttons)
+	_buttons.add_child(_again)
 	var log_button: Button = ScopeTheme.button("DEEP WATER" if _spot in Fishing.LOCAL_POOLS else "CATCH LOG", 22)
 	log_button.pressed.connect(_open_log)
-	column.add_child(log_button)
+	_buttons.add_child(log_button)
 	var bag_button: Button = ScopeTheme.button("BAG AND SELL", 22)
 	bag_button.pressed.connect(func() -> void: _go_to(FishingUI.open_bag(get_parent())))
-	column.add_child(bag_button)
+	_buttons.add_child(bag_button)
 
 
 ## Pucker Lake: the caught fish's picture, and the words beside it.
@@ -439,7 +460,7 @@ func _reel() -> void:
 			Fishing.apply_reply(GameState, GameState.local_player_id, catch)
 		_show_catch(catch)
 	else:
-		_info.text = "It got away."
+		_info.text = str(got.get("reason", "It got away.")) if got is Dictionary else "It got away."
 	_again.visible = true
 	_focus_next()
 

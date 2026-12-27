@@ -134,6 +134,31 @@ func advance(model: WalkerModel, delta: float, drinking: bool = false) -> void:
 	model.show_meter(shows_meter())
 
 
+## The game starts at once. The cast and splash play over its first sweep.
+func fish(model: WalkerModel, water: Vector3, phase: String, age: float) -> void:
+	var still: bool = GameSettings.reduced_effects()
+	var swing: float = 0.0
+	var lift: float = 0.0
+	var dip: float = 0.0
+	var flight: float = 1.0
+	if not still:
+		if phase == "cast":
+			swing = smoothstep(0.0, 0.19, age) - smoothstep(0.19, 0.43, age)
+			flight = smoothstep(0.24, 0.57, age)
+			dip = smoothstep(0.74, 0.85, age) - smoothstep(0.85, 1.04, age)
+		else:
+			swing = 0.55 * (smoothstep(0.0, 0.15, age) - smoothstep(0.15, 0.34, age))
+			flight = 1.0 - smoothstep(0.0, 0.34, age)
+			if phase == "catch":
+				lift = smoothstep(0.25, 0.48, age) - smoothstep(0.48, 0.85, age)
+	var raise: float = swing + lift * 0.7
+	model.pose_upper(lift * 0.095, Vector3(raise * 0.12, 0, -lift * 0.08), Vector3.ONE)
+	model.pose_head(Vector3(-0.13 + lift * 0.29, 0, 0))
+	model.pose_arm(1, 0.55 + raise * 1.18, 0.13, 0.73, 0.0)
+	model.pose_arm(0, 0.48 + lift * 0.9, -0.36 + lift * 0.7, 0.96, 0.0)
+	model.place_line(water, -1.2 + 1.68 * swing + 0.86 * lift, flight, dip)
+
+
 func _pose_arms(model: WalkerModel, front: float, breath: float, share: float) -> void:
 	# These ease in and out, on top of a swing that is followed at once. Reading lifts the
 	# left hand up high. To tap, both hands meet in front of the chest.

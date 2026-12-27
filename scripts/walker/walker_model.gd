@@ -83,6 +83,9 @@ var _name_tag: NameTag = null
 var _seen_close: bool = false
 var _carrier: String
 var _fuel_can: Node3D
+var _pole: Node3D
+var _line: MeshInstance3D
+var _float: Node3D
 var _cup: Node3D
 ## The sip lies over the pose of the walk: how far the right hand has left that pose, how high
 ## the cup is, and the last pose of the head and the right arm without it.
@@ -237,6 +240,14 @@ func _process(delta: float) -> void:
 	# A walker in a menu, another level or a vehicle is hidden, and rests until it shows again.
 	if _seated or (is_inside_tree() and not is_visible_in_tree()):
 		return
+	if CoopWalkers.lines.has(_carrier) and is_inside_tree():
+		var line: Dictionary = CoopWalkers.lines[_carrier]
+		if _pole == null or not _pole.visible:
+			_put_away_cup()
+			_rest()
+		_motion.fish(self, line.water, line.phase, (Time.get_ticks_msec() - int(line.start)) * 0.001)
+		return
+	_put_away_pole()
 	if read_one:
 		_stop_sipping()
 		_motion.read()
@@ -247,6 +258,43 @@ func _process(delta: float) -> void:
 	if _sip_hold > 0.0 and not _cup.visible:
 		_sip_hold = move_toward(_sip_hold, 0.0, delta * 1000.0 / SIP_EASE_MS)
 		_pose_sip()
+
+
+func _put_away_pole() -> void:
+	if _pole != null and _pole.visible:
+		_pole.hide()
+		_line.hide()
+		_float.hide()
+		if _carrier == GameState.local_player_id:
+			rotation.y = 0.0
+		_refresh_can()
+
+
+func place_line(water: Vector3, tilt: float, flight: float, dip: float) -> void:
+	if _pole == null:
+		_pole = (load("res://assets/voxels_cute/fishing_pole.glb") as PackedScene).instantiate()
+		_hands[1].add_child(_pole)
+		_line = TunnelLook.part(TunnelLook.box(Vector3(0.016, 1, 0.016)), Vector3.ZERO, TunnelLook.flat_mat(Color("#f4e6c4")))
+		add_child(_line)
+		_float = TunnelLook.part(TunnelLook.sphere(0.13), Vector3.ZERO, TunnelLook.flat_mat(Color("#de5846")))
+		_float.add_child(TunnelLook.part(TunnelLook.sphere(0.085), Vector3.UP * 0.12, TunnelLook.flat_mat(Color("#fff0ce"))))
+		add_child(_float)
+	if _fuel_can != null:
+		_fuel_can.hide()
+	_pole.show()
+	_line.show()
+	_float.show()
+	var toward: Vector3 = water - global_position
+	global_rotation.y = atan2(-toward.x, -toward.z)
+	var pole_basis := global_basis * Basis(Vector3.RIGHT, tilt)
+	_pole.global_transform = Transform3D(pole_basis, _hands[1].global_position - pole_basis.y * 0.23)
+	var tip := _pole.global_position + pole_basis.y * 2.06
+	var end := (tip + Vector3.DOWN * 0.45).lerp(water, flight)
+	end.y += 2.0 * flight * (1.0 - flight) - 0.15 * dip
+	_float.global_position = end
+	var span: Vector3 = end - tip
+	var turn := Basis(Quaternion(Vector3.DOWN, span.normalized()))
+	_line.global_transform = Transform3D(turn.scaled_local(Vector3(1, span.length(), 1)), (tip + end) * 0.5)
 
 
 ## Busy hands put the cup away. Only this player's own walker gives the cup up: a friend's is
@@ -427,6 +475,7 @@ func set_seated(on: bool) -> void:
 	if _seated == on:
 		return
 	_seated = on
+	_put_away_pole()
 	_rest()
 	if _carrier != "":
 		_refresh_can()

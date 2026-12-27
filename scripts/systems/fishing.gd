@@ -19,6 +19,7 @@ const WEST_RIVER: String = "west_river"
 const PUCKER_LAKE: String = "pucker_lake"
 ## The fish that always go back. Save checks use this fixed list, not the data's `release` flag.
 const RELEASED: Array[String] = ["pucker_dace", "rustwhisker_mudminnow", "grumble_tetra", "dribble_goby", "pickle_eel"]
+const OUTDOORS: Array[String] = [WEST_RIVER, PUCKER_LAKE, "frost_hole"]
 const RACK := Vector2(-40.5, 18.6)
 const RACK_REACH_M: float = 1.8
 const NEED_POLE: String = "You need a fishing pole. There are spares in the rack by the river."
@@ -265,6 +266,30 @@ static func by_local_pool(area_id: String, at: Vector3, slack_m: float = 0.0) ->
 		return false
 	var gap: Vector3 = WalkArea.get_area(area_id).cell_to_world(pool[1]) - at
 	return Vector2(gap.x, gap.z).length() <= WalkArea.REACH_M + slack_m
+
+
+## Choose the landing once at cast time. Near the bridge the line clears the road.
+static func float_at(gs: Node, who: String, spot_id: String) -> Vector3:
+	var foot: Vector3 = gs.standing_at(who)
+	var at := Vector2(foot.x, foot.z)
+	if spot_id == PUCKER_LAKE:
+		return PuckerLook.on_water(at.move_toward(PuckerLake.CENTER, 4.0))
+	if spot_id == "frost_hole":
+		var shape: Vector4 = FrostDressing.pool_near(at, RIVER_REACH_M, gs.world_seed).shape
+		var center := Vector2(shape.x, shape.y)
+		return Vector3(center.x, RoadSurface.ground_m(center, gs.dug, {}) + FrostDressing.POOL_RINGS[0].y, center.y)
+	var best := at
+	var depth: float = INF
+	for radius: float in [4.0, 6.0, 8.0]:
+		for i: int in 24:
+			var point := at + Vector2.from_angle(i * TAU / 24.0) * radius
+			var shore := WestRiver.shore_m(point)
+			if shore < depth and not WestRiver.on_bridge(point, 0.6):
+				best = point
+				depth = shore
+		if depth < -1.0:
+			break
+	return Vector3(best.x, WestRiver.level_m(best) + RiverLook.WATER_LIFT_M, best.y)
 
 
 static func at_rack(gs: Node, who: String) -> bool:

@@ -137,3 +137,62 @@ func test_rack_and_pole_models_fit() -> String:
 			if WestRiver.shore_m(at) <= 0.0 or RiverPumpSite.covers(at):
 				return "A rack foot is off the bank at %s." % at
 	return ""
+
+
+func test_cast_pose_leaves_with_the_player() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var who: String = guest.commands.state.local_player_id
+		var walkers: Node = farm.walkers_node
+		var friend: Node = guest.commands.walkers
+		farm.fishing_poles[who] = {"kind": "spare"}
+		_walk(who, Fishing.RACK)
+		var got: Variant = _ask(guest, &"fish_bite", [RIVER])
+		if not got.ok or not walkers.lines.has(who) or not friend.lines.has(who):
+			return "The guest and host did not both see the cast."
+		var water: Vector3 = walkers.lines[who].water
+		if WestRiver.shore_m(Vector2(water.x, water.z)) >= 0 or water != friend.lines[who].water:
+			return "The float missed the river."
+		walkers._on_player_left(who)
+		if walkers.lines.has(who) or farm._fish_bites.has(who):
+			return "A departed player left the fishing pose behind."
+		return "")
+
+
+func test_cast_dip_pull_lift_and_still_pose() -> String:
+	var still: bool = GameSettings.reduced_effects()
+	var model := WalkerModel.new(ME)
+	(Engine.get_main_loop() as SceneTree).root.add_child(model)
+	var why: String = ""
+	for reduced: bool in [false, true]:
+		GameSettings.set_reduced_effects(reduced)
+		var arms: Array[Transform3D] = []
+		var floats: Array[Vector3] = []
+		for beat: Array in [["cast", 0.18], ["cast", 0.6], ["cast", 0.85], ["reel", 0.15], ["catch", 0.48]]:
+			model._motion.fish(model, Vector3(-3, 0, 0), beat[0], beat[1])
+			if not model._pole.visible or not model._float.visible or model.global_basis.z.x < 0.99:
+				why = "The walker must face the float with the pole in hand."
+			arms.append(model._arms[1].transform)
+			floats.append(model._float.global_position)
+		if reduced:
+			if arms.count(arms[0]) != arms.size() or floats.count(floats[0]) != floats.size():
+				why = "The still pose moved."
+		elif arms[0] == arms[1] or arms[1] == arms[3] or arms[3] == arms[4] or floats[2].y >= floats[1].y:
+			why = "Missing backswing, dip, pull or lift."
+	model.free()
+	GameSettings.set_reduced_effects(still)
+	return why
+
+
+func test_spare_keeps_the_same_odds_and_clock() -> String:
+	var rng := RandomNumberGenerator.new()
+	var before: Array[String] = []
+	var held: Dictionary = GameState.fishing_poles
+	for poles: Dictionary in [{}, {ME: {"kind": "spare"}}]:
+		GameState.fishing_poles = poles
+		rng.seed = 783
+		for i: int in 40:
+			before.append(Fishing.pick_species(RIVER, 10, rng))
+	GameState.fishing_poles = held
+	if before.slice(0, 40) != before.slice(40) or not is_equal_approx(FishingBar.zone_width(1, 0.5), 0.24):
+		return "The spare changed fishing odds."
+	return "" if FishingBar.ROUNDS == 3 and FishingBar.ROUND_TIME == 6.0 else "The clock changed."

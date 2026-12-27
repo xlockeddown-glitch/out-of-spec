@@ -128,6 +128,7 @@ var out: Dictionary = {}
 # Cosmetic only. The sixth pose field already carries short place tags.
 const FINDER: String = "@finder"
 var finders: Dictionary[String, bool] = {}
+var lines: Dictionary[String, Dictionary] = {}  # pose, water point and local start time
 ## Passenger player id -> farm rover id. Session-only: never saved.
 var riding: Dictionary = {}
 ## A friend can drive a parked tractor until they step out. Ownership never changes.
@@ -214,6 +215,10 @@ func start(with_session: Node, with_farm: Node, with_rovers: Node) -> void:
 	rovers = with_rovers
 	session.walked.connect(_on_walked)
 	session.walkers_told.connect(_on_told)
+	if session.has_signal(&"line_told"):
+		session.line_told.connect(_show_line)
+		session.session_closed.connect(_clear_lines)
+		session.lost.connect(_clear_lines)
 	if session.has_signal(&"sip_ready"):
 		session.sip_ready.connect(coffee_ready)
 		session.sip_told.connect(_sip_told)
@@ -234,6 +239,27 @@ func start(with_session: Node, with_farm: Node, with_rovers: Node) -> void:
 	# A load emits rover_place_changed after farm_loaded, which clears walkers:
 	# stand the host again after it (never when that rover is away).
 	farm.rover_place_changed.connect(stand_host_for_tractor)
+
+
+func _clear_lines() -> void:
+	lines.clear()
+
+
+func _show_line(who: String, phase: String, water: Vector3) -> void:
+	if phase == "":
+		lines.erase(who)
+	else:
+		lines[who] = {"phase": phase, "water": water, "start": Time.get_ticks_msec()}
+
+
+func fishing_pose(who: String, phase: String, water: Vector3 = Vector3.ZERO) -> void:
+	if phase != "cast":
+		if not lines.has(who):
+			return
+		water = lines[who].water
+	_show_line(who, phase, water)
+	if session != null and session.has_method(&"tell_line"):
+		session.tell_line(who, phase, water)
 
 
 func _clear_cups() -> void:
@@ -891,7 +917,10 @@ func tick(now: int) -> void:
 	# A guest can move or leave before the reply to a cast arrives.
 	for who: String in farm._fish_bites.keys():
 		if not Fishing.at_spot(farm, who, farm._fish_bites[who].spot):
-			farm._fish_bites.erase(who)
+			farm.fish_cancel(who)
+	for who: String in lines.keys():
+		if not is_out_on_farm(who) or farm.place_of(who) != ZonePresence.FARM:
+			fishing_pose(who, "")
 	for who: String in farm.gnat_jars.keys():
 		if not GameState.Gnats.present(farm, who, farm.gnat_jars[who].day):
 			farm.return_jar(who)
@@ -1028,6 +1057,7 @@ func _tractor_job_open() -> bool:
 
 
 func forget() -> void:
+	lines.clear()
 	finders.clear()
 	_clear_cups()
 	borrowed.clear()
@@ -1679,12 +1709,16 @@ func _on_player_left(player_id: String) -> void:
 			ElevatorBottom.check_hold(farm)
 
 
-func _on_player_joined(_player_id: String) -> void:
+func _on_player_joined(player_id: String) -> void:
+	if session != null and session.is_hosting():
+		for who: String in lines:
+			session.tell_line(who, lines[who].phase, lines[who].water, player_id)
 	if session != null and session.is_hosting() and not riding.is_empty():
 		_broadcast_crew()
 
 
 func _go_in(player_id: String) -> void:
+	fishing_pose(player_id, "")
 	if farm != null:
 		farm._fish_bites.erase(player_id)
 	finders.erase(player_id)
