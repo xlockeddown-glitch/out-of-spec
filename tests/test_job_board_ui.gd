@@ -123,6 +123,12 @@ func test_interact_opens_the_nearer_sheet_on_foot_and_driving() -> String:
 				farm._unhandled_input(press)
 				if target.get("sheet") != expected or not expected.visible:
 					return "Walker %s, board %s: E and prompt must agree, saw %s." % [walking, board, target]
+				var before: float = GameState.fuel_can_in_hand()
+				press.action = &"fuel_can"
+				farm._unhandled_input(press)
+				if GameState.fuel_can_in_hand() != before:
+					return "The phone bought a can behind the paper."
+				press.action = &"interact"
 				expected.close()
 		return "")
 	CoopWalkers.out = prior

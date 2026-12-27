@@ -3485,7 +3485,7 @@ func _fly_kite() -> void:
 	add_child(page)
 
 func _unhandled_input(event: InputEvent) -> void:
-	if PlaytestNotes.is_typing():
+	if PlaytestNotes.is_typing() or (_stall != null and _stall.visible) or (_job_board != null and _job_board.visible):
 		return
 	# Debug builds only: F8 paints the ground by biome (biomes.md section 6, step 4).
 	# Caught here, outside the world viewport, and handed to the ground.
@@ -3503,7 +3503,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		var sheet: OfferSheet = verb_target().get("sheet")
 		if sheet != null:
 			get_viewport().set_input_as_handled()
-			sheet.open()
+			if sheet.open() and _armed_standard != "":
+				_armed_standard = ""
+				_bram_line = "Take your time, Doc."
+				_refresh_bram()
 			return
 	if event.is_action_pressed(&"interact") and not _tractor_target().is_empty() and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
@@ -4076,9 +4079,10 @@ func _on_rover_entered_bay() -> void:
 	if GameState.has_wide_treads:
 		_bram_line = GameState.bram_line("greetings")
 	elif GameState.crystal_ore >= cost:
-		_bram_line = "That's %d crystal ore. Treads coming right up, hit trade." % cost
+		_bram_line = "You've got the ore, Doc. I've got the treads."
 	else:
-		_bram_line = "Bring me %d crystal ore and I'll bolt wider treads onto your tractor. Carrying %d." % [cost, GameState.crystal_ore]
+		_bram_line = "Wide treads take %d crystal ore, Doc. You've got %d." % [cost, GameState.crystal_ore]
+	_bram_line += " Press %s for the stall." % Controls.prompt(&"interact")
 	var lin_greeted: bool = not GameState.harvest_bin.is_empty()
 	if GameState.owned_standards.has("torque_standard") or not GameState.robots.is_empty():
 		_hud.push_log("BRAM: robots are built here. Press " + Controls.prompt(&"open_robots") + ".")
@@ -4123,7 +4127,7 @@ func _refresh_bram() -> void:
 			var gate: String = "" if owned else GameState.tier_lab_note(id)
 			if gate == "" and not owned and GameState.tier_problem(id) != "":
 				gate = "not open yet"
-			var text: String = "%s %s: %s%s" % [verb, sensor.short_name.to_upper(), GameState.standard_price_text(id).to_upper(), _buy_tag(i)]
+			var text: String = "%s %s: %s%s" % [verb, sensor.short_name.to_upper(), GameState.standard_price_text(id, GameState.local_player_id).to_upper(), _buy_tag(i)]
 			if owned:
 				text = "%s: ON THE COLONY" % sensor.short_name.to_upper()
 			elif gate != "":
@@ -4131,7 +4135,7 @@ func _refresh_bram() -> void:
 			offers.append({
 				"id": id,
 				"text": text,
-				"disabled": owned or gate != "" or GameState.credits < GameState.standard_price_credits(id) or GameState.crystal_ore < sensor.price_ore,
+				"disabled": owned or gate != "" or GameState.credits < GameState.standard_price_credits(id, GameState.local_player_id) or GameState.crystal_ore < sensor.price_ore,
 			})
 	offers.append(_studs_offer())
 	_hud.show_standards(offers, "" if GameState.tier1_unlocked else "Tier 1 standards: pass one audit clean and Bram will sell them.")
@@ -4181,12 +4185,12 @@ func _try_buy_standard(standard_id: String) -> void:
 	if standard_id == STUDS_OFFER_ID:
 		_try_buy_studs()
 		return
-	var problem: String = GameState.standard_purchase_problem(standard_id)
+	var problem: String = GameState.standard_purchase_problem(standard_id, GameState.local_player_id)
 	if problem.is_empty() and _armed_standard != standard_id:
 		# First press: show the price and wait for a second press.
 		_armed_standard = standard_id
 		_bram_line = "The %s is %s. Press again to buy it." % [
-			GameState.get_sensor(standard_id).short_name, GameState.standard_price_text(standard_id)]
+			GameState.get_sensor(standard_id).short_name, GameState.standard_price_text(standard_id, GameState.local_player_id)]
 		_refresh_bram()
 		return
 	_armed_standard = ""
