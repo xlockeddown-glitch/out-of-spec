@@ -84,11 +84,16 @@ static func toggle_phone() -> void:
 		step = "rename"
 		err = DirAccess.rename_absolute(temp, path)
 	if err != OK:
-		# A half-written copy must not sit beside the real file.
-		if FileAccess.file_exists(temp):
-			DirAccess.remove_absolute(temp)
+		_drop_temp(temp, step == "write")
 		push_warning("GameSettings: could not save phone settings (%s step, error %d)" % [step, err])
 	bus().phone_changed.emit()
+
+
+## A spare copy must not sit beside the real file. A failed rename on Windows may have taken the real
+## file away first: then the whole copy is all that is left, and it stays.
+static func _drop_temp(temp: String, half_written: bool) -> void:
+	if FileAccess.file_exists(temp) and (half_written or FileAccess.file_exists(path) or DirAccess.dir_exists_absolute(path)):
+		DirAccess.remove_absolute(temp)
 
 
 static func reduced_effects() -> bool:
@@ -108,7 +113,8 @@ static func set_reduced_effects(enabled: bool) -> void:
 static func _config() -> ConfigFile:
 	if _file == null or _loaded_from != path:
 		_file = ConfigFile.new()
-		var err: Error = _file.load(path)
+		var temp: String = path + ".tmp"
+		var err: Error = _file.load(temp if FileAccess.file_exists(temp) and not FileAccess.file_exists(path) else path)
 		if err != OK and err != ERR_FILE_NOT_FOUND:
 			push_warning("GameSettings: could not read %s (error %d); using defaults" % [path, err])
 		_loaded_from = path

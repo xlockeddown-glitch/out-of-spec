@@ -29,6 +29,7 @@ var offers: String
 var _lines: Array[Dictionary] = []
 var _hints: PackedStringArray = []
 var _hint_at: int
+var _live: String
 var _turn := Timer.new()
 var _growth: Tween
 var _level: int
@@ -94,13 +95,13 @@ func _place(label: Label, x: float, y: float, width: float) -> void:
 
 
 ## A reading that is too wide for its place shrinks to fit, so EMPTY, +CAN and a "?" are never cut off.
-func _squeeze(label: Label) -> void:
+func _squeeze(label: Label, least: float = SQUEEZE_MIN) -> void:
 	var fit: Array = label.get_meta("fit")
 	var factor: float = fit[0]
 	var room: float = fit[1]
 	var wide: float = label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
 	if wide * factor > room:
-		factor = maxf(SQUEEZE_MIN, room / wide)
+		factor = maxf(minf(least, factor), room / wide)
 	label.scale = Vector2.ONE * factor
 	label.size = Vector2(room / factor, 0)
 
@@ -121,8 +122,9 @@ func corner_rect() -> Rect2:
 
 
 ## `fixed` is a reading that must stay in view (the tunnel lights). `others` are further notes that
-## take turns on the one second line, after the offers.
-func tell(time: String, money: String, storm: bool, goal: String, alert: String, choices: String, binding: String, fixed: String = "", others: PackedStringArray = []) -> void:
+## take turns on the one second line, after the offers. A `live` reading changes all the time: the
+## turns carry on from where they are.
+func tell(time: String, money: String, storm: bool, goal: String, alert: String, choices: String, binding: String, fixed: String = "", others: PackedStringArray = [], live: bool = false) -> void:
 	offers = choices
 	var line: String = alert if alert != "" else goal
 	var sky: String = "Dust storm" if storm else "Clear"
@@ -149,7 +151,10 @@ func tell(time: String, money: String, storm: bool, goal: String, alert: String,
 	priority.visible = line != ""
 	priority.add_theme_color_override("font_color", ScopeTheme.AMBER if alert != "" else ScopeTheme.INK)
 	key.text = prompt
-	if not same:
+	_live = fixed if live else ""
+	if live and turns.size() == _hints.size():
+		_hints = turns
+	elif not same:
 		_hints = turns
 		_hint_at = 0
 		if turns.size() > 1 and _turn.is_inside_tree(): _turn.start()
@@ -169,6 +174,8 @@ func _next_hint() -> void:
 func _show_hint() -> void:
 	hint.visible = not _hints.is_empty()
 	hint.text = _hints[_hint_at % _hints.size()] if not _hints.is_empty() else ""
+	# Only the live reading shrinks to fit: its distance comes last.
+	_squeeze(hint, SQUEEZE_MIN if _live != "" and hint.text == _live else 1.0)
 
 
 func drive(driving: bool, state: String, level: int, volts: String, liters: String) -> void:

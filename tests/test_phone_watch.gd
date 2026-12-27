@@ -248,10 +248,16 @@ func test_watch_keeps_the_readings_words() -> String:
 		var scale: float = tree.root.content_scale_factor
 		for factor: float in GameSettings.TEXT_SIZES:
 			tree.root.content_scale_factor = factor
+			# Other readings first, so the long ones are drawn again at this size.
+			hud.set_battery(0.8)
+			hud.set_fuel(20.0)
 			await tree.process_frame
+			hud.set_battery(0.0)
+			hud.set_fuel(0.0, true)
 			for label: Label in [watch.battery, watch.fuel]:
+				var room: float = 84.0 if label == watch.battery else 94.0
 				var wide: float = label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
-				if wide * label.scale.x > 112.0:
+				if not label.text.contains("EMPTY") or wide * label.scale.x > room + 0.1:
 					tree.root.content_scale_factor = scale
 					return "%s runs past its place at %.2f." % [label.text, factor]
 		tree.root.content_scale_factor = scale
@@ -280,10 +286,95 @@ func test_notices_only_for_new_things() -> String:
 		hud.set_molt("")
 		hud.set_build("")
 		if watch.unread != 0: return "Empty words made a notice."
-		hud.set_build("Not enough ore.")
-		hud.set_build("Not enough ore.")
-		if watch.unread != 1: return "A refusal told %d times." % watch.unread
+		# Every reason the ground gives is told once, however often the cursor crosses it.
+		var whys: Array[String] = ["Too steep to build.", "A boulder is in the way.", "Needs Building 3.", "Someone is standing there."]
+		for turn: int in 2:
+			for why: String in whys:
+				hud.set_build("BUILD MODE: Shed  ·  " + why, why)
+				hud.set_build("BUILD MODE: Shed")
+		if hud._log_lines.size() != whys.size() or watch.unread != whys.size() or watch.body.text != whys[-1]:
+			return "Refusals told %d, last '%s'." % [hud._log_lines.size(), watch.body.text]
 		return "")
+
+
+## The way back to the skylight changes with every metre: it is on the watch, and it is never news.
+func test_a_heading_is_a_reading() -> String:
+	return await _with_watch(func(hud: FieldPhoneHUD) -> String:
+		var watch: Control = hud.strip
+		hud.set_molt("SILK READY: click the tank")
+		hud.show_jobs([], [{"id":"a", "text":"Check", "disabled":false}], "")
+		watch.clear()
+		var told: int = hud._log_lines.size()
+		var words: String = ""
+		for metres: int in range(40, 3, -1):
+			words = PlayerText.glue(OlympusDepth.heading_text(Vector3.ZERO, Vector3(metres, 0, -metres)))
+			hud.set_molt(words, true)
+			if metres == 20: watch._next_hint()
+		if watch.unread != 0 or hud._log_lines.size() != told: return "The heading told %d, logged %d." % [watch.unread, hud._log_lines.size() - told]
+		if watch.hint.text != "Offers: Jobs": return "A new metre started the turns again: " + watch.hint.text
+		watch._next_hint()
+		if watch.hint.text != words: return "The heading is not on the watch: " + watch.hint.text
+		var wide: float = watch.hint.get_theme_font("font").get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, watch.hint.get_theme_font_size("font_size")).x
+		if wide * watch.hint.scale.x > 226.1: return "The heading's metres are cut off."
+		# Back up in the hall the molt line is the one already told.
+		hud.set_molt("SILK READY: click the tank")
+		return "" if watch.unread == 0 and watch.hint.text == "Offers: Jobs" else "Old news on the way up.")
+
+
+func test_an_offer_that_opens_again_is_not_new() -> String:
+	return await _with_watch(func(hud: FieldPhoneHUD) -> String:
+		var board: Callable = func(shut: bool) -> void: hud.show_jobs([], [{"id":"a", "text":"Check", "disabled":shut}], "")
+		hud.show_jobs([], [], "")
+		for shut: bool in [false, true, false, true, false]: board.call(shut)
+		if hud._log_lines.size() != 1: return "The offer was told %d times." % hud._log_lines.size()
+		# Taken down and put up on a later day, it is an offer again.
+		hud.show_jobs([], [], "")
+		board.call(false)
+		return "" if hud._log_lines.size() == 2 else "An offer put up again was not told.")
+
+
+func test_the_unread_log_has_an_end() -> String:
+	return await _with_watch(func(hud: FieldPhoneHUD) -> String:
+		for i: int in FieldPhoneHUD.MAX_UNREAD_LINES + 20:
+			hud.push_log("Line %d" % i)
+			hud._news("News %d" % i)
+		if hud._log_lines.size() != FieldPhoneHUD.MAX_UNREAD_LINES or hud._log_lines[-1] != "News %d" % (FieldPhoneHUD.MAX_UNREAD_LINES + 19):
+			return "The log kept %d lines." % hud._log_lines.size()
+		return "")
+
+
+func test_a_load_is_not_exposure_news() -> String:
+	return await _with_watch(func(hud: FieldPhoneHUD) -> String:
+		var tier: int = GameState.exposure_tier
+		GameState.exposure_tier = 0
+		hud._refresh_exposure()
+		var told: int = hud._log_lines.size()
+		GameState.exposure_tier = 2
+		GameState.farm_loaded.emit()
+		var loaded: int = hud._log_lines.size() - told
+		GameState.exposure_tier = 3
+		hud._refresh_exposure()
+		var rose: int = hud._log_lines.size() - told
+		GameState.exposure_tier = tier
+		if loaded != 0: return "The new farm's exposure was logged as news."
+		return "" if rose == 1 else "A rise after the load was told %d times." % rose)
+
+
+## A failed rename can take the real file first. Then the copy is kept, and read next time.
+func test_the_last_copy_of_the_settings_stays() -> String:
+	return await Small.new()._own(func() -> String:
+		var temp: String = GameSettings.path + ".tmp"
+		GameSettings.toggle_phone()
+		var chosen: bool = GameSettings.put_away()
+		DirAccess.rename_absolute(GameSettings.path, temp)
+		GameSettings._drop_temp(temp, false)
+		GameSettings.reset()
+		var kept: bool = FileAccess.file_exists(temp) and GameSettings.put_away() == chosen
+		GameSettings.toggle_phone()
+		var left: bool = FileAccess.file_exists(temp)
+		DirAccess.remove_absolute(temp)
+		if not kept: return "The only copy of the settings was lost."
+		return "The next save left the copy behind." if left else "")
 
 
 func test_priority_goal_and_hidden_controls() -> String:

@@ -2968,7 +2968,7 @@ func _update_build_preview() -> void:
 		_build_why = GameState.preview_structure(Vector3i(at.x, 0, at.y), kind, rot, "", skip)
 	var why: String = _build_why
 	_structures_view.set_ghost(at, kind, rot, why == "", true)
-	_hud.set_build(_build_hud(kind, why))
+	_hud.set_build(_build_hud(kind, why), why)
 
 
 func _build_hud(kind: String, why: String) -> String:
@@ -5032,8 +5032,8 @@ func _check_battery() -> void:
 
 func _buy_can_from_phone() -> void:
 	var answer: String = str(await FarmCommands.request(&"buy_fuel_can"))
-	# A refusal or a missing answer leaves the offer up to try again; only a sale or a gone row ends it.
-	if is_inside_tree() and (answer == "" or not _hud.offer_open(&"can")): _hud.finish_offer(&"can")
+	# A refusal or a missing answer leaves the offer up to try again. Leaving the bay ends it too.
+	if is_inside_tree() and answer == "": _hud.finish_offer(&"can")
 	if answer != "" and is_inside_tree():
 		_hud.push_log(answer, true)
 
@@ -5067,7 +5067,7 @@ func _use_fuel_can(rack_only: bool = false) -> void:
 		_hud.push_log("No fuel can in reach.", true)
 		return
 	var answer: String = str(await FarmCommands.request(plan["action"], plan["args"]))
-	if is_inside_tree() and plan.action == &"buy_fuel_can" and (answer == "" or not _hud.offer_open(&"can")):
+	if is_inside_tree() and plan.action == &"buy_fuel_can" and answer == "":
 		_hud.finish_offer(&"can")
 	if answer != "" and is_inside_tree():
 		_hud.push_log(answer, true)

@@ -26,6 +26,8 @@ const BASE_WIDTH_FRACTION: float = 0.32
 ## Where the phone starts, as a fraction of the width of a 16:9 screen (left_anchor() for others).
 const LEFT_ANCHOR: float = 1.0 - BASE_WIDTH_FRACTION * PHONE_SCALE
 const MAX_LOG_LINES: int = 8
+## The most lines kept while the phone is put away; the badge stops counting at 99 too. [PLACEHOLDER]
+const MAX_UNREAD_LINES: int = 99
 ## [PLACEHOLDER] What the phone's terms mean, for a tooltip (a mouse) and the controls
 ## guide's TERMS group (a pad cannot hover). Each is one short line.
 const DRIFT_TERM: String = "Steering drift: how far the steering reads from true. %s zeroes it."
@@ -211,7 +213,9 @@ var _jobs_known: PackedStringArray = []
 var _exposure_seen: int = -1
 var _molt_seen: bool
 var _molt_told: String
-var _build_told: String
+var _build_told: PackedStringArray = []
+## The way back in the Olympus tube. It changes with every metre, so it is a reading and never news.
+var _way: String
 
 
 func _shortcut(words: String, act: Callable) -> Button:
@@ -252,16 +256,20 @@ func _make_strip() -> void:
 	_switch(false)
 
 
-## A loaded farm has no unread news from the previous one.
-func _on_farm_loaded() -> void:
-	finish_offer(_offer)
-	_attention.stop()
+## Runs before any row is read again, so the new farm is not measured against the old one.
+func _forget_farm() -> void:
 	_letter = {}
 	_jobs_seen = false
 	_jobs_known = PackedStringArray()
 	_exposure_seen = -1
 	_molt_seen = false
-	_build_told = ""
+	_build_told.clear()
+
+
+## A loaded farm has no unread news from the previous one.
+func _on_farm_loaded() -> void:
+	finish_offer(_offer)
+	_attention.stop()
 	_cards()
 	strip.clear()
 
@@ -320,13 +328,6 @@ func _show_offer(kind: StringName, id: String = "") -> void:
 	_offer_id = id
 	GameSettings.bus().offer_phone = self
 	GameSettings.bus().phone_changed.emit()
-
-
-## Whether the row behind an offer is still there to be answered.
-func offer_open(kind: StringName) -> bool:
-	match kind:
-		&"can": return _fuel_can_button != null and _fuel_can_button.visible
-	return false
 
 
 ## `id` names which of two offers of one kind is ending; "" ends whatever is open.
@@ -434,7 +435,8 @@ func _refresh_strip() -> void:
 	if alerts.size() > 1:
 		warning = "%d warnings: %s" % [alerts.size(), warning]
 	var dusty: bool = Weather.storm_on(GameState.world_seed, GameClock.get_day_index())
-	strip.tell(_clock_label.text, _credits_label.text, dusty, next, warning, ", ".join(offers), key, lights, others)
+	if _way != "" and lights != "": others.append(lights)
+	strip.tell(_clock_label.text, _credits_label.text, dusty, next, warning, ", ".join(offers), key, _way if _way != "" else lights, others, _way != "")
 	_watch_readings()
 
 
@@ -711,6 +713,7 @@ func _ready() -> void:
 	GameState.quests_changed.connect(_refresh_loom)
 	GameState.lab_xp_changed.connect(_refresh_loom)
 	GameState.credibility_changed.connect(_on_credibility_changed)
+	GameState.farm_loaded.connect(_forget_farm)
 	for shown: StringName in EXPOSURE_SIGNALS:
 		GameState.connect(shown, _refresh_exposure)
 	GameState.recal_changed.connect(_refresh_exposure)
@@ -743,6 +746,8 @@ func _exit_tree() -> void:
 		GameState.recal_changed.disconnect(_refresh_exposure)
 	if GameState.calibration_recorded.is_connected(_on_calibration_recorded):
 		GameState.calibration_recorded.disconnect(_on_calibration_recorded)
+	if GameState.farm_loaded.is_connected(_forget_farm):
+		GameState.farm_loaded.disconnect(_forget_farm)
 	if GameState.farm_loaded.is_connected(_on_farm_loaded):
 		GameState.farm_loaded.disconnect(_on_farm_loaded)
 	if GameState.tractor_job_changed.is_connected(_refresh_pinned):
@@ -1215,24 +1220,30 @@ func set_gauge_set(text: String) -> void:
 	_queue_fit_to_viewport()
 
 
-## The enclosure's molt, "" to hide the row.
-func set_molt(text: String) -> void:
+## The enclosure's molt, "" to hide the row. `way` says the row is the way back to the skylight instead.
+func set_molt(text: String, way: bool = false) -> void:
 	var shown: String = PlayerText.glue(text)
 	if _molt_label.text == shown and _molt_label.visible == (text != ""):
 		return
 	_molt_label.visible = text != ""
 	_molt_label.text = shown
-	# The webbing percent ticks all day; a pause, a ready spool or a molt is told once.
-	var progress: bool = shown == "" or shown.begins_with("WEBBING  ")
-	if put_away and _molt_seen and not progress and shown != _molt_told:
-		_news(shown)
-	_molt_told = "" if progress else shown
-	_molt_seen = true
+	var heading: String = shown if way else ""
+	if _way != heading:
+		_way = heading
+		_refresh_strip()
+	if not way:
+		# The webbing percent ticks all day; a pause, a ready spool or a molt is told once.
+		var progress: bool = shown == "" or shown.begins_with("WEBBING  ")
+		if put_away and _molt_seen and not progress and shown != _molt_told:
+			_news(shown)
+		_molt_told = "" if progress else shown
+		_molt_seen = true
 	_queue_fit_to_viewport()
 
 
-## Build mode's line (kind, cost, level, or the refusal). "" hides it.
-func set_build(text: String) -> void:
+## Build mode's line (kind, cost, level, or the refusal). "" hides it. `why` is the refusal alone,
+## "" when the ghost can stand there.
+func set_build(text: String, why: String = "") -> void:
 	if _build_label == null:
 		return
 	var shown: String = PlayerText.glue(text)
@@ -1240,12 +1251,13 @@ func set_build(text: String) -> void:
 		return
 	_build_label.visible = text != ""
 	_build_label.text = shown
-	# Build mode's line follows the cursor. Only a refusal is told, once, until the line clears.
+	# Build mode's line follows the cursor. Each refusal is told once until the line clears, so
+	# moving over rough ground does not repeat them.
 	if shown == "":
-		_build_told = ""
-	elif put_away and _refusal(shown) and shown != _build_told:
-		_build_told = shown
-		_news(shown, true)
+		_build_told.clear()
+	elif put_away and why != "" and not _build_told.has(shown):
+		_build_told.append(shown)
+		_news(why, true, "BUILD")
 	_queue_fit_to_viewport()
 
 
@@ -1421,10 +1433,11 @@ func show_jobs(active: PackedStringArray, offers: Array[Dictionary], note: Strin
 	if _offer == &"job" and not offers.any(func(row: Dictionary) -> bool: return row.get("id", "") == _offer_id and not row.disabled):
 		finish_offer(&"job")
 	_job_requested = _job_requested and (_offer == &"job" or offers == _jobs_offers)
-	# A job is news once: a new id, or a newly accepted job. The board as first seen is not.
+	# A job is news once: a new id, or a newly accepted job. The board as first seen is not. An id
+	# told already stays known while it is listed, so a shut offer that opens again is not new.
 	var ids: PackedStringArray = []
 	for row: Dictionary in offers:
-		if not row.disabled:
+		if not row.disabled or _jobs_known.has(str(row.get("id", row.get("text", "")))):
 			ids.append(str(row.get("id", row.get("text", ""))))
 	if put_away and _jobs_seen:
 		for row: Dictionary in offers:
@@ -1859,8 +1872,15 @@ func _news(words: String, urgent: bool = false, who: String = "") -> void:
 	if not put_away or _replaying or words == "": return
 	var line: String = (who + ": " if who != "" else "") + words
 	_log_lines.append(PlayerText.glue(PlayerText.clean(line)))
-	_log_capacity = maxi(_log_capacity, _log_lines.size())
+	_keep_unread()
 	strip.post(line, urgent)
+
+
+## Put away, the log grows with the unread lines, up to MAX_UNREAD_LINES.
+func _keep_unread() -> void:
+	_log_capacity = maxi(_log_capacity, mini(_log_lines.size(), MAX_UNREAD_LINES))
+	while _log_lines.size() > _log_capacity:
+		_log_lines.remove_at(0)
 
 
 func push_log(line: String, refused: bool = false) -> void:
@@ -1884,7 +1904,7 @@ func push_log(line: String, refused: bool = false) -> void:
 	if not _replaying and not GameSettings.phone_card("log") and (urgent or _is_prompt(clean) or GameState.is_quest_or_job_notice(clean) or _is_urgent_notice(clean)):
 		_attention.start(Strip.SECONDS)
 	if put_away:
-		_log_capacity = maxi(_log_capacity, _log_lines.size())
+		_keep_unread()
 		if not _replaying:
 			strip.post(clean, urgent or _is_urgent_notice(clean))
 		return
