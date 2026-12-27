@@ -4,7 +4,7 @@ extends Control
 const GAMES: Array[PackedScene] = [preload("res://ui/minigames/hold_the_reading.tscn"),
 	preload("res://ui/minigames/torque_to_spec.tscn"), preload("res://ui/minigames/thread_the_spool.tscn")]
 const NAMES: Array[String] = ["Rod", "Drag", "Line rings"]
-const EFFECTS: Array[String] = ["Steady widens the catch zone.", "Smooth slows the marker.", "Reach lands slightly bigger fish."]
+const EFFECTS: Array[String] = ["Steady: up to %d %% wider.", "Smooth: up to %d %% slower.", "Reach lands slightly bigger fish."]
 const SUBJECTS: Array[String] = ["Match the bend to the table.", "Match the pull on each reel nut.", "Lower the ring onto its mark."]
 const SKIP: String = "Skip fits this part as Standard. Cancel uses nothing."
 const WAITING: String = "Waiting for an answer"
@@ -45,7 +45,10 @@ func _ready() -> void:
 	for i: int in Fishing.PARTS.size():
 		var y: int = 68 + 218 * i
 		_heads.append(_label("", 637, y, 32))
-		_label(EFFECTS[i], 637, y + 41, 26)
+		var effect: String = EFFECTS[i]
+		if i < 2:
+			effect = effect % (Fishing.STEADY.back() if i == 0 else Fishing.SMOOTH.back())
+		_label(effect, 637, y + 41, 26)
 		_tips.append(_label("", 637, y + 76, 24))
 		_key(_book, Vector2(637, y + 154), 450, _start.bind(i))
 	_color = _key(_book, Vector2(55, 653), 280, _paint)
