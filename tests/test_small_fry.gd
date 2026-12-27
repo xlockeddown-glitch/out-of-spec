@@ -8,6 +8,10 @@ const CLEAR: Dictionary = {"night": false, "storm": false, "season": "spring", "
 
 
 func test_only_commons_share_their_roll() -> String:
+	var weights: Dictionary = {"common": 60, "uncommon": 25, "rare": 12, "legendary": 3}
+	for tier: String in weights:
+		if Fishing.rarity_weight(tier) != float(weights[tier]):
+			return "Changed the old weight for " + tier
 	var rng: RandomNumberGenerator = Helper.new()._rng(816)
 	var seen: Dictionary = {}
 	for spot: String in WATERS:
@@ -127,6 +131,34 @@ func test_slip_rates_spacing_and_protections() -> String:
 		if absi(count - target) > 100 or lines.size() != 8:
 			return "Mode %d gave %d misses and %d lines" % [mode, count, lines.size()]
 	return ""
+
+
+func test_daily_order_on_a_slip_roll_and_saved_spacing() -> String:
+	var helper := Helper.new()
+	var farm := helper._state()
+	var id: String = Fishing.todays_order(farm, ME)
+	var spot: String = Fishing.species(id).spots[0]
+	Fishing.record_catch(farm, ME, helper._catch(id, 3, 10))
+	var cast: int = 6
+	while Fishing.slip_line(farm.world_seed, ME, GameClock.get_day_index(), cast, 0, MinigameSettings.mode(), "common", true, false) == "":
+		cast += 1
+	farm.action_counts[ME] = {"fish_cast": {"count": cast, "xp": 0}}
+	farm._angling[ME] = {"spot": spot, "streak": 4}
+	var rolled: Dictionary = {"ok": true, "species": id, "spot": spot, "style": "steady", "hot": true,
+		"promised": Fishing.promised_bite(farm, ME, id, spot, 1)}
+	var why: String = ""
+	if not Fishing.settle_slip(farm, ME, rolled).is_empty():
+		why = "Today's order slipped"
+	rolled.promised = false
+	if not Fishing.settle_slip(farm, ME, rolled).get("slip", false):
+		why = "The same ordinary bite should slip"
+	var loaded := helper._state()
+	var problem: String = loaded.farm_from_dict(bytes_to_var(var_to_bytes(farm.farm_to_dict())))
+	if problem != "" or loaded.action_count("fish_last_escape", ME) != cast or loaded.action_count("fish_cast", ME) != cast:
+		why = "Lost safe casts on load. " + problem
+	helper._done(loaded)
+	helper._done(farm)
+	return why
 
 
 const Link := preload("res://tests/test_pucker_fishing_coop.gd")

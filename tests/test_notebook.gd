@@ -516,7 +516,8 @@ func test_an_unfound_sticker_tells_nothing() -> String:
 		var book := NotebookUI.new()
 		_tree().root.add_child(book)
 		var problem: String = ""
-		GameState.fish_paid[ME] = {"note_0": true, "mine_ore": true}  # The fish tab's two later sections.
+		GameState.fish_paid[ME] = {"note_0": true, "mine_ore": true}
+		Fishing.record_catch(GameState, ME, {"species": "dust_bunny", "length_cm": 4.0, "weight_kg": 0.004, "stars": 2})
 		book.open()
 		for page: StringName in _page_ids():
 			if NotebookUI.STICKERS[page].size() != Notebook.sections(page, GameState, ME).size():
@@ -564,7 +565,9 @@ func test_the_empty_page_repeats_the_last_sections_sticker() -> String:
 func test_the_fish_tab_draws_its_later_sections() -> String:
 	return await _on_a_new_farm(func() -> String:
 		var problem: String = ""
-		for keys: Array in [["note_0"], ["mine_ore"], ["note_0", "note_1", "mine_ore", "mine_ice"]]:
+		for keys: Array in [["note_0"], ["mine_ore"], ["note_0", "note_1", "mine_ore", "mine_ice"], []]:
+			if keys.is_empty():
+				Fishing.record_catch(GameState, ME, {"species": "dust_bunny", "length_cm": 4.0, "weight_kg": 0.004, "stars": 2})
 			GameState.fish_paid[ME] = {}
 			for key: String in keys:
 				GameState.fish_paid[ME][key] = true
