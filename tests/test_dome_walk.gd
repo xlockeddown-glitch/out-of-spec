@@ -163,6 +163,34 @@ func test_walk_stops_at_the_wall_and_waits_for_release_after_a_screen() -> Strin
 		return "")
 
 
+func _stick(push: float) -> void:
+	var motion := InputEventJoypadMotion.new()
+	motion.axis = JOY_AXIS_LEFT_X
+	motion.axis_value = push
+	Input.parse_input_event(motion)
+
+
+func test_stick_waits_for_center_after_a_screen() -> String:
+	return await _in_dome(func() -> String:
+		var here: Vector3 = walk.position
+		var bench: CalBenchUI = dome.get_node("%CalBenchUI")
+		bench.open()
+		_stick(1.0)
+		await _frames()
+		bench.close()
+		await _frames(5)
+		var stayed: bool = walk.position == here
+		_stick(0.0)
+		await _frames()
+		_stick(1.0)
+		await _frames(5)
+		_stick(0.0)
+		await _frames()
+		if not stayed:
+			return "The stick walked as the bench closed."
+		return "" if walk.position.x > here.x else "A fresh push did not walk.")
+
+
 func _stand(x: float, z: float, way: Vector2) -> void:
 	walk.position = Vector3(x, 0.0, z)
 	walk.mouse = false

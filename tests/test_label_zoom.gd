@@ -96,14 +96,15 @@ func test_dome_name_holds_its_size_as_the_camera_follows() -> String:
 	var sign: ZoomLabel = walk.sign
 	var height: float = 0.0
 	var problem: String = ""
-	for z: float in [-2.75, 3.0]:
+	# Stand past the fish tank so the walker stays still between samples.
+	for z: float in [-2.75, 4.2]:
 		walk.position.z = z
 		walk.follow(0.0)
 		Clickable.hovered = dome.get_node("%BenchClick")
 		for frame: int in 3:
 			await tree.process_frame
 		var now: float = sign.box_on(walk.camera).size.y
-		if not sign.shows() or now <= 0.0 or (height > 0.0 and absf(height - now) > 1.0):
+		if not sign.is_visible_in_tree() or not sign.shows() or now <= 0.0 or (height > 0.0 and absf(height - now) > 1.0):
 			problem = "Bench name changed from %s to %s pixels." % [height, now]
 		height = now
 	Clickable.hovered = null
