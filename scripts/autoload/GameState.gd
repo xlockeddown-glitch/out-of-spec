@@ -5239,7 +5239,8 @@ func _perk_row(perk_id: String) -> Dictionary:
 			push_error("Perk \"%s\" is not in PERK_BASES, so it does nothing." % perk_id)
 		return {}
 	var perk: Dictionary = DataManager.get_record(SKILLS_TABLE, perk_id, "perks")
-	if perk.get("id") != perk_id or typeof(perk.get("base")) not in [TYPE_INT, TYPE_FLOAT] or perk.base != PERK_BASES[perk_id][1] \
+	if not perk.get("id") is String or perk.id != perk_id \
+			or typeof(perk.get("base")) not in [TYPE_INT, TYPE_FLOAT] or perk.base != PERK_BASES[perk_id][1] \
 			or not perk.get("skill") is String or perk.skill != PERK_BASES[perk_id][0] or not DataManager.has_record(SKILLS_TABLE, perk.skill, "skills"):
 		return {}
 	return perk
@@ -5458,7 +5459,9 @@ func _perk_levels(skill_id: String, level: int) -> Array[int]:
 	if skill_id == "archaeology" and level >= 30:
 		levels.append(30)
 	for row: Dictionary in DataManager.get_records(SKILLS_TABLE, "perks"):
-		var perk: Dictionary = _perk_row(str(row.get("id", "")))
+		if not row.get("skill") is String or row.skill != skill_id or not row.get("id") is String:
+			continue
+		var perk: Dictionary = _perk_row(row.id)
 		if perk.get("skill") == skill_id:
 			var step: Dictionary = _perk_step(perk, level)
 			if not step.is_empty():

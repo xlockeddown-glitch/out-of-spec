@@ -21,6 +21,7 @@ func test_vent_trail() -> String:
 			if not is_equal_approx(scene.vent_map.trail_radius(), VentMap.PX * 0.17 * scale):
 				return "Wrong trail at %d." % level
 		var farm: GameStateScript = GameStateScript.new()
+		farm.player_skill_xp = GameState.player_skill_xp.duplicate(true)
 		farm.skill_picks = GameState.skill_picks.duplicate(true)
 		farm.add_walk_distance(95.0, who)
 		var gained: int = farm.skill_xp("stamina", who)
@@ -159,9 +160,13 @@ func test_shuttle_page_matches_guest_booking() -> String:
 		farm.shuttle_licensed = true
 		for i: int in LEVELS.size():
 			_levels(farm, who, "piloting", LEVELS[i])
-			GameState.player_skill_xp = farm.player_skill_xp.duplicate(true)
 			farm.shuttle_trips.clear()
 			farm.player_places.clear()
+			var copy: GameStateScript = guest.commands.state
+			_host_sync.send_farm()
+			if not _both(func() -> bool: return copy.player_skill_xp == farm.player_skill_xp):
+				return "The guest missed the new levels."
+			GameState.player_skill_xp = copy.player_skill_xp.duplicate(true)
 			_walk(HOST, Shuttle.TERMINAL_AT)
 			_walk(who, Shuttle.TERMINAL_AT)
 			var fare: int = [40, 38, 38, 36, 36, 34][i]
@@ -194,7 +199,7 @@ func test_bad_fare_keeps_base_price() -> String:
 	var farm: GameStateScript = GameStateScript.new()
 	farm.player_skill_xp = {HOST: {"piloting": farm.xp_for_level(60)}}
 	var error: String = ""
-	for broken: Dictionary in [{"steps": [null]}, {"skill": "navigation"}, {"steps": [{"level": 60, "value": NAN}]}]:
+	for broken: Dictionary in [{"steps": [null]}, {"skill": "navigation"}, {"id": []}, {"steps": [{"level": 60, "value": NAN}]}]:
 		rows[&"shuttle_fare"] = good.merged(broken, true)
 		if farm.expedition_cost(2, HOST).fare != 2 * Shuttle.fare() or "%" in farm.skill_up_text("piloting", 60):
 			error = "A broken fare gave or promised a discount."
@@ -246,6 +251,9 @@ func test_weights_share_answers_but_not_hints_or_limits() -> String:
 					if again != FalseWeight.SAVED or farm.false_weights.total != kind + 1:
 						return "Weight %d at %d repeated with %s, %s." % [kind, LEVELS[i], again, farm.false_weights]
 		var book: Dictionary = farm.false_weights
+		_host_sync.send_farm()
+		if not _both(func() -> bool: return copy.false_weights == book):
+			return "The guest lost a stamp."
 		return "" if book.total == 3 and FalseWeight.valid(book) else "Lost the extra weight.")
 
 
@@ -292,3 +300,33 @@ func test_all_announcements_fit_the_large_phone() -> String:
 						errors.append("Phone clipped or lost " + line)
 		farm.free()
 		return "\n".join(errors))
+
+
+func test_overnight_fares_keep_the_supplies() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var who: String = guest.commands.state.local_player_id
+		var times := preload("res://tests/test_shuttle_ui.gd").new()
+		farm.shuttle_licensed = true
+		farm.lab_xp = farm.xp_for_level(40)
+		var quest: Dictionary = DataManager.get_record(QuestEngine.TABLE, GameState.EXPEDITION_QUEST, QuestEngine.SECTION)
+		farm.player_quest_state[who] = {GameState.EXPEDITION_QUEST: QuestEngine._accepted(farm, quest, [HOST, who], who)}
+		for place: String in [Shuttle.BELT, Shuttle.DEIMOS]:
+			_levels(farm, who, "piloting", 60)
+			farm.shuttle_trips.clear()
+			farm.player_places.clear()
+			farm.camp_supplies = 1
+			_walk(HOST, Shuttle.TERMINAL_AT)
+			_walk(who, Shuttle.TERMINAL_AT)
+			var belt: bool = place == Shuttle.BELT
+			GameClock.elapsed_days = times._open_haul_day(place) if belt else times._fitting_deimos_day()
+			var seat: int = 128 if belt else 34
+			var nights: int = Shuttle.haul_nights(place) if belt else Shuttle.expedition_nights()
+			var total: int = seat * 2 + (nights * 2 - 1) * Camp.SUPPLY_COST_CREDITS
+			var action: StringName = &"book_long_haul" if belt else &"book_expedition"
+			farm.credits = total
+			if _ask(guest, action, [place, [who, HOST], total + 1]) == "" or farm.credits != total:
+				return "A stale fare went through."
+			var reply: Variant = _ask(guest, action, [place, [who, HOST], total])
+			if reply != "" or farm.credits != 0 or farm.camp_supplies != 2 * nights:
+				return "Wrong cost for %s. %s" % [place, reply]
+		return "")
