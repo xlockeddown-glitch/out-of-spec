@@ -39,7 +39,7 @@ func test_a_look_says_who_she_is() -> String:
 		for id: String in IDS:
 			await (Engine.get_main_loop() as SceneTree).process_frame  # two toasts in one frame would stack
 			ShowTanks.inspect_of(row.tanks[id]).activate()
-			for word: String in [SpecialPets.title(id), str(SpecialPets.row(id)["scientific"]), str(SpecialPets.row(id)["home"]), "Bought by you on day 62."]:
+			for word: String in [SpecialPets.title(id), str(SpecialPets.row(id)["from"]), str(SpecialPets.row(id)["fact"])]:
 				if not hint.text.contains(word):
 					return "%s: '%s' lacks '%s'." % [id, hint.text, word]
 			if dome.closeup.tank_shown() != ShowTanks.inspect_of(row.tanks[id]):

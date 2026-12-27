@@ -49,6 +49,7 @@ const MARKS: Dictionary[String, String] = {
 	"economy/lab_sitter/unfed_text": "%s %s",
 	"economy/lab_sitter/short": "%s %s",
 	"economy/shuttle/not_yet_text": "%s %s",
+	"economy/shuttle/late_short_text": "%s %s %s",
 	"economy/shuttle/granted_text": "%s",
 	"economy/shuttle/booked_text": "%s %s %s %s %s",
 	"economy/shuttle/moon_down_text": "%s",
@@ -243,7 +244,7 @@ const NUMBER_WORDS: String = ("zero|one|two|three|four|five|six|seven|eight|nine
 		+ "|ninth|tenth|eleventh|twelfth|thirteenth|\\w+teenth|twentieth|\\d+(?:st|nd|rd|th)|double|doubles|triple|couple|pair")
 ## Lin's three answers about the seal, word for word: a new wording has to be read for what it claims.
 const SEAL_SAYS: Dictionary[String, String] = {
-	"wrong": "LIN: Oh, nearly. A whole seal tells you nobody opened the crate. It cannot see inside. The certificate says whether the silk is in tolerance, and that is a different piece of paper. Have another go.",
+	"wrong": "LIN: Oh, nearly. A whole seal tells you nobody opened the crate. It cannot see inside. Which paper says whether the silk is in tolerance? Have another go.",
 	"sealed_clear": "LIN: Pressed and set. Whole means unopened. If anyone checks later, the seal is evidence of that. For the silk itself, there is the certificate.",
 	"sealed_cloudy": "LIN: Pressed and set. It is a little cloudy, but the wax only has to show the crate stayed shut. The certificate is the proof about the silk.",
 }

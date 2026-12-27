@@ -135,7 +135,7 @@
   },
   "walk_ins": [
     { "id": "nell", "name": "Nell Farrow", "line": "“I run the canteen. I asked for three hundred grams and got ‘approx.’ I’ve brought you the thing I need most.”" },
-    { "id": "imre", "name": "Imre Vass", "line": "“I fix the doors. I’ve been through eleven airlocks this morning and nine of them were cupboards. Would you check this one? Take your time, I’m not going back out there.”" },
+    { "id": "imre", "name": "Imre Vass", "line": "“I fix the doors. I’ve been through eleven airlocks this morning and nine were cupboards. Would you check this one? No rush, I’m not going back out there.”" },
     { "id": "hattie", "name": "Hattie Quill", "line": "“Laundry. The sticker says it’s fine. So did the sticker on the dryer.”" },
     { "id": "oskar", "name": "Oskar Lund", "line": "“Night shift. I’d have come sooner, but the rover only does left.”" },
     { "id": "teodor", "name": "Teodor Sol", "line": "“I kept the old certificate. It’s from before. I thought you might like to see one.”" }

@@ -40,6 +40,7 @@ const DOME_DOOR_REACH_M: float = 4.0
 const VERB_LOOK: String = "Look"  # [PLACEHOLDER]
 const SENTINEL_QUEST: String = "masa_sticky_catch"
 const SENTINEL_LINE: String = "npcs/masa/quests/masa_sticky_catch_out"
+const SENTINEL_OPENING: String = "Our tunnel logger counted eight quiet feet"
 ## The farm's seed and the Sentinel line last posted: a busy day can push it off the phone log.
 static var _sentinel_told: String = ""
 ## Slice 338: the lights key on the farm, where the headlights switch themselves.
@@ -521,10 +522,10 @@ func _ready() -> void:
 		# push dispatches and audits out of it.
 		if prop.prop_id == SOIL_PROBE_PROP:
 			# Ryan (2026-11-22): "both". The probe also reads out the plot.
-			prop.inspected.connect(_read_probe)
+			prop.inspected.connect(_read_probe.unbind(1))
 		elif prop.prop_id == CISTERN_PROP:
-			prop.inspected.connect(func(text: String) -> void:
-				_show_inspect(text + " " + GameState.cistern_text()))
+			prop.inspected.connect(func(_text: String) -> void:
+				_show_inspect(GameState.cistern_card()))
 		elif not prop.inspected.is_connected(_show_inspect):  # WonkyColony's come with it.
 			prop.inspected.connect(_show_inspect)
 	# Bound methods so the autoload drops them when this scene is freed.
@@ -3451,7 +3452,7 @@ func _use_tool(target: Dictionary) -> bool:
 		FarmTools.Tool.BOARD, FarmTools.Tool.SCOOTER:
 			CoopWalkers.toggle_ride(GameState.local_player_id, FirstWheels.BOARD if tool == FarmTools.Tool.BOARD else FirstWheels.SCOOTER)
 		FarmTools.Tool.PROBE:
-			_read_probe(Inspectable.inspect_text(SOIL_PROBE_PROP))
+			_read_probe()
 		FarmTools.Tool.SEEDS:
 			_rover.queue_command(RoverController.Command.PLANT, GameState.current_seed(), GameState.planting_offset_steps)
 		FarmTools.Tool.CHECK:
@@ -5018,7 +5019,9 @@ func _tell_sentinel() -> void:
 		return
 	var line: String = PlayerText.clean("DAY %d  [MASA] %s" % [GameClock.get_day_index(), QuestEngine.phone_line(SENTINEL_LINE)])
 	var told: String = "%d %s" % [GameState.world_seed, line]
-	if _sentinel_told == told or GameState.phone_log.has(line):
+	# A farm saved before the line got shorter has the older words, with the same opening.
+	var opening: String = PlayerText.clean("DAY %d  [MASA] %s" % [GameClock.get_day_index(), SENTINEL_OPENING])
+	if _sentinel_told == told or GameState.phone_log.any(func(old: String) -> bool: return old == line or old.begins_with(opening)):
 		return
 	_sentinel_told = told
 	GameState.post_phone(line)
@@ -5027,11 +5030,11 @@ func _tell_sentinel() -> void:
 ## The soil probe was read (E on foot, or a click): its text and the plot's readout, and the read is
 ## counted (FarmCommands read_probe) for the Read the Probe starter job. A refusal
 ## is shown too.
-func _read_probe(text: String) -> void:
+func _read_probe() -> void:
 	if _toolbar != null:
 		_sync_tools()
 		_toolbar.tools.pick(FarmTools.Tool.PROBE)
-	_show_inspect(text + " " + GameState.soil_probe_text())
+	_show_inspect(GameState.soil_probe_card())
 	var refused: Variant = await FarmCommands.request(&"read_probe")
 	if is_inside_tree() and refused is String and refused != "":
 		_hud.push_log(refused, true)

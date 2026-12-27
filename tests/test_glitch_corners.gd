@@ -216,10 +216,10 @@ func test_the_thirsty_probe_cannot_get_stuck() -> String:
 func test_the_words_name_the_probe_and_how_long() -> String:
 	return _farm(func(farm: GameStateScript) -> String:
 		_ripe(farm)
-		if farm.crop_status_text(CELL).contains("corners") or farm.soil_probe_text().to_lower().contains("corners"):
+		if farm.crop_status_text(CELL).contains("corners") or farm.soil_probe_card().to_lower().contains("corners"):
 			return "Corners on a round one."
 		_overdue(farm, PROBE, 6)
-		for text: String in [farm.crop_status_text(CELL), farm.soil_probe_text(), Glitches.corners_note(farm, PROBE, DAY)]:
+		for text: String in [farm.crop_status_text(CELL), farm.soil_probe_card(), Glitches.corners_note(farm, PROBE, DAY)]:
 			if not text.contains("Soil probe: overdue 6 d") or not text.to_lower().contains("corners") or text.contains("OFF SPEC"):
 				return "It reads: %s" % text
 		# A green sticker over the date hides nothing.

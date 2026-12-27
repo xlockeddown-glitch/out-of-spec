@@ -998,6 +998,36 @@ static func phone_line(reward: String) -> String:
 	return found if found is String else reward
 
 
+## How a quest's thanks began before slice 800 made them shorter: a farm saved then has those words in its
+## phone log, and they are no more to be shown again than today's.
+const OLD_NOTICES: Array[String] = [
+	"ODALYS: Your first audit is on file. The form",
+	"CHET: The customer says it reads right, and",
+	"CHET: Well, it is back. Not when I said it",
+	"BRAM: Two rooms wedged tight and the depth 3 lift running again. That",
+	"ORIN: Nobody moves a colony for the length of a greenhouse. The maps get a correction in the morning.",
+	"ONDINE QUILL: A log I can plan by, and a robot that says its errors out loud. Wide rings,",
+	"ONDINE QUILL: That's five chairs at our table, counting yours, and nobody is missing. I've checked",
+	"VANCE: Core certified and logged. The layers are in order, and so is the list of everyone who touched it. Here is the",
+	"ODALYS: Gossamer link is up on my board. Your",
+	"ODALYS: Project Sunsetting is canceled. The memo",
+	"ODALYS: I listened in. I am sorry, and I would do it again. She said the safe number out loud",
+	"ODALYS: I have moved seventy people from one",
+	"VANCE: The wind log is complete: every gust of the night",
+	"BRAM: So you lay on your back under a hole",
+	"ODALYS: I looked up B Shift. BNH has them down",
+	"ODALYS: Form 12 has come in, signed. B Shift",
+	"ODALYS: Two hundred and twelve letters. I run a post",
+	"ODALYS: I heard the bell from here. That can",
+	"ODALYS: A small card has reached me by post.",
+	"ODALYS: I rang the Quiet House this morning.",
+]
+
+
+static func is_old_notice(line: String) -> bool:
+	return OLD_NOTICES.any(func(start: String) -> bool: return line.begins_with(start))
+
+
 ## Quest dialogue has no QUEST prefix in the saved phone log. Recover those
 ## notices from the quest data when a HUD is rebuilt.
 static func dialogue_notices() -> Dictionary:
