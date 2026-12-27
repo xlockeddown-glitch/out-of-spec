@@ -335,7 +335,7 @@ static func plant_places() -> Dictionary[String, Array]:
 				if roll <= 0.0:
 					break
 			var shore: float = WestRiver.shore_m(at)
-			if shore < PLANTS[model].x or shore > PLANTS[model].y or WestRiver.gap_m(at) > 2.6 or WestRiver.on_bridge(at, 1.2):
+			if at.distance_to(Fishing.RACK) < 1.1 or shore < PLANTS[model].x or shore > PLANTS[model].y or WestRiver.gap_m(at) > 2.6 or WestRiver.on_bridge(at, 1.2):
 				continue
 			(out[model] as Array).append(Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * size), Vector3(at.x, _ground(at), at.y)))
 	return out

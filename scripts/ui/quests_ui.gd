@@ -329,6 +329,8 @@ func _card(row: Dictionary, is_pinned: bool = false, can_wait: bool = false) -> 
 		card.set_meta(&"not_now_button", not_now)
 		top.add_child(not_now)
 	inner.add_child(_text(QuestLog.step_text(row), DIM, 16))
+	if quest_id in ["somethings_biting", "daily_rill_river", "the_old_one", "pucker_up"] and str(row.step).begins_with("Catch") and not GameState.fishing_poles.has(GameState.local_player_id):
+		inner.add_child(_text(Fishing.NEED_POLE, DIM, 16))
 	_add_ring(card)
 	card.gui_input.connect(_on_card_gui_input.bind(quest_id, card))
 	return card

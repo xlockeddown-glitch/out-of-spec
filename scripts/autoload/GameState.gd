@@ -76,6 +76,7 @@ signal phobos_finds_changed  # a Phobos station find was taken today, on deck 1 
 signal cooking_changed  # recipes_known or dishes_held changed (slice 330)
 signal hydro_changed  # hydro_trays changed (slice 328B)
 signal fish_market_changed  # fish_market changed: a catch was sold
+signal fishing_poles_changed
 signal fish_paid_changed  # fish_paid changed: the Deep water notebook tab can appear (slice 712)
 signal trade_changed  # trade_day or trade_log changed (slice 328B)
 signal prospecting_changed  # prospect_log changed (slice 328B)
@@ -1486,6 +1487,7 @@ var skill_picks: Dictionary = {}
 ## Slice 326 fishing (scripts/systems/fishing.gd owns the shapes): each player's own catch log
 ## { player: { species: { count, best_cm, best_kg, best_stars } } } and fish bag
 ## { player: { species: [[length_cm, weight_kg, stars, fish id number], ...] } }. Nothing here is shared.
+var fishing_poles: Dictionary = {}  # player to {kind}, kept between trips
 var fish_log: Dictionary = {}
 var fish_bags: Dictionary = {}
 ## The last fish id number given out (each fish keeps its own, see Fishing.fish_items), and
@@ -1501,6 +1503,17 @@ var _fish_bites: Dictionary = {}
 var _fish_last_bite: Dictionary = {}
 
 
+func take_spare_pole(player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	if FarmCommands.guest or not Fishing.at_rack(self, who):
+		return "Walk up to the pole rack."
+	if fishing_poles.has(who):
+		return "You already have a fishing pole."
+	fishing_poles[who] = {"kind": "spare"}
+	fishing_poles_changed.emit()
+	return ""
+
+
 ## Host: a fish takes the line at `spot_id`. Returns { ok, difficulty, level } (the species
 ## stays with the host until the reel) or { ok: false, reason }. The rod waits on this
 ## answer, then plays the minigame and calls fish_reel with how well it went.
@@ -1513,6 +1526,8 @@ func fish_bite(spot_id: String, player_id: String = "") -> Dictionary:
 		return { "ok": false, "escaped": true, "reason": "The last fish got away." }
 	if not Fishing.at_spot(self, player, spot_id):
 		return { "ok": false, "reason": "You are not at that water." }
+	if not fishing_poles.has(player):
+		return {"ok": false, "reason": Fishing.NEED_POLE}
 	if now - int(_fish_last_bite.get(player, now - Fishing.BITE_COOLDOWN_MSEC)) < Fishing.BITE_COOLDOWN_MSEC:
 		return { "ok": false, "retry": true, "reason": "The line is still settling." }
 	var bite: Dictionary = Fishing.bite(self, player, spot_id)
@@ -2084,7 +2099,7 @@ const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "s
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
 	"robot_proposals", "rejection_paid",
-	"fish_market", "skip_day", "skip_records", "bottle_post",
+	"fish_market", "fishing_poles", "skip_day", "skip_records", "bottle_post",
 	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "npc_moods", "npc_bonds", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "trip_on_foot", "_ore_at_entry", "zones_unlocked",
@@ -3020,6 +3035,10 @@ func farm_from_dict(data: Dictionary) -> String:
 	ZoneDepth.arrive_from = ""  # a load or a join forgets a ruin visit's parked pose (slice 324)
 	MealBuffs.clear()
 	put_farm(data)
+	if not data.has("fishing_poles"):
+		for who: String in [HOST_PLAYER_ID] + guest_ids.values():
+			if skill_xp(Fishing.SKILL, who) > 0 or not fish_bags.get(who, {}).is_empty() or not fish_log.get(who, {}).is_empty() or not fish_paid.get(who, {}).is_empty():
+				fishing_poles[who] = {"kind": "spare"}
 	elevator_state = ElevatorCase.filled(elevator_state)
 	pairing_state = Pairing.from_save(pairing_state)
 	# Treat a loaded or joined farm's history as read. The quests view still
@@ -3105,6 +3124,7 @@ func farm_from_dict(data: Dictionary) -> String:
 		QuestEngine.backfill_recipe_rewards(self)
 		_teach_found_recipes(local_player_id)
 	farm_loaded.emit()
+	fishing_poles_changed.emit()
 	npc_moods_changed.emit()
 	lab_xp_changed.emit()
 	quests_changed.emit()
@@ -5604,6 +5624,8 @@ func _forget_a_guest(players: Array[String]) -> void:
 				crockery_changed.emit()
 			if survey_rows.erase(player_id):
 				nails_changed.emit()
+			if fishing_poles.erase(player_id):
+				fishing_poles_changed.emit()
 			fish_log.erase(player_id)
 			fish_bags.erase(player_id)
 			if chimes.get("players", {}).erase(player_id):

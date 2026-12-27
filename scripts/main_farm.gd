@@ -2195,19 +2195,23 @@ func _talk_to_npc(id: String) -> void:
 func _frost_pool_target() -> Dictionary:
 	if CoopWalkers.is_riding(GameState.local_player_id):
 		return {}
+	var who: String = GameState.local_player_id
+	if not GameState.fishing_poles.has(who) and Fishing.at_rack(GameState, who):
+		return {"at": ClaimPatch.ground(Fishing.RACK) + Vector3.UP, "verb": "Take a spare pole", "action": &"interact", "rack": true}
 	var frost_pool: Dictionary = _frost_pool_in_reach()
 	if frost_pool.is_empty():
 		return {}
 	if not CoopWalkers.is_out_on_farm(GameState.local_player_id):
 		return {"at": frost_pool.at, "verb": Fishing.GET_OUT, "action": &"get_out_in"}
-	return {"at": frost_pool["at"], "verb": frost_pool["verb"], "action": &"interact", "away_m": frost_pool["away_m"]}
+	var words: String = "Fish" if GameState.fishing_poles.has(who) else Fishing.NEED_POLE
+	return {"at": frost_pool["at"], "verb": words, "spot": frost_pool.spot, "action": &"interact", "away_m": frost_pool["away_m"]}
 
 
 ## True when the key would fish the frost pool: it is the verb verb_target settles on
 ## (so riders, and the rover and pad verbs, win over it).
 func _frost_pool_chosen() -> bool:
 	var frost_pool: Dictionary = _frost_pool_in_reach()
-	return not frost_pool.is_empty() and verb_target().get("verb", null) == frost_pool["verb"]
+	return not frost_pool.is_empty() and verb_target().get("spot", "") == frost_pool.spot
 
 
 ## True when the tunnel mouth would take the rover: open, and no one else drives.
@@ -3220,6 +3224,7 @@ func _show_dug() -> void:
 
 
 func _on_farm_loaded_rovers() -> void:
+	_rack_visit += 1
 	_rover.set_rover_id(GameState.rover_for(GameState.local_player_id))
 	_sync_other_rovers()
 
@@ -3364,11 +3369,27 @@ func _frost_pool_in_reach() -> Dictionary:
 		"away_m": maxf(0.0, me.distance_to(Vector2(shape.x, shape.y)) - shape.z)}
 
 
+var _rack_visit: int = 0
+
+
+func _take_pole() -> void:
+	var visit: int = _rack_visit
+	var answer: Variant = await FarmCommands.request(&"take_spare_pole")
+	if visit != _rack_visit or not is_inside_tree():
+		return
+	if FarmCommands.guest and FarmCommands._no_answer.get(&"take_spare_pole", false):
+		_hud.push_log("No answer from the host. Check your Tool Roll for the pole.")
+	elif answer != "":
+		_hud.push_log(str(answer))
+	else:
+		_hud.push_log("You took a spare pole.")
+
+
 func _fish_frost_pool() -> void:
 	var spot_id: String = str(_frost_pool_in_reach().get("spot", "frost_hole"))
 	if not Fishing.at_spot(GameState, GameState.local_player_id, spot_id):
 		return
-	var why: String = Fishing.gate_reason(spot_id, GameState.skill_level("fishing"))
+	var why: String = Fishing.cast_reason(spot_id)
 	if why != "":
 		_hud.push_log(why)
 		return
@@ -3621,6 +3642,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and verb_target().has("short") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 407: BNH's buying meter
 		ShortUI.open_for(self)
+	elif event.is_action_pressed(&"interact") and verb_target().has("rack") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()
+		_take_pole()
 	elif event.is_action_pressed(&"interact") and _frost_pool_chosen() and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_fish_frost_pool()

@@ -15,6 +15,7 @@ func _state() -> GameStateScript:
 	gs.build_registry()
 	gs.set_world_seed(326326)
 	gs.local_player_id = ME
+	gs.fishing_poles[ME] = {"kind": "spare"}
 	gs.set_meta(&"saved_clock", GameClock.elapsed_days)
 	GameClock.elapsed_days = 0.125
 	return gs
@@ -337,7 +338,8 @@ func test_every_crawl_spot_works_inside_its_area_and_farm_spots_on_the_farm() ->
 			problems.append("%s has no areas key in fish.json." % spot_id)
 			continue
 		for area_id: Variant in areas:
-			CoopWalkers.in_area[ME] = { "area": str(area_id), "pose": [0.0, 0.0, 0.0, 0.0, 0.0] }
+			var pool: Vector3 = WalkArea.get_area(area_id).cell_to_world(Fishing.AREA_SPOT_CELLS[area_id][1])
+			CoopWalkers.in_area[ME] = { "area": str(area_id), "pose": [pool.x, pool.y, pool.z, 0.0, 0.0] }
 			if not Fishing.at_spot(gs, ME, spot_id):
 				problems.append("%s should work for a player inside %s." % [spot_id, area_id])
 			if Fishing.at_spot(gs, ME, "farm_tank") or Fishing.at_spot(gs, ME, "frost_hole"):

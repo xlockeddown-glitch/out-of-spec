@@ -728,6 +728,8 @@ func nearest_target() -> Dictionary:
 		return {}
 	var click: Variant = interaction[1]
 	var hint: String = (click as Clickable).hint if is_instance_valid(click) else ""
+	if best.begins_with("fish:") and not GameState.fishing_poles.has(GameState.local_player_id):
+		hint = Fishing.NEED_POLE
 	if hint == "":
 		hint = "[%s] use" % Controls.prompt(&"interact")
 	return {"call": interaction[0], "hint": hint}
@@ -744,7 +746,7 @@ func _shout() -> void:
 
 ## Slice 326: E at a pool opens the fishing panel (the level gate answers in it).
 func _fish_at(spot_id: String) -> void:
-	var why: String = Fishing.gate_reason(spot_id, GameState.skill_level("fishing"))
+	var why: String = Fishing.cast_reason(spot_id)
 	if why != "":
 		_toast(why)
 		return
@@ -1629,7 +1631,7 @@ func _build_props() -> void:
 		if pool.id in Fishing.LOCAL_POOLS:
 			_ripple_pool = basin
 		_root.add_child(TunnelLook.label(Fishing.spot_name(str(pool["id"])).to_upper(), at + Vector3(0.0, 1.2, 0.0), POOL_COLOR))
-		_click(at, "%s: press %s to fish." % [Fishing.spot_name(str(pool["id"])), Controls.prompt(&"interact")], _fish_at.bind(str(pool["id"])), "fish:" + str(pool["id"]), pool.id in Fishing.LOCAL_POOLS)
+		_click(at, "%s: press %s to fish." % [Fishing.spot_name(str(pool["id"])), Controls.prompt(&"interact")], _fish_at.bind(str(pool["id"])), "fish:" + str(pool["id"]), true)
 	pieces = WalkAreaPieces.new(self)
 	pieces.build(_root)
 	_build_puzzle_props()

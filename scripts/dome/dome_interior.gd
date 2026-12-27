@@ -462,7 +462,12 @@ func _build_fish_tank() -> void:
 	shape.shape = hit
 	shape.position = Vector3(0.0, 0.3, 0.0)
 	click.add_child(shape)
-	click.clicked.connect(func() -> void: FishingUI.open_fishing($UI, "farm_tank"))
+	click.clicked.connect(func() -> void:
+		var why: String = Fishing.cast_reason("farm_tank")
+		if why != "":
+			_toast(why)
+		else:
+			FishingUI.open_fishing($UI, "farm_tank"))
 	tank.add_child(click)
 	add_child(tank)
 
@@ -570,6 +575,8 @@ func _process(delta: float) -> void:
 				next_hint = _plain_hint()
 		else:
 			next_hint = SILK_HINT if _gives_silk(shown) else shown.hint if shown.hint != "" else _plain_hint()
+			if shown.name == &"FishTankClick" and not GameState.fishing_poles.has(GameState.local_player_id):
+				next_hint = Fishing.NEED_POLE
 	if _hint_label.text != next_hint:
 		_hint_label.text = next_hint
 
@@ -610,6 +617,8 @@ func _update_verb_prompt() -> void:
 
 
 func _name_of(item: Clickable) -> String:
+	if item.name == &"FishTankClick" and not GameState.fishing_poles.has(GameState.local_player_id):
+		return Fishing.NEED_POLE
 	if _gives_silk(item):
 		return SILK_NAME
 	return item.hint if item.hint != "" else String(item.name)

@@ -15,6 +15,7 @@ func test_a_guest_must_reach_the_shore_and_only_their_own_line_counts() -> Strin
 	return _play(func(farm: GameStateScript, guest: Node) -> String:
 		var copy: GameStateScript = guest.commands.state
 		var who: String = copy.local_player_id
+		farm.fishing_poles[who] = {"kind": "spare"}
 		farm.pucker_state["mark"] = "q5"
 		_walk(HOST, PuckerLook.REFUGE_AT)
 		_walk(who, Vector2.ZERO)
