@@ -1725,6 +1725,16 @@
     "sha256": "b77989f2465c55e25d098ec1a79f628875e4bfa42444cd4db830334d99dcab8d",
     "unit": 0.05
   },
+  "field_meter_fm3": {
+    "root": "field_meter_fm3",
+    "parts": ["prop"],
+    "min": [-3.0, 0.0, -5.0],
+    "max": [3.0, 4.0, 5.0],
+    "sha256": "5b5e4132dffa514d46a5c1d912e687ee037e34f1a5967a7c749ea5d0832acf10",
+    "glowing_materials": [],
+    "unit": 0.025,
+    "triangle_budget": 3000
+  },
   "field_survey_tripod": {
     "root": "field_survey_tripod",
     "parts": [
@@ -1991,6 +2001,76 @@
     "unit": 0.1,
     "triangle_budget": 6000
   },
+  "maybe_cannon": {
+    "root": "maybe_cannon",
+    "parts": ["barrel", "beans", "bolt", "bore", "clamp", "emit_aim", "feed", "gasket", "hopper", "pivot", "runners", "sight", "stand", "straps"],
+    "min": [-14.0, 0.0, -12.0],
+    "max": [14.0, 32.0, 12.0],
+    "sha256": "ed60f0a66d0e1d3262fa368b76eab27d8eedc417437362b76db976523bfa19ac",
+    "glowing_materials": ["emit_C34843", "emit_FF8D78"],
+    "unit": 0.05,
+    "triangle_budget": 3000
+  },
+  "maybe_choir": {
+    "root": "maybe_choir",
+    "parts": ["bulbs", "cushion", "faces", "glints", "riser", "scarves", "studs", "tassels", "thread", "ticks", "tubes"],
+    "min": [-14.0, 0.0, -12.0],
+    "max": [14.0, 32.0, 12.0],
+    "sha256": "be248459b8731a9a3039f2e7d5bbccc339e9471cf96075cfdc1d0039b80afabd",
+    "glowing_materials": [],
+    "unit": 0.05,
+    "triangle_budget": 3000
+  },
+  "maybe_chute": {
+    "root": "maybe_chute",
+    "parts": ["dial", "mail", "mouth", "pan", "parcel", "pipe", "scale", "string", "tag", "tray"],
+    "min": [-18.0, 0.0, -12.0],
+    "max": [18.0, 44.0, 12.0],
+    "sha256": "dce2ac9a525f46c75ed9a6cee9dbe6aeac0ebf85dd3e47a8b6f3fd09af9a3263",
+    "glowing_materials": [],
+    "unit": 0.05,
+    "triangle_budget": 3000
+  },
+  "maybe_door": {
+    "root": "maybe_door",
+    "parts": ["braces", "feet", "frame", "handle", "panel", "rail", "rollers", "straps", "sun", "thermometer"],
+    "min": [-14.0, 0.0, -12.0],
+    "max": [14.0, 32.0, 12.0],
+    "sha256": "6d77bf96a0cf83f23c97e8ac894aecb1c45ff6d95c860324a3fccbf9f20002a1",
+    "glowing_materials": [],
+    "unit": 0.05,
+    "triangle_budget": 3000
+  },
+  "maybe_heater": {
+    "root": "maybe_heater",
+    "parts": ["coals", "dial", "feet", "fins", "flue", "grille", "knob", "needle", "stove"],
+    "min": [-14.0, 0.0, -12.0],
+    "max": [14.0, 32.0, 12.0],
+    "sha256": "af8fc513a2cbf0dfd4005a3566a1e8be90fb68faea94cb6c990586dbe57f0d10",
+    "glowing_materials": [],
+    "unit": 0.05,
+    "triangle_budget": 3000
+  },
+  "maybe_kettle": {
+    "root": "maybe_kettle",
+    "parts": ["enamel", "feet", "flower", "handle", "hinges", "lever", "lid", "shine", "spout", "spring", "whistle"],
+    "min": [-11.0, 0.0, -8.0],
+    "max": [11.0, 20.0, 8.0],
+    "sha256": "c998876410983ed855c4874dfe51449ff29c7eeab49d68d7a328228a653b8ee7",
+    "glowing_materials": [],
+    "unit": 0.025,
+    "triangle_budget": 3000
+  },
+  "maybe_old_thermometer": {
+    "root": "maybe_old_thermometer",
+    "parts": ["bulb", "gap", "plate", "ring", "scale", "thread", "ticks", "tube"],
+    "min": [-3.5, 0.0, -2.0],
+    "max": [3.5, 20.0, 2.0],
+    "sha256": "54aae8706d52a1d27c20b0c2750712864f587b3ddd05971eb3dd56c571af05c0",
+    "glowing_materials": [],
+    "unit": 0.025,
+    "triangle_budget": 3000
+  },
   "maybe_robot": {
     "root": "maybe_robot",
     "parts": [
@@ -2030,6 +2110,16 @@
       1.6,
       1.2
     ]
+  },
+  "maybe_scale": {
+    "root": "maybe_scale",
+    "parts": ["base", "beam", "cushion", "dial", "flags", "leaves", "needle", "pan", "pivot", "post", "ribbons", "rosette", "turnip"],
+    "min": [-14.0, 0.0, -12.0],
+    "max": [14.0, 32.0, 12.0],
+    "sha256": "dbe0f8f201775d8512c05f891c5710f3f276ce81661b81c495701ecd1c7ac4a2",
+    "glowing_materials": [],
+    "unit": 0.05,
+    "triangle_budget": 3000
   },
   "maybe_shed": {
     "root": "maybe_shed",

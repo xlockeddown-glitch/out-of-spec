@@ -103,8 +103,7 @@ func test_beam_pivot_and_barrel_fittings() -> String:
 			var face := Vector3(dial.get_center().x, dial.get_center().y, dial.position.z)
 			_check(face.distance_to(BarrelSite.DIAL_AT) < 0.002 and site._needle.position.z < face.z, "Dial centre")
 			var reading: float = kg + (50.0 if state.weight else 0.0)
-			_check(is_equal_approx(site._needle.rotation.z, wrapf(BarrelSite.needle_roll(reading), -PI, PI)) or
-				is_equal_approx(cos(site._needle.rotation.z - BarrelSite.needle_roll(reading)), 1.0), "Needle reading")
+			_check(absf(angle_difference(site._needle.rotation.z, BarrelSite.needle_roll(reading))) < 0.0001, "Needle reading")
 			_check(_bounds(vessel, tank, "bezel").grow(0.02).has_point((tank.get_node("Full") as Label3D).position), "Full label")
 			_check(_bounds(vessel, tank, "tank").grow(0.07).has_point(site._sold.position), "Sold label")
 			_check(_bounds(bell, site._weight, "stamp").grow(0.01).has_point((site._weight.get_node("Stamp") as Label3D).position), "Weight label")
@@ -177,4 +176,94 @@ func test_patch_and_town_share_the_rover() -> String:
 	_check((mark.get_node("MarkText") as Label3D).position.distance_to(face + Vector3.BACK * 0.02) < 0.001, "Bearing text")
 	town.free()
 	patch.free()
+	return ", ".join(_errors)
+
+
+func _door_fit(model: Node3D, slide: float) -> void:
+	var panel: AABB = _bounds(model, model, "panel")
+	var frame: AABB = _bounds(model, model, "frame")
+	_check(absf(panel.position.x + 9 - slide) < 0.02 and absf(panel.size.x - 19) < 0.01, "Door width or travel")
+	_check(absf(panel.position.y - 3) < 0.01 and absf(panel.end.y - 27) < 0.01, "Door misses track")
+	_check(panel.end.z < frame.position.z and panel.end.x > 9.9 and panel.position.x < 10, "Door catches jamb or leaves rail")
+	_check(panel.grow(2).intersects(_bounds(model, model, "thermometer")), "Thermometer left behind")
+
+
+func test_the_room_and_both_benches() -> String:
+	_errors.clear()
+	var tree := Engine.get_main_loop() as SceneTree
+	var area: String = WalkAreaScene.area_id
+	var cell: Vector2i = WalkAreaScene.arrive_cell
+	var was: Dictionary = GameState.maybe_state
+	var ending: String = GameState.maybe_ending
+	GameState.maybe_state = MaybeCase.clean()
+	for episode: Dictionary in MaybeCase.episodes():
+		GameState.maybe_state.solved.append(episode.id)
+	GameState.maybe_ending = "lesson"
+	WalkAreaScene.area_id = MaybeShed.ID
+	WalkAreaScene.arrive_cell = Vector2i(-1, -1)
+	var scene := (load(WalkAreaScene.SCENE_PATH) as PackedScene).instantiate() as WalkAreaScene
+	tree.root.add_child(scene)
+	var room := scene.find_child("MaybeRoom", true, false) as MaybeRoom
+	var machines: Dictionary[String, Node3D] = {"cannon": room._cannon, "chute": room._chute, "heater": room._heater,
+		"choir": room._choir, "door": room._noon_door, "scale": room._duel_scale}
+	for key: String in machines:
+		var machine: Node3D = machines[key]
+		var model: Node3D = _model(machine, "maybe_" + key)
+		_check(machine.visible and absf(_bounds(model, room).position.y) < 0.002, key + " off floor")
+		if key == "door":
+			_door_fit(model, 0)
+		if key == "scale":
+			var face: AABB = _bounds(model, model, "dial")
+			_check(face.end.is_equal_approx(Vector3(8, 32, 8)) and _bounds(model, model, "needle").position.z < face.position.z, "Duel pointer")
+		if key == "choir":
+			_check(absf(_bounds(model, machine, "cushion").end.y - MaybeRoom.CUSHION.y) < 0.001, "Soloist seat")
+	var old: Node3D = _model(room._old_thermometer, "maybe_old_thermometer", 0.025)
+	_check(room._old_thermometer.transform == MaybeRoom.ON_SHELF and _bounds(old, old, "gap").get_center().y == 13, "Broken thread")
+	_model(room._kettle, "maybe_kettle", 0.025)
+	var bench := room._kettle.get_parent() as Node3D
+	var meter: Node3D = _model(bench, "field_meter_fm3", 0.025, 3)
+	_check(meter.position == Vector3(0.35, 0.9, 0.3) and is_equal_approx(room._kettle.position.y, 0.9), "Bench top")
+	scene.free()
+	WalkAreaScene.area_id = area
+	WalkAreaScene.arrive_cell = cell
+	GameState.maybe_state = was
+	GameState.maybe_ending = ending
+	var bay := BuyingMeter.build()
+	var scale := bay.get_node("Bay/BramScale") as Node3D
+	_model(scale, "maybe_scale")
+	_check(scale.position == ClaimPatch.ground(BuyingMeter.SCALE_AT), "Bram's scale")
+	bay.free()
+	var gift := StationGiftModel.of(StationGifts.parts("east_shelter")[0])
+	tree.root.add_child(gift)
+	var shelf := gift.find_children("*", "ModelSlot", true, false)[0] as ModelSlot
+	_model(shelf, "maybe_kettle", 0.028)
+	_check(is_equal_approx(shelf.position.y, 0.88), "Shelter shelf")
+	gift.free()
+	return ", ".join(_errors)
+
+
+func test_sliding_leaf_and_rover_rest() -> String:
+	_errors.clear()
+	var town := WonkyColony.new()
+	var model: Node3D = _model(town.props.door, "maybe_door", WonkyColony.DOOR_VOXEL_M, 1)
+	var paused: bool = GameClock.paused
+	var reduced: bool = GameSettings.reduced_effects()
+	GameSettings.set_reduced_effects(false)
+	GameClock.paused = false
+	town._look_left_s = 30
+	for near: bool in [false, true, false]:
+		town._somebody_near = near
+		town._process(1)
+		_door_fit(model, WonkyColony.LEAF_M / WonkyColony.DOOR_VOXEL_M if near else 0.0)
+	for pause: bool in [true, false]:
+		GameClock.paused = pause
+		GameSettings.set_reduced_effects(not pause)
+		town._process(0)
+		var truck: Transform3D = town.props.rover.transform
+		town._somebody_near = true
+		town._process(1)
+		_check(town.props.rover.transform == truck and is_zero_approx(town._open_m), "Town kept moving")
+	GameClock.paused = paused
+	GameSettings.set_reduced_effects(reduced)
+	town.free()
 	return ", ".join(_errors)

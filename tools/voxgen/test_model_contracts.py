@@ -303,7 +303,7 @@ def test_contracts_file_layout_and_completeness():
     raw_text = CONTRACTS_PATH.read_text(encoding="utf-8")
     loaded = json.loads(raw_text)
     keys = list(loaded.keys())
-    assert len(keys) == 169
+    assert len(keys) == 178
     assert keys == sorted(keys)
     assert set(ALLOWED_ROOT_DIFFS) <= set(keys)
     assert set(ALLOWED_PART_DIFFS) <= set(keys)
@@ -625,3 +625,23 @@ def test_marmalade_rebuild(name: str, tmp_path: Path) -> None:
         else:
             np.testing.assert_array_equal(*arrays)
     assert docs[0] == docs[1]
+
+
+@pytest.mark.parametrize("name", sorted(shop.MODELS))
+def test_marmalade_closed_surfaces(name: str) -> None:
+    from collections import Counter
+
+    for part, paints in shop.MODELS[name]().parts.items():
+        # Weld across paint boundaries. Each edge must return in reverse.
+        edges: Counter = Counter()
+        volume = 0.0
+        for chunks in paints.values():
+            for points, normals, faces in chunks:
+                assert np.allclose(np.linalg.norm(normals, axis=1), 1, atol=1e-5)
+                xyz = points.astype("<f4")
+                vertices = list(map(tuple, xyz))
+                for a, b, c in faces:
+                    edges.update([(vertices[a], vertices[b]), (vertices[b], vertices[c]), (vertices[c], vertices[a])])
+                tri = xyz[faces]
+                volume += np.sum(tri[:, 0] * np.cross(tri[:, 1], tri[:, 2])) / 6
+        assert volume > 0 and all(edges[b, a] == n for (a, b), n in edges.items()), part
