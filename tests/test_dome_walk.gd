@@ -216,7 +216,8 @@ func test_one_name_at_a_time_and_no_flicker() -> String:
 		await _frames()
 		if walk.target != dome.get_node("CalStation/HydroponicTrays") or _labels() != 1:
 			return "Facing the trays: %d, %s." % [_labels(), walk.sign.text]
-		_stand(2.8, 1.15, Vector2.UP)
+		# Far enough that both benches on this table sit inside the aim, at the same distance.
+		_stand(2.8, 1.75, Vector2.UP)
 		await _frames()
 		var first: Clickable = walk.target
 		for i: int in 60:
@@ -337,8 +338,15 @@ func _corners() -> String:
 	return problem
 
 
+func _drop_hint_file() -> void:
+	var file: String = ProjectSettings.globalize_path("user://walk_first.cfg")
+	if FileAccess.file_exists(file):
+		DirAccess.remove_absolute(file)
+
+
 func test_hint_survives_a_save_and_load() -> String:
 	var path: String = GameSettings.path
+	_drop_hint_file()
 	GameSettings.path = "user://walk_first.cfg"
 	GameSettings.reset()
 	var problem: String = await State.new()._with_state(func() -> String:
@@ -362,4 +370,5 @@ func test_hint_survives_a_save_and_load() -> String:
 		return "" if first != again and GameSettings.first_dome_visit("player_2") else "The hint belongs to each player once.")
 	GameSettings.path = path
 	GameSettings.reset()
+	_drop_hint_file()
 	return problem
