@@ -360,6 +360,7 @@ func test_all_steps_from_each_device_beside_the_phone() -> String:
 		if away: GameSettings.toggle_phone()
 		var phone: FieldPhoneHUD = preload("res://ui/field_phone_hud.tscn").instantiate()
 		root.add_child(phone)
+		FishingUI._forget_seen()  # another suite may have shown a smaller mark
 		var ui: FishingUI = FishingUI.open_fishing(root, TANK)
 		ui.set_process(false)
 		var why: String = ""
