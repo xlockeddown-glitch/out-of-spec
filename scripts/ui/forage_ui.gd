@@ -135,9 +135,10 @@ func _input(event: InputEvent) -> void:
 	var dig: bool = _bar != null and _bar.style == "dig"
 	if event is InputEventMouseButton:
 		# CLOSE needs its own release. Only take one that began on the track.
-		if event.button_index != MOUSE_BUTTON_LEFT or (not event.pressed and not _held) \
+		if event.button_index != MOUSE_BUTTON_LEFT or (not event.pressed and not _mouse) \
 				or (event.pressed and not _track.get_global_rect().has_point(event.position)):
 			return
+		_mouse = event.pressed
 		if event.pressed and dig:
 			_bar.select(clampi(floori(4 * (event.position.x - _track.global_position.x) / _track.size.x), 0, 3))
 	elif dig and _track.has_focus() and (event.is_action_pressed(&"ui_left") or event.is_action_pressed(&"ui_right")):

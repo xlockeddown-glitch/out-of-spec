@@ -21,8 +21,14 @@ func test_calendar_and_mastery() -> String:
 			ids.append("%s_%d" % [kind, i])
 	for world_seed: int in [0, 1, 7, 384, 793, 424242]:
 		var held: int = lucky
+		var pearls: int = 0
 		for day: int in range(1, 301):
 			days += 1
+			for id: String in ["dew_0", "dew_1", "dew_2"]:
+				var evening: bool = ForageBar.lucky(world_seed, day, id, true)
+				if evening != ForageBar.lucky(world_seed, day + 1, id):
+					return "A pearl changed at dawn on day %d." % day
+				pearls += int(evening)
 			var before: int = lucky
 			for id: String in ids:
 				var kind: String = id.get_slice("_", 0)
@@ -41,6 +47,8 @@ func test_calendar_and_mastery() -> String:
 			met += int(lucky > before)
 			if lucky - before > 2:
 				return "Too many lucky finds."
+		if pearls != 15:
+			return "Seed %d has %d lucky pearls in 300 days." % [world_seed, pearls]
 		if lucky - held < 90 or lucky - held > 210:
 			return "Seed %d has %d lucky finds in 300 days." % [world_seed, lucky - held]
 	var scale: float = 1.0 / days
@@ -101,7 +109,8 @@ func _pay(farm: GameStateScript, _today: Array[Dictionary]) -> String:
 		if not start.ok or start.size() != 3:
 			return "Bad opening %s" % [start]
 		farm.stone = StonePieces.MAX_STONE
-		if _finish_find(farm, 850).get("reason") != "The stone store is full. The find is still here." or not farm.forage_taken.is_empty():
+		if _finish_find(farm, 850).get("reason") != "The stone store is full. The find is still here." \
+				or not farm.forage_taken.is_empty() or farm._foraging.has(ME):
 			return "Finished without room."
 		farm.stone = StonePieces.MAX_STONE - 1
 		if not _open(farm, id).ok or _finish_find(farm, 850).get("count") != 1 or farm.stone != StonePieces.MAX_STONE or id not in farm.forage_taken_today():
@@ -472,6 +481,8 @@ func _mouse() -> String:
 	var before: Callable = FarmCommands.remote
 	var outside: Dictionary = CoopWalkers.out.duplicate(true)
 	var calls: Array[StringName] = []
+	var setting: int = MinigameSettings.mode()
+	MinigameSettings.set_mode(MinigameSettings.Mode.STANDARD)
 	FarmCommands.guest = true
 	FarmCommands.remote = func(action: StringName, _args: Array) -> Variant:
 		calls.append(action)
@@ -480,7 +491,9 @@ func _mouse() -> String:
 		return {"ok": true, "style": "brush", "ticket": 42}
 	CoopWalkers.stand(GameState.local_player_id, Vector3.ZERO)
 	var why: String = ""
-	for game: String in ["forage", "mine"]:
+	for round: Array in [["forage", false], ["mine", false], ["forage", true], ["mine", true]]:
+		var game: String = round[0]
+		calls.clear()
 		var page: GatherPanel = ForageUI.new() if game == "forage" else MiningUI.new()
 		root.add_child(page)
 		page.set_process(false)
@@ -500,11 +513,18 @@ func _mouse() -> String:
 			why = "The %s track missed a release." % game
 		var button: Button = page.find_children("*", "Button", true, false)[0]
 		var at: Vector2 = button.get_global_rect().get_center()
+		if round[1]:
+			# A held key must not turn CLOSE's release into the track's.
+			page._track.grab_focus()
+			root.push_input(preload("res://tests/test_claim_world.gd").new()._press(KEY_E))
+			if not page._held:
+				why = "The key did nothing in " + game
 		_click(root, at, true)
 		_click(root, at, false)
 		if not page._closed or not calls.has(StringName(game + "_cancel")):
-			why = "CLOSE did nothing with the mouse in " + game
+			why = "CLOSE did nothing with the mouse in %s, key held: %s" % round
 			page.close()
+	MinigameSettings.set_mode(setting)
 	CoopWalkers.out.assign(outside)
 	FarmCommands.remote = before
 	return why
@@ -519,6 +539,8 @@ func _mastered() -> String:
 	var before: Callable = FarmCommands.remote
 	var outside: Dictionary = CoopWalkers.out.duplicate(true)
 	var calls: Array = []
+	var setting: int = MinigameSettings.mode()
+	MinigameSettings.set_mode(MinigameSettings.Mode.STANDARD)
 	FarmCommands.guest = true
 	FarmCommands.remote = func(action: StringName, args: Array) -> Variant:
 		calls.append([action, args])
@@ -549,6 +571,7 @@ func _mastered() -> String:
 			if calls != [[&"take_forage", ["stone_0", 7]]] or not page.paid or not page._closed:
 				why = "A tap by %s gave %s." % [way, calls]
 				page.close()
+	MinigameSettings.set_mode(setting)
 	CoopWalkers.out.assign(outside)
 	FarmCommands.remote = before
 	return why

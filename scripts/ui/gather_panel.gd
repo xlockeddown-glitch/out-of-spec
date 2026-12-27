@@ -16,6 +16,7 @@ var _pending: bool = false
 var _waiting: bool = false
 var _closed: bool = false
 var _held: bool = false
+var _mouse: bool = false  # a mouse press began on the track, whatever a key or pad button is doing
 
 
 func _ready() -> void:
@@ -92,6 +93,7 @@ func close(words: String = "") -> void:
 		return
 	_closed = true
 	_held = false
+	_mouse = false
 	_stop_game()
 	hide()
 	if _waiting:

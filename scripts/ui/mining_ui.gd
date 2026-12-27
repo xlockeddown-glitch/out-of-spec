@@ -86,9 +86,10 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton:
 		# CLOSE needs its own release. Only take one that began on the track.
-		if event.button_index != MOUSE_BUTTON_LEFT or (not event.pressed and not _held) \
+		if event.button_index != MOUSE_BUTTON_LEFT or (not event.pressed and not _mouse) \
 				or (event.pressed and not _track.get_global_rect().has_point(event.position)):
 			return
+		_mouse = event.pressed
 	elif not _track.has_focus() or not (event.is_action(&"interact") or event.is_action(&"ui_accept")):
 		return
 	accept_event()
