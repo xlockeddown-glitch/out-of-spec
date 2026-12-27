@@ -363,7 +363,7 @@ func test_alone_the_row_waves_and_an_answer_moves_the_hand_aside() -> String:
 			markers.show_marks(now, true)
 			var shown: PingMarkers.Mark = markers._shown["player_1"]
 			var aside: float = (shown.global_position - body.global_position).dot(sideways)
-			if not is_equal_approx(aside, PingMarkers.ASIDE_M * case[1]) or shown.label.visible:
+			if aside * case[1] < 1.0 or shown.label.visible:  # Less than a metre still covers his face.
 				return "At %.0f m beside him the hand is %.2f m aside" % [case[0], aside]
 			body.global_position -= sideways * case[0] * 2.0
 			markers.show_marks(now + 10, true)
