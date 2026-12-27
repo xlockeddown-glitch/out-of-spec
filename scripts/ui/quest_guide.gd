@@ -88,6 +88,11 @@ func _ready() -> void:
 	GameState.quests_changed.connect(_refresh_place)
 	GameState.farm_loaded.connect(_refresh_place)
 	GameState.tractor_job_changed.connect(_refresh_place)
+	GameState.recal_changed.connect(_refresh_place)
+	GameState.drift_exposure_changed.connect(_recal_changed)
+	GameState.oirm_changed.connect(_recal_changed)
+	GameState.calibration_recorded.connect(_recal_changed.unbind(1))
+	GameClock.day_started.connect(_recal_changed.unbind(1))
 	_refresh_place()
 
 
@@ -107,6 +112,11 @@ func _process(_delta: float) -> void:
 		_arrow.way = screen_way(_camera.global_basis, seen["from"], seen["at"])
 	_label.text = seen["text"]
 	_stand_by_phone()
+
+
+func _recal_changed() -> void:
+	if RecoveryChain.is_running(GameState):
+		_refresh_place()
 
 
 func _refresh_place() -> void:
@@ -168,6 +178,17 @@ static func showing(place: String, me: Vector2) -> Dictionary:
 ## Where `place` is now: { "name", "at", "within_m" }, with no "at" for a person who isn't
 ## here, or {} for a place nobody knows. Someone in the dome is shown by its airlock.
 static func where_is(place: String) -> Dictionary:
+	if place == "":
+		return {}
+	if place == "fuel_pump":
+		var pump: Vector3 = FarmFuel.PUMP_SPOT
+		return {"name": "Farm fuel pump", "at": Vector2(pump.x, pump.z), "within_m": FarmFuel.PUMP_REACH_M}
+	if place == "tractor":
+		var rid: String = GameState.rover_for(GameState.local_player_id)
+		var spot: Variant = GameState._rover_pose_now(rid)
+		if spot == null or GameState.rover_is_away(rid):
+			return {"name": ERRAND_TRACTOR}
+		return {"name": ERRAND_TRACTOR, "at": Vector2(spot.x, spot.z), "within_m": CoopWalkers.REACH_M}
 	var row: Variant = DataManager.get_value(TABLE, "places/" + place)
 	if place == "lin" and row == null:
 		row = { "name": NpcFigure.NAMES["lin"], "person": "lin" }
@@ -235,6 +256,8 @@ static func suggested(farm: Node, player_id: String) -> String:
 	for id: Variant in DataManager.get_value(TABLE, "opening", []):
 		if not QuestPin.declined(str(id)) and _is_open(farm, player_id, str(id)):
 			return str(id)
+	if RecoveryChain.is_running(farm) and not QuestPin.declined(RecoveryChain.QUEST) and _is_open(farm, player_id, RecoveryChain.QUEST):
+		return RecoveryChain.QUEST
 	return ""
 
 
@@ -245,6 +268,8 @@ static func _is_open(farm: Node, player_id: String, id: String) -> bool:
 ## The place of the step `player_id`'s guided quest is at, as the phone's quest line shows it, or "".
 static func pinned_place(farm: Node, player_id: String) -> String:
 	var id: String = guided(farm, player_id)
+	if id == RecoveryChain.QUEST:
+		return str(RecoveryChain.next_step(farm).get("place", ""))
 	if id == "":
 		return ""
 	var quest: Dictionary = DataManager.get_record(&"quests", id, "quests")

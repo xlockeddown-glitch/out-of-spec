@@ -162,3 +162,51 @@ func _tasks_fit(hud: FieldPhoneHUD) -> String:
 			if not box.has_area() or not Rect2(Vector2.ZERO, label.size).grow(1).encloses(box):
 				return "Tasks clipped letter %d in %s." % [i, label.text]
 	return ""
+
+
+func test_two_tractors_the_pump_waits_and_another_pin() -> String:
+	const Guides: GDScript = preload("res://tests/test_quest_guide.gd")
+	var guides: Guides = Guides.new()
+	return await PanelTests.new()._at_bench(func(_bench: CalBenchUI) -> String:
+		return await guides._apart(func() -> String:
+			guides._pin(RecoveryChain.QUEST)
+			if QuestGuide.pinned_place(GameState, HOST) != "cal_lab":
+				return "Take the job at the lab."
+			Recal.in_order(GameState, true)
+			GameState.get_sensor(Recal.HUMIDITY).cal_due_day = Recal.today() - 1
+			if not GameState.recal_start([], HOST).ok or not GameState.recal_send(HOST).ok:
+				return "Could not send the humidity standard."
+			if QuestGuide.pinned_place(GameState, HOST) != "" or not SurveyUI.SurveyMap.recal_mark().is_empty():
+				return "No arrow or mark while away: %s." % RecoveryChain.next_step(GameState)
+			GameState._receive_oirm_returns(Recal.today() + 1)
+			Recal.in_order(GameState)
+			GameState.suspect_units[GAUGE] = Recal.today()
+			var x: float = 30.0
+			for who: String in [HOST, "player_2"]:
+				GameState.local_player_id = who
+				GameState.park_rover(GameState.rover_for(who), Transform3D(Basis.IDENTITY, Vector3(x, 0, 24)))
+				var why: String = _aim(Vector2(x, 24))
+				if why != "":
+					return who + ": " + why
+				x += 10.0
+			GameState.local_player_id = HOST
+			GameState.suspect_units.erase(GAUGE)
+			GameState.suspect_units[METER] = Recal.today()
+			var why: String = _aim(Vector2(FarmFuel.PUMP_SPOT.x, FarmFuel.PUMP_SPOT.z))
+			if why != "":
+				return why
+			guides._pin("masa_public_lease", ["till"])
+			if QuestGuide.pinned_place(GameState, HOST) != "soil_probe" or not SurveyUI.SurveyMap.recal_mark().is_empty():
+				return "The other pin wins."
+			QuestPin.pin(RecoveryChain.QUEST)
+			GameState.recal_state.audit = Recal.today() + 1
+			return "" if QuestGuide.pinned_place(GameState, HOST) == "" else "No arrow during the audit wait."))
+
+
+func _aim(target: Vector2) -> String:
+	var place: String = QuestGuide.pinned_place(GameState, GameState.local_player_id)
+	var arrow: Dictionary = QuestGuide.showing(place, Vector2(80, 80))
+	var mark: Dictionary = SurveyUI.SurveyMap.recal_mark()
+	if arrow.get("at") != target or mark.get("at") != target:
+		return "Aim at %s, got %s and %s." % [target, arrow, mark]
+	return ""
