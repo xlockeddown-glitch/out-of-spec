@@ -190,7 +190,10 @@ func test_camera_prompt_order_and_cost() -> String:
 	GameClock.paused = true
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(1, 22)
 	var farm: Node = await world._open_farm()
+	var poles: Dictionary = GameState.fishing_poles
+	GameState.fishing_poles = {ME: {"kind": "spare"}}
 	var why: String = await _on_bank(world, farm)
+	GameState.fishing_poles = poles
 	world._end_farm(farm)
 	world._put_back(held)
 	GameClock.paused = paused
