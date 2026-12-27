@@ -8,19 +8,34 @@ const FAR := "far_south_lot"
 const IDS: Array[String] = [EAST, FAR]
 
 func test_ground() -> String:
-	var lanes := BigScatter.lane_cells()
-	lanes.merge(BigScatter.branch_cells())
+	var layout := LayoutSweep.lane_context()
+	var lanes: Dictionary[Vector2i, bool] = layout.lane
+	var targets: Dictionary[String, Vector2] = layout.targets
+	for key: String in ["notice_board", "bram_bay"]:
+		targets[key] = StationLayout.site_at(key)
+	var posts: Array[Vector2] = []
+	for road: StringName in RoadLamps.lamp_ids():
+		posts.append_array(DrawnPosts.lamps(road))
+	for sign: Dictionary in ExitSignposts.signs():
+		posts.append(DrawnPosts.exit_sign(sign))
 	for id: String in IDS:
 		var box := Lots.ground(id)
 		var clearance: Dictionary[Vector2i, String] = {}
 		LayoutSweep._box(clearance, box.get_center(), box.size * 0.5, id)
 		for cell: Vector2i in clearance:
 			if lanes.has(cell): return "No turning room by %s at %s" % [id, cell]
+		for label: String in targets:
+			if box.grow(1.5).has_point(targets[label]): return "Blocked approach to " + label
+		for post: Vector2 in posts:
+			if box.grow(0.6).has_point(post): return "Post by %s at %s" % [id, post]
+		for pick: String in Lots.ROWS[id].people:
+			for shape: Rect2 in Lots.house_shapes(id, pick):
+				if not box.encloses(shape): return "Digging next door can reach " + pick
 		if StationLayout.site_at(id) != Lots.mailbox(id) or StationLayout.site_at(Lots.ROWS[id].place) != Lots.ROWS[id].errand:
 			return "Wrong directions for " + id
 		for world_seed: int in Old.SEEDS:
-			for x: int in 4:
-				for z: int in 4:
+			for x: int in int(box.size.x / Terrain.CELL_M):
+				for z: int in int(box.size.y / Terrain.CELL_M):
 					var cell := Terrain.cell_at(box.position) + Vector2i(x, z)
 					var why := Structures.bare_ground_problem(cell, world_seed)
 					if not Lots.cells().has(cell) or why != Lots.KEEP:

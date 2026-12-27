@@ -21,13 +21,13 @@ func test_clear_ground() -> String:
 		var high := -INF
 		for x: int in 33:
 			for z: int in 33:
-				var at := box.position + Vector2(x, z) * 0.25
+				var at := box.position + Vector2(x, z) * box.size / 32.0
 				if DrawnPaths.on_drawn_path(at, 0.25): return "Footpath at %s" % at
 				var height := Terrain.height(at, {}, true)
 				low = minf(low, height)
 				high = maxf(high, height)
 		# The east house sits on a raised base. Check its full depth in test_more_lots.
-		var limit := 1.7 if box == Lots.ground("east_lot") else 0.4
+		var limit := 1.3 if box == Lots.ground("east_lot") else 0.4
 		if high - low > limit: return "Ground too uneven at %s" % box
 		for key: String in NpcRounds.ids():
 			var points := NpcRounds.route_points(key)

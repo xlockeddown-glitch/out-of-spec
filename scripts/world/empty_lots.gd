@@ -34,7 +34,7 @@ const ROWS := {
 				"letter": "Barnaby Rook here. I grade the wind. Yours gets an A for manners.",
 				"ask": "Fetch the ribbon by the soil probe. It caught a promising gust.", "take": "Take the ribbon"},
 		}},
-	"east_lot": {"center": Vector2(22, 32), "mail": Vector2(2, 3.6),
+	"east_lot": {"center": Vector2(21, 33), "half": 3, "mail": Vector2(1.6, 2.5),
 		"place": "west_parcel", "errand": Vector2(11.4, -8.3), "job": "Hang the door true",
 		"people": {
 			"wren": {"cast": "cust_teen_a", "name": "Wren Adeyo", "house": "teal_dome", "porch": "doors",
@@ -50,7 +50,7 @@ const ROWS := {
 				"letter": "Tobias Quill. I fix umbrellas. I hear it never rains here. Still, it pays to be ready.",
 				"ask": "Pick up my umbrella handle by Bram's bay. It went in for a bend.", "take": "Take the handle"},
 		}},
-	"far_south_lot": {"center": Vector2(-24, 80), "mail": Vector2(2, 3.6),
+	"far_south_lot": {"center": Vector2(-23, 79), "half": 3, "mail": Vector2(1.6, 2.5),
 		"place": "south_parcel", "errand": Vector2(-6, 13), "job": "Match the lamp",
 		"people": {
 			"nook": {"name": "Reading nook", "verb": "Sit and read",
@@ -80,7 +80,7 @@ const RED := Color("#df5043")
 static var _cells: Dictionary[Vector2i, bool] = {}
 
 static func ground(id: String) -> Rect2:
-	return Rect2(ROWS[id].center, Vector2.ZERO).grow(4)
+	return Rect2(ROWS[id].center, Vector2.ZERO).grow(ROWS[id].get("half", 4))
 
 static func mailbox(id: String) -> Vector2:
 	return ROWS[id].center + ROWS[id].mail
@@ -131,8 +131,8 @@ static func obstruction(farm: Node, id: String) -> String:
 const ROVER_M: float = 1.2
 
 # The east dome stands on the low corner of a slope, with a deeper wooden base.
-const DOME := Vector2(-2, -2)
-const PORCH := Vector2(-1.8, 1.1)
+const DOME := Vector2(-1.2, -1.2)
+const PORCH := Vector2(-1.2, 1.6)
 const NEIGHBOR := Vector2(1, 1.2)
 const DOME_M := 3.2
 
@@ -168,7 +168,7 @@ func _ready() -> void:
 		var kit := RoundKit.new()
 		var corners: Array[Vector3] = []
 		for side: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-			var foot := ClaimPatch.ground(ROWS[id].center + side * 3.8)
+			var foot := ClaimPatch.ground(ROWS[id].center + side * (ground(id).size.x * 0.5 - 0.2))
 			kit.square_box(Vector3(0.2, 0.8, 0.2), WOOD, foot + Vector3.UP * 0.4)
 			kit.square_box(Vector3(0.2, 0.1, 0.2), HONEY, foot + Vector3.UP * 0.85)
 			corners.append(foot + Vector3.UP * 0.6)
@@ -253,7 +253,7 @@ func _clear(id: String) -> bool:
 				if box.has_point(Vector2(at.x, at.z)): return false
 	var query := PhysicsShapeQueryParameters3D.new()
 	var shape := BoxShape3D.new()
-	shape.size = Vector3(8, 4, 8)
+	shape.size = Vector3(ground(id).size.x, 4, ground(id).size.y)
 	query.shape = shape
 	query.transform.origin = ClaimPatch.ground(ROWS[id].center) + Vector3.UP
 	for hit: Dictionary in get_world_3d().direct_space_state.intersect_shape(query):
