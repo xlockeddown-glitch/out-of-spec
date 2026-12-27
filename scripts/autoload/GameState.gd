@@ -20140,17 +20140,21 @@ func forage_finish(ticket: int, quality: int, player_id: String = "") -> Diction
 		if why == TradeRules.room_problem(self, good, 1):
 			why += " The find is still here."
 		return {"ok": false, "reason": why}
-	var extra: bool = play.style == "lucky" and quality >= 700 and TradeRules.room_problem(self, good, 2) == ""
-	_collect_forage(play.id, who, int(extra), quality >= 850, play.style == "lucky")
-	return {"ok": true, "count": 1 + int(extra)}
+	var lucky: bool = play.style == "lucky"
+	var extra: int = _collect_forage(play.id, who, lucky and quality >= 700, quality >= 850, lucky)
+	return {"ok": true, "count": 1 + extra}
 
 
+const SHARP_EYES: String = "Sharp eyes: one extra."
+
+
+## The plain pick uses its existing string reply to tell the picker about a bonus.
 func take_forage(find_id: String, layout_day: int, player_id: String = "") -> String:
 	var who: String = _player(player_id)
 	var why: String = _forage_problem(find_id, layout_day, who)
-	if why == "":
-		_collect_forage(find_id, who)
-	return why
+	if why != "":
+		return why
+	return SHARP_EYES if _collect_forage(find_id, who) > 0 else ""
 
 
 func _forage_problem(find_id: String, layout_day: int, who: String) -> String:
@@ -20186,12 +20190,22 @@ func _forage_problem(find_id: String, layout_day: int, who: String) -> String:
 	return TradeRules.room_problem(self, Forage.good(find.kind), spec.count)
 
 
-func _collect_forage(find_id: String, who: String, extra: int = 0, great: bool = false, lucky: bool = false) -> void:
+## One draw per picker and find. Dew belongs to the same morning on both sides of dawn.
+func _sharp_eyes(find_id: String, day: int, who: String) -> bool:
+	var chance: float = skill_perk("extra_find", who)
+	return chance > 0.0 and ZoneDepth.stream(world_seed, "forage/%s/%s" % [find_id, who], 0, day) % 100 < roundi(chance * 100.0)
+
+
+func _collect_forage(find_id: String, who: String, won_lucky: bool = false, great: bool = false, lucky: bool = false) -> int:
 	var day: int = GameClock.get_day_index()
 	var taken: Array[String] = forage_taken_today()
 	var find: Dictionary = ZoneDepth.find_in(Forage.current(world_seed), find_id)
 	var spec: Dictionary = Forage.KINDS[find.kind]
 	var good: String = Forage.good(find.kind)
+	var extra: int = 0
+	var morning: int = day + int(find.kind == "dew" and Forage.early_dew())
+	if good != "" and (won_lucky or _sharp_eyes(find_id, morning, who)) and TradeRules.room_problem(self, good, spec.count + 1) == "":
+		extra = 1
 	# Keep both mornings in the book if the farm was awake for both.
 	if Forage.early_dew():
 		taken.assign(Forage.prune(forage_taken, day).get("ids", []))
@@ -20219,6 +20233,7 @@ func _collect_forage(find_id: String, who: String, extra: int = 0, great: bool =
 		TradeRules._announce(self, good)
 	_walkers().mining_pose(who, "forage", find.id, "cheer" if lucky else "pick")
 	forage_changed.emit()
+	return extra
 
 
 func gnat_jar(day: int, slot: int, player_id: String) -> String:

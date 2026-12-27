@@ -68,8 +68,14 @@ func _quick() -> void:
 	var reply: String = await FarmCommands.request(&"take_forage", [_find.id, _day])
 	if not _closed:
 		_waiting = false
-		paid = reply == ""
-		close(reply)
+		paid = reply in ["", GameState.SHARP_EYES]
+		if reply == GameState.SHARP_EYES:
+			words = sharp_pickup(_find.kind)
+		close("" if paid else reply)
+
+
+static func sharp_pickup(kind: String) -> String:
+	return "Picked up 2 %s. %s" % [TradeRules.good_name(Forage.good(kind)), GameState.SHARP_EYES]
 
 
 func _finish(quality: int) -> void:
@@ -86,6 +92,8 @@ func _finish(quality: int) -> void:
 	_pending = false
 	paid = true
 	words = "Picked up %d %s." % [reply.count, TradeRules.good_name(Forage.good(_find.kind))]
+	if reply.count == 2 and not (_odd and quality >= 700):
+		words = sharp_pickup(_find.kind)
 	if quality >= 850:
 		words += " Great work!"
 	if not _odd:
