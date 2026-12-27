@@ -261,6 +261,22 @@ static func _before_cloud(farm: Node) -> void:
 			_done(farm, quest["id"])
 
 
+## Slice 765: lab level 5, and the calendar's earlier queued quests out of the way.
+static func _before_west(farm: Node) -> void:
+	farm.lab_xp = farm.xp_for_level(5)
+	for quest: Dictionary in QuestEngine.quests():
+		if quest["id"] == "west_lot":
+			break
+		if QuestQueue.is_queued(quest) and (quest.get("gates", {}) as Dictionary).is_empty():
+			_done(farm, quest["id"])
+
+
+static func _before_south(farm: Node) -> void:
+	_before_west(farm)
+	_done(farm, "west_lot")
+	farm.side_state.west_lot.merge({"stage": "home", "pick": "juna", "wait_until": 1.0}, true)
+
+
 static func _before_tray(farm: Node) -> void:
 	_before_cloud(farm)
 	_done(farm, "a_small_cloud")
@@ -328,8 +344,8 @@ static func _before_dipstick(farm: Node) -> void:
 
 func _cases() -> Array:
 	return [
-		["west_lot", _before_peas, "vote_stage", "settled"],
-		["south_lot", _before_peas, "vote_stage", "settled"],
+		["west_lot", _before_west, "vote_stage", ""],
+		["south_lot", _before_south, "vote_stage", ""],
 		["geralds_thirty", _before_peas, "vote_stage", "settled"],
 		["the_hill_breathes", _before_hill, "vote_stage", "settled"],
 		["free_trip", _before_hullabaloo, "hullabaloo_stage", "offered"],

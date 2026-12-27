@@ -49,9 +49,14 @@ func actions(pick: String) -> Dictionary:
 	return {"open" if first else "play": "Start work for " + Lots.ROWS[id].people[pick].name,
 		"talk" if first else "serve": "Switch to " + Lots.ROWS[id].people[other].name}
 
+## Whether the quest's own gates (data/quests.json) hold now.
+func open_by_gates(farm: Node) -> bool:
+	var quest: Dictionary = DataManager.get_record(QuestEngine.TABLE, id, QuestEngine.SECTION)
+	return QuestEngine.gates_hold(farm, quest.get("gates", {}), farm.players_present())
+
 func place_problem(farm: Node, who: String, stage: String, act: String, arg: Variant) -> String:
 	var no := SideCase.words("refused")
-	if not farm.quest_state.has(id) or not QuestEngine.is_done(farm, HillQuests.ID) or QuestEngine.is_done(farm, id):
+	if not farm.quest_state.has(id) or QuestEngine.is_done(farm, id) or not open_by_gates(farm):
 		return no
 	var row: Dictionary = farm.side_state[id]
 	var at: Vector2 = Lots.ROWS[id].errand if stage == "level" else Lots.mailbox(id)

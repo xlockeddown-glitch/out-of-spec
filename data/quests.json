@@ -1659,10 +1659,10 @@
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "We measured a whole cave we can't see, by listening to it breathe. I still say good morning."}
     },
     {
-      "id": "west_lot", "kind": "story", "giver": "posy", "title": "West of the Plot", "scope": "farm",
-      "side": true, "queue": true, "gates": {"quest_done": "the_hill_breathes"},
+      "id": "west_lot", "kind": "story", "giver": "bram", "title": "West of the Plot", "scope": "farm",
+      "side": true, "queue": true, "gates": {"lab_level": 5},
       "offer": {"when": "always"},
-      "offer_line": "Two letters came for the lot by the west road.",
+      "offer_line": "Doc, two letters came for the lot by the west road. Go and read them.",
       "steps": [
         {"id": "picked", "text": "Read the letters at the mailbox by the west road.",
           "check": "side_stage", "quest": "west_lot", "is": ["picked", "pegs", "level", "carrying", "waiting", "home"]},
@@ -1680,10 +1680,10 @@
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The west house has a key. There was a small debate over which side to put the door on."}
     },
     {
-      "id": "south_lot", "kind": "story", "giver": "posy", "title": "Room by the Market", "scope": "farm",
-      "side": true, "queue": true, "gates": {"quest_done": "the_hill_breathes"},
+      "id": "south_lot", "kind": "story", "giver": "bram", "title": "Room by the Market", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "west_lot"},
       "offer": {"when": "always"},
-      "offer_line": "Two letters came for the lot by the market road.",
+      "offer_line": "Doc, two more letters. This lot's by the market road.",
       "steps": [
         {"id": "picked", "text": "Read the letters at the mailbox by the market road.",
           "check": "side_stage", "quest": "south_lot", "is": ["picked", "pegs", "level", "carrying", "waiting", "home"]},

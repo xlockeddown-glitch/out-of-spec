@@ -40,8 +40,9 @@ const Hill := preload("res://tests/test_hill_breathes.gd")
 const Net := preload("res://tests/test_claim_coop.gd")
 const HOST := GameState.HOST_PLAYER_ID
 
-func _offer(farm: Node) -> void:
-	Hill.Offers._before_peas(farm)
+func _offer(farm: Node, id: String = "west_lot") -> void:
+	if id == "south_lot": Hill.Offers._before_south(farm)
+	else: Hill.Offers._before_west(farm)
 	farm.side_quests()
 
 func _save(farm: Node, stage: String) -> String:
@@ -62,7 +63,7 @@ func _play(farm: Node, walkers: Node, id: String) -> String:
 	var names := rule.picks("")
 	Hill._stand(walkers, HOST, Lots.mailbox(id))
 	if farm.side_choose(id, names[0]).ok: return "Ungated letters."
-	_offer(farm)
+	_offer(farm, id)
 	if rule.card(farm.side_state[id], false).choices.keys() != ["later", names[0], names[1]]:
 		return "Wrong letters."
 	for task: Array in [["choose", names[0], "picked"], ["step", "talk", "picked"], ["step", "play", "pegs"]]:
@@ -298,3 +299,47 @@ func _screen(world: RefCounted, farm: Node) -> String:
 	var ray := PhysicsRayQueryParameters3D.create(camera.project_ray_origin(screen), at + Vector3.UP, 1)
 	if not lots.get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): return "Hidden behind the house."
 	return _save(GameState, "home")
+
+# Slice 765: the lots open early, by the quests' own gates.
+func test_offered_by_level_and_order() -> String:
+	return Hill.Offers.new()._with(func() -> String:
+		var farm: Node = Hill.Offers.new()._farm()
+		Hill.Offers._before_west(farm)
+		farm.lab_xp = farm.xp_for_level(4)
+		farm.side_quests()
+		var why := ""
+		if farm.quest_state.has("west_lot") or farm.quest_state.has("south_lot"): why = "Offered at level 4."
+		farm.lab_xp = farm.xp_for_level(5)
+		farm.side_quests()
+		if why == "" and (not farm.quest_state.has("west_lot") or farm.quest_state.has("south_lot")):
+			why = "West lot not alone at level 5."
+		if why == "":
+			Hill.Offers._done(farm, "west_lot")
+			farm.side_quests()
+			if not farm.quest_state.has("south_lot"): why = "South lot waits after west is done."
+		farm.free()
+		return why)
+
+func test_host_refuses_before_the_gates() -> String:
+	return Hill.First.new()._with_farm(_gated)
+
+func _gated(farm: Node, walkers: Node) -> String:
+	Hill.Offers._before_west(farm)
+	farm.side_quests()
+	if not farm.quest_state.has("west_lot") or farm.quest_state.has("south_lot"): return "Wrong offers."
+	Hill._stand(walkers, HOST, Lots.mailbox("south_lot"))
+	if farm.side_choose("south_lot", "ida").ok: return "South lot answered before it was offered."
+	farm.quest_state.south_lot = farm.quest_state.west_lot.duplicate(true)
+	if farm.side_choose("south_lot", "ida").ok: return "South lot answered before west is done."
+	Hill._stand(walkers, HOST, Lots.mailbox("west_lot"))
+	farm.lab_xp = farm.xp_for_level(4)
+	if farm.side_choose("west_lot", "juna").ok: return "West lot answered below its level."
+	farm.lab_xp = farm.xp_for_level(5)
+	if not farm.side_choose("west_lot", "juna").ok: return "West lot refused at its level."
+	Hill.Offers._done(farm, "west_lot")
+	farm.side_state.west_lot.merge({"stage": "home", "pick": "juna", "wait_until": 1.0}, true)
+	Hill._stand(walkers, HOST, Lots.mailbox("south_lot"))
+	farm.quest_state.south_lot = farm.quest_state.west_lot.duplicate(true)
+	farm.quest_state.south_lot.done = -1
+	if not farm.side_choose("south_lot", "ida").ok: return "South lot refused after west is done."
+	return ""
