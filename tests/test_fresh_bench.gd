@@ -147,11 +147,17 @@ func test_means() -> String:
 			for level: int in LEVELS:
 				var old: Array = BEFORE[id][mode][LEVELS.find(level)]
 				var scores: Array[float] = []
+				var width: float = 0.0
 				for move: String in BenchMoves.choices(id, level):
 					game.set("move", move)
 					var good: float = _sample(game, level, mode, true)
 					var bad: float = _sample(game, level, mode, false)
 					scores.append(good)
+					var half: float = game.call("band" if game is PumpToPoints or game is HoldTheReading else "sweet_half")
+					if move == "":
+						width = half
+					elif half < width:
+						problem = "Narrower band for " + move
 					if absf(good - old[0]) > 3 or bad - old[1] > 3 or bad < 0 or (move == "" and (absf(good - old[0]) > 0.001 or absf(bad - old[1]) > 0.001)):
 						problem = "%s %d %d %s %s became %.2f and %.2f" % [id, mode, level, move, old, good, bad]
 						print("Drift ", problem)
@@ -391,8 +397,40 @@ func test_large_phone_pause_fault_and_real_close() -> String:
 		key.pressed = false
 		root.push_input(key, true)
 		if bench.visible or hold.is_held() or GameState.cal_log.size() != count:
-			why = "CLOSE missed or charged while holding"
+			why += " CLOSE missed or charged while holding"
 		hud.free()
 		root.content_scale_factor = scale
 		root.content_scale_size = size
 		return why)
+
+
+func test_result_pause_reduced_effects_and_streak() -> String:
+	return await BenchTest.new()._at_bench(_prepare, func(bench: CalBenchUI) -> String:
+		_day(false)
+		for score: int in [80, 95, 96, 60]:
+			bench._on_calibrate_pressed()
+			var hold: HoldTheReading = bench._hold_game
+			hold._score = score
+			hold._begin(HoldTheReading.Stage.RESULT)
+			bench._process(0.1)
+			var fx: Control = bench._result
+			if not fx.visible or (score == 96) != (bench._result.lamps >= 3):
+				return "Wrong lights for %d" % score
+			var paused: bool = GameClock.paused
+			GameClock.paused = true
+			var at: float = bench._result.progress
+			bench._process(0.3)
+			GameClock.paused = paused
+			if bench._result.progress != at:
+				return "Paused result moved"
+			GameSettings.set_reduced_effects(true)
+			bench._process(0.01)
+			if bench._result.progress != 1.0:
+				return "Result still moving"
+			GameSettings.set_reduced_effects(false)
+			hold.skip()
+			bench._on_row_picked(bench._ids.find("hygrometer"))
+		if bench._streak != 0:
+			return "Good did not end the streak"
+		bench.open()
+		return "" if bench._streak == 0 else "Saved streak")

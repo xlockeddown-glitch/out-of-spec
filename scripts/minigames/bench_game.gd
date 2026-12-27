@@ -422,7 +422,8 @@ func _refresh_prompts() -> void:
 	if _action_button.text != accept:
 		_action_button.text = accept
 	_show_hint()
-	var cancel: String = "SKIP  [%s]" % Controls.short_prompt(&"ui_cancel")
+	var keep: bool = _stage == Stage.RESULT and game_id() != MinigameScore.COFFEE_POUR
+	var cancel: String = ("KEEP" if keep else "SKIP") + "  [%s]" % Controls.short_prompt(&"ui_cancel")
 	if _skip_button.text != cancel:
 		_skip_button.text = cancel
 

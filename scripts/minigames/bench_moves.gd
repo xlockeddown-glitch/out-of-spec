@@ -17,7 +17,7 @@ const LESSONS: Dictionary = {
 	"both": "Taking the middle from both sides helps cancel play in the gears.",
 	"quiet": "A seal shows if someone has opened the case since the check.",
 }
-static var _bag: Dictionary = {}
+static var _bag: Array[String] = []
 static var _seen: Dictionary = {}
 
 
@@ -49,7 +49,12 @@ static func lesson(game: String) -> String:
 
 
 static func surprise() -> String:
-	return MiningBar.surprise(_bag, SURPRISES)
+	if _bag.is_empty():
+		_bag = SURPRISES.duplicate()
+		_bag.shuffle()
+	var line: String = _bag.pop_front()
+	_bag.append(line)
+	return line
 
 
 ## The check repeats the low point. A full return trip retraces every step.

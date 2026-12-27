@@ -357,7 +357,7 @@ func _begin(next: Stage) -> void:
 			_stage_label.text = "THE STANDARD IS SETTLING"
 			_hint_label.text = "Hold to lift your bracket, let go to let it drop. Keep the reading inside it. Press to start.\n" + MinigameHelper.with_hint(MinigameScore.practice_hint(skip_hint, practice), helper_name, practice)
 		Stage.HOLD:
-			_stage_label.text = "HOLD THE READING"
+			_stage_label.text = "FIRST HOLD. HIGH" if move == "pair" else "HOLD THE READING"
 			_hint_label.text = "Hold to lift, let go to drop. The reading calms as the standard settles.\n" + MinigameHelper.with_hint(MinigameScore.practice_hint(skip_hint, practice), helper_name, practice)
 		Stage.RESULT:
 			_stage_label.text = "READING TAKEN"

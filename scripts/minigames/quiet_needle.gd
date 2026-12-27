@@ -93,7 +93,9 @@ func _draw_scale() -> void:
 	_scale.draw_circle(lamp, 10, ScopeTheme.GOLD)
 	_scale.draw_circle(lamp, 6, ScopeTheme.ENAMEL_TOP)
 	_scale.draw_rect(Rect2(lamp - Vector2(19, 10), Vector2(38, 9)), ScopeTheme.TERRA)
-	if _stage == Stage.SETTLE:
+	if _stage == Stage.SETTLE or _stage == Stage.RESULT:
+		var value: int = _point_scores.back()
+		_scale.draw_string(get_theme_default_font(), mid + Vector2(-150, 8), "%d of 100" % value, HORIZONTAL_ALIGNMENT_CENTER, 300, 28, ScopeTheme.INK)
 		return
 	if _point == 0:
 		var steps: int = ceili(4 * (1.0 - elapsed / FADE))
@@ -102,7 +104,7 @@ func _draw_scale() -> void:
 			_scale.draw_rect(Rect2(mid.x + i * 14 - 3, mid.y - size_y, 6, size_y * 2), ScopeTheme.TEAL)
 	elif _point == 1:
 		var width: float = mid.x * 0.85 / BEAT
-		var x: float = mid.x + (0.0 if absf(offset) <= half else offset * width)
+		var x: float = mid.x + signf(offset) * maxf(0, absf(offset) - half * 0.4) * width
 		_scale.draw_rect(Rect2(mid.x - half * width, 29, half * width * 2, 92), Color(ScopeTheme.TEAL, 0.45))
 		for i: int in range(-10, 11):
 			var tick: float = mid.x + i * width * 0.1
