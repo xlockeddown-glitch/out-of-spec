@@ -1032,7 +1032,7 @@ func verb_target() -> Dictionary:
 	# The pad Bram parks on is only something to look at, and sits right under his stall.
 	if nearest.sheet == _stall and other.has("prop") and ((other.at - _bram_bay.global_position) * Vector3(1, 0, 1)).length() < 1.0:
 		return nearest
-	return other if other.get("action") == &"interact" and _away_m(other) <= _away_m(nearest) else nearest
+	return other if other.get("action") == &"interact" and (_gnats == null or other.get("gnat") != _gnats.NO_JAR) and _away_m(other) <= _away_m(nearest) else nearest
 
 
 func _farm_target() -> Dictionary:

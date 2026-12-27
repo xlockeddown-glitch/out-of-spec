@@ -8,6 +8,7 @@ const COLOURS: Array[Color] = [Color("#fcff78"), Color("#64ffcc"), Color("#ff98c
 const TIPS: Array[Vector3] = [Vector3(-1.18, 2.4, 0), Vector3(1.14, 2.7, 0),
 	Vector3(-0.81, 3.5, -0.3), Vector3(0.85, 3.8, -0.2), Vector3(0, 4.45, 0)]
 const RELEASE: int = -3
+const NO_JAR: int = -4
 # The words grow up from this point (2.2 m above it, then a lift). It is 3 m in front of the
 # shelf (toward the camera) and a little under ground, so the words fall on the trunk's foot
 # and not on the blossoms.
@@ -17,6 +18,7 @@ const LOST: String = "The jar is back at the tree."
 const LOST_FULL: String = "The jar is back at the tree. The gnats flew home."
 const FIRST_SIGHT: StringName = &"glow_gnats"
 const SIGHT_REACH: float = 6.0
+const NO_JAR_LINE: String = "Glow gnat. Jars are at the GLOW GNATS tree."
 signal line(text: String)
 var walkers: FarmWalkers
 var tree := MeshInstance3D.new()
@@ -44,6 +46,7 @@ var _load_id: int = 0
 var _sight_done: bool = false
 var _sight_seed: int = -1
 var _sight_player: String = ""
+var _no_jar_slot: int = -1
 
 func _ready() -> void:
 	name = "GlowGnats"
@@ -115,6 +118,7 @@ func _load() -> void:
 	_sight_done = false
 	_sight_seed = -1
 	_sight_player = ""
+	_no_jar_slot = -1
 	# Warm the routes while the farm loads: the fixed cells take about 0.4 s to build, the walk 15 ms.
 	G.reachable(GameState, FarmBorders.open_ground(GameState.world_seed))
 	refresh()
@@ -201,10 +205,18 @@ func target(early: bool = false) -> Dictionary:
 		for i: int in spots.size():
 			if not ((_held | _paid) & (1 << i)) and at.distance_to(spots[i]) <= G.REACH:
 				return {"gnat": i, "verb": "Catch the gnat", "at": flies[i].position, "action": &"interact"}
+	elif not early and not has_jar and day >= 0:
+		for i: int in spots.size():
+			if not ((_held | _paid) & (1 << i)) and at.distance_to(spots[i]) <= G.REACH:
+				_no_jar_slot = i
+				return {"gnat": NO_JAR, "verb": NO_JAR_LINE, "at": flies[i].position, "action": &"interact"}
 	return {}
 
 func use(slot: int) -> void:
 	if asking or day < 0 or target().get("gnat") != slot:
+		return
+	if slot == NO_JAR:
+		line.emit(NO_JAR_LINE)
 		return
 	asking = true
 	var book: int = _load_id
@@ -371,11 +383,14 @@ static func fly_mesh(id: int, still: bool) -> ArrayMesh:
 
 # Use the camera ray so neither the dome nor another prop can be clicked through.
 func clicked(camera: Camera3D, pixel: Vector2, slot: int) -> bool:
-	var at: Vector3 = tree.position + Vector3.UP if slot < 0 else flies[slot].position
+	var on_fly: bool = slot >= 0 or slot == NO_JAR
+	if slot == NO_JAR and (_no_jar_slot < 0 or _no_jar_slot >= flies.size()):
+		return false
+	var at: Vector3 = flies[_no_jar_slot if slot == NO_JAR else slot].position if on_fly else tree.position + Vector3.UP
 	var origin: Vector3 = camera.project_ray_origin(pixel)
 	var ray: Vector3 = camera.project_ray_normal(pixel)
 	var end: Vector3 = origin + ray * ray.dot(at - origin)
-	if end.distance_to(at) > (0.95 if slot < 0 else 0.72):
+	if end.distance_to(at) > (0.72 if on_fly else 0.95):
 		return false
 	var hit := camera.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(origin, end))
 	return hit.is_empty() or hit.collider == tree.get_node("Shelf")
