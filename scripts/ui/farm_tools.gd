@@ -74,6 +74,11 @@ func refresh(driving: bool) -> Array[Tool]:
 		slots = owned
 	if _seen.is_empty():
 		_seen = owned.duplicate()
+		# A ride from an earlier visit is no news, even if the farm opens in the cab.
+		if FirstWheels.owns(GameState.rides, who, FirstWheels.BOARD):
+			_seen.append(Tool.BOARD)
+		if FirstWheels.owns(GameState.rides, who, FirstWheels.SCOOTER):
+			_seen.append(Tool.SCOOTER)
 	for tool: Tool in slots:
 		if not _seen.has(tool):
 			added.append(tool)

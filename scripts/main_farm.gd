@@ -3490,6 +3490,7 @@ func _input(event: InputEvent) -> void:
 		var aimed: Dictionary = verb_target()
 		if aimed.has("gnat") and _gnats.clicked(_world_camera, event.position - _world_view.position, aimed.gnat):
 			get_viewport().set_input_as_handled()
+			CoopWalkers.step_off(GameState.local_player_id)
 			_gnats.use(aimed.gnat)
 			return
 	if event.is_action_pressed(&"rover_dig") and not RoverController.input_blocked and not (is_inside_tree() and get_tree().paused):

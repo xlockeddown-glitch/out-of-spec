@@ -318,6 +318,42 @@ func test_toolbar_keys_stick_interact_panel_talk_run_meal_and_water() -> String:
 		return "" if not bar.tools.slots.has(7) and not bar.tools.slots.has(8) else "Rides appeared in rover.")
 
 
+func test_only_a_new_ride_is_news() -> String:
+	return Tractor.new()._on_the_farm(GameState.TRACTOR_JOB_DONE, func(_farm: Node) -> String:
+		GameState._give_ride(ME, "board")
+		for driving: bool in [true, false]:
+			var tools := FarmTools.new()
+			if not tools.refresh(driving).is_empty() or tools.refresh(false).has(FarmTools.Tool.BOARD):
+				return "An old board was announced. First look driving: %s" % driving
+			if not tools.slots.has(FarmTools.Tool.BOARD):
+				return "The board has no slot."
+			if driving:
+				continue
+			GameState._give_ride(ME, "scooter")
+			var news: Array[FarmTools.Tool] = tools.refresh(false)
+			if news.size() != 1 or news[0] != FarmTools.Tool.SCOOTER:
+				return "A new scooter was not announced."
+		return "")
+
+
+func test_a_screen_stops_the_ride_with_the_walker_paused() -> String:
+	return Tractor.new()._on_the_farm(GameState.TRACTOR_JOB_DONE, func(farm: Node) -> String:
+		var bar: FarmToolbar = farm._toolbar
+		GameState._give_ride(ME, "board")
+		bar.sync(false)
+		bar.tools.pick(FarmTools.Tool.BOARD)
+		farm._use_tool({})
+		if not CoopWalkers.rolling.has(ME):
+			return "Did not mount."
+		bar._process(0.016)
+		if not CoopWalkers.rolling.has(ME):
+			return "Stepped off with no screen open."
+		RoverController.input_blocked = true
+		bar._process(0.016)
+		RoverController.input_blocked = false
+		return "The toolbar kept the ride going." if CoopWalkers.rolling.has(ME) else "")
+
+
 func test_friend_pose_deck_contact_turning_and_pack() -> String:
 	var figures := FarmWalkers.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(figures)
