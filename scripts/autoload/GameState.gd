@@ -12736,6 +12736,9 @@ func _ride_bench_problem(kind: String, who: String, owned: bool) -> String:
 		return "Meet me in the bay, Doc."
 	if FirstWheels.owns(rides, who, kind) != owned:
 		return "Build it first, Doc." if owned else "You've got one already, Doc."
+	# A built ride used its parts. Forgetting an old guest can lower the counts.
+	if owned:
+		return ""
 	var have: Dictionary = BuiltWheels.progress(self, who, kind)
 	if BuiltWheels.earned(have, kind) < BuiltWheels.RIDES[kind].parts.size():
 		return "Still short a part, Doc."

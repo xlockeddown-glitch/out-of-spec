@@ -92,6 +92,22 @@ func test_best_grade() -> String:
 		return "" if GameState.credits == 5000 and GameState.crystal_ore == 50 and xp == GameState.player_skill_xp else "Paid or spent something.")
 
 
+func test_tuning_after_the_motor_guest_is_forgotten() -> String:
+	return await Stall.new()._at_stall(func(_ui: BramStallUI) -> String:
+		_parts(GameState, HOST)
+		GameState.quest_state.erase("to_the_click")
+		GameState.action_counts[PAL] = {"service_wheels": {"count": 1, "xp": 0}}
+		if FarmCommands.execute(HOST, BUILD, [T]) != "":
+			return "Ready board refused."
+		GameState.guest_ids["old"] = PAL
+		GameState._forget_a_guest([HOST] as Array[String])
+		if BuiltWheels.progress(GameState, HOST).motor != 0:
+			return "The forgotten guest still gave the motor."
+		if FarmCommands.execute(HOST, TUNE, [T, 95]) != "" or GameState.built_rides[HOST][T][0] != 3:
+			return "A built board could not be tuned after its parts count fell."
+		return "")
+
+
 func test_independent_batteries() -> String:
 	var net := Net.new()
 	var w: Node = net._walkers(net._session())
