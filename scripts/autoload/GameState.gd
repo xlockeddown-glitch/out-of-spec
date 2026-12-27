@@ -5191,11 +5191,12 @@ func _perk_step(perk: Dictionary, level: int) -> Dictionary:
 	return best
 
 
-## Every perk the game reads, with what it gives before its first step: 1 is a rate
-## that stays as it is, 0 a bonus that is not there. A new row needs its id here too.
-const PERK_BASES: Dictionary[String, float] = {
-	"run_drain": 1.0, "stamina_refill": 1.0, "climb_drain": 1.0, "lamp_reach": 1.0,
-	"air_use": 1.0, "extra_refills": 0.0, "extra_find": 0.0,
+## Every perk the game reads: its skill, then what it gives before its first step: 1 is a
+## rate that stays as it is, 0 a bonus that is not there. A new row needs its id here too.
+const PERK_BASES: Dictionary[String, Array] = {
+	"run_drain": ["stamina", 1.0], "stamina_refill": ["stamina", 1.0], "climb_drain": ["climbing", 1.0],
+	"lamp_reach": ["spelunking", 1.0], "air_use": ["suit_ops", 1.0], "extra_refills": ["suit_ops", 0.0],
+	"extra_find": ["scavenging", 0.0],
 }
 
 
@@ -5211,15 +5212,15 @@ func _perk_row(perk_id: String) -> Dictionary:
 			push_error("Perk \"%s\" is not in PERK_BASES, so it does nothing." % perk_id)
 		return {}
 	var perk: Dictionary = DataManager.get_record(SKILLS_TABLE, perk_id, "perks")
-	if typeof(perk.get("base")) not in [TYPE_INT, TYPE_FLOAT] or perk.base != PERK_BASES[perk_id] \
-			or not perk.get("skill") is String or not DataManager.has_record(SKILLS_TABLE, perk.skill, "skills"):
+	if typeof(perk.get("base")) not in [TYPE_INT, TYPE_FLOAT] or perk.base != PERK_BASES[perk_id][1] \
+			or not perk.get("skill") is String or perk.skill != PERK_BASES[perk_id][0] or not DataManager.has_record(SKILLS_TABLE, perk.skill, "skills"):
 		return {}
 	return perk
 
 
 func skill_perk(perk_id: String, player_id: String = "") -> float:
 	# Missing multipliers leave the rate alone. Missing bonuses give nothing.
-	var base: float = PERK_BASES.get(perk_id, 1.0)
+	var base: float = PERK_BASES[perk_id][1] if PERK_BASES.has(perk_id) else 1.0
 	var perk: Dictionary = _perk_row(perk_id)
 	if perk.is_empty():
 		return base
@@ -5376,7 +5377,7 @@ const MORE_REWARDS: String = " more reward"
 
 
 ## The skill's milestones as {level, text}, lowest first, without any broken row
-## and without the words of a perk whose own row is broken.
+## and without the words of a perk whose own row is broken or gone.
 func _milestones(skill_id: String) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var rows: Variant = DataManager.get_record(SKILLS_TABLE, skill_id, "skills").get("milestones")
@@ -5385,8 +5386,8 @@ func _milestones(skill_id: String) -> Array[Dictionary]:
 			if row is Dictionary and typeof(row.get("level")) in [TYPE_INT, TYPE_FLOAT] and row.get("text") is String:
 				out.append({"level": int(row.level), "text": row.text})
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.level < b.level)
-	for perk: Dictionary in DataManager.get_records(SKILLS_TABLE, "perks"):
-		if perk.get("skill") is String and perk.skill == skill_id and PERK_BASES.has(str(perk.get("id", ""))):
+	for perk_id: String in PERK_BASES:
+		if PERK_BASES[perk_id][0] == skill_id:
 			return out.filter(func(row: Dictionary) -> bool:
 				return row.level not in [10, 30, 60] or row.level in _perk_levels(skill_id, row.level))
 	return out
@@ -13194,6 +13195,7 @@ func set_rover_route(rover_id: String, stops: Array, player_id: String = "") -> 
 			gauge = SP811.number(floorf(reading * 100.0) / 100.0, 2) + " L"
 		return "Not enough fuel for one loop: it needs %s and the gauge reads %s." % [cost, gauge]
 	rover_routes[rover_id] = { "stops": clean_stops, "index": 0 }
+	_route_waits.erase(rover_id)
 	routes_changed.emit()
 	return ""
 

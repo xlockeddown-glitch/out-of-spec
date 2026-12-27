@@ -366,7 +366,7 @@ func _cart_problem(who: String, pose: Array, now: int) -> String:
 	var end := GolfCart.transform_of(pose)
 	var distance := GolfCart.flat(end.origin - start.origin).length()
 	var turn := absf(angle_difference(start.basis.get_euler().y, pose[3]))
-	if absf(pose[4]) > limit or distance > left or turn > distance * 0.5 + 0.001:
+	if absf(pose[4]) > limit or distance > left or turn > distance * 0.5 + 0.03:
 		return "a cart %.1f m away at %.1f m/s, %.1f m allowed" % [distance, pose[4], left]
 	if absf(end.origin.y - Terrain.height(GolfCart.flat(end.origin), farm.dug)) > 0.6:
 		return "a cart off the ground at %s" % [end.origin]

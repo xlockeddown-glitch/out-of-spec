@@ -127,6 +127,8 @@ func test_host_limits() -> String:
 		return net._end_with("Turned on the spot.")
 	if w._cart_problem(PAL, _cart_pose(15, -9, 2, 0.3), 60000) != "" or w._cart_problem(PAL, _cart_pose(15, -8.0, 2, 0.0), 61000) != "":
 		return net._end_with("Refused an honest turn.")
+	if w._cart_problem(PAL, _cart_pose(15, -8, 0, 0.025), 61500) != "" or w._cart_problem(PAL, _cart_pose(15, -8, 0, 0.0), 62000) != "":
+		return net._end_with("Refused the last bit of a turn.")
 	# Runs flat at speed: a short while to slow down, once.
 	w.farm.carts[PAL] = {"at": Transform3D(Basis.IDENTITY, AT), "used": GolfCart.RANGE_M - 0.5}
 	if w._cart_problem(PAL, _cart_pose(15, -9, 11), 70000) != "" or w._cart_problem(PAL, _cart_pose(15, -8, -11), 71000) != "":
@@ -189,6 +191,76 @@ func test_solids_let_a_cart_out_but_never_in() -> String:
 		return net._end_with("No room beside a rover at an angle.")
 	if GolfCart.clear(farm, PAL, beside.translated_local(Vector3(-0.2, 0, 0)), none):
 		return net._end_with("Overlapped a rover.")
+	return net._end_with("")
+
+
+## With the host away from the farm scene a structure is as wide as its body there, and a path is no wall.
+func test_structures_off_the_scene() -> String:
+	var net := Network.new()
+	var farm: Node = net._walkers(net._session()).farm
+	farm.rover_transforms.clear()
+	var solids: Array[Rect2] = [Rect2(80, 80, 1, 1)]
+	var start := Transform3D(Basis.IDENTITY, Vector3(15, 0, -7))
+	var cell := Terrain.cell_at(Vector2(15, -11))
+	farm.structures[cell] = {"kind": "fence", "rot": 0}
+	var near: float = (cell.y + 0.5 + 0.46) * Terrain.CELL_M + GolfCart.SIZE.z * 0.5
+	var stop: float = _push(farm, start, Vector3(0, 0, -0.02), solids, 150).origin.z
+	if stop < near - 0.002 or stop > near + 0.021:
+		return net._end_with("Stopped at %s, not %s." % [stop, near])
+	farm.structures[cell] = {"kind": "path", "rot": 0}
+	stop = _push(farm, start, Vector3(0, 0, -0.02), solids, 150).origin.z
+	return net._end_with("" if stop < -9.9 else "A path stopped it at %s." % stop)
+
+
+## Bodies on the farm scene: a cart that stands in one may come out of it, not go in deeper or into the next.
+func test_a_cart_comes_out_of_a_body() -> String:
+	return _on_farm(func(farm: Node) -> String:
+		if not _sit(farm, Vector3(-18, 0, -3)):
+			return "Could not sit."
+		farm._walkers._physics_process(0.016)
+		var cart: GolfCart = CoopWalkers.cart_nodes[HOST]
+		var stuck := Transform3D(Basis.IDENTITY, GolfCart.ground(GameState, Vector2(-18, -3)))
+		if cart.blocked(stuck):
+			return "The place was not free."
+		var posts: Array[StaticBody3D] = []
+		for z: float in [-1.0, 1.4]:
+			var post := StaticBody3D.new()
+			var shape := CollisionShape3D.new()
+			var box := BoxShape3D.new()
+			box.size = Vector3(0.4, 2, 0.4)
+			shape.shape = box
+			post.add_child(shape)
+			post.position = stuck.origin + Vector3(0, 1.2, z)
+			farm.add_child(post)
+			posts.append(post)
+		var out: Transform3D = stuck.translated(Vector3(0, 0, 0.05))
+		if not cart.blocked(out):
+			return "The post is not in the way."
+		if cart.blocked(out, false, stuck):
+			return "Could not come out."
+		if not cart.blocked(stuck.translated(Vector3(0, 0, -0.05)), false, stuck):
+			return "Went in deeper."
+		if not cart.blocked(stuck.translated(Vector3(0, 0, 0.2)), false, stuck):
+			return "Came out into the other post."
+		posts[1].free()
+		return "" if not cart.blocked(stuck.translated(Vector3(0, 0, 0.4)), false, stuck) else "Stuck.")
+
+
+## The owner is on foot, or gone, and a friend sits in the parked cart.
+func test_owner_leaves_a_friend_in_the_parked_cart() -> String:
+	var net := Network.new()
+	var w: Node = net._walkers(net._session())
+	if _seat(w) != "" or w.drive_cart(PAL, ID, false) != "":
+		return net._end_with("Could not get in and out.")
+	w.stand(HOST, AT + Vector3.RIGHT)
+	if w.ride(HOST, ID) != "" or not w.is_riding(HOST) or w.driving.has(PAL):
+		return net._end_with("Could not ride in the parked cart.")
+	w._on_player_left(PAL)
+	if w.is_riding(HOST) or not w.out.has(HOST):
+		return net._end_with("The friend was left in the seat.")
+	var at: Vector3 = w.spot(w.out[HOST])
+	if w.farm.carts[PAL].at.origin != AT or at.distance_to(AT) > 2.8 or GolfCart.bounds(w.farm.carts[PAL].at).has_point(GolfCart.flat(at)):
+		return net._end_with("Put down at %s." % at)
 	return net._end_with("")
 
 
@@ -339,12 +411,25 @@ func test_seat_ends_through_the_real_ways_out() -> String:
 
 ## A routed rover waits for a cart, then gives up and says so once.
 func test_autopilot_behind_a_cart() -> String:
+	return _with_routes(_behind_a_cart)
+
+
+## A cart right beside the rover does not hold it when its way leads off.
+func test_autopilot_drives_away_from_a_cart() -> String:
+	return _with_routes(_away_from_a_cart)
+
+
+func test_a_new_route_starts_a_new_wait() -> String:
+	return _with_routes(_new_route)
+
+
+func _with_routes(body: Callable) -> String:
 	var held: Dictionary = SaveGame.snapshot()
 	var day: float = GameClock.elapsed_days
 	var drivers: Dictionary = CoopRovers._drivers.duplicate()
 	CoopRovers._drivers.clear()
 	GameClock.elapsed_days = 0.5
-	var problem: String = _behind_a_cart()
+	var problem: String = body.call()
 	GameState._route_waits.clear()
 	CoopRovers._drivers = drivers
 	GameClock.elapsed_days = day
@@ -380,6 +465,40 @@ func _behind_a_cart() -> String:
 	if GameState.rover_routes.has(rid) or GameState.parked_rover_transform(rid) != here:
 		return "The route must stop."
 	return "" if GameState.phone_count == said + 1 and "cart is in the way" in GameState.phone_log[-1] else "Said %d times." % (GameState.phone_count - said)
+
+
+## Starts a route and puts a cart `ahead` metres before the rover. Returns the rover's id.
+func _route_with_cart(ahead: float) -> String:
+	var rid: String = GameState.rover_for(HOST)
+	GameState.park_rover(rid, Transform3D(Basis.IDENTITY, RoverAutopilot.stop_position("crop_fields")))
+	GameState.carts.clear()
+	if GameState.set_rover_route(rid, ["bram_bay", "crop_fields"], HOST) != "":
+		return ""
+	GameState.step_autopilot(0.5)
+	var here: Vector3 = GameState.parked_rover_transform(rid).origin
+	var way := (RoverAutopilot.waypoint(here, RoverAutopilot.stop_position("bram_bay")) - here).normalized()
+	GameState.carts[HOST] = {"at": Transform3D(Basis.IDENTITY, here + way * ahead), "used": 0.0}
+	return rid
+
+
+func _away_from_a_cart() -> String:
+	var rid: String = _route_with_cart(-1.5)
+	if rid == "":
+		return "No route."
+	var here: Vector3 = GameState.parked_rover_transform(rid).origin
+	GameState.step_autopilot(0.1)
+	return "" if GameState.parked_rover_transform(rid).origin != here and not GameState._route_waits.has(rid) else "Held by a cart behind it."
+
+
+func _new_route() -> String:
+	var rid: String = _route_with_cart(2.0)
+	if rid == "":
+		return "No route."
+	GameState.step_autopilot(GameState.ROUTE_WAIT_S - 0.5)
+	if not GameState._route_waits.has(rid) or GameState.set_rover_route(rid, ["bram_bay", "crop_fields"], HOST) != "":
+		return "No wait, or no second route."
+	GameState.step_autopilot(1.0)
+	return "" if GameState.rover_routes.has(rid) else "The new route took over the old one's wait."
 
 
 func test_hum_follows_and_fades() -> String:

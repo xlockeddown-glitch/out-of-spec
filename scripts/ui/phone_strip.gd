@@ -281,7 +281,7 @@ func _preview(animate: bool) -> void:
 	if shown:
 		sender.text = _lines[0].who
 		body.text = _lines[0].text
-		# A level-up is told whole, so the watch grows by a row if it needs a third line.
+		# A level-up may take a third line, and the watch grows by a row for it. A longer one ends in "…".
 		body.max_lines_visible = 3 if GameState.SKILL_UP == sender.text + ": " else 2
 		sender.add_theme_color_override("font_color", ScopeTheme.AMBER if _lines[0].urgent else ScopeTheme.TEAL)
 	_resize(animate)

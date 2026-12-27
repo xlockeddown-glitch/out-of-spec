@@ -129,9 +129,16 @@ static func clear(farm: Node, who: String, t: Transform3D, solids: Array[Rect2],
 	for x: int in range(low.x, high.x + 1):
 		for z: int in range(low.y, high.y + 1):
 			var cell := Vector2i(x, z)
-			if farm.dug.has(cell) or farm.stone_pieces.get(cell) == StonePieces.WALL or (not solids.is_empty() and Structures.covers_cell(cell, farm.structures)):
+			if farm.dug.has(cell) or farm.stone_pieces.get(cell) == StonePieces.WALL:
 				if _hits(t, from, half, (Vector2(cell) + Vector2.ONE * 0.5) * Terrain.CELL_M, Vector2.RIGHT, Vector2.ONE * 0.5 * Terrain.CELL_M):
 					return false
+			var origin := Structures.NO_ORIGIN if solids.is_empty() else Structures.find_origin(cell, farm.structures)
+			if origin == Structures.NO_ORIGIN or not Structures.blocks(farm.structures[origin].kind):
+				continue
+			# The same box as its body on the farm scene (StructuresView).
+			var wide := Vector2(Structures.footprint_size(farm.structures[origin].kind, int(farm.structures[origin].get("rot", 0)))) * 0.5 * Terrain.CELL_M
+			if _hits(t, from, half, Vector2(origin) * Terrain.CELL_M + wide, Vector2.RIGHT, wide * 0.92):
+				return false
 	for corner: Vector2 in CORNERS:
 		var p := flat(t * Vector3(corner.x * half.x, 0, corner.y * half.y))
 		if maxf(absf(p.x), absf(p.y)) > Terrain.HALF_M or FirstWheels.wading(p):

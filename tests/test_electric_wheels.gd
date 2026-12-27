@@ -256,6 +256,18 @@ func test_alternating_tags_pay_for_the_distance() -> String:
 	return net._end_with("" if x > 50.0 and x <= 90.0 and w.farm.ride_used.get(FRIEND, 0.0) == 0.0 else "Walked %s m in 10 s on the electric's refill." % x)
 
 
+## Stepping off by a command between two waits does not pass the refill on to the walk.
+func test_a_step_off_does_not_keep_the_refill() -> String:
+	var net := Network.new()
+	var w: Node = _rider(net)
+	w._reach[FRIEND] = [0.0, 0]
+	_say(w, 0.0, 0.0, "@electric", 10)
+	_say(w, 0.0, 0.0, "@electric", 980)
+	w.step_off(FRIEND)
+	_say(w, 0.0, 0.0, "", 990)
+	return net._end_with("Walked 13 m on the electric's refill." if _say(w, 13.0, 4.0, "", 1000) else "")
+
+
 func test_empty_battery_stays_slow_after_remount_and_rejoin() -> String:
 	var net := Network.new()
 	var w: Node = _rider(net)

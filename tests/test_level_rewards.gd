@@ -97,6 +97,37 @@ func test_one_broken_perk_is_not_promised() -> String:
 	return "\n".join(errors)
 
 
+## The code knows each perk's skill, so a row that names another skill, none, or is gone is not promised.
+func test_a_perk_with_a_wrong_skill_is_not_promised() -> String:
+	var rows: Dictionary = DataManager._records[&"skills"]["perks"]
+	var held: Dictionary = rows[&"extra_find"]
+	var skill_less: Dictionary = held.duplicate()
+	skill_less.erase("skill")
+	var farm: GameStateScript = GameStateScript.new()
+	farm._previous_level = 1
+	var first: int = int(held.steps[0].level)
+	var errors: Array[String] = []
+	for case: Array in [["whole", held], ["another skill", held.merged({"skill": "stamina"}, true)], ["no skill", skill_less], ["erased", {}]]:
+		if case[1].is_empty():
+			rows.erase(&"extra_find")
+		else:
+			rows[&"extra_find"] = case[1]
+		var whole: bool = case[0] == "whole"
+		farm.player_skill_xp = {HOST: {"scavenging": farm.xp_for_level(first), "stamina": farm.xp_for_level(first)}}
+		var perk_words: Array = farm._milestones("scavenging").filter(func(row: Dictionary) -> bool: return row.level in [10, 30, 60])
+		if perk_words.is_empty() == whole:
+			errors.append("%s: %s" % [case[0], perk_words])
+		if farm.skill_up_text("scavenging", first).contains("one extra item") != whole:
+			errors.append("%s announced %s" % [case[0], farm.skill_up_text("scavenging", first)])
+		if (farm.skill_perk("extra_find", HOST) > 0.0) != whole:
+			errors.append("%s gives %s." % [case[0], farm.skill_perk("extra_find", HOST)])
+		if farm._perk_levels("stamina", 10) != [10]:
+			errors.append("%s changed stamina: %s" % [case[0], farm._perk_levels("stamina", 10)])
+	rows[&"extra_find"] = held
+	farm.free()
+	return "\n".join(errors)
+
+
 func test_table_and_code_name_the_same_perks() -> String:
 	var listed: Array = DataManager.get_records(&"skills", "perks").map(func(row: Dictionary) -> String: return row.id)
 	var known: Array = GameState.PERK_BASES.keys()
