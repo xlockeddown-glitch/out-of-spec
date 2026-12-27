@@ -340,8 +340,16 @@ func _open(what: String, holder: Node) -> Control:
 	return panel
 
 
+## These two presses exercise one-press cooking. A special order always opens the game.
+func _master_porridge() -> void:
+	GameState.recipes_known.get_or_add(_me(), {})["reed_porridge"] = 10
+	if CookingBar.special(GameState.world_seed, GameClock.get_day_index(), "reed_porridge"):
+		GameClock.elapsed_days += 1
+
+
 func test_cooking_the_last_ingredients_goes_to_something_that_works() -> String:
 	return await _on_a_late_farm(func(holder: Node) -> String:
+		_master_porridge()
 		var kitchen: Control = await _open("Kitchen", holder)
 		await _press(kitchen, "cook reed_porridge")
 		if not GameState.harvest_bin.is_empty() or not (_keyed(kitchen, "cook reed_porridge") as Button).disabled:
@@ -369,6 +377,7 @@ func test_eating_the_last_dish_goes_to_the_next_then_to_the_tab() -> String:
 func test_a_friends_change_while_the_host_is_asked() -> String:
 	return await _on_a_late_farm(func(holder: Node) -> String:
 		GameState.harvest_bin.append_array([{ "crop_id": "biscuit_reed" }, { "crop_id": "biscuit_reed" }])
+		_master_porridge()
 		var kitchen: CookingUI = await _open("Kitchen", holder)
 		FarmCommands.guest = true
 		FarmCommands.remote = func(action: StringName, arguments: Array) -> Variant:
@@ -531,6 +540,7 @@ func test_the_mouse_player_sees_no_ring_and_no_jump() -> String:
 func test_a_grey_button_somebody_went_to_keeps_the_pad() -> String:
 	return await _on_a_late_farm(func(holder: Node) -> String:
 		GameState.harvest_bin.clear()
+		_master_porridge()
 		var kitchen: Control = await _open("Kitchen", holder)
 		_keyed(kitchen, "cook roast_turnip").grab_focus()
 		GameState.cooking_changed.emit()

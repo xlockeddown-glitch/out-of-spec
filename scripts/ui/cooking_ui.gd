@@ -22,6 +22,37 @@ var _short: Dictionary[String, bool] = {}
 ## The dish being handed over: its friends to pick from show under it. "" for none.
 var _giving: String = ""
 
+const LESSONS: Dictionary = {"stir": "Keep the spoon in the band.", "season": "Move left or right to pick.",
+	"flip": "Three flips, three spots.", "simmer": "Keep the pot from boiling over.",
+	"special": "Stir, flip, then add three toppings."}
+
+var _before: Control
+var _blocked: bool
+var _in_dome: bool
+var _pushed: Dictionary = {}
+var _scroll: ScrollContainer
+var _scroll_at: int
+var _place: Dictionary
+var _game: VBoxContainer
+var _track: Control
+var _hint: Label
+var _serial: int = 0
+var _pending: bool = false
+var _waiting: bool = false
+var _ticket: int
+var _recipe: String
+var _mode: int
+var _bar: CookingBar
+var _held: bool = false
+var _choice: int = 0
+var _lesson: String
+var _prompt: String
+var _words: String
+var _finish_time: float = -1
+var _failed: bool
+var _fancy: bool
+static var _bag: Dictionary = {}
+
 
 func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
@@ -34,27 +65,70 @@ func _ready() -> void:
 		button.pressed.connect(_show_tab.bind(index))
 		tabs.add_child(button)
 		_tab_buttons.append(button)
-	_body = _shell.list(_shell.body, 0.5, 520.0)
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.follow_focus = true
+	_shell.body.add_child(_scroll)
+	var rows: VBoxContainer = FieldPanel.stack(FieldPanel.ring_room(_scroll), 0)
+	_body = FieldPanel.stack(rows, 8)
+	_game = VBoxContainer.new()
+	_track = Control.new()
+	rows.add_child(_game)
+	_game.hide()
+	_hint = _text("", ScopeTheme.INK, 18)
+	_game.add_child(_hint)
+	_track.custom_minimum_size.y = 100
+	_track.focus_mode = FOCUS_ALL
+	_track.draw.connect(_draw_game)
+	_game.add_child(_track)
 	_note = ScopeTheme.label("", ScopeTheme.AMBER, 18)
+	_note.max_lines_visible = 2
+	_note.custom_minimum_size.y = 48
 	_shell.body.add_child(_note)
 	_close_button = _shell.close
 	_close_button.pressed.connect(hide)
 	GameState.cooking_changed.connect(_refresh)
+	GameState.farm_loaded.connect(hide)
+	GameClock.day_started.connect(func(_day: int) -> void: _refresh())
+	CoopSession.lost.connect(hide)
 	hide()
+	hidden.connect(_closed)
+	resized.connect(_fit)
+
+
+func _fit() -> void:
+	if _scroll == null:
+		return
+	_shell.fit()
+	var edge: float = FieldPhoneHUD.left_anchor(size)
+	(_shell.panel.get_parent() as Control).anchor_right = edge
+	_shell.panel.custom_minimum_size.x = minf(DomeShell.WIDE, floorf(size.x * edge) - 16)
+	_scroll.custom_minimum_size.y = clampf(size.y - 268, 125, 520)
 
 
 func open() -> void:
+	if visible:
+		return
 	_note.text = ""
 	_pot.clear()
 	_giving = ""
-	_shell.fit()
+	_before = get_viewport().gui_get_focus_owner()
+	_blocked = RoverController.input_blocked
+	RoverController.input_blocked = true
+	_in_dome = GameState.place_of(GameState.local_player_id) == ZonePresence.DOME
+	_pushed.clear()
+	var stick: Vector2 = Pads.left_stick()
+	for axis: int in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
+		if absf(stick[axis]) > DialUI.STICK_REST:
+			_pushed[axis] = true
+	_fit()
 	show()
 	_show_tab(tab)
 	_tab_buttons[tab].grab_focus()
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not visible:
+	if not visible or PlaytestNotes.is_typing():
 		return
 	if event.is_action_pressed(&"ui_cancel"):
 		if _giving != "":
@@ -74,13 +148,17 @@ func _pid() -> String:
 
 
 func _show_tab(index: int) -> void:
+	_abort()
+	_note.text = ""
 	tab = index
 	_giving = ""
+	_tab_buttons[tab].grab_focus()
 	_refresh()
+	_scroll.scroll_vertical = 0
 
 
 func _refresh() -> void:
-	if not visible or _body == null:
+	if not visible or _body == null or _game.visible:
 		return
 	# The rows are built again, so a pad gets back the button it was on (PadPlace).
 	var place: Dictionary = PadPlace.note(_body)
@@ -97,6 +175,11 @@ func _refresh() -> void:
 		_:
 			_build_book()
 	PadPlace.put_back(_body, place, _tab_buttons[tab], _busy)
+	var ring: StyleBoxFlat = ScopeTheme.focus_box()
+	ring.shadow_size = 0
+	ring.draw_center = false
+	for button: Node in find_children("*", "Button", true, false):
+		(button as Button).add_theme_stylebox_override(&"focus", ring)
 
 
 func _text(text: String, color: Color = ScopeTheme.INK, size: int = 18) -> Label:
@@ -150,9 +233,24 @@ func _build_cook() -> void:
 		var button: Button = DomeShell.key("COOK")
 		button.disabled = _busy or short
 		button.pressed.connect(_cook.bind(id))
-		PadPlace.tag(button, "cook " + id)
+		PadPlace.tag(button, "cook " + id, true)
 		var state: PanelContainer = DomeShell.chip("NOT ENOUGH", DomeShell.OFF) if short else DomeShell.chip("READY", DomeShell.GOOD)
-		(short_rows if short else ready_rows).append(_row(str(r["name"]), "%s  [%s]" % [_ingredient_line(r), _buff_line(r)], [state, button]))
+		var row: HBoxContainer = _row(str(r["name"]), "%s  [%s]" % [_ingredient_line(r), _buff_line(r)], [state, button])
+		if CookingBar.special(GameState.world_seed, GameClock.get_day_index(), id):
+			var ribbon: Label = _text("Special order today", ScopeTheme.CARD_INK, 16)
+			ribbon.size_flags_horizontal = SIZE_SHRINK_BEGIN
+			ribbon.autowrap_mode = TextServer.AUTOWRAP_OFF
+			ribbon.add_theme_stylebox_override(&"normal", ScopeTheme.box(ScopeTheme.AMBER, ScopeTheme.GOLD, 1, 5, 3))
+			var info: VBoxContainer = row.get_child(0)
+			info.add_child(ribbon)
+			info.move_child(ribbon, 0)
+		elif Cooking.mastered(GameState, _pid(), id) and not short and MinigameSettings.mode() != MinigameSettings.Mode.OFF:
+			var play: Button = DomeShell.key("PLAY")
+			PadPlace.tag(play, "play " + id)
+			play.size_flags_vertical = SIZE_SHRINK_CENTER
+			play.pressed.connect(_cook.bind(id, true))
+			row.add_child(play)
+		(short_rows if short else ready_rows).append(row)
 	if ready_rows.is_empty() and short_rows.is_empty():
 		_body.add_child(_text("You know no recipes yet. Reach a higher level, find recipe cards, or experiment."))
 	_add_rows("READY TO COOK", ready_rows)
@@ -250,7 +348,12 @@ func _give(dish_id: String, friend_id: String) -> void:
 	if _busy:
 		return
 	_busy = true
+	var serial: int = _serial
+	_waiting = FarmCommands.guest
 	var answer: Variant = await FarmCommands.request(&"give_dish", [dish_id, friend_id])
+	if serial != _serial:
+		return
+	_waiting = false
 	_busy = false
 	if str(answer) == "":
 		_giving = ""
@@ -261,21 +364,221 @@ func _give(dish_id: String, friend_id: String) -> void:
 	_focus_near(dish_id)
 
 
-func _cook(recipe_id: String) -> void:
+func _cook(recipe_id: String, play: bool = false) -> void:
 	if _busy:
 		return
+	var mode: int = MinigameSettings.mode()
+	var quick: bool = not play and Cooking.mastered(GameState, _pid(), recipe_id)
+	_recipe = recipe_id
+	if quick:
+		_request(&"cook_dish", [recipe_id])
+		return
+	_pending = true
+	_mode = mode
+	_request(&"cook_start", [recipe_id, mode])
+
+
+## The list stays alive behind the stove so its focus key survives a host refresh.
+func _request(action: StringName, args: Array) -> void:
 	_busy = true
-	var answer: Variant = await FarmCommands.request(&"cook_dish", [recipe_id])
-	_busy = false
-	_note.text = str((answer as Dictionary).get("text", "")) if answer is Dictionary else str(answer)
+	var serial: int = _serial
+	if not _game.visible:
+		_giving = ""
+		_place = PadPlace.note(_body)
+		_scroll_at = _scroll.scroll_vertical
+		_body.hide()
+		_game.show()
+		_track.grab_focus()
+		_scroll.scroll_vertical = 0
+	_note.text = ""
+	_hint.text = "Checking the pot..."
+	_waiting = FarmCommands.guest
+	var answer: Variant = await FarmCommands.request(action, args)
+	if serial != _serial or not is_inside_tree():
+		return
+	_waiting = false
+	if not answer is Dictionary or answer.get("reason") in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT]:
+		if action == &"experiment_dish":
+			_pot.clear()
+		_place = {}
+		_return_to_list("No reply from the host. Check your dishes and ingredients.")
+	elif not is_same(answer.get("ok"), true):
+		_return_to_list(str(answer.get("text", answer.get("reason", "The kitchen is busy."))))
+	elif action == &"cook_start":
+		if not answer.get("style") is String or not CookingBar.BEATS.has(answer.style) or not answer.get("ticket") is int:
+			_return_to_list("That cooking game is missing.")
+			return
+		_ticket = answer.ticket
+		if _mode == MinigameSettings.Mode.OFF:
+			_request(&"cook_finish", [_ticket, CookingBar.OFF_SCORE])
+			return
+		_bar = CookingBar.new(answer.style, _mode)
+		var key: String = "cook_" + _bar.style
+		_lesson = "" if MinigameSettings.practiced(key) else LESSONS[_bar.style]
+		MinigameSettings.mark_practiced(key)
+		_prompt = Controls.prompt(&"interact")
+		_cue()
+	else:
+		_pending = false
+		if action == &"experiment_dish":
+			_pot.clear()
+		_result(answer)
+		if action == &"cook_dish" and not _fancy:
+			_return_to_list(_words)
+
+
+func _result(answer: Dictionary) -> void:
+	_words = answer.get("text", "")
+	if randi_range(1, 12) == 1 and tab == TAB_COOK:
+		_words += " " + MiningBar.surprise(_bag, CookingBar.SURPRISES)
+	_finish_time = 0
+	_failed = answer.get("result") == "failed"
+	_fancy = tab == TAB_EXPERIMENT or answer.get("celebrate", false) or Cooking._uses_rare(Cooking.recipe(_recipe).get("ingredients", {}))
+	_hint.text = _words
+	_track.queue_redraw()
+
+
+func _return_to_list(words: String) -> void:
+	var saved: Dictionary = _place
+	var scroll: int = _scroll_at
+	_abort()
+	_note.text = words
 	_refresh()
+	if saved.is_empty():
+		_tab_buttons[tab].grab_focus()
+	else:
+		# Only the key and the order survive a round, never a freed control.
+		saved.owner = _track
+		_scroll.follow_focus = false
+		PadPlace.put_back(_body, saved, _tab_buttons[tab])
+		_scroll.follow_focus = true
+	_restore_scroll(scroll, _serial)
+
+
+func _restore_scroll(at: int, serial: int) -> void:
+	await get_tree().process_frame
+	if serial == _serial and not _busy:
+		_scroll.scroll_vertical = at
+
+
+func _abort() -> void:
+	_serial += 1
+	_bar = null
+	_held = false
+	_choice = 0
+	_finish_time = -1
+	_busy = false
+	_place = {}
+	_game.hide()
+	_body.show()
+	if _waiting:
+		FarmCommands.cancel_wait()
+	_waiting = false
+	if _pending:
+		_pending = false
+		FarmCommands.request(&"cook_cancel")
+
+
+func _closed() -> void:
+	_abort()
+	_pot.clear()
+	_note.text = ""
+	RoverController.input_blocked = _blocked
+	if is_instance_valid(_before) and _before.is_visible_in_tree():
+		_before.grab_focus()
+
+
+func _exit_tree() -> void:
+	if visible and _game != null:
+		_closed()
+
+
+func _input(event: InputEvent) -> void:
+	if not visible or PlaytestNotes.is_typing():
+		return
+	if event.is_action_pressed(&"ui_cancel"):
+		_unhandled_input(event)
+		accept_event()
+		return
+	if event is InputEventJoypadMotion:
+		var axis: int = event.axis
+		if absf(event.axis_value) < DialUI.STICK_REST:
+			_pushed.erase(axis)
+		if _pushed.has(axis) or absf(event.axis_value) < DialUI.STICK_PUSH:
+			accept_event()
+			return
+		_pushed[axis] = true
+	if not _game.visible or Pads.is_key_down(KEY_ALT):
+		return
+	if event is InputEventMouseButton:
+		if event.button_index != MOUSE_BUTTON_LEFT or (event.pressed and not _track.get_global_rect().has_point(event.position)):
+			return
+		if event.pressed:
+			_track.grab_focus()
+			_choice = clampi(floori(3 * (event.position.x - _track.global_position.x) / _track.size.x), 0, 2)
+	elif _track.has_focus() and _bar != null and _bar.style == "season" and (event.is_action_pressed(&"ui_left") or event.is_action_pressed(&"ui_right")):
+		_choice = posmod(_choice + (1 if event.is_action_pressed(&"ui_right") else -1), 3)
+		accept_event()
+		return
+	elif not (_track.has_focus() or _held) or not (event.is_action(&"interact") or event.is_action(&"ui_accept")):
+		return
+	accept_event()
+	if not event.is_echo():
+		if event.is_pressed() and not _held:
+			if _bar != null:
+				_bar.step(0, true, _choice)
+			elif _finish_time >= 1:
+				_return_to_list(_words)
+				return
+		_held = event.is_pressed()
+
+
+func _process(delta: float) -> void:
+	if not visible:
+		return
+	if _in_dome and GameState.place_of(GameState.local_player_id) != ZonePresence.DOME:
+		hide()
+	elif _bar != null:
+		_bar.step(delta, _held)
+		if _bar.finished:
+			var quality: int = _bar.result()
+			_bar = null
+			_track.queue_redraw()
+			_request(&"cook_finish", [_ticket, quality])
+		else:
+			_cue()
+	elif _finish_time >= 0:
+		_finish_time += delta
+		if _finish_time >= (2.65 if _fancy else 1.25):
+			_return_to_list(_words)
+		elif not GameSettings.reduced_effects():
+			_track.queue_redraw()
+
+
+func _cue() -> void:
+	var task: String = _bar.task()
+	var words: String = {"stir": "Hold to go right. Let go to go left.", "flip": "Tap in the gold band.",
+		"plate": "Plate it! Tap to stop each topping.", "simmer": "Tap to lift the lid. Stay in the band.",
+		"season": "Pick a shaker."}[task]
+	if task == "season":
+		words = "Next, %s. Tap in the band." % CookingBar.SHAKERS[_bar.ticket[_bar.index]]
+		if _bar.index < 2:
+			words += " Then %s." % CookingBar.SHAKERS[_bar.ticket[_bar.index + 1]]
+	var title: String = "Special order  /  " if _bar.style == "special" else ""
+	_hint.text = "%s%s    %s or click    /    %s\n%s %s" % [title, task.capitalize(), _prompt, Cooking.dish_name(_recipe), words, _lesson]
+	_track.queue_redraw()
 
 
 func _eat(dish_id: String) -> void:
 	if _busy:
 		return
 	_busy = true
+	var serial: int = _serial
+	_waiting = FarmCommands.guest
 	var answer: Variant = await FarmCommands.request(&"eat_dish", [dish_id])
+	if serial != _serial:
+		return
+	_waiting = false
 	_busy = false
 	if str(answer) == "":
 		MealBuffs.apply_dish(_pid(), dish_id)
@@ -334,16 +637,8 @@ func _add_to_pot(id: String) -> void:
 
 
 func _try() -> void:
-	_busy = true
-	var answer: Variant = await FarmCommands.request(&"experiment_dish", [_pot.duplicate()])
-	_busy = false
-	if answer is Dictionary:
-		_note.text = str(answer.get("text", ""))
-		if bool(answer.get("ok", false)):
-			_pot.clear()
-	else:
-		_note.text = str(answer)
-	_refresh()
+	if not _busy and not _pot.is_empty():
+		_request(&"experiment_dish", [_pot.duplicate()])
 
 
 # --- RECIPE BOOK ---------------------------------------------------------------------
@@ -360,3 +655,70 @@ func _build_book() -> void:
 				card.add_child(DomeShell.row(_text("%s: needs Cooking level %d" % [str(r["name"]), int(r["min_level"])]), [DomeShell.chip("LOCKED", DomeShell.CARE)]))
 			_:
 				card.add_child(DomeShell.row(_text("???  (level %d)  %s" % [int(r["min_level"]), str(r["hint"])], ScopeTheme.INK_MUTED), [DomeShell.chip("NOT FOUND", DomeShell.OFF)]))
+
+
+func _draw_game() -> void:
+	var w: float = _track.size.x
+	_track.draw_rect(Rect2(Vector2.ZERO, _track.size), ScopeTheme.GLASS_DEEP)
+	if _track.has_focus():
+		_track.draw_rect(Rect2(Vector2.ZERO, _track.size).grow(3), ScopeTheme.TEAL, false, 2)
+	if _bar == null:
+		return
+	var task: String = _bar.task()
+	var span: float = w - 48
+	var aim: float = 24 + span * _bar.target
+	var half: float = span * _bar.band()
+	var mark: float = 24 + span * _bar.marker
+	var near: float = absf(mark - aim) / half
+	var ink: Color = ScopeTheme.TEAL if near <= 1 else (ScopeTheme.AMBER if near <= 1.45 else ScopeTheme.RED)
+	var y: float = 67 if task == "season" else 40
+	var h: float = 12 if task == "season" else 34
+	var pan: bool = task == "flip"
+	if task == "season":
+		_draw_shakers(w)
+	else:
+		_track.draw_rect(Rect2(18, y - 18, w - 36, 44), ScopeTheme.TERRA_DARK)
+		_track.draw_rect(Rect2(8, y - 14, w - 16, 9), ScopeTheme.ENAMEL_LIP)
+	_track.draw_rect(Rect2(24, y - h / 2, span, h), ScopeTheme.GLASS_LINE)
+	if pan or task == "simmer":
+		_track.draw_rect(Rect2(24, y - h / 2, mark - 24, h), ScopeTheme.INK_DIM)
+	_track.draw_rect(Rect2(aim - half, y - h / 2, 2 * half, h), ScopeTheme.GOLD if pan else ScopeTheme.TEAL.darkened(0.35))
+	_track.draw_line(Vector2(aim, y - h / 2), Vector2(aim, y + h / 2), ScopeTheme.GLASS_DEEP, 3)
+	var point := Vector2(mark, y)
+	if task == "stir":
+		_track.draw_line(point, point + Vector2(12, -34), ScopeTheme.ENAMEL, 6)
+	if task == "plate":
+		_track.draw_rect(Rect2(point - Vector2(9, 9), Vector2(18, 18)), ScopeTheme.TERRA)
+	_track.draw_circle(point, 9, ink)
+	_track.draw_circle(point, 9, ScopeTheme.INK, false, 2)
+	if near <= 1:
+		_track.draw_circle(point, 4, ScopeTheme.GLASS_DEEP)
+	var beats: int = CookingBar.BEATS[_bar.style].size()
+	for i: int in beats:
+		var mid := Vector2((i + 0.5) * w / beats, 88)
+		var mark_type: String = FishingUI.step_mark(_bar.scores, i)
+		if mark_type == "cross":
+			_track.draw_line(mid - Vector2(5, 5), mid + Vector2(5, 5), ScopeTheme.RED, 3)
+			_track.draw_line(mid - Vector2(5, -5), mid + Vector2(5, -5), ScopeTheme.RED, 3)
+		else:
+			_track.draw_circle(mid, 6, ScopeTheme.TEAL, mark_type == "tick", -1 if mark_type == "tick" else 2)
+	if task != "season":
+		_track.draw_rect(Rect2(0, 74, w * _bar.elapsed / _bar.duration(), 3), ScopeTheme.INK_MUTED)
+
+
+func _draw_shakers(w: float) -> void:
+	for i: int in 3:
+		var x: float = (i + 0.5) * w / 3
+		var at := Vector2(x, 16)
+		var ink: Color = ScopeTheme.TEAL if _choice == i else ScopeTheme.INK
+		if _choice == i:
+			_track.draw_rect(Rect2(i * w / 3 + 3, 2, w / 3 - 6, 51), ink, false, 2)
+		match i:
+			0: _track.draw_circle(at, 9, ink)
+			1: _track.draw_rect(Rect2(at - Vector2(8, 8), Vector2(16, 16)), ink)
+			2:
+				var star := PackedVector2Array()
+				for tip: int in 10:
+					star.append(at + Vector2.UP.rotated(PI * tip / 5) * (11 if tip % 2 == 0 else 5))
+				_track.draw_colored_polygon(star, ink)
+		_track.draw_string(ScopeTheme.body_font(), Vector2(i * w / 3, 45), CookingBar.SHAKERS[i], HORIZONTAL_ALIGNMENT_CENTER, w / 3, 17, ink)

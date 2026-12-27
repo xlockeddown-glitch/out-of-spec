@@ -193,3 +193,189 @@ func test_reservations_and_forgeries() -> String:
 		if lost.ok or lost.text == "" or farm.harvest_bin.size() != 1 or _start().ok or not farm.dishes_held.is_empty():
 			return "Missing ingredients charged."
 		return "")
+
+
+const Pages: GDScript = preload("res://tests/test_planboard_kestrel_ui.gd")
+
+
+func test_kitchen_screen() -> String:
+	return await Pages.new()._with_state(_screen)
+
+
+func _screen() -> String:
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	var size: Vector2i = root.size
+	var scale: float = root.content_scale_factor
+	var saved: Callable = FarmCommands.remote
+	var mode: int = MinigameSettings.mode()
+	var away: bool = GameSettings.put_away()
+	if away:
+		GameSettings.toggle_phone()
+	MinigameSettings.set_mode(0)
+	root.size = Vector2i(1024, 576)
+	root.content_scale_factor = 1.25
+	var phone: FieldPhoneHUD = preload("res://ui/field_phone_hud.tscn").instantiate()
+	root.add_child(phone)
+	var blocked: bool = RoverController.input_blocked
+	var page := CookingUI.new()
+	root.add_child(page)
+	page.set_process(false)
+	var why: String = await _check_screen(root, page, phone)
+	page.free()
+	phone.free()
+	if RoverController.input_blocked != blocked:
+		why = "Kitchen kept the controls."
+	if away:
+		GameSettings.toggle_phone()
+	MinigameSettings.set_mode(mode)
+	FarmCommands.remote = saved
+	root.size = size
+	root.content_scale_factor = scale
+	return why
+
+
+func _check_screen(root: Window, page: CookingUI, phone: FieldPhoneHUD) -> String:
+	var who: String = GameState.local_player_id
+	GameState.player_places[who] = [ZonePresence.DOME, 0]
+	GameState.harvest_bin.clear()
+	Pantry.new()._crops(GameState, "biscuit_reed", 12)
+	FarmCommands.guest = true
+	var calls: Array[StringName] = []
+	var reply: Dictionary = {}
+	FarmCommands.remote = func(action: StringName, _args: Array) -> Variant:
+		calls.append(action)
+		return reply.get(action)
+	page.open()
+	page._cook(DISH)
+	if calls != [&"cook_start", &"cook_cancel"] or page._busy or not page._note.text.contains("No reply"):
+		return "Lost start."
+	for style: String in CookingBar.BEATS:
+		reply[&"cook_start"] = {"ok": true, "ticket": 2, "style": style}
+		for device: String in ["key", "mouse", "pad"]:
+			calls.clear()
+			page._cook(DISH)
+			var bar: CookingBar = page._bar
+			for frame: int in 3:
+				await root.get_tree().process_frame
+			var rect: Rect2 = page._shell.panel.get_global_rect()
+			if rect.intersects(phone.get_global_rect()) or not page.get_global_rect().encloses(rect) or phone.put_away:
+				return "Kitchen %s beside phone %s." % [rect, phone.get_global_rect()]
+			if bar == null or not page._track.has_focus():
+				return "Game missing."
+			bar.ticket.assign([0, 1, 2])
+			bar.marker = bar.target
+			_tap(page, device, true)
+			if not page._held:
+				return "Ignored " + device
+			page._process(0.05)
+			_tap(page, device, false)
+			if page._held or (style in ["season", "flip"] and bar.scores != [1.0]):
+				return "Missed " + device
+			page._process(8)
+			if calls != [&"cook_start", &"cook_finish", &"cook_cancel"] or page._busy or not page._note.text.contains("No reply"):
+				return "Lost finish."
+	for exit: String in ["tab", "close", "leave", "load"]:
+		for phase: int in 5:
+			page.open()
+			page._show_tab(0)
+			page._cook(DISH)
+			for beat: int in phase:
+				page._process(page._bar.duration() - page._bar.elapsed + 0.001)
+			match exit:
+				"tab": page._show_tab(1)
+				"close": page._close_button.pressed.emit()
+				"leave":
+					GameState.player_places.erase(who)
+					page._process(0)
+					GameState.player_places[who] = [ZonePresence.DOME, 0]
+				"load": GameState.farm_loaded.emit()
+			if page._busy or page._held or page._bar != null or calls.back() != &"cook_cancel" or page.visible != (exit == "tab"):
+				return "%s left a round at beat %d." % [exit, phase]
+	for pending: StringName in [&"cook_start", &"cook_finish"]:
+		page.open()
+		FarmCommands.remote = func(action: StringName, _args: Array) -> Variant:
+			if action == pending:
+				await root.get_tree().process_frame
+			return reply.get(action, {"ok": true, "text": "Done."})
+		page._cook(DISH)
+		if pending == &"cook_finish":
+			page._process(7)
+		if not page._waiting:
+			return "Missing wait."
+		var back := InputEventJoypadButton.new()
+		back.button_index = JOY_BUTTON_B
+		back.pressed = true
+		page._input(back)
+		if page.visible:
+			return "Back did not close during " + pending
+		page.open()
+		await root.get_tree().process_frame
+		if page._busy or page._game.visible or page._note.text != "":
+			return "Old reply changed a new page."
+		page.hide()
+	FarmCommands.guest = false
+	GameState.player_skill_xp[who] = {"cooking": GameState.xp_for_level(40)}
+	GameState.recipes_known[who] = {DISH: 10}
+	while CookingBar.special(GameState.world_seed, GameClock.get_day_index(), DISH):
+		GameClock.elapsed_days += 1
+	page.open()
+	var key: Button = Pages.new()._find_meta(page, PadPlace.KEY, "cook " + DISH)
+	if key == null or Pages.new()._find_meta(page, PadPlace.KEY, "play " + DISH) == null:
+		return "Mastered row missing."
+	key.grab_focus()
+	key.pressed.emit()
+	if Cooking.cooked_count(GameState, who, DISH) != 11 or page._busy:
+		return "One press failed."
+	while not CookingBar.special(GameState.world_seed, GameClock.get_day_index(), DISH):
+		GameClock.elapsed_days += 1
+	page._refresh()
+	MinigameSettings.set_mode(MinigameSettings.Mode.OFF)
+	key = Pages.new()._find_meta(page, PadPlace.KEY, "cook " + DISH)
+	key.grab_focus()
+	await root.get_tree().process_frame
+	var scroll: int = page._scroll.scroll_vertical
+	key.pressed.emit()
+	if not page._fancy or page._bar != null or Cooking.cooked_count(GameState, who, DISH) != 12:
+		return "Off did not serve the special."
+	page._process(3)
+	for frame: int in 3:
+		await root.get_tree().process_frame
+	if page._scroll.scroll_vertical != scroll or root.gui_get_focus_owner().get_meta(PadPlace.KEY, "") != "cook " + DISH:
+		return "Lost the dish."
+	page._show_tab(1)
+	page._add_to_pot("dust_turnip")
+	page._try()
+	if page._pot.is_empty() or not page._note.text.contains("do not have"):
+		return "Refused pot lost."
+	page._pot.assign(["biscuit_reed"])
+	page._try()
+	if not page._failed or not page._hint.text.contains(Cooking.fail_name(["biscuit_reed"])):
+		return "Missing puff or name."
+	page._process(3)
+	Pantry.new()._crops(GameState, "lensberry", 2)
+	Pantry.new()._crops(GameState, "bubble_pods", 1)
+	page._pot.assign(["lensberry", "lensberry", "bubble_pods"])
+	page._try()
+	if page._failed or not page._fancy or page._bar != null or not page._pot.is_empty():
+		return "Discovery did not lift the lid."
+	return ""
+
+
+func _tap(page: CookingUI, device: String, pressed: bool) -> void:
+	var event: InputEvent
+	if device == "mouse":
+		var mouse := InputEventMouseButton.new()
+		mouse.button_index = MOUSE_BUTTON_LEFT
+		mouse.position = page._track.global_position + page._track.size * Vector2(0.16, 0.5)
+		event = mouse
+	elif device == "pad":
+		var pad := InputEventJoypadButton.new()
+		pad.button_index = JOY_BUTTON_A
+		event = pad
+	else:
+		var key := InputEventKey.new()
+		key.keycode = KEY_E
+		key.physical_keycode = KEY_E
+		event = key
+	event.set("pressed", pressed)
+	page._input(event)
