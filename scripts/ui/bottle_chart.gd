@@ -238,6 +238,7 @@ func open() -> void:
 	if not same:
 		pick = -1
 	expired = false
+	guard = 0
 	day = post.day
 	slot = post.target()
 	who = GameState.local_player_id
@@ -402,6 +403,7 @@ func _input(event: InputEvent) -> void:
 			if focus and page.is_ancestor_of(focus) and not focus.disabled and Time.get_ticks_msec() >= guard:
 				focus.pressed.emit()
 	if step and not waiting and not paid:
+		guard = 0
 		var stops: Array[Button] = []
 		for bay: Picture in bays:
 			if not bay.disabled:

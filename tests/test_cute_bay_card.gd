@@ -156,6 +156,7 @@ func _answers(world: RefCounted, _farm: Node, card: Chart, _said: Array) -> Stri
 		FarmCommands.guest = true
 		_click(missed)
 		FarmCommands.guest = false
+		missed.shake = 4.0
 		_click(card.close)
 		card.open()
 		if not card.page.visible or missed.shake or missed.mark != Picture.Mark.OPEN:
@@ -501,6 +502,16 @@ func _held(pad: bool, down: bool, echo: bool = false) -> void:
 	Input.flush_buffered_events()
 
 
+func _right_key() -> void:
+	for down: bool in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = KEY_RIGHT
+		event.physical_keycode = KEY_RIGHT
+		event.pressed = down
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
+
+
 ## Holding Accept across the open, the answer and the way out never presses what comes next.
 func test_held_accept_needs_a_fresh_press() -> String:
 	for pad: bool in [false, true]:
@@ -550,7 +561,15 @@ func _hold(world: RefCounted, _farm: Node, card: Chart, _said: Array, pad: bool)
 	if asked != [wrong] or card.bays[wrong].has_focus():
 		return "Held through the answer, it sent %s." % [asked]
 	_held(pad, false)
-	card.guard = 0
+	if Time.get_ticks_msec() < card.guard:
+		_right_key()
+		if card.guard:
+			return "Moving to another bay should end the short pause."
+	else:
+		return "The answer should start a short pause."
+	card.guard = Time.get_ticks_msec() + 60000
+	card.dismiss()
+	card.open()
 	card.bays[right].grab_focus()
 	FarmCommands.guest = true
 	_held(pad, true)
