@@ -405,7 +405,11 @@ func test_nothing_else_hears_the_pad_meanwhile() -> String:
 		for item: Clickable in wing.get_node(^"HouseDoor").find_children("*", "Clickable", true, false):
 			door = item
 		var pointer: DomePadPointer = dome.get_node(^"DomePadPointer")
-		pointer.selected = door
+		dome.walk.position = Vector3(5.45, 0, -1.0)
+		dome.walk.facing = Vector2.RIGHT
+		await _frames()
+		if dome.walk.target != door:
+			return "Facing the house must pick the door."
 		await _press(JOY_BUTTON_A)
 		if not house.visible:
 			return "Precondition: A on the door opens the panel."
@@ -414,7 +418,7 @@ func test_nothing_else_hears_the_pad_meanwhile() -> String:
 		for value: float in [-0.65, -0.9, 0.0]:
 			_push(JOY_AXIS_LEFT_X, value)
 		await _frames()
-		if pointer.selected != door or not pointer._stick_held.is_empty() or (dome.get("_verb_prompt") as VerbPrompt).visible:
+		if pointer.selected != null or not pointer._stick_held.is_empty() or (dome.get("_verb_prompt") as VerbPrompt).visible:
 			return "The dome's pick should rest while a piece is placed."
 		var skills: SkillsUI = dome.get_node("UI").find_children("*", "SkillsUI", false, false)[0]
 		var at: Vector2i = wing._cell
@@ -424,8 +428,8 @@ func test_nothing_else_hears_the_pad_meanwhile() -> String:
 		if wing._cell != at or not wing.placing() or skills.visible:
 			return "With SKILLS open the buttons are its own: %s to %s, placing %s." % [at, wing._cell, wing.placing()]
 		await _press(JOY_BUTTON_A)
-		if _placed().size() != 1 or pointer.active_selection() != door:
-			return "Placed, the pad is on the door again: %s." % [pointer.selected]
+		if _placed().size() != 1 or dome.walk.target != door or dome.walk.position != Vector3(5.45, 0, -1.0) or not pointer._stick_held.is_empty():
+			return "Placed, the pad is on the door again: %s, %s at %s." % [_placed().size(), dome.walk.target, dome.walk.position]
 		return "")
 
 

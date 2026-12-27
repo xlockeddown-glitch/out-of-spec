@@ -151,14 +151,28 @@ func test_the_domes_signs_stay_in_the_picture() -> String:
 		var picture: Rect2 = _tree().root.get_visible_rect()
 		var found: int = 0
 		var problem: String = ""
-		for node: Node in dome.find_children("*", "Label3D", true, false):
-			var sign := node as ZoomLabel
-			if sign != null and sign.text in ["HOUSE", "RADIO", "FAST TRAVEL"]:
-				found += 1
-				if not picture.encloses(sign.box_on(camera)):
-					problem = "%s is at %s of %s." % [sign.text, sign.box_on(camera), picture.size]
+		dome.walk.set_physics_process(false)
+		for click: Clickable in dome.walk.stations:
+			if not click.enabled or not click.is_visible_in_tree() or click.is_in_group(NpcView.CLICK_GROUP):
+				continue
+			# From where you stand to use it, the thing itself is in the picture too.
+			var at: Vector3 = dome.walk.point(click)
+			var spot: Vector2 = dome.walk._free_spot(Vector2(at.x, at.z))
+			dome.walk.position = Vector3(spot.x, 0.0, spot.y)
+			dome.walk.follow(0.0)
+			var pixel: Vector2 = camera.unproject_position(dome.walk.closeup.pointer.pick_point(click))
+			if not picture.has_point(pixel):
+				problem = "%s itself is at %s of %s from %s." % [dome.walk.station_name(click), pixel, picture.size, spot]
+			click.set_hover(true)
+			dome.walk.mouse = true
+			await _frames(2)
+			var sign: ZoomLabel = dome.walk.sign
+			found += 1
+			if not sign.is_visible_in_tree() or not picture.encloses(sign.box_on(camera)):
+				problem = "%s is at %s of %s." % [sign.text, sign.box_on(camera), picture.size]
+			click.set_hover(false)
 		dome.free()
-		return problem if problem != "" or found >= 2 else "Test setup: %d signs." % found)
+		return problem if problem != "" or found >= 20 else "Test setup: %d signs." % found)
 
 
 ## On 16:10 the words are as large as on 16:9, seen from afar on the hubs and up close in the dome.

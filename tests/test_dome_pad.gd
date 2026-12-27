@@ -84,6 +84,15 @@ func test_dpad_and_stick_move_selection_and_sync_clickable_hover() -> String:
 	var out: String = ""
 
 	await _send(_button(JOY_BUTTON_DPAD_RIGHT))
+	if pointer.selected != null:
+		out = "The D-pad moved a free pointer in the room"
+	var tank: Clickable = dome.get_node("%TerrariumClick")
+	tank.activate()
+	if dome._substrates.visible:
+		dome._substrates.close()
+	if not dome.closeup.is_away():
+		out = "No tank close-up"
+	await _send(_button(JOY_BUTTON_DPAD_RIGHT))
 	var first: Clickable = pointer.active_selection()
 	if first == null:
 		out = "D-pad right selected nothing"
@@ -117,17 +126,25 @@ func test_accept_activates_through_same_path_as_mouse_click() -> String:
 	var target: Clickable = dome.get_node("%TerrariumClick") as Clickable
 	var clicks: Array[int] = [0]
 	target.clicked.connect(func() -> void: clicks[0] += 1)
-	pointer.set_selection(target)
+	dome.walk.position = Vector3(-3.0, 0, -1.35)
+	dome.walk.facing = Vector2.DOWN
 	await _frame()
 
 	# 1. Pad accept (A button).
 	await _send(_button(JOY_BUTTON_A))
 	var after_pad: int = clicks[0]
 
-	# 2. Direct mouse click event on the same Clickable.
+	# 2. Direct mouse click event on the same Clickable. In the same step as the key it is dropped;
+	# from the second step after the key it counts.
 	var mb := InputEventMouseButton.new()
 	mb.button_index = MOUSE_BUTTON_LEFT
 	mb.pressed = true
+	Clickable.hold_clicks()
+	var from: int = Engine.get_physics_frames()
+	target._input_event(null, mb, Vector3.ZERO, Vector3.UP, 0)
+	var while_held: int = clicks[0]
+	while Engine.get_physics_frames() < from + 2:
+		await (Engine.get_main_loop() as SceneTree).physics_frame
 	target._input_event(null, mb, Vector3.ZERO, Vector3.UP, 0)
 	var after_mouse: int = clicks[0]
 
@@ -138,8 +155,12 @@ func test_accept_activates_through_same_path_as_mouse_click() -> String:
 	var after_disabled: int = clicks[0]
 
 	var out: String = ""
-	if after_pad != 1:
+	if pointer.selected != null:
+		out = "A room press made a free pointer"
+	elif after_pad != 1:
 		out = "pad accept fired %d times (expected 1)" % after_pad
+	elif while_held != 1:
+		out = "a click in the same step as the key counted (%d)" % while_held
 	elif after_mouse != 2:
 		out = "mouse click fired %d times total (expected 2)" % after_mouse
 	elif after_disabled != 2:
@@ -208,6 +229,7 @@ func test_mouse_hover_and_click_still_work() -> String:
 	bench.clicked.connect(func() -> void: clicks[0] += 1)
 
 	bench._mouse_enter()
+	dome.walk.mouse_moved(DomePadPointer.MOUSE_TAKEOVER_PX)
 	await _frame()
 	var hovered_ok: bool = Clickable.hovered == bench
 	var hint_hovered: String = _hint(dome).text
