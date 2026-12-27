@@ -5,8 +5,8 @@ const Tool = FarmTools.Tool
 const HEIGHT: float = 128.0
 const WIDTH: float = 104.0
 const LIFT: float = 8.0
-## Nodes in this group (a stone throw in progress) keep the wheel and stick off the bar.
 const BANNER_PX: int = 19
+## Nodes in this group (a stone throw in progress) keep the wheel and stick off the bar.
 const BUSY_GROUP: StringName = &"farm_toolbar_busy"
 const PICTURES: Dictionary[String, Texture2D] = {
 	"probe": preload("res://assets/icons/probe.png"),
