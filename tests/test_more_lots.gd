@@ -328,3 +328,237 @@ func _cards(holder: Node) -> String:
 	GameState.side_state = old_rows
 	root.size = old_size
 	return why
+
+## What `made` gives on a farm with no lots, as every farm was before them.
+func _without_lots(made: Callable) -> Variant:
+	var kept: Dictionary[Vector2i, bool] = Lots.cells().duplicate()
+	Lots._cells.clear()
+	Lots._cells[Vector2i(9999, 9999)] = true
+	OrePocket.reset()
+	var out: Variant = made.call()
+	Lots._cells.assign(kept)
+	OrePocket.reset()
+	return out
+
+func _lot_of(cell: Vector2i) -> String:
+	for id: String in Lots.ROWS:
+		if Lots.ground(id).has_point((Vector2(cell) + Vector2.ONE * 0.5) * Terrain.CELL_M): return id
+	return ""
+
+func _bad_ground(cell: Vector2i, world_seed: int) -> String:
+	if _lot_of(cell) != "": return "a lot"
+	if cell == OrePocket.ROD_BENCH: return "the rod bench"
+	if not Terrain.in_old_land(cell): return "new land"
+	if not ReferenceBlock.at(world_seed, cell).is_empty(): return "a block"
+	var why := Terrain.dig_problem(cell, {}, world_seed, {}, true)
+	return why if why != "" else Structures.site_problem(cell, world_seed)
+
+func test_only_pockets_under_lots_move() -> String:
+	var before: Dictionary = _without_lots(func() -> Dictionary:
+		var out := {}
+		for world_seed: int in range(1, 1501):
+			out[world_seed] = OrePocket.cells(world_seed).duplicate()
+		return out)
+	var lots := {}
+	for world_seed: int in before:
+		var now := OrePocket.cells(world_seed).duplicate()
+		for i: int in OrePocket.COUNT:
+			var from: Vector2i = before[world_seed][i]
+			var id := _lot_of(from)
+			if id == "":
+				if now[i] != from: return "Seed %d: a pocket clear of the lots moved." % world_seed
+				continue
+			lots[id] = true
+			var why := _bad_ground(now[i], world_seed)
+			if why != "": return "Seed %d: a pocket moved to %s, %s." % [world_seed, now[i], why]
+			if now.count(now[i]) != 1 or now[i] in before[world_seed]: return "Seed %d: two pockets in one place." % world_seed
+			if OrePocket.moved(world_seed).get(from) != now[i]: return "The move was not kept."
+			OrePocket.reset()
+			if OrePocket.cells(world_seed) != now: return "Another draw gave another place."
+	return "" if lots.size() == Lots.ROWS.size() else "Only tried " + str(lots.keys())
+
+func test_regrown_pockets_keep_off_lots() -> String:
+	var none: Dictionary = {}
+	var draw := func() -> Dictionary:
+		var out := {}
+		for world_seed: int in range(1, 201):
+			var extra: Array[Vector2i] = []
+			for turn: int in 20:
+				out[[world_seed, turn]] = OrePocket.replacement(world_seed, Vector2i(3, 4), none, none, extra)
+				extra.append(Vector2i(5000 + turn, 0))
+		return out
+	var before: Dictionary = _without_lots(draw)
+	var now: Dictionary = draw.call()
+	var lots := {}
+	for key: Array in now:
+		var id := _lot_of(before[key])
+		if id != "":
+			lots[id] = true
+			var why := _bad_ground(now[key], key[0])
+			if why != "" or now[key] in OrePocket.cells(key[0]): return "%s grew at %s: %s" % [key, now[key], why]
+		elif now[key] != before[key] and before[key] not in OrePocket.moved(key[0]).values():
+			return "%s grew somewhere else for no reason." % [key]
+	return "" if lots.size() == Lots.ROWS.size() else "Only tried " + str(lots.keys())
+
+func test_moved_ore_on_farms() -> String:
+	var farm := Hill.Offers.new()._farm()
+	var why := ""
+	var tried := {}
+	for world_seed: int in range(1, 1200):
+		var moved := OrePocket.moved(world_seed).duplicate()
+		if moved.is_empty() or tried.has(_lot_of(moved.keys()[0])): continue
+		var from: Vector2i = moved.keys()[0]
+		var to: Vector2i = moved[from]
+		tried[_lot_of(from)] = true
+		farm.set_world_seed(world_seed)
+		for part: Dictionary in [farm.dug, farm.stone_pieces, farm.structures, farm.found_pockets, farm.pocket_pending]: part.clear()
+		farm.new_pockets.clear()
+		# The survey points where the dig works, and it pays once.
+		var middle := (Vector2(to) + Vector2.ONE * 0.5) * Terrain.CELL_M
+		if OrePocket.nearest(world_seed, farm.found_pockets, middle) != middle: why = "The survey points elsewhere."
+		var ore: int = farm.crystal_ore
+		if farm.is_live_pocket(from) or farm.dig(Vector3i(to.x, 0, to.y)) != "" or farm.crystal_ore != ore + OrePocket.ORE:
+			why = "Seed %d: no ore at %s: %s" % [world_seed, to, farm.dig_problem(to)]
+		# A farm that dug it before the lots came.
+		farm.dug.clear()
+		farm.found_pockets.clear()
+		farm.found_pockets[from] = true
+		farm.pocket_pending.clear()
+		farm.pocket_pending[from] = 99999
+		ore = farm.crystal_ore
+		RiverSave.settle(farm)
+		if farm.is_live_pocket(to) or farm.crystal_ore != ore: why = "A dug pocket came back."
+		if RiverSave._settle_lot_pockets(farm) != 0: why = "Settled twice."
+		# One grown under a lot keeps its place in the list.
+		farm.found_pockets[Vector2i(1, 1)] = true
+		farm.found_pockets[Vector2i(1, 2)] = true
+		farm.pocket_pending.clear()
+		var grown: Array[Vector2i] = [from, Vector2i(30, 30)]
+		farm.found_pockets.erase(from)
+		farm.new_pockets.assign(grown)
+		RiverSave.settle(farm)
+		if farm.new_pockets.size() != 2 or farm.new_pockets[1] != grown[1] or _bad_ground(farm.new_pockets[0], world_seed) != "":
+			why = "Ore stayed under a lot: %s" % [farm.new_pockets]
+		if why != "": break
+	farm.free()
+	if why == "" and tried.size() != Lots.ROWS.size(): why = "Only tried " + str(tried.keys())
+	return why
+
+func test_daily_lines_start_by_seed() -> String:
+	var old_seed: int = GameState.world_seed
+	var old_day: float = GameClock.elapsed_days
+	var lots := Lots.new()
+	var why := ""
+	for id: String in Lots.ROWS:
+		for pick: String in Lots.ROWS[id].people:
+			var lines: Array = Lots.ROWS[id].people[pick].lines
+			var firsts := {}
+			for world_seed: int in range(1, 61):
+				GameState.world_seed = world_seed
+				var first := Lots.first_line(id, lines.size())
+				firsts[first] = true
+				GameClock.elapsed_days = 0.5
+				var since := GameClock.get_day_index()
+				if Lots.talk_line(id, lines, since) != lines[first if id in IDS else 0]: why = "%s's talk forgot the seed." % pick
+				GameClock.elapsed_days = 1.5
+				if Lots.talk_line(id, lines, since) != lines[((first if id in IDS else 0) + 1) % lines.size()]:
+					why = "%s's talk skipped a line." % pick
+				if id != FAR: continue
+				var row := {"stage": "home", "pick": pick, "wait_until": 1.0, "found": 0, "value": 0.0}
+				var seen := {}
+				for day: int in lines.size():
+					GameClock.elapsed_days = float(day) + 0.5
+					var line: String = lots._describe(row, id, false).lines[0]
+					FarmCommands.guest = true
+					if lots._describe(row, id, false).lines != [line]: why = "A guest reads another entry."
+					FarmCommands.guest = false
+					seen[line] = true
+				if seen.size() != lines.size(): why = "An entry came twice in one round."
+				GameClock.elapsed_days = 0.5
+				if lots._describe(row, id, false).lines != [lines[posmod(GameClock.get_day_index() - 1 + first, lines.size())]]:
+					why = "The page forgot the seed."
+			if firsts.size() != (lines.size() if id in IDS else 1): why = "%s starts at %s" % [pick, firsts.keys()]
+	lots.free()
+	GameState.world_seed = old_seed
+	GameClock.elapsed_days = old_day
+	return why
+
+func test_no_resident_waits_for_coffee() -> String:
+	var casts: Array[String] = []
+	for id: String in Lots.ROWS:
+		for person: Dictionary in Lots.ROWS[id].people.values():
+			if person.has("cast"): casts.append(person.cast)
+	var kinds := {}
+	for pick: String in Lots.ROWS[EAST].people:
+		var cast: String = Lots.ROWS[EAST].people[pick].cast
+		for stop: String in CoffeeTruckQueue.PLACES:
+			for day: int in 200:
+				var before := CoffeeTruckQueue.who(stop, day)
+				var now := CoffeeTruckQueue.without(before, cast)
+				var clash := before.any(func(one: Dictionary) -> bool: return one.id == cast)
+				if not clash:
+					if now != before: return "The queue changed for nobody."
+					continue
+				kinds[now.size() == before.size()] = true
+				var families := {}
+				var places := {}
+				for one: Dictionary in now:
+					families[one.id.left(-2)] = true
+					places[one.place] = true
+					if one not in before and one.id in casts: return "%s became another resident, %s" % [cast, one.id]
+					if one.id == cast: return "%s is in two places." % cast
+				if families.size() != now.size() or places.size() != now.size(): return "Two of one person."
+				if now.size() < before.size() - 1: return "Too many left."
+	if kinds.size() != 2: return "Never tried both a stand-in and an empty place."
+	var crew := preload("res://tests/test_coffee_people.gd").new()
+	return crew._at_stop("market_square", 0.8, _queue_at_home.bind(crew, casts))
+
+func _queue_at_home(view: CoffeeTruckView, _spots: Array[Vector3], crew: RefCounted, casts: Array[String]) -> String:
+	var old: Dictionary = GameState.side_state
+	GameState.side_state = SideCase.clean()
+	var day := 10
+	while not CoffeeTruckQueue.who("east_post", day).any(func(one: Dictionary) -> bool: return one.id == "cust_elder_b"): day += 1
+	crew._move_to(view, "east_post", day)
+	var why := "" if view._queue._people.any(func(one: Dictionary) -> bool: return one.id == "cust_elder_b") else "Tobias's double never came."
+	GameState.side_state[EAST].merge({"stage": "home", "pick": "tobias", "wait_until": 1.0}, true)
+	for i: int in 12: view.sync(0.1)
+	var before := CoffeeTruckQueue.who("east_post", day)
+	for one: Dictionary in view._queue._people:
+		if one.id in casts and not before.any(func(who: Dictionary) -> bool: return who.id == one.id and who.id != "cust_elder_b"):
+			why = "%s waits for coffee and is at home." % one.id
+	GameState.side_state = old
+	return why
+
+func test_page_redrawn_before_the_reply_is_lost() -> String:
+	for id: String in ["west_lot", EAST, FAR]:
+		var keys := preload("res://tests/test_side_card_ui.gd").new()
+		var why: String = await keys._run(_redrawn.bind(keys, id))
+		if why != "": return id + " " + why
+	return ""
+
+func _redrawn(keys: RefCounted, id: String) -> String:
+	keys.page.free()
+	var rule := SideCase.rules(id) as SideCase.LotQuest
+	var row: Dictionary = GameState.side_state[id]
+	row.merge({"stage": "pegs", "pick": rule.picks("").front(), "wait_until": 1.0}, true)
+	var page := SideCardUI.new()
+	keys.page = page
+	page.quest = id
+	page.describe = rule.card.bind(false)
+	keys.root.add_child(page)
+	var tree: SceneTree = keys.root.get_tree()
+	FarmCommands.remote = func(_action: StringName, _args: Array) -> Variant:
+		# The host's book comes first, then the reply is lost.
+		row.merge({"stage": "level", "value": _answer(rule, GameState, true)}, true)
+		GameState.side_changed.emit()
+		await tree.process_frame
+		return null
+	for frame: int in 4: await tree.process_frame
+	page._hold_until = 0
+	(page._actions.get_child(0) as Button).pressed.emit()
+	for frame: int in 4: await tree.process_frame
+	if page._shown.is_empty() or page._shown[0] != "level": return "The page was not redrawn."
+	if page._shell.note.text != page._notice: return "Still says: " + page._shell.note.text
+	for button: Button in page._actions.get_children():
+		if button.disabled or "waiting" in button.text: return "The new page is held."
+	return ""

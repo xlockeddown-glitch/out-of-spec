@@ -420,7 +420,10 @@ func _send(action: StringName, arg: Variant) -> void:
 				choice.text += " (waiting)"
 				FieldPanel.says_why(choice)
 			_stops.erase(choice)
-	if said.strip_edges() != "" or not lot:
+	if lost and before != _shown:
+		# The host's news got here first, so the page already shows what came of it.
+		_shell.note.text = _notice
+	elif said.strip_edges() != "" or not lot:
 		_shell.note.text = said.strip_edges()
 	if lot and not lost and before == _shown and answer is Dictionary and not answer.get("ok", false):
 		return

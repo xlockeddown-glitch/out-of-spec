@@ -99,6 +99,17 @@ static func cells() -> Dictionary[Vector2i, bool]:
 					_cells[Terrain.cell_at(Vector2(x, z))] = true
 	return _cells
 
+## Where a farm's own round of `count` daily lines starts, the same for host and guest.
+## The first two lots start at their first line, as they always have.
+static func first_line(id: String, count: int) -> int:
+	if not ROWS[id].has("job"):
+		return 0
+	return SideCase.seeded(GameState, id, 1).randi_range(0, count - 1)
+
+## What a resident who moved in on `since` says today.
+static func talk_line(id: String, lines: Array, since: int) -> String:
+	return lines[posmod(GameClock.get_day_index() - since + first_line(id, lines.size()), lines.size())]
+
 static func covers(at: Vector2, extra: float) -> bool:
 	for id: String in ROWS:
 		if ground(id).grow(extra).has_point(at):
@@ -322,8 +333,7 @@ func target() -> Dictionary:
 			var spot: Vector3 = home.owner_figure.global_position
 			if rule.near(GameState, who, Vector2(spot.x, spot.z), HillQuests.TALK_M):
 				var person: Dictionary = ROWS[id].people[row.pick]
-				var index := posmod(GameClock.get_day_index() - int(row.wait_until), person.lines.size())
-				var said: String = person.lines[index]
+				var said := talk_line(id, person.lines, int(row.wait_until))
 				if "{friend}" in said:
 					var west: Dictionary = ROWS.west_lot.people.get(GameState.side_state.west_lot.pick, {})
 					said = said.replace("{friend}", west.get("name", "A neighbor"))
@@ -356,7 +366,7 @@ func _describe(row: Dictionary, id: String, away: bool) -> Dictionary:
 		page.notice = crowded(id)
 	elif row.stage == "home" and id == "far_south_lot":
 		var lines: Array = ROWS[id].people[row.pick].lines
-		page.lines = [lines[posmod(GameClock.get_day_index() - 1, lines.size())]]
+		page.lines = [lines[posmod(GameClock.get_day_index() - 1 + first_line(id, lines.size()), lines.size())]]
 	return page
 
 # Each house owns its window material. The town keeps its original colors.

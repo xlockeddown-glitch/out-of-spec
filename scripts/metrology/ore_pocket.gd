@@ -20,6 +20,8 @@ const MOVE_CELLS: int = 10
 const MAX_DRAWS: int = 400
 ## No cell: the farm has no room for a new pocket just now.
 const NONE: Vector2i = Vector2i(2147483647, 2147483647)
+## The ground under the rod bench by the river, for a pocket moved off a lot.
+const ROD_BENCH: Vector2i = Vector2i(-19, 9)
 ## How far away a survey feels a pocket [PLACEHOLDER]. At this range 4 degrees,
 ## the encoder's MPE, is 2.8 m off, or 1.4 cells.
 const RANGE_M: float = 40.0
@@ -29,6 +31,8 @@ const UNIT: String = "degrees"
 ## The pockets of the last farm asked about.
 static var _cells: Array[Vector2i] = []
 static var _cells_seed: int = 0
+## Where each of them was first drawn on a lot, and where it lies instead.
+static var _moved: Dictionary[Vector2i, Vector2i] = {}
 
 
 ## Forget the draw when the road-dependent rock layout changes.
@@ -53,7 +57,39 @@ static func cells(world_seed: int) -> Array[Vector2i]:
 			var cell := Vector2i(rng.randi_range(-limit, limit - 1), rng.randi_range(-limit, limit - 1))
 			if Terrain.in_old_land(cell) and Terrain.can_dig(cell) and not Terrain.is_near_water(cell) and not RiverPumpSite.on_footprint(cell) and not HillDressing.is_at_rock(cell, world_seed) and not cell in _cells and ReferenceBlock.at(world_seed, cell).is_empty():
 				_cells.append(cell)
+		_move_off_lots(world_seed)
 	return _cells
+
+
+## The pockets of this farm first drawn on a lot (slice 776): old cell to new.
+static func moved(world_seed: int) -> Dictionary[Vector2i, Vector2i]:
+	cells(world_seed)
+	return _moved
+
+
+## Lots can't be dug. A pocket drawn on one goes to free ground, with a draw of its own, so that
+## the others stay where they were on farms already saved.
+static func _move_off_lots(world_seed: int) -> void:
+	_moved.clear()
+	@warning_ignore("integer_division")
+	var limit: int = Terrain.OLD_HALF_M / Terrain.CELL_M
+	for i: int in COUNT:
+		var from: Vector2i = _cells[i]
+		if not Structures.Lots.cells().has(from):
+			continue
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash("%d:ore:lot:%d,%d" % [world_seed, from.x, from.y])
+		for _draw: int in MAX_DRAWS:
+			var cell := Vector2i(rng.randi_range(-limit, limit - 1), rng.randi_range(-limit, limit - 1))
+			if Terrain.in_old_land(cell) and Terrain.can_dig(cell) and not cell in _cells and ReferenceBlock.at(world_seed, cell).is_empty() and not _is_kept(cell, world_seed):
+				_cells[i] = cell
+				_moved[from] = cell
+				break
+
+
+## Whether a pocket moved off a lot can't go to `cell`: a lot, water, a rock or any place kept clear.
+static func _is_kept(cell: Vector2i, world_seed: int) -> bool:
+	return Structures.Lots.cells().has(cell) or cell == ROD_BENCH or Structures.site_problem(cell, world_seed) != ""
 
 
 ## Where the pocket that replaces the one dug at `from` appears: drawn from the
@@ -61,6 +97,7 @@ static func cells(world_seed: int) -> Array[Vector2i]:
 ## gives the same draw on every run. A dug cell stays empty, so it is never one
 ## of `dug`, `found` or the live pockets, and it can be dug, is dry, is not under
 ## The Maybe (slice 376), holds no block and has no stone piece (`built`) on it.
+## A draw on a lot is passed over, and the pocket then keeps off every other site too (_is_kept).
 ## NONE if no draw fits.
 static func replacement(world_seed: int, from: Vector2i, dug: Dictionary, found: Dictionary, extra: Array[Vector2i], built: Dictionary = {}) -> Vector2i:
 	@warning_ignore("integer_division")
@@ -68,6 +105,7 @@ static func replacement(world_seed: int, from: Vector2i, dug: Dictionary, found:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%d:ore:%d,%d:%d" % [world_seed, from.x, from.y, extra.size()])
 	var originals: Array[Vector2i] = cells(world_seed)
+	var off_lot: bool = Structures.Lots.cells().has(from)
 	for _draw: int in MAX_DRAWS:
 		var cell := Vector2i(rng.randi_range(-limit, limit - 1), rng.randi_range(-limit, limit - 1))
 		if maxi(absi(cell.x - from.x), absi(cell.y - from.y)) < MOVE_CELLS or dug.has(cell) or found.has(cell) or built.has(cell):
@@ -75,7 +113,9 @@ static func replacement(world_seed: int, from: Vector2i, dug: Dictionary, found:
 		if cell in originals or cell in extra or not Terrain.in_old_land(cell) or not Terrain.can_dig(cell) or Terrain.is_near_water(cell) or MaybeShed.on_footprint(cell) or RiverPumpSite.on_footprint(cell):
 			continue
 		if not HillDressing.is_at_rock(cell, world_seed) and ReferenceBlock.at(world_seed, cell).is_empty():
-			return cell
+			off_lot = off_lot or Structures.Lots.cells().has(cell)
+			if not off_lot or not _is_kept(cell, world_seed):
+				return cell
 	return NONE
 
 
