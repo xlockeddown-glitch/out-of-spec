@@ -8,17 +8,17 @@ const TILES: String = "res://assets/voxels/soil_tiles.tres"
 const LEAST_FURROW_M: float = 0.06
 const SEAM_M: float = 0.001
 const CROP_GAP_M: float = 0.02
-## The field may be drawn in this many batches more than before, and with this many triangles, all 144 cells tilled.
+## The field may be drawn in this many batches more than before, and with this many triangles, all 64 cells tilled.
 ## Measured in the game at 52,704 here: 29,000 triangles more than before, of the 40,000 allowed. The room left here is
 ## small enough that the limit holds even when each new triangle is drawn again for the shadows.
 const MORE_DRAWS: int = 5
 const TRIANGLES: int = 56000
 const SCENE: String = "res://scenes/main_farm.tscn"
-## The plot in the farm scene, written down here: 12 cells of 2 m each way with the world's middle in its middle.
-const CELLS: int = 12
+## The plot in the farm scene, written down here: 8 cells of 2 m each way with the world's middle in its middle.
+const CELLS: int = 8
 const CELL_M: float = 2.0
-const FIRST_CELL: int = -6
-const EDGE_M: float = 12.0
+const FIRST_CELL: int = -4
+const EDGE_M: float = 8.0
 ## The GridMap draws each of the two tiles once for each of its blocks of 8 by 8 cells: four blocks, before and now.
 const TILE_DRAWS: int = 8
 ## Where a tilled cell meets one that isn't, the two edges have their points at other places along one line, and the soil's
@@ -42,7 +42,7 @@ class Errors extends Logger:
 ## colors and the light. A line that reads differently ends up in `lost`, and then this has to be read against it.
 class DrawnSoil:
 	const LINES: Dictionary[String, String] = {
-		"plot": "const float PLOT_M = #;",
+		"plot": "const float FIELD_M = #;",
 		"field_cell": "field_cell = floor(middle / #);",
 		"stretch": "VERTEX.xz *= # / #;",
 		"deepest": "if (low < #) {",
@@ -57,15 +57,15 @@ class DrawnSoil:
 		"swell": "float swell = value_noise(at * # + #);",
 		"swollen": "low += inner * (packed_swell_m - # * swell);",
 		"height": "VERTEX.y = soil_top - low - sunk;",
-		"here": "ivec2 here = ivec2(cell + # * PLOT_M);",
+		"here": "ivec2 here = ivec2(cell + # * FIELD_M);",
 		"reach": "float near = #;",
 		"beside": "ivec2 step_to = ivec2(i % 3, i / 3) - 1;",
-		"on_plot": "bool on_plot = all(greaterThanEqual(next, ivec2(0))) && all(lessThan(next, ivec2(int(PLOT_M))));",
+		"on_plot": "bool on_plot = all(greaterThanEqual(next, ivec2(0))) && all(lessThan(next, ivec2(int(FIELD_M))));",
 		"other": "bool other = on_plot && texelFetch(tilled_cells, next, 0).r > 0.5;",
 		"away": "vec2 off = abs(at - # * (cell + vec2(step_to)) - #) - #;",
 		"near": "near = min(near, length(max(off, vec2(0.0))));",
 		"signed": "return worked ? near : -near;",
-		"let_down": "vec2 inside = PLOT_M - abs((MODEL_MATRIX * vec4(VERTEX, 1.0)).xz);",
+		"let_down": "vec2 inside = FIELD_M - abs((MODEL_MATRIX * vec4(VERTEX, 1.0)).xz);",
 		"down": "VERTEX.y -= under_field_m * clamp(min(inside.x, inside.y), #, #);",
 	}
 	## The numbers in each line, by its name, and the lines that aren't in the shader once.
@@ -411,7 +411,7 @@ func test_tilled_and_untilled_soil_meet_as_drawn() -> String:
 	var problem: String = "" if soil.lost.is_empty() else "The shader's lines read differently: %s" % ", ".join(soil.lost)
 	var meshes: Array[Mesh] = [grid.mesh_library.get_item_mesh(FarmGrid.Tile.SOIL_UNTILLED), grid.mesh_library.get_item_mesh(FarmGrid.Tile.SOIL_TILLED)]
 	var around: Array[Vector2i] = [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(0, 0)]
-	for corner: Vector2i in [Vector2i(0, 0), Vector2i(3, -4)] if problem == "" else []:
+	for corner: Vector2i in [Vector2i(0, 0), Vector2i(3, -3)] if problem == "" else []:
 		for way: int in 16:
 			var drawn: Array[PackedVector3Array] = []
 			for i: int in 4:
@@ -448,7 +448,7 @@ func test_marking_off_the_plot_changes_nothing() -> String:
 	var before: PackedByteArray = soil._picture.get_data()
 	var log := Errors.new()
 	OS.add_logger(log)
-	for cell: Vector3i in [Vector3i(6, 0, 0), Vector3i(-7, 0, 0), Vector3i(0, 0, 6), Vector3i(0, 0, -7), Vector3i(50, 0, 50), Vector3i(0, 1, 0), Vector3i(0, -1, 0)]:
+	for cell: Vector3i in [Vector3i(4, 0, 0), Vector3i(-5, 0, 0), Vector3i(0, 0, 4), Vector3i(0, 0, -5), Vector3i(6, 0, 0), Vector3i(-7, 0, 0), Vector3i(0, 0, 6), Vector3i(0, 0, -7), Vector3i(50, 0, 50), Vector3i(0, 1, 0), Vector3i(0, -1, 0)]:
 		soil.mark(cell, true)
 	soil.mark(Vector3i(2, 1, 3), false)
 	soil.show_cells()
@@ -467,8 +467,8 @@ func test_the_texture_follows_the_farm() -> String:
 
 
 func _follow_the_farm() -> String:
-	var mine := Vector3i(-6, 0, 5)
-	var hosts := Vector3i(5, 0, -3)
+	var mine := Vector3i(-4, 0, 3)
+	var hosts := Vector3i(3, 0, -3)
 	GameState.new_farm()
 	var grid: FarmGrid = _noted_grid()
 	if grid == null:
@@ -607,7 +607,7 @@ func test_tilling_a_cell_changes_that_cell_and_no_other() -> String:
 	var source := load(TILES) as MeshLibrary
 	var given: Array = [source.get_item_mesh(0), source.get_item_mesh(1), source.get_item_mesh(0).get_aabb(), source.get_item_mesh(1).get_aabb(), source.get_item_mesh_transform(0), source.get_item_mesh_transform(1)]
 	GameState.tilled_cells = {}
-	GameState.tilled_cells[Vector3i(-6, 0, 5)] = true
+	GameState.tilled_cells[Vector3i(-4, 0, 3)] = true
 	var grid: FarmGrid = _noted_grid()
 	if grid == null:
 		GameState.tilled_cells = saved
@@ -624,11 +624,11 @@ func test_tilling_a_cell_changes_that_cell_and_no_other() -> String:
 	var same_shapes: bool = shapes == [grid.mesh_library.get_item_mesh(0).surface_get_arrays(0), grid.mesh_library.get_item_mesh(1).surface_get_arrays(0)]
 	grid.free()
 	GameState.tilled_cells = saved
-	# Three clods a cell, the cells row by row: this one is the tenth of the fifth row.
-	if clods[0].size() != 432 or clods[1].size() != 432 or clods_now[0].size() != 432:
+	# Three clods a cell, the cells row by row: this one is the eighth of the third row.
+	if clods[0].size() != 192 or clods[1].size() != 192 or clods_now[0].size() != 192:
 		return "%d clods lie on the field" % clods[0].size()
-	for i: int in 432:
-		var its_own: bool = i >= 171 and i <= 173
+	for i: int in 192:
+		var its_own: bool = i >= 69 and i <= 71
 		if (clods[0][i] != clods_now[0][i]) != its_own or (clods[1][i] != clods_now[1][i]) != its_own:
 			return "Tilling %s: clod %d %s" % [here, i, "stayed as it was" if its_own else "of another cell changed"]
 		var at: Vector3 = clods_now[0][i].origin
@@ -643,7 +643,7 @@ func test_tilling_a_cell_changes_that_cell_and_no_other() -> String:
 	if result != FarmGrid.TillResult.TILLED or changed != [here]:
 		return "Tilling %s gave %d and changed %s" % [here, result, changed]
 	for state: Array in after:
-		var tilled: bool = state[0] == here or state[0] == Vector3i(-6, 0, 5)
+		var tilled: bool = state[0] == here or state[0] == Vector3i(-4, 0, 3)
 		if state[1] != (FarmGrid.Tile.SOIL_TILLED if tilled else FarmGrid.Tile.SOIL_UNTILLED) or state[2] != tilled:
 			return "Cell %s shows %s" % [state[0], state]
 	if not same_mesh:
@@ -656,8 +656,8 @@ func test_tilling_a_cell_changes_that_cell_and_no_other() -> String:
 ## Each cell of the plot, its item and whether the shader is told that it is tilled.
 func _shown(grid: FarmGrid) -> Array:
 	var out: Array = []
-	for x: int in range(GameState.PLOT.position.x, GameState.PLOT.end.x):
-		for z: int in range(GameState.PLOT.position.y, GameState.PLOT.end.y):
+	for x: int in range(GameState.FIELD.position.x, GameState.FIELD.end.x):
+		for z: int in range(GameState.FIELD.position.y, GameState.FIELD.end.y):
 			var cell := Vector3i(x, 0, z)
 			out.append([cell, grid.get_cell_item(cell), grid._soil.is_marked(cell)])
 	return out
@@ -690,7 +690,7 @@ func test_other_ground_keeps_its_settings() -> String:
 
 ## The numbers that are fixed in the shader are those of the field in the farm scene.
 func test_the_shader_has_the_plots_place_and_sizes() -> String:
-	var plot: Rect2i = GameState.PLOT
+	var plot: Rect2i = GameState.FIELD
 	if plot != Rect2i(FIRST_CELL, FIRST_CELL, CELLS, CELLS):
 		return "The plot is %s" % plot
 	var scene: String = FileAccess.get_file_as_string(SCENE)
@@ -705,12 +705,12 @@ func test_the_shader_has_the_plots_place_and_sizes() -> String:
 	grid.free()
 	if not soil.lost.is_empty():
 		return "The shader's lines read differently: %s" % ", ".join(soil.lost)
-	# PLOT_M is both how many cells the plot has each way and how many meters it reaches from the world's middle.
+	# FIELD_M is both how many cells the plot has each way and how many meters it reaches from the world's middle.
 	if soil.n["plot"][0] != EDGE_M or soil.n["here"][0] * soil.n["plot"][0] != -plot.position.x:
 		return "The shader's plot is %s, its first cell %s" % [soil.n["plot"][0], -soil.n["here"][0] * soil.n["plot"][0]]
 	if soil.n["field_cell"][0] != CELL_M or soil.n["away"] != PackedFloat64Array([CELL_M, 1.0, 1.0]) or soil.n["off"][0] != 1.0:
 		return "The shader's cells aren't %s m" % CELL_M
-	if first.x != -11.0 or first.z != -11.0:
+	if first.x != -7.0 or first.z != -7.0:
 		return "The first cell's middle is at %s" % first
 	return "" if absf(soil.n["stretch"][0] / soil.n["stretch"][1] * 1.988 - CELL_M) < 0.0001 else "A tile isn't drawn out to its cell's edge"
 
@@ -788,7 +788,7 @@ func test_only_two_squares_of_the_land_are_split_the_other_way() -> String:
 				turned.append(chunk + Vector2i(square / (side - 1), square % (side - 1)))
 	ground.free()
 	turned.sort()
-	if turned != ([Vector2i(-12, -12), Vector2i(11, 11)] as Array[Vector2i]):
+	if turned != ([Vector2i(-8, -8), Vector2i(7, 7)] as Array[Vector2i]):
 		return "The squares split the other way: %s" % [turned]
 	if TerrainGround._faces != usual:
 		return "The list of triangles that all chunks share was changed"
@@ -812,7 +812,7 @@ func _land_shows(grid: FarmGrid, tilled: bool, under: float, land: PackedVector3
 	# From the plot's edge on out it isn't let down at all, so it closes up to the lip.
 	for x: int in range(-14, 15):
 		for z: int in range(-14, 15):
-			if maxi(absi(x), absi(z)) >= 12 and soil.land_down(Vector2(x, z), under) != 0.0:
+			if maxi(absi(x), absi(z)) >= 8 and soil.land_down(Vector2(x, z), under) != 0.0:
 				return "The land beside the field is let down at %d, %d" % [x, z]
 	var corners := PackedVector3Array()
 	for corner: Vector3 in land:
@@ -822,7 +822,7 @@ func _land_shows(grid: FarmGrid, tilled: bool, under: float, land: PackedVector3
 	var id: int = FarmGrid.Tile.SOIL_TILLED if tilled else FarmGrid.Tile.SOIL_UNTILLED
 	var mesh: Mesh = grid.mesh_library.get_item_mesh(id)
 	var top: float = (grid.mesh_library.get_item_mesh_transform(id) * mesh.get_aabb()).end.y + grid.map_to_local(Vector3i.ZERO).y - 0.05
-	for cell: Vector2i in [Vector2i(-6, -6), Vector2i(-6, 5), Vector2i(5, -6), Vector2i(-6, 0), Vector2i(5, -2), Vector2i(1, -6), Vector2i(2, 5), Vector2i(5, 5), Vector2i(-5, 4), Vector2i(0, 0)]:
+	for cell: Vector2i in [Vector2i(-4, -4), Vector2i(-4, 3), Vector2i(3, -4), Vector2i(-4, 0), Vector2i(3, -2), Vector2i(1, -4), Vector2i(2, 3), Vector2i(3, 3), Vector2i(-3, 2), Vector2i(0, 0)]:
 		for point: Vector3 in _drawn_points(soil, mesh, tilled, Vector2(cell) * CELL_M + Vector2.ONE):
 			# A hair inside, for a ray along the triangles' own edges may miss both.
 			var hit: Dictionary = drawn.intersect_ray(Vector3(point.x * 0.9999, 5.0, point.z * 0.9997), Vector3.DOWN)
@@ -838,7 +838,7 @@ func _land_shows(grid: FarmGrid, tilled: bool, under: float, land: PackedVector3
 	return ""
 
 
-## The grass and stones round the field, against what the code before the soil's change laid (its clay patches left out).
+## The grass and stones round the field, pinned to seed 357 at the smaller edge.
 func test_the_grass_and_stones_stand_where_they_stood() -> String:
 	var grid: FarmGrid = _noted_grid()
 	if grid == null:
@@ -849,14 +849,14 @@ func test_the_grass_and_stones_stand_where_they_stood() -> String:
 	var place: Transform3D = border.transform
 	var count: int = border.multimesh.instance_count
 	grid.free()
-	if stand.size() != 367 or tints.size() != 367 or count != 367 or place != Transform3D.IDENTITY:
+	if stand.size() != 244 or tints.size() != 244 or count != 244 or place != Transform3D.IDENTITY:
 		return "%d pieces of grass and stone in a batch of %d at %s" % [stand.size(), count, place]
 	var pieces: Dictionary[int, Array] = {
-		0: [Vector3(-11.86222, 0.163896, -12.42933), Vector3(0.320409, 0.264874, 0.0)],
-		49: [Vector3(0.725425, 0.05, -12.98339), Vector3(0.0, 0.161715, 0.0)],
-		99: [Vector3(-11.07972, 0.05, 13.05401), Vector3(0.0, 0.173914, 0.0)],
-		199: [Vector3(-13.025, 0.234794, -6.526479), Vector3(0.0, 0.429753, 0.0)],
-		299: [Vector3(12.82426, 0.202842, -5.471646), Vector3(0.0, 0.355447, 0.167337)],
+		0: [Vector3(-7.862224, 0.163896, -8.42933), Vector3(0.320409, 0.264874, 0.0)],
+		49: [Vector3(4.725425, 0.05, -8.983394), Vector3(0.0, 0.161715, 0.0)],
+		99: [Vector3(0.967255, 0.05, 9.054008), Vector3(0.0, 0.173914, 0.0)],
+		199: [Vector3(9.024998, 0.234794, -2.526479), Vector3(0.0, 0.429753, 0.0)],
+		230: [Vector3(8.457372, 0.05, 4.496433), Vector3(0.0, 0.064349, 0.0)],
 	}
 	for i: int in pieces:
 		if stand[i].origin.distance_to(pieces[i][0]) > 0.0005 or stand[i].basis.y.distance_to(pieces[i][1]) > 0.0005:
@@ -866,14 +866,14 @@ func test_the_grass_and_stones_stand_where_they_stood() -> String:
 	var colors := Color(0.0, 0.0, 0.0, 0.0)
 	# Each piece counts by its number too, so two that change places are seen.
 	var in_order: float = 0.0
-	for i: int in 367:
+	for i: int in 244:
 		places += stand[i].origin
 		heights += stand[i].basis.y
 		colors += tints[i]
 		in_order += (i + 1) * (stand[i].origin.x + 2.0 * stand[i].origin.z)
-	if places.distance_to(Vector3(12.53764, 51.84895, -121.3423)) > 0.01 or heights.distance_to(Vector3(-0.428374, 88.88979, 0.330728)) > 0.01 or absf(in_order - 379867.84) > 1.0:
+	if places.distance_to(Vector3(108.4209, 35.04179, 181.4)) > 0.01 or heights.distance_to(Vector3(-0.499275, 59.90043, 0.335821)) > 0.01 or absf(in_order - 184418.88) > 1.0:
 		return "The pieces together: %s, %s, %.2f" % [places, heights, in_order]
-	return "" if Vector3(colors.r, colors.g, colors.b).distance_to(Vector3(64.5999, 110.5517, 33.4031)) < 0.01 else "The pieces' colors together: %s" % colors
+	return "" if Vector3(colors.r, colors.g, colors.b).distance_to(Vector3(43.4367, 75.7771, 21.7381)) < 0.01 else "The pieces' colors together: %s" % colors
 
 
 ## No road runs into a bank of clay: over a road's whole width the lip stays under the land, which is at 0 here.
@@ -890,11 +890,16 @@ func test_the_lip_is_flat_where_a_road_crosses() -> String:
 	var where := Vector2.ZERO
 	for line: Variant in BiomeData.road_lines():
 		var points := PackedVector2Array(line)
-		# A road that meets the field starts 1.6 m from its edge. It is 3 m wide with a round end, which lies on the lip.
+		# Each road meets the lip through the gate on its side of the yard.
 		for i: int in [0, points.size() - 1]:
 			var end: Vector2 = points[i]
-			if maxf(absf(end.x), absf(end.y)) > EDGE_M + 2.0:
+			if maxf(absf(end.x), absf(end.y)) > BiomeData.PLOT_HALF_M + 2.0:
 				continue
+			var axis: int = end.abs().max_axis_index()
+			for gate: Vector2 in FieldSoil.GATES:
+				if gate[axis] == signf(end[axis]) * 9.0:
+					end = gate
+					break
 			met += 1
 			var toward: Vector2 = end.direction_to(end.clampf(-EDGE_M, EDGE_M))
 			var hits: int = 0
@@ -926,7 +931,7 @@ func test_the_field_stays_inside_its_budget() -> String:
 	var tile: Mesh = grid.mesh_library.get_item_mesh(FarmGrid.Tile.SOIL_TILLED)
 	var clods: MultiMesh = grid._soil.clods.multimesh
 	var lip := grid.get_node("FieldLip") as MeshInstance3D
-	var cells: int = GameState.PLOT.get_area()
+	var cells: int = GameState.FIELD.get_area()
 	var now: int = cells * _triangles(tile) + clods.instance_count * _triangles(clods.mesh) + _triangles(lip.mesh)
 	var drawn: int = 0
 	# The grid itself: a draw for each surface of each tile in each of its blocks, and four more if it casts a shadow.

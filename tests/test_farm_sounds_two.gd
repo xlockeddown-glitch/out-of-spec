@@ -4,7 +4,7 @@ extends RefCounted
 
 const ClaimWorld: GDScript = preload("res://tests/test_claim_world.gd")
 const Everyday: GDScript = preload("res://scripts/world/everyday_sounds.gd")
-const CELL := Vector3i(40, 0, 40)
+const CELL := Vector3i(-4, 0, -4)
 const SEED: String = "dust_turnip"
 const BLANK: Dictionary = {
 	TYPE_BOOL: false, TYPE_INT: 0, TYPE_FLOAT: 0.0, TYPE_STRING: "", TYPE_STRING_NAME: &"",

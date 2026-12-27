@@ -293,6 +293,10 @@ func _crops_done(gs: FarmScript) -> void:
 	Crops.new()._done(gs)
 
 
+func _seed_cell(index: int) -> Vector3i:
+	return Vector3i(index % 8 - 4, 0, index / 8 - 4)
+
+
 func _plant_them(gs: FarmScript) -> String:
 	var price: int = gs.seed_cost(CROP)
 	var other_price: int = gs.seed_cost("lensberry")
@@ -304,13 +308,13 @@ func _plant_them(gs: FarmScript) -> String:
 	gs.elevator_changed.connect(func() -> void: writes.append(gs.elevator_state["seeds"]))
 	var calls: int = _fronted(gs)
 	for i: int in 12:
-		var cell := Vector3i(i, 0, 5)
+		var cell := _seed_cell(i)
 		var left: int = 12 - i
 		if gs.seed_cost(CROP) != 0 or gs.seed_cost("lensberry") != other_price:
 			return "With %d left the prices are %d and %d." % [left, gs.seed_cost(CROP), gs.seed_cost("lensberry")]
 		writes.clear()
 		# Refused: not tilled, and something is growing there already.
-		if gs.plant_crop(cell, CROP) == "" or (i > 0 and gs.plant_crop(Vector3i(i - 1, 0, 5), CROP) == ""):
+		if gs.plant_crop(cell, CROP) == "" or (i > 0 and gs.plant_crop(_seed_cell(i - 1), CROP) == ""):
 			return "A bad planting went through."
 		if gs.elevator_state["seeds"] != left or not writes.is_empty():
 			return "A refused planting took a seed: %d of %d left." % [gs.elevator_state["seeds"], left]
@@ -327,12 +331,12 @@ func _plant_them(gs: FarmScript) -> String:
 	# The thirteenth has its price again, and Lin fronts it.
 	if gs.seed_cost(CROP) != price:
 		return "The thirteenth costs %d." % gs.seed_cost(CROP)
-	gs.tilled_cells[Vector3i(12, 0, 5)] = true
-	if gs.plant_crop(Vector3i(12, 0, 5), CROP) != "" or gs.plantings[Vector3i(12, 0, 5)]["advance"] != price or _fronted(gs) != calls + 1:
+	gs.tilled_cells[_seed_cell(12)] = true
+	if gs.plant_crop(_seed_cell(12), CROP) != "" or gs.plantings[_seed_cell(12)]["advance"] != price or _fronted(gs) != calls + 1:
 		return "Lin should front the thirteenth."
 	gs.credits = 100
-	gs.tilled_cells[Vector3i(13, 0, 5)] = true
-	if gs.plant_crop(Vector3i(13, 0, 5), CROP) != "" or gs.credits != 100 - price:
+	gs.tilled_cells[_seed_cell(13)] = true
+	if gs.plant_crop(_seed_cell(13), CROP) != "" or gs.credits != 100 - price:
 		return "The next should cost %d, credits are %d." % [price, gs.credits]
 	return "" if gs.elevator_state["seeds"] == 0 and writes.is_empty() else "The trunk went below nothing."
 

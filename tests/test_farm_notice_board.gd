@@ -189,8 +189,8 @@ func test_first_water_finishes_on_a_fully_tilled_plot() -> String:
 	return _at_day(0.0, func() -> String:
 		var gs: GameStateScript = GameStateScript.new()
 		gs._set_up_farm(77)
-		for x: int in range(GameStateScript.PLOT.position.x, GameStateScript.PLOT.end.x):
-			for z: int in range(GameStateScript.PLOT.position.y, GameStateScript.PLOT.end.y):
+		for x: int in range(GameStateScript.FIELD.position.x, GameStateScript.FIELD.end.x):
+			for z: int in range(GameStateScript.FIELD.position.y, GameStateScript.FIELD.end.y):
 				gs.tilled_cells[Vector3i(x, 0, z)] = true
 		gs.update_quests()
 		var planted: String = gs.plant_crop(CELL, "", gs.OFFSET_CURRENT, HOST)

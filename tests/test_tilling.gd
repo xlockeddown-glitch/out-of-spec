@@ -6,7 +6,7 @@ extends RefCounted
 
 func test_till_records_once_and_signals() -> String:
 	var saved: Dictionary = GameState.tilled_cells.duplicate()
-	var cell := Vector3i(5, 0, 5)
+	var cell := Vector3i(3, 0, 3)
 	GameState.tilled_cells.erase(cell)
 	var seen: Array[Vector3i] = []
 	var listen: Callable = func(tilled: Vector3i) -> void: seen.append(tilled)

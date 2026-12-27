@@ -40,7 +40,7 @@ func test_plant_needs_tilled_empty_cell_and_charges_seed() -> String:
 	var seed: String = gs.current_seed()
 	var cost: int = gs.seed_cost(seed)
 	var problem: String = ""
-	if gs.plant_crop(Vector3i(9, 0, 9)) == "":
+	if gs.plant_crop(Vector3i(3, 0, 3)) == "":
 		problem = "Planting on untilled soil must fail."
 	elif gs.plant_crop(CELL) != "":
 		problem = "Planting on tilled soil must work."
@@ -389,7 +389,7 @@ func test_soil_probe_text_sums_up_and_flags_overdue() -> String:
 	gs.credits = 100000
 	var problem: String = ""
 	for x: int in 7:
-		var cell := Vector3i(x, 0, 5)
+		var cell := Vector3i(x - 3, 0, 3)
 		gs.tilled_cells[cell] = true
 		var refused: String = gs.plant_crop(cell)
 		if problem == "" and refused != "":
