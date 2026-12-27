@@ -54,3 +54,114 @@ func test_bad_book() -> String:
 			if Rules.valid(copy, [], 0):
 				return "Accepted a broken " + field
 	return ""
+
+
+const World := preload("res://tests/test_claim_world.gd")
+const Game := preload("res://scripts/ui/sand_game.gd")
+
+
+func test_buttons_and_rover() -> String:
+	var world := World.new()
+	var saved := world._saved()
+	var paused := GameClock.paused
+	var scale := world._tree().root.content_scale_factor
+	world._tree().root.content_scale_factor = 1.25
+	var mode := MinigameSettings.mode()
+	GameClock.paused = true
+	GameState.sand_castles = {}
+	var farm: Node = await world._open_farm()
+	var result: String = await _buttons(world, farm)
+	farm._bucket.dismiss()
+	world._end_farm(farm)
+	world._put_back(saved)
+	MinigameSettings.set_mode(mode)
+	GameClock.paused = paused
+	world._tree().root.content_scale_factor = scale
+	return result
+
+
+func _buttons(world: World, farm: Node) -> String:
+	var ui: Game = farm._bucket
+	await world._stand(farm._castles.center + Vector2.DOWN)
+	if world._verb(farm) != "Build a sand castle":
+		return "Missing prompt: %s." % farm.verb_target()
+	world._tree().root.push_input(world._press(KEY_E))
+	await world._frames()
+	if not ui.page.visible or not ui.page.get_global_rect().encloses(ui.shell.panel.get_global_rect()):
+		return "Castle page missing or too big."
+	MinigameSettings.set_mode(MinigameSettings.Mode.STANDARD)
+	ui.buttons[0].pressed.emit()
+	ui.buttons[0].pressed.emit()
+	ui.buttons[0].button_down.emit()
+	ui._process(1)
+	world._tree().root.push_input(world._press(KEY_ESCAPE))
+	if ui.packing or RoverController.input_blocked or not GameState.sand_castles.is_empty():
+		return "Leaving mid-pack kept a plot or the controls."
+	ui.open()
+	for i: int in 3:
+		MinigameSettings.set_mode([MinigameSettings.Mode.STANDARD, MinigameSettings.Mode.RELAXED, MinigameSettings.Mode.OFF][i])
+		ui.buttons[i].pressed.emit()
+		ui.buttons[i].pressed.emit()
+		if i < 2:
+			if i == 1 and ui.width <= 0.11:
+				return "Easy band did not grow."
+			for seconds: float in [0.2, 2.4, 4.9]:
+				ui.buttons[0].button_down.emit()
+				ui._process(seconds)
+				ui.buttons[0].button_up.emit()
+		if ui.parts != ["012", "002", "111"][i]:
+			return "Wrong stamps " + ui.parts
+		ui.buttons[0].pressed.emit()
+		ui.buttons[2].pressed.emit()
+		var row: Dictionary = GameState.sand_castles.get("plots", {}).get(i, {})
+		if row.get("shape") != i or row.flag != 1:
+			return "Lost the shape or flag. " + ui.message.text
+	ui.dismiss()
+	farm._rover.global_position = GameState.standing_at(ME) + Vector3.RIGHT * 0.1
+	return "" if farm.verb_target().get("action") == &"get_out_in" else "The sand took E from a nearer rover."
+
+
+func _farm(check: Callable) -> String:
+	var farm: GameStateScript = GameStateScript.new()
+	farm.build_registry()
+	farm.set_world_seed(818)
+	farm.walkers_node = WalkersScript.new()
+	var at: Vector2 = Rules.site(farm)
+	farm.walkers_node.stand(ME, Vector3(at.x, 0, at.y))
+	var before := GameClock.elapsed_days
+	GameClock.elapsed_days = 0
+	var answer: Variant = check.call(farm)
+	GameClock.elapsed_days = before
+	farm.walkers_node.free()
+	farm.free()
+	return answer if answer is String else "Stopped early."
+
+
+func test_age_and_storm() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		for slot: int in 4:
+			if farm.stamp_castle(slot, 1, 0, "00000", ME) != "":
+				return "Could not fill the plots."
+		var book := farm.sand_castles
+		if farm.skill_xp("earthworks", ME) != 3 or not Rules.next_free(book).contains("3 days"):
+			return "Wrong XP cap or next day."
+		if farm.stamp_castle(0, 1, 1, "smooth", ME) != "" or book.plots.has(0) or farm.stamp_castle(0, 1, 0, "00000", ME) == "":
+			return "An old press rebuilt a smoothed heap."
+		var saved := farm.farm_to_dict()
+		if farm.farm_from_dict(saved) != "" or farm.sand_castles != book:
+			return "Lost the sand on load."
+		Rules.dawn(farm, 2, false)
+		if farm.sand_castles.plots[1].age != 1:
+			return "A castle did not soften after one dawn."
+		Rules.dawn(farm, 3, false)
+		if farm.sand_castles.plots[1].age != 2:
+			return "A castle did not last three days."
+		Rules.dawn(farm, 4, false)
+		if not farm.sand_castles.plots.is_empty():
+			return "Old castles stayed."
+		farm.sand_castles = saved.sand_castles
+		Rules.dawn(farm, 2, true)
+		if farm.sand_castles.plots[1].age != 2:
+			return "The storm missed the bank."
+		saved.erase("sand_castles")
+		return "" if farm.farm_from_dict(saved) == "" and farm.sand_castles.is_empty() else "An old save kept sand.")

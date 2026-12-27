@@ -8,22 +8,32 @@ const WET := Color("#ae5038")
 const CREAM := Color("#ffe2a0")
 const TEAL := Color("#318e90")
 var center := Vector2.INF
+var castles := Node3D.new()
+const COLORS := [Color("#ee5343"), TEAL, Color("#ffd944"), Color("#8970df"), Color("#72b952"), Color("#ff87ba")]
+const CLOTH := [[16, 28, 31, 28, 16], [31, 31, 31, 31, 31], [31, 30, 28, 30, 31],
+	[4, 14, 31, 14, 4], [4, 4, 31, 4, 4], [10, 31, 31, 14, 4]]
 
 
 func _ready() -> void:
 	for changed: Signal in [GameState.terrain_changed, GameState.structures_changed, GameState.stone_changed,
 			GameState.crops_changed, GameState.farm_loaded, GameState.world_seed_changed]:
 		changed.connect(refresh)
+	GameState.castles_changed.connect(draw_castles)
 	refresh()
 
 
 func refresh() -> void:
 	var site: Vector2 = Rules.site(GameState)
 	if site == center:
+		draw_castles()
 		return
 	center = site
+	if castles.get_parent():
+		remove_child(castles)
 	for child: Node in get_children():
 		child.free()
+	add_child(castles)
+	draw_castles()
 	if not site.is_finite():
 		return
 	position = Vector3(site.x, 0, site.y)
@@ -58,3 +68,90 @@ static func _tools(kit: RoundKit) -> void:
 	kit.box(Vector3(0.23,0.3,0.07), TEAL, Vector3.UP * 0.13)
 	kit.can(0.04,0.04,0.56, CREAM, Vector3.UP * 0.2)
 	kit.ring(0.1,0.035,TEAL,Vector3.UP * 0.83, Vector3(90,0,0))
+
+
+func target() -> Dictionary:
+	if not Rules.near(GameState, GameState.local_player_id, center):
+		return {}
+	var words := "Build a sand castle"
+	if GameState.sand_castles.get("plots", {}).size() == 4:
+		words = Rules.next_free(GameState.sand_castles)
+	return {"at": position + Vector3.UP * (Terrain.height(center, GameState.dug) + 1),
+			"verb": words, "action": &"interact", "castle": true}
+
+
+static func pixels(index: int) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for y: int in 5:
+		for x: int in 5:
+			if CLOTH[index][y] & (16 >> x):
+				out.append(Vector2(x, y))
+	return out
+
+
+static func _flag(kit: RoundKit, base: Vector3, index: int, scale_m: float) -> void:
+	kit.can(0.034 * scale_m, 0.03 * scale_m, 0.84 * scale_m, CREAM, base)
+	kit.ball(Vector3.ONE * 0.108 * scale_m, CREAM, base + Vector3.UP * 0.84 * scale_m)
+	kit.rod(base + Vector3.UP * 0.76 * scale_m, base + Vector3(0.4, 0.76, 0) * scale_m, 0.018 * scale_m, CREAM)
+	for p: Vector2 in pixels(index):
+		kit.box(Vector3(0.088, 0.088, 0.068) * scale_m, COLORS[index],
+				base + Vector3(0.06 + p.x * 0.084, 0.73 - p.y * 0.084, 0.03 * sin(p.x)) * scale_m)
+
+
+func draw_castles() -> void:
+	for node: Node in castles.get_children():
+		node.free()
+	if not center.is_finite():
+		return
+	var plots: Dictionary = GameState.sand_castles.get("plots", {})
+	for slot: int in plots:
+		var offset := Vector2(-1.44 if slot % 2 == 0 else 1.44, -1.44 if slot < 2 else 1.44)
+		var tower := MeshInstance3D.new()
+		castles.add_child(tower)
+		tower.position = Vector3(offset.x, Terrain.height(center + offset, GameState.dug) + 0.04, offset.y)
+		tower.mesh = castle(plots[slot])
+		tower.scale.y = 1 - plots[slot].age * 0.24
+
+
+static func castle(row: Dictionary) -> ArrayMesh:
+	var kit := RoundKit.new()
+	kit.can(1.02, 0.88, 0.32, WET, Vector3.DOWN * 0.2, Vector3.ZERO, 12)
+	var y := 0.1
+	var lean := 0.0
+	for i: int in 3:
+		var grade := int(row.parts[i])
+		var h := 0.18 if grade == 0 else 0.4
+		var r := (0.74 - i * 0.13) * (1.0 if grade == 1 else 1.19)
+		lean += (0.13 if i % 2 == 0 else -0.18) if grade == 0 else 0.0
+		var tint := RED.lerp(LIGHT, 0.36 + 0.23 * i)
+		kit.frame = RoundKit.pose(Vector3(lean, y, 0))
+		if row.shape == 0:
+			kit.can(r, r - 0.05, h, tint, Vector3.ZERO, Vector3.ZERO, 12)
+		elif row.shape == 1:
+			kit.box(Vector3(r * 1.7, h, r * 1.7), tint, Vector3.UP * h * 0.5)
+		else:
+			_star(kit, r, h, tint)
+		if grade == 2:
+			kit.ball(Vector3(r, 0.36, 0.42), tint, Vector3(0, 0.2, r * 0.87))
+		y += h - 0.02
+	kit.frame = RoundKit.pose(Vector3(lean, y, 0))
+	for i: int in 8:
+		var angle := TAU * i / 8
+		var point := Vector2.from_angle(angle) * 0.34
+		if row.shape == 1:
+			point = point.sign() * 0.32 if i % 2 else point
+		if row.shape != 2:
+			kit.box(Vector3(0.18, 0.2, 0.18), LIGHT, Vector3(point.x, 0.07, point.y))
+	_flag(kit, Vector3.ZERO, row.flag, 1)
+	return kit.mesh()
+
+
+static func _star(kit: RoundKit, radius: float, h: float, tint: Color) -> void:
+	var rings: Array[PackedVector3Array] = []
+	for step: Vector2 in [Vector2.ZERO, Vector2(1, 0), Vector2(0.94, h - 0.045), Vector2(0.85, h), Vector2(0, h)]:
+		var ring := PackedVector3Array()
+		for i: int in 10:
+			var p := Vector2.from_angle(TAU * i / 10 - PI / 2) * radius * step.x * (1.25 if i % 2 == 0 else 0.65)
+			ring.append(kit.frame * Vector3(p.x, step.y, p.y))
+		rings.append(ring)
+	kit.skin(rings, [tint], true, RoundKit.MATTE, false, false, false, true)

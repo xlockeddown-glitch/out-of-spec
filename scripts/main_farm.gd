@@ -135,6 +135,10 @@ var _claim_patch: ClaimPatch  # slice 381
 var _well_site: WellSite  # slice 384
 const BottleView: GDScript = preload("res://scripts/world/bottle_view.gd")
 var _bottles: BottleView
+const SandView := preload("res://scripts/world/sand_view.gd")
+const SandGame := preload("res://scripts/ui/sand_game.gd")
+var _castles: SandView
+var _bucket: SandGame
 var _river_pump_site: RiverPumpSite  # slice 389
 var _pucker_lake: PuckerLake  # slice 481
 const SkipRound: GDScript = preload("res://scripts/ui/skipping_round.gd")
@@ -359,7 +363,10 @@ func _ready() -> void:
 	_river_pump_site = RiverPumpSite.build()  # slice 389: refreshes itself on river_changed and load
 	$WorldView/WorldViewport/World.add_child(_river_pump_site)
 	if Terrain.river_cut:
-		$WorldView/WorldViewport/World.add_child(preload("res://scripts/world/sand_view.gd").new())
+		_castles = SandView.new()
+		$WorldView/WorldViewport/World.add_child(_castles)
+		_bucket = SandGame.new()
+		_hud.get_parent().add_child(_bucket)
 		_bottles = BottleView.new()
 		$WorldView/WorldViewport/World.add_child(_bottles)
 		var chart := preload("res://scripts/ui/bottle_chart.gd").new()
@@ -1110,6 +1117,10 @@ func _farm_target() -> Dictionary:
 		var patch: Dictionary = _sand.target() if _sand != null else {}
 		if not patch.is_empty() and (find.is_empty() or _away_m(patch) < _away_m(find)):
 			find = patch
+			find_full = false
+		var castle: Dictionary = _castles.target() if _castles != null else {}
+		if not castle.is_empty() and not _rover_nearer_than(_away_m(castle), true) and (find.is_empty() or _away_m(castle) < _away_m(find)):
+			find = castle
 			find_full = false
 		var pump_target: Dictionary = FarmPumpUI.verb_target()
 		if not pump_target.is_empty():
@@ -3539,9 +3550,12 @@ func _input(event: InputEvent) -> void:
 		if _toolbar.switch(event, _world_view.clear_rect(), _bram_bay.rover_inside):
 			get_viewport().set_input_as_handled()
 			return
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _verb_prompt != null and _verb_prompt.visible and _verb_prompt.get_global_rect().has_point(event.position) and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()) and (verb_target().has("nails") or (verb_target().has("forage") or verb_target().has("shape"))):
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _verb_prompt != null and _verb_prompt.visible and _verb_prompt.get_global_rect().has_point(event.position) and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()) and (verb_target().has("castle") or verb_target().has("nails") or (verb_target().has("forage") or verb_target().has("shape"))):
 		get_viewport().set_input_as_handled()
 		CoopWalkers.step_off(GameState.local_player_id)
+		if verb_target().has("castle"):
+			_bucket.open()
+			return
 		if (verb_target().has("forage") or verb_target().has("shape")):
 			_pick_forage()
 		else:
@@ -3783,6 +3797,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	var away: bool = _rover.away_text() != ""
 	if event.is_action_pressed(&"interact") and not QuestsUI.other_panel_open(get_tree()):
 		var nearby: Dictionary = verb_target()
+		if nearby.has("castle"):
+			get_viewport().set_input_as_handled()
+			_bucket.open()
+			return
 		if _use_tool(nearby):
 			get_viewport().set_input_as_handled()
 			return

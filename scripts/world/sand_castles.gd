@@ -151,3 +151,73 @@ static func by_sand(at: Vector2) -> bool:
 		if Rect2(center, Vector2.ZERO).grow(HALF + 2 + Forage.RADIUS_M).has_point(at):
 			return true
 	return false
+
+
+static func near(farm: Node, who: String, at: Vector2) -> bool:
+	if not at.is_finite() or farm.place_of(who) != ZonePresence.FARM:
+		return false
+	var walkers: Node = farm._walkers()
+	var foot := ClaimCase.foot_of(farm, who)
+	return foot.is_finite() and walkers.out.has(who) and walkers.spot(walkers.out[who]).is_finite() \
+			and not walkers.is_in_area(who) and not walkers.is_in_zone(who) and not walkers.is_riding(who) and not walkers.on_moon.has(who) \
+			and Rect2(at - Vector2.ONE * 3.2, Vector2.ONE * 6.4).has_point(foot) and WestRiver.shore_m(foot) >= 0
+
+
+static func turn(book: Dictionary, slot: int) -> int:
+	return 0 if book.is_empty() else book.turns[slot]
+
+
+static func next_free(book: Dictionary) -> String:
+	var oldest := 0
+	for row: Dictionary in book.get("plots", {}).values():
+		oldest = maxi(oldest, row.age)
+	return "Next plot opens tomorrow" if oldest == 2 else "Next plot opens in %d days" % (3 - oldest)
+
+
+# Only planting the flag takes the plot. Until then the whole draft belongs to the
+# screen. A turn survives smoothing, so even a very late duplicate cannot rebuild.
+static func stamp(farm: Node, who: String, slot: int, day: int, expected: int, design: String) -> String:
+	if FarmCommands.guest or not _number(slot, 3) or not _player(who, farm.guest_ids.values()) \
+			or not is_finite(GameClock.elapsed_days) or day != GameClock.get_day_index() or not _number(day, PuckerCase.MAX_DAY):
+		return "Check the plot and the day."
+	if not near(farm, who, site(farm)):
+		return "Stand on the sand by the bucket."
+	var book: Dictionary = farm.sand_castles
+	if book.is_empty():
+		book = {"plots": {}, "players": {}, "turns": PackedInt32Array([0, 0, 0, 0])}
+	if expected != turn(book, slot) or expected >= LIMIT:
+		return "That plot changed. Take another look."
+	var row: Dictionary = book.plots.get(slot, {})
+	var bits := 0
+	if design == "smooth" and row.get("maker") == who:
+		book.plots.erase(slot)
+	elif row.is_empty() and design.length() == 5 and design[0] in "012" and stamps(design.substr(1, 3)) and design[4] in "012345":
+		var shape := int(design[0])
+		var parts := design.substr(1, 3)
+		book.plots[slot] = {"maker": who, "born": day, "through": day, "age": 0, "shape": shape,
+				"parts": parts, "flag": int(design[4]), "friends": {}}
+		bits = 1 << shape
+		if parts == "111":
+			bits |= 1 << 4
+		elif not "1" in parts:
+			bits |= 1 << 5
+		var found := surprise(farm.world_seed, day, slot)
+		if found >= 0:
+			bits |= 1 << (6 + found)
+	else:
+		return "Pick a free plot or check the bucket."
+	book.turns[slot] += 1
+	farm.sand_castles = book
+	if bits:
+		var tally: PackedInt32Array = book.players.get(who, PackedInt32Array([day, 0, 0]))
+		if tally[0] != day:
+			tally[0] = day
+			tally[1] = 0
+		tally[2] |= bits
+		var pay: bool = tally[1] < 3
+		tally[1] += int(pay)
+		book.players[who] = tally
+		if pay:
+			farm.give_skill_xp("earthworks", 1, who)
+	farm.castles_changed.emit()
+	return ""

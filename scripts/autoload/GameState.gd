@@ -20295,6 +20295,10 @@ func forage_covered(at: Vector2) -> bool:
 	return cell in stone_pieces or Vector3i(cell.x, 0, cell.y) in plantings or Structures.covers_cell(cell, structures)
 
 
+func stamp_castle(slot: int, day: int, turn: int, design: String, player_id: String = "") -> String:
+	return Castles.stamp(self, _player(player_id), slot, day, turn, design)
+
+
 func read_bottle(day: int, slot: int, bay: int, player_id: String = "") -> String:
 	return Bottles.claim(self, _player(player_id), day, slot, bay)
 
