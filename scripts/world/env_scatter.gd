@@ -270,6 +270,7 @@ static var _spots_ready: bool = false
 static var _spots_seed: int = 0
 static var _spots: Array[Vector2] = []
 static var _reserved: Dictionary[Vector2i, bool] = {}
+static var _beacons_at: Array[Vector2] = []
 
 
 ## Clears all static caches.
@@ -286,6 +287,7 @@ static func reset() -> void:
 	_spots_ready = false
 	_spots_seed = 0
 	_spots.clear()
+	_beacons_at.clear()
 	_reserved.clear()
 	SurfaceScatter.forget_props()
 
@@ -320,6 +322,14 @@ static func state_key(world_seed: int, day: int) -> String:
 ## Metres per voxel for `model` as drawn on the surface (multiply by the prop's "scale").
 static func voxel_m(model: StringName) -> float:
 	return LANDMARK_VOXEL_M.get(model, VOXEL_M)
+
+
+## How far a prop's middle must stay from a drawn path. EnvDressing leaves out any prop that is closer.
+## The wind sock is a thin mast that the kite rack and the finds are placed around, so it stays put.
+static func path_gap(model: StringName, scale: float) -> float:
+	if model == &"env_wind_sock_mast":
+		return 0.5
+	return maxf(0.5, 14.0 * scale * voxel_m(model))
 
 
 ## Resource path for a voxel prop model.
@@ -393,9 +403,47 @@ static func _ensure_spots(world_seed: int) -> void:
 		spots.append(at)
 		SurfaceScatter._mark_circle(reserved, at, PROP_CLEAR_M)
 	_spots = spots
+	_beacons_at.clear()
 	_reserved = reserved
 	_spots_seed = world_seed
 	_spots_ready = true
+
+
+## Where the storm beacons really stand, clear of the mast, the small dressing and each other.
+static func _beacon_stands(world_seed: int) -> Array[Vector2]:
+	_ensure_spots(world_seed)
+	if _beacons_at.is_empty():
+		var taken: Dictionary[Vector2i, bool] = {}
+		for prop: Dictionary in permanent_props(world_seed):
+			taken[Terrain.cell_at(prop["at"])] = true
+		var stands: Array[Vector2] = []
+		for i: int in BEACON_COUNT:
+			var at: Vector2 = _off_path(world_seed, _spots[i + 1], &"env_storm_marker_beacon", taken)
+			taken[Terrain.cell_at(at)] = true
+			stands.append(at)
+		_beacons_at = stands
+	return _beacons_at
+
+
+## EnvDressing never draws a prop on a path, so a marker whose spot is on one steps aside to free
+## ground. The reserved cells stay where they were: moving them would move rocks on existing farms.
+static func _off_path(world_seed: int, spot: Vector2, model: StringName, taken: Dictionary[Vector2i, bool]) -> Vector2:
+	var gap: float = path_gap(model, 1.0)
+	if not DrawnPaths.on_drawn_path(spot, gap):
+		return spot
+	_ensure_seed_cache(world_seed)
+	var busy: Dictionary[Vector2i, bool] = _blocked.duplicate()
+	busy.merge(taken)
+	var start: Vector2i = Terrain.cell_at(spot)
+	while true:
+		var cell: Vector2i = SurfaceScatter.nearest_clear_cell(start, busy)
+		if busy.has(cell):
+			return spot
+		var at: Vector2 = (Vector2(cell) + Vector2(0.5, 0.5)) * Terrain.CELL_M
+		if not BiomeData.is_road_cell(cell) and not DrawnPaths.on_drawn_path(at, gap):
+			return at
+		busy[cell] = true
+	return spot
 
 
 ## Fixed permanent props (currently the wind sock mast near the farm circle).
@@ -416,11 +464,11 @@ static func storm_props(world_seed: int, day: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if not Weather.storm_on(world_seed, day):
 		return out
-	_ensure_spots(world_seed)
+	var stands: Array[Vector2] = _beacon_stands(world_seed)
 	for i: int in BEACON_COUNT:
 		out.append({
 			"model": &"env_storm_marker_beacon",
-			"at": _spots[i + 1],
+			"at": stands[i],
 			"yaw": float(SurfaceScatter.cell_hash(world_seed, i, 0, SALT_BEACON_YAW) % _TURN_STEPS) * TAU / float(_TURN_STEPS),
 			"scale": 1.0,
 			"kind": &"beacon",

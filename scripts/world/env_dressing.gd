@@ -175,7 +175,7 @@ func _build_decals(list: Array[Dictionary]) -> void:
 func _populate(parent: Node3D, props: Array[Dictionary], drawn: Array[Dictionary]) -> void:
 	drawn.clear()
 	for prop: Dictionary in props:
-		if DrawnPaths.on_drawn_path(prop["at"], maxf(0.5, 14.0 * draw_scale(prop))):
+		if DrawnPaths.on_drawn_path(prop["at"], EnvScatter.path_gap(prop.model, float(prop.scale))):
 			continue
 		var scene: PackedScene = _load_scene(prop["model"])
 		if scene == null:
