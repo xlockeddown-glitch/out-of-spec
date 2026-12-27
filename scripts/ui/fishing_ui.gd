@@ -50,6 +50,7 @@ var _held: Dictionary = {}
 var _earliest: int = 0
 var _landing: bool = false
 var _hot: bool = false
+var _splash: float = 0.0
 var _press_word: String
 var _lesson: String
 var _stamp: Label
@@ -497,6 +498,7 @@ func _play_input(event: InputEvent) -> void:
 
 
 func _cast() -> void:
+	_splash = 0.0
 	_cast_count += 1
 	var mine: int = _cast_count
 	_track.grab_focus()  # not CLOSE: a second tap of pad A while waiting must not close the panel
@@ -518,6 +520,13 @@ func _cast() -> void:
 	if _lost(bite):
 		return
 	if not bite.get("ok", false):
+		if bite.get("slip", false):
+			_hot = bite.hot
+			_title.text = Fishing.spot_name(_spot).to_upper() + ("    Hot streak!" if _hot else "")
+			_info.text = "%s   +1 XP" % bite.reason
+			_splash = Fishing.QUICK_MSEC / 1000.0
+			_track.queue_redraw()
+			return
 		if bite.get("escaped", false):
 			_hot = false
 			_title.text = Fishing.spot_name(_spot).to_upper()
@@ -644,6 +653,12 @@ func _process(delta: float) -> void:
 		_refill()  # dawn: full prices and a new order
 	if _armed != null and not _busy and Fishing.quote(GameState, GameState.local_player_id, _armed_species) != _armed_deal:
 		_refill(OUT_OF_DATE)  # what the second press would sell is not what it says
+	if _splash > 0.0:
+		_splash = maxf(0.0, _splash - delta)
+		_track.queue_redraw()
+		if _splash == 0.0:
+			_again.show()
+			_focus_next()
 	if _landing and Time.get_ticks_msec() >= _earliest:
 		_landing = false
 		_reel()
@@ -807,6 +822,16 @@ func _draw_track() -> void:
 		_track.draw_rect(rect.grow(4), ScopeTheme.TEAL, false, ScopeTheme.FOCUS_BORDER)
 	if _hot:
 		_track.draw_rect(rect, ScopeTheme.AMBER, false, 3)
+	if _splash > 0.0:
+		var t: float = 0.5 if GameSettings.reduced_effects() else 1.0 - _splash * 1000.0 / Fishing.QUICK_MSEC
+		var at: Vector2 = rect.get_center() + Vector2.DOWN * 12
+		_track.draw_set_transform(at, 0.0, Vector2(4, 1))
+		_track.draw_circle(Vector2.ZERO, 5 + 5 * t, ScopeTheme.TEAL, false, 2)
+		_track.draw_set_transform(Vector2.ZERO)
+		for i: int in [-2, -1, 1, 2]:
+			var drop := Vector2(i * (6 + 22 * t), -t * (1.0 - t) * (155 - abs(i) * 32))
+			_track.draw_circle(at + drop, 5 - abs(i), ScopeTheme.INK)
+		return
 	if _bar == null or _bar.finished:
 		return
 	var w: float = rect.size.x

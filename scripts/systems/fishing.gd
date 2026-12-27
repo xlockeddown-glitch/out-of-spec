@@ -5,7 +5,7 @@ extends RefCounted
 ## data/fish.json and here. Functions that touch a player take `gs` (the GameState
 ## node) so tests can use their own instance.
 ##
-## Real play rolls with a fresh RandomNumberGenerator; tests pass a seeded one.
+## Bites follow the farm seed. Reels use fresh rolls unless a test passes a seeded one.
 
 const TABLE: StringName = &"fish"
 const SKILL: String = "fishing"
@@ -45,6 +45,7 @@ const STAR_STEP: float = 0.06
 const MIN_REEL_MSEC: int = 1500
 ## The wait between one player's bites [PLACEHOLDER].
 const BITE_COOLDOWN_MSEC: int = 2000
+const QUICK_MSEC: int = 550
 ## The rod bench as a landmark: scatter, digging and building keep off it.
 static func landmark_footprints() -> Dictionary[String, Rect2]:
 	return {"RodBench": BENCH_FOOT}
@@ -129,15 +130,15 @@ static func level_needed(species_id: String, spot_id: String) -> int:
 	return maxi(int(species(species_id).get("min_fishing_level", 1)), int(spot(spot_id).get("min_level", 1)))
 
 
-## Species that set the tier weights at `spot_id` by someone at `level`. `water` is what water()
-## says of the hour, the place and the weather; a key left out holds nothing back, so {} is every species.
-static func eligible(spot_id: String, level: int, water_now: Dictionary = {}) -> Array[String]:
+## Species that set the tier weights, or the fry that share them.
+## A missing water condition allows any hour, place or weather.
+static func eligible(spot_id: String, level: int, water_now: Dictionary = {}, fry: bool = false) -> Array[String]:
 	var out: Array[String] = []
 	if level < int(spot(spot_id).get("min_level", 1)):
 		return out
-	for id: StringName in all_species_ids():
+	for id: StringName in (page_ids("fry") if fry else all_species_ids()):
 		var rec: Dictionary = species(String(id))
-		if rec.get("page") == "fry" or not spot_id in (rec.get("spots", []) as Array) or level < int(rec.get("min_fishing_level", 1)):
+		if (rec.get("page") == "fry") != fry or not spot_id in (rec.get("spots", []) as Array) or level < int(rec.get("min_fishing_level", 1)):
 			continue
 		if bool(rec.get("night", false)) and not bool(water_now.get("night", true)):
 			continue
@@ -220,14 +221,21 @@ static func base_pick(spot_id: String, level: int, rng: RandomNumberGenerator, w
 static func with_fry(id: String, spot_id: String, level: int, here: Dictionary, rng: RandomNumberGenerator, promised: bool) -> String:
 	if promised or id == "" or species(id).rarity != "common":
 		return id
-	# At the first levels even a little fish replaces a whole cast's pay.
-	if rng.randf() >= (0.20 if level < 4 else 0.28):
+	# Where almost everything is common, leave more of the better earners alone.
+	var share: float = 0.28
+	if spot_id in ["farm_tank", WEST_RIVER]:
+		var price: int = int(species(id).value)
+		if price < 10:
+			share = 0.42
+		elif price >= 18:
+			share = 0.12
+		if level < 4 and price >= 10:
+			share = 0.10
+	elif spot_id in ["aquifer_pool", PUCKER_LAKE]:
+		share = 0.22 if level < 4 else 0.26
+	if rng.randf() >= share:
 		return id
-	var fry: Array[String] = []
-	for key: StringName in page_ids("fry"):
-		var rec: Dictionary = species(key)
-		if spot_id in rec.spots and level >= int(rec.min_fishing_level) and (not rec.has("bites") or _bites(rec.bites, here)):
-			fry.append(String(key))
+	var fry: Array[String] = eligible(spot_id, level, here, true)
 	return id if fry.is_empty() else fry[rng.randi_range(0, fry.size() - 1)]
 
 
@@ -661,14 +669,38 @@ static func special_difficulty(listed: float) -> float:
 	return snappedf(lerpf(0.40, 0.75, clampf(listed, 0.0, 1.0)), 0.05)
 
 
+const SLIPS: Array[String] = [
+	"It winked and left.",
+	"It had a bus to catch.",
+	"It took one look at the sky and ducked.",
+	"It forgot to turn off the tap.",
+	"It went back for its other fin.",
+	"It left a bubble as a tip.",
+	"It has a date with a pebble.",
+	"It waved all the way down.",
+]
+
+
+## Six quiet casts plus an average wait of eight more make fourteen.
+static func slip_line(seed_value: int, player: String, day: int, cast: int, last: int, mode: int,
+		rarity: String, known: bool, promised: bool) -> String:
+	if promised or not known or rarity not in ["common", "uncommon"] or cast <= 5 or (last > 0 and cast - last <= 6):
+		return ""
+	var wait: int = 22 if mode in [MinigameSettings.Mode.OFF, MinigameSettings.Mode.RELAXED] else 8
+	var roll: int = ZoneDepth.stream(seed_value, "slip_" + player, cast, day)
+	return SLIPS[ZoneDepth.draw(roll, 1, SLIPS.size())] if roll % wait == 0 else ""
+
+
 ## Host: a bite for `player` at `spot_id`.
 static func bite(gs: Node, player: String, spot_id: String) -> Dictionary:
 	var level: int = gs.skill_level(SKILL, player)
 	var why: String = gate_reason(spot_id, level)
 	if why != "":
 		return { "ok": false, "reason": why }
+	var cast: int = gs.action_count("fish_cast", player) + 1
 	var rng := RandomNumberGenerator.new()
-	rng.randomize()
+	# The species and junk checks also decide whether the line can slip.
+	rng.seed = ZoneDepth.stream(gs.world_seed, "bite_" + player, cast, GameClock.get_day_index())
 	var here: Dictionary = water(gs, player, spot_id)
 	var memory: Dictionary = gs._angling.get_or_add(player, {})
 	if memory.get("spot") != spot_id:
@@ -686,6 +718,11 @@ static func bite(gs: Node, player: String, spot_id: String) -> Dictionary:
 	if memory.casts > 3:
 		id = with_fry(id, spot_id, level, here, rng, promised)
 	var rec: Dictionary = species(id)
+	var counts: Dictionary = gs.action_counts.get_or_add(player, {})
+	counts["fish_cast"] = {"count": cast, "xp": 0}
+	var line: String = slip_line(gs.world_seed, player, GameClock.get_day_index(), cast,
+			gs.action_count("fish_last_escape", player), MinigameSettings.mode(), rec.rarity,
+			not log_entry(gs, player, id).is_empty(), promised)
 	var special: bool = rec.rarity in ["rare", "legendary"]
 	var style: String
 	# Teach fishing first. Leave special and quest bites alone.
@@ -693,6 +730,11 @@ static func bite(gs: Node, player: String, spot_id: String) -> Dictionary:
 		style = "junk"
 		memory.last = style
 		memory.run = 1
+	elif line != "":
+		counts["fish_last_escape"] = {"count": cast, "xp": 0}
+		memory.quick = spot_id
+		gs.add_skill_xp(player, SKILL, 1, "fish_slip")
+		return {"ok": false, "escaped": true, "slip": true, "reason": line, "xp": 1, "hot": memory.streak >= 3}
 	elif rec.get("page") == "fry":
 		style = "easy"
 		memory.last = style

@@ -98,3 +98,126 @@ func test_a_finished_old_log_stays_finished() -> String:
 	helper._done(loaded)
 	helper._done(farm)
 	return why
+
+
+func test_slip_rates_spacing_and_protections() -> String:
+	for mode: int in MinigameSettings.Mode.values():
+		var last: int = 0
+		var count: int = 0
+		var lines: Dictionary = {}
+		for cast: int in range(1, 28001):
+			var line: String = Fishing.slip_line(816, ME, 1, cast, last, mode, "common", true, false)
+			if line == "":
+				continue
+			if cast <= 5 or (last > 0 and cast - last <= 6):
+				return "Slipped too soon at %d after %d" % [cast, last]
+			if Fishing.slip_line(816, ME, 1, cast, last, mode, "uncommon", true, false) != line:
+				return "The same roll changed"
+			if Fishing.slip_line(816, ME, 1, cast, last, mode, "common", true, true) != "":
+				return "A promised bite slipped"
+			for tier: String in ["rare", "legendary"]:
+				if Fishing.slip_line(816, ME, 1, cast, last, mode, tier, true, false) != "":
+					return "Lost a " + tier
+			if Fishing.slip_line(816, ME, 1, cast, last, mode, "common", false, false) != "":
+				return "Lost a first catch"
+			lines[line] = true
+			count += 1
+			last = cast
+		var target: int = 1000 if mode in [MinigameSettings.Mode.RELAXED, MinigameSettings.Mode.OFF] else 2000
+		if absi(count - target) > 100 or lines.size() != 8:
+			return "Mode %d gave %d misses and %d lines" % [mode, count, lines.size()]
+	return ""
+
+
+const Link := preload("res://tests/test_pucker_fishing_coop.gd")
+
+
+func test_slip_keeps_the_streak_and_pays_only_once() -> String:
+	var link := Link.new()
+	return link._play(func(farm: Node, guest: Node) -> String:
+		var who: String = guest.commands.state.local_player_id
+		for player: String in [ME, who]:
+			farm.fishing_poles[player] = {"kind": "spare"}
+			link._walk(player, PuckerLook.DOCK_AT)
+		# All bites here are ordinary releases. The host has a fish on while the guest slips.
+		var spot: String = Fishing.PUCKER_LAKE
+		for id: String in Fishing.eligible(spot, 1, Fishing.water(farm, who, spot)):
+			Fishing.record_catch(farm, who, Helper.new()._catch(id, 2, 9))
+		if not farm.fish_bite(spot, ME).ok:
+			return "Host could not cast"
+		var cast: int = 6
+		while Fishing.slip_line(farm.world_seed, who, GameClock.get_day_index(), cast, 0, MinigameSettings.mode(), "common", true, false) == "":
+			cast += 1
+		farm.action_counts[who] = {"fish_cast": {"count": cast - 1, "xp": 0}}
+		farm._angling[who] = {"spot": spot, "streak": 4}
+		var before: Dictionary = farm.farm_to_dict().duplicate(true)
+		var xp: int = farm.skill_xp("fishing", who)
+		var reply: Dictionary = link._ask(guest, &"fish_bite", [spot])
+		if not reply.get("slip", false) or reply.reason not in Fishing.SLIPS or reply.has("species") or not reply.hot:
+			return "Missing guest splash: %s" % reply
+		if farm._angling[who].streak != 4 or farm._fish_bites.has(who) or not farm._fish_bites.has(ME):
+			return "A slip broke the streak or changed another line"
+		farm._fish_last_bite[who] -= Fishing.QUICK_MSEC + 10
+		guest._last_number -= 1
+		if link._ask(guest, &"fish_bite", [spot]) != reply or farm.action_count("fish_cast", who) != cast:
+			return "The duplicate rolled again"
+		if farm.fish_reel(1000, who).ok or farm.skill_xp("fishing", who) != xp + 1 or guest.commands.state.skill_xp("fishing", who) != xp + 1:
+			return "A slip must pay just 1 XP"
+		var after: Dictionary = farm.farm_to_dict()
+		for key: String in before:
+			if key not in ["player_skill_xp", "action_counts"] and after[key] != before[key]:
+				return "The slip changed " + key
+		if not link._ask(guest, &"fish_bite", [spot]).ok or farm._angling[who].has("quick"):
+			return "The next bite was not early"
+		return "")
+
+
+## Paired casts on a calm spring bank, repeat catches at 75% quality.
+## Compare the card value before market steps. Use the same size and junk rolls.
+func test_balance_per_cast() -> String:
+	var helper := Helper.new()
+	var farm := helper._state()
+	farm.fish_log[ME] = {}
+	var issues: Array[String] = []
+	for spot: StringName in Fishing.spot_ids():
+		for level: int in [1, 10, 30]:
+			if Fishing.gate_reason(spot, level) != "":
+				print("Balance ", spot, " ", level, " locked")
+				continue
+			var rng: RandomNumberGenerator = helper._rng(816)
+			var fry_roll: RandomNumberGenerator = helper._rng(8160)
+			var size_roll: RandomNumberGenerator = helper._rng(2026)
+			var last: int = 0
+			var junk: bool = false
+			var before := Vector2.ZERO
+			var after := Vector2.ZERO
+			for cast: int in range(1, 2001):
+				var id: String = Fishing.base_pick(spot, level, rng, CLEAR, 0)
+				var tier: String = Fishing.species(id).rarity
+				var now: String = Fishing.with_fry(id, spot, level, CLEAR, fry_roll, cast <= 3)
+				junk = cast > 3 and not junk and tier in ["common", "uncommon"] and rng.randi_range(1, 21) == 1
+				if junk:
+					continue
+				var state: int = size_roll.state
+				before += _pay(farm, spot, level, id, size_roll)
+				if Fishing.slip_line(816, ME, 1, cast, last, MinigameSettings.Mode.STANDARD, tier, true, false) != "":
+					after.y += 1
+					last = cast
+				else:
+					size_roll.state = state
+					after += _pay(farm, spot, level, now, size_roll)
+			var drop: Vector2 = Vector2.ONE - after / before
+			print("Balance %s %d CR %.2f %.2f XP %.2f %.2f drops %.1f %.1f" % [spot, level,
+				before.x / 2000, after.x / 2000, before.y / 2000, after.y / 2000, drop.x * 100, drop.y * 100])
+			if spot in [TANK, Fishing.WEST_RIVER] and (drop.x < 0.10 or drop.x > 0.20 or drop.y > 0.15):
+				issues.append("%s level %d outside budget" % [spot, level])
+	helper._done(farm)
+	return "\n".join(issues)
+
+
+func _pay(farm: Node, spot: String, level: int, id: String, rng: RandomNumberGenerator) -> Vector2:
+	var got: Dictionary = Fishing.roll_catch(id, 0.75, level, rng)
+	var xp: int = 0
+	for source: String in Fishing.xp_sources_for(farm, ME, got, spot, false):
+		xp += int(DataManager.get_record(&"skills", source, "xp_sources").xp)
+	return Vector2(got.value, xp)

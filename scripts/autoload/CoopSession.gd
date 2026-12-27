@@ -728,7 +728,15 @@ func _host_read(from: int, packet: PackedByteArray, now: int, reliable: bool) ->
 	var arguments: Array = message[3]
 	if action.length() > MAX_TEXT or not plain_arguments(arguments):
 		return false
+	# A slip settles at cast time. Even a late duplicate must not start another cast.
+	if action == "fish_bite" and link.has("cast_number") and message[1] <= link.cast_number:
+		if message[1] == link.cast_number:
+			_send(from, [ANSWER, message[1], link.cast_answer])
+		return true
 	var answer: Variant = _farm_commands().execute(link["player"], StringName(action), arguments)
+	if action == "fish_bite":
+		link.cast_number = message[1]
+		link.cast_answer = answer
 	# What the command changed must reach the guest before the answer does.
 	if _links.has(from):
 		command_done.emit(link["player"])

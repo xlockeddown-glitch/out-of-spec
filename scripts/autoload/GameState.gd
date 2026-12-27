@@ -1610,10 +1610,17 @@ func fish_bite(spot_id: String, player_id: String = "") -> Dictionary:
 		return { "ok": false, "reason": "You are not at that water." }
 	if not fishing_poles.has(player):
 		return {"ok": false, "reason": Fishing.NEED_POLE}
-	if now - int(_fish_last_bite.get(player, now - Fishing.BITE_COOLDOWN_MSEC)) < Fishing.BITE_COOLDOWN_MSEC:
+	var quick: bool = _angling.get(player, {}).get("quick") == spot_id
+	var wait: int = Fishing.QUICK_MSEC if quick else Fishing.BITE_COOLDOWN_MSEC
+	if now - int(_fish_last_bite.get(player, now - wait)) < wait:
 		return { "ok": false, "retry": true, "reason": "The line is still settling." }
 	var bite: Dictionary = Fishing.bite(self, player, spot_id)
-	if bool(bite.get("ok", false)):
+	if bite.get("slip", false):
+		_fish_last_bite[player] = now
+		_walkers().fishing_pose(player, "")
+	elif bool(bite.get("ok", false)):
+		if quick:
+			_angling[player].erase("quick")
 		bite["t"] = now
 		if spot_id == Fishing.PUCKER_LAKE:
 			var at: Vector3 = standing_at(player)
@@ -1655,6 +1662,9 @@ func fish_reel(quality_pm: int, player_id: String = "") -> Dictionary:
 	var memory: Dictionary = _angling.get_or_add(player, {"spot": bite.spot})
 	if not got.get("ok", false):
 		memory.streak = 0
+		# Give the next six casts the same break after a missed reel.
+		if got.get("escaped", false):
+			action_counts.get_or_add(player, {})["fish_last_escape"] = {"count": action_count("fish_cast", player), "xp": 0}
 	elif not got.has("junk"):
 		memory.streak = int(memory.get("streak", 0)) + 1
 	got.hot = memory.get("streak", 0) >= 3
@@ -2952,6 +2962,9 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 			if not source is String or typeof(done) != TYPE_DICTIONARY or done.size() != 2 \
 					or not done.get("count") is int or not done.get("xp") is int or done["count"] < 0 or done["xp"] < 0:
 				return "'action_counts' has a count that is not whole numbers."
+		var casts: int = counts[player].get("fish_cast", {}).get("count", 0)
+		if casts > Fishing.MOST_COUNT or counts[player].get("fish_last_escape", {}).get("count", 0) > casts:
+			return "Invalid fishing cast count."
 	var quest_problem: String = QuestEngine.state_problem(data.get("quest_state", {}))
 	if quest_problem == "":
 		quest_problem = LoudCase.steps_problem(data.get("hullabaloo_state", {}), data.get("quest_state", {}))

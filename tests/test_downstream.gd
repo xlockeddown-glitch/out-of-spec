@@ -618,6 +618,7 @@ func test_the_old_one_keeps_to_the_lake_and_leaves_other_fishing_alone() -> Stri
 				_walk(HOST, Vector2(at.x, at.y))
 				var lake: bool = at.y >= WestRiver.LAKE_Z
 				var usual: Array[String] = Fishing.eligible(Fishing.WEST_RIVER, level, {"night": false, "lake": false})
+				usual.append_array(Fishing.eligible(Fishing.WEST_RIVER, level, {"night": false, "lake": false}, true))
 				for cast: int in 5:
 					var id: String = str(Fishing.bite(farm, HOST, Fishing.WEST_RIVER).get("species", ""))
 					if (id != DownstreamCase.OLD_ONE) if lake else (not id in usual):
@@ -628,6 +629,7 @@ func test_the_old_one_keeps_to_the_lake_and_leaves_other_fishing_alone() -> Stri
 				if here == Fishing.WEST_RIVER:
 					continue
 				var usual: Array[String] = Fishing.eligible(here, level)
+				usual.append_array(Fishing.eligible(here, level, Fishing.water(farm, HOST, here), true))
 				for cast: int in 5:
 					var bite: Dictionary = Fishing.bite(farm, HOST, here)
 					if bite.ok == usual.is_empty() or (bite.ok and not bite.species in usual):
