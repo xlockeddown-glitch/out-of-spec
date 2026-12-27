@@ -23,3 +23,192 @@ func test_folded_choices_keep_the_plan_and_exclude_the_pump() -> String:
 		GameState.at_oirm[GameState.DIPSTICK_ID] = 5
 		choices = farm.here_actions()
 		return "" if choices.back().get("reason") == "The dipstick is at OIRM until day 5." else "Missing dip refusal.")
+
+
+var _farm: Node
+var _menu: ActionsMenuUI
+var _sent: Array[StringName] = []
+
+
+func _tree() -> SceneTree:
+	return Engine.get_main_loop() as SceneTree
+
+
+func _pad(button: JoyButton, down: bool) -> void:
+	var event := InputEventJoypadButton.new()
+	event.button_index = button
+	event.pressed = down
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+func _tap(button: JoyButton) -> void:
+	_pad(button, true)
+	_pad(button, false)
+
+
+func _stick(value: float) -> void:
+	var motion := InputEventJoypadMotion.new()
+	motion.axis = JOY_AXIS_LEFT_Y
+	motion.axis_value = value
+	Input.parse_input_event(motion)
+	Input.flush_buffered_events()
+
+
+func _open() -> void:
+	_pad(JOY_BUTTON_LEFT_SHOULDER, true)
+	_tap(JOY_BUTTON_RIGHT_SHOULDER)
+	_pad(JOY_BUTTON_LEFT_SHOULDER, false)
+	for i: int in 3:
+		await _tree().process_frame
+
+
+func _stand(x: float) -> void:
+	CoopWalkers.stand(GameState.local_player_id, Vector3(x, 0.05, 0))
+	_farm._walkers._physics_process(0.016)
+
+
+func _answered(action: StringName, _args: Array, _answer: Variant) -> void:
+	if action in [&"dip_fuel_tank", &"calibrate_fuel_gauge", &"pour_fuel", &"take_fuel_can", &"stow_fuel_can"]:
+		_sent.append(action)
+
+
+func _play(body: Callable) -> String:
+	var saved: Dictionary = SaveGame.snapshot()
+	var before: Array = [Controls.last_device, Controls.pad_present_override, RoverController.input_blocked, GameClock.paused, GameState.local_player_id]
+	GameState.local_player_id = HOST
+	GameClock.paused = true
+	Controls.pad_present_override = true
+	Controls.last_device = Controls.Device.PAD
+	Controls.reset_shown()
+	GameState.ensure_player_rover(HOST)
+	GameState.park_rover(TRACTOR, Transform3D(Basis.IDENTITY, Vector3(-20, 0.05, 0)))
+	GameState.tractor_job = GameState.TRACTOR_JOB_DONE
+	GameState.rover_grades.clear()
+	GameState.rover_cans[TRACTOR] = RoverFuel.CAN_L
+	GameState.rover_fuel[TRACTOR] = RoverFuel.TANK_L
+	GameState.wheel_meters = 0
+	_farm = (load("res://scenes/main_farm.tscn") as PackedScene).instantiate()
+	_tree().root.add_child(_farm)
+	for child: Node in _farm.get_node("HUDLayer").get_children():
+		if child is ActionsMenuUI:
+			_menu = child
+	_stand(-18)
+	await _tree().process_frame
+	await _tree().process_frame
+	_sent.clear()
+	FarmCommands.answered.connect(_answered)
+	var result: Variant = await body.call()
+	FarmCommands.answered.disconnect(_answered)
+	GameState.local_player_id = before[4]
+	_farm.free()
+	CoopWalkers.forget()
+	Controls.last_device = before[0]
+	Controls.pad_present_override = before[1]
+	Controls.reset_shown()
+	RoverController.input_blocked = before[2]
+	GameClock.paused = before[3]
+	var restored: String = SaveGame.restore(saved)
+	if not result is String:
+		return "The pad walk stopped early."
+	return result if result != "" else restored
+
+
+func _first(verb: String) -> String:
+	_farm._update_verb_prompt()
+	var choices: Array[Dictionary] = _farm.here_actions()
+	if choices.is_empty() or choices[0].verb != verb:
+		return "Expected %s, got %s" % [verb, choices]
+	var prompt: VerbPrompt = _farm._offer_prompt(choices[0].action)
+	if not prompt.visible or not prompt.text.begins_with(VerbPrompt.text_for(verb, choices[0].action)):
+		return "Wrong prompt for %s (%s)" % [verb, prompt.text]
+	await _open()
+	if not _menu.visible or _menu.buttons().is_empty() or not _menu.buttons()[0].has_focus() or _menu.buttons()[0].text != verb:
+		return "First focus missed %s." % verb
+	_tap(JOY_BUTTON_A)
+	await _tree().process_frame
+	return "" if not _menu.visible else "A did not take %s." % verb
+
+
+func test_first_focus_and_one_host_action() -> String:
+	return await _play(func() -> String:
+		var why: String = await _first("Dip the tank")
+		if why != "":
+			return why
+		why = await _first("Calibrate fuel gauge")
+		if why != "":
+			return why
+		if _sent != [&"dip_fuel_tank", &"calibrate_fuel_gauge"] or not GameState.last_cal_records.has(GameState.FUEL_GAUGE_ID):
+			return "Expected one dip and one record, got %s." % str(_sent)
+		GameState.rover_fuel[TRACTOR] = 1.0
+		why = await _first("Pour fuel")
+		if why != "":
+			return why
+		if _sent.count(&"pour_fuel") != 1 or GameState.rover_fuel_liters(TRACTOR) != 11.0:
+			return "The low tank should get one can."
+		GameState.wheel_meters = GameState.wheel_service_due_m()
+		why = await _first("Set up the wheels")
+		if why != "":
+			return why
+		return "" if _farm.has_node("HUDLayer/TractorSetup") and GameState.rover_grades.is_empty() else "Open setup once without spending a try.")
+
+
+func test_named_tank_and_walk_away() -> String:
+	return await _play(func() -> String:
+		var other: String = GameState.ensure_player_rover("player_2")
+		GameState.park_rover(other, Transform3D(Basis.IDENTITY, Vector3(-14, 0.05, 0)))
+		_farm.rover_node_for_id(other).global_position = Vector3(-14, 0.05, 0)
+		await _open()
+		_stand(-16)
+		if GameState.fuel_gauge_target(HOST).get("rover_id") != other:
+			return "Second tank did not become nearer."
+		_tap(JOY_BUTTON_A)
+		if not GameState._fuel_dips.has(TRACTOR) or GameState._fuel_dips.has(other):
+			return "A dipped the nearest tank instead of the named one."
+		await _open()
+		var first: Button = _menu.buttons()[0]
+		_stand(0)
+		await _tree().process_frame
+		await _tree().process_frame
+		_tap(JOY_BUTTON_A)
+		if not first.has_focus() or not first.disabled or not "Stand on foot beside the rover." in first.text or _sent.size() != 1:
+			return "A stale dip moved focus, hid the reason or acted. " + first.text
+		_tap(JOY_BUTTON_B)
+		return "" if not RoverController.input_blocked else "B left the farm blocked.")
+
+
+func test_no_nearby_choice_and_two_players() -> String:
+	return await _play(func() -> String:
+		_stand(0)
+		var plain := ActionsMenuUI.new(ActionsMenuUI.farm_actions())
+		var old: Array[Dictionary] = plain.rows()
+		plain.free()
+		await _open()
+		if _menu.rows() != old or not _menu.buttons()[0].has_focus() or _menu.buttons()[0].get_meta("action") != ActionsMenuUI.END_DAY:
+			return "An empty HERE changed the day."
+		_tap(JOY_BUTTON_B)
+		GameState.local_player_id = "player_2"
+		_stand(-18)
+		await _open()
+		if _menu.rows()[0].heading != "HERE" or _menu.rows()[0].label != "Dip the tank":
+			return "Player two did not see the nearby tractor."
+		_tap(JOY_BUTTON_B)
+		GameState.local_player_id = HOST
+		await _open()
+		return "" if _menu.rows()[0].heading == ActionsMenuUI.DAY_HEADING else "Player two's offers leaked.")
+
+
+func test_held_pad_and_bay_order() -> String:
+	return await _play(func() -> String:
+		_stand(-22)
+		_farm._bram_bay.rover_inside = true
+		_stick(0.9)
+		_pad(JOY_BUTTON_A, true)
+		await _open()
+		_stick(1.0)
+		_pad(JOY_BUTTON_A, false)
+		_stick(0.0)
+		if not _menu.visible or not _sent.is_empty() or not _menu.buttons()[0].has_focus():
+			return "Held stick or A moved or picked the first choice."
+		var rows: Array[Dictionary] = _menu.rows()
+		return "" if rows[0].heading == "HERE" and rows[_farm.here_actions().size()].heading == ActionsMenuUI.BAY_HEADING else "Bram should follow HERE.")

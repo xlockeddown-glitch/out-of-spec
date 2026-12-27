@@ -183,7 +183,11 @@ func _ready() -> void:
 	_hud.get_parent().add_child(ControlsGuideUI.new())
 	_hud.get_parent().add_child(QuestsUI.new())
 	_hud.get_parent().add_child(CoopUI.new())
-	_hud.get_parent().add_child(ActionsMenuUI.new(_menu_actions()))
+	var actions := ActionsMenuUI.new(_menu_actions())
+	actions.nearby = here_actions
+	actions.check_here = _fuel.problem
+	actions.use_here = _use_here
+	_hud.get_parent().add_child(actions)
 	var loom_robots := RobotsUI.new()
 	loom_robots.name = "LoomRobotsUI"
 	loom_robots.cards_only = true
@@ -815,31 +819,48 @@ func _on_fuel_refused(reason: String) -> void:
 	_hud.push_log(reason + " Press %s to call tow." % Controls.prompt(&"interact"), true)
 
 
-func _use_fuel_gauge(action: StringName) -> void:
-	var tank: Dictionary = GameState.fuel_gauge_target(GameState.local_player_id)
+func _use_here(offer: Dictionary) -> void:
+	if offer.action == &"fuel_can":
+		_use_fuel_can(false, offer.plan)
+	else:
+		_use_fuel_gauge(offer.action, offer)
+
+
+func _use_fuel_gauge(action: StringName, tank: Dictionary = {}) -> void:
+	var generation: int = _fuel.generation
+	if tank.is_empty():
+		tank = GameState.fuel_gauge_target(GameState.local_player_id)
 	if tank.is_empty():
 		_hud.push_log("Stand on foot beside the rover.", true)
 		return
 	var answer: Variant
 	if action == &"dip_fuel_tank":
 		answer = await FarmCommands.request(&"dip_fuel_tank", [tank["rover_id"]])
+		if not is_inside_tree() or generation != _fuel.generation:
+			return
 		if answer is Dictionary:
 			_fuel.remember(tank.rover_id)
 			_rover.show_dipstick()
 	else:
 		answer = await FarmCommands.request(&"calibrate_fuel_gauge", [tank["rover_id"]])
+		if not is_inside_tree() or generation != _fuel.generation:
+			return
 		if answer is String and answer == "":
 			_fuel.dipped = ""
 	if answer is String and answer != "" and is_inside_tree():
 		_hud.push_log(answer, true)
 
 
-func _use_fuel_can(rack_only: bool = false) -> void:
-	var plan: Dictionary = GameState.fuel_can_plan(GameState.local_player_id, rack_only)
+func _use_fuel_can(rack_only: bool = false, plan: Dictionary = {}) -> void:
+	var generation: int = _fuel.generation
+	if plan.is_empty():
+		plan = GameState.fuel_can_plan(GameState.local_player_id, rack_only)
 	if plan.is_empty():
 		_hud.push_log("No fuel can in reach.", true)
 		return
 	var answer: String = str(await FarmCommands.request(plan["action"], plan["args"]))
+	if not is_inside_tree() or generation != _fuel.generation:
+		return
 	if answer != "" and is_inside_tree():
 		_hud.push_log(answer, true)
 

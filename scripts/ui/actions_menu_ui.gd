@@ -7,9 +7,9 @@ extends Control
 ## A pick sends the same named action the key sends, so it does exactly what the
 ## key does, refusals included. On a keyboard it lists them with no need to
 ## remember the keys. The rows stand under small headings in a list that scrolls
-## with the focus. END THE DAY is first in every scene: it has no key, and opens
+## with the focus. HERE comes before THE DAY when something is near. END THE DAY has no key and opens
 ## its own page here (EndDayPage). Each row shows its key at the right end. Bram's bay comes
-## right after the day while the rover is parked in it, and last while it isn't. AUDIT REPORT and TAKE A PICTURE have no key either
+## right after HERE or the day while the rover is parked in it, and last while it isn't. AUDIT REPORT and TAKE A PICTURE have no key either
 ## (AuditReportUI, PhotoMode).
 
 ## [PLACEHOLDER] Opened by LB and RB together (pad buttons 9 and 10).
@@ -61,6 +61,7 @@ const AUDIT_REPORT: StringName = &"audit_report"
 ## Opens the page of what people said on the phone (MessagesUI), from the row before the audit report's, in every scene.
 const MESSAGES: StringName = &"messages"
 ## [PLACEHOLDER] headings. Each one starts at its action in ENTRIES and runs to the next.
+const HERE: String = "HERE"
 const DAY_HEADING: String = "THE DAY"
 const ROVER_HEADING: String = "ROVER AND FUEL"
 const BAY_HEADING: String = "BRAM'S BAY"
@@ -102,6 +103,15 @@ const PANEL_ACTIONS: Array[StringName] = [&"open_quests", &"open_skills", &"open
 var offered: Array[StringName] = []
 ## Sends one action. Replaceable in tests.
 var sender: Callable
+## A scene supplies its offers, a check of a particular offer and its normal handler.
+var nearby: Callable
+var check_here: Callable
+var use_here: Callable
+var _here: Array[Dictionary] = []
+var _near_buttons: Array[Button] = []
+var _stick: Vector2
+var _wait_for_rest: bool = false
+var _accept_down: bool = false
 var _title: Label
 var _scroll: ScrollContainer
 var _rows: VBoxContainer
@@ -149,6 +159,7 @@ func _ready() -> void:
 	_end_day = EndDayPage.new()
 	_end_day.finished.connect(close)
 	shell.body.add_child(_end_day)
+	GameState.farm_loaded.connect(_loaded)
 	GameClock.day_started.connect(_on_day_started.unbind(1))
 	_close_button = shell.key("", close)
 	_name_keys()
@@ -225,6 +236,13 @@ func rows() -> Array[Dictionary]:
 		order.erase(BAY_HEADING)
 		order.insert(1 if in_the_bay() else order.size(), BAY_HEADING)
 	var made: Array[Dictionary] = []
+	if nearby.is_valid():
+		var here: Array[Dictionary] = _here if visible else nearby.call()
+		for offer: Dictionary in here:
+			made.append({"action": offer.action, "label": offer.verb, "heading": HERE, "offer": offer})
+		if not here.is_empty() and in_the_bay() and order.has(BAY_HEADING):
+			order.erase(BAY_HEADING)
+			order.push_front(BAY_HEADING)
 	for title: String in order:
 		for row: Dictionary in groups[title]:
 			made.append({ "action": row["action"], "label": row["label"], "heading": title })
@@ -276,8 +294,20 @@ func _input(event: InputEvent) -> void:
 		if device >= 0 and (device == 1) != _pad_keys:
 			_pad_keys = device == 1
 			_name_keys()
+	var motion := event as InputEventJoypadMotion
+	if motion != null and motion.axis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
+		_stick[motion.axis] = motion.axis_value
+		if visible and _wait_for_rest:
+			_wait_for_rest = _stick.length() > 0.2
+			get_viewport().set_input_as_handled()
+			return
 	var pad := event as InputEventJoypadButton
 	if pad == null:
+		return
+	if pad.button_index == JOY_BUTTON_A:
+		if visible and _accept_down and pad.pressed:
+			get_viewport().set_input_as_handled()
+		_accept_down = pad.pressed
 		return
 	var lb: bool = pad.button_index == JOY_BUTTON_LEFT_SHOULDER
 	if not lb and pad.button_index != JOY_BUTTON_RIGHT_SHOULDER:
@@ -298,7 +328,7 @@ func _input(event: InputEvent) -> void:
 	var in_time: bool = now - other_msec <= int(CHORD_GRACE_S * 1000.0)
 	var still_down: bool = true
 	if not Pads.connected().is_empty():
-		still_down = Input.is_joy_button_pressed(pad.device, JOY_BUTTON_RIGHT_SHOULDER if lb else JOY_BUTTON_LEFT_SHOULDER)
+		still_down = Pads.is_button_down(pad.device, JOY_BUTTON_RIGHT_SHOULDER if lb else JOY_BUTTON_LEFT_SHOULDER)
 	if in_time and still_down and not visible and not QuestsUI.other_panel_open(get_tree(), self):
 		get_viewport().set_input_as_handled()
 		_pad_keys = true
@@ -329,6 +359,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func open() -> void:
 	chord_token += 1
+	_wait_for_rest = _stick.length() > 0.2 or Pads.left_stick().length() > 0.2
+	_here.clear()
+	_near_buttons.clear()
 	# No opening event (a test, another panel's pick): the device in use now,
 	# unsettled, rather than the settled wording Controls.prompt() waits for.
 	if not _pad_keys_from_event:
@@ -350,7 +383,13 @@ func open() -> void:
 			_rows.add_child(FieldPanel.heading(heading))
 		var button: Button = FieldPanel.row_key(row["label"])
 		button.set_meta(&"action", row["action"])
-		button.pressed.connect(_pick.bind(row["action"]))
+		if heading == HERE:
+			_here.append(row.offer)
+			_near_buttons.append(button)
+			button.pressed.connect(_pick_here.bind(button, row.offer))
+			_refresh_offer(button, row.offer)
+		else:
+			button.pressed.connect(_pick.bind(row["action"]))
 		_add_key_cap(button)
 		_rows.add_child(button)
 		if first == null:
@@ -363,6 +402,38 @@ func open() -> void:
 	show()
 	_scroll.scroll_vertical = 0
 	(first if first != null else _close_button).grab_focus()
+
+
+func _loaded() -> void:
+	_accept_down = false
+	_stick = Vector2.ZERO
+	_lb_msec = -1000000
+	_rb_msec = -1000000
+	if visible:
+		close()
+
+
+## Only change the words and availability in place. Do not chase a new nearest rover.
+func _process(_delta: float) -> void:
+	if visible and _scroll.visible:
+		for i: int in _here.size():
+			_refresh_offer(_near_buttons[i], _here[i])
+
+
+func _refresh_offer(button: Button, offer: Dictionary) -> bool:
+	var why: String = check_here.call(offer)
+	var words: String = offer.verb if why == "" else "%s (%s)" % [offer.verb, why]
+	if button.text != words:
+		button.text = words
+		button.disabled = why != ""
+		FieldPanel.says_why(button)
+	return why == ""
+
+
+func _pick_here(button: Button, offer: Dictionary) -> void:
+	if visible and _refresh_offer(button, offer):
+		close()
+		use_here.call(offer)
 
 
 func close() -> void:
