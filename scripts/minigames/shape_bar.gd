@@ -33,7 +33,6 @@ var finished := false
 var _last := -1
 var _press := 0.0
 var _contact := 0.0
-var _softening := -1
 
 func _init(item: String, layer: int, mode: int) -> void:
 	band = layer
@@ -83,20 +82,17 @@ func step(delta: float, target: Vector2, down: bool) -> void:
 				_clear(p + direction * i)
 	elif down and stage() == 0:
 		_contact = (_contact if cell == _last else 0.0) + delta
-		if _last != cell:
-			_softening = -1
 		if cell in clean and _contact * pace > 0.35 and cell not in scuffs:
 			scuffs.append(cell)
-		elif _contact >= 0.095 and cell not in clean and cell != _softening and (cell not in drift or _press >= 0.16):
+		elif _contact >= 0.095 and cell not in clean and (cell not in drift or _press >= 0.16):
 			if cell in drift:
 				drift.erase(cell)
 				var next := (p + direction).clamp(Vector2i.ZERO, Vector2i(11, 3))
 				drift.append(next.y * 12 + next.x)
 			else:
 				_clear(p)
-				if cell in cracks and cell not in clean:
-					_softening = cell
-			_contact = 0
+			# A second pass starts only after lifting or moving away.
+			_contact = -INF if cell in cracks and cell not in clean else 0.0
 	_last = cell if down else -1
 	_press = _press + delta if down else 0.0
 	finished = elapsed >= 7 if band == 3 else elapsed >= 12 or (elapsed >= 6 and clean.size() == picture.size())

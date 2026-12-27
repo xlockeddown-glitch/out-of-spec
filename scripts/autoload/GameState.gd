@@ -8655,7 +8655,7 @@ func _age_structures() -> void:
 
 func _on_day_started(day: int) -> void:
 	old_shapes = OldShapes.today(old_shapes, day)
-	_brushing.clear()
+	prune_shapes()
 	old_shapes_changed.emit()
 	skip_day = Skipping.today(self)
 	skipping_changed.emit()
@@ -20075,7 +20075,9 @@ func dig_survey_nail(slot: int, day: int, player_id: String = "") -> String:
 
 
 func shape_cancel(player_id: String = "") -> String:
-	_brushing.erase(_player(player_id))
+	var who := _player(player_id)
+	if _brushing.erase(who):
+		_walkers().mining_pose(who, "shape", "0", "")
 	return ""
 
 func _shape_problem(who: String, slot: int, day: int) -> String:
@@ -20120,6 +20122,8 @@ func shape_start(slot: int, day: int, mode: int, play: bool, player_id: String =
 		"at": OldShapes.sites(world_seed, day)[slot], "under": under, "fallback": OldShapes.choose(world_seed, day, slot, under, found, done),
 		"from": start + (0 if off else roundi((7000 if band == 3 else 6000) / speed) - 100),
 		"until": start + (3000 if off else roundi((7000 if band == 3 else 12000) / speed) + 2000)}
+	if not off:
+		_walkers().mining_pose(who, "shape", str(slot), "brush", mode)
 	return {"ok": true, "ticket": ticket, "item": item, "band": band}
 
 func shape_quick(slot: int, day: int, player_id: String = "") -> Dictionary:
@@ -20151,6 +20155,7 @@ func shape_finish(ticket: int, quality: int, player_id: String = "") -> Dictiona
 	if fresh:
 		found.append(item)
 	_award_xp("old_shape_" + ["1", "2", "3", "rare"][turn.under if missed else turn.band], who, 1.1 if quality >= 850 else 1.0)
+	_walkers().mining_pose(who, "shape", str(turn.slot + 3 * OldShapes.NOTES.keys().find(item)), "cheer" if turn.band == 3 else "pick")
 	old_shapes_changed.emit()
 	return {"ok": true, "item": item, "fresh": fresh, "missed": missed}
 

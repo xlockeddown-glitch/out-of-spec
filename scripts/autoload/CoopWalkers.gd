@@ -317,15 +317,22 @@ func _tagged(who: String, pose: Array) -> Array:
 func _show_find(who: String, room: String, id: String, phase: String, mode: int) -> void:
 	if phase != "":
 		step_off(who)
-	if room != "forage":
+	if room not in ["forage", "shape"]:
 		return
 	gathering.erase(who)
 	if phase == "":
 		return
-	var find: Dictionary = ZoneDepth.find_in(Forage.current(farm.world_seed), id)
+	var find: Dictionary
+	if room == "shape":
+		var sites := OldShapes.sites(farm.world_seed, GameClock.get_day_index())
+		if sites.size() != 3:
+			return
+		find = {"at": sites[id.to_int() % 3], "shape": id.to_int() / 3}
+	else:
+		find = ZoneDepth.find_in(Forage.current(farm.world_seed), id)
 	if find.is_empty():
 		return
-	var ms: int = {"pick": 760, "cheer": 2300}.get(phase, ForageBar.deadline(phase, mode))
+	var ms: int = {"pick": 760, "cheer": 2300}.get(phase, 19500 if room == "shape" else ForageBar.deadline(phase, mode))
 	gathering[who] = {"phase": phase, "find": find, "mode": mode, "start": Time.get_ticks_msec(), "ms": ms}
 
 

@@ -229,13 +229,38 @@ func test_sweep_rim_and_lift() -> String:
 	var bar := ShapeBar.new("Round Friend", 3, 0)
 	for i: int in bar.picture.slice(0, 6):
 		var at := Vector2(i % 12, i / 12)
-		bar.step(0.35, at, false)
+		bar.step(0.65 if i == bar.picture[4] else 0.25, at, false)
 		bar.step(0.12, at, true)
-	bar.step(0.8, Vector2.ZERO, false)
+	bar.step(0.95, Vector2.ZERO, false)
 	for tap: int in 2:
 		bar.step(0.1, Vector2.ZERO, true)
 		bar.step(0.1, Vector2.ZERO, false)
-	bar.step(1, Vector2.ZERO, false)
+	bar.step(1.2, Vector2.ZERO, false)
 	bar.step(0.6, Vector2.ZERO, true)
 	bar.step(1.5, Vector2.ZERO, false)
 	return "" if bar.level and bar.puffs == 0 and bar.result() == 1000 and bar.finished else "Rare lift missed."
+
+func test_patch_bed_and_reload() -> String:
+	var saved := GameState.old_shapes
+	var reduced := GameSettings.reduced_effects()
+	GameSettings.set_reduced_effects(true)
+	var view := OldShapesView.new()
+	GameState.get_tree().root.add_child(view)
+	var why := ""
+	for count: int in [0, 5, 12]:
+		GameState.old_shapes = {"day": GameClock.get_day_index(), "done": {} if count == 0 else {GameState.local_player_id: [0]}, "found": OldShapes.NOTES.keys().slice(0, count)}
+		view.refresh()
+		var sections := Notebook.sections(Notebook.COLONY, GameState, ME)
+		if sections.size() != NotebookUI.STICKERS[Notebook.COLONY].size() or sections[9].rows.size() != 12 or Notebook.tally([sections[9]] as Array[Dictionary])[0] != count:
+			why = "Notebook lost a sticker or a row."
+		if view.pieces.filter(func(piece: Node3D) -> bool: return piece.visible).size() != count or (0 in view.left) != (count == 0):
+			why = "Wrong bed or flag."
+	var page := ShapeUI.new()
+	GameState.get_tree().root.add_child(page)
+	page.start(0, GameClock.get_day_index(), false)
+	page.bar = ShapeBar.new("Round Friend", 3, 0)
+	GameState.old_shapes = saved
+	GameState.farm_loaded.emit()
+	view.free()
+	GameSettings.set_reduced_effects(reduced)
+	return why if page._closed and page.bar == null else "Brush survived reload."
