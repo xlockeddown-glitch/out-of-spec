@@ -185,6 +185,6 @@ static func _star(kit: RoundKit, radius: float, h: float, tint: Color) -> void:
 		var ring := PackedVector3Array()
 		for i: int in 10:
 			var p := Vector2.from_angle(TAU * i / 10 - PI / 2) * radius * step.x * (1.25 if i % 2 == 0 else 0.65)
-			ring.append(kit.frame * Vector3(p.x, step.y, p.y))
+			ring.append(Vector3(p.x, step.y, p.y))
 		rings.append(ring)
 	kit.skin(rings, [tint], true, RoundKit.MATTE, false, false, false, true)

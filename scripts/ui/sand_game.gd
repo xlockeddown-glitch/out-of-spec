@@ -16,6 +16,7 @@ var previous: Control
 var blocked: bool
 var pushed: Dictionary[Vector2i, bool] = {}
 var waiting: bool
+var showing_plots: bool
 var generation: int
 var slot: int
 var day: int
@@ -45,6 +46,7 @@ func _ready() -> void:
 	shell.body.add_child(meter)
 	close = shell.close_key("Close", dismiss)
 	GameState.farm_loaded.connect(dismiss)
+	GameState.castles_changed.connect(_refresh_plots)
 	CoopSession.lost.connect(dismiss)
 	CoopWalkers.forgotten.connect(dismiss)
 
@@ -82,6 +84,7 @@ func open() -> void:
 
 
 func _page(words: String) -> void:
+	showing_plots = false
 	message.text = words
 	for button: Button in buttons:
 		button.hide()
@@ -103,11 +106,21 @@ func _key(words: String, action: Callable) -> Button:
 
 
 func _plots() -> void:
+	_page("")
+	for i: int in 4:
+		_key("", _pick.bind(i))
+	showing_plots = true
+	_refresh_plots()
+
+
+func _refresh_plots() -> void:
+	if not showing_plots or not page.visible:
+		return
 	var plots: Dictionary = GameState.sand_castles.get("plots", {})
-	_page("Pick a plot." if plots.size() < 4 else Rules.next_free(GameState.sand_castles))
+	message.text = "Pick a plot." if plots.size() < 4 else Rules.next_free(GameState.sand_castles)
 	for i: int in 4:
 		var title: String = Rules.SHAPES[plots[i].shape] if plots.has(i) else "Open sand"
-		_key("Plot %d    %s" % [i + 1, title], _pick.bind(i))
+		buttons[i].text = "Plot %d    %s" % [i + 1, title]
 
 
 func _pick(index: int) -> void:
@@ -187,6 +200,9 @@ func _release() -> void:
 func _flags() -> void:
 	flag = 0
 	var result := "A proud heap!" if not "1" in parts else ("Perfect!" if parts == "111" else "A fine castle!")
+	var found := Rules.surprise(GameState.world_seed, day, slot)
+	if found >= 0:
+		result += " A " + String(Rules.FINDS[found]).to_lower() + " in the bucket!"
 	_page("Pick a little flag." if helping >= 0 else result + " Pick a flag.")
 	meter.show()
 	meter.queue_redraw()
@@ -227,7 +243,20 @@ func _send(design: String) -> void:
 	else:
 		message.text = answer
 		if buttons.size() == 3:
+			if design.length() == 5 and turn != Rules.turn(GameState.sand_castles, slot):
+				for i: int in 4:
+					if not GameState.sand_castles.plots.has(i):
+						_key("Move to plot %d" % (i + 1), _move.bind(i))
+						break
 			_key("Other plots", _plots)
+
+
+func _move(index: int) -> void:
+	slot = index
+	turn = Rules.turn(GameState.sand_castles, slot)
+	var chosen := flag
+	_flags()
+	_cycle(chosen)
 
 
 func _draw() -> void:

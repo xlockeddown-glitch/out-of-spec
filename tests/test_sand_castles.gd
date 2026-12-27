@@ -21,8 +21,13 @@ func test_site() -> String:
 				for other: Vector2 in GameState.Bottles.COURSE + [GameState.Bottles.BANK, Vector2(-40,20), Vector2(-64,57)]:
 					if p.distance_to(other) < 2:
 						return "Crowded bank."
-		if high - low > 0.9:
+		if high - low > (0.14 if at == Rules.SITES[0] else 0.9):
 			return "Too steep for a bucket."
+		for places: Array in RiverLook.plant_places().values():
+			for pose: Transform3D in places:
+				var offset := Vector2(pose.origin.x, pose.origin.z) - at
+				if offset.distance_to(offset.clampf(-Rules.HALF, Rules.HALF)) < 2:
+					return "Too close to a river plant."
 		for id: String in NpcRounds.ids():
 			var route := NpcRounds.route_points(id)
 			for i: int in route.size():
@@ -38,8 +43,11 @@ func test_old_ground() -> String:
 	farm.dug[Terrain.cell_at(at)] = 1
 	var next: Vector2 = Rules.site(farm)
 	var good: bool = at.is_finite() and next.is_finite() and at.distance_to(next) > 3 and farm.dug.size() == 1
+	farm.dug.clear()
+	farm.structures[Terrain.cell_at(at) - Vector2i(3, 0)] = {"kind": "tool_barn", "rot": 0}
+	good = good and Rules.site(farm) == next and farm.structures.size() == 1
 	farm.free()
-	return "" if good else "The bucket covered old digging."
+	return "" if good else "The bucket covered old digging or a barn."
 
 
 func test_bad_book() -> String:
@@ -58,6 +66,16 @@ func test_bad_book() -> String:
 
 const World := preload("res://tests/test_claim_world.gd")
 const Game := preload("res://scripts/ui/sand_game.gd")
+
+
+func test_star_layers() -> String:
+	var kit := RoundKit.new()
+	kit.frame = RoundKit.pose(Vector3(0.1, 0.86, 0))
+	Game.Art._star(kit, 0.48, 0.4, Game.Art.LIGHT)
+	var box := kit.mesh().get_aabb()
+	if not is_equal_approx(box.position.y, 0.86) or not is_equal_approx(box.end.y, 1.26):
+		return "The next star layer floated above its seat."
+	return ""
 
 
 func test_buttons_and_rover() -> String:
@@ -173,6 +191,10 @@ func test_age_and_storm() -> String:
 		Rules.dawn(farm, 2, false)
 		if farm.sand_castles.plots[1].age != 1:
 			return "A castle did not soften after one dawn."
+		GameClock.elapsed_days = 1
+		if farm.stamp_castle(0, 2, 2, "01110", ME) != "" or farm.skill_xp("earthworks", ME) != 4:
+			return "The XP cap did not reset."
+		farm.stamp_castle(0, 2, 3, "smooth", ME)
 		Rules.dawn(farm, 3, false)
 		if farm.sand_castles.plots[1].age != 2:
 			return "A castle did not last three days."

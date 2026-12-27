@@ -102,7 +102,7 @@ static func dawn(farm: Node, day: int, rough: bool) -> void:
 
 # Sweep 1 m samples over the whole 6 m square on the reachable side. The first
 # shelf rises 0.14 m at most. The other shelves follow the river into its lake.
-const SITES := [Vector2(-44,-22), Vector2(-59,75), Vector2(-56,70), Vector2(-62,78)]
+const SITES := [Vector2(-44, -22), Vector2(-62, 78), Vector2(-59, 75), Vector2(-56, 70)]
 const HALF := 3.0
 static var _seed: int
 static var _sites: Array[Vector2] = []
@@ -123,14 +123,27 @@ static func site(farm: Node) -> Vector2:
 			if not poles.keys().any(func(c: Vector2i) -> bool: return box.intersects(Rect2(Vector2(c * 2), Vector2.ONE * 2))):
 				_sites.append(at)
 	for at: Vector2 in _sites:
-		var clear := true
-		for cell: Vector2i in cells(at):
-			if farm.dug.has(cell) or farm.forage_covered(Vector2(cell * 2) + Vector2.ONE):
-				clear = false
-				break
-		if clear:
+		if _clear(farm, at):
 			return at
 	return Vector2.INF
+
+
+static func _clear(farm: Node, at: Vector2) -> bool:
+	for cell: Vector2i in cells(at):
+		if farm.dug.has(cell):
+			return false
+	var margin := cells(at, 2.0)
+	for cell: Vector2i in margin:
+		if farm.stone_pieces.has(cell) or farm.plantings.has(Vector3i(cell.x, 0, cell.y)):
+			return false
+	# A building can start up to two cells outside the margin and reach into it.
+	for origin: Vector2i in cells(at, 6.0):
+		if farm.structures.has(origin):
+			var row: Dictionary = farm.structures[origin]
+			for cell: Vector2i in Structures.footprint(origin, row.kind, row.get("rot", 0)):
+				if margin.has(cell):
+					return false
+	return true
 
 
 # Include adjoining cells sharing a height sample. Only hide decorative rolls
