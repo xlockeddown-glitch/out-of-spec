@@ -66,7 +66,9 @@ var rover: RoverController
 var below: bool = false
 var _ground := GroundSounds.new()
 var _roll := AudioStreamPlayer.new()
+const WHEEL_PITCH := {FirstWheels.BOARD: 1.4, FirstWheels.SCOOTER: 1.55, FirstWheels.ELECTRIC: 1.15}
 var _wheels: AudioStreamPlayer
+var _hum: AudioStreamPlayer
 var _wheel_share: float
 var _wheel_fade: float
 var _wheel_sample_s: float
@@ -109,11 +111,13 @@ static func build(for_rover: RoverController, in_a_zone: bool = false) -> FarmSo
 func _ready() -> void:
 	if not below:
 		_wheels = AudioStreamPlayer.new()
+		_hum = AudioStreamPlayer.new()
 	super()
 	CoopSession.lost.connect(_hush)
 	_add_loop(_roll, "Tyres", GroundSounds.ROLLS[&"dust"])
 	if not below:
 		_add_loop(_wheels, "Wheels", GroundSounds.ROLLS[&"dust"])
+		_add_loop(_hum, "ScooterHum", MOTORS[&"twin_cell_battery_pack"])
 	_add_loop(_motor, "Motor", MOTOR)
 	_add_loop(_river, "River", RIVER)
 	if not below:
@@ -138,6 +142,7 @@ func _hush() -> void:
 	_roll.stop()
 	if not below:
 		_wheels.stop()
+		_hum.stop()
 		_wheel_share = 0.0
 		_wheel_fade = 0.0
 		_wheel_sample_s = 0.0
@@ -205,10 +210,12 @@ func _step_wheels(ear: Vector3, delta: float) -> void:
 		if share > loudest:
 			loudest = share
 			best = who
+	var powered: bool = CoopWalkers.rolling.get(best) == FirstWheels.ELECTRIC and GameState.ride_charge(best) > 0.0
+	_set_loop(_hum, loudest if powered else 0.0, MOTOR_DB - 12.0)
 	_wheel_sample_s -= delta
 	if best != "":
 		var pose: Array = CoopWalkers.out[best]
-		_wheels.pitch_scale = (1.55 if CoopWalkers.rolling[best] == FirstWheels.SCOOTER else 1.4) + absf(pose[4]) * 0.035
+		_wheels.pitch_scale = WHEEL_PITCH[CoopWalkers.rolling[best]] + absf(pose[4]) * 0.035
 		if _wheel_sample_s <= 0.0:
 			_wheel_sample_s = 0.2
 			var surface: StringName = _under(CoopWalkers.spot(pose))
@@ -300,8 +307,8 @@ func _sample(best: RoverController) -> void:
 	_candidate = kind
 	var parts: Dictionary = best.look_parts()
 	# A part this build does not know, from a newer friend, gets the plain motor.
-	_next_motor = MOTORS.get(parts.get(Loadout.POWER), MOTOR)
-	_effort = CAB.get(parts.get(Loadout.CHASSIS), 1.0)
+	_next_motor = MOTORS.get(parts.get(Loadout.POWER, &""), MOTOR)
+	_effort = CAB.get(parts.get(Loadout.CHASSIS, &""), 1.0)
 	if (best == _rolling and pos.y > _last_y + 0.06) or GameState.marmalade_state.get("drum_at") == best.rover_id:
 		_effort *= 0.87
 	_last_y = pos.y

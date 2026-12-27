@@ -3237,7 +3237,7 @@ func _show_tools(target: Dictionary) -> void:
 			line = "Step off" if CoopWalkers.rolling.has(GameState.local_player_id) else "Ride " + FarmTools.NAMES[picked].to_lower()
 			if picked == FarmTools.Tool.ELECTRIC:
 				var percent: int = GameState.ride_percent(GameState.local_player_id)
-				line += ", %d%%" % percent + (" low" if percent <= 20 else "")
+				line += ", %d %%" % percent + (" low" if percent <= 20 else "")
 		FarmTools.Tool.HANDS:
 			if not target.is_empty():
 				pass

@@ -275,13 +275,13 @@ func _toolbar(farm: Node) -> String:
 	var click: InputEventMouseButton = keys._wheel(MOUSE_BUTTON_LEFT, at)
 	farm._input(click)
 	farm._show_tools({})
-	if bar._charge != 70 or not bar._line.ends_with("Ride electric, 70%") or CoopWalkers.rolling.has(HOST):
+	if bar._charge != 70 or not bar._line.ends_with("Ride electric, 70 %") or CoopWalkers.rolling.has(HOST):
 		return "Wrong electric slot or banner after click."
 	if not farm._use_tool({}) or CoopWalkers.rolling.get(HOST) != E:
 		return "Interact did not mount."
 	GameState.ride_used[HOST] = 1600.0
 	farm._show_tools({})
-	if not bar._line.ends_with("Step off, 20% low"):
+	if not bar._line.ends_with("Step off, 20 % low"):
 		return "Missing low charge."
 	RoverController.input_blocked = true
 	bar._process(0.016)
@@ -315,3 +315,75 @@ func _toolbar(farm: Node) -> String:
 	click.position = farm._verb_prompt.get_global_rect().get_center()
 	farm._input(click)
 	return "Clicking a pickup prompt kept rolling." if CoopWalkers.rolling.has(HOST) else ""
+
+
+func test_feet_grips_and_flat_kick() -> String:
+	var figures := FarmWalkers.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(figures)
+	var own := WalkerModel.new(HOST)
+	figures.add_child(own)
+	var why: String = ""
+	var reduced: bool = GameSettings.reduced_effects()
+	var used: Dictionary = GameState.ride_used
+	GameState.ride_used = {}
+	for who: String in [HOST, FRIEND]:
+		GameSettings.set_reduced_effects(false)
+		CoopWalkers._set_ride(who, E)
+		if who == FRIEND:
+			figures._show_friend(who, [0.0, 0.0, 0.0, 0.0, 4.0], 0.1)
+		var model: WalkerModel = own if who == HOST else figures._friends[who]
+		model.show_gear(who)
+		model.speed_mps = 4.0
+		model._process(0.1)
+		if model._wheels.size() != 2 or not is_equal_approx(model._wheels[0].rotation.x, -0.4 / 0.17):
+			why = "Wrong wheel radius."
+		for side: int in 2:
+			var sole: AABB = model._legs[side].global_transform * model._soles[side]
+			var grip := Vector3(-0.35 if side == 0 else 0.35, 1.085, -0.485)
+			if absf(sole.position.y - 0.2) > 0.01 or model._hands[side].global_position.distance_to(grip) > 0.07 or model._motion._kick > 0.0:
+				why = "Foot or hand off for %s: %s, %s" % [who, sole.position, model._hands[side].global_position]
+		GameState.ride_used[who] = 2000.0
+		model._process(0.1)
+		var kick: float = model._legs[1].rotation.z
+		GameSettings.set_reduced_effects(true)
+		model.rotation.y += 0.5
+		model._motion.bump_s = 0.25
+		model._process(0.1)
+		if kick <= 0.0 or model._legs[1].rotation.z >= kick or model._motion._lean != 0.0 or model._ride_slot.position.y != 0.0:
+			why = "Missing kick or reduced motion."
+		CoopWalkers.step_off(who)
+		model.show_gear(who)
+		if not model._ride_slot.visible or not is_equal_approx(model._stem.rotation.x, PI / 2.0):
+			why = "The handle did not fold."
+		for part: MeshInstance3D in model._ride_slot.find_children("*", "MeshInstance3D", true, false):
+			var box: AABB = part.global_transform * part.get_aabb()
+			if box.position.y <= 0.0 or box.end.y >= 1.35:
+				why = "The folded scooter reaches the ground or hood: %s" % box
+		CoopWalkers.last_ride.erase(who)
+	figures._show_friends({}, 0.1)
+	GameState.ride_used = used
+	GameSettings.set_reduced_effects(reduced)
+	var gone: bool = figures._friends.is_empty()
+	figures.free()
+	return why if gone else "The friend stayed behind."
+
+
+func test_motor_follows_the_wheels() -> String:
+	var suite := preload("res://tests/test_farm_sounds.gd").new()
+	return await suite._on_farm(func(_farm: Node, sounds: FarmSounds) -> String:
+		var ear: Vector3 = sounds._ear()
+		CoopWalkers.out[FRIEND] = [ear.x, ear.y, ear.z, 0.0, 6.0]
+		CoopWalkers._set_ride(FRIEND, E)
+		suite._step(sounds, 0.5)
+		var ok: bool = sounds._wheels.playing and sounds._hum.playing and sounds._hum.volume_db < FarmSounds.MOTOR_DB
+		for mode: String in ["still", "flat", "gone"]:
+			CoopWalkers.out[FRIEND][4] = 0.0 if mode == "still" else 6.0
+			GameState.ride_used[FRIEND] = 2000.0 if mode == "flat" else 0.0
+			if mode == "gone":
+				suite._step(sounds, 0.5)
+				ok = ok and sounds._hum.playing
+				CoopWalkers._on_player_left(FRIEND)
+			suite._step(sounds, 0.5)
+			ok = ok and not sounds._hum.playing
+		GameState.ride_used.erase(FRIEND)
+		return "" if ok and not sounds._wheels.playing else "Motor missed a start or stop.")

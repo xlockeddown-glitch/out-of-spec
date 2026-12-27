@@ -268,7 +268,7 @@ func test_leaving_the_farm_stops_every_sound() -> String:
 		sounds.ask(&"phone")
 		sounds._process(0.05)
 		var players: Array[Node] = sounds.find_children("*", "AudioStreamPlayer", true, false)
-		if players.size() != FarmSounds.VOICES + 4 or not sounds.has_node("Wheels"):
+		if players.size() != FarmSounds.VOICES + 5 or not sounds.has_node("Wheels") or not sounds.has_node("ScooterHum"):
 			return "Expected a fixed pool of players, got %d" % players.size()
 		var going: int = players.filter(func(player: AudioStreamPlayer) -> bool: return player.playing).size()
 		if going < 4 or not sounds._roll.playing:
