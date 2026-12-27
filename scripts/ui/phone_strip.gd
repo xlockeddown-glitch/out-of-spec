@@ -16,6 +16,7 @@ var heading := ScopeTheme.label("", ScopeTheme.INK, 17)
 var weather := ScopeTheme.label("", ScopeTheme.INK, 15)
 var credits := ScopeTheme.label("", ScopeTheme.INK, 15)
 var fit_priority: bool = false
+var suggestion := ScopeTheme.label("", ScopeTheme.INK, 14)
 var priority := ScopeTheme.label("", ScopeTheme.INK, 15)
 var hint := ScopeTheme.label("", ScopeTheme.INK, 14)
 var band := ScopeTheme.label("", ScopeTheme.INK, 14)
@@ -65,6 +66,8 @@ func _ready() -> void:
 	_place(battery, 40, 89, 84)
 	_place(fuel, 147, 89, 94)
 	_place(key, 15, 109, 170)
+	_place(suggestion, 95, 109, 96)
+	suggestion.hide()
 	_place(badge, 207, 109, 34)
 	_place(sender, 15, 132, 226)
 	_place(body, 15, 152, 226)
@@ -153,6 +156,7 @@ func tell(time: String, money: String, storm: bool, goal: String, alert: String,
 	priority.visible = line != ""
 	priority.add_theme_color_override("font_color", ScopeTheme.AMBER if alert != "" else ScopeTheme.INK)
 	key.text = prompt
+	_squeeze(key, 0.5)
 	_live = fixed if live else ""
 	if live and turns.size() == _hints.size():
 		_hints = turns
@@ -164,6 +168,19 @@ func tell(time: String, money: String, storm: bool, goal: String, alert: String,
 	_show_hint()
 	_flow()
 	queue_redraw()
+
+
+## Borrow the spare end of the PHONE row. The watch never grows for a suggestion.
+func suggest(words: String) -> void:
+	var room: float = 96 if unread else 146
+	if suggestion.text == words and suggestion.get_meta("fit")[1] == room:
+		return
+	suggestion.text = words
+	suggestion.visible = words != ""
+	key.get_meta("fit")[1] = 76 if suggestion.visible else 170
+	suggestion.get_meta("fit")[1] = room
+	_squeeze(key, 0.5)
+	_squeeze(suggestion)
 
 
 func _next_hint() -> void:
@@ -206,6 +223,7 @@ func _flow() -> void:
 		fuel.position.y = y + ROW
 		y += 2 * ROW + 5
 	key.position.y = y
+	suggestion.position.y = y
 	badge.position.y = y
 	sender.position.y = y + 23
 	body.position.y = y + 43
@@ -280,6 +298,7 @@ func _preview(animate: bool) -> void:
 	body.visible = shown
 	sender.visible = shown
 	badge.visible = unread > 0
+	suggest(suggestion.text)
 	if shown:
 		sender.text = _lines[0].who
 		body.text = _lines[0].text

@@ -69,7 +69,11 @@ func _apart(body: Callable) -> String:
 	GameState.tractor_job = GameState.TRACTOR_JOB_DONE
 	GameState.local_player_id = HOST
 	GameState.npc_rounds = {}
+	GameState._idea_choice = {}
+	GameState._tank_refused = 0
 	var out: Variant = await body.call()
+	GameState._idea_choice = {}
+	GameState._tank_refused = 0
 	for file: String in [PIN_PATH, SETTINGS_PATH]:
 		DirAccess.remove_absolute(file)
 	QuestPin.path = held["pin"]

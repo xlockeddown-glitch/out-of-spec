@@ -265,6 +265,7 @@ func _start_new() -> void:
 		return
 	var problem: String = SaveGame.start_new()
 	PickerUI.offer_next = problem == ""
+	QuickStart.offer_next = problem == ""
 	_open(problem)
 
 
