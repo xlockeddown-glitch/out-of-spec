@@ -204,7 +204,7 @@ func test_the_rotation_at_size_5_is_steady_and_moves_by_day() -> String:
 
 func test_the_phone_lists_five_offers_and_scrolls() -> String:
 	var hud: FieldPhoneHUD = HudScene.instantiate() as FieldPhoneHUD
-	(Engine.get_main_loop() as SceneTree).root.add_child(hud)
+	preload("res://tests/test_phone_scope.gd").mount_open((Engine.get_main_loop() as SceneTree).root, hud)
 	var offers: Array[Dictionary] = []
 	for i: int in 5:
 		offers.append({ "text": "Kestrel: a long tire pressure gauge job number %d (pressure), 150 CR, 2 days" % i, "disabled": false })

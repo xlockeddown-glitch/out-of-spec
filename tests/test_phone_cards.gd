@@ -13,6 +13,7 @@ func _own(body: Callable) -> String:
 	GameSettings.path = "user://test_phone_cards_settings.cfg"
 	DirAccess.remove_absolute(GameSettings.path)
 	GameSettings.reset()
+	GameSettings._config().set_value("phone", "put_away", false)
 	var blocked: bool = RoverController.input_blocked
 	var out: String = await body.call()
 	RoverController.input_blocked = blocked

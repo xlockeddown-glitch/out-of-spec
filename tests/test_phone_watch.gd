@@ -107,9 +107,9 @@ func test_alert_first() -> String:
 	return await _with_watch(func(hud: FieldPhoneHUD) -> String:
 		var watch: Control = hud.strip
 		var height: float = watch.size.y
-		hud.push_log("BRAM: First.")
-		hud.push_log("BRAM: First.")
-		if watch.size.y <= height or watch.unread != 1 or watch.body.text != "First.": return "Repeat or slow growth."
+		hud.push_log("BRAM: Hello.")
+		hud.push_log("BRAM: Hello.")
+		if watch._growth != null or watch.size.y <= height or watch.unread != 1 or watch.body.text != "Hello.": return "Repeat or slow growth."
 		hud.push_log("Stop.", true)
 		for i: int in 5: hud.push_log("Chat %d" % i)
 		if watch.body.text != "Stop." or watch.unread != 7: return "Lost the alert or count."
@@ -180,6 +180,8 @@ func _layout(farm: Node) -> String:
 	watch.post("Long name ".repeat(10) + ": " + "Long preview ".repeat(20), false)
 	var box: Rect2 = watch.corner_rect()
 	if box.size.y <= rest.size.y or not watch.get_viewport_rect().encloses(box): return "Preview outside."
+	await tree.process_frame
+	if watch.sender.get_visible_line_count() != 1 or watch.body.get_visible_line_count() != 2: return "Long preview did not fit."
 	var guide: QuestGuide = farm.find_child("QuestGuide", true, false)
 	guide._stand_by_phone()
 	var prompt: VerbPrompt = farm._verb_prompt

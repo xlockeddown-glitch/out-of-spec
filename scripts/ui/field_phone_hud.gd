@@ -175,7 +175,7 @@ var _jobs_slot_note: String = ""
 
 
 const Strip: GDScript = preload("res://scripts/ui/phone_strip.gd")
-var strip: Strip = Strip.new()
+var strip: Strip
 var put_away: bool = false
 var _phone_key: Button
 var _messages_key: Button
@@ -217,6 +217,7 @@ func _shortcut(words: String, act: Callable) -> Button:
 
 
 func _make_strip() -> void:
+	strip = Strip.new()
 	add_child(_shortcuts)
 	_shortcuts.set_anchors_preset(PRESET_TOP_RIGHT)
 	_shortcuts.grow_horizontal = GROW_DIRECTION_BEGIN

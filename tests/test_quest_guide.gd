@@ -63,6 +63,7 @@ func _apart(body: Callable) -> String:
 	QuestPin.reset()
 	GameSettings.path = SETTINGS_PATH
 	GameSettings.reset()
+	GameSettings._config().set_value("phone", "put_away", false)
 	GameState.quest_state = {}
 	GameState.player_quest_state = {}
 	GameState.tractor_job = GameState.TRACTOR_JOB_DONE

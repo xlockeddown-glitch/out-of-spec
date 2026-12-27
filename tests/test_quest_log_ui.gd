@@ -246,7 +246,7 @@ func test_tracking_enforces_single_pin_and_supports_personal_quests() -> String:
 	var ui := QuestsUI.new()
 	var hud: FieldPhoneHUD = HudScene.instantiate() as FieldPhoneHUD
 	_root().add_child(ui)
-	_root().add_child(hud)
+	preload("res://tests/test_phone_scope.gd").mount_open(_root(), hud)
 	ui.open()
 	await _frame()
 
@@ -324,7 +324,7 @@ func test_quests_ui_refreshes_when_quest_finishes() -> String:
 	var ui := QuestsUI.new()
 	var hud: FieldPhoneHUD = HudScene.instantiate() as FieldPhoneHUD
 	_root().add_child(ui)
-	_root().add_child(hud)
+	preload("res://tests/test_phone_scope.gd").mount_open(_root(), hud)
 	ui.open()
 	await _frame()
 
@@ -373,7 +373,7 @@ func test_phone_log_shows_quest_lines_in_order() -> String:
 	_setup_clean_farm([q])
 
 	var hud: FieldPhoneHUD = HudScene.instantiate() as FieldPhoneHUD
-	_root().add_child(hud)
+	preload("res://tests/test_phone_scope.gd").mount_open(_root(), hud)
 	# Limit: the scene's own wiring is done by main_farm.gd (phone_message to
 	# push_log), which this test does not load, so it connects the same callable here.
 	# The HUD does not connect itself, so lines cannot double through the HUD.
