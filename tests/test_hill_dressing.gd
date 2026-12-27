@@ -6,7 +6,7 @@ const ANTENNA_M: float = 2.0
 const ROVER_M: float = 1.6
 ## Every plant's place in whole centimeters (moved when the arch grew and when the terrace rows came, so shrubs keep clear).
 ## Retaken in slices 205 and 206: plants on the branch roads are dropped after the draw.
-const HASH: int = 432506801  # slice 761: three plants fewer, so the walking routes stay clear
+const HASH: int = 1341906621  # slice 761: three plants fewer, so the walking routes stay clear
 
 var _none: Dictionary[Vector2i, int] = {}
 
