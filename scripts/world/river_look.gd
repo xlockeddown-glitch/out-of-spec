@@ -335,6 +335,8 @@ static func plant_places() -> Dictionary[String, Array]:
 				if roll <= 0.0:
 					break
 			var shore: float = WestRiver.shore_m(at)
+			if at.distance_to(Fishing.BENCH) < 1.4:
+				continue
 			if at.distance_to(Fishing.RACK) < 1.1 or shore < PLANTS[model].x or shore > PLANTS[model].y or WestRiver.gap_m(at) > 2.6 or WestRiver.on_bridge(at, 1.2):
 				continue
 			(out[model] as Array).append(Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * size), Vector3(at.x, _ground(at), at.y)))
@@ -358,6 +360,50 @@ static func add_plants(parent: Node3D) -> void:
 		drawing.name = model.to_pascal_case()
 		drawing.multimesh = multi
 		parent.add_child(drawing)
+
+
+const BENCH_SIZE: Vector2 = Fishing.BENCH_SIZE
+const CORK := Color("#edb773")
+const BRASS := Color("#f6cd71")
+const SLATE := Color("#414158")
+const OAK := Color("#98514a")
+const MINT := Color("#58ac9a")
+
+
+static func rod_bench(kit: RoundKit) -> void:
+	# A rounded lip, a ruler along the front and a blank cradled above the table.
+	kit.box(Vector3(1.5, 0.17, 0.72), OAK, Vector3(0, -0.10, 0), Vector3.ZERO, 0.18)
+	kit.box(Vector3(BENCH_SIZE.x, 0.12, BENCH_SIZE.y), CORK, Vector3.ZERO, Vector3.ZERO, 0.2)
+	kit.box(Vector3(1.1, 0.04, 0.11), BRASS, Vector3(0, 0.07, 0.28))
+	for i: int in range(-5, 6):
+		kit.rod(Vector3(i * 0.1, 0.09, 0.24), Vector3(i * 0.1, 0.09, 0.3 if i % 2 == 0 else 0.27), 0.009, OAK)
+	for side: int in [-1, 1]:
+		kit.can(0.09, 0.06, 0.22, MINT, Vector3(side * 0.55, 0.05, -0.15))
+		kit.ball(Vector3(0.16, 0.12, 0.16), SLATE, Vector3(side * 0.55, 0.27, -0.15))
+	kit.tube([Vector3(-0.73, 0.31, -0.15), Vector3(0, 0.39, -0.15), Vector3(0.75, 0.31, -0.15)], 0.048, Color("#c44757"), 10, 0.55)
+	# A spool, a weight and a round dial with a brass needle.
+	kit.can(0.14, 0.14, 0.22, MINT, Vector3(-0.41, 0.06, 0.08))
+	for y: float in [0.08, 0.27]:
+		kit.ring(0.13, 0.028, SLATE, Vector3(-0.41, y, 0.08))
+	kit.can(0.105, 0.09, 0.13, BRASS, Vector3(0.48, 0.06, 0.07))
+	kit.ball(Vector3(0.11, 0.11, 0.11), BRASS, Vector3(0.48, 0.21, 0.07))
+	kit.can(0.2, 0.2, 0.08, SLATE, Vector3(0, 0.06, 0))
+	kit.can(0.17, 0.17, 0.04, Color("#fff2cd"), Vector3(0, 0.14, 0))
+	kit.rod(Vector3(0, 0.19, 0), Vector3(0.1, 0.19, -0.09), 0.022, OAK)
+
+
+static func own_pole(kit: RoundKit, paint: Color, rings: int) -> void:
+	kit.can(0.05, 0.022, 2.06, paint, Vector3.ZERO, Vector3.ZERO, 10)
+	kit.can(0.07, 0.06, 0.41, CORK, Vector3.ZERO, Vector3.ZERO, 10)
+	for y: float in [0.02, 0.38, 0.57]:
+		kit.can(0.074, 0.074, 0.038, SLATE, Vector3.UP * y, Vector3.ZERO, 10)
+	kit.can(0.135, 0.135, 0.12, paint, Vector3(-0.06, 0.49, -0.13), Vector3(0, 0, -90))
+	kit.can(0.09, 0.09, 0.15, BRASS, Vector3(-0.075, 0.49, -0.13), Vector3(0, 0, -90))
+	kit.ball(Vector3(0.10, 0.10, 0.10), SLATE, Vector3(0.10, 0.46, -0.13))
+	for i: int in rings:
+		var y: float = 1.9 - i * 0.49
+		kit.can(0.047, 0.047, 0.055, BRASS, Vector3.UP * (y - 0.025), Vector3.ZERO, 8)
+		kit.ring(0.063, 0.018, BRASS, Vector3(0, y, -0.086), Vector3.ZERO, 10)
 
 
 ## The rack and pole are painted at their vertices and already built in meters.

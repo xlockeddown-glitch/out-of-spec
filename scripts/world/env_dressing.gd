@@ -346,4 +346,5 @@ func _refresh_visibility() -> void:
 					and not CupboardCrack.covers(Vector2(node.position.x, node.position.z), CAMP_GAP_M)
 					and not SnowBank.covers(Vector2(node.position.x, node.position.z), CAMP_GAP_M)
 					and not Structures.Lots.covers(Vector2(node.position.x, node.position.z), CAMP_GAP_M)
-					and not UmbraCamp.covers(Vector2(node.position.x, node.position.z), CAMP_GAP_M))
+					and not UmbraCamp.covers(Vector2(node.position.x, node.position.z), CAMP_GAP_M)
+					and not Fishing.covers_bench(Vector2(node.position.x, node.position.z), CAMP_GAP_M))

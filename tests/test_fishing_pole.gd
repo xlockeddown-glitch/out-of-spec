@@ -369,7 +369,7 @@ func _with_waiting_cast(body: Callable) -> String:
 		FarmCommands.remote = func(action: StringName, _args: Array) -> Variant:
 			while not gate.open:
 				await (Engine.get_main_loop() as SceneTree).process_frame
-			return {"ok": true, "level": 1, "difficulty": 0.5, "style": "steady", "special": false, "hot": false} if action == &"fish_bite" else {"ok": false}
+			return {"ok": true, "level": 1, "difficulty": 0.5, "style": "steady", "special": false, "hot": false, "steady": 0, "smooth": 0} if action == &"fish_bite" else {"ok": false}
 		FarmCommands.guest = true
 		var ui: FishingUI = FishingUI.open_fishing((Engine.get_main_loop() as SceneTree).root, RIVER)
 		await (Engine.get_main_loop() as SceneTree).process_frame

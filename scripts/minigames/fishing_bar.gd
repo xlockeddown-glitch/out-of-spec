@@ -62,7 +62,8 @@ static func marker_speed(difficulty: float) -> float:
 
 
 func _init(level: int = 1, difficulty: float = 0.5, rng: RandomNumberGenerator = null,
-		kind: String = "steady", rare: bool = false, mode: int = MinigameSettings.Mode.STANDARD) -> void:
+		kind: String = "steady", rare: bool = false, mode: int = MinigameSettings.Mode.STANDARD,
+		steady: int = 0, smooth: int = 0) -> void:
 	_rng = rng
 	if _rng == null:
 		_rng = RandomNumberGenerator.new()
@@ -73,8 +74,8 @@ func _init(level: int = 1, difficulty: float = 0.5, rng: RandomNumberGenerator =
 	off = mode == MinigameSettings.Mode.OFF or style == "junk"
 	turn = -1 if _rng.randi_range(0, 1) == 0 else 1
 	_pace = MinigameSettings.speed_factor(mode)
-	width = minf(0.94, zone_width(level, difficulty) * MinigameSettings.sweet_factor(mode))
-	speed = marker_speed(difficulty) * _pace
+	width = minf(0.94, zone_width(level, difficulty) * MinigameSettings.sweet_factor(mode) * (1.0 + steady / 100.0))
+	speed = marker_speed(difficulty) * _pace * (1.0 - smooth / 100.0)
 	if off or style == "easy":
 		rounds = 1
 		width = minf(0.98, width * 1.65)

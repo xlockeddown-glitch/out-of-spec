@@ -1487,7 +1487,7 @@ var skill_picks: Dictionary = {}
 ## Slice 326 fishing (scripts/systems/fishing.gd owns the shapes): each player's own catch log
 ## { player: { species: { count, best_cm, best_kg, best_stars } } } and fish bag
 ## { player: { species: [[length_cm, weight_kg, stars, fish id number], ...] } }. Nothing here is shared.
-var fishing_poles: Dictionary = {}  # player to {kind}, kept between trips
+var fishing_poles: Dictionary = {}  # loaners, parts in progress and finished poles
 var fish_log: Dictionary = {}
 var fish_bags: Dictionary = {}
 ## The last fish id number given out (each fish keeps its own, see Fishing.fish_items), and
@@ -1501,6 +1501,7 @@ var fish_market: Dictionary = {}
 ## (t = when, in msec), and when each player last had one.
 var _mining: Dictionary = {}
 var _miners: Dictionary = {}
+var _pole_steps: Dictionary = {}
 var _fish_bites: Dictionary = {}
 var _fish_last_bite: Dictionary = {}
 var _angling: Dictionary = {}  # water, streak and recent styles, never saved
@@ -1513,6 +1514,76 @@ func take_spare_pole(player_id: String = "") -> String:
 	if fishing_poles.has(who):
 		return "You already have a fishing pole."
 	fishing_poles[who] = {"kind": "spare"}
+	fishing_poles_changed.emit()
+	return ""
+
+
+func _can_fit(who: String) -> bool:
+	return not FarmCommands.guest and (who == HOST_PLAYER_ID or who in guest_ids.values()) and Fishing.at_bench(self, who)
+
+
+func pole_start(part: String, player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	if not _can_fit(who):
+		return "Walk up to the rod bench."
+	if part not in Fishing.PARTS:
+		return "Pick a pole part."
+	if _pole_steps.has(who) and Time.get_ticks_msec() - int(_pole_steps[who].t) <= Fishing.STEP_LIMIT_MS:
+		return "Finish the other part first."
+	var why: String = Fishing.missing(self, Fishing.cost(part, fishing_poles.get(who, {})))
+	if why != "":
+		return why
+	_pole_steps[who] = {"part": part, "t": Time.get_ticks_msec(), "cap": Fishing.standard(self, part).cap}
+	return ""
+
+
+func pole_cancel(player_id: String = "") -> String:
+	_pole_steps.erase(_player(player_id))
+	return ""
+
+
+func pole_finish(score: int, player_id: String = "") -> Dictionary:
+	var who: String = _player(player_id)
+	var step: Dictionary = _pole_steps.get(who, {})
+	_pole_steps.erase(who)
+	if step.is_empty() or not _can_fit(who):
+		return {"ok": false, "reason": "Start a part at the rod bench."}
+	var elapsed: int = Time.get_ticks_msec() - int(step.t)
+	if elapsed > Fishing.STEP_LIMIT_MS:
+		return {"ok": false, "reason": Fishing.STEP_RAN_OUT}
+	# Off and Skip send zero right away. Only a played round can earn a grade.
+	if score < 0 or score > 100 or elapsed < 0 or (score > 0 and elapsed < 4000):
+		return {"ok": false, "reason": "That round did not count."}
+	var pole: Dictionary = fishing_poles.get(who, {"kind": "spare"})
+	var part: String = step.part
+	var price: Vector2i = Fishing.cost(part, pole)
+	var why: String = Fishing.missing(self, price)
+	var earned: int = mini(score, mini(step.cap, Fishing.standard(self, part).cap))
+	if why != "":
+		return {"ok": false, "reason": why, "earned": earned}
+	var parts: Dictionary = pole.get_or_add("parts", {})
+	var previous: int = parts.get(part, -1)
+	parts[part] = maxi(previous, earned)
+	var completed: bool = pole.kind == "spare" and parts.size() == Fishing.PARTS.size()
+	if completed:
+		pole.kind = "own"
+		pole.color = "berry"
+	fishing_poles[who] = pole
+	stone -= price.x
+	crystal_ore -= price.y
+	stone_changed.emit()
+	if price.y > 0:
+		ore_changed.emit(crystal_ore)
+	fishing_poles_changed.emit()
+	return {"ok": true, "earned": earned, "kept": parts[part], "completed": completed,
+		"improved": previous >= 0 and Fishing.rank_of(earned) > Fishing.rank_of(previous)}
+
+
+func pole_color(id: String, player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	if not _can_fit(who) or fishing_poles.get(who, {}).get("kind") != "own" or not Fishing.PAINT.has(id):
+		return "Pick a color for your finished pole at the rod bench."
+	fishing_poles[who].color = id
 	fishing_poles_changed.emit()
 	return ""
 
@@ -2150,7 +2221,7 @@ const NOT_SAVED: Array[String] = [
 	"certainty_stage", "certainty_log",
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
 	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "pucker_refuge", "elevator_stage", "elevator_ride", "elevator_book", "elevator_second", "elevator_five", "elevator_told", "elevator_swap", "elevator_vigil", "elevator_left", "elevator_why", "elevator_plate_top", "elevator_tea", "umbra_stage", "burrow_end_stage", "maybe_yard_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
-	"walk_heaters", "_mining", "_miners", "_fish_bites", "_fish_last_bite", "_angling", "_coffee_tickets", "_coffee_shifts", "_last_shift", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
+	"walk_heaters", "_mining", "_miners", "_pole_steps", "_fish_bites", "_fish_last_bite", "_angling", "_coffee_tickets", "_coffee_shifts", "_last_shift", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"tray_site", "_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage", "line_stage", "somewhere_stage",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
@@ -3099,6 +3170,7 @@ func farm_from_dict(data: Dictionary) -> String:
 			CoopWalkers.fishing_pose(who, "")  # a loaded farm has no line out, here or on a guest
 	_mining.clear()
 	_miners.clear()
+	_pole_steps.clear()
 	_fish_bites.clear()
 	_coffee_tickets.clear()
 	_fish_last_bite.clear()
@@ -5674,6 +5746,7 @@ func _forget_a_guest(players: Array[String]) -> void:
 				fish_paid_changed.emit()
 			_mining.erase(player_id)
 			_miners.erase(player_id)
+			_pole_steps.erase(player_id)
 			_fish_bites.erase(player_id)
 			_fish_last_bite.erase(player_id)
 			_angling.erase(player_id)
@@ -10204,6 +10277,7 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 ## Host: puts a player at [place, depth], and starts or ends their cold with it.
 func _set_place(player_id: String, place: String, depth: int) -> void:
 	if place != place_of(player_id):
+		_pole_steps.erase(player_id)
 		if _angling.has(player_id) or _fish_bites.has(player_id):
 			fish_cancel(player_id)
 		_end_visit(player_id)

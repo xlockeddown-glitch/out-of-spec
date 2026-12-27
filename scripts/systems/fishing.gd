@@ -22,6 +22,17 @@ const RELEASED: Array[String] = ["pucker_dace", "rustwhisker_mudminnow", "grumbl
 const OUTDOORS: Array[String] = [WEST_RIVER, PUCKER_LAKE, "frost_hole"]
 const RACK := Vector2(-40.5, 18.6)
 const RACK_REACH_M: float = 1.8
+const BENCH := Vector2(-37.0, 18.6)
+const BENCH_REACH_M: float = 1.6
+## The bench top, as RiverLook draws it (width and depth in metres).
+const BENCH_SIZE := Vector2(1.6, 0.8)
+const BENCH_FOOT := Rect2(BENCH - BENCH_SIZE * 0.5, BENCH_SIZE)
+const BENCH_REFUSAL: String = "Leave the ground by the rod bench clear."
+const PARTS: Array[String] = ["rod", "drag", "rings"]
+const PAINT: Dictionary = {"berry": "#c34b63", "lake": "#347bad", "fern": "#398263", "honey": "#e7a434", "plum": "#8059a0"}
+## How long the host keeps a started part. Walking away frees it sooner.
+const STEP_LIMIT_MS: int = 600000
+const STEP_RAN_OUT: String = "That took too long, so the try wasn't saved. Nothing was used."
 const NEED_POLE: String = "You need a fishing pole. There are spares in the rack by the river."
 const GET_OUT: String = "Get out first to fish"
 const RIVER_REACH_M: float = 2.5
@@ -32,6 +43,20 @@ const STAR_STEP: float = 0.06
 const MIN_REEL_MSEC: int = 1500
 ## The wait between one player's bites [PLACEHOLDER].
 const BITE_COOLDOWN_MSEC: int = 2000
+## The rod bench as a landmark: scatter, digging and building keep off it.
+static func landmark_footprints() -> Dictionary[String, Rect2]:
+	return {"RodBench": BENCH_FOOT}
+
+
+static func on_bench(cell: Vector2i) -> bool:
+	return Rect2(Vector2(cell) * Terrain.CELL_M, Vector2.ONE * Terrain.CELL_M).intersects(BENCH_FOOT)
+
+
+## Whether something this wide at `at` would touch the bench.
+static func covers_bench(at: Vector2, radius: float) -> bool:
+	return at.distance_to(at.clamp(BENCH_FOOT.position, BENCH_FOOT.end)) <= radius
+
+
 ## Most a saved log count may be.
 const MOST_COUNT: float = 1.0e9
 ## Log sizes that pay a once-only XP source.
@@ -346,12 +371,12 @@ static func size_pos_of(species_id: String, length_cm: float) -> float:
 
 
 ## One catch: { species, length_cm, weight_kg, size_pos, stars, value, quality }.
-static func roll_catch(species_id: String, quality: float, level: int, rng: RandomNumberGenerator) -> Dictionary:
+static func roll_catch(species_id: String, quality: float, level: int, rng: RandomNumberGenerator, lift: int = 0) -> Dictionary:
 	var rec: Dictionary = species(species_id)
 	if rec.is_empty():
 		return {}
 	var span: Array = rec.get("length_cm", [1, 2])
-	var size_pos: float = roll_size(level, rng)
+	var size_pos: float = minf(1.0, roll_size(level, rng) * (1.0 + lift / 100.0))
 	var length: float = snappedf(lerpf(float(span[0]), float(span[1]), size_pos), 0.1)
 	var weight: float = snappedf(length * float(rec.get("weight_per_cm", 0.01)) * rng.randf_range(0.85, 1.15), 0.001)
 	var stars: int = grade_stars(size_pos, quality)
@@ -409,11 +434,67 @@ static func float_at(gs: Node, who: String, spot_id: String) -> Vector3:
 
 
 static func at_rack(gs: Node, who: String) -> bool:
+	return _near(gs, who, RACK, RACK_REACH_M)
+
+
+static func at_bench(gs: Node, who: String) -> bool:
+	return _near(gs, who, BENCH, BENCH_REACH_M)
+
+
+static func _near(gs: Node, who: String, point: Vector2, reach: float) -> bool:
 	var walkers: Node = gs._walkers()
 	if gs.place_of(who) != ZonePresence.FARM or not walkers.is_out_on_farm(who) or walkers.is_riding(who) or walkers.is_in_area(who):
 		return false
 	var at: Variant = gs.standing_at(who)
-	return at is Vector3 and Vector2(at.x, at.z).distance_to(RACK) <= RACK_REACH_M
+	return at is Vector3 and Vector2(at.x, at.z).distance_to(point) <= reach
+
+
+## Stone and crystal ore. A refit always uses just one stone.
+static func cost(part: String, pole: Dictionary) -> Vector2i:
+	if pole.get("parts", {}).has(part):
+		return Vector2i(1, 0)
+	return Vector2i(1, 1) if part == "drag" else Vector2i(2 if part == "rod" else 1, 0)
+
+
+static func missing(gs: Node, price: Vector2i) -> String:
+	if gs.stone < price.x:
+		return "Need %d stone." % price.x
+	return "Need 1 crystal ore." if gs.crystal_ore < price.y else ""
+
+
+static func standard(gs: Node, part: String) -> Dictionary:
+	if part == "rings":
+		if gs.gauge_pieces().is_empty():
+			return {"cap": 94, "hint": "A ruler reaches Fine. Find a gauge block for Reference."}
+		return {"cap": 100, "hint": "Use a gauge block to space the rings."}
+	var rod: bool = part == "rod"
+	var id: String = "rotary_table" if rod else "reference_mass_set"
+	var tool: String = "rotary table" if rod else "mass set"
+	var why: String = ""
+	if gs.at_oirm.has(id):
+		why = "at the lab"
+	elif not gs.owned_standards.has(id):  # The mass set is certified before the first scale quest.
+		why = "missing"
+	else:
+		match gs.standard_problem(id):
+			"": return {"cap": 100, "hint": "The rotary table shows how far to bend the rod." if rod else "The mass set shows when the reel should slip."}
+			"suspect": why = "marked suspect"
+			_: why = "due for calibration"
+	return {"cap": 79, "hint": "The %s is %s. The best fit is Good." % [tool, why]}
+
+
+static func rank_of(score: int) -> int:
+	for i: int in MinigameScore.GRADES.size():
+		if score >= int(MinigameScore.GRADES[i].from):
+			return MinigameScore.GRADES.size() - i
+	return 0
+
+
+## [PLACEHOLDER] Whole percentages. The size lift stays on the host.
+static func bonuses(pole: Dictionary) -> Vector3i:
+	if pole.get("kind") != "own":
+		return Vector3i.ZERO
+	return Vector3i(4 * rank_of(pole.parts.rod), 3 * rank_of(pole.parts.drag), 2 * rank_of(pole.parts.rings))
 
 
 static func cast_reason(spot_id: String) -> String:
@@ -535,6 +616,7 @@ static func public_bite(the_bite: Dictionary) -> Dictionary:
 	# Its style is the same for all: the screen plays the fixed tire, turn and land steps.
 	var special: bool = bool(the_bite.special)
 	return {"ok": true, "difficulty": special_difficulty(float(the_bite.difficulty)) if special else the_bite.difficulty,
+		"steady": the_bite.get("steady", 0), "smooth": the_bite.get("smooth", 0),
 		"level": the_bite.level, "style": "steady" if special else the_bite.style, "special": special, "hot": the_bite.hot}
 
 
@@ -574,7 +656,8 @@ static func bite(gs: Node, player: String, spot_id: String) -> Dictionary:
 		memory.run = 1
 	else:
 		style = choose_style(rec, level, memory, rng)
-	return { "ok": true, "spot": spot_id, "species": id, "name": str(rec.get("name", id)),
+	var boost: Vector3i = bonuses(gs.fishing_poles.get(player, {}))
+	return { "ok": true, "steady": boost.x, "smooth": boost.y, "spot": spot_id, "species": id, "name": str(rec.get("name", id)),
 		"style": style, "special": special, "hot": memory.streak >= 3,
 		"difficulty": float(rec.get("difficulty", 0.5)), "level": level }
 
@@ -592,7 +675,7 @@ static func reel(gs: Node, player: String, the_bite: Dictionary, quality_pm: int
 	if the_bite.get("style") == "junk":
 		return junk(gs, player, roller.randi_range(0, 2), roller)
 	var level: int = gs.skill_level(SKILL, player)
-	var got: Dictionary = roll_catch(str(the_bite["species"]), clampf(float(quality_pm) / 1000.0, 0.0, 1.0), level, roller)
+	var got: Dictionary = roll_catch(str(the_bite["species"]), clampf(float(quality_pm) / 1000.0, 0.0, 1.0), level, roller, bonuses(gs.fishing_poles.get(player, {})).z)
 	if got.is_empty():
 		return { "ok": false, "reason": "Nothing on the line." }
 	var spot_id: String = str(the_bite.get("spot", ""))
@@ -1065,9 +1148,27 @@ static func poles_problem(poles: Variant, guests: Array) -> String:
 		return "Invalid fishing pole list."
 	for owner: Variant in poles:
 		if not owner is String or (owner != GameState.HOST_PLAYER_ID and owner not in guests) \
-				or not poles[owner] is Dictionary or poles[owner] != {"kind": "spare"}:
+				or not _valid_pole(poles[owner]):
 			return "Invalid fishing pole."
 	return ""
+
+
+static func _valid_pole(pole: Variant) -> bool:
+	if not pole is Dictionary or not pole.get("kind") is String:
+		return false
+	if pole == {"kind": "spare"}:
+		return true
+	var parts: Variant = pole.get("parts")
+	if not parts is Dictionary or parts.is_empty() or parts.size() > PARTS.size():
+		return false
+	for part: Variant in parts:
+		var score: Variant = parts[part]
+		if not part is String or part not in PARTS or not (score is int or score is float) \
+				or not is_finite(score) or score < 0 or score > 100 or score != int(score):
+			return false
+	if parts.size() < PARTS.size():
+		return pole.kind == "spare" and pole.size() == 2
+	return pole.kind == "own" and pole.size() == 3 and pole.get("color") is String and PAINT.has(pole.color)
 
 
 ## Why a saved farm's fish_log / fish_bags / fish_market are unusable, or "".
