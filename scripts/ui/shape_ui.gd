@@ -167,6 +167,8 @@ func _draw_track() -> void:
 		var p := Vector2(i % 12, i / 12) * unit + unit * 0.5
 		var bare := i in bar.clean
 		_track.draw_circle(p, 17, ScopeTheme.ENAMEL if bare else ScopeTheme.TERRA.lightened(0.22 if i in bar.picture else 0.04))
+		if i in bar.picture and not bare:
+			_track.draw_arc(p, 15, PI, TAU, 12, ScopeTheme.CARD_INK, 2)
 		if i in bar.drift or (bar.stage() == 1 and i % 12 in [0, 11]):
 			for y: int in [-4, 4]:
 				_track.draw_arc(p + Vector2(0, y), 10, 0, PI, 9, ScopeTheme.CARD_INK, 2)

@@ -47,7 +47,7 @@ func _init(item: String, layer: int, mode: int) -> void:
 		cracks = {picture[6]: -1.0, picture[10]: -1.0}
 	if band == 3:
 		puffs = 2
-		clean = picture.slice(6)
+		picture = picture.slice(0, 6)
 		brush = Vector2(picture[0] % 12, picture[0] / 12)
 
 func stage() -> int:
@@ -55,7 +55,7 @@ func stage() -> int:
 
 func result() -> int:
 	if band == 3:
-		return maxi(0, (clean.size() - picture.size() + 6) * 50 + (2 - puffs) * 150 + int(level) * 400 - scuffs.size() * 60)
+		return maxi(0, clean.size() * 50 + (2 - puffs) * 150 + int(level) * 400 - scuffs.size() * 60)
 	return maxi(0, roundi(1000.0 * clean.size() / picture.size()) - scuffs.size() * 60)
 
 func step(delta: float, target: Vector2, down: bool) -> void:

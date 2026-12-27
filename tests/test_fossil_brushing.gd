@@ -227,7 +227,7 @@ func test_brush_moves_and_devices() -> String:
 
 func test_sweep_rim_and_lift() -> String:
 	var bar := ShapeBar.new("Round Friend", 3, 0)
-	for i: int in bar.picture.slice(0, 6):
+	for i: int in bar.picture:
 		var at := Vector2(i % 12, i / 12)
 		bar.step(0.65 if i == bar.picture[4] else 0.25, at, false)
 		bar.step(0.12, at, true)
@@ -238,7 +238,7 @@ func test_sweep_rim_and_lift() -> String:
 	bar.step(1.2, Vector2.ZERO, false)
 	bar.step(0.6, Vector2.ZERO, true)
 	bar.step(1.5, Vector2.ZERO, false)
-	return "" if bar.level and bar.puffs == 0 and bar.result() == 1000 and bar.finished else "Rare lift missed."
+	return "" if bar.picture.size() == 6 and bar.level and bar.puffs == 0 and bar.result() == 1000 and bar.finished else "Rare lift missed."
 
 func test_patch_bed_and_reload() -> String:
 	var saved := GameState.old_shapes
