@@ -201,3 +201,42 @@ func test_one_push_of_the_stick_is_one_step() -> String:
 
 func test_mouse() -> String:
 	return await _run(_mouse)
+
+# Slice 765 review: news on the open page keeps the focus and the scroll, and the notice follows the world.
+var _crowd: int = 3
+var _notice: String = ""
+
+func _long(_row: Dictionary) -> Dictionary:
+	var lines: Array[String] = []
+	for i: int in 60: lines.append("Line %d of a long page." % i)
+	var card: Dictionary = {"title": "Long", "lines": lines, "again": "Read again", "action": &"side_step", "choices": {}}
+	for i: int in _crowd: card.choices[str(i)] = "Pick " + str(i)
+	if _notice != "": card.notice = _notice
+	return card
+
+func test_background_news_keeps_focus_and_scroll() -> String:
+	return await _run(func() -> String:
+		page.describe = _long
+		_crowd = 3
+		_notice = ""
+		GameState.side_state[ID].stage = "pick"
+		GameState.side_changed.emit()
+		await root.get_tree().process_frame
+		page._again.grab_focus()
+		page._scroll.scroll_vertical = 120
+		await root.get_tree().process_frame
+		var held: int = page._scroll.scroll_vertical
+		if held == 0: return "The page does not scroll."
+		_crowd = 2
+		GameState.side_changed.emit()
+		for i: int in 3: await root.get_tree().process_frame
+		if page._actions.get_child_count() != 2: return "The page did not change."
+		if root.gui_get_focus_owner() != page._again: return "News moved the focus."
+		if page._scroll.scroll_vertical != held: return "News moved the scroll."
+		_notice = "Take up the stone inside the string."
+		GameState.stone_changed.emit()
+		if page._shell.note.text != _notice: return "No notice."
+		_notice = ""
+		GameState.stone_changed.emit()
+		if page._shell.note.text != "": return "The notice stayed after the stone was gone."
+		return "")

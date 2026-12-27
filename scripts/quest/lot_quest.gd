@@ -54,9 +54,13 @@ func open_by_gates(farm: Node) -> bool:
 	var quest: Dictionary = DataManager.get_record(QuestEngine.TABLE, id, QuestEngine.SECTION)
 	return QuestEngine.gates_hold(farm, quest.get("gates", {}), farm.players_present())
 
+## Whether this lot's quest is open: offered, not finished and past its gates.
+func open_now(farm: Node) -> bool:
+	return farm.quest_state.has(id) and not QuestEngine.is_done(farm, id) and open_by_gates(farm)
+
 func place_problem(farm: Node, who: String, stage: String, act: String, arg: Variant) -> String:
 	var no := SideCase.words("refused")
-	if not farm.quest_state.has(id) or QuestEngine.is_done(farm, id) or not open_by_gates(farm):
+	if not open_now(farm):
 		return no
 	var row: Dictionary = farm.side_state[id]
 	var at: Vector2 = Lots.ROWS[id].errand if stage == "level" else Lots.mailbox(id)

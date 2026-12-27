@@ -86,7 +86,7 @@ static func problem(raw: Variant, now: Variant) -> String:
 			return "Invalid player or readings for " + quest
 		if not UmbraCase._float_in(row.value, -MAX_VALUE, MAX_VALUE) or not UmbraCase._float_in(row.wait_until, 0.0, MAX_DAY):
 			return "Invalid number for " + quest
-		if not Structures.Lots.ROWS.has(quest) and row.wait_until > 0.0 and now != null and row.wait_until > now + MAX_WAIT:
+		if row.wait_until > 0.0 and now != null and row.wait_until > now + MAX_WAIT:
 			return "Too long a wait for " + quest
 		if row.stage == "":
 			if row.pick != "" or row.found != 0 or row.value != 0.0 or row.wait_until != 0.0 or row.by != "":
@@ -152,7 +152,7 @@ static func act(farm: Node, who: String, quest: String, action: String, arg: Var
 				row.stage = result.stage
 			result = result.merged({"row": row}, true)
 		"choose":
-			if arg == "" or arg not in rule.picks(old.stage):
+			if not arg is String or arg == "" or arg not in rule.picks(old.stage):
 				return refused
 			if old.pick != "" and GameClock.elapsed_days >= old.wait_until:
 				return {"ok": false, "line": words("late")}

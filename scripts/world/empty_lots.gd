@@ -90,11 +90,15 @@ static func obstruction(farm: Node, id: String) -> String:
 			if farm.dug.get(cell, 0) > 0: return "Fill the holes inside the string so the house can go in."
 	return ""
 
-static func parked(farm: Node, id: String) -> String:
-	var box := ground(id)
+## Where a standing house, its porch and its owner take up room.
+static func house_spot(id: String) -> Rect2:
+	return Rect2(ROWS[id].center + Vector2(-2.8, -2.4), Vector2(5.6, 5.8))
+
+static func parked(farm: Node, id: String, area: Rect2 = Rect2()) -> String:
+	var box := area if area.has_area() else ground(id).grow(1.5)
 	for key: String in farm.rover_transforms:
 		var pose: Vector3 = farm._rover_pose_now(key)
-		if key != farm.TUNNEL_ROVER and not farm.rover_is_away(key) and box.grow(1.5).has_point(Vector2(pose.x, pose.z)):
+		if key != farm.TUNNEL_ROVER and not farm.rover_is_away(key) and box.has_point(Vector2(pose.x, pose.z)):
 			return "Drive the rover clear of the string."
 	return ""
 
@@ -151,9 +155,9 @@ func refresh() -> void:
 		if parcel: parcel.visible = row.stage == "level"
 		if row.stage == "level" and not parcel:
 			RoundKit.node(site, "Parcel", "neighbor_parcel", _parcel, ClaimPatch.ground(ROWS[id].errand))
-		if (row.stage == "home" and not site.has_node("Home")) or due(row):
-			if obstruction(GameState, id) == "":
-				pending.append(id)
+		# A finished house always comes back. Only the first move-in waits for a clear lot.
+		if (row.stage == "home" and not site.has_node("Home")) or (due(GameState, id, row) and obstruction(GameState, id) == ""):
+			pending.append(id)
 	set_physics_process(not pending.is_empty())
 
 static func _parcel(kit: RoundKit) -> void:
@@ -161,15 +165,25 @@ static func _parcel(kit: RoundKit) -> void:
 	kit.square_box(Vector3(0.1, 0.6, 0.7), RED, Vector3.UP * 0.3)
 	kit.square_box(Vector3(0.7, 0.6, 0.1), RED, Vector3.UP * 0.3)
 
-static func due(row: Dictionary) -> bool:
-	return row.stage == "waiting" and GameClock.get_day_index() > row.wait_until and not FarmCommands.guest
+static func due(farm: Node, id: String, row: Dictionary) -> bool:
+	return row.stage == "waiting" and GameClock.get_day_index() > row.wait_until and not FarmCommands.guest \
+		and (SideCase.rules(id) as SideCase.LotQuest).open_now(farm)
+
+## Whether a player stands inside this box, here or on a friend's screen.
+func _walker_in(box: Rect2) -> bool:
+	for pose: Array in CoopWalkers.out.values():
+		if box.has_point(Vector2(pose[0], pose[2])): return true
+	var walker: Node3D = own_walker.call() if own_walker.is_valid() else null
+	return is_instance_valid(walker) and box.has_point(Vector2(walker.global_position.x, walker.global_position.z))
+
+## What keeps a finished house from standing now. It waits only for the house's own room.
+func crowded(id: String) -> String:
+	if _walker_in(house_spot(id)): return "Step clear of the new house."
+	return parked(GameState, id, house_spot(id))
 
 func _clear(id: String) -> bool:
 	var box := ground(id).grow(Walker.FREE_M)
-	for pose: Array in CoopWalkers.out.values():
-		if box.has_point(Vector2(pose[0], pose[2])): return false
-	var walker: Node3D = own_walker.call() if own_walker.is_valid() else null
-	if is_instance_valid(walker) and box.has_point(Vector2(walker.global_position.x, walker.global_position.z)): return false
+	if _walker_in(box): return false
 	if animals:
 		for group: Dictionary in animals._groups.values():
 			for pet: Dictionary in group.animals:
@@ -190,15 +204,19 @@ func _physics_process(delta: float) -> void:
 	retry = 0.25
 	for id: String in pending.duplicate():
 		var row: Dictionary = GameState.side_state[id]
-		if not _clear(id): continue
-		if due(row):
+		var moving: bool = row.stage == "waiting"
+		if moving and (not due(GameState, id, row) or not _clear(id)): continue
+		if moving:
 			row.stage = "home"
 			row.wait_until = float(GameClock.get_day_index())
 			GameState.side_changed.emit()
 			GameState.side_quests()
-		if row.stage == "home" and not get_node(id).has_node("Home"):
+		if row.stage != "home" or get_node(id).has_node("Home"):
+			pending.erase(id)
+		elif moving or crowded(id) == "":
 			_build(id, row.pick)
 			pending.erase(id)
+			if not moving: GameState.side_changed.emit()  # An open card drops its note.
 	set_physics_process(not pending.is_empty())
 
 func _build(id: String, pick: String) -> void:
@@ -244,7 +262,10 @@ func open(spot: Dictionary) -> void:
 
 func _describe(row: Dictionary, id: String, away: bool) -> Dictionary:
 	var rule := SideCase.rules(id) as SideCase.LotQuest
-	return rule.card(row, away)
+	var page := rule.card(row, away)
+	if row.stage == "home" and pending.has(id):
+		page.notice = crowded(id)
+	return page
 
 # Each house owns its window material. The town keeps its original colors.
 class LotHouse extends Node3D:

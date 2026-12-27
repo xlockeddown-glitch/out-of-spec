@@ -17,6 +17,7 @@ var _number: LineEdit
 var _busy: bool = false
 var _hold_until: int = 0
 var _shown: Array = []
+var _notice: String = ""  # The card's own note, so a stale one can be dropped.
 var _said: Array = []  # The lines this page shows, as printed.
 var _pushed: Dictionary[int, int] = {}
 var _blocked: bool
@@ -149,6 +150,9 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_fit)
 	GameSettings.bus().phone_changed.connect(_fit)
 	GameState.side_changed.connect(_refresh)
+	# A neighbor's lot can clear while the card is open.
+	for change: Signal in [GameState.structures_changed, GameState.terrain_changed, GameState.stone_changed]:
+		change.connect(_refresh)
 	# A friend's edit keeps the draft. Loading a book always starts a fresh entry.
 	GameState.farm_loaded.connect(_loaded)
 	_fit()
@@ -235,8 +239,18 @@ func _refresh() -> void:
 				return
 	elif again != "" and not card.has("unit"):
 		shown.append(row)
+	var notice: String = card.get("notice", "")
 	if shown == _shown:
-		return  # Keep the player's number while friends take readings.
+		# Keep the player's number while friends take readings.
+		if notice != _notice:
+			if _shell.note.text in ["", _notice]: _shell.note.text = notice
+			_notice = notice
+		return
+	# News on the same page leaves the focus and the scroll where the player put them.
+	var same_page: bool = not _shown.is_empty() and _shown[0] == row.stage
+	var held: Control = get_viewport().gui_get_focus_owner() if same_page else null
+	var held_text: String = (held as Button).text if held is Button else ""
+	var held_scroll: int = _scroll.scroll_vertical
 	if not _shown.is_empty():
 		# A friend can advance the card while our last hint is still visible.
 		if _shown[0] != row.stage:
@@ -254,7 +268,9 @@ func _refresh() -> void:
 		if _again.visible:
 			_again.text = again
 			_stops.append(_again)
-			_scroll.scroll_vertical = 0
+			if not same_page: _scroll.scroll_vertical = 0
+	if _shell.note.text == _notice: _shell.note.text = ""
+	_notice = notice
 	if card.has("notice"):
 		_shell.note.text = card.notice
 	_stops.back().grab_focus()
@@ -289,6 +305,11 @@ func _refresh() -> void:
 		ring.shadow_size = 0
 		for stop: Control in _stops:
 			stop.add_theme_stylebox_override("focus", ring)
+	if same_page:
+		for stop: Control in _stops:
+			if stop == held or (held_text != "" and stop is Button and (stop as Button).text == held_text):
+				stop.grab_focus()
+		_scroll.set_deferred("scroll_vertical", held_scroll)
 
 func _answer() -> void:
 	var text: String = _number.text.strip_edges()

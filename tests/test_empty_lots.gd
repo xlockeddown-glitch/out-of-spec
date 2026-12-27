@@ -94,11 +94,11 @@ func _play(farm: Node, walkers: Node, id: String) -> String:
 	Hill._stand(walkers, HOST, Lots.mailbox(id))
 	if not farm.side_step(id, "serve").ok: return "Delivery refused."
 	var row: Dictionary = farm.side_state[id]
-	if row.stage != "waiting" or Lots.due(row): return "LotHouse due without sleep."
+	if row.stage != "waiting" or Lots.due(farm, id, row): return "LotHouse due without sleep."
 	GameClock.elapsed_days -= 2
-	if Lots.due(row): return "Clock turned back."
+	if Lots.due(farm, id, row): return "Clock turned back."
 	GameClock.elapsed_days += 5
-	if not Lots.due(row): return "Missed a morning."
+	if not Lots.due(farm, id, row): return "Missed a morning."
 	return _save(farm, "waiting")
 
 func test_one_wrong_peg() -> String:
@@ -432,3 +432,118 @@ func test_cards_stay_beside_the_phone() -> String:
 		if said != "":
 			return "At %s: %s" % [size, said]
 	return ""
+
+# Slice 765 review: a finished house always comes back, and the first move-in follows the gates.
+func test_house_returns_on_reload() -> String:
+	return await Hill.Ground.new()._on_the_farm(_returns, _offer.bind(GameState))
+
+func _settle(world: RefCounted, lots: Lots, frames: int = 8) -> void:
+	lots.retry = 0
+	for i: int in frames: await world._tree().physics_frame
+
+## Drop the house as a fresh load does, then let the lot look at the save again.
+func _reload(world: RefCounted, lots: Lots, id: String, frames: int = 8) -> void:
+	var site: Node3D = lots.get_node(id)
+	if site.has_node("Home"): site.get_node("Home").free()
+	lots.refresh()
+	await _settle(world, lots, frames)
+
+func _returns(world: RefCounted, farm: Node) -> String:
+	var lots: Lots = farm._lots
+	var id := "west_lot"
+	var site: Node3D = lots.get_node(id)
+	var center: Vector2 = Lots.ROWS[id].center
+	var row: Dictionary = GameState.side_state[id]
+	row.merge({"stage": "home", "pick": "juna", "wait_until": float(GameClock.get_day_index())}, true)
+	await _reload(world, lots, id)
+	if not site.has_node("Home"): return "No house on a plain reload."
+	await world._park(farm, center + Vector2(0, 5.2))
+	if Lots.parked(GameState, id, Lots.ground(id).grow(1.5)) == "": return "The rover is not by the string."
+	await _reload(world, lots, id)
+	if not site.has_node("Home"): return "A rover beside the string held the house back."
+	await world._park(farm, center + Vector2(40, 40))
+	await world._stand(center + Vector2(3.5, 3.0))
+	await _reload(world, lots, id)
+	if not site.has_node("Home"): return "A player beside the house held it back."
+	# Someone standing in the house's own room: it waits and says why, then comes.
+	await world._stand(center + Vector2(0, -1))
+	await _reload(world, lots, id, 1)
+	if site.has_node("Home") or not lots.pending.has(id): return "Built the house around a player."
+	var spot := center + Vector2(0, -1)
+	CoopWalkers.out["player_1"] = [spot.x, Terrain.height(spot, GameState.dug), spot.y, 0.0, 0.0]
+	if lots._describe(row, id, false).notice != "Step clear of the new house.": return "No reason given."
+	await world._stand(center + Vector2(3.5, 3.0))
+	await _settle(world, lots)
+	if not site.has_node("Home") or lots._describe(row, id, false).get("notice", "") != "":
+		return "The house did not come once the room was free."
+	# A guest never starts the move, but sees the house that stands.
+	FarmCommands.guest = true
+	await _reload(world, lots, id)
+	if not site.has_node("Home"): return "A joining guest has no house."
+	FarmCommands.guest = false
+	GameState.new_farm()
+	await world._frames(3)
+	if site.has_node("Home") or not site.get_child(0).visible: return "A new farm kept the house."
+	GameState.side_state[id].stage = "level"
+	GameState.side_changed.emit()
+	var parcel := site.get_node_or_null("Parcel") as Node3D
+	if not parcel or not parcel.visible: return "No parcel while levelling."
+	GameState.new_farm()
+	await world._frames(3)
+	if parcel.visible: return "A new farm kept the parcel."
+	return ""
+
+func test_south_waits_for_west() -> String:
+	return await Hill.Ground.new()._on_the_farm(_south_waits, _offer.bind(GameState))
+
+func _south_waits(world: RefCounted, farm: Node) -> String:
+	var lots: Lots = farm._lots
+	var row: Dictionary = GameState.side_state.south_lot
+	row.merge({"stage": "waiting", "pick": "ida", "wait_until": 1.0}, true)
+	GameState.quest_state.south_lot = GameState.quest_state.west_lot.duplicate(true)
+	GameState.quest_state.south_lot.done = -1
+	GameClock.elapsed_days += 3
+	lots.refresh()
+	await _settle(world, lots)
+	if Lots.due(GameState, "south_lot", row) or lots.pending.has("south_lot") or lots.get_node("south_lot").has_node("Home"):
+		return "South lot moved in while west is unfinished."
+	Hill.Offers._done(GameState, "west_lot")
+	GameState.side_changed.emit()
+	await _settle(world, lots)
+	return "" if lots.get_node("south_lot").has_node("Home") else "South lot stayed empty once west was done."
+
+class FakeFarm extends Node:
+	var structures: Dictionary = {}
+	var stone_pieces: Dictionary = {}
+	var dug: Dictionary = {}
+
+func test_stone_and_wide_shed_block_the_lot() -> String:
+	var farm := FakeFarm.new()
+	var id := "west_lot"
+	var cell := Terrain.cell_at(Lots.ground(id).position)
+	var why := ""
+	if Lots.obstruction(farm, id) != "": why = "Empty lot is blocked."
+	farm.stone_pieces[cell + Vector2i(1, 1)] = true
+	if "stone" not in Lots.obstruction(farm, id): why = "A stone inside the string was ignored."
+	farm.stone_pieces.clear()
+	var wide := ""
+	for kind: String in Structures.kinds():
+		if wide == "" or Structures.footprint_size(kind, 0).x > Structures.footprint_size(wide, 0).x: wide = kind
+	var size := Structures.footprint_size(wide, 0)
+	farm.structures[cell - Vector2i(size.x - 1, 0)] = {"kind": wide, "rot": 0}
+	if "Pick it up" not in Lots.obstruction(farm, id): why = "A shed rooted outside the string was ignored."
+	farm.free()
+	return why
+
+func test_bad_guest_arguments() -> String:
+	return Hill.First.new()._with_farm(func(farm: Node, walkers: Node) -> String:
+		_offer(farm)
+		Hill._stand(walkers, HOST, Lots.mailbox("west_lot"))
+		var before: Dictionary = farm.side_state.duplicate(true)
+		for action: String in ["choose", "step", "answer"]:
+			for arg: Variant in [null, [], {}, 7, 2.5, "", "nobody", NAN, INF, Vector2.ZERO, "talk", 99.0]:
+				if SideCase.act(farm, HOST, "west_lot", action, arg).ok: return "Accepted %s %s." % [action, arg]
+		if farm.side_state != before: return "A bad argument changed the book."
+		var late: Dictionary = SideCase.act(farm, HOST, "west_lot", "choose", "juna")
+		return "" if late.ok else "A good choice was refused after the bad ones."
+	)
