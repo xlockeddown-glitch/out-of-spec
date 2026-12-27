@@ -10,13 +10,27 @@ const LIFT: float = 8.0
 const BANNER_PX: int = 19
 ## Nodes in this group (a stone throw in progress) keep the wheel and stick off the bar.
 const BUSY_GROUP: StringName = &"farm_toolbar_busy"
-const PICTURES: Dictionary[String, Texture2D] = {
-	"probe": preload("res://assets/icons/probe.png"),
-	"blocks": preload("res://assets/icons/gauge_block_set.png"),
-	"biscuit_reed": preload("res://assets/icons/biscuit_reed.png"),
-	"bubble_pods": preload("res://assets/icons/bubble_pods.png"),
-	"lensberry": preload("res://assets/icons/lensberry.png"),
-	"suncatch_squash": preload("res://assets/icons/suncatch_squash.png"),
+const HOP: float = 0.28
+const WIGGLE: float = 0.24
+const PRESS: float = 0.14
+## Inside its tile, from the tile's corner.
+const TAB := Rect2(32, 70, 36, 17)
+const PICTURES: Dictionary[Tool, Texture2D] = {
+	Tool.HANDS: preload("res://assets/ui/toolbar/hands.png"),
+	Tool.PROBE: preload("res://assets/ui/toolbar/probe.png"),
+	Tool.CHECK: preload("res://assets/ui/toolbar/check.png"),
+	Tool.STACK: preload("res://assets/ui/toolbar/stack.png"),
+	Tool.SURVEY: preload("res://assets/ui/toolbar/survey.png"),
+	Tool.BOARD: preload("res://assets/ui/toolbar/board.png"),
+	Tool.SCOOTER: preload("res://assets/ui/toolbar/scooter.png"),
+	Tool.ELECTRIC: preload("res://assets/ui/toolbar/electric.png"),
+}
+const PACKETS: Dictionary[String, Texture2D] = {
+	"biscuit_reed": preload("res://assets/ui/toolbar/biscuit_reed.png"),
+	"dust_turnip": preload("res://assets/ui/toolbar/dust_turnip.png"),
+	"bubble_pods": preload("res://assets/ui/toolbar/bubble_pods.png"),
+	"suncatch_squash": preload("res://assets/ui/toolbar/suncatch_squash.png"),
+	"lensberry": preload("res://assets/ui/toolbar/lensberry.png"),
 }
 
 var tools: FarmTools
@@ -30,9 +44,16 @@ var _line: String
 var _off: Dictionary[Tool, String] = {}
 var _new: Array[Tool] = []
 var _time: float = 0.0
+var _hop: float = 0.0
+var _press: float = 0.0
+var _wiggle: float = 0.0
 var _area: Rect2
-var _face := ScopeTheme.box(ScopeTheme.ENAMEL, ScopeTheme.SHADOW, 3, 10)
-var _rim := ScopeTheme.box(ScopeTheme.ENAMEL_TOP, ScopeTheme.TERRA_DARK, 5, 10)
+var _base := ScopeTheme.box(ScopeTheme.ENAMEL_LIP, ScopeTheme.CARD_INK_MUTED, 2, 20)
+var _face := ScopeTheme.box(ScopeTheme.ENAMEL_TOP, ScopeTheme.INK, 2, 18)
+var _rim := ScopeTheme.box(ScopeTheme.ENAMEL_TOP, ScopeTheme.TERRA_DARK, 4, 20)
+var _well := ScopeTheme.box(ScopeTheme.ENAMEL, ScopeTheme.ENAMEL_INSET, 1, 23)
+var _empty_count := ScopeTheme.box(ScopeTheme.CARD_INK_MUTED, ScopeTheme.CARD_INK_MUTED, 0, 9)
+var _tab := ScopeTheme.box(ScopeTheme.TERRA_DARK, ScopeTheme.TERRA_DARK, 0, 8)
 var _glass := ScopeTheme.box(ScopeTheme.GLASS_DEEP, ScopeTheme.ENAMEL_INSET, 2, 8)
 
 
@@ -59,6 +80,9 @@ func _reset() -> void:
 	_area = Rect2()
 	_new.clear()
 	_time = 0.0
+	_hop = 0.0
+	_press = 0.0
+	_wiggle = 0.0
 	hide()
 
 
@@ -74,11 +98,23 @@ func _process(delta: float) -> void:
 	if not visible and show_bar:
 		_seed_stick()
 	visible = show_bar
-	if visible and _time > 0.0:
+	if not visible:
+		_hop = 0.0
+		_press = 0.0
+		# A new tool still wiggles once the screen it was bought on has closed.
+		if _wiggle > 0.0 and GameSettings.reduced_effects():
+			_wiggle = 0.0
+		return
+	if _hop > 0.0 or _press > 0.0 or _wiggle > 0.0:
+		var step: float = INF if GameSettings.reduced_effects() else delta
+		_hop = maxf(0, _hop - step)
+		_press = maxf(0, _press - step)
+		_wiggle = maxf(0, _wiggle - step)
+		queue_redraw()
+	if _time > 0.0:
 		_time = maxf(0.0, _time - delta)
 		if _time == 0.0:
 			_new.clear()
-		if _time == 0.0 or _time + delta >= 1.8:
 			queue_redraw()
 
 
@@ -88,9 +124,11 @@ func sync(driving: bool) -> void:
 	if not _new.is_empty() and (not tools.slots.has(_new[0]) or tools.picked() != _picked):
 		_new.clear()
 		_time = 0.0
+		_wiggle = 0.0
 	if not added.is_empty():
 		_new = added
 		_time = 2.0
+		_wiggle = 0.0 if GameSettings.reduced_effects() else WIGGLE
 
 
 func present(area: Rect2, line: String, off: Dictionary[Tool, String]) -> void:
@@ -102,6 +140,9 @@ func present(area: Rect2, line: String, off: Dictionary[Tool, String]) -> void:
 	if charge != _charge or tools.slots != _slots or tools.picked() != _picked or crop != _crop or count != _count or _line != line or _off != off:
 		if tools.slots.size() != _slots.size():
 			_area = Rect2()
+		# A bar just made shows the remembered tool at rest.
+		if _picked != tools.picked() and not _slots.is_empty():
+			_hop = 0.0 if GameSettings.reduced_effects() else HOP
 		_slots = tools.slots
 		_picked = tools.picked()
 		_crop = crop
@@ -121,14 +162,36 @@ func present(area: Rect2, line: String, off: Dictionary[Tool, String]) -> void:
 func slot_rect(index: int) -> Rect2:
 	var tool: Tool = _slots[index]
 	var y: float = 40.0 - (LIFT if _picked == tool else 0.0)
-	if _new.has(tool) and not GameSettings.reduced_effects():
-		y += 8.0 * clampf((_time - 1.8) / 0.2, 0.0, 1.0)
 	return Rect2(index * WIDTH + 2.0, y, WIDTH - 4.0, 78.0)
+
+
+## The tab under the picked tool, part of its target.
+func _tab_rect(index: int) -> Rect2:
+	return Rect2(slot_rect(index).position + TAB.position, TAB.size) if _slots[index] == _picked else Rect2()
+
+
+## Draw the spring separately so clicks and tooltips keep the settled target.
+func _offset(tool: Tool) -> float:
+	if GameSettings.reduced_effects():
+		return 0.0
+	var y: float = 8.0 * _wiggle / WIGGLE if _new.has(tool) else 0.0
+	if tool == _picked:
+		var t: float = 1.0 - _hop / HOP
+		y += 6.0 * cos(TAU * 1.35 * t) * (1.0 - t) ** 3
+		y += 3.0 * sin(PI * _press / PRESS)
+	return y
+
+
+func _angle(tool: Tool) -> float:
+	if not _new.has(tool) or GameSettings.reduced_effects():
+		return 0.0
+	var left: float = _wiggle / WIGGLE
+	return 0.25 * left * sin(TAU * left)
 
 
 func _slot_at(at: Vector2) -> int:
 	for i: int in _slots.size():
-		if slot_rect(i).has_point(at):
+		if slot_rect(i).has_point(at) or _tab_rect(i).has_point(at):
 			return _slots[i]
 	return 0
 
@@ -170,62 +233,68 @@ func _draw() -> void:
 		draw_string(ScopeTheme.body_font(), Vector2((size.x - width) * 0.5, 21), line, HORIZONTAL_ALIGNMENT_CENTER, width, pixels, ScopeTheme.INK)
 	for index: int in _slots.size():
 		var tool: Tool = _slots[index]
-		var rect: Rect2 = slot_rect(index)
-		draw_set_transform(rect.position)
-		draw_style_box(_rim if tool == _picked else _face, Rect2(Vector2.ZERO, rect.size))
+		var origin: Vector2 = slot_rect(index).position + Vector2.DOWN * roundf(_offset(tool))
+		draw_set_transform(origin)
+		var face: Rect2 = _face_rect(tool)
+		draw_style_box(_base, face.grow_individual(1, 1, 1, 4))
+		if tool == _picked:
+			draw_style_box(_tab, TAB)
+			draw_circle(Vector2(50, 81), 3, ScopeTheme.ENAMEL_TOP)
+		draw_style_box(_rim if tool == _picked else _face, face)
+		draw_style_box(_well, Rect2(25, 5, 50, 46))
 		var ink: Color = ScopeTheme.CARD_INK_MUTED if _off.has(tool) else ScopeTheme.CARD_INK
-		draw_string(ScopeTheme.display_font(), Vector2(10, 29), str(tool), HORIZONTAL_ALIGNMENT_LEFT, -1, 25, ink)
-		_picture(tool)
-		if _off.has(tool):
-			draw_line(Vector2(70, 11), Vector2(32, 47), ScopeTheme.ENAMEL_TOP, 5, true)
-			draw_line(Vector2(70, 11), Vector2(32, 47), ScopeTheme.CARD_INK_MUTED, 3, true)
+		draw_string(ScopeTheme.display_font(), Vector2(10, 31), str(tool), HORIZONTAL_ALIGNMENT_LEFT, -1, 25, ink)
+		draw_set_transform(origin + Vector2(50, 28), _angle(tool))
+		draw_texture_rect(_picture(tool), Rect2(-22, -22, 44, 44), false)
+		draw_set_transform(origin)
+		_badges(tool)
 		var title: String = FarmTools.NAMES[tool]
-		if tool == Tool.SEEDS:
-			title += " " + SP811.integer(_count)
-		draw_string(ScopeTheme.body_font(), Vector2(0, 67), title, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 18, ink)
+		var count: Rect2 = _count_badge(tool)
+		if count.has_area():
+			draw_style_box(_empty_count, count)
+			draw_string(ScopeTheme.body_font(), Vector2(count.position.x, 66), "0", HORIZONTAL_ALIGNMENT_CENTER, count.size.x, 17, ScopeTheme.INK)
+			draw_string(ScopeTheme.body_font(), Vector2(0, 66), title, HORIZONTAL_ALIGNMENT_CENTER, 76, 18, ink)
+		else:
+			if tool == Tool.SEEDS:
+				title += " " + SP811.integer(_count)
+			draw_string(ScopeTheme.body_font(), Vector2(0, 66), title, HORIZONTAL_ALIGNMENT_CENTER, 100, 18, ink)
 	draw_set_transform(Vector2.ZERO)
 
 
-func _picture(tool: Tool) -> void:
-	var icon: String = "probe" if tool == Tool.PROBE else _crop if tool == Tool.SEEDS else "blocks"
-	var box := Rect2(28, 7, 44, 44)
-	if tool in [Tool.CHECK, Tool.STACK, Tool.PROBE, Tool.SEEDS] and PICTURES.has(icon):
-		draw_texture_rect(PICTURES[icon], box, false)
-		if tool == Tool.CHECK:
-			draw_polyline(PackedVector2Array([Vector2(67, 38), Vector2(73, 44), Vector2(84, 29)]), ScopeTheme.TERRA_DARK, 4, true)
-		return
-	draw_style_box(_glass, box)
-	match tool:
-		Tool.BOARD, Tool.SCOOTER, Tool.ELECTRIC:
-			var y: float = 25 if tool == Tool.BOARD else 35
-			draw_polyline(PackedVector2Array([Vector2(32, y - 4), Vector2(37, y), Vector2(63, y), Vector2(68, y - 4)]), ScopeTheme.TERRA, 5, true)
-			for x: int in [38, 62]:
-				draw_circle(Vector2(x, y + 6), 4, ScopeTheme.ENAMEL_TOP)
-			if tool == Tool.ELECTRIC:
-				draw_rect(Rect2(33, 19, 19, 11), ScopeTheme.ENAMEL_TOP, false, 2)
-				draw_rect(Rect2(52, 22, 3, 5), ScopeTheme.ENAMEL_TOP)
-				if _charge > 0:
-					draw_rect(Rect2(35, 21, 15 * _charge / 100.0, 7), ScopeTheme.AMBER if _charge <= 20 else ScopeTheme.TEAL)
-			if tool != Tool.BOARD:
-				draw_line(Vector2(63, y), Vector2(58, 14), ScopeTheme.ENAMEL_TOP, 4, true)
-				draw_line(Vector2(51, 14), Vector2(65, 14), ScopeTheme.GOLD, 4)
-		Tool.HANDS:
-			# A work glove with a cuff and a bent thumb.
-			for i: int in 4:
-				draw_line(Vector2(43 + 6 * i, 29), Vector2(43 + 6 * i, 13 + absi(1 - i) * 3), ScopeTheme.ENAMEL_TOP, 5)
-			draw_line(Vector2(44, 35), Vector2(35, 24), ScopeTheme.ENAMEL_TOP, 6, true)
-			draw_rect(Rect2(41, 27, 22, 12), ScopeTheme.ENAMEL_TOP)
-			draw_rect(Rect2(42, 39, 20, 6), ScopeTheme.TERRA)
-		Tool.SURVEY:
-			draw_circle(Vector2(50, 29), 15, ScopeTheme.ENAMEL_TOP, false, 2, true)
-			draw_colored_polygon(PackedVector2Array([Vector2(39, 40), Vector2(46, 24), Vector2(55, 33)]), ScopeTheme.ENAMEL)
-			draw_colored_polygon(PackedVector2Array([Vector2(62, 16), Vector2(46, 24), Vector2(55, 33)]), ScopeTheme.TERRA)
-		Tool.SEEDS:
-			# Dust turnip has no inventory picture.
-			draw_line(Vector2(50, 25), Vector2(59, 14), ScopeTheme.GOLD, 5, true)
-			draw_line(Vector2(50, 25), Vector2(43, 15), ScopeTheme.GOLD, 5, true)
-			draw_circle(Vector2(50, 31), 10, ScopeTheme.ENAMEL_TOP)
-			draw_line(Vector2(50, 40), Vector2(47, 45), ScopeTheme.ENAMEL_TOP, 3, true)
+func _face_rect(tool: Tool) -> Rect2:
+	return Rect2(-1, 0, 102, 77) if tool == _picked else Rect2(1, 0, 98, 74)
+
+
+func _picture(tool: Tool) -> Texture2D:
+	return PACKETS[_crop] if tool == Tool.SEEDS else PICTURES[tool]
+
+
+func _count_badge(tool: Tool) -> Rect2:
+	return Rect2(67, 51, 21, 18) if tool == Tool.SEEDS and _count == 0 else Rect2()
+
+
+func _stop_badge(tool: Tool) -> Rect2:
+	return Rect2(70, 27, 22, 22) if _off.has(tool) else Rect2()
+
+
+func _low_battery(tool: Tool) -> bool:
+	return tool == Tool.ELECTRIC and _charge <= 20
+
+
+func _badges(tool: Tool) -> void:
+	var stop: Rect2 = _stop_badge(tool)
+	if stop.has_area():
+		var at: Vector2 = stop.get_center()
+		draw_circle(at, stop.size.x * 0.5, ScopeTheme.ENAMEL_TOP, true, -1, true)
+		draw_circle(at, 9, ScopeTheme.CARD_INK_MUTED, true, -1, true)
+		draw_line(at - Vector2(5, 0), at + Vector2(5, 0), ScopeTheme.INK, 3)
+	if tool == Tool.ELECTRIC:
+		draw_rect(Rect2(9, 37, 18, 12), ScopeTheme.GLASS_DEEP)
+		draw_rect(Rect2(27, 40, 2, 6), ScopeTheme.GLASS_DEEP)
+		if _charge > 0:
+			draw_rect(Rect2(11, 39, ceilf(14 * _charge / 100.0), 8), ScopeTheme.AMBER if _charge <= 20 else ScopeTheme.TEAL)
+		if _low_battery(tool):
+			draw_string(ScopeTheme.display_font(), Vector2(77, 28), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 25, ScopeTheme.CARD_ALERT)
 
 
 ## A stick already held when a panel closes must come back to rest.
@@ -260,7 +329,10 @@ func switch(event: InputEvent, area: Rect2, in_bay: bool) -> bool:
 	if click != null and area.has_point(click.position):
 		if click.button_index == MOUSE_BUTTON_LEFT:
 			var at: Vector2 = get_global_transform().affine_inverse() * click.position
-			return tools.pick(_slot_at(at))
+			if not tools.pick(_slot_at(at)):
+				return false
+			_press = 0.0 if GameSettings.reduced_effects() else PRESS
+			return true
 		elif click.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 			tools.step(1 if click.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
 			return true
