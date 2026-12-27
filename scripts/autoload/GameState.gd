@@ -30,6 +30,7 @@ signal suits_changed
 signal forage_changed
 signal bottles_changed
 signal skipping_changed
+signal old_shapes_changed
 signal crockery_changed
 signal nails_changed
 signal meetings_changed
@@ -629,6 +630,8 @@ const Bottles: GDScript = preload("res://scripts/world/river_bottles.gd")
 var bottle_post: Dictionary = {}
 var skip_day: Dictionary = {}
 var skip_records: Dictionary = {}
+var old_shapes: Dictionary = {}
+var _brushing: Dictionary[String, Dictionary] = {}
 var crockery: Dictionary = {}
 var tray_site: Vector2 = Vector2.ZERO
 var echo_charts: Dictionary = {}
@@ -2104,6 +2107,7 @@ func set_world_seed(p_seed: int) -> void:
 	rng.seed = p_seed
 	_seed_sensors()
 	if changed:
+		_brushing.clear()
 		# Today's trays come from the seed, so what was mended today goes with the old one.
 		if not crockery.is_empty():
 			crockery.done = {}
@@ -2215,7 +2219,7 @@ const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "s
 	"show_tarantulas", "stray_cases",
 	"vent_spider_lost_day", "pack_wrapped",
 	"letters",
-	"crockery", "station_gifts"]
+	"old_shapes", "crockery", "station_gifts"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
@@ -2230,7 +2234,7 @@ const NOT_SAVED: Array[String] = [
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
 	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "pucker_refuge", "elevator_stage", "elevator_ride", "elevator_book", "elevator_second", "elevator_five", "elevator_told", "elevator_swap", "elevator_vigil", "elevator_left", "elevator_why", "elevator_plate_top", "elevator_tea", "umbra_stage", "burrow_end_stage", "maybe_yard_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_foraging", "_taming", "_pet_bag", "_mining", "_miners", "_pole_steps", "_cooking", "_chefs", "_fish_bites", "_fish_last_bite", "_angling", "_coffee_tickets", "_coffee_shifts", "_last_shift", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
-	"tray_site", "_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
+	"_brushing", "tray_site", "_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage", "line_stage", "somewhere_stage",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
@@ -2286,6 +2290,8 @@ func saved_to_dict(fields: Array) -> Dictionary:
 	if "star_night" in out and star_night.get("day") != GameClock.get_day_index():
 		out.star_night = {}
 	out["forage_taken"] = Forage.prune(forage_taken, GameClock.get_day_index())
+	if out.has("old_shapes"):
+		out.old_shapes = OldShapes.today(out.old_shapes, GameClock.get_day_index())
 	if out.has("crockery") and not crockery.is_empty() and crockery.day < GameClock.get_day_index():
 		out.crockery.done = {}
 	out["animals_met"] = meetings_today().duplicate(true)
@@ -2731,6 +2737,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 		return "Bad kite book."
 	if StarPictures.problem(data) != "":
 		return StarPictures.BAD
+	if not OldShapes.valid(data.get("old_shapes", {}), [HOST_PLAYER_ID] + data.get("guest_ids", {}).values()):
+		return "Bad old shapes record."
 	if not Crockery.valid(data.get("crockery", {}), data.world_seed, [HOST_PLAYER_ID] + data.get("guest_ids", {}).values()):
 		return "Bad crockery record."
 	if not Chimes.valid(data.get("chimes", {}), data.get("guest_ids", {})):
@@ -3185,6 +3193,8 @@ func farm_from_dict(data: Dictionary) -> String:
 		for who: String in CoopWalkers.lines.keys():
 			CoopWalkers.fishing_pose(who, "")  # a loaded farm has no line out, here or on a guest
 	_foraging.clear()
+	_brushing.clear()
+	old_shapes = OldShapes.today(old_shapes, GameClock.get_day_index())
 	_taming.clear()
 	_pet_bag.clear()
 	_mining.clear()
@@ -3316,6 +3326,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	false_weights_changed.emit()
 	suits_changed.emit()
 	forage_changed.emit()
+	old_shapes_changed.emit()
 	crockery_changed.emit()
 	meetings_changed.emit()
 	dose_changed.emit()
@@ -5770,6 +5781,9 @@ func _forget_a_guest(players: Array[String]) -> void:
 			if fish_paid.erase(player_id):
 				fish_paid_changed.emit()
 			_foraging.erase(player_id)
+			_brushing.erase(player_id)
+			if old_shapes.get("done", {}).erase(player_id):
+				old_shapes_changed.emit()
 			tame_cancel(player_id)
 			_mining.erase(player_id)
 			_miners.erase(player_id)
@@ -8640,6 +8654,9 @@ func _age_structures() -> void:
 
 
 func _on_day_started(day: int) -> void:
+	old_shapes = OldShapes.today(old_shapes, day)
+	_brushing.clear()
+	old_shapes_changed.emit()
 	skip_day = Skipping.today(self)
 	skipping_changed.emit()
 	_fade_relay_silk()  # first: as the night left the climate, before anyone calibrates today
@@ -20055,6 +20072,87 @@ func patch_suit(day: int, slot: int, proof: String, player_id: String = "") -> S
 
 func dig_survey_nail(slot: int, day: int, player_id: String = "") -> String:
 	return SurveyNails.dig(self, slot, day, _player(player_id))
+
+
+func shape_cancel(player_id: String = "") -> String:
+	_brushing.erase(_player(player_id))
+	return ""
+
+func _shape_problem(who: String, slot: int, day: int) -> String:
+	if FarmCommands.guest or who not in players_present() or (who != HOST_PLAYER_ID and who not in guest_ids.values()):
+		return "Come back to the farm."
+	if day != GameClock.get_day_index() or day < old_shapes.get("day", 0) or day > SurveyNails.LIMIT or slot < 0 or slot >= OldShapes.sites(world_seed, day).size():
+		return "The ground has changed."
+	if slot in OldShapes.today(old_shapes, day).get("done", {}).get(who, []):
+		return "You brushed this one already."
+	var at := OldShapes.sites(world_seed, day)[slot]
+	if not OldShapes.near(self, who, at):
+		return "Walk a little closer."
+	if not OldShapes.open(self, at):
+		return "It is covered up."
+	return "Finish brushing first." if _brushing.has(who) else ""
+
+func prune_shapes() -> void:
+	for who: String in _brushing.keys():
+		var turn: Dictionary = _brushing[who]
+		if turn.day != GameClock.get_day_index() or Time.get_ticks_msec() > turn.until or not OldShapes.near(self, who, turn.at):
+			shape_cancel(who)
+
+func shape_start(slot: int, day: int, mode: int, play: bool, player_id: String = "") -> Dictionary:
+	var who := _player(player_id)
+	prune_shapes()
+	var why := _shape_problem(who, slot, day)
+	if why != "" or mode not in MinigameSettings.Mode.values():
+		return {"ok": false, "reason": why if why != "" else "Choose a game setting."}
+	var level := skill_level("archaeology", who)
+	var band := OldShapes.layer(world_seed, day, slot, level)
+	if not play and band < 3 and level >= OldShapes.MASTER[band]:
+		return {"ok": false, "reason": "Hold to play."}
+	var under := OldShapes.layer(world_seed, day, slot, level, true)
+	var found: Array = old_shapes.get("found", [])
+	var done: Array = OldShapes.today(old_shapes, day).get("done", {}).get(who, [])
+	var item := OldShapes.choose(world_seed, day, slot, band, found, done)
+	var start := Time.get_ticks_msec()
+	var speed := MinigameSettings.speed_factor(mode)
+	var off := mode == MinigameSettings.Mode.OFF
+	var ticket := Time.get_ticks_usec()
+	_brushing[who] = {"slot": slot, "day": day, "band": band, "ticket": ticket, "item": item, "off": off,
+		"at": OldShapes.sites(world_seed, day)[slot], "under": under, "fallback": OldShapes.choose(world_seed, day, slot, under, found, done),
+		"from": start + (0 if off else roundi((7000 if band == 3 else 6000) / speed) - 100),
+		"until": start + (3000 if off else roundi((7000 if band == 3 else 12000) / speed) + 2000)}
+	return {"ok": true, "ticket": ticket, "item": item, "band": band}
+
+func shape_quick(slot: int, day: int, player_id: String = "") -> Dictionary:
+	var who := _player(player_id)
+	var level := skill_level("archaeology", who)
+	var band := OldShapes.layer(world_seed, day, clampi(slot, 0, 2), level)
+	if band == 3 or level < OldShapes.MASTER[band]:
+		return {"ok": false, "reason": "This one needs a careful hand."}
+	var turn := shape_start(slot, day, MinigameSettings.Mode.OFF, true, who)
+	return shape_finish(turn.ticket, MiningBar.OFF_SCORE, who) if turn.ok else turn
+
+func shape_finish(ticket: int, quality: int, player_id: String = "") -> Dictionary:
+	var who := _player(player_id)
+	var turn: Dictionary = _brushing.get(who, {})
+	if turn.get("ticket") != ticket or FarmCommands.guest:
+		return {"ok": false, "reason": "That turn is over."}
+	shape_cancel(who)
+	var why := _shape_problem(who, turn.slot, turn.day)
+	var now := Time.get_ticks_msec()
+	if why != "" or quality < 0 or quality > 1000 or (turn.off and quality != MiningBar.OFF_SCORE) or now < turn.from or now > turn.until:
+		return {"ok": false, "reason": why if why != "" else "That turn is over."}
+	var missed: bool = turn.band == 3 and quality < 700
+	var item: String = turn.fallback if missed else turn.item
+	old_shapes = OldShapes.today(old_shapes, turn.day)
+	old_shapes.day = turn.day
+	old_shapes.get_or_add("done", {}).get_or_add(who, []).append(turn.slot)
+	var found: Array = old_shapes.get_or_add("found", [])
+	var fresh := item not in found
+	if fresh:
+		found.append(item)
+	_award_xp("old_shape_" + ["1", "2", "3", "rare"][turn.under if missed else turn.band], who, 1.1 if quality >= 850 else 1.0)
+	old_shapes_changed.emit()
+	return {"ok": true, "item": item, "fresh": fresh, "missed": missed}
 
 
 func prune_forage() -> void:
