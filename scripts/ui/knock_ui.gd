@@ -37,6 +37,8 @@ func start(slot: int, day: int) -> void:
 		close.call_deferred("The stone will wait.")
 		return
 	_at = KnockStones.place(GameState, slot, day)
+	for changed: Signal in [GameState.terrain_changed, GameState.stone_changed, GameState.structures_changed, GameState.crops_changed, GameState.well_changed]:
+		changed.connect(_site_changed)
 	add_child(_sound)
 	var center := _panel.get_parent() as CenterContainer
 	center.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -78,6 +80,11 @@ func start(slot: int, day: int) -> void:
 	_wedge.hide()
 	_back.grab_focus()
 	_request()
+
+# Checking for a building walks the structure table, so do it only when the land changes.
+func _site_changed() -> void:
+	if not _closed and _end < 0 and (not FarmBorders.ground_known(GameState.world_seed) or KnockStones.place(GameState, _slot, _day) != _at):
+		close("The stone will wait.")
 
 func _request() -> void:
 	_waiting = true
@@ -228,7 +235,7 @@ func _process(delta: float) -> void:
 			_back.grab_focus()
 		if (_item >= 7 or before <= 0.26) and not GameSettings.reduced_effects():
 			_track.queue_redraw()
-	elif _day != GameClock.get_day_index() or not OldShapes.near(GameState, who, _at) or not OldShapes.open(GameState, _at):
+	elif _day != GameClock.get_day_index() or not OldShapes.near(GameState, who, _at):
 		close("The stone will wait.")
 	elif _effect > 0:
 		_effect = maxf(0, _effect - delta * MinigameSettings.speed_factor(_mode))

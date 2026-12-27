@@ -2045,6 +2045,7 @@ func _init() -> void:
 	farm_loaded.connect(_clear_visits)
 	for changed: Signal in [terrain_changed, stone_changed, structures_changed, crops_changed, farm_loaded, world_seed_changed]:
 		changed.connect(func() -> void: tray_site = Vector2.ZERO)
+	for changed: Signal in [terrain_changed, stone_changed, structures_changed, crops_changed, well_changed]:
 		changed.connect(_check_knock_sites)
 	for changed: Signal in [structures_changed, stone_changed, boulders_changed]:
 		changed.connect(_mark_npc_detours_dirty)
@@ -20713,7 +20714,7 @@ func _prune_knocks() -> void:
 	for who: String in _knocking.keys():
 		var turn: Dictionary = _knocking[who]
 		if turn.day != GameClock.get_day_index() or Time.get_ticks_msec() > turn.until or who not in players_present() \
-				or who in _walkers().rolling or who in _walkers().driving or not OldShapes.near(self, who, turn.at) or not OldShapes.open(self, turn.at):
+				or who in _walkers().rolling or who in _walkers().driving or not OldShapes.near(self, who, turn.at):
 			knock_cancel(turn.ticket, who)
 
 func knock_start(slot: int, day: int, mode: int, player_id: String = "") -> Dictionary:
