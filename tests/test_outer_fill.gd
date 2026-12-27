@@ -280,7 +280,7 @@ func _drawn_problem(fill: OuterFill, world_seed: int) -> String:
 	if fill.find_children("*", "CPUParticles3D", true, false).size() != steam or fill.get_child_count() != fill._groups.size() + steam:
 		return "Seed %d has %d outer nodes for %d groups and %d vents" % [world_seed, fill.get_child_count(), fill._groups.size(), steam]
 	var over := {}
-	for cells: Dictionary in [UmbraCamp.cells(), CupboardCrack.cells(), SnowBank.cells(), GameState.dug, GameState.stone_pieces]:
+	for cells: Dictionary in [UmbraCamp.cells(), CupboardCrack.cells(), SnowBank.cells(), GameState.dug, GameState.stone_pieces, Structures.Lots.cells()]:
 		over.merge(cells)
 	for origin: Vector2i in GameState.structures:
 		for cell: Vector2i in Structures.footprint(origin, str(GameState.structures[origin].kind), int(GameState.structures[origin].get("rot", 0))):

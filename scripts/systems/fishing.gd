@@ -915,15 +915,19 @@ static func _is_count(value: Variant) -> bool:
 	return (value is int or value is float) and is_finite(float(value)) and float(value) >= 0.0 and float(value) <= MOST_COUNT
 
 
-## Why a saved farm's fish_log / fish_bags / fish_market are unusable, or "".
-static func saved_problem(data: Dictionary) -> String:
-	var poles: Variant = data.get("fishing_poles", {})
+## Why the saved `poles` can't be used by the host and these `guests`, or "".
+static func poles_problem(poles: Variant, guests: Array) -> String:
 	if not poles is Dictionary or poles.size() > GameState.MAX_KNOWN_GUESTS + 1:
 		return "Invalid fishing pole list."
-	var owners: Array = [GameState.HOST_PLAYER_ID] + data.get("guest_ids", {}).values()
 	for owner: Variant in poles:
-		if not owner is String or owner not in owners or not poles[owner] is Dictionary or poles[owner] != {"kind": "spare"}:
+		if not owner is String or (owner != GameState.HOST_PLAYER_ID and owner not in guests) \
+				or not poles[owner] is Dictionary or poles[owner] != {"kind": "spare"}:
 			return "Invalid fishing pole."
+	return ""
+
+
+## Why a saved farm's fish_log / fish_bags / fish_market are unusable, or "".
+static func saved_problem(data: Dictionary) -> String:
 	var log_of: Variant = data.get("fish_log", {})
 	if not log_of is Dictionary:
 		return "fish_log must be a dictionary"

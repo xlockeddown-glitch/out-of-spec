@@ -2820,6 +2820,9 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 	var fishing_problem: String = Fishing.saved_problem(data)
 	if fishing_problem != "":
 		return fishing_problem
+	var pole_problem: String = Fishing.poles_problem(data.get("fishing_poles", {}), data.get("guest_ids", {}).values())
+	if pole_problem != "":
+		return pole_problem
 	var npc_problem: String = NpcMoods.moods_problem(data.get("npc_moods", {}))
 	if npc_problem == "":
 		npc_problem = NpcMoods.bonds_problem(data.get("npc_bonds", {}))
