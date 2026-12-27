@@ -128,6 +128,7 @@ const TERMS_TITLE: String = "WORDS ON THE PHONE"
 const VERB_WIDTH: float = 520.0
 const KEY_WIDTH: float = 150.0
 
+var _first_days: bool = false
 var _scroll: ScrollContainer
 var _rows: VBoxContainer
 var _close_button: Button
@@ -171,11 +172,15 @@ func _ready() -> void:
 	_rows.add_theme_constant_override(&"separation", 0)
 	_scroll.add_child(_rows)
 	# Left and right move between the buttons; up and down scroll the list.
-	# The handbook is first in the row, so left from CLOSE is still CHANGE KEYS.
+	# Keep the handbook and change keys at the same distance from Close.
 	_buttons = shell.footer
+	shell.key("QUICK START", QuickStart.open_from.bind(self))
 	shell.key(HandbookUI.TITLE, HandbookUI.open_from.bind(self))
 	shell.key(KeyBindingsUI.TITLE, KeyBindingsUI.open_from.bind(self))
 	_close_button = shell.close_key("", close)
+	_first_days = QuickStart.offer_next and not QuickStart.seen()
+	QuickStart.offer_next = false
+	GameState.farm_loaded.connect(func() -> void: _first_days = false)
 	hide()
 
 
@@ -186,6 +191,11 @@ func _fit() -> void:
 
 ## The D-pad, the stick and the arrow keys scroll it smoothly while held.
 func _process(delta: float) -> void:
+	if _first_days and not RoverController.input_blocked and CoopWalkers.on_foot() and not SceneSwitcher.swap_pending() \
+			and not get_tree().paused and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()):
+		_first_days = false
+		if not QuickStart.seen():
+			QuickStart.open_from(self, true)
 	if not visible:
 		return
 	if Controls.shown_pad() != _pad_bright:

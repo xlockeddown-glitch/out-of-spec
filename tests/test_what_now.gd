@@ -174,3 +174,88 @@ func _directions(hud: FieldPhoneHUD, guide: QuestGuide) -> String:
 	if not hud._choice.is_empty():
 		return "The choice outlived its day."
 	return ""
+
+
+func test_first_days() -> String:
+	return await Guide.new()._apart(func() -> String:
+		var path: String = QuickStart.path
+		var pending: bool = QuickStart.offer_next
+		var blocked: bool = RoverController.input_blocked
+		QuickStart.path = "user://test_what_now_seen.cfg"
+		DirAccess.remove_absolute(QuickStart.path)
+		RoverController.input_blocked = false
+		var layer := CanvasLayer.new()
+		Guide.new()._tree().root.add_child(layer)
+		var problem: String = await Text.new()._at(1.25, _sheet.bind(layer))
+		layer.free()
+		RoverController.input_blocked = blocked
+		DirAccess.remove_absolute(QuickStart.path)
+		QuickStart.path = path
+		QuickStart.offer_next = pending
+		return problem)
+
+
+func _sheet(layer: CanvasLayer) -> String:
+	var world: Guide = Guide.new()
+	world._stand(Vector2.ZERO)
+	QuickStart.offer_next = false
+	var old := ControlsGuideUI.new()
+	layer.add_child(old)
+	await world._frames()
+	if layer.get_child_count() != 1 or QuickStart.seen():
+		return "An old farm got the sheet."
+	old.free()
+	var other := Control.new()
+	other.add_to_group(QuestsUI.MODAL_GROUP)
+	layer.add_child(other)
+	QuickStart.offer_next = true
+	var guide := ControlsGuideUI.new()
+	layer.add_child(guide)
+	await world._frames()
+	if QuickStart.seen():
+		return "First days opened over a panel."
+	CoopWalkers.out.erase(HOST)
+	other.free()
+	await world._frames()
+	if QuickStart.seen():
+		return "First days opened while driving."
+	world._stand(Vector2.ZERO)
+	await world._frames(6)
+	var sheet := layer.get_child(-1) as QuickStart
+	if not QuickStart.seen() or sheet == null or not sheet._close.has_focus():
+		return "No first sheet on foot."
+	if sheet._lines.size() != 6 or not sheet._lines[5].text.contains(Controls.prompt(&"phone_toggle")) or Text.new()._outside(sheet) != "":
+		return "The sheet did not fit or use the phone binding."
+	var book: RefCounted = preload("res://tests/test_handbook.gd").new()
+	layer.get_viewport().push_input(book._key(KEY_ESCAPE))
+	await world._frames()
+	if RoverController.input_blocked or layer.get_child_count() != 1:
+		return "Escape left the farm blocked."
+	guide.free()
+	QuickStart.offer_next = true
+	guide = ControlsGuideUI.new()
+	layer.add_child(guide)
+	await world._frames()
+	if layer.get_child_count() != 1:
+		return "The sheet opened twice."
+	for pad: bool in [true, false]:
+		guide.open()
+		(guide._buttons.get_child(1) as Button).pressed.emit()
+		await world._frames(4)
+		sheet = layer.get_child(-1) as QuickStart
+		if sheet == null or guide.visible:
+			return "No sheet from the controls."
+		if pad:
+			layer.get_viewport().push_input(book._pad(JOY_BUTTON_B))
+		else:
+			for pressed: bool in [true, false]:
+				var click := InputEventMouseButton.new()
+				click.button_index = MOUSE_BUTTON_LEFT
+				click.pressed = pressed
+				click.position = sheet._close.get_global_rect().get_center()
+				layer.get_viewport().push_input(click, true)
+		await world._frames()
+		if not guide.visible or not guide._close_button.has_focus() or not RoverController.input_blocked:
+			return "Closing lost the controls."
+		guide.close()
+	return "Controls left the rover blocked." if RoverController.input_blocked else ""
