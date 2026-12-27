@@ -809,15 +809,15 @@ shape = SubResource("BayPost")
 position = Vector3(2.1, 1.3, 1.2)
 shape = SubResource("BayPost")
 
-[node name="SatelliteRelay" type="Node3D" parent="WorldView/WorldViewport/World" unique_id=2137581624 node_paths=PackedStringArray("uplink_point", "beacon", "spool_visual", "mast_model")]
+[node name="SatelliteRelay" type="Node3D" parent="WorldView/WorldViewport/World" unique_id=2137581624 node_paths=PackedStringArray("uplink_point", "beacon", "mast_model")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -70, 0, -70)
 script = ExtResource("3_relay")
 uplink_point = NodePath("Dish")
 beacon = NodePath("Dish/Beacon")
-spool_visual = NodePath("SpoolBay")
 mast_model = NodePath("MastModel")
 
 [node name="Mast" type="CSGCylinder3D" parent="WorldView/WorldViewport/World/SatelliteRelay" unique_id=2013150468]
+visible = false
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 0)
 height = 16.0
 material = SubResource("MatRelay")
@@ -826,6 +826,7 @@ material = SubResource("MatRelay")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 15.5, 2)
 
 [node name="DishMesh" type="CSGSphere3D" parent="WorldView/WorldViewport/World/SatelliteRelay/Dish" unique_id=425951318]
+visible = false
 radius = 1.5
 material = SubResource("MatRelay")
 
@@ -833,13 +834,6 @@ material = SubResource("MatRelay")
 position = Vector3(-2, 1.75, -2)
 light_color = Color(0.3, 0.85, 1, 1)
 omni_range = 25.0
-
-[node name="SpoolBay" type="CSGCylinder3D" parent="WorldView/WorldViewport/World/SatelliteRelay"]
-position = Vector3(2, 3, 0)
-visible = false
-radius = 0.4
-height = 0.8
-material = SubResource("MatCyanGlow")
 
 [node name="Rover" type="CharacterBody3D" parent="WorldView/WorldViewport/World" unique_id=221386182 node_paths=PackedStringArray("satellite_relay", "soil_grid", "antenna", "ore_fissures_root", "boulders_root", "ground")]
 unique_name_in_owner = true

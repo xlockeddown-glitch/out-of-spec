@@ -8,8 +8,6 @@ extends Node3D
 ## Dish position used as the ray target. Falls back to this node's origin.
 @export var uplink_point: Node3D
 @export var beacon: OmniLight3D
-## Shown only while a spool is slotted.
-@export var spool_visual: Node3D
 ## Voxel model; its emit_fiber part lights up only while a spool is slotted.
 @export var mast_model: ModelSlot
 @export var beacon_energy_base: float = 1.0
@@ -24,9 +22,34 @@ const DISH_AT := Vector3(2.0, 15.5, 2.0)
 const DISH_HALF_M: float = 1.5
 
 
+var _lamps: Array[MeshInstance3D] = []
+var _poll_s: float = 0.0
+
+
 func _ready() -> void:
+	if mast_model:
+		for part: String in ["emit_beacon", "emit_bay_lamp", "emit_fiber"]:
+			var lamp := mast_model.find_child(part, true, false) as MeshInstance3D
+			if lamp:
+				_lamps.append(lamp)
+	_process(0.0)
 	GameState.relay_changed.connect(_apply_upgrade)
 	_apply_upgrade(GameState.relay_slotted)
+
+
+func _process(delta: float) -> void:
+	_poll_s -= delta
+	if _poll_s > 0.0:
+		return
+	_poll_s = RoadLamps.POLL_S
+	var lit: bool = RoadLamps.glow_now()
+	if beacon:
+		beacon.visible = lit
+	for lamp: MeshInstance3D in _lamps:
+		var mat := lamp.get_active_material(0) as BaseMaterial3D
+		# ModelSlot gives each lamp a private material with black albedo.
+		mat.emission_enabled = lit
+		mat.albedo_color = Color.BLACK if lit else mat.emission
 
 
 func get_uplink_point() -> Vector3:
@@ -36,7 +59,5 @@ func get_uplink_point() -> Vector3:
 func _apply_upgrade(slotted: bool) -> void:
 	if beacon:
 		beacon.light_energy = beacon_energy_upgraded if slotted else beacon_energy_base
-	if spool_visual:
-		spool_visual.visible = slotted
 	if mast_model:
 		mast_model.set_part_visible("emit_fiber", slotted)

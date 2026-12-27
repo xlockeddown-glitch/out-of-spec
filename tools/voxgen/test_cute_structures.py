@@ -18,6 +18,8 @@ CONTRACTS = json.loads((Path(__file__).resolve().parent / "model_contracts.json"
 
 def contract_bounds(name):
     contract = CONTRACTS[name]
+    if "render_bounds" in contract:
+        return tuple(contract["render_bounds"])
     return tuple(contract["min"]) + tuple(contract["max"])
 
 
@@ -345,7 +347,7 @@ def test_slab_rounding_and_symmetry():
 
 
 
-@pytest.mark.parametrize("name", [*cs.SCULPTS, *cs.CANOPIES])
+@pytest.mark.parametrize("name", [*cs.SCULPTS, *cs.CANOPIES, "relay_mast"])
 def test_smooth_export_parts_and_geometry(name):
     import numpy as np
 

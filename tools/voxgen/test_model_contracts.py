@@ -37,6 +37,7 @@ ALLOWED_ROOT_DIFFS: dict[str, str] = {
 
 # Intentional part (child node) differences in cute replacements, listed explicitly by model name.
 ALLOWED_PART_DIFFS: dict[str, list[str]] = {
+    "relay_mast": ["dish", "emit_bay_lamp", "emit_beacon", "emit_fiber", "mast", "receiver"],
     # Single-"Body" mesh exports from cute_nature.py and cute_props.py (for HillDressing / scatter loaders).
     "basalt_column_cluster": ["Body"],
     "boulder_a": ["Body"],
@@ -225,7 +226,12 @@ def validate_cute_glb(name: str, data: bytes, contract: dict) -> None:
     g_min = np.asarray(info["min"], dtype=float)
     g_max = np.asarray(info["max"], dtype=float)
 
-    if name in CREATURE_TOLERANCE:
+    if "render_bounds" in contract:
+        # The old plinth extended outside the tower's hover box.
+        assert np.allclose(np.r_[g_min, g_max], contract["render_bounds"], atol=1e-5, rtol=0), name
+        assert g_min[1] == c_min[1] == 0 and g_max[1] == c_max[1]
+        assert np.all(g_min >= c_min) and np.all(g_max <= c_max)
+    elif name in CREATURE_TOLERANCE:
         tol = CREATURE_TOLERANCE[name]
         want_size = np.asarray(contract["size_voxels"], dtype=float)
         got_size = g_max - g_min

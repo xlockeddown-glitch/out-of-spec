@@ -2329,6 +2329,8 @@
   "reed_stage_wilted": {"root": "reed_stage_wilted", "parts": ["crop"], "min": [-5.5, 0.0, -5.5], "max": [5.5, 9.0, 5.5], "sha256": null, "origin": "ground level", "unit": 0.1, "triangle_budget": 6200},
   "relay_mast": {
     "root": "relay_mast",
+    "render_bounds": [-3, 0, -3, 5.103111, 35, 6.60818],
+    "triangle_budget": 12000,
     "parts": [
       "emit_bay_lamp",
       "emit_beacon",
