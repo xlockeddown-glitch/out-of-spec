@@ -85,7 +85,9 @@ func _input(event: InputEvent) -> void:
 	if _bar == null or Pads.is_key_down(KEY_ALT):
 		return
 	if event is InputEventMouseButton:
-		if event.button_index != MOUSE_BUTTON_LEFT or (event.pressed and not _track.get_global_rect().has_point(event.position)):
+		# CLOSE needs its own release. Only take one that began on the track.
+		if event.button_index != MOUSE_BUTTON_LEFT or (not event.pressed and not _held) \
+				or (event.pressed and not _track.get_global_rect().has_point(event.position)):
 			return
 	elif not _track.has_focus() or not (event.is_action(&"interact") or event.is_action(&"ui_accept")):
 		return

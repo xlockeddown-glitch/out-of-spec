@@ -93,6 +93,8 @@ func _finish(quality: int) -> void:
 		return
 	if quality < 700:
 		words += " A tricky one. You still got it!"
+	elif reply.count == 1:
+		words += " No room for a second one."
 	_title.text = "Lucky find!"
 	_hint.text = words
 	_finish_time = 0
@@ -132,7 +134,9 @@ func _input(event: InputEvent) -> void:
 		return
 	var dig: bool = _bar != null and _bar.style == "dig"
 	if event is InputEventMouseButton:
-		if event.button_index != MOUSE_BUTTON_LEFT or (event.pressed and not _track.get_global_rect().has_point(event.position)):
+		# CLOSE needs its own release. Only take one that began on the track.
+		if event.button_index != MOUSE_BUTTON_LEFT or (not event.pressed and not _held) \
+				or (event.pressed and not _track.get_global_rect().has_point(event.position)):
 			return
 		if event.pressed and dig:
 			_bar.select(clampi(floori(4 * (event.position.x - _track.global_position.x) / _track.size.x), 0, 3))

@@ -20,6 +20,7 @@ func test_calendar_and_mastery() -> String:
 		for i: int in Forage.KINDS[kind].spots:
 			ids.append("%s_%d" % [kind, i])
 	for world_seed: int in [0, 1, 7, 384, 793, 424242]:
+		var held: int = lucky
 		for day: int in range(1, 301):
 			days += 1
 			var before: int = lucky
@@ -40,11 +41,13 @@ func test_calendar_and_mastery() -> String:
 			met += int(lucky > before)
 			if lucky - before > 2:
 				return "Too many lucky finds."
+		if lucky - held < 90 or lucky - held > 210:
+			return "Seed %d has %d lucky finds in 300 days." % [world_seed, lucky - held]
 	var scale: float = 1.0 / days
 	print("Forage per day: ", met * scale, " lucky days, ", lucky * scale, " items, ", value * scale,
 		" CR, brush share ", buried * scale / 17, " games ", Vector3(games[0], games[1], games[2]) * scale,
 		" XP ", Vector3(bonus[0], bonus[1], bonus[2]) * scale)
-	if met * scale < 0.5 or absf(lucky * scale / 29 - 0.05) > 0.005 or absf(buried * scale / 17 - 0.25) > 0.035:
+	if lucky * scale < 0.4 or lucky * scale > 0.6 or absf(buried * scale / 17 - 0.25) > 0.035:
 		return "The farm draw drifted."
 	for id: String in ["stone_0", "salt_0", "ore_0", "star_0"]:
 		var style: String = {"stone_0": "brush", "salt_0": "lift", "ore_0": "dig", "star_0": "glow"}[id]
@@ -90,16 +93,20 @@ func _pay(farm: GameStateScript, _today: Array[Dictionary]) -> String:
 	for odd: bool in [false, true]:
 		var id: String = _stone(odd)
 		var day: int = GameClock.get_day_index()
-		farm.stone = StonePieces.MAX_STONE - int(odd)
+		farm.stone = StonePieces.MAX_STONE
 		if _open(farm, id).ok:
 			return "Started without room."
 		farm.stone = 0
 		var start: Dictionary = _open(farm, id)
 		if not start.ok or start.size() != 3:
 			return "Bad opening %s" % [start]
-		farm.stone = StonePieces.MAX_STONE - int(odd)
-		if _finish_find(farm, 850).ok or not farm.forage_taken.is_empty():
+		farm.stone = StonePieces.MAX_STONE
+		if _finish_find(farm, 850).get("reason") != "The stone store is full. The find is still here." or not farm.forage_taken.is_empty():
 			return "Finished without room."
+		farm.stone = StonePieces.MAX_STONE - 1
+		if not _open(farm, id).ok or _finish_find(farm, 850).get("count") != 1 or farm.stone != StonePieces.MAX_STONE or id not in farm.forage_taken_today():
+			return "The last space should hold one."
+		farm.forage_taken = {}
 		farm.stone = 0
 		var base: int = farm.skill_xp("scavenging", ME)
 		if farm.take_forage(id, day, ME) != "" or farm.stone != 1 or farm.skill_xp("scavenging", ME) != base + 4:
@@ -114,6 +121,52 @@ func _pay(farm: GameStateScript, _today: Array[Dictionary]) -> String:
 				return "Wrong payment at %d." % quality
 			farm.forage_taken = {}
 	return ""
+
+
+func test_one_press_action_cannot_skip_an_odd_find() -> String:
+	return Ground.new()._with_farm(func(farm: GameStateScript, _today: Array[Dictionary]) -> String:
+		farm.local_player_id = ME
+		farm.walkers_node.farm = farm
+		var previous: Node = FarmCommands.state
+		var walkers: Node = FarmCommands.walkers
+		var guest: bool = FarmCommands.guest
+		FarmCommands.state = farm
+		FarmCommands.walkers = farm.walkers_node
+		FarmCommands.guest = false
+		var why: String = _skip(farm)
+		FarmCommands.state = previous
+		FarmCommands.walkers = walkers
+		FarmCommands.guest = guest
+		return why)
+
+
+func _skip(farm: GameStateScript) -> String:
+	for odd: bool in [true, false]:
+		var id: String = _stone(odd)
+		var day: int = GameClock.get_day_index()
+		Ground.new()._stand(farm, ZoneDepth.find_in(Forage.current(farm.world_seed), id).at)
+		var why: String = FarmCommands.execute(ME, &"take_forage", [id, day])
+		if why != ("Take a closer look first." if odd else "") or farm.stone != int(not odd) or (id in farm.forage_taken_today()) == odd:
+			return "Odd %s: '%s' and %d stone." % [odd, why, farm.stone]
+	return ""
+
+
+func test_reach_at_the_start_and_the_finish() -> String:
+	return Ground.new()._with_farm(_reach)
+
+
+func _reach(farm: GameStateScript, _today: Array[Dictionary]) -> String:
+	var id: String = _stone(false)
+	var at: Vector2 = ZoneDepth.find_in(Forage.current(farm.world_seed), id).at
+	Ground.new()._stand(farm, at + Vector2.RIGHT * (Forage.REACH_M + 0.1))
+	if farm.forage_start(id, GameClock.get_day_index(), 0, false, ME).get("reason") != "Walk a little closer." or farm._foraging.has(ME):
+		return "Started from too far away."
+	if not _open(farm, id).ok:
+		return "Could not start beside it."
+	Ground.new()._stand(farm, at + Vector2.RIGHT * (Forage.REACH_M + 0.1))
+	if _finish_find(farm, 900).get("reason") != "Walk a little closer." or farm.stone != 0 or not farm.forage_taken.is_empty():
+		return "Finished from too far away."
+	return "" if _open(farm, id).ok and _finish_find(farm, 900).ok else "Walking off lost the find."
 
 
 func test_reservations_and_forgeries() -> String:
@@ -231,6 +284,18 @@ func _simulate(style: String, mode: int, delay: int) -> float:
 				return -10000
 			return bar.result() / 10.0
 	return -10000
+
+
+# Hold for the same time inside the ordinary band, but outside the odd one.
+func test_odd_band_is_narrower() -> String:
+	for mode: int in [MinigameSettings.Mode.STANDARD, MinigameSettings.Mode.RELAXED, MinigameSettings.Mode.SHARP]:
+		var bars: Array[ForageBar] = [ForageBar.new("brush", mode), ForageBar.new("lucky", mode)]
+		var off: float = (bars[0].width + bars[0].width * 0.8) / 2
+		for bar: ForageBar in bars:
+			bar.marker = bar.target - off
+		if bars[1].width > bars[0].width * 0.85 or bars[0].accuracy() <= 0 or bars[1].accuracy() != 0:
+			return "Mode %d: odd %f beside %f." % [mode, bars[1].width, bars[0].width]
+	return ""
 
 
 func test_simulated_player() -> String:
@@ -383,6 +448,132 @@ func _exercise(root: Window, phone: FieldPhoneHUD, view: ForageView) -> String:
 		if calls.has(&"forage_cancel") == host.pay:
 			return "Wrong reservation after " + way
 	return ""
+
+
+func _click(root: Window, at: Vector2, pressed: bool) -> void:
+	var move := InputEventMouseMotion.new()
+	move.position = at
+	move.global_position = at
+	root.push_input(move, true)
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.position = at
+	event.global_position = at
+	event.pressed = pressed
+	root.push_input(event, true)
+
+
+func test_mouse_closes_and_plays_through_the_viewport() -> String:
+	return await preload("res://tests/test_planboard_kestrel_ui.gd").new()._with_state(_mouse)
+
+
+func _mouse() -> String:
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	var before: Callable = FarmCommands.remote
+	var outside: Dictionary = CoopWalkers.out.duplicate(true)
+	var calls: Array[StringName] = []
+	FarmCommands.guest = true
+	FarmCommands.remote = func(action: StringName, _args: Array) -> Variant:
+		calls.append(action)
+		if action in [&"forage_cancel", &"mine_cancel"]:
+			return ""
+		return {"ok": true, "style": "brush", "ticket": 42}
+	CoopWalkers.stand(GameState.local_player_id, Vector3.ZERO)
+	var why: String = ""
+	for game: String in ["forage", "mine"]:
+		var page: GatherPanel = ForageUI.new() if game == "forage" else MiningUI.new()
+		root.add_child(page)
+		page.set_process(false)
+		if page is ForageUI:
+			page._find = {"id": "stone_0", "kind": "stone", "at": Vector2.ZERO}
+			page._ask(false)
+		else:
+			page._pending = true
+			page._begin("steady", MinigameSettings.Mode.STANDARD)
+		for frame: int in 2:
+			await root.get_tree().process_frame
+		_click(root, page._track.get_global_rect().get_center(), true)
+		if not page._held:
+			why = "The %s track missed a press." % game
+		_click(root, page._track.get_global_rect().get_center(), false)
+		if page._held or page._closed or page._bar == null:
+			why = "The %s track missed a release." % game
+		var button: Button = page.find_children("*", "Button", true, false)[0]
+		var at: Vector2 = button.get_global_rect().get_center()
+		_click(root, at, true)
+		_click(root, at, false)
+		if not page._closed or not calls.has(StringName(game + "_cancel")):
+			why = "CLOSE did nothing with the mouse in " + game
+			page.close()
+	CoopWalkers.out.assign(outside)
+	FarmCommands.remote = before
+	return why
+
+
+func test_tap_or_hold_on_a_mastered_find() -> String:
+	return await preload("res://tests/test_planboard_kestrel_ui.gd").new()._with_state(_mastered)
+
+
+func _mastered() -> String:
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	var before: Callable = FarmCommands.remote
+	var outside: Dictionary = CoopWalkers.out.duplicate(true)
+	var calls: Array = []
+	FarmCommands.guest = true
+	FarmCommands.remote = func(action: StringName, args: Array) -> Variant:
+		calls.append([action, args])
+		return {"ok": true, "style": "brush", "ticket": 42} if action == &"forage_start" else ""
+	CoopWalkers.stand(GameState.local_player_id, Vector3.ZERO)
+	var why: String = ""
+	for way: String in ["key", "mouse", "hold"]:
+		calls.clear()
+		var page := ForageUI.new()
+		root.add_child(page)
+		page.set_process(false)
+		page.start({"id": "stone_0", "kind": "stone", "at": Vector2.ZERO}, 7, true)
+		page._process(0.37)
+		if page._panel.visible or not calls.is_empty():
+			why = "Asked before the choice."
+		if way == "hold":
+			page._process(0.02)
+			if calls != [[&"forage_start", ["stone_0", 7, MinigameSettings.mode(), true]]] or page._bar == null or not page._panel.visible:
+				why = "Holding gave %s." % [calls]
+			page.close()
+		else:
+			if way == "mouse":
+				_click(root, Vector2(9, 9), false)
+			else:
+				var key: InputEventKey = preload("res://tests/test_claim_world.gd").new()._press(KEY_E)
+				key.pressed = false
+				root.push_input(key)
+			if calls != [[&"take_forage", ["stone_0", 7]]] or not page.paid or not page._closed:
+				why = "A tap by %s gave %s." % [way, calls]
+				page.close()
+	CoopWalkers.out.assign(outside)
+	FarmCommands.remote = before
+	return why
+
+
+func test_last_space_is_explained() -> String:
+	return await preload("res://tests/test_planboard_kestrel_ui.gd").new()._with_state(func() -> String:
+		var root: Window = (Engine.get_main_loop() as SceneTree).root
+		var before: Callable = FarmCommands.remote
+		FarmCommands.guest = true
+		FarmCommands.remote = func(_action: StringName, _args: Array) -> Variant:
+			return {"ok": true, "count": 1}
+		var why: String = ""
+		for quality: int in [600, 800]:
+			var page := ForageUI.new()
+			root.add_child(page)
+			page.set_process(false)
+			page._find = {"id": "stone_0", "kind": "stone", "at": Vector2.ZERO}
+			page._odd = true
+			page._finish(quality)
+			if page.words.ends_with("No room for a second one.") != (quality == 800):
+				why = "Quality %d said: %s" % [quality, page.words]
+			page.close()
+		FarmCommands.remote = before
+		return why)
 
 
 func test_bend_brush_and_still_prize() -> String:

@@ -19858,10 +19858,6 @@ func forage_start(find_id: String, layout_day: int, mode: int, play: bool, playe
 	if mode not in MinigameSettings.Mode.values() or not ForageBar.BEATS.has(style):
 		return {"ok": false, "reason": "There is no game here."}
 	var find: Dictionary = ZoneDepth.find_in(Forage.current(world_seed), find_id)
-	if style == "lucky":
-		why = TradeRules.room_problem(self, Forage.good(find.kind), 2)
-		if why != "":
-			return {"ok": false, "reason": why}
 	var ticket: int = Time.get_ticks_usec()
 	_foraging[who] = {"id": find_id, "day": layout_day, "at": find.at, "style": style,
 		"mode": mode, "ticket": ticket, "started": Time.get_ticks_msec()}
@@ -19881,10 +19877,14 @@ func forage_finish(ticket: int, quality: int, player_id: String = "") -> Diction
 			or (play.mode == MinigameSettings.Mode.OFF and quality != MiningBar.OFF_SCORE) \
 			or not MiningBar.beats_in_time(ForageBar.BEATS[play.style], Time.get_ticks_msec() - play.started, play.mode):
 		return over
-	var extra: bool = play.style == "lucky" and quality >= 700
-	var why: String = _forage_problem(play.id, play.day, who, int(extra))
+	var good: String = Forage.good(play.id.get_slice("_", 0))
+	var why: String = _forage_problem(play.id, play.day, who)
 	if why != "":
+		# A friend may fill the last space during the round. The find waits on the ground.
+		if why == TradeRules.room_problem(self, good, 1):
+			why += " The find is still here."
 		return {"ok": false, "reason": why}
+	var extra: bool = play.style == "lucky" and quality >= 700 and TradeRules.room_problem(self, good, 2) == ""
 	_collect_forage(play.id, who, int(extra), quality >= 850, play.style == "lucky")
 	return {"ok": true, "count": 1 + int(extra)}
 
@@ -19897,7 +19897,7 @@ func take_forage(find_id: String, layout_day: int, player_id: String = "") -> St
 	return why
 
 
-func _forage_problem(find_id: String, layout_day: int, who: String, extra: int = 0) -> String:
+func _forage_problem(find_id: String, layout_day: int, who: String) -> String:
 	var day: int = GameClock.get_day_index()
 	if FarmCommands.guest or place_of(who) != ZonePresence.FARM or not _walkers().is_out_on_farm(who):
 		return "Walk over to pick it up."
@@ -19927,7 +19927,7 @@ func _forage_problem(find_id: String, layout_day: int, who: String, extra: int =
 	for other: Dictionary in _foraging.values():
 		if other.id == find_id:
 			return "Your friend is on it."
-	return TradeRules.room_problem(self, Forage.good(find.kind), spec.count + extra)
+	return TradeRules.room_problem(self, Forage.good(find.kind), spec.count)
 
 
 func _collect_forage(find_id: String, who: String, extra: int = 0, great: bool = false, lucky: bool = false) -> void:

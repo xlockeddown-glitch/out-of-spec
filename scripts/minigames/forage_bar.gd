@@ -13,18 +13,17 @@ static var _day: int = -1
 static var _odd: Array[String] = []
 
 
-# A pearl keeps its draw across dawn. Leave a slot for either morning of this farm day.
+# About one odd find every two days: a pearl on 1 morning in 20, another kind on 9 in 20.
+# A pearl keeps its draw across dawn, and never comes two mornings running.
 static func lucky(world_seed: int, day: int, id: String, early: bool = false) -> bool:
 	var morning: int = day + int(early and id.begins_with("dew_"))
 	if morning != _day or world_seed != _seed:
 		_day = morning
 		_seed = world_seed
 		_odd = []
-		var pearl: int = posmod(morning + hash(world_seed), 7)
-		if pearl == 0:
+		if posmod(morning + hash(world_seed), 20) == 0:
 			_odd.append("dew_%d" % (hash([world_seed, morning, "pearl"]) % 3))
-		var draw: int = hash([world_seed, morning, "lucky"]) % 100
-		var count: int = int(draw < 83) + int(draw < 72 and pearl not in [0, 6])
+		var count: int = int(hash([world_seed, morning, "lucky"]) % 100 < 45)
 		var ranked: Array[String] = []
 		for kind: String in Forage.KINDS:
 			if kind not in ["list", "print", "dew"]:
