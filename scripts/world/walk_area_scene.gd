@@ -278,13 +278,12 @@ func _ready() -> void:
 
 ## A level changes rates and the visit allowance, never air or stamina already spent.
 func _apply_perks() -> void:
-	var who: String = GameState.local_player_id
-	stamina.run_mult = GameState.skill_perk("run_drain", who)
-	stamina.climb_mult = GameState.skill_perk("climb_drain", who)
-	stamina.refill_mult = GameState.skill_perk("stamina_refill", who)
-	state.air_perk = GameState.skill_perk("air_use", who)
-	state.extra_refills = int(GameState.skill_perk("extra_refills", who))
-	state.lamp_mult = GameState.skill_perk("lamp_reach", who)
+	stamina.run_mult = GameState.skill_perk("run_drain", GameState.local_player_id)
+	stamina.climb_mult = GameState.skill_perk("climb_drain", GameState.local_player_id)
+	stamina.refill_mult = GameState.skill_perk("stamina_refill", GameState.local_player_id)
+	state.air_perk = GameState.skill_perk("air_use", GameState.local_player_id)
+	state.extra_refills = int(GameState.skill_perk("extra_refills", GameState.local_player_id))
+	state.lamp_mult = GameState.skill_perk("lamp_reach", GameState.local_player_id)
 	if _torch != null:
 		_update_torch()
 	if _readout != null:
