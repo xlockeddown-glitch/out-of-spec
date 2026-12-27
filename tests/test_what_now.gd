@@ -440,23 +440,121 @@ func test_a_choice_goes_to_the_next_scene_but_not_to_a_loaded_farm() -> String:
 		return "")
 
 
-## Asks done under the ground or in the dome are listed there too, and never where they can't be done.
+## An ask done under the ground is listed there too, and not in another place away from home.
 func test_asks_are_listed_where_they_are_done() -> String:
 	return await _farm_phone(func(_keys: Phone, _hud: FieldPhoneHUD) -> String:
-		for ask: Array in [["daily_orin_vents", GameState.TUNNELS_ZONE], ["daily_roz_rover", ZonePresence.DOME]]:
+		_ask_for("daily_orin_vents")
+		for place: String in [GameState.TUNNELS_ZONE, ZonePresence.DOME]:
+			GameState.player_places[HOST] = [place, 0]
+			var quest: Dictionary = DataManager.get_record(&"quests", "daily_orin_vents", "quests")
+			if not QuestEngine.offer_holds(GameState, quest.offer, [HOST], HOST):
+				return "The vents can't be tried: the offer does not hold."
+			if (_of("Today").get("id") == "daily_orin_vents/samples") != (place == GameState.TUNNELS_ZONE):
+				return "In %s: %s" % [place, _of("Today")]
+		return "")
+
+
+## Sets the true litres, and the gauge's error so that it reads `shown`.
+func _tank(liters: float, shown: float) -> void:
+	GameState.rover_fuel[GameState.ROVER] = liters
+	GameState.get_sensor(GameState.FUEL_GAUGE_ID).error = shown - liters
+
+
+func _is_fuel() -> bool:
+	return _of("Farm").get("id") == "fuel"
+
+
+func test_the_fuel_row_goes_by_the_gauge() -> String:
+	return await _farm_phone(func(_keys: Phone, _hud: FieldPhoneHUD) -> String:
+		GameState.fuel_in_hand[HOST] = RoverFuel.CAN_L
+		_tank(1.0, 1.0)
+		if not _is_fuel():
+			return "A low tank has no row: %s" % [_of("Farm")]
+		_tank(1.0, 2.5)
+		if _is_fuel():
+			return "The row knows the true litres behind a high reading."
+		_tank(3.0, 1.5)
+		if not _is_fuel():
+			return "A low reading has no row: %s" % [_of("Farm")]
+		_tank(1.0, 1.0)
+		if GameState.set_tag_out(GameState.FUEL_GAUGE_ID, true) != "":
+			return "Could not tag the gauge."
+		if _is_fuel():
+			return "The row reads a gauge that is tagged out."
+		return "")
+
+
+func test_the_tractor_lock_hides_its_rows() -> String:
+	return await _farm_phone(func(_keys: Phone, _hud: FieldPhoneHUD) -> String:
+		GameState.mine_gate_open = true
+		GameState.fuel_in_hand[HOST] = RoverFuel.CAN_L
+		_tank(1.0, 1.0)
+		var ids: Callable = func() -> Array:
+			var out: Array = []
+			for id: String in ["crop", "fuel", "mine"]:
+				if WhatNow._has(WhatNow.shortlist(GameState, HOST, [id], id), id):
+					out.append(id)
+			return out
+		_ripe()
+		if ids.call() != ["crop", "fuel", "mine"]:
+			return "Not all the tractor rows are there: %s" % [ids.call()]
+		GameState.tractor_job = GameState.TRACTOR_JOB_RUN
+		if ids.call() != []:
+			return "Rows for a locked tractor: %s" % [ids.call()]
+		return "")
+
+
+## Away from home a choice waits, even while it is blocked, and goes as soon as it is done.
+func test_a_choice_done_while_away_is_cleared() -> String:
+	return await _farm_phone(func(_keys: Phone, hud: FieldPhoneHUD) -> String:
+		hud._toggle()
+		var group: String = GameState.animal_group_ids()[0]
+		var fed: Callable = func(on: bool) -> void:
+			GameState.animal_groups[group] = GameState.animal_state(group).merged({"fed_today": on}, true)
+		var none: Callable = func() -> void: pass
+		var cases: Array[Array] = [
+			["missing_blocks/find", func() -> void: GameState.player_quest_state[HOST]["missing_blocks"] = Guide.new()._entry(), none,
+				func() -> void:
+					for x: int in 3:
+						GameState.found_blocks[Vector2i(x, 0)] = true
+					GameState.update_quests([HOST], false)],
+			["fuel", func() -> void: GameState.fuel_in_hand[HOST] = RoverFuel.CAN_L; _tank(1.0, 1.0),
+				func() -> void: GameState.set_tag_out(GameState.FUEL_GAUGE_ID, true),
+				func() -> void: GameState.set_tag_out(GameState.FUEL_GAUGE_ID, false); _tank(11.0, 11.0)],
+			["feed/" + group, func() -> void: GameState.feed_bin = {"radish": 9}; fed.call(false),
+				func() -> void: GameState.feed_bin = {}, fed.bind(true)],
+			["crop", _ripe, func() -> void: GameState.tractor_job = GameState.TRACTOR_JOB_RUN,
+				func() -> void: GameState.plantings.clear()],
+			["mine", func() -> void: GameState.tractor_job = GameState.TRACTOR_JOB_DONE; GameState.mine_gate_open = true,
+				func() -> void: GameState.mine_gate_open = false,
+				func() -> void:
+					var mine: WalkAreaState = GameState.walk_area_state(MineCrawl.ID)
+					mine.node_taken_days["stone_seam"] = floori(GameClock.elapsed_days)
+					GameState.save_walk_area(MineCrawl.ID, mine)],
+		]
+		# What is lying about today, whichever kind it is.
+		var lost: String = str(_of("Little").get("id"))
+		cases.append([lost, none, none,
+			func() -> void: GameState.forage_taken = {"day": GameClock.get_day_index(), "ids": [lost]}])
+		for case: Array in cases:
+			GameState.player_places[HOST] = [ZonePresence.FARM, 0]
 			GameState.player_quest_state = {HOST: {}}
-			_ask_for(ask[0])
-			GameState.rover_condition[GameState.ROVER] = 50.0
-			GameState.parts["service_bracket"] = 20
-			GameState.credits = 1000
-			for place: String in [GameState.TUNNELS_ZONE, ZonePresence.DOME]:
-				GameState.player_places[HOST] = [place, 0]
-				var quest: Dictionary = DataManager.get_record(&"quests", ask[0], "quests")
-				var can: bool = QuestEngine.offer_holds(GameState, quest.offer, [HOST], HOST)
-				if place == ask[1] and not can:
-					return "%s can't be tried: its offer does not hold." % ask[0]
-				if str(_of("Today").get("id", "")).begins_with(ask[0]) != (place == ask[1]):
-					return "%s in %s: %s" % [ask[0], place, _of("Today")]
+			case[1].call()
+			# As if it had come up on this day's list.
+			hud._choice = {"id": case[0], "kind": "Little"} if case[0] == "mine" else {}
+			hud._refresh_ideas()
+			if hud._choice.get("id") != case[0] and not _take(hud, case[0]):
+				return "%s was not there to choose: %s" % [case[0], _shown(hud)]
+			GameState.player_places[HOST] = [GameState.TUNNELS_ZONE, 0]
+			case[2].call()
+			_tick(hud)
+			var row: Array[Dictionary] = hud._ideas.filter(func(idea: Dictionary) -> bool: return idea.id == case[0])
+			if hud._choice.get("id") != case[0] or row.size() != 1 or row[0].why != "Choose again to let go.":
+				return "%s does not wait in the tunnels: %s" % [case[0], hud._ideas]
+			case[3].call()
+			_tick(hud)
+			if not hud._choice.is_empty() or case[0] in _shown(hud):
+				return "%s stayed after it was done: %s" % [case[0], hud._ideas]
 		return "")
 
 

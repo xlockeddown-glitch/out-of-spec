@@ -3,9 +3,10 @@ extends RefCounted
 ## A read-only shortlist. The destination may be a walk away. Only the host
 ## checks distance and takes the action when the player gets there.
 
-## The asks of the farm that are done somewhere else, by their step's counter.
+## The asks of the farm that are done somewhere else, by their step's counter. Only places
+## with a field phone: the dome has none, so its asks are listed on the farm alone.
 const DONE_AT: Dictionary[String, String] = {
-	"find:lava_tubes:vent_sample": GameState.TUNNELS_ZONE, "cook_*": ZonePresence.DOME, "repair_rover": ZonePresence.DOME,
+	"find:lava_tubes:vent_sample": GameState.TUNNELS_ZONE,
 }
 ## Closer to the middle of the farm than this, a lost thing has no side.
 const MIDDLE_M: float = 25.0
@@ -102,13 +103,13 @@ static func _first(rows: Array[Dictionary], wanted: Array[String]) -> Dictionary
 
 
 ## Whether a chosen idea waits for its player, who is somewhere it can't be done. A quest's
-## waits only while that same step is open. The farm looks at the rest when they are home.
+## waits only while that same step is open, the rest until they are done.
 static func waits(farm: Node, who: String, choice: Dictionary) -> bool:
 	if farm.place_of(who) == ZonePresence.FARM:
 		return false
 	var id: String = choice.id
 	if choice.kind in ["Farm", "Little"] or id.begins_with("bench/") or id.begins_with("job/"):
-		return true
+		return not _done(farm, who, choice)
 	for row: Dictionary in QuestLog.of(farm, who).open:
 		if not id.begins_with(row.id + "/"):
 			continue
@@ -118,6 +119,51 @@ static func waits(farm: Node, who: String, choice: Dictionary) -> bool:
 		return QuestLog.open_step(quest, entry).id == id.get_slice("/", 1) \
 			and (not QuestEngine.is_daily(quest) or entry.accepted == GameClock.get_day_index())
 	return false
+
+
+## Whether a farm row was done while its player was away, by them or a friend. One that is
+## only blocked for now is not done.
+static func _done(farm: Node, who: String, choice: Dictionary) -> bool:
+	var id: String = choice.id
+	var day: int = GameClock.get_day_index()
+	var name: String = id.get_slice("/", 1)
+	match id.get_slice("/", 0):
+		"crop":
+			return not farm.plantings.keys().any(farm.is_crop_ready)
+		"fuel":
+			return not farm.is_tagged(GameState.FUEL_GAUGE_ID) and not _fuel_low(farm, farm.rover_for(who))
+		"feed":
+			return farm.animal_fed_today(name)
+		"gift":
+			return farm.animal_gifts_waiting(name) == 0
+		"cal":
+			var sensor: DriftingSensor = farm.get_sensor(name)
+			return sensor == null or not sensor.is_overdue(day)
+		"water":
+			return farm.cistern_liters > 0
+		"bench":
+			return not farm.active_jobs.any(func(job: Dictionary) -> bool: return job.job_id == name)
+		"job":
+			return not farm.job_board.any(func(job: Dictionary) -> bool: return job.id == name)
+		"talk":
+			return farm.talked_today(name, who)
+		"fish":
+			return farm._angling.get(who, {}).get("caught_day") == day
+		"mine":
+			var mine: WalkAreaState = farm.walk_area_state(MineCrawl.ID)
+			return mine != null and not HandMining.available(mine, mine.area.node_in("stone_seam"), floori(GameClock.elapsed_days))
+		"gnats":
+			return GameState.Gnats.done(farm, who, day) != 0
+		"sand":
+			return farm.sand_castles.get("players", {}).get(who, [-1])[0] == day
+		"fetch":
+			return farm.fetch_books.get(who, {}).get("day") == day
+	return choice.kind == "Little" and id in farm.forage_taken_today()
+
+
+## By the gauge alone. The phone shows no reading while the gauge is tagged out, so neither does a row.
+static func _fuel_low(farm: Node, rover: String) -> bool:
+	return not farm.is_tagged(GameState.FUEL_GAUGE_ID) and RoverFuel.band(farm.rover_fuel_reading(rover)) == RoverFuel.FAIL
 
 
 ## After the asks: the bench, then the board. A later one is only looked at when it is wanted.
@@ -224,7 +270,7 @@ static func _farm(farm: Node, who: String, wanted: Array[String]) -> Dictionary:
 			if farm.is_crop_ready(cell):
 				rows.append(_idea("Farm", "crop", "Harvest the plot", farm.crop_name(farm.plantings[cell].crop_id) + " is ripe.", "farm"))
 				break
-		if RoverFuel.band(farm.rover_fuel_reading(rover)) == RoverFuel.FAIL and farm.fuel_can_at(who, rover).get("action") == &"pour_fuel":
+		if _fuel_low(farm, rover) and farm.fuel_can_at(who, rover).get("action") == &"pour_fuel":
 			rows.append(_idea("Farm", "fuel", "Pour in a fuel can", "Your tank is low.", "tractor"))
 	for group: String in farm.animal_group_ids():
 		if not farm.animal_fed_today(group) and farm.feed_bin_total() > 0:
