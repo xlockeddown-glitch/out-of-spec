@@ -5133,6 +5133,34 @@ func skill_level(skill_id: String, player_id: String = "") -> int:
 	return _level_for_xp(skill_xp(skill_id, player_id))
 
 
+## Only changes need a step. Keep its level too so the card can use the same words.
+func _perk_step(perk: Dictionary, level: int) -> Dictionary:
+	if not perk.get("steps") is Array:
+		return {}
+	var best: Dictionary = {}
+	for step: Variant in perk.steps:
+		if not step is Dictionary or typeof(step.get("level")) not in [TYPE_INT, TYPE_FLOAT] \
+				or typeof(step.get("value")) not in [TYPE_INT, TYPE_FLOAT]:
+			return {}
+		var value: float = step.value
+		if float(step.level) not in [10.0, 30.0, 60.0] or not is_finite(value) or value < 0.0 \
+				or (perk.base == 1 and value == 0.0) or (perk.base == 0 and value > 1.0):
+			return {}
+		if step.level <= level and step.level > best.get("level", 0):
+			best = step
+	return best
+
+
+func skill_perk(perk_id: String, player_id: String = "") -> float:
+	# Missing multipliers leave the rate alone. Missing bonuses give nothing.
+	var base: float = 0.0 if perk_id in ["extra_refills", "extra_find"] else 1.0
+	var perk: Dictionary = DataManager.get_record(SKILLS_TABLE, perk_id, "perks")
+	if typeof(perk.get("base")) not in [TYPE_INT, TYPE_FLOAT] or perk.base != base \
+			or not perk.get("skill") is String or not DataManager.has_record(SKILLS_TABLE, perk.skill, "skills"):
+		return base
+	return float(_perk_step(perk, skill_level(perk.skill, player_id)).get("value", perk.base))
+
+
 func take_skill_step(id: String, player_id: String) -> String:
 	return SkillPaths.choose(self, player_id, id, true)
 

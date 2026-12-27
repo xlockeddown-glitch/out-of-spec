@@ -1034,6 +1034,22 @@
     { "id": "lab_area", "xp": 150 },
     { "id": "lab_grown", "xp": 500 }
   ],
+  "perks": [
+    { "id": "run_drain", "skill": "stamina", "base": 1.0, "steps": [
+      { "level": 10, "value": 0.9 }, { "level": 60, "value": 0.75 } ] },
+    { "id": "stamina_refill", "skill": "stamina", "base": 1.0, "steps": [
+      { "level": 30, "value": 1.2 } ] },
+    { "id": "climb_drain", "skill": "climbing", "base": 1.0, "steps": [
+      { "level": 10, "value": 0.9 }, { "level": 30, "value": 0.8 }, { "level": 60, "value": 0.7 } ] },
+    { "id": "lamp_reach", "skill": "spelunking", "base": 1.0, "steps": [
+      { "level": 10, "value": 1.15 }, { "level": 30, "value": 1.3 }, { "level": 60, "value": 1.5 } ] },
+    { "id": "air_use", "skill": "suit_ops", "base": 1.0, "steps": [
+      { "level": 10, "value": 0.9 }, { "level": 30, "value": 0.8 } ] },
+    { "id": "extra_refills", "skill": "suit_ops", "base": 0, "steps": [
+      { "level": 60, "value": 1 } ] },
+    { "id": "extra_find", "skill": "scavenging", "base": 0, "steps": [
+      { "level": 10, "value": 0.10 }, { "level": 30, "value": 0.15 }, { "level": 60, "value": 0.25 } ] }
+  ],
   "effects": [
     { "id": "repair_cost", "display_name": "Repair credit cost", "skill": "mechanics", "full": 0.35, "floor": 0.65 },
     { "id": "bench_time", "display_name": "Bench time", "skill": "calibration", "full": 0.72, "old_per_level": 0.08, "floor": 0.0 },
