@@ -138,6 +138,7 @@ var last_ride: Dictionary[String, String] = {}
 var roads: Dictionary[String, FirstWheels] = {}
 signal pick_shown(who: String, room: String, deposit: String, phase: String, mode: int)
 var gathering: Dictionary[String, Dictionary] = {}
+var fetch_streak: Dictionary[String, int] = {}
 var pet_poses: Dictionary[String, PetMoment] = {}
 var lines: Dictionary[String, Dictionary] = {}  # pose, water point and local start time
 ## Passenger player id -> farm rover id. Session-only: never saved.
@@ -261,6 +262,7 @@ func start(with_session: Node, with_farm: Node, with_rovers: Node) -> void:
 
 
 func _clear_lines() -> void:
+	fetch_streak.clear()
 	pet_poses.clear()
 	lines.clear()
 	gathering.clear()
