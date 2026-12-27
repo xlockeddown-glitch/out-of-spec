@@ -6,7 +6,7 @@ extends Node
 ## What a screen may ask for. Each is a GameState function; its own types are
 ## the argument types, and its player argument is filled in here.
 const ACTIONS: Array[StringName] = [
-	&"check_board_wheel", &"buy_scooter",
+	&"check_board_wheel", &"buy_scooter", &"buy_electric_scooter",
 	&"walk_tubes", &"borrow_tractor", &"solve_false_weight",
 	&"take_flat_stone", &"skip_stone", &"read_bottle",
 	&"gnat_jar", &"let_gnats_go", &"start_kite", &"steer_kite", &"stop_kite", &"land_kite",
@@ -386,7 +386,7 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 				reason = "Walk to Bram or park your rover in his bay."
 		elif action != &"buy_standard" and not _farm().bram_rover_parked(player_id):
 			reason = GameState.BRAM_PARK
-	if reason == "" and action in [&"check_board_wheel", &"buy_scooter"] and not _farm().fuel_at_bram_bay(player_id):
+	if reason == "" and action in [&"check_board_wheel", &"buy_scooter", &"buy_electric_scooter"] and not _farm().fuel_at_bram_bay(player_id):
 		reason = "Walk to Bram or park your rover in his bay."
 	if reason == "" and action == &"buy_fuel_can" and not _farm().fuel_at_bram_bay(player_id):
 		reason = "Walk to Bram's bay or park the rover in it before buying a can."
