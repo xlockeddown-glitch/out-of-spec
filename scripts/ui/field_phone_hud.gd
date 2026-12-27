@@ -1281,6 +1281,10 @@ func show_standards(offers: Array[Dictionary], note: String) -> void:
 		_standards_box.add_child(button)
 
 
+func job_offer_id(index: int) -> String:
+	return str(_jobs_offers[index].get("id", "")) if index >= 0 and index < _jobs_offers.size() else ""
+
+
 ## The key's tag on an offer's ACCEPT button: "  [,]" on the keyboard, nothing on a pad
 ## (the actions menu lists the offers), as for Bram's standards.
 func _job_tag(index: int) -> String:
@@ -1290,7 +1294,7 @@ func _job_tag(index: int) -> String:
 
 
 ## Accepted jobs as lines, today's offers as ACCEPT buttons. Each offer is
-## { "text", "disabled" }; `note` shows when there are no offers.
+## { "id", "text", "disabled" }; `note` shows when there are no offers.
 func show_jobs(active: PackedStringArray, offers: Array[Dictionary], note: String, slot_note: String = "") -> void:
 	_job_requested = _job_requested and offers == _jobs_offers
 	_jobs_told = true

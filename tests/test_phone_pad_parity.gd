@@ -199,7 +199,7 @@ func test_accept_job_has_a_key_and_a_menu_row_for_each_offer() -> String:
 				scene._refresh_jobs_hud())
 		if problem != "":
 			return problem
-		if _asked.is_empty() or _asked[-1] != [&"accept_job", [i]]:
+		if _asked.is_empty() or _asked[-1] != [&"accept_job", [i, templates[i % templates.size()].id]]:
 			return "%s must ask to accept offer %d, asked %s." % [actions[i], i, _asked]
 	# On the keyboard each ACCEPT button names its key.
 	var hud: FieldPhoneHUD = (load("res://ui/field_phone_hud.tscn") as PackedScene).instantiate()

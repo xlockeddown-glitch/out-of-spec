@@ -41,6 +41,7 @@ TunnelMouth S1,0 20.5 0 -19 | SideW 17.9 1.5 -19 Box 1.8 3 2.4 | SideE 23.1 1.5 
 TunnelPad A0,2 20.5 0 -15.5 | Shape 20.5 1.5 -15.5 Box 4 3 4
 BramFuelStand S5,0 21.2 0 -1.6 | Shape 21.2 0.8 -1.6 Box 1.4 1.6 0.8
 BramBay A0,2 16 0 -2 | Shape 16 1.5 -2 Box 5 3 5
+BramBay/JobBoard S5,0 19.6 0 -5.6 y25 | Shape 19.6 0.9 -5.6 Box 1.94 1.8 0.3
 Rover C2,1 0 0.05 2 | CollisionShape3D 0 0.55 2 Box 1.6 1 2.4
 IrrigationJunctionModel/Inspect A8,0 -9 0.4 13.2 y-180 | Shape -9 0.4 13.2 Box 1.2 0.8 1.2
 SoilProbeModel/Inspect A8,0 -7.8 0.3 12.5 y-180 | Shape -7.8 0.3 12.5 Box 0.3 0.6 0.3
@@ -708,7 +709,7 @@ func test_nothing_solid_moves_with_the_look() -> String:
 		for part: int in range(3, before.size()):
 			if typeof(before[part]) != typeof(after[part]) or not _same(before[part], after[part]):
 				return "%s changed: %s is written, %s is there" % [before[0], before.slice(3), after.slice(3)]
-	return "" if written.size() == 977 and real.size() == 977 else "%d solid things are written and %d stand, not 977" % [written.size(), real.size()]
+	return "" if written.size() == 979 and real.size() == 979 else "%d solid things are written and %d stand, not 979" % [written.size(), real.size()]
 
 
 func _same(left: Variant, right: Variant) -> bool:

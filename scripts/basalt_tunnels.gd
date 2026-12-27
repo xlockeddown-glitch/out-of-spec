@@ -1479,7 +1479,7 @@ func _refresh_jobs_hud() -> void:
 	var offers: Array[Dictionary] = []
 	for job: Dictionary in GameState.job_board:
 		var problem: String = GameState.job_accept_problem(job)
-		offers.append({ "text": GameState.job_offer_text(job) + (" (%s)" % problem if problem != "" else ""),
+		offers.append({ "id": job.id, "text": GameState.job_offer_text(job) + (" (%s)" % problem if problem != "" else ""),
 			"disabled": problem != "", "tooltip": problem })
 	_hud.show_jobs(active, offers, GameState.job_board_note(), GameState.job_board_slot_note())
 
@@ -1488,7 +1488,7 @@ func _try_accept_job(index: int) -> void:
 	if _on_foot():
 		_hud.push_log("The tractor stayed on the farm." if GameState.trip_on_foot else CoopWalkers.REFUSAL, true)
 		return
-	var problem: String = await FarmCommands.request(&"accept_job", [index])
+	var problem: String = await FarmCommands.request(&"accept_job", [index, _hud.job_offer_id(index)])
 	if is_inside_tree() and problem != "":
 		_hud.push_log("JOB NOT ACCEPTED: " + problem, true)
 

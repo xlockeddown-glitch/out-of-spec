@@ -169,6 +169,7 @@ var _robots_ui: RobotsUI
 var _shuttle_ui: ShuttleUI
 var _landing: LandingDressing
 ## Whether Bram's buttons were last drawn for the pad.
+var _job_board: JobBoardUI
 var _stall: BramStallUI
 var _bram_pad: bool = false
 ## Wring the Blocks, made the first time J opens it.
@@ -688,6 +689,8 @@ func _ready() -> void:
 	robot_stand.name = "RobotStand"
 	robot_stand.position = RobotStand.AT
 	_bram_bay.get_parent().add_child(robot_stand)
+	_job_board = JobBoardUI.new()
+	_hud.get_parent().add_child(_job_board)
 	_stall = BramStallUI.new()
 	_stall.service = _service_at_stall
 	_hud.get_parent().add_child(_stall)
@@ -3924,7 +3927,7 @@ func _refresh_jobs_hud() -> void:
 	var offers: Array[Dictionary] = []
 	for job: Dictionary in GameState.job_board:
 		var problem: String = GameState.job_accept_problem(job)
-		offers.append({ "text": GameState.job_offer_text(job) + (" (%s)" % problem if problem != "" else ""),
+		offers.append({ "id": job.id, "text": GameState.job_offer_text(job) + (" (%s)" % problem if problem != "" else ""),
 			"disabled": problem != "", "tooltip": problem })
 	_hud.show_jobs(active, offers, GameState.job_board_note(), GameState.job_board_slot_note())
 
@@ -3940,7 +3943,7 @@ func _reveal_row(kind: StringName, index: int = 0) -> bool:
 func _try_accept_job(index: int) -> void:
 	if _refuse_on_foot():
 		return
-	var problem: String = await FarmCommands.request(&"accept_job", [index])
+	var problem: String = await FarmCommands.request(&"accept_job", [index, _hud.job_offer_id(index)])
 	if is_inside_tree() and problem != "":
 		_hud.push_log("JOB NOT ACCEPTED: " + problem, true)
 

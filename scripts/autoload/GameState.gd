@@ -12013,6 +12013,14 @@ func fuel_actor_near(player_id: String, rover_id: String) -> bool:
 	return _flat_near(at, there, CoopWalkers.REACH_M)
 
 
+func at_job_board(player_id: String) -> bool:
+	var w: Node = _walkers()
+	if place_of(player_id) != ZonePresence.FARM or w.is_in_area(player_id) or w.is_riding(player_id):
+		return false
+	var point: Variant = standing_at(player_id)
+	return point is Vector3 and _flat_near(point, BramBay.pose() * BramBay.BOARD, NoticeBoard.FOOT_REACH_M)
+
+
 ## On foot near Bram's bay, or aboard a rover parked in it. A parked rover does not
 ## shop for a player who is in the dome, a zone or a walk area.
 func fuel_at_bram_bay(player_id: String) -> bool:
@@ -16617,8 +16625,8 @@ func job_accept_problem(job: Dictionary) -> String:
 
 
 ## Takes offer `index` off the board. Returns "" or why it can't be taken.
-func accept_job(index: int) -> String:
-	if index < 0 or index >= job_board.size():
+func accept_job(index: int, offer_id: String = "") -> String:
+	if index < 0 or index >= job_board.size() or (offer_id != "" and job_board[index].id != offer_id):
 		return "That job is gone."
 	var offer: Dictionary = job_board[index]
 	var problem: String = job_accept_problem(offer)

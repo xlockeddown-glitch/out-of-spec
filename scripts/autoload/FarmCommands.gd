@@ -303,6 +303,8 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	var reason: String = "No player is named." if player_id == "" else problem(action, arguments)
 	if reason != "" and player_id != "":
 		reason = _bad_request(action, reason)
+	if reason == "" and action == &"accept_job" and arguments.size() == 2 and arguments[1] == "":
+		return "That job is gone."
 	if reason == "" and str(action).begins_with("hygro_") and _farm().place_of(player_id) != ZonePresence.DOME:
 		return refusal(action, HygrometerCase.line("not_here"))
 	if reason == "" and action in [&"fab_craft", &"mech_repair", &"mech_upgrade"] and _farm().place_of(player_id) != ZonePresence.DOME:
@@ -680,6 +682,8 @@ func problem(action: StringName, arguments: Array) -> String:
 	if _player_index(action) >= 0:
 		expected = expected.slice(0, _player_index(action))
 	var given: int = arguments.size()
+	if action == &"accept_job" and given == 1:
+		expected = expected.slice(0, 1)
 	if action in SCORED:
 		if given == expected.size() + 2:
 			if typeof(arguments[-1]) != TYPE_STRING:
