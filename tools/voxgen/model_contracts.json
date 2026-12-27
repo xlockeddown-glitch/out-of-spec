@@ -1847,6 +1847,7 @@
       "emit_F5A623"
     ]
   },
+  "golf_cart": {"root": "golf_cart", "parts": ["body", "wheel_0", "wheel_1", "wheel_2", "wheel_3"], "min": [-7.0, 0.0, -11.0], "max": [7.0, 19.3, 10.7], "sha256": null, "glowing_materials": [], "unit": 0.1, "triangle_budget": 4500},
   "gulch_bend_corner": {
     "root": "gulch_bend_corner",
     "parts": [

@@ -79,6 +79,7 @@ signal hydro_changed  # hydro_trays changed (slice 328B)
 signal fish_market_changed  # fish_market changed: a catch was sold
 signal rides_changed
 signal ride_charge_changed
+signal carts_changed
 signal fishing_poles_changed
 signal fish_paid_changed  # fish_paid changed: the Deep water notebook tab can appear (slice 712)
 signal trade_changed  # trade_day or trade_log changed (slice 328B)
@@ -1490,6 +1491,7 @@ var planting_offset_steps: int = 0
 var player_skill_xp: Dictionary = {}
 var skill_picks: Dictionary = {}
 var rides: Dictionary = {}
+var carts: Dictionary = {}
 var ride_used: Dictionary = {}
 var _ride_m_left: Dictionary = {}
 var fishing_poles: Dictionary = {}  # loaners, parts in progress and finished poles
@@ -2209,7 +2211,7 @@ const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "s
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
 	"robot_proposals", "rejection_paid",
-	"fish_market", "fishing_poles", "rides", "_ride_m_left", "ride_used", "skip_day", "skip_records", "bottle_post",
+	"fish_market", "fishing_poles", "rides", "_ride_m_left", "ride_used", "carts", "skip_day", "skip_records", "bottle_post",
 	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "npc_moods", "npc_bonds", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "trip_on_foot", "_ore_at_entry", "zones_unlocked",
@@ -2240,7 +2242,7 @@ const NOT_SAVED: Array[String] = [
 	"hygro_stage", "line_stage", "somewhere_stage",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
-	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_left_below", "_campers", "_car_sleepers", "_tea_company", "_cold_kept", "_air_stay", "_dose_carried", "_cold_opened_in", "_belt_miss_at", "belt_clock",
+	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_left_below", "_campers", "_car_sleepers", "_tea_company", "_cold_kept", "_air_stay", "_dose_carried", "_cold_opened_in", "_belt_miss_at", "_route_waits", "belt_clock",
 	"rover_in_tunnels", "player_places", "_in_transit", "settle_due", "zone_heat_trip", "_vent_pass", "_vent_pass_vents", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
 	"_tractor_walked_m", "_tractor_start",
 	"_truck_people", "_truck_vehicles", "_npc_vehicles", "_npc_people", "_talks", "_last_talk", "_talk_times", "_prompts", "_npc_scan_in", "_npc_detours", "_npc_detour_dirty", "_npc_detour_key", "_npc_detour_revision",
@@ -2930,6 +2932,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 	var fishing_problem: String = Fishing.saved_problem(data)
 	if fishing_problem != "":
 		return fishing_problem
+	if not GolfCart.valid(data.get("carts", {}), guests.values()):
+		return "Invalid carts."
 	if not FirstWheels.valid(data.get("rides", {}), data.get("_ride_m_left", {}), guests.values(), floori(umbra_now) + 1, data.get("ride_used", {})):
 		return "Invalid rides or riding distance."
 	var pole_problem: String = Fishing.poles_problem(data.get("fishing_poles", {}), data.get("guest_ids", {}).values())
@@ -3156,6 +3160,12 @@ func farm_from_dict(data: Dictionary) -> String:
 	var problem: String = farm_dict_problem(data)
 	if problem != "":
 		return problem
+	var set_down: Dictionary = {}
+	if self == GameState and not FarmCommands.guest:
+		for rider: String in CoopWalkers.riding:
+			var id := CoopWalkers.riding_rover(rider)
+			if id.begins_with("cart_"):
+				set_down[rider] = id
 	var judged_before: Dictionary = _debris_judged
 	ZoneDepth.arrive_from = ""  # a load or a join forgets a ruin visit's parked pose (slice 324)
 	MealBuffs.clear()
@@ -3174,6 +3184,11 @@ func farm_from_dict(data: Dictionary) -> String:
 	_hold_deep_rover()
 	RiverSave.settle(self)
 	_nudge_surface_rovers()
+	if not FarmCommands.guest:
+		for who: String in carts:
+			var safe := GolfCart.parking(self, who, carts[who].at)
+			if safe.is_finite():
+				carts[who].at = safe
 	_skid_last = []
 	finds_taken = ZoneDepth.prune(finds_taken, GameClock.get_day_index())
 	pools_drained = ZoneDepth.prune(pools_drained, GameClock.get_day_index())
@@ -3265,6 +3280,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	farm_loaded.emit()
 	rides_changed.emit()
 	ride_charge_changed.emit()
+	carts_changed.emit()
 	fishing_poles_changed.emit()
 	npc_moods_changed.emit()
 	lab_xp_changed.emit()
@@ -3375,6 +3391,9 @@ func farm_from_dict(data: Dictionary) -> String:
 	shuttle_license_changed.emit()
 	shuttle_trips_changed.emit()
 	tractor_job_changed.emit()
+	for rider: String in set_down:
+		if (rider == HOST_PLAYER_ID or rider in guest_ids.values()) and CoopWalkers.vehicle(set_down[rider]).here:
+			CoopWalkers.stand(rider, CoopWalkers._clear_side_spot(set_down[rider], 0))
 	return ""
 
 
@@ -4306,7 +4325,10 @@ func go_to_bed(player_id: String = "") -> String:
 		var why: String = CoopBeds.here_refusal()
 		if why != "":
 			return why
-	return CoopBeds.go_to_bed(id)
+	var result := CoopBeds.go_to_bed(id)
+	if result == "" and carts.has(id):
+		_walkers().park_cart(id)
+	return result
 
 
 func get_up(player_id: String = "") -> String:
@@ -4517,6 +4539,10 @@ func borrow_tractor(id: String, player_id: String = "") -> String:
 	crew._go_in(player_id)
 	crew.borrowed[player_id] = id
 	return ""
+
+
+func drive_cart(id: String, aboard: bool, player_id: String = "") -> String:
+	return _walkers().drive_cart(_player(player_id), id, aboard)
 
 
 func ride_rover(rover_id: String, player_id: String = "") -> String:
@@ -5912,6 +5938,10 @@ func _forget_a_guest(players: Array[String]) -> void:
 			_ride_m_left.erase(player_id)
 			if ride_used.erase(player_id):
 				ride_charge_changed.emit()
+			if carts.has(player_id):
+				_walkers().park_cart(player_id)
+				carts.erase(player_id)
+				carts_changed.emit()
 			if rides.erase(player_id):
 				rides_changed.emit()
 			if fishing_poles.erase(player_id):
@@ -8203,6 +8233,8 @@ func _at_terminal_for_party(player_id: String) -> bool:
 		return Shuttle.terminal_near(w.spot(w.out[player_id]), Shuttle.HOST_SLACK_M)
 	if w.is_riding(player_id):
 		var ride_id: String = w.riding_rover(player_id)
+		if ride_id.begins_with("cart_"):
+			return Shuttle.terminal_near(w.vehicle(ride_id).at.origin, Shuttle.HOST_SLACK_M)
 		if not rover_is_away(ride_id):
 			return Shuttle.terminal_near(_rover_pose_now(ride_id), Shuttle.HOST_SLACK_M)
 		return false
@@ -8698,6 +8730,8 @@ func standing_at(player_id: String) -> Variant:
 		return w.spot(w.out[player_id])
 	if w.is_riding(player_id):
 		var ride_id: String = w.riding_rover(player_id)
+		if ride_id.begins_with("cart_"):
+			return w.vehicle(ride_id).at.origin
 		if rover_is_away(ride_id):
 			return null
 		return _rover_pose_now(ride_id)
@@ -8829,6 +8863,11 @@ func _on_day_started(day: int) -> void:
 	olympus_markers = OlympusDepth.prune_markers(olympus_markers, day)
 	if olympus_markers.size() != markers_before:
 		olympus_changed.emit()
+	if not FarmCommands.guest and not carts.is_empty():
+		for who: String in carts:
+			_walkers().park_cart(who)
+			carts[who].used = 0.0
+		carts_changed.emit()
 	if not FarmCommands.guest and not ride_used.is_empty():
 		ride_used = {}
 		ride_charge_changed.emit()
@@ -10494,6 +10533,8 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 ## Host: puts a player at [place, depth], and starts or ends their cold with it.
 func _set_place(player_id: String, place: String, depth: int) -> void:
 	if place != place_of(player_id):
+		if carts.has(player_id):
+			_walkers().park_cart(player_id)
 		_pole_steps.erase(player_id)
 		if _angling.has(player_id) or _fish_bites.has(player_id):
 			fish_cancel(player_id)
@@ -11787,21 +11828,25 @@ func _walkers() -> Node:
 ## Only a rover this player drives (alone, or the host with nobody else driving) is
 ## asked of its controller, which knows better than the last parking.
 func _rover_pose_now(rover_id: String) -> Variant:
+	var at: Variant = _rover_transform_now(rover_id)
+	return null if at == null else (at as Transform3D).origin
+
+
+## The same, with the way it faces.
+func _rover_transform_now(rover_id: String) -> Variant:
 	var rovers: Node = rovers_node if rovers_node != null else CoopRovers
 	if rovers.together():
 		var heard: Variant = rovers.told_pose(rover_id)
 		if heard != null:
-			return (heard as Transform3D).origin
+			return heard
 	if rovers.driver(rover_id) in ["", local_player_id]:
 		var tree: SceneTree = Engine.get_main_loop() as SceneTree
 		for node: Node in tree.get_nodes_in_group(LIVE_ROVER_GROUP) if tree != null else []:
 			if node.get("rover_id") == rover_id:
 				var live: Variant = node.call("live_transform")
 				if live != null:
-					return (live as Transform3D).origin
-	if not rover_transforms.has(rover_id):
-		return null
-	return parked_rover_transform(rover_id).origin
+					return live
+	return rover_transforms.get(rover_id)
 
 
 ## The [place, depth] of everyone the host knows to be in `zone_id`, including
@@ -12391,7 +12436,7 @@ func fuel_at_bram_bay(player_id: String) -> bool:
 		return at != null and _flat_near(at, bay, RoverFuel.BAY_REACH_M)
 	# A passenger is where the rover they ride is, not where their own is parked.
 	var rid: String = walkers.riding_rover(player_id) if walkers.is_riding(player_id) else rover_for(player_id)
-	if rid == "" or rover_is_away(rid):
+	if rid.begins_with("cart_") or rid == "" or rover_is_away(rid):
 		return false
 	var parked: Variant = _rover_pose_now(rid)
 	return parked is Vector3 and _flat_near(parked, bay, RoverFuel.BAY_INSIDE_M)
@@ -12515,6 +12560,20 @@ func buy_scooter(player_id: String = "") -> String:
 		return why
 	add_credits(-FirstWheels.PRICE_CR)
 	_give_ride(who, FirstWheels.SCOOTER)
+	return ""
+
+
+func buy_cart(player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	var why := GolfCart.problem(self, who)
+	if why != "":
+		return why
+	var at := GolfCart.parking(self, who)
+	if not at.is_finite():
+		return "No room beside the bay."
+	carts[who] = {"at": at, "used": 0.0}
+	add_credits(-GolfCart.PRICE)
+	carts_changed.emit()
 	return ""
 
 
@@ -13143,8 +13202,14 @@ func set_rover_route(rover_id: String, stops: Array, player_id: String = "") -> 
 func clear_rover_route(rover_id: String) -> void:
 	if FarmCommands.guest:
 		return
+	_route_waits.erase(rover_id)
 	if rover_routes.erase(rover_id):
 		routes_changed.emit()
+
+
+## Seconds each routed rover has now waited behind a cart, and how long it does before it gives up.
+var _route_waits: Dictionary[String, float] = {}
+const ROUTE_WAIT_S: float = 5.0
 
 
 ## Host tick: advances every routed farm rover toward its next stop.
@@ -13168,6 +13233,23 @@ func step_autopilot(delta_s: float) -> void:
 		var current: Transform3D = parked_rover_transform(rover_id, Transform3D(Basis.IDENTITY, ROVER_START_ORIGIN))
 		var aim: Vector3 = RoverAutopilot.waypoint(current.origin, target_pos)
 		var step_result: Dictionary = RoverAutopilot.step_toward(current, aim, delta_s)
+		var blocked := false
+		var here := GolfCart.flat(current.origin)
+		var next := GolfCart.flat(step_result.transform.origin)
+		for cart: Dictionary in carts.values():
+			var at := GolfCart.flat(cart.at.origin)
+			var nearest := Geometry2D.get_closest_point_to_segment(at, here, next)
+			# One that is already too near may still drive away.
+			if not nearest.is_equal_approx(here) and nearest.distance_to(at) < Terrain.ROVER_REACH_M + 1.1:
+				blocked = true
+				break
+		if blocked:
+			_route_waits[rover_id] = _route_waits.get(rover_id, 0.0) + delta_s
+			if _route_waits[rover_id] >= ROUTE_WAIT_S:
+				clear_rover_route(rover_id)
+				post_phone("AUTOPILOT: A cart is in the way. Route stopped.")
+			continue
+		_route_waits.erase(rover_id)
 		park_rover(rover_id, step_result["transform"] as Transform3D)
 		var metres: float = current.origin.distance_to((step_result["transform"] as Transform3D).origin)
 		drain_rover_battery(rover_id, metres)
@@ -18078,6 +18160,11 @@ const STONE_IN_THE_WAY: String = "Stone is built here. Take it up first."
 ## `cached` (the outline, every frame) reuses the beside-the-pad answer, which
 ## copies the dug cells, until the ground, the stone or the pockets change.
 func dig_problem(at: Vector2i, cached: bool = false) -> String:
+	if GolfCart.SITE.has_point(at):
+		return GolfCart.KEEP
+	for row: Dictionary in carts.values():
+		if GolfCart.bounds(row.at).grow(1.0).intersects(Rect2(Vector2(at * Terrain.CELL_M), Vector2.ONE * Terrain.CELL_M)):
+			return GolfCart.KEEP
 	if SurveyNails.SITE.has_point(at):
 		return SurveyNails.KEEP
 	if ColonyRuin.on_footprint(at):  # slice 324: the entrance and pad are laid on undug ground
@@ -18187,7 +18274,7 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 		return RiverPumpSite.DIG_REFUSAL
 	if Structures.covers_cell(at, structures):
 		return Structures.TAKEN_DOWN
-	var problem: String = StonePieces.problem(at, kind, stone_pieces, rovers, dug, world_seed, walkers)
+	var problem: String = StonePieces.problem(at, kind, stone_pieces, rovers, dug, world_seed, walkers, _cart_places())
 	if problem != "":
 		return problem
 	if stone < StonePieces.cost(kind):
@@ -18840,7 +18927,20 @@ func _structure_problem(origin: Vector2i, kind: String, rot: int, player_id: Str
 			if pose.size() >= 3:
 				walkers.append(Vector2(pose[0], pose[2]))
 	walkers.append_array(_npc_farm_places())
-	return Structures.problem(origin, kind, rot, structures, stone_pieces, rovers, dug, world_seed, walkers, skill_level("building", _player(player_id)), skip)
+	var why: String = Structures.problem(origin, kind, rot, structures, stone_pieces, rovers, dug, world_seed, walkers, skill_level("building", _player(player_id)), skip)
+	if why in ["", "Someone is standing there."]:  # the driver counts as someone
+		for cell: Vector2i in Structures.footprint(origin, kind, rot):
+			for cart: Transform3D in _cart_places():
+				if GolfCart.covers(cart, cell):
+					return GolfCart.IN_THE_WAY
+	return why
+
+
+func _cart_places() -> Array[Transform3D]:
+	var places: Array[Transform3D] = []
+	for row: Dictionary in carts.values():
+		places.append(row.at)
+	return places
 
 
 func _spend_structure(cost: Dictionary) -> void:

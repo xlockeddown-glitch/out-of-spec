@@ -50,7 +50,7 @@ static func next_kind(kind: int) -> int:
 ## the farm stand, `walkers` where the players on foot are (x, z), and `dug` is the
 ## farm's digging (cell -> steps). Not about the stock. Nobody the host does not know
 ## of is checked: robots have no place on the farm.
-static func problem(cell: Vector2i, kind: int, pieces: Dictionary[Vector2i, int], rovers: Array[Transform3D], dug: Dictionary[Vector2i, int], world_seed: int, walkers: Array[Vector2] = []) -> String:
+static func problem(cell: Vector2i, kind: int, pieces: Dictionary[Vector2i, int], rovers: Array[Transform3D], dug: Dictionary[Vector2i, int], world_seed: int, walkers: Array[Vector2] = [], carts: Array[Transform3D] = []) -> String:
 	if not is_kind(kind):
 		return "There is no such piece."
 	if Structures.Lots.cells().has(cell):
@@ -99,7 +99,10 @@ static func problem(cell: Vector2i, kind: int, pieces: Dictionary[Vector2i, int]
 	if kind != CHANNEL and Terrain.is_near_water(cell):
 		return "Too near the water to build."
 	if kind == PAD:
-		return pad_problem(cell, pieces, rovers, dug, walkers)
+		return pad_problem(cell, pieces, rovers, dug, walkers, carts)
+	for pose: Transform3D in carts:
+		if GolfCart.covers(pose, cell):
+			return GolfCart.IN_THE_WAY
 	if kind == WALL and cell_range_m(cell, dug) > WALL_RANGE_M:
 		return "Too steep for a wall."
 	# A rover drives over a channel, so only a wall needs the room.
@@ -117,7 +120,7 @@ static func problem(cell: Vector2i, kind: int, pieces: Dictionary[Vector2i, int]
 ## so one steep group never stops a pad elsewhere. The group's ground is raised or
 ## cut, so nobody may stand on any of it, and no pad beside it may move more than
 ## Terrain.PAD_SHIFT_M when the two become one flat top.
-static func pad_problem(cell: Vector2i, pieces: Dictionary[Vector2i, int], rovers: Array[Transform3D], dug: Dictionary[Vector2i, int], walkers: Array[Vector2]) -> String:
+static func pad_problem(cell: Vector2i, pieces: Dictionary[Vector2i, int], rovers: Array[Transform3D], dug: Dictionary[Vector2i, int], walkers: Array[Vector2], carts: Array[Transform3D] = []) -> String:
 	if dug.get(cell, 0) > 0:
 		return "Fill it in first."
 	var pads: Array[Vector2i] = pad_cells(pieces)
@@ -146,6 +149,9 @@ static func pad_problem(cell: Vector2i, pieces: Dictionary[Vector2i, int], rover
 		for pose: Transform3D in rovers:
 			if covers(member, pose):
 				return "The rover is in the way. Back it up."
+		for pose: Transform3D in carts:
+			if GolfCart.covers(pose, member):
+				return GolfCart.IN_THE_WAY
 		for at: Vector2 in walkers:
 			if Terrain.cell_at(at) == member:
 				return "Someone is standing there."

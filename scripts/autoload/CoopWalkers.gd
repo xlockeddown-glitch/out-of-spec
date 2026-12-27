@@ -99,10 +99,10 @@ const ON_FOOT: Array[StringName] = [
 	&"put_in_moon_jar", &"take_from_moon_jar", &"sign_moon", &"book_own_moon", &"plant_moon_flag",
 	&"maybe_open", &"maybe_hear", &"maybe_hold_bench", &"maybe_read", &"maybe_compare", &"maybe_name_cause", &"maybe_fix", &"maybe_tea", &"maybe_sign_out",
 	&"mine_start", &"mine_finish", &"mine_cancel", &"cook_cancel", &"sell_fish", &"fish_cancel", &"pole_start", &"pole_finish", &"pole_cancel", &"pole_color", &"take_spare_pole",
-	&"tame_start", &"tame_step", &"tame_finish", &"tame_cancel", &"buy_showpiece", &"buy_pet", &"give_to_station", &"set_active_pet", &"set_pet_help", &"ask_pet_help", &"get_into_rover", &"ride_rover", &"tractor_pick_up", &"tractor_fit", &"tractor_inventory_opened", &"get_up", &"fish_bite", &"fish_reel", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"check_rover_battery", &"buy_fuel_can", &"check_board_wheel", &"buy_scooter", &"buy_electric_scooter", &"pour_fuel", &"dip_fuel_tank", &"calibrate_fuel_gauge", &"stow_fuel_can", &"take_fuel_can", &"order_bulk_fuel", &"pour_into_farm_tank", &"pump_into_tractor", &"pump_into_can", &"prove_pump_meter", &"adjust_pump_meter", &"collect_animal_find", &"collect_animal_gifts", &"feed_animals", &"go_to_bed", &"larder_export", &"larder_seal", &"larder_harvest", &"read_cave_probe", &"read_probe", &"read_station_log", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"shuttle_home", &"take_skill_step", &"return_skill_step", &"spend_xp_certificate", &"set_lab_coat_color", &"npc_conversation", &"npc_prompt", &"talk_to_npc", &"weigh_animal", &"place_structure", &"remove_structure", &"move_structure", &"repair_structure", &"upgrade_structure", &"npc_choose", &"npc_gift", &"npc_show", &"buy_substrate", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
+	&"tame_start", &"tame_step", &"tame_finish", &"tame_cancel", &"buy_showpiece", &"buy_pet", &"give_to_station", &"set_active_pet", &"set_pet_help", &"ask_pet_help", &"get_into_rover", &"ride_rover", &"tractor_pick_up", &"tractor_fit", &"tractor_inventory_opened", &"get_up", &"fish_bite", &"fish_reel", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"check_rover_battery", &"buy_fuel_can", &"check_board_wheel", &"buy_scooter", &"buy_electric_scooter", &"buy_cart", &"drive_cart", &"pour_fuel", &"dip_fuel_tank", &"calibrate_fuel_gauge", &"stow_fuel_can", &"take_fuel_can", &"order_bulk_fuel", &"pour_into_farm_tank", &"pump_into_tractor", &"pump_into_can", &"prove_pump_meter", &"adjust_pump_meter", &"collect_animal_find", &"collect_animal_gifts", &"feed_animals", &"go_to_bed", &"larder_export", &"larder_seal", &"larder_harvest", &"read_cave_probe", &"read_probe", &"read_station_log", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"shuttle_home", &"take_skill_step", &"return_skill_step", &"spend_xp_certificate", &"set_lab_coat_color", &"npc_conversation", &"npc_prompt", &"talk_to_npc", &"weigh_animal", &"place_structure", &"remove_structure", &"move_structure", &"repair_structure", &"upgrade_structure", &"npc_choose", &"npc_gift", &"npc_show", &"buy_substrate", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
 ]
 ## What someone riding as a passenger may ask for [ASSUMPTION].
-const WHILE_RIDING: Array[StringName] = [&"pole_cancel", &"shape_cancel", &"forage_cancel", &"mine_cancel", &"cook_cancel", &"fish_cancel", &"npc_conversation", &"set_tag_out", &"buy_showpiece", &"buy_pet", &"give_to_station", &"marmalade_sell", &"tame_cancel", &"set_active_pet", &"set_pet_help", &"ask_pet_help", &"hop_off_rover", &"get_up", &"go_to_bed", &"larder_export", &"larder_seal", &"larder_harvest", &"read_cave_probe", &"read_probe", &"check_rover_battery", &"buy_fuel_can", &"check_board_wheel", &"buy_scooter", &"buy_electric_scooter", &"order_bulk_fuel", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"shuttle_home", &"take_skill_step", &"return_skill_step", &"spend_xp_certificate", &"set_lab_coat_color", &"talk_to_npc", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"npc_choose", &"npc_gift", &"npc_show", &"buy_substrate", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
+const WHILE_RIDING: Array[StringName] = [&"pole_cancel", &"shape_cancel", &"forage_cancel", &"mine_cancel", &"cook_cancel", &"fish_cancel", &"npc_conversation", &"set_tag_out", &"buy_showpiece", &"buy_pet", &"give_to_station", &"marmalade_sell", &"tame_cancel", &"set_active_pet", &"set_pet_help", &"ask_pet_help", &"hop_off_rover", &"get_up", &"go_to_bed", &"larder_export", &"larder_seal", &"larder_harvest", &"read_cave_probe", &"read_probe", &"check_rover_battery", &"buy_fuel_can", &"check_board_wheel", &"buy_scooter", &"buy_electric_scooter", &"buy_cart", &"order_bulk_fuel", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"shuttle_home", &"take_skill_step", &"return_skill_step", &"spend_xp_certificate", &"set_lab_coat_color", &"talk_to_npc", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"npc_choose", &"npc_gift", &"npc_show", &"buy_substrate", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
 	&"put_in_moon_jar", &"take_from_moon_jar", &"sign_moon", &"book_own_moon"]
 const REFUSAL: String = "On foot. Get in the rover first."
 const RIDING_REFUSAL: String = "Riding as a passenger. Hop off first."
@@ -272,7 +272,137 @@ func _recharged() -> void:
 			_flat_until.erase(who)
 
 
+## A cart driver may use this much unused distance at once, about a second's: a slow link sends steps late.
+const CART_BURST_M: float = 12.5
+const CORRECT_MS: int = 1000
+## The tag of a driver's pose that the driver's own screen must take over.
+const CART_BACK: String = "@cart!"
+
+var driving: Dictionary[String, bool] = {}
+## Host: when a driver was last told to go back, and who is told so at the next tick.
+var _corrected_at: Dictionary[String, int] = {}
+var _to_correct: Dictionary[String, bool] = {}
+## Host: until when a cart that has just run flat may still be slowing down.
+## Only the distance that empties it sets this, so getting off and on earns no more.
+var _cart_flat_until: Dictionary[String, int] = {}
+var cart_nodes: Dictionary[String, GolfCart] = {}
+
+
+func drive_cart(who: String, id: String, aboard: bool) -> String:
+	if id != "cart_" + who or not farm.carts.has(who) or not on_farm(who):
+		return "Stand beside your cart."
+	if driving.has(who) == aboard:
+		return ""
+	var t: Transform3D = farm.carts[who].at
+	if not aboard:
+		if absf(out[who][4]) >= 0.5:
+			return "Stop the cart first."
+		if not GolfCart.exit_at(farm, who).is_finite():
+			return "There is no room to get out here."
+		park_cart(who)
+		return ""
+	if spot(out[who]).distance_to(t.origin) > GolfCart.REACH:
+		return "Stand beside your cart."
+	var why := ride_problem(who)
+	if why != "":
+		return why
+	step_off(who)
+	driving[who] = true
+	if who == farm.local_player_id:
+		_own_changed_at = Time.get_ticks_msec()
+	out[who] = [t.origin.x, t.origin.y, t.origin.z, t.basis.get_euler().y, 0.0]
+	_reach[who] = [0.8, Time.get_ticks_msec()]
+	return ""
+
+
+func park_cart(who: String) -> void:
+	if not driving.has(who) and not riding.values().has("cart_" + who):
+		return
+	if not _is_guest():
+		drop_passengers("cart_" + who)
+	if not driving.has(who) or not farm.carts.has(who):
+		driving.erase(who)
+		return
+	_reach.erase(who)
+	var at := GolfCart.exit_at(farm, who)
+	driving.erase(who)
+	if at.is_finite() and out.has(who):
+		out[who] = [at.x, at.y, at.z, 0.0, 0.0]
+	if not _is_guest():
+		farm.carts_changed.emit()
+
+
+## This screen: the host let the driver out. Not waiting for the next told pose
+## keeps one already on its way from putting the driver back in the seat.
+func got_out_of_cart() -> void:
+	if _is_guest():
+		_own_changed_at = Time.get_ticks_msec()
+		park_cart(farm.local_player_id)
+
+
+# The driver stays on the walk channel. Only a command can change seats.
+func _cart_step(who: String, pose: Array, now: int) -> void:
+	if not on_farm(who) or not farm.carts.has(who) or not is_pose(pose):
+		return
+	# Refused or not, the driver is still there.
+	_heard_at[who] = now
+	if pose.size() != 6 or pose[5] != "@cart":
+		return  # sent on foot, before sitting down
+	var why := _cart_problem(who, pose, now)
+	if why == "" or now - _corrected_at.get(who, -CORRECT_MS) < CORRECT_MS:
+		return
+	_corrected_at[who] = now
+	_to_correct[who] = true
+	_refuse(who, why, now)
+
+
+## Host: moves the cart, or says why not.
+func _cart_problem(who: String, pose: Array, now: int) -> String:
+	var row: Dictionary = farm.carts[who]
+	var limit := 4.1 if row.used >= GolfCart.RANGE_M and now >= _cart_flat_until.get(who, 0) else 12.5
+	var budget: Array = _reach.get(who, [0.8, now])
+	var left := minf(CART_BURST_M, budget[0] + maxf(0, now - budget[1]) * limit / 1000.0)
+	var start: Transform3D = row.at
+	var end := GolfCart.transform_of(pose)
+	var distance := GolfCart.flat(end.origin - start.origin).length()
+	var turn := absf(angle_difference(start.basis.get_euler().y, pose[3]))
+	if absf(pose[4]) > limit or distance > left or turn > distance * 0.5 + 0.001:
+		return "a cart %.1f m away at %.1f m/s, %.1f m allowed" % [distance, pose[4], left]
+	if absf(end.origin.y - Terrain.height(GolfCart.flat(end.origin), farm.dug)) > 0.6:
+		return "a cart off the ground at %s" % [end.origin]
+	var count := maxi(1, ceili(distance / 0.25))
+	var cart: GolfCart = cart_nodes.get(who)
+	var solids: Array[Rect2] = []
+	if not cart:
+		solids = GolfCart.solids_for(farm)
+	var from := start
+	for i: int in range(1, count + 1):
+		var t := start.interpolate_with(end, float(i) / count)
+		t.origin = GolfCart.ground(farm, GolfCart.flat(t.origin))
+		if not GolfCart.clear(farm, who, t, solids, false, from) or (cart and cart.blocked(t, false, from)):
+			return "a cart into something at %s" % [t.origin]
+		end.origin.y = t.origin.y
+		from = t
+	_reach[who] = [left - distance, now]
+	_save_cart(who, end, pose[4], now)
+	return ""
+
+
+func _save_cart(who: String, t: Transform3D, speed: float, now: int) -> void:
+	var row: Dictionary = farm.carts[who]
+	var meters := GolfCart.flat(t.origin - row.at.origin).length()
+	if row.used < GolfCart.RANGE_M and row.used + meters >= GolfCart.RANGE_M:
+		_cart_flat_until[who] = now + FLAT_GRACE_MS
+	row.used = minf(GolfCart.RANGE_M, row.used + meters)
+	row.at = t
+	out[who] = [t.origin.x, t.origin.y, t.origin.z, t.basis.get_euler().y, speed]
+	if meters > 0.0:
+		farm.carts_changed.emit()
+
+
 func step_off(who: String) -> void:
+	if driving.has(who):
+		park_cart(who)
 	_flat_until.erase(who)
 	rolling.erase(who)
 	roads.erase(who)
@@ -322,6 +452,8 @@ func take_finder(who: String) -> void:
 
 
 func _tagged(who: String, pose: Array) -> Array:
+	if driving.has(who):
+		return pose + ["@cart"]
 	if finders.has(who):
 		return pose + [FINDER]
 	return pose + ["@" + rolling[who]] if rolling.has(who) else pose
@@ -578,8 +710,22 @@ func passengers_of(rover_id: String) -> Array[String]:
 	return found
 
 
+func vehicle(id: String, lookup: Callable = Callable()) -> Dictionary:
+	if id.begins_with("cart_"):
+		var who := id.trim_prefix("cart_")
+		var live := driving.has(who) and out.has(who)
+		var cart: Dictionary = farm.carts.get(who, {})
+		return {"cart": true, "owner": who, "seats": 1, "node": cart_nodes.get(who),
+			"here": not cart.is_empty(), "at": GolfCart.transform_of(out[who]) if live else cart.get("at", Transform3D.IDENTITY),
+			"speed": out[who][4] if live else 0.0}
+	var here: bool = id != "" and rovers != null and not farm.rover_is_away(id) and rovers.has_place(id)
+	return {"cart": false, "owner": farm.owner_of_rover(id), "seats": CREW_SEATS, "here": here,
+		"at": rovers.place(id) if here else Transform3D.IDENTITY, "speed": rovers.speed(id) if here else 0.0,
+		"node": lookup.call(id) if lookup.is_valid() else null}
+
+
 func free_seats(rover_id: String) -> int:
-	return maxi(0, CREW_SEATS - passengers_of(rover_id).size())
+	return maxi(0, vehicle(rover_id).seats - passengers_of(rover_id).size())
 
 
 func seat_index(player_id: String) -> int:
@@ -591,7 +737,10 @@ func seat_index(player_id: String) -> int:
 ## Reserve places for the whole roster, even while somebody is walking.
 ## A returning guest may have a high number. Break ties in shared join order.
 func passenger_slot(player_id: String, rover_id: String) -> int:
-	var owner: String = farm.owner_of_rover(rover_id)
+	var ride_info := vehicle(rover_id)
+	if ride_info.cart:
+		return 0
+	var owner: String = ride_info.owner
 	var used: int = 0
 	for who: String in session.players:
 		if who == owner:
@@ -620,8 +769,11 @@ func rider_world_pos(player_id: String) -> Variant:
 	if not is_riding(player_id):
 		return null
 	var rover_id: String = str(riding[player_id])
-	if farm.rover_is_away(rover_id) or not rovers.has_place(rover_id):
+	var ride_info := vehicle(rover_id)
+	if not ride_info.here:
 		return null
+	if ride_info.cart:
+		return ride_info.at * GolfCart.SEAT
 	var slot: int = seat_index(player_id)
 	if is_inside_tree():
 		for node: Node in get_tree().get_nodes_in_group(GameState.LIVE_ROVER_GROUP):
@@ -749,6 +901,7 @@ func _near_zone_rover(at: Vector3) -> bool:
 
 ## Puts a player on foot in a zone: judged against today first, and never also in `out`.
 func _put_in_zone(player_id: String, zone: String, depth: int, pose: Array) -> void:
+	park_cart(player_id)
 	step_off(player_id)
 	prune_zone()
 	_zone_day = GameClock.get_day_index()
@@ -882,13 +1035,16 @@ func ride(player_id: String, rover_id: String) -> String:
 		var locked: String = farm.tractor_board_refusal(player_id, rover_id)
 		if locked != "":
 			return locked
+	var info := vehicle(rover_id)
+	if info.cart and (info.owner == player_id or not on_farm(player_id) or absf(info.speed) >= 0.5):
+		return "Stand beside a stopped cart."
 	if rover_id == farm.rover_for(player_id):
 		return "That is your own rover. Get in instead."
-	if farm.rover_is_away(rover_id) or not farm.rover_transforms.has(rover_id):
+	if not info.here:
 		return "The rover is not on the farm."
 	if not _near_rover_id(rover_id, spot(out[player_id])):
 		return "The rover is too far away."
-	if passengers_of(rover_id).size() >= CREW_SEATS:
+	if free_seats(rover_id) == 0:
 		return "No free seat."
 	_go_in(player_id)
 	riding[player_id] = rover_id
@@ -902,14 +1058,15 @@ func hop_off(player_id: String, x: float, z: float, now: int = Time.get_ticks_ms
 	if not is_riding(player_id):
 		return "You are not riding."
 	var rover_id: String = str(riding[player_id])
-	if farm.rover_is_away(rover_id) or not farm.rover_transforms.has(rover_id):
+	var info := vehicle(rover_id)
+	if not info.here:
 		return "The rover is not on the farm."
-	if absf(rovers.speed(rover_id)) >= STOPPED_MPS:
-		return "Stop the rover first."
-	var at := Vector3(x, 0.0, z)
+	if absf(info.speed) >= (0.5 if info.cart else STOPPED_MPS):
+		return "Stop the cart first." if info.cart else "Stop the rover first."
+	var at := GolfCart.exit_at(farm, info.owner, true) if info.cart else Vector3(x, 0.0, z)
 	if not at.is_finite() or not _on_land(at):
 		return "There is no room to get out here."
-	at.y = Terrain.height(Vector2(x, z), farm.dug)
+	at.y = Terrain.height(GolfCart.flat(at), farm.dug)
 	if not _near_rover_id(rover_id, at):
 		return "The rover is too far away."
 	riding.erase(player_id)
@@ -1005,6 +1162,14 @@ func moved(at: Vector3, yaw: float, speed_mps: float, now: int = Time.get_ticks_
 	if not is_out(farm.local_player_id):
 		return
 	var pose: Array = [at.x, at.y, at.z, yaw, speed_mps]
+	if driving.has(farm.local_player_id):
+		if not _is_guest():
+			_save_cart(farm.local_player_id, GolfCart.transform_of(pose), speed_mps, now)
+			return
+		out[farm.local_player_id] = pose
+		if _is_due(pose, now):
+			session.walk(pose + ["@cart"])
+		return
 	if is_in_zone(farm.local_player_id):
 		# A zone walker: Stamina as on the farm, never the farm's tractor job.
 		var entry: Dictionary = in_zone[farm.local_player_id]
@@ -1104,7 +1269,7 @@ func tick(now: int) -> void:
 			riding.erase(player_id)
 			crew_changed = true
 	if riding.has(farm.local_player_id):
-		var owner_id: String = farm.owner_of_rover(str(riding[farm.local_player_id]))
+		var owner_id: String = vehicle(str(riding[farm.local_player_id])).owner
 		if owner_id != "" and owner_id != farm.local_player_id and not owner_id in session.players:
 			drop_passengers(str(riding[farm.local_player_id]), now)
 			crew_changed = false
@@ -1113,7 +1278,7 @@ func tick(now: int) -> void:
 	if session.is_hosting() and session.players.size() > 1:
 		var poses := out.duplicate()
 		for who: String in out:
-			poses[who] = _tagged(who, out[who])
+			poses[who] = out[who] + [CART_BACK] if _to_correct.has(who) and driving.has(who) else _tagged(who, out[who])
 		for player_id: String in in_area:
 			var entry: Dictionary = in_area[player_id]
 			poses[player_id] = entry.pose + [entry.area]
@@ -1124,6 +1289,7 @@ func tick(now: int) -> void:
 			poses[player_id] = (on_moon[player_id]["pose"] as Array) + [moon_tag(on_moon[player_id]["moon"])]
 		if _is_due(poses, now):
 			session.tell_walkers(poses)
+			_to_correct.clear()
 		if _is_crew_due(riding, now):
 			_send_crew(false)
 
@@ -1148,6 +1314,8 @@ func _on_rover_place() -> void:
 	var only: Variant = farm.get("rover_place_scope")
 	if only is String and only != "":
 		return
+	for who: String in driving.keys():
+		park_cart(who)
 	var away_riders: Dictionary = {}
 	if not _is_guest():
 		for pid: Variant in riding.keys():
@@ -1220,6 +1388,8 @@ func _tractor_job_open() -> bool:
 
 
 func _put_rides_away() -> void:
+	for who: String in driving.keys():
+		park_cart(who)
 	for who: String in rolling.keys():
 		step_off(who)
 	last_ride.clear()
@@ -1250,6 +1420,9 @@ func forget() -> void:
 	riding.clear()
 	_heard_at.clear()
 	_reach.clear()
+	_corrected_at.clear()
+	_to_correct.clear()
+	_cart_flat_until.clear()
 	asking = false
 	_own_changed_at = -GRACE_MS
 	_own_crew_changed_at = -GRACE_MS
@@ -1262,6 +1435,7 @@ func forget() -> void:
 
 ## Puts a player on foot in the walk area `area_id` at `pose`.
 func enter_area(player_id: String, area_id: String, pose: Array = [0.0, 0.0, 0.0, 0.0, 0.0]) -> void:
+	park_cart(player_id)
 	step_off(player_id)
 	finders.erase(player_id)
 	if not _is_guest() and not is_in_area(player_id, area_id):
@@ -1693,6 +1867,11 @@ func _ride_limit(who: String, kind: String, now: int) -> float:
 
 ## Host: a guest says where it walks.
 func _on_walked(player_id: String, pose: Array, now: int = Time.get_ticks_msec()) -> void:
+	if driving.has(player_id) and not _is_guest():
+		_cart_step(player_id, pose, now)
+		return
+	if pose.size() == 6 and pose[5] == "@cart":
+		return
 	var holding: bool = pose.size() == 6 and pose[5] == FINDER
 	var kind: String = RIDE_TAGS.get(pose[5], "") if pose.size() == 6 else ""
 	if holding or kind != "":
@@ -1814,6 +1993,9 @@ func _on_told(poses: Dictionary, now: int = Time.get_ticks_msec()) -> void:
 	prune_zone()
 	var own: String = farm.local_player_id
 	var mine: Array = pose_of(own)
+	var was_driving := driving.has(own)
+	var sent_back := false
+	driving.clear()
 	var mine_zone: Variant = in_zone.get(own)
 	out = {}
 	in_zone = {}
@@ -1831,11 +2013,18 @@ func _on_told(poses: Dictionary, now: int = Time.get_ticks_msec()) -> void:
 			finders.erase(player_id)
 	for player_id: String in poses:
 		var pose: Array = poses[player_id]
+		if pose.size() == 6 and pose[5] in ["@cart", CART_BACK]:
+			driving[player_id] = true
+			sent_back = sent_back or (player_id == own and pose[5] == CART_BACK)
+			pose = pose.slice(0, 5)
 		var holding: bool = pose.size() == 6 and pose[5] == FINDER
 		var kind: String = RIDE_TAGS.get(pose[5], "") if pose.size() == 6 else ""
 		if holding or kind != "":
 			pose = pose.slice(0, 5)
-		if player_id != own:
+		if driving.has(player_id):
+			rolling.erase(player_id)
+			finders.erase(player_id)
+		elif player_id != own:
 			_set_ride(player_id, kind)
 			if holding:
 				finders[player_id] = true
@@ -1861,6 +2050,17 @@ func _on_told(poses: Dictionary, now: int = Time.get_ticks_msec()) -> void:
 	for who: String in _cups.keys():
 		if not out.has(who):
 			drop_cup(who)
+	if was_driving != driving.has(own):
+		if not asking and now - _own_changed_at > GRACE_MS:
+			return
+		# Said before the host heard that this screen sat down or got up.
+		if was_driving:
+			driving[own] = true
+		else:
+			driving.erase(own)
+	elif sent_back:
+		out[own][4] = 0.0
+		return
 	var told: bool = is_out(own)
 	if told != mine.is_empty():
 		# Both say the same. The host may not have taken where this walker went. In a zone
@@ -1959,6 +2159,7 @@ func _on_player_joined(player_id: String) -> void:
 
 
 func _go_in(player_id: String) -> void:
+	park_cart(player_id)
 	step_off(player_id)
 	if farm != null and farm._taming.has(player_id):
 		farm.tame_cancel(player_id)
@@ -1990,14 +2191,18 @@ func _near_rover(player_id: String, at: Vector3) -> bool:
 
 
 func _near_rover_id(rover_id: String, at: Vector3) -> bool:
-	if rover_id == "" or farm.rover_is_away(rover_id) or not rovers.has_place(rover_id):
-		return false
-	return rovers.place(rover_id).origin.distance_to(at) <= REACH_M
+	var info := vehicle(rover_id)
+	return info.here and info.at.origin.distance_to(at) <= (GolfCart.REACH if info.cart else REACH_M)
 
 
 func _clear_side_spot(rover_id: String, slot: int) -> Vector3:
 	var t: Transform3D = Transform3D.IDENTITY
-	if rovers != null and rovers.has_place(rover_id):
+	if rover_id.begins_with("cart_") and vehicle(rover_id).here:
+		var side := GolfCart.exit_at(farm, vehicle(rover_id).owner, true)
+		if side.is_finite():
+			return side
+		t = vehicle(rover_id).at
+	elif rovers != null and rovers.has_place(rover_id):
 		t = rovers.place(rover_id)
 	elif farm != null and farm.rover_transforms.has(rover_id):
 		t = farm.parked_rover_transform(rover_id)

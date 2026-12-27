@@ -6,7 +6,7 @@ extends Node
 ## What a screen may ask for. Each is a GameState function; its own types are
 ## the argument types, and its player argument is filled in here.
 const ACTIONS: Array[StringName] = [
-	&"check_board_wheel", &"buy_scooter", &"buy_electric_scooter",
+	&"check_board_wheel", &"buy_scooter", &"buy_electric_scooter", &"buy_cart", &"drive_cart",
 	&"walk_tubes", &"borrow_tractor", &"solve_false_weight",
 	&"take_flat_stone", &"skip_stone", &"read_bottle",
 	&"gnat_jar", &"let_gnats_go", &"start_kite", &"steer_kite", &"stop_kite", &"land_kite",
@@ -244,7 +244,7 @@ func request(action: StringName, arguments: Array = []) -> Variant:
 ## A quick brush pays once a day for each patch, however often it is sent. A brush round's finish stays out,
 ## so that its late reply is still told: its ticket is new each round, and the host takes a ticket once.
 static func asks_again(action: StringName) -> bool:
-	return action in SIDE_ACTIONS or action in [&"use_airlock", &"open_stray_case", &"pole_start", &"fish_bite", &"mine_start", &"mine_finish", &"cook_start", &"forage_start", &"shape_start", &"shape_quick", &"tame_start", &"tame_finish"]
+	return action in SIDE_ACTIONS or action in [&"drive_cart", &"ride_rover", &"hop_off_rover", &"use_airlock", &"open_stray_case", &"pole_start", &"fish_bite", &"mine_start", &"mine_finish", &"cook_start", &"forage_start", &"shape_start", &"shape_quick", &"tame_start", &"tame_finish"]
 
 
 ## Why a guest's request would be refused here, before it reaches the host ("" if
@@ -309,6 +309,8 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	var reason: String = "No player is named." if player_id == "" else problem(action, arguments)
 	if reason != "" and player_id != "":
 		reason = _bad_request(action, reason)
+	if reason == "" and _walkers().driving.has(player_id) and action not in GolfCart.ALLOWED:
+		return refusal(action, GolfCart.OUT)
 	if reason == "" and action == &"accept_job" and arguments.size() == 2 and arguments[1] == "":
 		return "That job is gone."
 	if reason == "" and str(action).begins_with("hygro_") and _farm().place_of(player_id) != ZonePresence.DOME:
@@ -388,7 +390,7 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 				reason = "Walk to Bram or park your rover in his bay."
 		elif action != &"buy_standard" and not _farm().bram_rover_parked(player_id):
 			reason = GameState.BRAM_PARK
-	if reason == "" and action in [&"check_board_wheel", &"buy_scooter", &"buy_electric_scooter"] and not _farm().fuel_at_bram_bay(player_id):
+	if reason == "" and action in [&"check_board_wheel", &"buy_scooter", &"buy_electric_scooter", &"buy_cart"] and not _farm().fuel_at_bram_bay(player_id):
 		reason = "Walk to Bram or park your rover in his bay."
 	if reason == "" and action == &"buy_fuel_can" and not _farm().fuel_at_bram_bay(player_id):
 		reason = "Walk to Bram's bay or park the rover in it before buying a can."
@@ -513,7 +515,7 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		MinigameScore.arm(_farm(), str(passed[0]), score)
 	var walk_before: Dictionary = WalkAreaXp.before(_farm(), player_id, action, arguments)
 	var result: Variant = (self if action in DONE_HERE else _farm()).callv(action, passed)
-	if action in [&"shape_start", &"shape_cancel", &"forage_start", &"forage_cancel", &"mine_start", &"mine_cancel", &"cook_start", &"cook_cancel", &"tame_start", &"tame_step", &"tame_cancel"] or (action in [&"forage_finish", &"mine_finish", &"cook_finish", &"tame_finish"] and not result.ok):
+	if action in [&"drive_cart", &"buy_cart", &"shape_start", &"shape_cancel", &"forage_start", &"forage_cancel", &"mine_start", &"mine_cancel", &"cook_start", &"cook_cancel", &"tame_start", &"tame_step", &"tame_cancel"] or (action in [&"forage_finish", &"mine_finish", &"cook_finish", &"tame_finish"] and not result.ok):
 		return result
 	if action in [&"pole_start", &"pole_finish", &"pole_cancel", &"pole_color", &"take_spare_pole", &"fish_cancel", &"gnat_jar"] or (action == &"let_gnats_go" and result != ""):
 		return result
