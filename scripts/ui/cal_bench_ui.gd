@@ -864,7 +864,7 @@ func _select(index: int) -> void:
 func _row_summary() -> String:
 	if _glitch_layer.web_id != "":
 		return BenchGlitchLayer.WEB_TEXT
-	var problem: String = GameState.bench_problem(_current_id)
+	var problem: String = GameState.bench_problem(_current_id, GameState.local_player_id)
 	if problem != "":
 		return problem
 	var last: String = _last_verdict()
@@ -1525,7 +1525,7 @@ func _show_webbed() -> void:
 func _brush_web() -> void:
 	BenchGlitchLayer.brush(GameState, GameClock.get_day_index(), _current_id)
 	_pick_again()
-	if GameState.bench_problem(_current_id) == "":
+	if GameState.bench_problem(_current_id, GameState.local_player_id) == "":
 		_summary.text = BRUSHED_SUMMARY
 	_result_label.text = "%s\n%s" % [BenchGlitchLayer.BRUSHED_TEXT, _result_label.text]
 
