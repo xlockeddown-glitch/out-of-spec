@@ -463,7 +463,7 @@ func test_ways_to_train_come_from_the_data() -> String:
 	var problems: Array[String] = []
 	if GameState.skill_ways_text("archaeology") != "Ways to train: coming soon":
 		problems.append("A skill with no source: %s" % GameState.skill_ways_text("archaeology"))
-	if GameState.skill_ways_text("driving") != "Ways to train: drive the rovers":
+	if GameState.skill_ways_text("driving") != "Ways to train: ride a board or scooter on paths, drive the rovers":
 		problems.append("Driving: %s" % GameState.skill_ways_text("driving"))
 	if not GameState.skill_ways_text("relationships").contains("give gifts") or GameState.skill_ways_text("relationships").contains("coming soon"):
 		problems.append("Relationships: %s" % GameState.skill_ways_text("relationships"))

@@ -76,6 +76,7 @@ signal phobos_finds_changed  # a Phobos station find was taken today, on deck 1 
 signal cooking_changed  # recipes_known or dishes_held changed (slice 330)
 signal hydro_changed  # hydro_trays changed (slice 328B)
 signal fish_market_changed  # fish_market changed: a catch was sold
+signal rides_changed
 signal fishing_poles_changed
 signal fish_paid_changed  # fish_paid changed: the Deep water notebook tab can appear (slice 712)
 signal trade_changed  # trade_day or trade_log changed (slice 328B)
@@ -1487,6 +1488,8 @@ var skill_picks: Dictionary = {}
 ## Slice 326 fishing (scripts/systems/fishing.gd owns the shapes): each player's own catch log
 ## { player: { species: { count, best_cm, best_kg, best_stars } } } and fish bag
 ## { player: { species: [[length_cm, weight_kg, stars, fish id number], ...] } }. Nothing here is shared.
+var rides: Dictionary = {}
+var _ride_m_left: Dictionary = {}
 var fishing_poles: Dictionary = {}  # loaners, parts in progress and finished poles
 var fish_log: Dictionary = {}
 var fish_bags: Dictionary = {}
@@ -2200,7 +2203,7 @@ const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "s
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
 	"robot_proposals", "rejection_paid",
-	"fish_market", "fishing_poles", "skip_day", "skip_records", "bottle_post",
+	"fish_market", "fishing_poles", "rides", "_ride_m_left", "skip_day", "skip_records", "bottle_post",
 	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "npc_moods", "npc_bonds", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "trip_on_foot", "_ore_at_entry", "zones_unlocked",
@@ -2917,6 +2920,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 	var fishing_problem: String = Fishing.saved_problem(data)
 	if fishing_problem != "":
 		return fishing_problem
+	if not FirstWheels.valid(data.get("rides", {}), data.get("_ride_m_left", {}), guests.values(), floori(umbra_now) + 1):
+		return "Invalid rides or riding distance."
 	var pole_problem: String = Fishing.poles_problem(data.get("fishing_poles", {}), data.get("guest_ids", {}).values())
 	if pole_problem != "":
 		return pole_problem
@@ -3246,6 +3251,7 @@ func farm_from_dict(data: Dictionary) -> String:
 		QuestEngine.backfill_recipe_rewards(self)
 		_teach_found_recipes(local_player_id)
 	farm_loaded.emit()
+	rides_changed.emit()
 	fishing_poles_changed.emit()
 	npc_moods_changed.emit()
 	lab_xp_changed.emit()
@@ -5746,6 +5752,9 @@ func _forget_a_guest(players: Array[String]) -> void:
 				crockery_changed.emit()
 			if survey_rows.erase(player_id):
 				nails_changed.emit()
+			_ride_m_left.erase(player_id)
+			if rides.erase(player_id):
+				rides_changed.emit()
 			if fishing_poles.erase(player_id):
 				fishing_poles_changed.emit()
 			fish_log.erase(player_id)
@@ -10066,6 +10075,25 @@ var _drive_m_left: Dictionary = {}
 var _walk_m_left: Dictionary = {}
 
 
+func add_ride_distance(meters: float, who: String) -> void:
+	if not rides.has(who) or who == MANAGER_ID or not is_finite(meters) or meters <= 0.0:
+		return
+	var row: Dictionary = rides[who]
+	var day: int = GameClock.get_day_index()
+	var earned: int = row.xp if row.day == day else 0
+	if earned >= FirstWheels.DAILY_XP:
+		return
+	var per_m: float = DataManager.get_record(SKILLS_TABLE, "ride_distance", "xp_sources").per_m
+	var total: float = _ride_m_left.get(who, 0.0) + meters
+	var give: int = mini(floori(total / per_m), FirstWheels.DAILY_XP - earned)
+	_ride_m_left[who] = 0.0 if earned + give == FirstWheels.DAILY_XP else total - give * per_m
+	if give > 0:
+		row.day = day
+		row.xp = earned + give
+		_award_xp("ride_distance", who, give)
+		rides_changed.emit()
+
+
 ## Records the horizontal distance a player walked on the host.
 func add_walk_distance(meters: float, player_id: String) -> void:
 	_award_distance_xp("walk_on_foot", meters * SkillPaths.factor(self, "stride", player_id), player_id, _walk_m_left)
@@ -12270,6 +12298,38 @@ func fuel_can_plan(player_id: String = "", rack_only: bool = false) -> Dictionar
 	if not rack_only and fuel_at_bram_bay(who) and not RoverFuel.holding(fuel_can_in_hand(who)):
 		return {"action": &"buy_fuel_can", "args": [], "verb": RoverFuel.verb_buy(), "at": RoverAutopilot.stop_position("bram_bay")}
 	return {}
+
+
+func _give_ride(who: String, kind: String) -> void:
+	var row: Dictionary = rides.get_or_add(who, {"owned": [], "day": 0, "xp": 0})
+	row.owned.append(kind)
+	rides_changed.emit()
+
+
+func check_board_wheel(wheel: int, player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	if wheel < 0 or wheel >= 4:
+		return "Pick one of the four wheels."
+	if FirstWheels.owns(rides, who, FirstWheels.BOARD):
+		return "You've got a board, Doc."
+	var hint: String = FirstWheels.hint(FirstWheels.wheels(world_seed, who)[wheel])
+	if hint != "":
+		if GameClock.waits_within(FirstWheels.HOUR):
+			return NO_TIME_TONIGHT
+		GameClock.advance(FirstWheels.HOUR)
+		return hint
+	_give_ride(who, FirstWheels.BOARD)
+	return ""
+
+
+func buy_scooter(player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	var why: String = FirstWheels.scooter_problem(rides, who, skill_level("driving", who), credits)
+	if why != "":
+		return why
+	add_credits(-FirstWheels.PRICE_CR)
+	_give_ride(who, FirstWheels.SCOOTER)
+	return ""
 
 
 func buy_fuel_can(player_id: String = "") -> String:
