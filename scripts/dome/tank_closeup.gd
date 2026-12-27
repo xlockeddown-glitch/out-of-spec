@@ -415,6 +415,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		# to pick up in this one, for her own tank with the feeder cup in hand (she is fed, and the
 		# lens stays), or else the way back.
 		get_viewport().set_input_as_handled()
+		if Clickable.clicks_held():
+			return  # the key that brought the lens here came with this click
 		var spot: Vector2 = (event as InputEventMouseButton).position
 		var found: Clickable = _under(spot)
 		# A tank that stands behind her is not what a click on her is for.

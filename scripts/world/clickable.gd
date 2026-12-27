@@ -34,6 +34,10 @@ static func hold_clicks() -> void:
 	_held_until = Engine.get_physics_frames() + 1
 
 
+static func clicks_held() -> bool:
+	return Engine.get_physics_frames() <= _held_until
+
+
 ## Sets or clears this Clickable as the hovered target. Both mouse hover
 ## and pad selection go through here.
 func set_hover(on: bool) -> void:
@@ -70,7 +74,7 @@ func _mouse_exit() -> void:
 
 
 func _input_event(_camera: Camera3D, event: InputEvent, _position: Vector3, _normal: Vector3, _shape_idx: int) -> void:
-	if not enabled or Engine.get_physics_frames() <= _held_until:
+	if not enabled or clicks_held():
 		return
 	var mb := event as InputEventMouseButton
 	if mb and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:

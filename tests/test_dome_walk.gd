@@ -227,6 +227,27 @@ func test_one_name_at_a_time_and_no_flicker() -> String:
 		return "")
 
 
+func test_one_name_at_a_time_in_the_largest_lab() -> String:
+	return await _in_dome(func() -> String:
+		GameState.lab_size = GameState.lab_sizes().size() - 1
+		GameState.lab_xp = GameState.xp_for_level(GameState.max_skill_level())
+		GameState.lab_areas = {"electrical": 1, "pressure": 1, "temperature": 1, "humidity": 3, "soil moisture": 2, "angle": 3}
+		GameState.lab_changed.emit()
+		await _frames(6)
+		await _tree().process_frame
+		await _frames(6)
+		var named: int = 0
+		for at: Vector3 in [Vector3(0.0, 0.0, 1.0), Vector3(3.35, 0.0, 1.15), Vector3(-2.8, 0.0, 1.75), Vector3(0.0, 0.0, -2.75), Vector3(0.0, 0.0, 4.5)]:
+			for way: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+				_stand(at.x, at.z, way)
+				await _frames()
+				var wanted: int = 1 if walk.sign.visible else 0
+				named += wanted
+				if _labels() != wanted:
+					return "%d names at %s facing %s, the sign says %s." % [_labels(), at, way, walk.sign.text if wanted == 1 else "nothing"]
+		return "" if named >= 3 else "Only %d stops had a name." % named)
+
+
 func _press(device: int, item: Clickable) -> void:
 	if device == 0:
 		_key(KEY_E, true)
@@ -449,6 +470,59 @@ func test_a_click_and_the_key_together_open_one_screen() -> String:
 		return "" if clicks[0] == 1 else "Precondition: the same click alone reaches the tank, got %d." % clicks[0])
 
 
+## A show tank has no panel, so its key brings the lens up at once and the close-up hears the click.
+func test_a_click_with_the_key_leaves_a_show_tank_close() -> String:
+	return await _in_dome(func() -> String:
+		var tank: Clickable = null
+		for item: Clickable in walk.stations:
+			if item.get_parent().get_parent() is ShowTanks and item.is_visible_in_tree():
+				tank = item
+				break
+		if tank == null:
+			return "Test setup: no show tank."
+		var uses: Array[int] = [0]
+		tank.clicked.connect(func() -> void: uses[0] += 1)
+		for key_first: bool in [true, false]:
+			uses[0] = 0
+			walk.mouse = true
+			Clickable.hovered = tank
+			await _frames()
+			walk.mouse = true
+			Clickable.hovered = tank
+			walk.pick()
+			if walk.named != tank:
+				return "Test setup: the key is for %s." % walk.named
+			# An empty corner: heard by the close-up it would step back, and at home it is nothing.
+			var click := InputEventMouseButton.new()
+			click.button_index = MOUSE_BUTTON_LEFT
+			click.position = Vector2(4.0, 4.0)
+			click.global_position = click.position
+			click.pressed = true
+			var press := InputEventKey.new()
+			press.physical_keycode = KEY_E
+			press.keycode = KEY_E
+			press.pressed = true
+			for event: InputEvent in ([press, click] if key_first else [click, press]):
+				_tree().root.push_input(event)
+			var order: String = "key first" if key_first else "click first"
+			if walk.closeup.tank_shown() != tank:
+				return "%s: the click stepped back from the tank." % order
+			await _frames(5)
+			if walk.closeup.tank_shown() != tank or uses[0] != 1:
+				return "%s: used %d times, close to %s." % [order, uses[0], walk.closeup.tank_shown()]
+			# A later click is heard again.
+			_tree().root.push_input(click)
+			if walk.closeup.tank_shown() != null:
+				return "%s: a later click does not step back." % order
+			for i: int in 600:
+				if not walk.closeup.is_away():
+					break
+				await _tree().process_frame
+			if walk.closeup.is_away():
+				return "%s: the lens did not come home." % order
+		return "", true)
+
+
 func test_the_pad_reads_a_over_a_station() -> String:
 	var held: Array = [Controls.pad_present_override, Controls.last_device, Controls.settle_text]
 	Controls.pad_present_override = true
@@ -522,6 +596,51 @@ func test_something_new_under_the_walker_moves_them_to_the_room() -> String:
 		walk._measure()
 		var spot: Vector2 = walk._free_spot(Vector2(0.0, 1.0))
 		return "" if walk.clear_at(spot) and not Rect2(-1.2, -0.2, 2.4, 2.4).has_point(spot) else "The fallback gave %s." % spot)
+
+
+func test_a_walker_who_is_shut_in_gets_out() -> String:
+	return await _in_dome(func() -> String:
+		var spot := Vector2(0.0, 1.0)
+		var was: Vector3
+		_stand(spot.x, spot.y, Vector2.UP)
+		await _frames()
+		was = walk.position
+		walk._measure()
+		await _frames()
+		if walk.position != was:
+			return "Moved on open floor from %s to %s." % [was, walk.position]
+		# Four walls, and nothing on the walker's own spot.
+		var walls: Array[MeshInstance3D] = []
+		for side: float in [-1.0, 1.0]:
+			walls.append(_box(Vector3(0.2, 1.0, 2.6), Vector3(side * 1.2, 0.5, 1.0)))
+			walls.append(_box(Vector3(2.6, 1.0, 0.2), Vector3(0.0, 0.5, 1.0 + side * 1.2)))
+		var pen := Rect2(-1.2, -0.2, 2.4, 2.4)
+		if not walk.clear_at(spot):
+			return "Test setup: the middle of the pen is not clear."
+		await _frames()
+		if pen.has_point(Vector2(walk.position.x, walk.position.z)):
+			return "Shut in at %s." % walk.position
+		# A wall that was away and comes back shuts the pen again.
+		walls[0].hide()
+		await _frames()
+		_stand(spot.x, spot.y, Vector2.UP)
+		await _frames()
+		if walk.position != was:
+			return "Moved out of an open pen to %s." % walk.position
+		walls[0].show()
+		await _frames()
+		if pen.has_point(Vector2(walk.position.x, walk.position.z)):
+			return "Shut in by the wall that came back, at %s." % walk.position
+		# The same round the airlock, for one who comes in.
+		for wall: MeshInstance3D in walls:
+			wall.position.z += Walk.ARRIVAL.z - 1.0
+		pen.position.y += Walk.ARRIVAL.z - 1.0
+		walk._measure()
+		await _frames()
+		walk._arrive()
+		await _frames()
+		var now := Vector2(walk.position.x, walk.position.z)
+		return "" if walk.clear_at(now) and not pen.has_point(now) else "Came in shut in at %s." % now)
 
 
 func test_a_larger_lab_is_measured_again() -> String:
@@ -746,3 +865,54 @@ func test_a_new_day_and_a_rescue_leave_the_walker_be() -> String:
 		if walk.position != here:
 			return "The rescue moved the walker to %s." % walk.position
 		return "" if await _step_works() else "No walking after the rescue.")
+
+
+## The lens lags behind on purpose. The walker is whole in the picture on every frame all the same.
+func test_the_walker_stays_in_the_picture_on_the_way() -> String:
+	for size: Vector2i in [Vector2i(1920, 1080), Vector2i(2520, 1080)]:
+		for run: bool in [false, true]:
+			var problem: String = await preload("res://tests/test_wide_screens.gd").new()._shaped(size, func() -> String:
+				return await _in_dome(_on_the_way.bind(run)))
+			if problem != "":
+				return "%s %s: %s" % [size, "running" if run else "walking", problem]
+	return ""
+
+
+func _on_the_way(run: bool) -> String:
+	if GameSettings.reduced_effects():
+		return "Test setup: the lens does not lag."
+	walk.set_physics_process(false)
+	walk.set_process(false)
+	# Open floor, so that every way is walked to its end.
+	walk._solids.clear()
+	var problem: String = ""
+	if run:
+		Input.action_press(&"walk_run")
+	for way: Array in [[KEY_S, Vector2(0.0, -2.0)], [KEY_W, Vector2(0.0, 5.6)], [KEY_D, Vector2(-5.0, 4.5)], [KEY_A, Vector2(5.0, 5.6)], [KEY_S, Vector2(5.4, 0.0)]]:
+		_stand(way[1].x, way[1].y, Vector2.UP)
+		walk._check_floor = false
+		walk._rest = false
+		_key(way[0], true)
+		await _tree().process_frame
+		var from: Vector3 = walk.position
+		var lag: float = 0.0
+		for i: int in 200:
+			walk._physics_process(1.0 / 60.0)
+			walk.follow(1.0 / 60.0)
+			var lens: Transform3D = walk.camera.transform
+			for side: float in [-0.4, 0.4]:
+				for height: float in [0.0, 2.0]:
+					var at: Vector2 = walk.camera.unproject_position(walk.position + Vector3(side, height, 0.0))
+					if problem == "" and not walk.get_viewport().get_visible_rect().has_point(at):
+						problem = "%s is at %s on step %d, walker at %s." % ["Feet" if height == 0.0 else "Head", at, i, walk.position]
+			walk.follow(0.0)
+			lag = maxf(lag, walk.camera.position.distance_to(lens.origin))
+			walk.camera.transform = lens
+		_key(way[0], false)
+		await _tree().process_frame
+		if problem == "" and (walk.position.distance_to(from) < 4.0 or lag < 0.05):
+			problem = "Test setup: went %.2f m, the lens lagged %.3f m." % [walk.position.distance_to(from), lag]
+		if problem != "":
+			break
+	Input.action_release(&"walk_run")
+	return problem

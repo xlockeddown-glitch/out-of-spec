@@ -26,12 +26,15 @@ const TIP_TO_Z: float = 5.7
 const LENS_SIDE: float = 0.2
 const LENS_KEEP: float = 0.88
 const HALF_BODY_M: float = 0.45
+const HEAD_M: float = 2.0
 var model := WalkerModel.new(GameState.local_player_id)
 var camera: Camera3D
 var closeup: TankCloseup
 var facing := Vector2.DOWN
 var _pending: bool = false
 var _rest: bool = true
+## The floor may have changed: see once whether there is still a way out from here.
+var _check_floor: bool = true
 var hint_left: float = 0.0
 var _solids: Dictionary[Node3D, Rect2] = {}
 var _cover: Dictionary[GeometryInstance3D, AABB] = {}
@@ -94,6 +97,7 @@ func _arrive() -> void:
 	facing = Vector2.DOWN
 	model.rotation.y = PI
 	_rest = true
+	_check_floor = true
 	mouse = false
 	_mouse_travel = 0.0
 	_dress()
@@ -104,6 +108,7 @@ func _arrive() -> void:
 ## when its spider comes home. Nothing here participates in mouse or NPC physics.
 func _measure() -> void:
 	_pending = false
+	_check_floor = true
 	_restore()
 	_solids.clear()
 	_cover.clear()
@@ -134,6 +139,12 @@ func _measure() -> void:
 				_cover[part] = box.grow(0.16)
 			if box.position.y < 0.35 and box.size.y > 0.1:
 				_solids[part] = Rect2(box.position.x, box.position.z, box.size.x, box.size.z)
+				if not part.visibility_changed.is_connected(_floor_changed):
+					part.visibility_changed.connect(_floor_changed)
+
+
+func _floor_changed() -> void:
+	_check_floor = true
 
 
 func clear_at(at: Vector2, radius: float = Walker.RADIUS_M) -> bool:
@@ -163,9 +174,13 @@ func _physics_process(delta: float) -> void:
 		return
 	var to: Vector3 = Walker.heading(keys, camera.global_basis)
 	var here := Vector2(position.x, position.z)
-	# A cabinet, crate or tank can appear where we were standing.
-	if not clear_at(here):
-		here = _free_spot(here)
+	# A cabinet, crate or tank can appear where we were standing, or shut us in.
+	var clear: bool = clear_at(here)
+	if _check_floor or not clear:
+		_check_floor = false
+		var spot: Vector2 = _free_spot(here)
+		if not clear or spot.distance_to(here) > CELL:
+			here = spot
 	if to != Vector3.ZERO:
 		mouse = false
 		_mouse_travel = 0.0
@@ -183,22 +198,34 @@ func _physics_process(delta: float) -> void:
 	position = Vector3(here.x, 0.0, here.y)
 
 
-## The nearest spot to `here` on the floor that the airlock opens on, or on the widest floor
-## there is when something stands in front of the airlock. Never a pocket behind the furniture.
+## The nearest spot to `here` on the widest floor one can walk. Never a pocket behind the furniture.
 func _free_spot(here: Vector2) -> Vector2:
 	var free: Dictionary[Vector2i, bool] = {}
 	var size_cells := Vector2i((FLOOR.size / CELL).floor())
+	var room_floor: Rect2 = FLOOR.grow(-Walker.RADIUS_M)
 	for x: int in size_cells.x + 1:
 		for y: int in size_cells.y + 1:
-			if clear_at(FLOOR.position + Vector2(x, y) * CELL):
+			var at: Vector2 = FLOOR.position + Vector2(x, y) * CELL
+			if absf(at.x) <= WALL_X and room_floor.has_point(at):
 				free[Vector2i(x, y)] = true
-	var door := Vector2i(((Vector2(ARRIVAL.x, ARRIVAL.z) - FLOOR.position) / CELL).round())
-	var room: Array[Vector2i] = _joined(door, free)
-	if room.is_empty():
-		while not free.is_empty():
-			var part: Array[Vector2i] = _joined(free.keys()[0], free)
-			if part.size() > room.size():
-				room = part
+	# As clear_at, but each thing only asks the cells around it: this is one frame's work.
+	for part: Node3D in _solids:
+		if not is_instance_valid(part) or not part.is_visible_in_tree():
+			continue
+		var box: Rect2 = _solids[part]
+		var near: Rect2 = box.grow(Walker.RADIUS_M)
+		var first := Vector2i(((near.position - FLOOR.position) / CELL).floor())
+		var last := Vector2i(((near.end - FLOOR.position) / CELL).ceil())
+		for x: int in range(maxi(first.x, 0), mini(last.x, size_cells.x) + 1):
+			for y: int in range(maxi(first.y, 0), mini(last.y, size_cells.y) + 1):
+				var at: Vector2 = FLOOR.position + Vector2(x, y) * CELL
+				if at.distance_squared_to(at.clamp(box.position, box.end)) < Walker.RADIUS_M * Walker.RADIUS_M:
+					free.erase(Vector2i(x, y))
+	var room: Array[Vector2i] = []
+	while not free.is_empty():
+		var part: Array[Vector2i] = _joined(free.keys()[0], free)
+		if part.size() > room.size():
+			room = part
 	var best: Vector2 = here
 	var far: float = INF
 	for cell: Vector2i in room:
@@ -247,7 +274,7 @@ func follow(delta: float) -> void:
 	var pitch: float = deg_to_rad(LENS_PITCH + LENS_TIP * tip)
 	var goal := Vector3(0.0, LENS_TALL_M + LENS_RISE_M * tip, maxf(LENS_NEAREST_Z, position.z + LENS_BACK_M))
 	# How far the walker's head is in front of the lens, and half the picture's width there.
-	var ahead: float = (goal.z - position.z) * cos(pitch) - (goal.y - 2.0) * sin(pitch)
+	var ahead: float = (goal.z - position.z) * cos(pitch) - (goal.y - HEAD_M) * sin(pitch)
 	var picture: Vector2 = get_viewport().get_visible_rect().size
 	var half: float = tan(deg_to_rad(camera.fov) / 2.0) * picture.aspect() * ahead
 	goal.x = signf(position.x) * maxf(absf(position.x) * LENS_SIDE, absf(position.x) + HALF_BODY_M - LENS_KEEP * half)
@@ -256,6 +283,7 @@ func follow(delta: float) -> void:
 	# A lens at rest keeps its transform to the last digit.
 	if absf(angle_difference(camera.rotation.x, pitch)) > 0.00001:
 		camera.rotation.x = lerp_angle(camera.rotation.x, pitch, weight)
+	_keep_walker_in(goal, pitch)
 	var head: Vector3 = global_position + Vector3.UP * 1.38
 	for part: GeometryInstance3D in _cover:
 		if not is_instance_valid(part):
@@ -268,6 +296,38 @@ func follow(delta: float) -> void:
 		elif _faded.has(part):
 			part.transparency = _faded[part]
 			_faded.erase(part)
+
+
+## The lens lags behind a walker who comes to the front, and would cut off the feet. Then it goes
+## just as much further to its goal as brings the whole walker into the picture.
+func _keep_walker_in(goal: Vector3, pitch: float) -> void:
+	var from: Vector3 = camera.position
+	var tilt: float = camera.rotation.x
+	if _in_picture(from, tilt):
+		return
+	var short: float = 0.0
+	var enough: float = 1.0
+	for i: int in 10:
+		var share: float = (short + enough) / 2.0
+		if _in_picture(from.lerp(goal, share), lerp_angle(tilt, pitch, share)):
+			enough = share
+		else:
+			short = share
+	camera.position = from.lerp(goal, enough)
+	camera.rotation.x = lerp_angle(tilt, pitch, enough)
+
+
+## Whether a lens at `from` sees the walker from the feet to the head.
+func _in_picture(from: Vector3, tilt: float) -> bool:
+	var lens := Transform3D(Basis(Vector3.RIGHT, tilt), from)
+	var tall: float = tan(deg_to_rad(camera.fov) / 2.0)
+	var wide: float = tall * get_viewport().get_visible_rect().size.aspect()
+	for side: float in [-HALF_BODY_M, HALF_BODY_M]:
+		for height: float in [0.0, HEAD_M]:
+			var at: Vector3 = (position + Vector3(side, height, 0.0)) * lens
+			if absf(at.y) > -at.z * tall or absf(at.x) > -at.z * wide:
+				return false
+	return true
 
 
 func _restore() -> void:
