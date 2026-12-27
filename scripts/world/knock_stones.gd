@@ -14,6 +14,7 @@ const FINDS := [
 	["Sun drop", "rare", Color("ffe66a"), "Tapped, matched, opened. Quality has no notes."],
 	["Pool star", "rare", Color("58edda"), "A little bit of sky got in."],
 	["Little knock", "legendary", Color("ffd5a2"), "It wanted to do one too."]]
+static var _paths: Dictionary[Vector2i, bool] = {}
 static var _key: Array = []
 static var _spots: Array[Vector2] = []
 
@@ -40,12 +41,18 @@ static func spots(world: int, day: int) -> Array[Vector2]:
 	Forage._morning = kept[1]
 	Forage._sites = kept[2]
 	Forage._pearls = kept[3]
+	# Filter all twelve choices, including the spares, before dealing.
+	if _key.is_empty() or _key[0] != world:
+		var blocked := LayoutSweep.fixed_cells().duplicate()
+		for prop: Dictionary in BigScatter.props(world):
+			LayoutSweep._box(blocked, prop.at, Vector2(prop.size.x, prop.size.z) * 0.5, "rock")
+		_paths = LayoutSweep._reachable(blocked)
 	var roll := ZoneDepth.stream(world, "knock", 0, day)
 	var cells := Forage.WIDTH * Forage.WIDTH
 	_spots = []
 	for i: int in cells:
 		var at := Forage._candidate((roll + i * 1931) % cells, 0, false)
-		if BiomeData.on_road(at) or Terrain.water_depth_m(at, true) > 0:
+		if Terrain.cell_at(at) not in _paths or BiomeData.on_road(at) or Terrain.water_depth_m(at, true) > 0:
 			continue
 		if not ground.is_free(at, RADIUS_M, {Terrain.cell_at(at): true}) or not Forage._free(at, ground, finds, layout.homes):
 			continue
