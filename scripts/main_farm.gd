@@ -107,11 +107,11 @@ var _scenery: LookAround = LookAround.new()
 var _fuel_prompt: VerbPrompt
 var _setup_prompt: VerbPrompt
 var _dip_prompt: VerbPrompt
-## What the tractor offers right now, the first one in full. Kept so no frame needs a new list.
+## What the tractor offers right now, the first one in full.
 var _offers: Array[Dictionary] = []
 var _calibrate_prompt: VerbPrompt
 ## The rover this player just dipped. Its calibrate verb shows until they walk off.
-var _dipped_rover: String = ""
+var _fuel := RoverFuel.new()
 @onready var _world_view: PhoneWorldView = $WorldView
 @onready var _world_camera: Camera3D = $WorldView/WorldViewport/World/IsoCamera as Camera3D
 @onready var _bram_bay: BramBay = %BramBay
@@ -307,6 +307,7 @@ func _place_boulders() -> void:
 
 
 func _ready() -> void:
+	GameState.farm_loaded.connect(_fuel.reset)
 	GameSettings.apply_sound_volume()
 	CuteProps.tunnel($WorldView/WorldViewport/World/TunnelMouth)
 	CuteProps.cal_pad(_cal_pad, false)
@@ -1195,10 +1196,7 @@ func _farm_target() -> Dictionary:
 
 ## What the fuel-can key will do. E's verb stays on verb_target.
 func event_fuel_target() -> Dictionary:
-	var plan: Dictionary = GameState.fuel_can_plan(GameState.local_player_id)
-	if plan.is_empty():
-		return {}
-	return {"at": plan["at"], "verb": plan["verb"], "action": &"fuel_can"}
+	return RoverFuel.can_verb(GameState.fuel_can_plan(GameState.local_player_id))
 
 
 ## Slice 372: the frost pool's verb, or else talking to Bram or Dr. Lin when one is near.
@@ -2331,35 +2329,7 @@ func _update_verb_prompt(now: int = Time.get_ticks_msec()) -> void:
 	_say_prompt(person, now)
 	_verb_prompt.mouse_filter = Control.MOUSE_FILTER_STOP if verb.has("scenery") else Control.MOUSE_FILTER_IGNORE
 	_point_verb(_verb_prompt, {} if verb.get("verb", "") == VERB_LOOK and _on_errand() else verb, Vector2.ZERO)
-	var fuel: bool = fuel_prompts_shown()
-	var tank: Dictionary = GameState.fuel_gauge_target(GameState.local_player_id) if fuel else {}
-	var rid: String = tank.get("rover_id", "")
-	if rid != _dipped_rover:
-		_dipped_rover = ""
-	var can: Dictionary = event_fuel_target() if fuel else {}
-	var wheels: Dictionary = _setup_target()
-	if tank.is_empty() and wheels.is_empty():
-		_forget_standing()
-		_calibrate_prompt.clear()
-		_dip_prompt.clear()
-		_point_verb(_fuel_prompt, can, Vector2(0, 48))
-		_setup_prompt.clear()
-		return
-	var dip: Dictionary = RoverFuel.gauge_verb(tank, &"dip_fuel_tank")
-	var gauge: Dictionary = RoverFuel.gauge_verb(tank if _dipped_rover != "" else {}, &"calibrate_fuel_gauge")
-	var low: bool = rid != "" and RoverFuel.band(GameState.rover_fuel_liters(rid)) != RoverFuel.OK
-	var due: bool = not wheels.is_empty() and GameState.wheels_due()
-	_offers.clear()
-	if low:
-		_add_offer(can)
-	_add_offer(gauge)
-	if due:
-		_add_offer(wheels)
-	_add_offer(dip)
-	if not low:
-		_add_offer(can)
-	if not due:
-		_add_offer(wheels)
+	_offers = here_actions()
 	var first: Dictionary = {} if _offers.is_empty() else _offers[0]
 	for action: StringName in OFFER_ACTIONS:
 		if action != first.get("action", &""):
@@ -2401,9 +2371,13 @@ func _update_verb_prompt(now: int = Time.get_ticks_msec()) -> void:
 		extra.point_at(at, first.verb, first.action, tail)
 
 
-func _add_offer(offer: Dictionary) -> void:
-	if not offer.is_empty():
-		_offers.append(offer)
+func here_actions() -> Array[Dictionary]:
+	var who: String = GameState.local_player_id
+	var tank: Dictionary = GameState.fuel_gauge_target(who)
+	if not _fuel_allowed(tank):
+		return _fuel.here_actions({}, {}, _setup_target())
+	var can: Dictionary = RoverFuel.can_verb(GameState.fuel_can_at(who, tank.get("rover_id", "")))
+	return _fuel.here_actions(tank, can, _setup_target())
 
 
 func _forget_standing() -> void:
@@ -2438,7 +2412,7 @@ func _setup_target() -> Dictionary:
 	var offer: String = GameState.tractor_offer(rid)
 	if offer == "" or GameState.tractor_problem(rid, GameState.local_player_id) != "":
 		return {}
-	return {"at": _rover.global_position, "verb": offer, "action": &"wheel_service"}
+	return {"at": _rover.global_position, "verb": offer, "action": &"wheel_service", "rover_id": rid}
 
 
 ## True for the host from a new farm to the first drive.
@@ -2449,6 +2423,10 @@ func _on_errand() -> bool:
 ## No fuel verb is offered on the errand, nor to a friend standing at the locked tractor.
 func fuel_prompts_shown() -> bool:
 	var tank: Dictionary = GameState.fuel_gauge_target(GameState.local_player_id)
+	return _fuel_allowed(tank)
+
+
+func _fuel_allowed(tank: Dictionary) -> bool:
 	return not _on_errand() and not GameState.tractor_locked(str(tank.get("rover_id", "")))
 
 
@@ -5073,14 +5051,14 @@ func _use_fuel_gauge(action: StringName) -> void:
 	if action == &"dip_fuel_tank":
 		answer = await FarmCommands.request(&"dip_fuel_tank", [tank["rover_id"]])
 		if answer is Dictionary:
-			_dipped_rover = tank["rover_id"]
-			var target: RoverController = rover_node_for_id(_dipped_rover)
+			_fuel.remember(tank.rover_id)
+			var target: RoverController = rover_node_for_id(_fuel.dipped)
 			if target != null:
 				target.show_dipstick()
 	else:
 		answer = await FarmCommands.request(&"calibrate_fuel_gauge", [tank["rover_id"]])
 		if answer is String and answer == "":
-			_dipped_rover = ""
+			_fuel.dipped = ""
 	if answer is String and answer != "" and is_inside_tree():
 		_hud.push_log(answer, true)
 

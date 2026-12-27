@@ -12280,7 +12280,11 @@ func fuel_gauge_target(player_id: String = "") -> Dictionary:
 ## rack_only (the menu's TAKE OR STOW row) never pours or buys.
 func fuel_can_plan(player_id: String = "", rack_only: bool = false) -> Dictionary:
 	var who: String = _player(player_id)
-	var beside: String = _fuel_beside(who)
+	return fuel_can_at(who, _fuel_beside(who), rack_only)
+
+
+## The open menu keeps the original rover even if another one comes closer.
+func fuel_can_at(who: String, beside: String, rack_only: bool = false) -> Dictionary:
 	if beside != "":
 		var there: Variant = _rover_pose_now(beside)
 		var at: Vector3 = there if there is Vector3 else Vector3.ZERO
@@ -12488,8 +12492,6 @@ var _fuel_dips: Dictionary = {}
 
 ## Why `who` cannot work at `rover_id`'s tank on foot right now, or "".
 func _fuel_tank_problem(rover_id: String, who: String) -> String:
-	if FarmCommands.guest:
-		return "The host handles the fuel tank."
 	if rover_id == "" or _tank_id(rover_id) == "":
 		return "There is no rover there."
 	if _walkers().is_riding(who) or not _walkers().is_out(who):
@@ -12512,11 +12514,8 @@ func rover_stopped(rover_id: String) -> bool:
 	return true
 
 
-## Dips `rover_id`'s tank with the dipstick (slice 374). Costs FUEL_DIP_MINUTES.
-## Returns a refusal string or { liters, gauge, text, band }.
-## Counted in action_counts (FUEL_DIP_COUNT, no XP).
-func dip_fuel_tank(rover_id: String, player_id: String = "") -> Variant:
-	var who: String = _player(player_id)
+## The same checks for a preview and for the host, before any clock or sensor changes.
+func dip_problem(rover_id: String, who: String) -> String:
 	var problem: String = _fuel_tank_problem(rover_id, who)
 	if problem == "" and not owned_standards.has(DIPSTICK_ID):
 		problem = "The dipstick is not on the colony."
@@ -12526,6 +12525,17 @@ func dip_fuel_tank(rover_id: String, player_id: String = "") -> Variant:
 		problem = TagOut.refusal(self, DIPSTICK_ID)
 	if problem == "" and GameClock.waits_within(FUEL_DIP_MINUTES / 1440.0):
 		problem = NO_TIME_TONIGHT
+	return problem
+
+
+## Dips `rover_id`'s tank with the dipstick (slice 374). Costs FUEL_DIP_MINUTES.
+## Returns a refusal string or { liters, gauge, text, band }.
+## Counted in action_counts (FUEL_DIP_COUNT, no XP).
+func dip_fuel_tank(rover_id: String, player_id: String = "") -> Variant:
+	var who: String = _player(player_id)
+	if FarmCommands.guest:
+		return "The host handles the fuel tank."
+	var problem: String = dip_problem(rover_id, who)
 	if problem != "":
 		return problem
 	GameClock.advance(FUEL_DIP_MINUTES / 1440.0)
@@ -12548,16 +12558,29 @@ func dip_fuel_tank(rover_id: String, player_id: String = "") -> Variant:
 	return { "liters": dipped, "gauge": gauge, "text": line, "band": band }
 
 
+const DIP_FIRST: String = "Dip the tank first, so the gauge has something to match."
+
+
+func gauge_problem(rover_id: String, who: String) -> String:
+	var problem: String = _fuel_tank_problem(rover_id, who)
+	if problem != "":
+		return problem
+	# Only the host keeps the dip ledger. Guests preview their accepted dip.
+	if not FarmCommands.guest and _fuel_dips.get(_tank_id(rover_id), -1) != GameClock.get_day_index():
+		return DIP_FIRST
+	return ""
+
+
 ## Calibrates the shared fuel gauge against the dipstick beside `rover_id`, after
 ## a dip of that rover the same day with no driving or pouring since. Goes through
 ## calibrate(), so it leaves a normal record. Returns "" or the refusal.
 func calibrate_fuel_gauge(rover_id: String, player_id: String = "") -> String:
 	var who: String = _player(player_id)
-	var problem: String = _fuel_tank_problem(rover_id, who)
+	if FarmCommands.guest:
+		return "The host handles the fuel tank."
+	var problem: String = gauge_problem(rover_id, who)
 	if problem != "":
 		return problem
-	if _fuel_dips.get(_tank_id(rover_id), -1) != GameClock.get_day_index():
-		return "Dip the tank first, so the gauge has something to match."
 	var record: Dictionary = calibrate(FUEL_GAUGE_ID, who, true, 0.0, "", true)
 	if record.is_empty():
 		return "The fuel gauge could not be calibrated."

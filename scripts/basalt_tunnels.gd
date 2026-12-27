@@ -91,7 +91,7 @@ var _fuel_prompt: VerbPrompt
 var _dip_prompt: VerbPrompt
 var _calibrate_prompt: VerbPrompt
 ## The rover this player just dipped. Its calibrate verb shows until they walk off.
-var _dipped_rover: String = ""
+var _fuel := RoverFuel.new()
 var _walkers: TunnelWalkers
 ## Today's mood over this floor, in the zones that have them.
 var _mood: ZoneMood
@@ -112,6 +112,7 @@ var _riding_home: bool = false
 
 
 func _ready() -> void:
+	GameState.farm_loaded.connect(_fuel.reset)
 	_rover.uplink_changed.connect(_on_uplink_changed)
 	_rover.drift_changed.connect(_on_drift_changed)
 	_rover.steering_zeroed.connect(_on_steering_zeroed)
@@ -588,10 +589,7 @@ func verb_target() -> Dictionary:
 func event_fuel_target() -> Dictionary:
 	if GameState.trip_on_foot:
 		return {}
-	var plan: Dictionary = GameState.fuel_can_plan(GameState.local_player_id)
-	if plan.is_empty():
-		return {}
-	return {"at": plan["at"], "verb": plan["verb"], "action": &"fuel_can"}
+	return RoverFuel.can_verb(GameState.fuel_can_plan(GameState.local_player_id))
 
 
 ## "Call tow (<cost>)" from the existing rescue cost rules (TunnelRecall.cost).
@@ -647,15 +645,19 @@ func _hub_verb(target: Dictionary) -> String:
 ## A separate prompt per key keeps the can and tank verbs off the interact key.
 func _update_verb_prompt() -> void:
 	_point_verb(_verb_prompt, verb_target(), Vector2.ZERO)
-	if GameState.trip_on_foot:
-		return
-	_point_verb(_fuel_prompt, event_fuel_target(), Vector2(0.0, 40.0))
-	var tank: Dictionary = GameState.fuel_gauge_target(GameState.local_player_id)
-	_point_verb(_dip_prompt, RoverFuel.gauge_verb(tank, &"dip_fuel_tank"), Vector2(0.0, -40.0))
-	if tank.get("rover_id", "") != _dipped_rover:
-		_dipped_rover = ""
-	var dipped: Dictionary = tank if _dipped_rover != "" else {}
-	_point_verb(_calibrate_prompt, RoverFuel.gauge_verb(dipped, &"calibrate_fuel_gauge"), Vector2(0.0, -80.0))
+	var prompts: Dictionary = {&"fuel_can": _fuel_prompt, &"dip_fuel_tank": _dip_prompt, &"calibrate_fuel_gauge": _calibrate_prompt}
+	var shifts: Dictionary = {&"fuel_can": 40, &"dip_fuel_tank": -40, &"calibrate_fuel_gauge": -80}
+	for offer: Dictionary in here_actions():
+		_point_verb(prompts[offer.action], offer, Vector2(0, shifts[offer.action]))
+		prompts.erase(offer.action)
+	for unused: VerbPrompt in prompts.values():
+		unused.clear()
+
+
+func here_actions() -> Array[Dictionary]:
+	if GameState.trip_on_foot or not _can_walk_here():
+		return []
+	return _fuel.here_actions(GameState.fuel_gauge_target(GameState.local_player_id), event_fuel_target())
 
 
 func _point_verb(prompt: VerbPrompt, target: Dictionary, shift: Vector2) -> void:
@@ -822,12 +824,12 @@ func _use_fuel_gauge(action: StringName) -> void:
 	if action == &"dip_fuel_tank":
 		answer = await FarmCommands.request(&"dip_fuel_tank", [tank["rover_id"]])
 		if answer is Dictionary:
-			_dipped_rover = tank["rover_id"]
+			_fuel.remember(tank.rover_id)
 			_rover.show_dipstick()
 	else:
 		answer = await FarmCommands.request(&"calibrate_fuel_gauge", [tank["rover_id"]])
 		if answer is String and answer == "":
-			_dipped_rover = ""
+			_fuel.dipped = ""
 	if answer is String and answer != "" and is_inside_tree():
 		_hud.push_log(answer, true)
 

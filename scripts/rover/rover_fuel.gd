@@ -71,7 +71,7 @@ static func gauge_verb(tank: Dictionary, action: StringName) -> Dictionary:
 	if tank.is_empty():
 		return {}
 	var verb: String = "Dip the tank" if action == &"dip_fuel_tank" else "Calibrate fuel gauge"
-	return {"at": tank["at"], "action": action, "verb": verb}
+	return {"at": tank["at"], "action": action, "verb": verb, "rover_id": tank.rover_id}
 
 
 static func verb_buy() -> String:
@@ -115,3 +115,96 @@ static func fuel_row(liters: float, with_can: bool = false) -> String:
 	if with_can:
 		row += " +CAN"
 	return row
+
+
+## One instance per view. The host keeps the real dip. A guest can also see
+## a change of day or fuel before asking the host to use a dip.
+var dipped: String = ""
+var _liters: float
+var _day: int
+var generation: int = 0
+
+
+func reset() -> void:
+	generation += 1
+	dipped = ""
+
+
+func remember(rid: String) -> void:
+	dipped = rid
+	_liters = GameState.rover_fuel_liters(rid)
+	_day = GameClock.get_day_index()
+
+
+## Both the prompt and HERE use this order. Keep refusals readable after the live choices.
+func here_actions(tank: Dictionary, can: Dictionary, wheels: Dictionary = {}) -> Array[Dictionary]:
+	var rid: String = tank.get("rover_id", "")
+	if rid != dipped:
+		dipped = ""
+	var low: bool = rid != "" and band(GameState.rover_fuel_liters(rid)) != OK
+	var due: bool = not wheels.is_empty() and GameState.wheels_due()
+	var rows: Array[Dictionary] = []
+	if dipped != "":
+		rows.append(gauge_verb(tank, &"calibrate_fuel_gauge"))
+	if low and not can.is_empty():
+		rows.append(can)
+	if due:
+		rows.append(wheels)
+	if rid != "":
+		rows.append(gauge_verb(tank, &"dip_fuel_tank"))
+	if not low and not can.is_empty():
+		rows.append(can)
+	if not due and not wheels.is_empty():
+		rows.append(wheels)
+	var available: Array[Dictionary] = []
+	var blocked: Array[Dictionary] = []
+	for row: Dictionary in rows:
+		row.player = GameState.local_player_id
+		var why: String = problem(row)
+		if why == "":
+			available.append(row)
+		else:
+			row.reason = why
+			blocked.append(row)
+	available.append_array(blocked)
+	return available
+
+
+## Recheck the named rover, even if a different one is now nearer.
+func problem(row: Dictionary) -> String:
+	var who: String = GameState.local_player_id
+	var rid: String = row.get("rover_id", "")
+	if row.player != who:
+		return "That was another player's choice."
+	match row.action:
+		&"dip_fuel_tank":
+			return GameState.dip_problem(rid, who)
+		&"calibrate_fuel_gauge":
+			var why: String = GameState.gauge_problem(rid, who)
+			if why != "":
+				return why
+			if FarmCommands.guest and (_day != GameClock.get_day_index() or _liters != GameState.rover_fuel_liters(rid)):
+				return GameState.DIP_FIRST
+			return GameState._calibration_refusal(GameState.FUEL_GAUGE_ID, who, false, true).get("reason", "")
+		&"wheel_service":
+			var why: String = GameState.tractor_problem(rid, who)
+			if why != "":
+				return why
+			if GameState.tractor_offer(rid) != row.verb:
+				return "The wheel setup changed."
+		&"fuel_can":
+			if row.plan.action == &"buy_fuel_can":
+				if GameState.credits < CAN_PRICE_CR:
+					return GameState.free_can_problem(who)
+			elif not GameState.fuel_actor_near(who, rid):
+				return "Stand on foot beside the rover."
+			if GameState.fuel_can_at(who, rid).get("action") != row.plan.action:
+				return "No fuel can in reach."
+	return ""
+
+
+static func can_verb(plan: Dictionary) -> Dictionary:
+	if plan.is_empty():
+		return {}
+	var rid: String = "" if plan.args.is_empty() else plan.args[0]
+	return {"at": plan.at, "verb": plan.verb, "action": &"fuel_can", "plan": plan, "rover_id": rid}
