@@ -6,7 +6,7 @@ const Walk := preload("res://scripts/dome/dome_walk.gd")
 ## Viewport.NOTIFICATION_VP_MOUSE_ENTER, which scripts cannot name.
 const NOTIFICATION_MOUSE_IN_PICTURE: int = 1010
 const GRID: float = 0.1
-const WIDTH: float = 0.9
+const WIDTH: float = 1.1
 
 var dome: Node
 var walk: Walk
@@ -89,7 +89,9 @@ func _reach() -> String:
 	var total: int = left.size()
 	if not dome.get_node("%KestrelClick") in left:
 		return "No crate on the flare night."
-	var start := Vector2(walk.position.x, walk.position.z)
+	var start := Vector2(Walk.ARRIVAL.x, Walk.ARRIVAL.z)
+	if not walk.position.is_equal_approx(Walk.ARRIVAL):
+		return "The room had to move the arrival."
 	var queue: Array[Vector2i] = [Vector2i.ZERO]
 	var seen: Dictionary[Vector2i, bool] = {}
 	if not walk.clear_at(start, WIDTH / 2.0):
@@ -113,6 +115,8 @@ func _reach() -> String:
 			if not seen.has(next) and walk.clear_at(start + Vector2(next) * GRID, WIDTH / 2.0):
 				queue.append(next)
 			seen[next] = true
+	if not _open_middle():
+		return "No clear 3.5 m by 2.5 m in the middle."
 	if total < 55:
 		return "Only %d stations in the full dome." % total
 	var missing: Array[String] = []
@@ -1041,3 +1045,75 @@ func _on_the_way(run: bool) -> String:
 			break
 	Input.action_release(&"walk_run")
 	return problem
+
+
+## Look between the benches and the front of the room, across the center line.
+## The whole rectangle must have room to turn, including at its four corners.
+func _open_middle() -> bool:
+	var size := Vector2(3.5, 2.5)
+	for x: int in range(-50, -19):
+		for z: int in range(0, 26):
+			var patch := Rect2(Vector2(x, z) * GRID * 0.5, size)
+			if _open_patch(patch):
+				print("Lab ", GameState.lab_level(), " open ", patch)
+				return true
+	return false
+
+
+func _open_patch(patch: Rect2) -> bool:
+	for part: Node3D in walk._solids:
+		if not part.is_visible_in_tree():
+			continue
+		var box: Rect2 = walk._solids[part]
+		var gap: Vector2 = patch.position.max(box.position) - patch.end.min(box.end)
+		if gap.max(Vector2.ZERO).length() < Walker.RADIUS_M:
+			return false
+	return true
+
+
+## Pieces in an old book are addressed from the house origin, even on the
+## first square by the hatch. Check the whole piece in room coordinates.
+func test_old_decor_keeps_its_floor_and_has_room_after_growth() -> String:
+	return await _in_dome(func() -> String:
+		GameState.decor_found = {"decor_shop_chair": 1}
+		var why: String = GameState.place_decor("decor_shop_chair", Vector3i.ZERO, 0, GameState.local_player_id)
+		if why != "":
+			return why
+		var pieces: Node3D = dome.get_node("HouseWing/Pieces")
+		var chair: Node3D = pieces.get_node("Piece_decor_shop_chair")
+		var old: Transform3D = chair.global_transform
+		if not old.origin.is_equal_approx(Vector3(7.95, 0.0, -1.85)):
+			return "The first square moved to %s." % old.origin
+		var book: Dictionary = GameState.farm_to_dict()
+		why = GameState.farm_from_dict(book)
+		if why != "":
+			return why
+		_stock(true)
+		GameState.lab_changed.emit()
+		await _frames(6)
+		chair = pieces.get_node("Piece_decor_shop_chair")
+		if not old.is_equal_approx(chair.global_transform):
+			return "The chair moved during the load."
+		var box: AABB = pieces.global_transform * (chair.get_meta(&"box") as AABB)
+		var foot := Rect2(box.position.x, box.position.z, box.size.x, box.size.z)
+		for part: Node3D in walk._solids:
+			if part.is_visible_in_tree() and walk._solids[part].intersects(foot):
+				return "The old chair is inside %s." % dome.get_path_to(part)
+		return "")
+
+
+func test_cabinets_clear_the_airlock_and_the_pairing_stand() -> String:
+	return await _in_dome(func() -> String:
+		var lab: Node = dome.get_node("LabFloor")
+		var count: int = 0
+		for part: Node3D in walk._solids:
+			if not lab.is_ancestor_of(part):
+				continue
+			count += 1
+			var box: Rect2 = walk._solids[part]
+			if not Walk.FLOOR.encloses(box):
+				return "A cabinet is outside the room at %s." % box
+			for other: Node3D in walk._solids:
+				if other != part and other.is_visible_in_tree() and box.intersects(walk._solids[other]):
+					return "A cabinet overlaps %s." % dome.get_path_to(other)
+		return "" if count == GameState.lab_spaces() else "Only %d cabinets." % count, true, true)

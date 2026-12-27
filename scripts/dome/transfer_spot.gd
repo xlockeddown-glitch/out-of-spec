@@ -11,7 +11,7 @@ signal opened
 ## What the dome should show as a toast.
 signal said(text: String)
 
-const TRAY_AT := Vector3(1.45, 0.0, 0.75)
+const TRAY_AT := Vector3(1.68, 0.0, 0.58)
 const TRAY_SIZE := Vector3(0.56, 0.72, 0.42)
 const ODALYS_AT := Vector3(1.4, 0.0, -0.15)
 ## She faces the bench, a little toward the room.

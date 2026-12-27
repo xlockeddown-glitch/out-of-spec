@@ -282,12 +282,12 @@ func _ready() -> void:
 	kitchen.follow(cooking_ui)
 	var old_standards := OldStandardsStand.new()
 	old_standards.name = "OldStandardsStand"
-	old_standards.position = Vector3(2.88, 0.0, 2.8)  # [PLACEHOLDER] spot, clear of the tanks and the rounds
+	old_standards.position = Vector3(3.53, 0.0, 3.35)  # [PLACEHOLDER] spot, clear of the tanks and the rounds
 	add_child(old_standards)
 	old_standards.clicked.connect(func() -> void: OldStandardsUI.open_for(self))
 	var chet_radio := ChetRadio.new()
 	chet_radio.name = "ChetRadio"
-	chet_radio.position = Vector3(3.85, 0.0, 2.85)  # [PLACEHOLDER] spot, beside the old standards
+	chet_radio.position = Vector3(4.5, 0.0, 3.4)  # [PLACEHOLDER] spot, beside the old standards
 	add_child(chet_radio)
 	chet_radio.clicked.connect(func() -> void: CertaintyUI.open_for(self) or ChetRadioUI.open_for(self))
 	var house_ui := HouseUI.new()
@@ -442,7 +442,7 @@ func _build_odalys_mug() -> void:
 func _build_fish_tank() -> void:
 	var tank := Node3D.new()
 	tank.name = "FishTank"
-	tank.position = Vector3(0.1, 0.0, 3.08)
+	tank.position = Vector3(0.1, 0.0, 4.27)
 	var body := MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = Vector3(1.0, 0.6, 0.6)
@@ -461,8 +461,7 @@ func _build_fish_tank() -> void:
 	var sign: Label3D = LabFloor.station_sign("FISH TANK", Vector3(0.0, 0.75, 0.0), ScopeTheme.INK)  # [PLACEHOLDER]
 	sign.pixel_size *= 0.7  # nearer to the camera than the others
 	tank.add_child(sign)
-	# Solid, so nobody walks through it. The nearest props, the feeder box and the Terracotta
-	# Knee's stand behind it, are 0.6 m clear of its 1.0 x 0.6 m footprint.
+	# The collision shape and click travel with the glass.
 	var solid := StaticBody3D.new()
 	solid.name = "FishTankSolid"
 	solid.collision_layer = 1
@@ -503,7 +502,7 @@ func _build_pairing_tank() -> void:
 	$UI.add_child(panel)
 	var tank := PairingTank.new()
 	tank.name = "PairingTank"
-	tank.position = Vector3(2.55, 0.0, -3.2)
+	tank.position = Vector3(3.21, 0.0, -2.65)
 	add_child(tank)
 	tank.clicked.connect(panel.open)
 	GameState.pairing_changed.connect(_show_who_is_home)

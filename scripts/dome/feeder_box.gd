@@ -11,8 +11,8 @@ signal said(text: String)
 
 ## Clear of everyone's rounds and stops (tests/test_npc_rounds.gd): the box beside the Terracotta Knee's
 ## stand, the tap at the end of the long bench.
-const BOX_AT := Vector3(0.96, 0.0, 1.95)
-const TAP_AT := Vector3(-0.88, 0.0, -0.95)
+const BOX_AT := Vector3(1.84, 0.0, 2.5)
+const TAP_AT := Vector3(-0.99, 0.0, -0.59)
 const STAND := Vector3(0.52, 0.6, 0.42)
 const TUB := Vector3(0.46, 0.2, 0.34)
 const WOOD := Color(0.3, 0.16, 0.09)
