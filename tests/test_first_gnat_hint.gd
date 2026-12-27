@@ -122,9 +122,16 @@ func test_silent_for_day_rover_jar_book_and_friend() -> String:
 		await world._park(farm, Vector2(-40.0, -40.0))
 		# Silent when a friend stands near a gnat while this player is far away.
 		_place(ME, spot + Vector2(20.0, 0.0))
+		CoopSession.players.append("guest_friend")
+		CoopWalkers._heard_at["guest_friend"] = Time.get_ticks_msec()
 		_place("guest_friend", spot)
 		await world._frames()
+		var friend_here: bool = CoopWalkers.out.has("guest_friend")
 		CoopWalkers.out.erase("guest_friend")
+		CoopWalkers._heard_at.erase("guest_friend")
+		CoopSession.players.erase("guest_friend")
+		if not friend_here:
+			return "Test setup error: friend was not kept on foot."
 		if not seen.is_empty() or HazardHints.is_seen(&"glow_gnats", ME):
 			return "Must stay silent for another player's position."
 		# Silent when already holding a jar.
