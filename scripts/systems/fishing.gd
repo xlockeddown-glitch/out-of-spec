@@ -172,7 +172,7 @@ static func rarity_weight(rarity: String) -> float:
 	return float(DataManager.get_record(TABLE, StringName(rarity), "rarity").get("weight", 1.0))
 
 
-## One roll per tier, so adding a second legendary does not double its odds.
+## One roll per tier; a tier weighs what its species here weigh together, so a second legendary adds to its odds.
 static func pick_species(spot_id: String, level: int, rng: RandomNumberGenerator, water_now: Dictionary = {}, streak: int = 0) -> String:
 	var tiers: Dictionary = {}
 	for id: String in eligible(spot_id, level, water_now):
@@ -538,7 +538,7 @@ static func public_bite(the_bite: Dictionary) -> Dictionary:
 		"level": the_bite.level, "style": "steady" if special else the_bite.style, "special": special, "hot": the_bite.hot}
 
 
-## A rare or legendary fight's difficulty from the listed one: gently squeezed, to the nearest 0.05.
+## A rare or legendary fight's difficulty from the listed one, in steps of 0.05. The number can hint at the fish; the page never shows it.
 static func special_difficulty(listed: float) -> float:
 	return snappedf(lerpf(0.40, 0.75, clampf(listed, 0.0, 1.0)), 0.05)
 

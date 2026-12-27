@@ -3,7 +3,7 @@ extends RefCounted
 ## Slice 326 fishing minigame, pure logic (the Control is scripts/ui/fishing_ui.gd).
 ## A marker sweeps back and forth over 0..1; press while it is inside the zone.
 ## The result quality is the mean press quality, and the fish
-## escapes only if every round missed. [PLACEHOLDER] numbers throughout.
+## escapes only if every round missed; the special fight, if both timing steps missed. [PLACEHOLDER] numbers throughout.
 
 const ROUNDS: int = 3
 const ROUND_TIME: float = 6.0
