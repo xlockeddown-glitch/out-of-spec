@@ -497,7 +497,7 @@ func test_the_limit_just_under_and_over_for_easy_double_junk_and_rare() -> Strin
 	var why: String = ""
 	for kind: String in ["easy", "double", "junk", "steady", "special"]:
 		var limit: int = FishingBar.deadline({"style": kind, "special": kind == "special"})
-		if limit != (FishingBar.MAX_MSEC if kind == "special" else (20000 if kind == "steady" else 8000)):
+		if limit != (FishingBar.MAX_MSEC if kind == "special" else (20550 if kind == "steady" else 8550)):
 			why = "Limit for " + kind
 		for age: int in [limit - 600, limit + 600]:
 			farm._fish_last_bite.clear()

@@ -235,7 +235,7 @@ func test_host_bite_overrides_guest() -> String:
 		var bite: Dictionary = _ask(guest, &"fish_bite", [Fishing.WEST_RIVER])
 		if not bite.ok or bite.steady != 30 or bite.smooth != 12 or bite.has("lift"):
 			return "Wrong player's pole in the host reply."
-		for bad: Dictionary in [{"smooth": 10}, {"steady": -1}, {"smooth": 3.0}, {"steady": true}]:
+		for bad: Dictionary in [{"steady": 4}, {"steady": 8}, {"steady": 12}, {"smooth": 3}, {"smooth": 6}, {"smooth": 9}, {"smooth": 10}, {"steady": -1}, {"smooth": 3.0}, {"steady": true}]:
 			if FishingUI.valid_bonus(bite.merged(bad, true)):
 				return "Bad bonus passed."
 		return "" if FishingUI.valid_bonus(bite) and not FishingUI.valid_bonus({}) else "Bad bite check.")
@@ -804,7 +804,7 @@ func test_host_size_lift_and_deadlines() -> String:
 		for kind: String in FishingBar.STYLES:
 			var bar := FishingBar.new(level, 0.5, rng, kind, false, MinigameSettings.Mode.STANDARD, fit.x, fit.y)
 			bite.style = kind
-			if FishingBar.deadline(bite) != (8000 if kind in ["easy", "junk", "double"] else 20000) or bar.window_time() <= 0:
+			if FishingBar.deadline(bite) != (8550 if kind in ["easy", "junk", "double"] else 20550) or bar.window_time() <= 0:
 				why = "Wrong limit for " + kind
 	farm.free()
 	return why

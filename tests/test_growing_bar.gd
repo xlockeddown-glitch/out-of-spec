@@ -81,24 +81,55 @@ func test_no_upgrade_shortens_a_window() -> String:
 	return ""
 
 
-func test_growth_is_shown_before_the_marker_moves() -> String:
+func _bite(change: Dictionary = {}) -> Dictionary:
+	return {"level": 1, "style": "steady", "special": false, "difficulty": 0.5, "steady": 0}.merged(change, true)
+
+
+## A panel as the bank opens it, with this bite on the line.
+func _panel(bite: Dictionary, mode: int = STANDARD) -> FishingUI:
+	var ui: FishingUI = FishingUI.open_fishing((Engine.get_main_loop() as SceneTree).root, "farm_tank")
+	ui.set_process(false)
+	ui._begin(bite, mode)
+	return ui
+
+
+## One cast that is seen and closed. True when its mark grew.
+func _cast(bite: Dictionary, mode: int = STANDARD) -> bool:
+	var ui: FishingUI = _panel(bite, mode)
+	var grew: bool = ui._grow_left > 0
+	ui._step(0.05, false)
+	ui.free()
+	return grew
+
+
+## Runs `body` on a new farm that no player has fished on, with effects on.
+func _fresh(body: Callable) -> String:
 	return await StateHelper.new()._with_state(func() -> String:
-		var root: Window = (Engine.get_main_loop() as SceneTree).root
 		var reduced: bool = GameSettings.reduced_effects()
-		var why: String = ""
+		GameSettings.set_reduced_effects(false)
+		GameState.new_farm()
+		FishingUI._forget_seen()
+		var why: String = body.call()
+		FishingUI._forget_seen()
+		GameSettings.set_reduced_effects(reduced)
+		return why)
+
+
+func test_growth_is_shown_before_the_marker_moves() -> String:
+	return await _fresh(func() -> String:
 		for still: bool in [false, true]:
 			GameSettings.set_reduced_effects(still)
-			var ui: FishingUI = FishingUI.open_fishing(root, "farm_tank")
-			ui.set_process(false)
-			var bite: Dictionary = {"level": 1, "style": "steady", "special": false, "difficulty": 0.5, "steady": 0}
-			ui._begin(bite, STANDARD)
-			if ui._grow_left != 0:
-				why = "The first cast remembered another screen."
+			FishingUI._forget_seen()
+			var bite: Dictionary = _bite()
+			if _cast(bite):
+				return "The first cast had nothing to grow from."
+			var old: float = FishingBar.new(1, 0.5).width
 			for upgrade: Dictionary in [{"level": 10}, {"steady": 20}]:
-				var old: float = ui._bar.width
+				# Closed, upgraded at the bench or by a catch, and opened again.
 				bite.merge(upgrade, true)
-				ui._begin(bite, STANDARD)
+				var ui: FishingUI = _panel(bite)
 				var goal: float = ui._bar.width
+				var why: String = ""
 				var expected: String = "Bar size: %s %%   Fishing 10, rod +%d %%" % [SP811.number(goal * 100.0, 1), bite.steady]
 				if not ui._size_line.visible or ui._size_line.text != expected or goal <= old:
 					why = "Misleading size: " + ui._size_line.text
@@ -106,9 +137,9 @@ func test_growth_is_shown_before_the_marker_moves() -> String:
 					if ui._grow_left != 0 or not is_equal_approx(ui._shown_width(), goal):
 						why = "Growth moved with reduced effects."
 				else:
-					if not is_equal_approx(ui._shown_width(), old) or ui._grow_left >= 1:
-						why = "Growth did not start at the old size."
-					ui._step(0.25, true)
+					if not is_equal_approx(ui._shown_width(), old) or ui._grow_left <= 0 or ui._grow_left >= 1:
+						why = "A new panel did not start at the old size."
+					ui._step(0.25, false)
 					if ui._shown_width() <= old or ui._shown_width() >= goal:
 						why = "No ease between widths."
 					ui._step(0.4, false)
@@ -117,10 +148,130 @@ func test_growth_is_shown_before_the_marker_moves() -> String:
 				ui._step(0.05, false)
 				if ui._bar.marker <= 0:
 					why = "The marker never started."
-			bite.difficulty = 0.15
-			ui._begin(bite, STANDARD)
-			if ui._grow_left != 0:
-				why = "An easier fish counted as an upgrade."
-			ui.free()
-		GameSettings.set_reduced_effects(reduced)
+				# Casting again in the same panel shows nothing twice.
+				ui._begin(bite, STANDARD)
+				if ui._grow_left != 0:
+					why = "The same growth played twice."
+				ui.free()
+				if why != "":
+					return why
+				old = goal
+			if _cast(_bite({"level": 10, "steady": 20, "difficulty": 0.15})):
+				return "An easier fish counted as an upgrade."
+		return "")
+
+
+func test_only_a_shown_bar_uses_up_the_growth() -> String:
+	return await _fresh(func() -> String:
+		_cast(_bite())
+		if _cast(_bite({"steady": 10, "style": "junk"})) or _cast(_bite({"steady": 10}), MinigameSettings.Mode.OFF):
+			return "Growth without a mark."
+		if not _cast(_bite({"steady": 10})):
+			return "Junk or Off used up the growth."
+		if _cast(_bite({"steady": 10})):
+			return "The growth played twice."
+		# A mark at its cap in both sizes shows nothing either.
+		var capped: Dictionary = {"style": "easy", "difficulty": 0.0, "level": 99}
+		_cast(_bite(capped.merged({"steady": 20})), MinigameSettings.Mode.RELAXED)
+		if _cast(_bite(capped.merged({"steady": 30})), MinigameSettings.Mode.RELAXED):
+			return "A capped mark grew."
+		return "" if _cast(_bite({"level": 99, "steady": 30})) else "A capped mark used up the growth.")
+
+
+func test_a_special_fight_hints_and_then_grows() -> String:
+	return await _fresh(func() -> String:
+		_cast(_bite())
+		var rare: Dictionary = _bite({"steady": 20, "special": true})
+		var ui: FishingUI = _panel(rare)
+		ui._step(1.0, false)
+		var waits: bool = ui._bar.hint_left > 0 and is_equal_approx(ui._grow_left, FishingBar.GROW_SECONDS)
+		ui.free()
+		if not waits:
+			return "The mark grew under the hint."
+		# Closed during the hint: that growth was never seen.
+		ui = _panel(rare)
+		ui._step(1.5, false)
+		var why: String = ""
+		if ui._bar.hint_left > 0 or not is_equal_approx(ui._grow_left, FishingBar.GROW_SECONDS):
+			why = "No growth after the hint."
+		ui._step(0.3, true)
+		if ui._grow_left <= 0 or ui._bar.reeling:
+			why = "The fight did not wait for the mark."
+		ui._step(0.3, false)
+		ui._step(0.1, false)
+		if not ui._bar.reeling:
+			why = "The early press did not start the reel."
+		ui.free()
 		return why)
+
+
+func test_a_press_or_hold_during_growth_counts() -> String:
+	return await _fresh(func() -> String:
+		for hold: bool in [false, true]:
+			FishingUI._forget_seen()
+			_cast(_bite())
+			var ui: FishingUI = _panel(_bite({"level": 10, "style": "long"}))
+			ui._skip_input = false
+			var why: String = ""
+			# The player's own path: one press event, and the release of a tap right after it.
+			ui._pressed = true
+			ui._process(0.2)
+			ui._released = not hold
+			ui._process(0.2)
+			if ui._bar.reeling or ui._bar.time_in_round != 0:
+				why = "The reel ran during growth."
+			ui._process(0.2)
+			ui._process(0.1)
+			ui._process(0.3)
+			if not ui._bar.reeling or ui._bar.round_index != 0:
+				why = "The %s was dropped." % ("hold" if hold else "tap")
+			if hold:
+				ui._released = true
+				ui._process(0.1)
+				if ui._bar.round_index != 1:
+					why = "Letting go did not stop the reel."
+			ui.free()
+			if why != "":
+				return why
+		FishingUI._forget_seen()
+		_cast(_bite())
+		var sweep: FishingUI = _panel(_bite({"level": 10}))
+		sweep._step(0.6, true)
+		var early: int = sweep._bar.round_index
+		sweep._step(0.02, false)
+		sweep._step(0.02, false)
+		var after: int = sweep._bar.round_index
+		sweep._begin(_bite({"level": 20}), STANDARD)
+		sweep._step(0.2, true)
+		sweep._begin(_bite({"level": 20}), STANDARD)
+		sweep._step(0.02, false)
+		var carried: int = sweep._bar.round_index
+		sweep.free()
+		if early != 0 or after != 1:
+			return "A press on a sweep counts once, on the first live frame."
+		return "" if carried == 0 else "A press went over to the next cast.")
+
+
+func test_the_limit_allows_for_the_growth() -> String:
+	for row: Array in [["easy", 6.0], ["double", 6.0], ["steady", 18.0], ["turner", 18.0], ["long", 18.0], ["special", 19.5]]:
+		var rare: bool = row[0] == "special"
+		var spare: float = FishingBar.deadline({"style": "steady" if rare else row[0], "special": rare}) / 1000.0 - row[1]
+		if not is_equal_approx(spare, 2.0 + FishingBar.GROW_SECONDS):
+			return "%s leaves %s s for the growth and the lag." % [row[0], spare]
+	return ""
+
+
+func test_each_farm_and_player_has_its_own_last_bar() -> String:
+	return await _fresh(func() -> String:
+		var me: String = GameState.local_player_id
+		_cast(_bite())
+		GameState.local_player_id = "guest_809"
+		var other: bool = _cast(_bite({"level": 10}))
+		GameState.local_player_id = me
+		if other or not _cast(_bite({"level": 10})):
+			return "Players share one last bar."
+		var saved: Dictionary = GameState.farm_to_dict()
+		var problem: String = GameState.farm_from_dict(saved)
+		if problem != "" or not FishingUI._seen.is_empty():
+			return "A loaded farm kept the last bar. " + problem
+		return "" if not _cast(_bite({"level": 20})) else "The first cast on a loaded farm grew.")

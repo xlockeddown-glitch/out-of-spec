@@ -15,7 +15,10 @@ const ZONE_MIN: float = 0.08
 const ZONE_MAX: float = 0.6
 
 const HINT: float = 1.5
-const MAX_MSEC: int = int((HINT + ROUNDS * ROUND_TIME) * 1000) + 2000
+## How long the screen shows a bigger mark growing before the marker moves. Every bite's limit allows for it.
+const GROW_SECONDS: float = 0.55
+const SPARE_MSEC: int = 2000 + int(GROW_SECONDS * 1000.0)
+const MAX_MSEC: int = int((HINT + ROUNDS * ROUND_TIME) * 1000) + SPARE_MSEC
 const STYLES: Array[String] = ["steady", "double", "turner", "long", "easy", "junk"]
 
 var style: String
@@ -50,14 +53,14 @@ static func deadline(bite: Dictionary) -> int:
 	if bite.get("special", false):
 		return MAX_MSEC
 	var count: int = 1 if bite.get("style") in ["easy", "junk", "double"] else ROUNDS
-	return int(count * ROUND_TIME * 1000.0) + 2000
+	return int(count * ROUND_TIME * 1000.0) + SPARE_MSEC
 
 
 ## The zone's width: wider with Fishing level, narrower for harder species (0..1).
 static func zone_width(level: int, difficulty: float) -> float:
-	var ease: float = 1.0 - clampf(difficulty, 0.0, 1.0)
-	var start: float = 0.10 + 0.10 * ease
-	var trained: float = ZONE_BASE + ZONE_PER_LEVEL * float(maxi(level, FULL_CURVE_LEVEL) - 1) + ZONE_EASE * ease
+	var easy: float = 1.0 - clampf(difficulty, 0.0, 1.0)
+	var start: float = 0.10 + 0.10 * easy
+	var trained: float = ZONE_BASE + ZONE_PER_LEVEL * float(maxi(level, FULL_CURVE_LEVEL) - 1) + ZONE_EASE * easy
 	var progress: float = clampf(float(level - 1) / (FULL_CURVE_LEVEL - 1), 0.0, 1.0)
 	return clampf(lerpf(start, trained, progress), ZONE_MIN, ZONE_MAX)
 

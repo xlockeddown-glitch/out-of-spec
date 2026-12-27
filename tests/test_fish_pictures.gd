@@ -150,3 +150,46 @@ func test_card_beside_the_phone_and_no_picture_on_junk() -> String:
 		root.content_scale_factor = scale
 		root.size = size
 		return why)
+
+
+## West River, a pole of your own and Lantern Roe: every line the card can have at once.
+func test_the_tallest_card_fits_at_the_largest_text() -> String:
+	return await Pages.new()._with_state(func() -> String:
+		var root: Window = (Engine.get_main_loop() as SceneTree).root
+		var size: Vector2i = root.size
+		var scale: float = root.content_scale_factor
+		var away: bool = GameSettings.put_away()
+		root.size = Vector2i(1024, 576)
+		root.content_scale_factor = GameSettings.TEXT_SIZES.max()
+		if away:
+			GameSettings.toggle_phone()
+		var phone: FieldPhoneHUD = Hud.instantiate()
+		root.add_child(phone)
+		GameState.fishing_poles[GameState.local_player_id] = {"kind": "own", "color": "fern", "parts": {"rod": 95, "drag": 95, "rings": 95}}
+		var ui := FishingUI.open_fishing(root, Fishing.WEST_RIVER)
+		ui.set_process(false)
+		ui._begin({"level": 99, "style": "steady", "difficulty": 0.5, "steady": 30, "smooth": 12, "special": false, "hot": true}, MinigameSettings.Mode.STANDARD)
+		var name: String = Fishing.species("silt_sturgeon").name
+		ui._show_catch({"species": "silt_sturgeon", "name": name, "length_cm": 188.8, "weight_kg": 88.88,
+			"stars": 10, "value": 1850, "roe": 1, "new": true})
+		ui._again.show()
+		for frame: int in 4:
+			await root.get_tree().process_frame
+		var why: String = ""
+		var panel: Control = ui._title.get_parent().get_parent().get_parent()
+		var words: Array[Node] = ui.find_children("*", "Label", true, false)
+		if not ui._water.visible or not "Lantern Roe" in ui._info.text or not ui._picture.visible or not ui._size_line.visible \
+				or not words.any(func(label: Label) -> bool: return label.text.begins_with("Your pole:")):
+			why = "This is not the tallest card."
+		elif not ui.get_global_rect().encloses(panel.get_global_rect()) or panel.get_global_rect().intersects(phone.get_global_rect()):
+			why = "The tallest card is %s on %s." % [panel.get_global_rect(), ui.get_global_rect()]
+		for label: Label in words:
+			if label.is_visible_in_tree() and (label.get_visible_line_count() < label.get_line_count() or not panel.get_global_rect().encloses(label.get_global_rect())):
+				why = "Clipped words: " + label.text
+		ui.free()
+		phone.free()
+		if away:
+			GameSettings.toggle_phone()
+		root.content_scale_factor = scale
+		root.size = size
+		return why)

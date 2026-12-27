@@ -280,7 +280,7 @@ func test_the_hosts_tick_drops_a_bite_only_after_its_own_limit() -> String:
 		var who: String = _cast_as_guest(farm, guest)
 		_walk(who, WestRiver.bridge_at())
 		for kind: String in ["easy", "double", "junk", "steady", "special"]:
-			var limit: int = FishingBar.MAX_MSEC if kind == "special" else (20000 if kind == "steady" else 8000)
+			var limit: int = FishingBar.MAX_MSEC if kind == "special" else (20550 if kind == "steady" else 8550)
 			for age: int in [limit - 600, limit + 600]:
 				farm._fish_last_bite.clear()
 				if not farm.fish_bite(RIVER, who).ok:
