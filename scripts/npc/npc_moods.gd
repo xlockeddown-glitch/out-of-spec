@@ -711,7 +711,7 @@ static func moods_problem(raw: Variant) -> String:
 	return ""
 
 
-static func bonds_problem(raw: Variant) -> String:
+static func bonds_problem(raw: Variant, today: int = 2147483647, players: Array = []) -> String:
 	if not raw is Dictionary:
 		return "npc_bonds must be an object"
 	for who: Variant in raw:
@@ -721,9 +721,12 @@ static func bonds_problem(raw: Variant) -> String:
 			if npc_id not in IDS:
 				return "npc_bonds has unknown character '%s'" % str(npc_id)
 			var own: Variant = raw[who][npc_id]
-			var issue: String = _fields(own, ["friendship", "day", "gained", "fired", "memory", "offer", "declined"], ["shown"])
+			var issue: String = _fields(own, ["friendship", "day", "gained", "fired", "memory", "offer", "declined"], ["shown", "waved"])
 			if issue != "":
 				return "npc_bonds/%s/%s: %s" % [who, npc_id, issue]
+			if own.has("waved") and (not NpcRounds.has(npc_id) or not _whole(own.waved, 0, today)
+					or raw.size() > GameState.MAX_KNOWN_GUESTS + 1 or (not players.is_empty() and who not in players)):
+				return "Invalid wave history."
 			var shown: Variant = own.get("shown", {})
 			if not shown is Dictionary or shown.size() > ShowAndTell.MAX_SHOWN or not _stamps(shown):
 				return "npc_bonds/%s/%s has invalid shown history" % [who, npc_id]

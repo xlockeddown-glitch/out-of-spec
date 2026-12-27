@@ -72,7 +72,7 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not CoopPing.together() or PlaytestNotes.is_typing():
+	if PlaytestNotes.is_typing() or (not CoopPing.together() and not event.is_action_pressed(&"ping_wave")):
 		return
 	for action: StringName in CoopPing.ACTIONS:
 		if event.is_action_pressed(action):

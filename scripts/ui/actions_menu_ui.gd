@@ -192,11 +192,9 @@ func rows() -> Array[Dictionary]:
 	if offered.has(&"install_spool"):
 		groups[DAY_HEADING].append({"action": &"phone_toggle", "label": "PHONE: TAKE OUT" if GameSettings.put_away() else "PHONE: PUT AWAY"})
 		groups[DAY_HEADING].append({"action": &"phone_cards", "label": "PHONE"})
-	# Alone there is nobody to signal to, so the rows are not there.
-	if CoopPing.together():
-		for entry: Dictionary in FRIEND_ENTRIES:
-			if offered.has(entry["action"]):
-				groups.get_or_add(FRIENDS_HEADING, []).append(entry)
+	for entry: Dictionary in FRIEND_ENTRIES:
+		if offered.has(entry.action) and (CoopPing.together() or entry.action == &"ping_wave"):
+			groups.get_or_add(FRIENDS_HEADING, []).append(entry)
 	var heading: String = DAY_HEADING
 	for entry: Dictionary in ENTRIES:
 		heading = HEADINGS.get(entry["action"], heading)

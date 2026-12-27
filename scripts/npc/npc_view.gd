@@ -155,6 +155,15 @@ func sync(delta: float) -> void:
 		shown.speed_mps = minf(speed, 2.0 * NpcRounds.walk_speed()) if speed > 0.05 else (NpcRounds.walk_speed() if walking else 0.0)
 		# NpcFigure faces -Z; a yaw points +Z.
 		var yaw: float = atan2(dir.x, dir.y) if walking else float(pose["yaw"])
+		var reply: Dictionary = CoopPing.replies.get(id, {})
+		var waving: bool = zone == NpcRounds.FARM and not reply.is_empty() and Time.get_ticks_msec() - reply.made < CoopPing.REPLY_MS
+		if waving:
+			yaw = reply.yaw
+		if waving != bool(state.get("waving", false)):
+			state.waving = waving
+			shown.act(FigurePoses.WAVE if waving and not GameSettings.reduced_effects() else "")
+			var tag: NameTag = shown.get_node("NameTag")
+			tag.words = NpcRounds.display_name(id) + ("\n" + reply.line if waving else "")
 		var turn: float = wrapf(yaw + PI, -PI, PI)
 		shown.rotation.y = turn if fresh or was_hidden else lerp_angle(shown.rotation.y, turn, 1.0 - exp(-TURN_RATE * delta))
 		shown.set_mood(NpcTalk.mood_of(id))

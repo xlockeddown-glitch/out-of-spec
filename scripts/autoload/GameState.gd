@@ -2942,7 +2942,7 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 		return pole_problem
 	var npc_problem: String = NpcMoods.moods_problem(data.get("npc_moods", {}))
 	if npc_problem == "":
-		npc_problem = NpcMoods.bonds_problem(data.get("npc_bonds", {}))
+		npc_problem = NpcMoods.bonds_problem(data.get("npc_bonds", {}), floori(umbra_now) + 1, [HOST_PLAYER_ID] + guests.values())
 	if npc_problem != "":
 		return npc_problem
 	var talks: Dictionary = data.get("_talked_on", {})

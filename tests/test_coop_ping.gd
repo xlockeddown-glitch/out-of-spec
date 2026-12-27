@@ -159,8 +159,8 @@ func test_alone_nothing_goes_out() -> String:
 	var hosting: Node = _host()
 	var waiting: Node = _pings(hosting)
 	for one: Node in [pings, waiting]:
-		if one.together() or one.ping("wave") or one.ping("here", Vector2.ONE) or not one.marks.is_empty():
-			return _end_with("Alone, or hosting with nobody in, there is no signal")
+		if one.together() or one.ping("here", Vector2.ONE) or not one.ping("wave") or one.marks.size() != 1 or one.marks.player_1.kind != "wave":
+			return _end_with("Alone, or hosting with nobody in, only a local wave shows")
 	return _end_with("")
 
 
@@ -202,8 +202,8 @@ func test_the_menu_has_the_rows_only_with_a_friend_in() -> String:
 	var here: Array[StringName] = [&"ping_here"]
 	var problem: String = ""
 	CoopSession.players.clear()
-	if not _signals_in(ActionsMenuUI.farm_actions()).is_empty():
-		problem = "Alone the rows are hidden"
+	if _signals_in(ActionsMenuUI.farm_actions()) != [&"ping_wave"]:
+		problem = "Alone only Wave shows"
 	CoopSession.players.assign(TWO)
 	if _signals_in(ActionsMenuUI.farm_actions()) != here + ActionsMenuUI.SIGNAL_ACTIONS:
 		problem = "The farm has all four, got %s" % [_signals_in(ActionsMenuUI.farm_actions())]
