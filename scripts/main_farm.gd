@@ -135,10 +135,16 @@ var _claim_patch: ClaimPatch  # slice 381
 var _well_site: WellSite  # slice 384
 const BottleView: GDScript = preload("res://scripts/world/bottle_view.gd")
 var _bottles: BottleView
+const SandView := preload("res://scripts/world/sand_view.gd")
+const SandGame := preload("res://scripts/ui/sand_game.gd")
+var _castles: SandView
+var _bucket: SandGame
 var _river_pump_site: RiverPumpSite  # slice 389
 var _pucker_lake: PuckerLake  # slice 481
+const FetchRound := preload("res://scripts/ui/fetch_round.gd")
 const SkipRound: GDScript = preload("res://scripts/ui/skipping_round.gd")
 var _skipping: SkipRound
+var _fetch: FetchRound
 var _pucker_asking: bool = false  # slice 483: a job at the lake is out
 var _groundfall_camp: GroundfallCamp  # slice 416
 var _b_shift_hatch: BShiftHatch  # slice 420
@@ -361,6 +367,10 @@ func _ready() -> void:
 	_river_pump_site = RiverPumpSite.build()  # slice 389: refreshes itself on river_changed and load
 	$WorldView/WorldViewport/World.add_child(_river_pump_site)
 	if Terrain.river_cut:
+		_castles = SandView.new()
+		$WorldView/WorldViewport/World.add_child(_castles)
+		_bucket = SandGame.new()
+		_hud.get_parent().add_child(_bucket)
 		_bottles = BottleView.new()
 		$WorldView/WorldViewport/World.add_child(_bottles)
 		var chart := preload("res://scripts/ui/bottle_chart.gd").new()
@@ -375,6 +385,11 @@ func _ready() -> void:
 		_skipping.beach = SkipRound.View.new()
 		_pucker_lake.add_child(_skipping.beach)
 		_hud.get_parent().add_child(_skipping)
+	_fetch = FetchRound.new()
+	_fetch.world = _world_view
+	_fetch.floor_at = _prompt_floor
+	_fetch.beach_busy = func() -> bool: return (_skipping != null and _skipping.visible) or (_bottles != null and _bottles.target() >= 0)
+	_hud.get_parent().add_child(_fetch)
 	$WorldView/WorldViewport/World.add_child(CupboardCrack.build())
 	$WorldView/WorldViewport/World.add_child(SnowBank.build())
 	_groundfall_camp = GroundfallCamp.build()  # slice 416: refreshes itself on groundfall_changed and load
@@ -480,10 +495,19 @@ func _ready() -> void:
 	env.name = "EnvDressing"
 	$WorldView/WorldViewport/World.add_child(env)
 	OuterFill.install($WorldView/WorldViewport/World)
+	if _castles != null:
+		# Planting can move the sand, and none of these listens to crops.
+		for redraw: Callable in [scatter._refresh, near_fill._refresh, $WorldView/WorldViewport/World/OuterFill._queue_refresh]:
+			_castles.moved.connect(redraw)
 	_scenery.install($WorldView/WorldViewport/World)
 	FarmEdges.install($WorldView/WorldViewport/World, _rover.ground)
 	FarmBorders.install($WorldView/WorldViewport/World, _rover.ground)
 	GroundPieces.install($WorldView/WorldViewport/World, _rover.ground)
+	if _castles != null:
+		for label: String in ["FarmEdges", "FarmBorders", "GroundPieces"]:
+			var stones := $WorldView/WorldViewport/World.get_node_or_null(label) as FarmEdges
+			if stones != null:
+				_castles.moved.connect(stones._queue_refresh)
 	_meetings = MeetingsView.new()
 	_meetings.farm = self
 	$WorldView/WorldViewport/World.add_child(_meetings)
@@ -620,6 +644,7 @@ func _ready() -> void:
 	_gnats = GnatView.new()
 	_gnats.walkers = _walkers
 	_gnats.line.connect(_hud.push_log)
+	_gnats.can_show = _hud.is_visible_in_tree
 	$WorldView/WorldViewport/World.add_child(_gnats)
 	# The views have already connected, so the batch sees the same rows as the drawings.
 	var capacity := 3 + SurveyNails.COUNT + BottleView.Rules.HOURS.size() + SkipRound.View.Rules.COUNT + GnatView.TIPS.size()
@@ -1046,6 +1071,24 @@ func verb_target() -> Dictionary:
 		if not sign.is_empty():
 			return sign
 		return _walkers.cart_target()
+	var target: Dictionary = _press_target()
+	return target if not target.is_empty() else _no_jar_target()
+
+
+## A gnat with no jar in hand is only words: any tool, ride, look or other use of the press beats it.
+func _no_jar_target() -> Dictionary:
+	if _gnats == null or not is_inside_tree() or not CoopWalkers.on_foot() or CoopWalkers.rolling.has(GameState.local_player_id):
+		return {}
+	if _toolbar != null and _toolbar.tools != null and _toolbar.tools.picked() != FarmTools.Tool.HANDS:
+		return {}
+	if _build_on or _on_errand() or _by_tubes() or VerbPrompt.screen_held(get_tree()) or SceneSwitcher.swap_pending():
+		return {}
+	if _scenery.quiet(ClaimCase.foot_of(GameState, GameState.local_player_id)):
+		return {}
+	return _gnats.no_jar_target()
+
+
+func _press_target() -> Dictionary:
 	var other: Dictionary = _farm_target()
 	if _walkers and CoopWalkers.on_foot():
 		var cart: Dictionary = _walkers.cart_target()
@@ -1122,6 +1165,10 @@ func _farm_target() -> Dictionary:
 		var patch: Dictionary = _sand.target() if _sand != null else {}
 		if not patch.is_empty() and (find.is_empty() or _away_m(patch) < _away_m(find)):
 			find = patch
+			find_full = false
+		var castle: Dictionary = _castles.target() if _castles != null else {}
+		if not castle.is_empty() and not _rover_nearer_than(_away_m(castle), true) and (find.is_empty() or _away_m(castle) < _away_m(find)):
+			find = castle
 			find_full = false
 		var pump_target: Dictionary = FarmPumpUI.verb_target()
 		if not pump_target.is_empty():
@@ -2511,6 +2558,12 @@ func _fuel_allowed(tank: Dictionary) -> bool:
 	return not _on_errand() and not GameState.tractor_locked(str(tank.get("rover_id", "")))
 
 
+## Above the hint line, and above the lake's caption while that shows.
+func _prompt_floor() -> float:
+	var picture: Node = _pucker_lake.opening() if _pucker_lake != null else null
+	return maxf(HINT_CLEAR_PX, picture.caption_height()) if picture != null else HINT_CLEAR_PX
+
+
 func _point_verb(prompt: VerbPrompt, target: Dictionary, shift: Vector2, tail: String = "") -> void:
 	var camera: Camera3D = _world_camera
 	var view: PhoneWorldView = _world_view
@@ -2524,12 +2577,14 @@ func _point_verb(prompt: VerbPrompt, target: Dictionary, shift: Vector2, tail: S
 		return
 	prompt.corner = _hud.strip.corner_rect() if _hud.put_away else Rect2()
 	prompt.limit = view.clear_rect().size
-	if prompt == _verb_prompt:
-		prompt.floor_px = HINT_CLEAR_PX
-		if _pucker_lake != null and _pucker_lake.opening() != null:
-			prompt.floor_px = maxf(prompt.floor_px, _pucker_lake.opening().caption_height())
+	prompt.floor_px = _prompt_floor()
+	if _fetch != null and _fetch.visible:
+		prompt.floor_px += _fetch.size.y + VerbPrompt.EDGE_PX
 	prompt.label_origin = view.position
 	prompt.point_at(view.position + camera.unproject_position(at) + shift, String(target["verb"]), target["action"] as StringName, tail)
+	if not GameState.fetch_runs.is_empty():
+		for pet: PetFollower in _pet_followers.values():
+			pet.clear_prompt(prompt)
 
 
 ## The local player on foot and every rover in the scene, parked ones too, as circles the size
@@ -3566,9 +3621,12 @@ func _input(event: InputEvent) -> void:
 		if _toolbar.switch(event, _world_view.clear_rect(), _bram_bay.rover_inside):
 			get_viewport().set_input_as_handled()
 			return
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _verb_prompt != null and _verb_prompt.visible and _verb_prompt.get_global_rect().has_point(event.position) and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()) and (verb_target().has("nails") or (verb_target().has("forage") or verb_target().has("shape") or verb_target().has("snow"))):
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _verb_prompt != null and _verb_prompt.visible and _verb_prompt.get_global_rect().has_point(event.position) and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()) and (verb_target().has("castle") or verb_target().has("nails") or (verb_target().has("forage") or verb_target().has("shape") or verb_target().has("snow"))):
 		get_viewport().set_input_as_handled()
 		CoopWalkers.step_off(GameState.local_player_id)
+		if verb_target().has("castle"):
+			_bucket.open()
+			return
 		if (verb_target().has("forage") or verb_target().has("shape") or verb_target().has("snow")):
 			_pick_forage()
 		else:
@@ -3579,6 +3637,12 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _gnats != null and not QuestsUI.other_panel_open(get_tree()):
 		var aimed: Dictionary = verb_target()
 		if aimed.has("gnat") and _gnats.clicked(_world_camera, event.position - _world_view.position, aimed.gnat):
+			if aimed.gnat == _gnats.NO_JAR:
+				# Never taken from a button or a thing under the pointer.
+				var over: Control = get_viewport().gui_get_hovered_control()
+				if Clickable.hovered == null and (over == null or over == _world_view):
+					_gnats.use(aimed.gnat)
+				return
 			get_viewport().set_input_as_handled()
 			CoopWalkers.step_off(GameState.local_player_id)
 			_gnats.use(aimed.gnat)
@@ -3810,6 +3874,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	var away: bool = _rover.away_text() != ""
 	if event.is_action_pressed(&"interact") and not QuestsUI.other_panel_open(get_tree()):
 		var nearby: Dictionary = verb_target()
+		if nearby.has("castle"):
+			get_viewport().set_input_as_handled()
+			_bucket.open()
+			return
 		if _use_tool(nearby):
 			get_viewport().set_input_as_handled()
 			return
@@ -5224,12 +5292,13 @@ func _use_fuel_gauge(action: StringName, tank: Dictionary = {}) -> void:
 		_hud.push_log("Stand on foot beside the rover.", true)
 		return
 	var answer: Variant
+	var day: int = GameClock.get_day_index()
 	if action == &"dip_fuel_tank":
 		answer = await FarmCommands.request(&"dip_fuel_tank", [tank["rover_id"]])
 		if not is_inside_tree() or generation != _fuel.generation:
 			return
 		if answer is Dictionary:
-			_fuel.remember(tank.rover_id)
+			_fuel.remember(tank.rover_id, day)
 			var target: RoverController = rover_node_for_id(_fuel.dipped)
 			if target != null:
 				target.show_dipstick()
@@ -5238,7 +5307,7 @@ func _use_fuel_gauge(action: StringName, tank: Dictionary = {}) -> void:
 		if not is_inside_tree() or generation != _fuel.generation:
 			return
 		if answer is String and answer == "":
-			_fuel.dipped = ""
+			_fuel.forget(tank.rover_id)
 	if answer is String and answer != "" and is_inside_tree():
 		_hud.push_log(answer, true)
 

@@ -140,6 +140,22 @@
     { "id": "lamp_darter", "lean": ["double", "turner"], "name": "Lamp darter", "spots": ["gallery_pool"], "page": "deep", "min_fishing_level": 18, "rarity": "uncommon", "length_cm": [7, 17], "weight_per_cm": 0.0045, "value": 36, "difficulty": 0.42,
       "card": "Comes up to look at the light." },
     { "id": "humming_loach", "lean": ["double", "turner"], "name": "Humming loach", "spots": ["gallery_pool"], "page": "deep", "min_fishing_level": 26, "rarity": "rare", "length_cm": [17, 37], "weight_per_cm": 0.016, "value": 86, "difficulty": 0.62,
-      "card": "You feel it in the line before you see it." }
+      "card": "You feel it in the line before you see it." },
+    { "id": "dome_button", "lean": ["steady"], "name": "Dome button", "spots": ["farm_tank"], "page": "fry", "min_fishing_level": 1, "rarity": "common", "length_cm": [2, 4], "weight_per_cm": 0.001, "value": 6, "difficulty": 0.1,
+      "card": "Fits through the filter. Comes back for the ride." },
+    { "id": "pea_puffer", "lean": ["steady"], "name": "Pea puffer", "spots": ["farm_tank"], "page": "fry", "min_fishing_level": 1, "rarity": "common", "length_cm": [1, 3], "weight_per_cm": 0.001, "value": 5, "difficulty": 0.1,
+      "card": "The dome peas have asked it to stop hiding in line." },
+    { "id": "dust_bunny", "lean": ["steady"], "name": "Dust bunny", "spots": ["west_river"], "page": "fry", "min_fishing_level": 1, "rarity": "common", "length_cm": [2, 5], "weight_per_cm": 0.001, "value": 5, "difficulty": 0.1,
+      "card": "One dust storm and the river grew whiskers." },
+    { "id": "moon_bean", "lean": ["steady"], "name": "Moon bean", "spots": ["west_river"], "page": "fry", "min_fishing_level": 1, "rarity": "common", "length_cm": [1, 4], "weight_per_cm": 0.001, "value": 6, "difficulty": 0.1,
+      "card": "Counts both moons. Starts over at three." },
+    { "id": "suit_zipper", "lean": ["steady"], "name": "Suit zipper", "spots": ["pucker_lake"], "page": "fry", "min_fishing_level": 1, "rarity": "common", "length_cm": [2, 6], "weight_per_cm": 0.001, "value": 4, "difficulty": 0.1, "sold_as": "pucker", "bites": [{"side": "open", "from_mark": "q7"}],
+      "card": "Races the little bubbles up a swimsuit." },
+    { "id": "float_crumb", "lean": ["steady"], "name": "Float crumb", "spots": ["pucker_lake"], "page": "fry", "min_fishing_level": 1, "rarity": "common", "length_cm": [1, 3], "weight_per_cm": 0.001, "value": 3, "difficulty": 0.1, "sold_as": "pucker", "bites": [{"side": "open", "from_mark": "q7"}],
+      "card": "Thinks the big floats are its parents." },
+    { "id": "drip_skipper", "lean": ["steady"], "name": "Drip skipper", "spots": ["aquifer_pool"], "page": "fry", "min_fishing_level": 3, "rarity": "common", "length_cm": [2, 4], "weight_per_cm": 0.001, "value": 3, "difficulty": 0.1,
+      "card": "Jumps at each drip. The cave claps back." },
+    { "id": "snow_pea", "lean": ["steady"], "name": "Snow pea", "spots": ["frost_hole"], "page": "fry", "min_fishing_level": 35, "rarity": "common", "length_cm": [1, 3], "weight_per_cm": 0.001, "value": 2, "difficulty": 0.1,
+      "card": "Rolled off the ice and liked it down here." }
   ]
 }

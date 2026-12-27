@@ -58,7 +58,7 @@ const FARTHEST_M: float = 500.0
 ## What someone on foot may still ask for [ASSUMPTION].
 const ON_FOOT: Array[StringName] = [
 	&"buy_wide_treads", &"buy_standard", &"buy_ice_studs", &"service_wheels", &"accept_job",
-	&"take_flat_stone", &"skip_stone", &"read_bottle",
+	&"take_flat_stone", &"skip_stone", &"read_bottle", &"stamp_castle", &"fetch_throw", &"fetch_catch",
 	&"gnat_jar", &"let_gnats_go", &"start_kite", &"steer_kite", &"stop_kite", &"land_kite",
 	&"snow_start", &"snow_finish", &"snow_cancel", &"snow_remove", &"shape_quick", &"shape_start", &"shape_finish", &"shape_cancel", &"mend_crockery", &"chart_echo", &"climb_slab", &"open_stray_case", &"solve_false_weight", &"patch_suit", &"dig_survey_nail", &"take_forage", &"forage_start", &"forage_finish", &"forage_cancel", &"meet_animal", &"setup_tractor", &"overhaul_tractor",
 	&"side_step", &"side_read", &"side_answer", &"side_choose",
@@ -99,10 +99,10 @@ const ON_FOOT: Array[StringName] = [
 	&"put_in_moon_jar", &"take_from_moon_jar", &"sign_moon", &"book_own_moon", &"plant_moon_flag",
 	&"maybe_open", &"maybe_hear", &"maybe_hold_bench", &"maybe_read", &"maybe_compare", &"maybe_name_cause", &"maybe_fix", &"maybe_tea", &"maybe_sign_out",
 	&"mine_start", &"mine_finish", &"mine_cancel", &"cook_cancel", &"sell_fish", &"fish_cancel", &"pole_start", &"pole_finish", &"pole_cancel", &"pole_color", &"take_spare_pole",
-	&"tame_start", &"tame_step", &"tame_finish", &"tame_cancel", &"buy_showpiece", &"buy_pet", &"give_to_station", &"set_active_pet", &"set_pet_help", &"ask_pet_help", &"get_into_rover", &"ride_rover", &"tractor_pick_up", &"tractor_fit", &"tractor_inventory_opened", &"get_up", &"fish_bite", &"fish_reel", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"check_rover_battery", &"buy_fuel_can", &"check_board_wheel", &"buy_scooter", &"buy_electric_scooter", &"buy_cart", &"drive_cart", &"pour_fuel", &"dip_fuel_tank", &"calibrate_fuel_gauge", &"stow_fuel_can", &"take_fuel_can", &"order_bulk_fuel", &"pour_into_farm_tank", &"pump_into_tractor", &"pump_into_can", &"prove_pump_meter", &"adjust_pump_meter", &"collect_animal_find", &"collect_animal_gifts", &"feed_animals", &"go_to_bed", &"larder_export", &"larder_seal", &"larder_harvest", &"read_cave_probe", &"read_probe", &"read_station_log", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"shuttle_home", &"take_skill_step", &"return_skill_step", &"spend_xp_certificate", &"set_lab_coat_color", &"npc_conversation", &"npc_prompt", &"talk_to_npc", &"weigh_animal", &"place_structure", &"remove_structure", &"move_structure", &"repair_structure", &"upgrade_structure", &"npc_choose", &"npc_gift", &"npc_show", &"buy_substrate", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
+	&"tame_start", &"tame_step", &"tame_finish", &"tame_cancel", &"buy_showpiece", &"buy_pet", &"give_to_station", &"set_active_pet", &"set_pet_help", &"ask_pet_help", &"get_into_rover", &"ride_rover", &"tractor_pick_up", &"tractor_fit", &"tractor_inventory_opened", &"get_up", &"fish_bite", &"fish_reel", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"check_rover_battery", &"buy_fuel_can", &"check_board_wheel", &"buy_scooter", &"buy_electric_scooter", &"buy_cart", &"drive_cart", &"pour_fuel", &"dip_fuel_tank", &"calibrate_fuel_gauge", &"stow_fuel_can", &"take_fuel_can", &"order_bulk_fuel", &"pour_into_farm_tank", &"pump_into_tractor", &"pump_into_can", &"prove_pump_meter", &"adjust_pump_meter", &"collect_animal_find", &"collect_animal_gifts", &"feed_animals", &"go_to_bed", &"larder_export", &"larder_seal", &"larder_harvest", &"read_cave_probe", &"read_probe", &"read_station_log", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"shuttle_home", &"take_skill_step", &"return_skill_step", &"spend_xp_certificate", &"set_lab_coat_color", &"npc_conversation", &"npc_prompt", &"talk_to_npc", &"weigh_animal", &"place_structure", &"remove_structure", &"move_structure", &"repair_structure", &"upgrade_structure", &"npc_choose", &"npc_joke", &"npc_gift", &"npc_show", &"buy_substrate", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
 ]
 ## What someone riding as a passenger may ask for [ASSUMPTION].
-const WHILE_RIDING: Array[StringName] = [&"pole_cancel", &"snow_cancel", &"shape_cancel", &"forage_cancel", &"mine_cancel", &"cook_cancel", &"fish_cancel", &"npc_conversation", &"set_tag_out", &"buy_showpiece", &"buy_pet", &"give_to_station", &"marmalade_sell", &"tame_cancel", &"set_active_pet", &"set_pet_help", &"ask_pet_help", &"hop_off_rover", &"get_up", &"go_to_bed", &"larder_export", &"larder_seal", &"larder_harvest", &"read_cave_probe", &"read_probe", &"check_rover_battery", &"buy_fuel_can", &"check_board_wheel", &"buy_scooter", &"buy_electric_scooter", &"buy_cart", &"order_bulk_fuel", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"shuttle_home", &"take_skill_step", &"return_skill_step", &"spend_xp_certificate", &"set_lab_coat_color", &"talk_to_npc", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"npc_choose", &"npc_gift", &"npc_show", &"buy_substrate", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
+const WHILE_RIDING: Array[StringName] = [&"pole_cancel", &"snow_cancel", &"shape_cancel", &"forage_cancel", &"mine_cancel", &"cook_cancel", &"fish_cancel", &"npc_conversation", &"set_tag_out", &"buy_showpiece", &"buy_pet", &"give_to_station", &"marmalade_sell", &"tame_cancel", &"set_active_pet", &"set_pet_help", &"ask_pet_help", &"hop_off_rover", &"get_up", &"go_to_bed", &"larder_export", &"larder_seal", &"larder_harvest", &"read_cave_probe", &"read_probe", &"check_rover_battery", &"buy_fuel_can", &"check_board_wheel", &"buy_scooter", &"buy_electric_scooter", &"buy_cart", &"order_bulk_fuel", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"shuttle_home", &"take_skill_step", &"return_skill_step", &"spend_xp_certificate", &"set_lab_coat_color", &"talk_to_npc", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"npc_choose", &"npc_joke", &"npc_gift", &"npc_show", &"buy_substrate", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
 	&"put_in_moon_jar", &"take_from_moon_jar", &"sign_moon", &"book_own_moon"]
 const REFUSAL: String = "On foot. Get in the rover first."
 const RIDING_REFUSAL: String = "Riding as a passenger. Hop off first."
@@ -139,6 +139,7 @@ var roads: Dictionary[String, FirstWheels] = {}
 signal pick_shown(who: String, room: String, deposit: String, phase: String, mode: int)
 var angels: Dictionary[String, Dictionary] = {}
 var gathering: Dictionary[String, Dictionary] = {}
+var fetch_streak: Dictionary[String, int] = {}
 var pet_poses: Dictionary[String, PetMoment] = {}
 var lines: Dictionary[String, Dictionary] = {}  # pose, water point and local start time
 ## Passenger player id -> farm rover id. Session-only: never saved.
@@ -263,6 +264,7 @@ func start(with_session: Node, with_farm: Node, with_rovers: Node) -> void:
 
 func _clear_lines() -> void:
 	angels.clear()
+	fetch_streak.clear()
 	pet_poses.clear()
 	lines.clear()
 	gathering.clear()
@@ -611,7 +613,9 @@ func cup_age(who: String, now: int) -> int:
 	return -1 if waiting else maxi(0, now - _cups[who])
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if not farm.fetch_runs.is_empty() and not get_tree().paused:
+		PetFetch.advance(farm, delta)
 	tick(Time.get_ticks_msec())
 
 
@@ -1242,6 +1246,7 @@ func tick(now: int) -> void:
 	var guest: bool = _is_guest()
 	if _was_guest and not guest:
 		farm.gnat_jars.clear()
+		farm.fetch_runs.clear()
 		farm.kite_air.clear()
 		forget()  # left the host's farm
 	_was_guest = guest
@@ -2212,6 +2217,7 @@ func _go_in(player_id: String) -> void:
 		fishing_pose(player_id, "")
 	finders.erase(player_id)
 	if farm != null and not _is_guest():
+		PetFetch.cancel(farm, player_id)
 		farm.return_jar(player_id)
 	drop_cup(player_id)
 	out.erase(player_id)

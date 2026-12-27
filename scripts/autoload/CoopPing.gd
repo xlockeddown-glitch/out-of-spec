@@ -2,12 +2,13 @@ extends Node
 ## Co-op signals with no voice call: Here (a spot on the farm's ground), Help, Wait and
 ## a wave. A player asks, the host judges it and tells everyone, and each screen shows it
 ## for a few seconds and forgets it. One for each player: a new one takes its place.
-## Display only: nothing is saved, and alone nothing is sent. Autoloaded as `CoopPing`.
+## Only the friendship from a returned wave goes into the farm book. Autoloaded as `CoopPing`.
 ## PingMarkers draws them.
 ##
 ## An entry, what a guest says, is [kind, x, z]: the spot for Here, else 0.0 and 0.0.
 ## What the host tells is [kind, place, depth, x, z]: the place is the host's word
-## (GameState.player_places). Neither ever names what stands at the spot.
+## (GameState.player_places). A returned wave adds the speaker, yaw and mood.
+## Only the host may send these three fields.
 
 const HERE: String = "here"
 const HELP: String = "help"
@@ -34,6 +35,15 @@ var marks: Dictionary = {}
 var session: Node
 var farm: Node
 var walkers: Node
+
+const REPLY_MS := 2500
+const REST_MS := 20000
+const HELLO := {
+	"bram": {"steady": "Hey, Doc!", "cheerful": "Kettle's on, Doc!", "grumpy": "Greasy glove, Doc."},
+	"lin": {"steady": "Wave noted.", "pleased": "A fine specimen!", "frazzled": "One free hand!"},
+	"kestrel": {"steady": "Clear sky.", "upbeat": "Two waves for one.", "wary": "Keep low."},
+}
+var replies: Dictionary[String, Dictionary] = {}
 
 var _asked_at: int = -GAP_MS
 ## Host: player -> when their last signal was taken.
@@ -80,10 +90,13 @@ static func is_sane(entry: Variant) -> bool:
 
 ## What the host may tell: a sane entry with a real place in it, the farm for Here.
 static func is_told(told: Variant) -> bool:
-	if not told is Array or told.size() != 5 or typeof(told[1]) != TYPE_STRING or typeof(told[2]) != TYPE_INT:
+	if not told is Array or told.size() not in [5, 8] or typeof(told[1]) != TYPE_STRING or typeof(told[2]) != TYPE_INT:
 		return false
 	if not is_sane([told[0], told[3], told[4]]) or ZonePresence.place_problem(told[1], told[2]) != "":
 		return false
+	if told.size() == 8:
+		return told[0] == WAVE and told[1] in [ZonePresence.FARM, ZonePresence.DOME] and told[5] is String and HELLO.has(told[5]) \
+			and told[6] is float and is_finite(told[6]) and told[7] is String and HELLO[told[5]].has(told[7])
 	return told[0] != HERE or told[1] == ZonePresence.FARM
 
 
@@ -102,11 +115,11 @@ static func strength(mark: Dictionary, now: int) -> float:
 	return clampf(float(int(mark["made"]) + SHOW_MS - now) / FADE_MS, 0.0, 1.0)
 
 
-## This screen's player signals. False when nothing goes out: alone, too soon after the
-## last, or not a signal. It shows here once the host has taken it, as for everyone.
+## This screen's player signals. False for other signals alone, too soon after the
+## last, or not a signal. A solo wave stays here. It shows here once the host has taken it, as for everyone.
 func ping(kind: String, at: Vector2 = Vector2.ZERO, now: int = Time.get_ticks_msec()) -> bool:
 	var entry: Array = [kind, at.x, at.y]
-	if not together() or now - _asked_at < GAP_MS or not is_sane(entry):
+	if (not together() and kind != WAVE) or now - _asked_at < GAP_MS or not is_sane(entry):
 		return false
 	_asked_at = now
 	if _is_guest():
@@ -127,7 +140,7 @@ func _on_pinged(player_id: String, entry: Array, now: int = Time.get_ticks_msec(
 
 ## Host: judges a signal, shows it and tells everyone. "" or why not.
 func _take(player_id: String, entry: Array, now: int) -> String:
-	if not player_id in session.players:
+	if player_id not in session.players and player_id != farm.local_player_id:
 		return "not a player here"
 	if not is_sane(entry):
 		return "not a signal"
@@ -140,9 +153,66 @@ func _take(player_id: String, entry: Array, now: int) -> String:
 		return "not on the farm"
 	_taken_at[player_id] = now
 	var told: Array = [entry[0], place, farm.depth_of(player_id), entry[1], entry[2]]
+	if entry[0] == WAVE and place in [ZonePresence.FARM, ZonePresence.DOME]:
+		_answer(player_id, told, now)
 	_keep(player_id, told, now)
-	session.tell_ping(player_id, told)
+	if together():
+		session.tell_ping(player_id, told)
 	return ""
+
+
+## Use the host's last pose. A passenger faces along with the driver.
+func _answer(who: String, told: Array, now: int) -> void:
+	if who in CoopBeds.in_bed or who in farm._in_transit or who in farm.robots or who == farm.MANAGER_ID:
+		return
+	# The dome camera is the same fixed listener used for a conversation.
+	var dome: bool = told[1] == ZonePresence.DOME
+	var at: Variant = Vector3(GameState.DOME_LISTENER.x, 0, GameState.DOME_LISTENER.y) if dome else farm.standing_at(who)
+	if not at is Vector3:
+		return
+	var yaw: float = 0.0
+	if not dome and walkers.is_out_on_farm(who):
+		yaw = walkers.out[who][3]
+	elif not dome:
+		var rid: String = walkers.riding_rover(who) if walkers.is_riding(who) else farm.rover_for(who)
+		var ride: Variant = walkers.vehicle(rid).at if rid.begins_with("cart_") else farm._rover_transform_now(rid)
+		if not ride is Transform3D:
+			return
+		yaw = ride.basis.get_euler().y
+	var forward := Vector2(-sin(yaw), -cos(yaw))
+	var closest: float = 8.0
+	var speaker: String = ""
+	var busy: Dictionary = farm._talk_targets()
+	var tree := Engine.get_main_loop() as SceneTree
+	var lake: Node = tree.get_first_node_in_group(PuckerLake.GROUP)
+	if lake != null and lake.opening() != null:
+		return
+	for screen: Node in tree.get_nodes_in_group(ConversationUI.GROUP):
+		busy[screen.npc_id] = true
+	for id: String in NpcRounds.ids():
+		var pose: Dictionary = farm.npc_pose(id)
+		if pose.get("zone") != told[1] or id in busy:
+			continue
+		# Someone with their hand still up lets the next nearest person answer.
+		if replies.has(id) and now - int(replies[id].made) < REST_MS:
+			continue
+		if id != "kestrel" and (GameClock.get_hour() >= 21 or GameClock.get_hour() < 6):
+			continue
+		var way: Vector2 = pose.at - Vector2(at.x, at.z)
+		if way.dot(forward) > 0 and way.length() <= closest:
+			speaker = id
+			closest = way.length()
+			yaw = atan2(-way.x, -way.y)
+	if speaker == "":
+		return
+	# The answer is shared. Only a wave that gets one counts.
+	told.append_array([speaker, yaw, farm.npc_mood(speaker).mood])
+	var day := GameClock.get_day_index()
+	var own := NpcMoods.bond(farm, speaker, who, true)
+	if own.get("waved", -1) != day:
+		own.waved = day
+		NpcMoods.add_friendship(own, 1, day)
+		farm.npc_moods_changed.emit()
 
 
 ## Guest: the host says who signalled. The time it shows is counted from now, here.
@@ -153,12 +223,19 @@ func _on_told(player_id: String, told: Array, now: int = Time.get_ticks_msec()) 
 
 func _keep(player_id: String, told: Array, now: int) -> void:
 	marks[player_id] = { "kind": told[0], "place": told[1], "depth": told[2], "x": told[3], "z": told[4], "made": now }
+	if told.size() == 8:
+		marks[player_id]["answer"] = told[5]
+		replies[told[5]] = {"made": now, "zone": told[1], "yaw": told[6], "line": HELLO[told[5]][told[7]]}
+
+
+func answering(id: String) -> bool:
+	return replies.has(id) and Time.get_ticks_msec() - replies[id].made < REPLY_MS
 
 
 ## Drops what has shown long enough, and everyone's once the session is over.
 func tick(now: int) -> void:
 	for player_id: String in marks.keys():
-		if now - int(marks[player_id]["made"]) >= SHOW_MS or not player_id in session.players:
+		if now - int(marks[player_id]["made"]) >= SHOW_MS or (player_id != farm.local_player_id and player_id not in session.players):
 			marks.erase(player_id)
 
 
@@ -169,6 +246,7 @@ func drop(player_id: String) -> void:
 
 
 func forget() -> void:
+	replies.clear()
 	marks.clear()
 	_taken_at.clear()
 	_asked_at = -GAP_MS

@@ -2,14 +2,15 @@ extends Node3D
 ## Composition root for the dome interior: wires clickables to GameState,
 ## the bench UI, and the scene switcher, and refreshes the status panel.
 
-## Built when shown, so it names the key or button in use.
-## On the pad it is shorter, so it stays on one line (the keyboard's is 118 characters).
+## The standing shortcuts stay available after the first walking hint.
 static func default_hint() -> String:
 	if Controls.shown_pad():
-		return "D-pad, %s: pick and use  ·  %s  ·  %s  ·  %s: back to farm" % [
-			Controls.prompt(&"interact"), Controls.prompt(&"open_skills"), Controls.prompt(&"open_coop"), Controls.prompt(&"swap_scene")]
-	return "Click the bench to calibrate  ·  Plan board: grow the lab  ·  %s: skills  ·  %s: co-op  ·  Airlock or %s: back to farm" % [
+		return "%s  ·  %s  ·  %s: leave" % [
+			Controls.prompt(&"open_skills"), Controls.prompt(&"open_coop"), Controls.prompt(&"swap_scene")]
+	return "%s: skills  ·  %s: co-op  ·  Airlock or %s: back to farm" % [
 		Controls.prompt(&"open_skills"), Controls.prompt(&"open_coop"), Controls.prompt(&"swap_scene")]
+
+
 const TOAST_SECONDS: float = 3.0
 ## Long messages (dispatches, audit lines) stay up longer.
 const TOAST_SECONDS_PER_CHAR: float = 0.04
@@ -64,6 +65,8 @@ const YOUR_SIDE := Vector3(-0.2, 0.0, 0.02)
 @onready var _hint_label: Label = %HintLabel
 ## The "[E] verb" label over the clickable the pad has picked.
 var _verb_prompt: VerbPrompt
+const Walk := preload("res://scripts/dome/dome_walk.gd")
+var walk: Walk
 
 var _toast_left: float = 0.0
 ## Frame the last toast was shown; another the same frame is added under it.
@@ -75,6 +78,7 @@ var _pad_pointer: DomePadPointer
 ## The closer look at a tank.
 var closeup: TankCloseup
 var _house_wing: HouseWing
+var _was_close: bool = false
 ## The clickable the pad has picked; delegates to DomePadPointer.
 var _pad_pick: Clickable:
 	get:
@@ -86,6 +90,11 @@ var _pad_pick: Clickable:
 var _toast_text: String = ""
 ## The default line and the "use" words, built for the settled device.
 var _hint_pad: bool = false
+const HINT_MARGIN := Vector2(14.0, 6.0)
+var _hint_plate: Panel
+var _plate_text: String = ""
+var _plate_for := Vector2.ZERO
+var _plate_font: int = 0
 var _default_text: String = ""
 var _use_text: String = ""
 
@@ -160,7 +169,11 @@ func _card_fits() -> bool:
 
 func _on_main_tank() -> bool:
 	var picked: Clickable = _pad_pointer.active_selection()
-	return (picked if picked != null else Clickable.hovered) in [_terrarium_click, _spool]
+	if picked == null:
+		picked = Clickable.hovered if closeup.is_away() and Clickable.hovered != null else walk.hovered()
+	if picked == null:
+		picked = walk.target
+	return picked in [_terrarium_click, _spool]
 
 
 ## [PLACEHOLDER] The airlock's sign, on the lintel of its door.
@@ -228,6 +241,7 @@ func _ready() -> void:
 	$UI.add_child(QuestsUI.new())
 	$UI.add_child(CoopUI.new())
 	var actions := ActionsMenuUI.PANEL_ACTIONS.duplicate()
+	actions.append(&"ping_wave")
 	actions.append(&"open_pets")
 	actions.append(NotebookUI.ACTION)
 	$UI.add_child(ActionsMenuUI.new(actions))
@@ -356,6 +370,8 @@ func _ready() -> void:
 	_build_feeder()
 	_watch_closeups()
 	ShowTanks.hang(self, _toast, closeup)
+	walk = Walk.new()
+	add_child(walk)
 
 
 ## Builds Odalys's ceramic mug on the bench at the mug-ring spot using primitives
@@ -545,7 +561,7 @@ var _tank_heart: Node3D
 var _showing_pet: bool
 
 
-## The dome has no walking controls. Seat visitors beside the actual tank.
+## Seat visitors beside the actual tank while the pet pose plays.
 func _visit_pets(delta: float) -> void:
 	if CoopWalkers.pet_poses.is_empty() and _pet_visitors.is_empty():
 		return
@@ -598,6 +614,7 @@ func _visit_pets(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_visit_pets(delta)
+	walk.pick()
 	# Close to a tank the card stays as it was: the lens frames her beside it, so a change nudges the lens.
 	_fold_card(_card_whole if closeup != null and closeup.tank_shown() != null else _on_main_tank())
 	_refresh_status()
@@ -611,6 +628,9 @@ func _process(delta: float) -> void:
 	# The house has the buttons while a piece is placed, and the pick waits as under its panel.
 	if not _house_wing.placing():
 		_pad_pointer.sync_state()
+		if _was_close and not closeup.is_away():
+			_pad_pointer.clear_selection()
+		_was_close = closeup.is_away()
 	_refresh_prompts()
 	_update_verb_prompt()
 	var active_pick: Clickable = _pad_pointer.active_selection()
@@ -626,7 +646,7 @@ func _process(delta: float) -> void:
 		next_hint = _toast_text + ("\n" + pick_line if picked else "")
 	else:
 		_holding_audit = false
-		var shown: Clickable = Clickable.hovered
+		var shown: Clickable = Clickable.hovered if closeup.is_away() else walk.hovered()
 		if picked:
 			next_hint = pick_line + (closeup.pick_tail() if closeup != null else "")
 		elif QuestsUI.other_panel_open(get_tree()) or _house_wing.placing():
@@ -645,6 +665,31 @@ func _process(delta: float) -> void:
 				next_hint = Fishing.NEED_POLE
 	if _hint_label.text != next_hint:
 		_hint_label.text = next_hint
+	_fit_hint_plate()
+
+
+## The dark glass behind the hint line's words, as wide as they are. Close to a tank TankCloseup
+## has its own under the whole line.
+func _fit_hint_plate() -> void:
+	if _hint_plate == null:
+		_hint_plate = Panel.new()
+		_hint_plate.name = "HintPlate"
+		_hint_plate.show_behind_parent = true
+		_hint_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_hint_plate.add_theme_stylebox_override(&"panel", ScopeTheme.box(ScopeTheme.GLASS_DEEP, ScopeTheme.GLASS_LINE, 2))
+		_hint_label.add_child(_hint_plate)
+	_hint_plate.visible = _hint_label.text != "" and not _hint_label.has_theme_stylebox_override(&"normal")
+	var font_size: int = _hint_label.get_theme_font_size(&"font_size")
+	if not _hint_plate.visible or (_hint_label.text == _plate_text and _hint_label.size == _plate_for and font_size == _plate_font):
+		return
+	_plate_text = _hint_label.text
+	_plate_for = _hint_label.size
+	_plate_font = font_size
+	var words: Vector2 = _hint_label.get_theme_font(&"font").get_multiline_string_size(_plate_text, HORIZONTAL_ALIGNMENT_CENTER,
+		_plate_for.x, font_size)
+	words.y = _hint_label.get_line_count() * _hint_label.get_line_height()
+	_hint_plate.size = words + 2.0 * HINT_MARGIN
+	_hint_plate.position = Vector2((_plate_for.x - words.x) / 2.0, 0.0) - HINT_MARGIN
 
 
 ## The line when nothing else has it: the room's, or the closer look's while the lens is at a tank. In
@@ -655,7 +700,11 @@ func _plain_hint() -> String:
 		return close
 	if _house_wing.placing():
 		return _house_wing.words()
-	return "" if QuestsUI.other_panel_open(get_tree()) else _default_text
+	if QuestsUI.other_panel_open(get_tree()):
+		return ""
+	if walk.hint_left > 0.0:
+		return "Walk with %s. Press %s at a station." % [Controls.move_prompt(), Controls.prompt(&"interact")]
+	return _default_text
 
 
 ## Rebuilds the prompt wording when the settled device (Controls.shown_pad, which
@@ -672,6 +721,10 @@ func _refresh_prompts() -> void:
 ## The "[A] verb" label over the clickable the pad has picked (the mouse clicks, so
 ## it has no key to show); hidden when nothing is picked or a panel is open.
 func _update_verb_prompt() -> void:
+	if not closeup.is_away() and _pad_pointer.active_selection() == null:
+		walk.show_target(_verb_prompt, $UI/StatusPanel, func(item: Clickable) -> String: return VERB_SILK if _gives_silk(item) else "")
+		return
+	walk.hide_name()
 	# sync_state() has just cleared an invalid pick or paused for an open panel.
 	var active_pick: Clickable = _pad_pointer.active_selection()
 	var camera: Camera3D = get_viewport().get_camera_3d()
@@ -706,11 +759,23 @@ func pad_step(direction: Vector2) -> void:
 func _input(event: InputEvent) -> void:
 	if PlaytestNotes.is_typing():
 		return
+	if event is InputEventMouseMotion:
+		walk.mouse_moved((event as InputEventMouseMotion).relative.length())
 	_pad_pointer.handle_input(event)
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	_pad_pointer.handle_unhandled_input(event)
+	if event is InputEventAction and event.action == &"ping_wave" and event.pressed and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()
+		CoopPing.ping(CoopPing.WAVE)
+	elif closeup.is_away():
+		if closeup.tank_shown() != null:
+			_pad_pointer.handle_unhandled_input(event)
+	elif event.is_action_pressed(&"interact"):
+		var item: Clickable = walk.use_named()
+		if item != null:
+			get_viewport().set_input_as_handled()
+			item.activate()
 
 
 func _stick_direction(motion: InputEventJoypadMotion) -> Vector2i:

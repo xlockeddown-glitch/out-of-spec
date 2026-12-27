@@ -33,13 +33,13 @@ const STAMP_INK: Color = Color("#B4508C")
 ## One colour per tab, in page order. The wheat is the story tab; gauge blocks keep the last blue.
 const TAB_COLOURS: Array[Color] = [
 	Color("#BFE0EE"), Color("#AEE2D8"), Color("#DEC8EC"), Color("#F9D3A8"),
-	Color("#CFE3B4"), Color("#F7C6C0"), Color("#FDE7C7"), Color("#C9D3F2"),
+	Color("#CFE3B4"), Color("#F7C6C0"), NOTE, Color("#FDE7C7"), Color("#C9D3F2"),
 ]
-## The sticker beside each section's lines. The fish tab's later two come with the first note of their kind.
+## The sticker beside each section's lines. The fish tab can also hold fry and two kinds of notes.
 const STICKERS: Dictionary[StringName, Array] = {
-	Notebook.FISH: [&"fish", &"star", &"star"], Notebook.DEEP: [&"fish"], Notebook.REGISTER: [&"fish"], Notebook.SPIDERS: [&"spider"], Notebook.RECIPES: [&"pot"],
-	Notebook.ANIMALS: [&"paw", &"heart", &"lamp"], Notebook.COLONY: [&"log", &"weight", &"house", &"log", &"sock", &"heart", &"star", &"lamp", &"pot", &"star", &"heart", &"weight", &"heart", &"weight", &"heart", &"log", &"heart", &"log"], Notebook.STORY: [&"frame"],
-	Notebook.BLOCKS: [&"block"],
+	Notebook.FISH: [&"fish", &"star", &"star", &"star"], Notebook.DEEP: [&"fish"], Notebook.REGISTER: [&"fish"], Notebook.SPIDERS: [&"spider"], Notebook.RECIPES: [&"pot"],
+	Notebook.ANIMALS: [&"paw", &"heart", &"lamp", &"paw"], Notebook.COLONY: [&"log", &"weight", &"house", &"log", &"sock", &"heart", &"star", &"lamp", &"pot", &"star", &"heart", &"weight", &"heart", &"weight", &"heart", &"log", &"heart", &"log", &"castle"], Notebook.STORY: [&"frame"],
+	Notebook.JOKES: [&"star", &"log"], Notebook.BLOCKS: [&"block"],
 }
 const ROW_SIZE: Vector2 = Vector2(NotebookPaper.PAGE.x - NotebookPaper.MARGIN - 22.0, NotebookPaper.LINE - 4.0)
 
@@ -144,11 +144,11 @@ func _ready() -> void:
 	_close_button.pressed.connect(close)
 	_paper.add_child(_close_button)
 	# What the pages show changes with these. The story rows follow the signals of their chapters too.
-	for changed: Signal in [GameState.cooking_changed, GameState.pets_changed, GameState.animals_changed,
+	for changed: Signal in [GameState.cooking_changed, GameState.pets_changed, GameState.fetch_changed, GameState.animals_changed,
 			GameState.enclosures_changed, GameState.house_changed, GameState.blocks_changed, GameState.farm_loaded,
 			GameState.certainty_changed, GameState.oirm_changed, GameState.larder_changed, GameState.line_changed,
 			GameState.burrow_end_changed, GameState.fish_paid_changed, GameState.crockery_changed, GameState.old_shapes_changed, GameState.snow_play_changed, GameState.false_weights_changed, GameState.forage_changed, GameState.stray_cases_changed, GameState.socks_changed,
-			GameState.skipping_changed, GameState.gnats_changed, GameState.kites_changed, GameState.star_pictures_changed, GameState.lamps_changed, GameState.slab_changed, GameState.suits_changed, GameState.nails_changed, GameState.echo_changed, GameState.chimes_changed, GameState.bottles_changed]:
+			GameState.skipping_changed, GameState.gnats_changed, GameState.kites_changed, GameState.star_pictures_changed, GameState.lamps_changed, GameState.slab_changed, GameState.suits_changed, GameState.nails_changed, GameState.echo_changed, GameState.chimes_changed, GameState.bottles_changed, GameState.castles_changed]:
 		changed.connect(_on_changed)
 	# Talk, gifts and moods change often; only a new favorite mark on this page changes the book.
 	GameState.npc_moods_changed.connect(_on_moods_changed)
@@ -186,8 +186,7 @@ func _sync_tabs() -> void:
 		var colour: Color = Color("9ee1de") if entry.id == Notebook.DEEP else TAB_COLOURS[Notebook.PAGES.find(entry)]
 		var button: Button = _paper_button(sentence(entry["label"]), colour, true)
 		button.add_theme_stylebox_override(&"focus", ring)
-		if deep:
-			button.add_theme_font_size_override(&"font_size", 21)
+		button.add_theme_font_size_override(&"font_size", 19 if deep else 21)
 		button.name = "Tab_%s" % entry["id"]
 		button.toggle_mode = true
 		button.button_group = group
@@ -404,7 +403,7 @@ func _on_changed() -> void:
 
 
 func _on_moods_changed() -> void:
-	if visible and ShowAndTell.favorites(_page, GameState, GameState.local_player_id) != _marks:
+	if visible and (_page == Notebook.JOKES or ShowAndTell.favorites(_page, GameState, GameState.local_player_id) != _marks):
 		_on_changed()
 
 
@@ -456,7 +455,7 @@ func _refresh() -> void:
 		if _sheet * 2 + side < pages.size():
 			sides[side] = _write_page(side, pages[_sheet * 2 + side])
 		else:
-			_doodle(side, pages[-1]["at"] if not pages.is_empty() else 0)
+			_doodle(side, _sticker(pages[-1]) if not pages.is_empty() else STICKERS[_page][0])
 	_rows.assign(sides[0] + sides[1])
 	_link(sides)
 	# Nothing behind the card can take a key, a pad press or a click.
@@ -467,6 +466,11 @@ func _refresh() -> void:
 		_focus_story_row(back_to)
 	elif focused >= 0:
 		(_rows[mini(focused, _rows.size() - 1)] if not _rows.is_empty() else _tab_buttons[_page] as Control).grab_focus()
+
+
+## The optional fry page can take the slot of either kind of note.
+func _sticker(leaf: Dictionary) -> StringName:
+	return &"fish" if leaf.section.title == "SMALL FRY" else STICKERS[_page][leaf.at]
 
 
 ## Writes one leaf on the left (0) or right (1) page and returns its rows.
@@ -486,8 +490,9 @@ func _write_page(side: int, leaf: Dictionary) -> Array:
 		whose.position = corner + Vector2(6, 52)
 		_leaves.add_child(whose)
 	var out: Array = []
+	var sticker: StringName = _sticker(leaf)
 	for i: int in (leaf["rows"] as Array).size():
-		var row: Control = _row_node(leaf["rows"][i], STICKERS[_page][leaf["at"]])
+		var row: Control = _row_node(leaf["rows"][i], sticker)
 		row.position = corner + Vector2(0, NotebookPaper.HEAD + i * NotebookPaper.LINE + 2.0)
 		_leaves.add_child(row)
 		out.append(row)
@@ -495,8 +500,8 @@ func _write_page(side: int, leaf: Dictionary) -> Array:
 
 
 ## The empty page after a tab's last leaf gets a little drawing, not a blank: the sticker of that leaf.
-func _doodle(side: int, at: int) -> void:
-	var doodle := NotebookSticker.new(STICKERS[_page][at], true, String(_page), 190.0)
+func _doodle(side: int, sticker: StringName) -> void:
+	var doodle := NotebookSticker.new(sticker, true, String(_page), 190.0)
 	doodle.position = NotebookPaper.page_at(side) + (NotebookPaper.PAGE - doodle.size) / 2.0
 	doodle.modulate.a = 0.75
 	_leaves.add_child(doodle)
@@ -540,7 +545,7 @@ func _row_node(row: Dictionary, sticker: StringName) -> Panel:
 	var marked: StyleBoxFlat = ScopeTheme.box(HIGHLIGHTER, INK, 3, 14, 0)
 	line.focus_entered.connect(line.add_theme_stylebox_override.bind(&"panel", marked))
 	line.focus_exited.connect(line.add_theme_stylebox_override.bind(&"panel", plain))
-	var badge := NotebookSticker.new(sticker, found, row["id"])
+	var badge := NotebookSticker.new(&"star" if row.id.begins_with("fetch_find_") else sticker, found, row["id"])
 	badge.position = Vector2(6, (ROW_SIZE.y - badge.size.y) / 2.0)
 	line.add_child(badge)
 	if sticker == &"fish":

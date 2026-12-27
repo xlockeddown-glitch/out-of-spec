@@ -423,7 +423,8 @@ func test_a_piece_goes_with_any_cell_it_lies_on() -> String:
 			for cell: Vector2i in over:
 				if not (pieces._by_cell.get(cell, PackedInt32Array()) as PackedInt32Array).has(first + i):
 					problem = "A %s at %s lies on %s too, which does not take it away" % [names[n], lists[n][i]["at"], cell]
-				elif n == 2 and cell != own:
+				# The sand castles keep their own ground clear: a heap there is away before any digging.
+				elif n == 2 and cell != own and not pieces._hidden.has(first + i):
 					wide += 1
 					GameState.dug[cell] = 1
 					pieces._refresh()

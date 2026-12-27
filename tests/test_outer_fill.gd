@@ -282,6 +282,10 @@ func _drawn_problem(fill: OuterFill, world_seed: int) -> String:
 	var over := {}
 	for cells: Dictionary in [UmbraCamp.cells(), CupboardCrack.cells(), SnowBank.cells(), SnowPlay.cells(), GameState.dug, GameState.stone_pieces, Structures.Lots.cells()]:
 		over.merge(cells)
+	# The sand castle bucket: a 6 m square and 2 m around it, at (-44, -22), worked out by hand.
+	for x: int in range(-25, -19):
+		for z: int in range(-14, -8):
+			over[Vector2i(x, z)] = true
 	for origin: Vector2i in GameState.structures:
 		for cell: Vector2i in Structures.footprint(origin, str(GameState.structures[origin].kind), int(GameState.structures[origin].get("rot", 0))):
 			over[cell] = true

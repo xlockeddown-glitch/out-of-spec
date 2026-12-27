@@ -27,7 +27,7 @@ func _fish(id: String) -> Dictionary:
 
 func test_the_ten_have_pictures_levels_and_shared_difficulties() -> String:
 	var page: Array[StringName] = Fishing.page_ids("pucker")
-	if Fishing.all_species_ids() != Fishing.species_ids() + page + Fishing.page_ids("deep") or page.size() != 10 or Fishing.eligible(LAKE, 99) != IDS:
+	if Fishing.all_species_ids() != Fishing.species_ids() + page + Fishing.page_ids("deep") + Fishing.page_ids("fry") or page.size() != 10 or Fishing.eligible(LAKE, 99) != IDS:
 		return "The Register must follow the old log in file order."
 	var difficulty: Dictionary = {"common": 0.3, "uncommon": 0.45, "rare": 0.6}
 	for i: int in IDS.size():
@@ -301,7 +301,7 @@ func test_the_register_hides_unseen_fish_and_shows_personal_bests() -> String:
 	return ""
 
 
-func test_register_art_and_all_eight_tabs_fit_at_each_text_size() -> String:
+func test_register_art_and_all_nine_tabs_fit_at_each_text_size() -> String:
 	return await StateHelper.new()._with_state(func() -> String:
 		GameState.new_farm()
 		var root: Window = (Engine.get_main_loop() as SceneTree).root
@@ -321,7 +321,7 @@ func test_register_art_and_all_eight_tabs_fit_at_each_text_size() -> String:
 				book.free()
 				break
 			var tabs: Array[Button] = book._tab_buttons.values()
-			if tabs.size() != 8 or tabs[1].text.to_upper() != "REGISTER" or tabs[0] != book._tab_buttons[Notebook.FISH]:
+			if tabs.size() != 9 or tabs[1].text.to_upper() != "REGISTER" or tabs[0] != book._tab_buttons[Notebook.FISH]:
 				problems.append("Register should be the tab after Fish.")
 			for tab: Button in tabs:
 				if not book._paper.get_global_rect().encloses(tab.get_global_rect()) or tab.size.x < tab.get_combined_minimum_size().x:

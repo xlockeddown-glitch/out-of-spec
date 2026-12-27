@@ -1035,6 +1035,9 @@ func test_the_pad_picks_a_tank_looks_and_comes_back_with_its_pick() -> String:
 		var fov: float = _camera.fov
 		var pointer: DomePadPointer = _dome.get_node("DomePadPointer")
 		var click: Clickable = _guest("brass_glint_reticle")
+		_dome.walk.position.z = -2.65
+		var stood: Vector3 = _dome.walk.position
+		_dome.walk.facing = Vector2.RIGHT
 		pointer.selected = click
 		pointer.sync_state()
 		await _frame()
@@ -1063,13 +1066,13 @@ func test_the_pad_picks_a_tank_looks_and_comes_back_with_its_pick() -> String:
 		for step: float in [0.1, 0.2, 10.0]:
 			_look.advance(step)
 			await _frame()
-			if pointer.active_selection() != click:
+			if _look.is_away() and pointer.active_selection() != click:
 				return "The pick must stay on the tank on the way back."
 		await _frame()
 		if pointer.always_seen != null:
 			return "Home again, the pick goes by what is on screen as before."
-		if pointer.active_selection() != click:
-			return "Home again the pick is still on the tank."
+		if pointer.active_selection() != null or _dome.walk.position != stood or _dome.walk.target != click:
+			return "Home again the walker should face the tank with the pointer put away."
 		return _is_home(home, fov, "pad B"))
 
 

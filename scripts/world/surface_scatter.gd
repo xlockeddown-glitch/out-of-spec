@@ -721,6 +721,7 @@ func _ready() -> void:
 	build(GameState.world_seed)
 	GameState.terrain_changed.connect(_refresh)
 	GameState.stone_changed.connect(_refresh)
+	GameState.structures_changed.connect(_refresh)
 	# Loading puts the seed in before the farm fields. Read both after that update.
 	GameState.world_seed_changed.connect(_rebuild_on_seed, CONNECT_DEFERRED)
 
@@ -869,7 +870,7 @@ func _refresh() -> void:
 	if is_instance_valid(big):
 		big.refresh()
 	var hidden_now: Dictionary[int, bool] = _landmark_hidden.duplicate()
-	for edits: Dictionary in [GameState.dug, GameState.stone_pieces]:
+	for edits: Dictionary in [GameState.dug, GameState.stone_pieces, GameState.Castles.clearing()]:
 		for cell: Vector2i in edits:
 			for index: int in props_at(cell):
 				hidden_now[index] = true

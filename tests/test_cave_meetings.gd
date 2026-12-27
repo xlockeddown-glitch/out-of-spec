@@ -5,7 +5,9 @@ const Deposits: GDScript = preload("res://tests/test_crawl_deposits.gd")
 # Batch 66 moved some animals: slice 761's walks and turned bay for Bram (with the Badlands sign past
 # its drive) and slice 765's two house lots take ground. With those undone, the older hashes come back.
 # Batch 68: the same for slice 808's snow patch, which keeps the ground at the snow angels clear.
-const FARM: Dictionary[int, int] = {0: 4121744627, 7: 173377148, 99: 1084108089, 384: 1065103146, 424242: 913370099}
+# Slice 818 moved these twice: its finds keep off the sand shelves and homes keep clear of finds,
+# then the homes keep off the sand too. With both undone, the older hashes come back.
+const FARM: Dictionary[int, int] = {0: 2077443288, 7: 196556319, 99: 3359460117, 384: 2858105241, 424242: 1088957679}
 
 
 func test_sixty_days() -> String:

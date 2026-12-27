@@ -274,6 +274,8 @@ func _talk(yard: Yard) -> String:
 				room = hall._root.get_node("LowerGalleryRoom")
 			CoopWalkers.area_moved(G.ID, hall.area.cell_to_world(CELL), 0.0, 0.0)
 			GameState._fish_last_bite.erase(ME)
+			# As if one just slipped off, so the sixth cast can't.
+			GameState.action_counts.get_or_add(ME, {})["fish_last_escape"] = {"count": GameState.action_count("fish_cast", ME), "xp": 0}
 			var bite: Variant = await FarmCommands.request(&"fish_bite", [POOL])
 			if not bite is Dictionary or not bite.get("ok", false):
 				problems.append("No gallery bite for Pim. %s" % [bite])

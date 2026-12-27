@@ -183,6 +183,8 @@ func _ready() -> void:
 	_larder_crate_button.add_sibling(_recal_button)
 	_recal_button.pressed.connect(_on_recal_pressed)
 	_recal.closed.connect(_on_recal_closed)
+	_recal.show_instrument.connect(_show_recal_row)
+	_recal.visibility_changed.connect(func() -> void: $Panel.visible = not _recal.visible)
 	add_child(_recal)
 	GameState.recal_changed.connect(_on_recal_changed)
 	GameState.burrow_end_changed.connect(_on_zone_changed)
@@ -284,7 +286,7 @@ func _input(event: InputEvent) -> void:
 	if PlaytestNotes.is_typing():
 		return
 	if event is InputEventJoypadMotion and not _fresh_push(event as InputEventJoypadMotion):
-		if visible and _bench_on:
+		if visible and (_bench_on or _recal.visible):
 			get_viewport().set_input_as_handled()
 		return
 	# From LESS, read the numbers a page at a time before reaching the settings.
@@ -1160,6 +1162,14 @@ func _recal_available() -> bool:
 func _on_recal_pressed() -> void:
 	_bench_focus(false)
 	_recal.open()
+
+
+func _show_recal_row(id: String) -> void:
+	var index: int = _ids.find(id)
+	if index >= 0:
+		_instrument_option.select(index)
+		_on_row_picked(index)
+		_instrument_option.grab_focus()
 
 
 func _on_recal_closed() -> void:

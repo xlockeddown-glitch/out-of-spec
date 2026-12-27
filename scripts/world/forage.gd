@@ -174,7 +174,7 @@ static func _scatter(world_seed: int, day: int, kind: String, side: int, ground:
 
 
 static func _free(at: Vector2, ground: FarmBorders.Taken, finds: Array[Dictionary], homes: Array[Dictionary]) -> bool:
-	if GolfCart.SITE.has_point(Terrain.cell_at(at)) or not ground.is_free(at, RADIUS_M, {Terrain.cell_at(at): true}):
+	if GameState.Castles.by_sand(at) or GolfCart.SITE.has_point(Terrain.cell_at(at)) or not ground.is_free(at, RADIUS_M, {Terrain.cell_at(at): true}):
 		return false
 	for other: Dictionary in finds:
 		if at.distance_squared_to(other.at) < 36.0:

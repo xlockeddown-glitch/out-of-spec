@@ -15,6 +15,7 @@ var face := Control.new()
 var heading := ScopeTheme.label("", ScopeTheme.INK, 17)
 var weather := ScopeTheme.label("", ScopeTheme.INK, 15)
 var credits := ScopeTheme.label("", ScopeTheme.INK, 15)
+var fit_priority: bool = false
 var priority := ScopeTheme.label("", ScopeTheme.INK, 15)
 var hint := ScopeTheme.label("", ScopeTheme.INK, 14)
 var band := ScopeTheme.label("", ScopeTheme.INK, 14)
@@ -148,6 +149,7 @@ func tell(time: String, money: String, storm: bool, goal: String, alert: String,
 	credits.text = money
 	weather.text = sky
 	priority.text = line
+	_squeeze(priority, SQUEEZE_MIN if fit_priority else 1.0)
 	priority.visible = line != ""
 	priority.add_theme_color_override("font_color", ScopeTheme.AMBER if alert != "" else ScopeTheme.INK)
 	key.text = prompt

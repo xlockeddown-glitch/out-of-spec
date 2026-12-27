@@ -394,9 +394,13 @@ func _edits(node: MapFillNear) -> String:
 		return "Decoration has physics or interaction nodes"
 	var before := _shown(node)
 	var pieces := MapFillNear.layout(GameState.world_seed)
-	# The empty lots are kept clear: the pieces that touch one are hidden from the start, and no others.
+	# The empty lots and the sand castle bucket (a 6 m square and 2 m around it, at (-44, -22)) are kept clear:
+	# the pieces that touch one are hidden from the start, and no others.
+	var sand: Array[Vector2i] = []
+	for i: int in 36:
+		sand.append(Vector2i(-25 + i % 6, -14 + i / 6))
 	pieces = pieces.filter(func(piece: Dictionary) -> bool:
-		return not Structures.Lots.cells().keys().any(func(cell: Vector2i) -> bool: return _touches(piece, cell)))
+		return not (Structures.Lots.cells().keys() + sand).any(func(cell: Vector2i) -> bool: return _touches(piece, cell)))
 	if before == 0 or before != pieces.size():
 		return "Expected every piece off the lots to draw before edits (%d/%d)" % [before, pieces.size()]
 	var edge := false

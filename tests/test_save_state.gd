@@ -48,6 +48,7 @@ func _worn() -> GameStateScript:
 	gs.optical_silk_spools = 1
 	gs.substrate_stock = { "frontier_moss": 2 }
 	gs.tank_substrates = { "main": "rust_sand" }
+	NpcMoods.bond(gs, "bram", "player_1", true).merge({"waved": 0, "joked": 1, "heard": {"horn": 0}, "groan": 1})
 	NpcMoods.bond(gs, "bram", "player_1", true)["shown"] = {"tarantulas:curlyhair": 0}
 	_play(gs, 1, 6)
 	return gs
@@ -88,7 +89,7 @@ func test_every_variable_is_saved_or_named_as_not() -> String:
 		problems.append("An older farm needs empty suit records.")
 	if not "shopping_lists" in gs.SAVED_LATER or gs.farm_to_dict().get("shopping_lists") != []:
 		problems.append("An older farm starts with no shopping lists.")
-	for key: String in ["skip_day", "skip_records", "bottle_post"]:
+	for key: String in ["skip_day", "skip_records", "bottle_post", "sand_castles", "fetch_books"]:
 		if key not in gs.SAVED_LATER or gs.farm_to_dict().get(key) != {}:
 			problems.append("An older farm needs an empty " + key + ".")
 	if "chimes" not in gs.SAVED_LATER or gs.farm_to_dict().get("chimes") != {}:
@@ -205,6 +206,9 @@ func test_bad_data_is_refused_whole() -> String:
 	var sensor_id: String = good["sensors"].keys()[0]
 	var bads: Array[Dictionary] = []
 	for change: Array in [["carts", {"player_1": {}}], ["rides", {"player_1": {}}], ["_ride_m_left", {"player_1": -1.0}], ["ride_used", {"player_1": 1.0}],
+		["action_counts", {"player_1": {"fish_cast": {"count": "many", "xp": 0}}}],
+		["action_counts", {"player_1": {"fish_last_escape": {"count": 7, "xp": 0}}}],
+		["action_counts", {"player_1": {"fish_cast": {"count": 1000000001, "xp": 0}}}],
 		["fishing_poles", {"player_1": {"kind": 1}}], ["credits", "many"], ["credits", null], ["plantings", []], ["cal_log", [1]],
 			["cal_log", [{}]], ["certificate_log", [{ "standard_id": 4 }]], ["phone_log", [{}]],
 			["molt_progress", NAN], ["cal_log", [{ "instrument_id": "x", "mpe": NAN }]],

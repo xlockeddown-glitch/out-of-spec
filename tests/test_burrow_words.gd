@@ -758,6 +758,7 @@ func _at_the_bench_with_the_sign() -> String:
 				panel._eaten_ms = -LongRecalUI.BURST_MS
 				panel.button_for("zone").pressed.emit()
 				await _frames()
+			_read(panel)
 			panel.button_for("zone_yes").pressed.emit()
 			await _frames()
 			if ZoneSign.is_up(GameState) != up:

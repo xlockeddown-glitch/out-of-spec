@@ -4,7 +4,7 @@ extends RefCounted
 ## test waits for a sound to end or needs a sound card.
 
 const ClaimWorld: GDScript = preload("res://tests/test_claim_world.gd")
-const ONE_SHOTS: Array[String] = ["drill", "till", "dig", "no", "phone", "spool", "stamp", "start", "stop", "boop"]
+const ONE_SHOTS: Array[String] = ["drill", "till", "dig", "no", "phone", "spool", "stamp", "start", "stop", "boop", "fetch_throw", "fetch_pick", "fetch_catch"]
 const LOOPS: Array[String] = ["motor", "river", "drips"]
 ## The generator's PEAK, and room for rounding.
 const PEAK_LIMIT: float = 0.71

@@ -207,11 +207,10 @@ func rows() -> Array[Dictionary]:
 		groups[DAY_HEADING].append({"action": &"phone_toggle", "label": "PHONE: TAKE OUT" if GameSettings.put_away() else "PHONE: PUT AWAY"})
 		groups[DAY_HEADING].append({"action": &"phone_cards", "label": "PHONE"})
 		groups[DAY_HEADING].append({"action": PHONE_PAGES, "label": "PHONE: TURN PAGES"})
-	# Alone there is nobody to signal to, so the rows are not there.
-	if CoopPing.together():
-		for entry: Dictionary in FRIEND_ENTRIES:
-			if offered.has(entry["action"]):
-				groups.get_or_add(FRIENDS_HEADING, []).append(entry)
+	for entry: Dictionary in FRIEND_ENTRIES:
+		if offered.has(entry.action) and (CoopPing.together() or entry.action == &"ping_wave"):
+			# Alone, the only wave is to the people who live here.
+			groups.get_or_add(FRIENDS_HEADING if CoopPing.together() else DAY_HEADING, []).append(entry)
 	var heading: String = DAY_HEADING
 	for entry: Dictionary in ENTRIES:
 		heading = HEADINGS.get(entry["action"], heading)

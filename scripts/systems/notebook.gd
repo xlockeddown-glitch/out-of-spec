@@ -14,6 +14,7 @@ const SPIDERS: StringName = &"tarantulas"
 const RECIPES: StringName = &"recipes"
 const ANIMALS: StringName = &"animals"
 const COLONY: StringName = &"colony"
+const JOKES: StringName = &"jokes"
 const STORY: StringName = &"story"
 const BLOCKS: StringName = &"blocks"
 ## The pages, in order: id and the words on the tab. Story sits ahead of the gauge blocks so the
@@ -25,6 +26,7 @@ const PAGES: Array[Dictionary] = [
 	{ "id": RECIPES, "label": "RECIPES" },
 	{ "id": ANIMALS, "label": "ANIMALS AND PETS" },
 	{ "id": COLONY, "label": "COLONY FINDS" },
+	{ "id": JOKES, "label": "JOKES" },
 	{ "id": STORY, "label": "STORY" },
 	{ "id": BLOCKS, "label": "GAUGE BLOCKS" },
 ]
@@ -67,6 +69,9 @@ static func sections(page: StringName, farm: Node, player: String) -> Array[Dict
 	if page in ShowAndTell.PAGES:
 		ShowAndTell.mark(result, page, farm, player)
 	if page == FISH:
+		var fry: Array[Dictionary] = small_fry(farm, player)
+		if not fry.is_empty():
+			result.append(_section("SMALL FRY", YOURS, fry))
 		var notes: Array[Dictionary] = []
 		for i: int in Fishing.NOTES.size():
 			var key: String = "note_%d" % i
@@ -85,6 +90,8 @@ static func sections(page: StringName, farm: Node, player: String) -> Array[Dict
 
 static func _sections(page: StringName, farm: Node, player: String) -> Array[Dictionary]:
 	match page:
+		JOKES:
+			return _jokes(farm, player)
 		FISH:
 			return [_section("CATCH LOG", YOURS, _fish(farm, player))]
 		REGISTER:
@@ -105,7 +112,8 @@ static func _sections(page: StringName, farm: Node, player: String) -> Array[Dic
 			var n: int = book.get("total", 0)
 			var line: String = "%s let go, %d of 12 kinds. Full nights %s." % [SP811.integer(n), mini(n, 12), SP811.integer(book.get("full", 0))]
 			return [_section("WILD ANIMALS", FARMS, _animals(farm)), _section("COMPANIONS", YOURS, _pets(farm, player)),
-				_section("GLOW GNATS", YOURS, [_row("glow_gnats", n > 0, "Glow gnats", line, "Look for jars by the house.")])]
+				_section("GLOW GNATS", YOURS, [_row("glow_gnats", n > 0, "Glow gnats", line, "Look for jars by the house.")]),
+				_fetch(farm.fetch_books.get(player, {}), farm.owned_pets(player))]
 		COLONY:
 			var music: Dictionary = farm.chimes.get("players", {}).get(player, {})
 			var played: int = music.get("count", 0)
@@ -131,7 +139,7 @@ static func _sections(page: StringName, farm: Node, player: String) -> Array[Dic
 				_section("BELT OUTPOST", YOURS, [_row("false_weight", record.count > 0, "Brass weights", summary, "The belt outpost. Two sets a day." if FalseWeight.daily(farm, player) == 2 else "The belt outpost. Three sets a day.")]),
 				_section("OLD SUITS", YOURS, _suits(farm, player)), _section("SURVEY NAILS", YOURS, _survey(farm, player)),
 				_section("PLAY IT BACK", YOURS, [_row("chimes", played > 0, "Chimes", tally_line, "The Hullabaloo square. Three tunes a day.")]),
-				_section("BOTTLE POST", YOURS, [bottles])]
+				_section("BOTTLE POST", YOURS, [bottles]), _section("SAND CASTLES", YOURS, _castles(farm, player))]
 		STORY:
 			return [_section("THE STORY SO FAR", FARMS, _story(farm))]
 		BLOCKS:
@@ -158,6 +166,50 @@ static func _row(id: String, found: bool, name: String, text: String, hint: Stri
 	return { "id": id, "found": found, "name": name if found else UNKNOWN, "text": text if found else hint }
 
 
+static func _castles(farm: Node, player: String) -> Array[Dictionary]:
+	var names: Array = GameState.Castles.SHAPES + ["Two flags", "Perfect castle", "Proud heap"] + GameState.Castles.FINDS
+	var notes := ["No corners to dust.", "Four corners to dust.", "Five points. No night sky needed.",
+		"Two flags share a breeze.", "Three pats, just right.", "A good place for a royal nap.",
+		"The river did the sanding.", "A tiny fan made of stone.", "The new tenant waves both claws."]
+	var tally: PackedInt32Array = farm.sand_castles.get("players", {}).get(player, PackedInt32Array([0, 0, 0]))
+	var rows: Array[Dictionary] = []
+	for i: int in names.size():
+		var hint := "Try a fresh plot or a new day."
+		if i < 3:
+			hint = "Use the %s bucket by the West River." % String(names[i]).to_lower()
+		elif i < 6:
+			hint = ["Share a castle with a friend.", "Land all three pats in the band.", "Miss the band three times."][i - 3]
+		rows.append(_row("castle_%d" % i, (tally[2] & (1 << i)) != 0, names[i], notes[i], hint))
+	# Digging or building can fill every shelf. Keep the stickers and say how to get the sand back.
+	if Terrain.river_cut and not GameState.Castles.site(farm).is_finite():
+		rows[0].text = "The sand has no room. Fill holes or clear crops, stones or buildings by the West River."
+	return rows
+
+
+## Only the open tab reads the eight small records. Put the jokes we know first.
+static func _jokes(farm: Node, player: String) -> Array[Dictionary]:
+	var heard: Array[Dictionary] = []
+	var missing: Array[Dictionary] = []
+	var stickers: Array[Dictionary] = []
+	var groans: int = 0
+	for id: String in Jokes.PEOPLE:
+		var own := NpcMoods.bond(farm, id, player)
+		groans += int(own.has("groan"))
+		var rows: Dictionary = Jokes.words(id).rows
+		for key: String in rows:
+			var full := id + "/" + key
+			if key in own.get("heard", {}):
+				var row: Array = rows[key]
+				heard.append(_row(full, true, NpcMoods.definition(id).name, row[1] + " " + row[2], ""))
+			else:
+				missing.append(_row(full, false, "", "", "Ask someone for a joke."))
+	for n: int in range(10, heard.size() + missing.size() + 1, 10):
+		stickers.append(_row("laugh_%d" % n, heard.size() >= n, "%d jokes" % n, "Heard from friends.", "Hear %d different jokes." % n))
+	var progress := "A groan from %d of %d friends." % [groans, Jokes.PEOPLE.size()]
+	stickers.append(_row("chorus", groans == Jokes.PEOPLE.size(), "A full chorus", progress, progress))
+	return [_section("STICKERS", YOURS, stickers), _section("JOKES", YOURS, heard + missing)]
+
+
 static func _kites(farm: Node, player: String) -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
 	var designs: Dictionary = Kites.designs()
@@ -181,6 +233,18 @@ static func _fish(farm: Node, player: String) -> Array[Dictionary]:
 		var hint: String = PLACE_HINT % (" or ".join(where) + (", " + bites if bites != "" else ""))
 		out.append(_row(line["id"], line["known"], line["name"], line["text"], hint))
 	return out
+
+
+## Like bottle notes, fry add a row only when found. A full log stays full.
+static func small_fry(farm: Node, player: String) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	for id: StringName in Fishing.page_ids("fry"):
+		var best: Dictionary = Fishing.log_entry(farm, player, id)
+		if not best.is_empty():
+			var fish: Dictionary = Fishing.species(id)
+			var text: String = "Best %s cm. %s" % [SP811.number(best.best_cm, 1), fish.card]
+			rows.append(_row(String(id), true, fish.name, text, ""))
+	return rows
 
 
 static func _register(farm: Node, player: String, page: String) -> Array[Dictionary]:
@@ -285,6 +349,21 @@ static func _knows_animal(farm: Node, id: String) -> bool:
 		if (farm.action_counts[player] as Dictionary).has(Pets.source("feed", pet)):
 			return true
 	return false
+
+
+static func _fetch(book: Dictionary, owned: Dictionary) -> Dictionary:
+	var rows: Array[Dictionary] = []
+	for pet: Dictionary in DataManager.get_records(Pets.TABLE, "species"):
+		# As in _pets(): one from Kestrel has a row only once it is yours, or has played.
+		if Pets.is_bought(pet.id) and not owned.has(pet.id) and not book.get("pets", {}).has(pet.id):
+			continue
+		rows.append(_row("fetch_" + pet.id, book.get("pets", {}).has(pet.id), pet.name,
+			PetFollower.FETCH_LINES[pet.id][0], "Throw a toy for a new playmate."))
+	for i: int in PetFetch.FINDS.size():
+		var item: String = PetFetch.FINDS[i]
+		rows.append(_row("fetch_find_%d" % i, book.get("finds", {}).has(item), item,
+			"My pet brought this back.", "Keep playing. A pet may find something."))
+	return _section("FETCH", "%s   Best in a row  %s" % [YOURS, SP811.integer(book.get("best", 0))], rows)
 
 
 static func _pets(farm: Node, player: String) -> Array[Dictionary]:

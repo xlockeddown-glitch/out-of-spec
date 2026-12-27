@@ -93,6 +93,13 @@ func _draw() -> void:
 				draw_circle(Vector2(5, 7), radius, paint)
 			_oval(Vector2(-4, -10), Vector2(9, 4), _colour)
 			_face(Vector2(-3, 1), 3)
+		&"castle":
+			draw_line(Vector2(0, -2), Vector2(0, -17), INK, 2)
+			_shape([Vector2(0, -17), Vector2(10, -14), Vector2(0, -11)])
+			_shape([Vector2(-13, 12), Vector2(-11, -6), Vector2(-6, -6), Vector2(-6, -2),
+				Vector2(-3, -2), Vector2(-3, -6), Vector2(3, -6), Vector2(3, -2),
+				Vector2(6, -2), Vector2(6, -6), Vector2(11, -6), Vector2(13, 12)])
+			_face(Vector2(0, 4), 5)
 		&"house":
 			_shape([Vector2(-11, -1), Vector2(0, -13), Vector2(11, -1), Vector2(11, 12), Vector2(-11, 12)])
 			_face(Vector2(0, 3), 4.5)

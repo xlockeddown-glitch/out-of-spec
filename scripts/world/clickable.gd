@@ -24,6 +24,18 @@ signal done_instead
 var instead: Callable
 
 static var hovered: Clickable = null
+## Clicks up to this physics frame are dropped (hold_clicks).
+static var _held_until: int = -1
+
+
+## A key has just used something. A click made in the same moment waits for the physics step, and
+## would open a second screen over the first.
+static func hold_clicks() -> void:
+	_held_until = Engine.get_physics_frames() + 1
+
+
+static func clicks_held() -> bool:
+	return Engine.get_physics_frames() <= _held_until
 
 
 ## Sets or clears this Clickable as the hovered target. Both mouse hover
@@ -62,7 +74,7 @@ func _mouse_exit() -> void:
 
 
 func _input_event(_camera: Camera3D, event: InputEvent, _position: Vector3, _normal: Vector3, _shape_idx: int) -> void:
-	if not enabled:
+	if not enabled or clicks_held():
 		return
 	var mb := event as InputEventMouseButton
 	if mb and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:

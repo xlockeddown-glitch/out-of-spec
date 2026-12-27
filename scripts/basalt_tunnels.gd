@@ -835,19 +835,20 @@ func _use_fuel_gauge(action: StringName, tank: Dictionary = {}) -> void:
 		_hud.push_log("Stand on foot beside the rover.", true)
 		return
 	var answer: Variant
+	var day: int = GameClock.get_day_index()
 	if action == &"dip_fuel_tank":
 		answer = await FarmCommands.request(&"dip_fuel_tank", [tank["rover_id"]])
 		if not is_inside_tree() or generation != _fuel.generation:
 			return
 		if answer is Dictionary:
-			_fuel.remember(tank.rover_id)
+			_fuel.remember(tank.rover_id, day)
 			_rover.show_dipstick()
 	else:
 		answer = await FarmCommands.request(&"calibrate_fuel_gauge", [tank["rover_id"]])
 		if not is_inside_tree() or generation != _fuel.generation:
 			return
 		if answer is String and answer == "":
-			_fuel.dipped = ""
+			_fuel.forget(tank.rover_id)
 	if answer is String and answer != "" and is_inside_tree():
 		_hud.push_log(answer, true)
 

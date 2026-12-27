@@ -23,6 +23,7 @@ func _settle_on() -> void:
 func _open() -> Node:
 	var dome: Node = DOME.instantiate()
 	_root().add_child(dome)
+	dome.walk.hint_left = 0.0
 	return dome
 
 
@@ -246,13 +247,13 @@ func test_a_pick_that_becomes_disabled_is_dropped_and_not_used() -> String:
 func test_the_stick_steps_once_per_push() -> String:
 	var dome: Node = _open()
 	await _frame()
-	dome.call("_unhandled_input", _stick(JOY_AXIS_LEFT_X, 0.9))
+	dome._pad_pointer.handle_unhandled_input(_stick(JOY_AXIS_LEFT_X, 0.9))
 	var first: Clickable = dome.get("_pad_pick") as Clickable
-	dome.call("_unhandled_input", _stick(JOY_AXIS_LEFT_X, 0.95))
-	dome.call("_unhandled_input", _stick(JOY_AXIS_LEFT_X, 0.9))
+	dome._pad_pointer.handle_unhandled_input(_stick(JOY_AXIS_LEFT_X, 0.95))
+	dome._pad_pointer.handle_unhandled_input(_stick(JOY_AXIS_LEFT_X, 0.9))
 	var held: Clickable = dome.get("_pad_pick") as Clickable
-	dome.call("_unhandled_input", _stick(JOY_AXIS_LEFT_X, 0.0))
-	dome.call("_unhandled_input", _stick(JOY_AXIS_LEFT_X, 0.9))
+	dome._pad_pointer.handle_unhandled_input(_stick(JOY_AXIS_LEFT_X, 0.0))
+	dome._pad_pointer.handle_unhandled_input(_stick(JOY_AXIS_LEFT_X, 0.9))
 	var second: Clickable = dome.get("_pad_pick") as Clickable
 	var out: String = ""
 	if first == null:
@@ -316,10 +317,11 @@ func test_interact_clicks_the_pick_and_the_hint_names_it() -> String:
 	var other: Clickable = dome.get_node("%BenchClick") as Clickable
 	airlock.clicked.connect(func() -> void: clicks[0] += 1)
 	other.clicked.connect(func() -> void: clicks[0] += 100)
-	dome.set("_pad_pick", other)
+	dome.walk.position = Vector3(2.35, 0, -1.4)
+	dome.walk.facing = Vector2.DOWN
 	await _frame()
-	var said: String = _hint(dome).text
-	var named: bool = said.contains("to use") and said.contains(other.hint if other.hint != "" else String(other.name))
+	var said: String = dome.walk.sign.text
+	var named: bool = said == other.hint.to_upper() and dome._verb_prompt.visible
 	await _send(_button(JOY_BUTTON_A))
 	var out: String = ""
 	if not named:

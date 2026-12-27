@@ -90,8 +90,13 @@ func _tall_px(sign: ZoomLabel, camera: Camera3D) -> float:
 func test_every_sign_is_large_enough_and_none_covers_another() -> String:
 	for size: float in [1.0, LARGEST]:
 		var problem: String = await _in_each([DOME] + HUBS + ZONES.keys(), size, func(scene: Node, camera: Camera3D) -> String:
+			var walking: bool = scene.has_node("DomeWalk")
+			if walking:
+				Clickable.hovered = scene.get_node("%BenchClick")
+				scene.walk.mouse = true
+				await _frames()
 			var signs: Array[ZoomLabel] = _signs(scene, camera)
-			if signs.size() < 3:
+			if (walking and signs.size() != 1) or (not walking and signs.size() < 3):
 				return "only %d signs" % signs.size()
 			var picture: Rect2 = camera.get_viewport().get_visible_rect()
 			for i: int in signs.size():
@@ -161,22 +166,35 @@ func test_every_thing_to_use_at_a_zones_entrance_has_a_sign() -> String:
 		return "" if found.size() >= 3 else "only %s could be used" % [found.keys()])
 
 
+## What is written over the dome's own stations, by node.
+const DOME_NAMES: Dictionary[StringName, String] = {&"BenchClick": "CALIBRATION BENCH", &"AirlockClick": "AIRLOCK",
+	&"FabricationBench": "FAB", &"HydroponicTrays": "TRAYS", &"FishTankClick": "FISH TANK"}
+
+
 func test_every_station_in_the_dome_has_a_sign() -> String:
 	return await _in_each([DOME], 1.0, func(scene: Node, camera: Camera3D) -> String:
-		var signs: Array[ZoomLabel] = _signs(scene, camera)
+		var names: Array[String] = []
 		for node: Node in scene.find_children("*", "Clickable", true, false):
 			var click := node as Clickable
-			# People carry their names. The fish tank stands inside the kitchen's counter, unseen.
-			if not click.enabled or not click.is_visible_in_tree() or click.verb in NO_SIGN_VERBS or click.verb.begins_with("Talk") or click.name == "FishTankClick":
+			if not click.enabled or not click.is_visible_in_tree():
 				continue
-			# Something that brings a label of its own counts too.
-			if not click.get_parent().find_children("*", "Label3D", false, false).is_empty() and click.get_parent() != scene:
-				continue
+			click.set_hover(true)
+			scene.walk.mouse = true
+			await _frames(2)
+			var signs: Array[ZoomLabel] = _signs(scene, camera)
+			if signs.size() != 1 or not signs[0].shows() or signs[0].text.strip_edges() == "" or ":" in signs[0].text:
+				return "%s has no single name" % click.hint
+			# Over the thing itself (higher when the walker's head is in between), for all that are in the picture from the airlock.
 			var shape: Vector2 = camera.unproject_position((click.find_children("*", "CollisionShape3D", true, false)[0] as Node3D).global_position)
-			if not signs.any(func(sign: ZoomLabel) -> bool: return sign.box_on(camera).get_center().distance_to(shape) < 240.0):
-				return "%s (%s) has no sign" % [click.name, click.hint]
+			if camera.get_viewport().get_visible_rect().grow(-120.0).has_point(shape) and absf(signs[0].box_on(camera).get_center().x - shape.x) > 240.0:
+				return "%s is named %s px away" % [click.hint, signs[0].box_on(camera).get_center() - shape]
+			var path: String = str(scene.get_path_to(click))
+			if DOME_NAMES.has(click.name) and signs[0].text != DOME_NAMES[click.name]:
+				return "%s is named %s" % [path, signs[0].text]
+			names.append(signs[0].text)
+			click.set_hover(false)
 		for word: String in ["AIRLOCK", "FAST TRAVEL", "LOOM", "KITCHEN", "PAIRING TANK", "DOME PLAN BOARD", "CALIBRATION BENCH"]:
-			if signs.filter(func(sign: ZoomLabel) -> bool: return sign.text == word).size() != 1:
+			if names.count(word) != 1:
 				return "%s should stand there once" % word
 		return "")
 
@@ -206,6 +224,8 @@ func test_a_group_of_like_benches_has_one_sign_on_each_side_of_the_airlock() -> 
 		var seen: Dictionary[String, int] = {}
 		for node: Node in floor_.find_children("*", "Label3D", true, false):
 			var sign := node as Label3D
+			if sign.visible:
+				return "A cabinet name came back after growth."
 			if sign.text == "":
 				continue
 			var key: String = "%s %s" % ["right" if sign.position.x > 0.0 else "left", sign.text]
@@ -220,14 +240,15 @@ func test_a_group_of_like_benches_has_one_sign_on_each_side_of_the_airlock() -> 
 
 func test_no_sign_of_a_bench_stands_in_front_of_a_tank() -> String:
 	return await _in_each([DOME], 1.0, func(scene: Node, camera: Camera3D) -> String:
-		var signs: Array[ZoomLabel] = _signs(scene, camera)
-		var benches: Array[ZoomLabel] = signs.filter(func(sign: ZoomLabel) -> bool: return sign.text in ["FAB", "TRAYS", "CALIBRATION BENCH"])
-		if benches.size() != 3:
-			return "expected the FAB, TRAYS and CALIBRATION BENCH signs, found %d" % benches.size()
-		for sign: ZoomLabel in benches:
-			# A sign on the floor in front of the bench lies on the tank beside it; these hang on the bench or above it.
-			if sign.global_position.y < 0.4:
-				return "%s hangs at %.2f m, low enough to lie over a tank" % [sign.text, sign.global_position.y]
+		for path: String in ["FabricationBench", "HydroponicTrays", "BenchClick"]:
+			Clickable.hovered = scene.get_node("CalStation/" + path)
+			scene.walk.mouse = true
+			await _frames()
+			var signs: Array[ZoomLabel] = _signs(scene, camera)
+			if signs.size() != 1 or not signs[0].text in ["FAB", "TRAYS", "CALIBRATION BENCH"]:
+				return "Missing bench sign at " + path
+			if signs[0].box_on(camera).end.y > camera.unproject_position(Clickable.hovered.global_position).y:
+				return "A low sign hangs over the tank in front of " + path
 		return "")
 
 
@@ -338,6 +359,7 @@ func test_the_domes_card_is_folded_and_opens_at_the_main_tank() -> String:
 				if sign.box_on(camera).intersects(card.get_global_rect()):
 					return "%s is under the folded card" % sign.text
 			Clickable.hovered = scene.get_node("%TerrariumClick")
+			scene.walk.mouse = true
 			await _frames()
 			if (parts.call() as Array).size() < folded.size() + 3 or card.size.y <= small.y:
 				return "at the main tank it still shows only %s" % [parts.call()]

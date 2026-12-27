@@ -503,6 +503,8 @@ func test_the_limit_just_under_and_over_for_easy_double_junk_and_rare() -> Strin
 		for age: int in [limit - 600, limit - 250, limit + 600]:
 			farm._fish_last_bite.clear()
 			farm._angling.clear()
+			# A fish not met yet never slips off, so every cast here bites.
+			farm.fish_log.clear()
 			if not farm.fish_bite(TANK, ME).ok:
 				why = "No bite for " + kind
 				continue

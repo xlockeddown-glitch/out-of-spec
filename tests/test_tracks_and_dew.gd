@@ -7,11 +7,11 @@ const Ground: GDScript = preload("res://tests/test_forage.gd")
 # turned bay with its fuel stand, and the Badlands sign. With those undone, the old places all return.
 # Batch 68: slice 808's snow patch moved some; with it undone, the older hashes come back.
 const BASE: Dictionary[int, String] = {
-	0: "0d0e2467ebeae13f4488c149ffa78ad2076f89ea7e03a19813d3a6f2c477a828",
-	7: "385a44c2c4d38d76337421a40179f7ae718ab18806ba350144c55be2201701f2",
-	99: "18023a3de694d35d42965b58c16543b2255b48c7f1e3ec59802f60cba4a03b5e",
-	384: "73d75968e156c0b748e953f085a86578a83a026f84249abb7f833059cb38677a",
-	424242: "13c18d75c3d794bcce09db1c204f12d831bfdf3e43d431e2752b603ca1e7d210",
+	0: "67017c18502af0de69e4cf019bafe5acd517564f2259f853455b6d0496494783",
+	7: "f1a245aeb0d3e18810b62a0af63893af4988a3e491065c977272badac5fde954",
+	99: "e523cb9934749081f09727bc7c2fa1da2c68df288492c4a085c86f4997118c95",
+	384: "6fe973441fedcb89af77d5dd116d242a6c39ac114d4d8d74e473124b4b4cdf79",
+	424242: "4b4b2819a810f5d76503489f9900c1bff37f462713a75a7cd05c8550b31e57a3",
 }
 
 
