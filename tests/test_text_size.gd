@@ -381,11 +381,11 @@ func test_brams_shop_has_room_on_the_phone() -> String:
 				return "The phone never settles."
 			if hud._bram_scroll.size.y < 120.0:
 				return "His shop has %d px of its %d." % [hud._bram_scroll.size.y, hud._bram_panel.size.y]
-			if hud._drift_card.visible != (size == 1.0):
-				return "The steering drift steps aside only where the room is short."
+			if hud._drift_card.is_visible_in_tree() or not hud._bay_page.visible:
+				return "Bram's bay must open its own page area without squeezing the steering drift."
 			hud.hide_bram()
 			await _frames(6)
-			return "" if hud._drift_card.visible and _outside(hud) == "" else "Out of his bay the drift is back and the phone fits: %s" % _outside(hud))
+			return "" if hud._drift_card.is_visible_in_tree() and _outside(hud) == "" else "Out of his bay the drift is back and the phone fits: %s" % _outside(hud))
 		if problem != "":
 			return "At %s: %s" % [size, problem]
 	return ""

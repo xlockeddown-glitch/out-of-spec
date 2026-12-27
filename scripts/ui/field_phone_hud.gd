@@ -84,6 +84,8 @@ const NEXT: String = "NEXT"
 const EXPOSURE_TERM: String = "DRIFT: how much of the farm rests on instruments that are overdue or recalled."
 ## Tallest the job list grows before it scrolls, px.
 const JOBS_MAX_HEIGHT: float = 130.0 # before PHONE_SCALE; [PLACEHOLDER] five offers scroll
+const LOG_MIN_HEIGHT: float = 188.0 # [PLACEHOLDER]
+const SCROLL_MIN_HEIGHT: float = 44.0
 ## [PLACEHOLDER] A full right-stick push scrolls the active page this fast, px per second.
 const LOG_STICK_SPEED: float = 600.0
 const COLOR_BAR_ON := DriftingSensor.COLOR_IN_BAND
@@ -217,6 +219,7 @@ var _shortcuts := HBoxContainer.new()
 var _readings := VBoxContainer.new()
 var _compact: bool = false
 var _driving: bool = true
+var _wrap_open: bool = false
 var _link_warning: bool
 var _silk_warning: bool
 var _has_spools: bool
@@ -453,6 +456,7 @@ func _switch(animate: bool = true) -> void:
 	strip.visible = put_away
 	_job_requested = false
 	_show_jobs()
+	_refresh_footer_buttons()
 	# Old slips go first, so an alert that began while the phone was out still shows on the watch.
 	strip.clear()
 	_refresh_strip()
@@ -593,7 +597,11 @@ func reveal(kind: StringName, index: int = 0) -> bool:
 		&"buy":
 			if index < _standards_box.get_child_count():
 				target = _standards_box.get_child(index) as Button
-	if target == null or not target.visible or target.disabled:
+	if target == null or target.disabled:
+		return false
+	if kind == &"wrap" and not _wrap_open:
+		return false
+	if kind != &"spool" and kind != &"wrap" and not target.visible:
 		return false
 	var shop: bool = kind in [&"trade", &"wheels", &"can", &"buy"]
 	if shop and not _bay_present:
@@ -605,6 +613,7 @@ func reveal(kind: StringName, index: int = 0) -> bool:
 	elif kind in [&"spool", &"wrap"]:
 		set_page(Page.DRIVE, false)
 	_show_offer(kind, job_offer_id(index) if kind == &"job" else _standard_ids[index] if kind == &"buy" else "")
+	_refresh_footer_buttons()
 	if kind == &"job":
 		_job_requested = true
 		_show_jobs()
@@ -1447,7 +1456,7 @@ func _build_pages() -> void:
 	_log_label.reparent(comms_rows, false)
 	_log_label.hide()
 	_ink(_log_label)
-	_log_label.add_theme_font_size_override("font_size", 16)
+	_log_label.add_theme_font_size_override("font_size", scaled_font(14))
 
 	# 4. Fixed bottom keys: ENTER DOME + one context button (wrap / spool / loom).
 	var old_action_row: Node = _dome_button.get_parent()
@@ -1575,9 +1584,11 @@ func _on_page_button_gui_input(event: InputEvent, idx: int) -> void:
 func _refresh_footer_buttons() -> void:
 	if _footer_bar == null:
 		return
-	var show_wrap: bool = _wrap_encoder_button.visible
-	var show_spool: bool = not show_wrap and not _slot_spool_button.disabled
+	var spool_ready: bool = not _slot_spool_button.disabled
+	var show_spool: bool = spool_ready and (_offer == &"spool" or not _wrap_open)
+	var show_wrap: bool = _wrap_open and not show_spool
 	var show_loom: bool = not show_wrap and not show_spool
+	_wrap_encoder_button.visible = show_wrap
 	_slot_spool_button.visible = show_spool
 	_loom_button.visible = show_loom
 
@@ -1801,6 +1812,7 @@ func set_relay(slotted: bool, damaged: bool, spools: String, can_slot: bool, gos
 
 
 func set_encoder_wrap(open: bool, has_spool: bool) -> void:
+	_wrap_open = open
 	_wrap_encoder_button.visible = open
 	_wrap_encoder_button.disabled = not has_spool
 	if not open or not has_spool: finish_offer(&"wrap")

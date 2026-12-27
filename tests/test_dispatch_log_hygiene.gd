@@ -647,6 +647,7 @@ func _phone_view() -> Array:
 	(Engine.get_main_loop() as SceneTree).root.add_child(viewport)
 	var hud: FieldPhoneHUD = HudScene.instantiate() as FieldPhoneHUD
 	preload("res://tests/test_phone_scope.gd").mount_open(viewport, hud)
+	hud.set_page(FieldPhoneHUD.Page.COMMS, false)
 	return [viewport, hud]
 
 

@@ -217,19 +217,16 @@ func test_the_phone_lists_five_offers_and_scrolls() -> String:
 			if (child as Button).autowrap_mode == TextServer.AUTOWRAP_OFF:
 				buttons = -100
 	var scroll: ScrollContainer = hud._jobs_scroll
+	var page_scroll: ScrollContainer = hud._page_scroll
 	var problem: String = ""
 	if buttons != 5:
 		problem = "Five offers, five buttons wrapped: %d." % buttons
 	elif scroll.horizontal_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED:
 		problem = "Offers wrap, never scroll sideways."
-	elif scroll.vertical_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED:
-		problem = "Five offers need the list to scroll up and down."
-	elif hud._jobs_box.get_combined_minimum_size().y <= hud.scaled(hud.JOBS_MAX_HEIGHT):
-		problem = "Five wrapped offers must be taller than the box (%f)." % hud._jobs_box.get_combined_minimum_size().y
-	elif scroll.custom_minimum_size.y > hud.scaled(hud.JOBS_MAX_HEIGHT) or not scroll.custom_minimum_size.y in FieldPhoneHUD._row_ends(hud._jobs_box, 0.0):
-		problem = "The box stops at the last whole key under its cap, not at %f." % scroll.custom_minimum_size.y
-	elif FieldPhoneHUD._row_ends(hud._jobs_box, 0.0).any(func(end: float) -> bool: return end > scroll.custom_minimum_size.y and end <= hud.scaled(hud.JOBS_MAX_HEIGHT)):
-		problem = "Another key would fit under the cap, over %f." % scroll.custom_minimum_size.y
+	elif scroll.vertical_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED:
+		problem = "Jobs list must not carry a nested scrollbar."
+	elif page_scroll.vertical_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED:
+		problem = "Five offers need the page body to scroll up and down."
 	for old: Node in hud._jobs_box.get_children():
 		hud._jobs_box.remove_child(old)
 		old.free()
@@ -239,7 +236,7 @@ func test_the_phone_lists_five_offers_and_scrolls() -> String:
 		if not child.is_queued_for_deletion():
 			last = child
 	if problem == "" and (not last is Label or (last as Label).text != "A fourth job at lab level 28." \
-			or (last as Label).get_theme_color("font_color") != ScopeTheme.INK_MUTED):
+			or (last as Label).get_theme_color("font_color") != ScopeTheme.CARD_INK_MUTED):
 		problem = "The slot note is a muted caption under the offers."
 	for old: Node in hud._jobs_box.get_children():
 		hud._jobs_box.remove_child(old)

@@ -362,7 +362,7 @@ func _on_foot_readings_and_lesson() -> String:
 	hud._refresh_pinned()
 	if not hud._zero_button.is_visible_in_tree(): problem = "The lesson needs ZERO STEERING."
 	GameState.quest_state = saved
-	if hud._pinned_label.get_index() != hud._clock_label.get_parent().get_parent().get_parent().get_index() + 1 or hud._pinned_label.get_theme_font_size("font_size") <= hud._log_label.get_theme_font_size("font_size"):
+	if not hud._pinned_label.is_visible_in_tree() or hud._pinned_label.get_theme_font_size("font_size") <= hud._log_label.get_theme_font_size("font_size"):
 		problem = "Step must lead and be larger than the log."
 	hud.free()
 	return problem

@@ -188,6 +188,7 @@ func test_the_exposure_line_follows_a_new_rover_and_lets_go() -> String:
 	var hud: FieldPhoneHUD = HudScene.instantiate() as FieldPhoneHUD
 	var viewport: SubViewport = _mount(Vector2i(1280, 720))
 	preload("res://tests/test_phone_scope.gd").mount_open(viewport, hud)
+	hud.set_page(FieldPhoneHUD.Page.TASKS, false)
 	await _frames()
 	var label: Label = hud.find_child("ExposureLabel", true, false)
 	var before: String = label.text
@@ -218,13 +219,20 @@ func test_percent_never_starts_a_line() -> String:
 	var problem: String = ""
 	for screen: Vector2i in SIZES:
 		var hud: FieldPhoneHUD = _full_phone(screen, "", false)
+		hud.set_page(FieldPhoneHUD.Page.TASKS, false)
 		# Growing the text one letter at a time moves the line break past every position,
 		# including the one just before "%".
 		for pad: int in 40:
 			hud.push_log("Soil " + "w".repeat(pad) + " 55 % of its set point")
 			hud.set_credibility("TRUSTED " + "w".repeat(pad) + ", 40 % to ACCREDITED", "", "")
+			hud.set_page(FieldPhoneHUD.Page.TASKS, false)
 			await _frames(2)
-			var labels: Array[Label] = [hud.get_node("%LogLabel"), hud.find_child("CredibilityLabel", true, false)]
+			var cred: Label = hud.find_child("CredibilityLabel", true, false)
+			hud.set_page(FieldPhoneHUD.Page.COMMS, false)
+			await _frames(2)
+			var comms_row: Control = hud._comms_list.get_child(0) if hud._comms_list.get_child_count() > 0 else null
+			var comms_body: Label = comms_row.get_child(comms_row.get_child_count() - 1) as Label if comms_row != null and comms_row.get_child_count() > 0 else hud.get_node("%LogLabel")
+			var labels: Array[Label] = [comms_body, cred]
 			for label: Label in labels:
 				if label.text.contains(" %"):
 					problem = "%s still has a plain space before a percent sign" % label.name
@@ -366,6 +374,7 @@ func test_spool_button_says_click_and_phone_does_not_widen() -> String:
 	var problem: String = ""
 	for screen: Vector2i in SIZES:
 		var hud: FieldPhoneHUD = _full_phone(screen, "", false)
+		hud.set_encoder_wrap(false, false)
 		await _frames()
 		var spool: Button = hud.get_node("%SlotSpoolButton")
 		var wrap: Button = hud.get_node("%WrapEncoderButton")
