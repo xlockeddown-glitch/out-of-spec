@@ -183,6 +183,12 @@ func test_key_click_wheel_and_each_players_stick() -> String:
 	bar.sync(true)
 	var world := Rect2(0, 0, 960, 720)
 	bar.present(world, "", {})
+	var problem: Dictionary[Tool, String] = {Tool.SEEDS: "Needs tilled soil"}
+	bar.present(world, "Read soil probe", problem)
+	var hint: String = bar._get_tooltip(bar.slot_rect(2).get_center())
+	if not hint.contains("prepaid") or not hint.contains(problem[Tool.SEEDS]):
+		bar.free()
+		return "The seed slot must say what it counts and why it is off."
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
 	click.pressed = true
@@ -241,6 +247,17 @@ func test_main_button_and_shortcuts_on_the_farm() -> String:
 			ok = ok and bar.tools.picked() == key - KEY_0
 			farm._unhandled_input(_key(KEY_E))
 		ok = ok and calls == [&"read_probe", &"check_with_block", &"build_block_stack", &"survey_ore"] and rover._commands.is_empty()
+		# A tagged probe and a rolling tractor cannot start work.
+		GameState.tagged_instruments.append(GameState.SOIL_PROBE_ID)
+		rover._speed_mps = 1.0
+		for key: Key in [KEY_2, KEY_4, KEY_5, KEY_6]:
+			farm._unhandled_input(_key(key))
+			farm._show_tools({})
+			ok = ok and bar._off.has(bar.tools.picked())
+			farm._unhandled_input(_key(KEY_E))
+		ok = ok and calls.size() == 4
+		GameState.tagged_instruments.erase(GameState.SOIL_PROBE_ID)
+		rover._speed_mps = 0.0
 		var seed: String = GameState.current_seed()
 		farm._unhandled_input(_key(KEY_C))
 		ok = ok and GameState.current_seed() != seed and bar.tools.picked() == Tool.SEEDS
@@ -251,13 +268,57 @@ func test_main_button_and_shortcuts_on_the_farm() -> String:
 		else:
 			ok = false
 		ok = ok and calls.has(&"plant_crop")
+		farm._unhandled_input(_key(KEY_E))
+		var start: Vector3 = rover.global_position
+		rover.global_position += Vector3.RIGHT * 5
+		if rover._commands.size() == 1:
+			rover._execute(rover._commands.pop_front())
+		else:
+			ok = false
+		rover.global_position = start
+		ok = ok and calls.count(&"plant_crop") == 1
 		for key: Key in [KEY_Q, KEY_J, KEY_V]:
 			farm._unhandled_input(_key(key))
 			ok = ok and bar.tools.picked() == {KEY_Q: Tool.CHECK, KEY_J: Tool.STACK, KEY_V: Tool.SURVEY}[key]
 		ok = ok and calls.slice(-3) == [&"check_with_block", &"build_block_stack", &"survey_ore"]
 		rover._input(_key(KEY_SPACE))
-		ok = ok and rover._till_presses.size() == 1
+		farm._unhandled_input(_key(KEY_SPACE))
+		ok = ok and rover._till_presses.size() == 1 and bar.tools.picked() == Tool.SEEDS
 		FarmCommands.guest = false
 		FarmCommands.remote = remote
 		MinigameSettings.set_mode(mode)
 		return "" if ok else "Wrong tool or shortcut on the farm. Host received %s." % [calls])
+
+
+func test_pad_talks_to_bram_with_probe_picked() -> String:
+	var fixture := preload("res://tests/test_look_closer.gd").new()
+	return await fixture._on_farm(func(farm: Node) -> String:
+		var bar: FarmToolbar = farm._toolbar
+		var area: Rect2 = bar.get_global_rect()
+		for item: Node in bar.get_parent().get_children():
+			if item is NorthMark or item is QuestGuide or item is VerbPrompt or item == farm._hud or item == farm._hover_hint:
+				var control := item as Control
+				if control.visible and control.get_global_rect().intersects(area):
+					return "Toolbar covers %s on the farm." % control.name
+		var bram: Vector3 = farm._npc_view.figure("bram").global_position
+		farm._rover.global_position = bram + Vector3.LEFT * 14
+		fixture._stand(fixture._flat(bram) + Vector2.RIGHT)
+		await fixture._frames()
+		fixture._tree().root.push_input(_key(KEY_2))
+		await fixture._frames()
+		if not bar.visible or bar.tools.picked() != Tool.PROBE or farm.verb_target().get("npc") != "bram":
+			return "The probe and Bram should both be in reach."
+		await fixture._press(&"interact", true)
+		if fixture._tree().get_first_node_in_group(ConversationUI.GROUP) == null or bar.visible:
+			return "A should open Bram's conversation and hide the tools."
+		fixture._tree().root.push_input(_key(KEY_1))
+		return "" if bar.tools.picked() == Tool.PROBE else "A conversation changed the selection.")
+
+
+func test_seed_count_is_for_the_selected_crop() -> String:
+	var held: Dictionary = GameState.elevator_state
+	GameState.elevator_state = {"seeds": 7}
+	var paid: int = FarmTools.seed_count(ElevatorLasts.CROP)
+	var other: int = FarmTools.seed_count("dust_turnip")
+	GameState.elevator_state = held
+	return "" if paid == 7 and other == 0 else "The bag counted another crop's seeds."

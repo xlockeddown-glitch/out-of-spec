@@ -17,6 +17,9 @@ var slots: Array[Tool] = []
 var _driving: bool
 var _picked: Dictionary[bool, Tool] = {}
 var _seen: Array[Tool] = []
+var _blocks: int = -1
+var _probe: bool
+var crop: String
 
 
 static func for_player(who: String) -> FarmTools:
@@ -33,25 +36,35 @@ static func _forget() -> void:
 
 ## Only announce acquisitions, never the return of the tractor tools on getting in.
 func refresh(driving: bool) -> Array[Tool]:
+	var added: Array[Tool] = []
+	var probe: bool = GameState.is_in_service(GameState.SOIL_PROBE_ID)
+	var blocks: int = mini(GameState.found_blocks.size(), GaugeStack.MIN_BLOCKS)
+	var seed: String = GameState.current_seed()
+	if _blocks == blocks and _probe == probe and _driving == driving and crop == seed:
+		return added
+	_blocks = blocks
+	_probe = probe
 	_driving = driving
+	crop = seed
 	var owned: Array[Tool] = [Tool.HANDS]
-	if GameState.is_in_service(GameState.SOIL_PROBE_ID):
+	if probe:
 		owned.append(Tool.PROBE)
 	slots = owned.duplicate()
-	if GameState.current_seed() != "":
+	if crop != "":
 		owned.append(Tool.SEEDS)
-	if not GameState.found_blocks.is_empty():
+	if blocks > 0:
 		owned.append(Tool.CHECK)
-	if GameState.found_blocks.size() >= GaugeStack.MIN_BLOCKS:
+	if blocks >= GaugeStack.MIN_BLOCKS:
 		owned.append(Tool.STACK)
 	owned.append(Tool.SURVEY)
 	if driving:
 		slots = owned
-	var added: Array[Tool] = []
+	if _seen.is_empty():
+		_seen = owned.duplicate()
 	for tool: Tool in slots:
-		if not _seen.is_empty() and not _seen.has(tool):
+		if not _seen.has(tool):
 			added.append(tool)
-	_seen = owned
+			_seen.append(tool)
 	return added
 
 
@@ -79,9 +92,9 @@ func for_press(target: Dictionary) -> Tool:
 	return picked()
 
 
-static func seed_count(crop: String) -> int:
+static func seed_count(seed: String) -> int:
 	var trunk: Dictionary = GameState.elevator_state
-	return ElevatorLasts.seeds_left(trunk) if ElevatorLasts.paid_for(trunk, crop) else 0
+	return ElevatorLasts.seeds_left(trunk) if ElevatorLasts.paid_for(trunk, seed) else 0
 
 
 static func problem(tool: Tool, cell: Vector3i, stopped: bool, instrument: String) -> String:
@@ -91,7 +104,7 @@ static func problem(tool: Tool, cell: Vector3i, stopped: bool, instrument: Strin
 				return "Probe tagged out"
 		Tool.SEEDS:
 			if not GameState.tilled_cells.has(cell):
-				return "Till the soil first"
+				return "Needs tilled soil"
 			if GameState.plantings.has(cell):
 				return "Already planted"
 		Tool.CHECK, Tool.STACK, Tool.SURVEY:

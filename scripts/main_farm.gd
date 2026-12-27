@@ -3156,7 +3156,7 @@ func _show_tools(target: Dictionary) -> void:
 		FarmTools.Tool.PROBE:
 			line = "Read soil probe"
 		FarmTools.Tool.SEEDS:
-			var seed: String = GameState.current_seed()
+			var seed: String = tools.crop
 			line = "Plant %s (%s CR)" % [GameState.crop_name(seed), SP811.integer(GameState.seed_cost(seed))]
 		FarmTools.Tool.CHECK:
 			line = "Check dish" if instrument == DISH_ID else "Check steering"

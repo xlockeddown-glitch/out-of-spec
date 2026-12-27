@@ -24,6 +24,7 @@ var _line: String
 var _off: Dictionary[Tool, String] = {}
 var _new: Array[Tool] = []
 var _time: float = 0.0
+var _area: Rect2
 var _face := ScopeTheme.box(ScopeTheme.ENAMEL, ScopeTheme.SHADOW, 3, 10)
 var _rim := ScopeTheme.box(ScopeTheme.ENAMEL_TOP, ScopeTheme.TERRA_DARK, 5, 10)
 var _glass := ScopeTheme.box(ScopeTheme.GLASS_DEEP, ScopeTheme.ENAMEL_INSET, 2, 8)
@@ -32,7 +33,8 @@ var _glass := ScopeTheme.box(ScopeTheme.GLASS_DEEP, ScopeTheme.ENAMEL_INSET, 2, 
 func _ready() -> void:
 	name = "FarmToolbar"
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	mouse_filter = MOUSE_FILTER_IGNORE
+	mouse_filter = MOUSE_FILTER_PASS
+	mouse_default_cursor_shape = CURSOR_POINTING_HAND
 	GameState.farm_loaded.connect(_reset)
 	_seed_stick()
 
@@ -58,21 +60,27 @@ func _process(delta: float) -> void:
 		_time = maxf(0.0, _time - delta)
 		if _time == 0.0:
 			_new.clear()
-		queue_redraw()
+		if _time == 0.0 or _time + delta >= 1.8:
+			queue_redraw()
 
 
 func sync(driving: bool) -> void:
 	tools = FarmTools.for_player(GameState.local_player_id)
 	var added: Array[Tool] = tools.refresh(driving)
+	if not _new.is_empty() and (not tools.slots.has(_new[0]) or tools.picked() != _picked):
+		_new.clear()
+		_time = 0.0
 	if not added.is_empty():
 		_new = added
 		_time = 2.0
 
 
 func present(area: Rect2, line: String, off: Dictionary[Tool, String]) -> void:
-	var crop: String = GameState.current_seed()
+	var crop: String = tools.crop
 	var count: int = FarmTools.seed_count(crop)
 	if tools.slots != _slots or tools.picked() != _picked or crop != _crop or count != _count or _line != line or _off != off:
+		if tools.slots.size() != _slots.size():
+			_area = Rect2()
 		_slots = tools.slots
 		_picked = tools.picked()
 		_crop = crop
@@ -80,6 +88,9 @@ func present(area: Rect2, line: String, off: Dictionary[Tool, String]) -> void:
 		_line = line
 		_off = off
 		queue_redraw()
+	if _slots.is_empty() or _area == area or area.size.x <= 16.0:
+		return
+	_area = area
 	size = Vector2(WIDTH * _slots.size(), HEIGHT)
 	scale = Vector2.ONE * minf(1.0, (area.size.x - 16.0) / size.x)
 	position = Vector2(area.get_center().x - size.x * scale.x * 0.5, area.end.y - HEIGHT * scale.y).round()
@@ -93,6 +104,25 @@ func slot_rect(index: int) -> Rect2:
 	return Rect2(index * WIDTH + 2.0, y, WIDTH - 4.0, 78.0)
 
 
+func _slot_at(at: Vector2) -> int:
+	for i: int in _slots.size():
+		if slot_rect(i).has_point(at):
+			return _slots[i]
+	return 0
+
+
+func _has_point(at: Vector2) -> bool:
+	return _slot_at(at) != 0
+
+
+func _get_tooltip(at: Vector2) -> String:
+	var slot: int = _slot_at(at)
+	if slot == Tool.SEEDS:
+		var bag: String = "%s, %s prepaid" % [GameState.crop_name(_crop), SP811.integer(_count)]
+		return bag + ("\n" + _off[slot] if _off.has(slot) else "")
+	return _off.get(slot, "")
+
+
 func _draw() -> void:
 	var line: String = _line
 	if not _new.is_empty():
@@ -103,7 +133,7 @@ func _draw() -> void:
 	if line != "":
 		var width: float = ScopeTheme.body_font().get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x + 28
 		draw_style_box(_glass, Rect2((size.x - width) * 0.5, 0, width, 29))
-		draw_string(ScopeTheme.body_font(), Vector2(0, 21), line, HORIZONTAL_ALIGNMENT_CENTER, size.x, 19, ScopeTheme.INK)
+		draw_string(ScopeTheme.body_font(), Vector2((size.x - width) * 0.5, 21), line, HORIZONTAL_ALIGNMENT_CENTER, width, 19, ScopeTheme.INK)
 	for index: int in _slots.size():
 		var tool: Tool = _slots[index]
 		var rect: Rect2 = slot_rect(index)
@@ -183,9 +213,7 @@ func switch(event: InputEvent, area: Rect2, in_bay: bool) -> bool:
 	if click != null and area.has_point(click.position):
 		if click.button_index == MOUSE_BUTTON_LEFT:
 			var at: Vector2 = get_global_transform().affine_inverse() * click.position
-			for i: int in _slots.size():
-				if slot_rect(i).has_point(at):
-					return tools.pick(_slots[i])
+			return tools.pick(_slot_at(at))
 		elif click.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 			tools.step(1 if click.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
 			return true
