@@ -77,6 +77,21 @@ static func toggle_phone() -> void:
 	# A press acts on what is visible, even during a temporary offer.
 	_config().set_value("phone", "put_away", not put_away())
 	bus().offer_phone = null
+	_keep_local("phone")
+	bus().phone_changed.emit()
+
+
+## Like the slam cards, this stays on the player's own screen through farm loads.
+static func first_dome_visit(player_id: String) -> bool:
+	var seen: Variant = _config().get_value("dome_walk", player_id, false)
+	if player_id.is_empty() or (seen is bool and seen):
+		return false
+	_config().set_value("dome_walk", player_id, true)
+	_keep_local("dome")
+	return true
+
+
+static func _keep_local(section: String) -> void:
 	var temp: String = path + ".tmp"
 	var step: String = "restore"
 	var err: Error = _restore_copy(temp)
@@ -88,8 +103,7 @@ static func toggle_phone() -> void:
 		err = DirAccess.rename_absolute(temp, path)
 	if err != OK:
 		_drop_temp(temp, step == "write")
-		push_warning("GameSettings: could not save phone settings (%s step, error %d)" % [step, err])
-	bus().phone_changed.emit()
+		push_warning("GameSettings: could not save %s settings (%s step, error %d)" % [section, step, err])
 
 
 ## The only copy goes back in its place before a new one is written over it.

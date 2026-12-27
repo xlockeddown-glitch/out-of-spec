@@ -2,14 +2,15 @@ extends Node3D
 ## Composition root for the dome interior: wires clickables to GameState,
 ## the bench UI, and the scene switcher, and refreshes the status panel.
 
-## Built when shown, so it names the key or button in use.
-## On the pad it is shorter, so it stays on one line (the keyboard's is 118 characters).
+## The standing shortcuts stay available after the first walking hint.
 static func default_hint() -> String:
 	if Controls.shown_pad():
-		return "D-pad, %s: pick and use  ·  %s  ·  %s  ·  %s: back to farm" % [
-			Controls.prompt(&"interact"), Controls.prompt(&"open_skills"), Controls.prompt(&"open_coop"), Controls.prompt(&"swap_scene")]
-	return "Click the bench to calibrate  ·  Plan board: grow the lab  ·  %s: skills  ·  %s: co-op  ·  Airlock or %s: back to farm" % [
+		return "%s  ·  %s  ·  %s: back to farm" % [
+			Controls.prompt(&"open_skills"), Controls.prompt(&"open_coop"), Controls.prompt(&"swap_scene")]
+	return "%s: skills  ·  %s: co-op  ·  Airlock or %s: back to farm" % [
 		Controls.prompt(&"open_skills"), Controls.prompt(&"open_coop"), Controls.prompt(&"swap_scene")]
+
+
 const TOAST_SECONDS: float = 3.0
 ## Long messages (dispatches, audit lines) stay up longer.
 const TOAST_SECONDS_PER_CHAR: float = 0.04
@@ -666,7 +667,11 @@ func _plain_hint() -> String:
 		return close
 	if _house_wing.placing():
 		return _house_wing.words()
-	return "" if QuestsUI.other_panel_open(get_tree()) else _default_text
+	if QuestsUI.other_panel_open(get_tree()):
+		return ""
+	if walk.hint_left > 0.0:
+		return "Walk with %s. Press %s at a station." % [Controls.move_prompt(), Controls.prompt(&"interact")]
+	return _default_text
 
 
 ## Rebuilds the prompt wording when the settled device (Controls.shown_pad, which

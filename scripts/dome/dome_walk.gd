@@ -10,7 +10,9 @@ var model := WalkerModel.new(GameState.local_player_id)
 var camera: Camera3D
 var closeup: TankCloseup
 var facing := Vector2.DOWN
+var _pending: bool = false
 var _rest: bool = true
+var hint_left: float = 0.0
 var _solids: Dictionary[Node3D, Rect2] = {}
 var _cover: Dictionary[GeometryInstance3D, AABB] = {}
 var _faded: Dictionary[GeometryInstance3D, float] = {}
@@ -27,16 +29,37 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	model.process_mode = Node.PROCESS_MODE_PAUSABLE
 	_measure()
-	GameState.lab_changed.connect(func() -> void: _measure.call_deferred())
+	get_tree().node_removed.connect(_forget)
+	get_parent().get_node("LabFloor").child_entered_tree.connect(_changed)
+	get_parent().get_node("CertificateWall").child_entered_tree.connect(_changed)
 	_arrive()
 	_stations()
+	if GameSettings.first_dome_visit(GameState.local_player_id):
+		hint_left = 7.0
+
+
+func _changed(_node: Node) -> void:
+	if not _pending:
+		_pending = true
+		_measure.call_deferred()
+
+
+func _forget(node: Node) -> void:
+	if node is GeometryInstance3D:
+		_solids.erase(node)
+		_cover.erase(node)
+		_faded.erase(node)
+	if node is Clickable:
+		stations.erase(node)
+		if node == target:
+			target = null
 
 
 func _dress() -> void:
 	var who: String = GameState.local_player_id
 	model.dress_suit(who)
-	model.set_loadout(GameState.loadout_of(who)["parts"])
-	model.set_coat_color(GameState.lab_coat_color(who))
+	model.set_loadout(GameState.loadout_of(GameState.local_player_id)["parts"])
+	model.set_coat_color(GameState.lab_coat_color(GameState.local_player_id))
 
 
 func _arrive() -> void:
@@ -51,6 +74,7 @@ func _arrive() -> void:
 ## Read the actual drawn bases once. A hidden stand comes back at the same place
 ## when its spider comes home. Nothing here participates in mouse or NPC physics.
 func _measure() -> void:
+	_pending = false
 	_restore()
 	_solids.clear()
 	_cover.clear()
@@ -143,6 +167,8 @@ func _process(delta: float) -> void:
 		sign.hide()
 		_rest = true
 		return
+	if not blocked():
+		hint_left = maxf(0.0, hint_left - delta)
 	_attention(delta)
 	model.visible = not closeup.is_away() and not CoopWalkers.pet_poses.has(GameState.local_player_id)
 	follow(delta)
@@ -217,7 +243,6 @@ func _track(node: Node) -> void:
 		return
 	if node is Clickable:
 		stations.append(node)
-		node.tree_exiting.connect(func() -> void: stations.erase(node), CONNECT_ONE_SHOT)
 	elif node != sign and node is ZoomLabel and node.is_in_group(ZoomLabel.GROUP):
 		var label := node as Label3D
 		label.hide()
@@ -328,6 +353,10 @@ func show_target(prompt: VerbPrompt, card: Control, silk: String) -> void:
 	pixel.y -= VerbPrompt.LIFT_PX + below + half.y
 	pixel = pixel.clamp(area.position + half, area.end - half)
 	var group := Rect2(pixel - half, 2.0 * half + Vector2.DOWN * below)
+	var head: Vector2 = camera.unproject_position(global_position + Vector3.UP * 1.8)
+	if group.grow(80.0).has_point(head):
+		pixel.y = maxf(area.position.y + half.y, head.y - 64.0 - below - half.y)
+		group.position = pixel - half
 	var cover: Rect2 = card.get_global_rect().grow(12.0)
 	if group.grow(20.0).intersects(cover) or (prompt.visible and Rect2(pixel - Vector2(prompt.size.x / 2.0, 0), prompt.size).intersects(cover)):
 		pixel.y = cover.end.y + half.y
