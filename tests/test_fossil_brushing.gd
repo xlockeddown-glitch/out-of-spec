@@ -186,3 +186,56 @@ func _mastery(farm: GameStateScript, _today: Array[Dictionary]) -> String:
 		if farm.skill_xp("archaeology", ME) - before != [6, 8, 10, 12][band]:
 			return "Wrong layer pay."
 	return ""
+
+func test_brush_moves_and_devices() -> String:
+	var scores: Array[int] = []
+	for art: String in ShapeBar.ART:
+		if art.length() != 48 or art.count("#") not in range(12, 19):
+			return "Bad picture."
+	for mode: int in 3:
+		for device: int in 3:
+			var game := ShapeBar.new("Curly Stone", 0, mode)
+			for row: int in 4:
+				var way := 1 if row % 2 == 0 else -1
+				var start := Vector2(1 if way > 0 else 10, row)
+				for frame: int in 55:
+					game.step(0.016, start, false)
+				for frame: int in 85:
+					var motion := Vector2(way, 0)
+					game.step(0.016, [start + motion * 9, game.brush + motion, game.brush + motion * 0.7][device], true)
+			scores.append(game.result())
+	print("Brush scores, mouse, keys, stick: ", scores)
+	if scores.min() < 850 or scores.max() - scores.min() > 100:
+		return "Uneven sweep."
+	var bar := ShapeBar.new("Folded Fern", 2, 0)
+	var i := bar.drift[0]
+	bar.brush = Vector2(i % 12, i / 12)
+	bar.step(0.05, bar.brush, true)
+	bar.step(0.01, bar.brush, false)
+	if bar.puffs != 2 or i not in bar.clean:
+		return "No puff."
+	i = bar.picture[10]
+	bar.brush = Vector2(i % 12, i / 12)
+	bar.step(0.2, bar.brush, true)
+	bar.step(0.8, bar.brush, false)
+	if i in bar.clean:
+		return "No second pass."
+	bar.step(0.2, bar.brush, true)
+	bar.step(0.4, bar.brush, true)
+	bar.step(12, bar.brush, false)
+	return "" if i in bar.clean and bar.scuffs == [i] and bar.finished else "Missing scuff or timeout."
+
+func test_sweep_rim_and_lift() -> String:
+	var bar := ShapeBar.new("Round Friend", 3, 0)
+	for i: int in bar.picture.slice(0, 6):
+		var at := Vector2(i % 12, i / 12)
+		bar.step(0.35, at, false)
+		bar.step(0.12, at, true)
+	bar.step(0.8, Vector2.ZERO, false)
+	for tap: int in 2:
+		bar.step(0.1, Vector2.ZERO, true)
+		bar.step(0.1, Vector2.ZERO, false)
+	bar.step(1, Vector2.ZERO, false)
+	bar.step(0.6, Vector2.ZERO, true)
+	bar.step(1.5, Vector2.ZERO, false)
+	return "" if bar.level and bar.puffs == 0 and bar.result() == 1000 and bar.finished else "Rare lift missed."

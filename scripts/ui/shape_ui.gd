@@ -1,0 +1,191 @@
+class_name ShapeUI
+extends GatherPanel
+
+const HELP := ["Sweep the dust. Lift the brush over bare stone.", "Tap to puff a loose drift.", "Cracked bits need a second pass."]
+var bar: ShapeBar
+var _slot: int
+var _day: int
+var _at: Vector2
+var _ticket: int
+var _choice := -1.0
+var _rest := true
+var _aim := Vector2.INF
+var _end := -1.0
+var _lost := -1.0
+var _item := ""
+var _sound := AudioStreamPlayer.new()
+
+func _init() -> void:
+	_cancel = &"shape_cancel"
+
+func start(slot: int, day: int, mastered: bool) -> void:
+	_slot = slot
+	_day = day
+	_at = OldShapes.sites(GameState.world_seed, day)[slot]
+	_track.custom_minimum_size.y = 150
+	_sound.stream = PlaceSounds.MOONS[&"thump"][0]
+	_sound.volume_db = -18
+	add_child(_sound)
+	if mastered:
+		_panel.hide()
+		_choice = 0
+	else:
+		_ask.call_deferred(false)
+
+func _ask(quick: bool) -> void:
+	if _closed:
+		return
+	_choice = -1
+	_panel.show()
+	_track.grab_focus()
+	if quick:
+		_finish(0)
+		return
+	_pending = true
+	_waiting = FarmCommands.guest
+	var mode := MinigameSettings.mode()
+	var reply: Variant = await FarmCommands.request(&"shape_start", [_slot, _day, mode, true])
+	if not _accepted(reply):
+		return
+	_ticket = reply.ticket
+	if mode == MinigameSettings.Mode.OFF:
+		_finish(MiningBar.OFF_SCORE)
+		return
+	bar = ShapeBar.new(reply.item, reply.band, mode)
+	_title.text = OldShapes.VERBS[bar.band]
+	for i: int in (2 if bar.band == 3 else bar.band + 1):
+		var key := "shape_%d" % i
+		if not MinigameSettings.practiced(key):
+			_lesson += "\n" + str(HELP[i])
+			MinigameSettings.mark_practiced(key)
+
+func _finish(score: int) -> void:
+	_hint.text = "Still checking..."
+	_waiting = FarmCommands.guest
+	var reply: Variant = await FarmCommands.request(&"shape_finish" if _pending else &"shape_quick", [_ticket, score] if _pending else [_slot, _day])
+	if _closed:
+		return
+	_waiting = false
+	if not reply is Dictionary or reply.get("reason") in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT]:
+		_lost = 0
+	elif _accepted(reply):
+		_pending = false
+		_item = reply.item
+		_title.text = _item + ("   New for the bed." if reply.fresh else "")
+		_hint.text = "It crumbled a little. Look what was under it!" if reply.missed else OldShapes.NOTES[_item]
+		_end = 0
+
+func _input(event: InputEvent) -> void:
+	if _closed or PlaytestNotes.is_typing():
+		return
+	if event.is_action_pressed(&"ui_cancel"):
+		accept_event()
+		close()
+		return
+	var click: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT
+	if _choice >= 0 and (event.is_action_released(&"interact") or (click and not event.pressed)):
+		accept_event()
+		_ask(true)
+		return
+	if event is InputEventMouseMotion or click:
+		if not _track.get_global_rect().has_point(event.position) and not _mouse:
+			return
+		_aim = (event.position - _track.global_position) / _track.size * Vector2(12, 4) - Vector2.ONE * 0.5
+		if not click:
+			return
+		_mouse = event.pressed
+		_track.grab_focus()
+	elif event is InputEventJoypadMotion or (event is InputEventKey and event.keycode in [KEY_UP, KEY_LEFT, KEY_DOWN, KEY_RIGHT, KEY_A, KEY_S, KEY_D, KEY_W]):
+		accept_event()
+		return
+	elif not _track.has_focus() or not (event.is_action(&"interact") or event.is_action(&"ui_accept")):
+		return
+	accept_event()
+	if not event.is_echo() and (not _rest or _end >= 1):
+		_held = event.is_pressed()
+		if _held and _end >= 1:
+			close()
+
+func _process(delta: float) -> void:
+	if _closed or not _track:
+		return
+	var who := GameState.local_player_id
+	if _day != GameClock.get_day_index() or not OldShapes.near(GameState, who, _at):
+		close()
+	elif _choice >= 0:
+		_choice += delta
+		if _choice >= 0.38:
+			_ask(false)
+	elif _lost >= 0:
+		_lost += delta
+		if _lost > 1 and _slot in GameState.old_shapes.get("done", {}).get(who, []):
+			close("This patch is brushed.")
+		elif _lost > 5:
+			close("No reply. The patch still looks dusty.")
+	elif _end >= 0:
+		_end += delta
+		_track.queue_redraw()
+		if _end >= 2.3:
+			close()
+	elif bar and not bar.finished:
+		var move := Pads.left_stick()
+		if move.length() < DialUI.STICK_REST:
+			move = Vector2(int(Pads.is_key_down(KEY_RIGHT) or Pads.is_key_down(KEY_D)) - int(Pads.is_key_down(KEY_LEFT) or Pads.is_key_down(KEY_A)),
+				int(Pads.is_key_down(KEY_DOWN) or Pads.is_key_down(KEY_S)) - int(Pads.is_key_down(KEY_UP) or Pads.is_key_down(KEY_W)))
+		_rest = _rest and (Pads.is_anything_down() or move != Vector2.ZERO)
+		if move != Vector2.ZERO and not _rest:
+			_aim = Vector2.INF
+		var before := bar.scuffs.size()
+		bar.step(delta, _aim if _aim.is_finite() else bar.brush + (Vector2.ZERO if _rest else move.normalized()), _held)
+		if before != bar.scuffs.size():
+			_sound.play()
+		_hint.text = ["Hold %s or click to sweep." % Controls.prompt(&"interact") + ("   Puffs %d" % bar.puffs if bar.band in [1, 2] else "") + _lesson,
+			"Tap at either edge. Puffs left %d." % bar.puffs, "Hold to lift. Let go inside the band."][bar.stage()]
+		_track.queue_redraw()
+		if bar.finished:
+			_finish(bar.result())
+
+func _stop_game() -> void:
+	bar = null
+
+func _draw_track() -> void:
+	var size_px := _track.size
+	var unit := size_px / Vector2(12, 4)
+	_track.draw_rect(Rect2(Vector2.ZERO, size_px), ScopeTheme.TERRA)
+	if _track.has_focus():
+		_track.draw_rect(Rect2(Vector2.ZERO, size_px).grow(2), ScopeTheme.TEAL, false, 2)
+	if _end >= 0:
+		_reveal(size_px * 0.5)
+		return
+	if not bar:
+		return
+	if bar.stage() == 2:
+		_track.draw_rect(Rect2(size_px.x * 0.37, 45, size_px.x * 0.26, 60), ScopeTheme.ENAMEL)
+		_track.draw_circle(Vector2(size_px.x * bar.lift, 75), 15, ScopeTheme.CARD_INK)
+		return
+	for i: int in 48:
+		var p := Vector2(i % 12, i / 12) * unit + unit * 0.5
+		var bare := i in bar.clean
+		_track.draw_circle(p, 17, ScopeTheme.ENAMEL if bare else ScopeTheme.TERRA.lightened(0.22 if i in bar.picture else 0.04))
+		if i in bar.drift or (bar.stage() == 1 and i % 12 in [0, 11]):
+			for y: int in [-4, 4]:
+				_track.draw_arc(p + Vector2(0, y), 10, 0, PI, 9, ScopeTheme.CARD_INK, 2)
+		if i in bar.cracks and not bare:
+			_track.draw_polyline(PackedVector2Array([p - Vector2(6, 12), p + Vector2(5, -2), p + Vector2(-5, 4), p + Vector2(5, 12)]), ScopeTheme.CARD_INK, 2 if bar.cracks[i] < 0 else 5)
+		if i in bar.scuffs:
+			_track.draw_line(p - Vector2(10, 4), p + Vector2(10, 4), ScopeTheme.CARD_INK, 3)
+	var tip := (bar.brush + Vector2.ONE * 0.5) * unit
+	_track.draw_line(tip, tip + Vector2(13, -17), ScopeTheme.CARD_INK, 8)
+	_track.draw_circle(tip, 10, ScopeTheme.TEAL, _held, -1 if _held else 3)
+	_track.draw_line(Vector2.ZERO, Vector2(size_px.x * bar.elapsed / (7 if bar.band == 3 else 12), 0), ScopeTheme.INK, 5)
+
+func _reveal(center: Vector2) -> void:
+	var t := _end if bar and bar.band == 3 and not GameSettings.reduced_effects() else 2.3
+	var angle := TAU * smoothstep(0, 1.4, t) + sin(t * 22) * 0.09 * sin(PI * smoothstep(1.4, 2.3, t))
+	var art: String = ShapeBar.ART[OldShapes.NOTES.keys().find(_item)]
+	for i: int in 48:
+		if art[i] == "#":
+			var p := center + Vector2.DOWN * 35 * (1 - smoothstep(0, 0.55, t)) + (Vector2(i % 12, i / 12) - Vector2(5.5, 1.5)).rotated(angle) * 13
+			_track.draw_circle(p, 8, ScopeTheme.ENAMEL)
+			if t < 1.2:
+				_track.draw_circle(p + Vector2(sin(i * 3), t) * 25 * t, 5 - t * 4, ScopeTheme.GOLD)
