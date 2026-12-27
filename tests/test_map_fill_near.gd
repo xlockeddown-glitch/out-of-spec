@@ -394,8 +394,11 @@ func _edits(node: MapFillNear) -> String:
 		return "Decoration has physics or interaction nodes"
 	var before := _shown(node)
 	var pieces := MapFillNear.layout(GameState.world_seed)
+	# The empty lots are kept clear: the pieces that touch one are hidden from the start, and no others.
+	pieces = pieces.filter(func(piece: Dictionary) -> bool:
+		return not Structures.Lots.cells().keys().any(func(cell: Vector2i) -> bool: return _touches(piece, cell)))
 	if before == 0 or before != pieces.size():
-		return "Expected every piece to draw before edits (%d/%d)" % [before, pieces.size()]
+		return "Expected every piece off the lots to draw before edits (%d/%d)" % [before, pieces.size()]
 	var edge := false
 	for chosen: Dictionary in pieces:
 		var cell := Terrain.cell_at(chosen.at + Vector2.RIGHT * chosen.radius)
@@ -410,12 +413,15 @@ func _edits(node: MapFillNear) -> String:
 	return "Missing patch crossing a cell boundary"
 
 
+func _touches(piece: Dictionary, cell: Vector2i) -> bool:
+	var low := Vector2(cell * Terrain.CELL_M)
+	return piece.at.distance_to(piece.at.clamp(low, low + Vector2.ONE * Terrain.CELL_M)) <= piece.radius + 0.001
+
+
 func _edit_cell(node: MapFillNear, pieces: Array[Dictionary], before: int, cell: Vector2i) -> String:
 	var expected := before
 	for piece: Dictionary in pieces:
-		var at: Vector2 = piece.at
-		var low := Vector2(cell * Terrain.CELL_M)
-		if at.distance_to(at.clamp(low, low + Vector2.ONE * Terrain.CELL_M)) <= piece.radius + 0.001:
+		if _touches(piece, cell):
 			expected -= 1
 	for edit: Array in [[GameState.dug, GameState.terrain_changed, 1], [GameState.stone_pieces, GameState.stone_changed, 1], [GameState.structures, GameState.structures_changed, {}]]:
 		var store: Dictionary = edit[0]

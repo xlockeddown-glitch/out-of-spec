@@ -164,6 +164,8 @@ func test_big_keep_clear_ignores_pads() -> String:
 		var big: Dictionary[Vector2i, bool] = BigScatter.keep_clear(7, drive)
 		var shared: Dictionary[Vector2i, bool] = SurfaceScatter.shared_keep_clear(7, drive)
 		BigScatter.mark_keep_clear(shared)
+		# Slice 785: big clutter keeps off the rod bench too.
+		SurfaceScatter._mark_footprints(shared, Fishing.landmark_footprints())
 		if big.size() != shared.size():
 			return "BigScatter.keep_clear picked up Lab Quarter cells (drive %s)" % drive
 		var only_pads: int = 0

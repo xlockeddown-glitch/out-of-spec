@@ -271,7 +271,7 @@ static func _set_problem(edges: FarmEdges, world_seed: int, places: Array[Vector
 	edges._seen = []
 	edges._pack()
 	var story: Dictionary = {}
-	for cells: Dictionary in [UmbraCamp.cells(), CupboardCrack.cells(), SnowBank.cells()]:
+	for cells: Dictionary in [UmbraCamp.cells(), CupboardCrack.cells(), SnowBank.cells(), Structures.Lots.cells()]:
 		story.merge(cells)
 	var slot: int = 0
 	for i: int in places.size():

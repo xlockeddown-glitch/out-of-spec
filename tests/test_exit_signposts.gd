@@ -143,7 +143,7 @@ func test_each_built_sign_faces_back_toward_the_farm_and_its_arrow_points_along_
 			return "%s: the arrow points %s, not along the road %s" % [entry["id"], arrow, direction]
 		if not face.is_equal_approx(Vector3(-direction.x, 0.0, -direction.y)):
 			return "%s: the board's text faces %s, not back along the road" % [entry["id"], face]
-		var at: Vector2 = entry["at"]
+		var at: Vector2 = DrawnPosts.exit_sign(entry)  # a sign steps off a painted walking route
 		if not is_equal_approx(post.position.x, at.x) or not is_equal_approx(post.position.z, at.y):
 			return "%s: the post stands at %s, not %s" % [entry["id"], post.position, at]
 	_cleanup()
@@ -297,7 +297,7 @@ func test_signs_settle_on_the_ground_when_the_terrain_changes() -> String:
 	var moved: bool = false
 	for entry: Dictionary in ExitSignposts.signs():
 		var post: Node3D = posts.get_node("Sign_%s" % entry["id"]) as Node3D
-		var at: Vector2 = entry["at"]
+		var at: Vector2 = DrawnPosts.exit_sign(entry)
 		var before: float = post.position.y
 		var dug: Dictionary[Vector2i, int] = {}
 		var middle := Vector2i(floori(at.x / Terrain.CELL_M), floori(at.y / Terrain.CELL_M))
