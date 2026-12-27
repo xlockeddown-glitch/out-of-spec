@@ -14,11 +14,18 @@ func _triangles(root: Node3D) -> PackedVector3Array:
 
 func test_receiver_meets_the_beam() -> String:
 	GameState.new_farm()
+	GameState.world_seed = 1234  # Same layout as the farm floor inventory.
 	var farm: Node = (load("res://scenes/main_farm.tscn") as PackedScene).instantiate()
 	var tower := farm.get_node("WorldView/WorldViewport/World/SatelliteRelay") as SatelliteRelay
 	(Engine.get_main_loop() as SceneTree).root.add_child(farm)
 	tower._apply_upgrade(true)
 	var result: String = _tower_check(tower)
+	var solids: int = 0
+	for node: Node in farm.find_children("*", "", true, false):
+		if node is CollisionObject3D or node is CollisionShape3D or (node is CSGShape3D and node.use_collision):
+			solids += 1
+	if solids != 987:
+		result = "Farm inventory has %d solid entries." % solids
 	farm.free()
 	GameState.new_farm()
 	return result
@@ -64,14 +71,6 @@ func _camera_back(root: Node3D) -> Vector3:
 	return back
 
 
-func _clear(faces: PackedVector3Array, start: Vector3, back: Vector3) -> bool:
-	var eye: Vector3 = start + back * 40.0
-	for i: int in range(0, faces.size(), 3):
-		if Geometry3D.segment_intersects_triangle(start, eye, faces[i], faces[i + 1], faces[i + 2]) != null:
-			return false
-	return true
-
-
 func test_cute_shed_and_all_three_signs() -> String:
 	var shed := MaybeShed.build_entrance()
 	(Engine.get_main_loop() as SceneTree).root.add_child(shed)
@@ -94,6 +93,8 @@ func _shed_check(shed: Node3D) -> String:
 	print("  Shed with base and smoke uses %d triangles." % (faces.size() / 3))
 	if faces.size() > 30000:
 		return "Shed over budget."
+	var surface := TriangleMesh.new()
+	surface.create_from_faces(faces)
 	var sign := shed.get_node("DoorSign") as Label3D
 	var back: Vector3 = _camera_back(shed)
 	for word: String in ["maybe", "yes", "oops"]:
@@ -106,7 +107,7 @@ func _shed_check(shed: Node3D) -> String:
 			return "Sign lettering does not fit " + word
 		for x: float in [-0.5, 0.0, 0.5]:
 			for y: float in [-0.5, 0.0, 0.5]:
-				if not _clear(faces, sign.transform * Vector3(span.x * x, span.y * y, 0), back):
+				if not surface.intersect_ray(sign.transform * Vector3(span.x * x, span.y * y, 0), back).is_empty():
 					return "The shed covers " + word
 	return ""
 
@@ -128,3 +129,79 @@ func test_chimneys_rest_with_pause_and_reduced_effects() -> String:
 	GameSettings.set_reduced_effects(reduced)
 	shed.free()
 	return "" if held else "Smoke kept moving."
+
+
+func test_pottery_stands_at_every_site() -> String:
+	var old: Vector2 = GameState.tray_site
+	var view := CrockeryView.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(view)
+	var result: String = _sites(view)
+	GameState.tray_site = old
+	view.free()
+	return result
+
+
+func _sites(view: CrockeryView) -> String:
+	var boxes: Array[Node] = view.find_children("*", "CollisionShape3D", true, false)
+	if boxes.size() != 2:
+		return "Extra pottery solid."
+	for i: int in 2:
+		var part := boxes[i] as CollisionShape3D
+		var box := part.shape as BoxShape3D
+		var limit: AABB = [AABB(Vector3(-0.88, 0, -0.53), Vector3(1.76, 2.4, 0.36)),
+			AABB(Vector3(-0.6, 0, 0.06), Vector3(1.2, 0.5, 0.68))][i]
+		if not limit.grow(0.001).encloses(AABB(part.position - box.size / 2, box.size)):
+			return "Pottery solid grew."
+	for vertex: Vector3 in CrockeryView.build(Crockery.WARE.keys(), true).get_faces():
+		var offset: Vector3 = view.basis * vertex
+		if absf(offset.x) > 1.001 or absf(offset.z) > 1.001:
+			return "Pottery reaches outside its reserved cell at %s." % vertex
+	var shell: TriangleMesh = view.display.mesh.generate_triangle_mesh()
+	for site: Vector2 in Crockery.SITES:
+		GameState.tray_site = site
+		view._place()
+		if not view.visible or Vector2(view.position.x, view.position.z) != site:
+			return "Pottery off site."
+		for x: int in range(-3, 4):
+			for z: int in range(-2, 4):
+				var point := Vector3(x * 0.18, -1, z * 0.18)
+				var foot: Dictionary = shell.intersect_ray(point, Vector3.UP)
+				var world: Vector3 = view.to_global(point)
+				var floor_y: float = Terrain.height(Vector2(world.x, world.z), GameState.dug)
+				if foot.is_empty() or view.to_global(foot.position).y > floor_y + 0.01:
+					return "Floating pottery base at %s under %s." % [site, point]
+	return ""
+
+
+func test_every_mend_faces_the_camera() -> String:
+	var view := CrockeryView.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(view)
+	var back: Vector3 = _camera_back(view)
+	view.free()
+	var ware: Array = Crockery.WARE.keys()
+	for count: int in range(1, ware.size() + 1):
+		var mesh: ArrayMesh = CrockeryView.build(ware.slice(0, count), count == ware.size())
+		var faces: PackedVector3Array = mesh.get_faces()
+		if faces.size() > 18000:
+			return "Pottery corner over budget."
+		if count == ware.size():
+			print("  Pottery corner uses %d triangles." % (faces.size() / 3))
+		var shell: TriangleMesh = mesh.generate_triangle_mesh()
+		var arrays: Array = mesh.surface_get_arrays(0)
+		var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var area := PackedFloat32Array()
+		area.resize(count)
+		# Count only painted faces that are first in the camera ray.
+		for i: int in range(0, faces.size(), 3):
+			var item: int = CrockeryView.PAINT.find(colors[indices[i]])
+			if item < 0 or item >= count:
+				continue
+			var center: Vector3 = (faces[i] + faces[i + 1] + faces[i + 2]) / 3.0
+			var hit: Dictionary = shell.intersect_ray(center + back * 6, -back)
+			if not hit.is_empty() and center.distance_to(hit.position) < 0.001:
+				area[item] += absf((faces[i + 1] - faces[i]).cross(faces[i + 2] - faces[i]).dot(back)) / 2
+		for item: int in count:
+			if area[item] < 0.008:
+				return "%s hidden at stage %d (%f exposed)." % [ware[item], count, area[item]]
+	return ""
