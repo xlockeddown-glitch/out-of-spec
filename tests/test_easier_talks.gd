@@ -634,7 +634,8 @@ func test_low_list_folds_off_the_main_verb() -> String:
 		if not counting.visible or not counting.text.contains("\n"):
 			return "A tall view should show the whole list: " + counting.text
 		farm._world_view.set_anchors_preset(Control.PRESET_TOP_LEFT)
-		farm._world_view.size = Vector2(900, 300)
+		# Prompts also keep off the tools at the foot of the view (slice 784): the same room above them.
+		farm._world_view.size = Vector2(900, 300 + FarmToolbar.HEIGHT)
 		counting.calls = 0
 		farm._update_verb_prompt(1800)
 		var main: Rect2 = farm._verb_prompt.get_rect()

@@ -465,6 +465,38 @@ func _ready() -> void:
 		_add_block(box)
 
 
+## The model has a material for each stone's colour. Painted into the corners, a wall costs one draw.
+static func _wall_mesh() -> Mesh:
+	var model: Mesh = RiverLook.mesh_of(BRIDGE_WALL_MODEL)
+	if model == null:
+		return null
+	var corners := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	var faces := PackedInt32Array()
+	for i: int in model.get_surface_count():
+		var arrays: Array = model.surface_get_arrays(i)
+		var first: int = corners.size()
+		corners.append_array(arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+		normals.append_array(arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array)
+		var paint := PackedColorArray()
+		paint.resize(corners.size() - first)
+		paint.fill((model.surface_get_material(i) as BaseMaterial3D).albedo_color)
+		colors.append_array(paint)
+		for corner: int in arrays[Mesh.ARRAY_INDEX] as PackedInt32Array:
+			faces.append(first + corner)
+	var made: Array = []
+	made.resize(Mesh.ARRAY_MAX)
+	made[Mesh.ARRAY_VERTEX] = corners
+	made[Mesh.ARRAY_NORMAL] = normals
+	made[Mesh.ARRAY_COLOR] = colors
+	made[Mesh.ARRAY_INDEX] = faces
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, made)
+	mesh.surface_set_material(0, VoxelRock.material())
+	return mesh
+
+
 ## One wall of the bridge: the model, and boxes that climb with the road.
 func _add_wall(middle: Vector2) -> void:
 	var road: PackedVector2Array = bridge_road()
@@ -485,7 +517,7 @@ func _add_wall(middle: Vector2) -> void:
 		hull.position = Vector3((part + 0.5) * part_m - BRIDGE_WALL_LONG_M * 0.5, shape.size.y * 0.5, 0.0)
 		body.add_child(hull)
 	var drawing := MeshInstance3D.new()
-	drawing.mesh = RiverLook.mesh_of(BRIDGE_WALL_MODEL)
+	drawing.mesh = _wall_mesh()
 	drawing.scale = Vector3.ONE * RiverLook.WALL_VOXEL_M
 	drawing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	body.add_child(drawing)

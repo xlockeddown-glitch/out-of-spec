@@ -392,6 +392,8 @@ func test_a_guests_purchase_through_the_commands_spends_the_guests_discount() ->
 	var problem: String = ""
 	if shown != full * 90 / 100:
 		problem = "Setup: the guest is shown the discounted price: %d" % shown
+	# Bram sells to whoever stands by him or has their own rover in his bay.
+	gs.park_rover(gs.rover_for(GUEST), Transform3D(Basis.IDENTITY, RoverAutopilot.stop_position("bram_bay")))
 	var refused: String = str(commands.execute(GUEST, &"buy_standard", [FM3]))
 	if problem == "" and gs.owned_standards.get(FM3, -1) == -1:
 		problem = "The guest's purchase must go through: '%s'" % refused

@@ -411,7 +411,11 @@ func _wall(body: StaticBody3D) -> String:
 	for p: Vector3 in faces:
 		var inside: bool = false
 		for part: AABB in parts:
-			inside = inside or part.grow(0.05).has_point(p)
+			# Slice 794's coping slopes over the four level steps the wall is solid by, and stands
+			# at most this much above them. On every other side it keeps to the solid.
+			var reach: AABB = part.grow(0.05)
+			reach.size.y += 0.3
+			inside = inside or reach.has_point(p)
 		if not inside:
 			return "Beyond wall collision at %s" % p
 	for direction: Vector3 in [Vector3.FORWARD, Vector3.BACK, Vector3.UP]:

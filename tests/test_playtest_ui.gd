@@ -52,12 +52,22 @@ func test_the_lights_row_says_which_is_set() -> String:
 	return problem
 
 
+## The phone starts in the pocket. Takes it out or puts it back; returns whether it was away.
+func _phone_away(away: bool) -> bool:
+	var was: bool = GameSettings.put_away()
+	if was != away:
+		GameSettings.toggle_phone()
+	return was
+
+
 func test_the_robots_panel_stays_clear_of_the_phone() -> String:
+	var was_away: bool = _phone_away(false)
 	var robots := RobotsUI.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(robots)
 	var center: CenterContainer = robots.get_child(0)
-	var ok: bool = is_equal_approx(center.anchor_right, RobotsUI.PHONE_LEFT_ANCHOR)
+	var ok: bool = is_equal_approx(center.anchor_right, FieldPhoneHUD.left_anchor(robots.get_viewport_rect().size))
 	robots.free()
+	_phone_away(was_away)
 	return "" if ok else "The robots panel must end where the phone begins."
 
 
@@ -284,6 +294,7 @@ func test_zero_steering_and_the_dig_stamp_are_gated() -> String:
 
 
 func test_phone_world_framing() -> String:
+	var was_away: bool = _phone_away(false)
 	var host := Control.new()
 	var view := PhoneWorldView.new()
 	view.name = "WorldView"
@@ -332,6 +343,7 @@ func test_phone_world_framing() -> String:
 	if camera.global_position != start:
 		problem = "Framing must leave the camera node in place."
 	host.free()
+	_phone_away(was_away)
 	return problem
 
 

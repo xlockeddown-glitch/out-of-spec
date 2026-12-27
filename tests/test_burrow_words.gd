@@ -773,8 +773,14 @@ func _at_the_bench_with_the_sign() -> String:
 		for id: String in GameState.standard_ids():
 			if not GameState.has_bench_reference(id) and not GameState.is_relay_disciplined(id):
 				bench.open(id)
+				# The result is under the bench's Details (slice 773), shut until asked for.
+				var shut: bool = not bench._details.visible
+				if shut:
+					bench._details_button.pressed.emit()
 				await _frames()
 				_read(bench)
+				if shut:
+					bench._details_button.pressed.emit()
 				break
 		GameState.burrow_end_state["sign"] = 0
 		return "")
