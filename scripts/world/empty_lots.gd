@@ -3,7 +3,7 @@ extends Node3D
 
 const ROWS := {
 	"west_lot": {"center": Vector2(-44, -10), "mail": Vector2(2, 3.6),
-		"place": "west_parcel", "errand": Vector2(14, -2), "check": 18, "offset": 0, "error": 3,
+		"place": "west_parcel", "errand": Vector2(11.6, -7.4), "check": 18, "offset": 0, "error": 3,
 		"people": {
 			"juna": {"cast": "cust_clerk_b", "name": "Juna Tack", "house": "teal_tall", "porch": "clocks",
 				"lines": ["Thank you. I've been home for five minutes. I got here three minutes ago.",

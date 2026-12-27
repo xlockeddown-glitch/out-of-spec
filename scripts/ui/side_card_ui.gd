@@ -134,6 +134,7 @@ func _ready() -> void:
 		_hold_until = Time.get_ticks_msec() + ElevatorMissingUI.HOLD_MS
 		GameState.farm_loaded.connect(queue_free)
 		get_viewport().size_changed.connect(_fit)
+		GameSettings.bus().phone_changed.connect(_fit)
 		_fit()
 		return
 	_shell = FieldPanel.build(host, "", 960.0, true)
@@ -146,19 +147,48 @@ func _ready() -> void:
 	_actions = FieldPanel.stack(column, 8)
 	_close = _shell.close_key(SideCase.words("close"), queue_free)
 	get_viewport().size_changed.connect(_fit)
+	GameSettings.bus().phone_changed.connect(_fit)
 	GameState.side_changed.connect(_refresh)
 	# A friend's edit keeps the draft. Loading a book always starts a fresh entry.
 	GameState.farm_loaded.connect(_loaded)
 	_fit()
 	_refresh()
 
+## Room kept clear between the card and the phone's edge.
+const PHONE_GAP: float = 28.0
+
+## The phone drawn beside this card, or null when there is none. On the farm the world is
+## a SubViewport and the phone sits in the HUD above it, so look from the viewport up
+## to the nearest parent that holds a phone. A scene without one (or a split-screen
+## half that has none) keeps the whole width.
+func _phone() -> FieldPhoneHUD:
+	if GameSettings.put_away():
+		return null
+	var node: Node = get_viewport()
+	while node != null:
+		for found: Node in node.find_children("*", "FieldPhoneHUD", true, false):
+			var hud: FieldPhoneHUD = found as FieldPhoneHUD
+			if hud != null and hud.is_visible_in_tree() and not hud.put_away:
+				return hud
+		node = node.get_parent()
+	return null
+
+func _phone_right() -> float:
+	var hud: FieldPhoneHUD = _phone()
+	return hud.anchor_left if hud != null else 1.0
+
 func _fit() -> void:
 	var size: Vector2 = get_viewport().get_visible_rect().size
+	var center: Control = _shell.panel.get_parent()
+	var right: float = _phone_right()
+	center.anchor_right = right
+	# The card sits beside the phone, so it has the width that is left, not the whole screen.
+	var room: float = size.x * right - (PHONE_GAP + 16.0 if right < 1.0 else 32.0)
 	if not _paper.is_empty():
-		_shell.panel.custom_minimum_size.x = minf(620.0, size.x - 32.0)
+		_shell.panel.custom_minimum_size.x = minf(620.0, room)
 		_scroll.custom_minimum_size.y = clampf(size.y - 320.0, 120.0, 172.0)
 		return
-	_shell.panel.custom_minimum_size.x = minf(1040.0, size.x - 32.0)
+	_shell.panel.custom_minimum_size.x = minf(1040.0, room)
 	_scroll.custom_minimum_size.y = minf(540.0, size.y - 320.0)
 
 func _exit_tree() -> void:

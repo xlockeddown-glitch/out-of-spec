@@ -343,3 +343,92 @@ func _gated(farm: Node, walkers: Node) -> String:
 	farm.quest_state.south_lot.done = -1
 	if not farm.side_choose("south_lot", "ida").ok: return "South lot refused after west is done."
 	return ""
+
+const TextSize := preload("res://tests/test_text_size.gd")
+const BAY := Vector2(16, -2)
+## Bram's roof, either way round: the bay is turned in the batch branch.
+const ROOF_HALF := Vector2(2.8, 2.8)
+
+func test_parcel_is_in_the_open() -> String:
+	var spot: Vector2 = Lots.ROWS.west_lot.errand
+	if absf(spot.x - BAY.x) < ROOF_HALF.x + 0.6 and absf(spot.y - BAY.y) < ROOF_HALF.y + 0.6:
+		return "The parcel %s is under Bram's roof." % spot
+	if spot.distance_to(BAY) > 8.0:
+		return "The parcel %s is no longer by the bay." % spot
+	return ""
+
+func _card(row: Dictionary) -> Dictionary:
+	var choices: Dictionary = {}
+	for i: int in 3:
+		choices["peg" + str(i)] = "Peg number " + str(i)
+	return {"title": "Parcel by the bay and a long title that wraps", "lines": ["Read this again, then set the pegs."], "choices": choices,
+		"again": "Read again"}
+
+## The farthest left any part of the phone reaches.
+func _phone_left(hud: Control) -> float:
+	var left: float = hud.get_global_rect().position.x
+	for node: Control in hud.find_children("*", "Control", true, false):
+		if node.is_visible_in_tree() and node.get_global_rect().has_area():
+			left = minf(left, node.get_global_rect().position.x)
+	return left
+
+func _beside_phone(holder: Node) -> String:
+	var root: Window = holder.get_tree().root
+	var old_size: Vector2i = root.size
+	root.size = Vector2i(1280, 720)
+	var held: Dictionary = GameState.side_state
+	var lists: Array = GameState.shopping_lists.duplicate()
+	GameState.side_state = SideCase.clean()
+	GameState.side_state.west_lot.stage = "level"
+	GameState.shopping_lists.assign(["bread"])
+	var farm: Node = (load("res://scenes/main_farm.tscn") as PackedScene).instantiate()
+	holder.add_child(farm)
+	for i: int in 6:
+		await holder.get_tree().process_frame
+	var hud: FieldPhoneHUD = farm.get(&"_hud")
+	var problem: String = ""
+	for kind: String in ["card", "paper"]:
+		if kind == "card":
+			SideCardUI.open_for(farm, "west_lot", _card)
+		else:
+			SideCardUI.open_list(farm)
+		for i: int in 4:
+			await holder.get_tree().process_frame
+		var page: SideCardUI = null
+		for node: Node in farm.get_children():
+			if node is SideCardUI:
+				page = node
+		if page == null:
+			problem = "No %s opened." % kind
+			break
+		var wide: float = root.get_visible_rect().size.x
+		var panel: Rect2 = page._shell.panel.get_global_rect()
+		if panel.end.x > _phone_left(hud) - 16.0:
+			problem = "The %s ends at %s, the phone starts at %s." % [kind, panel.end.x, _phone_left(hud)]
+		# Put the phone away with the card open: it takes the whole width again.
+		GameSettings.toggle_phone()
+		for i: int in 4:
+			await holder.get_tree().process_frame
+		panel = page._shell.panel.get_global_rect()
+		if problem == "" and absf(panel.get_center().x - wide / 2.0) > 2.0:
+			problem = "The %s is not centred with the phone put away: %s of %s." % [kind, panel, wide]
+		if problem == "" and panel.size.x < minf(1040.0 if kind == "card" else 620.0, wide - 32.0) - 1.0:
+			problem = "The %s stays narrow with the phone put away: %s." % [kind, panel.size.x]
+		GameSettings.toggle_phone()
+		page.free()
+		if problem != "":
+			break
+	if GameSettings.put_away():
+		GameSettings.toggle_phone()
+	farm.free()
+	GameState.side_state = held
+	GameState.shopping_lists.assign(lists)
+	root.size = old_size
+	return problem
+
+func test_cards_stay_beside_the_phone() -> String:
+	for size: float in [1.0, 1.25]:
+		var said: String = await TextSize.new()._on_a_farm(size, _beside_phone)
+		if said != "":
+			return "At %s: %s" % [size, said]
+	return ""
