@@ -138,7 +138,8 @@ static func speed_for(is_running: bool) -> float:
 
 func _roll(who: String, here: Vector2, to: Vector3, delta: float) -> Vector3:
 	var road: FirstWheels = CoopWalkers.roads[who]
-	road.sample(here, GameState.stone_pieces, Time.get_ticks_msec())
+	if road.sample(here, GameState.stone_pieces, Time.get_ticks_msec()):
+		model._motion.bump_s = 0.26
 	if to != Vector3.ZERO:
 		rotation.y = rotate_toward(rotation.y, atan2(-to.x, -to.z), delta * 5.0)
 	var forward := Vector3.FORWARD.rotated(Vector3.UP, rotation.y)

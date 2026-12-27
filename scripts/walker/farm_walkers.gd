@@ -137,7 +137,7 @@ func _physics_process(_delta: float) -> void:
 
 func _show_own(own: String) -> void:
 	_aim(_own)
-	_own.model.show_finder(CoopWalkers.finders.has(own))
+	_own.model.show_gear(own)
 	_own.model.dress_suit(own)
 	_own.model.set_loadout(_parts_of(own))
 	_own.model.set_coat_color(_coat_of(own))
@@ -271,7 +271,7 @@ func _show_friend(player_id: String, pose: Array, delta: float) -> void:
 		add_child(_friends[player_id])
 		share = 1.0
 	var model: WalkerModel = _friends[player_id]
-	model.show_finder(CoopWalkers.finders.has(player_id))
+	model.show_gear(player_id)
 	model.set_seated(false)
 	model.dress_suit(player_id)
 	model.set_loadout(_parts_of(player_id))

@@ -316,3 +316,58 @@ func test_toolbar_keys_stick_interact_panel_talk_run_meal_and_water() -> String:
 			return "Wading must step off and prevent mounting."
 		bar.sync(true)
 		return "" if not bar.tools.slots.has(7) and not bar.tools.slots.has(8) else "Rides appeared in rover.")
+
+
+func test_friend_pose_deck_contact_turning_and_pack() -> String:
+	var figures := FarmWalkers.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(figures)
+	var why: String = ""
+	for kind: String in ["board", "scooter"]:
+		CoopWalkers._set_ride(FRIEND, kind)
+		figures._show_friend(FRIEND, [0.0, 0.0, 0.0, 0.0, 8.0], 0.1)
+		var model: WalkerModel = figures._friends[FRIEND]
+		model._process(0.1)
+		if model._wheels.size() != (4 if kind == "board" else 2) or is_zero_approx(model._wheels[0].rotation.x):
+			why = "Missing spinning wheels on " + kind
+		model.speed_mps = 4.0
+		model._process(0.1)
+		for side: int in 2:
+			var foot: AABB = model._legs[side].global_transform * model._soles[side]
+			if absf(foot.position.y - (0.30 if kind == "board" else 0.20)) > 0.01:
+				why = "Foot off %s at %s." % [kind, foot.position]
+			if kind == "scooter":
+				var grip := Vector3(-0.35 if side == 0 else 0.35, 1.085, -0.485)
+				if model._hands[side].global_position.distance_to(grip) > 0.07:
+					why = "Hand off grip at %s." % model._hands[side].global_position
+		CoopWalkers.step_off(FRIEND)
+		model.show_gear(FRIEND)
+		if not model._ride_slot.visible or model._ride_slot.position.z <= 0.0:
+			why = "No ride on the pack."
+		CoopWalkers.take_finder(FRIEND)
+		model.show_gear(FRIEND)
+		if model._ride_slot.visible:
+			why = "Finder needs the pack."
+		CoopWalkers.finders.erase(FRIEND)
+	CoopWalkers.last_ride.erase(FRIEND)
+	figures.free()
+	return why
+
+
+func test_wheel_sound_follows_a_friend() -> String:
+	var suite := preload("res://tests/test_farm_sounds.gd").new()
+	return await suite._on_farm(func(_farm: Node, sounds: FarmSounds) -> String:
+		var ear: Vector3 = sounds._ear()
+		CoopWalkers.out[FRIEND] = [ear.x, ear.y, ear.z, 0.0, 6.0]
+		CoopWalkers._set_ride(FRIEND, "board")
+		suite._step(sounds, 0.5)
+		var pitch: float = sounds._wheels.pitch_scale
+		var ok: bool = sounds._wheels.playing and sounds._wheels.volume_db < FarmSounds.ROLL_DB
+		CoopWalkers._set_ride(FRIEND, "scooter")
+		suite._step(sounds, 0.5)
+		ok = ok and sounds._wheels.pitch_scale > pitch
+		CoopWalkers.out[FRIEND][0] += 50.0
+		suite._step(sounds, 1.0)
+		CoopWalkers.step_off(FRIEND)
+		CoopWalkers.last_ride.erase(FRIEND)
+		CoopWalkers.out.erase(FRIEND)
+		return "" if ok and not sounds._wheels.playing else "Friend's wheels missed pitch, volume or distance.")
