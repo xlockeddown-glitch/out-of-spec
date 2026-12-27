@@ -169,6 +169,7 @@ var _robots_ui: RobotsUI
 var _shuttle_ui: ShuttleUI
 var _landing: LandingDressing
 ## Whether Bram's buttons were last drawn for the pad.
+var _stall: BramStallUI
 var _bram_pad: bool = false
 ## Wring the Blocks, made the first time J opens it.
 var _wring_game: WringTheBlocks
@@ -687,6 +688,9 @@ func _ready() -> void:
 	robot_stand.name = "RobotStand"
 	robot_stand.position = RobotStand.AT
 	_bram_bay.get_parent().add_child(robot_stand)
+	_stall = BramStallUI.new()
+	_stall.service = _service_at_stall
+	_hud.get_parent().add_child(_stall)
 	FarmPumpUI.install(_bram_bay.get_parent(), _hud.get_parent(), verb_target)
 	_tractor_markers = Node3D.new()
 	_tractor_markers.name = "TractorRouteMarkers"
@@ -4232,41 +4236,9 @@ func _try_wheel_service() -> void:
 	if _torque_game != null and _torque_game.is_playing():
 		return
 	_armed_standard = ""
-	var arguments: Array = []
-	var torque: String = ""
-	var due: bool = QuestEngine.has_minigame_step(GameState, MinigameScore.TORQUE_TO_SPEC, "", GameState.local_player_id)
-	if due and GameState.wheels_due() and not GameState.rover_is_away(_rover.rover_id) and MinigameSettings.mode() != MinigameSettings.Mode.OFF:
-		# The game takes the rover's controls: a rover that is rolling through
-		# the bay is stopped first, as for Thread the Spool.
-		if _rover.away_text() == "" and not _rover.is_stopped():
-			_bram_line = "Stop the rover first."
-			_hud.push_log("BRAM: Stop the rover first.")
-			_refresh_bram()
-			return
-		if _torque_game == null:
-			_torque_game = TORQUE_SCENE.instantiate()
-			_hud.get_parent().add_child(_torque_game)
-		# The clock is in the seed: the next service's nuts do not click the same.
-		var motion_seed: int = hash([roundi(GameState.wheel_meters), Time.get_ticks_usec()])
-		var score: int = await _play_torque(_torque_game, motion_seed, "The rover's wheel nuts")
-		if not is_inside_tree():
-			return
-		# The rover's controls were held, but the game may have run a long while
-		# and the rover may have left by another way: Bram services only a rover
-		# that is still in his bay, so nothing is sent.
-		if not _bram_bay.rover_inside:
-			_hud.push_log("BRAM: The rover left the bay. Nothing was serviced.", true)
-			_refresh_bram()
-			return
-		if score >= 0:
-			# With no game played nothing more is sent: the service is as it always was.
-			arguments = [score, _round_helper]
-			torque = " " + MinigameScore.service_text(score)
-	var problem: String = await FarmCommands.request(&"service_wheels", arguments)
+	var problem: String = await _service_at_stall()
 	if not is_inside_tree():
 		return
-	if problem.is_empty() and torque != "":
-		_hud.push_log("WHEEL NUTS:%s" % torque)
 	if not _bram_bay.rover_inside:
 		return
 	if problem.is_empty():
@@ -4275,6 +4247,45 @@ func _try_wheel_service() -> void:
 		_bram_line = problem
 		_hud.push_log("BRAM: " + problem, true)
 	_refresh_bram()
+
+
+func _service_at_stall() -> String:
+	var arguments: Array = []
+	var torque: String = ""
+	var due: bool = QuestEngine.has_minigame_step(GameState, MinigameScore.TORQUE_TO_SPEC, "", GameState.local_player_id)
+	if due and GameState.wheels_due() and not GameState.rover_is_away(_rover.rover_id) and MinigameSettings.mode() != MinigameSettings.Mode.OFF:
+		# The game takes the rover's controls: a rover that is rolling through
+		# the bay is stopped first, as for Thread the Spool.
+		if _rover.away_text() == "" and not _rover.is_stopped():
+			return "Stop the rover first."
+		if _torque_game == null:
+			_torque_game = TORQUE_SCENE.instantiate()
+			_hud.get_parent().add_child(_torque_game)
+		# The clock is in the seed: the next service's nuts do not click the same.
+		var motion_seed: int = hash([roundi(GameState.wheel_meters), Time.get_ticks_usec()])
+		var at_stall: bool = _stall != null and _stall.visible
+		if at_stall:
+			_stall.sheet.hide()
+		var score: int = await _play_torque(_torque_game, motion_seed, "The rover's wheel nuts")
+		if not is_inside_tree():
+			return ""
+		if at_stall:
+			_stall.sheet.show()
+			if not _stall.visible:
+				return "Left the stall. Nothing was serviced."
+			_stall.message.grab_focus()
+		if not GameState.bram_rover_parked(GameState.local_player_id):
+			return "The rover left the bay. Nothing was serviced."
+		if score >= 0:
+			# With no game played nothing more is sent: the service is as it always was.
+			arguments = [score, _round_helper]
+			torque = " " + MinigameScore.service_text(score)
+	var problem: String = await FarmCommands.request(&"service_wheels", arguments)
+	if not is_inside_tree():
+		return problem
+	if problem.is_empty() and torque != "":
+		_hud.push_log("WHEEL NUTS:%s" % torque)
+	return problem
 
 
 func _on_wheels_changed() -> void:

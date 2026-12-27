@@ -1,0 +1,137 @@
+class_name BramStallUI
+extends OfferSheet
+
+const PARK: String = "Park your own rover in Bram's bay."
+var service: Callable
+var wallet: Label = PaperPanel.label("", 20, PaperPanel.STAMP)
+var tools: Button = PaperPanel.button("Standards", _page.bind(1))
+var back: Button = PaperPanel.button("Back", _page.bind(-1))
+var talk: Button = PaperPanel.button("Talk to Bram", _talk)
+var page: int = 0
+var armed: String = ""
+var _price: String = ""
+
+
+func _ready() -> void:
+	for key: Button in [talk, back, tools]:
+		sheet.footer.add_child(key)
+	super()
+	wallet.autowrap_mode = TextServer.AUTOWRAP_OFF
+	sheet.header.add_child(wallet)
+	var face := NpcPortraitView.new()
+	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	face.custom_minimum_size = Vector2(88, 88)
+	sheet.header.add_child(face)
+	face.show_person("bram", "Bram")
+	get_viewport().gui_focus_changed.connect(_focus_changed)
+
+
+func can_open() -> bool:
+	return not CoopWalkers.is_riding(GameState.local_player_id) and GameState.fuel_at_bram_bay(GameState.local_player_id)
+
+
+func close() -> void:
+	page = 0
+	armed = ""
+	super()
+
+
+func _focus_changed(control: Control) -> void:
+	if visible and armed != "" and control.get_meta(PadPlace.KEY, "") != armed:
+		armed = ""
+		refresh.call_deferred()
+
+
+func _page(step: int) -> void:
+	armed = ""
+	page = maxi(0, page + step)
+	turn()
+
+
+func _talk() -> void:
+	close()
+	ConversationUI.open_for(self, "bram")
+
+
+func refresh() -> void:
+	wallet.text = "You have %s CR and %s ore" % [SP811.integer(GameState.credits), SP811.integer(GameState.crystal_ore)]
+	var catalog: Array[String] = []
+	if GameState.tier1_unlocked:
+		for id: String in GameState.bram_catalog():
+			if not GameState.owned_standards.has(id):
+				catalog.append(id)
+	if page > 0 and (page - 1) * 5 >= catalog.size():
+		page = ceili(catalog.size() / 5.0)
+		armed = ""
+	sheet.title.text = "Bram's stall" if page == 0 else "Standards"
+	talk.visible = page == 0
+	back.visible = page > 0
+	tools.visible = catalog.size() > page * 5
+	tools.text = "Standards" if page == 0 else "More tools"
+	var entries: Array[Dictionary] = []
+	if page == 0:
+		_goods(entries)
+	else:
+		for id: String in catalog.slice((page - 1) * 5, page * 5):
+			var price: String = GameState.standard_price_text(id, GameState.local_player_id)
+			var why: String = GameState.standard_purchase_problem(id, GameState.local_player_id)
+			if why.begins_with("Costs "):
+				why = "Short on credits or ore."
+			entries.append({"id": id, "text": GameState.get_sensor(id).short_name + "   " + price,
+				"why": why, "price": price, "action": &"buy_standard", "args": [id], "key": "BUY",
+				"reply": "It's yours, Doc. The certificate's in the crate."})
+	var greeting: String = "What needs fixing, Doc?"
+	for entry: Dictionary in entries:
+		if entry.id == armed:
+			if entry.price != _price or entry.why != "":
+				armed = ""
+			else:
+				greeting = "Buy %s? Press again, Doc." % entry.text
+				entry.key = "CONFIRM"
+	draw_list(entries, greeting)
+	if armed != "" and not busy:
+		message.text = greeting
+
+
+func _goods(entries: Array[Dictionary]) -> void:
+	var park: String = "" if GameState.bram_rover_parked(GameState.local_player_id) else PARK
+	var ore: int = GameState.treads_ore_cost()
+	if not GameState.has_wide_treads:
+		entries.append({"id": "treads", "text": "Wide treads   %d crystal ore" % ore,
+			"why": park if park != "" or GameState.crystal_ore >= ore else "Bring more crystal ore.",
+			"key": "TRADE", "action": &"buy_wide_treads", "reply": "There, Doc. Those tracks are wide enough to plant in."})
+	if not GameState.has_ice_studs:
+		var price: String = "%s CR" % SP811.integer(IceSlick.STUD_COST_CREDITS)
+		entries.append({"id": "studs", "text": "Ice studs   " + price, "price": price,
+			"why": park if park != "" else IceSlick.studs_problem(false, GameState.credits),
+			"key": "BUY", "action": &"buy_ice_studs", "reply": "They're on, Doc. Let the ice try that again."})
+	if not RoverFuel.holding(GameState.fuel_can_in_hand(GameState.local_player_id)):
+		var free_can: bool = GameState.credits < RoverFuel.CAN_PRICE_CR
+		var why: String = GameState.free_can_problem(GameState.local_player_id) if free_can else ""
+		var cost: String = "Free" if free_can and why == "" else "%s CR" % SP811.integer(RoverFuel.CAN_PRICE_CR)
+		entries.append({"id": "can", "text": "Fuel can   " + cost, "why": why,
+			"key": "TAKE" if cost == "Free" else "BUY", "action": &"buy_fuel_can",
+			"reply": "Here's your can, Doc. Cap's on tight."})
+	if GameState.wheels_due():
+		entries.append({"id": "nuts", "text": "Wheel nuts   Free", "why": park,
+			"key": "TIGHTEN", "action": &"service_wheels", "reply": "Five clicks, Doc. All snug."})
+
+
+func choose(entry: Dictionary) -> void:
+	if entry.has("price"):
+		var price: String = entry.price
+		if entry.action == &"buy_standard":
+			price = GameState.standard_price_text(entry.id, GameState.local_player_id)
+		if armed != entry.id or price != _price:
+			armed = entry.id if price == entry.price else ""
+			_price = price
+			refresh()
+			return
+	armed = ""
+	submit(entry)
+
+
+func send(entry: Dictionary) -> String:
+	if entry.action == &"service_wheels" and service.is_valid():
+		return await service.call()
+	return await super(entry)

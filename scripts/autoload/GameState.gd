@@ -12031,6 +12031,12 @@ func fuel_at_bram_bay(player_id: String) -> bool:
 	return parked is Vector3 and _flat_near(parked, bay, RoverFuel.BAY_INSIDE_M)
 
 
+func bram_rover_parked(player_id: String) -> bool:
+	var rid: String = rover_for(player_id)
+	var parked: Variant = _rover_pose_now(rid)
+	return not rover_is_away(rid) and parked is Vector3 and _flat_near(parked, RoverAutopilot.stop_position("bram_bay"), RoverFuel.BAY_INSIDE_M)
+
+
 func _bram_fuel_line(section: String, fallback: String) -> String:
 	var line: String = bram_line(section)
 	return line if line != "" else fallback
@@ -12102,13 +12108,25 @@ func buy_fuel_can(player_id: String = "") -> String:
 		return "Walk to Bram's bay, or park the rover in it, then buy a can."
 	if RoverFuel.holding(fuel_can_in_hand(who)):
 		return "Your hands are full. Pour the can in or stow it on a rover first."
-	var rid: String = rover_for(who)
 	if credits >= RoverFuel.CAN_PRICE_CR:
 		add_credits(-RoverFuel.CAN_PRICE_CR)
 		fuel_in_hand[who] = RoverFuel.CAN_L
 		fuel_changed.emit()
 		post_phone("BRAM: " + _bram_fuel_line("fuel_can", "Ten liters, thirty credits. Pour it before you name the boulder."))
 		return ""
+	var problem: String = free_can_problem(who)
+	if problem != "":
+		return problem
+	_fuel_kind_day[who] = GameClock.get_day_index()
+	fuel_in_hand[who] = RoverFuel.KIND_CAN_L
+	fuel_changed.emit()
+	post_phone("BRAM: " + _bram_fuel_line("fuel_kindness", "Four liters, on the house. The tractor sounded worse than you."))
+	return ""
+
+
+func free_can_problem(player_id: String) -> String:
+	var who: String = _player(player_id)
+	var rid: String = rover_for(who)
 	if int(_fuel_kind_day.get(who, -1)) == GameClock.get_day_index():
 		return "Bram already gave you the small can today. Sell a crop, then come back tomorrow."
 	if RoverFuel.holding(fuel_can_on_rover(rid)):
@@ -12119,10 +12137,6 @@ func buy_fuel_can(player_id: String = "") -> String:
 			return "The free can is for a tractor under 1 L, and Bram heard yours slosh. Sell a crop and buy a full can." # [PLACEHOLDER]
 	elif minf(rover_fuel_liters(rid), rover_fuel_reading(rid)) >= RoverFuel.KIND_BELOW_L:
 		return "The free can is for a tractor under 1 L. Your gauge says %s. Sell a crop and buy a full can." % RoverFuel.text(rover_fuel_reading(rid))
-	_fuel_kind_day[who] = GameClock.get_day_index()
-	fuel_in_hand[who] = RoverFuel.KIND_CAN_L
-	fuel_changed.emit()
-	post_phone("BRAM: " + _bram_fuel_line("fuel_kindness", "Four liters, on the house. The tractor sounded worse than you."))
 	return ""
 
 
