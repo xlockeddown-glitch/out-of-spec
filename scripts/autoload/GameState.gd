@@ -3076,6 +3076,9 @@ func farm_from_dict(data: Dictionary) -> String:
 	_vent_spider_told_day = 0
 	corners_told_day = -1
 	player_places.clear()
+	if self == GameState:
+		for who: String in CoopWalkers.lines.keys():
+			CoopWalkers.fishing_pose(who, "")  # a loaded farm has no line out, here or on a guest
 	_fish_bites.clear()
 	_coffee_tickets.clear()
 	_fish_last_bite.clear()

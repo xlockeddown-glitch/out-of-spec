@@ -382,7 +382,9 @@ func _open_log() -> void:
 func _input(event: InputEvent) -> void:
 	if _playing and not is_instance_valid(_over) and not PlaytestNotes.is_typing() and not Pads.is_key_down(KEY_ALT):
 		var focus: Control = get_viewport().gui_get_focus_owner()
-		if event.is_action_pressed(&"interact") or (event.is_action_pressed(&"ui_accept") and (focus == null or focus == _track)):
+		# Pad A is both: with CLOSE, LOG or BAG focused it presses that button, not the marker.
+		var on_button: bool = focus is Button and event is InputEventJoypadButton
+		if (event.is_action_pressed(&"interact") and not on_button) or (event.is_action_pressed(&"ui_accept") and (focus == null or focus == _track)):
 			_pressed = true
 			get_viewport().set_input_as_handled()
 	if not _log_mode or PlaytestNotes.is_typing():
@@ -397,7 +399,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _cast() -> void:
-	_close.grab_focus()
+	_track.grab_focus()  # not CLOSE: a second tap of pad A while waiting must not close the panel
 	_again.visible = false
 	_playing = false
 	_info.text = "Waiting for a bite..."
@@ -456,7 +458,7 @@ func _step(delta: float, press: bool) -> void:
 
 func _reel() -> void:
 	if not is_instance_valid(_over):
-		_close.grab_focus()
+		_track.grab_focus()
 	var outcome: Dictionary = _bar.result()
 	var pm: int = roundi(float(outcome["quality"]) * 1000.0) if bool(outcome["caught"]) else 0
 	var got: Variant = await FarmCommands.request(&"fish_reel", [pm])

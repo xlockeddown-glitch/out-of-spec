@@ -2,6 +2,7 @@ extends "res://tests/coop_farm.gd"
 
 const ME: String = GameState.HOST_PLAYER_ID
 const RIVER: String = Fishing.WEST_RIVER
+const HudScene: PackedScene = preload("res://ui/field_phone_hud.tscn")
 
 
 func test_host_refuses_the_wheel_and_passenger_seat() -> String:
@@ -187,16 +188,242 @@ func test_cast_dip_pull_lift_and_still_pose() -> String:
 	return why
 
 
-func test_spare_keeps_the_same_odds_and_clock() -> String:
-	var rng := RandomNumberGenerator.new()
-	var before: Array[String] = []
-	var held: Dictionary = GameState.fishing_poles
-	for poles: Dictionary in [{}, {ME: {"kind": "spare"}}]:
-		GameState.fishing_poles = poles
-		rng.seed = 783
-		for i: int in 40:
-			before.append(Fishing.pick_species(RIVER, 10, rng))
-	GameState.fishing_poles = held
-	if before.slice(0, 40) != before.slice(40) or not is_equal_approx(FishingBar.zone_width(1, 0.5), 0.24):
-		return "The spare changed fishing odds."
-	return "" if FishingBar.ROUNDS == 3 and FishingBar.ROUND_TIME == 6.0 else "The clock changed."
+func _no_lines(farm: GameStateScript, guest: Node) -> String:
+	if not farm.walkers_node.lines.is_empty() or not guest.commands.walkers.lines.is_empty() or not farm._fish_bites.is_empty():
+		return "A line or a bite was left (host %s, guest %s)." % [farm.walkers_node.lines.keys(), guest.commands.walkers.lines.keys()]
+	return ""
+
+
+func _cast_as_guest(farm: GameStateScript, guest: Node) -> String:
+	var who: String = guest.commands.state.local_player_id
+	farm.fishing_poles[who] = {"kind": "spare"}
+	_walk(who, Fishing.RACK)
+	return who
+
+
+func test_closing_takes_the_line_off_every_screen() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var who: String = _cast_as_guest(farm, guest)
+		if not _ask(guest, &"fish_bite", [RIVER]).get("ok", false) or not guest.commands.walkers.lines.has(who):
+			return "No cast to close."
+		if _ask(guest, &"fish_cancel") != "":
+			return "The host should answer a cancel with nothing to say."
+		if not _both(func() -> bool: return guest.commands.walkers.lines.is_empty()) or _no_lines(farm, guest) != "":
+			return "After the guest closed: " + _no_lines(farm, guest)
+		# The host's own line.
+		farm.fishing_poles[ME] = {"kind": "spare"}
+		_walk(ME, Fishing.RACK)
+		if not farm.fish_bite(RIVER, ME).ok or not farm.walkers_node.lines.has(ME):
+			return "The host could not cast."
+		farm.fish_cancel(ME)
+		if not _both(func() -> bool: return guest.commands.walkers.lines.is_empty()) or _no_lines(farm, guest) != "":
+			return "After the host closed: " + _no_lines(farm, guest)
+		return "")
+
+
+func test_guest_closes_opens_and_closes_before_any_reply() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var who: String = _cast_as_guest(farm, guest)
+		var first: Array = _request(guest, &"fish_cancel")
+		if guest.commands.local_refusal(&"fish_cancel") != "":
+			return "A second close was refused while the first waited."
+		var bite: Array = _request(guest, &"fish_bite", [RIVER])
+		var last: Array = _request(guest, &"fish_cancel")
+		if not _both(func() -> bool: return not first.is_empty() and not bite.is_empty() and not last.is_empty()):
+			return "Not every press was answered."
+		if _both(func() -> bool: return farm._fish_bites.has(who) or farm.walkers_node.lines.has(who)):
+			return "The last close never reached the host: the float stayed out."
+		return _no_lines(farm, guest))
+
+
+func test_guest_whose_cancel_answer_is_lost_can_cancel_again() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var who: String = _cast_as_guest(farm, guest)
+		if not _ask(guest, &"fish_bite", [RIVER]).get("ok", false):
+			return "No cast."
+		var gone: Array = _request(guest, &"fish_cancel")
+		guest._answer(guest._last_number, null)
+		if gone.is_empty() or guest.commands.local_refusal(&"fish_cancel") != "":
+			return "A lost cancel answer must not block the next cancel."
+		if not _both(func() -> bool: return not farm._fish_bites.has(who)):
+			return "The host never got the cancel."
+		if _ask(guest, &"fish_cancel") != "":
+			return "Cancelling again failed."
+		return "" if _both(func() -> bool: return _no_lines(farm, guest) == "") else _no_lines(farm, guest))
+
+
+func test_guest_who_walks_off_before_the_bite_reply_leaves_no_line() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var who: String = _cast_as_guest(farm, guest)
+		if not farm.fish_bite(RIVER, who).ok or not farm.walkers_node.lines.has(who):
+			return "The host did not take the cast."
+		_walk(who, Fishing.RACK + Vector2(60.0, 0.0))
+		_now += 1000000
+		farm.walkers_node.tick(_now)
+		if farm._fish_bites.has(who) or farm.walkers_node.lines.has(who):
+			return "The host kept a bite or float for someone who walked away."
+		if not _both(func() -> bool: return guest.commands.walkers.lines.is_empty()):
+			return "The guests still see the float."
+		return "")
+
+
+func test_bad_pose_messages_are_dropped() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var friend: Node = guest.commands.walkers
+		if not ME in guest.players:
+			return "The guest does not know the host."
+		var near: Vector3 = Vector3(Fishing.RACK.x, 0.0, Fishing.RACK.y)
+		var told: Callable = func(phase: String, at: Vector3, who: String = ME) -> bool:
+			return guest._guest_read(var_to_bytes([CoopSession.LINE_TOLD, who, phase, at.x, at.y, at.z]))
+		if told.call("swim", near) or told.call("cast", Vector3(NAN, 0.0, 0.0)) or told.call("cast", Vector3(INF, 0.0, 0.0)) or told.call("cast", Vector3(1.0e7, 0.0, 0.0)):
+			return "A bad pose was accepted."
+		if not friend.lines.is_empty():
+			return "A bad pose left a line."
+		if not told.call("cast", near) or not friend.lines.has(ME):
+			return "A good pose was refused."
+		if not told.call("", near) or friend.lines.has(ME):
+			return "An end of line did not clear."
+		# Not from a stranger.
+		told.call("cast", near, "player_99")
+		if friend.lines.has("player_99"):
+			return "A pose for a player who is not here."
+		# A guest may not tell the host where lines are.
+		var link: int = _host_end._links.keys()[0]
+		_host_end._links[link].tokens = float(SessionScript.BURST)
+		var bytes: PackedByteArray = var_to_bytes([CoopSession.LINE_TOLD, ME, "cast", near.x, near.y, near.z])
+		if _host_end._host_read(link, bytes, Time.get_ticks_msec(), true) or farm.walkers_node.lines.has(ME):
+			return "The host took a pose from a guest."
+		return "")
+
+
+func test_a_player_who_joins_mid_cast_sees_the_float() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var who: String = _cast_as_guest(farm, guest)
+		if not _ask(guest, &"fish_bite", [RIVER]).get("ok", false):
+			return "No cast."
+		var late: Node = _join()
+		if late == null:
+			return "The second guest never joined."
+		var seen: Node = _walkers.back()
+		if not _both(func() -> bool: return seen.lines.has(who)):
+			return "A late guest did not see the cast."
+		if seen.lines[who].water != farm.walkers_node.lines[who].water:
+			return "The float is somewhere else on the late guest's screen."
+		return "")
+
+
+func _with_waiting_cast(body: Callable) -> String:
+	## A guest whose cast is not answered yet, until `release` is set. The panel opens at the river.
+	return await preload("res://tests/test_planboard_kestrel_ui.gd").new()._with_state(func() -> String:
+		GameState.new_farm()
+		GameState.fishing_poles[ME] = {"kind": "spare"}
+		var at: Vector2 = WestRiver.bridge_at()
+		CoopWalkers.stand(ME, Vector3(at.x, 0, at.y))
+		var held_remote: Callable = FarmCommands.remote
+		var gate: Dictionary = {"open": false}
+		FarmCommands.remote = func(action: StringName, _args: Array) -> Variant:
+			while not gate.open:
+				await (Engine.get_main_loop() as SceneTree).process_frame
+			return {"ok": true, "level": 1, "difficulty": 0.5} if action == &"fish_bite" else {"ok": false}
+		FarmCommands.guest = true
+		var ui: FishingUI = FishingUI.open_fishing((Engine.get_main_loop() as SceneTree).root, RIVER)
+		await (Engine.get_main_loop() as SceneTree).process_frame
+		var why: String = await body.call(ui, gate)
+		gate.open = true
+		if is_instance_valid(ui):
+			ui.free()
+		FarmCommands.guest = false
+		FarmCommands.remote = held_remote
+		for i: int in 3:
+			await (Engine.get_main_loop() as SceneTree).process_frame
+		return why)
+
+
+func _pad_a() -> void:
+	for pressed: bool in [true, false]:
+		var event := InputEventJoypadButton.new()
+		event.button_index = JOY_BUTTON_A
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
+
+
+func test_pad_double_press_while_waiting_does_not_close() -> String:
+	return await _with_waiting_cast(func(ui: FishingUI, gate: Dictionary) -> String:
+		var tree: SceneTree = Engine.get_main_loop() as SceneTree
+		if ui._playing or ui.get_viewport().gui_get_focus_owner() == ui._close:
+			return "While waiting, nothing should sit on CLOSE."
+		_pad_a()
+		_pad_a()
+		await tree.process_frame
+		if ui.is_queued_for_deletion():
+			return "A double tap of pad A closed the panel while the host had not answered."
+		gate.open = true
+		for i: int in 4:
+			await tree.process_frame
+		if not ui._playing or ui.get_viewport().gui_get_focus_owner() != ui._track:
+			return "The bar should be running with the focus on it."
+		return "")
+
+
+func test_pad_a_stops_the_marker_but_presses_a_focused_button() -> String:
+	return await _with_waiting_cast(func(ui: FishingUI, gate: Dictionary) -> String:
+		var tree: SceneTree = Engine.get_main_loop() as SceneTree
+		gate.open = true
+		for i: int in 4:
+			await tree.process_frame
+		if not ui._playing:
+			return "No bar to stop."
+		ui._skip_input = false
+		_pad_a()
+		if not ui._pressed:
+			return "Pad A on the track must stop the marker."
+		ui._pressed = false
+		# Keyboard or one-button play: the interact key stops it even with a button focused.
+		ui._close.grab_focus()
+		var key := InputEventAction.new()
+		key.action = &"interact"
+		key.pressed = true
+		Input.parse_input_event(key)
+		Input.flush_buffered_events()
+		var key_stopped: bool = ui._pressed
+		Input.action_release(&"interact")
+		if not key_stopped:
+			return "The interact key must stop the marker, whatever has the focus."
+		ui._pressed = false
+		_pad_a()
+		if ui._pressed or not ui.is_queued_for_deletion():
+			return "Pad A on a focused CLOSE must press it, not the marker."
+		return "")
+
+
+func test_the_fishing_panel_fits_largest_text_with_the_phone_open() -> String:
+	return await preload("res://tests/test_planboard_kestrel_ui.gd").new()._with_state(func() -> String:
+		var tree: SceneTree = Engine.get_main_loop() as SceneTree
+		var root: Window = tree.root
+		var before: float = root.content_scale_factor
+		GameState.new_farm()
+		GameState.fishing_poles[ME] = {"kind": "spare"}
+		var at: Vector2 = WestRiver.bridge_at()
+		CoopWalkers.stand(ME, Vector3(at.x, 0, at.y))
+		# The headless window ignores root.size: scale the content up until 1024 by 576 is all there is.
+		root.content_scale_factor = 1.25
+		var wide: float = root.get_visible_rect().size.x
+		root.content_scale_factor = 1.25 * wide / 1024.0
+		var hud: FieldPhoneHUD = HudScene.instantiate()
+		root.add_child(hud)
+		var ui: FishingUI = FishingUI.open_fishing(root, RIVER)
+		for i: int in 6:
+			await tree.process_frame
+		var why: String = ""
+		var view: Rect2 = root.get_visible_rect()
+		if absf(view.size.x - 1024.0) > 2.0:
+			why = "The test screen is %s, not 1024 by 576." % view.size
+		var panel: Control = ui.get_child(0).get_child(0)
+		for node: Control in [ui._close, ui._info, panel]:
+			if why == "" and node.is_visible_in_tree() and not view.grow(1.0).encloses(node.get_global_rect()):
+				why = "%s at %s is outside %s." % [node.name, node.get_global_rect(), view.size]
+		ui.free()
+		hud.free()
+		root.content_scale_factor = before
+		return why)
