@@ -84,16 +84,8 @@ const NEXT: String = "NEXT"
 const EXPOSURE_TERM: String = "DRIFT: how much of the farm rests on instruments that are overdue or recalled."
 ## Tallest the job list grows before it scrolls, px.
 const JOBS_MAX_HEIGHT: float = 130.0 # before PHONE_SCALE; [PLACEHOLDER] five offers scroll
-## The dispatch log keeps room for six lines while the job list can still shrink, px (before PHONE_SCALE).
-const LOG_MIN_HEIGHT: float = 188.0 # [PLACEHOLDER]
-## Where everything has shrunk and the phone is still too tall (a larger text size), these go, in this
-## order: what says nothing about the farm, then the Loom's key, which the keyboard and the actions menu have too.
-const TRIMMINGS: Array[NodePath] = [^"Title", ^"Sep1", ^"Sep2", ^"LoomButton"]
-## Two whole lines of the job list, px (before PHONE_SCALE).
-const SCROLL_MIN_HEIGHT: float = 44.0
-## [PLACEHOLDER] A full right-stick push scrolls the dispatch log this fast, px per second.
+## [PLACEHOLDER] A full right-stick push scrolls the active page this fast, px per second.
 const LOG_STICK_SPEED: float = 600.0
-const TIGHT_SEPARATION: int = 4
 const COLOR_BAR_ON := DriftingSensor.COLOR_IN_BAND
 const COLOR_BAR_OFF := ScopeTheme.GLASS_LINE
 const COLOR_OK := DriftingSensor.COLOR_IN_BAND
@@ -102,10 +94,6 @@ const COLOR_FAIL := DriftingSensor.COLOR_OUT_OF_TOLERANCE
 
 var _log_lines: PackedStringArray = []
 var _log_capacity: int = MAX_LOG_LINES
-var _log_scroll_anchor: int = 0
-var _log_scroll_origin: float = 0.0
-var _log_scroll_kept: int = 0
-var _log_scroll_restore_pending: bool = false
 ## The fraction of a pixel the stick scroll has not applied yet.
 var _log_stick_carry: float = 0.0
 ## Bram's Tier 1 buttons, built in code under the trade button.
@@ -140,9 +128,8 @@ var _fuel_label: Label
 var _gauge_label: Label
 ## Accepted jobs and today's offers, under the credibility row.
 var _jobs_box: VBoxContainer
-## Holds _jobs_box; scrolls when the jobs are taller than JOBS_MAX_HEIGHT.
+## Holds _jobs_box inside TasksPage (non-scrolling; PageScroll scrolls the page body).
 var _jobs_scroll: ScrollContainer
-var _jobs_cap: float = INF
 var _fit_queued: bool = false
 var _fit_passes: int = 0
 ## Far more than a settling phone needs (a handful); only an endless one gets here.
@@ -299,8 +286,7 @@ var _bay_back_button: Button
 var _bay_banner_button: Button
 var _bay_present: bool = false
 var _bay_open: bool = false
-var _reveal_action: StringName = &""
-var _tab_stick_held: bool = false
+var _open_quest_signature: PackedStringArray = []
 
 
 func _shortcut(words: String, act: Callable) -> Button:
@@ -476,6 +462,7 @@ func _switch(animate: bool = true) -> void:
 			_update_comms_dot()
 		_draw_log()
 		_queue_fit_to_viewport()
+	_update_zero_pulse()
 	if _slide:
 		_slide.kill()
 		_slide = null
@@ -984,31 +971,38 @@ func _refresh_quests_card() -> void:
 		_daily_ask_label.show()
 	else:
 		_daily_ask_label.hide()
-	for child: Node in _open_quests_box.get_children():
-		_open_quests_box.remove_child(child)
-		child.queue_free()
-	var shown_count: int = 0
+	var entries: Array[Dictionary] = []
+	var sig: PackedStringArray = []
 	for row: Dictionary in open_rows:
 		var qid: String = str(row.get("id", ""))
 		if qid == "" or qid == guided_id:
 			continue
-		if shown_count >= MAX_OPEN_QUESTS_SHOWN:
+		if entries.size() >= MAX_OPEN_QUESTS_SHOWN:
 			break
 		var title: String = str(row.get("title", qid))
 		var step: String = QuestLog.step_text(row)
-		var btn := Button.new()
-		btn.name = "PinQuest_" + qid
-		btn.theme_type_variation = ScopeTheme.PHONE_KEY_OUTLINE
-		btn.focus_mode = Control.FOCUS_ALL
-		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_size_key(btn, 13)
-		btn.text = PlayerText.glue(("PINNED · " if qid == pinned_id else "PIN · ") + title + ("" if step == "" else " - " + step))
-		btn.pressed.connect(func() -> void: QuestPin.pin(qid))
-		_open_quests_box.add_child(btn)
-		shown_count += 1
-	_quests_card.visible = _pinned_label.visible or _daily_ask_label.visible or shown_count > 0
+		var label_text: String = PlayerText.glue(("PINNED · " if qid == pinned_id else "PIN · ") + title + ("" if step == "" else " - " + step))
+		entries.append({"id": qid, "text": label_text})
+		sig.append(qid + "|" + label_text)
+	if sig != _open_quest_signature:
+		_open_quest_signature = sig
+		for child: Node in _open_quests_box.get_children():
+			_open_quests_box.remove_child(child)
+			child.queue_free()
+		for entry: Dictionary in entries:
+			var qid: String = str(entry["id"])
+			var btn := Button.new()
+			btn.name = "PinQuest_" + qid
+			btn.theme_type_variation = ScopeTheme.PHONE_KEY_OUTLINE
+			btn.focus_mode = Control.FOCUS_ALL
+			btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			_size_key(btn, 13)
+			btn.text = str(entry["text"])
+			btn.pressed.connect(func() -> void: QuestPin.pin(qid))
+			_open_quests_box.add_child(btn)
+	_quests_card.visible = _pinned_label.visible or _daily_ask_label.visible or not entries.is_empty()
 
 
 func _refresh_tanks_card() -> void:
@@ -1230,6 +1224,7 @@ func _build_pages() -> void:
 	_page_scroll = ScrollContainer.new()
 	_page_scroll.name = "PageScroll"
 	_page_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_page_scroll.custom_minimum_size = Vector2(0, scaled(60.0))
 	_page_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_page_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	content.add_child(_page_scroll)
@@ -2251,7 +2246,6 @@ func _fit_to_viewport() -> void:
 
 func _fit_once() -> void:
 	_fit_runs += 1
-	_jobs_cap = INF
 	_show_readings()
 	var content: VBoxContainer = _bezel.get_node("Screen/Content")
 	content.add_theme_constant_override("separation", roundi(scaled(8.0)))
@@ -2335,14 +2329,6 @@ func _log_page_step() -> int:
 func _scroll_log_by(pixels: int) -> void:
 	var before: int = _log_scroll.scroll_vertical
 	_log_scroll.scroll_vertical = clampi(before + pixels, 0, _log_scroll_limit())
-	# _restore_log_scroll puts the reader back from _log_scroll_kept once the new
-	# line has its height. A key or the stick in that window has to live in the
-	# kept value, or the restore wipes it and the log jumps.
-	if _log_scroll.scroll_vertical == 0:
-		# Back at the newest line, even if the reader scrolls down again before restore.
-		_log_scroll_anchor = 0
-	elif _log_scroll_anchor > 0:
-		_log_scroll_kept += _log_scroll.scroll_vertical - before
 
 
 ## Page Up and Page Down move one page. A held key repeats, because key echo is a
@@ -2460,10 +2446,7 @@ func _draw_log() -> void:
 		_comms_list.add_child(box)
 
 
-## Follow the previous first character after the wrapped label and scrollbar settle.
-func _restore_log_scroll() -> void:
-	_log_scroll_restore_pending = false
-	_log_scroll_anchor = 0
+
 
 
 ## Old saves replay lines without timestamps; never invent a time for them.
@@ -2597,6 +2580,19 @@ func push_log(line: String, refused: bool = false) -> void:
 	_queue_fit_to_viewport()
 
 
+func _update_zero_pulse() -> void:
+	if _pulse_tween != null:
+		_pulse_tween.kill()
+		_pulse_tween = null
+	if _zero_button == null:
+		return
+	_zero_button.modulate.a = 1.0
+	if _status_color == COLOR_FAIL and not put_away and not GameSettings.reduced_effects() and is_inside_tree():
+		_pulse_tween = create_tween().set_loops()
+		_pulse_tween.tween_property(_zero_button, "modulate:a", 0.78, 0.75).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_pulse_tween.tween_property(_zero_button, "modulate:a", 1.0, 0.75).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
 func _set_status(text: String, color: Color) -> void:
 	_status_label.text = text
 	# The state is the chip (dark pill, state colour); the reading stays dark ink.
@@ -2607,3 +2603,4 @@ func _set_status(text: String, color: Color) -> void:
 		_refresh_strip()
 		_status_label.add_theme_color_override(&"font_color", color)
 		_status_chip.add_theme_stylebox_override(&"panel", _chip_styles[color])
+		_update_zero_pulse()
