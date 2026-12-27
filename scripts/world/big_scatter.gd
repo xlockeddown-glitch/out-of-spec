@@ -140,7 +140,7 @@ static func _cell_prop(world_seed: int, cell: Vector2i, roll: int, packed: bool,
 	for z: int in across:
 		for x: int in across:
 			var terrain_cell: Vector2i = first + Vector2i(x, z)
-			if clearance.has(terrain_cell):
+			if GolfCart.SITE.has_point(terrain_cell) or clearance.has(terrain_cell):
 				return {}
 			var centre: Vector2 = (Vector2(terrain_cell) + Vector2.ONE * 0.5) * Terrain.CELL_M
 			if SurfaceScatter.in_open_band(centre, BiomeData.biome_at(centre)):

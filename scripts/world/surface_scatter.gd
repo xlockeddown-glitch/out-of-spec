@@ -509,7 +509,7 @@ static func _cell_props(world_seed: int, cx: int, cz: int,
 	for z: int in across:
 		for x: int in across:
 			var cell: Vector2i = first + Vector2i(x, z)
-			if _is_blocked(world_seed, cell) or (include_lab_quarter_clearance and lab_quarter_blocked().has(cell)):
+			if GolfCart.SITE.has_point(cell) or _is_blocked(world_seed, cell) or (include_lab_quarter_clearance and lab_quarter_blocked().has(cell)):
 				return out
 	var middle: Vector2 = Vector2(corner) + Vector2.ONE * (CELL_M * 0.5)
 	var biome: StringName = BiomeData.biome_at(middle)

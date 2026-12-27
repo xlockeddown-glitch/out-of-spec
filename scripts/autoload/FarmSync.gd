@@ -175,6 +175,7 @@ const SHOWN_BY: Dictionary = {
 	&"letters_changed": ["letters"],
 	&"rides_changed": ["rides"],
 	&"ride_charge_changed": ["ride_used"],
+	&"carts_changed": ["carts"],
 	&"fishing_poles_changed": ["fishing_poles"],
 	&"fish_paid_changed": ["fish_paid"],
 }

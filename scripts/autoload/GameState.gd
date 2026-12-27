@@ -78,6 +78,7 @@ signal hydro_changed  # hydro_trays changed (slice 328B)
 signal fish_market_changed  # fish_market changed: a catch was sold
 signal rides_changed
 signal ride_charge_changed
+signal carts_changed
 signal fishing_poles_changed
 signal fish_paid_changed  # fish_paid changed: the Deep water notebook tab can appear (slice 712)
 signal trade_changed  # trade_day or trade_log changed (slice 328B)
@@ -1490,6 +1491,7 @@ var skill_picks: Dictionary = {}
 ## { player: { species: { count, best_cm, best_kg, best_stars } } } and fish bag
 ## { player: { species: [[length_cm, weight_kg, stars, fish id number], ...] } }. Nothing here is shared.
 var rides: Dictionary = {}
+var carts: Dictionary = {}
 var ride_used: Dictionary = {}
 var _ride_m_left: Dictionary = {}
 var fishing_poles: Dictionary = {}  # loaners, parts in progress and finished poles
@@ -2205,7 +2207,7 @@ const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "s
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
 	"robot_proposals", "rejection_paid",
-	"fish_market", "fishing_poles", "rides", "_ride_m_left", "ride_used", "skip_day", "skip_records", "bottle_post",
+	"fish_market", "fishing_poles", "rides", "_ride_m_left", "ride_used", "carts", "skip_day", "skip_records", "bottle_post",
 	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "npc_moods", "npc_bonds", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "trip_on_foot", "_ore_at_entry", "zones_unlocked",
@@ -2922,6 +2924,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 	var fishing_problem: String = Fishing.saved_problem(data)
 	if fishing_problem != "":
 		return fishing_problem
+	if not GolfCart.valid(data.get("carts", {}), guests.values()):
+		return "Invalid carts."
 	if not FirstWheels.valid(data.get("rides", {}), data.get("_ride_m_left", {}), guests.values(), floori(umbra_now) + 1, data.get("ride_used", {})):
 		return "Invalid rides or riding distance."
 	var pole_problem: String = Fishing.poles_problem(data.get("fishing_poles", {}), data.get("guest_ids", {}).values())
@@ -3166,6 +3170,11 @@ func farm_from_dict(data: Dictionary) -> String:
 	_hold_deep_rover()
 	RiverSave.settle(self)
 	_nudge_surface_rovers()
+	if not FarmCommands.guest:
+		for who: String in carts:
+			var safe := GolfCart.parking(self, who, carts[who].at)
+			if safe.is_finite():
+				carts[who].at = safe
 	_skid_last = []
 	finds_taken = ZoneDepth.prune(finds_taken, GameClock.get_day_index())
 	pools_drained = ZoneDepth.prune(pools_drained, GameClock.get_day_index())
@@ -3255,6 +3264,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	farm_loaded.emit()
 	rides_changed.emit()
 	ride_charge_changed.emit()
+	carts_changed.emit()
 	fishing_poles_changed.emit()
 	npc_moods_changed.emit()
 	lab_xp_changed.emit()
@@ -5758,6 +5768,8 @@ func _forget_a_guest(players: Array[String]) -> void:
 			_ride_m_left.erase(player_id)
 			if ride_used.erase(player_id):
 				ride_charge_changed.emit()
+			if carts.erase(player_id):
+				carts_changed.emit()
 			if rides.erase(player_id):
 				rides_changed.emit()
 			if fishing_poles.erase(player_id):
@@ -8668,6 +8680,10 @@ func _on_day_started(day: int) -> void:
 	olympus_markers = OlympusDepth.prune_markers(olympus_markers, day)
 	if olympus_markers.size() != markers_before:
 		olympus_changed.emit()
+	if not FarmCommands.guest and not carts.is_empty():
+		for row: Dictionary in carts.values():
+			row.used = 0.0
+		carts_changed.emit()
 	if not FarmCommands.guest and not ride_used.is_empty():
 		ride_used = {}
 		ride_charge_changed.emit()
@@ -12354,6 +12370,20 @@ func buy_scooter(player_id: String = "") -> String:
 		return why
 	add_credits(-FirstWheels.PRICE_CR)
 	_give_ride(who, FirstWheels.SCOOTER)
+	return ""
+
+
+func buy_cart(player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	var why := GolfCart.problem(self, who)
+	if why != "":
+		return why
+	var at := GolfCart.parking(self, who)
+	if not at.is_finite():
+		return "No room beside the bay."
+	carts[who] = {"at": at, "used": 0.0}
+	add_credits(-GolfCart.PRICE)
+	carts_changed.emit()
 	return ""
 
 
@@ -17864,6 +17894,11 @@ const STONE_IN_THE_WAY: String = "Stone is built here. Take it up first."
 ## `cached` (the outline, every frame) reuses the beside-the-pad answer, which
 ## copies the dug cells, until the ground, the stone or the pockets change.
 func dig_problem(at: Vector2i, cached: bool = false) -> String:
+	if GolfCart.SITE.has_point(at):
+		return GolfCart.KEEP
+	for row: Dictionary in carts.values():
+		if GolfCart.bounds(row.at).grow(1.0).intersects(Rect2(Vector2(at * Terrain.CELL_M), Vector2.ONE * Terrain.CELL_M)):
+			return GolfCart.KEEP
 	if SurveyNails.SITE.has_point(at):
 		return SurveyNails.KEEP
 	if ColonyRuin.on_footprint(at):  # slice 324: the entrance and pad are laid on undug ground
