@@ -316,6 +316,9 @@ func test_bench_with_phone_and_each_device() -> String:
 		var scale_before: float = root.content_scale_factor
 		var mode: int = MinigameSettings.mode()
 		var blocked: bool = RoverController.input_blocked
+		var away: bool = GameSettings.put_away()
+		if away:
+			GameSettings.toggle_phone()
 		var hud: FieldPhoneHUD = preload("res://ui/field_phone_hud.tscn").instantiate()
 		GameState.new_farm()
 		GameState.stone = 10
@@ -386,6 +389,8 @@ func test_bench_with_phone_and_each_device() -> String:
 			why += " Could not leave the bench."
 		ui.free()
 		hud.free()
+		if away:
+			GameSettings.toggle_phone()
 		MinigameSettings.set_mode(mode)
 		root.content_scale_factor = scale_before
 		return why)
@@ -593,6 +598,33 @@ func test_every_way_out_of_a_round_is_free() -> String:
 		return "" if not ui.visible else "The next Esc must close the page.")
 
 
+## Once the score is on show, Esc and the Cancel button keep it: the part is paid for and fitted.
+func test_leaving_a_result_keeps_the_part() -> String:
+	return await _at_page(func(ui: Bench) -> String:
+		var esc := InputEventKey.new()
+		esc.keycode = KEY_ESCAPE
+		for i: int in 2:
+			ui._start(i)
+			var game: Control = ui._game
+			if game == null:
+				return "No round to finish."
+			var scores: Array[int] = []
+			game.finished.connect(func(score: int) -> void: scores.append(score))
+			game._score = 70
+			game._stage = game.Stage.RESULT
+			if i == 0:
+				await _send(esc)
+			else:
+				ui._cancel_key.pressed.emit()
+			for _frame: int in 3:
+				await (Engine.get_main_loop() as SceneTree).process_frame
+			if scores != [70] or ui._note.text == "Canceled. No materials used.":
+				return "Round %d threw away its result: %s, %s" % [i, scores, ui._note.text]
+			if not ui.visible or ui._game != null:
+				return "Round %d must end on the bench page." % i
+		return "")
+
+
 ## Every text the page can show keeps clear of the buttons, at both text sizes with the phone out.
 func test_no_words_reach_a_button() -> String:
 	return await _at_page(func(ui: Bench) -> String:
@@ -725,6 +757,8 @@ func test_the_bench_keeps_its_ground() -> String:
 	for world_seed: int in [0, 7, 99, 424242]:
 		if Terrain.dig_problem(cell, none, world_seed, none) != Fishing.BENCH_REFUSAL:
 			return "Could dig under the bench."
+		if cell in OrePocket.cells(world_seed):
+			return "An ore pocket under the bench."
 		if StonePieces.problem(cell, 0, none, [], none, world_seed) != Fishing.BENCH_REFUSAL or Structures.bare_ground_problem(cell, world_seed) != Fishing.BENCH_REFUSAL:
 			return "Could build on the bench."
 		# The bench and a meter around it.

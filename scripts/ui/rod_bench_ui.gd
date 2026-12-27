@@ -55,7 +55,7 @@ func _ready() -> void:
 	_round.size = Vector2(960, 660)
 	_round.hide()
 	_cancel_key = _key(_round, Vector2(370, 594), 220, _cancel)
-	_cancel_key.text = "Cancel  [Esc]"
+	_cancel_key.text = "Cancel  [%s]" % Controls.short_prompt(&"ui_cancel")
 	var badge: Label = ScopeTheme.badge(&"ui_cancel")
 	_cancel_key.add_child(badge)
 	_cancel_key.add_child(FieldPanel.BadgeKeeper.new(badge))
@@ -148,9 +148,17 @@ func close() -> void:
 		_before.grab_focus()
 
 
+## The round is over and shows its score: from here Cancel and Esc keep it.
+func _on_result() -> bool:
+	return _game._stage == _game.Stage.RESULT
+
+
 ## Back out of a round to the bench page. Nothing is spent.
 func _cancel() -> void:
 	if _game == null:
+		return
+	if _on_result():
+		_game.skip()
 		return
 	_drop()
 	_refresh()
