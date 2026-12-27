@@ -804,7 +804,7 @@
       "offer": { "when": "always" },
       "offer_line": "npcs/orin/quests/two_sunsets_offer",
       "steps": [
-        { "id": "night", "text": "Sleep at the Lava Tubes camp. It uses one night's supplies, sold at the camp.",
+        { "id": "night", "text": "Park at the Lava Tubes camp and sleep. It uses a night's supplies, sold there.",
           "check": "counter", "counter": "camp_night" }
       ],
       "rewards": { "xp_certificate": 30, "phone": "npcs/orin/quests/two_sunsets_done" }
@@ -971,7 +971,7 @@
       "offer_line": "npcs/vance/quests/the_sump_sample_offer",
       "any_order": true,
       "steps": [
-        { "id": "night", "text": "Sleep at the Flooded Aquifer camp. It uses one night's supplies, sold at the camp.",
+        { "id": "night", "text": "Park at the Flooded Aquifer camp and sleep. It uses a night's supplies, sold there.",
           "check": "counter", "counter": "camp_night_flooded_aquifer" },
         { "id": "sample", "text": "Take one find from the Flooded Aquifer's depths.",
           "check": "counter", "counter": "take_aquifer_find" }
@@ -996,7 +996,7 @@
       "offer": { "when": "counter", "counter": "reached_ice_caves", "at_least": 1 },
       "offer_line": "npcs/orin/quests/a_night_on_the_ice_offer",
       "steps": [
-        { "id": "night", "text": "Sleep at the Polar Ice Caves camp. It uses one night's supplies, sold at the camp.",
+        { "id": "night", "text": "Park at the Polar Ice Caves camp and sleep. It uses a night's supplies, sold there.",
           "check": "counter", "counter": "camp_night_ice_caves" }
       ],
       "rewards": { "xp_certificate": 30, "phone": "npcs/orin/quests/a_night_on_the_ice_done" }
@@ -1008,7 +1008,7 @@
       "offer_line": "npcs/bram/quests/night_shift_in_the_mine_offer",
       "any_order": true,
       "steps": [
-        { "id": "night", "text": "Sleep at the Abandoned Colony Mine camp. It uses one night's supplies, sold at the camp.",
+        { "id": "night", "text": "Park at the Abandoned Colony Mine camp and sleep. It uses a night's supplies, sold there.",
           "check": "counter", "counter": "camp_night_colony_mine" },
         { "id": "find", "text": "Take one find from the Abandoned Colony Mine's depths.",
           "check": "counter", "counter": "take_mine_find" }
@@ -1021,7 +1021,7 @@
       "offer": { "when": "counter", "counter": "reached_polar_caps", "at_least": 1 },
       "offer_line": "npcs/orin/quests/a_night_at_the_pole_offer",
       "steps": [
-        { "id": "night", "text": "Sleep at the Polar Caps camp. It uses one night's supplies, sold at the camp.",
+        { "id": "night", "text": "Park at the Polar Caps camp and sleep. It uses a night's supplies, sold there.",
           "check": "counter", "counter": "camp_night_polar_caps" }
       ],
       "rewards": { "xp_certificate": 30, "phone": "npcs/orin/quests/a_night_at_the_pole_done" }
@@ -1036,7 +1036,7 @@
       "offer": { "when": "always" },
       "offer_line": "npcs/odalys/quests/gossamer_link_offer",
       "steps": [
-        { "id": "seat_silk", "text": "Seat a whole Orbital Silk-Spinner spool in the dish. Kestrel sells them on flare nights.",
+        { "id": "seat_silk", "text": "Seat an Orbital Silk-Spinner spool in the dish. Kestrel sells the spider on flare nights.",
           "check": "relay_spool", "species": "orbital_silk_spinner" },
         { "id": "calibrate_dish", "text": "Complete 1 traceable, on-time calibration of the relay dish azimuth.",
           "check": "count", "log": "cal_log",
@@ -1960,7 +1960,7 @@
       "offer": { "when": "counter", "counter": "reached_valles_marineris", "at_least": 1 },
       "offer_line": "npcs/vance/quests/a_night_in_the_wind_offer",
       "steps": [
-        { "id": "night", "text": "Sleep at the Valles Marineris camp. It uses one night's supplies, sold at the camp.",
+        { "id": "night", "text": "Park at the Valles Marineris camp and sleep. It uses a night's supplies, sold there.",
           "check": "counter", "counter": "camp_night_valles_marineris" }
       ],
       "rewards": { "xp_certificate": 50, "phone": "npcs/vance/quests/a_night_in_the_wind_done" }
@@ -1971,7 +1971,7 @@
       "offer": { "when": "counter", "counter": "reached_olympus_caves", "at_least": 1 },
       "offer_line": "npcs/bram/quests/stars_through_the_roof_offer",
       "steps": [
-        { "id": "night", "text": "Sleep at the Olympus Mons camp. It uses one night's supplies, sold at the camp.",
+        { "id": "night", "text": "Park at the Olympus Mons camp and sleep. It uses a night's supplies, sold there.",
           "check": "counter", "counter": "camp_night_olympus_caves" }
       ],
       "rewards": { "xp_certificate": 55, "phone": "npcs/bram/quests/stars_through_the_roof_done" }

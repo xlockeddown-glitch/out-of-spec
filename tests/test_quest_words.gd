@@ -225,8 +225,9 @@ func test_a_step_names_what_a_night_and_a_calibration_need() -> String:
 					return "%s: the offer does not say that one after an untraceable adjustment does not count: %s" % [quest["id"], offer]
 			if str(step.get("counter", "")).begins_with("camp_night"):
 				nights += 1
-				if not "one night's supplies" in str(step["text"]) or not "sold at the camp" in str(step["text"]):
-					return "%s does not say that the night uses supplies, or where they are sold: %s" % [quest["id"], step["text"]]
+				for said: String in ["Park at the ", "a night's supplies", "sold there"]:
+					if not said in str(step["text"]):
+						return "%s does not say '%s': park there first, and what the night uses: %s" % [quest["id"], said, step["text"]]
 	if strict_steps != 3:
 		return "%d steps count only evidence for the interval, not 3." % strict_steps
 	if nights != 7:
