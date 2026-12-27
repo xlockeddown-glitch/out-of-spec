@@ -16,6 +16,7 @@ const ART := [
 	"....####.......#.#.#.#.....#..#..#......#####...",
 	"...######......#....#......######.......####....",
 ]
+const RARE_CELLS := 4
 var brush := Vector2(5, 1)
 var direction := Vector2i.RIGHT
 var picture: Array[int] = []
@@ -55,8 +56,14 @@ func stage() -> int:
 
 func result() -> int:
 	if band == 3:
-		return maxi(0, clean.size() * 50 + (2 - puffs) * 150 + int(level) * 400 - scuffs.size() * 60)
+		# Taps and a good lift alone never win it: most of the shape must be bare.
+		return clampi(clean.size() * 50 + (2 - puffs) * 150 + int(level) * 400 - scuffs.size() * 60, 0, 1000 if clean.size() >= RARE_CELLS else 699)
 	return maxi(0, roundi(1000.0 * clean.size() / picture.size()) - scuffs.size() * 60)
+
+## A press and release that both came between two frames.
+func tap(target: Vector2) -> void:
+	for down: bool in [false, true, false]:
+		step(0.001 if down else 0.0, target, down)
 
 func step(delta: float, target: Vector2, down: bool) -> void:
 	if finished:

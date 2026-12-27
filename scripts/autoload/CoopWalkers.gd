@@ -1893,6 +1893,10 @@ func _on_player_joined(player_id: String) -> void:
 			var round: Dictionary = farm._foraging[who]
 			if round.mode != MinigameSettings.Mode.OFF:
 				session.tell_pick(who, "forage", round.id, round.style, round.mode, player_id)
+		for who: String in farm._brushing:
+			var turn: Dictionary = farm._brushing[who]
+			if not turn.off:
+				session.tell_pick(who, "shape", str(turn.slot), "brush", turn.mode, player_id)
 		for who: String in pet_poses:
 			var pet: PetMoment = pet_poses[who]
 			session.tell_pet(who, pet.species, pet.phase, pet.mode, pet.rich, player_id)

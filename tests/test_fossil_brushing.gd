@@ -264,3 +264,286 @@ func test_patch_bed_and_reload() -> String:
 	view.free()
 	GameSettings.set_reduced_effects(reduced)
 	return why if page._closed and page.bar == null else "Brush survived reload."
+
+func test_rare_needs_brushing() -> String:
+	for swept: int in [0, 3, 4]:
+		var bar := ShapeBar.new("Round Friend", 3, 0)
+		for i: int in bar.picture.slice(0, swept):
+			var at := Vector2(i % 12, i / 12)
+			bar.brush = at
+			bar.step(0.25, at, false)
+			bar.step(0.12, at, true)
+		bar.brush = Vector2.ZERO
+		bar.step(3.6 - bar.elapsed, Vector2.ZERO, false)
+		bar.tap(Vector2.ZERO)
+		bar.tap(Vector2.ZERO)
+		bar.step(1.5, Vector2.ZERO, false)
+		bar.step(0.6, Vector2.ZERO, true)
+		bar.step(2, Vector2.ZERO, false)
+		if not bar.finished or not bar.level or bar.puffs != 0 or bar.clean.size() != swept or (bar.result() >= 700) != (swept == 4):
+			return "%d swept scored %d." % [swept, bar.result()]
+		bar.level = false
+		if bar.result() >= 700:
+			return "Won without the lift."
+	return ""
+
+func test_future_day_loses_only_its_day() -> String:
+	return Ground.new()._with_farm(func(farm: GameStateScript, _today: Array[Dictionary]) -> String:
+		var day := GameClock.get_day_index()
+		var slot := 0 if OldShapes.layer(384, day, 0, 1) != 3 else 1
+		var saved := farm.farm_to_dict()
+		for ahead: int in [0, 1, 500, SurveyNails.LIMIT - day]:
+			saved.old_shapes = {"day": day + ahead, "done": {ME: [slot]}, "found": ["Leaf Print"]}
+			if farm.farm_dict_problem(saved, {}, GameClock.elapsed_days) != "" or farm.farm_from_dict(saved) != "":
+				return "Refused the save."
+			Ground.new()._stand(farm, OldShapes.sites(384, day)[slot])
+			if farm.old_shapes.found != ["Leaf Print"] or farm.old_shapes.day != day or farm.shape_start(slot, day, 0, true).ok != (ahead > 0):
+				return "Wrong record %d days ahead." % ahead
+		return "")
+
+func test_late_lost_and_repeated_requests() -> String:
+	return _play(_travel)
+
+func _travel(farm: GameStateScript, guest: Node) -> String:
+	var who: String = guest.commands.state.local_player_id
+	var day := GameClock.get_day_index()
+	while OldShapes.layer(384, day, 0, 1) == 3 or OldShapes.layer(384, day, 1, 1) == 3:
+		day += 1
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 8.0)
+	farm.give_skill_xp("archaeology", farm.xp_for_level(40), who)
+	for link: Dictionary in _host_end._links.values():
+		link.tokens = float(SessionScript.BURST)
+	_walk(who, OldShapes.sites(384, day)[0])
+	# Ten seconds of travel on top of a full round is in time; a minute is not.
+	for late: int in [60000, 10000]:
+		var turn: Dictionary = _ask(guest, &"shape_start", [0, day, 0, true])
+		if not turn.ok:
+			return "No start: %s" % [turn]
+		var early: Variant = _ask(guest, &"shape_finish", [turn.ticket, 1000])
+		if early.ok or farm._brushing.has(who):
+			return "Too fast."
+		turn = _ask(guest, &"shape_start", [0, day, 0, true])
+		farm._brushing[who].from -= 12000 + late
+		farm._brushing[who].until -= 12000 + late
+		if late == 10000:
+			# Leaving while the finish travels: paid once, and nothing stays open.
+			var before := farm.skill_xp("archaeology", who)
+			var told: Array = []
+			guest.late_answer.connect(func(action: StringName, args: Array, answer: Variant) -> void: told.append([action, args, answer]))
+			guest.answer_timeout_ms = -1
+			var lost := _request(guest, &"shape_finish", [turn.ticket, 700])
+			_request(guest, &"shape_cancel")
+			if not _both(func() -> bool: return not told.is_empty()):
+				return "The late finish was never told."
+			guest.answer_timeout_ms = 3000
+			var paid := farm.skill_xp("archaeology", who) - before
+			if lost.size() != 1 or lost[0].reason != FarmCommands.MAYBE_DONE_TEXT or told[0][0] != &"shape_finish" or told[0][1] != [turn.ticket, 700] or not told[0][2].ok or paid <= 0 or farm._brushing.has(who):
+				return "Late finish: %s, %s, %d." % [lost, told, paid]
+			if _ask(guest, &"shape_finish", [turn.ticket, 700]).ok or farm.skill_xp("archaeology", who) != before + paid:
+				return "Paid twice."
+		elif _ask(guest, &"shape_finish", [turn.ticket, 700]).ok:
+			return "An old ticket paid."
+	# The same quick press again goes out again, and pays once.
+	_walk(who, OldShapes.sites(384, day)[1])
+	var had := farm.skill_xp("archaeology", who)
+	var sent: int = guest._last_number
+	guest.answer_timeout_ms = -1
+	var first := _request(guest, &"shape_quick", [1, day])
+	_both(func() -> bool: return not first.is_empty())
+	guest.answer_timeout_ms = 3000
+	var again: Variant = _ask(guest, &"shape_quick", [1, day])
+	if first.size() != 1 or first[0].reason != ZonePresence.NO_ANSWER or guest._last_number != sent + 2 or not again is Dictionary or again.ok or farm.old_shapes.done[who] != [0, 1] or farm.skill_xp("archaeology", who) <= had:
+		return "Quick again: %s, %s." % [first, again]
+	# The day turns while a finish travels.
+	_walk(who, OldShapes.sites(384, day)[2])
+	var last: Dictionary = _ask(guest, &"shape_start", [2, day, 3, true])
+	had = farm.skill_xp("archaeology", who)
+	GameClock.elapsed_days += 1
+	return "" if last.ok and not _ask(guest, &"shape_finish", [last.ticket, MiningBar.OFF_SCORE]).ok and farm.skill_xp("archaeology", who) == had else "Paid for yesterday."
+
+func test_joining_sees_the_brush() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var who: String = guest.commands.state.local_player_id
+		var day := GameClock.get_day_index()
+		for id: String in [ME, who]:
+			_walk(id, OldShapes.sites(384, day)[0])
+		if not farm.shape_start(0, day, MinigameSettings.Mode.RELAXED, true).ok or not farm.shape_start(0, day, MinigameSettings.Mode.OFF, true, who).ok:
+			return "No start."
+		var end: Node = _session()
+		var sync: Node = _watch(end)
+		var seen: Array = []
+		end.commands.walkers.pick_shown.connect(func(id: String, room: String, deposit: String, phase: String, mode: int) -> void: seen.append([id, room, deposit, phase, mode]))
+		end.join(LOCAL, _host_end.port())
+		_both(func() -> bool: return sync.has_farm() and not seen.is_empty())
+		return "" if seen == [[ME, "shape", "0", "brush", MinigameSettings.Mode.RELAXED]] else "Saw %s." % [seen])
+
+func test_page_input() -> String:
+	return await _with_page(_press_things)
+
+func test_page_waits_for_the_host() -> String:
+	return await _with_page(_answers)
+
+## The real page as a guest, with the host's replies made here. "say" holds the next finish or quick reply.
+func _with_page(check: Callable) -> String:
+	var day := GameClock.elapsed_days
+	var book := GameState.old_shapes
+	var mode := MinigameSettings.mode()
+	var who := GameState.local_player_id
+	var out: Dictionary = CoopWalkers.out.duplicate(true)
+	MinigameSettings.set_mode(MinigameSettings.Mode.STANDARD)
+	GameState.old_shapes = {}
+	var at := OldShapes.sites(GameState.world_seed, GameClock.get_day_index())[0]
+	CoopWalkers.stand(who, Vector3(at.x, 0, at.y))
+	var host := {"sent": [], "say": null, "band": 1, "words": []}
+	FarmCommands.guest = true
+	FarmCommands.remote = func(action: StringName, args: Array) -> Variant:
+		host.sent.append([action, args])
+		return {"ok": true, "ticket": 77, "item": "Curly Stone", "band": host.band} if action == &"shape_start" else host.say
+	var why: String = check.call(host)
+	FarmCommands.guest = false
+	FarmCommands.remote = Callable()
+	PlaytestNotes._closing = false
+	GameClock.elapsed_days = day
+	GameState.old_shapes = book
+	MinigameSettings.set_mode(mode)
+	CoopWalkers.out.assign(out)
+	for frame: int in 3:
+		await GameState.get_tree().process_frame
+	return why
+
+func _page(host: Dictionary, playing: bool = true) -> ShapeUI:
+	host.sent.clear()
+	host.words.clear()
+	var page := ShapeUI.new()
+	GameState.get_tree().root.add_child(page)
+	page.set_process(false)
+	page.done.connect(func(words: String) -> void: host.words.append(words))
+	page.start(0, GameClock.get_day_index(), true)
+	page._track.size = Vector2(620, 150)
+	if playing:
+		page._process(0.4)
+		page._process(0.01)
+	return page
+
+func _key(down: bool, key: Key = KEY_ENTER) -> void:
+	var event := InputEventKey.new()
+	event.keycode = key
+	event.physical_keycode = key
+	event.pressed = down
+	GameState.get_tree().root.push_input(event)
+
+func _click(page: ShapeUI, down: bool, cell: Vector2, away: bool = false) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = down
+	event.position = Vector2(-50, -50) if away else page._track.global_position + (cell + Vector2.ONE * 0.5) / Vector2(12, 4) * page._track.size
+	event.global_position = event.position
+	GameState.get_tree().root.push_input(event, true)
+
+func _press_things(host: Dictionary) -> String:
+	var page := _page(host)
+	if page.bar == null or page._rest or page._held:
+		return "The round didn't open."
+	# Mouse and key are held apart, and the mouse is still heard outside the tray.
+	_click(page, true, Vector2(3, 2))
+	page._process(0.01)
+	if not page._held or not page._aim.is_equal_approx(Vector2(3, 2)):
+		return "Lost the mouse press: %s, aim %s, tray %s." % [page._holds, page._aim, page._track.get_global_rect()]
+	_key(true)
+	_click(page, false, Vector2.ZERO, true)
+	if not page._held or page._mouse:
+		return "The mouse let go of the key."
+	page._track.release_focus()
+	_key(false)
+	if page._held:
+		return "Stuck after the tray lost focus."
+	# Both halves of a tap between two frames: one puff, and one only.
+	page._track.grab_focus()
+	page._process(0.2)
+	var puffs := page.bar.puffs
+	_key(true)
+	_key(false)
+	for frame: int in 3:
+		page._process(0.03)
+	if page.bar.puffs != puffs - 1:
+		return "A quick tap made %d puffs." % (puffs - page.bar.puffs)
+	# A note, and then a lost window: nothing stays down, and a note stops the round.
+	for lost: String in ["note", "window"]:
+		_key(true)
+		page._process(0.2)
+		if not page._held:
+			return "Didn't hold."
+		var before := page.bar.elapsed
+		if lost == "note":
+			PlaytestNotes._closing = true
+			_key(false)
+			page._process(0.2)
+			PlaytestNotes._closing = false
+			if page.bar.elapsed != before:
+				return "Brushed while typing."
+		else:
+			page.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+		if page._held or not page._rest:
+			return "Held after a lost %s." % lost
+		_key(false)
+		page._process(0.01)
+		page._process(0.01)
+	# The controller's cancel button.
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_B
+	pad.pressed = true
+	GameState.get_tree().root.push_input(pad)
+	if not page._closed or host.sent.back()[0] != &"shape_cancel":
+		return "The controller can't leave."
+	# A mastered patch: a tap brushes, a hold plays, a lost release does neither.
+	host.say = {"ok": true, "item": "Curly Stone", "fresh": true, "missed": false}
+	page = _page(host, false)
+	page._process(0.1)
+	_click(page, false, Vector2.ZERO)
+	if host.sent != [[&"shape_quick", [0, GameClock.get_day_index()]]] or page._end != 0:
+		return "A tap sent %s." % [host.sent]
+	page.close()
+	page = _page(host)
+	if host.sent[0][0] != &"shape_start":
+		return "A hold didn't play."
+	page.close()
+	page = _page(host, false)
+	page.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	return "" if page._closed and host.sent.is_empty() else "A lost release sent %s." % [host.sent]
+
+func _answers(host: Dictionary) -> String:
+	var paid := {"ok": true, "item": "Curly Stone", "fresh": true, "missed": false}
+	for round: String in ["late", "never", "other", "shown", "day"]:
+		host.say = null
+		var page := _page(host)
+		page.bar.elapsed = 11.999
+		page._process(0.01)
+		if host.sent.back()[0] != &"shape_finish" or page._lost != 0:
+			return "No finish: %s" % [host.sent]
+		var score: int = host.sent.back()[1][1]
+		if round == "late":
+			page._process(3)
+			CoopSession.late_answer.emit(&"shape_finish", [77, score], paid)
+			if page._end != 0 or page._item != "Curly Stone":
+				return "Missed the late answer."
+			page._process(3)
+			if not page._closed or host.words != [""]:
+				return "The find didn't end."
+			continue
+		if round == "other":
+			CoopSession.late_answer.emit(&"shape_finish", [76, score], paid)
+			if page._end >= 0:
+				return "Took another round's answer."
+		if round == "shown":
+			GameState.old_shapes = {"day": GameClock.get_day_index(), "done": {GameState.local_player_id: [0]}, "found": ["Curly Stone"]}
+		if round == "day":
+			GameClock.elapsed_days += 1
+		page._process(3)
+		if round != "shown":
+			page._process(3)
+			page._process(0.1)
+		var want := "This patch is brushed." if round == "shown" else "No reply yet. This patch may have been saved."
+		if not page._closed or host.words != [want]:
+			return "%s: said %s." % [round, host.words]
+		GameState.old_shapes = {}
+	return ""

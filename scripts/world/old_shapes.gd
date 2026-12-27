@@ -73,8 +73,10 @@ static func choose(world: int, day: int, slot: int, band: int, found: Array, don
 	var old := found.filter(func(item: String) -> bool: return item in ids)
 	return old[(start + day) % 3] if band == 3 else old[-1 - mini(done.size(), old.size() - 1)]
 
+## The day's record. One dated later than the clock keeps its finds and loses only its day,
+## or nobody could brush until that day came.
 static func today(book: Dictionary, day: int) -> Dictionary:
-	return book if book.is_empty() or book.day >= day else {"day": day, "done": {}, "found": book.found}
+	return book if book.is_empty() or book.day == day else {"day": day, "done": {}, "found": book.found}
 
 static func valid(book: Variant, players: Array) -> bool:
 	if not book is Dictionary or book.is_empty():

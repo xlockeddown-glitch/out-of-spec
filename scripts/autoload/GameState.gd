@@ -20118,10 +20118,11 @@ func shape_start(slot: int, day: int, mode: int, play: bool, player_id: String =
 	var speed := MinigameSettings.speed_factor(mode)
 	var off := mode == MinigameSettings.Mode.OFF
 	var ticket := Time.get_ticks_usec()
-	_brushing[who] = {"slot": slot, "day": day, "band": band, "ticket": ticket, "item": item, "off": off,
+	_brushing[who] = {"slot": slot, "day": day, "band": band, "ticket": ticket, "item": item, "off": off, "mode": mode,
 		"at": OldShapes.sites(world_seed, day)[slot], "under": under, "fallback": OldShapes.choose(world_seed, day, slot, under, found, done),
 		"from": start + (0 if off else roundi((7000 if band == 3 else 6000) / speed) - 100),
-		"until": start + (3000 if off else roundi((7000 if band == 3 else 12000) / speed) + 2000)}
+		# Longer than the round the player sees: a guest's start and finish both travel.
+		"until": start + (0 if off else roundi((7000 if band == 3 else 12000) / speed)) + maxi(CoopSession.answer_timeout_ms, 0) + 2000}
 	if not off:
 		_walkers().mining_pose(who, "shape", str(slot), "brush", mode)
 	return {"ok": true, "ticket": ticket, "item": item, "band": band}
@@ -20135,6 +20136,8 @@ func shape_quick(slot: int, day: int, player_id: String = "") -> Dictionary:
 	var turn := shape_start(slot, day, MinigameSettings.Mode.OFF, true, who)
 	return shape_finish(turn.ticket, MiningBar.OFF_SCORE, who) if turn.ok else turn
 
+## The score is the player's own word, behind a ticket and the round's shortest time, as in
+## forage_finish and HandMining.finish: friends play together. Off is one press for a set score.
 func shape_finish(ticket: int, quality: int, player_id: String = "") -> Dictionary:
 	var who := _player(player_id)
 	var turn: Dictionary = _brushing.get(who, {})
