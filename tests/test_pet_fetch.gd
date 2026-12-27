@@ -260,3 +260,20 @@ func test_cancel_and_bad_sync() -> String:
 			if farm.fetch_runs.has(ME):
 				return "Still out after leaving %d." % n
 		return "")
+
+
+func test_stickers() -> String:
+	return _farm(func(farm: Node) -> String:
+		farm.fetch_throw("hen", 1, 0.5, 0, ME)
+		var run: Dictionary = farm.fetch_runs[ME]
+		PetFetch.advance(farm, PetFetch.toss(run))
+		farm.fetch_catch(ME, 1, ME)
+		farm.fetch_books[ME].finds[PetFetch.FINDS[0]] = true
+		var page: Dictionary = Notebook.sections(Notebook.ANIMALS, farm, ME).back()
+		var other: Dictionary = Notebook.sections(Notebook.ANIMALS, farm, "player_2").back()
+		if page.title != "FETCH" or not page.whose.ends_with("1") or page.rows.size() != 15:
+			return "Missing best or rows."
+		for row: Dictionary in other.rows:
+			if row.found or row.text == "":
+				return "Shared a private sticker or lost a hint."
+		return "" if page.rows[0].found and page.rows[9].found else "Missing stickers.")
