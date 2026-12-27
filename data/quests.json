@@ -816,7 +816,7 @@
       "offer": { "when": "always" },
       "offer_line": "npcs/orin/quests/cool_hand_offer",
       "steps": [
-        { "id": "pass", "text": "Go through a cool vent twice, Lava Tubes depths 1 to 3. After a hot one, start a new trip.",
+        { "id": "pass", "text": "Pass a cool vent twice, Lava Tubes depths 1 to 3. After a hot one, start a new trip.",
           "check": "counter", "counter": "cool_vent_pass", "at_least": 2 }
       ],
       "rewards": { "xp_field_ops": 100, "phone": "npcs/orin/quests/cool_hand_done" }
@@ -1121,7 +1121,7 @@
           "check": "relay_spool", "species": "orbital_silk_spinner" },
         { "id": "crystal_silk", "text": "Hold 3 whole Crystal Weaver silk spools. Kestrel sells the spider on solar flare nights.",
           "check": "silk_stock", "species": "crystal_weaver", "at_least": 3 },
-        { "id": "calibrations", "text": "Log 5 traceable, on-time calibrations by hand, each after half its interval has passed.",
+        { "id": "calibrations", "text": "From now on, log 5 traceable, on-time calibrations by hand, each past half its interval.",
           "check": "count", "log": "cal_log",
           "where": { "traceable": true, "on_time": true, "interval_evidence": true, "not_performed_by": "Manager", "programmed_by": "" },
           "at_least": 5 }
@@ -2305,7 +2305,7 @@
       "offer": { "when": "always" },
       "offer_line": "If it's going to disappoint us, I'd like to know how fast.",
       "steps": [
-        { "id": "speed", "text": "Have a meter or a friend at East Stone and at camp for a pass, then tell Hester about it.",
+        { "id": "speed", "text": "Drive the Society rover to East Stone. Leave a meter or friend at each end, tell Hester.",
           "check": "state_is", "state": "umbra_stage", "is": ["timed", "centered", "sided", "dark"] }
       ],
       "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 80, "phone": "I’ve timed the disappointment. A personal best." }
