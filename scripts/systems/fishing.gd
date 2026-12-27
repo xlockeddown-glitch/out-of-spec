@@ -542,10 +542,13 @@ static func bonuses(pole: Dictionary) -> Vector3i:
 
 
 static func cast_reason(spot_id: String) -> String:
-	var who: String = GameState.local_player_id
-	if not GameState.fishing_poles.has(who):
+	return cast_problem(GameState, GameState.local_player_id, spot_id)
+
+
+static func cast_problem(farm: Node, who: String, spot_id: String) -> String:
+	if not farm.fishing_poles.has(who):
 		return NEED_POLE
-	return gate_reason(spot_id, GameState.skill_level(SKILL, who))
+	return gate_reason(spot_id, farm.skill_level(SKILL, who))
 
 
 ## Whether a point on the farm is close enough to the West River to fish it.
@@ -784,6 +787,8 @@ static func reel(gs: Node, player: String, the_bite: Dictionary, quality_pm: int
 	got["new"] = is_new
 	got["xp"] = xp
 	got["spot"] = spot_id
+	if spot_id == WEST_RIVER:
+		gs._angling.get_or_add(player, {"spot": WEST_RIVER, "streak": 0})["caught_day"] = GameClock.get_day_index()
 	# Only told here: the roe itself is in the farm's store, which a guest gets with the farm.
 	got["roe"] = DownstreamCase.give_roe(gs, species_id)
 	got["name"] = str(species(species_id).get("name", species_id))
@@ -802,6 +807,8 @@ static func apply_reply(gs: Node, player: String, got: Dictionary) -> void:
 	var id: String = str(got.get("species", ""))
 	if not bool(got.get("ok", false)) or species(id).is_empty() or not got.get("log") is Dictionary or not got.get("bag") is Array:
 		return
+	if got.get("spot") == WEST_RIVER:
+		gs._angling.get_or_add(player, {"spot": WEST_RIVER, "streak": 0})["caught_day"] = GameClock.get_day_index()
 	_log_of(gs, player)[id] = got["log"]
 	if not got.get("released", false):
 		(gs.fish_bags.get_or_add(player, {}) as Dictionary)[id] = got["bag"]

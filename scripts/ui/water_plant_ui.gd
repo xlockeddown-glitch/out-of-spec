@@ -599,7 +599,11 @@ func _zero_level() -> void:
 func _deliver(dest: String) -> void:
 	if not _begin():
 		return
-	_settle(await FarmCommands.request(&"plant_deliver", [dest, _liters]))
+	var got: Variant = await FarmCommands.request(&"plant_deliver", [dest, _liters])
+	# The phone stops sending the player here until something they can see has changed.
+	if got is Dictionary and got.get("line") == WaterPlant.line("tank_heel"):
+		GameState._tank_refused = WhatNow.tank_mark(GameState)
+	_settle(got)
 
 
 # --- Keys and pad -----------------------------------------------------------------

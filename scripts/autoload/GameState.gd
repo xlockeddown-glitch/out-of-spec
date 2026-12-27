@@ -1542,6 +1542,10 @@ var _chefs: Dictionary = {}
 var _fish_bites: Dictionary = {}
 var _fish_last_bite: Dictionary = {}
 var _angling: Dictionary = {}  # water, streak and recent styles, never saved
+## This screen's own, never saved: the idea chosen on the phone with its day, so the next scene's
+## phone keeps it, and what the water plant showed when its tank last refused (WhatNow.tank_mark).
+var _idea_choice: Dictionary = {}
+var _tank_refused: int = 0
 
 
 func take_spare_pole(player_id: String = "") -> String:
@@ -2277,7 +2281,7 @@ const NOT_SAVED: Array[String] = [
 	"certainty_stage", "certainty_log",
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
 	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "pucker_refuge", "elevator_stage", "elevator_ride", "elevator_book", "elevator_second", "elevator_five", "elevator_told", "elevator_swap", "elevator_vigil", "elevator_left", "elevator_why", "elevator_plate_top", "elevator_tea", "umbra_stage", "burrow_end_stage", "maybe_yard_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
-	"walk_heaters", "_foraging", "_taming", "_pet_bag", "_mining", "_miners", "_pole_steps", "_cooking", "_chefs", "_fish_bites", "_fish_last_bite", "_angling", "_coffee_tickets", "_coffee_shifts", "_last_shift", "_phone_shown", "_phone_shown_ahead", "_phone_times", "_phone_unread", "phone_replay_unread", "phone_replay_times", "phone_unread_log", "phone_unread_letter", "_phone_delivery_serial",
+	"walk_heaters", "_foraging", "_taming", "_pet_bag", "_mining", "_miners", "_pole_steps", "_cooking", "_chefs", "_fish_bites", "_fish_last_bite", "_angling", "_idea_choice", "_tank_refused", "_coffee_tickets", "_coffee_shifts", "_last_shift", "_phone_shown", "_phone_shown_ahead", "_phone_times", "_phone_unread", "phone_replay_unread", "phone_replay_times", "phone_unread_log", "phone_unread_letter", "_phone_delivery_serial",
 	"_snow_turns", "_brushing", "tray_site", "_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage", "line_stage", "somewhere_stage",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
@@ -3277,6 +3281,8 @@ func farm_from_dict(data: Dictionary) -> String:
 	_coffee_tickets.clear()
 	_fish_last_bite.clear()
 	_angling.clear()
+	_idea_choice = {}
+	_tank_refused = 0
 	_in_transit.clear()
 	var cold_left: Array = _cold_left_with()
 	_prune_cold()
@@ -19813,6 +19819,10 @@ func harvest_bin_value(player_id: String = "") -> int:
 	return total
 
 
+func lin_counts_in_spec(entry: Dictionary) -> bool:
+	return not entry.has("gift_id") and not entry.get("square", false) and entry.get("in_spec", false)
+
+
 ## Lin buys the whole bin. Returns the credits paid (0 if the bin was empty).
 ## The seller gets XP by the crops' price, before any fronted seed comes out
 ## and without what their Agronomy adds. Gift entries pay their gift price, with
@@ -19837,7 +19847,7 @@ func sell_harvest_to_lin(player_id: String = "") -> int:
 		priced += crop_sale_price(entry)
 		if entry.get("square", false):
 			square += 1
-		elif not entry.get("in_spec", false):
+		elif not lin_counts_in_spec(entry):
 			off_spec += 1
 		else:
 			var crop_id: String = str(entry.get("crop_id", ""))
@@ -20818,11 +20828,21 @@ func _forage_problem(find_id: String, layout_day: int, who: String) -> String:
 		return "Walk over to pick it up."
 	if day != layout_day:
 		return "The ground has changed."
-	var taken: Array[String] = forage_taken_today()
-	if find_id in taken:
-		return "Someone already picked it up."
 	var layout: Dictionary = Forage.current(world_seed)
 	var find: Dictionary = ZoneDepth.find_in(layout, find_id)
+	var why: String = forage_site_problem(find_id, find, layout, forage_taken_today())
+	if why != "":
+		return why
+	if ClaimCase.foot_of(self, who).distance_to(find.at) > Forage.REACH_M:
+		return "Walk a little closer."
+	prune_forage()
+	return forage_room_problem(find, who)
+
+
+## Shared with the phone. Looking at a site never moves a walker or prunes a reservation.
+func forage_site_problem(find_id: String, find: Dictionary, layout: Dictionary, taken: Array[String]) -> String:
+	if find_id in taken:
+		return "Someone already picked it up."
 	if find.is_empty() or not Forage.available(find.kind, shopping_lists):
 		return "There is nothing there."
 	var spec: Dictionary = Forage.KINDS[find.kind]
@@ -20834,13 +20854,15 @@ func _forage_problem(find_id: String, layout_day: int, who: String) -> String:
 		return "It is covered up."
 	if find_id in Forage.TRAIL and find_id != Forage.next_track(self, layout.finds, taken):
 		return "Follow the paw prints first."
-	if ClaimCase.foot_of(self, who).distance_to(find.at) > Forage.REACH_M:
-		return "Walk a little closer."
-	prune_forage()
+	return ""
+
+
+func forage_room_problem(find: Dictionary, who: String) -> String:
+	var spec: Dictionary = Forage.KINDS[find.kind]
 	if _foraging.has(who):
 		return "Finish your find first."
 	for other: Dictionary in _foraging.values():
-		if other.id == find_id:
+		if other.id == find.id:
 			return "Your friend is on it."
 	return TradeRules.room_problem(self, Forage.good(find.kind), spec.count)
 
