@@ -9,6 +9,7 @@ import build_fuel as f
 import build_short_measure as b
 import build_marmalade as c
 import build_river_bridge as stone
+import build_river_plants as bank
 from cute392_river_pump_house import House
 from cute413_shuttle import Hopper, X, Y, Z, unit
 from cute_mesh_glb import rotation_to
@@ -196,13 +197,14 @@ def river_pipe_tee() -> Hopper:
     return m
 
 
-def bend(m: Hopper, path: list[np.ndarray], normal: np.ndarray, radius: float) -> None:
-    angle = np.arange(20)*pi/10
+def bend(m: Hopper, path: list[np.ndarray], normal: np.ndarray, radius: float,
+         part: str = "pipe", paint: str = c.CREAM) -> None:
+    angle = np.arange(20)*pi/10 if part == "pipe" else np.arange(8)*pi/4
     rows = []
     for center, tangent in zip(path, np.gradient(path, axis=0)):
         side = np.cross(unit(tangent), normal)
         rows.append(center+radius*(np.outer(np.cos(angle), normal)+np.outer(np.sin(angle), side)))
-    m.skin("pipe", c.CREAM, rows)
+    m.skin(part, paint, rows)
 
 
 def river_pipe_dive() -> Hopper:
@@ -429,10 +431,146 @@ def river_leaper() -> Hopper:
     return m
 
 
+def blades(m: Hopper, tall: bool) -> None:
+    # Four narrow folded sections per blade. The outer leaves arch over their neighbours.
+    for i in range(12):
+        a = i*pi/6
+        out = cos(a)*X+sin(a)*Z
+        side = np.cross(Y, out)
+        h = (11 if tall else 5)+i%3*(4 if tall else 1)
+        rows = []
+        for t, width in [(0, .56), (.41, .92), (.8, .68), (1, 0)]:
+            p = out*(1+6*t*t) + Y*(h*t*(2-t)-2*t**4)
+            rows.append([p+width*v for v in (side, out*.36, -side, -out*.36)])
+        m.skin("prop", bank.GREENS[1+i%3], rows, -1)
+
+
+def river_reeds() -> Hopper:
+    m = Hopper("river_reeds")
+    blades(m, True)
+    for x, z, h in [(-5, -2, 18), (0, -5, 20), (5, 1, 18), (3, 5, 22), (-1, 0, 23)]:
+        m.pipe("prop", bank.GREENS[1], [(x*.4, .3, z*.4), (x, h+1, z)], .35, 5)
+        m.oval("prop", bank.VELVET, (x, h+2, z), (1, 2.6, 1), .65, lat=4, lon=6)
+        m.oval("prop", bank.PEACH, (x, h+4.5, z), (.41, .5, .41), lat=2, lon=5)
+    return m
+
+
+def river_sedge() -> Hopper:
+    m = Hopper("river_sedge")
+    blades(m, False)
+    for x, y, z in [(-3, 8, -1), (1, 10, -3), (3, 8, 2)]:
+        m.pipe("prop", bank.GREENS[1], [(0, .4, 0), (x, y, z)], .32, 5)
+        for v in [X, Z, -X, -Z]:
+            m.oval("prop", bank.PEACH if x != 1 else bank.APRICOT, (x, y, z)+v*.85,
+                   (.87, .62, .87), .87, lat=3, lon=5)
+        m.oval("prop", bank.CREAM, (x, y+.49, z), (.56, .51, .56), lat=2, lon=5)
+    return m
+
+
+def river_pebbles() -> Hopper:
+    m = Hopper("river_pebbles")
+    for x, z, r, h in [(-3, -2, 4.5, 6), (5, -3.5, 3, 4), (-9.5, 0, 1.5, 2),
+                       (-8, -6, 2.5, 3), (0, 5, 3.75, 4), (7.5, 2.5, 3.5, 3), (-6, 5, 2.5, 3)]:
+        paint = bank.SHALE[1] if x in (5, -9.5, -6) else bank.SLATE[1]
+        m.oval("prop", paint, (x, h/2, z), (r, h/2, .8*r), .81, lat=4, lon=8)
+    m.oval("prop", bank.GREENS[2], (-4, 6, -2), (2, 1, 1.6), .81, lat=4, lon=8)
+    return m
+
+
+def claim_board() -> Hopper:
+    m = Hopper("claim_board")
+    for x in (-9, 21):
+        m.deck("posts", c.CEDAR, (x, 21, 2), (4, 42, 4), 1.7, .52)
+        m.disc("shoe", c.IRON, (x, 2, 2), Y, 3.24, 4, 10)
+        for y in (13, 37):
+            m.deck("straps", c.BRONZE, (x, y, 2), (5, 2, 5), 1.5, .57)
+            m.disc("straps", c.GOLD, (x, y, -.7), Z, .76, 1, 8)
+    m.box("back", c.HONEY, (6, 26, 1), (31, 31, 3), 2, .85)
+    m.box("map", c.BISCUIT, (4, 26.5, -1), (22, 21, 2.5), 1, .46)
+    m.box("map", c.MILK, (4, 26.5, -2), (20, 19, 2), .8, .38)
+    for y, paper, pin in [(18, c.THREAD, c.SEA), (25, c.LEAF, c.GOLD), (32, c.CREAM, c.RED)]:
+        m.box("scraps", paper, (17.5, y, -1), (5, 6, 1.36), .75, .34)
+        m.disc("scraps", pin, (17.5, y+2, -1.86), Z, .69, .94)
+    # Six scallops on each pitch, tucked beneath the ridge.
+    pitch = 7-(3.7+.68*.66)/np.hypot(1, .66)
+    for i in range(6):
+        x = -9.75+6.5*i
+        for s in (-1, 1):
+            m.box("roof", (c.MOSS, c.SAGE, c.LEAF)[i%3], (x, 42.5, 1+pitch*s), (6.5, 4, 7.4), 1.8, 1.32,
+                  rot=rotation_to((0, 1, .66*s)), steps=2, roll=1)
+    m.disc("ridge", c.HIDE, (6.5, 46.5, 1), X, 1.5, 39)
+    m.disc("arm", c.IRON, (-14, 41, 0), X, 1.3, 14)
+    m.disc("arm", c.BRONZE, (-19.5, 39, 0), Y, .87, 5)
+    m.disc("scale", c.IRON, (-19.5, 32.5, 0), Z, 6.5, 5, 24)
+    dial(m, np.array([-19.5, 32.5, -2.7]), 6.5, -Z)
+    hook = [(-19+2.4*cos(a), 20+2.4*sin(a), 0) for a in np.linspace(pi, 2*pi, 10)]
+    m.pipe("hook", c.IRON, [(-19.5, 27, 0), (-21.4, 23, 0), *hook, (-16.6, 22, 0)], .8)
+    House.turn(m, "pail", c.TIN, (-18, 0, -3), Y, [(0, 0), (3.8, 0), (5, 9), (4.4, 10), (0, 9)], 20)
+    m.disc("emit_wax", c.AMBER, (-18, 9.8, -3), Y, 3.8, .9)
+    m.oval("emit_wax", c.LEMON, (-19, 10.2, -5), (.94, .38, .44))
+    bend(m, [np.array([-18+5*cos(a), 8+5*sin(a), -3]) for a in np.linspace(0, pi, 13)], Z, .42, "bail", c.IRON)
+    return m
+
+
+def flag(m: Hopper, wide: bool) -> None:
+    # Carry the hem round the folds, with the two tails cut from one piece.
+    rows = []
+    for t in np.linspace(0, 1, 17):
+        row = []
+        for u in (0, .09, .49, .91, 1):
+            x = (6+5*u)*(1-t) - t*(16-8*min(u, 1-u)*1.8) if wide else 3-10*t
+            y = 58+20*u+1.5*sin(t*7) if wide else 24+(u-.5)*(10-9*t)+sin(t*7)
+            row.append((x, y, -1.6+1.45*sin(8*t)))
+        rows.append(row+[(x, y, z+.62) for x, y, z in reversed(row)])
+    m.skin("flag", [(2, c.PEEL), (4, c.AMBER), (16, c.ORANGE)], rows, -1)
+
+
+def patch_sign() -> Hopper:
+    m = Hopper("patch_sign")
+    m.disc("shoe", c.MOSS, 3*Y, Y, 6, 6, 24)
+    m.pipe("pole", c.CEDAR, [(0, 4, 1), (-3, 21, 1), (-3, 30, 1), (12, 82, 1)], 2, 12)
+    for x, y in [(-1, 10), (3, 51), (6, 60), (10.5, 76)]:
+        m.disc("ties", c.BISCUIT, (x, y, 1), Y, 3, 3)
+    m.disc("cap", c.GOLD, (12, 82, 1), Y, 3.5, 4)
+    flag(m, True)
+    m.box("board", c.OAK, (0, 37, -3), (32, 18, 4), 3, 1.2, steps=4, roll=2)
+    m.box("board", c.GRAIN, (0, 37, -5), (29, 15, 2), 2, .62)
+    m.box("patch", c.HIDE, (-4, 66, -2.3), (6, 5, 3.2), 1.1, .35)
+    for x in (-6, -4, -2):
+        for y in (64.2, 67.8):
+            m.disc("patch", c.MILK, (x, y, -3.95), X, .17, 1.02, 8)
+    return m
+
+
+def claim_stake() -> Hopper:
+    m = Hopper("claim_stake")
+    m.deck("posts", c.CEDAR, (3, 15, 0), (4, 30, 4), 1.4, .78)
+    m.deck("shoe", c.OAK, (3, 2, 1), (8, 4, 12), 2, .8)
+    m.disc("cap", c.GOLD, (3, 31.5, 0), Y, 3.8, 5)
+    for y in (20, 28):
+        m.disc("ties", c.RUST, (3, y, 0), Y, 3, 1.6)
+    flag(m, False)
+    m.box("plate", c.MOSS, (1.5, 14, -3.6), (11, 7, 4), 1.4, .78)
+    m.box("plate", c.MILK, (1.5, 14, -6), (10, 6, 2), 1, .63)
+    return m
+
+
+def check_post() -> Hopper:
+    m = Hopper("check_post")
+    m.disc("concrete", c.TIN, 3*Y, Y, 6, 6, 24)
+    m.disc("rod", c.BRASS, 7*Y, Y, 3.8, 4)
+    colors = [c.INK, c.MILK, c.ORANGE, c.MILK]*2
+    House.turn(m, "rod", colors, Y*0, Y, [(2.2, 8+i*4.25) for i in range(9)])
+    for i, paint in enumerate((c.BRASS, c.INK, c.MILK, c.RED)):
+        m.disc("target", paint, (0, 46, i), Z, (6, 5, 3.65, 2)[i], 5-i, 24)
+    return m
+
+
 MODELS = (
     farm_fuel_pump, farm_fuel_tank, bram_fuel_stand, bram_bench, buying_meter, river_plant_drum,
     river_plant_filter, river_plant_panel, river_plant_tank, river_outfall, river_pipe, river_pipe_tee,
     river_pipe_dive, river_spout, river_weigh_tank, river_flow_meter, river_bridge_wall, river_leaper,
+    river_reeds, river_sedge, river_pebbles, claim_board, patch_sign, check_post, claim_stake,
 )
 
 if __name__ == "__main__":
@@ -440,4 +578,4 @@ if __name__ == "__main__":
         if len(sys.argv) == 1 or build.__name__ in sys.argv[1:]:
             model = build()
             model.write_glb(Path(__file__).resolve().parents[2]/"assets"/"voxels_cute"/(model.name+".glb"))
-            sheet(model, 45 if build in (farm_fuel_pump, farm_fuel_tank, bram_fuel_stand) else 150, 520)
+            sheet(model, 45 if build in (farm_fuel_pump, farm_fuel_tank, bram_fuel_stand, check_post) else 150, 520)

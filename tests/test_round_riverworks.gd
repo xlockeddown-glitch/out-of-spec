@@ -8,6 +8,7 @@ const MODELS: Array[String] = [
 	"river_plant_drum", "river_plant_filter", "river_plant_panel", "river_plant_tank", "river_outfall",
 	"river_pipe", "river_pipe_tee", "river_pipe_dive", "river_spout", "river_weigh_tank",
 	"river_flow_meter", "river_bridge_wall", "river_leaper",
+	"river_reeds", "river_sedge", "river_pebbles", "claim_board", "patch_sign", "check_post", "claim_stake",
 ]
 
 
@@ -42,7 +43,8 @@ func test_cute_files_keep_their_feet_and_fit() -> String:
 		old.free()
 		model.free()
 		print("  %s %d triangles" % [file, faces.size() / 3])
-		if faces.is_empty() or faces.size() > 15000:
+		var limit: int = 600 if RiverLook.PLANTS.has(file) else 5000
+		if faces.is_empty() or faces.size() > limit * 3:
 			return "Triangle budget for " + file
 		var box: AABB = _bounds(faces)
 		if not box.position.is_equal_approx(original.position) or not box.end.is_equal_approx(original.end):
@@ -193,3 +195,59 @@ func test_wheel_steam_and_fish_rest() -> String:
 	fish.free()
 	site.free()
 	return "" if held else "Fish, wheel or steam kept moving."
+
+
+func test_bank_multimeshes_share_their_paint() -> String:
+	var a := Node3D.new()
+	var b := Node3D.new()
+	RiverLook.add_plants(a)
+	RiverLook.add_plants(b)
+	var why: String = ""
+	for file: String in RiverLook.PLANTS:
+		var path := NodePath(file.to_pascal_case())
+		var first := a.get_node(path) as MultiMeshInstance3D
+		var second := b.get_node(path) as MultiMeshInstance3D
+		var mesh: Mesh = first.multimesh.mesh
+		if not mesh.resource_path.begins_with(CUTE + file + ".glb::") or first.multimesh.instance_count < 10:
+			why = "Missing clumps of " + file
+		for i: int in mesh.get_surface_count():
+			if not mesh.surface_get_material(i) or mesh.surface_get_material(i) != second.multimesh.mesh.surface_get_material(i):
+				why = "Unshared paint for " + file
+	a.free()
+	b.free()
+	return why
+
+
+func test_claim_words_clear_from_the_camera() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var camera := IsoCamera.new()
+	var patch := ClaimPatch.build()
+	var lines := ClaimLines.new()
+	tree.root.add_child(camera)
+	tree.root.add_child(patch)
+	tree.root.add_child(lines)
+	var why: String = ""
+	for label: Label3D in [patch.get_node("PatchSign/SignText"), lines._plate]:
+		var board := label.get_parent() as Node3D
+		var back: Vector3 = board.global_basis.inverse() * camera.global_basis.z
+		var surface := TriangleMesh.new()
+		surface.create_from_faces(_faces(board))
+		var size: Vector2 = ThemeDB.fallback_font.get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_CENTER,
+				-1, label.font_size) * label.pixel_size
+		if label.text.is_empty() or label.basis.z.dot(back) < 0.75:
+			why = "Missing or turned lettering on " + board.name
+		for x: float in [-0.5, 0, 0.5]:
+			for y: float in [-0.5, 0, 0.5]:
+				var at: Vector3 = label.transform * Vector3(x * size.x, y * size.y, 0)
+				if not surface.intersect_ray(at, back).is_empty() or surface.intersect_segment(at, at + Vector3.BACK * 0.045).is_empty():
+					why = "%s covered or off the board at %s." % [label.name, at]
+	var reduced: bool = GameSettings.reduced_effects()
+	GameSettings.set_reduced_effects(true)
+	lines._pop()
+	if lines._stake.scale != Vector3.ONE:
+		why = "Stake bounced with effects reduced."
+	GameSettings.set_reduced_effects(reduced)
+	lines.free()
+	patch.free()
+	camera.free()
+	return why

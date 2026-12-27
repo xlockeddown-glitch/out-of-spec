@@ -19,6 +19,7 @@ import build_models as bm
 import build_new_sheets
 import build_rig
 import build_river_pump
+import cute_riverworks
 from check_cute_model import check_classic
 from cute_mesh_glb import MeshModel
 
@@ -46,6 +47,9 @@ ALLOWED_PART_DIFFS: dict[str, list[str]] = {
     "river_plant_filter": ["cartridge", "clamps", "dial", "drain", "hinge", "lid", "pipe", "socket", "stand", "tubes"],
     "river_plant_panel": ["beacon", "buttons", "cabinet", "plinth", "roof", "screen", "test"],
     "river_plant_tank": ["bands", "feet", "level", "lid", "mast", "pipe", "port", "shell", "socket", "tap"],
+    "claim_board": ["arm", "back", "bail", "dial", "emit_wax", "hook", "map", "pail", "posts", "ridge", "roof", "scale", "scraps", "shoe", "straps"],
+    "claim_stake": ["cap", "flag", "plate", "posts", "shoe", "ties"],
+    "patch_sign": ["board", "cap", "flag", "patch", "pole", "shoe", "ties"],
     "maybe_shed": ["awning", "door", "roof", "sign", "sill", "stacks", "walls", "windows"],
     "relay_mast": ["dish", "emit_bay_lamp", "emit_beacon", "emit_fiber", "mast", "receiver"],
     # Single-"Body" mesh exports from cute_nature.py and cute_props.py (for HillDressing / scatter loaders).
@@ -307,11 +311,19 @@ def test_new_dust_swirls_share_the_track_footprint(suffix):
     validate_cute_glb(name, (CUTE_DIR / f"{name}.glb").read_bytes(), contract)
 
 
+def test_riverworks_rebuild_matches_shipped_files(tmp_path: Path) -> None:
+    for build in cute_riverworks.MODELS:
+        model = build()
+        file = model.name + ".glb"
+        model.write_glb(tmp_path / file)
+        assert (tmp_path / file).read_bytes() == (CUTE_DIR / file).read_bytes(), file
+
+
 def test_contracts_file_layout_and_completeness():
     raw_text = CONTRACTS_PATH.read_text(encoding="utf-8")
     loaded = json.loads(raw_text)
     keys = list(loaded.keys())
-    assert len(keys) == 180
+    assert len(keys) == 187
     assert keys == sorted(keys)
     assert set(ALLOWED_ROOT_DIFFS) <= set(keys)
     assert set(ALLOWED_PART_DIFFS) <= set(keys)
@@ -442,7 +454,8 @@ def test_script_never_writes_contracted_models_into_assets(script, tmp_path, mon
     monkeypatch.setattr(sys, "argv", [script])
     runpy.run_path(str(VOXGEN / script), run_name="__main__")
     written = {p.stem for p in fake_assets.rglob("*") if p.suffix in (".glb", ".vox")}
-    if script in ("build_river_pump.py", "build_river_bridge.py", "build_river_plant_small.py", "build_river_plant.py", "build_river_pipes.py", "build_short_measure.py",):
+    if script in ("build_river_pump.py", "build_river_plants.py", "build_river_bridge.py",
+                  "build_river_plant_small.py", "build_river_plant.py", "build_river_pipes.py", "build_short_measure.py"):
         assert not written
         out = tmp_path / "outside"
         monkeypatch.setattr(sys, "argv", [script, "--out", str(out)])
