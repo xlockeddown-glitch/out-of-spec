@@ -14498,7 +14498,9 @@ func play_it_back(day: int, slot: int, notes: String, player_id: String = "") ->
 	return {"ok": true, "xp": xp}
 
 
-func mend_lamps(day: int, slot: int, actions: String, grade: String, player_id: String = "") -> Dictionary:
+## The host grades the replayed log at its own level for the player. The guest's claim is ignored,
+## since a guest can level up on the host before its copy hears of it.
+func mend_lamps(day: int, slot: int, actions: String, _claim: String, player_id: String = "") -> Dictionary:
 	var who := _player(player_id)
 	var walkers := _walkers()
 	var pose: Array = walkers.moon_poses(Shuttle.HULLABALOO).get(who, [])
@@ -14511,8 +14513,9 @@ func mend_lamps(day: int, slot: int, actions: String, grade: String, player_id: 
 	if slot < 0 or slot >= Lamps.daily(self, who) or mask & (1 << slot):
 		return {"ok": false, "reason": Lamps.GONE}
 	var job := Lamps.new(Lamps.draw(world_seed, day, slot))
-	if not job.replay(actions) or job.grade(skill_perk("tidy_neat", who) > 0) != grade:
+	if not job.replay(actions):
 		return {"ok": false, "reason": "Check the string again."}
+	var grade: String = job.grade(skill_perk("tidy_neat", who) > 0)
 	var players: Dictionary = lamp_strings.get("players", {}).duplicate()
 	var row: Dictionary = players.get(who, {})
 	players[who] = {"day": day, "mask": mask | (1 << slot), "count": row.get("count", 0) + 1,
@@ -20282,7 +20285,8 @@ func climb_slab(day: int, route: int, moves: String, player_id: String = "") -> 
 	return ""
 
 
-func open_stray_case(day: int, which: int, presses: String, claim: String, player_id: String = "") -> Dictionary:
+## Graded by the host like mend_lamps. The guest's claim is ignored.
+func open_stray_case(day: int, which: int, presses: String, _claim: String, player_id: String = "") -> Dictionary:
 	var who := _player(player_id)
 	var walkers := _walkers()
 	var poses: Dictionary = walkers.moon_poses(Shuttle.DEIMOS)
@@ -20300,16 +20304,17 @@ func open_stray_case(day: int, which: int, presses: String, claim: String, playe
 	var lock := StrayCases.new()
 	lock.order = StrayCases.pins(world_seed, day, which)
 	var total: int = stray_cases.get("total", 0)
-	if not lock.replay(presses, claim, skill_perk("case_presses", who)) or total >= StrayCases.MAX_COUNT:
+	if not lock.replay(presses) or total >= StrayCases.MAX_COUNT:
 		return {"ok": false, "reason": "The lock record didn't match."}
+	var grade: String = StrayCases.grade(lock.order.size(), lock.count, skill_perk("case_presses", who))
 	var opened: int = row.get("opened", 0)
 	var inside := StrayCases.inside(world_seed, opened)
-	players[who] = {"opened": opened + 1, "clean": int(row.get("clean", 0)) + int(claim == "clean"),
+	players[who] = {"opened": opened + 1, "clean": int(row.get("clean", 0)) + int(grade == "clean"),
 		"day": day, "mask": mask | (1 << which)}
 	stray_cases = {"total": total + 1, "players": players}
-	_award_xp("stray_" + claim, who)
+	_award_xp("stray_" + grade, who)
 	stray_cases_changed.emit()
-	return {"ok": true, "grade": claim, "inside": inside}
+	return {"ok": true, "grade": grade, "inside": inside}
 
 
 func forage_taken_today() -> Array[String]:

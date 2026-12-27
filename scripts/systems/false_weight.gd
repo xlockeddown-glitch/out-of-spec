@@ -28,8 +28,9 @@ var proof: String = ""
 var hidden: int
 var kind: int
 
+# The extra set steps by 7, so the easy set's answer names its weight only one day in nine.
 static func answer(world: int, day: int, which: int) -> int:
-	var roll: int = (ZoneDepth.stream(world, "false_weight", which, 0) + day * 5) % (16 if which == 1 else 9)
+	var roll: int = (ZoneDepth.stream(world, "false_weight", which, 0) + day * (7 if which == 2 else 5)) % (16 if which == 1 else 9)
 	return -1 - roll if roll < 8 or which != 1 else roll - 7
 
 static func daily(farm: Node, who: String) -> int:

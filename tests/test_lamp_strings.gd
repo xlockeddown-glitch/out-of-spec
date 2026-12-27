@@ -132,7 +132,7 @@ func test_host_replays_every_touch() -> String:
 	return _alone(func(farm: Node, cmd: Node) -> String:
 		var answer: String = _args(farm, 0)[2]
 		var good := "A" if answer != "0" else "a"
-		for bad: Array in [[3,0,("a" if good == "A" else "A") + answer,"neat"], [3,0,good.repeat(5) + answer,"neat"],
+		for bad: Array in [[3,0,("a" if good == "A" else "A") + answer,"neat"],
 				[3,0,"?","neat"], [3,0,answer + good,"neat"], [3,0,"","neat"], [3,0,good.repeat(60) + answer,"done"],
 				[3,0,NAN,"neat"], [3,0,{},"neat"], [3,0], [3,-1,answer,"neat"], [3,999,answer,"neat"]]:
 			if not _free_refusal(cmd, bad):

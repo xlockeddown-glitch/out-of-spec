@@ -64,8 +64,8 @@
       { "min_level": 1, "xp": 3, "source": "weight_neat" } ],
       "description": "The science behind measurement: traceability, units and error budgets.",
       "milestones": [
-        { "level": 10, "text": "1/3 fewer possible weights." },
-        { "level": 30, "text": "1/2 fewer possible weights." },
+        { "level": 10, "text": "About 1/3 fewer possible weights." },
+        { "level": 30, "text": "About 1/2 fewer possible weights." },
         { "level": 60, "text": "1 extra weight set a day." },
         { "level": 99, "text": "Your certificates can carry the title Metrology Theory 99." } ] },
     { "id": "husbandry", "display_name": "Husbandry", "scope": "player", "group": "Farm", "training": [ { "min_level": 1, "xp": 50, "source": "collect_spool" }, { "min_level": 1, "xp": 30, "source": "count_doors" }, { "min_level": 1, "xp": 25, "source": "slot_spool" }, { "min_level": 1, "xp": 15, "source": "lay_substrate" }, { "min_level": 1, "xp": 1, "source": "glow_gnat" } ],

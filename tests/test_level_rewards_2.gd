@@ -34,19 +34,63 @@ func test_case_press_limits() -> String:
 		var who: String = guest.commands.state.local_player_id
 		preload("res://tests/test_stray_cases.gd").new()._stand(farm, who)
 		var day: int = GameClock.get_day_index()
-		var keys: String = "".join(StrayCases.pins(farm.world_seed, day, 0))
-		for i: int in LEVELS.size():
-			var factor: float = [1.0, 1.15, 1.15, 1.3, 1.3, 1.5][i]
-			var clean: int = roundi(11 * factor)
-			var tidy: int = roundi(17 * factor)
-			for count: int in [clean, clean + 1, tidy, tidy + 1]:
-				farm.stray_cases = {}
-				_levels(farm, who, "bypass", LEVELS[i])
-				var presses: String = keys.right(1).repeat(count - 5) + keys
-				var grade: String = "clean" if count <= clean else "tidy" if count <= tidy else "open"
-				var answer: Dictionary = _ask(guest, &"open_stray_case", [day, 0, presses, grade])
-				if answer.get("grade") != grade:
-					return "Bypass %d, %d presses got %s." % [LEVELS[i], count, answer]
+		var limits: Array = [
+			[[11, 17], [13, 20], [13, 20], [14, 22], [14, 22], [17, 26]],
+			[[17, 27], [20, 31], [20, 31], [22, 35], [22, 35], [26, 41]]]
+		for which: int in 2:
+			var keys: String = "".join(StrayCases.pins(farm.world_seed, day, which))
+			for i: int in LEVELS.size():
+				var clean: int = limits[which][i][0]
+				var tidy: int = limits[which][i][1]
+				for count: int in [clean, clean + 1, tidy, tidy + 1]:
+					farm.stray_cases = {}
+					_levels(farm, who, "bypass", LEVELS[i])
+					var presses: String = keys.right(1).repeat(count - keys.length()) + keys
+					var grade: String = "clean" if count <= clean else "tidy" if count <= tidy else "open"
+					var answer: Dictionary = _ask(guest, &"open_stray_case", [day, which, presses, grade])
+					if answer.get("grade") != grade:
+						return "Bypass %d, case %d, %d presses got %s." % [LEVELS[i], which, count, answer]
+		return "")
+
+
+## The guest's copy is one level behind (its claim is too low), or the claim is simply too good.
+func test_the_host_grades_cases_and_lamps_itself() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var copy: GameStateScript = guest.commands.state
+		var who: String = copy.local_player_id
+		var day: int = GameClock.get_day_index()
+		preload("res://tests/test_stray_cases.gd").new()._stand(farm, who)
+		var keys: String = "".join(StrayCases.pins(farm.world_seed, day, 1))
+		# Host level, presses, claim ("" is an honest guest one level behind), the host's grade.
+		for row: Array in [[10, 20, "", "clean"], [10, 31, "", "tidy"], [60, 26, "", "clean"], [60, 41, "", "tidy"],
+				[9, 18, "clean", "tidy"], [9, 28, "clean", "open"], [60, 42, "clean", "open"], [60, 55, "tidy", "open"]]:
+			farm.stray_cases = {}
+			copy.player_skill_xp = {who: {"bypass": copy.xp_for_level(row[0] - 1)}}
+			var claim: String = row[2] if row[2] != "" else StrayCases.grade(7, row[1], copy.skill_perk("case_presses", who))
+			_levels(farm, who, "bypass", row[0])
+			var before: int = farm.skill_xp("bypass", who)
+			var reply: Dictionary = _ask(guest, &"open_stray_case", [day, 1, keys.right(1).repeat(row[1] - 7) + keys, claim])
+			if claim == row[3] or not reply.ok or reply.grade != row[3]:
+				return "Case %s, claim %s got %s." % [row, claim, reply]
+			if farm.stray_cases.players[who].clean != int(row[3] == "clean") \
+					or farm.skill_xp("bypass", who) - before != {"clean": 3, "tidy": 2, "open": 1}[row[3]]:
+				return "Case %s was saved or paid as another grade." % [row]
+		Trip.stand(farm, who, Lamps.AT)
+		# Host level, touches for each fault, claim, the host's grade.
+		for row: Array in [[30, 6, "", "neat"], [29, 5, "neat", "tidy"], [29, 7, "neat", "done"], [30, 7, "neat", "done"]]:
+			farm.lamp_strings = {}
+			copy.player_skill_xp = {who: {"electrics": copy.xp_for_level(row[0] - 1)}}
+			var job: Lamps = Lamps.new(Lamps.draw(farm.world_seed, day, 0))
+			for i: int in row[1] * job.faults:
+				job.touch(1)
+			for lamp: int in job.dead.duplicate():
+				job.swap(lamp)
+			var claim: String = row[2] if row[2] != "" else job.grade(copy.skill_perk("tidy_neat", who) > 0)
+			_levels(farm, who, "electrics", row[0])
+			var reply: Dictionary = _ask(guest, &"mend_lamps", [day, 0, job.history, claim])
+			if claim == row[3] or not reply.ok or reply.grade != row[3] or reply.xp != {"neat": 3, "tidy": 2, "done": 1}[row[3]] \
+					or farm.lamp_strings.players[who].neat != int(row[3] == "neat"):
+				return "Lamps %s, claim %s got %s." % [row, claim, reply]
 		return "")
 
 
@@ -255,6 +299,21 @@ func test_weights_share_answers_but_not_hints_or_limits() -> String:
 		if not _both(func() -> bool: return copy.false_weights == book):
 			return "The guest lost a stamp."
 		return "" if book.total == 3 and FalseWeight.valid(book) else "Lost the extra weight.")
+
+
+func test_the_extra_weight_keeps_its_own_answer() -> String:
+	for world: int in [1, 8, 23, 384, 807, 9001, 123456]:
+		for start: int in [0, 100]:
+			var gaps: Dictionary = {}
+			var matches: int = 0
+			for day: int in range(start, start + 9):
+				var easy: int = FalseWeight.answer(world, day, 0)
+				var extra: int = FalseWeight.answer(world, day, 2)
+				gaps[posmod(extra - easy, 9)] = true
+				matches += int(easy == extra)
+			if gaps.size() != 9 or matches > 1:
+				return "Seed %d: %d gaps and %d matches in nine days." % [world, gaps.size(), matches]
+	return ""
 
 
 const NUMBERS: Dictionary = {

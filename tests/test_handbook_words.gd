@@ -303,7 +303,7 @@ func _numbers() -> Array[Array]:
 		"tidy_neat": "Each tidy string counts as %s neat string.",
 		"social_gain": "%s % more friendship from chats and gifts",
 		"shuttle_fare": "Shuttle fares cost %s % less.",
-		"weight_hint": "1/%s fewer possible weights.",
+		"weight_hint": "About 1/%s fewer possible weights.",
 		"extra_weight": "%s extra weight set a day.",
 	}
 	for perk: Dictionary in skills.perks:

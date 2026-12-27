@@ -79,13 +79,13 @@ func press(pin: int) -> String:
 			ruled.append(i)
 	return "Try to the right." if next > pin else "Try to the left."
 
-func replay(sequence: String, claim: String, allowance: float = 1.0) -> bool:
+func replay(sequence: String) -> bool:
 	if sequence.length() > LIMIT:
 		return false
 	for digit: String in sequence:
 		if press(digit.unicode_at(0) - 48).is_empty():
 			return false
-	return up.size() == order.size() and grade(order.size(), count, allowance) == claim
+	return up.size() == order.size()
 
 static func mask(row: Dictionary, day: int) -> int:
 	return row.mask if row.get("day") == day else 0
