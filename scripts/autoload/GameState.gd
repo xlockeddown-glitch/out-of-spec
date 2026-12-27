@@ -1499,6 +1499,7 @@ var fish_paid: Dictionary = {}
 var fish_market: Dictionary = {}
 ## Host only, not saved: the bite each player is playing now { player: { spot, species, level, t } }
 ## (t = when, in msec), and when each player last had one.
+var _foraging: Dictionary[String, Dictionary] = {}
 var _mining: Dictionary = {}
 var _miners: Dictionary = {}
 var _cooking: Dictionary = {}
@@ -2152,7 +2153,7 @@ const NOT_SAVED: Array[String] = [
 	"certainty_stage", "certainty_log",
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
 	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "pucker_refuge", "elevator_stage", "elevator_ride", "elevator_book", "elevator_second", "elevator_five", "elevator_told", "elevator_swap", "elevator_vigil", "elevator_left", "elevator_why", "elevator_plate_top", "elevator_tea", "umbra_stage", "burrow_end_stage", "maybe_yard_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
-	"walk_heaters", "_mining", "_miners", "_cooking", "_chefs", "_fish_bites", "_fish_last_bite", "_angling", "_coffee_tickets", "_coffee_shifts", "_last_shift", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
+	"walk_heaters", "_foraging", "_mining", "_miners", "_cooking", "_chefs", "_fish_bites", "_fish_last_bite", "_angling", "_coffee_tickets", "_coffee_shifts", "_last_shift", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"tray_site", "_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage", "line_stage", "somewhere_stage",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
@@ -3099,6 +3100,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	if self == GameState:
 		for who: String in CoopWalkers.lines.keys():
 			CoopWalkers.fishing_pose(who, "")  # a loaded farm has no line out, here or on a guest
+	_foraging.clear()
 	_mining.clear()
 	_miners.clear()
 	_cooking.clear()
@@ -5676,6 +5678,7 @@ func _forget_a_guest(players: Array[String]) -> void:
 			_fuel_kind_day.erase(player_id)
 			if fish_paid.erase(player_id):
 				fish_paid_changed.emit()
+			_foraging.erase(player_id)
 			_mining.erase(player_id)
 			_miners.erase(player_id)
 			_cooking.erase(player_id)
@@ -19824,9 +19827,69 @@ func dig_survey_nail(slot: int, day: int, player_id: String = "") -> String:
 	return SurveyNails.dig(self, slot, day, _player(player_id))
 
 
+func prune_forage() -> void:
+	for who: String in _foraging.keys():
+		var play: Dictionary = _foraging[who]
+		if place_of(who) != ZonePresence.FARM or not _walkers().is_out_on_farm(who) \
+				or ClaimCase.foot_of(self, who).distance_to(play.at) > Forage.REACH_M \
+				or Time.get_ticks_msec() - play.started > ForageBar.deadline(play.style, play.mode):
+			forage_cancel(who)
+
+
+func forage_cancel(player_id: String = "") -> String:
+	_foraging.erase(_player(player_id))
+	return ""
+
+
 ## The client names a slot. Only the host looks up its position and reward.
+func forage_start(find_id: String, layout_day: int, mode: int, play: bool, player_id: String = "") -> Dictionary:
+	var who: String = _player(player_id)
+	forage_cancel(who)
+	var why: String = _forage_problem(find_id, layout_day, who)
+	if why != "":
+		return {"ok": false, "reason": why}
+	var style: String = ForageBar.choose(world_seed, layout_day, find_id, skill_level("scavenging", who), play, Forage.early_dew())
+	if mode not in MinigameSettings.Mode.values() or not ForageBar.BEATS.has(style):
+		return {"ok": false, "reason": "There is no game here."}
+	var find: Dictionary = ZoneDepth.find_in(Forage.current(world_seed), find_id)
+	if style == "lucky":
+		why = TradeRules.room_problem(self, Forage.good(find.kind), 2)
+		if why != "":
+			return {"ok": false, "reason": why}
+	var ticket: int = Time.get_ticks_usec()
+	_foraging[who] = {"id": find_id, "day": layout_day, "at": find.at, "style": style,
+		"mode": mode, "ticket": ticket, "started": Time.get_ticks_msec()}
+	return {"ok": true, "style": style, "ticket": ticket}
+
+
+func forage_finish(ticket: int, quality: int, player_id: String = "") -> Dictionary:
+	var who: String = _player(player_id)
+	var play: Dictionary = _foraging.get(who, {})
+	var over: Dictionary = {"ok": false, "reason": "That turn is over."}
+	if FarmCommands.guest or play.get("ticket") != ticket:
+		return over
+	_foraging.erase(who)
+	if quality < 0 or quality > 1000 or not ForageBar.BEATS.has(play.style) or play.mode not in MinigameSettings.Mode.values() \
+			or (play.mode == MinigameSettings.Mode.OFF and quality != MiningBar.OFF_SCORE) \
+			or not MiningBar.beats_in_time(ForageBar.BEATS[play.style], Time.get_ticks_msec() - play.started, play.mode):
+		return over
+	var extra: bool = play.style == "lucky" and quality >= 700
+	var why: String = _forage_problem(play.id, play.day, who, int(extra))
+	if why != "":
+		return {"ok": false, "reason": why}
+	_collect_forage(play.id, who, int(extra), quality >= 850)
+	return {"ok": true, "count": 1 + int(extra)}
+
+
 func take_forage(find_id: String, layout_day: int, player_id: String = "") -> String:
 	var who: String = _player(player_id)
+	var why: String = _forage_problem(find_id, layout_day, who)
+	if why == "":
+		_collect_forage(find_id, who)
+	return why
+
+
+func _forage_problem(find_id: String, layout_day: int, who: String, extra: int = 0) -> String:
 	var day: int = GameClock.get_day_index()
 	if FarmCommands.guest or place_of(who) != ZonePresence.FARM or not _walkers().is_out_on_farm(who):
 		return "Walk over to pick it up."
@@ -19850,10 +19913,21 @@ func take_forage(find_id: String, layout_day: int, player_id: String = "") -> St
 		return "Follow the paw prints first."
 	if ClaimCase.foot_of(self, who).distance_to(find.at) > Forage.REACH_M:
 		return "Walk a little closer."
+	prune_forage()
+	if _foraging.has(who):
+		return "Finish your find first."
+	for other: Dictionary in _foraging.values():
+		if other.id == find_id:
+			return "Your friend is on it."
+	return TradeRules.room_problem(self, Forage.good(find.kind), spec.count + extra)
+
+
+func _collect_forage(find_id: String, who: String, extra: int = 0, great: bool = false) -> void:
+	var day: int = GameClock.get_day_index()
+	var taken: Array[String] = forage_taken_today()
+	var find: Dictionary = ZoneDepth.find_in(Forage.current(world_seed), find_id)
+	var spec: Dictionary = Forage.KINDS[find.kind]
 	var good: String = Forage.good(find.kind)
-	var full: String = TradeRules.room_problem(self, good, spec.count)
-	if full != "":
-		return full
 	# Keep both mornings in the book if the farm was awake for both.
 	if Forage.early_dew():
 		taken.assign(Forage.prune(forage_taken, day).get("ids", []))
@@ -19874,12 +19948,12 @@ func take_forage(find_id: String, layout_day: int, player_id: String = "") -> St
 			decor_found[Forage.FRIDGE] = int(decor_found.get(Forage.FRIDGE, 0)) + 1
 			house_changed.emit()
 	elif good != "":
-		TradeRules._add(self, good, spec.count)
-	_award_xp("forage_" + find.kind, who)
+		TradeRules._add(self, good, spec.count + extra)
+	var bonus: int = ceili(spec.xp * 0.1) if great else 0
+	_award_xp("forage_" + find.kind, who, 1.0 + float(bonus) / spec.xp)
 	if good != "":
 		TradeRules._announce(self, good)
 	forage_changed.emit()
-	return ""
 
 
 func gnat_jar(day: int, slot: int, player_id: String) -> String:
