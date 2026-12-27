@@ -59,6 +59,7 @@ func _farm() -> Node:
 	gs.build_registry()
 	gs.set_world_seed(FARM_SEED)
 	gs.reset_credibility()
+	gs.park_rover(gs.ROVER, Transform3D(Basis.IDENTITY, RoverAutopilot.stop_position("bram_bay")))
 	var commands: Node = CommandsScript.new()
 	commands.state = gs
 	_nodes.append(gs)
@@ -238,6 +239,7 @@ func test_a_guest_asks_the_host() -> String:
 		if id == "":
 			return "The guest was not let in."
 		CoopSession.players.assign([HOST, id])
+		host.park_rover(host.rover_for(id), Transform3D(Basis.IDENTITY, RoverAutopilot.stop_position("bram_bay")))
 		host.add_rover_usage(host.wheel_service_due_m(), id)
 		if commands.execute(id, ACTION, []) != "":
 			return "The host services the wheels for a guest: %s" % [commands.execute(id, ACTION, [])]

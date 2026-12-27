@@ -9991,8 +9991,7 @@ func wheel_service_text() -> String:
 ## Bram re-torques the rover's five wheel nuts, in star order. Returns "" or why
 ## not. It costs nothing and changes nothing but the meters counted, the
 ## player's Robotics XP and the lab's XP; a quest step may count it (the
-## `service_wheels` source). Where the rover stands is the screen's to check, as
-## for his treads.
+## `service_wheels` source). FarmCommands checks the player's rover at the bay.
 ## `score` is Torque to Spec's (docs/design/quests_levels_story.md section 7.1;
 ## MinigameScore.SKIPPED with no game). It is read in one place: the service's
 ## own XP and the lab's XP for it are times MinigameScore.xp_factor(score),
@@ -12027,7 +12026,7 @@ func fuel_at_bram_bay(player_id: String) -> bool:
 	var walkers: Node = _walkers()
 	if walkers.is_in_zone(player_id) or walkers.is_in_area(player_id) or place_of(player_id) != ZonePresence.FARM:
 		return false
-	var bay: Vector3 = RoverAutopilot.stop_position("bram_bay")
+	var bay: Vector3 = BramBay.pose().origin
 	if walkers.is_out_on_farm(player_id):
 		var at: Variant = _walker_point(player_id)
 		return at != null and _flat_near(at, bay, RoverFuel.BAY_REACH_M)
@@ -12039,10 +12038,13 @@ func fuel_at_bram_bay(player_id: String) -> bool:
 	return parked is Vector3 and _flat_near(parked, bay, RoverFuel.BAY_INSIDE_M)
 
 
+const BRAM_PARK: String = "Park your own rover in Bram's bay."
+
+
 func bram_rover_parked(player_id: String) -> bool:
 	var rid: String = rover_for(player_id)
 	var parked: Variant = _rover_pose_now(rid)
-	return not rover_is_away(rid) and parked is Vector3 and _flat_near(parked, RoverAutopilot.stop_position("bram_bay"), RoverFuel.BAY_INSIDE_M)
+	return not rover_is_away(rid) and parked is Vector3 and _flat_near(parked, BramBay.pose().origin, RoverFuel.BAY_INSIDE_M)
 
 
 func _bram_fuel_line(section: String, fallback: String) -> String:

@@ -181,7 +181,7 @@ func _first_job_press_does_not_accept() -> String:
 		# Which offers can be taken depends on the lab and the standards; the test needs them open.
 		var open: Array[Dictionary] = []
 		for i: int in GameState.job_board.size():
-			open.append({"text":"Offer %d" % i, "disabled":false})
+			open.append({"id":GameState.job_board[i].id, "text":"Offer %d" % i, "disabled":false})
 		hud.show_jobs([], open, "")
 		hud.show_bram("Trade", 4, 4, false)
 		for action: StringName in ActionsMenuUI.JOB_ACTIONS:
@@ -193,7 +193,7 @@ func _first_job_press_does_not_accept() -> String:
 			if not check._asked.is_empty() or hud.put_away or not hud._jobs_scroll.is_visible_in_tree():
 				return "First press accepted or hid " + action
 		farm._unhandled_input(check._press(&"accept_job_1"))
-		return "" if check._asked.has([&"accept_job", [0]]) else "Second press did not act.")
+		return "" if check._asked.has([&"accept_job", [0, GameState.job_board[0].id]]) else "Second press did not act.")
 
 
 func _bay_and_spool_keys() -> String:

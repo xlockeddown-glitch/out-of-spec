@@ -87,3 +87,43 @@ func _clear(bay: BramBay) -> String:
 							Geometry2D.get_closest_point_to_segment(at, route[i - 1].at, route[i].at)) < 0.45:
 						return "Board blocks %s at %s." % [id, world]
 	return ""
+
+
+func test_job_cards_fit_and_refresh_keeps_place() -> String:
+	return await Panels.new()._on_a_farm(func(holder: Node) -> String:
+		_setup(holder)
+		var offers: Array[Dictionary] = GameState._job_templates()
+		offers.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return (a.item + a.customer).length() > (b.item + b.customer).length())
+		GameState.job_board.assign(offers.slice(0, 5))
+		var ui := JobBoardUI.new()
+		holder.add_child(ui)
+		if not ui.open():
+			return "Board did not open."
+		return await Stall.new().check_layout(ui))
+
+
+func test_interact_opens_the_nearer_sheet_on_foot_and_driving() -> String:
+	var prior: Dictionary = CoopWalkers.out.duplicate(true)
+	var result: String = await preload("res://tests/test_photo_mode.gd").new()._in_scene(SceneSwitcher.FARM_SCENE, func(farm: Node) -> String:
+		var bay: BramBay = farm._bram_bay
+		var press := InputEventAction.new()
+		press.action = &"interact"
+		press.pressed = true
+		for walking: bool in [false, true]:
+			for board: bool in [false, true]:
+				var at: Vector3 = bay.global_position.lerp(bay.board.global_position, 0.62 if board else 0.38)
+				CoopWalkers.out.clear()
+				farm._rover.global_position = at
+				bay.rover_inside = true
+				if walking:
+					CoopWalkers.out[GameState.local_player_id] = [at.x, at.y, at.z, 0.0, 0.0]
+				var expected: OfferSheet = farm._job_board if board else farm._stall
+				var target: Dictionary = farm.verb_target()
+				farm._unhandled_input(press)
+				if target.get("sheet") != expected or not expected.visible:
+					return "Walker %s, board %s: E and prompt must agree, saw %s." % [walking, board, target]
+				expected.close()
+		return "")
+	CoopWalkers.out = prior
+	return result

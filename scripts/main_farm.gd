@@ -989,6 +989,22 @@ func _tray_target() -> Dictionary:
 ## (at = where in the world to mark), or {} when nothing is in reach. The order is
 ## the one _unhandled_input answers in, so the prompt never promises another verb.
 func verb_target() -> Dictionary:
+	var other: Dictionary = _farm_target()
+	if _stall == null or CoopWalkers.is_riding(GameState.local_player_id):
+		return other
+	var nearest: Dictionary = {}
+	if CoopWalkers.on_foot() and _stall.can_open():
+		nearest = {"at": _bram_bay.global_position, "verb": VERB_TRADE, "action": &"interact", "sheet": _stall}
+	if _job_board.can_open():
+		var board: Vector3 = _bram_bay.board.global_position
+		if nearest.is_empty() or _nearer_to_me(board, nearest.at):
+			nearest = {"at": board, "verb": "Read the job board", "action": &"interact", "sheet": _job_board}
+	if nearest.is_empty() or (other.get("action") == &"interact" and _away_m(other) <= _away_m(nearest)):
+		return other
+	return nearest
+
+
+func _farm_target() -> Dictionary:
 	if _larder_crate_in_reach():
 		return {"at": _landing.larder_crate_position(), "verb": VERB_LARDER_HARVEST, "action": &"interact"}
 	if _terminal_in_reach():
@@ -1130,8 +1146,8 @@ func verb_target() -> Dictionary:
 		pad = _olympus_pad if _tunnel_open() else null
 	elif _polar_pad != null and _polar_pad.rover_inside:
 		pad = _polar_pad if _tunnel_open() else null
-	elif _bram_bay.rover_inside:
-		pad = _bram_bay if not GameState.has_wide_treads else null
+	elif _bram_bay.rover_inside and GameState.fuel_at_bram_bay(GameState.local_player_id):
+		return {"at": BramBay.pose().origin, "verb": VERB_TRADE, "action": &"interact", "sheet": _stall}
 	if pad == null:
 		# A pad the rover is on takes the key even when it refuses: no talking there.
 		if _rover_on_a_pad():
@@ -3483,6 +3499,12 @@ func _unhandled_input(event: InputEvent) -> void:
 				edges.visible = not _rover.ground.is_showing_biomes()
 		return
 	var away: bool = _rover.away_text() != ""
+	if event.is_action_pressed(&"interact") and not QuestsUI.other_panel_open(get_tree()):
+		var sheet: OfferSheet = verb_target().get("sheet")
+		if sheet != null:
+			get_viewport().set_input_as_handled()
+			sheet.open()
+			return
 	if event.is_action_pressed(&"interact") and not _tractor_target().is_empty() and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_tractor_interact()
@@ -3763,10 +3785,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and _polar_pad.rover_inside:
 		get_viewport().set_input_as_handled()
 		_enter_zone(POLAR_ZONE)
-	elif event.is_action_pressed(&"interact") and _bram_bay.rover_inside:
-		get_viewport().set_input_as_handled()
-		if not _reveal_row(&"trade"):
-			_try_trade()
 	elif event.is_action_pressed(&"interact") and not away and _npc_chosen() != "" and not QuestsUI.other_panel_open(get_tree()):
 		# Slice 372: in your own rover off every pad, Bram or Dr. Lin close by.
 		get_viewport().set_input_as_handled()

@@ -116,3 +116,66 @@ func test_lost_reply_and_late_refusal() -> String:
 		FarmCommands.remote = remote
 		FarmCommands.guest = false
 		return "" if ok and not ui.visible and ui.hint != "Too far." else "Lost or late answers changed the sale.")
+
+
+func test_host_checks_the_asking_walker_before_selling() -> String:
+	return await _at_stall(func(ui: BramStallUI) -> String:
+		var who: String = "player_2"
+		var id: String = GameState.bram_catalog()[0]
+		CoopWalkers.out[who] = [60.0, 0.0, 60.0, 0.0, 0.0]
+		var remote: Callable = FarmCommands.remote
+		FarmCommands.guest = true
+		FarmCommands.remote = func(action: StringName, args: Array) -> Variant:
+			return FarmCommands.execute(who, action, args)
+		ui.tools.pressed.emit()
+		var refused: bool = _press(ui, id) and _press(ui, id) and not GameState.owned_standards.has(id) and GameState.credits == 5000
+		var bay: Vector3 = BramBay.pose().origin
+		CoopWalkers.out[who] = [bay.x, 0.0, bay.z, 0.0, 0.0]
+		var parked: bool = FarmCommands.execute(who, &"buy_wide_treads", []) == GameState.BRAM_PARK
+		var bought: bool = _press(ui, id) and _press(ui, id) and GameState.owned_standards.has(id)
+		FarmCommands.remote = remote
+		FarmCommands.guest = false
+		if not refused:
+			return "The host sold a standard to a distant guest."
+		if not parked or GameState.has_wide_treads:
+			return "The guest used the host's parked rover."
+		return "" if bought and GameState.credits < 5000 else "The guest could not buy on foot.")
+
+
+func test_stall_fits_and_refresh_keeps_place() -> String:
+	return await _at_stall(func(ui: BramStallUI) -> String:
+		ui.tools.pressed.emit()
+		return await check_layout(ui))
+
+
+func check_layout(ui: OfferSheet) -> String:
+	var root: Window = ui.get_tree().root
+	var before: float = root.content_scale_factor
+	var old_size: Vector2i = root.content_scale_size
+	var old_window: Vector2i = root.size
+	root.content_scale_size = Vector2i(1280, 720)
+	root.size = Vector2i(1280, 720)
+	var error: String = ""
+	for scale: float in [1.0, 1.15, 1.25]:
+		root.content_scale_factor = scale
+		var extent: Vector2 = Vector2(1280, 720) / scale
+		ui._fit()
+		for frame: int in 4:
+			await ui.get_tree().process_frame
+		if ui.sheet.size.y > extent.y or ui.sheet.size.x > extent.x * FieldPhoneHUD.left_anchor(extent) or ui.scroll.size.y < 100:
+			error = "Outside the page at %s: %s" % [scale, ui.sheet.size]
+		var key: Button = ui.rows.find_children("*", "Button", true, false)[0]
+		key.grab_focus()
+		ui.scroll.scroll_vertical = 45
+		var offset: int = ui.scroll.scroll_vertical
+		var id: String = key.get_meta(PadPlace.KEY)
+		GameState.credits += 1
+		GameClock.elapsed_days += 1.0
+		ui.refresh()
+		await ui.get_tree().process_frame
+		if root.gui_get_focus_owner().get_meta(PadPlace.KEY, "") != id or ui.scroll.scroll_vertical != offset:
+			error = "Refresh moved focus or scroll at %s." % scale
+	root.content_scale_factor = before
+	root.size = old_window
+	root.content_scale_size = old_size
+	return error

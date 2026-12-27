@@ -10,6 +10,7 @@ var dismiss: Button = PaperPanel.button("CLOSE", close)
 var busy: bool = false
 var hint: String = ""
 var visit: int = 0
+var _book: int = 0
 var _before: Control
 var _blocked: bool
 var _held: Dictionary[int, int] = {}
@@ -24,6 +25,10 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_to_group(QuestsUI.MODAL_GROUP)
 	add_child(sheet)
+	sheet.title.size.x = 280
+	message.size.x = 600
+	for key: Button in sheet.footer.get_children():
+		key.size.x = 180
 	message.focus_mode = FOCUS_ALL
 	message.add_theme_stylebox_override(&"normal", ScopeTheme.box(PaperPanel.PAPER, PaperPanel.PAPER, 0, 0, 9))
 	PaperPanel.ring_inside(message)
@@ -35,6 +40,7 @@ func _ready() -> void:
 	rows.add_theme_constant_override(&"separation", 14)
 	FieldPanel.ring_room(scroll).add_child(rows)
 	sheet.footer.add_child(dismiss)
+	sheet.minimum_size_changed.connect(_fit, CONNECT_DEFERRED)
 	resized.connect(_fit)
 	GameState.farm_loaded.connect(_reset)
 	CoopSession.lost.connect(_reset)
@@ -42,6 +48,8 @@ func _ready() -> void:
 
 
 func _fit() -> void:
+	if not visible or not is_inside_tree():
+		return
 	var extent: Vector2 = get_viewport_rect().size
 	extent.x *= FieldPhoneHUD.left_anchor(extent)
 	sheet.size = Vector2(880, 632).min(extent - Vector2(24, 24))
@@ -61,7 +69,9 @@ func open() -> bool:
 	_held.clear()
 	for device: int in Pads.connected():
 		for axis: int in 4:
-			_held[device * 16 + axis] = roundi(Input.get_joy_axis(device, axis as JoyAxis))
+			var value: float = Pads.axis_value(device, axis as JoyAxis)
+			if absf(value) >= DialUI.STICK_REST:
+				_held[device * 16 + axis] = roundi(signf(value))
 	show()
 	_fit()
 	turn()
@@ -93,6 +103,8 @@ func _exit_tree() -> void:
 
 func _reset() -> void:
 	close()
+	_book += 1
+	busy = false
 	hint = ""
 	_uncertain.clear()
 
@@ -104,7 +116,7 @@ func _process(delta: float) -> void:
 		close()
 		return
 	_elapsed += delta
-	if _elapsed >= 0.25 and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+	if _elapsed >= 0.25 and not Pads.is_mouse_down(MOUSE_BUTTON_LEFT):
 		refresh()
 	if not PlaytestNotes.is_open():
 		scroll.scroll_vertical += roundi(Input.get_axis(&"phone_scroll_up", &"phone_scroll_down") * 700.0 * delta)
@@ -138,6 +150,7 @@ func draw_list(entries: Array[Dictionary], greeting: String) -> void:
 		tag.color = NotebookSticker.COLOURS[posmod(str(entry.id).hash(), NotebookSticker.COLOURS.size())]
 		row.add_child(tag)
 		var words: Label = PaperPanel.label(entry.text, 20)
+		words.size.x = 400
 		words.size_flags_horizontal = SIZE_EXPAND_FILL
 		words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		if _uncertain.has(entry.id):
@@ -151,9 +164,12 @@ func draw_list(entries: Array[Dictionary], greeting: String) -> void:
 		button.disabled = entry.disabled
 		button.size_flags_horizontal = SIZE_FILL
 		button.custom_minimum_size.x = 174
+		button.size.x = 174
 		PadPlace.tag(button, entry.id, true)
 		row.add_child(button)
+	scroll.follow_focus = false
 	PadPlace.put_back(rows, place, message, busy)
+	scroll.follow_focus = true
 	scroll.scroll_vertical = offset
 
 
@@ -165,12 +181,13 @@ func submit(entry: Dictionary) -> void:
 	if busy or not can_open() or entry.disabled:
 		return
 	var ticket: int = visit
+	var book: int = _book
 	busy = true
 	refresh()
 	var answer: String = await send(entry)
-	busy = false
-	if not is_inside_tree():
+	if not is_inside_tree() or book != _book:
 		return
+	busy = false
 	# A missing reply gives no permission to repeat a paid request.
 	if answer in [FarmCommands.MAYBE_DONE_TEXT, ZonePresence.NO_ANSWER]:
 		_uncertain[entry.id] = answer
@@ -196,6 +213,9 @@ func _input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 	if event.is_action_pressed(&"ui_cancel"):
 		close()
+		return
+	if event.is_action_pressed(&"ui_page_up", true) or event.is_action_pressed(&"ui_page_down", true):
+		scroll.scroll_vertical += int(scroll.size.y) * (-1 if event.is_action(&"ui_page_up") else 1)
 		return
 	if event is InputEventJoypadMotion:
 		var axis: int = event.device * 16 + event.axis

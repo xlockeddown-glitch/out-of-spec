@@ -1,7 +1,6 @@
 class_name BramStallUI
 extends OfferSheet
 
-const PARK: String = "Park your own rover in Bram's bay."
 var service: Callable
 var wallet: Label = PaperPanel.label("", 20, PaperPanel.STAMP)
 var tools: Button = PaperPanel.button("Standards", _page.bind(1))
@@ -23,6 +22,8 @@ func _ready() -> void:
 	face.custom_minimum_size = Vector2(88, 88)
 	sheet.header.add_child(face)
 	face.show_person("bram", "Bram")
+	face.process_mode = PROCESS_MODE_DISABLED
+	visibility_changed.connect(func() -> void: face.process_mode = PROCESS_MODE_INHERIT if visible else PROCESS_MODE_DISABLED)
 	get_viewport().gui_focus_changed.connect(_focus_changed)
 
 
@@ -94,7 +95,7 @@ func refresh() -> void:
 
 
 func _goods(entries: Array[Dictionary]) -> void:
-	var park: String = "" if GameState.bram_rover_parked(GameState.local_player_id) else PARK
+	var park: String = "" if GameState.bram_rover_parked(GameState.local_player_id) else GameState.BRAM_PARK
 	var ore: int = GameState.treads_ore_cost()
 	if not GameState.has_wide_treads:
 		entries.append({"id": "treads", "text": "Wide treads   %d crystal ore" % ore,
