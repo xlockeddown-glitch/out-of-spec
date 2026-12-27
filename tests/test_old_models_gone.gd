@@ -47,13 +47,15 @@ const GONE: Array[String] = [
 	"woodlands_generator",
 ]
 ## These have a drawn file too, and the old one stays for now: a pet loads it, the mural painter
-## falls back to it, and the model gallery shows the spider. The new farm drawings keep their sources for comparison.
+## falls back to it, and the model gallery shows the spider. The new farm drawings shed and the patch keep their sources for comparison.
 const HELD_BESIDE: Array[String] = [
 	"bram_bench", "bram_fuel_stand", "buying_meter", "check_post", "claim_board", "claim_stake", "curlyhair",
-	"farm_fuel_pump", "farm_fuel_tank", "maybe_robot", "maybe_shed", "patch_sign", "river_bridge_wall",
+	"farm_fuel_pump", "farm_fuel_tank", "barrel_beam", "barrel_pump", "barrel_tank", "barrel_weight", "curlyhair", "field_meter_fm3",
+	"marmalade_rover", "maybe_cannon", "maybe_choir", "maybe_chute", "maybe_door", "maybe_heater", "maybe_kettle",
+	"maybe_old_thermometer", "maybe_robot", "maybe_scale", "maybe_shed", "patch_sign", "river_bridge_wall",
 	"river_flow_meter", "river_leaper", "river_outfall", "river_pebbles", "river_pipe", "river_pipe_dive",
 	"river_pipe_tee", "river_plant_drum", "river_plant_filter", "river_plant_panel", "river_plant_tank",
-	"river_reeds", "river_sedge", "river_spout", "river_weigh_tank",
+	"river_reeds", "river_sedge", "river_spout", "river_weigh_tank", "sighting_mark", "well_pipe",
 ]
 ## The remaining originals, grouped by where to look for them.
 const HELD_ALONE: Array[String] = [
@@ -70,13 +72,25 @@ const HELD_ALONE: Array[String] = [
 	"maybe_kettle", "maybe_old_thermometer", "maybe_scale",
 	# Dome calibration bench and instruments.
 	"chilled_mirror_hygrometer", "dry_well_calibrator", "env_chamber_cart", "fm3_field_meter_case",
+	"basalt_column_cluster_mossy", "basalt_column_cluster_overrun", "basalt_column_cluster_rain",
+	"basalt_column_cluster_snow", "bitterberry_shrub_mossy", "bitterberry_shrub_overrun",
+	"bitterberry_shrub_rain", "bitterberry_shrub_snow", "bram_bench", "bram_fuel_stand", "buying_meter",
+	"check_post", "chilled_mirror_hygrometer", "claim_board", "claim_stake", "dry_well_calibrator",
+	"env_chamber_cart", "farm_fuel_pump", "farm_fuel_tank", "fm3_field_meter_case", "fuel_dipstick",
 	"lab_calibration_bench", "md2p_humidity_generator", "mug_ring", "ref_meter_ls85",
 	# Dome terrariums, mister tray and silk bench.
 	"sentinel_crib", "silk_winding_spool", "substrate_frontier_moss", "substrate_frontier_moss_crib",
 	"substrate_rust_sand", "substrate_rust_sand_crib", "tarantula_exuvia", "tarantula_silk_skein",
 	"terrarium_mister_kit",
 	# Tunnel walls and vaults, return pads, flooded aquifer walkway and ice cave pools.
-	"sub_crystal_seam_wall", "sub_pillar_vault", "way_up_beacon_post", "zone_aquifer_walkway", "zone_cave_drip_pool",
+	"sub_crystal_seam_wall", "sub_pillar_vault", "way_up_beacon_post",
+	"river_bridge_wall", "river_flow_meter", "river_leaper", "river_outfall", "river_pebbles", "river_pipe",
+	"river_pipe_dive", "river_pipe_tee", "river_plant_drum", "river_plant_filter", "river_plant_panel",
+	"river_plant_tank", "river_reeds", "river_sedge", "river_spout", "river_weigh_tank", "sentinel_crib",
+	"silk_winding_spool", "soil_tilled", "soil_untilled", "sub_crystal_seam_wall", "sub_pillar_vault",
+	"sub_shale_tunnel", "substrate_frontier_moss", "substrate_frontier_moss_crib", "substrate_rust_sand",
+	"substrate_rust_sand_crib", "tarantula_exuvia", "tarantula_silk_skein", "terrarium_mister_kit",
+	"way_up_beacon_post", "zone_aquifer_walkway", "zone_cave_drip_pool",
 	# No current placement for the straight drift or the ceiling rock.
 	"sub_shale_tunnel", "zone_ice_stalactite",
 ]
