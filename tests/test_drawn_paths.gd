@@ -521,7 +521,7 @@ func _bay(world: Node3D) -> String:
 			if RiverSave._in_frame(Vector2(now.origin.x, now.origin.z), now.basis) or (rover.test_move(now, Vector3.UP * 0.01) and old != now):
 				return "Parked tractor still stuck at %s" % now.origin
 	# A tractor on the air dryer's spot moves off it, down to the ground it lands on.
-	var dryer := Transform3D(Basis(Vector3.UP, 0.3), Vector3(14.5, 0.05, -5.1))
+	var dryer := Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(14.6, 0.05, -5.3))
 	GameState.park_rover(GameState.ROVER, dryer)
 	if RiverSave._move_bay_rovers(GameState) != 1:
 		return "A tractor on the air dryer was left there"
