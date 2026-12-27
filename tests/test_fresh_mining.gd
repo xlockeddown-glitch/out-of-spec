@@ -253,3 +253,91 @@ func _forgeries(farm: Farm, _seam: Dictionary) -> String:
 	if _finish_seam(farm, 900).ok or _start_seam().ok or farm.stone != 0:
 		return "Mined from too far away."
 	return ""
+
+
+const Pages: GDScript = preload("res://tests/test_planboard_kestrel_ui.gd")
+
+
+func _tap(page: MiningUI, device: String) -> void:
+	var event: InputEvent
+	if device == "mouse":
+		var mouse := InputEventMouseButton.new()
+		mouse.button_index = MOUSE_BUTTON_LEFT
+		mouse.position = page._track.get_global_rect().get_center()
+		mouse.pressed = true
+		event = mouse
+	elif device == "pad":
+		var pad := InputEventJoypadButton.new()
+		pad.button_index = JOY_BUTTON_A
+		pad.pressed = true
+		event = pad
+	else:
+		var key := InputEventKey.new()
+		key.keycode = KEY_E
+		key.physical_keycode = KEY_E
+		key.pressed = true
+		event = key
+	page._input(event)
+	page._process(0)
+	event.set("pressed", false)
+	page._input(event)
+	page._process(0)
+
+
+func test_all_steps_beside_phone_and_lost_answers() -> String:
+	return await Pages.new()._with_state(_pages)
+
+
+func _pages() -> String:
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	var size: Vector2i = root.size
+	var scale: float = root.content_scale_factor
+	root.size = Vector2i(1024, 576)
+	root.content_scale_factor = 1.25
+	var phone: FieldPhoneHUD = preload("res://ui/field_phone_hud.tscn").instantiate()
+	root.add_child(phone)
+	var blocked: bool = RoverController.input_blocked
+	var saved: Callable = FarmCommands.remote
+	var calls: Array[StringName] = []
+	FarmCommands.guest = true
+	FarmCommands.remote = func(action: StringName, _args: Array) -> Variant:
+		calls.append(action)
+		return "" if action == &"mine_cancel" else null
+	var why: String = ""
+	var room := WalkAreaScene.new()
+	room.area = WalkArea.get_area(MineCrawl.ID)
+	var page := MiningUI.new()
+	root.add_child(page)
+	page.start(room, room.area.nodes[0])
+	if not page._closed or calls != [&"mine_start", &"mine_cancel"]:
+		why = "Lost start."
+	room.free()
+	for device: String in ["mouse", "pad", "key"]:
+		for style: String in MiningBar.STYLES:
+			calls.clear()
+			page = MiningUI.new()
+			root.add_child(page)
+			page.set_process(false)
+			page._pending = true
+			page._begin(style, MinigameSettings.Mode.STANDARD)
+			var bar: MiningBar = page._bar
+			for beat: int in MiningBar.BEATS[style].size():
+				for frame: int in 2:
+					await root.get_tree().process_frame
+				var rect: Rect2 = page._panel.get_global_rect()
+				if rect.intersects(phone.get_global_rect()) or not page.get_global_rect().encloses(rect) or phone.put_away:
+					why = "Panel %s beside phone %s" % [rect, phone.get_global_rect()]
+				if style == "pry":
+					_tap(page, device)
+				page._process(bar.gap())
+				_tap(page, device)
+				page._process(bar.duration() - bar.elapsed + 0.001)
+			if not bar.finished or bar.result() != 1000:
+				why = "Missed %s by %s." % [style, device]
+			if not page._closed or calls != [&"mine_finish", &"mine_cancel"] or RoverController.input_blocked != blocked:
+				why = "Lost finish left controls blocked."
+	phone.free()
+	FarmCommands.remote = saved
+	root.size = size
+	root.content_scale_factor = scale
+	return why

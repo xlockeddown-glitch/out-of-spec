@@ -882,6 +882,16 @@ func _on_deposit(node: Dictionary) -> void:
 	if _busy or not _near(area.cell_to_world(node.cell)):
 		return
 	_busy = true
+	if node.kind != "green":
+		var page := MiningUI.new()
+		$UI.add_child(page)
+		page.knock.connect(($PlaceSounds as PlaceSounds).ask.bind(&"chip"))
+		page.done.connect(func(words: String) -> void:
+			_busy = false
+			if words != "":
+				_toast(words))
+		page.start(self, node)
+		return
 	var problem: Variant = await FarmCommands.request(&"walk_mine_node", [area.id, node.id])
 	_busy = false
 	refresh()
