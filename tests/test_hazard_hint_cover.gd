@@ -84,6 +84,7 @@ const WALK_AREAS: Dictionary = {
 	"air": &"crawl_air", "cold": &"crawl_cold", "falls": &"crawl_fall", "blast": &"crawl_blast",
 	"dark": "Costs nothing: only the torch is shorter.",
 }
+const FARM_TIPS: Array[StringName] = [&"glow_gnats"]
 
 
 func _hooked(script: String, kind: StringName) -> bool:
@@ -158,6 +159,8 @@ func test_no_hint_is_left_without_a_hazard() -> String:
 				used[entry[0]] = true
 	for entry: Variant in WALK_AREAS.values():
 		used[entry] = true
+	for tip: StringName in FARM_TIPS:
+		used[tip] = true
 	for kind: StringName in HazardHints.WORDS:
 		if not used.has(kind):
 			return "Hint '%s' belongs to no hazard in this file." % kind

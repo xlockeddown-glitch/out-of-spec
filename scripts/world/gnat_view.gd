@@ -16,7 +16,6 @@ const PROMPT_AT := Vector3(2.12, -1.5, 2.12)
 const CLOSED: String = "The night ended. The jar is back."
 const LOST: String = "The jar is back at the tree."
 const LOST_FULL: String = "The jar is back at the tree. The gnats flew home."
-const FIRST_SIGHT: StringName = &"glow_gnats"
 const SIGHT_REACH: float = 6.0
 const NO_JAR_LINE: String = "Glow gnat. Jars are at the GLOW GNATS tree."
 signal line(text: String)
@@ -326,7 +325,7 @@ func _tell_first_sight() -> void:
 		return
 	if RoverController.input_blocked or PlaytestNotes.is_typing() or (is_inside_tree() and QuestsUI.other_panel_open(get_tree())):
 		return
-	var tip: String = HazardHints.tell(FIRST_SIGHT, who)
+	var tip: String = HazardHints.tell(&"glow_gnats", who)
 	_sight_done = true
 	_sight_seed = GameState.world_seed
 	_sight_player = who
