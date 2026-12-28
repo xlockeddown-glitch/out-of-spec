@@ -239,35 +239,17 @@ func _model(file: String, at: Vector3, size: Vector3, tint: Color) -> void:
 
 ## Two tall walls at the back, two low rims toward the camera, and a big soft rug.
 func _walls() -> void:
-	_box(Vector3(0, -0.21, 0), Vector3(ROOM.x + 0.4, 0.32, ROOM.y + 0.4), DARK)
-	_box(Vector3(0, WALL_M * 0.5, BACK_Z - 0.1), Vector3(ROOM.x + 0.4, WALL_M, 0.2), PLASTER)
-	_box(Vector3(LEFT_X - 0.1, WALL_M * 0.5, 0), Vector3(0.2, WALL_M, ROOM.y), PLASTER)
-	_box(Vector3(0, 0.45, BACK_Z + 0.02), Vector3(ROOM.x, 0.9, 0.04), PANEL)
-	_box(Vector3(LEFT_X + 0.02, 0.45, 0), Vector3(0.04, 0.9, ROOM.y), PANEL)
-	_box(Vector3(0, 0.94, BACK_Z + 0.03), Vector3(ROOM.x, 0.08, 0.06), CREAM)
-	_box(Vector3(LEFT_X + 0.03, 0.94, 0), Vector3(0.06, 0.08, ROOM.y), CREAM)
-	_box(Vector3(0, WALL_M, BACK_Z - 0.1), Vector3(ROOM.x + 0.5, 0.15, 0.3), ROSE)
-	_box(Vector3(LEFT_X - 0.1, WALL_M, 0), Vector3(0.3, 0.15, ROOM.y + 0.1), ROSE)
-	_box(Vector3(0, RIM_M * 0.5, -BACK_Z + 0.1), Vector3(ROOM.x + 0.4, RIM_M, 0.2), ROSE)
-	_box(Vector3(-LEFT_X + 0.1, RIM_M * 0.5, 0), Vector3(0.2, RIM_M, ROOM.y), ROSE)
-	_box(Vector3(-2.2, 0.01, 1.1), Vector3(7.0, 0.02, 4.0), ROSE)
-	_box(Vector3(-2.2, 0.02, 1.1), Vector3(6.5, 0.02, 3.5), RUG)
+	QuietHouseArt.build_lounge_shell(_into, ROOM, WALL_M, RIM_M, BACK_Z, LEFT_X)
 
 
 ## Rows of little green lamps with a title over them.
 func _board(x: float) -> void:
-	_box(Vector3(x, 1.85, BACK_Z + 0.06), Vector3(2.8, 1.7, 0.1), DARK)
-	_wall_title = _sign("", Vector3(x, 2.48, BACK_Z + 0.13), 0.0032, CREAM)
+	QuietHouseArt.build_board_frame(_into, x, BACK_Z)
+	_wall_title = _sign("", Vector3(x, 2.48, BACK_Z + 0.14), 0.0032, CREAM)
 	_into = _plain
-	for row: int in 4:  # Hush's cards, put up a little crooked, each with its line of small print.
-		var turn := Vector3(0, 0, 1.6 if row % 2 == 0 else -1.2)
-		_part(TunnelLook.box(Vector3(2.3, 0.23, 0.02)), Vector3(x, 2.16 - row * 0.3, BACK_Z + 0.13), CREAM, turn)
-		_part(TunnelLook.box(Vector3(1.7 - 0.3 * (row % 2), 0.05, 0.02)), Vector3(x - 0.1, 2.16 - row * 0.3, BACK_Z + 0.14), INK, turn)
+	QuietHouseArt.build_board_plain(_into, x, BACK_Z)
 	_into = _soft
-	for row: int in 4:
-		var y: float = 2.16 - row * 0.3
-		_glow(TunnelLook.sphere(0.07), Vector3(x - 1.15, y, BACK_Z + 0.14), GREEN, 1.3)
-		_glow(TunnelLook.box(Vector3(1.9 - 0.25 * (row % 2), 0.09, 0.02)), Vector3(x + 0.1 - 0.125 * (row % 2), y, BACK_Z + 0.13), GREEN, 0.5)
+	QuietHouseArt.build_board_soft(_into, x, BACK_Z)
 	_into = _lounge
 
 
@@ -277,10 +259,8 @@ func _hush_lamp(x: float) -> void:
 	QuietProps.hush_frame(_into, Vector3(x, 1.95, BACK_Z + 0.02))
 	_into = _plain
 	QuietProps.hush_out(_into, Vector3(x, 1.95, BACK_Z + 0.1))
-	_box(Vector3(x, 1.2, BACK_Z + 0.07), Vector3(0.9, 0.12, 0.08), BRASS)
-	_box(Vector3(x, 1.2, BACK_Z + 0.1), Vector3(0.76, 0.05, 0.06), DARK)
-	_part(TunnelLook.box(Vector3(0.66, 0.42, 0.02)), Vector3(x + 0.02, 0.98, BACK_Z + 0.15), CREAM, Vector3(0, 0, -3))
-	_sign(BedsCase.line("sign_card"), Vector3(x + 0.02, 0.98, BACK_Z + 0.17), 0.0022, INK).rotation_degrees.z = -3
+	QuietHouseArt.build_hush_card_slot(_into, x, BACK_Z)
+	_sign(BedsCase.line("sign_card"), Vector3(x + 0.02, 0.98, BACK_Z + 0.175), 0.0022, INK).rotation_degrees.z = -3
 	_into = _soft
 	_hush = QuietProps.hush(_into, Vector3(x, 1.95, BACK_Z + 0.1))
 	QuietProps.speaker(_into, Vector3(x, 1.12, BACK_Z + 0.06))
@@ -288,53 +268,34 @@ func _hush_lamp(x: float) -> void:
 
 
 func _post_room(x: float) -> void:
-	_box(Vector3(x, 1.05, BACK_Z + 0.05), Vector3(1.6, 2.1, 0.08), WOOD)
-	# Empty shelves, for whoever sees them with the door off.
-	_box(Vector3(x, 1.02, BACK_Z + 0.08), Vector3(1.36, 1.96, 0.06), DARK)
-	for shelf: int in 4:
-		_box(Vector3(x, 0.3 + shelf * 0.46, BACK_Z + 0.12), Vector3(1.3, 0.06, 0.1), HONEY)
+	QuietHouseArt.build_post_room_frame(_into, x, BACK_Z)
 	_into = _post_door
-	_box(Vector3(x, 1.02, BACK_Z + 0.1), Vector3(1.36, 1.96, 0.06), SAGE)
-	_box(Vector3(x, 1.12, BACK_Z + 0.15), Vector3(0.6, 0.14, 0.04), BRASS)
-	_box(Vector3(x, 1.12, BACK_Z + 0.17), Vector3(0.48, 0.05, 0.03), DARK)
-	_part(TunnelLook.sphere(0.06), Vector3(x + 0.54, 0.95, BACK_Z + 0.17), BRASS)
+	QuietHouseArt.build_post_door(_into, x, BACK_Z)
 	_into = _lounge
-	_box(Vector3(x, 2.5, BACK_Z + 0.06), Vector3(2.3, 0.62, 0.08), CREAM)
-	_sign(QuietCase.line("sign_post"), Vector3(x, 2.6, BACK_Z + 0.12), 0.0046, INK)
-	_post_small = _sign("", Vector3(x, 2.33, BACK_Z + 0.12), 0.0022, INK)
+	_sign(QuietCase.line("sign_post"), Vector3(x, 2.6, BACK_Z + 0.13), 0.0046, INK)
+	_post_small = _sign("", Vector3(x, 2.33, BACK_Z + 0.13), 0.0022, INK)
 
 
 func _shelter_sign(z: float) -> void:
-	_box(Vector3(LEFT_X + 0.06, 1.95, z), Vector3(0.08, 1.0, 2.0), YELLOW)
-	_sign(QuietCase.line("sign_shelter"), Vector3(LEFT_X + 0.12, 2.16, z), 0.0036, INK, 90.0)
-	_places.append(_sign("", Vector3(LEFT_X + 0.12, 1.82, z), 0.0044, INK, 90.0))
-	_people_not_beds = _sign(BedsCase.line("sign_places_small"), Vector3(LEFT_X + 0.12, 1.56, z), 0.0022, INK, 90.0)
+	QuietHouseArt.build_shelter_sign_plaque(_into, LEFT_X, z, "qh_lounge_shelter_sign")
+	_sign(QuietCase.line("sign_shelter"), Vector3(LEFT_X + 0.13, 2.16, z), 0.0036, INK, 90.0)
+	_places.append(_sign("", Vector3(LEFT_X + 0.13, 1.82, z), 0.0044, INK, 90.0))
+	_people_not_beds = _sign(BedsCase.line("sign_places_small"), Vector3(LEFT_X + 0.13, 1.56, z), 0.0022, INK, 90.0)
 
 
 ## Philippa's chair, and the small table with everything she's tired of on it.
 func _armchair(at: Vector3) -> void:
-	_box(at + Vector3(0, 0.26, 0), Vector3(1.0, 0.4, 0.9), SAGE)
-	_box(at + Vector3(0, 0.75, -0.42), Vector3(1.0, 0.9, 0.22), SAGE)
-	for side: int in [-1, 1]:
-		_box(at + Vector3(side * 0.52, 0.5, 0), Vector3(0.18, 0.5, 0.9), SAGE)
-	_box(at + Vector3(0, 0.49, 0.05), Vector3(0.8, 0.1, 0.72), CREAM)
+	QuietHouseArt.build_armchair(_into, at)
 	var table: Vector3 = at + Vector3(-1.35, 0, 0.2)
 	_model("cute_fill_cafe_table", table, Vector3(0.9, 0.56, 0.9), WOOD)
-	_part(TunnelLook.cylinder(0.07, 0.12), table + Vector3(-0.15, 0.64, 0.1), ROSE)
-	_box(table + Vector3(0.16, 0.6, -0.12), Vector3(0.3, 0.06, 0.22), CREAM)
+	QuietHouseArt.build_side_table_items(_into, table)
 
 
 ## Bertram's counter: a steamer, and dumplings in a row, counted.
 func _counter(at: Vector3) -> void:
-	_box(at + Vector3.UP * 0.4, Vector3(2.0, 0.8, 0.7), PANEL)
-	_box(at + Vector3.UP * 0.84, Vector3(2.16, 0.08, 0.84), WOOD)
-	for tier: int in 3:
-		_part(TunnelLook.cylinder(0.27, 0.13), at + Vector3(0.66, 0.96 + tier * 0.15, 0), HONEY if tier % 2 == 0 else CREAM)
-	_box(at + Vector3(-0.32, 0.9, 0.02), Vector3(1.0, 0.04, 0.5), STEEL)
-	for i: int in 8:
-		_part(TunnelLook.sphere(0.085), at + Vector3(-0.68 + (i % 4) * 0.24, 0.96, -0.1 + floorf(i / 4.0) * 0.24), CREAM)
+	QuietHouseArt.build_counter(_into, at)
 	var steam := MaybeShed.Puffs.new()
-	steam.position = at + Vector3(0.66, 1.45, 0)
+	steam.position = at + Vector3(0.66, 1.48, 0)
 	steam.scale = Vector3.ONE * 0.3
 	steam.add_puff(Vector3.ZERO, CREAM)
 	_into.add_child(steam)
@@ -360,20 +321,12 @@ func _meter(at: Vector3) -> void:
 
 
 func _logbook(at: Vector3) -> void:
-	_box(at + Vector3.UP * 0.45, Vector3(0.4, 0.9, 0.4), WOOD)
-	_box(at + Vector3.UP * 0.94, Vector3(0.9, 0.08, 0.6), WOOD)
-	for side: int in [-1, 1]:
-		_box(at + Vector3(side * 0.19, 1.0, 0), Vector3(0.36, 0.05, 0.46), CREAM)
-	_part(TunnelLook.sphere(0.05), at + Vector3(0.2, 1.04, 0.05), ROSE)
+	QuietHouseArt.build_logbook(_into, at)
 
 
 ## The round front door, from inside.
 func _door(at: Vector3) -> void:
-	const LYING := Vector3(0, 0, 90)
-	_part(TunnelLook.cylinder(1.0, 0.08), Vector3(LEFT_X + 0.05, 1.0, at.z), WOOD, LYING)
-	_part(TunnelLook.cylinder(0.85, 0.1), Vector3(LEFT_X + 0.06, 1.0, at.z), ROSE, LYING)
-	_glow(TunnelLook.cylinder(0.32, 0.12), Vector3(LEFT_X + 0.06, 1.3, at.z), LAMP, 0.9, LYING)
-	_box(Vector3(LEFT_X + 0.7, 0.02, at.z), Vector3(1.0, 0.04, 1.4), SAGE)
+	QuietHouseArt.build_door(_into, LEFT_X, at.z)
 
 
 ## What each ending leaves in the lounge: folded blankets for anybody and an open kitchen, or the
@@ -381,81 +334,49 @@ func _door(at: Vector3) -> void:
 func _after() -> void:
 	_into = _plain
 	var pile: Vector3 = _spot("log") + Vector3(-1.5, 0, 0.6)
-	_box(pile + Vector3.UP * 0.14, Vector3(1.1, 0.28, 0.8), WOOD)
-	for i: int in 5:
-		_box(pile + Vector3(0.03 * (i % 2), 0.35 + i * 0.14, 0), Vector3(0.94, 0.13, 0.66), BLANKETS[i])
 	var kitchen: Vector3 = _spot("bertram") + Vector3(1.2, 0, 1.27)
-	_box(kitchen + Vector3.UP * 0.45, Vector3(1.5, 0.42, 0.04), CREAM)
-	_sign(BedsCase.line("sign_kitchen"), kitchen + Vector3(0, 0.45, 0.03), 0.0034, INK)
+	QuietHouseArt.build_after_plain(_into, pile, kitchen, BLANKETS)
+	_sign(BedsCase.line("sign_kitchen"), kitchen + Vector3(0, 0.45, 0.04), 0.0034, INK)
 	_into = _true_bell
 	var bell := Vector3(_spot("hush").x + 0.95, 1.5, BACK_Z + 0.12)
-	_box(bell + Vector3.UP * 0.2, Vector3(0.1, 0.16, 0.2), WOOD)
-	_part(TunnelLook.cylinder(0.17, 0.05), bell + Vector3.DOWN * 0.1, BRASS)
-	_part(TunnelLook.sphere(0.14), bell, BRASS)
-	_part(TunnelLook.sphere(0.045), bell + Vector3.DOWN * 0.15, DARK)
+	QuietHouseArt.build_true_bell(_into, bell)
 	_into = _lounge
 
 
 ## The room under the lounge on the one night it is needed: two rows of bunks, a lantern on a
 ## rug, and everybody in a blanket. Bertram counts them, and so can the players.
 func _build_shelter() -> void:
-	_box(Vector3(0, -0.04, 0), Vector3(ROOM.x, 0.1, ROOM.y), CONCRETE.darkened(0.25))
-	_box(Vector3(0, WALL_M * 0.5, BACK_Z - 0.1), Vector3(ROOM.x + 0.4, WALL_M, 0.2), CONCRETE)
-	_box(Vector3(LEFT_X - 0.1, WALL_M * 0.5, 0), Vector3(0.2, WALL_M, ROOM.y), CONCRETE)
-	_box(Vector3(0, RIM_M * 0.5, -BACK_Z + 0.1), Vector3(ROOM.x + 0.4, RIM_M, 0.2), STEEL)
-	_box(Vector3(-LEFT_X + 0.1, RIM_M * 0.5, 0), Vector3(0.2, RIM_M, ROOM.y), STEEL)
-	for row: int in 2:
-		var y: float = 0.4 + row * 1.35
-		_box(Vector3(0.2, y, BACK_Z + 0.5), Vector3(17.2, 0.12, 0.95), WOOD)
-		_box(Vector3(0.2, y + 0.1, BACK_Z + 0.5), Vector3(17.0, 0.1, 0.85), CREAM)
-	for post: int in 7:
-		_box(Vector3(-8.35 + post * 2.85, 1.3, BACK_Z + 0.98), Vector3(0.1, 2.6, 0.1), WOOD)
-	_part(TunnelLook.cylinder(3.0, 0.03), LANTERN + Vector3.UP * 0.03, ROSE)
-	_part(TunnelLook.cylinder(2.8, 0.04), LANTERN + Vector3.UP * 0.035, RUG)
-	_part(TunnelLook.cylinder(0.2, 0.08), LANTERN + Vector3.UP * 0.1, BRASS)
-	_glow(TunnelLook.cylinder(0.15, 0.34), LANTERN + Vector3.UP * 0.3, LAMP, 1.6)
-	_part(TunnelLook.cylinder(0.2, 0.06), LANTERN + Vector3.UP * 0.5, BRASS)
+	QuietHouseArt.build_shelter_shell(_into, ROOM, WALL_M, RIM_M, BACK_Z, LEFT_X, LANTERN)
 	var glow := OmniLight3D.new()
 	glow.position = LANTERN + Vector3.UP * 1.2
 	glow.light_color = LAMP
 	glow.light_energy = 1.6
 	glow.omni_range = 8.0
 	_shelter.add_child(glow)
-	_box(Vector3(LEFT_X + 0.06, 1.95, 0.6), Vector3(0.08, 1.0, 2.0), YELLOW)
-	_sign(QuietCase.line("sign_shelter"), Vector3(LEFT_X + 0.12, 2.16, 0.6), 0.0036, INK, 90.0)
-	_places.append(_sign("", Vector3(LEFT_X + 0.12, 1.78, 0.6), 0.0044, INK, 90.0))
+	QuietHouseArt.build_shelter_sign_plaque(_into, LEFT_X, 0.6, "qh_shelter_room_sign")
+	_sign(QuietCase.line("sign_shelter"), Vector3(LEFT_X + 0.13, 2.16, 0.6), 0.0036, INK, 90.0)
+	_places.append(_sign("", Vector3(LEFT_X + 0.13, 1.78, 0.6), 0.0044, INK, 90.0))
 	var most: int = roundi(QuietCase.num("PLATES")) - QuietCase.PEOPLE.size()
 	for i: int in most:
 		var at := Vector3(-7.7 + (i % ROW_SEATS) * 1.43, 0.52 + floorf(float(i) / ROW_SEATS) * 1.35, BACK_Z + 0.62)
+		var face_yaw_deg: float = 0.0
 		if i >= ROW_SEATS * 2:
 			var turn: float = TAU * float(i - ROW_SEATS * 2) / (most - ROW_SEATS * 2)
 			at = LANTERN + Vector3(sin(turn), 0, cos(turn)) * RING_M
-		_folk.append(_sitter(i, at))
+			face_yaw_deg = rad_to_deg(turn + PI)
+		_folk.append(_sitter(i, at, face_yaw_deg))
 
 
 ## Somebody in a blanket, from the floor or the bunk they sit on. No two in a row look the same.
-func _sitter(i: int, at: Vector3) -> Node3D:
-	var who := Node3D.new()
-	who.name = "Sitter%d" % i
-	who.position = at
-	who.scale = Vector3.ONE * (0.9 + 0.07 * (i * 5 % 4))
-	var blanket: Color = BLANKETS[i * 3 % BLANKETS.size()]
-	var body := CapsuleMesh.new()
-	body.radius = 0.27
-	body.height = 0.72
-	who.add_child(TunnelLook.part(body, Vector3(0, 0.3, 0), TunnelLook.flat_mat(blanket)))
-	who.add_child(TunnelLook.part(TunnelLook.sphere(0.19), Vector3(0, 0.76, 0), TunnelLook.flat_mat(FACES[i * 7 % FACES.size()])))
-	who.add_child(TunnelLook.part(TunnelLook.sphere(0.2), Vector3(0, 0.82, -0.05), TunnelLook.flat_mat([DARK, WOOD, STEEL, CREAM][i * 5 % 4])))
-	_into.add_child(who)
-	return who
+func _sitter(i: int, at: Vector3, face_yaw_deg: float = 0.0) -> Node3D:
+	return QuietHouseArt.build_sitter(_into, i, at, face_yaw_deg, BLANKETS, FACES)
 
 
 ## Three soft lamps on the ceiling line. Everything stays readable in both looks.
 func _lamps() -> void:
 	for x: float in [-6.0, 0.0, 6.0]:
 		var at := Vector3(x, 2.9, -1.2)
-		_glow(TunnelLook.sphere(0.2), at, LAMP, 1.2)
-		_part(TunnelLook.cylinder(0.3, 0.06), at + Vector3.UP * 0.18, ROSE)
+		QuietHouseArt.build_ceiling_lamp(_into, at)
 		var light := OmniLight3D.new()
 		light.position = at
 		light.omni_range = 7.5
@@ -513,30 +434,18 @@ func _hall_clock() -> void:
 	_clock.position += Vector3(0.1, 0.6, -0.6)
 	(_clock.get_child(0).shape as BoxShape3D).size = Vector3(1.92, 2.95, 0.83)
 	var face := Vector3(at.x + 0.12, 2.22, BACK_Z + 0.2)
-	for i: int in 2:
-		MaybeYardProps.drum(_clockwork, face + Vector3.BACK * i * 0.06, 0.8 - i * 0.1, 0.09, BRASS if i == 0 else CREAM, Vector3(90, 0, 0))
-	for i: int in 12:
-		MaybeYardProps.ball(_clockwork, face + Vector3(0.6 * sin(i * TAU / 12), 0.6 * cos(i * TAU / 12), 0.12), Vector3.ONE * 0.065, DARK)
+	QuietHouseArt.build_hall_clock_case(_clockwork, face)
 	for i: int in 3:
 		var hand := Node3D.new()
 		hand.position = face + Vector3.BACK * (0.16 + i * 0.03)
 		_clockwork.add_child(hand)
 		_hands.append(hand)
-		var length: float = [0.36, 0.52, 0.64][i]
-		MaybeYardProps.box(hand, Vector3.UP * length * 0.5, Vector3(0.08 - i * 0.026, length, 0.022), DARK if i < 2 else Color("#ce473b"))
+		QuietHouseArt.build_clock_hand(hand, i)
 	_clockwork.add_child(_watches)
 	_clockwork.add_child(_kind)
 	_clockwork.add_child(_frost)
-	MaybeYardProps.box(_watches, Vector3(4.12, 0.74, -3.87), Vector3(1.95, 0.8, 0.14), WOOD)
-	for i: int in 7:
-		var hook := Vector3(3.34 + 0.26 * i, 0.79, -3.77)
-		MaybeYardProps.box(_watches, hook, Vector3(0.13, 0.56, 0.05), BLANKETS[i % 5])
-		MaybeYardProps.drum(_watches, hook + Vector3.BACK * 0.05, 0.11, 0.06, CREAM, Vector3(90, 0, 0))
-	MaybeYardProps.box(_kind, Vector3(4.12, 1.28, -3.81), Vector3(1.95, 0.25, 0.04), CREAM)
+	QuietHouseArt.build_watch_rack(_watches, BLANKETS)
+	QuietHouseArt.build_kind_card(_kind)
 	MaybeYardProps.words(_kind, Q.line("kind"), Vector3(4.12, 1.28, -3.77), INK, 0.0014)
-	MaybeYardProps.box(_clockwork, Vector3(8, 1.34, -3.92), Vector3(1.9, 2.68, 0.15), WOOD)
-	MaybeYardProps.box(_clockwork, Vector3(8, 1.33, -3.81), Vector3(1.62, 2.45, 0.09), SAGE)
-	MaybeYardProps.box(_frost, Vector3(8, 1.33, -3.73), Vector3(1.62, 2.45, 0.1), WinterGardenRoom.ICE)
-	for h: float in [0.95, 1.76]:
-		MaybeYardProps.box(_clockwork, Vector3(8, h, -3.64), Vector3(1.74, 0.08, 0.09), CREAM)
-	MaybeYardProps.ball(_clockwork, Vector3(7.3, 1.16, -3.57), Vector3.ONE * 0.18, BRASS)
+	QuietHouseArt.build_garden_door(_clockwork)
+	QuietHouseArt.build_garden_frost(_frost, WinterGardenRoom.ICE)
