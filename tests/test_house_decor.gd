@@ -434,7 +434,7 @@ func test_legacy_and_duplicate_trophies_do_not_create_fish() -> String:
 	return "\n".join(problems)
 
 
-func test_full_bag_keeps_trophy_mounted() -> String:
+func test_full_bag_takes_trophy_back() -> String:
 	var gs: GameStateScript = _state()
 	var problems: Array[String] = []
 	_level(gs, "decorating", 20)
@@ -442,15 +442,14 @@ func test_full_bag_keeps_trophy_mounted() -> String:
 	var fish_id: String = _catch(gs, "tilapia")
 	_expect(problems, gs.buy_decor("decor_trophy_mount", ME), "")
 	_expect(problems, gs.mount_trophy(fish_id, "decor_trophy_mount", Vector3i.ZERO, 0, ME), "")
-	for i: int in Fishing.BAG_CAP:
+	for i: int in 40:
 		_catch(gs, "tilapia")
-	var held: Array[Dictionary] = Fishing.fish_items(gs, ME)
 	var before: Dictionary = gs.fish_bags.duplicate(true)
-	if gs.remove_decor(Vector3i.ZERO, OTHER) == "":
-		problems.append("Removing a trophy with a full bag would lose a fish.")
-	_expect(problems, Fishing.fish_items(gs, ME), held)
+	_expect(problems, gs.remove_decor(Vector3i.ZERO, OTHER), "")
+	_expect(problems, Fishing.basket_count(gs, ME), 41)
+	_expect(problems, Fishing.take_fish(gs, ME, fish_id).get("species"), "tilapia")
 	_expect(problems, gs.fish_bags, before)
-	_expect(problems, gs.decor_stock("decor_trophy_mount"), 0)
+	_expect(problems, gs.decor_stock("decor_trophy_mount"), 1)
 	_done(gs)
 	return "\n".join(problems)
 

@@ -687,3 +687,17 @@ func test_a_guest_has_the_hosts_gauge_pieces_in_the_hosts_order() -> String:
 		var same: bool = var_to_str(late.gauge_pieces()) == var_to_str(host.gauge_pieces())
 		late.free()
 		return "" if problem == "" and same else "A guest who joins later has the host's pieces. %s" % problem)
+
+
+func test_a_plate_and_dishes_travel_with_the_sales() -> String:
+	return _as_guest(func(host: GameStateScript, guest: GameStateScript, bytes: PackedByteArray) -> String:
+		if FarmSync.join(bytes, guest) != "":
+			return "Join failed."
+		var counts := _count(guest)
+		host.fish_market = {"day": GameClock.get_day_index(), "sold": {"player_1": {"tilapia": 4}},
+			"plate": {"player_1": "tilapia"}, "dishes": {"player_1": {"fish_fry": 2}}}
+		bytes = FarmSync.capture(host)
+		for i: int in 2:
+			if FarmSync.update(bytes, guest) != "" or guest.fish_market != host.fish_market or counts.get("fish_market_changed") != 1:
+				return "Guest needs the plate and dishes with one market signal."
+		return "")

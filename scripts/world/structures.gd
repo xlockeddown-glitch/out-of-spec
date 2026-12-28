@@ -311,6 +311,8 @@ static func site_problem(cell: Vector2i, world_seed: int) -> String:
 		return SurveyNails.KEEP
 	if RiverPumpSite.on_footprint(cell):  # slice 389
 		return RiverPumpSite.DIG_REFUSAL
+	if cell in Fishing.counter_cells(Fishing.DINER) or cell in Fishing.counter_cells(Fishing.FALLBACK):
+		return Fishing.COUNTER_CLEAR
 	if Fishing.on_bench(cell):
 		return Fishing.BENCH_REFUSAL
 	if GroundfallCamp.on_footprint(cell):  # slice 416
@@ -415,18 +417,21 @@ static func _building_hit(cell: Vector2i, world_seed: int) -> bool:
 	var rect := Rect2(Vector2(cell) * Terrain.CELL_M, Vector2(Terrain.CELL_M, Terrain.CELL_M))
 	if rect.intersects(BuyingMeter.FOOTPRINT):  # slice 407
 		return true
-	for solid: Rect2 in _yard_solids(world_seed, false):
+	# Both of the diner's spots stay free of new buildings.
+	for solid: Rect2 in _yard_solids(world_seed, false) + [Fishing.counter_box(Fishing.FALLBACK)]:
 		if rect.intersects(solid):
 			return true
 	return false
 
 
 ## The built things, landmarks, signs and lamps, as ground rects.
-static func _yard_solids(world_seed: int, include_lots: bool = true) -> Array[Rect2]:
+## `counter` is where the diner's counter stands on the farm (Fishing.counter).
+static func _yard_solids(world_seed: int, include_lots: bool = true, counter: Vector2 = Fishing.DINER) -> Array[Rect2]:
 	var out: Array[Rect2] = []
 	for box: Vector4 in BiomeData.spots(world_seed):
 		if not _authored_rock(box):
 			out.append(_box_rect(Vector2(box.x, box.y), Vector2(box.z, box.w)))
+	out.append(Fishing.counter_box(counter))
 	out.append_array(FarmYard.landmark_footprints().values())
 	if include_lots:
 		out.append_array(Lots.footprints().values())
@@ -449,8 +454,8 @@ static func _box_rect(center: Vector2, half: Vector2) -> Rect2:
 ## Everything solid on the farm that no player built, as ground rects: _yard_solids, the
 ## boulders not in `broken` and the hill rocks. A walking figure's way round a building
 ## (NpcDetours) has to miss these as well.
-static func fixed_solids(world_seed: int, broken: Array[StringName] = []) -> Array[Rect2]:
-	var out: Array[Rect2] = _yard_solids(world_seed)
+static func fixed_solids(world_seed: int, broken: Array[StringName] = [], counter: Vector2 = Fishing.DINER) -> Array[Rect2]:
+	var out: Array[Rect2] = _yard_solids(world_seed, true, counter)
 	var laid: Dictionary[StringName, Vector2] = FarmBoulders.layout(world_seed)
 	for id: StringName in laid:
 		if not id in broken:

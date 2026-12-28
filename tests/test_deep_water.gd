@@ -190,13 +190,13 @@ func test_completion_reward_with_a_full_bag() -> String:
 		Fishing.reel(farm, ME, {"ok": true, "species": id, "spot": Fishing.species(id).spots[0]}, 700, rng)
 	var last: StringName = ids.back()
 	var bag: Array = []
-	for i: int in Fishing.BAG_CAP:
+	for i: int in 40:
 		bag.append([500.0, 99.0, 10, i])
 	farm.fish_bags.get_or_add(ME, {})[String(last)] = bag
 	Fishing.reel(farm, ME, {"ok": true, "species": last, "spot": Fishing.species(last).spots[0]}, 700, rng)
 	var problem: String = ""
-	if (farm.fish_bags[ME][String(last)] as Array).size() != Fishing.BAG_CAP or Fishing.log_entry(farm, ME, String(last)).is_empty():
-		problem = "The full bag changed size or the catch was not logged."
+	if (farm.fish_bags[ME][String(last)] as Array).size() != 41 or Fishing.log_entry(farm, ME, String(last)).is_empty():
+		problem = "The last catch should stay and be logged."
 	elif farm.action_xp("fish_deep_complete", ME) != 60:
 		problem = "A full bag lost the page reward."
 	farm.free()

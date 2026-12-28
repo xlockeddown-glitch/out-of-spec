@@ -220,6 +220,25 @@ func test_each_refused_press_says_why() -> String:
 		return "" if calls.is_empty() else "A refused press reached the host.")
 
 
+## The slot must not look blocked on a board: a click steps off, and then G digs.
+func test_the_slot_steps_off_a_board() -> String:
+	return await _play(func() -> String:
+		var bar: FarmToolbar = farm._toolbar
+		GameState._give_ride(HOST, "board")
+		await _wait(0.1)
+		bar.tools.pick(FarmTools.Tool.BOARD)
+		CoopWalkers.toggle_ride(HOST, "board")
+		await _wait(0.2)
+		if not CoopWalkers.rolling.has(HOST):
+			return "Not on the board."
+		if bar._off.has(FarmTools.Tool.SHOVEL):
+			return "On a board the shovel looks blocked: %s" % bar._off[FarmTools.Tool.SHOVEL]
+		if not await _pick_shovel() or CoopWalkers.rolling.has(HOST):
+			return "The click did not swap the board for the shovel."
+		await _tap(KEY_G)
+		return "" if await _until(func() -> bool: return calls.size() == 1) else "No dig after the board.")
+
+
 ## A slow host: the swing is over before the answer comes. A held key goes on after it.
 func test_holding_waits_for_a_slow_answer() -> String:
 	return await _play(func() -> String:

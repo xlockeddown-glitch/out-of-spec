@@ -559,6 +559,57 @@ static func fail_name(ids: Array) -> String:
 
 # --- Dishes ------------------------------------------------------------------------
 
+## A held dish knows its recipe alone. Price a fish slot the same even for a prize catch.
+static func dish_price(id: String, buyer: String, sold: int) -> int:
+	var r: Dictionary = recipe(id)
+	var total: int = 0
+	for item: String in slots(r):
+		if is_fish(item):
+			total += 10
+		elif ingredient(item).get("source") == "crop":
+			total += int(DataManager.get_record(&"crops", item).base_sell_credits)
+		else:
+			total += int(DataManager.get_record(&"trade_rates", "walk_collectibles/" + item, "goods").get("value", 15))
+	var rules: Dictionary = DataManager.get_value(&"fish", "buyers/dishes", {})
+	var base: int = roundi(total * float(rules.price_pct) / 100.0)
+	var pct: int = 100
+	if buyer == "truck":
+		pct = int(rules.treat_pct if r.tier in ["bake", "sweet"] else rules.truck_pct)
+	var steps: Array = rules.repeat_pct
+	return roundi(base * pct * float(steps[mini(sold, steps.size() - 1)]) / 10000.0)
+
+
+static func dish_limit() -> int:
+	return int(DataManager.get_number(&"fish", "buyers/dishes/limit", 6))
+
+
+static func dish_count(counts: Dictionary) -> int:
+	var total: int = 0
+	for n: Variant in counts.values():
+		total += int(n)
+	return total
+
+
+static func dish_quote(gs: Node, player: String, buyer: String, id: String) -> Dictionary:
+	var held: int = int(gs.dishes_held.get(player, {}).get(id, 0))
+	if held < 1 or recipe(id).is_empty():
+		return Fishing._no_sale("You have no more of that dish.")
+	var counts: Dictionary = Fishing.market_today(gs).get("dishes", {}).get(player, {})
+	if dish_count(counts) >= dish_limit():
+		return Fishing._no_sale("All six dishes sold. Come back tomorrow.")
+	var before: int = int(counts.get(id, 0))
+	return {"ok": true, "kind": id, "dish": true, "held": held, "before": before, "sold": [],
+		"credits": dish_price(id, buyer, before), "day": GameClock.get_day_index()}
+
+
+static func apply_dish_sale(gs: Node, player: String, deal: Dictionary) -> void:
+	var counts: Dictionary = Fishing.open_market(gs).get_or_add("dishes", {}).get_or_add(player, {})
+	if int(counts.get(deal.kind, 0)) == deal.before and int(gs.dishes_held.get(player, {}).get(deal.kind, 0)) == deal.held:
+		gs._take_dish(deal.kind, player)
+		counts[deal.kind] = deal.before + 1
+		gs.cooking_changed.emit()
+
+
 static func dish_name(id: String) -> String:
 	return str(recipe(id).get("name", id))
 

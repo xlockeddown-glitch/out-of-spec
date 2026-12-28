@@ -57,7 +57,7 @@ const ACTIONS: Array[StringName] = [
 	&"buy_decor", &"place_decor", &"move_decor", &"remove_decor", &"mount_trophy", &"display_dish_at", &"upgrade_house", &"buy_house_room",
 	&"fab_craft", &"mech_repair", &"mech_upgrade", &"walk_mine_node", &"mine_start", &"mine_finish", &"mine_cancel",
 	&"hydro_plant", &"hydro_tend", &"hydro_harvest", &"trade_buy", &"trade_sell", &"trade_barter",
-	&"sell_fish", &"fish_cancel", &"pole_start", &"pole_finish", &"pole_cancel", &"pole_color", &"take_spare_pole",
+	&"sell_fish", &"sell_to_buyer", &"fish_cancel", &"pole_start", &"pole_finish", &"pole_cancel", &"pole_color", &"take_spare_pole",
 	&"give_dish",
 	&"fish_bite", &"fish_reel", &"cook_start", &"cook_finish", &"cook_cancel", &"cook_dish", &"experiment_dish", &"eat_dish", &"loot_walk_cache", &"pull_walk_lever", &"turn_walk_valve", &"step_walk_plate", &"pull_walk_switch", &"use_walk_piece",
 	&"throw_walk_breaker", &"enter_walk_keypad", &"pry_walk_bulkhead", &"read_walk_log", &"use_walk_aid",
@@ -382,7 +382,7 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 			and _farm().place_of(player_id) == ZonePresence.FARM and _walkers().is_out_on_farm(player_id)
 	if reason == "" and _walkers().is_out(player_id) and not action in CoopWalkers.ON_FOOT and not starts_at_rover and not at_dome_door \
 			and not (action in [&"walk_tubes", &"borrow_tractor"] and _walkers().is_out_on_farm(player_id)) \
-			and not (action in CoopWalkers.TUBE_ACTIONS and _walkers().is_in_zone(player_id) and _farm().rover_zone == ZoneDepth.ZONE and _farm().place_of(player_id) == ZoneDepth.ZONE):
+			and not (_walkers().beside_rover(player_id) and action in CoopWalkers.ZONE_ACTIONS[_farm().rover_zone] and _farm().place_of(player_id) == _farm().rover_zone):
 		reason = on_foot_line(action, arguments, player_id)
 	if reason == "" and action in [&"pour_fuel", &"stow_fuel_can", &"take_fuel_can", &"dip_fuel_tank", &"calibrate_fuel_gauge"] and not _farm().fuel_actor_near(player_id, str(arguments[0])):
 		reason = "Stand on foot beside the rover."
@@ -453,6 +453,14 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	# Fetch has no quest steps and never wakes a sleeper.
 	if action in [&"fetch_throw", &"fetch_catch", &"swing_shoe", &"pitch_shoe", &"stop_pitch"]:
 		return _farm().callv(action, passed + [player_id])
+	# A sale changes credits, but a refusal has no side effects.
+	if action == &"sell_to_buyer":
+		var sale: Dictionary = _farm().callv(action, passed + [player_id])
+		if sale.ok:
+			CoopBeds.get_up(player_id)
+			var nobody: Array[String] = []
+			_farm().update_quests(nobody, false)
+		return sale
 	# A refused beach action must never wake a player or update quests.
 	if action in [&"take_flat_stone", &"skip_stone", &"read_bottle", &"stamp_castle"]:
 		passed.append(player_id)

@@ -322,6 +322,7 @@ LostNails/Board S1,0 14.9 0 18.75 | @ 14.9 1.475 18.75 Box 3.6 2.95 0.68
 @Node3D@/@StaticBody3D@ S1,1 26.4 0 -0.55 | @ 26.4 0.5 -0.55 Box 0.7 1 0.4
 GlowGnats/Tree/Shelf S1,1 25 0 7 y45 | @ 25 0.7 7 Box 1.35 1.4 0.74
 CoffeeTruckView/Truck/TruckSolid S0,0 0 0 0 | @ 0 1.2 0 Box 2.2 2.4 4.4
+SecondHelping S5,0 13 0.0078125 33 y-90 | @ 13 0.8078125 33 Box 1.8 1.6 1.4
 FarmFuelStation/FarmFuelTank S5,0 -16 0 4 | Shape -16 0.7 4 Box 2 1.4 1.1
 FarmFuelStation/FarmFuelPump S5,0 -14.5 0 4 | Shape -14.5 0.75 4 Box 0.6 1.5 0.5
 """
@@ -718,7 +719,7 @@ func test_nothing_solid_moves_with_the_look() -> String:
 		for part: int in range(3, before.size()):
 			if typeof(before[part]) != typeof(after[part]) or not _same(before[part], after[part]):
 				return "%s changed: %s is written, %s is there" % [before[0], before.slice(3), after.slice(3)]
-	return "" if written.size() == 989 and real.size() == 989 else "%d solid things are written and %d stand, not 989" % [written.size(), real.size()]
+	return "" if written.size() == 991 and real.size() == 991 else "%d solid things are written and %d stand, not 991" % [written.size(), real.size()]
 
 
 func _same(left: Variant, right: Variant) -> bool:
