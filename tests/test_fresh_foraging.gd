@@ -197,8 +197,10 @@ func _race(farm: GameStateScript, _today: Array[Dictionary]) -> String:
 		return "Reservation bypassed."
 	if not _open(farm, id).ok or farm.forage_finish(first.ticket, 900, ME).ok or _finish_find(farm, 900, -500).ok:
 		return "Old ticket or early finish accepted."
+	# The odd find may rest before each step, so late starts after those rests.
+	var late: int = 2600 + ForageBar.pause_ms("lucky", MinigameSettings.Mode.STANDARD)
 	for score: int in [-1, 1001, 900]:
-		if not _open(farm, id).ok or _finish_find(farm, score, 2600 if score == 900 else 0).ok:
+		if not _open(farm, id).ok or _finish_find(farm, score, late if score == 900 else 0).ok:
 			return "Late or forged finish."
 	_open(farm, id)
 	farm._foraging[ME].style = "unknown"
@@ -431,7 +433,7 @@ func _exercise(root: Window, phone: FieldPhoneHUD, view: ForageView) -> String:
 				"load": GameState.farm_loaded.emit()
 				"forage_start", "forage_finish":
 					if way == "forage_finish":
-						page._process(5)
+						_play(page, 8)
 					if not page._waiting:
 						return "No pending answer."
 					if way == "forage_start":
@@ -442,10 +444,13 @@ func _exercise(root: Window, phone: FieldPhoneHUD, view: ForageView) -> String:
 					if page.paid or page._bar != null:
 						return "A late answer opened the game again."
 				_:
-					page._process(0.4 if way == "brush" else (1.2 if way == "dig" else 2.5))
+					# Into the middle of each step, with the rests before it.
+					_play(page, 0.75 if way == "brush" else (1.9 if way == "dig" else 3.55))
+					if way in ["brush", "dig", "lift"] and page._bar.task() != way:
+						return "%s shows %s." % [way, page._bar.task()]
 					if way == "result":
 						GameSettings.set_reduced_effects(true)
-						page._process(2)
+						_play(page, 8)
 						if not page.paid or page._finish_time != 0:
 							return "Lost the still picture."
 					var back := InputEventJoypadButton.new()
@@ -457,6 +462,14 @@ func _exercise(root: Window, phone: FieldPhoneHUD, view: ForageView) -> String:
 		if calls.has(&"forage_cancel") == host.pay:
 			return "Wrong reservation after " + way
 	return ""
+
+
+## Frames of an untouched round, until it ends or `seconds` are up.
+func _play(page: ForageUI, seconds: float) -> void:
+	for frame: int in roundi(seconds / 0.05):
+		if page._closed or page._waiting or page._finish_time >= 0:
+			return
+		page._process(0.05)
 
 
 func _click(root: Window, at: Vector2, pressed: bool) -> void:

@@ -251,8 +251,11 @@ func _said_first(root: Window, asked: Array[StringName]) -> String:
 	root.add_child(find)
 	find.done.connect(func(line: String) -> void: said.append(line))
 	find._find = {"id": "packet_0", "kind": "packet", "at": Vector2.ZERO}
-	find._day = GameClock.get_day_index()
-	find._maybe_ready(false)
+	for day: int in range(1, 100):
+		if ForageBar.choose(GameState.world_seed, day, "packet_0", 1, true) == "brush":
+			find._day = day
+			break
+	find._maybe_ready(true)
 	GameState.walk_collectibles = pack
 	var rock := MiningUI.new()
 	root.add_child(rock)
