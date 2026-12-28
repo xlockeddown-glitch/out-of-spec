@@ -114,3 +114,180 @@ func board(at: Vector3, left: bool) -> void:
 	else:
 		_board(Vector3(1.04, 0.08, 0.105), Vector3(0, 0.22, 0.044), GRAIN, 0.04)
 		rod(Vector3(0.073, 0.286, 0.07), Vector3(0.38, 0.286, 0.07), 0.029, MILK)
+
+
+# Each bay has its own vault. The stone between the two rises right up to the ceiling.
+func vault() -> void:
+	frame = Transform3D.IDENTITY
+	for x: float in [-7.88, -6.06]:
+		_board(Vector3(0.18, 2.69, 0.138), Vector3(x, 1.31, -8.41), OAK, 0.058)
+		_board(Vector3(0.22, 0.2, 0.41), Vector3(x, 2.58, -8.57), BRASS, 0.074)
+	for i: int in 4:
+		var center := Vector3(-7.668 + 0.465 * i, 1.249, -8.396)
+		_board(Vector3(0.46, 2.57, 0.11), center, GRAIN if i & 1 else CLAY, 0.046)
+	_arch(-6.97, 0.91, 0.96)
+	_arch(7, 2.91, 1.61)
+
+
+func _arch(center: float, span: float, rise: float) -> void:
+	var rib: Array[Vector3] = []
+	var trim: Array[Vector3] = []
+	for i: int in 17:
+		var a: float = PI * i / 16
+		var p := Vector3(center + span * cos(a), 2.62 + rise * sin(a), -8.694)
+		rib.append(p)
+		trim.append(p + Vector3(0, -0.048, 0.154))
+	tube(rib, 0.191, OAK, 10)
+	tube(trim, 0.062, WORN, 8)
+	# Saddles clamp the split timbers, with a domed peg on the front of each one.
+	for i: int in range(2, 16, 3):
+		var along: Vector3 = rib[i + 1] - rib[i - 1]
+		var tilt := Vector3(0, 0, rad_to_deg(atan2(along.y, along.x)))
+		_board(Vector3(0.185, 0.445, 0.498), rib[i], MOSS if i != 8 else PLUM, 0.072, tilt)
+		ball(Vector3(0.119, 0.119, 0.076), BRASS, rib[i] + Vector3.BACK * 0.241, Vector3.ZERO, 8)
+
+
+func crate(at: Vector3) -> void:
+	frame = pose(at)
+	# Slatted cheese hampers with two broad hoops and a lifting loop.
+	_board(Vector3(0.831, 0.73, 0.742), Vector3(0, 0.33, 0.055), OAK, 0.148)
+	for i: int in 4:
+		var x: float = 0.206 * (i - 1.5)
+		_board(Vector3(0.195, 0.687, 0.094), Vector3(x, 0.34, 0.414), CLAY if i & 1 else GRAIN, 0.039)
+	for h: float in [0.123, 0.586]:
+		_board(Vector3(0.896, 0.092, 0.832), Vector3(0, h, 0.069), BARK, 0.109)
+		for s: int in [-1, 1]:
+			ball(Vector3(0.06, 0.06, 0.038), BRASS, Vector3(0.31 * s, h, 0.483), Vector3.ZERO, 6)
+	_board(Vector3(0.954, 0.115, 0.846), Vector3(0, 0.719, 0.066), WORN, 0.114)
+	tube([Vector3(-0.128, 0.4, 0.437), Vector3(-0.097, 0.304, 0.486),
+		Vector3(0, 0.274, 0.498), Vector3(0.097, 0.304, 0.486), Vector3(0.128, 0.4, 0.437)], 0.027, BUTTER)
+	if at.x < -7:
+		for s: int in [-1, 1]:
+			_boot(Vector3(s * 0.199, 0.771, -0.061 + s * 0.048))
+	else:
+		_wax_crock()
+
+
+# Chet has left a pair to polish. Turn the cuffs over and leave the tops open.
+func _boot(at: Vector3) -> void:
+	_board(Vector3(0.324, 0.09, 0.556), at + Vector3(0, 0.035, 0.125), INK, 0.145)
+	ball(Vector3(0.339, 0.252, 0.417), GRAIN, at + Vector3(0, 0.146, 0.204), Vector3.ZERO, 10)
+	lathe([Vector2.ZERO, Vector2(0.141, 0), Vector2(0.162, 0.13), Vector2(0.123, 0.245),
+		Vector2(0.154, 0.415), Vector2(0.18, 0.431), Vector2(0.177, 0.52),
+		Vector2(0.138, 0.544), Vector2(0.117, 0.512), Vector2(0, 0.481)],
+		[BARK, OAK, GRAIN, OAK, BARK, PLUM, WORN, BARK, INK], at + Vector3.UP * 0.035, Vector3.ZERO, 10)
+	for h: float in [0.297, 0.36]:
+		rod(at + Vector3(-0.093, h, 0.104), at + Vector3(0.092, h + 0.027, 0.104), 0.017, BUTTER, 6)
+
+
+func _wax_crock() -> void:
+	var at := Vector3(0, 0.768, 0.072)
+	lathe([Vector2.ZERO, Vector2(0.174, 0), Vector2(0.251, 0.039), Vector2(0.306, 0.231),
+		Vector2(0.292, 0.39), Vector2(0.201, 0.476), Vector2(0.189, 0.531),
+		Vector2(0.244, 0.549), Vector2(0.235, 0.605), Vector2(0, 0.605)],
+		[MOSS, MOSS, SAGE, MILK, SAGE, MOSS, WORN, GRAIN, BUTTER], at, Vector3.ZERO, 14)
+	tube([at + Vector3(0.18, 0.531, 0), at + Vector3(0.31, 0.501, 0),
+		at + Vector3(0.377, 0.416, 0), at + Vector3(0.363, 0.337, 0), at + Vector3(0.266, 0.286, 0)], 0.044, MOSS)
+	# Wax has run down the outside of the lip.
+	tube([at + Vector3(0, 0.581, 0.17), at + Vector3(0, 0.568, 0.24),
+		at + Vector3(0, 0.491, 0.251), at + Vector3(0.023, 0.419, 0.269)], 0.042, BUTTER, 7, 0.73)
+	ball(Vector3(0.092, 0.138, 0.08), BUTTER, at + Vector3(0.023, 0.407, 0.271), Vector3.ZERO, 8)
+
+
+func rack(at: Vector3) -> void:
+	frame = pose(at)
+	for i: int in 8:
+		var back := Vector3(-3.66 + 0.76 * i, 1.237, -0.42)
+		_board(Vector3(0.751, 2.55, 0.078), back, OAK if i & 1 else OAK.darkened(0.1), 0.031)
+	for x: float in [-3.91, 0, 1.91]:
+		_board(Vector3(0.196, 2.683, 0.701), Vector3(x, 1.306, -0.037), GRAIN, 0.084)
+		_board(Vector3(0.31, 0.168, 0.789), Vector3(x, 2.514, -0.054), WORN, 0.091)
+	for row: int in 2:
+		var level: float = row + 0.268
+		_board(Vector3(6.188, 0.16, 0.83), Vector3(-1, level, 0), GRAIN, 0.092)
+		_board(Vector3(6.112, 0.081, 0.073), Vector3(-1, level - 0.014, 0.414), BARK, 0.03)
+		for x: float in [-3.91, 0, 1.91]:
+			ball(Vector3(0.107, 0.107, 0.041), BRASS, Vector3(x, level, 0.437), Vector3.ZERO, 8)
+	_board(Vector3(6.21, 0.219, 0.818), Vector3(-1, 2.349, -0.013), SAGE, 0.109)
+	# One heavy wheel left intact. Leave the other cubbies visibly empty.
+	_wheel(Vector3(-3.5, 0.69, 0), 2)
+	_wheel(Vector3(-1.9, 0.69, 0), 0)
+	_wheel(Vector3(1.3, 0.69, 0), 3)
+	_wheel(Vector3(-2.7, 1.69, 0), 1)
+	_wheel(Vector3(-1.1, 1.69, 0), 3)
+	_wheel(Vector3(0.5, 1.69, 0), 2)
+	_straining_bag(Vector3(-3.47, 2.34, 0.404))
+	_herbs(Vector3(1.355, 2.34, 0.404))
+
+
+func _wheel(at: Vector3, kind: int) -> void:
+	var rind: Color = [WORN, PLUM, SAGE, CLAY][kind]
+	if kind == 0:
+		lathe([Vector2.ZERO, Vector2(0.305, 0), Vector2(0.36, 0.067), Vector2(0.373, 0.28),
+			Vector2(0.36, 0.493), Vector2(0.305, 0.56), Vector2(0, 0.56)],
+			[BUTTER, BRASS, rind, rind, BRASS, BUTTER], at + Vector3.RIGHT * 0.28, SIDE)
+		for s: int in [-1, 1]:
+			ring(0.359, 0.019, MILK, at + Vector3.RIGHT * (s * 0.162), SIDE, 14)
+		return
+	# Rounded rind with a wedge missing. Use the same corners for the two cut faces.
+	var gap: float = [0.0, 1.52, 1.23, 1.89][kind]
+	var start: float = 0.78 + gap * 0.5
+	var rows: Array[PackedVector3Array] = []
+	for step: Vector2 in [Vector2(-0.247, 0), Vector2(-0.247, 0.287), Vector2(-0.213, 0.354),
+			Vector2(0.213, 0.354), Vector2(0.247, 0.287), Vector2(0.247, 0)]:
+		var arc := PackedVector3Array()
+		for j: int in 15:
+			var angle: float = start + (TAU - gap) * j / 14
+			arc.append(at + Vector3(step.x, step.y * cos(angle), step.y * sin(angle)))
+		rows.append(arc)
+	skin(rows, [rind, rind.lightened(0.18), rind, rind.lightened(0.18), rind], false)
+	for j: int in [0, 14]:
+		var cut: Array[PackedVector3Array] = []
+		for i: int in 3:
+			cut.append(PackedVector3Array([rows[i][j], rows[5 - i][j]]))
+		skin_from(cut, [BUTTER, WORN], at + Vector3(0, -0.2, -0.2))
+	var radial := Vector3(0, cos(start), sin(start))
+	for pit: Vector3 in [Vector3(-0.12, 0.21, 0.113), Vector3(0.055, 0.109, 0.082), Vector3(0.119, 0.265, 0.061)]:
+		ball(Vector3(pit.z, 0.022, pit.z), BRONZE, at + Vector3.RIGHT * pit.x + radial * pit.y,
+			Vector3(rad_to_deg(start) - 90, 0, 0), 6)
+
+
+func _hook(at: Vector3) -> void:
+	rod(at + Vector3.UP * 0.03, at + Vector3(0, -0.159, -0.091), 0.028, BRONZE)
+	ball(Vector3(0.116, 0.116, 0.075), BRASS, at + Vector3.DOWN * 0.012, Vector3.ZERO, 8)
+
+
+func _straining_bag(at: Vector3) -> void:
+	_hook(at)
+	var knot := at + Vector3(0, -0.299, -0.14)
+	tube([at, at + Vector3(0.05, -0.13, -0.01), knot], 0.02, BUTTER)
+	# Gathered cheesecloth, a soft belly and a tied-off neck.
+	var rows: Array[PackedVector3Array] = []
+	for step: Vector2 in [Vector2(0, -0.55), Vector2(0.166, -0.517), Vector2(0.226, -0.4),
+			Vector2(0.219, -0.343), Vector2(0.208, -0.315), Vector2(0.18, -0.24),
+			Vector2(0.068, -0.03), Vector2(0.083, 0.037), Vector2(0.147, 0.104), Vector2(0, 0.083)]:
+		var row := PackedVector3Array()
+		for i: int in 16:
+			var a: float = TAU * i / 16
+			var r: float = step.x * (1 + 0.109 * sin(a * 5))
+			row.append(knot + Vector3(cos(a) * r, step.y, sin(a) * r * 0.75))
+		rows.append(row)
+	skin(rows, [WORN, BUTTER, PLUM, MILK, PLUM, MILK, WORN, MILK, BUTTER])
+	ring(0.085, 0.031, PLUM, knot, Vector3.ZERO, 10)
+
+
+func _herbs(at: Vector3) -> void:
+	_hook(at)
+	var knot := at + Vector3(0, -0.216, -0.14)
+	rod(knot, at, 0.025, WORN)
+	for i: int in 3:
+		var offset: float = (i - 1) * 0.18
+		var end := knot + Vector3(offset, -0.613 + absf(offset), -offset * 0.18)
+		rod(knot, end, 0.021, MOSS, 6)
+		for j: int in 4:
+			var side: int = -1 if j & 1 else 1
+			var p := knot.lerp(end, j * 0.189 + 0.32) + Vector3(side * 0.043, -0.046, 0.016)
+			ball(Vector3(0.127, 0.266, 0.092), SAGE if j % 3 else MOSS,
+				p, Vector3(-18, 0, side * 37), 8)
+		ball(Vector3(0.128, 0.181, 0.109), PLUM, end, Vector3.ZERO, 8)
+	ring(0.05, 0.03, BUTTER, knot + Vector3.DOWN * 0.07, Vector3.ZERO, 8)
