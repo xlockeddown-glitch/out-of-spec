@@ -625,7 +625,7 @@ static func _show_news(farm: Node, before: Dictionary, levels: Dictionary) -> vo
 		var previous: Dictionary = before.player_quest_state.get(who, {})
 		var own: Dictionary = farm.player_quest_state.get(who, {})
 		for quest: Dictionary in QuestEngine.quests():
-			if quest.get("kind") != "first" or not own.has(quest.id) or QuestLog.is_closed(quest, own[quest.id]):
+			if quest.get("kind") != "first" or not own.has(quest.id) or QuestEngine.data_problem(quest) != "" or QuestLog.is_closed(quest, own[quest.id]):
 				continue
 			if not previous.has(quest.id) or previous[quest.id].done != own[quest.id].done:
 				QuestEngine.first_notice(farm, who, quest, own[quest.id].done >= 0)

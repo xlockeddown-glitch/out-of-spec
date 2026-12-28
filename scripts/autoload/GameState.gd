@@ -6680,7 +6680,8 @@ func give_skill_xp(skill: String, gained: int, player_id: String) -> void:
 func skip_first(quest_id: String, player_id: String) -> String:
 	var quest: Dictionary = DataManager.get_record(QuestEngine.TABLE, quest_id, QuestEngine.SECTION)
 	var entry: Dictionary = player_quest_state.get(player_id, {}).get(quest_id, {})
-	if FarmCommands.guest or quest.get("kind") != "first" or QuestEngine.data_problem(quest) != "" or entry.get("done") != -1:
+	if FarmCommands.guest or quest.get("kind") != "first" or QuestEngine.data_problem(quest) != "" \
+			or entry.get("done") != -1 or not entry.steps_done.is_empty():
 		return "That card is no longer open."
 	entry.done = entry.accepted
 	quests_changed.emit()
@@ -8277,7 +8278,7 @@ func phone_note_unread() -> void:
 ## Quest offers, quest progress and job-board lines. A scene reload must not
 ## paint them again: they are already in the log, and a second copy pushes the rest out.
 static func is_quest_or_job_notice(line: String) -> bool:
-	if line.contains("New quest,") or line.contains("Today's ask:"):
+	if line.begins_with("NEW THINGS:") or line.contains("New quest,") or line.contains("Today's ask:"):
 		return true
 	return line.begins_with("Trust ") or line.begins_with("Sold ") or line.begins_with("LIN: Bought ") \
 		or line.begins_with("QUEST ") or line.begins_with("JOB BOARD:") or line.begins_with("WITHDRAWN:") or line.begins_with("JOB-") \

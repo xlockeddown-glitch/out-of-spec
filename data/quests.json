@@ -40,11 +40,11 @@
       "scope": "player",
       "giver": "field_phone",
       "title": "A bigger harvest",
-      "first": {"from": ["forage_tin"], "uses": ["feed_nutrient_pack", "hydro_tend_top_up"], "order": 3},
+      "first": {"from": ["forage_tin"], "uses": ["feed_nutrient_pack"], "order": 3},
       "gates": {"skill": {"id": "hydroponics", "level": 6}},
       "offer": {"when": "always"},
       "offer_line": "The tin holds a nutrient pack for a spice crop.",
-      "steps": [{"id": "use", "text": "Feed a nutrient pack to a spice tray.", "check": "counter", "counter": "feed_nutrient_pack", "also": ["hydro_tend_top_up"]}],
+      "steps": [{"id": "use", "text": "Feed a nutrient pack to a spice tray.", "check": "counter", "counter": "feed_nutrient_pack"}],
       "rewards": {"credits": 15, "xp_hydroponics": 10}
     },
     {

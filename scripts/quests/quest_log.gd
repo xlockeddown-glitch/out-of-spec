@@ -50,6 +50,8 @@ static func build(quests: Array, farm_state: Dictionary, own_state: Dictionary, 
 		for quest: Variant in quests:
 			if not quest is Dictionary or str(quest.get("kind", "")) != kind or not quest.get("steps") is Array:
 				continue
+			if kind == "first" and not quest.get("first") is Dictionary:
+				continue
 			var own: bool = str(quest.get("scope", "")) == QuestEngine.SCOPE_PLAYER
 			var entry: Variant = (own_state if own else farm_state).get(str(quest.get("id", "")))
 			if not entry is Dictionary or not entry.get("steps_done") is Array:
@@ -76,7 +78,7 @@ static func build(quests: Array, farm_state: Dictionary, own_state: Dictionary, 
 				continue
 			row["step"] = QuestEngine.step_text(step)
 			if kind == "first":
-				row.step = "%s %s" % [quest.offer_line, row.step]
+				row.step = "%s %s" % [quest.get("offer_line", ""), row.step]
 			if step.get("counter") == "till" and kept.get("soil_left") == 0:
 				row["step"] += " No new soil left: planting counts."
 			if step.get(QuestEngine.PROMPT_KEY) is String:
@@ -90,7 +92,7 @@ static func build(quests: Array, farm_state: Dictionary, own_state: Dictionary, 
 
 ## The open rows as the view lists them: { "pinned": the pinned row or {},
 ## "sections": [{ "key", "title", "rows" }] } with the sections in KIND_ORDER
-## (STORY, LAB, PERSONAL, TODAY), the rows in the order given, and a section with
+## (STORY, LAB, PERSONAL, NEW THINGS, TODAY), the rows in the order given, and a section with
 ## no row left out. The pinned row (when it is among `open_rows`) is taken out of
 ## its section and returned apart: the view puts it first, above the headings
 ## [ASSUMPTION]. Pure: the same rows give the same sections for a guest.
@@ -134,7 +136,7 @@ static func latest_ask_day(quests: Array, own_state: Dictionary) -> int:
 
 
 ## True for a done entry the engine closed with nothing paid: only a quest with
-## `closed_when` can be, and the engine writes such an entry in one go, done on
+## `closed_when` or a first find can be, and the engine writes such an entry in one go, done on
 ## the day it was made with no step ticked. A finished quest has a step ticked.
 ## [ASSUMPTION: a player's quest with `closed_when` that comes done from another
 ## farm on the day its entry is made here reads the same, and is hidden. No
