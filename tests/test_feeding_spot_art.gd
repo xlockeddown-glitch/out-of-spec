@@ -69,6 +69,10 @@ func test_visibility_and_node_contract() -> String:
 		problem = "Crystal must remain a MeshInstance3D."
 	elif feed.visible or gift.visible or marker.visible:
 		problem = "Feed, gift, and find marker must all start hidden."
+	elif feed.get_parent() != root or gift.get_parent() != root:
+		problem = "Feed and gift must both sit directly under the spot root."
+	elif feed.is_ancestor_of(gift) or gift.is_ancestor_of(feed):
+		problem = "Feed and gift must not be inside one another."
 	else:
 		feed.visible = true
 		if not feed.visible or gift.visible:
@@ -104,6 +108,7 @@ func test_size_grounding_and_triangle_budget() -> String:
 		for mi: MeshInstance3D in meshes:
 			spot_tris += _mesh_triangles(mi.mesh)
 			var xf := _world_transform_in(mi, root)
+			var node_min_y: float = INF
 			var is_loose: bool = mi.name.begins_with("Soil_") or mi.name.begins_with("Pebble_")
 			var max_r: float = 1.2 if is_loose else 0.95
 			for s: int in mi.mesh.get_surface_count():
@@ -115,10 +120,16 @@ func test_size_grounding_and_triangle_budget() -> String:
 						problem = "%s/%s vertex at radius %.3f exceeds %.2f m." % [home, mi.name, r, max_r]
 						break
 					min_y = minf(min_y, p.y)
+					node_min_y = minf(node_min_y, p.y)
 					if mi.name == "Stone":
 						dish_max_y = maxf(dish_max_y, p.y)
 				if problem != "":
 					break
+			if problem == "":
+				if mi.name.begins_with("Soil_") and node_min_y > -0.02:
+					problem = "%s/%s lowest point %.3f does not sink below the ground." % [home, mi.name, node_min_y]
+				elif (mi.name.begins_with("Pebble_") or mi.name.begins_with("Tuft_")) and node_min_y > -0.005:
+					problem = "%s/%s lowest point %.3f floats above the ground." % [home, mi.name, node_min_y]
 			if problem != "":
 				break
 
@@ -225,7 +236,18 @@ func test_shared_meshes_materials_and_no_physics() -> String:
 	var second_marker: Node3D = maker._make_find_marker("plateau_rim", Vector3(-3.0, 0.0, 4.0))
 
 	var problem: String = ""
-	if RoundKit._made.size() != made_before or RoundKit._materials.size() != mats_before:
+	var override_nodes: Array[MeshInstance3D] = []
+	_collect_meshes(first_spot["root"], override_nodes)
+	_collect_meshes(first_marker, override_nodes)
+	_collect_meshes(second_spot["root"], override_nodes)
+	_collect_meshes(second_marker, override_nodes)
+	for mi: MeshInstance3D in override_nodes:
+		if mi.material_override != null:
+			problem = "%s must not set material_override." % mi.name
+			break
+	if problem != "":
+		pass
+	elif RoundKit._made.size() != made_before or RoundKit._materials.size() != mats_before:
 		problem = "Second spot or marker allocated new cached meshes or materials."
 	else:
 		var second_nodes: Array[MeshInstance3D] = []

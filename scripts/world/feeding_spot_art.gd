@@ -5,7 +5,7 @@ extends RefCounted
 
 const VARIANT_COUNT: int = 3
 
-# Ground matches Color(0.62, 0.36, 0.25) = #9e5c40 so outer soil rims fade cleanly into Mars sand.
+# Outer soil rims are tinted to fade into the Mars ground of the farm scenes (rock/sand tones, see the real-scene check).
 const MARS_GROUND := Color(0.62, 0.36, 0.25)
 const SOIL_TRAMPLED := Color("#7a442c")
 const SOIL_WARM := Color("#8b5036")
@@ -40,14 +40,19 @@ const TWIG_MID := Color("#734c33")
 const GIFT_LEAF := Color("#5d8549")
 const GIFT_LEAF_LIGHT := Color("#79a45f")
 const GIFT_TIE := Color("#c7aa6f")
-const GIFT_PEBBLE_GLOW := Color("#f2e4c6")
+const GIFT_PEBBLE_GLOW := Color("#efdcb8")
 const GIFT_PEBBLE_WARM := Color("#e2cfa9")
+const GIFT_PEBBLE_MID := Color("#c4a073")
+const GIFT_PEBBLE_DEEP := Color("#8a6444")
+const GIFT_PEBBLE_SPARK := Color("#f6ead0")
 
-# Tuned for RoundKit.GLOW (GLOW_GAIN = 1.25) so crystal facets stay richly teal instead of clipping white.
-const FIND_TEAL_ROOT := Color("#0c4f52")
-const FIND_TEAL_MID := Color("#179990")
-const FIND_TEAL_TIP := Color("#2bd4c3")
-const FIND_TEAL_CROWN := Color("#5ef2e0")
+# Signal teal for the find crystals: shaded glassy body, darker at the root, paler towards the tips.
+const FIND_TEAL_ROOT := Color("#0f5a5c")
+const FIND_TEAL_LOW := Color("#157f80")
+const FIND_TEAL_MID := Color("#20a9a3")
+const FIND_TEAL_TIP := Color("#4cd0c2")
+const FIND_TEAL_CROWN := Color("#8ae8da")
+const FIND_TEAL_SPARK := Color("#c4f7ee")
 
 
 static func variant_for(group_id: String) -> int:
@@ -207,21 +212,21 @@ static func _paw_specs(variant: int) -> Array:
 	match variant:
 		1:
 			return [
-				{ "at": Vector3(0.62, 0.006, 0.14), "yaw": 195.0, "scale": 1.02 },
-				{ "at": Vector3(0.74, 0.005, 0.26), "yaw": 208.0, "scale": 0.94 },
-				{ "at": Vector3(-0.42, 0.006, 0.58), "yaw": 325.0, "scale": 0.98 },
+				{ "at": Vector3(0.80, 0.018, 0.14), "yaw": 195.0, "scale": 1.02 },
+				{ "at": Vector3(0.62, 0.017, 0.56), "yaw": 208.0, "scale": 0.94 },
+				{ "at": Vector3(-0.46, 0.018, 0.63), "yaw": 325.0, "scale": 0.98 },
 			]
 		2:
 			return [
-				{ "at": Vector3(-0.62, 0.006, -0.18), "yaw": 15.0, "scale": 1.02 },
-				{ "at": Vector3(-0.74, 0.005, -0.28), "yaw": 26.0, "scale": 0.94 },
-				{ "at": Vector3(0.42, 0.006, -0.56), "yaw": 145.0, "scale": 0.98 },
+				{ "at": Vector3(-0.80, 0.018, -0.23), "yaw": 15.0, "scale": 1.02 },
+				{ "at": Vector3(-0.69, 0.017, -0.44), "yaw": 26.0, "scale": 0.94 },
+				{ "at": Vector3(0.49, 0.018, -0.65), "yaw": 145.0, "scale": 0.98 },
 			]
 		_:
 			return [
-				{ "at": Vector3(0.42, 0.006, 0.54), "yaw": 230.0, "scale": 1.02 },
-				{ "at": Vector3(0.54, 0.005, 0.64), "yaw": 244.0, "scale": 0.94 },
-				{ "at": Vector3(-0.60, 0.006, -0.22), "yaw": 22.0, "scale": 0.98 },
+				{ "at": Vector3(0.48, 0.018, 0.61), "yaw": 230.0, "scale": 1.02 },
+				{ "at": Vector3(0.70, 0.017, 0.47), "yaw": 244.0, "scale": 0.94 },
+				{ "at": Vector3(-0.78, 0.018, -0.29), "yaw": 22.0, "scale": 0.98 },
 			]
 
 
@@ -235,7 +240,7 @@ static func _spill_specs(variant: int) -> Array:
 
 
 static func _gift_spec(variant: int) -> Dictionary:
-	# Perched visibly on the front-side rim edge so it pops clearly whether fed or empty.
+	# Perched on the dish rim, on a different rim side for each home, so it pops whether fed or empty.
 	match variant:
 		1:
 			return { "at": Vector3(-0.36, 0.132, 0.30), "yaw": 140.0 }
@@ -249,24 +254,24 @@ static func _find_side_specs(variant: int) -> Array:
 	match variant:
 		1:
 			return [
-				{ "at": Vector3(0.14, 0.0, 0.07), "turn": Vector3(16, 40, -20), "scale": Vector3(0.76, 0.74, 0.76) },
-				{ "at": Vector3(-0.13, 0.0, 0.09), "turn": Vector3(14, 165, 22), "scale": Vector3(0.64, 0.58, 0.64) },
-				{ "at": Vector3(-0.04, 0.0, -0.14), "turn": Vector3(-22, 285, 10), "scale": Vector3(0.54, 0.46, 0.54) },
-				{ "at": Vector3(0.08, 0.0, -0.12), "turn": Vector3(-18, 340, -24), "scale": Vector3(0.44, 0.36, 0.44) },
+				{ "at": Vector3(0.14, -0.03, 0.07), "turn": Vector3(16, 40, -20), "scale": Vector3(0.76, 0.74, 0.76) },
+				{ "at": Vector3(-0.13, -0.03, 0.09), "turn": Vector3(14, 165, 22), "scale": Vector3(0.64, 0.58, 0.64) },
+				{ "at": Vector3(-0.04, -0.03, -0.14), "turn": Vector3(-22, 285, 10), "scale": Vector3(0.54, 0.46, 0.54) },
+				{ "at": Vector3(0.08, -0.03, -0.12), "turn": Vector3(-18, 340, -24), "scale": Vector3(0.44, 0.36, 0.44) },
 			]
 		2:
 			return [
-				{ "at": Vector3(-0.14, 0.0, -0.07), "turn": Vector3(-16, 120, 22), "scale": Vector3(0.78, 0.72, 0.78) },
-				{ "at": Vector3(0.12, 0.0, -0.10), "turn": Vector3(-14, 245, -20), "scale": Vector3(0.62, 0.56, 0.62) },
-				{ "at": Vector3(0.05, 0.0, 0.14), "turn": Vector3(22, 15, -14), "scale": Vector3(0.52, 0.44, 0.52) },
-				{ "at": Vector3(-0.10, 0.0, 0.12), "turn": Vector3(18, 200, 24), "scale": Vector3(0.44, 0.36, 0.44) },
+				{ "at": Vector3(-0.14, -0.03, -0.07), "turn": Vector3(-16, 120, 22), "scale": Vector3(0.78, 0.72, 0.78) },
+				{ "at": Vector3(0.12, -0.03, -0.10), "turn": Vector3(-14, 245, -20), "scale": Vector3(0.62, 0.56, 0.62) },
+				{ "at": Vector3(0.05, -0.03, 0.14), "turn": Vector3(22, 15, -14), "scale": Vector3(0.52, 0.44, 0.52) },
+				{ "at": Vector3(-0.10, -0.03, 0.12), "turn": Vector3(18, 200, 24), "scale": Vector3(0.44, 0.36, 0.44) },
 			]
 		_:
 			return [
-				{ "at": Vector3(0.13, 0.0, -0.08), "turn": Vector3(-14, 25, -22), "scale": Vector3(0.76, 0.72, 0.76) },
-				{ "at": Vector3(-0.14, 0.0, 0.06), "turn": Vector3(18, 150, 20), "scale": Vector3(0.64, 0.58, 0.64) },
-				{ "at": Vector3(0.02, 0.0, 0.14), "turn": Vector3(22, 270, -10), "scale": Vector3(0.52, 0.44, 0.52) },
-				{ "at": Vector3(-0.08, 0.0, -0.12), "turn": Vector3(-20, 95, 18), "scale": Vector3(0.42, 0.34, 0.42) },
+				{ "at": Vector3(0.13, -0.03, -0.08), "turn": Vector3(-14, 25, -22), "scale": Vector3(0.76, 0.72, 0.76) },
+				{ "at": Vector3(-0.14, -0.03, 0.06), "turn": Vector3(18, 150, 20), "scale": Vector3(0.64, 0.58, 0.64) },
+				{ "at": Vector3(0.02, -0.03, 0.14), "turn": Vector3(22, 270, -10), "scale": Vector3(0.52, 0.44, 0.52) },
+				{ "at": Vector3(-0.08, -0.03, -0.12), "turn": Vector3(-20, 95, 18), "scale": Vector3(0.42, 0.34, 0.42) },
 			]
 
 
@@ -442,16 +447,16 @@ static func _draw_tuft(kit: RoundKit) -> void:
 
 static func _draw_paw(kit: RoundKit) -> void:
 	# Soft pressed animal track in Mars earth: subtle soil rim + dark umber heel and three toe pads.
-	kit.ball(Vector3(0.145, 0.014, 0.165), PAW_RIM, Vector3(0.0, -0.003, 0.010), Vector3.ZERO, 5)
-	kit.ball(Vector3(0.072, 0.010, 0.060), PAW_DARK, Vector3(0.0, 0.004, -0.022), Vector3.ZERO, 5)
-	kit.ball(Vector3(0.032, 0.009, 0.038), PAW_DARK, Vector3(-0.036, 0.004, 0.030), Vector3(0, 18, 0), 4)
-	kit.ball(Vector3(0.032, 0.009, 0.042), PAW_DARK, Vector3(0.0, 0.004, 0.042), Vector3.ZERO, 4)
-	kit.ball(Vector3(0.032, 0.009, 0.038), PAW_DARK, Vector3(0.036, 0.004, 0.030), Vector3(0, -18, 0), 4)
+	_dome(kit, Vector3(0.145, 0.020, 0.165), PAW_RIM, Vector3(0.0, -0.001, 0.010), Vector3.ZERO, 8, true)
+	_dome(kit, Vector3(0.072, 0.020, 0.060), PAW_DARK, Vector3(0.0, 0.004, -0.022), Vector3.ZERO, 8, true)
+	_dome(kit, Vector3(0.032, 0.018, 0.038), PAW_DARK, Vector3(-0.036, 0.004, 0.030), Vector3(0, 18, 0), 6, true)
+	_dome(kit, Vector3(0.032, 0.018, 0.042), PAW_DARK, Vector3(0.0, 0.004, 0.042), Vector3.ZERO, 6, true)
+	_dome(kit, Vector3(0.032, 0.018, 0.038), PAW_DARK, Vector3(0.036, 0.004, 0.030), Vector3(0, -18, 0), 6, true)
 
 
 static func _draw_feed_heap(kit: RoundKit) -> void:
 	# Generous organic heap of toasted golden grain filling the dish, crowned with plump roots and leaves.
-	const SIDES: int = 16
+	const SIDES: int = 14
 	var profile: Array[Vector2] = [
 		Vector2(0.0, 0.045),
 		Vector2(0.39, 0.072),
@@ -481,7 +486,6 @@ static func _draw_feed_heap(kit: RoundKit) -> void:
 
 	# Grain clumps so the pile looks textured and abundant rather than smooth.
 	kit.ball(Vector3(0.12, 0.07, 0.10), GRAIN_TOP, Vector3(0.14, 0.185, 0.12), Vector3(0, 20, 0), 6)
-	kit.ball(Vector3(0.11, 0.065, 0.095), GRAIN_MID.lightened(0.06), Vector3(-0.16, 0.175, -0.10), Vector3(0, 110, 0), 6)
 	kit.ball(Vector3(0.10, 0.06, 0.09), GRAIN_TOP.lightened(0.05), Vector3(-0.08, 0.215, 0.13), Vector3(0, 50, 0), 6)
 
 	# Plump Mars roots / tubers clearly nestled ON TOP of the grain heap.
@@ -497,30 +501,35 @@ static func _draw_feed_heap(kit: RoundKit) -> void:
 
 
 static func _draw_feed_spill(kit: RoundKit) -> void:
-	# Connected golden grain cascade draping directly over the chipped rim onto the soil + a tumbled root.
-	const SIDES: int = 8
+	# Loose heap of grain tipped over the chipped rim: ragged low edge, a domed middle and stray lumps.
+	# Local +x points away from the dish.
+	const SIDES: int = 10
 	var profile: Array[Vector2] = [
-		Vector2(0.0, -0.025),
-		Vector2(0.21, -0.02),
-		Vector2(0.18, 0.020),
-		Vector2(0.10, 0.048),
-		Vector2(0.0, 0.056),
+		Vector2(0.0, -0.03),
+		Vector2(0.20, -0.03),
+		Vector2(0.185, 0.004),
+		Vector2(0.135, 0.040),
+		Vector2(0.07, 0.068),
+		Vector2(0.0, 0.078),
 	]
-	var tints: Array[Color] = [GRAIN_DARK, GRAIN_DARK, GRAIN_MID, GRAIN_TOP, GRAIN_TOP.lightened(0.06)]
+	var tints: Array[Color] = [GRAIN_DARK, GRAIN_DARK, GRAIN_MID.darkened(0.06), GRAIN_MID, GRAIN_TOP, GRAIN_TOP.lightened(0.06)]
 	var rows: Array[PackedVector3Array] = []
-	for step: Vector2 in profile:
+	for r_idx: int in profile.size():
+		var step: Vector2 = profile[r_idx]
 		var row := PackedVector3Array()
+		var edge: float = 1.0 if r_idx <= 2 else 0.0
 		for j: int in SIDES:
 			var a: float = TAU * float(j) / float(SIDES)
-			var w: float = 1.0 + 0.18 * cos(a) + 0.1 * sin(2.0 * a)
-			row.append(Vector3(cos(a) * step.x * w * 1.24, step.y, sin(a) * step.x * w * 0.84))
+			var w: float = 1.0 + 0.20 * cos(a) + 0.12 * sin(2.0 * a + 0.4) + edge * (0.16 * sin(5.0 * a + 1.3) + 0.08 * cos(3.0 * a))
+			var dy: float = edge * 0.012 * sin(3.0 * a + 0.8) if step.x > 0.05 else 0.0
+			row.append(Vector3(cos(a) * step.x * w * 1.2, step.y + dy, sin(a) * step.x * w * 0.88))
 		rows.append(row)
 	kit.skin(rows, tints, true, RoundKit.MATTE)
 	# Thick draped grain tongue bridging the rim notch down to the outer apron.
-	kit.ball(Vector3(0.22, 0.095, 0.18), GRAIN_TOP, Vector3(-0.04, 0.095, 0.0), Vector3(0, 0, -28), 7)
-	kit.ball(Vector3(0.16, 0.072, 0.14), GRAIN_MID, Vector3(0.06, 0.045, 0.02), Vector3(0, 15, -18), 5)
-	# Stray little carrot root tumbled out with the spilled grain.
-	kit.tube([Vector3(0.02, 0.042, -0.03), Vector3(0.11, 0.036, 0.02), Vector3(0.20, 0.016, 0.06)], 0.028, ROOT_CARROT, 5, 0.30)
+	kit.ball(Vector3(0.20, 0.09, 0.17), GRAIN_TOP, Vector3(-0.05, 0.09, 0.0), Vector3(0, 0, -28), 7)
+	# A few loose grain lumps rolled out onto the soil.
+	_dome(kit, Vector3(0.09, 0.07, 0.078), GRAIN_MID, Vector3(0.20, 0.004, 0.12), Vector3(0, 30, 0), 6)
+	_dome(kit, Vector3(0.075, 0.06, 0.068), GRAIN_TOP, Vector3(0.27, 0.0, -0.06), Vector3(0, 80, 0), 6)
 
 
 static func _draw_gift_bundle(kit: RoundKit) -> void:
@@ -540,8 +549,12 @@ static func _draw_gift_bundle(kit: RoundKit) -> void:
 	kit.ring(0.092, 0.014, GIFT_TIE, Vector3(0.0, 0.036, 0.0), Vector3(12.0, 30.0, 0.0), 8)
 
 	# Plump shiny smooth pebble nestled proudly on top, softly glowing so it pops from game distance.
-	kit.ball(Vector3(0.185, 0.130, 0.155), GIFT_PEBBLE_GLOW, Vector3(0.0, 0.094, 0.0), Vector3(8.0, 25.0, -10.0), 8, RoundKit.GLOW)
-	kit.ball(Vector3(0.085, 0.062, 0.075), GIFT_PEBBLE_WARM, Vector3(0.075, 0.064, -0.055), Vector3(-6.0, 120.0, 12.0), 6, RoundKit.GLOW)
+	var big: Array[Color] = [GIFT_PEBBLE_DEEP, GIFT_PEBBLE_DEEP.lerp(GIFT_PEBBLE_MID, 0.5), GIFT_PEBBLE_MID, GIFT_PEBBLE_WARM, GIFT_PEBBLE_GLOW, GIFT_PEBBLE_GLOW]
+	_tinted_ball(kit, Vector3(0.185, 0.130, 0.155), big, Vector3(0.0, 0.094, 0.0), Vector3(8.0, 25.0, -10.0), 10, RoundKit.GLASS)
+	var small: Array[Color] = [GIFT_PEBBLE_DEEP, GIFT_PEBBLE_MID, GIFT_PEBBLE_WARM, GIFT_PEBBLE_GLOW, GIFT_PEBBLE_GLOW]
+	_tinted_ball(kit, Vector3(0.085, 0.062, 0.075), small, Vector3(0.075, 0.064, -0.055), Vector3(-6.0, 120.0, 12.0), 8, RoundKit.GLASS)
+	# One tiny soft highlight spot, the only glowing part.
+	kit.ball(Vector3(0.036, 0.022, 0.03), GIFT_PEBBLE_SPARK, Vector3(-0.04, 0.152, 0.03), Vector3(0.0, 0.0, 0.0), 5, RoundKit.GLOW)
 
 
 static func _draw_find_main(kit: RoundKit) -> void:
@@ -572,51 +585,103 @@ static func _draw_find_main(kit: RoundKit) -> void:
 	kit.skin(rows, soil_tints, true, RoundKit.MATTE)
 
 	# Four chunky Mars pebbles wedged around the crystal roots so it bursts from rocky soil.
-	kit.ball(Vector3(0.11, 0.072, 0.090), PEBBLE_A, Vector3(0.17, 0.015, 0.08), Vector3(6, 30, -10), 6)
-	kit.ball(Vector3(0.095, 0.060, 0.082), PEBBLE_B, Vector3(-0.16, 0.012, -0.09), Vector3(-6, 140, 8), 6)
-	kit.ball(Vector3(0.085, 0.055, 0.075), PEBBLE_C, Vector3(-0.08, 0.010, 0.18), Vector3(8, 250, -6), 6)
-	kit.ball(Vector3(0.078, 0.050, 0.070), PEBBLE_A, Vector3(0.09, 0.008, -0.17), Vector3(-5, 310, 7), 6)
+	_dome(kit, Vector3(0.12, 0.10, 0.098), PEBBLE_A, Vector3(0.17, 0.0, 0.08), Vector3(6, 30, -10), 6, true)
+	_dome(kit, Vector3(0.105, 0.085, 0.09), PEBBLE_B, Vector3(-0.16, -0.004, -0.09), Vector3(-6, 140, 8), 6, true)
+	_dome(kit, Vector3(0.095, 0.078, 0.082), PEBBLE_C, Vector3(-0.08, -0.006, 0.18), Vector3(8, 250, -6), 6, true)
+	_dome(kit, Vector3(0.088, 0.07, 0.076), PEBBLE_A, Vector3(0.09, -0.008, -0.17), Vector3(-5, 310, 7), 6, true)
 
-	# Central 6-sided softly beveled signal-teal crystal pushing out of the earth.
+	# Central chunky rounded crystal pushing out of the earth: soft shading, tint blending root to tip.
 	var crystal_prof: Array[Vector2] = [
-		Vector2(0.0, -0.02),
-		Vector2(0.088, 0.02),
-		Vector2(0.106, 0.15),
-		Vector2(0.098, 0.42),
-		Vector2(0.064, 0.51),
-		Vector2(0.022, 0.565),
-		Vector2(0.0, 0.58),
+		Vector2(0.0, -0.04),
+		Vector2(0.080, -0.03),
+		Vector2(0.116, 0.02),
+		Vector2(0.130, 0.12),
+		Vector2(0.126, 0.25),
+		Vector2(0.112, 0.37),
+		Vector2(0.090, 0.455),
+		Vector2(0.060, 0.52),
+		Vector2(0.026, 0.558),
+		Vector2(0.0, 0.572),
 	]
-	var crystal_tints: Array[Color] = [
-		FIND_TEAL_ROOT,
-		FIND_TEAL_ROOT,
-		FIND_TEAL_MID,
-		FIND_TEAL_TIP,
-		FIND_TEAL_CROWN,
-		FIND_TEAL_CROWN,
-		FIND_TEAL_CROWN,
-	]
-	kit.lathe(crystal_prof, crystal_tints, Vector3(0.0, 0.0, 0.0), Vector3(6.0, 12.0, -5.0), 6, RoundKit.GLOW)
+	var lean := Vector3(6.0, 12.0, -5.0)
+	_crystal(kit, crystal_prof, 10, Vector3.ZERO, lean, 0.4)
+	# A gentle glow only at the crown.
+	kit.ball(Vector3(0.07, 0.05, 0.07), FIND_TEAL_SPARK, RoundKit.pose(Vector3.ZERO, lean) * Vector3(0.0, 0.54, 0.0), lean, 5, RoundKit.GLOW)
+
+
+## A chunky rounded crystal: shaded glassy skin with a slight per-side wobble and a twist, so it reads as facets.
+static func _crystal(kit: RoundKit, prof: Array[Vector2], sides: int, at: Vector3, turn: Vector3, phase: float) -> void:
+	var rows: Array[PackedVector3Array] = []
+	var tints: Array[Color] = []
+	var last: int = prof.size() - 1
+	for r_idx: int in prof.size():
+		var step: Vector2 = prof[r_idx]
+		var f: float = float(r_idx) / float(last)
+		var row := PackedVector3Array()
+		for j: int in sides:
+			var a: float = TAU * (float(j) + 0.5) / float(sides) + 0.12 * f
+			var w: float = 1.0 + 0.11 * sin(3.0 * a + phase) + 0.05 * cos(2.0 * a - phase)
+			row.append(Vector3(cos(a) * step.x * w, step.y, sin(a) * step.x * w))
+		rows.append(row)
+		var tint: Color = FIND_TEAL_ROOT.lerp(FIND_TEAL_LOW, clampf(f * 3.0, 0.0, 1.0))
+		tint = tint.lerp(FIND_TEAL_MID, clampf(f * 3.0 - 1.0, 0.0, 1.0))
+		tint = tint.lerp(FIND_TEAL_TIP, clampf(f * 3.0 - 1.8, 0.0, 1.0))
+		tint = tint.lerp(FIND_TEAL_CROWN, clampf(f * 4.0 - 3.0, 0.0, 1.0))
+		tints.append(tint)
+	var xf: Transform3D = RoundKit.pose(at, turn)
+	for i: int in rows.size():
+		rows[i] = xf * rows[i]
+	kit.skin(rows, tints, true, RoundKit.GLASS)
+
+
+## A low domed lump with a flat-ish underside: few triangles, used for tiny pads, grains and stones.
+static func _dome(kit: RoundKit, size: Vector3, tint: Color, at: Vector3, turn: Vector3, sides: int, plain: bool = false) -> void:
+	var rim: Array[Vector2] = [Vector2(0.0, 0.5), Vector2(0.62, 0.40), Vector2(1.0, 0.0), Vector2(0.80, -0.30)]
+	if plain:
+		rim = [Vector2(0.0, 0.5), Vector2(1.0, 0.0), Vector2(0.84, -0.30)]
+	var rows: Array[PackedVector3Array] = []
+	for step: Vector2 in rim:
+		var row := PackedVector3Array()
+		for j: int in sides:
+			var a: float = TAU * (float(j) + 0.5) / float(sides)
+			row.append(Vector3(cos(a) * step.x * size.x * 0.5, step.y * size.y, sin(a) * step.x * size.z * 0.5))
+		rows.append(row)
+	var xf: Transform3D = RoundKit.pose(at, turn)
+	for i: int in rows.size():
+		rows[i] = xf * rows[i]
+	kit.skin(rows, [tint] as Array[Color], true, RoundKit.MATTE)
+
+
+## A ball whose rows take their own tints (one per row, bottom to top).
+static func _tinted_ball(kit: RoundKit, size: Vector3, tints: Array[Color], at: Vector3, turn: Vector3, sides: int, kind: int) -> void:
+	var tall: int = maxi(sides / 2, 4)
+	var rows: Array[PackedVector3Array] = []
+	for i: int in tall + 1:
+		var way: float = PI * float(i) / float(tall)
+		var rad: float = sin(way)
+		var y: float = -cos(way)
+		var row := PackedVector3Array()
+		for j: int in sides:
+			var a: float = TAU * (float(j) + 0.5) / float(sides)
+			row.append(Vector3(cos(a) * rad, y, sin(a) * rad) * size * 0.5)
+		rows.append(row)
+	var xf: Transform3D = RoundKit.pose(at, turn)
+	for i: int in rows.size():
+		rows[i] = xf * rows[i]
+	kit.skin(rows, tints, true, kind)
 
 
 static func _draw_find_shard(kit: RoundKit) -> void:
-	# Secondary 6-sided softly beveled signal-teal crystal shared across all find markers.
+	# Secondary rounded crystal shared across all find markers.
 	var prof: Array[Vector2] = [
-		Vector2(0.0, -0.04),
-		Vector2(0.074, 0.01),
-		Vector2(0.088, 0.12),
-		Vector2(0.078, 0.31),
-		Vector2(0.048, 0.39),
-		Vector2(0.016, 0.435),
-		Vector2(0.0, 0.448),
+		Vector2(0.0, -0.06),
+		Vector2(0.060, -0.05),
+		Vector2(0.092, 0.0),
+		Vector2(0.104, 0.10),
+		Vector2(0.100, 0.21),
+		Vector2(0.086, 0.31),
+		Vector2(0.060, 0.38),
+		Vector2(0.026, 0.425),
+		Vector2(0.0, 0.44),
 	]
-	var tints: Array[Color] = [
-		FIND_TEAL_ROOT,
-		FIND_TEAL_ROOT,
-		FIND_TEAL_MID,
-		FIND_TEAL_TIP,
-		FIND_TEAL_CROWN,
-		FIND_TEAL_CROWN,
-		FIND_TEAL_CROWN,
-	]
-	kit.lathe(prof, tints, Vector3.ZERO, Vector3.ZERO, 6, RoundKit.GLOW)
+	_crystal(kit, prof, 8, Vector3.ZERO, Vector3.ZERO, 1.7)
