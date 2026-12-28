@@ -1151,7 +1151,8 @@ func _farm_target() -> Dictionary:
 		return sale
 	if CoopWalkers.is_riding(GameState.local_player_id):
 		var water: Dictionary = _frost_pool_in_reach()
-		if not water.is_empty():
+		# A rover wades the ford: its own verbs stay.
+		if not water.is_empty() and water.get("spot") != Fishing.FORD_POOL:
 			return {"at": water.at, "verb": Fishing.GET_OUT, "action": &"get_out_in"}
 		var id := CoopWalkers.riding_rover(GameState.local_player_id)
 		if id.begins_with("cart_"):
@@ -3760,6 +3761,8 @@ func _frost_pool_in_reach() -> Dictionary:
 		# Leave the interact key to Odile at the chair.
 		if Fishing.by_pucker(me) and me.distance_to(PuckerCase.ODILE_AT) > PuckerCase.TALK_M:
 			return {"at": at, "verb": "Fish", "spot": Fishing.PUCKER_LAKE, "away_m": maxf(0.0, PuckerLake.shore_m(me))}
+		if Fishing.by_ford(me):
+			return {"at": at, "verb": "Fish", "spot": Fishing.FORD_POOL, "away_m": Ford.gap_m(me)}
 		return {}
 	var shape: Vector4 = pool["shape"]
 	return {"at": Vector3(shape.x, (at as Vector3).y, shape.y), "verb": "Fish", "spot": "frost_hole",

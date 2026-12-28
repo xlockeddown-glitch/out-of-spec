@@ -19,7 +19,8 @@ const WEST_RIVER: String = "west_river"
 const PUCKER_LAKE: String = "pucker_lake"
 ## The fish that always go back. Save checks use this fixed list, not the data's `release` flag.
 const RELEASED: Array[String] = ["pucker_dace", "rustwhisker_mudminnow", "grumble_tetra", "dribble_goby", "pickle_eel"]
-const OUTDOORS: Array[String] = [WEST_RIVER, PUCKER_LAKE, "frost_hole"]
+const FORD_POOL: String = "ford_pool"
+const OUTDOORS: Array[String] = [WEST_RIVER, PUCKER_LAKE, "frost_hole", FORD_POOL]
 const RACK := Vector2(-40.5, 18.6)
 const RACK_REACH_M: float = 1.8
 const BENCH := Vector2(-37.0, 18.6)
@@ -463,6 +464,16 @@ static func float_at(gs: Node, who: String, spot_id: String) -> Vector3:
 		var shape: Vector4 = FrostDressing.pool_near(at, RIVER_REACH_M, gs.world_seed).shape
 		var center := Vector2(shape.x, shape.y)
 		return Vector3(center.x, RoadSurface.ground_m(center, gs.dug, {}) + FrostDressing.POOL_RINGS[0].y, center.y)
+	if spot_id == FORD_POOL:
+		var deep := at
+		var gap: float = INF
+		for block: Rect2 in Ford.blocks():
+			var near: Vector2 = at.clamp(block.position, block.end)
+			if at.distance_to(near) < gap:
+				gap = at.distance_to(near)
+				deep = near
+		deep = deep.move_toward(Terrain.WASH_AT, 1.0)
+		return Vector3(deep.x, Terrain.WASH_LEVEL_M + RiverLook.WATER_LIFT_M, deep.y)
 	var best := at
 	var depth: float = INF
 	for radius: float in [4.0, 6.0, 8.0]:
@@ -560,6 +571,10 @@ static func by_pucker(at: Vector2) -> bool:
 	return PuckerLake.shore_m(at) <= RIVER_REACH_M
 
 
+static func by_ford(at: Vector2) -> bool:
+	return Ford.gap_m(at) <= RIVER_REACH_M
+
+
 ## Host: the hour, the water where `player` stands and today's weather.
 static func water(gs: Node, player: String, spot_id: String) -> Dictionary:
 	var dawn: float = DataManager.get_number(&"day_night", "dawn_hour", 4.5)
@@ -652,6 +667,8 @@ static func at_spot(gs: Node, player: String, spot_id: String) -> bool:
 	var bank := Vector2(at.x, at.z)
 	if spot_id == "frost_hole":
 		return not FrostDressing.pool_near(bank, RIVER_REACH_M, gs.world_seed).is_empty()
+	if spot_id == FORD_POOL:
+		return by_ford(bank)
 	return by_pucker(bank) if spot_id == PUCKER_LAKE else by_river(bank)
 
 
