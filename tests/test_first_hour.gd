@@ -264,7 +264,9 @@ func _errand(held: Array, runs: bool, saves: bool) -> String:
 	farm = await _again(farm, saves)
 	held[0] = farm
 	await _frames(3)
-	if (farm.get(&"_verb_prompt") as VerbPrompt).visible and farm.call(&"verb_target").get("verb", "") != "Fit the drive coupling":
+	var asked: Dictionary = farm.call(&"verb_target")
+	# The dome door is a real target by the tractor now; it is never the tool roll's key.
+	if (farm.get(&"_verb_prompt") as VerbPrompt).visible and asked.get("verb", "") != "Fit the drive coupling" and not asked.get("dome_door", false):
 		return "With the tool roll to open, another key is asked for: %s" % [farm.call(&"verb_target")]
 	var roll: ToolRollUI = farm.find_children("*", "ToolRollUI", true, false)[0]
 	roll.open()
@@ -499,6 +501,33 @@ func test_the_dome_on_foot_says_it_takes_the_tractor() -> String:
 		if not gray or not far_text.begins_with("Dome door:") or not foot_lit or not lit:
 			return "ENTER DOME state wrong: gray=%s far='%s' foot_lit=%s lit=%s." % [gray, far_text, foot_lit, lit]
 		return "" if said else "Dome from far away does not say where the door is.")
+
+
+## Opening the farm leaves a walker where they stood. Only someone who walked into the
+## dome, and whose spot a load forgot, is put at its door.
+func test_the_farm_puts_only_a_dome_walker_at_the_door() -> String:
+	return await _new_game(func() -> String:
+		var door: Vector2 = GameState.dome_door_spot()
+		var away: Vector2 = door + Vector2(0.0, 20.0)
+		for case: Array in [["out elsewhere", true, false, away], ["back from the dome", true, true, door], ["loaded in the dome", false, true, door]]:
+			CoopWalkers.forget()
+			GameState.dome_on_foot.clear()
+			if case[1]:
+				_stand(case[3])
+			if case[2]:
+				GameState.dome_on_foot[HOST] = true
+				GameState._set_place(HOST, ZonePresence.DOME, 0)
+			var farm: Node = await _open()
+			var stands: bool = CoopWalkers.is_out_on_farm(HOST)
+			var at: Array = CoopWalkers.out.get(HOST, [0.0, 0.0, 0.0])
+			var off: float = Vector2(at[0], at[2]).distance_to(case[3])
+			GameState.report_place(ZonePresence.FARM, 0, HOST)
+			_shut(farm)
+			if not stands or off > 1.0:
+				return "%s: on foot=%s, %.1f m from the right spot." % [case[0], stands, off]
+			if GameState.dome_on_foot.has(HOST):
+				return "%s: still marked as in the dome on foot." % case[0]
+		return "")
 
 
 func _all_text(node: Node) -> String:

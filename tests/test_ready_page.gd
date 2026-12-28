@@ -158,14 +158,88 @@ func _two_players_one_find(farm: GameStateScript, guest: Node) -> String:
 	var find: Dictionary = finds[0]
 	for id: String in [ME, who]:
 		_walk(id, find.at)
-	var host_start: Dictionary = farm.forage_start(str(find.id), day, 0, true, ME)
-	if not bool(host_start.get("ok", false)):
-		return "Host forage_start failed: %s" % host_start
-	farm._foraging[ME].started -= 60000
-	var host_finish: Dictionary = farm.forage_finish(int(host_start.ticket), 900, ME)
-	if not bool(host_finish.get("ok", false)):
-		return "Host forage_finish failed: %s" % host_finish
+	var host_took: String = farm.take_forage(str(find.id), day, ME)
+	if farm.forage_start(str(find.id), day, 0, true, ME).get("ok", false):
+		return "The find stayed after the host took it: %s" % host_took
 	var guest_start: Dictionary = _ask(guest, &"forage_start", [str(find.id), day, 0, true])
 	if bool(guest_start.get("ok", false)) or str(guest_start.get("reason", "")) == "":
 		return "Slower guest should be told kindly that the find is gone: %s" % guest_start
+	return ""
+
+
+func test_a_pad_button_held_when_the_page_opens_does_not_count() -> String:
+	var held: String = _fresh_settings()
+	var was_active: bool = Pads.active
+	Pads.active = true
+	Input.action_press(&"interact")
+	var sent: Array = [0]
+	var ui: Control = _page(sent)
+	var problem: String = ""
+	ui.tick_ready()
+	if ui._ready_released:
+		problem = "A button still held armed Ready."
+	if problem == "":
+		ui._input(_key(&"interact", true))
+		if sent[0] != 0:
+			problem = "A held pad button started the game."
+	Input.action_release(&"interact")
+	if problem == "":
+		ui.tick_ready()
+		if not ui._ready_released:
+			problem = "Letting go of the pad button did not arm Ready."
+	if problem == "":
+		ui._input(_key(&"interact", true))
+		if sent[0] != 1:
+			problem = "The next press after letting go did not start (sent %d)." % sent[0]
+	Pads.active = was_active
+	ui.queue_free()
+	_restore_settings(held)
+	return problem
+
+
+func test_mining_and_brushing_pages_share_the_same_still_start() -> String:
+	var held: String = _fresh_settings()
+	var problem: String = ""
+	for script: GDScript in [load("res://scripts/ui/mining_ui.gd"), load("res://scripts/ui/shape_ui.gd")]:
+		var sent: Array = [0]
+		var ui: Control = script.new()
+		(Engine.get_main_loop() as SceneTree).root.add_child(ui)
+		ui.begin_ready("Title", "Cue.", func() -> void: sent[0] += 1)
+		ui._ready_released = true
+		for i: int in 600:
+			ui.tick_ready()
+		if sent[0] != 0 or not "Ready?" in ui._hint.text:
+			problem = "%s did not wait on Ready." % script.resource_path
+		if problem == "":
+			ui._input(_key(&"interact", true))
+			if sent[0] != 1:
+				problem = "%s second press did not start." % script.resource_path
+		ui.queue_free()
+		if problem != "":
+			break
+	_restore_settings(held)
+	return problem
+
+
+func test_bedtime_with_the_ready_page_open_leaves_nothing_started() -> String:
+	return _play(_bedtime_on_ready)
+
+
+func _bedtime_on_ready(farm: GameStateScript, guest: Node) -> String:
+	var who: String = guest.commands.state.local_player_id
+	var day: int = GameClock.get_day_index()
+	var finds: Array[Dictionary] = Forage.for_day(farm.world_seed, day)
+	if finds.is_empty():
+		return "No forage finds."
+	var find: Dictionary = finds[0]
+	_walk(ME, find.at)
+	# The Ready page sends nothing, so the day turn has nothing of this player's to clear.
+	farm._on_day_started(day + 1)
+	if farm._foraging.has(ME) or farm._foraging.has(who):
+		return "A find was started by an open Ready page."
+	var late: Dictionary = farm.forage_start(str(find.id), day, 0, true, ME)
+	if bool(late.get("ok", false)):
+		return "The second press after the day turned still started yesterday's find."
+	if str(late.get("reason", "")) == "":
+		return "The stale start gave no reason."
 	return ""

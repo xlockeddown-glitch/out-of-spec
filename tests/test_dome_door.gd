@@ -140,3 +140,32 @@ func test_grey_phone_button_says_the_distance_and_points_the_arrow() -> String:
 	QuestGuide.lead_to(held_choice)
 	hud.queue_free()
 	return problem
+
+
+func test_a_late_full_copy_keeps_a_guests_on_foot_flag_and_refuses_junk() -> String:
+	return _play(_late_copy)
+
+
+func _late_copy(farm: GameStateScript, guest: Node) -> String:
+	var who: String = guest.commands.state.local_player_id
+	farm.dome_on_foot[who] = true
+	var saved: Dictionary = farm.farm_to_dict()
+	var copy: GameStateScript = GameStateScript.new()
+	copy.build_registry()
+	var err: String = copy.farm_from_dict(saved)
+	var kept: bool = bool(copy.dome_on_foot.get(who, false))
+	copy.free()
+	if err != "" or not kept:
+		return "A late copy lost the guest's flag: '%s'." % err
+	var bad: Dictionary = saved.duplicate(true)
+	bad["dome_on_foot"] = {who: "yes"}
+	if farm.farm_dict_problem(bad) == "":
+		return "A non-bool flag was accepted."
+	bad["dome_on_foot"] = "nope"
+	if farm.farm_dict_problem(bad) == "":
+		return "A non-table was accepted."
+	var old: Dictionary = saved.duplicate(true)
+	old.erase("dome_on_foot")
+	if farm.farm_dict_problem(old) != "":
+		return "An old save without the table was refused."
+	return ""
