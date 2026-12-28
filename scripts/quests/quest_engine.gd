@@ -1130,7 +1130,7 @@ static func data_problem(quest: Dictionary, character: Dictionary = {}) -> Strin
 		for key: String in ["from", "uses"]:
 			if not _all_text(rule.get(key)) or rule[key].is_empty():
 				return "First finds need pickup and use counters."
-		if not rule.get("order") is int and not rule.get("order") is float:
+		if not FabRules.positive_count(rule.get("order")):
 			return "First finds need an order."
 		if not quest.get("steps") is Array or quest.steps.size() != 1 or not quest.steps[0] is Dictionary:
 			return "First finds teach one step."
@@ -1477,6 +1477,86 @@ static func accept_offer(farm: Node, quest: Dictionary, owner: String) -> void:
 		first_notice(farm, owner, quest, false)
 	_update_one(farm, quest, own, present, false, owner)
 	farm.quests_changed.emit()
+
+
+## Pickups and prior uses are permanent. Only the normal quest entry needs saving.
+static func _knows(farm: Node, who: String, counters: Array) -> bool:
+	for counter: String in counters:
+		if _action_count(farm, counter, who) > 0:
+			return true
+	return false
+
+
+static func _ready_first(farm: Node, quest: Dictionary, who: String) -> bool:
+	if not is_offered(farm, quest, [who], who):
+		return false
+	match quest.id:
+		"first_stone":
+			return farm.stone >= StonePieces.cost(StonePieces.PAD)
+		"first_fish":
+			return farm.quest_state.get("somethings_biting", {}).get("done", 0) >= 0
+		"first_tin":
+			# Packs feed spice crops only. A planted crop already has its starter.
+			for tray: Dictionary in farm.hydro_trays.values():
+				if HydroRules.is_spice(DataManager.get_record(&"hydro_crops", tray.crop, "crops")):
+					return true
+			if farm.hydro_trays.size() >= HydroRules.slot_count(farm.skill_level("hydroponics", who)):
+				return false
+			for crop: Dictionary in DataManager.get_records(&"hydro_crops", "crops"):
+				if HydroRules.is_spice(crop) and farm.skill_level("hydroponics", who) >= crop.min_level and farm.walk_collectibles.get(crop.item, 0) > 0 and farm.credits >= crop.solution_cost:
+					return true
+			return false
+	return true
+
+
+## Look only after events,
+## never during the HUD's progress reads.
+static func next_first(farm: Node, who: String) -> void:
+	if who == farm.MANAGER_ID or farm.robots.has(who):
+		return
+	var own: Dictionary = farm.player_quest_state.get(who, {})
+	var day: int = GameClock.get_day_index()
+	var next: Dictionary = {}
+	for quest: Dictionary in quests():
+		if quest.get("kind") != "first" or data_problem(quest) != "":
+			continue
+		if own.has(quest.id):
+			var entry: Dictionary = own[quest.id]
+			if entry.done < 0 or (day > 2 and entry.accepted == day):
+				return
+			continue
+		var rule: Dictionary = quest.first
+		if not _knows(farm, who, rule["from"]) or _knows(farm, who, rule.uses):
+			continue
+		if (next.is_empty() or rule.order < next.first.order) and _ready_first(farm, quest, who):
+			next = quest
+	if not next.is_empty():
+		accept_offer(farm, next, who)
+
+
+## Settle duplicate cards and newly shipped lessons before the load's first update.
+## Day zero keeps an unseen closure out of today's allowance.
+static func settle_first(farm: Node) -> void:
+	for who: String in farm._known_players():
+		var own: Dictionary = farm.player_quest_state.get(who, {})
+		var opened: bool = false
+		for quest: Dictionary in quests():
+			if quest.get("kind") != "first" or data_problem(quest) != "":
+				continue
+			if own.has(quest.id):
+				if own[quest.id].done < 0:
+					if opened:
+						own[quest.id].done = own[quest.id].accepted
+					opened = true
+				continue
+			if quest.id in farm.quests_known or not farm.action_counts.has(who):
+				continue
+			if _knows(farm, who, quest.first["from"]) or _knows(farm, who, quest.first.uses):
+				var closed: Dictionary = _accepted(farm, quest, [who], who)
+				closed.accepted = 0
+				closed.done = 0
+				own[quest.id] = closed
+				farm.player_quest_state[who] = own
 
 
 ## Local phone only. A guest sees their own transitions through FarmSync.

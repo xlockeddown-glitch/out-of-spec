@@ -6673,6 +6673,13 @@ func give_skill_xp(skill: String, gained: int, player_id: String) -> void:
 	var previous: int = _level_for_xp(before)
 	if level > previous:
 		announce_skill_level(owner_id, skill, previous, level)
+		if skill in ["fabrication", "hydroponics", "trading"]:
+			offer_first(player_id)
+
+
+func offer_first(who: String) -> void:
+	if not FarmCommands.guest and not _putting_farm and not _morning and who != "":
+		QuestEngine.next_first(self, who)
 
 
 # --- Quests (docs/design/quests_levels_story.md section 5) ----------------------
@@ -6691,8 +6698,11 @@ func update_quests(present: Array[String] = [], offers: bool = true, played: Dic
 	HullabalooCase.notice(self)
 	_pucker_notice()
 	_downstream_notice()
-	if QuestEngine.update(self, players_present() if present.is_empty() else present, offers, played):
+	var here: Array[String] = players_present() if present.is_empty() else present
+	if QuestEngine.update(self, here, offers, played):
 		quests_changed.emit()
+		for who: String in here:
+			offer_first(who)
 	_downstream_next()
 
 
@@ -6703,6 +6713,7 @@ func update_quests_on_load() -> void:
 	if FarmCommands.guest:
 		return
 	# First of all, so that the oldest saves (from before quests_known) are settled too.
+	QuestEngine.settle_first(self)
 	QuestEngine.settle_bases(self, players_present())
 	PingCase.mend(self)
 	LiarCase.mend(self)
@@ -6718,6 +6729,7 @@ func update_quests_on_load() -> void:
 	HullabalooCase.notice(self)
 	_pucker_notice()
 	if quests_known.is_empty():
+		quests_known.assign(QuestEngine.all_ids())
 		update_quests()
 		return
 	var fresh: Array[String] = QuestEngine.unknown_ids(quests_known)
@@ -9177,6 +9189,8 @@ func _on_day_started(day: int) -> void:
 	# After the audit, so the board matches the band the lab ends the morning in.
 	refresh_job_board(day)
 	update_quests()
+	for who: String in players_present():
+		offer_first(who)
 	_announce_larder_harvest(day)
 	OrangeSeal.announce(self)
 	for note: String in StationGifts.morning_lines(station_gifts, day):
@@ -21164,6 +21178,7 @@ func _collect_forage(find_id: String, who: String, won_lucky: bool = false, grea
 		TradeRules._announce(self, good)
 	_walkers().mining_pose(who, "forage", find.id, "cheer" if lucky else "pick")
 	forage_changed.emit()
+	offer_first(who)
 	return extra
 
 

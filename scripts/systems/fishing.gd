@@ -800,6 +800,7 @@ static func reel(gs: Node, player: String, the_bite: Dictionary, quality_pm: int
 		got["bag"] = []
 	else:
 		got["bag"] = ((gs.fish_bags.get(player, {}) as Dictionary).get(species_id, []) as Array).duplicate(true)
+	gs.offer_first(player)
 	return got
 
 

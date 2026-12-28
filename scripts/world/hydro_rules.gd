@@ -246,6 +246,8 @@ static func plant(farm: Node, slot: int, crop_id: String, player_id: String, day
 		"crop": crop_id, "planted_day": day, "ready_day": ready, "player": player_id, "tends": "",
 	}
 	farm.hydro_changed.emit()
+	if is_spice(crop):
+		farm.offer_first(player_id)
 	return ""
 
 
