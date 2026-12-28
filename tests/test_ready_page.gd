@@ -28,7 +28,9 @@ func _key(action: StringName, down: bool) -> InputEventAction:
 	return e
 
 
-## A forage page on its Ready gate with a counter standing in for the host request.
+## A forage page on its Ready gate with a counter standing in for the host request. A page puts the
+## input block back as it found it, so each test close()s its own page at once: one only queued for
+## freeing still blocks when the next test opens a page, and the block then stays on.
 func _page(counter: Array) -> Control:
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
 	var ui: Control = ForageUIScript.new()
@@ -64,7 +66,7 @@ func test_ready_waits_for_a_second_press() -> String:
 		ui._input(_key(&"interact", true))
 		if sent[0] != 1 or ui._ready_gate:
 			problem = "The second press did not start once (sent %d)." % sent[0]
-	ui.queue_free()
+	ui.close()
 	_restore_settings(held)
 	return problem
 
@@ -188,7 +190,7 @@ func test_a_pad_button_held_when_the_page_opens_does_not_count() -> String:
 		if sent[0] != 1:
 			problem = "The next press after letting go did not start (sent %d)." % sent[0]
 	Pads.active = was_active
-	ui.queue_free()
+	ui.close()
 	_restore_settings(held)
 	return problem
 
@@ -209,7 +211,7 @@ func test_mining_and_brushing_pages_share_the_same_still_start() -> String:
 			ui._input(_key(&"interact", true))
 			if sent[0] != 1:
 				problem = "%s second press did not start." % script.resource_path
-		ui.queue_free()
+		ui.close()
 		if problem != "":
 			break
 	_restore_settings(held)
@@ -515,6 +517,6 @@ func test_the_real_forage_page_opens_still_and_asks_the_host_for_nothing() -> St
 		problem = "The odd find did not wait on Ready (gate %s, pending %s)." % [ui._ready_gate, ui._pending]
 	elif not "Ready?" in ui._hint.text or not "1." in ui._hint.text:
 		problem = "The odd find's page does not show its steps and Ready: '%s'" % ui._hint.text
-	ui.queue_free()
+	ui.close()
 	_restore_settings(held)
 	return problem

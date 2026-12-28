@@ -1200,7 +1200,10 @@ func _farm_target() -> Dictionary:
 			find = stone
 			find_full = false
 		var mug: Dictionary = _mugs.target() if _mugs else {}
-		if not mug.is_empty() and not _rover_nearer_than(_away_m(mug), true) and (find.is_empty() or _away_m(mug) < _away_m(find)) \
+		# The kite rack is offered after the finds, so a mug beside it would hide it: the nearer wins.
+		var kite_rack: Dictionary = _kites.target() if not mug.is_empty() and _kites != null else {}
+		if not mug.is_empty() and (kite_rack.is_empty() or _away_m(mug) < _away_m(kite_rack)) \
+				and not _rover_nearer_than(_away_m(mug), true) and (find.is_empty() or _away_m(mug) < _away_m(find)) \
 				and not GameState.fuel_at_bram_bay(GameState.local_player_id) and _on_foot_key(&"interact") != &"swap_scene":
 			find = mug
 			find_full = false
