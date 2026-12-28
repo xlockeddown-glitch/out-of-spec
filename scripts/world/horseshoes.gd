@@ -100,7 +100,8 @@ static func bram_walk(pit: Vector2, built: Array[Rect2], fixed: Array[Rect2]) ->
 
 ## Ground pieces hidden while the pit stands here. Seeded finds, animal homes and survey nails
 ## need no such rule. They are drawn on whole metres. Each of those from which a find would reach
-## a lane, or a family would walk into one, is kept clear whatever the seed (test_no_find_can_lie_in_a_lane).
+## a lane, or a family would walk into one, is refused whatever the seed, by the fixed ground or the
+## drawn paths (test_no_find_can_lie_in_a_lane).
 static func clearing() -> Dictionary[Vector2i, bool]:
 	return cells(site(GameState), 1.0)
 

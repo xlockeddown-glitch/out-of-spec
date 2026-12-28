@@ -389,12 +389,11 @@ func _sounds(view: View, frames: int) -> Dictionary:
 
 
 # Forage and Meetings try odd metres, and SurveyNails also the metres between. So every whole metre
-# from which a find would reach a lane, or a family would walk into one, must be taken on any farm.
-# Six farms are also checked with a metre to spare and the whole room a family asks for.
+# from which a find would reach a lane, or a family would walk into one, must be taken on any farm:
+# by the fixed ground, or for a few homes at the first pit by the drawn paths. Neither uses the seed.
+# A metre to spare and the whole room a family asks for are only checked on six farms.
 func test_no_find_can_lie_in_a_lane() -> String:
-	var fixed := SurfaceScatter._fixed().duplicate()
-	fixed.merge(BigScatter.lane_cells(EnvScatter.LANE_EXTRA_M))
-	fixed.merge(BigScatter.branch_cells(EnvScatter.LANE_EXTRA_M))
+	var fixed := SurfaceScatter._fixed()
 	var walk: float = Meetings.KINDS.values().map(func(kind: Dictionary) -> float: return kind.radius).max()
 	var places: Array[Array] = []
 	for pit: Vector2 in Rules.SITES:
@@ -403,7 +402,7 @@ func test_no_find_can_lie_in_a_lane() -> String:
 			var box := Rules.lane(pit).grow(1 + (Meetings.CLEAR if home else Forage.RADIUS_M))
 			for x: int in range(ceili(box.position.x), floori(box.end.x) + 1):
 				for y: int in range(ceili(box.position.y), floori(box.end.y) + 1):
-					if near.has_point(Vector2(x, y)) and not fixed.has(Terrain.cell_at(Vector2(x, y))):
+					if near.has_point(Vector2(x, y)) and not fixed.has(Terrain.cell_at(Vector2(x, y))) and not (home and _by_a_path(Vector2(x, y))):
 						return "Some farm could put something by the lane, at %s." % Vector2(x, y)
 					places.append([Vector2(x, y), home])
 	var world: int = GameState.world_seed
@@ -426,6 +425,12 @@ func test_no_find_can_lie_in_a_lane() -> String:
 					problem = "Seed %d, day %d drew something at %s." % [seed, day, at]
 	GameState.set_world_seed(world)
 	return problem
+
+
+# The path rule in FarmBorders.Taken.is_free, for the room a family asks for.
+func _by_a_path(at: Vector2) -> bool:
+	var square := ((at / 8.0).floor() + Vector2.ONE * 0.5) * 8.0
+	return OuterFill.on_drawn_path(square, 8.0) and OuterFill.on_drawn_path(at, Meetings.CLEAR + 0.6)
 
 
 func test_bram() -> String:
