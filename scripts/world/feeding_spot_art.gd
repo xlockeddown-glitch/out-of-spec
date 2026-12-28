@@ -47,10 +47,10 @@ const GIFT_PEBBLE_DEEP := Color("#8a6444")
 const GIFT_PEBBLE_SPARK := Color("#f6ead0")
 
 # Signal teal for the find crystals: shaded glassy body, darker at the root, paler towards the tips.
-const FIND_TEAL_ROOT := Color("#0f5a5c")
-const FIND_TEAL_LOW := Color("#157f80")
-const FIND_TEAL_MID := Color("#20a9a3")
-const FIND_TEAL_TIP := Color("#4cd0c2")
+const FIND_TEAL_ROOT := Color("#0f8c8a")
+const FIND_TEAL_LOW := Color("#17a6a2")
+const FIND_TEAL_MID := Color("#33c8bd")
+const FIND_TEAL_TIP := Color("#66e0d2")
 const FIND_TEAL_CROWN := Color("#8ae8da")
 const FIND_TEAL_SPARK := Color("#c4f7ee")
 
@@ -590,48 +590,39 @@ static func _draw_find_main(kit: RoundKit) -> void:
 	_dome(kit, Vector3(0.095, 0.078, 0.082), PEBBLE_C, Vector3(-0.08, -0.006, 0.18), Vector3(8, 250, -6), 6, true)
 	_dome(kit, Vector3(0.088, 0.07, 0.076), PEBBLE_A, Vector3(0.09, -0.008, -0.17), Vector3(-5, 310, 7), 6, true)
 
-	# Central chunky rounded crystal pushing out of the earth: soft shading, tint blending root to tip.
-	var crystal_prof: Array[Vector2] = [
-		Vector2(0.0, -0.04),
-		Vector2(0.080, -0.03),
-		Vector2(0.116, 0.02),
-		Vector2(0.130, 0.12),
-		Vector2(0.126, 0.25),
-		Vector2(0.112, 0.37),
-		Vector2(0.090, 0.455),
-		Vector2(0.060, 0.52),
-		Vector2(0.026, 0.558),
-		Vector2(0.0, 0.572),
-	]
+	# Central cut gem: upright flat facets and an angled cap, leaning a little, sunk 3 cm into the soil.
 	var lean := Vector3(6.0, 12.0, -5.0)
-	_crystal(kit, crystal_prof, 10, Vector3.ZERO, lean, 0.4)
-	# A gentle glow only at the crown.
-	kit.ball(Vector3(0.07, 0.05, 0.07), FIND_TEAL_SPARK, RoundKit.pose(Vector3.ZERO, lean) * Vector3(0.0, 0.54, 0.0), lean, 5, RoundKit.GLOW)
+	_gem(kit, Vector3(0.108, 0.130, 0.32), 0.21, 7, Vector3(0.0, -0.03, 0.0), lean, 0.0)
 
 
-## A chunky rounded crystal: shaded glassy skin with a slight per-side wobble and a twist, so it reads as facets.
-static func _crystal(kit: RoundKit, prof: Array[Vector2], sides: int, at: Vector3, turn: Vector3, phase: float) -> void:
-	var rows: Array[PackedVector3Array] = []
-	var tints: Array[Color] = []
-	var last: int = prof.size() - 1
-	for r_idx: int in prof.size():
-		var step: Vector2 = prof[r_idx]
-		var f: float = float(r_idx) / float(last)
-		var row := PackedVector3Array()
-		for j: int in sides:
-			var a: float = TAU * (float(j) + 0.5) / float(sides) + 0.12 * f
-			var w: float = 1.0 + 0.11 * sin(3.0 * a + phase) + 0.05 * cos(2.0 * a - phase)
-			row.append(Vector3(cos(a) * step.x * w, step.y, sin(a) * step.x * w))
-		rows.append(row)
-		var tint: Color = FIND_TEAL_ROOT.lerp(FIND_TEAL_LOW, clampf(f * 3.0, 0.0, 1.0))
-		tint = tint.lerp(FIND_TEAL_MID, clampf(f * 3.0 - 1.0, 0.0, 1.0))
-		tint = tint.lerp(FIND_TEAL_TIP, clampf(f * 3.0 - 1.8, 0.0, 1.0))
-		tint = tint.lerp(FIND_TEAL_CROWN, clampf(f * 4.0 - 3.0, 0.0, 1.0))
-		tints.append(tint)
+## A cut gem: flat upright facets a little wider at the shoulder than the foot, then an angled
+## cap whose tip sits off-centre. Each facet takes its own tone, so the facets show side by side.
+## `dims` is (foot radius, shoulder radius, body height); `phase` turns the tone order and tip.
+static func _gem(kit: RoundKit, dims: Vector3, cap_h: float, sides: int, at: Vector3, turn: Vector3, phase: float) -> void:
+	var foot := PackedVector3Array()
+	var shoulder := PackedVector3Array()
+	var tip := PackedVector3Array()
+	var tip_at := Vector3(cos(phase * 2.3 + 0.9), cap_h / (dims.y * 0.34), sin(phase * 2.3 + 0.9))
+	tip_at = Vector3(tip_at.x * dims.y * 0.34, dims.z + cap_h, tip_at.z * dims.y * 0.34)
+	for j: int in sides:
+		var a: float = TAU * (float(j) + 0.5) / float(sides) + phase
+		var wob: float = 1.0 + 0.06 * sin(3.0 * a + phase)
+		foot.append(Vector3(cos(a) * dims.x * wob, 0.0, sin(a) * dims.x * wob))
+		shoulder.append(Vector3(cos(a) * dims.y * wob, dims.z, sin(a) * dims.y * wob))
+		tip.append(tip_at)
 	var xf: Transform3D = RoundKit.pose(at, turn)
-	for i: int in rows.size():
-		rows[i] = xf * rows[i]
-	kit.skin(rows, tints, true, RoundKit.GLASS)
+	var body_rows: Array[PackedVector3Array] = [xf * foot, xf * shoulder]
+	var cap_rows: Array[PackedVector3Array] = [xf * shoulder, xf * tip]
+	var body_tints: Array[Color] = []
+	var cap_tints: Array[Color] = []
+	var tones: Array[Color] = [FIND_TEAL_MID, FIND_TEAL_TIP, FIND_TEAL_MID, FIND_TEAL_LOW, FIND_TEAL_ROOT, FIND_TEAL_LOW, FIND_TEAL_TIP, FIND_TEAL_MID]
+	var cap_tones: Array[Color] = [FIND_TEAL_CROWN, FIND_TEAL_SPARK, FIND_TEAL_TIP, FIND_TEAL_CROWN, FIND_TEAL_MID, FIND_TEAL_TIP, FIND_TEAL_SPARK, FIND_TEAL_CROWN]
+	var shift: int = int(floorf(phase * 3.0)) % 4
+	for j: int in sides:
+		body_tints.append(tones[(j + shift) % tones.size()])
+		cap_tints.append(cap_tones[(j + shift + 1) % cap_tones.size()])
+	kit.skin(body_rows, body_tints, true, RoundKit.GEM, false, false, true, true)
+	kit.skin(cap_rows, cap_tints, true, RoundKit.GEM, false, false, true, true)
 
 
 ## A low domed lump with a flat-ish underside: few triangles, used for tiny pads, grains and stones.
@@ -672,16 +663,5 @@ static func _tinted_ball(kit: RoundKit, size: Vector3, tints: Array[Color], at: 
 
 
 static func _draw_find_shard(kit: RoundKit) -> void:
-	# Secondary rounded crystal shared across all find markers.
-	var prof: Array[Vector2] = [
-		Vector2(0.0, -0.06),
-		Vector2(0.060, -0.05),
-		Vector2(0.092, 0.0),
-		Vector2(0.104, 0.10),
-		Vector2(0.100, 0.21),
-		Vector2(0.086, 0.31),
-		Vector2(0.060, 0.38),
-		Vector2(0.026, 0.425),
-		Vector2(0.0, 0.44),
-	]
-	_crystal(kit, prof, 8, Vector3.ZERO, Vector3.ZERO, 1.7)
+	# Smaller cut gem shared across all find markers; the node places it 3 cm into the soil.
+	_gem(kit, Vector3(0.078, 0.094, 0.21), 0.15, 6, Vector3.ZERO, Vector3.ZERO, 1.1)

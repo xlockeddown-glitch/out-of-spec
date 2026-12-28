@@ -8,6 +8,9 @@ extends RefCounted
 const MATTE: int = 0
 const GLASS: int = 1
 const GLOW: int = 2
+## Faceted gems: shaded like glass, with a modest emission so they stay teal in shade.
+const GEM: int = 3
+const KINDS: int = 4
 ## How much brighter than its own colour a glowing part is drawn [PLACEHOLDER].
 const GLOW_GAIN: float = 1.25
 
@@ -15,9 +18,9 @@ static var _materials: Array[StandardMaterial3D] = []
 static var _made: Dictionary[String, ArrayMesh] = {}
 
 var frame: Transform3D = Transform3D.IDENTITY
-var _points: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
-var _normals: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
-var _colors: Array[PackedColorArray] = [PackedColorArray(), PackedColorArray(), PackedColorArray()]
+var _points: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
+var _normals: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
+var _colors: Array[PackedColorArray] = [PackedColorArray(), PackedColorArray(), PackedColorArray(), PackedColorArray()]
 
 
 ## The mesh called `key`, drawn by `draw(kit)` the first time it is asked for.
@@ -58,7 +61,7 @@ static func curve(knots: Array[Vector3], steps: int = 5) -> Array[Vector3]:
 
 func mesh() -> ArrayMesh:
 	var out: ArrayMesh = null
-	for kind: int in 3:
+	for kind: int in KINDS:
 		if _points[kind].is_empty():
 			continue
 		var arrays: Array = []
@@ -76,14 +79,17 @@ func mesh() -> ArrayMesh:
 
 static func _material(kind: int) -> StandardMaterial3D:
 	if _materials.is_empty():
-		for i: int in 3:
+		for i: int in KINDS:
 			var made_one := StandardMaterial3D.new()
 			made_one.vertex_color_use_as_albedo = true
 			made_one.vertex_color_is_srgb = true
-			made_one.roughness = [TunnelLook.MATTE_ROUGHNESS, 0.18, 1.0][i]
+			made_one.roughness = [TunnelLook.MATTE_ROUGHNESS, 0.18, 1.0, 0.3][i]
 			_materials.append(made_one)
 		_materials[GLOW].shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_materials[GLOW].albedo_color = Color(GLOW_GAIN, GLOW_GAIN, GLOW_GAIN)
+		_materials[GEM].emission_enabled = true
+		_materials[GEM].emission = Color("#2fb5aa")
+		_materials[GEM].emission_energy_multiplier = 0.45
 	return _materials[kind]
 
 
