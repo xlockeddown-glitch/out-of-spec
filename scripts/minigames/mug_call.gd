@@ -32,8 +32,8 @@ static func valid(row: Dictionary) -> bool:
 		var mug: Array = row.mugs[i]
 		if mug.size() != ASK.size() or range(row.mugs.size()).any(func(j: int) -> bool: return j != i and row.mugs[j] == mug and (sizes.is_empty() or sizes[j] == sizes[i])):
 			return false
-		for i: int in ASK.size():
-			if mug[i] not in FEATURES[i]:
+		for f: int in ASK.size():
+			if mug[f] not in FEATURES[f]:
 				return false
 	for person: Dictionary in row.calls:
 		var words: Dictionary = person.get("size", {})

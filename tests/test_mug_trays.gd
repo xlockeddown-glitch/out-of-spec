@@ -118,7 +118,7 @@ func test_cases() -> String:
 		if MugCall.valid(copy):
 			return "Two identical mugs."
 		copy = row.duplicate(true)
-		var other := int(copy.calls[0].right) % copy.mugs.size()
+		var other: int = int(copy.calls[0].right) % copy.mugs.size()
 		while copy.mugs[other] == copy.mugs[int(copy.calls[0].right) - 1]:
 			other = (other + 1) % copy.mugs.size()
 		copy.calls[0].right = other + 1
@@ -172,17 +172,18 @@ func test_cases() -> String:
 			if possible != [at]:
 				return "More or less than one answer."
 	CoopWalkers.out.erase(ME)
-	if callers.keys().size() != 5 or "ondine" not in callers:
+	if callers.keys().size() != 4:
 		return "Missing caller."
-	# Chet cannot ring on a new farm: he is not in NpcMoods.IDS (GameState.npc_reach_problem answers "Nobody to talk to.")
-	# and ChetCase.AFTER keeps him off the line until two quests are done.
-	if GameState.npc_reach_problem("chet", ME) == "":
-		return "Chet can ring now: give him cases."
+	# Chet and Ondine cannot ring on a new farm: Chet is not in NpcMoods.IDS (GameState.npc_reach_problem
+	# answers "Nobody to talk to.") and Ondine waits on SecondCase.open (second_case.gd talk_problem "not_asked").
+	for name: String in ["chet", "ondine"]:
+		if GameState.npc_reach_problem(name, ME) == "":
+			return "%s can ring on day 1 now: give them cases." % name
 	for name: String in callers:
 		var count := 0
 		for row: Dictionary in rows:
 			count += row.calls.filter(func(c: Dictionary) -> bool: return c.caller == name).size()
-		if count < 4 or count > 6:
+		if count < 4 or count > 8:
 			return "%s rings %d times." % [name, count]
 	var yesterday: Array = []
 	var totals := [0, 0, 0, 0]
@@ -526,3 +527,173 @@ func _buttons(page: MugUI, mode: int) -> String:
 			for frame: int in 4:
 				await page.get_tree().process_frame
 	return "" if not page._pending and page._back.has_focus() else "Call stayed open."
+
+# The page against a stand-in host that can hold or lose its replies.
+func test_page_replies() -> String:
+	var root := GameState.get_tree().root
+	var old_size := root.content_scale_size
+	var factor := root.content_scale_factor
+	var old := [MinigameSettings.mode(), GameSettings.reduced_effects(), GameSettings.text_size(), GameSettings.sound_volume()]
+	var out := CoopWalkers.out.duplicate(true)
+	GameState.new_farm()
+	GameState.set_world_seed(384)
+	FarmBorders.open_ground(384)
+	GameClock.paused = true
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 12)
+	CoopWalkers.stand(ME, ForageView._ground(MugTrays.place(GameState, 0, 7)))
+	GameSettings.set_sound_volume(0)
+	GameSettings.set_text_size(1.25)
+	root.content_scale_size = Vector2i(640, 360)
+	root.content_scale_factor = 1.25
+	var host := {"id": "control", "mode": 1, "hold_start": false, "hold_finish": false, "lost": false, "sent": []}
+	FarmCommands.guest = true
+	FarmCommands.remote = func(action: StringName, args: Array) -> Variant:
+		host.sent.append([action, args])
+		if action == &"mug_start":
+			while host.hold_start:
+				await root.get_tree().process_frame
+			return {"ok": true, "ticket": 77, "mode": host.mode, "level": 1, "id": host.id}
+		if action == &"mug_finish":
+			while host.hold_finish:
+				await root.get_tree().process_frame
+			return null if host.lost else {"ok": true}
+		return {"ok": true}
+	await root.get_tree().process_frame
+	var problem := await _replies(root, host)
+	host.hold_start = false
+	host.hold_finish = false
+	FarmCommands.guest = false
+	FarmCommands.remote = Callable()
+	CoopWalkers.out.assign(out)
+	root.content_scale_size = old_size
+	root.content_scale_factor = factor
+	MinigameSettings.set_mode(old[0])
+	GameSettings.set_reduced_effects(old[1])
+	GameSettings.set_text_size(old[2])
+	GameSettings.set_sound_volume(old[3])
+	return problem
+
+func _open(root: Window, host: Dictionary, mode: int) -> MugUI:
+	host.mode = mode
+	MinigameSettings.set_mode(mode)
+	GameSettings.set_reduced_effects(mode == 0)
+	var page := MugUI.new()
+	root.add_child(page)
+	page.set_process(false)
+	page.start(0, 7)
+	for frame: int in 4:
+		await root.get_tree().process_frame
+	page._process(0.1)
+	return page
+
+func _sent(host: Dictionary, action: StringName) -> Array:
+	return host.sent.filter(func(s: Array) -> bool: return s[0] == action)
+
+func _key(root: Window, event: InputEvent) -> void:
+	event.pressed = true
+	root.push_input(event, true)
+	var up: InputEvent = event.duplicate()
+	up.pressed = false
+	root.push_input(up, true)
+
+func _replies(root: Window, host: Dictionary) -> String:
+	var cancel := InputEventAction.new()
+	cancel.action = &"ui_cancel"
+	# Esc and Close while the opening reply is still out.
+	for how: String in ["esc", "close"]:
+		host.sent.clear()
+		host.hold_start = true
+		var page := await _open(root, host, 1)
+		if not page._pending or not page._waiting:
+			return "Opening reply was not pending."
+		if how == "esc":
+			_key(root, cancel)
+		else:
+			_press(page._back, "mouse")
+		if not page._closed or _sent(host, &"mug_cancel").size() != 1:
+			return "%s did not close and cancel the opening." % how
+		host.hold_start = false
+		await root.get_tree().process_frame
+	# Esc and Close while the hand-back reply is still out.
+	for how: String in ["esc", "close"]:
+		host.sent.clear()
+		host.hold_finish = true
+		var page := await _open(root, host, 1)
+		var right := int(page._caller.right) - 1
+		_press(page._keys[right], "mouse")
+		_press(page._give, "mouse")
+		if not page._waiting or _sent(host, &"mug_finish").size() != 1:
+			return "Hand-back was not sent."
+		if how == "esc":
+			_key(root, cancel)
+		else:
+			_press(page._back, "mouse")
+		var cancels := _sent(host, &"mug_cancel")
+		if not page._closed or cancels.size() != 1 or cancels[0][1] != [77]:
+			return "%s did not close and cancel the hand-back: %s" % [how, cancels]
+		host.hold_finish = false
+		await root.get_tree().process_frame
+	# A lost hand-back reply: the page asks again with the same pick and ticket.
+	host.sent.clear()
+	host.lost = true
+	var page := await _open(root, host, 1)
+	var right := int(page._caller.right) - 1
+	_press(page._keys[right], "mouse")
+	_press(page._give, "mouse")
+	for frame: int in 3:
+		await root.get_tree().process_frame
+	if not page._lost or page._give.text != "Ask again" or not page._give.visible or not page._give.has_focus():
+		return "Lost reply gave no way to ask again: %s" % page._hint.text
+	if page._thanks or page._picks != right + 1:
+		return "Lost reply dropped the pick."
+	host.lost = false
+	_press(page._give, "mouse")
+	for frame: int in 3:
+		await root.get_tree().process_frame
+	var finishes := _sent(host, &"mug_finish")
+	if finishes.size() != 2 or finishes[0][1] != finishes[1][1] or finishes[1][1] != [77, right + 1]:
+		return "Retry changed the answer: %s" % [finishes]
+	if not page._thanks or page._hint.text != page._caller.thanks or page._lost:
+		return "Retry was not thanked."
+	page.close()
+	# Mug choice by keys and by pad.
+	var choose := await _open(root, host, 1)
+	choose._keys[0].grab_focus()
+	var moves := [[KEY_RIGHT, 1], [KEY_RIGHT, 2], [KEY_LEFT, 1], ["pad", 2, JOY_BUTTON_DPAD_RIGHT], ["pad", 1, JOY_BUTTON_DPAD_LEFT]]
+	for move: Array in moves:
+		var event: InputEvent
+		if move[0] is String:
+			event = InputEventJoypadButton.new()
+			event.button_index = move[2]
+		else:
+			event = InputEventKey.new()
+			event.keycode = move[0]
+		_key(root, event)
+		if choose._chosen != move[1] or not choose._keys[move[1]].has_focus():
+			return "Mug choice by %s landed on %d, not %d." % [move[0], choose._chosen, move[1]]
+	choose.close()
+	# The size question: five buttons that fit, and an answer that depends on the mug in hand.
+	for mode: int in [1, 0]:
+		host.id = "control"
+		var size_page := await _open(root, host, mode)
+		var row: Dictionary = size_page._row
+		if not row.has("sizes") or size_page._questions.size() != MugCall.ASK.size() + 1:
+			return "No size question."
+		for q: Button in size_page._questions:
+			if not size_page._panel.get_global_rect().encloses(q.get_global_rect()) or q.size.x < 40:
+				return "Question %s does not fit at large text." % q.text
+		var sizes_shown: Array = size_page._picture.cups.map(func(c: Node3D) -> float: return (c.get_child(0) as Node3D).scale.x)
+		if sizes_shown.count(sizes_shown[0]) == sizes_shown.size():
+			return "Mugs look the same size."
+		var seen := {}
+		for held: int in size_page._keys.size():
+			_press(size_page._keys[held], "mouse")
+			_press(size_page._questions[MugCall.ASK.size()], "mouse")
+			var rel := MugCall.relation(row, size_page._caller, held)
+			if size_page._size_held != held or size_page._size_rel != rel or size_page._hint.text != size_page._caller["size"][rel] or not is_instance_valid(size_page._size_icon):
+				return "Size answer wrong for mug %d: %s" % [held, size_page._hint.text]
+			seen[rel] = true
+		if seen.size() < 2:
+			return "The size answer never changed."
+		size_page.close()
+	return ""
