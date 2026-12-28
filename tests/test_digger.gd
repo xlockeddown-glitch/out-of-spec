@@ -11,7 +11,7 @@ const Tractor := preload("res://tests/test_earn_tractor.gd")
 
 func _parts(gs: Node, who: String) -> void:
 	gs.action_counts[who] = {"dig": {"count": 40, "xp": 200}, "prospect_dig_pocket": {"count": 3, "xp": 186}, "mine_fissure": {"count": 15, "xp": 0}}
-	gs.quest_state.short_measure = {"accepted": 1, "done": 1, "steps_done": [], "players": [HOST], "base": {}, "shown": {}}
+	gs.quest_state["short_measure"] = {"accepted": 1, "done": 1, "steps_done": [], "players": [HOST], "base": {}, "shown": {}}
 
 
 func test_guest_build_and_best_round() -> String:
@@ -55,7 +55,7 @@ func test_workbench_and_off() -> String:
 		var mode := MinigameSettings.mode()
 		MinigameSettings.set_mode(MinigameSettings.Mode.OFF)
 		ui.turn()
-		var ok := not stall._press(ui, "pins") and "Good" in ui._shown[5].text
+		var ok: bool = not stall._press(ui, "pins") and "Good" in ui._shown[5].text
 		var cell := _plain(GameState)
 		ok = ok and FarmCommands.execute(HOST, &"dig", [Vector3i(cell.x, 0, cell.y), 0]) == "" and GameState.dug.size() == 2
 		MinigameSettings.set_mode(mode)
@@ -119,12 +119,12 @@ func test_host_reach_row_rewards_and_wear() -> String:
 
 
 func test_skip_sides() -> String:
-	var gs := Saves.new()._make_state()
+	var gs: Node = Saves.new()._make_state()
 	gs.diggers[HOST] = 2
 	var at := _plain(gs)
 	var right := at + Vector2i.RIGHT
 	var cell := Vector3i(at.x, 0, at.y)
-	var ok := true
+	var ok: bool = true
 	for table: Dictionary in [gs.plantings, gs.tilled_cells, gs.structures, gs.stone_pieces, gs.dug]:
 		var deep := is_same(table, gs.dug)
 		if deep:
@@ -147,31 +147,40 @@ func test_skip_sides() -> String:
 
 
 func test_saved_grade_and_late_model() -> String:
-	var gs := Saves.new()._make_state()
-	gs.guest_ids.friend = PAL
+	var gs: Node = Saves.new()._make_state()
+	gs.guest_ids["friend".sha256_text()] = PAL
 	gs.next_player_number = 3
 	_parts(gs, HOST)
-	var old := gs.farm_to_dict()
+	var old: Dictionary = gs.farm_to_dict()
 	old.erase("diggers")
 	gs.diggers[PAL] = 2
 	var saved: Dictionary = bytes_to_var(var_to_bytes(gs.farm_to_dict()))
-	var ok := gs.farm_from_dict(old) == "" and gs.diggers.is_empty()
+	var problems: PackedStringArray = []
+	var why_old: String = gs.farm_from_dict(old)
+	if why_old != "" or not gs.diggers.is_empty():
+		problems.append("old farm '%s' %s" % [why_old, gs.diggers])
 	var have := BuiltWheels.progress(gs, HOST, BuiltWheels.DIGGER)
-	ok = ok and have == {"bucket": 40, "teeth": 3, "arm": 15, "hoses": 1}
+	if have != {"bucket": 40, "teeth": 3, "arm": 15, "hoses": 1}:
+		problems.append("old parts %s" % have)
 	for i: int in 2:
 		gs.add_rover_usage(1.0, HOST, GameState.ROVER)
-	ok = ok and gs.phone_log.count("BRAM: Digging's a shovel job now, Doc. Unless you want to build something.") == 1
-	ok = ok and gs.farm_from_dict(saved) == "" and gs.diggers == {PAL: 2}
+	if gs.phone_log.count("BRAM: Digging's a shovel job now, Doc. Unless you want to build something.") != 1:
+		problems.append("Bram's one message: %s" % [gs.phone_log])
+	var why_saved: String = gs.farm_from_dict(saved)
+	if why_saved != "" or gs.diggers != {PAL: 2}:
+		problems.append("saved farm '%s' %s" % [why_saved, gs.diggers])
 	for bad: Variant in [[], {PAL: -1}, {PAL: 4}, {PAL: 1.0}, {PAL: true}, {"player_3": 1}, {1: 0}]:
-		ok = ok and gs.farm_dict_problem(saved.merged({"diggers": bad}, true)) != ""
+		if gs.farm_dict_problem(saved.merged({"diggers": bad}, true)) == "":
+			problems.append("accepted %s" % [bad])
 	var bytes := FarmSync.capture(gs)
 	var told: Array = []
 	gs.diggers_changed.connect(func() -> void: told.append(1))
 	gs._forget_a_guest([HOST] as Array[String])
-	ok = ok and gs.diggers.is_empty() and told == [1]
+	if not gs.diggers.is_empty() or told != [1]:
+		problems.append("a forgotten guest kept %s, told %s" % [gs.diggers, told])
 	gs.free()
-	if not ok:
-		return "Save, validation or guest cleanup."
+	if not problems.is_empty():
+		return "; ".join(problems)
 	return Tractor.new()._with_live(func() -> String:
 		FarmCommands.guest = true
 		var why := FarmSync.join(bytes)

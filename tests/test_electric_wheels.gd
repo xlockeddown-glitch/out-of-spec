@@ -377,7 +377,7 @@ func _toolbar(farm: Node) -> String:
 	stick.axis = JOY_AXIS_RIGHT_X
 	stick.axis_value = -0.9
 	for event: InputEvent in [stick, keys._wheel(MOUSE_BUTTON_WHEEL_UP, area.get_center())]:
-		bar.tools.pick(Tool.HANDS)
+		bar.tools.pick(Tool.SHOVEL)
 		if not bar.switch(event, area, false) or bar.tools.picked() != Tool.ELECTRIC:
 			return "Stick or wheel missed the electric."
 	bar.tools.pick(Tool.HANDS)

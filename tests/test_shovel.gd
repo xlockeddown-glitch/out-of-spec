@@ -48,7 +48,7 @@ func _presses(farm: Node, keys: Keys, calls: Array[StringName]) -> String:
 	tool._process(0)
 	outline._process(0)
 	farm._show_tools({})
-	if bar.tools.picked() != FarmTools.Tool.SHOVEL or outline._cell != cell or outline._state != DigOutline.State.DIGGABLE or not ("G" in bar._line and "H" in bar._line):
+	if bar.tools.picked() != FarmTools.Tool.SHOVEL or outline._cell != cell or outline.lit.get(cell) != DigOutline.State.DIGGABLE or not ("G" in bar._line and "H" in bar._line):
 		return "Click, outline or hints failed."
 	for pair: Array in [[keys._press(KEY_G), keys._press(KEY_H)], [keys._pad(JOY_BUTTON_X), keys._pad(JOY_BUTTON_Y)], [keys._press(KEY_INSERT), keys._press(KEY_H)]]:
 		if pair[0] is InputEventKey and pair[0].keycode == KEY_INSERT:
