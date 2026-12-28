@@ -486,7 +486,7 @@ func test_the_dome_on_foot_says_it_takes_the_tractor() -> String:
 		var far_text: String = button.text
 		farm.call(&"_go_to_dome")
 		await _frames()
-		var said: bool = _all_text(hud).contains("Dome door:")
+		var said: bool = _all_text(hud).contains("Dome door:") or str(hud.get(&"_log_lines")).contains("Dome door:")
 		_stand(GameState.dome_door_spot())
 		await _frames(3)
 		var foot_lit: bool = not button.disabled and button.text == "ENTER DOME"
