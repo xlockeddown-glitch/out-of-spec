@@ -1020,7 +1020,7 @@ static func shelter_static_mesh(size: Vector2, tall: float) -> ArrayMesh:
 		var low_h: float = 0.66
 		k.box(Vector3(0.13, low_h, side_d), PLASTER_MID, Vector3(hx - 0.09, 0.08 + low_h * 0.5, side_cz), Vector3.ZERO, 0.04, 0.025)
 		# Timber cap rail along top of the low east wall
-		k.box(Vector3(0.17, 0.065, side_d + 0.04), WOOD_WARM, Vector3(hx - 0.09, 0.08 + low_h + 0.02, side_cz), Vector3.ZERO, 0.03, 0.02)
+		k.box(Vector3(0.17, 0.065, side_d), WOOD_WARM, Vector3(hx - 0.09, 0.08 + low_h + 0.02, side_cz), Vector3.ZERO, 0.03, 0.02)
 
 		# Timber edge framing posts, wainscoting skirt, and back cross-beam
 		for sx: float in [-1.0, 1.0]:
