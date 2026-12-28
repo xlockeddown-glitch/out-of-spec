@@ -56,3 +56,145 @@ static func deal(world: int, day: int, tray: int) -> Dictionary:
 	if day % 2:
 		index = deck.size() - 1 - index
 	return deck[(start + index) % deck.size()]
+
+# Bell, lift, turn, dull clink and bright clink.
+static var _sounds: Dictionary[int, AudioStreamWAV] = {}
+
+static func sound(id: int) -> AudioStreamWAV:
+	if id not in _sounds:
+		var wave := AudioStreamWAV.new()
+		wave.format = AudioStreamWAV.FORMAT_16_BITS
+		wave.mix_rate = 16000
+		var data := PackedByteArray()
+		data.resize(19200)
+		for i: int in data.size() / 2:
+			var t := float(i) / wave.mix_rate
+			var pitch: float = [1160, 370, 510, 286, 835][id]
+			var phase := TAU * t * (pitch + (310 * t if id == 1 else 0.0))
+			var decay: float = [8, 25, 15, 28, 12][id]
+			var strike := sin(phase) + 0.36 * sin(phase * 2.63) + 0.21 * sin(phase * 1.53)
+			data.encode_s16(i * 2, int(5200 * minf(1, t * 840) * exp(-decay * t) * strike))
+		wave.data = data
+		_sounds[id] = wave
+	return _sounds[id]
+
+# Use the very same pottery as the farm, with one pivot through each belly.
+class Picture extends TextureRect:
+	var view := SubViewport.new()
+	var cups: Array[Node3D] = []
+	var flipped: Array[int] = []
+	var spilled := false
+	var _moving: Tween
+
+	func build(row: Dictionary) -> void:
+		mouse_filter = MOUSE_FILTER_IGNORE
+		expand_mode = EXPAND_IGNORE_SIZE
+		stretch_mode = STRETCH_KEEP_ASPECT_CENTERED
+		var n: int = row.mugs.size()
+		view.size = Vector2i(n * 256, 334)
+		view.own_world_3d = true
+		view.gui_disable_input = true
+		view.transparent_bg = true
+		view.msaa_3d = Viewport.MSAA_4X
+		add_child(view)
+		texture = view.get_texture()
+		var camera := Camera3D.new()
+		camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+		camera.size = 0.6
+		camera.environment = Environment.new()
+		camera.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		camera.environment.ambient_light_color = PaperPanel.PAPER
+		camera.environment.ambient_light_energy = 0.70
+		view.add_child(camera)
+		camera.position = Vector3(0, 1.2, 3.6)
+		camera.look_at(Vector3.UP * 0.16)
+		var light := DirectionalLight3D.new()
+		light.rotation_degrees = Vector3(-42, -27, 0)
+		light.light_energy = 0.74
+		view.add_child(light)
+		var board := Node3D.new()
+		view.add_child(board)
+		RoundKit.node(board, "Tray", "call_tray%d" % n, func(k: RoundKit) -> void:
+			k.box(Vector3(0.454 * n, 0.065, 0.53), MugTraysView.WOOD, Vector3.DOWN * 0.044, Vector3.ZERO, 0.115)
+			k.box(Vector3(0.454 * n - 0.02, 0.04, 0.51), MugTraysView.HONEY, Vector3.DOWN * 0.02, Vector3.ZERO, 0.105)
+			for i: int in n:
+				k.ball(Vector3(0.36, 0.012, 0.36), PaperPanel.PAPER, Vector3((i - 0.5 * (n - 1)) * 0.46, 0, 0)))
+		for i: int in n:
+			var pivot := Node3D.new()
+			board.add_child(pivot)
+			var cup := MugTraysView.make(pivot, row, i)
+			var half := MugTraysView.height(row.mugs[i][0]) * cup.scale.y * 0.5
+			pivot.position = Vector3((i - 0.5 * (n - 1)) * 0.46, half, 0)
+			cup.position.y = -half
+			cups.append(pivot)
+		view.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+	func turn(i: int) -> void:
+		if _moving and _moving.is_running():
+			_moving.custom_step(1)
+		var pivot := cups[i]
+		if i in flipped:
+			flipped.erase(i)
+		else:
+			flipped.append(i)
+		var cup := pivot.get_child(0) as MeshInstance3D
+		var pitch := -1.85 if i in flipped else 0.0
+		var y := 0.18 if i in flipped else -cup.position.y
+		var tiny := cup.get_child(0) as MeshInstance3D if cup.get_child_count() and not spilled else null
+		spilled = spilled or tiny != null
+		var tip := Vector3(-0.12, 0.015, 0.18)
+		if GameSettings.reduced_effects():
+			pivot.rotation.x = pitch
+			pivot.position.y = y
+			if tiny:
+				tiny.reparent(pivot.get_parent())
+				tiny.rotation = Vector3.ZERO
+				tiny.position = Vector3(pivot.position.x, 0, 0) + tip
+			view.render_target_update_mode = SubViewport.UPDATE_ONCE
+			return
+		view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		_moving = create_tween().set_trans(Tween.TRANS_SINE)
+		_moving.tween_property(pivot, "position:y", 0.27, 0.16)
+		_moving.parallel().tween_property(pivot, "rotation:x", pitch, 0.31)
+		_moving.tween_property(pivot, "position:y", y, 0.13)
+		if tiny:
+			tiny.reparent(pivot.get_parent())
+			_moving.parallel().tween_property(tiny, "position", Vector3(pivot.position.x, 0, 0) + tip, 0.32)
+			_moving.parallel().tween_property(tiny, "rotation:z", TAU, 0.32)
+		_moving.tween_callback(view.set.bind("render_target_update_mode", SubViewport.UPDATE_ONCE))
+
+static func clue(on: Control, feature: String) -> void:
+	var ink := PaperPanel.INK
+	on.draw_set_transform(on.size * 0.5, 0, Vector2.ONE * on.size.y / 44)
+	on.draw_circle(Vector2.ZERO, 21, NotebookSticker.COLOURS[3], true, -1, true)
+	match feature:
+		"loop", "double", "square":
+			for side: int in ([-1, 1] if feature == "double" else [1]):
+				if feature == "square":
+					on.draw_rect(Rect2(2, -9, 12, 18), ink, false, 3)
+				else:
+					on.draw_circle(Vector2(side * 6, 0), 9, ink, false, 3, true)
+			on.draw_rect(Rect2(-6, -12, 12, 24), PaperPanel.PAPER)
+			on.draw_rect(Rect2(-6, -12, 12, 24), ink, false, 2)
+		"tall", "squat", "tapered":
+			var h := 8 if feature == "squat" else 14
+			var r := 13 if h == 8 else 10
+			var b := 5 if feature == "tapered" else r
+			on.draw_polyline(PackedVector2Array([Vector2(-r, -h), Vector2(-b, h), Vector2(b, h), Vector2(r, -h), Vector2(-r, -h)]), ink, 3, true)
+		"stripe":
+			on.draw_rect(Rect2(-12, -11, 24, 22), ink, false, 2)
+			on.draw_line(Vector2(-12, 0), Vector2(12, 0), ink, 6)
+		"leaf":
+			on.draw_set_transform(on.size * 0.5, 0.7, Vector2(0.58, 1) * on.size.y / 44)
+			on.draw_circle(Vector2.ZERO, 14, ink, true, -1, true)
+			on.draw_line(Vector2(0, 14), Vector2(0, -7), PaperPanel.PAPER, 3)
+		"rocket":
+			on.draw_colored_polygon(PackedVector2Array([Vector2(0, -16), Vector2(7, -5), Vector2(7, 2), Vector2(13, 12), Vector2(0, 7), Vector2(-13, 12), Vector2(-7, 2), Vector2(-7, -5)]), ink)
+			on.draw_circle(Vector2(0, -3), 3, PaperPanel.PAPER)
+		"circle":
+			on.draw_circle(Vector2.ZERO, 11, ink, false, 3, true)
+		"line":
+			on.draw_line(Vector2(-12, 0), Vector2(12, 0), ink, 4)
+		"star":
+			for j: int in 5:
+				on.draw_line(Vector2.ZERO, Vector2.UP.rotated(j * TAU / 5) * 14, ink, 4, true)
