@@ -142,6 +142,7 @@ signal pick_shown(who: String, room: String, deposit: String, phase: String, mod
 var angels: Dictionary[String, Dictionary] = {}
 var gathering: Dictionary[String, Dictionary] = {}
 var fetch_streak: Dictionary[String, int] = {}
+var shovels: Dictionary[String, Dictionary] = {}
 var pet_poses: Dictionary[String, PetMoment] = {}
 var lines: Dictionary[String, Dictionary] = {}  # pose, water point and local start time
 ## Passenger player id -> farm rover id. Session-only: never saved.
@@ -268,6 +269,7 @@ func start(with_session: Node, with_farm: Node, with_rovers: Node) -> void:
 func _clear_lines() -> void:
 	angels.clear()
 	fetch_streak.clear()
+	shovels.clear()
 	pet_poses.clear()
 	lines.clear()
 	gathering.clear()
@@ -478,6 +480,12 @@ func _tagged(who: String, pose: Array) -> Array:
 
 
 func _show_find(who: String, room: String, id: String, phase: String, mode: int) -> void:
+	if room == "shovel":
+		shovels.erase(who)
+		if phase != "":
+			var cell := Vector2i(id.get_slice(",", 0).to_int(), id.get_slice(",", 1).to_int())
+			shovels[who] = {"cell": cell, "phase": phase, "start": Time.get_ticks_msec(), "age": 0.0}
+		return
 	if phase != "":
 		step_off(who)
 	if room in ["knock", "mug"]:
@@ -1251,6 +1259,15 @@ func moved(at: Vector3, yaw: float, speed_mps: float, now: int = Time.get_ticks_
 
 ## Host: says who is out and where.
 func tick(now: int) -> void:
+	for who: String in shovels.keys():
+		var play: Dictionary = shovels[who]
+		if not is_out_on_farm(who) or is_riding(who) or driving.has(who):
+			shovels.erase(who)
+		elif play.phase != "hold":
+			play.age = maxf(0.0, (now - int(play.start)) * 0.001)
+			if play.age >= FarmShovel.DURATION:
+				play.phase = "hold"
+				play.age = 0.0
 	for who: String in angels.keys():
 		var pose: Dictionary = angels[who]
 		var there: bool = is_out_on_farm(who) and ClaimCase.foot_of(farm, who).distance_to(pose.at) <= 0.08
@@ -2201,6 +2218,7 @@ func _on_crew_told(riders: Dictionary, now: int = Time.get_ticks_msec()) -> void
 
 
 func _on_player_left(player_id: String) -> void:
+	shovels.erase(player_id)
 	farm._knock_answers.erase(player_id)
 	farm._mug_answers.erase(player_id)
 	last_ride.erase(player_id)
@@ -2238,6 +2256,8 @@ func _on_player_left(player_id: String) -> void:
 
 func _on_player_joined(player_id: String) -> void:
 	if session != null and session.is_hosting():
+		for who: String in shovels:
+			session.tell_pick(who, "shovel", "0,0", "hold", 0, player_id)
 		for who: String in farm._foraging:
 			var round: Dictionary = farm._foraging[who]
 			if round.mode != MinigameSettings.Mode.OFF:

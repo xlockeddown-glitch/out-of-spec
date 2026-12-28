@@ -342,6 +342,10 @@ func _show_friend(player_id: String, pose: Array, delta: float) -> void:
 	model.position = model.position.lerp(at, share)
 	model.rotation.y = lerp_angle(model.rotation.y, pose[3], share)
 	model.speed_mps = pose[4]
+	var play: Dictionary = CoopWalkers.shovels.get(player_id, {})
+	if not play.is_empty() and (rover == null or rover.ground == null or CoopWalkers.shovel_problem(player_id) != ""):
+		play = {}
+	model.shovel_pose(play, rover.ground if rover != null else null)
 
 
 func _clear_mouth(start: Vector3) -> Vector3:

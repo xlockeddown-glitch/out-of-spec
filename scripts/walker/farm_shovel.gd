@@ -8,10 +8,29 @@ const BITE := 0.32
 const TIP := 0.51
 const DURATION := 0.92
 var bar: FarmToolbar
-var pose: Dictionary = {}
+var pose: Dictionary = {}:
+	set(next):
+		if next.get("phase", "") != pose.get("phase", ""):
+			var cell: Vector2i = next.get("cell", Vector2i.ZERO)
+			var id := "%d,%d" % [cell.x, cell.y]
+			CoopWalkers.mining_pose(GameState.local_player_id, "shovel", id if valid_cell(id) else "0,0", next.get("phase", ""))
+		pose = next
 var _origin: Vector2
 var _waiting := false
 var _load := 0
+
+
+static func valid_cell(id: String) -> bool:
+	if id.length() > 7 or id.count(",") != 1:
+		return false
+	var cell := Vector2i(id.get_slice(",", 0).to_int(), id.get_slice(",", 1).to_int())
+	@warning_ignore("integer_division")
+	var limit := Vector2i.ONE * Terrain.HALF_M / Terrain.CELL_M
+	return id == "%d,%d" % [cell.x, cell.y] and Rect2i(-limit, limit * 2).has_point(cell)
+
+
+func _exit_tree() -> void:
+	pose = {}
 
 
 static func aim(at: Vector2, yaw: float) -> Vector2i:
@@ -80,7 +99,10 @@ func _process(delta: float) -> void:
 		if Pads.is_action_down(&"rover_fill" if fill else &"rover_dig"):
 			press(fill)
 			return
-	pose = {"cell": aim(at, walk[3]), "phase": "hold", "age": 0.0}
+	if pose.get("phase", "") == "hold":
+		pose.cell = aim(at, walk[3])
+	else:
+		pose = {"cell": aim(at, walk[3]), "phase": "hold", "age": 0.0}
 
 
 func _send(at: Vector2i, fill: bool) -> void:

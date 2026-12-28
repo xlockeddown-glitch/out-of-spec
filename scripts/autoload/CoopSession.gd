@@ -386,6 +386,12 @@ func tell_pet(who: String, species: String, phase: String, mode: int, rich: bool
 func tell_pick(who: String, room: String, deposit: String, phase: String, mode: int, only: String = "") -> void:
 	if _hosting:
 		_tell_guests([PICK_TOLD, who, room, deposit, phase, mode], only)
+	elif _accepted and room == "shovel" and who == _local_id():
+		_send(1, [PICK_TOLD, who, room, deposit, phase, mode])
+
+
+func _valid_shovel(message: Array) -> bool:
+	return message[2] == "shovel" and FarmShovel.valid_cell(message[3]) and message[4] in ["", "hold", "dig", "fill"] and message[5] == 0
 
 
 ## Only the host sends fishing poses. No species or score goes with them.
@@ -695,6 +701,18 @@ func _host_read(from: int, packet: PackedByteArray, now: int, reliable: bool) ->
 			return false
 		watched.emit(link["player"], message[1])
 		return true
+	if reliable and _is_shape(message, [PICK_TOLD, TYPE_STRING, TYPE_STRING, TYPE_STRING, TYPE_STRING, TYPE_INT]):
+		if message[1] != link.player or not _valid_shovel(message):
+			return false
+		# A swing can overtake the last step. Drop a stale pose without dropping the peer.
+		if message[4] in ["dig", "fill"]:
+			var commands_here := _farm_commands()
+			var cell := Vector3i(message[3].get_slice(",", 0).to_int(), 0, message[3].get_slice(",", 1).to_int())
+			if commands_here._walkers().shovel_problem(link.player) != "" or not commands_here.is_within_reach(&"dig", [cell], link.player):
+				return true
+		pick_told.emit(link.player, "shovel", message[3], message[4], 0)
+		_tell_guests(message)
+		return true
 	if reliable and _is_shape(message, [PING, TYPE_ARRAY]):
 		# Only the types are the sender's to get right: what it says is judged by CoopPing.
 		if not CoopPing.is_shape(message[1]):
@@ -923,7 +941,12 @@ func _guest_read(packet: PackedByteArray) -> bool:
 	if _is_shape(message, [PICK_TOLD, TYPE_STRING, TYPE_STRING, TYPE_STRING, TYPE_STRING, TYPE_INT]):
 		if message[5] not in MinigameSettings.Mode.values():
 			return false
-		if message[2] == "knock":
+		if message[2] == "shovel":
+			if message[1] not in players or not _valid_shovel(message):
+				return false
+			if message[1] == _local_id():
+				return true
+		elif message[2] == "knock":
 			if message[3] != str(clampi(message[3].to_int(), 0, Forage.WIDTH * Forage.WIDTH * 10 - 1)) or message[4] not in ["", "tap", "cheer"]:
 				return false
 		elif message[2] == "mug":
