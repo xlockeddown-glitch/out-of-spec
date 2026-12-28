@@ -3,7 +3,7 @@ extends GatherPanel
 
 const Mode := MinigameSettings.Mode
 const INK := PaperPanel.INK
-const GOLD: Color = ScopeTheme.SKILL_GROUPS.Field
+const GOLD: Color = ScopeTheme.SKILL_GROUPS["Field"]
 const MINT: Color = NotebookSticker.COLOURS[5]
 var _page_id := -get_instance_id()
 var _slot: int
@@ -25,9 +25,12 @@ var _settle := 0.0
 var _spring := false
 var _buttons: Array[Button] = []
 var _back: Button
+var _circle := PackedVector2Array()
 
 func _init() -> void:
 	_cancel = &"grit_cancel"
+	for i: int in 40:
+		_circle.append(Vector2.from_angle(i * TAU / 40))
 
 func start(slot: int, day: int) -> void:
 	_slot = slot
@@ -218,10 +221,7 @@ func _process(delta: float) -> void:
 			_track.queue_redraw()
 
 func _oval(p: Vector2, radii: Vector2, tint: Color) -> void:
-	var points := PackedVector2Array()
-	for i: int in 48:
-		points.append(p + Vector2.from_angle(TAU * i / 48) * radii)
-	_track.draw_colored_polygon(points, tint)
+	_track.draw_colored_polygon(Transform2D(0, radii, 0, p) * _circle, tint)
 
 func _star(p: Vector2) -> void:
 	var points := PackedVector2Array()
@@ -239,7 +239,7 @@ func _draw_track() -> void:
 		return
 	var fit := minf(_track.size.x / 540, _track.size.y / 300)
 	var center := _track.size * 0.5
-	var t: float = 1.0 - _settle / _row.beat
+	var t: float = 1.0 if GameSettings.reduced_effects() else 1.0 - _settle / _row.beat
 	var sway := 0.0 if GameSettings.reduced_effects() or _settle == 0 else sin(t * PI)
 	var way: Vector2 = [Vector2.LEFT, Vector2.UP, Vector2.RIGHT][_picks % 3]
 	_track.draw_set_transform(center, 0, Vector2.ONE * fit)
@@ -264,21 +264,22 @@ func _draw_track() -> void:
 	if _stage == "rock":
 		var shift := way * sway * 26
 		var sand := GritSieveView.SAND
-		var fill: float = 1.0 - (_step - _settle / _row.beat) / _row.rocks
-		# A finer mesh catches the points sooner, before the last shake.
-		if _step > 0 and _row.rocks - _step < _row.mesh:
-			var star_at: int = _row.moves[_index() + _row.rocks - _step]
-			_star(Vector2((star_at - 1) * 93, 0) + shift)
+		var fill: float = 1.0 - (_step - (1.0 - t)) / _row.rocks
 		if fill > 0:
 			_oval(shift, Vector2(133, 61) * sqrt(fill), sand)
+		# A finer mesh catches the points sooner, before the last shake.
+		if _step > 0 and _row.mesh > 0 and _row.rocks - _step <= _row.mesh:
+			var star_at: int = _row.moves[_index() + _row.rocks - _step]
+			_star(Vector2((star_at - 1) * 93, 32) + shift)
 		for i: int in ceili(fill * 65):
 			var p := shift + Vector2.from_angle(i * 2.4) * Vector2(16, 7.5) * sqrt(i)
 			_oval(p, Vector2(8, 6), sand.lightened(0.25) if i % 2 else sand.darkened(0.17))
 		if _settle == 0:
 			var arrow := PackedVector2Array([Vector2(-20, 34), Vector2(-20, 0), Vector2(-42, 0), Vector2(0, -42),
-				Vector2(42, 0), Vector2(20, 0), Vector2(20, 34), Vector2(-20, 34)])
+				Vector2(42, 0), Vector2(20, 0), Vector2(20, 34)])
 			arrow = Transform2D((_row.moves[_index()] - 1) * PI / 2, Vector2.ZERO) * arrow
 			_track.draw_colored_polygon(arrow, PaperPanel.PAPER)
+			arrow.append(arrow[0])
 			_track.draw_polyline(arrow, INK, 5, true)
 		elif _spring:
 			var coil := PackedVector2Array()

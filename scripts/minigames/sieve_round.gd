@@ -31,7 +31,7 @@ static func deal(world: int, day: int, slot: int, level: int, mode: int) -> Dict
 			var start := ZoneDepth.draw(base, tag, 3)
 			var step := 1 + ZoneDepth.draw(base, tag + 1, 2)
 			for i: int in rocks:
-				if i >= 3:
+				if i >= 2:
 					step = 1 + ZoneDepth.draw(base, tag + i, 2)
 				moves.append(start)
 				start = (start + step) % 3

@@ -34,7 +34,7 @@ static func _routes() -> void:
 				here = next
 	for group: Array in EggRuns.POINTS + MugTrays.POINTS:
 		for at: Vector2 in group:
-			SurfaceScatter._mark_circle(_traffic, at, 3.0)
+			SurfaceScatter._mark_circle(_traffic, at, 4.0)
 
 static func by_drain(at: Vector2) -> bool:
 	return WestRiver.shore_m(at) < 12 or at.distance_to(Terrain.WASH_AT) < 18
