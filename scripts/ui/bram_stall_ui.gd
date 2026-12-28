@@ -210,14 +210,27 @@ class DiggerDrawing extends Control:
 	func _draw() -> void:
 		draw_set_transform(size / 2.0)
 		var ink := PaperPanel.INK
-		draw_arc(Vector2(-20, 0), 27, PI, TAU, 20, ink, 5, true)
-		for width: int in [15, 10]:
-			draw_line(Vector2(-46, 13), Vector2(12, -24), ink if width == 15 else ScopeTheme.TEAL, width, true)
-		draw_circle(Vector2(12, -24), 5, PaperPanel.PAPER)
-		for x: int in range(-6, 44, 13):
-			draw_line(Vector2(x, 17), Vector2(x + 3, 29), ink, 8, true)
-		draw_style_box(ScopeTheme.box(ScopeTheme.TERRA, ink, 3, 12), Rect2(-18, -14, 69, 37))
-		draw_line(Vector2(-12, 11), Vector2(45, 11), ScopeTheme.AMBER, 6, true)
+		# From the side: an arm on the left, an open scoop with teeth on the right.
+		draw_arc(Vector2(-22, -17), 17, PI, TAU, 20, ink, 5, true)
+		var scoop := PackedVector2Array()
+		for i: int in 17:
+			scoop.append(Vector2(22, 2) + Vector2.from_angle(deg_to_rad(255.0 - i * 14.0)) * 25.0)
+		for row: Array in [[ink, 13], [PaperPanel.PAPER, 7]]:
+			for tooth: Vector2 in [Vector2(35, 25), Vector2(46, 15)]:
+				draw_line(tooth - Vector2(5, 3), tooth, row[0], row[1], true)
+				draw_circle(tooth, row[1] / 2.0, row[0])
+		draw_colored_polygon(scoop, ScopeTheme.TERRA)
+		draw_polyline(scoop, ink, 4, true)
+		draw_line(scoop[0], scoop[-1], ink, 10, true)
+		draw_line(scoop[0], scoop[-1], ScopeTheme.AMBER, 5, true)
+		var bend := PackedVector2Array([Vector2(-46, 14), Vector2(-38, -4), Vector2(-22, -13), Vector2(-4, -10), Vector2(10, 3)])
+		for row: Array in [[ink, 15], [ScopeTheme.AMBER, 9]]:
+			draw_polyline(bend, row[0], row[1], true)
+			for joint: Vector2 in bend:
+				draw_circle(joint, row[1] / 2.0, row[0])
+		for pin: Vector2 in [bend[0], bend[-1]]:
+			draw_circle(pin, 8, ink)
+			draw_circle(pin, 4, PaperPanel.PAPER)
 
 
 class BoardDrawing extends Control:
