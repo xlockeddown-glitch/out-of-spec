@@ -102,6 +102,8 @@ func test_dome_name_holds_its_size_as_the_camera_follows() -> String:
 		walk.follow(0.0)
 		Clickable.hovered = dome.get_node("%BenchClick")
 		walk.mouse = true
+		# The room may set the walker back onto free floor on the next step. The sign goes along until it is placed again.
+		await tree.physics_frame
 		for frame: int in 3:
 			await tree.process_frame
 		var now: float = sign.box_on(walk.camera).size.y

@@ -16,7 +16,7 @@ const CELL: float = 0.15
 const LENS_TALL_M: float = 4.2
 const LENS_RISE_M: float = 0.9
 const LENS_BACK_M: float = 2.0
-const LENS_NEAREST_Z: float = 6.5
+const LENS_NEAREST_Z: float = 7.35
 const LENS_PITCH: float = -25.0
 const LENS_TIP: float = -23.0
 const TIP_FROM_Z: float = -0.5
@@ -31,6 +31,9 @@ const HEAD_M: float = 2.0
 const TOE_M: float = 0.6
 const LENS_LOW: float = 0.98
 var model := WalkerModel.new(GameState.local_player_id)
+var friends: Dictionary[String, WalkerModel] = {}
+var waves: PingMarkers
+var _listener := Node3D.new()
 var camera: Camera3D
 var closeup: TankCloseup
 var facing := Vector2.DOWN
@@ -49,7 +52,17 @@ func _ready() -> void:
 	camera = get_parent().get_node("Camera3D")
 	closeup = get_parent().get_node("TankCloseup")
 	add_child(model)
+	_listener.top_level = true
+	_listener.position = Vector3(GameState.DOME_LISTENER.x, 0, GameState.DOME_LISTENER.y)
+	add_child(_listener)
+	waves = PingMarkers.make(ZonePresence.DOME, 0, camera, _waving)
+	add_child(waves)
+	# The dome already handles the wave key and has no ground pings.
+	waves.set_process_unhandled_input(false)
 	GameState.loadouts_changed.connect(_dress)
+	GameState.skill_leveled.connect(_retag.unbind(3))
+	CoopSession.player_joined.connect(_retag.unbind(1))
+	CoopSession.player_left.connect(_retag.unbind(1))
 	GameState.farm_loaded.connect(_arrive)
 	# Keep hearing pause even when the rest of the scene stops.
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -64,6 +77,10 @@ func _ready() -> void:
 	_stations()
 	if GameSettings.first_dome_visit(GameState.local_player_id):
 		hint_left = 7.0
+
+
+func _exit_tree() -> void:
+	CoopWalkers.dome_left()
 
 
 func _changed(_node: Node) -> void:
@@ -89,13 +106,110 @@ func _forget(node: Node) -> void:
 
 
 func _dress() -> void:
-	var who: String = GameState.local_player_id
-	model.dress_suit(who)
-	model.set_loadout(GameState.loadout_of(who)["parts"])
-	model.set_coat_color(GameState.lab_coat_color(GameState.local_player_id))
+	dress(model, GameState.local_player_id)
+	_retag()
+
+
+func dress(actor: WalkerModel, who: String) -> void:
+	actor.dress_suit(who)
+	actor.set_loadout(GameState.loadout_of(who)["parts"])
+	actor.set_coat_color(GameState.lab_coat_color(who))
+	if who != GameState.local_player_id:
+		actor.set_name_tag(Cosmetics.name_tag_text(GameState, who), true)
+		# Finish lifting the tag before the room checks it against the sign.
+		actor._name_tag.process_priority = process_priority
+
+
+func _retag() -> void:
+	for who: String in friends:
+		dress(friends[who], who)
+
+
+func _waving(who: String) -> Node3D:
+	if GameState.place_of(who) != ZonePresence.DOME:
+		return null
+	if who == GameState.local_player_id:
+		return model
+	return friends[who] if friends.has(who) else _listener
+
+
+func _drop_friend(who: String) -> void:
+	friends[who].hide()
+	friends[who].queue_free()
+	friends.erase(who)
+
+
+## Whether this player sits with an animal in this room. The others are greeted out on the farm.
+func seated(who: String) -> bool:
+	var moment: PetMoment = CoopWalkers.pet_poses.get(who)
+	return moment != null and GameState.place_of(who) == ZonePresence.DOME \
+		and (not moment.courting() or moment.species == "cobalt_sentinel")
+
+
+## A friend's one figure in the room. A pet visit also needs it when no step has come,
+## as from someone who looks into the house.
+func friend(who: String) -> WalkerModel:
+	if not friends.has(who):
+		var actor := WalkerModel.new(who)
+		actor.top_level = true
+		actor.process_mode = Node.PROCESS_MODE_PAUSABLE
+		add_child(actor)
+		friends[who] = actor
+		dress(actor, who)
+	return friends[who]
+
+
+## Top-level children travel independently of this walker. They have no body,
+## click shape or station, and _measure skips this whole branch.
+func _show_friends(delta: float) -> void:
+	waves.visible = camera.current and not closeup.is_away()
+	if friends.is_empty() and CoopWalkers.in_dome.is_empty():
+		return
+	for who: String in friends.keys():
+		if who == GameState.local_player_id or GameState.place_of(who) != ZonePresence.DOME \
+				or not (CoopWalkers.in_dome.has(who) or seated(who)):
+			_drop_friend(who)
+	for who: String in CoopWalkers.in_dome:
+		if who == GameState.local_player_id or GameState.place_of(who) != ZonePresence.DOME:
+			continue
+		var pose: Array = CoopWalkers.in_dome[who].pose
+		var at: Vector3 = CoopWalkers.spot(pose)
+		var known: bool = friends.has(who)
+		var actor: WalkerModel = friend(who)
+		if not known:
+			actor.position = at
+			actor.rotation.y = pose[3]
+		actor.visible = waves.visible
+		# The pet visit seats this same figure. Ease back from the tank even
+		# when the last walking pose was at the far end of the room.
+		if CoopWalkers.pet_poses.has(who):
+			continue
+		var share: float = 1.0 - exp(-FarmWalkers.SMOOTH_PER_S * delta)
+		var next: Vector3 = actor.position.lerp(at, share)
+		actor.position = actor.position.move_toward(next, Walker.RADIUS_M)
+		actor.rotation.y = lerp_angle(actor.rotation.y, pose[3], share)
+		actor.speed_mps = pose[4]
+
+
+## Use the final projected sign and verb, including their shifts around the card.
+func clear_station_name(prompt: VerbPrompt) -> void:
+	if friends.is_empty():
+		return
+	var taken: Rect2 = sign.box_on(camera) if sign.visible else Rect2()
+	if prompt.visible:
+		taken = taken.merge(prompt.get_global_rect()) if sign.visible else prompt.get_global_rect()
+	for actor: WalkerModel in friends.values():
+		var tag: NameTag = actor._name_tag
+		var at: Vector3 = tag.global_position
+		var per_m: float = get_viewport().get_visible_rect().size.y / ZoomLabel.view_height_m(camera, at)
+		var size: Vector2 = Vector2(tag.get_aabb().size.x, NameTag.ROW_M) * per_m
+		var box := Rect2(camera.unproject_position(at) - size * 0.5, size)
+		tag.visible = not taken.intersects(box.grow(6.0))
 
 
 func _arrive() -> void:
+	for who: String in friends.keys():
+		_drop_friend(who)
 	position = ARRIVAL
 	facing = Vector2.DOWN
 	model.rotation.y = PI
@@ -167,6 +281,14 @@ func blocked() -> bool:
 
 
 func _physics_process(delta: float) -> void:
+	_step(delta)
+	if camera.current:
+		CoopWalkers.dome_moved(position, model.rotation.y, model.speed_mps)
+	else:
+		CoopWalkers.dome_left()
+
+
+func _step(delta: float) -> void:
 	model.speed_mps = 0.0
 	if blocked():
 		_rest = true
@@ -313,6 +435,7 @@ func _process(delta: float) -> void:
 			line.layers = 1 if tank != null and line.get_parent() == tank.get_parent() else 0
 	model.visible = not closeup.is_away() and not CoopWalkers.pet_poses.has(GameState.local_player_id)
 	follow(delta)
+	_show_friends(delta)
 
 
 func follow(delta: float) -> void:

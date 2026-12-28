@@ -5,6 +5,7 @@ extends Control
 ## Its own device in the Meridiani Scope family (ScopeTheme): a putty case with a
 ## terracotta band around dark glass, the same rows and keys as before.
 
+signal idea_changed
 signal zero_steering_pressed
 signal slot_spool_pressed
 signal wrap_encoder_pressed
@@ -291,6 +292,13 @@ var _warning_label: Label
 var _page_scroll: ScrollContainer
 var _page_stack: VBoxContainer
 var _drive_page: VBoxContainer
+var _idea_buttons: Array[Button] = []
+var _idea_hint: Label
+var _ideas: Array[Dictionary] = []
+var _choice: Dictionary = {}
+var _has_pin: bool = false
+var _idea_day: int = -1
+var _idea_wait: float = 0.0
 var _tasks_page: VBoxContainer
 var _comms_page: VBoxContainer
 var _footer_bar: HBoxContainer
@@ -352,6 +360,7 @@ func _make_strip() -> void:
 	_on_letters = _latest.bind(true)
 	GameState.letters_changed.connect(_on_letters)
 	GameClock.day_started.connect(_forecast.unbind(1))
+	GameClock.day_started.connect(_refresh_pinned.unbind(1))
 	_cards()
 	add_child(strip)
 	strip.opened.connect(_toggle)
@@ -361,6 +370,9 @@ func _make_strip() -> void:
 
 ## Runs before any row is read again, so the new farm is not measured against the old one.
 func _forget_farm() -> void:
+	_ideas.clear()
+	_choice = {}
+	_idea_day = -1
 	_alerts.clear()
 	_recal_short = ""
 	_letter = {}
@@ -499,6 +511,8 @@ func _switch(animate: bool = true) -> void:
 	strip.clear()
 	_refresh_strip()
 	if not put_away:
+		if _tasks_page.visible:
+			_refresh_ideas(true)
 		_see_comms()
 		if _page == Page.COMMS:
 			# The news of the time away is on top.
@@ -611,8 +625,25 @@ func _refresh_strip() -> void:
 		warning = "%d warnings: %s" % [alerts.size(), warning]
 	var dusty: bool = Weather.storm_on(GameState.world_seed, GameClock.get_day_index())
 	if _way != "" and lights != "": others.append(lights)
-	strip.fit_priority = recal and warning == ""
+	# The arrow follows the tractor errand first, then the choice. The watch names the same one.
+	var lead: String = ""
+	if GameSettings.phone_card("step"):
+		if QuestGuide.on_errand():
+			lead = QuestGuide.errand_words()
+		elif not _choice.is_empty() and not _has_pin:
+			lead = _choice.text
+	strip.fit_priority = (recal or lead != "") and warning == ""
+	var fallback: String = ""
+	if lead != "":
+		if next == "":
+			fallback = NEXT + ": " + lead
+		else:
+			next = NEXT + ": " + lead
+			if pinned == "": others.append(job)
+	elif next == "" and warning == "" and not _ideas.is_empty() and GameSettings.phone_card("step"):
+		fallback = NEXT + ": " + str(_ideas[0].text)
 	strip.tell(_clock_label.text, _credits_label.text, dusty, next, warning, ", ".join(offers), key, _way if _way != "" else lights, others, _way != "")
+	strip.suggest(fallback)
 	_watch_readings()
 
 
@@ -696,6 +727,11 @@ func _focus_row(scroll: ScrollContainer, row: Control) -> void:
 
 
 func _process(delta: float) -> void:
+	if put_away or _tasks_page.is_visible_in_tree() or not _choice.is_empty():
+		_idea_wait -= delta
+		if _idea_wait <= 0.0:
+			_refresh_ideas()
+			_refresh_strip()
 	if _keys_in:
 		_mind_the_keys()
 	if not _keys_known or Controls.shown_pad() != _keys_pad:
@@ -996,6 +1032,7 @@ func _on_credibility_changed(_points: int) -> void:
 ## Shows the locally pinned quest's title and current step, plus TASKS quest cards.
 func _refresh_pinned() -> void:
 	_find_step()
+	_refresh_ideas()
 	_refresh_quests_card()
 	_show_readings()
 	_refresh_strip()
@@ -1005,6 +1042,7 @@ func _find_step() -> void:
 	if _pinned_label == null:
 		return
 	var pinned_id: String = QuestGuide.guided(GameState, GameState.local_player_id)
+	_has_pin = pinned_id != "" and pinned_id == QuestPin.pinned()
 	if pinned_id == "" or not GameSettings.phone_card("step"):
 		_pinned_label.hide()
 		if _goal_card != null:
@@ -1037,6 +1075,127 @@ func _on_goal_pressed() -> void:
 	GameSettings.set_show_the_way(not GameSettings.show_the_way())
 	QuestPin.refresh()
 	_update_goal_way_chip()
+
+
+## Keep the same controls under the mouse and the same focus across a refresh.
+func _make_ideas() -> void:
+	var rows: VBoxContainer = _make_card("WhatNow")
+	_tasks_page.add_child(rows.get_parent())
+	_idea_hint = _card_caption("")
+	_idea_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rows.add_child(_idea_hint)
+	for i: int in 3:
+		var line := HBoxContainer.new()
+		rows.add_child(line)
+		var button := Button.new()
+		button.name = "Idea%d" % i
+		button.theme_type_variation = ScopeTheme.PHONE_KEY_OUTLINE
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.size_flags_horizontal = SIZE_EXPAND_FILL
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		button.focus_mode = FOCUS_NONE
+		_size_key(button, 16)
+		FieldPanel.says_why(button)
+		button.pressed.connect(_choose.bind(i))
+		line.add_child(button)
+		_idea_buttons.append(button)
+
+
+func _choose(index: int) -> void:
+	if index >= _ideas.size() or _has_pin:
+		return
+	var idea: Dictionary = _ideas[index]
+	_choice = {} if _choice.get("id") == idea.id or idea.kind == "Rest" else idea
+	_keep_choice()
+	_draw_ideas()
+	_refresh_strip()
+	idea_changed.emit()
+
+
+## The next scene has a phone of its own: it takes the choice up from here.
+func _keep_choice() -> void:
+	GameState._idea_choice = {} if _choice.is_empty() else {"row": _choice, "day": GameClock.get_day_index()}
+
+
+func _refresh_ideas(reopen: bool = false) -> void:
+	if _idea_hint == null:
+		return
+	_idea_wait = 1.0
+	var day: int = GameClock.get_day_index()
+	if _idea_day < 0 and GameState._idea_choice.get("day") == day:
+		_choice = GameState._idea_choice.row
+		_idea_day = day
+		idea_changed.emit()
+	var turned: bool = day != _idea_day
+	var keep: Array[String] = []
+	if not turned and not reopen and _tasks_page.is_visible_in_tree():
+		for row: Dictionary in _ideas:
+			keep.append(row.id)
+	var chosen: String = "" if turned or _has_pin else _choice.get("id", "")
+	var fresh: Array[Dictionary] = WhatNow.shortlist(GameState, GameState.local_player_id, keep, chosen)
+	_idea_day = day
+	if not _choice.is_empty():
+		var gone_out: bool = str(_choice.id).begins_with("talk/") and not GameState.talked_today(_choice.place, GameState.local_player_id) and not GameState.npc_present(_choice.place)
+		var match_at: int = fresh.find_custom(func(row: Dictionary) -> bool: return row.id == _choice.id)
+		if not turned and not _has_pin and match_at >= 0:
+			_choice = fresh[match_at]
+		elif chosen != "" and (gone_out or WhatNow.waits(GameState, GameState.local_player_id, _choice)):
+			if gone_out:
+				_choice.text = QuestGuide.NOT_HERE % NpcFigure.NAMES[_choice.place]
+			_choice.why = "Choose again to let go."
+			fresh = fresh.filter(func(row: Dictionary) -> bool: return row.kind not in [_choice.kind, "Rest"])
+			fresh.resize(mini(2, fresh.size()))
+			fresh.append(_choice)
+		else:
+			_choice = {}
+			idea_changed.emit()
+		_keep_choice()
+	if not reopen and not turned and _tasks_page.is_visible_in_tree():
+		# Keep an unfinished row in its slot when a new, higher priority job arrives.
+		for i: int in mini(_ideas.size(), fresh.size()):
+			var at: int = fresh.find_custom(func(row: Dictionary) -> bool: return row.id == _ideas[i].id)
+			if at >= 0:
+				var swap: Dictionary = fresh[at]
+				fresh[at] = fresh[i]
+				fresh[i] = swap
+	_ideas = fresh
+	_draw_ideas()
+
+
+## A row that does nothing (a pin leads, or it is the rest) is only there to be read.
+func _set_idea_stop(button: Button) -> void:
+	var works: bool = _keys_in and not button.disabled and button.get_parent().visible
+	button.focus_mode = FOCUS_ALL if works else FOCUS_NONE
+
+
+func _draw_ideas() -> void:
+	var held: Control = _held_stop()
+	const PICTURES: Dictionary = {"Goal": &"star", "Farm": &"house", "Today": &"log", "Little": &"paw", "Rest": &"heart"}
+	var hint: String = "Unpin your quest to choose." if _has_pin else "[%s] Choose or let go" % Controls.short_prompt(&"ui_accept")
+	_idea_hint.text = "WHAT NOW?     " + hint
+	for i: int in _idea_buttons.size():
+		var button: Button = _idea_buttons[i]
+		var line: Control = button.get_parent()
+		line.visible = i < _ideas.size()
+		if not line.visible:
+			_set_idea_stop(button)
+			continue
+		var row: Dictionary = _ideas[i]
+		button.disabled = _has_pin or row.kind == "Rest"
+		_set_idea_stop(button)
+		if button.get_meta("kind", "") != row.kind:
+			button.set_meta("kind", row.kind)
+			if line.get_child_count() > 1:
+				line.get_child(0).free()
+			var picture := NotebookSticker.new(PICTURES[row.kind], true, row.kind, scaled(34))
+			picture.size_flags_vertical = SIZE_SHRINK_CENTER
+			line.add_child(picture)
+			line.move_child(picture, 0)
+		var title: String = "Little things" if row.kind == "Little" else row.kind
+		var mark: String = "Chosen · " if _choice.get("id") == row.id else ""
+		button.text = "%s%s · %s\n%s" % [mark, title, row.text, row.why]
+	if held in _idea_buttons and not held.has_focus():
+		_mind_the_keys()
 
 
 func _refresh_quests_card() -> void:
@@ -1491,6 +1650,7 @@ func _build_pages() -> void:
 	_tasks_page.add_theme_constant_override(&"separation", roundi(scaled(8.0)))
 	_tasks_page.hide()
 	_page_stack.add_child(_tasks_page)
+	_make_ideas()
 
 	# Block 1: Credibility, contract, exposure, gauge set.
 	var cred_rows := _make_card("CredibilityCard")
@@ -1663,6 +1823,8 @@ func _set_stops(mode: Control.FocusMode) -> void:
 	all.append_array([_goal_button, _bay_banner_button, _bay_back_button])
 	for stop: Control in all:
 		stop.focus_mode = mode
+	for button: Button in _idea_buttons:
+		_set_idea_stop(button)
 
 
 func _first_stop() -> Control:
@@ -1692,9 +1854,10 @@ func _held_stop() -> Control:
 func _stops() -> Array[Control]:
 	var stops: Array[Control] = [_page_buttons[_page]]
 	var rows: Array[Control] = [_bay_back_button, _bay_banner_button, _goal_button]
+	rows.append_array(_idea_buttons)
 	rows.append_array(_open_quests_box.get_children())
 	for row: Control in rows:
-		if row.is_visible_in_tree():
+		if row.is_visible_in_tree() and not (row in _idea_buttons and row.disabled):
 			stops.append(row)
 	return stops
 
@@ -1829,6 +1992,8 @@ func _sync_pages(changed: bool, animate: bool) -> void:
 		return
 	_drive_page.visible = not _bay_open and _page == Page.DRIVE
 	_tasks_page.visible = not _bay_open and _page == Page.TASKS
+	if changed and _tasks_page.visible:
+		_refresh_ideas(true)
 	_comms_page.visible = not _bay_open and _page == Page.COMMS
 	if _bay_page != null:
 		_bay_page.visible = _bay_open and _bay_present

@@ -788,13 +788,13 @@ prop_id = "brazilian_black_tank"
 shape = SubResource("Inspect_brazilian_black_tank")
 
 [node name="SentinelStand" type="CSGBox3D" parent="."]
-position = Vector3(-3.8, 0.3, 2)
+position = Vector3(-4.84, 0.3, 2.42)
 size = Vector3(1.4, 0.6, 0.8)
 material = SubResource("MatBench")
 
 [node name="SentinelTank" type="Node3D" parent="." node_paths=PackedStringArray("status_led", "heat_lamp", "tarantula", "exuvia", "spool_pickup")]
 unique_name_in_owner = true
-position = Vector3(-3.98, 0.6, 2)
+position = Vector3(-5.02, 0.6, 2.42)
 script = ExtResource("2_terr")
 species_id = "cobalt_sentinel"
 status_led = NodePath("StatusLED")
@@ -867,13 +867,13 @@ model_path = "res://assets/voxels/tarantula_silk_skein.glb"
 model_scale = 0.05
 
 [node name="SpinnerStand" type="CSGBox3D" parent="."]
-position = Vector3(3.8, 0.3, 2)
+position = Vector3(4.4, 0.3, 2.55)
 size = Vector3(1.4, 0.6, 0.8)
 material = SubResource("MatBench")
 
 [node name="SpinnerTank" type="Node3D" parent="." node_paths=PackedStringArray("status_led", "heat_lamp", "tarantula", "exuvia", "spool_pickup")]
 unique_name_in_owner = true
-position = Vector3(3.55, 0.6, 2)
+position = Vector3(4.15, 0.6, 2.55)
 script = ExtResource("2_terr")
 species_id = "rime_carapace_spinner"
 status_led = NodePath("StatusLED")
@@ -949,14 +949,14 @@ model_scale = 0.05
 [node name="TerracottaStand" type="CSGBox3D" parent="."]
 unique_name_in_owner = true
 visible = false
-position = Vector3(1.95, 0.3, 2)
+position = Vector3(2.83, 0.3, 2.55)
 size = Vector3(1.4, 0.6, 0.8)
 material = SubResource("MatBench")
 
 [node name="TerracottaTank" type="Node3D" parent="." node_paths=PackedStringArray("status_led", "heat_lamp", "tarantula", "exuvia", "spool_pickup")]
 unique_name_in_owner = true
 visible = false
-position = Vector3(1.79, 0.6, 2)
+position = Vector3(2.67, 0.6, 2.55)
 script = ExtResource("2_terr")
 species_id = "terracotta_knee"
 status_led = NodePath("StatusLED")
@@ -1034,14 +1034,14 @@ model_scale = 0.05
 [node name="SilkSpinnerStand" type="CSGBox3D" parent="."]
 unique_name_in_owner = true
 visible = false
-position = Vector3(-2.3, 0.3, 1.75)
+position = Vector3(-3.27, 0.3, 2.44)
 size = Vector3(1.4, 0.6, 0.8)
 material = SubResource("MatBench")
 
 [node name="SilkSpinnerTank" type="Node3D" parent="." node_paths=PackedStringArray("status_led", "heat_lamp", "tarantula", "exuvia", "spool_pickup")]
 unique_name_in_owner = true
 visible = false
-position = Vector3(-2.5, 0.6, 1.75)
+position = Vector3(-3.47, 0.6, 2.44)
 script = ExtResource("2_terr")
 species_id = "orbital_silk_spinner"
 status_led = NodePath("StatusLED")
@@ -1234,7 +1234,7 @@ prop_id = "terrarium_mister_kit"
 shape = SubResource("Inspect_terrarium_mister_kit")
 
 [node name="HumidityGeneratorModel" type="Node3D" parent="."]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 1.5, 0, -1.2)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 1.58, 0, -0.78)
 script = ExtResource("5_slot")
 model_path = "res://assets/voxels/md2p_humidity_generator.glb"
 model_scale = 0.1

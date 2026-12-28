@@ -34,7 +34,7 @@ const BLOB_LIFT_M: float = 0.05
 const SOIL_DROP_M: float = 0.12
 
 ## The sun's shadow blur [PLACEHOLDER]. The default shadow filter takes few samples, so a wider blur
-## breaks up into dots (it was 2.5).
+## breaks up into dots (it was 2.5). A scene may ask for less: the farm does, its shadow map is finer.
 const SHADOW_BLUR: float = 0.6
 
 static var _pad_textures: Dictionary[float, ImageTexture] = {}
@@ -253,7 +253,7 @@ static func install(camera: Camera3D) -> void:
 		env.ssao_intensity = 1.0
 		env.ssao_power = 1.2
 	if light != null:
-		light.shadow_blur = SHADOW_BLUR
+		light.shadow_blur = minf(light.shadow_blur, SHADOW_BLUR)
 		light.light_color = SUN
 
 

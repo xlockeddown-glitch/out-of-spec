@@ -6,15 +6,16 @@ extends Node3D
 ## Terrarium does the rest, from the species. Places, sizes and cards are [PLACEHOLDER].
 
 ## Species, the place along the row in metres, and the name card: who she is and where she came from.
+## "card" is a card's own width, for a name too long for its board.
 const GUESTS: Array[Dictionary] = [
 	{ "id": "banded_regolith_runner", "x": -2.13, "long": LONGEST, "name": "RUNNER", "from": "Phobos" },
 	{ "id": "low_g_titan_carapace", "x": -1.11, "long": LONGEST, "name": "TITAN", "from": "Deimos" },
 	{ "id": "brass_glint_reticle", "x": 1.12, "name": "RETICLE", "from": "Deimos" },
 	{ "id": "tin_can_drifter", "x": 1.96, "name": "DRIFTER", "from": "Asteroid Belt" },
-	{ "id": "frostline_ember_knee", "x": 2.8, "name": "EMBER-KNEE", "from": "Outer moons" },
+	{ "id": "frostline_ember_knee", "x": 2.8, "card": 0.872, "name": "EMBER-KNEE", "from": "Outer moons" },
 	# From Mars itself, so on a second shelf below the first of the row. (The status panel covers the
 	# row's left end, and a lamp its right.)
-	{ "id": "basalt_thermal_vent", "x": -2.13, "long": LONGEST, "below": 0.86, "name": "VENT", "from": "Lava Tubes" },
+	{ "id": "basalt_thermal_vent", "x": -2.13, "long": LONGEST, "below": 0.85, "name": "VENT", "from": "Lava Tubes" },
 ]
 const TANK_MODEL: String = "res://assets/voxels/terrarium.glb"
 const EXUVIA_MODEL: String = "res://assets/voxels/tarantula_exuvia.glb"
@@ -28,7 +29,7 @@ const DEEP: float = 1.2
 const BOARD_SIZE := Vector3(0.01, 0.04, 0.8)
 ## How far the board sits toward the room, so that a finished spool has a place in front.
 const BOARD_Z: float = 0.12
-const CARD_HEIGHT: float = 0.24
+const CARD_HEIGHT: float = 0.265
 ## What part of the card's height each of its two lines may fill, the name above, and how far
 ## before the board they stand.
 const NAME_PART: float = 0.6
@@ -137,6 +138,10 @@ func _outside(guest: Dictionary) -> float:
 	return 14.0 * VOXEL * float(guest.get("long", LONG))
 
 
+static func card_width(guest: Dictionary) -> float:
+	return float(guest.get("card", BOARD_SIZE.x + 14.0 * VOXEL * float(guest.get("long", LONG))))
+
+
 ## The board the tank stands on, its rods, and the name card along its front edge.
 func _hang_shelf(tank: Terrarium, guest: Dictionary) -> void:
 	var wood := StandardMaterial3D.new()
@@ -144,14 +149,15 @@ func _hang_shelf(tank: Terrarium, guest: Dictionary) -> void:
 	var board: Vector3 = BOARD_SIZE + Vector3(_outside(guest), 0.0, 0.0)
 	_box(tank, board, Vector3(0.0, -board.y / 2.0, BOARD_Z), wood)
 	var front: float = BOARD_Z + BOARD_SIZE.z / 2.0
-	_box(tank, Vector3(board.x, CARD_HEIGHT, 0.03), Vector3(0.0, -CARD_HEIGHT / 2.0, front), wood)
+	var card: float = card_width(guest)
+	_box(tank, Vector3(card, CARD_HEIGHT, 0.03), Vector3(0.0, -CARD_HEIGHT / 2.0, front), wood)
 	var metal := StandardMaterial3D.new()
 	metal.albedo_color = Color(0.45, 0.42, 0.38)
 	var rod: float = ROD_LENGTH + float(guest.get("below", 0.0))
 	for side: float in [-1.0, 1.0]:
 		_box(tank, Vector3(ROD_WIDTH, rod, ROD_WIDTH), Vector3(side * (board.x - ROD_WIDTH) / 2.0, rod / 2.0, -0.26), metal)
-	tank.add_child(CardLine.new(guest["name"], Vector2(board.x, CARD_HEIGHT * NAME_PART), 1.0, Color(1.0, 0.86, 0.62), Vector3(0.0, -CARD_HEIGHT * NAME_PART * 0.5, front + CARD_OFF)))
-	tank.add_child(CardLine.new(guest["from"], Vector2(board.x, CARD_HEIGHT * FROM_PART), FROM_SIZE, Color(0.85, 0.8, 0.72), Vector3(0.0, -CARD_HEIGHT * (1.0 - FROM_PART * 0.5), front + CARD_OFF)))
+	tank.add_child(CardLine.new(guest["name"], Vector2(card, CARD_HEIGHT * NAME_PART), 1.0, Color(1.0, 0.86, 0.62), Vector3(0.0, -CARD_HEIGHT * NAME_PART * 0.5, front + CARD_OFF)))
+	tank.add_child(CardLine.new(guest["from"], Vector2(card, CARD_HEIGHT * FROM_PART), FROM_SIZE, Color(0.85, 0.8, 0.72), Vector3(0.0, -CARD_HEIGHT * (1.0 - FROM_PART * 0.5), front + CARD_OFF)))
 
 
 func _box(parent: Node3D, size: Vector3, at: Vector3, material: Material) -> void:

@@ -76,6 +76,43 @@ func test_seat_lifetime_and_triangle_budget() -> String:
 	return problem
 
 
+## A ride can start and end between two physics steps. The seat takes the walker's picture,
+## so the walker must go with it and a whole new one must step off.
+func test_ride_shorter_than_a_step_leaves_a_whole_walker() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var me: String = GameState.local_player_id
+	var stage := Node3D.new()
+	tree.root.add_child(stage)
+	var walkers: FarmWalkers = _stage(stage)
+	walkers.set_process(false)
+	walkers.set_physics_process(false)
+	CoopWalkers.out[me] = [3.0, 0.0, 3.0, 0.0, 0.0]
+	walkers._physics_process(0.016)
+	var first: Node3D = walkers._own
+	var problem: String = "" if first != null else "Nobody stands on the farm."
+	CoopWalkers.riding[me] = walkers.rover.rover_id
+	walkers._process(0.016)
+	if not walkers._riders.has(me):
+		problem = "The frame did not seat the player."
+	elif walkers.camera.target != walkers._riders[me]:
+		problem = "The view did not go to the seat."
+	CoopWalkers.riding.erase(me)
+	walkers._process(0.016)
+	await tree.process_frame
+	await tree.process_frame
+	if is_instance_valid(first):
+		problem = "The old walker stayed behind."
+	else:
+		walkers._physics_process(0.016)
+		if walkers._own == null or not is_instance_valid(walkers._own.model):
+			problem = "The walker who stepped off has no picture."
+		elif walkers.camera.target != walkers._own:
+			problem = "The view did not return to the walker."
+	stage.free()
+	CoopWalkers.forget()
+	return problem
+
+
 func _bounds(frame: Node3D, part: MeshInstance3D) -> AABB:
 	return (frame.global_transform.affine_inverse() * part.global_transform) * part.get_aabb()
 

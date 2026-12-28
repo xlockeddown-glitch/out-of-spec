@@ -308,8 +308,9 @@ func _compare(bench: CalBenchUI, hud: FieldPhoneHUD, panels: PanelTests) -> Stri
 	if panel._next.text != hud._recal_step.text or not "today" in panel._next.text:
 		return "The page and phone should see the dip."
 	for id: String in [GAUGE, METER]:
-		if not RecoveryChain.line("row_done") in RecoveryChain.row_text(GameState, id):
-			return "Missing first check for " + id
+		var half: String = RecoveryChain.row_text(GameState, id)
+		if not "(done) 1. " in half or half.count("(done)") != 1:
+			return "Only the first step of %s is done: %s" % [id, half]
 	Days.set_day(Recal.today() + 1)
 	for id: String in [GAUGE, METER]:
 		var words: String = RecoveryChain.row_text(GameState, id)
@@ -477,6 +478,29 @@ func test_a_standard_that_failed_goes_up_again() -> String:
 		farm.at_oirm.clear()
 		farm.oirm_calibrate(id, Recal.today())
 		return "" if farm.recal_state.found.is_empty() and RecoveryChain.next_step(farm).action == "ask" else "Certified, it is right again.")
+
+
+func test_a_failed_standard_with_no_account_is_too_late_once_the_audit_is_booked() -> String:
+	return Recal.new()._with_farm(func(farm: Node) -> String:
+		const ID: String = "reference_gauge"
+		farm.owned_standards[ID] = Recal.today()
+		var why: String = Recal.to_clean(farm)
+		if why != "":
+			return why
+		farm.recal_state.found.append({"id": ID, "text": RecoveryChain.line("found_reading") % ["5", "9", "x"], "fine": 0})
+		farm.credits = 5000
+		farm.lab_xp = 0
+		if farm.has_oirm_account() or farm.lab_gate_open("oirm_account"):
+			return "The test needs a lab with no account."
+		if RecoveryChain.work(farm)[ID] != "earn_level":
+			return "With no audit booked there is time to earn the level: %s" % RecoveryChain.work(farm)[ID]
+		farm.recal_state.audit = Recal.today() + 1
+		if RecoveryChain.work(farm)[ID] != "late" or RecoveryChain.next_step(farm).action != "audit":
+			return "Credits alone can't send it before the audit: %s" % RecoveryChain.next_step(farm)
+		if not "after this one" in RecoveryChain.row_text(farm, ID, "late"):
+			return "The row says when to send it."
+		farm.lab_xp = farm.xp_for_level(farm.lab_gate_level("oirm_account"))
+		return "" if RecoveryChain.work(farm)[ID] == "send_one" else "With the gate open it can go now.")
 
 
 func test_an_empty_farm_tank_has_its_own_steps() -> String:
