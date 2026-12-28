@@ -374,7 +374,10 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 			return "Too far."
 	var starts_at_rover: bool = reason == "" and action == &"start_minigame" and (arguments[0] == CoopWatch.ROVER or (
 		arguments[0] == CoopWatch.BRAM_BAY and _farm().fuel_at_bram_bay(player_id) and _farm().bram_rover_parked(player_id)))
-	if reason == "" and _walkers().is_out(player_id) and not action in CoopWalkers.ON_FOOT and not starts_at_rover \
+	# The farm's dome door takes a walker standing at it; use_airlock checks the reach itself.
+	var at_dome_door: bool = action == &"use_airlock" and arguments.size() > 0 and arguments[0] == ZonePresence.DOME \
+			and _farm().place_of(player_id) == ZonePresence.FARM and _walkers().is_out_on_farm(player_id)
+	if reason == "" and _walkers().is_out(player_id) and not action in CoopWalkers.ON_FOOT and not starts_at_rover and not at_dome_door \
 			and not (action in [&"walk_tubes", &"borrow_tractor"] and _walkers().is_out_on_farm(player_id)) \
 			and not (action in CoopWalkers.TUBE_ACTIONS and _walkers().is_in_zone(player_id) and _farm().rover_zone == ZoneDepth.ZONE and _farm().place_of(player_id) == ZoneDepth.ZONE):
 		reason = on_foot_line(action, arguments, player_id)
