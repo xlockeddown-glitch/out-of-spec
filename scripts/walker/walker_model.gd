@@ -1049,14 +1049,19 @@ func shovel_pose(play: Dictionary, ground: TerrainGround) -> void:
 		_shovel = RoundKit.node(_figure, "Shovel", "farm_shovel", func(k: RoundKit) -> void:
 			var steel := Color("#8094ac")
 			var edge := Color("#bed3df")
-			k.box(Vector3(0.46, 0.31, 0.09), steel, Vector3(0, -0.89, 0))
-			k.ball(Vector3(0.44, 0.26, 0.09), edge, Vector3(0, -1, 0))
-			k.box(Vector3(0.5, 0.07, 0.14), edge, Vector3(0, -0.75, 0))
-			k.rod(Vector3.DOWN * 0.8, Vector3.DOWN * 0.15, 0.055, Color("#de9150"))
-			k.rod(Vector3.DOWN * 0.98, Vector3.DOWN * 0.67, 0.073, Color("#536580"))
+			# A plump leaf of a blade, with a rolled step for the boot.
+			k.ball(Vector3(0.44, 0.46, 0.12), steel, Vector3(0, -0.77, 0))
+			k.ball(Vector3(0.33, 0.24, 0.1), edge, Vector3(0, -0.9, 0))
+			for side: int in [-1, 1]:
+				k.rod(Vector3(0, -0.59, 0), Vector3(side * 0.17, -0.61, 0), 0.045, edge)
+				k.ball(Vector3.ONE * 0.1, edge, Vector3(side * 0.18, -0.61, 0))
+			k.rod(Vector3.DOWN * 0.62, Vector3.DOWN * 0.15, 0.055, Color("#de9150"))
+			k.rod(Vector3.DOWN * 0.78, Vector3.DOWN * 0.5, 0.073, Color("#536580"))
 			for side: int in [-1, 1]:
 				k.rod(Vector3.DOWN * 0.2, Vector3(side * 0.15, 0, 0), 0.045, Color("#c34637"))
-			k.box(Vector3(0.4, 0.1, 0.1), Color("#ff6944")))
+			k.rod(Vector3.LEFT * 0.15, Vector3.RIGHT * 0.15, 0.052, Color("#ff6944"))
+			for side: int in [-1, 1]:
+				k.ball(Vector3.ONE * 0.11, Color("#ff6944"), Vector3(side * 0.16, 0, 0)))
 		_clod = RoundKit.node(_figure, "Clod", "shovel_soil", func(k: RoundKit) -> void:
 			k.ball(Vector3(0.38, 0.27, 0.24), Color.WHITE)
 			k.ball(Vector3.ONE * 0.17, Color.WHITE, Vector3(0.14, 0.08, 0)))

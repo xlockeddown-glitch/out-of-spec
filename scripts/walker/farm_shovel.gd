@@ -18,6 +18,10 @@ var pose: Dictionary = {}:
 var _origin: Vector2
 var _waiting := false
 var _load := 0
+## The key held through a swing: the next one waits for the host's answer to this one.
+var _again: StringName
+var _sound := AudioStreamPlayer.new()
+static var _thud: AudioStreamWAV
 
 
 static func valid_cell(id: String) -> bool:
@@ -51,13 +55,36 @@ static func aim(at: Vector2, yaw: float) -> Vector2i:
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
 	process_priority = -1
+	_sound.volume_db = -9.0
+	add_child(_sound)
 	GameState.farm_loaded.connect(_reset)
 
 
 func _reset() -> void:
 	_load += 1
 	_waiting = false
+	_again = &""
 	pose = {}
+
+
+## A soft crunch into soil: a low knock under a short rustle.
+static func thud() -> AudioStreamWAV:
+	if _thud == null:
+		_thud = AudioStreamWAV.new()
+		_thud.format = AudioStreamWAV.FORMAT_16_BITS
+		_thud.mix_rate = 16000
+		var noise := RandomNumberGenerator.new()
+		noise.seed = 834
+		var data := PackedByteArray()
+		data.resize(7040)
+		var grit := 0.0
+		for i: int in 3520:
+			var s := i / 16000.0
+			grit = lerpf(grit, noise.randf_range(-1.0, 1.0), 0.32)
+			var value := minf(s * 400.0, 1.0) * (0.55 * sin(TAU * 92.0 * s) * exp(-s * 26.0) + grit * exp(-s * 19.0))
+			data.encode_s16(2 * i, int(value * 15000.0))
+		_thud.data = data
+	return _thud
 
 
 func _ready_to_use() -> bool:
@@ -80,6 +107,7 @@ func press(fill: bool) -> void:
 
 func _process(delta: float) -> void:
 	if not _ready_to_use():
+		_again = &""
 		if not pose.is_empty():
 			pose = {}
 		return
@@ -95,9 +123,15 @@ func _process(delta: float) -> void:
 		if before + delta < DURATION:
 			return
 		pose = {}
-		if Pads.is_action_down(&"rover_fill" if fill else &"rover_dig"):
+		_again = &"rover_fill" if fill else &"rover_dig"
+	if _again != &"" and not _waiting:
+		var held: bool = Pads.is_action_down(_again) and at.distance_to(_origin) < 0.09
+		var fill: bool = _again == &"rover_fill"
+		_again = &""
+		if held:
 			press(fill)
-			return
+			if pose.get("phase", "") in ["dig", "fill"]:
+				return
 	if pose.get("phase", "") == "hold":
 		pose.cell = aim(at, walk[3])
 	else:
@@ -106,6 +140,9 @@ func _process(delta: float) -> void:
 
 func _send(at: Vector2i, fill: bool) -> void:
 	_waiting = true
+	_sound.stream = thud()
+	_sound.pitch_scale = 0.84 if fill else 1.0
+	_sound.play()
 	var started := _load
 	if not fill:
 		digging.emit()

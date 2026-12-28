@@ -207,7 +207,7 @@ func test_friend_and_blocked_ground() -> String:
 		if model._digging.get("cell") != Vector2i(20, 20) or not model._shovel.visible:
 			return "Friend missed the pose."
 		for side: int in 2:
-			var grip := model._shovel.to_global(Vector3.DOWN * 0.37 * side)
+			var grip := model._shovel.to_global(Vector3.DOWN * WalkerMotion.SHAFT_HAND * side)
 			if model._hands[side].global_position.distance_to(grip) > 0.01:
 				return "Glove left the shovel."
 		var reduced := GameSettings.reduced_effects()

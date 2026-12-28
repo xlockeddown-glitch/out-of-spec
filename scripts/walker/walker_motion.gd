@@ -305,6 +305,9 @@ func mine(model: WalkerModel, phase: String, age: float) -> void:
 	model._pick.rotation.x = -1.88 - hit * 0.45
 
 
+## The lower glove holds the shaft this far under the crossbar.
+const SHAFT_HAND: float = 0.3
+
 ## Two links from each shoulder. Bend the elbows out and down, keeping the gloves
 ## on the crossbar and the shaft even at the ends of the stroke.
 func _grip(model: WalkerModel, side: int, point: Vector3) -> void:
@@ -360,15 +363,15 @@ func shovel(model: WalkerModel, play: Dictionary) -> void:
 		wind = 0
 		lift = 0
 	var twist := Basis(Vector3.UP, -side)
-	var grip := twist * Vector3(-0.09, 0.95 + 0.22 * wind - 0.19 * drive, -0.37 - 0.19 * drive + 0.1 * lift)
+	var grip := twist * Vector3(-0.09, 0.79 + 0.11 * wind - 0.19 * drive, -0.37 - 0.19 * drive + 0.1 * lift)
 	var roll := smoothstep(0.39, FarmShovel.TIP, t) - smoothstep(0.72, FarmShovel.DURATION, t) if fill and not still else 0.0
 	var tilt := Basis.from_euler(Vector3(0.29 + lift * 0.93 - 0.15 * drive + 0.31 * roll, 0, 0.55 - 0.13 * drive))
 	if drive > 0 and not still:
-		var tip: Vector3 = model._figure.to_global(grip - twist * tilt.y)
+		var tip: Vector3 = model._figure.to_global(grip - twist * tilt.y * 0.86)
 		grip.y += drive * clampf(Terrain.height(Vector2(tip.x, tip.z), GameState.dug) - model.global_position.y, -0.15, 0.15)
 	model._shovel.transform = Transform3D(twist * tilt * Basis(Vector3.UP, PI * roll), grip)
 	_grip(model, 0, grip)
-	_grip(model, 1, model._shovel.transform * (Vector3.DOWN * 0.37))
+	_grip(model, 1, model._shovel.transform * (Vector3.DOWN * SHAFT_HAND))
 	var scatter: float = (t - (FarmShovel.TIP if fill else FarmShovel.BITE)) / 0.24
 	model._crumbs.visible = not still and scatter >= 0 and scatter < 1
 	if model._crumbs.visible:
@@ -378,7 +381,7 @@ func shovel(model: WalkerModel, play: Dictionary) -> void:
 	model._clod.visible = not still and t >= (0.18 if fill else FarmShovel.BITE) and t < release + 0.24
 	if model._clod.visible:
 		if t <= release or not play.has("release"):
-			play.release = model._shovel.transform * Vector3(0, -0.91, -0.12)
+			play.release = model._shovel.transform * Vector3(0, -0.77, -0.12)
 		var u := clampf((t - release) / 0.24, 0, 1)
 		var landing := Vector3(0, 0, -1.15) if fill else Vector3(1.85, 0, -0.36)
 		model._clod.position = (play.release as Vector3).lerp(landing, u) + Vector3.UP * (2.0 * u * (1.0 - u))

@@ -807,7 +807,7 @@ func _setup_hint_and_prompt() -> void:
 	_hover_hint.get_parent().add_child(_toolbar)
 	_shovel = FarmShovel.new()
 	_shovel.bar = _toolbar
-	_shovel.refused.connect(_say_now_and_then)
+	_shovel.refused.connect(_on_shovel_refused)
 	_shovel.digging.connect(func() -> void: _dig_pressed_msec = Time.get_ticks_msec())
 	add_child(_shovel)
 	$WorldView/WorldViewport/World/DigOutline.shovel = _shovel
@@ -3045,6 +3045,11 @@ func _on_dig_rejected(reason: String) -> void:
 	_hud.push_log("DIG FAILED: %s" % reason + (" Dig on the hills outside." if reason == RoverController.ROCK_REFUSAL else ""))
 
 
+## Each press answers for itself. The tractor stands still, so its hint line would stay quiet.
+func _on_shovel_refused(reason: String) -> void:
+	_hud.push_log(reason + (" Dig on the hills outside." if reason == RoverController.ROCK_REFUSAL else ""))
+
+
 func _on_fill_rejected(reason: String) -> void:
 	_hud.push_log("FILL FAILED: %s" % reason)
 
@@ -3951,7 +3956,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			var why := CoopWalkers.shovel_problem(GameState.local_player_id)
 			if why != "":
-				_say_now_and_then(why)
+				_on_shovel_refused(why)
 			elif _toolbar.tools.pick(FarmTools.Tool.SHOVEL):
 				_shovel.press(event.is_action_pressed(&"rover_fill"))
 			return
