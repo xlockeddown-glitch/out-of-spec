@@ -358,7 +358,8 @@ static func pegs(k: RoundKit, part: Node3D, sign_y: float, sign_z: float) -> voi
 
 # --- Loveday's Ledge ----------------------------------------------------------
 
-## Each stone occupies its own two-meter wall cell. Bands pinch in below a wind-worn cap.
+## Bands pinch in below a wind-worn cap. At the corners the shelf curls back underneath
+## itself, so the roots of the two outside stones meet over the inside corner block.
 ## The two just south of the rope slope away under the camera's sight line to the click boxes.
 static func rim(k: RoundKit, stones: Array[Vector4]) -> void:
 	var cuts: Array[Vector2] = [Vector2(0, 0), Vector2(0.81, 0.09), Vector2(0.997, 0.44),
@@ -369,18 +370,22 @@ static func rim(k: RoundKit, stones: Array[Vector4]) -> void:
 		var notch := p.z == 8 and p.x in [0.0, 2.0]
 		var low := minf(-0.52, p.y - 1.54) if absf(p.x) + absf(p.z) > 12 else p.y - 0.96
 		var high := 0.488 if notch else p.y + stone.w
+		var root := Vector3.ZERO
+		if absf(p.x) + absf(p.z) == 16:
+			root = Vector3(-signf(p.x), 0, 0) if absf(p.x) == 10 else Vector3(0, 0, -signf(p.z))
 		var phase := p.x * 0.81 + p.z * 1.32
 		var rock := Color("#705b71").lerp(Color("#957476"), 0.5 + 0.45 * cos(phase))
 		var rows: Array[PackedVector3Array] = []
 		for cut: Vector2 in cuts:
 			var row := PackedVector3Array()
+			var inset := root * (1.0 - smoothstep(0.07, 0.58, cut.y)) * 1.16
 			for j: int in 10:
 				var a := j * TAU / 10 + 0.13 * sin(phase)
 				var radius := cut.x * (0.954 + 0.043 * sin(3 * a + phase))
 				var x := cos(a) * radius
 				var z := sin(a) * radius
 				var tilt := 0.48 * z if notch else 0.122 * x * sin(phase) + 0.083 * z * cos(phase)
-				row.append(Vector3(p.x + x, lerpf(low, high, cut.y) + tilt, p.z + z))
+				row.append(Vector3(p.x + x, lerpf(low, high, cut.y) + tilt, p.z + z) + inset)
 			rows.append(row)
 		k.skin(rows, [rock.darkened(0.48), rock.darkened(0.28), rock.darkened(0.09), rock.darkened(0.31),
 			rock.darkened(0.22), rock, rock.lightened(0.1), rock.lerp(BISCUIT, 0.39), rock.lerp(CREAM, 0.39)])
