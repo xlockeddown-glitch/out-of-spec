@@ -33,7 +33,7 @@ static func shortlist(farm: Node, player_id: String, keep: Array[String], chosen
 	var home: bool = farm.place_of(player_id) == ZonePresence.FARM
 	for row: Dictionary in QuestLog.of(farm, player_id).open:
 		var id: String = row.id
-		if QuestPin.declined(id):
+		if QuestPin.declined(id) or (row.kind == "first" and guided != "" and id != guided):
 			continue
 		var quest: Dictionary = DataManager.get_record(&"quests", id, "quests")
 		var own: bool = quest.get("scope") == QuestEngine.SCOPE_PLAYER

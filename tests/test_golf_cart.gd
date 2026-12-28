@@ -128,7 +128,7 @@ func test_work_from_seat() -> String:
 	for action: StringName in [&"knock_start", &"knock_finish", &"knock_cancel", &"mug_start", &"mug_finish", &"mug_cancel"]:
 		if CoopWalkers.ON_FOOT.count(action) != 1:
 			return net._end_with("Expected one on-foot action for " + action)
-	if CoopWalkers.ON_FOOT.size() != 331:
+	if CoopWalkers.ON_FOOT.size() != 332:
 		return net._end_with("Review new actions for the driver's seat.")
 	for action: StringName in CoopWalkers.ON_FOOT:
 		if action not in FarmCommands.ACTIONS:

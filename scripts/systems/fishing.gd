@@ -862,6 +862,7 @@ static func reel(gs: Node, player: String, the_bite: Dictionary, quality_pm: int
 		got["bag"] = []
 	else:
 		got["bag"] = ((gs.fish_bags.get(player, {}) as Dictionary).get(species_id, []) as Array).duplicate(true)
+	gs.offer_first(player)
 	return got
 
 
@@ -1387,6 +1388,7 @@ static func sell(gs: Node, player: String, species_id: String, fish_id: String, 
 	for id: String in deal["sold"]:
 		take_fish(gs, player, id)
 		_note_sold(gs, player, species_id)
+	gs._count_quest_action(player, "sell_fish")
 	gs.add_credits(int(deal["credits"]))
 	gs.fish_market_changed.emit()
 	return deal

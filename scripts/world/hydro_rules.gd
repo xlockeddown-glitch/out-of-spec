@@ -246,6 +246,8 @@ static func plant(farm: Node, slot: int, crop_id: String, player_id: String, day
 		"crop": crop_id, "planted_day": day, "ready_day": ready, "player": player_id, "tends": "",
 	}
 	farm.hydro_changed.emit()
+	if is_spice(crop):
+		farm.offer_first(player_id)
 	return ""
 
 
@@ -281,6 +283,8 @@ static func tend(farm: Node, slot: int, treatment_id: String, player_id: String,
 	record["ready_day"] = new_ready
 	farm.hydro_trays[str(slot)] = record
 	# Only a tend that really shortened the cycle trains, so tending cannot be farmed.
+	if treatment_id == "feed_nutrient_pack":
+		farm._count_quest_action(player_id, "feed_nutrient_pack")
 	if new_ready < old_ready:
 		farm._award_xp(treatment.source, player_id)
 	farm.hydro_changed.emit()
