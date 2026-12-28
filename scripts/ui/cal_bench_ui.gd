@@ -668,7 +668,7 @@ func _show_chain(instrument_id: String) -> void:
 func _bench_focus(on: bool) -> void:
 	_bench_on = on
 	var mode: Control.FocusMode = Control.FOCUS_ALL if on else Control.FOCUS_NONE
-	for control: Control in [_instrument_option, _details_button, _careful_check, _game_option, _overhaul, _pay, _calibrate_button, _send_button, _chet_button, _send_core_button, _recal_button, _close_button]:
+	for control: Control in [_instrument_option, _details_button, _careful_check, _ask_quick_check, _game_option, _overhaul, _pay, _calibrate_button, _send_button, _chet_button, _send_core_button, _recal_button, _close_button]:
 		control.focus_mode = mode
 		if not on and control.has_focus():
 			control.release_focus()
@@ -686,7 +686,7 @@ func _wire_focus() -> void:
 	_hint_at_details()
 	var rows: Array[Array] = []
 	for candidates: Array in [[_instrument_option, _details_button], [_pay, _overhaul],
-			[_careful_check, _game_option], [_send_core_button, _master_audit_button],
+			[_careful_check, _ask_quick_check, _game_option], [_send_core_button, _master_audit_button],
 			[_calibrate_button, _send_button, _larder_crate_button, _recal_button, _close_button], [_chet_button]]:
 		var row: Array[Control] = []
 		for key: Control in candidates:
