@@ -29,6 +29,10 @@ func start(scene: WalkAreaScene, node: Dictionary) -> void:
 	_scene = scene
 	_node = node
 	if MinigameSettings.ask_before_quick() and MinigameSettings.mode() != MinigameSettings.Mode.OFF:
+		var why: String = HandMining.problem(GameState, node, GameState.local_player_id)
+		if why != "":
+			close(why)
+			return
 		begin_ready("Mine deposit", "%s or click to swing." % Controls.prompt(&"interact"), _start_mine)
 	else:
 		_start_mine()

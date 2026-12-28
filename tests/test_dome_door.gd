@@ -92,20 +92,24 @@ func _on_foot_lifecycle(farm: GameStateScript, guest: Node) -> String:
 	# A guest does the same and hears nothing for a while: in the dome that matters to nobody.
 	_walk(who, door)
 	var bench: Array = [CoopWatch.BENCH, ""]
-	if _ask(guest, &"accept_job", [0, ""]) != FarmCommands.JOB_BOARD_WALK or not str(_ask(guest, &"start_minigame", bench)).contains("On foot."):
-		return "On foot on the farm the bench and the board should be refused."
+	var board: String = str(_ask(guest, &"accept_job", [0, "nope"]))
+	var bench_said: String = str(_ask(guest, &"start_minigame", bench))
+	if board != FarmCommands.JOB_BOARD_WALK or not bench_said.contains("On foot."):
+		return "On foot on the farm the bench and the board should be refused: '%s', '%s'" % [bench_said, board]
+	var copy: Node = guest.commands.walkers
+	if not _told(farm, func() -> bool: return copy.out.has(who)):
+		return "The guest was not told where they stand before going in: %s" % [copy.out]
 	var g_ack: String = str(_ask(guest, &"use_airlock", [ZonePresence.DOME]))
 	if g_ack != "":
 		return "Guest on-foot airlock failed: '%s'" % g_ack
 	_ask(guest, &"report_place", [ZonePresence.DOME, 0])
 	if farm.walkers_node.is_out(who):
 		return "The guest is still on foot on the farm while in the dome."
-	var copy: Node = guest.commands.walkers
-	if not _both(func() -> bool: return copy.out.is_empty()):
+	if not _told(farm, func() -> bool: return copy.out.is_empty()):
 		return "The guest still sees somebody on foot at the door: %s" % [copy.out]
 	farm.walkers_node._heard_at[who] = Time.get_ticks_msec() - CoopWalkers.SILENT_MS - 1000
 	farm.walkers_node.tick(Time.get_ticks_msec())
-	for ask: Array in [[&"start_minigame", bench], [&"accept_job", [0, ""]], [&"buy_decor", ["no_such_piece"]]]:
+	for ask: Array in [[&"start_minigame", bench], [&"accept_job", [0, "nope"]], [&"buy_decor", ["no_such_piece"]]]:
 		var answer: String = str(_ask(guest, ask[0], ask[1]))
 		if answer.contains("On foot"):
 			return "In the dome %s says: %s" % [ask[0], answer]
@@ -122,9 +126,16 @@ func _on_foot_lifecycle(farm: GameStateScript, guest: Node) -> String:
 		var wrong: String = _not_at_door(farm, id)
 		if wrong != "":
 			return wrong
-	if not _both(func() -> bool: return copy.out.has(who) and copy.out.has(ME)):
+	if not _told(farm, func() -> bool: return copy.out.has(who) and copy.out.has(ME)):
 		return "The guest was not told where they both stand: %s" % [copy.out]
 	return ""
+
+
+## The host says where walkers stand from its own tick, so keep that going while we wait.
+func _told(farm: GameStateScript, done: Callable) -> bool:
+	return _both(func() -> bool:
+		farm.walkers_node.tick(Time.get_ticks_msec())
+		return done.call())
 
 
 func _not_at_door(farm: GameStateScript, id: String) -> String:
@@ -132,7 +143,8 @@ func _not_at_door(farm: GameStateScript, id: String) -> String:
 		return "%s: dome_on_foot was not cleared on returning to the farm." % id
 	if not farm.walkers_node.is_out_on_farm(id):
 		return "%s does not stand on foot after coming out." % id
-	var off: float = farm.walkers_node.spot(farm.walkers_node.pose_of(id)).distance_to(farm.dome_door_spot())
+	var at: Vector3 = farm.walkers_node.spot(farm.walkers_node.pose_of(id))
+	var off: float = Vector2(at.x, at.z).distance_to(farm.dome_door_spot())
 	return "" if off < 0.5 else "%s came out %.1f m from the door." % [id, off]
 
 
@@ -173,7 +185,7 @@ func _back_from_the_dome(farm: GameStateScript, guest: Node) -> String:
 			var wrong: String = _not_at_door(farm, who)
 			if wrong != "":
 				return "%s: %s" % [case, wrong]
-			if not _both(func() -> bool: return copy.out.has(who)):
+			if not _told(farm, func() -> bool: return copy.out.has(who)):
 				return "%s: the guest was not told where they stand." % case
 			continue
 		# With the rover away there is no walker, and the dome takes them as they are.

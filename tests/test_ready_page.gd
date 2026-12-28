@@ -238,6 +238,33 @@ func _as_guest(body: Callable) -> String:
 	return out if out is String else "The test stopped early."
 
 
+## What can not work is said at once, not after the still page.
+func test_a_full_pack_or_low_skill_is_said_before_ready() -> String:
+	return await _as_guest(_said_first)
+
+
+func _said_first(root: Window, asked: Array[StringName]) -> String:
+	var pack: Dictionary = GameState.walk_collectibles.duplicate()
+	GameState.walk_collectibles.seed_stock = WalkAreaState.COUNT_MAX
+	var said: Array[String] = []
+	var find := ForageUI.new()
+	root.add_child(find)
+	find.done.connect(func(line: String) -> void: said.append(line))
+	find._find = {"id": "packet_0", "kind": "packet", "at": Vector2.ZERO}
+	find._day = GameClock.get_day_index()
+	find._maybe_ready(false)
+	GameState.walk_collectibles = pack
+	var rock := MiningUI.new()
+	root.add_child(rock)
+	rock.done.connect(func(line: String) -> void: said.append(line))
+	rock.start(null, {"id": "node", "min_level": 999, "tool": ""})
+	var closed: bool = find._closed and rock._closed
+	find.close()
+	rock.close()
+	await root.get_tree().process_frame
+	return "" if closed and said.size() == 2 and not "" in said and asked.is_empty() else "Closed %s, said %s, asked %s." % [closed, said, asked]
+
+
 ## The real page of `game`, on Ready.
 func _open_page(root: Window, game: String) -> GatherPanel:
 	var page: GatherPanel = {"forage": ForageUI, "mine": MiningUI, "brush": ShapeUI}[game].new()
@@ -248,7 +275,7 @@ func _open_page(root: Window, game: String) -> GatherPanel:
 			page._find = {"id": "stone_0", "kind": "stone", "at": Vector2.ZERO}
 			page.begin_ready("Stone", "Cue.", page._ask.bind(false))
 		"mine":
-			page.begin_ready("Mine deposit", "Cue.", func() -> void: FarmCommands.request(&"mine_start", []))
+			page.begin_ready("Mine deposit", "Cue.", func() -> void: FarmCommands.request(&"mine_start", ["mine", "node", MinigameSettings.Mode.STANDARD]))
 		"brush":
 			var at: Vector2 = OldShapes.sites(GameState.world_seed, GameClock.get_day_index())[0]
 			CoopWalkers.stand(GameState.local_player_id, Vector3(at.x, 0.0, at.y))

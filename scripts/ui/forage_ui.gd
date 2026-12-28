@@ -51,6 +51,11 @@ func _maybe_ready(play: bool) -> void:
 	if not MinigameSettings.ask_before_quick() and not need_practice:
 		_ask(play)
 		return
+	# A full pack is said now, not after the still page.
+	var full: String = GameState.forage_room_problem(_find, GameState.local_player_id)
+	if full != "":
+		close(full)
+		return
 	_choice = -1
 	_odd = style == "lucky"
 	_key = Controls.prompt(&"interact")
@@ -82,6 +87,9 @@ func _show_how(delta: float) -> void:
 	if GameSettings.reduced_effects():
 		if _odd:
 			how.step(delta * 0.45, false)
+			if how.finished:
+				how = ForageBar.new(how.style, MinigameSettings.Mode.RELAXED)
+				_practice_bar = how
 		if how.task() == "lift":
 			how.target = 0.5
 		how.marker = how.target
