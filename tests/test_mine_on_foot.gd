@@ -504,7 +504,7 @@ func test_seam_requires_the_walker_here_today_with_a_pick() -> String:
 	if farm.take_find(seams[0].id, day, who) == "":
 		return _end_with("A distant walker used the tractor's reach")
 	_stand(walkers, at, at + FAR)
-	if farm.take_find(seams[0].id, day - 1, who) == "" or farm.take_find("d1_seam0", day, who) == "":
+	if farm.take_find(seams[0].id, day - 1, who) == "" or farm.take_find("d1_seam0", day, who) == "" or farm.take_find("d2_seam3", day, who) == "":
 		return _end_with("Wrong floor accepted")
 	farm.bad_air_until[who] = GameClock.elapsed_days + 0.01
 	if "breath" not in farm.take_find(seams[0].id, day, who):
@@ -755,3 +755,52 @@ func test_a_walker_in_a_hatch_room_is_not_stranded_when_a_friend_drives_out() ->
 
 func test_a_walker_in_a_hatch_room_is_not_stranded_when_a_friend_changes_level() -> String:
 	return await _friend_moves_the_rover("change level")
+
+
+## The host mines one seam before a friend joins and one after; the friend leaves and comes back.
+func test_a_late_friend_and_a_returning_one_see_what_is_mined() -> String:
+	var elapsed: float = GameClock.elapsed_days
+	var open: bool = SaveGame.farm_open
+	var host: Node = _host()
+	var walkers: Node = _walkers(host)
+	host.commands.walkers = walkers
+	var farm: Node = walkers.farm
+	var day: int = GameClock.get_day_index()
+	var grid: PackedStringArray = MineDepth.layout(farm.world_seed, 1, day).grid
+	var seams: Array[Dictionary] = HandMining.zone_seams(ZONE, farm.world_seed, 1, day)
+	var syncs: Array[Node] = [preload("res://scripts/autoload/CoopSync.gd").new()]
+	syncs[0].start(host, farm)
+	var problem: String = ""
+	FarmCommands.guest = true
+	for index: int in 2:
+		farm.rover_zone = ZONE
+		farm.rover_depth = 1
+		farm.player_places["player_1"] = [ZONE, 1]
+		var at: Vector3 = TunnelRock.at_in(grid, seams[index].cell)
+		_stand(walkers, at, at + FAR)
+		var reply: String = host.commands.execute("player_1", &"take_find", [seams[index].id, day])
+		var guest: Node = _session()
+		var sync: Node = preload("res://scripts/autoload/CoopSync.gd").new()
+		sync.start(guest, guest.commands.state)
+		syncs.append(sync)
+		var ready: Array = []
+		sync.farm_ready.connect(ready.append.bind(true))
+		guest.join(LOCAL, host.port())
+		var came: bool = _until(func() -> bool: return not ready.is_empty())
+		var seen: Array = ZoneDepth.taken_today(guest.commands.state.finds_taken, ZONE, day)
+		if reply != "" or not came or seen.size() != index + 1 or seams[index].id not in seen:
+			problem = "Join %d: '%s', came %s, saw %s" % [index, reply, came, seen]
+			break
+		var stone: int = farm.stone
+		var got: Array = _request(guest, &"take_find", [seams[index].id, day])
+		if not _until(func() -> bool: return not got.is_empty()) or got[0] == "" or farm.stone != stone:
+			problem = "Join %d: a mined seam paid the friend: %s" % [index, got]
+			break
+		guest.leave()
+		_until(func() -> bool: return host.players.size() == 1)
+	for sync: Node in syncs:
+		sync.free()
+	FarmCommands.guest = false
+	GameClock.elapsed_days = elapsed
+	SaveGame.farm_open = open
+	return _end_with(problem)

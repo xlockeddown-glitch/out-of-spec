@@ -1062,12 +1062,12 @@ func _hung_lamps() -> Array[Vector3]:
 
 
 ## The nearest find not taken within reach of the rover: { "kind": FIND, "id" }, or {}.
-func _nearest_find() -> Dictionary:
+func _nearest_find(with_seams: bool = true) -> Dictionary:
 	var origin: Vector3 = _actor_at()
 	var taken: Array = _taken_today()
 	var best: float = ZoneDepth.REACH_M
 	var found: Dictionary = {}
-	for find: Dictionary in ZoneDepth.local_layout.get("finds", []) + _seams:
+	for find: Dictionary in ZoneDepth.local_layout.get("finds", []) + (_seams if with_seams else []):
 		if str(find["id"]) in taken:
 			continue
 		var there: Vector3 = TunnelRock.at(find["cell"])
