@@ -1,4 +1,4 @@
-extends "res://scripts/world/cellar_fittings.gd"
+extends RoundKit
 ## Number Nought's fixed fittings share the one matte surface in Scenery/Solid.
 
 const OAK := Color("#995637")
@@ -16,6 +16,8 @@ const BRASS := Color("#d8a365")
 const IRON := Color("#554352")
 const CHINA := Color("#b7beb0")
 const INK := MaybeYardProps.INK
+const SIDE := Vector3(0, 0, 90)
+const FACE := Vector3(90, 0, 0)
 
 
 # A thick board with a dark underside and a worn edge. Rotate the broad face toward the aisle.
@@ -291,3 +293,78 @@ func _herbs(at: Vector3) -> void:
 				p, Vector3(-18, 0, side * 37), 8)
 		ball(Vector3(0.128, 0.181, 0.109), PLUM, end, Vector3.ZERO, 8)
 	ring(0.05, 0.03, BUTTER, knot + Vector3.DOWN * 0.07, Vector3.ZERO, 8)
+
+
+func hoist(at: Vector3) -> void:
+	frame = pose(at)
+	for i: int in 8:
+		var top: float = 0.132 + 0.012 * sin(i)
+		_board(Vector3(3.986, top + 0.166, 0.489), Vector3(0, (top - 0.166) * 0.5, i * 0.5 - 1.75),
+			GRAIN if i & 1 else OAK, 0.094)
+	for s: int in [-1, 1]:
+		_board(Vector3(3.946, 0.226, 0.219), Vector3(0, 0.21, s * 1.851), BARK, 0.089)
+		# Two chocks keep the sloshing barrel from rolling into the hoist.
+		_board(Vector3(2.672, 0.354, 0.413), Vector3(0, 0.264, s * 0.653), WORN, 0.106)
+		for x: int in [-1, 1]:
+			ball(Vector3(0.188, 0.09, 0.188), BRASS, Vector3(x * 1.74, 0.318, s * 1.851), Vector3.ZERO, 8)
+	_barrel()
+	_winch()
+
+
+func _barrel() -> void:
+	# Four corners per stave. The narrow dark groove continues over the bulge.
+	var rows: Array[PackedVector3Array] = []
+	var wood: Array[Color] = []
+	for step: Vector2 in [Vector2(-1.465, 0), Vector2(-1.465, 0.731), Vector2(-1.399, 0.784),
+			Vector2(-0.68, 0.859), Vector2(0, 0.886), Vector2(0.68, 0.859),
+			Vector2(1.399, 0.784), Vector2(1.465, 0.731), Vector2(1.465, 0)]:
+		var row := PackedVector3Array()
+		for i: int in 14:
+			for f: float in [0.045, 0.12, 0.88, 0.955]:
+				var a: float = TAU * (i + f) / 14
+				var r: float = step.y * (0.97 if f < 0.1 or f > 0.9 else 1.0)
+				row.append(Vector3(step.x, 1 + r * cos(a), r * sin(a)))
+		rows.append(row)
+	for i: int in 14:
+		wood.append_array([WORN, GRAIN if i & 1 else CLAY, OAK, BARK] as Array[Color])
+	skin(rows, wood, true, MATTE, false, false, true)
+	for s: int in [-1, 1]:
+		ring(0.785, 0.054, IRON, Vector3(s * 1.333, 1, 0), SIDE, 20, MATTE, 1.94)
+		ring(0.863, 0.043, MOSS, Vector3(s * 0.596, 1, 0), SIDE, 20, MATTE, 2.1)
+	# A recessed lid and a hand crank on the end facing the player.
+	lathe([Vector2.ZERO, Vector2(0.674, 0), Vector2(0.718, 0.041), Vector2(0.693, 0.108),
+		Vector2(0.593, 0.128), Vector2(0.544, 0.084), Vector2(0.263, 0.084),
+		Vector2(0.23, 0.169), Vector2(0.134, 0.202), Vector2(0, 0.202)],
+		[BARK, IRON, MOSS, SAGE, BRASS, OAK, BRONZE, BRASS, BUTTER], Vector3(1.428, 1, 0), -SIDE, 18)
+	for i: int in 6:
+		var a: float = i * TAU / 6
+		ball(Vector3(0.07, 0.11, 0.11), MILK, Vector3(1.54, 1 + 0.635 * cos(a), 0.635 * sin(a)), Vector3.ZERO, 6)
+	rod(Vector3(1.606, 0.962, 0.019), Vector3(1.606, 1.532, -0.25), 0.093, IRON)
+	lathe([Vector2.ZERO, Vector2(0.109, 0), Vector2(0.119, 0.081), Vector2(0.085, 0.205),
+		Vector2(0.11, 0.349), Vector2(0.094, 0.403), Vector2(0, 0.424)],
+		[IRON, BRASS, PLUM, PLUM, WORN, BRASS], Vector3(1.534, 1.53, -0.25), -SIDE, 10)
+
+
+func _winch() -> void:
+	lathe([Vector2.ZERO, Vector2(0.202, 0), Vector2(0.186, 0.29), Vector2(0.132, 0.34),
+		Vector2(0.129, 2.687), Vector2(0.173, 2.954), Vector2(0.142, 3.047), Vector2(0, 3.059)],
+		[BARK, IRON, BRASS, OAK, BARK, BRASS, WORN], Vector3(-1.78, 0.096, 1), Vector3.ZERO, 10)
+	rod(Vector3(-3.447, 2.8, 1), Vector3(-1.45, 2.8, 1), 0.143, GRAIN, 10)
+	rod(Vector3(-1.753, 2.135, 1), Vector3(-2.421, 2.813, 1), 0.088, OAK)
+	lathe([Vector2.ZERO, Vector2(0.285, 0), Vector2(0.323, 0.047), Vector2(0.26, 0.14),
+		Vector2(0.323, 0.23), Vector2(0.301, 0.28), Vector2(0.165, 0.28),
+		Vector2(0.118, 0.343), Vector2(0, 0.343)], [BARK, BRASS, IRON, IRON, BRASS, WORN, BRONZE, MILK],
+		Vector3(-3, 2.61, 0.86), FACE, 14)
+	# The fourteen pairs of stripe ends are the measuring rod's original stations.
+	for i: int in 14:
+		var foot := Vector3(-3, 0.305 + i * 0.16, 1)
+		var stripe: Color = MaybeYardProps.STEEL if i & 1 else INK
+		lathe([Vector2.ZERO, Vector2(0.039, 0), Vector2(0.07, 0.018),
+			Vector2(0.07, 0.168), Vector2(0.039, 0.19), Vector2(0, 0.19)],
+			[stripe], foot, Vector3.ZERO, 8)
+	# The rope now seats in the boss of the lift, closing the old gap beneath it.
+	lathe([Vector2(0, -0.04), Vector2(0.61, -0.04), Vector2(0.679, 0.055),
+		Vector2(0.679, 0.154), Vector2(0.625, 0.206), Vector2(0.554, 0.206),
+		Vector2(0.515, 0.173), Vector2(0.222, 0.173), Vector2(0.151, 0.294),
+		Vector2(0.094, 0.333), Vector2(0, 0.333)],
+		[BARK, OAK, PLUM, BRASS, WORN, BARK, GRAIN, OAK, BRASS, BRONZE], Vector3(-3, 0, 1), Vector3.ZERO, 18)

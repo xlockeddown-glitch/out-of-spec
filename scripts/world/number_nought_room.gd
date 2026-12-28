@@ -116,13 +116,6 @@ static func _drum(root: Node3D, art: Fittings) -> void:
 	var bed := Art._group(root, "Drum", Vector3(9, 0, 5))
 	Art.solid_box(bed, 4, 4)
 	art.hoist(bed.position)
-	art.rod(Vector3(-1.78, 0, 1), Vector3(-1.78, 3, 1), 0.14, Art.WOOD)
-	art.rod(Vector3(-3.45, 2.8, 1), Vector3(-1.45, 2.8, 1), 0.13, Art.WOOD)
-	art.can(0.32, 0.32, 0.24, GOLD, Vector3(-3, 2.61, 0.88), Vector3(90, 0, 0))
-	for i: int in 14:
-		var foot := Vector3(-3, 0.305 + i * 0.16, 1)
-		art.can(0.07, 0.07, 0.19, Art.STEEL if i & 1 else Art.INK, foot, Vector3.ZERO, 8, 0.018)
-	art.can(0.68, 0.68, 0.25, Art.WOOD, Vector3(-3, -0.025, 1))
 
 func _open(scene: WalkAreaScene) -> void:
 	if QuestsUI.other_panel_open(scene.get_tree()): return
