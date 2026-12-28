@@ -469,7 +469,7 @@ func on_farm(who: String) -> bool:
 
 
 func hands_busy(who: String) -> bool:
-	return angels.has(who) or lines.has(who) or (gathering.has(who) and not gathering[who].find.has("knock") and not gathering[who].find.has("mug") and not gathering[who].find.has("egg")) or pet_poses.has(who) or has_coffee(who) \
+	return angels.has(who) or lines.has(who) or (gathering.has(who) and not gathering[who].find.has("knock") and not gathering[who].find.has("mug") and not gathering[who].find.has("egg") and not gathering[who].find.has("grit")) or pet_poses.has(who) or has_coffee(who) \
 		or farm.holding_turn(who) or farm._taming.has(who) or farm._foraging.has(who) or farm._mining.has(who) or farm.fuel_can_in_hand(who) > 0.0
 
 
@@ -505,6 +505,9 @@ func _tagged(who: String, pose: Array) -> Array:
 func _show_find(who: String, room: String, id: String, phase: String, mode: int) -> void:
 	if phase != "":
 		step_off(who)
+	if room == "grit":
+		KnockStones.queue_pose(self, who, phase, mode, {"at": Forage._candidate(id.to_int() / 10, 0, false), "grit": id.to_int() % 10})
+		return
 	if room in ["knock", "mug", "egg"]:
 		(KnockStones if room == "knock" else EggRuns if room == "egg" else MugTrays).pose(self, who, id, phase, mode)
 		return
@@ -2299,6 +2302,7 @@ func _on_player_left(player_id: String) -> void:
 	farm._knock_answers.erase(player_id)
 	farm._mug_answers.erase(player_id)
 	farm._egg_answers.erase(player_id)
+	farm._grit_answers.erase(player_id)
 	last_ride.erase(player_id)
 	farm.return_jar(player_id)
 	borrowed.erase(player_id)
@@ -2341,6 +2345,10 @@ func _on_player_joined(player_id: String) -> void:
 		KnockStones.tell_joiner(self, player_id)
 		MugTrays.tell_joiner(self, player_id)
 		EggRuns.tell_joiner(self, player_id)
+		for who: String in farm._grit_turns:
+			var turn: Dictionary = farm._grit_turns[who]
+			if turn.answer.mode != MinigameSettings.Mode.OFF:
+				session.tell_pick(who, "grit", KnockStones.pose_id(turn.at), "rock", turn.answer.mode, player_id)
 		for who: String in farm._brushing:
 			var turn: Dictionary = farm._brushing[who]
 			if not turn.off:

@@ -38,8 +38,9 @@ func start(slot: int, day: int) -> void:
 		close.call_deferred(SieveRound.LATER)
 		return
 	for changed: Signal in [GameState.terrain_changed, GameState.stone_changed, GameState.structures_changed,
-			GameState.crops_changed, GameState.nails_changed, GameState.well_changed, GameState.world_seed_changed]:
+			GameState.crops_changed, GameState.nails_changed, GameState.well_changed]:
 		changed.connect(_site_changed)
+	GameState.world_seed_changed.connect(close)
 	_axes = {JOY_AXIS_LEFT_X: int(signf(Pads.left_stick().x)), JOY_AXIS_LEFT_Y: int(signf(Pads.left_stick().y))}
 	var center := _panel.get_parent() as CenterContainer
 	center.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -115,7 +116,7 @@ func _request() -> void:
 			_pending = false
 		_show_step("retry", reply.reason, "Try again" if _pending else "")
 	elif _ticket:
-		var prize := "Stores full" if reply.full else ("1 stone" if reply.good == "stone" else "1 crystal ore")
+		var prize := "Stores full" if reply.full else "1 " + TradeRules.good_name(reply.good).to_lower()
 		_finish("%s. You earned %d Earthworks XP." % [prize, reply.xp])
 	else:
 		_ticket = reply.ticket
@@ -264,6 +265,10 @@ func _draw_track() -> void:
 		var shift := way * sway * 26
 		var sand := GritSieveView.SAND
 		var fill: float = 1.0 - (_step - _settle / _row.beat) / _row.rocks
+		# A finer mesh catches the points sooner, before the last shake.
+		if _step > 0 and _row.rocks - _step < _row.mesh:
+			var star_at: int = _row.moves[_index() + _row.rocks - _step]
+			_star(Vector2((star_at - 1) * 93, 0) + shift)
 		if fill > 0:
 			_oval(shift, Vector2(133, 61) * sqrt(fill), sand)
 		for i: int in ceili(fill * 65):

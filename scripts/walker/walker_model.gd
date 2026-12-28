@@ -1105,7 +1105,13 @@ func _gather_pose(play: Dictionary) -> void:
 		_gather = play
 		var toward: Vector3 = to_local(ForageView._ground(play.find.at))
 		_figure.rotation.y = atan2(-toward.x, -toward.z)
-		if lift and play.find.has("mug"):
+		if play.find.has("grit"):
+			if cheer:
+				_find_piece = RoundKit.node(self, "Star", "grit_star%d" % play.find.grit, GritSieveView.star.bind(play.find.grit))
+			else:
+				_find_piece = RoundKit.node(self, "Sieve", "grit_pan", GritSieveView.pan)
+				_find_piece.scale = Vector3.ONE * 0.72
+		elif lift and play.find.has("mug"):
 			var row := DataManager.get_record(&"mug_cases", play.find.mug)
 			_find_piece = MugTraysView.make(self, row, int(row.calls[-1].right) - 1 if cheer else 0)
 		elif lift and play.find.has("knock"):
@@ -1125,6 +1131,15 @@ func _gather_pose(play: Dictionary) -> void:
 	var sweep: float = 0
 	if not still and play.phase in ["brush", "dig", "lucky"]:
 		sweep = sin(t * 6.6 * MinigameSettings.speed_factor(play.mode))
+	if play.find.has("grit") and not cheer:
+		var rock := 0.0 if still else sin(t * 3.5)
+		pose_upper(-0.05, Vector3(-0.24, 0, -0.06 * rock), Vector3.ONE)
+		pose_head(Vector3(-0.3, 0, 0))
+		for i: int in 2:
+			pose_arm(i, 1.12 + (0.14 if i else -0.14) * rock, 0.1, 0.32)
+		_find_piece.global_position = _hands[0].global_position.lerp(_hands[1].global_position, 0.5)
+		_find_piece.rotation = Vector3(0, _figure.rotation.y, rock * 0.18)
+		return
 	if play.find.has("egg"):
 		var twist := 0.0 if still else sin(t * 5)
 		bend = 0.0 if cheer else 1.0

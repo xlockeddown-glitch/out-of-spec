@@ -35,7 +35,7 @@ func refresh() -> void:
 			continue
 		pile.position = ForageView._ground(at)
 		pile.quaternion = Quaternion(Vector3.UP, ForageView.lean(at)) * Quaternion(Vector3.UP, PI / 4)
-		var bank := WestRiver.shore_m(at) < 12 or at.distance_to(Terrain.WASH_AT) < 18
+		var bank := GritSieve.by_drain(at)
 		pile.mesh = RoundKit.made("grit_%s_%s" % [bank, slot in done], _heap.bind(bank, slot in done))
 		if slot not in done:
 			left[slot] = at
@@ -78,3 +78,12 @@ static func pan(k: RoundKit, p: Vector3 = Vector3.ZERO) -> void:
 		k.rod(p + Vector3(-w, 0, d), p + Vector3(w, 0, d), 0.014, EggRunsView.CREAM)
 	for i: int in 7:
 		k.ball(Vector3(0.18, 0.13, 0.16), SAND.lightened(i * 0.08), p + Vector3(0.22 * cos(i), 0.075, 0.19 * sin(i)))
+
+static func star(k: RoundKit, tier: int) -> void:
+	var tint: Color = [BRASS, RIM, NotebookSticker.COLOURS[4], ScopeTheme.GOLD][tier]
+	k.ball(Vector3(0.38, 0.38, 0.21), tint)
+	for i: int in 5:
+		var a := i * TAU / 5
+		k.ball(Vector3(0.15, 0.29, 0.14), tint, Vector3(-sin(a), cos(a), 0) * 0.18, Vector3(0, 0, i * 72))
+	for side: int in [-1, 1]:
+		k.ball(Vector3(0.045, 0.06, 0.045), PaperPanel.INK, Vector3(side * 0.068, 0, 0.099))

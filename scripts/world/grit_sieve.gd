@@ -36,6 +36,9 @@ static func _routes() -> void:
 		for at: Vector2 in group:
 			SurfaceScatter._mark_circle(_traffic, at, 3.0)
 
+static func by_drain(at: Vector2) -> bool:
+	return WestRiver.shore_m(at) < 12 or at.distance_to(Terrain.WASH_AT) < 18
+
 # Keep a deck of dry cells per farm. Deal from the wash and river banks
 # and the spoil nearest the mine first, then use outlying heaps as spares.
 static func _survey(world: int, ground: FarmBorders.Taken) -> void:
@@ -59,7 +62,7 @@ static func _survey(world: int, ground: FarmBorders.Taken) -> void:
 			continue
 		if BiomeData.on_road(at) or Terrain.water_depth_m(at, true) > 0 or DrawnPaths.on_drawn_path(at, RADIUS_M):
 			continue
-		if WestRiver.shore_m(at) < 12 or at.distance_to(Terrain.WASH_AT) < 18:
+		if by_drain(at):
 			_banks.append(at)
 		else:
 			_spoil.append(at)
