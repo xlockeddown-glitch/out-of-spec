@@ -4554,7 +4554,7 @@ func camp_problem(player_id: String, zone: String, paid: bool = false) -> String
 	var near: bool = at != null and Camp.near(zone, at, 0.0 if rover_zone == zone and _walkers().beside_rover(_player(player_id)) else Camp.HOST_REACH_SLACK_M)
 	var why: String = Camp.sleep_problem(zone, camps_open.has(zone), depth_of(player_id), rover_zone == zone and rover_depth == 0, near, maxi(camp_supplies, 1 if paid else 0))
 	if why != "" or paid:
-		return why  # a night paid for tonight is not asked for the heater again
+		return _reach_words(why, player_id)  # a night paid for tonight is not asked for the heater again
 	return Camp.cold_problem(zone, cold_of(player_id))
 
 
@@ -4670,7 +4670,7 @@ func buy_camp_supplies(player_id: String = "") -> String:
 	var near: bool = rover_zone == zone and rover_depth == 0 and at != null and Camp.near(zone, at, 0.0 if _walkers().beside_rover(_player(player_id)) else Camp.HOST_REACH_SLACK_M)
 	var reason: String = Camp.buy_problem(zone, camps_open.has(zone), zone, depth_of(player_id), camp_supplies, credits, near)
 	if reason != "":
-		return reason
+		return _reach_words(reason, player_id)
 	add_credits(-Camp.SUPPLY_COST_CREDITS)
 	camp_supplies += 1
 	camps_changed.emit()
@@ -16405,9 +16405,11 @@ func ice_rolled(player_id: String, from: Vector2i, to: Vector2i, heading: Basis 
 	return true
 
 
-## The mine's reach refusals name the rover; someone on foot is told about themselves.
+## Some reach refusals name the rover; someone on foot is told about themselves.
 func _reach_words(reason: String, player_id: String) -> String:
 	if _walkers().beside_rover(_player(player_id)):
+		if reason == "Park the rover at the camp first.":
+			return "Walk closer."
 		return reason.replace("The rover is too far", "You are too far")
 	return reason
 
@@ -16580,12 +16582,12 @@ func clear_loose_basalt(layout_day: int, player_id: String = "") -> String:
 ## there (`player_id` is filled in by FarmCommands). Returns "" or why not (AquiferDepth.
 ## buy_problem). One pump for the whole farm, paid once from the shared wallet.
 func buy_pump(player_id: String = "") -> String:
-	var at: Variant = _rover_pose_now(TUNNEL_ROVER)
+	var at: Variant = tunnel_actor(player_id)
 	var near: bool = rover_zone == AquiferDepth.ZONE and rover_depth == 0 and at != null and AquiferDepth.near_crate(at)
 	var here: String = place_of(player_id) if rover_zone == AquiferDepth.ZONE else ""
 	var reason: String = AquiferDepth.buy_problem(here, depth_of(player_id), pump_owned, credits, near)
 	if reason != "":
-		return reason
+		return _reach_words(reason, player_id)
 	add_credits(-AquiferDepth.PUMP_COST_CREDITS)
 	pump_owned = true
 	pump_changed.emit()
@@ -16608,10 +16610,10 @@ func use_pump(pool_id: String, layout_day: int, player_id: String = "") -> Strin
 	pools_drained = ZoneDepth.prune(pools_drained, day)
 	valves_shut = ZoneDepth.prune(valves_shut, day)
 	var today: Dictionary = AquiferDepth.layout(world_seed, rover_depth, day, AquiferDepth.drained_today(pools_drained, day), AquiferDepth.shut_today(valves_shut, day))
-	var at: Variant = _rover_pose_now(TUNNEL_ROVER)
+	var at: Variant = tunnel_actor(player_id)
 	var reason: String = AquiferDepth.pump_problem(today, pool_id, AquiferDepth.drained_today(pools_drained, day), pump_owned, at if at != null else Vector3(1.0e6, 0.0, 1.0e6))
 	if reason != "":
-		return reason
+		return _reach_words(reason, player_id)
 	pools_drained = ZoneDepth.with_taken(pools_drained, AquiferDepth.ZONE, day, AquiferDepth.storage_id(rover_depth, pool_id))
 	pump_changed.emit()
 	return ""
@@ -16636,10 +16638,10 @@ func shut_valve(seal_id: String, layout_day: int, player_id: String = "") -> Str
 	valves_shut = ZoneDepth.prune(valves_shut, day)
 	var shut: Array = AquiferDepth.shut_today(valves_shut, day)
 	var today: Dictionary = AquiferDepth.layout(world_seed, rover_depth, day, AquiferDepth.drained_today(pools_drained, day), shut)
-	var at: Variant = _rover_pose_now(TUNNEL_ROVER)
+	var at: Variant = tunnel_actor(player_id)
 	var reason: String = AquiferDepth.valve_problem(today, seal_id, shut, at if at != null else Vector3(1.0e6, 0.0, 1.0e6))
 	if reason != "":
-		return reason
+		return _reach_words(reason, player_id)
 	valves_shut = ZoneDepth.with_taken(valves_shut, AquiferDepth.ZONE, day, AquiferDepth.storage_id(rover_depth, seal_id))
 	pump_changed.emit()
 	return ""

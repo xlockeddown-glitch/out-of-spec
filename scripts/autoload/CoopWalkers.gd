@@ -114,10 +114,14 @@ const TUBE_ACTIONS: Array[StringName] = [
 	&"repair_lift", &"use_lift", &"change_depth", &"buy_camp_supplies",
 	&"catch_sentinel", &"catch_vent_spider", &"enter_vent", &"leave_zone", &"set_rover_lights",
 ]
-const WALK_ZONES: Array[String] = [ZoneDepth.ZONE, MineDepth.ZONE]
+const WALK_ZONES: Array[String] = [ZoneDepth.ZONE, MineDepth.ZONE, AquiferDepth.ZONE]
 ## What a walker may ask for in each walkable zone, besides ON_FOOT. A new zone adds a line.
 const ZONE_ACTIONS: Dictionary = {
 	ZoneDepth.ZONE: TUBE_ACTIONS,
+	AquiferDepth.ZONE: [
+		&"take_find", &"take_find_result", &"repair_lift", &"use_lift", &"change_depth",
+		&"buy_camp_supplies", &"leave_zone", &"set_rover_lights", &"buy_pump", &"use_pump", &"shut_valve",
+	],
 	MineDepth.ZONE: [
 		&"take_find", &"take_find_result", &"repair_lift", &"use_lift", &"change_depth",
 		&"buy_camp_supplies", &"leave_zone", &"set_rover_lights", &"buy_mine_props",
@@ -924,7 +928,7 @@ func back_from_hatch(player_id: String, now: int = Time.get_ticks_msec()) -> voi
 ## CoopRovers._on_driven holds the rover to). With a radius the whole body is clear of
 ## rock, and of the hub's deep sump.
 func _zone_floor(at: Vector3, radius_m: float) -> bool:
-	var map: PackedStringArray = ZoneDepth.grid_for(farm.rover_depth, farm.world_seed, GameClock.get_day_index(), farm.rover_zone, farm.basalt_cleared)
+	var map: PackedStringArray = _zone_grid()
 	if not TunnelRock.holds_in(map, at):
 		return false
 	# The disk can overlap a rock cell even when its centre and cardinal points are clear.
@@ -949,16 +953,27 @@ func _in_pool(at: Vector3, edge_m: float = TunnelRock.DEEP_EDGE_M) -> bool:
 	return farm.rover_zone == ZoneDepth.ZONE and farm.rover_depth == 0 and TunnelRock.in_deep(at, edge_m)
 
 
+## A pump opens floor without a change of day or depth. Use this host's farm even
+## when its own screen is elsewhere.
+func _zone_grid() -> PackedStringArray:
+	var day: int = GameClock.get_day_index()
+	var aquifer: bool = farm.rover_zone == AquiferDepth.ZONE and farm.rover_depth > 0
+	var changes: Array = AquiferDepth.drained_today(farm.pools_drained, day) if aquifer else [ZoneDepth.basalt_cleared_today(farm.basalt_cleared, day, farm.rover_depth)]
+	var key: Array = [farm.rover_zone, farm.world_seed, day, farm.rover_depth, changes]
+	if key != _grid_key:
+		_grid_key = key
+		if aquifer:
+			_grid = AquiferDepth.layout(farm.world_seed, farm.rover_depth, day, changes, AquiferDepth.shut_today(farm.valves_shut, day))["grid"]
+		else:
+			_grid = ZoneDepth.grid_for(farm.rover_depth, farm.world_seed, day, farm.rover_zone, farm.basalt_cleared)
+	return _grid
+
+
 ## A burst may span several cells. Check the intervening floor as well as the endpoint.
 ## Between two honest poses the straight line may clip the pool's corner that the walker
 ## went round, so only there the pool is a body's radius smaller.
 func _zone_step_clear(from: Vector3, to: Vector3) -> bool:
-	var day: int = GameClock.get_day_index()
-	var key: Array = [farm.rover_zone, farm.world_seed, day, farm.rover_depth, ZoneDepth.basalt_cleared_today(farm.basalt_cleared, day, farm.rover_depth)]
-	if key != _grid_key:
-		_grid_key = key
-		_grid = ZoneDepth.grid_for(farm.rover_depth, farm.world_seed, day, farm.rover_zone, farm.basalt_cleared)
-	var map: PackedStringArray = _grid
+	var map: PackedStringArray = _zone_grid()
 	var steps: int = maxi(1, ceili(from.distance_to(to) / Walker.RADIUS_M))
 	for step: int in range(1, steps + 1):
 		var at: Vector3 = to if step == steps else from.lerp(to, float(step) / steps)
