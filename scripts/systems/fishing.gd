@@ -575,14 +575,18 @@ static func by_ford(at: Vector2) -> bool:
 	return Ford.gap_m(at) <= RIVER_REACH_M
 
 
+## Whether the night fish are out.
+static func is_dark() -> bool:
+	return LabExterior.is_night(GameClock.get_hour(), DataManager.get_number(&"day_night", "dawn_hour", 4.5),
+		DataManager.get_number(&"day_night", "dusk_hour", 19.5))
+
+
 ## Host: the hour, the water where `player` stands and today's weather.
 static func water(gs: Node, player: String, spot_id: String) -> Dictionary:
-	var dawn: float = DataManager.get_number(&"day_night", "dawn_hour", 4.5)
-	var dusk: float = DataManager.get_number(&"day_night", "dusk_hour", 19.5)
 	var at: Variant = gs.standing_at(player) if spot_id in [WEST_RIVER, PUCKER_LAKE] else null
 	var bank := Vector2(at.x, at.z) if at is Vector3 else Vector2.ZERO
 	var here: Dictionary = {
-		"night": LabExterior.is_night(GameClock.get_hour(), dawn, dusk),
+		"night": is_dark(),
 		"lake": spot_id == WEST_RIVER and at is Vector3 and WestRiver.is_lake(bank),
 		"season": season_now(),
 		"storm": storm_now(gs),
@@ -727,9 +731,10 @@ static func bite(gs: Node, player: String, spot_id: String) -> Dictionary:
 	var day: int = GameClock.get_day_index()
 	# Refused casts at a resting water that still has a promised fish do not move the cast number,
 	# so a host-only count of them (never saved) changes the roll. It counts only for the same water on
-	# the same day: a new day, a clock put back or another water starts at zero with the plain seed.
-	# fish_cancel leaves it alone, which is right: same water, same day, still resting.
-	var refused: int = int(seen.get("refused", 0)) if seen.get("refused_key") == key and seen.get("refused_day") == day else 0
+	# the same day, and only while it rests: a new day, a clock put back, another water or a quest that
+	# opens this one again casts with the plain seed. fish_cancel leaves the count alone, which is right.
+	var rests: bool = resting(gs, player, spot_id, key)
+	var refused: int = int(seen.get("refused", 0)) if rests and seen.get("refused_key") == key and seen.get("refused_day") == day else 0
 	# The species and junk checks also decide whether the line can slip.
 	rng.seed = ZoneDepth.stream(gs.world_seed, "bite_" + player + ("_retry%d" % refused if refused > 0 else ""), cast, day)
 	var streak: int = int(seen.get("streak", 0)) if seen.get("spot") == spot_id else 0
@@ -742,7 +747,7 @@ static func bite(gs: Node, player: String, spot_id: String) -> Dictionary:
 		return { "ok": false, "reason": "Nothing bites here yet." }
 	promised = promised or promised_bite(gs, player, id, spot_id, level)
 	# A resting water changes nothing: no cast number, no streak, no bait.
-	if not promised and resting(gs, player, spot_id, key):
+	if not promised and rests:
 		if not promised_open(gs, player, spot_id):
 			return { "ok": false, "resting": true, "reason": RESTING }
 		# Casting stayed open for a promised fish. The next cast rolls anew, and the 8th in a row brings it.

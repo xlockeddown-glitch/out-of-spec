@@ -380,6 +380,7 @@ func test_a_leftover_retry_count_never_moves_another_cast() -> String:
 	var problems: Array[String] = []
 	var dawns: int = 0
 	var lakes: int = 0
+	var opened: int = 0
 	for day: int in range(2, 40):
 		# Refusals today, then dawn.
 		var gs: GameStateScript = _angler(Vector2(18.5, 7.0), day)
@@ -409,8 +410,24 @@ func test_a_leftover_retry_count_never_moves_another_cast() -> String:
 			_done(fresh)
 		else:
 			_done(gs)
-	if dawns < 3 or lakes < 3:
-		problems.append("Too few days gave refusals to test: %d at dawn, %d lake to river." % [dawns, lakes])
+		# Refusals at the resting river, then a quest that wants river fish opens it again.
+		gs = _angler(WestRiver.bridge_at(), day)
+		refused = _refuse(gs, "west_river", "west_river", 3)
+		if refused > 0:
+			opened += 1
+			gs.player_quest_state[ME] = {"daily_rill_river": _quest(gs)}
+			var wanted: String = var_to_str(Fishing.bite(gs, ME, "west_river"))
+			_done(gs)
+			var asked: GameStateScript = _angler(WestRiver.bridge_at(), day)
+			_count(asked, "west_river", 15)
+			asked.player_quest_state[ME] = {"daily_rill_river": _quest(asked)}
+			if wanted != var_to_str(Fishing.bite(asked, ME, "west_river")):
+				problems.append("Day %d: a cast after a quest opened the river rolled differently from a clean angler's." % day)
+			_done(asked)
+		else:
+			_done(gs)
+	if dawns < 3 or lakes < 3 or opened < 3:
+		problems.append("Too few days gave refusals to test: %d at dawn, %d lake to river, %d opened again." % [dawns, lakes, opened])
 	return "\n".join(problems)
 
 
@@ -724,6 +741,13 @@ func test_the_page_says_how_the_water_feels() -> String:
 		await tree.process_frame
 	if ui._tired.visible or ui._again.disabled or not ui._track.visible:
 		problems.append("Dawn should clear the open page.")
+	# Dusk on the same day: the night fish come, so the open page asks again whether it may cast.
+	ui._again.disabled = true
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(GameClock.get_day_index(), 22.0)
+	for frame: int in 2:
+		await tree.process_frame
+	if ui._again.disabled:
+		problems.append("Dusk should make the open page ask again.")
 	GameClock.elapsed_days = held_day
 	GameState.fish_next_id = next_id
 	ui.close()

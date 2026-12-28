@@ -28,6 +28,7 @@ var _tired: HBoxContainer  # the drops and the line for a water that is getting 
 var _drops: Control
 var _tired_line: Label
 var _tired_day: int = 0
+var _tired_dark: bool = false
 var _picture: TextureRect
 var _size_line: Label
 ## The Fishing level and rod bonus (x, y) of the last bar each player saw, by farm and player.
@@ -431,6 +432,7 @@ func _build_bar(column: VBoxContainer) -> void:
 ## How the water feels, and no CAST AGAIN while it rests. Nothing takes the focus unless it sat there.
 func _feel() -> void:
 	_tired_day = GameClock.get_day_index()
+	_tired_dark = Fishing.is_dark()
 	var player: String = GameState.local_player_id
 	var key: String = Fishing.water_here(GameState, player, _spot)
 	var rests: bool = Fishing.shut(GameState, player, _spot, key)
@@ -720,8 +722,8 @@ func _process(delta: float) -> void:
 	if _watch_spot and not Fishing.at_spot(GameState, GameState.local_player_id, _spot):
 		close()
 		return
-	if _tired != null and GameClock.get_day_index() != _tired_day:
-		_feel()  # dawn, or the clock put back
+	if _tired != null and (GameClock.get_day_index() != _tired_day or Fishing.is_dark() != _tired_dark):
+		_feel()  # a new day, the clock put back, or the night fish came or went
 	if _bag_mode and not _busy and GameClock.get_day_index() != _bag_day:
 		_refill()  # dawn: full prices and a new order
 	if _armed != null and not _busy and Fishing.quote(GameState, GameState.local_player_id, _armed_species) != _armed_deal:
