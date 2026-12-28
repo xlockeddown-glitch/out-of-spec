@@ -1,9 +1,8 @@
 extends RefCounted
 ## Store has exactly one surface. Inspect the wall work in that surface separately
-## from the lockers, parcels and other props that ARE the click targets.
+## from the lockers, parcels and other props in their own click targets.
 
 const D := preload("res://scripts/world/deep_lockers.gd")
-const Art := preload("res://scripts/world/deep_lockers_art.gd")
 const Forms := preload("res://scripts/world/deep_locker_forms.gd")
 var yard := preload("res://tests/test_maybe_yard.gd").new()
 
@@ -68,7 +67,7 @@ func _check(scene: WalkAreaScene) -> String:
 	var floor_part := scene._root.get_node("CrawlGround") as MeshInstance3D
 	var rock: TriangleMesh = floor_part.mesh.generate_triangle_mesh()
 	var wall_kit := RoundKit.new()
-	Art.walls(wall_kit, scene.area, rock)
+	Forms.walls(wall_kit, scene.area, rock)
 	var walls: ArrayMesh = wall_kit.mesh()
 	if not walls or walls.get_surface_count() != 1:
 		return "Missing wall art."
@@ -114,9 +113,12 @@ func _clearance(scene: WalkAreaScene, faces: PackedVector3Array, clicks: Array[A
 				return "Wall art sinks into rock at %s." % p
 			if absf(p.y - surface.y) < 0.001:
 				contacts[area.world_to_cell(p)] = true
-	for cell: Vector2i in [Vector2i(6, 6), Vector2i(6, 2), Vector2i(7, 5)]:
+	# Three trestles, both ends of the three ceiling bays and both return pipes.
+	for cell: Vector2i in [Vector2i(6, 6), Vector2i(6, 2), Vector2i(7, 5),
+			Vector2i(2, 0), Vector2i(5, 0), Vector2i(8, 0), Vector2i(10, 0), Vector2i(0, 6), Vector2i(0, 3),
+			Vector2i(14, 4), Vector2i(14, 7), Vector2i(0, 8)]:
 		if not contacts.has(cell):
-			return "No shelf standing on %s." % cell
+			return "No support seated on %s." % cell
 	return ""
 
 
@@ -132,6 +134,8 @@ func _clear_view(a: Vector3, b: Vector3, c: Vector3, box: AABB, eye: Vector3) ->
 		if maxf(leave_a[axis], maxf(leave_b[axis], leave_c[axis])) < 0.0:
 			return true
 		for other: int in 3:
-			if leave_a[axis] - span[axis] > leave_a[other] and leave_b[axis] - span[axis] > leave_b[other] and leave_c[axis] - span[axis] > leave_c[other]:
+			if (leave_a[axis] - span[axis] > leave_a[other]
+					and leave_b[axis] - span[axis] > leave_b[other]
+					and leave_c[axis] - span[axis] > leave_c[other]):
 				return true
 	return false

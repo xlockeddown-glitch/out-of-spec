@@ -201,3 +201,20 @@ static func parcel(k: RoundKit) -> void:
 					PackedVector3Array([fold, fold, fold])], [P.WOOD if edge > 0 else P.ROCK_LIGHT], true, RoundKit.MATTE, false, false, false, true)
 		k.frame = Transform3D.IDENTITY
 	Art.ribbon(k)
+
+
+## Draw this last so the shelves can be checked separately from their neighboring targets.
+static func walls(k: RoundKit, area: WalkArea, rock: TriangleMesh) -> void:
+	Art.bays(k, area, rock)
+	var crate: Vector3 = Art.shelf(k, rock, area.cell_to_world(Vector2i(6, 6)))
+	var tools: Vector3 = Art.shelf(k, rock, area.cell_to_world(Vector2i(6, 2)))
+	var hose: Vector3 = Art.shelf(k, rock, area.cell_to_world(Vector2i(7, 5)))
+	odds(k, crate, tools, hose)
+
+
+## The low wall tops hold whatever had to stay off the floor.
+static func odds(k: RoundKit, crate: Vector3, tools: Vector3, hose: Vector3) -> void:
+	Art.linen(k, crate)
+	Art.sweep(k, tools)
+	Art.hose(k, hose)
+	k.frame = Transform3D.IDENTITY

@@ -4,7 +4,6 @@ extends Node3D
 const D := preload("res://scripts/world/deep_lockers.gd")
 const P := preload("res://scripts/world/b_shift_props.gd")
 const Forms := preload("res://scripts/world/deep_locker_forms.gd")
-const Art := preload("res://scripts/world/deep_lockers_art.gd")
 const MARKS: Array[Vector2] = [Vector2(730, 0.87), Vector2(2920, 1.29), Vector2(5110, 1.60), Vector2(5111, 1.60)]
 var _scene: WalkAreaScene
 var _parcels: Dictionary[int, MeshInstance3D] = {}
@@ -120,4 +119,4 @@ func _store(k: RoundKit) -> void:
 		for j: int in 5:
 			k.ball(Vector3(0.17, 0.08, 0.32), P.CREAM_SHADE, _at(key) + Vector3(0.13 * cos(j * PI), -0.01, -0.5 - j * 0.29), Vector3(0, 12, 0), 8)
 	var ground := _scene._root.get_node("CrawlGround") as MeshInstance3D
-	Art.walls(k, _scene.area, ground.mesh.generate_triangle_mesh())
+	Forms.walls(k, _scene.area, ground.mesh.generate_triangle_mesh())

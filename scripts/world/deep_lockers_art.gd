@@ -4,6 +4,7 @@ extends RefCounted
 
 const P := preload("res://scripts/world/b_shift_props.gd")
 const FRONT := Vector3(90, 0, 0)
+const DIAGONAL := Vector3(0, 45, 0)
 const PLUM := Color("#79455e")
 const BERRY := Color("#ae6585")
 const ROSE := Color("#efa58b")
@@ -18,16 +19,21 @@ const BRONZE := Color("#97573e")
 ## A punched timecard still in each little enamel pocket. Keep the hook's sight line
 ## above the pocket clear, especially past the right edge of an open door.
 static func locker_front(k: RoundKit, index: int, tint: Color) -> void:
+	# Return both hinge pins to the cabinet, including on the swung doors.
+	for y: float in [-0.535, 0.655]:
+		k.rod(Vector3(-0.013, y, -0.072), Vector3(-0.013, y, 0.006), 0.036, P.STEEL_DARK, 6)
 	for y: float in [0.49, 0.59, 0.69]:
 		k.rod(Vector3(0.108, y, 0.024), Vector3(0.372, y, 0.024), 0.027, P.DARK, 6)
 		k.tube([Vector3(0.095, y + 0.013, 0.018), Vector3(0.136, y + 0.032, 0.047),
 				Vector3(0.34, y + 0.032, 0.047), Vector3(0.38, y + 0.014, 0.018)],
 				0.022, tint.lightened(0.26), 6)
 	var lean: float = (index - 1) * 6.0
-	k.box(Vector3(0.21, 0.022, 0.163), P.CREAM, Vector3(0.24, 0.3, 0.035),
-			Vector3(90, 0, lean), 0.032, 0.007)
-	k.rod(Vector3(0.174 + index * 0.063, 0.345, 0.04), Vector3(0.174 + index * 0.063, 0.345, 0.051),
-			0.017, WELT, 7)
+	var door: Transform3D = k.frame
+	k.frame *= RoundKit.pose(Vector3(0.24, 0.3, 0.035), Vector3(0, 0, lean))
+	k.box(Vector3(0.21, 0.022, 0.163), P.CREAM, Vector3.ZERO, FRONT, 0.032, 0.007)
+	var punch := Vector3((index - 1) * 0.063, 0.045, 0.006)
+	k.rod(punch, punch + Vector3.BACK * 0.011, 0.017, WELT, 7)
+	k.frame = door
 	k.tube([Vector3(0.107, 0.267, 0.014), Vector3(0.14, 0.253, 0.055),
 			Vector3(0.34, 0.253, 0.055), Vector3(0.372, 0.267, 0.014)], 0.037, tint.darkened(0.34), 7)
 	k.rod(Vector3(0.134, 0.282, 0.069), Vector3(0.346, 0.282, 0.069), 0.012, OAT, 5)
@@ -171,6 +177,7 @@ static func _height(rock: TriangleMesh, at: Vector3) -> float:
 ## A scribed foot. Each corner of the lower rim meets the rock under that corner.
 static func _foot(k: RoundKit, rock: TriangleMesh, top: Vector3, radius: float) -> void:
 	var rows: Array[PackedVector3Array] = []
+	var center_y: float = _height(rock, k.frame * top) - k.frame.origin.y
 	for step: int in 5:
 		var row := PackedVector3Array()
 		for i: int in 8:
@@ -178,7 +185,9 @@ static func _foot(k: RoundKit, rock: TriangleMesh, top: Vector3, radius: float) 
 			var p: Vector3 = top
 			if step in [1, 2, 3]:
 				p += Vector3(cos(a), 0, sin(a)) * radius * (0.84 if step == 3 else 1.0)
-			if step <= 1:
+			if step == 0:
+				p.y = center_y
+			elif step == 1:
 				p.y = _height(rock, k.frame * p) - k.frame.origin.y
 			elif step == 2:
 				p.y -= 0.055
@@ -263,8 +272,8 @@ static func _bay(k: RoundKit, rock: TriangleMesh, at: Vector3, yaw: float, width
 
 ## Set the narrow shelves diagonally along the camera. At the two adjacent
 ## targets the near edge of the click box ends at x - z = 3.6 and -4.4.
-static func _shelf(k: RoundKit, rock: TriangleMesh, at: Vector3) -> void:
-	k.frame = RoundKit.pose(at + Vector3(0.22, 0, -0.22), Vector3(0, 45, 0))
+static func shelf(k: RoundKit, rock: TriangleMesh, at: Vector3) -> Vector3:
+	k.frame = RoundKit.pose(at + Vector3(0.22, 0, -0.22), DIAGONAL)
 	var high: float = 0.0
 	for x: int in range(-2, 3):
 		for z: int in range(-2, 3):
@@ -274,10 +283,12 @@ static func _shelf(k: RoundKit, rock: TriangleMesh, at: Vector3) -> void:
 		for z: float in [-0.162, 0.162]:
 			_foot(k, rock, Vector3(x, -0.066, z), 0.077)
 	_board(k, Vector3(0, -0.075, 0), Vector3(0.998, 0.15, 0.836), P.WOOD)
+	return k.frame.origin
 
 
 ## A slatted chest of spare blankets. The top one has the cold boiler's darn.
-static func _linen(k: RoundKit) -> void:
+static func linen(k: RoundKit, at: Vector3) -> void:
+	k.frame = RoundKit.pose(at, DIAGONAL)
 	_board(k, Vector3(0, 0.17, 0), Vector3(0.818, 0.36, 0.669), WELT)
 	for y: float in [0.087, 0.264]:
 		_board(k, Vector3(0, y, 0), Vector3(0.884, 0.168, 0.721), P.WOOD)
@@ -298,7 +309,8 @@ static func _linen(k: RoundKit) -> void:
 
 
 ## A little stool and a bound straw broom for the tracks left by the parcel run.
-static func _sweep(k: RoundKit) -> void:
+static func sweep(k: RoundKit, at: Vector3) -> void:
+	k.frame = RoundKit.pose(at, DIAGONAL)
 	var seat := Vector3(0.213, 0.483, -0.052)
 	for i: int in 3:
 		var out := Vector3(0, 0, 0.219).rotated(Vector3.UP, i * TAU / 3)
@@ -318,7 +330,8 @@ static func _sweep(k: RoundKit) -> void:
 
 
 ## The boiler feed is coiled up for the party. Its loose end slots into the reel.
-static func _hose(k: RoundKit) -> void:
+static func hose(k: RoundKit, at: Vector3) -> void:
+	k.frame = RoundKit.pose(at, DIAGONAL)
 	var hub := Vector3(0, 0.643, -0.304)
 	k.rod(Vector3(0, -0.022, -0.304), hub, 0.114, LEATHER, 8)
 	k.rod(hub, hub + Vector3.BACK * 0.611, 0.155, WELT, 9)
@@ -333,12 +346,12 @@ static func _hose(k: RoundKit) -> void:
 	k.rod(Vector3(0, 0.643, 0.29), Vector3(0, 0.643, 0.376), 0.096, WELT, 8)
 
 
-## One pair left here since the last height mark. Scuffed toes, ribbed soles and
+## One pair left here since the last height mark. Scuffed toes, thick soles and
 ## open cuffs, one pointing a little further out than the other.
 static func _boots(k: RoundKit) -> void:
-	var shelf: Transform3D = k.frame
+	var saved: Transform3D = k.frame
 	for side: int in [-1, 1]:
-		k.frame = shelf * RoundKit.pose(Vector3(0.268 * side, 0, 0), Vector3(0, side * 13 + 5, 0))
+		k.frame = saved * RoundKit.pose(Vector3(0.268 * side, 0, 0), Vector3(0, side * 13 + 5, 0))
 		_board(k, Vector3(0, 0.052, 0.025), Vector3(0.391, 0.103, 0.609), WELT)
 		k.ball(Vector3(0.413, 0.314, 0.58), LEATHER, Vector3(0, 0.202, 0.046), Vector3(-8, 0, 0), 9)
 		k.lathe([Vector2(0, 0.091), Vector2(0.172, 0.107), Vector2(0.19, 0.252),
@@ -349,22 +362,22 @@ static func _boots(k: RoundKit) -> void:
 		for j: int in 2:
 			k.rod(Vector3(-0.091, 0.32 + j * 0.07, 0.116 - j * 0.065),
 					Vector3(0.085, 0.342 + j * 0.068, 0.108 - j * 0.065), 0.019, OAT, 5)
-		k.ball(Vector3(0.155, 0.053, 0.035), COPPER, Vector3(0.036, 0.151, 0.321), Vector3(0, 0, 9), 6)
-	k.frame = shelf
+		k.ball(Vector3(0.155, 0.053, 0.059), COPPER, Vector3(0.036, 0.183, 0.283), Vector3(0, 0, 9), 6)
+	k.frame = saved
 
 
 ## Wendell brought more paper. Three books share one pencil.
 static func _books(k: RoundKit) -> void:
-	var shelf: Transform3D = k.frame
+	var saved: Transform3D = k.frame
 	var colors: Array[Color] = [P.GREEN_DARK, LEATHER, PLUM]
 	for i: int in 3:
-		k.frame = shelf * RoundKit.pose(Vector3(0, 0.083 + i * 0.153, 0), Vector3(0, 5 - 6 * i, 0))
+		k.frame = saved * RoundKit.pose(Vector3(0, 0.083 + i * 0.153, 0), Vector3(0, 5 - 6 * i, 0))
 		_board(k, Vector3.ZERO, Vector3(0.86, 0.157, 0.538), colors[i])
 		_board(k, Vector3(0.01, 0, 0.024), Vector3(0.805, 0.09, 0.545), P.CREAM_SHADE)
 		k.rod(Vector3(-0.4, 0, 0.243), Vector3(-0.4, 0, -0.217), 0.086, colors[i], 7)
 	k.rod(Vector3(-0.32, 0.104, 0.139), Vector3(0.254, 0.104, -0.107), 0.037, COPPER, 6)
 	k.tube([Vector3(0.243, 0.104, -0.102), Vector3(0.322, 0.104, -0.136)], 0.036, WELT, 6, 0.13)
-	k.frame = shelf
+	k.frame = saved
 
 
 ## A little pot with a bell-shaped flower.
@@ -388,10 +401,10 @@ static func _mittens(k: RoundKit) -> void:
 	k.tube([Vector3(-0.257, 0.852, 0.227), Vector3(-0.116, 1.371, 0.038),
 			Vector3(-0.063, 1.463, 0.094), Vector3(0, 1.481, 0.192), Vector3(0.073, 1.395, 0.296),
 			Vector3(0.245, 0.739, 0.285)], 0.027, OAT, 6)
-	var shelf: Transform3D = k.frame
+	var saved: Transform3D = k.frame
 	for side: int in [-1, 1]:
 		var cuff := Vector3(-0.257, 0.852, 0.227) if side < 0 else Vector3(0.245, 0.739, 0.285)
-		k.frame = shelf * RoundKit.pose(cuff, Vector3(7, side * 11, side * 12))
+		k.frame = saved * RoundKit.pose(cuff, Vector3(7, side * 11, side * 12))
 		k.ball(Vector3(0.409, 0.592, 0.286), PLUM, Vector3(0, -0.276, 0), Vector3.ZERO, 10)
 		k.ball(Vector3(0.19, 0.32, 0.207), BERRY, Vector3(-0.175 * side, -0.226, 0.024),
 				Vector3(0, 0, -28 * side), 7)
@@ -400,7 +413,7 @@ static func _mittens(k: RoundKit) -> void:
 				[BERRY, ROSE, P.CREAM_SHADE, OAT, P.CREAM], Vector3.ZERO, Vector3.ZERO, 9)
 		for i: int in range(-1, 2):
 			k.rod(Vector3(i * 0.079 - 0.014, -0.267, 0.132), Vector3(i * 0.079 + 0.018, -0.217, 0.127), 0.015, OAT, 5)
-	k.frame = shelf
+	k.frame = saved
 
 
 ## A low return with rounded elbows, following the rock on either side of the room.
@@ -423,9 +436,7 @@ static func _return_pipe(k: RoundKit, rock: TriangleMesh, at: Vector3, yaw: floa
 			Vector3(reach, -0.192, 0), Vector3(reach, -0.374, 0)], 0.133, P.GREEN, 9)
 
 
-## Draw this last, so the wall work can be checked separately from the things
-## that have to occupy their own click targets.
-static func walls(k: RoundKit, area: WalkArea, rock: TriangleMesh) -> void:
+static func bays(k: RoundKit, area: WalkArea, rock: TriangleMesh) -> void:
 	_bay(k, rock, area.cell_to_world(Vector2i(3, 0)) + Vector3.RIGHT, 0, 5.42, true)
 	_bay(k, rock, area.cell_to_world(Vector2i(9, 0)), 0, 5.55, false)
 	var rail: Transform3D = k.frame
@@ -441,10 +452,4 @@ static func walls(k: RoundKit, area: WalkArea, rock: TriangleMesh) -> void:
 	_mittens(k)
 	_return_pipe(k, rock, area.cell_to_world(Vector2i(14, 5)) + Vector3.BACK * 0.8, 90, 3.25)
 	_return_pipe(k, rock, area.cell_to_world(Vector2i(0, 7)) + Vector3.RIGHT * 0.14, 90, 1.97)
-	_shelf(k, rock, area.cell_to_world(Vector2i(6, 6)))
-	_linen(k)
-	_shelf(k, rock, area.cell_to_world(Vector2i(6, 2)))
-	_sweep(k)
-	_shelf(k, rock, area.cell_to_world(Vector2i(7, 5)))
-	_hose(k)
 	k.frame = Transform3D.IDENTITY
