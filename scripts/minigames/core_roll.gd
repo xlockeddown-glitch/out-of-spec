@@ -3,6 +3,7 @@ extends RefCounted
 
 const Mode := MinigameSettings.Mode
 const WAIT := 180
+const MIN_MS := 1800
 const LATER := "That core is out of reach now."
 const THREE := 10
 const FINE := 25
