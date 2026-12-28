@@ -31,31 +31,46 @@ static func valid(row: Dictionary) -> bool:
 	for person: Dictionary in row.calls:
 		if not (person.right is float or person.right is int) or int(person.right) != person.right or person.right < 1 or person.right > row.mugs.size() or person.answers.size() != ASK.size():
 			return false
+		var expected: Array = row.mugs[int(person.right) - 1]
+		for feature: String in expected:
+			if not person.answers.has(feature):
+				return false
 	return row.calls.size() == 1 or (row.calls[0].right != row.calls[1].right and row.calls[0].caller != row.calls[1].caller)
 
+static func _tier(world: int, day: int, slot: int) -> String:
+	var roll := ZoneDepth.draw(ZoneDepth.stream(world, "mugs", slot, day), 0, 100)
+	for name: String in TIERS:
+		roll -= int(Fishing.rarity_weight(name))
+		if roll < 0:
+			return name
+	return "legendary"
+
+static func _quiet(world: int, day: int, tier: String) -> bool:
+	for slot: int in MugTrays.COUNT:
+		if _tier(world, day, slot) == tier:
+			return false
+	return true
+
 # Take opposite ends of the same deck on consecutive days. With eight
-# cases, even four draws leave four fresh ones. Shuffle each half separately.
+# cases, even four draws leave four fresh ones. An isolated day can use
+# any part of a shorter deck without having to replay the farm's history.
 static func deal(world: int, day: int, tray: int) -> Dictionary:
-	var tier := ""
-	var drawn := {}
-	for slot: int in tray + 1:
-		var roll := ZoneDepth.draw(ZoneDepth.stream(world, "mugs", slot, day), 0, 100)
-		for name: String in TIERS:
-			roll -= int(Fishing.rarity_weight(name))
-			if roll < 0:
-				tier = name
-				break
-		drawn[tier] = drawn.get(tier, 0) + 1
+	var tier := _tier(world, day, tray)
+	var index := 0
+	for slot: int in tray:
+		if _tier(world, day, slot) == tier:
+			index += 1
 	var deck := DataManager.get_records(&"mug_cases").filter(func(row: Dictionary) -> bool: return row.rarity == tier)
 	if deck.is_empty():
 		return {}
 	var start := ZoneDepth.stream(world, tier, 0, 0)
-	var index: int = drawn[tier] - 1
 	if deck.size() >= 8:
 		index = (index + ZoneDepth.draw(start, day, 4)) % 4
+	elif _quiet(world, day - 1, tier) and _quiet(world, day + 1, tier):
+		index += ZoneDepth.draw(start, day, deck.size())
 	if day % 2:
 		index = deck.size() - 1 - index
-	return deck[(start + index) % deck.size()]
+	return deck[posmod(start + index, deck.size())]
 
 # Bell, lift, turn, dull clink and bright clink.
 static var _sounds: Dictionary[int, AudioStreamWAV] = {}
@@ -142,7 +157,7 @@ class Picture extends TextureRect:
 		var y := 0.18 if i in flipped else -cup.position.y
 		var tiny := cup.get_child(0) as MeshInstance3D if cup.get_child_count() and not spilled else null
 		spilled = spilled or tiny != null
-		var tip := Vector3(-0.12, 0.015, 0.18)
+		var tip := Vector3(-0.136, 0.006, 0.18)
 		if GameSettings.reduced_effects():
 			pivot.rotation.x = pitch
 			pivot.position.y = y

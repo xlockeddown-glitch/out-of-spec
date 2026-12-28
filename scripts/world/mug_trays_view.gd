@@ -5,7 +5,7 @@ const WOOD := Color("b96542")
 const HONEY := Color("eda65e")
 const INK := Color("483350")
 const CREAM := Color("fff1d2")
-const CLAY := [Color("ffa980"), Color("85d6cf"), Color("ffc85d"), Color("c6a1e9")]
+const CLAY := [Color("ffa980"), Color("85d6cf"), Color("ffc85e"), Color("c6a1e9")]
 const SIZE := Vector3(1.14, 0.1, 0.68)
 var left: Dictionary[int, Vector2] = {}
 var day: int
@@ -112,9 +112,11 @@ static func pottery(k: RoundKit, f: Array, clay: Color) -> void:
 	var r := 0.13 if f[0] == "squat" else 0.107
 	var b := 0.067 if f[0] == "tapered" else r
 	var mid := (r + b) * 0.5
-	k.lathe([Vector2(0, 0.014), Vector2(b * 0.77, 0.014), Vector2(b, 0.037), Vector2(r, h - 0.01)], [clay])
-	k.lathe([Vector2(0, 0.04), Vector2(b - 0.02, 0.04), Vector2(r - 0.018, h)], [clay.darkened(0.24)], Vector3.ZERO, Vector3.ZERO, 16, RoundKit.MATTE, true)
-	k.ring(r - 0.008, 0.015, CREAM, Vector3.UP * (h - 0.01))
+	# Keep the rim and both walls on the same rings so the glaze meets cleanly.
+	k.lathe([Vector2(0, 0.014), Vector2(b * 0.77, 0.014), Vector2(b, 0.037), Vector2(r, h - 0.016),
+			Vector2(r + 0.004, h - 0.008), Vector2(r, h), Vector2(r - 0.014, h),
+			Vector2(r - 0.02, h - 0.008), Vector2(b - 0.02, 0.04), Vector2(0, 0.04)],
+			[clay, clay, clay, CREAM, CREAM, CREAM, CREAM, clay.darkened(0.24), clay.darkened(0.24)])
 	k.ring(b * 0.79, 0.012, CREAM, Vector3(0.003, 0.013, 0))
 	for side: int in ([-1, 1] if f[1] == "double" else [1]):
 		var handle: Array[Vector3] = []
@@ -129,7 +131,7 @@ static func pottery(k: RoundKit, f: Array, clay: Color) -> void:
 	var p := Vector3(0, h * 0.52, mid)
 	match f[2]:
 		"stripe":
-			k.ring(mid, 0.012, INK, Vector3.UP * p.y, Vector3.ZERO, 20, RoundKit.MATTE, 1.65)
+			k.ring(mid, 0.012, INK, Vector3.UP * p.y, Vector3.ZERO, 16, RoundKit.MATTE, 1.65)
 		"leaf":
 			k.ball(Vector3(0.068, 0.115, 0.027), INK, p, Vector3(-9, 0, -38))
 			k.rod(p + Vector3(-0.04, -0.04, 0.013), p + Vector3(0.021, 0.022, 0.013), 0.005, CREAM)

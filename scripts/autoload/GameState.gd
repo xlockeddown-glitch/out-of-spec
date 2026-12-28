@@ -20902,6 +20902,8 @@ func mug_start(slot: int, day: int, mode: int, player_id: String = "", page: int
 	_mug_answers.erase(who)
 	_mug_turns[who] = {"slot": slot, "day": day, "at": at, "page": page, "ticket": ticket, "picks": picks,
 		"from": now + (0 if picks == 0 else 2000 * row.calls.size()), "until": deadline, "answer": answer}
+	if picks:
+		_walkers().mining_pose(who, "mug", MugTrays.pose_id(_mug_turns[who]), "pick", mode)
 	return answer.duplicate()
 
 func mug_cancel(ticket: int, player_id: String = "") -> String:
@@ -20909,6 +20911,8 @@ func mug_cancel(ticket: int, player_id: String = "") -> String:
 	var turn: Dictionary = _mug_turns.get(who, {})
 	if turn.get("ticket") == ticket or (ticket < 0 and turn.get("page") == ticket):
 		_mug_turns.erase(who)
+		if turn.picks:
+			_walkers().mining_pose(who, "mug", MugTrays.pose_id(turn), "")
 	return ""
 
 func mug_finish(ticket: int, picks: int, player_id: String = "") -> Dictionary:
@@ -20935,6 +20939,7 @@ func mug_finish(ticket: int, picks: int, player_id: String = "") -> Dictionary:
 	_mug_answers[who] = answer
 	var row := DataManager.get_record(&"mug_cases", turn.answer.id)
 	_award_xp("mug_" + row.rarity, who)
+	_walkers().mining_pose(who, "mug", MugTrays.pose_id(turn), "cheer")
 	mug_trays_changed.emit()
 	return answer.duplicate()
 

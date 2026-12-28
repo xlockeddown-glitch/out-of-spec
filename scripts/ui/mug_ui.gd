@@ -120,6 +120,7 @@ func _request() -> void:
 	_pending = true
 	_lost = false
 	_active(false)
+	_back.grab_focus()
 	_hint.text = "Still checking..."
 	_cancel_args = [_ticket if _ticket else _page_id]
 	var reply: Variant = await FarmCommands.request(&"mug_finish" if _ticket else &"mug_start",
@@ -129,7 +130,7 @@ func _request() -> void:
 		return
 	_lost = not reply is Dictionary or reply.get("reason") in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT]
 	if _lost or not reply.ok:
-		_hint.text = "No reply yet. They may have the mug." if _lost else reply.reason
+		_hint.text = ("No reply yet. They may have the mug." if _ticket else "No reply yet.") if _lost else reply.reason
 		if not _lost and reply.reason == MugCall.LATER:
 			_pending = false
 			_back.grab_focus()
@@ -175,16 +176,26 @@ func _next() -> void:
 	for icon: Node in _clues.get_children():
 		icon.queue_free()
 	_chosen = 0
+	if _step:
+		var gone := int(_row.calls[0].right) - 1
+		_picture.cups[gone].hide()
+		_picture.view.render_target_update_mode = SubViewport.UPDATE_ONCE
+		_keys[gone].focus_mode = FOCUS_NONE
+		_keys[gone].mouse_filter = MOUSE_FILTER_IGNORE
+		if gone == 0:
+			_chosen = 1
 	_active(true)
+	for key: Button in _keys:
+		key.queue_redraw()
 	_title.text = NpcFigure.NAMES[_caller.caller]
 	if _row.calls.size() > 1:
 		_title.text += "   %d of 2" % (_step + 1)
 	_portrait.show_person(_caller.caller, _title.text)
-	_say(_caller.high if _level >= MugCall.SHARED else _caller.opening)
+	_say(_caller.high if _level >= MugCall.SHARED and _mode != MinigameSettings.Mode.SHARP else _caller.opening)
 	_give.text = "Hand it back"
 	if MugCall.free_clue(_level, _mode):
 		_reveal(0)
-		_hint.text += " " + _caller.answers[0]
+		_hint.text += " " + _answer(0)
 	(_questions[0] if _turn.visible else _give).grab_focus()
 	_play(0)
 
@@ -196,6 +207,9 @@ func _play(id: int) -> void:
 	if GameSettings.sound_volume() > 0:
 		_sound.stream = MugCall.sound(id)
 		_sound.play()
+
+func _answer(i: int) -> String:
+	return _caller.answers[_row.mugs[int(_caller.right) - 1][i]]
 
 func _reveal(i: int) -> void:
 	if i in _heard:
@@ -213,10 +227,12 @@ func _ask(i: int) -> void:
 	if _rest or not _turn.visible:
 		return
 	_reveal(i)
-	_say(_caller.answers[i])
+	_say(_answer(i))
 
 func _select(i: int) -> void:
-	if _rest or not _turn.visible:
+	if _rest or not _turn.visible or _keys[i].focus_mode == FOCUS_NONE:
+		return
+	if _chosen == i:
 		return
 	_keys[_chosen].queue_redraw()
 	_chosen = i
@@ -273,6 +289,8 @@ func _thank() -> void:
 
 func _draw_mug(i: int) -> void:
 	var key := _keys[i]
+	if key.focus_mode == FOCUS_NONE:
+		return
 	var mid := key.size * 0.5
 	if i == _chosen or key.has_focus() or key.is_hovered():
 		var box := ScopeTheme.box(Color.TRANSPARENT, PaperPanel.STAMP if i == _chosen else NotebookPaper.WIRE, 3, 15, 0)
