@@ -55,7 +55,8 @@ const COIN_COPPER := Color("#e07a34")
 
 ## How far out the stone foot under each piece reaches (ShowpieceModel._build_footing): nothing sits past it.
 const FOUNTAIN_FOOT_M: float = 1.7
-const SPIDER_FOOT_M: float = 2.62
+const SPIDER_FOOT_M: float = 2.70
+const CLOCK_FOOT_M: float = 1.25
 ## The spider's legs are drawn at this fraction of the sketch's reach, so foot to foot is SPIDER_SPAN_M.
 const SPIDER_LEG_FIT: float = 0.82
 
@@ -102,10 +103,6 @@ static func _mat(kind: String) -> StandardMaterial3D:
 				m.roughness = 0.40
 				m.metallic = 0.50
 				m.albedo_color = Color(0.92, 0.56, 0.22)
-				# Seen through the water they would go pale: a warm glow of their own keeps them gold.
-				m.emission_enabled = true
-				m.emission = Color(0.80, 0.46, 0.10)
-				m.emission_energy_multiplier = 0.55
 			"drop":
 				m.vertex_color_use_as_albedo = false
 				m.albedo_color = Color("#b6d6eb")
@@ -311,7 +308,12 @@ static func _draw_fountain_stone(kit: RoundKit) -> void:
 		[Vector3(cos(1.22) * 1.58, 0.10, sin(1.22) * 1.58), Vector3(0.22, 0.09, 0.18), MOSS_MID],
 	]
 	for m: Array in moss_blobs:
-		kit.ball(m[1], m[2], m[0], Vector3(4.0, 22.0, -3.0), 7)
+		var at: Vector3 = m[0]
+		var room: float = FOUNTAIN_FOOT_M - maxf(m[1].x, m[1].z) * 0.5
+		var reach: float = Vector2(at.x, at.z).length()
+		if reach > room:
+			at = Vector3(at.x * room / reach, at.y, at.z * room / reach)
+		kit.ball(m[1], m[2], at, Vector3(4.0, 22.0, -3.0), 7)
 
 
 static func _draw_fountain_brass(kit: RoundKit) -> void:
@@ -439,11 +441,11 @@ static func _draw_spider_plinth(kit: RoundKit) -> void:
 	for i: int in 10:
 		var ang: float = TAU * i / 10.0 + 0.25
 		var sz := Vector3(0.24 + 0.05 * sin(float(i)), 0.12 + 0.03 * cos(float(i)), 0.19)
-		var dist: float = minf(2.57 + 0.03 * sin(float(i) * 2.1), SPIDER_FOOT_M - maxf(sz.x, sz.z) * 0.5)
+		var dist: float = minf(2.62 + 0.03 * sin(float(i) * 2.1), SPIDER_FOOT_M * cos(PI / 24.0) - maxf(sz.x, sz.z) * 0.5)
 		kit.ball(sz, PEBBLE_A if i % 2 == 0 else PEBBLE_B, Vector3(cos(ang) * dist, sz.y * 0.3, sin(ang) * dist), Vector3(0.0, rad_to_deg(ang), 5.0), 7)
 	for m_ang: float in [1.9, 4.7]:
-		kit.ball(Vector3(0.30, 0.10, 0.22), MOSS_LOW, Vector3(cos(m_ang) * 2.46, 0.05, sin(m_ang) * 2.46), Vector3.ZERO, 6)
-		kit.ball(Vector3(0.18, 0.09, 0.15), MOSS_MID, Vector3(cos(m_ang + 0.05) * 2.48, 0.08, sin(m_ang + 0.05) * 2.48), Vector3.ZERO, 6)
+		kit.ball(Vector3(0.24, 0.10, 0.18), MOSS_LOW, Vector3(cos(m_ang) * 2.56, 0.05, sin(m_ang) * 2.56), Vector3.ZERO, 6)
+		kit.ball(Vector3(0.16, 0.09, 0.13), MOSS_MID, Vector3(cos(m_ang + 0.05) * 2.58, 0.08, sin(m_ang + 0.05) * 2.58), Vector3.ZERO, 6)
 
 
 static func _draw_spider_plate(kit: RoundKit) -> void:
@@ -690,13 +692,16 @@ static func _draw_clock_stone(kit: RoundKit) -> void:
 		kit.square_box(Vector3(0.24, 0.16, 0.42), STONE_MID)
 	kit.frame = Transform3D.IDENTITY
 
-	# Grounded pebbles + a small moss tuft tucked around the stone foot
+	# Grounded pebbles + a small moss tuft just outside the stone foot (whose flat faces are 1.146 m out),
+	# and inside the drum under it: its flats are CLOCK_FOOT_M * cos(PI / 20) out.
+	var flat: float = CLOCK_FOOT_M * cos(PI / 20.0)
 	for i: int in 6:
 		var ang: float = TAU * i / 6.0 + 0.5
-		var sz := Vector3(0.20, 0.10, 0.16)
-		kit.ball(sz, PEBBLE_A if i % 2 == 0 else PEBBLE_B, Vector3(cos(ang) * 1.04, sz.y * 0.3, sin(ang) * 1.04), Vector3(0.0, rad_to_deg(ang), 4.0), 6)
-	kit.ball(Vector3(0.26, 0.09, 0.20), MOSS_LOW, Vector3(cos(2.3) * 1.0, 0.05, sin(2.3) * 1.0), Vector3.ZERO, 6)
-	kit.ball(Vector3(0.16, 0.08, 0.14), MOSS_MID, Vector3(cos(2.4) * 1.0, 0.08, sin(2.4) * 1.0), Vector3.ZERO, 6)
+		var sz := Vector3(0.16, 0.09, 0.13)
+		var dist: float = flat - sz.x * 0.5
+		kit.ball(sz, PEBBLE_A if i % 2 == 0 else PEBBLE_B, Vector3(cos(ang) * dist, sz.y * 0.3, sin(ang) * dist), Vector3(0.0, rad_to_deg(ang), 4.0), 6)
+	kit.ball(Vector3(0.20, 0.09, 0.16), MOSS_LOW, Vector3(cos(2.3) * (flat - 0.10), 0.05, sin(2.3) * (flat - 0.10)), Vector3.ZERO, 6)
+	kit.ball(Vector3(0.14, 0.08, 0.12), MOSS_MID, Vector3(cos(2.4) * (flat - 0.07), 0.08, sin(2.4) * (flat - 0.07)), Vector3.ZERO, 6)
 
 	# Sundial-like carved parchment-stone tabletop (y = 1.32 to 1.50) with orbital track grooves
 	var table_line: Array[Vector2] = [

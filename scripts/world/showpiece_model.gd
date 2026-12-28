@@ -116,7 +116,7 @@ func _build_footing() -> void:
 		"bronze_spider":
 			_drum(down, ShowpieceArt.SPIDER_FOOT_M, sink_m, STONE, 24)
 		"moon_clock":
-			_drum(down, 1.15, sink_m, STONE, 20)
+			_drum(down, ShowpieceArt.CLOCK_FOOT_M, sink_m, STONE, 20)
 		"tall_stack":
 			_box(down, Vector3(1.2, sink_m, 0.6), STONE)
 		"farm_sign":
@@ -182,22 +182,27 @@ func _build_fountain() -> void:
 
 func _move_water() -> void:
 	var up: float = WISH_UP if id == "fountain" and _pressed_s < WISH_S else 1.0
-	const STREAMS: int = 6
 	for i: int in DROPS:
-		var stream: int = i % STREAMS
-		var slot: float = floorf(float(i) / STREAMS) / ceilf(float(DROPS) / STREAMS)
-		var t: float = fposmod(_clock_s / DROP_S + slot + float(stream) * 0.17, 1.0)
-		var way: float = TAU * float(stream) / STREAMS + 0.06 * sin(float(i) * 1.9)
-		var out: float = DROP_OUT_M * t
-		var height: float = 1.68 + 4.0 * DROP_UP_M * up * t * (1.0 - t) - 1.22 * t * t
-		var radial := Vector3(cos(way), 0.0, sin(way))
-		var vel_y: float = 4.0 * DROP_UP_M * up * (1.0 - 2.0 * t) - 2.44 * t
-		var vel := (radial * DROP_OUT_M + Vector3.UP * vel_y).normalized()
-		var side := vel.cross(Vector3.UP if absf(vel.y) < 0.95 else Vector3.RIGHT).normalized()
-		var back := vel.cross(side).normalized()
-		var puff: float = lerpf(0.75, 1.05, sin(t * PI))
-		var xform := Transform3D(Basis(side, -vel, back).scaled(Vector3.ONE * puff), radial * out + Vector3.UP * height)
-		_drops.multimesh.set_instance_transform(i, xform)
+		_drops.multimesh.set_instance_transform(i, drop_transform(i, _clock_s, up))
+
+
+## Where drop i is, and how it is turned, at clock_s seconds. A real turn (determinant +1),
+## never a mirror: the drop's own model is lit from outside.
+static func drop_transform(i: int, clock_s: float, up: float) -> Transform3D:
+	const STREAMS: int = 6
+	var stream: int = i % STREAMS
+	var slot: float = floorf(float(i) / STREAMS) / ceilf(float(DROPS) / STREAMS)
+	var t: float = fposmod(clock_s / DROP_S + slot + float(stream) * 0.17, 1.0)
+	var way: float = TAU * float(stream) / STREAMS + 0.06 * sin(float(i) * 1.9)
+	var out: float = DROP_OUT_M * t
+	var height: float = 1.68 + 4.0 * DROP_UP_M * up * t * (1.0 - t) - 1.22 * t * t
+	var radial := Vector3(cos(way), 0.0, sin(way))
+	var vel_y: float = 4.0 * DROP_UP_M * up * (1.0 - 2.0 * t) - 2.44 * t
+	var vel := (radial * DROP_OUT_M + Vector3.UP * vel_y).normalized()
+	var side := vel.cross(Vector3.UP if absf(vel.y) < 0.95 else Vector3.RIGHT).normalized()
+	var back := vel.cross(side).normalized()
+	var puff: float = lerpf(0.75, 1.05, sin(t * PI))
+	return Transform3D(Basis(side, -vel, back).scaled(Vector3.ONE * puff), radial * out + Vector3.UP * height)
 
 
 ## Seven blocks, thickest at the foot. Their lengths make the 3 m of data/showpieces.json.

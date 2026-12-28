@@ -296,8 +296,8 @@ func test_triangle_limits_spider_span_and_drops() -> String:
 		for part: Node in model.find_children("*", "MeshInstance3D", true, false):
 			tris += (part as MeshInstance3D).mesh.get_faces().size() / 3
 		for many: Node in model.find_children("*", "MultiMeshInstance3D", true, false):
-			var set := (many as MultiMeshInstance3D).multimesh
-			tris += set.mesh.get_faces().size() / 3 * set.instance_count
+			var many_mesh := (many as MultiMeshInstance3D).multimesh
+			tris += many_mesh.mesh.get_faces().size() / 3 * many_mesh.instance_count
 		if tris > limits[id]:
 			problems.append("%s is %d triangles, the limit is %d." % [id, tris, limits[id]])
 		if id == "bronze_spider":
@@ -305,13 +305,14 @@ func test_triangle_limits_spider_span_and_drops() -> String:
 			if absf(span - ShowpieceModel.SPIDER_SPAN_M) > 0.05:
 				problems.append("She is %f m foot to foot, wanted %f." % [span, ShowpieceModel.SPIDER_SPAN_M])
 		if id == "fountain":
-			model._clock_s = 0.7
-			model._move_water()
-			var drops: MultiMesh = model._drops.multimesh
-			for i: int in drops.instance_count:
-				if drops.get_instance_transform(i).basis.determinant() <= 0.0:
-					problems.append("Drop %d is drawn inside out." % i)
-					break
+			# A headless MultiMesh keeps no transforms, so ask the function that makes them.
+			for up: float in [1.0, ShowpieceModel.WISH_UP]:
+				for step: int in 5:
+					for i: int in ShowpieceModel.DROPS:
+						var basis: Basis = ShowpieceModel.drop_transform(i, 0.7 + 0.9 * step, up).basis
+						if basis.determinant() <= 0.0:
+							problems.append("Drop %d is drawn inside out." % i)
+							break
 		model.free()
 	return "\n".join(problems)
 
@@ -322,8 +323,8 @@ const DRAWN: Dictionary[String, AABB] = {
 	"fountain": AABB(Vector3(-1.643, -0.028, -1.683), Vector3(3.325, 1.778, 3.375)),
 	"tall_stack": AABB(Vector3(-0.545, 0.006, -0.210), Vector3(1.090, 2.988, 0.420)),
 	"the_click": AABB(Vector3(-2.459, 0.000, -0.550), Vector3(4.889, 2.205, 1.100)),
-	"bronze_spider": AABB(Vector3(-2.587, -0.030, -2.614), Vector3(5.175, 1.236, 5.228)),
-	"moon_clock": AABB(Vector3(-1.200, -0.020, -1.200), Vector3(2.400, 2.380, 2.400)),
+	"bronze_spider": AABB(Vector3(-2.594, -0.030, -2.671), Vector3(5.186, 1.236, 5.342)),
+	"moon_clock": AABB(Vector3(-1.200, -0.018, -1.224), Vector3(2.400, 2.378, 2.448)),
 }
 
 
