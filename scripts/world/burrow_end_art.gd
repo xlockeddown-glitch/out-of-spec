@@ -33,6 +33,15 @@ static func mesh(id: String, part: String = "body") -> ArrayMesh:
 			return RoundKit.made(key, _fire if part == "fire" else _stove)
 		"bench":
 			return RoundKit.made(key, _bench)
+		"bay", "porch":
+			var made: ArrayMesh = RoundKit.made(key, _bay if id == "bay" else _porch)
+			# Only matte wood and glass, in RoundKit order. Use the house's clear
+			# pane paint so people can still be seen through the airlock.
+			if made.surface_get_material(1) != BurrowEndDoor.pane_paint():
+				made.surface_set_material(1, BurrowEndDoor.pane_paint())
+			return made
+		"red_lamp":
+			return RoundKit.made(key, _bulb if part == "bulb" else _lamp)
 	return null  # The outdoor house and its fittings still use their files.
 
 
@@ -324,3 +333,108 @@ static func _bark_sack(k: RoundKit) -> void:
 		var r: float = 0.063 * sqrt(i)
 		k.ball(Vector3(0.165, 0.116, 0.117), WALNUT if i % 2 == 0 else OAK,
 				Vector3(r * cos(a), 0.502 - r * 0.174, 1.27 * r * sin(a)), Vector3(16, i * 43, 15), 6)
+
+
+# --- All six beds share one frame -------------------------------------------------
+
+static func _bay(k: RoundKit) -> void:
+	# Inner faces at 1.935, clear of the 1.90 soil and the label's slant.
+	# Keep each pane unbroken. The old heating pipe curls around the foot.
+	for i: int in 4:
+		k.frame = RoundKit.pose(Vector3.ZERO, Vector3(0, 90 * i, 0))
+		_board(k, Vector3(0, 0.16, 1.944), Vector3(3.856, 0.092, 0.32), OAK, 0.067, FRONT)
+		k.rod(Vector3(-1.917, 0.296, 1.948), Vector3(1.917, 0.296, 1.948), 0.046, COPPER)
+		k.square_box(Vector3(3.804, 0.228, 0.022), LINEN, Vector3(0, 0.421, 1.946), RoundKit.GLASS)
+		k.rod(Vector3(-1.916, 0.544, 1.946), Vector3(1.916, 0.544, 1.946), 0.049, LINEN)
+		k.rod(Vector3(0, 0.306, 1.946), Vector3(0, 0.541, 1.946), 0.029, FLAX, 6)
+		# Short, turned corner pegs with acorn tops.
+		k.lathe([Vector2.ZERO, Vector2(0.096, 0), Vector2(0.085, 0.302), Vector2(0.06, 0.35),
+				Vector2(0.066, 0.51), Vector2(0.095, 0.555), Vector2(0.095, 0.588),
+				Vector2(0.073, 0.594), Vector2(0.062, 0.65), Vector2(0, 0.68)],
+				[WALNUT, WALNUT, OAK, OAK, EDGE, MOSS, MOSS, SAGE, FLAX], Vector3(1.903, 0, 1.903), Vector3.ZERO, 8)
+	k.frame = Transform3D.IDENTITY
+	# Water goes in at the bottom. A flared fill cup clips to the walk-side post.
+	k.tube([Vector3(1.811, 0.146, -1.937), Vector3(1.753, 0.154, -1.818),
+			Vector3(1.735, 0.287, -1.755), Vector3(1.735, 0.427, -1.755)], 0.055, COPPER, 7)
+	k.lathe([Vector2(0, 0.4), Vector2(0.071, 0.4), Vector2(0.115, 0.476),
+			Vector2(0.126, 0.537), Vector2(0.092, 0.545), Vector2(0.062, 0.463), Vector2(0, 0.439)],
+			[WALNUT, MOSS, SAGE, LINEN, MOSS, INK], Vector3(1.735, 0, -1.755), Vector3.ZERO, 10)
+
+
+# --- The quiet entrance -----------------------------------------------------------
+
+static func _porch(k: RoundKit) -> void:
+	# Through the west wall, seen from inside. The wool muffles the knocker.
+	k.frame = RoundKit.pose(Vector3(-13, 0, 0), Vector3(0, 90, 0))
+	_board(k, Vector3(0, 1.096, 0.031), Vector3(1.8, 0.062, 2.192), WALNUT, 0.196, FRONT)
+	for i: int in 5:
+		var x: float = (i - 2) * 0.29
+		_board(k, Vector3(x, 1.044, 0.066), Vector3(0.277, 0.066, 2.072), OAK.lightened(0.06 * (i % 3)), 0.064, FRONT)
+	for s: float in [-1.0, 1.0]:
+		k.rod(Vector3(s * 0.793, 0, 0.092), Vector3(s * 0.793, 2.139, 0.092), 0.088, LINEN)
+	k.tube(RoundKit.curve([Vector3(-0.793, 2.092, 0.097), Vector3(-0.684, 2.227, 0.097),
+			Vector3(0, 2.297, 0.097), Vector3(0.684, 2.227, 0.097), Vector3(0.793, 2.092, 0.097)], 3), 0.091, LINEN, 8)
+	k.ring(0.228, 0.048, FLAX, Vector3(0, 1.581, 0.109), FRONT, 14)
+	k.can(0.218, 0.216, 0.044, IRON, Vector3(0, 1.581, 0.079), FRONT, 14, 0.0)
+	k.rod(Vector3(-0.211, 1.581, 0.13), Vector3(0.211, 1.581, 0.13), 0.02, EDGE)
+	k.rod(Vector3(0, 1.362, 0.132), Vector3(0, 1.799, 0.132), 0.026, EDGE)
+	k.ball(Vector3(0.164, 0.154, 0.104), COPPER, Vector3(0.531, 1.0, 0.136), Vector3.ZERO, 8)
+	k.ball(Vector3(0.25, 0.31, 0.105), PLUM, Vector3(0, 0.892, 0.127), Vector3.ZERO, 8)
+	for s: float in [-1.0, 1.0]:
+		k.ball(Vector3(0.148, 0.066, 0.049), ROSE, Vector3(s * 0.06, 1.004, 0.161), Vector3(0, 0, s * 21), 7)
+	# The existing letters are 0.12 out from the plaster.
+	k.frame = RoundKit.pose(Vector3(-10, 1.7, -7))
+	k.box(Vector3(4.55, 0.105, 1.34), EDGE, Vector3(0, 0, 0.0525), FRONT, 0.18, 0.034)
+	_board(k, Vector3(0, 0, 0.096), Vector3(4.32, 0.034, 1.162), BARK, 0.102, FRONT)
+	for x: float in [-2.184, 2.184]:
+		for y: float in [-0.495, 0.495]:
+			k.ball(Vector3(0.097, 0.097, 0.048), COPPER, Vector3(x, y, 0.107), Vector3.ZERO, 7)
+	k.frame = Transform3D.IDENTITY
+	for side: float in [-1.0, 1.0]:
+		_airlock(k, side)
+
+
+static func _airlock(k: RoundKit, side: float) -> void:
+	# Keep a full two meters between the posts. Glass above the wooden kick plate.
+	var x: float = -6.0
+	k.square_box(Vector3(0.029, 1.814, 5.8), LINEN, Vector3(x, 1.261, 4 * side), RoundKit.GLASS)
+	_board(k, Vector3(x, 0.196, side * 4), Vector3(5.826, 0.392, 0.119), OAK, 0.042, Vector3(0, 90, 0))
+	k.rod(Vector3(x, 2.194, 1.082 * side), Vector3(x, 2.194, 6.932 * side), 0.079, LINEN)
+	k.rod(Vector3(x, 0.381, 1.091 * side), Vector3(x, 0.381, 6.918 * side), 0.047, EDGE)
+	for z: float in [1.091, 3.0, 5.0, 6.925]:
+		k.rod(Vector3(x, 0, z * side), Vector3(x, 2.207, z * side), 0.062, FLAX)
+		k.can(0.074, 0.071, 0.142, OAK, Vector3(x, 2.065, z * side), Vector3.ZERO, 7, 0)
+	# Drawn back and belted. The hem is just above the kick plate.
+	var rows: Array[PackedVector3Array] = []
+	for p: Vector2 in [Vector2(0, 0.399), Vector2(0.202, 0.406), Vector2(0.076, 1.067),
+			Vector2(0.083, 1.17), Vector2(0.218, 2.062), Vector2(0.207, 2.182), Vector2(0, 2.186)]:
+		var row := PackedVector3Array()
+		for i: int in 16:
+			var a: float = TAU * i / 16.0
+			var r: float = p.x * (1.0 + 0.166 * cos(4.0 * a))
+			row.append(Vector3(x - 0.046 + 0.52 * r * cos(a), p.y, side * 1.29 + r * sin(a)))
+		rows.append(row)
+	k.skin(rows, [WALNUT, PLUM, FLAX, MAUVE, PLUM, WALNUT])
+	k.ball(Vector3(0.143, 0.141, 0.143), EDGE, Vector3(x, 2.291, 1.091 * side), Vector3.ZERO, 8)
+
+
+static func _lamp(k: RoundKit) -> void:
+	# Bent swan neck fixed to the west wall, with a brace below it.
+	_board(k, Vector3(-2.957, 0, 0), Vector3(0.595, 0.086, 0.242), WALNUT, 0.094, Vector3(0, 0, -90))
+	k.tube(RoundKit.curve([Vector3(-2.925, -0.052, 0), Vector3(-2.601, 0.071, 0),
+			Vector3(-2.226, 0.421, 0), Vector3(-1.314, 0.493, 0), Vector3(-0.239, 0.487, 0),
+			Vector3(0, 0.336, 0), Vector3(0, 0.149, 0)], 3), 0.042, IRON, 7)
+	k.tube([Vector3(-2.929, 0.194, 0), Vector3(-2.659, 0.328, 0), Vector3(-2.218, 0.415, 0)], 0.035, COPPER)
+	# An enamel shade with a rolled lip, and a wire basket around the night bulb.
+	k.lathe([Vector2(0, 0.052), Vector2(0.277, 0.025), Vector2(0.3, 0.051), Vector2(0.298, 0.08),
+			Vector2(0.213, 0.11), Vector2(0.132, 0.204), Vector2(0.067, 0.221), Vector2(0.069, 0.271), Vector2(0, 0.28)],
+			[FLAX, LINEN, LINEN, PLUM, MAUVE, PLUM, COPPER, IRON], Vector3.ZERO, Vector3.ZERO, 14)
+	for i: int in 5:
+		k.frame = RoundKit.pose(Vector3.ZERO, Vector3(0, 72 * i, 0))
+		k.tube([Vector3(0.224, 0.058, 0), Vector3(0.239, -0.093, 0), Vector3(0.175, -0.213, 0), Vector3(0.082, -0.256, 0)], 0.014, PEWTER, 5)
+	k.frame = Transform3D.IDENTITY
+	k.can(0.082, 0.13, 0.072, COPPER, Vector3(0, -0.314, 0), Vector3.ZERO, 10, 0.012)
+
+
+static func _bulb(k: RoundKit) -> void:
+	k.ball(Vector3(0.374, 0.389, 0.374), LINEN, Vector3(0, -0.063, 0), Vector3.ZERO, 12)
