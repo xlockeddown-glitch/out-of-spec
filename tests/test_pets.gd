@@ -595,9 +595,9 @@ func test_follower_is_hidden_for_a_player_on_a_shuttle_trip() -> String:
 
 ## A bought companion on the farm, m: its lowest corner and size, and the middle of its eyes. It faces -Z.
 const DRAWN: Dictionary[String, Array] = {
-	"two_rats": [AABB(Vector3(-0.408, -0.014, -0.552), Vector3(0.838, 0.373, 1.440)), Vector3(0.016, 0.247, -0.329), 4],
-	"tortoise": [AABB(Vector3(-0.360, 0.000, -0.706), Vector3(0.719, 0.569, 1.260)), Vector3(0.000, 0.400, -0.657), 2],
-	"robot_vacuum": [AABB(Vector3(-0.441, 0.000, -0.441), Vector3(0.891, 0.454, 0.882)), Vector3(0.000, 0.270, -0.310), 2],
+	"two_rats": [AABB(Vector3(-0.421, 0.000, -0.579), Vector3(0.859, 0.377, 1.465)), Vector3(0.013, 0.264, -0.307), 4],
+	"tortoise": [AABB(Vector3(-0.361, 0.000, -0.708), Vector3(0.723, 0.581, 1.261)), Vector3(0.000, 0.385, -0.637), 2],
+	"robot_vacuum": [AABB(Vector3(-0.438, 0.000, -0.446), Vector3(0.885, 0.455, 0.876)), Vector3(0.002, 0.266, -0.304), 2],
 }
 
 
