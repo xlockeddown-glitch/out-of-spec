@@ -579,14 +579,18 @@ static func by_ford(at: Vector2) -> bool:
 	return Ford.gap_m(at) <= RIVER_REACH_M
 
 
+## Whether the night fish are out.
+static func is_dark() -> bool:
+	return LabExterior.is_night(GameClock.get_hour(), DataManager.get_number(&"day_night", "dawn_hour", 4.5),
+		DataManager.get_number(&"day_night", "dusk_hour", 19.5))
+
+
 ## Host: the hour, the water where `player` stands and today's weather.
 static func water(gs: Node, player: String, spot_id: String) -> Dictionary:
-	var dawn: float = DataManager.get_number(&"day_night", "dawn_hour", 4.5)
-	var dusk: float = DataManager.get_number(&"day_night", "dusk_hour", 19.5)
 	var at: Variant = gs.standing_at(player) if spot_id in [WEST_RIVER, PUCKER_LAKE] else null
 	var bank := Vector2(at.x, at.z) if at is Vector3 else Vector2.ZERO
 	var here: Dictionary = {
-		"night": LabExterior.is_night(GameClock.get_hour(), dawn, dusk),
+		"night": is_dark(),
 		"lake": spot_id == WEST_RIVER and at is Vector3 and WestRiver.is_lake(bank),
 		"season": season_now(),
 		"storm": storm_now(gs),
@@ -748,9 +752,17 @@ static func bite(gs: Node, player: String, spot_id: String) -> Dictionary:
 		return {"ok": false, "reason": "Your fish basket is full (%d of %d). Sell or cook a few first." % [count, limit]}
 	var cast: int = gs.action_count("fish_cast", player) + 1
 	var rng := RandomNumberGenerator.new()
-	# The species and junk checks also decide whether the line can slip.
-	rng.seed = ZoneDepth.stream(gs.world_seed, "bite_" + player, cast, GameClock.get_day_index())
 	var seen: Dictionary = gs._angling.get(player, {})
+	var key: String = water_key(spot_id, here)
+	var day: int = GameClock.get_day_index()
+	# Refused casts at a resting water that still has a promised fish do not move the cast number,
+	# so a host-only count of them (never saved) changes the roll. It counts only for the same water on
+	# the same day, and only while it rests: a new day, a clock put back, another water or a quest that
+	# opens this one again casts with the plain seed. fish_cancel leaves the count alone, which is right.
+	var rests: bool = resting(gs, player, spot_id, key)
+	var refused: int = int(seen.get("refused", 0)) if rests and seen.get("refused_key") == key and seen.get("refused_day") == day else 0
+	# The species and junk checks also decide whether the line can slip.
+	rng.seed = ZoneDepth.stream(gs.world_seed, "bite_" + player + ("_retry%d" % refused if refused > 0 else ""), cast, day)
 	var streak: int = int(seen.get("streak", 0)) if seen.get("spot") == spot_id else 0
 	var id: String = base_pick(spot_id, level, rng, here, streak)
 	# Slice 391: while its quest is open, the Old One takes any line cast in the lake.
@@ -759,11 +771,28 @@ static func bite(gs: Node, player: String, spot_id: String) -> Dictionary:
 	if id == "":
 		return { "ok": false, "reason": "Nothing bites here yet." }
 	promised = promised or promised_bite(gs, player, id, spot_id, level)
-	var key: String = water_key(spot_id, here)
-	# A resting water changes nothing: no cast number, no streak.
-	if not promised and resting(gs, player, spot_id, key):
-		return { "ok": false, "resting": true, "reason": RESTING }
+	# A resting water changes nothing: no cast number, no streak, no bait.
+	if not promised and rests:
+		if not promised_open(gs, player, spot_id):
+			return { "ok": false, "resting": true, "reason": RESTING }
+		# Casting stayed open for a promised fish. The next cast rolls anew, and the 8th in a row brings it.
+		if refused < RETRIES_BEFORE_PROMISED:
+			var kept: Dictionary = gs._angling.get_or_add(player, {"spot": spot_id})
+			kept["refused_key"] = key
+			kept["refused_day"] = day
+			kept["refused"] = refused + 1
+			return { "ok": false, "resting": true, "reason": RESTING }
+		for want: String in eligible(spot_id, level, here):
+			if promised_bite(gs, player, want, spot_id, level):
+				id = want
+				promised = true
+				break
+		if not promised:
+			return { "ok": false, "resting": true, "reason": RESTING }
 	var memory: Dictionary = gs._angling.get_or_add(player, {})
+	memory.erase("refused")
+	memory.erase("refused_key")
+	memory.erase("refused_day")
 	memory.spot = spot_id
 	memory.streak = streak
 	memory.casts = int(memory.get("casts", 0)) + 1
@@ -827,6 +856,7 @@ static func reel(gs: Node, player: String, the_bite: Dictionary, quality_pm: int
 	if the_bite.get("let_go", false):
 		got["let_go"] = true
 	var is_new: bool = record_catch(gs, player, got)
+	_river_kind_at_pool(gs, player, spot_id, str(got["species"]))
 	var species_id: String = str(got["species"])
 	var sources: Array[String] = xp_sources_for(gs, player, got, spot_id, is_new, str(the_bite.get("style", "")))
 	var key: String = str(the_bite.get("water", spot_id))
@@ -878,6 +908,16 @@ static func apply_reply(gs: Node, player: String, got: Dictionary) -> void:
 	_log_of(gs, player)[id] = got["log"]
 	if not got.get("released", false):
 		(gs.fish_bags.get_or_add(player, {}) as Dictionary)[id] = got["bag"]
+
+
+## A river kind landed in the ford pool counts once for the river's quest counter, with no XP of its own.
+## Nothing else about the West River (the fished day, the streak) is touched.
+static func _river_kind_at_pool(gs: Node, player: String, spot_id: String, species_id: String) -> void:
+	# Small fry pay their own count at the river, so they add nothing here either.
+	if spot_id != FORD_POOL or species(species_id).get("page") == "fry" or not WEST_RIVER in (species(species_id).get("spots", []) as Array):
+		return
+	var row: Dictionary = (gs.action_counts.get_or_add(player, {}) as Dictionary).get_or_add("fish_west_river", { "count": 0, "xp": 0 })
+	row["count"] = int(row["count"]) + 1
 
 
 ## The xp_sources a catch earns (only ones that exist in skills.json). Call after record_catch.
@@ -1143,6 +1183,26 @@ static func resting(gs: Node, player: String, spot_id: String, key: String) -> b
 	return landed_today(gs, player, key) >= rest_after() and not still_wanted(gs, player, spot_id, key)
 
 
+## Refused ordinary bites in a row, at a resting water whose promised fish is still open, before that fish comes.
+const RETRIES_BEFORE_PROMISED: int = 7
+const OPEN_REASON: String = "Today's order and a fish you are hoping to meet can still bite, so you may cast."
+
+
+## Whether a bite that is promised (today's order, a hinted river kind) can still come at this water.
+## The host lets those through a resting water; the page asks the same thing so both agree.
+static func promised_open(gs: Node, player: String, spot_id: String) -> bool:
+	var level: int = gs.skill_level(SKILL, player)
+	for id: String in eligible(spot_id, level, water(gs, player, spot_id)):
+		if promised_bite(gs, player, id, spot_id, level):
+			return true
+	return false
+
+
+## True when a cast here would be refused: the water rests and no promised bite is left.
+static func shut(gs: Node, player: String, spot_id: String, key: String) -> bool:
+	return resting(gs, player, spot_id, key) and not promised_open(gs, player, spot_id)
+
+
 ## A story or an open ask still needs a fish from this water.
 static func still_wanted(gs: Node, player: String, spot_id: String, key: String) -> bool:
 	if key == "west_river_lake" and DownstreamCase.old_one_bites(gs):
@@ -1173,6 +1233,8 @@ static func tired_line(gs: Node, player: String, spot_id: String) -> String:
 	var key: String = water_here(gs, player, spot_id)
 	var landed: int = landed_today(gs, player, key)
 	if resting(gs, player, spot_id, key):
+		if promised_open(gs, player, spot_id):
+			return RESTING + " " + OPEN_REASON
 		var other: String = lively_water(gs, player, key)
 		return RESTING + " " + ("%s is still lively." % other if other != "" else "They'll be back in the morning.")
 	var left: int = rest_after() - landed
@@ -1186,13 +1248,13 @@ static func tired_line(gs: Node, player: String, spot_id: String) -> String:
 ## The nearest other surface water on the farm map that `player` can fish now, or "".
 static func lively_water(gs: Node, player: String, from: String) -> String:
 	var waters: Array = [
-		["farm_tank", "farm_tank", "The tank", Vector2.ZERO],
+		["farm_tank", "farm_tank", "The tank", PlaceLabels.DOME_AT],
 		["west_river", WEST_RIVER, "The West River", WestRiver.bridge_at()],
 		["west_river_lake", WEST_RIVER, "The lake", Vector2(WestRiver.LINE[-1].x, WestRiver.LINE[-1].y)],
 		[FORD_POOL, FORD_POOL, "The ford pool", Terrain.WASH_AT],
 		[PUCKER_LAKE, PUCKER_LAKE, "Pucker Lake", PuckerLake.CENTER],
 	]
-	var here: Vector2 = Vector2.ZERO
+	var here: Vector2 = PlaceLabels.DOME_AT
 	for row: Array in waters:
 		if row[0] == from:
 			here = row[3]

@@ -185,3 +185,22 @@ func test_new_buyers_do_not_multiply_a_days_income() -> String:
 		if truck_only > 1.3 * old or best > 1.6 * old:
 			return "%s: forty fish earn %d (truck alone %d), against the old %d." % [id, best, truck_only, old]
 	return ""
+
+
+func test_a_plate_is_bought_once_a_day() -> String:
+	var helper := MARKET.new()
+	var gs := helper._farm()
+	var problems: Array[String] = []
+	var order := Fishing.plate(gs, ME)
+	for i: int in 3 * order.count:
+		helper._give(gs, ME, order.kind)
+	var deal := Fishing.counter_quote(gs, ME, "diner", "plate:" + order.kind)
+	if not deal.ok:
+		return helper._done(gs, ["The first plate was refused: %s" % [deal]])
+	Fishing.apply_sale(gs, ME, deal)
+	if Fishing.counter_quote(gs, ME, "diner", "plate:" + order.kind).ok:
+		problems.append("A second plate was bought the same day.")
+	GameClock.elapsed_days += 1.0
+	if Fishing.plate(gs, ME).done:
+		problems.append("The plate did not renew at dawn.")
+	return helper._done(gs, problems)

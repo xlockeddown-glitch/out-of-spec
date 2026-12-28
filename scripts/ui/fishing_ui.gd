@@ -29,6 +29,7 @@ var _tired: HBoxContainer  # the drops and the line for a water that is getting 
 var _drops: Control
 var _tired_line: Label
 var _tired_day: int = 0
+var _tired_dark: bool = false
 var _picture: TextureRect
 var _size_line: Label
 ## The Fishing level and rod bonus (x, y) of the last bar each player saw, by farm and player.
@@ -459,9 +460,10 @@ func _build_bar(column: VBoxContainer) -> void:
 ## How the water feels, and no CAST AGAIN while it rests. Nothing takes the focus unless it sat there.
 func _feel() -> void:
 	_tired_day = GameClock.get_day_index()
+	_tired_dark = Fishing.is_dark()
 	var player: String = GameState.local_player_id
 	var key: String = Fishing.water_here(GameState, player, _spot)
-	var rests: bool = Fishing.resting(GameState, player, _spot, key)
+	var rests: bool = Fishing.shut(GameState, player, _spot, key)
 	var line: String = Fishing.tired_line(GameState, player, _spot)
 	_tired_line.text = line
 	_tired.visible = line != ""
@@ -469,6 +471,8 @@ func _feel() -> void:
 	var held: bool = _again.has_focus()
 	_again.disabled = rests
 	_again.tooltip_text = Fishing.RESTING if rests else ""
+	# No empty reel bar while a water rests and nothing is on the line.
+	_track.visible = not (rests and _bar == null and not _playing and not _landing and _splash <= 0.0)
 	_again.focus_mode = Control.FOCUS_NONE if rests else Control.FOCUS_ALL
 	if rests:
 		if not _playing and not _landing and _splash <= 0.0:
@@ -627,10 +631,10 @@ func _cast() -> void:
 		if bite.get("escaped", false):
 			_hot = false
 			_title.text = Fishing.spot_name(_spot).to_upper()
-		# A resting water's line above already says why.
-		_info.text = "" if bite.get("resting", false) else str(bite.get("reason", "No bite."))
 		_again.visible = bite.get("escaped", false) or bite.get("retry", false) or bite.get("resting", false)
 		_feel()
+		# A resting water's line above already says why; where casting stays open, an ordinary fish just passes by.
+		_info.text = "" if _again.disabled else ("Nothing bit that time. Cast again." if bite.get("resting", false) else str(bite.get("reason", "No bite.")))
 		_focus_next()
 		return
 	if not valid_bonus(bite) or not bite.get("style") is String or bite.style not in FishingBar.STYLES or not bite.get("special") is bool \
@@ -751,8 +755,8 @@ func _process(delta: float) -> void:
 	if _watch_spot and not Fishing.at_spot(GameState, GameState.local_player_id, _spot):
 		close()
 		return
-	if _tired != null and GameClock.get_day_index() != _tired_day:
-		_feel()  # dawn, or the clock put back
+	if _tired != null and (GameClock.get_day_index() != _tired_day or Fishing.is_dark() != _tired_dark):
+		_feel()  # a new day, the clock put back, or the night fish came or went
 	if _bag_mode and not _busy and GameClock.get_day_index() != _bag_day:
 		_refill()  # dawn: full prices and a new order
 	if _armed != null and not _busy and Fishing.quote(GameState, GameState.local_player_id, _armed_species) != _armed_deal:
