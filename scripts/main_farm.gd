@@ -2102,7 +2102,8 @@ func _short_target() -> Dictionary:
 
 
 func _dome_door_target() -> Dictionary:
-	if not GameState.dome_door_check(GameState.local_player_id).ok:
+	# While Bram's job at this door waits, E is his (_on_foot_key); Tab still goes in.
+	if not _door_target().is_empty() or not GameState.dome_door_check(GameState.local_player_id).ok:
 		return {}
 	var door: Vector2 = GameState.dome_door_spot()
 	return {"at": ClaimPatch.ground(door) + Vector3.UP, "verb": "Enter dome", "action": &"swap_scene", "dome_door": true}
