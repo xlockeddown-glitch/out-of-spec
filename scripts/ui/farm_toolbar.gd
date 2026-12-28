@@ -167,7 +167,8 @@ func present(area: Rect2, line: String, off: Dictionary[Tool, String]) -> void:
 	_area = area
 	size = Vector2(WIDTH * _slots.size(), HEIGHT)
 	scale = Vector2.ONE * minf(1.0, (area.size.x - 16.0) / size.x)
-	position = Vector2(area.get_center().x - size.x * scale.x * 0.5, area.end.y - HEIGHT * scale.y).round()
+	# Rounding down keeps the strip's last pixel row inside the area.
+	position = Vector2(area.get_center().x - size.x * scale.x * 0.5, area.end.y - HEIGHT * scale.y).floor()
 
 
 func slot_rect(index: int) -> Rect2:
