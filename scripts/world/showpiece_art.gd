@@ -19,10 +19,10 @@ const MOSS_TOP := Color("#7d9960")
 const MOSS_MID := Color("#5c7844")
 const MOSS_LOW := Color("#3f562e")
 
-const WATER_RIM := Color("#8eb4cc")
-const WATER_MID := Color("#6f98b5")
-const WATER_DEEP := Color("#557a96")
-const WATER_FOAM := Color("#d0e4f0")
+const WATER_RIM := Color("#86d4f6")
+const WATER_MID := Color("#52b6f0")
+const WATER_DEEP := Color("#3a98e0")
+const WATER_FOAM := Color("#e0f6ff")
 
 const BRONZE_HI := Color("#c48f52")
 const BRONZE_MID := Color("#916033")
@@ -41,7 +41,7 @@ const MARS_LOW := Color("#853c22")
 const MARS_CAP := Color("#e0ceb2")
 
 const PHOBOS_HI := Color("#a89380")
-const PHOBOS_MID := Color("#826e5d")
+const PHOBOS_MID := Color("#826e5c")
 const PHOBOS_LOW := Color("#5c4c3f")
 
 const DEIMOS_HI := Color("#d9cab0")
@@ -51,9 +51,9 @@ const DEIMOS_LOW := Color("#8f8069")
 const MARK_PLUM := Color("#563945")
 const MARK_DARK := Color("#3d2730")
 const PEBBLE_A := Color("#9c7c63")
-const PEBBLE_B := Color("#7d614d")
-const COIN_GOLD := Color("#e3bc56")
-const COIN_COPPER := Color("#c77b48")
+const PEBBLE_B := Color("#7d614c")
+const COIN_GOLD := Color("#f4b82a")
+const COIN_COPPER := Color("#e07a34")
 
 static var _mats: Dictionary[String, StandardMaterial3D] = {}
 static var _meshes: Dictionary[String, ArrayMesh] = {}
@@ -86,13 +86,17 @@ static func _mat(kind: String) -> StandardMaterial3D:
 				m.rim = 0.30
 				m.rim_tint = 0.24
 			"water":
-				m.roughness = 0.12
-				m.metallic = 0.06
+				m.roughness = 0.5
+				m.metallic = 0.0
+				m.metallic_specular = 0.12
 				m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-				m.albedo_color = Color(1.0, 1.0, 1.0, 0.48)
+				m.albedo_color = Color(1.0, 1.0, 1.0, 0.40)
 				m.rim_enabled = true
-				m.rim = 0.28
-				m.rim_tint = 0.20
+				m.rim = 0.08
+				m.rim_tint = 0.5
+			"coin":
+				m.roughness = 0.55
+				m.metallic = 0.1
 			"drop":
 				m.vertex_color_use_as_albedo = false
 				m.albedo_color = Color("#b6d6eb")
@@ -142,6 +146,7 @@ static func drop_material() -> StandardMaterial3D:
 static func build_fountain(root: Node3D) -> void:
 	_node(root, "StoneBody", "fountain_stone", "stone", _draw_fountain_stone)
 	_node(root, "BrassBits", "fountain_brass", "brass", _draw_fountain_brass)
+	_node(root, "Coins", "fountain_coins", "coin", _draw_fountain_coins)
 	_node(root, "WaterSurface", "fountain_water", "water", _draw_fountain_water)
 
 
@@ -319,6 +324,8 @@ static func _draw_fountain_brass(kit: RoundKit) -> void:
 	# Delicate brass collar ring around the middle column waist
 	kit.ring(0.255, 0.028, BRASS_MID, Vector3(0.0, 0.87, 0.0), Vector3.ZERO, 16)
 
+
+static func _draw_fountain_coins(kit: RoundKit) -> void:
 	# Chunky gleaming gold & copper wishing coins on the basin bottom
 	var coins: Array[Array] = [
 		[Vector3(0.40, 0.238, 0.68), 0.082, COIN_GOLD, Vector3(4.0, 15.0, 0.0)],
@@ -334,7 +341,7 @@ static func _draw_fountain_brass(kit: RoundKit) -> void:
 		[Vector3(-0.24, 1.075, 0.20), 0.050, COIN_COPPER, Vector3(3.0, 10.0, 0.0)],
 	]
 	for c: Array in coins:
-		kit.can(c[1], c[1], 0.024, c[2], c[0], c[3], 10, 0.005)
+		kit.can(c[1] * 1.3, c[1] * 1.3, 0.03, c[2], c[0], c[3], 10, 0.005)
 
 
 static func _draw_fountain_water(kit: RoundKit) -> void:
