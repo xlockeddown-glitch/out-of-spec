@@ -81,7 +81,7 @@ static func place(farm: Node, slot: int, day: int) -> Vector2:
 static func today(book: Dictionary, day: int) -> Dictionary:
 	return book if book.is_empty() or book.day == day else {"day": day, "done": {}}
 
-static func valid(book: Variant, players: Array) -> bool:
+static func valid(book: Variant, players: Array, count: int = COUNT) -> bool:
 	if not book is Dictionary or book.is_empty():
 		return book is Dictionary
 	if book.size() != 2 or not book.get("day") is int or book.day < 0 or book.day > SurveyNails.LIMIT \
@@ -89,10 +89,10 @@ static func valid(book: Variant, players: Array) -> bool:
 		return false
 	for who: Variant in book.done:
 		var slots: Variant = book.done[who]
-		if not who is String or who not in players or not slots is Array or slots.size() > COUNT:
+		if not who is String or who not in players or not slots is Array or slots.size() > count:
 			return false
 		for slot: Variant in slots:
-			if not slot is int or slot < 0 or slot >= COUNT or slots.count(slot) != 1:
+			if not slot is int or slot < 0 or slot >= count or slots.count(slot) != 1:
 				return false
 	return true
 
@@ -108,7 +108,7 @@ static func queue_pose(walkers: Node, who: String, phase: String, mode: int, fin
 	var play := {"phase": phase, "mode": mode, "start": Time.get_ticks_msec(), "ms": 3100 if phase == "cheer" else 190000,
 		"find": find}
 	# Hold each prize through the lift and another 2.3 seconds. A tap can be superseded.
-	while held.get("phase") == "cheer" and (held.find.has("knock") or held.find.has("mug")):
+	while held.get("phase") == "cheer" and (held.find.has("knock") or held.find.has("mug") or held.find.has("egg")):
 		if held.get("next", {}).get("phase") != "cheer":
 			if phase.is_empty():
 				held.erase("next")

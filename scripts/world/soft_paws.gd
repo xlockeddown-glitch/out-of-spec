@@ -80,6 +80,12 @@ func reset() -> void:
 		feet[i].position = stance[i]
 
 
+# A nest keeps the bottom of the hen's sit without advancing the idle.
+func sit_hen() -> void:
+	if kind == "hen":
+		body.position.y = -0.77
+
+
 func ground(at: Vector3) -> void:
 	# All three homes are level. Only sample individual soles on the rim or dug ground.
 	if GameState.dug.is_empty() and Vector2(at.x, at.z).length() < Terrain.FARM_LEVEL_M - 1:

@@ -36,6 +36,7 @@ signal skipping_changed
 signal snow_play_changed
 signal knock_stones_changed
 signal mug_trays_changed
+signal egg_runs_changed
 signal old_shapes_changed
 signal crockery_changed
 signal nails_changed
@@ -657,6 +658,9 @@ var _knock_answers: Dictionary[String, Dictionary] = {}
 var mug_trays: Dictionary = {}
 var _mug_turns: Dictionary[String, Dictionary] = {}
 var _mug_answers: Dictionary[String, Dictionary] = {}
+var egg_runs: Dictionary = {}
+var _egg_turns: Dictionary[String, Dictionary] = {}
+var _egg_answers: Dictionary[String, Dictionary] = {}
 var old_shapes: Dictionary = {}
 var _brushing: Dictionary[String, Dictionary] = {}
 var crockery: Dictionary = {}
@@ -1587,7 +1591,7 @@ func _can_fit(who: String) -> bool:
 
 func pole_start(part: String, player_id: String = "") -> String:
 	var who: String = _player(player_id)
-	if who in _knocking or who in _mug_turns:
+	if holding_turn(who):
 		return "Free your hands first."
 	if not _can_fit(who):
 		return "Walk up to the rod bench."
@@ -1657,7 +1661,7 @@ func pole_color(id: String, player_id: String = "") -> String:
 ## stays with the host until the reel) or { ok: false, reason }. The rod waits on this
 ## answer, then plays the minigame and calls fish_reel with how well it went.
 func fish_bite(spot_id: String, player_id: String = "") -> Dictionary:
-	if _player(player_id) in _knocking or _player(player_id) in _mug_turns:
+	if holding_turn(_player(player_id)):
 		return {"ok": false, "reason": "Free your hands first."}
 	var player: String = _player(player_id)
 	var now: int = Time.get_ticks_msec()
@@ -2215,8 +2219,10 @@ func set_world_seed(p_seed: int) -> void:
 		_brushing.clear()
 		_knocking.clear()
 		_mug_turns.clear()
+		_egg_turns.clear()
 		_knock_answers.clear()
 		_mug_answers.clear()
+		_egg_answers.clear()
 		# Today's trays come from the seed, so what was mended today goes with the old one.
 		if not crockery.is_empty():
 			crockery.done = {}
@@ -2328,7 +2334,7 @@ const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "s
 	"show_tarantulas", "stray_cases",
 	"vent_spider_lost_day", "pack_wrapped",
 	"letters",
-	"snow_play", "knock_stones", "mug_trays", "old_shapes", "crockery", "station_gifts", "dome_on_foot"]
+	"snow_play", "knock_stones", "mug_trays", "egg_runs", "old_shapes", "crockery", "station_gifts", "dome_on_foot"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
@@ -2344,7 +2350,7 @@ const NOT_SAVED: Array[String] = [
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
 	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "pucker_refuge", "elevator_stage", "elevator_ride", "elevator_book", "elevator_second", "elevator_five", "elevator_told", "elevator_swap", "elevator_vigil", "elevator_left", "elevator_why", "elevator_plate_top", "elevator_tea", "umbra_stage", "burrow_end_stage", "maybe_yard_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_foraging", "_taming", "_pet_bag", "_mining", "_miners", "_pole_steps", "_cooking", "_chefs", "_fish_bites", "_fish_last_bite", "_angling", "_idea_choice", "_map_choice", "_tank_refused", "_coffee_tickets", "_coffee_shifts", "_last_shift", "_phone_shown", "_phone_shown_ahead", "_phone_times", "_phone_unread", "phone_replay_unread", "phone_replay_times", "phone_unread_log", "phone_unread_letter", "_phone_delivery_serial",
-	"_snow_turns", "_knocking", "_knock_answers", "_mug_turns", "_mug_answers", "_brushing", "tray_site", "_pit_known", "_pit_at", "_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
+	"_snow_turns", "_knocking", "_knock_answers", "_mug_turns", "_mug_answers", "_egg_turns", "_egg_answers", "_brushing", "tray_site", "_pit_known", "_pit_at", "_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage", "line_stage", "somewhere_stage",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
@@ -2404,6 +2410,8 @@ func saved_to_dict(fields: Array) -> Dictionary:
 		out.knock_stones = KnockStones.today(out.knock_stones, GameClock.get_day_index())
 	if out.has("mug_trays"):
 		out.mug_trays = KnockStones.today(out.mug_trays, GameClock.get_day_index())
+	if out.has("egg_runs"):
+		out.egg_runs = KnockStones.today(out.egg_runs, GameClock.get_day_index())
 	if out.has("old_shapes"):
 		out.old_shapes = OldShapes.today(out.old_shapes, GameClock.get_day_index())
 	if out.has("crockery") and not crockery.is_empty() and crockery.day < GameClock.get_day_index():
@@ -2859,6 +2867,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 		return "Bad knock-knock stone record."
 	if not KnockStones.valid(data.get("mug_trays", {}), [HOST_PLAYER_ID] + data.get("guest_ids", {}).values()):
 		return "Bad mug tray record."
+	if not KnockStones.valid(data.get("egg_runs", {}), [HOST_PLAYER_ID] + data.get("guest_ids", {}).values(), EggRuns.COUNT):
+		return "Bad egg run record."
 	if not OldShapes.valid(data.get("old_shapes", {}), [HOST_PLAYER_ID] + data.get("guest_ids", {}).values()):
 		return "Bad old shapes record."
 	if not Crockery.valid(data.get("crockery", {}), data.world_seed, [HOST_PLAYER_ID] + data.get("guest_ids", {}).values()):
@@ -3350,8 +3360,10 @@ func farm_from_dict(data: Dictionary) -> String:
 	SnowPlay.thaw(snow_play, GameClock.get_day_index())
 	_knocking.clear()
 	_mug_turns.clear()
+	_egg_turns.clear()
 	_knock_answers.clear()
 	_mug_answers.clear()
+	_egg_answers.clear()
 	_brushing.clear()
 	old_shapes = OldShapes.today(old_shapes, GameClock.get_day_index())
 	_taming.clear()
@@ -3494,6 +3506,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	snow_play_changed.emit()
 	knock_stones_changed.emit()
 	mug_trays_changed.emit()
+	egg_runs_changed.emit()
 	old_shapes_changed.emit()
 	crockery_changed.emit()
 	meetings_changed.emit()
@@ -3632,7 +3645,7 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 		if part and not field in came:
 			continue
 		var value: Variant = data.get(field, fresh.get(field))
-		if field in ["knock_stones", "mug_trays"]:
+		if field in ["knock_stones", "mug_trays", "egg_runs"]:
 			set(field, KnockStones.today(value, GameClock.get_day_index()).duplicate(true))
 		elif field == "dial_days":
 			dial_days = DailyDials.clean(value, [HOST_PLAYER_ID] + guest_ids.values())
@@ -4493,10 +4506,7 @@ func go_to_bed(player_id: String = "") -> String:
 	var result := CoopBeds.go_to_bed(id)
 	if result == "":
 		Shoes.cancel(self, id)
-	if result == "" and id in _knocking:
-		knock_cancel(_knocking[id].ticket, id)
-	if result == "" and id in _mug_turns:
-		mug_cancel(_mug_turns[id].ticket, id)
+		cancel_turn(id)
 	if result == "" and carts.has(id):
 		_walkers().park_cart(id)
 	return result
@@ -6193,12 +6203,16 @@ func _forget_a_guest(players: Array[String]) -> void:
 				snow_play_changed.emit()
 			_knocking.erase(player_id)
 			_mug_turns.erase(player_id)
+			_egg_turns.erase(player_id)
 			_knock_answers.erase(player_id)
 			_mug_answers.erase(player_id)
+			_egg_answers.erase(player_id)
 			if knock_stones.get("done", {}).erase(player_id):
 				knock_stones_changed.emit()
 			if mug_trays.get("done", {}).erase(player_id):
 				mug_trays_changed.emit()
+			if egg_runs.get("done", {}).erase(player_id):
+				egg_runs_changed.emit()
 			_brushing.erase(player_id)
 			if old_shapes.get("done", {}).erase(player_id):
 				old_shapes_changed.emit()
@@ -9150,8 +9164,10 @@ func _on_day_started(day: int) -> void:
 		Castles.dawn(self, day, Weather.storm_on(world_seed, day))
 	knock_stones = KnockStones.today(knock_stones, day)
 	mug_trays = KnockStones.today(mug_trays, day)
+	egg_runs = KnockStones.today(egg_runs, day)
 	knock_stones_changed.emit()
 	mug_trays_changed.emit()
+	egg_runs_changed.emit()
 	old_shapes = OldShapes.today(old_shapes, day)
 	prune_shapes()
 	snow_play_changed.emit()
@@ -11203,6 +11219,7 @@ func players_in(place: String, among: Array[String]) -> Array[String]:
 func forget_place(player_id: String) -> void:
 	_knock_answers.erase(player_id)
 	_mug_answers.erase(player_id)
+	_egg_answers.erase(player_id)
 	_end_visit(player_id)
 	_last_talk.erase(player_id)
 	_last_shift.erase(player_id)
@@ -14410,7 +14427,7 @@ func _clear_visits(keep: String = "") -> void:
 	for who: String in _coffee_shifts.keys():
 		if who != keep:
 			_coffee_forget(who)
-	for held: Dictionary in [_knocking, _knock_answers, _mug_turns, _mug_answers, _last_shift, _talks, _last_talk, _prompts, _cooking]:
+	for held: Dictionary in [_knocking, _knock_answers, _mug_turns, _mug_answers, _egg_turns, _egg_answers, _last_shift, _talks, _last_talk, _prompts, _cooking]:
 		for who: String in held.keys():
 			if who != keep:
 				held.erase(who)
@@ -14419,11 +14436,21 @@ func _clear_visits(keep: String = "") -> void:
 			_talk_times.erase(key)
 
 
-func _end_visit(who: String) -> void:
+func holding_turn(who: String) -> bool:
+	return who in _knocking or who in _mug_turns or who in _egg_turns
+
+
+func cancel_turn(who: String) -> void:
 	if who in _knocking:
 		knock_cancel(_knocking[who].ticket, who)
 	if who in _mug_turns:
 		mug_cancel(_mug_turns[who].ticket, who)
+	if who in _egg_turns:
+		egg_cancel(_egg_turns[who].ticket, who)
+
+
+func _end_visit(who: String) -> void:
+	cancel_turn(who)
 	if _taming.has(who):
 		tame_cancel(who)
 	_cooking.erase(who)
@@ -15496,7 +15523,7 @@ func mech_upgrade(target: String, upgrade_id: String, player_id: String = "") ->
 
 
 func mine_start(area_id: String, node_id: String, mode: int, player_id: String = "") -> Dictionary:
-	if _player(player_id) in _knocking or _player(player_id) in _mug_turns:
+	if holding_turn(_player(player_id)):
 		return {"ok": false, "reason": "Free your hands first."}
 	if FarmCommands.guest:
 		return {"ok": false, "reason": "Only the host can mine a deposit."}
@@ -21013,54 +21040,65 @@ func knock_cancel(ticket: int, player_id: String = "") -> String:
 	return ""
 
 func _check_knock_sites() -> void:
-	for who: String in _mug_turns.keys():
-		var mug: Dictionary = _mug_turns[who]
-		if MugTrays.place(self, mug.slot, mug.day) != mug.at:
-			mug_cancel(mug.ticket, who)
-	for who: String in _knocking.keys():
-		var turn: Dictionary = _knocking[who]
-		if KnockStones.place(self, turn.slot, turn.day) != turn.at:
-			knock_cancel(turn.ticket, who)
+	for game: Array in [[_knocking, KnockStones], [_mug_turns, MugTrays], [_egg_turns, EggRuns]]:
+		for who: String in game[0].keys():
+			var turn: Dictionary = game[0][who]
+			if game[1].place(self, turn.slot, turn.day) != turn.at:
+				cancel_turn(who)
 
 func _prune_knocks() -> void:
-	for who: String in _mug_turns.keys():
-		var mug: Dictionary = _mug_turns[who]
-		if mug.day != GameClock.get_day_index() or Time.get_ticks_msec() > mug.until or who not in players_present() \
-				or who in _walkers().rolling or who in _walkers().driving or not OldShapes.near(self, who, mug.at):
-			mug_cancel(mug.ticket, who)
-	for who: String in _knocking.keys():
-		var turn: Dictionary = _knocking[who]
-		if turn.day != GameClock.get_day_index() or Time.get_ticks_msec() > turn.until or who not in players_present() \
-				or who in _walkers().rolling or who in _walkers().driving or not OldShapes.near(self, who, turn.at):
-			knock_cancel(turn.ticket, who)
+	for turns: Dictionary in [_knocking, _mug_turns, _egg_turns]:
+		for who: String in turns.keys():
+			var turn: Dictionary = turns[who]
+			if turn.day != GameClock.get_day_index() or Time.get_ticks_msec() > turn.until or who not in players_present() \
+					or who in _walkers().rolling or who in _walkers().driving or not OldShapes.near(self, who, turn.at):
+				cancel_turn(who)
 
 func mug_start(slot: int, day: int, mode: int, player_id: String = "", page: int = 0) -> Dictionary:
-	var who := _player(player_id)
+	return _start_turn(slot, day, mode, _player(player_id), page, false)
+
+func egg_start(nest: int, day: int, mode: int, player_id: String = "", page: int = 0) -> Dictionary:
+	return _start_turn(nest, day, mode, _player(player_id), page, true)
+
+func _start_turn(slot: int, day: int, mode: int, who: String, page: int, egg: bool) -> Dictionary:
+	var places: GDScript = EggRuns if egg else MugTrays
+	var turns := _egg_turns if egg else _mug_turns
 	prune_shapes()
 	if FarmCommands.guest or who not in players_present() or (who != HOST_PLAYER_ID and who not in guest_ids.values()):
 		return {"ok": false, "reason": "Come back to the farm."}
-	if day != GameClock.get_day_index() or day < 0 or day > SurveyNails.LIMIT or slot < 0 or slot >= MugTrays.COUNT:
+	if day != GameClock.get_day_index() or day < 0 or day > SurveyNails.LIMIT or slot < 0 or slot >= places.COUNT:
 		return {"ok": false, "reason": "The ground has changed."}
 	if mode not in MinigameSettings.Mode.values():
 		return {"ok": false, "reason": "Choose a game setting."}
-	var done: Dictionary = KnockStones.today(mug_trays, day).get("done", {})
+	var done: Dictionary = KnockStones.today(egg_runs if egg else mug_trays, day).get("done", {})
 	if slot in done.get(who, []):
 		return {"ok": false, "reason": "You helped here already."}
-	var at := MugTrays.place(self, slot, day)
+	var at: Vector2 = places.place(self, slot, day)
 	if not at.is_finite() or not OldShapes.near(self, who, at) or who in _walkers().driving or who in _walkers().rolling:
 		return {"ok": false, "reason": "Walk a little closer."}
 	var now := Time.get_ticks_msec()
-	var deadline := now + MugCall.WAIT * 1000 + maxi(CoopSession.answer_timeout_ms, 0) + 2000
-	if who in _mug_turns:
-		var turn: Dictionary = _mug_turns[who]
+	var deadline := now + (EggRoll.WAIT if egg else MugCall.WAIT) * 1000 + maxi(CoopSession.answer_timeout_ms, 0) + 2000
+	if who in turns:
+		var turn: Dictionary = turns[who]
 		if turn.slot != slot or turn.at != at:
-			return {"ok": false, "reason": "Finish the other call first."}
+			return {"ok": false, "reason": "Finish the other nest first." if egg else "Finish the other call first."}
 		turn.until = deadline
 		turn.page = page
 		return turn.answer.duplicate(true)
 	if _walkers().hands_busy(who) or who in _brushing or who in _snow_turns or who in _fish_bites or who in _angling \
 			or (who in _pole_steps and now - int(_pole_steps[who].t) <= Fishing.STEP_LIMIT_MS):
 		return {"ok": false, "reason": "Free your hands first."}
+	if egg:
+		var ticket := Time.get_ticks_usec()
+		var answer := {"ok": true, "ticket": ticket, "mode": mode, "level": skill_level("husbandry", who)}
+		var row := EggRoll.deal(world_seed, day, slot)
+		var play := mode != MinigameSettings.Mode.OFF
+		_egg_answers.erase(who)
+		_egg_turns[who] = {"slot": slot, "day": day, "at": at, "page": page, "ticket": ticket,
+			"from": now + (3000 * row.lanes.size() if play else 0), "until": deadline, "answer": answer}
+		if play:
+			_walkers().mining_pose(who, "egg", EggRuns.pose_id(_egg_turns[who]), "turn", mode)
+		return answer.duplicate()
 	var row := MugCall.deal(world_seed, day, slot)
 	var ticket := Time.get_ticks_usec()
 	var answer := {"ok": true, "ticket": ticket, "mode": mode, "level": skill_level("relationships", who), "id": row.id}
@@ -21107,6 +21145,44 @@ func mug_finish(ticket: int, picks: int, player_id: String = "") -> Dictionary:
 	_award_xp("mug_" + row.rarity, who)
 	_walkers().mining_pose(who, "mug", MugTrays.pose_id(turn), "cheer")
 	mug_trays_changed.emit()
+	return answer.duplicate()
+
+
+func egg_cancel(ticket: int, player_id: String = "") -> String:
+	var who := _player(player_id)
+	var turn: Dictionary = _egg_turns.get(who, {})
+	if turn.get("ticket") == ticket or (ticket < 0 and turn.get("page") == ticket):
+		_egg_turns.erase(who)
+		if turn.answer.mode != MinigameSettings.Mode.OFF:
+			_walkers().mining_pose(who, "egg", EggRuns.pose_id(turn), "")
+	return ""
+
+func egg_finish(ticket: int, picks: int, player_id: String = "") -> Dictionary:
+	var who := _player(player_id)
+	if _egg_answers.get(who, {}).get("ticket") == ticket:
+		return _egg_answers[who].duplicate()
+	_prune_knocks()
+	var turn: Dictionary = _egg_turns.get(who, {})
+	if FarmCommands.guest or turn.get("ticket") != ticket:
+		return {"ok": false, "reason": EggRoll.LATER}
+	if EggRuns.place(self, turn.slot, turn.day) != turn.at:
+		egg_cancel(ticket, who)
+		return {"ok": false, "reason": EggRoll.LATER}
+	var row := EggRoll.deal(world_seed, turn.day, turn.slot)
+	if not EggRoll.accepts(row, turn.answer.mode, picks):
+		return {"ok": false, "reason": "Check the brake again."}
+	if Time.get_ticks_msec() < turn.from:
+		return {"ok": false, "reason": "Give them a moment."}
+	_egg_turns.erase(who)
+	egg_runs = KnockStones.today(egg_runs, turn.day)
+	egg_runs.day = turn.day
+	var done: Dictionary = egg_runs.get_or_add("done", {})
+	done.get_or_add(who, []).append(turn.slot)
+	var answer := {"ok": true, "ticket": ticket}
+	_egg_answers[who] = answer
+	_award_xp("egg_" + row.rarity, who)
+	_walkers().mining_pose(who, "egg", EggRuns.pose_id(turn), "cheer")
+	egg_runs_changed.emit()
 	return answer.duplicate()
 
 
@@ -21227,7 +21303,7 @@ func _shape_problem(who: String, slot: int, day: int) -> String:
 		return "Walk a little closer."
 	if not OldShapes.open(self, at):
 		return "It is covered up."
-	if who in _knocking or who in _mug_turns:
+	if holding_turn(who):
 		return "Free your hands first."
 	return "Finish brushing first." if _brushing.has(who) else ""
 
@@ -21374,7 +21450,7 @@ func take_forage(find_id: String, layout_day: int, player_id: String = "") -> St
 
 
 func _forage_problem(find_id: String, layout_day: int, who: String) -> String:
-	if who in _knocking or who in _mug_turns:
+	if holding_turn(who):
 		return "Free your hands first."
 	if who in _fish_bites or _walkers().lines.has(who):
 		return "Reel in your line first."
@@ -23429,7 +23505,7 @@ func _pet_day(who: String, activity: String, species: String) -> int:
 
 
 func tame_start(species: String, activity: String, mode: int, player_id: String = "") -> Dictionary:
-	if _player(player_id) in _knocking or _player(player_id) in _mug_turns:
+	if holding_turn(_player(player_id)):
 		return {"ok": false, "reason": "Free your hands first."}
 	var who: String = _player(player_id)
 	if FarmCommands.guest or mode not in MinigameSettings.Mode.values() or activity not in ["tame", "pat", "play"] or Pets.species(species).is_empty():
