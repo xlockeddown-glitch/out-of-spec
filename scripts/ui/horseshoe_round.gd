@@ -284,7 +284,7 @@ func _release() -> void:
 		reply = await FarmCommands.request(&"pitch_shoe", throw)
 		if token != generation or not is_inside_tree():
 			return
-		if reply == "" or not Rules.landed(GameState.pitch_runs.get(GameState.local_player_id, {}), number).is_empty():
+		if reply in ["", Rules.COUNTED] or not Rules.landed(GameState.pitch_runs.get(GameState.local_player_id, {}), number).is_empty():
 			waiting = false
 			throwing = false
 			note = ""

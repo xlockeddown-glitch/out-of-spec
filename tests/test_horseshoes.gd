@@ -323,54 +323,109 @@ func _laid_out(runs: Dictionary, who: String) -> String:
 	if group:
 		for i: int in 4:
 			shoes += int(group.get_child(i).visible)
-	var heard: int = view.heard.get(who, 0)
+	var heard: int = view.heard.get(who + View.PAST, 0)
 	GameState.pitch_runs = held
 	view.free()
 	return "" if shoes == 4 and heard == 4 else "The friend's pit showed %d shoes, last landing %d." % [shoes, heard]
 
 
-# The seeds draw the farm without hearing of the pit. No farm can draw a find, a nail or an
-# animal home in a lane, so none has to make way.
-func test_no_find_moves_for_the_pit() -> String:
+# A friend who first hears of throw 4 once throw 5 is on its way.
+func test_each_landing_sounds_once() -> String:
+	var view := View.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(view)
+	var held: Dictionary = GameState.pitch_runs
+	var effects := GameSettings.reduced_effects()
+	GameSettings.set_reduced_effects(false)
+	view.center = Rules.SITES[0]
+	var problem := _frame_by_frame(view)
+	GameSettings.set_reduced_effects(effects)
+	GameState.pitch_runs = held
+	view.free()
+	return problem
+
+
+func _frame_by_frame(view: View) -> String:
+	var who := "player_2"
+	var old := who + View.PAST
+	var four := PackedVector3Array([Vector3(0.4, 0, 1), Vector3(0, 0.4, 1), Vector3(-0.4, 0, 1), Vector3(0, 0, 3)])
+	var past := {"number": 4, "at": view.center, "line": 0, "shots": four, "age": 1.0, "first": false}
+	var next := {"number": 5, "day": 1, "line": 0, "mode": 0, "at": view.center, "shots": PackedVector3Array(), "age": 0.0, "held": true, "first": false, "news": -1, "past": past}
+	GameState.pitch_runs = {who: next}
+	if _sounds(view, 5) != {old: 1} or not view.sets[old].visible or not view.sets[who].visible:
+		return "Throw 4 did not sound once."
+	next.shots = PackedVector3Array([Vector3(0.3, 0.3, 1)])
+	next.held = false
+	next.age = 0.3
+	if _sounds(view, 5) != {} or not view.sets.has(old):
+		return "Throw 4 went away, or sounded again, with throw 5 in the air."
+	view.late[who][1] -= View.GLIMPSE_MS
+	next.age = Rules.FLIGHT + 0.1
+	if _sounds(view, 5) != {who: 1} or view.sets.has(old) or not view.sets[who].visible:
+		return "The old round stayed under the new one."
+	# A slow link: both landings arrive together.
+	view.reset()
+	var heard := _sounds(view, 5)
+	if heard != {old: 1, who: 1} or not view.sets[old].visible or view.sets[who].visible:
+		return "Two landings at once sounded %s." % heard
+	view.late[who][1] -= View.GLIMPSE_MS
+	if _sounds(view, 5) != {} or view.sets.has(old) or not view.sets[who].visible:
+		return "The new round never took over."
+	GameState.pitch_runs = {}
+	view._process(0)
+	return "" if view.heard.is_empty() and view.late.is_empty() and view.sets.is_empty() else "Kept the landings of a player who left."
+
+
+# How often each set of shoes starts its sound over some frames.
+func _sounds(view: View, frames: int) -> Dictionary:
+	var out := {}
+	for i: int in frames:
+		view._process(0)
+		for who: String in view.sets:
+			var sound: AudioStreamPlayer3D = view.sets[who].get_child(9)
+			if sound.stream:
+				out[who] = out.get(who, 0) + 1
+				sound.stream = null
+	return out
+
+
+# Forage and Meetings try odd metres, and SurveyNails also the metres between. So every whole metre
+# from which a find would reach a lane, or a family would walk into one, must be taken on any farm.
+# Six farms are also checked with a metre to spare and the whole room a family asks for.
+func test_no_find_can_lie_in_a_lane() -> String:
+	var fixed := SurfaceScatter._fixed().duplicate()
+	fixed.merge(BigScatter.lane_cells(EnvScatter.LANE_EXTRA_M))
+	fixed.merge(BigScatter.branch_cells(EnvScatter.LANE_EXTRA_M))
+	var walk: float = Meetings.KINDS.values().map(func(kind: Dictionary) -> float: return kind.radius).max()
+	var places: Array[Array] = []
+	for pit: Vector2 in Rules.SITES:
+		for home: bool in [false, true]:
+			var near := Rules.lane(pit).grow(walk if home else Forage.RADIUS_M)
+			var box := Rules.lane(pit).grow(1 + (Meetings.CLEAR if home else Forage.RADIUS_M))
+			for x: int in range(ceili(box.position.x), floori(box.end.x) + 1):
+				for y: int in range(ceili(box.position.y), floori(box.end.y) + 1):
+					if near.has_point(Vector2(x, y)) and not fixed.has(Terrain.cell_at(Vector2(x, y))):
+						return "Some farm could put something by the lane, at %s." % Vector2(x, y)
+					places.append([Vector2(x, y), home])
 	var world: int = GameState.world_seed
 	var problem := ""
 	for seed: int in [823, 384, 818, 1, 42, 7]:
 		GameState.set_world_seed(seed)
 		var ground := FarmBorders.open_ground(seed)
-		for pit: Vector2 in Rules.SITES:
-			for home: bool in [false, true]:
-				var box := Rules.lane(pit).grow(1 + (Meetings.CLEAR if home else Forage.RADIUS_M))
-				for x: int in ceili(box.size.x):
-					for y: int in ceili(box.size.y):
-						var at := box.position + Vector2(x, y)
-						if ground.is_free(at, Meetings.CLEAR, {Terrain.cell_at(at): true}) if home else Forage._free(at, ground, [], []):
-							problem = "Seed %d could put something in the lane, at %s." % [seed, at]
+		for place: Array in places:
+			var at: Vector2 = place[0]
+			if ground.is_free(at, Meetings.CLEAR, {Terrain.cell_at(at): true}) if place[1] else Forage._free(at, ground, [], []):
+				problem = "Seed %d could put something by the lane, at %s." % [seed, at]
 		for day: int in [1, 4]:
-			var base := _drawn(day, Vector2.INF)
-			for pit: Vector2 in Rules.SITES:
-				var now := _drawn(day, pit)
-				for kind: String in base:
-					if base[kind].is_empty() or now[kind] != base[kind]:
-						problem = "The pit at %s changed the %s of seed %d, day %d." % [pit, kind, seed, day]
-	GameState._pit_known = false
+			var today := Forage.layout(seed, day)
+			var drawn: Array = (today.finds + today.homes).map(func(row: Dictionary) -> Vector2: return row.at)
+			var nails := SurveyNails.spots(GameState, day).filter(func(at: Vector2) -> bool: return at.is_finite())
+			if today.finds.is_empty() or today.homes.is_empty() or nails.is_empty():
+				problem = "Nothing drawn for seed %d, day %d." % [seed, day]
+			for at: Vector2 in drawn + nails:
+				if at != at.round() or Rules.SITES.any(func(pit: Vector2) -> bool: return Rules.lane(pit).grow(1).has_point(at)):
+					problem = "Seed %d, day %d drew something at %s." % [seed, day, at]
 	GameState.set_world_seed(world)
-	_forget_sites()
 	return problem
-
-
-func _forget_sites() -> void:
-	Forage._sites.clear()
-	SurveyNails._bands_key = []
-	SurveyNails._spots_key = []
-
-
-# What the farm draws with the pit at `pit`, or with none.
-func _drawn(day: int, pit: Vector2) -> Dictionary:
-	_forget_sites()
-	GameState._pit_known = true
-	GameState._pit_at = pit
-	var sites := Forage.layout(GameState.world_seed, day).duplicate(true)
-	return {"finds": sites.finds, "homes": sites.homes, "nails": SurveyNails.spots(GameState, day).duplicate()}
 
 
 func test_bram() -> String:
@@ -486,7 +541,7 @@ func _as_host(action: StringName, args: Array) -> Variant:
 	return reply
 
 
-func _throw(world: World, panel: Control) -> void:
+func _throw(world: World, panel: Control, holding := Callable()) -> void:
 	FarmCommands.guest = false
 	Rules.advance(GameState, 1)
 	FarmCommands.guest = true
@@ -494,6 +549,8 @@ func _throw(world: World, panel: Control) -> void:
 	var press := world._press(KEY_SPACE)
 	world._tree().root.push_input(press, true)
 	panel._process(1.44)
+	if holding.is_valid():
+		holding.call()
 	press.pressed = false
 	world._tree().root.push_input(press, true)
 
@@ -545,6 +602,40 @@ func _lost_answers(world: World, panel: Control) -> String:
 	await world._frames(4)
 	if panel.note != "":
 		return "A late answer hid the result."
+	# The first release lands, but its answer is lost and the farm's update is late. The next try finds it landed.
+	var shown: Dictionary = {}
+	var replies: Array = []
+	FarmCommands.remote = func(action: StringName, args: Array) -> Variant:
+		if action != &"pitch_shoe":
+			return _as_host(action, args)
+		if replies.is_empty():
+			shown.before = GameState.pitch_runs.duplicate(true)
+			replies.append(_as_host(action, args))
+			shown.after = GameState.pitch_runs
+			GameState.pitch_runs = shown.before
+			return null
+		GameState.pitch_runs = shown.after
+		replies.append(_as_host(action, args))
+		return replies[-1]
+	_throw(world, panel)
+	if replies != ["", Rules.COUNTED] or panel.waiting or panel.note != "" or GameState.pitch_runs[ME].get("shots", []).is_empty():
+		return "A second try broke a throw that counted: %s, %s, %s" % [replies, panel.note, GameState.pitch_runs[ME]]
+	# Another request still waits for its answer. The release waits its turn, for longer than its tries.
+	sent.clear()
+	FarmCommands.remote = func(action: StringName, args: Array) -> Variant:
+		if action == &"pitch_shoe":
+			sent.append(args)
+		return _as_host(action, args)
+	var before: int = GameState.pitch_runs[ME].shots.size()
+	_throw(world, panel, func() -> void: FarmCommands._waiting = true)
+	await panel.get_tree().create_timer(0.3 * (panel.TRIES + 1)).timeout
+	if not sent.is_empty() or not panel.waiting or panel.held or not GameState.pitch_runs[ME].held:
+		FarmCommands._waiting = false
+		return "The release did not wait its turn."
+	FarmCommands._waiting = false
+	await panel.get_tree().create_timer(0.4).timeout
+	if sent.size() != 1 or panel.waiting or panel.note != "" or GameState.pitch_runs[ME].held or GameState.pitch_runs[ME].shots.size() != before + 1:
+		return "The release never had its turn: %d sent." % sent.size()
 	# A held shoe this screen knows nothing of, and one held far too long.
 	FarmCommands.remote = _as_host
 	Rules.advance(GameState, 1)

@@ -25,6 +25,8 @@ const KEEP := 4.0
 const HOLD := 45.0
 const EXPIRE := 90.0
 const LIMIT := 1000000000
+# To a release sent again because the first answer was lost. The panel shows the shoe instead.
+const COUNTED := "That shoe has landed."
 static var _seed: int
 static var _sites: Array[Vector2] = []
 
@@ -97,8 +99,8 @@ static func bram_walk(pit: Vector2, built: Array[Rect2], fixed: Array[Rect2]) ->
 
 
 ## Ground pieces hidden while the pit stands here. Seeded finds, animal homes and survey nails
-## need no such rule: ground every farm keeps clear lies under all three sites
-## (test_no_find_moves_for_the_pit).
+## need no such rule. They are drawn on whole metres. Each of those from which a find would reach
+## a lane, or a family would walk into one, is kept clear whatever the seed (test_no_find_can_lie_in_a_lane).
 static func clearing() -> Dictionary[Vector2i, bool]:
 	return cells(site(GameState), 1.0)
 
@@ -237,6 +239,8 @@ static func play(farm: Node, who: String, n: int, day: int, line: int, mode: int
 		_keep(old, r)
 		farm.pitch_runs[who] = r
 	else:
+		if not landed(r, n).is_empty():
+			return COUNTED
 		if n != r.number or not r.get("held", false) or r.at != at or r.day != day or r.line != line or r.mode != mode:
 			return "That swing has ended."
 		var last := -1 if r.shots.is_empty() else int(r.shots[-1].z)

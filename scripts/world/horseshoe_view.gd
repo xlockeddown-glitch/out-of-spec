@@ -7,6 +7,10 @@ const SAND := Color("#f5bc71")
 const WOOD := Color("#ae5338")
 const DARK := Color("#593c47")
 const PAST := " past"
+# Milliseconds a missed landing stays out: the whole time, and at least this long
+# when the next round already has a shoe down.
+const OUT_MS := 1800
+const GLIMPSE_MS := 600
 const ASIDES := [
 	["The sand caught it.", "Uncertainty: one horseshoe, more or less.", "A small crater. Our very own."],
 	["Close counts here. Quality has filed a complaint.", "Within tolerance. The stake disagrees."],
@@ -100,7 +104,7 @@ func _lamp(at: Vector3) -> void:
 	light.light_color = Color(1.0, 0.84, 0.6)
 	light.light_energy = 2.0
 	light.omni_range = 4.5
-	light.position.y = 0.95
+	light.position = head.position
 	pole.add_child(light)
 	lamps.append(head)
 
@@ -238,12 +242,15 @@ func _process(delta: float) -> void:
 	var active: Array[String] = []
 	for who: String in GameState.pitch_runs:
 		var r: Dictionary = GameState.pitch_runs[who]
-		if _missed(who, r.get("past", {}), r.get("shots", []).size()):
+		var old := _missed(who, r)
+		if old:
 			active.append(who + PAST)
 			_show(who + PAST, r.past.merged({"held": false}))
 		if r.get("at") == center:
 			active.append(who)
 			_show(who, r)
+			# Two rounds never lie in the sand together.
+			sets[who].visible = not (old and _down(r))
 			if who == me:
 				used = r.shots.size() + int(r.held)
 	if active.is_empty() and bram_here():
@@ -255,27 +262,36 @@ func _process(delta: float) -> void:
 		if who not in active:
 			sets[who].free()
 			sets.erase(who)
-	for who: String in heard.keys():
-		if who != "bram" and not GameState.pitch_runs.has(who):
-			heard.erase(who)
+	for book: Dictionary in [heard, late]:
+		for who: String in book.keys():
+			if who != "bram" and not GameState.pitch_runs.has(who.trim_suffix(PAST)):
+				book.erase(who)
 	for i: int in 4:
 		rack[i].visible = i >= used
 
 
 # A round can end or start over between two snapshots. Lay its last shoes out for a
 # moment on any screen that did not see them land.
-func _missed(who: String, past: Dictionary, laid: int) -> bool:
-	if past.get("at") != center or past.age >= Rules.KEEP or laid >= past.shots.size():
+func _missed(who: String, r: Dictionary) -> bool:
+	var past: Dictionary = r.get("past", {})
+	if past.get("at") != center or past.age >= Rules.KEEP or r.get("shots", []).size() >= past.shots.size():
 		return false
 	var now := Time.get_ticks_msec()
 	if heard.get(who, 0) < past.number and late.get(who, [0])[0] != past.number:
 		late[who] = [past.number, now]
-	return late.get(who, [0])[0] == past.number and now - late[who][1] < 1800
+	return late.get(who, [0])[0] == past.number and now - late[who][1] < (GLIMPSE_MS if _down(r) else OUT_MS)
+
+
+# Whether this round has a shoe in the sand.
+func _down(r: Dictionary) -> bool:
+	var flying: bool = not r.get("held", true) and r.age < Rules.FLIGHT and not GameSettings.reduced_effects()
+	return r.get("shots", []).size() > int(flying)
 
 
 func _show(who: String, r: Dictionary) -> void:
 	var group: Node3D = sets[who] if sets.has(who) else _group(who)
 	var past := who.ends_with(PAST)
+	var key := who
 	who = who.trim_suffix(PAST)
 	var still := GameSettings.reduced_effects()
 	var start := ground(Rules.LINE + Vector2(0.42, r.line)) + Vector3.UP * 1.0
@@ -314,8 +330,8 @@ func _show(who: String, r: Dictionary) -> void:
 			continue
 		dent.visible = shot.z < 2
 		dent.position = Vector3(shot.x, 0.23, shot.y)
-		if last and age >= 0 and heard.get(who, -1) != r.number:
-			heard[who] = r.number
+		if last and age >= 0 and heard.get(key, -1) != r.number:
+			heard[key] = r.number
 			if age < 0.45 or past:
 				if sounds.is_empty():
 					sounds.assign([_sound(0), _sound(1), _sound(2)])
