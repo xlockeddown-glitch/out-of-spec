@@ -10,6 +10,7 @@ extends Control
 const BAR_SIZE: Vector2 = Vector2(640, 52)
 ## [PLACEHOLDER] How far one press of up or down moves the catch log, px.
 const LOG_STEP_PX: int = 140
+const DROP_STEP_PX: int = 14
 ## The bag shows this many fish, the best ones; the rest move up as fish are sold.
 const MOST_ROWS: int = 60
 ## At 1024 by 576 with large text, this leaves 154 by 96 screen pixels.
@@ -23,6 +24,10 @@ var _bar: FishingBar
 var _title: Label
 var _info: Label
 var _water: Label  # conditions at the West River or Pucker Lake
+var _tired: HBoxContainer  # the drops and the line for a water that is getting tired
+var _drops: Control
+var _tired_line: Label
+var _tired_day: int = 0
 var _picture: TextureRect
 var _size_line: Label
 ## The Fishing level and rod bonus (x, y) of the last bar each player saw, by farm and player.
@@ -164,6 +169,7 @@ func _ready() -> void:
 	else:
 		GameState.farm_loaded.connect(_on_load)
 		CoopSession.lost.connect(_on_load)
+		GameState.fish_tired_changed.connect(_feel)
 		if not GameState.farm_loaded.is_connected(_forget_seen):
 			GameState.farm_loaded.connect(_forget_seen)
 		_watch_spot = Fishing.at_spot(GameState, GameState.local_player_id, _spot)
@@ -371,6 +377,20 @@ func _build_bar(column: VBoxContainer) -> void:
 	_water = ScopeTheme.label("", ScopeTheme.CARD_INK_MUTED, 18)
 	_water.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_water)
+	_tired = HBoxContainer.new()
+	_tired.add_theme_constant_override(&"separation", 10)
+	column.add_child(_tired)
+	_drops = Control.new()
+	_drops.custom_minimum_size = Vector2(Fishing.rest_after() * DROP_STEP_PX, 16)
+	_drops.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_drops.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_drops.draw.connect(_draw_drops)
+	_tired.add_child(_drops)
+	_tired_line = ScopeTheme.label("", ScopeTheme.CARD_INK, 18)
+	_tired_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_tired_line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tired.add_child(_tired_line)
+	_tired.hide()
 	var pole: Dictionary = GameState.fishing_poles.get(GameState.local_player_id, {})
 	if pole.get("kind") == "own":
 		var line: String = "Your pole: Steady %s, Smooth %s, Reach %s" % [MinigameScore.grade_name(pole.parts.rod),
@@ -406,6 +426,40 @@ func _build_bar(column: VBoxContainer) -> void:
 	var bag_button: Button = ScopeTheme.button("BAG AND SELL", 22)
 	bag_button.pressed.connect(func() -> void: _go_to(FishingUI.open_bag(get_parent())))
 	_buttons.add_child(bag_button)
+
+
+## How the water feels, and no CAST AGAIN while it rests. Nothing takes the focus unless it sat there.
+func _feel() -> void:
+	_tired_day = GameClock.get_day_index()
+	var player: String = GameState.local_player_id
+	var line: String = Fishing.tired_line(GameState, player, _spot)
+	_tired_line.text = line
+	_tired.visible = line != ""
+	_drops.queue_redraw()
+	var rests: bool = line.begins_with(Fishing.RESTING)
+	var held: bool = _again.has_focus()
+	_again.disabled = rests
+	_again.tooltip_text = Fishing.RESTING if rests else ""
+	_again.focus_mode = Control.FOCUS_NONE if rests else Control.FOCUS_ALL
+	if rests:
+		if not _playing and not _landing and _splash <= 0.0:
+			_again.show()
+		if held:
+			_focus_next()
+
+
+## One drop for each fish the water still has today: full ones are filled, the rest are outlines.
+func _draw_drops() -> void:
+	var left: int = Fishing.rest_after() - Fishing.landed_today(GameState, GameState.local_player_id,
+		Fishing.water_here(GameState, GameState.local_player_id, _spot))
+	for i: int in Fishing.rest_after():
+		var at := Vector2(i * DROP_STEP_PX + 5, 10)
+		var drop := PackedVector2Array([at + Vector2(0, -10), at + Vector2(4, -2), at + Vector2(3, 3), at + Vector2(0, 5),
+			at + Vector2(-3, 3), at + Vector2(-4, -2)])
+		if i < left:
+			_drops.draw_colored_polygon(drop, ScopeTheme.TEAL)
+		drop.append(drop[0])
+		_drops.draw_polyline(drop, ScopeTheme.CARD_INK_MUTED, 1.0)
 
 
 ## Hidden art takes no space on a cast, a miss or a bottle note.
@@ -523,6 +577,7 @@ func _cast() -> void:
 	_picture.texture = null
 	_water.text = Fishing.water_text(GameState, GameState.local_player_id, _spot)
 	_water.visible = _water.text != ""
+	_feel()
 	var bite: Variant = await FarmCommands.request(&"fish_bite", [_spot])
 	# A reply to an older cast describes a bite the host may have cancelled since.
 	if not is_inside_tree() or is_queued_for_deletion() or mine != _cast_count:
@@ -540,8 +595,10 @@ func _cast() -> void:
 		if bite.get("escaped", false):
 			_hot = false
 			_title.text = Fishing.spot_name(_spot).to_upper()
-		_info.text = str(bite.get("reason", "No bite."))
-		_again.visible = bite.get("escaped", false) or bite.get("retry", false)
+		# A resting water's line above already says why.
+		_info.text = "" if bite.get("resting", false) else str(bite.get("reason", "No bite."))
+		_again.visible = bite.get("escaped", false) or bite.get("retry", false) or bite.get("resting", false)
+		_feel()
 		_focus_next()
 		return
 	if not valid_bonus(bite) or not bite.get("style") is String or bite.style not in FishingBar.STYLES or not bite.get("special") is bool \
@@ -659,6 +716,8 @@ func _process(delta: float) -> void:
 	if _watch_spot and not Fishing.at_spot(GameState, GameState.local_player_id, _spot):
 		close()
 		return
+	if _tired != null and GameClock.get_day_index() != _tired_day:
+		_feel()  # dawn, or the clock put back
 	if _bag_mode and not _busy and GameClock.get_day_index() != _bag_day:
 		_refill()  # dawn: full prices and a new order
 	if _armed != null and not _busy and Fishing.quote(GameState, GameState.local_player_id, _armed_species) != _armed_deal:
@@ -737,6 +796,7 @@ func _reel() -> void:
 	else:
 		_info.text = str(got.get("reason", "It got away.")) if got is Dictionary else "It got away."
 	_again.visible = true
+	_feel()
 	_focus_next()
 
 
@@ -813,7 +873,10 @@ func _focus_next() -> void:
 	if _playing:
 		_track.grab_focus()
 	else:
-		(_again if _again.visible else _close).grab_focus()
+		if _again.visible and _again.disabled:
+			(_buttons.get_child(1) as Control).grab_focus()
+		else:
+			(_again if _again.visible else _close).grab_focus()
 
 
 ## The log or the bag is up; when it closes the pad comes back here.

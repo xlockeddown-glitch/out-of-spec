@@ -1149,6 +1149,50 @@ static func still_wanted(gs: Node, player: String, spot_id: String, key: String)
 	return false
 
 
+## The water `player` would fish now from `spot_id`.
+static func water_here(gs: Node, player: String, spot_id: String) -> String:
+	return water_key(spot_id, water(gs, player, spot_id))
+
+
+## How the water feels before the cast, or "" while it is fresh.
+static func tired_line(gs: Node, player: String, spot_id: String) -> String:
+	var key: String = water_here(gs, player, spot_id)
+	var landed: int = landed_today(gs, player, key)
+	if resting(gs, player, spot_id, key):
+		var other: String = lively_water(gs, player, key)
+		return RESTING + " " + ("%s is still lively." % other if other != "" else "They'll be back in the morning.")
+	var left: int = rest_after() - landed
+	if left > 0 and left <= 3:
+		return "Nearly quiet here. %s more before this water rests." % SP811.integer(left)
+	if tired_pct(landed) < 100:
+		return "The fish here are getting wary. Less practice from each one."
+	return ""
+
+
+## The nearest other surface water on the farm map that `player` can fish now, or "".
+static func lively_water(gs: Node, player: String, from: String) -> String:
+	var waters: Array = [
+		["farm_tank", "farm_tank", "The tank", Vector2.ZERO],
+		["west_river", WEST_RIVER, "The West River", WestRiver.bridge_at()],
+		["west_river_lake", WEST_RIVER, "The lake", Vector2(WestRiver.LINE[-1].x, WestRiver.LINE[-1].y)],
+		[FORD_POOL, FORD_POOL, "The ford pool", Terrain.WASH_AT],
+		[PUCKER_LAKE, PUCKER_LAKE, "Pucker Lake", PuckerLake.CENTER],
+	]
+	var here: Vector2 = Vector2.ZERO
+	for row: Array in waters:
+		if row[0] == from:
+			here = row[3]
+	waters.sort_custom(func(a: Array, b: Array) -> bool: return here.distance_squared_to(a[3]) < here.distance_squared_to(b[3]))
+	for row: Array in waters:
+		if row[0] == from or cast_problem(gs, player, row[1]) != "" or resting(gs, player, row[1], row[0]):
+			continue
+		# Pucker Lake is named only to someone who has heard of it.
+		if row[1] == PUCKER_LAKE and str(gs.pucker_state.get("mark", "none")) == "none" and pucker_catches(gs, player) == 0:
+			continue
+		return row[2]
+	return ""
+
+
 ## Some species share the same daily price steps.
 static func sold_key(species_id: String) -> String:
 	return str(species(species_id).get("sold_as", species_id))
