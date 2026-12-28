@@ -598,11 +598,10 @@ func _cast() -> void:
 		if bite.get("escaped", false):
 			_hot = false
 			_title.text = Fishing.spot_name(_spot).to_upper()
-		# A resting water's line above already says why.
-		# A resting water's line above already says why; where casting stays open, an ordinary fish just passes by.
-		_info.text = "" if _again.disabled else ("Nothing bit that time. Cast again." if bite.get("resting", false) else str(bite.get("reason", "No bite.")))
 		_again.visible = bite.get("escaped", false) or bite.get("retry", false) or bite.get("resting", false)
 		_feel()
+		# A resting water's line above already says why; where casting stays open, an ordinary fish just passes by.
+		_info.text = "" if _again.disabled else ("Nothing bit that time. Cast again." if bite.get("resting", false) else str(bite.get("reason", "No bite.")))
 		_focus_next()
 		return
 	if not valid_bonus(bite) or not bite.get("style") is String or bite.style not in FishingBar.STYLES or not bite.get("special") is bool \

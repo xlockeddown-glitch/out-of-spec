@@ -169,9 +169,9 @@ func test_a_resting_water_refuses_only_ordinary_bites() -> String:
 	for attempt: int in 10:
 		if not refused.get("ok", false):
 			break
-		before = var_to_str([gs.action_counts, gs._angling, gs.fish_tired])
+		before = _kept(gs)
 		refused = Fishing.bite(gs, ME, "farm_tank")
-	if refused.get("ok", false) or not refused.get("resting", false) or before != var_to_str([gs.action_counts, gs._angling, gs.fish_tired]):
+	if refused.get("ok", false) or not refused.get("resting", false) or before != _kept(gs):
 		problems.append("The 16th bite should be refused and change nothing: %s" % refused)
 
 	gs.downstream_state.marks.append("fish")
@@ -203,6 +203,9 @@ func test_a_resting_water_refuses_only_ordinary_bites() -> String:
 	gs.downstream_state.marks.erase("fish")
 	gs.fish_log[ME] = {"red_mud_minnow": {"count": 1}}
 	gs.quest_state["the_old_one"] = _quest(gs)
+	# These stories are exactly what still_wanted checks, so the water never rests while they wait.
+	if Fishing.resting(gs, ME, "west_river_lake", "west_river_lake"):
+		problems.append("A lake with the Old One's ask open does not rest.")
 	var old: Dictionary = Fishing.bite(gs, ME, "west_river")
 	if old.get("species") != DownstreamCase.OLD_ONE:
 		problems.append("The Old One must bite at a resting lake: %s" % old)
@@ -217,11 +220,15 @@ func test_a_resting_water_refuses_only_ordinary_bites() -> String:
 	gs.player_quest_state.erase(ME)
 	gs.downstream_state.marks.erase("fish")
 	gs.fish_log.erase(ME)
+	if Fishing.resting(gs, ME, "west_river", "west_river"):
+		problems.append("Until the first river fish, the river does not rest.")
 	if not Fishing.bite(gs, ME, "west_river").get("ok", false):
 		problems.append("The story's first river fish must still bite.")
 	_count(gs, "pucker_lake", 15)
 	gs.pucker_state["mark"] = "met"
 	_stand(gs, Vector2(PuckerLake.CENTER.x, PuckerLake.CENTER.y))
+	if Fishing.resting(gs, ME, "pucker_lake", "pucker_lake"):
+		problems.append("Until the sample is taken, Pucker's lake does not rest.")
 	var sample: Dictionary = Fishing.bite(gs, ME, "pucker_lake")
 	if not sample.get("ok", false) or not sample.get("promised", false):
 		problems.append("A promised Pucker bite must not be refused.")
@@ -247,10 +254,14 @@ func _plain_day(gs: Node, spot_id: String) -> void:
 			return
 
 
-## A refused bite uses no cast number, so a test that wants the next fish moves it on by hand.
-func _next_cast(gs: Node) -> void:
-	var counts: Dictionary = gs.action_counts.get_or_add(ME, {})
-	counts["fish_cast"] = {"count": int(counts.get("fish_cast", {}).get("count", 0)) + 1, "xp": 0}
+## What a refused bite may not change: counts, the tired water and the line's own streak (not the host-only refusal count).
+func _kept(gs: Node) -> String:
+	var line: Dictionary = (gs._angling.get(ME, {}) as Dictionary).duplicate()
+	line.erase("refused")
+	line.erase("refused_at")
+	if not line.has("casts"):
+		line.clear()
+	return var_to_str([gs.action_counts, line, gs.fish_tired])
 
 
 func test_a_resting_water_keeps_todays_order_and_the_page_agrees() -> String:
@@ -267,7 +278,7 @@ func test_a_resting_water_keeps_todays_order_and_the_page_agrees() -> String:
 	var took: int = 0
 	var refused: int = 0
 	for n: int in 200:
-		var before: String = var_to_str([gs.action_counts, gs._angling, gs.fish_tired])
+		var before: String = _kept(gs)
 		var bite: Dictionary = Fishing.bite(gs, ME, "farm_tank")
 		if bite.get("ok", false):
 			took += 1
@@ -275,9 +286,8 @@ func test_a_resting_water_keeps_todays_order_and_the_page_agrees() -> String:
 				problems.append("Only the order bites at a resting water, not %s." % bite.species)
 		else:
 			refused += 1
-			if not bite.get("resting", false) or before != var_to_str([gs.action_counts, gs._angling, gs.fish_tired]):
+			if not bite.get("resting", false) or before != _kept(gs):
 				problems.append("An ordinary bite is refused and changes nothing: %s" % bite)
-			_next_cast(gs)
 	if took == 0 or refused == 0:
 		problems.append("Expected the order and refusals in 200 casts: %d and %d." % [took, refused])
 	# The river's hinted kind: the page and the host agree on every day.
@@ -292,8 +302,6 @@ func test_a_resting_water_keeps_todays_order_and_the_page_agrees() -> String:
 		for n: int in 100:
 			var tried: Dictionary = Fishing.bite(gs, ME, "west_river")
 			seen_ok = seen_ok or tried.get("ok", false)
-			if not tried.get("ok", false):
-				_next_cast(gs)
 		var shut: bool = Fishing.shut(gs, ME, "west_river", "west_river")
 		opened += 1 if seen_ok else 0
 		if seen_ok and shut:
@@ -301,6 +309,49 @@ func test_a_resting_water_keeps_todays_order_and_the_page_agrees() -> String:
 			break
 	if opened == 0:
 		problems.append("No day had a hinted or ordered river kind.")
+	_done(gs)
+	return "\n".join(problems)
+
+
+## Casting again at a resting water with a promised fish open must not roll the same refusal for ever.
+func test_a_refused_cast_rolls_again_and_the_promised_fish_comes() -> String:
+	var problems: Array[String] = []
+	var gs: GameStateScript = _state()
+	gs.downstream_state.marks.append("fish")
+	gs.fish_log[ME] = {"red_mud_minnow": {"count": 12}}
+	var runs: Array[int] = []
+	for spot_id: String in ["farm_tank", "west_river"]:
+		_stand(gs, WestRiver.bridge_at() if spot_id == "west_river" else Vector2(18.5, 7.0))
+		for day: int in range(2, 62):
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 12.0)
+			gs._angling.erase(ME)
+			_count(gs, spot_id, 15)
+			if not Fishing.promised_open(gs, ME, spot_id):
+				continue
+			var cast: int = gs.action_count("fish_cast", ME)
+			var tried: int = 0
+			var came: Dictionary = {}
+			var seen: Dictionary = {}
+			while tried < 20 and came.is_empty():
+				tried += 1
+				var bite: Dictionary = Fishing.bite(gs, ME, spot_id)
+				if bite.get("ok", false):
+					came = bite
+				else:
+					seen[str(gs._angling.get(ME, {}).get("refused", 0))] = true
+			if came.is_empty() or not came.get("promised", false):
+				problems.append("%s day %d: no promised fish in 20 casts." % [spot_id, day])
+				continue
+			if gs.action_count("fish_cast", ME) != cast + 1 or gs._angling[ME].has("refused"):
+				problems.append("%s day %d: refusals must not use the cast number, and the fish ends the run." % [spot_id, day])
+			runs.append(tried)
+	if runs.is_empty():
+		problems.append("No day had a promised fish at a resting water.")
+	runs.sort()
+	var worst: int = runs[-1] if not runs.is_empty() else 0
+	print("S832 casts to the promised fish over %d days: median %d, worst %d" % [runs.size(), runs[runs.size() / 2] if not runs.is_empty() else 0, worst])
+	if worst > Fishing.RETRIES_BEFORE_PROMISED + 1:
+		problems.append("The promised fish took %d casts." % worst)
 	_done(gs)
 	return "\n".join(problems)
 
@@ -390,6 +441,10 @@ func test_the_ford_pool_fishes_from_every_side() -> String:
 	if gs.action_count("fish_west_river", ME) != 2 or gs.action_count("fish_ford_pool", ME) != 3 or Fishing.river_catches(gs, ME) != 2 \
 			or gs._angling.get(ME, {}).has("caught_day"):
 		problems.append("Two river kinds make two on the counter, and the river is not marked fished.")
+	# Small fry that live in the river too pay their own count there, so at the pool they add nothing to the river's.
+	var fry: Dictionary = _land(gs, "ford_pool", "dust_bunny")
+	if not fry.get("ok", true) or gs.action_count("fish_west_river", ME) != 2:
+		problems.append("A dust bunny from the pool must not move the river counter: %d" % gs.action_count("fish_west_river", ME))
 	if not str(Fishing.log_lines(gs, ME)).contains("Ford pool"):
 		problems.append("The log should name the Ford pool.")
 	GameState.fishing_poles = poles

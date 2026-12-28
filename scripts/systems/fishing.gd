@@ -721,10 +721,13 @@ static func bite(gs: Node, player: String, spot_id: String) -> Dictionary:
 		return { "ok": false, "reason": why }
 	var cast: int = gs.action_count("fish_cast", player) + 1
 	var rng := RandomNumberGenerator.new()
-	# The species and junk checks also decide whether the line can slip.
-	rng.seed = ZoneDepth.stream(gs.world_seed, "bite_" + player, cast, GameClock.get_day_index())
-	var here: Dictionary = water(gs, player, spot_id)
 	var seen: Dictionary = gs._angling.get(player, {})
+	# Refused casts at a resting water that still has a promised fish do not move the cast number,
+	# so a host-only count of them (never saved) changes the roll; it is zero for every normal cast.
+	var refused: int = int(seen.get("refused", 0)) if seen.get("refused_at") == spot_id else 0
+	# The species and junk checks also decide whether the line can slip.
+	rng.seed = ZoneDepth.stream(gs.world_seed, "bite_" + player + ("_retry%d" % refused if refused > 0 else ""), cast, GameClock.get_day_index())
+	var here: Dictionary = water(gs, player, spot_id)
 	var streak: int = int(seen.get("streak", 0)) if seen.get("spot") == spot_id else 0
 	var id: String = base_pick(spot_id, level, rng, here, streak)
 	# Slice 391: while its quest is open, the Old One takes any line cast in the lake.
@@ -735,10 +738,24 @@ static func bite(gs: Node, player: String, spot_id: String) -> Dictionary:
 		return { "ok": false, "reason": "Nothing bites here yet." }
 	promised = promised or promised_bite(gs, player, id, spot_id, level)
 	var key: String = water_key(spot_id, here)
-	# A resting water changes nothing: no cast number, no streak.
+	# A resting water changes nothing: no cast number, no streak, no bait.
 	if not promised and resting(gs, player, spot_id, key):
-		return { "ok": false, "resting": true, "reason": RESTING }
+		if not promised_open(gs, player, spot_id):
+			return { "ok": false, "resting": true, "reason": RESTING }
+		# Casting stayed open for a promised fish. The next cast rolls anew, and the 8th in a row brings it.
+		if refused < RETRIES_BEFORE_PROMISED:
+			var kept: Dictionary = gs._angling.get_or_add(player, {"spot": spot_id})
+			kept["refused_at"] = spot_id
+			kept["refused"] = refused + 1
+			return { "ok": false, "resting": true, "reason": RESTING }
+		for want: String in eligible(spot_id, level, here):
+			if promised_bite(gs, player, want, spot_id, level):
+				id = want
+				promised = true
+				break
 	var memory: Dictionary = gs._angling.get_or_add(player, {})
+	memory.erase("refused")
+	memory.erase("refused_at")
 	memory.spot = spot_id
 	memory.streak = streak
 	memory.casts = int(memory.get("casts", 0)) + 1
@@ -857,7 +874,8 @@ static func apply_reply(gs: Node, player: String, got: Dictionary) -> void:
 ## A river kind landed in the ford pool counts once for the river's quest counter, with no XP of its own.
 ## Nothing else about the West River (the fished day, the streak) is touched.
 static func _river_kind_at_pool(gs: Node, player: String, spot_id: String, species_id: String) -> void:
-	if spot_id != FORD_POOL or not WEST_RIVER in (species(species_id).get("spots", []) as Array):
+	# Small fry pay their own count at the river, so they add nothing here either.
+	if spot_id != FORD_POOL or species(species_id).get("page") == "fry" or not WEST_RIVER in (species(species_id).get("spots", []) as Array):
 		return
 	var row: Dictionary = (gs.action_counts.get_or_add(player, {}) as Dictionary).get_or_add("fish_west_river", { "count": 0, "xp": 0 })
 	row["count"] = int(row["count"]) + 1
@@ -1137,6 +1155,8 @@ static func resting(gs: Node, player: String, spot_id: String, key: String) -> b
 	return landed_today(gs, player, key) >= rest_after() and not still_wanted(gs, player, spot_id, key)
 
 
+## Refused ordinary bites in a row, at a resting water whose promised fish is still open, before that fish comes.
+const RETRIES_BEFORE_PROMISED: int = 7
 const OPEN_REASON: String = "Today's order and a fish you are hoping to meet can still bite, so you may cast."
 
 
