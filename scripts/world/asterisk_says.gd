@@ -75,3 +75,7 @@ static func place(farm: Node, slot: int, day: int) -> Vector2:
 				and not nails.any(func(p: Vector2) -> bool: return p.distance_to(at) < 3):
 			return at
 	return Vector2.INF
+
+# The pose can reach a friend before the farm. Send the exact grid cell.
+static func pose_id(turn: Dictionary) -> String:
+	return str(KnockStones.pose_id(turn.at).to_int() / 10)
