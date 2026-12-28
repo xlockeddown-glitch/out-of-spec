@@ -86,15 +86,22 @@ func toggle_farm_dome() -> void:
 		airlock_to(exit_path())
 		return
 	if current == null or current.scene_file_path == FARM_SCENE:
-		var door: Dictionary = GameState.dome_door_check(GameState.local_player_id)
-		if not door.ok:
-			GameState.phone_message.emit(door.line)
-			return
-		airlock_to(DOME_SCENE)
+		var refusal: String = enter_dome()
+		if refusal != "":
+			GameState.phone_message.emit(refusal)
 		return
 	if CoopWalkers.away_from_own_rover():
 		return  # only the rover goes anywhere
 	airlock_to(DOME_SCENE)
+
+
+## In at the dome's door from the farm: the keys, the phone's button and a click all come here.
+## Returns "" or the line that says how far the door is.
+func enter_dome() -> String:
+	var door: Dictionary = GameState.dome_door_check(GameState.local_player_id)
+	if door.ok:
+		airlock_to(DOME_SCENE)
+	return door.line
 
 
 ## Where the dome's airlock leads. The tunnels only while a rover is there for

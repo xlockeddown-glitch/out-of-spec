@@ -114,24 +114,25 @@ func tick_ready() -> bool:
 func handle_ready_input(event: InputEvent) -> bool:
 	if not _ready_gate:
 		return false
+	# CLOSE keeps its own clicks, its own releases and, while it has the focus, its own keys.
 	if event.is_action_released(&"interact") or event.is_action_released(&"ui_accept") \
 			or (event is InputEventMouseButton and not event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
 		_ready_released = true
-		accept_event()
 		return true
-	if not _ready_released or event.is_echo():
-		if event.is_pressed():
-			accept_event()
+	var on_track: bool
+	if event is InputEventMouseButton:
+		on_track = event.button_index == MOUSE_BUTTON_LEFT and _track.get_global_rect().has_point(event.position)
+	else:
+		on_track = _track.has_focus() and (event.is_action_pressed(&"interact", true) or event.is_action_pressed(&"ui_accept", true))
+	if not on_track:
 		return true
-	if event.is_action_pressed(&"interact") or event.is_action_pressed(&"ui_accept") \
-			or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _track.get_global_rect().has_point(event.position)):
-		accept_event()
+	accept_event()
+	if _ready_released and not event.is_echo():
 		_ready_gate = false
 		var cb: Callable = _ready_cb
 		_ready_cb = Callable()
 		if cb.is_valid():
 			cb.call()
-		return true
 	return true
 
 

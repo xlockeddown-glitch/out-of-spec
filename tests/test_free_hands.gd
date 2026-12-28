@@ -135,6 +135,12 @@ func _true_refusals(farm: GameStateScript, _guest: Node) -> String:
 	var r_line: Dictionary = farm.knock_start(0, day, 0, ME)
 	if bool(r_line.get("ok", false)) or str(r_line.get("reason", "")) != "Reel in your line first.":
 		return "Expected line refusal, got: %s" % r_line
+	var find: Dictionary = Forage.for_day(farm.world_seed, day)[0]
+	_walk(ME, find.at)
+	var r_find: Dictionary = farm.forage_start(str(find.id), day, 0, true, ME)
+	if bool(r_find.get("ok", false)) or str(r_find.get("reason", "")) != "Reel in your line first." or farm.take_forage(str(find.id), day, ME) != "Reel in your line first.":
+		return "Expected line refusal at a find, got: %s" % r_find
+	_walk(ME, stone_at)
 	farm.fish_cancel(ME)
 
 	# 2. Cup in hand refuses with drink message.

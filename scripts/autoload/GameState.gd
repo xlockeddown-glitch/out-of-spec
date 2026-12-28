@@ -10660,6 +10660,16 @@ func dome_door_spot() -> Vector2:
 	return StationLayout.site_at("cal_lab")
 
 
+## Host: whoever walked into the dome comes out on foot at its door, also after a load or
+## a rejoin, or after the walkers were cleared while they were inside. With their own
+## rover away they get no walker, as at the pad (_stand_at_pad says why).
+func stand_at_dome_door(player_id: String) -> void:
+	if not dome_on_foot.get(player_id, false) or _walkers().is_out(player_id) or rover_is_away(rover_for(player_id)):
+		return
+	var door: Vector2 = dome_door_spot()
+	_walkers().stand(player_id, Vector3(door.x, Terrain.height(door, dug), door.y))
+
+
 func dome_door_check(player_id: String = "", slack_m: float = 0.0) -> Dictionary:
 	var who: String = _player(player_id)
 	var door: Vector2 = dome_door_spot()
@@ -10676,9 +10686,10 @@ func dome_door_check(player_id: String = "", slack_m: float = 0.0) -> Dictionary
 		if p is Vector3:
 			from = Vector2((p as Vector3).x, (p as Vector3).z)
 	else:
-		var rid: String = rover_for(who)
+		var rid: String = walkers.borrowed.get(who, rover_for(who))
 		if rover_is_away(rid):
-			return {"ok": false, "at": door, "from": Vector2.INF, "on_foot": false, "reach_m": DOME_TRACTOR_REACH_M, "line": "The tractor is not on the farm."}
+			# Neither on foot nor in a tractor (see _stand_at_pad): there is nothing to walk up with.
+			return {"ok": true, "at": door, "from": Vector2.INF, "on_foot": false, "reach_m": reach_m, "line": ""}
 		var rpos: Variant = _rover_pose_now(rid)
 		if rpos is Vector3:
 			from = Vector2((rpos as Vector3).x, (rpos as Vector3).z)
@@ -10789,7 +10800,12 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 		# but only for a place the farm has really opened and a depth the rover has really reached.
 		_note_player_visit(_player(player_id), place)
 		_note_player_depth(_player(player_id), place, depth)
-	if place != ZonePresence.DOME:
+	if place == ZonePresence.DOME:
+		if dome_on_foot.get(_player(player_id), false) and not FarmCommands.guest:
+			_walkers().went_into_dome(_player(player_id))
+	else:
+		if place == ZonePresence.FARM and not FarmCommands.guest:
+			stand_at_dome_door(_player(player_id))
 		dome_on_foot.erase(_player(player_id))
 	if place == ZonePresence.FARM:
 		CoopWalkers.heard(player_id)  # a traveller back on foot has spoken: the silence clock starts
@@ -21130,7 +21146,7 @@ func forage_finish(ticket: int, quality: int, player_id: String = "") -> Diction
 	forage_cancel(who)
 	if quality < 0 or quality > 1000 or not ForageBar.BEATS.has(play.style) or play.mode not in MinigameSettings.Mode.values() \
 			or (play.mode == MinigameSettings.Mode.OFF and quality != MiningBar.OFF_SCORE) \
-			or not MiningBar.beats_in_time(ForageBar.BEATS[play.style], Time.get_ticks_msec() - play.started, play.mode):
+			or not ForageBar.in_time(play.style, Time.get_ticks_msec() - play.started, play.mode):
 		return over
 	var good: String = Forage.good(play.id.get_slice("_", 0))
 	var why: String = _forage_problem(play.id, play.day, who)
@@ -21159,6 +21175,8 @@ func take_forage(find_id: String, layout_day: int, player_id: String = "") -> St
 func _forage_problem(find_id: String, layout_day: int, who: String) -> String:
 	if who in _knocking:
 		return "Free your hands first."
+	if who in _fish_bites or _walkers().lines.has(who):
+		return "Reel in your line first."
 	var day: int = GameClock.get_day_index()
 	if FarmCommands.guest or place_of(who) != ZonePresence.FARM or not _walkers().is_out_on_farm(who):
 		return "Walk over to pick it up."

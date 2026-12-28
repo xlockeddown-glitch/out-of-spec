@@ -766,7 +766,7 @@ func _refresh_keys() -> void:
 	_keys_known = true
 	_keys_pad = Controls.shown_pad()
 	_zero_button.text = "ZERO STEERING  [%s]" % Controls.short_prompt(&"rover_zero_steering")
-	_dome_button.text = "ENTER DOME  [%s]" % Controls.short_prompt(&"swap_scene")
+	_dome_button.text = _dome_words()
 	_slot_spool_button.text = "INSTALL SILK SPOOL  [%s]" % Controls.short_prompt(&"install_spool")
 	_wrap_encoder_button.text = "WRAP ENCODER  [%s]" % Controls.short_prompt(&"wrap_encoder")
 	set_loom(_loom_problem)
@@ -2242,11 +2242,15 @@ func set_battery(charge: float) -> void:
 	_show_readings()
 
 
+func _dome_words() -> String:
+	return "ENTER DOME  [%s]" % Controls.short_prompt(&"swap_scene")
+
+
 ## Slice 443: ENTER DOME is gray while the airlock would refuse, as for someone too far away.
 func set_dome_usable(usable: bool, away_line: String = "") -> void:
 	if _dome_button.disabled == usable:
 		_dome_button.disabled = not usable
-	var want: String = "ENTER DOME" if usable or away_line == "" else away_line
+	var want: String = _dome_words() if usable or away_line == "" else away_line
 	if _dome_button.text != want:
 		_dome_button.text = want
 	var tip: String = "" if usable or away_line == "" else "Point arrow to dome door"

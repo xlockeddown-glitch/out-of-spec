@@ -35,8 +35,6 @@ var _prompt_said_at: int = 0
 const PROMPT_AGAIN_MS: int = 3000
 ## How near (x, z) a walker stands to a placed prop to read it [PLACEHOLDER].
 const PROP_REACH_M: float = 2.5
-## This near the dome's door, E on foot answers for the door [PLACEHOLDER].
-const DOME_DOOR_REACH_M: float = 4.0
 const VERB_LOOK: String = "Look"  # [PLACEHOLDER]
 const SENTINEL_QUEST: String = "masa_sticky_catch"
 const SENTINEL_LINE: String = "npcs/masa/quests/masa_sticky_catch_out"
@@ -354,14 +352,8 @@ func _ready() -> void:
 		_leave_burrow_end()
 	elif SingingCave.take_arrival():
 		_leave_cave()
-	elif GameState.dome_on_foot.get(GameState.local_player_id, false) and not CoopWalkers.is_out(GameState.local_player_id):
-		# Walked into the dome, and a load forgot where they stood: back to the door, on foot.
-		var door: Vector2 = GameState.dome_door_spot()
-		var door_spot := Vector3(door.x, Terrain.height(door, GameState.dug), door.y)
-		if FarmCommands.guest:
-			CoopWalkers.went_out(door.x, door.y)
-		else:
-			CoopWalkers.stand(GameState.local_player_id, door_spot)
+	elif not FarmCommands.guest:  # a guest waits for the host's word on where they stand
+		GameState.stand_at_dome_door(GameState.local_player_id)
 	_sync_other_rovers()
 	GameState.rovers_changed.connect(_sync_other_rovers)
 	GameState.farm_loaded.connect(_on_farm_loaded_rovers)
@@ -4184,7 +4176,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			for pressed: StringName in FARM_KEYS + ON_FOOT_REFUSED:
 				if event.is_action_pressed(pressed):
 					get_viewport().set_input_as_handled()
-					_refuse_on_foot(_on_foot_key(pressed))
+					var about: StringName = _on_foot_key(pressed)
+					if about == &"swap_scene":
+						_go_to_dome()
+					else:
+						_refuse_on_foot(about)
 					break
 	elif away and event.is_action_pressed(&"interact"):
 		# The rover is already in the tunnels: joining it is no new trip, so no
@@ -4812,11 +4808,9 @@ func _on_wheels_changed() -> void:
 
 
 func _go_to_dome() -> void:
-	var door: Dictionary = GameState.dome_door_check(GameState.local_player_id)
-	if not door.ok:
-		_hud.push_log(door.line, true)
-		return
-	SceneSwitcher.airlock_to(SceneSwitcher.DOME_SCENE)
+	var refusal: String = SceneSwitcher.enter_dome()
+	if refusal != "":
+		_hud.push_log(refusal, true)
 
 
 ## F: out of the stopped rover, back in from nearby, ride another rover, or hop off.

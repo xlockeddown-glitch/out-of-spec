@@ -489,7 +489,7 @@ func test_the_dome_on_foot_says_it_takes_the_tractor() -> String:
 		var said: bool = _all_text(hud).contains("Dome door:") or str(hud.get(&"_log_lines")).contains("Dome door:")
 		_stand(GameState.dome_door_spot())
 		await _frames(3)
-		var foot_lit: bool = not button.disabled and button.text == "ENTER DOME"
+		var foot_lit: bool = not button.disabled and button.text.begins_with("ENTER DOME  [")
 		GameState.tractor_job = GameState.TRACTOR_JOB_DONE
 		CoopWalkers.out.clear()
 		var rover_id: String = GameState.rover_for(HOST)
@@ -497,11 +497,72 @@ func test_the_dome_on_foot_says_it_takes_the_tractor() -> String:
 		GameState.park_rover(rover_id, Transform3D(Basis.IDENTITY, Vector3(door.x, 0.0, door.y)))
 		(farm.get(&"_rover") as Node3D).global_position = Vector3(door.x, 0.0, door.y)
 		await _frames(3)
-		var lit: bool = not button.disabled and button.text == "ENTER DOME"
+		var lit: bool = not button.disabled and button.text.begins_with("ENTER DOME  [")
 		_shut(farm)
 		if not gray or not far_text.begins_with("Dome door:") or not foot_lit or not lit:
 			return "ENTER DOME state wrong: gray=%s far='%s' foot_lit=%s lit=%s." % [gray, far_text, foot_lit, lit]
 		return "" if said else "Dome from far away does not say where the door is.")
+
+
+## Every way in on foot: the keyboard's and the pad's own events, the phone's button and a
+## click on the door. At the door each goes in, from afar none does.
+func test_every_way_into_the_dome_on_foot() -> String:
+	return await _new_game(func() -> String:
+		var held: Array = [SceneSwitcher.swap_hook, SceneSwitcher.fake_scene_path, SceneSwitcher._busy, SceneSwitcher._airlock_pending]
+		var went: Array[String] = []
+		SceneSwitcher.swap_hook = func(path: String) -> void: went.append(path)
+		SceneSwitcher.fake_scene_path = SceneSwitcher.FARM_SCENE
+		SceneSwitcher._busy = false
+		SceneSwitcher._airlock_pending = false
+		var farm: Node = await _open()
+		var hud: Node = farm.get(&"_hud")
+		var ways: Dictionary = {}
+		for action: StringName in [&"swap_scene", &"interact"]:
+			for event: InputEvent in InputMap.action_get_events(action):
+				if event is InputEventKey or event is InputEventJoypadButton:
+					ways["%s %s" % [action, event.as_text()]] = event
+		ways["the phone's button"] = null
+		ways["a click on the door"] = null
+		var door: Vector2 = GameState.dome_door_spot()
+		var out: String = ""
+		for near: bool in [false, true]:
+			_stand(door + Vector2(0.0, 1.0 if near else 20.0))
+			await _settle()
+			await _frames(3)
+			var line: String = str(GameState.dome_door_check(HOST).line)
+			for way: String in ways:
+				went.clear()
+				hud.set(&"_log_lines", PackedStringArray())
+				if ways[way] is InputEvent:
+					for down: bool in [true, false]:
+						var event: InputEvent = ways[way].duplicate()
+						event.device = 0
+						event.set(&"pressed", down)
+						_tree().root.push_input(event)
+				elif way.begins_with("the phone"):
+					var click := InputEventMouseButton.new()
+					click.button_index = MOUSE_BUTTON_LEFT
+					click.pressed = true
+					var button: Button = hud.get(&"_dome_button")
+					if button.disabled:
+						button.gui_input.emit(click)
+					else:
+						button.pressed.emit()
+				else:
+					(farm.get(&"_airlock") as Object).emit_signal(&"clicked")
+				await _frames(1)
+				GameState._in_transit.erase(HOST)
+				GameState.dome_on_foot.erase(HOST)
+				if (went == [SceneSwitcher.DOME_SCENE]) != near or went.size() > 1:
+					out = "%s, near=%s, went to %s." % [way, near, went]
+				elif not near and not way.begins_with("interact") and not str(hud.get(&"_log_lines")).contains(line):
+					out = "%s from afar does not say '%s'." % [way, line]
+		_shut(farm)
+		SceneSwitcher.swap_hook = held[0]
+		SceneSwitcher.fake_scene_path = held[1]
+		SceneSwitcher._busy = held[2]
+		SceneSwitcher._airlock_pending = held[3]
+		return out)
 
 
 ## Opening the farm leaves a walker where they stood. Only someone who walked into the

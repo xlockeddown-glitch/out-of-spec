@@ -1012,6 +1012,12 @@ func stand(player_id: String, at: Vector3, now: int = Time.get_ticks_msec()) -> 
 	_reach.erase(player_id)
 
 
+## Host: someone who walked into the dome is not on foot on the farm while they are inside.
+## GameState.dome_on_foot keeps that they come out at its door.
+func went_into_dome(player_id: String) -> void:
+	_go_in(player_id)
+
+
 ## Host: a player's first word on the farm after a return: the silence clock starts now.
 func heard(player_id: String, now: int = Time.get_ticks_msec()) -> void:
 	if is_out(player_id) and _heard_at.get(player_id, 0) > now:
@@ -1314,7 +1320,7 @@ func tick(now: int) -> void:
 	for player_id: String in out.keys() + in_zone.keys():
 		if player_id == farm.local_player_id:
 			continue
-		if not player_id in session.players or (now - _heard_at.get(player_id, 0) > SILENT_MS and not (is_in_zone(player_id) and farm.trip_on_foot) and farm.place_of(player_id) != ZonePresence.DOME):
+		if not player_id in session.players or (now - _heard_at.get(player_id, 0) > SILENT_MS and not (is_in_zone(player_id) and farm.trip_on_foot)):
 			_go_in(player_id)
 	for player_id: String in in_area.keys():
 		if player_id != farm.local_player_id and (not player_id in session.players or now - _heard_at.get(player_id, 0) > SILENT_MS):

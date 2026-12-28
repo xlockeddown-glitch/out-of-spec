@@ -2,6 +2,7 @@ extends "res://tests/coop_farm.gd"
 
 const ME := GameState.HOST_PLAYER_ID
 const ForageUIScript: GDScript = preload("res://scripts/ui/forage_ui.gd")
+const Click: GDScript = preload("res://tests/helpers/click.gd")
 
 
 func _fresh_settings() -> String:
@@ -36,7 +37,7 @@ func _page(counter: Array) -> Control:
 	return ui
 
 
-func test_ready_waits_for_a_second_press_and_never_for_the_clock() -> String:
+func test_ready_waits_for_a_second_press() -> String:
 	var held: String = _fresh_settings()
 	var sent: Array = [0]
 	var ui: Control = _page(sent)
@@ -48,11 +49,6 @@ func test_ready_waits_for_a_second_press_and_never_for_the_clock() -> String:
 	ui._input(_key(&"interact", true))
 	if sent[0] != 0 or not ui._ready_gate:
 		problem = "A held opening press started the game."
-	# Two minutes of frames on Ready: still no request, still waiting, no bar.
-	for i: int in 120 * 10:
-		ui.tick_ready()
-	if problem == "" and (sent[0] != 0 or not ui._ready_gate or ui._bar != null):
-		problem = "Waiting on Ready started something."
 	# Held until nothing is down: letting go arms it (the pad path polls this).
 	if problem == "":
 		ui._ready_released = false
@@ -111,10 +107,10 @@ func _clock_at_start(farm: GameStateScript, _guest: Node) -> String:
 
 func test_ready_cue_names_the_button_and_the_odd_find_lists_steps_in_order() -> String:
 	var plain: String = ForageUIScript.ready_cue("brush", "[E]", false)
-	if not plain.begins_with("[E] or click.") or "Practice" in plain:
+	if not plain.begins_with("[E] or click.") or "Watch" in plain:
 		return "Plain cue wrong: %s" % plain
-	if not "Practice (untimed)" in ForageUIScript.ready_cue("dig", "[E]", true):
-		return "First time cue lacks practice."
+	if not ForageUIScript.ready_cue("dig", "[E]", true).begins_with("Watch first. "):
+		return "The first time's cue does not say to watch."
 	var odd: String = ForageUIScript.ready_cue("lucky", "[E]", false)
 	var one: int = odd.find("1. Brush off")
 	var two: int = odd.find("2. Dig around")
@@ -206,8 +202,7 @@ func test_mining_and_brushing_pages_share_the_same_still_start() -> String:
 		(Engine.get_main_loop() as SceneTree).root.add_child(ui)
 		ui.begin_ready("Title", "Cue.", func() -> void: sent[0] += 1)
 		ui._ready_released = true
-		for i: int in 600:
-			ui.tick_ready()
+		ui.tick_ready()
 		if sent[0] != 0 or not "Ready?" in ui._hint.text:
 			problem = "%s did not wait on Ready." % script.resource_path
 		if problem == "":
@@ -221,43 +216,264 @@ func test_mining_and_brushing_pages_share_the_same_still_start() -> String:
 	return problem
 
 
-func test_bedtime_with_the_ready_page_open_leaves_nothing_started() -> String:
-	return _play(_bedtime_on_ready)
+## A page on its Ready gate, over a host stand-in that notes what it is asked. `body` gets
+## the root and the list of asked actions. Everything it changes is put back.
+func _as_guest(body: Callable) -> String:
+	var held: String = _fresh_settings()
+	var before: Array = [FarmCommands.guest, FarmCommands.remote, CoopWalkers.out.duplicate(true), GameState.place_of(GameState.local_player_id), GameSettings.reduced_effects(), GameClock.elapsed_days]
+	var asked: Array[StringName] = []
+	FarmCommands.guest = true
+	FarmCommands.remote = func(action: StringName, _args: Array) -> Variant:
+		asked.append(action)
+		return {"ok": true, "style": "brush", "ticket": 42, "item": "Curly Stone", "band": 0}
+	CoopWalkers.stand(GameState.local_player_id, Vector3.ZERO)
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	var out: Variant = await body.call(root, asked)
+	FarmCommands.guest = before[0]
+	FarmCommands.remote = before[1]
+	CoopWalkers.out.assign(before[2])
+	GameSettings.set_reduced_effects(before[4])
+	GameClock.elapsed_days = before[5]
+	_restore_settings(held)
+	return out if out is String else "The test stopped early."
 
 
-func _bedtime_on_ready(farm: GameStateScript, guest: Node) -> String:
-	var who: String = guest.commands.state.local_player_id
-	var day: int = GameClock.get_day_index()
-	var finds: Array[Dictionary] = Forage.for_day(farm.world_seed, day)
-	if finds.is_empty():
-		return "No forage finds."
-	var find: Dictionary = finds[0]
-	_walk(ME, find.at)
-	# The Ready page sends nothing, so the day turn has nothing of this player's to clear.
-	farm._on_day_started(day + 1)
-	if farm._foraging.has(ME) or farm._foraging.has(who):
-		return "A find was started by an open Ready page."
-	var late: Dictionary = farm.forage_start(str(find.id), day - 1, 0, true, ME)
-	if bool(late.get("ok", false)):
-		return "The second press after the day turned still started yesterday's find."
-	if str(late.get("reason", "")) == "":
-		return "The stale start gave no reason."
+## The real page of `game`, on Ready.
+func _open_page(root: Window, game: String) -> GatherPanel:
+	var page: GatherPanel = {"forage": ForageUI, "mine": MiningUI, "brush": ShapeUI}[game].new()
+	root.add_child(page)
+	page.set_process(false)
+	match game:
+		"forage":
+			page._find = {"id": "stone_0", "kind": "stone", "at": Vector2.ZERO}
+			page.begin_ready("Stone", "Cue.", page._ask.bind(false))
+		"mine":
+			page.begin_ready("Mine deposit", "Cue.", func() -> void: FarmCommands.request(&"mine_start", []))
+		"brush":
+			var at: Vector2 = OldShapes.sites(GameState.world_seed, GameClock.get_day_index())[0]
+			CoopWalkers.stand(GameState.local_player_id, Vector3(at.x, 0.0, at.y))
+			page.start(0, GameClock.get_day_index(), false)
+	return page
+
+
+func _press(root: Window, event: InputEvent) -> void:
+	for down: bool in [true, false]:
+		var half: InputEvent = event.duplicate()
+		half.set(&"pressed", down)
+		root.push_input(half, true)
+
+
+func test_close_works_on_every_ready_page_by_click_key_and_pad() -> String:
+	return await _as_guest(_close_ways)
+
+
+func _close_ways(root: Window, asked: Array[StringName]) -> String:
+	var enter := InputEventKey.new()
+	enter.keycode = KEY_ENTER
+	enter.physical_keycode = KEY_ENTER
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_A
+	for game: String in ["forage", "mine", "brush"]:
+		for way: String in ["click", "enter", "pad", "track"]:
+			asked.clear()
+			var page: GatherPanel = _open_page(root, game)
+			for frame: int in 3:
+				await root.get_tree().process_frame
+			page._ready_released = true
+			var gate: bool = page._ready_gate
+			var button: Button = page.find_children("*", "Button", true, false)[0]
+			match way:
+				"click":
+					Click.on(button)
+				"track":
+					Click.on(page._track)
+				_:
+					button.grab_focus()
+					_press(root, enter if way == "enter" else pad)
+			var closed: bool = page._closed
+			var sent: Array[StringName] = asked.duplicate()
+			page.close()
+			await root.get_tree().process_frame
+			if not gate:
+				return "%s did not open on Ready." % game
+			if way == "track" and (closed or sent.size() != 1):
+				return "%s: a click on the track sent %s, closed %s." % [game, sent, closed]
+			if way != "track" and (not closed or not sent.is_empty()):
+				return "%s: CLOSE by %s: closed %s, sent %s." % [game, way, closed, sent]
 	return ""
+
+
+func test_the_first_look_shows_every_movement() -> String:
+	return await _as_guest(_shows_movement)
+
+
+## Runs the showing for `seconds` and gives, for each task seen, what the marker did.
+func _watch_showing(page: ForageUI, seconds: float) -> Dictionary:
+	var seen: Dictionary = {}
+	for frame: int in int(seconds * 60):
+		page._process(1.0 / 60)
+		var how: ForageBar = page._practice_bar
+		var row: Dictionary = seen.get_or_add(how.task(), {"low": 1.0, "high": 0.0, "in": false, "words": []})
+		row.low = minf(row.low, how.marker)
+		row.high = maxf(row.high, how.marker)
+		row.in = row.in or how.accuracy() > 0.7
+		var there: bool = absf(how.target - how.marker) <= how.width
+		var words: String = page._show_words(how.task(), there)
+		if words not in row.words:
+			row.words.append(words)
+	return seen
+
+
+func _shows_movement(root: Window, asked: Array[StringName]) -> String:
+	for reduced: bool in [false, true]:
+		GameSettings.set_reduced_effects(reduced)
+		for style: String in ["brush", "dig", "lift", "glow", "lucky"]:
+			var page := ForageUI.new()
+			root.add_child(page)
+			page.set_process(false)
+			page._find = {"id": "stone_0", "kind": "stone", "at": Vector2.ZERO}
+			page._odd = style == "lucky"
+			page.begin_ready("Stone", "Cue.", func() -> void: asked.append(&"started"))
+			page._practice_bar = ForageBar.new(style, MinigameSettings.Mode.RELAXED)
+			var seen: Dictionary = _watch_showing(page, 30.0)
+			var still: bool = page._ready_gate and not page._closed and page._bar == null
+			page.close()
+			await root.get_tree().process_frame
+			var tasks: Array = ["brush", "dig", "lift"] if style == "lucky" else [style]
+			if seen.keys() != tasks:
+				return "%s shows %s." % [style, seen.keys()]
+			if not still or not asked.is_empty():
+				return "%s: thirty seconds of watching started or closed something." % style
+			for task: String in tasks:
+				var row: Dictionary = seen[task]
+				if not row.in:
+					return "%s, reduced=%s: the marker never reaches the good spot in %s: %s" % [style, reduced, task, row]
+				if reduced and row.high - row.low > 0.001:
+					return "%s: with reduced effects the marker moves in %s: %s" % [style, task, row]
+				if not reduced and row.high - row.low < 0.05:
+					return "%s: nothing moves in %s: %s" % [style, task, row]
+				if style == "lucky" and not str(row.words[0]).begins_with("%d. " % (tasks.find(task) + 1)):
+					return "The odd find's step has no number: %s" % [row.words]
+	return ""
+
+
+func test_with_the_setting_off_the_odd_find_starts_at_once_after_its_first_time() -> String:
+	return await _as_guest(_off_is_off)
+
+
+func _off_is_off(root: Window, asked: Array[StringName]) -> String:
+	var find: Array = _odd_find()
+	if find.is_empty():
+		return "No odd find to open."
+	MinigameSettings.set_ask_before_quick(false)
+	for practiced: bool in [false, true]:
+		asked.clear()
+		if practiced:
+			MinigameSettings.mark_practiced("forage_lucky")
+		var page := ForageUI.new()
+		root.add_child(page)
+		page.set_process(false)
+		page._find = {"id": find[0], "kind": str(find[0]).get_slice("_", 0), "at": Vector2.ZERO}
+		page._day = find[1]
+		page._maybe_ready(false)
+		var gate: bool = page._ready_gate
+		var sent: Array[StringName] = asked.duplicate()
+		page.close()
+		await root.get_tree().process_frame
+		if gate == practiced or (&"forage_start" in sent) != practiced:
+			return "Setting off, played before=%s: Ready=%s, sent %s." % [practiced, gate, sent]
+	return ""
+
+
+## A mastered stone that is held down is played, so it gets the still page as well.
+func test_a_held_mastered_brush_stone_waits_on_ready() -> String:
+	return await _as_guest(_held_brush)
+
+
+func _held_brush(root: Window, asked: Array[StringName]) -> String:
+	var at: Vector2 = OldShapes.sites(GameState.world_seed, GameClock.get_day_index())[0]
+	CoopWalkers.stand(GameState.local_player_id, Vector3(at.x, 0.0, at.y))
+	for ask: bool in [true, false]:
+		asked.clear()
+		MinigameSettings.set_ask_before_quick(ask)
+		var page := ShapeUI.new()
+		root.add_child(page)
+		page.set_process(false)
+		page.start(0, GameClock.get_day_index(), true)
+		page._process(0.4)
+		var gate: bool = page._ready_gate
+		var sent: Array[StringName] = asked.duplicate()
+		var closed: bool = page._closed
+		if ask:
+			# The finger is still down from the hold: letting go must not take the quick way.
+			page._ready_released = false
+			page._input(_key(&"interact", false))
+			if asked != [] or page._closed:
+				return "Letting go after the hold sent %s." % [asked]
+			page._input(_key(&"interact", true))
+			if asked != [&"shape_start"]:
+				return "The press after the hold sent %s." % [asked]
+		page.close()
+		await root.get_tree().process_frame
+		if closed or gate != ask or (&"shape_start" in sent) == ask:
+			return "Held stone, setting %s: Ready=%s, sent %s, closed %s." % [ask, gate, sent, closed]
+	return ""
+
+
+func test_bedtime_closes_the_ready_page_and_nothing_was_asked() -> String:
+	return await _as_guest(func(root: Window, asked: Array[StringName]) -> String:
+		var page: GatherPanel = _open_page(root, "brush")
+		for frame: int in 2:
+			await root.get_tree().process_frame
+		var gate: bool = page._ready_gate
+		GameClock.elapsed_days += 1.0
+		page._process(0.01)
+		var closed: bool = page._closed
+		page.close()
+		return "" if gate and closed and asked.is_empty() else "Ready=%s, closed=%s, sent %s." % [gate, closed, asked])
+
+
+## The odd find rests before each step. The host allows for that and for nothing more.
+func test_the_host_allows_the_odd_finds_rests_and_no_more() -> String:
+	for mode: int in [MinigameSettings.Mode.STANDARD, MinigameSettings.Mode.RELAXED]:
+		var beats: int = ForageBar.length_ms("lucky", mode)
+		var rests: int = 3 * ForageBar.STEP_PAUSE_MS
+		if ForageBar.deadline("lucky", mode) != beats + rests + 2000 or ForageBar.deadline("brush", mode) != ForageBar.length_ms("brush", mode) + 2000:
+			return "Mode %d: the deadline is wrong." % mode
+		for style: String in ["lucky", "brush"]:
+			var length: int = ForageBar.length_ms(style, mode)
+			var allowed: int = rests if style == "lucky" else 0
+			var last: int = length
+			while MiningBar.beats_in_time(ForageBar.BEATS[style], last + 1, mode):
+				last += 1
+			var first: int = length
+			while MiningBar.beats_in_time(ForageBar.BEATS[style], first - 1, mode):
+				first -= 1
+			for row: Array in [[first, true], [first - 1, false], [length + allowed, true], [last + allowed, true], [last + allowed + 1, false]]:
+				if ForageBar.in_time(style, row[0], mode) != row[1]:
+					return "%s, mode %d: %d ms counts=%s (beats %d, last %d)." % [style, mode, row[0], not row[1], length, last]
+	return ""
+
+
+## [id, day] of an odd find near today, or [].
+func _odd_find() -> Array:
+	var day: int = GameClock.get_day_index()
+	for d: int in range(day, day + 40):
+		for kind: String in Forage.KINDS:
+			for i: int in Forage.KINDS[kind].spots:
+				if kind not in ["list", "print", "dew"] and ForageBar.lucky(GameState.world_seed, d, "%s_%d" % [kind, i], false):
+					return ["%s_%d" % [kind, i], d]
+	return []
 
 
 func test_the_real_forage_page_opens_still_and_asks_the_host_for_nothing() -> String:
 	var held: String = _fresh_settings()
-	var day: int = GameClock.get_day_index()
-	var id: String = ""
-	for d: int in range(day, day + 40):
-		for kind: String in Forage.KINDS:
-			for i: int in Forage.KINDS[kind].spots:
-				if id == "" and kind not in ["list", "print", "dew"] and ForageBar.lucky(GameState.world_seed, d, "%s_%d" % [kind, i], false):
-					id = "%s_%d" % [kind, i]
-					day = d
-	if id == "":
+	var odd: Array = _odd_find()
+	if odd.is_empty():
 		_restore_settings(held)
 		return "No odd find to open."
+	var id: String = odd[0]
+	var day: int = odd[1]
 	var ui: Control = ForageUIScript.new()
 	ui.process_mode = Node.PROCESS_MODE_DISABLED
 	(Engine.get_main_loop() as SceneTree).root.add_child(ui)

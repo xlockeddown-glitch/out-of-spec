@@ -35,10 +35,18 @@ func start(slot: int, day: int, mastered: bool) -> void:
 	if mastered:
 		_panel.hide()
 		_choice = 0
-	elif MinigameSettings.ask_before_quick() and MinigameSettings.mode() != MinigameSettings.Mode.OFF:
-		begin_ready.call_deferred("Brush stone", "%s or click to sweep." % Controls.prompt(&"interact"), _ask.bind(false))
 	else:
-		_ask.call_deferred(false)
+		_maybe_ready.call_deferred()
+
+## A round to play waits on a still page first, also after a mastered stone's hold.
+func _maybe_ready() -> void:
+	if _closed:
+		return
+	_choice = -1
+	if MinigameSettings.ask_before_quick() and MinigameSettings.mode() != MinigameSettings.Mode.OFF:
+		begin_ready("Brush stone", "%s or click to sweep." % Controls.prompt(&"interact"), _ask.bind(false))
+	else:
+		_ask(false)
 
 func _ask(quick: bool) -> void:
 	if _closed:
@@ -177,7 +185,7 @@ func _process(delta: float) -> void:
 	elif _choice >= 0:
 		_choice += delta
 		if _choice >= 0.38:
-			_ask(false)
+			_maybe_ready()
 	elif tick_ready():
 		pass
 	elif _lost >= 0:

@@ -393,7 +393,9 @@ func _with_page(check: Callable) -> String:
 	var mode := MinigameSettings.mode()
 	var who := GameState.local_player_id
 	var out: Dictionary = CoopWalkers.out.duplicate(true)
+	var ask := MinigameSettings.ask_before_quick()
 	MinigameSettings.set_mode(MinigameSettings.Mode.STANDARD)
+	MinigameSettings.set_ask_before_quick(false)
 	GameState.old_shapes = {}
 	var at := OldShapes.sites(GameState.world_seed, GameClock.get_day_index())[0]
 	CoopWalkers.stand(who, Vector3(at.x, 0, at.y))
@@ -409,6 +411,7 @@ func _with_page(check: Callable) -> String:
 	GameClock.elapsed_days = day
 	GameState.old_shapes = book
 	MinigameSettings.set_mode(mode)
+	MinigameSettings.set_ask_before_quick(ask)
 	CoopWalkers.out.assign(out)
 	for frame: int in 3:
 		await GameState.get_tree().process_frame

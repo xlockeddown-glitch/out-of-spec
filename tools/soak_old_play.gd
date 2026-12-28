@@ -59,6 +59,7 @@ func one_day() -> void:
 		if GameState.sensors[id].cal_due_day <= day + 1:
 			await act(&"calibrate_at_bench", [id])
 	_run_clock(120)
+	_drive_to_dome()
 	await act(&"use_airlock", ["dome"])
 	await act(&"collect_spool")
 	await act(&"slot_spool_into_relay")
@@ -75,6 +76,13 @@ func one_day() -> void:
 	if GameClock.get_day_index() == day:
 		GameClock.skip_to_next_morning()
 	await tree.process_frame
+
+
+## Slice 831's dome takes only someone at its door. Older builds have no door to ask for.
+func _drive_to_dome() -> void:
+	if GameState.has_method(&"dome_door_spot"):
+		var door: Vector2 = GameState.call(&"dome_door_spot")
+		GameState.park_rover(GameState.rover_for(GameState.local_player_id), Transform3D(Basis.IDENTITY, Vector3(door.x, 0.05, door.y)))
 
 
 func _run_clock(seconds: int) -> void:

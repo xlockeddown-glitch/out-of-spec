@@ -5,6 +5,9 @@ const NAMES: Dictionary = {"brush": "Brush off", "dig": "Dig around", "lift": "L
 const LESSONS: Dictionary = {"brush": "The dust comes off in layers.", "dig": "Start on any side.",
 	"lift": "Short taps work too.", "glow": "Three bright spots.", "lucky": "Brush, dig, then lift."}
 
+## What to try after a poor round: the band's own hint, or this for its kind.
+const MISSED: Dictionary = {"lift": "Try short taps to stay in the band next time.", "glow": "Try tapping when the star is brightest next time."}
+
 var _bar: ForageBar
 var _practice_bar: ForageBar
 var _step_pause: float = 0.0
@@ -45,7 +48,7 @@ func _maybe_ready(play: bool) -> void:
 		return
 	var key_id: String = "forage_" + style
 	var need_practice: bool = not MinigameSettings.practiced(key_id)
-	if not MinigameSettings.ask_before_quick() and not need_practice and style != "lucky":
+	if not MinigameSettings.ask_before_quick() and not need_practice:
 		_ask(play)
 		return
 	_choice = -1
@@ -54,23 +57,46 @@ func _maybe_ready(play: bool) -> void:
 	_practice_bar = ForageBar.new(style, MinigameSettings.Mode.RELAXED) if (need_practice or _odd) else null
 	var kind_name: String = str(Forage.KINDS.get(_find.kind, {}).get("name", "Find"))
 	var title_text: String = "Odd find" if _odd else "%s (%s)" % [kind_name, NAMES[style]]
-	var cue: String = ready_cue(style, _key, need_practice)
+	var cue: String = ready_cue(style, _key, _practice_bar != null)
 	begin_ready(title_text, cue, func() -> void:
 		_practice_bar = null
 		_ask(play))
 
 
 ## The still page's one sentence: the real button and what to do. The odd find lists its three steps in order.
-static func ready_cue(style: String, key: String, need_practice: bool) -> String:
+## `shown` when the track below shows the movement.
+static func ready_cue(style: String, key: String, shown: bool) -> String:
 	var cue: String
 	if style == "lucky":
 		cue = "Steps: 1. %s  2. %s  3. %s. %s or click." % [NAMES["brush"], NAMES["dig"], NAMES["lift"], key]
 	else:
 		cue = "%s or click. %s" % [key, {"brush": "Hold, then let go in the band.", "dig": "Pick a side, hold and let go in the band.",
 			"lift": "Hold to rise. Let go to stay in the band.", "glow": "Tap when the star fills up."}[style]]
-	if need_practice:
-		cue += " Practice (untimed)."
-	return cue
+	return "Watch first. " + cue if shown else cue
+
+
+## The still page shows the movement slowly, over and over: hold to the band, let go, or
+## tap in it. With reduced effects the marker rests on the good spot.
+func _show_how(delta: float) -> void:
+	var how: ForageBar = _practice_bar
+	if GameSettings.reduced_effects():
+		if _odd:
+			how.step(delta * 0.45, false)
+		if how.task() == "lift":
+			how.target = 0.5
+		how.marker = how.target
+	else:
+		var there: bool = how.marker >= how.target
+		how.step(delta * 0.45, not there, there or how.task() != "glow", there)
+	if how.finished:
+		_practice_bar = ForageBar.new(how.style, MinigameSettings.Mode.RELAXED)
+	_track.queue_redraw()
+
+
+## What the hand does at this moment of the showing.
+func _show_words(task: String, there: bool) -> String:
+	var hand: String = {"lift": "Hold to rise, let go to sink", "glow": "Tap now" if there else "Wait"}.get(task, "Let go" if there else "Hold")
+	return "%d. %s: %s" % [_practice_bar.index + 1, NAMES[task], hand.to_lower()] if _odd else hand
 
 
 func _ask(play: bool) -> void:
@@ -96,7 +122,7 @@ func _ask(play: bool) -> void:
 		return
 	_bar = ForageBar.new(reply.style, mode)
 	_last_index = _bar.index
-	_step_pause = 0.35 if _odd else 0.0
+	_step_pause = ForageBar.STEP_PAUSE_MS / 1000.0 if _odd else 0.0
 	_stick = absf(Pads.left_stick().x) > DialUI.STICK_REST
 	_key = Controls.prompt(&"interact")
 	var key: String = "forage_" + str(reply.style)
@@ -124,6 +150,7 @@ static func sharp_pickup(kind: String) -> String:
 
 
 func _finish(quality: int) -> void:
+	var style: String = _bar.style if _bar != null else ""
 	_bar = null
 	_track.queue_redraw()
 	_hint.text = "Checking the find..."
@@ -142,7 +169,7 @@ func _finish(quality: int) -> void:
 	if quality >= 850:
 		words += " Great work!"
 	elif quality < 400:
-		words += " Try letting go closer to the center mark next time."
+		words += " " + str(MISSED.get(style, "Try letting go closer to the center mark next time."))
 	if not _odd:
 		close()
 		return
@@ -228,15 +255,12 @@ func _process(delta: float) -> void:
 		if _choice >= 0.38:
 			_maybe_ready(true)
 	elif tick_ready():
-		if _practice_bar != null and not GameSettings.reduced_effects():
-			_practice_bar.step(delta * 0.45, _practice_bar.marker < _practice_bar.target)
-			if _practice_bar.finished:
-				_practice_bar = ForageBar.new(_practice_bar.style, MinigameSettings.Mode.RELAXED)
-			_track.queue_redraw()
+		if _practice_bar != null:
+			_show_how(delta)
 	elif _bar != null:
 		if _odd and _bar.index != _last_index:
 			_last_index = _bar.index
-			_step_pause = 0.35
+			_step_pause = ForageBar.STEP_PAUSE_MS / 1000.0
 			_cue()
 			return
 		if _step_pause > 0.0:
@@ -308,6 +332,9 @@ func _draw_track() -> void:
 		_track.draw_circle(point, 9, ScopeTheme.INK, false, 2)
 		if gap <= 1:
 			_track.draw_circle(point, 4, ScopeTheme.GLASS_DEEP)
+	if _bar == null:  # Only a showing: no beats to score and no clock.
+		_track.draw_string(ScopeTheme.body_font(), Vector2(0, 74), _show_words(task, gap <= 1), HORIZONTAL_ALIGNMENT_CENTER, w, 17, ScopeTheme.INK)
+		return
 	var beats: int = ForageBar.BEATS[shown_bar.style].size()
 	for step: int in beats:
 		var pos := Vector2(w * (step + 0.5) / beats, 65)

@@ -694,7 +694,7 @@ func bad_argument_text(argument: String) -> String:
 ## What someone on foot reads for `action` when the farm does not take it from them. The pump
 ## and Bram's standards say what is needed and the price; the rest use the on-foot line,
 ## or the tractor's errand while the host's tractor is still locked. The farm's keys ask here
-## too: the dome's says it takes the rover, and E with nothing in reach needs no tractor.
+## too: E with nothing in reach needs no tractor.
 func on_foot_line(action: StringName, arguments: Array, player_id: String) -> String:
 	if _walkers().is_in_zone(player_id):
 		return CoopWalkers.REFUSAL
@@ -708,8 +708,6 @@ func on_foot_line(action: StringName, arguments: Array, player_id: String) -> St
 			var id: String = str(arguments[0]) if not arguments.is_empty() else ""
 			var price: String = _farm().standard_price_text(id, player_id) if _farm().bram_catalog().has(id) else ""
 			return "On foot. Bram's standard%s is sold at his stall. Walk to Bram's bay.%s" % [" (%s)" % price if price != "" else "", " " + errand if errand != "" else ""]
-		&"swap_scene":
-			return "On foot. The dome's airlock takes the %s, not a walker. %s" % ["tractor" if errand != "" else "rover", need]  # [PLACEHOLDER]
 		&"interact":
 			if errand != "":
 				return "On foot. There is nothing to use here. Walk up to a person, a board or a machine."  # [PLACEHOLDER]
