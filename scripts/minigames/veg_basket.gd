@@ -82,3 +82,22 @@ static func accepts(row: Dictionary, mode: int, answer: int) -> bool:
 		answer >>= 6
 	# A leading one preserves moves at the top left, even when they are zero.
 	return answer == 1 and used == (1 << (4 * row.rows)) - 1
+
+# Try the original cut first. After a different good fit, find a way to
+# finish from here. A hint never points into a dead end.
+static func hint(row: Dictionary, index: int, used: int, stuck: Dictionary) -> int:
+	if index == row.pieces.size():
+		return 0
+	if used in stuck:
+		return -1
+	var tried := {}
+	for step: int in 64:
+		var move: int = (row.pieces[index].home + step) % 64
+		var bits := mask(row, index, move)
+		if not bits or bits & used or bits in tried:
+			continue
+		tried[bits] = true
+		if hint(row, index + 1, used | bits, stuck) >= 0:
+			return move
+	stuck[used] = true
+	return -1
