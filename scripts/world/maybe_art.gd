@@ -583,9 +583,9 @@ static func build_case_board(parent: Node3D, at: Vector3) -> void:
 
 
 static func build_sorry_board(parent: Node3D, middle: Vector3, panel_at: Vector3, panel_size: Vector3) -> void:
-	# Rounded timber frame centered around WALL_PANEL so every sorry card sits cleanly inside.
+	# Timber frame behind WALL_PANEL: its face stops short of the cork's, or the two flicker.
 	RoundKit.node(parent, "SorryBoardArt", "mb_sorry_board", func(kit: RoundKit) -> void:
-		kit.box(Vector3(panel_size.y + 0.18, 0.18, panel_size.z + 0.18), WOOD, Vector3(panel_at.x - 0.06, panel_at.y, panel_at.z), LYING_Z, 0.09, 0.026)
+		kit.box(Vector3(panel_size.y + 0.18, 0.18, panel_size.z + 0.18), WOOD, Vector3(panel_at.x - 0.12, panel_at.y, panel_at.z), LYING_Z, 0.09, 0.026)
 		kit.box(Vector3(panel_size.y, panel_size.x, panel_size.z), HONEY, panel_at, LYING_Z, 0.05, 0.012), middle)
 
 
