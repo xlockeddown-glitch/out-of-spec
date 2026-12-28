@@ -100,6 +100,7 @@ var _other_rovers: Dictionary = {}
 ## The "[E] verb" label over what the interact key would use (VerbPrompt).
 var _verb_prompt: VerbPrompt
 var _toolbar: FarmToolbar
+var _shovel: FarmShovel
 var _scenery: LookAround = LookAround.new()
 ## The fuel-can key's own verb. It never replaces E.
 var _fuel_prompt: VerbPrompt
@@ -803,6 +804,12 @@ func _setup_hint_and_prompt() -> void:
 	_toolbar = FarmToolbar.new()
 	_toolbar.battery_flat.connect(_show_inspect.bind("Battery's flat. It fills up overnight."))
 	_hover_hint.get_parent().add_child(_toolbar)
+	_shovel = FarmShovel.new()
+	_shovel.bar = _toolbar
+	_shovel.refused.connect(_say_now_and_then)
+	_shovel.digging.connect(func() -> void: _dig_pressed_msec = Time.get_ticks_msec())
+	add_child(_shovel)
+	$WorldView/WorldViewport/World/DigOutline.shovel = _shovel
 	_hover_hint.offset_top -= FarmToolbar.HEIGHT
 	_hover_hint.offset_bottom -= FarmToolbar.HEIGHT
 	_hover_hint.offset_right -= NorthMark.BOX_PX
@@ -3442,7 +3449,10 @@ func _show_tools(target: Dictionary) -> void:
 		FarmTools.Tool.SURVEY:
 			var at := Vector2(_rover.global_position.x, _rover.global_position.z)
 			line = "Survey ore" if ClaimCase.survey_kind(GameState.claim_state, at) == "" else "Survey claim"
-	if line != "":
+	if tools.picked() == FarmTools.Tool.SHOVEL:
+		var blocked: bool = not _shovel.pose.is_empty() and GameState.dig_problem(_shovel.pose.cell, true) != ""
+		line = off.get(FarmTools.Tool.SHOVEL, "%s %s   %s Fill" % [Controls.prompt(&"rover_dig"), "Dig blocked" if blocked else "Dig", Controls.prompt(&"rover_fill")])
+	elif line != "":
 		line = VerbPrompt.text_for(off.get(picked, line))
 	var who := GameState.local_player_id
 	if CoopWalkers.driving.has(who) and GameState.carts.has(who):
@@ -3638,7 +3648,7 @@ func _use_tool(target: Dictionary) -> bool:
 		return false
 	_sync_tools()
 	var tool: FarmTools.Tool = _tool_for(target)
-	if tool == FarmTools.Tool.HANDS:
+	if tool in [FarmTools.Tool.HANDS, FarmTools.Tool.SHOVEL]:
 		CoopWalkers.step_off(GameState.local_player_id)
 		return false
 	var why: String = FarmTools.problem(tool, _rover.cell_under(), _rover.is_stopped(), _block_instrument())
@@ -3720,7 +3730,7 @@ func _input(event: InputEvent) -> void:
 			CoopWalkers.step_off(GameState.local_player_id)
 			_gnats.use(aimed.gnat)
 			return
-	if event.is_action_pressed(&"rover_dig") and not RoverController.input_blocked and not (is_inside_tree() and get_tree().paused):
+	if event.is_action_pressed(&"rover_dig") and not CoopWalkers.away_from_own_rover() and not RoverController.input_blocked and not (is_inside_tree() and get_tree().paused):
 		_dig_pressed_msec = Time.get_ticks_msec()
 
 
@@ -3935,6 +3945,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _toolbar != null and not event is InputEventJoypadMotion and event.is_pressed() and not event.is_echo() and _toolbar.free_to_use():
 		_sync_tools()
+		if CoopWalkers.on_foot() and (event.is_action_pressed(&"rover_dig") or event.is_action_pressed(&"rover_fill")):
+			get_viewport().set_input_as_handled()
+			var why := CoopWalkers.shovel_problem(GameState.local_player_id)
+			if why != "":
+				_say_now_and_then(why)
+			elif _toolbar.tools.pick(FarmTools.Tool.SHOVEL):
+				_shovel.press(event.is_action_pressed(&"rover_fill"))
+			return
 		if event is InputEventKey and _toolbar.switch(event, _world_view.clear_rect(), _bram_bay.rover_inside and not CoopWalkers.away_from_own_rover()):
 			get_viewport().set_input_as_handled()
 			return

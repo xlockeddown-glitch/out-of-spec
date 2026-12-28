@@ -1,9 +1,6 @@
 class_name DigOutline
 extends MeshInstance3D
-## A line around the cell a dig would act on (the rover's dig_target(), the cell the
-## dig command digs). Teal when pressing dig would work, amber when it would be
-## refused (the rover's dig_problem(), the host's own rule). Hidden only when no dig
-## can be aimed: no rover on the farm's ground, away, or the player out on foot.
+## The lit cell stays with the command in flight, for the rover or the shovel.
 
 enum State { HIDDEN, DIGGABLE, BLOCKED }
 
@@ -13,6 +10,7 @@ const WIDTH_M: float = 0.05
 
 @export var rover: RoverController
 
+var shovel: FarmShovel
 var _cell := Vector2i.MAX
 var _state: int = State.HIDDEN
 var _mesh := ImmediateMesh.new()
@@ -40,14 +38,17 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	var walking := shovel != null and not shovel.pose.is_empty()
 	var state: int = state_of(rover)
+	if walking:
+		state = State.DIGGABLE if GameState.dig_problem(shovel.pose.cell, true) == "" else State.BLOCKED
 	visible = state != State.HIDDEN
 	if not visible:
 		return
 	if state != _state:
 		_state = state
 		_material.albedo_color = color_of(state)
-	var cell: Vector2i = rover.dig_target()
+	var cell: Vector2i = shovel.pose.cell if walking else rover.dig_target()
 	if cell != _cell:
 		_cell = cell
 		draw_cell(_mesh, _material, cell, WIDTH_M, LIFT_M)

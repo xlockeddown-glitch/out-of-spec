@@ -19707,13 +19707,17 @@ func survey_ore(player_id: String = "") -> Dictionary:
 	return ProspectRules.on_survey(self, who, result, Vector2(at.x, at.z), GameClock.get_day_index())
 
 
+func fill_problem(at: Vector2i, y: int = 0) -> String:
+	if stone_pieces.has(at):
+		return STONE_IN_THE_WAY
+	return Terrain.fill_problem(at, dug) if y == 0 else "There is nothing to fill here."
+
+
 ## Fills a dug cell one step. Returns "" or why not.
 @warning_ignore("unused_parameter")
 func fill(cell: Vector3i, player_id: String = "") -> String:
 	var at := Vector2i(cell.x, cell.z)
-	var problem: String = Terrain.fill_problem(at, dug) if cell.y == 0 else "There is nothing to fill here."
-	if stone_pieces.has(at):
-		problem = STONE_IN_THE_WAY
+	var problem := fill_problem(at, cell.y)
 	if problem == "":
 		dug[at] -= 1
 		if dug[at] == 0:

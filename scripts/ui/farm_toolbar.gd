@@ -16,6 +16,7 @@ const PRESS: float = 0.14
 ## Inside its tile, from the tile's corner.
 const TAB := Rect2(32, 70, 36, 17)
 const PICTURES: Dictionary[Tool, Texture2D] = {
+	Tool.SHOVEL: preload("res://assets/ui/toolbar/shovel.png"),
 	Tool.TRAIL: preload("res://assets/ui/toolbar/trail.png"),
 	Tool.HANDS: preload("res://assets/ui/toolbar/hands.png"),
 	Tool.PROBE: preload("res://assets/ui/toolbar/probe.png"),
@@ -253,7 +254,8 @@ func _draw() -> void:
 		draw_style_box(_rim if tool == _picked else _face, face)
 		draw_style_box(_well, Rect2(25, 5, 50, 46))
 		var ink: Color = ScopeTheme.CARD_INK_MUTED if _off.has(tool) else ScopeTheme.CARD_INK
-		draw_string(ScopeTheme.display_font(), Vector2(10, 31), str(tool), HORIZONTAL_ALIGNMENT_LEFT, -1, 19 if tool == Tool.TRAIL else 25, ink)
+		if tool != Tool.SHOVEL:
+			draw_string(ScopeTheme.display_font(), Vector2(10, 31), str(tool), HORIZONTAL_ALIGNMENT_LEFT, -1, 19 if tool == Tool.TRAIL else 25, ink)
 		draw_set_transform(origin + Vector2(50, 28), _angle(tool))
 		draw_texture_rect(_picture(tool), Rect2(-22, -22, 44, 44), false)
 		draw_set_transform(origin)
