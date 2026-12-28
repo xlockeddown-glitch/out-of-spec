@@ -25,7 +25,11 @@ var _full := false
 var _age := 0.0
 var _end := -1.0
 var _effect := 0.0
-var _strike := -1
+var _pressed := -1
+var _picture: KnockBar.Picture
+var _notes: Array[Label] = []
+var _pebble: Label
+var _compact := false
 var _axes: Dictionary[int, int] = {}
 
 func _init() -> void:
@@ -50,7 +54,10 @@ func start(slot: int, day: int) -> void:
 	if size.x > 960:
 		center.anchor_right = FieldPhoneHUD.left_anchor(size)
 	_panel.custom_minimum_size.x = minf(660, size.x - 24)
-	_track.custom_minimum_size.y = clampf(size.y - 174, 92, 196)
+	_panel.custom_minimum_size.y = minf(464, size.y - 16)
+	_track.custom_minimum_size.y = 48
+	_track.size_flags_vertical = SIZE_EXPAND_FILL
+	_compact = size.y < 350
 	_track.focus_mode = FOCUS_NONE
 	if size.y < 430:
 		(_track.get_parent() as VBoxContainer).add_theme_constant_override(&"separation", 3)
@@ -65,6 +72,21 @@ func start(slot: int, day: int) -> void:
 	footer.add_child(_wedge)
 	_back.reparent(footer)
 	_back.text = "Close"
+	if _compact:
+		var shell := _panel.get_theme_stylebox(&"panel").duplicate() as StyleBoxFlat
+		shell.set_content_margin_all(10)
+		shell.content_margin_bottom = 14
+		_panel.add_theme_stylebox_override(&"panel", shell)
+		for button: Button in [_back, _wedge]:
+			for state: StringName in [&"normal", &"hover", &"pressed"]:
+				var box := button.get_theme_stylebox(state).duplicate() as StyleBoxFlat
+				box.content_margin_top = 5
+				box.content_margin_bottom = 6
+				button.add_theme_stylebox_override(state, box)
+	_picture = KnockBar.Picture.new()
+	_picture.clay = KnockStonesView.CLAY[(_day + _slot) % 4]
+	_track.add_child(_picture)
+	_picture.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override(&"separation", 0)
 	_track.add_child(row)
@@ -77,10 +99,23 @@ func start(slot: int, day: int) -> void:
 			key.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 		key.pressed.connect(_tap.bind(i))
 		for changed: Signal in [key.focus_entered, key.focus_exited, key.mouse_entered, key.mouse_exited]:
-			changed.connect(_track.queue_redraw)
+			changed.connect(key.queue_redraw)
 		row.add_child(key)
+		key.draw.connect(_draw_key.bind(i))
+		var label := ScopeTheme.label("", ScopeTheme.CARD_INK, 15 if _compact else 18)
+		label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		label.mouse_filter = MOUSE_FILTER_IGNORE
+		key.add_child(label)
+		_notes.append(label)
 		_keys.append(key)
+		key.resized.connect(_place_note.bind(i))
 		_keys[i].hide()
+	_pebble = ScopeTheme.label("Pebble", ScopeTheme.CARD_INK, 14 if _compact else 17)
+	_pebble.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_pebble.mouse_filter = MOUSE_FILTER_IGNORE
+	_keys[0].add_child(_pebble)
+	_pebble.set_anchors_and_offsets_preset(PRESET_CENTER_BOTTOM)
+	_pebble.position -= Vector2(3, 4 if _compact else 14)
 	_axes = {JOY_AXIS_LEFT_X: int(signf(Pads.left_stick().x)), JOY_AXIS_LEFT_Y: int(signf(Pads.left_stick().y))}
 	_wedge.hide()
 	_back.grab_focus()
@@ -129,19 +164,24 @@ func _request() -> void:
 
 func _next() -> void:
 	_chosen = 0
+	_effect = 0
 	_heard.clear()
 	var off := _rows.is_empty()
 	_title.text = "Knock-knock stone" if off else "Seam %d of %d" % [_step + 1, _rows.size()]
-	_hint.text = "Something hollow?" if off else "Knock the pebble. Find the bump that rings like it."
+	_hint.text = "Something hollow?" if off else "Knock the pebble. Match its ring."
+	_picture.count = 0 if off else _rows[_step].length() - 1
+	_picture.offset_top = 0 if off else (38 if _compact else (45 if size.y < 430 else 58))
+	_picture.seam = _step > 0
+	_picture.queue_redraw()
 	_wedge.text = "Open it" if off else "Set the wedge"
 	for i: int in _keys.size():
+		_notes[i].text = ""
+		_keys[i].queue_redraw()
 		_keys[i].visible = not off and i < _rows[_step].length()
 	(_wedge if off else _keys[0]).grab_focus()
 	_track.queue_redraw()
 
 func _play(note: int) -> void:
-	_strike = note
-	_effect = 0.46
 	if GameSettings.sound_volume() > 0:
 		_sound.stream = KnockBar.sound(note)
 		_sound.play()
@@ -150,22 +190,31 @@ func _tap(i: int) -> void:
 	if _rest or _waiting or _step >= _rows.size():
 		return
 	if i > 0:
+		_keys[_chosen].queue_redraw()
 		_chosen = i
 	if i not in _heard:
 		_heard.append(i)
-	_play(int(_rows[_step][i]))
+	var note := int(_rows[_step][i])
+	_notes[i].text = KnockBar.RINGS[note]
+	_notes[i].reset_size()
+	_place_note(i)
+	_play(note)
+	if _pressed >= 0:
+		_keys[_pressed].queue_redraw()
+	_pressed = i
+	_effect = 0.24 if not GameSettings.reduced_effects() else 0.0
+	_keys[i].queue_redraw()
 	_hint.text = "Knock the pebble too." if 0 not in _heard else "Set the wedge on a matching bump."
-	_track.queue_redraw()
 
 func _set_wedge() -> void:
 	if _waiting or _rest:
 		return
 	if _end >= 0:
+		_picture.hammer.rotation = 0.48
 		_end = 3
 		_sound.stop()
 		_wedge.hide()
 		_back.grab_focus()
-		_track.queue_redraw()
 		return
 	if _step < _rows.size():
 		if not _chosen or 0 not in _heard:
@@ -201,6 +250,11 @@ func _open(answer: Dictionary) -> void:
 	_wedge.text = "Skip"
 	_wedge.visible = _item == 9 and not GameSettings.reduced_effects()
 	(_wedge if _wedge.visible else _back).grab_focus()
+	_picture.offset_top = 0
+	_picture.item = _item
+	_picture.hammer.visible = _item == 9
+	_picture.hammer.rotation = 0.48
+	_picture.queue_redraw()
 	_play(6)
 	_track.queue_redraw()
 
@@ -236,128 +290,84 @@ func _process(delta: float) -> void:
 		var before := _end
 		_end += delta
 		if _item == 9 and _end < 3.1 and not GameSettings.reduced_effects():
+			var tap := minf(absf(_end - 1.35), absf(_end - 1.87))
+			_picture.hammer.rotation = 0.48 - 0.52 * (1.0 - smoothstep(0, 0.22, tap))
 			for t: float in [1.35, 1.87, 2.4]:
 				if before < t and _end >= t:
 					_play(6 if t > 2 else 0)
 		if (_end >= 3 or GameSettings.reduced_effects()) and _wedge.visible:
+			_picture.hammer.rotation = 0.48
 			_wedge.hide()
 			_back.grab_focus()
-		if (_item >= 7 or before <= 0.26) and not GameSettings.reduced_effects():
-			_track.queue_redraw()
 	elif _day != GameClock.get_day_index() or not OldShapes.near(GameState, who, _at):
 		close("The stone will wait.")
 	elif _effect > 0:
-		_effect = maxf(0, _effect - delta * MinigameSettings.speed_factor(_mode))
-		_track.queue_redraw()
-
-func _oval(p: Vector2, radii: Vector2, tint: Color) -> void:
-	var edge := PackedVector2Array()
-	for i: int in 64:
-		edge.append(p + Vector2.from_angle(i * TAU / 64) * radii)
-	_track.draw_colored_polygon(edge, tint)
+		_effect = 0.0 if GameSettings.reduced_effects() else maxf(0, _effect - delta * MinigameSettings.speed_factor(_mode))
+		_keys[_pressed].queue_redraw()
 
 func _draw_track() -> void:
-	_track.draw_set_transform(Vector2.ZERO, 0, Vector2(1, _track.size.y / 196))
-	var c := Vector2(_track.size.x * 0.5, 98)
-	var clay: Color = KnockStonesView.CLAY[(_day + _slot) % 4]
-	var ink := ScopeTheme.CARD_INK
-	var fx := 0.0 if GameSettings.reduced_effects() else _effect
-	_oval(c + Vector2.DOWN * 64, Vector2(c.x * 0.97, 21), ScopeTheme.ENAMEL_LIP)
-	if _end >= 0 and (_rows.is_empty() or _end >= 0.26 or GameSettings.reduced_effects()):
-		_reveal(c, clay)
+	if not _picture or _picture.count == 0 or _end >= 0:
 		return
-	var row := "" if _rows.is_empty() else _rows[mini(_step, _rows.size() - 1)]
-	var gap := c.x * 2 / maxf(1, row.length())
-	var mid := c + Vector2(0 if row.is_empty() else gap * 0.46, 27)
-	var width := c.x * 0.94 if row.is_empty() else (c.x - gap * 0.5) * 0.98
-	_oval(mid, Vector2(width, 56), clay.darkened(0.28))
-	_oval(mid + Vector2.UP * 8, Vector2(width, 56), clay)
-	_oval(mid + Vector2.DOWN * 22, Vector2(width * 0.93, 28), clay.lightened(0.42))
-	for i: int in 19:
-		_track.draw_circle(mid + Vector2(sin(i * 2.5) * width * 0.78, 25 + sin(i * 3.7) * 13), 2 + i % 3, clay)
-	for i: int in row.length():
-		var p := Vector2((i + 0.5) * gap, 127 if i else 134)
-		var r := minf(33, gap * 0.36)
-		if _keys[i].has_focus() or _keys[i].is_hovered():
-			_track.draw_circle(p, r + 6, ink, false, 4, true)
-		_track.draw_circle(p, r, clay.darkened(0.4), true, -1, true)
-		_track.draw_circle(p - Vector2(0, 4), r - 2, ScopeTheme.ENAMEL_TOP if not i else clay.lightened(0.55), true, -1, true)
-		_track.draw_circle(p - Vector2(8, 14), r * 0.24, ScopeTheme.INK)
-		if _chosen == i and i:
-			_track.draw_colored_polygon(PackedVector2Array([p + Vector2(-13, 17), p + Vector2(13, 17), p + Vector2(0, -9)]), ink)
-		if i in _heard:
-			var note := int(row[i])
-			var ring := Vector2(p.x, 29)
-			var tint := ScopeTheme.CARD_INK_MUTED if i else ink
-			var radius := (19 if note != 1 else 16) - (fx * 13 if note == _strike else 0.0)
-			_track.draw_arc(ring, radius, 0.65 if note == 2 else 0.0, TAU, 48, tint, 4, true)
-			if note == 1:
-				_track.draw_arc(ring, radius - 7, 0, TAU, 32, tint, 3, true)
-			if note == 3:
-				_track.draw_circle(ring + Vector2.DOWN * 26, 4, tint)
-			_track.draw_string(_title.get_theme_font(&"font"), Vector2(p.x - gap / 2, 79), KnockBar.RINGS[note], HORIZONTAL_ALIGNMENT_CENTER, gap, 18, ink)
-		if _strike == 4 and fx > 0 and _chosen == i:
-			for j: int in 7:
-				_track.draw_circle(p + Vector2.RIGHT.rotated(j * 0.5) * (67 - fx * 76), 13 * fx, ScopeTheme.ENAMEL)
-	if _step:
-		var seam := PackedVector2Array()
-		var growth := 1.0
-		if _end >= 0:
-			growth = clampf(_end / 0.22, 0, 1)
-		elif _strike == 5:
-			growth = 1 - fx / 0.46
-		for i: int in 2 + int(growth * 13):
-			seam.append(mid + Vector2(width * (i - 7) / 8, 34 + (i % 2) * 7))
-		_track.draw_polyline(seam, ScopeTheme.INK, 4 + fx * 6, true)
+	var gap := _track.size.x / (_picture.count + 1)
+	var paper := ScopeTheme.ENAMEL_TOP
+	var strip := Rect2(gap + 6, 0, _track.size.x - gap - 6, _picture.offset_top - 8)
+	_track.draw_style_box(ScopeTheme.box(paper, paper, 0, 12), strip)
+	_track.draw_style_box(ScopeTheme.box(paper, ScopeTheme.ENAMEL_LIP, 2, 14),
+		Rect2(0, 0, gap - 6, _track.size.y))
+	for i: int in range(2, _picture.count + 1):
+		_track.draw_line(Vector2(i * gap, 6), Vector2(i * gap, strip.size.y - 6), ScopeTheme.ENAMEL_INSET, 2)
 
-func _reveal(c: Vector2, clay: Color) -> void:
-	var t := 3.0 if GameSettings.reduced_effects() else _end
-	var tint: Color = KnockStones.FINDS[_item][2]
-	for side: int in [-1, 1]:
-		var p := c + Vector2(side * c.x * 0.52, 30)
-		_oval(p, Vector2(c.x * 0.32, 47), clay)
-		_oval(p - Vector2.DOWN * 15, Vector2(c.x * 0.29, 34), clay.lightened(0.5))
-		_oval(p - Vector2.DOWN * 16, Vector2(c.x * 0.25, 27), clay.darkened(0.5))
-		for j: int in 7:
-			_track.draw_circle(p + Vector2(c.x * 0.19 * sin(j * 4), -14 + 14 * cos(j * 3)), 4 + j % 4, tint)
-	if _item == 9:
-		var hammer := c + Vector2(61, 8)
-		_track.draw_line(hammer, hammer + Vector2(34, 57), ScopeTheme.CARD_WARN, 12)
-		_track.draw_rect(Rect2(hammer - Vector2(26, 14), Vector2(53, 28)), ScopeTheme.CARD_INK)
-		var roll := smoothstep(0.22, 1.2, t)
-		var tap := maxf(0, 1 - minf(absf(t - 1.35), absf(t - 1.87)) * 6)
-		var tiny := c + Vector2(lerpf(-c.x * 0.52, 0, roll) + tap * 12, 5 - sin(roll * PI) * 40)
-		for side: int in [-1, 1]:
-			_track.draw_circle(tiny + Vector2(side * (7 + smoothstep(2.24, 2.5, t) * 15), 0), 16, tint)
-		_track.draw_circle(tiny + Vector2.UP.rotated(roll * TAU) * 12, 5, clay)
-		if t < 2.4:
-			return
-		_track.draw_set_transform(Vector2(c.x, 37 * _track.size.y / 196), 0, Vector2(0.55, 0.55 * _track.size.y / 196))
-		c = Vector2.ZERO
-	for i: int in 3 + _item % 3:
-		var lean := i - (2 + _item % 3) * 0.5
-		var p := c + Vector2(lean * 23, absf(lean) * 8)
-		if _item == 2:
-			var face := Rect2(p - Vector2(19, 13), Vector2(38, 37))
-			_track.draw_rect(face, tint.darkened(0.25))
-			_track.draw_rect(Rect2(face.position + Vector2.UP * 9, face.size), tint)
-			_track.draw_rect(Rect2(p - Vector2(19, 22), Vector2(38, 10)), tint.lightened(0.4))
-		elif _item == 3:
-			_oval(p + Vector2(lean * 9, -12), Vector2(16, 40 - absf(lean) * 11), tint)
-		elif _item == 4:
-			for layer: int in 4:
-				_oval(p + Vector2.DOWN * layer * 10, Vector2(18 - layer * 2, 15), tint.lightened(0.13 * layer))
-		elif _item in [5, 7]:
-			_oval(p, Vector2(20, 36 - absf(lean) * 8), tint.darkened(0.2))
-			_oval(p - Vector2(2, 6), Vector2(16, 26 - absf(lean) * 7), tint)
-		else:
-			var tip := p + Vector2(lean * 11, -56 + _item % 4 * 8)
-			var foot := p + Vector2.DOWN * 27
-			_track.draw_colored_polygon(PackedVector2Array([tip, p + Vector2.LEFT * 20, foot, p + Vector2.RIGHT * 20]), tint)
-			_track.draw_colored_polygon(PackedVector2Array([tip, p + Vector2.RIGHT * 20, foot]), tint.darkened(0.25))
-	if _item >= 7:
-		var star := c + Vector2(35 * sin(3 * t), -43)
-		for i: int in 6:
-			_track.draw_circle(star, 5 + 3 * i, Color(ScopeTheme.INK, 0.1))
-		for axis: Vector2 in [Vector2.RIGHT, Vector2.DOWN]:
-			_track.draw_line(star - axis * 13, star + axis * 13, ScopeTheme.INK, 4, true)
+func _ring_rect(i: int) -> Rect2:
+	var label := _notes[i]
+	var diameter := 17 if _compact else 29
+	var x := (_keys[i].size.x - diameter - 7 - label.size.x) * 0.5
+	if not i:
+		x -= 3
+	var y := (_picture.offset_top - 8 - diameter) * 0.5
+	return Rect2(x, y, diameter, diameter)
+
+func _place_note(i: int) -> void:
+	var rect := _ring_rect(i)
+	_notes[i].position = Vector2(rect.end.x + 7, rect.get_center().y - _notes[i].size.y * 0.5).round()
+
+func _draw_key(i: int) -> void:
+	if _end >= 0 or not _picture.count:
+		return
+	var key := _keys[i]
+	var height := _picture.size.y
+	var x := key.size.x * 0.5
+	var outer := absf(i - (_picture.count + 1) * 0.5)
+	var radius := minf(key.size.x * 0.25, height * 0.19)
+	var p := Vector2(x, _picture.offset_top + height * (0.25 + outer * 0.055))
+	if i == 0:
+		var space := _pebble.position.y - _picture.offset_top
+		p = Vector2(x - 3, _picture.offset_top + space * 0.5)
+		radius = minf(radius * 1.22, space * 0.3)
+		key.draw_circle(p, radius + minf(12, space * 0.16), KnockStonesView.SAND, true, -1, true)
+	var ink := ScopeTheme.CARD_INK
+	if key.has_focus() or key.is_hovered():
+		key.draw_circle(p, radius + minf(9, height * 0.065), ink, false, 3, true)
+	var dip := sin(PI * _effect / 0.24) if _pressed == i else 0.0
+	key.draw_set_transform(p + Vector2.DOWN * radius * 0.13 * dip, 0, Vector2(1 + 0.08 * dip, 1 - 0.17 * dip))
+	_picture.pearl(key, Vector2.ZERO, radius)
+	key.draw_set_transform(Vector2.ZERO, 0)
+	if i and i == _chosen:
+		var wedge := PackedVector2Array([p + Vector2(0, -0.48) * radius,
+			p + Vector2(0.48, 0.42) * radius, p + Vector2(-0.48, 0.42) * radius])
+		key.draw_colored_polygon(wedge, ink)
+	if i not in _heard:
+		var dot := Vector2(x - (3 if not i else 0), (_picture.offset_top - 8) * 0.5)
+		for j: int in [-1, 0, 1]:
+			key.draw_circle(dot + Vector2.RIGHT * j * 9, 2.5, ScopeTheme.ENAMEL_LIP, true, -1, true)
+		return
+	var note := int(_rows[mini(_step, _rows.size() - 1)][i])
+	var rect := _ring_rect(i)
+	var ring := rect.get_center()
+	var r := rect.size.x * 0.42
+	if note == 3:
+		ring.y -= r * 0.25
+		r *= 0.8
+		key.draw_circle(ring + Vector2.DOWN * r * 1.53, r * 0.26, ink, true, -1, true)
+	key.draw_arc(ring, r, 0.88 if note == 2 else 0.0, TAU, 40, ink, 2 if _compact else 3, true)
+	if note == 1:
+		key.draw_arc(ring, r * 0.51, 0, TAU, 32, ink, 2, true)
