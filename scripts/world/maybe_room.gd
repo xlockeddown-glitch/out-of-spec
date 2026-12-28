@@ -202,17 +202,14 @@ func _back_door(at: Vector3) -> void:
 	root.name = "BackDoor"
 	root.position = at + Vector3(0, 0, 1.0)
 	add_child(root)
-	for side: float in [-1.0, 1.0]:
-		MaybeYardProps.box(root, Vector3(side * 0.88, 0.62, 0), Vector3(0.18, 1.24, 0.2), WOOD)
-		MaybeYardProps.ball(root, Vector3(side * 0.88, 1.3, 0), Vector3(0.24, 0.2, 0.24), BRASS)
+	MaybeArt.build_back_door_posts(root)
 	_back_leaf.name = "Leaf"
 	_back_leaf.position.x = -0.78
 	root.add_child(_back_leaf)
-	MaybeYardProps.box(_back_leaf, Vector3(0.78, 0.55, 0), Vector3(1.5, 1.0, 0.1), TEAL)
-	MaybeYardProps.ball(_back_leaf, Vector3(1.38, 0.6, 0.07), Vector3.ONE * 0.13, BRASS)
+	MaybeArt.build_back_door_leaf(_back_leaf)
 	_back_note.name = "ShutNote"
 	root.add_child(_back_note)
-	MaybeYardProps.box(_back_note, Vector3(0, 0.62, 0.09), Vector3(1.16, 0.72, 0.05), CREAM, Vector3(0, 0, 4))
+	MaybeArt.build_back_door_note(_back_note)
 	MaybeYardProps.words(_back_note, MaybeYard.SHUT_NOTE, Vector3(0, 0.62, 0.13), INK, 0.0026, Vector3(0, 0, 4))
 
 
@@ -248,10 +245,7 @@ func _box(at: Vector3, size: Vector3, color: Color) -> MeshInstance3D:
 
 func _door(at: Vector3) -> void:
 	var back := at + Vector3(-0.9, 0, 0)
-	_box(back + Vector3.UP * 1.5, Vector3(0.2, 3, 2.4), WOOD)
-	_box(back + Vector3.UP * 1.1, Vector3(0.24, 2.2, 1.9), TEAL)
-	_part(self, TunnelLook.sphere(0.12), back + Vector3(0.18, 0.95, -0.65), BRASS)
-	_box(back + Vector3.UP * 2.6, Vector3(0.3, 0.65, 2), CREAM)
+	MaybeArt.build_front_door(self, back)
 	var sign := MaybeShed.DoorSign.new()
 	sign.position = back + Vector3(0.16, 2.6, 0)
 	sign.rotation.y = PI / 2.0
@@ -259,14 +253,7 @@ func _door(at: Vector3) -> void:
 
 
 func _board(at: Vector3) -> void:
-	_box(at + Vector3(-0.55, 1.5, 0), Vector3(0.24, 2.2, 2.6), WOOD)
-	_box(at + Vector3(-0.4, 1.5, 0), Vector3(0.1, 1.95, 2.35), HONEY)
-	for i: int in 3:
-		var card := at + Vector3(-0.32, 1.55, (i - 1) * 0.72)
-		_box(card, Vector3(0.05, 1, 0.6), CREAM).rotation.x = (i - 1) * 0.1
-		_part(self, TunnelLook.sphere(0.08), card + Vector3(0.04, 0.4, 0), [LEAF, RED, TEAL][i])
-		for line: int in 3:
-			_box(card + Vector3(0.04, 0.15 - line * 0.17, 0), Vector3(0.02, 0.05, 0.36), WOOD)
+	MaybeArt.build_case_board(self, at)
 
 
 func _bench(at: Vector3) -> void:
@@ -284,9 +271,7 @@ func _bench(at: Vector3) -> void:
 	for side: int in [-1, 1]:
 		var dial := at + Vector3(side * 0.43, 1.37, -0.38)
 		_box(dial - Vector3.UP * 0.32, Vector3(0.1, 0.3, 0.1), BRASS)
-		_disc(dial, 0.35, BRASS)
-		_disc(dial + Vector3.BACK * 0.06, 0.28, CREAM)
-		_box(dial + Vector3(0, 0.09, 0.13), Vector3(0.045, 0.26, 0.04), RED).rotation.z = side * 0.6
+		MaybeArt.build_gauge_head(self, dial, side)
 
 
 ## Slice 379. A towel over the kettle while the form waits; the kettle, steaming, once it's signed.
@@ -296,14 +281,7 @@ func _tea_things(bench: Node3D, at: Vector3) -> void:
 	for thing: Node3D in [_towel, _kettle]:
 		thing.position = at
 		bench.add_child(thing)
-	var lump := TunnelLook.cylinder(0.2, 0.26)
-	lump.top_radius = 0.15
-	_part(_towel, lump, Vector3.UP * 0.13, CREAM)
-	_part(_towel, TunnelLook.sphere(0.15), Vector3.UP * 0.26, CREAM).scale.y = 0.6
-	_part(_towel, TunnelLook.box(Vector3(0.18, 0.08, 0.08)), Vector3(-0.2, 0.16, 0), CREAM)
-	for i: int in 3:
-		var stripe := TunnelLook.cylinder(0.205 - i * 0.02, 0.025)
-		_part(_towel, stripe, Vector3.UP * (0.05 + i * 0.08), TEAL if i != 1 else RED)
+	MaybeArt.build_tea_towel(_towel)
 	var kettle := MaybeShed.model(_kettle, "maybe_kettle", 0.025)
 	if kettle != null:
 		kettle.rotation.y = PI  # Spout to the bench's near end, flower to the room.
@@ -327,23 +305,11 @@ func _disc(at: Vector3, radius: float, color: Color, parent: Node3D = self) -> M
 
 
 func _tube(at: Vector3) -> void:
-	_part(self, TunnelLook.cylinder(0.44, 0.2), at + Vector3.UP * 0.1, WOOD)
-	_part(self, TunnelLook.cylinder(0.14, 1.35), at + Vector3.UP * 0.75, BRASS)
-	_part(self, TunnelLook.sphere(0.21), at + Vector3.UP * 1.4, BRASS)
-	var bell := TunnelLook.cylinder(0.15, 0.64)
-	bell.top_radius = 0.46
-	_part(self, bell, at + Vector3(0, 1.4, 0.31), BRASS, Vector3(90, 0, 0))
-	_disc(at + Vector3(0, 1.4, 0.59), 0.36, INK)
+	MaybeArt.build_speaking_tube(self, at)
 
 
-func _parcel(parent: Node3D, at: Vector3) -> Node3D:
-	var parcel := Node3D.new()
-	parcel.position = at
-	parent.add_child(parcel)
-	_part(parcel, TunnelLook.box(Vector3(0.66, 0.45, 0.54)), Vector3.ZERO, HONEY)
-	_part(parcel, TunnelLook.box(Vector3(0.08, 0.47, 0.56)), Vector3.ZERO, CREAM)
-	_part(parcel, TunnelLook.box(Vector3(0.68, 0.47, 0.08)), Vector3.ZERO, RED)
-	return parcel
+func _parcel(parent: Node3D, at: Vector3, variant: int = 0, yaw_rad: float = 0.0) -> Node3D:
+	return MaybeArt.build_parcel(parent, at, variant, yaw_rad)
 
 
 func _machines(at: Vector3) -> void:
@@ -382,17 +348,12 @@ func _machines(at: Vector3) -> void:
 	_parcels.name = "CeilingParcels"
 	add_child(_parcels)
 	for i: int in 4:
-		_parcel(_parcels, at + Vector3((i % 2 - 0.5) * 0.9, 2.94, (i >> 1) * 0.86 - 0.36)).rotation.y = i * 0.24
+		_parcel(_parcels, at + Vector3((i % 2 - 0.5) * 0.9, 2.94, (i >> 1) * 0.86 - 0.36), i, i * 0.24)
 	# A face on the north wall, beside the machine.
 	add_child(_face)
 	_face.position = at + Vector3(-1.85, 1.68, -0.9)
-	_disc(Vector3.ZERO, 1.17, TEAL, _face)
-	_disc(Vector3.BACK * 0.06, 1.02, HONEY, _face)
-	for side: int in [-1, 1]:
-		_disc(Vector3(side * 0.46, 0.27, 0.13), 0.1, INK, _face)
-	_part(_face, TunnelLook.box(Vector3(0.49, 0.07, 0.08)), Vector3(0, -0.46, 0.13), INK)
-	_disc(Vector3(0, -0.06, 0.15), 0.18, RED, _face)
-	_extra_nose = _disc(Vector3(0.53, -0.12, 0.15), 0.18, RED, _face)
+	MaybeArt.build_wall_face(_face)
+	_extra_nose = MaybeArt.build_extra_nose(_face)
 
 
 ## Slice 377. The models face -Z; the machines are turned to face the room.
@@ -423,9 +384,7 @@ func _heater_and_cannon(at: Vector3) -> void:
 	_beans.name = "CeilingBeans"
 	add_child(_beans)
 	for i: int in 9:
-		var bean := _part(_beans, TunnelLook.sphere(0.07), at + Vector3((i % 3 - 1) * 0.7 + 0.1 * (i % 2), 3.0, floori(i / 3.0) * 0.6 - 0.6), [LEAF, HONEY, RED][i % 3])
-		bean.scale = Vector3(1.0, 0.7, 1.5)
-		bean.rotation.y = i * 0.7
+		MaybeArt.build_bean(_beans, at + Vector3((i % 3 - 1) * 0.7 + 0.1 * (i % 2), 3.0, floori(i / 3.0) * 0.6 - 0.6), [LEAF, HONEY, RED][i % 3], i * 0.7, i)
 
 
 ## Slice 378. Box stand-ins face -Z like the models, about 1.4 m wide, 1.6 m tall and 1.2 m deep.
@@ -497,8 +456,7 @@ static func wall_slot(i: int) -> Vector3:
 ## Slice 377. One paper card per episode, pinned once its case is solved.
 func _wall_of_sorry(at: Vector3) -> void:
 	var middle := at + Vector3(-0.55, 1.55, 0.2)
-	_box(middle, Vector3(0.2, 2.0, 1.8), WOOD)
-	_box(middle + WALL_PANEL_AT, WALL_PANEL, HONEY)
+	MaybeArt.build_sorry_board(self, middle, WALL_PANEL_AT, WALL_PANEL)
 	var title := Label3D.new()
 	title.text = "SORRY"
 	title.font_size = 48
@@ -534,10 +492,7 @@ func _wall_of_sorry(at: Vector3) -> void:
 
 ## A pinned card's paper, its pin `pin_z` from the middle, and its writing.
 func _paper(card: Node3D, pin_z: float) -> void:
-	_part(card, TunnelLook.box(SORRY_CARD), Vector3.ZERO, CREAM)
-	_part(card, TunnelLook.sphere(0.05), Vector3(0.03, 0.2, pin_z), RED)
-	for line: int in 3:
-		_part(card, TunnelLook.box(Vector3(0.02, 0.04, 0.3 - line * 0.06)), Vector3(0.02, 0.05 - line * 0.11, 0), INK)
+	MaybeArt.build_sorry_card(card, SORRY_CARD, pin_z)
 
 
 ## Slice 605. "Sorry about the weather." It hangs from the first good cloud on.
@@ -558,13 +513,7 @@ func _framed(middle: Vector3) -> void:
 	_frame.position = middle + frame_at()
 	_frame.rotation.x = CARD_TILT
 	add_child(_frame)
-	var inner := FRAME - Vector3(0.02, 0.08, 0.08)
-	_part(_frame, TunnelLook.box(Vector3(0.03, inner.y, inner.z)), Vector3(-0.005, 0, 0), CREAM)
-	# The moulding stands proud of the back, so the thermometer sits inside it.
-	var proud := FRAME.x * 0.5 - 0.025
-	for side: int in [-1, 1]:
-		_part(_frame, TunnelLook.box(Vector3(FRAME.x, 0.04, FRAME.z)), Vector3(proud, side * (FRAME.y - 0.04) * 0.5, 0), WOOD)
-		_part(_frame, TunnelLook.box(Vector3(FRAME.x, inner.y, 0.04)), Vector3(proud, 0, side * (FRAME.z - 0.04) * 0.5), WOOD)
+	MaybeArt.build_sorry_frame(_frame, FRAME)
 
 
 func _ring(at: Vector3, radius: float, thickness: float, color: Color) -> MeshInstance3D:
@@ -588,74 +537,33 @@ func _wall(at: Vector3, length: float, along_x: bool, tall: bool) -> void:
 
 func _furnish() -> void:
 	# A low rim on the camera side keeps the tube and chute in sight.
-	_box(Vector3(0, -0.21, 0), Vector3(14.4, 0.32, 8.4), WOOD)
-	_box(Vector3(0, -0.21, 0), Vector3(10.4, 0.32, 12.4), WOOD)
-	for side: int in [-1, 1]:
-		_wall(Vector3(0, 0, side * 6.1), 10.4, true, side < 0)
-		_wall(Vector3(side * 7.1, 0, 0), 8.4, false, side < 0)
-		for corner: int in [-1, 1]:
-			_wall(Vector3(corner * 6, 0, side * 4.1), 2.2, true, side < 0 and corner < 0)
-			_wall(Vector3(side * 5.1, 0, corner * 5), 2.2, false, side < 0 and corner < 0)
-	for i: int in range(-11, 12):
-		var width := 14.0 if absi(i) < 8 else 10.0
-		_box(Vector3(0, 0.002, i * 0.5), Vector3(width, 0.004, 0.018), WOOD)
-		_box(Vector3((i % 3) * 2.0, 0.002, i * 0.5 + 0.25), Vector3(0.018, 0.004, 0.5), WOOD)
-	var rug := Vector3(0, 0.04, 0.8)
-	_part(self, TunnelLook.cylinder(1.95, 0.06), rug, RED)
-	for i: int in 10:
-		_ring(rug, 0.31 + i * 0.19, 0.104, [LEAF, CREAM, RED][i % 3]).scale.y = 0.65
-	for i: int in 36:
-		var angle := TAU * i / 36.0
-		var stitch := rug + Vector3(sin(angle) * 1.82, 0.061, cos(angle) * 1.82)
-		_box(stitch, Vector3(0.08, 0.026, 0.26), CREAM).rotation.y = angle + 0.6
-	var window := Vector3(-1.05, 1.83, -5.93)
-	_disc(window, 1.15, WOOD)
-	_disc(window + Vector3.BACK * 0.06, 1.03, TEAL)
-	_box(window + Vector3.BACK * 0.14, Vector3(0.09, 2.1, 0.08), BRASS)
-	_box(window + Vector3.BACK * 0.14, Vector3(2.1, 0.09, 0.08), BRASS)
+	MaybeArt.build_room_shell(self)
+	MaybeArt.build_rug(self, Vector3(0, 0.04, 0.8))
+	MaybeArt.build_round_window(self, Vector3(-1.05, 1.83, -5.93))
 	for side: int in [-1, 1]:
 		_plant(Vector3(-6.45, 2.35, -0.65) if side < 0 else Vector3(6.05, 0.24, 1.65))
 		var lamp := OmniLight3D.new()
 		lamp.position = Vector3(-5.6, 2.65, -3.72) if side < 0 else Vector3(0.56, 2.65, -5.72)
-		_box(lamp.position + Vector3(0, 0.19, -0.18), Vector3(0.13, 0.12, 0.34), WOOD)
 		lamp.light_color = Color("#ffca81")
 		lamp.light_energy = 1.6
 		lamp.omni_range = 7.5
 		add_child(lamp)
 		add_child(TunnelLook.part(TunnelLook.sphere(0.19), lamp.position, TunnelLook.glow_mat(lamp.light_color, 1.5)))
-		_part(self, TunnelLook.cylinder(0.25, 0.12), lamp.position + Vector3.UP * 0.18, BRASS)
+		MaybeArt.build_wall_lamp(self, lamp.position)
 	_shelves(Vector3(-3.68, 0, -5.65))
 
 
 func _plant(at: Vector3) -> void:
 	if at.y > 1.0:
-		_part(self, TunnelLook.cylinder(0.026, 0.9), at + Vector3.UP * 0.5, BRASS)
-		_box(at + Vector3(-0.27, 0.9, 0), Vector3(0.64, 0.07, 0.07), WOOD)
-	_part(self, TunnelLook.cylinder(0.34, 0.45), at, RED)
-	for i: int in 7:
-		var angle := TAU * i / 7.0
-		var leaf := at + Vector3(0.4 * sin(angle), 0.13, 0.4 * cos(angle))
-		var sprig := _part(self, TunnelLook.sphere(0.17), leaf, LEAF.lightened(0.1 * (i % 3)))
-		sprig.scale.y = 1.7 + (i % 2)
-		sprig.rotation = Vector3(0.5, angle, 0)
+		MaybeArt.build_plant_hanging(self, at)
+	else:
+		MaybeArt.build_plant_floor(self, at)
 
 
 func _shelves(at: Vector3) -> void:
-	for level: int in 3:
-		var shelf := at + Vector3.UP * (0.8 + 0.87 * level)
-		_box(shelf, Vector3(2.5, 0.12, 0.7), WOOD)
-		if level == 0:
-			_teapot(shelf + Vector3.UP * 0.34)
-			_label_card()
-			continue
-		for i: int in 4:
-			var item := shelf + Vector3((i - 1.5) * 0.54, 0.1, 0)
-			if (level + i) % 2 == 0:
-				for turn: int in 5:
-					_ring(item + Vector3.UP * turn * 0.095, 0.16, 0.032, INK).rotation.z = 0.15
-			else:
-				_part(self, TunnelLook.cylinder(0.18, 0.4), item + Vector3.UP * 0.16, TEAL if level == 1 else RED)
-				_part(self, TunnelLook.cylinder(0.17, 0.08), item + Vector3.UP * 0.4, BRASS)
+	MaybeArt.build_shelves(self, at)
+	_teapot(at + Vector3(0.0, 1.14, 0.0))
+	_label_card()
 
 
 ## Slice 379. The little card in front of the kept thermometer.
@@ -664,7 +572,7 @@ func _label_card() -> void:
 	_lesson_card.position = LESSON_CARD_AT
 	_lesson_card.rotation.x = -0.3
 	add_child(_lesson_card)
-	_part(_lesson_card, TunnelLook.box(Vector3(0.36, 0.16, 0.02)), Vector3.UP * 0.08, CREAM)
+	MaybeArt.build_lesson_card(_lesson_card)
 	var words := Label3D.new()
 	words.name = "Plaque"
 	words.text = MaybeCase._find(MaybeCase.ending().get("choices", []), "lesson").get("plaque", "")
@@ -679,10 +587,7 @@ func _label_card() -> void:
 
 
 func _teapot(at: Vector3) -> void:
-	_part(self, TunnelLook.sphere(0.33), at, TEAL).scale.y = 0.85
-	_part(self, TunnelLook.cylinder(0.22, 0.08), at + Vector3.UP * 0.26, BRASS)
-	_ring(at + Vector3.LEFT * 0.34, 0.18, 0.045, TEAL).rotation.x = PI / 2.0
-	_part(self, TunnelLook.cylinder(0.09, 0.47), at + Vector3(0.4, 0.12, 0), TEAL, Vector3(0, 0, -45))
+	MaybeArt.build_teapot(self, at)
 	var steam := MaybeShed.Puffs.new()
 	steam.position = at + Vector3(0.56, 0.3, 0)
 	steam.scale = Vector3.ONE * 0.38
