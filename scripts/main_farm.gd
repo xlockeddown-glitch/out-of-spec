@@ -144,6 +144,8 @@ var _pucker_lake: PuckerLake  # slice 481
 const FetchRound := preload("res://scripts/ui/fetch_round.gd")
 const SkipRound: GDScript = preload("res://scripts/ui/skipping_round.gd")
 var _skipping: SkipRound
+const PitchRound := preload("res://scripts/ui/horseshoe_round.gd")
+var _pitch: PitchRound
 var _fetch: FetchRound
 var _pucker_asking: bool = false  # slice 483: a job at the lake is out
 var _groundfall_camp: GroundfallCamp  # slice 416
@@ -385,10 +387,17 @@ func _ready() -> void:
 		_skipping.beach = SkipRound.View.new()
 		_pucker_lake.add_child(_skipping.beach)
 		_hud.get_parent().add_child(_skipping)
+	_pitch = PitchRound.new()
+	_pitch.world = _world_view
+	_pitch.floor_at = _prompt_floor
+	_pitch.busy = func(gap: float) -> bool:
+		return (_skipping != null and _skipping.visible) or (_fetch != null and (_fetch._held != null or _fetch._owner != "")) or (not _pickup_target.is_empty() and _away_m(_pickup_target) < gap)
+	$WorldView/WorldViewport/World.add_child(_pitch.pit)
+	_hud.get_parent().add_child(_pitch)
 	_fetch = FetchRound.new()
 	_fetch.world = _world_view
 	_fetch.floor_at = _prompt_floor
-	_fetch.beach_busy = func() -> bool: return (_skipping != null and _skipping.visible) or (_bottles != null and _bottles.target() >= 0)
+	_fetch.beach_busy = func() -> bool: return _pitch.visible or (_skipping != null and _skipping.visible) or (_bottles != null and _bottles.target() >= 0)
 	_hud.get_parent().add_child(_fetch)
 	$WorldView/WorldViewport/World.add_child(CupboardCrack.build())
 	$WorldView/WorldViewport/World.add_child(SnowBank.build())
@@ -2585,6 +2594,8 @@ func _point_verb(prompt: VerbPrompt, target: Dictionary, shift: Vector2, tail: S
 	prompt.corner = _hud.strip.corner_rect() if _hud.put_away else Rect2()
 	prompt.limit = view.clear_rect().size
 	prompt.floor_px = _prompt_floor()
+	if _pitch != null and _pitch.visible:
+		prompt.floor_px += _pitch.size.y + VerbPrompt.EDGE_PX
 	if _fetch != null and _fetch.visible:
 		prompt.floor_px += _fetch.size.y + VerbPrompt.EDGE_PX
 	prompt.label_origin = view.position

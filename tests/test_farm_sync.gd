@@ -164,6 +164,7 @@ func test_every_saved_variable_has_a_signal_or_is_named_as_without() -> String:
 	expected.append("hut_holder")
 	expected.append("kite_air")
 	expected.append("fetch_runs")
+	expected.append("pitch_runs")
 	expected.append("gnat_jars")
 	expected.append("well_crew")  # Guests only: who is on the drill rig.
 	gs.free()

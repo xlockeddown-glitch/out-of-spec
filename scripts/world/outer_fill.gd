@@ -663,6 +663,7 @@ func _refresh() -> void:
 	built.merge(SnowBank.cells())
 	built.merge(SnowPlay.cells())
 	built.merge(GameState.Castles.clearing())
+	built.merge(GameState.Shoes.clearing())
 	built.merge(Structures.Lots.cells())
 	for origin: Vector2i in GameState.structures:
 		var rec: Dictionary = GameState.structures[origin]
