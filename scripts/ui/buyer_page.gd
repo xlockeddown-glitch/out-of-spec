@@ -12,7 +12,9 @@ var _blocked: bool
 var _prior: Control
 var _close: Button
 var _rows := VBoxContainer.new()
-var _message := ScopeTheme.label("", NotebookSticker.INK, 20)
+var _message := NotebookUI._words("", NotebookSticker.INK, 23)
+## The buyer's own line. An answer about a sale takes its place, so the rows never move.
+var _note := ""
 var _page := 0
 var _dishes := false
 var _busy := false
@@ -44,7 +46,7 @@ func _ready() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.add_child(center)
 	var sheet := PanelContainer.new()
-	sheet.custom_minimum_size = Vector2(990, 570)
+	sheet.custom_minimum_size = Vector2(990, 480)
 	sheet.add_theme_stylebox_override(&"panel", ScopeTheme.box(NotebookPaper.PAPER, NotebookPaper.CLOTH, 10, 18, 22))
 	center.add_child(sheet)
 	var column := VBoxContainer.new()
@@ -60,7 +62,7 @@ func _ready() -> void:
 	_key(tabs, "Dishes", _turn.bind(true, 0))
 	_close = _key(tabs, "Close", close)
 	_close.grab_focus()
-	_message.custom_minimum_size.y = 68
+	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_message)
 	_rows.add_theme_constant_override(&"separation", 16)
 	column.add_child(_rows)
@@ -103,13 +105,14 @@ func _refresh() -> void:
 		child.queue_free()
 	var who: String = GameState.local_player_id
 	_day = GameClock.get_day_index()
+	var old_note: String = _note
 	var things: Array[String] = []
 	var plate: Dictionary = {}
 	if _dishes:
 		for dish: Dictionary in Cooking.displayable_dishes(GameState, who):
 			things.append("dish:" + dish.id)
 		var counts: Dictionary = Fishing.market_today(GameState).get("dishes", {}).get(who, {})
-		_hint("Sold %d of %d dishes today. Maple pays extra for bakes and sweets." % [Cooking.dish_count(counts), Cooking.dish_limit()])
+		_note = "Sold %d of %d dishes today. Maple pays extra for bakes and sweets." % [Cooking.dish_count(counts), Cooking.dish_limit()]
 	else:
 		plate = Fishing.plate(GameState, who) if buyer == "diner" else {}
 		if not plate.is_empty():
@@ -117,7 +120,9 @@ func _refresh() -> void:
 		for kind: String in GameState.fish_bags.get(who, {}):
 			if not GameState.fish_bags[who][kind].is_empty() and Fishing.species(kind).rarity != "legendary":
 				things.append("fish:" + kind)
-		_hint("Maple wants a few of each. Sell the cheapest first." if buyer == "truck" else DOT[_day % DOT.size()])
+		_note = "Maple wants a few of each. Sell the cheapest first." if buyer == "truck" else DOT[_day % DOT.size()]
+	if _message.text in ["", old_note]:
+		_message.text = _note
 	_page = mini(_page, maxi(0, ceili(float(things.size()) / ROWS) - 1))
 	for thing: String in things.slice(_page * ROWS, (_page + 1) * ROWS):
 		_row(who, thing, plate)
@@ -198,6 +203,9 @@ func _sell(thing: String, deal: Dictionary) -> void:
 		if FarmCommands.guest:
 			Fishing.apply_sale(GameState, who, reply)
 		_message.text = "Sold for %s CR." % SP811.integer(reply.credits)
+		if _dishes:
+			var counts: Dictionary = Fishing.market_today(GameState).get("dishes", {}).get(who, {})
+			_message.text += " %d of %d dishes today." % [Cooking.dish_count(counts), Cooking.dish_limit()]
 	else:
 		_message.text = reply.reason
 	_busy = false
