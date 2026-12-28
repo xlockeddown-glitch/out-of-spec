@@ -1343,6 +1343,13 @@ static func counter_box(at: Vector2) -> Rect2:
 	return Rect2(at - COUNTER_HALF, COUNTER_HALF * 2.0)
 
 
+## Whether something this wide at `at` would touch either spot of the counter.
+static func covers_counter(at: Vector2, radius: float) -> bool:
+	return [DINER, FALLBACK].any(func(spot: Vector2) -> bool:
+		var box: Rect2 = counter_box(spot)
+		return at.distance_to(at.clamp(box.position, box.end)) <= radius)
+
+
 ## Every cell under a counter that stands at `at`.
 static func counter_cells(at: Vector2) -> Array[Vector2i]:
 	var box: Rect2 = counter_box(at)

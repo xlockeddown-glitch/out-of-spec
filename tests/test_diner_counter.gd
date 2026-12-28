@@ -151,6 +151,19 @@ func test_the_spare_spot_is_used_for_a_hole_and_for_stone() -> String:
 
 
 ## Only the spot the counter stands on is solid.
+# Left out after the roll, so no other prop or daily find moves (test_mug_trays pins those).
+func test_no_near_prop_stands_in_the_counter() -> String:
+	for at: Vector2 in [Fishing.DINER, Fishing.FALLBACK]:
+		var edge: float = Fishing.COUNTER_HALF.x + 0.3
+		if MapFillNear._visible_site({"at": at + Vector2(edge - 0.01, 0), "radius": 0.3}) or not MapFillNear._visible_site({"at": at + Vector2(edge + 0.01, 0), "radius": 0.3}):
+			return "Wrong ground is kept free at %s." % at
+	for world: int in [5, 53, 57]:
+		for piece: Dictionary in MapFillNear.layout(world):
+			if Fishing.covers_counter(piece.at, piece.radius):
+				return "%s stands in the counter in seed %d." % [piece.kind, world]
+	return ""
+
+
 func test_the_free_spot_is_not_solid() -> String:
 	var why := ""
 	for at: Vector2 in [Fishing.DINER, Fishing.FALLBACK]:
