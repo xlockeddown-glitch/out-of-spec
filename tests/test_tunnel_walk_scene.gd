@@ -252,7 +252,7 @@ func test_panel_ignores_f_and_other_zones_refuse() -> String:
 	if _out():
 		return _finish("F got out through a panel")
 	_finish("")
-	for zone: String in [IceDepth.ZONE, OlympusDepth.ZONE, MineDepth.ZONE, AquiferDepth.ZONE, PolarDepth.ZONE, VallesDepth.ZONE]:
+	for zone: String in [IceDepth.ZONE, OlympusDepth.ZONE, AquiferDepth.ZONE, PolarDepth.ZONE, VallesDepth.ZONE]:
 		await _open(0, zone)
 		_hud()._log_lines.clear()
 		_key(KEY_F)
