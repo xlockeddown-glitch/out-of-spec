@@ -6677,6 +6677,17 @@ func give_skill_xp(skill: String, gained: int, player_id: String) -> void:
 			offer_first(player_id)
 
 
+func skip_first(quest_id: String, player_id: String) -> String:
+	var quest: Dictionary = DataManager.get_record(QuestEngine.TABLE, quest_id, QuestEngine.SECTION)
+	var entry: Dictionary = player_quest_state.get(player_id, {}).get(quest_id, {})
+	if FarmCommands.guest or quest.get("kind") != "first" or QuestEngine.data_problem(quest) != "" or entry.get("done") != -1:
+		return "That card is no longer open."
+	entry.done = entry.accepted
+	quests_changed.emit()
+	offer_first(player_id)
+	return ""
+
+
 func offer_first(who: String) -> void:
 	if not FarmCommands.guest and not _putting_farm and not _morning and who != "":
 		QuestEngine.next_first(self, who)
