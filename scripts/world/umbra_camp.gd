@@ -2,7 +2,7 @@ class_name UmbraCamp
 extends Node3D
 ## The Umbra Society's camp behind the radio mast (slice 561). A round patch is kept free on every farm
 ## from the first day. The camp stays hidden, with four pegs and a board in its place, until set_open(true)
-## (slice 564). Nothing here is saved. Looks are [PLACEHOLDER]; real models come in slice 573.
+## (slice 564). Nothing here is saved.
 
 const CENTER := Vector2(-94, -70)
 const CLEAR_M: float = 9.0
@@ -48,8 +48,8 @@ const TAPE := Color("#f2c230")
 const TAPE_DARK := Color("#d9531e")
 const LAMP := Color("#ffc873")
 const PONCHOS: Array[Color] = [
-	Color("#c0392b"), Color("#e67e22"), Color("#f1c40f"), Color("#7dbb42"), Color("#1e8449"), Color("#17a2a2"),
-	Color("#2e86c1"), Color("#283a8f"), Color("#8e44ad"), Color("#d6568f"), Color("#7b5138"),
+	Color("#aa654f"), Color("#dfa07a"), Color("#e6cf98"), Color("#9da571"), Color("#647955"), Color("#8da99a"),
+	Color("#87a3b7"), Color("#5a6285"), Color("#956d95"), Color("#d68b98"), Color("#926348"),
 ]
 
 static var _cells: Dictionary[Vector2i, bool] = {}
@@ -239,66 +239,25 @@ func _board() -> void:
 
 func _poncho_line() -> void:
 	var line: Node3D = _part("PonchoLine", LINE_AT)
-	var st: SurfaceTool = _begin()
 	var tops: Array[Vector3] = []
 	for x: float in [-POST_X, POST_X]:
 		var foot: float = _drop(line, x, 0)
 		var top := Vector3(x, foot + POST_TALL_M, 0)
-		_tube(st, Vector3(x, foot - SUNK_M * 2.0, 0), top, Vector2(0.07, 0.07), WOOD)
 		_solid(line, Vector3(0.2, POST_TALL_M, 0.2), Vector3(x, foot, 0))
 		tops.append(top - Vector3.UP * 0.08)
-	_tube(st, tops[0], tops[1], Vector2(0.012, 0.012), DARK, 6)
-	_finish(line, st, "Shape")
+	RoundKit.node(line, "Shape", "umbra_line", UmbraLedgeArt.line_posts.bind(tops))
 	for i: int in PONCHOS.size():
 		var along: float = float(i + 1) / (PONCHOS.size() + 1)
 		_poncho(line, i, tops[0].lerp(tops[1], along))
 
 
-## A bent sheet hung over the line, a little narrower at the fold.
 func _poncho(line: Node3D, index: int, at: Vector3) -> void:
-	var st: SurfaceTool = _begin()
-	var profile: Array[Vector2] = [Vector2(-0.14, -0.75), Vector2(-0.11, -0.45), Vector2(-0.085, -0.18),
-		Vector2(-0.045, -0.02), Vector2(0, 0.03), Vector2(0.045, -0.02), Vector2(0.085, -0.18),
-		Vector2(0.11, -0.45), Vector2(0.14, -0.75)]  # z, y from the line
-	var rows: Array[Array] = []
-	for point: Vector2 in profile:
-		var half: float = 0.26 if point.y < -0.3 else 0.2
-		var row: Array[Vector3] = []
-		for k: int in 5:
-			var fold: float = 1.0 if k % 2 == 0 else 0.75
-			row.append(Vector3((k - 2) * half * 0.5, point.y, point.x * fold))
-		rows.append(row)
-	_sheet(st, rows, PONCHOS[index])
-	var poncho: MeshInstance3D = _finish(line, st, "Poncho%d" % (index + 1))
-	poncho.position = at
+	RoundKit.node(line, "Poncho%d" % (index + 1), "umbra_poncho_%d" % index, UmbraLedgeArt.poncho.bind(index), at)
 
 
-## An arched tent, closed at the back and open at its front, with a groundsheet.
 func _tent(index: int) -> void:
 	var tent: Node3D = _part("Tent%d" % (index + 1), TENT_AT[index])
 	var front := Vector3(TENT_FRONT[index].x, 0, TENT_FRONT[index].y)
-	var side: Vector3 = front.cross(Vector3.UP)
-	var st: SurfaceTool = _begin()
-	var rows: Array[Array] = []
-	for k: int in 7:
-		var row: Array[Vector3] = []
-		for j: int in 11:
-			var angle: float = PI * j / 10.0
-			var at: Vector3 = front * (k / 6.0 - 0.5) * TENT_LONG_M + side * cos(angle) * TENT_WIDE_M * 0.5
-			at.y = _drop(tent, at.x, at.z) - SUNK_M + sin(angle) * TENT_TALL_M
-			row.append(at)
-		rows.append(row)
-	rows.reverse()  # So the sheet faces outward.
-	_sheet(st, rows, CANVAS)
-	rows.reverse()
-	var back: Vector3 = -front * TENT_LONG_M * 0.5
-	back.y = _drop(tent, back.x, back.z) - SUNK_M
-	for j: int in 10:
-		st.set_smooth_group(-1)
-		_tri(st, back, rows[0][j + 1], rows[0][j], CANVAS.darkened(0.2))
-		st.set_smooth_group(0)
-		_tube(st, rows[6][j], rows[6][j + 1], Vector2(0.045, 0.045), WOOD, 6)
-	_finish(tent, st, "Shape")
 	var floor_size := Vector2(TENT_LONG_M - 0.3, TENT_WIDE_M - 0.3)
 	if front.x == 0.0:
 		floor_size = Vector2(floor_size.y, floor_size.x)
@@ -311,9 +270,7 @@ func _tent(index: int) -> void:
 			high = maxf(high, ground)
 	var top: float = high + FLOOR_UP_M
 	var thick: float = top - low + SUNK_M
-	var sheet: SurfaceTool = _begin()
-	_panel(sheet, Vector3(0, top - thick * 0.5, 0), floor_size, thick, GROUNDSHEET, Basis(Vector3.RIGHT, -PI * 0.5))
-	_finish(tent, sheet, "Floor")
+	UmbraLedgeArt.tent(tent, index, front, top, thick)
 	_solid(tent, Vector3(TENT_LONG_M if front.x != 0.0 else TENT_WIDE_M, TENT_TALL_M,
 		TENT_WIDE_M if front.x != 0.0 else TENT_LONG_M))
 	if index == 1:
