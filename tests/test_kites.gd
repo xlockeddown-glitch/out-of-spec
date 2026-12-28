@@ -225,6 +225,20 @@ func _exercise(world: World, farm: Node, root: Window) -> String:
 	if farm.verb_target().has("kite"):
 		return "Displaced rover."
 	await world._park(farm, Vector2.ZERO)
+	# Slice 829 put a mug tray in reach of the rack: beside the mugs they still answer.
+	var mugs: MugTraysView = farm._mugs
+	var beside: int = 0
+	for slot: int in mugs.left:
+		var point: Vector2 = mugs.left[slot]
+		if point.distance_to(at) > Forage.REACH_M:
+			continue
+		beside += 1
+		await world._stand(point)
+		if not farm.verb_target().has("mug"):
+			return "Missing mug prompt beside the rack. %s" % farm.verb_target()
+	if beside == 0:
+		return "No mug tray by the rack to check."
+	await world._stand(at + Vector2.LEFT * 1.4)
 	var view: Node = farm._kites
 	var stick := InputEventJoypadMotion.new()
 	stick.axis = JOY_AXIS_LEFT_Y

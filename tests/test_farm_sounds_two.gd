@@ -23,6 +23,7 @@ const HOOKS: Dictionary[StringName, Array] = {
 	&"sell_slings": [&"sell", "", "No."],
 	&"larder_export": [&"sell", "", "No."],
 	&"sell_fish": [&"sell", { "ok": true }, { "ok": false }],
+	&"sell_to_buyer": [&"sell", { "ok": true }, { "ok": false }],
 	&"barrel_sell": [&"sell", { "ok": true }, { "ok": false }],
 	&"marmalade_sell": [&"sell", { "ok": true }, { "ok": false }],
 	&"coffee_serve": [&"sell", { "ok": true }, { "ok": false }],

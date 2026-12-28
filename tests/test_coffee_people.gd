@@ -76,6 +76,8 @@ func test_every_place_is_clear_of_the_road_the_hatch_and_everything_that_stands_
 		var at: Vector2 = stop["at"]
 		var yaw: float = stop["yaw"]
 		var things: Array[Vector2] = standing.duplicate()
+		things.append(Fishing.DINER)
+		things.append(Fishing.FALLBACK)
 		things.append(stop["post"])
 		things.append_array(StationPlazas.lamp_spots(plazas[id]))
 		things.append(StationPlazas.sign_at(plazas[id]))

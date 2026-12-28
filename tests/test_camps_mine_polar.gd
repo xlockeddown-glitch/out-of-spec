@@ -382,8 +382,10 @@ func test_camp_props_show_only_while_open_in_both_hubs() -> String:
 			problems.append("%s hub scene has %d CampProps, wanted exactly one" % [zone, props.size()])
 		else:
 			var prop: CampProps = props[0] as CampProps
-			if not prop.find_children("*", "CollisionObject3D", true, false).is_empty():
-				problems.append("%s: the camp prop is drawn only, with no collider (as the other camps)" % zone)
+			# A walkable zone's tent stops walkers on foot (the tubes' tent does); the rest are drawn only.
+			var solid: bool = not prop.find_children("*", "CollisionObject3D", true, false).is_empty()
+			if solid != (zone in CoopWalkers.WALK_ZONES):
+				problems.append("%s: the camp prop has a collider only where people walk on foot (has one: %s)" % [zone, solid])
 			if prop.get_parent() != scene._rover.get_parent():
 				problems.append("%s: the camp prop sits beside the rover, as the Aquifer and Ice Caves ones do" % zone)
 			if prop.is_shown():

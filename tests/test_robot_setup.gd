@@ -37,6 +37,7 @@ func _run(body: Callable) -> String:
 	var commands: Commands = Commands.new()
 	commands.state = farm
 	commands.walkers = Walkers.new()
+	commands.walkers.farm = farm  # as in play: the walkers always know their farm
 	farm.walkers_node = commands.walkers
 	var result: Variant = body.call(farm, commands)
 	commands.walkers.free()

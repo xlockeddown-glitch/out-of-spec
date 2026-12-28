@@ -1,0 +1,239 @@
+extends CanvasLayer
+## One price card per kind. The host chooses the fish and checks the counts again.
+
+const DOT: Array[String] = [
+	"Dot Pellow: One, two, three. One, two, three. Good. Still three.",
+	"Dot Pellow: I counted the peas twice. One rolled away both times.",
+	"Dot Pellow: Two spoons per bowl. One for soup and one in case you drop the first."]
+const ROWS: int = 4
+
+var buyer: String
+var _blocked: bool
+var _prior: Control
+var _close: Button
+var _rows := VBoxContainer.new()
+var _message := NotebookUI._words("", NotebookSticker.INK, 23)
+## The buyer's own line. An answer about a sale takes its place, so the rows never move.
+var _note := ""
+var _page := 0
+var _dishes := false
+var _busy := false
+var _armed: Dictionary = {}
+var _day: int
+var _leaning: bool
+
+
+static func open(parent: Node, at: String) -> void:
+	var page: CanvasLayer = load("res://scripts/ui/buyer_page.gd").new()
+	page.buyer = at
+	parent.add_child(page)
+
+
+func _ready() -> void:
+	layer = 91
+	_blocked = RoverController.input_blocked
+	RoverController.input_blocked = true
+	_prior = get_viewport().gui_get_focus_owner()
+	_leaning = Pads.left_stick().length() > 0.3
+	var shade := ColorRect.new()
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.color = ScopeTheme.SHADOW
+	shade.color.a = 0.7
+	shade.mouse_force_pass_scroll_events = false
+	shade.add_to_group(QuestsUI.MODAL_GROUP)
+	add_child(shade)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.add_child(center)
+	var sheet := PanelContainer.new()
+	sheet.custom_minimum_size = Vector2(990, 480)
+	sheet.add_theme_stylebox_override(&"panel", ScopeTheme.box(NotebookPaper.PAPER, NotebookPaper.CLOTH, 10, 18, 22))
+	center.add_child(sheet)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override(&"separation", 14)
+	sheet.add_child(column)
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override(&"separation", 18)
+	column.add_child(tabs)
+	var title := NotebookUI._words("Sell to Maple" if buyer == "truck" else "The Second Helping", NotebookPaper.CLOTH_DARK, 36)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tabs.add_child(title)
+	_key(tabs, "Fish", _turn.bind(false, 0))
+	_key(tabs, "Dishes", _turn.bind(true, 0))
+	_close = _key(tabs, "Close", close)
+	_close.grab_focus()
+	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(_message)
+	_rows.add_theme_constant_override(&"separation", 16)
+	column.add_child(_rows)
+	GameState.farm_loaded.connect(close)
+	CoopSession.lost.connect(close)
+	GameState.fish_market_changed.connect(_refresh)
+	GameState.cooking_changed.connect(_refresh)
+	_turn(false, 0)
+
+
+func _key(parent: Control, words: String, press: Callable) -> Button:
+	var key := NotebookUI._paper_button(words, NotebookPaper.PAPER_EDGE, false)
+	var ring := ScopeTheme.focus_box()
+	ring.shadow_size = 0
+	ring.draw_center = false
+	ring.border_color = NotebookPaper.CLOTH
+	key.add_theme_stylebox_override(&"focus", ring)
+	key.pressed.connect(press)
+	parent.add_child(key)
+	return key
+
+
+func _turn(dishes: bool, page: int) -> void:
+	if _busy:
+		return
+	_armed.clear()
+	_dishes = dishes
+	_page = page
+	_message.text = ""
+	_refresh()
+
+
+func _refresh() -> void:
+	if _busy or is_queued_for_deletion():
+		return
+	var place := PadPlace.note(_rows)
+	for child: Node in _rows.get_children():
+		_rows.remove_child(child)
+		child.queue_free()
+	var who: String = GameState.local_player_id
+	_day = GameClock.get_day_index()
+	var old_note: String = _note
+	var things: Array[String] = []
+	var plate: Dictionary = {}
+	if _dishes:
+		for dish: Dictionary in Cooking.displayable_dishes(GameState, who):
+			things.append("dish:" + dish.id)
+		var counts: Dictionary = Fishing.market_today(GameState).get("dishes", {}).get(who, {})
+		_note = "Sold %d of %d dishes today. Maple pays extra for bakes and sweets." % [Cooking.dish_count(counts), Cooking.dish_limit()]
+	else:
+		plate = Fishing.plate(GameState, who) if buyer == "diner" else {}
+		if not plate.is_empty():
+			things.append("plate:" + plate.kind)
+		for kind: String in GameState.fish_bags.get(who, {}):
+			if not GameState.fish_bags[who][kind].is_empty() and Fishing.species(kind).rarity != "legendary":
+				things.append("fish:" + kind)
+		_note = "Maple wants a few of each. Sell the cheapest first." if buyer == "truck" else DOT[_day % DOT.size()]
+	if _message.text in ["", old_note]:
+		_message.text = _note
+	_page = mini(_page, maxi(0, ceili(float(things.size()) / ROWS) - 1))
+	for thing: String in things.slice(_page * ROWS, (_page + 1) * ROWS):
+		_row(who, thing, plate)
+	if things.is_empty():
+		_hint("No dishes to sell." if _dishes else "No fish to sell here. Sell legendary fish by phone.")
+	if things.size() > ROWS:
+		var nav := HBoxContainer.new()
+		nav.add_theme_constant_override(&"separation", 18)
+		_rows.add_child(nav)
+		if _page > 0:
+			PadPlace.tag(_key(nav, "Back", _turn.bind(_dishes, _page - 1)), "back")
+		if (_page + 1) * ROWS < things.size():
+			PadPlace.tag(_key(nav, "Next", _turn.bind(_dishes, _page + 1)), "next")
+	PadPlace.put_back(_rows, place, _close)
+
+
+func _hint(words: String) -> void:
+	_rows.add_child(NotebookUI._words(words, NotebookSticker.INK, 23))
+
+
+func _row(who: String, thing: String, plate: Dictionary) -> void:
+	var id: String = thing.get_slice(":", 1)
+	var batch: bool = thing.begins_with("plate:")
+	var deal := Fishing.counter_quote(GameState, who, buyer, thing)
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override(&"separation", 18)
+	_rows.add_child(line)
+	line.add_child(NotebookSticker.new(&"pot", true, id, 54) if _dishes else FishPictures.thumbnail(id, Vector2(90, 56)))
+	var held: int = int(GameState.dishes_held.get(who, {}).get(id, 0)) if _dishes else GameState.fish_bags.get(who, {}).get(id, []).size()
+	var words: String = Cooking.dish_name(id) if _dishes else Fishing.species(id).name
+	if batch:
+		words = "Plate   %d × %s   %d CR" % [plate.count, words, plate.credits]
+	var label := NotebookUI._words("%s    Have %d" % [words, held], NotebookSticker.INK, 24)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(label)
+	var caption: String = deal.get("reason", "")
+	if deal.ok:
+		var pct: int = deal.get("pct", 100)
+		if _dishes:
+			pct = roundi(100.0 * deal.credits / Cooking.dish_price(id, "diner", 0))
+		var arrow: String = "^ Good" if batch or pct > 100 else ("-> Fair" if pct >= 60 else "v Low")
+		if buyer == "truck" and not _dishes and pct > 100:
+			arrow = "^ %d more at a good price." % (3 - deal.before)
+		caption = "%s   Sell %s CR" % [arrow, SP811.integer(deal.credits)]
+	elif batch and plate.done:
+		caption = "Plate filled today"
+	var button := _key(line, caption, _sell.bind(thing, deal))
+	PadPlace.tag(button, thing, true)
+	if not deal.ok:
+		button.disabled = true
+		button.add_theme_stylebox_override(&"disabled", ScopeTheme.box(NotebookPaper.RULE, NotebookSticker.PENCIL, 1))
+		FieldPanel.says_why(button)
+
+
+func _sell(thing: String, deal: Dictionary) -> void:
+	if _busy or is_queued_for_deletion() or not deal.ok:
+		return
+	var who: String = GameState.local_player_id
+	if Fishing.counter_quote(GameState, who, buyer, thing) != deal:
+		_message.text = FishingUI.OUT_OF_DATE
+		_armed.clear()
+		_refresh()
+		return
+	if (deal.get("plate", false) or (_dishes and deal.held == 1)) and _armed != deal:
+		_armed = deal
+		_message.text = "Your last one. Sell it?" if _dishes else "Sell the cheapest %d for %d CR? Press again." % [deal.sold.size(), deal.credits]
+		return
+	_armed = {}
+	_busy = true
+	_message.text = "Waiting for the host."
+	var reply: Variant = await FarmCommands.request(&"sell_to_buyer", [buyer, thing, deal.held, deal.before, _day])
+	if not is_inside_tree() or is_queued_for_deletion() or who != GameState.local_player_id:
+		return
+	if not reply is Dictionary or reply.get("reason", "") in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT]:
+		_message.text = "No reply. Check your basket and credits."
+	elif reply.get("ok", false):
+		if FarmCommands.guest:
+			Fishing.apply_sale(GameState, who, reply)
+		_message.text = "Sold for %s CR." % SP811.integer(reply.credits)
+		if _dishes:
+			var counts: Dictionary = Fishing.market_today(GameState).get("dishes", {}).get(who, {})
+			_message.text += " %d of %d dishes today." % [Cooking.dish_count(counts), Cooking.dish_limit()]
+	else:
+		_message.text = reply.reason
+	_busy = false
+	_refresh()
+
+
+func _process(_delta: float) -> void:
+	if _leaning and Pads.left_stick().length() < 0.3:
+		_leaning = false
+	if not _busy and _day != GameClock.get_day_index():
+		_turn(_dishes, 0)
+
+
+func _input(event: InputEvent) -> void:
+	if PlaytestNotes.is_typing():
+		return
+	if event.is_action_pressed(&"ui_cancel"):
+		close()
+		get_viewport().set_input_as_handled()
+	elif _leaning and event is InputEventJoypadMotion:
+		get_viewport().set_input_as_handled()
+
+
+func close() -> void:
+	_armed = {}
+	queue_free()
+
+
+func _exit_tree() -> void:
+	RoverController.input_blocked = _blocked
+	if is_instance_valid(_prior) and _prior.is_visible_in_tree():
+		_prior.grab_focus()

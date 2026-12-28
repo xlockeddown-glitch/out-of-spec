@@ -768,7 +768,8 @@ func _said_after(farm: Node, code: Key) -> String:
 	return "\n".join(hud._log_lines)
 
 
-## Tab says what the dome needs; E with nothing in reach needs no tractor; tilling does.
+## The dome needs no tractor: Tab from afar says where its door is, and E at the door goes in.
+## E with nothing in reach needs no tractor either; tilling does.
 func test_on_foot_each_key_says_what_it_needs() -> String:
 	return _on_the_farm(GameState.TRACTOR_JOB_RUN, func(farm: Node) -> String:
 		var part: String = GameState.TRACTOR_PART_NAME
@@ -780,17 +781,20 @@ func test_on_foot_each_key_says_what_it_needs() -> String:
 		GameState.tractor_job = GameState.TRACTOR_JOB_DONE
 		var later: String = _said_after(farm, KEY_TAB)
 		GameState.tractor_job = GameState.TRACTOR_JOB_RUN
+		if farm.call(&"_on_foot_key", &"interact") == &"swap_scene":
+			return "E far from the dome's door goes into the dome."
 		var door: Vector2 = StationLayout.site_at("cal_lab")
 		_stand(farm, Vector3(door.x + 1.0, 0.05, door.y + 1.5))
-		if _said_after(farm, KEY_E) != tab:
-			return "E at the dome's door said '%s'." % "\n".join((farm.get(&"_hud") as FieldPhoneHUD)._log_lines)
-		if not tab.contains("dome") or not tab.contains(part):
+		# Asked, not pressed: the press would take the test itself into the dome.
+		if farm.call(&"_on_foot_key", &"interact") != &"swap_scene":
+			return "E at the dome's door does not go in."
+		if not tab.contains("Dome door") or tab.contains(part):
 			return "Tab for the dome said '%s'." % tab
 		if use == "" or use.contains(part):
 			return "E with nothing in reach said '%s'." % use
 		if not beside.contains(part) or not till.contains(part):
 			return "E at the tractor said '%s' and tilling '%s'." % [beside, till]
-		return "" if later.contains("dome") and later.contains("rover") and not later.contains(part) else "With the tractor earned Tab said '%s'." % later)
+		return "" if later == tab else "With the tractor earned Tab said '%s'." % later)
 
 
 ## "Dip the tank" and "Take can" showed at the dead tractor from the first second. They wait

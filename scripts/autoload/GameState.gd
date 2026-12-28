@@ -1940,6 +1940,30 @@ func sell_fish(species_id: String, fish_id: String, expected: int, player_id: St
 	return Fishing.sell(self, _player(player_id), species_id, fish_id, expected)
 
 
+## A stale row cannot sell a second helping, even if there are more in the basket.
+func sell_to_buyer(buyer: String, thing: String, expected: int, before: int, day: int, player_id: String = "") -> Dictionary:
+	var who: String = _player(player_id)
+	if FarmCommands.guest or who not in players_present() or who == MANAGER_ID or robots.has(who):
+		return Fishing._no_sale("Only a player at the counter can sell.")
+	if place_of(who) != ZonePresence.FARM or _walkers().is_in_area(who) or _walkers().is_riding(who):
+		return Fishing._no_sale("Walk up to the counter first.")
+	if buyer == "truck":
+		var why: String = _coffee_hatch_problem(who, true)
+		if why != "":
+			return Fishing._no_sale(why)
+	elif buyer == "diner":
+		if not Fishing._near(self, who, Fishing.counter(self), Fishing.COUNTER_REACH):
+			return Fishing._no_sale("Walk up to Dot's counter first.")
+	else:
+		return Fishing._no_sale("That buyer is not here.")
+	var deal: Dictionary = Fishing.counter_quote(self, who, buyer, thing)
+	if not deal.ok:
+		return deal
+	if deal.held != expected or deal.before != before or deal.day != day:
+		return Fishing._no_sale("That order changed. Check the price again.")
+	return Fishing.pay(self, who, deal)
+
+
 ## The next guest is this player. Kept with the farm, so a newcomer never takes
 ## the skills or records of someone who played before.
 var next_player_number: int = 2
@@ -2066,7 +2090,9 @@ func _init() -> void:
 		changed.connect(func() -> void: _pit_known = false)
 	for changed: Signal in [terrain_changed, stone_changed, structures_changed, crops_changed, well_changed]:
 		changed.connect(_check_knock_sites)
-	for changed: Signal in [structures_changed, stone_changed, boulders_changed]:
+	for changed: Signal in [terrain_changed, stone_changed, structures_changed]:
+		changed.connect(_clear_counter_ore)
+	for changed: Signal in [structures_changed, stone_changed, boulders_changed, terrain_changed]:
 		changed.connect(_mark_npc_detours_dirty)
 	for changed: Signal in [farm_loaded, world_seed_changed]:
 		changed.connect(_start_npc_detours_over)
@@ -4525,7 +4551,7 @@ func _beds() -> Object:
 ## Host: why `player_id` can't sleep at the camp in `zone` tonight, or "" (Camp.sleep_problem).
 func camp_problem(player_id: String, zone: String, paid: bool = false) -> String:
 	var at: Variant = tunnel_actor(player_id)
-	var near: bool = at != null and Camp.near(zone, at, 0.0 if zone == TUNNELS_ZONE and _walkers().is_in_zone(player_id) else Camp.HOST_REACH_SLACK_M)
+	var near: bool = at != null and Camp.near(zone, at, 0.0 if rover_zone == zone and _walkers().beside_rover(_player(player_id)) else Camp.HOST_REACH_SLACK_M)
 	var why: String = Camp.sleep_problem(zone, camps_open.has(zone), depth_of(player_id), rover_zone == zone and rover_depth == 0, near, maxi(camp_supplies, 1 if paid else 0))
 	if why != "" or paid:
 		return why  # a night paid for tonight is not asked for the heater again
@@ -4641,7 +4667,7 @@ func buy_camp_supplies(player_id: String = "") -> String:
 	if zone == "":
 		return Camp.buy_problem("", false, "", 0, camp_supplies, credits, false)
 	var at: Variant = tunnel_actor(player_id)
-	var near: bool = rover_zone == zone and rover_depth == 0 and at != null and Camp.near(zone, at, 0.0 if zone == TUNNELS_ZONE and _walkers().is_in_zone(player_id) else Camp.HOST_REACH_SLACK_M)
+	var near: bool = rover_zone == zone and rover_depth == 0 and at != null and Camp.near(zone, at, 0.0 if _walkers().beside_rover(_player(player_id)) else Camp.HOST_REACH_SLACK_M)
 	var reason: String = Camp.buy_problem(zone, camps_open.has(zone), zone, depth_of(player_id), camp_supplies, credits, near)
 	if reason != "":
 		return reason
@@ -6151,7 +6177,10 @@ func _forget_a_guest(players: Array[String]) -> void:
 			if player_id in lamp_strings.get("players", {}):
 				lamp_strings = Lamps.without(lamp_strings, player_id)
 				lamps_changed.emit()
-			(fish_market.get("sold", {}) as Dictionary).erase(player_id)
+			var changed_market: bool = fish_market.get("sold", {}).erase(player_id)
+			changed_market = fish_market.get("dishes", {}).erase(player_id) or changed_market
+			if fish_market.get("plate", {}).erase(player_id) or changed_market:
+				fish_market_changed.emit()
 			if (fish_tired.get("landed", {}) as Dictionary).erase(player_id):
 				fish_tired_changed.emit()
 			fuel_in_hand.erase(player_id)
@@ -9109,6 +9138,9 @@ func _age_structures() -> void:
 
 
 func _on_day_started(day: int) -> void:
+	if int(fish_market.get("day", day)) < day:
+		fish_market.clear()
+		fish_market_changed.emit()
 	if not pitch_runs.is_empty():
 		pitch_runs.clear()
 		pitch_changed.emit()
@@ -11464,7 +11496,7 @@ func lava_deep_problem() -> String:
 func _rover_trip_problem(player_id: String) -> String:
 	if not rover_zone in [TUNNELS_ZONE, AquiferDepth.ZONE, MineDepth.ZONE, IceDepth.ZONE, VallesDepth.ZONE, OlympusDepth.ZONE, PolarDepth.ZONE]:
 		return "The rover is not in a zone."
-	if rover_zone == TUNNELS_ZONE and (trip_on_foot or _walkers().is_in_zone(_player(player_id))):
+	if (rover_zone == TUNNELS_ZONE and trip_on_foot) or _walkers().beside_rover(_player(player_id)):
 		return "" if tunnel_actor(player_id) != null else "Join the group first."
 	var driver: String = CoopRovers.driver(TUNNEL_ROVER)
 	if driver == "":
@@ -11488,9 +11520,9 @@ static func within_reach(at: Vector3, there: Vector3) -> bool:
 ## A scene can supply its live rover without looking up controllers every frame.
 func tunnel_actor(player_id: String, live: Variant = null) -> Variant:
 	var who: String = _player(player_id)
-	if rover_zone == TUNNELS_ZONE:
+	if rover_zone in CoopWalkers.WALK_ZONES:
 		var walkers: Node = _walkers()
-		if walkers.is_in_zone(who, TUNNELS_ZONE):
+		if walkers.is_in_zone(who, rover_zone):
 			if live == null and (place_of(who) != rover_zone or depth_of(who) != rover_depth):
 				return null
 			if walkers.in_zone[who].depth == rover_depth:
@@ -11502,7 +11534,7 @@ func tunnel_actor(player_id: String, live: Variant = null) -> Variant:
 
 func _rover_reach_problem(there: Vector3, want: String = TUNNELS_ZONE, player_id: String = "") -> String:
 	var at: Variant = tunnel_actor(player_id)
-	if want == TUNNELS_ZONE and _walkers().is_in_zone(_player(player_id)) and (at == null or not within_reach(at, there)):
+	if want == rover_zone and _walkers().beside_rover(_player(player_id)) and (at == null or not within_reach(at, there)):
 		return "Walk closer."
 	return ZoneDepth.reach_problem(there, rover_zone, at != null, at if at != null else Vector3.ZERO, want)
 
@@ -12154,7 +12186,7 @@ func leave_zone(player_id: String = "") -> String:
 	if depth_of(player_id) != 0 or rover_depth != 0:
 		return "The way home is from the hub."
 	var at: Variant = tunnel_actor(player_id)
-	if zone == TUNNELS_ZONE and _walkers().is_in_zone(player_id) and (at == null or not within_reach(at, TUNNEL_EXIT)):
+	if zone == rover_zone and _walkers().beside_rover(_player(player_id)) and (at == null or not within_reach(at, TUNNEL_EXIT)):
 		return "Walk to the exit in the hub."
 	if at == null or (at as Vector3).distance_to(TUNNEL_EXIT) > TUNNEL_PAD_REACH_M:
 		return "The rover is not on the pad."
@@ -14332,13 +14364,13 @@ func _ensure_npc_detours() -> void:
 		return
 	_npc_detour_dirty = false
 	var broken: Array[StringName] = BOULDERS.filter(is_boulder_broken)
-	var key: Array = [world_seed, broken, NpcDetours.built_cells(structures, stone_pieces), pit]
+	var key: Array = [world_seed, broken, NpcDetours.built_cells(structures, stone_pieces), Fishing.counter(self), pit]
 	if key == _npc_detour_key:
 		return
 	var fresh: bool = _npc_detour_key.is_empty()
 	_npc_detour_key = key
 	var built: Array[Rect2] = NpcDetours.built_rects(structures, stone_pieces)
-	var fixed: Array[Rect2] = Structures.fixed_solids(world_seed, broken)
+	var fixed: Array[Rect2] = Structures.fixed_solids(world_seed, broken, Fishing.counter(self))
 	var old: Dictionary = _npc_detours
 	_npc_detours = {}
 	for id: String in NpcRounds.ids():
@@ -16041,7 +16073,7 @@ func sentinel_chance() -> float:
 
 func set_rover_lights(on: bool, player_id: String = "") -> String:
 	var who: String = _player(player_id)
-	if rover_zone == TUNNELS_ZONE and _walkers().is_in_zone(who, TUNNELS_ZONE):
+	if _walkers().beside_rover(who):
 		if tunnel_actor(who) == null:
 			return "Join the group first."
 		_walkers().suit_lamps[who] = on
@@ -16172,7 +16204,7 @@ func take_find_result(find_id: String, layout_day: int, player_id: String = "") 
 	if reason == "":
 		var find: Dictionary = ZoneDepth.find_in(today, find_id)
 		rover_at = tunnel_actor(player_id)  # honours the told pose and the drive lease
-		if zone == TUNNELS_ZONE and rover_at != null and _walkers().is_in_zone(player_id) and not within_reach(rover_at, TunnelRock.at_in(today.grid, find.cell)):
+		if zone == rover_zone and rover_at != null and _walkers().beside_rover(_player(player_id)) and not within_reach(rover_at, TunnelRock.at_in(today.grid, find.cell)):
 			return AquiferDepth.find_result(false, false, "", "Walk closer to the find.")
 		reason = ZoneDepth.reach_problem(TunnelRock.at_in(today["grid"], find["cell"]), rover_zone, rover_at != null, rover_at if rover_at != null else Vector3.ZERO, zone)
 		if reason == "" and aquifer:
@@ -16373,14 +16405,21 @@ func ice_rolled(player_id: String, from: Vector2i, to: Vector2i, heading: Basis 
 	return true
 
 
+## The mine's reach refusals name the rover; someone on foot is told about themselves.
+func _reach_words(reason: String, player_id: String) -> String:
+	if _walkers().beside_rover(_player(player_id)):
+		return reason.replace("The rover is too far", "You are too far")
+	return reason
+
+
 ## Host: the farm buys shoring props at the Mine hub's crate, for the player there. Props
 ## cost crystal ore from the shared stock [PLACEHOLDER], as a lift repair does. Returns ""
 ## or why not (MineDepth.buy_problem).
 func buy_mine_props(player_id: String = "") -> String:
-	var at: Variant = _rover_pose_now(TUNNEL_ROVER)
+	var at: Variant = tunnel_actor(player_id)
 	var near: bool = rover_zone == MineDepth.ZONE and rover_depth == 0 and at != null and MineDepth.near_crate(at)
 	var here: String = place_of(player_id) if rover_zone == MineDepth.ZONE else ""
-	var reason: String = MineDepth.buy_problem(here, depth_of(player_id), crystal_ore, near, mine_props)
+	var reason: String = _reach_words(MineDepth.buy_problem(here, depth_of(player_id), crystal_ore, near, mine_props), player_id)
 	if reason != "":
 		return reason
 	crystal_ore -= MineDepth.PROP_COST_ORE
@@ -16406,8 +16445,8 @@ func shore_room(rockfall_id: String, layout_day: int, player_id: String = "") ->
 	rooms_shored = ZoneDepth.prune(rooms_shored, day)
 	var shored: Array = MineDepth.shored_today(rooms_shored, day, rover_depth)
 	var today: Dictionary = MineDepth.layout(world_seed, rover_depth, day, shored)
-	var at: Variant = _rover_pose_now(TUNNEL_ROVER)
-	var reason: String = MineDepth.shore_problem(today, rockfall_id, shored, mine_props, at if at != null else Vector3(1.0e6, 0.0, 1.0e6))
+	var at: Variant = tunnel_actor(player_id)
+	var reason: String = _reach_words(MineDepth.shore_problem(today, rockfall_id, shored, mine_props, at if at != null else Vector3(1.0e6, 0.0, 1.0e6)), player_id)
 	if reason != "":
 		return reason
 	mine_props -= MineDepth.PROPS_PER_ROOM
@@ -16424,10 +16463,10 @@ func shore_room(rockfall_id: String, layout_day: int, player_id: String = "") ->
 ## Host: the farm buys a fan at the Mine hub's crate, for the player there. Fans cost
 ## MineDepth.FAN_COST_CREDITS from the shared wallet [PLACEHOLDER]. Returns "" or why not.
 func buy_mine_fan(player_id: String = "") -> String:
-	var at: Variant = _rover_pose_now(TUNNEL_ROVER)
+	var at: Variant = tunnel_actor(player_id)
 	var near: bool = rover_zone == MineDepth.ZONE and rover_depth == 0 and at != null and MineDepth.near_fan_crate(at)
 	var here: String = place_of(player_id) if rover_zone == MineDepth.ZONE else ""
-	var reason: String = MineDepth.buy_fan_problem(here, depth_of(player_id), credits, near, mine_fans)
+	var reason: String = _reach_words(MineDepth.buy_fan_problem(here, depth_of(player_id), credits, near, mine_fans), player_id)
 	if reason != "":
 		return reason
 	add_credits(-MineDepth.FAN_COST_CREDITS)
@@ -16453,8 +16492,8 @@ func clear_bad_air(pocket_id: String, layout_day: int, player_id: String = "") -
 	var shored: Array = MineDepth.shored_today(rooms_shored, day, rover_depth)
 	var cleared: Array = MineDepth.air_cleared_today(air_cleared, day, rover_depth)
 	var today: Dictionary = MineDepth.layout(world_seed, rover_depth, day, shored, cleared)
-	var at: Variant = _rover_pose_now(TUNNEL_ROVER)
-	var reason: String = MineDepth.clear_air_problem(today, pocket_id, cleared, mine_fans, at if at != null else Vector3(1.0e6, 0.0, 1.0e6))
+	var at: Variant = tunnel_actor(player_id)
+	var reason: String = _reach_words(MineDepth.clear_air_problem(today, pocket_id, cleared, mine_fans, at if at != null else Vector3(1.0e6, 0.0, 1.0e6)), player_id)
 	if reason != "":
 		return reason
 	mine_fans -= MineDepth.FANS_PER_POCKET
@@ -16483,8 +16522,8 @@ func make_charge_safe(charge_id: String, layout_day: int, player_id: String = ""
 	var cleared: Array = MineDepth.air_cleared_today(air_cleared, day, rover_depth)
 	var safe: Array = MineDepth.charges_safe_today(charges_safe, day, rover_depth)
 	var today: Dictionary = MineDepth.layout(world_seed, rover_depth, day, shored, cleared, safe)
-	var at: Variant = _rover_pose_now(TUNNEL_ROVER)
-	var reason: String = MineDepth.make_safe_problem(today, charge_id, safe, at if at != null else Vector3(1.0e6, 0.0, 1.0e6))
+	var at: Variant = tunnel_actor(player_id)
+	var reason: String = _reach_words(MineDepth.make_safe_problem(today, charge_id, safe, at if at != null else Vector3(1.0e6, 0.0, 1.0e6)), player_id)
 	if reason != "":
 		return reason
 	charges_safe = ZoneDepth.with_taken(charges_safe, MineDepth.ZONE, day, MineDepth.storage_id(rover_depth, charge_id))
@@ -18581,6 +18620,13 @@ func till(cell: Vector3i, player_id: String = "") -> bool:
 	return true
 
 
+## The diner's counter goes back to its own spot once the ground there is free, and ore under it
+## could then never be dug.
+func _clear_counter_ore() -> void:
+	if not FarmCommands.guest and RiverSave.clear_counter_ore(self) > 0:
+		pockets_changed.emit()
+
+
 ## Whether an ore pocket not yet dug lies at this cell.
 func is_live_pocket(at: Vector2i) -> bool:
 	return not found_pockets.has(at) and (at in OrePocket.cells(world_seed) or at in new_pockets)
@@ -18683,6 +18729,8 @@ func dig_problem(at: Vector2i, cached: bool = false) -> String:
 		return WellRig.PAD_REFUSAL
 	if RiverPumpSite.on_footprint(at):  # slice 389
 		return RiverPumpSite.DIG_REFUSAL
+	if Fishing.on_counter(self, at):  # slice 833: also for an ore pocket
+		return Fishing.COUNTER_CLEAR
 	if Fishing.on_bench(at):  # slice 785: also for an ore pocket
 		return Fishing.BENCH_REFUSAL
 	if stone_pieces.has(at):
@@ -18760,6 +18808,8 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 		return QuillShip.dig_refusal(at)
 	if WellRig.on_pad(well_state, at):  # slice 384
 		return WellRig.PAD_REFUSAL
+	if Fishing.on_counter(self, at):
+		return Fishing.COUNTER_CLEAR
 	if RiverPumpSite.on_footprint(at):  # slice 389
 		return RiverPumpSite.DIG_REFUSAL
 	if Structures.covers_cell(at, structures):
@@ -19102,8 +19152,6 @@ func remove_decor(cell: Vector3i, player_id: String = "") -> String:
 			var species: String = extra.get("species", "")
 			var bags: Dictionary = fish_bags.get(who, {})
 			var bag: Array = bags.get(species, [])
-			if bag.size() >= Fishing.BAG_CAP:
-				return "Make room in the fish bag before removing this trophy."
 			bag.append([extra.get("length_cm"), extra.get("weight_kg"), extra.get("stars"), uid])
 			bags[species] = bag
 			fish_bags[who] = bags

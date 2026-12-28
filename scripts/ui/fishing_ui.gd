@@ -20,6 +20,7 @@ const OUT_OF_DATE: String = "Your fish or their price changed. Look again before
 var _spot: String = ""
 var _log_mode: bool = false
 var _bag_mode: bool = false
+var _leaning: bool
 var _bar: FishingBar
 var _title: Label
 var _info: Label
@@ -79,6 +80,7 @@ var _armed: Button
 var _armed_text: String = ""
 var _armed_species: String = ""
 var _armed_deal: Dictionary = {}
+var _basket: ProgressBar
 var _bag_day: int = 0
 var _busy: bool = false
 
@@ -105,6 +107,7 @@ static func open_bag(parent: Node) -> FishingUI:
 
 
 func _ready() -> void:
+	_leaning = Pads.left_stick().length() > 0.3
 	add_to_group(QuestsUI.MODAL_GROUP)
 	theme = ScopeTheme.theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -165,6 +168,8 @@ func _ready() -> void:
 	if _log_mode:
 		_close.grab_focus()
 	elif _bag_mode:
+		_close.grab_focus()
+		GameState.farm_loaded.connect(_on_load)
 		_fill_bag()
 		GameState.fish_market_changed.connect(_on_market_changed)
 	else:
@@ -208,11 +213,17 @@ func _log_row(rows: VBoxContainer, id: String, known: bool, words: String) -> vo
 
 
 func _build_bag(column: VBoxContainer) -> void:
+	_basket = ProgressBar.new()
+	_basket.show_percentage = false
+	_basket.custom_minimum_size.y = 14
+	_basket.add_theme_stylebox_override(&"background", ScopeTheme.box(ScopeTheme.ENAMEL_LIP, ScopeTheme.ENAMEL_LIP, 0, 6, 0))
+	_basket.add_theme_stylebox_override(&"fill", ScopeTheme.box(ScopeTheme.CARD_OK, ScopeTheme.CARD_OK, 0, 6, 0))
+	column.add_child(_basket)
 	_info = ScopeTheme.label("", ScopeTheme.CARD_INK, 20)
 	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_info)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 420)
+	scroll.custom_minimum_size = Vector2(0, 224)
 	scroll.follow_focus = true
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	column.add_child(scroll)
@@ -241,9 +252,15 @@ func _fill_bag(said: String = "", at: int = 0, on: String = "") -> void:
 	var fish: Array[Dictionary] = Fishing.fish_items(GameState, player)
 	var order: String = Fishing.todays_order(GameState, player)
 	_bag_day = GameClock.get_day_index()
-	_title.text = "FISH BAG  %s fish" % SP811.integer(fish.size())
+	var limit := Fishing.basket_limit(GameState.skill_level(Fishing.SKILL, player))
+	_basket.max_value = limit
+	_basket.value = fish.size()
+	_title.text = "FISH BASKET   %d of %d" % [fish.size(), limit]
 	var at_rick: bool = Fishing.rick_buys(GameState, player)
 	_info.text = _market_text(order, at_rick, fish) + ("\n" + said if said != "" else "")
+	_info.text += "\nMaple pays well for a few of each. Dot buys a plate of one kind in Station Square."
+	if fish.size() >= limit:
+		_info.text += "\n%d of %d: sell or cook some before you fish again." % [fish.size(), limit]
 	for old: Node in _rows.get_children():
 		_rows.remove_child(old)
 		old.queue_free()
@@ -305,6 +322,13 @@ func _add_fish(row: Dictionary, credits_now: int, order: String, others: bool) -
 		line.add_child(rest_button)
 		_sellers[species_id] = rest_button
 	var sell: Button = ScopeTheme.button("SELL  %s CR" % SP811.integer(credits_now), 18)
+	var ring := ScopeTheme.focus_box()
+	ring.shadow_size = 0
+	ring.draw_center = false
+	ring.set_expand_margin_all(0)
+	sell.add_theme_stylebox_override(&"focus", ring)
+	if rest.get("ok", false):
+		_sellers[species_id].add_theme_stylebox_override(&"focus", ring)
 	sell.pressed.connect(_sell.bind(species_id, row["id"], 1, _sells.size()))
 	if Fishing.sale_hold(GameState, row["id"]) != "":
 		# It can still be pressed, and then the farm says why not.
@@ -340,6 +364,8 @@ func _sell(species_id: String, fish_id: String, expected: int, at: int) -> void:
 	_busy = true
 	_armed = null
 	var answer: Variant = await FarmCommands.request(&"sell_fish", [species_id, fish_id, expected])
+	if not is_inside_tree() or is_queued_for_deletion():
+		return
 	_busy = false
 	var said: String = "No sale."
 	if answer is Dictionary:
@@ -347,6 +373,8 @@ func _sell(species_id: String, fish_id: String, expected: int, at: int) -> void:
 		if FarmCommands.guest:
 			Fishing.apply_sale(GameState, GameState.local_player_id, deal)
 		said = str(deal.get("reason", said))
+		if said in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT]:
+			said = "No reply. Check your basket and credits."
 		if bool(deal.get("ok", false)):
 			said = "Sold %s fish for %s CR." % [SP811.integer((deal["sold"] as Array).size()), SP811.integer(int(deal["credits"]))]
 	if is_inside_tree():
@@ -497,6 +525,9 @@ func _open_log() -> void:
 ## Up and down scroll the log. Focus stays on CLOSE.
 func _input(event: InputEvent) -> void:
 	if PlaytestNotes.is_typing() or is_instance_valid(_over) or is_queued_for_deletion():
+		return
+	if _leaning and event is InputEventJoypadMotion:
+		accept_event()
 		return
 	if event.is_action_pressed(&"ui_cancel"):
 		close()
@@ -719,6 +750,8 @@ func _clear_line(words: String) -> void:
 
 
 func _process(delta: float) -> void:
+	if _leaning and Pads.left_stick().length() < 0.3:
+		_leaning = false
 	if _watch_spot and not Fishing.at_spot(GameState, GameState.local_player_id, _spot):
 		close()
 		return
@@ -812,12 +845,14 @@ func _show_catch(catch: Dictionary) -> void:
 		catch["name"],
 		SP811.number(float(catch["length_cm"]), 1), Fishing.weight_text(str(catch["species"]), float(catch["weight_kg"])),
 		SP811.integer(int(catch["stars"]))]
-	if catch.get("released", false):
+	if catch.get("let_go", false):
+		_info.text += ".\nBasket full. Logged and let go. +%d XP" % catch.xp
+	elif catch.get("released", false):
 		_info.text += ".\nBack it goes. Odile writes it down."  # [PLACEHOLDER]
 	else:
 		_info.text += ", worth %s CR." % SP811.integer(int(catch["value"]))
 	var fry: bool = Fishing.species(catch.species).get("page") == "fry"
-	var quick: bool = fry and not catch.get("new", false)
+	var quick: bool = fry and not catch.get("new", false) and not catch.get("released", false)
 	if quick:
 		_info.text = "%s   %s CR   +%s XP" % [catch.name, SP811.integer(catch.value), SP811.integer(catch.get("xp", 2))]
 	elif fry:
