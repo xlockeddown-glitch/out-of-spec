@@ -353,6 +353,8 @@ static func _trail(farm: Node, who: String, shown: Array[Dictionary]) -> Diction
 	if BuiltWheels.earned(have) == BuiltWheels.RIDES[BuiltWheels.TRAIL].parts.size():
 		return _idea("Little", "trail/build", "Build your trail board", "Free at Bram's workbench.", "bram_bay")
 	var quest: Dictionary = BuiltWheels.ore_run()
+	if quest.is_empty():
+		return {}
 	# Fissures are finds. Lead to the tractor that drills them, never to buried ore.
 	var drill: bool = _ready_now(farm, who, quest, quest.steps[0], 1)
 	if not have.deck and not QuestPin.declined(quest.id):
