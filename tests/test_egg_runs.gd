@@ -290,6 +290,17 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 	_walk(who, second)
 	if not farm.egg_start(1, 7, 0, who).ok or farm.egg_finish(turn.ticket, _answer(EggRoll.deal(384, 7, 0)), who).ok:
 		return "Another ticket reused the old answer."
+	var told: Array = []
+	var hear := func(_who: String, _room: String, id: String, _phase: String, _mode: int) -> void:
+		told.append(id)
+	guest.pick_told.connect(hear)
+	for bad: String in ["-1", str(EggRuns.COUNT * 3), "99999", "egg", "1egg", "", "01", "1.5"]:
+		if guest._guest_read(var_to_bytes([SessionScript.PICK_TOLD, ME, "egg", bad, "turn", 0])) or not told.is_empty():
+			return "Guest took the egg pose '%s'." % bad
+	for phase: String in ["turn", ""]:
+		if not guest._guest_read(var_to_bytes([SessionScript.PICK_TOLD, ME, "egg", str(EggRuns.COUNT * 3 - 1), phase, 0])):
+			return "Guest refused the last nest's pose."
+	guest.pick_told.disconnect(hear)
 	guest.leave()
 	if not _both(func() -> bool: return who not in _host_end.players) or farm.walkers_node.hands_busy(who):
 		return "Guest left with an egg."
