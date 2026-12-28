@@ -36,7 +36,7 @@ func plumb(at: Vector3) -> void:
 	frame = pose(at)
 	# The flush brass target has a recessed center. Split the cross at the tape clip.
 	lathe([Vector2(0, -0.04), Vector2(0.45, -0.04), Vector2(0.49, 0.006),
-		Vector2(0.46, 0.027), Vector2(0.375, 0.027), Vector2(0.36, 0.014), Vector2(0, 0.014)],
+		Vector2(0.46, 0.024), Vector2(0.375, 0.024), Vector2(0.36, 0.014), Vector2(0, 0.014)],
 		[BRONZE, BRONZE, BUTTER, BRASS, BARK, WORN], Vector3.ZERO, Vector3.ZERO, 24)
 	for i: int in 4:
 		var a: float = i * PI / 2
@@ -207,14 +207,15 @@ func _wax_crock() -> void:
 
 func rack(at: Vector3) -> void:
 	frame = pose(at)
-	for x: float in [-3.91, 0, 1.91]:
+	var posts: Array[float] = [-3.91, 0.0, 1.91]
+	for x: float in posts:
 		_board(Vector3(0.196, 2.683, 0.701), Vector3(x, 1.306, -0.037), GRAIN, 0.084)
 		_board(Vector3(0.31, 0.168, 0.789), Vector3(x, 2.514, -0.054), WORN, 0.091)
 	for row: int in 2:
 		var level: float = row + 0.268
 		_board(Vector3(6.188, 0.16, 0.83), Vector3(-1, level, 0), GRAIN, 0.092)
 		_board(Vector3(6.112, 0.081, 0.073), Vector3(-1, level - 0.014, 0.414), BARK, 0.03)
-		for x: float in [-3.91, 0, 1.91]:
+		for x: float in posts:
 			ball(Vector3(0.107, 0.107, 0.041), BRASS, Vector3(x, level, 0.437), Vector3.ZERO, 8)
 	_board(Vector3(6.21, 0.219, 0.818), Vector3(-1, 2.349, -0.013), SAGE, 0.109)
 	# One heavy wheel left intact. Leave the other cubbies visibly empty.
