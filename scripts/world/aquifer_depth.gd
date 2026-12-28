@@ -479,7 +479,7 @@ static func buy_problem(place: String, depth: int, owned: bool, credits: int, ne
 
 
 ## Why the rover can't pump `pool_id` today, or "".
-static func pump_problem(layout_data: Dictionary, pool_id: String, drained: Array, owned: bool, at: Vector3) -> String:
+static func pump_problem(layout_data: Dictionary, pool_id: String, drained: Array, owned: bool, at: Vector3, slack_m: float = ZoneDepth.HOST_REACH_SLACK_M) -> String:
 	if not owned:
 		return "The farm has no pump. The crate in the hub sells one."
 	var pool: Dictionary = pool_in(layout_data, pool_id)
@@ -487,7 +487,7 @@ static func pump_problem(layout_data: Dictionary, pool_id: String, drained: Arra
 		return "There is no pool '%s' here today." % pool_id
 	if storage_id(int(layout_data.get("depth", 1)), pool_id) in drained:
 		return "That pool is drained already."
-	if pool_gap_m(pool, at) > PUMP_REACH_M + ZoneDepth.HOST_REACH_SLACK_M:
+	if pool_gap_m(pool, at) > PUMP_REACH_M + slack_m:
 		return "The rover is too far from that pool."
 	return ""
 
@@ -564,14 +564,14 @@ static func seal_problem(layout_data: Dictionary, find_id_text: String) -> Strin
 
 
 ## Why the rover can't shut `seal_id` today, or "".
-static func valve_problem(layout_data: Dictionary, seal_id: String, shut: Array, at: Vector3) -> String:
+static func valve_problem(layout_data: Dictionary, seal_id: String, shut: Array, at: Vector3, slack_m: float = ZoneDepth.HOST_REACH_SLACK_M) -> String:
 	var seal: Dictionary = seal_in(layout_data, seal_id)
 	if seal.is_empty():
 		return "There is no open seal '%s' here today." % seal_id
 	if storage_id(int(layout_data.get("depth", 1)), seal_id) in shut or bool(seal.get("shut", false)):
 		return "That valve is shut already."
 	var there: Vector3 = seal_position(seal)
-	if Vector2(there.x - at.x, there.z - at.z).length() > VALVE_REACH_M + ZoneDepth.HOST_REACH_SLACK_M:
+	if Vector2(there.x - at.x, there.z - at.z).length() > VALVE_REACH_M + slack_m:
 		return "The rover is too far from that valve."
 	return ""
 
