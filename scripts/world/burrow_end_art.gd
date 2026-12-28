@@ -42,6 +42,8 @@ static func mesh(id: String, part: String = "body") -> ArrayMesh:
 			return made
 		"red_lamp":
 			return RoundKit.made(key, _bulb if part == "bulb" else _lamp)
+		"shell":
+			return RoundKit.made(key, _shell)
 	return null  # The outdoor house and its fittings still use their files.
 
 
@@ -438,3 +440,140 @@ static func _lamp(k: RoundKit) -> void:
 
 static func _bulb(k: RoundKit) -> void:
 	k.ball(Vector3(0.374, 0.389, 0.374), LINEN, Vector3(0, -0.063, 0), Vector3.ZERO, 12)
+
+
+# --- The cutaway glasshouse -------------------------------------------------------
+
+static func _shell(k: RoundKit) -> void:
+	# CrawlGround lays the walkable boards. Thick hearthstones fill only the
+	# missing strips of floor under the beds, airlock, bench, keeper and seats.
+	for side: float in [-1.0, 1.0]:
+		_board(k, Vector3(1, -0.025, 5 * side), Vector3(11.996, 0.05, 3.996), WALNUT, 0.06)
+		_board(k, Vector3(-6, -0.025, 4 * side), Vector3(1.99, 0.05, 5.99), OAK, 0.063)
+	for i: int in 4:
+		_board(k, Vector3(12, -0.025, 2 * i - 4), Vector3(1.996, 0.05, 1.994), OAK if i % 2 == 1 else WALNUT, 0.045)
+	for i: int in 3:
+		_board(k, Vector3(8 + i * 2, -0.025, 6), Vector3(1.994, 0.05, 1.996), OAK if i % 2 == 1 else WALNUT, 0.045)
+	# The same curving rafters on both high walls. The ceiling is cut short
+	# so it never hides a walker, the words or the keeper.
+	k.frame = RoundKit.pose(Vector3(0, 0, -7))
+	_eaves(k, 25.97, [-12.59, -7.41, -5, -1, 3, 7, 12.69])
+	for x: float in [-3.0, 1.0, 5.0]:
+		_fanlight(k, x)
+	for x: float in [-10.0, 10.0]:
+		_board(k, Vector3(x, 0.546, 0.071), Vector3(5.237, 0.142, 0.148), EDGE, 0.046, FRONT)
+		for i: int in 6:
+			_board(k, Vector3(x - 2.14 + i * 0.856, 0.258, 0.038), Vector3(0.836, 0.076, 0.516),
+					WALNUT if i % 2 else OAK, 0.057, FRONT)
+	_vine(k)
+	k.frame = RoundKit.pose(Vector3(-13, 0, 0), Vector3(0, 90, 0))
+	_eaves(k, 13.94, [-6.57, -3.92, -1.066, 1.066, 3.92, 6.57])
+	for side: float in [-1.0, 1.0]:
+		_board(k, Vector3(3.952 * side, 0.407, 0.036), Vector3(5.888, 0.072, 0.809), OAK, 0.071, FRONT)
+		_board(k, Vector3(3.963 * side, 0.831, 0.081), Vector3(5.905, 0.162, 0.116), EDGE, 0.055, FRONT)
+		# Worn panels inset between the uprights. Leave the lamp brackets bare.
+		for x: float in [2.49, 5.239]:
+			_board(k, Vector3(side * x, 1.549, 0.021), Vector3(2.48, 0.042, 1.419), FLAX, 0.157, FRONT)
+	_slippers(k)
+	_tea_shelf(k)
+	_satchel(k)
+
+
+static func _eaves(k: RoundKit, width: float, posts: Array[float]) -> void:
+	_board(k, Vector3(0, 3.085, 0.091), Vector3(width, 0.208, 0.182), WALNUT, 0.06)
+	k.rod(Vector3(-width * 0.5, 3.115, 0.188), Vector3(width * 0.5, 3.115, 0.188), 0.074, EDGE)
+	for x: float in posts:
+		# The three center ribs spring from the ledge above the beds.
+		var low: float = 0.724 if width > 20.0 and x >= -5.0 and x <= 7.0 else 0.0
+		_board(k, Vector3(x, 1.547 + low * 0.5, 0.084), Vector3(0.206, 0.168, 3.094 - low), OAK, 0.065, FRONT)
+		k.tube([Vector3(x, 2.413, 0.111), Vector3(x, 2.682, 0.183), Vector3(x, 2.936, 0.437),
+				Vector3(x, 3.037, 0.737)], 0.103, LINEN, 7)
+		k.rod(Vector3(x, 3.063, 0.1), Vector3(x, 3.063, 0.765), 0.125, OAK)
+
+
+## Old whitewashed panes under a fan of bent wood, echoing the gable outside.
+static func _fanlight(k: RoundKit, x: float) -> void:
+	var shade: Color = PLUM if x == 1.0 else MOSS
+	_board(k, Vector3(x, 1.409, 0.012), Vector3(3.831, 0.024, 1.398), FLAX, 0.126, FRONT)
+	_board(k, Vector3(x, 0.712, 0.069), Vector3(4.046, 0.138, 0.119), EDGE, 0.051, FRONT)
+	var arch: Array[Vector3] = []
+	for i: int in 13:
+		var a: float = PI * i / 12.0
+		var at := Vector3(x + 1.913 * cos(a), 2.018 + 0.882 * sin(a), 0.099)
+		arch.append(at)
+		if i in [3, 6, 9]:
+			k.rod(Vector3(x, 2.009, 0.057), at, 0.041, FLAX, 6)
+	k.tube(arch, 0.091, LINEN, 7)
+	k.rod(Vector3(x - 1.947, 2.014, 0.099), Vector3(x + 1.947, 2.014, 0.099), 0.091, OAK)
+	k.ball(Vector3(0.53, 0.416, 0.215), EDGE, Vector3(x, 2.081, 0.109), Vector3.ZERO, 10)
+	# Scalloped roller shade. The fabric bows out between its battens.
+	var rows: Array[PackedVector3Array] = []
+	for i: int in 5:
+		var row := PackedVector3Array()
+		for j: int in 17:
+			var tuck: float = absf(sin(j * PI / 4.0))
+			var y: float = 1.973 - i * (0.079 + 0.043 * tuck)
+			row.append(Vector3(x + (j - 8) * 0.234, y, 0.071 + 0.058 * tuck + 0.035 * sin(i * PI / 4.0)))
+		rows.append(row)
+	k.cloth(rows, func(i: int, j: int) -> Color:
+		if i == 2:
+			return LINEN
+		return shade.lightened(0.16) if j % 4 in [1, 2] else shade)
+
+
+# --- What Taddy keeps by the walls ------------------------------------------------
+
+## A cutting from the old cucumber vines, trained along the ceiling beam. All
+## leaves and fruit start on the same line, well above the tags and the glass.
+static func _vine(k: RoundKit) -> void:
+	var stem: Array[Vector3] = RoundKit.curve([Vector3(-4.99, 2.587, 0.133), Vector3(-4.52, 2.914, 0.242),
+			Vector3(-3.31, 2.989, 0.231), Vector3(-2.67, 2.76, 0.254), Vector3(-1.84, 2.683, 0.266)], 3)
+	k.tube(stem, 0.038, MOSS, 6, 0.44)
+	for i: int in [1, 2, 4, 6, 8, 9, 11, 12]:
+		k.leaf(0.467, 0.306, SAGE if i % 2 == 1 else MOSS, stem[i], Vector3(0, -21, -39 if i % 2 else -127))
+	for i: int in [3, 10]:
+		k.ball(Vector3(0.186, 0.471, 0.177), SAGE, stem[i] + Vector3(0.043, -0.199, 0), Vector3(0, 0, 13), 8)
+
+
+## She lends out soft shoes at the entrance.
+static func _slippers(k: RoundKit) -> void:
+	k.rod(Vector3(2.536, 2.12, 0.029), Vector3(2.536, 2.12, 0.161), 0.067, OAK)
+	for s: float in [-1.0, 1.0]:
+		var x: float = 2.536 + s * 0.188
+		k.rod(Vector3(2.536, 2.14, 0.116), Vector3(x, 1.843, 0.092), 0.02, WALNUT, 5)
+		k.ball(Vector3(0.308, 0.591, 0.146), PLUM, Vector3(x, 1.61, 0.099), Vector3(0, 0, s * 11), 10)
+		k.ball(Vector3(0.209, 0.21, 0.07), INK, Vector3(x, 1.739, 0.131), Vector3.ZERO, 7)
+		k.ball(Vector3(0.315, 0.297, 0.137), MAUVE, Vector3(x + s * 0.021, 1.485, 0.119), Vector3.ZERO, 8)
+		k.rod(Vector3(x - 0.134, 1.586, 0.139), Vector3(x + 0.134, 1.601, 0.139), 0.032, LINEN, 6)
+
+
+## The two tea mugs hang by their handles. One is the color of each chair.
+static func _tea_shelf(k: RoundKit) -> void:
+	_board(k, Vector3(-5.253, 2.084, 0.081), Vector3(1.639, 0.109, 0.204), WALNUT, 0.077, FRONT)
+	for s: float in [-1.0, 1.0]:
+		var x: float = -5.253 + s * 0.381
+		var tint: Color = CLAY if s < 0 else SAGE
+		k.rod(Vector3(x, 2.076, 0.095), Vector3(x, 2.107, 0.172), 0.036, EDGE, 6)
+		k.tube([Vector3(x - 0.111, 1.897, 0.117), Vector3(x - 0.105, 2.086, 0.117),
+				Vector3(x, 2.154, 0.117), Vector3(x + 0.105, 2.086, 0.117), Vector3(x + 0.111, 1.897, 0.117)], 0.033, LINEN)
+		# Hang on a side, with a rounded belly and a dark hollow inside the rim.
+		var rows: Array[PackedVector3Array] = []
+		for p: Vector2 in [Vector2(-0.194, 0), Vector2(-0.194, 0.134), Vector2(-0.136, 0.185),
+				Vector2(0.13, 0.204), Vector2(0.187, 0.211), Vector2(0.187, 0.168),
+				Vector2(0.117, 0.157), Vector2(0.103, 0)]:
+			var row := PackedVector3Array()
+			for i: int in 10:
+				var a: float = TAU * i / 10.0
+				row.append(Vector3(x + p.x, 1.734 + p.y * cos(a), 0.107 + 0.42 * p.y * sin(a)))
+			rows.append(row)
+		k.skin(rows, [tint, tint.darkened(0.2), tint, LINEN, FLAX, WALNUT, BARK])
+
+
+## The retired night nurse's satchel with a flap, a big clasp and a loop on a peg.
+static func _satchel(k: RoundKit) -> void:
+	k.rod(Vector3(-2.389, 2.107, 0.024), Vector3(-2.389, 2.107, 0.171), 0.054, OAK)
+	k.tube([Vector3(-2.805, 1.591, 0.104), Vector3(-2.534, 2.059, 0.104), Vector3(-2.389, 2.167, 0.104),
+			Vector3(-2.228, 2.089, 0.104), Vector3(-1.959, 1.591, 0.104)], 0.039, WALNUT)
+	k.box(Vector3(1.065, 0.128, 0.684), MOSS, Vector3(-2.382, 1.416, 0.099), FRONT, 0.154, 0.044)
+	_board(k, Vector3(-2.382, 1.57, 0.149), Vector3(1.033, 0.062, 0.36), SAGE, 0.111, FRONT)
+	k.ball(Vector3(0.181, 0.17, 0.06), COPPER, Vector3(-2.382, 1.405, 0.164), Vector3.ZERO, 9)
