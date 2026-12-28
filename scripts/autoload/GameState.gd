@@ -6151,6 +6151,7 @@ func _forget_a_guest(players: Array[String]) -> void:
 				lamp_strings = Lamps.without(lamp_strings, player_id)
 				lamps_changed.emit()
 			var changed_market: bool = fish_market.get("sold", {}).erase(player_id)
+			changed_market = fish_market.get("dishes", {}).erase(player_id) or changed_market
 			if fish_market.get("plate", {}).erase(player_id) or changed_market:
 				fish_market_changed.emit()
 			if (fish_tired.get("landed", {}) as Dictionary).erase(player_id):
@@ -9082,6 +9083,9 @@ func _age_structures() -> void:
 
 
 func _on_day_started(day: int) -> void:
+	if int(fish_market.get("day", day)) < day:
+		fish_market.clear()
+		fish_market_changed.emit()
 	if not pitch_runs.is_empty():
 		pitch_runs.clear()
 		pitch_changed.emit()

@@ -1301,6 +1301,8 @@ static func counter_pct(buyer: String, sold: int) -> int:
 
 ## A row names a kind, never the individual fish. The host selects the cheapest first.
 static func counter_quote(gs: Node, player: String, buyer: String, thing: String) -> Dictionary:
+	if buyer in ["truck", "diner"] and thing.begins_with("dish:"):
+		return Cooking.dish_quote(gs, player, buyer, thing.trim_prefix("dish:"))
 	var kind: String = thing.get_slice(":", 1)
 	var batch: bool = thing == "plate:" + kind and buyer == "diner"
 	if buyer not in ["truck", "diner"] or (not batch and thing != "fish:" + kind):
@@ -1424,6 +1426,9 @@ static func apply_sale(gs: Node, player: String, deal: Dictionary) -> void:
 	if not bool(deal.get("ok", false)) or not deal.get("sold") is Array:
 		return
 	if deal.has("day") and int(deal.day) != GameClock.get_day_index():
+		return
+	if deal.get("dish", false):
+		Cooking.apply_dish_sale(gs, player, deal)
 		return
 	if deal.get("plate", false):
 		open_market(gs).get_or_add("plate", {})[player] = deal.kind
@@ -1577,6 +1582,15 @@ static func saved_problem(data: Dictionary) -> String:
 		for id: Variant in mine:
 			if not id is String or not _is_count(mine[id]):
 				return "fish_market has a bad count"
+	var dishes: Variant = market.get("dishes", {})
+	if Cooking.dishes_problem(dishes) != "":
+		return "fish_market has bad dishes"
+	for counts: Dictionary in dishes.values():
+		if counts.size() > Cooking.dish_limit() or Cooking.dish_count(counts) > Cooking.dish_limit():
+			return "fish_market has too many dishes"
+		for id: String in counts:
+			if Cooking.recipe(id).is_empty() or counts[id] < 1:
+				return "fish_market has a bad dish"
 	var plates: Variant = market.get("plate", {})
 	if not plates is Dictionary or plates.size() > Cooking.MAX_PLAYERS_SAVED:
 		return "fish_market has bad plates"
