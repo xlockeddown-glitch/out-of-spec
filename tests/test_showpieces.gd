@@ -286,11 +286,11 @@ func test_each_model_fits_its_ground() -> String:
 ## What each piece takes up as it is made, m: its lowest corner and its size.
 const DRAWN: Dictionary[String, AABB] = {
 	"farm_sign": AABB(Vector3(-2.650, 0.000, -0.300), Vector3(5.300, 2.560, 1.220)),
-	"fountain": AABB(Vector3(-1.600, 0.000, -1.600), Vector3(3.200, 1.460, 3.200)),
+	"fountain": AABB(Vector3(-1.643, -0.028, -1.752), Vector3(3.367, 1.778, 3.497)),
 	"tall_stack": AABB(Vector3(-0.545, 0.006, -0.210), Vector3(1.090, 2.988, 0.420)),
 	"the_click": AABB(Vector3(-2.459, 0.000, -0.550), Vector3(4.889, 2.205, 1.100)),
-	"bronze_spider": AABB(Vector3(-2.620, 0.000, -2.620), Vector3(5.240, 1.249, 5.240)),
-	"moon_clock": AABB(Vector3(-1.200, 0.000, -1.200), Vector3(2.400, 2.170, 2.400)),
+	"bronze_spider": AABB(Vector3(-2.587, -0.030, -2.726), Vector3(5.192, 1.236, 5.406)),
+	"moon_clock": AABB(Vector3(-1.200, -0.020, -1.237), Vector3(2.400, 2.380, 2.474)),
 }
 
 

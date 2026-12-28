@@ -169,31 +169,36 @@ func refresh_name() -> void:
 
 
 func _build_fountain() -> void:
-	_drum(Vector3(0.0, 0.2, 0.0), 1.6, 0.4, STONE)
-	_drum(Vector3(0.0, 0.42, 0.0), 1.45, 0.06, WATER)
-	_drum(Vector3(0.0, 0.7, 0.0), 0.22, 0.7, CREAM)
-	_drum(Vector3(0.0, 1.05, 0.0), 0.62, 0.14, CREAM)
-	_drum(Vector3(0.0, 1.13, 0.0), 0.52, 0.05, WATER)
-	_ball(Vector3(0.0, 1.3, 0.0), 0.16, BRASS)
+	ShowpieceArt.build_fountain(self)
 	_drops = MultiMeshInstance3D.new()
 	_drops.name = "Water"
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D
-	many.mesh = TunnelLook.box(Vector3.ONE * 0.09)
+	many.mesh = ShowpieceArt.drop_mesh()
 	many.instance_count = DROPS
 	_drops.multimesh = many
-	_drops.material_override = TunnelLook.flat_mat(WATER.lightened(0.25))
+	_drops.material_override = ShowpieceArt.drop_material()
 	add_child(_drops)
 
 
 func _move_water() -> void:
 	var up: float = WISH_UP if id == "fountain" and _pressed_s < WISH_S else 1.0
+	const STREAMS: int = 6
 	for i: int in DROPS:
-		var t: float = fposmod(_clock_s / DROP_S + float(i) * 0.618, 1.0)
-		var way: float = float(i) * 2.399963  # the golden angle, so they never line up
+		var stream: int = i % STREAMS
+		var slot: float = floorf(float(i) / STREAMS) / ceilf(float(DROPS) / STREAMS)
+		var t: float = fposmod(_clock_s / DROP_S + slot + float(stream) * 0.17, 1.0)
+		var way: float = TAU * float(stream) / STREAMS + 0.06 * sin(float(i) * 1.9)
 		var out: float = DROP_OUT_M * t
-		var height: float = 1.3 + 4.0 * DROP_UP_M * up * t * (1.0 - t) - 0.85 * t * t
-		_drops.multimesh.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(cos(way) * out, height, sin(way) * out)))
+		var height: float = 1.68 + 4.0 * DROP_UP_M * up * t * (1.0 - t) - 1.22 * t * t
+		var radial := Vector3(cos(way), 0.0, sin(way))
+		var vel_y: float = 4.0 * DROP_UP_M * up * (1.0 - 2.0 * t) - 2.44 * t
+		var vel := (radial * DROP_OUT_M + Vector3.UP * vel_y).normalized()
+		var side := vel.cross(Vector3.UP if absf(vel.y) < 0.95 else Vector3.RIGHT).normalized()
+		var back := side.cross(vel).normalized()
+		var puff: float = lerpf(0.75, 1.05, sin(t * PI))
+		var xform := Transform3D(Basis(side, -vel, back).scaled(Vector3.ONE * puff), radial * out + Vector3.UP * height)
+		_drops.multimesh.set_instance_transform(i, xform)
 
 
 ## Seven blocks, thickest at the foot. Their lengths make the 3 m of data/showpieces.json.
@@ -261,49 +266,11 @@ func _move_wrench() -> void:
 
 
 func _build_spider() -> void:
-	_drum(Vector3(0.0, 0.14, 0.0), 2.62, 0.28, STONE, 24)
-	_drum(Vector3(0.0, 0.42, 0.0), 1.25, 0.3, CREAM, 24)
-	_box(Vector3(0.0, 0.44, 1.24), Vector3(0.9, 0.2, 0.08), BRASS, 0.5)
-	_bronze = Node3D.new()
-	_bronze.name = "Bronze"
-	add_child(_bronze)
-	var spider := ModelSlot.new()
-	spider.model_path = "res://assets/voxels/curlyhair.glb"
-	spider.model_scale = 0.05
-	_bronze.add_child(spider)  # it loads as it enters the tree
-	var metal := _metal(BRONZE, 0.75)
-	for part: Node in _bronze.find_children("*", "MeshInstance3D", true, false):
-		(part as MeshInstance3D).material_override = metal
-	var span: float = TankRoom.leg_span(_bronze)
-	if span > 0.0:
-		_bronze.scale = Vector3.ONE * SPIDER_SPAN_M / span
-	# Her feet on the plinth, wherever the model has its middle.
-	var feet: float = INF
-	for part: Node in _bronze.find_children("*", "MeshInstance3D", true, false):
-		var box: AABB = _bronze.global_transform.affine_inverse() * (part as MeshInstance3D).global_transform * (part as MeshInstance3D).get_aabb()
-		feet = minf(feet, box.position.y)
-	_bronze.position.y = 0.57 - (feet * _bronze.scale.y if is_finite(feet) else 0.0)
-	_bronze.rotation.y = PI + 0.35
+	_bronze = ShowpieceArt.build_spider(self)
 
 
 func _build_clock() -> void:
-	_drum(Vector3(0.0, 0.16, 0.0), 1.15, 0.32, STONE, 20)
-	_drum(Vector3(0.0, 0.85, 0.0), 0.2, 1.2, BRASS, 12)
-	_drum(Vector3(0.0, 1.42, 0.0), 1.2, 0.08, DARK, 32)
-	_drum(Vector3(0.0, 1.47, 0.0), 1.1, 0.04, CREAM, 32)
-	# The mark: while a moon is over it, she can be flown to.
-	_box(Vector3(0.0, 1.5, 0.75), Vector3(0.1, 0.06, 0.7), CLAY_DARK)
-	_ball(Vector3(0.0, 1.85, 0.0), 0.32, CLAY)
-	_drum(Vector3(0.0, 1.6, 0.0), 0.05, 0.3, BRASS, 8)
-	for moon: String in ARMS_M:
-		var arm := Node3D.new()
-		arm.name = moon.capitalize()
-		arm.position.y = 1.62 if moon == Shuttle.PHOBOS else 1.74
-		add_child(arm)
-		var reach: float = ARMS_M[moon]
-		_box(Vector3(0.0, 0.0, reach / 2.0), Vector3(0.05, 0.05, reach), BRASS, 0.5, arm)
-		_ball(Vector3(0.0, 0.1, reach), 0.13 if moon == Shuttle.PHOBOS else 0.1, STONE if moon == Shuttle.PHOBOS else CREAM, arm)
-		_arms[moon] = arm
+	_arms = ShowpieceArt.build_clock(self, ARMS_M)
 
 
 # --- Shapes --------------------------------------------------------------------
