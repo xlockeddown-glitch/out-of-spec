@@ -268,8 +268,12 @@ func test_cart_figures_and_charge() -> String:
 		CoopWalkers.stand(PAL, t.origin + Vector3.RIGHT)
 		var view: FarmWalkers = farm._walkers
 		view._physics_process(0.016)
-		if not Controls.prompt(&"get_out_in") in view.hint() or CoopWalkers.drive_cart(HOST, "cart_" + HOST, true) != "" or CoopWalkers.ride(PAL, "cart_" + HOST) != "":
-			return "Boarding prompt or seats."
+		var hint: String = view.hint()
+		if not Controls.prompt(&"get_out_in") in hint:
+			return "The boarding prompt says '%s'." % hint
+		var refused: String = CoopWalkers.drive_cart(HOST, "cart_" + HOST, true) + CoopWalkers.ride(PAL, "cart_" + HOST)
+		if refused != "":
+			return "Seats refused: %s" % refused
 		view._process(0.016)
 		for who: String in [HOST, PAL]:
 			var model: WalkerModel = view._riders[who]

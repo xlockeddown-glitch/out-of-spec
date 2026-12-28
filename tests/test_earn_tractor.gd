@@ -729,6 +729,8 @@ func test_the_controls_line_reads_the_keys_as_they_are_set() -> String:
 ## Runs `body` on the farm scene, with the host on foot beside the tractor at step `job`.
 func _on_the_farm(job: int, body: Callable) -> String:
 	return _with_live(func() -> String:
+		# Another suite may have left a line in the water.
+		CoopWalkers.forget()
 		var saved: Array = [GameState.local_player_id, FarmCommands.guest, Controls.last_device, Controls.pad_present_override]
 		GameState.local_player_id = HOST
 		FarmCommands.guest = false
