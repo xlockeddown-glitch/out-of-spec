@@ -3459,6 +3459,8 @@ func _show_tools(target: Dictionary) -> void:
 	if tools.picked() == FarmTools.Tool.SHOVEL:
 		var blocked: bool = not _shovel.pose.is_empty() and GameState.dig_problem(_shovel.pose.cell, true) != ""
 		line = off.get(FarmTools.Tool.SHOVEL, "%s %s   %s Fill" % [Controls.prompt(&"rover_dig"), "Dig blocked" if blocked else "Dig", Controls.prompt(&"rover_fill")])
+	elif picked == FarmTools.Tool.HANDS and line == "Nothing in reach" and not CoopWalkers.away_from_own_rover():
+		line = "%s Dig   %s Fill" % [Controls.prompt(&"rover_dig"), Controls.prompt(&"rover_fill")] if _rover.has_digger() else "Dig on foot or build a digger at Bram's"
 	elif line != "":
 		line = VerbPrompt.text_for(off.get(picked, line))
 	var who := GameState.local_player_id

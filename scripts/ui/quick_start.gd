@@ -84,7 +84,7 @@ func _refresh() -> void:
 	_pad = Controls.shown_pad()
 	_lines[0].text = "Walk with %s. Look for a sign by your feet." % Controls.move_prompt()
 	_lines[1].text = "Stand by someone and press %s to talk." % Controls.prompt(&"interact")
-	_lines[2].text = "Dig on foot [%s]. Till, sow and harvest [%s]. The cistern waters." % [Controls.prompt(&"rover_dig"), Controls.prompt(&"rover_till")]
+	_lines[2].text = "Dig [%s] with a shovel or digger. Till, sow and harvest [%s]. The cistern waters." % [Controls.prompt(&"rover_dig"), Controls.prompt(&"rover_till")]
 	_lines[3].text = "Check your tools at the dome bench before you trust them."
 	var menu: String = ActionsMenuUI.CHORD_TEXT if _pad else Controls.prompt(&"open_actions")
 	var sleep: String = Controls.short_prompt(&"end_day")

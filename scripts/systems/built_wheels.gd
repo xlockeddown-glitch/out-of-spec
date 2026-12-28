@@ -142,21 +142,23 @@ class Watch extends Node:
 		var who: String = GameState.local_player_id
 		if not is_inside_tree():
 			return
+		var announced := false
 		if not FirstWheels.owns(GameState.rides, who, TRAIL):
-			_check(who, TRAIL)
+			announced = _check(who, TRAIL, false)
 		if who not in GameState.diggers:
-			_check(who, DIGGER)
+			_check(who, DIGGER, announced)
 
-	func _check(who: String, kind: String) -> void:
+	func _check(who: String, kind: String, announced: bool) -> bool:
 		var now: Dictionary = BuiltWheels.progress(GameState, who, kind)
 		var before: Dictionary = _before[kind]
 		if now == before:
-			return
-		var tell: Callable = _earned if BuiltWheels.earned(now, kind) > BuiltWheels.earned(before, kind) else _quiet
+			return false
+		var gained := BuiltWheels.earned(now, kind) > BuiltWheels.earned(before, kind)
 		var lines: Array[String] = BuiltWheels.news(before, now, kind)
 		_before[kind] = now
-		if not lines.is_empty():
-			tell.call("  ".join(lines))
+		if not lines.is_empty() and (gained or not announced):
+			(_earned if gained else _quiet).call("  ".join(lines))
+		return gained
 
 
 static func valid(rows: Dictionary, built: Dictionary) -> bool:
