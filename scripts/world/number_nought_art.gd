@@ -368,3 +368,88 @@ func _winch() -> void:
 		Vector2(0.515, 0.173), Vector2(0.222, 0.173), Vector2(0.151, 0.294),
 		Vector2(0.094, 0.333), Vector2(0, 0.333)],
 		[BARK, OAK, PLUM, BRASS, WORN, BARK, GRAIN, OAK, BRASS, BRONZE], Vector3(-3, 0, 1), Vector3.ZERO, 18)
+
+
+func tank(at: Vector3) -> void:
+	frame = pose(at)
+	var radius: float = DipstickQuest.TANK_CM / 200.0 + 0.02
+	# A rolled seam at each end and a pair of straps, formed in the shell.
+	lathe([Vector2.ZERO, Vector2(0.463, 0), Vector2(0.501, 0.029), Vector2(0.55, 0.014),
+		Vector2(radius, 0.106), Vector2(radius, 0.235), Vector2(0.64, 0.251),
+		Vector2(0.64, 0.369), Vector2(radius, 0.385), Vector2(radius, 1.415),
+		Vector2(0.64, 1.431), Vector2(0.64, 1.549), Vector2(radius, 1.565),
+		Vector2(radius, 1.694), Vector2(0.55, 1.786), Vector2(0.501, 1.771),
+		Vector2(0.463, 1.8), Vector2(0, 1.8)],
+		[MOSS, BRONZE, BRASS, SAGE, SAGE, IRON, BRASS, IRON, CHINA, IRON, BRASS, IRON, SAGE, SAGE, BRASS, BRONZE, MOSS],
+		Vector3(-0.9, 0.76, 0), -SIDE, 24)
+	for s: int in [-1, 1]:
+		var x: float = s * 0.59
+		_board(Vector3(0.274, 0.238, 1.26), Vector3(x, 0.083, 0), OAK, 0.101)
+		for end: int in [-1, 1]:
+			_board(Vector3(0.216, 0.476, 0.205), Vector3(x, 0.265, end * 0.444),
+				GRAIN, 0.083, Vector3(24 * end, 0, 0))
+		for angle: float in [0.4, 1.56, 2.49]:
+			var pin := Vector3(x, 0.76 + 0.633 * cos(angle), 0.633 * sin(angle))
+			ball(Vector3.ONE * 0.074, BRONZE, pin, Vector3.ZERO, 6)
+	# Leave Edda's pouring point at the center of the dark throat.
+	var hole: Vector3 = DipstickProps.HOLE
+	lathe([Vector2(0, -0.19), Vector2(0.118, -0.19), Vector2(0.112, -0.059),
+		Vector2(0.14, -0.042), Vector2(0.134, 0.025), Vector2(0.089, 0.027),
+		Vector2(0.08, -0.004), Vector2(0, -0.004)], [IRON, BRONZE, BRONZE, BRASS, BUTTER, BARK, INK],
+		hole, Vector3.ZERO, 12)
+	tube([hole + Vector3(0, 0.019, 0.11), hole + Vector3(0, -0.038, 0.146),
+		hole + Vector3(0.044, -0.069, 0.21), hole + Vector3(0.069, -0.102, 0.28)], 0.038, WORN, 7, 0.73)
+	ball(Vector3(0.086, 0.08, 0.129), BUTTER, hole + Vector3(0.066, -0.109, 0.303), Vector3(30, 0, 0), 8)
+	_ledger(Vector3(1.34, 0, -0.24))
+	for s: int in [-1, 1]:
+		_measure(Vector3(1.41 + s * 0.26, 0, 0.38))
+
+
+func _ledger(at: Vector3) -> void:
+	lathe([Vector2(0, -0.039), Vector2(0.276, -0.039), Vector2(0.306, 0.056),
+		Vector2(0.218, 0.122), Vector2(0.111, 0.139), Vector2(0.082, 0.308),
+		Vector2(0.073, 0.679), Vector2(0.111, 0.728), Vector2(0.19, 0.868), Vector2(0, 0.9)],
+		[BARK, MOSS, SAGE, BRASS, OAK, GRAIN, BRASS, OAK, BARK], at, Vector3.ZERO, 12)
+	_board(Vector3(0.842, 0.103, 0.612), at + Vector3.UP * 0.891, PLUM, 0.097)
+	rod(at + Vector3(0, 0.95, -0.279), at + Vector3(0, 0.95, 0.279), 0.043, BARK)
+	for s: int in [-1, 1]:
+		# A pair of curved page blocks. Each leaf rises from the gutter, then curls down.
+		var rows: Array[PackedVector3Array] = []
+		for step: Vector2 in [Vector2(0.009, 0.962), Vector2(0.016, 0.984), Vector2(0.106, 1.029),
+				Vector2(0.238, 1.04), Vector2(0.35, 1.018), Vector2(0.361, 0.991)]:
+			var p := at + Vector3(step.x * s, step.y, 0)
+			var row := PackedVector3Array()
+			for corner: Vector2 in [Vector2(0, -0.24), Vector2(0, 0.24), Vector2(-0.026, 0.247),
+					Vector2(-0.038, 0.246), Vector2(-0.105, 0.229), Vector2(-0.105, -0.229),
+					Vector2(-0.038, -0.246), Vector2(-0.026, -0.247)]:
+				row.append(p + Vector3(0, corner.x, corner.y))
+			rows.append(row)
+		for i: int in [0, -1]:
+			var cap := PackedVector3Array()
+			for j: int in 8:
+				cap.append(rows[i][0] + Vector3(0, -0.051, 0.24))
+			if i == 0: rows.push_front(cap)
+			else: rows.append(cap)
+		skin(rows, [MILK, BUTTER, WORN, BUTTER, BRONZE, BUTTER, WORN, BUTTER], true, MATTE, false, false, true)
+		# The two loads and Edda's double underline, without letters or numbers.
+		for z: float in [-0.118, -0.018, 0.093, 0.138]:
+			tube([at + Vector3(s * 0.096, 1.025, z), at + Vector3(s * 0.226, 1.041, z),
+				at + Vector3(s * 0.304, 1.027, z)], 0.011, INK if z < 0 else PLUM, 5)
+	tube([at + Vector3(0, 0.982, 0.088), at + Vector3(0, 0.975, 0.248),
+		at + Vector3(0.028, 0.942, 0.313), at + Vector3(0.046, 0.831, 0.329)], 0.023, SAGE)
+
+
+func _measure(at: Vector3) -> void:
+	# Two matching measuring cans. Thick rims and hinged bails with wooden grips.
+	lathe([Vector2(0, -0.04), Vector2(0.174, -0.04), Vector2(0.227, 0.031),
+		Vector2(0.212, 0.082), Vector2(0.218, 0.303), Vector2(0.227, 0.317),
+		Vector2(0.227, 0.404), Vector2(0.217, 0.421), Vector2(0.217, 0.492),
+		Vector2(0.132, 0.561), Vector2(0.149, 0.603), Vector2(0.126, 0.627), Vector2(0, 0.627)],
+		[BARK, BRONZE, BRASS, CLAY, OAK, MILK, WORN, CLAY, GRAIN, BARK, BRASS, BUTTER],
+		at, Vector3.ZERO, 12)
+	tube([at + Vector3(-0.2, 0.449, 0), at + Vector3(-0.197, 0.642, 0),
+		at + Vector3(-0.124, 0.744, 0), at + Vector3(0.124, 0.744, 0),
+		at + Vector3(0.197, 0.642, 0), at + Vector3(0.2, 0.449, 0)], 0.022, IRON)
+	rod(at + Vector3(-0.109, 0.744, 0), at + Vector3(0.109, 0.744, 0), 0.046, WORN)
+	for s: int in [-1, 1]:
+		ball(Vector3(0.049, 0.092, 0.092), BRASS, at + Vector3(s * 0.211, 0.452, 0), Vector3.ZERO, 6)
