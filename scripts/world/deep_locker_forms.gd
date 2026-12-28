@@ -201,32 +201,3 @@ static func parcel(k: RoundKit) -> void:
 					PackedVector3Array([fold, fold, fold])], [P.WOOD if edge > 0 else P.ROCK_LIGHT], true, RoundKit.MATTE, false, false, false, true)
 		k.frame = Transform3D.IDENTITY
 	Art.ribbon(k)
-
-
-## The low wall tops hold whatever had to stay off the floor.
-static func odds(k: RoundKit, crate: Vector3, tools: Vector3, hose: Vector3) -> void:
-	k.frame = RoundKit.pose(crate, Vector3(0, -9, 0))
-	k.box(Vector3(0.91, 0.61, 0.78), P.WOOD_DARK, Vector3.UP * 0.46)
-	for y: float in [0.43, 0.66]:
-		k.box(Vector3(0.96, 0.18, 0.83), P.WOOD, Vector3.UP * y)
-	for i: int in 3:
-		var y: float = 0.82 + i * 0.165
-		k.box(Vector3(0.84 - i * 0.037, 0.19, 0.71), [P.BLUE, P.CREAM_SHADE, P.TERRACOTTA][i],
-				Vector3(0, y, 0), Vector3(0, i * 6 - 6, 0), 0.109, 0.088)
-		k.rod(Vector3(-0.32, y, 0.32), Vector3(0.21, y, 0.35), 0.019, P.WOOD_DARK, 5)
-	k.frame = RoundKit.pose(tools)
-	k.rod(Vector3(-0.26, 0.55, 0), Vector3(0.17, 2.12, -0.21), 0.048, P.WOOD)
-	k.can(0.26, 0.11, 0.48, P.MUSTARD, Vector3(-0.34, 0.15, 0), Vector3(0, 0, -12), 10)
-	k.ring(0.138, 0.037, P.TERRACOTTA, Vector3(-0.263, 0.532, 0), Vector3(0, 0, -12), 10)
-	for i: int in 3:
-		var spoke := Vector3(0.25, 0, 0).rotated(Vector3.UP, i * TAU / 3)
-		k.rod(Vector3(0.43, 0.13, -0.13) + spoke, Vector3(0.43, 0.7, -0.13) + spoke * 0.7, 0.058, P.WOOD_DARK)
-	k.can(0.38, 0.37, 0.15, P.WOOD, Vector3(0.43, 0.65, -0.13), Vector3.ZERO, 12)
-	k.frame = RoundKit.pose(hose, Vector3(0, 50, 0))
-	k.rod(Vector3.UP * 0.14, Vector3.UP * 1.24, 0.08, P.WOOD)
-	k.rod(Vector3.UP * 1.16, Vector3(0, 1.17, 0.43), 0.07, P.WOOD)
-	for j: int in 3:
-		k.ring(0.37, 0.057, P.GREEN, Vector3(0, 0.91, 0.14 + j * 0.112), FRONT, 13)
-	k.tube([Vector3(0.27, 1.16, 0.36), Vector3(0.4, 0.94, 0.36), Vector3(0.46, 0.52, 0.36)], 0.058, P.GREEN)
-	k.can(0.079, 0.074, 0.14, P.MUSTARD, Vector3(0.46, 0.49, 0.36), Vector3.ZERO, 7)
-	k.frame = Transform3D.IDENTITY
