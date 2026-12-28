@@ -112,86 +112,11 @@ func _build_groups() -> void:
 
 
 func _make_feeding_spot(group_id: String, at: Vector3) -> Dictionary:
-	var root := Node3D.new()
-	root.name = "FeedSpot_" + group_id
-	root.position = at
-
-	# Flat stone / low feeding slab (cosmetic only, no physics body).
-	var stone_mat := StandardMaterial3D.new()
-	stone_mat.albedo_color = Color(0.52, 0.46, 0.40)
-	stone_mat.roughness = 0.9
-	var stone := MeshInstance3D.new()
-	stone.name = "Stone"
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.65
-	cyl.bottom_radius = 0.72
-	cyl.height = 0.12
-	cyl.radial_segments = 12
-	stone.mesh = cyl
-	stone.material_override = stone_mat
-	stone.position = Vector3(0.0, 0.06, 0.0)
-	root.add_child(stone)
-
-	# Feed pile shown when fed today.
-	var feed_mat := StandardMaterial3D.new()
-	feed_mat.albedo_color = Color(0.76, 0.64, 0.32)
-	feed_mat.roughness = 0.95
-	var feed_mesh := MeshInstance3D.new()
-	feed_mesh.name = "FeedPile"
-	var pile := CylinderMesh.new()
-	pile.top_radius = 0.22
-	pile.bottom_radius = 0.42
-	pile.height = 0.14
-	pile.radial_segments = 10
-	feed_mesh.mesh = pile
-	feed_mesh.material_override = feed_mat
-	feed_mesh.position = Vector3(0.0, 0.16, 0.0)
-	feed_mesh.visible = false
-	root.add_child(feed_mesh)
-
-	# Gift indicator shown when dawn gifts are waiting.
-	var gift_mat := StandardMaterial3D.new()
-	gift_mat.albedo_color = Color(0.95, 0.90, 0.78)
-	gift_mat.emission_enabled = true
-	gift_mat.emission = Color(0.92, 0.78, 0.42)
-	gift_mat.emission_energy_multiplier = 0.8
-	var gift_mesh := MeshInstance3D.new()
-	gift_mesh.name = "GiftBundle"
-	var gift_box := SphereMesh.new()
-	gift_box.radius = 0.22
-	gift_box.height = 0.34
-	gift_mesh.mesh = gift_box
-	gift_mesh.material_override = gift_mat
-	gift_mesh.position = Vector3(0.28, 0.24, 0.0)
-	gift_mesh.visible = false
-	root.add_child(gift_mesh)
-
-	return { "root": root, "feed": feed_mesh, "gift": gift_mesh }
+	return FeedingSpotArt.build_feeding_spot(group_id, at)
 
 
 func _make_find_marker(group_id: String, at: Vector3) -> Node3D:
-	var root := Node3D.new()
-	root.name = "FindMarker_" + group_id
-	root.position = at
-	root.visible = false
-
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.22, 0.88, 0.78)
-	mat.emission_enabled = true
-	mat.emission = Color(0.22, 0.88, 0.78)
-	mat.emission_energy_multiplier = 1.4
-	var crystal := MeshInstance3D.new()
-	crystal.name = "Crystal"
-	var prism := CylinderMesh.new()
-	prism.top_radius = 0.04
-	prism.bottom_radius = 0.24
-	prism.height = 0.65
-	prism.radial_segments = 6
-	crystal.mesh = prism
-	crystal.material_override = mat
-	crystal.position = Vector3(0.0, 0.35, 0.0)
-	root.add_child(crystal)
-	return root
+	return FeedingSpotArt.build_find_marker(group_id, at)
 
 
 func _reload() -> void:
