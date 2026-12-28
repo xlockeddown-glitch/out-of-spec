@@ -455,7 +455,7 @@ static func wall_slot(i: int) -> Vector3:
 ## Slice 377. One paper card per episode, pinned once its case is solved.
 func _wall_of_sorry(at: Vector3) -> void:
 	var middle := at + Vector3(-0.55, 1.55, 0.2)
-	var far_z := WEATHER_CARD_AT.z + SORRY_CARD.z * 0.5 + 0.06
+	var far_z := WEATHER_CARD_AT.z + SORRY_CARD.z * 0.5  # Level with the last cards' edge.
 	MaybeArt.build_sorry_board(self, middle, WALL_PANEL_AT, WALL_PANEL, far_z)
 	var title := Label3D.new()
 	title.text = "SORRY"

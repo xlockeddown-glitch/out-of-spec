@@ -290,11 +290,10 @@ static func build_shelves(parent: Node3D, at: Vector3) -> void:
 		# 2b. Coiled spring on a small wooden base (x = -0.28).
 		kit.can(0.18, 0.17, 0.04, WOOD, Vector3(-0.28, y2, 0.02), Vector3.ZERO, 10, 0.01)
 		var coil: Array[Vector3] = []
-		for t: int in 61:  # Five turns of one wire. The first and the last turn lie flat.
+		for t: int in 49:  # Four even turns of one wire, each 0.075 above the last: twice the wire's width.
 			var way: float = TAU * t / 12.0
-			var climb: float = smoothstep(0.0, 1.0, clampf((t - 6.0) / 48.0, 0.0, 1.0)) * 0.25 + clampf((t - 6.0) / 48.0, 0.0, 1.0) * 0.05
-			coil.append(Vector3(-0.28 + cos(way) * 0.135, y2 + 0.062 + climb, 0.02 + sin(way) * 0.135))
-		kit.tube(coil, 0.024, INK, 6)
+			coil.append(Vector3(-0.28 + cos(way) * 0.135, y2 + 0.056 + 0.075 * t / 12.0, 0.02 + sin(way) * 0.135))
+		kit.tube(coil, 0.018, INK, 6)
 		# 2c. Squat honey jar with cream cloth-tied lid (x = +0.32).
 		kit.ball(Vector3(0.34, 0.28, 0.34), HONEY, Vector3(0.32, y2 + 0.13, 0.02), Vector3.ZERO, 10, RoundKit.GLASS)
 		kit.can(0.14, 0.15, 0.07, CREAM, Vector3(0.32, y2 + 0.25, 0.02), Vector3.ZERO, 10, 0.015)
@@ -560,10 +559,10 @@ static func build_back_door_leaf(parent: Node3D) -> void:
 		# Two iron strap hinges near x = 0 (hinge side).
 		for hy: float in [0.28, 0.84]:
 			kit.box(Vector3(0.42, 0.065, 0.125), INK, Vector3(0.24, hy, 0.0), Vector3.ZERO, 0.018, 0.008)
-		# Brass knob & backplate at x = 1.38, y = 0.60 (both sides visible).
-		kit.can(0.055, 0.055, 0.115, BRASS_DARK, Vector3(1.38, 0.60, -0.057), LYING_X, 8, 0.006)
-		kit.ball(Vector3(0.11, 0.11, 0.10), BRASS, Vector3(1.38, 0.60, 0.09), Vector3.ZERO, 8, RoundKit.GLASS)
-		kit.ball(Vector3(0.11, 0.11, 0.10), BRASS, Vector3(1.38, 0.60, -0.09), Vector3.ZERO, 8, RoundKit.GLASS))
+		# Brass knob & backplate at x = 1.44, y = 0.76 (both sides visible), clear of the shut note's right edge.
+		kit.can(0.05, 0.05, 0.115, BRASS_DARK, Vector3(1.44, 0.76, -0.057), LYING_X, 8, 0.006)
+		kit.ball(Vector3.ONE * 0.10, BRASS, Vector3(1.44, 0.76, 0.09), Vector3.ZERO, 8, RoundKit.GLASS)
+		kit.ball(Vector3.ONE * 0.10, BRASS, Vector3(1.44, 0.76, -0.09), Vector3.ZERO, 8, RoundKit.GLASS))
 
 
 static func build_back_door_note(parent: Node3D) -> void:
@@ -610,7 +609,8 @@ static func build_sorry_board(parent: Node3D, middle: Vector3, panel_at: Vector3
 		var near_z: float = panel_at.z - panel_size.z * 0.5
 		var wide: float = far_z - near_z
 		var mid_z: float = (far_z + near_z) * 0.5
-		kit.box(Vector3(panel_size.y + 0.18, 0.18, wide + 0.18), WOOD, Vector3(panel_at.x - 0.12, panel_at.y, mid_z), LYING_Z, 0.09, 0.026)
+		# The rail is thin on the far side, which reaches past the end of the wall.
+		kit.box(Vector3(panel_size.y + 0.18, 0.18, wide + 0.12), WOOD, Vector3(panel_at.x - 0.12, panel_at.y, mid_z - 0.03), LYING_Z, 0.09, 0.026)
 		kit.box(Vector3(panel_size.y, panel_size.x, wide), HONEY, Vector3(panel_at.x, panel_at.y, mid_z), LYING_Z, 0.05, 0.012)
 		# A rimmed name board on the top rail; its face is at x = 0.115, just behind the word.
 		kit.box(Vector3(0.40, 0.14, 1.22), WOOD_DARK, Vector3(0.03, SORRY_WORD_Y, mid_z), LYING_Z, 0.07, 0.02)
