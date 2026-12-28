@@ -45,8 +45,6 @@ var _bad_air: Node3D
 var _charges: Node3D
 var _decor: Node3D
 var _ambience: MineAmbience
-## True while a walker stands at the mine gate and has been told to get back in the rover.
-var _told_gate: bool = false
 
 
 func _zone_id() -> String:
@@ -395,44 +393,13 @@ func _draw_sign() -> void:
 
 
 func _process(_delta: float) -> void:
-	_track_walker()
-	_resync_depth()
-	_hud.set_clock(GameClock.format_now())
-	_hud.set_molt(GameState.molt_text() if GameState.has_skill_unlock("molt_on_phone") else "")
-	_hud.set_storm_badge(StormForecast.badge_now())
-	_in_reach = false  # no Sentinel here
-	var at: Vector3 = _actor_at()
-	_hub_near = _mine_near() if _rover.away_text() == "" and at.is_finite() else {}
-	_tell_hub()
-	_tell_gate(at)
+	var at: Vector3 = _process_zone(_mine_near)
 	if _ambience != null and is_instance_valid(_ambience):
 		_ambience.set_bad_air(_below and _rover.away_text() == "" and MineDepth.in_pocket(ZoneDepth.local_layout, at))
 
 
-## A walker at the gate cannot drive out: once on arriving, the phone says to get back in.
-func _tell_gate(at: Vector3) -> void:
-	var here: bool = at.is_finite() and _walker_at_gate()
-	if here and not _told_gate:
-		_hud.push_log("MINE GATE: get back in the rover (%s) to drive out." % Controls.prompt(&"get_out_in"))
-	_told_gate = here
-
-
-## A walker stands at the gate. A trip rover is lent (rover_lent) for the whole trip, so unlike
-## the Lava Tubes' exit check this does not ask whether it is.
-func _walker_at_gate() -> bool:
-	return _on_foot() and not _below and GameState.within_reach(_actor_at(), GameState.TUNNEL_EXIT)
-
-
-## The gate also counts for a walker beside a lent rover, so E there reaches _leave_tunnels.
-func _at_exit() -> bool:
-	return _walker_at_gate() or super._at_exit()
-
-
-## The gate offers a walker nothing: the rover drives out, not the person.
-func verb_target() -> Dictionary:
-	if _walker_at_gate():
-		return {}
-	return super.verb_target()
+func _gate_name() -> String:
+	return "MINE GATE"
 
 
 ## The way down, the lift, the vent hatch or the crawl hatch nearest to `at`, or "".
@@ -601,14 +568,6 @@ func _use_hub(target: Dictionary) -> void:
 			super._use_hub(target)
 
 
-## "" or why an on-foot hatch is shut. The vent maze and the crawlspace share this:
-## the rover must be parked (stopped), unless the player is already out of it.
-func _crawl_problem() -> String:
-	if not _on_foot() and not _rover.is_stopped():
-		return "Park the rover first."
-	return ""
-
-
 ## Climbs down on foot. The rover stays where it is (GameState's tunnel rover is not touched);
 ## the area's exit puts the scene back with the rover at this pose (ZoneDepth.arrive_at).
 func _go_crawl(id: String = MineCrawl.ID) -> void:
@@ -620,9 +579,7 @@ func _go_crawl(id: String = MineCrawl.ID) -> void:
 
 
 func _prepare_crawl(id: String = MineCrawl.ID) -> void:
-	CoopWalkers.note_hatch(GameState.local_player_id, id)
-	_rover.keep_parked_on_exit = true
-	WalkAreaScene.begin(id, _rover.global_transform)
+	_begin_crawl(id)
 
 
 func _use_crate() -> void:

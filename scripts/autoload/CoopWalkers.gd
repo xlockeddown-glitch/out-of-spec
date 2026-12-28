@@ -894,9 +894,9 @@ func beside_rover(player_id: String) -> bool:
 
 
 ## Remembers that `player_id` goes into `area_id` on their own feet, or forgets it if they
-## are not on foot. The Lava Tubes keep their own way back (arrive_below).
+## are not on foot. A trip without a tractor keeps its own way back (arrive_below).
 func note_hatch(player_id: String, area_id: String) -> void:
-	if not in_zone.has(player_id) or in_zone[player_id]["zone"] == ZoneDepth.ZONE:
+	if not in_zone.has(player_id) or farm.trip_on_foot:
 		_by_hatch.erase(player_id)
 		return
 	var entry: Dictionary = (in_zone[player_id] as Dictionary).duplicate(true)
