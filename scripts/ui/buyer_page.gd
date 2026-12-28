@@ -163,9 +163,9 @@ func _row(who: String, thing: String, plate: Dictionary) -> void:
 		var pct: int = deal.get("pct", 100)
 		if _dishes:
 			pct = roundi(100.0 * deal.credits / Cooking.dish_price(id, "diner", 0))
-		var arrow: String = "↑ Good" if batch or pct > 100 else ("→ Fair" if pct >= 60 else "↓ Low")
+		var arrow: String = "^ Good" if batch or pct > 100 else ("-> Fair" if pct >= 60 else "v Low")
 		if buyer == "truck" and not _dishes and pct > 100:
-			arrow = "↑ %d more at a good price." % (3 - deal.before)
+			arrow = "^ %d more at a good price." % (3 - deal.before)
 		caption = "%s   Sell %s CR" % [arrow, SP811.integer(deal.credits)]
 	elif batch and plate.done:
 		caption = "Plate filled today"

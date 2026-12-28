@@ -113,6 +113,18 @@ func test_dispatchs_own_receipts_are_not_kept() -> String:
 func test_every_quest_giver_is_known() -> String:
 	var problems: PackedStringArray = []
 	for quest: Dictionary in QuestEngine.quests():
+		# Slice 835: a first find is never offered by anyone. The phone notes it itself.
+		if quest.get("kind") == "first":
+			var gs: GameStateScript = _state()
+			QuestEngine.first_notice(gs, "", quest, false)
+			QuestEngine.first_notice(gs, "", quest, true)
+			if quest["giver"] != "field_phone" or gs.phone_log.size() != 2:
+				problems.append("%s: a first find from %s, %d lines." % [quest["title"], quest["giver"], gs.phone_log.size()])
+			for row: Variant in gs.phone_log:
+				if not str(row).begins_with("NEW THINGS: "):
+					problems.append("%s: its notice is %s" % [quest["title"], row])
+			gs.free()
+			continue
 		var line: String = QuestEngine.new_quest_line(QuestEngine.giver_name(quest), str(quest["title"]), "", "Go.")
 		if Letters.read(line)[0] == "":
 			problems.append("%s's offers are not kept: %s" % [quest["giver"], line])

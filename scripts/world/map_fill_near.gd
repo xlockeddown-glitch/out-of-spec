@@ -246,8 +246,6 @@ static func _prepare(world_seed: int, scatter: SurfaceScatter = null) -> void:
 		SurfaceScatter._mark_circle(_blocked, PathNetwork.node_at(id), 4.0)
 	for plaza: Dictionary in StationLayout.plazas():
 		SurfaceScatter._mark_circle(_blocked, StationLayout.point(plaza.at), StationLayout.plaza_radius(plaza) + 1)
-	_pad(Fishing.DINER, Vector2.ONE)
-	_pad(Fishing.FALLBACK, Vector2.ONE)
 	_pad(Vector2(18.5, 7), Vector2(5.5, 5.5))
 	_pad(Vector2(13.5, 14.5), Vector2(3.5, 3))
 	_pad(Vector2(16.5, -2), Vector2(4, 3.5))
@@ -593,7 +591,7 @@ static func _set_bench(piece: Dictionary) -> void:
 
 static func _visible_site(piece: Dictionary) -> bool:
 	return not CupboardCrack.covers(piece.at, piece.radius) and not SnowBank.covers(piece.at, piece.radius) and not SnowPlay.covers(piece.at, piece.radius) \
-			and not Fishing.covers_bench(piece.at, piece.radius)
+			and not Fishing.covers_bench(piece.at, piece.radius) and not Fishing.covers_counter(piece.at, piece.radius)
 
 
 static func telescope(world_seed: int) -> Vector2:
