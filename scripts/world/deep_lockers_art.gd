@@ -12,7 +12,7 @@ const WELT := Color("#593637")
 const SAGE := Color("#a2bb77")
 const OAT := Color("#ffe3af")
 const COPPER := Color("#d88758")
-const BRONZE := Color("#97573d")
+const BRONZE := Color("#97573e")
 
 
 ## A punched timecard still in each little enamel pocket. Keep the hook's sight line
