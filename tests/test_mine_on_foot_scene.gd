@@ -281,3 +281,38 @@ func test_a_hub_verb_beside_the_parked_tractor_is_not_drawn_over_the_tank_prompt
 	if shown == 0:
 		return _finish("No tank prompt was offered to check against")
 	return _finish("")
+
+
+func test_mine_seams_switch_prompt_and_disappear_for_both_players() -> String:
+	await _open(1)
+	var seams: Array[Dictionary] = _scene.get("_seams")
+	var props: ZoneDepthProps = _scene.get("_depth_props")
+	if seams.size() != 3:
+		return _finish("Missing seams from the tractor")
+	var start: Vector3 = _rover().global_position
+	var at: Vector3 = TunnelRock.at(seams[0].cell)
+	_rover().global_position = at
+	_scene.call("_process", 0.0)
+	if _verb() != "Get out to mine this" or _scene.verb_target().action != &"get_out_in":
+		return _finish("Wrong tractor prompt. " + _verb())
+	_rover().global_position = start
+	_key(KEY_F)
+	await _settle()
+	if not _out():
+		return _finish("Could not get out")
+	_walk_to(at)
+	if _verb() != "Mine the seam":
+		return _finish("Wrong walker prompt. " + _verb())
+	var charges: Array = ZoneDepth.local_layout.charges
+	ZoneDepth.local_layout.charges = [{"id": "c0", "cell": seams[0].cell, "safe": false}]
+	var hazard: Dictionary = _scene.call("_mine_near")
+	ZoneDepth.local_layout.charges = charges
+	if hazard.get("kind") != ColonyMine.CHARGE:
+		return _finish("A seam hid the charge prompt")
+	_key(KEY_E)
+	await _settle()
+	if props.find_node(seams[0].id).visible or not _said("You mined the seam."):
+		return _finish("Mining did not hide the seam or tell the walker")
+	GameState.finds_taken = ZoneDepth.with_taken(GameState.finds_taken, MINE, GameClock.get_day_index(), seams[1].id)
+	GameState.finds_changed.emit()
+	return _finish("A friend's seam stayed visible" if props.find_node(seams[1].id).visible else "")

@@ -242,9 +242,11 @@ static func _mine_seams(layout: Dictionary, base: int) -> Array[Dictionary]:
 			banned[cell] = true
 	for item: Dictionary in layout.finds + layout.charges:
 		_ban_disk(banned, item.cell)
-	if layout.has("plan"):
-		for cell: Vector2i in MinePlans.decor_cells(MinePlans.plan_of(layout)):
-			banned[cell] = true
+	var plan: Dictionary = MinePlans.plan_of(layout)
+	var decor: Array[Vector2i] = ZoneScatter.MINE_DEPTH_DECOR if plan.is_empty() else MinePlans.decor_cells(plan)
+	for cell: Vector2i in decor:
+		banned[cell] = true
+	banned[Vector2i(14, 15)] = true  # landing sign on every plan
 
 	var options: Array[Vector2i] = []
 	for cell: Vector2i in ZoneDepth.reachable(paths, ZoneDepth.START_CELL):

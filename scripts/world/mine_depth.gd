@@ -206,7 +206,7 @@ static func _near(there: Vector3, at: Vector3) -> bool:
 
 ## Depth `depth` on `day`, with the rooms in `shored` (rockfall ids), `air_cleared`
 ## (pocket ids) and `charges_safe` (charge ids) cleared: { "depth", "day", "grid", "start",
-## "rooms", "finds", "rockfalls", "bad_air", "charges" }. "room" is -1 for the landing.
+## "rooms", "mouths", "finds", "rockfalls", "bad_air", "charges" }. "room" is -1 for the landing.
 ## `shored` holds plain rockfall ids ("r0"; see shored_today), `air_cleared` holds plain
 ## pocket ids ("a0"; see air_cleared_today), `charges_safe` holds plain charge ids ("c0";
 ## see charges_safe_today). Only depths 1 to MAX_DEPTH exist: any other asks for {}.

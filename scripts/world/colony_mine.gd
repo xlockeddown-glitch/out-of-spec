@@ -463,7 +463,10 @@ func _set_against_rock(seam: Dictionary) -> void:
 		for part: Node3D in node.get_children():
 			if part is Label3D:
 				part.position += inward * 0.4
-			else:
+			elif part is MeshInstance3D:
+				var material: StandardMaterial3D = part.material_override as StandardMaterial3D
+				if material != null and material.emission_enabled:
+					part.material_override = TunnelLook.flat_mat(material.emission)
 				part.transform = Transform3D(Basis(Vector3.UP.cross(inward), PI / 2.0), Vector3.UP * 0.7) * part.transform
 		return
 

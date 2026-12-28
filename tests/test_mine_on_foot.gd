@@ -440,3 +440,133 @@ func test_a_late_joiner_leaves_nobody_on_foot_alone() -> String:
 	if walkers.is_out("player_1"):
 		return _end_with("The host's walker was left in a mine with no tractor")
 	return _end_with("")
+
+
+func test_seams_pay_once_at_each_depth_and_count_for_bram() -> String:
+	var walkers: Node = _walkers(_session())
+	var farm: Node = walkers.farm
+	var who: String = "player_1"
+	var day: int = GameClock.get_day_index()
+	farm.lab_xp = farm.xp_for_level(24)
+	farm.lifts_repaired[ZONE] = [3]
+	farm.add_skill_xp(who, "hand_mining", farm.xp_for_level(61))
+	farm.tools.crystal_pickaxe = 1
+	farm.update_quests()
+	QuestEngine.accept_offer(farm, BuiltWheels.ore_run(), who)
+	var mined: int = 0
+	for depth: int in range(1, 7):
+		_below(farm, depth, ZoneDepth.start_transform().origin)
+		var layout: Dictionary = MineDepth.layout(farm.world_seed, depth, day)
+		var seams: Array[Dictionary] = HandMining.zone_seams(ZONE, farm.world_seed, depth, day)
+		for index: int in seams.size():
+			var seam: Dictionary = seams[index]
+			var at: Vector3 = TunnelRock.at_in(layout.grid, seam.cell)
+			_stand(walkers, at, at + FAR)
+			var stone: int = farm.stone
+			var ore: int = farm.crystal_ore
+			var xp: int = farm.skill_xp("hand_mining", who)
+			var source: int = farm.action_count(seam.node.source, who)
+			var reply: String = farm.take_find(seam.id, day, who)
+			if reply != "" or farm.take_find(seam.id, day, who) == "":
+				return _end_with("Expected one payout for %s. %s" % [seam.id, reply])
+			mined += 1
+			var pieces: int = 2 if index < 2 else [0, 3, 1, 1, 3, 4, 6][depth]
+			var gain: int = 25 if index < 2 else [0, 40, 99, 99, 389, 1534, 6051][depth]
+			var rock: bool = index < 2 or depth == 1
+			if farm.stone != stone + (pieces if rock else 0) or farm.crystal_ore != ore + (0 if rock else pieces):
+				return _end_with("Wrong stock for " + seam.id)
+			if farm.skill_xp("hand_mining", who) != xp + gain or farm.action_count(seam.node.source, who) != source + 1:
+				return _end_with("Wrong hand mining progress for " + seam.id)
+			if farm.action_count("mine_fissure", who) != mined or BuiltWheels.count(farm, who, "finds") != 2 * mined:
+				return _end_with("Wrong wheel counts for " + seam.id)
+			if mined == 2 and not farm.mine_gate_open:
+				return _end_with("Two seams should open Bram's gate")
+			if mined == 5 and not QuestEngine.is_done(farm, "brams_ore_run", who):
+				return _end_with("Five seams should finish Bram's Ore Run")
+	return _end_with("" if mined == 18 else "Missing deposits")
+
+
+func test_seam_requires_the_walker_here_today_with_a_pick() -> String:
+	var walkers: Node = _walkers(_session())
+	var farm: Node = walkers.farm
+	var day: int = GameClock.get_day_index()
+	var who: String = "player_1"
+	var seams: Array[Dictionary] = HandMining.zone_seams(ZONE, farm.world_seed, 2, day)
+	var grid: PackedStringArray = MineDepth.layout(farm.world_seed, 2, day).grid
+	var at: Vector3 = TunnelRock.at_in(grid, seams[0].cell)
+	_below(farm, 2, at)
+	if farm.take_find(seams[0].id, day, who) == "":
+		return _end_with("The tractor mined a seam")
+	_stand(walkers, at + FAR, at)
+	if farm.take_find(seams[0].id, day, who) == "":
+		return _end_with("A distant walker used the tractor's reach")
+	_stand(walkers, at, at + FAR)
+	if farm.take_find(seams[0].id, day - 1, who) == "" or farm.take_find("d1_seam0", day, who) == "":
+		return _end_with("Wrong floor accepted")
+	farm.bad_air_until[who] = GameClock.elapsed_days + 0.01
+	if "breath" not in farm.take_find(seams[0].id, day, who):
+		return _end_with("Bad air lockout missed a seam")
+	farm.bad_air_until.clear()
+	_stand(walkers, TunnelRock.at_in(grid, seams[2].cell), at)
+	if "Hand Mining 16" not in farm.take_find(seams[2].id, day, who):
+		return _end_with("Quartz needs Hand Mining 16")
+	farm.add_skill_xp(who, "hand_mining", farm.xp_for_level(16))
+	if "pickaxe" not in farm.take_find(seams[2].id, day, who).to_lower():
+		return _end_with("Quartz needs a pickaxe")
+	for area: String in [MineCrawl.ID, VentMaze.ID]:
+		walkers.enter_area(who, area)
+		if farm.take_find(seams[0].id, day, who) == "":
+			return _end_with("Mined from " + area)
+	return _end_with("" if farm.finds_taken.is_empty() else "A refusal took a seam")
+
+
+func test_guest_seam_beside_the_tractor_and_two_requests() -> String:
+	var host: Node = _host()
+	var walkers: Node = _walkers(host)
+	host.commands.walkers = walkers
+	var guest: Node = _guest(host)
+	var farm: Node = walkers.farm
+	var day: int = GameClock.get_day_index()
+	var grid: PackedStringArray = MineDepth.layout(farm.world_seed, 1, day).grid
+	var seams: Array[Dictionary] = HandMining.zone_seams(ZONE, farm.world_seed, 1, day)
+	var before: int = farm.stone
+	_below(farm, 1, ZoneDepth.start_transform().origin)
+	for index: int in 2:
+		var at: Vector3 = TunnelRock.at_in(grid, seams[index].cell)
+		_stand(walkers, at, at + Vector3.RIGHT * 2.0, "player_2")
+		var args: Array = [seams[index].id, day]
+		var got: Array = _request(guest, &"take_find", args)
+		var local: String = "aboard"
+		if index == 1:
+			_stand(walkers, at, at + FAR)
+			local = host.commands.execute("player_1", &"take_find", args)
+		if not _until(func() -> bool: return not got.is_empty()) or (got[0] == "") == (local == ""):
+			return _end_with("Exactly one player should get the seam. %s / %s" % [got, local])
+		if farm.stone != before + 2 * (index + 1) or farm.action_count("mine_fissure", "player_2") < 1:
+			return _end_with("Guest stock or credit missing")
+	return _end_with("")
+
+
+func test_mined_seam_survives_loading_and_other_zones_stay_strict() -> String:
+	var walkers: Node = _walkers(_session())
+	var farm: Node = walkers.farm
+	var day: int = GameClock.get_day_index()
+	var old: Dictionary = farm.farm_to_dict().duplicate(true)
+	var seam: Dictionary = HandMining.zone_seams(ZONE, farm.world_seed, 1, day)[0]
+	var at: Vector3 = TunnelRock.at_in(MineDepth.layout(farm.world_seed, 1, day).grid, seam.cell)
+	farm.rover_lent = true
+	farm.mine_gate_open = true
+	_below(farm, 1, at)
+	_stand(walkers, at, at)
+	if farm.take_find(seam.id, day, "player_1") != "":
+		return _end_with("Could not mine before saving")
+	var loaded: Node = _session().commands.state
+	var problem: String = loaded.farm_from_dict(farm.farm_to_dict())
+	if problem != "" or seam.id not in ZoneDepth.taken_today(loaded.finds_taken, ZONE, day):
+		return _end_with("Lost a mined seam on load. " + problem)
+	if loaded.farm_from_dict(old) != "" or not loaded.finds_taken.is_empty():
+		return _end_with("Old save without seams did not load cleanly")
+	for pair: Array in [[AquiferDepth.ZONE, seam.id], [ZONE, "d7_seam0"], [ZONE, "d1_seam3"]]:
+		if ZoneDepth.taken_problem(ZoneDepth.with_taken({}, pair[0], day, pair[1])) == "":
+			return _end_with("Accepted an invalid seam %s" % [pair])
+	return _end_with("")
