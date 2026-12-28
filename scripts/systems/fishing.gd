@@ -722,12 +722,16 @@ static func bite(gs: Node, player: String, spot_id: String) -> Dictionary:
 	var cast: int = gs.action_count("fish_cast", player) + 1
 	var rng := RandomNumberGenerator.new()
 	var seen: Dictionary = gs._angling.get(player, {})
-	# Refused casts at a resting water that still has a promised fish do not move the cast number,
-	# so a host-only count of them (never saved) changes the roll; it is zero for every normal cast.
-	var refused: int = int(seen.get("refused", 0)) if seen.get("refused_at") == spot_id else 0
-	# The species and junk checks also decide whether the line can slip.
-	rng.seed = ZoneDepth.stream(gs.world_seed, "bite_" + player + ("_retry%d" % refused if refused > 0 else ""), cast, GameClock.get_day_index())
 	var here: Dictionary = water(gs, player, spot_id)
+	var key: String = water_key(spot_id, here)
+	var day: int = GameClock.get_day_index()
+	# Refused casts at a resting water that still has a promised fish do not move the cast number,
+	# so a host-only count of them (never saved) changes the roll. It counts only for the same water on
+	# the same day: a new day, a clock put back or another water starts at zero with the plain seed.
+	# fish_cancel leaves it alone, which is right: same water, same day, still resting.
+	var refused: int = int(seen.get("refused", 0)) if seen.get("refused_key") == key and seen.get("refused_day") == day else 0
+	# The species and junk checks also decide whether the line can slip.
+	rng.seed = ZoneDepth.stream(gs.world_seed, "bite_" + player + ("_retry%d" % refused if refused > 0 else ""), cast, day)
 	var streak: int = int(seen.get("streak", 0)) if seen.get("spot") == spot_id else 0
 	var id: String = base_pick(spot_id, level, rng, here, streak)
 	# Slice 391: while its quest is open, the Old One takes any line cast in the lake.
@@ -737,7 +741,6 @@ static func bite(gs: Node, player: String, spot_id: String) -> Dictionary:
 	if id == "":
 		return { "ok": false, "reason": "Nothing bites here yet." }
 	promised = promised or promised_bite(gs, player, id, spot_id, level)
-	var key: String = water_key(spot_id, here)
 	# A resting water changes nothing: no cast number, no streak, no bait.
 	if not promised and resting(gs, player, spot_id, key):
 		if not promised_open(gs, player, spot_id):
@@ -745,7 +748,8 @@ static func bite(gs: Node, player: String, spot_id: String) -> Dictionary:
 		# Casting stayed open for a promised fish. The next cast rolls anew, and the 8th in a row brings it.
 		if refused < RETRIES_BEFORE_PROMISED:
 			var kept: Dictionary = gs._angling.get_or_add(player, {"spot": spot_id})
-			kept["refused_at"] = spot_id
+			kept["refused_key"] = key
+			kept["refused_day"] = day
 			kept["refused"] = refused + 1
 			return { "ok": false, "resting": true, "reason": RESTING }
 		for want: String in eligible(spot_id, level, here):
@@ -753,9 +757,12 @@ static func bite(gs: Node, player: String, spot_id: String) -> Dictionary:
 				id = want
 				promised = true
 				break
+		if not promised:
+			return { "ok": false, "resting": true, "reason": RESTING }
 	var memory: Dictionary = gs._angling.get_or_add(player, {})
 	memory.erase("refused")
-	memory.erase("refused_at")
+	memory.erase("refused_key")
+	memory.erase("refused_day")
 	memory.spot = spot_id
 	memory.streak = streak
 	memory.casts = int(memory.get("casts", 0)) + 1
