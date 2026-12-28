@@ -1,7 +1,8 @@
 class_name ShowpieceModel
 extends Node3D
-## One showpiece of Kestrel's Long List (Showpieces), built from plain shapes until it has a model
-## of its own. It stands on y 0, faces +Z, and moves by itself: the fountain runs, the moon clock
+## One showpiece of Kestrel's Long List (Showpieces). The fountain, spider and moon clock are drawn by
+## ShowpieceArt; the rest are built from plain shapes until they have a model of their own.
+## It stands on y 0, faces +Z, and moves by itself: the fountain runs, the moon clock
 ## keeps the shuttle's timetable, the sign has a lamp after dark. press() shows what pressing it does.
 ## Only a look: nothing here is saved or sent. Every size, colour and time is a [PLACEHOLDER].
 ## No teal, amber or red: those three mean a reading (README, Palette).
@@ -14,8 +15,6 @@ const DARK: Color = ScopeTheme.GLASS_LINE
 const BRASS: Color = ScopeTheme.GOLD
 const INK: Color = ScopeTheme.CARD_INK
 const STEEL := Color(0.68, 0.72, 0.77)
-const BRONZE := Color(0.70, 0.46, 0.24)
-const WATER := Color(0.50, 0.74, 0.88)
 const LAMP_LIGHT := Color(1.0, 0.85, 0.55)
 
 ## The fountain: drops, how long each is in the air, how high it goes and how far out it lands.
@@ -113,9 +112,9 @@ func _build_footing() -> void:
 	var down := Vector3(0.0, -sink_m / 2.0, 0.0)
 	match id:
 		"fountain":
-			_drum(down, 1.6, sink_m, STONE)
+			_drum(down, ShowpieceArt.FOUNTAIN_FOOT_M, sink_m, STONE)
 		"bronze_spider":
-			_drum(down, 2.62, sink_m, STONE, 24)
+			_drum(down, ShowpieceArt.SPIDER_FOOT_M, sink_m, STONE, 24)
 		"moon_clock":
 			_drum(down, 1.15, sink_m, STONE, 20)
 		"tall_stack":
@@ -195,7 +194,7 @@ func _move_water() -> void:
 		var vel_y: float = 4.0 * DROP_UP_M * up * (1.0 - 2.0 * t) - 2.44 * t
 		var vel := (radial * DROP_OUT_M + Vector3.UP * vel_y).normalized()
 		var side := vel.cross(Vector3.UP if absf(vel.y) < 0.95 else Vector3.RIGHT).normalized()
-		var back := side.cross(vel).normalized()
+		var back := vel.cross(side).normalized()
 		var puff: float = lerpf(0.75, 1.05, sin(t * PI))
 		var xform := Transform3D(Basis(side, -vel, back).scaled(Vector3.ONE * puff), radial * out + Vector3.UP * height)
 		_drops.multimesh.set_instance_transform(i, xform)

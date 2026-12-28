@@ -41,11 +41,9 @@ const MARS_LOW := Color("#853c22")
 const MARS_CAP := Color("#e0ceb2")
 
 const PHOBOS_HI := Color("#a89380")
-const PHOBOS_MID := Color("#826e5c")
 const PHOBOS_LOW := Color("#5c4c3f")
 
 const DEIMOS_HI := Color("#d9cab0")
-const DEIMOS_MID := Color("#b8a78c")
 const DEIMOS_LOW := Color("#8f8069")
 
 const MARK_PLUM := Color("#563945")
@@ -54,6 +52,12 @@ const PEBBLE_A := Color("#9c7c63")
 const PEBBLE_B := Color("#7d614c")
 const COIN_GOLD := Color("#f4b82a")
 const COIN_COPPER := Color("#e07a34")
+
+## How far out the stone foot under each piece reaches (ShowpieceModel._build_footing): nothing sits past it.
+const FOUNTAIN_FOOT_M: float = 1.7
+const SPIDER_FOOT_M: float = 2.62
+## The spider's legs are drawn at this fraction of the sketch's reach, so foot to foot is SPIDER_SPAN_M.
+const SPIDER_LEG_FIT: float = 0.82
 
 static var _mats: Dictionary[String, StandardMaterial3D] = {}
 static var _meshes: Dictionary[String, ArrayMesh] = {}
@@ -95,8 +99,13 @@ static func _mat(kind: String) -> StandardMaterial3D:
 				m.rim = 0.08
 				m.rim_tint = 0.5
 			"coin":
-				m.roughness = 0.55
-				m.metallic = 0.1
+				m.roughness = 0.40
+				m.metallic = 0.50
+				m.albedo_color = Color(0.92, 0.56, 0.22)
+				# Seen through the water they would go pale: a warm glow of their own keeps them gold.
+				m.emission_enabled = true
+				m.emission = Color(0.80, 0.46, 0.10)
+				m.emission_energy_multiplier = 0.55
 			"drop":
 				m.vertex_color_use_as_albedo = false
 				m.albedo_color = Color("#b6d6eb")
@@ -274,6 +283,7 @@ static func _draw_fountain_stone(kit: RoundKit) -> void:
 		var ang: float = p[0]
 		var dist: float = p[1]
 		var sz := Vector3(p[2], p[3], p[4])
+		dist = minf(dist, FOUNTAIN_FOOT_M - maxf(sz.x, sz.z) * 0.5)
 		kit.ball(sz, p[5], Vector3(cos(ang) * dist, sz.y * 0.32, sin(ang) * dist), Vector3(0.0, rad_to_deg(ang), 6.0), 8)
 
 	# Organic clustered sage moss: soft layered cushions on the basin floor and hugging the chipped notches
@@ -341,7 +351,7 @@ static func _draw_fountain_coins(kit: RoundKit) -> void:
 		[Vector3(-0.24, 1.075, 0.20), 0.050, COIN_COPPER, Vector3(3.0, 10.0, 0.0)],
 	]
 	for c: Array in coins:
-		kit.can(c[1] * 1.3, c[1] * 1.3, 0.03, c[2], c[0], c[3], 10, 0.005)
+		kit.can(c[1] * 1.3, c[1] * 1.3, 0.03, c[2], c[0], c[3], 10, 0.0)
 
 
 static func _draw_fountain_water(kit: RoundKit) -> void:
@@ -428,12 +438,12 @@ static func _draw_spider_plinth(kit: RoundKit) -> void:
 	# Grounded border pebbles + two tiny moss tufts tucked around the terrace edge
 	for i: int in 10:
 		var ang: float = TAU * i / 10.0 + 0.25
-		var dist: float = 2.57 + 0.03 * sin(float(i) * 2.1)
 		var sz := Vector3(0.24 + 0.05 * sin(float(i)), 0.12 + 0.03 * cos(float(i)), 0.19)
+		var dist: float = minf(2.57 + 0.03 * sin(float(i) * 2.1), SPIDER_FOOT_M - maxf(sz.x, sz.z) * 0.5)
 		kit.ball(sz, PEBBLE_A if i % 2 == 0 else PEBBLE_B, Vector3(cos(ang) * dist, sz.y * 0.3, sin(ang) * dist), Vector3(0.0, rad_to_deg(ang), 5.0), 7)
 	for m_ang: float in [1.9, 4.7]:
-		kit.ball(Vector3(0.30, 0.10, 0.22), MOSS_LOW, Vector3(cos(m_ang) * 2.58, 0.05, sin(m_ang) * 2.58), Vector3.ZERO, 6)
-		kit.ball(Vector3(0.18, 0.09, 0.15), MOSS_MID, Vector3(cos(m_ang + 0.05) * 2.55, 0.08, sin(m_ang + 0.05) * 2.55), Vector3.ZERO, 6)
+		kit.ball(Vector3(0.30, 0.10, 0.22), MOSS_LOW, Vector3(cos(m_ang) * 2.46, 0.05, sin(m_ang) * 2.46), Vector3.ZERO, 6)
+		kit.ball(Vector3(0.18, 0.09, 0.15), MOSS_MID, Vector3(cos(m_ang + 0.05) * 2.48, 0.08, sin(m_ang + 0.05) * 2.48), Vector3.ZERO, 6)
 
 
 static func _draw_spider_plate(kit: RoundKit) -> void:
@@ -449,7 +459,7 @@ static func _draw_spider_plate(kit: RoundKit) -> void:
 
 static func _draw_spider_bronze(kit: RoundKit) -> void:
 	# Friendly, chunky Curlyhair tarantula statue facing -Z (rotated PI + 0.35 by _bronze).
-	# Local y = 0.0 is the sole of all 8 feet. Total foot-to-foot span = ~1.75 m (SPIDER_SPAN_M).
+	# Local y = 0.0 is the sole of all 8 feet. Total foot-to-foot span = SPIDER_SPAN_M (1.75 m, checked by test).
 
 	# 1) Plump, rounded fuzzy abdomen (back, +Z) with warm rubbed bronze shine on top
 	_draw_tarantula_abdomen(kit)
@@ -525,7 +535,7 @@ static func _draw_spider_bronze(kit: RoundKit) -> void:
 			var pts_r: Array = legs[l_idx]
 			var pts: Array[Vector3] = []
 			for p: Vector3 in pts_r:
-				pts.append(Vector3(p.x * s, p.y, p.z))
+				pts.append(Vector3(p.x * s * SPIDER_LEG_FIT, p.y, p.z * SPIDER_LEG_FIT))
 			var rads: Array[float] = [0.066, 0.070, 0.056, 0.060]
 			var cols: Array[Color] = [BRONZE_CREV, BRONZE_HI, BRONZE_MID, BRONZE_LOW]
 			_draw_spider_limb(kit, pts, rads, cols, 8, true)
@@ -684,9 +694,9 @@ static func _draw_clock_stone(kit: RoundKit) -> void:
 	for i: int in 6:
 		var ang: float = TAU * i / 6.0 + 0.5
 		var sz := Vector3(0.20, 0.10, 0.16)
-		kit.ball(sz, PEBBLE_A if i % 2 == 0 else PEBBLE_B, Vector3(cos(ang) * 1.15, sz.y * 0.3, sin(ang) * 1.15), Vector3(0.0, rad_to_deg(ang), 4.0), 6)
-	kit.ball(Vector3(0.26, 0.09, 0.20), MOSS_LOW, Vector3(cos(2.3) * 1.14, 0.05, sin(2.3) * 1.14), Vector3.ZERO, 6)
-	kit.ball(Vector3(0.16, 0.08, 0.14), MOSS_MID, Vector3(cos(2.4) * 1.11, 0.08, sin(2.4) * 1.11), Vector3.ZERO, 6)
+		kit.ball(sz, PEBBLE_A if i % 2 == 0 else PEBBLE_B, Vector3(cos(ang) * 1.04, sz.y * 0.3, sin(ang) * 1.04), Vector3(0.0, rad_to_deg(ang), 4.0), 6)
+	kit.ball(Vector3(0.26, 0.09, 0.20), MOSS_LOW, Vector3(cos(2.3) * 1.0, 0.05, sin(2.3) * 1.0), Vector3.ZERO, 6)
+	kit.ball(Vector3(0.16, 0.08, 0.14), MOSS_MID, Vector3(cos(2.4) * 1.0, 0.08, sin(2.4) * 1.0), Vector3.ZERO, 6)
 
 	# Sundial-like carved parchment-stone tabletop (y = 1.32 to 1.50) with orbital track grooves
 	var table_line: Array[Vector2] = [
@@ -839,9 +849,9 @@ static func _draw_clock_mars(kit: RoundKit) -> void:
 static func _draw_phobos_arm(kit: RoundKit, reach: float) -> void:
 	kit.can(0.16, 0.16, 0.055, BRASS_MID, Vector3(0.0, -0.01, 0.0), Vector3.ZERO, 12, 0.01)
 	var knots: Array[Vector3] = [
-		Vector3(0.0, 0.015, 0.12),
-		Vector3(0.0, -0.018, reach * 0.42),
-		Vector3(0.0, 0.045, reach * 0.80),
+		Vector3(0.0, 0.06, 0.12),
+		Vector3(0.0, 0.065, reach * 0.42),
+		Vector3(0.0, 0.08, reach * 0.80),
 		Vector3(0.0, 0.15, reach),
 	]
 	kit.tube(RoundKit.curve(knots, 4), 0.030, BRASS_HI, 8, 0.72)
@@ -851,9 +861,9 @@ static func _draw_phobos_arm(kit: RoundKit, reach: float) -> void:
 static func _draw_deimos_arm(kit: RoundKit, reach: float) -> void:
 	kit.can(0.19, 0.19, 0.05, BRASS_LOW, Vector3(0.0, 0.0, 0.0), Vector3.ZERO, 12, 0.01)
 	var knots: Array[Vector3] = [
-		Vector3(0.0, 0.02, 0.15),
-		Vector3(0.0, -0.005, reach * 0.38),
-		Vector3(0.0, 0.065, reach * 0.76),
+		Vector3(0.0, 0.065, 0.15),
+		Vector3(0.0, 0.07, reach * 0.38),
+		Vector3(0.0, 0.095, reach * 0.76),
 		Vector3(0.0, 0.25, reach),
 	]
 	kit.tube(RoundKit.curve(knots, 5), 0.028, BRASS_MID, 8, 0.70)
