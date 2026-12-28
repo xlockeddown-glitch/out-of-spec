@@ -427,7 +427,7 @@ func test_wind_slows_a_walker_half_as_much_and_the_line_follows_them() -> String
 	_walk_to(shelter_at)
 	(_scene.get("_hud") as FieldPhoneHUD)._log_lines.clear()
 	_walk_to(open_at)
-	if not _said(VallesDepth.wind_text(true, false)):
+	if not _said(PlayerText.glue(VallesDepth.wind_text(true, false))):
 		return _close("No wind line for a walker in the open")
 	var walker: TunnelWalker = _own()
 	walker.walk(Vector3.RIGHT, 0.016)
