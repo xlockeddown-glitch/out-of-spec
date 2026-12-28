@@ -77,7 +77,10 @@ func _build_zone() -> void:
 	_decor.name = "MineDecor"
 	_rover.get_parent().add_child(_decor)
 	if _below:
-		_depth_props.build_finds(ZoneDepth.local_layout, _taken_today(), MineDepth.NAMES)
+		_seams = HandMining.zone_seams(MineDepth.ZONE, GameState.world_seed, _built_depth, _built_day)
+		_depth_props.build_finds({"finds": ZoneDepth.local_layout.finds + _seams}, _taken_today(), MineDepth.NAMES)
+		for seam: Dictionary in _seams:
+			_set_against_rock(seam)
 		_build_cases(ZoneDepth.local_layout)
 		_build_gear(ZoneDepth.local_layout)
 		for fall: Dictionary in ZoneDepth.local_layout.get("rockfalls", []):
@@ -421,7 +424,10 @@ func _tell_gate(at: Vector3) -> void:
 func verb_target() -> Dictionary:
 	if _on_foot() and not _below and _at_exit():
 		return {}
-	return super.verb_target()
+	var target: Dictionary = super.verb_target()
+	if _hub_near.get("kind") == "seam" and not _on_foot() and target.has("action"):
+		target.action = &"get_out_in"
+	return target
 
 
 ## The way down, the lift, the vent hatch or the crawl hatch nearest to `at`, or "".
@@ -444,6 +450,22 @@ static func nearest_hub_hatch(at: Vector3) -> String:
 			best = kinds[i]
 			best_d = d
 	return best
+
+
+func _set_against_rock(seam: Dictionary) -> void:
+	var node: Node3D = _depth_props.find_node(seam.id)
+	for side: Vector2i in [Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.DOWN]:
+		var wall: Vector2i = seam.cell + side
+		if ZoneDepth.local_layout.grid[wall.y][wall.x] != "#":
+			continue
+		var inward := Vector3(-side.x, 0.0, -side.y)
+		node.position -= inward * (TunnelRock.CELL_M * 0.5 - 0.1)
+		for part: Node3D in node.get_children():
+			if part is Label3D:
+				part.position += inward * 0.4
+			else:
+				part.transform = Transform3D(Basis(Vector3.UP.cross(inward), PI / 2.0), Vector3.UP * 0.7) * part.transform
+		return
 
 
 ## The way down, the crate or the sign at the hub; below, the nearest find, else the
@@ -470,6 +492,8 @@ func _mine_near() -> Dictionary:
 	var fall_near: Dictionary = _rockfall_near(at)
 	var air_near: Dictionary = _bad_air_near(at)
 	var charge_near: Dictionary = _charge_near(at)
+	if found.get("kind") == "seam" and (not fall_near.is_empty() or not air_near.is_empty() or not charge_near.is_empty()):
+		found = {}
 	# A find in a buried, bad-air, or charged room cannot be taken yet: the hazard in reach is the better prompt.
 	if not found.is_empty() and not MineDepth.prefer_rockfall(ZoneDepth.local_layout, str(found.get("id", "")), not fall_near.is_empty()) and not MineDepth.prefer_bad_air(ZoneDepth.local_layout, str(found.get("id", "")), not air_near.is_empty()) and not MineDepth.prefer_charge(ZoneDepth.local_layout, str(found.get("id", "")), not charge_near.is_empty()):
 		return found  # a find beside the lift wins over the lift
@@ -549,6 +573,14 @@ func _tell_hub() -> void:
 
 func _hub_verb(target: Dictionary) -> String:
 	match target.get("kind", ""):
+		"seam":
+			if not _on_foot():
+				return "Get out to mine this"
+			for seam: Dictionary in _seams:
+				if seam.id == target.id:
+					var reason: String = HandMining.problem(GameState, seam.node, GameState.local_player_id)
+					if reason != "":
+						return reason
 		VENT:
 			return "Climb into the vent maze" if _crawl_problem() == "" else ""
 		CRAWL:
@@ -659,6 +691,9 @@ func _taken_today() -> Array:
 
 
 func _use_find(find_id: String) -> void:
+	if "_seam" in find_id:
+		await super._use_find(find_id)
+		return
 	var reply: String = await FarmCommands.request(&"take_find", [find_id, int(ZoneDepth.local_layout.get("day", 0))])
 	if not is_inside_tree():
 		return
