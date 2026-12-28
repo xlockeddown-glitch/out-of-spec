@@ -13,6 +13,9 @@ var _wheel_hint: String = ""
 const WHEELS := -1
 const WORKBENCH := -2
 const RIDES_FINE := "She rides fine, Doc. The wrench can wait."
+const DIGGER := BuiltWheels.DIGGER
+const WIDTHS := ["1 cell", "2 cells", "3 cells", "3 cells, half wear"]
+var calibrate_pins: Callable
 var calibrate: Callable
 var _assemble: bool = false
 
@@ -76,16 +79,16 @@ func _say(entry: Dictionary, answer: String) -> void:
 func _settle() -> void:
 	# Another player's spending says nothing about an unanswered wheel or scooter.
 	for id: String in _unknown.keys():
-		if (id in [FirstWheels.ELECTRIC, BuiltWheels.TRAIL] and FirstWheels.owns(GameState.rides, GameState.local_player_id, id)) or (id == "cart" and GameState.carts.has(GameState.local_player_id)):
+		if (id == DIGGER and GameState.local_player_id in GameState.diggers) or (id in [FirstWheels.ELECTRIC, BuiltWheels.TRAIL] and FirstWheels.owns(GameState.rides, GameState.local_player_id, id)) or (id == "cart" and GameState.carts.has(GameState.local_player_id)):
 			_uncertain.erase(id)
 			_unknown.erase(id)
 			if hint in [FarmCommands.MAYBE_DONE_TEXT, ZonePresence.NO_ANSWER]:
 				hint = ""
-		elif id == "calibrate":
+		elif id in ["calibrate", "pins"]:
 			# A free round can always be played again. Only the best grade counts.
 			_uncertain.erase(id)
 			_unknown.erase(id)
-		elif id == BuiltWheels.TRAIL or id.begins_with("wheel") or id in ["cart", FirstWheels.SCOOTER, FirstWheels.ELECTRIC]:
+		elif id in [BuiltWheels.TRAIL, DIGGER] or id.begins_with("wheel") or id in ["cart", FirstWheels.SCOOTER, FirstWheels.ELECTRIC]:
 			_unknown[id].mark = _mark()
 	super()
 
@@ -142,14 +145,38 @@ func _workbench() -> void:
 		top.merge({"id": BuiltWheels.TRAIL, "key": "Build it", "action": &"build_ride", "args": [BuiltWheels.TRAIL],
 			"reply": "Four parts, one board, no invoice. Accounting is unwell."}, true)
 	var entries: Array[Dictionary] = [top]
-	for part: Dictionary in ride.parts:
-		var n: int = have[part.id]
-		var mark: String = "Got it" if n == part.count else "%d of %d" % [n, part.count]
-		var words: String = "%s    %s" % [part.name, mark]
-		if n < part.count:
-			words += "\n" + BuiltWheels.hint(GameState, who, part)
-		entries.append({"id": part.id, "text": words})
+	_parts(entries, who, BuiltWheels.TRAIL, have)
+	var index := entries.size()
+	var found := BuiltWheels.progress(GameState, who, DIGGER)
+	var total := BuiltWheels.earned(found, DIGGER)
+	var card := {"id": "scoop", "text": "Digger   %d of 4 parts" % total, "have": found, "key": "Next part"}
+	if who in GameState.diggers:
+		var off := MinigameSettings.mode() == MinigameSettings.Mode.OFF
+		var grade: int = 1 if off else GameState.diggers[who]
+		card.text = "Digger   %s   %s" % [BuiltWheels.GRADES[grade], WIDTHS[grade]]
+		if off:
+			card.key = "How to dig"
+		else:
+			if grade < 3:
+				card.text += "\nNext: %s   %s" % [BuiltWheels.GRADES[grade + 1], WIDTHS[grade + 1]]
+			card.merge({"id": "pins", "key": "Calibrate bucket pins", "action": &"calibrate_digger",
+				"reply": "That's a snug fit, Doc. I can put the big wrench away."}, true)
+	elif total == 4:
+		card.merge({"id": DIGGER, "key": "Build it", "action": &"build_digger", "args": [],
+			"reply": "She's on, Doc. Mind where you park those teeth."}, true)
+	else:
+		card.text += "\nI've got the sockets, Doc. You bring the teeth."
+	entries.append(card)
+	_parts(entries, who, DIGGER, found)
 	draw_list(entries, greeting)
+	var scoop: Control = rows.get_child(index)
+	if not scoop.has_node("Bucket"):
+		var picture := DiggerDrawing.new()
+		picture.name = "Bucket"
+		scoop.add_child(picture)
+		scoop.move_child(picture, 1)
+		for i: int in range(index, entries.size()):
+			(rows.get_child(i).get_child(0) as ColorRect).color = ScopeTheme.TEAL
 	var row: Control = rows.get_child(0)
 	if not row.has_node("Drawing"):
 		var drawing := BoardDrawing.new()
@@ -162,6 +189,34 @@ func _workbench() -> void:
 			drawing.hop()
 	if not pair.is_empty():
 		_assemble = false
+
+
+func _parts(entries: Array[Dictionary], who: String, kind: String, have: Dictionary) -> void:
+	for part: Dictionary in BuiltWheels.plan(kind).parts:
+		var n: int = have[part.id]
+		var mark: String = "Got it" if n == part.count else "%d of %d" % [n, part.count]
+		var words: String = "%s    %s" % [part.name, mark]
+		if n < part.count:
+			words += "\n" + BuiltWheels.hint(GameState, who, part)
+		entries.append({"id": part.id, "text": words})
+
+
+class DiggerDrawing extends Control:
+	func _init() -> void:
+		custom_minimum_size = Vector2(112, 80)
+		mouse_filter = MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		draw_set_transform(size / 2.0)
+		var ink := PaperPanel.INK
+		draw_arc(Vector2(-20, 0), 27, PI, TAU, 20, ink, 5, true)
+		for width: int in [15, 10]:
+			draw_line(Vector2(-46, 13), Vector2(12, -24), ink if width == 15 else ScopeTheme.TEAL, width, true)
+		draw_circle(Vector2(12, -24), 5, PaperPanel.PAPER)
+		for x: int in range(-6, 44, 13):
+			draw_line(Vector2(x, 17), Vector2(x + 3, 29), ink, 8, true)
+		draw_style_box(ScopeTheme.box(ScopeTheme.TERRA, ink, 3, 12), Rect2(-18, -14, 69, 37))
+		draw_line(Vector2(-12, 11), Vector2(45, 11), ScopeTheme.AMBER, 6, true)
 
 
 class BoardDrawing extends Control:
@@ -278,7 +333,7 @@ func _goods(entries: Array[Dictionary]) -> void:
 		entries.append({"id": "nuts", "text": "Wheel nuts   Free", "why": park,
 			"key": "TIGHTEN", "action": &"service_wheels", "reply": "Five clicks, Doc. All snug."})
 
-	entries.append({"id": "bench", "text": "Workbench   Trail board", "key": "LOOK"})
+	entries.append({"id": "bench", "text": "Workbench   Trail board and digger", "key": "LOOK"})
 	var who: String = GameState.local_player_id
 	if not FirstWheels.owns(GameState.rides, who, FirstWheels.BOARD):
 		entries.append({"id": "deck", "text": "The wobbly deck", "key": "LOOK"})
@@ -300,6 +355,15 @@ func _goods(entries: Array[Dictionary]) -> void:
 
 
 func choose(entry: Dictionary) -> void:
+	if entry.id == "scoop":
+		hint = "%s digs. %s fills. Stop first, Doc." % [Controls.prompt(&"rover_dig"), Controls.prompt(&"rover_fill")]
+		if GameState.local_player_id not in GameState.diggers:
+			for part: Dictionary in BuiltWheels.TOOLS[DIGGER].parts:
+				if entry.have[part.id] < part.count:
+					hint = part.name + ": " + part.hint
+					break
+		refresh()
+		return
 	if entry.id == "bench":
 		page = WORKBENCH
 		armed = ""
@@ -326,6 +390,18 @@ func choose(entry: Dictionary) -> void:
 
 
 func send(entry: Dictionary) -> String:
+	if entry.action == &"build_digger":
+		return await FarmCommands.request(&"build_digger", [])
+	if entry.action == &"calibrate_digger":
+		var ticket := visit
+		if MinigameSettings.mode() == MinigameSettings.Mode.OFF or not calibrate_pins.is_valid():
+			return "The pins can wait, Doc."
+		var result: Array = await calibrate_pins.call()
+		if ticket != visit or result.is_empty() or result[0] < 0:
+			return "The pins can wait, Doc."
+		if BuiltWheels.GRADES.find(MinigameScore.grade_name(result[0])) <= GameState.diggers[GameState.local_player_id]:
+			entry.reply = "Your best round still holds, Doc."
+		return await FarmCommands.request(&"calibrate_digger", result)
 	if entry.action == &"build_ride":
 		_assemble = true
 		return await FarmCommands.request(&"build_ride", entry.args)

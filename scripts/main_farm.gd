@@ -782,6 +782,7 @@ func _ready() -> void:
 	_stall = BramStallUI.new()
 	_stall.service = _service_at_stall
 	_stall.calibrate = _board_at_stall
+	_stall.calibrate_pins = _board_at_stall.bind(true)
 	_hud.get_parent().add_child(_stall)
 	for sheet: OfferSheet in [_stall, _job_board]:
 		sheet.visibility_changed.connect(_hud.follow_sheet.bind(sheet))
@@ -4783,7 +4784,7 @@ func _try_wheel_service() -> void:
 	_refresh_bram()
 
 
-func _board_at_stall() -> Array:
+func _board_at_stall(pins: bool = false) -> Array:
 	if _torque_game == null:
 		_torque_game = TORQUE_SCENE.instantiate()
 		_hud.get_parent().add_child(_torque_game)
@@ -4793,11 +4794,13 @@ func _board_at_stall() -> Array:
 	_stall.sheet.hide()
 	_stall.hidden.connect(_torque_game.skip)
 	GameClock.day_started.connect(_stall.close.unbind(1))
-	_torque_game.setup_hint = "Skip to keep your range."
-	var score: int = await _play_torque(_torque_game, Time.get_ticks_usec(), "The trail board's wheel nuts", here)
+	_torque_game.bucket_pins = pins
+	_torque_game.setup_hint = "Skip to keep your grade." if pins else "Skip to keep your range."
+	var score: int = await _play_torque(_torque_game, Time.get_ticks_usec(), "The digger's bucket pins" if pins else "The trail board's wheel nuts", here)
 	if not is_inside_tree():
 		return []
 	_torque_game.setup_hint = ""
+	_torque_game.bucket_pins = false
 	GameClock.day_started.disconnect(_stall.close.unbind(1))
 	_stall.hidden.disconnect(_torque_game.skip)
 	_stall.sheet.show()
