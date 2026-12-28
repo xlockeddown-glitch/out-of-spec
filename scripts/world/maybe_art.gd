@@ -32,6 +32,8 @@ const SKY_DUSK := Color("#5b8a99")
 const MOON := Color("#fff4c7")
 const PLUM := Color("#7c4d6b")
 const GLASS_TINT := Color("#d8ece8")
+## How high the word SORRY sits, from the middle of its wall.
+const SORRY_WORD_Y := 1.16
 
 
 # ==============================================================================
@@ -239,9 +241,13 @@ static func build_shelves(parent: Node3D, at: Vector3) -> void:
 		# --- LEVEL 1 (y = 1.67): Glass jar, wire coil on wooden spool, stacked books, potted plant cutting. ---
 		var y1: float = 1.725
 		# 1a. Glass apothecary jar with brass lid & colorful layered contents (x = -0.88).
-		kit.can(0.16, 0.15, 0.34, GLASS_TINT, Vector3(-0.88, y1, 0.02), Vector3.ZERO, 12, 0.025, RoundKit.GLASS)
-		kit.can(0.13, 0.13, 0.11, HONEY, Vector3(-0.88, y1 + 0.03, 0.02), Vector3.ZERO, 10, 0.01)
-		kit.can(0.13, 0.125, 0.10, TERRA, Vector3(-0.88, y1 + 0.14, 0.02), Vector3.ZERO, 10, 0.01)
+		# The kit's glass is solid, so what is inside is drawn as bands of the jar itself.
+		var jar_line: Array[Vector2] = [
+			Vector2(0.0, 0.0), Vector2(0.145, 0.0), Vector2(0.16, 0.022), Vector2(0.16, 0.115),
+			Vector2(0.158, 0.135), Vector2(0.156, 0.215), Vector2(0.154, 0.265), Vector2(0.15, 0.315),
+			Vector2(0.125, 0.34), Vector2(0.0, 0.34),
+		]
+		kit.lathe(jar_line, [GLASS_TINT, GLASS_TINT, HONEY, CREAM, TERRA, LEAF_LIGHT, GLASS_TINT, GLASS_TINT, GLASS_TINT], Vector3(-0.88, y1, 0.02), Vector3.ZERO, 14, RoundKit.GLASS)
 		kit.can(0.13, 0.14, 0.06, BRASS, Vector3(-0.88, y1 + 0.33, 0.02), Vector3.ZERO, 10, 0.012, RoundKit.GLASS)
 		kit.ball(Vector3.ONE * 0.07, WOOD_DARK, Vector3(-0.88, y1 + 0.41, 0.02), Vector3.ZERO, 6)
 		# 1b. Copper wire coil wound on a turned wooden spool (x = -0.30).
@@ -257,10 +263,17 @@ static func build_shelves(parent: Node3D, at: Vector3) -> void:
 			var bh: float = 0.34 + 0.05 * float(b % 2)
 			var tilt: float = -10.0 if b == 3 else 0.0
 			kit.box(Vector3(0.085, bh, 0.34), book_cols[b], Vector3(bx + (0.04 if b == 3 else 0.0), y1 + bh * 0.5, 0.02), Vector3(0.0, 0.0, tilt), 0.016, 0.008)
-			kit.box(Vector3(0.065, bh - 0.04, 0.32), CREAM, Vector3(bx + (0.04 if b == 3 else 0.0), y1 + bh * 0.5, 0.03), Vector3(0.0, 0.0, tilt), 0.01, 0.005)
+			kit.box(Vector3(0.065, bh - 0.04, 0.32), CREAM, Vector3(bx + (0.04 if b == 3 else 0.0), y1 + bh * 0.5, 0.04), Vector3(0.0, 0.0, tilt), 0.01, 0.005)  # Pages a little proud of the cover.
 		# 1d. Small plant cutting in a glass jar (x = +0.92).
-		kit.can(0.13, 0.11, 0.22, GLASS_TINT, Vector3(0.92, y1, 0.04), Vector3.ZERO, 10, 0.02, RoundKit.GLASS)
-		kit.can(0.11, 0.10, 0.11, TEAL_LIGHT, Vector3(0.92, y1 + 0.02, 0.04), Vector3.ZERO, 8, 0.01, RoundKit.GLASS)
+		var water: Color = SKY_DUSK.lightened(0.2)
+		var glass_line: Array[Vector2] = [
+			Vector2(0.0, 0.0), Vector2(0.115, 0.0), Vector2(0.13, 0.02), Vector2(0.121, 0.125),
+			Vector2(0.12, 0.137), Vector2(0.113, 0.205), Vector2(0.104, 0.22), Vector2(0.092, 0.212), Vector2(0.0, 0.19),
+		]
+		kit.lathe(glass_line, [GLASS_TINT, GLASS_TINT, water, water.lightened(0.45), GLASS_TINT, GLASS_TINT, GLASS_TINT, water.darkened(0.25)], Vector3(0.92, y1, 0.04), Vector3.ZERO, 14, RoundKit.GLASS)
+		# Two stems showing through the front of the glass.
+		for lean: float in [-0.035, 0.03]:
+			kit.rod(Vector3(0.92 + lean, y1 + 0.035, 0.162), Vector3(0.92 + lean * 0.3, y1 + 0.2, 0.152), 0.009, LEAF_DARK, 4)
 		for k: int in 3:
 			var yaw: float = -40.0 + float(k) * 115.0
 			var rad: float = deg_to_rad(yaw)
@@ -276,8 +289,12 @@ static func build_shelves(parent: Node3D, at: Vector3) -> void:
 		kit.ball(Vector3.ONE * 0.08, HONEY, Vector3(-0.88, y2 + 0.43, 0.0), Vector3.ZERO, 6)
 		# 2b. Coiled spring on a small wooden base (x = -0.28).
 		kit.can(0.18, 0.17, 0.04, WOOD, Vector3(-0.28, y2, 0.02), Vector3.ZERO, 10, 0.01)
-		for t: int in 5:
-			kit.ring(0.135, 0.024, INK, Vector3(-0.28, y2 + 0.065 + float(t) * 0.072, 0.02), Vector3(0.0, 0.0, 9.0), 10)
+		var coil: Array[Vector3] = []
+		for t: int in 61:  # Five turns of one wire. The first and the last turn lie flat.
+			var way: float = TAU * t / 12.0
+			var climb: float = smoothstep(0.0, 1.0, clampf((t - 6.0) / 48.0, 0.0, 1.0)) * 0.25 + clampf((t - 6.0) / 48.0, 0.0, 1.0) * 0.05
+			coil.append(Vector3(-0.28 + cos(way) * 0.135, y2 + 0.062 + climb, 0.02 + sin(way) * 0.135))
+		kit.tube(coil, 0.024, INK, 6)
 		# 2c. Squat honey jar with cream cloth-tied lid (x = +0.32).
 		kit.ball(Vector3(0.34, 0.28, 0.34), HONEY, Vector3(0.32, y2 + 0.13, 0.02), Vector3.ZERO, 10, RoundKit.GLASS)
 		kit.can(0.14, 0.15, 0.07, CREAM, Vector3(0.32, y2 + 0.25, 0.02), Vector3.ZERO, 10, 0.015)
@@ -359,8 +376,9 @@ static func build_parcel(parent: Node3D, at: Vector3, variant: int, yaw_rad: flo
 		kit.rod(Vector3(0.0, sz.y * 0.5, 0.0), Vector3(0.0, sz.y * 0.5 + 0.19, 0.0), 0.011, CREAM_SHADE, 4)
 		kit.ball(Vector3.ONE * 0.04, BRASS, Vector3(0.0, sz.y * 0.5 + 0.19, 0.0), Vector3.ZERO, 5, RoundKit.GLASS)
 		# Crossed twine & colored ribbon bands.
-		kit.box(Vector3(0.055, sz.y + 0.024, sz.z + 0.024), CREAM, Vector3.ZERO, Vector3.ZERO, 0.0, 0.0)
-		kit.box(Vector3(sz.x + 0.024, sz.y + 0.024, 0.055), rib, Vector3.ZERO, Vector3.ZERO, 0.0, 0.0)
+		# The ribbon lies over the twine, and both over the flap: no two faces share a height.
+		kit.box(Vector3(0.055, sz.y + 0.036, sz.z + 0.024), CREAM, Vector3.ZERO, Vector3.ZERO, 0.0, 0.0)
+		kit.box(Vector3(sz.x + 0.024, sz.y + 0.052, 0.055), rib, Vector3.ZERO, Vector3.ZERO, 0.0, 0.0)
 		# Cute looped bow peeking over the front-top edge + front ribbon knot.
 		var ty: float = sz.y * 0.5 + 0.035
 		var fz: float = sz.z * 0.5 + 0.018
@@ -491,7 +509,7 @@ static func build_tea_towel(parent: Node3D) -> void:
 		const SIDES: int = 18
 		var profile: Array[Vector4] = [
 			# (rx, rz, y, fold_amp) — flared wavy cloth hem resting on the bench, clear of rails.
-			Vector4(0.25, 0.23, 0.005, 0.13),
+			Vector4(0.25, 0.23, 0.0, 0.13),
 			Vector4(0.23, 0.21, 0.045, 0.12),
 			Vector4(0.20, 0.185, 0.11, 0.09),
 			Vector4(0.17, 0.16, 0.18, 0.06),
@@ -551,8 +569,11 @@ static func build_back_door_leaf(parent: Node3D) -> void:
 static func build_back_door_note(parent: Node3D) -> void:
 	# Words sit at (0, 0.62, 0.13) rotated (0, 0, 4 deg), so note front face sits at z = 0.115.
 	RoundKit.node(parent, "BackDoorNoteArt", "mb_back_door_note", func(kit: RoundKit) -> void:
-		kit.box(Vector3(1.18, 0.045, 0.74), CREAM, Vector3(0.0, 0.62, 0.09), Vector3(90.0, 0.0, 4.0), 0.05, 0.012)
-		kit.ball(Vector3(0.07, 0.07, 0.05), RED, Vector3(-0.02, 0.91, 0.12), Vector3.ZERO, 6))
+		# Turned about the door's own depth, like the words, so the paper stays flat behind them.
+		kit.frame = Transform3D(Basis(Vector3.BACK, deg_to_rad(4.0)), Vector3(0.0, 0.62, 0.09))
+		kit.box(Vector3(1.18, 0.045, 0.74), CREAM, Vector3.ZERO, LYING_X, 0.05, 0.012)
+		# In the corner, clear of the writing.
+		kit.ball(Vector3(0.07, 0.07, 0.05), RED, Vector3(-0.50, 0.29, 0.03), Vector3.ZERO, 6))
 
 
 # ==============================================================================
@@ -582,11 +603,18 @@ static func build_case_board(parent: Node3D, at: Vector3) -> void:
 		kit.tube([pin_pts[0], (pin_pts[0] + pin_pts[1]) * 0.5 + Vector3(0.01, -0.10, 0.0), pin_pts[1], (pin_pts[1] + pin_pts[2]) * 0.5 + Vector3(0.01, -0.08, 0.0), pin_pts[2]], 0.012, RED, 4, 1.0), at)
 
 
-static func build_sorry_board(parent: Node3D, middle: Vector3, panel_at: Vector3, panel_size: Vector3) -> void:
-	# Timber frame behind WALL_PANEL: its face stops short of the cork's, or the two flicker.
+static func build_sorry_board(parent: Node3D, middle: Vector3, panel_at: Vector3, panel_size: Vector3, far_z: float) -> void:
+	# The cork covers WALL_PANEL and runs on to `far_z`, under the three cards pinned past it.
+	# Timber frame behind it: its face stops short of the cork's, or the two flicker.
 	RoundKit.node(parent, "SorryBoardArt", "mb_sorry_board", func(kit: RoundKit) -> void:
-		kit.box(Vector3(panel_size.y + 0.18, 0.18, panel_size.z + 0.18), WOOD, Vector3(panel_at.x - 0.12, panel_at.y, panel_at.z), LYING_Z, 0.09, 0.026)
-		kit.box(Vector3(panel_size.y, panel_size.x, panel_size.z), HONEY, panel_at, LYING_Z, 0.05, 0.012), middle)
+		var near_z: float = panel_at.z - panel_size.z * 0.5
+		var wide: float = far_z - near_z
+		var mid_z: float = (far_z + near_z) * 0.5
+		kit.box(Vector3(panel_size.y + 0.18, 0.18, wide + 0.18), WOOD, Vector3(panel_at.x - 0.12, panel_at.y, mid_z), LYING_Z, 0.09, 0.026)
+		kit.box(Vector3(panel_size.y, panel_size.x, wide), HONEY, Vector3(panel_at.x, panel_at.y, mid_z), LYING_Z, 0.05, 0.012)
+		# A rimmed name board on the top rail; its face is at x = 0.115, just behind the word.
+		kit.box(Vector3(0.40, 0.14, 1.22), WOOD_DARK, Vector3(0.03, SORRY_WORD_Y, mid_z), LYING_Z, 0.07, 0.02)
+		kit.box(Vector3(0.29, 0.09, 1.10), CREAM, Vector3(0.07, SORRY_WORD_Y, mid_z), LYING_Z, 0.05, 0.012), middle)
 
 
 static func build_sorry_card(parent: Node3D, card_size: Vector3, pin_z: float) -> void:
@@ -640,30 +668,32 @@ static func build_wall_lamp(parent: Node3D, at: Vector3) -> void:
 		kit.ring(0.26, 0.018, BRASS_DARK, Vector3(0.0, 0.13, 0.0), Vector3.ZERO, 14), at)
 
 
-static func build_bean(parent: Node3D, at: Vector3, color: Color, yaw_rad: float, variant: int) -> void:
-	# <= 1,500 tris for all 9 beans (~120 tris each). Plump curved bean with a seam.
-	var key: String = "mb_bean_%d" % (variant % 3)
-	RoundKit.node(parent, "Bean%d" % variant, key, func(kit: RoundKit) -> void:
-		kit.ball(Vector3(0.11, 0.085, 0.13), color, Vector3(0.012, 0.0, -0.04), Vector3(0.0, 12.0, 0.0), 6)
-		kit.ball(Vector3(0.11, 0.085, 0.13), color.lightened(0.05), Vector3(0.012, 0.0, 0.04), Vector3(0.0, -12.0, 0.0), 6)
-		kit.box(Vector3(0.022, 0.045, 0.075), color.darkened(0.32), Vector3(-0.038, 0.0, 0.0), Vector3.ZERO, 0.0, 0.0), at, Vector3(0.0, rad_to_deg(yaw_rad), 0.0))
+static func build_beans(parent: Node3D, at: Vector3) -> void:
+	# <= 1,500 tris for all nine, in one mesh: they only show and hide together.
+	RoundKit.node(parent, "Beans", "mb_beans", func(kit: RoundKit) -> void:
+		for i: int in 9:
+			var color: Color = [LEAF, HONEY, RED][i % 3]
+			kit.frame = Transform3D(Basis(Vector3.UP, i * 0.7), Vector3((i % 3 - 1) * 0.7 + 0.1 * (i % 2), 3.0, floori(i / 3.0) * 0.6 - 0.6))
+			# Plump curved bean with a seam.
+			kit.ball(Vector3(0.11, 0.085, 0.13), color, Vector3(0.012, 0.0, -0.04), Vector3(0.0, 12.0, 0.0), 6)
+			kit.ball(Vector3(0.11, 0.085, 0.13), color.lightened(0.05), Vector3(0.012, 0.0, 0.04), Vector3(0.0, -12.0, 0.0), 6)
+			kit.box(Vector3(0.022, 0.045, 0.075), color.darkened(0.32), Vector3(-0.038, 0.0, 0.0), Vector3.ZERO, 0.0, 0.0), at)
 
 
 static func build_rug(parent: Node3D, rug_at: Vector3) -> void:
-	# Keeps the exact rings, colors, and footprint (r <= 1.95) with a softer braided edge & neat stitches.
+	# The rug's ten rings, green outside, its colors and its 36 stitches, drawn in to r <= 1.95.
 	RoundKit.node(parent, "BraidedRug", "mb_braided_rug", func(kit: RoundKit) -> void:
-		# Soft rolled outer rim + low stepped base.
-		kit.can(1.94, 1.91, 0.048, RED.darkened(0.12), Vector3(0.0, -0.024, 0.0), Vector3.ZERO, 28, 0.02)
+		# A base under the rings, resting on the floor. The outer ring is the rug's soft edge.
+		kit.can(1.88, 1.86, 0.062, RED.darkened(0.12), Vector3(0.0, -0.038, 0.0), Vector3.ZERO, 32, 0.02)
 		var ring_cols: Array[Color] = [LEAF, CREAM, RED]
-		for i: int in 9:
-			var r: float = 0.28 + float(i) * 0.195
-			kit.ring(r, 0.098, ring_cols[i % 3], Vector3(0.0, 0.008, 0.0), Vector3.ZERO, 28, RoundKit.MATTE, 0.42)
-		kit.ball(Vector3(0.38, 0.06, 0.38), RED, Vector3(0.0, 0.018, 0.0), Vector3.ZERO, 10)
-		# Neat braided cream whip-stitches around the outer ring.
-		for i: int in 32:
-			var a: float = TAU * float(i) / 32.0
-			var st := Vector3(sin(a) * 1.82, 0.032, cos(a) * 1.82)
-			kit.box(Vector3(0.07, 0.02, 0.22), CREAM, st, Vector3(0.0, rad_to_deg(a) + 34.0, 0.0), 0.0, 0.0), rug_at)
+		for i: int in 10:
+			kit.ring(0.28 + float(i) * 0.174, 0.093, ring_cols[i % 3], Vector3(0.0, 0.008, 0.0), Vector3.ZERO, 32, RoundKit.MATTE, 0.42)
+		kit.ball(Vector3(0.40, 0.06, 0.40), RED, Vector3(0.0, 0.018, 0.0), Vector3.ZERO, 10)
+		# Cream whip-stitches over the outer red ring, sunk a little into its crown.
+		for i: int in 36:
+			var a: float = TAU * i / 36.0
+			kit.frame = Transform3D(Basis(Vector3.UP, a + 0.6), Vector3(sin(a) * 1.672, 0.038, cos(a) * 1.672))
+			kit.square_box(Vector3(0.07, 0.04, 0.235), CREAM), rug_at)
 
 
 static func build_room_shell(parent: Node3D) -> void:

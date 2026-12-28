@@ -383,8 +383,7 @@ func _heater_and_cannon(at: Vector3) -> void:
 		_part(_cannon, TunnelLook.box(Vector3(0.08, 0.14, 0.12)), Vector3(0.24, 0.98, -0.08), BRASS)
 	_beans.name = "CeilingBeans"
 	add_child(_beans)
-	for i: int in 9:
-		MaybeArt.build_bean(_beans, at + Vector3((i % 3 - 1) * 0.7 + 0.1 * (i % 2), 3.0, floori(i / 3.0) * 0.6 - 0.6), [LEAF, HONEY, RED][i % 3], i * 0.7, i)
+	MaybeArt.build_beans(_beans, at)
 
 
 ## Slice 378. Box stand-ins face -Z like the models, about 1.4 m wide, 1.6 m tall and 1.2 m deep.
@@ -456,14 +455,16 @@ static func wall_slot(i: int) -> Vector3:
 ## Slice 377. One paper card per episode, pinned once its case is solved.
 func _wall_of_sorry(at: Vector3) -> void:
 	var middle := at + Vector3(-0.55, 1.55, 0.2)
-	MaybeArt.build_sorry_board(self, middle, WALL_PANEL_AT, WALL_PANEL)
+	var far_z := WEATHER_CARD_AT.z + SORRY_CARD.z * 0.5 + 0.06
+	MaybeArt.build_sorry_board(self, middle, WALL_PANEL_AT, WALL_PANEL, far_z)
 	var title := Label3D.new()
 	title.text = "SORRY"
 	title.font_size = 48
 	title.pixel_size = 0.006
 	title.outline_size = 0
 	title.modulate = INK
-	title.position = middle + Vector3(0.11, 1.12, 0)
+	# In the middle of the name board, over the whole width of the cork.
+	title.position = middle + Vector3(0.13, MaybeArt.SORRY_WORD_Y, (far_z - WALL_PANEL.z * 0.5) * 0.5)
 	title.rotation.y = PI / 2.0
 	add_child(title)
 	var stories := MaybeCase.episodes()
@@ -548,7 +549,10 @@ func _furnish() -> void:
 		lamp.light_energy = 1.6
 		lamp.omni_range = 7.5
 		add_child(lamp)
-		add_child(TunnelLook.part(TunnelLook.sphere(0.19), lamp.position, TunnelLook.glow_mat(lamp.light_color, 1.5)))
+		var bulb := TunnelLook.sphere(0.19)
+		bulb.radial_segments = 20
+		bulb.rings = 10
+		add_child(TunnelLook.part(bulb, lamp.position, TunnelLook.glow_mat(lamp.light_color, 1.5)))
 		MaybeArt.build_wall_lamp(self, lamp.position)
 	_shelves(Vector3(-3.68, 0, -5.65))
 

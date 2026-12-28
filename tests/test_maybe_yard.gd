@@ -155,6 +155,29 @@ func test_the_back_door_opens_in_a_shed_that_is_running() -> String:
 		return "")
 
 
+## The paper is behind the writing all the way across, not only in the middle.
+func test_the_shut_notes_writing_is_in_front_of_its_paper() -> String:
+	return await _held(func() -> String:
+		var scene: WalkAreaScene = _scene(MaybeShed.ID)
+		var note := scene.find_child("ShutNote", true, false) as Node3D
+		var words := note.find_children("*", "Label3D", true, false)[0] as Label3D
+		var paper := note.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+		var form: TriangleMesh = paper.mesh.generate_triangle_mesh()
+		var to_paper: Transform3D = paper.transform.affine_inverse() * words.transform
+		var size: Vector2 = scene._hint.get_theme_font(&"font").get_multiline_string_size(words.text, HORIZONTAL_ALIGNMENT_CENTER, -1, words.font_size) * words.pixel_size
+		scene.free()
+		for across: int in range(-5, 6):
+			for up: int in range(-2, 3):
+				var at := Vector3(size.x * across * 0.1, size.y * up * 0.2, 0.0)
+				var hit: Dictionary = form.intersect_ray(to_paper * (at + Vector3.BACK), to_paper.basis * Vector3.FORWARD)
+				if hit.is_empty():
+					return "The writing runs off the paper at %s." % at
+				var front: float = (to_paper.affine_inverse() * (hit.position as Vector3)).z
+				if front > -0.005:
+					return "The paper is %.3f m in front of the writing at %s." % [front, at]
+		return "")
+
+
 func test_the_yards_own_doors_lead_out() -> String:
 	return await _held(func() -> String:
 		# Nobody is shut in, whatever the farm has solved.
