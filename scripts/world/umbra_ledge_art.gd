@@ -354,3 +354,171 @@ static func pegs(k: RoundKit, part: Node3D, sign_y: float, sign_z: float) -> voi
 	# The two original labels sit 0.035 m either side of the middle.
 	k.box(Vector3(1, 0.05, 0.32), BARK, base + Vector3.UP * 0.9, FACE, 0.087, 0.013)
 	k.ring(0.072, 0.022, BRASS, base + Vector3.UP * 1.102, FACE, 10)
+
+
+# --- Loveday's Ledge ----------------------------------------------------------
+
+## Each stone occupies its own two-meter wall cell. Bands pinch in below a wind-worn cap.
+## The two just south of the rope slope away under the camera's sight line to the click boxes.
+static func rim(k: RoundKit, stones: Array[Vector4]) -> void:
+	var cuts: Array[Vector2] = [Vector2(0, 0), Vector2(0.81, 0.09), Vector2(0.997, 0.44),
+		Vector2(0.945, 0.57), Vector2(0.833, 0.623), Vector2(0.966, 0.661),
+		Vector2(0.99, 0.78), Vector2(0.932, 0.886), Vector2(0.713, 0.968), Vector2(0, 1)]
+	for stone: Vector4 in stones:
+		var p := Vector3(stone.x, stone.y, stone.z)
+		var notch := p.z == 8 and p.x in [0.0, 2.0]
+		var low := minf(-0.52, p.y - 1.54) if absf(p.x) + absf(p.z) > 12 else p.y - 0.96
+		var high := 0.488 if notch else p.y + stone.w
+		var phase := p.x * 0.81 + p.z * 1.32
+		var rock := Color("#705b71").lerp(Color("#957476"), 0.5 + 0.45 * cos(phase))
+		var rows: Array[PackedVector3Array] = []
+		for cut: Vector2 in cuts:
+			var row := PackedVector3Array()
+			for j: int in 10:
+				var a := j * TAU / 10 + 0.13 * sin(phase)
+				var radius := cut.x * (0.954 + 0.043 * sin(3 * a + phase))
+				var x := cos(a) * radius
+				var z := sin(a) * radius
+				var tilt := 0.48 * z if notch else 0.122 * x * sin(phase) + 0.083 * z * cos(phase)
+				row.append(Vector3(p.x + x, lerpf(low, high, cut.y) + tilt, p.z + z))
+			rows.append(row)
+		k.skin(rows, [rock.darkened(0.48), rock.darkened(0.28), rock.darkened(0.09), rock.darkened(0.31),
+			rock.darkened(0.22), rock, rock.lightened(0.1), rock.lerp(BISCUIT, 0.39), rock.lerp(CREAM, 0.39)])
+
+
+## Nine posts following the curve of the shelf. The four keepsakes hang in the gap between rails.
+static func rail(k: RoundKit, tips: Array[Vector3]) -> void:
+	for tip: Vector3 in tips:
+		var foot := Vector3(tip.x, UmbraLedge.height(tip.x, tip.z) - 0.13, tip.z)
+		k.rod(foot, tip, 0.069, IRON, 7)
+		k.lathe([Vector2(0, -0.136), Vector2(0.077, -0.127), Vector2(0.085, -0.059),
+			Vector2(0.104, 0.024), Vector2(0.086, 0.083), Vector2(0, 0.119)],
+			[BARK, CLAY, BRASS, BISCUIT, CREAM], tip, Vector3.ZERO, 8)
+		k.rod(tip - Vector3.UP * 0.569, tip - Vector3.UP * 0.427, 0.079, CHESTNUT, 7)
+	var lower: Array[Vector3] = []
+	for tip: Vector3 in tips:
+		lower.append(tip - Vector3.UP * 0.49)
+	k.tube(tips, 0.06, BISCUIT, 8)
+	k.tube(lower, 0.048, CLAY)
+	for i: int in [0, 2, 5, 7]:
+		var across := tips[i].direction_to(tips[i + 1])
+		k.frame = Transform3D(Basis(across, Vector3.UP, across.cross(Vector3.UP)), tips[i].lerp(tips[i + 1], 0.5))
+		if i in [0, 7]:
+			_scarf(k, SAGE if i == 0 else ROSE)
+		elif i == 2:
+			_mittens(k)
+		else:
+			_field_bag(k)
+
+
+## Two scarves in the colors of the ponchos, each folded over the handrail.
+static func _scarf(k: RoundKit, dye: Color) -> void:
+	var rows: Array[PackedVector3Array] = []
+	var folds: Array[Vector3] = [Vector3(0, -0.396, 0), Vector3(0.252, -0.386, 0.041),
+		Vector3(0.256, -0.34, 0.044), Vector3(0.248, -0.303, 0.042), Vector3(0.235, -0.111, 0.051),
+		Vector3(0.216, 0.016, 0.091), Vector3(0.201, 0.082, 0.052), Vector3(0, 0.1, 0)]
+	for fold: Vector3 in folds:
+		var row := PackedVector3Array()
+		for j: int in 12:
+			var a := TAU * j / 12
+			row.append(Vector3(fold.x * cos(a), fold.y + 0.107 * fold.x * cos(a),
+				fold.z * sin(a) * (1 + 0.117 * cos(4 * a))))
+		rows.append(row)
+	k.skin(rows, [BARK, dye, CREAM, dye, dye, dye.lightened(0.12), dye])
+	for i: int in 5:
+		var x := (i - 2) * 0.088
+		k.rod(Vector3(x, -0.376 + x * 0.107, 0), Vector3(x - 0.013, -0.43 + x * 0.107, 0), 0.012, CREAM, 4)
+
+
+static func _mittens(k: RoundKit) -> void:
+	for side: int in [-1, 1]:
+		var x := side * 0.139
+		k.tube([Vector3(side * 0.052, 0, 0), Vector3(x, -0.069, 0), Vector3(x, -0.164, 0)], 0.015, CREAM, 5)
+		k.ball(Vector3(0.193, 0.259, 0.115), CLAY, Vector3(x, -0.27, 0), Vector3(0, 0, side * 9), 9)
+		k.ball(Vector3(0.107, 0.136, 0.087), CLAY, Vector3(x * 0.46, -0.245, 0.01), Vector3(0, 0, -side * 30), 7)
+		k.ball(Vector3(0.203, 0.094, 0.134), CREAM, Vector3(x, -0.155, 0), Vector3.ZERO, 8)
+
+
+static func _field_bag(k: RoundKit) -> void:
+	for x: float in [-0.164, 0.164]:
+		k.tube([Vector3(x, -0.194, 0), Vector3(x, -0.025, -0.054), Vector3(x, 0.049, 0),
+			Vector3(x, -0.016, 0.058), Vector3(x, -0.198, 0.015)], 0.018, CHESTNUT, 5)
+	k.box(Vector3(0.543, 0.106, 0.254), PLUM, Vector3(0, -0.273, 0), FACE, 0.082)
+	k.box(Vector3(0.514, 0.047, 0.145), BISCUIT, Vector3(0, -0.215, 0.043), FACE, 0.064)
+	k.ball(Vector3(0.072, 0.076, 0.04), BARK, Vector3(0, -0.261, 0.065), Vector3.ZERO, 6)
+
+
+## Two places on each bench. The padded back faces the camera, the sitters look out at Mars.
+static func bench(k: RoundKit, center: Vector3) -> void:
+	k.frame = RoundKit.pose(center)
+	var pad := MOSS if center.x < 0 else PLUM
+	for side: int in [-1, 1]:
+		var x := side * 1.32
+		for dir: int in [-1, 1]:
+			var z := dir * 0.283
+			var floor_y := UmbraLedge.height(center.x + x, center.z + z) - center.y
+			var foot := Vector3(x, floor_y, z)
+			k.rod(foot - Vector3.UP * 0.06, Vector3(x, -0.054, z * 0.68), 0.058, IRON)
+			k.lathe([Vector2(0, -0.097), Vector2(0.093, -0.065), Vector2(0.092, 0.043),
+				Vector2(0.076, 0.076), Vector2(0, 0.088)], [BARK, CHESTNUT, BRASS, BISCUIT], foot, Vector3.ZERO, 7)
+		k.tube([Vector3(x, -0.122, 0.17), Vector3(x, 0.074, 0.258),
+			Vector3(x, 0.574, 0.295), Vector3(x, 0.642, 0.258)], 0.065, IRON, 7)
+		k.ball(Vector3(0.079, 0.077, 0.049), BISCUIT, Vector3(x, 0.435, 0.351), Vector3.ZERO, 6)
+		k.box(Vector3(1.546, 0.143, 0.554), pad.lightened(0.21), Vector3(side * 0.79, 0.006, -0.092), Vector3.ZERO, 0.21, 0.064)
+		k.box(Vector3(1.553, 0.127, 0.414), pad, Vector3(side * 0.791, 0.389, 0.228), FACE, 0.156, 0.057)
+	k.box(Vector3(3.362, 0.166, 0.732), CLAY, Vector3(0, -0.114, 0), Vector3.ZERO, 0.18, 0.059)
+	k.box(Vector3(3.238, 0.209, 0.124), CHESTNUT, Vector3(0, 0.154, 0.236), Vector3.ZERO, 0.058)
+	k.box(Vector3(3.309, 0.139, 0.201), BISCUIT, Vector3(0, 0.61, 0.231), Vector3.ZERO, 0.091)
+	for side: int in [-1, 1]:
+		for i: int in 6:
+			var x := side * (0.316 + i * 0.148)
+			k.rod(Vector3(x - 0.041, 0.476, 0.296), Vector3(x + 0.041, 0.484, 0.296), 0.011, CREAM, 4)
+	# One eclipse button across the meeting edges of the two back pads.
+	k.can(0.148, 0.141, 0.063, BRASS, Vector3(0, 0.391, 0.263), FACE, 12)
+	k.ball(Vector3(0.216, 0.223, 0.057), NIGHT, Vector3(0.019, 0.389, 0.328), Vector3.ZERO, 10)
+	if center.x > 0:
+		var hook: Array[Vector3] = [Vector3(1.59, -0.076, 0.27), Vector3(1.59, 1.29, 0.27)]
+		for i: int in range(1, 11):
+			var a := i * PI / 7
+			hook.append(Vector3(1.4 + cos(a) * 0.19, 1.29 + sin(a) * 0.19, 0.27))
+		k.tube(hook, 0.043, BRASS, 7)
+		k.ball(Vector3.ONE * 0.125, CLAY, hook[-1], Vector3.ZERO, 7)
+
+
+## Keep all twenty-two graduations. A dark moon bites into the brass sight at the top.
+static func staff(k: RoundKit, foot: Vector3) -> void:
+	k.frame = RoundKit.pose(foot)
+	k.lathe([Vector2(0, 0), Vector2(0.107, 0.014), Vector2(0.108, 0.233),
+		Vector2(0.086, 0.307), Vector2(0.073, 0.332), Vector2(0.072, 2.488),
+		Vector2(0.098, 2.512), Vector2(0.083, 2.551), Vector2(0, 2.565)],
+		[BARK, IRON, CLAY, BRASS, BISCUIT, BRASS, CHESTNUT, CREAM], Vector3.ZERO, Vector3.ZERO, 12)
+	for i: int in 22:
+		var p := Vector3.UP * (0.37 + i * 0.1)
+		var big := i % 5 == 0
+		k.rod(p, p + Vector3.UP * (0.047 if big else 0.03), 0.108 if big else 0.082, IRON if big else BARK)
+		if big:
+			k.ball(Vector3(0.052, 0.053, 0.036), CREAM, p + Vector3(0, 0.024, 0.095), Vector3.ZERO, 6)
+	k.ring(0.084, 0.022, BRASS, Vector3.UP * 2.627, FACE, 12)
+	k.ball(Vector3(0.113, 0.113, 0.068), PLUM, Vector3(0.031, 2.626, 0), Vector3.ZERO, 8)
+
+
+## The original beads shine through two bent cage wires under each fluted shade.
+static func hoods(k: RoundKit, lamps: Array[Vector3]) -> void:
+	for p: Vector3 in lamps:
+		k.frame = RoundKit.pose(p)
+		k.lathe([Vector2(0, -0.083), Vector2(0.157, -0.072), Vector2(0.162, 0.086),
+			Vector2(0.132, 0.126), Vector2(0.078, 0.152), Vector2(0.089, 0.206),
+			Vector2(0.158, 0.233), Vector2(0.155, 0.27), Vector2(0, 0.271)],
+			[NIGHT, IRON, PLUM, BRASS, CHESTNUT, IRON, BRASS, BARK], Vector3.ZERO, Vector3.ZERO, 10)
+		for side: int in [-1, 1]:
+			k.tube([Vector3(side * 0.127, 0.245, 0), Vector3(side * 0.149, 0.384, 0.043),
+				Vector3(side * 0.127, 0.529, 0)], 0.016, BARK, 5)
+		k.lathe([Vector2(0, 0.496), Vector2(0.145, 0.486), Vector2(0.164, 0.508),
+			Vector2(0.159, 0.542), Vector2(0.11, 0.566), Vector2(0.087, 0.615),
+			Vector2(0.045, 0.625), Vector2(0.036, 0.665), Vector2(0, 0.674)],
+			[BISCUIT, BRASS, CLAY, PLUM, IRON, PLUM, BRASS, CREAM], Vector3.ZERO, Vector3.ZERO, 10)
+
+
+static func beads(k: RoundKit, lamps: Array[Vector3]) -> void:
+	for p: Vector3 in lamps:
+		k.ball(Vector3(0.32, 0.34, 0.32), CREAM, p + Vector3.UP * 0.39, Vector3.ZERO, 10)
