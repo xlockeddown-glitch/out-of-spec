@@ -4725,7 +4725,7 @@ func first_plant_hint(player_id: String, under: int) -> String:
 	for planter: String in action_counts:
 		if action_count("plant_crop", planter) > 0:
 			return ""
-	if tilled_cells.is_empty():
+	if not tilled_cells.keys().any(func(cell: Vector3i) -> bool: return field_problem(cell).is_empty()):
 		return ("Press %s to till the soil under you" if under == FarmGrid.Tile.SOIL_UNTILLED else "Drive onto the field and press %s to till the soil") % Controls.prompt(&"rover_till")
 	if FarmCommands.guest or not phone_log.any(func(line: String) -> bool: return line.begins_with(TRACTOR_CONTROLS_START)):
 		return ""
@@ -18348,23 +18348,35 @@ func crop_name(crop_id: String) -> String:
 	return str(crop(crop_id).get("name", crop_id))
 
 
-## The soil plot, in cells. FarmGrid draws it.
+## Keep the whole yard clear for old saves, including the lane outside the field.
 const PLOT: Rect2i = Rect2i(-6, -6, 12, 12)
+const FIELD: Rect2i = Rect2i(-4, -4, 8, 8)
+const RESTING_SOIL: String = "The field is inside the fence now. This spot is resting."
+const FIELD_LANE: String = "This is the lane. The field is just inside the fence."
 
 
-## How many cells of the plot are still to till.
+func field_problem(cell: Vector3i) -> String:
+	var at := Vector2i(cell.x, cell.z)
+	if cell.y == 0 and FIELD.has_point(at):
+		return ""
+	if cell.y != 0 or not PLOT.has_point(at):
+		return "No soil under tractor."
+	return RESTING_SOIL if tilled_cells.has(cell) else FIELD_LANE
+
+
+## How many cells of the field are still to till.
 func untilled_cells() -> int:
 	var tilled: int = 0
 	for cell: Variant in tilled_cells:
-		if cell is Vector3i and cell.y == 0 and PLOT.has_point(Vector2i(cell.x, cell.z)):
+		if cell is Vector3i and field_problem(cell).is_empty():
 			tilled += 1
-	return PLOT.get_area() - tilled
+	return FIELD.get_area() - tilled
 
 
 ## Records a cell as tilled, so it stays tilled across scene swaps. Returns
 ## false if it already was, or is off the plot.
 func till(cell: Vector3i, player_id: String = "") -> bool:
-	if tilled_cells.has(cell) or cell.y != 0 or not PLOT.has_point(Vector2i(cell.x, cell.z)):
+	if tilled_cells.has(cell) or not field_problem(cell).is_empty():
 		return false
 	tilled_cells[cell] = true
 	_award_xp("till", player_id)
@@ -19510,6 +19522,12 @@ func fill(cell: Vector3i, player_id: String = "") -> String:
 	return problem
 
 
+## Once every bed has been worked, planting turns the bed over for till quests.
+func _turn_full_bed(player_id: String) -> void:
+	if not FarmCommands.guest and untilled_cells() == 0:
+		_count_quest_action(_player(player_id), "till")
+
+
 ## Plants `crop_id` (default: the current seed) on a tilled, empty cell.
 ## Returns "" or the reason not. With too few credits for the seed, Lin
 ## fronts it and takes its cost out of that crop's sale, so fines can't lock
@@ -19519,6 +19537,9 @@ func plant_crop(cell: Vector3i, crop_id: String = "", offset_steps: int = OFFSET
 		crop_id = current_seed()
 	if crop_id == "" or crop(crop_id).is_empty():
 		return "No crops in the data."
+	var problem: String = field_problem(cell)
+	if problem != "":
+		return problem
 	if not tilled_cells.has(cell):
 		return "Till the soil first."
 	if plantings.has(cell):
@@ -19548,6 +19569,7 @@ func plant_crop(cell: Vector3i, crop_id: String = "", offset_steps: int = OFFSET
 			crop_name(crop_id), SP811.integer(advance)])
 	else:
 		add_credits(-cost)
+	_turn_full_bed(player_id)
 	_award_xp("plant_crop", player_id)
 	crops_changed.emit()
 	if from_trunk:

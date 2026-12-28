@@ -189,6 +189,16 @@ static func _idea(kind: String, id: String, words: String, why: String, place: S
 	return {"id": id, "text": words, "why": why, "place": place, "kind": kind}
 
 
+static func _can_plant(farm: Node) -> bool:
+	if farm.current_seed() == "":
+		return false
+	var free: int = GameState.FIELD.get_area()
+	for cell: Vector3i in farm.plantings:
+		if farm.field_problem(cell) == "":
+			free -= 1
+	return free > 0
+
+
 ## Offer counts are for a whole ask. Check only the work left, and never
 ## send someone to a night visit just because tonight is still to come.
 static func _ready_now(farm: Node, who: String, quest: Dictionary, step: Dictionary, need: int) -> bool:
@@ -196,7 +206,7 @@ static func _ready_now(farm: Node, who: String, quest: Dictionary, step: Diction
 	var drive: bool = home and farm.tractor_lock_for(who) == "" and not farm.rover_is_away(farm.rover_for(who))
 	match str(step.get("counter", "")):
 		"plant_crop":
-			return drive and farm.current_seed() != "" and farm.plantings.size() < GameState.PLOT.get_area()
+			return drive and _can_plant(farm)
 		"crops_sold_in_spec":
 			var ready: int = 0
 			for crop: Dictionary in farm.harvest_bin:
@@ -208,7 +218,7 @@ static func _ready_now(farm: Node, who: String, quest: Dictionary, step: Diction
 		"read_probe":
 			return home and not farm.is_tagged(GameState.SOIL_PROBE_ID)
 		"till":
-			return drive and farm.untilled_cells() >= need
+			return drive and (farm.untilled_cells() >= need or _can_plant(farm))
 		"blocks_found", "dig":
 			return drive
 		"mine_fissure":

@@ -52,7 +52,7 @@ static func surface(pos: Vector3, grid: FarmGrid, zone: String) -> StringName:
 		return &"wet"
 	if grid != null:
 		var crop: Vector3i = grid.world_to_cell(pos)
-		if GameState.plantings.has(crop) or GameState.tilled_cells.has(crop):
+		if GameState.plantings.has(crop) or (GameState.tilled_cells.has(crop) and GameState.field_problem(crop) == ""):
 			return &"soil"
 	var cell: Vector2i = Terrain.cell_at(at)
 	if BiomeData.is_plaza_cell(cell):

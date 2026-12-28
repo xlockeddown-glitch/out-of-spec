@@ -161,7 +161,7 @@ func _find_block(gs: Node) -> bool:
 
 ## `player` tills `count` cells of the plot that are not tilled yet.
 func _till(gs: Node, player: String, count: int) -> void:
-	var plot: Rect2i = gs.PLOT
+	var plot: Rect2i = gs.FIELD
 	for x: int in range(plot.position.x, plot.end.x):
 		for z: int in range(plot.position.y, plot.end.y):
 			if count > 0 and gs.till(Vector3i(x, 0, z), player):
@@ -333,7 +333,7 @@ func test_an_ask_that_can_t_be_done_is_not_picked() -> String:
 		if not _find_block(gs) or not (picks.call(gs) as Dictionary).has(ODALYS):
 			return "With a block the block ask comes up."
 		# A plot with under a row left to till: Orin does not ask.
-		_till(gs, HOST, gs.PLOT.get_area() - 5)
+		_till(gs, HOST, gs.FIELD.get_area() - 5)
 		var tilled: Dictionary = picks.call(gs)
 		if gs.untilled_cells() != 5 or tilled.has(ORIN) or tilled.size() != 3:
 			return "With %d cells left the row is not asked for: %s" % [gs.untilled_cells(), tilled.keys()]
@@ -756,7 +756,7 @@ func test_a_shared_ask_is_never_put_out_of_reach() -> String:
 	var problems: PackedStringArray = []
 	# Exactly a row left: the other player tills all of it. The asker's ask is done.
 	problems.append(_run(func(host: GameStateScript) -> String:
-		_till(host, HOST, host.PLOT.get_area() - 6)
+		_till(host, HOST, host.FIELD.get_area() - 6)
 		var id: String = host.let_in_guest(KEY, {}, [HOST] as Array[String], ProfileScript.no_record())
 		# Left the day before, so each is there to be asked this morning.
 		_morning(host, 2, _both(id))

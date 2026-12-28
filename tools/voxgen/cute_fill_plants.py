@@ -148,6 +148,40 @@ def low_fence():
     return s.finish()
 
 
+def field_bay() -> Garden:
+    s = Garden("cute_field_bay")
+    for y in (.32, .72):
+        s.oval(CREAM, (0, y, 0), (1, .103, .083), .37, .32, 6, 16)
+    return s
+
+
+def field_post() -> Garden:
+    s = Garden("cute_field_post")
+    s.oval(SAND, (0, .455, 0), (.143, .465, .143), .26, .42, 8, 12)
+    s.oval(SOIL_DARK, (0, .095, 0), (.152, .105, .152), .35, .43)
+    s.oval(TEAL, (0, .902, 0), (.165, .102, .165), .65, .55)
+    for side in (-1, 1):
+        for y in (.32, .72):
+            s.oval(SOIL_DARK, (0, y, side*.141), (.043, .043, .019))
+    return s
+
+
+def field_gate() -> Garden:
+    s = Garden("cute_field_gate")
+    # A braced leaf folded back against the rails. A honey-colored lantern on the hinge post.
+    for y in (.21, .52, .83):
+        s.oval(TEAL, (0, y, 0), (1.18, .087, .06), .35, .32)
+    for x in (-1.11, 1.11):
+        s.oval(DEEP_TEAL, (x, .52, .04), (.082, .39, .071), .4, .37)
+    s.oval(SAGE_LIGHT, (0, .52, .07), (.065, 1.13, .044), .35, .38, axis=(2.2, .62, 0))
+    for y in (.24, .8):
+        s.oval(HONEY, (1.13, y, -.07), (.088, .055, .17), .44, .55)
+    for y, radius, color in ((1.31, .15, DEEP_TEAL), (1.48, .128, HONEY), (1.64, .17, TEAL)):
+        s.oval(color, (1.13, y, -.24), (radius, .15 if color == HONEY else .06, radius), .62, .63)
+    s.oval(DEEP_TEAL, (1.13, 1.72, -.24), (.058, .06, .058))
+    return s
+
+
 def bird_bath():
     s = Garden("cute_fill_bird_bath")
     s.paint(ROCK_LIGHT, _turned([
@@ -289,6 +323,9 @@ def fern():
 
 
 PLANTS = {
+    "cute_field_bay": field_bay,
+    "cute_field_post": field_post,
+    "cute_field_gate": field_gate,
     "cute_fill_planter": planter,
     "cute_fill_watering_can": watering_can,
     "cute_fill_low_fence": low_fence,

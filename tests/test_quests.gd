@@ -16,7 +16,7 @@ const HOST: String = "player_1"
 const GUEST: String = "player_2"
 const L1: String = "every_sticker_counts"
 const L3: String = "first_contract"
-const CELL: Vector3i = Vector3i(3, 0, 3)
+const CELL: Vector3i = Vector3i(1, 0, 1)
 const NEVER: int = 1000000
 
 

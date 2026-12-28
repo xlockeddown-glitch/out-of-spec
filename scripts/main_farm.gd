@@ -666,6 +666,12 @@ func _ready() -> void:
 	_npc_view = NpcView.make(NpcRounds.FARM)
 	$WorldView/WorldViewport/World.add_child(_npc_view)
 	_npc_view.sync(0.0)
+	var fence := preload("res://scripts/world/field_fence.gd").new()
+	fence.walkers = _walkers
+	fence.people = _npc_view
+	fence.pets = _pet_followers
+	fence.animals = _animals
+	$WorldView/WorldViewport/World.add_child(fence)
 	_coffee_truck_view = CoffeeTruckView.make()
 	_coffee_truck_view.local_spots = _coffee_truck_guard_spots
 	$WorldView/WorldViewport/World.add_child(_coffee_truck_view)
@@ -2690,7 +2696,10 @@ func tractor_hint_line() -> String:
 func _first_plant_hint() -> String:
 	if CoopWalkers.away_from_own_rover() or _rover.away_text() != "" or _rover.soil_grid == null:
 		return ""
-	return GameState.first_plant_hint(GameState.local_player_id, _rover.soil_grid.get_cell_item(_rover.soil_grid.world_to_cell(_rover.global_position)))
+	var cell: Vector3i = _rover.cell_under()
+	var hint: String = GameState.first_plant_hint(GameState.local_player_id, _rover.soil_grid.get_cell_item(cell))
+	var why: String = GameState.field_problem(cell)
+	return why if hint != "" and why in [GameState.FIELD_LANE, GameState.RESTING_SOIL] else hint
 
 
 ## The walkers' caption line, or "" when the world prompt on screen already says the
@@ -2951,6 +2960,10 @@ func _on_tilled_cell_used(cell: Vector3i, seed_id: String, offset_steps: int) ->
 	elif GameState.plantings.has(cell):
 		_hud.push_log(GameState.crop_status_text(cell) + ". %s the set point." % set_point_keys_text())
 	else:
+		var why: String = GameState.field_problem(cell)
+		if why != "":
+			_hud.push_log(why)
+			return
 		var problem: String = await FarmCommands.request(&"plant_crop", [cell, seed_id, offset_steps])
 		if not is_inside_tree():
 			return
@@ -2963,7 +2976,7 @@ func _on_tilled_cell_used(cell: Vector3i, seed_id: String, offset_steps: int) ->
 
 
 func _on_till_rejected(reason: String) -> void:
-	_hud.push_log("TILL FAILED: %s" % reason)
+	_hud.push_log(reason if reason in [GameState.FIELD_LANE, GameState.RESTING_SOIL] else "TILL FAILED: %s" % reason)
 
 
 func _on_dig_rejected(reason: String) -> void:
@@ -3866,7 +3879,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if event.is_action_pressed(&"rover_till") and not CoopWalkers.away_from_own_rover():
 			var cell: Vector3i = _rover.cell_under()
-			var plant: bool = GameState.tilled_cells.has(cell) and not GameState.plantings.has(cell)
+			var plant: bool = GameState.field_problem(cell) == "" and GameState.tilled_cells.has(cell) and not GameState.plantings.has(cell)
 			_toolbar.tools.pick(FarmTools.Tool.SEEDS if plant else FarmTools.Tool.HANDS)
 		for shortcut: StringName in FarmTools.SHORTCUTS:
 			if event.is_action_pressed(shortcut):

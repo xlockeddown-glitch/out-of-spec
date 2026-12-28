@@ -27,6 +27,8 @@ const DEFAULT_CROP_MODEL_SET := "crop_stage"
 ## Crop models use 0.1 m voxels.
 const CROP_VOXEL_M := 0.1
 
+## One mesh for every old crop outside the fence, built when the first is shown.
+var _mound_mesh: ArrayMesh
 var _crop_models: Dictionary[Vector3i, Node3D] = {}
 ## How far the soil tiles (and the crops on them) sit below the voxel tiles.
 var _soil_drop_m: float = 0.0
@@ -52,6 +54,7 @@ func _ready() -> void:
 	_cute_border()
 	_fill_plot()
 	GameState.crops_changed.connect(refresh_crops)
+	GameState.farm_loaded.connect(_fill_plot)
 	GameState.soil_tilled.connect(_on_soil_tilled)
 	# The probe's date, its tag and the day all move the corners, and a guest hears of them by many
 	# signals: ask now and then, as the other glitches do.
@@ -79,6 +82,10 @@ func world_to_cell(world_pos: Vector3) -> Vector3i:
 
 
 func till_cell(cell: Vector3i) -> TillResult:
+	if GameState.plantings.has(cell):
+		return TillResult.ALREADY_TILLED
+	if GameState.field_problem(cell) != "":
+		return TillResult.NOT_SOIL
 	match get_cell_item(cell):
 		Tile.SOIL_UNTILLED:
 			if not await FarmCommands.request(&"till", [cell]) and not GameState.tilled_cells.has(cell):
@@ -94,13 +101,9 @@ func till_cell(cell: Vector3i) -> TillResult:
 ## Whether till_cell() and what follows it change this cell now: soil not tilled yet, tilled
 ## soil with nothing in it, or a crop that is ready. A crop still growing takes nothing.
 func takes_work(cell: Vector3i) -> bool:
-	match get_cell_item(cell):
-		Tile.SOIL_UNTILLED:
-			return true
-		Tile.SOIL_TILLED:
-			return not GameState.plantings.has(cell) or GameState.is_crop_ready(cell)
-		_:
-			return false
+	if GameState.plantings.has(cell):
+		return GameState.is_crop_ready(cell)
+	return GameState.field_problem(cell) == "" and get_cell_item(cell) != INVALID_CELL_ITEM
 
 
 func _on_soil_tilled(cell: Vector3i) -> void:
@@ -113,11 +116,10 @@ func _on_soil_tilled(cell: Vector3i) -> void:
 
 
 func _fill_plot() -> void:
-	for x: int in range(GameState.PLOT.position.x, GameState.PLOT.end.x):
-		for z: int in range(GameState.PLOT.position.y, GameState.PLOT.end.y):
+	for x: int in range(GameState.FIELD.position.x, GameState.FIELD.end.x):
+		for z: int in range(GameState.FIELD.position.y, GameState.FIELD.end.y):
 			var cell := Vector3i(x, 0, z)
-			if get_cell_item(cell) == INVALID_CELL_ITEM:
-				set_cell_item(cell, Tile.SOIL_UNTILLED)
+			set_cell_item(cell, Tile.SOIL_UNTILLED)
 	for tilled: Variant in GameState.tilled_cells:
 		if get_cell_item(tilled as Vector3i) == Tile.SOIL_UNTILLED:
 			set_cell_item(tilled as Vector3i, Tile.SOIL_TILLED)
@@ -151,11 +153,26 @@ func refresh_crops() -> void:
 		if shown != null:
 			shown.queue_free()
 		var model: Node3D = _make_square_model(path) if square else _make_crop_model(path)
+		if GameState.field_problem(cell) != "":
+			model = _on_mound(model)
 		model.set_meta(&"model_path", path)
 		model.set_meta(&"square", square)
 		model.position = map_to_local(cell) + Vector3(0.0, cell_size.y * 0.5 - _soil_drop_m, 0.0)
 		add_child(model)
 		_crop_models[cell] = model
+
+
+## An old crop and its soil leave together, including on a guest's next crop update.
+func _on_mound(crop: Node3D) -> Node3D:
+	var mound := MeshInstance3D.new()
+	mound.name = "TurnedSoil"
+	if _mound_mesh == null:
+		_mound_mesh = FieldSoil.mound_mesh()
+	mound.mesh = _mound_mesh
+	mound.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	crop.position.y = FieldSoil.MOUND_M - FieldSoil.CROP_IN_MOUND_M
+	mound.add_child(crop)
+	return mound
 
 
 func _crop_model_path(cell: Vector3i) -> String:
@@ -293,9 +310,9 @@ func _soften_soil_tiles() -> void:
 func _cute_border() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 357
-	var plot: Rect2i = GameState.PLOT
+	var plot: Rect2i = GameState.FIELD
 	var first := map_to_local(Vector3i(plot.position.x, 0, plot.position.y))
-	var stands: Vector3 = global_position
+	var stands: Vector3 = global_position if is_inside_tree() else position
 	var corner := Vector3(first.x - cell_size.x * 0.5, -stands.y, first.z - cell_size.z * 0.5)
 	var span := Vector3(plot.size.x * cell_size.x, 0, plot.size.y * cell_size.z)
 	var pieces: Array[Transform3D] = []

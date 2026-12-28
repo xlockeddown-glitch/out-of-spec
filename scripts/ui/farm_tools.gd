@@ -159,6 +159,9 @@ static func problem(tool: Tool, cell: Vector3i, stopped: bool, instrument: Strin
 			if GameState.is_tagged(GameState.SOIL_PROBE_ID):
 				return "Probe tagged out"
 		Tool.SEEDS:
+			var why: String = GameState.field_problem(cell)
+			if why != "":
+				return why
 			if not GameState.tilled_cells.has(cell):
 				return "Needs tilled soil"
 			if GameState.plantings.has(cell):

@@ -92,7 +92,7 @@ func test_two_plant_the_last_free_seed() -> String:
 		# The host takes the two presses one after the other, as it does all commands.
 		var row: int = 0
 		for who: String in [HOST, _b._id(guest)]:
-			var cell := Vector3i(row, 0, 5)
+			var cell := Vector3i(row, 0, 3)
 			farm.plantings.erase(cell)
 			farm.tilled_cells[cell] = true
 			if farm.plant_crop(cell, CROP, 0, who) != "":
@@ -116,7 +116,7 @@ func test_two_guests_ask_for_the_last_free_seed_at_once() -> String:
 		farm.elevator_state["seeds"] = 1
 		var asked: Array = []
 		for end: Node in [guest, other]:
-			var cell := Vector3i(asked.size(), 0, 5)
+			var cell := Vector3i(asked.size(), 0, 3)
 			farm.plantings.erase(cell)
 			farm.tilled_cells[cell] = true
 			farm._set_place(_b._id(end), ZonePresence.FARM, 0)
