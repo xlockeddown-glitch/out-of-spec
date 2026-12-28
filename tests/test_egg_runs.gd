@@ -55,10 +55,13 @@ func test_00_ground() -> String:
 	SurveyNails._last = []
 	GameState.new_farm()
 	var counts := [Vector3i.ZERO, Vector3i.ZERO, Vector3i.ZERO]
-	var first: Array = []
+	var first := {}
+	# Every seed takes 13 minutes, so the gate sweeps one with the main points, one with a spare and the far seed.
+	# After moving a nest or changing any daily layout, run with EGG_FULL_SWEEP=1.
+	var worlds: Array = range(39) + [384] if OS.get_environment("EGG_FULL_SWEEP") == "1" else [0, 1, 384]
 	var problems: Array[String] = []
 	for cold: bool in [false, true]:
-		for world: int in range(39) + [384]:
+		for world: int in worlds:
 			GameState.world_seed = world
 			PathNetwork.reset()
 			BigScatter.reset()
@@ -86,12 +89,12 @@ func test_00_ground() -> String:
 						counts[slot][0 if at == EggRuns.POINTS[slot][0] else (1 if at.is_finite() else 2)] += 1
 				var after := _layout(world, day)
 				if cold:
-					if positions != first[mini(world, 39) * 20 + day]:
+					if positions != first[[world, day]]:
 						return "Order moved a nest."
 				elif before != after:
 					return "A nest moved a find."
 				else:
-					first.append(positions)
+					first[[world, day]] = positions
 				marks.append(hash(after))
 			if not cold and scatter != _scatter(world):
 				return "A nest moved scatter."
