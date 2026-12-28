@@ -117,7 +117,7 @@ func test_clearance_rules() -> String:
 		for dx: int in range(-radius, radius + 1):
 			for dz: int in range(-radius, radius + 1):
 				var found: Vector2i = middle + Vector2i(dx, dz)
-				if BiomeData.is_plaza_cell(found) and not BiomeData.is_road_cell(found):
+				if BiomeData.is_plaza_cell(found) and not BiomeData.is_road_cell(found) and found not in [Terrain.cell_at(Fishing.DINER), Terrain.cell_at(Fishing.FALLBACK)]:
 					plaza_cell = found
 					break
 			if plaza_cell.x != 1 << 30:

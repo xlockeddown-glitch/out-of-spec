@@ -142,3 +142,46 @@ func test_dishes_use_slots_and_share_six_sales() -> String:
 		GameClock.elapsed_days += 1
 		return "" if Cooking.dish_quote(gs, ME, "truck", "fish_fry").ok else "No fresh start at dawn."
 	)
+
+
+## Variety should pay, not multiply a day's income: with the truck and the plate, the best
+## 40 fish of one non-legendary kind never earn over about 1.5 times what Rick and the phone gave alone (1.6 allows the plate's rounding).
+func test_new_buyers_do_not_multiply_a_days_income() -> String:
+	var rules: Dictionary = DataManager.get_value(&"fish", "buyers/diner", {})
+	for id: StringName in Fishing.species_ids():
+		var rec := Fishing.species(id)
+		if rec.get("release", false) or rec.get("rarity") == "legendary" or int(rec.value) < 10 or rec.has("page"):
+			continue
+		var worth := float(rec.value)
+		var old_pct := 1.0
+		if rec.rarity in ["common", "uncommon"]:
+			old_pct *= 1.5
+		if Fishing.rick_wants(id):
+			old_pct *= 1.25
+		var old := 0.0
+		for j: int in 40:
+			old += worth * Fishing.repeat_pct(j) / 100.0 * old_pct
+		var best := 0.0
+		var truck_only := 0.0
+		for size: int in ([0] + rules.get(rec.rarity, [])):
+			for start: int in (1 if size == 0 else 41 - size):
+				var sum := 0.0
+				var j := 0
+				while j < 40:
+					if size > 0 and j == start:
+						sum += minf(rules.cap, size * worth * rules.plate_pct / 100.0)
+						j += size
+						continue
+					# After a plate the order bonus is gone: the plate is never today's order.
+					var phone := worth * Fishing.repeat_pct(j) / 100.0 * (1.25 if Fishing.rick_wants(id) else 1.0)
+					if size == 0 and rec.rarity in ["common", "uncommon"]:
+						phone *= 1.5
+					sum += maxf(phone, worth * Fishing.counter_pct("truck", j) / 100.0)
+					j += 1
+				best = maxf(best, sum)
+				if size == 0:
+					truck_only = sum
+		# The plate (150 % of base worth for 3 to 5 fish) lifts an average fish to about 1.54 times; the truck alone only to 1.3.
+		if truck_only > 1.3 * old or best > 1.6 * old:
+			return "%s: forty fish earn %d (truck alone %d), against the old %d." % [id, best, truck_only, old]
+	return ""
