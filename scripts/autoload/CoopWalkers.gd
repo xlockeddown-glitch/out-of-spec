@@ -461,7 +461,8 @@ func _using_hands(who: String) -> bool:
 func shovel_problem(who: String) -> String:
 	if not on_farm(who) or driving.has(who) or rolling.has(who):
 		return "Stand on foot outside on the farm."
-	if _using_hands(who) or finders.has(who) or farm._fish_bites.has(who):
+	# A knock or a mug keeps its find up through the cheer, after its turn is over.
+	if _using_hands(who) or gathering.has(who) or finders.has(who) or farm._fish_bites.has(who):
 		return "Free your hands first."
 	return ""
 
@@ -1310,7 +1311,7 @@ func moved(at: Vector3, yaw: float, speed_mps: float, now: int = Time.get_ticks_
 func tick(now: int) -> void:
 	for who: String in shovels.keys():
 		var play: Dictionary = shovels[who]
-		if not is_out_on_farm(who) or is_riding(who) or driving.has(who):
+		if shovel_problem(who) != "":
 			shovels.erase(who)
 		elif play.phase != "hold":
 			play.age = maxf(0.0, (now - int(play.start)) * 0.001)
