@@ -227,7 +227,7 @@ func _set_wedge() -> void:
 	if _waiting or _rest or not _wedge.visible:
 		return
 	if _end >= 0:
-		_picture.hammer.rotation = 0.48
+		_picture.reveal(3)
 		_end = 3
 		_sound.stop()
 		_wedge.hide()
@@ -269,8 +269,8 @@ func _open(answer: Dictionary) -> void:
 	(_wedge if _wedge.visible else _back).grab_focus()
 	_picture.offset_top = 0
 	_picture.item = _item
-	_picture.hammer.visible = _item == 9
-	_picture.hammer.rotation = 0.48
+	if _item == 9:
+		_picture.reveal(3.0 if GameSettings.reduced_effects() else 0.0)
 	_picture.queue_redraw()
 	_play(6)
 	_track.queue_redraw()
@@ -307,13 +307,12 @@ func _process(delta: float) -> void:
 		var before := _end
 		_end += delta
 		if _item == 9 and _end < 3.1 and not GameSettings.reduced_effects():
-			var tap := minf(absf(_end - 1.35), absf(_end - 1.87))
-			_picture.hammer.rotation = 0.48 - 0.52 * (1.0 - smoothstep(0, 0.22, tap))
-			for t: float in [1.35, 1.87, 2.4]:
+			_picture.reveal(_end)
+			for t: float in KnockBar.Picture.TAPS:
 				if before < t and _end >= t:
 					_play(6 if t > 2 else 0)
 		if (_end >= 3 or GameSettings.reduced_effects()) and _wedge.visible:
-			_picture.hammer.rotation = 0.48
+			_picture.reveal(3)
 			_wedge.hide()
 			_back.grab_focus()
 	elif _day != GameClock.get_day_index() or not OldShapes.near(GameState, who, _at):

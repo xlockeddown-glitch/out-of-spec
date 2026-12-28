@@ -442,6 +442,100 @@ func _lost_start(farm: GameStateScript, guest: Node) -> String:
 			return "A late or foreign cancel ended another turn."
 	return ""
 
+func test_close_before_the_start_answer() -> String:
+	GameState.new_farm()
+	GameState.set_world_seed(384)
+	FarmBorders.open_ground(GameState.world_seed)
+	var remote := FarmCommands.remote
+	var problem := _play(_early_close)
+	FarmCommands.remote = remote
+	return problem
+
+func _early_close(farm: GameStateScript, guest: Node) -> String:
+	var who: String = guest.commands.state.local_player_id
+	_walk(who, KnockStones.place(farm, 0, 7))
+	FarmCommands.guest = true
+	FarmCommands.remote = guest.commands.remote
+	var page := _page()
+	# Only the host runs here, so its answer is sent but not yet read.
+	FarmCommands.guest = false
+	var deadline := Time.get_ticks_msec() + 3000
+	while (who not in farm._knocking or not guest._peer.get_available_packet_count()) and Time.get_ticks_msec() < deadline:
+		_host_end.poll()
+		guest._peer.poll()
+		OS.delay_msec(1)
+	var held: bool = farm.walkers_node.hands_busy(who)
+	var waiting: bool = guest._peer.get_available_packet_count() > 0 and page._waiting and not page._lost and not page._ticket
+	FarmCommands.guest = true
+	page.close()
+	FarmCommands.guest = false
+	if not held or not waiting:
+		return "The start was not still waiting."
+	# The late answer and the cancel cross on the way.
+	if not _both(func() -> bool: return who not in farm._knocking) or farm.walkers_node.hands_busy(who):
+		return "Closing early left the guest holding a stone."
+	var again: Dictionary = _ask(guest, &"knock_start", [0, 7, 0, -42])
+	if page._ticket or not page._rows.is_empty():
+		return "The late answer woke a closed page."
+	return "" if again.ok and farm._knocking[who].ticket == again.ticket else "A new start failed after closing early."
+
+func test_little_stone() -> String:
+	return await _on_site(_little_states)
+
+func _little_states() -> String:
+	var root := GameState.get_tree().root
+	var reduced := GameSettings.reduced_effects()
+	var problem := ""
+	for still: bool in [false, true]:
+		GameSettings.set_reduced_effects(still)
+		CoopWalkers.stand(ME, ForageView._ground(KnockStones.place(GameState, 0, 7)))
+		var page := _page()
+		page._item = 9
+		page._open({})
+		for frame: int in 3:
+			await root.get_tree().process_frame
+		problem = _little_room(page, still)
+		page.close()
+		if problem:
+			break
+	GameSettings.set_reduced_effects(reduced)
+	return problem
+
+func _little_room(page: KnockUI, still: bool) -> String:
+	var art := page._picture
+	var state := func() -> Dictionary: return KnockBar.Picture.little(art.moment)
+	var pose := func() -> Array: return [art.tiny.position, art.tiny.scale, art.hammer.rotation, art.moment]
+	if not art.tiny.visible or not art.hammer.visible or art.tiny.get_index() > art.front.get_index():
+		return "The little stone is missing or covers a big half."
+	if not Rect2(Vector2.ZERO, art.size).has_point(art.tiny.position) or not art.tiny.get_rect().is_finite():
+		return "The little stone lost its place."
+	if still:
+		var before: Array = pose.call()
+		page._process(1.4)
+		if state.call().split != 1 or page._wedge.visible or pose.call() != before:
+			return "Reduced effects should show it open and still."
+		return ""
+	var start := art.tiny.position.x
+	var rest := art.hammer.rotation
+	if state.call().split or state.call().taps:
+		return "The little stone began open."
+	page._process(1.25)
+	page._process(0.1)
+	if state.call().roll != 1 or state.call().taps != 1 or state.call().split or art.tiny.position.x <= start or art.hammer.rotation <= rest:
+		return "It should be whole, in the middle and under the hammer."
+	# The open stone keeps clear of both big halves.
+	var clear := art.size.x * 0.294 - 86 * art._fit()
+	if absf(art.tiny.position.x - art.size.x * 0.5) + 36 * art._fit() > clear:
+		return "The little stone rolled into a big half."
+	page._process(0.52)
+	if state.call().taps != 2 or state.call().split:
+		return "It should hold through the second tap."
+	page._process(0.8)
+	if state.call().split != 1 or not is_equal_approx(art.hammer.rotation, rest) or not page._wedge.visible:
+		return "It should be open before Skip goes."
+	page._process(0.4)
+	return "" if not page._wedge.visible and state.call().split == 1 else "Skip outlived the little stone."
+
 func test_leave_mid_turn() -> String:
 	return _play(func(farm: GameStateScript, guest: Node) -> String:
 		var who: String = guest.commands.state.local_player_id
