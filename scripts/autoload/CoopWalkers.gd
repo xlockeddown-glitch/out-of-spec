@@ -114,13 +114,17 @@ const TUBE_ACTIONS: Array[StringName] = [
 	&"repair_lift", &"use_lift", &"change_depth", &"buy_camp_supplies",
 	&"catch_sentinel", &"catch_vent_spider", &"enter_vent", &"leave_zone", &"set_rover_lights",
 ]
-const WALK_ZONES: Array[String] = [ZoneDepth.ZONE, MineDepth.ZONE, AquiferDepth.ZONE]
+const WALK_ZONES: Array[String] = [ZoneDepth.ZONE, MineDepth.ZONE, AquiferDepth.ZONE, IceDepth.ZONE]
 ## What a walker may ask for in each walkable zone, besides ON_FOOT. A new zone adds a line.
 const ZONE_ACTIONS: Dictionary = {
 	ZoneDepth.ZONE: TUBE_ACTIONS,
 	AquiferDepth.ZONE: [
 		&"take_find", &"take_find_result", &"repair_lift", &"use_lift", &"change_depth",
 		&"buy_camp_supplies", &"leave_zone", &"set_rover_lights", &"buy_pump", &"use_pump", &"shut_valve",
+	],
+	IceDepth.ZONE: [
+		&"take_find", &"take_find_result", &"repair_lift", &"use_lift", &"change_depth",
+		&"buy_camp_supplies", &"leave_zone", &"set_rover_lights", &"buy_heater", &"open_test_pod", &"read_cave_probe",
 	],
 	MineDepth.ZONE: [
 		&"take_find", &"take_find_result", &"repair_lift", &"use_lift", &"change_depth",

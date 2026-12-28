@@ -23,7 +23,7 @@ const DEEP_DEPTH: int = 2
 const DEEP_GATE: String = "ice_caves_cores"
 ## The hub's way down, the heater crate and the notice board (all floor in the hub's map).
 const HATCH_CELL := Vector2i(8, 16)
-const CRATE_CELL := Vector2i(12, 18)
+const CRATE_CELL := Vector2i(13, 18)
 const SIGN_CELL := Vector2i(8, 18)
 ## The terraform test pod, in the west corner of the hub's big room, clear of the finds, the camp
 ## and the notice board (feat/test-pod) [PLACEHOLDER].

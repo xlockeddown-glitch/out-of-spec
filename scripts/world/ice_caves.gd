@@ -154,6 +154,9 @@ func _build_ice_hazards() -> void:
 ## watched by the host from the poses it accepts (CoopRovers), so a guest sends nothing and does
 ## nothing here.
 func _watch_ice() -> void:
+	if _on_foot():
+		_slick_last = Vector2i(-1, -1)
+		return
 	if not _below or _slick.is_empty():
 		return
 	var cell: Vector2i = ZoneHazards.cell_of(_rover.global_position)
@@ -199,24 +202,23 @@ func _watch_whiteout() -> void:
 
 
 func _hide_far_finds() -> void:
+	var at: Vector3 = _actor_at()
 	var taken: Array = _taken_today()
 	for find: Variant in ZoneDepth.local_layout.get("finds", []):
 		var id: String = str((find as Dictionary)["id"])
 		var node: Node3D = _depth_props.find_node(id)
 		if node != null:
-			var distance: float = node.global_position.distance_to(_rover.global_position)
+			var distance: float = node.global_position.distance_to(at)
 			node.visible = not id in taken and IceSlick.shown_in_whiteout(true, distance)
 
 
+func _gate_name() -> String:
+	return "ICE RAMP"
+
+
 func _process(_delta: float) -> void:
-	_resync_depth()
-	_hud.set_clock(GameClock.format_now())
-	_hud.set_molt(GameState.molt_text() if GameState.has_skill_unlock("molt_on_phone") else "")
-	_hud.set_storm_badge(StormForecast.badge_now())
-	_in_reach = false  # no Sentinel here
-	_hub_near = _ice_near() if _rover.away_text() == "" else {}
+	_process_zone(_ice_near)
 	_tell_probe()
-	_tell_hub()
 	_tell_cold()
 	_watch_ice()
 	_watch_whiteout()
@@ -266,7 +268,7 @@ static func probe_readout(answer: Dictionary) -> String:
 
 ## The nearby hatch, lift, find or hub fixture, or {}.
 func _ice_near() -> Dictionary:
-	var at: Vector3 = _rover.global_position
+	var at: Vector3 = _actor_at()
 	if _below:
 		if IceDepth.has_way_down(_built_depth) and ZoneDepth.near_descent(at, _built_depth):
 			return { "kind": HATCH, "id": "" }
@@ -385,18 +387,12 @@ func _use_hub(target: Dictionary) -> void:
 			super._use_hub(target)
 
 
-## "" or why the crawlspace hatch is shut: the rover must be parked at the hatch (stopped).
-func _crawl_problem() -> String:
-	return "" if _rover.is_stopped() else "Park the rover first."
-
-
 ## Climbs down on foot; the rover stays parked and the area's exit puts this scene back.
 func _go_crawl() -> void:
 	if _crawl_problem() != "":
 		_hud.push_log("CRAWLSPACE: " + _crawl_problem())
 		return
-	_rover.keep_parked_on_exit = true
-	WalkAreaScene.begin(IceCrawl.ID, _rover.global_transform)
+	_begin_crawl(IceCrawl.ID)
 	SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
 
 

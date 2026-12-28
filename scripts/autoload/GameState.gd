@@ -15918,6 +15918,9 @@ func open_test_pod(player_id: String = "") -> String:
 		return "The test pod is in the hub."
 	if test_pod_opened_today():
 		return "Today's opening is already used."
+	var reach: String = _rover_reach_problem(IceDepth.pod_position(), IceDepth.ZONE, who)
+	if reach != "":
+		return reach
 	var paid: bool = test_pod_fallback_paid()
 	test_pod = { "day": GameClock.get_day_index(), "opened": true }
 	if paid:
@@ -16330,12 +16333,12 @@ func buy_heater(player_id: String = "") -> String:
 		ice_changed.emit()
 		post_phone(Shuttle.text("moon_heater_bought") % SP811.integer(IceDepth.HEATER_COST_CREDITS))
 		return ""
-	var at: Variant = _rover_pose_now(TUNNEL_ROVER)
+	var at: Variant = tunnel_actor(who)
 	var near: bool = rover_zone == IceDepth.ZONE and rover_depth == 0 and at != null and IceDepth.near_crate(at)
 	var here: String = place_of(who) if rover_zone == IceDepth.ZONE else ""
 	var reason: String = IceDepth.heater_problem(here, depth_of(who), credits, near, cold_of(who))
 	if reason != "":
-		return reason
+		return _reach_words(reason, who)
 	add_credits(-IceDepth.HEATER_COST_CREDITS)
 	cold_since[who] = GameClock.elapsed_days
 	ice_changed.emit()
@@ -16378,7 +16381,7 @@ func ice_rolled(player_id: String, from: Vector2i, to: Vector2i, heading: Basis 
 		return false
 	var rovers: Node = rovers_node if rovers_node != null else CoopRovers
 	var who: String = _player(player_id)
-	if not rovers.driver(TUNNEL_ROVER) in ["", who] or place_of(who) != IceDepth.ZONE:
+	if _walkers().beside_rover(who) or not rovers.driver(TUNNEL_ROVER) in ["", who] or place_of(who) != IceDepth.ZONE:
 		return false
 	var day: int = GameClock.get_day_index()
 	if not _skid_last.is_empty() and (_skid_last[0] != rover_epoch or _skid_last[1] != day or _skid_last[2] != to):
@@ -19682,7 +19685,7 @@ func read_cave_probe(player_id: String = "") -> Dictionary:
 	var place: String = "%s:%d" % [zone, depth]
 	_count_quest_action(who, PROBE_DEPTH_PREFIX + place)
 	var near: bool = ZoneDepth.is_lift_depth(depth, zone) \
-			and _rover_reach_problem(ZoneDepth.lift_position(depth), zone) == ""
+			and _rover_reach_problem(ZoneDepth.lift_position(depth), zone, who) == ""
 	var at_lift: bool = near and is_lift_repaired(zone, depth)
 	if at_lift:
 		_count_quest_action(who, PROBE_LIFT_PREFIX + place)
