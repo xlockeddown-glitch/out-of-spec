@@ -108,7 +108,7 @@ static func queue_pose(walkers: Node, who: String, phase: String, mode: int, fin
 	var play := {"phase": phase, "mode": mode, "start": Time.get_ticks_msec(), "ms": 3100 if phase == "cheer" else 190000,
 		"find": find}
 	# Hold each prize through the lift and another 2.3 seconds. A tap can be superseded.
-	while held.get("phase") == "cheer" and (held.find.has("knock") or held.find.has("mug")):
+	while held.get("phase") == "cheer" and (held.find.has("knock") or held.find.has("mug") or held.find.has("egg")):
 		if held.get("next", {}).get("phase") != "cheer":
 			if phase.is_empty():
 				held.erase("next")

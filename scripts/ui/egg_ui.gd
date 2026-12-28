@@ -119,17 +119,17 @@ func _picture() -> void:
 	picture.texture = _view.get_texture()
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = 1.58
+	camera.size = 1.85
 	camera.environment = Environment.new()
 	camera.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	camera.environment.ambient_light_color = PaperPanel.PAPER
-	camera.environment.ambient_light_energy = 0.72
+	camera.environment.ambient_light_energy = 0.57
 	_view.add_child(camera)
-	camera.position = Vector3(0.54, 3.7 if _nest.paired else 2.4, 4)
-	camera.look_at(Vector3(0.54, 0.94, 0))
+	camera.position = Vector3(1.32, 2.83 if _nest.paired else 2.08, 4)
+	camera.look_at(Vector3(0.49, 0.92, 0))
 	var light := DirectionalLight3D.new()
 	light.rotation_degrees = Vector3(-47, -28, 0)
-	light.light_energy = 0.78
+	light.light_energy = 0.62
 	_view.add_child(light)
 
 func _site_changed() -> void:
@@ -195,13 +195,15 @@ func _play(id: int) -> void:
 		_sound.play()
 
 func _select(i: int) -> void:
-	if _rolling != "" or _released[i] or _waiting:
+	if _rolling != "" or _released[i] or _waiting or (_rest and i != 0):
 		return
 	_lane = i
 	_return_in = 0
-	_nest.wood.position = _nest.stop(i, 0.09)
+	_nest.wood.position = _nest.stop(i, EggRoll.START)
 	_nest.wood.rotation.z = 0
 	_nest.wood.show()
+	if not GameSettings.reduced_effects():
+		_nest.watch(_nest.wood.position)
 	for j: int in _brakes.size():
 		var tab := _tabs.get_child(j) as Button
 		tab.text = ("Dots" if not j else "Dashes") + ("   Done" if _released[j] else ("   In use" if i == j else ""))
@@ -260,6 +262,12 @@ func _move(fraction: float) -> void:
 	var t := EggRoll.travel(_row.lanes[_lane], _brakes[_lane], fraction)
 	egg.position = _nest.stop(_lane, t)
 	egg.rotation.z = -t * _nest.length / 0.12
+	if _rolling == "check":
+		_nest.eggs[0].position.x = _nest.stop(0, EggRoll.END.cup).x + 0.072
+		egg.position.x -= 0.072 * fraction
+		if not GameSettings.reduced_effects():
+			var dip := smoothstep(0, 0.14, fraction) - smoothstep(0.14, 0.38, fraction)
+			_nest.hen.head.position = EggRunsView.Paws.Art.NECK.hen + Vector3(0, -2.9, -1.4) * dip
 	_nest.watch(egg.position)
 	_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 
@@ -294,11 +302,12 @@ func _draw_wheel() -> void:
 	var center := Vector2(_wheel.size.x * 0.5, _wheel.size.y - 7 * scale_by)
 	_wheel.draw_set_transform(center, 0, Vector2.ONE * scale_by)
 	var ink := PaperPanel.INK
-	_wheel.draw_arc(Vector2.ZERO, 41, -2.82, -0.32, 32, NotebookPaper.CLOTH, 17, true)
+	_wheel.draw_arc(Vector2.ZERO, 41, -2.82, -0.32, 32, NotebookPaper.RULE, 17, true)
 	for i: int in range(1, 6):
 		var dir := Vector2.UP.rotated((i - 3) * 0.55)
 		if EggRoll.marked(_level, _mode, _missed[_lane]) and EggRoll.land(_row.lanes[_lane], i) == "cup":
-			_wheel.draw_circle(dir * 42, 10, PaperPanel.PAPER, true, -1, true)
+			_wheel.draw_circle(dir * 42, 9, NotebookSticker.COLOURS[3], true, -1, true)
+			_wheel.draw_circle(dir * 42, 9, PaperPanel.STAMP, false, 1.5, true)
 		_wheel.draw_line(dir * 36, dir * 49, ink, 4, true)
 		if _level < EggRoll.UNNUMBERED:
 			_wheel.draw_string(ScopeTheme.body_font(), dir * 63 + Vector2(-6, 6), str(i), HORIZONTAL_ALIGNMENT_LEFT, -1, 19, ink)
@@ -343,6 +352,6 @@ func _process(delta: float) -> void:
 	elif _return_in > 0:
 		_return_in -= delta
 		if _return_in <= 0:
-			_nest.wood.position = _nest.stop(_lane, 0.09)
+			_nest.wood.position = _nest.stop(_lane, EggRoll.START)
 			_nest.wood.rotation.z = 0
 			_view.render_target_update_mode = SubViewport.UPDATE_ONCE

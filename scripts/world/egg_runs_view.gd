@@ -22,6 +22,8 @@ class Nest extends Node3D:
 	var crossed: bool
 	var tiny: bool
 	var length: float
+	var rest_angle: float
+	var site: Array
 
 	func build(row: Dictionary, page: bool, done: bool) -> void:
 		paired = row.lanes.size() == 2
@@ -29,27 +31,29 @@ class Nest extends Node3D:
 		tiny = row.rarity == "legendary"
 		length = 2.12 if page else 1.08
 		RoundKit.node(self, "Nest", "nest_%s_%s" % [row.rarity, page], _stand)
-		hen = Paws.new("hen", 0.07 if tiny else 0.1)
+		hen = Paws.new("hen", GameState.animal_group("dome_hen").model_scale * (0.7 if tiny else 1.0))
 		add_child(hen)
 		hen.sit_hen()
-		hen.position = Vector3(-0.56, 0.915, 0)
-		hen.rotation.y = -1.88
+		hen.position = Vector3(-0.56, 0.935, 0)
+		hen.rotation.y = -1.96
 		for i: int in row.lanes.size():
 			var wheel := RoundKit.node(self, "Brake", "egg_brake%d" % i, _wheel.bind(i),
-				path(i, 0.19 + i * 0.29) + Vector3(0, -0.13, 0.21))
+				_hub(i))
 			wheels.append(wheel)
 			var cover := RoundKit.node(self, "Cover", "egg_gate", func(k: RoundKit) -> void:
-				k.can(0.119, 0.119, 0.055, HONEY, Vector3.LEFT * 0.03, Vector3(0, 0, -90))
-				k.ball(Vector3(0.036, 0.055, 0.055), WOOD, Vector3.RIGHT * 0.03), path(i, 0) + Vector3.UP * 0.08)
+				k.rod(Vector3(0, 0, -0.15), Vector3(0, 0, 0.15), 0.063, WOOD)
+				k.ball(Vector3(0.11, 0.17, 0.36), HONEY)
+				k.ball(Vector3(0.058, 0.058, 0.058), RED, Vector3.BACK * 0.166), path(i, 0.025) + Vector3.UP * 0.08)
 			covers.append(cover)
 			set_brake(i, row.lanes[i].start, done)
 			var egg := _make_egg(false)
 			eggs.append(egg)
 			egg.visible = done
 			egg.position = stop(i, EggRoll.END.cup)
+		rest_angle = wheels[0].rotation.z
 		wood = _make_egg(true)
 		wood.visible = not done
-		wood.position = stop(0, 0.09)
+		wood.position = stop(0, EggRoll.START)
 		if done:
 			hen.head.position += Vector3(0, -1.4, 1.3)
 			hen.head.rotation = Vector3(-0.84, -1.2, 0.25)
@@ -62,7 +66,7 @@ class Nest extends Node3D:
 
 	func watch(at: Vector3) -> void:
 		var to := hen.transform.affine_inverse() * at - hen.body.position - hen.head.position
-		hen.head.rotation = Vector3(clampf(to.normalized().y * 1.13, -1.1, 0.48), clampf(atan2(-to.x, -to.z), -1.38, 1.38), 0)
+		hen.head.rotation = Vector3(clampf(to.normalized().y * 0.95, -0.9, 0.48), clampf(atan2(-to.x, -to.z) * 0.72 - 0.31, -1.38, 1.38), 0)
 
 	# Rails, paint, wheels and rolling eggs all use this center line.
 	func path(i: int, t: float) -> Vector3:
@@ -86,6 +90,10 @@ class Nest extends Node3D:
 			piece.scale *= 0.7
 		return piece
 
+	func _hub(i: int) -> Vector3:
+		var anchor := path(i, 0.17 + i * 0.31)
+		return Vector3(anchor.x, 0.55 if not i else 0.435, 0.39) if paired else anchor + Vector3(0, -0.13, 0.2)
+
 	func _wheel(k: RoundKit, i: int) -> void:
 		k.can(0.14, 0.14, 0.085, INK, Vector3.ZERO, Vector3.RIGHT * 90)
 		k.can(0.119, 0.119, 0.04, RED if i else ENAMEL, Vector3.BACK * 0.078, Vector3.RIGHT * 90)
@@ -99,12 +107,13 @@ class Nest extends Node3D:
 		for s: int in [-1, 1]:
 			for x: float in [-0.59, length * 0.74 - 0.225]:
 				k.can(0.079, 0.064, 0.78 if x < 0 else 0.45, WOOD, Vector3(x, -0.025, s * (0.24 if paired or x < 0 else 0.12)))
-			k.rod(seat + Vector3(-0.2, -0.28, s * 0.25), path(int(paired and s > 0), 0.07) - Vector3.UP * 0.05, 0.052, HONEY)
+			k.rod(seat + Vector3(-0.02, -0.23, s * 0.24), path(int(paired and s > 0), 0.07) - Vector3.UP * 0.05, 0.052, HONEY)
 		k.can(0.32, 0.402, 0.13, WOOD, seat - Vector3.UP * 0.08)
 		k.ring(0.375, 0.04, HONEY, seat + Vector3.UP * 0.046)
-		k.ball(Vector3(0.76, 0.21, 0.78), RED, seat + Vector3.UP * 0.09)
+		k.ball(Vector3(0.76, 0.266, 0.78), RED, seat + Vector3.UP * 0.09)
 		k.ring(0.355, 0.024, CREAM, seat + Vector3.UP * 0.113)
 		for i: int in (2 if paired else 1):
+			k.rod(path(i, 0.17 + i * 0.31) - Vector3.UP * 0.04, _hub(i), 0.056, WOOD)
 			var bed: Array[PackedVector3Array] = []
 			for j: int in 33:
 				var p := path(i, j / 32.0)
@@ -118,10 +127,11 @@ class Nest extends Node3D:
 				for j: int in 33:
 					rail.append(path(i, j / 32.0) + Vector3(0, 0.01, 0.16 * s))
 				k.tube(rail, 0.036, HONEY, 9)
+				k.ball(Vector3.ONE * 0.075, HONEY, rail[-1])
 				if paired:
 					for j: int in 15:
 						var p := path(i, (j + 0.5) / 15) + Vector3(0, 0.044, s * 0.16)
-						k.ball(Vector3(0.085 if i else 0.039, 0.024, 0.04), INK if i else RED, p)
+						k.ball(Vector3(0.085 if i else 0.039, 0.024, 0.04), RED if i else FELT, p)
 			var cup := path(i, EggRoll.END.cup)
 			k.can(0.132, 0.179, 0.113, ENAMEL, cup + Vector3.DOWN * 0.093)
 			k.ring(0.164, 0.028, CREAM, cup + Vector3.UP * 0.036)
@@ -150,7 +160,7 @@ func refresh() -> void:
 		var pos := ForageView._ground(at) if at.is_finite() else Vector3.INF
 		var key := [GameState.world_seed, day, pos, slot in done]
 		if slot in _shown:
-			if _shown[slot].get_meta("site") == key:
+			if _shown[slot].site == key:
 				continue
 			_shown[slot].hide()
 			_shown[slot].queue_free()
@@ -159,8 +169,9 @@ func refresh() -> void:
 			var stand := Nest.new()
 			_shown[slot] = stand
 			add_child(stand)
-			stand.set_meta("site", key)
+			stand.site = key
 			stand.position = pos
+			stand.rotation.y = PI / 4
 			stand.build(EggRoll.deal(GameState.world_seed, day, slot), false, slot in done)
 
 func target() -> Dictionary:
@@ -182,15 +193,22 @@ func _process(delta: float) -> void:
 	for slot: int in left:
 		var stand := _shown[slot]
 		var nearest := 81.0
+		var angle := stand.rest_angle
 		var goal := stand.wood.position
 		for who: String in CoopWalkers.out:
 			if not CoopWalkers.on_farm(who):
 				continue
 			var at := stand.to_local(CoopWalkers.spot(CoopWalkers.out[who]))
+			var turning: bool = CoopWalkers.gathering.get(who, {}).get("find", {}).get("egg") == slot
+			if turning:
+				angle += 0.55 * sin(_age * 5)
+				goal = at + Vector3.UP * 1.25
+				break
 			if at.length_squared() < nearest:
 				nearest = at.length_squared()
 				if cos(_age * 1.4 + slot) > 0:
 					goal = at + Vector3.UP * 1.55
+		stand.wheels[0].rotation.z = angle
 		var before := stand.hen.head.quaternion
 		stand.watch(goal)
 		stand.hen.head.quaternion = before.slerp(stand.hen.head.quaternion, minf(1, delta * 5))

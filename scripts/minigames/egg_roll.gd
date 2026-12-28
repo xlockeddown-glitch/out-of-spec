@@ -6,13 +6,14 @@ const UNNUMBERED := 25
 const WAIT := 180
 const LATER := "She'll wait."
 const HINT := {"short": "Nearly there. A little looser.", "far": "Too far. A little firmer.", "cup": "That's it. Now the real one."}
+const START := 0.09
 const END := {"short": 0.46, "cup": 0.74, "far": 1.0}
 
 static func land(lane: Dictionary, brake: int) -> String:
 	return "short" if brake > lane.high else ("far" if brake < lane.low else "cup")
 
 static func travel(lane: Dictionary, brake: int, fraction: float) -> float:
-	return END[land(lane, brake)] * smoothstep(0, 1, fraction)
+	return lerpf(START, END[land(lane, brake)], smoothstep(0, 1, fraction))
 
 static func marked(level: int, mode: int, missed: bool) -> bool:
 	return mode == MinigameSettings.Mode.RELAXED or (missed and level < UNAIDED and mode == MinigameSettings.Mode.STANDARD)
