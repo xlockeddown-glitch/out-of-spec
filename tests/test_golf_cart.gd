@@ -131,7 +131,11 @@ func test_work_from_seat() -> String:
 	for action: StringName in [&"dig", &"fill"]:
 		if w.session.commands.execute(PAL, action, [Vector3i(20, 0, 20)]) != GolfCart.OUT:
 			return net._end_with("A cart driver used the shovel.")
-	if CoopWalkers.ON_FOOT.size() != 334:
+	for action: StringName in [&"build_digger", &"calibrate_digger"]:
+		var args := [] if action == &"build_digger" else [80]
+		if action not in CoopWalkers.ON_FOOT or w.session.commands.execute(PAL, action, args) != GolfCart.OUT:
+			return net._end_with("Digger work from the driver seat.")
+	if CoopWalkers.ON_FOOT.size() != 336:
 		return net._end_with("Review new actions for the driver's seat.")
 	for action: StringName in CoopWalkers.ON_FOOT:
 		if action not in FarmCommands.ACTIONS:

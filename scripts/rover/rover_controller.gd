@@ -94,6 +94,7 @@ class UplinkCommand:
 	## A DIG: the cell lit when the key was pressed (the one it digs) and where the
 	## rover stood, so a small drift keeps the dig and a large one cancels it.
 	var heading := 0
+	var row: Array[Vector2i] = []
 	var cell: Vector2i = Vector2i.MAX
 	var origin: Vector3 = Vector3.ZERO
 
@@ -491,7 +492,8 @@ func queue_command(command: Command, seed_id: String = "", offset_steps: int = 0
 			(dig_rejected if command == Command.DIG else fill_rejected).emit(BuiltWheels.NO_DIGGER)
 			return
 		sent.heading = dig_heading()
-		sent.cell = dig_row(dig_cell(), sent.heading)[0]
+		sent.row = dig_row(dig_cell(), sent.heading)
+		sent.cell = sent.row[0]
 		sent.origin = global_position
 	_commands.append(sent)
 
@@ -638,12 +640,15 @@ func _step_digger(delta: float) -> void:
 	if not is_local_rover():
 		var play: Dictionary = CoopWalkers.scoops.get(GameState.owner_of_rover(rover_id), {})
 		if not play.is_empty():
-			_digger.pose(minf((Time.get_ticks_msec() - play.start) * 0.001, Digger.DURATION), play.phase == "fill")
+			var elapsed: float = (Time.get_ticks_msec() - play.start) * 0.001
+			if elapsed < Digger.DURATION or _age > 0:
+				_age = elapsed if elapsed < Digger.DURATION else 0.0
+				_digger.pose(_age, play.phase == "fill")
 		return
 	if _swing == null:
 		return
 	var fill := _swing.command == Command.FILL
-	var contact := Digger.TIP if fill else Digger.BITE
+	var contact: float = Digger.TIP if fill else Digger.BITE
 	var before := _age
 	_age += delta
 	if before < contact and (CoopWalkers.away_from_own_rover() or _drift_from(_swing.origin) > dig_drift_m):
@@ -1007,6 +1012,9 @@ func _change_ground(deeper: bool, pressed: Vector2i = Vector2i.MAX, heading: int
 		rejected.emit(ROCK_REFUSAL if deeper else "There is nothing to fill here.")
 		return
 	if (absf(_speed_mps) > dig_drift_speed_mps) if deeper else not is_stopped():
+		_swing = null
+		if _digger != null:
+			_digger.pose(0, false)
 		rejected.emit(STOP_FIRST)
 		return
 	var target: Vector2i = pressed if pressed != Vector2i.MAX else dig_cell()
@@ -1016,6 +1024,9 @@ func _change_ground(deeper: bool, pressed: Vector2i = Vector2i.MAX, heading: int
 		args.append(MinigameSettings.mode() == MinigameSettings.Mode.OFF)
 	var problem: String = await FarmCommands.request(&"dig" if deeper else &"fill", args)
 	if problem != "" and ticket == _visit and is_inside_tree():
+		_swing = null
+		if _digger != null:
+			_digger.pose(0, false)
 		rejected.emit(problem)
 
 

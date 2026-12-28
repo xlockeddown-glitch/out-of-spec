@@ -201,12 +201,15 @@ func test_a_guest_is_told_the_set_and_cant_make_one() -> String:
 		host.free()
 		return "The scan found no block to dig."
 	# A guest digs a block's cell: the host's set grows.
-	commands.execute("player_2", &"dig", [Vector3i(cells[0].x, 0, cells[0].y)])
+	host.guest_ids["friend"] = "player_2"
+	host.next_player_number = 3
+	host.diggers["player_2"] = 0
+	commands.execute("player_2", &"dig", [Vector3i(cells[0].x, 0, cells[0].y), 0])
 	if host.gauge_pieces() != GaugeSet.pieces(SEED, [cells[0]]) or host.gauge_pieces().size() != 1:
 		problems.append("A guest's dig must give the host's set its piece.")
 	# A guest's dig where there is no block, or off the ground, gives no piece.
-	commands.execute("player_2", &"dig", [Vector3i(0, 0, 0)])
-	commands.execute("player_2", &"dig", [Vector3i(0, 5, 0)])
+	commands.execute("player_2", &"dig", [Vector3i(0, 0, 0), 0])
+	commands.execute("player_2", &"dig", [Vector3i(0, 5, 0), 0])
 	if host.found_blocks.size() != 1:
 		problems.append("A guest's dig of plain ground must give no block.")
 	# The guest is told through the farm it is sent, and sees the same set.

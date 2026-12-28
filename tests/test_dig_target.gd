@@ -38,6 +38,8 @@ func _forward(deg: float) -> Vector3:
 ## A rover on the farm's ground standing `behind_m` before the middle of `cell`, facing `deg`.
 func _rover(cell: Vector2i, deg: float, behind_m: float = 2.0) -> RoverController:
 	var rover := RoverController.new()
+	rover.set_meta("former_diggers", GameState.diggers.duplicate())
+	GameState.diggers[GameState.local_player_id] = 0
 	rover.rover_id = "test_dig_rover"
 	rover.ground = TerrainGround.new()
 	_root().add_child(rover)
@@ -48,6 +50,7 @@ func _rover(cell: Vector2i, deg: float, behind_m: float = 2.0) -> RoverControlle
 
 
 func _free(rover: RoverController) -> void:
+	GameState.diggers = rover.get_meta("former_diggers")
 	var id: String = rover.rover_id
 	rover.ground.free()
 	rover.free()

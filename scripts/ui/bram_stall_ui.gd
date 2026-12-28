@@ -13,7 +13,8 @@ var _wheel_hint: String = ""
 const WHEELS := -1
 const WORKBENCH := -2
 const RIDES_FINE := "She rides fine, Doc. The wrench can wait."
-const DIGGER := BuiltWheels.DIGGER
+const DIGGER: String = BuiltWheels.DIGGER
+const PINS_WAIT := "The pins can wait, Doc."
 const WIDTHS := ["1 cell", "2 cells", "3 cells", "3 cells, half wear"]
 var calibrate_pins: Callable
 var calibrate: Callable
@@ -356,7 +357,7 @@ func _goods(entries: Array[Dictionary]) -> void:
 
 func choose(entry: Dictionary) -> void:
 	if entry.id == "scoop":
-		hint = "%s digs. %s fills. Stop first, Doc." % [Controls.prompt(&"rover_dig"), Controls.prompt(&"rover_fill")]
+		hint = "%s digs. %s fills. Stop first." % [Controls.prompt(&"rover_dig"), Controls.prompt(&"rover_fill")]
 		if GameState.local_player_id not in GameState.diggers:
 			for part: Dictionary in BuiltWheels.TOOLS[DIGGER].parts:
 				if entry.have[part.id] < part.count:
@@ -395,12 +396,12 @@ func send(entry: Dictionary) -> String:
 	if entry.action == &"calibrate_digger":
 		var ticket := visit
 		if MinigameSettings.mode() == MinigameSettings.Mode.OFF or not calibrate_pins.is_valid():
-			return "The pins can wait, Doc."
+			return PINS_WAIT
 		var result: Array = await calibrate_pins.call()
 		if ticket != visit or result.is_empty() or result[0] < 0:
-			return "The pins can wait, Doc."
+			return PINS_WAIT
 		if BuiltWheels.GRADES.find(MinigameScore.grade_name(result[0])) <= GameState.diggers[GameState.local_player_id]:
-			entry.reply = "Your best round still holds, Doc."
+			entry.reply = "Best grade kept."
 		return await FarmCommands.request(&"calibrate_digger", result)
 	if entry.action == &"build_ride":
 		_assemble = true

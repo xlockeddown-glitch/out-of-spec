@@ -264,7 +264,8 @@ func test_a_guest_gets_its_own_unlocked_rover_and_cannot_advance_the_job() -> St
 		return _end_with("The guest hint is '%s'." % state.tractor_hint(GUEST))
 	# Rover farm commands do not run for the locked host rover.
 	host.commands.state = state
-	var refused: Variant = host.commands.execute(HOST, &"dig", [Vector3i(0, 0, 0)])
+	state.diggers[HOST] = 0
+	var refused: Variant = host.commands.execute(HOST, &"dig", [Vector3i(0, 0, 0), 0])
 	if refused != GameState.TRACTOR_LOCK_TEXT:
 		return _end_with("A locked rover command gave '%s'." % [refused])
 	return _end_with("")

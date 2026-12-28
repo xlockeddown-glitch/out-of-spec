@@ -1031,6 +1031,19 @@ func _material(color: Color) -> StandardMaterial3D:
 	return material
 
 
+static func soil_clod(parent: Node3D) -> MeshInstance3D:
+	return RoundKit.node(parent, "Clod", "shovel_soil", func(k: RoundKit) -> void:
+		k.ball(Vector3(0.38, 0.27, 0.24), Color.WHITE)
+		k.ball(Vector3.ONE * 0.17, Color.WHITE, Vector3(0.14, 0.08, 0)))
+
+
+static func soil_crumbs(parent: Node3D) -> MeshInstance3D:
+	return RoundKit.node(parent, "Crumbs", "shovel_crumbs", func(k: RoundKit) -> void:
+		k.ball(Vector3.ONE * 0.11, Color.WHITE, Vector3(0.18, 0.12, 0))
+		k.ball(Vector3.ONE * 0.09, Color.WHITE, Vector3(-0.16, 0.04, -0.12))
+		k.ball(Vector3.ONE * 0.13, Color.WHITE, Vector3(-0.09, -0.08, 0.08)))
+
+
 func shovel_pose(play: Dictionary, ground: TerrainGround) -> void:
 	if play.is_empty() or _seated or _mounted:
 		if not _digging.is_empty():
@@ -1062,13 +1075,8 @@ func shovel_pose(play: Dictionary, ground: TerrainGround) -> void:
 			k.rod(Vector3.LEFT * 0.15, Vector3.RIGHT * 0.15, 0.052, Color("#ff6944"))
 			for side: int in [-1, 1]:
 				k.ball(Vector3.ONE * 0.11, Color("#ff6944"), Vector3(side * 0.16, 0, 0)))
-		_clod = RoundKit.node(_figure, "Clod", "shovel_soil", func(k: RoundKit) -> void:
-			k.ball(Vector3(0.38, 0.27, 0.24), Color.WHITE)
-			k.ball(Vector3.ONE * 0.17, Color.WHITE, Vector3(0.14, 0.08, 0)))
-		_crumbs = RoundKit.node(_figure, "Crumbs", "shovel_crumbs", func(k: RoundKit) -> void:
-			k.ball(Vector3.ONE * 0.11, Color.WHITE, Vector3(0.18, 0.12, 0))
-			k.ball(Vector3.ONE * 0.09, Color.WHITE, Vector3(-0.16, 0.04, -0.12))
-			k.ball(Vector3.ONE * 0.13, Color.WHITE, Vector3(-0.09, -0.08, 0.08)))
+		_clod = soil_clod(_figure)
+		_crumbs = soil_crumbs(_figure)
 		_clod.material_override = _material(Color.WHITE)
 		_crumbs.material_override = _clod.material_override
 		_crumbs.hide()

@@ -53,7 +53,8 @@ func _process(_delta: float) -> void:
 	if not walking:
 		var cmd := rover.ground_press()
 		var deeper := cmd == null or cmd.command == RoverController.Command.DIG
-		for side: Vector2i in rover.dig_row(cell, cmd.heading if cmd != null else rover.dig_heading()):
+		var row: Array[Vector2i] = cmd.row if cmd != null else rover.dig_row(cell, rover.dig_heading())
+		for side: Vector2i in row:
 			if side != cell:
 				next[side] = State.BLOCKED if GameState.skip_side(side, deeper, true) else State.DIGGABLE
 	if _cell == cell and lit == next:

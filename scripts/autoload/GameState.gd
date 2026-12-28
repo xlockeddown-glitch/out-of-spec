@@ -3045,11 +3045,11 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 		return "Invalid rides or riding distance."
 	if not BuiltWheels.valid(data.get("rides", {}), data.get("built_rides", {})):
 		return "Invalid built rides."
-	var tools: Dictionary = data.get("diggers", {})
-	if tools.size() > guests.size() + 1:
+	var saved_diggers: Dictionary = data.get("diggers", {})
+	if saved_diggers.size() > guests.size() + 1:
 		return "Too many diggers."
-	for who: Variant in tools:
-		if not who is String or (who != HOST_PLAYER_ID and who not in guests.values()) or not tools[who] is int or tools[who] < 0 or tools[who] >= BuiltWheels.GRADES.size():
+	for who: Variant in saved_diggers:
+		if not who is String or (who != HOST_PLAYER_ID and who not in guests.values()) or not saved_diggers[who] is int or saved_diggers[who] < 0 or saved_diggers[who] >= BuiltWheels.GRADES.size():
 			return "Invalid digger."
 	var pole_problem: String = Fishing.poles_problem(data.get("fishing_poles", {}), data.get("guest_ids", {}).values())
 	if pole_problem != "":
@@ -10655,7 +10655,7 @@ func add_rover_usage(meters: float, player_id: String = "", rover_id: String = "
 		if _before_diggers and meters > 0 and not zone_rover and _player(player_id) == HOST_PLAYER_ID:
 			_before_diggers = false
 			if HOST_PLAYER_ID not in diggers:
-				post_phone("Bram: Digging's a shovel job now, Doc. Unless you want to build something.")
+				post_phone("BRAM: Digging's a shovel job now, Doc. Unless you want to build something.")
 		_award_distance_xp("drive_distance", meters, player_id, _drive_m_left)
 	steering.add_usage(meters * heat * skill_factor("steering_usage", player_id) * filaments)
 	add_tire_usage(meters * heat * SkillPaths.factor(self, "tire", player_id))
@@ -12935,7 +12935,7 @@ func _ride_bench_problem(kind: String, who: String, owned: bool, tool: bool = fa
 		return "Meet me in the bay, Doc."
 	if (diggers.has(who) if tool else FirstWheels.owns(rides, who, kind)) != owned:
 		return "Build it first, Doc." if owned else "You've got one already, Doc."
-	# A built ride used its parts. Forgetting an old guest can lower the counts.
+	# A finished build stays usable even if forgetting a guest lowers the counts.
 	if owned:
 		return ""
 	var have: Dictionary = BuiltWheels.progress(self, who, kind)
@@ -12958,7 +12958,7 @@ func calibrate_digger(player_id: String, score: int) -> String:
 		return why
 	if score < 0 or score > MinigameScore.MAX_SCORE:
 		return "Check the score, Doc."
-	var grade := BuiltWheels.GRADES.find(MinigameScore.grade_name(score))
+	var grade: int = BuiltWheels.GRADES.find(MinigameScore.grade_name(score))
 	if grade > diggers[player_id]:
 		diggers[player_id] = grade
 		diggers_changed.emit()
@@ -18631,15 +18631,36 @@ func dig(cell: Vector3i, player_id: String = "") -> String:
 	return _dig(cell, player_id, true)
 
 
+# An outline can ask about three cells every frame. Only nearby origins can cover them.
+static var _dig_span := 0
+
+
+func _built_at(at: Vector2i) -> bool:
+	if structures.is_empty():
+		return false
+	if _dig_span == 0:
+		for kind: String in Structures.kinds() + Showpieces.ids():
+			var span := Structures.footprint_size(kind, 0)
+			_dig_span = maxi(_dig_span, maxi(span.x, span.y))
+	for x: int in _dig_span:
+		for z: int in _dig_span:
+			var origin := at - Vector2i(x, z)
+			if origin in structures:
+				var rec: Dictionary = structures[origin]
+				if at in Structures.footprint(origin, rec.kind, rec.get("rot", 0)):
+					return true
+	return false
+
+
 func skip_side(at: Vector2i, deeper: bool, cached: bool = false) -> bool:
-	var cell := Vector3i(at.x, 0, at.y)
-	if cell in tilled_cells or cell in plantings or (not deeper and Structures.covers_cell(at, structures)):
+	var side := Vector3i(at.x, 0, at.y)
+	if side in tilled_cells or side in plantings or (not deeper and _built_at(at)):
 		return true
 	return (dig_problem(at, cached) if deeper else fill_problem(at)) != ""
 
 
-func digger_pass(cell: Vector3i, heading: int, deeper: bool, who: String, off: bool) -> String:
-	var grade: int = 1 if off else diggers[who]
+func digger_pass(cell: Vector3i, heading: int, deeper: bool, who: String, games_off: bool) -> String:
+	var grade: int = 1 if games_off else diggers[who]
 	var middle := Vector2i(cell.x, cell.z)
 	var cells := BuiltWheels.row(middle, heading, grade)
 	# Don't unlock an amber side by lowering or raising the middle.
@@ -18751,7 +18772,7 @@ func dig_problem(at: Vector2i, cached: bool = false) -> String:
 		return Fishing.BENCH_REFUSAL
 	if stone_pieces.has(at):
 		return STONE_IN_THE_WAY
-	if Structures.covers_cell(at, structures):
+	if _built_at(at):
 		return Structures.TAKEN_DOWN
 	var pocket: bool = not found_pockets.has(at) and (at in OrePocket.cells(world_seed) or at in new_pockets)
 	var problem: String = Terrain.dig_problem(at, dug, world_seed, stone_pieces, pocket)

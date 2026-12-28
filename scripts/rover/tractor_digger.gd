@@ -18,12 +18,13 @@ func _ready() -> void:
 	scale = Vector3.ONE * CuteLook.rover_scale
 	arm = RoundKit.node(self, "Arms", "digger_lift", _arms, Vector3(0, 0.47, -1.19))
 	scoop = RoundKit.node(arm, "Bucket", "digger_bucket", _bucket, Vector3(0, 0, -0.72))
-	soil = RoundKit.node(self, "Soil", "digger_clod", func(k: RoundKit) -> void:
-		k.ball(Vector3(0.54, 0.32, 0.35), CuteLook.CLAY)
-		k.ball(Vector3(0.28, 0.23, 0.24), CuteLook.RIM, Vector3(0.17, 0.06, 0)))
-	crumbs = RoundKit.node(self, "Dust", "digger_dust", func(k: RoundKit) -> void:
-		for i: int in 7:
-			k.ball(Vector3.ONE * (0.09 + 0.03 * (i % 3)), CuteLook.SAND, Vector3((i - 3) * 0.2, 0.17 * sin(i * 4.0), 0.16 * cos(i))))
+	soil = WalkerModel.soil_clod(self)
+	crumbs = WalkerModel.soil_crumbs(self)
+	var dirt := StandardMaterial3D.new()
+	dirt.albedo_color = CuteLook.CLAY
+	dirt.roughness = TunnelLook.MATTE_ROUGHNESS
+	soil.material_override = dirt
+	crumbs.material_override = dirt
 	pose(0, false)
 
 
@@ -73,10 +74,10 @@ func pose(t: float, fill: bool) -> void:
 	crumbs.visible = not still and dust >= 0 and dust < 1
 	if crumbs.visible:
 		crumbs.position = Vector3(0, 0.15 + dust * (1.0 - dust), -2.35)
-		crumbs.scale = Vector3.ONE * (1.0 - dust)
+		crumbs.scale = Vector3.ONE * 2.0 * (1.0 - dust)
 	var u := smoothstep(0.31 if fill else 0.54, TIP if fill else DURATION, t)
 	soil.visible = not still and t >= (0.17 if fill else BITE) and u < 1.0
 	if soil.visible:
 		var start := arm.transform * scoop.transform * Vector3(0, 0, -0.3)
 		soil.position = start.lerp(Vector3(0 if fill else 1.18, 0, -2.28), u) + Vector3.UP * u * (1 - u)
-		soil.scale = Vector3.ONE * (1.0 - 0.99 * smoothstep(0.65, 1, u))
+		soil.scale = Vector3.ONE * 1.45 * (1.0 - 0.99 * smoothstep(0.65, 1, u))
