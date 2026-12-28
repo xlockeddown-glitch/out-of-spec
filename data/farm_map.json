@@ -1,0 +1,29 @@
+{
+  "places": [
+    {"id": "farm", "kind": "home"},
+    {"id": "cal_lab", "kind": "home"},
+    {"id": "bram_bay", "kind": "work"},
+    {"id": "soil_probe", "kind": "work"},
+    {"id": "fuel_pump", "kind": "work"},
+    {"id": "notice_board", "kind": "work"},
+    {"id": "tunnel_pad", "kind": "travel"},
+    {"id": "aquifer_pad", "kind": "travel"},
+    {"id": "mine_pad", "kind": "travel"},
+    {"id": "ice_pad", "kind": "travel"},
+    {"id": "valles_pad", "kind": "travel"},
+    {"id": "olympus_pad", "kind": "travel"},
+    {"id": "polar_pad", "kind": "travel"},
+    {"id": "shuttle_terminal", "kind": "travel"},
+    {"id": "river_bank", "kind": "water"},
+    {"id": "lake_shore", "kind": "water"},
+    {"id": "pucker_shore", "kind": "water"},
+    {"id": "west_lot", "kind": "work"},
+    {"id": "south_lot", "kind": "work"},
+    {"id": "east_lot", "kind": "work"},
+    {"id": "far_south_lot", "kind": "work"},
+    {"id": "roz", "kind": "people"},
+    {"id": "rick", "kind": "people"},
+    {"id": "kestrel", "kind": "people"},
+    {"id": "odile", "kind": "people"}
+  ]
+}

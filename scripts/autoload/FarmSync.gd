@@ -59,6 +59,7 @@ const SHOWN_BY: Dictionary = {
 	&"kites_changed": ["kite_books", "kite_best", "kite_air"],
 	&"star_pictures_changed": ["star_finds", "star_night", "star_board"],
 	&"snow_play_changed": ["snow_play"],
+	&"knock_stones_changed": ["knock_stones"],
 	&"old_shapes_changed": ["old_shapes"],
 	&"crockery_changed": ["crockery"],
 	&"skill_picks_changed": ["skill_picks"],
@@ -135,6 +136,7 @@ const SHOWN_BY: Dictionary = {
 	&"lifts_changed": ["lifts_repaired", "deepest_depth"],
 	&"lab_sitter_changed": ["lab_sitter"],
 	&"pets_changed": ["player_pets"],
+	&"pitch_changed": ["pitch_book", "pitch_runs"],
 	&"fetch_changed": ["fetch_books", "fetch_runs"],
 	&"show_tarantulas_changed": ["show_tarantulas"],
 	&"shuttle_license_changed": ["shuttle_licensed"],
@@ -178,15 +180,16 @@ const SHOWN_BY: Dictionary = {
 	&"vent_spider_changed": ["vent_spider_lost_day", "pack_wrapped"],
 	&"letters_changed": ["letters"],
 	&"rides_changed": ["rides"],
+	&"built_rides_changed": ["built_rides"],
 	&"ride_charge_changed": ["ride_used"],
 	&"carts_changed": ["carts"],
 	&"fishing_poles_changed": ["fishing_poles"],
 	&"fish_paid_changed": ["fish_paid"],
 }
 ## Shown fields that farm_to_dict() leaves out (just for this visit); update() adds them to "before".
-const VISIT_ONLY: Array[String] = ["maybe_holder", "well_crew", "hut_holder", "kite_air", "gnat_jars", "fetch_runs"]
+const VISIT_ONLY: Array[String] = ["maybe_holder", "well_crew", "hut_holder", "kite_air", "gnat_jars", "fetch_runs", "pitch_runs"]
 ## These also show the day.
-const SHOW_THE_DAY: Array[StringName] = [&"skipping_changed", &"nails_changed", &"snow_play_changed", &"old_shapes_changed", &"forage_changed", &"meetings_changed", &"npc_moods_changed", &"molt_changed", &"enclosures_changed", &"fissures_changed", &"jobs_changed", &"larder_changed", &"maybe_changed", &"marmalade_changed", &"drift_exposure_changed", &"door_changed", &"groundfall_changed", &"transfer_changed", &"credential_changed", &"sticks_changed", &"certainty_changed", &"quiet_changed", &"recal_changed", &"line_changed", &"star_pictures_changed"]
+const SHOW_THE_DAY: Array[StringName] = [&"skipping_changed", &"nails_changed", &"snow_play_changed", &"knock_stones_changed", &"old_shapes_changed", &"forage_changed", &"meetings_changed", &"npc_moods_changed", &"molt_changed", &"enclosures_changed", &"fissures_changed", &"jobs_changed", &"larder_changed", &"maybe_changed", &"marmalade_changed", &"drift_exposure_changed", &"door_changed", &"groundfall_changed", &"transfer_changed", &"credential_changed", &"sticks_changed", &"certainty_changed", &"quiet_changed", &"recal_changed", &"line_changed", &"star_pictures_changed"]
 ## The variables some of them carry.
 const CARRIES: Dictionary = {
 	&"molt_changed": ["molt_progress", "molt_stage"], &"silk_changed": ["optical_silk_spools"],
@@ -224,6 +227,7 @@ static func snapshot(farm: Node = GameState) -> Dictionary:
 	taken["maybe_holder"] = farm.maybe_holder  # Guests only, never a save (slice 376).
 	taken["hut_holder"] = farm.hut_holder
 	taken["gnat_jars"] = farm.gnat_jars.duplicate(true)
+	taken["pitch_runs"] = farm.pitch_runs.duplicate(true)
 	taken["fetch_runs"] = farm.fetch_runs.duplicate(true)
 	taken["kite_air"] = farm.kite_air.duplicate(true)
 	taken["well_crew"] = (farm.well_crew as Dictionary).duplicate()  # The same: who is on the drill rig.
@@ -249,6 +253,16 @@ static func snapshot(farm: Node = GameState) -> Dictionary:
 static func marks_of(taken: Dictionary) -> Dictionary:
 	var out: Dictionary = {}
 	for field: String in taken:
+		if field == "built_rides":
+			# Keep exact meters in saves and joins. Send parts at badge changes and refill.
+			var badges: Array = []
+			for who: String in taken[field]:
+				for kind: String in taken[field][who]:
+					var pair: Array = taken[field][who][kind]
+					var capacity: float = BuiltWheels.RIDES[kind].ranges[pair[0]]
+					badges.append([who, kind, pair[0], floori(10.0 * pair[1] / capacity)])
+			out[field] = [hash(badges)]
+			continue
 		out[field] = [taken[field].size(), hash(taken[field])] if field in GROWS else [hash(taken[field])]
 	return out
 
@@ -353,6 +367,7 @@ static func update(bytes: PackedByteArray, farm: Node = GameState) -> String:
 	before["maybe_holder"] = farm.maybe_holder
 	before["hut_holder"] = farm.hut_holder
 	before["gnat_jars"] = farm.gnat_jars.duplicate(true)
+	before["pitch_runs"] = farm.pitch_runs.duplicate(true)
 	before["fetch_runs"] = farm.fetch_runs.duplicate(true)
 	before["kite_air"] = farm.kite_air.duplicate(true)
 	before["well_crew"] = (farm.well_crew as Dictionary).duplicate()
@@ -537,8 +552,10 @@ static func _renew_relay_certificates(farm: Node) -> void:
 
 ## Whether a variable is not as it was. One that is not in `before` did not come, so it is.
 static func _changed(farm: Node, before: Dictionary, field: String) -> bool:
+	if field == "pitch_runs" and before.has(field):
+		return GameState.Shoes.timeless(farm.pitch_runs) != GameState.Shoes.timeless(before.pitch_runs)
 	if field == "fetch_runs" and before.has(field):
-		return PetFetch.timeless(farm.fetch_runs) != PetFetch.timeless(before[field])
+		return PetFetch.timeless(farm.get(field)) != PetFetch.timeless(before[field])
 	return before.has(field) and farm.get(field) != before[field]
 
 

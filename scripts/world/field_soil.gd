@@ -21,6 +21,16 @@ const LAND_DOWN_M: float = 0.17
 const CLODS_A_CELL: int = 3
 const _CLOD_COLORS: Array[Color] = [Color("#C98358"), Color("#B56A45"), Color("#D79A70"), Color("#A67468")]
 
+## Open ways through the fence, in meters from the center of the field.
+const GATES: Array[Vector2] = [Vector2(-9, -2.5), Vector2(5, 9), Vector2(9, -5), Vector2(5, -9)]
+
+
+## The heap under an old crop outside the fence: its height, and how far it reaches before the grass takes over, m. [PLACEHOLDER]
+const MOUND_M: float = 0.12
+## A crop has a clump of soil of its own under it, which stands this far down in the mound.
+const CROP_IN_MOUND_M: float = 0.07
+const MOUND_OUT_M: float = 0.98
+
 ## The lip of earth round the plot: its highest point and how far it reaches out over the grass, m. [PLACEHOLDER]
 const LIP_M: float = 0.07
 const LIP_OUT_M: float = 0.55
@@ -31,7 +41,7 @@ const _TILLED_X: Array[float] = [-1.0, -0.72, -0.3, 0.3, 0.72, 1.0]
 const _PACKED_XZ: Array[float] = [-1.0, -0.86, -0.62, -0.2, 0.2, 0.62, 0.86, 1.0]
 const _STEPS_A_ROW: int = 8
 
-## Red is 1 where a cell is tilled, one pixel a cell of GameState.PLOT.
+## Red is 1 where a cell is tilled, one pixel a cell of GameState.FIELD.
 var texture: ImageTexture
 var _picture: Image
 ## One batch for the whole plot, or null outside play. A tilled cell's own few are moved, no other's.
@@ -41,19 +51,19 @@ var _top: float = 0.0
 
 
 func _init() -> void:
-	_picture = Image.create_empty(GameState.PLOT.size.x, GameState.PLOT.size.y, false, Image.FORMAT_R8)
+	_picture = Image.create_empty(GameState.FIELD.size.x, GameState.FIELD.size.y, false, Image.FORMAT_R8)
 	texture = ImageTexture.create_from_image(_picture)
 
 
 ## Shows the cell as tilled or not. Call show_cells() after the last one.
 func mark(cell: Vector3i, tilled: bool) -> void:
-	var at: Vector2i = Vector2i(cell.x, cell.z) - GameState.PLOT.position
+	var at: Vector2i = Vector2i(cell.x, cell.z) - GameState.FIELD.position
 	if cell.y == 0 and Rect2i(Vector2i.ZERO, _picture.get_size()).has_point(at):
 		_picture.set_pixelv(at, Color(1.0 if tilled else 0.0, 0.0, 0.0))
 
 
 func is_marked(cell: Vector3i) -> bool:
-	return _picture.get_pixelv(Vector2i(cell.x, cell.z) - GameState.PLOT.position).r > 0.5
+	return _picture.get_pixelv(Vector2i(cell.x, cell.z) - GameState.FIELD.position).r > 0.5
 
 
 func show_cells() -> void:
@@ -129,7 +139,7 @@ func build_clods(grid: GridMap, top: float) -> void:
 	batch.transform_format = MultiMesh.TRANSFORM_3D
 	batch.use_colors = true
 	batch.mesh = shape
-	batch.instance_count = GameState.PLOT.get_area() * CLODS_A_CELL
+	batch.instance_count = GameState.FIELD.get_area() * CLODS_A_CELL
 	clods = MultiMeshInstance3D.new()
 	clods.name = "FieldClods"
 	clods.multimesh = batch
@@ -141,11 +151,11 @@ func build_clods(grid: GridMap, top: float) -> void:
 
 ## Lays the clods of one cell as its soil is now.
 func lay_clods(cell: Vector3i) -> void:
-	var at: Vector2i = Vector2i(cell.x, cell.z) - GameState.PLOT.position
-	if clods == null or cell.y != 0 or not Rect2i(Vector2i.ZERO, GameState.PLOT.size).has_point(at):
+	var at: Vector2i = Vector2i(cell.x, cell.z) - GameState.FIELD.position
+	if clods == null or cell.y != 0 or not Rect2i(Vector2i.ZERO, GameState.FIELD.size).has_point(at):
 		return
 	var tilled: bool = is_marked(cell)
-	var first: int = (at.y * GameState.PLOT.size.x + at.x) * CLODS_A_CELL
+	var first: int = (at.y * GameState.FIELD.size.x + at.x) * CLODS_A_CELL
 	var middle: Vector3 = _grid.map_to_local(cell)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(cell) + (1 if tilled else 0)
@@ -166,6 +176,13 @@ func lay_clods(cell: Vector3i) -> void:
 				middle.x + x * _grid.cell_size.x * 0.5, _top + high - thick * 0.5, middle.z + z * _grid.cell_size.z * 0.5)))
 		var color: Color = _CLOD_COLORS[rng.randi_range(0, 2 if tilled else 3)].darkened(0.30 if tilled else 0.10)
 		clods.multimesh.set_instance_color(first + i, color.darkened(rng.randf_range(0.0, 0.15)).srgb_to_linear())
+
+
+static func gate_gap(at: Vector2) -> float:
+	var gap: float = INF
+	for gate: Vector2 in GATES:
+		gap = minf(gap, at.distance_to(gate.clampf(-8.0, 8.0)))
+	return gap
 
 
 ## The lip round a plot whose first corner lies at `corner` in the world and which is `span` large. Its origin is that corner.
@@ -189,7 +206,7 @@ static func lip_mesh(corner: Vector2, span: Vector2) -> ArrayMesh:
 		out = Vector2(signf(out.x) if absf(out.x) > 0.999 else 0.0, signf(out.y) if absf(out.y) > 0.999 else 0.0).normalized()
 		var rough: float = noise.get_noise_2dv(edge)
 		var wide: float = LIP_OUT_M * clampf(0.62 + 1.5 * rough, 0.22, 1.0)
-		var free: float = smoothstep(0.0, LIP_CLEAR_M, BiomeData.road_gap(corner + edge) - BiomeData.ROAD_HALF_M)
+		var free: float = smoothstep(0.0, LIP_CLEAR_M, gate_gap(corner + edge) - BiomeData.ROAD_HALF_M)
 		var high: float = LIP_M * clampf(0.55 + 1.4 * noise.get_noise_2dv(edge * 1.3 + Vector2(90.0, 0.0)), -0.1, 1.0)
 		for part: Vector2 in ACROSS:
 			var at: Vector2 = edge + out * wide * part.x
@@ -205,6 +222,40 @@ static func lip_mesh(corner: Vector2, span: Vector2) -> ArrayMesh:
 	tool.generate_normals()
 	var material := StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo = true
+	material.roughness = 1.0
+	tool.set_material(material)
+	return tool.commit()
+
+
+## A low round heap of the field's soil. Its rim is uneven and thins out over the grass, so no edge shows.
+static func mound_mesh() -> ArrayMesh:
+	const STEPS: int = 36
+	# How far out each ring lies, as a part of the reach, and how thick the soil is there.
+	const RINGS: Array[Vector2] = [Vector2(0.0, 1.0), Vector2(0.3, 1.0), Vector2(0.5, 1.0), Vector2(0.66, 1.0), Vector2(0.8, 0.85), Vector2(0.9, 0.45), Vector2(1.0, 0.0)]
+	var noise := FastNoiseLite.new()
+	noise.seed = 774
+	noise.frequency = 0.9
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for ring: Vector2 in RINGS:
+		for i: int in STEPS:
+			var way := Vector2.from_angle(TAU * i / STEPS)
+			var at: Vector2 = way * ring.x * MOUND_OUT_M * (0.86 + 0.28 * noise.get_noise_2dv(way * 1.4))
+			var rough: float = noise.get_noise_2dv(at * 2.5 + Vector2(40.0, 0.0))
+			var color: Color = Color("#8E5038").lerp(Color("#B87048"), clampf(0.35 + 0.9 * rough + 0.25 * ring.x, 0.0, 1.0)).srgb_to_linear()
+			color.a = ring.y
+			tool.set_color(color)
+			tool.add_vertex(Vector3(at.x, MOUND_M * smoothstep(1.0, 0.25, ring.x) + 0.012, at.y))
+	for ring: int in RINGS.size() - 1:
+		for i: int in STEPS:
+			var here: int = ring * STEPS + i
+			var next: int = ring * STEPS + (i + 1) % STEPS
+			for point: int in [here, here + STEPS, next, next, here + STEPS, next + STEPS]:
+				tool.add_index(point)
+	tool.generate_normals()
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.roughness = 1.0
 	tool.set_material(material)
 	return tool.commit()

@@ -63,7 +63,7 @@ func _play(gs: GameStateScript, from_day: int, days: int) -> void:
 		gs._tick_molt(0.001)
 		gs.calibrate(gs.unit_ids()[day % gs.unit_ids().size()])
 		gs.add_tire_usage(1000.0 / 3.0)
-		var cell := Vector3i(day, 0, -day)
+		var cell := Vector3i(day % 8 - 4, 0, day / 8 - 4)
 		if gs.till(cell):
 			gs.plant_crop(cell)
 		if not gs.job_board.is_empty():
@@ -153,6 +153,8 @@ func _count(gs: GameStateScript) -> Dictionary:
 
 
 func test_every_saved_variable_has_a_signal_or_is_named_as_without() -> String:
+	if FarmSync.SHOWN_BY.get(&"built_rides_changed") != ["built_rides"]:
+		return "The workbench needs its own signal."
 	var shown: Array = NO_SIGNAL + NEWS
 	for fields: Array in FarmSync.SHOWN_BY.values():
 		shown += fields
@@ -162,6 +164,7 @@ func test_every_saved_variable_has_a_signal_or_is_named_as_without() -> String:
 	expected.append("hut_holder")
 	expected.append("kite_air")
 	expected.append("fetch_runs")
+	expected.append("pitch_runs")
 	expected.append("gnat_jars")
 	expected.append("well_crew")  # Guests only: who is on the drill rig.
 	gs.free()
@@ -169,6 +172,23 @@ func test_every_saved_variable_has_a_signal_or_is_named_as_without() -> String:
 		if shown.count(field) != 1:
 			return "'%s' must be in exactly one of SHOWN_BY, NEWS and NO_SIGNAL." % field
 	return "" if shown.size() == expected.size() else "A listed variable is not shared."
+
+
+func test_guest_sees_knock_stones_once_per_change() -> String:
+	return _as_guest(func(host: GameStateScript, guest: GameStateScript, bytes: PackedByteArray) -> String:
+		var problem: String = FarmSync.join(bytes, guest)
+		if problem != "":
+			return problem
+		var counts: Dictionary = _count(guest)
+		host.knock_stones = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 3] } }
+		bytes = FarmSync.capture(host)
+		for i: int in 2:
+			problem = FarmSync.update(bytes, guest)
+			if problem != "":
+				return problem
+			if guest.knock_stones != host.knock_stones or counts.get("knock_stones_changed", 0) != 1:
+				return "Guest needs both opened stones and one signal after update %d." % (i + 1)
+		return "")
 
 
 func test_guest_has_the_hosts_farm_after_join_and_update() -> String:

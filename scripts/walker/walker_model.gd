@@ -212,6 +212,7 @@ func _build_cute() -> void:
 var _finder: MeshInstance3D
 var _ride_slot: ModelSlot
 const RIDE_MODELS := {
+	FirstWheels.TRAIL: "res://assets/voxels_cute/trail_board.glb",
 	FirstWheels.BOARD: "res://assets/voxels_cute/skateboard.glb",
 	FirstWheels.SCOOTER: "res://assets/voxels_cute/kick_scooter.glb",
 	FirstWheels.ELECTRIC: "res://assets/voxels_cute/electric_scooter.glb",
@@ -262,9 +263,9 @@ func show_gear(who: String) -> void:
 		if _stem != null:
 			_stem.rotation = Vector3(PI / 2.0, 0, 0)
 		var turn := Basis(Vector3.BACK, -0.38) * Basis(Vector3.RIGHT, -PI / 2.0)
-		var electric: bool = kind == FirstWheels.ELECTRIC
-		var strap: float = 0.65 if electric else 0.78
-		_ride_slot.transform = Transform3D(turn.scaled(Vector3.ONE * strap), Vector3(0, 0.77 if electric else 0.91, 0.88))
+		var powered: bool = FirstWheels.powered(kind)
+		var strap: float = 0.65 if powered else 0.78
+		_ride_slot.transform = Transform3D(turn.scaled(Vector3.ONE * strap), Vector3(0, 0.77 if powered else 0.91, 0.88))
 
 
 func show_finder(held: bool) -> void:
@@ -1104,7 +1105,9 @@ func _gather_pose(play: Dictionary) -> void:
 		_gather = play
 		var toward: Vector3 = to_local(ForageView._ground(play.find.at))
 		_figure.rotation.y = atan2(-toward.x, -toward.z)
-		if lift and play.find.has("shape"):
+		if lift and play.find.has("knock"):
+			_find_piece = RoundKit.node(self, "Find", "knock_prize%d" % play.find.knock, KnockStonesView.crystal.bind(play.find.knock, Vector3.ZERO))
+		elif lift and play.find.has("shape"):
 			_find_piece = RoundKit.node(self, "Find", "shape%d" % play.find.shape, OldShapesView.stone.bind(play.find.shape))
 			_find_piece.rotation.x = PI / 2
 		elif lift:
@@ -1119,12 +1122,13 @@ func _gather_pose(play: Dictionary) -> void:
 	var sweep: float = 0
 	if not still and play.phase in ["brush", "dig", "lucky"]:
 		sweep = sin(t * 6.6 * MinigameSettings.speed_factor(play.mode))
-	if play.find.has("shape"):
+	if play.find.has("shape") or play.find.has("knock"):
 		pose_leg(1, -1.2 * bend, 0)
 	pose_upper(0.1 * rise - 0.15 * bend, Vector3(-0.68 * bend, sweep * 0.23, 0), Vector3.ONE)
 	pose_head(Vector3(-0.24 * bend + 0.3 * rise, 0, 0.1 * rise))
 	for side: int in 2:
-		pose_arm(side, 0.94 * bend + (2.48 if cheer else 1.12) * rise, 0.33 + 0.24 * sweep, 0.28, 0)
+		var tap := maxf(0, sin(age * 7)) * 0.54 if side == 1 and play.phase == "tap" and not still else 0.0
+		pose_arm(side, tap + 0.94 * bend + (2.48 if cheer else 1.12) * rise, 0.33 + 0.24 * sweep, 0.28, 0)
 	if lift:
 		var hand: Vector3 = _hands[1].global_position
 		var goal: Vector3 = hand + Vector3.UP * (0.36 if cheer else 0.05)

@@ -93,6 +93,8 @@ const float STEP_BY[6] = { 0.0, 0.22, 0.0, 0.10, 0.18, 0.14 };
 
 // Half of the farm plot (BiomeData.PLOT_HALF_M).
 const float PLOT_M = 12.0;
+const float FIELD_M = 8.0;
+uniform vec4 gate_strips[5];
 
 varying float bank;
 // On the rise past the land's edge: 1 at its foot, 2 at its top. 0 everywhere else.
@@ -220,15 +222,15 @@ vec3 turned_soil(vec2 at, float high, float pixel) {
 }
 
 // How far `at` lies inside the tilled cells (m, up to 1), or below 0 how far outside them. `cell` is the cell it is in.
-// The plot is 12 cells each way, 6 of them on either side of the middle; off it nothing is tilled.
+// The plot is 8 cells each way, 4 of them on either side of the middle; off it nothing is tilled.
 float tilled_margin(vec2 at, vec2 cell) {
-	ivec2 here = ivec2(cell + 0.5 * PLOT_M);
-	bool worked = texelFetch(tilled_cells, clamp(here, ivec2(0), ivec2(int(PLOT_M) - 1)), 0).r > 0.5;
+	ivec2 here = ivec2(cell + 0.5 * FIELD_M);
+	bool worked = texelFetch(tilled_cells, clamp(here, ivec2(0), ivec2(int(FIELD_M) - 1)), 0).r > 0.5;
 	float near = 1.0;
 	for (int i = 0; i < 9; i++) {
 		ivec2 step_to = ivec2(i % 3, i / 3) - 1;
 		ivec2 next = here + step_to;
-		bool on_plot = all(greaterThanEqual(next, ivec2(0))) && all(lessThan(next, ivec2(int(PLOT_M))));
+		bool on_plot = all(greaterThanEqual(next, ivec2(0))) && all(lessThan(next, ivec2(int(FIELD_M))));
 		bool other = on_plot && texelFetch(tilled_cells, next, 0).r > 0.5;
 		if (other != worked) {
 			vec2 off = abs(at - 2.0 * (cell + vec2(step_to)) - 1.0) - 1.0;
@@ -378,7 +380,7 @@ void vertex() {
 			VERTEX.y = soil_top - low - sunk;
 		}
 	} else if (under_field_m > 0.0) {
-		vec2 inside = PLOT_M - abs((MODEL_MATRIX * vec4(VERTEX, 1.0)).xz);
+		vec2 inside = FIELD_M - abs((MODEL_MATRIX * vec4(VERTEX, 1.0)).xz);
 		VERTEX.y -= under_field_m * clamp(min(inside.x, inside.y), 0.0, 1.0);
 	}
 	world_at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -463,15 +465,27 @@ void fragment() {
 		}
 		vec2 uv = 0.5 + at / (2.0 * max(half_m, 1.0));
 		float inset = half_m > 0.0 ? texture(path_field, uv).r * 2.0 - 1.0 : -1.0;
+		// Worn earth from the roads and board to the gates, outside the path map.
+		float yard = max(abs(at.x), abs(at.y));
+		float worn_way = 0.0;
+		if (yard > FIELD_M && yard < PLOT_M + 1.5 && gate_strips[0].x != 0.0) {
+			for (int i = 0; i < 5; i++) {
+				vec2 off = at - gate_strips[i].xy;
+				vec2 run = gate_strips[i].zw - gate_strips[i].xy;
+				float gap = length(off - run * clamp(dot(off, run) / dot(run, run), 0.0, 1.0));
+				float width = i == 4 ? 0.65 : 1.15;
+				worn_way = max(worn_way, 1.0 - smoothstep(width - 0.52, width + 0.3, gap + 0.35 * lump.b));
+			}
+		}
 		// The lawn (slice 551) grows in clumps on bare soil: thin where people walk and drive, and at its border it
 		// stops in tufts and crumbs. How thick it stands is a height too, so the light shows it.
 		float grown = 0.0;
 		if (green > 0.01) {
 			float broad = 0.5 + 1.1 * swell.b;
 			float clump = value_noise(vec2(0.8 * at.x + 0.6 * at.y, 0.8 * at.y - 0.6 * at.x) * 0.36 + 11.3);
-			float plot = max(abs(at.x), abs(at.y)) - PLOT_M;
+			float plot = abs(yard - (FIELD_M + 1.0));
 			float trodden = max(smoothstep(-0.95, -0.1, inset), 1.0 - smoothstep(0.2, 1.7, plot));
-			float grow = 2.9 * green - 0.42 + 1.1 * (broad - 0.5) - 2.2 * smoothstep(0.62, 0.95, 1.0 - clump) - 0.85 * trodden;
+			float grow = 2.9 * green - 0.42 + 1.1 * (broad - 0.5) - 2.2 * smoothstep(0.62, 0.95, 1.0 - clump) - 0.85 * trodden - 2.4 * worn_way;
 			vec3 tufts = grass_tufts(at, grow);
 			grown = smoothstep(0.0, 0.05 + 2.0 * pixel, tufts.x);
 			float dome = smoothstep(0.0, 0.6, tufts.x);
@@ -485,6 +499,7 @@ void fragment() {
 			bare *= mix(1.0, 0.74, smoothstep(-0.16, 0.0, tufts.x));
 			float bright = clamp(dot(COLOR.rgb, vec3(0.3, 0.6, 0.1)) / max(dot(mix(bare, biome_colours[2], green), vec3(0.3, 0.6, 0.1)), 0.01), 0.8, 1.25);
 			ground = mix(bare, grass, grown) * bright;
+			ground = mix(ground, soil_rose.rgb * (0.85 + 0.32 * swell.b), worn_way * 0.70);
 			turf = 0.03 * grown + 0.07 * grown * dome + 0.62 * clump * grown;
 		}
 		// Snow, grass and sand lie on the ground, so their edge has a thickness, with shade at its foot.

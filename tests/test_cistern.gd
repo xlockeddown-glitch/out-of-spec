@@ -11,7 +11,7 @@ func _make_state(plots: int = 4) -> GameStateScript:
 	gs.set_world_seed(424242)
 	gs.credits = 100000
 	for i: int in plots:
-		var cell := Vector3i(i, 0, 0)
+		var cell := Vector3i(i % 4, 0, -(i / 4))
 		gs.till(cell)
 		gs.plant_crop(cell)
 	return gs
@@ -98,8 +98,8 @@ func test_the_morning_refills_once_per_day_through_the_clock() -> String:
 	GameClock.elapsed_days = 1.5
 	GameState.credits = 100000
 	for i: int in 6:
-		GameState.till(Vector3i(i, 0, 5))
-		GameState.plant_crop(Vector3i(i, 0, 5))
+		GameState.till(Vector3i(i - 3, 0, 3))
+		GameState.plant_crop(Vector3i(i - 3, 0, 3))
 	GameState.cistern_liters = 100.0
 	var problem: String = ""
 	# Short of the morning it only runs down.
@@ -316,10 +316,17 @@ func test_the_player_is_told_why_nothing_grows() -> String:
 func test_a_full_plot_for_a_day_does_not_empty_it_on_current_numbers() -> String:
 	var gs: GameStateScript = _make_state(0)
 	gs.credits = 1000000
+	# A full old save still draws for all 144 crops.
+	gs.till(Vector3i.ZERO)
+	gs.plant_crop(Vector3i.ZERO)
 	for i: int in 144:
 		var cell := Vector3i(i % 12 - 6, 0, int(floorf(i / 12.0)) - 6)
-		gs.till(cell)
-		gs.plant_crop(cell)
+		if gs.field_problem(cell) == "":
+			gs.till(cell)
+			gs.plant_crop(cell)
+		else:
+			gs.tilled_cells[cell] = true
+			gs.plantings[cell] = gs.plantings[Vector3i.ZERO].duplicate()
 	var growing: int = gs.growing_plots()
 	if growing != 144:
 		gs.free()

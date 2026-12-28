@@ -254,6 +254,7 @@ func _ready() -> void:
 	GameState.loadouts_changed.connect(_retag_friends)
 	GameState.skill_leveled.connect(_retag_friends.unbind(3))
 	GameState.skill_leveled.connect(_on_skill_leveled)
+	add_child(BuiltWheels.Watch.new(_toast, _toast))
 	CoopSession.player_joined.connect(_retag_friends.unbind(1))
 	CoopSession.player_left.connect(_retag_friends.unbind(1))
 	if area.id in HandMining.NODES or Meetings.has_room(area.id):

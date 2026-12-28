@@ -28,7 +28,8 @@ func test_each_tool_and_seed_has_its_own_picture() -> String:
 				bar._crop = crop
 				pictures[crop] = bar._picture(tool)
 		else:
-			pictures[FarmTools.NAMES[tool].to_lower()] = bar._picture(tool)
+			var id: String = FarmTools.NAMES[tool].to_lower()
+			pictures["trail" if id == "trail board" else id] = bar._picture(tool)
 	bar.free()
 	var grey: Dictionary[String, PackedByteArray] = {}
 	for id: String in pictures:

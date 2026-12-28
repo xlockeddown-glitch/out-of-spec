@@ -160,7 +160,7 @@ func _check_crops(gs: GameStateScript) -> String:
 		return "A sale gives XP by its price, got %d." % gs.skill_xp("agronomy")
 	if gs.sell_harvest_to_lin() != 0 or gs.action_count("sell_crop") != 1:
 		return "An empty bin is no sale."
-	if gs.plant_crop(Vector3i(9, 0, 9)) == "" or gs.action_count("plant_crop") != 1:
+	if gs.plant_crop(Vector3i(-3, 0, -3)) == "" or gs.action_count("plant_crop") != 1:
 		return "A planting that fails is not counted."
 	return "" if gs.crop_xp() == planted + harvested + sold else "All of it is crop XP: %d" % gs.crop_xp()
 
@@ -188,8 +188,8 @@ func test_the_count_is_each_player_s_and_tells_crops_apart() -> String:
 
 func _check_count(gs: GameStateScript) -> String:
 	gs.till(Vector3i(3, 0, 3))
-	gs.till(Vector3i(4, 0, 3), GUEST)
-	gs.till(Vector3i(5, 0, 3), GUEST)
+	gs.till(Vector3i(-4, 0, 3), GUEST)
+	gs.till(Vector3i(-3, 0, 3), GUEST)
 	_grow(gs, GUEST)
 	gs.harvest_crop(CELL, GUEST)
 	gs.sell_harvest_to_lin()

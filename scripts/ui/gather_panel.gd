@@ -4,6 +4,7 @@ extends Control
 signal done(words: String)
 
 var _cancel: StringName
+var _cancel_args: Array = []
 var _lesson: String
 var _key: String
 var _panel: PanelContainer
@@ -99,7 +100,7 @@ func close(words: String = "") -> void:
 	if _waiting:
 		FarmCommands.cancel_wait()
 	if _pending:
-		FarmCommands.request(_cancel)
+		FarmCommands.request(_cancel, _cancel_args)
 	RoverController.input_blocked = _blocked
 	if is_instance_valid(_before) and _before.is_visible_in_tree():
 		_before.grab_focus()

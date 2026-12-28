@@ -34,7 +34,7 @@ func _farm(body: Callable) -> String:
 ## `count` planted plots, all but the first at 40 %, that one at 38 %.
 func _plant(farm: GameStateScript, count: int) -> void:
 	for x: int in count:
-		var cell := Vector3i(x, 0, 5)
+		var cell := Vector3i(x % 8 - 4, 0, x / 8 - 4)
 		farm.tilled_cells[cell] = true
 		farm.plant_crop(cell)
 		farm.plantings[cell]["setpoint"] = 0.38 if x == 0 else 0.4

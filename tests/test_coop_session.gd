@@ -228,7 +228,7 @@ func test_cells_and_names_arrive() -> String:
 	var host: Node = _host()
 	var guest: Node = _guest(host)
 	var host_farm: Node = host.commands.state
-	var cell := Vector3i(GameStateScript.PLOT.position.x, 0, GameStateScript.PLOT.position.y)
+	var cell := Vector3i(GameStateScript.FIELD.position.x, 0, GameStateScript.FIELD.position.y)
 	host_farm.park_rover(host_farm.rover_for("player_2"), Transform3D(Basis.IDENTITY, Vector3((cell.x + 0.5) * Terrain.CELL_M, 0.05, (cell.z + 0.5) * Terrain.CELL_M)))
 	var tilled: Array = _request(guest, &"till", [cell])
 	_until(func() -> bool: return not tilled.is_empty())

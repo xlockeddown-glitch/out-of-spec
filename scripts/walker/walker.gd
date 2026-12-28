@@ -148,7 +148,7 @@ func _roll(who: String, here: Vector2, to: Vector3, delta: float) -> Vector3:
 	var uphill: float = rad_to_deg(atan2(-normal.dot(forward), normal.y))
 	running = false
 	var kind: String = CoopWalkers.rolling[who]
-	var empty: bool = kind == FirstWheels.ELECTRIC and GameState.ride_charge(who) == 0.0
+	var empty: bool = FirstWheels.powered(kind) and GameState.ride_charge(who, kind) == 0.0
 	return forward * road.coast(kind, to.length(), uphill, delta, empty)
 
 

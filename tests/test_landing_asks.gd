@@ -113,7 +113,7 @@ func _hold_row(gs: Node, tilled: int = 0) -> void:
 
 
 func _till(gs: Node, count: int) -> void:
-	var plot: Rect2i = gs.PLOT
+	var plot: Rect2i = gs.FIELD
 	for x: int in range(plot.position.x, plot.end.x):
 		for z: int in range(plot.position.y, plot.end.y):
 			if count > 0 and gs.till(Vector3i(x, 0, z), HOST):

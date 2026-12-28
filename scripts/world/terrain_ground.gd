@@ -392,7 +392,7 @@ func _with_plot_corners(chunk: Vector2i) -> PackedInt32Array:
 	if half_m != Terrain.HALF_M:
 		return faces
 	var side: int = CHUNK_M + 1
-	for corner: Vector2i in [GameState.PLOT.position * 2, GameState.PLOT.end * 2 - Vector2i.ONE]:
+	for corner: Vector2i in [GameState.FIELD.position * 2, GameState.FIELD.end * 2 - Vector2i.ONE]:
 		var at: Vector2i = corner - chunk
 		if Rect2i(0, 0, CHUNK_M, CHUNK_M).has_point(at):
 			var here: int = at.x * side + at.y

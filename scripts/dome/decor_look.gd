@@ -190,6 +190,8 @@ class SmallFarm extends Node3D:
 			area = area.merge(ground)
 			built.append([ground, kind])
 		for cell: Vector3i in GameState.tilled_cells:
+			if GameState.field_problem(cell) != "" and not GameState.plantings.has(cell):
+				continue
 			area = area.expand((Vector2(cell.x, cell.z) + Vector2(0.5, 0.5)) * Terrain.CELL_M)
 		var side: float = maxf(LEAST_M, maxf(area.size.x, area.size.y) + 12.0)
 		var scale_by: float = BOARD_M / side
@@ -198,6 +200,8 @@ class SmallFarm extends Node3D:
 			return Vector3(from.x, up, from.y)
 		var shapes := Shapes.new()
 		for cell: Vector3i in GameState.tilled_cells:
+			if GameState.field_problem(cell) != "" and not GameState.plantings.has(cell):
+				continue
 			shapes.box(place.call((Vector2(cell.x, cell.z) + Vector2(0.5, 0.5)) * Terrain.CELL_M, 0.004), Vector3(1.8 * scale_by, 0.008, 1.8 * scale_by), MARS_DARK)
 			if GameState.plantings.has(cell):
 				shapes.box(place.call((Vector2(cell.x, cell.z) + Vector2(0.5, 0.5)) * Terrain.CELL_M, 0.012), Vector3(1.0 * scale_by, 0.016, 1.0 * scale_by), LEAF)

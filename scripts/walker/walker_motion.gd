@@ -108,12 +108,12 @@ func shows_meter() -> bool:
 	return is_tapping() or (_reading_s > 0.0 and not carries)
 
 
-const WHEEL_RADIUS_M := {FirstWheels.BOARD: 0.11, FirstWheels.SCOOTER: 0.14, FirstWheels.ELECTRIC: 0.17}
+const WHEEL_RADIUS_M := {FirstWheels.TRAIL: 0.18, FirstWheels.BOARD: 0.11, FirstWheels.SCOOTER: 0.14, FirstWheels.ELECTRIC: 0.17}
 
 
 func ride(model: WalkerModel, kind: String, delta: float) -> void:
-	var board: bool = kind == FirstWheels.BOARD
-	var powered: bool = kind == FirstWheels.ELECTRIC and GameState.ride_charge(model._carrier) > 0.0
+	var board: bool = kind in [FirstWheels.BOARD, FirstWheels.TRAIL]
+	var powered: bool = FirstWheels.powered(kind) and GameState.ride_charge(model._carrier, kind) > 0.0
 	var still: bool = GameSettings.reduced_effects()
 	var speed: float = absf(model.speed_mps)
 	var yaw: float = model.global_rotation.y
@@ -122,6 +122,14 @@ func ride(model: WalkerModel, kind: String, delta: float) -> void:
 	_lean = 0.0 if still else move_toward(_lean, clampf(turn * 0.04, -0.17, 0.17), delta)
 	bump_s = maxf(0.0, bump_s - delta)
 	var hop: float = 0.0 if still else 0.06 * sin(PI * bump_s / 0.26)
+	if not still and kind == FirstWheels.TRAIL and speed > MOVING_MPS:
+		var road: FirstWheels = CoopWalkers.roads.get(model._carrier)
+		if road != null and model._carrier != GameState.local_player_id:
+			var at: Vector3 = model.global_position
+			road.sample(Vector2(at.x, at.z), GameState.stone_pieces, Time.get_ticks_msec())
+		if road != null and not road.path:
+			_time += delta
+			hop += absf(sin(_time * 11.0)) * minf(0.024, speed * 0.003)
 	model._ride_slot.position.y = hop
 	var spin: float = -speed * delta / WHEEL_RADIUS_M[kind]
 	for wheel: Node3D in model._wheels:
@@ -140,7 +148,8 @@ func ride(model: WalkerModel, kind: String, delta: float) -> void:
 	_last_speed = speed
 	_kick = maxf(0.0, _kick - delta)
 	var push: float = sin(PI * _kick / 0.48) * (0.35 if still else 1.0)
-	var lift: float = ((0.3 if board else 0.2) + hop) / model._figure.scale.y
+	var deck: float = 0.38 if kind == FirstWheels.TRAIL else (0.3 if board else 0.2)
+	var lift: float = (deck + hop) / model._figure.scale.y
 	model._figure.rotation.y = -1.32 if board else 0.0
 	var crouch: float = 0.065 if board else (0.025 if powered else 0.0)
 	model.pose_upper(lift - crouch, Vector3(-0.1, 0.4 if board else 0.0, _lean), Vector3.ONE)

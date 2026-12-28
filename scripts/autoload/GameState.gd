@@ -30,9 +30,11 @@ signal suits_changed
 signal forage_changed
 signal castles_changed
 signal bottles_changed
+signal pitch_changed
 signal fetch_changed
 signal skipping_changed
 signal snow_play_changed
+signal knock_stones_changed
 signal old_shapes_changed
 signal crockery_changed
 signal nails_changed
@@ -81,6 +83,7 @@ signal cooking_changed  # recipes_known or dishes_held changed (slice 330)
 signal hydro_changed  # hydro_trays changed (slice 328B)
 signal fish_market_changed  # fish_market changed: a catch was sold
 signal rides_changed
+signal built_rides_changed
 signal ride_charge_changed
 signal carts_changed
 signal fishing_poles_changed
@@ -479,6 +482,11 @@ var phobos_finds_taken: Dictionary = {}
 ## (SAVED_LATER: an old save loads {}). Lever and loot are for good [PLACEHOLDER].
 ## Slice 324 adds optional keys per area (WalkAreaState): "breakers", "keypads", "pry", "logs", "logs_rewarded".
 var walk_areas: Dictionary = {}
+const Shoes: GDScript = preload("res://scripts/world/horseshoes.gd")
+var pitch_book: Dictionary = {}
+var pitch_runs: Dictionary = {}
+var _pit_known: bool = false
+var _pit_at: Vector2 = Vector2.INF
 var fetch_books: Dictionary = {}
 var fetch_runs: Dictionary = {}
 ## Player id -> owned species and acquisition sources, active species, help toggle and daily activity stamps.
@@ -641,6 +649,9 @@ var skip_day: Dictionary = {}
 var skip_records: Dictionary = {}
 var snow_play: Dictionary = {}
 var _snow_turns: Dictionary[String, Dictionary] = {}
+var knock_stones: Dictionary = {}
+var _knocking: Dictionary[String, Dictionary] = {}
+var _knock_answers: Dictionary[String, Dictionary] = {}
 var old_shapes: Dictionary = {}
 var _brushing: Dictionary[String, Dictionary] = {}
 var crockery: Dictionary = {}
@@ -1515,6 +1526,7 @@ var skill_picks: Dictionary = {}
 var rides: Dictionary = {}
 var carts: Dictionary = {}
 var ride_used: Dictionary = {}
+var built_rides: Dictionary = {}
 var _ride_m_left: Dictionary = {}
 var fishing_poles: Dictionary = {}  # loaners, parts in progress and finished poles
 ## Slice 326 fishing (scripts/systems/fishing.gd owns the shapes): each player's own catch log
@@ -1545,6 +1557,8 @@ var _angling: Dictionary = {}  # water, streak and recent styles, never saved
 ## This screen's own, never saved: the idea chosen on the phone with its day, so the next scene's
 ## phone keeps it, and what the water plant showed when its tank last refused (WhatNow.tank_mark).
 var _idea_choice: Dictionary = {}
+## The same for the place picked on the farm map. Every farm that opens starts without one.
+var _map_choice: String = ""
 var _tank_refused: int = 0
 
 
@@ -1565,6 +1579,8 @@ func _can_fit(who: String) -> bool:
 
 func pole_start(part: String, player_id: String = "") -> String:
 	var who: String = _player(player_id)
+	if who in _knocking:
+		return "Free your hands first."
 	if not _can_fit(who):
 		return "Walk up to the rod bench."
 	if part not in Fishing.PARTS:
@@ -1633,6 +1649,8 @@ func pole_color(id: String, player_id: String = "") -> String:
 ## stays with the host until the reel) or { ok: false, reason }. The rod waits on this
 ## answer, then plays the minigame and calls fish_reel with how well it went.
 func fish_bite(spot_id: String, player_id: String = "") -> Dictionary:
+	if _player(player_id) in _knocking:
+		return {"ok": false, "reason": "Free your hands first."}
 	var player: String = _player(player_id)
 	var now: int = Time.get_ticks_msec()
 	if _fish_bites.has(player):
@@ -2037,6 +2055,9 @@ func _init() -> void:
 	farm_loaded.connect(_clear_visits)
 	for changed: Signal in [terrain_changed, stone_changed, structures_changed, crops_changed, farm_loaded, world_seed_changed]:
 		changed.connect(func() -> void: tray_site = Vector2.ZERO)
+		changed.connect(func() -> void: _pit_known = false)
+	for changed: Signal in [terrain_changed, stone_changed, structures_changed, crops_changed, well_changed]:
+		changed.connect(_check_knock_sites)
 	for changed: Signal in [structures_changed, stone_changed, boulders_changed]:
 		changed.connect(_mark_npc_detours_dirty)
 	for changed: Signal in [farm_loaded, world_seed_changed]:
@@ -2155,6 +2176,8 @@ func set_world_seed(p_seed: int) -> void:
 	if changed:
 		_snow_turns.clear()
 		_brushing.clear()
+		_knocking.clear()
+		_knock_answers.clear()
 		# Today's trays come from the seed, so what was mended today goes with the old one.
 		if not crockery.is_empty():
 			crockery.done = {}
@@ -2254,7 +2277,7 @@ const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "s
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
 	"robot_proposals", "rejection_paid",
-	"fish_market", "fishing_poles", "rides", "_ride_m_left", "ride_used", "carts", "skip_day", "skip_records", "fetch_books", "bottle_post", "sand_castles",
+	"fish_market", "fishing_poles", "rides", "_ride_m_left", "ride_used", "built_rides", "carts", "skip_day", "skip_records", "fetch_books", "pitch_book", "bottle_post", "sand_castles",
 	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "npc_moods", "npc_bonds", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "trip_on_foot", "_ore_at_entry", "zones_unlocked",
@@ -2266,12 +2289,12 @@ const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "s
 	"show_tarantulas", "stray_cases",
 	"vent_spider_lost_day", "pack_wrapped",
 	"letters",
-	"snow_play", "old_shapes", "crockery", "station_gifts"]
+	"snow_play", "knock_stones", "old_shapes", "crockery", "station_gifts"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
 	"_unknown_perks", "_previous_level",  # Helpers for telling a new level, only while it is told.
-	"gnat_jars", "kite_air", "fetch_runs", "well_crew", "well_kick",  # Two-player drilling, just for this visit.
+	"gnat_jars", "kite_air", "fetch_runs", "pitch_runs", "well_crew", "well_kick",  # Two-player drilling, just for this visit.
 	"ring_stage", "bridge_stage", "bridge_choice", "vote_stage", "vote_choice",
 	"short_stage",
 	"chet_stage", "hut_stage", "hut_holder",
@@ -2281,8 +2304,8 @@ const NOT_SAVED: Array[String] = [
 	"certainty_stage", "certainty_log",
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
 	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "pucker_refuge", "elevator_stage", "elevator_ride", "elevator_book", "elevator_second", "elevator_five", "elevator_told", "elevator_swap", "elevator_vigil", "elevator_left", "elevator_why", "elevator_plate_top", "elevator_tea", "umbra_stage", "burrow_end_stage", "maybe_yard_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
-	"walk_heaters", "_foraging", "_taming", "_pet_bag", "_mining", "_miners", "_pole_steps", "_cooking", "_chefs", "_fish_bites", "_fish_last_bite", "_angling", "_idea_choice", "_tank_refused", "_coffee_tickets", "_coffee_shifts", "_last_shift", "_phone_shown", "_phone_shown_ahead", "_phone_times", "_phone_unread", "phone_replay_unread", "phone_replay_times", "phone_unread_log", "phone_unread_letter", "_phone_delivery_serial",
-	"_snow_turns", "_brushing", "tray_site", "_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
+	"walk_heaters", "_foraging", "_taming", "_pet_bag", "_mining", "_miners", "_pole_steps", "_cooking", "_chefs", "_fish_bites", "_fish_last_bite", "_angling", "_idea_choice", "_map_choice", "_tank_refused", "_coffee_tickets", "_coffee_shifts", "_last_shift", "_phone_shown", "_phone_shown_ahead", "_phone_times", "_phone_unread", "phone_replay_unread", "phone_replay_times", "phone_unread_log", "phone_unread_letter", "_phone_delivery_serial",
+	"_snow_turns", "_knocking", "_knock_answers", "_brushing", "tray_site", "_pit_known", "_pit_at", "_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage", "line_stage", "somewhere_stage",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
@@ -2338,6 +2361,8 @@ func saved_to_dict(fields: Array) -> Dictionary:
 	if "star_night" in out and star_night.get("day") != GameClock.get_day_index():
 		out.star_night = {}
 	out["forage_taken"] = Forage.prune(forage_taken, GameClock.get_day_index())
+	if out.has("knock_stones"):
+		out.knock_stones = KnockStones.today(out.knock_stones, GameClock.get_day_index())
 	if out.has("old_shapes"):
 		out.old_shapes = OldShapes.today(out.old_shapes, GameClock.get_day_index())
 	if out.has("crockery") and not crockery.is_empty() and crockery.day < GameClock.get_day_index():
@@ -2789,6 +2814,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 		return StarPictures.BAD
 	if not SnowPlay.valid(data.get("snow_play", {}), [HOST_PLAYER_ID] + data.get("guest_ids", {}).values(), floori(umbra_now) + 1):
 		return "Bad snow record."
+	if not KnockStones.valid(data.get("knock_stones", {}), [HOST_PLAYER_ID] + data.get("guest_ids", {}).values()):
+		return "Bad knock-knock stone record."
 	if not OldShapes.valid(data.get("old_shapes", {}), [HOST_PLAYER_ID] + data.get("guest_ids", {}).values()):
 		return "Bad old shapes record."
 	if not Crockery.valid(data.get("crockery", {}), data.world_seed, [HOST_PLAYER_ID] + data.get("guest_ids", {}).values()):
@@ -2827,6 +2854,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 	for item: Variant in collectibles:
 		if not item is String or not WalkAreaState.is_count(collectibles[item]):
 			return "Invalid walk collectible."
+	if not Shoes.valid(data.get("pitch_book", {}), data.get("pitch_runs", {}), data.get("guest_ids", {}).values(), floori(umbra_now) + 1):
+		return "Invalid horseshoes."
 	if not PetFetch.valid(data.get("fetch_books", {}), data.get("guest_ids", {})):
 		return "Invalid fetch book."
 	if not PetFetch.valid_runs(data.get("fetch_runs", {}), data.get("fetch_books", {})):
@@ -2988,6 +3017,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 		return "Invalid carts."
 	if not FirstWheels.valid(data.get("rides", {}), data.get("_ride_m_left", {}), guests.values(), floori(umbra_now) + 1, data.get("ride_used", {})):
 		return "Invalid rides or riding distance."
+	if not BuiltWheels.valid(data.get("rides", {}), data.get("built_rides", {})):
+		return "Invalid built rides."
 	var pole_problem: String = Fishing.poles_problem(data.get("fishing_poles", {}), data.get("guest_ids", {}).values())
 	if pole_problem != "":
 		return pole_problem
@@ -3268,6 +3299,8 @@ func farm_from_dict(data: Dictionary) -> String:
 	_foraging.clear()
 	_snow_turns.clear()
 	SnowPlay.thaw(snow_play, GameClock.get_day_index())
+	_knocking.clear()
+	_knock_answers.clear()
 	_brushing.clear()
 	old_shapes = OldShapes.today(old_shapes, GameClock.get_day_index())
 	_taming.clear()
@@ -3282,6 +3315,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	_fish_last_bite.clear()
 	_angling.clear()
 	_idea_choice = {}
+	_map_choice = ""
 	_tank_refused = 0
 	_in_transit.clear()
 	var cold_left: Array = _cold_left_with()
@@ -3339,6 +3373,7 @@ func farm_from_dict(data: Dictionary) -> String:
 		_teach_found_recipes(local_player_id)
 	farm_loaded.emit()
 	rides_changed.emit()
+	built_rides_changed.emit()
 	ride_charge_changed.emit()
 	carts_changed.emit()
 	fishing_poles_changed.emit()
@@ -3406,6 +3441,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	suits_changed.emit()
 	forage_changed.emit()
 	snow_play_changed.emit()
+	knock_stones_changed.emit()
 	old_shapes_changed.emit()
 	crockery_changed.emit()
 	meetings_changed.emit()
@@ -3483,6 +3519,7 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 	maybe_holder = data.get("maybe_holder", "") if FarmCommands.guest else ""
 	hut_holder = data.get("hut_holder", "") if FarmCommands.guest else ""
 	gnat_jars = data.get("gnat_jars", {}).duplicate(true) if FarmCommands.guest else {}
+	pitch_runs = data.get("pitch_runs", {}).duplicate(true) if FarmCommands.guest else {}
 	fetch_runs = data.get("fetch_runs", {}).duplicate(true) if FarmCommands.guest else {}
 	kite_air = data.get("kite_air", {}).duplicate(true) if FarmCommands.guest else {}
 	well_crew = (data.get("well_crew", {}) as Dictionary).duplicate() if FarmCommands.guest else {}
@@ -3543,7 +3580,9 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 		if part and not field in came:
 			continue
 		var value: Variant = data.get(field, fresh.get(field))
-		if field == "dial_days":
+		if field == "knock_stones":
+			knock_stones = KnockStones.today(value, GameClock.get_day_index()).duplicate(true)
+		elif field == "dial_days":
 			dial_days = DailyDials.clean(value, [HOST_PLAYER_ID] + guest_ids.values())
 		elif field == "barrel_state":
 			barrel_state = value.duplicate() if well_state.get("stage") == "done" and BarrelCase.problem(value) == "" else {}
@@ -3610,6 +3649,10 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 			trade_log = TradeRules.clean_log(value)
 		elif field == "npc_rounds":
 			npc_rounds = NpcRounds.clean(value)
+			# Bram's evening walk was drawn again with the horseshoe pit. A save from before it
+			# has his place along the old one, so he starts at the stop he is due at.
+			if not data.has("pitch_book"):
+				npc_rounds.erase("bram")
 		elif field == "coffee_truck":
 			coffee_truck = CoffeeTruck.clean(value)
 		elif field == "prospect_log":
@@ -4396,6 +4439,10 @@ func go_to_bed(player_id: String = "") -> String:
 		if why != "":
 			return why
 	var result := CoopBeds.go_to_bed(id)
+	if result == "":
+		Shoes.cancel(self, id)
+	if result == "" and id in _knocking:
+		knock_cancel(_knocking[id].ticket, id)
 	if result == "" and carts.has(id):
 		_walkers().park_cart(id)
 	return result
@@ -4720,7 +4767,7 @@ func first_plant_hint(player_id: String, under: int) -> String:
 	for planter: String in action_counts:
 		if action_count("plant_crop", planter) > 0:
 			return ""
-	if tilled_cells.is_empty():
+	if not tilled_cells.keys().any(func(cell: Vector3i) -> bool: return field_problem(cell).is_empty()):
 		return ("Press %s to till the soil under you" if under == FarmGrid.Tile.SOIL_UNTILLED else "Drive onto the field and press %s to till the soil") % Controls.prompt(&"rover_till")
 	if FarmCommands.guest or not phone_log.any(func(line: String) -> bool: return line.begins_with(TRACTOR_CONTROLS_START)):
 		return ""
@@ -6042,6 +6089,9 @@ func _forget_a_guest(players: Array[String]) -> void:
 			if false_weights.get("rows", {}).erase(player_id):
 				false_weights_changed.emit()
 			dial_days.erase(player_id)
+			pitch_runs.erase(player_id)
+			if pitch_book.erase(player_id):
+				pitch_changed.emit()
 			Castles.forget(self, player_id)
 			if bottle_post.get("readers", {}).erase(player_id):
 				bottles_changed.emit()
@@ -6054,6 +6104,8 @@ func _forget_a_guest(players: Array[String]) -> void:
 			if survey_rows.erase(player_id):
 				nails_changed.emit()
 			_ride_m_left.erase(player_id)
+			if built_rides.erase(player_id):
+				built_rides_changed.emit()
 			if ride_used.erase(player_id):
 				ride_charge_changed.emit()
 			if carts.has(player_id):
@@ -6080,6 +6132,10 @@ func _forget_a_guest(players: Array[String]) -> void:
 			_snow_turns.erase(player_id)
 			if snow_play.erase(player_id):
 				snow_play_changed.emit()
+			_knocking.erase(player_id)
+			_knock_answers.erase(player_id)
+			if knock_stones.get("done", {}).erase(player_id):
+				knock_stones_changed.emit()
 			_brushing.erase(player_id)
 			if old_shapes.get("done", {}).erase(player_id):
 				old_shapes_changed.emit()
@@ -8995,10 +9051,15 @@ func _age_structures() -> void:
 
 
 func _on_day_started(day: int) -> void:
+	if not pitch_runs.is_empty():
+		pitch_runs.clear()
+		pitch_changed.emit()
 	SnowPlay.thaw(snow_play, day)
 	prune_snow()
 	if not FarmCommands.guest and not sand_castles.get("plots", {}).is_empty():
 		Castles.dawn(self, day, Weather.storm_on(world_seed, day))
+	knock_stones = KnockStones.today(knock_stones, day)
+	knock_stones_changed.emit()
 	old_shapes = OldShapes.today(old_shapes, day)
 	prune_shapes()
 	snow_play_changed.emit()
@@ -9031,6 +9092,11 @@ func _on_day_started(day: int) -> void:
 			_walkers().park_cart(who)
 			carts[who].used = 0.0
 		carts_changed.emit()
+	if not FarmCommands.guest and not built_rides.is_empty():
+		for owned: Dictionary in built_rides.values():
+			for pair: Array in owned.values():
+				pair[1] = 0.0
+		built_rides_changed.emit()
 	if not FarmCommands.guest and not ride_used.is_empty():
 		ride_used = {}
 		ride_charge_changed.emit()
@@ -10978,6 +11044,7 @@ func players_in(place: String, among: Array[String]) -> Array[String]:
 
 ## Host: a player left, or dropped.
 func forget_place(player_id: String) -> void:
+	_knock_answers.erase(player_id)
 	_end_visit(player_id)
 	_last_talk.erase(player_id)
 	_last_shift.erase(player_id)
@@ -12682,18 +12749,30 @@ func fuel_can_at(who: String, beside: String, rack_only: bool = false) -> Dictio
 	return {}
 
 
-func ride_charge(player_id: String) -> float:
+func ride_charge(player_id: String, kind: String = FirstWheels.ELECTRIC) -> float:
+	if kind in BuiltWheels.RIDES:
+		var pair: Array = built_rides.get(player_id, {}).get(kind, [])
+		if pair.is_empty():
+			return 0.0
+		var capacity: float = BuiltWheels.RIDES[kind].ranges[pair[0]]
+		return (capacity - pair[1]) / capacity
 	return (FirstWheels.RANGE_M - ride_used.get(player_id, 0.0)) / FirstWheels.RANGE_M
 
 
-func ride_percent(player_id: String) -> int:
-	return ceili(ride_charge(player_id) * 10.0) * 10
+func ride_percent(player_id: String, kind: String = FirstWheels.ELECTRIC) -> int:
+	return ceili(ride_charge(player_id, kind) * 10.0) * 10
 
 
-func drain_ride(player_id: String, meters: float) -> void:
-	if FarmCommands.guest or meters <= 0.0 or not is_finite(meters) or ride_charge(player_id) <= 0.0:
+func drain_ride(player_id: String, meters: float, kind: String = FirstWheels.ELECTRIC) -> void:
+	if FarmCommands.guest or meters <= 0.0 or not is_finite(meters) or not FirstWheels.powered(kind) or ride_charge(player_id, kind) <= 0.0:
 		return
-	var before: int = ride_percent(player_id)
+	var before: int = ride_percent(player_id, kind)
+	if kind in BuiltWheels.RIDES:
+		var pair: Array = built_rides[player_id][kind]
+		pair[1] = minf(BuiltWheels.RIDES[kind].ranges[pair[0]], pair[1] + meters)
+		if before != ride_percent(player_id, kind):
+			built_rides_changed.emit()
+		return
 	ride_used[player_id] = minf(FirstWheels.RANGE_M, ride_used.get(player_id, 0.0) + meters)
 	if before != ride_percent(player_id):
 		ride_charge_changed.emit()
@@ -12703,6 +12782,44 @@ func _give_ride(who: String, kind: String) -> void:
 	var row: Dictionary = rides.get_or_add(who, {"owned": [], "day": 0, "xp": 0})
 	row.owned.append(kind)
 	rides_changed.emit()
+
+
+func _ride_bench_problem(kind: String, who: String, owned: bool) -> String:
+	if FarmCommands.guest or kind not in BuiltWheels.RIDES:
+		return "Pick a ride at the workbench."
+	if who in _beds().in_bed or not fuel_at_bram_bay(who):
+		return "Meet me in the bay, Doc."
+	if FirstWheels.owns(rides, who, kind) != owned:
+		return "Build it first, Doc." if owned else "You've got one already, Doc."
+	# A built ride used its parts. Forgetting an old guest can lower the counts.
+	if owned:
+		return ""
+	var have: Dictionary = BuiltWheels.progress(self, who, kind)
+	if BuiltWheels.earned(have, kind) < BuiltWheels.RIDES[kind].parts.size():
+		return "Still short a part, Doc."
+	return ""
+
+
+func build_ride(kind: String, player_id: String) -> String:
+	var why: String = _ride_bench_problem(kind, player_id, false)
+	if why != "":
+		return why
+	built_rides.get_or_add(player_id, {})[kind] = [0, 0.0]
+	_give_ride(player_id, kind)
+	built_rides_changed.emit()
+	return ""
+
+
+func calibrate_ride(kind: String, player_id: String, score: int) -> String:
+	var why: String = _ride_bench_problem(kind, player_id, true)
+	if why != "":
+		return why
+	var pair: Array = built_rides[player_id][kind]
+	var grade: int = BuiltWheels.GRADES.find(MinigameScore.grade_name(score))
+	if grade > pair[0]:
+		pair[0] = grade
+		built_rides_changed.emit()
+	return ""
 
 
 func check_board_wheel(wheel: int, player_id: String = "") -> String:
@@ -14051,6 +14168,14 @@ func npc_present(id: String) -> bool:
 	return NpcRounds.has(id) and (not NpcRounds.flare_only(id) or kestrel_present())
 
 
+## Where the horseshoe pit stands, or Vector2.INF. Worked out once for each change to the farm.
+func pit_site() -> Vector2:
+	if not _pit_known:
+		_pit_known = true
+		_pit_at = Shoes.site(self)
+	return _pit_at
+
+
 func _mark_npc_detours_dirty() -> void:
 	_npc_detour_dirty = true
 
@@ -14075,11 +14200,12 @@ func npc_detour_revision() -> int:
 
 ## Works the detours out again, but only once something they depend on has changed.
 func _ensure_npc_detours() -> void:
-	if not _npc_detour_dirty:
+	var pit: Vector2 = pit_site()
+	if not _npc_detour_dirty and (_npc_detour_key.is_empty() or _npc_detour_key[-1] == pit):
 		return
 	_npc_detour_dirty = false
 	var broken: Array[StringName] = BOULDERS.filter(is_boulder_broken)
-	var key: Array = [world_seed, broken, NpcDetours.built_cells(structures, stone_pieces)]
+	var key: Array = [world_seed, broken, NpcDetours.built_cells(structures, stone_pieces), pit]
 	if key == _npc_detour_key:
 		return
 	var fresh: bool = _npc_detour_key.is_empty()
@@ -14089,7 +14215,7 @@ func _ensure_npc_detours() -> void:
 	var old: Dictionary = _npc_detours
 	_npc_detours = {}
 	for id: String in NpcRounds.ids():
-		var detour: Dictionary = NpcDetours.compute(NpcRounds.route_points(id), built, fixed)
+		var detour: Dictionary = Shoes.bram_walk(pit, built, fixed) if id == "bram" else NpcDetours.compute(NpcRounds.route_points(id), built, fixed)
 		if not detour.is_empty():
 			_npc_detours[id] = detour
 	if _npc_detours == old:
@@ -14123,7 +14249,7 @@ func _clear_visits(keep: String = "") -> void:
 	for who: String in _coffee_shifts.keys():
 		if who != keep:
 			_coffee_forget(who)
-	for held: Dictionary in [_last_shift, _talks, _last_talk, _prompts, _cooking]:
+	for held: Dictionary in [_knocking, _knock_answers, _last_shift, _talks, _last_talk, _prompts, _cooking]:
 		for who: String in held.keys():
 			if who != keep:
 				held.erase(who)
@@ -14133,6 +14259,8 @@ func _clear_visits(keep: String = "") -> void:
 
 
 func _end_visit(who: String) -> void:
+	if who in _knocking:
+		knock_cancel(_knocking[who].ticket, who)
 	if _taming.has(who):
 		tame_cancel(who)
 	_cooking.erase(who)
@@ -15205,6 +15333,8 @@ func mech_upgrade(target: String, upgrade_id: String, player_id: String = "") ->
 
 
 func mine_start(area_id: String, node_id: String, mode: int, player_id: String = "") -> Dictionary:
+	if _player(player_id) in _knocking:
+		return {"ok": false, "reason": "Free your hands first."}
 	if FarmCommands.guest:
 		return {"ok": false, "reason": "Only the host can mine a deposit."}
 	mine_cancel(player_id)
@@ -18286,23 +18416,35 @@ func crop_name(crop_id: String) -> String:
 	return str(crop(crop_id).get("name", crop_id))
 
 
-## The soil plot, in cells. FarmGrid draws it.
+## Keep the whole yard clear for old saves, including the lane outside the field.
 const PLOT: Rect2i = Rect2i(-6, -6, 12, 12)
+const FIELD: Rect2i = Rect2i(-4, -4, 8, 8)
+const RESTING_SOIL: String = "The field is inside the fence now. This spot is resting."
+const FIELD_LANE: String = "This is the lane. The field is just inside the fence."
 
 
-## How many cells of the plot are still to till.
+func field_problem(cell: Vector3i) -> String:
+	var at := Vector2i(cell.x, cell.z)
+	if cell.y == 0 and FIELD.has_point(at):
+		return ""
+	if cell.y != 0 or not PLOT.has_point(at):
+		return "No soil under tractor."
+	return RESTING_SOIL if tilled_cells.has(cell) else FIELD_LANE
+
+
+## How many cells of the field are still to till.
 func untilled_cells() -> int:
 	var tilled: int = 0
 	for cell: Variant in tilled_cells:
-		if cell is Vector3i and cell.y == 0 and PLOT.has_point(Vector2i(cell.x, cell.z)):
+		if cell is Vector3i and field_problem(cell).is_empty():
 			tilled += 1
-	return PLOT.get_area() - tilled
+	return FIELD.get_area() - tilled
 
 
 ## Records a cell as tilled, so it stays tilled across scene swaps. Returns
 ## false if it already was, or is off the plot.
 func till(cell: Vector3i, player_id: String = "") -> bool:
-	if tilled_cells.has(cell) or cell.y != 0 or not PLOT.has_point(Vector2i(cell.x, cell.z)):
+	if tilled_cells.has(cell) or not field_problem(cell).is_empty():
 		return false
 	tilled_cells[cell] = true
 	_award_xp("till", player_id)
@@ -19448,6 +19590,12 @@ func fill(cell: Vector3i, player_id: String = "") -> String:
 	return problem
 
 
+## Once every bed has been worked, planting turns the bed over for till quests.
+func _turn_full_bed(player_id: String) -> void:
+	if not FarmCommands.guest and untilled_cells() == 0:
+		_count_quest_action(_player(player_id), "till")
+
+
 ## Plants `crop_id` (default: the current seed) on a tilled, empty cell.
 ## Returns "" or the reason not. With too few credits for the seed, Lin
 ## fronts it and takes its cost out of that crop's sale, so fines can't lock
@@ -19457,6 +19605,9 @@ func plant_crop(cell: Vector3i, crop_id: String = "", offset_steps: int = OFFSET
 		crop_id = current_seed()
 	if crop_id == "" or crop(crop_id).is_empty():
 		return "No crops in the data."
+	var problem: String = field_problem(cell)
+	if problem != "":
+		return problem
 	if not tilled_cells.has(cell):
 		return "Till the soil first."
 	if plantings.has(cell):
@@ -19486,6 +19637,7 @@ func plant_crop(cell: Vector3i, crop_id: String = "", offset_steps: int = OFFSET
 			crop_name(crop_id), SP811.integer(advance)])
 	else:
 		add_credits(-cost)
+	_turn_full_bed(player_id)
 	_award_xp("plant_crop", player_id)
 	crops_changed.emit()
 	if from_trunk:
@@ -20661,6 +20813,103 @@ func snow_remove(slot: int, day: int, number: int, player_id: String = "") -> Di
 	return {"ok": true}
 
 
+func knock_cancel(ticket: int, player_id: String = "") -> String:
+	var who := _player(player_id)
+	var turn: Dictionary = _knocking.get(who, {})
+	# Only the sender's current page can cancel before its ticket arrives.
+	if turn.get("ticket") == ticket or (ticket < 0 and turn.get("page") == ticket):
+		_knocking.erase(who)
+		if not turn.seams.is_empty():
+			_walkers().mining_pose(who, "knock", str(turn.slot), "")
+	return ""
+
+func _check_knock_sites() -> void:
+	for who: String in _knocking.keys():
+		var turn: Dictionary = _knocking[who]
+		if KnockStones.place(self, turn.slot, turn.day) != turn.at:
+			knock_cancel(turn.ticket, who)
+
+func _prune_knocks() -> void:
+	for who: String in _knocking.keys():
+		var turn: Dictionary = _knocking[who]
+		if turn.day != GameClock.get_day_index() or Time.get_ticks_msec() > turn.until or who not in players_present() \
+				or who in _walkers().rolling or who in _walkers().driving or not OldShapes.near(self, who, turn.at):
+			knock_cancel(turn.ticket, who)
+
+func knock_start(slot: int, day: int, mode: int, player_id: String = "", page: int = 0) -> Dictionary:
+	var who := _player(player_id)
+	prune_shapes()
+	if FarmCommands.guest or who not in players_present() or (who != HOST_PLAYER_ID and who not in guest_ids.values()):
+		return {"ok": false, "reason": "Come back to the farm."}
+	if day != GameClock.get_day_index() or day < 0 or day > SurveyNails.LIMIT or slot < 0 or slot >= KnockStones.COUNT:
+		return {"ok": false, "reason": "The ground has changed."}
+	if mode not in MinigameSettings.Mode.values():
+		return {"ok": false, "reason": "Choose a game setting."}
+	var done: Dictionary = KnockStones.today(knock_stones, day).get("done", {})
+	if slot in done.get(who, []):
+		return {"ok": false, "reason": "You opened this one already."}
+	var at := KnockStones.place(self, slot, day)
+	if not at.is_finite() or not OldShapes.near(self, who, at) or who in _walkers().driving or who in _walkers().rolling:
+		return {"ok": false, "reason": "Walk a little closer."}
+	var now := Time.get_ticks_msec()
+	var deadline := now + KnockBar.WAIT * 1000 + maxi(CoopSession.answer_timeout_ms, 0) + 2000
+	if who in _knocking:
+		var turn: Dictionary = _knocking[who]
+		if turn.slot != slot or turn.at != at:
+			return {"ok": false, "reason": "Finish the other stone first."}
+		turn.until = deadline
+		turn.page = page
+		return turn.answer.duplicate(true)
+	if _walkers().hands_busy(who) or who in _brushing or who in _snow_turns or who in _fish_bites or who in _angling \
+			or (who in _pole_steps and now - int(_pole_steps[who].t) <= Fishing.STEP_LIMIT_MS):
+		return {"ok": false, "reason": "Free your hands first."}
+	var seams := KnockBar.seams(world_seed, day, slot, skill_level("earthworks", who), mode)
+	var item := KnockStones.find_index(world_seed, day, slot)
+	var good := "crystal_ore" if item >= 7 else "stone"
+	var ticket := Time.get_ticks_usec()
+	var full := TradeRules.room_problem(self, good, 1) != ""
+	var answer := {"ok": true, "ticket": ticket, "seams": seams, "item": item, "full": full, "mode": mode}
+	_knock_answers.erase(who)
+	_knocking[who] = {"slot": slot, "day": day, "at": at, "page": page, "ticket": ticket, "seams": seams, "good": good,
+		"from": now + 1000 * seams.size(), "until": deadline, "answer": answer}
+	if not seams.is_empty():
+		_walkers().mining_pose(who, "knock", KnockStones.pose_id(at), "tap", mode)
+	return answer.duplicate(true)
+
+func knock_finish(ticket: int, picks: int, player_id: String = "") -> Dictionary:
+	var who := _player(player_id)
+	if _knock_answers.get(who, {}).get("ticket") == ticket:
+		return _knock_answers[who].duplicate()
+	_prune_knocks()
+	var turn: Dictionary = _knocking.get(who, {})
+	if FarmCommands.guest or turn.get("ticket") != ticket:
+		return {"ok": false, "reason": KnockBar.OVER}
+	if KnockStones.place(self, turn.slot, turn.day) != turn.at:
+		knock_cancel(ticket, who)
+		return {"ok": false, "reason": "The stone has moved."}
+	if picks != KnockBar.picks(turn.seams):
+		return {"ok": false, "reason": "That bit's solid. Try another."}
+	if Time.get_ticks_msec() < turn.from:
+		return {"ok": false, "reason": "Give the wedge a moment."}
+	_knocking.erase(who)
+	knock_stones = KnockStones.today(knock_stones, turn.day)
+	knock_stones.day = turn.day
+	var done: Dictionary = knock_stones.get_or_add("done", {})
+	var shared := done.values().any(func(slots: Array) -> bool: return turn.slot in slots)
+	done.get_or_add(who, []).append(turn.slot)
+	var full := TradeRules.room_problem(self, turn.good, 1) != ""
+	var item: int = turn.answer.item
+	var answer := {"ok": true, "ticket": ticket, "item": item, "shared": shared, "full": full}
+	_knock_answers[who] = answer
+	if not shared and not full:
+		TradeRules._add(self, turn.good, 1)
+		TradeRules._announce(self, turn.good)
+	_award_xp("knock_" + KnockStones.FINDS[item][1], who)
+	_walkers().mining_pose(who, "knock", KnockStones.pose_id(turn.at, item), "cheer")
+	knock_stones_changed.emit()
+	return answer.duplicate()
+
+
 func shape_cancel(player_id: String = "") -> String:
 	var who := _player(player_id)
 	if _brushing.erase(who):
@@ -20679,9 +20928,12 @@ func _shape_problem(who: String, slot: int, day: int) -> String:
 		return "Walk a little closer."
 	if not OldShapes.open(self, at):
 		return "It is covered up."
+	if who in _knocking:
+		return "Free your hands first."
 	return "Finish brushing first." if _brushing.has(who) else ""
 
 func prune_shapes() -> void:
+	_prune_knocks()
 	for who: String in _brushing.keys():
 		var turn: Dictionary = _brushing[who]
 		if turn.day != GameClock.get_day_index() or Time.get_ticks_msec() > turn.until or not OldShapes.near(self, who, turn.at):
@@ -20823,6 +21075,8 @@ func take_forage(find_id: String, layout_day: int, player_id: String = "") -> St
 
 
 func _forage_problem(find_id: String, layout_day: int, who: String) -> String:
+	if who in _knocking:
+		return "Free your hands first."
 	var day: int = GameClock.get_day_index()
 	if FarmCommands.guest or place_of(who) != ZonePresence.FARM or not _walkers().is_out_on_farm(who):
 		return "Walk over to pick it up."
@@ -22802,6 +23056,22 @@ func grant_pet(species: String, source: String, player_id: String = "") -> bool:
 	return true
 
 
+func swing_shoe(number: int, day: int, line: int, mode: int, player_id: String = "") -> String:
+	return Shoes.play(self, _player(player_id), number, day, line, mode, false)
+
+
+func pitch_shoe(number: int, day: int, aim: float, strength: float, line: int, mode: int, player_id: String = "") -> String:
+	return Shoes.play(self, _player(player_id), number, day, line, mode, true, aim, strength)
+
+
+func stop_pitch(number: int, day: int, player_id: String = "") -> String:
+	var who := _player(player_id)
+	var run: Dictionary = pitch_runs.get(who, {})
+	if not FarmCommands.guest and run.get("number") == number and run.get("day") == day:
+		Shoes.cancel(self, who)
+	return ""
+
+
 func fetch_throw(kind: String, number: int, power: float, mode: int, player_id: String = "") -> String:
 	return PetFetch.start(self, _player(player_id), kind, number, power, mode)
 
@@ -22857,6 +23127,8 @@ func _pet_day(who: String, activity: String, species: String) -> int:
 
 
 func tame_start(species: String, activity: String, mode: int, player_id: String = "") -> Dictionary:
+	if _player(player_id) in _knocking:
+		return {"ok": false, "reason": "Free your hands first."}
 	var who: String = _player(player_id)
 	if FarmCommands.guest or mode not in MinigameSettings.Mode.values() or activity not in ["tame", "pat", "play"] or Pets.species(species).is_empty():
 		return {"ok": false, "reason": "Unknown pet game."}

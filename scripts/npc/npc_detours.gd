@@ -6,7 +6,8 @@ extends RefCounted
 ## sent: host, guest and a loaded farm each work out the same detour from the same
 ## buildings. A detour is {} (walk as authored) or
 ##   "legs":   { leg index: PackedVector2Array }, the ground line walked for that leg,
-##   "solids": Array[Rect2], what a figure stepping aside must keep out of.
+##   "solids": Array[Rect2], what a figure stepping aside must keep out of,
+##   "faces":  { point index: Vector2 }, only where a stop looks somewhere else than authored.
 ## Only farm legs that a building touches change. A stop with a building on it moves to
 ## the nearest free ground, and so does one walled in: the figure stands outside.
 

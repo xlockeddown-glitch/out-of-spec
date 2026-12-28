@@ -387,7 +387,7 @@ func test_phone_log_shows_quest_lines_in_order() -> String:
 		problem = "First till must succeed on a clean farm."
 	GameState.update_quests()
 	# 3. Completion + giver line (2 of 2).
-	if not GameState.till(CELL + Vector3i(1, 0, 0), HOST):
+	if not GameState.till(CELL + Vector3i(-1, 0, 0), HOST):
 		problem = "Second till must succeed on a clean farm."
 	GameState.update_quests()
 

@@ -777,7 +777,7 @@ func build(world_seed: int) -> void:
 ## Repack visible instances on edits only. Patches share the same footprint index.
 func _refresh() -> void:
 	var hidden: Dictionary[int, bool] = {}
-	for edits: Dictionary in [GameState.dug, GameState.stone_pieces, Structures.Lots.cells(), GameState.Castles.clearing()]:
+	for edits: Dictionary in [GameState.dug, GameState.stone_pieces, Structures.Lots.cells(), GameState.Castles.clearing(), GameState.Shoes.clearing()]:
 		for cell: Vector2i in edits:
 			for index: int in _by_cell.get(cell, []):
 				hidden[index] = true

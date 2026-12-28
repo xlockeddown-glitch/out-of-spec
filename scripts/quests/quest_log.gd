@@ -75,6 +75,8 @@ static func build(quests: Array, farm_state: Dictionary, own_state: Dictionary, 
 			if step.is_empty():
 				continue
 			row["step"] = QuestEngine.step_text(step)
+			if step.get("counter") == "till" and kept.get("soil_left") == 0:
+				row["step"] += " No new soil left: planting counts."
 			if step.get(QuestEngine.PROMPT_KEY) is String:
 				row["prompt"] = str(step[QuestEngine.PROMPT_KEY])
 			var count: Array[int] = step_count(step, entry, kept)
@@ -185,7 +187,7 @@ static func step_count(step: Dictionary, entry: Dictionary, kept: Dictionary = {
 static func of(farm: Node, player_id: String) -> Dictionary:
 	var own: Variant = farm.player_quest_state.get(player_id, {})
 	return build(QuestEngine.quests(), farm.quest_state, own if own is Dictionary else {},
-		{ CONTRACT_RUN: [farm.contract_run, farm.contract_run_needed()] })
+		{ CONTRACT_RUN: [farm.contract_run, farm.contract_run_needed()], "soil_left": farm.untilled_cells() })
 
 
 ## Open rows quote the base reward before any minigame bonus. A daily ask says "today".

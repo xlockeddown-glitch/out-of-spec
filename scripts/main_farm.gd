@@ -144,6 +144,8 @@ var _pucker_lake: PuckerLake  # slice 481
 const FetchRound := preload("res://scripts/ui/fetch_round.gd")
 const SkipRound: GDScript = preload("res://scripts/ui/skipping_round.gd")
 var _skipping: SkipRound
+const PitchRound := preload("res://scripts/ui/horseshoe_round.gd")
+var _pitch: PitchRound
 var _fetch: FetchRound
 var _pucker_asking: bool = false  # slice 483: a job at the lake is out
 var _groundfall_camp: GroundfallCamp  # slice 416
@@ -202,6 +204,7 @@ const GnatView: GDScript = preload("res://scripts/world/gnat_view.gd")
 var _gnats: GnatView
 var _kites: KiteView
 var _snow: SnowPlayView
+var _knocks: KnockStonesView
 var _sand: OldShapesView
 var _forage: ForageView
 var _glints: PickupGlint
@@ -385,10 +388,17 @@ func _ready() -> void:
 		_skipping.beach = SkipRound.View.new()
 		_pucker_lake.add_child(_skipping.beach)
 		_hud.get_parent().add_child(_skipping)
+	_pitch = PitchRound.new()
+	_pitch.world = _world_view
+	_pitch.floor_at = _prompt_floor
+	_pitch.busy = func(gap: float) -> bool:
+		return (_skipping != null and _skipping.visible) or (_fetch != null and (_fetch._held != null or _fetch._owner != "")) or (not _pickup_target.is_empty() and _away_m(_pickup_target) < gap)
+	$WorldView/WorldViewport/World.add_child(_pitch.pit)
+	_hud.get_parent().add_child(_pitch)
 	_fetch = FetchRound.new()
 	_fetch.world = _world_view
 	_fetch.floor_at = _prompt_floor
-	_fetch.beach_busy = func() -> bool: return (_skipping != null and _skipping.visible) or (_bottles != null and _bottles.target() >= 0)
+	_fetch.beach_busy = func() -> bool: return _pitch.visible or (_skipping != null and _skipping.visible) or (_bottles != null and _bottles.target() >= 0)
 	_hud.get_parent().add_child(_fetch)
 	$WorldView/WorldViewport/World.add_child(CupboardCrack.build())
 	$WorldView/WorldViewport/World.add_child(SnowBank.build())
@@ -528,6 +538,9 @@ func _ready() -> void:
 	_forage.list_found.connect(SideCardUI.open_list.bind(self))
 	$WorldView/WorldViewport/World.add_child(_forage)
 	$WorldView/WorldViewport/World.add_child(_sand)
+	_knocks = KnockStonesView.new()
+	_knocks.forage = _forage
+	$WorldView/WorldViewport/World.add_child(_knocks)
 	$WorldView/WorldViewport/World/Sun.daylight_changed.connect(_forage.refresh)
 	var stone_view := StonePiecesView.new()
 	stone_view.name = "StonePieces"
@@ -647,12 +660,12 @@ func _ready() -> void:
 	_gnats.can_show = _hud.is_visible_in_tree
 	$WorldView/WorldViewport/World.add_child(_gnats)
 	# The views have already connected, so the batch sees the same rows as the drawings.
-	var capacity := 3 + SurveyNails.COUNT + BottleView.Rules.HOURS.size() + SkipRound.View.Rules.COUNT + GnatView.TIPS.size()
+	var capacity := 3 + KnockStones.COUNT + SurveyNails.COUNT + BottleView.Rules.HOURS.size() + SkipRound.View.Rules.COUNT + GnatView.TIPS.size()
 	for spec: Dictionary in Forage.KINDS.values():
 		capacity += spec.spots
 	_glints = PickupGlint.new(capacity, _show_pickups)
 	$WorldView/WorldViewport/World.add_child(_glints)
-	for changed: Signal in [GameState.old_shapes_changed, GameState.forage_changed, GameState.nails_changed, GameState.bottles_changed,
+	for changed: Signal in [GameState.knock_stones_changed, GameState.old_shapes_changed, GameState.forage_changed, GameState.nails_changed, GameState.bottles_changed,
 			GameState.skipping_changed, GameState.gnats_changed]:
 		changed.connect(_glints.refresh)
 	_umbra_sun_card.pings = PingMarkers.make(ZonePresence.FARM, 0, _world_camera, _walkers.pet_target)
@@ -666,6 +679,12 @@ func _ready() -> void:
 	_npc_view = NpcView.make(NpcRounds.FARM)
 	$WorldView/WorldViewport/World.add_child(_npc_view)
 	_npc_view.sync(0.0)
+	var fence := preload("res://scripts/world/field_fence.gd").new()
+	fence.walkers = _walkers
+	fence.people = _npc_view
+	fence.pets = _pet_followers
+	fence.animals = _animals
+	$WorldView/WorldViewport/World.add_child(fence)
 	_coffee_truck_view = CoffeeTruckView.make()
 	_coffee_truck_view.local_spots = _coffee_truck_guard_spots
 	$WorldView/WorldViewport/World.add_child(_coffee_truck_view)
@@ -757,6 +776,7 @@ func _ready() -> void:
 	_hud.get_parent().add_child(_job_board)
 	_stall = BramStallUI.new()
 	_stall.service = _service_at_stall
+	_stall.calibrate = _board_at_stall
 	_hud.get_parent().add_child(_stall)
 	for sheet: OfferSheet in [_stall, _job_board]:
 		sheet.visibility_changed.connect(_hud.follow_sheet.bind(sheet))
@@ -1165,6 +1185,10 @@ func _farm_target() -> Dictionary:
 		var patch: Dictionary = _sand.target() if _sand != null else {}
 		if not patch.is_empty() and (find.is_empty() or _away_m(patch) < _away_m(find)):
 			find = patch
+			find_full = false
+		var stone: Dictionary = _knocks.target() if _knocks != null else {}
+		if not stone.is_empty() and not _rover_nearer_than(_away_m(stone), true) and (find.is_empty() or _away_m(stone) < _away_m(find)):
+			find = stone
 			find_full = false
 		var castle: Dictionary = _castles.target() if _castles != null else {}
 		if not castle.is_empty() and not _rover_nearer_than(_away_m(castle), true) and (find.is_empty() or _away_m(castle) < _away_m(find)):
@@ -2386,6 +2410,9 @@ func _show_pickups(signs: PickupGlint) -> void:
 	# A pickup just changed the finds, so the old choice may be stale.
 	_pickup_target = verb_target()
 	_forage.mark_finds(signs, foot, _pickup_target)
+	for slot: int in _knocks.left:
+		var point := _knocks.left[slot]
+		signs.mark(ForageView._ground(point), foot, _pickup_target.get("knock") == slot, false, ForageView.lean(point))
 	for slot: int in _sand.left:
 		var at: Vector2 = _sand.left[slot]
 		signs.mark(ForageView._ground(at), foot, _pickup_target.get("shape") == slot, false, ForageView.lean(at))
@@ -2404,7 +2431,7 @@ func _show_pickups(signs: PickupGlint) -> void:
 func _chosen_pickup(verb: Dictionary) -> Array:
 	var bottle: int = _bottles.target() if _bottles != null else -1
 	var stone: int = _skipping.beach.target().get("slot", -1) if _skipping != null else -1
-	return [verb.get("shape"), verb.get("forage"), verb.get("nails"), verb.get("gnat"), bottle, stone]
+	return [verb.get("knock"), verb.get("shape"), verb.get("forage"), verb.get("nails"), verb.get("gnat"), bottle, stone]
 
 
 ## Folding the labels leaves every action on its own key.
@@ -2578,6 +2605,8 @@ func _point_verb(prompt: VerbPrompt, target: Dictionary, shift: Vector2, tail: S
 	prompt.corner = _hud.strip.corner_rect() if _hud.put_away else Rect2()
 	prompt.limit = view.clear_rect().size
 	prompt.floor_px = _prompt_floor()
+	if _pitch != null and _pitch.visible:
+		prompt.floor_px += _pitch.size.y + VerbPrompt.EDGE_PX
 	if _fetch != null and _fetch.visible:
 		prompt.floor_px += _fetch.size.y + VerbPrompt.EDGE_PX
 	prompt.label_origin = view.position
@@ -2689,7 +2718,10 @@ func tractor_hint_line() -> String:
 func _first_plant_hint() -> String:
 	if CoopWalkers.away_from_own_rover() or _rover.away_text() != "" or _rover.soil_grid == null:
 		return ""
-	return GameState.first_plant_hint(GameState.local_player_id, _rover.soil_grid.get_cell_item(_rover.soil_grid.world_to_cell(_rover.global_position)))
+	var cell: Vector3i = _rover.cell_under()
+	var hint: String = GameState.first_plant_hint(GameState.local_player_id, _rover.soil_grid.get_cell_item(cell))
+	var why: String = GameState.field_problem(cell)
+	return why if hint != "" and why in [GameState.FIELD_LANE, GameState.RESTING_SOIL] else hint
 
 
 ## The walkers' caption line, or "" when the world prompt on screen already says the
@@ -2950,6 +2982,10 @@ func _on_tilled_cell_used(cell: Vector3i, seed_id: String, offset_steps: int) ->
 	elif GameState.plantings.has(cell):
 		_hud.push_log(GameState.crop_status_text(cell) + ". %s the set point." % set_point_keys_text())
 	else:
+		var why: String = GameState.field_problem(cell)
+		if why != "":
+			_hud.push_log(why)
+			return
 		var problem: String = await FarmCommands.request(&"plant_crop", [cell, seed_id, offset_steps])
 		if not is_inside_tree():
 			return
@@ -2962,7 +2998,7 @@ func _on_tilled_cell_used(cell: Vector3i, seed_id: String, offset_steps: int) ->
 
 
 func _on_till_rejected(reason: String) -> void:
-	_hud.push_log("TILL FAILED: %s" % reason)
+	_hud.push_log(reason if reason in [GameState.FIELD_LANE, GameState.RESTING_SOIL] else "TILL FAILED: %s" % reason)
 
 
 func _on_dig_rejected(reason: String) -> void:
@@ -3350,10 +3386,10 @@ func _show_tools(target: Dictionary) -> void:
 	var picked: FarmTools.Tool = _tool_for(target)
 	var line: String = ""
 	match picked:
-		FarmTools.Tool.BOARD, FarmTools.Tool.SCOOTER, FarmTools.Tool.ELECTRIC:
+		FarmTools.Tool.BOARD, FarmTools.Tool.SCOOTER, FarmTools.Tool.ELECTRIC, FarmTools.Tool.TRAIL:
 			line = "Step off" if CoopWalkers.rolling.has(GameState.local_player_id) else "Ride " + FarmTools.NAMES[picked].to_lower()
-			if picked == FarmTools.Tool.ELECTRIC:
-				var percent: int = GameState.ride_percent(GameState.local_player_id)
+			if FirstWheels.powered(FarmTools.RIDES[picked]):
+				var percent: int = GameState.ride_percent(GameState.local_player_id, FarmTools.RIDES[picked])
 				line += ", %d %%" % percent + (" low" if percent <= 20 else "")
 		FarmTools.Tool.HANDS:
 			if not target.is_empty():
@@ -3578,7 +3614,7 @@ func _use_tool(target: Dictionary) -> bool:
 		_say_now_and_then(why)
 		return true
 	match tool:
-		FarmTools.Tool.BOARD, FarmTools.Tool.SCOOTER, FarmTools.Tool.ELECTRIC:
+		FarmTools.Tool.BOARD, FarmTools.Tool.SCOOTER, FarmTools.Tool.ELECTRIC, FarmTools.Tool.TRAIL:
 			CoopWalkers.toggle_ride(GameState.local_player_id, FarmTools.RIDES[tool])
 		FarmTools.Tool.PROBE:
 			_read_probe()
@@ -3598,13 +3634,16 @@ func _pick_forage() -> void:
 	if use.has("snow"):
 		_snow.use(use)
 		return
-	if use.has("shape"):
-		var page := ShapeUI.new()
+	if use.has("shape") or use.has("knock"):
+		var page: GatherPanel = KnockUI.new() if use.has("knock") else ShapeUI.new()
 		_hover_hint.get_parent().add_child(page)
 		if _hover_hint.visible:
 			_hover_hint.hide()
 			page.done.connect(_hover_hint.show.unbind(1))
-		page.start(use.shape, _sand.day, use.mastered)
+		if page is KnockUI:
+			page.start(use.knock, _knocks.day)
+		else:
+			(page as ShapeUI).start(use.shape, _sand.day, use.mastered)
 		var words: String = await page.done
 		if words != "" and is_inside_tree():
 			_hud.push_log(words)
@@ -3621,13 +3660,13 @@ func _input(event: InputEvent) -> void:
 		if _toolbar.switch(event, _world_view.clear_rect(), _bram_bay.rover_inside):
 			get_viewport().set_input_as_handled()
 			return
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _verb_prompt != null and _verb_prompt.visible and _verb_prompt.get_global_rect().has_point(event.position) and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()) and (verb_target().has("castle") or verb_target().has("nails") or (verb_target().has("forage") or verb_target().has("shape") or verb_target().has("snow"))):
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _verb_prompt != null and _verb_prompt.visible and _verb_prompt.get_global_rect().has_point(event.position) and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()) and (verb_target().has("castle") or verb_target().has("nails") or (verb_target().has("forage") or verb_target().has("shape") or verb_target().has("knock") or verb_target().has("snow"))):
 		get_viewport().set_input_as_handled()
 		CoopWalkers.step_off(GameState.local_player_id)
 		if verb_target().has("castle"):
 			_bucket.open()
 			return
-		if (verb_target().has("forage") or verb_target().has("shape") or verb_target().has("snow")):
+		if (verb_target().has("forage") or verb_target().has("shape") or verb_target().has("knock") or verb_target().has("snow")):
 			_pick_forage()
 		else:
 			_nails.use()
@@ -3865,7 +3904,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if event.is_action_pressed(&"rover_till") and not CoopWalkers.away_from_own_rover():
 			var cell: Vector3i = _rover.cell_under()
-			var plant: bool = GameState.tilled_cells.has(cell) and not GameState.plantings.has(cell)
+			var plant: bool = GameState.field_problem(cell) == "" and GameState.tilled_cells.has(cell) and not GameState.plantings.has(cell)
 			_toolbar.tools.pick(FarmTools.Tool.SEEDS if plant else FarmTools.Tool.HANDS)
 		for shortcut: StringName in FarmTools.SHORTCUTS:
 			if event.is_action_pressed(shortcut):
@@ -3987,7 +4026,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and verb_target().has("nails") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_nails.use()
-	elif event.is_action_pressed(&"interact") and (verb_target().has("forage") or verb_target().has("shape") or verb_target().has("snow")) and not QuestsUI.other_panel_open(get_tree()):
+	elif event.is_action_pressed(&"interact") and (verb_target().has("forage") or verb_target().has("shape") or verb_target().has("knock") or verb_target().has("snow")) and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_pick_forage()
 	elif event.is_action_pressed(&"interact") and verb_target().has("pucker") and not QuestsUI.other_panel_open(get_tree()):
@@ -4677,6 +4716,34 @@ func _try_wheel_service() -> void:
 		_bram_line = problem
 		_hud.push_log("BRAM: " + problem, true)
 	_refresh_bram()
+
+
+func _board_at_stall() -> Array:
+	if _torque_game == null:
+		_torque_game = TORQUE_SCENE.instantiate()
+		_hud.get_parent().add_child(_torque_game)
+	var ticket: int = _stall.visit
+	var here: Callable = func() -> bool:
+		return _stall.visible and _stall.visit == ticket and _stall.can_open() and GameState.local_player_id not in CoopBeds.in_bed
+	_stall.sheet.hide()
+	_stall.hidden.connect(_torque_game.skip)
+	GameClock.day_started.connect(_stall.close.unbind(1))
+	_torque_game.setup_hint = "Skip to keep your range."
+	var score: int = await _play_torque(_torque_game, Time.get_ticks_usec(), "The trail board's wheel nuts", here)
+	if not is_inside_tree():
+		return []
+	_torque_game.setup_hint = ""
+	GameClock.day_started.disconnect(_stall.close.unbind(1))
+	_stall.hidden.disconnect(_torque_game.skip)
+	_stall.sheet.show()
+	if not here.call():
+		if _stall.visible and ticket == _stall.visit:
+			_stall.close()
+		if not _stall.visible:
+			_stall.unblock()
+		return []
+	_stall.message.grab_focus()
+	return [score, _round_helper]
 
 
 func _service_at_stall() -> String:

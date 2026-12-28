@@ -55,7 +55,7 @@ func _side_by_side(body: Callable) -> String:
 			if problem != "":
 				return "After %s: %s" % [what, problem]
 			problem = helper._differs(whole.farm_to_dict(), parts.farm_to_dict(), "after %s" % what)
-			for beside: String in ["certificates", "last_cal_records", "maybe_holder", "hut_holder", "well_crew"]:
+			for beside: String in ["certificates", "last_cal_records", "maybe_holder", "hut_holder", "well_crew", "pitch_runs"]:
 				if problem == "" and var_to_bytes(whole.get(beside)) != var_to_bytes(parts.get(beside)):
 					problem = "'%s' differs after %s: %s vs %s" % [beside, what, whole.get(beside), parts.get(beside)]
 			if problem == "" and heard[0] != heard[1]:
@@ -76,6 +76,10 @@ func _side_by_side(body: Callable) -> String:
 func _changes(host: Node) -> Dictionary:
 	return {
 		"nothing": func() -> void: pass,
+		"build": func() -> void:
+			host.built_rides["player_1"] = {"trail": [0, 0.0]}
+			host._give_ride("player_1", "trail"),
+		"ride": func() -> void: host.drain_ride("player_1", 165.0, "trail"),
 		"credits": func() -> void: host.credits += 5,
 		"a line on the phone": func() -> void: host.post_phone("HELLO"),
 		"the same line until the phone is full": func() -> void:
@@ -124,7 +128,12 @@ func _changes(host: Node) -> Dictionary:
 			host.maybe_holder = "player_2"
 			host.hut_holder = "player_3"
 			host.well_crew = {},
+		"horseshoes": func() -> void:
+			host.pitch_book[host.HOST_PLAYER_ID] = PackedInt32Array([0, 1, 3])
+			host.pitch_runs[host.HOST_PLAYER_ID] = {"number": 4},
 		"a rover's tank": func() -> void: host.rover_fuel["rover_1"] = 3.5,
+		"two knock-knock stones": func() -> void:
+			host.knock_stones = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 3] } },
 	}
 
 

@@ -57,6 +57,11 @@ func _check_data(gs: GameStateScript) -> String:
 			"clean_audit", "collect_spool", "lay_substrate", "slot_spool", "mine_fissure", "till", "dig", "find_block"]:
 		if _xp(used) <= 0:
 			return "No XP for '%s'." % used
+	var knock_xp: Dictionary[String, int] = { "knock_common": 6, "knock_uncommon": 8, "knock_rare": 10, "knock_legendary": 14 }
+	for id: String in knock_xp:
+		var record: Dictionary = DataManager.get_record(&"skills", id, "xp_sources")
+		if record.get("skill") != "earthworks" or record.get("xp") != knock_xp[id]:
+			return "%s must give %d Earthworks XP." % [id, knock_xp[id]]
 	for used: String in ["buy_standard", "calibrate_standard"]:
 		if _lab_xp(used) <= 0 or _xp(used) != 0:
 			return "'%s' feeds the lab, not a skill." % used

@@ -92,6 +92,36 @@ func test_refusal_keeps_the_last_pose_and_its_budget() -> String:
 		return "")
 
 
+func test_hiding_in_the_house_wins_no_free_steps() -> String:
+	return _play(func(farm: GameStateScript, _guest_end: Node) -> String:
+		_here(farm, GUEST)
+		var host: Node = _walkers[0]
+		var house: Array = [0.0, 0.0, 0.0, 0.0, 0.0, WalkersScript.HOUSE_TAG]
+		host._on_walked(GUEST, _said(), 1000)
+		host._on_walked(GUEST, house, 1010)
+		host._on_walked(GUEST, house, 1020)
+		if host.in_dome.has(GUEST):
+			return "The house still has a figure in the dome."
+		host.tick(1025)
+		host._on_walked(GUEST, _said(5.0), 1030)
+		if host.in_dome.has(GUEST):
+			return "Hiding won a free move across the room."
+		host._on_walked(GUEST, _said(), 1040)
+		if not host.in_dome.has(GUEST):
+			return "Coming back to the same spot was refused."
+		host._on_walked(GUEST, house, 1050)
+		host._on_walked(GUEST, _said(5.0), 2000)
+		if not host.in_dome.has(GUEST):
+			return "Even after time to walk there."
+		# Leaving the dome is a new start.
+		host._on_walked(GUEST, house, 2010)
+		farm._set_place(GUEST, ZonePresence.FARM, 0)
+		host.tick(2020)
+		_here(farm, GUEST)
+		host._on_walked(GUEST, _said(-5.0), 2030)
+		return "" if host.in_dome.has(GUEST) else "A new visit still counts from the last one.")
+
+
 func test_room_steps_stay_out_of_the_book_and_off_the_farm() -> String:
 	return _play(func(farm: GameStateScript, _guest_end: Node) -> String:
 		_here(farm, HOST)

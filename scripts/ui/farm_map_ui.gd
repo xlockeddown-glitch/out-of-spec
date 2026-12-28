@@ -1,0 +1,842 @@
+class_name FarmMapUI
+extends CanvasLayer
+## Slice 822: farm map opened from the field phone or actions menu.
+## FarmMapGround draws the 240 m farm once, north up. The canvas on it shows you, your tractor, friends on the farm, and the places from data/farm_map.json.
+
+const GROUP: StringName = &"farm_map_screen"
+const DATA_PATH: String = "res://data/farm_map.json"
+const TITLE: String = "FARM MAP"
+## [PLACEHOLDER] Panel width, the map's smallest and largest side, and its text.
+const WIDTH: float = 1120.0
+const SIDE_MIN: float = 260.0
+const SIDE_MAX: float = 620.0
+const MAP_TEXT: int = 15
+const LEGEND_TEXT: int = 18
+## [PLACEHOLDER] With this many screen pixels or more to a unit nothing is enlarged. Two players
+## on one screen have about half a pixel each way, so the map and its words grow there.
+const FULL_SIZE_PX: float = 0.8
+const GROW_MAX: float = 1.4
+const PICK_RADIUS_PX: float = 18.0
+const NOT_HERE: String = "not here now"
+const AWAY_NOTE: String = "You are not on the farm."
+const WAY_OFF_WHY: String = "Lead me there (Show the way is off in Settings)"
+const LEAD_TEXT: String = "Lead me there"
+const STOP_TEXT: String = "Stop leading me"
+## While the tractor errand has the arrow, the place picked here waits its turn.
+const SKIP_TEXT: String = "Skip %s"
+const HINT: String = "%s / %s  Pick    %s / %s  Keys    %s  Close"
+
+const KINDS: Array[String] = ["home", "work", "travel", "water", "people"]
+const KIND_LABELS: Dictionary = {
+	"home": "Home",
+	"work": "Work",
+	"travel": "Travel",
+	"water": "Water",
+	"people": "People",
+}
+
+static var _map_rows_cache: Array[Dictionary] = []
+static var _map_rows_loaded: bool = false
+
+var selected_id: String = ""
+var _shell: FieldPanel
+var _root: Control
+var _canvas: _MapCanvas
+var _ground: FarmMapGround
+var _legend: HFlowContainer
+var _legend_words: Array[Label] = []
+var _grown: float = 1.0
+var _status_label: Label
+var _scroll: ScrollContainer
+var _list_box: VBoxContainer
+var _lead_button: Button
+var _stop_button: Button
+var _close_button: Button
+var _rows: Array[Dictionary] = []
+var _row_buttons: Array[Button] = []
+var _blocked_before: bool = false
+var _focus_before: Control
+var _closing: bool = false
+var _stick_held: bool = false
+var _stick_h_held: bool = false
+var _refresh_wait: float = 0.0
+
+
+## Opens the map once from `from` (phone or actions menu).
+static func open_for(from: Node) -> FarmMapUI:
+	var tree: SceneTree = from.get_tree() if from != null else null
+	if tree == null or QuestsUI.other_panel_open(tree):
+		return null
+	var existing: Node = tree.get_first_node_in_group(GROUP)
+	if existing is FarmMapUI:
+		return existing as FarmMapUI
+	var ui := FarmMapUI.new()
+	var host: Node = tree.current_scene if tree.current_scene != null else tree.root
+	host.add_child(ui)
+	return ui
+
+
+## Reads data/farm_map.json once.
+static func map_entries() -> Array[Dictionary]:
+	if not _map_rows_loaded:
+		_map_rows_loaded = true
+		_map_rows_cache = []
+		var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string(DATA_PATH))
+		if raw is Dictionary:
+			for row: Variant in (raw as Dictionary).get("places", []):
+				if row is Dictionary:
+					_map_rows_cache.append(row as Dictionary)
+	return _map_rows_cache
+
+
+## World (x, z) -> pixel point inside `rect`. North (-z) is up, east (+x) is right.
+static func world_to_map(at: Vector2, rect: Rect2) -> Vector2:
+	var u: float = (at.x + float(Terrain.HALF_M)) / float(Terrain.SIZE_M)
+	var v: float = (at.y + float(Terrain.HALF_M)) / float(Terrain.SIZE_M)
+	return rect.position + Vector2(u * rect.size.x, v * rect.size.y)
+
+
+## Pixel point inside `rect` -> world (x, z). Exact inverse of world_to_map.
+static func map_to_world(px: Vector2, rect: Rect2) -> Vector2:
+	if rect.size.x <= 0.0 or rect.size.y <= 0.0:
+		return Vector2.ZERO
+	var u: float = (px.x - rect.position.x) / rect.size.x
+	var v: float = (px.y - rect.position.y) / rect.size.y
+	return Vector2(u * float(Terrain.SIZE_M) - float(Terrain.HALF_M), v * float(Terrain.SIZE_M) - float(Terrain.HALF_M))
+
+
+## What the Stop key says: during the tractor errand nothing leads to the place yet.
+static func stop_text() -> String:
+	var place: String = QuestGuide.map_target()
+	if place == "" or not QuestGuide.on_errand():
+		return STOP_TEXT
+	return SKIP_TEXT % str(QuestGuide.where_is(place).get("name", place))
+
+
+## How much larger the map and its words are drawn, for a small window such as half a screen.
+static func grown(window_px: Vector2, units: Vector2) -> float:
+	var px: float = minf(window_px.x / maxf(1.0, units.x), window_px.y / maxf(1.0, units.y))
+	return clampf(FULL_SIZE_PX / maxf(0.01, px), 1.0, GROW_MAX)
+
+
+## True when this player is on the farm (not in tunnels, moons, or dome).
+static func is_on_farm() -> bool:
+	return GameState.place_of(GameState.local_player_id) == ZonePresence.FARM
+
+
+## This player's position and map facing unit vector when on the farm, or {} when away.
+static func local_player_pose() -> Dictionary:
+	if not is_on_farm():
+		return {}
+	var own: String = GameState.local_player_id
+	if CoopWalkers.is_riding(own):
+		var rid: String = CoopWalkers.riding_rover(own)
+		if rid != "" and not GameState.rover_is_away(rid):
+			var xf: Variant = GameState._rover_transform_now(rid)
+			if xf is Transform3D:
+				return _pose_from_transform(xf as Transform3D)
+	if CoopWalkers.is_out_on_farm(own):
+		var pose: Array = CoopWalkers.pose_of(own)
+		if pose.size() >= 4:
+			var yaw: float = float(pose[3])
+			return {"at": Vector2(float(pose[0]), float(pose[2])), "facing": Vector2(-sin(yaw), -cos(yaw)).normalized()}
+	var own_rid: String = GameState.rover_for(own)
+	if own_rid != "" and not GameState.rover_is_away(own_rid):
+		var xf: Variant = GameState._rover_transform_now(own_rid)
+		if xf is Transform3D:
+			return _pose_from_transform(xf as Transform3D)
+	return {}
+
+
+static func _pose_from_transform(xf: Transform3D) -> Dictionary:
+	var fwd: Vector3 = -xf.basis.z
+	var flat := Vector2(fwd.x, fwd.z)
+	return {"at": Vector2(xf.origin.x, xf.origin.z), "facing": flat.normalized() if not flat.is_zero_approx() else Vector2.UP}
+
+
+## This player's tractor/rover spot on the farm, or Vector2.INF when away.
+static func own_tractor_at() -> Vector2:
+	var rid: String = GameState.rover_for(GameState.local_player_id)
+	if rid == "" or GameState.rover_is_away(rid):
+		return Vector2.INF
+	var spot: Variant = GameState._rover_pose_now(rid)
+	if spot is Vector3:
+		return Vector2((spot as Vector3).x, (spot as Vector3).z)
+	return Vector2.INF
+
+
+## Friends currently on the farm (on foot, driving, or riding) with their display names.
+## Never includes anyone away from the farm (tunnels, moons, dome).
+static func friends_on_farm() -> Array[Dictionary]:
+	var ids: Array[String] = []
+	for pid: String in CoopSession.players:
+		if pid != GameState.local_player_id and not ids.has(pid):
+			ids.append(pid)
+	for pid: Variant in CoopWalkers.out.keys():
+		var text: String = str(pid)
+		if text != GameState.local_player_id and not ids.has(text):
+			ids.append(text)
+	var out: Array[Dictionary] = []
+	for pid: String in ids:
+		if GameState.place_of(pid) != ZonePresence.FARM:
+			continue
+		var at: Vector2 = _friend_at(pid)
+		if at.is_finite():
+			out.append({"id": pid, "name": CoopUI.player_name(pid, GameState), "at": at})
+	return out
+
+
+static func _friend_at(pid: String) -> Vector2:
+	if CoopWalkers.is_riding(pid):
+		var rid: String = CoopWalkers.riding_rover(pid)
+		if rid != "" and not GameState.rover_is_away(rid):
+			var spot: Variant = GameState._rover_pose_now(rid)
+			if spot is Vector3:
+				return Vector2((spot as Vector3).x, (spot as Vector3).z)
+	if CoopWalkers.is_out_on_farm(pid):
+		var pose: Array = CoopWalkers.pose_of(pid)
+		if pose.size() >= 3:
+			return Vector2(float(pose[0]), float(pose[2]))
+	var own_rid: String = GameState.rover_for(pid)
+	if own_rid != "" and not GameState.rover_is_away(own_rid):
+		var spot: Variant = GameState._rover_pose_now(own_rid)
+		if spot is Vector3:
+			return Vector2((spot as Vector3).x, (spot as Vector3).z)
+	return Vector2.INF
+
+
+## Resolved map rows from data/farm_map.json. Absent non-people are hidden; absent people stay listed as unpickable.
+static func resolved_places() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for entry: Dictionary in map_entries():
+		var id: String = str(entry.get("id", ""))
+		var kind: String = str(entry.get("kind", "work"))
+		var where: Dictionary = QuestGuide.where_is(id)
+		if where.is_empty():
+			continue
+		var present: bool = where.has("at") and (where["at"] as Vector2).is_finite()
+		if not present and kind != "people":
+			continue
+		out.append({
+			"id": id,
+			"kind": kind,
+			"name": str(where.get("name", id)),
+			"at": where["at"] if present else Vector2.INF,
+			"within_m": float(where.get("within_m", QuestGuide.WITHIN_M)),
+			"present": present,
+		})
+	return out
+
+
+static func kind_color(kind: String) -> Color:
+	match kind:
+		"home":
+			return ScopeTheme.TEAL
+		"work":
+			return ScopeTheme.AMBER
+		"travel":
+			return ScopeTheme.SKILL_GROUPS["Craft"]
+		"water":
+			return ScopeTheme.SKILL_GROUPS["Lab"]
+		"people":
+			return ScopeTheme.SKILL_GROUPS["Social"]
+	return ScopeTheme.INK
+
+
+func _ready() -> void:
+	layer = 90
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	add_to_group(GROUP)
+	_blocked_before = RoverController.input_blocked
+	_focus_before = get_viewport().gui_get_focus_owner()
+	RoverController.input_blocked = true
+	for pad: int in Pads.connected():
+		if absf(Pads.axis_value(pad, JOY_AXIS_LEFT_Y)) > DialUI.STICK_REST:
+			_stick_held = true
+		if absf(Pads.axis_value(pad, JOY_AXIS_LEFT_X)) > DialUI.STICK_REST:
+			_stick_h_held = true
+	_root = Control.new()
+	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_root.add_to_group(QuestsUI.MODAL_GROUP)
+	add_child(_root)
+	_shell = FieldPanel.build(_root, TITLE, WIDTH, true)
+	var columns: HBoxContainer = FieldPanel.side_by_side(_shell.body)
+	var left := VBoxContainer.new()
+	left.add_theme_constant_override(&"separation", 6)
+	columns.add_child(left)
+	_canvas = _MapCanvas.new(self)
+	left.add_child(_canvas)
+	_ground = FarmMapGround.new()
+	_canvas.add_child(_ground)
+	var right := VBoxContainer.new()
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.add_theme_constant_override(&"separation", 6)
+	columns.add_child(right)
+	_status_label = ScopeTheme.label("", ScopeTheme.TEAL, FieldPanel.SMALL)
+	_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	right.add_child(_status_label)
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right.add_child(_scroll)
+	var room: MarginContainer = FieldPanel.ring_room(_scroll)
+	_list_box = FieldPanel.stack(room, 4)
+	_shell.body.add_child(_make_legend())
+	_lead_button = _shell.key(LEAD_TEXT, _on_lead_pressed)
+	FieldPanel.says_why(_lead_button)
+	_stop_button = _shell.key(STOP_TEXT, _on_stop_pressed)
+	_close_button = _shell.close_key("CLOSE", close)
+	_fit()
+	_refresh()
+	_focus_first()
+	GameState.farm_loaded.connect(_on_farm_loaded)
+	get_viewport().size_changed.connect(_fit)
+
+
+func _exit_tree() -> void:
+	var pause: Node = get_tree().get_first_node_in_group(&"pause_menu") if is_inside_tree() else null
+	if pause != null and pause.visible:
+		RoverController.input_blocked = CoopSession.players.size() <= 1
+	elif not _closing:
+		RoverController.input_blocked = _blocked_before
+	else:
+		RoverController.input_blocked = _blocked_before
+	if is_instance_valid(_focus_before) and _focus_before.is_inside_tree() and _focus_before.is_visible_in_tree():
+		_focus_before.grab_focus()
+
+
+func _on_farm_loaded() -> void:
+	selected_id = ""
+	_refresh()
+
+
+## Runs under the map and the list, so each kind's word has room to stand on one line.
+func _make_legend() -> HFlowContainer:
+	_legend = HFlowContainer.new()
+	_legend.alignment = FlowContainer.ALIGNMENT_CENTER
+	_legend.add_theme_constant_override(&"h_separation", 26)
+	_legend.add_theme_constant_override(&"v_separation", 4)
+	for kind: String in KINDS:
+		var item := HBoxContainer.new()
+		item.add_theme_constant_override(&"separation", 7)
+		item.add_child(_LegendIcon.new(kind))
+		var word: Label = ScopeTheme.label(str(KIND_LABELS[kind]), ScopeTheme.INK, LEGEND_TEXT)
+		word.autowrap_mode = TextServer.AUTOWRAP_OFF
+		item.add_child(word)
+		_legend_words.append(word)
+		_legend.add_child(item)
+	return _legend
+
+
+func _fit() -> void:
+	if not is_inside_tree() or _shell == null:
+		return
+	var vp: Vector2 = get_viewport().get_visible_rect().size
+	_grown = grown(Vector2(get_tree().root.size), vp)
+	_shell.panel.custom_minimum_size.x = minf(WIDTH * _grown, vp.x - 40.0)
+	for word: Label in _legend_words:
+		word.add_theme_font_size_override(&"font_size", roundi(LEGEND_TEXT * _grown))
+	_status_label.add_theme_font_size_override(&"font_size", roundi(FieldPanel.SMALL * _grown))
+	for btn: Button in _row_buttons:
+		btn.add_theme_font_size_override(&"font_size", _row_text())
+	# What the panel needs besides the map stays the same at every map size.
+	_scroll.custom_minimum_size = Vector2(300.0, 120.0)
+	var around: float = _shell.panel.get_combined_minimum_size().y - _canvas.custom_minimum_size.y
+	var side: float = clampf(vp.y - around - 24.0, SIDE_MIN, minf(SIDE_MAX * _grown, vp.x * 0.55))
+	_canvas.custom_minimum_size = Vector2(side, side)
+	_canvas.queue_redraw()
+
+
+func _row_text() -> int:
+	return roundi(20 * _grown)
+
+
+func _refresh() -> void:
+	if _closing or not is_inside_tree():
+		return
+	_rows = resolved_places()
+	var valid_ids: Array[String] = []
+	for row: Dictionary in _rows:
+		if row["present"]:
+			valid_ids.append(str(row["id"]))
+	if selected_id != "" and not valid_ids.has(selected_id):
+		selected_id = ""
+	if selected_id == "" and not valid_ids.is_empty():
+		selected_id = valid_ids[0]
+	_rebuild_list()
+	_refresh_controls()
+	_canvas.queue_redraw()
+
+
+func _rebuild_list() -> void:
+	var focused_id: String = ""
+	var focus_owner: Control = get_viewport().gui_get_focus_owner()
+	if focus_owner is Button and focus_owner.has_meta(&"place_id"):
+		focused_id = str(focus_owner.get_meta(&"place_id"))
+	for child: Node in _list_box.get_children():
+		_list_box.remove_child(child)
+		child.queue_free()
+	_row_buttons.clear()
+	for row: Dictionary in _rows:
+		var id: String = str(row["id"])
+		var present: bool = bool(row["present"])
+		var label_text: String = str(row["name"]) if present else "%s - %s" % [str(row["name"]), NOT_HERE]
+		var btn: Button = FieldPanel.row_key(label_text, 34.0)
+		btn.add_theme_font_size_override(&"font_size", _row_text())
+		btn.set_meta(&"place_id", id)
+		btn.disabled = not present
+		if not present:
+			FieldPanel.says_why(btn)
+			btn.focus_mode = Control.FOCUS_NONE
+		else:
+			btn.pressed.connect(_on_row_pressed.bind(id))
+			btn.focus_entered.connect(_on_row_focused.bind(id))
+		_list_box.add_child(btn)
+		_row_buttons.append(btn)
+		if focused_id != "" and focused_id == id and not btn.disabled:
+			btn.grab_focus()
+
+
+func _focus_first() -> void:
+	for btn: Button in _row_buttons:
+		if not btn.disabled:
+			btn.grab_focus()
+			return
+	_close_button.grab_focus()
+
+
+func _on_row_focused(id: String) -> void:
+	if selected_id != id:
+		selected_id = id
+		_refresh_controls()
+		_canvas.queue_redraw()
+
+
+func _on_row_pressed(id: String) -> void:
+	selected_id = id
+	_refresh_controls()
+	_canvas.queue_redraw()
+	if not _lead_button.disabled:
+		_lead_button.grab_focus()
+
+
+func select_place(id: String) -> void:
+	for i: int in _rows.size():
+		if str(_rows[i]["id"]) == id and bool(_rows[i]["present"]):
+			selected_id = id
+			_refresh_controls()
+			_canvas.queue_redraw()
+			if i < _row_buttons.size() and not _row_buttons[i].disabled:
+				_row_buttons[i].grab_focus()
+				_scroll.ensure_control_visible(_row_buttons[i])
+				_show_pick_soon()
+			return
+
+
+## Again on the next frame: the picked row's look moves the rows once the list is laid out.
+func _show_pick_soon() -> void:
+	if not get_tree().process_frame.is_connected(_show_pick):
+		get_tree().process_frame.connect(_show_pick, CONNECT_ONE_SHOT)
+
+
+func _show_pick() -> void:
+	for btn: Button in _row_buttons:
+		if str(btn.get_meta(&"place_id")) == selected_id and btn.is_visible_in_tree():
+			_scroll.ensure_control_visible(btn)
+
+
+func _selected_row() -> Dictionary:
+	for row: Dictionary in _rows:
+		if str(row["id"]) == selected_id:
+			return row
+	return {}
+
+
+func _refresh_controls() -> void:
+	var on_farm: bool = is_on_farm()
+	var picked: Dictionary = _selected_row()
+	var can_pick: bool = not picked.is_empty() and bool(picked.get("present", false))
+	var show_way: bool = GameSettings.show_the_way()
+	for btn: Button in _row_buttons:
+		var is_sel: bool = str(btn.get_meta(&"place_id")) == selected_id
+		FieldPanel.set_primary(btn, is_sel and not btn.disabled)
+	if not on_farm:
+		_status_label.text = AWAY_NOTE
+		_status_label.add_theme_color_override(&"font_color", ScopeTheme.AMBER)
+		_lead_button.text = LEAD_TEXT
+		_lead_button.disabled = true
+	elif not show_way:
+		_status_label.text = str(picked.get("name", "")) if can_pick else ""
+		_status_label.add_theme_color_override(&"font_color", ScopeTheme.INK)
+		_lead_button.text = WAY_OFF_WHY
+		_lead_button.disabled = true
+	else:
+		var pose: Dictionary = local_player_pose()
+		if can_pick and pose.has("at"):
+			_status_label.text = PlaceBearing.line(str(picked["name"]), pose["at"], picked["at"])
+		else:
+			_status_label.text = str(picked.get("name", ""))
+		_status_label.add_theme_color_override(&"font_color", ScopeTheme.TEAL)
+		_lead_button.text = LEAD_TEXT
+		_lead_button.disabled = not can_pick
+	FieldPanel.set_primary(_lead_button, not _lead_button.disabled)
+	var leading: String = QuestGuide.map_target()
+	_stop_button.text = stop_text()
+	_stop_button.visible = leading != ""
+	_stop_button.disabled = leading == ""
+
+
+func _on_lead_pressed() -> void:
+	var picked: Dictionary = _selected_row()
+	if not is_on_farm() or not GameSettings.show_the_way() or picked.is_empty() or not bool(picked.get("present", false)):
+		return
+	QuestGuide.lead_to(str(picked["id"]))
+	close()
+
+
+func _on_stop_pressed() -> void:
+	QuestGuide.stop_leading()
+	_refresh_controls()
+	_canvas.queue_redraw()
+
+
+func _process(delta: float) -> void:
+	if _closing:
+		return
+	var text: String = HINT % [Controls.prompt(&"ui_up"), Controls.prompt(&"ui_down"),
+		Controls.prompt(&"ui_left"), Controls.prompt(&"ui_right"), Controls.prompt(&"ui_cancel")]
+	if _shell.note.text != text:
+		_shell.note.text = text
+		_fit.call_deferred()
+	# Rows of people who are away take no focus, so the list also scrolls by itself.
+	if not PlaytestNotes.is_open():
+		_scroll.scroll_vertical += roundi(Pads.scroll_axis() * 700.0 * delta)
+	_refresh_wait -= delta
+	if _refresh_wait <= 0.0:
+		_refresh_wait = 0.25
+		_look_again()
+		_refresh_controls()
+		_canvas.queue_redraw()
+
+
+## People walk about and leave while the map is open. The keys are made again only when somebody
+## comes or goes; if the picked one has gone, the player starts from the top of the list.
+func _look_again() -> void:
+	var now: Array[Dictionary] = resolved_places()
+	var here: Callable = func(row: Dictionary) -> String: return "%s %s %s" % [row["id"], row["name"], row["present"]]
+	if now.map(here) == _rows.map(here):
+		_rows = now
+		return
+	var picked: String = selected_id
+	_refresh()
+	if selected_id != picked or get_viewport().gui_get_focus_owner() == null:
+		_focus_first()
+
+
+func _enabled_rows() -> Array[Button]:
+	var out: Array[Button] = []
+	for btn: Button in _row_buttons:
+		if not btn.disabled:
+			out.append(btn)
+	return out
+
+
+func _footer_buttons() -> Array[Button]:
+	var out: Array[Button] = []
+	for btn: Button in [_lead_button, _stop_button, _close_button]:
+		if btn.visible and not btn.disabled:
+			out.append(btn)
+	return out
+
+
+func _step_rows(by: int) -> void:
+	var enabled: Array[Button] = _enabled_rows()
+	if enabled.is_empty():
+		_close_button.grab_focus()
+		return
+	var owner: Control = get_viewport().gui_get_focus_owner()
+	var at: int = enabled.find(owner as Button)
+	var next_i: int = clampi(at + by, 0, enabled.size() - 1)
+	if at < 0:
+		# Back from the keys below: to the picked place, not to the top.
+		next_i = maxi(enabled.find_custom(func(row: Button) -> bool: return str(row.get_meta(&"place_id")) == selected_id), 0)
+	enabled[next_i].grab_focus()
+	_scroll.ensure_control_visible(enabled[next_i])
+	_show_pick_soon()
+
+
+func _step_footer(by: int) -> void:
+	var foot: Array[Button] = _footer_buttons()
+	if foot.is_empty():
+		return
+	var owner: Control = get_viewport().gui_get_focus_owner()
+	var at: int = foot.find(owner as Button)
+	if at < 0:
+		foot[0 if by > 0 else foot.size() - 1].grab_focus()
+	elif at + by < 0:
+		_step_rows(0)
+	else:
+		foot[clampi(at + by, 0, foot.size() - 1)].grab_focus()
+
+
+func _input(event: InputEvent) -> void:
+	if not (event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion or event is InputEventAction):
+		return
+	if PlaytestNotes.is_typing():
+		return
+	if event is InputEventJoypadMotion:
+		var motion := event as InputEventJoypadMotion
+		if motion.axis == JOY_AXIS_LEFT_Y:
+			get_viewport().set_input_as_handled()
+			if _closing:
+				return
+			if absf(motion.axis_value) < DialUI.STICK_REST:
+				_stick_held = false
+			elif not _stick_held and absf(motion.axis_value) >= DialUI.STICK_PUSH:
+				_stick_held = true
+				_step_rows(1 if motion.axis_value > 0.0 else -1)
+			return
+		if motion.axis == JOY_AXIS_LEFT_X:
+			get_viewport().set_input_as_handled()
+			if _closing:
+				return
+			if absf(motion.axis_value) < DialUI.STICK_REST:
+				_stick_h_held = false
+			elif not _stick_h_held and absf(motion.axis_value) >= DialUI.STICK_PUSH:
+				_stick_h_held = true
+				_step_footer(1 if motion.axis_value > 0.0 else -1)
+			return
+	get_viewport().set_input_as_handled()
+	if _closing:
+		return
+	if event.is_action_pressed(&"ui_cancel"):
+		close()
+	elif event.is_action_pressed(&"ui_down"):
+		_step_rows(1)
+	elif event.is_action_pressed(&"ui_up"):
+		_step_rows(-1)
+	elif event.is_action_pressed(&"ui_right") or event.is_action_pressed(&"ui_focus_next"):
+		_step_footer(1)
+	elif event.is_action_pressed(&"ui_left") or event.is_action_pressed(&"ui_focus_prev"):
+		_step_footer(-1)
+	elif event.is_action_pressed(&"ui_accept"):
+		var owner: Control = get_viewport().gui_get_focus_owner()
+		if owner is Button and not (owner as Button).disabled:
+			(owner as Button).pressed.emit()
+
+
+func _unhandled_input(_event: InputEvent) -> void:
+	get_viewport().set_input_as_handled()
+
+
+func close() -> void:
+	if not _closing:
+		_closing = true
+		remove_from_group(GROUP)
+		queue_free()
+
+
+class _LegendIcon extends Control:
+	var _kind: String
+
+	func _init(kind: String) -> void:
+		_kind = kind
+		custom_minimum_size = Vector2(20, 20)
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+
+	func _draw() -> void:
+		_MapCanvas.draw_marker(self, size * 0.5, _kind, 7.0, false)
+
+
+class _MapCanvas extends Control:
+	var _ui: FarmMapUI
+	var last_label_rects: Array[Rect2] = []
+	var _chips: Dictionary[bool, StyleBoxFlat] = {}
+	var _pictures: Array[Rect2] = []
+
+	func _init(ui: FarmMapUI) -> void:
+		_ui = ui
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		clip_contents = true
+
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMouseButton:
+			var mb := event as InputEventMouseButton
+			if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+				_pick_near(mb.position)
+				accept_event()
+
+	func _pick_near(click_px: Vector2) -> void:
+		var rect: Rect2 = FarmMapGround.land_rect(size)
+		var best_id: String = ""
+		var best_dist: float = FarmMapUI.PICK_RADIUS_PX
+		for row: Dictionary in _ui._rows:
+			if not bool(row["present"]):
+				continue
+			var pos: Vector2 = FarmMapUI.world_to_map(row["at"], rect)
+			var d: float = pos.distance_to(click_px)
+			if d <= best_dist:
+				best_dist = d
+				best_id = str(row["id"])
+		if best_id != "":
+			_ui.select_place(best_id)
+
+	func _draw() -> void:
+		var rect: Rect2 = FarmMapGround.land_rect(size)
+		var font: Font = ScopeTheme.body_font()
+		var grow: float = _ui._grown
+		_draw_compass(font, FarmMapUI.MAP_TEXT)
+		var tractor: Vector2 = FarmMapUI.own_tractor_at()
+		if tractor.is_finite():
+			_draw_tractor(FarmMapUI.world_to_map(tractor, rect), grow)
+		var picked: Dictionary = {}
+		for row: Dictionary in _ui._rows:
+			if not bool(row["present"]):
+				continue
+			if str(row["id"]) == _ui.selected_id:
+				picked = row
+				continue
+			draw_marker(self, FarmMapUI.world_to_map(row["at"], rect), str(row["kind"]), 6.5 * grow, false)
+		if not picked.is_empty():
+			draw_marker(self, FarmMapUI.world_to_map(picked["at"], rect), str(picked["kind"]), 8.5 * grow, true)
+		var friends: Array[Dictionary] = FarmMapUI.friends_on_farm()
+		for friend: Dictionary in friends:
+			var fp: Vector2 = FarmMapUI.world_to_map(friend["at"], rect)
+			draw_circle(fp, 9.0 * grow, ScopeTheme.CARD_INK, true, -1.0, true)
+			draw_circle(fp, 8.0 * grow, ScopeTheme.INK, true, -1.0, true)
+			draw_circle(fp, 5.5 * grow, ScopeTheme.SKILL_GROUPS["On foot"], true, -1.0, true)
+		var pose: Dictionary = FarmMapUI.local_player_pose()
+		if pose.has("at"):
+			var me_px: Vector2 = FarmMapUI.world_to_map(pose["at"], rect)
+			var facing: float = (pose["facing"] as Vector2).angle()
+			for layer: Array in [[21.0, ScopeTheme.CARD_INK], [18.5, ScopeTheme.INK], [14.0, ScopeTheme.RED]]:
+				draw_set_transform(me_px, facing, Vector2.ONE * float(layer[0]) * grow)
+				draw_colored_polygon(QuestGuide.arrow_shape(), layer[1])
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		_draw_labels(rect, font, roundi(FarmMapUI.MAP_TEXT * grow), pose, friends)
+
+	func _draw_tractor(at: Vector2, grow: float) -> void:
+		draw_set_transform(at, 0.0, Vector2.ONE * grow)
+		draw_rect(Rect2(-9, -8, 18, 13), ScopeTheme.INK, true)
+		draw_rect(Rect2(-7, -1, 14, 5), ScopeTheme.GOLD, true)
+		draw_rect(Rect2(-6, -6, 7, 6), ScopeTheme.GOLD, true)
+		draw_rect(Rect2(-4.5, -4.5, 4, 3.5), ScopeTheme.SKILL_GROUPS["Lab"], true)
+		for wheel: Vector3 in [Vector3(-4, 4, 4), Vector3(5, 5, 3)]:
+			draw_circle(Vector2(wheel.x, wheel.y), wheel.z, ScopeTheme.CARD_INK, true, -1.0, true)
+			draw_circle(Vector2(wheel.x, wheel.y), wheel.z * 0.4, ScopeTheme.ENAMEL_TOP, true, -1.0, true)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+	## The four letters stand on the paper round the land.
+	func _draw_compass(font: Font, font_size: int) -> void:
+		var in_px: float = FarmMapGround.BORDER_PX * 0.5
+		for mark: Array in [["N", Vector2(size.x * 0.5, in_px)], ["S", Vector2(size.x * 0.5, size.y - in_px)],
+				["W", Vector2(in_px, size.y * 0.5)], ["E", Vector2(size.x - in_px, size.y * 0.5)]]:
+			var wide: float = font.get_string_size(mark[0], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+			var down: float = (font.get_ascent(font_size) - font.get_descent(font_size)) * 0.5
+			draw_string(font, (mark[1] as Vector2) + Vector2(-wide * 0.5, down), mark[0], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, ScopeTheme.TERRA_DARK)
+
+	func _chip(picked: bool) -> StyleBoxFlat:
+		if not _chips.has(picked):
+			var made := StyleBoxFlat.new()
+			made.bg_color = ScopeTheme.CARD_OK if picked else Color(ScopeTheme.INK, 0.92)
+			made.border_color = ScopeTheme.INK if picked else ScopeTheme.ENAMEL_LIP
+			made.set_border_width_all(1)
+			made.set_corner_radius_all(6)
+			_chips[picked] = made
+		return _chips[picked]
+
+	## Names the picked place, friends, then what is nearest, each beside its mark where no other
+	## name or mark stands. A name with no room is left out; the list has them all.
+	func _draw_labels(rect: Rect2, font: Font, font_size: int, pose: Dictionary, friends: Array[Dictionary]) -> void:
+		last_label_rects.clear()
+		var ref_at: Vector2 = pose.get("at", Vector2.ZERO)
+		var candidates: Array[Dictionary] = []
+		var marks: Array[Vector2] = []
+		for friend: Dictionary in friends:
+			candidates.append({"text": str(friend["name"]), "at": friend["at"], "picked": false})
+			marks.append(FarmMapUI.world_to_map(friend["at"], rect))
+		if pose.has("at"):
+			marks.append(FarmMapUI.world_to_map(ref_at, rect))
+		var others: Array[Dictionary] = []
+		for row: Dictionary in _ui._rows:
+			if not bool(row["present"]):
+				continue
+			marks.append(FarmMapUI.world_to_map(row["at"], rect))
+			var item: Dictionary = {"text": str(row["name"]), "at": row["at"], "picked": str(row["id"]) == _ui.selected_id}
+			if item["picked"]:
+				candidates.push_front(item)
+			else:
+				others.append(item)
+		others.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return (a["at"] as Vector2).distance_squared_to(ref_at) < (b["at"] as Vector2).distance_squared_to(ref_at))
+		candidates.append_array(others)
+		var inner: Rect2 = rect.grow(-4.0)
+		_pictures = FarmMapGround.pictures(rect)
+		var gap: float = 12.0 * _ui._grown
+		for item: Dictionary in candidates:
+			var words: Vector2 = font.get_string_size(item["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+			var box_size := Vector2(ceilf(words.x) + 12.0, ceilf(words.y) + 4.0)
+			var pos: Vector2 = FarmMapUI.world_to_map(item["at"], rect)
+			var box := Rect2()
+			# Beside the mark, and for the field's own mark beside its picture.
+			var out: Vector2 = Vector2(gap, gap)
+			var round_it: Vector2 = pos
+			for picture: Rect2 in _pictures:
+				if picture.get_center().distance_to(pos) < 6.0:
+					round_it = picture.get_center()
+					out = picture.size * 0.5 + Vector2(4.0, 4.0)
+			for from: Vector2 in [Vector2(out.x, -box_size.y * 0.5), Vector2(-out.x - box_size.x, -box_size.y * 0.5),
+					Vector2(-box_size.x * 0.5, out.y), Vector2(-box_size.x * 0.5, -out.y - box_size.y)]:
+				var tried := Rect2(round_it + from, box_size)
+				if item["picked"]:
+					tried.position = tried.position.clamp(inner.position, inner.end - box_size)
+				if inner.encloses(tried) and _has_room(tried, pos, marks):
+					box = tried
+					break
+			if not box.has_area():
+				if not item["picked"]:
+					continue
+				box = Rect2((pos + Vector2(gap, -box_size.y * 0.5)).clamp(inner.position, inner.end - box_size), box_size)
+			last_label_rects.append(box)
+			draw_style_box(_chip(item["picked"]), box)
+			draw_string(font, box.position + Vector2(6.0, 2.0 + font.get_ascent(font_size)), item["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size,
+				ScopeTheme.INK if item["picked"] else ScopeTheme.CARD_INK)
+
+	func _has_room(box: Rect2, own: Vector2, marks: Array[Vector2]) -> bool:
+		for kept: Rect2 in last_label_rects:
+			if kept.grow(2.0).intersects(box):
+				return false
+		for picture: Rect2 in _pictures:
+			if picture.intersects(box):
+				return false
+		for mark: Vector2 in marks:
+			if not mark.is_equal_approx(own) and box.grow(5.0).has_point(mark):
+				return false
+		return true
+
+	## A place's sign, the same on the map and in the legend: its own shape for each kind, with a
+	## light edge so it stands out on any ground.
+	static func draw_marker(canvas: CanvasItem, at: Vector2, kind: String, r: float, selected: bool) -> void:
+		var fill: Color = FarmMapUI.kind_color(kind).darkened(0.08)
+		if selected:
+			canvas.draw_circle(at, r + 7.0, ScopeTheme.CARD_OK, true, -1.0, true)
+			canvas.draw_circle(at, r + 4.5, ScopeTheme.INK, true, -1.0, true)
+		if kind in ["water", "people"]:
+			for ring: Array in [[r + 2.5, ScopeTheme.CARD_INK], [r + 1.5, ScopeTheme.INK], [r, fill]]:
+				canvas.draw_circle(at, ring[0], ring[1], true, -1.0, true)
+			if kind == "people":
+				canvas.draw_circle(at, r * 0.42, ScopeTheme.INK, true, -1.0, true)
+			return
+		var points := PackedVector2Array([Vector2(0, -1.15), Vector2(1.15, 0), Vector2(0, 1.15), Vector2(-1.15, 0)])
+		if kind == "home":
+			points = PackedVector2Array([Vector2(0, -1.2), Vector2(1.1, -0.2), Vector2(0.8, -0.2), Vector2(0.8, 0.95), Vector2(-0.8, 0.95), Vector2(-0.8, -0.2), Vector2(-1.1, -0.2)])
+		elif kind == "travel":
+			points = PackedVector2Array([Vector2(0, -1.15), Vector2(1.1, 0.85), Vector2(-1.1, 0.85)])
+		var shape := PackedVector2Array()
+		for point: Vector2 in points:
+			shape.append(at + point * r)
+		for wide: Array in [[2.5, ScopeTheme.CARD_INK], [1.5, ScopeTheme.INK]]:
+			for part: PackedVector2Array in Geometry2D.offset_polygon(shape, wide[0], Geometry2D.JOIN_ROUND):
+				canvas.draw_colored_polygon(part, wide[1])
+		canvas.draw_colored_polygon(shape, fill)

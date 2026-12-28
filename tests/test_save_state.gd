@@ -72,12 +72,16 @@ func test_every_variable_is_saved_or_named_as_not() -> String:
 	var problems: PackedStringArray = []
 	if "trip_on_foot" not in gs.SAVED_LATER or gs.trip_on_foot or "_ore_at_entry" not in gs.SAVED_LATER or gs._ore_at_entry != -1:
 		problems.append("An old farm starts without a walking trip or ore bill.")
+	if "built_rides" not in gs.SAVED_LATER or gs.farm_to_dict().get("built_rides") != {}:
+		return "Built rides must start empty."
 	if "rover_grades" not in gs.SAVED_LATER or gs.farm_to_dict().get("rover_grades") != {}:
 		problems.append("Every tractor starts ungraded, including those in older books.")
 	if "snow_play" not in gs.SAVED_LATER or gs.farm_to_dict().get("snow_play") != {}:
 		problems.append("Old farms need clear snow.")
 	if "old_shapes" not in gs.SAVED_LATER or gs.farm_to_dict().get("old_shapes") != {}:
 		problems.append("Old farms need an empty sand bed.")
+	if "knock_stones" not in gs.SAVED_LATER or gs.farm_to_dict().get("knock_stones") != {}:
+		problems.append("Old farms start with no knock-knock stones opened.")
 	if "crockery" not in gs.SAVED_LATER or gs.farm_to_dict().get("crockery") != {}:
 		problems.append("Old farms need an empty crockery shelf.")
 	if not "animals_met" in gs.SAVED_LATER or gs.farm_to_dict().get("animals_met") != {}:
@@ -89,7 +93,7 @@ func test_every_variable_is_saved_or_named_as_not() -> String:
 		problems.append("An older farm needs empty suit records.")
 	if not "shopping_lists" in gs.SAVED_LATER or gs.farm_to_dict().get("shopping_lists") != []:
 		problems.append("An older farm starts with no shopping lists.")
-	for key: String in ["skip_day", "skip_records", "bottle_post", "sand_castles", "fetch_books"]:
+	for key: String in ["skip_day", "skip_records", "bottle_post", "sand_castles", "fetch_books", "pitch_book"]:
 		if key not in gs.SAVED_LATER or gs.farm_to_dict().get(key) != {}:
 			problems.append("An older farm needs an empty " + key + ".")
 	if "chimes" not in gs.SAVED_LATER or gs.farm_to_dict().get("chimes") != {}:
@@ -205,7 +209,7 @@ func test_bad_data_is_refused_whole() -> String:
 	var before: PackedByteArray = var_to_bytes(good)
 	var sensor_id: String = good["sensors"].keys()[0]
 	var bads: Array[Dictionary] = []
-	for change: Array in [["carts", {"player_1": {}}], ["rides", {"player_1": {}}], ["_ride_m_left", {"player_1": -1.0}], ["ride_used", {"player_1": 1.0}],
+	for change: Array in [["built_rides", {"player_1": {}}], ["carts", {"player_1": {}}], ["rides", {"player_1": {}}], ["_ride_m_left", {"player_1": -1.0}], ["ride_used", {"player_1": 1.0}],
 		["action_counts", {"player_1": {"fish_cast": {"count": "many", "xp": 0}}}],
 		["action_counts", {"player_1": {"fish_last_escape": {"count": 7, "xp": 0}}}],
 		["action_counts", {"player_1": {"fish_cast": {"count": 1000000001, "xp": 0}}}],

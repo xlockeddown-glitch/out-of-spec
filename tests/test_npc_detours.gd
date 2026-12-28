@@ -484,7 +484,9 @@ func test_a_long_wall_is_walked_round_at_its_end() -> String:
 	for stop: Dictionary in NpcRounds.stops("bram"):
 		if stop["zone"] == "farm" and out == "" and not _inside_built(gs, stop["at"]):
 			var at: Vector2 = NpcRounds.point_at("bram", stop["s"], detour)["at"]
-			if at.distance_to(stop["at"]) > 0.01:
+			# Bram's evening stop goes with the horseshoe pit, which such a wall can move.
+			var evening: bool = stop["point"] == GameState.Shoes.BRAM_STAND and gs.pit_site().is_finite()
+			if at.distance_to(gs.pit_site() + GameState.Shoes.BRAM if evening else stop["at"]) > 0.01:
 				out = "The stop at %s moved to %s." % [stop["at"], at]
 	# Each stop from the one before, the hour held: the way round may outlast a stop's hours.
 	var stops: Array[Dictionary] = NpcRounds.stops("bram")

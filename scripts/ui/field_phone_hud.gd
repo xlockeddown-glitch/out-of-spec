@@ -224,6 +224,7 @@ var strip: Strip
 var put_away: bool = false
 var _phone_key: Button
 var _messages_key: Button
+var _map_key: Button
 var _message := ScopeTheme.label("", ScopeTheme.INK, 15)
 var _weather_label := ScopeTheme.label("Clear", ScopeTheme.CARD_INK_MUTED, 14)
 var _attention := Timer.new()
@@ -308,6 +309,8 @@ var _drift_meter: BandMeter
 var _goal_card: PanelContainer
 var _goal_button: Button
 var _way_chip: Label
+var _stop_map_button: Button
+var _map_wait: float = 0.0
 var _credibility_card: PanelContainer
 var _quests_card: PanelContainer
 var _tasks_pinned_label: Label
@@ -351,6 +354,7 @@ func _make_strip() -> void:
 	_shortcut("PUT AWAY", _toggle)
 	_phone_key = _shortcut("PHONE", SettingsRows.open_phone.bind(self))
 	_messages_key = _shortcut("MESSAGES", MessagesUI.open_for.bind(self))
+	_map_key = _shortcut("MAP", FarmMapUI.open_for.bind(self))
 	_message.max_lines_visible = 2
 	_message.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_attention.one_shot = true
@@ -372,6 +376,7 @@ func _make_strip() -> void:
 func _forget_farm() -> void:
 	_ideas.clear()
 	_choice = {}
+	QuestGuide.stop_leading()
 	_idea_day = -1
 	_alerts.clear()
 	_recal_short = ""
@@ -397,6 +402,10 @@ func _on_farm_loaded() -> void:
 	strip.clear()
 
 
+func _part_line(words: String) -> void:
+	strip.notify_line("Workbench", words)
+
+
 func _cards() -> void:
 	_refresh_pinned()
 	_refresh_tanks_card()
@@ -404,6 +413,8 @@ func _cards() -> void:
 	_latest()
 	_show_jobs()
 	_show_log()
+	if _map_key != null:
+		_map_key.visible = GameSettings.phone_card("map")
 	_battery_label.visible = not _battery_label.text.ends_with("--") and (_low_battery or GameSettings.phone_card("power"))
 	# A level that ends in "?" (the gauge is overdue) stays up even with the power card off:
 	# a reading the player cannot trust is not one to hide.
@@ -625,13 +636,18 @@ func _refresh_strip() -> void:
 		warning = "%d warnings: %s" % [alerts.size(), warning]
 	var dusty: bool = Weather.storm_on(GameState.world_seed, GameClock.get_day_index())
 	if _way != "" and lights != "": others.append(lights)
-	# The arrow follows the tractor errand first, then the choice. The watch names the same one.
+	# The arrow and watch follow one order: QuestGuide.active_target.
 	var lead: String = ""
 	if GameSettings.phone_card("step"):
-		if QuestGuide.on_errand():
-			lead = QuestGuide.errand_words()
-		elif not _choice.is_empty() and not _has_pin:
-			lead = _choice.text
+		var active: Dictionary = QuestGuide.active_target(GameState, GameState.local_player_id, _choice)
+		match str(active.get("source", "")):
+			"errand":
+				lead = QuestGuide.errand_words()
+			"map":
+				lead = _map_lead_line(str(active.get("place", "")))
+			"idea":
+				if not _has_pin:
+					lead = _choice.text
 	strip.fit_priority = (recal or lead != "") and warning == ""
 	var fallback: String = ""
 	if lead != "":
@@ -731,6 +747,12 @@ func _process(delta: float) -> void:
 		_idea_wait -= delta
 		if _idea_wait <= 0.0:
 			_refresh_ideas()
+			_refresh_strip()
+	if QuestGuide.map_target() != "":
+		_map_wait -= delta
+		if _map_wait <= 0.0:
+			_map_wait = 0.25
+			_find_step()
 			_refresh_strip()
 	if _keys_in:
 		_mind_the_keys()
@@ -942,6 +964,7 @@ func _ready() -> void:
 	_card_the_header()
 	_build_pages()
 	_make_strip()
+	add_child(BuiltWheels.Watch.new(push_log, _part_line))
 	_jobs_scroll.hide()
 	if _jobs_card != null:
 		_jobs_card.hide()
@@ -966,6 +989,7 @@ func _ready() -> void:
 	GameState.farm_loaded.connect(_refresh_loom)
 	GameState.farm_loaded.connect(_on_farm_loaded)
 	QuestPin.add_listener(_refresh_pinned)
+	QuestGuide.add_map_listener(_on_map_changed)
 	_refresh_pinned()
 	_refresh_tanks_card()
 	_refresh_loom()
@@ -978,6 +1002,7 @@ func _exit_tree() -> void:
 	if GameSettings.bus().offer_phone == self:
 		GameSettings.bus().offer_phone = null
 	QuestPin.remove_listener(_refresh_pinned)
+	QuestGuide.remove_map_listener(_on_map_changed)
 	if GameState.quests_changed.is_connected(_refresh_pinned):
 		GameState.quests_changed.disconnect(_refresh_pinned)
 	if GameState.quests_changed.is_connected(_refresh_loom):
@@ -1038,11 +1063,53 @@ func _refresh_pinned() -> void:
 	_refresh_strip()
 
 
+func _on_map_changed() -> void:
+	if QuestGuide.map_target() != "" and not _choice.is_empty():
+		_choice = {}
+		_keep_choice()
+		_draw_ideas()
+		idea_changed.emit()
+	_find_step()
+	_refresh_strip()
+
+
+func _map_lead_line(place_id: String) -> String:
+	var where: Dictionary = QuestGuide.where_is(place_id)
+	if where.is_empty():
+		return ""
+	var label: String = str(where.get("name", place_id))
+	var pose: Dictionary = FarmMapUI.local_player_pose()
+	if where.has("at") and pose.has("at"):
+		var dist_m: int = roundi((pose["at"] as Vector2).distance_to(where["at"] as Vector2))
+		return "%s (%s m)" % [label, SP811.integer(dist_m)]
+	return label
+
+
 func _find_step() -> void:
 	if _pinned_label == null:
 		return
+	var map_id: String = QuestGuide.map_target()
 	var pinned_id: String = QuestGuide.guided(GameState, GameState.local_player_id)
 	_has_pin = pinned_id != "" and pinned_id == QuestPin.pinned()
+	if map_id != "" and GameSettings.phone_card("step"):
+		var line: String = _map_lead_line(map_id)
+		if line != "":
+			# The arrow follows the tractor errand first, so the errand comes first here too.
+			if QuestGuide.on_errand():
+				line = "NOW: %s. After that: %s" % [QuestGuide.errand_words(), line]
+			else:
+				line = "MAP: " + line
+			_pinned_label.text = PlayerText.glue(line)
+			_pinned_label.show()
+			if _goal_card != null:
+				_goal_card.show()
+			if _stop_map_button != null:
+				_stop_map_button.text = FarmMapUI.stop_text()
+				_stop_map_button.show()
+			_update_goal_way_chip()
+			return
+	if _stop_map_button != null:
+		_stop_map_button.hide()
 	if pinned_id == "" or not GameSettings.phone_card("step"):
 		_pinned_label.hide()
 		if _goal_card != null:
@@ -1106,6 +1173,8 @@ func _choose(index: int) -> void:
 		return
 	var idea: Dictionary = _ideas[index]
 	_choice = {} if _choice.get("id") == idea.id or idea.kind == "Rest" else idea
+	if not _choice.is_empty():
+		QuestGuide.stop_leading()
 	_keep_choice()
 	_draw_ideas()
 	_refresh_strip()
@@ -1591,6 +1660,15 @@ func _build_pages() -> void:
 	goal_hbox.add_child(goal_text_col)
 	_goal_button.add_child(goal_hbox)
 	goal_rows.add_child(_goal_button)
+	_stop_map_button = Button.new()
+	_stop_map_button.name = "StopMapButton"
+	_stop_map_button.text = FarmMapUI.STOP_TEXT
+	_stop_map_button.theme_type_variation = ScopeTheme.PHONE_KEY_OUTLINE
+	_stop_map_button.focus_mode = FOCUS_NONE
+	_size_key(_stop_map_button, 14)
+	_stop_map_button.pressed.connect(QuestGuide.stop_leading)
+	_stop_map_button.hide()
+	goal_rows.add_child(_stop_map_button)
 	_update_goal_way_chip()
 	_goal_card.hide()
 

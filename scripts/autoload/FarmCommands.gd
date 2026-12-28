@@ -7,10 +7,11 @@ extends Node
 ## the argument types, and its player argument is filled in here.
 const ACTIONS: Array[StringName] = [
 	&"check_board_wheel", &"buy_scooter", &"buy_electric_scooter", &"buy_cart", &"drive_cart",
+	&"build_ride", &"calibrate_ride",
 	&"walk_tubes", &"borrow_tractor", &"solve_false_weight",
-	&"take_flat_stone", &"skip_stone", &"read_bottle", &"stamp_castle", &"fetch_throw", &"fetch_catch",
+	&"take_flat_stone", &"skip_stone", &"read_bottle", &"stamp_castle", &"fetch_throw", &"fetch_catch", &"swing_shoe", &"pitch_shoe", &"stop_pitch",
 	&"gnat_jar", &"let_gnats_go", &"start_kite", &"steer_kite", &"stop_kite", &"land_kite",
-	&"snow_start", &"snow_finish", &"snow_cancel", &"snow_remove", &"shape_quick", &"shape_start", &"shape_finish", &"shape_cancel", &"mend_crockery", &"chart_echo", &"climb_slab", &"open_stray_case", &"patch_suit", &"dig_survey_nail", &"take_forage", &"forage_start", &"forage_finish", &"forage_cancel", &"meet_animal", &"overhaul_unit", &"setup_tractor", &"overhaul_tractor", &"setup_robot", &"overhaul_robot",
+	&"snow_start", &"snow_finish", &"snow_cancel", &"snow_remove", &"knock_start", &"knock_finish", &"shape_quick", &"shape_start", &"shape_finish", &"knock_cancel", &"shape_cancel", &"mend_crockery", &"chart_echo", &"climb_slab", &"open_stray_case", &"patch_suit", &"dig_survey_nail", &"take_forage", &"forage_start", &"forage_finish", &"forage_cancel", &"meet_animal", &"overhaul_unit", &"setup_tractor", &"overhaul_tractor", &"setup_robot", &"overhaul_robot",
 	&"side_step", &"side_read", &"side_answer", &"side_choose",
 	&"survey_sight", &"survey_look", &"survey_leave_out", &"survey_answer", &"survey_dig",
 	&"breakfast_talk", &"breakfast_read", &"breakfast_answer",
@@ -78,7 +79,7 @@ const ACTIONS: Array[StringName] = [
 ]
 ## What a player in bed may do and stay in bed: going to bed, paperwork, and
 ## saying where they are.
-const NO_WAKE: Array[StringName] = [&"snow_start", &"snow_finish", &"snow_cancel", &"snow_remove", &"fetch_throw", &"fetch_catch", &"shape_quick", &"shape_start", &"shape_finish", &"shape_cancel", &"forage_start", &"forage_cancel", &"forage_finish", &"tame_start", &"tame_step", &"tame_finish", &"tame_cancel", &"cook_start", &"cook_finish", &"cook_cancel", &"mine_start", &"mine_cancel", &"mine_finish", &"pole_start", &"pole_finish", &"pole_cancel", &"pole_color", &"take_spare_pole", &"fish_cancel", &"chart_echo", &"play_it_back", &"read_bottle", &"stamp_castle", &"gnat_jar", &"let_gnats_go", &"coffee_shift", &"npc_conversation", &"npc_prompt", &"npc_joke", &"mend_lamps", &"mend_crockery", &"open_stray_case", &"solve_false_weight", &"patch_suit", &"dig_survey_nail", &"setup_tractor", &"overhaul_tractor", &"setup_robot", &"overhaul_robot", &"buy_camp_supplies", &"go_to_bed", &"elevator_doze", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"take_skill_step", &"return_skill_step", &"spend_xp_certificate", &"set_lab_coat_color", &"set_tag_out"]
+const NO_WAKE: Array[StringName] = [&"build_ride", &"calibrate_ride", &"snow_start", &"snow_finish", &"snow_cancel", &"snow_remove", &"fetch_throw", &"fetch_catch", &"swing_shoe", &"pitch_shoe", &"stop_pitch", &"knock_start", &"knock_finish", &"shape_quick", &"shape_start", &"shape_finish", &"knock_cancel", &"shape_cancel", &"forage_start", &"forage_cancel", &"forage_finish", &"tame_start", &"tame_step", &"tame_finish", &"tame_cancel", &"cook_start", &"cook_finish", &"cook_cancel", &"mine_start", &"mine_cancel", &"mine_finish", &"pole_start", &"pole_finish", &"pole_cancel", &"pole_color", &"take_spare_pole", &"fish_cancel", &"chart_echo", &"play_it_back", &"read_bottle", &"stamp_castle", &"gnat_jar", &"let_gnats_go", &"coffee_shift", &"npc_conversation", &"npc_prompt", &"npc_joke", &"mend_lamps", &"mend_crockery", &"open_stray_case", &"solve_false_weight", &"patch_suit", &"dig_survey_nail", &"setup_tractor", &"overhaul_tractor", &"setup_robot", &"overhaul_robot", &"buy_camp_supplies", &"go_to_bed", &"elevator_doze", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"take_skill_step", &"return_skill_step", &"spend_xp_certificate", &"set_lab_coat_color", &"set_tag_out"]
 ## What is done only in a zone. A late one from a player already carried out (a command
 ## in flight at the 02:00 rescue) is refused by the farm and must not wake them from the
 ## bed they were put in.
@@ -130,7 +131,7 @@ const PLAYER_ARGUMENTS: Array[String] = ["player_id", "performed_by"]
 ## or seat_allowed for the relay, or service_allowed for the wheel nuts) and
 ## pays only the helper validated and recorded when the round started via
 ## start_minigame (MinigameHelper.host_allows).
-const SCORED: Array[StringName] = [&"calibrate_at_bench", &"slot_spool_into_relay", &"service_wheels", &"setup_tractor", &"setup_robot"]
+const SCORED: Array[StringName] = [&"calibrate_at_bench", &"slot_spool_into_relay", &"service_wheels", &"setup_tractor", &"setup_robot", &"calibrate_ride"]
 
 ## Actions done here and not by the farm: they change nothing on it but the sender's XP.
 const DONE_HERE: Array[StringName] = [&"use_walk_aid"]
@@ -170,7 +171,7 @@ var _waiting_id: int = 0
 ## hut_leave goes with closing the hut's screen, also while a job there is still being answered. It is
 ## never held back, not even by another one: the host takes commands in the order they were sent, so
 ## it can't pass the take it follows, and it does nothing for a player who has no seat.
-const SIDE_ACTIONS: Array[StringName] = [&"pole_cancel", &"snow_cancel", &"shape_cancel", &"forage_cancel", &"tame_step", &"tame_cancel", &"mine_cancel", &"cook_cancel", &"fish_cancel", &"coffee_shift", &"npc_conversation", &"npc_prompt", &"stop_kite", &"steer_kite", &"report_place", &"talk_to_npc", &"npc_choose", &"npc_offer_seen", &"use_walk_aid", &"hut_leave"]
+const SIDE_ACTIONS: Array[StringName] = [&"stop_pitch", &"pole_cancel", &"snow_cancel", &"knock_cancel", &"shape_cancel", &"forage_cancel", &"tame_step", &"tame_cancel", &"mine_cancel", &"cook_cancel", &"fish_cancel", &"coffee_shift", &"npc_conversation", &"npc_prompt", &"stop_kite", &"steer_kite", &"report_place", &"talk_to_npc", &"npc_choose", &"npc_offer_seen", &"use_walk_aid", &"hut_leave"]
 var _waiting_side: Dictionary = {}
 ## Host-side validated helper recorded when a real mini-game round starts,
 ## keyed by "player_id|place". Consumed when the round's command arrives.
@@ -244,7 +245,7 @@ func request(action: StringName, arguments: Array = []) -> Variant:
 ## A quick brush pays once a day for each patch, however often it is sent. A brush round's finish stays out,
 ## so that its late reply is still told: its ticket is new each round, and the host takes a ticket once.
 static func asks_again(action: StringName) -> bool:
-	return action in SIDE_ACTIONS or action in [&"drive_cart", &"ride_rover", &"hop_off_rover", &"use_airlock", &"open_stray_case", &"pole_start", &"fish_bite", &"mine_start", &"mine_finish", &"cook_start", &"forage_start", &"snow_start", &"shape_start", &"shape_quick", &"tame_start", &"tame_finish"]
+	return action in SIDE_ACTIONS or action in [&"drive_cart", &"ride_rover", &"hop_off_rover", &"use_airlock", &"open_stray_case", &"pole_start", &"fish_bite", &"mine_start", &"mine_finish", &"cook_start", &"forage_start", &"snow_start", &"knock_start", &"knock_finish", &"shape_start", &"shape_quick", &"tame_start", &"tame_finish"]
 
 
 ## Why a guest's request would be refused here, before it reaches the host ("" if
@@ -255,7 +256,7 @@ func local_refusal(action: StringName, arguments: Array = []) -> String:
 		return _bad_request(action, checked)
 	if not remote.is_valid():
 		return "Not connected to the host."
-	if action in [&"hut_leave", &"coffee_shift", &"npc_conversation", &"npc_prompt", &"pole_cancel", &"fish_cancel", &"mine_cancel", &"cook_cancel", &"snow_cancel", &"shape_cancel", &"forage_cancel", &"tame_step", &"tame_cancel"]:
+	if action in [&"stop_pitch", &"hut_leave", &"coffee_shift", &"npc_conversation", &"npc_prompt", &"pole_cancel", &"fish_cancel", &"mine_cancel", &"cook_cancel", &"snow_cancel", &"knock_cancel", &"shape_cancel", &"forage_cancel", &"tame_step", &"tame_cancel"]:
 		return ""
 	# A second press before the answer must not act twice.
 	if _waiting_side.has(_side_key(action, arguments)) if action in SIDE_ACTIONS else _waiting:
@@ -309,6 +310,8 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	var reason: String = "No player is named." if player_id == "" else problem(action, arguments)
 	if reason != "" and player_id != "":
 		reason = _bad_request(action, reason)
+	if reason == "" and action == &"knock_finish" and _farm()._knock_answers.get(player_id, {}).get("ticket") == arguments[0]:
+		return _farm().knock_finish(arguments[0], arguments[1], player_id)
 	if reason == "" and _walkers().driving.has(player_id) and action not in GolfCart.ALLOWED:
 		return refusal(action, GolfCart.OUT)
 	if reason == "" and action == &"accept_job" and arguments.size() == 2 and arguments[1] == "":
@@ -430,7 +433,7 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		return kite_result
 	var passed: Array = arguments.duplicate()
 	# Fetch has no quest steps and never wakes a sleeper.
-	if action in [&"fetch_throw", &"fetch_catch"]:
+	if action in [&"fetch_throw", &"fetch_catch", &"swing_shoe", &"pitch_shoe", &"stop_pitch"]:
 		return _farm().callv(action, passed + [player_id])
 	# A refused beach action must never wake a player or update quests.
 	if action in [&"take_flat_stone", &"skip_stone", &"read_bottle", &"stamp_castle"]:
@@ -468,7 +471,7 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	var bench: bool = action == &"calibrate_at_bench"
 	var seat: bool = action == &"slot_spool_into_relay"
 	var service: bool = action == &"service_wheels"
-	var setup: bool = action in [&"setup_tractor", &"setup_robot"]
+	var setup: bool = action in [&"setup_tractor", &"setup_robot", &"calibrate_ride"]
 	var own_count: int = _own_count(action)
 	if scored and passed.size() == own_count + 2:
 		passed.pop_back()
@@ -507,7 +510,10 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		if recorded_helper != "" and recorded_helper != player_id and MinigameHelper.in_session(_session()) and recorded_helper in _session().players:
 			verified_helper = recorded_helper
 			before_xp = (_farm().player_skill_xp.get(player_id, {}) as Dictionary).duplicate()
-	if _player_index(action) >= 0:
+	if action == &"knock_start":
+		# A page may supply a cancel ID after the three usual arguments.
+		passed.insert(_player_index(action), player_id)
+	elif _player_index(action) >= 0:
 		passed.append(player_id)
 	if seat or service or setup:
 		# Thread the Spool and Torque to Spec: SKIPPED unless this player has an
@@ -518,13 +524,13 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		MinigameScore.arm(_farm(), str(passed[0]), score)
 	var walk_before: Dictionary = WalkAreaXp.before(_farm(), player_id, action, arguments)
 	var result: Variant = (self if action in DONE_HERE else _farm()).callv(action, passed)
-	if action in [&"npc_joke", &"snow_start", &"snow_cancel", &"snow_remove", &"drive_cart", &"buy_cart", &"shape_start", &"shape_cancel", &"forage_start", &"forage_cancel", &"mine_start", &"mine_cancel", &"cook_start", &"cook_cancel", &"tame_start", &"tame_step", &"tame_cancel"] or (action in [&"forage_finish", &"mine_finish", &"cook_finish", &"tame_finish"] and not result.ok):
+	if action in [&"npc_joke", &"snow_start", &"snow_cancel", &"snow_remove", &"drive_cart", &"buy_cart", &"knock_start", &"shape_start", &"knock_cancel", &"shape_cancel", &"forage_start", &"forage_cancel", &"mine_start", &"mine_cancel", &"cook_start", &"cook_cancel", &"tame_start", &"tame_step", &"tame_cancel"] or (action in [&"forage_finish", &"mine_finish", &"cook_finish", &"tame_finish"] and not result.ok):
 		return result
 	if action in [&"pole_start", &"pole_finish", &"pole_cancel", &"pole_color", &"take_spare_pole", &"fish_cancel", &"gnat_jar"] or (action == &"let_gnats_go" and result != ""):
 		return result
 	if action == &"star_picture" and result != "":
 		return result  # A refused picture cannot advance a quest.
-	if action in [&"snow_finish", &"mend_crockery", &"shape_finish", &"shape_quick"]:
+	if action in [&"snow_finish", &"mend_crockery", &"knock_finish", &"shape_finish", &"shape_quick"]:
 		# A mend may move a quest on; a refusal never does.
 		if result["ok"]:
 			var nobody: Array[String] = []
@@ -536,7 +542,7 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 			var none_here: Array[String] = []
 			_farm().update_quests(none_here, false, {})
 		return result
-	if setup or action in [&"open_stray_case", &"overhaul_tractor", &"overhaul_robot", &"play_it_back", &"mend_lamps"] or (action in [&"npc_show", &"dig_survey_nail"] and result != ""):
+	if setup or action in [&"build_ride", &"open_stray_case", &"overhaul_tractor", &"overhaul_robot", &"play_it_back", &"mend_lamps"] or (action in [&"npc_show", &"dig_survey_nail"] and result != ""):
 		return result
 	if action == &"burrow_last":
 		if result["ok"]:
@@ -726,6 +732,10 @@ func problem(action: StringName, arguments: Array) -> String:
 			if typeof(arguments[-1]) != TYPE_INT:
 				return "'%s' has a bad score." % action
 			given -= 1
+	elif action == &"knock_start" and given == expected.size() + 1:
+		if typeof(arguments[-1]) != TYPE_INT or arguments[-1] >= 0:
+			return "'%s' has a bad page." % action
+		given -= 1
 	elif action == &"build_block_stack" and given == expected.size() + 1:
 		if typeof(arguments[-1]) != TYPE_STRING:
 			return "'%s' has a bad helper." % action

@@ -77,7 +77,7 @@ static func shortlist(farm: Node, player_id: String, keep: Array[String], chosen
 	if not asks.is_empty():
 		rows.append(_first(asks, wanted))
 	if home and (rows.size() < 3 or wanted.any(func(id: String) -> bool: return not _has(rows, id))):
-		var little: Dictionary = _little(farm, player_id, day, wanted, chosen)
+		var little: Dictionary = _little(farm, player_id, day, wanted, chosen, rows)
 		if rows.size() == 3 and little.get("id") in wanted:
 			var out: int = rows.rfind_custom(func(row: Dictionary) -> bool: return row.id not in wanted)
 			if out >= 0 or little.id == chosen:
@@ -116,6 +116,10 @@ static func waits(farm: Node, who: String, choice: Dictionary) -> bool:
 		var quest: Dictionary = DataManager.get_record(&"quests", row.id, "quests")
 		var own: bool = quest.get("scope") == QuestEngine.SCOPE_PLAYER
 		var entry: Dictionary = farm.player_quest_state[who][row.id] if own else farm.quest_state[row.id]
+		if row.id == RecoveryChain.QUEST:
+			var next: Dictionary = RecoveryChain.next_step(farm)
+			if next.is_empty() or id.get_slice("/", 2) != next.action or id.get_slice("/", 3) != next.instrument:
+				return false
 		return QuestLog.open_step(quest, entry).id == id.get_slice("/", 1) \
 			and (not QuestEngine.is_daily(quest) or entry.accepted == GameClock.get_day_index())
 	return false
@@ -128,6 +132,13 @@ static func _done(farm: Node, who: String, choice: Dictionary) -> bool:
 	var day: int = GameClock.get_day_index()
 	var name: String = id.get_slice("/", 1)
 	match id.get_slice("/", 0):
+		"trail":
+			if FirstWheels.owns(farm.rides, who, BuiltWheels.TRAIL):
+				return true
+			for part: Dictionary in BuiltWheels.RIDES[BuiltWheels.TRAIL].parts:
+				if part.id == name:
+					return BuiltWheels.count(farm, who, part.source) >= part.count
+			return false
 		"crop":
 			return not farm.plantings.keys().any(farm.is_crop_ready)
 		"fuel":
@@ -182,6 +193,16 @@ static func _idea(kind: String, id: String, words: String, why: String, place: S
 	return {"id": id, "text": words, "why": why, "place": place, "kind": kind}
 
 
+static func _can_plant(farm: Node) -> bool:
+	if farm.current_seed() == "":
+		return false
+	var free: int = GameState.FIELD.get_area()
+	for cell: Vector3i in farm.plantings:
+		if farm.field_problem(cell) == "":
+			free -= 1
+	return free > 0
+
+
 ## Offer counts are for a whole ask. Check only the work left, and never
 ## send someone to a night visit just because tonight is still to come.
 static func _ready_now(farm: Node, who: String, quest: Dictionary, step: Dictionary, need: int) -> bool:
@@ -189,7 +210,7 @@ static func _ready_now(farm: Node, who: String, quest: Dictionary, step: Diction
 	var drive: bool = home and farm.tractor_lock_for(who) == "" and not farm.rover_is_away(farm.rover_for(who))
 	match str(step.get("counter", "")):
 		"plant_crop":
-			return drive and farm.current_seed() != "" and farm.plantings.size() < GameState.PLOT.get_area()
+			return drive and _can_plant(farm)
 		"crops_sold_in_spec":
 			var ready: int = 0
 			for crop: Dictionary in farm.harvest_bin:
@@ -201,7 +222,7 @@ static func _ready_now(farm: Node, who: String, quest: Dictionary, step: Diction
 		"read_probe":
 			return home and not farm.is_tagged(GameState.SOIL_PROBE_ID)
 		"till":
-			return drive and farm.untilled_cells() >= need
+			return drive and (farm.untilled_cells() >= need or _can_plant(farm))
 		"blocks_found", "dig":
 			return drive
 		"mine_fissure":
@@ -326,15 +347,51 @@ static func _side(find: Dictionary) -> String:
 	return "Try the farm’s %s %s." % [side, "edge" if Forage.KINDS[find.kind].ring else "side"]
 
 
+static func _trail(farm: Node, who: String, shown: Array[Dictionary]) -> Dictionary:
+	if FirstWheels.owns(farm.rides, who, BuiltWheels.TRAIL):
+		return {}
+	for row: Dictionary in shown:
+		if row.id.get_slice("/", 0) in ["brams_ore_run", "to_the_click"]:
+			return {}
+	var have: Dictionary = BuiltWheels.progress(farm, who)
+	if BuiltWheels.earned(have) == BuiltWheels.RIDES[BuiltWheels.TRAIL].parts.size():
+		return _idea("Little", "trail/build", "Build your trail board", "Free at Bram's workbench.", "bram_bay")
+	var quest: Dictionary = BuiltWheels.ore_run()
+	if quest.is_empty():
+		return {}
+	# Fissures are finds. Lead to the tractor that drills them, never to buried ore.
+	var drill: bool = _ready_now(farm, who, quest, quest.steps[0], 1)
+	if not have.deck and not QuestPin.declined(quest.id):
+		if farm.player_quest_state.get(who, {}).has(quest.id):
+			if drill:
+				return _idea("Little", "trail/deck", "Mine a fissure for Bram's Ore Run", "Earn the trail board deck.", "tractor")
+		elif QuestEngine.is_offered(farm, quest, [who], who) and farm.npc_present("bram") and farm.npc_reach_problem("bram", who) == "":
+			return _idea("Little", "trail/deck", "Take Bram's Ore Run", "Earn the trail board deck.", "bram")
+	if not have.motor and farm.wheels_due() and farm.tractor_lock_for(who) == "" and not farm.rover_is_away(farm.rover_for(who)):
+		return _idea("Little", "trail/motor", "Park at Bram's for the wheel nuts", "Earn the hub motor for everyone.", "bram_bay")
+	for part: Dictionary in BuiltWheels.RIDES[BuiltWheels.TRAIL].parts:
+		if have[part.id] >= part.count or part.source not in ["mine_fissure", "finds"]:
+			continue
+		var why := "Trail board: %s %d of %d" % [part.name, have[part.id], part.count]
+		if drill:
+			return _idea("Little", "trail/" + part.id, "Mine a crystal fissure", why, "tractor")
+		if part.source == "finds" and _ready_now(farm, who, {}, {"counter": "mine_stone_seam"}, 1):
+			return _idea("Little", "trail/tires", "Mine the Stone Seam", why, "mine_pad")
+	return {}
+
+
 ## `chosen` may be under way: a jar in hand, a ball in the air or a drive there is no reason to drop it.
-static func _little(farm: Node, who: String, day: int, wanted: Array[String], chosen: String) -> Dictionary:
+static func _little(farm: Node, who: String, day: int, wanted: Array[String], chosen: String, shown: Array[Dictionary] = []) -> Dictionary:
 	var picks: Array[Dictionary] = []
 	var layout: Dictionary = Forage.current(farm.world_seed)
 	var taken: Array[String] = farm.forage_taken_today()
 	for find: Dictionary in layout.finds:
 		if find.kind not in ["stone", "packet", "pebble", "tin"] or not (picks.is_empty() or find.id in wanted):
 			continue
-		if farm.forage_site_problem(find.id, find, layout, taken) == "" and farm.forage_room_problem(find, who) == "":
+		# The chosen find stays while someone is picking it up, but never without room for it.
+		var room: String = TradeRules.room_problem(farm, Forage.good(find.kind), Forage.KINDS[find.kind].count) if find.id == chosen \
+			else farm.forage_room_problem(find, who)
+		if room == "" and farm.forage_site_problem(find.id, find, layout, taken) == "":
 			picks.append(_idea("Little", find.id, "Look for a " + find.kind, "%s. %s" % [Forage.KINDS[find.kind].name, _side(find)]))
 	var people: Array[String] = [_person(farm, who)]
 	for id: String in wanted:
@@ -356,6 +413,9 @@ static func _little(farm: Node, who: String, day: int, wanted: Array[String], ch
 	var pet: String = farm.active_pet(who)
 	if farm.fetch_books.get(who, {}).get("day") != day and (PetFetch.ready(farm, who, pet) or (chosen == "fetch" and pet != "")):
 		picks.append(_idea("Little", "fetch", "Play fetch", "Your pet is here."))
+	var trail: Dictionary = _trail(farm, who, shown)
+	if not trail.is_empty():
+		picks.append(trail)
 	for id: String in wanted:
 		if _has(picks, id):
 			return _first(picks, [id])
