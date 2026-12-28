@@ -544,6 +544,8 @@ func test_panel() -> String:
 			break
 	if problem == "":
 		problem = await _replies(root)
+		if problem == "":
+			problem = await _retries(root)
 		FarmCommands.guest = false
 		FarmCommands.remote = Callable()
 	CoopWalkers.out.assign(out)
@@ -674,3 +676,54 @@ func _replies(root: Window) -> String:
 		if page._pending:
 			return "Synced result missed."
 	return ""
+
+# With the game on, a retry must hand back the brakes she already chose.
+func _retries(root: Window) -> String:
+	var input := preload("res://tests/test_mug_trays.gd").new()
+	var sent: Array = []
+	var replies: Array = [null, {"ok": false, "reason": "Give them a moment."}, {"ok": true, "ticket": 77}]
+	FarmCommands.remote = func(action: StringName, args: Array) -> Variant:
+		if action == &"egg_start":
+			return {"ok": true, "ticket": 77, "mode": MinigameSettings.Mode.STANDARD, "level": 1}
+		if action == &"egg_finish":
+			sent.append(args.duplicate())
+			return replies.pop_front()
+		return ""
+	var day := GameClock.get_day_index()
+	GameState.egg_runs = {}
+	CoopWalkers.stand(ME, ForageView._ground(EggRuns.place(GameState, 0, day)))
+	var page := EggUI.new()
+	root.add_child(page)
+	page.set_process(false)
+	page.start(0, day)
+	for frame: int in 4:
+		await root.get_tree().process_frame
+	page._process(0.1)
+	for i: int in page._brakes.size():
+		var low: int = page._row.lanes[page._lane].low
+		var step := signi(low - page._brakes[page._lane])
+		for j: int in absi(low - page._brakes[page._lane]):
+			input._press(page._dial.get_child(2 if step > 0 else 0), "mouse")
+		input._press(page._test, "key")
+		page._process(1.51)
+		input._press(page._real, "mouse")
+		page._process(1.86)
+		if page._rolling == "check":
+			page._process(1.51)
+		await root.get_tree().process_frame
+	var problem := ""
+	if sent.size() != 1 or not page._lost or page._real.text != "Ask again":
+		problem = "No lost finish to retry. %s %s" % [sent, page._hint.text]
+	if problem == "":
+		input._press(page._real, "key")
+		if sent.size() != 2 or page._hint.text != "Give them a moment." or page._real.text != "Try again" or not page._pending:
+			problem = "No second try offered. %s %s" % [sent, page._hint.text]
+	if problem == "":
+		input._press(page._real, "key")
+		if sent.size() != 3 or page._pending or page._hint.text != EggUI.caption(day, 0):
+			problem = "Try again did not finish. %s %s" % [sent, page._hint.text]
+	var chosen := [77, _answer(page._row)]
+	if problem == "" and sent != [chosen, chosen, chosen]:
+		problem = "A retry changed the brakes. %s" % [sent]
+	page.close()
+	return problem
