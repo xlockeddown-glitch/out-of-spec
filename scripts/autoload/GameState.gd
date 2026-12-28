@@ -11927,7 +11927,7 @@ func move_rover_polar(into: bool, player_id: String = "") -> String:
 	return _move_rover(PolarDepth.ZONE, into, player_id)
 
 
-## Host: the player leaves a marker where the rover stands on the depth they are on, so the field
+## Host: the player leaves a marker where they are (walking or driving) on the depth they are on, so the field
 ## phone can point them back to the skylight there [PLACEHOLDER: one marker per player per depth per
 ## day]. `player_id` is filled in from the connection. Returns "" or why not.
 func place_marker(player_id: String = "") -> String:
@@ -11936,10 +11936,10 @@ func place_marker(player_id: String = "") -> String:
 	if rover_zone != OlympusDepth.ZONE:
 		return "The rover is not in the Olympus Mons caves."
 	if place_of(who) != OlympusDepth.ZONE or depth_of(who) != rover_depth:
-		return "Markers go where the rover is."
+		return "Markers go on the same level as the rover."
 	if rover_depth < 1 or rover_depth > OlympusDepth.MAX_DEPTH:
 		return "Markers go down in the tube, not in the hall under the skylight."
-	var at: Variant = _rover_pose_now(TUNNEL_ROVER)  # honours the told pose and the drive lease
+	var at: Variant = tunnel_actor(who)  # honours the walker, the told pose and the drive lease
 	if at == null:
 		return "The rover is not in the Olympus Mons caves."
 	olympus_markers = OlympusDepth.prune_markers(olympus_markers, day)

@@ -349,14 +349,19 @@ func _process_zone(nearby: Callable) -> Vector3:
 	_track_walker()
 	_resync_depth()
 	_hud.set_clock(GameClock.format_now())
-	_hud.set_molt(GameState.molt_text() if GameState.has_skill_unlock("molt_on_phone") else "")
 	_hud.set_storm_badge(StormForecast.badge_now())
 	_in_reach = false  # no Sentinel here
 	var at: Vector3 = _actor_at()
+	_tell_phone(at)
 	_hub_near = nearby.call() if _rover.away_text() == "" and at.is_finite() else {}
 	_tell_hub()
 	_tell_gate(at)
 	return at
+
+
+## The phone's standing line, from where the player is.
+func _tell_phone(_at: Vector3) -> void:
+	_hud.set_molt(GameState.molt_text() if GameState.has_skill_unlock("molt_on_phone") else "")
 
 
 func _gate_name() -> String:
