@@ -744,6 +744,12 @@ func test_a_guest_leaves_after_a_catch() -> String:
 		var copy: Node = guest.commands.state
 		var who: String = copy.local_player_id
 		farm.fishing_poles[who] = {"kind": "spare"}
+		farm.downstream_state.marks.append("fish")
+		Fishing._set_landed(farm, who, Fishing.WEST_RIVER, GameClock.get_day_index(), 15)
+		var wanted: Array[String] = ["fish"]
+		if WhatNow._little(farm, who, GameClock.get_day_index(), wanted, "fish").get("id") == "fish":
+			return "A resting river should be left off the list."
+		farm.fish_tired.clear()
 		link._walk(who, WestRiver.bridge_at())
 		var bite: Variant = link._ask(guest, &"fish_bite", [Fishing.WEST_RIVER])
 		if not bite is Dictionary or not bite.get("ok", false):

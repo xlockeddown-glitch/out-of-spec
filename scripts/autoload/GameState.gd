@@ -83,6 +83,7 @@ signal phobos_finds_changed  # a Phobos station find was taken today, on deck 1 
 signal cooking_changed  # recipes_known or dishes_held changed (slice 330)
 signal hydro_changed  # hydro_trays changed (slice 328B)
 signal fish_market_changed  # fish_market changed: a catch was sold
+signal fish_tired_changed  # fish_tired changed: a fish was landed
 signal rides_changed
 signal built_rides_changed
 signal ride_charge_changed
@@ -1545,6 +1546,9 @@ var fish_paid: Dictionary = {}
 ## The fish sold today, for the falling price: { day, sold: { player: { species: count } } }, or {}
 ## before the first sale. Another day's is out of date (Fishing.sold_today). Saved, shared.
 var fish_market: Dictionary = {}
+## The fish landed today at each water, for the tired waters: { day, landed: { player: { water: count } } }.
+## Another day's is out of date (Fishing.landed_today). Saved, shared.
+var fish_tired: Dictionary = {}
 var _foraging: Dictionary[String, Dictionary] = {}
 var _taming: Dictionary = {}
 var _pet_bag: Dictionary = {}
@@ -2283,7 +2287,7 @@ const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "s
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
 	"robot_proposals", "rejection_paid",
-	"fish_market", "fishing_poles", "rides", "_ride_m_left", "ride_used", "built_rides", "carts", "skip_day", "skip_records", "fetch_books", "pitch_book", "bottle_post", "sand_castles",
+	"fish_market", "fish_tired", "fishing_poles", "rides", "_ride_m_left", "ride_used", "built_rides", "carts", "skip_day", "skip_records", "fetch_books", "pitch_book", "bottle_post", "sand_castles",
 	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "npc_moods", "npc_bonds", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "trip_on_foot", "_ore_at_entry", "zones_unlocked",
@@ -6139,6 +6143,8 @@ func _forget_a_guest(players: Array[String]) -> void:
 				lamp_strings = Lamps.without(lamp_strings, player_id)
 				lamps_changed.emit()
 			(fish_market.get("sold", {}) as Dictionary).erase(player_id)
+			if (fish_tired.get("landed", {}) as Dictionary).erase(player_id):
+				fish_tired_changed.emit()
 			fuel_in_hand.erase(player_id)
 			_fuel_kind_day.erase(player_id)
 			if fish_paid.erase(player_id):

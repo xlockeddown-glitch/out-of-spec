@@ -80,6 +80,7 @@ func _changes(host: Node) -> Dictionary:
 			host.built_rides["player_1"] = {"trail": [0, 0.0]}
 			host._give_ride("player_1", "trail"),
 		"ride": func() -> void: host.drain_ride("player_1", 165.0, "trail"),
+		"a fish": func() -> void: Fishing._set_landed(host, host.HOST_PLAYER_ID, "ford_pool", GameClock.get_day_index(), 4),
 		"credits": func() -> void: host.credits += 5,
 		"a line on the phone": func() -> void: host.post_phone("HELLO"),
 		"the same line until the phone is full": func() -> void:

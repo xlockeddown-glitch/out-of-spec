@@ -400,7 +400,8 @@ static func _little(farm: Node, who: String, day: int, wanted: Array[String], ch
 	for person: String in people:
 		if person != "" and not _has(picks, "talk/" + person):
 			picks.append(_idea("Little", "talk/" + person, "Talk to " + NpcFigure.NAMES[person], "No hello yet today.", person))
-	if Fishing.cast_problem(farm, who, Fishing.WEST_RIVER) == "" and farm._angling.get(who, {}).get("caught_day") != day:
+	if Fishing.cast_problem(farm, who, Fishing.WEST_RIVER) == "" and farm._angling.get(who, {}).get("caught_day") != day \
+			and not Fishing.resting(farm, who, Fishing.WEST_RIVER, Fishing.WEST_RIVER):
 		picks.append(_idea("Little", "fish", "Fish the West River", "Your pole is ready.", "river_bank"))
 	if farm.tractor_lock_for(who) == "" and not farm.rover_is_away(farm.rover_for(who)) and _mine(farm, who):
 		picks.append(_idea("Little", "mine", "Mine the Stone Seam", "The crawlspace has stone.", "mine_pad"))

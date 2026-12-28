@@ -28,7 +28,7 @@ const TOGETHER: Dictionary = {
 ## their row. If none of a row came, its check is left out: it passed when they did.
 const READ_APART: Array[Array] = [["dug"], ["dug_paid"], ["found_blocks"], ["plantings"], ["action_counts"], ["house_state"],
 	["walk_areas"], ["npc_moods"], ["npc_bonds"], ["player_quest_state"], ["river_state"], ["quest_state", "beacons_placed", "hullabaloo_state", "breakfast_stage"],
-	["fish_log", "fish_bags", "fish_paid", "fish_next_id", "fish_market"]]
+	["fish_log", "fish_bags", "fish_paid", "fish_next_id", "fish_market", "fish_tired"]]
 ## What a farm holds besides its saved variables.
 const BESIDES: Array[String] = ["world_seed", "rng_state", "sensors"]
 ## update_part(): the part does not fit this copy, so the whole farm is needed.
@@ -83,6 +83,7 @@ const SHOWN_BY: Dictionary = {
 	&"hydro_changed": ["hydro_trays"],
 	&"trade_changed": ["trade_day", "trade_log"],
 	&"fish_market_changed": ["fish_market"],
+	&"fish_tired_changed": ["fish_tired"],
 	&"prospecting_changed": ["prospect_log"],
 	&"deimos_cache_changed": ["deimos_cache"],
 	&"test_pod_changed": ["test_pod"],

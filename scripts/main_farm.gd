@@ -1154,7 +1154,8 @@ func _farm_target() -> Dictionary:
 		return sale
 	if CoopWalkers.is_riding(GameState.local_player_id):
 		var water: Dictionary = _frost_pool_in_reach()
-		if not water.is_empty():
+		# A rover wades the ford: its own verbs stay.
+		if not water.is_empty() and water.get("spot") != Fishing.FORD_POOL:
 			return {"at": water.at, "verb": Fishing.GET_OUT, "action": &"get_out_in"}
 		var id := CoopWalkers.riding_rover(GameState.local_player_id)
 		if id.begins_with("cart_"):
@@ -1175,8 +1176,10 @@ func _farm_target() -> Dictionary:
 		# 6 m: one of those further off than what is beside the walker leaves E to it. Getting in
 		# keeps its own key.
 		var beside: Dictionary = _frost_pool_or_npc()
-		if beside.is_empty():
-			beside = _prop_target()
+		if beside.is_empty() or beside.get("spot") == Fishing.FORD_POOL:
+			var prop: Dictionary = _prop_target(beside)
+			if not prop.is_empty():
+				beside = prop
 		var beside_first: bool = not beside.is_empty() and not _rover_nearer_than(_away_m(beside))
 		var find: Dictionary = _forage.target() if _forage != null else {}
 		# With a full pack a find on its own still shows its prompt (E gives the no-room line), but it
@@ -1328,20 +1331,27 @@ func event_fuel_target() -> Dictionary:
 ## Slice 372: the frost pool's verb, or else talking to Bram or Dr. Lin when one is near.
 func _frost_pool_or_npc() -> Dictionary:
 	var frost_pool: Dictionary = _frost_pool_target()
+	if frost_pool.get("spot") == Fishing.FORD_POOL:
+		var talk: Dictionary = _npc_target()
+		if not talk.is_empty() and _away_m(talk) <= frost_pool.away_m:
+			return talk
 	return frost_pool if not frost_pool.is_empty() else _npc_target()
 
 
 ## The placed prop nearest to this player on foot, within PROP_REACH_M, as {at, verb,
 ## action, prop}, or {}. Last of all: a frozen pool or a person in reach keeps E.
-func _prop_target() -> Dictionary:
-	if not is_inside_tree() or not CoopWalkers.on_foot() or not _frost_pool_or_npc().is_empty():
+func _prop_target(beside: Dictionary = {}) -> Dictionary:
+	if not is_inside_tree() or not CoopWalkers.on_foot():
+		return {}
+	var near: Dictionary = _frost_pool_or_npc() if beside.is_empty() else beside
+	if not near.is_empty() and near.get("spot") != Fishing.FORD_POOL:
 		return {}
 	var standing: Variant = GameState.standing_at(GameState.local_player_id)
 	if not standing is Vector3:
 		return {}
 	var me := Vector2((standing as Vector3).x, (standing as Vector3).z)
 	var best: Inspectable = null
-	var best_m: float = PROP_REACH_M
+	var best_m: float = minf(PROP_REACH_M, near.get("away_m", INF))
 	for prop: Inspectable in get_tree().get_nodes_in_group(Inspectable.GROUP):
 		var away_m: float = prop.away_from(me)
 		if prop.enabled and prop.is_visible_in_tree() and is_ancestor_of(prop) and away_m <= best_m:
@@ -3773,6 +3783,8 @@ func _frost_pool_in_reach() -> Dictionary:
 		# Leave the interact key to Odile at the chair.
 		if Fishing.by_pucker(me) and me.distance_to(PuckerCase.ODILE_AT) > PuckerCase.TALK_M:
 			return {"at": at, "verb": "Fish", "spot": Fishing.PUCKER_LAKE, "away_m": maxf(0.0, PuckerLake.shore_m(me))}
+		if Fishing.by_ford(me) and CoopWalkers.is_out_on_farm(GameState.local_player_id):
+			return {"at": at, "verb": "Fish", "spot": Fishing.FORD_POOL, "away_m": Ford.gap_m(me)}
 		return {}
 	var shape: Vector4 = pool["shape"]
 	return {"at": Vector3(shape.x, (at as Vector3).y, shape.y), "verb": "Fish", "spot": "frost_hole",
