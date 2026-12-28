@@ -15,6 +15,11 @@ const FM3: String = "field_meter_dc"
 const HM3: String = "multi_source_calibrator"
 
 
+func _park_by_pod(gs: GameStateScript) -> void:
+	gs.rover_zone = IceDepth.ZONE
+	gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, IceDepth.pod_position())
+
+
 ## A farm with the host in the Ice Caves, on a day of its own. Frees it and puts the clock back.
 func _in_the_caves(body: Callable, place: String = IceDepth.ZONE) -> String:
 	var held: float = GameClock.elapsed_days
@@ -24,6 +29,8 @@ func _in_the_caves(body: Callable, place: String = IceDepth.ZONE) -> String:
 	gs.set_world_seed(707070)
 	gs.local_player_id = HOST
 	gs.player_places[HOST] = [place, 0]
+	if place == IceDepth.ZONE:
+		_park_by_pod(gs)
 	var out: Variant = body.call(gs)
 	var problem: String = out if out is String else "The test stopped early or did not return a String."
 	gs.free()
@@ -203,6 +210,7 @@ func test_registration_protocol_and_guest_loopback_cannot_spoof_a_player() -> St
 	var host: Node = _host()
 	var farm: GameStateScript = host.commands.state
 	farm.player_places[GUEST] = [IceDepth.ZONE, 0]
+	_park_by_pod(farm)
 	var guest: Node = _guest(host)
 	var problem: String = ""
 	var spoof: Array = _request(guest, &"open_test_pod", ["player_1"])

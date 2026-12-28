@@ -1,0 +1,428 @@
+extends "res://tests/coop_net.gd"
+## The two wet zones share the trip tractor. Exercise guest requests on the host,
+## then the actual scenes, including floor contact and prompts.
+
+const HOST: String = "player_1"
+const FRIEND: String = "player_2"
+const WATER: String = AquiferDepth.ZONE
+const ICE: String = IceDepth.ZONE
+const FAR := Vector3(40.0, 0.0, 0.0)
+const SceneTest: GDScript = preload("res://tests/test_tunnel_walk_scene.gd")
+var farm: GameStateScript
+var crew: Node
+var commands: Node
+var clock: float
+var day: int
+
+
+func _start() -> void:
+	clock = GameClock.elapsed_days
+	GameClock.elapsed_days = 4.25
+	day = GameClock.get_day_index()
+	var host: Node = _host()
+	commands = host.commands
+	farm = commands.state
+	farm.set_world_seed(0)
+	farm.lab_xp = farm.xp_for_level(40)
+	farm.credits = 100000
+	farm.crystal_ore = 100
+	farm.rover_transforms[farm.ROVER] = Transform3D.IDENTITY
+	farm.rover_owners[farm.ROVER] = HOST
+	farm.rovers_node = preload("res://scripts/autoload/CoopRovers.gd").new()
+	farm.rovers_node.start(host, farm)
+	crew = preload("res://scripts/autoload/CoopWalkers.gd").new()
+	crew.start(host, farm, farm.rovers_node)
+	farm.walkers_node = crew
+	commands.walkers = crew
+	commands.rovers = farm.rovers_node
+	_guest(host)
+
+
+func _end(problem: String = "") -> String:
+	GameClock.elapsed_days = clock
+	crew.free()
+	farm.rovers_node.free()
+	return _finish(problem)
+
+
+func _park(zone: String, depth: int, at: Vector3) -> void:
+	farm.rover_zone = zone
+	farm.rover_depth = depth
+	for who: String in [HOST, FRIEND]:
+		farm.player_places[who] = [zone, depth]
+	farm.rover_transforms[farm.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, at)
+
+
+func _stand(at: Vector3, who: String = FRIEND) -> void:
+	crew._put_in_zone(who, farm.rover_zone, farm.rover_depth, [at.x, 0.0, at.z, 0.0, 0.0])
+
+
+func _jobs(zone: String) -> Array:
+	var wet: bool = zone == WATER
+	var today: Dictionary = AquiferDepth.layout(0, 1, day) if wet else IceDepth.layout(0, 1, day)
+	var lift: int = ZoneDepth.LIFT_EVERY
+	var jobs: Array = [
+		[&"buy_camp_supplies", [], 0, Camp.position(zone)],
+		[&"repair_lift", [], lift, ZoneDepth.lift_position(lift)],
+		[&"use_lift", [0], lift, ZoneDepth.lift_position(lift)],
+		[&"change_depth", [1], 0, AquiferDepth.hatch_position() if wet else IceDepth.hatch_position()],
+		[&"change_depth", [0], 1, ZoneDepth.ascent_position()],
+	]
+	for find: Dictionary in today.finds:
+		if wet and (find.room != -1 or AquiferDepth.seal_problem(today, find.id) != ""):
+			continue
+		for action: StringName in [&"take_find", &"take_find_result"]:
+			jobs.append([action, [find.id, day], 1, TunnelRock.at_in(today.grid, find.cell)])
+		break
+	if wet:
+		var valve: Dictionary = today.seals[0]
+		jobs.append([&"buy_pump", [], 0, AquiferDepth.crate_position()])
+		jobs.append([&"use_pump", ["p0", day], 1, TunnelRock.at_in(today.grid, Vector2i(11, 8))])
+		jobs.append([&"shut_valve", [valve.id, day], 1, AquiferDepth.seal_position(valve)])
+	else:
+		jobs.append([&"buy_heater", [], 0, IceDepth.crate_position()])
+		jobs.append([&"open_test_pod", [], 0, IceDepth.pod_position()])
+		jobs.append([&"read_cave_probe", [], lift, ZoneDepth.lift_position(lift)])
+	return jobs
+
+
+func _prepare(zone: String, action: StringName, who: String) -> void:
+	crew._go_in(who)
+	farm.pump_owned = action != &"buy_pump"
+	farm.pools_drained = {}
+	farm.valves_shut = {}
+	farm.finds_taken = {}
+	farm.camp_supplies = 0
+	farm.test_pod = {}
+	farm.cold_since[who] = GameClock.elapsed_days - 0.1
+	farm.lifts_repaired = {}
+	if action in [&"use_lift", &"read_cave_probe"]:
+		farm.lifts_repaired[zone] = [ZoneDepth.LIFT_EVERY]
+
+
+func _numbers() -> String:
+	return var_to_str([farm.credits, farm.crystal_ore, farm.pump_owned, farm.pools_drained,
+		farm.valves_shut, farm.finds_taken, farm.camp_supplies, farm.lifts_repaired,
+		farm.test_pod, farm.rover_depth, farm.cold_since])
+
+
+func _done(action: StringName, args: Array, who: String) -> bool:
+	match action:
+		&"buy_camp_supplies":
+			return farm.camp_supplies == 1
+		&"repair_lift":
+			return farm.is_lift_repaired(farm.rover_zone, ZoneDepth.LIFT_EVERY)
+		&"use_lift", &"change_depth":
+			crew.prune_zone()
+			return farm.rover_depth == args[0] and not crew.is_out(who)
+		&"take_find", &"take_find_result":
+			return args[0] in ZoneDepth.taken_today(farm.finds_taken, farm.rover_zone, day)
+		&"buy_pump":
+			return farm.pump_owned
+		&"use_pump":
+			return args[0] in AquiferDepth.drained_today(farm.pools_drained, day)
+		&"shut_valve":
+			return args[0] in AquiferDepth.shut_today(farm.valves_shut, day)
+		&"buy_heater":
+			return farm.cold_of(who) == 0.0
+		&"open_test_pod":
+			return farm.test_pod_opened_today()
+	return false
+
+
+func _try_job(zone: String, job: Array, who: String, walking: bool) -> String:
+	var action: StringName = job[0]
+	var at: Vector3 = job[3]
+	for near: bool in [false, true]:
+		_prepare(zone, action, who)
+		# On foot, park at the opposite end of the test from the person.
+		var park_near: bool = not near if walking else near
+		_park(zone, job[2], at if park_near else at + FAR)
+		if walking:
+			_stand(at if near else at + FAR, who)
+		var before: String = _numbers()
+		var result: Variant = commands.execute(who, action, job[1])
+		if action == &"read_cave_probe":
+			# The survey works anywhere. Only the repaired lift reading requires reach.
+			if not result is Dictionary or not result.get("ok", false) or result.get("at_lift") != near:
+				return "probe near=%s: %s" % [near, result]
+			continue
+		var text: String = str(result.get("text", "")) if result is Dictionary else str(result)
+		if not near:
+			if _numbers() != before or not ("too far" in text or "Walk closer" in text):
+				return "from far away: %s" % [result]
+			if walking and "rover" in text:
+				return "walker told about a rover: %s" % text
+		elif not _done(action, job[1], who) or (result is Dictionary and not result.get("ok", false)):
+			return "at the spot: %s" % [result]
+	return ""
+
+
+func test_each_job_through_the_host_on_foot_and_aboard() -> String:
+	_start()
+	for zone: String in [WATER, ICE]:
+		farm.camps_open.append(zone)
+		var jobs: Array = _jobs(zone)
+		if jobs.size() != 10:
+			return _end("Missing job in %s" % zone)
+		for job: Array in jobs:
+			for who: String in [HOST, FRIEND]:
+				for walking: bool in [true, false]:
+					var why: String = _try_job(zone, job, who, walking)
+					if why != "":
+						return _end("%s %s %s walking=%s: %s" % [zone, job[0], who, walking, why])
+	return _end()
+
+
+func test_guest_crawl_poses_and_return() -> String:
+	_start()
+	for zone: String in [WATER, ICE]:
+		var area: WalkArea = WalkArea.get_area(AquiferCrawl.ID if zone == WATER else IceCrawl.ID)
+		var hatch: Vector3 = AquiferCrawl.hub_position() if zone == WATER else IceCrawl.hub_position()
+		var spawn: Vector3 = area.cell_to_world(area.spawn_cell)
+		_park(zone, 0, hatch)
+		_stand(hatch + FAR)
+		if crew._may_enter_area(FRIEND, area, spawn):
+			return _end("The tractor entered for a far walker")
+		for walking: bool in [true, false]:
+			_park(zone, 0, hatch + FAR if walking else hatch)
+			if walking:
+				_stand(hatch)
+			else:
+				crew._go_in(FRIEND)
+			crew._on_walked(FRIEND, [spawn.x, spawn.y, spawn.z, 0.0, 0.0, area.id])
+			if not crew.is_in_area(FRIEND, area.id):
+				return _end("Could not enter %s" % area.id)
+			crew._on_walked(FRIEND, [spawn.x, spawn.y, spawn.z, 0.0, 0.0, ""])
+			if crew.is_in_area(FRIEND) or crew.beside_rover(FRIEND) != walking:
+				return _end("Wrong ride back from %s" % area.id)
+			if walking and crew.spot(crew.pose_of(FRIEND)) != hatch:
+				return _end("Climbed out away from the hatch")
+	return _end()
+
+
+func test_a_friend_cannot_leave_a_walker_behind() -> String:
+	_start()
+	for zone: String in [WATER, ICE]:
+		for how: String in ["level", "drive out", "rescue", "day", "drop"]:
+			var hatch: Vector3 = AquiferDepth.hatch_position() if zone == WATER else IceDepth.hatch_position()
+			_park(zone, 0, GameState.TUNNEL_EXIT if how == "drive out" else hatch)
+			farm.rover_lent = true
+			_stand(hatch)
+			var reply: Variant = ""
+			match how:
+				"level":
+					reply = commands.execute(HOST, &"change_depth", [1])
+				"drive out":
+					var action: StringName = &"move_rover_aquifer" if zone == WATER else &"move_rover_ice"
+					reply = commands.execute(HOST, action, [false])
+				"rescue":
+					farm.rescue_from_tunnels(FRIEND)
+				"day":
+					GameClock.elapsed_days += 1.0
+				"drop":
+					crew._on_player_left(FRIEND)
+			crew.prune_zone()
+			if crew.is_out(FRIEND) or reply != "":
+				return _end("%s after %s: %s" % [zone, how, reply])
+	return _end()
+
+
+func test_host_floor_and_drain_with_two_walkers() -> String:
+	_start()
+	for zone: String in [WATER, ICE]:
+		for depth: int in [0, 1]:
+			var at: Vector3 = ZoneDepth.start_transform().origin
+			at.y = 0.0
+			_park(zone, depth, at)
+			if crew.get_out(FRIEND, at.x, at.z) != "":
+				return _end("Could not get out in %s at %d" % [zone, depth])
+			var tag: String = CoopWalkers.zone_tag(zone, depth)
+			crew._on_walked(FRIEND, [at.x + 0.5, 0.0, at.z, 0.0, 4.0, tag])
+			if crew.spot(crew.pose_of(FRIEND)) != at + Vector3.RIGHT * 0.5:
+				return _end("A clear step was refused")
+			if crew._zone_step_clear(at, FAR) or crew.get_in(FRIEND) != "":
+				return _end("A wall let a walker through or boarding failed")
+	var today: Dictionary = AquiferDepth.layout(0, 1, day)
+	var bank: Vector3 = TunnelRock.at_in(today.grid, Vector2i(11, 8))
+	var wet: Vector3 = TunnelRock.at_in(today.grid, Vector2i(11, 7))
+	_park(WATER, 1, bank + Vector3.BACK * 9.0)
+	_stand(bank)
+	_stand(bank + Vector3.RIGHT, HOST)
+	var before: Dictionary = crew.in_zone.duplicate(true)
+	if crew._zone_floor(wet, Walker.RADIUS_M) or crew._zone_step_clear(bank, wet):
+		return _end("Deep water is not floor")
+	farm.pump_owned = true
+	if commands.execute(FRIEND, &"use_pump", ["p0", day]) != "":
+		return _end("The guest could not drain p0 from its bank")
+	crew.prune_zone()
+	if crew.in_zone != before or not crew._zone_step_clear(bank, wet):
+		return _end("A drain moved someone or the host still sees water")
+	return _end()
+
+
+func test_same_floor_teardown_keeps_only_the_drain_walk() -> String:
+	var view: RefCounted = SceneTest.new()
+	var scene: Node = await view._open(1, WATER)
+	view._key(KEY_F)
+	await view._settle()
+	var who: String = GameState.local_player_id
+	var pose: Array = CoopWalkers.pose_of(who).duplicate()
+	if pose.is_empty():
+		return view._finish("No walker before the drain")
+	view._walkers().keep_on_floor = true
+	scene.free()
+	if CoopWalkers.pose_of(who) != pose:
+		return view._finish("The drain put the walker back aboard")
+	view._scene = (load(SceneSwitcher.AQUIFER_SCENE) as PackedScene).instantiate()
+	view._tree().root.add_child(view._scene)
+	await view._settle()
+	if view._walkers()._own == null or CoopWalkers.spot(CoopWalkers.pose_of(who)).distance_to(CoopWalkers.spot(pose)) > 0.05:
+		return view._finish("The walker moved on the rebuilt floor")
+	view._scene.free()
+	return view._finish("Walker survived a normal exit" if CoopWalkers.is_out(who) else "")
+
+
+func test_ice_grips_cold_and_suit_lamp() -> String:
+	_start()
+	var slick: Array[Vector2i] = IceSlick.slick_cells(0, 1, day)
+	if slick.is_empty():
+		return _end("No slick cell to try")
+	var cell: Vector2i = slick[0]
+	var ice: Dictionary = IceDepth.layout(0, 1, day)
+	var here: Vector3 = TunnelRock.at_in(ice.grid, cell)
+	_park(ICE, 1, here + FAR)
+	_stand(here)
+	farm.cold_since[FRIEND] = GameClock.elapsed_days
+	GameClock.elapsed_days += 1.0 / 24.0
+	if not is_equal_approx(farm.cold_of(FRIEND), IceDepth.COLD_PER_HOUR):
+		return _end("Cold did not count on foot")
+	if farm.ice_rolled(FRIEND, cell + Vector2i.LEFT, cell):
+		return _end("Boots skidded")
+	var lights: bool = farm.rover_lights
+	if commands.execute(FRIEND, &"set_rover_lights", [true]) != "" or not crew.suit_lamps.get(FRIEND, false) or lights != farm.rover_lights:
+		return _end("Only the guest's lamp should light")
+	return _end()
+
+
+func test_hub_and_depth_walk_camera_and_gate() -> String:
+	var view: RefCounted = SceneTest.new()
+	for zone: String in [WATER, ICE]:
+		for depth: int in [0, 1]:
+			var scene: Node = await view._open(depth, zone)
+			if depth == 0:
+				view._rover().global_transform = GameState.TUNNEL_START
+				GameState.rover_transforms[GameState.TUNNEL_ROVER] = GameState.TUNNEL_START
+			if not &"get_out_in" in scene._menu_actions():
+				return view._finish("No menu row")
+			view._key(KEY_F)
+			await view._settle()
+			var walkers: TunnelWalkers = view._walkers()
+			if walkers == null or walkers._own == null or walkers.camera.target != walkers._own:
+				return view._finish("F or camera failed in %s at %d" % [zone, depth])
+			scene._process(0.0)
+			if depth == 0 and scene.verb_target().get("action") != &"get_out_in":
+				return view._finish("Boarding prompt hidden at the start: %s" % [scene.verb_target()])
+			view._key(KEY_F)
+			await view._settle()
+			if CoopWalkers.is_out(GameState.local_player_id):
+				return view._finish("F did not board")
+			if depth == 0:
+				view._key(KEY_F)
+				await view._settle()
+				var crate: Vector3 = AquiferDepth.crate_position() if zone == WATER else IceDepth.crate_position()
+				CoopWalkers.moved(crate, 0.0, 0.0)
+				scene._process(0.0)
+				if scene._hub_near.get("kind") != "crate" or scene.verb_target().get("at") != crate:
+					return view._finish("The crate prompt did not follow the walker")
+				CoopWalkers.moved(GameState.TUNNEL_EXIT, 0.0, 0.0)
+				view._hud()._log_lines.clear()
+				scene._process(0.0)
+				scene._process(0.0)
+				var gate: String = "SINKHOLE" if zone == WATER else "ICE RAMP"
+				var count: int = 0
+				for line: String in view._hud()._log_lines:
+					if gate in line and "get back in" in line:
+						count += 1
+				if count != 1 or not scene.verb_target().is_empty():
+					return view._finish("Expected one warning and no verb at %s" % gate)
+			elif zone == ICE:
+				view._key(KEY_F)
+				await view._settle()
+				var find: Dictionary = ZoneDepth.local_layout.finds[0]
+				var node: Node3D = scene._depth_props.find_node(find.id)
+				CoopWalkers.moved(node.global_position, 0.0, 0.0)
+				scene._hide_far_finds()
+				if not node.visible:
+					return view._finish("White-out hid the walker's nearby find")
+				CoopWalkers.moved(node.global_position + FAR, 0.0, 0.0)
+				scene._hide_far_finds()
+				if node.visible:
+					return view._finish("White-out left a distant find visible")
+			view._finish("")
+	return ""
+
+
+## The deep pool has to make a real slide contact. A last-good-position recovery
+## would leave a gap, or allow a step through the edge before snapping back.
+func test_walk_into_the_water_edge_and_away() -> String:
+	var view: RefCounted = SceneTest.new()
+	for depth: int in [0, 1]:
+		await view._open(depth, WATER)
+		view._key(KEY_F)
+		await view._settle()
+		var walkers: TunnelWalkers = view._walkers()
+		var walker: TunnelWalker = walkers._own as TunnelWalker
+		if walker == null:
+			return view._finish("No walker for water contact")
+		walkers.set_physics_process(false)
+		walker.set_physics_process(false)
+		var bank := Vector2i(11, 11 if depth == 0 else 8)
+		var start: Vector3 = TunnelRock.at_in(walker.grid, bank)
+		walker.global_position = start
+		var contact: bool = false
+		for step: int in 40:
+			var was: float = walker.global_position.z
+			walker.walk(Vector3.FORWARD, 1.0 / 60.0)
+			if walker.global_position.z > was + 0.001:
+				return view._finish("Snapped back at the deep edge")
+			for hit: int in walker.get_slide_collision_count():
+				if walker.get_slide_collision(hit).get_normal().z > 0.9:
+					contact = true
+		var stopped: float = walker.global_position.z
+		if not contact or absf(stopped - (start.z - TunnelRock.CELL_M * 0.5 + Walker.RADIUS_M)) > 0.03:
+			return view._finish("No solid water edge at depth %d" % depth)
+		walker.walk(Vector3.BACK, 1.0 / 60.0)
+		if walker.global_position.z <= stopped:
+			return view._finish("Stuck at the edge")
+		view._finish("")
+	return ""
+
+
+func test_shallow_pool_slows_a_walker_until_drained() -> String:
+	var view: RefCounted = SceneTest.new()
+	await view._open(1, WATER)
+	view._key(KEY_F)
+	await view._settle()
+	var walker: TunnelWalker = view._walkers()._own as TunnelWalker
+	if walker == null:
+		return view._finish("No walker for wading")
+	for world: int in 100:
+		var layout: Dictionary = AquiferDepth.layout(world, 1, GameClock.get_day_index())
+		for pool: Dictionary in layout.pools:
+			if not AquiferDepth.is_shallow(pool):
+				continue
+			# Stand on clear floor in the running scene. Put just the shallow
+			# footprint there so this test does not depend on the day's west passage.
+			var here: Vector3 = TunnelRock.at_in(walker.grid, Vector2i(11, 12))
+			pool.rect = Rect2i(11, 12, 1, 1)
+			ZoneDepth.local_layout.pools = [pool]
+			walker.global_position = here
+			walker.walk(Vector3.RIGHT, 1.0 / 60.0)
+			var wet: float = walker.velocity.x
+			pool.drained = true
+			walker.walk(Vector3.RIGHT, 1.0 / 60.0)
+			if wet <= 0.0 or not is_equal_approx(wet, walker.velocity.x * 0.6):
+				return view._finish("Wading and dry speeds: %s, %s" % [wet, walker.velocity.x])
+			return view._finish("")
+	return view._finish("Could not find a shallow pool")

@@ -176,10 +176,10 @@ func test_not_out_anywhere_else_underground() -> String:
 	state.player_places["player_1"] = [ZONE, 2]
 	if walkers.get_out("player_1", at.x, at.z) != WalkersScript.NOT_HERE:
 		return _end_with("Not out at another depth than the rover's")
-	state.player_places["player_1"] = [AquiferDepth.ZONE, 1]
+	state.player_places["player_1"] = [PolarDepth.ZONE, 1]
 	if walkers.get_out("player_1", at.x, at.z) != WalkersScript.NOT_HERE:
 		return _end_with("Not out in another zone than the rover's")
-	state.rover_zone = AquiferDepth.ZONE
+	state.rover_zone = PolarDepth.ZONE
 	if walkers.get_out("player_1", at.x, at.z) != WalkersScript.NOT_HERE:
 		return _end_with("Not out in a zone that is not walked yet")
 	state.player_places["player_1"] = [ZonePresence.DOME, 0]
@@ -457,7 +457,7 @@ func test_the_tag_is_strict_and_the_protocol_is_the_same() -> String:
 	var junk: Array = [
 		"zone:%s:2x" % ZONE, "zone:%s:-1" % ZONE, "zone:%s:07" % ZONE, "zone:%s: 2" % ZONE, "zone:%s:2.0" % ZONE, "zone:%s:" % ZONE,
 		"zone:%s" % ZONE, "zone:%s:%d" % [ZONE, ZoneDepth.MAX_DEPTH + 1], "zone:%s:1:1" % ZONE, "zone:nowhere:1",
-		"zone:%s:1" % AquiferDepth.ZONE, "zone::1", "zone:", "Zone:%s:1" % ZONE, "%s:1" % ZONE, "", 7, null, [ZONE, 1],
+		"zone:%s:1" % PolarDepth.ZONE, "zone::1", "zone:", "Zone:%s:1" % ZONE, "%s:1" % ZONE, "", 7, null, [ZONE, 1],
 	]
 	for bad: Variant in junk:
 		if not walkers.zone_of_tag(bad).is_empty():

@@ -158,7 +158,7 @@ func test_late_guest_takes_the_find_once_from_their_own_feet() -> String:
 	return _end(_edge(TunnelRock.at_in(layout.grid, vent.cell), &"take_find", [ZoneHazards.sample_id(1, vent.id), 1]))
 
 
-func test_ice_still_needs_a_rover() -> String:
+func test_ice_allows_finds_but_not_lava_jobs() -> String:
 	_start()
 	farm.rover_zone = IceDepth.ZONE
 	farm.rover_depth = 1
@@ -167,7 +167,10 @@ func test_ice_still_needs_a_rover() -> String:
 	var at: Vector3 = TunnelRock.at_in(ice.grid, ice.finds[0].cell)
 	farm.park_rover(farm.TUNNEL_ROVER, Transform3D(Basis.IDENTITY, at))
 	crew._put_in_zone(HOST, IceDepth.ZONE, 1, [at.x, 0.0, at.z, 0.0, 0.0])
-	for ask: Array in [[&"take_find", [ice.finds[0].id, 1]], [&"change_depth", [0]], [&"use_lift", [0]], [&"repair_lift", []], [&"place_beacon", ["spot_west"]], [&"clear_loose_basalt", [1]], [&"enter_vent", ["vent", 1]], [&"catch_sentinel", [50.0]], [&"catch_vent_spider", [25.0]], [&"buy_camp_supplies", []], [&"leave_zone", []]]:
+	commands.execute(HOST, &"take_find", [ice.finds[0].id, 1])
+	if not ice.finds[0].id in ZoneDepth.taken_today(farm.finds_taken, IceDepth.ZONE, 1):
+		return _end("A walker beside an ice find can take it")
+	for ask: Array in [[&"place_beacon", ["spot_west"]], [&"clear_loose_basalt", [1]], [&"enter_vent", ["vent", 1]], [&"catch_sentinel", [50.0]], [&"catch_vent_spider", [25.0]]]:
 		if commands.execute(HOST, ask[0], ask[1]) != CoopWalkers.REFUSAL:
 			return _end("Ice let a walker ask for %s" % ask[0])
 	return _end()
