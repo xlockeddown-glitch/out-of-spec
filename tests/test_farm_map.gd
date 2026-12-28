@@ -1,7 +1,6 @@
 extends RefCounted
 ## Slice 822 tests: farm map panel, leading, priority order, phone integration, and controls.
 
-const FarmScene: PackedScene = preload("res://scenes/main_farm.tscn")
 const Guide: GDScript = preload("res://tests/test_quest_guide.gd")
 const Text: GDScript = preload("res://tests/test_text_size.gd")
 const PhoneKeys: GDScript = preload("res://tests/test_phone_keys.gd")
@@ -114,28 +113,242 @@ func test_farm_map_data_valid_and_no_secrets() -> String:
 	return ""
 
 
-func test_ground_image_built_once_over_many_frames() -> String:
-	return await _clean(func() -> String:
-		var tex: ImageTexture = FarmMapUI.ground_texture()
-		if tex == null or tex.get_width() != FarmMapUI.MAP_PX or tex.get_height() != FarmMapUI.MAP_PX:
-			return "Ground texture wrong size."
-		var builds_before: int = FarmMapUI.ground_builds
-		var host := Node.new()
-		_tree().root.add_child(host)
-		var ui: FarmMapUI = FarmMapUI.open_for(host)
-		if ui == null:
-			host.free()
-			return "Could not open FarmMapUI."
-		for i: int in 25:
-			ui._process(0.1)
-			ui._canvas.queue_redraw()
-			await _tree().process_frame
-		var builds_after: int = FarmMapUI.ground_builds
+## Opens the map and hands it to `body`, then takes it away.
+func _with_map(body: Callable) -> String:
+	var host := Control.new()
+	_tree().root.add_child(host)
+	var ui: FarmMapUI = FarmMapUI.open_for(host)
+	await _frames(4)
+	var problem: String = "Could not open FarmMapUI." if ui == null else await body.call(ui)
+	if is_instance_valid(ui):
 		ui.free()
-		host.free()
-		if builds_after != builds_before:
-			return "Ground image was rebuilt during frames (%d -> %d)." % [builds_before, builds_after]
+	host.free()
+	return problem
+
+
+func test_ground_worked_out_and_drawn_once() -> String:
+	return await _clean(func() -> String:
+		GameState.player_places = {HOST: [ZonePresence.FARM, 0]}
+		var made: Dictionary = FarmMapGround.shapes()
+		for part: String in ["lands", "water", "roads", "marks"]:
+			if made[part].is_empty():
+				return "The ground has no %s." % part
+		var builds: int = FarmMapGround.builds
+		return await _with_map(func(ui: FarmMapUI) -> String:
+			var draws: int = FarmMapGround.draws
+			for i: int in 25:
+				ui._process(0.3)
+				await _tree().process_frame
+			if FarmMapGround.builds != builds:
+				return "The ground was worked out again while the map was open."
+			if FarmMapGround.draws != draws:
+				return "The ground was drawn again %d times in 25 frames." % (FarmMapGround.draws - draws)
+			return ""))
+
+
+func test_ground_names_no_hidden_road_end() -> String:
+	var hidden: Array[String] = ["the_maybe", "colony_ruin", "satellite_relay"]
+	var shown: int = 0
+	for row: Dictionary in PathNetwork.paths():
+		if FarmMapGround.shows_road(row):
+			shown += 1
+			if str(row["from"]) in hidden or str(row["to"]) in hidden:
+				return "The map draws the road %s to %s." % [row["from"], row["to"]]
+	return "" if shown > 5 else "The map draws only %d roads." % shown
+
+
+func test_legend_words_stand_on_one_line() -> String:
+	return await _clean(func() -> String:
+		GameState.player_places = {HOST: [ZonePresence.FARM, 0]}
+		var root: Window = _tree().root
+		var kept: Vector2i = root.size
+		var kept_base: Vector2i = root.content_scale_size
+		var kept_aspect: Window.ContentScaleAspect = root.content_scale_aspect
+		for one: Array in [[1.0, Vector2i(1920, 1080)], [1.25, Vector2i(1920, 1080)], [1.5, Vector2i(1920, 1080)], [1.25, Vector2i(960, 1080)], [1.0, Vector2i(960, 1080)]]:
+			root.size = one[1]
+			var problem: String = await Text.new()._at(one[0], func() -> String:
+				GameSettings.fill(root)
+				return await _with_map(_legend_fits))
+			root.size = kept
+			root.content_scale_size = kept_base
+			root.content_scale_aspect = kept_aspect
+			if problem != "":
+				return "Text %s, window %s: %s" % [one[0], one[1], problem]
 		return "")
+
+
+func _legend_fits(ui: FarmMapUI) -> String:
+	await _frames(4)
+	if ui._legend_words.size() != FarmMapUI.KINDS.size():
+		return "The legend has %d words." % ui._legend_words.size()
+	var row_y: float = ui._legend_words[0].global_position.y
+	for word: Label in ui._legend_words:
+		if word.get_line_count() != 1 or word.size.x < word.size.y:
+			return "%s stands on %d lines, %s." % [word.text, word.get_line_count(), word.size]
+		if not is_equal_approx(word.global_position.y, row_y):
+			return "%s is on another row." % word.text
+	var units: Vector2 = _tree().root.get_visible_rect().size
+	if not Rect2(Vector2.ZERO, units).grow(1.0).encloses(ui._shell.panel.get_global_rect()):
+		return "The panel %s leaves the screen %s." % [ui._shell.panel.get_global_rect(), units]
+	var px: float = minf(_tree().root.size.x / units.x, _tree().root.size.y / units.y)
+	var high: float = ui._legend_words[0].get_theme_font_size(&"font_size") * px
+	return "" if high >= 12.0 else "The words are only %.1f pixels high." % high
+
+
+func test_picked_row_is_shown_whole() -> String:
+	return await _clean(func() -> String:
+		GameState.player_places = {HOST: [ZonePresence.FARM, 0]}
+		return await _with_map(func(ui: FarmMapUI) -> String:
+			for id: String in ["lake_shore", "home_plot", "pad_terminal"]:
+				ui.select_place(id)
+				if ui.selected_id != id:
+					continue
+				await _frames(4)
+				for row: Button in ui._row_buttons:
+					if row.has_focus() and not ui._scroll.get_global_rect().grow(1.0).encloses(row.get_global_rect()):
+						return "%s is cut off in the list." % row.text
+			return "" if ui._scroll.get_v_scroll_bar().max_value > ui._scroll.size.y else "Test setup: the list does not scroll."))
+
+
+func test_another_farm_starts_without_the_map_choice() -> String:
+	return await _clean(func() -> String:
+		# As on the title: no phone and no guide is there to hear a farm load.
+		var open: bool = SaveGame.farm_open
+		var bytes: PackedByteArray = FarmSync.capture()
+		var held: Dictionary = SaveGame.snapshot()
+		var ways: Dictionary = {
+			"A new farm": func() -> String:
+				GameState.new_farm()
+				return "",
+			"Continue": func() -> String: return SaveGame.restore(held),
+			"Joining a friend": func() -> String:
+				var guest: bool = FarmCommands.guest
+				FarmCommands.guest = true
+				var problem: String = FarmSync.join(bytes)
+				FarmCommands.guest = guest
+				return problem,
+		}
+		for way: String in ways:
+			QuestGuide.lead_to("bram_bay")
+			var problem: String = ways[way].call()
+			SaveGame.farm_open = open
+			if problem != "":
+				return "%s: %s" % [way, problem]
+			if QuestGuide.map_target() != "":
+				return "%s kept the last farm's map choice." % way
+			if QuestGuide.active_target(GameState, GameState.local_player_id, {}).get("source") == "map":
+				return "%s still leads to the map choice." % way
+		return "")
+
+
+func test_errand_first_on_phone_and_arrow() -> String:
+	return await Guide.new()._on_farm(func(farm: Node, guide: QuestGuide) -> String:
+		var hud: FieldPhoneHUD = farm._hud
+		QuestGuide.lead_to("bram_bay")
+		GameState.tractor_job = GameState.TRACTOR_JOB_PICK_UP
+		GameState.tractor_job_changed.emit()
+		await _frames()
+		guide._process(0.05)
+		var bram: String = str(QuestGuide.where_is("bram_bay")["name"])
+		var errand: String = QuestGuide.errand_words()
+		var words: String = hud._pinned_label.text.replace("\u00a0", " ")
+		var problem: String = ""
+		if not str(QuestGuide.showing("bram_bay", Vector2(0, 40)).get("text", "")).begins_with(errand) or not guide._label.text.begins_with(errand):
+			problem = "The arrow must follow the errand: %s" % guide._label.text
+		elif words.find(errand) < 0 or words.find(bram) < words.find(errand) or words.contains("MAP:"):
+			problem = "The goal card must name the errand, then the map place: %s" % words
+		elif not hud._stop_map_button.visible or hud._stop_map_button.text != FarmMapUI.SKIP_TEXT % bram:
+			problem = "Stop must say what it drops: %s" % hud._stop_map_button.text
+		if problem == "":
+			problem = await _with_map(func(ui: FarmMapUI) -> String:
+				return "" if ui._stop_button.text == FarmMapUI.SKIP_TEXT % bram else "The map's Stop key says %s." % ui._stop_button.text)
+		# The errand done, the place has its turn.
+		GameState.tractor_job = GameState.TRACTOR_JOB_DONE
+		GameState.tractor_job_changed.emit()
+		await _frames()
+		guide._process(0.05)
+		words = hud._pinned_label.text.replace("\u00a0", " ")
+		if problem == "" and (not words.begins_with("MAP: " + bram) or not guide._label.text.begins_with(bram) or hud._stop_map_button.text != FarmMapUI.STOP_TEXT):
+			problem = "After the errand the map place must lead: %s / %s / %s" % [words, guide._label.text, hud._stop_map_button.text]
+		# Skipping it in the errand drops only the place.
+		GameState.tractor_job = GameState.TRACTOR_JOB_PICK_UP
+		GameState.tractor_job_changed.emit()
+		hud._stop_map_button.pressed.emit()
+		await _frames()
+		guide._process(0.05)
+		if problem == "" and (QuestGuide.map_target() != "" or hud._stop_map_button.visible or not guide._label.text.begins_with(errand)):
+			problem = "Skip must drop the place and keep the errand: %s" % guide._label.text
+		GameState.tractor_job = GameState.TRACTOR_JOB_DONE
+		GameState.tractor_job_changed.emit()
+		return problem)
+
+
+func test_show_the_way_off_after_leading() -> String:
+	return await Guide.new()._on_farm(func(farm: Node, guide: QuestGuide) -> String:
+		var hud: FieldPhoneHUD = farm._hud
+		var before: bool = GameSettings.show_the_way()
+		GameSettings.set_show_the_way(true)
+		QuestGuide.lead_to("bram_bay")
+		guide._process(0.05)
+		var problem: String = "" if guide.visible else "The arrow must show first."
+		GameSettings.set_show_the_way(false)
+		await _frames()
+		guide._process(0.05)
+		if problem == "" and guide.visible:
+			problem = "The arrow must hide when Show the way is turned off."
+		if problem == "" and (not hud._pinned_label.text.contains("Bram") or not hud._stop_map_button.visible):
+			problem = "The phone must still name the place and offer Stop: %s" % hud._pinned_label.text
+		hud._stop_map_button.pressed.emit()
+		if problem == "" and (QuestGuide.map_target() != "" or hud._stop_map_button.visible):
+			problem = "Stop must still end it."
+		GameSettings.set_show_the_way(before)
+		return problem)
+
+
+func test_person_leaves_while_map_is_open() -> String:
+	return await _clean(func() -> String:
+		GameState.player_places = {HOST: [ZonePresence.FARM, 0]}
+		var who: String = ""
+		var gone_at: float = 0.0
+		var here_at: float = 0.0
+		for person: String in ["kestrel", "rick", "odile", "roz"]:
+			for hour: int in 24 * 12:
+				GameClock.elapsed_days = GameClock.elapsed_at_hour(1 + hour / 24, hour % 24)
+				GameState.npc_rounds = {}
+				if QuestGuide.where_is(person).has("at"):
+					here_at = GameClock.elapsed_days
+				else:
+					gone_at = GameClock.elapsed_days
+				if here_at > 0.0 and gone_at > 0.0:
+					who = person
+					break
+			if who != "":
+				break
+			here_at = 0.0
+			gone_at = 0.0
+		if who == "":
+			return "Nobody on the map's list ever comes and goes."
+		GameClock.elapsed_days = here_at
+		GameState.npc_rounds = {}
+		return await _with_map(func(ui: FarmMapUI) -> String:
+			ui.select_place(who)
+			if ui.selected_id != who:
+				return "Could not pick %s." % who
+			GameClock.elapsed_days = gone_at
+			GameState.npc_rounds = {}
+			ui._process(0.3)
+			await _frames()
+			var row: Button = null
+			for btn: Button in ui._row_buttons:
+				if str(btn.get_meta(&"place_id")) == who:
+					row = btn
+			if row == null or not row.disabled or not row.text.contains(FarmMapUI.NOT_HERE):
+				return "%s left, but the open map still offers them." % who
+			var owner: Control = _tree().root.gui_get_focus_owner()
+			if ui.selected_id == who or not owner is Button or str(owner.get_meta(&"place_id", "")) != ui.selected_id:
+				return "The pick must go back to the list: %s, focus %s." % [ui.selected_id, owner]
+			ui._on_lead_pressed()
+			return "" if QuestGuide.map_target() != who else "The map leads to somebody who left."))
 
 
 func test_you_and_friends_on_farm_vs_tunnels() -> String:

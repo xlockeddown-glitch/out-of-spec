@@ -1089,11 +1089,17 @@ func _find_step() -> void:
 	if map_id != "" and GameSettings.phone_card("step"):
 		var line: String = _map_lead_line(map_id)
 		if line != "":
-			_pinned_label.text = PlayerText.glue("MAP: " + line)
+			# The arrow follows the tractor errand first, so the errand comes first here too.
+			if QuestGuide.on_errand():
+				line = "NOW: %s. After that: %s" % [QuestGuide.errand_words(), line]
+			else:
+				line = "MAP: " + line
+			_pinned_label.text = PlayerText.glue(line)
 			_pinned_label.show()
 			if _goal_card != null:
 				_goal_card.show()
 			if _stop_map_button != null:
+				_stop_map_button.text = FarmMapUI.stop_text()
 				_stop_map_button.show()
 			_update_goal_way_chip()
 			return

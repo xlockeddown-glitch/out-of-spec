@@ -1,20 +1,29 @@
 class_name FarmMapUI
 extends CanvasLayer
 ## Slice 822: farm map opened from the field phone or actions menu.
-## Draws the 240 m farm once from BiomeData and Terrain water (120 x 120, north up),
-## then overlays you, your tractor, friends on the farm, and the places from data/farm_map.json.
+## FarmMapGround draws the 240 m farm once, north up. The canvas on it shows you, your tractor, friends on the farm, and the places from data/farm_map.json.
 
 const GROUP: StringName = &"farm_map_screen"
 const DATA_PATH: String = "res://data/farm_map.json"
 const TITLE: String = "FARM MAP"
-const WIDTH: float = 920.0
-const MAP_PX: int = 120
+## [PLACEHOLDER] Panel width, the map's smallest and largest side, and its text.
+const WIDTH: float = 1120.0
+const SIDE_MIN: float = 260.0
+const SIDE_MAX: float = 620.0
+const MAP_TEXT: int = 15
+const LEGEND_TEXT: int = 18
+## [PLACEHOLDER] With this many screen pixels or more to a unit nothing is enlarged. Two players
+## on one screen have about half a pixel each way, so the map and its words grow there.
+const FULL_SIZE_PX: float = 0.8
+const GROW_MAX: float = 1.4
 const PICK_RADIUS_PX: float = 18.0
 const NOT_HERE: String = "not here now"
 const AWAY_NOTE: String = "You are not on the farm."
 const WAY_OFF_WHY: String = "Lead me there (Show the way is off in Settings)"
 const LEAD_TEXT: String = "Lead me there"
 const STOP_TEXT: String = "Stop leading me"
+## While the tractor errand has the arrow, the place picked here waits its turn.
+const SKIP_TEXT: String = "Skip %s"
 const HINT: String = "%s / %s  Pick    %s / %s  Keys    %s  Close"
 
 const KINDS: Array[String] = ["home", "work", "travel", "water", "people"]
@@ -26,8 +35,6 @@ const KIND_LABELS: Dictionary = {
 	"people": "People",
 }
 
-static var _ground_tex: ImageTexture
-static var ground_builds: int = 0
 static var _map_rows_cache: Array[Dictionary] = []
 static var _map_rows_loaded: bool = false
 
@@ -35,6 +42,10 @@ var selected_id: String = ""
 var _shell: FieldPanel
 var _root: Control
 var _canvas: _MapCanvas
+var _ground: FarmMapGround
+var _legend: HFlowContainer
+var _legend_words: Array[Label] = []
+var _grown: float = 1.0
 var _status_label: Label
 var _scroll: ScrollContainer
 var _list_box: VBoxContainer
@@ -94,29 +105,18 @@ static func map_to_world(px: Vector2, rect: Rect2) -> Vector2:
 	return Vector2(u * float(Terrain.SIZE_M) - float(Terrain.HALF_M), v * float(Terrain.SIZE_M) - float(Terrain.HALF_M))
 
 
-## Builds and caches the 120 x 120 coloured biome + water ground image once.
-static func ground_texture() -> ImageTexture:
-	if _ground_tex != null:
-		return _ground_tex
-	ground_builds += 1
-	var img := Image.create(MAP_PX, MAP_PX, false, Image.FORMAT_RGBA8)
-	var step: float = float(Terrain.SIZE_M) / float(MAP_PX)
-	var water_base: Color = ScopeTheme.SKILL_GROUPS["Lab"]
-	for y: int in MAP_PX:
-		var wz: float = (float(y) + 0.5) * step - float(Terrain.HALF_M)
-		for x: int in MAP_PX:
-			var wx: float = (float(x) + 0.5) * step - float(Terrain.HALF_M)
-			var at := Vector2(wx, wz)
-			var depth: float = Terrain.water_depth_m(at, true)
-			var pixel: Color
-			if depth > 0.0:
-				pixel = water_base.darkened(clampf(0.12 + depth * 0.14, 0.12, 0.48))
-			else:
-				var biome: StringName = BiomeData.biome_at(at)
-				pixel = BiomeData.ground_tint(biome).lerp(BiomeData.tint(biome), 0.35)
-			img.set_pixel(x, y, pixel)
-	_ground_tex = ImageTexture.create_from_image(img)
-	return _ground_tex
+## What the Stop key says: during the tractor errand nothing leads to the place yet.
+static func stop_text() -> String:
+	var place: String = QuestGuide.map_target()
+	if place == "" or not QuestGuide.on_errand():
+		return STOP_TEXT
+	return SKIP_TEXT % str(QuestGuide.where_is(place).get("name", place))
+
+
+## How much larger the map and its words are drawn, for a small window such as half a screen.
+static func grown(window_px: Vector2, units: Vector2) -> float:
+	var px: float = minf(window_px.x / maxf(1.0, units.x), window_px.y / maxf(1.0, units.y))
+	return clampf(FULL_SIZE_PX / maxf(0.01, px), 1.0, GROW_MAX)
 
 
 ## True when this player is on the farm (not in tunnels, moons, or dome).
@@ -266,7 +266,8 @@ func _ready() -> void:
 	columns.add_child(left)
 	_canvas = _MapCanvas.new(self)
 	left.add_child(_canvas)
-	left.add_child(_make_legend())
+	_ground = FarmMapGround.new()
+	_canvas.add_child(_ground)
 	var right := VBoxContainer.new()
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.add_theme_constant_override(&"separation", 6)
@@ -281,6 +282,7 @@ func _ready() -> void:
 	right.add_child(_scroll)
 	var room: MarginContainer = FieldPanel.ring_room(_scroll)
 	_list_box = FieldPanel.stack(room, 4)
+	_shell.body.add_child(_make_legend())
 	_lead_button = _shell.key(LEAD_TEXT, _on_lead_pressed)
 	FieldPanel.says_why(_lead_button)
 	_stop_button = _shell.key(STOP_TEXT, _on_stop_pressed)
@@ -309,29 +311,45 @@ func _on_farm_loaded() -> void:
 	_refresh()
 
 
-func _make_legend() -> HBoxContainer:
-	var bar := HBoxContainer.new()
-	bar.add_theme_constant_override(&"separation", 10)
+## Runs under the map and the list, so each kind's word has room to stand on one line.
+func _make_legend() -> HFlowContainer:
+	_legend = HFlowContainer.new()
+	_legend.alignment = FlowContainer.ALIGNMENT_CENTER
+	_legend.add_theme_constant_override(&"h_separation", 26)
+	_legend.add_theme_constant_override(&"v_separation", 4)
 	for kind: String in KINDS:
 		var item := HBoxContainer.new()
-		item.add_theme_constant_override(&"separation", 4)
-		var icon := _LegendIcon.new(kind)
-		item.add_child(icon)
-		item.add_child(ScopeTheme.label(str(KIND_LABELS[kind]), ScopeTheme.INK_MUTED, 15))
-		bar.add_child(item)
-	return bar
+		item.add_theme_constant_override(&"separation", 7)
+		item.add_child(_LegendIcon.new(kind))
+		var word: Label = ScopeTheme.label(str(KIND_LABELS[kind]), ScopeTheme.INK, LEGEND_TEXT)
+		word.autowrap_mode = TextServer.AUTOWRAP_OFF
+		item.add_child(word)
+		_legend_words.append(word)
+		_legend.add_child(item)
+	return _legend
 
 
 func _fit() -> void:
 	if not is_inside_tree() or _shell == null:
 		return
 	var vp: Vector2 = get_viewport().get_visible_rect().size
-	var panel_w: float = minf(WIDTH, vp.x - 40.0)
-	_shell.panel.custom_minimum_size.x = panel_w
-	var scale_f: float = GameSettings.text_size()
-	var map_side: float = clampf(vp.y - 250.0 * scale_f, 260.0, 420.0)
-	_canvas.custom_minimum_size = Vector2(map_side, map_side)
-	_scroll.custom_minimum_size = Vector2(280.0, map_side - 36.0)
+	_grown = grown(Vector2(get_tree().root.size), vp)
+	_shell.panel.custom_minimum_size.x = minf(WIDTH * _grown, vp.x - 40.0)
+	for word: Label in _legend_words:
+		word.add_theme_font_size_override(&"font_size", roundi(LEGEND_TEXT * _grown))
+	_status_label.add_theme_font_size_override(&"font_size", roundi(FieldPanel.SMALL * _grown))
+	for btn: Button in _row_buttons:
+		btn.add_theme_font_size_override(&"font_size", _row_text())
+	# What the panel needs besides the map stays the same at every map size.
+	_scroll.custom_minimum_size = Vector2(300.0, 120.0)
+	var around: float = _shell.panel.get_combined_minimum_size().y - _canvas.custom_minimum_size.y
+	var side: float = clampf(vp.y - around - 24.0, SIDE_MIN, minf(SIDE_MAX * _grown, vp.x * 0.55))
+	_canvas.custom_minimum_size = Vector2(side, side)
+	_canvas.queue_redraw()
+
+
+func _row_text() -> int:
+	return roundi(20 * _grown)
 
 
 func _refresh() -> void:
@@ -365,6 +383,7 @@ func _rebuild_list() -> void:
 		var present: bool = bool(row["present"])
 		var label_text: String = str(row["name"]) if present else "%s - %s" % [str(row["name"]), NOT_HERE]
 		var btn: Button = FieldPanel.row_key(label_text, 34.0)
+		btn.add_theme_font_size_override(&"font_size", _row_text())
 		btn.set_meta(&"place_id", id)
 		btn.disabled = not present
 		if not present:
@@ -409,8 +428,22 @@ func select_place(id: String) -> void:
 			_refresh_controls()
 			_canvas.queue_redraw()
 			if i < _row_buttons.size() and not _row_buttons[i].disabled:
+				_row_buttons[i].grab_focus()
 				_scroll.ensure_control_visible(_row_buttons[i])
+				_show_pick_soon()
 			return
+
+
+## Again on the next frame: the picked row's look moves the rows once the list is laid out.
+func _show_pick_soon() -> void:
+	if not get_tree().process_frame.is_connected(_show_pick):
+		get_tree().process_frame.connect(_show_pick, CONNECT_ONE_SHOT)
+
+
+func _show_pick() -> void:
+	for btn: Button in _row_buttons:
+		if str(btn.get_meta(&"place_id")) == selected_id and btn.is_visible_in_tree():
+			_scroll.ensure_control_visible(btn)
 
 
 func _selected_row() -> Dictionary:
@@ -449,6 +482,7 @@ func _refresh_controls() -> void:
 		_lead_button.disabled = not can_pick
 	FieldPanel.set_primary(_lead_button, not _lead_button.disabled)
 	var leading: String = QuestGuide.map_target()
+	_stop_button.text = stop_text()
 	_stop_button.visible = leading != ""
 	_stop_button.disabled = leading == ""
 
@@ -474,11 +508,27 @@ func _process(delta: float) -> void:
 		Controls.prompt(&"ui_left"), Controls.prompt(&"ui_right"), Controls.prompt(&"ui_cancel")]
 	if _shell.note.text != text:
 		_shell.note.text = text
+		_fit.call_deferred()
 	_refresh_wait -= delta
 	if _refresh_wait <= 0.0:
 		_refresh_wait = 0.25
+		_look_again()
 		_refresh_controls()
 		_canvas.queue_redraw()
+
+
+## People walk about and leave while the map is open. The keys are made again only when somebody
+## comes or goes; if the picked one has gone, the player starts from the top of the list.
+func _look_again() -> void:
+	var now: Array[Dictionary] = resolved_places()
+	var here: Callable = func(row: Dictionary) -> String: return "%s %s %s" % [row["id"], row["name"], row["present"]]
+	if now.map(here) == _rows.map(here):
+		_rows = now
+		return
+	var picked: String = selected_id
+	_refresh()
+	if selected_id != picked or get_viewport().gui_get_focus_owner() == null:
+		_focus_first()
 
 
 func _enabled_rows() -> Array[Button]:
@@ -507,6 +557,7 @@ func _step_rows(by: int) -> void:
 	var next_i: int = 0 if at < 0 else clampi(at + by, 0, enabled.size() - 1)
 	enabled[next_i].grab_focus()
 	_scroll.ensure_control_visible(enabled[next_i])
+	_show_pick_soon()
 
 
 func _step_footer(by: int) -> void:
@@ -585,16 +636,18 @@ class _LegendIcon extends Control:
 
 	func _init(kind: String) -> void:
 		_kind = kind
-		custom_minimum_size = Vector2(14, 14)
+		custom_minimum_size = Vector2(20, 20)
 		size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
 	func _draw() -> void:
-		_MapCanvas.draw_marker(self, size * 0.5, _kind, 5.0, false)
+		_MapCanvas.draw_marker(self, size * 0.5, _kind, 7.0, false)
 
 
 class _MapCanvas extends Control:
 	var _ui: FarmMapUI
 	var last_label_rects: Array[Rect2] = []
+	var _chips: Dictionary[bool, StyleBoxFlat] = {}
+	var _pictures: Array[Rect2] = []
 
 	func _init(ui: FarmMapUI) -> void:
 		_ui = ui
@@ -609,7 +662,7 @@ class _MapCanvas extends Control:
 				accept_event()
 
 	func _pick_near(click_px: Vector2) -> void:
-		var rect := Rect2(Vector2.ZERO, size)
+		var rect: Rect2 = FarmMapGround.land_rect(size)
 		var best_id: String = ""
 		var best_dist: float = FarmMapUI.PICK_RADIUS_PX
 		for row: Dictionary in _ui._rows:
@@ -624,112 +677,160 @@ class _MapCanvas extends Control:
 			_ui.select_place(best_id)
 
 	func _draw() -> void:
-		var rect := Rect2(Vector2.ZERO, size)
-		draw_texture_rect(FarmMapUI.ground_texture(), rect, false)
-		draw_rect(rect, ScopeTheme.GLASS_LINE, false, 2.0)
+		var rect: Rect2 = FarmMapGround.land_rect(size)
 		var font: Font = ScopeTheme.body_font()
-		var font_size: int = 13
-		_draw_compass(rect, font, font_size)
+		var grow: float = _ui._grown
+		_draw_compass(font, FarmMapUI.MAP_TEXT)
 		var tractor: Vector2 = FarmMapUI.own_tractor_at()
 		if tractor.is_finite():
-			var tp: Vector2 = FarmMapUI.world_to_map(tractor, rect)
-			var box := Rect2(tp - Vector2(5, 4), Vector2(10, 8))
-			draw_rect(box, ScopeTheme.GOLD, true)
-			draw_rect(box, ScopeTheme.SHADOW, false, 1.5)
+			_draw_tractor(FarmMapUI.world_to_map(tractor, rect), grow)
+		var picked: Dictionary = {}
 		for row: Dictionary in _ui._rows:
 			if not bool(row["present"]):
 				continue
-			var pos: Vector2 = FarmMapUI.world_to_map(row["at"], rect)
-			var sel: bool = str(row["id"]) == _ui.selected_id
-			draw_marker(self, pos, str(row["kind"]), 6.0 if sel else 4.5, sel)
+			if str(row["id"]) == _ui.selected_id:
+				picked = row
+				continue
+			draw_marker(self, FarmMapUI.world_to_map(row["at"], rect), str(row["kind"]), 6.5 * grow, false)
+		if not picked.is_empty():
+			draw_marker(self, FarmMapUI.world_to_map(picked["at"], rect), str(picked["kind"]), 8.5 * grow, true)
 		var friends: Array[Dictionary] = FarmMapUI.friends_on_farm()
 		for friend: Dictionary in friends:
 			var fp: Vector2 = FarmMapUI.world_to_map(friend["at"], rect)
-			draw_circle(fp, 6.0, ScopeTheme.SKILL_GROUPS["On foot"])
-			draw_arc(fp, 6.5, 0.0, TAU, 16, ScopeTheme.ENAMEL_TOP, 2.0)
+			draw_circle(fp, 9.0 * grow, ScopeTheme.CARD_INK, true, -1.0, true)
+			draw_circle(fp, 8.0 * grow, ScopeTheme.INK, true, -1.0, true)
+			draw_circle(fp, 5.5 * grow, ScopeTheme.SKILL_GROUPS["On foot"], true, -1.0, true)
 		var pose: Dictionary = FarmMapUI.local_player_pose()
 		if pose.has("at"):
 			var me_px: Vector2 = FarmMapUI.world_to_map(pose["at"], rect)
-			var facing: Vector2 = pose["facing"]
-			draw_set_transform(me_px, facing.angle(), Vector2(10.0, 10.0))
-			draw_colored_polygon(QuestGuide.arrow_shape(), ScopeTheme.SHADOW)
-			draw_set_transform(me_px, facing.angle(), Vector2(8.0, 8.0))
-			draw_colored_polygon(QuestGuide.arrow_shape(), ScopeTheme.TEAL)
+			var facing: float = (pose["facing"] as Vector2).angle()
+			for layer: Array in [[21.0, ScopeTheme.CARD_INK], [18.5, ScopeTheme.INK], [14.0, ScopeTheme.RED]]:
+				draw_set_transform(me_px, facing, Vector2.ONE * float(layer[0]) * grow)
+				draw_colored_polygon(QuestGuide.arrow_shape(), layer[1])
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		_draw_labels(rect, font, font_size, pose, friends)
+		_draw_labels(rect, font, roundi(FarmMapUI.MAP_TEXT * grow), pose, friends)
 
-	func _draw_compass(rect: Rect2, font: Font, font_size: int) -> void:
-		var marks: Array = [
-			["N", Vector2(rect.size.x * 0.5 - 4.0, 14.0)],
-			["S", Vector2(rect.size.x * 0.5 - 4.0, rect.size.y - 6.0)],
-			["W", Vector2(6.0, rect.size.y * 0.5 + 4.0)],
-			["E", Vector2(rect.size.x - 14.0, rect.size.y * 0.5 + 4.0)],
-		]
-		for m: Array in marks:
-			draw_string(font, m[1] + Vector2(1, 1), m[0], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, ScopeTheme.SHADOW)
-			draw_string(font, m[1], m[0], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, ScopeTheme.ENAMEL_TOP)
+	func _draw_tractor(at: Vector2, grow: float) -> void:
+		draw_set_transform(at, 0.0, Vector2.ONE * grow)
+		draw_rect(Rect2(-9, -8, 18, 13), ScopeTheme.INK, true)
+		draw_rect(Rect2(-7, -1, 14, 5), ScopeTheme.GOLD, true)
+		draw_rect(Rect2(-6, -6, 7, 6), ScopeTheme.GOLD, true)
+		draw_rect(Rect2(-4.5, -4.5, 4, 3.5), ScopeTheme.SKILL_GROUPS["Lab"], true)
+		for wheel: Vector3 in [Vector3(-4, 4, 4), Vector3(5, 5, 3)]:
+			draw_circle(Vector2(wheel.x, wheel.y), wheel.z, ScopeTheme.CARD_INK, true, -1.0, true)
+			draw_circle(Vector2(wheel.x, wheel.y), wheel.z * 0.4, ScopeTheme.ENAMEL_TOP, true, -1.0, true)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
+	## The four letters stand on the paper round the land.
+	func _draw_compass(font: Font, font_size: int) -> void:
+		var in_px: float = FarmMapGround.BORDER_PX * 0.5
+		for mark: Array in [["N", Vector2(size.x * 0.5, in_px)], ["S", Vector2(size.x * 0.5, size.y - in_px)],
+				["W", Vector2(in_px, size.y * 0.5)], ["E", Vector2(size.x - in_px, size.y * 0.5)]]:
+			var wide: float = font.get_string_size(mark[0], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+			var down: float = (font.get_ascent(font_size) - font.get_descent(font_size)) * 0.5
+			draw_string(font, (mark[1] as Vector2) + Vector2(-wide * 0.5, down), mark[0], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, ScopeTheme.TERRA_DARK)
+
+	func _chip(picked: bool) -> StyleBoxFlat:
+		if not _chips.has(picked):
+			var made := StyleBoxFlat.new()
+			made.bg_color = ScopeTheme.CARD_OK if picked else Color(ScopeTheme.INK, 0.92)
+			made.border_color = ScopeTheme.INK if picked else ScopeTheme.ENAMEL_LIP
+			made.set_border_width_all(1)
+			made.set_corner_radius_all(6)
+			_chips[picked] = made
+		return _chips[picked]
+
+	## Names the picked place, friends, then what is nearest, each beside its mark where no other
+	## name or mark stands. A name with no room is left out; the list has them all.
 	func _draw_labels(rect: Rect2, font: Font, font_size: int, pose: Dictionary, friends: Array[Dictionary]) -> void:
 		last_label_rects.clear()
 		var ref_at: Vector2 = pose.get("at", Vector2.ZERO)
 		var candidates: Array[Dictionary] = []
-		for row: Dictionary in _ui._rows:
-			if bool(row["present"]) and str(row["id"]) == _ui.selected_id:
-				candidates.append({"text": str(row["name"]), "pos": FarmMapUI.world_to_map(row["at"], rect), "color": ScopeTheme.TEAL})
+		var marks: Array[Vector2] = []
 		for friend: Dictionary in friends:
-			candidates.append({"text": str(friend["name"]), "pos": FarmMapUI.world_to_map(friend["at"], rect), "color": ScopeTheme.ENAMEL_TOP})
+			candidates.append({"text": str(friend["name"]), "at": friend["at"], "picked": false})
+			marks.append(FarmMapUI.world_to_map(friend["at"], rect))
+		if pose.has("at"):
+			marks.append(FarmMapUI.world_to_map(ref_at, rect))
 		var others: Array[Dictionary] = []
 		for row: Dictionary in _ui._rows:
-			if bool(row["present"]) and str(row["id"]) != _ui.selected_id:
-				others.append(row)
+			if not bool(row["present"]):
+				continue
+			marks.append(FarmMapUI.world_to_map(row["at"], rect))
+			var item: Dictionary = {"text": str(row["name"]), "at": row["at"], "picked": str(row["id"]) == _ui.selected_id}
+			if item["picked"]:
+				candidates.push_front(item)
+			else:
+				others.append(item)
 		others.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 			return (a["at"] as Vector2).distance_squared_to(ref_at) < (b["at"] as Vector2).distance_squared_to(ref_at))
-		for row: Dictionary in others:
-			candidates.append({"text": str(row["name"]), "pos": FarmMapUI.world_to_map(row["at"], rect), "color": ScopeTheme.INK})
-		var inner := Rect2(Vector2(18, 18), rect.size - Vector2(36, 36))
+		candidates.append_array(others)
+		var inner: Rect2 = rect.grow(-4.0)
+		_pictures = FarmMapGround.pictures(rect)
+		var gap: float = 12.0 * _ui._grown
 		for item: Dictionary in candidates:
-			var label_text: String = str(item["text"])
-			var sz: Vector2 = font.get_string_size(label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
-			var box_sz := Vector2(sz.x + 8.0, sz.y + 4.0)
-			var origin: Vector2 = (item["pos"] as Vector2) + Vector2(8.0, -box_sz.y * 0.5)
-			origin.x = clampf(origin.x, inner.position.x, inner.end.x - box_sz.x)
-			origin.y = clampf(origin.y, inner.position.y, inner.end.y - box_sz.y)
-			var box := Rect2(origin, box_sz)
-			var overlaps: bool = false
-			for kept: Rect2 in last_label_rects:
-				if kept.grow(2.0).intersects(box):
-					overlaps = true
+			var words: Vector2 = font.get_string_size(item["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+			var box_size := Vector2(ceilf(words.x) + 12.0, ceilf(words.y) + 4.0)
+			var pos: Vector2 = FarmMapUI.world_to_map(item["at"], rect)
+			var box := Rect2()
+			# Beside the mark, and for the field's own mark beside its picture.
+			var out: Vector2 = Vector2(gap, gap)
+			var round_it: Vector2 = pos
+			for picture: Rect2 in _pictures:
+				if picture.get_center().distance_to(pos) < 6.0:
+					round_it = picture.get_center()
+					out = picture.size * 0.5 + Vector2(4.0, 4.0)
+			for from: Vector2 in [Vector2(out.x, -box_size.y * 0.5), Vector2(-out.x - box_size.x, -box_size.y * 0.5),
+					Vector2(-box_size.x * 0.5, out.y), Vector2(-box_size.x * 0.5, -out.y - box_size.y)]:
+				var tried := Rect2(round_it + from, box_size)
+				if item["picked"]:
+					tried.position = tried.position.clamp(inner.position, inner.end - box_size)
+				if inner.encloses(tried) and _has_room(tried, pos, marks):
+					box = tried
 					break
-			if overlaps:
-				continue
+			if not box.has_area():
+				if not item["picked"]:
+					continue
+				box = Rect2((pos + Vector2(gap, -box_size.y * 0.5)).clamp(inner.position, inner.end - box_size), box_size)
 			last_label_rects.append(box)
-			draw_rect(box, ScopeTheme.GLASS_DEEP, true)
-			draw_rect(box, ScopeTheme.GLASS_LINE, false, 1.0)
-			draw_string(font, origin + Vector2(4.0, sz.y), label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, item["color"])
+			draw_style_box(_chip(item["picked"]), box)
+			draw_string(font, box.position + Vector2(6.0, 2.0 + font.get_ascent(font_size)), item["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size,
+				ScopeTheme.INK if item["picked"] else ScopeTheme.CARD_INK)
 
+	func _has_room(box: Rect2, own: Vector2, marks: Array[Vector2]) -> bool:
+		for kept: Rect2 in last_label_rects:
+			if kept.grow(2.0).intersects(box):
+				return false
+		for picture: Rect2 in _pictures:
+			if picture.intersects(box):
+				return false
+		for mark: Vector2 in marks:
+			if not mark.is_equal_approx(own) and box.grow(5.0).has_point(mark):
+				return false
+		return true
+
+	## A place's sign, the same on the map and in the legend: its own shape for each kind, with a
+	## light edge so it stands out on any ground.
 	static func draw_marker(canvas: CanvasItem, at: Vector2, kind: String, r: float, selected: bool) -> void:
-		var fill: Color = FarmMapUI.kind_color(kind)
+		var fill: Color = FarmMapUI.kind_color(kind).darkened(0.08)
 		if selected:
-			canvas.draw_arc(at, r + 4.0, 0.0, TAU, 20, ScopeTheme.TEAL, 2.0)
-		match kind:
-			"home":
-				var sq := Rect2(at - Vector2(r, r), Vector2(r * 2.0, r * 2.0))
-				canvas.draw_rect(sq, fill, true)
-				canvas.draw_rect(sq, ScopeTheme.SHADOW, false, 1.5)
-			"work":
-				var pts := PackedVector2Array([at + Vector2(0, -r), at + Vector2(r, 0), at + Vector2(0, r), at + Vector2(-r, 0)])
-				canvas.draw_colored_polygon(pts, fill)
-				canvas.draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[3], pts[0]]), ScopeTheme.SHADOW, 1.5)
-			"travel":
-				var tri := PackedVector2Array([at + Vector2(0, -r * 1.15), at + Vector2(r, r * 0.85), at + Vector2(-r, r * 0.85)])
-				canvas.draw_colored_polygon(tri, fill)
-				canvas.draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2], tri[0]]), ScopeTheme.SHADOW, 1.5)
-			"water":
-				canvas.draw_circle(at, r, fill)
-				canvas.draw_arc(at, r, 0.0, TAU, 16, ScopeTheme.SHADOW, 1.5)
-			"people":
-				canvas.draw_circle(at, r, fill)
-				canvas.draw_circle(at, r * 0.45, ScopeTheme.ENAMEL_TOP)
-				canvas.draw_arc(at, r, 0.0, TAU, 16, ScopeTheme.SHADOW, 1.5)
-			_:
-				canvas.draw_circle(at, r, fill)
+			canvas.draw_circle(at, r + 7.0, ScopeTheme.CARD_OK, true, -1.0, true)
+			canvas.draw_circle(at, r + 4.5, ScopeTheme.INK, true, -1.0, true)
+		if kind in ["water", "people"]:
+			for ring: Array in [[r + 2.5, ScopeTheme.CARD_INK], [r + 1.5, ScopeTheme.INK], [r, fill]]:
+				canvas.draw_circle(at, ring[0], ring[1], true, -1.0, true)
+			if kind == "people":
+				canvas.draw_circle(at, r * 0.42, ScopeTheme.INK, true, -1.0, true)
+			return
+		var points := PackedVector2Array([Vector2(0, -1.15), Vector2(1.15, 0), Vector2(0, 1.15), Vector2(-1.15, 0)])
+		if kind == "home":
+			points = PackedVector2Array([Vector2(0, -1.2), Vector2(1.1, -0.2), Vector2(0.8, -0.2), Vector2(0.8, 0.95), Vector2(-0.8, 0.95), Vector2(-0.8, -0.2), Vector2(-1.1, -0.2)])
+		elif kind == "travel":
+			points = PackedVector2Array([Vector2(0, -1.15), Vector2(1.1, 0.85), Vector2(-1.1, 0.85)])
+		var shape := PackedVector2Array()
+		for point: Vector2 in points:
+			shape.append(at + point * r)
+		for wide: Array in [[2.5, ScopeTheme.CARD_INK], [1.5, ScopeTheme.INK]]:
+			for part: PackedVector2Array in Geometry2D.offset_polygon(shape, wide[0], Geometry2D.JOIN_ROUND):
+				canvas.draw_colored_polygon(part, wide[1])
+		canvas.draw_colored_polygon(shape, fill)

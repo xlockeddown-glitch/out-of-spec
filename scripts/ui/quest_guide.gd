@@ -26,8 +26,6 @@ const DOME_DOOR: String = "cal_lab"
 const ERRAND_TRACTOR: String = "Your tractor"
 const DIPPED_TRACTOR: String = "The tractor you dipped"
 
-## Local per-player map destination (not saved, not sent over co-op).
-static var _map_place: String = ""
 static var _map_listeners: Array[Callable] = []
 
 var _hud: Control
@@ -177,23 +175,24 @@ func _refresh_place() -> void:
 
 # --- Local map leading and single target priority ----------------------------------
 
+## The place picked on the farm map, or "". GameState holds it, so another farm never starts with it.
 static func map_target() -> String:
-	return _map_place
+	return GameState._map_choice
 
 
 static func lead_to(place_id: String) -> void:
 	if place_id == "":
 		stop_leading()
 		return
-	_map_place = place_id
+	GameState._map_choice = place_id
 	GameState._idea_choice = {}
 	_notify_map_listeners()
 
 
 static func stop_leading() -> void:
-	if _map_place == "":
+	if GameState._map_choice == "":
 		return
-	_map_place = ""
+	GameState._map_choice = ""
 	_notify_map_listeners()
 
 
@@ -220,8 +219,8 @@ static func _notify_map_listeners() -> void:
 static func active_target(farm: Node, player_id: String, idea_choice: Dictionary = {}) -> Dictionary:
 	if on_errand():
 		return {"source": "errand", "place": ""}
-	if _map_place != "":
-		return {"source": "map", "place": _map_place}
+	if map_target() != "":
+		return {"source": "map", "place": map_target()}
 	if not idea_choice.is_empty():
 		return {"source": "idea", "place": str(idea_choice.get("place", "")), "idea": idea_choice}
 	var pin: String = QuestPin.pinned()
