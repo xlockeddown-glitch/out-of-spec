@@ -14,13 +14,14 @@ var _crawl := Crawl.new()
 func _whole(node: MeshInstance3D, previous: Mesh) -> String:
 	if node == null or previous == null:
 		return "A named part is missing."
-	if not node.mesh is ArrayMesh or node.mesh.get_surface_count() != 1 or node.mesh.surface_get_array_len(0) == 0:
+	var mesh := node.mesh as ArrayMesh
+	if mesh == null or mesh.get_surface_count() != 1 or mesh.surface_get_array_len(0) == 0:
 		return "%s needs one nonempty batch." % node.name
-	if node.mesh != previous:
+	if mesh != previous:
 		return "%s made a second mesh." % node.name
 	if node.get_child_count() != 0:
 		return "%s brought extra nodes." % node.name
-	var problem: String = _crawl._broken(node.mesh)
+	var problem: String = _crawl._broken(mesh)
 	return "" if problem == "" else "%s: %s" % [node.name, problem]
 
 
@@ -166,7 +167,10 @@ func _camp(first: UmbraCamp, second: UmbraCamp) -> String:
 				for speaker: Vector2 in UmbraQuests.PLACES:
 					if at.distance_to(speaker) < 1.05:
 						return "%s reaches a member at %s." % [path, speaker]
-	return "" if tris <= 25000 else "The camp has %d triangles." % tris
+	var draws := paths.size() + lamp.mesh.get_surface_count() + first.find_children("*", "Label3D", true, false).size()
+	if draws > 40 or tris > 25000:
+		return "The camp has %d triangles in %d draws." % [tris, draws]
+	return ""
 
 
 ## Local bounds of the original solids. The board shares the desk's solid. The tripod,
