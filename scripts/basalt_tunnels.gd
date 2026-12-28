@@ -87,6 +87,8 @@ var _near_vent: String = ""
 @onready var _world_camera: Camera3D = $WorldView/WorldViewport/World/IsoCamera as Camera3D
 ## The "[E] verb" label over what the interact key would use.
 var _verb_prompt: VerbPrompt
+## Two prompts this close in the world are drawn on top of each other unless one is moved.
+const SHARED_SPOT_M: float = 3.0
 var _fuel_prompt: VerbPrompt
 var _dip_prompt: VerbPrompt
 var _calibrate_prompt: VerbPrompt
@@ -654,10 +656,16 @@ func _hub_verb(target: Dictionary) -> String:
 
 ## A separate prompt per key keeps the can and tank verbs off the interact key.
 func _update_verb_prompt() -> void:
-	_point_verb(_verb_prompt, verb_target(), Vector2.ZERO)
+	var main: Dictionary = verb_target()
+	var offers: Array[Dictionary] = here_actions()
+	# A verb that shares a spot with the tank prompts (the hatch beside the parked rover) drops below them.
+	var low: bool = false
+	for offer: Dictionary in offers:
+		low = low or (not main.is_empty() and (main["at"] as Vector3).distance_to(offer.at as Vector3) < SHARED_SPOT_M)
+	_point_verb(_verb_prompt, main, Vector2(0.0, 80.0) if low else Vector2.ZERO)
 	var prompts: Dictionary = {&"fuel_can": _fuel_prompt, &"dip_fuel_tank": _dip_prompt, &"calibrate_fuel_gauge": _calibrate_prompt}
 	var shifts: Dictionary = {&"fuel_can": 40, &"dip_fuel_tank": -40, &"calibrate_fuel_gauge": -80}
-	for offer: Dictionary in here_actions():
+	for offer: Dictionary in offers:
 		var shown: Dictionary = {"at": offer.at, "verb": offer.reason, "action": &""} if offer.has("reason") else offer
 		_point_verb(prompts[offer.action], shown, Vector2(0, shifts[offer.action]))
 		prompts.erase(offer.action)

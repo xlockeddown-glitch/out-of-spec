@@ -260,3 +260,24 @@ func test_the_mine_has_no_pool_for_the_walker_to_keep_out_of() -> String:
 			return _finish("The mine's walker keeps out of the tubes' pool at depth %d" % depth)
 		_finish("")
 	return ""
+
+
+func test_a_hub_verb_beside_the_parked_tractor_is_not_drawn_over_the_tank_prompts() -> String:
+	await _open(0)
+	_key(KEY_F)
+	await _settle()
+	_walk_to(_walkers()._own.global_position)
+	_scene.call("_update_verb_prompt")
+	var main: VerbPrompt = _scene.get("_verb_prompt") as VerbPrompt
+	if not main.visible:
+		return _finish("No prompt beside the parked tractor (%s)" % _verb())
+	var shown: int = 0
+	for name: String in ["_fuel_prompt", "_dip_prompt", "_calibrate_prompt"]:
+		var other: VerbPrompt = _scene.get(name) as VerbPrompt
+		if other.visible:
+			shown += 1
+			if Rect2(main.position, main.size).intersects(Rect2(other.position, other.size)):
+				return _finish("%s is drawn over %s" % [_verb(), name])
+	if shown == 0:
+		return _finish("No tank prompt was offered to check against")
+	return _finish("")
