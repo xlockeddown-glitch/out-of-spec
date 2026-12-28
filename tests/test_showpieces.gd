@@ -279,18 +279,109 @@ func test_each_model_fits_its_ground() -> String:
 		model._move(0.4)
 		if not model.is_busy():
 			problems.append("%s: a press shows." % id)
+		if id == "moon_clock":
+			var gaps: Dictionary[String, float] = _arm_gaps(model)
+			for pair: String in gaps:
+				print("clock gap ", pair, " ", snappedf(gaps[pair], 0.0001))
+				if gaps[pair] < 0.02:
+					problems.append("Clock arms, %s: only %f m clear, wanted 0.02." % [pair, gaps[pair]])
 		model.free()
 	return "\n".join(problems)
 
 
+## What is drawn of each stays inside its triangle limit (the drops count), the spider is as wide as her plinth
+## wants, and no drop is drawn inside out.
+func test_triangle_limits_spider_span_and_drops() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var limits: Dictionary[String, int] = { "fountain": 6000, "bronze_spider": 7000, "moon_clock": 5000 }
+	var problems: PackedStringArray = []
+	for id: String in limits:
+		var model := ShowpieceModel.make(id)
+		tree.root.add_child(model)
+		var tris: int = 0
+		for part: Node in model.find_children("*", "MeshInstance3D", true, false):
+			tris += (part as MeshInstance3D).mesh.get_faces().size() / 3
+		for many: Node in model.find_children("*", "MultiMeshInstance3D", true, false):
+			var many_mesh := (many as MultiMeshInstance3D).multimesh
+			tris += many_mesh.mesh.get_faces().size() / 3 * many_mesh.instance_count
+		if tris > limits[id]:
+			problems.append("%s is %d triangles, the limit is %d." % [id, tris, limits[id]])
+		if id == "bronze_spider":
+			var span: float = TankRoom.leg_span(model._bronze)
+			if absf(span - ShowpieceModel.SPIDER_SPAN_M) > 0.05:
+				problems.append("She is %f m foot to foot, wanted %f." % [span, ShowpieceModel.SPIDER_SPAN_M])
+		if id == "fountain":
+			# A headless MultiMesh keeps no transforms, so ask the function that makes them.
+			for up: float in [1.0, ShowpieceModel.WISH_UP]:
+				for step: int in 5:
+					for i: int in ShowpieceModel.DROPS:
+						var basis: Basis = ShowpieceModel.drop_transform(i, 0.7 + 0.9 * step, up).basis
+						if basis.determinant() <= 0.0:
+							problems.append("Drop %d is drawn inside out." % i)
+							break
+		model.free()
+	return "\n".join(problems)
+
+
+## The smallest clear air, m, between the two clock arms turned to the same bearing, for each pair:
+## tube to tube, each tube to the other's moon and each tube to the other arm's hub.
+## Segment to segment, and the hubs and moons as drawn.
+func _arm_gaps(model: ShowpieceModel) -> Dictionary[String, float]:
+	var p_reach: float = ShowpieceModel.ARMS_M["phobos"]
+	var d_reach: float = ShowpieceModel.ARMS_M["deimos"]
+	var ph: Array[Vector3] = ShowpieceArt.phobos_arm_path(p_reach)
+	var de: Array[Vector3] = ShowpieceArt.deimos_arm_path(d_reach)
+	var lift_p := Vector3(0.0, ShowpieceArt.PHOBOS_ARM_Y, 0.0)
+	var lift_d := Vector3(0.0, ShowpieceArt.DEIMOS_ARM_Y, 0.0)
+	var p_moon: Array = _moon_ball(model._arms["phobos"], lift_p)
+	var d_moon: Array = _moon_ball(model._arms["deimos"], lift_d)
+	var gaps: Dictionary[String, float] = { "tubes": INF, "phobos tube to deimos moon": INF, "deimos tube to phobos moon": INF,
+			"deimos tube to phobos hub": INF, "phobos tube to deimos hub": INF }
+	for i: int in ph.size() - 1:
+		var a0: Vector3 = ph[i] + lift_p
+		var a1: Vector3 = ph[i + 1] + lift_p
+		for j: int in de.size() - 1:
+			var b0: Vector3 = de[j] + lift_d
+			var b1: Vector3 = de[j + 1] + lift_d
+			var near: PackedVector3Array = Geometry3D.get_closest_points_between_segments(a0, a1, b0, b1)
+			gaps["tubes"] = minf(gaps["tubes"], near[0].distance_to(near[1]) - ShowpieceArt.PHOBOS_TUBE_M - ShowpieceArt.DEIMOS_TUBE_M)
+		var at_moon: Vector3 = Geometry3D.get_closest_point_to_segment(d_moon[0], a0, a1)
+		gaps["phobos tube to deimos moon"] = minf(gaps["phobos tube to deimos moon"], at_moon.distance_to(d_moon[0]) - d_moon[1] - ShowpieceArt.PHOBOS_TUBE_M)
+		for k: int in 11:
+			gaps["phobos tube to deimos hub"] = minf(gaps["phobos tube to deimos hub"], _gap_to_drum(a0.lerp(a1, k / 10.0),
+					ShowpieceArt.DEIMOS_HUB_R, ShowpieceArt.DEIMOS_ARM_Y + ShowpieceArt.DEIMOS_HUB_FOOT, ShowpieceArt.DEIMOS_HUB_H) - ShowpieceArt.PHOBOS_TUBE_M)
+	for j: int in de.size() - 1:
+		var b0: Vector3 = de[j] + lift_d
+		var b1: Vector3 = de[j + 1] + lift_d
+		var at_moon: Vector3 = Geometry3D.get_closest_point_to_segment(p_moon[0], b0, b1)
+		gaps["deimos tube to phobos moon"] = minf(gaps["deimos tube to phobos moon"], at_moon.distance_to(p_moon[0]) - p_moon[1] - ShowpieceArt.DEIMOS_TUBE_M)
+		for k: int in 11:
+			gaps["deimos tube to phobos hub"] = minf(gaps["deimos tube to phobos hub"], _gap_to_drum(b0.lerp(b1, k / 10.0),
+					ShowpieceArt.PHOBOS_HUB_R, ShowpieceArt.PHOBOS_ARM_Y + ShowpieceArt.PHOBOS_HUB_FOOT, ShowpieceArt.PHOBOS_HUB_H) - ShowpieceArt.DEIMOS_TUBE_M)
+	return gaps
+
+
+## A moon as drawn: its middle in the clock's own frame, and half its widest side (a ball that holds it).
+func _moon_ball(arm: Node3D, lift: Vector3) -> Array:
+	var moon := arm.get_node("Moon") as MeshInstance3D
+	var box: AABB = moon.mesh.get_aabb()
+	return [moon.position + box.get_center() + lift, maxf(box.size.x, maxf(box.size.y, box.size.z)) * 0.5]
+
+
+## How far a point is from an upright drum on the spindle (radius r, foot at height y, height h).
+func _gap_to_drum(at: Vector3, r: float, y: float, h: float) -> float:
+	var out_r: float = maxf(Vector2(at.x, at.z).length() - r, 0.0)
+	var out_y: float = maxf(maxf(y - at.y, at.y - (y + h)), 0.0)
+	return Vector2(out_r, out_y).length()
+
 ## What each piece takes up as it is made, m: its lowest corner and its size.
 const DRAWN: Dictionary[String, AABB] = {
 	"farm_sign": AABB(Vector3(-2.650, 0.000, -0.300), Vector3(5.300, 2.560, 1.220)),
-	"fountain": AABB(Vector3(-1.600, 0.000, -1.600), Vector3(3.200, 1.460, 3.200)),
+	"fountain": AABB(Vector3(-1.643, -0.028, -1.683), Vector3(3.325, 1.778, 3.375)),
 	"tall_stack": AABB(Vector3(-0.545, 0.006, -0.210), Vector3(1.090, 2.988, 0.420)),
 	"the_click": AABB(Vector3(-2.459, 0.000, -0.550), Vector3(4.889, 2.205, 1.100)),
-	"bronze_spider": AABB(Vector3(-2.620, 0.000, -2.620), Vector3(5.240, 1.249, 5.240)),
-	"moon_clock": AABB(Vector3(-1.200, 0.000, -1.200), Vector3(2.400, 2.170, 2.400)),
+	"bronze_spider": AABB(Vector3(-2.594, -0.030, -2.671), Vector3(5.186, 1.236, 5.342)),
+	"moon_clock": AABB(Vector3(-1.200, -0.018, -1.224), Vector3(2.400, 2.378, 2.448)),
 }
 
 
