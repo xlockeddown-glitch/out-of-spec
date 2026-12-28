@@ -926,6 +926,9 @@ func _guest_read(packet: PackedByteArray) -> bool:
 		if message[2] == "knock":
 			if message[3] != str(clampi(message[3].to_int(), 0, Forage.WIDTH * Forage.WIDTH * 10 - 1)) or message[4] not in ["", "tap", "cheer"]:
 				return false
+		elif message[2] == "frost":
+			if not FrostZippers.valid_pose(message[3]) or message[4] not in ["", "peel", "cheer"]:
+				return false
 		elif message[2] == "egg":
 			if message[3] != str(clampi(message[3].to_int(), 0, EggRuns.COUNT * 3 - 1)) or message[4] not in ["", "turn", "cheer"]:
 				return false

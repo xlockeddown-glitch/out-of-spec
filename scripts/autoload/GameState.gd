@@ -21130,7 +21130,10 @@ func _start_turn(slot: int, day: int, mode: int, who: String, page: int, places:
 		var answer := {"ok": true, "ticket": ticket, "mode": mode, "level": level}
 		_frost_answers.erase(who)
 		_frost_turns[who] = {"slot": slot, "day": day, "at": at, "page": page, "ticket": ticket,
+			"tier": MugCall.TIERS.find(FrostPeel.rarity(world_seed, day, slot)),
 			"from": now + FrostPeel.PULL_MS * path.size(), "until": deadline, "answer": answer}
+		if not path.is_empty():
+			_walkers().mining_pose(who, "frost", FrostZippers.pose_id(_frost_turns[who]), "peel", mode)
 		return answer.duplicate()
 	if places == EggRuns:
 		var ticket := Time.get_ticks_usec()
@@ -21197,6 +21200,8 @@ func frost_cancel(ticket: int, player_id: String = "") -> String:
 	var turn: Dictionary = _frost_turns.get(who, {})
 	if turn.get("ticket") == ticket or (ticket < 0 and turn.get("page") == ticket):
 		_frost_turns.erase(who)
+		if turn.answer.mode != MinigameSettings.Mode.OFF:
+			_walkers().mining_pose(who, "frost", FrostZippers.pose_id(turn), "")
 	return ""
 
 func frost_finish(ticket: int, picks: int, player_id: String = "") -> Dictionary:
@@ -21221,9 +21226,10 @@ func frost_finish(ticket: int, picks: int, player_id: String = "") -> Dictionary
 	var done: Dictionary = frost_zippers.get_or_add("done", {})
 	done.get_or_add(who, []).append(turn.slot)
 	var before := skill_xp("scavenging", who)
-	_award_xp("frost_" + FrostPeel.rarity(world_seed, turn.day, turn.slot), who)
+	_award_xp("frost_" + MugCall.TIERS[turn.tier], who)
 	var answer := {"ok": true, "ticket": ticket, "xp": skill_xp("scavenging", who) - before}
 	_frost_answers[who] = answer
+	_walkers().mining_pose(who, "frost", FrostZippers.pose_id(turn), "cheer")
 	frost_zippers_changed.emit()
 	return answer.duplicate()
 

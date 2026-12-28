@@ -17,6 +17,7 @@ var _at: Vector2
 var _mode: int
 var _ticket := 0
 var _tier: String
+var _base_xp: int
 var _path: Array[int] = []
 var _pulls: Array[int] = []
 var _keys: Array[Button] = []
@@ -119,12 +120,13 @@ func _request() -> void:
 		_lift.show()
 		_lift.grab_focus()
 	elif _ticket:
-		_finish(reply.xp)
+		_finish(reply.get("xp", _base_xp))
 	else:
 		_ticket = reply.ticket
 		_cancel_args = [_ticket]
 		_mode = reply.mode
 		_tier = FrostPeel.rarity(GameState.world_seed, _day, _slot)
+		_base_xp = int(DataManager.get_record(&"skills", "frost_" + _tier, "xp_sources").xp)
 		_path = FrostPeel.forks(GameState.world_seed, _day, _slot, reply.level, _mode)
 		_ready_at = Time.get_ticks_msec() + FrostPeel.PULL_MS * _path.size()
 		_next()
@@ -184,7 +186,7 @@ func _process(delta: float) -> void:
 		close("The frost will wait." if _pending else "")
 		return
 	if _lost and _ticket and _day == GameState.frost_zippers.get("day") and _slot in GameState.frost_zippers.done.get(who, []):
-		_finish(DataManager.get_record(&"skills", "frost_" + _tier, "xp_sources").xp)
+		_finish(_base_xp)
 	if _end >= 0 and _end < 1:
 		_end = 1.0 if GameSettings.reduced_effects() else minf(1, _end + delta * 1.3)
 		_track.queue_redraw()
@@ -265,11 +267,14 @@ func _draw_track() -> void:
 			for i: int in 10:
 				_flake(Vector2.from_angle(i * TAU / 10) * Vector2(157 + spring * 31, 84), 10)
 		return
-	var right := _path[_pulls.size()]
+	# While the mitten is pulling, keep the crack it just caught under it.
+	var step := _pulls.size() - int(_peel > 0.5 and not _mouse)
+	var right := _path[step]
 	for side: int in 2:
 		var dir := side * 2 - 1
 		var tip := Vector2(dir * 156, -66)
-		var seam := PackedVector2Array([CURL, Vector2(0, 13), Vector2(dir * 57, -19), Vector2(dir * 74, -10), tip])
+		var bend := 16.0 * sin(step * 2.4 + side)
+		var seam := PackedVector2Array([CURL, Vector2(0, 13), Vector2(dir * 57, -19 + bend), Vector2(dir * 74, -10 + bend), tip])
 		# Both ends wear a snowflake. Only one seam reaches it without a gap.
 		var start := seam[3]
 		if side != right:
@@ -283,7 +288,7 @@ func _draw_track() -> void:
 				var arm := Vector2(14, way * 14)
 				_track.draw_line(start.lerp(tip, 0.47) - arm, start.lerp(tip, 0.47) + arm, ScopeTheme.CARD_ALERT, 8, true)
 	var hand := CURL
-	if _mouse:
+	if _mouse and not GameSettings.reduced_effects():
 		hand = _drag.clamp(Vector2(-158, -65), Vector2(158, 51))
 	elif _peel > 0:
 		hand = CURL.lerp(Vector2((_pulls[-1] * 2 - 1) * 156, -66), sin(PI * _peel))
