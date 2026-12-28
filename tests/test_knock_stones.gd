@@ -252,6 +252,7 @@ func test_panel() -> String:
 	var out := CoopWalkers.out.duplicate(true)
 	GameState.new_farm()
 	GameState.set_world_seed(384)
+	FarmBorders.open_ground(GameState.world_seed)
 	GameClock.paused = true
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 12)
 	var at := KnockStones.place(GameState, 0, 7)
@@ -392,3 +393,171 @@ func test_access_and_full_stores() -> String:
 		if signals.size() != 1 or "player_2" in farm.knock_stones.done or "player_2" in farm._knock_answers or "player_2" in farm._knocking:
 			return "Forgotten friend kept a stone."
 		return "")
+
+
+func _page() -> KnockUI:
+	var page := KnockUI.new()
+	GameState.get_tree().root.add_child(page)
+	page.set_process(false)
+	page.start(0, 7)
+	return page
+
+func test_close_after_lost_start() -> String:
+	GameState.new_farm()
+	GameState.set_world_seed(384)
+	FarmBorders.open_ground(GameState.world_seed)
+	var remote := FarmCommands.remote
+	var problem := _play(_lost_start)
+	FarmCommands.remote = remote
+	return problem
+
+func _lost_start(farm: GameStateScript, guest: Node) -> String:
+	var who: String = guest.commands.state.local_player_id
+	var at := KnockStones.place(farm, 0, 7)
+	_walk(who, at)
+	_walk(ME, at)
+	# Route the real page through the guest connection. Only the answer drops.
+	FarmCommands.guest = true
+	FarmCommands.remote = guest.commands.remote
+	guest.answer_timeout_ms = 150
+	_host_end.drop = SessionScript.ANSWER
+	var page := _page()
+	var lost := _both(func() -> bool: return page._lost)
+	var held: bool = farm.walkers_node.hands_busy(who)
+	var cancel := page._cancel_args.duplicate()
+	FarmCommands.guest = true
+	page.close()
+	if not lost or not held or page._ticket or cancel.size() != 1:
+		return "The unanswered start needs a way to cancel."
+	if not _both(func() -> bool: return who not in farm._knocking) or farm.walkers_node.hands_busy(who):
+		return "Close left the guest holding a stone."
+	guest.answer_timeout_ms = 3000
+	var newer: Dictionary = _ask(guest, &"knock_start", [0, 7, 0, -42])
+	var host := farm.knock_start(0, 7, 0, ME, -43)
+	if not newer.ok or not host.ok:
+		return "Could not start another turn."
+	for args: Array in [cancel, [-43], [host.ticket], [0]]:
+		if _ask(guest, &"knock_cancel", args) != "" or farm._knocking.get(who, {}).get("ticket") != newer.ticket \
+				or farm._knocking.get(ME, {}).get("ticket") != host.ticket:
+			return "A late or foreign cancel ended another turn."
+	return ""
+
+func test_leave_mid_turn() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var who: String = guest.commands.state.local_player_id
+		_walk(who, KnockStones.place(farm, 0, 7))
+		if not _ask(guest, &"knock_start", [0, 7, 0]).ok or not farm.walkers_node.hands_busy(who):
+			return "Guest never held the stone."
+		guest.leave()
+		if not _both(func() -> bool: return who not in _host_end.players):
+			return "The host never saw the guest go."
+		if farm.walkers_node.hands_busy(who) or who in farm.walkers_node.gathering:
+			return "Leaving kept the turn or tapping pose."
+		return "")
+
+func _on_site(check: Callable) -> String:
+	var out := CoopWalkers.out.duplicate(true)
+	var settings := [MinigameSettings.mode(), GameSettings.sound_volume(), GameClock.paused, GameClock.elapsed_days]
+	GameState.new_farm()
+	GameState.set_world_seed(384)
+	FarmBorders.open_ground(GameState.world_seed)
+	GameClock.paused = true
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 12)
+	CoopWalkers.stand(ME, ForageView._ground(KnockStones.place(GameState, 0, 7)))
+	GameSettings.set_sound_volume(0)
+	MinigameSettings.set_mode(MinigameSettings.Mode.STANDARD)
+	var problem: String = await check.call()
+	CoopWalkers.out.assign(out)
+	MinigameSettings.set_mode(settings[0])
+	GameSettings.set_sound_volume(settings[1])
+	GameClock.paused = settings[2]
+	GameClock.elapsed_days = settings[3]
+	return problem
+
+func test_dead_ticket_offers_only_close() -> String:
+	return await _on_site(func() -> String:
+		var page := _page()
+		page._process(0.1)
+		if not page._ticket or page._rows.is_empty():
+			page.close()
+			return "No live ticket to expire."
+		GameState.knock_cancel(page._ticket, ME)
+		for row: String in page._rows:
+			page._tap(0)
+			page._tap(row.find(row[0], 1))
+			page._wedge.pressed.emit()
+		var ended := page._hint.text == "That turn is over." and not page._wedge.visible and page._back.has_focus()
+		page._back.pressed.emit()
+		return "" if ended and page._closed else "The dead ticket can still be sent.")
+
+func test_day_changes_with_page_open() -> String:
+	return await _on_site(func() -> String:
+		var blocked := RoverController.input_blocked
+		var page := _page()
+		page._process(0.1)
+		if page._closed or not CoopWalkers.hands_busy(ME):
+			page.close()
+			return "The turn was not live before morning."
+		GameClock.elapsed_days += 1
+		page._process(0.1)
+		var free := page._closed and not CoopWalkers.hands_busy(ME) and RoverController.input_blocked == blocked
+		page.close()
+		return "" if free else "Morning left the page open or hands busy.")
+
+func test_ring_row_fits() -> String:
+	return await _on_site(_ring_sizes)
+
+func _ring_sizes() -> String:
+	var root := GameState.get_tree().root
+	var saved_size := root.content_scale_size
+	var factor := root.content_scale_factor
+	var problem := ""
+	for window: Vector2i in [Vector2i(960, 540), Vector2i(640, 360)]:
+		for scale: float in [1.0, 1.25, 1.5]:
+			root.content_scale_size = window
+			root.content_scale_factor = scale
+			await root.get_tree().process_frame
+			CoopWalkers.stand(ME, ForageView._ground(KnockStones.place(GameState, 0, 7)))
+			var page := _page()
+			page._process(0.1)
+			if not page._ticket:
+				problem = "No turn for the ring layout at %s, %s. %s" % [window, scale, page._hint.text]
+				page.close()
+				break
+			for row: String in ["3301", "00123"]:
+				page._rows.assign([row])
+				page._next()
+				for i: int in row.length():
+					page._tap(i)
+				for frame: int in 4:
+					await root.get_tree().process_frame
+				problem = _ring_room(page, row)
+				if not problem.is_empty():
+					problem += " at %s and %s." % [window, scale]
+					break
+			page.close()
+			if not problem.is_empty():
+				break
+		if not problem.is_empty():
+			break
+	root.content_scale_size = saved_size
+	root.content_scale_factor = factor
+	return problem
+
+func _ring_room(page: KnockUI, row: String) -> String:
+	var art := page._picture.get_global_rect()
+	if not page.get_rect().encloses(page._panel.get_global_rect()) or art.size.y < 50:
+		return "The panel spills out or squeezes out the drawing"
+	for i: int in row.length():
+		var note := page._notes[i]
+		var key := page._keys[i].get_global_rect()
+		var ring := page._ring_rect(i)
+		ring.position += key.position
+		var label := note.get_global_rect()
+		if not note.is_visible_in_tree() or note.text != KnockBar.RINGS[int(row[i])] or not label.has_area():
+			return "Missing ring name"
+		if not key.encloses(label) or not key.encloses(ring) or ring.end.x >= label.position.x:
+			return "A ring or name runs into the next one"
+		if maxf(ring.end.y, label.end.y) + 6 > art.position.y:
+			return "The ring row touches the drawing"
+	return ""
