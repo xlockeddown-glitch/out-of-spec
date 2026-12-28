@@ -463,6 +463,10 @@ func test_ways_to_train_come_from_the_data() -> String:
 	var problems: Array[String] = []
 	if "brush out old shapes" not in GameState.skill_ways_text("archaeology"):
 		problems.append("Missing brush lesson.")
+	var earthworks: String = GameState.skill_ways_text("earthworks")
+	for rarity: String in ["common", "uncommon", "rare", "legendary"]:
+		if earthworks.count("Open a knock-knock stone (%s)" % rarity) != 1:
+			problems.append("Expected one knock-knock stone lesson for %s." % rarity)
 	if GameState.skill_ways_text("made_up") != "Ways to train: coming soon":
 		problems.append("A skill with no source: %s" % GameState.skill_ways_text("made_up"))
 	if GameState.skill_ways_text("driving") != "Ways to train: ride a board or scooter on paths, drive the rovers":

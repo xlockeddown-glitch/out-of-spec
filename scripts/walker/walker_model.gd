@@ -1105,7 +1105,9 @@ func _gather_pose(play: Dictionary) -> void:
 		_gather = play
 		var toward: Vector3 = to_local(ForageView._ground(play.find.at))
 		_figure.rotation.y = atan2(-toward.x, -toward.z)
-		if lift and play.find.has("shape"):
+		if lift and play.find.has("knock"):
+			_find_piece = RoundKit.node(self, "Find", "knock_prize%d" % play.find.knock, KnockStonesView.crystal.bind(play.find.knock, Vector3.ZERO))
+		elif lift and play.find.has("shape"):
 			_find_piece = RoundKit.node(self, "Find", "shape%d" % play.find.shape, OldShapesView.stone.bind(play.find.shape))
 			_find_piece.rotation.x = PI / 2
 		elif lift:
@@ -1120,12 +1122,13 @@ func _gather_pose(play: Dictionary) -> void:
 	var sweep: float = 0
 	if not still and play.phase in ["brush", "dig", "lucky"]:
 		sweep = sin(t * 6.6 * MinigameSettings.speed_factor(play.mode))
-	if play.find.has("shape"):
+	if play.find.has("shape") or play.find.has("knock"):
 		pose_leg(1, -1.2 * bend, 0)
 	pose_upper(0.1 * rise - 0.15 * bend, Vector3(-0.68 * bend, sweep * 0.23, 0), Vector3.ONE)
 	pose_head(Vector3(-0.24 * bend + 0.3 * rise, 0, 0.1 * rise))
 	for side: int in 2:
-		pose_arm(side, 0.94 * bend + (2.48 if cheer else 1.12) * rise, 0.33 + 0.24 * sweep, 0.28, 0)
+		var tap := maxf(0, sin(age * 7)) * 0.54 if side == 1 and play.phase == "tap" and not still else 0.0
+		pose_arm(side, tap + 0.94 * bend + (2.48 if cheer else 1.12) * rise, 0.33 + 0.24 * sweep, 0.28, 0)
 	if lift:
 		var hand: Vector3 = _hands[1].global_position
 		var goal: Vector3 = hand + Vector3.UP * (0.36 if cheer else 0.05)
