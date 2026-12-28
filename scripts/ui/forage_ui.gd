@@ -54,17 +54,23 @@ func _maybe_ready(play: bool) -> void:
 	_practice_bar = ForageBar.new(style, MinigameSettings.Mode.RELAXED) if (need_practice or _odd) else null
 	var kind_name: String = str(Forage.KINDS.get(_find.kind, {}).get("name", "Find"))
 	var title_text: String = "Odd find" if _odd else "%s (%s)" % [kind_name, NAMES[style]]
-	var cue: String
-	if _odd:
-		cue = "Steps: 1. %s  2. %s  3. %s. %s or click." % [NAMES["brush"], NAMES["dig"], NAMES["lift"], _key]
-	else:
-		cue = "%s or click. %s" % [_key, {"brush": "Hold, then let go in the band.", "dig": "Pick a side, hold and let go in the band.",
-			"lift": "Hold to rise. Let go to stay in the band.", "glow": "Tap when the star fills up."}[style]]
-	if need_practice:
-		cue += " Practice (untimed)."
+	var cue: String = ready_cue(style, _key, need_practice)
 	begin_ready(title_text, cue, func() -> void:
 		_practice_bar = null
 		_ask(play))
+
+
+## The still page's one sentence: the real button and what to do. The odd find lists its three steps in order.
+static func ready_cue(style: String, key: String, need_practice: bool) -> String:
+	var cue: String
+	if style == "lucky":
+		cue = "Steps: 1. %s  2. %s  3. %s. %s or click." % [NAMES["brush"], NAMES["dig"], NAMES["lift"], key]
+	else:
+		cue = "%s or click. %s" % [key, {"brush": "Hold, then let go in the band.", "dig": "Pick a side, hold and let go in the band.",
+			"lift": "Hold to rise. Let go to stay in the band.", "glow": "Tap when the star fills up."}[style]]
+	if need_practice:
+		cue += " Practice (untimed)."
+	return cue
 
 
 func _ask(play: bool) -> void:
