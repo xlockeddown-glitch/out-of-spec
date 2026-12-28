@@ -7,7 +7,7 @@ extends Node
 ## the argument types, and its player argument is filled in here.
 const ACTIONS: Array[StringName] = [
 	&"check_board_wheel", &"buy_scooter", &"buy_electric_scooter", &"buy_cart", &"drive_cart",
-	&"build_ride", &"calibrate_ride",
+	&"build_ride", &"build_digger", &"calibrate_ride", &"calibrate_digger",
 	&"walk_tubes", &"borrow_tractor", &"solve_false_weight",
 	&"take_flat_stone", &"skip_stone", &"read_bottle", &"stamp_castle", &"fetch_throw", &"fetch_catch", &"swing_shoe", &"pitch_shoe", &"stop_pitch",
 	&"gnat_jar", &"let_gnats_go", &"start_kite", &"steer_kite", &"stop_kite", &"land_kite",
@@ -79,7 +79,7 @@ const ACTIONS: Array[StringName] = [
 ]
 ## What a player in bed may do and stay in bed: going to bed, paperwork, and
 ## saying where they are.
-const NO_WAKE: Array[StringName] = [&"skip_first", &"build_ride", &"calibrate_ride", &"snow_start", &"snow_finish", &"snow_cancel", &"snow_remove", &"fetch_throw", &"fetch_catch", &"swing_shoe", &"pitch_shoe", &"stop_pitch", &"mug_start", &"knock_start", &"mug_finish", &"knock_finish", &"shape_quick", &"shape_start", &"shape_finish", &"mug_cancel", &"knock_cancel", &"shape_cancel", &"forage_start", &"forage_cancel", &"forage_finish", &"tame_start", &"tame_step", &"tame_finish", &"tame_cancel", &"cook_start", &"cook_finish", &"cook_cancel", &"mine_start", &"mine_cancel", &"mine_finish", &"pole_start", &"pole_finish", &"pole_cancel", &"pole_color", &"take_spare_pole", &"fish_cancel", &"chart_echo", &"play_it_back", &"read_bottle", &"stamp_castle", &"gnat_jar", &"let_gnats_go", &"coffee_shift", &"npc_conversation", &"npc_prompt", &"npc_joke", &"mend_lamps", &"mend_crockery", &"open_stray_case", &"solve_false_weight", &"patch_suit", &"dig_survey_nail", &"setup_tractor", &"overhaul_tractor", &"setup_robot", &"overhaul_robot", &"buy_camp_supplies", &"go_to_bed", &"elevator_doze", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"take_skill_step", &"return_skill_step", &"spend_xp_certificate", &"set_lab_coat_color", &"set_tag_out"]
+const NO_WAKE: Array[StringName] = [&"skip_first", &"build_ride", &"build_digger", &"calibrate_ride", &"calibrate_digger", &"snow_start", &"snow_finish", &"snow_cancel", &"snow_remove", &"fetch_throw", &"fetch_catch", &"swing_shoe", &"pitch_shoe", &"stop_pitch", &"mug_start", &"knock_start", &"mug_finish", &"knock_finish", &"shape_quick", &"shape_start", &"shape_finish", &"mug_cancel", &"knock_cancel", &"shape_cancel", &"forage_start", &"forage_cancel", &"forage_finish", &"tame_start", &"tame_step", &"tame_finish", &"tame_cancel", &"cook_start", &"cook_finish", &"cook_cancel", &"mine_start", &"mine_cancel", &"mine_finish", &"pole_start", &"pole_finish", &"pole_cancel", &"pole_color", &"take_spare_pole", &"fish_cancel", &"chart_echo", &"play_it_back", &"read_bottle", &"stamp_castle", &"gnat_jar", &"let_gnats_go", &"coffee_shift", &"npc_conversation", &"npc_prompt", &"npc_joke", &"mend_lamps", &"mend_crockery", &"open_stray_case", &"solve_false_weight", &"patch_suit", &"dig_survey_nail", &"setup_tractor", &"overhaul_tractor", &"setup_robot", &"overhaul_robot", &"buy_camp_supplies", &"go_to_bed", &"elevator_doze", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"take_skill_step", &"return_skill_step", &"spend_xp_certificate", &"set_lab_coat_color", &"set_tag_out"]
 ## What is done only in a zone. A late one from a player already carried out (a command
 ## in flight at the 02:00 rescue) is refused by the farm and must not wake them from the
 ## bed they were put in.
@@ -132,7 +132,7 @@ const PLAYER_ARGUMENTS: Array[String] = ["player_id", "performed_by"]
 ## or seat_allowed for the relay, or service_allowed for the wheel nuts) and
 ## pays only the helper validated and recorded when the round started via
 ## start_minigame (MinigameHelper.host_allows).
-const SCORED: Array[StringName] = [&"calibrate_at_bench", &"slot_spool_into_relay", &"service_wheels", &"setup_tractor", &"setup_robot", &"calibrate_ride"]
+const SCORED: Array[StringName] = [&"calibrate_at_bench", &"slot_spool_into_relay", &"service_wheels", &"setup_tractor", &"setup_robot", &"calibrate_ride", &"calibrate_digger"]
 
 ## Actions done here and not by the farm: they change nothing on it but the sender's XP.
 const DONE_HERE: Array[StringName] = [&"use_walk_aid"]
@@ -414,9 +414,13 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		if _walkers().is_in_area(player_id) or _farm().place_of(player_id) != ZonePresence.FARM:
 			reason = "Dig outside on the farm."
 		elif shovel:
-			reason = _walkers().shovel_problem(player_id)
+			reason = _walkers().shovel_problem(player_id) if arguments.size() == 1 else BAD_REQUEST_REFUSAL
 			if reason == "" and not is_within_reach(action, arguments, player_id):
 				reason = "Too far for the shovel."
+		elif player_id not in _farm().diggers or _walkers().borrowed.has(player_id):
+			reason = BuiltWheels.NO_DIGGER
+		elif arguments.size() < 2:
+			reason = BAD_REQUEST_REFUSAL
 	# Slice 336: rover work (at a cell, or moving a rover) does not run for a
 	# locked host rover. Other work (the bench, the board) is not the rover's.
 	if reason == "" and (action in AT_CELL or action.begins_with(&"move_rover")) and _farm().has_method(&"tractor_locked") and _farm().tractor_locked(GameState.ROVER) and player_id == GameState.HOST_PLAYER_ID and _farm().rover_for(player_id) == GameState.ROVER and not _walkers().is_out(player_id) and not _walkers().is_riding(player_id):
@@ -485,7 +489,7 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	var bench: bool = action == &"calibrate_at_bench"
 	var seat: bool = action == &"slot_spool_into_relay"
 	var service: bool = action == &"service_wheels"
-	var setup: bool = action in [&"setup_tractor", &"setup_robot", &"calibrate_ride"]
+	var setup: bool = action in [&"setup_tractor", &"setup_robot", &"calibrate_ride", &"calibrate_digger"]
 	var own_count: int = _own_count(action)
 	if scored and passed.size() == own_count + 2:
 		passed.pop_back()
@@ -538,7 +542,10 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		MinigameScore.arm(_farm(), str(passed[0]), score)
 	var walk_before: Dictionary = WalkAreaXp.before(_farm(), player_id, action, arguments)
 	var result: Variant
-	if shovel and action == &"dig":
+	if not shovel and action in [&"dig", &"fill"]:
+		var off: bool = arguments[2] if arguments.size() == 3 else MinigameSettings.mode() == MinigameSettings.Mode.OFF
+		result = _farm().digger_pass(arguments[0], arguments[1], action == &"dig", player_id, off)
+	elif shovel and action == &"dig":
 		result = _farm()._dig(arguments[0], player_id, false)
 	else:
 		result = (self if action in DONE_HERE else _farm()).callv(action, passed)
@@ -562,7 +569,7 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 			var none_here: Array[String] = []
 			_farm().update_quests(none_here, false, {})
 		return result
-	if setup or action in [&"build_ride", &"open_stray_case", &"overhaul_tractor", &"overhaul_robot", &"play_it_back", &"mend_lamps"] or (action in [&"npc_show", &"dig_survey_nail"] and result != ""):
+	if setup or action in [&"build_ride", &"build_digger", &"open_stray_case", &"overhaul_tractor", &"overhaul_robot", &"play_it_back", &"mend_lamps"] or (action in [&"npc_show", &"dig_survey_nail"] and result != ""):
 		return result
 	if action == &"burrow_last":
 		if result["ok"]:
@@ -742,6 +749,12 @@ func problem(action: StringName, arguments: Array) -> String:
 	if _player_index(action) >= 0:
 		expected = expected.slice(0, _player_index(action))
 	var given: int = arguments.size()
+	if action in [&"dig", &"fill"] and given in [2, 3]:
+		if not arguments[1] is int or arguments[1] < 0 or arguments[1] > 3 or (given == 3 and not arguments[2] is bool):
+			return "Invalid digger heading or mode."
+		given = 1
+	if action == &"calibrate_digger" and (given == 0 or not arguments[0] is int or arguments[0] < 0 or arguments[0] > MinigameScore.MAX_SCORE):
+		return "'calibrate_digger' has a bad score."
 	if action in SCORED:
 		if given == expected.size() + 2:
 			if typeof(arguments[-1]) != TYPE_STRING:

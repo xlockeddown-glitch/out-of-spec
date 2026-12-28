@@ -86,6 +86,7 @@ signal fish_market_changed  # fish_market changed: a catch was sold
 signal fish_tired_changed  # fish_tired changed: a fish was landed
 signal rides_changed
 signal built_rides_changed
+signal diggers_changed
 signal ride_charge_changed
 signal carts_changed
 signal fishing_poles_changed
@@ -1532,6 +1533,8 @@ var rides: Dictionary = {}
 var carts: Dictionary = {}
 var ride_used: Dictionary = {}
 var built_rides: Dictionary = {}
+var diggers: Dictionary = {}
+var _before_diggers := false
 var _ride_m_left: Dictionary = {}
 var fishing_poles: Dictionary = {}  # loaners, parts in progress and finished poles
 ## Slice 326 fishing (scripts/systems/fishing.gd owns the shapes): each player's own catch log
@@ -2290,7 +2293,7 @@ const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "s
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
 	"robot_proposals", "rejection_paid",
-	"fish_market", "fish_tired", "fishing_poles", "rides", "_ride_m_left", "ride_used", "built_rides", "carts", "skip_day", "skip_records", "fetch_books", "pitch_book", "bottle_post", "sand_castles",
+	"fish_market", "fish_tired", "fishing_poles", "rides", "_ride_m_left", "ride_used", "built_rides", "diggers", "carts", "skip_day", "skip_records", "fetch_books", "pitch_book", "bottle_post", "sand_castles",
 	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "npc_moods", "npc_bonds", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "trip_on_foot", "_ore_at_entry", "zones_unlocked",
@@ -3042,6 +3045,12 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 		return "Invalid rides or riding distance."
 	if not BuiltWheels.valid(data.get("rides", {}), data.get("built_rides", {})):
 		return "Invalid built rides."
+	var tools: Dictionary = data.get("diggers", {})
+	if tools.size() > guests.size() + 1:
+		return "Too many diggers."
+	for who: Variant in tools:
+		if not who is String or (who != HOST_PLAYER_ID and who not in guests.values()) or not tools[who] is int or tools[who] < 0 or tools[who] >= BuiltWheels.GRADES.size():
+			return "Invalid digger."
 	var pole_problem: String = Fishing.poles_problem(data.get("fishing_poles", {}), data.get("guest_ids", {}).values())
 	if pole_problem != "":
 		return pole_problem
@@ -3278,6 +3287,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	var judged_before: Dictionary = _debris_judged
 	ZoneDepth.arrive_from = ""  # a load or a join forgets a ruin visit's parked pose (slice 324)
 	MealBuffs.clear()
+	_before_diggers = not data.has("diggers")
 	put_farm(data)
 	if not data.has("fishing_poles"):
 		for who: String in [HOST_PLAYER_ID] + guest_ids.values():
@@ -3399,6 +3409,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	farm_loaded.emit()
 	rides_changed.emit()
 	built_rides_changed.emit()
+	diggers_changed.emit()
 	ride_charge_changed.emit()
 	carts_changed.emit()
 	fishing_poles_changed.emit()
@@ -6132,6 +6143,8 @@ func _forget_a_guest(players: Array[String]) -> void:
 			if survey_rows.erase(player_id):
 				nails_changed.emit()
 			_ride_m_left.erase(player_id)
+			if diggers.erase(player_id):
+				diggers_changed.emit()
 			if built_rides.erase(player_id):
 				built_rides_changed.emit()
 			if ride_used.erase(player_id):
@@ -10639,6 +10652,10 @@ func add_rover_usage(meters: float, player_id: String = "", rover_id: String = "
 	drain_rover_battery(rover_id, meters * SkillPaths.factor(self, "battery", player_id))
 	drain_rover_fuel(rover_id, meters * SkillPaths.factor(self, "fuel", player_id), player_id, meters * heat)
 	if count_driving:
+		if _before_diggers and meters > 0 and not zone_rover and _player(player_id) == HOST_PLAYER_ID:
+			_before_diggers = false
+			if HOST_PLAYER_ID not in diggers:
+				post_phone("Bram: Digging's a shovel job now, Doc. Unless you want to build something.")
 		_award_distance_xp("drive_distance", meters, player_id, _drive_m_left)
 	steering.add_usage(meters * heat * skill_factor("steering_usage", player_id) * filaments)
 	add_tire_usage(meters * heat * SkillPaths.factor(self, "tire", player_id))
@@ -12911,19 +12928,40 @@ func _give_ride(who: String, kind: String) -> void:
 	rides_changed.emit()
 
 
-func _ride_bench_problem(kind: String, who: String, owned: bool) -> String:
-	if FarmCommands.guest or kind not in BuiltWheels.RIDES:
+func _ride_bench_problem(kind: String, who: String, owned: bool, tool: bool = false) -> String:
+	if FarmCommands.guest or kind not in (BuiltWheels.TOOLS if tool else BuiltWheels.RIDES):
 		return "Pick a ride at the workbench."
 	if who in _beds().in_bed or not fuel_at_bram_bay(who):
 		return "Meet me in the bay, Doc."
-	if FirstWheels.owns(rides, who, kind) != owned:
+	if (diggers.has(who) if tool else FirstWheels.owns(rides, who, kind)) != owned:
 		return "Build it first, Doc." if owned else "You've got one already, Doc."
 	# A built ride used its parts. Forgetting an old guest can lower the counts.
 	if owned:
 		return ""
 	var have: Dictionary = BuiltWheels.progress(self, who, kind)
-	if BuiltWheels.earned(have, kind) < BuiltWheels.RIDES[kind].parts.size():
+	if BuiltWheels.earned(have, kind) < BuiltWheels.plan(kind).parts.size():
 		return "Still short a part, Doc."
+	return ""
+
+
+func build_digger(player_id: String) -> String:
+	var why := _ride_bench_problem(BuiltWheels.DIGGER, player_id, false, true)
+	if why == "":
+		diggers[player_id] = 0
+		diggers_changed.emit()
+	return why
+
+
+func calibrate_digger(player_id: String, score: int) -> String:
+	var why := _ride_bench_problem(BuiltWheels.DIGGER, player_id, true, true)
+	if why != "":
+		return why
+	if score < 0 or score > MinigameScore.MAX_SCORE:
+		return "Check the score, Doc."
+	var grade := BuiltWheels.GRADES.find(MinigameScore.grade_name(score))
+	if grade > diggers[player_id]:
+		diggers[player_id] = grade
+		diggers_changed.emit()
 	return ""
 
 
@@ -18591,6 +18629,25 @@ func is_live_pocket(at: Vector2i) -> bool:
 ## gets Earthworks XP for a step deeper than the cell has been, and for a block.
 func dig(cell: Vector3i, player_id: String = "") -> String:
 	return _dig(cell, player_id, true)
+
+
+func protected_side(at: Vector2i) -> bool:
+	var cell := Vector3i(at.x, 0, at.y)
+	return cell in tilled_cells or cell in plantings or at in stone_pieces or Structures.covers_cell(at, structures)
+
+
+func digger_pass(cell: Vector3i, heading: int, deeper: bool, who: String, off: bool) -> String:
+	var grade: int = 1 if off else diggers[who]
+	var middle := Vector2i(cell.x, cell.z)
+	for at: Vector2i in BuiltWheels.row(middle, heading, grade):
+		if at != middle and protected_side(at):
+			continue
+		var target := Vector3i(at.x, cell.y, at.y)
+		var why := _dig(target, who, false) if deeper else fill(target, who)
+		if at == middle and why != "":
+			return why
+	_wear_own_rover(who, MechRules.DIG_WEAR * (0.5 if grade == 3 else 1.0))
+	return ""
 
 
 func _dig(cell: Vector3i, player_id: String, by_tractor: bool) -> String:
