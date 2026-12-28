@@ -800,6 +800,7 @@ static func reel(gs: Node, player: String, the_bite: Dictionary, quality_pm: int
 		return { "ok": false, "reason": "Nothing on the line." }
 	var spot_id: String = str(the_bite.get("spot", ""))
 	var is_new: bool = record_catch(gs, player, got)
+	_river_kind_at_pool(gs, player, spot_id, str(got["species"]))
 	var species_id: String = str(got["species"])
 	var sources: Array[String] = xp_sources_for(gs, player, got, spot_id, is_new, str(the_bite.get("style", "")))
 	var key: String = str(the_bite.get("water", spot_id))
@@ -851,6 +852,15 @@ static func apply_reply(gs: Node, player: String, got: Dictionary) -> void:
 	_log_of(gs, player)[id] = got["log"]
 	if not got.get("released", false):
 		(gs.fish_bags.get_or_add(player, {}) as Dictionary)[id] = got["bag"]
+
+
+## A river kind landed in the ford pool counts once for the river's quest counter, with no XP of its own.
+## Nothing else about the West River (the fished day, the streak) is touched.
+static func _river_kind_at_pool(gs: Node, player: String, spot_id: String, species_id: String) -> void:
+	if spot_id != FORD_POOL or not WEST_RIVER in (species(species_id).get("spots", []) as Array):
+		return
+	var row: Dictionary = (gs.action_counts.get_or_add(player, {}) as Dictionary).get_or_add("fish_west_river", { "count": 0, "xp": 0 })
+	row["count"] = int(row["count"]) + 1
 
 
 ## The xp_sources a catch earns (only ones that exist in skills.json). Call after record_catch.
@@ -1127,6 +1137,24 @@ static func resting(gs: Node, player: String, spot_id: String, key: String) -> b
 	return landed_today(gs, player, key) >= rest_after() and not still_wanted(gs, player, spot_id, key)
 
 
+const OPEN_REASON: String = "Today's order and a fish you are hoping to meet can still bite, so you may cast."
+
+
+## Whether a bite that is promised (today's order, a hinted river kind) can still come at this water.
+## The host lets those through a resting water; the page asks the same thing so both agree.
+static func promised_open(gs: Node, player: String, spot_id: String) -> bool:
+	var level: int = gs.skill_level(SKILL, player)
+	for id: String in eligible(spot_id, level, water(gs, player, spot_id)):
+		if promised_bite(gs, player, id, spot_id, level):
+			return true
+	return false
+
+
+## True when a cast here would be refused: the water rests and no promised bite is left.
+static func shut(gs: Node, player: String, spot_id: String, key: String) -> bool:
+	return resting(gs, player, spot_id, key) and not promised_open(gs, player, spot_id)
+
+
 ## A story or an open ask still needs a fish from this water.
 static func still_wanted(gs: Node, player: String, spot_id: String, key: String) -> bool:
 	if key == "west_river_lake" and DownstreamCase.old_one_bites(gs):
@@ -1157,6 +1185,8 @@ static func tired_line(gs: Node, player: String, spot_id: String) -> String:
 	var key: String = water_here(gs, player, spot_id)
 	var landed: int = landed_today(gs, player, key)
 	if resting(gs, player, spot_id, key):
+		if promised_open(gs, player, spot_id):
+			return RESTING + " " + OPEN_REASON
 		var other: String = lively_water(gs, player, key)
 		return RESTING + " " + ("%s is still lively." % other if other != "" else "They'll be back in the morning.")
 	var left: int = rest_after() - landed
@@ -1170,13 +1200,13 @@ static func tired_line(gs: Node, player: String, spot_id: String) -> String:
 ## The nearest other surface water on the farm map that `player` can fish now, or "".
 static func lively_water(gs: Node, player: String, from: String) -> String:
 	var waters: Array = [
-		["farm_tank", "farm_tank", "The tank", Vector2.ZERO],
+		["farm_tank", "farm_tank", "The tank", PlaceLabels.DOME_AT],
 		["west_river", WEST_RIVER, "The West River", WestRiver.bridge_at()],
 		["west_river_lake", WEST_RIVER, "The lake", Vector2(WestRiver.LINE[-1].x, WestRiver.LINE[-1].y)],
 		[FORD_POOL, FORD_POOL, "The ford pool", Terrain.WASH_AT],
 		[PUCKER_LAKE, PUCKER_LAKE, "Pucker Lake", PuckerLake.CENTER],
 	]
-	var here: Vector2 = Vector2.ZERO
+	var here: Vector2 = PlaceLabels.DOME_AT
 	for row: Array in waters:
 		if row[0] == from:
 			here = row[3]

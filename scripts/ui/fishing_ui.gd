@@ -433,7 +433,7 @@ func _feel() -> void:
 	_tired_day = GameClock.get_day_index()
 	var player: String = GameState.local_player_id
 	var key: String = Fishing.water_here(GameState, player, _spot)
-	var rests: bool = Fishing.resting(GameState, player, _spot, key)
+	var rests: bool = Fishing.shut(GameState, player, _spot, key)
 	var line: String = Fishing.tired_line(GameState, player, _spot)
 	_tired_line.text = line
 	_tired.visible = line != ""
@@ -441,6 +441,8 @@ func _feel() -> void:
 	var held: bool = _again.has_focus()
 	_again.disabled = rests
 	_again.tooltip_text = Fishing.RESTING if rests else ""
+	# No empty reel bar while a water rests and nothing is on the line.
+	_track.visible = not (rests and _bar == null and not _playing and not _landing and _splash <= 0.0)
 	_again.focus_mode = Control.FOCUS_NONE if rests else Control.FOCUS_ALL
 	if rests:
 		if not _playing and not _landing and _splash <= 0.0:
@@ -597,7 +599,7 @@ func _cast() -> void:
 			_hot = false
 			_title.text = Fishing.spot_name(_spot).to_upper()
 		# A resting water's line above already says why.
-		_info.text = "" if bite.get("resting", false) or _again.disabled else str(bite.get("reason", "No bite."))
+		_info.text = "" if _again.disabled else str(bite.get("reason", "No bite."))
 		_again.visible = bite.get("escaped", false) or bite.get("retry", false) or bite.get("resting", false)
 		_feel()
 		_focus_next()
