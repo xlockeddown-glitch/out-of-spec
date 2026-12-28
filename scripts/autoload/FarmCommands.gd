@@ -381,7 +381,7 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 			and _farm().place_of(player_id) == ZonePresence.FARM and _walkers().is_out_on_farm(player_id)
 	if reason == "" and _walkers().is_out(player_id) and not action in CoopWalkers.ON_FOOT and not starts_at_rover and not at_dome_door \
 			and not (action in [&"walk_tubes", &"borrow_tractor"] and _walkers().is_out_on_farm(player_id)) \
-			and not (action in CoopWalkers.TUBE_ACTIONS and _walkers().is_in_zone(player_id) and _farm().rover_zone == ZoneDepth.ZONE and _farm().place_of(player_id) == ZoneDepth.ZONE):
+			and not (_walkers().beside_rover(player_id) and action in CoopWalkers.ZONE_ACTIONS[_farm().rover_zone] and _farm().place_of(player_id) == _farm().rover_zone):
 		reason = on_foot_line(action, arguments, player_id)
 	if reason == "" and action in [&"pour_fuel", &"stow_fuel_can", &"take_fuel_can", &"dip_fuel_tank", &"calibrate_fuel_gauge"] and not _farm().fuel_actor_near(player_id, str(arguments[0])):
 		reason = "Stand on foot beside the rover."

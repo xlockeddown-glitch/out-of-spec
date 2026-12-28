@@ -30,7 +30,7 @@ const MAX_DEPTH: int = 6
 const DEEP_GATE: String = "mine_deep"
 ## The hub's way down, the crate and the notice board (all floor in the hub's map).
 const HATCH_CELL := Vector2i(8, 16)
-const CRATE_CELL := Vector2i(12, 18)
+const CRATE_CELL := Vector2i(13, 18)
 const SIGN_CELL := Vector2i(8, 18)
 const WINCH_CELL := Vector2i(14, 15)
 ## What a shoring prop costs, in shared crystal ore, and how many props a purchase is [PLACEHOLDER].

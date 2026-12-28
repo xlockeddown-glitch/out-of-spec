@@ -29,7 +29,7 @@ func _physics_process(_delta: float) -> void:
 		walker.name = "Walker"
 		walker.camera = camera
 		walker.grid = grid
-		walker.hub = depth == 0
+		walker.hub = _has_pool()
 		walker.fallback = _recovery_spot
 		walker.position = at
 		walker.rotation.y = rover.global_rotation.y
@@ -55,6 +55,11 @@ func _process(delta: float) -> void:
 	_show_friends(CoopWalkers.zone_poses(zone, depth), delta)
 
 
+## Only the Lava Tubes' hub has the deep sump to keep out of.
+func _has_pool() -> bool:
+	return depth == 0 and zone == ZoneDepth.ZONE
+
+
 func clear_spot(for_rover: RoverController = null) -> Vector3:
 	var target: RoverController = rover if for_rover == null else for_rover
 	var middle: Vector3 = target.global_position
@@ -67,7 +72,7 @@ func clear_spot(for_rover: RoverController = null) -> Vector3:
 	for offset: Vector3 in offsets:
 		var at: Vector3 = middle + offset.rotated(Vector3.UP, target.global_rotation.y)
 		at.y = 0.0
-		if not TunnelWalker.clear_on_floor(space, grid, at, depth == 0, true):
+		if not TunnelWalker.clear_on_floor(space, grid, at, _has_pool(), true):
 			continue
 		var ray := PhysicsRayQueryParameters3D.create(middle + Vector3.UP * 0.5, at + Vector3.UP * 0.5, TunnelWalker.TUNNEL_MASK, [target.get_rid()])
 		if space.intersect_ray(ray).is_empty():
@@ -89,7 +94,7 @@ func _recovery_spot() -> Vector3:
 		for x: int in grid[z].length():
 			var at: Vector3 = TunnelRock.at_in(grid, Vector2i(x, z))
 			var gap: float = at.distance_squared_to(rover.global_position)
-			if gap < distance and TunnelWalker.clear_on_floor(space, grid, at, depth == 0):
+			if gap < distance and TunnelWalker.clear_on_floor(space, grid, at, _has_pool()):
 				distance = gap
 				nearest = at
 	return nearest
