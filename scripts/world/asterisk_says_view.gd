@@ -37,14 +37,14 @@ class Goat extends Node3D:
 		var hoof := pulse * (1 - smoothstep(0.4, 0.54, t)) if move == 1 else 0.0
 		var turn := smoothstep(0.06, 0.9, t) if move == 2 else 0.0
 		var dip := pulse if move == 3 else 0.0
-		animal.feet[0].position = animal.stance[0] + Vector3(0, 2.6, -1.8) * hoof
+		animal.feet[2].position = animal.stance[2] + Vector3(0, 2.6, -1.8) * hoof
 		animal.rotation.y = REST + TAU * turn
 		animal.body.position.y = 0.52 * hoof - 0.5 * dip
 		animal.head.position = Paws.Art.NECK.goat + Vector3(0, -3.1, -1.5) * dip
 		animal.head.rotation.x = -0.96 * dip
 		for i: int in 2:
 			animal.ears[i].rotation.x = 0.45 * pulse
-		animal.feet[2].position.y = absf(sin(turn * TAU * 2)) * 0.8
+		animal.feet[0].position.y = absf(sin(turn * TAU * 2)) * 0.8
 
 var left: Dictionary[int, Vector2] = {}
 var day: int
@@ -97,7 +97,16 @@ func _process(delta: float) -> void:
 	for slot: int in _shown:
 		var goat := _shown[slot]
 		var t := _age + slot * 2.4
-		if GameSettings.reduced_effects() or slot not in left:
+		var moving := slot in left
+		var beat := 2.4
+		for who: String in CoopWalkers.gathering:
+			var pose: Dictionary = CoopWalkers.gathering[who]
+			if pose.find.has("asterisk") and pose.find.at == Vector2(goat.position.x, goat.position.z) and CoopWalkers.on_farm(who):
+				moving = true
+				beat = GoatSteps.beat(pose.mode)
+				t = (Time.get_ticks_msec() - int(pose.start)) * 0.001
+				break
+		if GameSettings.reduced_effects() or not moving:
 			goat.act(0, 0)
 		else:
-			goat.act(1 + int(t / 2.4) % 3, fmod(t, 2.4) / 1.6)
+			goat.act(1 + int(t / beat) % 3, fmod(t, beat) / minf(beat, 1.6))

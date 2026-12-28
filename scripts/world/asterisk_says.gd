@@ -79,3 +79,12 @@ static func place(farm: Node, slot: int, day: int) -> Vector2:
 # The pose can reach a friend before the farm. Send the exact grid cell.
 static func pose_id(turn: Dictionary) -> String:
 	return str(KnockStones.pose_id(turn.at).to_int() / 10)
+
+static func pose(walkers: Node, who: String, id: String, phase: String, mode: int) -> void:
+	KnockStones.queue_pose(walkers, who, phase, mode, {"at": Forage._candidate(id.to_int(), 0, false), "asterisk": true})
+
+static func tell_joiner(walkers: Node, player: String) -> void:
+	for who: String in walkers.farm._asterisk_turns:
+		var turn: Dictionary = walkers.farm._asterisk_turns[who]
+		if turn.answer.mode != MinigameSettings.Mode.OFF:
+			walkers.session.tell_pick(who, "asterisk", pose_id(turn), "copy", turn.answer.mode, player)

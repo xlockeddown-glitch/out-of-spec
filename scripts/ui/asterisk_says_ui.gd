@@ -246,7 +246,8 @@ func _matched() -> void:
 func _advance(delta: float) -> void:
 	_time += delta
 	if _phase == "matched":
-		if _time < 1.8:
+		# Even a fast copy leaves time to read the two results and clears the host minimum.
+		if _time < maxf(1.8, _rows[_round].length() * 0.51):
 			return
 		if _round:
 			_request()
@@ -277,6 +278,18 @@ func _advance(delta: float) -> void:
 		_matched()
 	else:
 		_show_phase("copy", "Copy her moves from memory." if _mode == Mode.SHARP else "Copy the signs from left to right.", "Watch again")
+
+# A cut-paper sunset behind the rock. Leave the signs on clear paper.
+func _draw_track() -> void:
+	var h := minf(_track.size.y, _track.size.x * 0.55)
+	var mid := _track.size * 0.5
+	var sun := mid + Vector2(-minf(_track.size.x * 0.3, h * 0.74), -0.16 * h)
+	_track.draw_circle(sun, h * 0.21, NotebookSticker.COLOURS[3], true, -1, true)
+	for side: int in [-1, 1]:
+		for i: int in 3:
+			var base := mid + Vector2(side * _track.size.x * (0.19 + 0.078 * i), h * (0.28 - 0.05 * i))
+			var span := Vector2.RIGHT * _track.size.x * 0.091
+			_track.draw_line(base - span, base + span, NotebookSticker.COLOURS[0], maxf(2, h * 0.028), true)
 
 func _key_sign(key: Control, move: int) -> void:
 	if key.size.x >= 106:
