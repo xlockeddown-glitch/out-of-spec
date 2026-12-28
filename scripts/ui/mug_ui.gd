@@ -106,6 +106,9 @@ func _add_button(row: Container, words: String, action: Callable) -> Button:
 	var key := PaperPanel.button(words, action)
 	key.custom_minimum_size.y = 31 if _compact else 46
 	key.add_theme_font_size_override(&"font_size", 15 if _compact else 20)
+	if row is HFlowContainer:
+		# Whole words keep their width, so the row wraps between buttons and never inside one.
+		key.autowrap_mode = TextServer.AUTOWRAP_OFF
 	row.add_child(key)
 	return key
 
