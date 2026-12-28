@@ -59,6 +59,8 @@ func test_protocol_command_and_not_saved() -> String:
 	if not "_in_transit" in GameStateScript.NOT_SAVED:
 		problems.append("_in_transit must be listed in GameState.NOT_SAVED.")
 	var gs: GameStateScript = _state()
+	var door: Vector2 = gs.dome_door_spot()
+	gs.rover_transforms[gs.ROVER] = Transform3D(Basis.IDENTITY, Vector3(door.x, 0.0, door.y))
 	gs.use_airlock(ZonePresence.DOME, gs.local_player_id)
 	var saved: Dictionary = gs.farm_to_dict()
 	if saved.has("_in_transit"):
@@ -328,6 +330,9 @@ func test_solo_and_host_ack_synchronously() -> String:
 	SceneSwitcher.fake_scene_path = SceneSwitcher.FARM_SCENE
 	var swaps: Array[String] = []
 	SceneSwitcher.swap_hook = func(path: String) -> void: swaps.append(path)
+	var held_rover_t: Variant = GameState.rover_transforms.get(GameState.ROVER)
+	var door: Vector2 = GameState.dome_door_spot()
+	GameState.rover_transforms[GameState.ROVER] = Transform3D(Basis.IDENTITY, Vector3(door.x, 0.0, door.y))
 	SceneSwitcher.airlock_to(SceneSwitcher.DOME_SCENE)
 
 	var problems: Array[String] = []
@@ -339,6 +344,8 @@ func test_solo_and_host_ack_synchronously() -> String:
 		problems.append("Host must record itself in transit synchronously: %s" % [GameState.in_transit_of(GameState.local_player_id)])
 
 	GameState._in_transit = held_transit
+	if held_rover_t != null:
+		GameState.rover_transforms[GameState.ROVER] = held_rover_t
 	SceneSwitcher.swap_hook = held_hook
 	SceneSwitcher.fake_scene_path = held_fake
 	SceneSwitcher._busy = held_busy
@@ -374,6 +381,8 @@ func test_in_transit_clears_on_report_player_left_load_and_day_change() -> Strin
 		problems.append("Dropping while the sole in-transit player to a zone must bring/release the rover.")
 
 	# 3. Cleared on farm_loaded (farm_from_dict).
+	var door: Vector2 = gs.dome_door_spot()
+	gs.rover_transforms[gs.rover_for("player_2")] = Transform3D(Basis.IDENTITY, Vector3(door.x, 0.0, door.y))
 	gs.use_airlock(ZonePresence.DOME, "player_2")
 	var loaded: String = gs.farm_from_dict(gs.farm_to_dict())
 	if loaded != "" or not gs._in_transit.is_empty():

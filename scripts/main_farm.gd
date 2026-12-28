@@ -354,6 +354,13 @@ func _ready() -> void:
 		_leave_burrow_end()
 	elif SingingCave.take_arrival():
 		_leave_cave()
+	elif GameState.place_of(GameState.local_player_id) == ZonePresence.FARM and (GameState.dome_on_foot.get(GameState.local_player_id, false) or CoopWalkers.is_out_on_farm(GameState.local_player_id)):
+		var door: Vector2 = GameState.dome_door_spot()
+		var door_spot := Vector3(door.x, Terrain.height(door, GameState.dug), door.y)
+		if FarmCommands.guest:
+			CoopWalkers.went_out(door.x, door.y)
+		else:
+			CoopWalkers.stand(GameState.local_player_id, door_spot)
 	_sync_other_rovers()
 	GameState.rovers_changed.connect(_sync_other_rovers)
 	GameState.farm_loaded.connect(_on_farm_loaded_rovers)
@@ -1202,7 +1209,7 @@ func _farm_target() -> Dictionary:
 		# A tie goes to the first target. Ask Ballast for the clock before reopening
 		# its log, and give the log back as soon as the clock is collected.
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_hill_target(), _well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target(), _burrow_target(), _umbra_target(), _somewhere_target(), _liar_target(), _echo_target(), _cupboard_target(), _patch_target(), _snow_bank_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target(), _tray_target()]:
+		for target: Dictionary in [_dome_door_target(), _hill_target(), _well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target(), _burrow_target(), _umbra_target(), _somewhere_target(), _liar_target(), _echo_target(), _cupboard_target(), _patch_target(), _snow_bank_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target(), _tray_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		# A find takes E only when it is nearer than everything else here. A full pack leaves it lying,
@@ -1308,7 +1315,10 @@ func _farm_target() -> Dictionary:
 		if _rover_on_a_pad():
 			return _frost_pool_target()
 		var near: Dictionary = _frost_pool_or_npc()
-		return near if not near.is_empty() else _claim_sight_target()
+		if not near.is_empty():
+			return near
+		var door_target: Dictionary = _dome_door_target()
+		return door_target if not door_target.is_empty() else _claim_sight_target()
 	return {"at": pad.global_position, "verb": VerbPrompt.verb_of(pad), "action": &"interact"}
 
 
@@ -2077,6 +2087,13 @@ func _short_target() -> Dictionary:
 	return {"at": ClaimPatch.ground(use["at"]) + Vector3.UP, "verb": use["verb"], "action": &"interact", "short": true}
 
 
+func _dome_door_target() -> Dictionary:
+	if not GameState.dome_door_check(GameState.local_player_id).ok:
+		return {}
+	var door: Vector2 = GameState.dome_door_spot()
+	return {"at": ClaimPatch.ground(door) + Vector3.UP, "verb": "Enter dome", "action": &"swap_scene", "dome_door": true}
+
+
 ## Slice 405: E on foot at the dome door, once Bram has asked about it.
 func _door_target() -> Dictionary:
 	if not CoopWalkers.on_foot() or DoorGreaseUI.reach_problem() != "":
@@ -2661,7 +2678,8 @@ func _process(delta: float) -> void:
 	_tend_tractor_way(delta)
 	var driving: bool = not CoopWalkers.away_from_own_rover() and not GameState.rover_is_away(_rover.rover_id)
 	_hud.set_driving(driving)
-	_hud.set_dome_usable(not CoopWalkers.away_from_own_rover())
+	var door: Dictionary = GameState.dome_door_check(GameState.local_player_id)
+	_hud.set_dome_usable(door.ok, door.line)
 	_hud.set_clock(GameClock.format_now())
 	_update_build_preview()
 	if GameState.rover_is_away(_rover.rover_id):
@@ -4793,7 +4811,9 @@ func _on_wheels_changed() -> void:
 
 
 func _go_to_dome() -> void:
-	if _refuse_on_foot(&"swap_scene"):
+	var door: Dictionary = GameState.dome_door_check(GameState.local_player_id)
+	if not door.ok:
+		_hud.push_log(door.line, true)
 		return
 	SceneSwitcher.airlock_to(SceneSwitcher.DOME_SCENE)
 
@@ -4943,8 +4963,7 @@ func _refuse_on_foot(action: StringName = &"", arguments: Array = []) -> bool:
 func _on_foot_key(key: StringName) -> StringName:
 	if key != &"interact":
 		return key
-	var door: Vector2 = StationLayout.site_at("cal_lab")
-	if _away_m({"at": Vector3(door.x, 0.0, door.y)}) <= DOME_DOOR_REACH_M:
+	if _door_target().is_empty() and GameState.dome_door_check(GameState.local_player_id).ok:
 		return &"swap_scene"
 	return &"" if _away_m({"at": _rover.global_position}) <= CoopWalkers.REACH_M else key
 

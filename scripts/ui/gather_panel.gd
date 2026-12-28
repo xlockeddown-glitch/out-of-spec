@@ -18,6 +18,9 @@ var _waiting: bool = false
 var _closed: bool = false
 var _held: bool = false
 var _mouse: bool = false  # a mouse press began on the track, whatever a key or pad button is doing
+var _ready_gate: bool = false
+var _ready_released: bool = false
+var _ready_cb: Callable
 
 
 func _ready() -> void:
@@ -87,6 +90,49 @@ func _draw_track() -> void:
 
 func _stop_game() -> void:
 	pass
+
+
+func begin_ready(title_text: String, cue_line: String, on_ready: Callable) -> void:
+	_ready_gate = true
+	_ready_released = not Pads.is_anything_down()
+	_ready_cb = on_ready
+	_title.text = title_text
+	_hint.text = "%s\nReady? [%s]" % [cue_line, Controls.prompt(&"interact")]
+	_panel.show()
+	_track.grab_focus()
+	_track.queue_redraw()
+
+
+func tick_ready() -> bool:
+	if not _ready_gate:
+		return false
+	if not _ready_released and not Pads.is_anything_down():
+		_ready_released = true
+	return true
+
+
+func handle_ready_input(event: InputEvent) -> bool:
+	if not _ready_gate:
+		return false
+	if event.is_action_released(&"interact") or event.is_action_released(&"ui_accept") \
+			or (event is InputEventMouseButton and not event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+		_ready_released = true
+		accept_event()
+		return true
+	if not _ready_released or event.is_echo():
+		if event.is_pressed():
+			accept_event()
+		return true
+	if event.is_action_pressed(&"interact") or event.is_action_pressed(&"ui_accept") \
+			or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _track.get_global_rect().has_point(event.position)):
+		accept_event()
+		_ready_gate = false
+		var cb: Callable = _ready_cb
+		_ready_cb = Callable()
+		if cb.is_valid():
+			cb.call()
+		return true
+	return true
 
 
 func close(words: String = "") -> void:

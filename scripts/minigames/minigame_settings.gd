@@ -31,6 +31,14 @@ static func set_careful(on: bool) -> void:
 	_keep("careful", on)
 
 
+static func ask_before_quick() -> bool:
+	return bool(_config().get_value(SECTION, "ask_before_quick", true))
+
+
+static func set_ask_before_quick(on: bool) -> void:
+	_keep("ask_before_quick", on)
+
+
 ## Only an explicit choice overrides the farm's stage when the bench opens.
 static func bench_details(player: String, fallback: bool) -> bool:
 	var kept: Variant = _config().get_value(SECTION, "bench_details_" + player, fallback)

@@ -481,17 +481,24 @@ func test_the_dome_on_foot_says_it_takes_the_tractor() -> String:
 		var hud: Node = farm.get(&"_hud")
 		var button: Button = hud.get(&"_dome_button")
 		var gray: bool = button.disabled
+		var far_text: String = button.text
 		farm.call(&"_go_to_dome")
 		await _frames()
-		var said: bool = _all_text(hud).contains("The dome's airlock takes the tractor, not a walker.")
+		var said: bool = _all_text(hud).contains("Dome door:")
+		_stand(GameState.dome_door_spot())
+		await _frames(3)
+		var foot_lit: bool = not button.disabled and button.text == "ENTER DOME"
 		GameState.tractor_job = GameState.TRACTOR_JOB_DONE
 		CoopWalkers.out.clear()
+		var rover_id: String = GameState.rover_for(HOST)
+		var door: Vector2 = GameState.dome_door_spot()
+		GameState.park_rover(rover_id, Transform3D(Basis.IDENTITY, Vector3(door.x, 0.0, door.y)))
 		await _frames(3)
-		var lit: bool = not button.disabled
+		var lit: bool = not button.disabled and button.text == "ENTER DOME"
 		_shut(farm)
-		if not gray or not lit:
-			return "ENTER DOME is %s on foot and %s in the tractor." % ["gray" if gray else "lit", "lit" if lit else "gray"]
-		return "" if said else "Tab on foot does not say what the airlock takes.")
+		if not gray or not far_text.begins_with("Dome door:") or not foot_lit or not lit:
+			return "ENTER DOME state wrong: gray=%s far='%s' foot_lit=%s lit=%s." % [gray, far_text, foot_lit, lit]
+		return "" if said else "Dome from far away does not say where the door is.")
 
 
 func _all_text(node: Node) -> String:

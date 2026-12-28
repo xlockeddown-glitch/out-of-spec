@@ -35,6 +35,8 @@ func start(slot: int, day: int, mastered: bool) -> void:
 	if mastered:
 		_panel.hide()
 		_choice = 0
+	elif MinigameSettings.ask_before_quick() and MinigameSettings.mode() != MinigameSettings.Mode.OFF:
+		begin_ready.call_deferred("Brush stone", "%s or click to sweep." % Controls.prompt(&"interact"), _ask.bind(false))
 	else:
 		_ask.call_deferred(false)
 
@@ -130,6 +132,8 @@ func _input(event: InputEvent) -> void:
 		accept_event()
 		close()
 		return
+	if handle_ready_input(event):
+		return
 	var click: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT
 	if _choice >= 0 and (event.is_action_released(&"interact") or (click and not event.pressed)):
 		accept_event()
@@ -174,6 +178,8 @@ func _process(delta: float) -> void:
 		_choice += delta
 		if _choice >= 0.38:
 			_ask(false)
+	elif tick_ready():
+		pass
 	elif _lost >= 0:
 		_lost += delta
 		if _lost > 1 and _slot in GameState.old_shapes.get("done", {}).get(who, []):

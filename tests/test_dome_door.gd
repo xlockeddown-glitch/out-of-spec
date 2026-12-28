@@ -1,0 +1,116 @@
+extends "res://tests/coop_farm.gd"
+
+const ME := GameState.HOST_PLAYER_ID
+
+
+func test_dome_door_distances_on_foot_and_tractor_host_and_guest() -> String:
+	return _play(_door_distances)
+
+
+func _door_distances(farm: GameStateScript, guest: Node) -> String:
+	var who: String = guest.commands.state.local_player_id
+	var door: Vector2 = farm.dome_door_spot()
+	var walkers: Node = farm.walkers_node
+	for id: String in [ME, who]:
+		farm.ensure_player_rover(id)
+		var rid: String = farm.rover_for(id)
+		# Tractor distances: 3 m & 5 m allowed; 20 m & 100 m refused.
+		for d: float in [3.0, 5.0, 20.0, 100.0]:
+			var at := Vector3(door.x - d, 0.0, door.y)
+			farm.park_rover(rid, Transform3D(Basis.IDENTITY, at))
+			farm.player_places[id] = [ZonePresence.FARM, 0]
+			var chk: Dictionary = farm.dome_door_check(id)
+			var expect_ok: bool = d <= farm.DOME_TRACTOR_REACH_M
+			if bool(chk.ok) != expect_ok:
+				return "%s tractor at %.0f m check ok=%s expected %s" % [id, d, chk.ok, expect_ok]
+			var ack: String = farm.use_airlock(ZonePresence.DOME, id) if id == ME else str(_ask(guest, &"use_airlock", [ZonePresence.DOME]))
+			if (ack == "") != expect_ok:
+				return "%s tractor at %.0f m airlock='%s' expected ok=%s" % [id, d, ack, expect_ok]
+			if not expect_ok and not ack.begins_with("Dome door:"):
+				return "%s tractor far refusal missing direction: '%s'" % [id, ack]
+			farm._in_transit.erase(id)
+
+		# On foot distances: 3 m allowed; 5 m, 20 m, 100 m refused (host).
+		# Guest gets AREA_SLACK_M for lag, so 5 m on foot is within 4 + 1.5 m, 20 m & 100 m refused.
+		for d: float in [3.0, 5.0, 20.0, 100.0]:
+			_walk(id, Vector2(door.x - d, door.y))
+			farm.player_places[id] = [ZonePresence.FARM, 0]
+			var expect_local_ok: bool = d <= farm.DOME_DOOR_REACH_M
+			var chk: Dictionary = farm.dome_door_check(id)
+			if bool(chk.ok) != expect_local_ok:
+				return "%s foot at %.0f m check ok=%s expected %s" % [id, d, chk.ok, expect_local_ok]
+			var expect_host_ok: bool = d <= farm.DOME_DOOR_REACH_M + (CoopWalkers.AREA_SLACK_M if id != ME else 0.0)
+			var ack: String = farm.use_airlock(ZonePresence.DOME, id) if id == ME else str(_ask(guest, &"use_airlock", [ZonePresence.DOME]))
+			if (ack == "") != expect_host_ok:
+				return "%s foot at %.0f m airlock='%s' expected ok=%s" % [id, d, ack, expect_host_ok]
+			if not expect_host_ok and not ack.begins_with("Dome door:"):
+				return "%s foot far refusal missing direction: '%s'" % [id, ack]
+			farm._in_transit.erase(id)
+		walkers.out.erase(id)
+	return ""
+
+
+func test_on_foot_dome_save_load_sleep_and_friend_coop() -> String:
+	return _play(_on_foot_lifecycle)
+
+
+func _on_foot_lifecycle(farm: GameStateScript, guest: Node) -> String:
+	var who: String = guest.commands.state.local_player_id
+	var door: Vector2 = farm.dome_door_spot()
+	var parked_at := Transform3D(Basis.IDENTITY, Vector3(door.x - 15.0, 0.0, door.y))
+	farm.ensure_player_rover(ME)
+	farm.ensure_player_rover(who)
+	farm.park_rover(farm.rover_for(ME), parked_at)
+	farm.rover_lights = false
+	farm.rover_battery[farm.rover_for(ME)] = 0.42
+
+	# Walk to door on foot and enter dome.
+	_walk(ME, door)
+	var ack: String = farm.use_airlock(ZonePresence.DOME, ME)
+	if ack != "" or not bool(farm.dome_on_foot.get(ME, false)):
+		return "Host on-foot airlock failed: '%s'" % ack
+	farm.report_place(ZonePresence.DOME, 0, ME)
+	if farm.parked_rover_transform(farm.rover_for(ME)).origin.distance_to(parked_at.origin) > 0.01:
+		return "Tractor moved when entering dome on foot."
+	if farm.rover_lights or absf(farm.rover_charge(farm.rover_for(ME)) - 0.42) > 0.01:
+		return "Tractor lights or battery changed."
+
+	# Save and load while inside dome on foot.
+	var saved: Dictionary = farm.farm_to_dict()
+	var reloaded := GameStateScript.new()
+	reloaded.build_registry()
+	var load_err: String = reloaded.farm_from_dict(saved)
+	if load_err != "" or not bool(reloaded.dome_on_foot.get(ME, false)):
+		reloaded.free()
+		return "Save/load inside dome lost dome_on_foot: %s" % load_err
+	reloaded.free()
+
+	# Guest enters dome on foot; silence in CoopWalkers.tick must NOT pull guest into rover.
+	_walk(who, door)
+	var g_ack: String = str(_ask(guest, &"use_airlock", [ZonePresence.DOME]))
+	if g_ack != "":
+		return "Guest on-foot airlock failed: '%s'" % g_ack
+	_ask(guest, &"report_place", [ZonePresence.DOME, 0])
+	farm.walkers_node._heard_at[who] = Time.get_ticks_msec() - CoopWalkers.SILENT_MS - 1000
+	farm.walkers_node.tick(Time.get_ticks_msec())
+	if not farm.walkers_node.is_out_on_farm(who):
+		return "Silent guest in dome was pulled back into rover."
+
+	# Exit dome back to farm on foot clears dome_on_foot; player can walk back to tractor and get in.
+	var out_ack: String = farm.use_airlock(ZonePresence.FARM, ME)
+	if out_ack != "":
+		return "Host exit from dome failed: '%s'" % out_ack
+	farm.report_place(ZonePresence.FARM, 0, ME)
+	if farm.dome_on_foot.has(ME):
+		return "dome_on_foot was not cleared on returning to farm."
+	_walk(ME, Vector2(parked_at.origin.x, parked_at.origin.z))
+	var board_err: String = farm.walkers_node.get_in(ME)
+	if board_err != "":
+		return "Could not get back into parked tractor: '%s'" % board_err
+
+	# Sleep in dome & day turn.
+	var bed_err: String = CoopBeds.here_refusal(ZonePresence.DOME)
+	if bed_err != "":
+		return "Dome should allow sleeping: '%s'" % bed_err
+	farm._on_day_started(GameClock.get_day_index() + 1)
+	return ""

@@ -186,6 +186,8 @@ func to_dome() -> bool:
 		return false
 	if CoopWalkers.is_out(who):
 		await in_rover()
+	if not await drive(GameState.dome_door_spot()):
+		return false
 	await act(&"use_airlock", [ZonePresence.DOME])
 	await act(&"report_place", [ZonePresence.DOME, 0])
 	been["dome"] = true
