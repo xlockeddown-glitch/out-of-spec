@@ -66,11 +66,11 @@
       "scope": "player",
       "giver": "field_phone",
       "title": "Your first fish",
-      "first": {"from": ["fish_new_species"], "uses": ["cook_fish", "sell_fish"], "order": 5},
+      "first": {"from": ["fish_new_species"], "uses": ["sell_fish", "cook_fish"], "order": 5},
       "gates": {},
       "offer": {"when": "always"},
-      "offer_line": "Your catch can pay for dinner or be dinner.",
-      "steps": [{"id": "use", "text": "Cook a fish dish or sell a fish.", "check": "counter", "counter": "cook_fish", "also": ["sell_fish"]}],
+      "offer_line": "A fish you caught can be sold for credits.",
+      "steps": [{"id": "use", "text": "Sell a fish you caught.", "check": "counter", "counter": "sell_fish", "also": ["cook_fish"]}],
       "rewards": {"credits": 15, "xp_fishing": 10}
     },
     {

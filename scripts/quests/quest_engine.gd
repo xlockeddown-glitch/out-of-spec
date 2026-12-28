@@ -1522,9 +1522,25 @@ static func _ready_first(farm: Node, quest: Dictionary, who: String) -> bool:
 	return true
 
 
+## The opening errands (the host's tractor, the opening quests of quest_places.json) say what to
+## do first: a find's card waits until they are done, without a word.
+static func _opening_busy(farm: Node, who: String) -> bool:
+	if who == GameState.HOST_PLAYER_ID and farm.tractor_job < GameState.TRACTOR_JOB_DONE:
+		return true
+	var open: Array[String] = []
+	for row: Dictionary in QuestLog.of(farm, who).open:
+		open.append(str(row.id))
+	for id: Variant in DataManager.get_value(&"quest_places", "opening", []):
+		if str(id) in open:
+			return true
+	return false
+
+
 ## Pick the first ready card only on the host, after a pickup or a gate change.
 static func next_first(farm: Node, who: String) -> void:
 	if who == GameState.MANAGER_ID or farm.robots.has(who) or not farm.action_counts.has(who):
+		return
+	if _opening_busy(farm, who):
 		return
 	var own: Dictionary = farm.player_quest_state.get(who, {})
 	var day: int = GameClock.get_day_index()

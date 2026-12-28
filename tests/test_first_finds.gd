@@ -69,7 +69,7 @@ func _earn(gs: Farm, _commands: Commands) -> String:
 			return "Bad card or morning queue placement: " + id
 		var source: String = card.first["from"][0]
 		if id == "first_fish":
-			Fishing.reel(gs, HOST, {"species": "tilapia", "spot": "farm_tank"}, 600)
+			Fishing.reel(gs, HOST, {"ok": true, "species": "tilapia", "spot": "farm_tank"}, 600)
 		else:
 			gs._collect_forage(source.trim_prefix("forage_") + "_0", HOST)
 		if _open(gs) != [id]:
@@ -271,8 +271,8 @@ func test_old_and_future_entries() -> String:
 func _duplicates(gs: Farm, _commands: Commands) -> String:
 	gs._collect_forage("stone_0", HOST)
 	var own: Dictionary = gs.player_quest_state[HOST]
-	own.first_dew = own.first_stone.duplicate(true)
-	own.future_find = own.first_stone.duplicate(true)
+	own["first_dew"] = own["first_stone"].duplicate(true)
+	own["future_find"] = own["first_stone"].duplicate(true)
 	var broken: Dictionary = DataManager.get_record(&"quests", &"first_fish", "quests").duplicate(true)
 	broken.erase("first")
 	if QuestEngine.data_problem(broken) == "" or QuestEngine.player_state_problem(gs.player_quest_state) != "":
@@ -291,7 +291,7 @@ func test_wait_for_rick_and_cook() -> String:
 func _river(gs: Farm, _commands: Commands) -> String:
 	GameClock.elapsed_days = 1.0
 	gs.quest_state.somethings_biting = {"done": -1}
-	Fishing.reel(gs, HOST, {"species": "tilapia", "spot": "farm_tank"}, 500)
+	Fishing.reel(gs, HOST, {"ok": true, "species": "tilapia", "spot": "farm_tank"}, 500)
 	if not _open(gs).is_empty():
 		return "Rick still has the floor."
 	gs.quest_state.somethings_biting.done = 1
@@ -304,3 +304,21 @@ func _river(gs: Farm, _commands: Commands) -> String:
 	if not QuestEngine.is_done(gs, "first_fish", HOST) or _open(gs) != ["first_stone"]:
 		return "Cooking on day two should finish the fish and release the stone."
 	return ""
+
+
+func test_waits_for_the_opening_errand() -> String:
+	return _run(_opening)
+
+
+func _opening(gs: Farm, _commands: Commands) -> String:
+	gs.tractor_job = 1
+	gs.stone = 4
+	gs._collect_forage("stone_0", HOST)
+	gs._collect_forage("stone_0", GUEST)
+	if not _open(gs).is_empty():
+		return "The host's tractor errand has the floor."
+	if _open(gs, GUEST) != ["first_stone"]:
+		return "The guest has no tractor errand to wait for."
+	gs.tractor_job = Farm.TRACTOR_JOB_DONE
+	gs.offer_first(HOST)
+	return "" if _open(gs) == ["first_stone"] else "The card should come once the errand is done."
