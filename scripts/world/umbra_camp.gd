@@ -213,28 +213,13 @@ func _solid(part: Node3D, size: Vector3, at: Vector3 = Vector3.ZERO) -> StaticBo
 
 func _desk() -> void:
 	var desk: Node3D = _part("Desk", DESK_AT)
-	var st: SurfaceTool = _begin()
-	for z: float in [-0.23, 0.0, 0.23]:
-		_tube(st, Vector3(-0.78, 0.78, z), Vector3(0.78, 0.78, z), Vector2(0.11, 0.035), WOOD)
-	for x: float in [-0.65, 0.65]:
-		for z: float in [-0.25, 0.25]:
-			_tube(st, Vector3(x, _drop(desk, x, z) - SUNK_M, z), Vector3(x, 0.77, z), Vector2(0.04, 0.04), DARK)
-	for spot: Vector2 in [Vector2(-0.4, 0.05), Vector2(0.25, -0.08)]:
-		_panel(st, Vector3(spot.x, 0.84, spot.y), Vector2(0.3, 0.22), 0.008, PAPER, Basis(Vector3.RIGHT, -PI * 0.5))
-	_tube(st, Vector3(0.55, 0.81, 0.08), Vector3(0.55, 0.94, 0.08), Vector2(0.05, 0.05), TAPE_DARK)
-	_finish(desk, st, "Shape")
+	RoundKit.node(desk, "Shape", "umbra_desk", UmbraLedgeArt.desk.bind(desk))
 	_solid(desk, Vector3(1.6, 1.75, 1.0), Vector3(0, 0, -0.125))  # The notice board behind it too.
 
 
 func _board() -> void:
 	var board: Node3D = _part("Board", BOARD_AT)
-	var st: SurfaceTool = _begin()
-	for x: float in [-0.62, 0.62]:
-		_tube(st, Vector3(x, _drop(board, x, 0) - SUNK_M, 0), Vector3(x, 1.75, 0), Vector2(0.04, 0.04), DARK)
-	_panel(st, Vector3(0, 1.35, 0), Vector2(1.4, 0.75), 0.05, WOOD)
-	for note: Vector2 in [Vector2(-0.42, 1.42), Vector2(0.02, 1.3), Vector2(0.43, 1.45)]:
-		_panel(st, Vector3(note.x, note.y, 0.036), Vector2(0.3, 0.38), 0.008, PAPER)
-	_finish(board, st, "Shape")
+	RoundKit.node(board, "Shape", "umbra_board", UmbraLedgeArt.board.bind(board))
 
 
 func _poncho_line() -> void:
@@ -294,19 +279,11 @@ func _desmond_lamp(tent: Node3D, foot: Vector3) -> void:
 
 func _meter_rack() -> void:
 	var rack: Node3D = _part("MeterRack", RACK_AT)
-	var st: SurfaceTool = _begin()
-	for x: float in [-0.45, 0.45]:
-		_tube(st, Vector3(x, _drop(rack, x, 0) - SUNK_M, 0), Vector3(x, 1.3, 0), Vector2(0.04, 0.04), METAL)
-	for y: float in [0.55, 1.15]:
-		_tube(st, Vector3(-0.5, y, 0), Vector3(0.5, y, 0), Vector2(0.16, 0.025), WOOD)
-	for x: float in [-0.3, 0.0, 0.3]:
-		meter_shape(st, Vector3(x, 1.29, 0))
-	_tube(st, Vector3(-0.28, 0.68, 0), Vector3(0.28, 0.68, 0), Vector2(0.13, 0.12), METAL)
-	_finish(rack, st, "Shape")
+	RoundKit.node(rack, "Shape", "umbra_rack", UmbraLedgeArt.rack.bind(rack))
 	_solid(rack, Vector3(1.0, 1.45, 0.4))
 
 
-## One light meter: a round dial that faces south. The standing stones have the same one.
+## Parts for UmbraStonePlace's separate SurfaceTool batches at the standing stones.
 static func meter_shape(st: SurfaceTool, at: Vector3) -> void:
 	_tube(st, at + Vector3(0, 0, -0.06), at + Vector3(0, 0, 0.06), Vector2(0.13, 0.13), DARK, 12)
 	_tube(st, at + Vector3(0, 0, 0.06), at + Vector3(0, 0, 0.07), Vector2(0.1, 0.1), WHITE, 12)
@@ -315,9 +292,7 @@ static func meter_shape(st: SurfaceTool, at: Vector3) -> void:
 
 func _sun_card() -> void:
 	var card: Node3D = _part("SunCard", SUN_CARD_AT)
-	var st: SurfaceTool = _begin()
-	card_shape(st, _drop_of(card))
-	_finish(card, st, "Shape")
+	RoundKit.node(card, "Shape", "umbra_card", UmbraLedgeArt.card.bind(card))
 
 
 ## A white board on a stand, facing south. `drop` gives the ground's height at (x, z) of the part.
@@ -331,9 +306,7 @@ static func card_shape(st: SurfaceTool, drop: Callable) -> void:
 ## A prop: it never moves, but it takes a rider to the standing stones (UmbraStone).
 func _society_rover() -> void:
 	var rover: Node3D = _part("SocietyRover", ROVER_AT)
-	var st: SurfaceTool = _begin()
-	rover_shape(st, _drop_of(rover))
-	_finish(rover, st, "Shape")
+	RoundKit.node(rover, "Shape", "umbra_rover", UmbraLedgeArt.rover.bind(rover))
 	_solid(rover, ROVER_BODY)
 
 
@@ -357,25 +330,9 @@ func _build_pegs() -> void:
 	_pegs.name = "Pegs"
 	_pegs.position = ClaimPatch.ground(CENTER)
 	add_child(_pegs)
-	var st: SurfaceTool = _begin()
-	var corners: Array[Vector2] = [Vector2(-PEG_M, -PEG_M), Vector2(PEG_M, -PEG_M), Vector2(PEG_M, PEG_M), Vector2(-PEG_M, PEG_M)]
-	for i: int in corners.size():
-		var from: Vector2 = corners[i]
-		var to: Vector2 = corners[(i + 1) % corners.size()]
-		var foot: float = _drop(_pegs, from.x, from.y)
-		_tube(st, Vector3(from.x, foot - SUNK_M * 2.0, from.y), Vector3(from.x, foot + 0.55, from.y), Vector2(0.045, 0.045), WOOD, 6)
-		for k: int in 8:
-			var a: Vector2 = from.lerp(to, k / 8.0)
-			var b: Vector2 = from.lerp(to, (k + 1) / 8.0)
-			var low_a := Vector3(a.x, _drop(_pegs, a.x, a.y) + 0.42, a.y)
-			var low_b := Vector3(b.x, _drop(_pegs, b.x, b.y) + 0.42, b.y)
-			var strip: Array[Array] = [[low_a, low_b], [low_a + Vector3.UP * 0.07, low_b + Vector3.UP * 0.07]]
-			_sheet(st, strip, TAPE if k % 2 == 0 else TAPE_DARK)
 	var sign_z: float = PEG_M + 0.1
 	var sign_y: float = _drop(_pegs, 0, sign_z)
-	_tube(st, Vector3(0, sign_y - SUNK_M * 2.0, sign_z), Vector3(0, sign_y + 0.8, sign_z), Vector2(0.04, 0.04), WOOD, 6)
-	_panel(st, Vector3(0, sign_y + 0.9, sign_z), Vector2(1.0, 0.32), 0.05, WOOD)
-	_finish(_pegs, st, "Shape")
+	RoundKit.node(_pegs, "Shape", "umbra_pegs", UmbraLedgeArt.pegs.bind(_pegs, sign_y, sign_z))
 	for turn: float in [0.0, PI]:
 		var letters: Label3D = ClaimPatch.label(KEEP_CLEAR, 48, 0.003)
 		letters.position = Vector3(0, sign_y + 0.9, sign_z + cos(turn) * 0.035)

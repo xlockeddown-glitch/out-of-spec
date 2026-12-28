@@ -199,7 +199,7 @@ static func board(k: RoundKit, part: Node3D) -> void:
 	for i: int in 3:
 		var x := (i - 1) * 0.397
 		var p := Vector3(x, 1.404 + 0.025 * cos(3 * i), 0.102)
-		k.box(Vector3(0.33, 0.028, 0.381), PAPER, p, Vector3(90, (i - 1) * 6, 0), 0.034)
+		k.box(Vector3(0.33, 0.028, 0.381), PAPER, p, Vector3(90, 0, (i - 1) * 6), 0.034)
 		k.rod(p + Vector3(0, -0.023, 0.008), p + Vector3(0, -0.023, 0.026), 0.117, BISCUIT, 12)
 		var moon := p + Vector3(-0.073 + i * 0.036, -0.028, 0.021)
 		k.rod(moon, moon + Vector3.BACK * 0.018, 0.066, IRON, 10)
