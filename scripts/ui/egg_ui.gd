@@ -7,7 +7,6 @@ const CAPTIONS := [
 	"One eye stays on the brake.", "She counts the egg twice.", "She lets you off with a nod.",
 	"She was rooting for the cup.", "The cup passes inspection.", "She checks under the egg.",
 	"She signs off with one foot.", "Your shift is over. Hers isn't.", "She saw that. Both eyes."]
-static var _next_caption := 0
 
 var _page_id := -get_instance_id()
 var _slot: int
@@ -105,6 +104,21 @@ func _button(row: Container, words: String, pressed: Callable) -> Button:
 	row.add_child(key)
 	return key
 
+# Each row is one line to a stick or arrow keys. Left to itself, the wide wheel sends "right" to another row.
+func _focus(key: Button) -> void:
+	var rows: Array[Array] = []
+	for line: Array in [_tabs.get_children(), [_dial.get_child(0), _dial.get_child(2)], [_test, _real], [_back]]:
+		line = line.filter(func(each: Button) -> bool: return each.is_visible_in_tree())
+		if line:
+			rows.append(line)
+	for y: int in rows.size():
+		for x: int in rows[y].size():
+			var from: Button = rows[y][x]
+			for side: Array in [[SIDE_LEFT, y, x - 1], [SIDE_RIGHT, y, x + 1], [SIDE_TOP, y - 1, x], [SIDE_BOTTOM, y + 1, x]]:
+				var line: Array = rows[clampi(side[1], 0, rows.size() - 1)]
+				from.set_focus_neighbor(side[0], from.get_path_to(line[clampi(side[2], 0, line.size() - 1)]))
+	key.grab_focus()
+
 func _picture() -> void:
 	var picture := TextureRect.new()
 	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -119,14 +133,14 @@ func _picture() -> void:
 	picture.texture = _view.get_texture()
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = 1.85
+	camera.size = 1.95
 	camera.environment = Environment.new()
 	camera.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	camera.environment.ambient_light_color = PaperPanel.PAPER
 	camera.environment.ambient_light_energy = 0.57
 	_view.add_child(camera)
 	camera.position = Vector3(1.32, 2.83 if _nest.paired else 2.08, 4)
-	camera.look_at(Vector3(0.49, 0.92, 0))
+	camera.look_at(Vector3(0.49, 0.88, 0))
 	var light := DirectionalLight3D.new()
 	light.rotation_degrees = Vector3(-47, -28, 0)
 	light.light_energy = 0.62
@@ -142,7 +156,7 @@ func _request() -> void:
 	_lost = false
 	for part: Control in [_tabs, _dial, _test, _real]:
 		part.hide()
-	_back.grab_focus()
+	_focus(_back)
 	_hint.text = "Still checking..."
 	_cancel_args = [_ticket if _ticket else _page_id]
 	var reply: Variant = await FarmCommands.request(&"egg_finish" if _ticket else &"egg_start",
@@ -160,7 +174,7 @@ func _request() -> void:
 		_retry = true
 		_real.text = "Ask again" if _lost else "Try again"
 		_real.show()
-		_real.grab_focus()
+		_focus(_real)
 	elif _ticket:
 		_finish()
 	else:
@@ -178,15 +192,18 @@ func _request() -> void:
 		_test.visible = _dial.visible
 		_real.show()
 		_select(0)
-		(_test if _test.visible else _real).grab_focus()
+		_focus(_test if _test.visible else _real)
+
+# Four days of nests go by before a line comes round again.
+static func caption(day: int, slot: int) -> String:
+	return CAPTIONS[(day * EggRuns.COUNT + slot) % CAPTIONS.size()]
 
 func _finish() -> void:
 	_lost = false
 	_pending = false
 	_real.hide()
-	_hint.text = CAPTIONS[_next_caption] if _next_caption < CAPTIONS.size() else "Egg caught."
-	_next_caption += 1
-	_back.grab_focus()
+	_hint.text = caption(_day, _slot)
+	_focus(_back)
 	_play(5)
 
 func _play(id: int) -> void:
@@ -208,6 +225,8 @@ func _select(i: int) -> void:
 		var tab := _tabs.get_child(j) as Button
 		tab.text = ("Dots" if not j else "Dashes") + ("   Done" if _released[j] else ("   In use" if i == j else ""))
 		tab.disabled = _released[j]
+		# The same mint and red as the two wheels on the catcher.
+		_paint(tab, (EggRunsView.RED if j else EggRunsView.ENAMEL).lerp(PaperPanel.PAPER, 0.4 if i == j else 0.75))
 	_hint.text = EggRoll.HINT.cup if _tested[i] else "Try the wooden egg."
 	if _mode == Mode.OFF:
 		_hint.text = ""
@@ -217,8 +236,14 @@ func _update() -> void:
 	_nest.set_brake(_lane, _brakes[_lane], _tested[_lane])
 	_real.disabled = _mode != Mode.OFF and not _tested[_lane]
 	_real.text = "Let the egg roll" if _mode == Mode.OFF else ("Try the wooden egg first" if _real.disabled else "Let the real one go")
+	# The lit button is the next good step, in the yellow of the good marks.
+	_paint(_real, NotebookSticker.COLOURS[3] if not _real.disabled else PaperPanel.off_fill())
 	_wheel.queue_redraw()
 	_view.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+func _paint(key: Button, face: Color) -> void:
+	for state: String in ["normal", "hover", "disabled"]:
+		key.add_theme_stylebox_override(state, ScopeTheme.box(face.lightened(0.12) if state == "hover" else face, PaperPanel.STAMP, 2, 9, 5))
 
 func _turn(step: int) -> void:
 	if _rest or _rolling != "" or not _dial.visible or _brakes[_lane] + step not in range(1, 6):
@@ -330,6 +355,11 @@ func _input(event: InputEvent) -> void:
 		else:
 			_axes[event.axis] = way
 	elif _rest and (event.is_action(&"ui_accept") or event.is_action(&"interact")):
+		accept_event()
+
+# A button takes Space or A but lets it through, and the farm would answer "Get in the rover first."
+func _unhandled_input(event: InputEvent) -> void:
+	if not _closed and not PlaytestNotes.is_typing() and event.is_action(&"ui_accept"):
 		accept_event()
 
 func _process(delta: float) -> void:

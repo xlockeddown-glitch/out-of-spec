@@ -55,10 +55,14 @@ class Nest extends Node3D:
 		wood.visible = not done
 		wood.position = stop(0, EggRoll.START)
 		if done:
-			hen.head.position += Vector3(0, -1.4, 1.3)
-			hen.head.rotation = Vector3(-0.84, -1.2, 0.25)
+			settle()
 		else:
 			watch(wood.position)
+
+	# Your egg is in, so she tucks her head low.
+	func settle() -> void:
+		hen.head.position = Paws.Art.NECK.hen + Vector3(0, -1.4, 1.3)
+		hen.head.rotation = Vector3(-0.84, -1.2, 0.25)
 
 	func set_brake(i: int, brake: int, open: bool) -> void:
 		wheels[i].rotation.z = (3 - brake) * 0.55
@@ -187,11 +191,15 @@ func target() -> Dictionary:
 	return nearest
 
 func _process(delta: float) -> void:
+	# A guest can hear the morning's news before its own clock turns.
+	if day != GameClock.get_day_index():
+		refresh()
 	if GameSettings.reduced_effects():
 		return
 	_age += delta
-	for slot: int in left:
+	for slot: int in _shown:
 		var stand := _shown[slot]
+		var turned := false
 		var nearest := 81.0
 		var angle := stand.rest_angle
 		var goal := stand.wood.position
@@ -201,6 +209,7 @@ func _process(delta: float) -> void:
 			var at := stand.to_local(CoopWalkers.spot(CoopWalkers.out[who]))
 			var turning: bool = CoopWalkers.gathering.get(who, {}).get("find", {}).get("egg") == slot
 			if turning:
+				turned = true
 				angle += 0.55 * sin(_age * 5)
 				goal = at + Vector3.UP * 1.25
 				break
@@ -209,6 +218,11 @@ func _process(delta: float) -> void:
 				if cos(_age * 1.4 + slot) > 0:
 					goal = at + Vector3.UP * 1.55
 		stand.wheels[0].rotation.z = angle
+		# A friend can still be at work on a nest you have finished.
+		if slot not in left and not turned:
+			stand.settle()
+			continue
+		stand.hen.head.position = Paws.Art.NECK.hen
 		var before := stand.hen.head.quaternion
 		stand.watch(goal)
 		stand.hen.head.quaternion = before.slerp(stand.hen.head.quaternion, minf(1, delta * 5))

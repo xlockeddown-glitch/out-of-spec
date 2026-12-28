@@ -231,6 +231,11 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 	_host_end.drop = SessionScript.ANSWER
 	if _ask(guest, &"egg_start", [0, 7, 0, -14]).ok or who not in farm._egg_turns:
 		return "Start answer did not drop."
+	for bad: Array in [[0, 6, 0, -14], [0, 8, 0, -14], [-1, 7, 0, -14], [EggRuns.COUNT, 7, 0, -14], [0, 7, 9, -14]]:
+		for link: Dictionary in _host_end._links.values():
+			link.tokens = float(SessionScript.BURST)
+		if _ask(guest, &"egg_start", bad).ok:
+			return "Host started %s." % [bad]
 	var held: Dictionary = farm._egg_turns[who]
 	var turn: Dictionary = _ask(guest, &"egg_start", [0, 7, 0, -14])
 	if not turn.ok or turn.ticket != held.ticket:
@@ -253,6 +258,11 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 		wrong = wrong * 10 + lane.start
 	if _ask(guest, &"egg_finish", [turn.ticket, wrong]).ok or who not in farm._egg_turns or farm.skill_xp("husbandry", who):
 		return "Host accepted a guest miss."
+	for picks: int in [0, 9, -args[1], args[1] * 10, args[1] + 1000, 99999]:
+		for link: Dictionary in _host_end._links.values():
+			link.tokens = float(SessionScript.BURST)
+		if _ask(guest, &"egg_finish", [turn.ticket, picks]).ok or farm.skill_xp("husbandry", who):
+			return "Host accepted a brake at %d." % picks
 	guest.drop = SessionScript.COMMAND
 	if _ask(guest, &"egg_finish", args).ok or who not in farm._egg_turns:
 		return "Lost request opened the nest."
@@ -277,6 +287,22 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 	guest.leave()
 	if not _both(func() -> bool: return who not in _host_end.players) or farm.walkers_node.hands_busy(who):
 		return "Guest left with an egg."
+	var again := _session()
+	again.profile._key = guest.profile._key
+	var back := _watch(again)
+	again.join(LOCAL, _host_end.port())
+	if not _both(func() -> bool: return back.has_farm()) or again.commands.state.local_player_id != who:
+		return "Could not rejoin."
+	CoopSession.players.assign(_host_end.players)
+	var copy: GameStateScript = again.commands.state
+	if copy.egg_runs != farm.egg_runs or copy.skill_xp("husbandry", who) != xp:
+		return "Came back to other nests or XP."
+	_walk(who, at)
+	if _ask(again, &"egg_start", [0, 7, 0, -20]).ok:
+		return "Leaving and coming back opened the nest again."
+	_walk(who, second)
+	if not _ask(again, &"egg_start", [1, 7, 3, -21]).ok:
+		return "The next nest stayed shut after coming back."
 	return ""
 
 func test_save() -> String:
@@ -368,6 +394,112 @@ func test_seat() -> String:
 		if not ok:
 			return "Seat changed idle for " + kind
 	return ""
+
+func test_captions() -> String:
+	var said := {}
+	for day: int in range(5, 9):
+		for slot: int in EggRuns.COUNT:
+			said[EggUI.caption(day, slot)] = true
+	return "" if said.size() == EggUI.CAPTIONS.size() else "Only %d lines in four days." % said.size()
+
+# You are done here, but your friend is not. Her head must come up and the wheel must turn.
+func test_friend_at_finished_nest() -> String:
+	var out := CoopWalkers.out.duplicate(true)
+	var reduced := GameSettings.reduced_effects()
+	GameSettings.set_reduced_effects(false)
+	GameState.new_farm()
+	GameState.set_world_seed(384)
+	FarmBorders.open_ground(384)
+	GameClock.paused = true
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 12)
+	GameState.egg_runs = {"day": 7, "done": {ME: [0]}}
+	var view := EggRunsView.new()
+	GameState.get_tree().root.add_child(view)
+	var at := EggRuns.place(GameState, 0, 7)
+	var stand: EggRunsView.Nest = view._shown[0]
+	var tucked := stand.hen.head.position
+	var problem := ""
+	view._process(0.1)
+	if stand.hen.head.position != tucked or stand.wheels[0].rotation.z != stand.rest_angle:
+		problem = "She stirred for nobody."
+	CoopWalkers.stand("p2", ForageView._ground(at + Vector2.RIGHT))
+	CoopWalkers.mining_pose("p2", "egg", EggRuns.pose_id({"slot": 0, "at": at}), "turn", 0)
+	view._process(0.1)
+	if problem == "" and (stand.hen.head.position == tucked or stand.wheels[0].rotation.z == stand.rest_angle):
+		problem = "Nobody saw the friend turn the wheel."
+	CoopWalkers.mining_pose("p2", "egg", EggRuns.pose_id({"slot": 0, "at": at}), "")
+	view._process(0.1)
+	if problem == "" and stand.hen.head.position != tucked:
+		problem = "She never settled again."
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(8, 12)
+	view._process(0.1)
+	if problem == "" and view.day != 8:
+		problem = "Yesterday's nests are still out."
+	view.free()
+	CoopWalkers.gathering.erase("p2")
+	CoopWalkers.out.assign(out)
+	GameSettings.set_reduced_effects(reduced)
+	return problem
+
+# The four arrows, as a keyboard or a pad's cross sends them, in a full-sized window.
+func test_arrows() -> String:
+	var root := GameState.get_tree().root
+	var old_size := root.content_scale_size
+	var mode := MinigameSettings.mode()
+	var out := CoopWalkers.out.duplicate(true)
+	GameState.new_farm()
+	GameState.set_world_seed(384)
+	FarmBorders.open_ground(384)
+	GameClock.paused = true
+	MinigameSettings.set_mode(MinigameSettings.Mode.STANDARD)
+	root.content_scale_size = Vector2i(1600, 900)
+	var problem := ""
+	for rarity: String in ["common", "uncommon"]:
+		var day := 1
+		while EggRoll.deal(384, day, 0).rarity != rarity or not EggRuns.place(GameState, 0, day).is_finite():
+			day += 1
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 12)
+		CoopWalkers.stand(ME, ForageView._ground(EggRuns.place(GameState, 0, day)))
+		var page := EggUI.new()
+		root.add_child(page)
+		page.set_process(false)
+		page.start(0, day)
+		for frame: int in 4:
+			await root.get_tree().process_frame
+		var left := page._dial.get_child(0) as Button
+		var right := page._dial.get_child(2) as Button
+		var route: Array[Array] = [[&"ui_up", left], [&"ui_right", right], [&"ui_right", right], [&"ui_down", page._real],
+			[&"ui_left", page._test], [&"ui_down", page._back], [&"ui_up", page._test], [&"ui_right", page._real], [&"ui_up", right], [&"ui_left", left]]
+		if rarity == "uncommon":
+			route.append_array([[&"ui_up", page._tabs.get_child(0)], [&"ui_right", page._tabs.get_child(1)], [&"ui_down", right]])
+		if not page._test.has_focus():
+			problem = "The wooden egg was not first."
+		for step: Array in route:
+			if problem == "":
+				var press := InputEventAction.new()
+				press.action = step[0]
+				press.pressed = true
+				root.push_input(press)
+				if not step[1].has_focus():
+					var found := root.gui_get_focus_owner() as Button
+					problem = "%s nest: %s went to '%s', not '%s'." % [rarity, step[0], found.text if found else "nothing", step[1].text]
+		# Space or A on a button must stop here. The farm behind answers a stray one with a scolding.
+		page._process(0.1)
+		page._test.grab_focus()
+		for device: String in ["key", "pad"]:
+			var press: InputEvent = InputEventKey.new() if device == "key" else InputEventJoypadButton.new()
+			if press is InputEventKey:
+				press.keycode = KEY_SPACE
+				press.physical_keycode = KEY_SPACE
+			press.pressed = true
+			root.push_input(press)
+			if problem == "" and not root.is_input_handled():
+				problem = "The farm heard the %s press too." % device
+		page.close()
+	CoopWalkers.out.assign(out)
+	root.content_scale_size = old_size
+	MinigameSettings.set_mode(mode)
+	return problem
 
 func test_panel() -> String:
 	var root := GameState.get_tree().root

@@ -2,9 +2,9 @@ class_name EggRuns
 extends RefCounted
 
 const POINTS := [
-	[Vector2(23, -29), Vector2(25, -31), Vector2(23, -27)],
+	[Vector2(23, -29), Vector2(25, -31), Vector2(25, -25)],
 	[Vector2(37, 17), Vector2(37, 13), Vector2(33, 21)],
-	[Vector2(-29, -19), Vector2(-25, -7), Vector2(-31, -17)]]
+	[Vector2(-31, -31), Vector2(-27, -31), Vector2(-31, -35)]]
 const COUNT := 3
 
 # Read the same two mornings as the trays. Nothing reserves a nest's cell.
