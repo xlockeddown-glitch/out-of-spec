@@ -414,15 +414,26 @@ func _process(_delta: float) -> void:
 
 ## A walker at the gate cannot drive out: once on arriving, the phone says to get back in.
 func _tell_gate(at: Vector3) -> void:
-	var here: bool = _on_foot() and not _below and at.is_finite() and _at_exit()
+	var here: bool = at.is_finite() and _walker_at_gate()
 	if here and not _told_gate:
 		_hud.push_log("MINE GATE: get back in the rover (%s) to drive out." % Controls.prompt(&"get_out_in"))
 	_told_gate = here
 
 
+## A walker stands at the gate. A trip rover is lent (rover_lent) for the whole trip, so unlike
+## the Lava Tubes' exit check this does not ask whether it is.
+func _walker_at_gate() -> bool:
+	return _on_foot() and not _below and GameState.within_reach(_actor_at(), GameState.TUNNEL_EXIT)
+
+
+## The gate also counts for a walker beside a lent rover, so E there reaches _leave_tunnels.
+func _at_exit() -> bool:
+	return _walker_at_gate() or super._at_exit()
+
+
 ## The gate offers a walker nothing: the rover drives out, not the person.
 func verb_target() -> Dictionary:
-	if _on_foot() and not _below and _at_exit():
+	if _walker_at_gate():
 		return {}
 	var target: Dictionary = super.verb_target()
 	if _hub_near.get("kind") == "seam" and not _on_foot() and target.has("action"):

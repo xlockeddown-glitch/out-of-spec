@@ -20,6 +20,9 @@ func _walkers(session: Node) -> Node:
 	var walkers: Node = WalkersScript.new()
 	walkers.start(session, state, rovers)
 	state.walkers_node = walkers
+	# The host's gate reads walkers from here: without it the gate asks the global autoload.
+	session.commands.walkers = walkers
+	session.commands.rovers = rovers
 	_made.append_array([walkers, rovers])
 	if _clock < 0.0:
 		_clock = GameClock.elapsed_days
@@ -570,3 +573,185 @@ func test_mined_seam_survives_loading_and_other_zones_stay_strict() -> String:
 		if ZoneDepth.taken_problem(ZoneDepth.with_taken({}, pair[0], day, pair[1])) == "":
 			return _end_with("Accepted an invalid seam %s" % [pair])
 	return _end_with("")
+
+
+# --- Every walker action goes through the host's rules (review round) -------------------
+
+## The seed and the spot a job needs, or {} if the world has none. `name` is a job below.
+func _prepare(state: Node, name: String) -> Dictionary:
+	var day: int = GameClock.get_day_index()
+	state.credits = 100000
+	state.crystal_ore = 100
+	state.mine_props = 9
+	state.mine_fans = 9
+	match name:
+		"buy_mine_props":
+			state.mine_props = 0
+			return { "args": [], "spot": MineDepth.crate_position(), "depth": 0, "strict": true }
+		"buy_mine_fan":
+			state.mine_fans = 0
+			return { "args": [], "spot": MineDepth.fan_crate_position(), "depth": 0, "strict": true }
+		"shore_room", "clear_bad_air", "make_charge_safe":
+			var key: String = { "shore_room": "rockfalls", "clear_bad_air": "bad_air", "make_charge_safe": "charges" }[name]
+			var found: Array = _hazard(state, key)
+			if found.is_empty():
+				return {}
+			var hazard: Dictionary = found[0]
+			var there: Vector3 = TunnelRock.at_in(found[1]["grid"], hazard["cell"])
+			if key == "bad_air":
+				there = MineDepth.pocket_position(hazard)
+			elif key == "charges":
+				there = MineDepth.charge_position(hazard)
+			return { "args": [hazard["id"], day], "spot": there, "depth": 1, "strict": true }
+		"take_find", "take_find_result", "take_case":
+			for world: int in 400:
+				var today: Dictionary = MineDepth.layout(world, 1, day)
+				for one: Dictionary in today["finds"]:
+					if (str(one["kind"]) == MineDepth.CASE) == (name == "take_case") and MineDepth.find_problem(today, str(one["id"]), 0.0, GameClock.elapsed_days) == "":
+						state.world_seed = world
+						return { "args": [str(one["id"]), day], "spot": TunnelRock.at_in(today["grid"], one["cell"]), "depth": 1, "strict": false, "action": &"take_find" if name == "take_case" else StringName(name) }
+			return {}
+		"repair_lift", "use_lift":
+			var lift: Vector3 = ZoneDepth.lift_position(ZoneDepth.LIFT_EVERY)
+			return { "args": [] if name == "repair_lift" else [0], "spot": lift, "depth": ZoneDepth.LIFT_EVERY, "strict": false }
+		"change_depth":
+			return { "args": [1], "spot": MineDepth.hatch_position(), "depth": 0, "strict": false }
+		"buy_camp_supplies":
+			state.camps_open.append(ZONE)
+			return { "args": [], "spot": Camp.position(ZONE), "depth": 0, "strict": true }
+		"set_rover_lights":
+			return { "args": [true], "spot": Vector3.ZERO, "depth": 0, "strict": true, "anywhere": true }
+	return {}
+
+
+## The actions the mine lets a walker do; each must be a name in CoopWalkers.ZONE_ACTIONS.
+const JOBS: Array[String] = [
+	"buy_mine_props", "buy_mine_fan", "shore_room", "clear_bad_air", "make_charge_safe", "take_find",
+	"take_find_result", "take_case", "repair_lift", "use_lift", "change_depth", "buy_camp_supplies", "set_rover_lights",
+]
+
+
+## One walker, `who`, asks the host for each job: from the spot (allowed past the gate) and from
+## 40 m off with the tractor beside them (refused).
+func _every_job_through_the_host(who: String) -> String:
+	var host: Node = _host()
+	var walkers: Node = _walkers(host)
+	_guest(host)
+	var state: Node = walkers.farm
+	for name: String in JOBS:
+		var job: Dictionary = _prepare(state, name)
+		if job.is_empty():
+			return _end_with("%s: nothing to try in 400 worlds" % name)
+		var action: StringName = job.get("action", StringName(name))
+		var spot: Vector3 = job["spot"]
+		_below(state, job["depth"], spot)
+		_stand(walkers, spot, spot + FAR, who)
+		var reply: String = str(host.commands.execute(who, action, job["args"]))
+		if reply == WalkersScript.REFUSAL or reply.begins_with("On foot"):
+			return _end_with("%s for %s on foot at the spot was refused as on foot: %s" % [name, who, reply])
+		if job["strict"] and reply != "" and not (action == &"take_find" and MineDepth.is_case_fallback_reply(reply)):
+			return _end_with("%s for %s on foot at the spot: %s" % [name, who, reply])
+		if job.has("anywhere"):
+			continue
+		_below(state, job["depth"], spot)
+		_stand(walkers, spot + Vector3(40.0, 0.0, 0.0), spot, who)
+		reply = str(host.commands.execute(who, action, job["args"]))
+		if reply == "":
+			return _end_with("%s for %s from 40 m off, tractor beside the spot, was allowed" % [name, who])
+	return _end_with("")
+
+
+func test_every_mine_action_goes_through_the_host_for_the_host_on_foot() -> String:
+	return await _every_job_through_the_host("player_1")
+
+
+func test_every_mine_action_goes_through_the_host_for_a_guest_on_foot() -> String:
+	return await _every_job_through_the_host("player_2")
+
+
+# --- A guest's hatch walk, through the real pose ---------------------------------------
+
+func test_a_guest_goes_in_and_out_of_each_hatch_by_the_pose_they_send() -> String:
+	var host: Node = _host()
+	var walkers: Node = _walkers(host)
+	_guest(host)
+	var state: Node = walkers.farm
+	var now: int = 100000
+	for id: String in [MineCrawl.ID, VentMaze.ID]:
+		var hatch: Vector3 = MineCrawl.hub_position() if id == MineCrawl.ID else VentMaze.hub_position()
+		var area: WalkArea = WalkArea.get_area(id)
+		var spawn: Vector3 = area.cell_to_world(area.spawn_cell)
+		_below(state, 0, hatch + FAR)
+		_stand(walkers, hatch, hatch + FAR, "player_2")
+		# Walking in: the area-tagged pose, as a guest's screen sends it.
+		now += 5000
+		walkers._on_walked("player_2", [spawn.x, spawn.y, spawn.z, 0.0, 0.0, id], now)
+		if not walkers.is_in_area("player_2", id) or walkers.is_in_zone("player_2"):
+			return _end_with("%s: the guest's pose did not take them in" % id)
+		if not walkers._by_hatch.has("player_2"):
+			return _end_with("%s: a guest's way back by the hatch was not noted" % id)
+		# Out again: the empty tag, as the guest's screen sends it on climbing out.
+		now += 5000
+		walkers._on_walked("player_2", [spawn.x, spawn.y, spawn.z, 0.0, 0.0, ""], now)
+		if walkers.is_in_area("player_2") or not walkers.beside_rover("player_2"):
+			return _end_with("%s: the guest's way out did not put them on foot at the hatch" % id)
+		if walkers.spot(walkers.pose_of("player_2")).distance_to(hatch) > 0.5:
+			return _end_with("%s: back on foot away from the hatch: %s" % [id, walkers.pose_of("player_2")])
+		# Far from the hatch, the same pose is refused.
+		_stand(walkers, hatch + FAR * 3.0, hatch + FAR, "player_2")
+		now += 5000
+		walkers._on_walked("player_2", [spawn.x, spawn.y, spawn.z, 0.0, 0.0, id], now)
+		if walkers.is_in_area("player_2"):
+			return _end_with("%s: a guest far from the hatch was let in" % id)
+	return _end_with("")
+
+
+## The friend drives out, or takes the rover up or down a level, while the guest is in a hatch room.
+func _friend_moves_the_rover(how: String) -> String:
+	var host: Node = _host()
+	var walkers: Node = _walkers(host)
+	_guest(host)
+	var state: Node = walkers.farm
+	var now: int = 100000
+	for id: String in [MineCrawl.ID, VentMaze.ID]:
+		var hatch: Vector3 = MineCrawl.hub_position() if id == MineCrawl.ID else VentMaze.hub_position()
+		var area: WalkArea = WalkArea.get_area(id)
+		var spawn: Vector3 = area.cell_to_world(area.spawn_cell)
+		_below(state, 0, hatch + FAR)
+		state.rover_lent = true
+		_stand(walkers, hatch, hatch + FAR, "player_2")
+		now += 5000
+		walkers._on_walked("player_2", [spawn.x, spawn.y, spawn.z, 0.0, 0.0, id], now)
+		if not walkers.is_in_area("player_2", id):
+			return _end_with("%s: the guest did not go in" % id)
+		match how:
+			"drive out":
+				state.rover_transforms[TUNNEL] = Transform3D(Basis.IDENTITY, GameState.TUNNEL_EXIT)
+				var reply: String = str(host.commands.execute("player_1", &"move_rover_mine", [false]))
+				if state.rover_zone != "":
+					return _end_with("%s: the friend could not drive out: %s" % [id, reply])
+			"change level":
+				state.rover_transforms[TUNNEL] = Transform3D(Basis.IDENTITY, MineDepth.hatch_position())
+				state.player_places["player_1"] = [ZONE, 0]
+				var reply: String = str(host.commands.execute("player_1", &"change_depth", [1]))
+				if state.rover_depth != 1:
+					return _end_with("%s: the friend could not change level: %s" % [id, reply])
+		walkers.prune_zone()
+		now += 5000
+		walkers._on_walked("player_2", [spawn.x, spawn.y, spawn.z, 0.0, 0.0, ""], now)
+		walkers.prune_zone()
+		if walkers.is_in_area("player_2"):
+			return _end_with("%s after %s: still in the room" % [id, how])
+		if walkers.is_out("player_2") or walkers.is_in_zone("player_2"):
+			return _end_with("%s after %s: left on foot with no tractor: %s" % [id, how, walkers.in_zone.get("player_2")])
+		if walkers._by_hatch.has("player_2"):
+			return _end_with("%s after %s: a stale way back by the hatch" % [id, how])
+	return _end_with("")
+
+
+func test_a_walker_in_a_hatch_room_is_not_stranded_when_a_friend_drives_out() -> String:
+	return await _friend_moves_the_rover("drive out")
+
+
+func test_a_walker_in_a_hatch_room_is_not_stranded_when_a_friend_changes_level() -> String:
+	return await _friend_moves_the_rover("change level")
