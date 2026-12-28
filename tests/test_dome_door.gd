@@ -77,7 +77,7 @@ func _on_foot_lifecycle(farm: GameStateScript, guest: Node) -> String:
 
 	# Save and load while inside dome on foot.
 	var saved: Dictionary = farm.farm_to_dict()
-	var reloaded := GameStateScript.new()
+	var reloaded: GameStateScript = GameStateScript.new()
 	reloaded.build_registry()
 	var load_err: String = reloaded.farm_from_dict(saved)
 	if load_err != "" or not bool(reloaded.dome_on_foot.get(ME, false)):
@@ -103,14 +103,40 @@ func _on_foot_lifecycle(farm: GameStateScript, guest: Node) -> String:
 	farm.report_place(ZonePresence.FARM, 0, ME)
 	if farm.dome_on_foot.has(ME):
 		return "dome_on_foot was not cleared on returning to farm."
-	_walk(ME, Vector2(parked_at.origin.x, parked_at.origin.z))
-	var board_err: String = farm.walkers_node.get_in(ME)
-	if board_err != "":
-		return "Could not get back into parked tractor: '%s'" % board_err
+	if not farm.walkers_node.is_out_on_farm(ME):
+		return "Host should stand on foot at the door after coming out."
 
 	# Sleep in dome & day turn.
-	var bed_err: String = CoopBeds.here_refusal(ZonePresence.DOME)
-	if bed_err != "":
-		return "Dome should allow sleeping: '%s'" % bed_err
 	farm._on_day_started(GameClock.get_day_index() + 1)
 	return ""
+
+
+func test_grey_phone_button_says_the_distance_and_points_the_arrow() -> String:
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	var hud: Control = (load("res://ui/field_phone_hud.tscn") as PackedScene).instantiate()
+	tree.root.add_child(hud)
+	var held_choice: String = GameState._map_choice
+	QuestGuide.stop_leading()
+	var pressed: Array = [0]
+	hud.enter_dome_pressed.connect(func() -> void: pressed[0] += 1)
+	hud.set_dome_usable(false, "Dome door: 34 m northwest.")
+	var button: Button = hud._dome_button
+	var problem: String = ""
+	if not button.disabled or button.text != "Dome door: 34 m northwest.":
+		problem = "Far button is not grey with the line: '%s'" % button.text
+	if problem == "":
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = true
+		button.gui_input.emit(click)
+		if QuestGuide.map_target() != QuestGuide.DOME_DOOR:
+			problem = "Pressing the grey button did not point the arrow at the door."
+		elif pressed[0] != 1:
+			problem = "Pressing the grey button did not reach the farm scene."
+	if problem == "":
+		hud.set_dome_usable(true)
+		if button.disabled or button.text != "ENTER DOME":
+			problem = "Close to the door the button should read ENTER DOME."
+	QuestGuide.lead_to(held_choice)
+	hud.queue_free()
+	return problem

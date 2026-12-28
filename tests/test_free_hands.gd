@@ -8,82 +8,96 @@ func test_fish_then_actions_host_and_guest() -> String:
 	return _play(_fish_then_actions)
 
 
+## Runs a farm call for the host, or asks for it as the guest.
+func _go(farm: GameStateScript, guest: Node, id: String, action: StringName, args: Array) -> Variant:
+	if id == ME:
+		return farm.callv(action, args + [id])
+	return _ask(guest, action, args)
+
+
+func _cast(farm: GameStateScript, guest: Node, id: String) -> String:
+	farm._fish_last_bite[id] = int(farm._fish_last_bite.get(id, 0)) - 10000
+	var bite: Variant = _go(farm, guest, id, &"fish_bite", [Fishing.WEST_RIVER])
+	return "" if bite is Dictionary and bool(bite.get("ok", false)) else "%s cast failed: %s" % [id, bite]
+
+
 func _fish_then_actions(farm: GameStateScript, guest: Node) -> String:
 	var who: String = guest.commands.state.local_player_id
 	var day: int = GameClock.get_day_index()
-	var pool: Vector2 = _frost_pool_center(farm.world_seed)
+	var pool: Vector2 = _lake()
 	var stone_at: Vector2 = KnockStones.place(farm, 0, day)
 	var shape_at: Vector2 = OldShapes.sites(farm.world_seed, day)[0]
-	var finds: Array[Dictionary] = Forage.current(farm.world_seed)
-	if finds.is_empty():
-		return "No forage finds for day."
+	var finds: Array[Dictionary] = Forage.for_day(farm.world_seed, day)
 	var find_id: String = str(finds[0].id)
 	var find_at: Vector2 = finds[0].at
-
 	for id: String in [ME, who]:
 		farm.fishing_poles[id] = {"kind": "spare"}
 		_walk(id, pool)
-		# 1. Cast & land a fish.
-		var bite: Dictionary = farm.fish_bite("frost_hole", id) if id == ME else _ask(guest, &"fish_bite", ["frost_hole"])
-		if not bool(bite.get("ok", false)):
-			return "%s bite 1 failed: %s" % [id, bite]
+		# 1. Landed. The page is still open, so the line is still out: that refuses, in words.
+		var problem: String = _cast(farm, guest, id)
+		if problem != "":
+			return problem
 		(farm._fish_bites[id] as Dictionary)["t"] = int((farm._fish_bites[id] as Dictionary)["t"]) - 10000
-		var landed: Dictionary = farm.fish_reel(900, id) if id == ME else _ask(guest, &"fish_reel", [900])
-		if not bool(landed.get("ok", false)):
+		var landed: Variant = _go(farm, guest, id, &"fish_reel", [900])
+		if not (landed is Dictionary and bool(landed.get("ok", false))):
 			return "%s reel failed: %s" % [id, landed]
 		if id not in farm._angling:
 			return "%s _angling was not recorded." % id
-
-		# 2. Cast & slip (too fast reel drops bite and counts as slipped).
-		farm._fish_last_bite[id] = int(farm._fish_last_bite.get(id, 0)) - 10000
-		var bite2: Dictionary = farm.fish_bite("frost_hole", id) if id == ME else _ask(guest, &"fish_bite", ["frost_hole"])
-		if not bool(bite2.get("ok", false)):
-			return "%s bite 2 failed: %s" % [id, bite2]
-		var slip: Dictionary = farm.fish_reel(100, id) if id == ME else _ask(guest, &"fish_reel", [100])
-		if bool(slip.get("ok", false)):
-			return "%s fast reel should have slipped." % id
-
-		# 3. Cast & close/cancel.
-		farm._fish_last_bite[id] = int(farm._fish_last_bite.get(id, 0)) - 10000
-		var bite3: Dictionary = farm.fish_bite("frost_hole", id) if id == ME else _ask(guest, &"fish_bite", ["frost_hole"])
-		if not bool(bite3.get("ok", false)):
-			return "%s bite 3 failed: %s" % [id, bite3]
-		if id == ME:
-			farm.fish_cancel(id)
-		else:
-			_ask(guest, &"fish_cancel", [])
-
-		# Now hands are free while _angling still holds memory. Knock, brush, gather must all work.
 		_walk(id, stone_at)
-		var k: Dictionary = farm.knock_start(0, day, 0, id) if id == ME else _ask(guest, &"knock_start", [0, day, 0])
+		var held: Dictionary = farm.knock_start(0, day, 0, id)
+		if bool(held.get("ok", false)) or str(held.reason) != "Reel in your line first.":
+			return "%s knock with the landed line still out: %s" % [id, held]
+		# Walking away from the water ends it (the page closes itself, the host's tick says the same).
+		farm.walkers_node.tick(Time.get_ticks_msec())
+		if farm.walkers_node.hands_busy(id):
+			return "%s hands still busy after leaving the water." % id
+		var k: Dictionary = farm.knock_start(0, day, 0, id)
+		if not bool(k.get("ok", false)):
+			return "%s knock after landing refused: %s" % [id, k]
+		farm.knock_cancel(k.ticket, id)
+		# 2. Slipped: a reel that comes too fast drops the bite and the line with it.
+		_walk(id, pool)
+		problem = _cast(farm, guest, id)
+		if problem != "":
+			return problem
+		var slip: Variant = _go(farm, guest, id, &"fish_reel", [100])
+		if slip is Dictionary and bool(slip.get("ok", false)):
+			return "%s fast reel should have slipped." % id
+		if farm.walkers_node.hands_busy(id) or id in farm._fish_bites:
+			return "%s hands busy after a slip." % id
+		# 3. Closed page.
+		problem = _cast(farm, guest, id)
+		if problem != "":
+			return problem
+		_go(farm, guest, id, &"fish_cancel", [])
+		if farm.walkers_node.hands_busy(id) or id in farm._fish_bites:
+			return "%s hands busy after closing the page." % id
+		# 4. Lost connection with a line out.
+		problem = _cast(farm, guest, id)
+		if problem != "":
+			return problem
+		farm.walkers_node._go_in(id)
+		if id in farm._fish_bites or farm.walkers_node.hands_busy(id):
+			return "%s hands busy after the connection dropped." % id
+		_walk(id, stone_at)
+		# Hands are free while _angling still holds its memory: knock, brush and gather all work.
+		k = farm.knock_start(0, day, 0, id) if id == ME else _ask(guest, &"knock_start", [0, day, 0])
 		if not bool(k.get("ok", false)):
 			return "%s knock after fishing refused: %s" % [id, k]
-		if id == ME:
-			farm.knock_cancel(k.ticket, id)
-		else:
-			_ask(guest, &"knock_cancel", [k.ticket])
-
+		farm.knock_cancel(k.ticket, id)
 		_walk(id, shape_at)
-		var s: Dictionary = farm.shape_start(0, day, 0, id) if id == ME else _ask(guest, &"shape_start", [0, day, 0])
+		var s: Dictionary = farm.shape_start(0, day, 0, true, id) if id == ME else _ask(guest, &"shape_start", [0, day, 0, true])
 		if not bool(s.get("ok", false)):
 			return "%s shape after fishing refused: %s" % [id, s]
-		if id == ME:
-			farm.shape_cancel(s.ticket, id)
-		else:
-			_ask(guest, &"shape_cancel", [s.ticket])
-
+		farm.shape_cancel(id)
 		_walk(id, find_at)
-		var f: Dictionary = farm.forage_start(find_id, day, 0, false, id) if id == ME else _ask(guest, &"forage_start", [find_id, day, 0, false])
+		var f: Dictionary = farm.forage_start(find_id, day, 0, true, id) if id == ME else _ask(guest, &"forage_start", [find_id, day, 0, true])
 		if not bool(f.get("ok", false)):
 			return "%s forage after fishing refused: %s" % [id, f]
-		if id == ME:
-			farm.forage_cancel(find_id, id)
-		else:
-			_ask(guest, &"forage_cancel", [find_id])
+		farm.forage_cancel(id)
 		if id not in farm._angling:
 			return "%s _angling was cleared unexpectedly." % id
-
-	# HandMining check after fishing (on host & guest in mine_crawl).
+	# Mining by hand after fishing, host and guest.
 	var mine_area := WalkArea.get_area("mine_crawl")
 	var mine_node: Dictionary = {}
 	for n: Dictionary in mine_area.nodes:
@@ -108,13 +122,13 @@ func test_true_hand_refusals() -> String:
 
 func _true_refusals(farm: GameStateScript, _guest: Node) -> String:
 	var day: int = GameClock.get_day_index()
-	var pool: Vector2 = _frost_pool_center(farm.world_seed)
+	var pool: Vector2 = _lake()
 	var stone_at: Vector2 = KnockStones.place(farm, 0, day)
 	farm.fishing_poles[ME] = {"kind": "spare"}
 
 	# 1. Line in water refuses with reel message.
 	_walk(ME, pool)
-	var bite: Dictionary = farm.fish_bite("frost_hole", ME)
+	var bite: Dictionary = farm.fish_bite(Fishing.WEST_RIVER, ME)
 	if not bool(bite.get("ok", false)):
 		return "Could not get bite for refusal test: %s" % bite
 	_walk(ME, stone_at)
@@ -134,9 +148,9 @@ func _true_refusals(farm: GameStateScript, _guest: Node) -> String:
 	var k0: Dictionary = farm.knock_start(0, day, 0, ME)
 	if not bool(k0.get("ok", false)):
 		return "First stone failed: %s" % k0
-	var stone1_at: Vector2 = KnockStones.place(farm, 1, day)
-	_walk(ME, stone1_at)
-	var r_stone: Dictionary = farm.knock_start(1, day, 0, ME)
+	# A second stone beside the first: the turn in hand is for another slot.
+	farm._knocking[ME].slot = 1
+	var r_stone: Dictionary = farm.knock_start(0, day, 0, ME)
 	if bool(r_stone.get("ok", false)) or str(r_stone.get("reason", "")) != "Finish the other stone first.":
 		return "Expected other stone refusal, got: %s" % r_stone
 	farm.knock_cancel(k0.ticket, ME)
@@ -158,9 +172,6 @@ func test_knock_ui_refusal_title() -> String:
 	return ""
 
 
-func _frost_pool_center(world_seed: int) -> Vector2:
-	var pools: Dictionary = FrostDressing.feature_footprints(world_seed)
-	for label: String in pools:
-		if label.begins_with("FrozenPool"):
-			return (pools[label] as Rect2).get_center()
-	return Vector2.ZERO
+func _lake() -> Vector2:
+	var end: Vector3 = WestRiver.LINE[WestRiver.LINE.size() - 1]
+	return Vector2(end.x, end.y)
