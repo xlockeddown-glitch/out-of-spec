@@ -41,7 +41,7 @@ func _start_mine() -> void:
 	var mode: int = MinigameSettings.mode()
 	var off: bool = mode == MinigameSettings.Mode.OFF
 	_waiting = FarmCommands.guest
-	var answer: Variant = await FarmCommands.request(&"mine_start", [scene.area.id, node.id, mode])
+	var answer: Variant = await FarmCommands.request(&"mine_start", [_scene.area.id, _node.id, mode])
 	if not _accepted(answer):
 		return
 	if answer.get("style") == "plain":
