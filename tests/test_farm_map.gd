@@ -210,6 +210,48 @@ func test_picked_row_is_shown_whole() -> String:
 			return "" if ui._scroll.get_v_scroll_bar().max_value > ui._scroll.size.y else "Test setup: the list does not scroll."))
 
 
+func test_right_stick_scrolls_to_the_last_row() -> String:
+	return await _clean(func() -> String:
+		GameState.player_places = {HOST: [ZonePresence.FARM, 0]}
+		return await _with_map(func(ui: FarmMapUI) -> String:
+			var kept_list: Callable = Pads.list
+			Pads.list = func() -> Array[int]: return [0]
+			var picked: String = ui.selected_id
+			var last: Button = ui._row_buttons.back()
+			var shown: Callable = func() -> bool: return ui._scroll.get_global_rect().grow(1.0).encloses(last.get_global_rect())
+			var problem: String = "Test setup: the last row already shows." if shown.call() else ""
+			Input.parse_input_event(_stick(JOY_AXIS_RIGHT_Y, 1.0))
+			Input.flush_buffered_events()
+			for i: int in 60:
+				ui._process(0.1)
+			await _frames()
+			if problem == "" and not shown.call():
+				problem = "The right stick must scroll to the last row."
+			elif problem == "" and ui.selected_id != picked:
+				problem = "Scrolling must keep the picked place."
+			Input.parse_input_event(_stick(JOY_AXIS_RIGHT_Y, 0.0))
+			Input.flush_buffered_events()
+			Pads.list = kept_list
+			return problem))
+
+
+func test_back_from_the_keys_returns_to_the_picked_place() -> String:
+	return await _clean(func() -> String:
+		GameState.player_places = {HOST: [ZonePresence.FARM, 0]}
+		return await _with_map(func(ui: FarmMapUI) -> String:
+			for back: StringName in [&"ui_up", &"ui_left"]:
+				ui.select_place("lake_shore")
+				ui._on_row_pressed("lake_shore")
+				if not ui._lead_button.has_focus():
+					return "Test setup: a pick must move to the lead key."
+				_tree().root.push_input(_action(back))
+				await _frames()
+				var owner: Control = _tree().root.gui_get_focus_owner()
+				if ui.selected_id != "lake_shore" or owner == null or owner.get_meta(&"place_id", "") != "lake_shore":
+					return "%s from the lead key must return to the picked row, not %s." % [back, ui.selected_id]
+			return ""))
+
+
 func test_another_farm_starts_without_the_map_choice() -> String:
 	return await _clean(func() -> String:
 		# As on the title: no phone and no guide is there to hear a farm load.

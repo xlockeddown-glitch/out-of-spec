@@ -509,6 +509,9 @@ func _process(delta: float) -> void:
 	if _shell.note.text != text:
 		_shell.note.text = text
 		_fit.call_deferred()
+	# Rows of people who are away take no focus, so the list also scrolls by itself.
+	if not PlaytestNotes.is_open():
+		_scroll.scroll_vertical += roundi(Pads.scroll_axis() * 700.0 * delta)
 	_refresh_wait -= delta
 	if _refresh_wait <= 0.0:
 		_refresh_wait = 0.25
@@ -554,7 +557,10 @@ func _step_rows(by: int) -> void:
 		return
 	var owner: Control = get_viewport().gui_get_focus_owner()
 	var at: int = enabled.find(owner as Button)
-	var next_i: int = 0 if at < 0 else clampi(at + by, 0, enabled.size() - 1)
+	var next_i: int = clampi(at + by, 0, enabled.size() - 1)
+	if at < 0:
+		# Back from the keys below: to the picked place, not to the top.
+		next_i = maxi(enabled.find_custom(func(row: Button) -> bool: return str(row.get_meta(&"place_id")) == selected_id), 0)
 	enabled[next_i].grab_focus()
 	_scroll.ensure_control_visible(enabled[next_i])
 	_show_pick_soon()
