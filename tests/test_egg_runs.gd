@@ -103,6 +103,9 @@ func test_00_ground() -> String:
 				problems.append("Old layout changed on %d, cold %s. Got %d." % [world, cold, hash(marks)])
 				print(problems.back())
 			print("Nests through seed ", world, " cold ", cold, " main/spare/away ", counts)
+	var used: Vector3i = counts[0] + counts[1] + counts[2]
+	if used.x == 0 or used.y == 0:
+		problems.append("These worlds must use both main and spare points. Got %s." % used)
 	return "\n".join(problems)
 
 func _answer(row: Dictionary) -> int:
