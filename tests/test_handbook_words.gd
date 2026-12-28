@@ -486,6 +486,16 @@ func test_a_level_with_nothing_new_opens_nothing() -> String:
 	return "" if quiet == 0 else "%d quiet levels were read, expected 0." % quiet
 
 
+func test_egg_runs_train_husbandry_from_level_one() -> String:
+	var rows: Array = DataManager.get_record(&"skills", "husbandry", "skills").training
+	for rarity: String in MugCall.TIERS:
+		var id := "egg_" + rarity
+		var xp: int = DataManager.get_record(&"skills", id, "xp_sources").xp
+		if rows.count({"min_level": 1.0, "xp": float(xp), "source": id}) != 1:
+			return "Missing egg lesson for " + rarity
+	return ""
+
+
 func test_returning_mugs_trains_relationships_from_level_one() -> String:
 	var rows: Array = DataManager.get_record(&"skills", "relationships", "skills").training
 	for rarity: String in MugCall.TIERS:

@@ -465,6 +465,8 @@ func test_ways_to_train_come_from_the_data() -> String:
 		problems.append("Missing brush lesson.")
 	var earthworks: String = GameState.skill_ways_text("earthworks")
 	for rarity: String in ["common", "uncommon", "rare", "legendary"]:
+		if GameState.skill_ways_text("husbandry").count("Adjust an egg catcher (%s)" % rarity) != 1:
+			problems.append("Expected one nest lesson for %s." % rarity)
 		if GameState.skill_ways_text("relationships").count("Return a lost mug (%s)" % rarity) != 1:
 			problems.append("Expected one mug lesson for %s." % rarity)
 		if earthworks.count("Open a knock-knock stone (%s)" % rarity) != 1:
