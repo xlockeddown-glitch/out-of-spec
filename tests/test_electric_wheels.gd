@@ -375,11 +375,15 @@ func _toolbar(farm: Node) -> String:
 		return "9 should only pick the electric."
 	var stick := InputEventJoypadMotion.new()
 	stick.axis = JOY_AXIS_RIGHT_X
-	stick.axis_value = -0.9
 	for event: InputEvent in [stick, keys._wheel(MOUSE_BUTTON_WHEEL_UP, area.get_center())]:
 		bar.tools.pick(Tool.HANDS)
-		if not bar.switch(event, area, false) or bar.tools.picked() != Tool.ELECTRIC:
-			return "Stick or wheel missed the electric."
+		# Back from the hands: the shovel is last, the electric just before it.
+		for tool: Tool in [Tool.SHOVEL, Tool.ELECTRIC]:
+			stick.axis_value = 0.0
+			bar.switch(stick, area, false)
+			stick.axis_value = -0.9
+			if not bar.switch(event, area, false) or bar.tools.picked() != tool:
+				return "Stick or wheel missed the %s." % FarmTools.NAMES[tool]
 	bar.tools.pick(Tool.HANDS)
 	GameState.ride_used[HOST] = 600.0
 	farm._show_tools({})
