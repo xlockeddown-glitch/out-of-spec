@@ -308,7 +308,10 @@ func test_the_host_holds_a_guest_out_of_the_hall_blocks() -> String:
 				var inside: Vector3 = centre + (side * (half - 0.3)).rotated(Vector3.UP, turn)
 				if not walkers._zone_floor(pressed, 0.0) or OlympusLook.in_hub_block(world_seed, pressed, 0.0):
 					continue
-				_stand(walkers, pressed, Vector3.ZERO, "player_2")
+				var clear: Vector3 = centre + (side * (half + Walker.RADIUS_M + 0.6)).rotated(Vector3.UP, turn)
+				if not walkers._zone_floor(clear, Walker.RADIUS_M) or OlympusLook.in_hub_block(world_seed, clear, Walker.RADIUS_M):
+					continue
+				_stand(walkers, clear, Vector3.ZERO, "player_2")
 				for step: Array in [[pressed, pressed], [inside, pressed]]:
 					now += 5000
 					var to: Vector3 = step[0]
@@ -361,19 +364,23 @@ func test_a_guest_is_served_and_refused_through_the_host() -> String:
 			var how: String = "%s %s" % [zone, "on foot" if on_foot else "aboard"]
 			for ask: Array in asks:
 				var spot: Vector3 = ask[1]
+				var args: Array = ask[3]
+				if ask[2] == &"take_find" and not on_foot:
+					# A second find: the first was taken on foot.
+					var fresh: Dictionary = layout["finds"][1]
+					spot = TunnelRock.at_in(layout["grid"], fresh["cell"])
+					args = [str(fresh["id"]), day]
 				state.camp_supplies = 0
 				state.olympus_markers.clear()  # one a day on each level
 				_below(state, zone, ask[0], spot)
 				walkers._go_in("player_2")
 				if on_foot:
 					_stand(walkers, spot, spot + FAR, "player_2")
-				var reply: String = _reply_text(commands.execute("player_2", ask[2], ask[3]))
-				if ask[2] == &"take_find" and not on_foot:
-					# Taken on foot just before: the host says so, which is past every gate.
-					if _is_reach_refusal(reply) or reply.begins_with("On foot"):
-						return _end_with("%s take_find: %s" % [how, reply])
-				elif reply != "":
+				var reply: String = _reply_text(commands.execute("player_2", ask[2], args))
+				if reply != "":
 					return _end_with("%s %s: %s" % [how, ask[2], reply])
+				if ask[2] == &"take_find" and not str(args[0]) in ZoneDepth.taken_today(state.finds_taken, zone, day):
+					return _end_with("%s: %s was not collected" % [how, args[0]])
 			for wrong: Array in [[VallesDepth.ZONE if zone != VallesDepth.ZONE else PolarDepth.ZONE, 0], [zone, 1]]:
 				_below(state, zone, 0, camp)
 				walkers._go_in("player_2")
@@ -430,12 +437,15 @@ func _into_room(walkers: Node, zone: String, room: String, who: String) -> bool:
 	return walkers.is_in_area(who, room)
 
 
-## A walker indoors when the trip moves on is still in the room or back aboard, never left outside.
+## A walker indoors when the trip moves on is still in the room or back aboard, never left outside,
+## and the host's record of where they are lets them carry on.
 func test_nobody_indoors_is_left_behind() -> String:
 	var host: Node = _host()
 	var walkers: Node = _walkers(host)
-	_guest(host)
+	var guest: Node = _guest(host)
 	var state: Node = walkers.farm
+	host.player_left.connect(state.forget_place)  # as CoopScenes wires it
+	state.credits = 100000
 	state.elevator_state["stage"] = "running"
 	state.elevator_state["weights"] = ElevatorCase.WEIGHT_RIGHT
 	state.elevator_state["car"] = { "from": ElevatorCase.LOBBY, "to": ElevatorCase.LOBBY, "left": 0.0 }
@@ -445,6 +455,8 @@ func test_nobody_indoors_is_left_behind() -> String:
 	for entry: Array in rooms:
 		var zone: String = entry[0]
 		var room: String = entry[1]
+		if not zone in state.camps_open:
+			state.camps_open.append(zone)
 		for how: String in ["drive out", "depth", "day turn", "drop", "load"]:
 			var who: String = "player_2"
 			var other: String = "player_1"
@@ -466,7 +478,9 @@ func test_nobody_indoors_is_left_behind() -> String:
 				"day turn":
 					GameClock.elapsed_days += 1.0
 				"drop":
-					walkers._on_player_left(who)
+					guest.leave()
+					if not _until(func() -> bool: return not host.players.has(who)):
+						return _end_with("%s: the host never lost the guest" % what)
 				"load":
 					var problem: String = state.farm_from_dict(state.farm_to_dict())
 					if problem != "":
@@ -474,18 +488,62 @@ func test_nobody_indoors_is_left_behind() -> String:
 			walkers.prune_zone()
 			if walkers.is_out(who) or walkers.is_in_zone(who):
 				return _end_with("%s: left on foot" % what)
-			if how in ["drop", "load"] and walkers.is_in_area(who):
-				return _end_with("%s: still indoors" % what)
-			if walkers.is_in_area(who):
-				walkers.leave_area(who)
-				walkers.prune_zone()
-				# A new day changes neither the hub nor where the tractor stands, so the door may
-				# still put them beside it.
-				if how == "day turn":
-					if walkers.is_in_zone(who) and not walkers.beside_rover(who):
-						return _end_with("%s: out on a level without the tractor" % what)
-				elif walkers.is_out(who) or walkers.is_in_zone(who):
-					return _end_with("%s: came out on foot with no tractor there" % what)
+			if how in ["drop", "load"]:
+				if walkers.is_in_area(who) or state.player_places.has(who):
+					return _end_with("%s: still recorded at %s" % [what, state.player_places.get(who)])
+				if how == "drop":
+					guest.join(LOCAL, host.port())
+					if not _until(func() -> bool: return host.players.has(who)):
+						return _end_with("%s: the guest could not rejoin" % what)
+					if state.player_places.has(who) and state.place_of(who) != ZonePresence.FARM:
+						return _end_with("%s: rejoined at %s" % [what, state.player_places[who]])
+				# Back on the farm: the host takes their dig.
+				var cell := Vector3i(20, 0, 20)
+				state.dug.clear()
+				state.rover_transforms[state.rover_for(who)] = Transform3D(Basis.IDENTITY, Vector3(cell.x + 0.5, 0.0, cell.z + 0.5) * Terrain.CELL_M)
+				var said: String = _reply_text(host.commands.execute(who, &"dig", [cell]))
+				if said != "":
+					return _end_with("%s: dig from the farm: %s" % [what, said])
+				continue
+			# The rooms are still theirs until they come out.
+			if not walkers.is_in_area(who):
+				return _end_with("%s: put out of the room" % what)
+			walkers.leave_area(who)
+			walkers.prune_zone()
+			if state.player_places.get(who) != [zone, 0]:
+				return _end_with("%s: recorded at %s" % [what, state.player_places.get(who)])
+			# A new day changes neither the hub nor where the tractor stands, so the door may
+			# still put them beside it.
+			if walkers.is_out_on_farm(who) or (walkers.is_in_zone(who) and (how != "day turn" or not walkers.beside_rover(who))):
+				return _end_with("%s: came out on foot with no tractor there" % what)
+			var ask: StringName = &"buy_camp_supplies"
+			var args: Array = []
+			if how == "drive out":
+				# Left below, as anyone indoors is: the tractor comes back for them.
+				state.rover_transforms["rover_1"] = Transform3D(Basis.IDENTITY, state._mouth_of(zone))
+				var back: String = _reply_text(host.commands.execute(other, moves[zone], [true]))
+				if state.rover_zone != zone:
+					return _end_with("%s: the tractor could not come back: %s" % [what, back])
+			var at: Vector3 = Camp.position(zone)
+			if how == "depth":
+				# Their screen follows the tractor down and says so.
+				# The report is checked against the running session's players: stand in this one.
+				var held: Array[String] = CoopSession.players.duplicate()
+				CoopSession.players.assign(host.players)
+				var told: String = _reply_text(host.commands.execute(who, &"report_place", [zone, 1]))
+				CoopSession.players.assign(held)
+				if state.player_places.get(who) != [zone, 1]:
+					return _end_with("%s: could not follow down: %s" % [what, told])
+				at = ZoneDepth.ascent_position()
+				ask = &"change_depth"
+				args = [0]
+			state.camp_supplies = 0
+			state.rover_transforms[TUNNEL] = Transform3D(Basis.IDENTITY, at)
+			if walkers.is_in_zone(who):
+				_stand(walkers, at, at, who)
+			var reply: String = _reply_text(host.commands.execute(who, ask, args))
+			if reply != "":
+				return _end_with("%s: %s from there: %s" % [what, ask, reply])
 			walkers._go_in(who)
 			walkers.forget_room(who)
 	return _end_with("")
