@@ -549,6 +549,28 @@ func test_nobody_indoors_is_left_behind() -> String:
 	return _end_with("")
 
 
+## The tractor drives out of these three, not a person: a walker is refused, the one aboard may go.
+func test_leaving_on_foot_is_refused() -> String:
+	var host: Node = _host()
+	var walkers: Node = _walkers(host)
+	_guest(host)
+	var state: Node = walkers.farm
+	for zone: String in ZONES:
+		for lent: bool in [false, true]:
+			_below(state, zone, 0, GameState.TUNNEL_EXIT)
+			state.rover_lent = lent
+			_stand(walkers, GameState.TUNNEL_EXIT, GameState.TUNNEL_EXIT, "player_2")
+			var reply: String = _reply_text(host.commands.execute("player_2", &"leave_zone", []))
+			if reply != CoopWalkers.REFUSAL or state.place_of("player_2") != zone or not walkers.is_in_zone("player_2", zone):
+				return _end_with("A walker left %s, lent=%s: %s" % [zone, lent, reply])
+			walkers._go_in("player_2")
+		state.rover_lent = false
+		var aboard: String = _reply_text(host.commands.execute("player_2", &"leave_zone", []))
+		if aboard != "" or state.place_of("player_2") == zone:
+			return _end_with("Could not leave %s aboard: %s" % [zone, aboard])
+	return _end_with("")
+
+
 func test_the_air_stamp_is_kept_from_the_lobby_to_the_car() -> String:
 	var walkers: Node = _walkers(_session())
 	var state: Node = walkers.farm
@@ -657,6 +679,9 @@ func test_f_out_prompts_the_way_out_and_back_in() -> String:
 				_walk_to(GameState.TUNNEL_EXIT)
 				if not _said("%s: get back in the rover" % GATES[zone]):
 					return _close("No way-out line for a walker in %s" % zone)
+				_scene.set("_hub_near", {})
+				if not (_scene.call("verb_target") as Dictionary).is_empty():
+					return _close("A walker is offered a verb at the %s gate" % zone)
 				_walk_to(by_tractor)
 			_key(KEY_F)
 			await _settle()
