@@ -3,6 +3,7 @@ extends RefCounted
 
 const COUNT := 4
 const RADIUS_M := 0.92
+const WIDTH := Terrain.HALF_M * 2 / Terrain.CELL_M
 static var _key: Array = []
 static var _spots: Array[Vector2] = []
 static var _lanes: Array[Array] = []
@@ -47,10 +48,14 @@ static func spots(world: int, day: int) -> Array[Vector2]:
 	taken.append_array([SurveyNails.POST, SurveyNails.BOARD, LandMeasure.AIRLOCK, Vector2(21.2, 1.6), Vector2(-37, 18.6)])
 	var ground := FarmBorders.open_ground(world)
 	var roll := ZoneDepth.stream(world, "stand", 0, day)
-	var cells := Forage.WIDTH * Forage.WIDTH
+	# Use the survey's already filtered ground, then the outer ring on sparse mornings.
+	var bands := SurveyNails._bands_for(world, day)
+	var inner: Array = bands[0] + bands[1] + bands[2]
+	var ring := Forage.WIDTH * Forage.BAND
 	_spots = []
-	for i: int in cells:
-		var at := Forage._candidate((roll + i * 1931) % cells, 0, false)
+	for i: int in inner.size() + 4 * ring:
+		var j := i - inner.size()
+		var at: Vector2 = inner[(roll + i) % inner.size()] if j < 0 else Forage._candidate((roll + j / 4 * 1931) % ring, j % 4, true)
 		var cell := Terrain.cell_at(at)
 		if cell in ground.dressing or not ground.is_free(at, RADIUS_M, {cell: true}) or not Forage._free(at, ground, [], []):
 			continue
@@ -78,3 +83,25 @@ static func place(farm: Node, slot: int, day: int) -> Vector2:
 				and not nails.any(func(p: Vector2) -> bool: return p.distance_to(at) < 4):
 			return at
 	return Vector2.INF
+
+# Friends can see a turn before their first farm snapshot. The last digit
+# says whether the turnip has legs, the rest is the exact cell on the grid.
+static func pose_id(at: Vector2, legs: bool) -> String:
+	var cell := Terrain.cell_at(at) + Vector2i.ONE * (WIDTH / 2)
+	return str((cell.y * WIDTH + cell.x) * 10 + int(legs))
+
+static func valid_pose(id: String) -> bool:
+	var value := id.to_int()
+	return id == str(value) and value >= 0 and value < WIDTH * WIDTH * 10 and value % 10 <= 1
+
+static func pose(walkers: Node, who: String, id: String, phase: String, mode: int) -> void:
+	var cell := id.to_int() / 10
+	var at := Vector2(cell % WIDTH, cell / WIDTH) * Terrain.CELL_M - Vector2.ONE * (Terrain.HALF_M - 1)
+	var find := {"at": at, "display": id.to_int() % 10 == 1}
+	KnockStones.queue_pose(walkers, who, phase, mode, find)
+
+static func tell_joiner(walkers: Node, player: String) -> void:
+	for who: String in walkers.farm._display_turns:
+		var turn: Dictionary = walkers.farm._display_turns[who]
+		if turn.answer.mode != MinigameSettings.Mode.OFF:
+			walkers.session.tell_pick(who, "display", turn.pose, "pick", turn.answer.mode, player)

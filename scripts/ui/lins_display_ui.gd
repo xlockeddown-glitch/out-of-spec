@@ -2,7 +2,7 @@ class_name LinsDisplayUI
 extends GatherPanel
 
 const Mode := MinigameSettings.Mode
-const START := "Turn and tuck every vegetable into the basket, then shut the lid."
+const START := "Turn and tuck the vegetables into the basket, then shut the lid."
 const TINTS := [4, 3, 1, 5, 0]
 var _page_id := -get_instance_id()
 var _slot: int
@@ -169,7 +169,7 @@ func _update(words: String = "") -> void:
 	_track.queue_redraw()
 	_go.grab_focus()
 	_undo_key.disabled = _moves.is_empty()
-	_undo_key.text = "Empty" if _undo_key.disabled else "Undo  U / Y"
+	_undo_key.text = "No undo yet" if _undo_key.disabled else "Undo  U / Y"
 	if _moves.size() == _row.pieces.size():
 		_tools.hide()
 		_hint.text = "All tucked in. Shut the lid."
@@ -177,8 +177,8 @@ func _update(words: String = "") -> void:
 		return
 	if _mode == Mode.RELAXED and _guide == -1:
 		_guide = _hint_mask()
-		if _guide == 0:
-			words = "Undo a piece to make room."
+	if _guide == 0:
+		words = "Undo a piece to make room."
 	var limit := Vector2i(3, _row.rows - 1)
 	for p: Vector2i in _row.pieces[_moves.size()].faces[_face]:
 		limit = limit.min(Vector2i(3, _row.rows - 1) - p)
@@ -259,10 +259,13 @@ func _input(event: InputEvent) -> void:
 		var way := int(signf(event.axis_value))
 		if absf(event.axis_value) < DialUI.STICK_REST:
 			_axes[event.axis] = 0
-		if _rest or absf(event.axis_value) < DialUI.STICK_PUSH or _axes.get(event.axis) == way:
+		if absf(event.axis_value) < DialUI.STICK_PUSH or _axes.get(event.axis) == way:
 			accept_event()
 			return
 		_axes[event.axis] = way
+		if _rest:
+			accept_event()
+			return
 	if _rest:
 		if event.is_action(&"ui_accept") or event.is_action(&"interact"):
 			accept_event()
@@ -278,13 +281,12 @@ func _input(event: InputEvent) -> void:
 	elif key == KEY_H or pad == JOY_BUTTON_LEFT_SHOULDER:
 		_show_hint()
 	else:
-		for dir: StringName in [&"ui_left", &"ui_right", &"ui_up", &"ui_down"]:
-			if event.is_action_pressed(dir, true):
-				_corner += {&"ui_left": Vector2i.LEFT, &"ui_right": Vector2i.RIGHT, &"ui_up": Vector2i.UP, &"ui_down": Vector2i.DOWN}[dir]
-				_update()
-				accept_event()
-				return
-		return
+		var dx := int(event.is_action_pressed(&"ui_right", true)) - int(event.is_action_pressed(&"ui_left", true))
+		var dy := int(event.is_action_pressed(&"ui_down", true)) - int(event.is_action_pressed(&"ui_up", true))
+		if not dx and not dy:
+			return
+		_corner += Vector2i(dx, dy)
+		_update()
 	accept_event()
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -338,6 +340,8 @@ func _draw_track() -> void:
 					_track.draw_circle(box.position + (Vector2(i % 4, i / 4) + Vector2.ONE * 0.5) * step, step * 0.09, ink)
 		var unit := minf(side / 10, (_track.size.y - 2.8 * font_size) / 8)
 		var start := Vector2(1.5 * side - 4.5 * unit, _track.size.y * 0.5 - 4 * unit)
+		if index + 1 == _row.pieces.size():
+			_vegetable(index, _face * 16, start + Vector2(0.5, 0) * unit, unit * 2, false)
 		for i: int in range(index + 1, _row.pieces.size()):
 			var j := i - index - 1
 			_vegetable(i, 0, start + Vector2(j % 2 * 5, j / 2 * 4) * unit, unit, false)

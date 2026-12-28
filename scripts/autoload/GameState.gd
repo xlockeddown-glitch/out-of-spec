@@ -21125,9 +21125,12 @@ func _start_turn(slot: int, day: int, mode: int, who: String, page: int, places:
 	if places == LinsDisplay:
 		var ticket := Time.get_ticks_usec()
 		var answer := {"ok": true, "ticket": ticket, "mode": mode, "level": skill_level("agronomy", who)}
+		var pose := LinsDisplay.pose_id(at, VegBasket.deal(world_seed, day, slot, answer.level).rarity == "legendary")
 		_display_answers.erase(who)
-		_display_turns[who] = {"slot": slot, "day": day, "at": at, "page": page, "ticket": ticket,
+		_display_turns[who] = {"pose": pose, "slot": slot, "day": day, "at": at, "page": page, "ticket": ticket,
 			"from": now + (0 if mode == MinigameSettings.Mode.OFF else 3000), "until": deadline, "answer": answer}
+		if mode != MinigameSettings.Mode.OFF:
+			_walkers().mining_pose(who, "display", pose, "pick", mode)
 		return answer.duplicate()
 	if places == EggRuns:
 		var ticket := Time.get_ticks_usec()
@@ -21194,6 +21197,8 @@ func display_cancel(ticket: int, player_id: String = "") -> String:
 	var turn: Dictionary = _display_turns.get(who, {})
 	if turn.get("ticket") == ticket or (ticket < 0 and turn.get("page") == ticket):
 		_display_turns.erase(who)
+		if turn.answer.mode != MinigameSettings.Mode.OFF:
+			_walkers().mining_pose(who, "display", turn.pose, "")
 	return ""
 
 func display_finish(ticket: int, picks: int, player_id: String = "") -> Dictionary:
@@ -21220,6 +21225,7 @@ func display_finish(ticket: int, picks: int, player_id: String = "") -> Dictiona
 	var answer := {"ok": true, "ticket": ticket}
 	_display_answers[who] = answer
 	_award_xp("display_" + row.rarity, who)
+	_walkers().mining_pose(who, "display", turn.pose, "cheer")
 	lins_display_changed.emit()
 	return answer.duplicate()
 
