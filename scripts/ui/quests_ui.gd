@@ -30,6 +30,9 @@ const PIN_HINT: String = "Press %s on a quest to pin it."
 const WAY_ON: String = "SHOW THE WAY: ON"
 const WAY_OFF: String = "SHOW THE WAY: OFF"
 
+const LIST_HEIGHT: float = 520.0
+const MIN_LIST: float = 120.0
+
 var _rows: VBoxContainer
 var _close_button: Button
 var _way_button: Button
@@ -40,6 +43,8 @@ var _open_rows: Array = []
 var _glyph: Label
 var _visit: int = 0
 var _skipping: String = ""
+var _scroll: ScrollContainer
+var _shell: PanelContainer
 
 
 func _ready() -> void:
@@ -54,6 +59,7 @@ func _ready() -> void:
 	panel.theme_type_variation = ScopeTheme.SHELL
 	panel.custom_minimum_size = Vector2(980, 0)
 	center.add_child(panel)
+	_shell = panel
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 12)
 	panel.add_child(column)
@@ -69,11 +75,12 @@ func _ready() -> void:
 	glass.theme_type_variation = ScopeTheme.GLASS
 	column.add_child(glass)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 520)
+	scroll.custom_minimum_size = Vector2(0, LIST_HEIGHT)
 	scroll.follow_focus = true
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
 	glass.add_child(scroll)
+	_scroll = scroll
 	_rows = VBoxContainer.new()
 	_rows.add_theme_constant_override(&"separation", 8)
 	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -103,7 +110,18 @@ func _ready() -> void:
 	# The contract's run is a count the list shows.
 	GameState.credibility_changed.connect(_on_changed.unbind(1))
 	QuestPin.add_listener(_on_changed)
+	get_viewport().size_changed.connect(_fit)
 	hide()
+
+
+## The list is as tall as the screen allows, down to a few rows that scroll: the foot row always
+## stays whole on the screen, at any text size.
+func _fit() -> void:
+	if _scroll == null:
+		return
+	var chrome: float = _shell.get_combined_minimum_size().y - _scroll.custom_minimum_size.y
+	var room: float = get_viewport_rect().size.y - 16.0
+	_scroll.custom_minimum_size.y = clampf(room - chrome, MIN_LIST, LIST_HEIGHT)
 
 
 func _exit_tree() -> void:
@@ -133,6 +151,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func open() -> void:
 	_focus_before = get_viewport().gui_get_focus_owner()
+	_fit()
 	_refresh()
 	show()
 	_close_button.grab_focus()
@@ -374,18 +393,21 @@ func _skip(quest_id: String) -> void:
 	if _skipping != "" or not visible:
 		return
 	var visit: int = _visit
-	_skipping = quest_id
+	# The host's answer is at once and redraws the page by itself; only a guest waits.
 	if FarmCommands.guest:
+		_skipping = quest_id
 		_refresh.call_deferred()
 	var reason: String = await FarmCommands.request(&"skip_first", [quest_id])
 	if visit != _visit:
 		return
+	var waited: bool = _skipping != ""
 	_skipping = ""
 	if reason != "":
 		GameState.phone_message.emit(reason)
 	elif QuestPin.pinned() == quest_id:
 		QuestPin.unpin()
-	_on_changed()
+	if waited or reason != "":
+		_on_changed()
 
 
 func _not_now_of(card: Control) -> Button:

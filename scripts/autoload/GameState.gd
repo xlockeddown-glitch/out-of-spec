@@ -18665,6 +18665,7 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 	stone_pieces[at] = kind
 	_level_pads(kind == StonePieces.PAD)
 	_pay_building("stone:%d,%d" % [at.x, at.y], player_id)
+	_count_quest_action(_player(player_id), "place_stone_piece")  # a plain count, no XP: the first find's use
 	stone_changed.emit()
 	return ""
 

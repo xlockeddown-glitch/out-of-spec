@@ -13,12 +13,12 @@
       "kind": "first",
       "scope": "player",
       "giver": "field_phone",
-      "title": "A stone pad",
-      "first": {"from": ["forage_stone", "forage_pebble"], "uses": ["place_structure"], "order": 1},
+      "title": "A stone piece",
+      "first": {"from": ["forage_stone", "forage_pebble"], "uses": ["place_stone_piece"], "order": 1},
       "gates": {},
       "offer": {"when": "always"},
       "offer_line": "Wind-polished stone and striped pebbles are good for building.",
-      "steps": [{"id": "use", "text": "Place a stone pad in a new spot.", "check": "counter", "counter": "place_structure"}],
+      "steps": [{"id": "use", "text": "Put down one stone piece.", "check": "counter", "counter": "place_stone_piece"}],
       "rewards": {"credits": 15, "xp_building": 10}
     },
     {

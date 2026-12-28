@@ -1499,9 +1499,21 @@ static func _ready_first(farm: Node, quest: Dictionary, who: String) -> bool:
 		return false
 	match quest.id:
 		"first_stone":
-			return farm.stone >= StonePieces.cost(StonePieces.PAD)
+			return farm.stone >= StonePieces.COSTS.min()
 		"first_fish":
-			return farm.quest_state.get("somethings_biting", {}).get("done", 0) >= 0
+			# Rick's own first catch comes first, and a fish must be there to sell now: a released
+			# one or one on the wall is not.
+			if farm.quest_state.get("somethings_biting", {}).get("done", -1) < 0:
+				return false
+			for fish: Dictionary in Fishing.fish_items(farm, who):
+				if Fishing.quote(farm, who, fish["species"], fish["id"])["ok"]:
+					return true
+			return false
+		"first_ore":
+			return FabRules.problem(farm, DataManager.get_record(&"fab_recipes", "stone_pickaxe", "recipes"), who) == ""
+		"first_dew":
+			var line: Dictionary = DataManager.get_record(&"trade_rates", "sell_greens", "lines")
+			return TradeRules.problem(farm, line, "sell", 1, who, GameClock.get_day_index()) == ""
 		"first_tin":
 			# Packs feed spice crops only. A planted crop already has its starter.
 			if farm.walk_collectibles.get("nutrient_pack", 0) < 1:
@@ -1536,6 +1548,18 @@ static func _opening_busy(farm: Node, who: String) -> bool:
 	return false
 
 
+## One card open at a time, and from day three on one a day (a skip counts too).
+static func _first_blocked(own: Dictionary) -> bool:
+	var day: int = GameClock.get_day_index()
+	for quest: Dictionary in quests():
+		if quest.get("kind") != "first" or data_problem(quest) != "" or not own.has(quest.id):
+			continue
+		var entry: Dictionary = own[quest.id]
+		if entry.done < 0 or (day > 2 and entry.accepted == day):
+			return true
+	return false
+
+
 ## Pick the first ready card only on the host, after a pickup or a gate change.
 static func next_first(farm: Node, who: String) -> void:
 	if who == GameState.MANAGER_ID or farm.robots.has(who) or not farm.action_counts.has(who):
@@ -1543,15 +1567,11 @@ static func next_first(farm: Node, who: String) -> void:
 	if _opening_busy(farm, who):
 		return
 	var own: Dictionary = farm.player_quest_state.get(who, {})
-	var day: int = GameClock.get_day_index()
+	if _first_blocked(own):
+		return
 	var next: Dictionary = {}
 	for quest: Dictionary in quests():
-		if quest.get("kind") != "first" or data_problem(quest) != "":
-			continue
-		if own.has(quest.id):
-			var entry: Dictionary = own[quest.id]
-			if entry.done < 0 or (day > 2 and entry.accepted == day):
-				return
+		if quest.get("kind") != "first" or data_problem(quest) != "" or own.has(quest.id):
 			continue
 		var rule: Dictionary = quest.first
 		if not _knows(farm, who, rule["from"]) or _knows(farm, who, rule.uses):
@@ -1592,14 +1612,14 @@ static func settle_first(farm: Node) -> void:
 				farm.player_quest_state[who] = own
 
 
-## Local phone only. A guest sees their own transitions through FarmSync.
+## Host: one line in the phone log, as every quest line is. A guest gets it with the log.
 static func first_notice(farm: Node, owner: String, quest: Dictionary, finished: bool) -> void:
-	if farm.local_player_id != owner:
+	if FarmCommands.guest:
 		return
 	if finished:
-		farm.phone_message.emit("NEW THINGS: %s done. %s." % [quest.title, reward_text(quest)])
+		farm.post_phone("NEW THINGS: %s done. %s." % [quest.title, reward_text(quest)], owner)
 	else:
-		farm.phone_message.emit("NEW THINGS: %s %s" % [quest.offer_line, quest.steps[0].text])
+		farm.post_phone("NEW THINGS: %s %s" % [quest.offer_line, quest.steps[0].text], owner)
 
 
 # --- Offering -----------------------------------------------------------------
@@ -2363,7 +2383,9 @@ static func take_brought(farm: Node, player_id: String, brought: Dictionary) -> 
 			moved = true
 		elif quest.get("kind") == "first" and is_new:
 			# An imported open card must not displace a farm's open card.
-			moved = not _has_open_first(own) and not _knows(farm, player_id, quest.first.uses)
+			# The same gates as a card that starts here; if it is refused it can still come later.
+			moved = not _has_open_first(own) and not _knows(farm, player_id, quest.first.uses) and not _opening_busy(farm, player_id) \
+					and not _first_blocked(own) and _ready_first(farm, quest, player_id)
 		else:
 			moved = _take_steps(farm, quest, entry, theirs, player_id, is_new)
 		if moved:
