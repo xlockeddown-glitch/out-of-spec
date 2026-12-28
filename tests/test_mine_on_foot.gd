@@ -299,3 +299,144 @@ func test_a_guest_is_served_by_the_host_on_foot() -> String:
 	if str(host.commands.execute("player_2", &"move_rover_mine", [false])) == "":
 		return _end_with("Driving out needs boarding")
 	return _end_with("")
+
+
+func test_bad_air_locks_a_walker_out_of_finds_with_the_same_words() -> String:
+	var walkers: Node = _walkers(_session())
+	var state: Node = walkers.farm
+	var day: int = GameClock.get_day_index()
+	var find: Dictionary = {}
+	for world: int in 400:
+		var today: Dictionary = MineDepth.layout(world, 1, day)
+		for one: Dictionary in today["finds"]:
+			if MineDepth.air_problem(today, str(one["id"])) != "":
+				state.world_seed = world
+				find = one
+				break
+		if not find.is_empty():
+			break
+	if find.is_empty():
+		return _end_with("No find in bad air in 400 worlds")
+	var today: Dictionary = MineDepth.layout(state.world_seed, 1, day)
+	var there: Vector3 = TunnelRock.at_in(today["grid"], find["cell"])
+	_below(state, 1, there)
+	_stand(walkers, there, there + FAR)
+	var reply: String = state.take_find(str(find["id"]), day, "player_1")
+	if reply != MineDepth.AIR_REFUSAL_TEXT:
+		return _end_with("A walker in bad air is told: %s" % reply)
+	if float(state.bad_air_until.get("player_1", 0.0)) <= GameClock.elapsed_days:
+		return _end_with("Bad air locks the walker out as it does the tractor")
+	reply = state.take_find(str(find["id"]), day, "player_1")
+	if not reply.begins_with("Bad air") and reply != MineDepth.lockout_problem(float(state.bad_air_until["player_1"]), GameClock.elapsed_days):
+		return _end_with("The lockout notice differs on foot: %s" % reply)
+	return _end_with("")
+
+
+func test_cases_are_taken_on_foot_and_not_from_far() -> String:
+	var walkers: Node = _walkers(_session())
+	var state: Node = walkers.farm
+	var day: int = GameClock.get_day_index()
+	var case_find: Dictionary = {}
+	for world: int in 400:
+		var today: Dictionary = MineDepth.layout(world, 1, day)
+		for one: Dictionary in today["finds"]:
+			if str(one["kind"]) == MineDepth.CASE and MineDepth.find_problem(today, str(one["id"]), 0.0, GameClock.elapsed_days) == "":
+				state.world_seed = world
+				case_find = one
+				break
+		if not case_find.is_empty():
+			break
+	if case_find.is_empty():
+		return _end_with("No open case find in 400 worlds")
+	var today: Dictionary = MineDepth.layout(state.world_seed, 1, day)
+	var there: Vector3 = TunnelRock.at_in(today["grid"], case_find["cell"])
+	_below(state, 1, there)
+	_stand(walkers, there + Vector3(40.0, 0.0, 0.0), there)
+	if state.take_find(str(case_find["id"]), day, "player_1") == "":
+		return _end_with("A case is not taken from too far, tractor near")
+	_stand(walkers, there, there + Vector3(40.0, 0.0, 0.0))
+	var reply: String = state.take_find(str(case_find["id"]), day, "player_1")
+	if reply != "" and not MineDepth.is_case_fallback_reply(reply):
+		return _end_with("A case on foot: %s" % reply)
+	return _end_with("")
+
+
+func test_a_tractor_beside_a_walker_never_traps_getting_in() -> String:
+	var walkers: Node = _walkers(_session())
+	var state: Node = walkers.farm
+	_below(state, 0, Vector3.ZERO)
+	var at: Vector3 = _floor_beside(walkers)
+	# The tractor sits right on the walker, and then a metre off: getting in works from both.
+	for gap: float in [0.0, 1.0]:
+		state.rover_transforms[TUNNEL] = Transform3D(Basis.IDENTITY, at)
+		if walkers.get_out("player_1", at.x + gap, at.z) != "":
+			state.rover_transforms[TUNNEL] = Transform3D(Basis.IDENTITY, at - Vector3(gap, 0.0, 0.0))
+			if walkers.get_out("player_1", at.x, at.z) != "":
+				return _end_with("Could not get out with the tractor %.1f m off" % gap)
+		if walkers.get_in("player_1") != "":
+			return _end_with("Could not get in with the tractor %.1f m off" % gap)
+	return _end_with("")
+
+
+func test_a_guest_does_each_action_through_the_host() -> String:
+	var host: Node = _host()
+	var walkers: Node = _walkers(host)
+	_guest(host)
+	var state: Node = walkers.farm
+	state.crystal_ore = 100
+	state.credits = 100000
+	state.mine_props = 9
+	state.mine_fans = 9
+	var crate: Vector3 = MineDepth.crate_position()
+	_below(state, 0, crate + FAR)
+	_stand(walkers, MineDepth.fan_crate_position(), crate + FAR, "player_2")
+	var ask: Dictionary = {
+		&"buy_mine_fan": [], &"set_rover_lights": [true], &"buy_mine_props": [],
+	}
+	_stand(walkers, crate, crate + FAR, "player_2")
+	for action: StringName in ask:
+		var reply: String = str(host.commands.execute("player_2", action, ask[action]))
+		if action == &"buy_mine_fan":
+			continue
+		if reply != "":
+			return _end_with("%s for a guest on foot: %s" % [action, reply])
+	_stand(walkers, MineDepth.fan_crate_position(), crate + FAR, "player_2")
+	if str(host.commands.execute("player_2", &"buy_mine_fan", [])) != "":
+		return _end_with("A fan for a guest on foot beside the fan crate")
+	# The same asks from too far, the tractor beside the crate, are refused.
+	_stand(walkers, crate + FAR * 3.0, crate, "player_2")
+	for action: StringName in [&"buy_mine_props", &"buy_mine_fan"]:
+		if str(host.commands.execute("player_2", action, [])) == "":
+			return _end_with("%s for a far guest, tractor near, was allowed" % action)
+	# Hatches: from where they stand, not from the tractor.
+	for hatch: Array in [[MineCrawl.ID, MineCrawl.hub_position()], [VentMaze.ID, VentMaze.hub_position()]]:
+		var area: WalkArea = WalkArea.get_area(hatch[0])
+		var spawn: Vector3 = area.cell_to_world(area.spawn_cell)
+		_below(state, 0, hatch[1])
+		_stand(walkers, hatch[1] + FAR, hatch[1], "player_2")
+		if walkers._may_enter_area("player_2", area, spawn):
+			return _end_with("%s for a far guest, tractor near, was allowed" % hatch[0])
+		_stand(walkers, hatch[1], hatch[1] + FAR, "player_2")
+		if not walkers._may_enter_area("player_2", area, spawn):
+			return _end_with("%s for a guest on foot at the hatch" % hatch[0])
+	return _end_with("")
+
+
+func test_a_late_joiner_leaves_nobody_on_foot_alone() -> String:
+	var host: Node = _host()
+	var walkers: Node = _walkers(host)
+	var state: Node = host.commands.state
+	_below(state, 0, Vector3.ZERO)
+	_stand(walkers, Vector3.ZERO, Vector3.ZERO)
+	_guest(host)
+	walkers._on_player_joined("player_2")
+	# The guest comes in on the farm, not in the mine; the host's walker stays aboard-able.
+	if walkers.is_out("player_2"):
+		return _end_with("A joiner arrived on foot")
+	state.player_places["player_2"] = ["farm", 0]
+	walkers.prune_zone()
+	state.rover_zone = ""
+	walkers.prune_zone()
+	if walkers.is_out("player_1"):
+		return _end_with("The host's walker was left in a mine with no tractor")
+	return _end_with("")

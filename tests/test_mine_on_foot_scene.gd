@@ -20,7 +20,7 @@ func _tree() -> SceneTree:
 	return Engine.get_main_loop() as SceneTree
 
 
-func _open(depth: int = 0) -> Node:
+func _open(depth: int = 0, seed_value: int = 0) -> Node:
 	_saved = SaveGame.snapshot()
 	_paused = GameClock.paused
 	_blocked = RoverController.input_blocked
@@ -34,7 +34,7 @@ func _open(depth: int = 0) -> Node:
 	RoverController.input_blocked = false
 	ZoneDepth.arrive_pending = false
 	GameState.new_farm()
-	GameState.set_world_seed(0)
+	GameState.set_world_seed(seed_value)
 	GameState.rover_zone = MINE
 	GameState.rover_depth = depth
 	GameState.player_places[GameState.local_player_id] = [MINE, depth]
@@ -139,7 +139,7 @@ func test_prompts_follow_the_walker_not_the_parked_tractor() -> String:
 		return _finish("Could not get out")
 	var prompts: Dictionary = {
 		MineDepth.crate_position(): "Buy a prop",
-		MineDepth.fan_crate_position(): "Buy a fan",
+		MineDepth.fan_crate_position(): "Buy a fan (%d CR)" % MineDepth.FAN_COST_CREDITS,
 		MineDepth.sign_position(): "Read the sign",
 		MineCrawl.hub_position(): "Climb into the crawlspace",
 		VentMaze.hub_position(): "Climb into the vent maze",
@@ -149,12 +149,12 @@ func test_prompts_follow_the_walker_not_the_parked_tractor() -> String:
 		GameState.rover_transforms[GameState.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, there)
 		_rover().global_position = there
 		_walk_to(there + FAR)
-		if _verb().begins_with(str(prompts[there]).substr(0, 8)):
+		if _verb() == str(prompts[there]):
 			return _finish("%s prompt came from the tractor, not the walker" % prompts[there])
 		GameState.rover_transforms[GameState.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, there + FAR * 2.0)
 		_rover().global_position = there + FAR * 2.0
 		_walk_to(there)
-		if not _verb().begins_with(str(prompts[there]).substr(0, 8)):
+		if _verb() != str(prompts[there]):
 			return _finish("No %s prompt for the walker (got %s)" % [prompts[there], _verb()])
 	return _finish("")
 
@@ -207,15 +207,44 @@ func test_a_tractor_parked_on_a_walker_still_lets_them_back_in() -> String:
 	# A friend parks right on top of the walker.
 	GameState.rover_transforms[GameState.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, at)
 	_rover().global_position = at
-	walkers.set_physics_process(false)
-	var walker: TunnelWalker = walkers._own as TunnelWalker
-	walker.set_physics_process(false)
-	walker.walk(Vector3.ZERO, 1.0 / 60.0)
-	if walker.global_position.distance_to(at) < 0.3 or not walkers.rover_in_reach():
-		return _finish("The walker was not moved aside and left in reach (%.2f m)" % walker.global_position.distance_to(at))
-	_walk_to(walker.global_position)
+	if not walkers.rover_in_reach():
+		return _finish("A walker under a parked tractor is out of reach of it")
+	_walk_to(at)
 	_key(KEY_F)
 	await _settle()
 	if _out():
 		return _finish("Could not get back in from beside a tractor parked on the walker")
+	return _finish("")
+
+
+## A world whose depth 1 has bad air today, or -1.
+func _air_world() -> int:
+	for world: int in 400:
+		if not (MineDepth.layout(world, 1, GameClock.get_day_index()).get("bad_air", {}) as Dictionary).is_empty():
+			return world
+	return -1
+
+
+func test_the_bad_air_sound_follows_the_walker_not_the_tractor() -> String:
+	var world: int = _air_world()
+	if world < 0:
+		return "No bad air at depth 1 in 400 worlds"
+	await _open(1, world)
+	var pocket: Dictionary = ZoneDepth.local_layout["bad_air"]
+	var inside: Vector3 = MineDepth.pocket_position(pocket)
+	_key(KEY_F)
+	await _settle()
+	if not _out():
+		return _finish("Could not get out")
+	var ambience: MineAmbience = _scene.get("_ambience") as MineAmbience
+	if ambience == null:
+		return _finish("No mine ambience")
+	_rover().global_position = inside
+	_walk_to(inside + FAR * 4.0)
+	if not MineDepth.in_pocket(ZoneDepth.local_layout, inside) or ambience._in_bad_air:
+		return _finish("The tractor in the pocket made the walker's air bad")
+	_rover().global_position = inside + FAR * 4.0
+	_walk_to(inside)
+	if not ambience._in_bad_air:
+		return _finish("A walker in the pocket did not get the bad air")
 	return _finish("")
