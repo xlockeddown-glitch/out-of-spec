@@ -447,20 +447,28 @@ func test_a_late_joiner_leaves_nobody_on_foot_alone() -> String:
 
 # --- Every walker action goes through the host's rules (review round) -------------------
 
-## The seed and the spot a job needs, or {} if the world has none. `name` is a job below.
+## The fixture a job needs, rebuilt each time it is called, or {} if the world has none. `name` is
+## a job below. Keys: args, spot, depth, action (the host command), and for the checks `kind`
+## (a find's kind) and `id` (a hazard's id).
 func _prepare(state: Node, name: String) -> Dictionary:
 	var day: int = GameClock.get_day_index()
 	state.credits = 100000
 	state.crystal_ore = 100
 	state.mine_props = 9
 	state.mine_fans = 9
+	state.camp_supplies = 0
+	state.finds_taken = {}
+	state.rooms_shored = {}
+	state.air_cleared = {}
+	state.charges_safe = {}
+	state.lifts_repaired = {}
 	match name:
 		"buy_mine_props":
 			state.mine_props = 0
-			return { "args": [], "spot": MineDepth.crate_position(), "depth": 0, "strict": true }
+			return { "args": [], "spot": MineDepth.crate_position(), "depth": 0 }
 		"buy_mine_fan":
 			state.mine_fans = 0
-			return { "args": [], "spot": MineDepth.fan_crate_position(), "depth": 0, "strict": true }
+			return { "args": [], "spot": MineDepth.fan_crate_position(), "depth": 0 }
 		"shore_room", "clear_bad_air", "make_charge_safe":
 			var key: String = { "shore_room": "rockfalls", "clear_bad_air": "bad_air", "make_charge_safe": "charges" }[name]
 			var found: Array = _hazard(state, key)
@@ -472,25 +480,28 @@ func _prepare(state: Node, name: String) -> Dictionary:
 				there = MineDepth.pocket_position(hazard)
 			elif key == "charges":
 				there = MineDepth.charge_position(hazard)
-			return { "args": [hazard["id"], day], "spot": there, "depth": 1, "strict": true }
+			return { "args": [hazard["id"], day], "spot": there, "depth": 1, "id": str(hazard["id"]) }
 		"take_find", "take_find_result", "take_case":
 			for world: int in 400:
 				var today: Dictionary = MineDepth.layout(world, 1, day)
 				for one: Dictionary in today["finds"]:
 					if (str(one["kind"]) == MineDepth.CASE) == (name == "take_case") and MineDepth.find_problem(today, str(one["id"]), 0.0, GameClock.elapsed_days) == "":
 						state.world_seed = world
-						return { "args": [str(one["id"]), day], "spot": TunnelRock.at_in(today["grid"], one["cell"]), "depth": 1, "strict": false, "action": &"take_find" if name == "take_case" else StringName(name) }
+						return { "args": [str(one["id"]), day], "spot": TunnelRock.at_in(today["grid"], one["cell"]), "depth": 1, "kind": str(one["kind"]), "action": &"take_find" if name == "take_case" else StringName(name) }
 			return {}
-		"repair_lift", "use_lift":
-			var lift: Vector3 = ZoneDepth.lift_position(ZoneDepth.LIFT_EVERY)
-			return { "args": [] if name == "repair_lift" else [0], "spot": lift, "depth": ZoneDepth.LIFT_EVERY, "strict": false }
+		"repair_lift":
+			return { "args": [], "spot": ZoneDepth.lift_position(ZoneDepth.LIFT_EVERY), "depth": ZoneDepth.LIFT_EVERY }
+		"use_lift":
+			# The lift down there is mended, so the ride up is on offer.
+			state.lifts_repaired = { MineDepth.ZONE: [ZoneDepth.LIFT_EVERY] }
+			return { "args": [0], "spot": ZoneDepth.lift_position(ZoneDepth.LIFT_EVERY), "depth": ZoneDepth.LIFT_EVERY }
 		"change_depth":
-			return { "args": [1], "spot": MineDepth.hatch_position(), "depth": 0, "strict": false }
+			return { "args": [1], "spot": MineDepth.hatch_position(), "depth": 0 }
 		"buy_camp_supplies":
 			state.camps_open.append(ZONE)
-			return { "args": [], "spot": Camp.position(ZONE), "depth": 0, "strict": true }
+			return { "args": [], "spot": Camp.position(ZONE), "depth": 0 }
 		"set_rover_lights":
-			return { "args": [true], "spot": Vector3.ZERO, "depth": 0, "strict": true, "anywhere": true }
+			return { "args": [true], "spot": Vector3.ZERO, "depth": 0, "anywhere": true }
 	return {}
 
 
@@ -501,34 +512,127 @@ const JOBS: Array[String] = [
 ]
 
 
-## One walker, `who`, asks the host for each job: from the spot (allowed past the gate) and from
-## 40 m off with the tractor beside them (refused).
+## What a job's host reply says: a find result's own text and success, or the text itself.
+func _reply_text(reply: Variant) -> String:
+	if reply is Dictionary:
+		return str((reply as Dictionary).get("text", ""))
+	return str(reply)
+
+
+## True for the host's "too far" refusals, in the tractor's or the walker's words.
+func _is_reach_refusal(text: String) -> bool:
+	var low: String = text.to_lower()
+	return low.contains("too far") or low.contains("walk closer")
+
+
+## The farm numbers a job may change; equal before and after a refused ask.
+func _numbers(state: Node, walkers: Node, who: String) -> String:
+	return var_to_str([state.credits, state.crystal_ore, state.mine_props, state.mine_fans, state.camp_supplies,
+		state.rover_depth, state.finds_taken, state.rooms_shored, state.air_cleared, state.charges_safe,
+		state.lifts_repaired, walkers.suit_lamps.get(who, null)])
+
+
+## "" if the job really happened after an allowed ask: its own state change, by name.
+func _happened(state: Node, walkers: Node, name: String, job: Dictionary, reply: Variant, before: Dictionary, who: String) -> String:
+	var day: int = GameClock.get_day_index()
+	var depth: int = int(job["depth"])
+	var text: String = _reply_text(reply)
+	match name:
+		"buy_mine_props":
+			if state.mine_props != before["props"] + MineDepth.PROPS_PER_BUY or state.crystal_ore != before["ore"] - MineDepth.PROP_COST_ORE:
+				return "props %d -> %d, ore %d -> %d" % [before["props"], state.mine_props, before["ore"], state.crystal_ore]
+		"buy_mine_fan":
+			if state.mine_fans != before["fans"] + MineDepth.FANS_PER_BUY or state.credits != before["credits"] - MineDepth.FAN_COST_CREDITS:
+				return "fans %d -> %d, credits %d -> %d" % [before["fans"], state.mine_fans, before["credits"], state.credits]
+		"shore_room":
+			if MineDepth.shored_today(state.rooms_shored, day, depth).size() != 1 or state.mine_props != before["props"] - MineDepth.PROPS_PER_ROOM:
+				return "the room was not shored or no props were spent"
+		"clear_bad_air":
+			if MineDepth.air_cleared_today(state.air_cleared, day, depth).size() != 1:
+				return "the bad air is still there"
+		"make_charge_safe":
+			if MineDepth.charges_safe_today(state.charges_safe, day, depth).size() != 1:
+				return "the charge is not safe"
+		"take_find", "take_find_result", "take_case":
+			if ZoneDepth.taken_today(state.finds_taken, MineDepth.ZONE, day).size() != 1:
+				return "the find was not taken"
+			if name == "take_find_result":
+				if not (reply is Dictionary) or (reply as Dictionary).get("ok", null) != true:
+					return "the result's ok field is not true: %s" % str(reply)
+			elif name == "take_find":
+				if text != "":
+					return "text %s" % text
+				var pay: Dictionary = MineDepth.reward(str(job["kind"]), 1)
+				if state.credits != before["credits"] + int(pay.get("credits", 0)) or state.crystal_ore != before["ore"] + int(pay.get("crystal_ore", 0)):
+					return "the find paid nothing like %s" % str(pay)
+			elif text != "" and not MineDepth.is_case_fallback_reply(text):
+				return "text %s" % text
+		"repair_lift":
+			var cost: Vector2i = ZoneDepth.lift_cost(depth)
+			if not state.is_lift_repaired(MineDepth.ZONE, depth) or state.credits != before["credits"] - cost.x or state.crystal_ore != before["ore"] - cost.y:
+				return "the lift is not repaired for its price"
+		"use_lift":
+			if state.rover_depth != 0:
+				return "the tractor is still at depth %d" % state.rover_depth
+		"change_depth":
+			if state.rover_depth != 1:
+				return "the tractor is at depth %d, not 1" % state.rover_depth
+		"buy_camp_supplies":
+			if state.camp_supplies != before["camp"] + 1 or state.credits != before["credits"] - Camp.SUPPLY_COST_CREDITS:
+				return "supplies %d, credits %d" % [state.camp_supplies, state.credits]
+		"set_rover_lights":
+			if walkers.suit_lamps.get(who, false) != true:
+				return "the suit lamp is not on"
+	if name != "take_find_result" and name != "take_case" and name != "take_find" and text != "":
+		return "text %s" % text
+	return ""
+
+
+## One walker, `who`, asks the host for each job through host.commands.execute. First from 40 m
+## off with the tractor beside the spot, on a freshly built fixture: it must be refused for
+## reach, and nothing may change. Then the fixture is built again and the ask is made from the
+## spot: it must really happen. Every failure is gathered, so one run shows all of them.
 func _every_job_through_the_host(who: String) -> String:
 	var host: Node = _host()
 	var walkers: Node = _walkers(host)
 	_guest(host)
 	var state: Node = walkers.farm
+	var problems: Array[String] = []
 	for name: String in JOBS:
 		var job: Dictionary = _prepare(state, name)
 		if job.is_empty():
 			return _end_with("%s: nothing to try in 400 worlds" % name)
 		var action: StringName = job.get("action", StringName(name))
 		var spot: Vector3 = job["spot"]
+		if not job.has("anywhere"):
+			_below(state, job["depth"], spot)
+			_stand(walkers, spot + Vector3(40.0, 0.0, 0.0), spot, who)
+			var kept: String = _numbers(state, walkers, who)
+			var far: Variant = host.commands.execute(who, action, job["args"])
+			var far_text: String = _reply_text(far)
+			if far_text == WalkersScript.REFUSAL or far_text.begins_with("On foot"):
+				problems.append("%s for %s from 40 m off was refused as on foot, not for reach: %s" % [name, who, far_text])
+			elif not _is_reach_refusal(far_text):
+				problems.append("%s for %s from 40 m off, tractor beside the spot, got %s, not a reach refusal" % [name, who, str(far)])
+			if far is Dictionary and (far as Dictionary).get("ok", null) != false:
+				problems.append("%s for %s from 40 m off: the result's ok field is not false" % [name, who])
+			if _numbers(state, walkers, who) != kept:
+				problems.append("%s for %s from 40 m off changed the farm" % [name, who])
+		job = _prepare(state, name)
+		spot = job["spot"]
 		_below(state, job["depth"], spot)
-		_stand(walkers, spot, spot + FAR, who)
-		var reply: String = str(host.commands.execute(who, action, job["args"]))
-		if reply == WalkersScript.REFUSAL or reply.begins_with("On foot"):
-			return _end_with("%s for %s on foot at the spot was refused as on foot: %s" % [name, who, reply])
-		if job["strict"] and reply != "" and not (action == &"take_find" and MineDepth.is_case_fallback_reply(reply)):
-			return _end_with("%s for %s on foot at the spot: %s" % [name, who, reply])
-		if job.has("anywhere"):
+		_stand(walkers, spot, spot + Vector3(40.0, 0.0, 0.0), who)
+		walkers.suit_lamps.erase(who)
+		var before: Dictionary = { "credits": state.credits, "ore": state.crystal_ore, "props": state.mine_props, "fans": state.mine_fans, "camp": state.camp_supplies }
+		var reply: Variant = host.commands.execute(who, action, job["args"])
+		var text: String = _reply_text(reply)
+		if text == WalkersScript.REFUSAL or text.begins_with("On foot"):
+			problems.append("%s for %s on foot at the spot was refused as on foot: %s" % [name, who, text])
 			continue
-		_below(state, job["depth"], spot)
-		_stand(walkers, spot + Vector3(40.0, 0.0, 0.0), spot, who)
-		reply = str(host.commands.execute(who, action, job["args"]))
-		if reply == "":
-			return _end_with("%s for %s from 40 m off, tractor beside the spot, was allowed" % [name, who])
-	return _end_with("")
+		var why: String = _happened(state, walkers, name, job, reply, before, who)
+		if why != "":
+			problems.append("%s for %s at the spot did not happen: %s (reply %s)" % [name, who, why, str(reply)])
+	return _end_with("; ".join(problems))
 
 
 func test_every_mine_action_goes_through_the_host_for_the_host_on_foot() -> String:
