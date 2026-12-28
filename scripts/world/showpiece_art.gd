@@ -658,7 +658,7 @@ static func build_clock(root: Node3D, arms_m: Dictionary[String, float]) -> Dict
 	for moon: String in arms_m:
 		var arm := Node3D.new()
 		arm.name = moon.capitalize()
-		arm.position.y = 1.54 if moon == Shuttle.PHOBOS else 1.50
+		arm.position.y = PHOBOS_ARM_Y if moon == Shuttle.PHOBOS else DEIMOS_ARM_Y
 		root.add_child(arm)
 		var reach: float = arms_m[moon]
 		if moon == Shuttle.PHOBOS:
@@ -851,27 +851,44 @@ static func _draw_clock_mars(kit: RoundKit) -> void:
 	kit.frame = Transform3D.IDENTITY
 
 
-static func _draw_phobos_arm(kit: RoundKit, reach: float) -> void:
-	kit.can(0.16, 0.16, 0.055, BRASS_MID, Vector3(0.0, -0.01, 0.0), Vector3.ZERO, 12, 0.01)
+## Where each clock arm sits on the spindle. Phobos is the upper one: its tube runs at least 2 cm
+## clear of Deimos's (checked by test) at any bearing, as do the two hubs.
+const PHOBOS_ARM_Y: float = 1.60
+const DEIMOS_ARM_Y: float = 1.50
+const PHOBOS_TUBE_M: float = 0.030
+const DEIMOS_TUBE_M: float = 0.028
+
+
+## The middle line of each arm's tube, in the arm's own frame (+Z along the arm, y up).
+static func phobos_arm_path(reach: float) -> Array[Vector3]:
 	var knots: Array[Vector3] = [
 		Vector3(0.0, 0.06, 0.12),
 		Vector3(0.0, 0.065, reach * 0.42),
 		Vector3(0.0, 0.08, reach * 0.80),
 		Vector3(0.0, 0.15, reach),
 	]
-	kit.tube(RoundKit.curve(knots, 4), 0.030, BRASS_HI, 8, 0.72)
-	kit.can(0.058, 0.080, 0.042, BRASS_MID, Vector3(0.0, 0.135, reach), Vector3.ZERO, 10, 0.008)
+	return RoundKit.curve(knots, 4)
 
 
-static func _draw_deimos_arm(kit: RoundKit, reach: float) -> void:
-	kit.can(0.19, 0.19, 0.05, BRASS_LOW, Vector3(0.0, 0.0, 0.0), Vector3.ZERO, 12, 0.01)
+static func deimos_arm_path(reach: float) -> Array[Vector3]:
 	var knots: Array[Vector3] = [
 		Vector3(0.0, 0.065, 0.15),
 		Vector3(0.0, 0.07, reach * 0.38),
 		Vector3(0.0, 0.095, reach * 0.76),
 		Vector3(0.0, 0.25, reach),
 	]
-	kit.tube(RoundKit.curve(knots, 5), 0.028, BRASS_MID, 8, 0.70)
+	return RoundKit.curve(knots, 5)
+
+
+static func _draw_phobos_arm(kit: RoundKit, reach: float) -> void:
+	kit.can(0.16, 0.16, 0.055, BRASS_MID, Vector3(0.0, -0.01, 0.0), Vector3.ZERO, 12, 0.01)
+	kit.tube(phobos_arm_path(reach), PHOBOS_TUBE_M, BRASS_HI, 8, 0.72)
+	kit.can(0.058, 0.080, 0.042, BRASS_MID, Vector3(0.0, 0.135, reach), Vector3.ZERO, 10, 0.008)
+
+
+static func _draw_deimos_arm(kit: RoundKit, reach: float) -> void:
+	kit.can(0.19, 0.19, 0.05, BRASS_LOW, Vector3(0.0, 0.0, 0.0), Vector3.ZERO, 12, 0.01)
+	kit.tube(deimos_arm_path(reach), DEIMOS_TUBE_M, BRASS_MID, 8, 0.70)
 	kit.can(0.048, 0.068, 0.038, BRASS_HI, Vector3(0.0, 0.235, reach), Vector3.ZERO, 10, 0.008)
 
 

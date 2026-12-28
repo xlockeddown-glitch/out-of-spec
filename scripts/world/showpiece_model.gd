@@ -186,7 +186,7 @@ func _move_water() -> void:
 		_drops.multimesh.set_instance_transform(i, drop_transform(i, _clock_s, up))
 
 
-## Where drop i is, and how it is turned, at clock_s seconds. A real turn (determinant +1),
+## Where drop i is, and how it is turned, at clock_s seconds. A real turn, not a mirror (the determinant is positive: the puff cubed),
 ## never a mirror: the drop's own model is lit from outside.
 static func drop_transform(i: int, clock_s: float, up: float) -> Transform3D:
 	const STREAMS: int = 6

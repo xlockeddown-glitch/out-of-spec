@@ -279,6 +279,10 @@ func test_each_model_fits_its_ground() -> String:
 		model._move(0.4)
 		if not model.is_busy():
 			problems.append("%s: a press shows." % id)
+		if id == "moon_clock":
+			var gap: float = _arm_gap()
+			if gap < 0.02:
+				problems.append("The clock arms are only %f m apart where they cross, wanted 0.02." % gap)
 		model.free()
 	return "\n".join(problems)
 
@@ -315,6 +319,41 @@ func test_triangle_limits_spider_span_and_drops() -> String:
 							break
 		model.free()
 	return "\n".join(problems)
+
+
+## The smallest clear air, m, between the two clock arms turned to the same bearing: tube to tube,
+## each arm to the other's moon and each tube to the other arm's hub.
+func _arm_gap() -> float:
+	var p_reach: float = ShowpieceModel.ARMS_M["phobos"]
+	var d_reach: float = ShowpieceModel.ARMS_M["deimos"]
+	var ph: Array[Vector3] = ShowpieceArt.phobos_arm_path(p_reach)
+	var de: Array[Vector3] = ShowpieceArt.deimos_arm_path(d_reach)
+	var lift_p := Vector3(0.0, ShowpieceArt.PHOBOS_ARM_Y, 0.0)
+	var lift_d := Vector3(0.0, ShowpieceArt.DEIMOS_ARM_Y, 0.0)
+	var gap: float = INF
+	for a: Vector3 in ph:
+		for b: Vector3 in de:
+			gap = minf(gap, (a + lift_p).distance_to(b + lift_d) - ShowpieceArt.PHOBOS_TUBE_M - ShowpieceArt.DEIMOS_TUBE_M)
+	# Moons (largest reach about 0.19 and 0.11 m) against the other arm's tube.
+	var p_moon := Vector3(0.0, 0.25, p_reach) + lift_p
+	var d_moon := Vector3(0.0, 0.35, d_reach) + lift_d
+	for b: Vector3 in de:
+		gap = minf(gap, (b + lift_d).distance_to(p_moon) - 0.19 - ShowpieceArt.DEIMOS_TUBE_M)
+	for a: Vector3 in ph:
+		gap = minf(gap, (a + lift_p).distance_to(d_moon) - 0.11 - ShowpieceArt.PHOBOS_TUBE_M)
+	# Hubs: flat drums on the spindle, radius and height as drawn.
+	for b: Vector3 in de:
+		gap = minf(gap, _gap_to_drum(b + lift_d, 0.08, ShowpieceArt.PHOBOS_ARM_Y - 0.01, 0.055) - ShowpieceArt.DEIMOS_TUBE_M)
+	for a: Vector3 in ph:
+		gap = minf(gap, _gap_to_drum(a + lift_p, 0.095, ShowpieceArt.DEIMOS_ARM_Y, 0.05) - ShowpieceArt.PHOBOS_TUBE_M)
+	return gap
+
+
+## How far a point is from an upright drum on the spindle (radius r, middle height y, height h).
+func _gap_to_drum(at: Vector3, r: float, y: float, h: float) -> float:
+	var out_r: float = maxf(Vector2(at.x, at.z).length() - r, 0.0)
+	var out_y: float = maxf(absf(at.y - y) - h * 0.5, 0.0)
+	return Vector2(out_r, out_y).length()
 
 
 ## What each piece takes up as it is made, m: its lowest corner and its size.
