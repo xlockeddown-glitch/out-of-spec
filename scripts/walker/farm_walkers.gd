@@ -14,6 +14,7 @@ const JUMP_M: float = 4.0
 ## Farther than this from where it was, this screen's own was moved by the host.
 const MOVED_M: float = 0.5
 
+var shovel: FarmShovel
 var rover: RoverController
 var camera: IsoCamera
 ## Returns the RoverController for a rover_id on this farm, or null.
@@ -204,6 +205,8 @@ func keep_above_ground() -> void:
 
 
 func _process(delta: float) -> void:
+	if _own != null and shovel != null:
+		_own.model.shovel_pose(shovel.pose, rover.ground)
 	for player_id: String in _riders.keys():
 		if CoopWalkers.driving.has(player_id):
 			continue

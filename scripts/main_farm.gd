@@ -806,6 +806,7 @@ func _setup_hint_and_prompt() -> void:
 	_hover_hint.get_parent().add_child(_toolbar)
 	_shovel = FarmShovel.new()
 	_shovel.bar = _toolbar
+	_walkers.shovel = _shovel
 	_shovel.refused.connect(_say_now_and_then)
 	_shovel.digging.connect(func() -> void: _dig_pressed_msec = Time.get_ticks_msec())
 	add_child(_shovel)
