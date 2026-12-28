@@ -318,3 +318,225 @@ func test_a_hub_verb_beside_the_parked_tractor_is_not_drawn_over_the_tank_prompt
 	if shown == 0:
 		return _finish("No tank prompt was offered to check against")
 	return _finish("")
+
+
+func test_mine_seams_switch_prompt_and_disappear_for_both_players() -> String:
+	await _open(1)
+	var seams: Array[Dictionary] = _scene.get("_seams")
+	var props: ZoneDepthProps = _scene.get("_depth_props")
+	if seams.size() != 3:
+		return _finish("Missing seams from the tractor")
+	var start: Vector3 = _rover().global_position
+	var at: Vector3 = TunnelRock.at(seams[0].cell)
+	_rover().global_position = at
+	_scene.call("_process", 0.0)
+	if _verb() != "Get out to mine this" or _scene.verb_target().action != &"get_out_in":
+		return _finish("Wrong tractor prompt. " + _verb())
+	_rover().global_position = start
+	_key(KEY_F)
+	await _settle()
+	if not _out():
+		return _finish("Could not get out")
+	_walk_to(at)
+	if _verb() != "Mine the seam":
+		return _finish("Wrong walker prompt. " + _verb())
+	var charges: Array = ZoneDepth.local_layout.charges
+	ZoneDepth.local_layout.charges = [{"id": "c0", "cell": seams[0].cell, "safe": false}]
+	var hazard: Dictionary = _scene.call("_mine_near")
+	ZoneDepth.local_layout.charges = charges
+	if hazard.get("kind") != ColonyMine.CHARGE:
+		return _finish("A seam hid the charge prompt")
+	_key(KEY_E)
+	await _settle()
+	if props.find_node(seams[0].id).visible or not _said("You mined the seam."):
+		return _finish("Mining did not hide the seam or tell the walker")
+	GameState.finds_taken = ZoneDepth.with_taken(GameState.finds_taken, MINE, GameClock.get_day_index(), seams[1].id)
+	GameState.finds_changed.emit()
+	return _finish("A friend's seam stayed visible" if props.find_node(seams[1].id).visible else "")
+
+
+## A real press, through the window, not a call on the scene.
+func _press(code: Key) -> void:
+	for down: bool in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = code
+		event.physical_keycode = code
+		event.pressed = down
+		_tree().root.push_input(event)
+	await _settle()
+
+
+func _park(at: Vector3) -> void:
+	GameState.rover_transforms[GameState.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, at)
+	_rover().global_position = at
+
+
+func _seam(index: int) -> Dictionary:
+	return (_scene.get("_seams") as Array[Dictionary])[index]
+
+
+func test_a_walker_walks_up_to_a_seam_and_mines_it_with_real_keys() -> String:
+	await _open(1, 0, true)
+	await _press(KEY_F)
+	if not _out():
+		return _finish("F through the window did not get out")
+	var walker: Walker = _walkers()._own
+	var at: Vector3 = TunnelRock.at(_seam(0).cell)
+	# Two cells back along the passage, out of reach, then on foot up to the seam.
+	var from := Vector3.INF
+	for way: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+		var cells: Array = [_seam(0).cell + way, _seam(0).cell + way * 2]
+		if cells.all(func(cell: Vector2i) -> bool: return not HandMining._rock_at(ZoneDepth.local_layout.grid, cell)):
+			from = TunnelRock.at(cells[1])
+	if not from.is_finite():
+		return _finish("No open passage to the seam in this world")
+	_walk_to(from)
+	if _verb() == "Mine the seam":
+		return _finish("The seam is offered from %.1f m" % from.distance_to(at))
+	var keys := Vector2(walker.camera.global_basis.x.dot((at - from).normalized()), 0.0)
+	var back := Vector3(walker.camera.global_basis.z.x, 0.0, walker.camera.global_basis.z.z).normalized()
+	keys.y = back.dot((at - from).normalized())
+	var held: Dictionary = {&"rover_steer_left": -keys.x, &"rover_steer_right": keys.x, &"rover_forward": -keys.y, &"rover_reverse": keys.y}
+	for action: StringName in held:
+		if held[action] > 0.02:
+			Input.action_press(action, held[action])
+	for frame: int in 400:
+		await _tree().physics_frame
+		if walker.global_position.distance_to(at) < 0.6:
+			break
+	for action: StringName in held:
+		Input.action_release(action)
+	await _settle()
+	var gap: float = walker.global_position.distance_to(at)
+	if gap > 0.8:
+		return _finish("Something stopped the walker %.1f m from the middle of the seam's place" % gap)
+	var stone: int = GameState.stone
+	await _press(KEY_E)
+	if GameState.stone != stone + 2 or not _said("You mined the seam."):
+		return _finish("E did not mine the seam: %s" % [_hud()._log_lines])
+	await _press(KEY_E)
+	return _finish("" if GameState.stone == stone + 2 else "The same seam paid twice")
+
+
+func test_a_seam_out_of_your_league_gives_a_reason_and_no_key() -> String:
+	await _open(2)
+	_key(KEY_F)
+	await _settle()
+	_walk_to(TunnelRock.at(_seam(2).cell))
+	var target: Dictionary = _scene.verb_target()
+	if target.get("verb") != "Requires Hand Mining 16." or target.get("action") != &"":
+		return _finish("Wrong reason, or a key beside it: %s" % target)
+	_walk_to(TunnelRock.at(_seam(0).cell))
+	return _finish("" if _scene.verb_target().get("action", &"interact") != &"" else "A seam that can be mined lost its key")
+
+
+func test_a_seam_you_cannot_mine_hides_nothing_you_can_use() -> String:
+	await _open(3)
+	var layout: Dictionary = ZoneDepth.local_layout
+	var old: Array = layout.finds
+	var at: Vector3 = TunnelRock.at(_seam(2).cell)
+	var beside: Vector2i = _seam(2).cell
+	var find: Dictionary = old[0].duplicate()
+	find.cell = beside
+	# A find at the same place: the seam is listed last, so stand the walker nearer to the seam.
+	for way: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+		if not HandMining._rock_at(layout.grid, beside + way):
+			find.cell = beside + way
+	layout.finds = [find]
+	var start: Vector3 = _rover().global_position
+	_park(at)
+	_scene.call("_process", 0.0)
+	var aboard: Dictionary = _scene.call("_mine_near")
+	_park(start)
+	_key(KEY_F)
+	await _settle()
+	_walk_to(at)
+	var on_foot: Dictionary = _scene.call("_mine_near")
+	layout.finds = old
+	if aboard.get("id") != find.id:
+		return _finish("From the tractor a seam hides a find in reach: %s" % aboard)
+	if on_foot.get("id") != find.id:
+		return _finish("A seam that cannot be mined yet hides a find: %s" % on_foot)
+	return _finish("")
+
+
+func test_a_seam_from_the_tractor_leaves_the_lift_and_the_tow() -> String:
+	await _open(3)
+	var seam: Dictionary = _seam(0)
+	var cell: Vector2i = seam.cell
+	var finds: Array = ZoneDepth.local_layout.finds
+	ZoneDepth.local_layout.finds = []
+	# No drawn seam is this near a lift: put one there, as the scene would see it.
+	var lift: Vector3 = ZoneDepth.lift_position(3)
+	_park(lift)
+	var grid: PackedStringArray = ZoneDepth.local_layout.grid
+	for y: int in grid.size():
+		for x: int in grid[y].length():
+			if TunnelRock.at_in(grid, Vector2i(x, y)).distance_to(lift) < 1.0:
+				seam.cell = Vector2i(x, y)
+	_scene.call("_process", 0.0)
+	var near_lift: Dictionary = _scene.call("_mine_near")
+	seam.cell = cell
+	_park(TunnelRock.at(cell))
+	_scene.call("_process", 0.0)
+	var hint: String = _verb()
+	GameState.rover_fuel[GameState.TUNNEL_ROVER] = 0.0
+	_scene.call("_process", 0.0)
+	var flat: String = _verb()
+	ZoneDepth.local_layout.finds = finds
+	if near_lift.get("kind", "") in ["", "seam"]:
+		return _finish("From the tractor a seam hides the lift: %s" % near_lift)
+	if hint != "Get out to mine this":
+		return _finish("No hint from the tractor: " + hint)
+	if not flat.begins_with("Call tow"):
+		return _finish("An empty tractor beside a seam cannot call a tow: " + flat)
+	return _finish("")
+
+
+func test_the_way_out_named_on_a_pad_is_the_menu() -> String:
+	await _open(1)
+	_park(TunnelRock.at(_seam(0).cell))
+	_scene.call("_process", 0.0)
+	var device: Controls.Device = Controls.last_device
+	var present: bool = Controls.pad_present_override
+	Controls.pad_present_override = true
+	Controls.last_device = Controls.Device.PAD
+	var pad: Dictionary = _scene.verb_target()
+	Controls.last_device = device
+	Controls.pad_present_override = present
+	if pad.get("verb") != "[LB + RB] Get out to mine this" or pad.get("action") != &"":
+		return _finish("On a pad the hint names a button that only works the lights: %s" % pad)
+	return _finish("")
+
+
+func test_dust_and_dark_keep_off_a_seam_until_it_is_mined() -> String:
+	await _open(1)
+	var at: Vector3 = TunnelRock.at(_seam(0).cell)
+	var before: bool = at in (_scene.call("_mood_spots") as Array)
+	GameState.finds_taken = ZoneDepth.with_taken(GameState.finds_taken, MINE, GameClock.get_day_index(), _seam(0).id)
+	var after: bool = at in (_scene.call("_mood_spots") as Array)
+	return _finish("" if before and not after else "Kept clear before %s, after %s" % [before, after])
+
+
+func test_a_new_day_brings_the_seams_back_for_a_walker() -> String:
+	await _open(1)
+	_key(KEY_F)
+	await _settle()
+	_walk_to(TunnelRock.at(_seam(0).cell))
+	_key(KEY_E)
+	await _settle()
+	var yesterday: String = _seam(0).id
+	var day: int = GameClock.get_day_index()
+	GameClock.elapsed_days += 1.0
+	ZoneDepth.follow(1, GameState.world_seed, day + 1, MINE, GameState.basalt_cleared)
+	_scene.free()
+	_scene = MineScene.instantiate()
+	_tree().root.add_child(_scene)
+	await _settle()
+	for index: int in 3:
+		if not (_scene.get("_depth_props") as ZoneDepthProps).find_node(_seam(index).id).visible:
+			return _finish("Seam %d is still empty the next day" % index)
+	var stone: int = GameState.stone
+	if (await FarmCommands.request(&"take_find", [yesterday, day])) == "" or GameState.stone != stone:
+		return _finish("Yesterday's seam paid today")
+	return _finish("")

@@ -29,6 +29,9 @@ const CHARGE_SAFE_GREY := Color(0.45, 0.47, 0.50)
 const RUBBLE_SCALE: float = 2.2
 ## How far north of its cell's middle a floor plan's sign stands [PLACEHOLDER].
 const PLAN_SIGN_BACK_M: float = 1.0
+## How far a seam's middle stands from the rock, and its lumps: along the rock, out from it, scale [PLACEHOLDER].
+const SEAM_OUT_M: float = 0.45
+const SEAM_LUMPS: Array[Vector3] = [Vector3(0.0, 0.0, 2.1), Vector3(-0.85, 0.12, 1.4), Vector3(0.8, 0.2, 1.2)]
 const ARCH_SPAN_M: float = 3.0
 const ARCH_HEIGHT_M: float = 2.2
 ## Each depth below 1 is this much darker, to a floor [PLACEHOLDER].
@@ -77,7 +80,10 @@ func _build_zone() -> void:
 	_decor.name = "MineDecor"
 	_rover.get_parent().add_child(_decor)
 	if _below:
-		_depth_props.build_finds(ZoneDepth.local_layout, _taken_today(), MineDepth.NAMES)
+		_seams = HandMining.zone_seams(MineDepth.ZONE, GameState.world_seed, _built_depth, _built_day)
+		_depth_props.build_finds({"finds": ZoneDepth.local_layout.finds + _seams}, _taken_today(), MineDepth.NAMES)
+		for seam: Dictionary in _seams:
+			_set_against_rock(seam)
 		_build_cases(ZoneDepth.local_layout)
 		_build_gear(ZoneDepth.local_layout)
 		for fall: Dictionary in ZoneDepth.local_layout.get("rockfalls", []):
@@ -114,13 +120,15 @@ func _build_zone() -> void:
 	_ambience.apply(_built_depth, headlights)
 
 
-## The hazards too: rockfalls, old charges and bad air.
+## The hazards too: rockfalls, old charges and bad air. And the seams still to mine.
 func _mood_spots() -> Array[Vector3]:
 	var data: Dictionary = ZoneDepth.local_layout
 	var spots: Array[Vector3] = super()
 	var things: Array = data.get("rockfalls", []) + data.get("charges", [])
 	if not (data.get("bad_air", {}) as Dictionary).is_empty():
 		things.append(data["bad_air"])
+	var taken: Array = _taken_today()
+	things += _seams.filter(func(seam: Dictionary) -> bool: return not seam.id in taken)
 	for thing: Dictionary in things:
 		spots.append(TunnelRock.at_in(data["grid"], thing["cell"]))
 	return spots
@@ -432,7 +440,27 @@ func _at_exit() -> bool:
 func verb_target() -> Dictionary:
 	if _walker_at_gate():
 		return {}
-	return super.verb_target()
+	var target: Dictionary = super.verb_target()
+	if _hub_near.get("kind") != "seam" or not target.has("action"):
+		return target
+	if _on_foot():
+		if _seam_problem(_hub_near.id) != "":
+			target.action = &""  # A reason, with no key to press.
+	elif Controls.shown_pad():
+		# Aboard, the pad's button for this works the lights. Getting out is in the actions menu.
+		target.verb = "[%s] %s" % [ActionsMenuUI.CHORD_TEXT, target.verb]
+		target.action = &""
+	else:
+		target.action = &"get_out_in"
+	return target
+
+
+## What the walker still needs to mine this seam, or "".
+func _seam_problem(seam_id: String) -> String:
+	for seam: Dictionary in _seams:
+		if seam.id == seam_id:
+			return HandMining.problem(GameState, seam.node, GameState.local_player_id)
+	return ""
 
 
 ## The way down, the lift, the vent hatch or the crawl hatch nearest to `at`, or "".
@@ -455,6 +483,24 @@ static func nearest_hub_hatch(at: Vector3) -> String:
 			best = kinds[i]
 			best_d = d
 	return best
+
+
+## Draws a seam as the crawlspace's own deposit, three lumps of it at the foot of the rock beside it.
+## Look only: nothing here has a collision.
+func _set_against_rock(seam: Dictionary) -> void:
+	var node: Node3D = _depth_props.find_node(seam.id)
+	for part: Node in node.get_children():
+		if part is MeshInstance3D:
+			part.free()
+	for side: Vector2i in [Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.DOWN]:
+		if HandMining._rock_at(ZoneDepth.local_layout.grid, seam.cell + side):
+			var out := Vector3(-side.x, 0.0, -side.y)
+			node.position -= out * (TunnelRock.CELL_M * 0.5 - SEAM_OUT_M)
+			for lump: Vector3 in SEAM_LUMPS:
+				var at: Vector3 = out.cross(Vector3.UP) * lump.x + out * lump.y
+				var mesh: MeshInstance3D = MoonProps.place(node, "Deposit", CrawlMarks.ore(seam.node.kind), at, 140.0 * lump.x)
+				mesh.scale = Vector3.ONE * lump.z
+			return
 
 
 ## The way down, the crate or the sign at the hub; below, the nearest find, else the
@@ -481,10 +527,19 @@ func _mine_near() -> Dictionary:
 	var fall_near: Dictionary = _rockfall_near(at)
 	var air_near: Dictionary = _bad_air_near(at)
 	var charge_near: Dictionary = _charge_near(at)
+	if found.get("kind") == "seam":
+		var stuck: bool = not _on_foot() or _seam_problem(found.id) != ""
+		if stuck:
+			# A seam that cannot be mined from here must not hide a find that can be taken.
+			var other: Dictionary = _nearest_find(false)
+			found = other if not other.is_empty() else found
+		if found.get("kind") == "seam" and (not fall_near.is_empty() or not air_near.is_empty() or not charge_near.is_empty()
+				or (stuck and _near_station(at)) or (not _on_foot() and _rover.is_flat())):
+			found = {}  # Nor a hazard, the lift, or the tow for an empty tractor.
 	# A find in a buried, bad-air, or charged room cannot be taken yet: the hazard in reach is the better prompt.
 	if not found.is_empty() and not MineDepth.prefer_rockfall(ZoneDepth.local_layout, str(found.get("id", "")), not fall_near.is_empty()) and not MineDepth.prefer_bad_air(ZoneDepth.local_layout, str(found.get("id", "")), not air_near.is_empty()) and not MineDepth.prefer_charge(ZoneDepth.local_layout, str(found.get("id", "")), not charge_near.is_empty()):
 		return found  # a find beside the lift wins over the lift
-	if ZoneDepth.is_lift_depth(_built_depth, _zone_id()) and ZoneDepth.near_lift(at, _built_depth):
+	if _near_station(at):
 		return _station_near()
 	match MineDepth.hazard_kind(not fall_near.is_empty(), not air_near.is_empty(), not charge_near.is_empty()):
 		"rockfall":
@@ -494,6 +549,10 @@ func _mine_near() -> Dictionary:
 		"charge":
 			return charge_near
 	return {}
+
+
+func _near_station(at: Vector3) -> bool:
+	return ZoneDepth.is_lift_depth(_built_depth, _zone_id()) and ZoneDepth.near_lift(at, _built_depth)
 
 
 ## The nearest unsafe old charge within reach of `at`, or {}.
@@ -560,6 +619,12 @@ func _tell_hub() -> void:
 
 func _hub_verb(target: Dictionary) -> String:
 	match target.get("kind", ""):
+		"seam":
+			if not _on_foot():
+				return "Get out to mine this"
+			var reason: String = _seam_problem(target.id)
+			if reason != "":
+				return reason
 		VENT:
 			return "Climb into the vent maze" if _crawl_problem() == "" else ""
 		CRAWL:
@@ -670,6 +735,9 @@ func _taken_today() -> Array:
 
 
 func _use_find(find_id: String) -> void:
+	if "_seam" in find_id:
+		await super._use_find(find_id)
+		return
 	var reply: String = await FarmCommands.request(&"take_find", [find_id, int(ZoneDepth.local_layout.get("day", 0))])
 	if not is_inside_tree():
 		return

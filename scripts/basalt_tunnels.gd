@@ -259,7 +259,7 @@ func _build_zone() -> void:
 	if _below:
 		# The depth has its own finds, and none of the hub's rack, board or beacons.
 		if GameState.trip_on_foot and _zone_id() == ZoneDepth.ZONE:
-			_seams = HandMining.tube_seams(GameState.world_seed, _built_depth, _built_day)
+			_seams = HandMining.zone_seams(_zone_id(), GameState.world_seed, _built_depth, _built_day)
 		_depth_props.build_finds({"finds": ZoneDepth.local_layout.finds + _seams}, _taken_today())
 		_vents = ZoneHazards.vents_for(GameState.world_seed, ZoneDepth.ZONE, _built_depth, _built_day)
 		_depth_props.build_vents(_vents)
@@ -592,7 +592,7 @@ func verb_target() -> Dictionary:
 		return { "at": at, "verb": VERB_CATCH }
 	var verb: String = _hub_verb(_hub_near) if not _hub_near.is_empty() else ""
 	if verb != "":
-		return { "at": at, "verb": verb }
+		return { "at": at, "verb": verb, "action": &"interact" }
 	if _on_foot():
 		return {"at": _rover.global_position, "verb": "Get in rover", "action": &"get_out_in"} if not GameState.trip_on_foot and _walkers.rover_in_reach() else {}
 	return { "at": at, "verb": _tow_verb() } if _hub_near.is_empty() and _rover.is_flat() else {}
@@ -1062,12 +1062,12 @@ func _hung_lamps() -> Array[Vector3]:
 
 
 ## The nearest find not taken within reach of the rover: { "kind": FIND, "id" }, or {}.
-func _nearest_find() -> Dictionary:
+func _nearest_find(with_seams: bool = true) -> Dictionary:
 	var origin: Vector3 = _actor_at()
 	var taken: Array = _taken_today()
 	var best: float = ZoneDepth.REACH_M
 	var found: Dictionary = {}
-	for find: Dictionary in ZoneDepth.local_layout.get("finds", []) + _seams:
+	for find: Dictionary in ZoneDepth.local_layout.get("finds", []) + (_seams if with_seams else []):
 		if str(find["id"]) in taken:
 			continue
 		var there: Vector3 = TunnelRock.at(find["cell"])

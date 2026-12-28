@@ -12181,6 +12181,8 @@ func leave_zone(player_id: String = "") -> String:
 			if place_of(player_id) == zone:
 				return "The tow could not reach you. Try again."
 			return ""
+	if zone == MineDepth.ZONE and _walkers().is_in_zone(leaving, zone):
+		return CoopWalkers.REFUSAL  # the mine's gate is for the rover; the tow above still comes for a walker
 	if rover_lent:
 		return FastTravel.text("use_the_mouth")  # the farm's rover is out: it comes home by the mouth
 	if depth_of(player_id) != 0 or rover_depth != 0:
@@ -16142,6 +16144,15 @@ func take_find(find_id: String, layout_day: int, player_id: String = "") -> Stri
 ## Host: take_find, answered as fields (AquiferDepth.find_result) so a screen reads
 ## `ok`, `block` and `wet` and never the wording. The command the Aquifer screen sends.
 func take_find_result(find_id: String, layout_day: int, player_id: String = "") -> Dictionary:
+	var seam: bool = "_seam" in find_id
+	if seam and rover_zone == MineDepth.ZONE:
+		var who: String = _player(player_id)
+		if _walkers().is_in_area(who):
+			return AquiferDepth.find_result(false, false, "", "Return to the mine first.")
+		if not _walkers().beside_rover(who):
+			return AquiferDepth.find_result(false, false, "", "Get out to mine this.")
+		if rover_depth < 1 or rover_depth > MineDepth.MAX_DEPTH or depth_of(who) != rover_depth or not find_id.begins_with("d%d_" % rover_depth):
+			return AquiferDepth.find_result(false, false, "", "That seam is on another level.")
 	var day: int = GameClock.get_day_index()
 	if layout_day != day:
 		return AquiferDepth.find_result(false, false, "", "That was yesterday's floor. Look again.")
@@ -16176,8 +16187,8 @@ func take_find_result(find_id: String, layout_day: int, player_id: String = "") 
 		today = ZoneDepth.layout(world_seed, ZoneDepth.ZONE, rover_depth, day, ZoneDepth.basalt_cleared_today(basalt_cleared, day, rover_depth))
 		if not today.is_empty():
 			today["finds"] = today["finds"] + ZoneHazards.samples_for(world_seed, ZoneDepth.ZONE, rover_depth, day)
-			if trip_on_foot and "_seam" in find_id and _walkers().is_in_zone(player_id, ZoneDepth.ZONE):
-				today.finds.append_array(HandMining.tube_seams(world_seed, rover_depth, day))
+	if seam and not today.is_empty() and (mine or (zone == TUNNELS_ZONE and trip_on_foot and _walkers().is_in_zone(player_id, zone))):
+		today.finds.append_array(HandMining.zone_seams(zone, world_seed, rover_depth, day))
 	var taken: Array = ZoneDepth.taken_today(finds_taken, zone, day)
 	var reason: String = ""
 	if rover_depth < ZoneDepth.DEPTH or rover_depth > ZoneDepth.max_depth_of(zone):
@@ -16220,7 +16231,7 @@ func take_find_result(find_id: String, layout_day: int, player_id: String = "") 
 		return AquiferDepth.find_result(false, false, "", reason)
 	var taken_find: Dictionary = ZoneDepth.find_in(today, find_id)
 	var kind: String = str(taken_find["kind"])
-	if zone == TUNNELS_ZONE and kind == "seam":
+	if kind == "seam" and zone in [TUNNELS_ZONE, MineDepth.ZONE]:
 		reason = HandMining.problem(self, taken_find.node, player_id)
 		if reason != "":
 			return AquiferDepth.find_result(false, false, "", reason)

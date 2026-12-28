@@ -695,6 +695,8 @@ func test_depth_one_is_as_it_was() -> String:
 		shored.erase("bad_air")
 		plain.erase("charges")
 		shored.erase("charges")
+		plain.erase("mouths")  # slice 838 names the rooms' mouths for its seams
+		shored.erase("mouths")
 		# Slice 186 redraws some scrap as lost_gear / robot_parts; count those as scrap here.
 		_gear_as_scrap(plain)
 		_gear_as_scrap(shored)
