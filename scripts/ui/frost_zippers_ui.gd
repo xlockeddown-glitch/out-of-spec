@@ -4,9 +4,9 @@ extends GatherPanel
 const Mode := MinigameSettings.Mode
 const GUIDE := "Pull left or right along the crack with no gaps."
 const MISS := "That crack has a gap. Try the other side."
-const ICE := NotebookSticker.COLOURS[5]
+const ICE: Color = NotebookSticker.COLOURS[5]
 const SNOW := ScopeTheme.INK
-const EDGE := FrostZippersView.EDGE
+const EDGE: Color = FrostZippersView.EDGE
 const CURL := Vector2(0, 49)
 const SIZE := Vector2(480, 250)
 
@@ -139,8 +139,9 @@ func _next() -> void:
 		_title.text += "    %d of %d" % [step, _path.size()]
 	_hint.text = GUIDE
 	if full:
+		_lift.text = "Lift ribbon"
 		_hint.text = "Lift the loose ribbon of frost."
-	elif _tier == "rare" and step == _path.size() / 2:
+	elif _tier == "rare" and step * 2 == _path.size():
 		_hint.text = "A second layer! Follow the next crack."
 	elif _mode == Mode.RELAXED:
 		_hint.text = "Pull left along the solid crack." if not _path[step] else "Pull right along the solid crack."
@@ -203,12 +204,14 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventJoypadMotion:
 		var way := int(signf(event.axis_value))
+		var held: int = _axes.get(event.axis, 0)
 		if absf(event.axis_value) < DialUI.STICK_REST:
 			_axes[event.axis] = 0
-		if _rest or absf(event.axis_value) < DialUI.STICK_PUSH or _axes.get(event.axis) == way:
+		elif absf(event.axis_value) >= DialUI.STICK_PUSH:
+			_axes[event.axis] = way
+		if _rest or absf(event.axis_value) < DialUI.STICK_PUSH or held == way:
 			accept_event()
 			return
-		_axes[event.axis] = way
 	if _rest and (event.is_action(&"ui_accept") or event.is_action(&"interact") or event.is_action(&"ui_left") or event.is_action(&"ui_right")):
 		accept_event()
 	elif _back and _keys[0].visible and (event.is_action_pressed(&"ui_left", true) or event.is_action_pressed(&"ui_right", true)):
@@ -246,8 +249,8 @@ func _draw_track() -> void:
 		return
 	_track.draw_set_transform(_track.size * 0.5, 0, Vector2.ONE * _fit())
 	var slab := Rect2(-235, -120, 470, 216)
-	var second := _tier == "rare" and _pulls.size() >= _path.size() / 2
-	var tint := NotebookSticker.COLOURS[2] if second else ICE
+	var second := _tier == "rare" and _pulls.size() * 2 >= _path.size()
+	var tint: Color = NotebookSticker.COLOURS[2] if second else ICE
 	_track.draw_style_box(ScopeTheme.box(EDGE, EDGE, 2, 36), Rect2(slab.position + Vector2.DOWN * 7, slab.size))
 	_track.draw_style_box(ScopeTheme.box(tint, SNOW, 5, 36), slab)
 	for i: int in 26:

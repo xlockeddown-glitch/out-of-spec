@@ -116,7 +116,7 @@ static func place(farm: Node, slot: int, day: int) -> Vector2:
 	var nails := SurveyNails.spots(farm, day)
 	var paths := SurveyNails.paths(farm)
 	for i: int in range(slot, sites.size(), COUNT):
-		var at := sites[i]
+		var at: Vector2 = sites[i]
 		var cell := Terrain.cell_at(at)
 		if cell in paths and OldShapes.open(farm, at) and not WellRig.on_pad(farm.well_state, cell) \
 				and not nails.any(func(p: Vector2) -> bool: return p.distance_to(at) <= 3):
@@ -132,7 +132,7 @@ static func valid_pose(id: String) -> bool:
 	return id == str(clampi(id.to_int(), 0, WIDTH * WIDTH * MugCall.TIERS.size() - 1))
 
 static func pose(walkers: Node, who: String, id: String, phase: String, mode: int) -> void:
-	var index := id.to_int() / MugCall.TIERS.size()
+	var index: int = id.to_int() / MugCall.TIERS.size()
 	var cell := Vector2i(index % WIDTH, index / WIDTH) - Vector2i.ONE * (WIDTH / 2)
 	var find := {"at": LayoutSweep._centre(cell), "frost": MugCall.TIERS[id.to_int() % MugCall.TIERS.size()]}
 	KnockStones.queue_pose(walkers, who, phase, mode, find)

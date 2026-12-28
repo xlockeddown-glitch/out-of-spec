@@ -125,12 +125,14 @@ func test_work_from_seat() -> String:
 			return net._end_with("Workbench from the driver seat.")
 	if w.session.commands.execute(PAL, &"swing_shoe", [1, 1, 0, 0]) != GolfCart.OUT or w.session.commands.execute(PAL, &"pitch_shoe", [1, 1, 0.0, 0.6, 0, 0]) != GolfCart.OUT:
 		return net._end_with("Pitching from the seat.")
-	for action: StringName in [&"knock_start", &"knock_finish", &"knock_cancel", &"mug_start", &"mug_finish", &"mug_cancel", &"egg_start", &"egg_finish", &"egg_cancel"]:
+	for action: StringName in [&"knock_start", &"knock_finish", &"knock_cancel", &"mug_start", &"mug_finish", &"mug_cancel", &"egg_start", &"egg_finish", &"egg_cancel", &"frost_start", &"frost_finish", &"frost_cancel"]:
 		if CoopWalkers.ON_FOOT.count(action) != 1:
 			return net._end_with("Expected one on-foot action for " + action)
 	if w.session.commands.execute(PAL, &"sell_to_buyer", ["diner", "fish:x", 1, 0, 0]).get("reason") != GolfCart.OUT:
 		return net._end_with("Selling fish from the seat.")
-	if CoopWalkers.ON_FOOT.size() != 336:
+	if w.session.commands.execute(PAL, &"frost_start", [0, 1, 0]).get("reason") != GolfCart.OUT:
+		return net._end_with("Peeling from the driver seat.")
+	if CoopWalkers.ON_FOOT.size() != 339:
 		return net._end_with("Review new actions for the driver's seat.")
 	for action: StringName in CoopWalkers.ON_FOOT:
 		if action not in FarmCommands.ACTIONS:
