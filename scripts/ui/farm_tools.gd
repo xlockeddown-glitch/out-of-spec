@@ -159,7 +159,9 @@ static func seed_count(seed: String) -> int:
 static func problem(tool: Tool, cell: Vector3i, stopped: bool, instrument: String) -> String:
 	match tool:
 		Tool.SHOVEL:
-			return CoopWalkers.shovel_problem(GameState.local_player_id)
+			# Picking the shovel steps off a board first.
+			if not CoopWalkers.rolling.has(GameState.local_player_id):
+				return CoopWalkers.shovel_problem(GameState.local_player_id)
 		Tool.BOARD, Tool.SCOOTER, Tool.ELECTRIC, Tool.TRAIL:
 			if CoopWalkers.is_out_on_farm(GameState.local_player_id) and not CoopWalkers.rolling.has(GameState.local_player_id):
 				return CoopWalkers.ride_problem(GameState.local_player_id)
