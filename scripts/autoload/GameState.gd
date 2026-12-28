@@ -20885,7 +20885,7 @@ func mug_start(slot: int, day: int, mode: int, player_id: String = "", page: int
 	if not at.is_finite() or not OldShapes.near(self, who, at) or who in _walkers().driving or who in _walkers().rolling:
 		return {"ok": false, "reason": "Walk a little closer."}
 	var now := Time.get_ticks_msec()
-	var deadline := now + MugCall.WAIT * 1000
+	var deadline := now + MugCall.WAIT * 1000 + maxi(CoopSession.answer_timeout_ms, 0) + 2000
 	if who in _mug_turns:
 		var turn: Dictionary = _mug_turns[who]
 		if turn.slot != slot or turn.at != at:

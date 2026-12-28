@@ -5,11 +5,17 @@ const ASK := ["The shape?", "The handle?", "What's on it?", "Underneath?"]
 const FEATURES := [["tall", "squat", "tapered"], ["loop", "square", "double"], ["stripe", "leaf", "rocket"], ["star", "line", "circle"]]
 const SIZE_ASK := "Small like this one?"
 const SIZES := ["small", "normal", "huge"]
-const SCALE := {"small": 0.72, "normal": 1.0, "huge": 1.25}
+const SCALE := {"small": 0.72, "normal": 1.0, "huge": 1.15}
 const TIERS := ["common", "uncommon", "rare", "legendary"]
 const UNAIDED := 10
 const SHARED := 25
 const WAIT := 180
+# Mugs closer in drawn height than this count as the same size.
+const NEAR := 0.03
+# Mugs sit CELL either side of their middle, and the picture ends there too.
+const CELL := 0.23
+const STEP := 0.46
+const EDGE_SLACK := 0.003
 const LATER := "They'll ring again."
 
 static func free_clue(level: int, mode: int) -> bool:
@@ -35,6 +41,8 @@ static func valid(row: Dictionary) -> bool:
 		for f: int in ASK.size():
 			if mug[f] not in FEATURES[f]:
 				return false
+		if not sizes.is_empty() and range(row.mugs.size()).any(func(j: int) -> bool: return j != i and row.mugs[j] == mug and absf(drawn(row, i) - drawn(row, j)) < NEAR + 0.01):
+			return false
 	for person: Dictionary in row.calls:
 		var words: Dictionary = person.get("size", {})
 		if sizes.is_empty() != words.is_empty() or (not words.is_empty() and (words.size() != 3 or ["same", "less", "more"].any(func(k: String) -> bool: return str(words.get(k, "")).is_empty()))):
@@ -47,11 +55,53 @@ static func valid(row: Dictionary) -> bool:
 				return false
 	return row.calls.size() == 1 or (row.calls[0].right != row.calls[1].right and row.calls[0].caller != row.calls[1].caller)
 
+# How tall a mug is drawn, the one thing every size answer is judged by.
+static func scale_of(row: Dictionary, i: int) -> float:
+	var s: float = SCALE[row.sizes[i]] if row.has("sizes") else 1.0
+	if row.rarity == "legendary" and int(row.calls[0].right) == i + 1:
+		s *= 1.28
+	return s
+
+static func drawn(row: Dictionary, i: int) -> float:
+	return MugTraysView.height(row.mugs[i][0]) * scale_of(row, i)
+
 # How the caller's mug compares with the one in your hand: same, less or more.
 static func compare(row: Dictionary, mine: int, held: int) -> String:
-	var a := SIZES.find(row.sizes[mine])
-	var b := SIZES.find(row.sizes[held])
-	return "same" if a == b else ("less" if a < b else "more")
+	var gap := drawn(row, mine) - drawn(row, held)
+	return "same" if absf(gap) < NEAR else ("less" if gap < 0 else "more")
+
+# How far a drawn mug, handles included, reaches to the left and to the right of its middle.
+static func reach(row: Dictionary, i: int) -> Vector2:
+	var mug: Array = row.mugs[i]
+	var r := MugTraysView.rim(mug[0])
+	var mid := (r + MugTraysView.foot(mug[0])) * 0.5
+	var out := r
+	var left := r
+	match mug[1]:
+		"double":
+			out = mid + 0.066 + 0.019
+			left = out
+		"loop":
+			out = mid + 0.066 + 0.019
+		"square":
+			out = 1.63 * mid + 0.019
+	var s := scale_of(row, i)
+	return Vector2(left, maxf(out, r)) * s
+
+# Where each mug stands across the picture. A last or first mug whose handle would pass
+# the edge slides in, so nothing is cut off.
+static func spots(row: Dictionary) -> Array[float]:
+	var n: int = row.mugs.size()
+	var at: Array[float] = []
+	for i: int in n:
+		at.append((i - 0.5 * (n - 1)) * STEP)
+	var first := reach(row, 0).x
+	var last := reach(row, n - 1).y
+	if first > CELL + EDGE_SLACK:
+		at[0] += first - CELL
+	if last > CELL + EDGE_SLACK:
+		at[n - 1] -= last - CELL
+	return at
 
 static func relation(row: Dictionary, person: Dictionary, held: int) -> String:
 	return compare(row, int(person.right) - 1, held)
@@ -148,17 +198,18 @@ class Picture extends TextureRect:
 		view.add_child(light)
 		var board := Node3D.new()
 		view.add_child(board)
-		RoundKit.node(board, "Tray", "call_tray%d" % n, func(k: RoundKit) -> void:
+		var at := MugCall.spots(row)
+		RoundKit.node(board, "Tray", "call_tray%d_%s" % [n, row.id], func(k: RoundKit) -> void:
 			k.box(Vector3(0.454 * n, 0.065, 0.53), MugTraysView.WOOD, Vector3.DOWN * 0.044, Vector3.ZERO, 0.115)
 			k.box(Vector3(0.454 * n - 0.02, 0.04, 0.51), MugTraysView.HONEY, Vector3.DOWN * 0.02, Vector3.ZERO, 0.105)
 			for i: int in n:
-				k.ball(Vector3(0.36, 0.012, 0.36), PaperPanel.PAPER, Vector3((i - 0.5 * (n - 1)) * 0.46, 0, 0)))
+				k.ball(Vector3(0.36, 0.012, 0.36), PaperPanel.PAPER, Vector3(at[i], 0, 0)))
 		for i: int in n:
 			var pivot := Node3D.new()
 			board.add_child(pivot)
 			var cup := MugTraysView.make(pivot, row, i)
 			var half := MugTraysView.height(row.mugs[i][0]) * cup.scale.y * 0.5
-			pivot.position = Vector3((i - 0.5 * (n - 1)) * 0.46, half, 0)
+			pivot.position = Vector3(at[i], half, 0)
 			cup.position.y = -half
 			cups.append(pivot)
 		view.render_target_update_mode = SubViewport.UPDATE_ONCE

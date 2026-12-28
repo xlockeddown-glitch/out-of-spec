@@ -109,10 +109,16 @@ static func make(parent: Node3D, row: Dictionary, i: int) -> MeshInstance3D:
 static func height(body: String) -> float:
 	return 0.3 if body == "tall" else (0.17 if body == "squat" else 0.24)
 
+static func rim(body: String) -> float:
+	return 0.13 if body == "squat" else 0.107
+
+static func foot(body: String) -> float:
+	return 0.067 if body == "tapered" else rim(body)
+
 static func pottery(k: RoundKit, f: Array, clay: Color) -> void:
 	var h := height(f[0])
-	var r := 0.13 if f[0] == "squat" else 0.107
-	var b := 0.067 if f[0] == "tapered" else r
+	var r := rim(f[0])
+	var b := foot(f[0])
 	var mid := (r + b) * 0.5
 	# Keep the rim and both walls on the same rings so the glaze meets cleanly.
 	k.lathe([Vector2(0, 0.014), Vector2(b * 0.77, 0.014), Vector2(b, 0.037), Vector2(r, h - 0.016),

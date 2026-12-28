@@ -101,6 +101,49 @@ func test_levels() -> String:
 				return "Unexpected free clue at level %d." % level
 	return ""
 
+# Measure the very meshes the farm and the picture draw: every size answer has to agree with
+# them for every mug in hand, and no mug may touch its neighbour or pass the picture's edge.
+func _drawn(rows: Array) -> String:
+	var holder := Node3D.new()
+	var result := ""
+	for row: Dictionary in rows:
+		var n: int = row.mugs.size()
+		var boxes: Array[AABB] = []
+		var tall: Array[float] = []
+		for i: int in n:
+			var cup := MugTraysView.make(holder, row, i)
+			boxes.append(cup.mesh.get_aabb())
+			tall.append(cup.mesh.get_aabb().size.y * cup.scale.y)
+			holder.remove_child(cup)
+			cup.free()
+		var at := MugCall.spots(row)
+		for i: int in n:
+			if absf(tall[i] - MugCall.drawn(row, i)) > 0.02:
+				result = "%s mug %d is drawn %.3f high, not %.3f." % [row.id, i, tall[i], MugCall.drawn(row, i)]
+			var grow := MugCall.scale_of(row, i)
+			var left := -boxes[i].position.x * grow
+			var right := (boxes[i].position.x + boxes[i].size.x) * grow
+			if absf(MugCall.reach(row, i).x - left) > 0.01 or absf(MugCall.reach(row, i).y - right) > 0.01:
+				result = "%s mug %d reaches %.3f and %.3f, not %s." % [row.id, i, left, right, MugCall.reach(row, i)]
+			if at[i] - left < -MugCall.CELL * n - MugCall.EDGE_SLACK or at[i] + right > MugCall.CELL * n + MugCall.EDGE_SLACK:
+				result = "%s mug %d passes the edge of the picture." % [row.id, i]
+			if i + 1 < n:
+				var next_left := -boxes[i + 1].position.x * MugCall.scale_of(row, i + 1)
+				if at[i] + right >= at[i + 1] - next_left:
+					result = "%s mugs %d and %d overlap." % [row.id, i, i + 1]
+			if row.has("sizes"):
+				for held: int in n:
+					var gap := tall[i] - tall[held]
+					var seen := "same" if absf(gap) < MugCall.NEAR else ("less" if gap < 0 else "more")
+					if MugCall.compare(row, i, held) != seen:
+						result = "%s: mug %d against mug %d is %s but looks %s." % [row.id, i, held, MugCall.compare(row, i, held), seen]
+					if held != i and absf(gap) > 0.015 and absf(gap) < MugCall.NEAR + 0.01:
+						result = "%s: mugs %d and %d are neither clearly alike nor clearly apart." % [row.id, i, held]
+		if result != "":
+			break
+	holder.free()
+	return result
+
 func test_cases() -> String:
 	GameState.new_farm()
 	var rows := DataManager.get_records(&"mug_cases")
@@ -108,6 +151,9 @@ func test_cases() -> String:
 		return "Missing cases."
 	var lines := {}
 	var callers := {}
+	var drawn_problem := _drawn(rows)
+	if drawn_problem != "":
+		return drawn_problem
 	for row: Dictionary in rows:
 		if not MugCall.valid(row):
 			return "Ambiguous or incomplete case " + row.id
@@ -168,7 +214,7 @@ func test_cases() -> String:
 						return "Size answer lost the right mug."
 				if not sizes_fit:
 					return "No mug in hand settles the size in " + row.id
-				possible = possible.filter(func(m: int) -> bool: return row.sizes[m] == row.sizes[at])
+				possible = possible.filter(func(m: int) -> bool: return MugCall.compare(row, m, at) == "same")
 			if possible != [at]:
 				return "More or less than one answer."
 	CoopWalkers.out.erase(ME)
@@ -673,12 +719,16 @@ func _replies(root: Window, host: Dictionary) -> String:
 			return "Mug choice by %s landed on %d, not %d." % [move[0], choose._chosen, move[1]]
 	choose.close()
 	# The size question: five buttons that fit, and an answer that depends on the mug in hand.
-	for mode: int in [1, 0]:
-		host.id = "control"
+	for combo: Array in [["control", 1], ["control", 0], ["hat", 1], ["kettle", 1], ["shelf", 1], ["shelf", 0]]:
+		var id: String = combo[0]
+		var mode: int = combo[1]
+		host.id = id
 		var size_page := await _open(root, host, mode)
 		var row: Dictionary = size_page._row
 		if not row.has("sizes") or size_page._questions.size() != MugCall.ASK.size() + 1:
 			return "No size question."
+		if not size_page.get_rect().encloses(size_page._panel.get_global_rect()):
+			return "Panel %s passes the page %s with %s." % [size_page._panel.get_global_rect(), size_page.size, id]
 		for q: Button in size_page._questions:
 			if not size_page._panel.get_global_rect().encloses(q.get_global_rect()) or q.size.x < 40:
 				return "Question %s does not fit at large text." % q.text
