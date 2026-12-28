@@ -179,7 +179,8 @@ func test_not_out_anywhere_else_underground() -> String:
 	state.player_places["player_1"] = [PolarDepth.ZONE, 1]
 	if walkers.get_out("player_1", at.x, at.z) != WalkersScript.NOT_HERE:
 		return _end_with("Not out in another zone than the rover's")
-	state.rover_zone = PolarDepth.ZONE
+	state.player_places["player_1"] = ["made_up_zone", 1]
+	state.rover_zone = "made_up_zone"
 	if walkers.get_out("player_1", at.x, at.z) != WalkersScript.NOT_HERE:
 		return _end_with("Not out in a zone that is not walked yet")
 	state.player_places["player_1"] = [ZonePresence.DOME, 0]

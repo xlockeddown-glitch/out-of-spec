@@ -243,7 +243,7 @@ func test_flat_rover_and_pad_lights_or_board() -> String:
 	return _finish("")
 
 
-func test_panel_ignores_f_and_other_zones_refuse() -> String:
+func test_panel_ignores_f_and_other_zones_let_you_out() -> String:
 	await _open()
 	var panel := Control.new()
 	panel.add_to_group(QuestsUI.MODAL_GROUP)
@@ -255,14 +255,20 @@ func test_panel_ignores_f_and_other_zones_refuse() -> String:
 	for zone: String in [OlympusDepth.ZONE, PolarDepth.ZONE, VallesDepth.ZONE]:
 		await _open(0, zone)
 		_hud()._log_lines.clear()
+		if not &"get_out_in" in (_scene.call("_menu_actions") as Array):
+			return _finish("No get out row in the menu in %s" % zone)
 		_key(KEY_F)
-		if not _said(CoopWalkers.NOT_HERE) or CoopWalkers.is_out(GameState.local_player_id) or _walkers() != null or &"get_out_in" in (_scene.call("_menu_actions") as Array):
-			return _finish("F must refuse in %s" % zone)
-		_hud()._log_lines.clear()
+		await _settle()
+		if _said(CoopWalkers.NOT_HERE) or not CoopWalkers.is_in_zone(GameState.local_player_id, zone):
+			return _finish("F must get out in %s" % zone)
+		_key(KEY_F)
+		await _settle()
+		if CoopWalkers.is_out(GameState.local_player_id):
+			return _finish("F must get back in in %s" % zone)
 		var lights: bool = GameState.rover_lights
 		_pad_up()
-		if lights == GameState.rover_lights or _said(CoopWalkers.NOT_HERE):
-			return _finish("D-pad up must only switch the lights in %s" % zone)
+		if lights == GameState.rover_lights:
+			return _finish("D-pad up must switch the lights in %s" % zone)
 		_finish("")
 	return ""
 
