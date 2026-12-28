@@ -312,7 +312,7 @@ static func site_problem(cell: Vector2i, world_seed: int) -> String:
 	if RiverPumpSite.on_footprint(cell):  # slice 389
 		return RiverPumpSite.DIG_REFUSAL
 	if cell in [Terrain.cell_at(Fishing.DINER), Terrain.cell_at(Fishing.FALLBACK)]:
-		return "Leave room for The Second Helping."
+		return Fishing.COUNTER_CLEAR
 	if Fishing.on_bench(cell):
 		return Fishing.BENCH_REFUSAL
 	if GroundfallCamp.on_footprint(cell):  # slice 416
@@ -429,6 +429,8 @@ static func _yard_solids(world_seed: int, include_lots: bool = true) -> Array[Re
 	for box: Vector4 in BiomeData.spots(world_seed):
 		if not _authored_rock(box):
 			out.append(_box_rect(Vector2(box.x, box.y), Vector2(box.z, box.w)))
+	for at: Vector2 in [Fishing.DINER, Fishing.FALLBACK]:
+		out.append(_box_rect(at, Vector2(0.7, 0.9)))
 	out.append_array(FarmYard.landmark_footprints().values())
 	if include_lots:
 		out.append_array(Lots.footprints().values())

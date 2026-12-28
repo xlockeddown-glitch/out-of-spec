@@ -221,3 +221,24 @@ func test_an_old_save_has_the_way_cleared_once_with_everything_paid_back() -> St
 	gs.free()
 	FarmCommands.guest = guest
 	return problem
+
+
+func test_second_helping_leaves_the_square_open() -> String:
+	for at: Vector2 in [Fishing.DINER, Fishing.FALLBACK]:
+		if at.distance_to(Vector2(6, 32)) > 8 or CoffeeTruck.on_lane(Terrain.cell_at(at)):
+			return "Counter outside the square or on the lane."
+		for x: float in [-0.7, 0.7]:
+			for z: float in [-0.9, 0.9]:
+				var corner := at + Vector2(x, z)
+				if BiomeData.on_road(corner) or DrawnPaths.FootPaths.inset(corner) >= 0:
+					return "Counter on a path at %s." % corner
+		for id: String in NpcRounds.ids():
+			var points := NpcRounds.route_points(id)
+			for i: int in points.size():
+				if points[i].zone == NpcRounds.FARM and points[i - 1].zone == NpcRounds.FARM and BiomeData.segment_gap(at, points[i].at, points[i - 1].at) < 1.59:
+					return "Counter in the way of " + id
+	var farm := GameStateScript.new()
+	farm.structures[Terrain.cell_at(Fishing.DINER)] = {"kind": Structures.kinds()[0], "rot": 0}
+	var moved := Fishing.counter(farm) == Fishing.FALLBACK and farm.structures.size() == 1
+	farm.free()
+	return "" if moved else "The counter must move for an old building."

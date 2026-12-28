@@ -23,6 +23,7 @@ var mode: String = "talk"
 var _blocked_before: bool
 var _focus_before: Control
 var _closing: bool = false
+var _leaning: bool
 var _busy: bool = false
 var _shift: bool = false
 var _shift_token: int = 0
@@ -104,6 +105,7 @@ static func orders_left(player: String) -> int:
 
 
 func _ready() -> void:
+	_leaning = Pads.left_stick().length() > 0.3
 	add_to_group(GROUP)
 	layer = 90
 	_blocked_before = RoverController.input_blocked
@@ -230,6 +232,8 @@ func close() -> void:
 
 ## Leaving the counter ends the shift, even between customers.
 func _process(_delta: float) -> void:
+	if _leaning and Pads.left_stick().length() < 0.3:
+		_leaning = false
 	if _closing:
 		return
 	if _shift:
@@ -426,13 +430,15 @@ func _choose(more: bool) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if PlaytestNotes.is_typing():
+		return
 	if not (event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion or event is InputEventAction):
 		return
 	# The pour has its own keys.
 	if _game != null and _game.is_playing():
 		return
 	get_viewport().set_input_as_handled()
-	if _closing:
+	if _closing or (_leaning and event is InputEventJoypadMotion):
 		return
 	if event.is_action_pressed(&"ui_cancel"):
 		if _after.visible:

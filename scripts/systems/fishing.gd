@@ -17,8 +17,9 @@ const QUALITY_WEIGHT: float = 0.4
 ## Slice 388: the West River's spot, and how far from its edge a line reaches [PLACEHOLDER].
 const WEST_RIVER: String = "west_river"
 const PUCKER_LAKE: String = "pucker_lake"
-const DINER := Vector2(-1, 33)
-const FALLBACK := Vector2(-1, 31)
+const DINER := Vector2(13, 33)
+const FALLBACK := Vector2(0.8, 32.8)
+const COUNTER_CLEAR := "Leave room for The Second Helping."
 const COUNTER_REACH: float = 2.2
 ## The fish that always go back. Save checks use this fixed list, not the data's `release` flag.
 const RELEASED: Array[String] = ["pucker_dace", "rustwhisker_mudminnow", "grumble_tetra", "dribble_goby", "pickle_eel"]

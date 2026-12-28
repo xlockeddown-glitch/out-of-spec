@@ -20,6 +20,7 @@ const OUT_OF_DATE: String = "Your fish or their price changed. Look again before
 var _spot: String = ""
 var _log_mode: bool = false
 var _bag_mode: bool = false
+var _leaning: bool
 var _bar: FishingBar
 var _title: Label
 var _info: Label
@@ -105,6 +106,7 @@ static func open_bag(parent: Node) -> FishingUI:
 
 
 func _ready() -> void:
+	_leaning = Pads.left_stick().length() > 0.3
 	add_to_group(QuestsUI.MODAL_GROUP)
 	theme = ScopeTheme.theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -520,6 +522,9 @@ func _open_log() -> void:
 func _input(event: InputEvent) -> void:
 	if PlaytestNotes.is_typing() or is_instance_valid(_over) or is_queued_for_deletion():
 		return
+	if _leaning and event is InputEventJoypadMotion:
+		accept_event()
+		return
 	if event.is_action_pressed(&"ui_cancel"):
 		close()
 		accept_event()
@@ -623,7 +628,7 @@ func _cast() -> void:
 			_hot = false
 			_title.text = Fishing.spot_name(_spot).to_upper()
 		# A resting water's line above already says why.
-		_info.text = "" if bite.get("resting", false) or _again.disabled else str(bite.get("reason", "No bite."))
+		_info.text = "" if bite.get("resting", false) else str(bite.get("reason", "No bite."))
 		_again.visible = bite.get("escaped", false) or bite.get("retry", false) or bite.get("resting", false)
 		_feel()
 		_focus_next()
@@ -741,6 +746,8 @@ func _clear_line(words: String) -> void:
 
 
 func _process(delta: float) -> void:
+	if _leaning and Pads.left_stick().length() < 0.3:
+		_leaning = false
 	if _watch_spot and not Fishing.at_spot(GameState, GameState.local_player_id, _spot):
 		close()
 		return

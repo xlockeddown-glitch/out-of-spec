@@ -196,3 +196,34 @@ func test_a_closed_truck_answers_a_guest_with_a_line() -> String:
 			return "A refusal should say why."
 		return ""
 	)
+
+
+func test_hatch_sales_use_the_senders_stock_and_live_truck() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var copy: GameStateScript = guest.commands.state
+		var who: String = copy.local_player_id
+		_park(farm, [who, HOST_ID])
+		for player: String in [who, HOST_ID]:
+			farm.dishes_held[player] = {"fish_fry": 2}
+			for i: int in 2:
+				Fishing.record_catch(farm, player, {"species": "tilapia", "stars": 3, "length_cm": 22, "weight_kg": 1})
+		_same(guest)
+		if not _both(func() -> bool: return copy.fish_bags == farm.fish_bags and copy.dishes_held == farm.dishes_held):
+			return "Missing starting stock."
+		for thing: String in ["dish:fish_fry", "fish:tilapia"]:
+			var args := ["truck", thing, 2, 0, GameClock.get_day_index()]
+			var pending := _request(guest, &"sell_to_buyer", args)
+			var own: Dictionary = farm.callv("sell_to_buyer", args + [HOST_ID])
+			if not _both(func() -> bool: return not pending.is_empty()) or not own.ok or not pending[0].ok or own.credits != pending[0].credits:
+				return "Two sellers did not get their own first price."
+			for i: int in 2:
+				Fishing.apply_sale(copy, who, pending[0])
+			if copy.dishes_held[who] != farm.dishes_held[who] or copy.fish_bags[who] != farm.fish_bags[who]:
+				return "A guest applied a sale twice."
+			var before: int = farm.credits
+			if _works(guest, &"sell_to_buyer", args) == "" or farm.credits != before:
+				return "Duplicate sale paid."
+		farm.coffee_truck.s += 40.0
+		var late: Variant = _ask(guest, &"sell_to_buyer", ["truck", "fish:tilapia", 1, 1, GameClock.get_day_index()])
+		return "" if late is Dictionary and not late.ok and late.reason != "" and Fishing.basket_count(farm, who) == 1 else "Sold after Maple left."
+	)

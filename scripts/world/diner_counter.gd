@@ -1,5 +1,5 @@
 extends StaticBody3D
-## The Second Helping faces east into Station Square. One cell, including Dot.
+## The Second Helping faces into Station Square. One cell, including Dot.
 
 const CREAM := Color("#ffedbd")
 const BERRY := Color("#ba4160")
@@ -17,7 +17,6 @@ var _day: int = -1
 
 func _ready() -> void:
 	name = "SecondHelping"
-	rotation.y = PI / 2
 	collision_layer = 5
 	collision_mask = 0
 	var solid := CollisionShape3D.new()
@@ -50,7 +49,6 @@ func _ready() -> void:
 	_fish.position = Vector3(-0.15, 0.45, 0.86)
 	_number.position = Vector3(0.32, 0.45, 0.86)
 	_number.pixel_size = 0.005
-	_number.font_size = 52
 	for mark: GeometryInstance3D in [_fish, _number]:
 		mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mark)
@@ -75,6 +73,7 @@ func _dot() -> void:
 	_block(0, 14, -1, 7, 5, 6, SKIN)
 	_block(0, 12, -1, 5, 2, 6, SKIN)
 	for side: int in [-1, 1]:
+		_block(side * 2, 1, -2, 3, 2, 5, INK)
 		_block(side * 3, 16, 1, 2, 2, 2, INK)
 		_block(side * 4, 11, -1, 2, 3, 3, BERRY)
 		_block(side * 4, 10, 1, 2, 2, 2, SKIN)
@@ -98,7 +97,9 @@ func _block(x: float, y: float, z: float, w: float, h: float, d: float, tint: Co
 
 
 func _place() -> void:
-	position = ClaimPatch.ground(Fishing.counter(GameState))
+	var at := Fishing.counter(GameState)
+	position = ClaimPatch.ground(at)
+	rotation.y = -PI / 2 if at == Fishing.DINER else PI / 2
 	_board()
 
 
@@ -112,6 +113,7 @@ func _board() -> void:
 	var order: Dictionary = Fishing.plate(GameState, GameState.local_player_id)
 	_fish.texture = FishPictures.picture(order.get("kind", ""))
 	_fish.pixel_size = minf(0.62 / _fish.texture.get_width(), 0.42 / _fish.texture.get_height())
+	_number.font_size = 34 if order.get("done", false) else 52
 	_number.text = "Done" if order.get("done", false) else "×%d" % order.get("count", 0)
 
 
