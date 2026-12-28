@@ -248,8 +248,8 @@ static func card(k: RoundKit, part: Node3D) -> void:
 	for foot: Vector2 in [Vector2(-0.33, 0.03), Vector2(0.33, 0.03), Vector2(0, -0.45)]:
 		var p := Vector3(foot.x, UmbraCamp._drop(part, foot.x, foot.y), foot.y)
 		var hinge := Vector3(foot.x * 0.8, 1.2, 0.03)
-		k.rod(p - Vector3.UP * 0.044, hinge, 0.028, CHESTNUT, 7)
-		k.rod(p - Vector3.UP * 0.049, p.lerp(hinge, 0.11), 0.043, BARK, 7)
+		k.rod(p - Vector3.UP * 0.044, hinge, 0.022, CHESTNUT, 7)
+		k.rod(p - Vector3.UP * 0.049, p.lerp(hinge, 0.11), 0.024, BARK, 7)
 	k.box(Vector3(0.73, 0.083, 0.6), CLAY, Vector3(0, 0.95, 0.042), FACE, 0.087)
 	k.box(Vector3(0.633, 0.036, 0.501), PAPER, Vector3(0, 0.95, 0.094), FACE, 0.052)
 	# The center stays clear for the Sun. Two thumb screws and the little pinhole clip.
@@ -274,7 +274,7 @@ static func rover(k: RoundKit, part: Node3D) -> void:
 			var arch: Array[Vector3] = []
 			for i: int in 9:
 				var a := (i - 4) * 0.363
-				arch.append(hub + Vector3(-0.075 * side, 0.352 * cos(a), 0.354 * sin(a)))
+				arch.append(hub + Vector3(-0.075 * side, 0.352 * cos(a), 0.334 * sin(a)))
 			k.tube(arch, 0.069, BISCUIT if z < 0 else CHESTNUT, 7)
 		k.tube([Vector3(0.568 * side, 0.632, -0.235), Vector3(0.7 * side, 0.612, -0.17),
 			Vector3(0.7 * side, 0.612, 0.161), Vector3(0.568 * side, 0.632, 0.205)], 0.032, BRASS)
@@ -441,8 +441,8 @@ static func _mittens(k: RoundKit) -> void:
 
 static func _field_bag(k: RoundKit) -> void:
 	for x: float in [-0.164, 0.164]:
-		k.tube([Vector3(x, -0.194, 0), Vector3(x, -0.025, -0.054), Vector3(x, 0.049, 0),
-			Vector3(x, -0.016, 0.058), Vector3(x, -0.198, 0.015)], 0.018, CHESTNUT, 5)
+		k.ring(0.065, 0.016, BRASS, Vector3(x, 0, 0), AXLE, 9)
+		k.rod(Vector3(x, -0.059, 0), Vector3(x, -0.185, 0), 0.021, CHESTNUT, 6)
 	k.box(Vector3(0.543, 0.106, 0.254), PLUM, Vector3(0, -0.273, 0), FACE, 0.082)
 	k.box(Vector3(0.514, 0.047, 0.145), BISCUIT, Vector3(0, -0.215, 0.043), FACE, 0.064)
 	k.ball(Vector3(0.072, 0.076, 0.04), BARK, Vector3(0, -0.261, 0.065), Vector3.ZERO, 6)
@@ -497,7 +497,7 @@ static func staff(k: RoundKit, foot: Vector3) -> void:
 		var big := i % 5 == 0
 		k.rod(p, p + Vector3.UP * (0.047 if big else 0.03), 0.108 if big else 0.082, IRON if big else BARK)
 		if big:
-			k.ball(Vector3(0.052, 0.053, 0.036), CREAM, p + Vector3(0, 0.024, 0.095), Vector3.ZERO, 6)
+			k.ball(Vector3(0.052, 0.053, 0.036), CREAM, p + Vector3(0, 0.024, 0.09), Vector3.ZERO, 6)
 	k.ring(0.084, 0.022, BRASS, Vector3.UP * 2.627, FACE, 12)
 	k.ball(Vector3(0.113, 0.113, 0.068), PLUM, Vector3(0.031, 2.626, 0), Vector3.ZERO, 8)
 
