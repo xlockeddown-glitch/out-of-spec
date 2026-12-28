@@ -282,10 +282,16 @@ func _stop(content: Control, stop_name: StringName) -> PanelContainer:
 	return holder
 
 
+func _focus_border() -> StyleBoxFlat:
+	var border: StyleBoxFlat = ScopeTheme.focus_box()
+	border.shadow_size = 0
+	return border
+
+
 func _add_ring(holder: PanelContainer) -> void:
 	var ring := Panel.new()
 	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ring.add_theme_stylebox_override(&"panel", ScopeTheme.focus_box())
+	ring.add_theme_stylebox_override(&"panel", _focus_border())
 	ring.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	ring.name = &"FocusRing"
 	ring.hide()
@@ -337,6 +343,7 @@ func _card(row: Dictionary, is_pinned: bool = false, can_wait: bool = false) -> 
 		not_now.name = &"NotNow"
 		not_now.set_meta(&"not_now", card)
 		if first:
+			not_now.add_theme_stylebox_override(&"focus", _focus_border())
 			not_now.pressed.connect(_skip.bind(quest_id))
 			if _skipping == quest_id:
 				not_now.text = "Waiting for host"
