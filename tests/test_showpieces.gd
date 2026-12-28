@@ -280,9 +280,11 @@ func test_each_model_fits_its_ground() -> String:
 		if not model.is_busy():
 			problems.append("%s: a press shows." % id)
 		if id == "moon_clock":
-			var gap: float = _arm_gap()
-			if gap < 0.02:
-				problems.append("The clock arms are only %f m apart where they cross, wanted 0.02." % gap)
+			var gaps: Dictionary[String, float] = _arm_gaps(model)
+			for pair: String in gaps:
+				print("clock gap ", pair, " ", snappedf(gaps[pair], 0.0001))
+				if gaps[pair] < 0.02:
+					problems.append("Clock arms, %s: only %f m clear, wanted 0.02." % [pair, gaps[pair]])
 		model.free()
 	return "\n".join(problems)
 
@@ -321,40 +323,56 @@ func test_triangle_limits_spider_span_and_drops() -> String:
 	return "\n".join(problems)
 
 
-## The smallest clear air, m, between the two clock arms turned to the same bearing: tube to tube,
-## each arm to the other's moon and each tube to the other arm's hub.
-func _arm_gap() -> float:
+## The smallest clear air, m, between the two clock arms turned to the same bearing, for each pair:
+## tube to tube, each tube to the other's moon and each tube to the other arm's hub.
+## Segment to segment, and the hubs and moons as drawn.
+func _arm_gaps(model: ShowpieceModel) -> Dictionary[String, float]:
 	var p_reach: float = ShowpieceModel.ARMS_M["phobos"]
 	var d_reach: float = ShowpieceModel.ARMS_M["deimos"]
 	var ph: Array[Vector3] = ShowpieceArt.phobos_arm_path(p_reach)
 	var de: Array[Vector3] = ShowpieceArt.deimos_arm_path(d_reach)
 	var lift_p := Vector3(0.0, ShowpieceArt.PHOBOS_ARM_Y, 0.0)
 	var lift_d := Vector3(0.0, ShowpieceArt.DEIMOS_ARM_Y, 0.0)
-	var gap: float = INF
-	for a: Vector3 in ph:
-		for b: Vector3 in de:
-			gap = minf(gap, (a + lift_p).distance_to(b + lift_d) - ShowpieceArt.PHOBOS_TUBE_M - ShowpieceArt.DEIMOS_TUBE_M)
-	# Moons (largest reach about 0.19 and 0.11 m) against the other arm's tube.
-	var p_moon := Vector3(0.0, 0.25, p_reach) + lift_p
-	var d_moon := Vector3(0.0, 0.35, d_reach) + lift_d
-	for b: Vector3 in de:
-		gap = minf(gap, (b + lift_d).distance_to(p_moon) - 0.19 - ShowpieceArt.DEIMOS_TUBE_M)
-	for a: Vector3 in ph:
-		gap = minf(gap, (a + lift_p).distance_to(d_moon) - 0.11 - ShowpieceArt.PHOBOS_TUBE_M)
-	# Hubs: flat drums on the spindle, radius and height as drawn.
-	for b: Vector3 in de:
-		gap = minf(gap, _gap_to_drum(b + lift_d, 0.08, ShowpieceArt.PHOBOS_ARM_Y - 0.01, 0.055) - ShowpieceArt.DEIMOS_TUBE_M)
-	for a: Vector3 in ph:
-		gap = minf(gap, _gap_to_drum(a + lift_p, 0.095, ShowpieceArt.DEIMOS_ARM_Y, 0.05) - ShowpieceArt.PHOBOS_TUBE_M)
-	return gap
+	var p_moon: Array = _moon_ball(model._arms["phobos"], lift_p)
+	var d_moon: Array = _moon_ball(model._arms["deimos"], lift_d)
+	var gaps: Dictionary[String, float] = { "tubes": INF, "phobos tube to deimos moon": INF, "deimos tube to phobos moon": INF,
+			"deimos tube to phobos hub": INF, "phobos tube to deimos hub": INF }
+	for i: int in ph.size() - 1:
+		var a0: Vector3 = ph[i] + lift_p
+		var a1: Vector3 = ph[i + 1] + lift_p
+		for j: int in de.size() - 1:
+			var b0: Vector3 = de[j] + lift_d
+			var b1: Vector3 = de[j + 1] + lift_d
+			var near: PackedVector3Array = Geometry3D.get_closest_points_between_segments(a0, a1, b0, b1)
+			gaps["tubes"] = minf(gaps["tubes"], near[0].distance_to(near[1]) - ShowpieceArt.PHOBOS_TUBE_M - ShowpieceArt.DEIMOS_TUBE_M)
+		var at_moon: Vector3 = Geometry3D.get_closest_point_to_segment(d_moon[0], a0, a1)
+		gaps["phobos tube to deimos moon"] = minf(gaps["phobos tube to deimos moon"], at_moon.distance_to(d_moon[0]) - d_moon[1] - ShowpieceArt.PHOBOS_TUBE_M)
+		for k: int in 11:
+			gaps["phobos tube to deimos hub"] = minf(gaps["phobos tube to deimos hub"], _gap_to_drum(a0.lerp(a1, k / 10.0),
+					ShowpieceArt.DEIMOS_HUB_R, ShowpieceArt.DEIMOS_ARM_Y + ShowpieceArt.DEIMOS_HUB_FOOT, ShowpieceArt.DEIMOS_HUB_H) - ShowpieceArt.PHOBOS_TUBE_M)
+	for j: int in de.size() - 1:
+		var b0: Vector3 = de[j] + lift_d
+		var b1: Vector3 = de[j + 1] + lift_d
+		var at_moon: Vector3 = Geometry3D.get_closest_point_to_segment(p_moon[0], b0, b1)
+		gaps["deimos tube to phobos moon"] = minf(gaps["deimos tube to phobos moon"], at_moon.distance_to(p_moon[0]) - p_moon[1] - ShowpieceArt.DEIMOS_TUBE_M)
+		for k: int in 11:
+			gaps["deimos tube to phobos hub"] = minf(gaps["deimos tube to phobos hub"], _gap_to_drum(b0.lerp(b1, k / 10.0),
+					ShowpieceArt.PHOBOS_HUB_R, ShowpieceArt.PHOBOS_ARM_Y + ShowpieceArt.PHOBOS_HUB_FOOT, ShowpieceArt.PHOBOS_HUB_H) - ShowpieceArt.DEIMOS_TUBE_M)
+	return gaps
 
 
-## How far a point is from an upright drum on the spindle (radius r, middle height y, height h).
+## A moon as drawn: its middle in the clock's own frame, and half its widest side (a ball that holds it).
+func _moon_ball(arm: Node3D, lift: Vector3) -> Array:
+	var moon := arm.get_node("Moon") as MeshInstance3D
+	var box: AABB = moon.mesh.get_aabb()
+	return [moon.position + box.get_center() + lift, maxf(box.size.x, maxf(box.size.y, box.size.z)) * 0.5]
+
+
+## How far a point is from an upright drum on the spindle (radius r, foot at height y, height h).
 func _gap_to_drum(at: Vector3, r: float, y: float, h: float) -> float:
 	var out_r: float = maxf(Vector2(at.x, at.z).length() - r, 0.0)
-	var out_y: float = maxf(absf(at.y - y) - h * 0.5, 0.0)
+	var out_y: float = maxf(maxf(y - at.y, at.y - (y + h)), 0.0)
 	return Vector2(out_r, out_y).length()
-
 
 ## What each piece takes up as it is made, m: its lowest corner and its size.
 const DRAWN: Dictionary[String, AABB] = {
