@@ -127,15 +127,15 @@ const ZONE_ACTIONS: Dictionary = {
 		&"buy_camp_supplies", &"leave_zone", &"set_rover_lights", &"buy_heater", &"open_test_pod", &"read_cave_probe",
 	],
 	VallesDepth.ZONE: [
-		&"take_find", &"take_find_result", &"repair_lift", &"use_lift", &"change_depth",
+		&"take_find", &"take_find_result", &"change_depth",
 		&"buy_camp_supplies", &"leave_zone", &"set_rover_lights",
 	],
 	OlympusDepth.ZONE: [
-		&"take_find", &"take_find_result", &"repair_lift", &"use_lift", &"change_depth",
+		&"take_find", &"take_find_result", &"change_depth",
 		&"buy_camp_supplies", &"leave_zone", &"set_rover_lights", &"place_marker",
 	],
 	PolarDepth.ZONE: [
-		&"take_find", &"take_find_result", &"repair_lift", &"use_lift", &"change_depth",
+		&"take_find", &"take_find_result", &"change_depth",
 		&"buy_camp_supplies", &"leave_zone", &"set_rover_lights",
 	],
 	MineDepth.ZONE: [
@@ -153,6 +153,8 @@ const NOT_HERE: String = "You can't get out here yet."
 const ZONE_TAG: String = "zone"
 ## A zone walker is this near the level tunnel floor (the pool's hollow is shallower) [PLACEHOLDER].
 const ZONE_HEIGHT_M: float = 1.0
+## How far a guest may seem to sink into a hall block and still be honest, pressed against it [PLACEHOLDER].
+const BLOCK_SLACK_M: float = 0.15
 
 ## Player -> pose.
 var out: Dictionary = {}
@@ -967,13 +969,18 @@ func _zone_floor(at: Vector3, radius_m: float) -> bool:
 			var nearest: Vector2 = centre.clamp(Vector2(middle.x, middle.z) - Vector2.ONE * half, Vector2(middle.x, middle.z) + Vector2.ONE * half)
 			if nearest.distance_to(centre) <= radius_m and not TunnelRock.holds_in(map, middle):
 				return false
-	return not _in_pool(at)
+	return not _in_pool(at) and not _in_block(at, radius_m - BLOCK_SLACK_M)
 
 
 ## True in the deep of the hub's pool. The middle of the body counts, as on the walker's
 ## own screen (TunnelWalker.clear_on_floor).
 func _in_pool(at: Vector3, edge_m: float = TunnelRock.DEEP_EDGE_M) -> bool:
 	return farm.rover_zone == ZoneDepth.ZONE and farm.rover_depth == 0 and TunnelRock.in_deep(at, edge_m)
+
+
+## True within `clear_m` of one of the Olympus hall's fallen blocks, which stand off the grid.
+func _in_block(at: Vector3, clear_m: float) -> bool:
+	return farm.rover_zone == OlympusDepth.ZONE and farm.rover_depth == 0 and OlympusLook.in_hub_block(farm.world_seed, at, clear_m)
 
 
 ## A pump opens floor without a change of day or depth. Use this host's farm even
@@ -993,15 +1000,16 @@ func _zone_grid() -> PackedStringArray:
 
 
 ## A burst may span several cells. Check the intervening floor as well as the endpoint.
-## Between two honest poses the straight line may clip the pool's corner that the walker
-## went round, so only there the pool is a body's radius smaller.
+## Between two honest poses the straight line may clip the corner of the pool or of a hall
+## block that the walker went round, so only there each is a body's radius smaller.
 func _zone_step_clear(from: Vector3, to: Vector3) -> bool:
 	var map: PackedStringArray = _zone_grid()
 	var steps: int = maxi(1, ceili(from.distance_to(to) / Walker.RADIUS_M))
 	for step: int in range(1, steps + 1):
 		var at: Vector3 = to if step == steps else from.lerp(to, float(step) / steps)
 		var edge_m: float = TunnelRock.DEEP_EDGE_M - (0.0 if step == steps else Walker.RADIUS_M)
-		if not TunnelRock.holds_in(map, at) or _in_pool(at, edge_m):
+		var clear_m: float = Walker.RADIUS_M - BLOCK_SLACK_M - (0.0 if step == steps else Walker.RADIUS_M)
+		if not TunnelRock.holds_in(map, at) or _in_pool(at, edge_m) or _in_block(at, clear_m):
 			return false
 	return true
 

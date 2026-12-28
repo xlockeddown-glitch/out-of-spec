@@ -223,6 +223,7 @@ func test_the_elevator_door_on_foot_and_from_the_tractor() -> String:
 	var walkers: Node = _walkers(_session())
 	var state: Node = walkers.farm
 	state.elevator_state["stage"] = "running"
+	state.elevator_state["weights"] = ElevatorCase.WEIGHT_RIGHT
 	state.elevator_state["car"] = { "from": ElevatorCase.LOBBY, "to": ElevatorCase.LOBBY, "left": 0.0 }
 	var door: Vector3 = ElevatorDoor.hub_position()
 	var lobby: WalkArea = WalkArea.get_area(ElevatorRooms.LOBBY_ID)
@@ -281,6 +282,236 @@ func test_nobody_is_left_on_foot() -> String:
 			walkers.prune_zone()
 			if walkers.is_out("player_2"):
 				return _end_with("Still on foot in %s after: %s" % [zone, how])
+	return _end_with("")
+
+
+## The host refuses a guest's pose inside a hall block, in every outline, and takes one pressed to it.
+func test_the_host_holds_a_guest_out_of_the_hall_blocks() -> String:
+	var walkers: Node = _walkers(_session())
+	var state: Node = walkers.farm
+	var first_seed: int = state.world_seed
+	var seen: Dictionary = {}
+	var now: int = 100000
+	for world_seed: int in 60:
+		var variant: int = ZoneDepth.hub_variant(OlympusDepth.ZONE, world_seed)
+		if seen.has(variant):
+			continue
+		state.set_world_seed(world_seed)
+		_below(state, OlympusDepth.ZONE, 0, Vector3.ZERO)
+		var tried: int = 0
+		for block: Dictionary in OlympusLook.hub_blocks(world_seed):
+			var centre: Vector3 = block["at"]
+			var turn: float = deg_to_rad(OlympusLook.block_yaw(centre, block["salt"]))
+			for side: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
+				var half: float = absf(side.dot(block["size"] as Vector3)) * 0.5
+				var pressed: Vector3 = centre + (side * (half + Walker.RADIUS_M - 0.05)).rotated(Vector3.UP, turn)
+				var inside: Vector3 = centre + (side * (half - 0.3)).rotated(Vector3.UP, turn)
+				if not walkers._zone_floor(pressed, 0.0) or OlympusLook.in_hub_block(world_seed, pressed, 0.0):
+					continue
+				_stand(walkers, pressed, Vector3.ZERO, "player_2")
+				for step: Array in [[pressed, pressed], [inside, pressed]]:
+					now += 5000
+					var to: Vector3 = step[0]
+					walkers._on_walked("player_2", [to.x, 0.0, to.z, 0.0, 0.0, WalkersScript.zone_tag(OlympusDepth.ZONE, 0)], now)
+					if walkers.spot(walkers.pose_of("player_2")).distance_to(step[1]) > 0.01:
+						state.set_world_seed(first_seed)
+						return _end_with("Seed %d: a guest at %s by the block at %s was judged wrong" % [world_seed, to, centre])
+				tried += 1
+				walkers._go_in("player_2")
+		if tried == 0:
+			state.set_world_seed(first_seed)
+			return _end_with("Seed %d: no block face to try" % world_seed)
+		seen[variant] = true
+	state.set_world_seed(first_seed)
+	return _end_with("" if seen.size() == OlympusDepth.HUB_PLANS.size() else "Not every hall outline was tried")
+
+
+func _hatch_of(zone: String) -> Vector3:
+	if zone == VallesDepth.ZONE:
+		return VallesDepth.hatch_position()
+	if zone == OlympusDepth.ZONE:
+		return OlympusDepth.hatch_position()
+	return PolarDepth.hatch_position()
+
+
+func _reply_text(reply: Variant) -> String:
+	return str((reply as Dictionary).get("text", "")) if reply is Dictionary else str(reply)
+
+
+func test_a_guest_is_served_and_refused_through_the_host() -> String:
+	var host: Node = _host()
+	var walkers: Node = _walkers(host)
+	_guest(host)
+	var state: Node = walkers.farm
+	var commands: Node = host.commands
+	var day: int = GameClock.get_day_index()
+	state.credits = 100000
+	for zone: String in ZONES:
+		state.camps_open.append(zone)
+		var camp: Vector3 = Camp.position(zone)
+		var up: Vector3 = ZoneDepth.ascent_position()
+		var layout: Dictionary = _layout(zone, state.world_seed, day)
+		var find: Dictionary = layout["finds"][0]
+		var there: Vector3 = TunnelRock.at_in(layout["grid"], find["cell"])
+		var asks: Array = [[0, camp, &"buy_camp_supplies", []], [0, camp, &"set_rover_lights", [true]],
+				[1, there, &"take_find", [str(find["id"]), day]], [1, up, &"change_depth", [0]]]
+		if zone == OlympusDepth.ZONE:
+			asks.insert(2, [1, there, &"place_marker", []])
+		for on_foot: bool in [true, false]:
+			var how: String = "%s %s" % [zone, "on foot" if on_foot else "aboard"]
+			for ask: Array in asks:
+				var spot: Vector3 = ask[1]
+				state.camp_supplies = 0
+				state.olympus_markers.clear()  # one a day on each level
+				_below(state, zone, ask[0], spot)
+				walkers._go_in("player_2")
+				if on_foot:
+					_stand(walkers, spot, spot + FAR, "player_2")
+				var reply: String = _reply_text(commands.execute("player_2", ask[2], ask[3]))
+				if ask[2] == &"take_find" and not on_foot:
+					# Taken on foot just before: the host says so, which is past every gate.
+					if _is_reach_refusal(reply) or reply.begins_with("On foot"):
+						return _end_with("%s take_find: %s" % [how, reply])
+				elif reply != "":
+					return _end_with("%s %s: %s" % [how, ask[2], reply])
+			for wrong: Array in [[VallesDepth.ZONE if zone != VallesDepth.ZONE else PolarDepth.ZONE, 0], [zone, 1]]:
+				_below(state, zone, 0, camp)
+				walkers._go_in("player_2")
+				if on_foot:
+					_stand(walkers, camp, camp + FAR, "player_2")
+				state.player_places["player_2"] = wrong
+				state.camp_supplies = 0
+				var credits: int = state.credits
+				var reply: String = _reply_text(commands.execute("player_2", &"buy_camp_supplies", []))
+				if reply == "" or state.camp_supplies != 0 or state.credits != credits:
+					return _end_with("%s served from %s: %s" % [how, wrong, reply])
+		if zone != OlympusDepth.ZONE:
+			_below(state, zone, 0, camp)
+			_stand(walkers, camp, camp + FAR, "player_2")
+			if _reply_text(commands.execute("player_2", &"place_marker", [])) == "":
+				return _end_with("A marker was placed from %s" % zone)
+		for lift: StringName in [&"use_lift", &"repair_lift"]:
+			if lift in WalkersScript.ZONE_ACTIONS[zone]:
+				return _end_with("%s still lets a walker ask for %s" % [zone, lift])
+		walkers._go_in("player_2")
+	return _end_with("")
+
+
+## `who` walks into `room` of `zone` from beside the parked tractor. False if the host would not have it.
+func _into_room(walkers: Node, zone: String, room: String, who: String) -> bool:
+	var state: Node = walkers.farm
+	var lobby: WalkArea = WalkArea.get_area(ElevatorRooms.LOBBY_ID)
+	var car: bool = room == ElevatorRooms.CAR_ID
+	var area: WalkArea = lobby if car else WalkArea.get_area(room)
+	var door: Vector3 = _hatch_of(zone)
+	if ElevatorRooms.has(room):
+		door = ElevatorDoor.hub_position()
+	elif room == VallesCrawl.ID:
+		door = VallesCrawl.hub_position()
+	elif room == OlympusCrawl.ID:
+		door = OlympusCrawl.hub_position()
+	elif room == PolarCrawl.ID:
+		door = PolarCrawl.hub_position()
+	_below(state, zone, 0, door)
+	_stand(walkers, door, door, who)
+	var start: Vector3 = area.cell_to_world(area.spawn_cell)
+	if not walkers._may_enter_area(who, area, start):
+		return false
+	if ElevatorRooms.has(room):
+		start = area.cell_to_world(ElevatorRooms.gate_cell(area.id))
+	walkers.enter_area(who, area.id, [start.x, 0.0, start.z, 0.0, 0.0])
+	if car:
+		var next: WalkArea = WalkArea.get_area(room)
+		var inside: Vector3 = next.cell_to_world(ElevatorRooms.STEP_OUT + Vector2i.DOWN)
+		walkers.leave_area(who)
+		if not walkers._may_enter_area(who, next, inside):
+			return false
+		walkers.enter_area(who, room, [inside.x, 0.0, inside.z, 0.0, 0.0])
+	return walkers.is_in_area(who, room)
+
+
+## A walker indoors when the trip moves on is still in the room or back aboard, never left outside.
+func test_nobody_indoors_is_left_behind() -> String:
+	var host: Node = _host()
+	var walkers: Node = _walkers(host)
+	_guest(host)
+	var state: Node = walkers.farm
+	state.elevator_state["stage"] = "running"
+	state.elevator_state["weights"] = ElevatorCase.WEIGHT_RIGHT
+	state.elevator_state["car"] = { "from": ElevatorCase.LOBBY, "to": ElevatorCase.LOBBY, "left": 0.0 }
+	var moves: Dictionary = { VallesDepth.ZONE: &"move_rover_valles", OlympusDepth.ZONE: &"move_rover_olympus", PolarDepth.ZONE: &"move_rover_polar" }
+	var rooms: Array = [[VallesDepth.ZONE, VallesCrawl.ID], [OlympusDepth.ZONE, OlympusCrawl.ID], [PolarDepth.ZONE, PolarCrawl.ID],
+			[VallesDepth.ZONE, ElevatorRooms.LOBBY_ID], [VallesDepth.ZONE, ElevatorRooms.CAR_ID]]
+	for entry: Array in rooms:
+		var zone: String = entry[0]
+		var room: String = entry[1]
+		for how: String in ["drive out", "depth", "day turn", "drop", "load"]:
+			var who: String = "player_2"
+			var other: String = "player_1"
+			var what: String = "%s after %s" % [room, how]
+			if not _into_room(walkers, zone, room, who):
+				return _end_with("%s: could not go in" % what)
+			state.rover_lent = true  # only holds once the rover is in a zone
+			match how:
+				"drive out":
+					state.rover_transforms[TUNNEL] = Transform3D(Basis.IDENTITY, GameState.TUNNEL_EXIT)
+					var reply: String = _reply_text(host.commands.execute(other, moves[zone], [false]))
+					if state.rover_zone != "":
+						return _end_with("%s: %s" % [what, reply])
+				"depth":
+					state.rover_transforms[TUNNEL] = Transform3D(Basis.IDENTITY, _hatch_of(zone))
+					var reply: String = _reply_text(host.commands.execute(other, &"change_depth", [1]))
+					if state.rover_depth != 1:
+						return _end_with("%s: %s" % [what, reply])
+				"day turn":
+					GameClock.elapsed_days += 1.0
+				"drop":
+					walkers._on_player_left(who)
+				"load":
+					var problem: String = state.farm_from_dict(state.farm_to_dict())
+					if problem != "":
+						return _end_with("%s: %s" % [what, problem])
+			walkers.prune_zone()
+			if walkers.is_out(who) or walkers.is_in_zone(who):
+				return _end_with("%s: left on foot" % what)
+			if how in ["drop", "load"] and walkers.is_in_area(who):
+				return _end_with("%s: still indoors" % what)
+			if walkers.is_in_area(who):
+				walkers.leave_area(who)
+				walkers.prune_zone()
+				# A new day changes neither the hub nor where the tractor stands, so the door may
+				# still put them beside it.
+				if how == "day turn":
+					if walkers.is_in_zone(who) and not walkers.beside_rover(who):
+						return _end_with("%s: out on a level without the tractor" % what)
+				elif walkers.is_out(who) or walkers.is_in_zone(who):
+					return _end_with("%s: came out on foot with no tractor there" % what)
+			walkers._go_in(who)
+			walkers.forget_room(who)
+	return _end_with("")
+
+
+func test_the_air_stamp_is_kept_from_the_lobby_to_the_car() -> String:
+	var walkers: Node = _walkers(_session())
+	var state: Node = walkers.farm
+	state.elevator_state["stage"] = "running"
+	state.elevator_state["weights"] = ElevatorCase.WEIGHT_RIGHT
+	state.elevator_state["car"] = { "from": ElevatorCase.LOBBY, "to": ElevatorCase.LOBBY, "left": 0.0 }
+	GameClock.elapsed_days = 0.3
+	var door: Vector3 = ElevatorDoor.hub_position()
+	_below(state, VallesDepth.ZONE, 0, door + FAR)
+	_stand(walkers, door, door + FAR)
+	state._air_stay["player_1"] = 0.29
+	var lobby: WalkArea = WalkArea.get_area(ElevatorRooms.LOBBY_ID)
+	var car: WalkArea = WalkArea.get_area(ElevatorRooms.CAR_ID)
+	var gate: Vector3 = lobby.cell_to_world(ElevatorRooms.gate_cell(lobby.id))
+	var inside: Vector3 = car.cell_to_world(ElevatorRooms.STEP_OUT + Vector2i.DOWN)
+	walkers.enter_area("player_1", lobby.id, [gate.x, 0.0, gate.z, 0.0, 0.0])
+	GameClock.elapsed_days = 0.31
+	walkers.leave_area("player_1")
+	walkers.enter_area("player_1", car.id, [inside.x, 0.0, inside.z, 0.0, 0.0])
+	if not is_equal_approx(float(state._air_stay.get("player_1", -1.0)), 0.29):
+		return _end_with("The air stamp went from 0.29 to %s" % [state._air_stay.get("player_1")])
 	return _end_with("")
 
 
@@ -395,6 +626,8 @@ func test_a_hall_block_off_the_grid_stops_the_walker() -> String:
 			var hit: KinematicCollision3D = walker.move_and_collide(way * reach)
 			if hit == null or (hit.get_collider() as Node).name != "BlockBody":
 				return _close("A hall block did not stop the walker")
+			if OlympusLook.in_hub_block(GameState.world_seed, walker.global_position, Walker.RADIUS_M - WalkersScript.BLOCK_SLACK_M):
+				return _close("The host would refuse a walker pressed against a block at %s" % walker.global_position)
 			return _close("")
 	return _close("No clear floor beside any hall block")
 
@@ -435,4 +668,52 @@ func test_wind_slows_a_walker_half_as_much_and_the_line_follows_them() -> String
 	var want: float = 1.0 - (1.0 - VallesDepth.GUST_FACTOR) * 0.5
 	if not is_equal_approx(share, want):
 		return _close("A walker in a gust moves at %f, not %f" % [share, want])
+	_walk_to(shelter_at)
+	(_scene.get("_rover") as Node3D).global_position = open_at
+	walker.walk(Vector3.RIGHT, 0.016)
+	share = walker.velocity.length() / walker.speed_for(false)
+	if not is_equal_approx(share, 1.0):
+		return _close("A sheltered walker, tractor in the open, moves at %f" % share)
+	return _close("")
+
+
+func test_white_out_finds_are_counted_from_the_walker() -> String:
+	await _open(PolarDepth.ZONE, 1)
+	_key(KEY_F)
+	await _settle()
+	var props: Node = _scene.get("_depth_props")
+	var rover: Node3D = _scene.get("_rover")
+	var node: Node3D = null
+	for find: Dictionary in ZoneDepth.local_layout["finds"]:
+		node = props.find_node(str(find["id"]))
+		if node != null:
+			break
+	if node == null:
+		return _close("No find to look at")
+	var near: Vector3 = node.global_position
+	var far: Vector3 = near + Vector3(PolarDepth.SEE_FINDS_M + 20.0, 0.0, 0.0)
+	for walker_near: bool in [true, false]:
+		_walk_to(near if walker_near else far)
+		rover.global_position = far if walker_near else near
+		_scene.call("_hide_far_finds")
+		if node.visible != walker_near:
+			return _close("The white-out goes by the tractor, walker near: %s" % walker_near)
+	return _close("")
+
+
+func test_the_olympus_phone_points_from_the_walker() -> String:
+	await _open(OlympusDepth.ZONE, 1)
+	_key(KEY_F)
+	await _settle()
+	var cell := Vector2i(1, 1)
+	GameState.olympus_markers[OlympusDepth.marker_key(GameState.local_player_id, 1)] = [GameClock.get_day_index(), cell.x, cell.y]
+	var sky: Vector3 = _scene.call("skylight_position")
+	var at: Vector3 = sky + Vector3(30.0, 0.0, 0.0)
+	var parked: Vector3 = sky + Vector3(0.0, 0.0, 30.0)
+	(_scene.get("_rover") as Node3D).global_position = parked
+	_walk_to(at)
+	var line: String = ((_scene.get("_hud") as FieldPhoneHUD).get("_molt_label") as Label).text
+	var want: String = PlayerText.glue(OlympusDepth.heading_text(at, sky))
+	if want == PlayerText.glue(OlympusDepth.heading_text(parked, sky)) or line != want:
+		return _close("The phone says %s, not %s" % [line, want])
 	return _close("")

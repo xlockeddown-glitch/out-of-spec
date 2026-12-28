@@ -76,11 +76,8 @@ func skylight_position() -> Vector3:
 ## open middle stay clear) [PLACEHOLDER].
 func _build_hub_decor() -> void:
 	OlympusLook.add_skylight(_decor, OlympusDepth.hub_skylight_position())
-	var grid: PackedStringArray = OlympusDepth.hub_grid()
-	var salt: int = 0
-	for entry: Array in OlympusDepth.plan()["blocks"]:
-		OlympusLook.add_breakdown_block(_decor, TunnelRock.at_in(grid, entry[0]), entry[1], salt)
-		salt += 5
+	for block: Dictionary in OlympusLook.hub_blocks(GameState.world_seed):
+		OlympusLook.add_breakdown_block(_decor, block["at"], block["size"], block["salt"])
 	var hatch: Vector3 = OlympusDepth.hatch_position()
 	for side: float in [-POST_OFFSET.x, POST_OFFSET.x]:
 		OlympusLook.add_pillar(_decor, Vector3(hatch.x + side, 0.0, hatch.z + POST_OFFSET.z), 2.4)
