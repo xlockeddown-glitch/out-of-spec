@@ -61,30 +61,33 @@ static func build_sitter(parent: Node3D, i: int, at: Vector3, face_yaw_deg: floa
 	who.name = "Sitter%d" % i
 	who.position = at
 	who.rotation_degrees = Vector3(0.0, face_yaw_deg, 0.0)
-	var sc: float = 0.90 + 0.06 * float((i * 5) % 4)
+	var sc: float = 0.90 + 0.07 * float((i * 5) % 4)
 	who.scale = Vector3.ONE * sc
 
-	var pose: int = i % 4
-	var hair_style: int = (i * 3) % 4
-	var b_idx: int = (i * 3) % blankets.size()
-	var f_idx: int = (i * 7) % faces.size()
-	var h_idx: int = (i * 5) % HAIRS.size()
-	var sl_idx: int = (i * 2 + pose) % SLIPPERS.size()
+	# Break 4-seat and 12-seat (bunk row) lockstep with mixed strides.
+	var row_i: int = i / 12
+	var pose: int = (i + row_i) % 4
+	var hair_style: int = ((i / 4) + i * 3 + row_i * 2) % 4
+	var b_idx: int = (i + (i / 3) * 2 + row_i) % blankets.size()
+	var f_idx: int = (i * 3 + (i / 4) + row_i) % faces.size()
+	var h_idx: int = (i * 5 + (i / 5) + row_i * 2) % HAIRS.size()
+	var sl_idx: int = (i * 2 + (i / 4) + pose) % SLIPPERS.size()
+	var back_detail: int = (i + (i / 3) + row_i * 2) % 5
 
-	var key: String = "qh_sitter_p%d_h%d_b%d_f%d_hc%d_sl%d" % [pose, hair_style, b_idx, f_idx, h_idx, sl_idx]
+	var key: String = "qh_sitter_p%d_h%d_b%d_f%d_hc%d_sl%d_bk%d" % [pose, hair_style, b_idx, f_idx, h_idx, sl_idx, back_detail]
 	var blanket: Color = blankets[b_idx]
 	var skin_col: Color = faces[f_idx]
 	var hair_col: Color = HAIRS[h_idx]
 	var slip_col: Color = SLIPPERS[sl_idx]
 
 	RoundKit.node(who, "Body", key, func(kit: RoundKit) -> void:
-		_draw_sitter(kit, pose, hair_style, blanket, skin_col, hair_col, slip_col))
+		_draw_sitter(kit, pose, hair_style, back_detail, blanket, skin_col, hair_col, slip_col))
 
 	parent.add_child(who)
 	return who
 
 
-static func _draw_sitter(kit: RoundKit, pose: int, hair_style: int, blanket: Color, skin_col: Color, hair_col: Color, slip_col: Color) -> void:
+static func _draw_sitter(kit: RoundKit, pose: int, hair_style: int, back_detail: int, blanket: Color, skin_col: Color, hair_col: Color, slip_col: Color) -> void:
 	var b_dark: Color = blanket.darkened(0.24)
 	var b_mid: Color = blanket
 	var b_light: Color = blanket.lightened(0.14)
@@ -127,8 +130,8 @@ static func _draw_sitter(kit: RoundKit, pose: int, hair_style: int, blanket: Col
 	kit.skin(rows, tints, true, RoundKit.MATTE)
 
 	# Cozy rolled shawl collar around shoulders + snug tucked upper-arm folds under blanket.
-	kit.ring(body_w * 0.75, 0.068, b_light, Vector3(0.0, body_h - 0.02, lean_z + 0.015), Vector3(14.0, 0.0, 0.0), 8)
-	kit.ring(body_w * 1.12, 0.024, b_trim, Vector3(0.0, 0.09, 0.12), Vector3(4.0, 0.0, 0.0), 8)
+	kit.ring(body_w * 0.75, 0.068, b_light, Vector3(0.0, body_h - 0.02, lean_z + 0.015), Vector3(14.0, 0.0, 0.0), 7)
+	kit.ring(body_w * 1.12, 0.024, b_trim, Vector3(0.0, 0.09, 0.12), Vector3(4.0, 0.0, 0.0), 6)
 	for side: float in [-1.0, 1.0]:
 		kit.ball(Vector3(0.14, 0.26, 0.18), b_mid, Vector3(side * (body_w * 0.86), body_h * 0.62, lean_z + 0.04), Vector3(10.0, 0.0, side * 14.0), 5)
 
@@ -138,7 +141,7 @@ static func _draw_sitter(kit: RoundKit, pose: int, hair_style: int, blanket: Col
 		var f_at := Vector3(side * foot_spread, 0.052, 0.34)
 		var f_yaw: float = side * (16.0 if pose != 1 else 24.0)
 		kit.ball(Vector3(0.105, 0.082, 0.17), slip_col, f_at, Vector3(0.0, f_yaw, 0.0), 5)
-		kit.ring(0.052, 0.020, CREAM, f_at + Vector3(0.0, 0.030, -0.045), Vector3(15.0, f_yaw, 0.0), 5)
+		kit.ring(0.052, 0.020, CREAM, f_at + Vector3(0.0, 0.030, -0.045), Vector3(15.0, f_yaw, 0.0), 4)
 
 	# Clearly visible warm hands gripping the front blanket edge.
 	var hand_y: float = [0.44, 0.40, 0.48, 0.38][pose]
@@ -154,7 +157,7 @@ static func _draw_sitter(kit: RoundKit, pose: int, hair_style: int, blanket: Col
 	var head_rot := Vector3(head_pitch_x, 0.0, head_tilt_z)
 	var hb := Basis.from_euler(Vector3(deg_to_rad(head_rot.x), deg_to_rad(head_rot.y), deg_to_rad(head_rot.z)))
 
-	kit.ball(Vector3(0.41, 0.39, 0.38), skin_col, head_at, head_rot, 8)
+	kit.ball(Vector3(0.41, 0.39, 0.38), skin_col, head_at, head_rot, 7)
 	# Ears
 	for side: float in [-1.0, 1.0]:
 		var ear_p: Vector3 = head_at + hb * Vector3(side * 0.20, -0.01, -0.01)
@@ -162,7 +165,7 @@ static func _draw_sitter(kit: RoundKit, pose: int, hair_style: int, blanket: Col
 	# Expressive eyes, crisp catchlights, eyebrows, and rosy cheeks
 	for side: float in [-1.0, 1.0]:
 		var eye_p: Vector3 = head_at + hb * Vector3(side * 0.078, 0.012, 0.172)
-		kit.ball(Vector3(0.056, 0.068, 0.032), DARK, eye_p, head_rot, 5)
+		kit.ball(Vector3(0.056, 0.068, 0.032), DARK, eye_p, head_rot, 4)
 		var glint_p: Vector3 = head_at + hb * Vector3(side * 0.078 + 0.013, 0.028, 0.188)
 		kit.ball(Vector3(0.019, 0.021, 0.012), EYE_SHINE, glint_p, head_rot, 4)
 		var brow_p: Vector3 = head_at + hb * Vector3(side * 0.078, 0.068, 0.168)
@@ -179,15 +182,33 @@ static func _draw_sitter(kit: RoundKit, pose: int, hair_style: int, blanket: Col
 		smile_pts.append(head_at + hb * Vector3(t * 0.046, -0.084 + 0.016 * t * t, 0.175 - 0.010 * t * t))
 	kit.tube(smile_pts, 0.011, DARK.lightened(0.08), 4, 1.0)
 
-	# Sculpted hair (4 distinct shapes).
+	# Sculpted hair (4 distinct shapes) + back-facing details for sitters seen from behind.
 	_draw_sitter_hair(kit, hair_style, hair_col, head_at, head_rot, hb)
+	match back_detail:
+		0:
+			# Draped blanket hood resting behind the shoulders.
+			kit.ball(Vector3(0.30, 0.16, 0.18), b_light, Vector3(0.0, body_h - 0.05, lean_z - 0.14), Vector3(-22.0, 0.0, 0.0), 5)
+		1:
+			# Woven cream stripe band around the middle of the blanket.
+			kit.ring(body_w * 0.96, 0.024, b_trim, Vector3(0.0, body_h * 0.56, lean_z + 0.01), Vector3(6.0, 0.0, 0.0), 6)
+		2:
+			# Stitched quilt patch on the back of the blanket.
+			kit.box(Vector3(0.18, 0.16, 0.036), b_trim, Vector3(0.05, body_h * 0.50, lean_z - body_w * 0.85), Vector3(-8.0, 0.0, 10.0), 0.02, 0.008)
+		3:
+			# Low nape bun with warm ribbon at the back of the head.
+			kit.ball(Vector3(0.16, 0.15, 0.14), hair_col.lightened(0.08), head_at + hb * Vector3(0.0, -0.05, -0.21), head_rot, 5)
+			kit.ring(0.068, 0.016, ROSE, head_at + hb * Vector3(0.0, -0.05, -0.17), head_rot + LYING_X, 5)
+		_:
+			# Cozy knit cap with small cream pom-pom (low enough to clear upper bunk).
+			kit.ball(Vector3(0.42, 0.22, 0.40), b_light, head_at + hb * Vector3(0.0, 0.105, -0.045), head_rot, 5)
+			kit.ball(Vector3.ONE * 0.095, CREAM, head_at + hb * Vector3(0.0, 0.195, -0.105), head_rot, 4)
 
 
 static func _draw_sitter_hair(kit: RoundKit, style: int, col: Color, head_at: Vector3, head_rot: Vector3, hb: Basis) -> void:
 	var col_dark: Color = col.darkened(0.14)
 	var col_light: Color = col.lightened(0.10)
 	# Main hair cap sitting behind and over the crown (never covering the face).
-	kit.ball(Vector3(0.45, 0.40, 0.41), col, head_at + hb * Vector3(0.0, 0.052, -0.052), head_rot, 7)
+	kit.ball(Vector3(0.45, 0.40, 0.41), col, head_at + hb * Vector3(0.0, 0.052, -0.052), head_rot, 6)
 	match style:
 		0:
 			# Chunky cozy bob with side locks and swoopy bangs.
@@ -196,20 +217,20 @@ static func _draw_sitter_hair(kit: RoundKit, style: int, col: Color, head_at: Ve
 			kit.ball(Vector3(0.28, 0.11, 0.14), col_light, head_at + hb * Vector3(-0.045, 0.155, 0.108), head_rot + Vector3(0, 0, -14), 5)
 			kit.ball(Vector3(0.18, 0.095, 0.13), col, head_at + hb * Vector3(0.115, 0.145, 0.102), head_rot + Vector3(0, 0, 18), 4)
 		1:
-			# High top-bun with warm ribbon band and tidy front fringe.
-			kit.ball(Vector3(0.20, 0.18, 0.20), col_light, head_at + hb * Vector3(0.0, 0.26, -0.045), head_rot, 6)
-			kit.ring(0.084, 0.022, ROSE, head_at + hb * Vector3(0.0, 0.205, -0.045), head_rot, 6)
+			# Lowered top-bun with warm ribbon band and tidy front fringe (clears upper bunk at max scale).
+			kit.ball(Vector3(0.18, 0.15, 0.18), col_light, head_at + hb * Vector3(0.0, 0.195, -0.085), head_rot, 5)
+			kit.ring(0.078, 0.020, ROSE, head_at + hb * Vector3(0.0, 0.155, -0.085), head_rot, 5)
 			kit.ball(Vector3(0.32, 0.098, 0.13), col, head_at + hb * Vector3(0.0, 0.155, 0.102), head_rot, 5)
 		2:
-			# Soft curly cloud puffs framing the forehead and ears.
+			# Soft curly cloud puffs framing the forehead and ears (trimmed crown height for bunk clearance).
 			for puff: Array in [
-				[Vector3(-0.14, 0.175, 0.055), 0.165, col_light],
-				[Vector3(0.0, 0.215, 0.035), 0.185, col],
-				[Vector3(0.14, 0.175, 0.055), 0.165, col_light],
-				[Vector3(-0.195, 0.045, -0.02), 0.15, col_dark],
-				[Vector3(0.195, 0.045, -0.02), 0.15, col_dark],
+				[Vector3(-0.14, 0.155, 0.055), 0.16, col_light],
+				[Vector3(0.0, 0.185, 0.035), 0.17, col],
+				[Vector3(0.14, 0.155, 0.055), 0.16, col_light],
+				[Vector3(-0.195, 0.045, -0.02), 0.145, col_dark],
+				[Vector3(0.195, 0.045, -0.02), 0.145, col_dark],
 			]:
-				kit.ball(Vector3.ONE * float(puff[1]), puff[2], head_at + hb * (puff[0] as Vector3), head_rot, 5)
+				kit.ball(Vector3.ONE * float(puff[1]), puff[2], head_at + hb * (puff[0] as Vector3), head_rot, 4)
 		_:
 			# Tidy parted crop with side tufts and cute forehead cowlick.
 			kit.ball(Vector3(0.30, 0.105, 0.14), col_light, head_at + hb * Vector3(0.02, 0.16, 0.088), head_rot + Vector3(0, 0, 10), 5)
@@ -382,11 +403,12 @@ static func _draw_dumpling(kit: RoundKit, at: Vector3, phase: float) -> void:
 
 static func build_board_frame(parent: Node3D, x: float, back_z: float) -> void:
 	RoundKit.node(parent, "BoardFrame", "qh_board_frame", func(kit: RoundKit) -> void:
-		kit.box(Vector3(2.96, 1.86, 0.10), WOOD, Vector3(0.0, 0.0, 0.05), Vector3.ZERO, 0.11, 0.035)
-		kit.box(Vector3(2.74, 1.64, 0.08), DARK, Vector3(0.0, 0.0, 0.075), Vector3.ZERO, 0.05, 0.015)
-		# Brass corner studs on the timber molding.
-		for sx: float in [-1.38, 1.38]:
-			for sy: float in [-0.83, 0.83]:
+		# Drawn flat and stood upright via LYING_X so the front-facing corners are genuinely rounded.
+		kit.box(Vector3(2.96, 0.10, 1.86), WOOD, Vector3(0.0, 0.0, 0.05), LYING_X, 0.12, 0.03)
+		kit.box(Vector3(2.74, 0.08, 1.64), DARK, Vector3(0.0, 0.0, 0.075), LYING_X, 0.08, 0.015)
+		# Brass corner studs inset cleanly on the rounded timber molding.
+		for sx: float in [-1.35, 1.35]:
+			for sy: float in [-0.80, 0.80]:
 				kit.ball(Vector3.ONE * 0.055, BRASS, Vector3(sx, sy, 0.105), Vector3.ZERO, 6, RoundKit.GLASS), Vector3(x, 1.85, back_z))
 
 
@@ -446,7 +468,7 @@ static func build_true_bell(parent: Node3D, at: Vector3) -> void:
 			Vector3(0.0, 0.22, 0.07),
 			Vector3(0.0, 0.15, 0.02),
 		], 0.024, WOOD, 6, 0.8)
-		kit.ring(0.042, 0.014, BRASS_DARK, Vector3(0.0, 0.13, 0.02), Vector3(0.0, 90.0, 0.0), 8)
+		kit.ring(0.042, 0.014, BRASS_DARK, Vector3(0.0, 0.13, 0.02), LYING_Z, 8)
 		# Flared brass bell + clapper ball.
 		var bell_line: Array[Vector2] = [
 			Vector2(0.0, -0.09), Vector2(0.18, -0.09), Vector2(0.165, -0.04),
@@ -462,17 +484,17 @@ static func build_true_bell(parent: Node3D, at: Vector3) -> void:
 
 static func build_post_room_frame(parent: Node3D, x: float, back_z: float) -> void:
 	RoundKit.node(parent, "PostFrame", "qh_post_frame", func(kit: RoundKit) -> void:
-		# Rounded timber jambs, header, and recessed dark alcove.
+		# Rounded timber jambs, header, and recessed dark alcove strictly behind the closed door.
 		for side: float in [-0.74, 0.74]:
-			kit.box(Vector3(0.14, 2.12, 0.12), WOOD, Vector3(side, 1.06, 0.06), Vector3.ZERO, 0.04, 0.02)
-		kit.box(Vector3(1.66, 0.16, 0.14), WOOD_DARK, Vector3(0.0, 2.08, 0.07), Vector3.ZERO, 0.05, 0.025)
-		kit.box(Vector3(1.36, 1.98, 0.06), DARK, Vector3(0.0, 1.01, 0.07), Vector3.ZERO, 0.02, 0.01)
-		# Four honey-wood shelves with thickness and underside wooden brackets.
+			kit.box(Vector3(0.14, 2.12, 0.16), WOOD, Vector3(side, 1.06, 0.08), Vector3.ZERO, 0.04, 0.02)
+		kit.box(Vector3(1.66, 0.16, 0.18), WOOD_DARK, Vector3(0.0, 2.08, 0.09), Vector3.ZERO, 0.05, 0.025)
+		kit.box(Vector3(1.36, 1.98, 0.04), DARK, Vector3(0.0, 1.01, 0.025), Vector3.ZERO, 0.015, 0.008)
+		# Four honey-wood shelves ending at z = 0.085 (behind closed door back at z = 0.0925).
 		for shelf: int in 4:
 			var sy: float = 0.30 + float(shelf) * 0.46
-			kit.box(Vector3(1.32, 0.065, 0.14), HONEY, Vector3(0.0, sy, 0.12), Vector3.ZERO, 0.02, 0.01)
+			kit.box(Vector3(1.32, 0.06, 0.05), HONEY, Vector3(0.0, sy, 0.06), Vector3.ZERO, 0.016, 0.008)
 			for bx: float in [-0.46, 0.46]:
-				kit.box(Vector3(0.06, 0.10, 0.10), WOOD_DARK, Vector3(bx, sy - 0.07, 0.10), Vector3(20.0, 0.0, 0.0), 0.015, 0.008)
+				kit.box(Vector3(0.06, 0.08, 0.04), WOOD_DARK, Vector3(bx, sy - 0.065, 0.052), Vector3(12.0, 0.0, 0.0), 0.012, 0.006)
 		# Rounded cream signboard above the post room.
 		kit.box(Vector3(2.32, 0.64, 0.08), WOOD_DARK, Vector3(0.0, 2.50, 0.055), Vector3.ZERO, 0.08, 0.02)
 		kit.box(Vector3(2.22, 0.56, 0.07), CREAM, Vector3(0.0, 2.50, 0.072), Vector3.ZERO, 0.06, 0.018), Vector3(x, 0.0, back_z))
@@ -480,18 +502,18 @@ static func build_post_room_frame(parent: Node3D, x: float, back_z: float) -> vo
 
 static func build_post_door(parent: Node3D, x: float, back_z: float) -> void:
 	RoundKit.node(parent, "PostDoorPlanks", "qh_post_door", func(kit: RoundKit) -> void:
-		# Four vertical sage planks with subtle grooves + two cross battens.
+		# Four vertical sage planks with subtle grooves + two cross battens (back at z = 0.0925).
 		for p: int in 4:
 			var px: float = -0.502 + float(p) * 0.335
 			var col: Color = SAGE if p % 2 == 0 else SAGE_LIGHT.lerp(SAGE, 0.4)
-			kit.box(Vector3(0.32, 1.94, 0.07), col, Vector3(px, 1.01, 0.11), Vector3.ZERO, 0.022, 0.012)
+			kit.box(Vector3(0.32, 1.94, 0.065), col, Vector3(px, 1.01, 0.125), Vector3.ZERO, 0.022, 0.012)
 		for by: float in [0.42, 1.62]:
-			kit.box(Vector3(1.26, 0.11, 0.04), SAGE_DARK, Vector3(0.0, by, 0.145), Vector3.ZERO, 0.025, 0.01)
+			kit.box(Vector3(1.26, 0.11, 0.035), SAGE_DARK, Vector3(0.0, by, 0.16), Vector3.ZERO, 0.025, 0.01)
 		# Brass letter slot with dark opening + turned brass doorknob on backplate.
-		kit.box(Vector3(0.62, 0.16, 0.045), BRASS, Vector3(0.0, 1.12, 0.155), Vector3.ZERO, 0.03, 0.012)
-		kit.box(Vector3(0.48, 0.052, 0.035), DARK, Vector3(0.0, 1.12, 0.172), Vector3.ZERO, 0.012, 0.005)
-		kit.can(0.062, 0.062, 0.02, BRASS_DARK, Vector3(0.52, 0.95, 0.145), LYING_X, 10, 0.005)
-		kit.ball(Vector3(0.11, 0.11, 0.095), BRASS, Vector3(0.52, 0.95, 0.19), Vector3.ZERO, 10, RoundKit.GLASS), Vector3(x, 0.0, back_z))
+		kit.box(Vector3(0.62, 0.16, 0.042), BRASS, Vector3(0.0, 1.12, 0.17), Vector3.ZERO, 0.03, 0.012)
+		kit.box(Vector3(0.48, 0.052, 0.032), DARK, Vector3(0.0, 1.12, 0.186), Vector3.ZERO, 0.012, 0.005)
+		kit.can(0.062, 0.062, 0.02, BRASS_DARK, Vector3(0.52, 0.95, 0.16), LYING_X, 10, 0.005)
+		kit.ball(Vector3(0.11, 0.11, 0.095), BRASS, Vector3(0.52, 0.95, 0.205), Vector3.ZERO, 10, RoundKit.GLASS), Vector3(x, 0.0, back_z))
 
 
 # ==============================================================================
@@ -540,11 +562,11 @@ static func build_clock_hand(parent: Node3D, idx: int) -> void:
 
 static func build_watch_rack(parent: Node3D, blankets: Array[Color]) -> void:
 	RoundKit.node(parent, "WatchRack", "qh_watch_rack", func(kit: RoundKit) -> void:
-		# Rounded timber hook board with top ledge.
-		kit.box(Vector3(1.98, 0.82, 0.12), WOOD, Vector3(4.12, 0.74, -3.88), Vector3.ZERO, 0.06, 0.025)
-		kit.box(Vector3(2.04, 0.07, 0.16), WOOD_DARK, Vector3(4.12, 1.14, -3.86), Vector3.ZERO, 0.03, 0.015)
+		# Rounded timber hook board (<= 1.90 wide) centered on x = 4.10.
+		kit.box(Vector3(1.84, 0.82, 0.12), WOOD, Vector3(4.10, 0.74, -3.88), Vector3.ZERO, 0.06, 0.025)
+		kit.box(Vector3(1.88, 0.07, 0.16), WOOD_DARK, Vector3(4.10, 1.14, -3.86), Vector3.ZERO, 0.03, 0.015)
 		for i: int in 7:
-			var hx: float = 3.34 + 0.26 * float(i)
+			var hx: float = 3.365 + 0.245 * float(i)
 			var strap: Color = blankets[i % blankets.size()]
 			# Brass hook peg + draped watch strap + round brass watch case + cream face.
 			kit.ball(Vector3.ONE * 0.052, BRASS, Vector3(hx, 1.05, -3.78), Vector3.ZERO, 4)
@@ -557,16 +579,16 @@ static func build_watch_rack(parent: Node3D, blankets: Array[Color]) -> void:
 
 static func build_kind_card(parent: Node3D) -> void:
 	RoundKit.node(parent, "KindCard", "qh_kind_card", func(kit: RoundKit) -> void:
-		kit.box(Vector3(1.96, 0.26, 0.04), CREAM, Vector3(4.12, 1.28, -3.82), Vector3.ZERO, 0.03, 0.01)
-		for side: float in [-0.90, 0.90]:
-			kit.ball(Vector3.ONE * 0.034, BRASS, Vector3(4.12 + side, 1.28, -3.795), Vector3.ZERO, 4))
+		kit.box(Vector3(1.84, 0.26, 0.04), CREAM, Vector3(4.10, 1.28, -3.82), Vector3.ZERO, 0.03, 0.01)
+		for side: float in [-0.84, 0.84]:
+			kit.ball(Vector3.ONE * 0.034, BRASS, Vector3(4.10 + side, 1.28, -3.795), Vector3.ZERO, 4))
 
 
 static func build_garden_door(parent: Node3D) -> void:
 	RoundKit.node(parent, "GardenDoor", "qh_garden_door", func(kit: RoundKit) -> void:
-		# Round-shouldered timber door frame + sage door body + glazing mullions + brass knob.
-		kit.box(Vector3(1.90, 2.68, 0.14), WOOD, Vector3(8.0, 1.34, -3.92), Vector3.ZERO, 0.24, 0.04)
-		kit.box(Vector3(1.62, 2.44, 0.10), SAGE, Vector3(8.0, 1.33, -3.82), Vector3.ZERO, 0.18, 0.03)
+		# Drawn flat and stood upright via LYING_X so front-facing door shoulders are genuinely rounded.
+		kit.box(Vector3(1.90, 0.14, 2.68), WOOD, Vector3(8.0, 1.34, -3.92), LYING_X, 0.24, 0.035)
+		kit.box(Vector3(1.62, 0.10, 2.44), SAGE, Vector3(8.0, 1.33, -3.82), LYING_X, 0.18, 0.025)
 		for h: float in [0.95, 1.76]:
 			kit.box(Vector3(1.68, 0.085, 0.08), CREAM, Vector3(8.0, h, -3.66), Vector3.ZERO, 0.025, 0.012)
 		kit.box(Vector3(0.075, 0.82, 0.07), CREAM, Vector3(8.0, 1.355, -3.66), Vector3.ZERO, 0.02, 0.01)
@@ -576,7 +598,7 @@ static func build_garden_door(parent: Node3D) -> void:
 
 static func build_garden_frost(parent: Node3D, ice_col: Color) -> void:
 	RoundKit.node(parent, "GardenFrost", "qh_garden_frost", func(kit: RoundKit) -> void:
-		kit.box(Vector3(1.58, 2.40, 0.08), ice_col, Vector3(8.0, 1.33, -3.74), Vector3.ZERO, 0.16, 0.025, RoundKit.GLASS)
+		kit.box(Vector3(1.58, 0.08, 2.40), ice_col, Vector3(8.0, 1.33, -3.74), LYING_X, 0.16, 0.02, RoundKit.GLASS)
 		# Soft crystalline frost corners on the pane.
 		for sx: float in [-0.55, 0.55]:
 			for sy: float in [0.45, 2.15]:
@@ -623,22 +645,26 @@ static func build_logbook(parent: Node3D, at: Vector3) -> void:
 
 static func build_door(parent: Node3D, left_x: float, z: float) -> void:
 	RoundKit.node(parent, "FrontDoor", "qh_front_door", func(kit: RoundKit) -> void:
-		# Fat rounded wooden outer rim ring + recessed rose planked door + strap hinges.
-		kit.ring(0.96, 0.11, WOOD, Vector3(0.06, 1.0, 0.0), LYING_Z, 24)
-		kit.can(0.90, 0.90, 0.08, ROSE, Vector3(0.02, 1.0, 0.0), LYING_Z, 24, 0.02)
-		for p: int in 4:
-			var pz: float = -0.48 + float(p) * 0.32
-			kit.box(Vector3(0.025, 1.56 - absf(pz) * 0.65, 0.025), ROSE_DARK, Vector3(0.095, 1.0, pz), Vector3.ZERO, 0.008, 0.004)
-		# Two wrought-iron strap hinges with rivet studs.
+		# Fat rounded wooden outer rim ring + rose door disc protruding clear of wall trim (front at x = 0.095).
+		kit.ring(0.96, 0.11, WOOD, Vector3(0.08, 1.0, 0.0), LYING_Z, 20)
+		kit.can(0.90, 0.90, 0.08, ROSE, Vector3(0.095, 1.0, 0.0), LYING_Z, 20, 0.02)
+		# Plank seam strips strictly in front of rose disc; middle two stop under and over the porthole.
+		for pz: float in [-0.48, 0.48]:
+			kit.box(Vector3(0.024, 1.24, 0.025), ROSE_DARK, Vector3(0.105, 1.0, pz), Vector3.ZERO, 0.0, 0.0)
+		for pz: float in [-0.16, 0.16]:
+			kit.box(Vector3(0.024, 0.74, 0.025), ROSE_DARK, Vector3(0.105, 0.60, pz), Vector3.ZERO, 0.0, 0.0)
+			kit.box(Vector3(0.024, 0.20, 0.025), ROSE_DARK, Vector3(0.105, 1.72, pz), Vector3.ZERO, 0.0, 0.0)
+		# Two wrought-iron strap hinges with rivet studs layered in front of strips.
 		for hy: float in [0.68, 1.32]:
-			kit.box(Vector3(0.035, 0.10, 0.56), DARK, Vector3(0.105, hy, -0.52), Vector3.ZERO, 0.03, 0.01)
+			kit.box(Vector3(0.032, 0.10, 0.56), DARK, Vector3(0.122, hy, -0.52), Vector3.ZERO, 0.03, 0.01)
 			for rz: float in [-0.70, -0.50, -0.32]:
-				kit.ball(Vector3.ONE * 0.036, STEEL_DARK, Vector3(0.125, hy, rz), Vector3.ZERO, 5)
-		# Brass porthole rim + glowing warm glass separate from frame.
-		kit.ring(0.32, 0.042, BRASS, Vector3(0.115, 1.30, 0.0), LYING_Z, 18, RoundKit.GLASS)
-		kit.can(0.30, 0.30, 0.04, LAMP, Vector3(0.095, 1.30, 0.0), LYING_Z, 18, 0.01, RoundKit.GLOW)
-		# Brass pull ring handle.
-		kit.ring(0.085, 0.018, BRASS, Vector3(0.13, 0.96, 0.56), Vector3(0.0, 90.0, 0.0), 10, RoundKit.GLASS)
+				kit.ball(Vector3.ONE * 0.036, STEEL_DARK, Vector3(0.142, hy, rz), Vector3.ZERO, 5)
+		# Glowing porthole glass + brass rim layered strictly in front of rose disc.
+		kit.can(0.30, 0.30, 0.04, LAMP, Vector3(0.13, 1.30, 0.0), LYING_Z, 16, 0.01, RoundKit.GLOW)
+		kit.ring(0.32, 0.042, BRASS, Vector3(0.13, 1.30, 0.0), LYING_Z, 16, RoundKit.GLASS)
+		# Brass pull ring handle hanging flat against the door with mounting stud.
+		kit.ball(Vector3.ONE * 0.042, BRASS_DARK, Vector3(0.115, 1.045, 0.56), Vector3.ZERO, 6)
+		kit.ring(0.085, 0.018, BRASS, Vector3(0.135, 0.96, 0.56), LYING_Z, 10, RoundKit.GLASS)
 		# Cozy oval braided woven welcome mat on the floor.
 		kit.box(Vector3(1.06, 0.038, 1.46), SAGE_DARK, Vector3(0.72, 0.019, 0.0), Vector3.ZERO, 0.36, 0.016)
 		kit.box(Vector3(0.88, 0.042, 1.26), SAGE, Vector3(0.72, 0.022, 0.0), Vector3.ZERO, 0.30, 0.016)
@@ -649,21 +675,31 @@ static func build_door(parent: Node3D, left_x: float, z: float) -> void:
 # 10. CEILING LAMPS (<= 800 tris each; glowing bulb separate from shade)
 # ==============================================================================
 
-static func build_ceiling_lamp(parent: Node3D, at: Vector3) -> void:
-	RoundKit.node(parent, "CeilingLamp", "qh_ceiling_lamp", func(kit: RoundKit) -> void:
-		# Compact ceiling plate at wall-cap height + short suspension cord + brass neck cap.
-		kit.can(0.075, 0.055, 0.032, BRASS_DARK, Vector3(0.0, 0.30, 0.0), Vector3.ZERO, 10, 0.008)
-		kit.rod(Vector3(0.0, 0.22, 0.0), Vector3(0.0, 0.31, 0.0), 0.014, DARK, 6)
-		kit.can(0.075, 0.055, 0.045, BRASS, Vector3(0.0, 0.20, 0.0), Vector3.ZERO, 10, 0.01, RoundKit.GLASS)
+const LAMP_REACH_M: float = 0.6  # From the back wall to the middle of the shade.
+
+
+static func build_wall_lamp(parent: Node3D, at: Vector3) -> void:
+	RoundKit.node(parent, "WallLamp", "qh_wall_lamp", func(kit: RoundKit) -> void:
+		# A short curved brass arm from a plate on the back wall. The shade hangs from its end.
+		kit.can(0.085, 0.070, 0.04, BRASS_DARK, Vector3(0.0, 0.10, 0.02 - LAMP_REACH_M), LYING_X, 8, 0.01)
+		kit.tube([
+			Vector3(0.0, 0.10, 0.02 - LAMP_REACH_M),
+			Vector3(0.0, 0.24, 0.14 - LAMP_REACH_M),
+			Vector3(0.0, 0.41, 0.32 - LAMP_REACH_M),
+			Vector3(0.0, 0.46, -0.10),
+			Vector3(0.0, 0.42, 0.0),
+			Vector3(0.0, 0.35, 0.0),
+		], 0.022, BRASS_DARK, 6, 0.9)
+		kit.can(0.075, 0.055, 0.045, BRASS, Vector3(0.0, 0.34, 0.0), Vector3.ZERO, 8, 0.01, RoundKit.GLASS)
 		# Soft flared bell-dome shade with rolled brass rim.
 		var shade_line: Array[Vector2] = [
-			Vector2(0.055, 0.23), Vector2(0.18, 0.20), Vector2(0.34, 0.10),
-			Vector2(0.36, 0.07), Vector2(0.32, 0.07), Vector2(0.16, 0.17), Vector2(0.045, 0.20),
+			Vector2(0.055, 0.37), Vector2(0.18, 0.34), Vector2(0.34, 0.24),
+			Vector2(0.36, 0.21), Vector2(0.32, 0.21), Vector2(0.16, 0.31), Vector2(0.045, 0.34),
 		]
-		kit.lathe(shade_line, [ROSE_DARK, ROSE, ROSE, ROSE_DARK, CREAM_SHADE, CREAM, CREAM], Vector3.ZERO, Vector3.ZERO, 16)
-		kit.ring(0.35, 0.020, BRASS, Vector3(0.0, 0.08, 0.0), Vector3.ZERO, 16, RoundKit.GLASS)
+		kit.lathe(shade_line, [ROSE_DARK, ROSE, ROSE, ROSE_DARK, CREAM_SHADE, CREAM, CREAM], Vector3.ZERO, Vector3.ZERO, 14)
+		kit.ring(0.35, 0.020, BRASS, Vector3(0.0, 0.22, 0.0), Vector3.ZERO, 14, RoundKit.GLASS)
 		# Glowing frosted bulb (separate GLOW surface).
-		kit.ball(Vector3(0.25, 0.23, 0.25), LAMP, Vector3(0.0, 0.02, 0.0), Vector3.ZERO, 12, RoundKit.GLOW), at)
+		kit.ball(Vector3(0.25, 0.23, 0.25), LAMP, Vector3(0.0, 0.16, 0.0), Vector3.ZERO, 10, RoundKit.GLOW), at)
 
 
 # ==============================================================================
@@ -672,8 +708,26 @@ static func build_ceiling_lamp(parent: Node3D, at: Vector3) -> void:
 
 static func build_lounge_shell(parent: Node3D, room: Vector2, wall_m: float, rim_m: float, back_z: float, left_x: float) -> void:
 	RoundKit.node(parent, "LoungeShell", "qh_lounge_shell", func(kit: RoundKit) -> void:
-		# Quiet floor, plaster back & left walls, and lower wainscoting panels.
+		# Sub-floor + dark seam backing + wide soft floorboards with subtle color steps and rounded edges.
 		kit.box(Vector3(room.x + 0.4, 0.32, room.y + 0.4), DARK, Vector3(0.0, -0.21, 0.0), Vector3.ZERO, 0.0, 0.0)
+		kit.box(Vector3(room.x, 0.004, room.y), WOOD_DARK.darkened(0.22), Vector3(0.0, 0.002, 0.0), Vector3.ZERO, 0.0, 0.0)
+		var board_tones: Array[Color] = [
+			WOOD.lerp(PANEL, 0.26),
+			WOOD.lerp(PANEL, 0.18),
+			WOOD.lerp(HONEY, 0.16),
+			WOOD.lerp(PANEL, 0.22),
+		]
+		var rows: int = 8
+		var row_d: float = room.y / float(rows)
+		for r: int in rows:
+			var bz: float = -room.y * 0.5 + (float(r) + 0.5) * row_d
+			var split_x: float = [-2.4, 2.2, -0.6, 3.1][r % 4]
+			var w_left: float = (split_x - (-room.x * 0.5)) - 0.02
+			var w_right: float = (room.x * 0.5 - split_x) - 0.02
+			var c_left: Color = board_tones[(r * 3) % board_tones.size()]
+			var c_right: Color = board_tones[(r * 3 + 2) % board_tones.size()]
+			kit.box(Vector3(w_left, 0.008, row_d - 0.024), c_left, Vector3(-room.x * 0.5 + w_left * 0.5 + 0.01, 0.005, bz), Vector3.ZERO, 0.03, 0.003)
+			kit.box(Vector3(w_right, 0.008, row_d - 0.024), c_right, Vector3(split_x + w_right * 0.5 + 0.01, 0.005, bz), Vector3.ZERO, 0.03, 0.003)
 		kit.box(Vector3(room.x + 0.4, wall_m, 0.2), PLASTER, Vector3(0.0, wall_m * 0.5, back_z - 0.1), Vector3.ZERO, 0.0, 0.0)
 		kit.box(Vector3(0.2, wall_m, room.y), PLASTER, Vector3(left_x - 0.1, wall_m * 0.5, 0.0), Vector3.ZERO, 0.0, 0.0)
 		kit.box(Vector3(room.x, 0.90, 0.04), PANEL, Vector3(0.0, 0.45, back_z + 0.02), Vector3.ZERO, 0.0, 0.0)
@@ -720,24 +774,24 @@ static func build_shelter_shell(parent: Node3D, room: Vector2, wall_m: float, ri
 			var y: float = 0.40 + float(row) * 1.35
 			kit.box(Vector3(17.24, 0.13, 0.98), WOOD, Vector3(0.2, y, back_z + 0.50), Vector3.ZERO, 0.04, 0.025)
 			kit.box(Vector3(17.24, 0.06, 0.06), WOOD_DARK, Vector3(0.2, y + 0.06, back_z + 0.97), Vector3.ZERO, 0.02, 0.015)
-			# Individual cozy mattresses and plump pillows behind each of the 12 seats per row.
+			# Thin cozy mattresses (top at y + 0.1195, right under sitters at y + 0.12) and pillows.
 			for seat: int in 12:
 				var sx: float = -7.7 + float(seat) * 1.43
-				kit.box(Vector3(1.32, 0.11, 0.84), CREAM, Vector3(sx, y + 0.11, back_z + 0.50), Vector3.ZERO, 0.09, 0.04)
-				kit.ball(Vector3(0.56, 0.16, 0.26), CREAM_SHADE.lightened(0.08), Vector3(sx, y + 0.21, back_z + 0.24), Vector3(16.0, 0.0, 0.0), 6)
+				kit.box(Vector3(1.32, 0.055, 0.84), CREAM, Vector3(sx, y + 0.092, back_z + 0.50), Vector3.ZERO, 0.09, 0.022)
+				kit.ball(Vector3(0.56, 0.15, 0.25), CREAM_SHADE.lightened(0.08), Vector3(sx, y + 0.175, back_z + 0.24), Vector3(16.0, 0.0, 0.0), 6)
 		for post: int in 7:
 			var px: float = -8.35 + float(post) * 2.85
 			kit.can(0.062, 0.058, 2.58, WOOD, Vector3(px, 0.0, back_z + 0.98), Vector3.ZERO, 8, 0.015)
 			kit.ball(Vector3(0.145, 0.135, 0.145), WOOD_DARK, Vector3(px, 2.62, back_z + 0.98), Vector3.ZERO, 6)
 
-		# Round braided shelter rug around the lantern.
-		kit.can(3.04, 3.00, 0.026, ROSE_DARK, lantern + Vector3(0.0, 0.004, 0.0), Vector3.ZERO, 28, 0.012)
-		kit.can(2.88, 2.84, 0.032, ROSE, lantern + Vector3(0.0, 0.008, 0.0), Vector3.ZERO, 28, 0.012)
-		kit.can(2.58, 2.54, 0.036, RUG, lantern + Vector3(0.0, 0.012, 0.0), Vector3.ZERO, 28, 0.012)
-		kit.ring(1.85, 0.028, HONEY, lantern + Vector3(0.0, 0.042, 0.0), Vector3.ZERO, 28)
+		# Sleek thin round braided shelter rug (top at y = 0.013) so sitters' slippers rest on top.
+		kit.can(3.04, 3.00, 0.008, ROSE_DARK, lantern + Vector3(0.0, 0.001, 0.0), Vector3.ZERO, 28, 0.003)
+		kit.can(2.88, 2.84, 0.009, ROSE, lantern + Vector3(0.0, 0.002, 0.0), Vector3.ZERO, 28, 0.003)
+		kit.can(2.58, 2.54, 0.010, RUG, lantern + Vector3(0.0, 0.003, 0.0), Vector3.ZERO, 28, 0.003)
+		kit.ring(1.85, 0.008, HONEY, lantern + Vector3(0.0, 0.010, 0.0), Vector3.ZERO, 28)
 
 		# Detailed brass storm lantern with wire guard cage, flared storm hat, bail handle, and separate glowing chimney.
-		var lb: Vector3 = lantern + Vector3(0.0, 0.04, 0.0)
+		var lb: Vector3 = lantern + Vector3(0.0, 0.013, 0.0)
 		kit.can(0.24, 0.19, 0.11, BRASS, lb, Vector3.ZERO, 14, 0.02, RoundKit.GLASS)
 		kit.ring(0.21, 0.022, BRASS_DARK, lb + Vector3(0.0, 0.10, 0.0), Vector3.ZERO, 14)
 		# Glowing glass chimney (GLOW material, separate from brass frame).

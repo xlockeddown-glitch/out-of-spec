@@ -336,7 +336,7 @@ func _after() -> void:
 	var pile: Vector3 = _spot("log") + Vector3(-1.5, 0, 0.6)
 	var kitchen: Vector3 = _spot("bertram") + Vector3(1.2, 0, 1.27)
 	QuietHouseArt.build_after_plain(_into, pile, kitchen, BLANKETS)
-	_sign(BedsCase.line("sign_kitchen"), kitchen + Vector3(0, 0.45, 0.04), 0.0034, INK)
+	_sign(BedsCase.line("sign_kitchen"), kitchen + Vector3(0, 0.45, 0.055), 0.0034, INK)
 	_into = _true_bell
 	var bell := Vector3(_spot("hush").x + 0.95, 1.5, BACK_Z + 0.12)
 	QuietHouseArt.build_true_bell(_into, bell)
@@ -372,11 +372,13 @@ func _sitter(i: int, at: Vector3, face_yaw_deg: float = 0.0) -> Node3D:
 	return QuietHouseArt.build_sitter(_into, i, at, face_yaw_deg, BLANKETS, FACES)
 
 
-## Three soft lamps on the ceiling line. Everything stays readable in both looks.
+## Three soft lights on the ceiling line. Everything stays readable in both looks. The drawn lamps hang on the back
+## wall, in the gaps beside the board, Hush and the clock, so none of them covers a word or a face.
 func _lamps() -> void:
+	for x: float in [-3.4, 0.0, 6.0]:
+		QuietHouseArt.build_wall_lamp(_into, Vector3(x, 2.9, BACK_Z + QuietHouseArt.LAMP_REACH_M))
 	for x: float in [-6.0, 0.0, 6.0]:
 		var at := Vector3(x, 2.9, -1.2)
-		QuietHouseArt.build_ceiling_lamp(_into, at)
 		var light := OmniLight3D.new()
 		light.position = at
 		light.omni_range = 7.5
@@ -446,6 +448,6 @@ func _hall_clock() -> void:
 	_clockwork.add_child(_frost)
 	QuietHouseArt.build_watch_rack(_watches, BLANKETS)
 	QuietHouseArt.build_kind_card(_kind)
-	MaybeYardProps.words(_kind, Q.line("kind"), Vector3(4.12, 1.28, -3.77), INK, 0.0014)
+	MaybeYardProps.words(_kind, Q.line("kind"), Vector3(4.10, 1.28, -3.77), INK, 0.0014)
 	QuietHouseArt.build_garden_door(_clockwork)
 	QuietHouseArt.build_garden_frost(_frost, WinterGardenRoom.ICE)
