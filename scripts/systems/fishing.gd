@@ -20,6 +20,8 @@ const PUCKER_LAKE: String = "pucker_lake"
 const DINER := Vector2(13, 33)
 ## Where the counter stands in an older save that has something built or dug on its own spot.
 const FALLBACK := Vector2(0.8, 33.4)
+## Half the width and depth of the counter's solid on the ground.
+const COUNTER_HALF := Vector2(0.7, 0.9)
 const COUNTER_CLEAR := "Leave room for The Second Helping."
 const COUNTER_REACH: float = 2.2
 ## The fish that always go back. Save checks use this fixed list, not the data's `release` flag.
@@ -1334,6 +1336,27 @@ static func todays_order(gs: Node, player: String) -> String:
 static func counter(gs: Node) -> Vector2:
 	var cell: Vector2i = Terrain.cell_at(DINER)
 	return FALLBACK if cell in gs.stone_pieces or cell in gs.dug or Structures.covers_cell(cell, gs.structures) else DINER
+
+
+static func counter_box(at: Vector2) -> Rect2:
+	return Rect2(at - COUNTER_HALF, COUNTER_HALF * 2.0)
+
+
+## Every cell under a counter that stands at `at`.
+static func counter_cells(at: Vector2) -> Array[Vector2i]:
+	var box: Rect2 = counter_box(at)
+	var first: Vector2i = Terrain.cell_at(box.position)
+	var last: Vector2i = Terrain.cell_at(box.end)
+	var out: Array[Vector2i] = []
+	for z: int in range(first.y, last.y + 1):
+		for x: int in range(first.x, last.x + 1):
+			out.append(Vector2i(x, z))
+	return out
+
+
+## Whether the counter stands on `cell` on this farm now. The other of its two spots is free ground.
+static func on_counter(gs: Node, cell: Vector2i) -> bool:
+	return cell in counter_cells(counter(gs))
 
 
 static func plate(gs: Node, player: String) -> Dictionary:

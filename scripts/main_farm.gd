@@ -3064,6 +3064,8 @@ func _on_pockets_changed() -> void:
 	for cell: Vector2i in GameState.found_pockets:
 		if not cell in _pockets_told:
 			_pockets_told.append(cell)
+			if Fishing.on_counter(GameState, cell):
+				continue  # moved from under the counter, not dug (RiverSave.clear_counter_ore)
 			_hud.push_log("FOUND AN ORE POCKET: +%s crystal ore" % SP811.integer(OrePocket.ORE))
 
 

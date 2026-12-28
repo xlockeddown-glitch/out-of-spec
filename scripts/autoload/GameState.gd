@@ -2086,7 +2086,9 @@ func _init() -> void:
 		changed.connect(func() -> void: _pit_known = false)
 	for changed: Signal in [terrain_changed, stone_changed, structures_changed, crops_changed, well_changed]:
 		changed.connect(_check_knock_sites)
-	for changed: Signal in [structures_changed, stone_changed, boulders_changed]:
+	for changed: Signal in [terrain_changed, stone_changed, structures_changed]:
+		changed.connect(_clear_counter_ore)
+	for changed: Signal in [structures_changed, stone_changed, boulders_changed, terrain_changed]:
 		changed.connect(_mark_npc_detours_dirty)
 	for changed: Signal in [farm_loaded, world_seed_changed]:
 		changed.connect(_start_npc_detours_over)
@@ -14241,13 +14243,13 @@ func _ensure_npc_detours() -> void:
 		return
 	_npc_detour_dirty = false
 	var broken: Array[StringName] = BOULDERS.filter(is_boulder_broken)
-	var key: Array = [world_seed, broken, NpcDetours.built_cells(structures, stone_pieces), pit]
+	var key: Array = [world_seed, broken, NpcDetours.built_cells(structures, stone_pieces), Fishing.counter(self), pit]
 	if key == _npc_detour_key:
 		return
 	var fresh: bool = _npc_detour_key.is_empty()
 	_npc_detour_key = key
 	var built: Array[Rect2] = NpcDetours.built_rects(structures, stone_pieces)
-	var fixed: Array[Rect2] = Structures.fixed_solids(world_seed, broken)
+	var fixed: Array[Rect2] = Structures.fixed_solids(world_seed, broken, Fishing.counter(self))
 	var old: Dictionary = _npc_detours
 	_npc_detours = {}
 	for id: String in NpcRounds.ids():
@@ -18488,6 +18490,13 @@ func till(cell: Vector3i, player_id: String = "") -> bool:
 	return true
 
 
+## The diner's counter goes back to its own spot once the ground there is free, and ore under it
+## could then never be dug.
+func _clear_counter_ore() -> void:
+	if not FarmCommands.guest and RiverSave.clear_counter_ore(self) > 0:
+		pockets_changed.emit()
+
+
 ## Whether an ore pocket not yet dug lies at this cell.
 func is_live_pocket(at: Vector2i) -> bool:
 	return not found_pockets.has(at) and (at in OrePocket.cells(world_seed) or at in new_pockets)
@@ -18585,7 +18594,7 @@ func dig_problem(at: Vector2i, cached: bool = false) -> String:
 		return WellRig.PAD_REFUSAL
 	if RiverPumpSite.on_footprint(at):  # slice 389
 		return RiverPumpSite.DIG_REFUSAL
-	if at == Terrain.cell_at(Fishing.DINER):
+	if Fishing.on_counter(self, at):  # slice 833: also for an ore pocket
 		return Fishing.COUNTER_CLEAR
 	if Fishing.on_bench(at):  # slice 785: also for an ore pocket
 		return Fishing.BENCH_REFUSAL

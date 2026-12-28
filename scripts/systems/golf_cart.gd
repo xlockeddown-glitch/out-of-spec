@@ -153,7 +153,7 @@ static func covers(t: Transform3D, cell: Vector2i) -> bool:
 
 
 static func solids_for(farm: Node) -> Array[Rect2]:
-	var solids := Structures.fixed_solids(farm.world_seed, GameState.BOULDERS.filter(farm.is_boulder_broken))
+	var solids := Structures.fixed_solids(farm.world_seed, GameState.BOULDERS.filter(farm.is_boulder_broken), Fishing.counter(farm))
 	for prop: Dictionary in BigScatter.props(farm.world_seed):
 		solids.append(Structures._box_rect(prop.at, flat(prop.size) * 0.5))
 	return solids

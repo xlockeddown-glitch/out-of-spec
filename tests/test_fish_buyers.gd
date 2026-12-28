@@ -103,25 +103,44 @@ func test_guest_plate_survives_rejoining_and_renews_at_dawn() -> String:
 	)
 
 
+func _worth(item: String) -> int:
+	var good := TradeRules.value_of("walk_collectibles/" + item)
+	return 10 if Cooking.is_fish(item) else int(GameState.crop(item).get("base_sell_credits", good if good else 15))
+
+
+## Ingredients that somebody sells for less than they add to the best price of a dish.
+func _too_cheap(buy: Dictionary) -> Array:
+	var out: Array = []
+	for id: String in Cooking.recipe_ids():
+		var recipe := Cooking.recipe(id)
+		for item: String in Cooking.slots(recipe):
+			if buy.has(item) and item not in out and buy[item] < _worth(item) * 1.2 * (1.15 if recipe.tier in ["bake", "sweet"] else 1.0):
+				out.append(item)
+	return out
+
+
 func test_dishes_use_slots_and_share_six_sales() -> String:
 	var buy: Dictionary = {}
 	for line: Dictionary in DataManager.get_records(&"trade_rates", "lines"):
 		if line.kind == "buy":
 			buy[line.good.trim_prefix("walk_collectibles/")] = TradeRules.buy_cost(TradeRules.value_of(line.good), 1, 99)
+	if buy.is_empty():
+		return "No prices to compare with."
+	if not _too_cheap(buy).is_empty():
+		return "Bought for less than a dish pays for it: %s" % [_too_cheap(buy)]
+	# The check itself must see a bad price: one credit too cheap fails, and the right price passes.
+	var worth := _worth("biscuit_reed") * 1.2
+	if _too_cheap({"biscuit_reed": ceili(worth) - 1}) != ["biscuit_reed"] or not _too_cheap({"biscuit_reed": ceili(worth * 1.15)}).is_empty():
+		return "The price check cannot see a cheap biscuit reed."
 	for id: String in Cooking.recipe_ids():
 		var recipe := Cooking.recipe(id)
 		var slots := Cooking.slots(recipe)
-		var cost := 0
 		var value := 0
 		for item: String in slots:
-			cost += buy.get(item, 100000)
-			var good := TradeRules.value_of("walk_collectibles/" + item)
-			value += 10 if Cooking.is_fish(item) else int(GameState.crop(item).get("base_sell_credits", good if good else 15))
+			value += _worth(item)
 		var base := roundi(value * 1.2)
 		if Cooking.dish_price(id, "diner", 0) != base or Cooking.dish_price(id, "truck", 0) != roundi(base * (1.15 if recipe.tier in ["bake", "sweet"] else 0.85)):
 			return "Wrong ingredient price for " + id
-		if maxi(base, Cooking.dish_price(id, "truck", 0)) > cost:
-			return "Buying all ingredients turns a profit on " + id
 		if Cooking.FISH_TAG in slots:
 			for kind: String in ["canal_king", "whiteleg_shrimp"]:
 				var picks := slots.duplicate()

@@ -91,7 +91,6 @@ func _turn(dishes: bool, page: int) -> void:
 	_armed.clear()
 	_dishes = dishes
 	_page = page
-	_close.grab_focus()
 	_message.text = ""
 	_refresh()
 
