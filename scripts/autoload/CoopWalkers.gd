@@ -114,7 +114,7 @@ const TUBE_ACTIONS: Array[StringName] = [
 	&"repair_lift", &"use_lift", &"change_depth", &"buy_camp_supplies",
 	&"catch_sentinel", &"catch_vent_spider", &"enter_vent", &"leave_zone", &"set_rover_lights",
 ]
-const WALK_ZONES: Array[String] = [ZoneDepth.ZONE, MineDepth.ZONE, AquiferDepth.ZONE, IceDepth.ZONE]
+const WALK_ZONES: Array[String] = [ZoneDepth.ZONE, MineDepth.ZONE, AquiferDepth.ZONE, IceDepth.ZONE, VallesDepth.ZONE]
 ## What a walker may ask for in each walkable zone, besides ON_FOOT. A new zone adds a line.
 const ZONE_ACTIONS: Dictionary = {
 	ZoneDepth.ZONE: TUBE_ACTIONS,
@@ -125,6 +125,10 @@ const ZONE_ACTIONS: Dictionary = {
 	IceDepth.ZONE: [
 		&"take_find", &"take_find_result", &"repair_lift", &"use_lift", &"change_depth",
 		&"buy_camp_supplies", &"leave_zone", &"set_rover_lights", &"buy_heater", &"open_test_pod", &"read_cave_probe",
+	],
+	VallesDepth.ZONE: [
+		&"take_find", &"take_find_result", &"repair_lift", &"use_lift", &"change_depth",
+		&"buy_camp_supplies", &"leave_zone", &"set_rover_lights",
 	],
 	MineDepth.ZONE: [
 		&"take_find", &"take_find_result", &"repair_lift", &"use_lift", &"change_depth",
@@ -923,7 +927,14 @@ func back_from_hatch(player_id: String, now: int = Time.get_ticks_msec()) -> voi
 		return
 	if not _is_guest() and farm.place_of(player_id) != entry["zone"]:
 		return
+	# This also runs between two elevator rooms: keep the doors and the stay's air for the next one.
+	var left: Variant = _left_room.get(player_id)
+	var air: Variant = null if _is_guest() else farm._air_stay.get(player_id)
 	_put_in_zone(player_id, entry["zone"], entry["depth"], entry["pose"])
+	if left != null:
+		_left_room[player_id] = left
+	if air != null:
+		farm._air_stay[player_id] = air
 	_heard_at[player_id] = now + ARRIVAL_MS
 	_reach.erase(player_id)
 
@@ -1919,7 +1930,9 @@ func _came_down_stairs(player_id: String, area: WalkArea, at: Vector3, now: int)
 		if from == "" and left[0] == area.id and at.distance_to(left[3]) <= AREA_ENTRY_M \
 				and (area.id != ElevatorRooms.LOBBY_ID or at.distance_to(area.cell_to_world(ElevatorRooms.gate_cell(area.id))) <= AREA_ENTRY_M):
 			return true
-	if from == "" and area.id == ElevatorRooms.LOBBY_ID and rovers != null and ElevatorDoor.near_hub(rovers.place(GameState.TUNNEL_ROVER).origin):
+	# The door is reached on foot, or in the parked rover.
+	var there: Variant = farm.tunnel_actor(player_id) if is_in_zone(player_id) else (rovers.place(GameState.TUNNEL_ROVER).origin if rovers != null else null)
+	if from == "" and area.id == ElevatorRooms.LOBBY_ID and there != null and ElevatorDoor.near_hub(there):
 		ways.append_array(ElevatorCar.ways(farm.elevator_state, VallesDepth.ZONE, GameClock.elapsed_days))
 	for way: Dictionary in ways:
 		if way.to_area == area.id and at.distance_to(area.cell_to_world(way.to_cell)) <= AREA_ENTRY_M:
@@ -1950,6 +1963,8 @@ func _may_enter_area(player_id: String, area: WalkArea, at: Vector3, now: int = 
 		var origin: Variant = farm.tunnel_actor(player_id)
 		return beside_rover(player_id) and hatch[0] == farm.rover_zone and farm.rover_depth == 0 and origin != null \
 				and (hatch[1] as Callable).call(origin) and at.distance_to(area.cell_to_world(area.spawn_cell)) <= AREA_ENTRY_M
+	if ElevatorRooms.has(area.id) and is_in_zone(player_id):
+		return beside_rover(player_id) and _came_down_stairs(player_id, area, at, now)
 	if is_out(player_id):
 		return false
 	if ElevatorRooms.has(area.id):
