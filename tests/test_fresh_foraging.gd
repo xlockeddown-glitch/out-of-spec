@@ -433,7 +433,7 @@ func _exercise(root: Window, phone: FieldPhoneHUD, view: ForageView) -> String:
 				"load": GameState.farm_loaded.emit()
 				"forage_start", "forage_finish":
 					if way == "forage_finish":
-						_play(page, 8)
+						_play_on(page, 8)
 					if not page._waiting:
 						return "No pending answer."
 					if way == "forage_start":
@@ -445,12 +445,12 @@ func _exercise(root: Window, phone: FieldPhoneHUD, view: ForageView) -> String:
 						return "A late answer opened the game again."
 				_:
 					# Into the middle of each step, with the rests before it.
-					_play(page, 0.75 if way == "brush" else (1.9 if way == "dig" else 3.55))
+					_play_on(page, 0.75 if way == "brush" else (1.9 if way == "dig" else 3.55))
 					if way in ["brush", "dig", "lift"] and page._bar.task() != way:
 						return "%s shows %s." % [way, page._bar.task()]
 					if way == "result":
 						GameSettings.set_reduced_effects(true)
-						_play(page, 8)
+						_play_on(page, 8)
 						if not page.paid or page._finish_time != 0:
 							return "Lost the still picture."
 					var back := InputEventJoypadButton.new()
@@ -465,7 +465,7 @@ func _exercise(root: Window, phone: FieldPhoneHUD, view: ForageView) -> String:
 
 
 ## Frames of an untouched round, until it ends or `seconds` are up.
-func _play(page: ForageUI, seconds: float) -> void:
+func _play_on(page: ForageUI, seconds: float) -> void:
 	for frame: int in roundi(seconds / 0.05):
 		if page._closed or page._waiting or page._finish_time >= 0:
 			return
