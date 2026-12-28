@@ -701,6 +701,8 @@ const SLIPS: Array[String] = [
 ]
 
 
+const RESTING: String = "This water is resting until dawn."
+
 ## Six quiet casts plus an average wait of eight more make fourteen.
 static func slip_line(seed_value: int, player: String, day: int, cast: int, last: int, mode: int,
 		rarity: String, known: bool, promised: bool) -> String:
@@ -722,11 +724,9 @@ static func bite(gs: Node, player: String, spot_id: String) -> Dictionary:
 	# The species and junk checks also decide whether the line can slip.
 	rng.seed = ZoneDepth.stream(gs.world_seed, "bite_" + player, cast, GameClock.get_day_index())
 	var here: Dictionary = water(gs, player, spot_id)
-	var memory: Dictionary = gs._angling.get_or_add(player, {})
-	if memory.get("spot") != spot_id:
-		memory.spot = spot_id
-		memory.streak = 0
-	var id: String = base_pick(spot_id, level, rng, here, memory.streak)
+	var seen: Dictionary = gs._angling.get(player, {})
+	var streak: int = int(seen.get("streak", 0)) if seen.get("spot") == spot_id else 0
+	var id: String = base_pick(spot_id, level, rng, here, streak)
 	# Slice 391: while its quest is open, the Old One takes any line cast in the lake.
 	var promised: bool = spot_id == WEST_RIVER and bool(here["lake"]) and DownstreamCase.old_one_bites(gs)
 	if promised:
@@ -734,6 +734,17 @@ static func bite(gs: Node, player: String, spot_id: String) -> Dictionary:
 	if id == "":
 		return { "ok": false, "reason": "Nothing bites here yet." }
 	promised = promised or promised_bite(gs, player, id, spot_id, level)
+	var key: String = water_key(spot_id, here)
+	# A resting water changes nothing: no cast number, no streak.
+	var story: bool = promised
+	# promised_bite counts every river bite until a river fish is caught; still_wanted covers that.
+	if spot_id == WEST_RIVER and not DownstreamCase.has_mark(gs, "fish") and DownstreamCase.river_fish_caught(gs):
+		story = false
+	if not story and resting(gs, player, spot_id, key):
+		return { "ok": false, "resting": true, "reason": RESTING }
+	var memory: Dictionary = gs._angling.get_or_add(player, {})
+	memory.spot = spot_id
+	memory.streak = streak
 	memory.casts = int(memory.get("casts", 0)) + 1
 	if memory.casts > 3:
 		id = with_fry(id, spot_id, level, here, rng, promised)
@@ -754,7 +765,7 @@ static func bite(gs: Node, player: String, spot_id: String) -> Dictionary:
 	else:
 		style = choose_style(rec, level, memory, rng)
 	var boost: Vector3i = bonuses(gs.fishing_poles.get(player, {}))
-	return { "ok": true, "steady": boost.x, "smooth": boost.y, "spot": spot_id, "species": id, "name": str(rec.get("name", id)),
+	return { "ok": true, "steady": boost.x, "smooth": boost.y, "spot": spot_id, "water": key, "species": id, "name": str(rec.get("name", id)),
 		"style": style, "special": special, "promised": promised, "hot": memory.streak >= 3,
 		"difficulty": float(rec.get("difficulty", 0.5)), "level": level }
 
@@ -795,15 +806,23 @@ static func reel(gs: Node, player: String, the_bite: Dictionary, quality_pm: int
 	var is_new: bool = record_catch(gs, player, got)
 	var species_id: String = str(got["species"])
 	var sources: Array[String] = xp_sources_for(gs, player, got, spot_id, is_new, str(the_bite.get("style", "")))
+	var key: String = str(the_bite.get("water", spot_id))
+	var pct: int = tired_pct(landed_today(gs, player, key))
+	_note_landed(gs, player, key)
 	var xp: int = 0
 	for source: String in sources:
 		var amount: int = int(DataManager.get_record(&"skills", StringName(source), "xp_sources").get("xp", 0))
+		# Each row keeps at least 1, so quest counters still count the catch.
+		if pct < 100 and not once_only(source):
+			amount = maxi(1, roundi(amount * pct / 100.0))
 		xp += amount
 		gs.add_skill_xp(player, SKILL, amount, source)
 	got["ok"] = true
 	got["new"] = is_new
 	got["xp"] = xp
 	got["spot"] = spot_id
+	got["water"] = key
+	got["tired"] = [GameClock.get_day_index(), landed_today(gs, player, key)]
 	if spot_id == WEST_RIVER:
 		gs._angling.get_or_add(player, {"spot": WEST_RIVER, "streak": 0})["caught_day"] = GameClock.get_day_index()
 		got["caught_day"] = GameClock.get_day_index()
@@ -827,6 +846,10 @@ static func apply_reply(gs: Node, player: String, got: Dictionary) -> void:
 		return
 	if got.get("spot") == WEST_RIVER:
 		gs._angling.get_or_add(player, {"spot": WEST_RIVER, "streak": 0})["caught_day"] = int(got.get("caught_day", GameClock.get_day_index()))
+	# The host's count, so the card reads right before the synced table arrives.
+	var tired: Variant = got.get("tired")
+	if tired is Array and tired.size() == 2:
+		_set_landed(gs, player, str(got.get("water", got.get("spot", ""))), int(tired[0]), int(tired[1]))
 	_log_of(gs, player)[id] = got["log"]
 	if not got.get("released", false):
 		(gs.fish_bags.get_or_add(player, {}) as Dictionary)[id] = got["bag"]
@@ -1058,6 +1081,72 @@ static func repeat_pct(sold: int) -> int:
 	if not steps is Array or (steps as Array).is_empty():
 		return 100
 	return clampi(int(steps[clampi(sold, 0, (steps as Array).size() - 1)]), 1, 100)
+
+
+## Whole percent of the everyday XP for the next fish at a water after `landed` there today.
+static func tired_pct(landed: int) -> int:
+	var steps: Variant = DataManager.get_value(TABLE, "tired/xp_pct", [])
+	if not steps is Array or (steps as Array).is_empty():
+		return 100
+	return clampi(int(steps[clampi(landed, 0, (steps as Array).size() - 1)]), 1, 100)
+
+
+static func rest_after() -> int:
+	return int(DataManager.get_number(TABLE, "tired/rest_after", 15.0))
+
+
+## Firsts and once-only rows never shrink.
+static func once_only(source: String) -> bool:
+	return source.begins_with("fish_legend") or source in MILESTONES \
+		or source in ["fish_new_species", "fish_log_complete", "fish_grand_slam", "fish_deep_complete"]
+
+
+## The water a catch counts for: the West River's lake is its own.
+static func water_key(spot_id: String, here: Dictionary) -> String:
+	return "west_river_lake" if spot_id == WEST_RIVER and bool(here.get("lake", false)) else spot_id
+
+
+## Fish `player` has landed at the water `key` today. Another day's count, earlier or later, is nothing.
+static func landed_today(gs: Node, player: String, key: String) -> int:
+	if int(gs.fish_tired.get("day", -1)) != GameClock.get_day_index():
+		return 0
+	return int(((gs.fish_tired.get("landed", {}) as Dictionary).get(player, {}) as Dictionary).get(key, 0))
+
+
+static func _note_landed(gs: Node, player: String, key: String) -> void:
+	_set_landed(gs, player, key, GameClock.get_day_index(), landed_today(gs, player, key) + 1)
+
+
+static func _set_landed(gs: Node, player: String, key: String, day: int, count: int) -> void:
+	if int(gs.fish_tired.get("day", -1)) != day:
+		gs.fish_tired = { "day": day, "landed": {} }
+	((gs.fish_tired["landed"] as Dictionary).get_or_add(player, {}) as Dictionary)[key] = count
+	gs.fish_tired_changed.emit()
+
+
+## Whether the water `key` takes no ordinary bite from `player` until dawn.
+static func resting(gs: Node, player: String, spot_id: String, key: String) -> bool:
+	return landed_today(gs, player, key) >= rest_after() and not still_wanted(gs, player, spot_id, key)
+
+
+## A story or an open ask still needs a fish from this water.
+static func still_wanted(gs: Node, player: String, spot_id: String, key: String) -> bool:
+	if key == "west_river_lake" and DownstreamCase.old_one_bites(gs):
+		return true
+	if spot_id == WEST_RIVER and not DownstreamCase.has_mark(gs, "fish") and not DownstreamCase.river_fish_caught(gs):
+		return true
+	if spot_id == PUCKER_LAKE and str(gs.pucker_state.get("mark", "")) == "met":
+		return true
+	var source: String = str(spot(spot_id).get("xp_source", ""))
+	for row: Dictionary in QuestLog.of(gs, player).open:
+		var quest: Dictionary = DataManager.get_record(&"quests", row.id, "quests")
+		var own: bool = quest.get("scope") == QuestEngine.SCOPE_PLAYER
+		var entry: Dictionary = gs.player_quest_state[player][row.id] if own else gs.quest_state[row.id]
+		var step: Dictionary = QuestLog.open_step(quest, entry)
+		if step.get("check") == "counter" and step.get("counter") == source \
+				and (not QuestEngine.is_daily(quest) or int(entry.accepted) == GameClock.get_day_index()):
+			return true
+	return false
 
 
 ## Some species share the same daily price steps.
@@ -1349,6 +1438,19 @@ static func saved_problem(data: Dictionary) -> String:
 		for id: Variant in mine:
 			if not id is String or not _is_count(mine[id]):
 				return "fish_market has a bad count"
+	var tired: Variant = data.get("fish_tired", {})
+	if not tired is Dictionary:
+		return "fish_tired must be a dictionary"
+	# Empty before the first landed fish; after it, both the day and its counts.
+	if not (tired as Dictionary).is_empty() and (not _is_count((tired as Dictionary).get("day")) or not (tired as Dictionary).get("landed") is Dictionary):
+		return "fish_tired is not a day's catch"
+	for player: Variant in (tired as Dictionary).get("landed", {}):
+		var mine: Variant = tired["landed"][player]
+		if not player is String or not mine is Dictionary:
+			return "fish_tired has a bad player entry"
+		for id: Variant in mine:
+			if not id is String or not _is_count(mine[id]):
+				return "fish_tired has a bad count"
 	var paid: Variant = data.get("fish_paid", {})
 	if not paid is Dictionary:
 		return "fish_paid must be a dictionary"

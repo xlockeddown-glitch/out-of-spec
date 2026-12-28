@@ -82,6 +82,7 @@ signal phobos_finds_changed  # a Phobos station find was taken today, on deck 1 
 signal cooking_changed  # recipes_known or dishes_held changed (slice 330)
 signal hydro_changed  # hydro_trays changed (slice 328B)
 signal fish_market_changed  # fish_market changed: a catch was sold
+signal fish_tired_changed  # fish_tired changed: a fish was landed
 signal rides_changed
 signal built_rides_changed
 signal ride_charge_changed
@@ -1541,6 +1542,9 @@ var fish_paid: Dictionary = {}
 ## The fish sold today, for the falling price: { day, sold: { player: { species: count } } }, or {}
 ## before the first sale. Another day's is out of date (Fishing.sold_today). Saved, shared.
 var fish_market: Dictionary = {}
+## The fish landed today at each water, for the tired waters: { day, landed: { player: { water: count } } }.
+## Another day's is out of date (Fishing.landed_today). Saved, shared.
+var fish_tired: Dictionary = {}
 var _foraging: Dictionary[String, Dictionary] = {}
 var _taming: Dictionary = {}
 var _pet_bag: Dictionary = {}
