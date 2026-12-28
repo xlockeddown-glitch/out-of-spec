@@ -69,11 +69,17 @@ class Picture extends Control:
 	const SAND := KnockStonesView.SAND
 	const CREAM := ScopeTheme.ENAMEL_TOP
 	const LIGHT := ScopeTheme.INK
+	const TAPS := [1.35, 1.87, 2.4]
 	var clay: Color
 	var count := 0
 	var seam := false
 	var item := -1
 	var hammer := Control.new()
+	# The little stone rolls between the hammer and the two big halves.
+	var tiny := Control.new()
+	var front := Control.new()
+	var moment := 0.0
+	var _on: CanvasItem = self
 	var _shades: Dictionary[Color, GradientTexture2D] = {}
 	var _round := PackedVector2Array()
 	var _crown := PackedVector2Array()
@@ -81,10 +87,13 @@ class Picture extends Control:
 
 	func _init() -> void:
 		mouse_filter = MOUSE_FILTER_IGNORE
-		hammer.mouse_filter = MOUSE_FILTER_IGNORE
-		add_child(hammer)
+		for layer: Control in [hammer, tiny, front]:
+			layer.mouse_filter = MOUSE_FILTER_IGNORE
+			add_child(layer)
+			layer.hide()
 		hammer.draw.connect(_hammer)
-		hammer.hide()
+		tiny.draw.connect(_onto.bind(tiny, _little))
+		front.draw.connect(_onto.bind(front, _halves))
 		for i: int in 48:
 			_round.append(Vector2.from_angle(i * TAU / 48))
 
@@ -118,12 +127,17 @@ class Picture extends Control:
 			_shades[tint] = shade
 		return _shades[tint]
 
+	func _onto(canvas: CanvasItem, art: Callable) -> void:
+		_on = canvas
+		art.call()
+		_on = self
+
 	func _oval(p: Vector2, r: Vector2, color: Color) -> void:
-		draw_colored_polygon(Transform2D(0, r, 0, p) * _round, color)
+		_on.draw_colored_polygon(Transform2D(0, r, 0, p) * _round, color)
 
 	func _paint(p: Vector2, r: Vector2, tint: Color, shape: PackedVector2Array) -> void:
 		var uv := Transform2D(0, Vector2.ONE * 0.5, 0, Vector2.ONE * 0.5) * shape
-		draw_colored_polygon(Transform2D(0, r, 0, p) * shape, Color.WHITE, uv, _shade(tint))
+		_on.draw_colored_polygon(Transform2D(0, r, 0, p) * shape, Color.WHITE, uv, _shade(tint))
 
 	func pearl(canvas: Control, p: Vector2, radius: float) -> void:
 		var extent := Vector2.ONE * radius
@@ -185,25 +199,93 @@ class Picture extends Control:
 			for i: int in [-1, 0, 1]:
 				pearl(self, mid + r * Vector2(i * 0.51, -0.66 + absf(i) * 0.13), r.y * 0.42)
 
+	func _fit() -> float:
+		return minf(size.x * 0.49 / 286, size.y / 248)
+
 	func _open(p: Vector2, w: float) -> void:
-		var scale_fit := minf(w / 286, size.y / 248)
+		var scale_fit := _fit()
 		for side: int in [-1, 1]:
 			var at := p + Vector2(side * w * 0.60, -29 * scale_fit)
 			_oval(at + Vector2(7, 21) * scale_fit, Vector2(92, 27) * scale_fit, SAND.darkened(0.31))
-			draw_set_transform(at, side * 0.21, Vector2.ONE * scale_fit)
-			_half()
-			draw_set_transform(Vector2.ZERO, 0)
 		var center := p - Vector2.DOWN * 67 * scale_fit
-		_oval(p + Vector2.DOWN * 30 * scale_fit, Vector2(62, 11) * scale_fit, SAND.darkened(0.25))
+		var foot := Vector2(-24, 78) if item == 9 else Vector2(0, 97)
+		_oval(center + foot * scale_fit, Vector2(34 if item == 9 else 62, 11) * scale_fit, SAND.darkened(0.25))
 		draw_set_transform(center, 0, Vector2.ONE * scale_fit)
 		var tint: Color = KnockStones.FINDS[item][2]
 		_find(tint)
 		if item >= 4:
 			_star(Vector2(51, -88 if item == 9 else -61), 16)
 		if item >= 7:
-			_star(Vector2(-64, 19), 10)
-		hammer.position = center + Vector2(-22, 47) * scale_fit
-		hammer.scale = Vector2.ONE * scale_fit
+			_star(Vector2(60, -2) if item == 9 else Vector2(-64, 19), 10)
+		front.show()
+		front.queue_redraw()
+		if item == 9:
+			reveal(moment)
+
+	func _halves() -> void:
+		var scale_fit := _fit()
+		for side: int in [-1, 1]:
+			var at := Vector2(size.x * (0.5 + side * 0.294), size.y * 0.74 - 3 - 29 * scale_fit)
+			front.draw_set_transform(at, side * 0.21, Vector2.ONE * scale_fit)
+			_half()
+
+	# How far the little stone has rolled (0 to 1), how hard the hammer is
+	# down, how many taps have landed, and how far the halves have parted.
+	static func little(t: float) -> Dictionary:
+		return {"roll": smoothstep(0.22, 1.12, t), "taps": int(t >= TAPS[0]) + int(t >= TAPS[1]),
+			"hit": 1 - smoothstep(0, 0.22, minf(absf(t - TAPS[0]), absf(t - TAPS[1]))),
+			"split": smoothstep(TAPS[2] - 0.04, TAPS[2] + 0.2, t)}
+
+	func _trip() -> float:
+		return 20 + size.x * 0.294 / _fit()
+
+	func reveal(t: float) -> void:
+		var old := little(moment)
+		var now := little(t)
+		moment = t
+		var scale_fit := _fit()
+		# No room yet. The first drawing places everything.
+		if scale_fit <= 0:
+			return
+		var center := Vector2(size.x * 0.5, size.y * 0.74 - 3 - 67 * scale_fit)
+		hammer.show()
+		hammer.position = center + Vector2(-36, 68) * scale_fit
+		hammer.scale = Vector2.ONE * 0.8 * scale_fit
+		hammer.rotation = lerpf(0.12, 0.9, now.hit)
+		# It starts out of sight behind the big half on the left.
+		tiny.show()
+		tiny.position = center + Vector2(42 - _trip() * (1 - now.roll), 94) * scale_fit
+		tiny.scale = Vector2(1 + 0.1 * now.hit, 1 - 0.13 * now.hit) * scale_fit
+		if old.roll != now.roll or old.taps != now.taps or old.split != now.split:
+			tiny.queue_redraw()
+
+	# Drawn from its foot, so a tap squashes it into the sand.
+	func _little() -> void:
+		var now := little(moment)
+		_oval(Vector2(4, -1), Vector2(22 + 16 * now.split, 6), SAND.darkened(0.31))
+		if now.split > 0:
+			for side: int in [-1, 1]:
+				tiny.draw_set_transform(Vector2(side * 18 * now.split, -13), side * 0.21 * now.split, Vector2.ONE * 0.2)
+				_half()
+			return
+		var mid := Vector2(0, -19)
+		_paint(mid, Vector2.ONE * 20, clay.darkened(0.42), _round)
+		_paint(mid, Vector2.ONE * 18.5, clay, _round)
+		# The light stays put. Only the band and the specks turn.
+		tiny.draw_set_transform(mid, _trip() * (now.roll - 1) / 19, Vector2.ONE)
+		var band := PackedVector2Array()
+		for i: int in 13:
+			var x := (i - 6) / 6.0
+			band.append(Vector2(17 * x, 2 + 6 * (1 - x * x)))
+		tiny.draw_polyline(band, CREAM.darkened(0.2), 7, true)
+		tiny.draw_polyline(band, CREAM, 5, true)
+		for q: Vector2 in [Vector2(-8, -6), Vector2(3, -11), Vector2(9, -3)]:
+			_oval(q, Vector2(2.4, 1.9), clay.lightened(0.39))
+		if now.taps:
+			var crack := PackedVector2Array()
+			for i: int in 3 + 3 * now.taps:
+				crack.append(Vector2(3 if i % 2 else -2, -18 + 4 * i))
+			tiny.draw_polyline(crack, clay.darkened(0.6), 2, true)
 
 	func _half() -> void:
 		_paint(Vector2.ZERO, Vector2(86, 65), clay, _round)
@@ -226,10 +308,10 @@ class Picture extends Control:
 		var tip := base + axis
 		var mid := base + axis * 0.64
 		var face := PackedVector2Array([base - side, mid - side, tip, mid + side, base + side])
-		draw_colored_polygon(face, tint)
-		draw_colored_polygon(PackedVector2Array([base, mid, tip, mid + side, base + side]), tint.darkened(0.26))
-		draw_colored_polygon(PackedVector2Array([mid - side, tip, mid]), tint.lightened(0.65))
-		draw_polyline(face, tint.darkened(0.43), 1.6, true)
+		_on.draw_colored_polygon(face, tint)
+		_on.draw_colored_polygon(PackedVector2Array([base, mid, tip, mid + side, base + side]), tint.darkened(0.26))
+		_on.draw_colored_polygon(PackedVector2Array([mid - side, tip, mid]), tint.lightened(0.65))
+		_on.draw_polyline(face, tint.darkened(0.43), 1.6, true)
 
 	func _star(p: Vector2, r: float) -> void:
 		var shape := PackedVector2Array()
@@ -304,7 +386,7 @@ class Picture extends Control:
 					draw_colored_polygon(PackedVector2Array([star[i - 1], star[i], Vector2.ZERO]),
 						tint.darkened(0.22) if i % 2 else tint.lightened(0.28))
 			9:
-				_star(Vector2(-59, -57), 12)
+				_star(Vector2(-59, -67), 12)
 
 	func _hammer() -> void:
 		var wood := ScopeTheme.TERRA.lerp(ScopeTheme.GOLD, 0.38)
