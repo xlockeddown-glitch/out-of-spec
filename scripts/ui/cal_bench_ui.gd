@@ -101,6 +101,7 @@ const STEADY_HOLD_MARGINAL: String = "%s; without it TUR %s:1, marginal, under %
 @onready var _calibrate_button: Button = %CalibrateButton
 @onready var _close_button: Button = %CloseButton
 @onready var _careful_check: CheckButton = %CarefulCheck
+var _ask_quick_check: CheckButton
 @onready var _game_option: OptionButton = %GameOption
 var _glyphs: Array[Label] = []
 var _open_tween: Tween
@@ -201,6 +202,13 @@ func _ready() -> void:
 	_careful_check.toggled.connect(MinigameSettings.set_careful)
 	_careful_check.toggled.connect(_on_careful_toggled)
 	_careful_check.toggled.connect(func(on: bool) -> void: _careful_check.text = ScopeTheme.switch_text("CAREFUL", on))
+	_ask_quick_check = CheckButton.new()
+	_ask_quick_check.name = "AskBeforeQuickCheck"
+	_ask_quick_check.set_pressed_no_signal(MinigameSettings.ask_before_quick())
+	_ask_quick_check.text = ScopeTheme.switch_text("Ask before quick games", _ask_quick_check.button_pressed)
+	_ask_quick_check.toggled.connect(MinigameSettings.set_ask_before_quick)
+	_ask_quick_check.toggled.connect(func(on: bool) -> void: _ask_quick_check.text = ScopeTheme.switch_text("Ask before quick games", on))
+	_careful_check.add_sibling(_ask_quick_check)
 	GameState.drop_pod_changed.connect(_on_pod_or_oirm_changed.unbind(1))
 	GameState.oirm_changed.connect(_on_pod_or_oirm_changed)
 	GameState.certainty_changed.connect(_on_pod_or_oirm_changed)  # Chet's crate is out, or home.

@@ -79,12 +79,29 @@ func toggle_farm_dome() -> void:
 	var current: Node = get_tree().current_scene
 	if current != null and current.scene_file_path == TITLE_SCENE:
 		return  # no farm is open yet
-	if CoopWalkers.away_from_own_rover():
-		return  # only the rover goes anywhere
 	if current != null and current.scene_file_path in [PHOBOS_SCENE, DEIMOS_SCENE, BELT_SCENE, BeltClaim.SCENE_PATH, MOON_HUB_SCENE, OWN_MOON_SCENE, HULLABALOO_SCENE, MoonCave.SCENE_PATH]:
 		return  # the way home from a moon is the hub's return shuttle
 	var on_dome: bool = current != null and current.scene_file_path == DOME_SCENE
-	airlock_to(exit_path() if on_dome else DOME_SCENE)
+	if on_dome:
+		airlock_to(exit_path())
+		return
+	if current == null or current.scene_file_path == FARM_SCENE:
+		var refusal: String = enter_dome()
+		if refusal != "":
+			GameState.phone_message.emit(refusal)
+		return
+	if CoopWalkers.away_from_own_rover():
+		return  # only the rover goes anywhere
+	airlock_to(DOME_SCENE)
+
+
+## In at the dome's door from the farm: the keys, the phone's button and a click all come here.
+## Returns "" or the line that says how far the door is.
+func enter_dome() -> String:
+	var door: Dictionary = GameState.dome_door_check(GameState.local_player_id)
+	if door.ok:
+		airlock_to(DOME_SCENE)
+	return door.line
 
 
 ## Where the dome's airlock leads. The tunnels only while a rover is there for

@@ -159,7 +159,7 @@ func target() -> Dictionary:
 		var level: int = GameState.skill_level("scavenging", GameState.local_player_id)
 		var style: String = ForageBar.choose(GameState.world_seed, day, id, level, false, Forage.early_dew())
 		if style == "lucky":
-			_target.verb = "Something odd here"
+			_target.verb = "Something odd here: quick game"
 		elif style != "pick":
 			_target.verb = ForageUI.NAMES[style]
 		elif MinigameSettings.mode() != MinigameSettings.Mode.OFF and ForageBar.choose(GameState.world_seed, day, id, level, true, Forage.early_dew()) != "pick":

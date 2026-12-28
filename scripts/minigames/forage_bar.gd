@@ -4,6 +4,8 @@ extends RefCounted
 const LEVELS: Dictionary = {"brush": 1, "lift": 8, "dig": 18, "glow": 30}
 const BEATS: Dictionary = {"brush": [0.95, 0.95, 0.95], "lift": [3.0],
 	"dig": [1.05, 1.05, 1.05, 1.05], "glow": [1.2, 1.2, 1.2], "lucky": [1.1, 1.25, 1.85]}
+## The odd find rests this long before each of its steps. The clock waits; the host allows for it.
+const STEP_PAUSE_MS: int = 350
 const SURPRISES: Array[String] = [
 	"A beetle in a tiny hat walks off.", "A pebble squeaks.", "A note says “not here.”",
 	"That stone looks like Chet.", "A pet stops for a sniff.", "A seed sticks to your nose.",
@@ -60,7 +62,17 @@ static func length_ms(style: String, mode: int) -> int:
 
 
 static func deadline(style: String, mode: int) -> int:
-	return 3000 if mode == MinigameSettings.Mode.OFF else length_ms(style, mode) + 2000
+	return 3000 if mode == MinigameSettings.Mode.OFF else length_ms(style, mode) + pause_ms(style, mode) + 2000
+
+
+static func pause_ms(style: String, mode: int) -> int:
+	return STEP_PAUSE_MS * BEATS.lucky.size() if style == "lucky" and mode != MinigameSettings.Mode.OFF else 0
+
+
+## Host: whether a round of `ms` is as long as its beats, the odd find's pauses on top.
+static func in_time(style: String, ms: int, mode: int) -> bool:
+	var paused: int = clampi(ms - length_ms(style, mode), 0, pause_ms(style, mode))
+	return MiningBar.beats_in_time(BEATS.get(style, []), ms - paused, mode)
 
 
 var style: String
