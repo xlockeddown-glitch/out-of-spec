@@ -18,7 +18,8 @@ const QUALITY_WEIGHT: float = 0.4
 const WEST_RIVER: String = "west_river"
 const PUCKER_LAKE: String = "pucker_lake"
 const DINER := Vector2(13, 33)
-const FALLBACK := Vector2(0.8, 32.8)
+## Where the counter stands in an older save that has something built or dug on its own spot.
+const FALLBACK := Vector2(0.8, 33.4)
 const COUNTER_CLEAR := "Leave room for The Second Helping."
 const COUNTER_REACH: float = 2.2
 ## The fish that always go back. Save checks use this fixed list, not the data's `release` flag.

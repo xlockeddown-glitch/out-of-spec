@@ -227,15 +227,14 @@ func test_second_helping_leaves_the_square_open() -> String:
 	for at: Vector2 in [Fishing.DINER, Fishing.FALLBACK]:
 		if at.distance_to(Vector2(6, 32)) > 8 or CoffeeTruck.on_lane(Terrain.cell_at(at)):
 			return "Counter outside the square or on the lane."
-		# The spare spot has a lamp 0.8 m off; it opens only when the main one is taken.
 		for plaza: Dictionary in StationLayout.plazas():
 			var posts: Array[Vector2] = DrawnPosts.plaza_lamps(plaza)
 			posts.append(DrawnPosts.plaza_sign(plaza))
 			for post: Vector2 in posts:
-				if at == Fishing.DINER and absf(post.x - at.x) < 1.1 and absf(post.y - at.y) < 0.9:
+				if absf(post.x - at.x) < 1.1 and absf(post.y - at.y) < 0.9:
 					return "A lamp or sign stands in the counter: %s near %s." % [post, at]
-		for x: float in [-0.7, 0.7]:
-			for z: float in [-0.9, 0.9]:
+		for x: float in [-0.7, 0.0, 0.7]:
+			for z: float in [-0.9, -0.3, 0.3, 0.9]:
 				var corner := at + Vector2(x, z)
 				if BiomeData.on_road(corner) or DrawnPaths.FootPaths.inset(corner) >= 0:
 					return "Counter on a path at %s." % corner
