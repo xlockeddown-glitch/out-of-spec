@@ -329,7 +329,7 @@ func test_every_card_can_be_read_and_stays_on_its_board() -> String:
 			var camera: Camera3D = dome.get_viewport().get_camera_3d()
 			for guest: Dictionary in GuestTanks.GUESTS:
 				var tank: Terrarium = _tanks(dome)[guest["id"]]
-				var room: float = GuestTanks.BOARD_SIZE.x + 14.0 * GuestTanks.VOXEL * float(guest.get("long", GuestTanks.LONG))
+				var room: float = GuestTanks.card_width(guest)
 				var last_low: float = INF
 				for key: String in ["name", "from"]:
 					var line: ZoomLabel = null
