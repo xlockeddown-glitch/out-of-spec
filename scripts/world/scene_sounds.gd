@@ -68,6 +68,8 @@ func ask(sound: StringName) -> void:
 
 
 func _on_phone_message(_text: String) -> void:
+	if _text.begins_with("NEW THINGS:"):
+		return
 	ask(&"phone")
 
 

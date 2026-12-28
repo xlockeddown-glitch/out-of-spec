@@ -620,6 +620,15 @@ static func _emit(farm: Node, shown: StringName) -> void:
 
 
 static func _show_news(farm: Node, before: Dictionary, levels: Dictionary) -> void:
+	if _changed(farm, before, "player_quest_state"):
+		var who: String = farm.local_player_id
+		var previous: Dictionary = before.player_quest_state.get(who, {})
+		var own: Dictionary = farm.player_quest_state.get(who, {})
+		for quest: Dictionary in QuestEngine.quests():
+			if quest.get("kind") != "first" or not own.has(quest.id) or QuestLog.is_closed(quest, own[quest.id]):
+				continue
+			if not previous.has(quest.id) or previous[quest.id].done != own[quest.id].done:
+				QuestEngine.first_notice(farm, who, quest, own[quest.id].done >= 0)
 	for record: Dictionary in farm.cal_log.slice(before["cal_log"].size()) if before.has("cal_log") else []:
 		farm.calibration_recorded.emit(record)
 	# In the host's order: a line posted after an audit is shown after it. The

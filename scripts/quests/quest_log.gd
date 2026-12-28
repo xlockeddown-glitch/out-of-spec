@@ -139,7 +139,7 @@ static func latest_ask_day(quests: Array, own_state: Dictionary) -> int:
 ## shipped player quest has `closed_when`.]
 static func is_closed(quest: Dictionary, entry: Dictionary) -> bool:
 	var closed_when: Variant = quest.get("closed_when")
-	if not closed_when is Dictionary or closed_when.is_empty():
+	if quest.get("kind") != "first" and (not closed_when is Dictionary or closed_when.is_empty()):
 		return false
 	var done: int = int(entry.get("done", -1))
 	return done >= 0 and done == int(entry.get("accepted", -1)) and (entry["steps_done"] as Array).is_empty()
