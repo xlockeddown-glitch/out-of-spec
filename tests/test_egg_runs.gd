@@ -715,6 +715,7 @@ func _retries(root: Window) -> String:
 		var step := signi(low - page._brakes[page._lane])
 		for j: int in absi(low - page._brakes[page._lane]):
 			input._press(page._dial.get_child(2 if step > 0 else 0), "mouse")
+		page._test.grab_focus()
 		input._press(page._test, "key")
 		page._process(1.51)
 		input._press(page._real, "mouse")
