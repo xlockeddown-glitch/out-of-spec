@@ -1936,6 +1936,29 @@ func sell_fish(species_id: String, fish_id: String, expected: int, player_id: St
 	return Fishing.sell(self, _player(player_id), species_id, fish_id, expected)
 
 
+## A stale row cannot sell a second helping, even if there are more in the basket.
+func sell_to_buyer(buyer: String, thing: String, expected: int, before: int, day: int, player_id: String = "") -> Dictionary:
+	var who: String = _player(player_id)
+	if FarmCommands.guest or who not in players_present() or who == MANAGER_ID or robots.has(who):
+		return Fishing._no_sale("Only a player at the counter can sell.")
+	if buyer == "truck":
+		var why: String = _coffee_hatch_problem(who, true)
+		if why != "":
+			return Fishing._no_sale(why)
+	elif buyer == "diner":
+		var at: Variant = standing_at(who)
+		if not _walkers().is_out_on_farm(who) or not at is Vector3 or Vector2(at.x, at.z).distance_to(Fishing.counter(self)) > Fishing.COUNTER_REACH:
+			return Fishing._no_sale("Walk up to Dot's counter first.")
+	else:
+		return Fishing._no_sale("That buyer is not here.")
+	var deal: Dictionary = Fishing.counter_quote(self, who, buyer, thing)
+	if not deal.ok:
+		return deal
+	if deal.held != expected or deal.before != before or deal.day != day:
+		return Fishing._no_sale("That order changed. Check the price again.")
+	return Fishing.pay(self, who, deal)
+
+
 ## The next guest is this player. Kept with the farm, so a newcomer never takes
 ## the skills or records of someone who played before.
 var next_player_number: int = 2
@@ -6127,7 +6150,9 @@ func _forget_a_guest(players: Array[String]) -> void:
 			if player_id in lamp_strings.get("players", {}):
 				lamp_strings = Lamps.without(lamp_strings, player_id)
 				lamps_changed.emit()
-			(fish_market.get("sold", {}) as Dictionary).erase(player_id)
+			var changed_market: bool = fish_market.get("sold", {}).erase(player_id)
+			if fish_market.get("plate", {}).erase(player_id) or changed_market:
+				fish_market_changed.emit()
 			if (fish_tired.get("landed", {}) as Dictionary).erase(player_id):
 				fish_tired_changed.emit()
 			fuel_in_hand.erase(player_id)

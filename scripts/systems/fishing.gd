@@ -17,6 +17,9 @@ const QUALITY_WEIGHT: float = 0.4
 ## Slice 388: the West River's spot, and how far from its edge a line reaches [PLACEHOLDER].
 const WEST_RIVER: String = "west_river"
 const PUCKER_LAKE: String = "pucker_lake"
+const DINER := Vector2(-1, 33)
+const FALLBACK := Vector2(-1, 31)
+const COUNTER_REACH: float = 2.2
 ## The fish that always go back. Save checks use this fixed list, not the data's `release` flag.
 const RELEASED: Array[String] = ["pucker_dace", "rustwhisker_mudminnow", "grumble_tetra", "dribble_goby", "pickle_eel"]
 const FORD_POOL: String = "ford_pool"
@@ -1211,17 +1214,21 @@ static func sold_key(species_id: String) -> String:
 
 ## What `player` has sold today, { sold_key: count }. Yesterday's sales count for nothing.
 static func sold_today(gs: Node, player: String) -> Dictionary:
-	if int(gs.fish_market.get("day", -1)) != GameClock.get_day_index():
-		return {}
-	return (gs.fish_market.get("sold", {}) as Dictionary).get(player, {})
+	return market_today(gs).get("sold", {}).get(player, {})
 
 
-## Host, and a guest's own copy: one more `species_id` sold by `player` today.
+static func market_today(gs: Node) -> Dictionary:
+	return gs.fish_market if int(gs.fish_market.get("day", -1)) == GameClock.get_day_index() else {}
+
+
+static func open_market(gs: Node) -> Dictionary:
+	if market_today(gs).is_empty():
+		gs.fish_market = {"day": GameClock.get_day_index(), "sold": {}}
+	return gs.fish_market
+
+
 static func _note_sold(gs: Node, player: String, species_id: String) -> void:
-	var day: int = GameClock.get_day_index()
-	if int(gs.fish_market.get("day", -1)) != day:
-		gs.fish_market = { "day": day, "sold": {} }
-	var mine: Dictionary = (gs.fish_market["sold"] as Dictionary).get_or_add(player, {})
+	var mine: Dictionary = open_market(gs).sold.get_or_add(player, {})
 	var key: String = sold_key(species_id)
 	mine[key] = int(mine.get(key, 0)) + 1
 
@@ -1256,6 +1263,73 @@ static func todays_order(gs: Node, player: String) -> String:
 			pick = String(id)
 			lowest = drawn
 	return pick
+
+
+static func counter(gs: Node) -> Vector2:
+	var cell: Vector2i = Terrain.cell_at(DINER)
+	return FALLBACK if cell in gs.stone_pieces or cell in gs.dug or Structures.covers_cell(cell, gs.structures) else DINER
+
+
+static func plate(gs: Node, player: String) -> Dictionary:
+	var today: int = ZoneDepth.stream(gs.world_seed, "plate_" + player, 0, GameClock.get_day_index())
+	var phone: String = todays_order(gs, player)
+	var kind: String = market_today(gs).get("plate", {}).get(player, "")
+	var done: bool = kind != ""
+	if not done:
+		var lowest: int = 0
+		for id: StringName in species_ids():
+			var drawn: int = ZoneDepth.mix(today, String(id).hash())
+			if id != phone and (kind == "" or drawn < lowest) and can_be_ordered(gs, player, id):
+				kind = id
+				lowest = drawn
+	if kind == "":
+		return {}
+	var rec: Dictionary = species(kind)
+	var rules: Dictionary = DataManager.get_value(TABLE, "buyers/diner", {})
+	var sizes: Array = rules[rec.rarity]
+	var count: int = int(sizes[ZoneDepth.draw(today, 1, sizes.size())])
+	return {"kind": kind, "count": count, "done": done,
+		"credits": mini(int(rules.cap), roundi(count * float(rec.value) * float(rules.plate_pct) / 100.0))}
+
+
+static func counter_pct(buyer: String, sold: int) -> int:
+	if buyer == "truck":
+		var steps: Array = DataManager.get_value(TABLE, "buyers/truck/repeat_pct", [])
+		return int(steps[mini(sold, steps.size() - 1)])
+	return repeat_pct(sold)
+
+
+## A row names a kind, never the individual fish. The host selects the cheapest first.
+static func counter_quote(gs: Node, player: String, buyer: String, thing: String) -> Dictionary:
+	var kind: String = thing.get_slice(":", 1)
+	var batch: bool = thing == "plate:" + kind and buyer == "diner"
+	if buyer not in ["truck", "diner"] or (not batch and thing != "fish:" + kind):
+		return _no_sale("That is not on the menu.")
+	if species(kind).get("rarity") == "legendary":
+		return _no_sale("Sell that one by phone.")
+	var rows: Array[Dictionary] = []
+	for row: Dictionary in fish_items(gs, player):
+		if row.species == kind and not is_old_one(gs, row.id):
+			rows.append(row)
+	var before: int = int(sold_today(gs, player).get(sold_key(kind), 0))
+	var pct: int = counter_pct(buyer, before)
+	var count: int = 1
+	var credits: int = 0
+	if batch:
+		var order: Dictionary = plate(gs, player)
+		if order.get("kind") != kind or order.done:
+			return _no_sale("That plate is no longer needed.")
+		count = order.count
+		credits = order.credits
+	if rows.size() < count:
+		return _no_sale("You need %d more." % (count - rows.size()))
+	if not batch:
+		credits = maxi(1, roundi(rows.back().value * pct / 100.0))
+	var ids: Array = []
+	for i: int in count:
+		ids.append(rows.pop_back().id)
+	return {"ok": true, "sold": ids, "credits": credits, "held": rows.size() + count,
+		"before": before, "kind": kind, "plate": batch, "pct": pct, "day": GameClock.get_day_index()}
 
 
 ## Whether `player` stands close enough to the pump house for Rick to buy river fish.
@@ -1304,6 +1378,8 @@ static func quote(gs: Node, player: String, species_id: String, fish_id: String 
 			rows.append(row)
 	if fish_id == "":
 		rows = rows.slice(1)
+	if rows.size() > 1 and species(species_id).get("rarity") == "legendary":
+		return _no_sale("Sell legendary fish one at a time.")
 	if rows.is_empty():
 		return _no_sale("You do not have that fish." if fish_id != "" else "You have no spare fish of that kind.")  # [PLACEHOLDER]
 	var hold: String = sale_hold(gs, fish_id)
@@ -1332,9 +1408,11 @@ static func sell(gs: Node, player: String, species_id: String, fish_id: String, 
 		return deal
 	if (deal["sold"] as Array).size() != expected:
 		return _no_sale("Your fish bag changed. Look again before you sell.")  # [PLACEHOLDER]
-	for id: String in deal["sold"]:
-		take_fish(gs, player, id)
-		_note_sold(gs, player, species_id)
+	return pay(gs, player, deal)
+
+
+static func pay(gs: Node, player: String, deal: Dictionary) -> Dictionary:
+	apply_sale(gs, player, deal)
 	gs.add_credits(int(deal["credits"]))
 	gs.fish_market_changed.emit()
 	return deal
@@ -1345,6 +1423,10 @@ static func sell(gs: Node, player: String, species_id: String, fish_id: String, 
 static func apply_sale(gs: Node, player: String, deal: Dictionary) -> void:
 	if not bool(deal.get("ok", false)) or not deal.get("sold") is Array:
 		return
+	if deal.has("day") and int(deal.day) != GameClock.get_day_index():
+		return
+	if deal.get("plate", false):
+		open_market(gs).get_or_add("plate", {})[player] = deal.kind
 	for id: Variant in deal["sold"]:
 		var fish: Dictionary = take_fish(gs, player, str(id))
 		if not fish.is_empty():
@@ -1495,6 +1577,12 @@ static func saved_problem(data: Dictionary) -> String:
 		for id: Variant in mine:
 			if not id is String or not _is_count(mine[id]):
 				return "fish_market has a bad count"
+	var plates: Variant = market.get("plate", {})
+	if not plates is Dictionary or plates.size() > Cooking.MAX_PLAYERS_SAVED:
+		return "fish_market has bad plates"
+	for player: Variant in plates:
+		if not player is String or not plates[player] is String or species(plates[player]).get("rarity") not in ["common", "uncommon"]:
+			return "fish_market has a bad plate"
 	var tired: Variant = data.get("fish_tired", {})
 	if not tired is Dictionary:
 		return "fish_tired must be a dictionary"
