@@ -5,11 +5,13 @@ extends FarmWalkers
 var zone: String
 var depth: int
 var grid: PackedStringArray
+## A drained pool rebuilds this same floor around the players.
+var keep_on_floor: bool = false
 var _lamp: OmniLight3D
 
 
 func _exit_tree() -> void:
-	if not GameState.trip_on_foot and CoopWalkers.is_in_zone(GameState.local_player_id, zone):
+	if not keep_on_floor and not GameState.trip_on_foot and CoopWalkers.is_in_zone(GameState.local_player_id, zone):
 		CoopWalkers.went_in()
 
 

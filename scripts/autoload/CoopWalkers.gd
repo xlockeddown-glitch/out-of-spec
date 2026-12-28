@@ -114,10 +114,30 @@ const TUBE_ACTIONS: Array[StringName] = [
 	&"repair_lift", &"use_lift", &"change_depth", &"buy_camp_supplies",
 	&"catch_sentinel", &"catch_vent_spider", &"enter_vent", &"leave_zone", &"set_rover_lights",
 ]
-const WALK_ZONES: Array[String] = [ZoneDepth.ZONE, MineDepth.ZONE]
+const WALK_ZONES: Array[String] = [ZoneDepth.ZONE, MineDepth.ZONE, AquiferDepth.ZONE, IceDepth.ZONE, VallesDepth.ZONE, OlympusDepth.ZONE, PolarDepth.ZONE]
 ## What a walker may ask for in each walkable zone, besides ON_FOOT. A new zone adds a line.
 const ZONE_ACTIONS: Dictionary = {
 	ZoneDepth.ZONE: TUBE_ACTIONS,
+	AquiferDepth.ZONE: [
+		&"take_find", &"take_find_result", &"repair_lift", &"use_lift", &"change_depth",
+		&"buy_camp_supplies", &"leave_zone", &"set_rover_lights", &"buy_pump", &"use_pump", &"shut_valve",
+	],
+	IceDepth.ZONE: [
+		&"take_find", &"take_find_result", &"repair_lift", &"use_lift", &"change_depth",
+		&"buy_camp_supplies", &"leave_zone", &"set_rover_lights", &"buy_heater", &"open_test_pod", &"read_cave_probe",
+	],
+	VallesDepth.ZONE: [
+		&"take_find", &"take_find_result", &"change_depth",
+		&"buy_camp_supplies", &"leave_zone", &"set_rover_lights",
+	],
+	OlympusDepth.ZONE: [
+		&"take_find", &"take_find_result", &"change_depth",
+		&"buy_camp_supplies", &"leave_zone", &"set_rover_lights", &"place_marker",
+	],
+	PolarDepth.ZONE: [
+		&"take_find", &"take_find_result", &"change_depth",
+		&"buy_camp_supplies", &"leave_zone", &"set_rover_lights",
+	],
 	MineDepth.ZONE: [
 		&"take_find", &"take_find_result", &"repair_lift", &"use_lift", &"change_depth",
 		&"buy_camp_supplies", &"leave_zone", &"set_rover_lights", &"buy_mine_props",
@@ -133,6 +153,8 @@ const NOT_HERE: String = "You can't get out here yet."
 const ZONE_TAG: String = "zone"
 ## A zone walker is this near the level tunnel floor (the pool's hollow is shallower) [PLACEHOLDER].
 const ZONE_HEIGHT_M: float = 1.0
+## How far a guest may seem to sink into a hall block and still be honest, pressed against it [PLACEHOLDER].
+const BLOCK_SLACK_M: float = 0.15
 
 ## Player -> pose.
 var out: Dictionary = {}
@@ -894,9 +916,9 @@ func beside_rover(player_id: String) -> bool:
 
 
 ## Remembers that `player_id` goes into `area_id` on their own feet, or forgets it if they
-## are not on foot. The Lava Tubes keep their own way back (arrive_below).
+## are not on foot. A trip without a tractor keeps its own way back (arrive_below).
 func note_hatch(player_id: String, area_id: String) -> void:
-	if not in_zone.has(player_id) or in_zone[player_id]["zone"] == ZoneDepth.ZONE:
+	if not in_zone.has(player_id) or farm.trip_on_foot:
 		_by_hatch.erase(player_id)
 		return
 	var entry: Dictionary = (in_zone[player_id] as Dictionary).duplicate(true)
@@ -915,7 +937,14 @@ func back_from_hatch(player_id: String, now: int = Time.get_ticks_msec()) -> voi
 		return
 	if not _is_guest() and farm.place_of(player_id) != entry["zone"]:
 		return
+	# This also runs between two elevator rooms: keep the doors and the stay's air for the next one.
+	var left: Variant = _left_room.get(player_id)
+	var air: Variant = null if _is_guest() else farm._air_stay.get(player_id)
 	_put_in_zone(player_id, entry["zone"], entry["depth"], entry["pose"])
+	if left != null:
+		_left_room[player_id] = left
+	if air != null:
+		farm._air_stay[player_id] = air
 	_heard_at[player_id] = now + ARRIVAL_MS
 	_reach.erase(player_id)
 
@@ -924,7 +953,7 @@ func back_from_hatch(player_id: String, now: int = Time.get_ticks_msec()) -> voi
 ## CoopRovers._on_driven holds the rover to). With a radius the whole body is clear of
 ## rock, and of the hub's deep sump.
 func _zone_floor(at: Vector3, radius_m: float) -> bool:
-	var map: PackedStringArray = ZoneDepth.grid_for(farm.rover_depth, farm.world_seed, GameClock.get_day_index(), farm.rover_zone, farm.basalt_cleared)
+	var map: PackedStringArray = _zone_grid()
 	if not TunnelRock.holds_in(map, at):
 		return false
 	# The disk can overlap a rock cell even when its centre and cardinal points are clear.
@@ -940,7 +969,7 @@ func _zone_floor(at: Vector3, radius_m: float) -> bool:
 			var nearest: Vector2 = centre.clamp(Vector2(middle.x, middle.z) - Vector2.ONE * half, Vector2(middle.x, middle.z) + Vector2.ONE * half)
 			if nearest.distance_to(centre) <= radius_m and not TunnelRock.holds_in(map, middle):
 				return false
-	return not _in_pool(at)
+	return not _in_pool(at) and not _in_block(at, radius_m - BLOCK_SLACK_M)
 
 
 ## True in the deep of the hub's pool. The middle of the body counts, as on the walker's
@@ -949,21 +978,38 @@ func _in_pool(at: Vector3, edge_m: float = TunnelRock.DEEP_EDGE_M) -> bool:
 	return farm.rover_zone == ZoneDepth.ZONE and farm.rover_depth == 0 and TunnelRock.in_deep(at, edge_m)
 
 
-## A burst may span several cells. Check the intervening floor as well as the endpoint.
-## Between two honest poses the straight line may clip the pool's corner that the walker
-## went round, so only there the pool is a body's radius smaller.
-func _zone_step_clear(from: Vector3, to: Vector3) -> bool:
+## True within `clear_m` of one of the Olympus hall's fallen blocks, which stand off the grid.
+func _in_block(at: Vector3, clear_m: float) -> bool:
+	return farm.rover_zone == OlympusDepth.ZONE and farm.rover_depth == 0 and OlympusLook.in_hub_block(farm.world_seed, at, clear_m)
+
+
+## A pump opens floor without a change of day or depth. Use this host's farm even
+## when its own screen is elsewhere.
+func _zone_grid() -> PackedStringArray:
 	var day: int = GameClock.get_day_index()
-	var key: Array = [farm.rover_zone, farm.world_seed, day, farm.rover_depth, ZoneDepth.basalt_cleared_today(farm.basalt_cleared, day, farm.rover_depth)]
+	var aquifer: bool = farm.rover_zone == AquiferDepth.ZONE and farm.rover_depth > 0
+	var changes: Array = AquiferDepth.drained_today(farm.pools_drained, day) if aquifer else [ZoneDepth.basalt_cleared_today(farm.basalt_cleared, day, farm.rover_depth)]
+	var key: Array = [farm.rover_zone, farm.world_seed, day, farm.rover_depth, changes]
 	if key != _grid_key:
 		_grid_key = key
-		_grid = ZoneDepth.grid_for(farm.rover_depth, farm.world_seed, day, farm.rover_zone, farm.basalt_cleared)
-	var map: PackedStringArray = _grid
+		if aquifer:
+			_grid = AquiferDepth.layout(farm.world_seed, farm.rover_depth, day, changes, AquiferDepth.shut_today(farm.valves_shut, day))["grid"]
+		else:
+			_grid = ZoneDepth.grid_for(farm.rover_depth, farm.world_seed, day, farm.rover_zone, farm.basalt_cleared)
+	return _grid
+
+
+## A burst may span several cells. Check the intervening floor as well as the endpoint.
+## Between two honest poses the straight line may clip the corner of the pool or of a hall
+## block that the walker went round, so only there each is a body's radius smaller.
+func _zone_step_clear(from: Vector3, to: Vector3) -> bool:
+	var map: PackedStringArray = _zone_grid()
 	var steps: int = maxi(1, ceili(from.distance_to(to) / Walker.RADIUS_M))
 	for step: int in range(1, steps + 1):
 		var at: Vector3 = to if step == steps else from.lerp(to, float(step) / steps)
 		var edge_m: float = TunnelRock.DEEP_EDGE_M - (0.0 if step == steps else Walker.RADIUS_M)
-		if not TunnelRock.holds_in(map, at) or _in_pool(at, edge_m):
+		var clear_m: float = Walker.RADIUS_M - BLOCK_SLACK_M - (0.0 if step == steps else Walker.RADIUS_M)
+		if not TunnelRock.holds_in(map, at) or _in_pool(at, edge_m) or _in_block(at, clear_m):
 			return false
 	return true
 
@@ -1900,7 +1946,9 @@ func _came_down_stairs(player_id: String, area: WalkArea, at: Vector3, now: int)
 		if from == "" and left[0] == area.id and at.distance_to(left[3]) <= AREA_ENTRY_M \
 				and (area.id != ElevatorRooms.LOBBY_ID or at.distance_to(area.cell_to_world(ElevatorRooms.gate_cell(area.id))) <= AREA_ENTRY_M):
 			return true
-	if from == "" and area.id == ElevatorRooms.LOBBY_ID and rovers != null and ElevatorDoor.near_hub(rovers.place(GameState.TUNNEL_ROVER).origin):
+	# The door is reached on foot, or in the parked rover.
+	var there: Variant = farm.tunnel_actor(player_id) if is_in_zone(player_id) else (rovers.place(GameState.TUNNEL_ROVER).origin if rovers != null else null)
+	if from == "" and area.id == ElevatorRooms.LOBBY_ID and there != null and ElevatorDoor.near_hub(there):
 		ways.append_array(ElevatorCar.ways(farm.elevator_state, VallesDepth.ZONE, GameClock.elapsed_days))
 	for way: Dictionary in ways:
 		if way.to_area == area.id and at.distance_to(area.cell_to_world(way.to_cell)) <= AREA_ENTRY_M:
@@ -1931,6 +1979,8 @@ func _may_enter_area(player_id: String, area: WalkArea, at: Vector3, now: int = 
 		var origin: Variant = farm.tunnel_actor(player_id)
 		return beside_rover(player_id) and hatch[0] == farm.rover_zone and farm.rover_depth == 0 and origin != null \
 				and (hatch[1] as Callable).call(origin) and at.distance_to(area.cell_to_world(area.spawn_cell)) <= AREA_ENTRY_M
+	if ElevatorRooms.has(area.id) and is_in_zone(player_id):
+		return beside_rover(player_id) and _came_down_stairs(player_id, area, at, now)
 	if is_out(player_id):
 		return false
 	if ElevatorRooms.has(area.id):

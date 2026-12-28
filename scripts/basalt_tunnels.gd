@@ -95,6 +95,7 @@ var _calibrate_prompt: VerbPrompt
 ## The rover this player just dipped. Its calibrate verb shows until they walk off.
 var _fuel := RoverFuel.new()
 var _walkers: TunnelWalkers
+var _told_gate: bool = false
 ## Today's mood over this floor, in the zones that have them.
 var _mood: ZoneMood
 var _was_on_foot: bool = false
@@ -343,7 +344,47 @@ func _track_walker() -> void:
 		_was_on_foot = _on_foot()
 
 
+## Trip zones share a clock, a walker and a gate that only the tractor can use.
+func _process_zone(nearby: Callable) -> Vector3:
+	_track_walker()
+	_resync_depth()
+	_hud.set_clock(GameClock.format_now())
+	_hud.set_storm_badge(StormForecast.badge_now())
+	_in_reach = false  # no Sentinel here
+	var at: Vector3 = _actor_at()
+	_tell_phone(at)
+	_hub_near = nearby.call() if _rover.away_text() == "" and at.is_finite() else {}
+	_tell_hub()
+	_tell_gate(at)
+	return at
+
+
+## The phone's standing line, from where the player is.
+func _tell_phone(_at: Vector3) -> void:
+	_hud.set_molt(GameState.molt_text() if GameState.has_skill_unlock("molt_on_phone") else "")
+
+
+func _gate_name() -> String:
+	return ""
+
+
+## A walker at the gate cannot drive out: once on arriving, the phone says to get back in.
+func _tell_gate(at: Vector3) -> void:
+	var here: bool = at.is_finite() and _walker_at_gate()
+	if here and not _told_gate:
+		_hud.push_log("%s: get back in the rover (%s) to drive out." % [_gate_name(), Controls.prompt(&"get_out_in")])
+	_told_gate = here
+
+
+## A walker stands at the gate. A trip rover is lent (rover_lent) for the whole trip, so unlike
+## the Lava Tubes' exit check this does not ask whether it is.
+func _walker_at_gate() -> bool:
+	return _gate_name() != "" and _on_foot() and not _below and GameState.within_reach(_actor_at(), GameState.TUNNEL_EXIT)
+
+
 func _at_exit() -> bool:
+	if _walker_at_gate():
+		return true
 	if not _on_foot():
 		return _exit_pad.rover_inside
 	return (_below or not GameState.rover_lent) and GameState.within_reach(_actor_at(), ZoneDepth.ascent_position() if _below else GameState.TUNNEL_EXIT)
@@ -534,13 +575,23 @@ func _build_walk_hatch(parent: Node, id: String, at: Vector3) -> void:
 	parent.add_child(TunnelLook.label("CRAWLSPACE", at + Vector3.UP, accent))
 
 
+func _crawl_problem() -> String:
+	return "Park the rover first." if not _on_foot() and not _rover.is_stopped() else ""
+
+
+## The hatch remembers the walker's pose. Arrival places the tractor, if there is one.
+func _begin_crawl(id: String) -> void:
+	CoopWalkers.note_hatch(GameState.local_player_id, id)
+	_rover.keep_parked_on_exit = true
+	WalkAreaScene.begin(id, Transform3D(Basis.IDENTITY, _actor_at()) if GameState.trip_on_foot else _rover.global_transform)
+
+
 func _enter_walk_hatch(id: String) -> void:
 	var area := WalkArea.get_area(id)
-	if _below or _rover.away_text() != "" or not area.near_hub.call(_actor_at()) or (not _on_foot() and not _rover.is_stopped()):
+	if _below or _rover.away_text() != "" or not area.near_hub.call(_actor_at()) or _crawl_problem() != "":
 		_hud.push_log("Stand by the crawlspace hatch first.")
 		return
-	_rover.keep_parked_on_exit = true
-	WalkAreaScene.begin(id, Transform3D(Basis.IDENTITY, _actor_at()) if _on_foot() else _rover.global_transform)
+	_begin_crawl(id)
 	SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
 
 
@@ -577,25 +628,25 @@ func _job_index(event: InputEvent) -> int:
 ## What E would do now, in the order _unhandled_input answers it: { "at": Vector3, "verb": String },
 ## or {} (nothing in reach, a swap under way, or a verb E would only refuse).
 func verb_target() -> Dictionary:
-	if SceneSwitcher.is_busy():
+	if SceneSwitcher.is_busy() or _walker_at_gate():
 		return {}
 	var at: Vector3 = _actor_at()
 	if not at.is_finite():
 		return {}
 	if _rover.away_text() != "":
-		return { "at": at, "verb": VERB_FARM }
+		return { "at": at, "action": &"interact", "verb": VERB_FARM }
 	if _at_exit():
 		if _on_foot() and not _below and GameState.trip_on_foot:
-			return {"at": at, "verb": "Walk out"}
-		return { "at": at, "verb": VERB_UP if _below else (VERB_LEAVE if GameState.rover_lent else VERB_HOME) }
+			return {"at": at, "action": &"interact", "verb": "Walk out"}
+		return { "at": at, "action": &"interact", "verb": VERB_UP if _below else (VERB_LEAVE if GameState.rover_lent else VERB_HOME) }
 	if _in_reach:
-		return { "at": at, "verb": VERB_CATCH }
+		return { "at": at, "action": &"interact", "verb": VERB_CATCH }
 	var verb: String = _hub_verb(_hub_near) if not _hub_near.is_empty() else ""
 	if verb != "":
-		return { "at": at, "verb": verb, "action": &"interact" }
+		return { "at": at, "action": &"interact", "verb": verb }
 	if _on_foot():
 		return {"at": _rover.global_position, "verb": "Get in rover", "action": &"get_out_in"} if not GameState.trip_on_foot and _walkers.rover_in_reach() else {}
-	return { "at": at, "verb": _tow_verb() } if _hub_near.is_empty() and _rover.is_flat() else {}
+	return { "at": at, "action": &"interact", "verb": _tow_verb() } if _hub_near.is_empty() and _rover.is_flat() else {}
 
 
 func event_fuel_target() -> Dictionary:
@@ -752,7 +803,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		_say_if_away()
 	elif event.is_action_pressed(&"interact") and _at_exit():
 		get_viewport().set_input_as_handled()
-		if _below:
+		if _walker_at_gate():
+			_hud.push_log(_gate_name() + ": " + CoopWalkers.REFUSAL, true)
+		elif _below:
 			_go_up()
 		else:
 			_leave_tunnels()
