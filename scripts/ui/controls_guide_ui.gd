@@ -60,8 +60,8 @@ const GROUPS: Array[Dictionary] = [
 		{ "verb": "Build a block stack", "action": &"block_stack" },
 	] },
 	{ "title": "BUILDING AND STONE", "lines": [
-		{ "verb": "Dig the ground in front", "action": &"rover_dig" },
-		{ "verb": "Fill the ground in front", "action": &"rover_fill" },
+		{ "verb": "Dig ahead with a shovel or tractor", "action": &"rover_dig" },
+		{ "verb": "Fill a hole with a shovel or tractor", "action": &"rover_fill" },
 		{ "verb": "Place or take up a stone piece", "action": &"place_stone" },
 		{ "verb": "Leave a marker (in the caves)", "action": &"leave_marker" },
 		{ "verb": "Next stone piece", "action": &"stone_kind" },

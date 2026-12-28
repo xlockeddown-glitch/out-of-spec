@@ -224,7 +224,7 @@ static func _ready_now(farm: Node, who: String, quest: Dictionary, step: Diction
 		"till":
 			return drive and (farm.untilled_cells() >= need or _can_plant(farm))
 		"blocks_found", "dig":
-			return drive
+			return home
 		"mine_fissure":
 			return drive and farm.open_fissures() >= need
 		"fish_west_river":

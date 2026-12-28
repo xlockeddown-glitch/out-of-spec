@@ -3558,7 +3558,7 @@ func _say_dug() -> void:
 	var own: bool = Time.get_ticks_msec() - _dig_pressed_msec < OWN_DIG_MS
 	if total > _dug_depth and own:
 		_dig_pressed_msec = -OWN_DIG_MS
-		_hud.push_log("Dug. " + Controls.prompt(&"rover_fill") + " fills it again.")
+		_hud.push_log("Dug one step. Press %s to fill it." % Controls.prompt(&"rover_fill"))
 	_dug_depth = total
 
 
