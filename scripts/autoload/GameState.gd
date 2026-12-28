@@ -12181,6 +12181,8 @@ func leave_zone(player_id: String = "") -> String:
 			if place_of(player_id) == zone:
 				return "The tow could not reach you. Try again."
 			return ""
+	if zone != TUNNELS_ZONE and _walkers().beside_rover(leaving):
+		return CoopWalkers.REFUSAL  # the tractor drives out of these, not a person
 	if rover_lent:
 		return FastTravel.text("use_the_mouth")  # the farm's rover is out: it comes home by the mouth
 	if depth_of(player_id) != 0 or rover_depth != 0:
@@ -15914,7 +15916,7 @@ func open_test_pod(player_id: String = "") -> String:
 	var who: String = _player(player_id)
 	if place_of(who) != IceDepth.ZONE:
 		return "The test pod is in the Ice Caves."
-	if depth_of(who) != 0:
+	if depth_of(who) != 0 or rover_depth != 0:
 		return "The test pod is in the hub."
 	if test_pod_opened_today():
 		return "Today's opening is already used."
@@ -16585,12 +16587,13 @@ func clear_loose_basalt(layout_day: int, player_id: String = "") -> String:
 ## there (`player_id` is filled in by FarmCommands). Returns "" or why not (AquiferDepth.
 ## buy_problem). One pump for the whole farm, paid once from the shared wallet.
 func buy_pump(player_id: String = "") -> String:
-	var at: Variant = tunnel_actor(player_id)
+	var who: String = _player(player_id)
+	var at: Variant = tunnel_actor(who)
 	var near: bool = rover_zone == AquiferDepth.ZONE and rover_depth == 0 and at != null and AquiferDepth.near_crate(at)
-	var here: String = place_of(player_id) if rover_zone == AquiferDepth.ZONE else ""
-	var reason: String = AquiferDepth.buy_problem(here, depth_of(player_id), pump_owned, credits, near)
+	var here: String = place_of(who) if rover_zone == AquiferDepth.ZONE else ""
+	var reason: String = AquiferDepth.buy_problem(here, depth_of(who), pump_owned, credits, near)
 	if reason != "":
-		return _reach_words(reason, player_id)
+		return _reach_words(reason, who)
 	add_credits(-AquiferDepth.PUMP_COST_CREDITS)
 	pump_owned = true
 	pump_changed.emit()
@@ -16604,7 +16607,8 @@ func use_pump(pool_id: String, layout_day: int, player_id: String = "") -> Strin
 	var day: int = GameClock.get_day_index()
 	if layout_day != day:
 		return "That was yesterday's floor. Look again."
-	if rover_zone != AquiferDepth.ZONE or rover_depth < 1 or depth_of(player_id) != rover_depth or place_of(player_id) != AquiferDepth.ZONE:
+	var who: String = _player(player_id)
+	if rover_zone != AquiferDepth.ZONE or rover_depth < 1 or depth_of(who) != rover_depth or place_of(who) != AquiferDepth.ZONE:
 		return "Pools are below the Flooded Aquifer's hub, where the rover is."
 	if ZoneDepth.is_deep(rover_depth):  # the deep floors work only once the way there is open
 		var shut_reason: String = aquifer_deep_problem()
@@ -16613,10 +16617,11 @@ func use_pump(pool_id: String, layout_day: int, player_id: String = "") -> Strin
 	pools_drained = ZoneDepth.prune(pools_drained, day)
 	valves_shut = ZoneDepth.prune(valves_shut, day)
 	var today: Dictionary = AquiferDepth.layout(world_seed, rover_depth, day, AquiferDepth.drained_today(pools_drained, day), AquiferDepth.shut_today(valves_shut, day))
-	var at: Variant = tunnel_actor(player_id)
-	var reason: String = AquiferDepth.pump_problem(today, pool_id, AquiferDepth.drained_today(pools_drained, day), pump_owned, at if at != null else Vector3(1.0e6, 0.0, 1.0e6))
+	var at: Variant = tunnel_actor(who)
+	var slack: float = 0.0 if _walkers().beside_rover(who) else ZoneDepth.HOST_REACH_SLACK_M
+	var reason: String = AquiferDepth.pump_problem(today, pool_id, AquiferDepth.drained_today(pools_drained, day), pump_owned, at if at != null else Vector3(1.0e6, 0.0, 1.0e6), slack)
 	if reason != "":
-		return _reach_words(reason, player_id)
+		return _reach_words(reason, who)
 	pools_drained = ZoneDepth.with_taken(pools_drained, AquiferDepth.ZONE, day, AquiferDepth.storage_id(rover_depth, pool_id))
 	pump_changed.emit()
 	return ""
@@ -16641,10 +16646,11 @@ func shut_valve(seal_id: String, layout_day: int, player_id: String = "") -> Str
 	valves_shut = ZoneDepth.prune(valves_shut, day)
 	var shut: Array = AquiferDepth.shut_today(valves_shut, day)
 	var today: Dictionary = AquiferDepth.layout(world_seed, rover_depth, day, AquiferDepth.drained_today(pools_drained, day), shut)
-	var at: Variant = tunnel_actor(player_id)
-	var reason: String = AquiferDepth.valve_problem(today, seal_id, shut, at if at != null else Vector3(1.0e6, 0.0, 1.0e6))
+	var at: Variant = tunnel_actor(who)
+	var slack: float = 0.0 if _walkers().beside_rover(who) else ZoneDepth.HOST_REACH_SLACK_M
+	var reason: String = AquiferDepth.valve_problem(today, seal_id, shut, at if at != null else Vector3(1.0e6, 0.0, 1.0e6), slack)
 	if reason != "":
-		return _reach_words(reason, player_id)
+		return _reach_words(reason, who)
 	valves_shut = ZoneDepth.with_taken(valves_shut, AquiferDepth.ZONE, day, AquiferDepth.storage_id(rover_depth, seal_id))
 	pump_changed.emit()
 	return ""
