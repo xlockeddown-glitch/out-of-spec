@@ -1,0 +1,326 @@
+class_name BurrowEndArt
+extends RefCounted
+## Taddy's old glasshouse. One cached mesh per still piece, with separate parts for
+## the two paints the room lights up. All distances are in the piece's own meters.
+
+const OAK := Color("#b87449")
+const EDGE := Color("#e4ac76")
+const WALNUT := Color("#74432f")
+const BARK := Color("#52302c")
+const LINEN := Color("#ffedcb")
+const FLAX := Color("#dbbc91")
+const CLAY := Color("#ce754e")
+const ROSE := Color("#d59283")
+const SAGE := Color("#91ad7a")
+const MOSS := Color("#576e4b")
+const PLUM := Color("#794d62")
+const MAUVE := Color("#ac7986")
+const INK := Color("#37232d")
+const IRON := Color("#46404c")
+const PEWTER := Color("#786b72")
+const COPPER := Color("#ce9061")
+const FRONT := Vector3(90, 0, 0)  # Turn a lathe's +Y toward the camera side of a wall.
+
+
+static func mesh(id: String, part: String = "body") -> ArrayMesh:
+	var key: String = "burrow_end_" + id + "_" + part
+	match id:
+		"chair1", "chair2":
+			return RoundKit.made(key, _chair.bind(id))
+		"cards":
+			return RoundKit.made(key, _cards)
+		"stove":
+			return RoundKit.made(key, _fire if part == "fire" else _stove)
+		"bench":
+			return RoundKit.made(key, _bench)
+	return null  # The outdoor house and its fittings still use their files.
+
+
+## A cushion sewn from two bulging halves. The narrower middle row is the welt.
+## Ring points follow a rounded rectangle so the corners have stuffing too.
+static func _cushion(k: RoundKit, at: Vector3, size: Vector3, cloth: Color, cord: Color, turn: Vector3 = Vector3.ZERO) -> void:
+	var rows: Array[PackedVector3Array] = []
+	var pose: Transform3D = RoundKit.pose(at, turn)
+	for step: Vector2 in [Vector2(0, -1), Vector2(0.77, -0.95), Vector2(0.99, -0.48),
+			Vector2(1, -0.13), Vector2(1, 0.13), Vector2(0.98, 0.52), Vector2(0.78, 0.94), Vector2(0, 1)]:
+		var row := PackedVector3Array()
+		for j: int in 16:
+			var a: float = TAU * (j + 0.5) / 16.0
+			var x: float = signf(cos(a)) * sqrt(absf(cos(a)))
+			var z: float = signf(sin(a)) * sqrt(absf(sin(a)))
+			row.append(pose * (Vector3(x * step.x, step.y, z * step.x) * size * 0.5))
+		rows.append(row)
+	var low: Color = cloth.darkened(0.22)
+	k.skin(rows, [low, low, cloth, cord, cloth, cloth.lightened(0.08), cloth.lightened(0.12)])
+
+
+static func _foot(k: RoundKit, x: float, z: float, h: float) -> void:
+	k.lathe([Vector2.ZERO, Vector2(0.044, 0), Vector2(0.058, 0.033), Vector2(0.039, h * 0.6),
+			Vector2(0.061, h * 0.82), Vector2(0.055, h), Vector2(0, h)],
+			[BARK, WALNUT, OAK, WALNUT, EDGE, OAK], Vector3(x, 0, z), Vector3.ZERO, 7)
+
+
+static func footstool(parent: Node3D, id: String) -> void:
+	var top: float = BurrowEndVisit.STOOLS[id]
+	var cloth: Color = CLAY if id == "chair1" else SAGE
+	RoundKit.node(parent, "Body", "burrow_end_stool_" + id, func(k: RoundKit) -> void:
+		for x: float in [-0.153, 0.153]:
+			for z: float in [-0.112, 0.112]:
+				_foot(k, x, z, 0.134)
+		_cushion(k, Vector3(0, 0.15, 0), Vector3(0.54, 0.13, 0.43), cloth.darkened(0.25), FLAX)
+		_cushion(k, Vector3(0, (top + 0.19) * 0.5, 0), Vector3(0.58, top - 0.19, 0.49), cloth, LINEN)
+		# Where two boots keep polishing the wool.
+		if id == "chair1":
+			for x: float in [-0.11, 0.11]:
+				k.ball(Vector3(0.14, 0.031, 0.18), EDGE, Vector3(x, top - 0.011, 0), Vector3.ZERO, 8),
+		Vector3(0, 0, BurrowEndVisit.STOOL_Z))
+
+
+static func _chair(k: RoundKit, id: String) -> void:
+	var old: bool = id == "chair1"
+	var cloth: Color = CLAY if old else SAGE
+	var dark: Color = cloth.darkened(0.28)
+	var seat: float = BurrowEndVisit.SEATS[id]
+	# Keep the turn already accounted for by the room and the visit poses.
+	k.frame = Transform3D(Basis(Vector3.UP, 0.95), Vector3.ZERO)
+	for x: float in [-0.29, 0.29]:
+		for z: float in [-0.26, 0.26]:
+			_foot(k, x, z, 0.17)
+	_cushion(k, Vector3(0, 0.224, 0), Vector3(0.81, 0.19, 0.73), dark, WALNUT)
+	_cushion(k, Vector3(0, (seat + 0.272) * 0.5, 0.077), Vector3(0.59, seat - 0.272, 0.61), cloth, LINEN)
+	_cushion(k, Vector3(0, 0.603, -0.27), Vector3(0.76, 0.22, 0.775), dark, FLAX, Vector3(81, 0, 0))
+	_cushion(k, Vector3(0, 0.68, -0.178), Vector3(0.59, 0.18, 0.53), cloth, LINEN, Vector3(81, 0, 0))
+	for s: float in [-1.0, 1.0]:
+		var high: float = 0.557 if old and s < 0 else 0.592
+		_cushion(k, Vector3(s * 0.35, 0.402, 0.021), Vector3(0.148, 0.315, 0.64), dark, cloth)
+		_cushion(k, Vector3(s * 0.35, high, 0.04), Vector3(0.187, 0.154, 0.645), cloth, LINEN)
+		k.ball(Vector3(0.086, 0.086, 0.04), FLAX, Vector3(s * 0.35, high, 0.35), Vector3.ZERO, 8)
+		k.ball(Vector3(0.056, 0.056, 0.03), dark, Vector3(s * 0.117, 0.693, -0.09), Vector3.ZERO, 7)
+	if old:
+		# The side a hand rests on has been darned. Taddy's striped shawl folds
+		# over the other shoulder and hangs down the back, toward the wide camera.
+		k.box(Vector3(0.116, 0.026, 0.19), PLUM, Vector3(-0.35, 0.629, 0.12), Vector3.ZERO, 0.032)
+		for i: int in 4:
+			var z: float = 0.05 + i * 0.045
+			k.rod(Vector3(-0.411, 0.635, z), Vector3(-0.38, 0.646, z + 0.013), 0.007, LINEN, 5)
+		_shawl(k)
+	else:
+		# Dr. Lin's book stays shut in the pocket. The marker is still on page one.
+		k.box(Vector3(0.247, 0.064, 0.29), PLUM, Vector3(-0.077, 0.62, -0.391), Vector3(-99, 0, -8), 0.026)
+		k.box(Vector3(0.213, 0.042, 0.278), FLAX, Vector3(-0.07, 0.64, -0.394), Vector3(-99, 0, -8), 0.012)
+		k.rod(Vector3(-0.029, 0.775, -0.412), Vector3(-0.018, 0.821, -0.422), 0.014, ROSE, 6)
+		_cushion(k, Vector3(-0.07, 0.516, -0.38), Vector3(0.381, 0.143, 0.265), MOSS, LINEN, Vector3(-98, 0, 0))
+
+
+static func _shawl(k: RoundKit) -> void:
+	var rows: Array[PackedVector3Array] = []
+	for p: Vector2 in [Vector2(0.70, -0.079), Vector2(0.86, -0.121), Vector2(0.962, -0.216),
+			Vector2(1.009, -0.326), Vector2(0.97, -0.419), Vector2(0.855, -0.444),
+			Vector2(0.697, -0.427), Vector2(0.635, -0.425), Vector2(0.594, -0.426)]:
+		var row := PackedVector3Array()
+		for i: int in 11:
+			var fold: float = cos(i * 1.8)
+			row.append(Vector3(-0.08 + i * 0.029, p.x + 0.01 * fold, p.y + 0.012 * fold))
+		rows.append(row)
+	k.cloth(rows, func(i: int, j: int) -> Color:
+		if i == 1 or i == 6 or j == 1 or j == 8:
+			return LINEN
+		return PLUM if j % 3 == 0 else MAUVE)
+	for i: int in 6:
+		var start: Vector3 = rows[-1][i * 2]
+		k.rod(start, start + Vector3(0.01, -0.069, -0.012), 0.011, FLAX, 5)
+
+
+# --- The keeper's wall ------------------------------------------------------------
+
+## A board with clipped corners, a bevel and a paler worn lip. Cheap enough to use
+## in the long runs of woodwork as well as around all nine little pictures.
+static func _board(k: RoundKit, at: Vector3, size: Vector3, tint: Color, radius: float, turn: Vector3 = Vector3.ZERO) -> void:
+	var half: Vector3 = size * 0.5
+	var edge: float = minf(half.y * 0.68, radius * 0.55)
+	var pose: Transform3D = RoundKit.pose(at, turn)
+	var rows: Array[PackedVector3Array] = []
+	for p: Vector2 in [Vector2(-1, -half.y), Vector2(0, -half.y), Vector2(0, half.y - edge),
+			Vector2(edge, half.y), Vector2(-1, half.y)]:
+		var row := PackedVector3Array()
+		for s: Vector2 in [Vector2.ONE, Vector2(-1, 1), -Vector2.ONE, Vector2(1, -1)]:
+			var a := Vector3(s.x * (half.x - p.x), p.y, s.y * (half.z - radius))
+			var b := Vector3(s.x * (half.x - radius), p.y, s.y * (half.z - p.x))
+			if p.x < 0.0:
+				a = Vector3.UP * p.y
+				b = a
+			row.append(pose * (a if s.x == s.y else b))
+			row.append(pose * (b if s.x == s.y else a))
+		rows.append(row)
+	k.skin(rows, [tint.darkened(0.24), tint.darkened(0.12), tint.lightened(0.16), tint], true, RoundKit.MATTE, false, false, false, true)
+
+
+static func _cards(k: RoundKit) -> void:
+	var yarn: Array[Color] = [PLUM, MOSS, CLAY, WALNUT, MAUVE, IRON, OAK, PLUM]
+	var i: int = 0
+	for column: int in [-2, -1, 1, 2]:
+		for y: float in [-0.4, 0.4]:
+			k.frame = RoundKit.pose(Vector3(column * 1.05, y, 0), Vector3(0, 0, 1.8 if i % 3 == 0 else -1.2))
+			_board(k, Vector3(0, 0, -0.018), Vector3(0.76, 0.084, 0.54), OAK if i % 2 == 0 else EDGE, 0.071, FRONT)
+			_board(k, Vector3(0, 0, 0.024), Vector3(0.625, 0.03, 0.405), LINEN, 0.045, FRONT)
+			_spider(k, yarn[i], 1.0)
+			i += 1
+	# A heavier double frame for the player's card, hung by its own loop.
+	k.frame = Transform3D.IDENTITY
+	k.tube([Vector3(-0.27, 0.427, -0.024), Vector3(0, 0.616, -0.027), Vector3(0.27, 0.427, -0.024)], 0.018, FLAX)
+	k.rod(Vector3(0, 0.608, -0.06), Vector3(0, 0.608, 0.01), 0.041, COPPER)
+	k.box(Vector3(1.145, 0.086, 0.91), WALNUT, Vector3(0, 0, -0.017), FRONT, 0.115, 0.027)
+	_board(k, Vector3(0, 0, 0.02), Vector3(1.025, 0.034, 0.791), EDGE, 0.09, FRONT)
+	_board(k, Vector3(0, 0, 0.036), Vector3(0.915, 0.02, 0.69), LINEN, 0.076, FRONT)
+	_spider(k, PLUM, 1.52)
+	for s: float in [-1.0, 1.0]:
+		for y: float in [-0.21, 0.21]:
+			k.ball(Vector3(0.113, 0.053, 0.026), SAGE, Vector3(s * 0.328, y, 0.05), Vector3(0, 0, s * y * 154), 6)
+
+
+## Taddy draws the eight legs in cord. A high forehead, two bright eyes and
+## a plump, differently colored abdomen stand proud of the paper.
+static func _spider(k: RoundKit, yarn: Color, scale_xy: float) -> void:
+	var s: float = scale_xy
+	for side: float in [-s, s]:
+		for i: int in 4:
+			var y: float = (i - 1.5) * 0.066 * s
+			var end: float = 0.254 - 0.038 * absf(i - 1.5)
+			k.tube([Vector3(0.06 * side, y * 0.62, 0.05), Vector3(0.164 * side, y * 1.24, 0.052),
+					Vector3(end * side, y * 1.38 - 0.019, 0.039)], 0.014, yarn.darkened(0.21), 5, 0.74)
+	k.ball(Vector3(0.212 * s, 0.188 * s, 0.055), yarn, Vector3(0, 0.069 * s, 0.051), Vector3.ZERO, 8)
+	k.ball(Vector3(0.257 * s, 0.198 * s, 0.062), yarn.lightened(0.25), Vector3(0, -0.055 * s, 0.054), Vector3.ZERO, 8)
+	for side: float in [-s, s]:
+		var eye := Vector3(0.054 * side, -0.062 * s, 0.081)
+		k.ball(Vector3(0.065 * s, 0.079 * s, 0.027), INK, eye, Vector3.ZERO, 7)
+		k.ball(Vector3(0.021 * s, 0.024 * s, 0.011), LINEN, eye + Vector3(0.008, 0.015, 0.012), Vector3.ZERO, 5)
+
+
+# --- The low fire and the tea Taddy makes -----------------------------------------
+
+static func _fire(k: RoundKit) -> void:
+	k.frame = RoundKit.pose(Vector3.ZERO, Vector3(0, 45, 0))
+	k.ball(Vector3(0.366, 0.362, 0.064), LINEN, Vector3(0, 0.556, 0.43), Vector3.ZERO, 16)
+
+
+static func _stove(k: RoundKit) -> void:
+	_board(k, Vector3(0, 0.05, 0), Vector3(1.11, 0.1, 1.03), FLAX, 0.15)
+	for x: float in [-0.23, 0.23]:
+		for z: float in [-0.23, 0.23]:
+			k.tube([Vector3(x, 0.252, z), Vector3(x * 1.24, 0.162, z * 1.24), Vector3(x * 1.29, 0.115, z * 1.29)], 0.062, IRON, 7)
+			k.ball(Vector3(0.18, 0.083, 0.164), PEWTER, Vector3(x * 1.29, 0.135, z * 1.29), Vector3.ZERO, 7)
+	k.lathe([Vector2(0, 0.183), Vector2(0.32, 0.183), Vector2(0.406, 0.215), Vector2(0.427, 0.27),
+			Vector2(0.406, 0.295), Vector2(0.379, 0.31), Vector2(0.427, 0.497), Vector2(0.411, 0.673),
+			Vector2(0.355, 0.786), Vector2(0.44, 0.817), Vector2(0.445, 0.875), Vector2(0.403, 0.901), Vector2(0, 0.901)],
+			[INK, IRON, PEWTER, COPPER, IRON, IRON, IRON, PEWTER, INK, IRON, COPPER, IRON], Vector3.ZERO, Vector3.ZERO, 20)
+	k.frame = RoundKit.pose(Vector3.ZERO, Vector3(0, 45, 0))
+	k.can(0.234, 0.218, 0.093, IRON, Vector3(0, 0.556, 0.336), FRONT, 16, 0.024)
+	k.ring(0.182, 0.028, COPPER, Vector3(0, 0.556, 0.438), FRONT, 16)
+	for x: float in [-0.079, 0.0, 0.079]:
+		k.rod(Vector3(x, 0.401, 0.46), Vector3(x, 0.715, 0.46), 0.017, IRON, 6)
+	k.tube([Vector3(0.175, 0.535, 0.43), Vector3(0.234, 0.541, 0.47), Vector3(0.256, 0.54, 0.439)], 0.02, PEWTER)
+	k.ball(Vector3(0.097, 0.094, 0.084), WALNUT, Vector3(0.258, 0.54, 0.439), Vector3.ZERO, 8)
+	# The flue and its little sliding damper.
+	k.frame = Transform3D.IDENTITY
+	k.lathe([Vector2(0, 0.89), Vector2(0.188, 0.89), Vector2(0.175, 0.978), Vector2(0.12, 1.05),
+			Vector2(0.112, 1.62), Vector2(0.142, 1.65), Vector2(0.14, 1.715), Vector2(0.112, 1.73),
+			Vector2(0.112, 2.59), Vector2(0.16, 2.62), Vector2(0.166, 2.681), Vector2(0.076, 2.75), Vector2(0, 2.75)],
+			[INK, PEWTER, COPPER, IRON, INK, COPPER, PEWTER, IRON, PEWTER, IRON, PEWTER, INK],
+			Vector3(0.123, 0, -0.155), Vector3.ZERO, 12)
+	k.rod(Vector3(0.206, 1.42, -0.155), Vector3(0.365, 1.42, -0.155), 0.019, COPPER)
+	k.ball(Vector3(0.073, 0.069, 0.069), OAK, Vector3(0.369, 1.42, -0.155), Vector3.ZERO, 7)
+	# Swollen enamel kettle, rolled lid and an upturned spout.
+	k.frame = RoundKit.pose(Vector3(-0.144, 0.899, 0.124), Vector3(0, 23, 0))
+	k.lathe([Vector2.ZERO, Vector2(0.121, 0), Vector2(0.165, 0.055), Vector2(0.181, 0.123),
+			Vector2(0.152, 0.19), Vector2(0.112, 0.222), Vector2(0.126, 0.235), Vector2(0.087, 0.26), Vector2(0, 0.263)],
+			[MOSS, MOSS, SAGE, SAGE, LINEN, MOSS, SAGE, SAGE], Vector3.ZERO, Vector3.ZERO, 14)
+	k.tube([Vector3(-0.116, 0.093, 0), Vector3(-0.207, 0.123, 0), Vector3(-0.254, 0.211, 0), Vector3(-0.297, 0.237, 0)], 0.066, SAGE, 8, 0.44)
+	k.tube(RoundKit.curve([Vector3(0, 0.166, -0.135), Vector3(0, 0.356, -0.115),
+			Vector3(0, 0.394, 0), Vector3(0, 0.356, 0.115), Vector3(0, 0.166, 0.135)], 3), 0.019, WALNUT)
+	k.ball(Vector3(0.085, 0.066, 0.085), OAK, Vector3(0, 0.282, 0), Vector3.ZERO, 8)
+
+
+# --- The potting bench ------------------------------------------------------------
+
+static func _bench(k: RoundKit) -> void:
+	for z: float in [-2.43, 0.0, 2.43]:
+		for x: float in [-0.485, 0.485]:
+			k.lathe([Vector2.ZERO, Vector2(0.108, 0), Vector2(0.113, 0.074), Vector2(0.076, 0.128),
+					Vector2(0.067, 0.565), Vector2(0.104, 0.61), Vector2(0.087, 0.668), Vector2(0.09, 0.835), Vector2(0, 0.835)],
+					[BARK, WALNUT, OAK, WALNUT, OAK, EDGE, WALNUT, OAK], Vector3(x, 0, z), Vector3.ZERO, 8)
+		_board(k, Vector3(0, 0.756, z), Vector3(1.09, 0.13, 0.13), WALNUT, 0.034)
+	_board(k, Vector3(0, 0.241, 0), Vector3(1.012, 0.096, 5.08), WALNUT, 0.086)
+	for i: int in 3:
+		k.box(Vector3(0.43, 0.122, 5.37), OAK.lightened(i * 0.074), Vector3((i - 1) * 0.435, 0.846, 0), Vector3.ZERO, 0.094, 0.026)
+	# The drawers open toward the walk. Little curved handles fit a gloved hand.
+	for z: float in [-1.19, 1.19]:
+		_board(k, Vector3(0, 0.651, z), Vector3(1.04, 0.294, 2.12), OAK, 0.088)
+		for x: float in [-0.545, 0.545]:
+			_board(k, Vector3(x, 0.655, z), Vector3(0.218, 0.068, 1.98), EDGE, 0.058, Vector3(0, 0, -signf(x) * 90))
+		k.tube([Vector3(-0.57, 0.66, z - 0.18), Vector3(-0.624, 0.635, z - 0.13),
+				Vector3(-0.624, 0.635, z + 0.13), Vector3(-0.57, 0.66, z + 0.18)], 0.025, IRON, 7)
+	_board(k, Vector3(0.196, 0.933, -1.38), Vector3(0.749, 0.065, 2.383), WALNUT, 0.106)
+	var z_pot: float = -2.47
+	for i: int in 5:
+		var r: float = 0.138 + 0.027 * i
+		z_pot += r
+		k.frame = RoundKit.pose(Vector3(0.201, 0.962, z_pot))
+		_pot(k, r, i % 2 == 1)
+		z_pot += r + 0.064
+	# Lean a task lamp over the seedlings.
+	k.frame = RoundKit.pose(Vector3(-0.404, 0.904, -2.409))
+	k.can(0.154, 0.091, 0.071, MOSS)
+	k.tube(RoundKit.curve([Vector3(0, 0.045, 0), Vector3(-0.029, 0.443, 0),
+			Vector3(0.10, 0.648, 0.028), Vector3(0.34, 0.607, 0.084)], 3), 0.025, IRON)
+	k.lathe([Vector2(0, 0), Vector2(0.192, 0), Vector2(0.193, 0.031), Vector2(0.101, 0.154),
+			Vector2(0.056, 0.185), Vector2(0, 0.185)], [LINEN, FLAX, SAGE, MOSS, SAGE],
+			Vector3(0.34, 0.444, 0.084), Vector3.ZERO, 12)
+	k.ball(Vector3(0.142, 0.138, 0.142), LINEN, Vector3(0.34, 0.432, 0.084), Vector3.ZERO, 8)
+	# A trowel nested in a groove, and Taddy's two long thermometer leads.
+	k.frame = Transform3D.IDENTITY
+	_board(k, Vector3(-0.406, 0.94, -1.407), Vector3(0.314, 0.076, 1.168), WALNUT, 0.074)
+	k.ball(Vector3(0.241, 0.072, 0.491), PEWTER, Vector3(-0.407, 1.002, -1.699), Vector3.ZERO, 10)
+	k.rod(Vector3(-0.406, 1.008, -1.66), Vector3(-0.406, 1.015, -1.18), 0.041, IRON)
+	k.ball(Vector3(0.14, 0.114, 0.449), SAGE, Vector3(-0.406, 1.024, -1.105), Vector3.ZERO, 8)
+	for z: float in [0.084, 0.292]:
+		k.rod(Vector3(-0.494, 0.938, z), Vector3(0.12, 0.938, z), 0.035, LINEN)
+		k.rod(Vector3(0.083, 0.941, z), Vector3(0.315, 0.941, z), 0.041, COPPER)
+		k.tube([Vector3(0.286, 0.952, z), Vector3(0.447, 0.94, z), Vector3(0.529, 0.924, z + 0.087)], 0.023, IRON)
+	_bark_sack(k)
+	# Folded towels at the near end.
+	k.frame = Transform3D.IDENTITY
+	for i: int in 3:
+		var cloth: Color = [PLUM, LINEN, SAGE][i]
+		_cushion(k, Vector3(0.021, 0.952 + 0.087 * i, 2.193), Vector3(0.827, 0.114, 0.614), cloth, FLAX, Vector3(0, i * 4, 0))
+
+
+static func _pot(k: RoundKit, r: float, planted: bool) -> void:
+	k.lathe([Vector2.ZERO, Vector2(0.62 * r, 0), Vector2(0.73 * r, 0.039), Vector2(0.87 * r, 1.24 * r),
+			Vector2(r, 1.29 * r), Vector2(r, 1.57 * r), Vector2(0.91 * r, 1.65 * r),
+			Vector2(0.77 * r, 1.59 * r), Vector2(0.72 * r, 1.36 * r), Vector2(0, 1.36 * r)],
+			[WALNUT, OAK, CLAY, WALNUT, ROSE if planted else CLAY, EDGE, FLAX, WALNUT, BARK],
+			Vector3.ZERO, Vector3.ZERO, 12)
+	if planted:
+		for i: int in 6:
+			k.leaf(r * 1.32, r * 0.71, SAGE if i % 2 == 0 else MOSS, Vector3.UP * (1.33 * r), Vector3(0, 60 * i, 29 + 16 * (i % 3)))
+
+
+static func _bark_sack(k: RoundKit) -> void:
+	k.frame = RoundKit.pose(Vector3(0.045, 0.904, 1.119), Vector3(0, -8, 0))
+	var rows: Array[PackedVector3Array] = []
+	# Full belly, pinched neck, cuff turned back out. A different crease on each side.
+	for step: Vector2 in [Vector2.ZERO, Vector2(0.294, 0), Vector2(0.402, 0.094), Vector2(0.433, 0.263),
+			Vector2(0.351, 0.432), Vector2(0.408, 0.456), Vector2(0.415, 0.532),
+			Vector2(0.367, 0.57), Vector2(0.311, 0.546), Vector2(0.299, 0.456), Vector2(0, 0.452)]:
+		var row := PackedVector3Array()
+		for i: int in 18:
+			var a: float = TAU * i / 18.0
+			var r: float = step.x * (1.0 + 0.074 * sin(a * 5.0 + step.y))
+			row.append(Vector3(cos(a) * r, step.y * (1.0 + r * 0.106 * cos(a * 3.0)), sin(a) * r * 1.19))
+		rows.append(row)
+	k.skin(rows, [WALNUT, OAK, FLAX, FLAX, WALNUT, LINEN, LINEN, FLAX, OAK, BARK])
+	for i: int in 10:
+		var a: float = i * 2.4
+		var r: float = 0.063 * sqrt(i)
+		k.ball(Vector3(0.165, 0.116, 0.117), WALNUT if i % 2 == 0 else OAK,
+				Vector3(r * cos(a), 0.502 - r * 0.174, 1.27 * r * sin(a)), Vector3(16, i * 43, 15), 6)
