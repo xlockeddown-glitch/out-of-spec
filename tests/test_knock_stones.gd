@@ -198,7 +198,17 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 		return "Wrong shared stores or XP."
 	if not _both(func() -> bool: return seen.has([ME, "cheer"]) and seen.has([who, "cheer"])):
 		return "Missing results %s." % [seen]
-	_walk(who, KnockStones.place(farm, 1, 7))
+	var second := KnockStones.place(farm, 1, 7)
+	_walk(ME, second)
+	var again := farm.knock_start(1, 7, 3)
+	if not again.ok or not farm.knock_finish(again.ticket, 0).ok:
+		return "Second stone stayed shut."
+	if not _both(func() -> bool: return seen.count([ME, "cheer"]) == 2):
+		return "A quick second result never reached the watcher."
+	var lift: Dictionary = watcher.commands.walkers.gathering.get(ME, {})
+	if lift.get("ms", 0) < 3050 or lift.find.at != at or lift.get("next", {}).get("find", {}).get("at") != second:
+		return "The watcher lost the first prize or the next one."
+	_walk(who, second)
 	if not farm.knock_start(1, 7, 0, who).ok or farm.knock_finish(turn.ticket, 0, who).ok:
 		return "Next stone blocked or old ticket works."
 	GameClock.elapsed_days += 1
@@ -345,6 +355,14 @@ func test_access_and_full_stores() -> String:
 		var held := farm.knock_start(0, 3, 1)
 		if not held.ok or farm.take_forage(finds[0].id, 3, ME) == "" or farm.fish_bite("farm_tank", ME).ok:
 			return "Hands not held."
+		walkers.stand(ME, ForageView._ground(at + Vector2.RIGHT * 12))
+		farm.prune_shapes()
+		if ME in farm._knocking:
+			return "Walking away kept a ticket."
+		walkers.stand(ME, ForageView._ground(at))
+		held = farm.knock_start(0, 3, 1)
+		if not held.ok:
+			return "Could not come back."
 		farm.dug[Terrain.cell_at(at)] = 1
 		farm.terrain_changed.emit()
 		if ME in farm._knocking:
