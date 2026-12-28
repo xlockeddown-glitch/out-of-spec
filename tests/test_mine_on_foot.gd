@@ -619,6 +619,9 @@ func _prepare(state: Node, name: String) -> Dictionary:
 						state.world_seed = world
 						return { "args": [str(one["id"]), day], "spot": TunnelRock.at_in(today["grid"], one["cell"]), "depth": 1, "kind": str(one["kind"]), "action": &"take_find" if name == "take_case" else StringName(name) }
 			return {}
+		"mine_seam":
+			var seam: Dictionary = HandMining.zone_seams(ZONE, state.world_seed, 1, day)[0]
+			return { "args": [seam["id"], day], "spot": TunnelRock.at_in(MineDepth.layout(state.world_seed, 1, day)["grid"], seam["cell"]), "depth": 1, "action": &"take_find" }
 		"repair_lift":
 			return { "args": [], "spot": ZoneDepth.lift_position(ZoneDepth.LIFT_EVERY), "depth": ZoneDepth.LIFT_EVERY }
 		"use_lift":
@@ -638,7 +641,7 @@ func _prepare(state: Node, name: String) -> Dictionary:
 ## The actions the mine lets a walker do; each must be a name in CoopWalkers.ZONE_ACTIONS.
 const JOBS: Array[String] = [
 	"buy_mine_props", "buy_mine_fan", "shore_room", "clear_bad_air", "make_charge_safe", "take_find",
-	"take_find_result", "take_case", "repair_lift", "use_lift", "change_depth", "buy_camp_supplies", "set_rover_lights",
+	"take_find_result", "take_case", "mine_seam", "repair_lift", "use_lift", "change_depth", "buy_camp_supplies", "set_rover_lights",
 ]
 
 
@@ -659,7 +662,7 @@ func _is_reach_refusal(text: String) -> bool:
 func _numbers(state: Node, walkers: Node, who: String) -> String:
 	return var_to_str([state.credits, state.crystal_ore, state.mine_props, state.mine_fans, state.camp_supplies,
 		state.rover_depth, state.finds_taken, state.rooms_shored, state.air_cleared, state.charges_safe,
-		state.lifts_repaired, walkers.suit_lamps.get(who, null)])
+		state.lifts_repaired, walkers.suit_lamps.get(who, null), state.stone, state.action_count("mine_fissure", who)])
 
 
 ## "" if the job really happened after an allowed ask: its own state change, by name.
@@ -680,6 +683,8 @@ func _happened(state: Node, walkers: Node, name: String, job: Dictionary, reply:
 		"clear_bad_air":
 			if MineDepth.air_cleared_today(state.air_cleared, day, depth).size() != 1:
 				return "the bad air is still there"
+			if state.mine_fans != before["fans"] - MineDepth.FANS_PER_POCKET:
+				return "fans %d -> %d" % [before["fans"], state.mine_fans]
 		"make_charge_safe":
 			if MineDepth.charges_safe_today(state.charges_safe, day, depth).size() != 1:
 				return "the charge is not safe"
@@ -697,6 +702,11 @@ func _happened(state: Node, walkers: Node, name: String, job: Dictionary, reply:
 					return "the find paid nothing like %s" % str(pay)
 			elif text != "" and not MineDepth.is_case_fallback_reply(text):
 				return "text %s" % text
+		"mine_seam":
+			if ZoneDepth.taken_today(state.finds_taken, MineDepth.ZONE, day) != [job["args"][0]]:
+				return "the seam was not emptied"
+			if state.stone != before["stone"] + 2 or state.action_count("mine_fissure", who) != before["mined"] + 1:
+				return "stone %d -> %d, mined %d -> %d" % [before["stone"], state.stone, before["mined"], state.action_count("mine_fissure", who)]
 		"repair_lift":
 			var cost: Vector2i = ZoneDepth.lift_cost(depth)
 			if not state.is_lift_repaired(MineDepth.ZONE, depth) or state.credits != before["credits"] - cost.x or state.crystal_ore != before["ore"] - cost.y:
@@ -753,7 +763,8 @@ func _every_job_through_the_host(who: String) -> String:
 		_below(state, job["depth"], spot)
 		_stand(walkers, spot, spot + Vector3(40.0, 0.0, 0.0), who)
 		walkers.suit_lamps.erase(who)
-		var before: Dictionary = { "credits": state.credits, "ore": state.crystal_ore, "props": state.mine_props, "fans": state.mine_fans, "camp": state.camp_supplies }
+		var before: Dictionary = { "credits": state.credits, "ore": state.crystal_ore, "props": state.mine_props, "fans": state.mine_fans, "camp": state.camp_supplies,
+			"stone": state.stone, "mined": state.action_count("mine_fissure", who) }
 		var reply: Variant = host.commands.execute(who, action, job["args"])
 		var text: String = _reply_text(reply)
 		if text == WalkersScript.REFUSAL or text.begins_with("On foot"):
@@ -774,6 +785,28 @@ func test_every_mine_action_goes_through_the_host_for_a_guest_on_foot() -> Strin
 
 
 # --- A guest's hatch walk, through the real pose ---------------------------------------
+
+## The gate is for the rover: a walker at it is told so by the host too, in the screen's words,
+## and stays in the mine. Seated on the same pad, the same player drives out.
+func test_only_a_seated_player_leaves_by_the_gate() -> String:
+	var why: Array[String] = []
+	for who: String in ["player_1", "player_2"]:
+		var host: Node = _host()
+		var walkers: Node = _walkers(host)
+		_guest(host)
+		var state: Node = walkers.farm
+		state.rover_lent = false
+		_below(state, 0, GameState.TUNNEL_EXIT)
+		_stand(walkers, GameState.TUNNEL_EXIT, GameState.TUNNEL_EXIT, who)
+		var said: Variant = host.commands.execute(who, &"leave_zone", [])
+		if said != WalkersScript.REFUSAL or state.place_of(who) != ZONE or not walkers.is_in_zone(who, ZONE):
+			why.append("%s on foot: '%s', now in %s" % [who, said, state.place_of(who)])
+		walkers.in_zone.erase(who)
+		said = host.commands.execute(who, &"leave_zone", [])
+		if said != "" or state.place_of(who) != ZonePresence.DOME:
+			why.append("%s seated: '%s', now in %s" % [who, said, state.place_of(who)])
+	return _end_with("; ".join(why))
+
 
 func test_a_guest_goes_in_and_out_of_each_hatch_by_the_pose_they_send() -> String:
 	var host: Node = _host()

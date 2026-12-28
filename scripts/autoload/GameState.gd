@@ -12022,6 +12022,8 @@ func leave_zone(player_id: String = "") -> String:
 			if place_of(player_id) == zone:
 				return "The tow could not reach you. Try again."
 			return ""
+	if zone == MineDepth.ZONE and _walkers().is_in_zone(leaving, zone):
+		return CoopWalkers.REFUSAL  # the mine's gate is for the rover; the tow above still comes for a walker
 	if rover_lent:
 		return FastTravel.text("use_the_mouth")  # the farm's rover is out: it comes home by the mouth
 	if depth_of(player_id) != 0 or rover_depth != 0:
