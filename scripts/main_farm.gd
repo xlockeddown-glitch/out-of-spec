@@ -354,7 +354,8 @@ func _ready() -> void:
 		_leave_burrow_end()
 	elif SingingCave.take_arrival():
 		_leave_cave()
-	elif GameState.place_of(GameState.local_player_id) == ZonePresence.FARM and (GameState.dome_on_foot.get(GameState.local_player_id, false) or CoopWalkers.is_out_on_farm(GameState.local_player_id)):
+	elif GameState.dome_on_foot.get(GameState.local_player_id, false) and not CoopWalkers.is_out(GameState.local_player_id):
+		# Walked into the dome, and a load forgot where they stood: back to the door, on foot.
 		var door: Vector2 = GameState.dome_door_spot()
 		var door_spot := Vector3(door.x, Terrain.height(door, GameState.dug), door.y)
 		if FarmCommands.guest:

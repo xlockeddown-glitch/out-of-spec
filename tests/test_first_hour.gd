@@ -495,6 +495,7 @@ func test_the_dome_on_foot_says_it_takes_the_tractor() -> String:
 		var rover_id: String = GameState.rover_for(HOST)
 		var door: Vector2 = GameState.dome_door_spot()
 		GameState.park_rover(rover_id, Transform3D(Basis.IDENTITY, Vector3(door.x, 0.0, door.y)))
+		(farm.get(&"_rover") as Node3D).global_position = Vector3(door.x, 0.0, door.y)
 		await _frames(3)
 		var lit: bool = not button.disabled and button.text == "ENTER DOME"
 		_shut(farm)

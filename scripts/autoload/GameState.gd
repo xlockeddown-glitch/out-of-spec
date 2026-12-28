@@ -10789,8 +10789,9 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 		# but only for a place the farm has really opened and a depth the rover has really reached.
 		_note_player_visit(_player(player_id), place)
 		_note_player_depth(_player(player_id), place, depth)
+	if place != ZonePresence.DOME:
+		dome_on_foot.erase(_player(player_id))
 	if place == ZonePresence.FARM:
-		dome_on_foot.erase(player_id)
 		CoopWalkers.heard(player_id)  # a traveller back on foot has spoken: the silence clock starts
 		_trip_players.erase(player_id)  # back on the farm: not on the trip
 		# The last one off the trip (a guest in the dome after the rescue hour walks to the
