@@ -97,6 +97,7 @@ const BELOW_ONLY: Array[StringName] = [
 ## rover lags.
 const AT_CELL: Array[StringName] = [&"adjust_setpoint", &"dig", &"fill", &"harvest_crop", &"place_stone", &"place_structure", &"remove_structure", &"move_structure", &"repair_structure", &"upgrade_structure", &"plant_crop", &"till"]
 const CELL_REACH_M: float = 6.0
+const SHOVEL_REACH_M: float = 4.0
 const FAR_REFUSAL: String = "Too far from the rover."
 ## A press the host may have acted on though no answer came in time. What only repeats itself (a place
 ## report, the airlock) keeps ZonePresence.NO_ANSWER, which its sender looks for, and so does a press cut
@@ -408,6 +409,14 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		reason = "Park the tractor beside the pump."
 	if reason == "" and _walkers().is_riding(player_id) and not action in CoopWalkers.WHILE_RIDING:
 		reason = CoopWalkers.RIDING_REFUSAL
+	var shovel: bool = action in [&"dig", &"fill"] and _walkers().is_out(player_id)
+	if reason == "" and action in [&"dig", &"fill"]:
+		if _walkers().is_in_area(player_id) or _farm().place_of(player_id) != ZonePresence.FARM:
+			reason = "Dig outside on the farm."
+		elif shovel:
+			reason = _walkers().shovel_problem(player_id)
+			if reason == "" and not is_within_reach(action, arguments, player_id):
+				reason = "Too far for the shovel."
 	# Slice 336: rover work (at a cell, or moving a rover) does not run for a
 	# locked host rover. Other work (the bench, the board) is not the rover's.
 	if reason == "" and (action in AT_CELL or action.begins_with(&"move_rover")) and _farm().has_method(&"tractor_locked") and _farm().tractor_locked(GameState.ROVER) and player_id == GameState.HOST_PLAYER_ID and _farm().rover_for(player_id) == GameState.ROVER and not _walkers().is_out(player_id) and not _walkers().is_riding(player_id):
@@ -415,7 +424,7 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	if reason == "" and Shuttle.is_away_place(_farm().place_of(player_id)) and not action in ON_A_MOON \
 			and not action.begins_with(&"side_"):  # Each quest checks the sender's walker.
 		reason = MOON_REFUSAL
-	if reason == "" and player_id != _farm().local_player_id and not is_within_reach(action, arguments, player_id):
+	if reason == "" and not shovel and player_id != _farm().local_player_id and not is_within_reach(action, arguments, player_id):
 		if _builds_while_away(action, player_id):
 			reason = AWAY_REFUSAL
 			CoopSession.note_refusal(player_id, "refused %s: the rover is away from the farm" % action)
@@ -528,7 +537,11 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	if bench:
 		MinigameScore.arm(_farm(), str(passed[0]), score)
 	var walk_before: Dictionary = WalkAreaXp.before(_farm(), player_id, action, arguments)
-	var result: Variant = (self if action in DONE_HERE else _farm()).callv(action, passed)
+	var result: Variant
+	if shovel and action == &"dig":
+		result = _farm()._dig(arguments[0], player_id, false)
+	else:
+		result = (self if action in DONE_HERE else _farm()).callv(action, passed)
 	if action == &"skip_first":
 		return result
 	if action in [&"npc_joke", &"snow_start", &"snow_cancel", &"snow_remove", &"drive_cart", &"buy_cart", &"mug_start", &"knock_start", &"shape_start", &"mug_cancel", &"knock_cancel", &"shape_cancel", &"forage_start", &"forage_cancel", &"mine_start", &"mine_cancel", &"cook_start", &"cook_cancel", &"tame_start", &"tame_step", &"tame_cancel"] or (action in [&"forage_finish", &"mine_finish", &"cook_finish", &"tame_finish"] and not result.ok):
@@ -640,8 +653,11 @@ func is_within_reach(action: StringName, arguments: Array, player_id: String = "
 	if action in CoopWalkers.ON_FOOT and _walkers().is_out_on_farm(player_id):
 		var pose: Variant = _walkers().out.get(player_id, [])
 		if not pose is Array or (pose as Array).size() < 3:
-			return true
+			return action not in [&"dig", &"fill"]
 		stand = Vector2((pose as Array)[0], (pose as Array)[2])
+		if action in [&"dig", &"fill"]:
+			var cell: Vector3i = arguments[0]
+			return Terrain.cell_at(stand) != Vector2i(cell.x, cell.z) and _near_cell(cell, stand, SHOVEL_REACH_M)
 	else:
 		var rover_id: String = farm.rover_for(player_id)
 		# Slice 343: a guest whose rover is away (the tunnels, lent out) has no farm to build on;
@@ -676,9 +692,9 @@ func _near_footprint(origin: Vector2i, kind: String, rot: int, stand: Vector2) -
 	return false
 
 
-func _near_cell(cell: Vector3i, stand: Vector2) -> bool:
+func _near_cell(cell: Vector3i, stand: Vector2, reach: float = CELL_REACH_M) -> bool:
 	var middle := Vector2((cell.x + 0.5) * Terrain.CELL_M, (cell.z + 0.5) * Terrain.CELL_M)
-	return middle.distance_to(stand) <= CELL_REACH_M
+	return middle.distance_to(stand) <= reach
 
 
 ## The player's line for a request that failed problem(): it names the argument that was

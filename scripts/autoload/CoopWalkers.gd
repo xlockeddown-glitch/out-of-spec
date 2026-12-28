@@ -57,6 +57,7 @@ const STOPPED_MPS: float = 0.05
 const FARTHEST_M: float = 500.0
 ## What someone on foot may still ask for [ASSUMPTION].
 const ON_FOOT: Array[StringName] = [
+	&"dig", &"fill",
 	&"skip_first",
 	&"buy_wide_treads", &"buy_standard", &"buy_ice_studs", &"service_wheels", &"accept_job",
 	&"take_flat_stone", &"skip_stone", &"read_bottle", &"stamp_castle", &"fetch_throw", &"fetch_catch", &"swing_shoe", &"pitch_shoe", &"stop_pitch",
@@ -437,6 +438,14 @@ func on_farm(who: String) -> bool:
 func hands_busy(who: String) -> bool:
 	return angels.has(who) or lines.has(who) or (gathering.has(who) and not gathering[who].find.has("knock") and not gathering[who].find.has("mug")) or pet_poses.has(who) or has_coffee(who) \
 		or farm._knocking.has(who) or farm._mug_turns.has(who) or farm._taming.has(who) or farm._foraging.has(who) or farm._mining.has(who) or farm.fuel_can_in_hand(who) > 0.0
+
+
+func shovel_problem(who: String) -> String:
+	if not on_farm(who) or driving.has(who) or rolling.has(who):
+		return "Stand on foot outside on the farm."
+	if hands_busy(who) or finders.has(who) or farm._angling.has(who) or farm._fish_bites.has(who):
+		return "Free your hands first."
+	return ""
 
 
 func ride_problem(who: String) -> String:

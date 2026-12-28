@@ -18590,6 +18590,10 @@ func is_live_pocket(at: Vector2i) -> bool:
 ## nothing [ASSUMPTION]. A block or an ore pocket there comes up once. The digger
 ## gets Earthworks XP for a step deeper than the cell has been, and for a block.
 func dig(cell: Vector3i, player_id: String = "") -> String:
+	return _dig(cell, player_id, true)
+
+
+func _dig(cell: Vector3i, player_id: String, by_tractor: bool) -> String:
 	var at := Vector2i(cell.x, cell.z)
 	var problem: String = dig_problem(at) if cell.y == 0 else "This ground can't be dug."
 	if problem == "":
@@ -18609,7 +18613,8 @@ func dig(cell: Vector3i, player_id: String = "") -> String:
 			pockets_changed.emit()
 			ore_changed.emit(crystal_ore)
 			_prospect_xp(player_id, "dig_pocket", "%d,%d" % [at.x, at.y])
-		_wear_own_rover(player_id, MechRules.DIG_WEAR)
+		if by_tractor:
+			_wear_own_rover(player_id, MechRules.DIG_WEAR)
 	return problem
 
 
