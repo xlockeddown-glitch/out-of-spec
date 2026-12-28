@@ -10,9 +10,9 @@ extends RefCounted
 ## word: nothing here looks at a check, and the engine's update() is never run.
 
 ## The order of the list: by kind, then as the data file has them.
-const KIND_ORDER: Array[String] = ["story", "lab", "personal", "daily"]
-## [PLACEHOLDER] The headings of the four lists (section 5.5), by kind.
-const SECTION_TITLES: Dictionary = { "story": "STORY", "lab": "LAB", "personal": "PERSONAL", "daily": "TODAY" }
+const KIND_ORDER: Array[String] = ["story", "lab", "personal", "first", "daily"]
+## [PLACEHOLDER] The headings of the lists (section 5.5), by kind.
+const SECTION_TITLES: Dictionary = { "story": "STORY", "lab": "LAB", "personal": "PERSONAL", "first": "NEW THINGS", "daily": "TODAY" }
 ## The last section: open rows whose kind is missing or not in KIND_ORDER.
 const OTHER: String = "other"
 const OTHER_TITLE: String = "OTHER"  # [PLACEHOLDER]
@@ -75,6 +75,8 @@ static func build(quests: Array, farm_state: Dictionary, own_state: Dictionary, 
 			if step.is_empty():
 				continue
 			row["step"] = QuestEngine.step_text(step)
+			if kind == "first":
+				row.step = "%s %s" % [quest.offer_line, row.step]
 			if step.get("counter") == "till" and kept.get("soil_left") == 0:
 				row["step"] += " No new soil left: planting counts."
 			if step.get(QuestEngine.PROMPT_KEY) is String:
@@ -193,6 +195,8 @@ static func of(farm: Node, player_id: String) -> Dictionary:
 ## Open rows quote the base reward before any minigame bonus. A daily ask says "today".
 static func title_text(row: Dictionary) -> String:
 	var kind: String = str(row.get("kind", ""))
+	if kind == "first":
+		return "%s  -  %s" % [row.title, row.pay] if row.has("pay") else str(row.title)
 	var title := "%s: %s  (%s)" % [row.get("giver", ""), row.get("title", ""), "today" if kind == QuestEngine.KIND_DAILY else kind]
 	return title + ("  -  " + str(row["pay"]) if row.has("pay") else "")
 

@@ -38,6 +38,8 @@ var _focus_before: Control
 ## The open rows the list showed last.
 var _open_rows: Array = []
 var _glyph: Label
+var _visit: int = 0
+var _skipping: String = ""
 
 
 func _ready() -> void:
@@ -95,6 +97,7 @@ func _ready() -> void:
 	# By hand: the search by position finds a card of the list first.
 	_close_button.focus_neighbor_left = _close_button.get_path_to(_way_button)
 	_way_button.focus_neighbor_right = _way_button.get_path_to(_close_button)
+	GameState.farm_loaded.connect(_farm_loaded)
 	GameState.quests_changed.connect(_on_changed)
 	GameState.tractor_job_changed.connect(_on_changed)
 	# The contract's run is a count the list shows.
@@ -137,6 +140,8 @@ func open() -> void:
 
 ## Hides the view and gives the focus back to what had it before open().
 func close() -> void:
+	_visit += 1
+	_skipping = ""
 	if visible:
 		# What the player has now looked at is no longer new.
 		QuestSeen.mark_seen(_open_rows)
@@ -156,6 +161,11 @@ static func other_panel_open(tree: SceneTree, except: Node = null) -> bool:
 		if node != except and node is CanvasItem and (node as CanvasItem).is_visible_in_tree():
 			return true
 	return false
+
+
+func _farm_loaded() -> void:
+	_open_rows.clear()
+	close()
 
 
 func _on_changed() -> void:
@@ -253,7 +263,7 @@ func _refresh() -> void:
 					break
 		if target != null:
 			var not_now: Button = _not_now_of(target)
-			(not_now if on_not_now and not_now != null else target).grab_focus()
+			(not_now if on_not_now and not_now != null and not not_now.disabled else target).grab_focus()
 		elif not now.is_empty():
 			(now[mini(focused, now.size() - 1)] as Control).grab_focus()
 		else:
@@ -321,14 +331,25 @@ func _card(row: Dictionary, is_pinned: bool = false, can_wait: bool = false) -> 
 		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		top.add_child(tag)
-	if can_wait:
-		var not_now: Button = ScopeTheme.button(NOT_NOW, 18)
+	var first: bool = row.get("kind") == "first"
+	if can_wait or first:
+		var not_now: Button = ScopeTheme.button("Skip" if first else NOT_NOW, 18)
 		not_now.name = &"NotNow"
 		not_now.set_meta(&"not_now", card)
-		not_now.pressed.connect(_on_not_now.bind(quest_id, card))
+		if first:
+			not_now.pressed.connect(_skip.bind(quest_id))
+			if _skipping == quest_id:
+				not_now.text = "Waiting for host"
+				not_now.disabled = true
+				FieldPanel.says_why(not_now)
+		else:
+			not_now.pressed.connect(_on_not_now.bind(quest_id, card))
 		card.set_meta(&"not_now_button", not_now)
 		top.add_child(not_now)
-	inner.add_child(_text(QuestLog.step_text(row), DIM, 16))
+	var instruction: Label = _text(QuestLog.step_text(row), DIM, 16)
+	if first:
+		instruction.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	inner.add_child(instruction)
 	if quest_id in ["somethings_biting", "daily_rill_river", "the_old_one", "pucker_up"] and str(row.step).begins_with("Catch") and not GameState.fishing_poles.has(GameState.local_player_id):
 		inner.add_child(_text(Fishing.NEED_POLE, DIM, 16))
 	_add_ring(card)
@@ -340,6 +361,24 @@ func _card(row: Dictionary, is_pinned: bool = false, can_wait: bool = false) -> 
 func _on_not_now(quest_id: String, card: PanelContainer) -> void:
 	card.grab_focus()
 	QuestPin.decline(quest_id)
+
+
+func _skip(quest_id: String) -> void:
+	if _skipping != "" or not visible:
+		return
+	var visit: int = _visit
+	_skipping = quest_id
+	if FarmCommands.guest:
+		_refresh.call_deferred()
+	var reason: String = await FarmCommands.request(&"skip_first", [quest_id])
+	if visit != _visit:
+		return
+	_skipping = ""
+	if reason != "":
+		GameState.phone_message.emit(reason)
+	elif QuestPin.pinned() == quest_id:
+		QuestPin.unpin()
+	_on_changed()
 
 
 func _not_now_of(card: Control) -> Button:
