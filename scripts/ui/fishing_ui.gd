@@ -808,12 +808,14 @@ func _show_catch(catch: Dictionary) -> void:
 		catch["name"],
 		SP811.number(float(catch["length_cm"]), 1), Fishing.weight_text(str(catch["species"]), float(catch["weight_kg"])),
 		SP811.integer(int(catch["stars"]))]
-	if catch.get("released", false):
+	if catch.get("let_go", false):
+		_info.text += ".\nBasket full. Logged and let go. +%d XP" % catch.xp
+	elif catch.get("released", false):
 		_info.text += ".\nBack it goes. Odile writes it down."  # [PLACEHOLDER]
 	else:
 		_info.text += ", worth %s CR." % SP811.integer(int(catch["value"]))
 	var fry: bool = Fishing.species(catch.species).get("page") == "fry"
-	var quick: bool = fry and not catch.get("new", false)
+	var quick: bool = fry and not catch.get("new", false) and not catch.get("released", false)
 	if quick:
 		_info.text = "%s   %s CR   +%s XP" % [catch.name, SP811.integer(catch.value), SP811.integer(catch.get("xp", 2))]
 	elif fry:

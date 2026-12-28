@@ -10,8 +10,8 @@ extends RefCounted
 const TABLE: StringName = &"fish"
 const SKILL: String = "fishing"
 const MAX_STARS: int = 10
-## Most fish of one species kept in a bag; past this the worst one is dropped.
-const BAG_CAP: int = 40
+## Old saves kept 40 per kind. Allow returned trophies and outstanding catches too.
+const SAVED_PER_KIND: int = 1024
 ## Quality counts this much of the grade; size position counts the rest.
 const QUALITY_WEIGHT: float = 0.4
 ## Slice 388: the West River's spot, and how far from its edge a line reaches [PLACEHOLDER].
@@ -713,22 +713,43 @@ static func slip_line(seed_value: int, player: String, day: int, cast: int, last
 	return SLIPS[ZoneDepth.draw(roll, 1, SLIPS.size())] if roll % wait == 0 else ""
 
 
+static func basket_limit(level: int) -> int:
+	var basket: Dictionary = DataManager.get_value(TABLE, "basket", {})
+	var limit: int = int(basket.base)
+	for step: Variant in basket.levels:
+		if level >= int(step):
+			limit += int(basket.extra)
+	return limit
+
+
+static func basket_count(gs: Node, player: String) -> int:
+	var count: int = 0
+	for bag: Array in gs.fish_bags.get(player, {}).values():
+		count += bag.size()
+	return count
+
+
 ## Host: a bite for `player` at `spot_id`.
 static func bite(gs: Node, player: String, spot_id: String) -> Dictionary:
 	var level: int = gs.skill_level(SKILL, player)
 	var why: String = gate_reason(spot_id, level)
 	if why != "":
 		return { "ok": false, "reason": why }
+	var here: Dictionary = water(gs, player, spot_id)
+	var promised: bool = spot_id == WEST_RIVER and bool(here["lake"]) and DownstreamCase.old_one_bites(gs)
+	var count: int = basket_count(gs, player)
+	var limit: int = basket_limit(level)
+	var full: bool = count >= limit
+	if full and not promised and spot_id != PUCKER_LAKE:
+		return {"ok": false, "reason": "Your fish basket is full (%d of %d). Sell or cook a few first." % [count, limit]}
 	var cast: int = gs.action_count("fish_cast", player) + 1
 	var rng := RandomNumberGenerator.new()
 	# The species and junk checks also decide whether the line can slip.
 	rng.seed = ZoneDepth.stream(gs.world_seed, "bite_" + player, cast, GameClock.get_day_index())
-	var here: Dictionary = water(gs, player, spot_id)
 	var seen: Dictionary = gs._angling.get(player, {})
 	var streak: int = int(seen.get("streak", 0)) if seen.get("spot") == spot_id else 0
 	var id: String = base_pick(spot_id, level, rng, here, streak)
 	# Slice 391: while its quest is open, the Old One takes any line cast in the lake.
-	var promised: bool = spot_id == WEST_RIVER and bool(here["lake"]) and DownstreamCase.old_one_bites(gs)
 	if promised:
 		id = DownstreamCase.OLD_ONE
 	if id == "":
@@ -761,7 +782,7 @@ static func bite(gs: Node, player: String, spot_id: String) -> Dictionary:
 	else:
 		style = choose_style(rec, level, memory, rng)
 	var boost: Vector3i = bonuses(gs.fishing_poles.get(player, {}))
-	return { "ok": true, "steady": boost.x, "smooth": boost.y, "spot": spot_id, "water": key, "species": id, "name": str(rec.get("name", id)),
+	return { "ok": true, "let_go": full and spot_id == PUCKER_LAKE and not rec.get("release", false), "steady": boost.x, "smooth": boost.y, "spot": spot_id, "water": key, "species": id, "name": str(rec.get("name", id)),
 		"style": style, "special": special, "promised": promised, "hot": memory.streak >= 3,
 		"difficulty": float(rec.get("difficulty", 0.5)), "level": level }
 
@@ -799,6 +820,8 @@ static func reel(gs: Node, player: String, the_bite: Dictionary, quality_pm: int
 	if got.is_empty():
 		return { "ok": false, "reason": "Nothing on the line." }
 	var spot_id: String = str(the_bite.get("spot", ""))
+	if the_bite.get("let_go", false):
+		got["let_go"] = true
 	var is_new: bool = record_catch(gs, player, got)
 	var species_id: String = str(got["species"])
 	var sources: Array[String] = xp_sources_for(gs, player, got, spot_id, is_new, str(the_bite.get("style", "")))
@@ -827,7 +850,7 @@ static func reel(gs: Node, player: String, the_bite: Dictionary, quality_pm: int
 	got["name"] = str(species(species_id).get("name", species_id))
 	# The guest keeps its own copy of the log entry and the bag of this species.
 	got["log"] = log_entry(gs, player, species_id).duplicate()
-	if species(species_id).get("release", false):
+	if got.get("let_go", false) or species(species_id).get("release", false):
 		got["released"] = true
 		got["bag"] = []
 	else:
@@ -976,25 +999,12 @@ static func record_catch(gs: Node, player: String, got: Dictionary) -> bool:
 	entry["best_cm"] = maxf(float(entry["best_cm"]), float(got["length_cm"]))
 	entry["best_kg"] = maxf(float(entry["best_kg"]), float(got["weight_kg"]))
 	entry["best_stars"] = maxi(int(entry["best_stars"]), int(got["stars"]))
-	if species(id).get("release", false):
+	if got.get("let_go", false) or species(id).get("release", false):
 		return is_new
 	var bag: Array = ((gs.fish_bags.get_or_add(player, {}) as Dictionary).get_or_add(id, []) as Array)
 	gs.fish_next_id += 1
 	bag.append([float(got["length_cm"]), float(got["weight_kg"]), int(got["stars"]), gs.fish_next_id])
-	if bag.size() > BAG_CAP:
-		var worst: int = 0
-		for i: int in bag.size():
-			# The Old One of Rick's last quest (slice 391) stays, however full the bag is.
-			if id == DownstreamCase.OLD_ONE and i == bag.size() - 1 and DownstreamCase.old_one_bites(gs):
-				continue
-			if _fish_rank(bag[i]) < _fish_rank(bag[worst]):
-				worst = i
-		bag.remove_at(worst)
 	return is_new
-
-
-static func _fish_rank(fish: Array) -> float:
-	return float(fish[2]) * 10000.0 + float(fish[0])
 
 
 ## The player's fish, one row per fish, best first: { id, species, name, length_cm, weight_kg, stars, value }.
@@ -1457,7 +1467,7 @@ static func saved_problem(data: Dictionary) -> String:
 			return "fish_bags has a bad player entry"
 		for id: Variant in (bags[player] as Dictionary):
 			var list: Variant = (bags[player] as Dictionary)[id]
-			if not id is String or species(id).is_empty() or not list is Array or (list as Array).size() > BAG_CAP:
+			if not id is String or species(id).is_empty() or not list is Array or (list as Array).size() > SAVED_PER_KIND:
 				return "fish_bags has a bad species entry"
 			if id in RELEASED:
 				return "fish_bags has a released fish"

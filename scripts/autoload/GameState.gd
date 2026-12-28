@@ -18973,8 +18973,6 @@ func remove_decor(cell: Vector3i, player_id: String = "") -> String:
 			var species: String = extra.get("species", "")
 			var bags: Dictionary = fish_bags.get(who, {})
 			var bag: Array = bags.get(species, [])
-			if bag.size() >= Fishing.BAG_CAP:
-				return "Make room in the fish bag before removing this trophy."
 			bag.append([extra.get("length_cm"), extra.get("weight_kg"), extra.get("stars"), uid])
 			bags[species] = bag
 			fish_bags[who] = bags
