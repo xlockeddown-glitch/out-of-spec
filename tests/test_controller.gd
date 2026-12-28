@@ -296,11 +296,11 @@ func test_the_menu_opens_on_both_shoulders_and_sends_the_pick() -> String:
 	if menu.visible:
 		problem = "One shoulder must not open it."
 	menu._input(_shoulder(JOY_BUTTON_RIGHT_SHOULDER, true))
-	# The +9: Wave, the day's end, the panel rows the neighbours count, and the phone's three rows
-	# (PHONE: PUT AWAY, PHONE and PHONE: TURN PAGES), which the menu adds itself when the spool can be installed.
+	# The +10: Wave, the day's end, the panel rows the neighbours count (including Farm Map, slice 822),
+	# and the phone's three rows (PHONE: PUT AWAY, PHONE and PHONE: TURN PAGES), added when the spool can be installed.
 	if not menu.visible or not RoverController.input_blocked:
 		problem = "LB and RB together must open it and hold the rover."
-	elif menu.buttons().size() != ActionsMenuUI.ENTRIES.size() + 9 or not menu.buttons()[0].has_focus():
+	elif menu.buttons().size() != ActionsMenuUI.ENTRIES.size() + 10 or not menu.buttons()[0].has_focus():
 		problem = "It must list every entry and focus the first."
 	else:
 		menu.buttons()[12].pressed.emit()  # Survey follows the day group (end day, the phone's three rows) and Wave.
@@ -316,8 +316,9 @@ func test_the_dome_menu_has_only_the_panels_and_b_closes_it() -> String:
 	var menu: ActionsMenuUI = _menu(ActionsMenuUI.PANEL_ACTIONS, sent)
 	menu.open()
 	var problem: String = ""
-	if menu.buttons().size() != ActionsMenuUI.PANEL_ACTIONS.size() + 5:
-		problem = "The dome offers the day's end, the panels (quests, skills, co-op, controls), the messages, the audit report, the reliability page and the picture only."
+	# +6: day's end, messages, farm map (slice 822), audit report, reliability page, and picture.
+	if menu.buttons().size() != ActionsMenuUI.PANEL_ACTIONS.size() + 6:
+		problem = "The dome offers the day's end, the panels (quests, skills, co-op, controls), the messages, the farm map, the audit report, the reliability page and the picture only."
 	var cancel := InputEventAction.new()
 	cancel.action = &"ui_cancel"
 	cancel.pressed = true

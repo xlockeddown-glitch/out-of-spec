@@ -38,7 +38,7 @@ static func reset() -> void:
 
 const PHONE_CARDS: Dictionary[String, String] = {
 	"clock":"Clock and credits", "step":"Next step", "power":"Battery and fuel", "weather":"Weather",
-	"tractor":"Tractor readings", "jobs":"Job offers", "messages":"What people wrote", "log":"Log",
+	"tractor":"Tractor readings", "jobs":"Job offers", "messages":"What people wrote", "map":"Map", "log":"Log",
 }
 
 

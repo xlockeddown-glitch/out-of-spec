@@ -56,7 +56,8 @@ func _every_card_off_and_broken_settings() -> String:
 	hud.set_storm_badge("")
 	hud.push_log("A chat")
 	hud.show_jobs([], [], "No jobs")
-	for row: Control in [hud._pinned_label, hud._battery_label, hud._fuel_label, hud._drift_card, hud._speed_label, hud._spool_label, hud._comms_page, hud._jobs_scroll, hud._message, hud._weather_label]:
+	# Slice 822: the MAP shortcut also follows its "map" phone card setting.
+	for row: Control in [hud._pinned_label, hud._battery_label, hud._fuel_label, hud._drift_card, hud._speed_label, hud._spool_label, hud._comms_page, hud._jobs_scroll, hud._message, hud._map_key, hud._weather_label]:
 		if row.is_visible_in_tree(): problem = "Still showing " + row.name
 	hud.set_battery(0)
 	hud.set_fuel(0)
@@ -73,7 +74,7 @@ func _every_card_off_and_broken_settings() -> String:
 	if problem == "" and not hud._comms_list.is_visible_in_tree(): problem = "Lost " + hud._comms_list.name
 	hud.set_page(FieldPhoneHUD.Page.DRIVE, false)
 	GameSettings.reset_phone_cards()
-	if not hud._speed_label.visible or not GameSettings.phone_card("messages"): problem = "Reset failed."
+	if not hud._speed_label.visible or not GameSettings.phone_card("messages") or not GameSettings.phone_card("map"): problem = "Reset failed."
 	hud.free()
 	return problem
 
@@ -108,6 +109,10 @@ func _shortcuts_ring_and_menu() -> String:
 		var messages: MessagesUI = tree.get_first_node_in_group(MessagesUI.GROUP)
 		if messages == null: return "Missing MESSAGES."
 		messages.free()
+		hud._map_key.pressed.emit()
+		var farm_map: FarmMapUI = tree.get_first_node_in_group(FarmMapUI.GROUP)
+		if farm_map == null: return "Missing MAP."
+		farm_map.free()
 		return "")
 
 

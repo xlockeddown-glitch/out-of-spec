@@ -26,15 +26,19 @@ const DOME_DOOR: String = "cal_lab"
 const ERRAND_TRACTOR: String = "Your tractor"
 const DIPPED_TRACTOR: String = "The tractor you dipped"
 
+static var _map_listeners: Array[Callable] = []
+
 var _hud: Control
 var _camera: IsoCamera
 var _pinned: Control
 var _arrow: Arrow
 var _label: Label
-## The place of the pinned quest's current step, or "".
+## The place of the active target, or "".
 var _place: String = ""
+var _source: String = ""
 var _fixed: Dictionary = {}
 var _fuel_seen: Array = []
+var _on_joined: Callable
 
 
 ## The arrow itself, drawn pointing along `way` (screen: x right, y down).
@@ -90,8 +94,11 @@ func _ready() -> void:
 	if _hud is FieldPhoneHUD:
 		_hud.idea_changed.connect(_refresh_place)
 	QuestPin.add_listener(_refresh_place)
+	add_map_listener(_refresh_place)
 	GameState.quests_changed.connect(_refresh_place)
-	GameState.farm_loaded.connect(_refresh_place)
+	GameState.farm_loaded.connect(_on_farm_changed)
+	_on_joined = _on_farm_changed.unbind(1)
+	CoopSession.joined.connect(_on_joined)
 	GameState.tractor_job_changed.connect(_refresh_place)
 	GameState.recal_changed.connect(_refresh_place)
 	GameState.drift_exposure_changed.connect(_recal_changed)
@@ -106,12 +113,31 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	QuestPin.remove_listener(_refresh_place)
+	remove_map_listener(_refresh_place)
+	if _on_joined.is_valid() and CoopSession.joined.is_connected(_on_joined):
+		CoopSession.joined.disconnect(_on_joined)
+
+
+func _on_farm_changed() -> void:
+	stop_leading()
+	_refresh_place()
 
 
 func _process(_delta: float) -> void:
+	var me: Vector2 = _me()
+	if _source == "map" and _place != "" and me.is_finite():
+		var where: Dictionary = where_is(_place)
+		if where.is_empty():
+			stop_leading()
+		elif not where.has("at"):
+			var who: String = str(where.get("name", _place))
+			stop_leading()
+			GameState.phone_message.emit(NOT_HERE % who)
+		elif me.distance_to(where["at"]) <= float(where["within_m"]):
+			stop_leading()
 	var seen: Dictionary = {}
 	if not VerbPrompt.screen_held(get_tree()):
-		seen = showing(_place, _me(), _fixed)
+		seen = showing(_place, me, _fixed)
 	visible = not seen.is_empty()
 	if not visible:
 		return
@@ -135,15 +161,86 @@ func _fuel_changed() -> void:
 
 func _refresh_place() -> void:
 	_fuel_seen = RecoveryChain.fuel_marks(GameState) if RecoveryChain.is_running(GameState) else []
-	_place = pinned_place(GameState, GameState.local_player_id)
+	var idea: Dictionary = _hud._choice if _hud is FieldPhoneHUD else {}
+	var target: Dictionary = active_target(GameState, GameState.local_player_id, idea)
+	_source = str(target.get("source", ""))
+	_place = str(target.get("place", ""))
 	_fixed = {}
-	if _hud is FieldPhoneHUD and not _hud._choice.is_empty():
-		_place = _hud._choice.place
+	if _source == "idea" and _place in ["gnats", "sand"]:
 		# Resolve scattered sites once, never search the ground in a play frame.
-		if _place in ["gnats", "sand"]:
-			_fixed = where_is(_place)
-			if _fixed.is_empty():
-				_place = ""
+		_fixed = where_is(_place)
+		if _fixed.is_empty():
+			_place = ""
+
+
+# --- Local map leading and single target priority ----------------------------------
+
+## The place picked on the farm map, or "". GameState holds it, so another farm never starts with it.
+static func map_target() -> String:
+	return GameState._map_choice
+
+
+static func lead_to(place_id: String) -> void:
+	if place_id == "":
+		stop_leading()
+		return
+	GameState._map_choice = place_id
+	GameState._idea_choice = {}
+	_notify_map_listeners()
+
+
+static func stop_leading() -> void:
+	if GameState._map_choice == "":
+		return
+	GameState._map_choice = ""
+	_notify_map_listeners()
+
+
+static func add_map_listener(cb: Callable) -> void:
+	if not _map_listeners.has(cb):
+		_map_listeners.append(cb)
+
+
+static func remove_map_listener(cb: Callable) -> void:
+	_map_listeners.erase(cb)
+
+
+static func _notify_map_listeners() -> void:
+	for cb: Callable in _map_listeners.duplicate():
+		if cb.is_valid():
+			cb.call()
+		else:
+			_map_listeners.erase(cb)
+
+
+## The single priority order for what the arrow and phone lead toward:
+## 1. tractor errand, 2. player's newest own choice (map place or What Now idea;
+## choosing one lets go of the other), 3. pinned quest, 4. opening quests.
+static func active_target(farm: Node, player_id: String, idea_choice: Dictionary = {}) -> Dictionary:
+	if on_errand():
+		return {"source": "errand", "place": ""}
+	if map_target() != "":
+		return {"source": "map", "place": map_target()}
+	if not idea_choice.is_empty():
+		return {"source": "idea", "place": str(idea_choice.get("place", "")), "idea": idea_choice}
+	var pin: String = QuestPin.pinned()
+	if pin != "" and _is_open(farm, player_id, pin):
+		return {"source": "pin", "place": _place_for_quest(farm, player_id, pin), "quest": pin}
+	var open_id: String = suggested(farm, player_id)
+	if open_id != "":
+		return {"source": "opening", "place": _place_for_quest(farm, player_id, open_id), "quest": open_id}
+	return {"source": "", "place": ""}
+
+
+static func _place_for_quest(farm: Node, player_id: String, id: String) -> String:
+	if id == RecoveryChain.QUEST:
+		return str(RecoveryChain.next_step(farm).get("place", ""))
+	if id == "":
+		return ""
+	var quest: Dictionary = DataManager.get_record(&"quests", id, "quests")
+	var own: bool = str(quest.get("scope", "")) == QuestEngine.SCOPE_PLAYER
+	var kept: Dictionary = farm.player_quest_state.get(player_id, {}) if own else farm.quest_state
+	return place_of(id, str(QuestLog.open_step(quest, kept[id]).get("id", "")))
 
 
 ## Who this screen follows (the walker, the rover, or the rover ridden along in) as (x, z),
@@ -211,6 +308,8 @@ static func where_is(place: String) -> Dictionary:
 	if place == "fuel_pump":
 		var pump: Vector3 = FarmFuel.PUMP_SPOT
 		return {"name": "Farm fuel pump", "at": Vector2(pump.x, pump.z), "within_m": FarmFuel.PUMP_REACH_M}
+	if place == "notice_board":
+		return {"name": "Notice board", "at": StationLayout.site_at("notice_board"), "within_m": WITHIN_M}
 	if place in ["tractor", "dipped_tractor"]:
 		var own: String = GameState.rover_for(GameState.local_player_id)
 		var rid: String = RecoveryChain.dipped_rover(GameState) if place == "dipped_tractor" else own
