@@ -216,6 +216,10 @@ static func layout(world_seed: int, depth: int, day: int, shored: Array = [], ai
 	var base: int = ZoneDepth.stream(world_seed, ZONE, depth, day)
 	# Depth 1 is as it was.
 	var floor_plan: Dictionary = checked_floor(MinePlans.floor_for(world_seed, depth, day), base, depth) if depth >= 2 else old_floor(base)
+	return layout_on(floor_plan, base, depth, day, shored, air_cleared, charges_safe)
+
+
+static func layout_on(floor_plan: Dictionary, base: int, depth: int, day: int, shored: Array = [], air_cleared: Array = [], charges_safe: Array = []) -> Dictionary:
 	var finds: Array = finds_on(floor_plan, base, depth)
 	var grid: PackedStringArray = floor_plan["grid"]
 	var rooms: Array[Rect2i] = floor_plan["rooms"]
@@ -228,7 +232,7 @@ static func layout(world_seed: int, depth: int, day: int, shored: Array = [], ai
 		fall_cells.append(mouths[room])
 	var bad_air: Dictionary = bad_air_pocket(base, depth, blocked, mouths, air_cleared)
 	var charges: Array = old_charges(base, depth, grid, rooms, blocked, bad_air, finds, charges_safe, fall_cells)
-	var out: Dictionary = { "depth": depth, "day": day, "grid": grid, "start": ZoneDepth.START_CELL, "rooms": rooms,
+	var out: Dictionary = { "depth": depth, "day": day, "grid": grid, "start": ZoneDepth.START_CELL, "rooms": rooms, "mouths": mouths,
 			"finds": finds, "rockfalls": rockfalls, "bad_air": bad_air, "charges": charges }
 	if floor_plan.has("plan"):
 		out["plan"] = floor_plan["plan"]
