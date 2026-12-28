@@ -393,15 +393,17 @@ func _draw_sign() -> void:
 
 
 func _process(_delta: float) -> void:
+	_track_walker()
 	_resync_depth()
 	_hud.set_clock(GameClock.format_now())
 	_hud.set_molt(GameState.molt_text() if GameState.has_skill_unlock("molt_on_phone") else "")
 	_hud.set_storm_badge(StormForecast.badge_now())
 	_in_reach = false  # no Sentinel here
-	_hub_near = _mine_near() if _rover.away_text() == "" else {}
+	var at: Vector3 = _actor_at()
+	_hub_near = _mine_near() if _rover.away_text() == "" and at.is_finite() else {}
 	_tell_hub()
 	if _ambience != null and is_instance_valid(_ambience):
-		_ambience.set_bad_air(_below and _rover.away_text() == "" and MineDepth.in_pocket(ZoneDepth.local_layout, _rover.global_position))
+		_ambience.set_bad_air(_below and _rover.away_text() == "" and MineDepth.in_pocket(ZoneDepth.local_layout, at))
 
 
 ## The way down, the lift, the vent hatch or the crawl hatch nearest to `at`, or "".
@@ -429,7 +431,7 @@ static func nearest_hub_hatch(at: Vector3) -> String:
 ## The way down, the crate or the sign at the hub; below, the nearest find, else the
 ## nearest rockfall still standing: or {}.
 func _mine_near() -> Dictionary:
-	var at: Vector3 = _rover.global_position
+	var at: Vector3 = _actor_at()
 	if not _below:
 		var kind: String = nearest_hub_hatch(at)
 		if kind == LIFT:
@@ -571,9 +573,9 @@ func _use_hub(target: Dictionary) -> void:
 
 
 ## "" or why an on-foot hatch is shut. The vent maze and the crawlspace share this:
-## the rover must be parked (stopped). Nothing here is crawl-only.
+## the rover must be parked (stopped), unless the player is already out of it.
 func _crawl_problem() -> String:
-	if not _rover.is_stopped():
+	if not _on_foot() and not _rover.is_stopped():
 		return "Park the rover first."
 	return ""
 
@@ -589,6 +591,7 @@ func _go_crawl(id: String = MineCrawl.ID) -> void:
 
 
 func _prepare_crawl(id: String = MineCrawl.ID) -> void:
+	CoopWalkers.note_hatch(GameState.local_player_id, id)
 	_rover.keep_parked_on_exit = true
 	WalkAreaScene.begin(id, _rover.global_transform)
 

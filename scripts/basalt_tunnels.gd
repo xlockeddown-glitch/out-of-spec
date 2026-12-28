@@ -128,6 +128,7 @@ func _ready() -> void:
 	if _can_walk_here():
 		if GameState.trip_on_foot and not _on_foot():
 			CoopWalkers.arrive_below(GameState.local_player_id)
+		CoopWalkers.back_from_hatch(GameState.local_player_id)
 		_walkers = TunnelWalkers.new()
 		_walkers.name = "TunnelWalkers"
 		_walkers.rover = _rover
@@ -331,6 +332,15 @@ func _actor_at() -> Vector3:
 	return at if at != null else Vector3.INF
 
 
+## Each frame: says why a walker was put back aboard, and remembers who is out.
+func _track_walker() -> void:
+	_check_walker_return()
+	if not CoopWalkers.asking:
+		if _on_foot() and not _was_on_foot:
+			_foot_day = GameClock.get_day_index()
+		_was_on_foot = _on_foot()
+
+
 func _at_exit() -> bool:
 	if not _on_foot():
 		return _exit_pad.rover_inside
@@ -380,11 +390,7 @@ func _on_walkers_forgotten() -> void:
 
 func _process(_delta: float) -> void:
 	var origin: Vector3 = _actor_at()
-	_check_walker_return()
-	if not CoopWalkers.asking:
-		if _on_foot() and not _was_on_foot:
-			_foot_day = GameClock.get_day_index()
-		_was_on_foot = _on_foot()
+	_track_walker()
 	_resync_depth()
 	_hud.set_clock(GameClock.format_now())
 	_hud.set_molt(GameState.molt_text() if GameState.has_skill_unlock("molt_on_phone") else "")
