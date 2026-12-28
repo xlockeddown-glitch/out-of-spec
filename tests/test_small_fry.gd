@@ -3,7 +3,7 @@ extends RefCounted
 const Helper := preload("res://tests/test_fishing.gd")
 const ME: String = GameState.HOST_PLAYER_ID
 const TANK: String = "farm_tank"
-const WATERS: Array[String] = [TANK, Fishing.WEST_RIVER, Fishing.PUCKER_LAKE, "aquifer_pool", "frost_hole"]
+const WATERS: Array[String] = [TANK, Fishing.WEST_RIVER, Fishing.FORD_POOL, Fishing.PUCKER_LAKE, "aquifer_pool", "frost_hole"]
 const CLEAR: Dictionary = {"night": false, "storm": false, "season": "spring", "lake": false, "side": "open", "stage": 7}
 
 

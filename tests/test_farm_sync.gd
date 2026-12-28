@@ -155,6 +155,8 @@ func _count(gs: GameStateScript) -> Dictionary:
 func test_every_saved_variable_has_a_signal_or_is_named_as_without() -> String:
 	if FarmSync.SHOWN_BY.get(&"built_rides_changed") != ["built_rides"]:
 		return "The workbench needs its own signal."
+	if FarmSync.SHOWN_BY.get(&"fish_tired_changed") != ["fish_tired"]:
+		return "The fishing page needs the host's count."
 	var shown: Array = NO_SIGNAL + NEWS
 	for fields: Array in FarmSync.SHOWN_BY.values():
 		shown += fields

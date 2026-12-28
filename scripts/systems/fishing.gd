@@ -736,11 +736,7 @@ static func bite(gs: Node, player: String, spot_id: String) -> Dictionary:
 	promised = promised or promised_bite(gs, player, id, spot_id, level)
 	var key: String = water_key(spot_id, here)
 	# A resting water changes nothing: no cast number, no streak.
-	var story: bool = promised
-	# promised_bite counts every river bite until a river fish is caught; still_wanted covers that.
-	if spot_id == WEST_RIVER and not DownstreamCase.has_mark(gs, "fish") and DownstreamCase.river_fish_caught(gs):
-		story = false
-	if not story and resting(gs, player, spot_id, key):
+	if not promised and resting(gs, player, spot_id, key):
 		return { "ok": false, "resting": true, "reason": RESTING }
 	var memory: Dictionary = gs._angling.get_or_add(player, {})
 	memory.spot = spot_id
@@ -849,7 +845,9 @@ static func apply_reply(gs: Node, player: String, got: Dictionary) -> void:
 	# The host's count, so the card reads right before the synced table arrives.
 	var tired: Variant = got.get("tired")
 	if tired is Array and tired.size() == 2:
-		_set_landed(gs, player, str(got.get("water", got.get("spot", ""))), int(tired[0]), int(tired[1]))
+		var key: String = str(got.get("water", got.get("spot", "")))
+		if int(tired[0]) == GameClock.get_day_index() and int(tired[1]) > landed_today(gs, player, key):
+			_set_landed(gs, player, key, int(tired[0]), int(tired[1]))
 	_log_of(gs, player)[id] = got["log"]
 	if not got.get("released", false):
 		(gs.fish_bags.get_or_add(player, {}) as Dictionary)[id] = got["bag"]
@@ -1133,7 +1131,7 @@ static func resting(gs: Node, player: String, spot_id: String, key: String) -> b
 static func still_wanted(gs: Node, player: String, spot_id: String, key: String) -> bool:
 	if key == "west_river_lake" and DownstreamCase.old_one_bites(gs):
 		return true
-	if spot_id == WEST_RIVER and not DownstreamCase.has_mark(gs, "fish") and not DownstreamCase.river_fish_caught(gs):
+	if spot_id == WEST_RIVER and not DownstreamCase.has_mark(gs, "fish"):
 		return true
 	if spot_id == PUCKER_LAKE and str(gs.pucker_state.get("mark", "")) == "met":
 		return true
@@ -1182,6 +1180,9 @@ static func lively_water(gs: Node, player: String, from: String) -> String:
 	for row: Array in waters:
 		if row[0] == from:
 			here = row[3]
+	var at: Variant = gs.standing_at(player) if from in OUTDOORS or from == "west_river_lake" else null
+	if at is Vector3:
+		here = Vector2(at.x, at.z)
 	waters.sort_custom(func(a: Array, b: Array) -> bool: return here.distance_squared_to(a[3]) < here.distance_squared_to(b[3]))
 	for row: Array in waters:
 		if row[0] == from or cast_problem(gs, player, row[1]) != "" or resting(gs, player, row[1], row[0]):
@@ -1379,6 +1380,8 @@ static func log_lines(gs: Node, player: String) -> Array[Dictionary]:
 			out.append({ "id": String(id), "known": false, "name": "???", "text": _unknown_text(String(id), level, landed) })
 			continue
 		var bites: String = when_text(String(id))
+		if FORD_POOL in species(id).spots:
+			bites += (", " if bites != "" else "") + spot_name(FORD_POOL)
 		out.append({
 			"id": String(id), "known": true, "name": str(species(String(id)).get("name", id)),
 			"text": "caught %s  best %s cm  %s kg  %s stars%s" % [
@@ -1485,15 +1488,20 @@ static func saved_problem(data: Dictionary) -> String:
 	var tired: Variant = data.get("fish_tired", {})
 	if not tired is Dictionary:
 		return "fish_tired must be a dictionary"
-	# Empty before the first landed fish; after it, both the day and its counts.
-	if not (tired as Dictionary).is_empty() and (not _is_count((tired as Dictionary).get("day")) or not (tired as Dictionary).get("landed") is Dictionary):
+	if not (tired as Dictionary).is_empty() and (tired.size() != 2 or not _is_count(tired.get("day")) \
+			or float(tired.day) != floorf(float(tired.day)) or not tired.get("landed") is Dictionary):
 		return "fish_tired is not a day's catch"
-	for player: Variant in (tired as Dictionary).get("landed", {}):
-		var mine: Variant = tired["landed"][player]
-		if not player is String or not mine is Dictionary:
+	var keys: Array[StringName] = spot_ids()
+	keys.append(&"west_river_lake")
+	var landed: Dictionary = tired.get("landed", {})
+	if landed.size() > GameState.MAX_KNOWN_GUESTS + 1:
+		return "fish_tired has too many players"
+	for player: Variant in landed:
+		var mine: Variant = landed[player]
+		if not player is String or not mine is Dictionary or mine.size() > keys.size():
 			return "fish_tired has a bad player entry"
 		for id: Variant in mine:
-			if not id is String or not _is_count(mine[id]):
+			if not id is String or id not in keys or not _is_count(mine[id]) or float(mine[id]) != floorf(float(mine[id])):
 				return "fish_tired has a bad count"
 	var paid: Variant = data.get("fish_paid", {})
 	if not paid is Dictionary:

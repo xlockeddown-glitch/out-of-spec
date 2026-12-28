@@ -148,7 +148,7 @@ func test_every_area_has_a_spot_and_the_surface_kinds_are_defined() -> String:
 				problems.append("%s's spot %s is not in fish.json." % [area_id, pool["id"]])
 		if Fishing.spot_for_area(area_id) == "":
 			problems.append("fish.json lists no spot for %s." % area_id)
-	for kind: String in ["farm_tank", "frost_hole", "ice_hole", "aquifer_pool", "cave_pool", "lava_pool", "west_river"]:
+	for kind: String in ["farm_tank", "frost_hole", "ice_hole", "aquifer_pool", "cave_pool", "lava_pool", "west_river", "ford_pool"]:
 		if Fishing.spot(kind).is_empty() or Fishing.eligible(kind, 99).is_empty():
 			problems.append("Spot %s is missing or has no species." % kind)
 	return "" if problems.is_empty() else "\n".join(problems)
@@ -319,7 +319,7 @@ func test_a_player_can_only_fish_where_they_are() -> String:
 	if bool(gs.fish_bite("farm_tank", ME).get("ok", false)):
 		problems.append("The tank should be refused to someone on the farm.")
 	_in_dome(gs, ME)
-	for spot_id: String in ["lava_pool", "ice_hole", "frost_hole", "aquifer_pool", "cave_pool", "west_river"]:
+	for spot_id: String in ["lava_pool", "ice_hole", "frost_hole", "aquifer_pool", "cave_pool", "west_river", "ford_pool"]:
 		if bool(gs.fish_bite(spot_id, ME).get("ok", false)):
 			problems.append("%s should be refused in the dome." % spot_id)
 	if not bool(gs.fish_bite("farm_tank", ME).get("ok", false)):

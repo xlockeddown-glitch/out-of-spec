@@ -432,11 +432,12 @@ func _build_bar(column: VBoxContainer) -> void:
 func _feel() -> void:
 	_tired_day = GameClock.get_day_index()
 	var player: String = GameState.local_player_id
+	var key: String = Fishing.water_here(GameState, player, _spot)
+	var rests: bool = Fishing.resting(GameState, player, _spot, key)
 	var line: String = Fishing.tired_line(GameState, player, _spot)
 	_tired_line.text = line
 	_tired.visible = line != ""
 	_drops.queue_redraw()
-	var rests: bool = line.begins_with(Fishing.RESTING)
 	var held: bool = _again.has_focus()
 	_again.disabled = rests
 	_again.tooltip_text = Fishing.RESTING if rests else ""
@@ -596,7 +597,7 @@ func _cast() -> void:
 			_hot = false
 			_title.text = Fishing.spot_name(_spot).to_upper()
 		# A resting water's line above already says why.
-		_info.text = "" if bite.get("resting", false) else str(bite.get("reason", "No bite."))
+		_info.text = "" if bite.get("resting", false) or _again.disabled else str(bite.get("reason", "No bite."))
 		_again.visible = bite.get("escaped", false) or bite.get("retry", false) or bite.get("resting", false)
 		_feel()
 		_focus_next()
@@ -605,6 +606,7 @@ func _cast() -> void:
 			or not bite.get("hot") is bool or not bite.get("level") is int or not bite.get("difficulty") is float:
 		_clear_line("Unknown bite. The line is in.")
 		return
+	_again.hide()
 	_begin(bite, MinigameSettings.mode())
 
 
@@ -835,6 +837,8 @@ func _show_catch(catch: Dictionary) -> void:
 		var rare: bool = rarity in ["rare", "legendary"]
 		var fresh: bool = catch.get("new", false)
 		_stamp.text = ("New!    " if fresh else "") + (rarity.capitalize() + "!" if rare else "Landed!")
+		if catch.has("xp"):
+			_stamp.text += "    +%s XP" % SP811.integer(int(catch.xp))
 		if rare or fresh:
 			EverydaySounds.ask(&"harvest")
 			_celebrate(_stamp, _info)
