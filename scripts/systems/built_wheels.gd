@@ -30,6 +30,9 @@ const GRADES := ["Standard", "Good", "Fine", "Reference"]
 
 static func count(farm: Node, who: String, source: String) -> int:
 	match source:
+		"dig_pocket":
+			# Old farms recorded only finds that paid Prospecting XP.
+			return farm.action_count(source, who) + farm.action_count(ProspectRules.source_of(source), who)
 		"short_measure":
 			return int(QuestEngine.is_done(farm, source))
 		"brams_ore_run":
@@ -129,6 +132,7 @@ class Watch extends Node:
 		# Wait for both counts of a tube find, and any quest that finished with it.
 		GameState.skill_xp_changed.connect(_compare.unbind(2), CONNECT_DEFERRED)
 		GameState.quests_changed.connect(_compare, CONNECT_DEFERRED)
+		GameState.pockets_changed.connect(_compare, CONNECT_DEFERRED)
 
 	func _reset() -> void:
 		for kind: String in [TRAIL, DIGGER]:

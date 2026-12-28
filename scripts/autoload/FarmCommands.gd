@@ -545,6 +545,8 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	if not shovel and action in [&"dig", &"fill"]:
 		var off: bool = arguments[2] if arguments.size() == 3 else MinigameSettings.mode() == MinigameSettings.Mode.OFF
 		result = _farm().digger_pass(arguments[0], arguments[1], action == &"dig", player_id, off)
+		if result == "":
+			_walkers().mining_pose(player_id, "digger", "", str(action))
 	elif shovel and action == &"dig":
 		result = _farm()._dig(arguments[0], player_id, false)
 	else:

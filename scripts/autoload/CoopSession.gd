@@ -946,6 +946,9 @@ func _guest_read(packet: PackedByteArray) -> bool:
 				return false
 			if message[1] == _local_id():
 				return true
+		elif message[2] == "digger":
+			if message[3] != "" or message[4] not in ["dig", "fill"] or message[5] != 0:
+				return false
 		elif message[2] == "knock":
 			if message[3] != str(clampi(message[3].to_int(), 0, Forage.WIDTH * Forage.WIDTH * 10 - 1)) or message[4] not in ["", "tap", "cheer"]:
 				return false

@@ -196,6 +196,11 @@ var _glitch_text: String = ""
 var _hazard: bool = false
 var _hazard_wait: float = 0.0
 var _was_flat: bool = false
+const Digger := preload("res://scripts/rover/tractor_digger.gd")
+var _digger: Digger
+var _swing: UplinkCommand
+var _age := 0.0
+var _visit := 0
 var _visual: Node3D
 var _rack_can: ModelSlot
 var _drum: ModelSlot
@@ -235,6 +240,7 @@ func _ready() -> void:
 	GameState.farm_loaded.connect(_refresh_rack)
 	GameState.farm_loaded.connect(_refresh_badge)
 	GameState.workshop_changed.connect(_refresh_badge)
+	GameState.diggers_changed.connect(_fit_digger)
 	GameState.fuel_changed.connect(_refresh_rack)
 	GameState.marmalade_changed.connect(_refresh_rack)
 	GameState.rover_place_changed.connect(_show_place)
@@ -400,6 +406,7 @@ func _input(event: InputEvent) -> void:
 
 func _physics_process(delta: float) -> void:
 	_uplink_clock += delta
+	_step_digger(delta)
 	_update_line_of_sight(delta)
 	if not is_local_rover():
 		CoopRovers.moves_here(rover_id, false)
@@ -524,6 +531,11 @@ func _show_place() -> void:
 		return
 	_refresh_rack()
 	_refresh_badge()
+	_visit += 1
+	_swing = null
+	_fit_digger()
+	if _digger != null:
+		_digger.pose(0, false)
 	var away: bool = GameState.rover_is_away(rover_id) or (rover_id == GameState.TUNNEL_ROVER and GameState.trip_on_foot)
 	visible = not away
 	process_mode = Node.PROCESS_MODE_DISABLED if away else Node.PROCESS_MODE_INHERIT
@@ -592,7 +604,53 @@ func _deliver_uplink() -> void:
 		_applied_steer = frame.steer
 	while not _commands.is_empty() and _commands[0].sent_at <= arrival_cutoff:
 		var cmd: UplinkCommand = _commands.pop_front()
-		_execute(cmd)
+		if cmd.command in [Command.DIG, Command.FILL] and _digger != null:
+			if _swing == null:
+				_swing = cmd
+				_age = 0
+		else:
+			_execute(cmd)
+
+
+func _fit_digger() -> void:
+	if _visual == null:
+		return
+	if GameState.owner_of_rover(rover_id) not in GameState.diggers:
+		if _digger != null:
+			_digger.free()
+			_digger = null
+		_swing = null
+	elif _digger == null:
+		_digger = Digger.new()
+		_digger.name = "Digger"
+		_visual.add_child(_digger)
+
+
+func _step_digger(delta: float) -> void:
+	if _digger == null:
+		return
+	if not is_local_rover():
+		var play: Dictionary = CoopWalkers.scoops.get(GameState.owner_of_rover(rover_id), {})
+		if not play.is_empty():
+			_digger.pose(minf((Time.get_ticks_msec() - play.start) * 0.001, Digger.DURATION), play.phase == "fill")
+		return
+	if _swing == null:
+		return
+	var fill := _swing.command == Command.FILL
+	var contact := Digger.TIP if fill else Digger.BITE
+	var before := _age
+	_age += delta
+	if before < contact and (CoopWalkers.away_from_own_rover() or _drift_from(_swing.origin) > dig_drift_m):
+		if not CoopWalkers.away_from_own_rover():
+			(fill_rejected if fill else dig_rejected).emit(MOVED_REFUSAL)
+		_swing = null
+		_digger.pose(0, false)
+		return
+	_digger.pose(_age, fill)
+	if before < contact and _age >= contact:
+		_execute(_swing)
+	if _age >= Digger.DURATION:
+		_swing = null
 
 
 func _execute(cmd: UplinkCommand) -> void:
@@ -754,6 +812,8 @@ func _lie_on_ground(delta: float) -> void:
 	var share: float = 1.0 - exp(-tip_per_s * delta)
 	_tip = _tip.slerp((global_basis.inverse() * lies).get_rotation_quaternion(), share)
 	_visual.basis = Basis(_tip * _lean(delta))
+	if _digger != null:
+		_visual.rotate_object_local(Vector3.RIGHT, _digger.dip)
 	var highest_m: float = ground.height_at(global_position)
 	var middle_m: float = highest_m
 	for side: float in [-half_track_m, half_track_m]:
@@ -1062,7 +1122,7 @@ static func spawn_peer_from(template: RoverController, peer_rover_id: String) ->
 	peer.antenna = peer.get_node_or_null("Antenna") as Node3D
 	var peer_visual: Node = peer.get_node_or_null("VisualRoot")
 	if peer_visual != null:
-		var runtime_names: Array[String] = ["OwnerTrim", "FuelCan", "FuelDipstick", "GradeBadge"]
+		var runtime_names: Array[String] = ["OwnerTrim", "FuelCan", "FuelDipstick", "GradeBadge", "Digger"]
 		if template._visual != null:
 			if template._visual is ModelSlot and (template._visual as ModelSlot)._model != null:
 				runtime_names.append((template._visual as ModelSlot)._model.name)

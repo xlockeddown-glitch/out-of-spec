@@ -18669,6 +18669,8 @@ func _dig(cell: Vector3i, player_id: String, by_tractor: bool) -> String:
 			crystal_ore += OrePocket.ORE
 			pockets_changed.emit()
 			ore_changed.emit(crystal_ore)
+			if skill_level("prospecting", _player(player_id)) < ProspectRules.ACTIVITIES.dig_pocket:
+				_count_quest_action(_player(player_id), "dig_pocket")
 			_prospect_xp(player_id, "dig_pocket", "%d,%d" % [at.x, at.y])
 		if by_tractor:
 			_wear_own_rover(player_id, MechRules.DIG_WEAR)

@@ -142,6 +142,7 @@ signal pick_shown(who: String, room: String, deposit: String, phase: String, mod
 var angels: Dictionary[String, Dictionary] = {}
 var gathering: Dictionary[String, Dictionary] = {}
 var fetch_streak: Dictionary[String, int] = {}
+var scoops: Dictionary[String, Dictionary] = {}
 var shovels: Dictionary[String, Dictionary] = {}
 var pet_poses: Dictionary[String, PetMoment] = {}
 var lines: Dictionary[String, Dictionary] = {}  # pose, water point and local start time
@@ -269,6 +270,7 @@ func start(with_session: Node, with_farm: Node, with_rovers: Node) -> void:
 func _clear_lines() -> void:
 	angels.clear()
 	fetch_streak.clear()
+	scoops.clear()
 	shovels.clear()
 	pet_poses.clear()
 	lines.clear()
@@ -484,6 +486,9 @@ func _tagged(who: String, pose: Array) -> Array:
 
 
 func _show_find(who: String, room: String, id: String, phase: String, mode: int) -> void:
+	if room == "digger":
+		scoops[who] = {"phase": phase, "start": Time.get_ticks_msec()}
+		return
 	if room == "shovel":
 		shovels.erase(who)
 		if phase != "":
@@ -2222,6 +2227,7 @@ func _on_crew_told(riders: Dictionary, now: int = Time.get_ticks_msec()) -> void
 
 
 func _on_player_left(player_id: String) -> void:
+	scoops.erase(player_id)
 	shovels.erase(player_id)
 	farm._knock_answers.erase(player_id)
 	farm._mug_answers.erase(player_id)
@@ -2260,6 +2266,9 @@ func _on_player_left(player_id: String) -> void:
 
 func _on_player_joined(player_id: String) -> void:
 	if session != null and session.is_hosting():
+		for who: String in scoops:
+			if Time.get_ticks_msec() - scoops[who].start < 500:
+				session.tell_pick(who, "digger", "", scoops[who].phase, 0, player_id)
 		for who: String in shovels:
 			session.tell_pick(who, "shovel", "0,0", "hold", 0, player_id)
 		for who: String in farm._foraging:
