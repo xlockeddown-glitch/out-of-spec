@@ -116,6 +116,10 @@ static func waits(farm: Node, who: String, choice: Dictionary) -> bool:
 		var quest: Dictionary = DataManager.get_record(&"quests", row.id, "quests")
 		var own: bool = quest.get("scope") == QuestEngine.SCOPE_PLAYER
 		var entry: Dictionary = farm.player_quest_state[who][row.id] if own else farm.quest_state[row.id]
+		if row.id == RecoveryChain.QUEST:
+			var next: Dictionary = RecoveryChain.next_step(farm)
+			if next.is_empty() or id.get_slice("/", 2) != next.action or id.get_slice("/", 3) != next.instrument:
+				return false
 		return QuestLog.open_step(quest, entry).id == id.get_slice("/", 1) \
 			and (not QuestEngine.is_daily(quest) or entry.accepted == GameClock.get_day_index())
 	return false
@@ -384,7 +388,10 @@ static func _little(farm: Node, who: String, day: int, wanted: Array[String], ch
 	for find: Dictionary in layout.finds:
 		if find.kind not in ["stone", "packet", "pebble", "tin"] or not (picks.is_empty() or find.id in wanted):
 			continue
-		if farm.forage_site_problem(find.id, find, layout, taken) == "" and farm.forage_room_problem(find, who) == "":
+		# The chosen find stays while someone is picking it up, but never without room for it.
+		var room: String = TradeRules.room_problem(farm, Forage.good(find.kind), Forage.KINDS[find.kind].count) if find.id == chosen \
+			else farm.forage_room_problem(find, who)
+		if room == "" and farm.forage_site_problem(find.id, find, layout, taken) == "":
 			picks.append(_idea("Little", find.id, "Look for a " + find.kind, "%s. %s" % [Forage.KINDS[find.kind].name, _side(find)]))
 	var people: Array[String] = [_person(farm, who)]
 	for id: String in wanted:

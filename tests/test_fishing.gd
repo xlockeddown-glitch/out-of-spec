@@ -854,3 +854,22 @@ func test_the_panel_shows_the_rivers_water_and_the_log_its_hints() -> String:
 	page.free()
 	GameState.fish_log = log_before
 	return "\n".join(problems)
+
+
+func test_a_guest_keeps_the_hosts_catch_day() -> String:
+	var host: GameStateScript = _state()
+	var guest: GameStateScript = _state()
+	var was: float = GameClock.elapsed_days
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 23)
+	var day: int = GameClock.get_day_index()
+	var got: Dictionary = Fishing.reel(host, "player_2", {"ok": true, "species": "red_mud_minnow", "spot": Fishing.WEST_RIVER, "style": "steady"}, 750, rng)
+	# The answer arrives when the guest's own clock is already on the next day.
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(5, 1)
+	Fishing.apply_reply(guest, "player_2", got)
+	var kept: Variant = guest._angling.get("player_2", {}).get("caught_day")
+	GameClock.elapsed_days = was
+	_done(host)
+	_done(guest)
+	return "" if got.get("ok", false) and kept == day else "Caught on day %d, but the guest kept %s." % [day, kept]
