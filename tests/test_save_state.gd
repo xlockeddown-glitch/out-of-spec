@@ -72,6 +72,8 @@ func test_every_variable_is_saved_or_named_as_not() -> String:
 	var problems: PackedStringArray = []
 	if "trip_on_foot" not in gs.SAVED_LATER or gs.trip_on_foot or "_ore_at_entry" not in gs.SAVED_LATER or gs._ore_at_entry != -1:
 		problems.append("An old farm starts without a walking trip or ore bill.")
+	if "built_rides" not in gs.SAVED_LATER or gs.farm_to_dict().get("built_rides") != {}:
+		return "Built rides must start empty."
 	if "rover_grades" not in gs.SAVED_LATER or gs.farm_to_dict().get("rover_grades") != {}:
 		problems.append("Every tractor starts ungraded, including those in older books.")
 	if "snow_play" not in gs.SAVED_LATER or gs.farm_to_dict().get("snow_play") != {}:
@@ -205,7 +207,7 @@ func test_bad_data_is_refused_whole() -> String:
 	var before: PackedByteArray = var_to_bytes(good)
 	var sensor_id: String = good["sensors"].keys()[0]
 	var bads: Array[Dictionary] = []
-	for change: Array in [["carts", {"player_1": {}}], ["rides", {"player_1": {}}], ["_ride_m_left", {"player_1": -1.0}], ["ride_used", {"player_1": 1.0}],
+	for change: Array in [["built_rides", {"player_1": {}}], ["carts", {"player_1": {}}], ["rides", {"player_1": {}}], ["_ride_m_left", {"player_1": -1.0}], ["ride_used", {"player_1": 1.0}],
 		["action_counts", {"player_1": {"fish_cast": {"count": "many", "xp": 0}}}],
 		["action_counts", {"player_1": {"fish_last_escape": {"count": 7, "xp": 0}}}],
 		["action_counts", {"player_1": {"fish_cast": {"count": 1000000001, "xp": 0}}}],

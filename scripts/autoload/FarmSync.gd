@@ -178,6 +178,7 @@ const SHOWN_BY: Dictionary = {
 	&"vent_spider_changed": ["vent_spider_lost_day", "pack_wrapped"],
 	&"letters_changed": ["letters"],
 	&"rides_changed": ["rides"],
+	&"built_rides_changed": ["built_rides"],
 	&"ride_charge_changed": ["ride_used"],
 	&"carts_changed": ["carts"],
 	&"fishing_poles_changed": ["fishing_poles"],
@@ -249,6 +250,16 @@ static func snapshot(farm: Node = GameState) -> Dictionary:
 static func marks_of(taken: Dictionary) -> Dictionary:
 	var out: Dictionary = {}
 	for field: String in taken:
+		if field == "built_rides":
+			# Keep exact meters in saves and joins. Send parts at badge changes and refill.
+			var badges: Array = []
+			for who: String in taken[field]:
+				for kind: String in taken[field][who]:
+					var pair: Array = taken[field][who][kind]
+					var capacity: float = BuiltWheels.RIDES[kind].ranges[pair[0]]
+					badges.append([who, kind, pair[0], floori(10.0 * pair[1] / capacity)])
+			out[field] = [hash(badges)]
+			continue
 		out[field] = [taken[field].size(), hash(taken[field])] if field in GROWS else [hash(taken[field])]
 	return out
 

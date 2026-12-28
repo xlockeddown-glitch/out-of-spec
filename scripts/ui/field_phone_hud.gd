@@ -397,6 +397,10 @@ func _on_farm_loaded() -> void:
 	strip.clear()
 
 
+func _part_line(words: String) -> void:
+	strip.notify_line("Workbench", words)
+
+
 func _cards() -> void:
 	_refresh_pinned()
 	_refresh_tanks_card()
@@ -942,6 +946,7 @@ func _ready() -> void:
 	_card_the_header()
 	_build_pages()
 	_make_strip()
+	add_child(BuiltWheels.Watch.new(push_log, _part_line))
 	_jobs_scroll.hide()
 	if _jobs_card != null:
 		_jobs_card.hide()
