@@ -93,6 +93,7 @@ class UplinkCommand:
 	var offset_steps: int
 	## A DIG: the cell lit when the key was pressed (the one it digs) and where the
 	## rover stood, so a small drift keeps the dig and a large one cancels it.
+	var heading := 0
 	var cell: Vector2i = Vector2i.MAX
 	var origin: Vector3 = Vector3.ZERO
 
@@ -270,7 +271,9 @@ func _exit_tree() -> void:
 
 
 func _unpark() -> void:
-	_commands = _commands.filter(func(cmd: UplinkCommand) -> bool: return cmd.command != Command.PLANT)
+	_swing = null
+	_visit += 1
+	_commands = _commands.filter(func(cmd: UplinkCommand) -> bool: return cmd.command not in [Command.PLANT, Command.DIG, Command.FILL])
 	CoopRovers.reset_biome_crossing(rover_id)
 	global_transform = CoopRovers.place(rover_id) if CoopRovers.together() and CoopRovers.has_place(rover_id) else GameState.parked_rover_transform(rover_id, _start_transform)
 	_put_back_on_land()
@@ -481,10 +484,14 @@ func queue_command(command: Command, seed_id: String = "", offset_steps: int = 0
 	if command == Command.PLANT:
 		var under: Vector3i = cell_under()
 		sent.cell = Vector2i(under.x, under.z)
-	if command == Command.DIG:
-		# The cell in front now, as the outline shows it when nothing is in flight;
-		# with one in flight the outline keeps showing that one until it lands.
-		sent.cell = dig_cell()
+	if command in [Command.DIG, Command.FILL]:
+		if _swing != null:
+			return
+		if ground != null and not has_digger():
+			(dig_rejected if command == Command.DIG else fill_rejected).emit(BuiltWheels.NO_DIGGER)
+			return
+		sent.heading = dig_heading()
+		sent.cell = dig_row(dig_cell(), sent.heading)[0]
 		sent.origin = global_position
 	_commands.append(sent)
 
@@ -531,7 +538,6 @@ func _show_place() -> void:
 		return
 	_refresh_rack()
 	_refresh_badge()
-	_visit += 1
 	_swing = null
 	_fit_digger()
 	if _digger != null:
@@ -667,10 +673,8 @@ func _execute(cmd: UplinkCommand) -> void:
 			_till_under_rover(cmd.seed_id, cmd.offset_steps)
 		Command.ZERO_STEERING:
 			_zero_steering()
-		Command.DIG:
-			_change_ground(true, cmd.cell)
-		Command.FILL:
-			_change_ground(false)
+		Command.DIG, Command.FILL:
+			_change_ground(cmd.command == Command.DIG, cmd.cell, cmd.heading)
 
 
 # --- Steering glitch --------------------------------------------------------
@@ -935,21 +939,44 @@ func dig_cell() -> Vector2i:
 ## flight was pressed for, else the one in front now. The command and the outline
 ## both ask here.
 func dig_target() -> Vector2i:
+	var cmd := ground_press()
+	return cmd.cell if cmd != null else dig_cell()
+
+
+func ground_press() -> UplinkCommand:
+	if _swing != null:
+		return _swing
 	for cmd: UplinkCommand in _commands:
-		if cmd.command == Command.DIG:
-			return cmd.cell
-	return dig_cell()
+		if cmd.command in [Command.DIG, Command.FILL]:
+			return cmd
+	return null
+
+
+func has_digger() -> bool:
+	return GameState.local_player_id in GameState.diggers and GameState.local_player_id not in CoopWalkers.borrowed
+
+
+func dig_heading() -> int:
+	return posmod(roundi(-global_rotation.y / (PI * 0.5)), 4)
+
+
+func dig_row(at: Vector2i, heading: int) -> Array[Vector2i]:
+	var grade: int = GameState.diggers.get(GameState.local_player_id, 0)
+	return BuiltWheels.row(at, heading, 1 if MinigameSettings.mode() == MinigameSettings.Mode.OFF else grade)
 
 
 ## True when this rover can dig at all on this screen (the outline is shown, teal or
 ## amber): on the farm's ground, in the world, not out on foot or away.
 func can_aim_dig() -> bool:
-	return visible and is_local_rover() and ground != null and not CoopWalkers.away_from_own_rover() and not GameState.rover_is_away(rover_id)
+	return visible and is_local_rover() and has_digger() and ground != null and not CoopWalkers.away_from_own_rover() and not GameState.rover_is_away(rover_id)
 
 
 ## Why a dig pressed now would not work, or "": the rover rolling too fast, then the
 ## host's own rule for the cell (GameState.dig_problem, the same call dig() makes).
 func dig_problem() -> String:
+	var cmd := ground_press()
+	if cmd != null and cmd.command == Command.FILL:
+		return GameState.fill_problem(cmd.cell) if is_stopped() else STOP_FIRST
 	if absf(_speed_mps) > dig_drift_speed_mps:
 		return STOP_FIRST
 	return GameState.dig_problem(dig_target(), true)
@@ -957,14 +984,14 @@ func dig_problem() -> String:
 
 ## Drops a dig in flight once the rover has drifted past the allowance, and says so.
 func _cancel_drifted_digs() -> void:
-	var dropped: bool = false
+	var dropped := -1
 	for i: int in range(_commands.size() - 1, -1, -1):
 		var cmd: UplinkCommand = _commands[i]
-		if cmd.command == Command.DIG and _drift_from(cmd.origin) > dig_drift_m:
+		if cmd.command in [Command.DIG, Command.FILL] and _drift_from(cmd.origin) > dig_drift_m:
 			_commands.remove_at(i)
-			dropped = true
-	if dropped:
-		dig_rejected.emit(MOVED_REFUSAL)
+			dropped = cmd.command
+	if dropped >= 0:
+		(dig_rejected if dropped == Command.DIG else fill_rejected).emit(MOVED_REFUSAL)
 
 
 func _drift_from(origin: Vector3) -> float:
@@ -974,7 +1001,7 @@ func _drift_from(origin: Vector3) -> float:
 ## Digs or fills in front of it. A fill must stand, so that the cell outlined is the
 ## cell filled [ASSUMPTION]. A dig may roll a little (dig_drift_speed_mps) and
 ## digs the cell it was pressed for (`pressed`, else the one in front).
-func _change_ground(deeper: bool, pressed: Vector2i = Vector2i.MAX) -> void:
+func _change_ground(deeper: bool, pressed: Vector2i = Vector2i.MAX, heading: int = -1) -> void:
 	var rejected: Signal = dig_rejected if deeper else fill_rejected
 	if ground == null:
 		rejected.emit(ROCK_REFUSAL if deeper else "There is nothing to fill here.")
@@ -982,14 +1009,13 @@ func _change_ground(deeper: bool, pressed: Vector2i = Vector2i.MAX) -> void:
 	if (absf(_speed_mps) > dig_drift_speed_mps) if deeper else not is_stopped():
 		rejected.emit(STOP_FIRST)
 		return
-	var target: Vector2i = pressed if deeper and pressed != Vector2i.MAX else dig_cell()
-	var cell := Vector3i(target.x, 0, target.y)
-	var problem: String
-	if deeper:
-		problem = await FarmCommands.request(&"dig", [cell])
-	else:
-		problem = await FarmCommands.request(&"fill", [cell])
-	if problem != "" and is_inside_tree():
+	var target: Vector2i = pressed if pressed != Vector2i.MAX else dig_cell()
+	var ticket := _visit
+	var args := [Vector3i(target.x, 0, target.y), dig_heading() if heading < 0 else heading]
+	if FarmCommands.guest:
+		args.append(MinigameSettings.mode() == MinigameSettings.Mode.OFF)
+	var problem: String = await FarmCommands.request(&"dig" if deeper else &"fill", args)
+	if problem != "" and ticket == _visit and is_inside_tree():
 		rejected.emit(problem)
 
 

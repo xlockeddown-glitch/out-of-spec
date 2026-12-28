@@ -3043,7 +3043,7 @@ func _on_till_rejected(reason: String) -> void:
 
 
 func _on_dig_rejected(reason: String) -> void:
-	_hud.push_log("DIG FAILED: %s" % reason + (" Dig on the hills outside." if reason == RoverController.ROCK_REFUSAL else ""))
+	_hud.push_log(reason if reason == BuiltWheels.NO_DIGGER else "DIG FAILED: %s" % reason + (" Dig on the hills outside." if reason == RoverController.ROCK_REFUSAL else ""))
 
 
 ## Each press answers for itself. The tractor stands still, so its hint line would stay quiet.
@@ -3052,7 +3052,7 @@ func _on_shovel_refused(reason: String) -> void:
 
 
 func _on_fill_rejected(reason: String) -> void:
-	_hud.push_log("FILL FAILED: %s" % reason)
+	_hud.push_log(reason if reason == BuiltWheels.NO_DIGGER else "FILL FAILED: %s" % reason)
 
 
 const GAUGE_KIND_TEXT: Dictionary = {

@@ -18631,17 +18631,22 @@ func dig(cell: Vector3i, player_id: String = "") -> String:
 	return _dig(cell, player_id, true)
 
 
-func protected_side(at: Vector2i) -> bool:
+func skip_side(at: Vector2i, deeper: bool, cached: bool = false) -> bool:
 	var cell := Vector3i(at.x, 0, at.y)
-	return cell in tilled_cells or cell in plantings or at in stone_pieces or Structures.covers_cell(at, structures)
+	if cell in tilled_cells or cell in plantings or (not deeper and Structures.covers_cell(at, structures)):
+		return true
+	return (dig_problem(at, cached) if deeper else fill_problem(at)) != ""
 
 
 func digger_pass(cell: Vector3i, heading: int, deeper: bool, who: String, off: bool) -> String:
 	var grade: int = 1 if off else diggers[who]
 	var middle := Vector2i(cell.x, cell.z)
-	for at: Vector2i in BuiltWheels.row(middle, heading, grade):
-		if at != middle and protected_side(at):
-			continue
+	var cells := BuiltWheels.row(middle, heading, grade)
+	# Don't unlock an amber side by lowering or raising the middle.
+	for i: int in range(cells.size() - 1, 0, -1):
+		if skip_side(cells[i], deeper):
+			cells.remove_at(i)
+	for at: Vector2i in cells:
 		var target := Vector3i(at.x, cell.y, at.y)
 		var why := _dig(target, who, false) if deeper else fill(target, who)
 		if at == middle and why != "":
