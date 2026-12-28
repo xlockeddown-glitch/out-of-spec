@@ -113,7 +113,16 @@ const TUBE_ACTIONS: Array[StringName] = [
 	&"repair_lift", &"use_lift", &"change_depth", &"buy_camp_supplies",
 	&"catch_sentinel", &"catch_vent_spider", &"enter_vent", &"leave_zone", &"set_rover_lights",
 ]
-const WALK_ZONES: Array[String] = [ZoneDepth.ZONE]
+const WALK_ZONES: Array[String] = [ZoneDepth.ZONE, MineDepth.ZONE]
+## What a walker may ask for in each walkable zone, besides ON_FOOT. A new zone adds a line.
+const ZONE_ACTIONS: Dictionary = {
+	ZoneDepth.ZONE: TUBE_ACTIONS,
+	MineDepth.ZONE: [
+		&"take_find", &"take_find_result", &"repair_lift", &"use_lift", &"change_depth",
+		&"buy_camp_supplies", &"leave_zone", &"set_rover_lights", &"buy_mine_props",
+		&"shore_room", &"buy_mine_fan", &"clear_bad_air", &"make_charge_safe",
+	],
+}
 ## Getting out anywhere off the farm that is not a walkable zone at the rover's depth.
 const NOT_HERE: String = "You can't get out here yet."
 ## The sixth element of a WALK / WALKERS pose for a zone walker: "zone:<zone id>:<depth>".
@@ -156,6 +165,9 @@ var in_area: Dictionary = {}
 ## farm never draws, counts or collides with one. Session-only: never saved. A player is
 ## never in both `out` and `in_zone`.
 var in_zone: Dictionary = {}
+## Players who went down a hub hatch on foot: player -> their `in_zone` entry and the "area".
+## Session-only: never saved or sent.
+var _by_hatch: Dictionary = {}
 ## True while the host is asked, so nobody leaves the farm meanwhile.
 var asking: bool = false
 ## A zone scene's unsaid line for the scene it is rebuilt as: { zone, depth, text }. That
@@ -874,6 +886,39 @@ func _with_zone_rover(player_id: String, place: String) -> bool:
 	return place in WALK_ZONES and place == farm.rover_zone and farm.depth_of(player_id) == farm.rover_depth
 
 
+## True if `player_id` is on foot beside the trip rover: its zone is walkable, and they
+## walk in that zone at its depth.
+func beside_rover(player_id: String) -> bool:
+	return farm.rover_zone in WALK_ZONES and is_in_zone(player_id, farm.rover_zone) and in_zone[player_id]["depth"] == farm.rover_depth
+
+
+## Remembers that `player_id` goes into `area_id` on their own feet, or forgets it if they
+## are not on foot. The Lava Tubes keep their own way back (arrive_below).
+func note_hatch(player_id: String, area_id: String) -> void:
+	if not in_zone.has(player_id) or in_zone[player_id]["zone"] == ZoneDepth.ZONE:
+		_by_hatch.erase(player_id)
+		return
+	var entry: Dictionary = (in_zone[player_id] as Dictionary).duplicate(true)
+	entry["area"] = area_id
+	_by_hatch[player_id] = entry
+
+
+## Back up a hatch: on foot where they went in, if the trip rover is still on that level
+## and they are too. Otherwise they are aboard, as anyone is.
+func back_from_hatch(player_id: String, now: int = Time.get_ticks_msec()) -> void:
+	if not _by_hatch.has(player_id) or is_in_area(player_id):
+		return
+	var entry: Dictionary = _by_hatch[player_id]
+	_by_hatch.erase(player_id)
+	if farm.rover_zone != entry["zone"] or farm.rover_depth != entry["depth"]:
+		return
+	if not _is_guest() and farm.place_of(player_id) != entry["zone"]:
+		return
+	_put_in_zone(player_id, entry["zone"], entry["depth"], entry["pose"])
+	_heard_at[player_id] = now + ARRIVAL_MS
+	_reach.erase(player_id)
+
+
 ## True if `at` is floor on today's map of the rover's zone and depth (the map
 ## CoopRovers._on_driven holds the rover to). With a radius the whole body is clear of
 ## rock, and of the hub's deep sump.
@@ -1455,6 +1500,7 @@ func _put_rides_away() -> void:
 
 
 func forget() -> void:
+	_by_hatch.clear()
 	_clear_lines()
 	_put_rides_away()
 	finders.clear()
@@ -1507,6 +1553,8 @@ func enter_area(player_id: String, area_id: String, pose: Array = [0.0, 0.0, 0.0
 		farm.visit_walk_area(area_id, player_id)
 	drop_cup(player_id)
 	out.erase(player_id)
+	if in_zone.has(player_id):
+		note_hatch(player_id, area_id)
 	in_zone.erase(player_id)
 	if (_left_room.get(player_id, [area_id]) as Array)[0] != area_id:
 		_left_room.erase(player_id)
@@ -1571,6 +1619,9 @@ func leave_area(player_id: String, now: int = Time.get_ticks_msec()) -> void:
 			if farm.rover_depth == 0:
 				var mouth: Vector3 = LavaCrawl.hub_position()
 				in_zone[player_id].pose = [mouth.x, 0.0, mouth.z, 0.0, 0.0]
+		# A guest's own screen does this once the zone's scene is back (BasaltTunnels).
+		if not _is_guest():
+			back_from_hatch(player_id, now)
 		var left_by_side_farm: bool = false
 		if not _is_guest():
 			left_by_side_farm = _note_side_doors(player_id, room, last_at, now)
@@ -1867,9 +1918,12 @@ func _may_enter_area(player_id: String, area: WalkArea, at: Vector3, now: int = 
 		return _may_enter_burrow_end(player_id, area, at)
 	if area.id == SingingCave.ID:  # slice 462
 		return _may_enter_cave(player_id, area, at)
-	if area.id == LavaCrawl.ID and is_in_zone(player_id, ZoneDepth.ZONE):
+	if is_in_zone(player_id) and _area_entries().has(area.id):
+		# A walker goes in from their own place; where the tractor stands does not matter.
+		var hatch: Array = _area_entries()[area.id]
 		var origin: Variant = farm.tunnel_actor(player_id)
-		return farm.rover_depth == 0 and origin != null and LavaCrawl.near_hub_hatch(origin) and at.distance_to(area.cell_to_world(area.spawn_cell)) <= AREA_ENTRY_M
+		return beside_rover(player_id) and hatch[0] == farm.rover_zone and farm.rover_depth == 0 and origin != null \
+				and (hatch[1] as Callable).call(origin) and at.distance_to(area.cell_to_world(area.spawn_cell)) <= AREA_ENTRY_M
 	if is_out(player_id):
 		return false
 	if ElevatorRooms.has(area.id):
