@@ -45,6 +45,8 @@ var _bad_air: Node3D
 var _charges: Node3D
 var _decor: Node3D
 var _ambience: MineAmbience
+## True while a walker stands at the mine gate and has been told to get back in the rover.
+var _told_gate: bool = false
 
 
 func _zone_id() -> String:
@@ -402,8 +404,24 @@ func _process(_delta: float) -> void:
 	var at: Vector3 = _actor_at()
 	_hub_near = _mine_near() if _rover.away_text() == "" and at.is_finite() else {}
 	_tell_hub()
+	_tell_gate(at)
 	if _ambience != null and is_instance_valid(_ambience):
 		_ambience.set_bad_air(_below and _rover.away_text() == "" and MineDepth.in_pocket(ZoneDepth.local_layout, at))
+
+
+## A walker at the gate cannot drive out: once on arriving, the phone says to get back in.
+func _tell_gate(at: Vector3) -> void:
+	var here: bool = _on_foot() and not _below and at.is_finite() and _at_exit()
+	if here and not _told_gate:
+		_hud.push_log("MINE GATE: get back in the rover (%s) to drive out." % Controls.prompt(&"get_out_in"))
+	_told_gate = here
+
+
+## The gate offers a walker nothing: the rover drives out, not the person.
+func verb_target() -> Dictionary:
+	if _on_foot() and not _below and _at_exit():
+		return {}
+	return super.verb_target()
 
 
 ## The way down, the lift, the vent hatch or the crawl hatch nearest to `at`, or "".
@@ -715,6 +733,9 @@ func _on_rover_entered_exit() -> void:
 ## Takes the rover out of the gate and goes with it.
 func _leave_tunnels() -> void:
 	if _moving:
+		return
+	if _on_foot():
+		_hud.push_log("MINE GATE: " + CoopWalkers.REFUSAL, true)
 		return
 	_moving = true
 	if not GameState.rover_lent:
