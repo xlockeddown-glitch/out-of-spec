@@ -11,6 +11,7 @@ var _at: Vector2
 var _mode: int
 var _ticket := 0
 var _lost := false
+var _won := false
 var _rest := true
 var _age := 0.0
 var _axes: Dictionary[int, int] = {}
@@ -121,7 +122,7 @@ func _request() -> void:
 	_lost = not reply is Dictionary or reply.get("reason") in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT]
 	if _lost or not reply.ok:
 		_hint.text = ("No reply yet. The lid may be shut." if _ticket else "No reply yet.") if _lost else reply.reason
-		if not _lost and reply.reason == VegBasket.LATER:
+		if not _lost and reply.reason in [VegBasket.LATER, "The stand moved. Find it again."]:
 			_pending = false
 			return
 		_go.text = "Ask again" if _lost else "Try again"
@@ -149,12 +150,16 @@ func _request() -> void:
 		_track.queue_redraw()
 
 func _finish() -> void:
+	_won = true
 	_lost = false
 	_pending = false
 	_go.hide()
 	_back.grab_focus()
 	var source := DataManager.get_record(&"skills", "display_" + _row.rarity, "xp_sources")
-	var words := "No bruises recorded." if _row.rarity != "legendary" else "Both legs accounted for."
+	var words: String = ["No bruises recorded.", "Peas present. All of them.", "No leaks. No leeks either.", "Squash intact.",
+		"Contents unusually tidy.", "Zero dents. I checked.", "Carrot sitting up straight.", "Lid level. Pulse normal."][(_day * LinsDisplay.COUNT + _slot) % 8]
+	if _row.rarity == "legendary":
+		words = "Both legs accounted for."
 	_hint.text = "LIN: %s  +%d Agronomy XP" % [words, source.xp]
 	_track.queue_redraw()
 
@@ -233,7 +238,7 @@ func _act() -> void:
 		_update()
 
 func _point(event: InputEvent) -> void:
-	if _rest or not _tools.visible or _closed:
+	if _rest or not _tools.visible or _closed or PlaytestNotes.is_typing():
 		return
 	var click: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed
 	if not click and not event is InputEventMouseMotion:
@@ -323,8 +328,8 @@ func _draw_track() -> void:
 		_vegetable(i, _moves[i], box.position, step, false)
 	var side := _track.size.x * 0.5
 	var font_size := 15 if _compact else 21
-	var label := "Lid shut" if not _pending else "Basket full"
-	var cue := _row.rarity.capitalize() + " order"
+	var label := "Lid shut" if _won else "Basket full"
+	var cue: String = _row.rarity.capitalize() + " order"
 	if _tools.visible:
 		var index := _moves.size()
 		var kind: int = _row.pieces[index].kind
@@ -356,7 +361,7 @@ func _vegetable(index: int, move: int, start: Vector2, step: float, held: bool) 
 	var piece: Dictionary = _row.pieces[index]
 	var shape: Array = piece.faces[move / 16]
 	var base := start + Vector2(move % 4 + 0.5, move % 16 / 4 + 0.5) * step
-	var tint := NotebookSticker.COLOURS[TINTS[piece.kind]]
+	var tint: Color = NotebookSticker.COLOURS[TINTS[piece.kind]]
 	var ink := PaperPanel.INK
 	for edge: bool in [true, false]:
 		var radius := step * (0.43 if edge else 0.37)

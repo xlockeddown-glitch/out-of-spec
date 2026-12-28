@@ -133,6 +133,8 @@ func _changes(host: Node) -> Dictionary:
 			host.pitch_book[host.HOST_PLAYER_ID] = PackedInt32Array([0, 1, 3])
 			host.pitch_runs[host.HOST_PLAYER_ID] = {"number": 4},
 		"a rover's tank": func() -> void: host.rover_fuel["rover_1"] = 3.5,
+		"two packed baskets": func() -> void:
+			host.lins_display = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [1, 3] } },
 		"two egg catchers": func() -> void:
 			host.egg_runs = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 2] } },
 		"two lost mugs": func() -> void:
