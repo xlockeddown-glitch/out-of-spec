@@ -540,7 +540,9 @@ static func _renew_relay_certificates(farm: Node) -> void:
 
 ## Whether a variable is not as it was. One that is not in `before` did not come, so it is.
 static func _changed(farm: Node, before: Dictionary, field: String) -> bool:
-	if field in ["fetch_runs", "pitch_runs"] and before.has(field):
+	if field == "pitch_runs" and before.has(field):
+		return GameState.Shoes.timeless(farm.pitch_runs) != GameState.Shoes.timeless(before.pitch_runs)
+	if field == "fetch_runs" and before.has(field):
 		return PetFetch.timeless(farm.get(field)) != PetFetch.timeless(before[field])
 	return before.has(field) and farm.get(field) != before[field]
 

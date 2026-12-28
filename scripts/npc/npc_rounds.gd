@@ -346,9 +346,10 @@ static func _stop_index(route: Dictionary, hour: float) -> int:
 static func _stop_yaw(route: Dictionary, stop: Dictionary, detour: Dictionary = {}) -> float:
 	var spot: Dictionary = _point(route, stop["s"], detour)
 	var fallback: float = _yaw_of(spot["dir"])
-	if stop["face"] == null:
+	var face: Variant = detour.get("faces", {}).get(stop["point"], stop["face"])
+	if face == null:
 		return fallback
-	return _yaw_of((stop["face"] as Vector2) - (spot["at"] as Vector2), fallback)
+	return _yaw_of((face as Vector2) - (spot["at"] as Vector2), fallback)
 
 
 static func _solids_of(detour: Dictionary) -> Array[Rect2]:

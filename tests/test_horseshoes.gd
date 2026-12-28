@@ -207,38 +207,414 @@ func test_two_players_and_late_join() -> String:
 		var late := _join()
 		if not late or farm.pitch_runs.size() != 2 or late.commands.state.pitch_runs != farm.pitch_runs:
 			return "Lost a flight on joining."
-		var bad: Dictionary = farm.pitch_runs.duplicate(true)
-		bad.values()[0].shots.append(Vector3.INF)
-		return "" if not Rules.valid(farm.pitch_book, bad, farm.guest_ids.values(), 7) else "Broken sync.")
+		var who: String = guest.commands.state.local_player_id
+		if farm.stop_pitch(1, 7, who) != "" or not farm.pitch_runs[who].has("past"):
+			return "The landed shoe was not kept."
+		var ids: Array = farm.guest_ids.values()
+		if not Rules.valid(farm.pitch_book, farm.pitch_runs, ids, 7):
+			return "Refused a good sync."
+		var friend: String = other.commands.state.local_player_id
+		for bad: Vector3 in [Vector3.INF, Vector3(NAN, 0, 1), Vector3(0.9, 0, 1), Vector3(0, 0, 5), Vector3(0, 0, 0.5)]:
+			for part: String in ["shots", "past"]:
+				var runs: Dictionary = farm.pitch_runs.duplicate(true)
+				if part == "shots":
+					runs[friend].shots = PackedVector3Array([bad])
+				else:
+					runs[who].past.shots = PackedVector3Array([bad])
+				if Rules.valid(farm.pitch_book, runs, ids, 7):
+					return "Took a broken shoe %s in %s." % [bad, part]
+		for change: Array in [["number", 2], ["number", 0], ["at", Vector2.ZERO], ["line", 2], ["first", 1], ["age", NAN], ["age", 5.0], ["shots", PackedVector3Array()], ["more", 1]]:
+			var runs: Dictionary = farm.pitch_runs.duplicate(true)
+			runs[who].past[change[0]] = change[1]
+			if Rules.valid(farm.pitch_book, runs, ids, 7):
+				return "Took a broken last throw: %s." % [change]
+		return "")
+
+
+func test_stopping_skips_no_wait() -> String:
+	return _farm(func(farm: Node) -> String:
+		if farm.swing_shoe(1, 1, 0, 0, ME) != "" or farm.swing_shoe(1, 1, 0, 0, ME) == "" or farm.swing_shoe(2, 1, 0, 0, ME) == "":
+			return "A second swing with a shoe in the hand."
+		if farm.pitch_shoe(1, 1, 0, 0.6, 0, 0, ME) != "" or farm.stop_pitch(1, 1, ME) != "" or farm.pitch_runs[ME].has("shots"):
+			return "No throw to stop."
+		for wait: float in [0.0, 0.4, 0.4]:
+			Rules.advance(farm, wait)
+			if farm.swing_shoe(2, 1, 0, 0, ME) == "":
+				return "Stopping skipped the flight."
+		Rules.advance(farm, 0.05)
+		if farm.swing_shoe(2, 1, 0, 0, ME) != "" or farm.stop_pitch(2, 1, ME) != "" or farm.swing_shoe(3, 1, 0, 0, ME) != "":
+			return "Refused a swing after the shoe landed."
+		# A slow, honest player: a long aim and a late answer still count.
+		for i: int in 80:
+			Rules.advance(farm, 0.5)
+		if farm.pitch_shoe(3, 1, 0, 0.6, 0, 0, ME) != "":
+			return "Refused a slow throw."
+		Rules.advance(farm, 1)
+		if farm.swing_shoe(4, 1, 0, 0, ME) != "":
+			return "No fourth swing."
+		for i: int in 178:
+			Rules.advance(farm, 0.5)
+		if not farm.pitch_runs[ME].get("held", false):
+			return "Put the shoe back too soon."
+		Rules.advance(farm, 1.5)
+		return "" if not farm.pitch_runs[ME].has("shots") and farm.pitch_shoe(4, 1, 0, 0.6, 0, 0, ME) != "" and farm.swing_shoe(5, 1, 0, 0, ME) == "" else "A forgotten swing never ended.")
+
+
+# The host's next snapshot, as the others get it.
+func _snapshot(seen: Callable) -> bool:
+	_now += 1000000
+	_host_sync.tick(_now)
+	return _both(seen)
+
+
+func test_friends_see_every_landing_and_a_rejoin_keeps_count() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var other := _join()
+		if other == null:
+			return "Missing friend."
+		CoopSession.players.assign(_host_end.players)
+		var who: String = guest.commands.state.local_player_id
+		var copy: GameStateScript = other.commands.state
+		_walk(who, LINE)
+		for n: int in range(1, 5):
+			if _ask(guest, &"swing_shoe", [n, 7, 0, 0]) != "" or _ask(guest, &"pitch_shoe", [n, 7, 0.0, 0.6, 0, 0]) != "":
+				return "No throw %d." % n
+			# The next swing, or the end of the round, comes before the friend hears of this throw.
+			Rules.advance(farm, 0.9)
+			if n == 4 and _ask(guest, &"swing_shoe", [5, 7, 0, 0]) != "":
+				return "No new round."
+			if not _snapshot(func() -> bool: return Rules.landed(copy.pitch_runs.get(who, {}), n).get("shots", []).size() == n):
+				return "The friend missed landing %d." % n
+		var problem := _laid_out(copy.pitch_runs, who)
+		if problem != "":
+			return problem
+		if farm.skill_xp("stamina", who) != 1 or _ask(guest, &"stop_pitch", [5, 7]) != "":
+			return "Wrong pay before leaving."
+		var key: Variant = guest.profile.card()["key"]
+		guest.leave()
+		if not _both(func() -> bool: return who not in _host_end.players):
+			return "Still here after leaving."
+		CoopSession.players.assign(_host_end.players)
+		Rules.advance(farm, 1)
+		var back: Node = _session()
+		back.profile._key = key
+		var sync: Node = _watch(back)
+		back.join(LOCAL, _host_end.port())
+		if not _both(func() -> bool: return sync.has_farm()) or back.commands.state.local_player_id != who:
+			return "Not back as the same player."
+		CoopSession.players.assign(_host_end.players)
+		_walk(who, LINE)
+		var next: int = back.commands.state.pitch_runs[who].number + 1
+		if next != 6 or _ask(back, &"swing_shoe", [1, 7, 0, 0]) == "" or _ask(back, &"swing_shoe", [next, 7, 0, 0]) != "" or _ask(back, &"pitch_shoe", [next, 7, 0.0, 0.6, 0, 0]) != "":
+			return "Lost count on coming back: %d." % next
+		return "" if farm.pitch_book[who][1] == 1 and back.commands.state.skill_xp("stamina", who) == 1 else "Coming back changed the pay.")
+
+
+# What a friend's own pit shows from the copy of the farm that friend has.
+func _laid_out(runs: Dictionary, who: String) -> String:
+	var view := View.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(view)
+	var held: Dictionary = GameState.pitch_runs
+	GameState.pitch_runs = runs.duplicate(true)
+	view.center = Rules.SITES[0]
+	view._process(0)
+	var group: Node = view.sets.get(who + View.PAST)
+	var shoes := 0
+	if group:
+		for i: int in 4:
+			shoes += int(group.get_child(i).visible)
+	var heard: int = view.heard.get(who, 0)
+	GameState.pitch_runs = held
+	view.free()
+	return "" if shoes == 4 and heard == 4 else "The friend's pit showed %d shoes, last landing %d." % [shoes, heard]
+
+
+# The seeds draw the farm without hearing of the pit. No farm can draw a find, a nail or an
+# animal home in a lane, so none has to make way.
+func test_no_find_moves_for_the_pit() -> String:
+	var world: int = GameState.world_seed
+	var problem := ""
+	for seed: int in [823, 384, 818, 1, 42, 7]:
+		GameState.set_world_seed(seed)
+		var ground := FarmBorders.open_ground(seed)
+		for pit: Vector2 in Rules.SITES:
+			for home: bool in [false, true]:
+				var box := Rules.lane(pit).grow(1 + (Meetings.CLEAR if home else Forage.RADIUS_M))
+				for x: int in ceili(box.size.x):
+					for y: int in ceili(box.size.y):
+						var at := box.position + Vector2(x, y)
+						if ground.is_free(at, Meetings.CLEAR, {Terrain.cell_at(at): true}) if home else Forage._free(at, ground, [], []):
+							problem = "Seed %d could put something in the lane, at %s." % [seed, at]
+		for day: int in [1, 4]:
+			var base := _drawn(day, Vector2.INF)
+			for pit: Vector2 in Rules.SITES:
+				var now := _drawn(day, pit)
+				for kind: String in base:
+					if base[kind].is_empty() or now[kind] != base[kind]:
+						problem = "The pit at %s changed the %s of seed %d, day %d." % [pit, kind, seed, day]
+	GameState._pit_known = false
+	GameState.set_world_seed(world)
+	_forget_sites()
+	return problem
+
+
+func _forget_sites() -> void:
+	Forage._sites.clear()
+	SurveyNails._bands_key = []
+	SurveyNails._spots_key = []
+
+
+# What the farm draws with the pit at `pit`, or with none.
+func _drawn(day: int, pit: Vector2) -> Dictionary:
+	_forget_sites()
+	GameState._pit_known = true
+	GameState._pit_at = pit
+	var sites := Forage.layout(GameState.world_seed, day).duplicate(true)
+	return {"finds": sites.finds, "homes": sites.homes, "nails": SurveyNails.spots(GameState, day).duplicate()}
 
 
 func test_bram() -> String:
 	var stop := NpcRounds.pose({}, "bram", 20)
 	var turn := View.bram_turn(823, 7, 20.3)
-	if stop.at != View.BRAM or stop.walking or turn.is_empty() or turn.shots.is_empty() or turn != View.bram_turn(823, 7, 20.3):
+	if stop.at != Rules.SITES[0] + Rules.BRAM or stop.walking or turn.is_empty() or turn.shots.is_empty() or turn != View.bram_turn(823, 7, 20.3):
 		return "Bram missed his turn."
 	return "" if View.bram_turn(823, 7, 21).is_empty() else "Stayed after closing."
 
 
+# From his 18:00 stop, over open ground, to whichever pit is in use.
+func test_bram_walks_to_the_pit_in_use() -> String:
+	var solids := Structures.fixed_solids(823)
+	for i: int in 3:
+		var pit: Vector2 = Rules.SITES[i]
+		var detour := Rules.bram_walk(pit, [], solids)
+		var state := NpcRounds.step({}, "bram", 19.4, 7, 1, [], [], detour)
+		if NpcRounds.pose(state, "bram", 19.4, detour).at != NpcRounds.pose({}, "bram", 19.4).at:
+			return "Another start for pit %d." % i
+		var seconds := 0
+		var last: Vector2 = NpcRounds.pose(state, "bram", 19.5, detour).at
+		while NpcRounds.pose(state, "bram", 19.5, detour).walking and seconds < 60:
+			seconds += 1
+			state = NpcRounds.step(state, "bram", 19.5, 7, 1, [], [], detour)
+			var at: Vector2 = NpcRounds.pose(state, "bram", 19.5, detour).at
+			if NpcDetours.hits_any(last, at, solids) or Rules.lane(pit).has_point(at):
+				return "Walked through something at %s for pit %d." % [at, i]
+			last = at
+		if seconds > Rules.BRAM_WALK[i] or last.distance_to(pit + Rules.BRAM) > 0.05:
+			return "At %s after %d s for pit %d." % [last, seconds, i]
+		var way := pit - last
+		if absf(angle_difference(state.yaw, atan2(way.x, way.y))) > 0.6:
+			return "His back to pit %d." % i
+		var threw := false
+		for s: int in range(Rules.BRAM_WALK[i], 45):
+			threw = threw or not View.bram_turn(823, 7, 19.5 + s / 30.0, i).get("shots", []).is_empty()
+		if not threw or not View.bram_turn(823, 7, 19.5 + (Rules.BRAM_WALK[i] - 1) / 30.0, i).is_empty():
+			return "No turn, or one before he came, at pit %d." % i
+		# Morning: back on his old loop before the stop after this one is due.
+		for s: int in 120:
+			state = NpcRounds.step(state, "bram", 21.5, 7, 1, [], [], detour)
+		if NpcRounds.pose(state, "bram", 21.5, detour).walking:
+			return "Never got home from pit %d." % i
+	return ""
+
+
+func test_bram_keeps_his_duty_on_old_farms() -> String:
+	return _farm(func(farm: Node) -> String:
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(1, 20.8)
+		if farm.npc_pose("bram").at != Rules.SITES[0] + Rules.BRAM:
+			return "Not at the first pit."
+		for i: int in [1, 2]:
+			farm.dug[Terrain.cell_at(Rules.SITES[i - 1])] = 1
+			farm.terrain_changed.emit()
+			var pose: Dictionary = farm.npc_pose("bram")
+			if farm.pit_site() != Rules.SITES[i] or pose.at.distance_to(Rules.SITES[i] + Rules.BRAM) > 0.05 or pose.walking:
+				return "At %s with pit %d in use." % [pose.at, i]
+		farm.dug.clear()
+		farm.terrain_changed.emit()
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(1, 18.2)
+		var duty: Vector2 = NpcRounds.pose({}, "bram", 18.2).at
+		var saved: Dictionary = farm.farm_to_dict()
+		# Metres along the loop as it was before the pit.
+		saved.npc_rounds = {"bram": {"s": 42.49, "side": 0.0, "held": 0.0, "yaw": 0.0, "day": 1}}
+		var kept: Dictionary = saved.duplicate(true)
+		saved.erase("pitch_book")
+		if farm.farm_from_dict(saved) != "" or farm.npc_pose("bram").at != duty or farm.npc_pose("bram").walking:
+			return "An old farm lost his place: %s, not %s." % [farm.npc_pose("bram"), duty]
+		return "" if farm.farm_from_dict(kept) == "" and is_equal_approx(farm.npc_rounds.bram.s, 42.49) else "A new farm lost his place.")
+
+
 func test_walk_controls() -> String:
+	return await _in_the_farm(_buttons)
+
+
+func test_lost_answers() -> String:
+	return await _in_the_farm(_lost_answers)
+
+
+func test_lanterns_cheers_and_ground() -> String:
+	return await _in_the_farm(_looks)
+
+
+func _in_the_farm(body: Callable) -> String:
 	var world := World.new()
 	var saved := world._saved()
 	var mode := MinigameSettings.mode()
 	var effects := GameSettings.reduced_effects()
 	var paused := GameClock.paused
+	var remote := FarmCommands.remote
 	GameClock.paused = true
 	GameState.set_world_seed(823)
 	GameState.pitch_book.clear()
 	GameState.pitch_runs.clear()
 	var scene: Node = await world._open_farm()
 	await world._stand(LINE)
-	var answer: Variant = await _buttons(world, scene._pitch)
+	var answer: Variant = await body.call(world, scene._pitch)
+	FarmCommands.remote = remote
+	FarmCommands.guest = false
 	world._end_farm(scene)
 	world._put_back(saved)
 	GameSettings.set_reduced_effects(effects)
 	MinigameSettings.set_mode(mode)
 	GameClock.paused = paused
-	return answer if answer is String else "Buttons stopped early."
+	return answer if answer is String else "Stopped early."
+
+
+# The far end of a guest's link: the host's own farm, whose changes come back at once.
+func _as_host(action: StringName, args: Array) -> Variant:
+	FarmCommands.guest = false
+	var reply: Variant = GameState.callv(action, args)
+	FarmCommands.guest = true
+	return reply
+
+
+func _throw(world: World, panel: Control) -> void:
+	FarmCommands.guest = false
+	Rules.advance(GameState, 1)
+	FarmCommands.guest = true
+	panel._process(0)
+	var press := world._press(KEY_SPACE)
+	world._tree().root.push_input(press, true)
+	panel._process(1.44)
+	press.pressed = false
+	world._tree().root.push_input(press, true)
+
+
+func _lost_answers(world: World, panel: Control) -> String:
+	MinigameSettings.set_mode(0)
+	var sent: Array = []
+	var drop := [1]
+	FarmCommands.remote = func(action: StringName, args: Array) -> Variant:
+		if action == &"pitch_shoe":
+			sent.append(args.duplicate())
+			drop[0] -= 1
+			if drop[0] >= 0:
+				return null
+		return _as_host(action, args)
+	_throw(world, panel)
+	var run: Dictionary = GameState.pitch_runs[ME]
+	if sent.size() != 2 or sent[0] != sent[1] or run.held or run.shots.size() != 1 or panel.waiting or panel.note != "":
+		return "A lost release was not sent again: %s" % [sent]
+	sent.clear()
+	drop[0] = 99
+	_throw(world, panel)
+	if sent.size() != panel.TRIES or GameState.pitch_runs[ME].has("shots") or panel.held or panel.waiting or panel.note != FarmCommands.MAYBE_DONE_TEXT:
+		return "A shoe stuck in the hand after %d tries." % sent.size()
+	# The throw counts and only its answer is lost.
+	sent.clear()
+	FarmCommands.remote = func(action: StringName, args: Array) -> Variant:
+		var reply: Variant = _as_host(action, args)
+		if action == &"pitch_shoe":
+			sent.append(args)
+			return null
+		return reply
+	_throw(world, panel)
+	if sent.size() != 1 or GameState.pitch_runs[ME].shots.size() != 1 or panel.waiting or panel.note != "":
+		return "Hid a throw that counted."
+	# The answer is late, and the farm's next update already shows the shoe.
+	FarmCommands.remote = func(action: StringName, args: Array) -> Variant:
+		var reply: Variant = _as_host(action, args)
+		if action == &"pitch_shoe":
+			await world._frames(3)
+			return null
+		return reply
+	_throw(world, panel)
+	if not panel.waiting:
+		return "No wait for a late answer."
+	panel._process(0)
+	if panel.waiting or panel.note != "" or GameState.pitch_runs[ME].shots.size() != 2:
+		return "Kept waiting on a throw that counted."
+	await world._frames(4)
+	if panel.note != "":
+		return "A late answer hid the result."
+	# A held shoe this screen knows nothing of, and one held far too long.
+	FarmCommands.remote = _as_host
+	Rules.advance(GameState, 1)
+	var next: int = GameState.pitch_runs[ME].number + 1
+	if _as_host(&"swing_shoe", [next, GameClock.get_day_index(), 0, 0]) != "":
+		return "No stray shoe."
+	panel._process(2.1)
+	if GameState.pitch_runs[ME].has("shots"):
+		return "Left a stray shoe in the hand."
+	panel._process(0)
+	world._tree().root.push_input(world._press(KEY_SPACE), true)
+	if not panel.held or not GameState.pitch_runs[ME].held:
+		return "No long hold."
+	panel._process(Rules.HOLD + 1)
+	return "" if not panel.held and not GameState.pitch_runs[ME].has("shots") and panel.note == panel.BACK else "Held for ever."
+
+
+func _looks(world: World, panel: Control) -> String:
+	var pit: View = panel.pit
+	for hour: float in [12.0, 20.2, 7.0]:
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(1, hour)
+		pit.lamp_wait = 0
+		pit._process(0)
+		var lights := pit.find_children("*", "OmniLight3D", true, false)
+		if lights.size() != 2 or lights.any(func(l: OmniLight3D) -> bool: return l.is_visible_in_tree() != (hour > 20) or l.shadow_enabled):
+			return "Wrong lanterns at %.1f." % hour
+	for at: Vector2 in View.LAMPS:
+		if Rules.lane(Vector2.ZERO).grow(0.2).has_point(at) or Rules.BRAM.distance_to(at) < 1:
+			return "A lantern in the way at %s." % at
+	if not pit.find_children("*", "CollisionObject3D", true, false).is_empty():
+		return "Something to bump into at the pit."
+	var run := {"number": 2, "day": 1, "line": 0, "mode": 0, "at": pit.center, "age": Rules.FLIGHT + 0.3, "held": false, "first": true, "news": -1,
+		"shots": PackedVector3Array([Vector3(0, 0, 3), Vector3(0, 0, 4)])}
+	for still: bool in [false, true]:
+		GameSettings.set_reduced_effects(still)
+		GameState.pitch_runs = {ME: run.duplicate(true)}
+		pit._process(0)
+		if (pit.cap.rotation.y == 0) != still or pit.sets[ME].get_child(8).visible == still:
+			return "Wrong first double ringer with reduced effects %s." % still
+	GameState.pitch_runs = {}
+	# The pit only hides the loose ground pieces on its own cells.
+	var ground: SurfaceScatter = null
+	for node: Node in panel.get_tree().root.find_children("*", "", true, false):
+		if node is SurfaceScatter:
+			ground = node
+	if not ground or not is_instance_valid(ground.big):
+		return "No ground scatter."
+	var lane := Rules.clearing()
+	ground._refresh()
+	var with_pit := [ground._hidden.duplicate(), ground.big._hidden.duplicate()]
+	var sites: Array[Vector2] = Rules._sites.duplicate()
+	Rules._sites.assign([Vector2.INF])
+	ground._refresh()
+	var without := [ground._hidden.duplicate(), ground.big._hidden.duplicate()]
+	Rules._sites.assign(sites)
+	ground._refresh()
+	var own: Array[Dictionary] = [{}, {}]
+	for cell: Vector2i in lane:
+		for i: int in ground.props_at(cell):
+			own[0][i] = true
+		for i: int in ground.big.big_props_at(cell):
+			own[1][i] = true
+	for i: int in 2:
+		for index: int in with_pit[i]:
+			if not without[i].has(index) and not own[i].has(index):
+				return "The pit hid something elsewhere."
+		for index: int in without[i]:
+			if not with_pit[i].has(index):
+				return "The pit brought something back."
+	return ""
 
 
 func _buttons(world: World, panel: Control) -> String:

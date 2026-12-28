@@ -4,12 +4,18 @@ const View := preload("res://scripts/world/horseshoe_view.gd")
 const Rules := View.Rules
 const ACTION := &"rover_till"
 const CALLS := ["Call it", "Ringer", "Leaner"]
+const BACK := "The shoe is back on the rack."
+const TRIES := 3
+const TRY_FOR := 25.0
 var pit := View.new()
 var world: PhoneWorldView
 var busy: Callable
 var floor_at: Callable
 var held: InputEvent
 var waiting := false
+var throwing := false
+var holding := 0.0
+var stray := 0.0
 var released := false
 var number := 0
 var day := 0
@@ -54,6 +60,7 @@ func reset() -> void:
 		FarmCommands.cancel_wait()
 	held = null
 	waiting = false
+	throwing = false
 	released = false
 	called = 0
 	number = 0
@@ -91,7 +98,42 @@ func available() -> bool:
 	return gap <= 0.85 and (held != null or waiting or not busy.call(gap))
 
 
+# Every farm update is an answer too. When the reply itself is late or lost, go by the
+# numbered throw the host already shows.
+func _reconcile(r: Dictionary) -> void:
+	if waiting and throwing and not Rules.landed(r, number).is_empty():
+		_answered()
+		note = ""
+	elif waiting and not throwing and r.get("number") == number and r.get("held", false):
+		_answered()
+		if released or mode == MinigameSettings.Mode.OFF:
+			_release()
+
+
+func _answered() -> void:
+	generation += 1
+	FarmCommands.cancel_wait()
+	waiting = false
+	throwing = false
+
+
+# A shoe the host still shows in our hand after we let go of it goes back on the rack.
+func _put_back(delta: float, r: Dictionary) -> void:
+	stray = stray + delta if r.get("held", false) and not held and not waiting else 0.0
+	if stray > 2:
+		stray = 0
+		FarmCommands.request(&"stop_pitch", [r.number, r.day])
+
+
 func _process(delta: float) -> void:
+	var r: Dictionary = GameState.pitch_runs.get(GameState.local_player_id, {})
+	_reconcile(r)
+	_put_back(delta, r)
+	if held:
+		holding += delta
+		if holding >= Rules.HOLD or not waiting and not (r.get("number") == number and r.get("held", false)):
+			close()
+			note = BACK
 	if not available():
 		dismissed = false
 		if visible:
@@ -99,7 +141,7 @@ func _process(delta: float) -> void:
 		return
 	if dismissed:
 		return
-	var r: Dictionary = GameState.pitch_runs.get(GameState.local_player_id, {})
+	r = GameState.pitch_runs.get(GameState.local_player_id, {})
 	var row := ""
 	if held:
 		age += delta * MinigameSettings.speed_factor(mode)
@@ -119,17 +161,18 @@ func _process(delta: float) -> void:
 		row = ("Hold " if mode != MinigameSettings.Mode.OFF else "") + VerbPrompt.text_for("Pitch a horseshoe", ACTION)
 		if line:
 			row += "   Far line"
-	if r.has("shots") and r.number == number:
-		if r.news >= 0 and (r.held or r.age < Rules.FLIGHT):
-			row = Rules.NEWS[r.news]
-		elif not r.held and r.age >= Rules.FLIGHT:
-			var result := int(r.shots[-1].z)
+	var done := Rules.landed(r, number)
+	if r.get("number") == number and r.get("news", -1) >= 0 and (r.held or r.age < Rules.FLIGHT):
+		row = Rules.NEWS[r.news]
+	elif not done.is_empty():
+		if done.age >= Rules.FLIGHT:
+			var result := int(done.shots[-1].z)
 			last = Rules.RESULTS[result]
 			if guess != 0 and (guess == 1 and result >= 3 or guess == 2 and result == 2):
 				last += " You called it!"
-			if r.age < 3.8 and not held and not waiting and note == "":
+			if done.age < 3.8 and not held and not waiting and note == "":
 				row = pit.comment(result, number)
-				if r.shots.size() == 4 and GameState.pitch_book[GameState.local_player_id][1] == Rules.DAILY:
+				if done.shots.size() == 4 and GameState.pitch_book[GameState.local_player_id][1] == Rules.DAILY:
 					row = Kites.FUN
 	words.text = row
 	var room := world.clear_rect().size
@@ -195,13 +238,14 @@ func _input(event: InputEvent) -> void:
 	elif not waiting and (event.is_action_pressed(ACTION) or click and event.button_index == MOUSE_BUTTON_LEFT):
 		accept_event()
 		var r: Dictionary = GameState.pitch_runs.get(GameState.local_player_id, {})
-		if r.has("shots") and not r.held and r.age < Rules.FLIGHT:
+		if Rules.busy(r):
 			return
 		day = GameClock.get_day_index()
 		number = r.get("number", 0) + 1
 		note = ""
 		held = event
 		age = 0
+		holding = 0
 		nudge = 0
 		power = 0
 		aim = 0
@@ -215,10 +259,7 @@ func _input(event: InputEvent) -> void:
 			return
 		waiting = false
 		if reply != "":
-			if reply == FarmCommands.MAYBE_DONE_TEXT or reply == ZonePresence.NO_ANSWER:
-				FarmCommands.request(&"stop_pitch", [number, day])
-			reset()
-			note = reply
+			_give_up(reply)
 		elif released or mode == MinigameSettings.Mode.OFF:
 			_release()
 
@@ -232,8 +273,36 @@ func _release() -> void:
 		return
 	guess = called
 	waiting = true
+	throwing = true
 	var token := generation
-	var reply: String = await FarmCommands.request(&"pitch_shoe", [number, day, aim, power, line, mode])
-	if token == generation and is_inside_tree():
-		waiting = false
-		note = reply
+	var throw := [number, day, aim, power, line, mode]
+	var until := Time.get_ticks_msec() + int(TRY_FOR * 1000)
+	var tries := 0
+	var reply := ""
+	# The host takes each number once, so the same throw can be sent again safely.
+	while tries < TRIES and Time.get_ticks_msec() < until:
+		reply = await FarmCommands.request(&"pitch_shoe", throw)
+		if token != generation or not is_inside_tree():
+			return
+		if reply == "" or not Rules.landed(GameState.pitch_runs.get(GameState.local_player_id, {}), number).is_empty():
+			waiting = false
+			throwing = false
+			note = ""
+			return
+		if reply == FarmCommands.WAITING_TEXT:
+			await get_tree().create_timer(0.25).timeout
+			if token != generation or not is_inside_tree():
+				return
+		elif reply == FarmCommands.MAYBE_DONE_TEXT or reply == ZonePresence.NO_ANSWER:
+			tries += 1
+		else:
+			break
+	_give_up(reply)
+
+
+func _give_up(reply: String) -> void:
+	var n := number
+	waiting = false
+	reset()
+	note = reply
+	FarmCommands.request(&"stop_pitch", [n, day])

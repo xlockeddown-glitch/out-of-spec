@@ -6,7 +6,7 @@ const MILK := Color("#fff1c3")
 const SAND := Color("#f5bc71")
 const WOOD := Color("#ae5338")
 const DARK := Color("#593c47")
-const BRAM := Vector2(14.6, 51)
+const PAST := " past"
 const ASIDES := [
 	["The sand caught it.", "Uncertainty: one horseshoe, more or less.", "A small crater. Our very own."],
 	["Close counts here. Quality has filed a complaint.", "Within tolerance. The stake disagrees."],
@@ -19,11 +19,18 @@ const BRAM_LINES := [
 	["That's how I stand after a long shift.", "Easy, Doc. It's having a little rest."],
 	["Fits like a socket, Doc.", "That's the sound of a tidy toolbox."],
 	["Twice! I thought that was my kettle.", "Doc, you've found the doorbell."]]
+# Behind the pit and by the throwing line, both outside the lane.
+const LAMPS := [Vector2(1.6, -0.7), Vector2(-1.6, 4.7)]
 var center := Vector2.INF
+var lamps: Array[MeshInstance3D] = []
+var lit: bool = false
+var lamp_wait: float = 0.0
 var rack: Array[MeshInstance3D] = []
 var cap: MeshInstance3D
 var ribbon: MeshInstance3D
 var sets: Dictionary = {}
+var heard: Dictionary = {}
+var late: Dictionary = {}
 var sounds: Array[AudioStreamWAV] = []
 
 
@@ -39,6 +46,8 @@ func reset() -> void:
 	for group: Node in sets.values():
 		group.free()
 	sets.clear()
+	heard.clear()
+	late.clear()
 
 
 func ground(offset: Vector2) -> Vector3:
@@ -53,6 +62,7 @@ func refresh() -> void:
 	for child: Node in get_children():
 		child.free()
 	rack.clear()
+	lamps.clear()
 	center = next
 	if not center.is_finite():
 		return
@@ -71,6 +81,35 @@ func refresh() -> void:
 	for i: int in 2:
 		for j: int in range(-3, 4):
 			RoundKit.node(self, "Chalk", "pitch_mark%d" % i, _mark.bind(i), ground(Vector2(j * 0.2, 4.55 + i)))
+	for at: Vector2 in LAMPS:
+		_lamp(ground(at))
+	_light(RoadLamps.glow_now())
+
+
+# The road lamps' lantern, a little shorter, with a small light of its own.
+func _lamp(at: Vector3) -> void:
+	var pole := MeshInstance3D.new()
+	pole.name = "Lantern"
+	pole.position = at + Vector3.UP * 0.45
+	add_child(pole)
+	var head := MeshInstance3D.new()
+	head.position.y = 0.6
+	pole.add_child(head)
+	RoadLamps.CuteProps.lantern(pole, head, 0.9, 0.3)
+	var light := OmniLight3D.new()
+	light.light_color = Color(1.0, 0.84, 0.6)
+	light.light_energy = 2.0
+	light.omni_range = 4.5
+	light.position.y = 0.95
+	pole.add_child(light)
+	lamps.append(head)
+
+
+func _light(on: bool) -> void:
+	lit = on
+	for head: MeshInstance3D in lamps:
+		head.material_override = RoadLamps.head_material(on)
+		head.get_parent().get_child(1).visible = on
 
 
 static func _pit(k: RoundKit) -> void:
@@ -179,9 +218,14 @@ func _group(who: String) -> Node3D:
 	return group
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if not center.is_finite():
 		return
+	lamp_wait -= delta
+	if lamp_wait <= 0:
+		lamp_wait = RoadLamps.POLL_S
+		if lit != RoadLamps.glow_now():
+			_light(not lit)
 	var camera := get_viewport().get_camera_3d()
 	if GameState.pitch_runs.is_empty() and sets.is_empty() and camera and not camera.is_position_in_frustum(global_position) and not camera.is_position_in_frustum(global_position + Vector3.BACK * 5):
 		return
@@ -194,13 +238,16 @@ func _process(_delta: float) -> void:
 	var active: Array[String] = []
 	for who: String in GameState.pitch_runs:
 		var r: Dictionary = GameState.pitch_runs[who]
+		if _missed(who, r.get("past", {}), r.get("shots", []).size()):
+			active.append(who + PAST)
+			_show(who + PAST, r.past.merged({"held": false}))
 		if r.get("at") == center:
 			active.append(who)
 			_show(who, r)
 			if who == me:
 				used = r.shots.size() + int(r.held)
 	if active.is_empty() and bram_here():
-		var turn := bram_turn(GameState.world_seed, GameClock.get_day_index(), GameClock.get_hour())
+		var turn := bram_turn(GameState.world_seed, GameClock.get_day_index(), GameClock.get_hour(), Rules.SITES.find(center))
 		if not turn.is_empty():
 			active.append("bram")
 			_show("bram", turn)
@@ -208,16 +255,32 @@ func _process(_delta: float) -> void:
 		if who not in active:
 			sets[who].free()
 			sets.erase(who)
+	for who: String in heard.keys():
+		if who != "bram" and not GameState.pitch_runs.has(who):
+			heard.erase(who)
 	for i: int in 4:
 		rack[i].visible = i >= used
 
 
+# A round can end or start over between two snapshots. Lay its last shoes out for a
+# moment on any screen that did not see them land.
+func _missed(who: String, past: Dictionary, laid: int) -> bool:
+	if past.get("at") != center or past.age >= Rules.KEEP or laid >= past.shots.size():
+		return false
+	var now := Time.get_ticks_msec()
+	if heard.get(who, 0) < past.number and late.get(who, [0])[0] != past.number:
+		late[who] = [past.number, now]
+	return late.get(who, [0])[0] == past.number and now - late[who][1] < 1800
+
+
 func _show(who: String, r: Dictionary) -> void:
 	var group: Node3D = sets[who] if sets.has(who) else _group(who)
+	var past := who.ends_with(PAST)
+	who = who.trim_suffix(PAST)
 	var still := GameSettings.reduced_effects()
 	var start := ground(Rules.LINE + Vector2(0.42, r.line)) + Vector3.UP * 1.0
 	if who == "bram":
-		start = ground(BRAM - center + Vector2(-0.4, 0)) + Vector3.UP
+		start = ground(Rules.BRAM + Vector2(-0.4, 0)) + Vector3.UP
 	else:
 		var foot := ClaimCase.foot_of(GameState, who)
 		if foot.is_finite() and foot.distance_to(center + Rules.LINE) < 2:
@@ -251,9 +314,9 @@ func _show(who: String, r: Dictionary) -> void:
 			continue
 		dent.visible = shot.z < 2
 		dent.position = Vector3(shot.x, 0.23, shot.y)
-		if last and age >= 0 and group.get_meta("heard", -1) != r.number:
-			group.set_meta("heard", r.number)
-			if age < 0.45:
+		if last and age >= 0 and heard.get(who, -1) != r.number:
+			heard[who] = r.number
+			if age < 0.45 or past:
 				if sounds.is_empty():
 					sounds.assign([_sound(0), _sound(1), _sound(2)])
 				var sound: AudioStreamPlayer3D = group.get_child(9)
@@ -272,15 +335,15 @@ func _show(who: String, r: Dictionary) -> void:
 
 
 func bram_here() -> bool:
-	if center != Rules.SITES[0] or GameClock.get_hour() < 19.5 or GameClock.get_hour() >= 21:
+	if not center.is_finite() or GameClock.get_hour() < 19.5 or GameClock.get_hour() >= 21:
 		return false
 	var pose := GameState.npc_pose("bram")
-	return not pose.is_empty() and not pose.walking and BRAM.distance_to(pose.at) < 0.3
+	return not pose.is_empty() and not pose.walking and (center + Rules.BRAM).distance_to(pose.at) < 0.3
 
 
-# Two short windows after the walk from the square. A player always goes first.
-static func bram_turn(world: int, day: int, hour: float) -> Dictionary:
-	var elapsed := (hour - 19.5) * GameClock.DEFAULT_SECONDS_PER_DAY / 24 - 21
+# Short turns, once he has walked over to site `at`. A player always goes first.
+static func bram_turn(world: int, day: int, hour: float, at: int = 0) -> Dictionary:
+	var elapsed := (hour - 19.5) * GameClock.DEFAULT_SECONDS_PER_DAY / 24 - Rules.BRAM_WALK[at]
 	if elapsed < 0 or hour >= 21:
 		return {}
 	var n := floori(elapsed / 12)

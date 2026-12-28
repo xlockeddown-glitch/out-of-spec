@@ -483,6 +483,8 @@ var walk_areas: Dictionary = {}
 const Shoes: GDScript = preload("res://scripts/world/horseshoes.gd")
 var pitch_book: Dictionary = {}
 var pitch_runs: Dictionary = {}
+var _pit_known: bool = false
+var _pit_at: Vector2 = Vector2.INF
 var fetch_books: Dictionary = {}
 var fetch_runs: Dictionary = {}
 ## Player id -> owned species and acquisition sources, active species, help toggle and daily activity stamps.
@@ -2037,6 +2039,7 @@ func _init() -> void:
 	farm_loaded.connect(_clear_visits)
 	for changed: Signal in [terrain_changed, stone_changed, structures_changed, crops_changed, farm_loaded, world_seed_changed]:
 		changed.connect(func() -> void: tray_site = Vector2.ZERO)
+		changed.connect(func() -> void: _pit_known = false)
 	for changed: Signal in [structures_changed, stone_changed, boulders_changed]:
 		changed.connect(_mark_npc_detours_dirty)
 	for changed: Signal in [farm_loaded, world_seed_changed]:
@@ -2282,7 +2285,7 @@ const NOT_SAVED: Array[String] = [
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
 	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "pucker_refuge", "elevator_stage", "elevator_ride", "elevator_book", "elevator_second", "elevator_five", "elevator_told", "elevator_swap", "elevator_vigil", "elevator_left", "elevator_why", "elevator_plate_top", "elevator_tea", "umbra_stage", "burrow_end_stage", "maybe_yard_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_foraging", "_taming", "_pet_bag", "_mining", "_miners", "_pole_steps", "_cooking", "_chefs", "_fish_bites", "_fish_last_bite", "_angling", "_coffee_tickets", "_coffee_shifts", "_last_shift", "_phone_shown", "_phone_shown_ahead", "_phone_times", "_phone_unread", "phone_replay_unread", "phone_replay_times", "phone_unread_log", "phone_unread_letter", "_phone_delivery_serial",
-	"_snow_turns", "_brushing", "tray_site", "_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
+	"_snow_turns", "_brushing", "tray_site", "_pit_known", "_pit_at", "_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage", "line_stage", "somewhere_stage",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
@@ -3611,6 +3614,10 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 			trade_log = TradeRules.clean_log(value)
 		elif field == "npc_rounds":
 			npc_rounds = NpcRounds.clean(value)
+			# Bram's evening walk was drawn again with the horseshoe pit. A save from before it
+			# has his place along the old one, so he starts at the stop he is due at.
+			if not data.has("pitch_book"):
+				npc_rounds.erase("bram")
 		elif field == "coffee_truck":
 			coffee_truck = CoffeeTruck.clean(value)
 		elif field == "prospect_log":
@@ -14060,6 +14067,14 @@ func npc_present(id: String) -> bool:
 	return NpcRounds.has(id) and (not NpcRounds.flare_only(id) or kestrel_present())
 
 
+## Where the horseshoe pit stands, or Vector2.INF. Worked out once for each change to the farm.
+func pit_site() -> Vector2:
+	if not _pit_known:
+		_pit_known = true
+		_pit_at = Shoes.site(self)
+	return _pit_at
+
+
 func _mark_npc_detours_dirty() -> void:
 	_npc_detour_dirty = true
 
@@ -14084,11 +14099,12 @@ func npc_detour_revision() -> int:
 
 ## Works the detours out again, but only once something they depend on has changed.
 func _ensure_npc_detours() -> void:
-	if not _npc_detour_dirty:
+	var pit: Vector2 = pit_site()
+	if not _npc_detour_dirty and (_npc_detour_key.is_empty() or _npc_detour_key[-1] == pit):
 		return
 	_npc_detour_dirty = false
 	var broken: Array[StringName] = BOULDERS.filter(is_boulder_broken)
-	var key: Array = [world_seed, broken, NpcDetours.built_cells(structures, stone_pieces)]
+	var key: Array = [world_seed, broken, NpcDetours.built_cells(structures, stone_pieces), pit]
 	if key == _npc_detour_key:
 		return
 	var fresh: bool = _npc_detour_key.is_empty()
@@ -14098,7 +14114,7 @@ func _ensure_npc_detours() -> void:
 	var old: Dictionary = _npc_detours
 	_npc_detours = {}
 	for id: String in NpcRounds.ids():
-		var detour: Dictionary = NpcDetours.compute(NpcRounds.route_points(id), built, fixed)
+		var detour: Dictionary = Shoes.bram_walk(pit, built, fixed) if id == "bram" else NpcDetours.compute(NpcRounds.route_points(id), built, fixed)
 		if not detour.is_empty():
 			_npc_detours[id] = detour
 	if _npc_detours == old:
