@@ -224,6 +224,7 @@ var _tractor_look_left: float = 0.1
 var _animals: WildAnimals
 ## Slice 372: Bram and Dr. Lin walking their rounds on the farm.
 var _npc_view: NpcView
+var _diner: Node3D
 var _coffee_truck_view: CoffeeTruckView
 var _pet_followers: Dictionary = {}
 var _bram_line: String = ""
@@ -688,6 +689,8 @@ func _ready() -> void:
 	_coffee_truck_view = CoffeeTruckView.make()
 	_coffee_truck_view.local_spots = _coffee_truck_guard_spots
 	$WorldView/WorldViewport/World.add_child(_coffee_truck_view)
+	_diner = preload("res://scripts/world/diner_counter.gd").new()
+	$WorldView/WorldViewport/World.add_child(_diner)
 	# The walking Bram is the one Bram: hide the one drawn standing in the bay model and
 	# its greybox stand-ins (hidden with the model loaded, but not when it fails to).
 	var bay_model: ModelSlot = _bram_bay.get_node_or_null(^"Visual") as ModelSlot
@@ -1205,7 +1208,7 @@ func _farm_target() -> Dictionary:
 		# A tie goes to the first target. Ask Ballast for the clock before reopening
 		# its log, and give the log back as soon as the clock is collected.
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_hill_target(), _well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target(), _burrow_target(), _umbra_target(), _somewhere_target(), _liar_target(), _echo_target(), _cupboard_target(), _patch_target(), _snow_bank_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target(), _tray_target()]:
+		for target: Dictionary in [_hill_target(), _well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _diner.target() if _diner != null else {}, _bridge_target(), _vote_target(), _quiet_target(), _burrow_target(), _umbra_target(), _somewhere_target(), _liar_target(), _echo_target(), _cupboard_target(), _patch_target(), _snow_bank_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target(), _tray_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		# A find takes E only when it is nearer than everything else here. A full pack leaves it lying,

@@ -311,6 +311,8 @@ static func site_problem(cell: Vector2i, world_seed: int) -> String:
 		return SurveyNails.KEEP
 	if RiverPumpSite.on_footprint(cell):  # slice 389
 		return RiverPumpSite.DIG_REFUSAL
+	if cell in [Terrain.cell_at(Fishing.DINER), Terrain.cell_at(Fishing.FALLBACK)]:
+		return "Leave room for The Second Helping."
 	if Fishing.on_bench(cell):
 		return Fishing.BENCH_REFUSAL
 	if GroundfallCamp.on_footprint(cell):  # slice 416

@@ -254,6 +254,8 @@ static func _solid_boxes() -> Array[Rect2]:
 			Structures.Lots.footprints(), UmbraCamp.landmark_footprints(), CupboardCrack.landmark_footprints(), SnowBank.landmark_footprints(), {"SnowPlay": SnowPlay.PATCH.grow(2)}]:
 		for foot: Rect2 in feet.values():
 			out.append(foot.grow(0.2))
+	for spot: Vector2 in [Fishing.DINER, Fishing.FALLBACK]:
+		out.append(Rect2(spot - Vector2.ONE, Vector2(2, 2)).grow(0.4))
 	out.append(RobotStand.FOOTPRINT.grow(0.2))
 	for id: StringName in BiomeMarkers.spoke_ids():
 		var pad: Vector2 = BiomeData.marker(id)
