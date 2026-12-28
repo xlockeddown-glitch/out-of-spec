@@ -35,7 +35,7 @@ const NO_SIGNAL: Array[String] = [
 	"_dispatch_deck", "rover_transforms", "_next_job_number", "_board_band", "_board_taken",
 	"seed_crop_id", "planting_offset_steps", "rover_uplinks", "next_player_number", "guest_ids", "cistern_liters",
 	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "_built_paid", "_drive_m_left", "_walk_m_left", "_ride_m_left", "dug_paid", "crops_sold_in_spec", "xp_certificates_given",
-	"layout_version", "_storm_forecast_day", "_storm_dawn_day", "lab_gates_kept", "packs_wet", "odalys_mug_sent", "badge_dose", "field_calibrations",
+	"layout_version", "_storm_forecast_day", "_storm_dawn_day", "lab_gates_kept", "packs_wet", "odalys_mug_sent", "badge_dose", "field_calibrations", "dome_on_foot",
 ]
 ## Saved variables _show_changes() or _show_news() shows.
 const NEWS: Array[String] = ["cal_log", "phone_log", "phone_count", "audit_log", "tilled_cells", "player_skill_xp", "farm_skill_xp"]
@@ -155,6 +155,8 @@ func _count(gs: GameStateScript) -> Dictionary:
 func test_every_saved_variable_has_a_signal_or_is_named_as_without() -> String:
 	if FarmSync.SHOWN_BY.get(&"built_rides_changed") != ["built_rides"]:
 		return "The workbench needs its own signal."
+	if FarmSync.SHOWN_BY.get(&"fish_tired_changed") != ["fish_tired"]:
+		return "The fishing page needs the host's count."
 	var shown: Array = NO_SIGNAL + NEWS
 	for fields: Array in FarmSync.SHOWN_BY.values():
 		shown += fields
@@ -180,12 +182,15 @@ func test_guest_sees_knock_stones_once_per_change() -> String:
 		if problem != "":
 			return problem
 		var counts: Dictionary = _count(guest)
+		host.mug_trays = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [1, 2] } }
 		host.knock_stones = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 3] } }
 		bytes = FarmSync.capture(host)
 		for i: int in 2:
 			problem = FarmSync.update(bytes, guest)
 			if problem != "":
 				return problem
+			if guest.mug_trays != host.mug_trays or counts.get("mug_trays_changed", 0) != 1:
+				return "Guest needs both returns and one signal after update %d." % (i + 1)
 			if guest.knock_stones != host.knock_stones or counts.get("knock_stones_changed", 0) != 1:
 				return "Guest needs both opened stones and one signal after update %d." % (i + 1)
 		return "")
@@ -680,3 +685,17 @@ func test_a_guest_has_the_hosts_gauge_pieces_in_the_hosts_order() -> String:
 		var same: bool = var_to_str(late.gauge_pieces()) == var_to_str(host.gauge_pieces())
 		late.free()
 		return "" if problem == "" and same else "A guest who joins later has the host's pieces. %s" % problem)
+
+
+func test_a_plate_and_dishes_travel_with_the_sales() -> String:
+	return _as_guest(func(host: GameStateScript, guest: GameStateScript, bytes: PackedByteArray) -> String:
+		if FarmSync.join(bytes, guest) != "":
+			return "Join failed."
+		var counts := _count(guest)
+		host.fish_market = {"day": GameClock.get_day_index(), "sold": {"player_1": {"tilapia": 4}},
+			"plate": {"player_1": "tilapia"}, "dishes": {"player_1": {"fish_fry": 2}}}
+		bytes = FarmSync.capture(host)
+		for i: int in 2:
+			if FarmSync.update(bytes, guest) != "" or guest.fish_market != host.fish_market or counts.get("fish_market_changed") != 1:
+				return "Guest needs the plate and dishes with one market signal."
+		return "")

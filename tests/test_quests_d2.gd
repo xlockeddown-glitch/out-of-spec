@@ -1158,6 +1158,7 @@ func test_no_shipped_ask_is_out_of_reach_or_from_the_same_giver_twice() -> Strin
 func _play_days(gs: GameStateScript, days: int, name: String, seen: Dictionary, late: bool) -> String:
 	var before: String = ""
 	gs.walkers_node = CoopWalkers.get_script().new()
+	gs.walkers_node.farm = gs  # as in play: the walkers always know their farm
 	_nodes.append(gs.walkers_node)
 	for day: int in range(1, days + 1):
 		GameClock.elapsed_days = float(day - 1)

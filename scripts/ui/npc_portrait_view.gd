@@ -130,6 +130,8 @@ func speak(mood: String, line: String) -> void:
 
 
 func _process(delta: float) -> void:
+	if figure == null:
+		return
 	figure.advance(delta)
 	_hop = maxf(0.0, _hop - delta)
 	figure.position.y = HOP_M * sin(PI * _hop / HOP_S)

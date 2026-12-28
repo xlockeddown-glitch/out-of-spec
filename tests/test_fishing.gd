@@ -148,7 +148,7 @@ func test_every_area_has_a_spot_and_the_surface_kinds_are_defined() -> String:
 				problems.append("%s's spot %s is not in fish.json." % [area_id, pool["id"]])
 		if Fishing.spot_for_area(area_id) == "":
 			problems.append("fish.json lists no spot for %s." % area_id)
-	for kind: String in ["farm_tank", "frost_hole", "ice_hole", "aquifer_pool", "cave_pool", "lava_pool", "west_river"]:
+	for kind: String in ["farm_tank", "frost_hole", "ice_hole", "aquifer_pool", "cave_pool", "lava_pool", "west_river", "ford_pool"]:
 		if Fishing.spot(kind).is_empty() or Fishing.eligible(kind, 99).is_empty():
 			problems.append("Spot %s is missing or has no species." % kind)
 	return "" if problems.is_empty() else "\n".join(problems)
@@ -319,7 +319,7 @@ func test_a_player_can_only_fish_where_they_are() -> String:
 	if bool(gs.fish_bite("farm_tank", ME).get("ok", false)):
 		problems.append("The tank should be refused to someone on the farm.")
 	_in_dome(gs, ME)
-	for spot_id: String in ["lava_pool", "ice_hole", "frost_hole", "aquifer_pool", "cave_pool", "west_river"]:
+	for spot_id: String in ["lava_pool", "ice_hole", "frost_hole", "aquifer_pool", "cave_pool", "west_river", "ford_pool"]:
 		if bool(gs.fish_bite(spot_id, ME).get("ok", false)):
 			problems.append("%s should be refused in the dome." % spot_id)
 	if not bool(gs.fish_bite("farm_tank", ME).get("ok", false)):
@@ -492,6 +492,39 @@ func test_a_guest_keeps_the_reply_and_json_round_trips_the_log() -> String:
 	return "" if problems.is_empty() else "\n".join(problems)
 
 
+func test_full_basket_blocks_the_host_before_a_cast_but_never_a_reel() -> String:
+	var gs := _state()
+	_in_dome(gs, ME)
+	var problems: Array[String] = []
+	for level: int in 100:
+		var steps: Array = [10, 25, 40, 60, 80].filter(func(step: int) -> bool: return level >= step)
+		if Fishing.basket_limit(level) != 20 + 4 * steps.size():
+			problems.append("Bad basket at level %d." % level)
+	var bite := Fishing.bite(gs, ME, "farm_tank")
+	for i: int in 20:
+		Fishing.record_catch(gs, ME, _catch("tilapia" if i % 2 else "channel_catfish", 3, 20))
+	var actions := gs.action_counts.duplicate(true)
+	var memory := gs._angling.duplicate(true)
+	var no := gs.fish_bite("farm_tank", ME)
+	if no.ok or no.get("reason") != "Your fish basket is full (20 of 20). Sell or cook a few first." or not gs._fish_bites.is_empty() or actions != gs.action_counts or memory != gs._angling:
+		problems.append("The host spent a full basket cast.")
+	Fishing.reel(gs, ME, bite, 900, _rng(3))
+	if Fishing.basket_count(gs, ME) != 21:
+		problems.append("A fish already hooked was lost.")
+	for mark: String in ["none", "q7"]:
+		gs.pucker_state.mark = mark
+		var lake := Fishing.bite(gs, ME, Fishing.PUCKER_LAKE)
+		for attempt: int in 100:
+			if mark == "none" or (lake.get("let_go", false) and lake.style != "junk"):
+				break
+			lake = Fishing.bite(gs, ME, Fishing.PUCKER_LAKE)
+		var got := Fishing.reel(gs, ME, lake, 900, _rng(4))
+		if not got.get("released", false) or got.get("let_go", false) != (mark == "q7") or got.xp <= 0 or got.log.count < 1 or Fishing.basket_count(gs, ME) != 21:
+			problems.append("A full basket should log and release at %s." % mark)
+	_done(gs)
+	return "\n".join(problems)
+
+
 func test_bad_saved_fish_data_is_refused() -> String:
 	var problems: Array[String] = []
 	var good_fish: Array = [20.0, 0.4, 3, 1]
@@ -507,9 +540,9 @@ func test_bad_saved_fish_data_is_refused() -> String:
 		"id past the counter": { "fish_next_id": 0, "fish_bags": { ME: { "tilapia": [good_fish] } } },
 	}
 	var over: Array = []
-	for i: int in Fishing.BAG_CAP + 1:
+	for i: int in Fishing.SAVED_PER_KIND + 1:
 		over.append([20.0, 0.4, 3, i + 1])
-	cases["over the bag cap"] = { "fish_next_id": 100, "fish_bags": { ME: { "tilapia": over } } }
+	cases["over the save bound"] = { "fish_next_id": over.size(), "fish_bags": { ME: { "tilapia": over } } }
 	for label: String in cases:
 		if Fishing.saved_problem(cases[label]) == "":
 			problems.append("Should be refused: %s." % label)

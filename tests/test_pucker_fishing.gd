@@ -144,6 +144,7 @@ func test_releases_pay_xp_and_count_without_ever_entering_the_bag() -> String:
 	for n: int in 2:
 		var bags: Dictionary = gs.fish_bags.duplicate(true)
 		var next: int = gs.fish_next_id
+		gs.fish_tired = {}  # a rested lake: this pins the full XP
 		for id: String in IDS.slice(0, 5):
 			var xp: int = gs.skill_xp("fishing", ME)
 			var got: Dictionary = Fishing.reel(gs, ME, {"ok": true, "species": id, "spot": LAKE}, 700, rng)

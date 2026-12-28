@@ -10,6 +10,7 @@ extends Control
 const BAR_SIZE: Vector2 = Vector2(640, 52)
 ## [PLACEHOLDER] How far one press of up or down moves the catch log, px.
 const LOG_STEP_PX: int = 140
+const DROP_STEP_PX: int = 14
 ## The bag shows this many fish, the best ones; the rest move up as fish are sold.
 const MOST_ROWS: int = 60
 ## At 1024 by 576 with large text, this leaves 154 by 96 screen pixels.
@@ -19,10 +20,16 @@ const OUT_OF_DATE: String = "Your fish or their price changed. Look again before
 var _spot: String = ""
 var _log_mode: bool = false
 var _bag_mode: bool = false
+var _leaning: bool
 var _bar: FishingBar
 var _title: Label
 var _info: Label
 var _water: Label  # conditions at the West River or Pucker Lake
+var _tired: HBoxContainer  # the drops and the line for a water that is getting tired
+var _drops: Control
+var _tired_line: Label
+var _tired_day: int = 0
+var _tired_dark: bool = false
 var _picture: TextureRect
 var _size_line: Label
 ## The Fishing level and rod bonus (x, y) of the last bar each player saw, by farm and player.
@@ -73,6 +80,7 @@ var _armed: Button
 var _armed_text: String = ""
 var _armed_species: String = ""
 var _armed_deal: Dictionary = {}
+var _basket: ProgressBar
 var _bag_day: int = 0
 var _busy: bool = false
 
@@ -99,6 +107,7 @@ static func open_bag(parent: Node) -> FishingUI:
 
 
 func _ready() -> void:
+	_leaning = Pads.left_stick().length() > 0.3
 	add_to_group(QuestsUI.MODAL_GROUP)
 	theme = ScopeTheme.theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -159,11 +168,14 @@ func _ready() -> void:
 	if _log_mode:
 		_close.grab_focus()
 	elif _bag_mode:
+		_close.grab_focus()
+		GameState.farm_loaded.connect(_on_load)
 		_fill_bag()
 		GameState.fish_market_changed.connect(_on_market_changed)
 	else:
 		GameState.farm_loaded.connect(_on_load)
 		CoopSession.lost.connect(_on_load)
+		GameState.fish_tired_changed.connect(_feel)
 		if not GameState.farm_loaded.is_connected(_forget_seen):
 			GameState.farm_loaded.connect(_forget_seen)
 		_watch_spot = Fishing.at_spot(GameState, GameState.local_player_id, _spot)
@@ -201,11 +213,17 @@ func _log_row(rows: VBoxContainer, id: String, known: bool, words: String) -> vo
 
 
 func _build_bag(column: VBoxContainer) -> void:
+	_basket = ProgressBar.new()
+	_basket.show_percentage = false
+	_basket.custom_minimum_size.y = 14
+	_basket.add_theme_stylebox_override(&"background", ScopeTheme.box(ScopeTheme.ENAMEL_LIP, ScopeTheme.ENAMEL_LIP, 0, 6, 0))
+	_basket.add_theme_stylebox_override(&"fill", ScopeTheme.box(ScopeTheme.CARD_OK, ScopeTheme.CARD_OK, 0, 6, 0))
+	column.add_child(_basket)
 	_info = ScopeTheme.label("", ScopeTheme.CARD_INK, 20)
 	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_info)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 420)
+	scroll.custom_minimum_size = Vector2(0, 224)
 	scroll.follow_focus = true
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	column.add_child(scroll)
@@ -234,9 +252,15 @@ func _fill_bag(said: String = "", at: int = 0, on: String = "") -> void:
 	var fish: Array[Dictionary] = Fishing.fish_items(GameState, player)
 	var order: String = Fishing.todays_order(GameState, player)
 	_bag_day = GameClock.get_day_index()
-	_title.text = "FISH BAG  %s fish" % SP811.integer(fish.size())
+	var limit := Fishing.basket_limit(GameState.skill_level(Fishing.SKILL, player))
+	_basket.max_value = limit
+	_basket.value = fish.size()
+	_title.text = "FISH BASKET   %d of %d" % [fish.size(), limit]
 	var at_rick: bool = Fishing.rick_buys(GameState, player)
 	_info.text = _market_text(order, at_rick, fish) + ("\n" + said if said != "" else "")
+	_info.text += "\nMaple pays well for a few of each. Dot buys a plate of one kind in Station Square."
+	if fish.size() >= limit:
+		_info.text += "\n%d of %d: sell or cook some before you fish again." % [fish.size(), limit]
 	for old: Node in _rows.get_children():
 		_rows.remove_child(old)
 		old.queue_free()
@@ -298,6 +322,13 @@ func _add_fish(row: Dictionary, credits_now: int, order: String, others: bool) -
 		line.add_child(rest_button)
 		_sellers[species_id] = rest_button
 	var sell: Button = ScopeTheme.button("SELL  %s CR" % SP811.integer(credits_now), 18)
+	var ring := ScopeTheme.focus_box()
+	ring.shadow_size = 0
+	ring.draw_center = false
+	ring.set_expand_margin_all(0)
+	sell.add_theme_stylebox_override(&"focus", ring)
+	if rest.get("ok", false):
+		_sellers[species_id].add_theme_stylebox_override(&"focus", ring)
 	sell.pressed.connect(_sell.bind(species_id, row["id"], 1, _sells.size()))
 	if Fishing.sale_hold(GameState, row["id"]) != "":
 		# It can still be pressed, and then the farm says why not.
@@ -333,6 +364,8 @@ func _sell(species_id: String, fish_id: String, expected: int, at: int) -> void:
 	_busy = true
 	_armed = null
 	var answer: Variant = await FarmCommands.request(&"sell_fish", [species_id, fish_id, expected])
+	if not is_inside_tree() or is_queued_for_deletion():
+		return
 	_busy = false
 	var said: String = "No sale."
 	if answer is Dictionary:
@@ -340,6 +373,8 @@ func _sell(species_id: String, fish_id: String, expected: int, at: int) -> void:
 		if FarmCommands.guest:
 			Fishing.apply_sale(GameState, GameState.local_player_id, deal)
 		said = str(deal.get("reason", said))
+		if said in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT]:
+			said = "No reply. Check your basket and credits."
 		if bool(deal.get("ok", false)):
 			said = "Sold %s fish for %s CR." % [SP811.integer((deal["sold"] as Array).size()), SP811.integer(int(deal["credits"]))]
 	if is_inside_tree():
@@ -371,6 +406,20 @@ func _build_bar(column: VBoxContainer) -> void:
 	_water = ScopeTheme.label("", ScopeTheme.CARD_INK_MUTED, 18)
 	_water.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_water)
+	_tired = HBoxContainer.new()
+	_tired.add_theme_constant_override(&"separation", 10)
+	column.add_child(_tired)
+	_drops = Control.new()
+	_drops.custom_minimum_size = Vector2(Fishing.rest_after() * DROP_STEP_PX, 16)
+	_drops.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_drops.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_drops.draw.connect(_draw_drops)
+	_tired.add_child(_drops)
+	_tired_line = ScopeTheme.label("", ScopeTheme.CARD_INK, 18)
+	_tired_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_tired_line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tired.add_child(_tired_line)
+	_tired.hide()
 	var pole: Dictionary = GameState.fishing_poles.get(GameState.local_player_id, {})
 	if pole.get("kind") == "own":
 		var line: String = "Your pole: Steady %s, Smooth %s, Reach %s" % [MinigameScore.grade_name(pole.parts.rod),
@@ -408,6 +457,44 @@ func _build_bar(column: VBoxContainer) -> void:
 	_buttons.add_child(bag_button)
 
 
+## How the water feels, and no CAST AGAIN while it rests. Nothing takes the focus unless it sat there.
+func _feel() -> void:
+	_tired_day = GameClock.get_day_index()
+	_tired_dark = Fishing.is_dark()
+	var player: String = GameState.local_player_id
+	var key: String = Fishing.water_here(GameState, player, _spot)
+	var rests: bool = Fishing.shut(GameState, player, _spot, key)
+	var line: String = Fishing.tired_line(GameState, player, _spot)
+	_tired_line.text = line
+	_tired.visible = line != ""
+	_drops.queue_redraw()
+	var held: bool = _again.has_focus()
+	_again.disabled = rests
+	_again.tooltip_text = Fishing.RESTING if rests else ""
+	# No empty reel bar while a water rests and nothing is on the line.
+	_track.visible = not (rests and _bar == null and not _playing and not _landing and _splash <= 0.0)
+	_again.focus_mode = Control.FOCUS_NONE if rests else Control.FOCUS_ALL
+	if rests:
+		if not _playing and not _landing and _splash <= 0.0:
+			_again.show()
+		if held:
+			_focus_next()
+
+
+## One drop for each fish the water still has today: full ones are filled, the rest are outlines.
+func _draw_drops() -> void:
+	var left: int = Fishing.rest_after() - Fishing.landed_today(GameState, GameState.local_player_id,
+		Fishing.water_here(GameState, GameState.local_player_id, _spot))
+	for i: int in Fishing.rest_after():
+		var at := Vector2(i * DROP_STEP_PX + 5, 10)
+		var drop := PackedVector2Array([at + Vector2(0, -10), at + Vector2(4, -2), at + Vector2(3, 3), at + Vector2(0, 5),
+			at + Vector2(-3, 3), at + Vector2(-4, -2)])
+		if i < left:
+			_drops.draw_colored_polygon(drop, ScopeTheme.TEAL)
+		drop.append(drop[0])
+		_drops.draw_polyline(drop, ScopeTheme.CARD_INK_MUTED, 1.0)
+
+
 ## Hidden art takes no space on a cast, a miss or a bottle note.
 func _build_catch(column: VBoxContainer) -> void:
 	var line := HBoxContainer.new()
@@ -438,6 +525,9 @@ func _open_log() -> void:
 ## Up and down scroll the log. Focus stays on CLOSE.
 func _input(event: InputEvent) -> void:
 	if PlaytestNotes.is_typing() or is_instance_valid(_over) or is_queued_for_deletion():
+		return
+	if _leaning and event is InputEventJoypadMotion:
+		accept_event()
 		return
 	if event.is_action_pressed(&"ui_cancel"):
 		close()
@@ -523,6 +613,7 @@ func _cast() -> void:
 	_picture.texture = null
 	_water.text = Fishing.water_text(GameState, GameState.local_player_id, _spot)
 	_water.visible = _water.text != ""
+	_feel()
 	var bite: Variant = await FarmCommands.request(&"fish_bite", [_spot])
 	# A reply to an older cast describes a bite the host may have cancelled since.
 	if not is_inside_tree() or is_queued_for_deletion() or mine != _cast_count:
@@ -540,14 +631,17 @@ func _cast() -> void:
 		if bite.get("escaped", false):
 			_hot = false
 			_title.text = Fishing.spot_name(_spot).to_upper()
-		_info.text = str(bite.get("reason", "No bite."))
-		_again.visible = bite.get("escaped", false) or bite.get("retry", false)
+		_again.visible = bite.get("escaped", false) or bite.get("retry", false) or bite.get("resting", false)
+		_feel()
+		# A resting water's line above already says why; where casting stays open, an ordinary fish just passes by.
+		_info.text = "" if _again.disabled else ("Nothing bit that time. Cast again." if bite.get("resting", false) else str(bite.get("reason", "No bite.")))
 		_focus_next()
 		return
 	if not valid_bonus(bite) or not bite.get("style") is String or bite.style not in FishingBar.STYLES or not bite.get("special") is bool \
 			or not bite.get("hot") is bool or not bite.get("level") is int or not bite.get("difficulty") is float:
 		_clear_line("Unknown bite. The line is in.")
 		return
+	_again.hide()
 	_begin(bite, MinigameSettings.mode())
 
 
@@ -656,9 +750,13 @@ func _clear_line(words: String) -> void:
 
 
 func _process(delta: float) -> void:
+	if _leaning and Pads.left_stick().length() < 0.3:
+		_leaning = false
 	if _watch_spot and not Fishing.at_spot(GameState, GameState.local_player_id, _spot):
 		close()
 		return
+	if _tired != null and (GameClock.get_day_index() != _tired_day or Fishing.is_dark() != _tired_dark):
+		_feel()  # a new day, the clock put back, or the night fish came or went
 	if _bag_mode and not _busy and GameClock.get_day_index() != _bag_day:
 		_refill()  # dawn: full prices and a new order
 	if _armed != null and not _busy and Fishing.quote(GameState, GameState.local_player_id, _armed_species) != _armed_deal:
@@ -737,6 +835,7 @@ func _reel() -> void:
 	else:
 		_info.text = str(got.get("reason", "It got away.")) if got is Dictionary else "It got away."
 	_again.visible = true
+	_feel()
 	_focus_next()
 
 
@@ -746,12 +845,14 @@ func _show_catch(catch: Dictionary) -> void:
 		catch["name"],
 		SP811.number(float(catch["length_cm"]), 1), Fishing.weight_text(str(catch["species"]), float(catch["weight_kg"])),
 		SP811.integer(int(catch["stars"]))]
-	if catch.get("released", false):
+	if catch.get("let_go", false):
+		_info.text += ".\nBasket full. Logged and let go. +%d XP" % catch.xp
+	elif catch.get("released", false):
 		_info.text += ".\nBack it goes. Odile writes it down."  # [PLACEHOLDER]
 	else:
 		_info.text += ", worth %s CR." % SP811.integer(int(catch["value"]))
 	var fry: bool = Fishing.species(catch.species).get("page") == "fry"
-	var quick: bool = fry and not catch.get("new", false)
+	var quick: bool = fry and not catch.get("new", false) and not catch.get("released", false)
 	if quick:
 		_info.text = "%s   %s CR   +%s XP" % [catch.name, SP811.integer(catch.value), SP811.integer(catch.get("xp", 2))]
 	elif fry:
@@ -775,6 +876,8 @@ func _show_catch(catch: Dictionary) -> void:
 		var rare: bool = rarity in ["rare", "legendary"]
 		var fresh: bool = catch.get("new", false)
 		_stamp.text = ("New!    " if fresh else "") + (rarity.capitalize() + "!" if rare else "Landed!")
+		if catch.has("xp"):
+			_stamp.text += "    +%s XP" % SP811.integer(int(catch.xp))
 		if rare or fresh:
 			EverydaySounds.ask(&"harvest")
 			_celebrate(_stamp, _info)
@@ -813,7 +916,10 @@ func _focus_next() -> void:
 	if _playing:
 		_track.grab_focus()
 	else:
-		(_again if _again.visible else _close).grab_focus()
+		if _again.visible and _again.disabled:
+			(_buttons.get_child(1) as Control).grab_focus()
+		else:
+			(_again if _again.visible else _close).grab_focus()
 
 
 ## The log or the bag is up; when it closes the pad comes back here.

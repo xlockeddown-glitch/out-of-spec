@@ -39,6 +39,7 @@ func _init() -> void:
 
 func start(slot: int, day: int) -> void:
 	add_child(_sound)
+	_title.text = "Knock-knock stone"
 	_slot = slot
 	_day = day
 	_mode = MinigameSettings.mode()

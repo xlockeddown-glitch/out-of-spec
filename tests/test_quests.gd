@@ -102,7 +102,7 @@ func test_shipped_quests_are_readable() -> String:
 	var ids: Array[String] = []
 	for quest: Dictionary in QuestEngine.quests():
 		ids.append(str(quest["id"]))
-		if not str(quest["kind"]) in ["story", "lab", "personal", "daily"]:
+		if not str(quest["kind"]) in ["story", "lab", "personal", "first", "daily"]:
 			return "%s has a kind the design does not have." % quest["id"]
 		if str(quest["kind"]) in ["lab", "daily"] and int(quest.get("rewards", {}).get("quest_points", 0)) != 0:
 			return "%s: lab and daily quests pay no quest points (section 5.6)." % quest["id"]

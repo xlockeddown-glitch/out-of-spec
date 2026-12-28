@@ -471,7 +471,7 @@ static func _update_one(farm: Node, quest: Dictionary, state: Dictionary, presen
 		state.erase(id)
 	var is_new: bool = not state.has(id)
 	if is_new:
-		if not offers or quest.get("accept", false):
+		if not offers or quest.get("accept", false) or quest.get("kind") == "first":
 			return false
 		if not is_offered(farm, quest, present, owner):
 			# What it waits for can no longer come: closed, and nothing is paid.
@@ -659,7 +659,7 @@ static func _backfill_entry_recipes(farm: Node, quest: Dictionary, rewards: Dict
 		return
 	# A closed offer also records a done day, but has no completed steps.
 	var steps: Variant = entry.get("steps_done", [])
-	if quest.has("closed_when") and steps is Array and (steps as Array).is_empty():
+	if (quest.has("closed_when") or quest.get("kind") == "first") and steps is Array and (steps as Array).is_empty():
 		return
 	_teach_reward_recipes(farm, rewards, known, _reward_participants(entry, known, []), owner)
 
@@ -703,7 +703,10 @@ static func _finish(farm: Node, quest: Dictionary, entry: Dictionary, present: A
 	# Before anything is paid: a reward must not change which ending it is.
 	var line: String = phone_line(ending_line(farm, quest, present, owner))
 	var reward: String = reward_text(quest)
-	_post_phone(farm, "QUEST DONE: %s%s" % [title_sentence(str(quest["title"])), "" if reward == "" else " Reward: %s." % reward], posted, owner)
+	if quest.get("kind") == "first":
+		first_notice(farm, owner, quest, true)
+	else:
+		_post_phone(farm, "QUEST DONE: %s%s" % [title_sentence(str(quest["title"])), "" if reward == "" else " Reward: %s." % reward], posted, owner)
 	var rewards: Dictionary = quest.get("rewards", {})
 	var known: Array[String] = farm._known_players()
 	var participants: Array[String] = _reward_participants(entry, known, present)
@@ -730,6 +733,8 @@ static func _finish(farm: Node, quest: Dictionary, entry: Dictionary, present: A
 			continue
 		for player: String in players:
 			farm.give_skill_xp(skill, int(rewards[key]), player)
+	if quest.get("kind") == "first":
+		return  # No pet, mood, bonus or giver effects.
 	for player: String in players:
 		if player in present and farm.has_method("pet_quest_complete"):
 			farm.pet_quest_complete(player)
@@ -1120,6 +1125,24 @@ static func new_quest_line(giver: String, title: String, said: String, step: Str
 ## "" or what is wrong with a quest as the data file has it. update() leaves
 ## such a quest alone, and tests/test_quests.gd holds the shipped file to this.
 static func data_problem(quest: Dictionary, character: Dictionary = {}) -> String:
+	if quest.get("kind") == "first" or quest.has("first"):
+		var rule: Variant = quest.get("first")
+		if quest.get("kind") != "first" or quest.get("scope") != SCOPE_PLAYER or quest.has("accept") or not rule is Dictionary or quest.get("repeatable", false):
+			return "First finds need a player and a first block."
+		for key: String in ["from", "uses"]:
+			if not _all_text(rule.get(key)) or rule[key].is_empty() or "*" in rule[key]:
+				return "First finds need pickup and use counters."
+		if not quest.get("offer_line") is String or quest.offer_line.strip_edges() == "":
+			return "First finds need a pickup line."
+		if not FabRules.positive_count(rule.get("order")):
+			return "First finds need an order."
+		if not quest.get("steps") is Array or quest.steps.size() != 1 or not quest.steps[0] is Dictionary:
+			return "First finds teach one step."
+		var use: Dictionary = quest.steps[0]
+		if use.get("check") != "counter" or use.get("whose") == WHOSE_FARM or use.get("at_least", 1) != 1 or use.get("ever", false):
+			return "First finds need a single personal use."
+		if use.get("counter") != rule.uses[0] or rule.uses.slice(1) != use.get("also", []):
+			return "The step must count the uses of the find."
 	if quest.has("accept") and not quest["accept"] is bool:
 		return "accept must be true or false."
 	if quest.get("accept", false):
@@ -1209,6 +1232,9 @@ static func data_problem(quest: Dictionary, character: Dictionary = {}) -> Strin
 			return "step '%s' checks probe_read for a read nobody can make." % id
 		if str(step.get("check", "")) == "field_calibrated" and not _names_field_calibration(step):
 			return "step '%s' checks field_calibrated for a calibration nobody can make." % id
+		if step.has("also") and (step.get("check") != "counter" or not _all_text(step.also)
+				or step.also.is_empty() or step.get("counter") in step.also or quest.get("kind") != "first"):
+			return "Extra counters must be distinct first find uses."
 		if step.has(ROVER_FIELD):
 			if str(step.get("check", "")) != "counter" or str(step.get("counter", "")) != ROVER_COUNTER:
 				return "step '%s' names a rover and is not a %s counter." % [id, ROVER_COUNTER]
@@ -1453,15 +1479,154 @@ static func accept_offer(farm: Node, quest: Dictionary, owner: String) -> void:
 	var present: Array[String] = [owner]
 	var own: Dictionary = farm.player_quest_state.get_or_add(owner, {})
 	own[quest["id"]] = _accepted(farm, quest, present, owner)
+	if quest.get("kind") == "first":
+		first_notice(farm, owner, quest, false)
 	_update_one(farm, quest, own, present, false, owner)
 	farm.quests_changed.emit()
+
+
+## Pickups and prior uses are permanent. Only the normal quest entry needs saving.
+static func _knows(farm: Node, who: String, counters: Array) -> bool:
+	for counter: String in counters:
+		if _action_count(farm, counter, who) > 0:
+			return true
+	return false
+
+
+static func _ready_first(farm: Node, quest: Dictionary, who: String) -> bool:
+	if not gates_hold(farm, quest.get("gates", {}), [who], who) or not any_gate_holds(farm, quest, [who], who) \
+			or not offer_holds(farm, quest.get("offer", {}), [who], who):
+		return false
+	match quest.id:
+		"first_stone":
+			return farm.stone >= StonePieces.COSTS.min()
+		"first_fish":
+			# Rick's own first catch comes first, and a fish must be there to sell now: a released
+			# one or one on the wall is not.
+			if farm.quest_state.get("somethings_biting", {}).get("done", -1) < 0:
+				return false
+			for fish: Dictionary in Fishing.fish_items(farm, who):
+				if Fishing.quote(farm, who, fish["species"], fish["id"])["ok"]:
+					return true
+			return false
+		"first_ore":
+			return FabRules.problem(farm, DataManager.get_record(&"fab_recipes", "stone_pickaxe", "recipes"), who) == ""
+		"first_dew":
+			var line: Dictionary = DataManager.get_record(&"trade_rates", "sell_greens", "lines")
+			return TradeRules.problem(farm, line, "sell", 1, who, GameClock.get_day_index()) == ""
+		"first_tin":
+			# Packs feed spice crops only. A planted crop already has its starter.
+			if farm.walk_collectibles.get("nutrient_pack", 0) < 1:
+				return false
+			var day: int = GameClock.get_day_index()
+			for tray: Dictionary in farm.hydro_trays.values():
+				if not HydroRules.is_ready(tray, day) and "feed_nutrient_pack" not in HydroRules.tended(tray) and HydroRules._bonus_ok(tray):
+					return true
+			if farm.hydro_trays.size() >= HydroRules.slot_count(farm.skill_level("hydroponics", who)):
+				return false
+			for crop: Dictionary in DataManager.get_records(&"hydro_crops", "crops"):
+				if not HydroRules.is_spice(crop) or farm.skill_level("hydroponics", who) < crop.min_level:
+					continue
+				if farm.credits >= crop.solution_cost and HydroRules.was_found(farm, crop.item) \
+						and HydroRules.shortage(farm, HydroRules.needs(farm, crop)) == "":
+					return true
+			return false
+	return true
+
+
+## The opening errands (the host's tractor, the opening quests of quest_places.json) say what to
+## do first: a find's card waits until they are done, without a word.
+static func _opening_busy(farm: Node, who: String) -> bool:
+	if who == GameState.HOST_PLAYER_ID and farm.tractor_job < GameState.TRACTOR_JOB_DONE:
+		return true
+	var open: Array[String] = []
+	for row: Dictionary in QuestLog.of(farm, who).open:
+		open.append(str(row.id))
+	for id: Variant in DataManager.get_value(&"quest_places", "opening", []):
+		if str(id) in open:
+			return true
+	return false
+
+
+## One card open at a time, and from day three on one a day (a skip counts too).
+static func _first_blocked(own: Dictionary) -> bool:
+	var day: int = GameClock.get_day_index()
+	for quest: Dictionary in quests():
+		if quest.get("kind") != "first" or data_problem(quest) != "" or not own.has(quest.id):
+			continue
+		var entry: Dictionary = own[quest.id]
+		if entry.done < 0 or (day > 2 and entry.accepted == day):
+			return true
+	return false
+
+
+## Pick the first ready card only on the host, after a pickup or a gate change.
+static func next_first(farm: Node, who: String) -> void:
+	if who == GameState.MANAGER_ID or farm.robots.has(who) or not farm.action_counts.has(who):
+		return
+	if _opening_busy(farm, who):
+		return
+	var own: Dictionary = farm.player_quest_state.get(who, {})
+	if _first_blocked(own):
+		return
+	var next: Dictionary = {}
+	for quest: Dictionary in quests():
+		if quest.get("kind") != "first" or data_problem(quest) != "" or own.has(quest.id):
+			continue
+		var rule: Dictionary = quest.first
+		if not _knows(farm, who, rule["from"]) or _knows(farm, who, rule.uses):
+			continue
+		if (next.is_empty() or rule.order < next.first.order) and _ready_first(farm, quest, who):
+			next = quest
+	if not next.is_empty():
+		accept_offer(farm, next, who)
+
+
+## Settle duplicate cards and newly shipped lessons before the load's first update.
+## Day zero keeps an unseen closure out of today's allowance.
+static func settle_first(farm: Node) -> void:
+	var players: Array = farm.action_counts.keys()
+	for id: String in farm.player_quest_state:
+		if id not in players:
+			players.append(id)
+	for who: String in players:
+		var own: Dictionary = farm.player_quest_state.get(who, {})
+		var opened: bool = false
+		for quest: Dictionary in quests():
+			if quest.get("kind") != "first" or data_problem(quest) != "":
+				continue
+			if own.has(quest.id):
+				if own[quest.id].done < 0:
+					if opened:
+						own[quest.id].steps_done.clear()
+						own[quest.id].done = own[quest.id].accepted
+					opened = true
+				continue
+			if quest.id in farm.quests_known or not farm.action_counts.has(who):
+				continue
+			if _knows(farm, who, quest.first["from"]) or _knows(farm, who, quest.first.uses):
+				var closed: Dictionary = _accepted(farm, quest, [who], who)
+				closed.accepted = 0
+				closed.done = 0
+				own[quest.id] = closed
+				farm.player_quest_state[who] = own
+
+
+## Host: one line in the phone log, as every quest line is. A guest gets it with the log.
+static func first_notice(farm: Node, owner: String, quest: Dictionary, finished: bool) -> void:
+	if FarmCommands.guest:
+		return
+	if finished:
+		farm.post_phone("NEW THINGS: %s done. %s." % [quest.title, reward_text(quest)], owner)
+	else:
+		farm.post_phone("NEW THINGS: %s %s" % [quest.offer_line, quest.steps[0].text], owner)
 
 
 # --- Offering -----------------------------------------------------------------
 
 ## Whether the quest's own gates and its offer hold, and no other quest goes first.
 static func is_offered(farm: Node, quest: Dictionary, present: Array[String], owner: String = "") -> bool:
-	return not QuestQueue.waits(farm, quest) and gates_hold(farm, quest.get("gates", {}), present, owner) and any_gate_holds(farm, quest, present, owner) \
+	return quest.get("kind") != "first" and not QuestQueue.waits(farm, quest) and gates_hold(farm, quest.get("gates", {}), present, owner) and any_gate_holds(farm, quest, present, owner) \
 			and offer_holds(farm, quest.get("offer", {}), present, owner)
 
 
@@ -1696,7 +1861,10 @@ static func check_value(farm: Node, step: Dictionary, present: Array[String], ow
 				return int((farm.rover_repairs as Dictionary).get(farm.rover_for(owner if owner != "" else GameState.HOST_PLAYER_ID), 0))
 			# `whose` farm: every player's doing counts, in a player's own quest too.
 			if owner != "" and str(step.get("whose", "")) != WHOSE_FARM:
-				return _action_count(farm, str(step.get("counter", "")), owner)
+				var mine: int = _action_count(farm, str(step.get("counter", "")), owner)
+				for other: String in step.get("also", []):
+					mine += _action_count(farm, other, owner)
+				return mine
 			var total: int = 0
 			for player: String in farm._known_players():
 				total += _action_count(farm, str(step.get("counter", "")), player)
@@ -2152,6 +2320,13 @@ static func player_quests() -> Dictionary:
 	return out
 
 
+static func _has_open_first(own: Dictionary) -> bool:
+	for quest: Dictionary in quests():
+		if quest.get("kind") == "first" and own.get(quest.id, {}).get("done") == -1:
+			return true
+	return false
+
+
 ## What `player_id` has of their own quests here, as it travels in their file:
 ## quest id -> { done, steps (ids of the steps done), counts (step id -> the
 ## highest count reached) }.
@@ -2164,6 +2339,11 @@ static func travelling(farm: Node, player_id: String) -> Dictionary:
 			continue
 		var entry: Dictionary = own[id]
 		out[id] = { "done": int(entry["done"]) >= 0, "steps": (entry["steps_done"] as Array).duplicate(), "counts": (entry["shown"] as Dictionary).duplicate() }
+	# A use before the first pickup teaches the player too. Action counts stay
+	# on this farm, so carry that knowledge as an unpaid closure.
+	for quest: Dictionary in quests():
+		if quest.get("kind") == "first" and not own.has(quest.id) and data_problem(quest) == "" and _knows(farm, player_id, quest.first.uses):
+			out[quest.id] = {"done": true, "steps": [], "counts": {}}
 	return out
 
 
@@ -2193,7 +2373,19 @@ static func take_brought(farm: Node, player_id: String, brought: Dictionary) -> 
 		var moved: bool = false
 		if theirs.get("done") == true or _all_brought(quest, theirs):
 			entry["done"] = GameClock.get_day_index()
+			if quest.get("kind") == "first":
+				if is_new:
+					entry.accepted = 0
+				if theirs.get("steps") is Array and quest.steps[0].id in theirs.steps:
+					entry.steps_done = [quest.steps[0].id]
+				else:
+					entry.done = entry.accepted
 			moved = true
+		elif quest.get("kind") == "first" and is_new:
+			# An imported open card must not displace a farm's open card.
+			# The same gates as a card that starts here; if it is refused it can still come later.
+			moved = not _has_open_first(own) and not _knows(farm, player_id, quest.first.uses) and not _opening_busy(farm, player_id) \
+					and not _first_blocked(own) and _ready_first(farm, quest, player_id)
 		else:
 			moved = _take_steps(farm, quest, entry, theirs, player_id, is_new)
 		if moved:

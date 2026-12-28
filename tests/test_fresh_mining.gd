@@ -356,7 +356,10 @@ func _pages() -> String:
 	room.area = WalkArea.get_area(MineCrawl.ID)
 	var page := MiningUI.new()
 	root.add_child(page)
+	var ask: bool = MinigameSettings.ask_before_quick()
+	MinigameSettings.set_ask_before_quick(false)
 	page.start(room, room.area.nodes[0])
+	MinigameSettings.set_ask_before_quick(ask)
 	if not page._closed or calls != [&"mine_start", &"mine_cancel"]:
 		why = "Lost start."
 	room.free()
@@ -508,7 +511,9 @@ func test_load_or_close_ignores_late_start_and_finish() -> String:
 				page._finish(900)
 				GameState.farm_loaded.emit()
 			else:
-				page.start(room, room.area.nodes[0])
+				page._scene = room
+				page._node = room.area.nodes[0]
+				page._start_mine()
 				page.close()
 			delayed.emit()
 			if not page._closed or page._bar != null or RoverController.input_blocked != blocked or FarmCommands._waiting:

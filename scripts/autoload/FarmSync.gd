@@ -28,7 +28,7 @@ const TOGETHER: Dictionary = {
 ## their row. If none of a row came, its check is left out: it passed when they did.
 const READ_APART: Array[Array] = [["dug"], ["dug_paid"], ["found_blocks"], ["plantings"], ["action_counts"], ["house_state"],
 	["walk_areas"], ["npc_moods"], ["npc_bonds"], ["player_quest_state"], ["river_state"], ["quest_state", "beacons_placed", "hullabaloo_state", "breakfast_stage"],
-	["fish_log", "fish_bags", "fish_paid", "fish_next_id", "fish_market"]]
+	["fish_log", "fish_bags", "fish_paid", "fish_next_id", "fish_market", "fish_tired"]]
 ## What a farm holds besides its saved variables.
 const BESIDES: Array[String] = ["world_seed", "rng_state", "sensors"]
 ## update_part(): the part does not fit this copy, so the whole farm is needed.
@@ -59,6 +59,7 @@ const SHOWN_BY: Dictionary = {
 	&"kites_changed": ["kite_books", "kite_best", "kite_air"],
 	&"star_pictures_changed": ["star_finds", "star_night", "star_board"],
 	&"snow_play_changed": ["snow_play"],
+	&"mug_trays_changed": ["mug_trays"],
 	&"knock_stones_changed": ["knock_stones"],
 	&"old_shapes_changed": ["old_shapes"],
 	&"crockery_changed": ["crockery"],
@@ -82,6 +83,7 @@ const SHOWN_BY: Dictionary = {
 	&"hydro_changed": ["hydro_trays"],
 	&"trade_changed": ["trade_day", "trade_log"],
 	&"fish_market_changed": ["fish_market"],
+	&"fish_tired_changed": ["fish_tired"],
 	&"prospecting_changed": ["prospect_log"],
 	&"deimos_cache_changed": ["deimos_cache"],
 	&"test_pod_changed": ["test_pod"],
@@ -189,7 +191,7 @@ const SHOWN_BY: Dictionary = {
 ## Shown fields that farm_to_dict() leaves out (just for this visit); update() adds them to "before".
 const VISIT_ONLY: Array[String] = ["maybe_holder", "well_crew", "hut_holder", "kite_air", "gnat_jars", "fetch_runs", "pitch_runs"]
 ## These also show the day.
-const SHOW_THE_DAY: Array[StringName] = [&"skipping_changed", &"nails_changed", &"snow_play_changed", &"knock_stones_changed", &"old_shapes_changed", &"forage_changed", &"meetings_changed", &"npc_moods_changed", &"molt_changed", &"enclosures_changed", &"fissures_changed", &"jobs_changed", &"larder_changed", &"maybe_changed", &"marmalade_changed", &"drift_exposure_changed", &"door_changed", &"groundfall_changed", &"transfer_changed", &"credential_changed", &"sticks_changed", &"certainty_changed", &"quiet_changed", &"recal_changed", &"line_changed", &"star_pictures_changed"]
+const SHOW_THE_DAY: Array[StringName] = [&"skipping_changed", &"nails_changed", &"snow_play_changed", &"mug_trays_changed", &"knock_stones_changed", &"old_shapes_changed", &"forage_changed", &"meetings_changed", &"npc_moods_changed", &"molt_changed", &"enclosures_changed", &"fissures_changed", &"jobs_changed", &"larder_changed", &"maybe_changed", &"marmalade_changed", &"drift_exposure_changed", &"door_changed", &"groundfall_changed", &"transfer_changed", &"credential_changed", &"sticks_changed", &"certainty_changed", &"quiet_changed", &"recal_changed", &"line_changed", &"star_pictures_changed"]
 ## The variables some of them carry.
 const CARRIES: Dictionary = {
 	&"molt_changed": ["molt_progress", "molt_stage"], &"silk_changed": ["optical_silk_spools"],

@@ -28,11 +28,24 @@ func _stop_game() -> void:
 func start(scene: WalkAreaScene, node: Dictionary) -> void:
 	_scene = scene
 	_node = node
+	if MinigameSettings.ask_before_quick() and MinigameSettings.mode() != MinigameSettings.Mode.OFF:
+		var why: String = HandMining.problem(GameState, node, GameState.local_player_id)
+		if why != "":
+			close(why)
+			return
+		begin_ready("Mine deposit", "%s or click to swing." % Controls.prompt(&"interact"), _start_mine)
+	else:
+		_start_mine()
+
+
+func _start_mine() -> void:
+	if _closed:
+		return
 	_pending = true
 	var mode: int = MinigameSettings.mode()
 	var off: bool = mode == MinigameSettings.Mode.OFF
 	_waiting = FarmCommands.guest
-	var answer: Variant = await FarmCommands.request(&"mine_start", [scene.area.id, node.id, mode])
+	var answer: Variant = await FarmCommands.request(&"mine_start", [_scene.area.id, _node.id, mode])
 	if not _accepted(answer):
 		return
 	if answer.get("style") == "plain":
@@ -79,6 +92,8 @@ func _input(event: InputEvent) -> void:
 		accept_event()
 		close()
 		return
+	if handle_ready_input(event):
+		return
 	if event is InputEventJoypadMotion:
 		accept_event()
 		return
@@ -106,7 +121,7 @@ func _process(delta: float) -> void:
 	if _scene != null and (_scene._leaving or _scene._dist(_scene.area.cell_to_world(_node.cell)) > WalkAreaScene.REACH_M):
 		close()
 		return
-	if _bar == null:
+	if tick_ready() or _bar == null:
 		return
 	var beat: int = _bar.index
 	var gap: float = _bar.gap()

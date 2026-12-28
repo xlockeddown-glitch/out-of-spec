@@ -65,6 +65,8 @@ static func problem(cell: Vector2i, kind: int, pieces: Dictionary[Vector2i, int]
 		return SurveyNails.KEEP
 	if RiverPumpSite.on_footprint(cell):  # slice 389
 		return RiverPumpSite.DIG_REFUSAL
+	if cell == Terrain.cell_at(Fishing.DINER):
+		return Fishing.COUNTER_CLEAR
 	if Fishing.on_bench(cell):
 		return Fishing.BENCH_REFUSAL
 	if GroundfallCamp.on_footprint(cell):  # slice 416

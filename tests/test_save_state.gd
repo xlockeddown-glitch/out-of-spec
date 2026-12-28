@@ -37,6 +37,7 @@ func _play(gs: GameStateScript, from_day: int, days: int) -> void:
 
 func _worn() -> GameStateScript:
 	var gs: GameStateScript = _make_state()
+	Fishing._set_landed(gs, "player_1", "west_river_lake", GameClock.get_day_index(), 6)
 	gs.buy_standard("reference_gauge")
 	gs.park_rover("rover_1", Transform3D(Basis(Vector3.UP, 0.1 + 0.2), Vector3(1.1, 2.2, 3.3)))
 	gs.mined_fissures[&"FissureA"] = 2
@@ -80,6 +81,8 @@ func test_every_variable_is_saved_or_named_as_not() -> String:
 		problems.append("Old farms need clear snow.")
 	if "old_shapes" not in gs.SAVED_LATER or gs.farm_to_dict().get("old_shapes") != {}:
 		problems.append("Old farms need an empty sand bed.")
+	if "mug_trays" not in gs.SAVED_LATER or gs.farm_to_dict().get("mug_trays") != {}:
+		problems.append("Old farms start with no mugs returned.")
 	if "knock_stones" not in gs.SAVED_LATER or gs.farm_to_dict().get("knock_stones") != {}:
 		problems.append("Old farms start with no knock-knock stones opened.")
 	if "crockery" not in gs.SAVED_LATER or gs.farm_to_dict().get("crockery") != {}:

@@ -387,6 +387,8 @@ func test_the_days_sales_are_saved_and_checked() -> String:
 	# A day without its sales would take a fish and then stop before paying.
 	for bad: Variant in [5, [], { "day": 3 }, { "sold": {} }, { "day": -1, "sold": {} }, { "day": "x", "sold": {} }, { "day": NAN, "sold": {} }, { "day": 3, "sold": 3 },
 			{ "day": 3, "sold": { HOST: 3 } }, { "day": 3, "sold": { 2: {} } }, { "day": 3, "sold": { HOST: { "tilapia": -1 } } },
+			{"day": 3, "sold": {}, "plate": {HOST: 1}}, {"day": 3, "sold": {}, "dishes": {HOST: {"fish_fry": 7}}},
+			{"day": 3, "sold": {}, "plate": []}, {"day": 3, "sold": {}, "dishes": {HOST: {"nope": 1}}},
 			{ "day": 3, "sold": { HOST: { "tilapia": "2" } } }, { "day": 3, "sold": { HOST: { 4: 1 } } }]:
 		data["fish_market"] = bad
 		if gs.farm_dict_problem(data) == "":
@@ -394,7 +396,11 @@ func test_the_days_sales_are_saved_and_checked() -> String:
 	# A forgotten guest's sales go with them.
 	gs.guest_ids["h"] = OTHER
 	gs.sell_fish(kind, _give(gs, OTHER, kind), 1, OTHER)
+	gs.fish_market.plate = {OTHER: kind}
+	gs.fish_market.dishes = {OTHER: {"fish_fry": 2}}
 	gs._forget_a_guest([HOST] as Array[String])
+	if gs.fish_market.plate.has(OTHER) or gs.fish_market.dishes.has(OTHER):
+		problems.append("A forgotten guest left orders behind.")
 	if (gs.fish_market["sold"] as Dictionary).has(OTHER) or not (gs.fish_market["sold"] as Dictionary).has(HOST):
 		problems.append("Only the forgotten guest's sales should go.")
 	again.free()
@@ -618,8 +624,8 @@ func test_the_bag_screen_sells_one_and_asks_twice_for_the_rest() -> String:
 	if (ui._rows.get_parent() as ScrollContainer).scroll_vertical != 0:
 		problems.append("The bag should open on its first row.")
 	var sells: Array[Button] = _buttons(ui).filter(func(b: Button) -> bool: return b.text.begins_with("SELL  "))
-	if sells.size() != 16 or ui.get_viewport().gui_get_focus_owner() != sells[0]:
-		problems.append("Every fish should have a SELL button, with the pad on the first.")
+	if sells.size() != 16 or ui.get_viewport().gui_get_focus_owner() != ui._close:
+		problems.append("Every fish should have a SELL button, with the pad safe on CLOSE.")
 	var koi_price: int = int(Fishing.quote(GameState, me, "gilded_koi", top)["credits"])
 	if sells.is_empty() or not SP811.integer(koi_price) in sells[0].text:
 		problems.append("The best fish should come first, with today's price.")
@@ -678,3 +684,18 @@ func test_the_pad_comes_back_to_the_fishing_panel_when_the_bag_closes() -> Strin
 			problems.append("The pad was lost after %s closed." % title)
 	ui.free()
 	return "\n".join(problems)
+
+
+func test_most_from_forty_of_one_kind() -> String:
+	var gs := _farm()
+	var problems: Array[String] = []
+	var before: int = gs.credits
+	for i: int in 40:
+		_give(gs, HOST, "canal_king", 10, 210)
+	if gs.sell_fish("canal_king", "", 39, HOST).ok or Fishing.counter_quote(gs, HOST, "truck", "fish:canal_king").ok:
+		problems.append("Legends must go one at a time by phone.")
+	for row: Dictionary in Fishing.fish_items(gs, HOST):
+		gs.sell_fish("canal_king", row.id, 1, HOST)
+	if gs.credits - before != 21815:
+		problems.append("Forty ten-star kings paid %d." % (gs.credits - before))
+	return _done(gs, problems)

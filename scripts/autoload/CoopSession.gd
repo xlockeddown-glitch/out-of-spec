@@ -53,7 +53,7 @@ signal pinged(player_id: String, entry: Array)
 signal ping_told(player_id: String, told: Array)
 
 ## Raise it whenever two versions could disagree about the farm or the messages.
-const PROTOCOL: int = 230
+const PROTOCOL: int = 231
 const DEFAULT_PORT: int = 24711
 const MAX_PLAYERS: int = 4
 
@@ -925,6 +925,9 @@ func _guest_read(packet: PackedByteArray) -> bool:
 			return false
 		if message[2] == "knock":
 			if message[3] != str(clampi(message[3].to_int(), 0, Forage.WIDTH * Forage.WIDTH * 10 - 1)) or message[4] not in ["", "tap", "cheer"]:
+				return false
+		elif message[2] == "mug":
+			if not MugTrays.valid_pose(message[3]) or message[4] not in ["", "pick", "cheer"]:
 				return false
 		elif message[2] == "shape":
 			if message[3] != str(clampi(message[3].to_int(), 0, 35)) or message[4] not in ["", "brush", "pick", "cheer"]:

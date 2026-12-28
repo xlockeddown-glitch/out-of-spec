@@ -766,7 +766,7 @@ func _refresh_keys() -> void:
 	_keys_known = true
 	_keys_pad = Controls.shown_pad()
 	_zero_button.text = "ZERO STEERING  [%s]" % Controls.short_prompt(&"rover_zero_steering")
-	_dome_button.text = "ENTER DOME  [%s]" % Controls.short_prompt(&"swap_scene")
+	_dome_button.text = _dome_words()
 	_slot_spool_button.text = "INSTALL SILK SPOOL  [%s]" % Controls.short_prompt(&"install_spool")
 	_wrap_encoder_button.text = "WRAP ENCODER  [%s]" % Controls.short_prompt(&"wrap_encoder")
 	set_loom(_loom_problem)
@@ -835,6 +835,10 @@ func _ready() -> void:
 	_slot_spool_button.pressed.connect(func() -> void: slot_spool_pressed.emit())
 	_wrap_encoder_button.pressed.connect(func() -> void: wrap_encoder_pressed.emit())
 	_dome_button.pressed.connect(func() -> void: enter_dome_pressed.emit())
+	_dome_button.gui_input.connect(func(event: InputEvent) -> void:
+		if _dome_button.disabled and ((event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) or event.is_action_pressed(&"ui_accept")):
+			QuestGuide.lead_to(QuestGuide.DOME_DOOR)
+			enter_dome_pressed.emit())
 	_loom_button = Button.new()
 	_loom_button.name = "LoomButton"
 	_loom_button.focus_mode = Control.FOCUS_NONE
@@ -2238,10 +2242,20 @@ func set_battery(charge: float) -> void:
 	_show_readings()
 
 
-## Slice 443: ENTER DOME is gray while the airlock would refuse, as for someone on foot.
-func set_dome_usable(usable: bool) -> void:
+func _dome_words() -> String:
+	return "ENTER DOME  [%s]" % Controls.short_prompt(&"swap_scene")
+
+
+## Slice 443: ENTER DOME is gray while the airlock would refuse, as for someone too far away.
+func set_dome_usable(usable: bool, away_line: String = "") -> void:
 	if _dome_button.disabled == usable:
 		_dome_button.disabled = not usable
+	var want: String = _dome_words() if usable or away_line == "" else away_line
+	if _dome_button.text != want:
+		_dome_button.text = want
+	var tip: String = "" if usable or away_line == "" else "Point arrow to dome door"
+	if _dome_button.tooltip_text != tip:
+		_dome_button.tooltip_text = tip
 
 
 ## No rover here to read.

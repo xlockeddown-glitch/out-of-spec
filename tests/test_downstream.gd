@@ -451,7 +451,7 @@ func test_the_old_one_bites_until_landed_and_a_full_bag_keeps_it() -> String:
 		if why != "":
 			return why
 		# Every fish in the bag beats any the lake can give, so the Old One is always the worst of them.
-		for i: int in Fishing.BAG_CAP:
+		for i: int in 40:
 			Fishing.record_catch(farm, HOST, {"species": DownstreamCase.OLD_ONE, "length_cm": 900.0, "weight_kg": 90.0, "stars": Fishing.MAX_STARS})
 		_walk(HOST, _lake())
 		# One that is let slip leaves the next bite to the Old One.
@@ -465,7 +465,7 @@ func test_the_old_one_bites_until_landed_and_a_full_bag_keeps_it() -> String:
 		_to_rill(HOST)
 		if DownstreamCase.old_one_choices(farm, HOST) != (["release", "keep"] as Array[String]):
 			return "A full bag must not lose the Old One."
-		return "" if (farm.fish_bags[HOST][DownstreamCase.OLD_ONE] as Array).size() == Fishing.BAG_CAP else "The bag keeps its limit."
+		return "" if (farm.fish_bags[HOST][DownstreamCase.OLD_ONE] as Array).size() == 41 else "The Old One should displace no fish."
 	)
 
 
@@ -633,14 +633,16 @@ func test_the_old_one_keeps_to_the_lake_and_leaves_other_fishing_alone() -> Stri
 					continue
 				var usual: Array[String] = Fishing.eligible(here, level)
 				usual.append_array(Fishing.eligible(here, level, Fishing.water(farm, HOST, here), true))
-				for cast: int in 60 if here in ["farm_tank", "aquifer_pool", "frost_hole"] else 5:
+				for cast: int in 60 if here in ["farm_tank", "aquifer_pool", "frost_hole", Fishing.FORD_POOL] else 5:
 					var bite: Dictionary = Fishing.bite(farm, HOST, here)
 					if bite.ok and Fishing.species(bite.species).get("page") == "fry":
 						fry[here] = true
 					if bite.ok == usual.is_empty() or (bite.ok and not bite.species in usual):
 						return "At level %d, %s gave %s." % [level, here, bite]
-		if fry.size() != 4:
-			return "Small fry should bite at the river, the tank, the aquifer and the frost hole: %s" % [fry.keys()]
+		var fry_waters: Array = fry.keys()
+		fry_waters.sort()
+		if fry_waters != ["aquifer_pool", "farm_tank", Fishing.FORD_POOL, "frost_hole", Fishing.WEST_RIVER]:
+			return "Small fry should bite at the river, the ford, the tank, the aquifer and the frost hole: %s" % [fry_waters]
 		# Where the one who casts stands is what counts, not where a friend does.
 		farm.player_skill_xp.erase(HOST)
 		_walk(HOST, WestRiver.bridge_at())

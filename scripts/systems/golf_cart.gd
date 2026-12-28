@@ -8,7 +8,7 @@ const SITE := Rect2i(4, -6, 5, 3)
 const SEAT := Vector3(0.36, 0.62, 0.21)
 const REACH := 2.8
 const OUT := "Get out of the cart first."
-const ALLOWED := [&"drive_cart", &"npc_conversation", &"npc_prompt", &"npc_choose", &"npc_offer_seen", &"talk_to_npc",
+const ALLOWED := [&"drive_cart", &"skip_first", &"npc_conversation", &"npc_prompt", &"npc_choose", &"npc_offer_seen", &"talk_to_npc",
 	&"accept_mood_quest", &"decline_mood_quest", &"report_place", &"read_farm_board", &"read_station_log",
 	&"book_shuttle", &"book_expedition", &"book_long_haul", &"go_to_bed", &"get_up", &"use_airlock"]
 const KEEP := "Leave room for the carts."
@@ -153,7 +153,7 @@ static func covers(t: Transform3D, cell: Vector2i) -> bool:
 
 
 static func solids_for(farm: Node) -> Array[Rect2]:
-	var solids := Structures.fixed_solids(farm.world_seed, GameState.BOULDERS.filter(farm.is_boulder_broken))
+	var solids := Structures.fixed_solids(farm.world_seed, GameState.BOULDERS.filter(farm.is_boulder_broken), Fishing.counter(farm))
 	for prop: Dictionary in BigScatter.props(farm.world_seed):
 		solids.append(Structures._box_rect(prop.at, flat(prop.size) * 0.5))
 	return solids

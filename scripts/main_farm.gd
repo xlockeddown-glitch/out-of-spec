@@ -35,8 +35,6 @@ var _prompt_said_at: int = 0
 const PROMPT_AGAIN_MS: int = 3000
 ## How near (x, z) a walker stands to a placed prop to read it [PLACEHOLDER].
 const PROP_REACH_M: float = 2.5
-## This near the dome's door, E on foot answers for the door [PLACEHOLDER].
-const DOME_DOOR_REACH_M: float = 4.0
 const VERB_LOOK: String = "Look"  # [PLACEHOLDER]
 const SENTINEL_QUEST: String = "masa_sticky_catch"
 const SENTINEL_LINE: String = "npcs/masa/quests/masa_sticky_catch_out"
@@ -205,6 +203,7 @@ var _gnats: GnatView
 var _kites: KiteView
 var _snow: SnowPlayView
 var _knocks: KnockStonesView
+var _mugs: MugTraysView
 var _sand: OldShapesView
 var _forage: ForageView
 var _glints: PickupGlint
@@ -224,6 +223,7 @@ var _tractor_look_left: float = 0.1
 var _animals: WildAnimals
 ## Slice 372: Bram and Dr. Lin walking their rounds on the farm.
 var _npc_view: NpcView
+var _diner: Node3D
 var _coffee_truck_view: CoffeeTruckView
 var _pet_followers: Dictionary = {}
 var _bram_line: String = ""
@@ -354,6 +354,8 @@ func _ready() -> void:
 		_leave_burrow_end()
 	elif SingingCave.take_arrival():
 		_leave_cave()
+	elif not FarmCommands.guest:  # a guest waits for the host's word on where they stand
+		GameState.stand_at_dome_door(GameState.local_player_id)
 	_sync_other_rovers()
 	GameState.rovers_changed.connect(_sync_other_rovers)
 	GameState.farm_loaded.connect(_on_farm_loaded_rovers)
@@ -541,6 +543,8 @@ func _ready() -> void:
 	_knocks = KnockStonesView.new()
 	_knocks.forage = _forage
 	$WorldView/WorldViewport/World.add_child(_knocks)
+	_mugs = MugTraysView.new()
+	$WorldView/WorldViewport/World.add_child(_mugs)
 	$WorldView/WorldViewport/World/Sun.daylight_changed.connect(_forage.refresh)
 	var stone_view := StonePiecesView.new()
 	stone_view.name = "StonePieces"
@@ -660,12 +664,12 @@ func _ready() -> void:
 	_gnats.can_show = _hud.is_visible_in_tree
 	$WorldView/WorldViewport/World.add_child(_gnats)
 	# The views have already connected, so the batch sees the same rows as the drawings.
-	var capacity := 3 + KnockStones.COUNT + SurveyNails.COUNT + BottleView.Rules.HOURS.size() + SkipRound.View.Rules.COUNT + GnatView.TIPS.size()
+	var capacity := 3 + MugTrays.COUNT + KnockStones.COUNT + SurveyNails.COUNT + BottleView.Rules.HOURS.size() + SkipRound.View.Rules.COUNT + GnatView.TIPS.size()
 	for spec: Dictionary in Forage.KINDS.values():
 		capacity += spec.spots
 	_glints = PickupGlint.new(capacity, _show_pickups)
 	$WorldView/WorldViewport/World.add_child(_glints)
-	for changed: Signal in [GameState.knock_stones_changed, GameState.old_shapes_changed, GameState.forage_changed, GameState.nails_changed, GameState.bottles_changed,
+	for changed: Signal in [GameState.mug_trays_changed, GameState.knock_stones_changed, GameState.old_shapes_changed, GameState.forage_changed, GameState.nails_changed, GameState.bottles_changed,
 			GameState.skipping_changed, GameState.gnats_changed]:
 		changed.connect(_glints.refresh)
 	_umbra_sun_card.pings = PingMarkers.make(ZonePresence.FARM, 0, _world_camera, _walkers.pet_target)
@@ -688,6 +692,8 @@ func _ready() -> void:
 	_coffee_truck_view = CoffeeTruckView.make()
 	_coffee_truck_view.local_spots = _coffee_truck_guard_spots
 	$WorldView/WorldViewport/World.add_child(_coffee_truck_view)
+	_diner = preload("res://scripts/world/diner_counter.gd").new()
+	$WorldView/WorldViewport/World.add_child(_diner)
 	# The walking Bram is the one Bram: hide the one drawn standing in the bay model and
 	# its greybox stand-ins (hidden with the model loaded, but not when it fails to).
 	var bay_model: ModelSlot = _bram_bay.get_node_or_null(^"Visual") as ModelSlot
@@ -1151,7 +1157,8 @@ func _farm_target() -> Dictionary:
 		return sale
 	if CoopWalkers.is_riding(GameState.local_player_id):
 		var water: Dictionary = _frost_pool_in_reach()
-		if not water.is_empty():
+		# A rover wades the ford: its own verbs stay.
+		if not water.is_empty() and water.get("spot") != Fishing.FORD_POOL:
 			return {"at": water.at, "verb": Fishing.GET_OUT, "action": &"get_out_in"}
 		var id := CoopWalkers.riding_rover(GameState.local_player_id)
 		if id.begins_with("cart_"):
@@ -1172,8 +1179,10 @@ func _farm_target() -> Dictionary:
 		# 6 m: one of those further off than what is beside the walker leaves E to it. Getting in
 		# keeps its own key.
 		var beside: Dictionary = _frost_pool_or_npc()
-		if beside.is_empty():
-			beside = _prop_target()
+		if beside.is_empty() or beside.get("spot") == Fishing.FORD_POOL:
+			var prop: Dictionary = _prop_target(beside)
+			if not prop.is_empty():
+				beside = prop
 		var beside_first: bool = not beside.is_empty() and not _rover_nearer_than(_away_m(beside))
 		var find: Dictionary = _forage.target() if _forage != null else {}
 		# With a full pack a find on its own still shows its prompt (E gives the no-room line), but it
@@ -1190,6 +1199,14 @@ func _farm_target() -> Dictionary:
 		if not stone.is_empty() and not _rover_nearer_than(_away_m(stone), true) and (find.is_empty() or _away_m(stone) < _away_m(find)):
 			find = stone
 			find_full = false
+		var mug: Dictionary = _mugs.target() if _mugs else {}
+		# The kite rack is offered after the finds, so a mug beside it would hide it: the nearer wins.
+		var kite_rack: Dictionary = _kites.target() if not mug.is_empty() and _kites != null else {}
+		if not mug.is_empty() and (kite_rack.is_empty() or _away_m(mug) < _away_m(kite_rack)) \
+				and not _rover_nearer_than(_away_m(mug), true) and (find.is_empty() or _away_m(mug) < _away_m(find)) \
+				and not GameState.fuel_at_bram_bay(GameState.local_player_id) and _on_foot_key(&"interact") != &"swap_scene":
+			find = mug
+			find_full = false
 		var castle: Dictionary = _castles.target() if _castles != null else {}
 		if not castle.is_empty() and not _rover_nearer_than(_away_m(castle), true) and (find.is_empty() or _away_m(castle) < _away_m(find)):
 			find = castle
@@ -1202,7 +1219,7 @@ func _farm_target() -> Dictionary:
 		# A tie goes to the first target. Ask Ballast for the clock before reopening
 		# its log, and give the log back as soon as the clock is collected.
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_hill_target(), _well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target(), _burrow_target(), _umbra_target(), _somewhere_target(), _liar_target(), _echo_target(), _cupboard_target(), _patch_target(), _snow_bank_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target(), _tray_target()]:
+		for target: Dictionary in [_dome_door_target(), _hill_target(), _well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _diner.target() if _diner != null else {}, _bridge_target(), _vote_target(), _quiet_target(), _burrow_target(), _umbra_target(), _somewhere_target(), _liar_target(), _echo_target(), _cupboard_target(), _patch_target(), _snow_bank_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target(), _tray_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		# A find takes E only when it is nearer than everything else here. A full pack leaves it lying,
@@ -1308,7 +1325,10 @@ func _farm_target() -> Dictionary:
 		if _rover_on_a_pad():
 			return _frost_pool_target()
 		var near: Dictionary = _frost_pool_or_npc()
-		return near if not near.is_empty() else _claim_sight_target()
+		if not near.is_empty():
+			return near
+		var door_target: Dictionary = _dome_door_target()
+		return door_target if not door_target.is_empty() else _claim_sight_target()
 	return {"at": pad.global_position, "verb": VerbPrompt.verb_of(pad), "action": &"interact"}
 
 
@@ -1320,20 +1340,27 @@ func event_fuel_target() -> Dictionary:
 ## Slice 372: the frost pool's verb, or else talking to Bram or Dr. Lin when one is near.
 func _frost_pool_or_npc() -> Dictionary:
 	var frost_pool: Dictionary = _frost_pool_target()
+	if frost_pool.get("spot") == Fishing.FORD_POOL:
+		var talk: Dictionary = _npc_target()
+		if not talk.is_empty() and _away_m(talk) <= frost_pool.away_m:
+			return talk
 	return frost_pool if not frost_pool.is_empty() else _npc_target()
 
 
 ## The placed prop nearest to this player on foot, within PROP_REACH_M, as {at, verb,
 ## action, prop}, or {}. Last of all: a frozen pool or a person in reach keeps E.
-func _prop_target() -> Dictionary:
-	if not is_inside_tree() or not CoopWalkers.on_foot() or not _frost_pool_or_npc().is_empty():
+func _prop_target(beside: Dictionary = {}) -> Dictionary:
+	if not is_inside_tree() or not CoopWalkers.on_foot():
+		return {}
+	var near: Dictionary = _frost_pool_or_npc() if beside.is_empty() else beside
+	if not near.is_empty() and near.get("spot") != Fishing.FORD_POOL:
 		return {}
 	var standing: Variant = GameState.standing_at(GameState.local_player_id)
 	if not standing is Vector3:
 		return {}
 	var me := Vector2((standing as Vector3).x, (standing as Vector3).z)
 	var best: Inspectable = null
-	var best_m: float = PROP_REACH_M
+	var best_m: float = minf(PROP_REACH_M, near.get("away_m", INF))
 	for prop: Inspectable in get_tree().get_nodes_in_group(Inspectable.GROUP):
 		var away_m: float = prop.away_from(me)
 		if prop.enabled and prop.is_visible_in_tree() and is_ancestor_of(prop) and away_m <= best_m:
@@ -2077,6 +2104,14 @@ func _short_target() -> Dictionary:
 	return {"at": ClaimPatch.ground(use["at"]) + Vector3.UP, "verb": use["verb"], "action": &"interact", "short": true}
 
 
+func _dome_door_target() -> Dictionary:
+	# While Bram's job at this door waits, E is his (_on_foot_key); Tab still goes in.
+	if not _door_target().is_empty() or not GameState.dome_door_check(GameState.local_player_id).ok:
+		return {}
+	var door: Vector2 = GameState.dome_door_spot()
+	return {"at": ClaimPatch.ground(door) + Vector3.UP, "verb": "Enter dome", "action": &"swap_scene", "dome_door": true}
+
+
 ## Slice 405: E on foot at the dome door, once Bram has asked about it.
 func _door_target() -> Dictionary:
 	if not CoopWalkers.on_foot() or DoorGreaseUI.reach_problem() != "":
@@ -2410,6 +2445,9 @@ func _show_pickups(signs: PickupGlint) -> void:
 	# A pickup just changed the finds, so the old choice may be stale.
 	_pickup_target = verb_target()
 	_forage.mark_finds(signs, foot, _pickup_target)
+	for slot: int in _mugs.left:
+		var point := _mugs.left[slot]
+		signs.mark(ForageView._ground(point), foot, _pickup_target.get("mug") == slot, false, ForageView.lean(point))
 	for slot: int in _knocks.left:
 		var point := _knocks.left[slot]
 		signs.mark(ForageView._ground(point), foot, _pickup_target.get("knock") == slot, false, ForageView.lean(point))
@@ -2431,7 +2469,7 @@ func _show_pickups(signs: PickupGlint) -> void:
 func _chosen_pickup(verb: Dictionary) -> Array:
 	var bottle: int = _bottles.target() if _bottles != null else -1
 	var stone: int = _skipping.beach.target().get("slot", -1) if _skipping != null else -1
-	return [verb.get("knock"), verb.get("shape"), verb.get("forage"), verb.get("nails"), verb.get("gnat"), bottle, stone]
+	return [verb.get("mug"), verb.get("knock"), verb.get("shape"), verb.get("forage"), verb.get("nails"), verb.get("gnat"), bottle, stone]
 
 
 ## Folding the labels leaves every action on its own key.
@@ -2661,7 +2699,8 @@ func _process(delta: float) -> void:
 	_tend_tractor_way(delta)
 	var driving: bool = not CoopWalkers.away_from_own_rover() and not GameState.rover_is_away(_rover.rover_id)
 	_hud.set_driving(driving)
-	_hud.set_dome_usable(not CoopWalkers.away_from_own_rover())
+	var door: Dictionary = GameState.dome_door_check(GameState.local_player_id)
+	_hud.set_dome_usable(door.ok, door.line)
 	_hud.set_clock(GameClock.format_now())
 	_update_build_preview()
 	if GameState.rover_is_away(_rover.rover_id):
@@ -3051,6 +3090,8 @@ func _on_pockets_changed() -> void:
 	for cell: Vector2i in GameState.found_pockets:
 		if not cell in _pockets_told:
 			_pockets_told.append(cell)
+			if Fishing.on_counter(GameState, cell):
+				continue  # moved from under the counter, not dug (RiverSave.clear_counter_ore)
 			_hud.push_log("FOUND AN ORE POCKET: +%s crystal ore" % SP811.integer(OrePocket.ORE))
 
 
@@ -3634,13 +3675,15 @@ func _pick_forage() -> void:
 	if use.has("snow"):
 		_snow.use(use)
 		return
-	if use.has("shape") or use.has("knock"):
-		var page: GatherPanel = KnockUI.new() if use.has("knock") else ShapeUI.new()
+	if use.has("shape") or use.has("knock") or use.has("mug"):
+		var page: GatherPanel = MugUI.new() if use.has("mug") else (KnockUI.new() if use.has("knock") else ShapeUI.new())
 		_hover_hint.get_parent().add_child(page)
 		if _hover_hint.visible:
 			_hover_hint.hide()
 			page.done.connect(_hover_hint.show.unbind(1))
-		if page is KnockUI:
+		if page is MugUI:
+			page.start(use.mug, _mugs.day)
+		elif page is KnockUI:
 			page.start(use.knock, _knocks.day)
 		else:
 			(page as ShapeUI).start(use.shape, _sand.day, use.mastered)
@@ -3660,13 +3703,13 @@ func _input(event: InputEvent) -> void:
 		if _toolbar.switch(event, _world_view.clear_rect(), _bram_bay.rover_inside):
 			get_viewport().set_input_as_handled()
 			return
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _verb_prompt != null and _verb_prompt.visible and _verb_prompt.get_global_rect().has_point(event.position) and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()) and (verb_target().has("castle") or verb_target().has("nails") or (verb_target().has("forage") or verb_target().has("shape") or verb_target().has("knock") or verb_target().has("snow"))):
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _verb_prompt != null and _verb_prompt.visible and _verb_prompt.get_global_rect().has_point(event.position) and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()) and (verb_target().has("castle") or verb_target().has("nails") or (verb_target().has("forage") or verb_target().has("shape") or verb_target().has("knock") or verb_target().has("mug") or verb_target().has("snow"))):
 		get_viewport().set_input_as_handled()
 		CoopWalkers.step_off(GameState.local_player_id)
 		if verb_target().has("castle"):
 			_bucket.open()
 			return
-		if (verb_target().has("forage") or verb_target().has("shape") or verb_target().has("knock") or verb_target().has("snow")):
+		if (verb_target().has("forage") or verb_target().has("shape") or verb_target().has("knock") or verb_target().has("mug") or verb_target().has("snow")):
 			_pick_forage()
 		else:
 			_nails.use()
@@ -3760,6 +3803,8 @@ func _frost_pool_in_reach() -> Dictionary:
 		# Leave the interact key to Odile at the chair.
 		if Fishing.by_pucker(me) and me.distance_to(PuckerCase.ODILE_AT) > PuckerCase.TALK_M:
 			return {"at": at, "verb": "Fish", "spot": Fishing.PUCKER_LAKE, "away_m": maxf(0.0, PuckerLake.shore_m(me))}
+		if Fishing.by_ford(me) and CoopWalkers.is_out_on_farm(GameState.local_player_id):
+			return {"at": at, "verb": "Fish", "spot": Fishing.FORD_POOL, "away_m": Ford.gap_m(me)}
 		return {}
 	var shape: Vector4 = pool["shape"]
 	return {"at": Vector3(shape.x, (at as Vector3).y, shape.y), "verb": "Fish", "spot": "frost_hole",
@@ -3961,6 +4006,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and verb_target().has("door") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 405: the dome door test
 		DoorGreaseUI.open_for(self)
+	elif event.is_action_pressed(&"interact") and verb_target().has("diner") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()
+		preload("res://scripts/ui/buyer_page.gd").open(self, "diner")
 	elif event.is_action_pressed(&"interact") and verb_target().has("coffee") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 425: the Ice Point
 		CoffeeTruckUI.open_for(self, str(verb_target()["coffee"]))
@@ -4026,7 +4074,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and verb_target().has("nails") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_nails.use()
-	elif event.is_action_pressed(&"interact") and (verb_target().has("forage") or verb_target().has("shape") or verb_target().has("knock") or verb_target().has("snow")) and not QuestsUI.other_panel_open(get_tree()):
+	elif event.is_action_pressed(&"interact") and (verb_target().has("forage") or verb_target().has("shape") or verb_target().has("knock") or verb_target().has("mug") or verb_target().has("snow")) and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_pick_forage()
 	elif event.is_action_pressed(&"interact") and verb_target().has("pucker") and not QuestsUI.other_panel_open(get_tree()):
@@ -4165,7 +4213,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			for pressed: StringName in FARM_KEYS + ON_FOOT_REFUSED:
 				if event.is_action_pressed(pressed):
 					get_viewport().set_input_as_handled()
-					_refuse_on_foot(_on_foot_key(pressed))
+					var about: StringName = _on_foot_key(pressed)
+					if about == &"swap_scene":
+						_go_to_dome()
+					else:
+						_refuse_on_foot(about)
 					break
 	elif away and event.is_action_pressed(&"interact"):
 		# The rover is already in the tunnels: joining it is no new trip, so no
@@ -4793,9 +4845,9 @@ func _on_wheels_changed() -> void:
 
 
 func _go_to_dome() -> void:
-	if _refuse_on_foot(&"swap_scene"):
-		return
-	SceneSwitcher.airlock_to(SceneSwitcher.DOME_SCENE)
+	var refusal: String = SceneSwitcher.enter_dome()
+	if refusal != "":
+		_hud.push_log(refusal, true)
 
 
 ## F: out of the stopped rover, back in from nearby, ride another rover, or hop off.
@@ -4943,8 +4995,7 @@ func _refuse_on_foot(action: StringName = &"", arguments: Array = []) -> bool:
 func _on_foot_key(key: StringName) -> StringName:
 	if key != &"interact":
 		return key
-	var door: Vector2 = StationLayout.site_at("cal_lab")
-	if _away_m({"at": Vector3(door.x, 0.0, door.y)}) <= DOME_DOOR_REACH_M:
+	if _door_target().is_empty() and GameState.dome_door_check(GameState.local_player_id).ok:
 		return &"swap_scene"
 	return &"" if _away_m({"at": _rover.global_position}) <= CoopWalkers.REACH_M else key
 

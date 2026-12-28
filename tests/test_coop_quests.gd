@@ -599,8 +599,8 @@ func test_the_shipped_quests_fit_a_record() -> String:
 	farm.player_quest_state["player_2"] = progress
 	var sent := QuestEngine.travelling(farm, "player_2")
 	farm.free()
-	if progress.size() != 65 or sent.size() != 32 or sent.size() > ProfileScript.MOST_PROGRESS:
-		return "Expected 32 of 65 player quests to fit the guest record. Got %d of %d." % [sent.size(), progress.size()]
+	if progress.size() != 70 or sent.size() != 37 or sent.size() > ProfileScript.MOST_PROGRESS:
+		return "Expected 37 of 70 player quests to fit the guest record. Got %d of %d." % [sent.size(), progress.size()]
 	for id: String in progress:
 		if sent.has(id) == QuestEngine.is_daily_id(id):
 			return "Wrong travel rule for %s." % id
