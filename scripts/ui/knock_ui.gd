@@ -20,6 +20,8 @@ var _wedge: Button
 var _sound := AudioStreamPlayer.new()
 var _rest := true
 var _lost := false
+var _shared := false
+var _full := false
 var _age := 0.0
 var _end := -1.0
 var _effect := 0.0
@@ -30,6 +32,7 @@ func _init() -> void:
 	_cancel = &"knock_cancel"
 
 func start(slot: int, day: int) -> void:
+	add_child(_sound)
 	_slot = slot
 	_day = day
 	_mode = MinigameSettings.mode()
@@ -37,9 +40,11 @@ func start(slot: int, day: int) -> void:
 		close.call_deferred("The stone will wait.")
 		return
 	_at = KnockStones.place(GameState, slot, day)
-	for changed: Signal in [GameState.terrain_changed, GameState.stone_changed, GameState.structures_changed, GameState.crops_changed, GameState.well_changed]:
+	if not _at.is_finite():
+		close.call_deferred("The stone will wait.")
+		return
+	for changed: Signal in [GameState.terrain_changed, GameState.stone_changed, GameState.structures_changed, GameState.crops_changed, GameState.nails_changed, GameState.well_changed]:
 		changed.connect(_site_changed)
-	add_child(_sound)
 	var center := _panel.get_parent() as CenterContainer
 	center.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	if size.x > 960:
@@ -107,6 +112,8 @@ func _request() -> void:
 		_wedge.text = "Try again"
 		_wedge.grab_focus()
 	elif starting:
+		var done: Dictionary = KnockStones.today(GameState.knock_stones, _day).get("done", {})
+		_shared = done.values().any(func(slots: Array) -> bool: return _slot in slots)
 		_ticket = reply.ticket
 		_pending = true
 		_cancel_args = [_ticket]
@@ -114,7 +121,8 @@ func _request() -> void:
 		_item = reply.item
 		_mode = reply.mode
 		_next()
-		if reply.full:
+		_full = reply.full
+		if _full:
 			_hint.text = FULL
 	else:
 		_open(reply)
@@ -154,6 +162,7 @@ func _set_wedge() -> void:
 		return
 	if _end >= 0:
 		_end = 3
+		_sound.stop()
 		_wedge.hide()
 		_back.grab_focus()
 		_track.queue_redraw()
@@ -218,11 +227,11 @@ func _process(delta: float) -> void:
 	_rest = _rest and Pads.is_anything_down()
 	_age += delta
 	if _age >= KnockBar.WAIT:
-		close("The stone will wait.")
+		close("The stone will wait." if _end < 0 else "")
 		return
 	var who := GameState.local_player_id
 	if _lost and _ticket and _day == GameState.knock_stones.get("day") and _slot in GameState.knock_stones.done.get(who, []):
-		_open({})
+		_open({"shared": _shared, "full": _full})
 	if _end >= 0:
 		var before := _end
 		_end += delta
@@ -292,7 +301,11 @@ func _draw_track() -> void:
 				_track.draw_circle(p + Vector2.RIGHT.rotated(j * 0.5) * (67 - fx * 76), 13 * fx, ScopeTheme.ENAMEL)
 	if _step:
 		var seam := PackedVector2Array()
-		var growth := clampf(_end / 0.22, 0, 1) if _end >= 0 else (1 - fx / 0.46 if _strike == 5 else 1.0)
+		var growth := 1.0
+		if _end >= 0:
+			growth = clampf(_end / 0.22, 0, 1)
+		elif _strike == 5:
+			growth = 1 - fx / 0.46
 		for i: int in 2 + int(growth * 13):
 			seam.append(mid + Vector2(width * (i - 7) / 8, 34 + (i % 2) * 7))
 		_track.draw_polyline(seam, ScopeTheme.INK, 4 + fx * 6, true)
@@ -319,11 +332,19 @@ func _reveal(c: Vector2, clay: Color) -> void:
 		_track.draw_circle(tiny + Vector2.UP.rotated(roll * TAU) * 12, 5, clay)
 		if t < 2.4:
 			return
-		c.y -= 32
+		_track.draw_set_transform(Vector2(c.x, 37 * _track.size.y / 196), 0, Vector2(0.55, 0.55 * _track.size.y / 196))
+		c = Vector2.ZERO
 	for i: int in 3 + _item % 3:
-		var lean := (i - (2 + _item % 3) * 0.5)
+		var lean := i - (2 + _item % 3) * 0.5
 		var p := c + Vector2(lean * 23, absf(lean) * 8)
-		if _item == 4:
+		if _item == 2:
+			var face := Rect2(p - Vector2(19, 13), Vector2(38, 37))
+			_track.draw_rect(face, tint.darkened(0.25))
+			_track.draw_rect(Rect2(face.position + Vector2.UP * 9, face.size), tint)
+			_track.draw_rect(Rect2(p - Vector2(19, 22), Vector2(38, 10)), tint.lightened(0.4))
+		elif _item == 3:
+			_oval(p + Vector2(lean * 9, -12), Vector2(16, 40 - absf(lean) * 11), tint)
+		elif _item == 4:
 			for layer: int in 4:
 				_oval(p + Vector2.DOWN * layer * 10, Vector2(18 - layer * 2, 15), tint.lightened(0.13 * layer))
 		elif _item in [5, 7]:

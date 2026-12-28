@@ -39,7 +39,18 @@ func refresh() -> void:
 		stone.position = ForageView._ground(at)
 		stone.quaternion = Quaternion(Vector3.UP, ForageView.lean(at))
 		stone.mesh = RoundKit.made("knock%d_%d" % [style, item if open else -1], body.bind(style, item if open else -1))
-		if not open:
+		if open:
+			var spark := RoundKit.node(stone, "Spark", "knock_spark", func(k: RoundKit) -> void:
+				for turn: int in [0, 90]:
+					k.ball(Vector3(0.046, 0.18, 0.046), ScopeTheme.ENAMEL_TOP, Vector3.ZERO, Vector3(0, 0, turn)))
+			spark.position = Vector3(0.38, 0.73, 0)
+			stars.append(spark)
+			if GameSettings.reduced_effects():
+				continue
+			var pulse := spark.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+			pulse.tween_property(spark, "scale", Vector3.ONE * 0.25, 0.85)
+			pulse.tween_property(spark, "scale", Vector3.ONE, 0.85)
+		else:
 			left[slot] = at
 			if forage and item >= 7:
 				stars.append(forage._shimmer(at))
@@ -79,7 +90,22 @@ static func body(k: RoundKit, style: int, item: int) -> void:
 
 static func crystal(k: RoundKit, item: int, at: Vector3 = Vector3.ZERO) -> void:
 	var tint: Color = KnockStones.FINDS[item][2]
+	if item == 4:
+		for layer: int in 4:
+			k.ball(Vector3(0.32 - layer * 0.04, 0.09, 0.42 - layer * 0.06), tint.lightened(layer * 0.14), at + Vector3.UP * layer * 0.05)
+		return
 	for i: int in [-1, 0, 1]:
 		var p := at + Vector3(i * 0.12, 0.06 - abs(i) * 0.05, 0)
-		k.box(Vector3(0.12, 0.24, 0.12), tint, p, Vector3(10, 45, -i * 26))
-		k.box(Vector3.ONE * 0.09, tint.lightened(0.6), p + Vector3(i * 0.04, 0.1, 0), Vector3(0, 0, 45))
+		var turn := Vector3(10, 45, -i * 26)
+		match item:
+			1, 6:
+				k.can(0.08, 0.015, 0.27, tint, p, turn, 6)
+			2:
+				k.box(Vector3.ONE * 0.15, tint, p, turn)
+			3:
+				k.ball(Vector3(0.105, 0.32, 0.16), tint, p, turn)
+			5, 7:
+				k.ball(Vector3(0.15, 0.19, 0.15), tint, p)
+			_:
+				k.box(Vector3(0.12, 0.24, 0.12), tint, p, turn)
+				k.box(Vector3.ONE * 0.09, tint.lightened(0.6), p + Vector3(i * 0.04, 0.1, 0), Vector3(0, 0, 45))
