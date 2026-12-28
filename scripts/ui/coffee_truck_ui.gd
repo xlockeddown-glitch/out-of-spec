@@ -23,6 +23,7 @@ var mode: String = "talk"
 var _blocked_before: bool
 var _focus_before: Control
 var _closing: bool = false
+var _leaning: bool
 var _busy: bool = false
 var _shift: bool = false
 var _shift_token: int = 0
@@ -104,6 +105,7 @@ static func orders_left(player: String) -> int:
 
 
 func _ready() -> void:
+	_leaning = Pads.left_stick().length() > 0.3
 	add_to_group(GROUP)
 	layer = 90
 	_blocked_before = RoverController.input_blocked
@@ -112,6 +114,7 @@ func _ready() -> void:
 	var shade: ColorRect = ColorRect.new()
 	shade.color = Color(0.06, 0.1, 0.09, 0.68)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_force_pass_scroll_events = false
 	shade.add_to_group(QuestsUI.MODAL_GROUP)
 	shade.theme = ScopeTheme.theme()
 	add_child(shade)
@@ -153,6 +156,7 @@ func _ready() -> void:
 	column.add_child(row)
 	if mode == "talk":
 		_button(row, "buy", "Iced coffee  %d CR" % CoffeeOrders.iced_price()).pressed.connect(_buy)
+		_button(row, "sell", "Sell to Maple").pressed.connect(_sell)
 		_button(row, "shift", "Work a shift").pressed.connect(_work_shift)
 	_button(row, "bye", "Bye").pressed.connect(close)
 	_after = HBoxContainer.new()
@@ -188,6 +192,10 @@ func _button(parent: Control, key: String, caption: String) -> Button:
 	var button: Button = PlanBoardUI._button(caption)
 	button.theme_type_variation = ScopeTheme.PHONE_KEY
 	button.add_theme_font_size_override(&"font_size", BODY)
+	var ring := ScopeTheme.focus_box()
+	ring.shadow_size = 0
+	ring.draw_center = false
+	button.add_theme_stylebox_override(&"focus", ring)
 	button.custom_minimum_size.y = 56
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(button)
@@ -224,6 +232,8 @@ func close() -> void:
 
 ## Leaving the counter ends the shift, even between customers.
 func _process(_delta: float) -> void:
+	if _leaning and Pads.left_stick().length() < 0.3:
+		_leaning = false
 	if _closing:
 		return
 	if _shift:
@@ -282,7 +292,7 @@ func _refresh() -> void:
 			_stops.append(button)
 	var focused: Control = get_viewport().gui_get_focus_owner()
 	if not _stops.is_empty() and focused not in _stops:
-		_stops[0].grab_focus()
+		(_buttons["bye"] if _buttons["bye"] in _stops else _stops[0]).grab_focus()
 
 
 ## One line of the card. The ones about now stand out: dark orange and bold.
@@ -306,10 +316,19 @@ func button_for(key: String) -> Button:
 
 func _set_busy(on: bool) -> void:
 	_busy = on
-	for key: String in ["buy", "shift", "bye"]:
+	for key: String in ["buy", "sell", "shift", "bye"]:
 		if _buttons.has(key):
 			_buttons[key].disabled = on
 	_refresh()
+
+
+func _sell() -> void:
+	if _busy or _closing:
+		return
+	var parent := get_parent()
+	_leave()
+	parent.remove_child(self)  # Restore focus and the old input block before the next modal opens.
+	preload("res://scripts/ui/buyer_page.gd").open(parent, "truck")
 
 
 func _buy() -> void:
@@ -411,13 +430,15 @@ func _choose(more: bool) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if PlaytestNotes.is_typing():
+		return
 	if not (event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion or event is InputEventAction):
 		return
 	# The pour has its own keys.
 	if _game != null and _game.is_playing():
 		return
 	get_viewport().set_input_as_handled()
-	if _closing:
+	if _closing or (_leaning and event is InputEventJoypadMotion):
 		return
 	if event.is_action_pressed(&"ui_cancel"):
 		if _after.visible:

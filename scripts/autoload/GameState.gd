@@ -1940,6 +1940,30 @@ func sell_fish(species_id: String, fish_id: String, expected: int, player_id: St
 	return Fishing.sell(self, _player(player_id), species_id, fish_id, expected)
 
 
+## A stale row cannot sell a second helping, even if there are more in the basket.
+func sell_to_buyer(buyer: String, thing: String, expected: int, before: int, day: int, player_id: String = "") -> Dictionary:
+	var who: String = _player(player_id)
+	if FarmCommands.guest or who not in players_present() or who == MANAGER_ID or robots.has(who):
+		return Fishing._no_sale("Only a player at the counter can sell.")
+	if place_of(who) != ZonePresence.FARM or _walkers().is_in_area(who) or _walkers().is_riding(who):
+		return Fishing._no_sale("Walk up to the counter first.")
+	if buyer == "truck":
+		var why: String = _coffee_hatch_problem(who, true)
+		if why != "":
+			return Fishing._no_sale(why)
+	elif buyer == "diner":
+		if not Fishing._near(self, who, Fishing.counter(self), Fishing.COUNTER_REACH):
+			return Fishing._no_sale("Walk up to Dot's counter first.")
+	else:
+		return Fishing._no_sale("That buyer is not here.")
+	var deal: Dictionary = Fishing.counter_quote(self, who, buyer, thing)
+	if not deal.ok:
+		return deal
+	if deal.held != expected or deal.before != before or deal.day != day:
+		return Fishing._no_sale("That order changed. Check the price again.")
+	return Fishing.pay(self, who, deal)
+
+
 ## The next guest is this player. Kept with the farm, so a newcomer never takes
 ## the skills or records of someone who played before.
 var next_player_number: int = 2
@@ -2066,7 +2090,9 @@ func _init() -> void:
 		changed.connect(func() -> void: _pit_known = false)
 	for changed: Signal in [terrain_changed, stone_changed, structures_changed, crops_changed, well_changed]:
 		changed.connect(_check_knock_sites)
-	for changed: Signal in [structures_changed, stone_changed, boulders_changed]:
+	for changed: Signal in [terrain_changed, stone_changed, structures_changed]:
+		changed.connect(_clear_counter_ore)
+	for changed: Signal in [structures_changed, stone_changed, boulders_changed, terrain_changed]:
 		changed.connect(_mark_npc_detours_dirty)
 	for changed: Signal in [farm_loaded, world_seed_changed]:
 		changed.connect(_start_npc_detours_over)
@@ -6151,7 +6177,10 @@ func _forget_a_guest(players: Array[String]) -> void:
 			if player_id in lamp_strings.get("players", {}):
 				lamp_strings = Lamps.without(lamp_strings, player_id)
 				lamps_changed.emit()
-			(fish_market.get("sold", {}) as Dictionary).erase(player_id)
+			var changed_market: bool = fish_market.get("sold", {}).erase(player_id)
+			changed_market = fish_market.get("dishes", {}).erase(player_id) or changed_market
+			if fish_market.get("plate", {}).erase(player_id) or changed_market:
+				fish_market_changed.emit()
 			if (fish_tired.get("landed", {}) as Dictionary).erase(player_id):
 				fish_tired_changed.emit()
 			fuel_in_hand.erase(player_id)
@@ -9109,6 +9138,9 @@ func _age_structures() -> void:
 
 
 func _on_day_started(day: int) -> void:
+	if int(fish_market.get("day", day)) < day:
+		fish_market.clear()
+		fish_market_changed.emit()
 	if not pitch_runs.is_empty():
 		pitch_runs.clear()
 		pitch_changed.emit()
@@ -14332,13 +14364,13 @@ func _ensure_npc_detours() -> void:
 		return
 	_npc_detour_dirty = false
 	var broken: Array[StringName] = BOULDERS.filter(is_boulder_broken)
-	var key: Array = [world_seed, broken, NpcDetours.built_cells(structures, stone_pieces), pit]
+	var key: Array = [world_seed, broken, NpcDetours.built_cells(structures, stone_pieces), Fishing.counter(self), pit]
 	if key == _npc_detour_key:
 		return
 	var fresh: bool = _npc_detour_key.is_empty()
 	_npc_detour_key = key
 	var built: Array[Rect2] = NpcDetours.built_rects(structures, stone_pieces)
-	var fixed: Array[Rect2] = Structures.fixed_solids(world_seed, broken)
+	var fixed: Array[Rect2] = Structures.fixed_solids(world_seed, broken, Fishing.counter(self))
 	var old: Dictionary = _npc_detours
 	_npc_detours = {}
 	for id: String in NpcRounds.ids():
@@ -18588,6 +18620,13 @@ func till(cell: Vector3i, player_id: String = "") -> bool:
 	return true
 
 
+## The diner's counter goes back to its own spot once the ground there is free, and ore under it
+## could then never be dug.
+func _clear_counter_ore() -> void:
+	if not FarmCommands.guest and RiverSave.clear_counter_ore(self) > 0:
+		pockets_changed.emit()
+
+
 ## Whether an ore pocket not yet dug lies at this cell.
 func is_live_pocket(at: Vector2i) -> bool:
 	return not found_pockets.has(at) and (at in OrePocket.cells(world_seed) or at in new_pockets)
@@ -18685,6 +18724,8 @@ func dig_problem(at: Vector2i, cached: bool = false) -> String:
 		return WellRig.PAD_REFUSAL
 	if RiverPumpSite.on_footprint(at):  # slice 389
 		return RiverPumpSite.DIG_REFUSAL
+	if Fishing.on_counter(self, at):  # slice 833: also for an ore pocket
+		return Fishing.COUNTER_CLEAR
 	if Fishing.on_bench(at):  # slice 785: also for an ore pocket
 		return Fishing.BENCH_REFUSAL
 	if stone_pieces.has(at):
@@ -18762,6 +18803,8 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 		return QuillShip.dig_refusal(at)
 	if WellRig.on_pad(well_state, at):  # slice 384
 		return WellRig.PAD_REFUSAL
+	if Fishing.on_counter(self, at):
+		return Fishing.COUNTER_CLEAR
 	if RiverPumpSite.on_footprint(at):  # slice 389
 		return RiverPumpSite.DIG_REFUSAL
 	if Structures.covers_cell(at, structures):
@@ -19104,8 +19147,6 @@ func remove_decor(cell: Vector3i, player_id: String = "") -> String:
 			var species: String = extra.get("species", "")
 			var bags: Dictionary = fish_bags.get(who, {})
 			var bag: Array = bags.get(species, [])
-			if bag.size() >= Fishing.BAG_CAP:
-				return "Make room in the fish bag before removing this trophy."
 			bag.append([extra.get("length_cm"), extra.get("weight_kg"), extra.get("stars"), uid])
 			bags[species] = bag
 			fish_bags[who] = bags

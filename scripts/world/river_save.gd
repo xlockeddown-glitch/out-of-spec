@@ -47,7 +47,7 @@ static func settle(gs: Node) -> int:
 	if way_taken > 0 and gs.is_inside_tree():
 		gs.post_phone(TRUCK_PHONE_TEXT)
 	return taken + moved + pucker + pump_taken + pump_moved + _settle_camp(gs) + _settle_b_shift(gs) \
-		+ _settle_quiet_house(gs) + _settle_quill_ship(gs) + _settle_zero_stone(gs) + _settle_burrow_end(gs) + _settle_umbra_camp(gs) + _settle_crack(gs) + _settle_snow_bank(gs) + way_taken + off_lots
+		+ _settle_quiet_house(gs) + _settle_quill_ship(gs) + _settle_zero_stone(gs) + _settle_burrow_end(gs) + _settle_umbra_camp(gs) + _settle_crack(gs) + _settle_snow_bank(gs) + way_taken + off_lots + _settle_counter(gs)
 
 
 ## Whether a hole on a cell is one to fill for the coffee truck: on its way and not an ore pocket's.
@@ -122,7 +122,51 @@ static func _settle_snow_bank(gs: Node) -> int:
 		gs._lift_to_ground()
 		if gs.is_inside_tree():
 			gs.post_phone(WhiteWalk.line("phone"))
-	var plan: PackedVector2Array = SnowBank.plan()
+	return taken + _rovers_off(gs, SnowBank.plan(), SnowBank.FRONT) + _move_pockets(gs, mine)
+
+
+## The diner's counter (slice 833) is solid, and stands where a save from before it can have ore,
+## a rover or somebody on foot. A cart is moved by GolfCart.parking. Goes last: what else was
+## cleared here decides which of its two spots it takes.
+static func _settle_counter(gs: Node) -> int:
+	var plan: PackedVector2Array = _box_plan(Fishing.counter_box(Fishing.counter(gs)))
+	return clear_counter_ore(gs) + _rovers_off(gs, plan) + _walkers_off(gs, plan)
+
+
+## Ore under the counter in use counts as found, with nothing given, and lies elsewhere at once.
+## This is farm state and not the seed's draw (OrePocket.cells): ore on the spot not in use stays,
+## no other pocket moves, and a guest hears of it like of any pocket.
+static func clear_counter_ore(gs: Node) -> int:
+	var under: Array[Vector2i] = Fishing.counter_cells(Fishing.counter(gs))
+	var count: int = _move_grown(gs, func(cell: Vector2i) -> bool: return cell in under)
+	for cell: Vector2i in under:
+		if gs.found_pockets.has(cell) or not cell in OrePocket.cells(gs.world_seed):
+			continue
+		gs.found_pockets[cell] = true
+		gs.pocket_pending[cell] = GameClock.get_day_index()
+		count += 1
+		if gs.new_pockets.size() >= OrePocket.MAX_NEW:
+			continue
+		var grown: Vector2i = OrePocket.replacement(gs.world_seed, cell, gs.dug, gs.found_pockets, gs.new_pockets, gs.stone_pieces)
+		if grown != OrePocket.NONE:
+			gs.new_pockets.append(grown)
+			gs.pocket_pending.erase(cell)
+	return count
+
+
+static func _box_plan(box: Rect2) -> PackedVector2Array:
+	return PackedVector2Array([box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y)])
+
+
+## Whether what stands at `at` would be against a lamp, a sign or anything else fixed on this farm.
+static func _by_solid(solids: Array[Rect2], at: Vector2, rover_basis: Variant) -> bool:
+	return solids.any(func(box: Rect2) -> bool: return box.grow(Terrain.ROVER_REACH_M + 0.1).has_point(at) and _touches(_box_plan(box), at, 0.1, rover_basis))
+
+
+## Rovers standing in a new solid go to the nearest free ground beside it, and off its `front`.
+static func _rovers_off(gs: Node, plan: PackedVector2Array, front: Vector2 = Vector2.INF) -> int:
+	var count: int = 0
+	var solids: Array[Rect2] = GolfCart.solids_for(gs)
 	for id: Variant in gs.rover_transforms:
 		if id == GameState.TUNNEL_ROVER or gs.rover_is_away(id):
 			continue
@@ -133,9 +177,9 @@ static func _settle_snow_bank(gs: Node) -> int:
 		SurfaceScatter._ensure_big_table(gs.world_seed)
 		for step: int in range(1, 321):
 			var out: Vector2 = at + Vector2.from_angle(TAU * step / 16) * (0.2 + step * 0.04)
-			if out.distance_to(SnowBank.FRONT) < Terrain.ROVER_REACH_M + Walker.RADIUS_M:
+			if out.distance_to(front) < Terrain.ROVER_REACH_M + Walker.RADIUS_M:
 				continue
-			if _touches(plan, out, 0.3, pose.basis) or not _room(gs, out, Terrain.ROVER_REACH_M, id):
+			if _touches(plan, out, 0.3, pose.basis) or _by_solid(solids, out, pose.basis) or not _room(gs, out, Terrain.ROVER_REACH_M, id):
 				continue
 			var cells: Dictionary[Vector2i, bool] = {}
 			SurfaceScatter._mark_circle(cells, out, Terrain.ROVER_REACH_M)
@@ -145,9 +189,30 @@ static func _settle_snow_bank(gs: Node) -> int:
 			pose.origin.y = Terrain.highest_under(pose, gs.dug) + 0.05
 			if SurfaceScatter.nudge_saved_pose(pose, gs.world_seed, gs.dug, gs.stone_pieces) == pose:
 				gs.rover_transforms[id] = pose
-				taken += 1
+				count += 1
 				break
-	return taken + _move_pockets(gs, mine)
+	return count
+
+
+## The same for whoever is on foot on this farm just now. Nobody's place on foot is saved.
+static func _walkers_off(gs: Node, plan: PackedVector2Array) -> int:
+	var count: int = 0
+	for id: Variant in CoopWalkers.out:
+		var pose: Array = CoopWalkers.out[id]
+		if pose.size() != 5 or not _touches(plan, Vector2(pose[0], pose[2]), 0.0, null):
+			continue
+		var solids: Array[Rect2] = GolfCart.solids_for(gs)
+		for step: int in range(1, 321):
+			var out: Vector2 = Vector2(pose[0], pose[2]) + Vector2.from_angle(TAU * step / 16) * (0.2 + step * 0.04)
+			if _touches(plan, out, 0.1, null) or _by_solid(solids, out, null) or not _room(gs, out, Walker.RADIUS_M, id):
+				continue
+			pose[0] = out.x
+			pose[1] = Terrain.height(out, gs.dug)
+			pose[2] = out.y
+			pose[4] = 0.0
+			count += 1
+			break
+	return count
 
 
 ## Where the Quills' ship lands (slice 408), kept free on every farm the same way.
@@ -258,6 +323,11 @@ static func _move_pockets(gs: Node, is_cell_mine: Callable) -> int:
 			gs.found_pockets[cell] = true
 			gs.pocket_pending[cell] = GameClock.get_day_index()
 			count += 1
+	return count + _move_grown(gs, is_cell_mine)
+
+
+static func _move_grown(gs: Node, is_cell_mine: Callable) -> int:
+	var count: int = 0
 	for i: int in gs.new_pockets.size():
 		var cell: Vector2i = gs.new_pockets[i]
 		if gs.found_pockets.has(cell) or not is_cell_mine.call(cell):

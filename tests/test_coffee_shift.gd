@@ -120,7 +120,7 @@ func test_the_hatch_screen_builds_blocks_input_and_closes_cleanly() -> String:
 	var problem: String = ""
 	if not RoverController.input_blocked:
 		problem = "The screen should hold the game's own keys."
-	for key: String in ["buy", "shift", "bye"]:
+	for key: String in ["buy", "sell", "shift", "bye"]:
 		if screen.button_for(key) == null:
 			problem = "The hatch screen should have a '%s' button." % key
 	screen.close()

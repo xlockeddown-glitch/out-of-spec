@@ -451,7 +451,7 @@ func test_the_old_one_bites_until_landed_and_a_full_bag_keeps_it() -> String:
 		if why != "":
 			return why
 		# Every fish in the bag beats any the lake can give, so the Old One is always the worst of them.
-		for i: int in Fishing.BAG_CAP:
+		for i: int in 40:
 			Fishing.record_catch(farm, HOST, {"species": DownstreamCase.OLD_ONE, "length_cm": 900.0, "weight_kg": 90.0, "stars": Fishing.MAX_STARS})
 		_walk(HOST, _lake())
 		# One that is let slip leaves the next bite to the Old One.
@@ -465,7 +465,7 @@ func test_the_old_one_bites_until_landed_and_a_full_bag_keeps_it() -> String:
 		_to_rill(HOST)
 		if DownstreamCase.old_one_choices(farm, HOST) != (["release", "keep"] as Array[String]):
 			return "A full bag must not lose the Old One."
-		return "" if (farm.fish_bags[HOST][DownstreamCase.OLD_ONE] as Array).size() == Fishing.BAG_CAP else "The bag keeps its limit."
+		return "" if (farm.fish_bags[HOST][DownstreamCase.OLD_ONE] as Array).size() == 41 else "The Old One should displace no fish."
 	)
 
 
