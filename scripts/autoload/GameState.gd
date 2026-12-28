@@ -20698,7 +20698,8 @@ func snow_remove(slot: int, day: int, number: int, player_id: String = "") -> Di
 func knock_cancel(ticket: int, player_id: String = "") -> String:
 	var who := _player(player_id)
 	var turn: Dictionary = _knocking.get(who, {})
-	if turn.get("ticket") == ticket:
+	# Only the sender's current page can cancel before its ticket arrives.
+	if turn.get("ticket") == ticket or (ticket < 0 and turn.get("page") == ticket):
 		_knocking.erase(who)
 		if not turn.seams.is_empty():
 			_walkers().mining_pose(who, "knock", str(turn.slot), "")
@@ -20717,7 +20718,7 @@ func _prune_knocks() -> void:
 				or who in _walkers().rolling or who in _walkers().driving or not OldShapes.near(self, who, turn.at):
 			knock_cancel(turn.ticket, who)
 
-func knock_start(slot: int, day: int, mode: int, player_id: String = "") -> Dictionary:
+func knock_start(slot: int, day: int, mode: int, player_id: String = "", page: int = 0) -> Dictionary:
 	var who := _player(player_id)
 	prune_shapes()
 	if FarmCommands.guest or who not in players_present() or (who != HOST_PLAYER_ID and who not in guest_ids.values()):
@@ -20739,6 +20740,7 @@ func knock_start(slot: int, day: int, mode: int, player_id: String = "") -> Dict
 		if turn.slot != slot or turn.at != at:
 			return {"ok": false, "reason": "Finish the other stone first."}
 		turn.until = deadline
+		turn.page = page
 		return turn.answer.duplicate(true)
 	if _walkers().hands_busy(who) or who in _brushing or who in _snow_turns or who in _fish_bites or who in _angling \
 			or (who in _pole_steps and now - int(_pole_steps[who].t) <= Fishing.STEP_LIMIT_MS):
@@ -20750,7 +20752,7 @@ func knock_start(slot: int, day: int, mode: int, player_id: String = "") -> Dict
 	var full := TradeRules.room_problem(self, good, 1) != ""
 	var answer := {"ok": true, "ticket": ticket, "seams": seams, "item": item, "full": full, "mode": mode}
 	_knock_answers.erase(who)
-	_knocking[who] = {"slot": slot, "day": day, "at": at, "ticket": ticket, "seams": seams, "good": good,
+	_knocking[who] = {"slot": slot, "day": day, "at": at, "page": page, "ticket": ticket, "seams": seams, "good": good,
 		"from": now + 1000 * seams.size(), "until": deadline, "answer": answer}
 	if not seams.is_empty():
 		_walkers().mining_pose(who, "knock", KnockStones.pose_id(at), "tap", mode)
@@ -20763,7 +20765,7 @@ func knock_finish(ticket: int, picks: int, player_id: String = "") -> Dictionary
 	_prune_knocks()
 	var turn: Dictionary = _knocking.get(who, {})
 	if FarmCommands.guest or turn.get("ticket") != ticket:
-		return {"ok": false, "reason": "That turn is over."}
+		return {"ok": false, "reason": KnockBar.OVER}
 	if KnockStones.place(self, turn.slot, turn.day) != turn.at:
 		knock_cancel(ticket, who)
 		return {"ok": false, "reason": "The stone has moved."}

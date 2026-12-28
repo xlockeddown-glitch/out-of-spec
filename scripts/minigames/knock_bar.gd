@@ -5,6 +5,7 @@ const RINGS := ["wide", "twin", "skip", "drip"]
 const MORE := 10
 const DRIP := 25
 const WAIT := 180
+const OVER := "That turn is over."
 
 # The first digit of each row is the pebble. Only misses may repeat.
 static func seams(world: int, day: int, slot: int, level: int, mode: int) -> Array[String]:

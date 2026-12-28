@@ -7,6 +7,8 @@ var _slot: int
 var _day: int
 var _at: Vector2
 var _mode: int
+# Page IDs are negative so they can never collide with host tickets.
+var _page_id := -get_instance_id()
 var _ticket := 0
 var _rows: Array[String] = []
 var _item := -1
@@ -130,9 +132,12 @@ func _request() -> void:
 	_waiting = true
 	_lost = false
 	var starting := _ticket == 0
+	if starting:
+		_pending = true
+		_cancel_args = [_page_id]
 	_hint.text = "Still checking..."
 	var reply: Variant = await FarmCommands.request(&"knock_start" if starting else &"knock_finish",
-		[_slot, _day, _mode] if starting else [_ticket, _picks])
+		[_slot, _day, _mode, _page_id] if starting else [_ticket, _picks])
 	_waiting = false
 	if _closed:
 		return
@@ -144,13 +149,25 @@ func _request() -> void:
 		_wedge.grab_focus()
 	elif not reply.ok:
 		_hint.text = reply.reason
-		_wedge.text = "Try again"
-		_wedge.grab_focus()
+		if starting and not reply.get("no_answer", false):
+			_pending = false
+		if not starting and reply.reason == KnockBar.OVER:
+			_pending = false
+			_wedge.hide()
+			for key: Button in _keys:
+				key.hide()
+			_picture.count = 0
+			_picture.offset_top = 0
+			_picture.queue_redraw()
+			_track.queue_redraw()
+			_back.grab_focus()
+		else:
+			_wedge.text = "Try again"
+			_wedge.grab_focus()
 	elif starting:
 		var done: Dictionary = KnockStones.today(GameState.knock_stones, _day).get("done", {})
 		_shared = done.values().any(func(slots: Array) -> bool: return _slot in slots)
 		_ticket = reply.ticket
-		_pending = true
 		_cancel_args = [_ticket]
 		_rows.assign(reply.seams)
 		_item = reply.item
@@ -207,7 +224,7 @@ func _tap(i: int) -> void:
 	_hint.text = "Knock the pebble too." if 0 not in _heard else "Set the wedge on a matching bump."
 
 func _set_wedge() -> void:
-	if _waiting or _rest:
+	if _waiting or _rest or not _wedge.visible:
 		return
 	if _end >= 0:
 		_picture.hammer.rotation = 0.48

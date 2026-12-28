@@ -509,7 +509,10 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		if recorded_helper != "" and recorded_helper != player_id and MinigameHelper.in_session(_session()) and recorded_helper in _session().players:
 			verified_helper = recorded_helper
 			before_xp = (_farm().player_skill_xp.get(player_id, {}) as Dictionary).duplicate()
-	if _player_index(action) >= 0:
+	if action == &"knock_start":
+		# A page may supply a cancel ID after the three usual arguments.
+		passed.insert(_player_index(action), player_id)
+	elif _player_index(action) >= 0:
 		passed.append(player_id)
 	if seat or service or setup:
 		# Thread the Spool and Torque to Spec: SKIPPED unless this player has an
@@ -728,6 +731,10 @@ func problem(action: StringName, arguments: Array) -> String:
 			if typeof(arguments[-1]) != TYPE_INT:
 				return "'%s' has a bad score." % action
 			given -= 1
+	elif action == &"knock_start" and given == expected.size() + 1:
+		if typeof(arguments[-1]) != TYPE_INT or arguments[-1] >= 0:
+			return "'%s' has a bad page." % action
+		given -= 1
 	elif action == &"build_block_stack" and given == expected.size() + 1:
 		if typeof(arguments[-1]) != TYPE_STRING:
 			return "'%s' has a bad helper." % action
