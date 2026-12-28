@@ -69,3 +69,12 @@ static func section(k: RoundKit, roll: float) -> void:
 		if i == 1:
 			for x: float in [-0.18, 0.0, 0.18]:
 				k.ball(Vector3.ONE * 0.063, MILK, p * 1.2 + Vector3.RIGHT * x)
+
+static func prize(k: RoundKit, tier: int) -> void:
+	if tier == 3:
+		k.can(0.068, 0.068, 0.26, ScopeTheme.GOLD, Vector3.DOWN * 0.13)
+		for i: int in 4:
+			k.ring(0.068, 0.013, MILK, Vector3.UP * (0.04 * i - 0.11))
+		k.can(0.15, 0.15, 0.1, HONEY, Vector3.UP * 0.13, Vector3.ZERO, 6)
+	else:
+		section(k, 0.0)

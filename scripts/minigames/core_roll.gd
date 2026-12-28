@@ -31,7 +31,10 @@ static func deal(world: int, day: int, slot: int, level: int, mode: int) -> Dict
 		bands[posmod(offset + direction * mark * 2, steps)] = mark
 	var starts: Array[int] = []
 	for i: int in (2 if three else 1):
-		starts.append(2 + ZoneDepth.draw(base, 3 + i, steps - 3))
+		var shift := ZoneDepth.draw(base, 3 + i, steps - 3)
+		if i and shift + 2 == starts[0]:
+			shift = (shift + 1) % (steps - 3)
+		starts.append(2 + shift)
 	return {"rarity": rarity, "bands": bands, "starts": starts}
 
 static func aligned(row: Dictionary, cut: int, turn: int) -> bool:

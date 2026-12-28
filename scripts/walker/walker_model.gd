@@ -1108,6 +1108,8 @@ func _gather_pose(play: Dictionary) -> void:
 		if lift and play.find.has("mug"):
 			var row := DataManager.get_record(&"mug_cases", play.find.mug)
 			_find_piece = MugTraysView.make(self, row, int(row.calls[-1].right) - 1 if cheer else 0)
+		elif lift and play.find.has("core"):
+			_find_piece = RoundKit.node(self, "Find", "core_prize%d" % play.find.core, CoreHalvesView.prize.bind(play.find.core))
 		elif lift and play.find.has("knock"):
 			_find_piece = RoundKit.node(self, "Find", "knock_prize%d" % play.find.knock, KnockStonesView.crystal.bind(play.find.knock, Vector3.ZERO))
 		elif lift and play.find.has("shape"):
@@ -1134,7 +1136,9 @@ func _gather_pose(play: Dictionary) -> void:
 		pose_arm(0, 0.67 * bend, 0.25)
 		pose_arm(1, 2.18 if cheer else 1.18 + 0.21 * twist, 0.19, 0.42 + 0.3 * twist)
 		return
-	if play.find.has("shape") or play.find.has("knock"):
+	if play.find.has("core") and not cheer and not still:
+		sweep = sin(t * 4)
+	if play.find.has("shape") or play.find.has("knock") or play.find.has("core"):
 		pose_leg(1, -1.2 * bend, 0)
 	pose_upper(0.1 * rise - 0.15 * bend, Vector3(-0.68 * bend, sweep * 0.23, 0), Vector3.ONE)
 	pose_head(Vector3(-0.24 * bend + 0.3 * rise, 0, 0.1 * rise))

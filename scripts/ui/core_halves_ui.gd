@@ -44,6 +44,7 @@ func start(slot: int, day: int) -> void:
 	if not _at.is_finite():
 		close.call_deferred(CoreRoll.LATER)
 		return
+	GameState.world_seed_changed.connect(close)
 	for changed: Signal in [GameState.terrain_changed, GameState.stone_changed, GameState.structures_changed,
 			GameState.crops_changed, GameState.nails_changed, GameState.well_changed]:
 		changed.connect(_site_changed)
@@ -163,7 +164,11 @@ func _turn(step: int) -> void:
 		return
 	_turns = posmod(_turns + step, _row.bands.size())
 	_rolling = 0.0 if GameSettings.reduced_effects() else -float(step)
-	_feedback("Look for the wide band with dots.")
+	var offset: int = (_row.starts[_cut] + _turns) % _row.bands.size()
+	var hint := "Look for the wide band with dots."
+	if _mode == Mode.RELAXED or offset in [1, _row.bands.size() - 1]:
+		hint = "Nearly there. Turn up." if offset * 2 < _row.bands.size() else "Nearly there. Turn down."
+	_feedback(hint)
 	_play(4)
 
 func _press() -> void:
@@ -306,7 +311,7 @@ func _band(start: Vector2, width: float, mark: int, weight: float) -> void:
 	elif mark == 1:
 		_track.draw_polyline(line, PaperPanel.INK, 4 * weight, true)
 	elif mark == 2 and _row.rarity == "rare":
-		var fork := Vector2.UP * 14 * weight
+		var fork := (Vector2.UP if start.y > -60 else Vector2.DOWN) * 14 * weight
 		for side: int in [0, 24]:
 			var branch := PackedVector2Array([line[side] + fork, line[side + (4 if side == 0 else -4)] + fork, line[12]])
 			_track.draw_polyline(branch, tint, 4 * weight, true)
@@ -314,7 +319,7 @@ func _band(start: Vector2, width: float, mark: int, weight: float) -> void:
 		for j: int in range(1, 24, 3):
 			_track.draw_line(line[j], line[j+1], PaperPanel.INK, 4 * weight, true)
 
-# The bolt is set into the stone under the very last break.
+# A bolt hidden inside the middle of the core.
 func _bolt() -> void:
 	_track.draw_circle(Vector2.ZERO, 56, PaperPanel.INK, true, -1, true)
 	_track.draw_circle(Vector2.ZERO, 51, Art.ROCK.darkened(0.43), true, -1, true)
