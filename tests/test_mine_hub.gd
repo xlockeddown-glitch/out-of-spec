@@ -60,6 +60,7 @@ func test_mine_depth_one_layout_hash() -> String:
 	var layout: Dictionary = MineDepth.layout(1, 1, 0).duplicate(true)
 	layout.erase("bad_air")  # slice 184 adds bad_air; the pin guards the rest.
 	layout.erase("charges")  # slice 185 adds charges; the pin guards the rest.
+	layout.erase("mouths")  # slice 838 names the rooms' mouths; the pin guards the rest.
 	# Slice 186 redraws some scrap as lost_gear / robot_parts; count those as scrap so the pin keeps
 	# guarding the hub layout whatever this seed and day roll for gear (test_mine_finds pins gear).
 	for find: Dictionary in layout.get("finds", []):
