@@ -237,9 +237,38 @@ func _bedtime_on_ready(farm: GameStateScript, guest: Node) -> String:
 	farm._on_day_started(day + 1)
 	if farm._foraging.has(ME) or farm._foraging.has(who):
 		return "A find was started by an open Ready page."
-	var late: Dictionary = farm.forage_start(str(find.id), day, 0, true, ME)
+	var late: Dictionary = farm.forage_start(str(find.id), day - 1, 0, true, ME)
 	if bool(late.get("ok", false)):
 		return "The second press after the day turned still started yesterday's find."
 	if str(late.get("reason", "")) == "":
 		return "The stale start gave no reason."
 	return ""
+
+
+func test_the_real_forage_page_opens_still_and_asks_the_host_for_nothing() -> String:
+	var held: String = _fresh_settings()
+	var day: int = GameClock.get_day_index()
+	var id: String = ""
+	for d: int in range(day, day + 40):
+		for kind: String in Forage.KINDS:
+			for i: int in Forage.KINDS[kind].spots:
+				if id == "" and kind not in ["list", "print", "dew"] and ForageBar.lucky(GameState.world_seed, d, "%s_%d" % [kind, i], false):
+					id = "%s_%d" % [kind, i]
+					day = d
+	if id == "":
+		_restore_settings(held)
+		return "No odd find to open."
+	var ui: Control = ForageUIScript.new()
+	ui.process_mode = Node.PROCESS_MODE_DISABLED
+	(Engine.get_main_loop() as SceneTree).root.add_child(ui)
+	ui.start({"id": id, "kind": id.get_slice("_", 0), "at": Vector2.ZERO}, day, false)
+	await (Engine.get_main_loop() as SceneTree).process_frame
+	await (Engine.get_main_loop() as SceneTree).process_frame
+	var problem: String = ""
+	if not ui._ready_gate or ui._pending or ui._bar != null:
+		problem = "The odd find did not wait on Ready (gate %s, pending %s)." % [ui._ready_gate, ui._pending]
+	elif not "Ready?" in ui._hint.text or not "1." in ui._hint.text:
+		problem = "The odd find's page does not show its steps and Ready: '%s'" % ui._hint.text
+	ui.queue_free()
+	_restore_settings(held)
+	return problem
