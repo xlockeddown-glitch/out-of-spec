@@ -20,7 +20,7 @@ func _tree() -> SceneTree:
 	return Engine.get_main_loop() as SceneTree
 
 
-func _open(depth: int = 0, seed_value: int = 0) -> Node:
+func _open(depth: int = 0, seed_value: int = 0, lent: bool = false) -> Node:
 	_saved = SaveGame.snapshot()
 	_paused = GameClock.paused
 	_blocked = RoverController.input_blocked
@@ -37,6 +37,7 @@ func _open(depth: int = 0, seed_value: int = 0) -> Node:
 	GameState.set_world_seed(seed_value)
 	GameState.rover_zone = MINE
 	GameState.rover_depth = depth
+	GameState.rover_lent = lent
 	GameState.player_places[GameState.local_player_id] = [MINE, depth]
 	GameState.rover_transforms[GameState.TUNNEL_ROVER] = ZoneDepth.rebuild_pose(null, depth, GameState.world_seed, GameClock.get_day_index(), MINE)
 	ZoneDepth.follow(depth, GameState.world_seed, GameClock.get_day_index(), MINE, GameState.basalt_cleared)
@@ -179,23 +180,48 @@ func test_the_crate_is_bought_from_the_walker_with_e() -> String:
 
 
 func test_the_tunnel_mouth_tells_a_walker_to_get_back_in() -> String:
-	await _open(0)
+	# A real gate trip lends the rover (rover_lent); a field rover is not lent. Both count.
+	for lent: bool in [true, false]:
+		var problem: String = await _mouth(lent)
+		if problem != "":
+			return problem
+	return ""
+
+
+func _mouth(lent: bool) -> String:
+	await _open(0, 0, lent)
 	_key(KEY_F)
 	await _settle()
 	GameState.rover_transforms[GameState.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, GameState.TUNNEL_EXIT + FAR * 2.0)
 	_rover().global_position = GameState.TUNNEL_EXIT + FAR * 2.0
 	_walk_to(GameState.TUNNEL_EXIT)
 	if _verb() != "":
-		return _finish("At the mouth a walker is offered no drive out: %s" % _verb())
+		return _finish("lent=%s: at the mouth a walker is offered no drive out: %s" % [lent, _verb()])
 	if not _said("get back in the rover"):
-		return _finish("A walker at the mouth is not told to get back in: %s" % [_hud()._log_lines])
+		return _finish("lent=%s: a walker at the mouth is not told to get back in: %s" % [lent, _hud()._log_lines])
 	_hud()._log_lines.clear()
 	var place: Array = GameState.player_places[GameState.local_player_id]
 	_key(KEY_E)
 	await _settle()
 	if not _said(CoopWalkers.REFUSAL) or SceneSwitcher.is_busy() or GameState.player_places[GameState.local_player_id] != place or not _out():
-		return _finish("E at the mouth on foot must only say to get in: %s" % [_hud()._log_lines])
+		return _finish("lent=%s: E at the mouth on foot must only say to get in: %s" % [lent, _hud()._log_lines])
 	return _finish("")
+
+
+func test_a_walker_at_the_gate_beside_the_rover_can_still_get_in() -> String:
+	for lent: bool in [true, false]:
+		await _open(0, 0, lent)
+		_key(KEY_F)
+		await _settle()
+		GameState.rover_transforms[GameState.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, GameState.TUNNEL_EXIT)
+		_rover().global_position = GameState.TUNNEL_EXIT
+		_walk_to(GameState.TUNNEL_EXIT)
+		_key(KEY_F)
+		await _settle()
+		if _out():
+			return _finish("lent=%s: a walker at the gate beside the rover could not get in" % lent)
+		_finish("")
+	return ""
 
 
 func test_a_tractor_parked_on_a_walker_still_lets_them_back_in() -> String:
@@ -266,18 +292,29 @@ func test_a_hub_verb_beside_the_parked_tractor_is_not_drawn_over_the_tank_prompt
 	await _open(0)
 	_key(KEY_F)
 	await _settle()
+	# The place of the picture: the walker at the spawn beside the tractor near the way down.
 	_walk_to(_walkers()._own.global_position)
-	_scene.call("_update_verb_prompt")
 	var main: VerbPrompt = _scene.get("_verb_prompt") as VerbPrompt
-	if not main.visible:
-		return _finish("No prompt beside the parked tractor (%s)" % _verb())
+	# Labels take their size at the next layout pass; a box of no size cannot overlap anything.
+	_scene.call("_update_verb_prompt")
+	await _tree().process_frame
+	await _tree().process_frame
+	_scene.call("_update_verb_prompt")
+	await _tree().process_frame
+	await _tree().process_frame
+	if not main.visible or main.text != VerbPrompt.text_for("Go down"):
+		return _finish("The way down is not offered beside the parked tractor: %s '%s'" % [_verb(), main.text])
 	var shown: int = 0
 	for name: String in ["_fuel_prompt", "_dip_prompt", "_calibrate_prompt"]:
 		var other: VerbPrompt = _scene.get(name) as VerbPrompt
-		if other.visible:
-			shown += 1
-			if Rect2(main.position, main.size).intersects(Rect2(other.position, other.size)):
-				return _finish("%s is drawn over %s" % [_verb(), name])
+		if not other.visible:
+			continue
+		shown += 1
+		if other.size.y < 10.0 or main.size.y < 10.0:
+			return _finish("%s or the main prompt has no size yet (%s, %s)" % [name, other.size, main.size])
+		# Screen y grows downward: the way down sits wholly below this tank prompt.
+		if main.position.y < other.position.y + other.size.y:
+			return _finish("%s ends at %.0f but the verb starts at %.0f: drawn over it" % [name, other.position.y + other.size.y, main.position.y])
 	if shown == 0:
 		return _finish("No tank prompt was offered to check against")
 	return _finish("")
