@@ -10,8 +10,6 @@ const COUNT := 3
 # Read the same two mornings as the trays. Nothing reserves a nest's cell.
 static func place(farm: Node, nest: int, day: int) -> Vector2:
 	var sites := MugTrays._sites(farm.world_seed, day) + SurveyNails.spots(farm, day)
-	for tray: int in MugTrays.COUNT:
-		sites.append(MugTrays.place(farm, tray, day))
 	var paths := SurveyNails.paths(farm)
 	var ground := FarmBorders.open_ground(farm.world_seed)
 	for at: Vector2 in POINTS[nest]:
