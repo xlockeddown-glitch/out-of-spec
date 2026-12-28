@@ -366,9 +366,13 @@ func test_ore_and_dew_cards_need_the_means() -> String:
 		gs._collect_forage("ore_0", HOST)
 		if not _open(gs).is_empty():
 			return "The pickaxe card started with no stone, ore or level."
-		gs.stone = 3
-		gs.crystal_ore = 1
 		gs.add_skill_xp(HOST, "fabrication", gs.xp_for_level(6))
+		gs.stone = 2
+		gs.crystal_ore = 1
+		gs.offer_first(HOST)
+		if not _open(gs).is_empty():
+			return "The pickaxe card started one stone short."
+		gs.stone = 3
 		gs.offer_first(HOST)
 		return "" if _open(gs) == ["first_ore"] else "The pickaxe card should start once it can be made.")
 	if ore != "":
