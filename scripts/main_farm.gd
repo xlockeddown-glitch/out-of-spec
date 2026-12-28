@@ -3976,6 +3976,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and verb_target().has("door") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 405: the dome door test
 		DoorGreaseUI.open_for(self)
+	elif event.is_action_pressed(&"interact") and verb_target().has("diner") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()
+		preload("res://scripts/ui/buyer_page.gd").open(self, "diner")
 	elif event.is_action_pressed(&"interact") and verb_target().has("coffee") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 425: the Ice Point
 		CoffeeTruckUI.open_for(self, str(verb_target()["coffee"]))

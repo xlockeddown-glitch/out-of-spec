@@ -6,7 +6,7 @@ const BERRY := Color("#ba4160")
 const INK := Color("#383240")
 const GOLD := Color("#ffb643")
 const WOOD := Color("#935448")
-const SKIN := Color("#ce805d")
+const SKIN := Color("#ce805e")
 const CHALK := Color("#29494a")
 
 var _lamp := OmniLight3D.new()
@@ -111,7 +111,7 @@ func _board() -> void:
 	_day = GameClock.get_day_index()
 	var order: Dictionary = Fishing.plate(GameState, GameState.local_player_id)
 	_fish.texture = FishPictures.picture(order.get("kind", ""))
-	_fish.pixel_size = 0.62 / _fish.texture.get_width()
+	_fish.pixel_size = minf(0.62 / _fish.texture.get_width(), 0.42 / _fish.texture.get_height())
 	_number.text = "Done" if order.get("done", false) else "×%d" % order.get("count", 0)
 
 

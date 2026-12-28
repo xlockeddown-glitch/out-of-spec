@@ -1941,13 +1941,14 @@ func sell_to_buyer(buyer: String, thing: String, expected: int, before: int, day
 	var who: String = _player(player_id)
 	if FarmCommands.guest or who not in players_present() or who == MANAGER_ID or robots.has(who):
 		return Fishing._no_sale("Only a player at the counter can sell.")
+	if place_of(who) != ZonePresence.FARM or _walkers().is_in_area(who) or _walkers().is_riding(who):
+		return Fishing._no_sale("Walk up to the counter first.")
 	if buyer == "truck":
 		var why: String = _coffee_hatch_problem(who, true)
 		if why != "":
 			return Fishing._no_sale(why)
 	elif buyer == "diner":
-		var at: Variant = standing_at(who)
-		if not _walkers().is_out_on_farm(who) or not at is Vector3 or Vector2(at.x, at.z).distance_to(Fishing.counter(self)) > Fishing.COUNTER_REACH:
+		if not Fishing._near(self, who, Fishing.counter(self), Fishing.COUNTER_REACH):
 			return Fishing._no_sale("Walk up to Dot's counter first.")
 	else:
 		return Fishing._no_sale("That buyer is not here.")

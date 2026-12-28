@@ -112,6 +112,7 @@ func _ready() -> void:
 	var shade: ColorRect = ColorRect.new()
 	shade.color = Color(0.06, 0.1, 0.09, 0.68)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_force_pass_scroll_events = false
 	shade.add_to_group(QuestsUI.MODAL_GROUP)
 	shade.theme = ScopeTheme.theme()
 	add_child(shade)
@@ -153,6 +154,7 @@ func _ready() -> void:
 	column.add_child(row)
 	if mode == "talk":
 		_button(row, "buy", "Iced coffee  %d CR" % CoffeeOrders.iced_price()).pressed.connect(_buy)
+		_button(row, "sell", "Sell to Maple").pressed.connect(_sell)
 		_button(row, "shift", "Work a shift").pressed.connect(_work_shift)
 	_button(row, "bye", "Bye").pressed.connect(close)
 	_after = HBoxContainer.new()
@@ -188,6 +190,10 @@ func _button(parent: Control, key: String, caption: String) -> Button:
 	var button: Button = PlanBoardUI._button(caption)
 	button.theme_type_variation = ScopeTheme.PHONE_KEY
 	button.add_theme_font_size_override(&"font_size", BODY)
+	var ring := ScopeTheme.focus_box()
+	ring.shadow_size = 0
+	ring.draw_center = false
+	button.add_theme_stylebox_override(&"focus", ring)
 	button.custom_minimum_size.y = 56
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(button)
@@ -282,7 +288,7 @@ func _refresh() -> void:
 			_stops.append(button)
 	var focused: Control = get_viewport().gui_get_focus_owner()
 	if not _stops.is_empty() and focused not in _stops:
-		_stops[0].grab_focus()
+		(_buttons["bye"] if _buttons["bye"] in _stops else _stops[0]).grab_focus()
 
 
 ## One line of the card. The ones about now stand out: dark orange and bold.
@@ -306,10 +312,19 @@ func button_for(key: String) -> Button:
 
 func _set_busy(on: bool) -> void:
 	_busy = on
-	for key: String in ["buy", "shift", "bye"]:
+	for key: String in ["buy", "sell", "shift", "bye"]:
 		if _buttons.has(key):
 			_buttons[key].disabled = on
 	_refresh()
+
+
+func _sell() -> void:
+	if _busy or _closing:
+		return
+	var parent := get_parent()
+	_leave()
+	parent.remove_child(self)  # Restore focus and the old input block before the next modal opens.
+	preload("res://scripts/ui/buyer_page.gd").open(parent, "truck")
 
 
 func _buy() -> void:

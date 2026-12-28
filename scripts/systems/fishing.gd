@@ -1013,10 +1013,12 @@ static func record_catch(gs: Node, player: String, got: Dictionary) -> bool:
 ## The player's fish, one row per fish, best first: { id, species, name, length_cm, weight_kg, stars, value }.
 ## A fish's id is "f<number>", kept with the fish for good (not its place in the bag, which
 ## shifts when another is taken): what take_fish takes and what cooking (330) and trophies (331) hold on to.
-static func fish_items(gs: Node, player: String) -> Array[Dictionary]:
+static func fish_items(gs: Node, player: String, only_kind: String = "") -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var bags: Dictionary = gs.fish_bags.get(player, {})
 	for species_id: String in bags:
+		if only_kind != "" and species_id != only_kind:
+			continue
 		var bag: Array = bags[species_id]
 		for i: int in bag.size():
 			var fish: Array = bag[i]
@@ -1307,11 +1309,13 @@ static func counter_quote(gs: Node, player: String, buyer: String, thing: String
 	var batch: bool = thing == "plate:" + kind and buyer == "diner"
 	if buyer not in ["truck", "diner"] or (not batch and thing != "fish:" + kind):
 		return _no_sale("That is not on the menu.")
+	if species(kind).is_empty():
+		return _no_sale("You do not have that kind.")
 	if species(kind).get("rarity") == "legendary":
 		return _no_sale("Sell that one by phone.")
 	var rows: Array[Dictionary] = []
-	for row: Dictionary in fish_items(gs, player):
-		if row.species == kind and not is_old_one(gs, row.id):
+	for row: Dictionary in fish_items(gs, player, kind):
+		if not is_old_one(gs, row.id):
 			rows.append(row)
 	var before: int = int(sold_today(gs, player).get(sold_key(kind), 0))
 	var pct: int = counter_pct(buyer, before)
@@ -1375,7 +1379,7 @@ static func sale_hold(gs: Node, fish_id: String) -> String:
 ## nothing, the best fish first. Changes nothing. The words may be a guest's, so nothing about them is taken on trust.
 static func quote(gs: Node, player: String, species_id: String, fish_id: String = "") -> Dictionary:
 	var rows: Array[Dictionary] = []
-	for row: Dictionary in fish_items(gs, player):
+	for row: Dictionary in fish_items(gs, player, species_id):
 		if row["species"] == species_id and (row["id"] == fish_id or (fish_id == "" and not is_old_one(gs, row["id"]))):
 			rows.append(row)
 	if fish_id == "":
