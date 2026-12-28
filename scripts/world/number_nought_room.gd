@@ -100,11 +100,9 @@ static func _fixed_scenery(area: WalkArea) -> Node3D:
 
 static func _wood(root: Node3D, area: WalkArea, art: Fittings) -> void:
 	art.ladder(area.cell_to_world(N.LADDER) - Vector3.RIGHT * 0.8)
-	art.vault()
 	var shelf := Art._group(root, "Shelf", area.cell_to_world(N.CELLS.shelf) + Vector3(0, 0, -0.53))
 	art.rack(shelf.position)
-	for x: float in [-7.5, -6.45]:
-		art.crate(Vector3(x, 0, -8))
+	art.dress_walls(shelf.position)
 	for spot: String in ["label", "chalk"]:
 		var left: bool = spot == "label"
 		var at: Vector3 = area.cell_to_world(N.CELLS[spot]) + (Vector3.LEFT if left else Vector3.FORWARD) * 0.8

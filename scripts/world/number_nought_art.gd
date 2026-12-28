@@ -45,9 +45,9 @@ func plumb(at: Vector3) -> void:
 		var peg := Vector3(cos(a + PI / 4) * 0.411, 0.024, sin(a + PI / 4) * 0.411)
 		ball(Vector3(0.068, 0.011, 0.068), IRON, peg, Vector3.ZERO, 6)
 	can(0.084, 0.048, 0.052, BRONZE, Vector3.UP * 0.008, Vector3.ZERO, 10)
-	# A bent stay behind the line steadies the old air pipe. The bob clears the clip.
-	tube([Vector3(-0.208, 0.008, -0.208), Vector3(-0.208, 2.86, -0.208),
-		Vector3(-0.19, 3.02, -0.19), Vector3(-0.12, 3.18, -0.12)], 0.052, BRONZE, 8)
+	# A bent stay beside the line steadies the old air pipe. The bob clears the clip.
+	tube([Vector3(-0.283, 0.008, 0.076), Vector3(-0.283, 2.86, 0.076),
+		Vector3(-0.26, 3.02, 0.069), Vector3(-0.18, 3.18, 0.044)], 0.052, BRONZE, 8)
 	lathe([Vector2(0, 3.14), Vector2(0.21, 3.14), Vector2(0.3, 3.11), Vector2(0.34, 3.16),
 		Vector2(0.34, 3.25), Vector2(0.24, 3.32), Vector2(0.21, 3.39), Vector2(0.21, 4.06),
 		Vector2(0.31, 4.09), Vector2(0.34, 4.2), Vector2(0.28, 4.25), Vector2(0, 4.25)],
@@ -109,7 +109,7 @@ func board(at: Vector3, left: bool) -> void:
 		for y: float in [0.34, 1.01]:
 			ball(Vector3(0.076, 0.076, 0.042), BUTTER, Vector3(s * 0.56, y, 0.071), Vector3.ZERO, 6)
 	if left:
-		# A little triangle of cheese over the old cellar label.
+		# A little piece of cheese over the old cellar label.
 		_board(Vector3(0.44, 0.11, 0.24), Vector3(0, 1.213, 0), BUTTER, 0.097, FACE)
 		for pit: Vector3 in [Vector3(-0.1, 1.21, 0.07), Vector3(0.044, 1.267, 0.053), Vector3(0.1, 1.17, 0.085)]:
 			ball(Vector3(pit.z, pit.z, 0.022), BRONZE, Vector3(pit.x, pit.y, 0.054), Vector3.ZERO, 6)
@@ -119,16 +119,25 @@ func board(at: Vector3, left: bool) -> void:
 
 
 # Each bay has its own vault. The stone between the two rises right up to the ceiling.
-func vault() -> void:
+func dress_walls(shelf: Vector3) -> void:
 	frame = Transform3D.IDENTITY
 	for x: float in [-7.88, -6.06]:
 		_board(Vector3(0.18, 2.69, 0.138), Vector3(x, 1.31, -8.41), OAK, 0.058)
 		_board(Vector3(0.22, 0.2, 0.41), Vector3(x, 2.58, -8.57), BRASS, 0.074)
 	for i: int in 4:
-		var center := Vector3(-7.668 + 0.465 * i, 1.249, -8.396)
-		_board(Vector3(0.46, 2.57, 0.11), center, GRAIN if i & 1 else CLAY, 0.046)
+		var center := Vector3(-7.668 + 0.465 * i, 1.625, -8.416)
+		_board(Vector3(0.46, 1.818, 0.11), center, GRAIN if i & 1 else CLAY, 0.046)
+	_board(Vector3(1.962, 0.17, 0.153), Vector3(-6.97, 2.481, -8.387), BARK, 0.058)
 	_arch(-6.97, 0.91, 0.96)
 	_arch(7, 2.91, 1.61)
+	for x: float in [-7.5, -6.45]:
+		_crate(Vector3(x, 0, -8))
+	frame = pose(shelf)
+	for i: int in 8:
+		var back := Vector3(-3.66 + 0.76 * i, 1.375, -0.429)
+		_board(Vector3(0.751, 2.274, 0.055), back, OAK if i & 1 else OAK.darkened(0.1), 0.023)
+	_straining_bag(Vector3(-3.47, 2.34, 0.404))
+	_herbs(Vector3(1.355, 2.34, 0.404))
 
 
 func _arch(center: float, span: float, rise: float) -> void:
@@ -149,7 +158,7 @@ func _arch(center: float, span: float, rise: float) -> void:
 		ball(Vector3(0.119, 0.119, 0.076), BRASS, rib[i] + Vector3.BACK * 0.241, Vector3.ZERO, 8)
 
 
-func crate(at: Vector3) -> void:
+func _crate(at: Vector3) -> void:
 	frame = pose(at)
 	# Slatted cheese hampers with two broad hoops and a lifting loop.
 	_board(Vector3(0.831, 0.73, 0.742), Vector3(0, 0.33, 0.055), OAK, 0.148)
@@ -198,9 +207,6 @@ func _wax_crock() -> void:
 
 func rack(at: Vector3) -> void:
 	frame = pose(at)
-	for i: int in 8:
-		var back := Vector3(-3.66 + 0.76 * i, 1.237, -0.42)
-		_board(Vector3(0.751, 2.55, 0.078), back, OAK if i & 1 else OAK.darkened(0.1), 0.031)
 	for x: float in [-3.91, 0, 1.91]:
 		_board(Vector3(0.196, 2.683, 0.701), Vector3(x, 1.306, -0.037), GRAIN, 0.084)
 		_board(Vector3(0.31, 0.168, 0.789), Vector3(x, 2.514, -0.054), WORN, 0.091)
@@ -218,8 +224,6 @@ func rack(at: Vector3) -> void:
 	_wheel(Vector3(-2.7, 1.69, 0), 1)
 	_wheel(Vector3(-1.1, 1.69, 0), 3)
 	_wheel(Vector3(0.5, 1.69, 0), 2)
-	_straining_bag(Vector3(-3.47, 2.34, 0.404))
-	_herbs(Vector3(1.355, 2.34, 0.404))
 
 
 func _wheel(at: Vector3, kind: int) -> void:
@@ -395,7 +399,7 @@ func tank(at: Vector3) -> void:
 	var hole: Vector3 = DipstickProps.HOLE
 	lathe([Vector2(0, -0.19), Vector2(0.118, -0.19), Vector2(0.112, -0.059),
 		Vector2(0.14, -0.042), Vector2(0.134, 0.025), Vector2(0.089, 0.027),
-		Vector2(0.08, -0.004), Vector2(0, -0.004)], [IRON, BRONZE, BRONZE, BRASS, BUTTER, BARK, INK],
+		Vector2(0.08, 0.004), Vector2(0, 0.004)], [IRON, BRONZE, BRONZE, BRASS, BUTTER, BARK, INK],
 		hole, Vector3.ZERO, 12)
 	tube([hole + Vector3(0, 0.019, 0.11), hole + Vector3(0, -0.038, 0.146),
 		hole + Vector3(0.044, -0.069, 0.21), hole + Vector3(0.069, -0.102, 0.28)], 0.038, WORN, 7, 0.73)
@@ -430,7 +434,7 @@ func _ledger(at: Vector3) -> void:
 				cap.append(rows[i][0] + Vector3(0, -0.051, 0.24))
 			if i == 0: rows.push_front(cap)
 			else: rows.append(cap)
-		skin(rows, [MILK, BUTTER, WORN, BUTTER, BRONZE, BUTTER, WORN, BUTTER], true, MATTE, false, false, true)
+		skin(rows, [MILK, BUTTER, WORN, BUTTER, BRONZE, BUTTER, WORN, BUTTER], true, MATTE, false, false, true, true)
 		# The two loads and Edda's double underline, without letters or numbers.
 		for z: float in [-0.118, -0.018, 0.093, 0.138]:
 			tube([at + Vector3(s * 0.096, 1.025, z), at + Vector3(s * 0.226, 1.041, z),
