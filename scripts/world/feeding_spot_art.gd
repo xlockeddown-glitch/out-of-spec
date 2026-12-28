@@ -7,9 +7,9 @@ const VARIANT_COUNT: int = 3
 
 # Ground matches Color(0.62, 0.36, 0.25) = #9e5c40 so outer soil rims fade cleanly into Mars sand.
 const MARS_GROUND := Color(0.62, 0.36, 0.25)
-const SOIL_TRAMPLED := Color("#7a442d")
+const SOIL_TRAMPLED := Color("#7a442c")
 const SOIL_WARM := Color("#8b5036")
-const PAW_DARK := Color("#582e1d")
+const PAW_DARK := Color("#582e1c")
 const PAW_RIM := Color("#93563b")
 
 const STONE_ROOT := Color("#6a4a39")
@@ -20,7 +20,7 @@ const STONE_BOWL := Color("#765b48")
 
 const PEBBLE_A := Color("#9e7c62")
 const PEBBLE_B := Color("#7d604e")
-const PEBBLE_C := Color("#b58d6d")
+const PEBBLE_C := Color("#b58d6c")
 
 const TUFT_BASE := Color("#6c5b3b")
 const TUFT_MID := Color("#968851")
@@ -270,6 +270,28 @@ static func _find_side_specs(variant: int) -> Array:
 			]
 
 
+## Doubles the rows of a profile with a smooth curve between them, so steps become gentle slopes.
+static func _soften(profile: Array[Vector2], tints: Array[Color]) -> Array:
+	var line: Array[Vector2] = []
+	var cols: Array[Color] = []
+	var last: int = profile.size() - 1
+	for i: int in profile.size():
+		line.append(profile[i])
+		cols.append(tints[i])
+		if i == last:
+			break
+		var p0: Vector2 = profile[maxi(i - 1, 0)]
+		var p1: Vector2 = profile[i]
+		var p2: Vector2 = profile[i + 1]
+		var p3: Vector2 = profile[mini(i + 2, last)]
+		# Catmull-Rom at the middle of the span.
+		var mid: Vector2 = (p0 * -1.0 + p1 * 9.0 + p2 * 9.0 - p3) / 16.0
+		mid.x = maxf(mid.x, 0.0)
+		line.append(mid)
+		cols.append(tints[i].lerp(tints[i + 1], 0.5))
+	return [line, cols]
+
+
 static func _draw_stone_dish(kit: RoundKit) -> void:
 	# Uneven hand-carved sandstone basin sunk into the soil, with two worn rim chips.
 	const SIDES: int = 16
@@ -293,6 +315,9 @@ static func _draw_stone_dish(kit: RoundKit) -> void:
 		STONE_BOWL.darkened(0.10),
 		STONE_BOWL.darkened(0.14),
 	]
+	var soft: Array = _soften(profile, tints)
+	profile = soft[0]
+	tints = soft[1]
 	var rows: Array[PackedVector3Array] = []
 	for r_idx: int in profile.size():
 		var step: Vector2 = profile[r_idx]
@@ -306,9 +331,9 @@ static func _draw_stone_dish(kit: RoundKit) -> void:
 			var chip: float = maxf(chip1, chip2 * 0.85)
 			var rad: float = step.x * wobble
 			var y: float = step.y
-			if r_idx >= 3 and r_idx <= 5:
+			if r_idx >= 5 and r_idx <= 11:
 				y += 0.012 * sin(3.0 * a + 0.6) - 0.040 * chip
-				rad -= 0.024 * chip if r_idx == 4 else 0.014 * chip
+				rad -= 0.024 * chip if r_idx == 8 else 0.014 * chip
 			row.append(Vector3(cos(a) * rad, y, sin(a) * rad))
 		rows.append(row)
 	kit.skin(rows, tints, true, RoundKit.MATTE)
@@ -316,7 +341,7 @@ static func _draw_stone_dish(kit: RoundKit) -> void:
 
 static func _draw_soil_lobe(kit: RoundKit) -> void:
 	# Soft, ragged trampled earth patch that color-blends into Mars ground and slopes gently below y = 0.
-	const SIDES: int = 8
+	const SIDES: int = 12
 	var profile: Array[Vector2] = [
 		Vector2(0.0, -0.055),
 		Vector2(0.44, -0.045),
@@ -347,7 +372,7 @@ static func _draw_soil_lobe(kit: RoundKit) -> void:
 
 static func _draw_pebble_a(kit: RoundKit) -> void:
 	# Chunky rounded Mars rock, wider at the base so it sits firmly in the soil.
-	const SIDES: int = 6
+	const SIDES: int = 8
 	var profile: Array[Vector2] = [
 		Vector2(0.0, -0.045),
 		Vector2(0.095, -0.03),
@@ -410,8 +435,6 @@ static func _draw_tuft(kit: RoundKit) -> void:
 		{ "len": 0.19, "w": 0.058, "tint": TUFT_TIP, "turn": Vector3(54.0, 12.0, 0.0) },
 		{ "len": 0.17, "w": 0.054, "tint": TUFT_MID, "turn": Vector3(62.0, 96.0, 0.0) },
 		{ "len": 0.20, "w": 0.058, "tint": TUFT_TIP.darkened(0.05), "turn": Vector3(52.0, 182.0, 0.0) },
-		{ "len": 0.16, "w": 0.050, "tint": TUFT_MID.lightened(0.05), "turn": Vector3(66.0, 265.0, 0.0) },
-		{ "len": 0.15, "w": 0.048, "tint": TUFT_TIP, "turn": Vector3(70.0, 325.0, 0.0) },
 	]
 	for b: Dictionary in blades:
 		kit.leaf(b["len"], b["w"], b["tint"], Vector3(0.0, 0.005, 0.0), b["turn"])
@@ -428,7 +451,7 @@ static func _draw_paw(kit: RoundKit) -> void:
 
 static func _draw_feed_heap(kit: RoundKit) -> void:
 	# Generous organic heap of toasted golden grain filling the dish, crowned with plump roots and leaves.
-	const SIDES: int = 12
+	const SIDES: int = 16
 	var profile: Array[Vector2] = [
 		Vector2(0.0, 0.045),
 		Vector2(0.39, 0.072),
@@ -457,9 +480,9 @@ static func _draw_feed_heap(kit: RoundKit) -> void:
 	kit.skin(rows, tints, true, RoundKit.MATTE)
 
 	# Grain clumps so the pile looks textured and abundant rather than smooth.
-	kit.ball(Vector3(0.12, 0.07, 0.10), GRAIN_TOP, Vector3(0.14, 0.185, 0.12), Vector3(0, 20, 0), 5)
-	kit.ball(Vector3(0.11, 0.065, 0.095), GRAIN_MID.lightened(0.06), Vector3(-0.16, 0.175, -0.10), Vector3(0, 110, 0), 5)
-	kit.ball(Vector3(0.10, 0.06, 0.09), GRAIN_TOP.lightened(0.05), Vector3(-0.08, 0.215, 0.13), Vector3(0, 50, 0), 5)
+	kit.ball(Vector3(0.12, 0.07, 0.10), GRAIN_TOP, Vector3(0.14, 0.185, 0.12), Vector3(0, 20, 0), 6)
+	kit.ball(Vector3(0.11, 0.065, 0.095), GRAIN_MID.lightened(0.06), Vector3(-0.16, 0.175, -0.10), Vector3(0, 110, 0), 6)
+	kit.ball(Vector3(0.10, 0.06, 0.09), GRAIN_TOP.lightened(0.05), Vector3(-0.08, 0.215, 0.13), Vector3(0, 50, 0), 6)
 
 	# Plump Mars roots / tubers clearly nestled ON TOP of the grain heap.
 	kit.tube([Vector3(-0.22, 0.185, 0.08), Vector3(-0.08, 0.248, 0.03), Vector3(0.08, 0.232, -0.03)], 0.055, ROOT_PLUM, 6, 0.28)
@@ -494,7 +517,7 @@ static func _draw_feed_spill(kit: RoundKit) -> void:
 		rows.append(row)
 	kit.skin(rows, tints, true, RoundKit.MATTE)
 	# Thick draped grain tongue bridging the rim notch down to the outer apron.
-	kit.ball(Vector3(0.22, 0.095, 0.18), GRAIN_TOP, Vector3(-0.04, 0.095, 0.0), Vector3(0, 0, -28), 6)
+	kit.ball(Vector3(0.22, 0.095, 0.18), GRAIN_TOP, Vector3(-0.04, 0.095, 0.0), Vector3(0, 0, -28), 7)
 	kit.ball(Vector3(0.16, 0.072, 0.14), GRAIN_MID, Vector3(0.06, 0.045, 0.02), Vector3(0, 15, -18), 5)
 	# Stray little carrot root tumbled out with the spilled grain.
 	kit.tube([Vector3(0.02, 0.042, -0.03), Vector3(0.11, 0.036, 0.02), Vector3(0.20, 0.016, 0.06)], 0.028, ROOT_CARROT, 5, 0.30)
