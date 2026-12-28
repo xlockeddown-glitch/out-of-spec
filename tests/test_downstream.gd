@@ -633,14 +633,16 @@ func test_the_old_one_keeps_to_the_lake_and_leaves_other_fishing_alone() -> Stri
 					continue
 				var usual: Array[String] = Fishing.eligible(here, level)
 				usual.append_array(Fishing.eligible(here, level, Fishing.water(farm, HOST, here), true))
-				for cast: int in 60 if here in ["farm_tank", "aquifer_pool", "frost_hole"] else 5:
+				for cast: int in 60 if here in ["farm_tank", "aquifer_pool", "frost_hole", Fishing.FORD_POOL] else 5:
 					var bite: Dictionary = Fishing.bite(farm, HOST, here)
 					if bite.ok and Fishing.species(bite.species).get("page") == "fry":
 						fry[here] = true
 					if bite.ok == usual.is_empty() or (bite.ok and not bite.species in usual):
 						return "At level %d, %s gave %s." % [level, here, bite]
-		if fry.size() != 4:
-			return "Small fry should bite at the river, the tank, the aquifer and the frost hole: %s" % [fry.keys()]
+		var fry_waters: Array = fry.keys()
+		fry_waters.sort()
+		if fry_waters != ["aquifer_pool", "farm_tank", Fishing.FORD_POOL, "frost_hole", Fishing.WEST_RIVER]:
+			return "Small fry should bite at the river, the ford, the tank, the aquifer and the frost hole: %s" % [fry_waters]
 		# Where the one who casts stands is what counts, not where a friend does.
 		farm.player_skill_xp.erase(HOST)
 		_walk(HOST, WestRiver.bridge_at())
