@@ -248,3 +248,15 @@ func test_the_bad_air_sound_follows_the_walker_not_the_tractor() -> String:
 	if not ambience._in_bad_air:
 		return _finish("A walker in the pocket did not get the bad air")
 	return _finish("")
+
+
+func test_the_mine_has_no_pool_for_the_walker_to_keep_out_of() -> String:
+	for depth: int in [0, 1]:
+		await _open(depth)
+		_key(KEY_F)
+		await _settle()
+		var walkers: TunnelWalkers = _walkers()
+		if walkers._has_pool() or (walkers._own as TunnelWalker).hub:
+			return _finish("The mine's walker keeps out of the tubes' pool at depth %d" % depth)
+		_finish("")
+	return ""
