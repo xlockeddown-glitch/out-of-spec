@@ -57,6 +57,11 @@ func _check_data(gs: GameStateScript) -> String:
 			"clean_audit", "collect_spool", "lay_substrate", "slot_spool", "mine_fissure", "till", "dig", "find_block"]:
 		if _xp(used) <= 0:
 			return "No XP for '%s'." % used
+	var mug_xp := {"mug_common": 5, "mug_uncommon": 7, "mug_rare": 10, "mug_legendary": 14}
+	for id: String in mug_xp:
+		var record := DataManager.get_record(&"skills", id, "xp_sources")
+		if record.get("skill") != "relationships" or record.get("xp") != mug_xp[id]:
+			return "%s must give %d Relationships XP." % [id, mug_xp[id]]
 	var knock_xp: Dictionary[String, int] = { "knock_common": 6, "knock_uncommon": 8, "knock_rare": 10, "knock_legendary": 14 }
 	for id: String in knock_xp:
 		var record: Dictionary = DataManager.get_record(&"skills", id, "xp_sources")
