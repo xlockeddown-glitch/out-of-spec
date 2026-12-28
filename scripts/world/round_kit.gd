@@ -1,7 +1,7 @@
 class_name RoundKit
 extends RefCounted
 ## Draws rounded props in code. Every shape added goes into one mesh with its colours in the
-## vertices, so a whole piece is one node and all of them share three materials.
+## vertices, so a whole piece is one node and all of them share four materials.
 ##
 ## Shapes stand along +Y. `turn` is in degrees, and `frame` moves everything added after it is set.
 
@@ -9,6 +9,7 @@ const MATTE: int = 0
 const GLASS: int = 1
 const GLOW: int = 2
 ## Faceted gems: shaded like glass, with a modest emission so they stay teal in shade.
+## The kind is teal only because its emission is; the vertex colours still carry each facet's tone.
 const GEM: int = 3
 const KINDS: int = 4
 ## How much brighter than its own colour a glowing part is drawn [PLACEHOLDER].

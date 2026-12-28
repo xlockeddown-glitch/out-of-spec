@@ -84,6 +84,7 @@ static func build_feeding_spot(group_id: String, at: Vector3) -> Dictionary:
 		var s: Dictionary = soil_specs[i]
 		var lobe := RoundKit.node(stone, "Soil_%d" % i, "feedspot_soil_lobe", _draw_soil_lobe, s["at"], Vector3(0.0, s["yaw"], 0.0))
 		lobe.scale = s["scale"]
+		lobe.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	# Half-sunk rim stones and loose outer pebbles within 1.12 m.
 	var pebble_specs: Array = _pebble_specs(variant)
@@ -107,6 +108,7 @@ static func build_feeding_spot(group_id: String, at: Vector3) -> Dictionary:
 		var pw: Dictionary = paw_specs[i]
 		var paw := RoundKit.node(stone, "Paw_%d" % i, "feedspot_paw", _draw_paw, pw["at"], Vector3(0.0, pw["yaw"], 0.0))
 		paw.scale = Vector3.ONE * float(pw["scale"])
+		paw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	# Feed pile (starts hidden): generous grain & roots heap filling the bowl + spills over rim notches.
 	var feed_yaw: float = dish_yaw
@@ -212,21 +214,21 @@ static func _paw_specs(variant: int) -> Array:
 	match variant:
 		1:
 			return [
-				{ "at": Vector3(0.80, 0.018, 0.14), "yaw": 195.0, "scale": 1.02 },
-				{ "at": Vector3(0.62, 0.017, 0.56), "yaw": 208.0, "scale": 0.94 },
-				{ "at": Vector3(-0.46, 0.018, 0.63), "yaw": 325.0, "scale": 0.98 },
+				{ "at": Vector3(0.80, 0.005, 0.14), "yaw": 195.0, "scale": 1.02 },
+				{ "at": Vector3(0.62, 0.005, 0.56), "yaw": 208.0, "scale": 0.94 },
+				{ "at": Vector3(-0.46, 0.005, 0.63), "yaw": 325.0, "scale": 0.98 },
 			]
 		2:
 			return [
-				{ "at": Vector3(-0.80, 0.018, -0.23), "yaw": 15.0, "scale": 1.02 },
-				{ "at": Vector3(-0.69, 0.017, -0.44), "yaw": 26.0, "scale": 0.94 },
-				{ "at": Vector3(0.49, 0.018, -0.65), "yaw": 145.0, "scale": 0.98 },
+				{ "at": Vector3(-0.80, 0.005, -0.23), "yaw": 15.0, "scale": 1.02 },
+				{ "at": Vector3(-0.69, 0.005, -0.44), "yaw": 26.0, "scale": 0.94 },
+				{ "at": Vector3(0.49, 0.005, -0.65), "yaw": 145.0, "scale": 0.98 },
 			]
 		_:
 			return [
-				{ "at": Vector3(0.48, 0.018, 0.61), "yaw": 230.0, "scale": 1.02 },
-				{ "at": Vector3(0.70, 0.017, 0.47), "yaw": 244.0, "scale": 0.94 },
-				{ "at": Vector3(-0.78, 0.018, -0.29), "yaw": 22.0, "scale": 0.98 },
+				{ "at": Vector3(0.48, 0.005, 0.61), "yaw": 230.0, "scale": 1.02 },
+				{ "at": Vector3(0.70, 0.005, 0.47), "yaw": 244.0, "scale": 0.94 },
+				{ "at": Vector3(-0.78, 0.005, -0.29), "yaw": 22.0, "scale": 0.98 },
 			]
 
 
@@ -241,38 +243,54 @@ static func _spill_specs(variant: int) -> Array:
 
 static func _gift_spec(variant: int) -> Dictionary:
 	# Perched on the dish rim, on a different rim side for each home, so it pops whether fed or empty.
+	# Chipped notches sit at (30 deg - dish yaw) and (211 deg - dish yaw) seen from above; keep clear of both.
 	match variant:
 		1:
 			return { "at": Vector3(-0.36, 0.132, 0.30), "yaw": 140.0 }
 		2:
-			return { "at": Vector3(0.28, 0.132, -0.38), "yaw": 265.0 }
+			return { "at": Vector3(0.36, 0.132, 0.30), "yaw": 265.0 }
 		_:
 			return { "at": Vector3(0.38, 0.132, 0.28), "yaw": 32.0 }
 
 
 static func _find_side_specs(variant: int) -> Array:
+	# Foot position (crystal frame), spin about its own axis, lean in degrees, and size.
+	# The lean is worked out from the position, so a shard always tips away from the main gem.
+	var rows: Array
 	match variant:
 		1:
-			return [
-				{ "at": Vector3(0.14, -0.03, 0.07), "turn": Vector3(16, 40, -20), "scale": Vector3(0.76, 0.74, 0.76) },
-				{ "at": Vector3(-0.13, -0.03, 0.09), "turn": Vector3(14, 165, 22), "scale": Vector3(0.64, 0.58, 0.64) },
-				{ "at": Vector3(-0.04, -0.03, -0.14), "turn": Vector3(-22, 285, 10), "scale": Vector3(0.54, 0.46, 0.54) },
-				{ "at": Vector3(0.08, -0.03, -0.12), "turn": Vector3(-18, 340, -24), "scale": Vector3(0.44, 0.36, 0.44) },
+			rows = [
+				[Vector3(0.14, -0.03, 0.07), 40.0, 20.0, Vector3(0.76, 0.74, 0.76)],
+				[Vector3(-0.13, -0.03, 0.09), 165.0, 22.0, Vector3(0.64, 0.58, 0.64)],
+				[Vector3(-0.04, -0.03, -0.14), 285.0, 22.0, Vector3(0.54, 0.46, 0.54)],
+				[Vector3(0.08, -0.03, -0.12), 340.0, 24.0, Vector3(0.44, 0.36, 0.44)],
 			]
 		2:
-			return [
-				{ "at": Vector3(-0.14, -0.03, -0.07), "turn": Vector3(-16, 120, 22), "scale": Vector3(0.78, 0.72, 0.78) },
-				{ "at": Vector3(0.12, -0.03, -0.10), "turn": Vector3(-14, 245, -20), "scale": Vector3(0.62, 0.56, 0.62) },
-				{ "at": Vector3(0.05, -0.03, 0.14), "turn": Vector3(22, 15, -14), "scale": Vector3(0.52, 0.44, 0.52) },
-				{ "at": Vector3(-0.10, -0.03, 0.12), "turn": Vector3(18, 200, 24), "scale": Vector3(0.44, 0.36, 0.44) },
+			rows = [
+				[Vector3(-0.14, -0.03, -0.07), 120.0, 20.0, Vector3(0.78, 0.72, 0.78)],
+				[Vector3(0.12, -0.03, -0.10), 245.0, 20.0, Vector3(0.62, 0.56, 0.62)],
+				[Vector3(0.05, -0.03, 0.14), 15.0, 22.0, Vector3(0.52, 0.44, 0.52)],
+				[Vector3(-0.10, -0.03, 0.12), 200.0, 24.0, Vector3(0.44, 0.36, 0.44)],
 			]
 		_:
-			return [
-				{ "at": Vector3(0.13, -0.03, -0.08), "turn": Vector3(-14, 25, -22), "scale": Vector3(0.76, 0.72, 0.76) },
-				{ "at": Vector3(-0.14, -0.03, 0.06), "turn": Vector3(18, 150, 20), "scale": Vector3(0.64, 0.58, 0.64) },
-				{ "at": Vector3(0.02, -0.03, 0.14), "turn": Vector3(22, 270, -10), "scale": Vector3(0.52, 0.44, 0.52) },
-				{ "at": Vector3(-0.08, -0.03, -0.12), "turn": Vector3(-20, 95, 18), "scale": Vector3(0.42, 0.34, 0.42) },
+			rows = [
+				[Vector3(0.13, -0.03, -0.08), 25.0, 20.0, Vector3(0.76, 0.72, 0.76)],
+				[Vector3(-0.14, -0.03, 0.06), 150.0, 22.0, Vector3(0.64, 0.58, 0.64)],
+				[Vector3(0.02, -0.03, 0.14), 270.0, 22.0, Vector3(0.52, 0.44, 0.52)],
+				[Vector3(-0.08, -0.03, -0.12), 95.0, 24.0, Vector3(0.42, 0.34, 0.42)],
 			]
+	var out: Array = []
+	for r: Array in rows:
+		out.append({ "at": r[0], "turn": _outward_turn(r[0], float(r[1]), float(r[2])), "scale": r[3] })
+	return out
+
+
+## Euler degrees that stand a shard up, spin it, then tip it `lean` degrees away from the middle.
+static func _outward_turn(at: Vector3, spin: float, lean: float) -> Vector3:
+	var out := Vector3(at.x, 0.0, at.z).normalized()
+	var tipped := Basis(Vector3.UP.cross(out), deg_to_rad(lean)) * Basis(Vector3.UP, deg_to_rad(spin))
+	var e: Vector3 = tipped.get_euler()
+	return Vector3(rad_to_deg(e.x), rad_to_deg(e.y), rad_to_deg(e.z))
 
 
 ## Doubles the rows of a profile with a smooth curve between them, so steps become gentle slopes.

@@ -130,6 +130,8 @@ func test_size_grounding_and_triangle_budget() -> String:
 					problem = "%s/%s lowest point %.3f does not sink below the ground." % [home, mi.name, node_min_y]
 				elif (mi.name.begins_with("Pebble_") or mi.name.begins_with("Tuft_")) and node_min_y > -0.005:
 					problem = "%s/%s lowest point %.3f floats above the ground." % [home, mi.name, node_min_y]
+				elif mi.name.begins_with("Paw_") and node_min_y > 0.003:
+					problem = "%s/%s lowest point %.3f hovers above the ground." % [home, mi.name, node_min_y]
 			if problem != "":
 				break
 
@@ -282,5 +284,85 @@ func test_shared_meshes_materials_and_no_physics() -> String:
 	first_marker.free()
 	second_spot["root"].free()
 	second_marker.free()
+	maker.free()
+	return problem
+
+
+func test_small_shards_lean_outward_with_tips_showing() -> String:
+	var maker := WildAnimals.new()
+	var problem: String = ""
+	for home: String in HOMES:
+		var marker: Node3D = maker._make_find_marker(home, Vector3.ZERO)
+		var crystal: Node3D = marker.get_node("Crystal")
+		for i: int in 4:
+			var shard: Node3D = crystal.get_node_or_null("Shard_%d" % i)
+			if shard == null:
+				problem = "%s is missing Shard_%d." % [home, i]
+				break
+			var foot: Vector3 = shard.position
+			var tip: Vector3 = shard.transform * Vector3(0.0, 0.36, 0.0)
+			var away: float = ((tip.x - foot.x) * foot.x + (tip.z - foot.z) * foot.z) / Vector2(foot.x, foot.z).length()
+			if away <= 0.03:
+				problem = "%s/Shard_%d does not lean away from the main gem (%.3f)." % [home, i, away]
+			elif tip.y < 0.08:
+				problem = "%s/Shard_%d tip is buried (y %.3f)." % [home, i, tip.y]
+			if problem != "":
+				break
+		marker.free()
+		if problem != "":
+			break
+	maker.free()
+	return problem
+
+
+func test_refresh_markers_shows_one_marker_per_state() -> String:
+	var saved_groups: Dictionary = GameState.animal_groups.duplicate(true)
+	var wa := WildAnimals.new()
+	wa._build_groups()
+	var g: Dictionary = wa._groups["dome_hen"]
+	var problem: String = ""
+	var cases: Array = [
+		[{ "fed_today": true, "gifts": 0, "find_pending": false }, [true, false, false]],
+		[{ "fed_today": false, "gifts": 2, "find_pending": false }, [false, true, false]],
+		[{ "fed_today": false, "gifts": 0, "find_pending": true }, [false, false, true]],
+		[{ "fed_today": false, "gifts": 0, "find_pending": false }, [false, false, false]],
+	]
+	for c: Array in cases:
+		var state: Dictionary = { "trust": 0, "unfed_streak": 0 }
+		state.merge(c[0] as Dictionary)
+		GameState.animal_groups["dome_hen"] = state
+		wa.refresh_markers(false)
+		var shown: Array = [(g["feed_mesh"] as Node3D).visible, (g["gift_mesh"] as Node3D).visible, (g["find_marker"] as Node3D).visible]
+		if shown != c[1]:
+			problem = "State %s showed feed/gift/find %s, wanted %s." % [c[0], shown, c[1]]
+			break
+	wa.free()
+	GameState.animal_groups = saved_groups
+	return problem
+
+
+func test_positions_and_dome_ids_match_their_homes() -> String:
+	var maker := WildAnimals.new()
+	var at := Vector3(3.5, 1.2, -2.0)
+	var problem: String = ""
+	for i: int in HOMES.size():
+		var home_spot: Dictionary = maker._make_feeding_spot(HOMES[i], at)
+		var dome_spot: Dictionary = maker._make_feeding_spot(GROUPS[i], at)
+		var home_marker: Node3D = maker._make_find_marker(HOMES[i], at)
+		var dome_marker: Node3D = maker._make_find_marker(GROUPS[i], at)
+		if not (home_spot["root"] as Node3D).position.is_equal_approx(at) or not home_marker.position.is_equal_approx(at):
+			problem = "%s spot or marker is not placed at the given position." % HOMES[i]
+		elif not (dome_spot["root"] as Node3D).position.is_equal_approx(at) or not dome_marker.position.is_equal_approx(at):
+			problem = "%s spot or marker is not placed at the given position." % GROUPS[i]
+		elif _layout_signature(home_spot["root"]) != _layout_signature(dome_spot["root"]):
+			problem = "%s spot does not look like the %s spot." % [GROUPS[i], HOMES[i]]
+		elif _layout_signature(home_marker) != _layout_signature(dome_marker):
+			problem = "%s find marker does not look like the %s one." % [GROUPS[i], HOMES[i]]
+		(home_spot["root"] as Node3D).free()
+		(dome_spot["root"] as Node3D).free()
+		home_marker.free()
+		dome_marker.free()
+		if problem != "":
+			break
 	maker.free()
 	return problem
