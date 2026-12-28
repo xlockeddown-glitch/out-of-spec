@@ -4,7 +4,7 @@ extends RefCounted
 const POINTS := [
 	[Vector2(5, -31), Vector2(1, -31), Vector2(7, -29)],
 	[Vector2(37, 17), Vector2(37, 13), Vector2(33, 21)],
-	[Vector2(-27, 23), Vector2(-31, 23), Vector2(-25, 25)]]
+	[Vector2(-19, 5), Vector2(-17, 5), Vector2(-25, -7)]]
 const COUNT := 3
 
 # Read the same two mornings as the trays. Nothing reserves a nest's cell.
