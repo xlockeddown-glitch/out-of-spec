@@ -42,12 +42,10 @@ static func aim(at: Vector2, yaw: float) -> Vector2i:
 	# Still inside the same square. Follow the ray to its first edge.
 	var corner := Vector2(feet * Terrain.CELL_M)
 	var edge := corner + ahead.sign().maxf(0.0) * Terrain.CELL_M
-	var gap := (edge - at).abs() / ahead.abs().maxf(0.00001)
-	if absf(ahead.x) < 0.00001:
-		gap.x = INF
-	if absf(ahead.y) < 0.00001:
-		gap.y = INF
-	return Terrain.cell_at(at + ahead * (minf(gap.x, gap.y) + 0.001))
+	var gap := (edge - at).abs()
+	if is_zero_approx(ahead.y) or (not is_zero_approx(ahead.x) and gap.x * absf(ahead.y) < gap.y * absf(ahead.x)):
+		return feet + Vector2i(int(signf(ahead.x)), 0)
+	return feet + Vector2i(0, int(signf(ahead.y)))
 
 
 func _ready() -> void:
@@ -64,7 +62,7 @@ func _reset() -> void:
 
 func _ready_to_use() -> bool:
 	return bar.tools != null and bar.tools.picked() == FarmTools.Tool.SHOVEL and bar.free_to_use() \
-		and not get_tree().paused and not CoopWalkers.asking and CoopWalkers.shovel_problem(GameState.local_player_id) == ""
+		and not CoopWalkers.asking and CoopWalkers.shovel_problem(GameState.local_player_id) == ""
 
 
 func press(fill: bool) -> void:
@@ -82,7 +80,8 @@ func press(fill: bool) -> void:
 
 func _process(delta: float) -> void:
 	if not _ready_to_use():
-		pose = {}
+		if not pose.is_empty():
+			pose = {}
 		return
 	var walk: Array = CoopWalkers.out[GameState.local_player_id]
 	var at := Vector2(walk[0], walk[2])

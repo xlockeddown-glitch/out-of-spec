@@ -308,13 +308,13 @@ func mine(model: WalkerModel, phase: String, age: float) -> void:
 ## Two links from each shoulder. Bend the elbows out and down, keeping the gloves
 ## on the crossbar and the shaft even at the ends of the stroke.
 func _grip(model: WalkerModel, side: int, point: Vector3) -> void:
-	var arm := model._arms[side]
-	var elbow := model._elbows[side]
-	var reach := model._upper.transform.affine_inverse() * point - arm.position
+	var arm: Node3D = model._arms[side]
+	var elbow: Node3D = model._elbows[side]
+	var reach: Vector3 = model._upper.transform.affine_inverse() * point - arm.position
 	var out := Vector3(-1 if side == 0 else 1, -1, 0).slide(reach.normalized()).normalized()
-	var bend := reach * 0.5 + out * sqrt(maxf(0, 0.053 - reach.length_squared() * 0.25))
+	var bend: Vector3 = reach * 0.5 + out * sqrt(maxf(0, 0.053 - reach.length_squared() * 0.25))
 	arm.basis = Basis(Quaternion(elbow.position.normalized(), bend.normalized())) * (bend.length() / elbow.position.length())
-	var forearm := arm.basis.inverse() * (reach - bend)
+	var forearm: Vector3 = arm.basis.inverse() * (reach - bend)
 	elbow.basis = Basis(Quaternion(Vector3.DOWN, forearm.normalized())) * (forearm.length() / model._hands[side].position.length())
 
 
@@ -341,16 +341,20 @@ func shovel(model: WalkerModel, play: Dictionary) -> void:
 		for i: int in 2:
 			var step := (wind + drive) if i == 1 and not fill else 0.0
 			model.pose_leg(i, 0.0, 0.23 * wind * step + 0.09 * drive * step)
-			var boot := model._legs[i]
+			var boot: Node3D = model._legs[i]
 			boot.position.z = -0.34 * step
-			var foot := model._figure.to_global(Vector3(boot.position.x, 0, boot.position.z))
+			var foot: Vector3 = model._figure.to_global(Vector3(boot.position.x, 0, boot.position.z))
 			var rim := Rect2(Vector2(play.cell * Terrain.CELL_M), Vector2.ONE * Terrain.CELL_M).grow(0.29)
 			if rim.has_point(Vector2(foot.x, foot.z)):
 				boot.position.z = 0.27
 				foot = model._figure.to_global(Vector3(boot.position.x, 0, boot.position.z))
 				boot.position.y = model._leg_y
 			boot.position.y += (Terrain.height(Vector2(foot.x, foot.z), GameState.dug) - foot.y) / WalkerModel.FIGURE_SCALE
-	elif still:
+	elif still and t > 0:
+		model.pose_upper(0.0, Vector3.ZERO, Vector3.ONE)
+		model.pose_head(Vector3.ZERO)
+		for i: int in 2:
+			model.pose_leg(i, 0.0, 0.0)
 		drive = 0.65 if t > 0.2 and t < 0.6 else 0.0
 		side = 0
 		wind = 0
@@ -360,12 +364,17 @@ func shovel(model: WalkerModel, play: Dictionary) -> void:
 	var roll := smoothstep(0.39, FarmShovel.TIP, t) - smoothstep(0.72, FarmShovel.DURATION, t) if fill and not still else 0.0
 	var tilt := Basis.from_euler(Vector3(0.29 + lift * 0.93 - 0.15 * drive + 0.31 * roll, 0, 0.55 - 0.13 * drive))
 	if drive > 0 and not still:
-		var tip := model._figure.to_global(grip - twist * tilt.y)
+		var tip: Vector3 = model._figure.to_global(grip - twist * tilt.y)
 		grip.y += drive * clampf(Terrain.height(Vector2(tip.x, tip.z), GameState.dug) - model.global_position.y, -0.15, 0.15)
 	model._shovel.transform = Transform3D(twist * tilt * Basis(Vector3.UP, PI * roll), grip)
 	_grip(model, 0, grip)
 	_grip(model, 1, model._shovel.transform * (Vector3.DOWN * 0.37))
-	var release := FarmShovel.TIP if fill else 0.67
+	var scatter: float = (t - (FarmShovel.TIP if fill else FarmShovel.BITE)) / 0.24
+	model._crumbs.visible = not still and scatter >= 0 and scatter < 1
+	if model._crumbs.visible:
+		model._crumbs.position = Vector3(0.21, 1.35 * scatter * (1 - scatter), -0.83 - 0.38 * scatter)
+		model._crumbs.scale = Vector3.ONE * (1.0 - scatter)
+	var release: float = FarmShovel.TIP if fill else 0.67
 	model._clod.visible = not still and t >= (0.18 if fill else FarmShovel.BITE) and t < release + 0.24
 	if model._clod.visible:
 		if t <= release or not play.has("release"):

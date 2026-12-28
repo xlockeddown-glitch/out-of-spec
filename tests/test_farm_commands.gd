@@ -248,6 +248,9 @@ func test_a_guest_digs_and_fills_only_by_the_rules() -> String:
 		problems.append("Dug too steep")
 	if commands.execute("player_2", &"fill", [cell]) != "" or not commands.state.dug.is_empty() or told[0] != 2:
 		problems.append("A guest must fill, and each change be told")
+	for action: StringName in [&"dig", &"fill"]:
+		if action not in CoopWalkers.ON_FOOT or action in CoopWalkers.WHILE_RIDING or action in FarmCommands.NO_WAKE:
+			problems.append("Wrong shovel permissions for " + action)
 	_free(commands)
 	return "\n".join(problems)
 

@@ -121,6 +121,10 @@ func test_new_game_starts_on_foot_with_a_locked_tractor() -> String:
 			return "A new farm is at step %d, not WALK." % GameState.tractor_job
 		if not CoopWalkers.is_out(HOST):
 			return "A new game must start on foot beside the rover."
+		var tools := FarmTools.new()
+		tools.refresh(false)
+		if not tools.pick(FarmTools.Tool.SHOVEL):
+			return "The shovel must be ready before the tractor."
 		var at: Vector3 = CoopWalkers.spot(CoopWalkers.out[HOST])
 		if at.distance_to(GameState.parked_rover_transform(GameState.ROVER).origin) > CoopWalkers.REACH_M:
 			return "On foot at %s, too far from the rover." % at

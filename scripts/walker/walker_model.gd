@@ -90,6 +90,7 @@ var _carrier: String
 var _fuel_can: Node3D
 var _shovel: MeshInstance3D
 var _clod: MeshInstance3D
+var _crumbs: MeshInstance3D
 var _digging: Dictionary = {}
 var _pick: MeshInstance3D
 var _find_piece: MeshInstance3D
@@ -1036,6 +1037,7 @@ func shovel_pose(play: Dictionary, ground: TerrainGround) -> void:
 			_digging = {}
 			_shovel.hide()
 			_clod.hide()
+			_crumbs.hide()
 			_figure.rotation.y = 0.0
 			for side: int in 2:
 				_arms[side].basis = Basis.IDENTITY
@@ -1050,7 +1052,7 @@ func shovel_pose(play: Dictionary, ground: TerrainGround) -> void:
 			k.box(Vector3(0.46, 0.31, 0.09), steel, Vector3(0, -0.89, 0))
 			k.ball(Vector3(0.44, 0.26, 0.09), edge, Vector3(0, -1, 0))
 			k.box(Vector3(0.5, 0.07, 0.14), edge, Vector3(0, -0.75, 0))
-			k.rod(Vector3.DOWN * 0.8, Vector3.DOWN * 0.15, 0.055, Color("#de914d"))
+			k.rod(Vector3.DOWN * 0.8, Vector3.DOWN * 0.15, 0.055, Color("#de9150"))
 			k.rod(Vector3.DOWN * 0.98, Vector3.DOWN * 0.67, 0.073, Color("#536580"))
 			for side: int in [-1, 1]:
 				k.rod(Vector3.DOWN * 0.2, Vector3(side * 0.15, 0, 0), 0.045, Color("#c34637"))
@@ -1058,7 +1060,14 @@ func shovel_pose(play: Dictionary, ground: TerrainGround) -> void:
 		_clod = RoundKit.node(_figure, "Clod", "shovel_soil", func(k: RoundKit) -> void:
 			k.ball(Vector3(0.38, 0.27, 0.24), Color.WHITE)
 			k.ball(Vector3.ONE * 0.17, Color.WHITE, Vector3(0.14, 0.08, 0)))
-		_clod.material_override = StandardMaterial3D.new()
+		_crumbs = RoundKit.node(_figure, "Crumbs", "shovel_crumbs", func(k: RoundKit) -> void:
+			k.ball(Vector3.ONE * 0.11, Color.WHITE, Vector3(0.18, 0.12, 0))
+			k.ball(Vector3.ONE * 0.09, Color.WHITE, Vector3(-0.16, 0.04, -0.12))
+			k.ball(Vector3.ONE * 0.13, Color.WHITE, Vector3(-0.09, -0.08, 0.08)))
+		_clod.material_override = _material(Color.WHITE)
+		_crumbs.material_override = _clod.material_override
+		_crumbs.hide()
+		_clod.hide()
 	if _digging.is_empty():
 		put_away_pick()
 		_put_away_cup()
@@ -1067,7 +1076,7 @@ func shovel_pose(play: Dictionary, ground: TerrainGround) -> void:
 		_shovel.show()
 	if play.phase != "hold" and not is_same(play, _digging):
 		var at := (Vector2(play.cell) + Vector2.ONE * 0.5) * Terrain.CELL_M
-		(_clod.material_override as StandardMaterial3D).albedo_color = ground.surface_colour(at).linear_to_srgb()
+		(_clod.material_override as StandardMaterial3D).albedo_color = (ground.surface_colour(at) * TerrainGround.GROUND_BASE).linear_to_srgb()
 	_digging = play
 
 

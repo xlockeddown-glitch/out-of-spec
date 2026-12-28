@@ -649,6 +649,7 @@ func _ready() -> void:
 	var relay_name: String = _rover.satellite_relay.relay_name if _rover.satellite_relay else "NO RELAY"
 	_hud.configure(relay_name, _rover.steering.mpe, _rover.steering.acceptance_ratio)
 	_walkers = FarmWalkers.new()
+	_walkers.shovel = _shovel
 	_walkers.rover = _rover
 	_walkers.camera = $WorldView/WorldViewport/World/IsoCamera
 	_walkers.rover_for_id = rover_node_for_id
@@ -806,7 +807,6 @@ func _setup_hint_and_prompt() -> void:
 	_hover_hint.get_parent().add_child(_toolbar)
 	_shovel = FarmShovel.new()
 	_shovel.bar = _toolbar
-	_walkers.shovel = _shovel
 	_shovel.refused.connect(_say_now_and_then)
 	_shovel.digging.connect(func() -> void: _dig_pressed_msec = Time.get_ticks_msec())
 	add_child(_shovel)
@@ -3582,6 +3582,7 @@ func _show_dug() -> void:
 
 
 func _on_farm_loaded_rovers() -> void:
+	_dig_pressed_msec = -OWN_DIG_MS
 	_rack_visit += 1
 	_pickup_target = {}
 	_chosen_pickups = []

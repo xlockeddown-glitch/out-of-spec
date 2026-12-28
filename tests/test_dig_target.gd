@@ -63,6 +63,9 @@ func test_the_outline_and_the_command_name_the_cell_in_front() -> String:
 		var rover: RoverController = _rover(cell, deg, 2.0)
 		var ahead := Vector2(rover.global_position.x, rover.global_position.z) + Vector2(_forward(deg).x, _forward(deg).z) * rover.dig_reach_m
 		var want: Vector2i = Terrain.cell_at(ahead)
+		var facing := Vector2(_forward(deg).x, _forward(deg).z)
+		if FarmShovel.aim(ahead - facing * 1.6, deg_to_rad(deg)) != want:
+			bad.append("The shovel missed the same cell at %s degrees" % deg)
 		if rover.dig_target() != want or rover.dig_cell() != want:
 			bad.append("%s deg: target %s, cell %s, wanted %s" % [deg, rover.dig_target(), rover.dig_cell(), want])
 		rover.queue_command(RoverController.Command.DIG)

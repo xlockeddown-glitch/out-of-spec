@@ -104,6 +104,8 @@ func test_a_change_lasts_after_a_restart() -> String:
 			return "Dig must be Insert after a restart, and G no more."
 		if not _does(_pad(JOY_BUTTON_B), &"rover_fill") or _does(_pad(JOY_BUTTON_Y), &"rover_fill"):
 			return "Fill must be B after a restart, and Y no more."
+		if Controls.key_label(&"rover_dig") == "G" or Controls.pad_label(&"rover_fill") != "B":
+			return "Shovel hints did not follow the new controls."
 		if not _does(_pad(JOY_BUTTON_X), &"rover_dig") or not _does(_press(KEY_H), &"rover_fill"):
 			return "A new key must leave the pad button alone, and the other way round."
 		return "")

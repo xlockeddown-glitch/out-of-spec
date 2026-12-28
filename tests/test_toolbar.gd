@@ -260,6 +260,8 @@ func test_main_button_and_shortcuts_on_the_farm() -> String:
 		GameState.tilled_cells.clear()
 		GameState.plantings.clear()
 		farm._show_tools({})
+		if Tool.SHOVEL in bar.tools.slots or bar.tools.pick(Tool.SHOVEL):
+			return "The tractor kept the shovel."
 		var calls: Array[StringName] = []
 		var remote: Callable = FarmCommands.remote
 		var mode: int = MinigameSettings.mode()
