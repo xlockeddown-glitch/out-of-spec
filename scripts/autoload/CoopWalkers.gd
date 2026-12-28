@@ -1270,6 +1270,9 @@ func tick(now: int) -> void:
 		for who: String in in_dome.keys():
 			if not _in_dome(who) or (who != farm.local_player_id and now - int(in_dome[who].heard) > MOON_SILENT_MS):
 				in_dome.erase(who)
+	for who: String in _dome_hidden.keys():
+		if not _in_dome(who):
+			_dome_hidden.erase(who)
 	prune_zone()
 	if guest:
 		return
@@ -1461,6 +1464,7 @@ func forget() -> void:
 	in_zone.clear()
 	on_moon.clear()
 	in_dome.clear()
+	_dome_hidden.clear()
 	_sent_at = -STILL_MS
 	for player_id: String in in_area:
 		_release_bench(player_id)
@@ -2724,6 +2728,8 @@ const DOME_TAG: String = ZONE_TAG + ":dome:0"
 const HOUSE_TAG: String = ZONE_TAG + ":dome:house"
 ## As on a moon, only the host keeps the guest's distance budget.
 var in_dome: Dictionary[String, Dictionary] = {}
+## Host: the last entry of a guest looking at the house, so coming back is no free move.
+var _dome_hidden: Dictionary[String, Dictionary] = {}
 
 
 func _send_room_pose(pose: Array, tag: String, now: int) -> void:
@@ -2773,11 +2779,15 @@ func _dome_walked(who: String, pose: Array, now: int) -> void:
 	if not DomeWalk.FLOOR.grow(0.1).has_point(Vector2(said[0], said[2])):
 		return
 	if pose[5] == HOUSE_TAG:
-		in_dome.erase(who)
+		if in_dome.has(who):
+			_dome_hidden[who] = in_dome[who]
+			in_dome.erase(who)
 		return
 	var left: float = MOON_BURST_M
-	if in_dome.has(who):
-		left = minf(left, _room_reach(in_dome[who], said, BURST_MPS, now))
+	var last: Dictionary = in_dome.get(who, _dome_hidden.get(who, {}))
+	if not last.is_empty():
+		left = minf(left, _room_reach(last, said, BURST_MPS, now))
 		if left < 0.0:
 			return
+	_dome_hidden.erase(who)
 	in_dome[who] = {"pose": said, "at": now, "heard": now, "left": left}

@@ -772,3 +772,61 @@ func test_a_guest_leaves_after_a_catch() -> String:
 		walkers.tick(Time.get_ticks_msec() + 2000)
 		link._stopped.clear()
 		return "")
+
+
+func test_a_long_recal_choice_waits_for_its_own_step() -> String:
+	const Recal: GDScript = preload("res://tests/test_long_recal.gd")
+	return await _farm_phone(func(_keys: Phone, _hud: FieldPhoneHUD) -> String:
+		var problem: String = Recal.begin(GameState)
+		if problem != "":
+			return problem
+		GameState.quest_state[RecoveryChain.QUEST] = Guide.new()._entry(["take"])
+		var choice: Dictionary = _of("Goal")
+		if not str(choice.get("id")).begins_with(RecoveryChain.QUEST + "/chain/"):
+			return "The Long Recal was not there to choose: %s" % [choice]
+		GameState.player_places[HOST] = [GameState.TUNNELS_ZONE, 0]
+		if not WhatNow.waits(GameState, HOST, choice):
+			return "Its own step does not wait: %s" % [choice]
+		# The standards go up, so the next step is another one in the same quest step.
+		GameState.player_places[HOST] = [ZonePresence.DOME, 0]
+		if not GameState.recal_send(HOST).ok:
+			return "Could not send the standard."
+		GameState.player_places[HOST] = [GameState.TUNNELS_ZONE, 0]
+		if WhatNow.waits(GameState, HOST, choice):
+			return "Still waits on %s when the next step is %s." % [choice.id, RecoveryChain.next_step(GameState)]
+		return "")
+
+
+func test_a_chosen_find_stays_while_it_is_reserved_but_needs_room() -> String:
+	return await _farm_phone(func(_keys: Phone, _hud: FieldPhoneHUD) -> String:
+		var layout: Dictionary = Forage.current(GameState.world_seed)
+		var id: String = ""
+		for find: Dictionary in layout.finds:
+			if find.kind == "stone" and GameState.forage_site_problem(find.id, find, layout, []) == "":
+				id = find.id
+				break
+		if id == "":
+			return "No stone to look for today."
+		var none: Array[String] = []
+		var keep: Array[String] = [id]
+		var listed: Callable = func(chosen: String) -> bool:
+			return WhatNow._has(WhatNow.shortlist(GameState, HOST, keep if chosen == "" else none, chosen), id)
+		if not listed.call(id) or not listed.call(""):
+			return "The free stone was not listed."
+		var problem: String = ""
+		for who: String in [HOST, GUEST]:
+			GameState._foraging = {}
+			GameState._foraging[who] = {"id": id}
+			if not listed.call(id):
+				problem = "The choice was dropped while %s was on it." % who
+			elif listed.call(""):
+				problem = "A find reserved by %s is still offered." % who
+			if problem == "":
+				GameState.stone = StonePieces.MAX_STONE
+				if listed.call(id):
+					problem = "It leads to a stone there is no room for."
+				GameState.stone = 0
+			if problem != "":
+				break
+		GameState._foraging.clear()
+		return problem)
