@@ -95,6 +95,8 @@ static func tray(k: RoundKit) -> void:
 
 static func make(parent: Node3D, row: Dictionary, i: int) -> MeshInstance3D:
 	var cup := RoundKit.node(parent, "Mug", "cup_%s_%d" % [row.id, i], pottery.bind(row.mugs[i], CLAY[i]))
+	if row.has("sizes"):
+		cup.scale *= MugCall.SCALE[row.sizes[i]]
 	if row.rarity == "legendary" and row.calls[0].right == i + 1:
 		cup.scale *= 1.28
 		var tiny := MeshInstance3D.new()

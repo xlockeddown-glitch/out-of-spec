@@ -113,12 +113,26 @@ func test_cases() -> String:
 			return "Ambiguous or incomplete case " + row.id
 		var copy := row.duplicate(true)
 		copy.mugs[1] = copy.mugs[0]
+		if copy.has("sizes"):
+			copy.sizes[1] = copy.sizes[0]
 		if MugCall.valid(copy):
 			return "Two identical mugs."
 		copy = row.duplicate(true)
-		copy.calls[0].right = int(copy.calls[0].right) % copy.mugs.size() + 1
+		var other := int(copy.calls[0].right) % copy.mugs.size()
+		while copy.mugs[other] == copy.mugs[int(copy.calls[0].right) - 1]:
+			other = (other + 1) % copy.mugs.size()
+		copy.calls[0].right = other + 1
 		if MugCall.valid(copy):
 			return "Right mug did not fit."
+		if row.has("sizes"):
+			copy = row.duplicate(true)
+			copy.calls[0].erase("size")
+			if MugCall.valid(copy):
+				return "A size case without size lines."
+			copy = row.duplicate(true)
+			copy.sizes.fill("normal")
+			if MugCall.valid(copy):
+				return "A size case where every mug is the same size."
 		for person: Dictionary in row.calls:
 			var name: String = person.caller
 			if name not in NpcFigure.NAMES or GameState.npc_mood(name).is_empty():
@@ -128,24 +142,48 @@ func test_cases() -> String:
 			if GameState.npc_reach_problem(name, ME) != "":
 				return "Cannot call on a new farm " + name
 			callers[name] = true
-			for line: String in person.answers.values() + [person.opening, person.high, person.wrong, person.thanks]:
+			for line: String in person.answers.values() + person.get("size", {}).values() + [person.opening, person.high, person.wrong, person.thanks]:
 				if line in lines or line.is_empty() or line.length() > 80 or (name == "lin" and "'" in line):
 					return "Check line " + line
 				lines[line] = true
-			var right: Array = row.mugs[int(person.right) - 1]
-			var possible: Array = row.mugs.duplicate()
+			var at := int(person.right) - 1
+			var right: Array = row.mugs[at]
+			var possible: Array = range(row.mugs.size())
 			for j: int in MugCall.ASK.size():
-				var matches := possible.filter(func(m: Array) -> bool: return m[j] == right[j])
+				var matches := possible.filter(func(m: int) -> bool: return row.mugs[m][j] == right[j])
 				if j == 0 and matches.size() != 2:
 					return "High opening should fit two."
 				if row.rarity == "uncommon" and row.mugs.filter(func(m: Array) -> bool: return m[j] == right[j]).size() == 1:
 					return "One clue gave it away."
 				possible = matches
-			if possible != [right]:
+			if row.has("sizes"):
+				# The four shape questions are not enough: only the size question settles it.
+				if possible.size() < 2:
+					return "Size did not matter in " + row.id
+				var sizes_fit := false
+				for held: int in row.mugs.size():
+					var by := possible.filter(func(m: int) -> bool: return MugCall.compare(row, m, held) == MugCall.relation(row, person, held))
+					sizes_fit = sizes_fit or by == [at]
+					if not by.has(at):
+						return "Size answer lost the right mug."
+				if not sizes_fit:
+					return "No mug in hand settles the size in " + row.id
+				possible = possible.filter(func(m: int) -> bool: return row.sizes[m] == row.sizes[at])
+			if possible != [at]:
 				return "More or less than one answer."
 	CoopWalkers.out.erase(ME)
-	if callers.size() != 4:
+	if callers.keys().size() != 5 or "ondine" not in callers:
 		return "Missing caller."
+	# Chet cannot ring on a new farm: he is not in NpcMoods.IDS (GameState.npc_reach_problem answers "Nobody to talk to.")
+	# and ChetCase.AFTER keeps him off the line until two quests are done.
+	if GameState.npc_reach_problem("chet", ME) == "":
+		return "Chet can ring now: give him cases."
+	for name: String in callers:
+		var count := 0
+		for row: Dictionary in rows:
+			count += row.calls.filter(func(c: Dictionary) -> bool: return c.caller == name).size()
+		if count < 4 or count > 6:
+			return "%s rings %d times." % [name, count]
 	var yesterday: Array = []
 	var totals := [0, 0, 0, 0]
 	for day: int in 2500:
@@ -185,6 +223,11 @@ func _turns(farm: GameStateScript, _finds: Array[Dictionary]) -> String:
 	var a := farm.mug_start(0, 3, 0, ME, -17)
 	if not a.ok or a != farm.mug_start(0, 3, 3, ME, -18) or farm.mug_start(1, 3, 0).ok or not walkers.hands_busy(ME):
 		return "Bad repeat."
+	# Asking again near the end of the wait gives a fresh three minutes, as the stones do.
+	farm._mug_turns[ME].until = Time.get_ticks_msec() + 500
+	farm.mug_start(0, 3, 0, ME, -18)
+	if farm._mug_turns[ME].until < Time.get_ticks_msec() + MugCall.WAIT * 1000 - 5000:
+		return "Repeated start kept the old deadline."
 	farm.mug_cancel(-17)
 	var picks := MugCall.picks(MugCall.deal(384, 3, 0), 0)
 	if ME not in farm._mug_turns or farm.mug_finish(a.ticket, picks).ok or farm.fish_bite("farm_tank").ok:

@@ -29,6 +29,10 @@ var _turn: Button
 var _give: Button
 var _back: Button
 var _compact: bool
+var _ask_row: Container
+var _size_held := -1
+var _size_rel := ""
+var _size_icon: Control
 
 func _init() -> void:
 	_cancel = &"mug_cancel"
@@ -83,10 +87,10 @@ func start(slot: int, day: int) -> void:
 	_track.size_flags_vertical = SIZE_EXPAND_FILL
 	_track.add_child(_picture)
 	_picture.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	var ask := HBoxContainer.new()
-	stack.add_child(ask)
+	_ask_row = HFlowContainer.new()
+	stack.add_child(_ask_row)
 	for i: int in MugCall.ASK.size():
-		_questions.append(_add_button(ask, MugCall.ASK[i], _ask.bind(i)))
+		_questions.append(_add_button(_ask_row, MugCall.ASK[i], _ask.bind(i)))
 	var footer := HBoxContainer.new()
 	stack.add_child(footer)
 	_turn = _add_button(footer, "Turn it over", _flip)
@@ -96,8 +100,9 @@ func start(slot: int, day: int) -> void:
 	_back.grab_focus()
 	_request()
 
-func _add_button(row: HBoxContainer, words: String, action: Callable) -> Button:
-	row.add_theme_constant_override(&"separation", 8 if _compact else 13)
+func _add_button(row: Container, words: String, action: Callable) -> Button:
+	for gap: StringName in [&"separation", &"h_separation", &"v_separation"]:
+		row.add_theme_constant_override(gap, 8 if _compact else 13)
 	var key := PaperPanel.button(words, action)
 	key.custom_minimum_size.y = 31 if _compact else 46
 	key.add_theme_font_size_override(&"font_size", 15 if _compact else 20)
@@ -147,6 +152,8 @@ func _request() -> void:
 		_mode = reply.mode
 		_level = reply.level
 		_picture.build(_row)
+		if _row.has("sizes"):
+			_questions.append(_add_button(_ask_row, MugCall.SIZE_ASK, _ask.bind(MugCall.ASK.size())))
 		var row := HBoxContainer.new()
 		_track.add_child(row)
 		_track.resized.connect(_fit.bind(row))
@@ -175,6 +182,8 @@ func _next() -> void:
 	_heard.clear()
 	for icon: Node in _clues.get_children():
 		icon.queue_free()
+	_size_held = -1
+	_size_icon = null
 	_chosen = 0
 	if _step:
 		var gone := int(_row.calls[0].right) - 1
@@ -226,8 +235,29 @@ func _reveal(i: int) -> void:
 func _ask(i: int) -> void:
 	if _rest or not _turn.visible:
 		return
+	if i == MugCall.ASK.size():
+		_reveal_size()
+		_say(_caller["size"][_size_rel])
+		return
 	_reveal(i)
 	_say(_answer(i))
+
+# "Small like this one?" is asked about the mug in hand, so a new try replaces the last picture.
+func _reveal_size() -> void:
+	_size_held = _chosen
+	_size_rel = MugCall.relation(_row, _caller, _chosen)
+	if _size_icon:
+		_clues.remove_child(_size_icon)
+		_size_icon.queue_free()
+	if 4 not in _heard:
+		_heard.append(4)
+	_size_icon = Control.new()
+	_size_icon.custom_minimum_size = Vector2.ONE * (26 if _compact else 43)
+	_size_icon.size_flags_vertical = SIZE_SHRINK_CENTER
+	_size_icon.draw.connect(MugCall.size_clue.bind(_size_icon, _row.sizes[_chosen], _size_rel))
+	_clues.add_child(_size_icon)
+	for key: Button in _keys:
+		key.queue_redraw()
 
 func _select(i: int) -> void:
 	if _rest or not _turn.visible or _keys[i].focus_mode == FOCUS_NONE:
@@ -258,10 +288,11 @@ func _hand() -> void:
 		if _chosen + 1 != _caller.right:
 			_say(_caller.wrong)
 			_play(3)
-			for i: int in MugCall.ASK.size():
-				if i not in _heard:
-					_reveal(i)
-					break
+			var more := range(MugCall.ASK.size()).filter(func(i: int) -> bool: return i not in _heard)
+			if not more.is_empty():
+				_reveal(more[0])
+			elif _row.has("sizes") and _size_held != _chosen:
+				_reveal_size()
 			_keys[_chosen].grab_focus()
 			return
 		_picks = _picks * 10 + _chosen + 1
@@ -299,7 +330,7 @@ func _draw_mug(i: int) -> void:
 			key.draw_colored_polygon(PackedVector2Array([Vector2(mid.x - 9, 3), Vector2(mid.x + 9, 3), Vector2(mid.x, 14)]), PaperPanel.STAMP)
 	if _mode == MinigameSettings.Mode.RELAXED:
 		for j: int in _heard:
-			if _row.mugs[i][j] != _row.mugs[int(_caller.right) - 1][j]:
+			if (MugCall.compare(_row, i, _size_held) != _size_rel) if j == MugCall.ASK.size() else (_row.mugs[i][j] != _row.mugs[int(_caller.right) - 1][j]):
 				key.draw_line(Vector2(10, 15), Vector2(23, 15), PaperPanel.STAMP, 4)
 				break
 

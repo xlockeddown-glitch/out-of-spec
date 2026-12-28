@@ -20890,6 +20890,7 @@ func mug_start(slot: int, day: int, mode: int, player_id: String = "", page: int
 		var turn: Dictionary = _mug_turns[who]
 		if turn.slot != slot or turn.at != at:
 			return {"ok": false, "reason": "Finish the other call first."}
+		turn.until = deadline
 		turn.page = page
 		return turn.answer.duplicate(true)
 	if _walkers().hands_busy(who) or who in _brushing or who in _snow_turns or who in _fish_bites or who in _angling \

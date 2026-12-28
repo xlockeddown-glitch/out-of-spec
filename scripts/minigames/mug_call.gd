@@ -3,6 +3,9 @@ extends RefCounted
 
 const ASK := ["The shape?", "The handle?", "What's on it?", "Underneath?"]
 const FEATURES := [["tall", "squat", "tapered"], ["loop", "square", "double"], ["stripe", "leaf", "rocket"], ["star", "line", "circle"]]
+const SIZE_ASK := "Small like this one?"
+const SIZES := ["small", "normal", "huge"]
+const SCALE := {"small": 0.72, "normal": 1.0, "huge": 1.25}
 const TIERS := ["common", "uncommon", "rare", "legendary"]
 const UNAIDED := 10
 const SHARED := 25
@@ -22,13 +25,20 @@ static func picks(row: Dictionary, mode: int) -> int:
 static func valid(row: Dictionary) -> bool:
 	if row.rarity not in TIERS or row.mugs.size() != (3 if row.rarity == "common" else 4) or row.calls.size() != (2 if row.rarity == "rare" else 1):
 		return false
-	for mug: Array in row.mugs:
-		if mug.size() != ASK.size() or row.mugs.count(mug) != 1:
+	var sizes: Array = row.get("sizes", [])
+	if not sizes.is_empty() and (sizes.size() != row.mugs.size() or sizes.any(func(s: String) -> bool: return s not in SIZES) or sizes.all(func(s: String) -> bool: return s == sizes[0])):
+		return false
+	for i: int in row.mugs.size():
+		var mug: Array = row.mugs[i]
+		if mug.size() != ASK.size() or range(row.mugs.size()).any(func(j: int) -> bool: return j != i and row.mugs[j] == mug and (sizes.is_empty() or sizes[j] == sizes[i])):
 			return false
 		for i: int in ASK.size():
 			if mug[i] not in FEATURES[i]:
 				return false
 	for person: Dictionary in row.calls:
+		var words: Dictionary = person.get("size", {})
+		if sizes.is_empty() != words.is_empty() or (not words.is_empty() and (words.size() != 3 or ["same", "less", "more"].any(func(k: String) -> bool: return str(words.get(k, "")).is_empty()))):
+			return false
 		if not (person.right is float or person.right is int) or int(person.right) != person.right or person.right < 1 or person.right > row.mugs.size() or person.answers.size() != ASK.size():
 			return false
 		var expected: Array = row.mugs[int(person.right) - 1]
@@ -36,6 +46,15 @@ static func valid(row: Dictionary) -> bool:
 			if not person.answers.has(feature):
 				return false
 	return row.calls.size() == 1 or (row.calls[0].right != row.calls[1].right and row.calls[0].caller != row.calls[1].caller)
+
+# How the caller's mug compares with the one in your hand: same, less or more.
+static func compare(row: Dictionary, mine: int, held: int) -> String:
+	var a := SIZES.find(row.sizes[mine])
+	var b := SIZES.find(row.sizes[held])
+	return "same" if a == b else ("less" if a < b else "more")
+
+static func relation(row: Dictionary, person: Dictionary, held: int) -> String:
+	return compare(row, int(person.right) - 1, held)
 
 static func _tier(world: int, day: int, slot: int) -> String:
 	var roll := ZoneDepth.draw(ZoneDepth.stream(world, "mugs", slot, day), 0, 100)
@@ -213,3 +232,20 @@ static func clue(on: Control, feature: String) -> void:
 		"star":
 			for j: int in 5:
 				on.draw_line(Vector2.ZERO, Vector2.UP.rotated(j * TAU / 5) * 14, ink, 4, true)
+
+# Two cups on the ground line: the one in your hand drawn open, theirs solid.
+static func size_clue(on: Control, held: String, relation_to: String) -> void:
+	var ink := PaperPanel.INK
+	on.draw_set_transform(on.size * 0.5, 0, Vector2.ONE * on.size.y / 44)
+	on.draw_circle(Vector2.ZERO, 21, NotebookSticker.COLOURS[3], true, -1, true)
+	var a := 0.6 + 0.25 * SIZES.find(held)
+	var b := minf(a * (1.0 if relation_to == "same" else (0.65 if relation_to == "less" else 1.3)), 1.2)
+	for side: int in [-1, 1]:
+		var k := a if side < 0 else b
+		var at := Vector2(side * 10, 10)
+		var shape := PackedVector2Array([at + Vector2(-7, -17) * k, at + Vector2(-5.5, 0) * k, at + Vector2(5.5, 0) * k, at + Vector2(7, -17) * k])
+		if side < 0:
+			on.draw_polyline(shape + PackedVector2Array([shape[0]]), ink, 2.5, true)
+		else:
+			on.draw_colored_polygon(shape, ink)
+		on.draw_arc(at + Vector2(8, -9) * k, 4 * k, -PI * 0.5, PI * 0.5, 8, ink, 2, true)
