@@ -604,6 +604,13 @@ func _buttons(page: EggUI, mode: int) -> String:
 		return _late_finish(page)
 	if not page._test.has_focus() or page._nest.crossed != (mode == 1):
 		return "Unsafe first focus or wrong rails."
+	for key: Button in [page._test, page._real, page._back, page._dial.get_child(0), page._tabs.get_child(0)]:
+		var face := key.get_theme_stylebox(&"normal") as StyleBoxFlat
+		var off := key.get_theme_stylebox(&"disabled") as StyleBoxFlat
+		if face.bg_color == PaperPanel.BUTTON or face.border_color != PaperPanel.STAMP:
+			return "Missing sticker on " + key.text
+		if off.bg_color != PaperPanel.off_fill() or off.border_color != NotebookPaper.RULE:
+			return "Missing disabled paper style on " + key.text
 	GameState._egg_turns[ME].from = 0
 	if mode == 1:
 		input._press(page._tabs.get_child(1), "mouse")
