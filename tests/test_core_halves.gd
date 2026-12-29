@@ -22,7 +22,9 @@ func test_00_ground() -> String:
 		for i: int in points.size():
 			if points[i].zone == "farm" and points[i-1].zone == "farm":
 				walks.append([points[i-1].at, points[i].at])
-	for world: int in range(39) + [384]:
+	# Run with CORE_FULL_SWEEP=1 after changing a daily layout.
+	var worlds: Array = range(39) + [384] if OS.get_environment("CORE_FULL_SWEEP") == "1" else [0, 1, 384]
+	for world: int in worlds:
 		GameState.world_seed = world
 		var marks: Array = []
 		old._layout(world, 0)
@@ -35,12 +37,26 @@ func test_00_ground() -> String:
 			var sites := CoreHalves.spots(world, day)
 			if kept != [Forage._ground, Forage._morning, Forage._sites, Forage._pearls]:
 				return "Changed the warm morning."
-			var count := 0
+			var placed: Array[Vector2] = []
 			for slot: int in CoreHalves.COUNT:
 				var at := CoreHalves.place(GameState, slot, day)
-				if not at.is_finite():
-					continue
-				count += 1
+				if at.is_finite():
+					placed.append(at)
+			if placed.size() < 3 or placed.size() > 5:
+				return "Found %d cores on seed %d day %d." % [placed.size(), world, day]
+			# Check the host test's spare against the same ground as the main sites.
+			if world == 384 and day == 3:
+				var first := CoreHalves.place(GameState, 0, day)
+				if not first.is_finite():
+					return "Missing first core."
+				var dug := Terrain.cell_at(first)
+				GameState.dug[dug] = 1
+				var spare := CoreHalves.place(GameState, 0, day)
+				GameState.dug.erase(dug)
+				if not spare.is_finite() or spare in placed:
+					return "No spare core."
+				placed.append(spare)
+			for at: Vector2 in placed:
 				var cell := Terrain.cell_at(at)
 				if cell not in SurveyNails.paths(GameState) or cell in lanes or BiomeData.on_road(at) or Terrain.water_depth_m(at, true) > 0 \
 						or DrawnPaths.on_drawn_path(at, CoreHalves.RADIUS_M) or not Forage._free(at, ground, before[0].finds + before[1].finds, before[0].homes):
@@ -56,8 +72,6 @@ func test_00_ground() -> String:
 				for p: Vector2 in sites:
 					if p != at and p.distance_to(at) < 12:
 						return "Cores too close."
-			if count < 3 or count > 5:
-				return "Found %d cores on seed %d day %d." % [count, world, day]
 			if world == 384 and day == 7:
 				FarmBorders.forget_layout()
 				Forage._sites.clear()

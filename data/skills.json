@@ -247,7 +247,7 @@
         { "level": 30, "text": "Steering drift −14 % where it beats Driving." },
         { "level": 60, "text": "Steering drift −20 % where it beats Driving." },
         { "level": 99, "text": "Steering drift −27 % where it beats Driving." } ] },
-    { "id": "earthworks", "display_name": "Earthworks", "scope": "player", "group": "Field", "training": [ { "min_level": 1, "xp": 5, "source": "dig" }, { "min_level": 1, "xp": 25, "source": "find_block"  } ],
+    { "id": "earthworks", "display_name": "Earthworks", "scope": "player", "group": "Field", "training": [ { "min_level": 1, "xp": 5, "source": "dig" }, { "min_level": 1, "xp": 25, "source": "find_block" }, { "min_level": 1, "xp": 6, "source": "core_common" }, { "min_level": 1, "xp": 8, "source": "core_uncommon" }, { "min_level": 1, "xp": 10, "source": "core_rare" }, { "min_level": 1, "xp": 14, "source": "core_legendary" } ],
       "description": "Digging deeper and finding gauge blocks in the ground.",
       "milestones": [
         { "level": 10, "text": "Wring the Blocks: green band 25 % wider." },
