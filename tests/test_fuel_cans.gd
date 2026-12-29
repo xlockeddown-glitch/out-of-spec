@@ -2,6 +2,7 @@ extends RefCounted
 ## Fuel cans: buy, kindness, pour, stow and the spare that comes with a rover.
 
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
+const CommandsScript: GDScript = preload("res://scripts/autoload/FarmCommands.gd")
 
 
 func _state() -> GameStateScript:
@@ -187,31 +188,60 @@ func test_buy_on_foot_and_in_the_bay() -> String:
 	return problem
 
 
-func test_a_can_shown_as_free_is_never_charged_for() -> String:
+func test_can_verb_handles_a_missing_rover() -> String:
+	var plan: Dictionary = {"action": &"pour_fuel", "args": [], "at": Vector3.ZERO, "verb": RoverFuel.VERB_POUR}
+	var row: Dictionary = RoverFuel.can_verb(plan)
+	return "" if row.get("rover_id") == "" else "A plan without arguments has no rover."
+
+
+class CountingFarm extends "res://scripts/autoload/GameState.gd":
+	var quotes: int = 0
+
+	func fuel_can_price(player_id: String = "") -> int:
+		quotes += 1
+		return super.fuel_can_price(player_id)
+
+
+func test_guest_can_offer_refuses_both_price_changes_then_retries() -> String:
 	var held: Dictionary = _hold()
 	FarmCommands.guest = false
-	var gs: GameStateScript = _state()
-	var who: String = gs.HOST_PLAYER_ID
+	var gs := CountingFarm.new()
+	gs.build_registry()
+	gs.set_world_seed(7)
+	var host: CommandsScript = CommandsScript.new()
+	host.state = gs
+	var who: String = "player_2"
+	var rid: String = gs.ensure_player_rover(who)
+	gs.rover_fuel[rid] = 0.0
+	gs.rover_cans[rid] = 0.0
 	_stand(who, _bay())
-	gs.credits = 100  # a sale landed after the free can was offered
-	var problem: String = gs.buy_fuel_can(0, who)
-	if problem == "" or gs.credits != 100 or _hand(gs, who) != 0.0:
-		problem = "A free offer must be refused, not charged: %s, %d CR." % [problem, gs.credits]
-	elif gs.buy_fuel_can(RoverFuel.CAN_PRICE_CR, who) != "" or gs.credits != 100 - RoverFuel.CAN_PRICE_CR:
-		problem = "The shown price must still buy."
-	else:
-		problem = ""
-	# The other way round: a friend spent the credits after the full can was offered.
-	gs.fuel_in_hand.clear()
-	gs.credits = 0
-	gs.rover_fuel[gs.ROVER] = 0.0
-	gs.rover_cans[gs.ROVER] = 0.0
-	if problem == "":
-		var refused: String = gs.buy_fuel_can(RoverFuel.CAN_PRICE_CR, who)
-		if refused == "" or _hand(gs, who) != 0.0 or gs._fuel_kind_day.has(who):
-			problem = "A full can must not turn into the small one, got '%s'." % refused
-		elif gs.fuel_can_price(who) != 0 or gs.buy_fuel_can(0, who) != "" or _hand(gs, who) != RoverFuel.KIND_CAN_L:
-			problem = "Asking again for the free can must give it."
+	var problem: String = ""
+	for shown: int in [0, 30]:
+		gs.fuel_in_hand.clear()
+		gs.credits = shown
+		gs.quotes = 0
+		var row: Dictionary = RoverFuel.can_verb(gs.fuel_can_plan(who))
+		if gs.quotes != 1 or row.get("verb") != RoverFuel.verb_buy(shown) or row.get("rover_id") != "" or row.plan.args != [shown]:
+			problem = "One guest price must supply both the verb and command, got %s." % row
+			break
+		# A sale or a friend's purchase changes the balance while the menu is open.
+		var balance: int = 100 if shown == 0 else 0
+		var price: int = 30 if shown == 0 else 0
+		gs.credits = balance
+		var refused: String = host.execute(who, row.plan.action, row.plan.args)
+		if not refused.contains("Ask again") or gs.credits != balance or _hand(gs, who) != 0.0 or gs._fuel_kind_day.has(who):
+			problem = "The stale %d CR offer must leave the guest empty-handed and the balance at %d CR, got '%s'." % [shown, balance, refused]
+			break
+		var retry: Dictionary = gs.fuel_can_plan(who)
+		if retry.get("args") != [price] or host.execute(who, retry.action, retry.args) != "":
+			problem = "The new %d CR offer must buy the can, got %s." % [price, retry]
+			break
+		var liters: float = RoverFuel.CAN_L if price > 0 else RoverFuel.KIND_CAN_L
+		var stamp: int = -1 if price > 0 else GameClock.get_day_index()
+		if gs.credits != balance - price or _hand(gs, who) != liters or gs._fuel_kind_day.get(who, -1) != stamp:
+			problem = "Wrong balance, can or kindness day after the %d CR retry." % price
+			break
+	host.free()
 	_restore(held, gs)
 	return problem
 

@@ -242,6 +242,21 @@ func test_driving_a_lent_rover_drains_tunnel_rover_and_triggers_zone_empty() -> 
 	return problem
 
 
+func _check_tow(zone: Node, where: String, tow: String) -> String:
+	var target: Dictionary = zone.verb_target()
+	var verb: String = str(target.get("verb", ""))
+	if target.get("action") != &"interact" or not verb.begins_with(tow) or not "50 CR" in verb or not "2 ore" in verb:
+		return "%s must offer '%s' with cost when flat, got %s." % [where, tow, target]
+	var ev := InputEventAction.new()
+	ev.action = &"interact"
+	ev.pressed = true
+	zone._hud._log_lines.clear()
+	zone._unhandled_input(ev)
+	if zone._moving or not ("TOW: You are not in a zone." in zone._hud._log_lines):
+		return "%s E handler must call _tow_out when flat." % where
+	return ""
+
+
 func test_zone_tow_verb_and_subclasses_inherit_empty_handler() -> String:
 	var BasaltScript: GDScript = preload("res://scripts/basalt_tunnels.gd")
 	if BasaltScript.VERB_TOW == "Walk out":
@@ -292,17 +307,8 @@ func test_zone_tow_verb_and_subclasses_inherit_empty_handler() -> String:
 				problem = "%s notice board should still be readable with fuel." % scene_path
 			GameState.rover_fuel[tank] = 0.0
 			zone._process(0.016)
-		var target: Dictionary = zone.verb_target()
-		var verb: String = str(target.get("verb", ""))
-		if problem == "" and (not verb.begins_with(BasaltScript.VERB_TOW) or not "50 CR" in verb or not "2 ore" in verb):
-			problem = "%s must offer '%s' with cost when flat, got %s." % [scene_path, BasaltScript.VERB_TOW, target]
 		if problem == "":
-			var ev := InputEventAction.new()
-			ev.action = &"interact"
-			ev.pressed = true
-			zone._unhandled_input(ev)
-			if zone._moving or not ("TOW: You are not in a zone." in zone._hud._log_lines):
-				problem = "%s E handler must call _tow_out when flat." % scene_path
+			problem = _check_tow(zone, scene_path, BasaltScript.VERB_TOW)
 		if problem == "" and scene_path == SceneSwitcher.MINE_SCENE:
 			# Slice 886: a rockfall in shoring reach must not hide the tow.
 			var fall: Dictionary = { "id": "r0", "cell": Vector2i(1, 1), "room": 0, "shored": false }
@@ -313,11 +319,13 @@ func test_zone_tow_verb_and_subclasses_inherit_empty_handler() -> String:
 			GameState.rover_fuel[zone._rover.rover_id] = 5.0
 			var fueled: Dictionary = zone._mine_near()
 			GameState.rover_fuel[zone._rover.rover_id] = 0.0
-			var near: Dictionary = zone._mine_near()
-			if fueled.is_empty():
+			zone._hub_near = zone._mine_near()
+			if fueled.get("kind") != "rockfall" or fueled.get("id") != "r0":
 				problem = "Test setup: a fueled rover must see the rockfall."
-			elif not near.is_empty():
-				problem = "A flat rover beside a rockfall must still be offered the tow, got %s." % near
+			elif not zone._hub_near.is_empty():
+				problem = "A flat rover beside a rockfall must still be offered the tow, got %s." % zone._hub_near
+			else:
+				problem = _check_tow(zone, "Beside the rockfall", BasaltScript.VERB_TOW)
 		root.remove_child(zone)
 		zone.free()
 		if scene_path == SceneSwitcher.TUNNELS_SCENE:

@@ -2459,7 +2459,7 @@ func _on_calibration_recorded(_record: Dictionary) -> void:
 
 ## Fuel for the farm tank or a trip to OIRM may be in reach now, or no longer.
 func _check_credits(_credits: int) -> void:
-	if _fuel_can_button != null and _fuel_can_button.visible:
+	if _fuel_can_button != null and _fuel_can_button.is_visible_in_tree():
 		_draw_fuel_can()
 	if RecoveryChain.is_running(GameState):
 		_refresh_exposure()

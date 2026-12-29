@@ -250,5 +250,5 @@ static func can_verb(plan: Dictionary) -> Dictionary:
 	if plan.is_empty():
 		return {}
 	# A buy carries the price shown, not a rover.
-	var rid: String = "" if plan.action == &"buy_fuel_can" else plan.args[0]
+	var rid: String = "" if plan.action == &"buy_fuel_can" or plan.args.is_empty() else plan.args[0]
 	return {"at": plan.at, "verb": plan.verb, "action": &"fuel_can", "plan": plan, "rover_id": rid}

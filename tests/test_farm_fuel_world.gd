@@ -329,35 +329,61 @@ func test_interact_opens_only_when_the_pump_is_the_verb() -> String:
 func test_the_open_screen_swallows_the_fuel_can_key() -> String:
 	var gs: GameStateScript = _state()
 	var held: Dictionary = _hold()
+	FarmCommands.guest = false
+	_stand(gs.local_player_id, FarmFuel.PUMP_SPOT + NEAR)
+	gs.farm_fuel_tank = 60.0
+	gs.rover_fuel[gs.ROVER] = 0.0
+	gs.park_rover(gs.ROVER, Transform3D(Basis.IDENTITY, FarmFuel.PUMP_SPOT + NEAR))
 	var viewport := SubViewport.new()
+	viewport.size = Vector2i(1920, 1080)
 	_tree().root.add_child(viewport)
 	var screen := FarmPumpUI.new()
 	screen.set_farm(gs, null)
 	viewport.add_child(screen)
-	screen.show()
-	var press: InputEventKey = null
-	for bound: InputEvent in InputMap.action_get_events(&"fuel_can"):
-		if bound is InputEventKey:
-			press = bound.duplicate() as InputEventKey
-	press.pressed = true
-	viewport.push_input(press)
-	var problem: String = "" if viewport.is_input_handled() else "The fuel can key must not reach the farm behind the pump screen."
-	# The screen's own keys come first: a focused button still gets the press, and cancel still closes.
+	var problem: String = "" if screen.open() else "The pump screen must open."
+	await _tree().process_frame
+	await _tree().process_frame
+	for action: StringName in [&"fuel_can", &"phone_toggle"]:
+		var press: InputEventKey = null
+		for bound: InputEvent in InputMap.action_get_events(action):
+			if bound is InputEventKey:
+				press = bound.duplicate() as InputEventKey
+		if press == null:
+			problem = "Missing key for %s." % action
+			break
+		press.pressed = true
+		viewport.push_input(press)
+		if not viewport.is_input_handled() or not screen.visible:
+			problem = "%s must stay inside the pump screen." % action
+	# The pad still moves between rows and activates the focused button.
+	screen._focus(&"tractor_10")
+	for step: Array in [[&"ui_down", &"can_10"], [&"ui_up", &"tractor_10"]]:
+		var move := InputEventAction.new()
+		move.action = step[0]
+		move.pressed = true
+		viewport.push_input(move)
+		if problem == "" and viewport.gui_get_focus_owner() != screen._buttons[step[1]]:
+			problem = "%s must focus %s on the pump screen." % step
 	var pressed: Array[int] = [0]
-	var button := Button.new()
-	screen.add_child(button)
-	button.pressed.connect(func() -> void: pressed[0] += 1)
-	button.grab_focus()
+	screen._close_button.pressed.connect(func() -> void: pressed[0] += 1)
+	screen._close_button.grab_focus()
 	for down: bool in [true, false]:
 		var pad := InputEventJoypadButton.new()
 		pad.button_index = JOY_BUTTON_A
 		pad.pressed = down
 		viewport.push_input(pad)
-	if problem == "" and pressed[0] != 1:
-		problem = "A pad must still press a button on the pump screen."
+	if problem == "" and (pressed[0] != 1 or screen.visible):
+		problem = "A pad must press Close exactly once on the pump screen."
+	screen.open()
 	var cancel := InputEventAction.new()
 	cancel.action = &"ui_cancel"
 	cancel.pressed = true
+	var was_open: bool = PlaytestNotes.is_open()
+	PlaytestNotes._box.show()
+	screen._unhandled_input(cancel)
+	if problem == "" and (not PlaytestNotes.is_typing() or not screen.visible):
+		problem = "Cancel while typing must leave the pump screen open."
+	PlaytestNotes._box.visible = was_open
 	viewport.push_input(cancel)
 	if problem == "" and screen.visible:
 		problem = "Cancel must still close the pump screen."
