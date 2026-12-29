@@ -29,6 +29,8 @@ func _run(body: Callable) -> String:
 	var result: Variant = body.call(gs, commands)
 	commands.free()
 	gs.free()
+	# Forage here leaves a picking pose behind, and no frame runs to end it.
+	CoopWalkers.gathering.clear()
 	table.quests = original
 	CoopSession.players.assign(players)
 	GameClock.elapsed_days = days
@@ -113,6 +115,7 @@ func test_a_fish_in_any_dish_closes_your_first_fish() -> String:
 
 
 func _fish_pie(gs: Farm, _commands: Commands) -> String:
+	gs.quest_state["somethings_biting"] = {"done": 1}  # Rick has taught fishing.
 	Fishing.reel(gs, HOST, {"ok": true, "species": "tilapia", "spot": "farm_tank"}, 600)
 	if _open(gs) != ["first_fish"]:
 		return "The first fish should open its lesson, got %s" % [_open(gs)]
