@@ -94,8 +94,8 @@ func _clearance(scene: WalkAreaScene, room: Node3D, faces: PackedVector3Array, d
 		if not box.get_center().is_equal_approx(at) or not box.size.is_equal_approx(Vector3(1.6, 2, 1.6)):
 			return "Changed the click for " + key
 		boxes.append(box)
-		# The targets themselves occupy their own boxes. From the near face out to
-		# the camera the way must be clear, including both exits.
+		# Each target occupies its own box. Sample the view from its near face
+		# through the whole room mesh, including both exits.
 		for x: float in [-0.4, 0.0, 0.4]:
 			for z: float in [-0.4, 0.0, 0.4]:
 				var inside := at + Vector3(x, 0, z)
@@ -103,23 +103,32 @@ func _clearance(scene: WalkAreaScene, room: Node3D, faces: PackedVector3Array, d
 				var front: Vector3 = box.intersects_segment(outside, inside)
 				if not screen.intersect_segment(front + eye * 0.003, outside).is_empty():
 					return "Covered " + key
-	# Rebuild just the wall work to identify its triangles in the merged surface.
-	# Even the corners of these props must stay outside every box.
+	# Isolate the added props from the targets in the merged surface.
 	var walls := Art.new()
 	walls.dress_walls(room.get_node("Shelf").position)
-	var mesh: ArrayMesh = walls.mesh()
-	if mesh == null or mesh.get_surface_count() != 1: return "Missing cellar wall art."
-	var trim: PackedVector3Array = room.global_transform * mesh.get_faces()
-	if trim.is_empty(): return "Empty cellar walls."
+	var hoist := Art.new()
+	hoist.hoist_trim(room.get_node("Drum").position)
+	var trim := PackedVector3Array()
+	for batch: Art in [walls, hoist]:
+		var mesh: ArrayMesh = batch.mesh()
+		if mesh == null or mesh.get_surface_count() != 1:
+			return "Missing wall or hoist fittings."
+		var corners: PackedVector3Array = mesh.get_faces()
+		if corners.is_empty(): return "Empty wall or hoist fittings."
+		trim.append_array(room.global_transform * corners)
 	for i: int in range(0, trim.size(), 3):
 		var bounds := AABB(trim[i], Vector3.ZERO)
 		for j: int in 3:
 			var p: Vector3 = trim[i + j]
-			if not drawn.has(p): return "Missing wall fitting at %s." % p
+			if not drawn.has(p): return "Missing fitting at %s." % p
 			bounds = bounds.expand(p)
+		# Sweep the whole click box toward the orthographic camera. Expanding
+		# each triangle's bounds by the half-size lets one ray cover every edge.
 		for box: AABB in boxes:
-			if box.intersects(bounds.grow(0.003)):
-				return "Wall art in the click at %s." % box.get_center()
+			var expanded := AABB(bounds.position - box.size * 0.5, bounds.size + box.size).grow(0.003)
+			var center: Vector3 = box.get_center()
+			if expanded.intersects_segment(center, center + eye * 30) != null:
+				return "Fitting in front of or inside the click at %s." % center
 	return ""
 
 
