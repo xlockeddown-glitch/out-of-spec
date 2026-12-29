@@ -131,7 +131,7 @@ func build(scene: WalkAreaScene) -> void:
 	_tube(Vector3((at["plate"].x + at["call"].x) / 2.0, 0.0, -half.y))
 	_port(at["port"])
 	_gauge(at["gauge"])
-	_plate(at["plate"])
+	_plate(at["plate"] + Vector3.RIGHT * 0.3)  # Clear of the bell beside the landing.
 	button = _piece(_thing("Call", at["call"] + Vector3.UP * 1.25), "call_button")
 	furniture = ElevatorFurniture.furnish(self, _place)
 	if _place == ElevatorCase.TOP:
