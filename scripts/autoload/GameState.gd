@@ -2094,6 +2094,12 @@ func _init() -> void:
 		changed.connect(func() -> void: _pit_known = false)
 	for changed: Signal in [terrain_changed, stone_changed, structures_changed, crops_changed, well_changed]:
 		changed.connect(_check_knock_sites)
+	# A new pad can cover finds that the farm has already drawn today.
+	well_changed.connect(func() -> void:
+		if well_state.get("stage") == "set":
+			forage_changed.emit()
+			old_shapes_changed.emit()
+	)
 	for changed: Signal in [terrain_changed, stone_changed, structures_changed]:
 		changed.connect(_clear_counter_ore)
 	for changed: Signal in [structures_changed, stone_changed, boulders_changed, terrain_changed]:
@@ -8735,6 +8741,8 @@ func book_expedition(moon: String, party_ids: Array, shown_total: int, player_id
 	camp_supplies += int(cost["buy"])
 	var ends_at: float = Shuttle.expedition_end(GameClock.elapsed_days)
 	_fly_party(party, moon, ends_at, true)
+	for flyer: String in party:
+		_award_xp("shuttle_trip", flyer)
 	camps_changed.emit()
 	post_phone(Shuttle.text("expedition_booked_text") % [Shuttle.moon_name(moon), Shuttle.clock_text(GameClock.elapsed_days),
 		SP811.integer(party.size()), SP811.integer(Shuttle.expedition_nights()), SP811.integer(int(cost["total"])),
@@ -8784,6 +8792,8 @@ func book_long_haul(place: String, party_ids: Array, shown_total: int, player_id
 	var was_open: bool = camps_open.has(place)
 	open_camp(place)
 	_fly_party(party, place, ends_at, true)
+	for flyer: String in party:
+		_award_xp("shuttle_trip", flyer)
 	if was_open:
 		camps_changed.emit()  # open_camp stayed quiet, but camp_supplies changed
 	post_phone(Shuttle.text("haul_booked_text") % [Shuttle.haul_name(place), Shuttle.clock_text(GameClock.elapsed_days),
@@ -13669,7 +13679,9 @@ func set_rover_route(rover_id: String, stops: Array, player_id: String = "") -> 
 	if clean_stops.count(clean_stops[0]) == clean_stops.size():
 		return "Pick at least two different stops."
 	# Match step_toward's horizontal travel, including the approach and closing leg.
-	var here: Vector3 = parked_rover_transform(rover_id, Transform3D(Basis.IDENTITY, ROVER_START_ORIGIN)).origin
+	var live: Variant = _rover_transform_now(rover_id)
+	var start: Transform3D = live if live != null else Transform3D(Basis.IDENTITY, ROVER_START_ORIGIN)
+	var here: Vector3 = start.origin
 	var metres: float = 0.0
 	for i: int in range(clean_stops.size() + 1):
 		var target: Vector3 = RoverAutopilot.stop_position(clean_stops[i % clean_stops.size()])
@@ -13688,6 +13700,8 @@ func set_rover_route(rover_id: String, stops: Array, player_id: String = "") -> 
 			cost = SP811.number(ceilf(needed * 100.0) / 100.0, 2) + " L"
 			gauge = SP811.number(floorf(reading * 100.0) / 100.0, 2) + " L"
 		return "Not enough fuel for one loop: it needs %s and the gauge reads %s." % [cost, gauge]
+	# The first tick must leave from the same place we priced, even between saves.
+	park_rover(rover_id, start)
 	rover_routes[rover_id] = { "stops": clean_stops, "index": 0 }
 	_route_waits.erase(rover_id)
 	routes_changed.emit()
@@ -20025,7 +20039,7 @@ func growing_plots() -> int:
 ## The cistern gives water for `delta_days` of irrigation. It never goes below
 ## empty; an empty one at the morning skips that day's growth. Time-based, so frame rate does not matter.
 func _draw_cistern(delta_days: float) -> void:
-	if cistern_liters <= 0.0:
+	if cistern_liters <= 0.0 or is_tagged(SOIL_PROBE_ID):
 		return
 	var draw: float = float(growing_plots()) * CISTERN_DRAW_L_PER_PLOT_HOUR * delta_days * GameClock.HOURS_PER_DAY
 	cistern_liters = maxf(cistern_liters - draw, 0.0)
@@ -20885,7 +20899,7 @@ func forage_night() -> bool:
 
 func forage_covered(at: Vector2) -> bool:
 	var cell := Terrain.cell_at(at)
-	return cell in stone_pieces or Vector3i(cell.x, 0, cell.y) in plantings or Structures.covers_cell(cell, structures)
+	return cell in stone_pieces or Vector3i(cell.x, 0, cell.y) in plantings or WellRig.on_pad(well_state, cell) or Structures.covers_cell(cell, structures)
 
 
 func stamp_castle(slot: int, day: int, turn: int, design: String, player_id: String = "") -> String:

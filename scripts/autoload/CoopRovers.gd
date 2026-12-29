@@ -236,7 +236,9 @@ func tick(now: int) -> void:
 	_expire(now)
 	if "settle_due" in farm and farm.settle_due:
 		farm.settle_rover_depth()
-	if not _is_guest() and farm.has_method("step_autopilot"):
+	if is_inside_tree() and get_tree().paused:
+		_last_autopilot_ms = -1
+	elif not _is_guest() and farm.has_method("step_autopilot"):
 		var dt: float = 0.0 if _last_autopilot_ms < 0 else clampf(float(now - _last_autopilot_ms) / 1000.0, 0.0, 0.25)
 		_last_autopilot_ms = now
 		if dt > 0.0:

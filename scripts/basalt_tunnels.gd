@@ -354,6 +354,9 @@ func _process_zone(nearby: Callable) -> Vector3:
 	var at: Vector3 = _actor_at()
 	_tell_phone(at)
 	_hub_near = nearby.call() if _rover.away_text() == "" and at.is_finite() else {}
+	# Leave both the prompt and the key to the tow when a driver is stuck by a sign.
+	if _hub_near.get("kind") == "sign" and not _on_foot() and _rover.is_flat():
+		_hub_near = {}
 	_tell_hub()
 	_tell_gate(at)
 	return at

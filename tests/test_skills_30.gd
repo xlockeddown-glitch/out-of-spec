@@ -459,6 +459,29 @@ func test_shuttle_npc_and_building_hooks_give_xp() -> String:
 	return "\n".join(problems)
 
 
+func test_overnight_flights_give_piloting_once_per_flyer() -> String:
+	var expedition := preload("res://tests/test_expeditions.gd").new()
+	var gs: GameStateScript = expedition._state()
+	var party: Array[String] = [ME, expedition.GUEST]
+	expedition._take(gs, [ME] as Array[String])
+	var why: String = expedition._book(gs, party, expedition._fitting_day())
+	var problems: Array[String] = []
+	for flyer: String in party:
+		if why != "" or gs.skill_xp("piloting", flyer) != _xp("shuttle_trip"):
+			problems.append("Expedition Piloting for %s: %d (%s)." % [flyer, gs.skill_xp("piloting", flyer), why])
+	expedition._done(gs)
+	var haul := preload("res://tests/test_long_haul_booking.gd").new()
+	gs = haul._state()
+	var day: float = haul._open_day()
+	if haul._book(gs, day, 0) == "" or gs.skill_xp("piloting", ME) != 0:
+		problems.append("A refused fare must give no Piloting XP.")
+	why = haul._book(gs, day)
+	if why != "" or gs.skill_xp("piloting", ME) != _xp("shuttle_trip"):
+		problems.append("Belt haul Piloting: %d (%s)." % [gs.skill_xp("piloting", ME), why])
+	haul._done(gs)
+	return "\n".join(problems)
+
+
 func test_ways_to_train_come_from_the_data() -> String:
 	var problems: Array[String] = []
 	if "brush out old shapes" not in GameState.skill_ways_text("archaeology"):
