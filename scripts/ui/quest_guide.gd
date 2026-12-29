@@ -127,6 +127,9 @@ func _on_farm_changed() -> void:
 
 func _process(_delta: float) -> void:
 	var me: Vector2 = _me()
+	if _source == "idea" and _place.begins_with(TodaySpots.PREFIX) and not _still_here(_fixed):
+		_place = ""
+		_fixed = {}
 	if map_target().begins_with(TodaySpots.PREFIX):
 		# A turn can end even while the tractor errand has the arrow.
 		if not _still_here(_today_target) or (me.is_finite() and me.distance_to(_today_target.at) <= _today_target.within_m):
@@ -172,7 +175,7 @@ func _refresh_place() -> void:
 	_source = str(target.get("source", ""))
 	_place = str(target.get("place", ""))
 	_fixed = {}
-	if _source == "idea" and _place in ["gnats", "sand"]:
+	if _source == "idea" and (_place in ["gnats", "sand"] or _place.begins_with(TodaySpots.PREFIX)):
 		# Resolve scattered sites once, never search the ground in a play frame.
 		_fixed = where_is(_place)
 		if _fixed.is_empty():

@@ -78,7 +78,7 @@ static func shortlist(farm: Node, player_id: String, keep: Array[String], chosen
 		rows.append(_first(asks, wanted))
 	if home and (rows.size() < 3 or wanted.any(func(id: String) -> bool: return not _has(rows, id))):
 		var little: Dictionary = _little(farm, player_id, day, wanted, chosen, rows)
-		if rows.size() == 3 and little.get("id") in wanted:
+		if rows.size() == 3 and little.get("id") in wanted and not str(little.id).begins_with(TodaySpots.PREFIX):
 			var out: int = rows.rfind_custom(func(row: Dictionary) -> bool: return row.id not in wanted)
 			if out >= 0 or little.id == chosen:
 				rows.remove_at(out if out >= 0 else 2)
@@ -132,6 +132,8 @@ static func _done(farm: Node, who: String, choice: Dictionary) -> bool:
 	var day: int = GameClock.get_day_index()
 	var name: String = id.get_slice("/", 1)
 	match id.get_slice("/", 0):
+		"today":
+			return choice.get("day", day) != day or TodaySpots.row(farm, who, day, id).is_empty()
 		"trail", "digger":
 			var kind := id.get_slice("/", 0)
 			if (who in farm.diggers if kind == BuiltWheels.DIGGER else FirstWheels.owns(farm.rides, who, kind)):
@@ -397,6 +399,24 @@ static func _caught_today(farm: Node, who: String) -> bool:
 	return Fishing.landed_today(farm, who, Fishing.WEST_RIVER) > 0 or Fishing.landed_today(farm, who, "west_river_lake") > 0
 
 
+## Start at the same game all day. Crossing off a different one can't move the pick.
+static func _game(farm: Node, who: String, day: int) -> Dictionary:
+	var books := TodaySpots.GAMES.keys()
+	var start := posmod(who.hash() + day, books.size())
+	var pick: Dictionary = {}
+	var best := books.size()
+	for row: Dictionary in TodaySpots.read(farm, who, day).rows:
+		var rank := posmod(books.find(row.id.trim_prefix(TodaySpots.PREFIX)) - start, books.size())
+		if rank < best:
+			best = rank
+			pick = row
+	if pick.is_empty():
+		return {}
+	var idea := _idea("Little", pick.id, pick.name, pick.line, pick.id)
+	idea.day = day
+	return idea
+
+
 ## `chosen` may be under way: a jar in hand, a ball in the air or a drive there is no reason to drop it.
 static func _little(farm: Node, who: String, day: int, wanted: Array[String], chosen: String, shown: Array[Dictionary] = []) -> Dictionary:
 	var picks: Array[Dictionary] = []
@@ -436,4 +456,9 @@ static func _little(farm: Node, who: String, day: int, wanted: Array[String], ch
 	for id: String in wanted:
 		if _has(picks, id):
 			return _first(picks, [id])
+	# Leave the opening find and hello in place. Give the stands every third day.
+	if day % 3 == 0 or picks.is_empty() or wanted.any(func(id: String) -> bool: return id.begins_with(TodaySpots.PREFIX)):
+		var game := _game(farm, who, day)
+		if not game.is_empty():
+			return game
 	return {} if picks.is_empty() else picks[posmod(day - 1, picks.size())]

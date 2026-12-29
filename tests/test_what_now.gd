@@ -948,3 +948,66 @@ func test_saved_west_river_landing_finishes_todays_idea() -> String:
 		elif not WhatNow._done(farm, HOST, {"id": "fish"}):
 			problems.append("A chosen outing stayed open at " + key)
 	return helper._done(farm, problems)
+
+
+func test_one_game_for_the_day_then_the_next_open_game() -> String:
+	return await _farm_phone(func(_keys: Phone, hud: FieldPhoneHUD) -> String:
+		GameState.set_world_seed(384)
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 9)
+		var idea := _of("Little")
+		if not str(idea.get("id")).begins_with(TodaySpots.PREFIX) or idea.place != idea.id:
+			return "No game to follow on the third day."
+		var guest := WhatNow._game(GameState, GUEST, 3)
+		if guest.id == idea.id:
+			return "These two players should start on different games."
+		var game := TodaySpots.row(GameState, HOST, 3, idea.id)
+		if idea.text != game.name or idea.why != game.line or game.left < 2:
+			return "The phone and the map disagree."
+		var guide := QuestGuide.make(hud, null)
+		hud.add_child(guide)
+		if not _take(hud, idea.id) or guide._place != idea.place:
+			return "Picking the game did not start the guide."
+		var at: Vector2 = game.places[TodaySpots.nearest(game, Vector2.ZERO)]
+		if guide._fixed.get("at") != at:
+			return "The game did not lead to the nearest spot."
+		var book: String = idea.id.trim_prefix(TodaySpots.PREFIX)
+		var done: Array = [game.places.keys()[0]]
+		GameState.set(book, {"day": 3, "done": {HOST: done}})
+		for hour: int in [11, 17, 22]:
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(3, hour)
+			if _of("Little") != idea or WhatNow._done(GameState, HOST, idea):
+				return "Time or one turn changed the day's game."
+		done.assign(game.places.keys())
+		hud._refresh_ideas()
+		var next := _of("Little")
+		if not WhatNow._done(GameState, HOST, idea) or not hud._choice.is_empty() or guide._place != "":
+			return "The old idea or its arrow stayed."
+		if next.id == idea.id or not str(next.id).begins_with(TodaySpots.PREFIX):
+			return "Finishing a game should offer another."
+		if WhatNow._game(GameState, GUEST, 3) != guest:
+			return "A friend's suggestion moved too."
+		for row: Dictionary in TodaySpots.read(GameState, HOST, 3).rows:
+			GameState.set(row.id.trim_prefix(TodaySpots.PREFIX), {"day": 3, "done": {HOST: row.places.keys()}})
+		if str(_of("Little").get("id", "")).begins_with(TodaySpots.PREFIX):
+			return "The phone offered a game after the last turn."
+		return "")
+
+
+func test_a_game_never_displaces_a_quest_or_a_ripe_crop() -> String:
+	return await _farm_phone(func(_keys: Phone, _hud: FieldPhoneHUD) -> String:
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 11)
+		var game := _of("Little")
+		if not str(game.get("id")).begins_with(TodaySpots.PREFIX):
+			return "Expected a game before the work arrived."
+		GameState.quest_state = {"read_the_probe": Guide.new()._entry()}
+		_ripe()
+		var page := WhatNow.ideas(GameState, HOST)
+		if page.size() != 3 or page[0].kind != "Goal" or page[1].id != "crop" or page[2].id != game.id:
+			return "The goal and the crop come first: %s" % [page]
+		_ask_for("daily_roz_holes")
+		var keep: Array[String] = [game.id]
+		for chosen: String in ["", game.id]:
+			page = WhatNow.shortlist(GameState, HOST, keep, chosen)
+			if page.size() != 3 or page[0].kind != "Goal" or page[1].id != "crop" or page[2].id != "daily_roz_holes/dig":
+				return "A game pushed a job off the page: %s" % [page]
+		return "")
