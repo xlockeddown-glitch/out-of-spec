@@ -69,8 +69,8 @@ class Stand extends Node3D:
 			return
 		var k := RoundKit.new()
 		var radius := 0.36 if page else 0.26
-		k.can(radius, radius, 0.004, HONEY, Vector3.UP * 0.004, Vector3.ZERO, 32, 0, RoundKit.GLOW)
-		k.ring(radius, 0.009, CREAM, Vector3.UP * 0.009, Vector3.ZERO, 32, RoundKit.GLOW, 0.35)
+		k.can(radius, radius, 0.0085, HONEY, Vector3.UP * 0.004, Vector3.ZERO, 32, 0, RoundKit.GLOW)
+		k.ring(radius, 0.009, CREAM, Vector3.UP * 0.011, Vector3.ZERO, 32, RoundKit.GLOW, 0.35)
 		var points: PackedVector3Array = k._points[RoundKit.GLOW]
 		for i: int in points.size():
 			var p := points[i] + patch.position

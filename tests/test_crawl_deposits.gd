@@ -37,6 +37,9 @@ func test_deposit_curve_and_yields() -> String:
 			sources[row.source] = row.min_level
 			if not LEVELS.has(id):
 				old[row.min_level] = row
+	# Slice 930: drip marbles pay a little too, and are no deposit.
+	for rarity: String in ["common", "uncommon", "rare", "legendary"]:
+		sources["marble_" + rarity] = 1
 	var training: Array = DataManager.get_record(&"skills", "hand_mining", "skills").training
 	if training.size() != sources.size():
 		return "Every deposit needs one training row."

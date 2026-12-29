@@ -14,6 +14,8 @@ const BEFORE: Dictionary[String, Array] = {
 }
 const MORE_SURFACES: int = 5
 const MORE_TRIS: int = 15000
+## The drip bowl of slice 930 came later and is counted by itself. test_drip_marbles limits its triangles.
+const BOWL_SURFACES: int = 5
 
 
 ## Runs `check(scene, area)` in the open scene of each area; the farm is as it was after.
@@ -755,10 +757,17 @@ func test_no_place_costs_more_than_it_may() -> String:
 	return _in(ids, func(scene: WalkAreaScene, area: WalkArea) -> String:
 		var surfaces: int = 0
 		var tris: int = 0
+		var bowl: int = 0
 		for shown: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
-			if shown.mesh != null:
-				surfaces += shown.mesh.get_surface_count()
-				tris += shown.mesh.get_faces().size() / 3
+			if shown.mesh == null:
+				continue
+			if scene.marbles != null and scene.marbles.is_ancestor_of(shown):
+				bowl += shown.mesh.get_surface_count()
+				continue
+			surfaces += shown.mesh.get_surface_count()
+			tris += shown.mesh.get_faces().size() / 3
+		if bowl > BOWL_SURFACES:
+			return "the drip bowl has %d surfaces" % bowl
 		var was: Array = BEFORE[area.id]
 		if surfaces > int(was[0]) + MORE_SURFACES or tris > int(was[1]) + MORE_TRIS:
 			return "%d surfaces and %d triangles, from %d and %d" % [surfaces, tris, was[0], was[1]]
