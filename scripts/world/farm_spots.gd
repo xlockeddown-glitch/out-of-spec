@@ -4,7 +4,7 @@ extends RefCounted
 ## comes from the seed and the day, so the host and a guest deal alike.
 
 ## A game may only ask about the games named before it.
-const ORDER: Array[StringName] = [&"frost", &"core", &"asterisk", &"dew", &"grit", &"rabbit", &"radio"]
+const ORDER: Array[StringName] = [&"frost", &"core", &"asterisk", &"dew", &"grit", &"rabbit", &"radio", &"tortoise"]
 ## Far enough apart that two prompts never share a player.
 const APART_M := 4.0
 
@@ -110,6 +110,7 @@ static func before(who: StringName, world: int, day: int) -> Array[Vector2]:
 			&"dew": out.append_array(DewTrays.spots(world, day))
 			&"grit": out.append_array(GritSieve.spots(world, day))
 			&"rabbit": out.append_array(RabbitCrossing.spots(world, day))
+			&"radio": out.append_array(SayAgainChet.spots(world, day))
 	return out
 
 

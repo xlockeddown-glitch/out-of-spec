@@ -119,8 +119,8 @@ static func _home(world: int, day: int, slot: int) -> Vector2:
 
 # Every spot, spares included, that was dealt around the bare puffs.
 static func _shared(world: int, day: int) -> Array[Vector2]:
-	var out := FarmSpots.before(&"radio", world, day)
-	out.append_array(SayAgainChet.spots(world, day))
+	var out := FarmSpots.before(&"tortoise", world, day)
+	out.append_array(TortoiseSpots.spots(world, day))
 	return out
 
 static func place(farm: Node, slot: int, day: int) -> Vector2:
