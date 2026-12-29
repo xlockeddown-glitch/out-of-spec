@@ -116,8 +116,6 @@ func _build_footing() -> void:
 			_drum(down, ShowpieceArt.SPIDER_FOOT_M, sink_m, STONE, 24)
 		"moon_clock":
 			_drum(down, ShowpieceArt.CLOCK_FOOT_M, sink_m, STONE, 20)
-		"tall_stack":
-			_box(down, Vector3(1.2, sink_m, 0.6), STONE)
 		"the_click":
 			for x: float in [-1.75, 1.2]:
 				_box(down + Vector3(x, 0.0, 0.0), Vector3(0.8, sink_m, 1.1), STONE)
@@ -200,12 +198,12 @@ const BLOCKS_MM: Array[int] = [900, 700, 500, 400, 300, 150, 50]
 
 
 func _build_stack() -> void:
+	ShowpieceMoreArt.build_stack(self, BLOCKS_MM, sink_m)
 	var y: float = 0.0
 	for i: int in BLOCKS_MM.size():
 		var tall: float = BLOCKS_MM[i] / 1000.0
 		# Wrung blocks sit a hair off each other's edge, as real ones do.
 		var off := Vector3(0.02 if i % 2 == 0 else -0.02, 0.0, 0.0)
-		_box(Vector3(0.0, y + tall / 2.0, 0.0) + off, Vector3(1.05, tall - 0.012, 0.42), STEEL if i % 2 == 0 else STEEL.darkened(0.1), 0.65)
 		if tall >= 0.15:
 			var size := Label3D.new()
 			size.text = str(BLOCKS_MM[i])

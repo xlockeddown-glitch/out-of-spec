@@ -138,3 +138,40 @@ func test_the_name_stays_clear_and_the_lamp_opens_at_dusk() -> String:
 		copy.free()
 	GameClock.elapsed_days = saved
 	return "\n".join(problems)
+
+
+const STACK := AABB(Vector3(-0.545, 0.006, -0.21), Vector3(1.09, 2.988, 0.42))
+const STACK_WITH_FOOT := AABB(Vector3(-0.6, 0, -0.3), Vector3(1.2, 2.994, 0.6))
+
+
+func test_seven_wringing_faces_and_six_stamps() -> String:
+	var problems := PackedStringArray()
+	_placed("tall_stack", "The Tall Stack", "Measure", Vector3(1.84, 3, 1.84), problems)
+	var lengths: Array[int] = [900, 700, 500, 400, 300, 150, 50]
+	for sink: float in [0.0, 0.38]:
+		var stack := _make("tall_stack", sink)
+		var copy := _make("tall_stack", sink)
+		var faces := _drawn(stack, copy, STACK if sink == 0 else STACK_WITH_FOOT, problems)
+		var labels := stack.find_children("*", "Label3D", true, false)
+		if labels.size() != 6 or stack.is_processing():
+			problems.append("The stack stands still with six stamps.")
+		var y := 0.0
+		for i: int in lengths.size():
+			var h := lengths[i] / 1000.0
+			if i < 6 and i < labels.size():
+				var at := Vector3(0.02 if i % 2 == 0 else -0.02, y + h * 0.5, 0.215)
+				_letters(labels[i] as Label3D, str(lengths[i]), at, faces, problems)
+			y += h
+			# Each polished end has a shoulder wider than the contact just above it.
+			var seam := PackedVector3Array()
+			var shoulder := PackedVector3Array()
+			for p: Vector3 in faces:
+				if is_equal_approx(p.y, y):
+					seam.append(p)
+				elif p.y > y - h * 0.25 and p.y < y:
+					shoulder.append(p)
+			if seam.is_empty() or shoulder.is_empty() or _bounds(shoulder).size.x < _bounds(seam).size.x + 0.04:
+				problems.append("Missing ground edge at %f m." % y)
+		stack.free()
+		copy.free()
+	return "\n".join(problems)
