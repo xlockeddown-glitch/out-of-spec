@@ -522,3 +522,145 @@ func _replies(root: Window) -> String:
 		if not page._full or page._pending:
 			return "Missed a paid turn."
 	return ""
+
+# Keep the poses used to write the batches. Headless MultiMesh reads return identity.
+var _drawn: Dictionary[Vector2i, Array] = {}
+
+func _piece(mesh: Mesh, pose: Transform3D, column := false, poppy := false) -> void:
+	var box := pose * mesh.get_aabb()
+	var low := Vector2(box.position.x, box.position.z)
+	var high := Vector2(box.end.x, box.end.z)
+	var bounds := Rect2(low, high - low).grow(1.1)
+	if column:
+		bounds = bounds.grow_individual(4, 4, 0, 0)
+	var row := {"mesh": mesh, "pose": pose, "bounds": bounds, "column": column, "poppy": poppy}
+	var start := Vector2i((bounds.position / 4).floor())
+	var stop := Vector2i((bounds.end / 4).floor())
+	for x: int in range(start.x, stop.x + 1):
+		for z: int in range(start.y, stop.y + 1):
+			_drawn.get_or_add(Vector2i(x, z), []).append(row)
+
+func _dressing(world: int) -> void:
+	_drawn.clear()
+	var small := SurfaceScatter.new()
+	small.build(world)
+	var props := SurfaceScatter.props(world)
+	for i: int in props.size():
+		if i not in small._hidden:
+			_piece(small._mesh_of(props[i].kind), small._transforms[i])
+	for body: StaticBody3D in small.big._bodies:
+		if body.visible:
+			for child: Node in body.get_children():
+				if child is MeshInstance3D:
+					_piece(child.mesh, body.transform * child.transform, true)
+	small.free()
+	var hills := HillDressing.new()
+	for plant: HillDressing.Placed in HillDressing.plants(world):
+		var path: String = HillDressing.LOOSE_SHRUB_MODEL if plant.is_loose() else HillDressing.PLANT_MODELS[plant.plant]
+		_piece(hills._mesh_of(path), plant.place(), false, plant.plant == HillDressing.Plant.POPPY)
+	hills.free()
+	var fill := MapFillNear.new()
+	fill.build(world)
+	for group: int in fill._members.size():
+		for i: int in fill._members[group]:
+			if i not in fill._patch_data:
+				_piece(fill._batches[group].mesh, fill._poses[i])
+	fill.free()
+	var outer := OuterFill.new()
+	outer.build(world)
+	for group: Dictionary in outer._groups.values():
+		for index: int in group.ids:
+			if index not in outer._hidden:
+				var pose: Transform3D = outer.pieces[index].pose
+				_piece(group.mesh, pose.translated(group.origin))
+	outer.free()
+	var borders := FarmBorders.new()
+	borders.build(world)
+	for i: int in borders.stones.size():
+		var batch := borders._stones_drawn if i < borders._large else borders._pebbles_drawn
+		_piece(batch.mesh, borders.stones[i].pose)
+	borders.free()
+
+func _touches(at: Vector2, gap: float, day: int) -> bool:
+	var y := Terrain.height(at, {}, true)
+	for row: Dictionary in _drawn.get(Vector2i((at / 4).floor()), []):
+		if not row.bounds.has_point(at) or (row.poppy and EnvScatter.season_for_day(day) == &"winter"):
+			continue
+		var mesh: Mesh = row.mesh
+		var pose: Transform3D = row.pose
+		for i: int in mesh.get_surface_count():
+			var vertices: PackedVector3Array = mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+			for v: Vector3 in vertices:
+				var p := pose * v
+				var d := Vector2(p.x, p.z) - at
+				if d.length() < gap or (row.column and p.y > y and (d - Vector2.ONE * (p.y - y)).length() < gap):
+					return true
+	return false
+
+func _rim(stone: bool) -> float:
+	var kit := RoundKit.new()
+	if stone:
+		KnockStonesView.body(kit, 0, -1)
+	else:
+		DewTraysView._tray(kit, false, false)
+	var mesh := kit.mesh()
+	var radius := 0.0
+	for i: int in mesh.get_surface_count():
+		for v: Vector3 in mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+			radius = maxf(radius, Vector2(v.x, v.z).length())
+	return radius
+
+func test_clearance() -> String:
+	GameState.new_farm()
+	var tray := _rim(false)
+	var ring := _rim(true)
+	if tray < 0.68 or ring < 0.799:
+		return "Missing rim."
+	for world: int in range(19) + [384]:
+		GameState.world_seed = world
+		_dressing(world)
+		for day: int in range(1, 31):
+			var stands: Array[Vector2] = []
+			var radios := SayAgainChet.spots(world, day)
+			for stone: bool in [false, true]:
+				var sites := KnockStones.spots(world, day) if stone else DewTrays.spots(world, day)
+				var count := KnockStones.COUNT if stone else DewTrays.COUNT
+				var gap := (ring if stone else tray) + 0.3
+				var place := KnockStones.place if stone else DewTrays.place
+				for slot: int in count:
+					var at: Vector2 = place.call(GameState, slot, day)
+					if at != place.call(GameState, slot, day) or (at.is_finite() and at in stands):
+						return "Moved or doubled on %d day %d at %s." % [world, day, at]
+					stands.append(at)
+					var first := Vector2.INF
+					var clear := Vector2.INF
+					for i: int in range(slot, sites.size(), count):
+						var p := sites[i]
+						if not OldShapes.open(GameState, p):
+							continue
+						if not first.is_finite():
+							first = p
+						if DewTrays.Clearance._room(p, (KnockStones.RADIUS_M if stone else DewTrays.RADIUS_M) + 0.3, day):
+							clear = p
+							break
+					if at != (clear if clear.is_finite() else first):
+						return "Wrong spare on %d day %d at %s." % [world, day, at]
+					if not at.is_finite():
+						continue
+					for radio: Vector2 in radios:
+						if radio.distance_to(at) < 4:
+							return "Radio beside %s." % at
+					if _touches(at, gap, day):
+						for i: int in range(slot, sites.size(), count):
+							if OldShapes.open(GameState, sites[i]) and not _touches(sites[i], gap, day):
+								return "Crowded on %d day %d at %s with spare %s." % [world, day, at, sites[i]]
+			for at: Vector2 in stands:
+				if at.is_finite():
+					GameState.dug[Terrain.cell_at(at) + Vector2i.RIGHT] = 1
+			for i: int in stands.size():
+				var again := DewTrays.place(GameState, i, day) if i < DewTrays.COUNT else KnockStones.place(GameState, i - DewTrays.COUNT, day)
+				if again != stands[i]:
+					return "A dig moved %s on %d day %d." % [stands[i], world, day]
+			GameState.dug.clear()
+	_drawn.clear()
+	return ""

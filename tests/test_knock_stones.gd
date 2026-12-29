@@ -740,3 +740,26 @@ func _ring_room(page: KnockUI, row: String) -> String:
 		if maxf(ring.end.y, label.end.y) + 6 > art.position.y:
 			return "The ring row touches the drawing"
 	return ""
+
+func test_column_between_ring_and_camera() -> String:
+	var size := Vector3(BigScatter.RECIPES[&"basalt_block"][0]) * 0.5
+	var mesh := BigScatter.stone_mesh(&"basalt_block", size, 0)
+	var column := Vector2(2, 2)
+	var pose := Transform3D(Basis.IDENTITY, ForageView._ground(column))
+	var seen := false
+	for side: Vector2 in [Vector2(3, 1), Vector2(1, 3), Vector2(3, 3)]:
+		var at := column - side
+		var top := ForageView._ground(at).y
+		for surface: int in mesh.get_surface_count():
+			for v: Vector3 in mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
+				var point := pose * v
+				var footprint := Vector2(point.x, point.z)
+				if footprint.distance_to(at) <= 1.1:
+					return "The column itself reached the ring."
+				if (footprint - Vector2.ONE * (point.y - top)).distance_to(at) < 0.8:
+					seen = true
+					if KnockStones.Clearance._rock_gap(at, column, size) >= 1.1:
+						return "A column hid the ring."
+		if KnockStones.Clearance._rock_gap(column + side, column, size) < 1.1:
+			return "A column behind the ring moved it."
+	return "" if seen else "No column vertex crossed the ring."

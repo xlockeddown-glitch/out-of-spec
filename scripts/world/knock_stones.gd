@@ -1,6 +1,7 @@
 class_name KnockStones
 extends RefCounted
 
+const Clearance := preload("res://scripts/world/stand_clearance.gd")
 const COUNT := 4
 const RADIUS_M := 0.8
 const FINDS := [
@@ -72,8 +73,7 @@ static func place(farm: Node, slot: int, day: int) -> Vector2:
 	var sites := spots(farm.world_seed, day)
 	var nails := SurveyNails.spots(farm, day)
 	var paths := SurveyNails.paths(farm)
-	for i: int in range(slot, sites.size(), COUNT):
-		var at := sites[i]
+	for at: Vector2 in Clearance.order(farm.world_seed, day, slot, sites, COUNT, RADIUS_M):
 		if OldShapes.open(farm, at) and Terrain.cell_at(at) in paths and not nails.any(func(p: Vector2) -> bool: return p.distance_to(at) <= 2.5):
 			return at
 	return Vector2.INF

@@ -2,7 +2,10 @@ class_name DewTrays
 extends RefCounted
 
 const FarmSpots := preload("res://scripts/world/farm_spots.gd")
+const Clearance := preload("res://scripts/world/stand_clearance.gd")
 const COUNT := 4
+# The rounded rim reaches 0.21 m past the corner centers at (0.47, 0.25).
+const RADIUS_M := 0.743
 # The nearest open cells: paths and the dome take the ground right under the panes.
 const WINDOWS := [Vector2(23, 27), Vector2(21, 27)]
 static var _traffic: Dictionary[Vector2i, bool] = {}
@@ -68,8 +71,7 @@ static func place(farm: Node, slot: int, day: int) -> Vector2:
 	var sites := spots(farm.world_seed, day)
 	var paths := SurveyNails.paths(farm)
 	var nails := SurveyNails.spots(farm, day)
-	for i: int in range(slot, sites.size(), COUNT):
-		var at := sites[i]
+	for at: Vector2 in Clearance.order(farm.world_seed, day, slot, sites, COUNT, RADIUS_M):
 		if Terrain.cell_at(at) in paths and OldShapes.open(farm, at) and not nails.any(func(p: Vector2) -> bool: return p.distance_to(at) < 4):
 			return at
 	return Vector2.INF
