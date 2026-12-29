@@ -111,6 +111,11 @@ func _check_data(gs: GameStateScript) -> String:
 		var record := DataManager.get_record(&"skills", id, "xp_sources")
 		if record.get("skill") != "robotics" or record.get("xp") != bath_xp[id]:
 			return "%s must give %d Robotics XP." % [id, bath_xp[id]]
+	var wash_xp := {"wash_common": 5, "wash_uncommon": 7, "wash_rare": 10, "wash_legendary": 14}
+	for id: String in wash_xp:
+		var record := DataManager.get_record(&"skills", id, "xp_sources")
+		if record.get("skill") != "field_ops" or record.get("xp") != wash_xp[id]:
+			return "%s must give %d Field Ops XP." % [id, wash_xp[id]]
 	var egg_xp := {"egg_common": 5, "egg_uncommon": 7, "egg_rare": 10, "egg_legendary": 14}
 	for id: String in egg_xp:
 		var record := DataManager.get_record(&"skills", id, "xp_sources")

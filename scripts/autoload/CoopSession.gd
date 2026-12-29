@@ -1023,6 +1023,9 @@ func _guest_read(packet: PackedByteArray) -> bool:
 		elif message[2] == "bath":
 			if message[3] != str(clampi(message[3].to_int(), 0, BotBath.CLEAN)) or message[4] not in ["", "rub", "cheer"]:
 				return false
+		elif message[2] == "wash":
+			if message[3].length() > MAX_TEXT or not WashLine.valid_pose(message[3], message[4]):
+				return false
 		elif message[2] == "egg":
 			if message[3] != str(clampi(message[3].to_int(), 0, EggRuns.COUNT * 3 - 1)) or message[4] not in ["", "turn", "cheer"]:
 				return false

@@ -71,6 +71,7 @@ const SHOWN_BY: Dictionary = {
 	&"rabbit_crossings_changed": ["rabbit_crossings"],
 	&"dew_trays_changed": ["dew_trays"],
 	&"pollen_puffs_changed": ["pollen_puffs"],
+	&"wash_lines_changed": ["wash_lines"],
 	&"knock_stones_changed": ["knock_stones"],
 	&"old_shapes_changed": ["old_shapes"],
 	&"crockery_changed": ["crockery"],
@@ -203,7 +204,7 @@ const SHOWN_BY: Dictionary = {
 ## Shown fields that farm_to_dict() leaves out (just for this visit); update() adds them to "before".
 const VISIT_ONLY: Array[String] = ["maybe_holder", "well_crew", "hut_holder", "kite_air", "gnat_jars", "fetch_runs", "pitch_runs", "bunting_caller"]
 ## These also show the day.
-const SHOW_THE_DAY: Array[StringName] = [&"skipping_changed", &"nails_changed", &"snow_play_changed", &"mug_trays_changed", &"egg_runs_changed", &"core_halves_changed", &"frost_zippers_changed", &"asterisk_says_changed", &"lins_display_changed", &"grit_sieve_changed", &"say_again_chet_changed", &"rabbit_crossings_changed", &"dew_trays_changed", &"pollen_puffs_changed", &"bot_baths_changed", &"knock_stones_changed", &"old_shapes_changed", &"forage_changed", &"meetings_changed", &"npc_moods_changed", &"molt_changed", &"enclosures_changed", &"fissures_changed", &"jobs_changed", &"larder_changed", &"maybe_changed", &"marmalade_changed", &"drift_exposure_changed", &"door_changed", &"groundfall_changed", &"transfer_changed", &"credential_changed", &"sticks_changed", &"certainty_changed", &"quiet_changed", &"recal_changed", &"line_changed", &"star_pictures_changed"]
+const SHOW_THE_DAY: Array[StringName] = [&"skipping_changed", &"nails_changed", &"snow_play_changed", &"mug_trays_changed", &"egg_runs_changed", &"core_halves_changed", &"frost_zippers_changed", &"asterisk_says_changed", &"lins_display_changed", &"grit_sieve_changed", &"say_again_chet_changed", &"rabbit_crossings_changed", &"dew_trays_changed", &"pollen_puffs_changed", &"bot_baths_changed", &"wash_lines_changed", &"knock_stones_changed", &"old_shapes_changed", &"forage_changed", &"meetings_changed", &"npc_moods_changed", &"molt_changed", &"enclosures_changed", &"fissures_changed", &"jobs_changed", &"larder_changed", &"maybe_changed", &"marmalade_changed", &"drift_exposure_changed", &"door_changed", &"groundfall_changed", &"transfer_changed", &"credential_changed", &"sticks_changed", &"certainty_changed", &"quiet_changed", &"recal_changed", &"line_changed", &"star_pictures_changed"]
 ## The variables some of them carry.
 const CARRIES: Dictionary = {
 	&"molt_changed": ["molt_progress", "molt_stage"], &"silk_changed": ["optical_silk_spools"],

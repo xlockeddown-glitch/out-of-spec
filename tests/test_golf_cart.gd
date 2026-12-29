@@ -126,7 +126,7 @@ func test_work_from_seat() -> String:
 	if w.session.commands.execute(PAL, &"swing_shoe", [1, 1, 0, 0]) != GolfCart.OUT or w.session.commands.execute(PAL, &"pitch_shoe", [1, 1, 0.0, 0.6, 0, 0]) != GolfCart.OUT:
 		return net._end_with("Pitching from the seat.")
 	for action: StringName in [&"knock_start", &"knock_finish", &"knock_cancel", &"mug_start", &"mug_finish", &"mug_cancel", &"egg_start", &"egg_finish", &"egg_cancel", &"core_start", &"core_finish", &"core_cancel", &"frost_start", &"frost_finish", &"frost_cancel", &"asterisk_start", &"asterisk_finish", &"asterisk_cancel", &"display_start", &"display_finish", &"display_cancel", &"grit_start", &"grit_finish", &"grit_cancel", &"radio_start", &"radio_finish", &"radio_cancel", &"rabbit_start", &"rabbit_finish", &"rabbit_cancel", &"dew_start", &"dew_finish", &"dew_cancel",
-			&"pollen_start", &"pollen_step", &"pollen_finish", &"pollen_cancel", &"bath_start", &"bath_rub", &"bath_finish", &"bath_cancel"]:
+			&"pollen_start", &"pollen_step", &"pollen_finish", &"pollen_cancel", &"bath_start", &"bath_rub", &"bath_finish", &"bath_cancel", &"wash_start", &"wash_finish", &"wash_cancel"]:
 		if CoopWalkers.ON_FOOT.count(action) != 1:
 			return net._end_with("Expected one on-foot action for " + action)
 	for action: StringName in [&"dig", &"fill"]:

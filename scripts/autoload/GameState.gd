@@ -47,6 +47,7 @@ signal rabbit_crossings_changed
 signal dew_trays_changed
 signal pollen_puffs_changed
 signal bot_baths_changed
+signal wash_lines_changed
 signal old_shapes_changed
 signal crockery_changed
 signal nails_changed
@@ -707,6 +708,9 @@ var _dew_answers: Dictionary[String, Dictionary] = {}
 var pollen_puffs: Dictionary = {}
 var _pollen_turns: Dictionary[String, Dictionary] = {}
 var _pollen_answers: Dictionary[String, Dictionary] = {}
+var wash_lines: Dictionary = {}
+var _wash_turns: Dictionary[String, Dictionary] = {}
+var _wash_answers: Dictionary[String, Dictionary] = {}
 var old_shapes: Dictionary = {}
 var _brushing: Dictionary[String, Dictionary] = {}
 var crockery: Dictionary = {}
@@ -2300,6 +2304,7 @@ func set_world_seed(p_seed: int) -> void:
 		_dew_turns.clear()
 		for who: String in _bath_turns.keys():
 			bath_cancel(_bath_turns[who].ticket, who)
+		_wash_turns.clear()
 		_knock_answers.clear()
 		_mug_answers.clear()
 		_egg_answers.clear()
@@ -2314,6 +2319,7 @@ func set_world_seed(p_seed: int) -> void:
 		_pollen_turns.clear()
 		_pollen_answers.clear()
 		_bath_answers.clear()
+		_wash_answers.clear()
 		# Today's trays come from the seed, so what was mended today goes with the old one.
 		if not crockery.is_empty():
 			crockery.done = {}
@@ -2425,7 +2431,7 @@ const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "s
 	"show_tarantulas", "stray_cases",
 	"vent_spider_lost_day", "pack_wrapped",
 	"letters",
-	"snow_play", "knock_stones", "mug_trays", "egg_runs", "core_halves", "frost_zippers", "asterisk_says", "lins_display", "grit_sieve", "say_again_chet", "rabbit_crossings", "dew_trays", "pollen_puffs", "bot_baths", "old_shapes", "crockery", "station_gifts", "dome_on_foot"]
+	"snow_play", "knock_stones", "mug_trays", "egg_runs", "core_halves", "frost_zippers", "asterisk_says", "lins_display", "grit_sieve", "say_again_chet", "rabbit_crossings", "dew_trays", "pollen_puffs", "bot_baths", "wash_lines", "old_shapes", "crockery", "station_gifts", "dome_on_foot"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
@@ -2442,7 +2448,7 @@ const NOT_SAVED: Array[String] = [
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
 	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "pucker_refuge", "elevator_stage", "elevator_ride", "elevator_book", "elevator_second", "elevator_five", "elevator_told", "elevator_swap", "elevator_vigil", "elevator_left", "elevator_why", "elevator_plate_top", "elevator_tea", "umbra_stage", "burrow_end_stage", "maybe_yard_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_foraging", "_taming", "_pet_bag", "_mining", "_miners", "_pole_steps", "_cooking", "_chefs", "_fish_bites", "_fish_last_bite", "_angling", "_idea_choice", "_map_choice", "_tank_refused", "_coffee_tickets", "_coffee_shifts", "_last_shift", "_phone_shown", "_phone_shown_ahead", "_phone_times", "_phone_unread", "phone_replay_unread", "phone_replay_times", "phone_unread_log", "phone_unread_letter", "_phone_delivery_serial",
-	"_snow_turns", "_knocking", "_knock_answers", "_mug_turns", "_mug_answers", "_egg_turns", "_egg_answers", "_grit_turns", "_grit_answers", "_display_turns", "_display_answers", "_asterisk_turns", "_asterisk_answers", "_core_turns", "_core_answers", "_frost_turns", "_frost_answers", "_radio_turns", "_radio_answers", "_rabbit_turns", "_rabbit_answers", "_dew_turns", "_dew_answers", "_pollen_turns", "_pollen_answers", "_bath_turns", "_bath_answers", "_brushing", "tray_site", "_pit_known", "_pit_at", "_pad_problems", "_last_well_pad", "_fuel_dips", "_lost_robot_work", "_cards_running", "_growing_this_step", "_sync_log_marks",
+	"_snow_turns", "_knocking", "_knock_answers", "_mug_turns", "_mug_answers", "_egg_turns", "_egg_answers", "_grit_turns", "_grit_answers", "_display_turns", "_display_answers", "_asterisk_turns", "_asterisk_answers", "_core_turns", "_core_answers", "_frost_turns", "_frost_answers", "_radio_turns", "_radio_answers", "_rabbit_turns", "_rabbit_answers", "_dew_turns", "_dew_answers", "_pollen_turns", "_pollen_answers", "_bath_turns", "_bath_answers", "_wash_turns", "_wash_answers", "_brushing", "tray_site", "_pit_known", "_pit_at", "_pad_problems", "_last_well_pad", "_fuel_dips", "_lost_robot_work", "_cards_running", "_growing_this_step", "_sync_log_marks",
 	"hygro_stage", "line_stage", "somewhere_stage",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
@@ -2551,6 +2557,8 @@ func saved_to_dict(fields: Array, borrow: bool = false) -> Dictionary:
 		out.pollen_puffs = KnockStones.today(out.pollen_puffs, GameClock.get_day_index())
 	if out.has("bot_baths"):
 		out.bot_baths = KnockStones.today(out.bot_baths, GameClock.get_day_index())
+	if out.has("wash_lines"):
+		out.wash_lines = KnockStones.today(out.wash_lines, GameClock.get_day_index())
 	if out.has("old_shapes"):
 		out.old_shapes = OldShapes.today(out.old_shapes, GameClock.get_day_index())
 	if out.has("crockery") and not crockery.is_empty() and crockery.day < GameClock.get_day_index():
@@ -3021,6 +3029,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 		return "Bad pollen record."
 	if not KnockStones.valid(data.get("bot_baths", {}), [HOST_PLAYER_ID] + data.get("guest_ids", {}).values(), 1):
 		return "Bad bot bath record."
+	if not KnockStones.valid(data.get("wash_lines", {}), [HOST_PLAYER_ID] + data.get("guest_ids", {}).values(), WashLine.COUNT):
+		return "Bad washing line record."
 	if not OldShapes.valid(data.get("old_shapes", {}), [HOST_PLAYER_ID] + data.get("guest_ids", {}).values()):
 		return "Bad old shapes record."
 	if not Crockery.valid(data.get("crockery", {}), data.world_seed, [HOST_PLAYER_ID] + data.get("guest_ids", {}).values()):
@@ -3539,6 +3549,7 @@ func restore_checked_farm(data: Dictionary) -> void:
 	_rabbit_turns.clear()
 	_dew_turns.clear()
 	_bath_turns.clear()
+	_wash_turns.clear()
 	_knock_answers.clear()
 	_mug_answers.clear()
 	_egg_answers.clear()
@@ -3553,6 +3564,7 @@ func restore_checked_farm(data: Dictionary) -> void:
 	_pollen_turns.clear()
 	_pollen_answers.clear()
 	_bath_answers.clear()
+	_wash_answers.clear()
 	_brushing.clear()
 	old_shapes = OldShapes.today(old_shapes, GameClock.get_day_index())
 	_taming.clear()
@@ -3709,6 +3721,7 @@ func restore_checked_farm(data: Dictionary) -> void:
 	dew_trays_changed.emit()
 	pollen_puffs_changed.emit()
 	bot_baths_changed.emit()
+	wash_lines_changed.emit()
 	old_shapes_changed.emit()
 	crockery_changed.emit()
 	meetings_changed.emit()
@@ -3848,7 +3861,7 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 		if part and not field in came:
 			continue
 		var value: Variant = data.get(field, fresh.get(field))
-		if field in ["knock_stones", "mug_trays", "egg_runs", "frost_zippers", "core_halves", "asterisk_says", "lins_display", "grit_sieve", "say_again_chet", "rabbit_crossings", "dew_trays", "pollen_puffs", "bot_baths"]:
+		if field in ["knock_stones", "mug_trays", "egg_runs", "frost_zippers", "core_halves", "asterisk_says", "lins_display", "grit_sieve", "say_again_chet", "rabbit_crossings", "dew_trays", "pollen_puffs", "bot_baths", "wash_lines"]:
 			set(field, KnockStones.today(value, GameClock.get_day_index()).duplicate(true))
 		elif field == "dial_days":
 			dial_days = DailyDials.clean(value, [HOST_PLAYER_ID] + guest_ids.values())
@@ -6468,6 +6481,7 @@ func _forget_a_guest(players: Array[String]) -> void:
 			_rabbit_turns.erase(player_id)
 			_dew_turns.erase(player_id)
 			_bath_turns.erase(player_id)
+			_wash_turns.erase(player_id)
 			_knock_answers.erase(player_id)
 			_mug_answers.erase(player_id)
 			_egg_answers.erase(player_id)
@@ -6482,6 +6496,7 @@ func _forget_a_guest(players: Array[String]) -> void:
 			_pollen_turns.erase(player_id)
 			_pollen_answers.erase(player_id)
 			_bath_answers.erase(player_id)
+			_wash_answers.erase(player_id)
 			if pollen_puffs.get("done", {}).erase(player_id):
 				pollen_puffs_changed.emit()
 			if player_id in knock_stones.get("done", {}):
@@ -6510,6 +6525,8 @@ func _forget_a_guest(players: Array[String]) -> void:
 				rabbit_crossings_changed.emit()
 			if dew_trays.get("done", {}).erase(player_id):
 				dew_trays_changed.emit()
+			if wash_lines.get("done", {}).erase(player_id):
+				wash_lines_changed.emit()
 			_brushing.erase(player_id)
 			if old_shapes.get("done", {}).erase(player_id):
 				old_shapes_changed.emit()
@@ -9542,6 +9559,7 @@ func _on_day_started(day: int) -> void:
 	dew_trays = KnockStones.today(dew_trays, day)
 	pollen_puffs = KnockStones.today(pollen_puffs, day)
 	bot_baths = KnockStones.today(bot_baths, day)
+	wash_lines = KnockStones.today(wash_lines, day)
 	knock_stones_changed.emit()
 	mug_trays_changed.emit()
 	egg_runs_changed.emit()
@@ -9555,6 +9573,7 @@ func _on_day_started(day: int) -> void:
 	dew_trays_changed.emit()
 	pollen_puffs_changed.emit()
 	bot_baths_changed.emit()
+	wash_lines_changed.emit()
 	old_shapes = OldShapes.today(old_shapes, day)
 	prune_shapes()
 	snow_play_changed.emit()
@@ -11749,6 +11768,7 @@ func forget_place(player_id: String) -> void:
 	_dew_answers.erase(player_id)
 	_pollen_answers.erase(player_id)
 	_bath_answers.erase(player_id)
+	_wash_answers.erase(player_id)
 	_end_visit(player_id)
 	_last_talk.erase(player_id)
 	_last_shift.erase(player_id)
@@ -15068,7 +15088,7 @@ func _clear_visits(keep: String = "") -> void:
 	for who: String in _coffee_shifts.keys():
 		if who != keep:
 			_coffee_forget(who)
-	for held: Dictionary in [_knocking, _knock_answers, _mug_turns, _mug_answers, _egg_turns, _egg_answers, _core_turns, _core_answers, _frost_turns, _frost_answers, _asterisk_turns, _asterisk_answers, _display_turns, _display_answers, _grit_turns, _grit_answers, _radio_turns, _radio_answers, _rabbit_turns, _rabbit_answers, _dew_turns, _dew_answers, _pollen_turns, _pollen_answers, _bath_turns, _bath_answers, _last_shift, _talks, _last_talk, _prompts, _cooking]:
+	for held: Dictionary in [_knocking, _knock_answers, _mug_turns, _mug_answers, _egg_turns, _egg_answers, _core_turns, _core_answers, _frost_turns, _frost_answers, _asterisk_turns, _asterisk_answers, _display_turns, _display_answers, _grit_turns, _grit_answers, _radio_turns, _radio_answers, _rabbit_turns, _rabbit_answers, _dew_turns, _dew_answers, _pollen_turns, _pollen_answers, _bath_turns, _bath_answers, _wash_turns, _wash_answers, _last_shift, _talks, _last_talk, _prompts, _cooking]:
 		for who: String in held.keys():
 			if who != keep:
 				held.erase(who)
@@ -15078,7 +15098,7 @@ func _clear_visits(keep: String = "") -> void:
 
 
 func holding_turn(who: String) -> bool:
-	return who in _knocking or who in _mug_turns or who in _egg_turns or who in _core_turns or who in _frost_turns or who in _asterisk_turns or who in _display_turns or who in _grit_turns or who in _radio_turns or who in _rabbit_turns or who in _dew_turns or who in _pollen_turns or who in _bath_turns
+	return who in _knocking or who in _mug_turns or who in _egg_turns or who in _core_turns or who in _frost_turns or who in _asterisk_turns or who in _display_turns or who in _grit_turns or who in _radio_turns or who in _rabbit_turns or who in _dew_turns or who in _pollen_turns or who in _bath_turns or who in _wash_turns
 
 
 func cancel_turn(who: String) -> void:
@@ -15108,6 +15128,8 @@ func cancel_turn(who: String) -> void:
 		dew_cancel(_dew_turns[who].ticket, who)
 	if who in _pollen_turns:
 		pollen_cancel(_pollen_turns[who].ticket, who)
+	if who in _wash_turns:
+		wash_cancel(_wash_turns[who].ticket, who)
 
 
 func _end_visit(who: String) -> void:
@@ -21873,7 +21895,7 @@ func _check_knock_sites() -> void:
 	for who: String in _brushing.keys():
 		if not OldShapes.open(self, _brushing[who].at):
 			shape_cancel(who)
-	for game: Array in [[_knocking, KnockStones], [_mug_turns, MugTrays], [_egg_turns, EggRuns], [_core_turns, CoreHalves], [_frost_turns, FrostZippers], [_asterisk_turns, AsteriskSays], [_display_turns, LinsDisplay], [_grit_turns, GritSieve], [_radio_turns, SayAgainChet], [_rabbit_turns, RabbitCrossing], [_dew_turns, DewTrays], [_pollen_turns, PollenPuffs]]:
+	for game: Array in [[_knocking, KnockStones], [_mug_turns, MugTrays], [_egg_turns, EggRuns], [_core_turns, CoreHalves], [_frost_turns, FrostZippers], [_asterisk_turns, AsteriskSays], [_display_turns, LinsDisplay], [_grit_turns, GritSieve], [_radio_turns, SayAgainChet], [_rabbit_turns, RabbitCrossing], [_dew_turns, DewTrays], [_pollen_turns, PollenPuffs], [_wash_turns, WashLine]]:
 		for who: String in game[0].keys():
 			var turn: Dictionary = game[0][who]
 			var at: Vector2 = PollenPuffs.site(self, turn.slot, turn.day) if game[1] == PollenPuffs else game[1].place(self, turn.slot, turn.day)
@@ -21881,7 +21903,7 @@ func _check_knock_sites() -> void:
 				cancel_turn(who)
 
 func _prune_knocks() -> void:
-	for turns: Dictionary in [_knocking, _mug_turns, _egg_turns, _core_turns, _frost_turns, _asterisk_turns, _display_turns, _grit_turns, _radio_turns, _rabbit_turns, _dew_turns, _pollen_turns]:
+	for turns: Dictionary in [_knocking, _mug_turns, _egg_turns, _core_turns, _frost_turns, _asterisk_turns, _display_turns, _grit_turns, _radio_turns, _rabbit_turns, _dew_turns, _pollen_turns, _wash_turns]:
 		for who: String in turns.keys():
 			var turn: Dictionary = turns[who]
 			if turn.day != GameClock.get_day_index() or Time.get_ticks_msec() > turn.until or who not in players_present() \
@@ -21922,9 +21944,13 @@ func dew_start(slot: int, day: int, mode: int, player_id: String = "", page: int
 func pollen_start(slot: int, day: int, mode: int, player_id: String = "", page: int = 0) -> Dictionary:
 	return _start_turn(slot, day, mode, _player(player_id), page, PollenPuffs, _pollen_turns, pollen_puffs, PollenPuffs.WAIT)
 
+func wash_start(slot: int, day: int, mode: int, player_id: String = "", page: int = 0) -> Dictionary:
+	return _start_turn(slot, day, mode, _player(player_id), page, WashLine, _wash_turns, wash_lines, WashLine.WAIT)
+
 func _start_turn(slot: int, day: int, mode: int, who: String, page: int, places: GDScript,
 		turns: Dictionary[String, Dictionary], book: Dictionary, wait: int) -> Dictionary:
 	var pollen := places == PollenPuffs
+	var wash := places == WashLine
 	prune_shapes()
 	if FarmCommands.guest or who not in players_present() or (who != HOST_PLAYER_ID and who not in guest_ids.values()):
 		return {"ok": false, "reason": "Come back to the farm."}
@@ -21937,6 +21963,8 @@ func _start_turn(slot: int, day: int, mode: int, who: String, page: int, places:
 		return {"ok": false, "reason": "You helped here already."}
 	if places == SayAgainChet and (page > 0 or not _walkers().on_farm(who)):
 		return {"ok": false, "reason": "Walk up to the radio."}
+	if wash and (page > 0 or not _walkers().on_farm(who) or who in _walkers().rolling):
+		return {"ok": false, "reason": "Stand on foot by the line."}
 	var at: Vector2 = places.place(self, slot, day)
 	if pollen and not at.is_finite():
 		# A lost start reply can be retried while a cart crosses an existing turn.
@@ -21955,6 +21983,8 @@ func _start_turn(slot: int, day: int, mode: int, who: String, page: int, places:
 		if turn.slot != slot or turn.at != at:
 			if pollen:
 				return {"ok": false, "reason": "Finish the other pot first."}
+			if wash:
+				return {"ok": false, "reason": "Finish the other load first."}
 			if places == FrostZippers:
 				return {"ok": false, "reason": "Finish the other ribbon first."}
 			if places == CoreHalves:
@@ -21969,27 +21999,16 @@ func _start_turn(slot: int, day: int, mode: int, who: String, page: int, places:
 				return {"ok": false, "reason": "Finish the other crossing first."}
 			if places == DewTrays:
 				return {"ok": false, "reason": "Finish the other tray first."}
-			if pollen:
-				return {"ok": false, "reason": "Finish the other pot first."}
 			return {"ok": false, "reason": "Finish the other nest first." if places == EggRuns else "Finish the other call first."}
 		turn.until = deadline
 		turn.page = page
+		if wash and turn.answer.mode != MinigameSettings.Mode.OFF:
+			_walkers().mining_pose(who, "wash", WashLine.pose_id(turn), "peg", turn.answer.mode)
 		return turn.answer.duplicate(true)
 	if _walkers().hands_busy(who) or who in _brushing or who in _snow_turns or who in _fish_bites \
 			or (who in _pole_steps and now - int(_pole_steps[who].t) <= Fishing.STEP_LIMIT_MS):
 		return {"ok": false, "reason": "Free your hands first."}
 	var goat := places == AsteriskSays
-	if pollen:
-		var ticket := Time.get_ticks_usec()
-		var level := skill_level("agronomy", who)
-		var row := PollenPuffs.deal(world_seed, day, slot, level)
-		var answer := {"ok": true, "ticket": ticket, "mode": mode, "level": level, "step": 0}
-		_pollen_answers.erase(who)
-		_pollen_turns[who] = {"slot": slot, "day": day, "at": at, "page": page, "ticket": ticket, "row": row,
-			"from": now + roundi(1000 * PollenPuffs.delay(row, 0, mode)), "until": deadline, "answer": answer}
-		if mode != MinigameSettings.Mode.OFF:
-			_pollen_pose(who, _pollen_turns[who], "paddle")
-		return answer.duplicate()
 	if places == DewTrays:
 		var ticket := Time.get_ticks_usec()
 		var answer := {"ok": true, "ticket": ticket, "mode": mode, "level": skill_level("scavenging", who)}
@@ -22073,6 +22092,17 @@ func _start_turn(slot: int, day: int, mode: int, who: String, page: int, places:
 			"from": now + roundi(1000 * PollenPuffs.delay(row, 0, mode)), "until": deadline, "answer": answer}
 		if mode != MinigameSettings.Mode.OFF:
 			_pollen_pose(who, _pollen_turns[who], "paddle")
+		return answer.duplicate()
+	if wash:
+		var ticket := Time.get_ticks_usec()
+		var answer := {"ok": true, "ticket": ticket, "mode": mode, "level": skill_level("field_ops", who),
+			"step": 0, "pinned": 0, "hat": "", "paid": false}
+		answer.reverse = _wash_turns.values().any(func(t: Dictionary) -> bool: return t.at == at and not t.answer.reverse)
+		_wash_answers.erase(who)
+		_wash_turns[who] = {"slot": slot, "day": day, "at": at, "page": page, "ticket": ticket,
+			"from": now, "until": deadline, "answer": answer}
+		if mode != MinigameSettings.Mode.OFF:
+			_walkers().mining_pose(who, "wash", WashLine.pose_id(_wash_turns[who]), "peg", mode)
 		return answer.duplicate()
 	if places == EggRuns or goat:
 		var ticket := Time.get_ticks_usec()
@@ -22446,6 +22476,72 @@ func bath_finish(ticket: int, patches: int, player_id: String = "") -> Dictionar
 	bot_baths_changed.emit()
 	return answer.duplicate()
 
+
+
+
+func wash_cancel(ticket: int, player_id: String = "") -> String:
+	var who := _player(player_id)
+	var turn: Dictionary = _wash_turns.get(who, {})
+	if turn.get("ticket") == ticket or (ticket < 0 and turn.get("page") == ticket):
+		_wash_turns.erase(who)
+		_wash_answers.erase(who)
+		if turn.answer.mode != MinigameSettings.Mode.OFF:
+			_walkers().mining_pose(who, "wash", WashLine.pose_id(turn), "")
+	return ""
+
+# One press per message. Only the last reply can be outstanding. A miss leaves
+# the same cloth to try again after a separate press takes it off the helmet.
+func wash_finish(ticket: int, step: int, ms: int, player_id: String = "") -> Dictionary:
+	var who := _player(player_id)
+	var last: Dictionary = _wash_answers.get(who, {})
+	if not FarmCommands.guest and last.get("press") == [ticket, step, ms]:
+		return last.duplicate(true)
+	_prune_knocks()
+	var turn: Dictionary = _wash_turns.get(who, {})
+	if FarmCommands.guest or turn.get("ticket") != ticket:
+		return {"ok": false, "reason": WashLine.LATER}
+	if not _walkers().on_farm(who) or WashLine.place(self, turn.slot, turn.day) != turn.at:
+		wash_cancel(ticket, who)
+		return {"ok": false, "reason": WashLine.LATER}
+	var now := Time.get_ticks_msec()
+	var answer: Dictionary = turn.answer
+	var off: bool = answer.mode == MinigameSettings.Mode.OFF
+	if step != answer.step or ms < 0 or ms > WashLine.WAIT * 1000 or ((off or answer.hat != "") and ms != 0):
+		return {"ok": false, "reason": "Check the next peg."}
+	if ms > now - turn.from:
+		return {"ok": false, "reason": "Give the wind a moment."}
+	var row := WashLine.deal(world_seed, turn.day, turn.slot)
+	if off:
+		answer.pinned = row.items.size()
+	elif answer.hat != "":
+		answer.hat = ""
+	elif WashLine.caught(WashLine.swing(row, answer.pinned, answer.level, answer.mode), ms):
+		answer.pinned += 1
+	else:
+		answer.hat = who
+		answer.kind = row.items[-answer.pinned - 1 if answer.reverse else answer.pinned]
+		for friend: String in _wash_turns:
+			if friend != who and _wash_turns[friend].at == turn.at and _wash_turns[friend].answer.mode != MinigameSettings.Mode.OFF:
+				answer.hat = friend
+				break
+	answer.step += 1
+	turn.from = now
+	answer.press = [ticket, step, ms]
+	answer.paid = answer.pinned == row.items.size()
+	_wash_answers[who] = answer.duplicate(true)
+	if answer.paid:
+		_wash_turns.erase(who)
+		wash_lines = KnockStones.today(wash_lines, turn.day)
+		wash_lines.day = turn.day
+		var done: Dictionary = wash_lines.get_or_add("done", {})
+		done.get_or_add(who, []).append(turn.slot)
+		var before := skill_xp("field_ops", who)
+		_award_xp("wash_" + row.rarity, who)
+		answer.xp = skill_xp("field_ops", who) - before
+		_wash_answers[who] = answer.duplicate(true)
+		wash_lines_changed.emit()
+	_walkers().mining_pose(who, "wash", WashLine.pose_id(turn), "cheer" if answer.paid else "peg", answer.mode)
+	return answer.duplicate(true)
 
 func egg_cancel(ticket: int, player_id: String = "") -> String:
 	var who := _player(player_id)

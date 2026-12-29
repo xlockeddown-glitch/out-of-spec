@@ -96,6 +96,7 @@ var _pick: MeshInstance3D
 var _find_piece: MeshInstance3D
 var _fluff: MeshInstance3D
 var bath_at := Vector3.INF
+var _laundry: MeshInstance3D
 var _gather: Dictionary = {}
 var _pole: Node3D
 var _shaft: MeshInstance3D
@@ -344,6 +345,8 @@ func _process(delta: float) -> void:
 	if bath_at.is_finite() and CoopWalkers.bath_poses.has(_carrier) and is_inside_tree():
 		_bath_pose(CoopWalkers.bath_poses[_carrier])
 		return
+	if _laundry or CoopWalkers.gathering.has(_carrier):
+		_helmet()
 	if CoopWalkers.gathering.has(_carrier) and is_inside_tree():
 		_gather_pose(CoopWalkers.gathering[_carrier], delta)
 		return
@@ -1175,6 +1178,29 @@ func _snow_pose(age: float) -> void:
 		_legs[i].rotation.z = (1 if i else -1) * down * (0.1 + sweep * 0.52)
 	_place_coat()
 
+# Keep the cloth on the head joint through a nod. If the friend leaves the
+# line before the next press, the wind returns it to its owner.
+func _helmet() -> void:
+	var kind := -1
+	for who: String in CoopWalkers.gathering:
+		var find: Dictionary = CoopWalkers.gathering[who].find
+		if find.get("hat", "") == "":
+			continue
+		var friend: Dictionary = CoopWalkers.gathering.get(find.hat, {}).get("find", {})
+		var wearer: String = find.hat if friend.has("wash") and friend.at == find.at else who
+		if wearer == _carrier:
+			kind = find.kind
+			break
+	if _laundry and _laundry.get_meta("kind") != kind:
+		_laundry.hide()
+		_laundry.queue_free()
+		_laundry = null
+	if not _laundry and kind >= 0:
+		_laundry = RoundKit.node(_head, "Laundry", "wash_%d" % kind, WashLineView.garment.bind(kind),
+			Vector3(0, 0.61, 0.05), Vector3(63, -13, 0))
+		_laundry.scale = Vector3.ONE * 1.42
+		_laundry.set_meta("kind", kind)
+
 func _helmet_puff() -> void:
 	var age := (Time.get_ticks_msec() - CoopWalkers.pollen_shower) * 0.001
 	if age > 2.8 or not CoopWalkers.on_farm(_carrier):
@@ -1213,7 +1239,7 @@ func _bath_pose(play: Dictionary) -> void:
 func _gather_pose(play: Dictionary, delta: float = 0.0) -> void:
 	var cheer: bool = play.phase == "cheer"
 	var kneel: bool = play.find.has("egg") or play.find.has("rabbit")
-	var lift: bool = (cheer or play.phase == "pick") and not kneel and not play.find.has("asterisk") and not play.find.has("radio")
+	var lift: bool = (cheer or play.phase == "pick") and not kneel and not play.find.has("asterisk") and not play.find.has("radio") and not play.find.has("wash")
 	if not is_same(_gather, play):
 		_drop_find()
 		_put_away_cup()
@@ -1265,6 +1291,14 @@ func _gather_pose(play: Dictionary, delta: float = 0.0) -> void:
 	var sweep: float = 0
 	if not still and play.phase in ["brush", "dig", "lucky"]:
 		sweep = sin(t * 6.6 * MinigameSettings.speed_factor(play.mode))
+	if play.find.has("wash"):
+		var side := int(play.find.reverse)
+		var reach := 0.0 if still else maxf(0, sin(t * 4)) * 0.42
+		pose_upper(0, Vector3(-0.26 if not cheer else 0, 0, 0), Vector3.ONE)
+		pose_head(Vector3(0.18 if _laundry else -0.17, 0, 0.18))
+		pose_arm(side, 2.3 if cheer or _laundry else 1.4 + reach, 0.25)
+		pose_arm(1 - side, 2.3 if cheer else 0.72, 0.31)
+		return
 	if play.find.has("pollen"):
 		if not still:
 			_motion.advance(self, delta, true)
