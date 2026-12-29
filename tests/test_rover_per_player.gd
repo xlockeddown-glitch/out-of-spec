@@ -289,6 +289,7 @@ func test_farm_scene_spawns_every_known_players_rover_and_gates_pads() -> String
 
 	GameState.local_player_id = "player_1"
 	FarmCommands.guest = false
+	GameState.has_wide_treads = false
 	GameState.ensure_player_rover("player_1")
 	var guest_id: String = GameState.let_in_guest(KEY_A, {}, ["player_1"] as Array[String], ProfileScript.no_record())
 	var guest_rover_id: String = GameState.rover_for(guest_id)
@@ -307,6 +308,11 @@ func test_farm_scene_spawns_every_known_players_rover_and_gates_pads() -> String
 	elif guest_node.get_node_or_null("VisualRoot/OwnerTrim") == null:
 		problem = "Guest rover should carry a player color trim marker."
 	else:
+		GameState.has_wide_treads = true
+		GameState.upgrades_changed.emit()
+		var slot := guest_node.get_node("VisualRoot") as ModelSlot
+		if slot.model_path != guest_node.wide_tread_model_path or not (slot.get_node("OwnerTrim") as MeshInstance3D).visible:
+			problem = "Wide treads must leave the guest's stripe visible."
 		var gap: float = Vector2(host_node.global_position.x, host_node.global_position.z).distance_to(
 			Vector2(guest_node.global_position.x, guest_node.global_position.z))
 		if gap < GameState.ROVER_MIN_GAP_M - 0.001:

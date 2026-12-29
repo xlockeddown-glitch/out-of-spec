@@ -200,6 +200,36 @@ func test_a_dig_that_drifted_a_little_digs_the_lit_cell_and_a_fast_one_does_not(
 	return "" if bad.is_empty() else "; ".join(bad)
 
 
+func test_fill_refuses_a_different_pit_after_uplink_lag() -> String:
+	var cell := _diggable_cell()
+	if cell == Vector2i.MAX:
+		return SETUP
+	var held := SaveGame.snapshot()
+	var rover := _rover(cell, 0.0)
+	var said: Array[String] = []
+	rover.fill_rejected.connect(func(why: String) -> void: said.append(why))
+	var other := cell + Vector2i.RIGHT
+	GameState.dug[cell] = 1
+	GameState.dug[other] = 1
+	rover.global_position.x += 0.95
+	rover.queue_command(RoverController.Command.FILL)
+	rover.global_position.x += 0.1
+	var problem := ""
+	if rover.dig_cell() != other or rover.dig_target() != cell:
+		problem = "The pending fill lost its outline at the edge."
+	rover._execute(rover._commands.pop_front())
+	if said.size() != 1 or GameState.dug.get(cell) != 1 or GameState.dug.get(other) != 1:
+		problem = "A fill that crossed the edge must leave both pits alone."
+	rover.queue_command(RoverController.Command.FILL)
+	rover._execute(rover._commands.pop_front())
+	if said.size() != 1 or GameState.dug.has(other) or GameState.dug.get(cell) != 1:
+		problem = "A new press while stopped should fill only the new pit."
+	_free(rover)
+	var back := SaveGame.restore(held)
+	GameState.terrain_changed.emit()
+	return problem if back == "" else back
+
+
 func test_two_presses_each_keep_their_own_cell_and_origin() -> String:
 	var cell: Vector2i = _diggable_cell()
 	if cell == Vector2i.MAX:

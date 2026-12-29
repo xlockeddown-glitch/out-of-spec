@@ -128,10 +128,15 @@ func test_a_guests_click_goes_through_the_host() -> String:
 	var day: int = GameClock.get_day_index()
 	var first: int = _today()[0]
 	var problem: String = ""
+	var cards: Array[String] = []
+	farm.tagged_instruments.append(farm.HYGROMETER_ID)  # No later webbing tick to refresh the phone.
+	farm.enclosures_changed.connect(func() -> void: cards.append(farm.enclosure_text(RUNNER)), CONNECT_ONE_SHOT)
 	var got: Array = _request(guest, &"catch_stray", [first, day])
 	_until(func() -> bool: return not got.is_empty())
 	if got != [""] or not farm.is_caught(RUNNER) or first not in farm.strays_caught_today():
 		problem = "The host must make the catch: %s" % [got]
+	elif cards.is_empty() or not cards[0].begins_with("WEBBING PAUSED") or not cards[0].contains(GameStateScript.STATION_LINE):
+		problem = "The first tank refresh missed the station marker: %s" % [cards]
 	elif not guest.commands.state.enclosures.is_empty() or not guest.commands.state.strays_caught_today().is_empty():
 		problem = "The guest's click changes nothing here until the host says."
 	elif _count(farm, GUEST, "catch_stray") != 1:

@@ -451,6 +451,12 @@ static func _box_rect(center: Vector2, half: Vector2) -> Rect2:
 	return Rect2(center - half, half * 2.0)
 
 
+## A tractor turned for the step can already overlap a solid at the start.
+## Let it leave if the solid is beside or behind it, even on a long step.
+static func may_leave_solid(start: Vector2, ahead: Vector2, solid_center: Vector2) -> bool:
+	return (solid_center - start).dot(ahead) <= 0.0
+
+
 ## Everything solid on the farm that no player built, as ground rects: _yard_solids, the
 ## boulders not in `broken` and the hill rocks. A walking figure's way round a building
 ## (NpcDetours) has to miss these as well.
@@ -476,7 +482,7 @@ static func _authored_rock(box: Vector4) -> bool:
 
 ## Turning in place can put the hull into a nearby solid. Allow that overlap
 ## only if the whole sweep goes no deeper, even on a step ending past the solid.
-static func may_leave_solid(here: Vector2, side: Vector2, middle: Vector2, half: Vector2, center: Vector2, extent: Vector2) -> bool:
+static func may_sweep_off(here: Vector2, side: Vector2, middle: Vector2, half: Vector2, center: Vector2, extent: Vector2) -> bool:
 	var swept := GolfCart.depth(middle, side, half, center, Vector2.RIGHT, extent)
 	if swept <= GolfCart.TOUCH_M:
 		return true
@@ -499,7 +505,7 @@ static func blocks_route(here: Vector2, next: Vector2, structures: Dictionary, p
 		# The solid in StructuresView leaves a little room at the edges.
 		var extent := Vector2(footprint_size(rec.kind, int(rec.get("rot", 0)))) * Terrain.CELL_M * 0.5
 		var center := Vector2(origin) * Terrain.CELL_M + extent
-		if not may_leave_solid(here, side, middle, half, center, extent * 0.92):
+		if not may_sweep_off(here, side, middle, half, center, extent * 0.92):
 			return true
 	if pieces.is_empty():
 		return false
@@ -511,7 +517,7 @@ static func blocks_route(here: Vector2, next: Vector2, structures: Dictionary, p
 		for z: int in range(low.y, high.y + 1):
 			if pieces.get(Vector2i(x, z), -1) != StonePieces.WALL:
 				continue
-			if not may_leave_solid(here, side, middle, half, Vector2(x, z) * Terrain.CELL_M + wall, wall * 0.95):
+			if not may_sweep_off(here, side, middle, half, Vector2(x, z) * Terrain.CELL_M + wall, wall * 0.95):
 				return true
 	return false
 

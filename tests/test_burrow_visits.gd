@@ -59,6 +59,12 @@ func test_one_lin_and_the_guide() -> String:
 			return "The farm still has Dr. Lin on a visit."
 		if not is_instance_valid(scene.visit.figure) or not HonestyTin.away({}):
 			return "Missing visitor or empty pose mishandled."
+		var phone := ConversationUI.new()
+		phone.npc_id = "lin"
+		var place := phone._where()
+		phone.free()
+		if place != WalkArea.get_area(BurrowEnd.ID).title:
+			return "The phone put Dr. Lin at " + place
 		var where: Dictionary = QuestGuide.where_is("lin")
 		GameState.player_places[HOST] = [ZonePresence.DOME, 0]
 		if where.get("at") != BurrowCase.HATCH_AT or GameState.beside_in_dome("lin"):

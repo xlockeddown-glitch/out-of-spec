@@ -143,6 +143,30 @@ func test_a_guest_never_changes_the_charge() -> String:
 	return "A guest's new day must not touch or announce the charge." if heard[0] != 0 else ""
 
 
+func test_a_lent_tractor_keeps_its_own_battery_underground() -> String:
+	var gs: GameStateScript = _state()
+	var held: bool = FarmCommands.guest
+	FarmCommands.guest = false
+	var rid := gs.rover_for("player_2")
+	gs.rover_battery[rid] = 0.2
+	gs.rover_battery[gs.TUNNEL_ROVER] = 0.9
+	gs.rover_zone = AquiferDepth.ZONE
+	gs.rover_lent_from = rid
+	gs.rover_lent = true
+	var before := gs.rover_charge(gs.TUNNEL_ROVER)
+	gs.add_rover_usage(100.0, "player_2", gs.TUNNEL_ROVER)
+	var after := gs.rover_charge(gs.TUNNEL_ROVER)
+	gs.rover_zone = ""
+	var problem := ""
+	if before != 0.2 or not is_equal_approx(after, RoverBattery.drained(before, 100.0)) or gs.rover_charge(rid) != after:
+		problem = "The guest's charge changed at the entrance or exit."
+	elif gs.rover_charge(gs.TUNNEL_ROVER) != 0.9 or gs.rover_charge(gs.ROVER) != 1.0:
+		problem = "The trip drained a parked rover."
+	FarmCommands.guest = held
+	gs.free()
+	return problem
+
+
 func test_the_autopilot_drains_the_routed_rover() -> String:
 	var gs: GameStateScript = _state()
 	var held: bool = FarmCommands.guest

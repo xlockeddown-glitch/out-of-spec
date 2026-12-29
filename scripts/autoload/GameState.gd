@@ -1524,7 +1524,7 @@ var plantings: Dictionary = {}
 var harvest_bin: Array[Dictionary] = []
 ## Shared farm feed bin: leftover id (crop substrate_byproduct) -> count.
 var feed_bin: Dictionary = {}
-## Wild farm animal groups: group_id -> { trust, fed_today, unfed_streak, gifts, find_pending }.
+## Wild farm animal groups: group_id -> { trust, fed_today, ever_fed, unfed_streak, gifts, find_pending }.
 var animal_groups: Dictionary = {}
 ## Accepted wildlife survey weighings per group_id (group_id -> int).
 var survey_weighings: Dictionary = {}
@@ -12952,7 +12952,7 @@ func park_rover(rover_id: String, at: Transform3D) -> void:
 
 ## Charge 0..1 of `rover_id`'s battery; a rover with no entry (or a non-finite one: NAN, INF, -INF) is full.
 func rover_charge(rover_id: String) -> float:
-	var charge: float = float(rover_battery.get(rover_id, 1.0))
+	var charge: float = float(rover_battery.get(_tank_id(rover_id), 1.0))
 	return clampf(charge, 0.0, 1.0) if is_finite(charge) else 1.0
 
 
@@ -13026,14 +13026,14 @@ func drain_rover_battery(rover_id: String, metres: float, _player_id: String = "
 	var after: float = RoverBattery.drained(before, metres)
 	if after == before:
 		return
-	rover_battery[rover_id] = after
+	rover_battery[_tank_id(rover_id)] = after
 	var step_moved: bool = not is_equal_approx(RoverBattery.shown_voltage(before), RoverBattery.shown_voltage(after))
 	# Colour and EMPTY can change without a voltage step.
 	if step_moved or RoverBattery.band(before) != RoverBattery.band(after) or RoverBattery.is_empty(after):
 		battery_changed.emit()
 
 
-## The zone scene borrows the farm tank directly. The shared field tank stays parked.
+## The zone scene borrows the farm tank and battery. The field rover keeps its own.
 func _tank_id(rover_id: String) -> String:
 	return lent_rover() if rover_id == TUNNEL_ROVER and rover_lent else rover_id
 
@@ -14015,7 +14015,7 @@ func clear_rover_route(rover_id: String) -> void:
 		routes_changed.emit()
 
 
-## Seconds each routed rover has now waited behind a cart, and how long it does before it gives up.
+## Seconds each routed rover has waited behind a cart or wall, and how long before it gives up.
 var _route_waits: Dictionary[String, float] = {}
 const ROUTE_WAIT_S: float = 5.0
 
@@ -14041,7 +14041,7 @@ func step_autopilot(delta_s: float) -> void:
 		var current: Transform3D = parked_rover_transform(rover_id, Transform3D(Basis.IDENTITY, ROVER_START_ORIGIN))
 		var aim: Vector3 = RoverAutopilot.waypoint(current.origin, target_pos)
 		var step_result: Dictionary = RoverAutopilot.step_toward(current, aim, delta_s)
-		var blocked := false
+		var obstacle := ""
 		var here := GolfCart.flat(current.origin)
 		var next := GolfCart.flat(step_result.transform.origin)
 		if Structures.blocks_route(here, next, structures, stone_pieces):
@@ -14053,13 +14053,15 @@ func step_autopilot(delta_s: float) -> void:
 			var nearest := Geometry2D.get_closest_point_to_segment(at, here, next)
 			# One that is already too near may still drive away.
 			if not nearest.is_equal_approx(here) and nearest.distance_to(at) < Terrain.ROVER_REACH_M + 1.1:
-				blocked = true
+				obstacle = "cart"
 				break
-		if blocked:
+		if obstacle == "" and RoverAutopilot.crosses_wall(here, next, stone_pieces):
+			obstacle = "wall"
+		if obstacle != "":
 			_route_waits[rover_id] = _route_waits.get(rover_id, 0.0) + delta_s
 			if _route_waits[rover_id] >= ROUTE_WAIT_S:
 				clear_rover_route(rover_id)
-				post_phone("AUTOPILOT: A cart is in the way. Route stopped.")
+				post_phone("AUTOPILOT: A %s is in the way. Route stopped." % obstacle)
 			continue
 		_route_waits.erase(rover_id)
 		park_rover(rover_id, step_result["transform"] as Transform3D)
@@ -15144,7 +15146,8 @@ func catch_species(species_id: String, origin: String = "") -> bool:
 	if FarmCommands.guest or not StringName(species_id) in CATCHABLE or is_caught(species_id):
 		return false
 	enclosures[species_id] = { "molt_progress": 0.0, "molt_stage": int(MoltStage.ACTIVE), "exuvia_until_day": 0 }
-	if (species_id == TERRACOTTA_KNEE and origin == ORIN_ORIGIN) or origin == KESTREL_ORIGIN:
+	if (species_id == TERRACOTTA_KNEE and origin == ORIN_ORIGIN) or (species_id == RUNNER and origin == STATION_ORIGIN) \
+			or origin == KESTREL_ORIGIN:
 		enclosure_origins[species_id] = origin
 	enclosures_changed.emit()
 	return true
@@ -15190,8 +15193,7 @@ func catch_stray(stray_index: int, layout_day: int, player_id: String = "") -> S
 	var ids: Array = _strays_today().get("ids", [])
 	ids.append(stray_index)
 	strays_caught = { "day": day, "ids": ids }
-	if catch_species(String(RUNNER)):
-		enclosure_origins[String(RUNNER)] = STATION_ORIGIN
+	if catch_species(String(RUNNER), STATION_ORIGIN):
 		post_phone("A Banded Regolith Runner. %s. It is kept for the dome." % STATION_LINE)
 	if who != MANAGER_ID:
 		var done: Dictionary = (action_counts.get_or_add(who, {}) as Dictionary).get_or_add(STRAY_COUNT, { "count": 0, "xp": 0 })
@@ -17464,7 +17466,9 @@ func collect_enclosure_spool(species_id: String, player_id: String = "", by_robo
 	if species_id == TERRACOTTA_KNEE and not by_robot:
 		var who: String = _player(player_id)
 		_count_quest_action(local_player_id if who == MANAGER_ID else who, TERRACOTTA_COLLECT_COUNT)
-	if species_id == VentSpider.SPECIES and not pack_wrapped and not by_robot:
+	# New trips are on foot. Only suggest parking if a rover is already in the tubes.
+	if species_id == VentSpider.SPECIES and not pack_wrapped and not by_robot \
+			and rover_zone == TUNNELS_ZONE and not trip_on_foot and whole_spools_of(StringName(species_id)) > 0:
 		post_phone(VentSpider.WORDS["resin"])
 	enclosures[species_id] = { "molt_progress": 0.0, "molt_stage": int(MoltStage.ACTIVE),
 		"exuvia_until_day": 0 }
@@ -19588,7 +19592,8 @@ func move_decor(from_cell: Vector3i, to_cell: Vector3i, rot: int, player_id: Str
 
 
 ## Host: takes the piece at `cell` (x, y, floor) back into stock.
-## A mounted fish goes back to the player who hung it. A displayed dish was never taken from inventory.
+## A mounted fish goes back to its owner, or the host if the farm forgot them.
+## A displayed dish was never taken from inventory.
 func remove_decor(cell: Vector3i, player_id: String = "", expected_piece: String = "") -> String:
 	if FarmCommands.guest:
 		return "Only the host removes decor."
@@ -19604,6 +19609,8 @@ func remove_decor(cell: Vector3i, player_id: String = "", expected_piece: String
 		var uid: int = House.trophy_uid(extra)
 		if uid > 0 and uid <= fish_next_id and not _fish_in_bags(uid):
 			var who: String = str(entry["by"])
+			if who != HOST_PLAYER_ID and who not in guest_ids.values() and who not in players_present():
+				who = HOST_PLAYER_ID
 			var species: String = extra.get("species", "")
 			var bags: Dictionary = fish_bags.get(who, {})
 			var bag: Array = bags.get(species, [])
@@ -20833,7 +20840,11 @@ func _step_animals_dawn(day: int) -> void:
 	for group_id: String in animal_group_ids():
 		var st: Dictionary = _ensure_animal_state(group_id)
 		var trust: int = int(st.get("trust", 0))
-		if bool(st.get("fed_today", false)):
+		# Keep the evidence before dawn clears it, including trust from older saves.
+		var fed: bool = bool(st.get("fed_today", false))
+		if trust > 0 or fed:
+			st["ever_fed"] = true
+		if fed:
 			trust = mini(max_trust, trust + gain)
 			st["unfed_streak"] = 0
 		else:
@@ -22098,7 +22109,10 @@ func take_moon_find(find_id: String, layout_day: int, player_id: String = "") ->
 	if ZoneExposure.is_out(MoonDepth.ZONE, cold_of(who)):
 		return MoonDepth.cold_out_reply()
 	if MoonDepth.slides(bool(find.get("slick", false)), has_gear(BeltHazards.ICE_CLEATS, who)):
-		GameClock.advance(float(MoonDepth.slide_cost_min()) / (24.0 * 60.0))
+		var days: float = float(MoonDepth.slide_cost_min()) / 1440.0
+		if GameClock.waits_within(days):
+			return NO_TIME_TONIGHT
+		GameClock.advance(days)
 		return Shuttle.text("moon_find_slid") % SP811.integer(MoonDepth.slide_cost_min())
 	moon_finds_taken = PhobosDepth.with_taken(moon_finds_taken, day, find_id)
 	add_credits(MoonDepth.reward_credits(depth))

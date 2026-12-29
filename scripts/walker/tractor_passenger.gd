@@ -8,8 +8,9 @@ const TEAL := Color("#408992")
 const STEEL := Color("#4a5068")
 
 var seat := Node3D.new()
+var rover: RoverController
+var seat_index: int = -1
 var _bracket := Node3D.new()
-var _slot: int = -1
 var _last_height: float = INF
 var _spring: float = 0.0
 var _lean: float = 0.0
@@ -61,7 +62,8 @@ func _part(label: StringName, at: Vector3, size: Vector3, color: Color, parent: 
 
 
 func follow(tractor: Node3D, slot: int) -> void:
-	seat.visible = tractor is RoverController
+	rover = tractor as RoverController
+	seat.visible = rover != null
 	if tractor is GolfCart:
 		var hips := GolfCart.SEAT
 		if slot < 0:
@@ -76,8 +78,8 @@ func follow(tractor: Node3D, slot: int) -> void:
 		return
 	if not tractor is RoverController:
 		return
-	if slot != _slot:
-		_slot = slot
+	if slot != seat_index:
+		seat_index = slot
 		for old: Node in _bracket.get_children():
 			old.free()
 		# Reach the cab above the power unit or the tallest tyres.
