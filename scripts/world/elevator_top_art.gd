@@ -43,16 +43,23 @@ static func _draw(k: RoundKit) -> void:
 	_call(k)
 	k.frame = RoundKit.pose(Vector3(-4.75, 1.55, -4))
 	_coat(k)
+	_dressing(k)
+
+
+## Everything after the old fittings needs its own clearance from the operator.
+static func _dressing(k: RoundKit) -> void:
 	k.frame = RoundKit.pose(Vector3(0, 0, -4))
 	_joinery(k)
 	k.frame = RoundKit.pose(Vector3(-7, 0, 0), WEST)
 	_cornice(k, -3.96, -0.12)
 	_post(k, -3.899)
-	k.frame = RoundKit.pose(Vector3(-3.5, 1.732, -4))
+	k.frame = RoundKit.pose(Vector3(-3.5, 2.04, -4)).scaled_local(Vector3.ONE * 0.74)
 	_tea_shelf(k)
-	k.frame = RoundKit.pose(Vector3(-2.615, 1.83, -4))
+	k.frame = RoundKit.pose(Vector3(-2.615, 2.235, -4)).scaled_local(Vector3.ONE * 0.8)
 	_gloves(k)
-	k.frame = RoundKit.pose(Vector3(-7, 1.628, 3.119), WEST)
+	k.frame = RoundKit.pose(Vector3(2.75, 2.23, -4)).scaled_local(Vector3.ONE * 0.7)
+	_pencil(k)
+	k.frame = RoundKit.pose(Vector3(-7, 2.12, 2.968), WEST).scaled_local(Vector3.ONE * 0.57)
 	_postcard(k)
 	k.frame = RoundKit.pose(Vector3(-6.735, 0.55, -0.58), WEST)
 	_sill_flower(k)
@@ -136,17 +143,20 @@ static func _plate(k: RoundKit) -> void:
 	for side: float in [-1.0, 1.0]:
 		for top: float in [-1.0, 1.0]:
 			_stud(k, Vector3(side * 0.611, top * 0.207, 0.056), 0.023, PEG)
-	# The grease pencil hangs from a long cord, just outside the writing.
-	k.can(0.049, 0.038, 0.082, WOOD, Vector3(0.646, 0.067, 0.031), FRONT, 10)
-	_stud(k, Vector3(0.646, 0.067, 0.113), 0.042, PEG)
+
+
+## A short loop holds the grease pencil beside the top corner of the plate.
+static func _pencil(k: RoundKit) -> void:
+	k.can(0.049, 0.038, 0.113, WOOD, Vector3.ZERO, FRONT, 10)
+	_stud(k, Vector3(0, 0, 0.113), 0.042, PEG)
 	k.tube(RoundKit.curve([
-		Vector3(0.646, 0.072, 0.095), Vector3(0.718, 0.06, 0.097),
-		Vector3(0.792, -0.058, 0.101), Vector3(0.782, -0.316, 0.107),
+		Vector3(0, 0.005, 0.095), Vector3(0.045, 0.008, 0.097),
+		Vector3(0.063, -0.02, 0.101), Vector3(0.058, -0.074, 0.107),
 	], 4), 0.009, PLUM)
 	k.lathe([
 		Vector2(0, 0), Vector2(0.013, 0.041), Vector2(0.027, 0.098), Vector2(0.027, 0.314),
 		Vector2(0.032, 0.318), Vector2(0.032, 0.358), Vector2(0.023, 0.368), Vector2(0, 0.37),
-	], [INK, PEG, DAWN, WALNUT, PEG, WORN, WOOD], Vector3(0.747, -0.672, 0.106), Vector3(0, 0, -6), 10)
+	], [INK, PEG, DAWN, WALNUT, PEG, WORN, WOOD], Vector3(0.021, -0.43, 0.106), Vector3(0, 0, -6), 10)
 
 
 ## A turned mouthpiece over the two brass drums, with a tethered stopper for
@@ -367,7 +377,7 @@ static func _gloves(k: RoundKit) -> void:
 	_stud(k, Vector3(0, 0, 0.139), 0.047, PEG)
 	for side: float in [-1.0, 1.0]:
 		var x: float = 0.089 * side
-		var y: float = -0.14 - 0.028 * side
+		var y: float = -0.09 - 0.028 * side
 		k.tube([Vector3(0, 0.018, 0.089), Vector3(x * 0.8, -0.044, 0.095), Vector3(x, y, 0.098)],
 			0.011, WALNUT)
 		k.ball(Vector3(0.163, 0.298, 0.108), PLUM,
@@ -380,10 +390,10 @@ static func _gloves(k: RoundKit) -> void:
 
 ## The view Merritt sent downstairs, pressed in layers over the books.
 static func _postcard(k: RoundKit) -> void:
-	_pad(k, 0, 0.561)
-	_stud(k, Vector3(0, 0.561, 0.044), 0.049, WORN)
+	_pad(k, 0, 0.45)
+	_stud(k, Vector3(0, 0.45, 0.044), 0.049, WORN)
 	for side: float in [-1.0, 1.0]:
-		k.rod(Vector3(0, 0.561, 0.041), Vector3(side * 0.382, 0.308, 0.049), 0.014, WALNUT, 6)
+		k.rod(Vector3(0, 0.45, 0.041), Vector3(side * 0.382, 0.308, 0.049), 0.014, WALNUT, 6)
 	_board(k, Vector3(0, 0, 0.046), 1.097, 0.687, 0.066, 0.087, WOOD)
 	_board(k, Vector3(0, 0, 0.08), 1.018, 0.608, 0.044, 0.055, LINEN)
 	_board(k, Vector3(0, 0, 0.106), 0.901, 0.505, 0.024, 0.04, DAWN)
@@ -405,7 +415,7 @@ static func _sill_flower(k: RoundKit) -> void:
 		Vector2(0.111, 0.136), Vector2(0.109, 0.163),
 		Vector2(0.095, 0.172), Vector2(0.087, 0.145), Vector2(0, 0.151),
 	], [WALNUT, PLUM, MULBERRY, PLUM, PEACH, LINEN, CLAY, WALNUT], Vector3.ZERO, Vector3.ZERO, 12)
-	k.tube([Vector3(0, 0.142, 0), Vector3(0.018, 0.237, 0), Vector3(0.076, 0.352, 0.007)],
+	k.tube([Vector3(0, 0.142, 0), Vector3(0.018, 0.237, 0), Vector3(0.076, 0.322, 0.007)],
 		0.017, MOSS, 7, 0.66)
 	for side: float in [-1.0, 1.0]:
 		k.ball(Vector3(0.212, 0.09, 0.124), SAGE,
@@ -415,9 +425,9 @@ static func _sill_flower(k: RoundKit) -> void:
 	for i: int in 5:
 		var a: float = TAU * i / 5.0
 		k.ball(Vector3(0.123, 0.085, 0.066), LINEN,
-			Vector3(0.077 + 0.057 * cos(a), 0.356 + 0.057 * sin(a), 0.016),
+			Vector3(0.077 + 0.057 * cos(a), 0.326 + 0.057 * sin(a), 0.016),
 			Vector3(0, 0, i * 72), 8)
-	_stud(k, Vector3(0.077, 0.356, 0.054), 0.049, PEACH)
+	_stud(k, Vector3(0.077, 0.326, 0.054), 0.049, PEACH)
 
 
 ## Constance made up the bed. Follow the five bands for the floors below,

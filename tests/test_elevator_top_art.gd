@@ -118,26 +118,58 @@ func _check_art(scene: WalkAreaScene, art: MeshInstance3D) -> String:
 	why = _contact(things, faces)
 	if why != "":
 		return why
+	why = _walker_clearance(scene, art)
+	if why != "":
+		return why
 	return _clearance(scene, faces)
 
 
-## Turn every visible part of the walker against the post between the plate
-## and the tube, both half a meter from the wall and at capsule contact.
-func _post_clearance(walker: PhobosWalker, post: AABB) -> String:
+## Draw just the additions, leaving out the covers on the old fittings.
+## For each triangle and turned part, subtract their bounds to get the
+## entire rectangle of walker positions that would put them in contact.
+func _walker_clearance(scene: WalkAreaScene, art: MeshInstance3D) -> String:
+	var walker: PhobosWalker = scene.walker
 	var local: Transform3D = walker.global_transform.affine_inverse()
 	var parts: Array[AABB] = []
 	for part: MeshInstance3D in walker.model.find_children("*", "MeshInstance3D", true, false):
 		if part.is_visible_in_tree() and part.mesh != null:
-			parts.append((local * part.global_transform) * part.get_aabb())
+			for turn: int in 8:
+				var pose := Transform3D(Basis(Vector3.UP, turn * PI / 4.0), Vector3.ZERO)
+				var box: AABB = (pose * local * part.global_transform) * part.get_aabb()
+				if box.end.y > 1.0:
+					parts.append(box)
 	if parts.is_empty():
 		return "Missing operator."
-	for z: float in [-3.50, -4.0 + Walker.RADIUS_M]:
-		for turn: int in 8:
-			var pose := Transform3D(Basis(Vector3.UP, turn * PI / 4.0), Vector3(3.109, 0, z))
-			for part: AABB in parts:
-				if post.intersects(pose * part):
-					return "The operator meets the wall post at %s, turn %d." % [pose.origin, turn]
+	var solids: Array[AABB] = []
+	for shape: CollisionShape3D in scene._elevator.furniture.find_children("*", "CollisionShape3D", true, false):
+		var size: Vector3 = (shape.shape as BoxShape3D).size
+		solids.append(shape.global_transform * AABB(-size * 0.5, size))
+	var walkable := INSIDE.grow(-Walker.RADIUS_M)
+	var kit := RoundKit.new()
+	ElevatorTopArt._dressing(kit)
+	var faces: PackedVector3Array = art.global_transform * kit.mesh().get_faces()
+	for i: int in range(0, faces.size(), 3):
+		var bounds := AABB(faces[i], Vector3.ZERO).expand(faces[i + 1]).expand(faces[i + 2])
+		if bounds.end.y <= 1.0:
+			continue
+		for part: AABB in parts:
+			if bounds.position.y >= part.end.y or bounds.end.y <= part.position.y:
+				continue
+			var low: Vector3 = (bounds.position - part.end).max(walkable.position)
+			var high: Vector3 = (bounds.end - part.position).min(walkable.end)
+			if low.x < high.x and low.z < high.z and not _blocked(low, high, solids):
+				return "The operator can reach art at %s with part %s." % [faces[i], part]
 	return ""
+
+
+## A solid rules out the whole rectangle only if even its farthest corner
+## is too close for the capsule. Leave room to round the furniture corners.
+func _blocked(low: Vector3, high: Vector3, solids: Array[AABB]) -> bool:
+	for solid: AABB in solids:
+		var gap: Vector3 = (solid.position - low).max(high - solid.end).max(Vector3.ZERO)
+		if Vector2(gap.x, gap.z).length() < Walker.RADIUS_M:
+			return true
+	return false
 
 
 func _coat(things: ElevatorFloorProps, faces: PackedVector3Array) -> String:
@@ -179,6 +211,13 @@ func _contact(things: ElevatorFloorProps, faces: PackedVector3Array) -> String:
 ## A triangle must fit entirely in the wall band or over one of the two
 ## existing solids. Testing only its corners would let it bridge a walkway.
 func _clearance(scene: WalkAreaScene, faces: PackedVector3Array) -> String:
+	# The two gloves, pencil and postcard must still be in the room.
+	var rays := Rays.new()
+	for x: float in [-2.685, -2.541, 2.779]:
+		if rays._gap(faces, Vector3(x, 2.061, -3.7), Vector3.FORWARD) > 0.3:
+			return "Missing glove or pencil at x = %s." % x
+	if rays._gap(faces, Vector3(-6.7, 2.121, 2.969), Vector3.LEFT) > 0.3:
+		return "Missing postcard over the books."
 	var targets: Array[AABB] = []
 	for shape: CollisionShape3D in scene._root.find_children("*", "CollisionShape3D", true, false):
 		if not shape.get_parent() is Clickable:
@@ -210,13 +249,8 @@ func _clearance(scene: WalkAreaScene, faces: PackedVector3Array) -> String:
 	var eye: Vector3 = scene.camera.global_basis.z
 	var walls: AABB = INSIDE.grow(0.00001)
 	var walk_edge: Vector3 = INSIDE.position + Vector3.ONE * Walker.RADIUS_M
-	# Isolate the post and its cap above the chair rail in the merged mesh.
-	var strip := AABB(Vector3(3.0, 0.63, -4), Vector3(0.22, 2, 0.3))
-	var post := AABB(Vector3(3.109, 2.52, -4), Vector3.ZERO)
 	for i: int in range(0, faces.size(), 3):
 		var bounds := AABB(faces[i], Vector3.ZERO).expand(faces[i + 1]).expand(faces[i + 2])
-		if strip.intersects(bounds):
-			post = post.merge(strip.intersection(bounds))
 		if not walls.encloses(bounds) or bounds.position.y <= 0.03 \
 				or bounds.intersects(LANDING) or bounds.intersects(STEPS):
 			return "Art crosses a wall, the floor or a doorway at %s." % faces[i]
@@ -229,4 +263,4 @@ func _clearance(scene: WalkAreaScene, faces: PackedVector3Array) -> String:
 			var swept := AABB(bounds.position - target.size * 0.5, bounds.size + target.size)
 			if bounds.intersects(target) or swept.intersects_ray(target.get_center(), eye) != null:
 				return "Art at %s covers the target at %s." % [faces[i], target.get_center()]
-	return _post_clearance(scene.walker, post)
+	return ""
