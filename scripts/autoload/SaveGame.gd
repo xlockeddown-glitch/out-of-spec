@@ -281,10 +281,12 @@ func continue_farm(path: String = "") -> String:
 	var writer: _Writer = _lock_farm(path)
 	if writer == null:
 		return FARM_BUSY
-	var problem: String = _promote_temp(path)
+	var found: Dictionary = {}
+	var problem: String = _promote_temp(path, found)
 	if problem != "":
 		return problem
-	var found: Dictionary = check(path)
+	if found.is_empty():
+		found = check(path)
 	problem = _restore_found(found)
 	farm_open = problem == ""
 	if farm_open:
@@ -397,9 +399,15 @@ func restore(data: Dictionary) -> String:
 	var problem: String = data_problem(data)
 	if problem != "":
 		return problem
+	_restore_checked(data)
+	return ""
+
+
+## Both restore() and the file decoder have already run data_problem().
+func _restore_checked(data: Dictionary) -> void:
 	# The clock first, so listeners see the loaded day.
 	GameClock.elapsed_days = data["clock"]["elapsed_days"]
-	problem = GameState.farm_from_dict(data["farm"])
+	GameState.restore_checked_farm(data["farm"])
 	GameState.shorten_old_audits()  # a save from before they were shortened as they aged
 	# Anything else, and a save from before this, opens the farm.
 	var in_tunnels: bool = GameState.rover_in_tunnels and SceneSwitcher.is_zone_scene(str(data.get("scene"))) and str(data.get("scene")) == SceneSwitcher.scene_for_zone(GameState.rover_zone)
@@ -428,7 +436,6 @@ func restore(data: Dictionary) -> String:
 		elif GameState.place_of(GameState.local_player_id) == Shuttle.PHOBOS and str(data.get("scene")) == PhobosServiceTunnel.SCENE_PATH:
 			open_scene = PhobosServiceTunnel.SCENE_PATH  # its scene stands them at the hub's end
 			PhobosServiceTunnel.arrive_at_deep_hatch = false
-	return problem
 
 
 ## Why `data` can't load, or "" if it can. Changes nothing.
@@ -472,12 +479,18 @@ func write(path: String = "") -> String:
 
 ## A stop between renames left the newest whole farm under the scratch name.
 ## Keep its exact bytes and the backup. Never open it for writing if the move fails.
-func _promote_temp(path: String) -> String:
+func _promote_temp(path: String, found: Dictionary = {}) -> String:
 	var temp: String = path + ".tmp"
-	if FileAccess.file_exists(path) or not FileAccess.file_exists(temp) or not read_file(temp).has("data"):
+	if FileAccess.file_exists(path) or not FileAccess.file_exists(temp):
+		return ""
+	var checked: Dictionary = read_file(temp)
+	if not checked.has("data"):
 		return ""
 	var error: Error = DirAccess.rename_absolute(temp, path)
-	return "" if error == OK else "Could not recover %s (error %d)." % [path, error]
+	if error != OK:
+		return "Could not recover %s (error %d)." % [path, error]
+	found["data"] = checked["data"]
+	return ""
 
 
 func _write_data(data: Dictionary, path: String) -> String:
@@ -563,7 +576,8 @@ func read(path: String = "") -> String:
 
 func _restore_found(found: Dictionary) -> String:
 	if found.has("data"):
-		return restore(found["data"])
+		_restore_checked(found["data"])
+		return ""
 	return found.get("problem", "There is no saved farm.")
 
 

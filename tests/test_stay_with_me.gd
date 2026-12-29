@@ -494,6 +494,17 @@ func test_a_repeated_shift_is_not_the_next_stop() -> String:
 		return "" if farm.coffee_shift(4, true, gid).reason == CoffeeOrders.say("next_stop") else "A late arrival should hear about the next stop.")
 
 
+func test_guest_prompt_renewals_get_answers_without_farm_sends() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var gid: String = guest.commands.state.local_player_id
+		_meet(farm, gid, "bram", 8.4)
+		var number: int = _host_sync._sent[gid].number
+		for i: int in 3:
+			if _tell(guest, gid, &"npc_prompt", ["bram"]) != true or farm._prompts.get(gid) != "bram":
+				return "The host must hear and answer each prompt."
+		return "" if _host_sync._sent[gid].number == number else "Prompt renewals sent extra farm parts.")
+
+
 func test_a_prompt_said_again_is_no_longer_wait() -> String:
 	return _play(func(farm: GameStateScript, guest: Node) -> String:
 		var gid: String = guest.commands.state.local_player_id

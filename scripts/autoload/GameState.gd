@@ -1168,6 +1168,10 @@ var _untraceable_since_cal: Dictionary = {}
 ## one line has said so (_post_lost_robot_work). While the robots' cards run it waits for them all.
 var _lost_robot_work: Dictionary[String, Array] = {}
 var _cards_running: bool = false
+## Only between the draw and the last card. Growth and harvest happen outside that step.
+var _growing_this_step: Variant = null
+## FarmSync reuses a growing log's mark until it grows or an older row changes.
+var _sync_log_marks: Dictionary = {}
 
 # --- OIRM and traceability (milestone 2) ---
 ## standard_id -> its current OIRM certificate (see _issue_certificate).
@@ -2374,7 +2378,7 @@ const NOT_SAVED: Array[String] = [
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
 	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "pucker_refuge", "elevator_stage", "elevator_ride", "elevator_book", "elevator_second", "elevator_five", "elevator_told", "elevator_swap", "elevator_vigil", "elevator_left", "elevator_why", "elevator_plate_top", "elevator_tea", "umbra_stage", "burrow_end_stage", "maybe_yard_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_foraging", "_taming", "_pet_bag", "_mining", "_miners", "_pole_steps", "_cooking", "_chefs", "_fish_bites", "_fish_last_bite", "_angling", "_idea_choice", "_map_choice", "_tank_refused", "_coffee_tickets", "_coffee_shifts", "_last_shift", "_phone_shown", "_phone_shown_ahead", "_phone_times", "_phone_unread", "phone_replay_unread", "phone_replay_times", "phone_unread_log", "phone_unread_letter", "_phone_delivery_serial",
-	"_snow_turns", "_knocking", "_knock_answers", "_mug_turns", "_mug_answers", "_egg_turns", "_egg_answers", "_brushing", "tray_site", "_pit_known", "_pit_at", "_pad_problems", "_last_well_pad", "_fuel_dips", "_lost_robot_work", "_cards_running",
+	"_snow_turns", "_knocking", "_knock_answers", "_mug_turns", "_mug_answers", "_egg_turns", "_egg_answers", "_brushing", "tray_site", "_pit_known", "_pit_at", "_pad_problems", "_last_well_pad", "_fuel_dips", "_lost_robot_work", "_cards_running", "_growing_this_step", "_sync_log_marks",
 	"hygro_stage", "line_stage", "somewhere_stage",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
@@ -2409,16 +2413,18 @@ func farm_to_dict() -> Dictionary:
 	return out
 
 
+func _copy_saved(field: String) -> Variant:
+	var value: Variant = get(field)
+	return value.duplicate(true) if value is Array or value is Dictionary else value
+
+
 ## farm_to_dict() of these saved variables, for FarmSync. A few others may be in it too.
-func saved_to_dict(fields: Array) -> Dictionary:
+func saved_to_dict(fields: Array, borrow: bool = false) -> Dictionary:
 	var out: Dictionary = {
 		"world_seed": world_seed,
 		"rng_state": rng.state,
 		"sensors": sensors_to_dict(),
 	}
-	for field: String in fields:
-		var value: Variant = get(field)
-		out[field] = value.duplicate(true) if value is Array or value is Dictionary else value
 	out["quests_known"] = QuestEngine.all_ids()
 	# A find taken on a past day is gone: it is not kept.
 	out["finds_taken"] = ZoneDepth.prune(finds_taken, GameClock.get_day_index())
@@ -2433,19 +2439,7 @@ func saved_to_dict(fields: Array) -> Dictionary:
 	out["strays_caught"] = _strays_today()
 	out["belt_finds_taken"] = PhobosDepth.prune(belt_finds_taken, GameClock.get_day_index())
 	out["skip_day"] = Skipping.today(self).duplicate(true)
-	if "star_night" in out and star_night.get("day") != GameClock.get_day_index():
-		out.star_night = {}
 	out["forage_taken"] = Forage.prune(forage_taken, GameClock.get_day_index())
-	if out.has("knock_stones"):
-		out.knock_stones = KnockStones.today(out.knock_stones, GameClock.get_day_index())
-	if out.has("mug_trays"):
-		out.mug_trays = KnockStones.today(out.mug_trays, GameClock.get_day_index())
-	if out.has("egg_runs"):
-		out.egg_runs = KnockStones.today(out.egg_runs, GameClock.get_day_index())
-	if out.has("old_shapes"):
-		out.old_shapes = OldShapes.today(out.old_shapes, GameClock.get_day_index())
-	if out.has("crockery") and not crockery.is_empty() and crockery.day < GameClock.get_day_index():
-		out.crockery.done = {}
 	out["animals_met"] = meetings_today().duplicate(true)
 	out["moon_finds_taken"] = PhobosDepth.prune(moon_finds_taken, GameClock.get_day_index())
 	out["floaters_today"] = BeltHazards.prune(floaters_today, GameClock.get_day_index())
@@ -2457,6 +2451,23 @@ func saved_to_dict(fields: Array) -> Dictionary:
 	out["deimos_crates_opened"] = _deimos_crates_today()
 	out["olympus_markers"] = OlympusDepth.prune_markers(olympus_markers, GameClock.get_day_index())
 	out["cold_since"] = _cold_in_caves()  # the stamps of whoever is in the caves: the rest are stale
+	# The pruned maps above are already copies. A synchronous send can borrow
+	# everything else except the two records adjusted here or in FarmSync.
+	for field: String in fields:
+		if not out.has(field):
+			out[field] = get(field) if borrow and field not in ["npc_rounds", "crockery"] else _copy_saved(field)
+	if "star_night" in out and star_night.get("day") != GameClock.get_day_index():
+		out.star_night = {}
+	if out.has("knock_stones"):
+		out.knock_stones = KnockStones.today(out.knock_stones, GameClock.get_day_index())
+	if out.has("mug_trays"):
+		out.mug_trays = KnockStones.today(out.mug_trays, GameClock.get_day_index())
+	if out.has("egg_runs"):
+		out.egg_runs = KnockStones.today(out.egg_runs, GameClock.get_day_index())
+	if out.has("old_shapes"):
+		out.old_shapes = OldShapes.today(out.old_shapes, GameClock.get_day_index())
+	if out.has("crockery") and not crockery.is_empty() and crockery.day < GameClock.get_day_index():
+		out.crockery.done = {}
 	return out
 
 
@@ -3054,7 +3065,7 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 			return "'cal_log' has a bad half_run."
 		if record.has("half_distance") and not record["half_distance"] is bool:
 			return "'cal_log' has a bad half_distance."
-	for cert: Dictionary in data["certificate_log"]:
+	for cert: Dictionary in _rows_to_read(data, "certificate_log", came):
 		if not _optional_fields(cert, ["issuer", "cal_initials", "cert_title"], []):
 			return "'certificate_log' has a field of the wrong type."
 		if cert.has("grade") and not (cert["grade"] is String and cert["grade"] in MinigameScore.grade_names()):
@@ -3339,8 +3350,13 @@ static func _is_tank(tank: Variant) -> bool:
 ## afterward (SaveGame.restore() does the first).
 func farm_from_dict(data: Dictionary) -> String:
 	var problem: String = farm_dict_problem(data)
-	if problem != "":
-		return problem
+	if problem == "":
+		restore_checked_farm(data)
+	return problem
+
+
+## Only after farm_dict_problem passed on this same data, with the clock set.
+func restore_checked_farm(data: Dictionary) -> void:
 	var set_down: Dictionary = {}
 	if self == GameState and not FarmCommands.guest:
 		for rider: String in CoopWalkers.riding:
@@ -3595,7 +3611,6 @@ func farm_from_dict(data: Dictionary) -> String:
 	for rider: String in set_down:
 		if (rider == HOST_PLAYER_ID or rider in guest_ids.values()) and CoopWalkers.vehicle(set_down[rider]).here:
 			CoopWalkers.stand(rider, CoopWalkers._clear_side_spot(set_down[rider], 0))
-	return ""
 
 
 ## Players resume in their saved rovers. Walkers are transient, and the field
@@ -3613,6 +3628,7 @@ func _nudge_surface_rovers() -> void:
 ## as in farm_dict_problem()): only these are put, and `data` holds this farm's own for the rest.
 func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 	var part: bool = not came.is_empty()
+	_sync_log_marks.clear()
 	# A guest can keep a confirmed dip while a friend drives a different tractor.
 	if not part or not FarmCommands.guest:
 		_fuel_dips.clear()
@@ -3799,8 +3815,10 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 	if not FarmCommands.guest:
 		StationLayout.migrate_poses(rover_transforms, rover_routes, from_layout, dug)
 	layout_version = StationLayout.VERSION
-	Structures.clamp_records(structures)
-	showpieces = Showpieces.clean(showpieces, structures)
+	if not part or "structures" in came:
+		Structures.clamp_records(structures)
+	if not part or "structures" in came or "showpieces" in came:
+		showpieces = Showpieces.clean(showpieces, structures)
 	station_gifts = StationGifts.clean(station_gifts)
 	credits += OwnMoon.over(own_moon)  # the price came down since: the rest was never spent
 	own_moon = OwnMoon.clean(own_moon)
@@ -5199,6 +5217,7 @@ func _on_time_advanced(delta_days: float) -> void:
 	Pairing.tick(self, delta_days, errors_before)
 	SpiderLine.tick(self)
 	SpiderCare.tick(self)
+	_growing_this_step = _growing_cells()
 	_draw_cistern(delta_days)
 	BarrelCase.fill(self, delta_days)
 	TransferCase.tick(self)
@@ -5211,6 +5230,7 @@ func _on_time_advanced(delta_days: float) -> void:
 	if fmod(GameClock.elapsed_days, 1.0) != 0.0:
 		_run_robot_cards()
 		ElevatorTop.forget_the_awake(self)
+	_growing_this_step = null
 	_note_flare_start(delta_days)
 	_judge_debris(delta_days)
 	if drop_pod_present and GameClock.elapsed_days >= _drop_pod_departure_at:
@@ -7942,7 +7962,7 @@ func _card_triggered(robot_id: String, card: Dictionary) -> bool:
 	# a day [PLACEHOLDER] instead of every tick.
 	if _robot_plot_offset(robot_id) != 0 and _latest_day_at(card["hour"]) <= int(card["last_day"]):
 		return false
-	for cell: Vector3i in plantings:
+	for cell: Vector3i in _growing_cells():
 		var limit: float = float(crop(plantings[cell]["crop_id"]).get("tolerance_band", 0.0)) * SOIL_CARD_BAND_RATIO
 		if absf(_robot_soil_gap(robot_id, cell)) > limit and _robot_trim_steps(robot_id, cell) != 0:
 			return true
@@ -7963,11 +7983,10 @@ static func record_reaches_guard_band(record: Dictionary, today: int, daily_drif
 	return absf(as_left + (-drift if as_left < 0.0 else drift)) >= guard_band_ratio * mpe
 
 
-## The crop's target less what the robot's own probe reads (fractions). 0.0 for
-## a crop that is ready, whose soil no longer counts.
+## A growing crop's target less what the robot's own probe reads (fractions).
 func _robot_soil_gap(robot_id: String, cell: Vector3i) -> float:
 	var probe: DriftingSensor = get_sensor("robot_soil_probe@" + robot_id)
-	if probe == null or is_crop_ready(cell):
+	if probe == null:
 		return 0.0
 	var reading: float = soil_moisture(cell) * 100.0 + probe.error
 	if probe.resolution > 0.0:
@@ -7988,7 +8007,7 @@ func _robot_trim_steps(robot_id: String, cell: Vector3i) -> int:
 func _robot_water(robot_id: String, player_id: String) -> void:
 	# Every plot is read before any is trimmed: a trim can land on the next one.
 	var steps_for: Dictionary = {}
-	for cell: Vector3i in plantings:
+	for cell: Vector3i in _growing_cells():
 		var steps: int = roundi(_robot_trim_steps(robot_id, cell) * _robot_dose(robot_id))
 		if steps != 0:
 			steps_for[cell] = steps
@@ -10035,6 +10054,7 @@ func grant_intrinsic_standard() -> void:
 ## (section 1.7 [ASSUMPTION]): issued day 0, due at the end of the first interval.
 func _issue_founding_certificates() -> void:
 	certificates.clear()
+	_sync_log_marks.erase("certificate_log")
 	certificate_log.clear()
 	at_oirm.clear()
 	oirm_trips.clear()
@@ -10496,6 +10516,7 @@ func _recall_unproven(standard_id: String, previous: Dictionary) -> void:
 	var records: Array[Dictionary] = RecoveryChain.unproven(self, standard_id, previous)
 	for record: Dictionary in records:
 		if not record.get("suspect", false):
+			_sync_log_marks.erase("cal_log")
 			record["suspect"] = true
 			record["recalled_by"] = standard_id
 	var names: PackedStringArray = []
@@ -10525,6 +10546,7 @@ func _recall_after_robot_failure(record: Dictionary) -> void:
 			break
 		if not _robot_used_sensor(done, robot_id, sensor_id):
 			continue
+		_sync_log_marks.erase("cal_log")
 		done["suspect"] = true
 		done["recalled_by"] = sensor_id
 		if is_same(_last_traceable_record(done["instrument_id"]), done):
@@ -10561,6 +10583,7 @@ func _recall_lost_robot_work(record: Dictionary) -> void:
 		if not before or done.get("suspect", false) or not done.get("traceable", false) \
 				or not _robot_used_sensor(done, robot_id, sensor_id):
 			continue
+		_sync_log_marks.erase("cal_log")
 		done["suspect"] = true
 		done["recalled_by"] = sensor_id
 		if is_same(_last_traceable_record(done["instrument_id"]), done) and not suspect_units.has(done["instrument_id"]):
@@ -10624,6 +10647,7 @@ func recall(standard_id: String, standard_error: float, since_day: int, certific
 			if instrument and instrument.role == "standard":
 				flagged.append_array(recall(record["instrument_id"], carried, int(record["day"]), record.get("certificate", "")))
 			continue
+		_sync_log_marks.erase("cal_log")
 		record["suspect"] = true
 		record["suspect_result"] = rejudged
 		record["recalled_by"] = standard_id
@@ -20275,9 +20299,9 @@ func _note_soil_excursions(notify: bool = true) -> void:
 	if is_tagged(SOIL_PROBE_ID):
 		return
 	var changed: bool = false
-	for cell: Variant in plantings:
+	for cell: Vector3i in _growing_cells():
 		var planting: Dictionary = plantings[cell]
-		if not planting.get("out_today", false) and not is_crop_ready(cell) and not is_soil_in_band(cell):
+		if not planting.get("out_today", false) and not is_soil_in_band(cell):
 			planting["out_today"] = true
 			changed = true
 	if changed and notify:
@@ -20323,11 +20347,17 @@ func _note_dawn_soil() -> void:
 
 ## Plots that are still growing, which is what the irrigation waters.
 func growing_plots() -> int:
-	var count: int = 0
-	for cell: Variant in plantings:
+	return _growing_cells().size()
+
+
+func _growing_cells() -> Array[Vector3i]:
+	if _growing_this_step != null:
+		return _growing_this_step
+	var cells: Array[Vector3i] = []
+	for cell: Vector3i in plantings:
 		if not is_crop_ready(cell):
-			count += 1
-	return count
+			cells.append(cell)
+	return cells
 
 
 ## The cistern gives water for `delta_days` of irrigation. It never goes below

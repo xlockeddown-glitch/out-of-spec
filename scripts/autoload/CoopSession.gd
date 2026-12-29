@@ -759,7 +759,7 @@ func _host_read(from: int, packet: PackedByteArray, now: int, reliable: bool) ->
 		link.cast_number = message[1]
 		link.cast_answer = answer
 	# What the command changed must reach the guest before the answer does.
-	if _links.has(from):
+	if _links.has(from) and action != "npc_prompt":
 		command_done.emit(link["player"])
 	# What the command set off may have ended the session.
 	if _links.has(from):

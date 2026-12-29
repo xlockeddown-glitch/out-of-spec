@@ -94,8 +94,8 @@ func tick(now: int) -> void:
 func send_farm(player_id: String = "", check: bool = false) -> int:
 	if not session.is_hosting():
 		return 0
-	var taken: Dictionary = FarmSync.snapshot(farm)
-	var now: Dictionary = FarmSync.marks_of(taken)
+	var taken: Dictionary = FarmSync.snapshot(farm, true)
+	var now: Dictionary = FarmSync.marks_of(taken, farm._sync_log_marks)
 	var whole: PackedByteArray = []
 	var whole_made: bool = false
 	var dropped: bool = false

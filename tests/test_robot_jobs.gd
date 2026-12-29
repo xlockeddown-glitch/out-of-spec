@@ -11,12 +11,20 @@ const CELL: Vector3i = Vector3i(2, 0, 2)
 const EPS: float = 0.006
 
 
+class CountPlots extends "res://scripts/autoload/GameState.gd":
+	var checks: int = 0
+
+	func is_crop_ready(cell: Vector3i) -> bool:
+		checks += 1
+		return super(cell)
+
+
 ## Runs `body` at day 8, 06:00 with a released Trellis, exact soil probes and
 ## one crop planted on target.
 func _run(body: Callable) -> String:
 	var saved: float = GameClock.elapsed_days
 	GameClock.elapsed_days = 6.0
-	var gs: GameStateScript = GameStateScript.new()
+	var gs := CountPlots.new()
 	gs.build_registry()
 	gs.lab_gates_kept = gs.all_lab_gate_ids()  # these tests are not about the lab-level gates
 	gs.credits = 100000
@@ -142,6 +150,22 @@ func _check_morning(gs: GameStateScript) -> String:
 	if float(gs.plantings[CELL]["setpoint"]) > 0.2:
 		return "The 06:00 card must run that morning."
 	return "" if gs.plantings[CELL]["days_grown"] == 1 else "The old day's growth was lost."
+
+
+func test_water_uses_the_cisterns_growing_plots() -> String:
+	return _run(func(gs: CountPlots) -> String:
+		if gs.add_robot_card(ROBOT, "soil") != "":
+			return "The soil card must go in."
+		var ripe := CELL + Vector3i.RIGHT
+		gs.plantings[ripe] = gs.plantings[CELL].duplicate()
+		gs.plantings[ripe].days_grown = 1000
+		gs.get_sensor("soil_probe").error = 8.0
+		GameClock.elapsed_days = 7.3
+		gs.checks = 0
+		gs._on_time_advanced(0.00001)
+		if gs.checks != 2:
+			return "The draw, band and robot checked readiness %d times for two plots." % gs.checks
+		return "" if _near(gs, _target(gs) + 0.08) and gs.plantings[ripe].setpoint == _target(gs) else "Only the growing plot needs a trim.")
 
 
 func test_soil_card_and_rewards() -> String:

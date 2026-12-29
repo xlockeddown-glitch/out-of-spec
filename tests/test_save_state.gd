@@ -180,6 +180,27 @@ func test_round_trip_is_exact_and_play_continues_the_same() -> String:
 	return problem
 
 
+class CountCopies extends "res://scripts/autoload/GameState.gd":
+	var copied: Array[String] = []
+
+	func _copy_saved(field: String) -> Variant:
+		copied.append(field)
+		return super(field)
+
+
+func test_daily_maps_are_pruned_without_copying_first() -> String:
+	var gs := CountCopies.new()
+	gs.finds_taken["old"] = {"day": -1}
+	gs.finds_taken["new"] = {"day": GameClock.get_day_index()}
+	var saved := gs.farm_to_dict()
+	var copied := gs.copied
+	gs.free()
+	for field: String in ["finds_taken", "pools_drained", "valves_shut", "packs_wet", "rooms_shored", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked"]:
+		if not saved.has(field) or copied.count(field) != 0:
+			return "Only the pruned copy of %s should be made." % field
+	return "" if copied.count("plantings") == 1 and saved.finds_taken.keys() == ["new"] else "Keep today's finds and one copy of the crops."
+
+
 func test_saved_data_is_a_copy() -> String:
 	var gs: GameStateScript = _make_state()
 	gs.tilled_cells[Vector3i(1, 0, 1)] = true
@@ -250,6 +271,36 @@ func _with_live(body: Callable) -> String:
 	_clean_files()
 	var back: String = SaveGame.restore(held)
 	return problem if problem != "" else back
+
+
+class CountReads extends "res://scripts/autoload/SaveGame.gd":
+	var checks: int = 0
+
+	func data_problem(data: Dictionary) -> String:
+		checks += 1
+		return super(data)
+
+
+func test_continue_checks_the_file_once() -> String:
+	return _with_live(func() -> String:
+		GameState.credits = 876
+		var problem := SaveGame.write(PATH)
+		if problem != "":
+			return problem
+		GameState.credits = 123
+		var reader := CountReads.new()
+		reader.user_args = PackedStringArray()
+		problem = reader.continue_farm(PATH)
+		var checks := reader.checks
+		reader.farm_open = false
+		if problem == "" and GameState.credits == 876 and DirAccess.rename_absolute(PATH, PATH + ".tmp") == OK:
+			GameState.credits = 123
+			problem = reader.continue_farm(PATH)
+		var recovered := reader.checks - checks
+		reader.free()
+		if problem != "" or GameState.credits != 876:
+			return "Continue did not restore the checked farm. " + problem
+		return "" if checks == 1 and recovered == 1 else "Continue made %d checks normally and %d after recovery." % [checks, recovered])
 
 
 func test_file_round_trip_and_backup() -> String:

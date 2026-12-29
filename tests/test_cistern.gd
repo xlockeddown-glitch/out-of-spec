@@ -5,8 +5,16 @@ extends RefCounted
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 
 
-func _make_state(plots: int = 4) -> GameStateScript:
-	var gs: GameStateScript = GameStateScript.new()
+class CountPlots extends "res://scripts/autoload/GameState.gd":
+	var checks: int = 0
+
+	func is_crop_ready(cell: Vector3i) -> bool:
+		checks += 1
+		return super(cell)
+
+
+func _make_state(plots: int = 4) -> CountPlots:
+	var gs := CountPlots.new()
 	gs.build_registry()
 	gs.set_world_seed(424242)
 	gs.credits = 100000
@@ -51,6 +59,19 @@ func test_the_draw_does_not_depend_on_the_step() -> String:
 	one.free()
 	many.free()
 	return problem
+
+
+func test_one_readiness_check_per_plot_each_step() -> String:
+	var gs := _make_state()
+	_ripen(gs, Vector3i.ZERO)
+	gs.checks = 0
+	gs._on_time_advanced(1.0 / 24.0)
+	_ripen(gs, Vector3i.RIGHT)
+	gs._on_time_advanced(1.0 / 24.0)
+	var drawn: float = gs.CISTERN_CAPACITY_L - gs.cistern_liters
+	var ok: bool = gs.checks == 8 and is_equal_approx(drawn, 5.0 * gs.CISTERN_DRAW_L_PER_PLOT_HOUR)
+	gs.free()
+	return "" if ok else "Check each plot once per step and stop watering as each ripens."
 
 
 func test_only_growing_plots_draw() -> String:
