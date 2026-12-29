@@ -253,7 +253,7 @@ func _door(at: Vector3) -> void:
 
 
 func _board(at: Vector3) -> void:
-	MaybeArt.build_case_board(self, at)
+	MaybeRoomArt.case_board(self, at)
 
 
 func _bench(at: Vector3) -> void:
@@ -352,6 +352,7 @@ func _machines(at: Vector3) -> void:
 	# A face on the north wall, beside the machine.
 	add_child(_face)
 	_face.position = at + Vector3(-1.85, 1.68, -0.9)
+	MaybeRoomArt.easel(_face)
 	MaybeArt.build_wall_face(_face)
 	_extra_nose = MaybeArt.build_extra_nose(_face)
 
@@ -384,6 +385,7 @@ func _heater_and_cannon(at: Vector3) -> void:
 	_beans.name = "CeilingBeans"
 	add_child(_beans)
 	MaybeArt.build_beans(_beans, at)
+	MaybeRoomArt.bean_rails(_beans, at)
 
 
 ## Slice 378. Box stand-ins face -Z like the models, about 1.4 m wide, 1.6 m tall and 1.2 m deep.
@@ -539,6 +541,7 @@ func _wall(at: Vector3, length: float, along_x: bool, tall: bool) -> void:
 func _furnish() -> void:
 	# A low rim on the camera side keeps the tube and chute in sight.
 	MaybeArt.build_room_shell(self)
+	MaybeRoomArt.workshop(self)
 	MaybeArt.build_rug(self, Vector3(0, 0.04, 0.8))
 	MaybeArt.build_round_window(self, Vector3(-1.05, 1.83, -5.93))
 	for side: int in [-1, 1]:
