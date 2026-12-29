@@ -61,7 +61,8 @@ static func _draw(k: RoundKit) -> void:
 
 
 ## A board facing into the room, rounded in elevation as well as in depth.
-static func _board(k: RoundKit, at: Vector3, width: float, height: float, depth: float, bend: float, color: Color) -> void:
+static func _board(k: RoundKit, at: Vector3, width: float, height: float,
+		depth: float, bend: float, color: Color) -> void:
 	k.box(Vector3(width, depth, height), color, at, FRONT, bend, minf(depth * 0.34, bend * 0.7))
 
 
@@ -80,7 +81,8 @@ static func _stair_door(k: RoundKit) -> void:
 	_board(k, Vector3(0, 1.164, 0.065), 1.16, 1.82, 0.05, 0.11, PLUM)
 	for i: int in 5:
 		var x: float = (i - 2) * 0.214
-		_board(k, Vector3(x, 1.185, 0.095), 0.205, 1.68, 0.042, 0.078, MULBERRY if i % 2 == 0 else Color("#89516a"))
+		_board(k, Vector3(x, 1.185, 0.095), 0.205, 1.68, 0.042, 0.078,
+			MULBERRY if i % 2 == 0 else Color("#89516a"))
 	_board(k, Vector3(0, 0.405, 0.12), 1.085, 0.154, 0.039, 0.07, WORN)
 	for side: float in [-1.0, 1.0]:
 		_stud(k, Vector3(side * 0.464, 0.405, 0.14), 0.025, PEG)
@@ -162,7 +164,8 @@ static func _speaking_tube(k: RoundKit) -> void:
 		Vector2(0, -0.04), Vector2(0.121, -0.037), Vector2(0.127, 0.006),
 		Vector2(0.155, 0.055), Vector2(0.157, 0.075), Vector2(0.145, 0.087),
 		Vector2(0.126, 0.087), Vector2(0.118, 0.081), Vector2(0, 0.076),
-	], [WALNUT, WOOD, WORN, PEG, LINEN, PEG, WALNUT, INK], Vector3(0, 1.2, 0.14), Vector3(60, 0, 0), 20)
+	], [WALNUT, WOOD, WORN, PEG, LINEN, PEG, WALNUT, INK],
+		Vector3(0, 1.2, 0.14), Vector3(60, 0, 0), 20)
 	k.tube(RoundKit.curve([
 		Vector3(0.17, 1.22, 0.085), Vector3(0.245, 1.045, 0.099),
 		Vector3(0.212, 0.871, 0.106), Vector3(0.128, 0.809, 0.106),
@@ -208,7 +211,8 @@ static func _call(k: RoundKit) -> void:
 			Vector3(side * 0.171, -0.073, z), Vector3(side * 0.128, -0.243, z),
 			Vector3(0, -0.318, z),
 		], 4), 0.052, WOOD, 8)
-		k.ball(Vector3(0.222, 0.088, 0.069), SAGE, Vector3(side * 0.078, -0.293, 0.088), Vector3(0, 0, side * 32), 10)
+		k.ball(Vector3(0.222, 0.088, 0.069), SAGE,
+			Vector3(side * 0.078, -0.293, 0.088), Vector3(0, 0, side * 32), 10)
 	_stud(k, Vector3(0, 0.3, 0.097), 0.057, PEG)
 	_stud(k, Vector3(0, -0.347, 0.097), 0.041, LINEN)
 
@@ -224,7 +228,8 @@ static func _coat(k: RoundKit) -> void:
 	for tier: Vector3 in [
 		Vector3(-0.786, 0, 0), Vector3(-0.782, 0.2, 0.07), Vector3(-0.744, 0.232, 0.081),
 		Vector3(-0.693, 0.223, 0.082), Vector3(-0.39, 0.195, 0.079), Vector3(-0.165, 0.191, 0.075),
-		Vector3(-0.098, 0.175, 0.072), Vector3(-0.032, 0.106, 0.063), Vector3(0.022, 0.041, 0.034), Vector3(0.026, 0, 0),
+		Vector3(-0.098, 0.175, 0.072), Vector3(-0.032, 0.106, 0.063),
+		Vector3(0.022, 0.041, 0.034), Vector3(0.026, 0, 0),
 	]:
 		var row := PackedVector3Array()
 		for i: int in 20:
@@ -234,9 +239,12 @@ static func _coat(k: RoundKit) -> void:
 		rows.append(row)
 	k.skin(rows, [PLUM, PLUM, PEG, CLAY, CLAY, PEACH, CLAY, WALNUT, WOOD])
 	for side: float in [-1.0, 1.0]:
-		k.ball(Vector3(0.149, 0.476, 0.14), CLAY, Vector3(-0.28 + side * 0.189, -0.344, 0.098), Vector3(0, 0, side * 12), 10)
-		k.ball(Vector3(0.138, 0.103, 0.126), PLUM, Vector3(-0.28 + side * 0.229, -0.523, 0.099), Vector3(0, 0, side * 12), 8)
-		k.ball(Vector3(0.175, 0.093, 0.061), LINEN, Vector3(-0.28 + side * 0.065, -0.107, 0.142), Vector3(0, 0, side * 33), 10)
+		k.ball(Vector3(0.149, 0.476, 0.14), CLAY,
+			Vector3(-0.28 + side * 0.189, -0.344, 0.098), Vector3(0, 0, side * 12), 10)
+		k.ball(Vector3(0.138, 0.103, 0.126), PLUM,
+			Vector3(-0.28 + side * 0.229, -0.523, 0.099), Vector3(0, 0, side * 12), 8)
+		k.ball(Vector3(0.175, 0.093, 0.061), LINEN,
+			Vector3(-0.28 + side * 0.065, -0.107, 0.142), Vector3(0, 0, side * 33), 10)
 	k.rod(Vector3(-0.28, -0.168, 0.166), Vector3(-0.28, -0.727, 0.171), 0.015, PLUM)
 
 
@@ -271,7 +279,8 @@ static func _wainscot(k: RoundKit, left: float, right: float, count: int) -> voi
 				Vector2(-0.91, 1), Vector2(0.91, 1), Vector2(1, 0.68), Vector2(1, 0.25),
 				Vector2(0, 0), Vector2(-1, 0.25), Vector2(-1, 0.68),
 			]:
-				row.append(Vector3(x + tier.y * half * corner.x, tier.x, (0.5 + tier.y * (corner.y - 0.5)) * depth))
+				var z: float = (0.5 + tier.y * (corner.y - 0.5)) * depth
+				row.append(Vector3(x + tier.y * half * corner.x, tier.x, z))
 			rows.append(row)
 		k.skin(rows, [WALNUT, WOOD, CLAY if i % 2 == 0 else Color("#ae5d46"), WORN, PEG])
 	var mid: float = (right + left) * 0.5
@@ -311,12 +320,14 @@ static func _cornice(k: RoundKit, left: float, right: float) -> void:
 			var row := PackedVector3Array()
 			for side: Vector2 in [
 				Vector2(0.026, 0.018), Vector2(-bottom + 0.03, 0.026), Vector2(-bottom + 0.021, 0.035),
-				Vector2(-bottom + 0.008, 0.035), Vector2(-bottom, 0.018), Vector2(-bottom, -0.018), Vector2(0.026, -0.018),
+				Vector2(-bottom + 0.008, 0.035), Vector2(-bottom, 0.018),
+				Vector2(-bottom, -0.018), Vector2(0.026, -0.018),
 			]:
 				row.append(at + Vector3(0, side.x, side.y) if j > 0 and j < 7 else at)
 			rows.append(row)
 		var cloth: Color = SAGE if i % 2 == 0 else MOSS
-		k.skin(rows, [cloth, SHADE, LINEN, LINEN, SHADE, MOSS, MOSS], true, RoundKit.MATTE, false, false, true)
+		k.skin(rows, [cloth, SHADE, LINEN, LINEN, SHADE, MOSS, MOSS],
+			true, RoundKit.MATTE, false, false, true)
 
 
 ## Suspended over the stove, above even the longest curl of steam. A jar of
@@ -326,20 +337,23 @@ static func _tea_shelf(k: RoundKit) -> void:
 	for side: float in [-1.0, 1.0]:
 		var x: float = side * 0.324
 		_pad(k, x, -0.188)
-		k.tube([Vector3(x, -0.208, 0.029), Vector3(x, -0.137, 0.086), Vector3(x, -0.053, 0.213)], 0.024, WALNUT, 8)
+		k.tube([Vector3(x, -0.208, 0.029), Vector3(x, -0.137, 0.086), Vector3(x, -0.053, 0.213)],
+			0.024, WALNUT, 8)
 	k.lathe([
 		Vector2(0, -0.006), Vector2(0.088, 0.004), Vector2(0.112, 0.046), Vector2(0.119, 0.207),
 		Vector2(0.105, 0.247), Vector2(0.072, 0.266), Vector2(0.075, 0.294), Vector2(0, 0.296),
 	], [MOSS, SAGE, SAGE, LINEN, SAGE, MOSS, WALNUT], Vector3(-0.191, 0, 0.135), Vector3.ZERO, 14)
 	k.can(0.064, 0.073, 0.056, WORN, Vector3(-0.191, 0.289, 0.135), Vector3.ZERO, 10)
 	for side: float in [-1.0, 1.0]:
-		k.ball(Vector3(0.096, 0.047, 0.037), LINEN, Vector3(-0.19 + side * 0.033, 0.127, 0.242), Vector3(0, 0, side * 42), 8)
+		k.ball(Vector3(0.096, 0.047, 0.037), LINEN,
+			Vector3(-0.19 + side * 0.033, 0.127, 0.242), Vector3(0, 0, side * 42), 8)
 	k.lathe([
 		Vector2(0, -0.005), Vector2(0.067, 0.003), Vector2(0.113, 0.034), Vector2(0.12, 0.055),
 		Vector2(0.111, 0.066), Vector2(0.081, 0.036), Vector2(0, 0.03),
 	], [PLUM, MULBERRY, PLUM, LINEN, SHADE, LINEN], Vector3(0.182, 0, 0.139), Vector3.ZERO, 12)
 	for side: float in [-1.0, 1.0]:
-		k.box(Vector3(0.071, 0.072, 0.069), LINEN, Vector3(0.183 + side * 0.047, 0.065, 0.14 + side * 0.009),
+		k.box(Vector3(0.071, 0.072, 0.069), LINEN,
+			Vector3(0.183 + side * 0.047, 0.065, 0.14 + side * 0.009),
 			Vector3(5, side * 12, side * 7), 0.015, 0.011)
 
 
@@ -351,9 +365,12 @@ static func _gloves(k: RoundKit) -> void:
 	for side: float in [-1.0, 1.0]:
 		var x: float = 0.089 * side
 		var y: float = -0.14 - 0.028 * side
-		k.tube([Vector3(0, 0.018, 0.089), Vector3(x * 0.8, -0.044, 0.095), Vector3(x, y, 0.098)], 0.011, WALNUT)
-		k.ball(Vector3(0.163, 0.298, 0.108), PLUM, Vector3(x, y - 0.113, 0.098), Vector3(0, 0, 5 * side), 10)
-		k.ball(Vector3(0.076, 0.142, 0.091), MULBERRY, Vector3(1.79 * x, y - 0.089, 0.119), Vector3(0, 0, 31 * side), 8)
+		k.tube([Vector3(0, 0.018, 0.089), Vector3(x * 0.8, -0.044, 0.095), Vector3(x, y, 0.098)],
+			0.011, WALNUT)
+		k.ball(Vector3(0.163, 0.298, 0.108), PLUM,
+			Vector3(x, y - 0.113, 0.098), Vector3(0, 0, 5 * side), 10)
+		k.ball(Vector3(0.076, 0.142, 0.091), MULBERRY,
+			Vector3(1.79 * x, y - 0.089, 0.119), Vector3(0, 0, 31 * side), 8)
 		k.ball(Vector3(0.177, 0.106, 0.137), LINEN, Vector3(x, y, 0.099), Vector3.ZERO, 8)
 		_stud(k, Vector3(x, y, 0.157), 0.022, WORN)
 
@@ -370,7 +387,8 @@ static func _postcard(k: RoundKit) -> void:
 	k.can(0.111, 0.11, 0.023, LINEN, Vector3(0.121, 0.068, 0.109), FRONT, 14)
 	for i: int in 3:
 		var x: float = (i - 1) * 0.191
-		k.ball(Vector3(0.483, 0.228, 0.062), [PEACH, CLAY, PLUM][i], Vector3(x, -0.072 - 0.038 * i, 0.127 + i * 0.014),
+		k.ball(Vector3(0.483, 0.228, 0.062), [PEACH, CLAY, PLUM][i],
+			Vector3(x, -0.072 - 0.038 * i, 0.127 + i * 0.014),
 			Vector3(0, 0, 13 - i * 14), 10)
 	for i: int in 2:
 		_stud(k, Vector3(-0.212 + i * 0.087, -0.055, 0.154), 0.034 - i * 0.009, LINEN)
@@ -381,15 +399,20 @@ static func _postcard(k: RoundKit) -> void:
 static func _sill_flower(k: RoundKit) -> void:
 	k.lathe([
 		Vector2(0, 0), Vector2(0.072, 0.007), Vector2(0.086, 0.032), Vector2(0.101, 0.127),
-		Vector2(0.111, 0.136), Vector2(0.109, 0.163), Vector2(0.095, 0.172), Vector2(0.087, 0.145), Vector2(0, 0.151),
+		Vector2(0.111, 0.136), Vector2(0.109, 0.163),
+		Vector2(0.095, 0.172), Vector2(0.087, 0.145), Vector2(0, 0.151),
 	], [WALNUT, PLUM, MULBERRY, PLUM, PEACH, LINEN, CLAY, WALNUT], Vector3.ZERO, Vector3.ZERO, 12)
-	k.tube([Vector3(0, 0.142, 0), Vector3(0.018, 0.237, 0), Vector3(0.076, 0.352, 0.007)], 0.017, MOSS, 7, 0.66)
+	k.tube([Vector3(0, 0.142, 0), Vector3(0.018, 0.237, 0), Vector3(0.076, 0.352, 0.007)],
+		0.017, MOSS, 7, 0.66)
 	for side: float in [-1.0, 1.0]:
-		k.ball(Vector3(0.212, 0.09, 0.124), SAGE, Vector3(0.068 * side, 0.223, 0.013), Vector3(0, 0, 37 * side), 10)
-		k.ball(Vector3(0.134, 0.064, 0.081), MOSS, Vector3(0.047 * side, 0.189, 0.058), Vector3(0, 0, 15 * side), 8)
+		k.ball(Vector3(0.212, 0.09, 0.124), SAGE,
+			Vector3(0.068 * side, 0.223, 0.013), Vector3(0, 0, 37 * side), 10)
+		k.ball(Vector3(0.134, 0.064, 0.081), MOSS,
+			Vector3(0.047 * side, 0.189, 0.058), Vector3(0, 0, 15 * side), 8)
 	for i: int in 5:
 		var a: float = TAU * i / 5.0
-		k.ball(Vector3(0.123, 0.085, 0.066), LINEN, Vector3(0.077 + 0.057 * cos(a), 0.356 + 0.057 * sin(a), 0.016),
+		k.ball(Vector3(0.123, 0.085, 0.066), LINEN,
+			Vector3(0.077 + 0.057 * cos(a), 0.356 + 0.057 * sin(a), 0.016),
 			Vector3(0, 0, i * 72), 8)
 	_stud(k, Vector3(0.077, 0.356, 0.054), 0.049, PEACH)
 
@@ -413,7 +436,8 @@ static func _quilt(k: RoundKit) -> void:
 				row.append(Vector3(fold.x, fold.y + 0.04 * fold.z * sin(a), z + fold.z * 0.062 * cos(a)))
 			rows.append(row)
 		var tint: Color = bands[i]
-		k.skin(rows, [tint.darkened(0.12), tint, tint, tint.darkened(0.1), tint], true, RoundKit.MATTE, false, false, true)
+		k.skin(rows, [tint.darkened(0.12), tint, tint, tint.darkened(0.1), tint],
+			true, RoundKit.MATTE, false, false, true)
 		for side: float in [-1.0, 1.0]:
 			for j: int in 3:
 				var x: float = (0.481 + 0.085 * j) * side
