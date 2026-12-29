@@ -69,12 +69,12 @@ class Rack extends Node3D:
 			k.ball(Vector3.ONE * 0.136, CLOTH[0], Vector3(side, 0.818, 0))
 		k.rod(Vector3(-1, 0.79, 0), Vector3(1, 0.79, 0), 0.022, CREAM)
 
-	func flutter(time: float, pinned: int, loose: int = -1) -> void:
+	func flutter(time: float, pinned: int, other: int = 0, loose: int = -1) -> void:
 		var wind := 0.93 * pow(maxf(0, sin(time * 1.08)), 10)
 		for i: int in pieces.size():
-			pegs[i].visible = i < pinned
+			pegs[i].visible = i < pinned or i >= pieces.size() - other
 			pieces[i].visible = i != loose
-			pieces[i].rotation.x = 0 if i < pinned or time == 0 else wind + 0.27 * sin(time * 4 + i * 0.53)
+			pieces[i].rotation.x = 0 if pegs[i].visible or time == 0 else wind + 0.27 * sin(time * 4 + i * 0.53)
 
 func _ready() -> void:
 	for changed: Signal in [GameState.wash_lines_changed, GameState.world_seed_changed, GameState.farm_loaded,
@@ -126,4 +126,21 @@ func _process(delta: float) -> void:
 	_age += delta
 	for slot: int in _shown:
 		var rack := _shown[slot]
-		rack.flutter(0.0 if GameSettings.reduced_effects() else _age, 0 if slot in left else rack.pieces.size())
+		var pinned := 0
+		var other := 0
+		var loose := -1
+		var active := false
+		for play: Dictionary in CoopWalkers.gathering.values():
+			var find: Dictionary = play.find
+			if not find.has("wash") or find.at != Vector2(rack.position.x, rack.position.z):
+				continue
+			active = true
+			if find.reverse:
+				other = maxi(other, find.wash)
+			else:
+				pinned = maxi(pinned, find.wash)
+			if find.hat != "":
+				loose = rack.pieces.size() - 1 - find.wash if find.reverse else find.wash
+		if not active and slot not in left:
+			pinned = rack.pieces.size()
+		rack.flutter(0.0 if GameSettings.reduced_effects() else _age, pinned, other, loose)

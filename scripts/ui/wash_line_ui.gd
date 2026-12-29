@@ -68,6 +68,7 @@ func start(slot: int, day: int) -> void:
 	stack.add_child(buttons)
 	buttons.add_theme_constant_override(&"separation", 16)
 	_peg = PaperPanel.button("Peg", _press)
+	FieldPanel.says_why(_peg)
 	_peg.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
 	_back = PaperPanel.button("Close", close)
 	for key: Button in [_peg, _back]:
@@ -99,7 +100,7 @@ func _request() -> void:
 	_start_ms = Time.get_ticks_msec()
 	_lost = not reply is Dictionary or reply.get("reason") in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT]
 	if _lost or not reply.ok:
-		_hint.text = "No reply yet. The host may have that peg." if _lost else reply.reason
+		_hint.text = ("No reply yet." if _turn.is_empty() else "No reply yet. The host may have that peg.") if _lost else reply.reason
 		if not _lost and reply.reason == WashLine.LATER:
 			_pending = false
 			_peg.hide()
@@ -108,6 +109,8 @@ func _request() -> void:
 		_peg.text = "Check again" if _lost else "Try again"
 	else:
 		_snap = not _turn.is_empty() and reply.pinned > _turn.pinned
+		if _turn.is_empty() and reply.reverse:
+			_row.items.reverse()
 		_turn = reply
 		_cancel_args = [_turn.ticket]
 		if _turn.paid:
@@ -132,6 +135,7 @@ func _request() -> void:
 
 func _finish(words: String) -> void:
 	_pending = false
+	_turn.pinned = _row.items.size()
 	_goal.text = "All %d pegged" % _row.items.size()
 	_hint.text = words
 	_track.focus_mode = FOCUS_ALL
@@ -147,7 +151,7 @@ func _play(note: int) -> void:
 
 func _press() -> void:
 	var ms := Time.get_ticks_msec() - _start_ms
-	if _rest or _closed or not _pending or _waiting or ms < 350:
+	if _rest or _closed or not _pending or _waiting or ms < (500 if _snap else 350):
 		return
 	if not _retry:
 		_args = [_turn.ticket, _turn.step, 0 if _turn.hat != "" or _turn.mode == Mode.OFF else ms]
@@ -176,7 +180,9 @@ func _input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if _closed or not _peg:
 		return
-	_rest = _rest and Pads.is_anything_down()
+	if _rest:
+		_rest = Pads.is_anything_down()
+		_start_ms = Time.get_ticks_msec()
 	_age += delta
 	var who := GameState.local_player_id
 	if _day != GameClock.get_day_index() or not OldShapes.near(GameState, who, _at) or who in CoopWalkers.rolling:
@@ -190,9 +196,9 @@ func _process(delta: float) -> void:
 			_update()
 
 func _update() -> void:
+	_track.queue_redraw()
 	if _retry or _turn.mode == Mode.OFF:
 		return
-	_track.queue_redraw()
 	if _turn.hat != "":
 		return
 	var ms := Time.get_ticks_msec() - _start_ms
@@ -258,7 +264,7 @@ func _draw_track() -> void:
 	var rope := span.y * 0.78
 	_track.draw_line(Vector2(5, rope), Vector2(span.x - 5, rope), INK, 3)
 	for i: int in count:
-		var at := Vector2(span.x * (i + 1) / (count + 1), rope)
+		var at := Vector2(span.x * (count - i if _turn.reverse else i + 1) / (count + 1), rope)
 		if i < _turn.pinned or not _pending:
 			_box(at - Vector2(6, 22) * fit, Vector2(12, 32) * fit, GOLD)
 		elif i == _turn.pinned:
@@ -283,10 +289,15 @@ func _draw_track() -> void:
 		_box(middle + Vector2(side * edge - 5 * fit, -35 * fit), Vector2(10, 70) * fit, GOLD)
 	_track.draw_line(Vector2(4, y), Vector2(span.x - 4, y), INK, 4)
 	var marker := middle
-	if _pending and _turn.mode != Mode.OFF:
+	if _pending and _turn.mode != Mode.OFF and not _retry:
 		marker.x += dx * (mini(ms, _beat.mid + _beat.width + 380) - _beat.mid)
-	_cloth(kind, middle if still else marker, -gust * 1.05, fit)
+	var snapped := not _pending or (_snap and ms < 490)
+	if snapped:
+		marker = middle
+		kind = _row.items[_turn.pinned - 1]
+	var tilt := 0.0 if still or snapped else -gust - 0.22 * sin(ms * 0.004)
+	_cloth(kind, middle if still else marker, tilt, fit)
 	_track.draw_circle(marker, 16 * fit, INK, true, -1, true)
 	_track.draw_circle(marker, 11 * fit, PAPER, true, -1, true)
-	if not _pending:
+	if snapped:
 		_box(middle - Vector2(9, 39) * fit, Vector2(18, 62) * fit, GOLD)

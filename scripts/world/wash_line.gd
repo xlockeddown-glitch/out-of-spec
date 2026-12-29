@@ -39,6 +39,7 @@ static func _rings() -> void:
 	var lanes := _routes()
 	var traffic := BigScatter.lane_cells(1.2)
 	traffic.merge(BigScatter.branch_cells(1.2))
+	traffic.merge(CoffeeTruck.lane_cells())
 	var posts: Array[Vector2] = []
 	for id: StringName in RoadLamps.lamp_ids():
 		posts.append_array(DrawnPosts.lamps(id))
@@ -62,7 +63,7 @@ static func _rings() -> void:
 				var gap := center.distance_to(at) - StationLayout.plaza_radius(plaza)
 				if gap < 1.3 or gap > 7 or c in traffic or BiomeData.road_gap(at) <= BiomeData.ROAD_HALF_M + 1.2:
 					continue
-				if Terrain.water_depth_m(at, true) > 0 or DrawnPaths.on_drawn_path(at, 1.2):
+				if BiomeData.is_road_cell(c) or BiomeMarkers.is_blocked_cell(c) or Terrain.water_depth_m(at, true) > 0 or DrawnPaths.on_drawn_path(at, 1.2):
 					continue
 				if avoid.any(func(p: Vector2) -> bool: return at.distance_to(p) < 3):
 					continue
@@ -84,6 +85,8 @@ static func place(farm: Node, slot: int, day: int) -> Vector2:
 		if cell not in paths or cell in ground.dressing or not OldShapes.open(farm, at):
 			continue
 		if not ground.is_free(at, 1.2, {}) or sites.any(func(p: Vector2) -> bool: return p.distance_to(at) < 4):
+			continue
+		if not SurfaceScatter.cell_props(world, floori(at.x / SurfaceScatter.CELL_M), floori(at.y / SurfaceScatter.CELL_M)).is_empty():
 			continue
 		var level := true
 		for x: int in range(-1, 2):
@@ -119,3 +122,32 @@ static func swing(row: Dictionary, index: int, level: int, mode: int) -> Diction
 
 static func caught(beat: Dictionary, ms: int) -> bool:
 	return absi(ms - beat.mid) <= beat.width
+
+# The walking pose can arrive before the guest knows the day or even the seed.
+static func pose_id(turn: Dictionary) -> String:
+	var a: Dictionary = turn.answer
+	return "%d:%d:%d:%d:%s:%d" % [turn.at.x, turn.at.y, a.pinned, int(a.reverse), a.hat, a.get("kind", 0)]
+
+static func valid_pose(id: String, phase: String) -> bool:
+	var parts := id.split(":")
+	if parts.size() != 6 or parts[5] not in ["0", "1", "2", "3"] or phase not in ["", "peg", "cheer"] or parts[3] not in ["0", "1"]:
+		return false
+	for i: int in 2:
+		var n := parts[i].to_int()
+		if str(n) != parts[i] or absi(n) >= Terrain.HALF_M or n % 2 == 0:
+			return false
+	var target := parts[4].trim_prefix("player_")
+	return parts[2] == str(clampi(parts[2].to_int(), 0, 8)) and (parts[4] == "" or
+		(target.to_int() > 0 and parts[4] == "player_" + str(target.to_int())))
+
+static func pose(walkers: Node, who: String, id: String, phase: String, mode: int) -> void:
+	var parts := id.split(":")
+	var find := {"at": Vector2(parts[0].to_int(), parts[1].to_int()), "wash": parts[2].to_int(),
+		"reverse": parts[3] == "1", "hat": parts[4], "kind": parts[5].to_int()}
+	KnockStones.queue_pose(walkers, who, phase, mode, find)
+
+static func tell_joiner(walkers: Node, player: String) -> void:
+	for who: String in walkers.farm._wash_turns:
+		var turn: Dictionary = walkers.farm._wash_turns[who]
+		if turn.answer.mode != Mode.OFF:
+			walkers.session.tell_pick(who, "wash", pose_id(turn), "peg", turn.answer.mode, player)

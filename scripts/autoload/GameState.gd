@@ -21452,6 +21452,8 @@ func _start_turn(slot: int, day: int, mode: int, who: String, page: int, places:
 			return {"ok": false, "reason": "Finish the other nest first." if egg else "Finish the other call first."}
 		turn.until = deadline
 		turn.page = page
+		if wash and turn.answer.mode != MinigameSettings.Mode.OFF:
+			_walkers().mining_pose(who, "wash", WashLine.pose_id(turn), "peg", turn.answer.mode)
 		return turn.answer.duplicate(true)
 	if _walkers().hands_busy(who) or who in _brushing or who in _snow_turns or who in _fish_bites \
 			or (who in _pole_steps and now - int(_pole_steps[who].t) <= Fishing.STEP_LIMIT_MS):
@@ -21460,9 +21462,12 @@ func _start_turn(slot: int, day: int, mode: int, who: String, page: int, places:
 		var ticket := Time.get_ticks_usec()
 		var answer := {"ok": true, "ticket": ticket, "mode": mode, "level": skill_level("field_ops", who),
 			"step": 0, "pinned": 0, "hat": "", "paid": false}
+		answer.reverse = _wash_turns.values().any(func(t: Dictionary) -> bool: return t.at == at and not t.answer.reverse)
 		_wash_answers.erase(who)
 		_wash_turns[who] = {"slot": slot, "day": day, "at": at, "page": page, "ticket": ticket,
 			"from": now, "until": deadline, "answer": answer}
+		if mode != MinigameSettings.Mode.OFF:
+			_walkers().mining_pose(who, "wash", WashLine.pose_id(_wash_turns[who]), "peg", mode)
 		return answer.duplicate()
 	if egg:
 		var ticket := Time.get_ticks_usec()
@@ -21530,6 +21535,8 @@ func wash_cancel(ticket: int, player_id: String = "") -> String:
 	if turn.get("ticket") == ticket or (ticket < 0 and turn.get("page") == ticket):
 		_wash_turns.erase(who)
 		_wash_answers.erase(who)
+		if turn.answer.mode != MinigameSettings.Mode.OFF:
+			_walkers().mining_pose(who, "wash", WashLine.pose_id(turn), "")
 	return ""
 
 # One press per message. Only the last reply can be outstanding. A miss leaves
@@ -21562,8 +21569,9 @@ func wash_finish(ticket: int, step: int, ms: int, player_id: String = "") -> Dic
 		answer.pinned += 1
 	else:
 		answer.hat = who
+		answer.kind = row.items[-answer.pinned - 1 if answer.reverse else answer.pinned]
 		for friend: String in _wash_turns:
-			if friend != who and _wash_turns[friend].at == turn.at:
+			if friend != who and _wash_turns[friend].at == turn.at and _wash_turns[friend].answer.mode != MinigameSettings.Mode.OFF:
 				answer.hat = friend
 				break
 	answer.step += 1
@@ -21582,6 +21590,7 @@ func wash_finish(ticket: int, step: int, ms: int, player_id: String = "") -> Dic
 		answer.xp = skill_xp("field_ops", who) - before
 		_wash_answers[who] = answer.duplicate(true)
 		wash_lines_changed.emit()
+	_walkers().mining_pose(who, "wash", WashLine.pose_id(turn), "cheer" if answer.paid else "peg", answer.mode)
 	return answer.duplicate(true)
 
 func egg_cancel(ticket: int, player_id: String = "") -> String:
