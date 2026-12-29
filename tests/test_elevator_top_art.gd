@@ -7,6 +7,7 @@ const ROOM: String = "elevator_top"
 const LIMIT: int = 40000
 const INSIDE := AABB(Vector3(-7, 0, -4), Vector3(14, ElevatorRoom.WALL_M, 8))
 const LANDING := AABB(Vector3(-1.2, 0, -4), Vector3(2.4, 3, 0.5))
+const QUILT := AABB(Vector3(3.13, 0.15, -1.29), Vector3(1.74, 0.5, 0.65))
 const STEPS := AABB(Vector3(-6.8, 0, 0.4), Vector3(0.5, 2.1, 1.2))
 
 
@@ -130,6 +131,9 @@ func _check_art(scene: WalkAreaScene, art: MeshInstance3D) -> String:
 	why = _coat(things, faces)
 	if why != "":
 		return why
+	why = _quilt_fits(things, faces)
+	if why != "":
+		return why
 	why = _contact(things, faces)
 	if why != "":
 		return why
@@ -173,6 +177,9 @@ func _walker_clearance(scene: WalkAreaScene, faces: PackedVector3Array) -> Strin
 		# 3 cm of the back wall as its finish, and only for whole triangles.
 		if bounds.end.z <= INSIDE.position.z + 0.03:
 			continue
+		# The padded quilt lies on the quilt the bed already had. _quilt_fits holds it to that.
+		if QUILT.encloses(bounds):
+			continue
 		for part: AABB in parts:
 			if bounds.position.y >= part.end.y or bounds.end.y <= part.position.y:
 				continue
@@ -208,6 +215,27 @@ func _coat(things: ElevatorFloorProps, faces: PackedVector3Array) -> String:
 		var cloth: bool = rays._gap(faces, Vector3(x + 0.003, 1.1, -3.7), Vector3.FORWARD) < 0.2
 		if cloth != (x < -4.75):
 			return "Only the first hook should hold a coat."
+	return ""
+
+
+## The padding may only stand a few centimetres proud of the bed's own quilt.
+func _quilt_fits(things: ElevatorFloorProps, faces: PackedVector3Array) -> String:
+	var body: MeshInstance3D = things.piece("bed").parts["body"]
+	var bed: PackedVector3Array = body.global_transform * body.mesh.get_faces()
+	var edge: float = 0.0
+	for point: Vector3 in bed:
+		edge = maxf(edge, absf(point.x - 4.0))
+	var rays := Rays.new()
+	for i: int in range(0, faces.size(), 3):
+		var middle: Vector3 = (faces[i] + faces[i + 1] + faces[i + 2]) / 3.0
+		if not QUILT.has_point(middle):
+			continue
+		if absf(middle.x - 4.0) > edge + 0.03:
+			return "The quilt sticks out of the bed at %s." % middle
+		if absf(middle.x - 4.0) < 0.75:
+			var top: float = 2.0 - rays._gap(bed, Vector3(middle.x, 2.0, middle.z), Vector3.DOWN)
+			if middle.y > top + 0.065:
+				return "The quilt stands %.3f m over the bed at %s." % [middle.y - top, middle]
 	return ""
 
 
@@ -256,7 +284,7 @@ func _clearance(scene: WalkAreaScene, faces: PackedVector3Array) -> String:
 		if gap < 0.07 or gap > 0.09:
 			return "Missing or deep lower panel at x = %s." % x
 	# The two gloves, pencil and postcard must still be in the room.
-	for x: float in [-2.685, -2.541, 2.779]:
+	for x: float in [-2.685, -2.541, 3.159]:
 		if rays._gap(faces, Vector3(x, 2.061, -3.7), Vector3.FORWARD) > 0.3:
 			return "Missing glove or pencil at x = %s." % x
 	if rays._gap(faces, Vector3(-6.7, 2.121, 2.969), Vector3.LEFT) > 0.3:
@@ -276,7 +304,7 @@ func _clearance(scene: WalkAreaScene, faces: PackedVector3Array) -> String:
 	var writing: AABB = plate.global_transform * plate.get_aabb()
 	if not plate.is_visible_in_tree() or plate.text != ElevatorTop.line("written").replace(" (", "\n(") \
 			or plate.font_size != 24 or plate.modulate.a <= 0 or writing.size.x <= 0 or writing.size.y <= 0 \
-			or not plate.global_position.is_equal_approx(Vector3(2, 1.8, -3.93)):
+			or not plate.global_position.is_equal_approx(Vector3(2.3, 1.8, -3.93)):
 		return "Missing or misplaced writing on the top plate."
 	var face := Vector3(1.0, 0.45, 0.003)
 	targets.append(AABB(plate.global_position - face * 0.5, face).merge(writing.grow(0.0015)))

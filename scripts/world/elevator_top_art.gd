@@ -36,7 +36,7 @@ static func _covers(k: RoundKit) -> void:
 	k.frame = RoundKit.pose(Vector3(-7, 0, 1), WEST)
 	_stair_door(k)
 	_door_frame(k)
-	k.frame = RoundKit.pose(Vector3(2, 1.8, -4))
+	k.frame = RoundKit.pose(Vector3(2.3, 1.8, -4))
 	_plate(k)
 	k.frame = RoundKit.pose(Vector3(4, 0, -4))
 	_speaking_tube(k)
@@ -61,7 +61,7 @@ static func _dressing(k: RoundKit) -> void:
 	_tea_shelf(k)
 	k.frame = RoundKit.pose(Vector3(-2.615, 2.235, -4)).scaled_local(Vector3.ONE * 0.8)
 	_gloves(k)
-	k.frame = RoundKit.pose(Vector3(2.75, 2.23, -4)).scaled_local(Vector3.ONE * 0.7)
+	k.frame = RoundKit.pose(Vector3(3.13, 2.23, -4)).scaled_local(Vector3.ONE * 0.7)
 	_pencil(k)
 	k.frame = RoundKit.pose(Vector3(-7, 2.12, 2.968), WEST).scaled_local(Vector3.ONE * 0.57)
 	_postcard(k)
@@ -269,18 +269,14 @@ static func _joinery(k: RoundKit) -> void:
 	_wainscot(k, -6.54, -4.016, 4)
 	_wainscot(k, -2.99, -1.23, 3)
 	_wainscot(k, 1.23, 6.966, 9)
-	var wall: Transform3D = k.frame
-	k.frame = wall.translated_local(Vector3.UP * 1.88)
-	_panels(k, -6.54, -4.016, 4)
-	_panels(k, -2.42, -1.23, 2)
-	_panels(k, 2.9, 3.88, 2)
-	_panels(k, 4.12, 4.78, 1)
-	_panels(k, 5.42, 6.966, 3)
-	k.frame = wall
+	# One picture rail each side of the landing. It passes behind the tube, the
+	# lamp and the pencil's string, and clears the top of the written plate.
+	for span: Vector2 in [Vector2(-6.54, -1.23), Vector2(1.23, 6.966)]:
+		_picture_rail(k, span.x, span.y)
 	_cornice(k, -6.876, -1.22)
 	_cornice(k, 1.226, 3.932)
 	_cornice(k, 4.068, 6.978)
-	for x: float in [-6.443, -4.108, -2.904, -1.322, 1.308, 3.109, 4.574, 6.847]:
+	for x: float in [-6.443, -4.108, -2.904, -1.322, 1.308, 3.5, 4.574, 6.847]:
 		_post(k, x)
 
 
@@ -297,32 +293,12 @@ static func _wainscot(k: RoundKit, left: float, right: float, count: int) -> voi
 	k.square_box(Vector3(right - left, 0.076, 0.028), WORN, Vector3(mid, 0.58, 0.014))
 
 
-## Tucked, bevelled boards. The narrow back edge touches the plaster along
-## a line. The wider shoulder faces the light under the rail.
-static func _panels(k: RoundKit, left: float, right: float, count: int) -> void:
-	var width: float = (right - left) / count
-	var half: float = width * 0.5 - 0.008
-	for i: int in count:
-		var x: float = left + (i + 0.5) * width
-		var rows: Array[PackedVector3Array] = []
-		var depth: float = 0.062 + (i % 3) * 0.004
-		for tier: Vector2 in [
-			Vector2(0.047, 0), Vector2(0.051, 0.94), Vector2(0.079, 1),
-			Vector2(0.2665, 1), Vector2(0.29, 0.94), Vector2(0.292, 0),
-		]:
-			var row := PackedVector3Array()
-			for corner: Vector2 in [
-				Vector2(-0.91, 1), Vector2(0.91, 1), Vector2(1, 0.68), Vector2(1, 0.25),
-				Vector2(0, 0), Vector2(-1, 0.25), Vector2(-1, 0.68),
-			]:
-				var z: float = (0.5 + tier.y * (corner.y - 0.5)) * depth
-				row.append(Vector3(x + tier.y * half * corner.x, tier.x, z))
-			rows.append(row)
-		k.skin(rows, [WALNUT, WOOD, CLAY if i % 2 == 0 else Color("#ae5d46"), WORN, PEG])
+## A single run of moulding: dark back, rounded face and a pale bead on top.
+static func _picture_rail(k: RoundKit, left: float, right: float) -> void:
 	var mid: float = (right + left) * 0.5
-	_board(k, Vector3(mid, 0.049, 0.053), right - left, 0.0645, 0.096, 0.022, WALNUT)
-	k.box(Vector3(right - left, 0.047, 0.144), WOOD, Vector3(mid, 0.2905, 0.076), Vector3.ZERO, 0.056)
-	k.rod(Vector3(left + 0.067, 0.299, 0.148), Vector3(right - 0.067, 0.299, 0.148), 0.012, WORN)
+	k.box(Vector3(right - left, 0.1, 0.046), WALNUT, Vector3(mid, 2.232, 0.023), Vector3.ZERO, 0.02)
+	k.box(Vector3(right - left - 0.03, 0.062, 0.07), WOOD, Vector3(mid, 2.236, 0.036), Vector3.ZERO, 0.03)
+	k.rod(Vector3(left + 0.03, 2.27, 0.046), Vector3(right - 0.03, 2.27, 0.046), 0.018, WORN, 8)
 
 
 ## Short posts under the cornice. The operator's hood and pack can reach
@@ -457,28 +433,54 @@ static func _window_flower(k: RoundKit) -> void:
 	_stud(k, Vector3(0.077, 0.326, 0.054), 0.049, PEACH)
 
 
-## Center each roll on its 0.126 m stripe in prop541b_top.bed. Keep the
-## ends tucked in so the pack clears both corners at the foot of the bed.
+## A padded patchwork quilt, one band for each floor below. Each band sits on its
+## 0.126 m stripe in prop541b_top.bed, puffs up in every square, pinches at the
+## seams and hangs over both sides of the bed.
 static func _quilt(k: RoundKit) -> void:
 	var bands: Array[Color] = [SAGE, PEG, CLAY, DAWN, MULBERRY]
+	var half: Array[Vector3] = RoundKit.curve([
+		Vector3(0, 0.596, 0), Vector3(0.3, 0.594, 0), Vector3(0.6, 0.586, 0), Vector3(0.75, 0.572, 0),
+		Vector3(0.818, 0.53, 0), Vector3(0.842, 0.45, 0), Vector3(0.842, 0.32, 0), Vector3(0.838, 0.18, 0),
+	], 6)
+	var square: float = 0.215
 	for i: int in 5:
 		var z: float = -0.017 + i * 0.125
 		var rows: Array[PackedVector3Array] = []
-		for fold: Vector3 in [
-			Vector3(-0.34, 0.57, 0), Vector3(-0.32, 0.582, 0.9), Vector3(-0.286, 0.587, 1),
-			Vector3(-0.141, 0.591, 1), Vector3(0, 0.596, 1), Vector3(0.141, 0.591, 1),
-			Vector3(0.286, 0.587, 1), Vector3(0.32, 0.582, 0.9), Vector3(0.34, 0.57, 0),
-		]:
+		var tints: Array[Color] = []
+		for step: int in 45:
+			var along: float = (step - 22) * 0.25
+			var at: Vector3 = _along(half, absf(along) * square)
+			var next: Vector3 = _along(half, absf(along) * square + 0.02)
+			var out: Vector3 = Vector3(at.y - next.y, next.x - at.x, 0).normalized()
+			var side: float = -1.0 if along < 0.0 else 1.0
+			at.x *= side
+			out.x *= side
+			# The hanging squares are thinner, so they stay over the bed's own frame.
+			var puff: float = lerpf(0.04, 0.021, smoothstep(0.7, 0.83, absf(at.x)))
+			var pinch: float = 0.45 + 0.55 * sqrt(absf(cos(PI * along)))
+			var wide: float = 0.062 if step % 44 != 0 else 0.0
 			var row := PackedVector3Array()
-			for j: int in 8:
-				var a: float = TAU * j / 8.0
-				row.append(Vector3(fold.x, fold.y + 0.04 * fold.z * sin(a), z + fold.z * 0.062 * cos(a)))
+			for j: int in 6:
+				var a: float = TAU * j / 6.0
+				row.append(at + out * (puff * pinch * sin(a) / sin(TAU / 6.0) if wide > 0.0 else 0.0) + Vector3(0, 0, z + wide * cos(a)))
 			rows.append(row)
-		var tint: Color = bands[i]
-		k.skin(rows, [tint.darkened(0.12), tint, tint, tint.darkened(0.1), tint],
-			true, RoundKit.MATTE, false, false, true)
-		for side: float in [-1.0, 1.0]:
-			for j: int in 3:
-				var x: float = (0.19 + 0.034 * j) * side
-				var y: float = 0.63 - j * 0.0025
-				k.rod(Vector3(x - 0.009, y, z), Vector3(x + 0.009, y, z), 0.009, LINEN, 5)
+			var patch: int = roundi(along - 0.01 + 0.125) + i
+			tints.append(bands[i] if patch % 2 == 0 else bands[i].lerp(LINEN, 0.38))
+		k.skin(rows, tints, true, RoundKit.MATTE, false, false, false)
+		if i == 0:
+			continue
+		# A knot of thread where four squares meet.
+		for knot: int in 6:
+			var at: Vector3 = _along(half, absf(knot - 2.5) * square)
+			k.ball(Vector3(0.036, 0.022, 0.036), LINEN,
+				Vector3(at.x * signf(knot - 2.5), at.y + 0.012, z - 0.0625), Vector3.ZERO, 5)
+
+
+## The point `far` metres along a line.
+static func _along(line: Array[Vector3], far: float) -> Vector3:
+	for i: int in line.size() - 1:
+		var piece: float = line[i].distance_to(line[i + 1])
+		if far <= piece:
+			return line[i].lerp(line[i + 1], far / piece)
+		far -= piece
+	return line[-1] + (line[-1] - line[-2]).normalized() * far
