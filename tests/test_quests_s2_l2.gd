@@ -456,6 +456,24 @@ func _check_l2_old(gs: GameStateScript) -> String:
 	return "" if QuestEngine.is_done(gs, L2) and gs.credits == credits + 100 else "A new certificate pays L2: %s" % [gs.quest_state]
 
 
+func test_l2_counts_a_standard_still_away_at_the_offer() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		gs.credits = 100000
+		gs.crystal_ore = 100
+		gs.tier1_unlocked = true
+		if gs.buy_standard(FM3) != "" or not gs.send_to_oirm(FM3).ok or gs.quest_state.has(L2):
+			return "The FM-3 must leave before the offer."
+		gs.give_lab_xp(gs.xp_for_level(12))
+		gs.update_quests()
+		if gs.quest_state.get(L2, {}).get("steps_done") != ["account", "send"]:
+			return "The offer must ask for the returning certificate."
+		var credits: int = gs.credits
+		gs.oirm_calibrate(FM3, 8)
+		gs.update_quests()
+		return "" if QuestEngine.is_done(gs, L2) and gs.credits == credits + 100 else "The FM-3 returned without finishing L2.",
+		[_shipped(L2)])
+
+
 # --- Saving ---------------------------------------------------------------------
 
 func test_l2_accepts_a_different_bought_standard_in_an_old_save() -> String:
@@ -484,14 +502,14 @@ func test_l2_accepts_a_different_bought_standard_in_an_old_save() -> String:
 		gs.update_quests_on_load()
 		if gs.quest_state[L2].steps_done != ["account", "send"] or not gs._quest_open(L2):
 			return "The old certificate must leave the first two steps done."
-		gs.oirm_calibrate(FM3, 8)
-		gs.update_quests()
-		if not gs._quest_open(L2):
-			return "An earlier shipment must not pay for the WD-1."
 		var credits: int = gs.credits
-		gs.oirm_calibrate("reference_gauge", 9)
+		gs.oirm_calibrate("reference_gauge", 8)
 		gs.update_quests()
-		return "" if QuestEngine.is_done(gs, L2) and gs.credits == credits + 100 else "The WD-1's certificate should pay L2.",
+		if not QuestEngine.is_done(gs, L2) or gs.credits != credits + 100:
+			return "The WD-1's certificate should pay L2."
+		gs.oirm_calibrate(FM3, 9)
+		gs.update_quests()
+		return "" if gs.credits == credits + 100 else "The other return paid L2 twice.",
 		[_shipped(L2)])
 
 

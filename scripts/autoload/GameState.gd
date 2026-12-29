@@ -6353,10 +6353,14 @@ func _forget_a_guest(players: Array[String]) -> void:
 			# Older saves kept the farm's daily spool count under the programmer.
 			var counts: Dictionary = action_counts.get(player_id, {})
 			for key: String in counts:
-				if key.begins_with(ROBOT_SILK_COUNT):
+				if key.begins_with(ROBOT_SILK_COUNT) or key == OlympusDepth.VEIN_MASK:
 					var shared: Dictionary = action_counts.get_or_add(HOST_PLAYER_ID, {})
 					var tally: Dictionary = shared.get_or_add(key, {"count": 0, "xp": 0})
-					tally.count += counts[key].count
+					if key == OlympusDepth.VEIN_MASK:
+						# The quest keeps the count. Keep which kinds have counted too.
+						tally.count |= int(counts[key].count)
+					else:
+						tally.count += counts[key].count
 			action_counts.erase(player_id)
 			_talked_on.erase(player_id)
 			if npc_bonds.erase(player_id):
