@@ -526,6 +526,7 @@ func test_guest_ore_reach_allows_for_lag_and_picks_the_right_rover() -> String:
 		CoopWalkers.borrowed.erase("player_2")
 	else:
 		CoopWalkers.borrowed["player_2"] = lent
+	state.rover_zone = MineDepth.ZONE  # a rover is only lent into a zone
 	state.rover_lent = true
 	state.rover_lent_from = rover
 	if reaches.call():
