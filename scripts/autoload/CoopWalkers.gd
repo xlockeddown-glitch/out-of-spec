@@ -176,6 +176,7 @@ var roads: Dictionary[String, FirstWheels] = {}
 signal pick_shown(who: String, room: String, deposit: String, phase: String, mode: int)
 var angels: Dictionary[String, Dictionary] = {}
 var gathering: Dictionary[String, Dictionary] = {}
+var pollen_shower := -5000
 var fetch_streak: Dictionary[String, int] = {}
 var pet_poses: Dictionary[String, PetMoment] = {}
 var lines: Dictionary[String, Dictionary] = {}  # pose, water point and local start time
@@ -320,6 +321,7 @@ func _clear_lines() -> void:
 	pet_poses.clear()
 	lines.clear()
 	gathering.clear()
+	pollen_shower = -5000
 
 
 func _recharged() -> void:
@@ -487,7 +489,7 @@ func on_farm(who: String) -> bool:
 
 
 func hands_busy(who: String) -> bool:
-	return angels.has(who) or lines.has(who) or (gathering.has(who) and not gathering[who].find.has("knock") and not gathering[who].find.has("mug") and not gathering[who].find.has("egg")) or pet_poses.has(who) or has_coffee(who) \
+	return angels.has(who) or lines.has(who) or (gathering.has(who) and not KnockStones.turn_pose(gathering[who].find)) or pet_poses.has(who) or has_coffee(who) \
 		or farm.holding_turn(who) or farm._taming.has(who) or farm._foraging.has(who) or farm._mining.has(who) or farm.fuel_can_in_hand(who) > 0.0
 
 
@@ -523,6 +525,9 @@ func _tagged(who: String, pose: Array) -> Array:
 func _show_find(who: String, room: String, id: String, phase: String, mode: int) -> void:
 	if phase != "":
 		step_off(who)
+	if room == "pollen":
+		PollenPuffs.pose(self, who, id, phase, mode)
+		return
 	if room in ["knock", "mug", "egg"]:
 		(KnockStones if room == "knock" else EggRuns if room == "egg" else MugTrays).pose(self, who, id, phase, mode)
 		return
@@ -1419,6 +1424,9 @@ func tick(now: int) -> void:
 			step_off(who)
 	for who: String in gathering.keys():
 		var pose: Dictionary = gathering[who]
+		# A late joiner's first paddle can arrive just before its first walkers.
+		if pose.find.has("pollen") and not out.has(who) and _is_guest() and Time.get_ticks_msec() - pose.start < 2000:
+			continue
 		if not is_out_on_farm(who) or is_riding(who) or Time.get_ticks_msec() - pose.start > pose.ms:
 			gathering.erase(who)
 			if pose.has("next") and is_out_on_farm(who) and not is_riding(who):
@@ -2418,6 +2426,7 @@ func _on_player_left(player_id: String) -> void:
 	farm._knock_answers.erase(player_id)
 	farm._mug_answers.erase(player_id)
 	farm._egg_answers.erase(player_id)
+	farm._pollen_answers.erase(player_id)
 	last_ride.erase(player_id)
 	farm.return_jar(player_id)
 	end_loan(player_id)
@@ -2460,6 +2469,7 @@ func _on_player_joined(player_id: String) -> void:
 		KnockStones.tell_joiner(self, player_id)
 		MugTrays.tell_joiner(self, player_id)
 		EggRuns.tell_joiner(self, player_id)
+		PollenPuffs.tell_joiner(self, player_id)
 		for who: String in farm._brushing:
 			var turn: Dictionary = farm._brushing[who]
 			if not turn.off:

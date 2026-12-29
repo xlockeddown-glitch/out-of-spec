@@ -52,6 +52,11 @@ static func aligned(row: Dictionary, step: int, mode: int, offset: Vector2, yaw:
 # Cell centers only. Keep out of every automatic trip, including departures
 # from the different parking positions in the bay.
 static func _lanes() -> void:
+	for box: Vector4 in BiomeData.SCENE_SPOTS:
+		SurfaceScatter._mark_box(_traffic, Vector2(box.x, box.y), Vector2(box.z, box.w) + Vector2.ONE)
+	for post: Dictionary in ExitSignposts.signs():
+		SurfaceScatter._mark_circle(_traffic, post.at, 2.5)
+	SurfaceScatter._mark_biomes(_traffic)
 	for id: String in NpcRounds.ids():
 		var points := NpcRounds.route_points(id)
 		for i: int in points.size():
@@ -76,6 +81,7 @@ static func _lanes() -> void:
 static func _open(farm: Node, at: Vector2, paths: Dictionary, ground: FarmBorders.Taken, sites: Array[Vector2]) -> bool:
 	var cell := Terrain.cell_at(at)
 	return cell in paths and cell not in _traffic and cell not in ground.dressing and not GolfCart.SITE.has_point(cell) \
+		and maxf(absf(at.x), absf(at.y)) > 9 and FarmBoulders.clear_of_rocks(at, farm.world_seed) == at \
 		and OldShapes.open(farm, at) and not BiomeData.on_road(at) and Terrain.water_depth_m(at, true) == 0 \
 		and ground.is_free(at, 0.96, {}) and not DrawnPaths.on_drawn_path(at, 0.95) \
 		and not sites.any(func(p: Vector2) -> bool: return p.distance_squared_to(at) < 9.0)
@@ -115,3 +121,24 @@ static func _search(farm: Node, slot: int, day: int) -> Vector2:
 						and _open(farm, at - span, paths, ground, sites):
 					return at
 	return Vector2.INF
+
+# A pose needs no farm data. The last digit describes the load and the shower.
+static func pose_id(turn: Dictionary) -> String:
+	return KnockStones.pose_id(turn.at, int(turn.row.gold) + 2 * int(turn.row.shower))
+
+static func valid_pose(id: String) -> bool:
+	var code := id.to_int()
+	return id == str(code) and code >= 0 and code < Forage.WIDTH * Forage.WIDTH * 10 and code % 10 <= 3
+
+static func pose(walkers: Node, who: String, id: String, phase: String, mode: int) -> void:
+	var code := id.to_int()
+	if phase == "cheer" and code % 10 >= 2:
+		walkers.pollen_shower = Time.get_ticks_msec()
+	KnockStones.queue_pose(walkers, who, phase, mode, {"at": Forage._candidate(code / 10, 0, false), "pollen": code % 2 == 1})
+
+static func tell_joiner(walkers: Node, player: String) -> void:
+	for who: String in walkers.farm._pollen_turns:
+		var turn: Dictionary = walkers.farm._pollen_turns[who]
+		if turn.answer.mode != Mode.OFF:
+			var phase := "carry" if turn.answer.step % 2 else "paddle"
+			walkers.session.tell_pick(who, "pollen", pose_id(turn), phase, turn.answer.mode, player)

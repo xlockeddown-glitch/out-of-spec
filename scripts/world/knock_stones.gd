@@ -103,12 +103,15 @@ static func pose_id(at: Vector2, item: int = 0) -> String:
 static func pose(walkers: Node, who: String, id: String, phase: String, mode: int) -> void:
 	queue_pose(walkers, who, phase, mode, {"at": Forage._candidate(id.to_int() / 10, 0, false), "knock": id.to_int() % 10})
 
+static func turn_pose(find: Dictionary) -> bool:
+	return find.has("knock") or find.has("mug") or find.has("egg") or find.has("pollen")
+
 static func queue_pose(walkers: Node, who: String, phase: String, mode: int, find: Dictionary) -> void:
 	var held: Dictionary = walkers.gathering.get(who, {})
 	var play := {"phase": phase, "mode": mode, "start": Time.get_ticks_msec(), "ms": 3100 if phase == "cheer" else 190000,
 		"find": find}
 	# Hold each prize through the lift and another 2.3 seconds. A tap can be superseded.
-	while held.get("phase") == "cheer" and (held.find.has("knock") or held.find.has("mug") or held.find.has("egg")):
+	while held.get("phase") == "cheer" and turn_pose(held.find):
 		if held.get("next", {}).get("phase") != "cheer":
 			if phase.is_empty():
 				held.erase("next")

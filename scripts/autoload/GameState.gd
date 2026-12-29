@@ -21381,7 +21381,7 @@ func _start_turn(slot: int, day: int, mode: int, who: String, page: int, places:
 	if slot in done.get(who, []):
 		return {"ok": false, "reason": "You helped here already."}
 	var at: Vector2 = places.place(self, slot, day)
-	if not at.is_finite() or not OldShapes.near(self, who, at) or who in _walkers().driving:
+	if not at.is_finite() or not OldShapes.near(self, who, at) or who in _walkers().driving or (pollen and not _walkers().on_farm(who)):
 		return {"ok": false, "reason": "Walk a little closer."}
 	# The press steps the rider off even if it overtook the walking pose.
 	if who in _walkers().rolling:
@@ -21473,8 +21473,7 @@ func mug_finish(ticket: int, picks: int, player_id: String = "") -> Dictionary:
 
 
 func _pollen_pose(who: String, turn: Dictionary, phase: String) -> void:
-	var item := int(turn.row.gold) + 2 * int(turn.row.shower)
-	_walkers().mining_pose(who, "pollen", KnockStones.pose_id(turn.at, item), phase, turn.answer.mode)
+	_walkers().mining_pose(who, "pollen", PollenPuffs.pose_id(turn), phase, turn.answer.mode)
 
 func pollen_cancel(ticket: int, player_id: String = "") -> String:
 	var who := _player(player_id)
@@ -21501,7 +21500,7 @@ func _pollen_move(ticket: int, step: int, who: String, finish: bool) -> Dictiona
 	var turn: Dictionary = _pollen_turns.get(who, {})
 	if FarmCommands.guest or turn.get("ticket") != ticket:
 		return {"ok": false, "reason": PollenPuffs.OVER}
-	if PollenPuffs.place(self, turn.slot, turn.day) != turn.at:
+	if not _walkers().on_farm(who) or PollenPuffs.place(self, turn.slot, turn.day) != turn.at:
 		pollen_cancel(ticket, who)
 		return {"ok": false, "reason": PollenPuffs.OVER}
 	var mode: int = turn.answer.mode

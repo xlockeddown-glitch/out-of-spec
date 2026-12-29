@@ -90,6 +90,7 @@ var _carrier: String
 var _fuel_can: Node3D
 var _pick: MeshInstance3D
 var _find_piece: MeshInstance3D
+var _fluff: MeshInstance3D
 var _gather: Dictionary = {}
 var _pole: Node3D
 var _shaft: MeshInstance3D
@@ -309,6 +310,8 @@ func _readings_taken() -> int:
 
 
 func _process(delta: float) -> void:
+	if _carrier != "" and is_inside_tree():
+		_helmet_puff()
 	if _pick != null and _pick.visible:
 		return
 	var read_one: bool = false
@@ -334,7 +337,7 @@ func _process(delta: float) -> void:
 		_snow_pose((Time.get_ticks_msec() - CoopWalkers.angels[_carrier].start) * 0.001)
 		return
 	if CoopWalkers.gathering.has(_carrier) and is_inside_tree():
-		_gather_pose(CoopWalkers.gathering[_carrier])
+		_gather_pose(CoopWalkers.gathering[_carrier], delta)
 		return
 	if not _gather.is_empty():
 		_drop_find()
@@ -1094,7 +1097,23 @@ func _snow_pose(age: float) -> void:
 		_legs[i].rotation.z = (1 if i else -1) * down * (0.1 + sweep * 0.52)
 	_place_coat()
 
-func _gather_pose(play: Dictionary) -> void:
+func _helmet_puff() -> void:
+	var age := (Time.get_ticks_msec() - CoopWalkers.pollen_shower) * 0.001
+	if age > 2.8 or not CoopWalkers.on_farm(_carrier):
+		if _fluff:
+			_fluff.hide()
+		return
+	if not _fluff:
+		_fluff = MeshInstance3D.new()
+		_fluff.mesh = PollenPuffsView.cluster(false)
+		_fluff.scale *= 0.65
+		_head.add_child(_fluff)
+	_fluff.show()
+	var fall := 0.0 if GameSettings.reduced_effects() else 1.0 - smoothstep(0, 0.5, age)
+	_fluff.position = Vector3(0.09, 0.64 + fall * 0.65, 0)
+
+
+func _gather_pose(play: Dictionary, delta: float = 0.0) -> void:
 	var cheer: bool = play.phase == "cheer"
 	var lift: bool = (cheer or play.phase == "pick") and not play.find.has("egg")
 	if not is_same(_gather, play):
@@ -1105,7 +1124,16 @@ func _gather_pose(play: Dictionary) -> void:
 		_gather = play
 		var toward: Vector3 = to_local(ForageView._ground(play.find.at))
 		_figure.rotation.y = atan2(-toward.x, -toward.z)
-		if lift and play.find.has("mug"):
+		if play.find.has("pollen"):
+			_figure.rotation.y = 0
+			_find_piece = RoundKit.node(self, "Paddle", "soft_paddle", PollenPuffsView.paddle)
+			if play.phase == "carry":
+				var load_puff := MeshInstance3D.new()
+				load_puff.mesh = PollenPuffsView.cluster(play.find.pollen)
+				load_puff.scale *= 0.72 if play.find.pollen else 0.55
+				load_puff.position = Vector3(0, 0.24, -0.5)
+				_find_piece.add_child(load_puff)
+		elif lift and play.find.has("mug"):
 			var row := DataManager.get_record(&"mug_cases", play.find.mug)
 			_find_piece = MugTraysView.make(self, row, int(row.calls[-1].right) - 1 if cheer else 0)
 		elif lift and play.find.has("knock"):
@@ -1125,6 +1153,16 @@ func _gather_pose(play: Dictionary) -> void:
 	var sweep: float = 0
 	if not still and play.phase in ["brush", "dig", "lucky"]:
 		sweep = sin(t * 6.6 * MinigameSettings.speed_factor(play.mode))
+	if play.find.has("pollen"):
+		if not still:
+			_motion.advance(self, delta, true)
+		var tip := 0.0
+		if play.phase == "carry" and not still:
+			tip = 1.0 - smoothstep(0.65, 1.05, GolfCart.flat(global_position).distance_to(play.find.at))
+		pose_arm(1, 2.1 if cheer else 1.2 - tip * 0.32, 0.28, 0.21)
+		_find_piece.global_position = _hands[1].global_position
+		_find_piece.rotation.x = rise * 0.58 - tip * 0.83
+		return
 	if play.find.has("egg"):
 		var twist := 0.0 if still else sin(t * 5)
 		bend = 0.0 if cheer else 1.0

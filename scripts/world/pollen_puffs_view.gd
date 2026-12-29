@@ -122,3 +122,12 @@ static func _pot(k: RoundKit, vent: bool, full: bool) -> void:
 		for j: int in 5:
 			k.ball(Vector3.ONE * 0.17, PINK if i % 2 else CREAM, at + Vector3.UP.rotated(Vector3.BACK, TAU * j / 5) * 0.116)
 		k.ball(Vector3.ONE * 0.16, GOLD, at + Vector3.BACK * 0.056)
+
+static func paddle(k: RoundKit) -> void:
+	k.rod(Vector3.BACK * 0.09, Vector3.FORWARD * 0.44, 0.054, WOOD)
+	k.ball(Vector3(0.5, 0.16, 0.53), JADE, Vector3.FORWARD * 0.5)
+	k.ring(0.204, 0.048, CREAM, Vector3(0, 0.05, -0.5))
+	k.ball(Vector3(0.38, 0.15, 0.38), PINK, Vector3(0, 0.062, -0.5))
+	for i: int in 8:
+		var at := Vector3(0, 0.094, -0.5) + Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 8) * 0.2
+		k.ball(Vector3.ONE * 0.045, GOLD, at)
