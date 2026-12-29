@@ -15,6 +15,7 @@ const PATCH_M2: float = 0.08
 ## Things that stand this high off the ground are not floors.
 const FLOOR_TOP_M: float = 1.0
 const WORLD_SEED: int = 1234
+const HULL_M: float = 0.001
 const WORLD: String = "WorldView/WorldViewport/World/"
 
 ## Every solid thing in the farm, written down from the finished farm before the plain look went. All
@@ -716,8 +717,15 @@ func test_nothing_solid_moves_with_the_look() -> String:
 		# Position is checked above; the rest is shape, size, layers and switches.
 		if before.size() != after.size():
 			return "%s changed: %s is written, %s is there" % [before[0], before.slice(3), after.slice(3)]
+		# A hull's size is read off its debug mesh, which the engine builds in steps of about a
+		# 10,000th of its width. Machines round those differently.
+		var hull: bool = before.size() > 4 and before[4] is String and before[4] == "ConvexPolygonShape3D"
 		for part: int in range(3, before.size()):
-			if typeof(before[part]) != typeof(after[part]) or not _same(before[part], after[part]):
+			if typeof(before[part]) == TYPE_VECTOR3 and typeof(after[part]) == TYPE_VECTOR3 and hull:
+				var off: Vector3 = ((before[part] as Vector3) - (after[part] as Vector3)).abs()
+				if off[off.max_axis_index()] > HULL_M:
+					return "%s changed: %s is written, %s is there" % [before[0], before.slice(3), after.slice(3)]
+			elif typeof(before[part]) != typeof(after[part]) or not _same(before[part], after[part]):
 				return "%s changed: %s is written, %s is there" % [before[0], before.slice(3), after.slice(3)]
 	return "" if written.size() == 991 and real.size() == 991 else "%d solid things are written and %d stand, not 991" % [written.size(), real.size()]
 
