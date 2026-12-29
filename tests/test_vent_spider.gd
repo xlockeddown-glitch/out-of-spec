@@ -425,6 +425,13 @@ func test_her_first_spool_says_what_it_is_for() -> String:
 		return "")
 
 
+func test_resin_tip_explains_the_wrap_without_sending_a_rover_into_the_tubes() -> String:
+	var tip: String = VentSpider.WORDS["resin"].to_lower()
+	if "park" in tip or "lava tubes" in tip or "one spool" not in tip or "vent heat" not in tip:
+		return "The resin tip should explain the protection without directions to park underground."
+	return ""
+
+
 func test_a_new_trip_never_suggests_parking_in_the_tubes() -> String:
 	return _run(func(farm: GameStateScript) -> String:
 		farm.rover_zone = ""

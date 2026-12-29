@@ -17873,7 +17873,7 @@ func collect_enclosure_spool(species_id: String, player_id: String = "", by_robo
 	if species_id == TERRACOTTA_KNEE and not by_robot:
 		var who: String = _player(player_id)
 		_count_quest_action(local_player_id if who == MANAGER_ID else who, TERRACOTTA_COLLECT_COUNT)
-	# New trips are on foot. Only suggest parking if a rover is already in the tubes.
+	# Only older trips have a rover in the tubes.
 	if species_id == VentSpider.SPECIES and not pack_wrapped and not by_robot \
 			and rover_zone == TUNNELS_ZONE and not trip_on_foot and whole_spools_of(StringName(species_id)) > 0:
 		post_phone(VentSpider.WORDS["resin"])

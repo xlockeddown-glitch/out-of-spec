@@ -31,7 +31,7 @@ const WORDS: Dictionary = {
 	"doubt": " The thermometer read %s °C. Was it right?",
 	"tank": "In tolerance is not enough for her. Check both dials early",
 	"no_thermometer": "The cup needs the dome thermometer. ",
-	"resin": "RESIN: One spool of it wraps the rover's pack against vent heat. Park in the Lava Tubes, away from the signs and the finds, to do it.",
+	"resin": "RESIN: Use one spool to wrap the rover's pack and protect it from vent heat.",
 	"wrap": "RESIN: press %s to wrap the pack. It takes one spool, and a vent's heat no longer speeds up its drift.",
 	"wrapped": "PACK: wrapped in resin. A vent's heat no longer speeds up its drift.",
 	"held": "HEAT: the vent's blast reached the pack, and the resin held. Nothing drifts faster for it.",
