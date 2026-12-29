@@ -193,8 +193,9 @@ func test_tilled_ground_the_bridge_and_the_sump() -> String:
 		return "" if bare == &"dust" and tilled == &"soil" and deck == &"road" else "Bare %s, tilled %s, bridge %s" % [bare, tilled, deck])
 	if problem != "":
 		return problem
+	# The sump is in the hub (depth 0) only; the depths below are dry.
 	var found: Dictionary[StringName, bool] = {}
-	for depth: int in range(1, 7):
+	for depth: int in range(0, 7):
 		ZoneDepth.follow(depth, GameState.world_seed, 1)
 		for x: int in range(-30, 31):
 			for z: int in range(-30, 31):
@@ -203,8 +204,12 @@ func test_tilled_ground_the_bridge_and_the_sump() -> String:
 				if (kind == &"wet") != (TunnelRock.drawn_ground_m(at) < TunnelRock.WATER_M):
 					problem = "The tunnel's floor at %s sounds like %s." % [at, kind]
 				found[kind] = true
+				if depth == 0 and kind == &"wet":
+					found[&"hub_wet"] = true
+				elif depth > 0 and kind != &"stone":
+					problem = "Depth %d is dry, but %s sounds like %s." % [depth, at, kind]
 	ZoneDepth.set_local(kept[0], kept[1], kept[2])
-	return problem if problem != "" or found.size() == 2 else "The tunnels only sound like %s." % [found.keys()]
+	return problem if problem != "" or found.has(&"hub_wet") and found.has(&"stone") else "The tunnels only sound like %s." % [found.keys()]
 
 
 func test_the_farms_walker_steps_only_on_the_ground() -> String:

@@ -492,7 +492,7 @@ func test_the_prompt_the_guide_and_the_menu_show_the_new_key() -> String:
 			return "The guide's line about the actions menu must name Home."
 		if not "1 Delete 3" in text:
 			return "A run with a changed key must list every key."
-		if not text.contains("Bram's standards 1 to 9. Press twice while the offer is visible."):
+		if not text.contains("Bram's standards 1 to 9: press twice while offered"):
 			return "The two presses need a visible offer."
 		if not "B for 2" in text:
 			return "The guide must show the button assigned to the second standard."

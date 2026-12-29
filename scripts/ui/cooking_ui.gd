@@ -339,7 +339,7 @@ func _add_rows(heading: String, rows: Array[HBoxContainer]) -> void:
 func _build_dishes() -> void:
 	_company = GameState.players_present().size() > 1
 	if _giving != "":
-		_friends = GameState.plate_friends(_pid())
+		_friends = GameState.plate_friends(GameState.local_player_id)
 	var card: VBoxContainer = DomeShell.card(_body, "DISHES IN HAND")
 	var dishes: Array[Dictionary] = Cooking.displayable_dishes(GameState, _pid())
 	if dishes.is_empty():
@@ -651,7 +651,7 @@ func _process(delta: float) -> void:
 	if not _game.visible and _day != GameClock.get_day_index():
 		_refresh_in_place()
 	if not _game.visible and tab == TAB_COOK:
-		if not _busy and (_company != (GameState.players_present().size() > 1) or (_giving != "" and _friends != GameState.plate_friends(_pid()))):
+		if not _busy and (_company != (GameState.players_present().size() > 1) or (_giving != "" and _friends != GameState.plate_friends(GameState.local_player_id))):
 			_refresh_in_place()
 		_buff_tick -= delta
 		if _buff_tick <= 0:

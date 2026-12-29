@@ -24,7 +24,7 @@ static func forget() -> void:
 	GroundRelief._picture = null
 	CrawlWater._mat = null
 	CrawlWater._wear = null
-	MoonKit._paint = null
+	# MoonKit._paint stays: meshes cached elsewhere keep this one material, and later tests compare it.
 	CuteLook._blob = null
 	StoryClay._matte = null
 	StoryClay._shiny = null

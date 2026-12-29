@@ -107,7 +107,7 @@ const GROUPS: Array[Dictionary] = [
 		{ "verb": "Dip the tank (on foot beside a rover)", "action": &"dip_fuel_tank" },
 		{ "verb": "Calibrate fuel gauge (after a dip)", "action": &"calibrate_fuel_gauge" },
 		{ "verb": "Wheel service (bay), setup (on foot)", "action": &"wheel_service" },
-		{ "verb": "Bram's standards 1 to 9. Press twice while the offer is visible.", "actions": [
+		{ "verb": "Bram's standards 1 to 9: press twice while offered", "actions": [
 			&"buy_1", &"buy_2", &"buy_3", &"buy_4", &"buy_5", &"buy_6", &"buy_7", &"buy_8", &"buy_9"] },
 	] },
 	{ "title": "PHONE", "lines": [

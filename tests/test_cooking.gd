@@ -858,7 +858,8 @@ func test_open_kitchen_tracks_company_ingredients_and_meal_time() -> String:
 		problems.append("A half minute was rounded away.")
 	if not ui._active.visible or not ui._active.text.contains("Active:"):
 		problems.append("No meal time shown.")
-	MealBuffs._active[ME][MealBuffs.STAMINA].expires = MealBuffs.now_s() + 60.0
+	# Half a second short of 60: exactly 60 can round up to 61 when no millisecond passes before the page reads it.
+	MealBuffs._active[ME][MealBuffs.STAMINA].expires = MealBuffs.now_s() + 59.5
 	ui._process(1.0)
 	if not ui._active.text.contains("60 s left"):
 		problems.append("The clock on the meal did not move.")

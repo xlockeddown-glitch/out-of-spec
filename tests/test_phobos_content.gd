@@ -179,8 +179,21 @@ func test_larder_quest_has_the_documented_steps_in_order() -> String:
 	var want: Array[String] = ["colony", "tolerance", "crate", "fly", "dock", "calibrate", "release"]
 	if ids != want:
 		return "Larder steps are %s, expected %s." % [ids, want]
-	if str(fly.get("check", "")) != "zone_visited" or str(fly.get("zone", "")) != "phobos":
-		return "Larder 'fly' must be a zone_visited of Phobos."
+	# Not an old zone visit: somebody is on Phobos now, or the crate is already there.
+	if str(fly.get("check", "")) != "larder_arrival":
+		return "Larder 'fly' must wait for an arrival on Phobos."
+	var gs: GameStateScript = _farm()
+	var before: int = QuestEngine.check_value(gs, fly, [HOST])
+	gs.player_places[HOST] = [Shuttle.HULLABALOO, 0]
+	var elsewhere: int = QuestEngine.check_value(gs, fly, [HOST])
+	gs.player_places[HOST] = [Shuttle.PHOBOS, 0]
+	var there: int = QuestEngine.check_value(gs, fly, [HOST])
+	gs.player_places.clear()
+	gs.larder_state["crate"] = "at_dock"
+	var docked: int = QuestEngine.check_value(gs, fly, [HOST])
+	gs.free()
+	if [before, elsewhere, there, docked] != [0, 0, 1, 1]:
+		return "Larder 'fly' reads %s before, elsewhere, on Phobos and docked." % [[before, elsewhere, there, docked]]
 	if checks["dock"] != "larder_crate" or checks["release"] != "larder_crate" or checks["calibrate"] != "larder_calibrated":
 		return "Larder dock/calibrate/release checks changed: %s" % [checks]
 	return ""
