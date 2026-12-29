@@ -8741,10 +8741,9 @@ func expedition_quest_taken(player_id: String) -> bool:
 
 
 ## What an expedition would cost the party at the terminal now ({ fare, needed, buy,
-## supplies, total }, Shuttle.expedition_cost): the host books with it, and the terminal's
-## panel shows it (a guest's copy has the synced camp supplies).
+## supplies, total }, Shuttle.expedition_cost).
 func expedition_cost(people: int, player_id: String = "") -> Dictionary:
-	return Shuttle.expedition_cost(people, camp_supplies, skill_perk("shuttle_fare", player_id))
+	return Shuttle.expedition_cost(people, free_haul_supplies(GameClock.elapsed_days), skill_perk("shuttle_fare", player_id))
 
 
 ## Books an expedition to `moon` (Deimos) for the party at the pad's terminal. Runs on
@@ -8769,11 +8768,16 @@ func book_expedition(moon: String, party_ids: Array, shown_total: int, player_id
 	# that opens it has not necessarily run since it was taken): never a booking to a shut camp.
 	if expedition_quest_taken(id):
 		open_camp(moon)
+	var rate: float = skill_perk("shuttle_fare", id)
+	var held: int = free_haul_supplies(GameClock.elapsed_days)
 	var reason: String = Shuttle.expedition_problem(moon, lab_level(), shuttle_licensed, credits, party.size(), GameClock.elapsed_days,
-		hub_ready, lab_gate_level(permit), lab_gate_open(permit), expedition_quest_taken(id), camp_supplies, skill_perk("shuttle_fare", id))
+		hub_ready, lab_gate_level(permit), lab_gate_open(permit), expedition_quest_taken(id), held, rate)
 	if reason != "":
 		return reason
-	var cost: Dictionary = expedition_cost(party.size(), id)
+	var cost: Dictionary = Shuttle.expedition_cost(party.size(), held, rate)
+	reason = Shuttle.haul_stock_problem(camp_supplies, cost)
+	if reason != "":
+		return reason
 	if shown_total != int(cost["total"]):
 		return Shuttle.text("expedition_changed_text") % SP811.integer(int(cost["total"]))
 	add_credits(-int(cost["total"]))
@@ -8796,16 +8800,16 @@ func _haul_hub_ready(place: String) -> bool:
 	return Shuttle.is_long_haul(place) and ZoneData.is_playable(StringName(place))
 
 
-## A booked traveller still needs one supply per morning until landing, even
-## while disconnected. Tonight's may already have come out of the shared stock.
+## Each expedition traveller, including those on long hauls, needs one supply per
+## morning until landing. Tonight's may already have come out of the shared stock.
 func free_haul_supplies(elapsed_days: float) -> int:
-	var held: int = camp_supplies
+	var owed: int = 0
 	for who: String in shuttle_trips:
 		var trip: Dictionary = shuttle_trips[who]
-		if Shuttle.is_long_haul(trip.moon):
+		if Shuttle.is_expedition(trip):
 			var nights: int = floori(trip.ends_at) - floori(elapsed_days)
-			held -= maxi(0, nights - int(camp_paid(who)))
-	return maxi(held, 0)
+			owed += maxi(0, nights - int(camp_paid(who)))
+	return maxi(0, camp_supplies - owed)
 
 
 ## Host: books a long haul to `place` (the belt or the outer moons) for the party at the pad's

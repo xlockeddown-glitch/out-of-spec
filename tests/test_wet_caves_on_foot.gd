@@ -247,6 +247,65 @@ func test_ice_entry_carries_the_lost_last_step_and_allows_a_room_action() -> Str
 	return _end(commands.execute(FRIEND, &"use_walk_piece", [area.id, "heater", ""]))
 
 
+## Hold the guest's words until the hub has given up waiting for the host.
+class HatchSession extends "res://scripts/autoload/CoopSession.gd":
+	var sent: Array[Array] = []
+
+	func walk(pose: Array) -> void:
+		sent.append(pose)
+
+
+func test_ice_hatch_timeout_undoes_a_late_admission() -> String:
+	var view: RefCounted = SceneTest.new()
+	var scene: Node = await view._open(0, ICE)
+	var hatch: Vector3 = IceCrawl.hub_position()
+	view._walkers().set_physics_process(false)
+	CoopWalkers.went_out(hatch.x, hatch.z)
+	var guest := HatchSession.new()
+	var session: Node = CoopWalkers.session
+	var running: bool = CoopWalkers.is_processing()
+	CoopWalkers.set_process(false)
+	CoopWalkers.session = guest
+	FarmCommands.guest = true
+	var swaps: Array[String] = []
+	var hook: Callable = SceneSwitcher.swap_hook
+	SceneSwitcher.swap_hook = func(path: String) -> void: swaps.append(path)
+	var start: int = Time.get_ticks_msec()
+	await scene._go_crawl()
+	var problem: String = ""
+	if Time.get_ticks_msec() - start < CoopWalkers.SILENT_MS or CoopWalkers.asking or not swaps.is_empty():
+		problem = "The guest must wait for admission, then stay in the hub with the key free."
+	elif not view._said("CRAWLSPACE: Step up to the hatch and try again."):
+		problem = "The hatch timeout gave no reason."
+	var sent: Array[Array] = guest.sent.duplicate()
+	# The host acknowledges the exit. Close the hub during the next attempt.
+	var who: String = GameState.local_player_id
+	CoopWalkers._on_told({who: CoopWalkers.pose_of(who) + [CoopWalkers.zone_tag(ICE, 0)]})
+	scene._go_crawl()
+	var waiting: bool = CoopWalkers.asking
+	scene.free()
+	if problem == "" and (not waiting or CoopWalkers.asking):
+		problem = "Closing the hub mid-request must release the hatch key."
+	SceneSwitcher.swap_hook = hook
+	CoopWalkers.session = session
+	CoopWalkers.set_process(running)
+	guest.free()
+	view._finish("")
+	if problem != "":
+		return problem
+	var requests: Array = sent.filter(func(pose: Array) -> bool: return pose.back() == CoopWalkers.ICE_ENTRY)
+	if requests.size() < 2 or sent.back().back() != CoopWalkers.SIDE_LEFT_TAG + IceCrawl.ID:
+		return "The guest must retry the hatch and cancel entry on timeout."
+	_start()
+	_park(ICE, 0, FAR)
+	_stand(hatch)
+	crew._on_walked(FRIEND, requests.back())
+	if not crew.is_in_area(FRIEND, IceCrawl.ID):
+		return _end("The late hatch request did not admit the guest.")
+	crew._on_walked(FRIEND, sent.back())
+	return _end("" if crew.is_in_zone(FRIEND, ICE) else "The timeout left the guest in the maze.")
+
+
 func test_guest_crawl_poses_and_return() -> String:
 	_start()
 	for zone: String in [WATER, ICE]:

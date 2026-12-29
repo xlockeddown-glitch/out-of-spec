@@ -157,6 +157,32 @@ func _press_key(ui: ShuttleUI, key: String, problems: Array[String]) -> void:
 	await _tree().process_frame
 
 
+func test_deimos_checks_the_wallet_and_stock_with_haul_supplies_reserved() -> String:
+	var held: Dictionary = _globals()
+	var problems: Array[String] = []
+	var who: String = GameState.local_player_id
+	GameClock.elapsed_days = _fitting_deimos_day()
+	GameState.lab_xp = GameState.xp_for_level(40)
+	GameState.player_quest_state[who] = { QUEST: _open_entry() }
+	GameState.camp_supplies = Camp.HELD_MOST
+	for index: int in Camp.HELD_MOST:
+		GameState.shuttle_trips["away_%d" % index] = {"moon": Shuttle.BELT, "ends_at": floorf(GameClock.elapsed_days) + 1.0, "expedition": true}
+	var cost: Dictionary = Shuttle.expedition_cost(1, 0, GameState.skill_perk("shuttle_fare", who))
+	var full: String = Shuttle.haul_stock_problem(Camp.HELD_MOST, cost)
+	for credits: int in [cost.fare, cost.total]:
+		GameState.credits = credits
+		var view: Dictionary = ShuttleUI.expedition_view(GameClock.elapsed_days, 1)
+		var reason: String = GameState.book_expedition(Shuttle.DEIMOS, [who], cost.total, who)
+		if view.total != cost.total or not "0 held" in view.lines[1]:
+			problems.append("Deimos offered supplies reserved for the Belt.")
+		if reason == "" or view.problem != reason or (reason == full) != (credits == cost.total):
+			problems.append("Wrong Deimos refusal at %d credits: '%s' / '%s'." % [credits, view.problem, reason])
+		if GameState.credits != credits or GameState.camp_supplies != Camp.HELD_MOST or GameState.shuttle_trips.has(who):
+			problems.append("A refused expedition charged the farm or booked a trip.")
+	_put_back(held)
+	return "\n".join(problems)
+
+
 func test_trip_rows_show_available_text_and_hide_or_disable_when_unavailable() -> String:
 	var held: Dictionary = _globals()
 	var problems: Array[String] = []
