@@ -79,6 +79,22 @@ func test_joining_commands_and_leaving() -> String:
 	return _finish("" if _until(func() -> bool: return _got(second, "lost")) and second.commands.guest else "The host leaving must be heard")
 
 
+func test_a_full_experiment_pot_does_not_drop_the_guest() -> String:
+	var host: Node = _host()
+	var guest: Node = _guest(host)
+	for count: int in [5, Cooking.MAX_PICKS]:
+		var picks: Array = []
+		picks.resize(count)
+		picks.fill("nothing")
+		var got: Array = _request(guest, &"experiment_dish", [picks])
+		if not _until(func() -> bool: return not got.is_empty()) or got[0].get("no_answer", false) or _got(guest, "lost"):
+			return _finish("%d picks must be answered, got %s" % [count, got])
+	var five: Array = ["a", "b", "c", "d", "e"]
+	if SessionScript.plain_arguments([five]):
+		return _finish("Every other command keeps the short list")
+	return _finish("")
+
+
 func test_refusals() -> String:
 	var host: Node = _host()
 	for i: int in 3:

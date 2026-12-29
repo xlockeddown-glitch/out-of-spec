@@ -686,6 +686,73 @@ func test_the_pad_comes_back_to_the_fishing_panel_when_the_bag_closes() -> Strin
 	return "\n".join(problems)
 
 
+## A guest's panel on the farm tank, with the host's answers faked by `answers`.
+func _with_guest_panel(answers: Callable, body: Callable) -> String:
+	var held: Dictionary = _empty_bag()
+	var poles: Dictionary = GameState.fishing_poles.duplicate(true)
+	var remote: Callable = FarmCommands.remote
+	var guest: bool = FarmCommands.guest
+	GameState.fishing_poles[GameState.local_player_id] = {"kind": "own", "color": "fern", "parts": {"rod": 95, "drag": 95, "rings": 95}}
+	FarmCommands.guest = true
+	FarmCommands.remote = answers
+	var why: String = body.call()
+	FarmCommands.guest = guest
+	FarmCommands.remote = remote
+	GameState.fishing_poles = poles
+	_put_back(held)
+	return why
+
+
+func test_room_made_in_a_full_basket_brings_cast_again_back() -> String:
+	var me: String = GameState.local_player_id
+	return _with_guest_panel(func(_action: StringName, _args: Array) -> Variant: return {"ok": false, "reason": "Your fish basket is full."}, func() -> String:
+		for i: int in Fishing.basket_limit(GameState.skill_level(Fishing.SKILL, me)):
+			_give(GameState, me, _plain(GameState, me))
+		var ui: FishingUI = FishingUI.open_fishing((Engine.get_main_loop() as SceneTree).root, "farm_tank")
+		ui.set_process(false)
+		ui._offer_again()
+		var why: String = "Cast Again showed with a full basket." if ui._again.visible else ""
+		(GameState.fish_bags[me] as Dictionary).values()[0].pop_back()
+		ui._offer_again()
+		if not ui._again.visible:
+			why = "Cast Again stayed hidden after making room."
+		ui.free()
+		return why)
+
+
+func test_a_reel_waits_out_a_guests_sale() -> String:
+	var asked: Array[StringName] = []
+	return _with_guest_panel(func(action: StringName, _args: Array) -> Variant:
+		asked.append(action)
+		if action == &"fish_bite":
+			return {"ok": true, "level": 1, "style": "steady", "difficulty": 0.5, "steady": 0, "smooth": 0, "special": false, "hot": false}
+		return {"ok": true, "junk": "Bottle note: Surprise!"}, func() -> String:
+		var ui: FishingUI = FishingUI.open_fishing((Engine.get_main_loop() as SceneTree).root, "farm_tank")
+		ui.set_process(false)
+		var waiting: bool = FarmCommands._waiting
+		FarmCommands._waiting = true  # a sale is out and not yet answered
+		ui._playing = false
+		ui._reel()
+		var why: String = "" if ui._landing and not &"fish_reel" in asked else "A refused reel was not kept for later."
+		FarmCommands._waiting = waiting
+		ui._earliest = 0
+		ui._process(0.0)
+		if not &"fish_reel" in asked or not ui._info.text.begins_with("Bottle note"):
+			why = "The catch was lost after the sale was answered."
+		ui.free()
+		return why)
+
+
+func test_a_let_go_fish_shows_its_xp_once() -> String:
+	var ui: FishingUI = FishingUI.open_fishing((Engine.get_main_loop() as SceneTree).root, "farm_tank")
+	ui.set_process(false)
+	ui._show_catch({"species": "tilapia", "name": "Tilapia", "length_cm": 30.0, "weight_kg": 1.0, "stars": 3,
+		"value": 10, "let_go": true, "xp": 7})
+	var shown: String = ui._info.text + ui._stamp.text
+	ui.free()
+	return "" if shown.count("XP") == 1 else "XP shown %d times: %s" % [shown.count("XP"), shown]
+
+
 func test_most_from_forty_of_one_kind() -> String:
 	var gs := _farm()
 	var problems: Array[String] = []

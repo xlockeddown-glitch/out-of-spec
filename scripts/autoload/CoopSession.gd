@@ -639,14 +639,14 @@ func _link_with(key_hash: String) -> int:
 
 ## True if a guest's command `arguments` are plain: a few booleans, numbers (finite),
 ## short texts and grid cells, or a short list of short texts (a shuttle party's
-## player ids, at most MAX_PLAYERS; typed Array[String] or not). Nothing nested deeper.
-static func plain_arguments(arguments: Array) -> bool:
+## player ids, at most `longest`; typed Array[String] or not). Nothing nested deeper.
+static func plain_arguments(arguments: Array, longest: int = MAX_PLAYERS) -> bool:
 	if arguments.size() > MAX_ARGUMENTS or arguments.is_typed():
 		return false
 	for argument: Variant in arguments:
 		if argument is Array:
 			var list: Array = argument
-			if (list.is_typed() and list.get_typed_builtin() != TYPE_STRING) or list.size() > MAX_PLAYERS:
+			if (list.is_typed() and list.get_typed_builtin() != TYPE_STRING) or list.size() > longest:
 				return false
 			for item: Variant in argument:
 				if not item is String or (item as String).length() > MAX_TEXT:
@@ -726,7 +726,8 @@ func _host_read(from: int, packet: PackedByteArray, now: int, reliable: bool) ->
 		return false
 	var action: String = message[2]
 	var arguments: Array = message[3]
-	if action.length() > MAX_TEXT or not plain_arguments(arguments):
+	var longest: int = Cooking.MAX_PICKS if action == "experiment_dish" else MAX_PLAYERS
+	if action.length() > MAX_TEXT or not plain_arguments(arguments, longest):
 		return false
 	# A slip settles at cast time. Even a late duplicate must not start another cast.
 	if action == "fish_bite" and link.has("cast_number") and message[1] <= link.cast_number:

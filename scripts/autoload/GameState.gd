@@ -21094,7 +21094,7 @@ func _start_turn(slot: int, day: int, mode: int, who: String, page: int, egg: bo
 		turn.until = deadline
 		turn.page = page
 		return turn.answer.duplicate(true)
-	if _walkers().hands_busy(who) or who in _brushing or who in _snow_turns or who in _fish_bites or who in _angling \
+	if _walkers().hands_busy(who) or who in _brushing or who in _snow_turns or who in _fish_bites \
 			or (who in _pole_steps and now - int(_pole_steps[who].t) <= Fishing.STEP_LIMIT_MS):
 		return {"ok": false, "reason": "Free your hands first."}
 	if egg:
