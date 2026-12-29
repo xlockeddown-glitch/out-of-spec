@@ -214,6 +214,8 @@ func _build(area: WalkArea) -> Dictionary:
 		made.walls = CrawlWalls.build(area, tops)
 	else:
 		_rock_field(rock, tops)
+	if area.id == LowerGallery.ID:
+		PitStones.lay(area, _verts, _normals, _tints, _index)
 	made.ground = _take()
 	if not water.is_empty():
 		for cell: Vector2i in water:

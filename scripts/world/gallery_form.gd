@@ -5,7 +5,6 @@ extends RoundKit
 const P := preload("res://scripts/world/maybe_yard_props.gd")
 const ROCK_FOOT := Color("#554957")
 const ROCK_RIM := Color("#6b5962")
-const ROCK_FLOOR := Color("#8f6f66")
 const DEEP_BASE := Color("#305e8c")
 const DEEP := Color("#4889b9")
 const ICE := Color("#91daf4")
@@ -40,6 +39,10 @@ func cluster(at: Vector3, mix: int) -> void:
 # Tapered, soft-edged crystal emerging from a rounded cave-rock foot in several colour steps.
 # Built as one connected closed shape with a flat horizontal underside so wall-crystal tests hold.
 func crystal(base: Vector3, axis: Vector3, width: float) -> void:
+	_cut(base, axis, width)
+
+
+func _cut(base: Vector3, axis: Vector3, width: float) -> void:
 	var rows: Array[PackedVector3Array] = []
 	var cuts: Array[Vector2] = [
 		Vector2(0.0, 0.0),
@@ -60,57 +63,44 @@ func crystal(base: Vector3, axis: Vector3, width: float) -> void:
 	skin(rows, [ROCK_FOOT, DEEP_BASE, DEEP, ICE, PALE], true, MATTE, false, false, false, true)
 
 
-# Natural cave-rock pit rim with small crystal groups leaning gently over the hole.
+# The dark rock behind the pit's boulders (PitStones), with small crystal groups that grow out between them.
 func pit_edge(at: Vector3, side: Vector2i, mix: int) -> void:
 	var area := WalkArea.get_area(LowerGallery.ID)
 	var cell := area.world_to_cell(at)
 	var out := Vector3(side.x, 0, side.y)
 	var across := out.cross(Vector3.UP)
 	var rows: Array[PackedVector3Array] = []
-	for s: int in 7:
-		var edge := at + out + across * ((s - 3) * 0.27)
+	for s: int in 3:
+		var edge := at + out + across * (s - 1)
 		var inward := -out
-		var bump: float = 0.048 * sin(mix * 3.7 + s * 1.55) + 0.025 * cos(mix * 1.9 - s * 1.1)
-		var end_row: bool = s == 0 or s == 6
-		if end_row:
-			# Share the full end profile. Miter corners toward the pit, leaving straight joins square.
-			var step := Vector2i(-side.y, side.x) * signi(s - 3)
+		if s != 1:
+			# Miter corners toward the pit, leaving straight joins square.
+			var step := Vector2i(-side.y, side.x) * (s - 1)
 			var along := Vector3(step.x, 0, step.y)
-			edge = at + out + along
 			if area.char_at(cell + step) != WalkArea.LEDGE:
 				inward -= along
 			elif area.char_at(cell + step + side) == WalkArea.LEDGE:
 				inward += along
-		var h: float = 0.185 if end_row else 0.23 + bump
-		var outer := edge + inward * (0.06 if end_row else 0.06 - 0.025 * cos(mix * 1.7 + s * 1.1))
-		var crest := edge + inward * (0.25 if end_row else 0.25 - 0.035 * sin(mix * 2.1 + s * 1.3))
-		var inner := edge + inward * (0.40 if end_row else 0.43)
+		var outer := edge + inward * 0.06
+		var inner := edge + inward * 0.27
 		rows.append(PackedVector3Array([
 			outer + Vector3.UP * minf(-0.35, _seat(outer)),
-			outer + Vector3.UP * 0.035,
-			crest + Vector3.UP * h,
-			inner + Vector3.UP * (h * 0.72),
+			outer - Vector3.UP * 0.05,
+			edge + inward * 0.16 + Vector3.UP * 0.02,
+			inner - Vector3.UP * 0.03,
 			inner - Vector3.UP * 0.20,
 		]))
-	skin(rows, [ROCK_FOOT, ROCK_FLOOR, ROCK_RIM, ROCK_RIM, ROCK_FOOT], true, MATTE, false, false, true)
+	skin(rows, [ROCK_FOOT.darkened(0.35)], true, MATTE, false, false, true)
 
-	# One larger leaning crystal and one or two companions per side.
-	var group_u: float = -0.44 if (mix % 2 == 0) else 0.42
-	var specs: Array = [
-		[group_u, 0.72, 0.50, 0.14, -0.11],
-		[group_u + (0.24 if group_u < 0.0 else -0.24), 0.75, 0.45, 0.11, -0.06],
-	]
+	# One larger leaning crystal and one or two companions per side, rooted in the rim itself (`crystal` would root them
+	# down on the pit's slope) and away from the corners, where two sides' crystals would run into each other.
+	var hand: float = -1.0 if mix % 2 == 0 else 1.0
+	var specs: Array[Array] = [[0.34, 0.70, 0.70, 0.150, -0.10], [0.08, 0.73, 0.56, 0.115, -0.05]]
 	if mix % 3 == 0:
-		specs.append([group_u + (-0.21 if group_u < 0.0 else 0.21), 0.74, 0.40, 0.09, -0.04])
-	for sp: Array in specs:
-		var u: float = sp[0]
-		var r: float = sp[1]
-		var h: float = sp[2]
-		var w: float = sp[3]
-		var lean_in: float = sp[4]
-		var foot := at + out * r + across * u - Vector3.UP * 0.08
-		var axis := Vector3.UP * h + out * lean_in + across * (0.04 * sin(mix + u * 5.0))
-		crystal(foot, axis, w)
+		specs.append([-0.16, 0.74, 0.47, 0.095, -0.03])
+	for spec: Array in specs:
+		var u: float = spec[0] * hand
+		_cut(at + out * spec[1] + across * u - Vector3.UP * 0.06, Vector3.UP * spec[2] + out * spec[4] + across * (u - 0.22 * hand) * 0.35, spec[3])
 
 
 static func tube_base(i: int) -> Vector3:

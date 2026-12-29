@@ -215,9 +215,14 @@ func test_pit_edges() -> String:
 	var points := _gallery().get_faces()
 	var sample := Node3D.new()
 	CrawlGround.lay(sample, area, null)
-	var bank := (sample.get_node("CrawlGround") as MeshInstance3D).mesh.generate_triangle_mesh()
+	var ground := (sample.get_node("CrawlGround") as MeshInstance3D).mesh
 	sample.free()
-	var tips: Dictionary = {}
+	var bank := ground.generate_triangle_mesh()
+	# The boulders are part of the ground's mesh.
+	var stones := PackedVector3Array()
+	for point: Vector3 in ground.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array:
+		if point.y > 0.16 and area.char_at(area.world_to_cell(point)) == WalkArea.LEDGE:
+			stones.append(point)
 	for y: int in area.height():
 		for x: int in area.width():
 			var cell := Vector2i(x, y)
@@ -228,6 +233,11 @@ func test_pit_edges() -> String:
 					continue
 				var covered: Dictionary = {}
 				var seated: Dictionary = {}
+				for point: Vector3 in stones:
+					var offset: Vector3 = point - area.cell_to_world(cell)
+					var along: float = offset.z * d.x - offset.x * d.y
+					if offset.x * d.x + offset.z * d.y > 0.55 and absf(along) <= 1.0:
+						covered[mini(3, floori((along + 1) * 2))] = true
 				for point: Vector3 in points:
 					var offset: Vector3 = point - area.cell_to_world(cell)
 					var out: float = offset.x * d.x + offset.z * d.y
@@ -237,10 +247,6 @@ func test_pit_edges() -> String:
 					if out > 1:
 						return "A pit edge protrudes into another cell."
 					var span: int = mini(3, floori((along + 1) * 2))
-					if point.y > 0.16:
-						covered[span] = true
-					if point.y > 0.31:
-						tips[point] = true
 					# Only the outer foot reaches this far toward the bank.
 					if out > 0.9 and point.y < 0:
 						var hit: Dictionary = bank.intersect_ray(Vector3(point.x, 1, point.z), Vector3.DOWN)
@@ -249,23 +255,48 @@ func test_pit_edges() -> String:
 						seated[span] = true
 				if covered.size() < 4:
 					return "A pit has an unguarded side."
-				if seated.size() < 4:
+				if seated.size() < 3:
 					return "A pit edge is missing its foot."
-	# Eight pairs and two extra companions must clear even the highest crest.
+	return _pit_crystals(area, bank)
+
+
+## Eight pairs and two extra companions, each seen from its tip well down its body: a stone in front would leave a tip afloat.
+func _pit_crystals(area: WalkArea, bank: TriangleMesh) -> String:
+	var arrays: Array = _gallery().surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var pale: Array[Vector3] = []
+	for i: int in points.size():
+		if points[i].y > 0.3 and _paint(colors[i], preload("res://scripts/world/gallery_form.gd").PALE) \
+				and area.char_at(area.world_to_cell(points[i])) == WalkArea.LEDGE:
+			pale.append(points[i])
+	pale.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.y > b.y)
+	var tips: Array[Vector3] = []
+	for point: Vector3 in pale:
+		if not tips.any(func(tip: Vector3) -> bool: return Vector2(tip.x - point.x, tip.z - point.z).length() < 0.12):
+			tips.append(point)
 	if tips.size() != 18:
 		return "Expected 18 exposed pit crystal tips, found %d." % tips.size()
+	for tip: Vector3 in tips:
+		for down: float in [0.0, 0.15]:
+			if not bank.intersect_ray(tip + Vector3.DOWN * down, _view()).is_empty():
+				return "A stone hides the crystal at %s, %.2f m under its tip." % [tip, down]
 	return ""
 
 
 func test_pit_joins() -> String:
-	var art := _gallery().generate_triangle_mesh()
-	var origin := WalkArea.get_area(G.ID).cell_to_world(Vector2i(9, 6))
+	var area := WalkArea.get_area(G.ID)
+	var sample := Node3D.new()
+	CrawlGround.lay(sample, area, null)
+	var art := (sample.get_node("CrawlGround") as MeshInstance3D).mesh.generate_triangle_mesh()
+	sample.free()
+	var origin := area.cell_to_world(Vector2i(9, 6))
 	# Probe both sides of the two straight seams and the inside turn.
 	for delta: float in [-0.005, 0.005]:
 		for at: Vector3 in [Vector3(1 + delta, 1, -0.75), Vector3(-0.75, 1, 1 + delta),
 				Vector3(0.75 + delta, 1, 0.75)]:
 			var hit: Dictionary = art.intersect_ray(origin + at, Vector3.DOWN)
-			if hit.is_empty() or hit.position.y <= 0.16:
+			if hit.is_empty() or hit.position.y <= 0.12:
 				return "Gap in the pit lip at %s." % at
 	return ""
 
