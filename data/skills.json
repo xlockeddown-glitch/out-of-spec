@@ -947,7 +947,7 @@
     { "id": "fish_legend_lava_lamp_leviathan", "skill": "fishing", "xp": 400, "how": "land the Lava-lamp leviathan" },
     { "id": "fish_deep_complete", "skill": "fishing", "xp": 60, "how": "finish the Deep water page" },
     { "id": "fish_log_complete", "skill": "fishing", "xp": 600, "how": "log every species" },
-    { "id": "fish_grand_slam", "skill": "fishing", "xp": 800, "how": "log all four legendary fish" },
+    { "id": "fish_grand_slam", "skill": "fishing", "xp": 800, "how": "log every legendary fish in the main log" },
     { "id": "cook_basic", "skill": "cooking", "xp": 10, "how": "cook simple farm dishes" },
     { "id": "cook_fail", "skill": "cooking", "xp": 4, "how": "cook something that goes wrong" },
     { "id": "cook_soup", "skill": "cooking", "xp": 16, "how": "cook soups" },

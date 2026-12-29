@@ -546,6 +546,10 @@ func test_the_ford_pool_fishes_from_every_side() -> String:
 			or gs._angling.get(ME, {}).has("caught_day"):
 		problems.append("Two river kinds make two on the counter, and the river is not marked fished.")
 	# Small fry that live in the river too pay their own count there, so at the pool they add nothing to the river's.
+	var ask: Dictionary = DataManager.get_record(&"quests", "daily_rill_river", "quests")
+	var words: String = QuestEngine.step_text(ask.steps[0])
+	if "not small fry" not in words or "ford" not in words:
+		problems.append("The river ask leaves out which catches count: " + words)
 	var fry: Dictionary = _land(gs, "ford_pool", "dust_bunny")
 	if not fry.get("ok", true) or gs.action_count("fish_west_river", ME) != 2:
 		problems.append("A dust bunny from the pool must not move the river counter: %d" % gs.action_count("fish_west_river", ME))

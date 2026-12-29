@@ -370,6 +370,8 @@ func test_the_gate_key_by_hand() -> String:
 	farm._move_rover_to(1, ZoneDepth.start_transform(), HOST)
 	var grid: PackedStringArray = ZoneDepth.grid_for(1, 0, 1)
 	var before: int = farm.stone
+	var ask: Dictionary = DataManager.get_record(&"quests", "daily_bram_ore", "quests")
+	var entry: Dictionary = QuestEngine._accepted(farm, ask, [HOST], HOST)
 	var seams: Array[Dictionary] = HandMining.tube_seams(0, 1, 1)
 	for seam: Dictionary in seams.slice(0, 2):
 		var reason: String = _edge(TunnelRock.at_in(grid, seam.cell), &"take_find", [seam.id, 1])
@@ -377,6 +379,8 @@ func test_the_gate_key_by_hand() -> String:
 			return _end("Each seam pays once. " + reason)
 	if not farm.mine_gate_open or farm.stone != before + 4:
 		return _end("Two seams should open the gate")
+	if QuestEngine.step_count(farm, ask.steps[0], entry, [HOST], HOST) != 2 or "stone" not in ask.steps[0].text.to_lower():
+		return _end("Bram's ask should name and count both stone seams.")
 	_stand(TunnelRock.at_in(grid, seams[2].cell))
 	if farm.take_find(seams[2].id, 1, HOST) == "":
 		return _end("Quartz needs skill and a pickaxe")

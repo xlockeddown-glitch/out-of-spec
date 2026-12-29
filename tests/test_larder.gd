@@ -372,6 +372,10 @@ func test_the_quest_steps_advance_with_the_colony_the_crate_and_the_trip() -> St
 			return "Crate done, trip not yet: %s." % [steps]
 		(farm.action_counts.get_or_add(HOST, {}) as Dictionary)["reached_phobos"] = { "count": 1, "xp": 0 }
 		farm.update_quests(none, false)
+		if "fly" in farm.quest_state[QUEST_ID]["steps_done"]:
+			return "An old trip cannot take the sealed crate to Phobos."
+		farm._set_place(OTHER, Shuttle.PHOBOS, 0)
+		farm.update_quests([HOST, OTHER], false)
 		steps = farm.quest_state[QUEST_ID]["steps_done"]
 		if not "fly" in steps or "dock" in steps or QuestEngine.is_done(farm, QUEST_ID):
 			return "The trip is done; the dock needs the wing (slice 63), so the quest stays open: %s." % [steps]

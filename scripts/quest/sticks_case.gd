@@ -81,6 +81,8 @@ static func page(farm: Node, station: String, day: int) -> Dictionary:
 	var said: String = ""
 	if station in PEOPLE and BridgeCase.is_up(farm, station):  # Slice 421: they left a note.
 		return { "said": BridgeCase.note(farm, station), "jobs": jobs }
+	if BirthdayQuest.is_below(farm, station):
+		return { "said": line("birthday/" + station), "jobs": jobs }
 	match station:
 		"hatch":
 			said = lines("hatch_called" if stage == "called" else "hatch_open")

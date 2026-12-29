@@ -10,7 +10,7 @@ extends RefCounted
 ## certificates and what the bench would answer.
 
 const CHECKS: Array[String] = ["due_ahead", "feed_for", "animal_gifts", "dishes_ready", "people_to_greet", "own_rover_repair", "deposit_open", "strays_loose", "landing_finds", "cache_shut",
-	"meetings_left", "finds_lying", "job_open"]
+	"meetings_left", "finds_lying", "job_open", "reeds_ready", "valles_cores_left"]
 const JOBS: Array[String] = ["featured_box", "count_doors", "log_urn"]
 ## Who can be talked to on any day, from the farm: they walk its rounds.
 const ALWAYS_ABOUT: Array[String] = ["bram", "lin"]
@@ -19,6 +19,10 @@ const ALWAYS_ABOUT: Array[String] = ["bram", "lin"]
 ## One check's reading for `player_id`, 0 for a check that is not here.
 static func value(farm: Node, offer: Dictionary, player_id: String) -> int:
 	match str(offer.get("check", "")):
+		"reeds_ready":
+			return reeds_ready(farm)
+		"valles_cores_left":
+			return valles_cores_left(farm, player_id)
 		"due_ahead":
 			return due_ahead(farm, player_id)
 		"feed_for":
@@ -77,6 +81,37 @@ static func problem(offer: Dictionary) -> String:
 			if str(offer.get("zone", "")) == PhobosDepth.ZONE and not str(offer.get("kind", "")) in PhobosDepth.KINDS:
 				return "its offer looks for a kind of find the station decks do not have."
 	return ""
+
+
+## Lin takes the whole bin. Ripe reeds must still be in spec when picked.
+static func reeds_ready(farm: Node) -> int:
+	var count: int = 0
+	for entry: Dictionary in farm.harvest_bin:
+		if entry.get("crop_id") == "biscuit_reed" and farm.lin_counts_in_spec(entry):
+			count += 1
+	for cell: Vector3i in farm.plantings:
+		var plant: Dictionary = farm.plantings[cell]
+		if plant.crop_id != "biscuit_reed" or not farm.is_crop_ready(cell):
+			continue
+		if int(plant.out_of_band_days) == 0 and not plant.get("out_today", false):
+			count += 1
+	return count
+
+
+## The trip is personal, but the cores are shared until tomorrow.
+static func valles_cores_left(farm: Node, player_id: String) -> int:
+	if farm.action_count(farm.REACHED_PREFIX + VallesDepth.ZONE, player_id) == 0:
+		return 0
+	var day: int = GameClock.get_day_index()
+	var taken: Array = ZoneDepth.taken_today(farm.finds_taken, VallesDepth.ZONE, day)
+	var left: int = 0
+	for depth: int in range(1, VallesDepth.MAX_DEPTH + 1):
+		if farm.valles_depth_problem(depth) != "":
+			break
+		for find: Dictionary in VallesDepth.layout(farm.world_seed, depth, day).finds:
+			if VallesDepth.is_core(find.kind) and find.id not in taken:
+				left += 1
+	return left
 
 
 ## How many instruments can be calibrated today ahead of their due day so that it counts as
