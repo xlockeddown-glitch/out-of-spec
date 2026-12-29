@@ -90,9 +90,9 @@ static func add_snow_drift(parent: Node3D, at: Vector3, radius: float) -> Node3D
 
 ## Adds a snow cap and footplates to NoticeSign without altering its base structure, position or label.
 static func add_sign_trim(board: Node3D) -> void:
-	board.add_child(TunnelLook.part(TunnelLook.box(Vector3(2.14, 0.07, 0.26)), Vector3(0.0, 1.75, 0.0), ice_mat(SNOW_WHITE, 0.96, 0.6)))
+	board.add_child(TunnelLook.part(FarCampArt.trim(Vector3(2.14, 0.07, 0.26)), Vector3(0.0, 1.75, 0.0), ice_mat(SNOW_WHITE, 0.96, 0.6)))
 	for x: float in [-0.82, 0.82]:
-		board.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.36, 0.05, 0.36)), Vector3(x, 0.025, 0.0), ice_mat(ICE_PALE_BLUE, 0.9)))
+		board.add_child(TunnelLook.part(FarCampArt.trim(Vector3(0.36, 0.05, 0.36)), Vector3(x, 0.025, 0.0), ice_mat(ICE_PALE_BLUE, 0.9)))
 
 
 ## Use the same clear cells as the dressing and the dashes already laid by the scene.

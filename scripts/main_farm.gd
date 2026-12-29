@@ -5241,7 +5241,6 @@ func _build_notice_board() -> void:
 	var world: Node3D = $WorldView/WorldViewport/World
 	var board: Node3D = LavaHubProps.board_node("FARM NOTICE BOARD")
 	board.position = NoticeBoard.FARM_POSITION
-	CuteProps.notice_board(board)
 	board.add_child(QuestBoardMarker.new())
 	world.add_child(board)
 	_notice_pad = ParkingPad.new()

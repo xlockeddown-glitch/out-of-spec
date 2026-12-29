@@ -1,6 +1,6 @@
 class_name CampProps
 extends Node3D
-## A zone hub's camp, drawn from primitive meshes (Camp says where): a tent, a heater
+## A zone hub's camp (Camp says where): a tent, a heater
 ## and a bedroll. Shown only once the farm has opened the camp; while it is shut the
 ## spot is bare floor and nothing changes for anyone. Shows only; no rules.
 
@@ -36,16 +36,15 @@ func _ready() -> void:
 	add_child(_camp)
 	if _zone in CoopWalkers.WALK_ZONES:
 		_tent_body = TunnelWalker.prop_box(_camp, Vector3(0, 0.7, 0), Vector3(2.0, 1.4, 2.2))
-	var deimos := _zone == Shuttle.DEIMOS
-	var tent := HubRocks.canopy() if deimos else _tent_mesh()
-	_camp.add_child(_part(tent, Vector3(0.0, 0.7, 0.0), null if deimos else _flat(CANVAS)))
-	_camp.add_child(_part(_box(Vector3(2.0, 0.04, 2.4)), Vector3(0.0, 0.02, 0.0), _flat(DARK)))
-	_camp.add_child(_part(_box(Vector3(0.5, 0.1, 1.6)), Vector3(1.25, 0.07, 0.0), _flat(ROLL)))
-	if deimos:
+	if _zone == Shuttle.DEIMOS:
+		_camp.add_child(_part(HubRocks.canopy(), Vector3(0.0, 0.7, 0.0), null))
+		_camp.add_child(_part(_box(Vector3(2.0, 0.04, 2.4)), Vector3(0.0, 0.02, 0.0), _flat(DARK)))
+		_camp.add_child(_part(_box(Vector3(0.5, 0.14, 1.6)), Vector3(1.25, 0.07, 0.0), _flat(ROLL)))
 		MoonProps.soften(_camp.get_child(-2))
 		HubRocks.fitting(_camp.get_child(-1) as MeshInstance3D, "roll")
-	_camp.add_child(_part(_cylinder(0.22, 0.5), Vector3(-1.25, 0.25, 0.9), _flat(STEEL)))
-	_camp.add_child(_part(_cylinder(0.14, 0.05), Vector3(-1.25, 0.52, 0.9), _glow(EMBER, 1.4)))
+	else:
+		FarCampArt.pitch(_camp, Camp.is_moon_camp(_zone))
+	FarCampArt.stove(_camp, _glow(EMBER, 1.4))
 	var light := OmniLight3D.new()
 	light.position = Vector3(-1.25, 0.9, 0.9)
 	light.light_color = EMBER
@@ -73,24 +72,9 @@ func is_shown() -> bool:
 	return _camp != null and _camp.visible
 
 
-## The camp's tent: a triangular prism lying along the cell's z axis.
-static func _tent_mesh() -> Mesh:
-	var mesh := PrismMesh.new()
-	mesh.size = Vector3(2.0, 1.4, 2.2)
-	return mesh
-
-
 static func _box(size: Vector3) -> Mesh:
 	var mesh := BoxMesh.new()
 	mesh.size = size
-	return mesh
-
-
-static func _cylinder(radius: float, height: float) -> Mesh:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = radius
-	mesh.bottom_radius = radius
-	mesh.height = height
 	return mesh
 
 

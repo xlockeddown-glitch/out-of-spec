@@ -321,6 +321,6 @@ static func build_prop_crate(at: Vector3) -> Node3D:
 static func add_sign_trim(board: Node3D) -> void:
 	var rust_mat: Material = flat_mat(RUST_IRON)
 	var wood_mat: Material = flat_mat(TIMBER_OLD)
-	board.add_child(TunnelLook.part(TunnelLook.box(Vector3(2.14, 0.05, 0.24)), Vector3(0.0, 1.74, 0.0), wood_mat))
+	board.add_child(TunnelLook.part(FarCampArt.trim(Vector3(2.14, 0.05, 0.24)), Vector3(0.0, 1.74, 0.0), wood_mat))
 	for x: float in [-0.82, 0.82]:
-		board.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.34, 0.04, 0.34)), Vector3(x, 0.02, 0.0), rust_mat))
+		board.add_child(TunnelLook.part(FarCampArt.trim(Vector3(0.34, 0.04, 0.34)), Vector3(x, 0.02, 0.0), rust_mat))

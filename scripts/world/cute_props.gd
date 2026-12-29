@@ -197,13 +197,7 @@ static func rack(parent: Node3D) -> void:
 
 
 static func pad(parent: Node3D) -> void:
-	round_part(parent, Vector3(0, 0.06, 0), 0.82, 0.12, INK)
-	round_part(parent, Vector3(0, 0.12, 0), 0.69, 0.07, CORAL)
-	round_part(parent, Vector3(0, 0.16, 0), 0.51, 0.05, MINT)
-	round_part(parent, Vector3(0, 0.18, 0), 0.38, 0.05, INK)
-	for i: int in 4:
-		var angle := PI * 0.5 * i
-		round_part(parent, Vector3(cos(angle) * 0.61, 0.16, sin(angle) * 0.61), 0.084, 0.12, GOLD, true)
+	FarCampArt.pad(parent)
 
 
 static func beacon(parent: Node3D, x: float, stored: bool) -> void:
@@ -417,13 +411,7 @@ static func notice_board(board: Node3D) -> void:
 	for child: Node in board.get_children():
 		if child is MeshInstance3D:
 			child.hide()
-	board_frame(board)
-	for side: float in [-1.0, 1.0]:
-		var note := plaque(board, Vector3(side * 0.37, 1.12 - side * 0.075, 0.115), Vector3(0.55, 0.61, 0.045), CREAM)
-		note.rotation.z = side * 0.11
-		round_part(note, Vector3(0, 0.23, 0.04), 0.062, 0.124, GOLD if side > 0 else CORAL, true)
-		for line: int in 3:
-			block(note, Vector3(0, 0.065 - line * 0.1, 0.025), Vector3(0.34 - line * 0.04, 0.032, 0.012), INK)
+	FarCampArt.board(board, true)
 
 
 static func board_frame(board: Node3D) -> void:
