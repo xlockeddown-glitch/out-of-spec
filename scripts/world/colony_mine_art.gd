@@ -72,8 +72,8 @@ static func _fan_crate(k: RoundKit) -> void:
 	k.box(Vector3(0.752, 0.058, 0.614), IRON, Vector3(0, 0.354, 0), Vector3.ZERO, 0.105)
 	k.box(Vector3(0.775, 0.108, 0.64), SAGE, Vector3(0, 0.408, 0), Vector3.ZERO, 0.11)
 	for side: float in [-1.0, 1.0]:
-		k.box(Vector3(0.079, 0.133, 0.048), COPPER, Vector3(side * 0.24, 0.343, 0.303))
-		k.ball(Vector3(0.04, 0.04, 0.025), IRON, Vector3(side * 0.24, 0.312, 0.324), Vector3.ZERO, 6)
+		k.box(Vector3(0.079, 0.133, 0.048), COPPER, Vector3(side * 0.24, 0.343, 0.295))
+		k.ball(Vector3(0.04, 0.04, 0.025), IRON, Vector3(side * 0.24, 0.312, 0.316), Vector3.ZERO, 6)
 	# The folded leather pull, and spare fan tipped up in its cradle.
 	k.tube([Vector3(-0.14, 0.245, 0.282), Vector3(-0.102, 0.18, 0.308),
 		Vector3(0.102, 0.18, 0.308), Vector3(0.14, 0.245, 0.282)], 0.022, HONEY, 8)
@@ -168,13 +168,13 @@ static func _charge(k: RoundKit, safe: bool, tint: Color) -> void:
 		k.can(0.044, 0.038, 0.018, tint.lightened(0.22), Vector3(p.x, p.y, 0.154), FRONT, 10)
 	for z: float in [-0.093, 0.093]:
 		k.box(Vector3(0.241, 0.047, 0.058), LEATHER, Vector3(0, 0.0235, z))
-		k.tube([Vector3(-0.105, 0.026, z), Vector3(-0.112, 0.083, z), Vector3(-0.052, 0.193, z),
-			Vector3(0, 0.212, z), Vector3(0.052, 0.193, z), Vector3(0.112, 0.083, z),
+		k.tube([Vector3(-0.105, 0.026, z), Vector3(-0.106, 0.083, z), Vector3(-0.052, 0.193, z),
+			Vector3(0, 0.212, z), Vector3(0.052, 0.193, z), Vector3(0.106, 0.083, z),
 			Vector3(0.105, 0.026, z)], 0.018, TWINE, 8)
 	if safe:
-		for z: float in [-0.17, 0.17]:
+		for z: float in [-0.163, 0.163]:
 			k.box(Vector3(0.25, 0.068, 0.234), IRON, Vector3(0, 0.122, z), FRONT, 0.089, 0.022)
-			k.box(Vector3(0.182, 0.036, 0.045), LINEN, Vector3(0, 0.122, z + signf(z) * 0.027), FRONT)
+			k.box(Vector3(0.182, 0.023, 0.045), LINEN, Vector3(0, 0.122, z + signf(z) * 0.027), FRONT)
 	else:
 		for side: float in [-1.0, 1.0]:
 			var end := Vector3(side * 0.073, 0.275 + side * 0.027, 0.31)
@@ -189,8 +189,8 @@ static func add_case(parent: Node3D) -> void:
 	RoundKit.node(parent, "Enamel", "mine_enamel", _tin)
 	RoundKit.node(parent, "Lid", "mine_lid", _lid)
 	RoundKit.node(parent, "Bail", "mine_bail", _bail)
-	RoundKit.node(parent, "LeftStrap", "mine_strap_left_right", _strap, Vector3(-0.235, 0, 0))
-	RoundKit.node(parent, "RightStrap", "mine_strap_left_right", _strap, Vector3(0.235, 0, 0))
+	RoundKit.node(parent, "LeftStrap", "mine_case_strap", _strap, Vector3(-0.235, 0, 0))
+	RoundKit.node(parent, "RightStrap", "mine_case_strap", _strap, Vector3(0.235, 0, 0))
 	RoundKit.node(parent, "CaseLatch", "mine_latch", _latch, Vector3(0, 0.36, 0.27))
 
 
@@ -221,8 +221,8 @@ static func _strap(k: RoundKit) -> void:
 
 static func _latch(k: RoundKit) -> void:
 	k.box(Vector3(0.142, 0.051, 0.148), COPPER, Vector3(0, -0.015, 0), FRONT, 0.043)
-	k.can(0.049, 0.04, 0.033, IRON, Vector3(0, -0.024, 0.016), FRONT, 10)
-	k.ball(Vector3(0.039, 0.054, 0.026), TunnelLook.BRASS, Vector3(0, -0.024, 0.049), Vector3.ZERO, 8, RoundKit.GLOW)
+	k.can(0.049, 0.04, 0.022, IRON, Vector3(0, -0.024, 0.015), FRONT, 10)
+	k.ball(Vector3(0.039, 0.054, 0.02), TunnelLook.BRASS, Vector3(0, -0.024, 0.035), Vector3.ZERO, 8, RoundKit.GLOW)
 
 
 static func add_gear(parent: Node3D) -> void:
