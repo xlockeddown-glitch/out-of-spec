@@ -259,3 +259,53 @@ static func _field_kit(k: RoundKit) -> void:
 		k.rod(Vector3(x, 0.03, 0.146), Vector3(x + 0.032, 0.03, 0.146), 0.009, LEATHER, 5)
 	k.ball(Vector3(0.097, 0.097, 0.054), CLAY, Vector3(0, 0.012, 0.148), Vector3.ZERO, 10)
 	k.frame = Transform3D.IDENTITY
+
+
+## Three reusable grates. Only the emission material belongs to this vent.
+static func vent(parent: Node3D, data: Dictionary, glow: StandardMaterial3D) -> Dictionary:
+	RoundKit.node(parent, "VentLip", "deep_vent_lip", _lip)
+	var slots: Array[ArrayMesh] = []
+	for count: int in range(1, 4):
+		slots.append(RoundKit.made("deep_slots/%d" % count, _slots.bind(count)))
+	var grate := MeshInstance3D.new()
+	grate.name = "Grate"
+	grate.mesh = slots[0]
+	grate.material_override = glow
+	parent.add_child(grate)
+	return { "vent": data, "glow": glow, "grate": grate, "slots": slots }
+
+
+static func show_slots(entry: Dictionary, heat: float) -> void:
+	var grate: MeshInstance3D = entry["grate"]
+	var slots: Array[ArrayMesh] = entry["slots"]
+	var shape: ArrayMesh = slots[2 if heat >= 1.0 else (1 if heat > 0.08 else 0)]
+	if grate.mesh != shape:
+		grate.mesh = shape
+
+
+static func _lip(k: RoundKit) -> void:
+	k.lathe([Vector2(1.17, 0), Vector2(1.18, 0.033), Vector2(1.1, 0.066), Vector2(0.842, 0.072),
+		Vector2(0.805, 0.111), Vector2(0.743, 0.115), Vector2(0.712, 0.081), Vector2(0, 0.079)],
+		[SHALE, SLATE, SHALE, IRON, SLATE, SHALE, IRON], Vector3.ZERO, Vector3.ZERO, 28)
+	for i: int in 11:
+		k.frame = RoundKit.pose(Vector3.ZERO, Vector3(0, 30 * (i + 1), 0))
+		_stone(k, Vector3(0, 0.044, 0.995), Vector3(0.49, 0.087 + 0.013 * (i % 3), 0.359),
+			SLATE if i % 3 == 0 else LEATHER, (i % 4) * 6 - 10)
+	k.frame = Transform3D.IDENTITY
+	# Orin punches three holes in the tag, one for each gas sample.
+	k.box(Vector3(0.464, 0.073, 0.264), BRASS, Vector3(0, 0.089, 0.988), Vector3.ZERO, 0.103, 0.026)
+	for x: float in [-0.113, 0.0, 0.113]:
+		k.can(0.042, 0.039, 0.021, LEATHER, Vector3(x, 0.114, 0.988), Vector3.ZERO, 8)
+	for side: float in [-1.0, 1.0]:
+		k.rod(Vector3(side * 0.175, 0.075, 0.845), Vector3(side * 0.175, 0.074, 1.12), 0.036, IRON)
+
+
+## One cool slit, two as the pressure builds, three at full heat. The slot
+## edges disappear into the iron face, leaving the steam shapes readable above.
+static func _slots(k: RoundKit, count: int) -> void:
+	for i: int in count:
+		var x: float = (i - (count - 1) * 0.5) * 0.378
+		var length: float = 0.494 - absf(x) * 0.28
+		k.tube([Vector3(x - 0.026, 0.052, length), Vector3(x + 0.051, 0.084, length * 0.57),
+			Vector3(x + 0.048, 0.087, length * 0.28), Vector3(x - 0.048, 0.087, -length * 0.28),
+			Vector3(x - 0.051, 0.084, -length * 0.57), Vector3(x + 0.026, 0.052, -length)], 0.073, CREAM, 8)

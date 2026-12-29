@@ -125,20 +125,9 @@ func build_vents(vents: Array) -> void:
 		node.name = "Vent_" + str(vent["id"])
 		node.position = TunnelRock.at(vent["cell"])
 		add_child(node)
-		# Stepped dark basalt rim + scorched regolith crust chunks around the lip [PLACEHOLDER].
-		node.add_child(TunnelLook.part(TunnelLook.cylinder(1.22, 0.06), Vector3(0.0, 0.03, 0.0), TunnelLook.flat_mat(TunnelLook.BASALT_DARK)))
-		node.add_child(TunnelLook.part(TunnelLook.cylinder(1.06, 0.08), Vector3(0.0, 0.05, 0.0), TunnelLook.flat_mat(TunnelLook.BASALT_MID)))
-		for i: int in 6:
-			var rad: float = TAU * float(i) / 6.0
-			var mat: Material = TunnelLook.flat_mat(TunnelLook.REGOLITH_DARK if i % 2 == 0 else TunnelLook.BASALT_DARK)
-			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.32, 0.14, 0.24)), Vector3(cos(rad) * 1.04, 0.09, sin(rad) * 1.04), mat, Vector3(0.0, -rad * 57.2958, 0.0)))
 		var grate: StandardMaterial3D = TunnelLook.glow_mat(TunnelLook.vent_hot_color(), 0.0, false)
-		node.add_child(TunnelLook.part(TunnelLook.cylinder(0.82, 0.06), Vector3(0.0, 0.06, 0.0), grate))
-		# Dark iron grate slats over the warm glowing fissure [PLACEHOLDER].
-		for z_off: float in [-0.36, 0.0, 0.36]:
-			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.42, 0.04, 0.10)), Vector3(0.0, 0.10, z_off), TunnelLook.flat_mat(TunnelLook.BASALT_DARK)))
+		_vents[str(vent["id"])] = DeepFindArt.vent(node, vent, grate)
 		node.add_child(TunnelLook.warning("VENT", Vector3(0.0, 1.5, 0.0), TunnelLook.CRYSTAL))
-		_vents[str(vent["id"])] = { "vent": vent, "glow": grate }
 
 
 ## Light each vent by the clock (days, GameClock.elapsed_days): bright while hot,
@@ -147,7 +136,9 @@ func show_heat(elapsed_days: float) -> void:
 	for id: String in _vents:
 		var entry: Dictionary = _vents[id]
 		var material: StandardMaterial3D = entry["glow"]
-		material.emission_energy_multiplier = ZoneHazards.glow(entry["vent"], elapsed_days) * VENT_GLOW_SCALE
+		var heat: float = ZoneHazards.glow(entry["vent"], elapsed_days)
+		material.emission_energy_multiplier = heat * VENT_GLOW_SCALE
+		DeepFindArt.show_slots(entry, heat)
 
 
 var _find_names: Dictionary = ZoneDepth.NAMES
