@@ -2400,6 +2400,9 @@ func farm_to_dict() -> Dictionary:
 			out.credits += play.cost
 			out.player_pets[who].days.erase(Pets.daily_key("tame", play.species))
 	_save_elevator_air(out["cold_since"])
+	# A reload keeps the trip's rewards. Keep its vein credit too, without banking the live trip.
+	for who: String in _olympus_trip_finds:
+		_credit_olympus_finds(who, out.action_counts)
 	# Only the host needs pending bills. Guests get the phone lines at dawn.
 	if not _rescue_notes.is_empty():
 		out["pending_rescue_notes"] = _rescue_notes.duplicate()
@@ -11306,12 +11309,12 @@ func _cold_left_with() -> Array:
 ## A trip's Olympus finds are not saved, so heat that runs out after this takes nothing back.
 func _keep_cold_on_opening(left: Array) -> void:
 	_cold_opened_in = ""
+	_olympus_trip_finds.clear()
+	_olympus_overloaded.clear()
 	if left.is_empty():
 		return
 	_cold_kept[local_player_id] = left
 	_cold_opened_in = left[2]
-	_olympus_overloaded.erase(local_player_id)
-	_olympus_trip_finds.erase(local_player_id)
 
 
 ## Host: checks every player currently in the Olympus Mons caves for heat overload (100 %).
@@ -12142,15 +12145,15 @@ func _note_valles_band(who: String, band: int) -> void:
 ## Host: item number `index` (0 and up) counts once for the farm for the quest `quest_id`: the first
 ## time anyone credits it while the quest is open, `new_counter` of that player goes up by one and
 ## `mask_counter` (a bitmask kept per player, read farm-wide) remembers it.
-func _note_distinct(who: String, quest_id: String, mask_counter: String, new_counter: String, index: int) -> void:
+func _note_distinct(who: String, quest_id: String, mask_counter: String, new_counter: String, index: int, actions: Dictionary = action_counts) -> void:
 	if who == MANAGER_ID or index < 0 or not _quest_open(quest_id):
 		return
 	var bit: int = 1 << index
-	for other: Variant in action_counts:
-		var other_mask: Variant = (action_counts[other] as Dictionary).get(mask_counter)
+	for other: Variant in actions:
+		var other_mask: Variant = (actions[other] as Dictionary).get(mask_counter)
 		if other_mask is Dictionary and int((other_mask as Dictionary)["count"]) & bit != 0:
 			return
-	var counts: Dictionary = action_counts.get_or_add(who, {}) as Dictionary
+	var counts: Dictionary = actions.get_or_add(who, {}) as Dictionary
 	var mask: Dictionary = counts.get_or_add(mask_counter, { "count": 0, "xp": 0 })
 	mask["count"] = int(mask["count"]) | bit
 	var fresh: Dictionary = counts.get_or_add(new_counter, { "count": 0, "xp": 0 })
@@ -12203,15 +12206,19 @@ func place_marker(player_id: String = "") -> String:
 
 ## A safe exit or a night in camp keeps the samples. Overload already discarded its ledger.
 func _bank_olympus_finds(who: String) -> void:
-	for item: Dictionary in _olympus_trip_finds.get(who, []):
-		if item.has("vein"):
-			_note_olympus_vein(who, item.vein)
+	_credit_olympus_finds(who, action_counts)
 	_olympus_trip_finds.erase(who)
 
 
+func _credit_olympus_finds(who: String, actions: Dictionary) -> void:
+	for item: Dictionary in _olympus_trip_finds.get(who, []):
+		if item.has("vein"):
+			_note_olympus_vein(who, item.vein, actions)
+
+
 ## Host: a mineral vein sample of vein kind `vein` counts once for the farm for Three Veins, while it is open.
-func _note_olympus_vein(who: String, vein: int) -> void:
-	_note_distinct(who, OlympusDepth.QUEST_ID, OlympusDepth.VEIN_MASK, OlympusDepth.NEW_VEIN, vein)
+func _note_olympus_vein(who: String, vein: int, actions: Dictionary = action_counts) -> void:
+	_note_distinct(who, OlympusDepth.QUEST_ID, OlympusDepth.VEIN_MASK, OlympusDepth.NEW_VEIN, vein, actions)
 
 
 ## Where a zone's mouth is on the farm.
@@ -14199,13 +14206,17 @@ func has_oirm_account() -> bool:
 
 func oirm_account_standard() -> String:
 	for trip: Dictionary in oirm_trips:
-		# The Long Recal's pick-up is no account: the lab gate still opens that.
-		if is_sample_oirm_trip(trip) or trip.get("recal", false):
-			continue
-		var sensor: DriftingSensor = get_sensor(trip["standard_id"])
-		if sensor != null and sensor.tier >= 1:
+		if is_account_trip(trip):
 			return trip["standard_id"]
 	return ""
+
+
+func is_account_trip(trip: Dictionary) -> bool:
+	# The Long Recal's pick-up is no account: the lab gate still opens that.
+	if is_sample_oirm_trip(trip) or trip.get("recal", false):
+		return false
+	var sensor: DriftingSensor = get_sensor(trip["standard_id"])
+	return sensor != null and sensor.tier >= 1
 
 
 ## Why this standard's tier is not open yet, or "": the condition the tier has

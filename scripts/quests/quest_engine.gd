@@ -592,10 +592,16 @@ static func _settle_entry(farm: Node, quest: Dictionary, entry: Dictionary, pres
 		return
 	for step: Variant in quest["steps"]:
 		var step_id: String = str(step.get("id", ""))
-		if (entry["base"] as Dictionary).has(step_id) and str(step.get("check", "")) in COUNTING:
-			# What a player brought from another farm (`carried`) was never in the count here.
-			var shown_here: int = int(entry["shown"].get(step_id, 0)) - int((entry.get("carried", {}) as Dictionary).get(step_id, 0))
-			entry["base"][step_id] = clampi(check_value(farm, step, present, owner) - maxi(shown_here, 0), 0, int(entry["base"][step_id]))
+		if not entry.base.has(step_id) or step.get("ever", false) or step_id in entry.steps_done or not str(step.get("check", "")) in COUNTING:
+			continue
+		# A forgotten guest may have worked after acceptance too. Keep that shortfall
+		# beside the nonnegative base, separate from work brought from other farms.
+		var offset: String = "offset:" + step_id
+		var shown_here: int = int(entry.shown.get(step_id, 0)) - int(entry.get("carried", {}).get(step_id, 0))
+		var left: int = check_value(farm, step, present, owner) + int(entry.base.get(offset, 0)) - maxi(shown_here, 0)
+		if left < 0:
+			entry.base[offset] = int(entry.base.get(offset, 0)) - left
+		entry.base[step_id] = clampi(left, 0, int(entry.base[step_id]))
 
 
 ## Whether a quest that has just been offered finds an `ever` step done and has words for it.
@@ -1830,7 +1836,9 @@ static func step_count(farm: Node, step: Dictionary, entry: Dictionary, present:
 	var id: String = str(step.get("id", ""))
 	var base: int = 0 if step.get("ever", false) else int(entry.get("base", {}).get(id, 0))
 	var value: int
-	if step.has("distinct"):
+	if step.get("account_standard", false):
+		value = _returned_standard(farm, step, int(entry.get("base", {}).get("send", 0)), base)
+	elif step.has("distinct"):
 		# The base counts matching rows. Deduplicate only those after it.
 		value = _count_rows(farm, step.log, step.where, base, step.distinct)
 	else:
@@ -1840,6 +1848,7 @@ static func step_count(farm: Node, step: Dictionary, entry: Dictionary, present:
 		if counter in ["walk_on_foot", "drive_distance"] and _distance_left(farm, counter, owner) < int(entry.get("base", {}).get(counter, 0)):
 			value -= 1
 		value += int((entry.get("carried", {}) as Dictionary).get(id, 0))
+		value += int(entry.get("base", {}).get("offset:" + id, 0))
 	return maxi(value, int((entry.get("shown", {}) as Dictionary).get(id, 0)))
 
 
@@ -1891,10 +1900,6 @@ static func check_value(farm: Node, step: Dictionary, present: Array[String], ow
 			var growing: bool = bool(step.get("with_grow", false)) and str((farm.lab_build as Dictionary).get("kind", "")) == "grow"
 			return int(farm.lab_size) + (1 if growing else 0)
 		"count":
-			if step.get("account_standard", false):
-				var where: Dictionary = step.where.duplicate()
-				where["standard_id"] = farm.oirm_account_standard()
-				return _count_rows(farm, step.log, where)
 			return _count_rows(farm, str(step.get("log", "")), step.get("where", {}))
 		"side_stage":
 			return int(SideCase.valid_check(step) and farm.side_state[step.quest].stage in step["is"])
@@ -2164,21 +2169,46 @@ static func _survey_weighings(farm: Node, where: Variant) -> int:
 	return total
 
 
+## Paperwork From Orbit saves the number of standard trips at acceptance (send)
+## and the number of non-founding OIRM certificates when the last step opens.
+static func _returned_standard(farm: Node, step: Dictionary, sent: int, certificates: int) -> int:
+	var returned: Dictionary = {}
+	for i: int in farm.oirm_trips.size():
+		var trip: Dictionary = farm.oirm_trips[i]
+		if trip.standard_id == "":
+			continue
+		if sent > 0:
+			sent -= 1
+		elif farm.is_account_trip(trip) and not farm._trip_is_open(i):
+			returned[trip.standard_id] = trip.return_day
+	for row: Dictionary in farm.certificate_log:
+		if not _matches_row(row, step.where):
+			continue
+		if certificates > 0:
+			certificates -= 1
+		elif returned.has(row.standard_id) and returned[row.standard_id] == row.get("day"):
+			return 1
+	return 0
+
+
+static func _matches_row(row: Dictionary, where: Dictionary) -> bool:
+	for key: Variant in where:
+		# A key that starts with not_ wants the row's value to differ.
+		var negated: bool = str(key).begins_with(NOT_PREFIX)
+		var field: String = str(key).trim_prefix(NOT_PREFIX) if negated else str(key)
+		# A row from before robots calibrated names no programmer: nobody's robot did it.
+		if _same(row.get(field, "" if field == "programmed_by" else null), where[key]) == negated:
+			return false
+	return true
+
+
 static func _count_rows(farm: Node, log_name: String, where: Variant, skip: int = 0, distinct: String = "") -> int:
 	if not LOGS.has(log_name) or not where is Dictionary:
 		return 0
 	var count: int = 0
 	var seen: Dictionary = {}
 	for row: Variant in farm.get(LOGS[log_name]):
-		var matches: bool = row is Dictionary
-		for key: Variant in where:
-			# A key that starts with not_ wants the row's value to differ.
-			var negated: bool = str(key).begins_with(NOT_PREFIX)
-			var field: String = str(key).trim_prefix(NOT_PREFIX) if negated else str(key)
-			# A row from before robots calibrated names no programmer: nobody's robot did it.
-			if matches and _same((row as Dictionary).get(field, "" if field == "programmed_by" else null), where[key]) == negated:
-				matches = false
-		if matches:
+		if row is Dictionary and _matches_row(row, where):
 			count += 1
 			if distinct != "" and count > skip and row.get(distinct, "") != "":
 				seen[row[distinct]] = true

@@ -378,6 +378,10 @@ func test_commands_use_the_hosts_pose_and_the_bench_cannot_skip_a_dip() -> Strin
 	commands.state = gs
 	gs.lab_xp = gs.xp_for_level(Shuttle.license_level())
 	gs.update_quests()
+	if not gs._quest_open("masa_audit_eve"):
+		commands.free()
+		_restore(held, gs)
+		return "Audit Eve must be open before the tank calibration."
 	var rid: String = gs.ROVER
 	var who: String = "player_2"
 	var problem: String = ""
@@ -400,7 +404,7 @@ func test_commands_use_the_hosts_pose_and_the_bench_cannot_skip_a_dip() -> Strin
 	gs.update_quests([], false)
 	if not gs._quest_open("shuttle_exam") or gs.shuttle_licensed:
 		problem = "A guest's tank calibration must leave the Shuttle Exam open."
-	if not gs.quest_state.get("masa_audit_eve", {}).get("shown", {}).is_empty():
+	if not gs._quest_open("masa_audit_eve") or not gs.quest_state.masa_audit_eve.shown.is_empty():
 		problem = "A tank calibration should not count toward Audit Eve's two bench instruments."
 	commands.free()
 	_restore(held, gs)

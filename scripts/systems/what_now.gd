@@ -231,7 +231,7 @@ static func _ready_now(farm: Node, who: String, quest: Dictionary, step: Diction
 			return home and Fishing.cast_problem(farm, who, Fishing.WEST_RIVER) == ""
 		"talk_npc":
 			return _person(farm, who) != "" and DailyOffers.value(farm, {"check": "people_to_greet"}, who) >= need
-		"mine_stone_seam":
+		"mine_stone_seam", "mine_crawl_stone_seam":
 			return drive and _mine(farm, who)
 		"pet_feed_hen":
 			return home and DailyOffers.feed_for(farm, "dome_hen", who) >= need

@@ -696,12 +696,19 @@ func test_reading_with_the_mine_open_changes_nothing() -> String:
 		_ask_for("daily_roz_seam")
 		var before: Dictionary = SaveGame.snapshot().duplicate(true)
 		var seen: Array[Dictionary] = WhatNow.shortlist(GameState, HOST, ["mine"])
-		if not WhatNow._mine(GameState, HOST) or not seen.any(func(row: Dictionary) -> bool: return row.id in ["mine", "daily_roz_seam/mine"]):
+		if not WhatNow._mine(GameState, HOST) or not WhatNow._has(seen, "daily_roz_seam/mine"):
 			return "The open mine is not listed: %s" % [seen]
 		for i: int in 20:
 			WhatNow.shortlist(GameState, HOST, ["mine"])
 		if var_to_bytes(before) != var_to_bytes(SaveGame.snapshot()):
 			return "Reading the mine changed the farm."
+		GameState.mine_gate_open = false
+		if WhatNow._has(WhatNow.ideas(GameState, HOST), "daily_roz_seam/mine"):
+			return "Roz's seam is behind the closed mine gate."
+		GameState.mine_gate_open = true
+		GameState.tractor_job = GameState.TRACTOR_JOB_RUN
+		if WhatNow._has(WhatNow.ideas(GameState, HOST), "daily_roz_seam/mine"):
+			return "Roz's seam needs a free tractor."
 		return "")
 
 

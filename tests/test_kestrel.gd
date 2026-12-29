@@ -258,6 +258,28 @@ func test_contract_closes_when_bought() -> String:
 	return _run(_check_contract)
 
 
+func test_finding_the_controller_closes_the_active_contract_once_unpaid() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		gs.contract_state = "active"
+		gs.update_quests()
+		if not gs._quest_open("first_contract"):
+			return "The First Contract must be open before the find."
+		var xp: int = gs.lab_xp
+		var credits: int = gs.credits
+		var reason: String = gs._grant_found_standard(HB700, gs.HOST_PLAYER_ID)
+		if reason != "" or gs.contract_state != "fulfilled" or not QuestEngine.is_done(gs, "first_contract"):
+			return "Finding the HB-700 must close the active contract: " + reason
+		gs.update_quests([], false)
+		gs.update_quests([], false)
+		var closed: int = 0
+		for line: String in gs.phone_log:
+			if line.begins_with("OIRM CONTRACT closed"):
+				closed += 1
+		if closed != 1 or not gs.quest_state.first_contract.steps_done.is_empty() or gs.lab_xp != xp or gs.credits != credits:
+			return "Finding the controller must close the run once without paying it."
+		return "")
+
+
 func _check_contract(gs: GameStateScript) -> String:
 	_open_tier2(gs)
 	gs.traceable_lab = true

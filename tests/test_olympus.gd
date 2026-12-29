@@ -984,11 +984,25 @@ func test_a_mineral_find_counts_its_vein_for_the_player_who_took_it() -> String:
 		var why: String = gs.take_find(str(sample["id"]), day, HOST)
 		if why != "":
 			return "The sample was refused: '%s'." % why
+		var saved: Dictionary = bytes_to_var(var_to_bytes(gs.farm_to_dict()))
 		if gs.action_count(OlympusDepth.NEW_VEIN, HOST) != 0:
-			problems.append("The sample is still at risk in the tube.")
+			problems.append("Saving must leave the live sample at risk in the tube.")
 		gs._set_place(HOST, ZonePresence.FARM, 0)
 		if gs.action_count(OlympusDepth.NEW_VEIN, HOST) != 1:
 			problems.append("A safe exit did not bank the sample.")
+		gs.free()
+
+		gs = _state()
+		why = gs.farm_from_dict(saved)
+		if why != "":
+			gs.free()
+			return "The mid-trip save did not load: " + why
+		gs.update_quests_on_load()
+		gs._set_place(HOST, ZONE, 1)
+		gs._set_place(HOST, ZonePresence.FARM, 0)
+		gs.update_quests([HOST], false)
+		if gs.action_count(OlympusDepth.NEW_VEIN, HOST) != 1 or gs.quest_state[OlympusDepth.QUEST_ID].shown.get("veins") != 1:
+			problems.append("A safe exit after reloading must keep exactly one vein.")
 		gs.free()
 
 		gs = _state()

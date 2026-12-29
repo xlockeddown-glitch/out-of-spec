@@ -366,6 +366,7 @@ func _check_l2_certificates(gs: GameStateScript) -> String:
 	gs.crystal_ore = 100
 	gs.tier1_unlocked = true
 	gs.give_lab_xp(gs.xp_for_level(12))
+	gs.update_quests()
 	gs.buy_standard(FM3)
 	gs.send_to_oirm(FM3)
 	gs.update_quests()
@@ -456,6 +457,43 @@ func _check_l2_old(gs: GameStateScript) -> String:
 
 
 # --- Saving ---------------------------------------------------------------------
+
+func test_l2_accepts_a_different_bought_standard_in_an_old_save() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		gs.credits = 100000
+		gs.crystal_ore = 100
+		gs.tier1_unlocked = true
+		if gs.buy_standard(FM3) != "" or not gs.send_to_oirm(FM3).ok:
+			return "The FM-3 must open the account."
+		gs.oirm_calibrate(FM3, 1)
+		if not gs.send_to_oirm("rotary_table").ok:
+			return "The old log needs a founding tool's return too."
+		gs.oirm_calibrate("rotary_table", 1)
+		if not gs.send_to_oirm(FM3).ok:
+			return "The second FM-3 trip must start before the offer."
+		gs.give_lab_xp(gs.xp_for_level(12))
+		gs.update_quests()
+		if gs.buy_standard("reference_gauge") != "" or not gs.send_to_oirm("reference_gauge").ok:
+			return "The WD-1 must go out after the offer."
+		# The old certificate base counted all non-founding OIRM certificates.
+		var saved: Dictionary = gs.farm_to_dict()
+		saved.quest_state[L2].base.certificate = 2
+		var problem: String = gs.farm_from_dict(saved)
+		if problem != "":
+			return problem
+		gs.update_quests_on_load()
+		if gs.quest_state[L2].steps_done != ["account", "send"] or not gs._quest_open(L2):
+			return "The old certificate must leave the first two steps done."
+		gs.oirm_calibrate(FM3, 8)
+		gs.update_quests()
+		if not gs._quest_open(L2):
+			return "An earlier shipment must not pay for the WD-1."
+		var credits: int = gs.credits
+		gs.oirm_calibrate("reference_gauge", 9)
+		gs.update_quests()
+		return "" if QuestEngine.is_done(gs, L2) and gs.credits == credits + 100 else "The WD-1's certificate should pay L2.",
+		[_shipped(L2)])
+
 
 ## Every shipped quest, with S2 and L2 part done, through the farm's save.
 func test_the_shipped_quests_mid_quest_go_through_a_save() -> String:

@@ -79,28 +79,44 @@ func test_strangers_can_t_fill_the_farm() -> String:
 
 
 func test_forgetting_a_guest_does_not_swallow_new_mining() -> String:
+	return _guest_mining(false)
+
+
+func test_mining_after_acceptance_survives_forgetting_the_guest() -> String:
+	return _guest_mining(true)
+
+
+func _guest_mining(after_offer: bool) -> String:
 	var farm: GameStateScript = GameStateScript.new()
 	farm.build_registry()
 	var players: Array[String] = ["player_1"]
 	var first: String = farm.let_in_guest("f".repeat(32), {}, players)
-	farm.mine_fissure(farm.FISSURES[0], first)
-	farm.mine_fissure(farm.FISSURES[1], first)
+	if not after_offer:
+		farm.mine_fissure(farm.FISSURES[0], first)
+		farm.mine_fissure(farm.FISSURES[1], first)
 	farm.lab_xp = farm.xp_for_level(10)
 	farm.update_quests(players)
-	var before: int = farm.quest_state.get("the_gate_key", {}).get("base", {}).get("prove", 0)
+	if after_offer:
+		farm.mine_fissure(farm.FISSURES[0], first)
+		farm.update_quests(["player_1", first], false)
+	var gate: Dictionary = farm.quest_state.get("the_gate_key", {})
+	if gate.get("base", {}).get("prove") != (0 if after_offer else 2) or gate.shown.get("prove", 0) != int(after_offer):
+		farm.free()
+		return "The gate must count only work after the offer."
 	var newcomer: String = ""
 	for i: int in GameStateScript.MAX_KNOWN_GUESTS:
 		newcomer = farm.let_in_guest("%032x" % i, {}, players)
 	var forgotten: bool = not first in farm.guest_ids.values()
 	farm.mine_fissure(farm.FISSURES[2], newcomer)
-	farm.mine_fissure(farm.FISSURES[3], newcomer)
+	if not after_offer:
+		farm.mine_fissure(farm.FISSURES[3], newcomer)
 	players.append(newcomer)
 	farm.update_quests(players, false)
-	var opened: bool = farm.mine_gate_open
+	var opened: bool = farm.mine_gate_open and gate.shown.get("prove") == 2
 	farm.free()
-	if before != 2 or not forgotten:
-		return "The two earlier fissures must belong to the forgotten guest."
-	return "" if opened else "The new guest's two fissures should open the gate."
+	if not forgotten:
+		return "The farm must have forgotten the first guest."
+	return "" if opened else "Two fissures after the offer should open the gate."
 
 
 func test_the_file_keeps_a_guest_s_skills() -> String:
