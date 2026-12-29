@@ -5083,6 +5083,7 @@ func calibrate_at_bench(instrument_id: String, performed_by: String = "") -> Dic
 		return { "ok": false, "refused": true, "reason": NO_TIME_TONIGHT }
 	var settling: bool = sensor.grade_due()
 	var previous_grade: String = sensor.first_grade
+	var score: int = sensor.next_score  # the host's cut, consumed by calibrate
 	var record: Dictionary = calibrate(instrument_id, performed_by, true, minutes)
 	if record.is_empty() or record.get("refused", false):
 		return record
@@ -5094,6 +5095,10 @@ func calibrate_at_bench(instrument_id: String, performed_by: String = "") -> Dic
 		record["unit_grade"] = sensor.first_grade
 		record["graded_name"] = sensor.graded_name
 		record["grade_kept"] = previous_grade == sensor.first_grade
+	# Dawn checks the log too. Give the quest its score while this step is still open.
+	if MinigameScore.is_graded(score) and record.has("as_left"):
+		var played: Dictionary = QuestEngine.played_game(MinigameScore.game_for(self, instrument_id), instrument_id, _player(performed_by), score)
+		update_quests([], false, played)
 	if minutes > 0.0:
 		GameClock.advance(minutes / 1440.0)
 	return record
@@ -10544,6 +10549,7 @@ func mine_fissure(fissure_id: StringName, player_id: String = "") -> bool:
 		return false
 	mined_fissures[fissure_id] = GameClock.get_day_index()
 	crystal_ore += 1
+	_keep_surface_ore(1)
 	_award_xp("mine_fissure", player_id)
 	ore_changed.emit(crystal_ore)
 	fissures_changed.emit()
@@ -12321,9 +12327,8 @@ var _guest_warned_day: Dictionary = {}
 var _guest_rescued_day: Dictionary = {}
 ## What the last rescues cost, said on the phone in the morning.
 var _rescue_notes: Array[String] = []
-## The crystal ore the farm held when the rover went into the tunnels (-1: not
-## known, e.g. a farm that loaded in them). Ore gained since is what a rescue
-## can take; the rest of the pile is the farm's and is never touched [ASSUMPTION].
+## Ore protected from this trip's rescue: the starting pile plus gains outside
+## the zone. Keep the saved baseline (-1 means unknown, so no ore is taken).
 var _ore_at_entry: int = -1
 ## Host: the players who came to the zone by the console on this trip. Their rescue
 ## takes credits only [PLACEHOLDER]: the ore baseline is the mouth entrant's. Not saved.
@@ -12349,8 +12354,7 @@ var recall_told: Callable = Callable()
 func _local_in_tunnels() -> bool:
 	if recall_in_tunnels.is_valid():
 		return bool(recall_in_tunnels.call())
-	var scene: Node = get_tree().current_scene if is_inside_tree() else null
-	return scene != null and SceneSwitcher.is_zone_scene(scene.scene_file_path)
+	return CoopScenes.below_for_recall()
 
 
 ## True if `place` is a rover zone (not farm, dome, empty, or a moon).
@@ -12541,6 +12545,7 @@ func _carry_out(players: Array[String]) -> void:
 		if player_id == local_player_id:
 			_recall_warned_day = day
 			_recall_rescued_day = day
+			CoopScenes.clear_recall_return()
 			rescue_from_tunnels(player_id)
 		else:
 			var already_rescued: bool = int(_guest_rescued_day.get(player_id, 0)) == day
@@ -12643,7 +12648,13 @@ func rescue_from_tunnels(player_id: String = "") -> Dictionary:
 	return bill
 
 
-## The ore gained since the rover went into the tunnels: all a rescue can take.
+## Leave the trip's share unchanged when someone adds to the pile elsewhere.
+func _keep_surface_ore(amount: int) -> void:
+	if _ore_at_entry >= 0 and amount > 0:
+		_ore_at_entry += amount
+
+
+## Only ore gained below and still held can go toward a rescue.
 func ore_carried_in() -> int:
 	return maxi(crystal_ore - _ore_at_entry, 0) if _ore_at_entry >= 0 else 0
 
@@ -15453,7 +15464,9 @@ func hydro_harvest(slot: int, player_id: String = "") -> String:
 func trade_buy(line_id: String, units: int, player_id: String = "") -> String:
 	if FarmCommands.guest:
 		return "Only the host trades."
+	var before: int = crystal_ore
 	var result: String = TradeRules.execute(self, line_id, "buy", units, _player(player_id))
+	_keep_surface_ore(crystal_ore - before)
 	if result == "":
 		NpcMoods.event(self, "trade", "", _player(player_id))
 	return result
@@ -15471,7 +15484,9 @@ func trade_sell(line_id: String, units: int, player_id: String = "") -> String:
 func trade_barter(line_id: String, units: int, player_id: String = "") -> String:
 	if FarmCommands.guest:
 		return "Only the host trades."
+	var before: int = crystal_ore
 	var result: String = TradeRules.execute(self, line_id, "barter", units, _player(player_id))
+	_keep_surface_ore(crystal_ore - before)
 	if result == "":
 		NpcMoods.event(self, "trade", "", _player(player_id))
 	return result
@@ -15536,7 +15551,10 @@ func mine_finish(quality: int, player_id: String = "") -> Dictionary:
 		return {"ok": false, "reason": "Only the host can mine a deposit."}
 	var who: String = _player(player_id)
 	var play: Dictionary = _mining.get(who, {})
+	var before: int = crystal_ore
 	var result: Dictionary = HandMining.finish(self, quality, who)
+	if not _is_zone_place(place_of(who)):
+		_keep_surface_ore(crystal_ore - before)
 	if not result.ok and not play.is_empty():
 		_walkers().mining_pose(who, play.area, play.id, "")
 	return result
@@ -15553,7 +15571,11 @@ func mine_cancel(player_id: String = "") -> String:
 func walk_mine_node(area_id: String, node_id: String, player_id: String = "") -> String:
 	if FarmCommands.guest:
 		return "Only the host can mine a deposit."
-	return HandMining.mine(self, area_id, node_id, _player(player_id))
+	var before: int = crystal_ore
+	var result: String = HandMining.mine(self, area_id, node_id, _player(player_id))
+	if not _is_zone_place(place_of(_player(player_id))):
+		_keep_surface_ore(crystal_ore - before)
+	return result
 
 
 ## Host: takes a cache of an on-foot area, once, paying its credits into the shared wallet. "" or why not.
@@ -18699,6 +18721,7 @@ func dig(cell: Vector3i, player_id: String = "") -> String:
 			found_pockets[at] = true
 			pocket_pending[at] = GameClock.get_day_index() + OrePocket.REGROW_DAYS
 			crystal_ore += OrePocket.ORE
+			_keep_surface_ore(OrePocket.ORE)
 			pockets_changed.emit()
 			ore_changed.emit(crystal_ore)
 			_prospect_xp(player_id, "dig_pocket", "%d,%d" % [at.x, at.y])
@@ -19794,7 +19817,10 @@ func survey_ore(player_id: String = "") -> Dictionary:
 	var who: String = _player(player_id)
 	var level: int = skill_level("prospecting", who)
 	var result: Dictionary = OrePocket.survey(get_sensor(STEERING_ID), world_seed, found_pockets, Vector2(at.x, at.z), new_pockets, ProspectRules.survey_range(level))
-	return ProspectRules.on_survey(self, who, result, Vector2(at.x, at.z), GameClock.get_day_index())
+	var before: int = crystal_ore
+	result = ProspectRules.on_survey(self, who, result, Vector2(at.x, at.z), GameClock.get_day_index())
+	_keep_surface_ore(crystal_ore - before)
+	return result
 
 
 ## Fills a dug cell one step. Returns "" or why not.
@@ -20459,6 +20485,7 @@ func collect_animal_find(group_id: String, player_id: String = "") -> Dictionary
 	var amount: int = maxi(1, int(DataManager.get_number(ANIMALS_TABLE, "find_reward/amount", 1.0)))
 	if kind == "crystal_ore":
 		crystal_ore += amount
+		_keep_surface_ore(amount)
 		ore_changed.emit(crystal_ore)
 	elif kind == "credits":
 		add_credits(amount)
@@ -21287,6 +21314,8 @@ func knock_finish(ticket: int, picks: int, player_id: String = "") -> Dictionary
 	_knock_answers[who] = answer
 	if not shared and not full:
 		TradeRules._add(self, turn.good, 1)
+		if turn.good == "crystal_ore":
+			_keep_surface_ore(1)
 		TradeRules._announce(self, turn.good)
 	_award_xp("knock_" + KnockStones.FINDS[item][1], who)
 	_walkers().mining_pose(who, "knock", KnockStones.pose_id(turn.at, item), "cheer")
@@ -21544,6 +21573,8 @@ func _collect_forage(find_id: String, who: String, won_lucky: bool = false, grea
 			house_changed.emit()
 	elif good != "":
 		TradeRules._add(self, good, spec.count + extra)
+		if good == "crystal_ore":
+			_keep_surface_ore(spec.count + extra)
 	var bonus: int = ceili(spec.xp * 0.1) if great else 0
 	_award_xp("forage_" + find.kind, who, 1.0 + float(bonus) / spec.xp)
 	if good != "":
@@ -21920,6 +21951,7 @@ func _carried_count(item_id: String) -> int:
 
 func _set_carried(item_id: String, count: int) -> void:
 	if item_id == "crystal_ore":
+		_keep_surface_ore(count - crystal_ore)
 		crystal_ore = maxi(count, 0)
 		ore_changed.emit(crystal_ore)
 

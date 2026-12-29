@@ -57,6 +57,29 @@ func test_the_layout_is_seeded_and_every_depth_differs() -> String:
 	return ""
 
 
+func test_the_open_floor_has_todays_finds_after_dawn() -> String:
+	return _with_moon(func(farm: GameStateScript, commands: Node) -> String:
+		_arrive(farm)
+		if _descend(farm, commands, 1) != "":
+			return "Could not reach the cave."
+		var held: int = MoonCave.local_depth
+		MoonCave.local_depth = 1
+		var cave := MoonCave.new()
+		cave._clock = Label.new()
+		cave.add_child(cave._clock)
+		cave._toast_left = 1.0
+		cave._build_depth()
+		var floor_before: Node = cave._cave
+		GameClock.elapsed_days = 7.0
+		cave._process(0.0)
+		var id: String = ZoneDepth.find_id(0, 1)
+		var rebuilt: bool = cave._cave != floor_before and cave._finds.has(id)
+		var answer: String = commands.execute(HOST, &"take_moon_find", [id, cave._day])
+		cave.free()
+		MoonCave.local_depth = held
+		return "" if rebuilt and answer == "" else "The new floor must let us take a find: " + answer)
+
+
 func test_the_host_refuses_extra_args_the_wrong_place_a_missing_find_and_a_duplicate() -> String:
 	return _with_moon(func(farm: GameStateScript, commands: Node) -> String:
 		var day: int = GameClock.get_day_index()

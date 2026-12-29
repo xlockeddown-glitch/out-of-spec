@@ -47,6 +47,8 @@ func _process(delta: float) -> void:
 	super(delta)
 	if _leaving:
 		return
+	if not _busy and _day != GameClock.get_day_index():
+		_build_depth()
 	if GameState.dose_of(GameState.local_player_id) > 0.0:
 		_tell_tip(&"dose")
 	if GameState.cold_of(GameState.local_player_id) > 0.0:
