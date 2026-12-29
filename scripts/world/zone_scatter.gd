@@ -115,7 +115,7 @@ const AQUIFER_DEPTH_DECOR: Array[Vector2i] = [
 const AQUIFER_LANDING_DECOR: int = 3
 const MINE_HUB_DECOR: Array[Vector2i] = [
 	Vector2i(10, 19), Vector2i(11, 19), Vector2i(12, 19), Vector2i(7, 14), Vector2i(8, 14),
-	Vector2i(9, 14), Vector2i(8, 15), Vector2i(12, 18),
+	Vector2i(9, 14), Vector2i(8, 15), Vector2i(12, 18), Vector2i(9, 13), Vector2i(10, 13),
 ]
 const MINE_DEPTH_DECOR: Array[Vector2i] = [
 	Vector2i(11, 7), Vector2i(12, 7), Vector2i(11, 8), Vector2i(12, 8), Vector2i(11, 9), Vector2i(12, 9),
