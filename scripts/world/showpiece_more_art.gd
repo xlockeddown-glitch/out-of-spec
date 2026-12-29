@@ -98,7 +98,7 @@ static func _board(k: RoundKit) -> void:
 	k.skin(rows, [CHESTNUT, PLUM, CHESTNUT, CLAY, CLAY, BISCUIT, CHESTNUT, CREAM])
 
 
-## Someone left the wet brush in the clips on the back.
+## The brush is still in its clips on the back.
 static func _brush(k: RoundKit) -> void:
 	k.frame = RoundKit.pose(Vector3(0.91, 1.51, -0.178), Vector3(0, 0, 16))
 	k.lathe([Vector2(0, -0.65), Vector2(0.049, -0.618), Vector2(0.056, -0.5),
@@ -137,7 +137,7 @@ static func _rays(k: RoundKit) -> void:
 const STEEL := Color("#b7b5bf")
 const EDGE := Color("#ebe0ce")
 const IRON := Color("#737085")
-const SHADOW := Color("#42384d")
+const SHADOW := Color("#42384e")
 
 
 static func build_stack(root: Node3D, lengths: Array[int], sink: float) -> void:
@@ -232,3 +232,146 @@ static func _plumb_line(k: RoundKit) -> void:
 		Vector2(0.023, 0.368), Vector2(0.026, 0.403), Vector2(0, 0.414)],
 		[BRASS, HONEY, BRASS, PLUM, HONEY], Vector3(pin.x, 0, pin.z), Vector3.ZERO, 10)
 	k.can(0.042, 0.026, 0.034, PLUM, Vector3(pin.x, 0.157, pin.z), Vector3.ZERO, 10)
+
+
+# --- The Click ----------------------------------------------------------------
+
+static func build_click(root: Node3D, swing: Node3D, sink: float) -> void:
+	var foot := Vector3(0.8, 0.24, 1.1)
+	_foot(root, "AxleShoe", Vector3(-1.75, 0, 0), foot, sink)
+	_foot(root, "RestShoe", Vector3(1.2, 0, 0), foot, sink)
+	RoundKit.node(root, "Bearing", "long_list_bearing", _bearing, Vector3(-1.75, 0, 0))
+	RoundKit.node(root, "Fork", "long_list_fork", _fork, Vector3(1.2, 0, 0))
+	RoundKit.node(swing, "Ratchet", "long_list_ratchet", _ratchet)
+	RoundKit.node(swing, "Barrel", "long_list_barrel", _barrel)
+	RoundKit.node(swing, "Grip", "long_list_grip", _grip)
+
+
+static func _bearing(k: RoundKit) -> void:
+	# The casting sweeps back under the far end of the axle.
+	k.skin([_section(0, 0.191, 0, 0), _section(0, 0.202, 0.285, 0.294, -0.039),
+		_section(0, 0.288, 0.266, 0.272, -0.054), _section(0, 0.332, 0.226, 0.23, -0.073),
+		_section(0, 0.405, 0.195, 0.216, -0.11), _section(0, 0.56, 0.152, 0.159, -0.236),
+		_section(0, 0.772, 0.159, 0.106, -0.342), _section(0, 1.12, 0.223, 0.112, -0.351),
+		_section(0, 1.35, 0.207, 0.123, -0.35), _section(0, 1.39, 0, 0, -0.35)],
+		[DARK, PLUM, BRASS, CHESTNUT, CLAY, CLAY, CHESTNUT, PLUM, DARK])
+	for side: float in [-1.0, 1.0]:
+		k.tube([Vector3(side * 0.18, 0.29, 0.06), Vector3(side * 0.124, 0.483, -0.041),
+			Vector3(side * 0.129, 0.691, -0.212), Vector3(side * 0.174, 1.145, -0.322)], 0.048, BISCUIT, 8)
+	var axle := Vector3.UP * 1.35
+	k.lathe([Vector2(0, -0.503), Vector2(0.172, -0.496), Vector2(0.27, -0.455),
+		Vector2(0.302, -0.32), Vector2(0.297, -0.234), Vector2(0.262, -0.21),
+		Vector2(0.259, 0.219), Vector2(0.291, 0.244), Vector2(0.288, 0.302), Vector2(0, 0.304)],
+		[BISCUIT, BRASS, PLUM, BRASS, DARK, IRON, SHADOW, DARK, PLUM], axle, FACE, 16)
+	# A stationary hex nut, with the end of the stud showing.
+	var rows: Array[PackedVector3Array] = []
+	for cut: Vector2 in [Vector2(0, 0.272), Vector2(0.28, 0.272), Vector2(0.341, 0.31),
+			Vector2(0.338, 0.398), Vector2(0.283, 0.439), Vector2(0, 0.439)]:
+		var row := PackedVector3Array()
+		for i: int in 6:
+			var angle := i * TAU / 6.0 + 0.14
+			row.append(axle + Vector3(cut.x * cos(angle), cut.x * sin(angle), cut.y))
+		rows.append(row)
+	k.skin(rows, [CHESTNUT, BRASS, BRASS, HONEY, BRASS], true, RoundKit.GLASS, false, false, false, true)
+	k.lathe([Vector2(0, 0.42), Vector2(0.175, 0.427), Vector2(0.169, 0.455),
+		Vector2(0.144, 0.49), Vector2(0.118, 0.495), Vector2(0, 0.486)],
+		[DARK, SHADOW, IRON, EDGE, STEEL], axle, FACE, 12)
+	_snail(k)
+
+
+## A coil of spare wire found a pair of feelers.
+static func _snail(k: RoundKit) -> void:
+	var p := Vector3(0, 0.268, 0.349)
+	k.ball(Vector3(0.318, 0.101, 0.126), MOSS, p, Vector3.ZERO, 9)
+	var head := p + Vector3(0.113, 0.064, 0.012)
+	k.ball(Vector3(0.122, 0.134, 0.122), SAGE, head, Vector3.ZERO, 8)
+	for side: float in [-1.0, 1.0]:
+		var tip := head + Vector3(0.037 + side * 0.047, 0.115, -side * 0.034)
+		k.rod(head, tip, 0.012, MOSS, 6)
+		k.ball(Vector3.ONE * 0.043, DARK, tip, Vector3.ZERO, 6)
+	var shell := p + Vector3(-0.042, 0.09, 0)
+	k.ball(Vector3(0.192, 0.185, 0.106), CHESTNUT, shell, Vector3.ZERO, 10)
+	var curl: Array[Vector3] = []
+	for i: int in 22:
+		var angle := i * 0.51
+		curl.append(shell + Vector3(cos(angle), sin(angle), 0) * (0.011 + i * 0.004) + Vector3.BACK * 0.041)
+	k.tube(curl, 0.018, HONEY, 6)
+
+
+## The handle dips between the cheeks, just above the rubber stop.
+static func _fork(k: RoundKit) -> void:
+	k.lathe([Vector2(0, 0.19), Vector2(0.261, 0.211), Vector2(0.28, 0.265),
+		Vector2(0.248, 0.344), Vector2(0.185, 0.377), Vector2(0.132, 0.527),
+		Vector2(0.156, 0.641), Vector2(0.202, 0.7), Vector2(0.205, 0.749), Vector2(0, 0.762)],
+		[DARK, PLUM, BRASS, CHESTNUT, CLAY, CLAY, CHESTNUT, BRASS, PLUM], Vector3.ZERO, Vector3.ZERO, 12)
+	for side: float in [-1.0, 1.0]:
+		k.tube(RoundKit.curve([Vector3(0, 0.61, 0), Vector3(0, 0.712, side * 0.235),
+			Vector3(0, 0.839, side * 0.33), Vector3(0, 1.136, side * 0.339),
+			Vector3(0, 1.235, side * 0.381)], 3), 0.108, CLAY, 10, 0.72)
+		var end := Vector3(0, 1.23, side * 0.38)
+		k.ball(Vector3(0.183, 0.154, 0.176), BRASS, end, Vector3.ZERO, 10)
+		k.ball(Vector3(0.124, 0.085, 0.127), HONEY, end + Vector3.UP * 0.05, Vector3.ZERO, 8)
+	k.can(0.145, 0.158, 0.103, DARK, Vector3(0, 0.733, 0), Vector3.ZERO, 12)
+	k.ring(0.141, 0.021, PLUM, Vector3.UP * 0.788, Vector3.ZERO, 12)
+
+
+## The steel ring turns around the stud. The pawl and its teeth go with it.
+static func _ratchet(k: RoundKit) -> void:
+	k.lathe([Vector2(0.264, -0.134), Vector2(0.367, -0.186), Vector2(0.504, -0.173),
+		Vector2(0.59, -0.129), Vector2(0.625, -0.063), Vector2(0.625, 0.068),
+		Vector2(0.6, 0.135), Vector2(0.552, 0.172), Vector2(0.477, 0.176),
+		Vector2(0.451, 0.149), Vector2(0.395, 0.144), Vector2(0.366, 0.201),
+		Vector2(0.31, 0.219), Vector2(0.26, 0.191), Vector2(0.251, 0.124), Vector2(0.264, -0.134)],
+		[IRON, SHADOW, IRON, STEEL, STEEL, EDGE, STEEL, IRON, SHADOW, DARK, SHADOW, STEEL, EDGE, IRON, DARK],
+		Vector3.ZERO, FACE, 24, RoundKit.GLASS)
+	for i: int in 16:
+		var radial := Vector3.UP.rotated(Vector3.BACK, TAU * i / 16.0)
+		var rim := radial * 0.403 + Vector3.BACK * 0.155
+		k.rod(rim - radial * 0.025, rim + radial * 0.04, 0.028, BRASS, 6)
+	# A little thumb lever on the cheek.
+	var pin := Vector3(0.517, -0.103, 0.185)
+	k.can(0.074, 0.064, 0.074, SHADOW, pin - Vector3.BACK * 0.045, FACE, 10)
+	k.rod(pin, pin + Vector3(0.165, 0.19, -0.02), 0.046, CLAY)
+	k.ball(Vector3(0.157, 0.121, 0.114), CHESTNUT, pin + Vector3(0.176, 0.2, -0.021), Vector3.ZERO, 9)
+	k.ball(Vector3.ONE * 0.07, HONEY, pin + Vector3.BACK * 0.03, Vector3.ZERO, 8)
+
+
+static func _barrel(k: RoundKit) -> void:
+	k.frame = RoundKit.pose(Vector3.ZERO, AXLE)
+	k.skin([_section(0, 0.422, 0, 0), _section(0, 0.442, 0.328, 0.128),
+		_section(0, 0.591, 0.287, 0.135), _section(0, 0.757, 0.193, 0.108),
+		_section(0, 0.928, 0.148, 0.111), _section(0, 1.045, 0.142, 0.125),
+		_section(0, 1.074, 0, 0)], [IRON, IRON, STEEL, STEEL, EDGE, IRON], true, RoundKit.GLASS)
+	k.lathe([Vector2(0, 0.97), Vector2(0.144, 0.98), Vector2(0.16, 1.042),
+		Vector2(0.145, 1.137), Vector2(0.123, 1.178), Vector2(0.127, 1.762),
+		Vector2(0.141, 1.81), Vector2(0.14, 2.483), Vector2(0, 2.5)],
+		[IRON, SHADOW, BRASS, EDGE, STEEL, EDGE, STEEL, IRON], Vector3.ZERO, Vector3.ZERO, 14, RoundKit.GLASS)
+	k.frame = Transform3D.IDENTITY
+	# Scale marks wrap around the tube to meet the setting collar.
+	for i: int in 9:
+		var tick: Array[Vector3] = []
+		for j: int in 5:
+			var angle := j * (0.304 if i % 4 == 0 else 0.174)
+			tick.append(Vector3(1.88 + 0.058 * i, 0.138 * sin(angle), 0.138 * cos(angle)))
+		k.tube(tick, 0.012, SHADOW, 5)
+
+
+static func _grip(k: RoundKit) -> void:
+	k.lathe([Vector2(0, 2.354), Vector2(0.141, 2.354), Vector2(0.186, 2.418),
+		Vector2(0.184, 2.634), Vector2(0.165, 2.681), Vector2(0.21, 2.726),
+		Vector2(0.211, 2.836), Vector2(0.174, 2.942), Vector2(0.168, 3.205),
+		Vector2(0.187, 3.594), Vector2(0.176, 3.861), Vector2(0.209, 3.998),
+		Vector2(0.207, 4.101), Vector2(0.176, 4.181), Vector2(0.142, 4.2), Vector2(0, 4.2)],
+		[SHADOW, HONEY, BRASS, HONEY, DARK, CLAY, CHESTNUT, PLUM, PLUM, PLUM, CHESTNUT, CLAY, BRASS, HONEY, DARK],
+		Vector3.ZERO, AXLE, 16)
+	for i: int in 12:
+		var ridge := Vector3.BACK.rotated(Vector3.RIGHT, TAU * i / 12.0) * 0.179
+		k.rod(ridge + Vector3.RIGHT * 2.439, ridge + Vector3.RIGHT * 2.609, 0.019, HONEY, 6)
+	# Raised winding follows the swell of the grip.
+	var winding: Array[Vector3] = []
+	for i: int in 61:
+		var t := i / 60.0
+		var r := 0.171 + 0.013 * sin(PI * t)
+		var angle := t * TAU * 5.0
+		winding.append(Vector3(2.918 + t, r * cos(angle), r * sin(angle)))
+	k.tube(winding, 0.022, CLAY, 6)
