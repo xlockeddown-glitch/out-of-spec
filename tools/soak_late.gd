@@ -318,7 +318,7 @@ static func building(farmer: RefCounted) -> void:
 		for step: int in range(1, 9):
 			var to := Vector3i(origin.x + step, 0, origin.y + 1)
 			if GameState.preview_structure(to, str(record["kind"]), int(record["rot"]), farmer.who, origin) == "":
-				if await farmer.act(&"move_structure", [here, to, int(record["rot"])]):
+				if await farmer.act(&"move_structure", [here, to, int(record["rot"]), record.kind, record.get("day_built", 0)]):
 					here = to
 				break
 		if origins.size() > 12:

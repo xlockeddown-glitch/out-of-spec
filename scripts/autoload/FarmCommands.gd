@@ -137,7 +137,7 @@ const PANEL_TARGETS: Array[StringName] = [&"complete_job", &"move_decor", &"remo
 const SCORED: Array[StringName] = [&"calibrate_at_bench", &"slot_spool_into_relay", &"service_wheels", &"setup_tractor", &"setup_robot", &"calibrate_ride"]
 
 ## Commands with their own checks or arguments before calling the farm.
-const DONE_HERE: Array[StringName] = [&"use_walk_aid", &"remove_structure", &"plant_crop", &"hydro_plant"]
+const DONE_HERE: Array[StringName] = [&"use_walk_aid", &"remove_structure", &"move_structure", &"plant_crop", &"hydro_plant"]
 
 ## What the game answered a request of the player at this screen, a refusal from it too
 ## (one that never left a guest's screen is not said). For what only listens: the sounds.
@@ -611,6 +611,8 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 
 ## Keep the cell for reach, even when it was the far end of a building.
 func remove_structure(cell: Vector3i, expected_origin: Vector3i, expected_kind: String, player_id: String) -> String:
+	if cell.y != 0:
+		return "Nothing is built here."
 	var farm := _farm()
 	var origin := Structures.find_origin(Vector2i(cell.x, cell.z), farm.structures)
 	if origin == Structures.NO_ORIGIN:
@@ -618,6 +620,17 @@ func remove_structure(cell: Vector3i, expected_origin: Vector3i, expected_kind: 
 	if expected_origin != Vector3i(origin.x, 0, origin.y) or farm.structures[origin].kind != expected_kind:
 		return "The building changed. Try again."
 	return farm.remove_structure(cell, player_id)
+
+
+## The source of a carry is its origin. Another piece may cover it by the time we hear.
+func move_structure(from_cell: Vector3i, to_cell: Vector3i, rot: int, expected_kind: String, day_built: int, player_id: String) -> String:
+	if from_cell.y != 0 or to_cell.y != 0:
+		return "Nothing can be built here."
+	var farm := _farm()
+	var record: Dictionary = farm.structures.get(Vector2i(from_cell.x, from_cell.z), {})
+	if record.is_empty() or record.kind != expected_kind or record.get("day_built", 0) != day_built:
+		return "The building changed. Try again."
+	return farm.move_structure(from_cell, to_cell, rot, player_id)
 
 
 ## The price at the press is only a check. The farm still works out what to take.
@@ -634,7 +647,7 @@ func plant_crop(cell: Vector3i, crop_id: String, offset_steps: int, shown_cost: 
 func hydro_plant(slot: int, crop_id: String, shown_seeds: int, player_id: String) -> String:
 	var farm := _farm()
 	var crop: Dictionary = DataManager.get_record(&"hydro_crops", crop_id, "crops")
-	if shown_seeds != int(HydroRules.needs(farm, crop).get(HydroRules.SEED, 0)):
+	if not crop.is_empty() and shown_seeds != int(HydroRules.needs(farm, crop).get(HydroRules.SEED, 0)):
 		return "The seed count changed. Try again."
 	return farm.hydro_plant(slot, crop_id, player_id)
 
@@ -653,9 +666,7 @@ func use_walk_aid(area_id: String, object_id: String, player_id: String) -> Stri
 func is_within_reach(action: StringName, arguments: Array, player_id: String = "") -> bool:
 	var moving := action == &"move_structure"
 	var placing := action == &"place_structure"
-	if (moving or placing) and (arguments.size() != 3 or not arguments[0] is Vector3i
-			or not arguments[2] is int or (moving and not arguments[1] is Vector3i)
-			or (placing and (not arguments[1] is String or arguments[1] == ""))):
+	if (moving or placing) and (problem(action, arguments) != "" or (placing and arguments[1] == "")):
 		return false
 	if not action in AT_CELL or arguments.is_empty() or not arguments[0] is Vector3i:
 		return true

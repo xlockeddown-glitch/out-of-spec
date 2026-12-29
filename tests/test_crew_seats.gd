@@ -314,22 +314,30 @@ func test_rover_leaving_farm_drops_passengers_on_foot() -> String:
 
 
 func test_a_driver_disconnect_drops_the_passenger_clear_of_a_wall() -> String:
-	return _drop_beside(Vector3(31, 0, 31), true)
+	return _drop_beside(Vector3(31, 0, 31), "wall")
 
 
 func test_a_driver_disconnect_drops_the_passenger_clear_of_brams_front_post() -> String:
 	# FrontL in the rotated bay frame is at (17.2, 0.1). Approach along the bay.
-	return _drop_beside(Vector3(17.2, 0, 0.1), false)
+	return _drop_beside(Vector3(17.2, 0, 0.1), "post")
 
 
-func _drop_beside(blocked: Vector3, wall: bool) -> String:
+func test_off_farm_drops_avoid_buildings_and_parked_vehicles() -> String:
+	for obstacle: String in ["fence", "cart", "rover"]:
+		var problem := _drop_beside(Vector3(31, 0, 31), obstacle)
+		if problem != "":
+			return obstacle + ": " + problem
+	return ""
+
+
+func _drop_beside(blocked: Vector3, obstacle: String) -> String:
 	var all := _pair()
 	var host: Node = all[0]
 	var gs: Node = all[2]
 	var walkers: Node = all[4]
 	var rid: String = gs.rover_for("player_2")
 	var slot: int = walkers.passenger_slot("player_1", rid)
-	var turn := Basis.IDENTITY if wall else Basis(Vector3.UP, -PI / 2.0)
+	var turn := Basis(Vector3.UP, -PI / 2.0) if obstacle == "post" else Basis.IDENTITY
 	var middle := blocked - turn * FarmWalkers.seat_spots(slot)[0]
 	middle.y = Terrain.height(GolfCart.flat(middle), gs.dug)
 	gs.park_rover(rid, Transform3D(turn, middle))
@@ -337,14 +345,27 @@ func _drop_beside(blocked: Vector3, wall: bool) -> String:
 	if walkers.ride("player_1", rid) != "":
 		return _end("The host could not board the guest tractor.")
 	var cell := Terrain.cell_at(GolfCart.flat(blocked))
-	if wall:
-		gs.stone_pieces[cell] = StonePieces.WALL
+	var half := Vector2.ONE * Terrain.CELL_M * 0.5
+	match obstacle:
+		"wall":
+			gs.stone_pieces[cell] = StonePieces.WALL
+		"post":
+			half = Vector2.ONE * 0.3
+		"fence":
+			gs.structures[cell] = { "kind": "fence", "rot": 0 }
+			half *= 0.92
+		"cart":
+			gs.carts["player_1"] = { "at": Transform3D(Basis.IDENTITY, blocked), "used": 0.0 }
+			half = GolfCart.flat(GolfCart.SIZE) * 0.5
+		"rover":
+			blocked.x += 0.5
+			gs.park_rover(gs.ROVER, Transform3D(Basis.IDENTITY, blocked))
+			half = GolfCart.ROVER_HALF
 	host.player_left.emit("player_2")
 	if not walkers.out.has("player_1"):
 		return _end("The passenger did not get out.")
 	var at: Vector3 = walkers.spot(walkers.out["player_1"])
-	var half := Terrain.CELL_M * 0.5 if wall else 0.3
-	var gap := (GolfCart.flat(at - blocked).abs() - Vector2.ONE * half).max(Vector2.ZERO)
+	var gap := (GolfCart.flat(at - blocked).abs() - half).max(Vector2.ZERO)
 	if gap.length() < Walker.RADIUS_M or at.distance_to(middle) > WalkersScript.REACH_M:
 		return _end("Dropped at %s beside the obstacle at %s." % [at, blocked])
 	return _end("")
@@ -402,11 +423,10 @@ func test_riding_is_not_saved_and_load_starts_clean() -> String:
 	return _end("")
 
 
-func test_prompts_and_seated_visual_in_farm_scene() -> String:
+func _in_farm_scene(check: Callable) -> String:
 	var held: Dictionary = SaveGame.snapshot()
 	var saved_local: String = GameState.local_player_id
 	var saved_guest: bool = FarmCommands.guest
-	var problem: String = ""
 
 	GameState.local_player_id = "player_1"
 	FarmCommands.guest = false
@@ -419,9 +439,26 @@ func test_prompts_and_seated_visual_in_farm_scene() -> String:
 	var farm: Node = FarmScene.instantiate()
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
 	tree.root.add_child(farm)
-	var walkers: FarmWalkers = farm.get(&"_walkers") as FarmWalkers
 	var guest_rover: RoverController = farm.call(&"rover_node_for_id", guest_rover_id) as RoverController
 
+	var problem: String = await check.call(farm, guest_id, guest_rover)
+	CoopWalkers.forget()
+	tree.root.remove_child(farm)
+	farm.free()
+	FarmCommands.guest = saved_guest
+	GameState.local_player_id = saved_local
+	var restored := SaveGame.restore(held)
+	return _end(problem if problem != "" else restored)
+
+
+func test_prompts_and_seated_visual_in_farm_scene() -> String:
+	return await _in_farm_scene(_check_seats)
+
+
+func _check_seats(farm: Node, guest_id: String, guest_rover: RoverController) -> String:
+	var problem := ""
+	var guest_rover_id := guest_rover.rover_id
+	var walkers: FarmWalkers = farm._walkers
 	# Put local player on foot beside guest's rover (far from own rover).
 	CoopWalkers.out["player_1"] = [4.5, 0.05, 0.0, 0.0, 0.0]
 	walkers._physics_process(0.016)
@@ -468,14 +505,48 @@ func test_prompts_and_seated_visual_in_farm_scene() -> String:
 			problem = "The friend on foot must use the standing pose."
 		elif walkers.camera.target != rider_model:
 			problem = "Camera must follow the seated rider on the rover."
+	return problem
 
-	CoopWalkers.forget()
-	tree.root.remove_child(farm)
-	farm.free()
-	FarmCommands.guest = saved_guest
-	GameState.local_player_id = saved_local
-	SaveGame.restore(held)
-	return _end(problem)
+
+func test_driver_disconnect_in_the_live_farm_scene() -> String:
+	return await _in_farm_scene(_live_drops)
+
+
+func _live_drops(farm: Node, driver: String, rover: RoverController) -> String:
+	var walkers: FarmWalkers = farm._walkers
+	if CoopWalkers.farm_walkers != walkers:
+		return "The host must use the live farm for passenger drops."
+	var world := farm.get_node("WorldView/WorldViewport/World")
+	var post: CollisionShape3D = world.get_node("BramBay/Visual/Frame/FrontL")
+	var pieces: StonePiecesView = world.get_node("StonePieces")
+	var cell := Vector2i(15, 15)
+	GameState.stone_pieces[cell] = StonePieces.WALL
+	GameState.stone_changed.emit()
+	var wall: CollisionShape3D = pieces._pieces[cell].get_child(0)
+	for obstacle: CollisionShape3D in [wall, post]:
+		CoopWalkers.out.erase("player_1")
+		var turn := Basis(Vector3.UP, -PI / 2.0) if obstacle == post else Basis.IDENTITY
+		var first := FarmWalkers.seat_spots(CoopWalkers.passenger_slot("player_1", rover.rover_id))[0]
+		var middle := obstacle.global_position - turn * first
+		middle.y = Terrain.height(GolfCart.flat(middle), GameState.dug)
+		rover.global_transform = Transform3D(turn, middle)
+		GameState.park_rover(rover.rover_id, rover.global_transform)
+		await farm.get_tree().physics_frame
+		await farm.get_tree().physics_frame
+		# Board after physics has the bodies. A tick without the driver would drop us early.
+		CoopWalkers.stand("player_1", middle - turn.x * 2.0)
+		if CoopWalkers.ride("player_1", rover.rover_id) != "":
+			return "The passenger could not board the guest tractor."
+		var expected := walkers._ground_spot(rover, "player_1")
+		CoopSession.player_left.emit(driver)
+		if not CoopWalkers.out.has("player_1") or CoopWalkers.is_riding("player_1"):
+			return "The driver left the passenger in the seat."
+		var at := CoopWalkers.spot(CoopWalkers.out["player_1"])
+		var half := GolfCart.flat((obstacle.shape as BoxShape3D).size) * 0.5
+		var gap := (GolfCart.flat(obstacle.to_local(at)).abs() - half).max(Vector2.ZERO)
+		if gap.length() < Walker.RADIUS_M or not at.is_equal_approx(expected) or at.distance_to(middle) > CoopWalkers.REACH_M:
+			return "Expected the clear hop off at %s beside %s, got %s." % [expected, obstacle.get_path(), at]
+	return ""
 
 
 func test_crew_reports_a_stopped_loan_to_the_third_player() -> String:

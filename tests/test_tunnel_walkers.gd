@@ -436,7 +436,8 @@ func test_on_foot_below_only_the_rover_s_commands_need_boarding() -> String:
 		var reason: String = commands.execute("player_2", ask[0], ask[1])
 		if reason == "" or (reason == WalkersScript.REFUSAL) != (ask[0] == &"move_rover"):
 			return _end_with("Only driving needs boarding. %s got %s" % [ask[0], reason])
-	if commands.is_within_reach(&"remove_structure", [Vector3i.ZERO], "player_2"):
+	var remove := [Vector3i.ZERO, Vector3i.ZERO, "fence"]
+	if commands.problem(&"remove_structure", remove) != "" or commands.is_within_reach(&"remove_structure", remove, "player_2"):
 		return _end_with("A tunnel walker has no reach to a farm cell")
 	if not mine.is_in_zone("player_2") or state.rover_depth != 1 or state.rover_zone != ZONE:
 		return _end_with("A refused command changes nothing")

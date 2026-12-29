@@ -188,7 +188,9 @@ func test_two_trays_cannot_trade_the_last_pepper_for_extra_seed_without_asking()
 	var crop := _crop("vent_pepper")
 	var shown := int(HydroRules.needs(farm, crop)[HydroRules.SEED])
 	var problem := ""
-	if commands.execute(ME, &"hydro_plant", [0, crop.id, shown]) != "":
+	if commands.execute(ME, &"hydro_plant", [0, "no_such_crop", shown]) != "Unknown crop.":
+		problem = "An unknown crop must be refused before comparing seed counts."
+	elif commands.execute(ME, &"hydro_plant", [0, crop.id, shown]) != "":
 		problem = "The first tray should take the pepper."
 	elif commands.execute(GUEST, &"hydro_plant", [1, crop.id, shown]) == "" or not HydroRules.tray(farm, 1).is_empty():
 		problem = "The second tray should ask before using extra seed."
@@ -381,6 +383,23 @@ func test_the_tray_screen_takes_focus_and_says_what_a_planting_needs() -> String
 			problems.append("The planting line should say '%s': '%s'." % [part, ui._planting.text])
 	if not ui._crops.text.contains("Vent Pepper"):
 		problems.append("A found spice should be named: '%s'." % ui._crops.text)
+	# A teammate used the last pepper between the last refresh and the press.
+	var cache: Array = _cache_items()["vent_pepper"]
+	GameState.walk_areas = { cache[0]: { "levers": [], "looted": [cache[1]] } }
+	GameState.walk_collectibles.erase("vent_pepper")
+	var sent: Array = []
+	var guest := FarmCommands.guest
+	var remote := FarmCommands.remote
+	FarmCommands.guest = true
+	FarmCommands.remote = func(action: StringName, args: Array) -> String:
+		sent.append([action, args])
+		return "Try again."
+	ui._plant.pressed.emit()
+	ui._plant.pressed.emit()  # The answer refreshed the line.
+	FarmCommands.remote = remote
+	FarmCommands.guest = guest
+	if sent != [[&"hydro_plant", [0, "tray_vent_pepper", 1]], [&"hydro_plant", [0, "tray_vent_pepper", 1 + HydroRules.REGROW_SEEDS]]]:
+		problems.append("The tray must send each count as last shown. Sent %s." % [sent])
 	for index: int in ui._treatments.item_count:
 		if ui._treatments.get_item_metadata(index).id == PACK:
 			ui._treatments.select(index)

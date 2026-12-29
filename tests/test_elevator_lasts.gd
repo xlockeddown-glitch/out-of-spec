@@ -365,6 +365,40 @@ func test_two_plantings_from_one_free_quote_cannot_take_an_advance() -> String:
 	return problem
 
 
+func test_the_uplink_keeps_the_seed_and_price_from_the_press() -> String:
+	var errand: RefCounted = preload("res://tests/test_earn_tractor.gd").new()
+	return errand._on_the_farm(GameState.TRACTOR_JOB_DONE, func(farm: Node) -> String:
+		CoopWalkers.out.erase(HOST)
+		var rover: RoverController = farm._rover
+		var cell := Vector3i.ZERO
+		rover.global_position = rover.soil_grid.to_global(rover.soil_grid.map_to_local(cell))
+		GameState.plantings.erase(cell)
+		GameState.tilled_cells[cell] = true
+		GameState.soil_tilled.emit(cell)
+		GameState.elevator_state = _b._books._with("top", ["seeds"], 0)
+		GameState.seed_crop_id = CROP
+		GameState.planting_offset_steps = 1
+		rover.queue_command(RoverController.Command.PLANT)
+		GameState.planting_offset_steps = -1
+		rover.queue_command(RoverController.Command.TILL)
+		GameState.elevator_state.seeds = 1
+		GameState.seed_crop_id = "lensberry"
+		GameState.planting_offset_steps = 0
+		var sent: Array = []
+		var remote := FarmCommands.remote
+		FarmCommands.guest = true
+		FarmCommands.remote = func(action: StringName, args: Array) -> String:
+			sent.append([action, args])
+			return "Try again."
+		rover._uplink_clock += rover.get_current_lag() + 1.0
+		rover._deliver_uplink()
+		FarmCommands.remote = remote
+		FarmCommands.guest = false
+		if sent != [[&"plant_crop", [cell, CROP, 1, 17]], [&"plant_crop", [cell, CROP, -1, 17]]]:
+			return "Plant and till must keep their own quotes. Sent %s." % [sent]
+		return "")
+
+
 func test_another_crop_takes_no_seed_and_pays() -> String:
 	var gs: FarmScript = _crops_farm()
 	gs.elevator_state = _b._books._with("top", ["seeds"], 7)

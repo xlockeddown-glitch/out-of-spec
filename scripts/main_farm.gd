@@ -80,6 +80,7 @@ var _build_kind: String = "fence"
 var _build_rot: int = 0
 var _build_carrying: bool = false
 var _build_carry: Vector2i = Structures.NO_ORIGIN
+var _build_record: Dictionary = {}
 ## On foot, the build cell is this far in front of the walker [PLACEHOLDER].
 const BUILD_AHEAD_M: float = 2.0
 ## The ghost's rule check reruns at least this often [PLACEHOLDER].
@@ -3152,8 +3153,18 @@ func _build_origin(target: Vector2i, kind: String, rot: int) -> Vector2i:
 	return Structures.placement_origin(target, kind, rot, forward)
 
 
+func _lost_carry() -> bool:
+	if not _build_carrying:
+		return false
+	var current: Dictionary = GameState.structures.get(_build_carry, {})
+	if current.get("kind", "") != _build_kind:
+		return true
+	# The host keeps the original record. FarmSync gives guests fresh copies.
+	return current != _build_record if FarmCommands.guest else not is_same(current, _build_record)
+
+
 func _update_build_preview() -> void:
-	if _build_carrying and not GameState.structures.has(_build_carry):
+	if _lost_carry():
 		_build_carrying = false
 		_build_on = false  # A lost move must never turn into a purchase.
 	if _structures_view == null:
@@ -3165,10 +3176,7 @@ func _update_build_preview() -> void:
 	var at: Vector2i = _build_cell()
 	var kind: String = _build_kind
 	var rot: int = _build_rot
-	var skip: Vector2i = Structures.NO_ORIGIN
-	if _build_carrying:
-		kind = _carried_build_kind()
-		skip = _build_carry
+	var skip := _build_carry if _build_carrying else Structures.NO_ORIGIN
 	at = _build_origin(at, kind, rot)
 	# The full rule check is not cheap: rerun it when the target changes, else
 	# only every BUILD_RECHECK_MS (rovers and walkers move on their own).
@@ -3268,12 +3276,8 @@ func _build_remove_or_repair(event: InputEvent) -> void:
 	_update_build_preview()
 
 
-func _carried_build_kind() -> String:
-	return str(GameState.structures.get(_build_carry, {}).get("kind", _build_kind))
-
-
 func _build_place() -> void:
-	if _build_carrying and not GameState.structures.has(_build_carry):
+	if _lost_carry():
 		_update_build_preview()
 		return
 	if not _build_stopped():
@@ -3281,8 +3285,9 @@ func _build_place() -> void:
 		return
 	var at: Vector2i = _build_cell()
 	if _build_carrying:
-		at = _build_origin(at, _carried_build_kind(), _build_rot)
-		var moved: String = await FarmCommands.request(&"move_structure", [Vector3i(_build_carry.x, 0, _build_carry.y), Vector3i(at.x, 0, at.y), _build_rot])
+		at = _build_origin(at, _build_kind, _build_rot)
+		var moved: String = await FarmCommands.request(&"move_structure", [Vector3i(_build_carry.x, 0, _build_carry.y),
+			Vector3i(at.x, 0, at.y), _build_rot, _build_kind, _build_record.get("day_built", 0)])
 		if not is_inside_tree():
 			return
 		if moved != "":
@@ -3305,6 +3310,7 @@ func _build_place() -> void:
 			return
 		_build_carrying = true
 		_build_carry = existing
+		_build_record = rec
 		_build_kind = str(rec.get("kind", _build_kind))
 		_build_rot = int(rec.get("rot", 0))
 		_hud.push_log("BUILD: carry it, then place it.")

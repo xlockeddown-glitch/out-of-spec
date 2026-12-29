@@ -80,11 +80,11 @@ func _arguments(action: StringName, at: Vector3i) -> Array:
 		&"remove_structure":
 			return [at, at, "fence"]
 		&"move_structure":
-			return [at, at + Vector3i(1, 0, 1), 0]
+			return [at, at + Vector3i(1, 0, 1), 0, "fence", 0]
 		&"plant_crop":
-			return [at, "", 0]
+			return [at, "", 0, GameState.seed_cost(GameState.current_seed())]
 		&"adjust_setpoint":
-			return [at, 0.0]
+			return [at, 0]
 	return [at]
 
 
@@ -129,7 +129,10 @@ func test_an_away_guest_is_refused_every_build_over_the_link() -> String:
 	if gs.structures != structures or gs.stone_pieces != pieces or gs.stone != 99 or gs.credits != 999:
 		problems.append("Refused builds must change nothing on the farm.")
 	for action: StringName in NOT_BUILDS:
-		if not host.commands.is_within_reach(action, _arguments(action, at), GUEST_ID):
+		var args := _arguments(action, at)
+		if host.commands.problem(action, args) != "":
+			problems.append("Reach must use a complete %s request." % action)
+		if not host.commands.is_within_reach(action, args, GUEST_ID):
 			problems.append("%s is not a build: an away rover must not refuse it here." % action)
 	# A rover whose place is not known is still away: the refusal does not lean on the place.
 	gs.rover_transforms.erase(gs.rover_for(GUEST_ID))
@@ -227,7 +230,8 @@ func test_an_on_foot_guest_whose_rover_is_away_builds_where_they_stand() -> Stri
 	for action: StringName in [&"place_structure", &"move_structure", &"remove_structure", &"repair_structure", &"upgrade_structure"]:
 		if not host.commands.is_within_reach(action, _arguments(action, at), GUEST_ID):
 			problems.append("%s on foot beside the cell must be in reach though the rover is away." % action)
-	if host.commands.is_within_reach(&"remove_structure", [at + Vector3i(40, 0, 0)], GUEST_ID):
+	var far := _arguments(&"remove_structure", at + Vector3i(40, 0, 0))
+	if host.commands.problem(&"remove_structure", far) != "" or host.commands.is_within_reach(&"remove_structure", far, GUEST_ID):
 		problems.append("On foot, a cell far from where the guest stands must be out of reach.")
 	var removed: String = str(_send(guest, &"remove_structure", _arguments(&"remove_structure", at)))
 	if removed != "" or gs.structures.has(cell):

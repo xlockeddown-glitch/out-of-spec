@@ -85,10 +85,10 @@ class UplinkFrame:
 class UplinkCommand:
 	var sent_at: float
 	var command: int
-	## Seed selected when a TILL was sent, so switching seeds while the
+	## Seed selected when TILL or PLANT was sent, so switching seeds while the
 	## command is in flight doesn't change what gets planted.
 	var seed_id: String
-	## Planting offset (set point steps) selected when a TILL was sent.
+	## Planting offset (set point steps) at the same press.
 	var offset_steps: int
 	var shown_cost: int
 	## The soil under the rover or the dig in front when the key was pressed.
@@ -467,8 +467,8 @@ func set_rover_id(new_id: String) -> void:
 	_show_place()
 
 
-## Queue a one-shot command. It executes after the current uplink lag. A TILL
-## carries `seed_id` and `offset_steps`, or the current ones if no seed is given.
+## Queue a one-shot command. It executes after the current uplink lag. TILL and PLANT
+## carry `seed_id` and `offset_steps`, or the current ones if no seed is given.
 func queue_command(command: Command, seed_id: String = "", offset_steps: int = 0) -> void:
 	if _can_send_command():
 		_commands.append(_make_command(command, seed_id, offset_steps))
@@ -479,7 +479,7 @@ func _can_send_command() -> bool:
 
 
 func _make_command(command: Command, seed_id: String = "", offset_steps: int = 0) -> UplinkCommand:
-	if command == Command.TILL and seed_id == "":
+	if command in [Command.PLANT, Command.TILL] and seed_id == "":
 		seed_id = GameState.current_seed()
 		offset_steps = GameState.planting_offset_steps
 	var sent := UplinkCommand.new(_uplink_clock, command, seed_id, offset_steps)
