@@ -172,6 +172,20 @@ static func _pave(k: RoundKit, count: int, joins: int) -> void:
 		k.skin_from(rows, [SAND, SAND.darkened(0.16)], cell + Vector3.DOWN)
 
 
+## The low eight bits mark joined edges. Six more per edge keep the downhill
+## cleat lengths in the same key, rounded to half meters for mesh sharing.
+const DROP_STEP_M := 0.5
+
+
+static func join_edge(edge: int, drop: float) -> int:
+	var steps := clampi(roundi(drop / DROP_STEP_M), 0, 63)
+	return (1 << edge) | (steps << (8 + 6 * edge))
+
+
+static func _drop(joins: int, edge: int) -> float:
+	return ((joins >> (8 + 6 * edge)) & 63) * DROP_STEP_M
+
+
 static func _fence(k: RoundKit, spans: int, step: int, joins: int) -> void:
 	var width := 2.53 if spans == 3 else 0.68
 	var posts: Array[float] = []
@@ -185,14 +199,15 @@ static func _fence(k: RoundKit, spans: int, step: int, joins: int) -> void:
 		elif i + 1 < spans:
 			posts.append(lerpf(-width, width, (i + 1.0) / spans))
 		for side: int in 2:
-			if joins & (4 << (side + 2 * i)):
-				_link(k, Vector3.RIGHT * x, Vector3.BACK * (side * 2 - 1), step)
+			var edge := 2 + side + 2 * i
+			if joins & (1 << edge):
+				_link(k, Vector3.RIGHT * x, Vector3.BACK * (side * 2 - 1), step, _drop(joins, edge))
 	if ends and (joins & 2) == 0:
 		posts.append(width)
 	if joins & 1:
-		_link(k, Vector3.RIGHT * posts[0], Vector3.LEFT, step)
+		_link(k, Vector3.RIGHT * posts[0], Vector3.LEFT, step, _drop(joins, 0))
 	if joins & 2:
-		_link(k, Vector3.RIGHT * posts[-1], Vector3.RIGHT, step)
+		_link(k, Vector3.RIGHT * posts[-1], Vector3.RIGHT, step, _drop(joins, 1))
 	for i: int in posts.size():
 		var x := posts[i]
 		k.lathe([Vector2(0.153, 0.06), Vector2(0.14, 0.69), Vector2(0.182, 0.73),
@@ -210,11 +225,12 @@ static func _fence(k: RoundKit, spans: int, step: int, joins: int) -> void:
 					Vector3(0, 75 * side + j * 105, 26 + j * 12))
 
 
-## Pair the ends with short upright cleats so a step in the ground still joins.
-static func _link(k: RoundKit, at: Vector3, way: Vector3, step: int) -> void:
+## The octagons meet face to face. Only the higher cleat extends down.
+static func _link(k: RoundKit, at: Vector3, way: Vector3, step: int, drop: float) -> void:
 	_rails(k, at, at + way, step, true)
-	k.lathe([Vector2(0, 0.247), Vector2(0.111, 0.288), Vector2(0.111, 0.783), Vector2(0, 0.821)],
-		[BARK, WOOD, HONEY], at + way * 0.896, Vector3.ZERO, 8)
+	var inset := 0.111 * cos(PI / 8.0)
+	k.lathe([Vector2(0, 0.247 - drop), Vector2(0.111, 0.288 - drop), Vector2(0.111, 0.783), Vector2(0, 0.821)],
+		[BARK, WOOD, HONEY], at + way * (1.0 - inset), Vector3.ZERO, 8)
 
 
 ## Rail ends meet on the same six points, even between straight and turning pieces.

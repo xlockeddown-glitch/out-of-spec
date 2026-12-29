@@ -16,7 +16,8 @@ const NIGHT_UNTIL: float = 6.0
 
 var _nodes: Dictionary[Vector2i, Node3D] = {}
 var _shown: Dictionary[Vector2i, String] = {}
-var _cells: Dictionary[Vector2i, String] = {}
+var _paths: Dictionary[Vector2i, bool] = {}
+var _fence_ground: Dictionary[Vector2i, float] = {}
 var _previews: Dictionary[bool, StandardMaterial3D] = {}
 var _ghost: Node3D
 var _ghost_key: String = ""
@@ -48,14 +49,21 @@ class Press extends Inspectable:
 
 ## Draws what changed. Gone structures are freed at once.
 func refresh(terrain_changed: bool = false) -> void:
-	_cells.clear()
+	_paths.clear()
+	_fence_ground.clear()
 	for origin: Vector2i in GameState.structures:
 		var rec: Dictionary = GameState.structures[origin]
 		var kind := str(rec.get("kind", ""))
 		var family := Structures.family_of(kind)
-		if family in ["fence", "path"]:
-			for cell: Vector2i in Structures.footprint(origin, kind, int(rec.get("rot", 0))):
-				_cells[cell] = family
+		var rot := int(rec.get("rot", 0))
+		if family == "fence":
+			# Every cell of a long fence stands at the height of its middle post.
+			var ground := Terrain.height(_center(origin, Structures.footprint_size(kind, rot)), GameState.dug)
+			for cell: Vector2i in Structures.footprint(origin, kind, rot):
+				_fence_ground[cell] = ground
+		elif family == "path":
+			for cell: Vector2i in Structures.footprint(origin, kind, rot):
+				_paths[cell] = true
 	if _ghost != null:
 		_ghost_key = "refresh"
 	var gone: Array[Vector2i] = []
@@ -69,7 +77,8 @@ func refresh(terrain_changed: bool = false) -> void:
 		var kind := str(rec.get("kind", ""))
 		var rot := int(rec.get("rot", 0))
 		var wear := int(rec.get("wear", 0))
-		var sig := "%s|%d|%d|%d" % [kind, rot, StructureArt.age(kind, wear), _joins(origin, kind, rot)]
+		var joins := _joins(origin, kind, rot, _fence_ground.get(origin, 0.0))
+		var sig := "%s|%d|%d|%d" % [kind, rot, StructureArt.age(kind, wear), joins]
 		if _shown.get(origin, "") == sig and _nodes.has(origin):
 			if not terrain_changed:
 				continue
@@ -128,7 +137,7 @@ func _drop(origin: Vector2i) -> void:
 
 
 ## In local order: the two ends, then the two sides of each cell along the run.
-func _joins(origin: Vector2i, kind: String, rot: int) -> int:
+func _joins(origin: Vector2i, kind: String, rot: int, ground: float) -> int:
 	var family := Structures.family_of(kind)
 	if family not in ["fence", "path"]:
 		return 0
@@ -136,17 +145,18 @@ func _joins(origin: Vector2i, kind: String, rot: int) -> int:
 	var along := Vector2i.UP if rot == 1 else Vector2i.RIGHT
 	var across := Vector2i.RIGHT if rot == 1 else Vector2i.DOWN
 	var first := origin + Vector2i.DOWN * (count - 1) if rot == 1 else origin
-	var mask := 0
-	if _cells.get(first - along, "") == family:
-		mask |= 1
-	if _cells.get(first + along * count, "") == family:
-		mask |= 2
+	var neighbors: Array[Vector2i] = [first - along, first + along * count]
 	for i: int in count:
 		var here := first + along * i
-		if _cells.get(here - across, "") == family:
-			mask |= 4 << (2 * i)
-		if _cells.get(here + across, "") == family:
-			mask |= 8 << (2 * i)
+		neighbors.append(here - across)
+		neighbors.append(here + across)
+	var mask := 0
+	for i: int in neighbors.size():
+		var cell := neighbors[i]
+		if family == "fence" and _fence_ground.has(cell):
+			mask |= StructureArt.join_edge(i, ground - _fence_ground[cell])
+		elif family == "path" and _paths.has(cell):
+			mask |= 1 << i
 	return mask
 
 
@@ -191,7 +201,7 @@ func _build(origin: Vector2i, kind: String, rot: int, wear: int, ghost: bool, ok
 		guide.material_override = _preview(ok)
 		node.add_child(guide)
 	else:
-		StructureArt.add(node, kind, rot, wear, _joins(origin, kind, rot), ground - fall.x, _preview(ok) if ghost else null)
+		StructureArt.add(node, kind, rot, wear, _joins(origin, kind, rot, ground), ground - fall.x, _preview(ok) if ghost else null)
 	if Structures.is_light(kind) and not ghost:
 		var lamp := OmniLight3D.new()
 		lamp.name = "Lamp"

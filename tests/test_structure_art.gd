@@ -98,6 +98,8 @@ func test_drawn_vertices_at_each_turn_and_stage() -> String:
 	var view := StructuresView.new()
 	var errors := PackedStringArray()
 	var masks := Masks.new()
+	# Turn slightly so an end view still shows the length of a fence or a path.
+	var side := Basis(Vector3.UP, deg_to_rad(20)).scaled(Vector3.ONE * 32)
 	for rot: int in 2:
 		var seen: Dictionary[String, Dictionary] = {}
 		for kind: String in Structures.kinds():
@@ -118,12 +120,13 @@ func test_drawn_vertices_at_each_turn_and_stage() -> String:
 						fresh = points
 						var base := built.position - Vector3.UP * Structures.height_of(kind) * 0.5
 						var centered := Transform3D(Basis.IDENTITY, -base) * faces
-						var outline := masks._outline(centered, Basis.IDENTITY.scaled(Vector3.ONE * 32))
+						var outline := masks._outline(centered, side)
 						if outline.is_empty():
 							errors.append("Empty side view of " + kind)
 						for other: String in seen:
-							if outline == seen[other]:
-								errors.append("Matching outlines of %s and %s." % [kind, other])
+							var difference := masks._difference(outline, seen[other])
+							if difference < 0.1:
+								errors.append("Outlines of %s and %s differ by only %.3f." % [kind, other, difference])
 						seen[kind] = outline
 					elif fresh == points or previous == points:
 						errors.append("Only the color changed on %s at %d." % [kind, wear])
@@ -158,6 +161,24 @@ func test_real_preview_in_both_colors() -> String:
 	return "\n".join(errors)
 
 
+func test_visible_preview_follows_neighbor_changes() -> String:
+	var saved := GameState.structures
+	GameState.structures = {}
+	var view := StructuresView.new()
+	view.set_ghost(CELL, "fence", 0, true, true)
+	var alone := _faces(view._ghost, "Shape")
+	GameState.structures[CELL + Vector2i.RIGHT] = {"kind": "fence"}
+	view.refresh()
+	view.set_ghost(CELL, "fence", 0, true, true)
+	var joined := _faces(view._ghost, "Shape")
+	GameState.structures[CELL] = {"kind": "fence"}
+	view.refresh()
+	var placed := _faces(view._nodes[CELL], "Shape")
+	view.free()
+	GameState.structures = saved
+	return "" if joined != alone and joined == placed else "Preview missed the new fence join."
+
+
 func test_four_hundred_fences_share_their_meshes() -> String:
 	var saved := GameState.structures
 	GameState.structures = {}
@@ -174,20 +195,39 @@ func test_four_hundred_fences_share_their_meshes() -> String:
 	return "" if good else "400 fences used %d shapes." % meshes.size()
 
 
-## Match both rails at the boundary in world space. Stones below them don't count.
+## The six rail vertices are within 0.08 of the center. The cleat rings are outside.
+func _rail_end(faces: PackedVector3Array, edge: Vector3, axis: Vector3, y: float) -> PackedVector3Array:
+	var ring := PackedVector3Array()
+	for p: Vector3 in faces:
+		if absf((p - edge).dot(axis)) <= 0.001 and absf(p.y - y) <= 0.08 and not ring.has(p):
+			ring.append(p)
+	return ring
+
+
 func _meet(a: Node3D, b: Node3D, edge: Vector3, axis: Vector3) -> bool:
 	var near := _faces(a, "Shape")
 	var far := _faces(b, "Shape")
-	for y: float in [0.4, 0.69]:
-		var gap := INF
-		for p: Vector3 in near:
-			if absf(p.y - y) > 0.1 or absf((p - edge).dot(axis)) > 0.03:
-				continue
-			for q: Vector3 in far:
-				gap = minf(gap, p.distance_to(q))
-		if gap > 0.03:
+	for y: float in [0.401, 0.694]:
+		var first := _rail_end(near, edge, axis, y)
+		var second := _rail_end(far, edge, axis, y)
+		if first.size() != 6 or second.size() != 6:
 			return false
+		for p: Vector3 in first:
+			var gap := INF
+			for q: Vector3 in second:
+				gap = minf(gap, p.distance_to(q))
+			if gap > 0.03:
+				return false
 	return true
+
+
+## The bottom of the cleat's flat face is the lowest point on the shared edge.
+func _edge_low(built: Node3D, edge: Vector3, axis: Vector3) -> float:
+	var low := INF
+	for p: Vector3 in _faces(built, "Shape"):
+		if absf((p - edge).dot(axis)) <= 0.001:
+			low = minf(low, p.y)
+	return low
 
 
 func test_join_and_remove_only_touching_pieces_change() -> String:
@@ -227,6 +267,22 @@ func test_join_and_remove_only_touching_pieces_change() -> String:
 		errors.append("Missing turn.")
 	if not _meet(long_run, view._nodes[Vector2i(2, 2)], Vector3(4, 0, 5), Vector3.RIGHT):
 		errors.append("Missing side join.")
+	# The rotated run is downhill from its end neighbor and uphill from its side neighbor.
+	Terrain.level_points[Vector2i(3, 1)] = 1.5
+	Terrain.level_points[Vector2i(3, 5)] = 0.9
+	view.refresh(true)
+	long_run = view._nodes[Vector2i(1, 1)]
+	if not is_equal_approx(_edge_low(view._nodes[Vector2i.RIGHT], Vector3(3, 0, 2), Vector3.BACK), 1.5 + 0.288 - 0.5):
+		errors.append("End cleat missed the long fence's center height.")
+	if not is_equal_approx(_edge_low(long_run, Vector3(4, 0, 5), Vector3.RIGHT), 0.9 + 0.288 - 1.0):
+		errors.append("Side cleat missed the downhill fence.")
+	if not is_equal_approx(_edge_low(long_run, Vector3(3, 0, 2), Vector3.BACK), 0.9 + 0.288):
+		errors.append("Extended the uphill end too.")
+	var mesh := (long_run.get_node("Shape") as MeshInstance3D).mesh
+	Terrain.level_points[Vector2i(3, 5)] = 0.85
+	view.refresh(true)
+	if (view._nodes[Vector2i(1, 1)].get_node("Shape") as MeshInstance3D).mesh != mesh:
+		errors.append("Small slope change used a new fence mesh.")
 	view.free()
 	GameState.structures = saved
 	GameState.dug = dug
