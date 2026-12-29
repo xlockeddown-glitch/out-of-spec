@@ -174,25 +174,32 @@ func _pages(root: Window) -> String:
 			wire.lost = false
 			return null
 		return {"ok": true, "ticket": 77, "xp": 5}
-	for how: String in ["moved", "play", "esc", "pad", "close"]:
+	var pads: Callable = Pads.list
+	for how: String in ["moved", "play", "esc", "pad", "close", "held", "drift"]:
 		FarmCommands.guest = how != "moved"
 		wire.hold = how in ["esc", "close"]
 		wire.sent.clear()
-		var mode := Mode.SHARP if how == "play" else Mode.OFF
+		var mode := Mode.SHARP if how in ["play", "held", "drift"] else Mode.OFF
 		MinigameSettings._config().set_value(MinigameSettings.SECTION, "mode", mode)
 		_stand(GameState, ME, _bowl(GameState))
 		var before := Button.new()
 		root.add_child(before)
 		before.grab_focus()
 		var blocked := RoverController.input_blocked
+		if how in ["held", "drift"]:
+			Pads.list = func() -> Array[int]: return [0] as Array[int]
+			_stick(0.9 if how == "held" else 0.1)
 		var page := DripMarblesUI.new()
 		root.add_child(page)
 		page.set_process(false)
 		page.start(0, GameClock.get_day_index())
 		for frame: int in 4:
 			await root.get_tree().process_frame
-		var problem := _play_page(page, how, wire)
+		var problem := _stick_page(page, how) if how in ["held", "drift"] else _play_page(page, how, wire)
 		page.close()
+		if how in ["held", "drift"]:
+			_stick(0.0)
+			Pads.list = pads
 		if RoverController.input_blocked != blocked or not before.has_focus():
 			problem = "Did not restore input and focus."
 		before.free()
@@ -201,6 +208,25 @@ func _pages(root: Window) -> String:
 		if problem != "":
 			return problem
 	return ""
+
+func _stick(pushed: float) -> void:
+	var push := InputEventJoypadMotion.new()
+	push.axis = JOY_AXIS_LEFT_X
+	push.axis_value = pushed
+	Input.parse_input_event(push)
+	Input.flush_buffered_events()
+
+# A held stick acts only after it is let go. A drifting one never counts as held.
+func _stick_page(page: DripMarblesUI, how: String) -> String:
+	page._process(0.1)
+	if how == "held":
+		_stick(0.95)
+		if page._pick != 0:
+			return "A held stick acted."
+		_stick(0.0)
+		page._process(0.1)
+	_stick(0.9)
+	return "" if page._pick == 1 else "The first push of a %s stick was lost." % how
 
 func _play_page(page: DripMarblesUI, how: String, wire: Dictionary) -> String:
 	var input := Buttons.new()
@@ -293,3 +319,37 @@ func _rolls(page: DripMarblesUI, wire: Dictionary) -> String:
 	if page._pending or page._closed or wire.sent.size() != 3 or wire.sent[1] != wire.sent[2] or wire.sent[1][1][0] != 77:
 		return "Retry changed the ticket, paid twice or closed."
 	return ""
+
+func test_mining_path_bonus() -> String:
+	return _play(_bonus)
+
+# The "More hand mining XP" step raises a bowl's XP once, for its owner only.
+func _bonus(farm: GameStateScript, guest: Node) -> String:
+	var who: String = guest.commands.state.local_player_id
+	farm.skill_picks = {who: ["hand_mining"]}
+	var counts := farm.action_counts.duplicate(true)
+	var raised := false
+	for i: int in 20:
+		var day := GameClock.get_day_index()
+		for id: String in [ME, who]:
+			_stand(farm, id, _bowl(farm))
+			var turn := farm.marble_start(0, day, Mode.OFF, id)
+			if not turn.ok:
+				return turn.reason
+			var row := MarbleRing.deal(farm.world_seed, day, 0, turn.level, turn.mode)
+			var source := DataManager.get_record(&"skills", "marble_" + row.rarity, "xp_sources")
+			var before := farm.skill_xp("hand_mining", id)
+			var paid := farm.marble_finish(turn.ticket, 0, id)
+			var again := farm.marble_finish(turn.ticket, 0, id)
+			var want := roundi(float(source.xp) * SkillPaths.xp(farm, source, id))
+			if not paid.ok or paid.xp != want or again != paid or farm.skill_xp("hand_mining", id) - before != want:
+				return "Paid %s, not %d." % [paid, want]
+			if id == ME and want != int(source.xp):
+				return "The host got a friend's bonus."
+			raised = raised or want > int(source.xp)
+		if raised:
+			break
+		GameClock.elapsed_days += 1
+	if not raised:
+		return "The path never raised a bowl."
+	return "" if farm.action_counts == counts else "The bonus changed an action count."

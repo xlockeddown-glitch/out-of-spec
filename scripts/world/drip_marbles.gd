@@ -158,7 +158,7 @@ static func finish(farm: Node, who: String, ticket: int, picks: int) -> Dictiona
 	book.get_or_add(who, []).append(turn.slot)
 	var before: int = farm.skill_xp("hand_mining", who)
 	var source := DataManager.get_record(&"skills", "marble_" + row.rarity, "xp_sources")
-	farm.give_skill_xp(source.skill, int(source.xp), who)
+	farm.give_skill_xp(source.skill, roundi(float(source.xp) * SkillPaths.xp(farm, source, who)), who)
 	var answer := {"ok": true, "ticket": ticket, "xp": farm.skill_xp("hand_mining", who) - before}
 	farm._marble_answers[who] = answer
 	farm.marble_days_changed.emit()

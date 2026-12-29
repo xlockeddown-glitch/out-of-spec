@@ -35,7 +35,8 @@ func start(slot: int, day: int) -> void:
 	_slot = slot
 	_day = day
 	_mode = MinigameSettings.mode()
-	_axes = {JOY_AXIS_LEFT_X: int(signf(Pads.left_stick().x)), JOY_AXIS_LEFT_Y: int(signf(Pads.left_stick().y))}
+	var held := Pads.left_stick()
+	_axes = {JOY_AXIS_LEFT_X: _way(held.x), JOY_AXIS_LEFT_Y: _way(held.y)}
 	add_child(_sound)
 	var compact := size.y < 480 or size.x < 650
 	var center := _panel.get_parent() as CenterContainer
@@ -121,6 +122,10 @@ func _request() -> void:
 		else:
 			_track.grab_focus()
 	_track.queue_redraw()
+
+# A worn stick that only drifts counts as let go.
+func _way(value: float) -> int:
+	return 0 if absf(value) < DialUI.STICK_REST else int(signf(value))
 
 func _can_pick() -> bool:
 	return _pending and not (_waiting or _retry or _queued or _closed or _rest) and _roll < 0 and _mode != Mode.OFF
