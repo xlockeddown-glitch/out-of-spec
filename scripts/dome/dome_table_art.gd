@@ -12,7 +12,6 @@ const INK := Color("#392e40")
 const SAGE := Color("#91ac80")
 const FACE := Vector3(90, 0, 0)
 
-
 static var _polish: StandardMaterial3D
 static var _glass: StandardMaterial3D
 
@@ -39,7 +38,7 @@ static func _tripod(k: RoundKit) -> void:
 	# A loop of yarn over each scallop.
 	rows.clear()
 	for band: Vector2 in [Vector2(0, 0.486), Vector2(0.99, 0.486), Vector2(1, 0.497),
-			Vector2(0.9, 0.502), Vector2(0.82, 0.502), Vector2(0, 0.502)]:
+			Vector2(0.9, 0.504), Vector2(0.82, 0.504), Vector2(0, 0.504)]:
 		var row := PackedVector3Array()
 		for i: int in 48:
 			var a := TAU * i / 48.0
@@ -52,7 +51,7 @@ static func _tripod(k: RoundKit) -> void:
 		var stitch: Array[Vector3] = []
 		for j: int in range(-2, 3):
 			var r := 1.06 - 0.06 * j * j
-			stitch.append(Vector3(0.222 * r * cos(a + j * 0.074), 0.5, 0.174 * r * sin(a + j * 0.074)))
+			stitch.append(Vector3(0.222 * r * cos(a + j * 0.074), 0.502, 0.174 * r * sin(a + j * 0.074)))
 		k.tube(stitch, 0.006, CREAM, 4)
 
 
@@ -107,8 +106,8 @@ static func _controls(k: RoundKit) -> void:
 	for i: int in 9:
 		var a := (i - 4) * 0.49
 		var ray := Vector3(sin(a), cos(a), 0)
-		k.rod(dial + ray * (0.026 if i % 2 == 0 else 0.032) + Vector3.BACK * 0.014,
-			dial + ray * 0.04 + Vector3.BACK * 0.014, 0.0035, INK, 4)
+		k.rod(dial + ray * (0.026 if i % 2 == 0 else 0.032) + Vector3.BACK * 0.013,
+			dial + ray * 0.04 + Vector3.BACK * 0.013, 0.0035, INK, 4)
 	k.rod(dial + Vector3(-0.005, -0.009, 0.015), dial + Vector3(0.017, 0.03, 0.015), 0.0045, CLAY)
 	k.can(0.026, 0.022, 0.037, INK, Vector3(0.132, 0.067, 0.08), FACE, 10)
 	k.rod(Vector3(0.132, 0.067, 0.119), Vector3(0.127, 0.084, 0.119), 0.005, CREAM, 5)
@@ -117,8 +116,8 @@ static func _controls(k: RoundKit) -> void:
 	k.ball(Vector3.ONE * 0.035, ChetRadio.LAMP, lamp, Vector3.ZERO, 8, RoundKit.GLOW)
 	for side: int in [-1, 1]:
 		var x := 0.01 * side
-		k.tube([lamp + Vector3(x, -0.021, -0.01), lamp + Vector3(x, -0.018, 0.013),
-			lamp + Vector3(x, 0, 0.021), lamp + Vector3(x, 0.018, 0.013), lamp + Vector3(x, 0.021, -0.01)], 0.003, HONEY, 5)
+		k.tube([lamp + Vector3(x, -0.018, -0.012), lamp + Vector3(x, -0.018, 0.013),
+			lamp + Vector3(x, 0, 0.021), lamp + Vector3(x, 0.018, 0.013), lamp + Vector3(x, 0.018, -0.012)], 0.003, HONEY, 5)
 
 
 static func _handset(k: RoundKit) -> void:
@@ -141,8 +140,8 @@ static func standards(parent: Node3D, shapes: Dictionary[String, MeshInstance3D]
 	RoundKit.node(parent, "MassRest", "standards_plate", _plate, Vector3(-0.22, 0.5, 0))
 	RoundKit.node(parent, "BlockRest", "standards_case", _felt_case, Vector3(0.02, 0.5, 0))
 	RoundKit.node(parent, "ThermometerRest", "standards_roll", _roll, Vector3(0.25, 0.5, 0))
-	shapes["mass"] = RoundKit.node(parent, "Mass", "standards_mass", _mass, Vector3(-0.22, 0.524, 0))
-	shapes["block"] = RoundKit.node(parent, "Block", "standards_block", _block, Vector3(0.02, 0.525, 0))
+	shapes["mass"] = RoundKit.node(parent, "Mass", "standards_mass", _mass, Vector3(-0.22, 0.521, 0))
+	shapes["block"] = RoundKit.node(parent, "Block", "standards_block", _block, Vector3(0.02, 0.523, 0))
 	shapes["thermometer"] = RoundKit.node(parent, "Thermometer", "standards_thermometer", _thermometer, Vector3(0.25, 0.54, 0))
 	if _polish == null:
 		_polish = RoundKit._material(RoundKit.MATTE).duplicate() as StandardMaterial3D
@@ -200,7 +199,7 @@ static func _plate(k: RoundKit) -> void:
 
 static func _mass(k: RoundKit) -> void:
 	var gold := OldStandardsStand.BRASS
-	var shine := Color("#ffdd8d")
+	var shine := Color8(255, 221, 141)
 	k.lathe([Vector2.ZERO, Vector2(0.066, 0), Vector2(0.073, 0.008), Vector2(0.073, 0.022),
 		Vector2(0.065, 0.03), Vector2(0.058, 0.046), Vector2(0.069, 0.079), Vector2(0.07, 0.095),
 		Vector2(0.064, 0.102), Vector2(0.028, 0.109), Vector2(0.022, 0.12), Vector2(0.037, 0.128),
@@ -220,6 +219,8 @@ static func _felt_case(k: RoundKit) -> void:
 	k.frame = RoundKit.pose(Vector3(0, 0.026, -0.062), Vector3(62, 0, 0))
 	k.box(Vector3(0.218, 0.019, 0.134), WOOD, Vector3(0, 0, -0.064), Vector3.ZERO, 0.023)
 	k.box(Vector3(0.193, 0.014, 0.106), PLUM, Vector3(0, 0.009, -0.064), Vector3.ZERO, 0.018)
+	k.tube([Vector3(-0.018, 0, -0.126), Vector3(-0.015, 0, -0.15),
+		Vector3(0.015, 0, -0.15), Vector3(0.018, 0, -0.126)], 0.006, HONEY, 6)
 
 
 static func _block(k: RoundKit) -> void:
@@ -292,8 +293,8 @@ static func _form(k: RoundKit) -> void:
 	k.box(Vector3(0.3, 0.017, 0.36), BARK, Vector3(0, 0.005, 0), Vector3.ZERO, 0.024)
 	k.box(Vector3(0.254, 0.009, 0.279), HONEY, Vector3(0, 0.0125, -0.015), Vector3.ZERO, 0.013)
 	var sheet: Array[PackedVector3Array] = []
-	for edge: Vector3 in [Vector3(0.02, -0.155, 0), Vector3(0.02, 0.095, 0), Vector3(0.021, 0.137, 0.007),
-			Vector3(0.024, 0.156, 0.012), Vector3(0.029, 0.16, 0.013), Vector3(0.03, 0.149, 0.011)]:
+	for edge: Vector3 in [Vector3(0.02, -0.155, 0), Vector3(0.02, 0.095, 0), Vector3(0.021, 0.137, 0.004),
+			Vector3(0.024, 0.156, 0.006), Vector3(0.029, 0.16, 0.007), Vector3(0.03, 0.149, 0.006)]:
 		var row := PackedVector3Array()
 		for i: int in 7:
 			row.append(Vector3((i - 3) * 0.043, edge.x + edge.z * i / 6, edge.y))
@@ -302,8 +303,8 @@ static func _form(k: RoundKit) -> void:
 	for i: int in 4:
 		var z := -0.072 + i * 0.051
 		k.rod(Vector3(-0.097, 0.023, z), Vector3(0.043 if i == 3 else 0.098, 0.023, z), 0.005, PLUM, 5)
-	k.tube([Vector3(-0.049, 0.012, -0.164), Vector3(-0.049, 0.029, -0.126),
-		Vector3(0.049, 0.029, -0.126), Vector3(0.049, 0.012, -0.164)], 0.01, HONEY, 7)
+	k.tube([Vector3(-0.049, 0.012, -0.164), Vector3(-0.049, 0.027, -0.126),
+		Vector3(0.049, 0.027, -0.126), Vector3(0.049, 0.012, -0.164)], 0.009, HONEY, 7)
 	k.rod(Vector3(-0.064, 0.023, -0.16), Vector3(0.064, 0.023, -0.16), 0.012, SAGE)
 
 
@@ -369,7 +370,8 @@ static func _plank(k: RoundKit) -> void:
 
 
 static func _enamel(k: RoundKit) -> void:
-	k.box(TriplePointCell.PLAQUE_SIZE, HONEY, Vector3(0, 0, -0.003), FACE, 0.018)
+	var size := TriplePointCell.PLAQUE_SIZE
+	k.box(Vector3(size.x, size.z, size.y), HONEY, Vector3(0, 0, -0.003), FACE, 0.018)
 	k.box(Vector3(0.287, 0.007, 0.068), INK, Vector3(0, 0, 0.0085), FACE, 0.014)
 	for x: float in [-0.129, 0.129]:
 		k.rod(Vector3(x, 0.013, -0.009), Vector3(x, 0.051, -0.009), 0.008, BARK)
