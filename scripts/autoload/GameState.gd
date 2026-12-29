@@ -4472,7 +4472,7 @@ func _certify_on_bench(record: Dictionary, was_adjusted: bool) -> void:
 	if was_adjusted:
 		_recall_unproven(id, previous)
 	elif not cert["as_found_in_tolerance"]:
-		_recall_and_post(id, record["as_found"], int(previous.get("day", 0)))
+		_recall_and_post(id, record["as_found"], int(previous.get("day", 0)), previous.get("id", ""))
 	oirm_changed.emit()
 
 
@@ -8133,10 +8133,12 @@ func robot_fraction_of_mpe() -> float:
 
 
 ## The hidden error a robot puts into a calibration of a unit with this MPE: that
-## of its worst sensor, scaled [ASSUMPTION]. 0.0 for no robot.
+## of its worst untagged sensor, scaled [ASSUMPTION]. 0.0 for no robot.
 func _robot_cal_error(robot_id: String, mpe: float) -> float:
 	var worst: float = 0.0
 	for id: String in robot_sensor_ids(robot_id):
+		if is_tagged(id):
+			continue
 		var sensor: DriftingSensor = get_sensor(id)
 		if absf(sensor.error / sensor.mpe) > absf(worst):
 			worst = sensor.error / sensor.mpe
@@ -9957,7 +9959,13 @@ func oirm_courier_days() -> int:
 ## Returns instrument_id -> the audit day by which it must be calibrated.
 func _excused_units(day: int) -> Dictionary:
 	var excused: Dictionary = {}
-	var cadence: int = maxi(int(_schedule("cadence_days", 5.0)), 1)
+	# A held audit can move off the schedule. The report can also ask again after it was logged.
+	var last_audit: int = 0
+	for i: int in range(audit_log.size() - 1, -1, -1):
+		var logged_day: int = int(audit_log[i].get("day", 0))
+		if logged_day > 0 and logged_day < day:
+			last_audit = logged_day
+			break
 	for id: String in unit_ids():
 		var sensor: DriftingSensor = sensors[id]
 		var due: int = sensor.cal_due_day
@@ -9973,7 +9981,7 @@ func _excused_units(day: int) -> Dictionary:
 			var back: int = _trip_back(i, day)
 			# Due after it left (the player could calibrate on the send day) and before it came back.
 			if trip["standard_id"] == sensor.calibrated_by and int(trip["sent_day"]) < due and due < back \
-					and (due >= day - cadence or back >= day):
+					and (due >= last_audit or back >= day):
 				excused[id] = next_audit_day(maxi(day, back))
 				break
 	return excused
@@ -10097,7 +10105,7 @@ func oirm_calibrate(standard_id: String, day: int) -> Dictionary:
 	if was_adjusted:
 		_recall_unproven(standard_id, previous)
 	elif not cert["as_found_in_tolerance"]:
-		_recall_and_post(standard_id, zeroed["as_found"], int(previous.get("day", 0)))
+		_recall_and_post(standard_id, zeroed["as_found"], int(previous.get("day", 0)), previous.get("id", ""))
 	RecoveryChain.settle(self, standard_id)
 	oirm_changed.emit()
 	return cert
@@ -10291,8 +10299,8 @@ func _receive_ice_core_returns(day: int) -> void:
 		oirm_changed.emit()
 
 
-func _recall_and_post(standard_id: String, standard_error: float, since_day: int) -> void:
-	var flagged: Array[Dictionary] = recall(standard_id, standard_error, since_day)
+func _recall_and_post(standard_id: String, standard_error: float, since_day: int, certificate: String = "") -> void:
+	var flagged: Array[Dictionary] = recall(standard_id, standard_error, since_day, certificate)
 	var names: PackedStringArray = []
 	for record: Dictionary in flagged:
 		names.append("%s (day %d)" % [instrument_name(record["instrument_id"]), record["day"]])
@@ -10423,7 +10431,7 @@ func _first_names(ids: Array[String], most: int = 4) -> String:
 ## another standard cascades to that standard's own calibrations. Returns
 ## the records flagged, cascade included.
 ## `certificate` limits it to work done while the standard was on that
-## certificate ("" = any); the cascade uses it.
+## certificate ("" = any). Older records without a certificate go by day.
 func recall(standard_id: String, standard_error: float, since_day: int, certificate: String = "") -> Array[Dictionary]:
 	var flagged: Array[Dictionary] = []
 	var today: int = GameClock.get_day_index()
@@ -10434,7 +10442,8 @@ func recall(standard_id: String, standard_error: float, since_day: int, certific
 			continue
 		if int(record["day"]) < since_day or not record.get("traceable", false):
 			continue
-		if certificate != "" and record.get("standard_certificate", "") != certificate:
+		var used: String = record.get("standard_certificate", "")
+		if certificate != "" and used != "" and used != certificate:
 			continue
 		# The standard's error in the unit's own quantity (section 1.5).
 		var instrument: DriftingSensor = get_sensor(record["instrument_id"])
@@ -23328,7 +23337,8 @@ func _larder_reference(kinds: Array, tagged: bool) -> String:
 	var day: int = GameClock.get_day_index()
 	for id: String in unit_ids():
 		var unit: DriftingSensor = sensors[id]
-		if unit.instrument_id in kinds and unit.last_cal_day >= 0 and not unit.is_overdue(day) and is_tagged(id) == tagged:
+		if unit.instrument_id in kinds and unit.last_cal_day >= 0 and not unit.is_overdue(day) and is_tagged(id) == tagged \
+				and not suspect_units.has(id) and not _untraceable_since_cal.has(id) and standard_problem(unit.calibrated_by) == "":
 			return id
 	return ""
 
@@ -23551,6 +23561,9 @@ func tame_problem(species: String, id: String, paid: bool = false) -> String:
 			return "This attempt needs %s CR." % SP811.integer(int(row.cost))
 		if _pet_day(id, "tame", species) == GameClock.get_day_index():
 			return "Try again tomorrow."
+	elif _taming.get(id, {}).get("begun", false):
+		# Dawn can lower trust after the first cue, when the fee is no longer refundable.
+		return ""
 	return Pets.shy(self, species)
 
 

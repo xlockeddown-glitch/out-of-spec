@@ -547,6 +547,8 @@ func _larder_reference(farm: GameStateScript, instrument: String) -> DriftingSen
 		}
 	var reference: DriftingSensor = farm.get_sensor(GameState.LARDER_REFERENCE_KINDS[instrument][0])
 	farm.owned_standards.get_or_add(reference.calibrated_by, GameClock.get_day_index())
+	if not farm.certificates.has(reference.calibrated_by):
+		farm._issue_certificate(reference.calibrated_by, GameClock.get_day_index(), null, 0.0, false, "the maker", "MKR")
 	return reference
 
 
@@ -635,6 +637,34 @@ func test_each_bed_requires_an_in_service_current_reference_and_records_once() -
 		if farm.larder_state["stage"] != 4 or not farm.larder_all_calibrated():
 			return "The third calibration must advance to stage 4."
 		return ""
+	)
+
+
+func test_the_thermometer_needs_a_sound_calibration_and_standard() -> String:
+	return _with_farm(func(farm: GameStateScript, commands: Node) -> String:
+		var problem: String = _wing_setup(farm, commands)
+		if problem != "":
+			return problem
+		var unit: DriftingSensor = _larder_reference(farm, "thermometer")
+		var day: int = GameClock.get_day_index()
+		unit.last_cal_day = day
+		unit.cal_due_day = day
+		var before: Dictionary = farm.larder_state.duplicate(true)
+		farm.suspect_units[unit.instrument_id] = day
+		if commands.execute(OTHER, &"larder_calibrate", ["thermometer"]) == "" or farm.larder_state != before:
+			return "A recalled thermometer must not count."
+		farm.suspect_units.erase(unit.instrument_id)
+		var standard: DriftingSensor = farm.get_sensor(unit.calibrated_by)
+		standard.cal_due_day = day - 1
+		if commands.execute(OTHER, &"larder_calibrate", ["thermometer"]) == "" or farm.larder_state != before:
+			return "An overdue standard must not back a thermometer check."
+		if farm.calibrate(unit.instrument_id, HOST).get("traceable", true):
+			return "The overdue standard should only allow an untraceable adjustment."
+		standard.cal_due_day = day
+		if commands.execute(OTHER, &"larder_calibrate", ["thermometer"]) == "" or farm.larder_state != before:
+			return "The thermometer still needs a traceable calibration."
+		farm.calibrate(unit.instrument_id, HOST)
+		return str(commands.execute(OTHER, &"larder_calibrate", ["thermometer"]))
 	)
 
 

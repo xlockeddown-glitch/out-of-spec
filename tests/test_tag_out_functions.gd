@@ -178,6 +178,9 @@ func test_the_larder_reference_needs_an_untagged_unit() -> String:
 			var ids: Array = kinds.duplicate()
 			for id: String in ids:
 				_tune(farm, id)
+				var standard: String = farm.get_sensor(id).calibrated_by
+				if not farm.certificates.has(standard):
+					farm._issue_certificate(standard, GameClock.get_day_index(), null, 0.0, false, "the maker", "MKR")
 				var why: String = _tag(farm, id)
 				if why != "":
 					return why
@@ -1065,6 +1068,29 @@ func test_a_tagged_robot_sensor_holds_the_collect_card() -> String:
 			out.ran_after = out.ran_tagged or g.optical_silk_spools == spools + 1
 			return out
 		return _check_job(gs, "COLLECT", attempt, ["robot_joint_encoder", "robot_grip_torque"])
+	)
+
+
+func test_a_tagged_grip_adds_no_error_to_a_robot_calibration() -> String:
+	return _robot_world(func(gs: GameStateScript) -> String:
+		var grip: DriftingSensor = gs.get_sensor("robot_grip_torque@" + ROBOT)
+		grip.error = grip.mpe * 1.2
+		var unit: DriftingSensor = gs.get_sensor("rover_tire_pressure")
+		unit.cal_due_day = GameClock.get_day_index()
+		gs.get_sensor(unit.calibrated_by).error = 0.0
+		if is_zero_approx(gs._robot_cal_error(ROBOT, unit.mpe)):
+			return "The drifted grip should affect the reading before it is tagged."
+		var why: String = _tag(gs, grip.instrument_id)
+		if why != "":
+			return why
+		why = gs.add_robot_calibrate_card(ROBOT, unit.instrument_id)
+		if why != "":
+			return why
+		var logged: int = gs.cal_log.size()
+		_tick(gs, 7.25)
+		if gs.cal_log.size() != logged + 1 or gs.cal_log.back()["instrument_id"] != unit.instrument_id:
+			return "The calibration should run without the grip."
+		return "" if is_zero_approx(unit.reference_offset) else "The tagged grip biased the calibration."
 	)
 
 

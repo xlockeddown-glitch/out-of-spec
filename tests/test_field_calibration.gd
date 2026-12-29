@@ -71,6 +71,7 @@ func _wing(gs: GameStateScript, who: String) -> void:
 	gs.larder_state["crate"] = "at_dock"
 	var reference: DriftingSensor = gs.get_sensor(GameState.LARDER_REFERENCE_KINDS["gauge"][0])
 	gs.owned_standards.get_or_add(reference.calibrated_by, GameClock.get_day_index())
+	gs._issue_certificate(reference.calibrated_by, GameClock.get_day_index(), null, 0.0, false, "the maker", "MKR")
 	reference.last_cal_day = GameClock.get_day_index()
 	reference.cal_due_day = GameClock.get_day_index()
 

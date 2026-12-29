@@ -156,6 +156,37 @@ func _check_bench_recall(gs: GameStateScript) -> String:
 	return ""
 
 
+func test_bench_recall_starts_at_the_last_same_day_certificate() -> String:
+	return _run(func(gs: GameStateScript) -> String: return _same_day_recall(gs, true))
+
+
+func test_oirm_recall_starts_at_the_last_same_day_certificate() -> String:
+	return _run(func(gs: GameStateScript) -> String: return _same_day_recall(gs, false))
+
+
+func _same_day_recall(gs: GameStateScript, bench: bool) -> String:
+	_give_both(gs)
+	var fm3: DriftingSensor = gs.get_sensor(FM3)
+	var thermo: DriftingSensor = gs.get_sensor(THERMO)
+	gs.get_sensor(HM3).error = 0.0
+	fm3.error = 0.0
+	thermo.error = 0.0
+	var before: Dictionary = gs.calibrate(THERMO)
+	gs.calibrate(FM3)
+	fm3.error = fm3.mpe * 40.0
+	thermo.error = fm3.error * thermo.standard_sensitivity
+	var after: Dictionary = gs.calibrate(THERMO)
+	if before["standard_certificate"] == after["standard_certificate"] or before["day"] != after["day"]:
+		return "Expected work on two certificates on the same day."
+	if bench:
+		gs.calibrate(FM3)
+	else:
+		gs.oirm_calibrate(FM3, GameClock.get_day_index())
+	if before["suspect"] or not after["suspect"]:
+		return "Only the work on the failed FM-3 certificate should be suspect."
+	return ""
+
+
 func test_recall_of_the_reference_reaches_standard_and_unit() -> String:
 	return _run(_check_cascade)
 
