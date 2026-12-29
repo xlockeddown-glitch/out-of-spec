@@ -101,6 +101,10 @@ func test_late_fade_in_after_rescue_is_evicted_without_double_billing_even_with_
 	gs.rover_transforms[gs.TUNNEL_ROVER] = ZoneDepth.start_transform()
 	gs.player_places[GUEST] = [ZonePresence.DOME, 0]
 	_at(1.95, func() -> void: gs.use_airlock(IceDepth.ZONE, GUEST))
+	var held_first: Array[String] = CoopSession.players.duplicate()
+	CoopSession.players.assign([HOST, GUEST])
+	_at(1.97, func() -> void: gs.report_place(IceDepth.ZONE, 1, GUEST))  # only an arrived guest is carried out
+	CoopSession.players.assign(held_first)
 	_at(2.0, func() -> void: gs._tick_recall())
 
 	var problems: Array[String] = []
