@@ -120,9 +120,68 @@ func _rect(at: Vector3, half: Vector2) -> Rect2:
 	return Rect2(Vector2(at.x, at.z) - half, 2.0 * half)
 
 
+## Build only the hub blocks, off tree. A headless MultiMesh loses the transforms.
+func _hub_blocks() -> Array[Transform3D]:
+	var zone: String = ZoneDepth.local_zone
+	var depth: int = ZoneDepth.local_depth
+	var layout: Dictionary = ZoneDepth.local_layout
+	ZoneDepth.set_local(0, {}, MineDepth.ZONE)
+	var rock := MineRock.new()
+	rock._build_blocks()
+	var blocks: Array[Transform3D] = rock.get_node("Blocks").get_meta(&"blocks")
+	rock.free()
+	ZoneDepth.set_local(depth, layout, zone)
+	return blocks
+
+
+## Outer face at the support, with cute_rock.gdshader's crown lean. Leave the
+## rounded shoulders and GPU noise to the close camera check.
+func _wall_face(blocks: Array[Transform3D], at: Vector3, west: bool) -> float:
+	var axis: int = Vector3.AXIS_X if west else Vector3.AXIS_Z
+	var along: int = Vector3.AXIS_Z if west else Vector3.AXIS_X
+	var face: float = -INF
+	for block: Transform3D in blocks:
+		var center: Vector3 = block.origin
+		var half: Vector3 = block.basis.get_scale() * 0.5
+		if center[axis] >= at[axis] or absf(at.y - center.y) > half.y:
+			continue
+		var crown: float = smoothstep(0.0, 1.0, (at.y - center.y) / half.y)
+		var lean := Vector3(sin(center.z * 1.6), 0, cos(center.x * 1.3)) * 0.29 * crown
+		if absf(at[along] - center[along] - lean[along]) <= half[along]:
+			face = maxf(face, center[axis] + half[axis] + lean[axis])
+	return face
+
+
+func _supports(corners: PackedVector3Array, blocks: Array[Transform3D], west: bool) -> String:
+	var axis: int = Vector3.AXIS_X if west else Vector3.AXIS_Z
+	var lower: int = 0
+	var arms: int = 0
+	var upper: int = 0
+	for part: AABB in _stone._lumps(corners):
+		var at: Vector3 = part.get_center()
+		if part.position.y < 1.0 and part.end.y > 1.0:
+			at.y = part.end.y
+			if part.end[axis] <= _wall_face(blocks, at, west):
+				return "Lower post disappears into rock at %s." % at
+			lower += 1
+		elif part.position.y < 1.95 and part.end.y > 1.95:
+			# Both the wall arm and the upper timber cross this height.
+			if part.size[axis] > 0.4:
+				var face: float = _wall_face(blocks, at, west)
+				if part.position[axis] >= face or part.end[axis] <= face:
+					return "Bracket misses the rock face at %s." % at
+				arms += 1
+			elif part.end.y > 2.4:
+				at.y = 2.4
+				if part.position[axis] <= _wall_face(blocks, at, west):
+					return "Upper post cuts into rock at %s." % at
+				upper += 1
+	return "" if lower == 2 and arms == 2 and upper == 2 else "Expected two posts, brackets and upper timbers."
+
+
 ## The exits, rover start and mast are the boxes in colony_mine.tscn. Mine interactions use
 ## proximity. Reserve the whole approach to each pad, either lift state, the board and tent.
-func _clearance(path: String, corners: PackedVector3Array) -> String:
+func _clearance(path: String, corners: PackedVector3Array, blocks: Array[Transform3D]) -> String:
 	var hub: bool = path in HUB
 	var grid: PackedStringArray = MineDepth.hub_grid() if hub else MineDepth.old_floor(0)["grid"]
 	var bounds: AABB = _stone._bounds(corners)
@@ -151,12 +210,23 @@ func _clearance(path: String, corners: PackedVector3Array) -> String:
 		if other != path and footprint.intersects(reserved[other].grow(Walker.RADIUS_M)):
 			return "Crowds %s at %s." % [other, footprint]
 	if reserved.has(path):
+		if path in [HUB[2], HUB[3]] and bounds.end.y > 0.15 + EPS:
+			return "Walkable cover stands too high at %s." % bounds.end
 		if not reserved[path].grow(EPS).encloses(footprint) or bounds.end.y >= 1.0:
 			return "Outside its old floor space or at head height %s." % bounds
 	else:
+		var keep := ZoneScatter.zone_keep_clear(MineDepth.ZONE, 0, {}, 0, 0)
+		for cell: Vector2i in ZoneScatter.floor_cells(grid):
+			if footprint.intersects(_rect(TunnelRock.at_in(grid, cell), Vector2.ONE * TunnelRock.CELL_M * 0.5)) and not keep.has(cell):
+				return "Clutter can spawn under the fitting at %s." % cell
+		if keep.has(Vector2i(8, 13)) or keep.has(Vector2i(11, 13)):
+			return "The shelf cleared clutter beside it."
 		# The two rails face inward from x = -15 and z = 6. A capsule can approach
 		# to 0.29 m (TunnelWalker.clear_on_floor). Test the posts and brackets too.
 		var west: bool = path == "Decor/ShiftPegs"
+		var problem: String = _supports(corners, blocks, west)
+		if problem != "":
+			return problem
 		for point: Vector3 in corners:
 			var gap: float = point.x + 15.0 if west else point.z - 6.0
 			if gap < 0.0 or gap > 1.05 or (point.y <= 1.8 and gap > Walker.RADIUS_M - 0.01):
@@ -174,6 +244,7 @@ func _inspect(first: Node3D, second: Node3D) -> String:
 	var counts: Dictionary[Mesh, int] = {}
 	var cost: Dictionary[String, int] = {}
 	var size: Dictionary[String, Vector3] = {}
+	var blocks: Array[Transform3D] = _hub_blocks()
 	for path: String in HUB + BELOW:
 		var root: Node = first.get_node_or_null(path)
 		if root == null:
@@ -196,7 +267,7 @@ func _inspect(first: Node3D, second: Node3D) -> String:
 		size[path] = _stone._bounds(corners).size
 		var problem: String = _seating(corners)
 		if problem == "":
-			problem = _clearance(path, corners)
+			problem = _clearance(path, corners, blocks)
 		if problem != "":
 			return "%s: %s" % [path, problem]
 	# Catch duplicate builds even when add_child renamed a second copy.

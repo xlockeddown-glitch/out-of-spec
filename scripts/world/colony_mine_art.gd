@@ -133,27 +133,27 @@ static func _cover(k: RoundKit, vent: bool) -> void:
 		for end: float in [-1.0, 1.0]:
 			k.can(0.036, 0.031, 0.033, LINEN, Vector3(0.758 * side, 0.082, 0.758 * end), Vector3.ZERO, 6)
 		k.box(Vector3(0.232, 0.045, 0.28), PLUM, Vector3(side * 0.46, 0.122, -0.657))
-		k.can(0.054, 0.054, 0.32, HONEY, Vector3(side * 0.46 - 0.16, 0.118, -0.772), ACROSS, 10)
+		k.can(0.05, 0.05, 0.32, HONEY, Vector3(side * 0.46 - 0.16, 0.099, -0.772), ACROSS, 10)
 	if vent:
 		for i: int in 7:
-			k.box(Vector3(1.33, 0.065, 0.125), SAGE if i != 2 else STEEL, Vector3(0, 0.115, (i - 3) * 0.177),
+			k.box(Vector3(1.33, 0.065, 0.125), SAGE if i != 2 else STEEL, Vector3(0, 0.102, (i - 3) * 0.177),
 				Vector3(-14, 0, 0), 0.052, 0.021)
 		for x: float in [-0.45, 0.45]:
-			k.box(Vector3(0.073, 0.076, 1.26), PINE, Vector3(x, 0.138, 0))
+			k.box(Vector3(0.073, 0.06, 1.26), PINE, Vector3(x, 0.119, 0))
 	else:
 		for i: int in 5:
 			k.box(Vector3(0.269, 0.065, 1.36), WOOD if i % 2 else HONEY, Vector3((i - 2) * 0.277, 0.103, 0),
 				Vector3.ZERO, 0.067, 0.017)
 		for z: float in [-0.465, 0.418]:
-			k.box(Vector3(1.384, 0.054, 0.118), LEATHER, Vector3(0, 0.139, z))
+			k.box(Vector3(1.384, 0.044, 0.118), LEATHER, Vector3(0, 0.123, z))
 			for x: float in [-0.55, 0.55]:
-				k.can(0.031, 0.027, 0.033, COPPER, Vector3(x, 0.149, z), Vector3.ZERO, 7)
+				k.can(0.031, 0.027, 0.019, COPPER, Vector3(x, 0.13, z), Vector3.ZERO, 7)
 	# Cream whipping on the end you lift, worn through in the middle.
-	k.box(Vector3(0.5, 0.073, 0.205), PLUM, Vector3(0, 0.129, 0.618), Vector3.ZERO, 0.077)
-	k.tube([Vector3(-0.162, 0.144, 0.56), Vector3(-0.162, 0.194, 0.663),
-		Vector3(0.162, 0.194, 0.663), Vector3(0.162, 0.144, 0.56)], 0.028, COPPER, 8)
+	k.box(Vector3(0.5, 0.047, 0.125), PLUM, Vector3(0, 0.12, 0.618), Vector3.ZERO, 0.055)
+	k.tube([Vector3(-0.162, 0.124, 0.618), Vector3(-0.162, 0.124, 0.757),
+		Vector3(0.162, 0.124, 0.757), Vector3(0.162, 0.124, 0.618)], 0.018, COPPER, 8)
 	for x: float in [-0.12, 0.04]:
-		k.can(0.037, 0.037, 0.08, LINEN, Vector3(x, 0.194, 0.663), ACROSS, 8)
+		k.can(0.025, 0.025, 0.08, LINEN, Vector3(x, 0.124, 0.757), ACROSS, 8)
 
 
 static func add_charge(parent: Node3D, safe: bool, tint: Color) -> void:
@@ -306,11 +306,13 @@ static func add_wall_fittings(parent: Node3D) -> void:
 static func _uprights(k: RoundKit, spacing: float, top: float) -> void:
 	for x: float in [-spacing, spacing]:
 		k.box(Vector3(0.244, 0.274, 0.076), IRON, Vector3(x, 0.137, 0.246), Vector3.ZERO, 0.03)
-		k.box(Vector3(0.199, 1.84, 0.062), WOOD, Vector3(x, 1.115, 0.246), Vector3.ZERO, 0.026)
-		for y: float in [0.369, 1.764]:
-			k.box(Vector3(0.22, 0.092, 0.082), PLUM, Vector3(x, y, 0.246), Vector3.ZERO, 0.032)
-		k.box(Vector3(0.186, 0.195, 0.458), LEATHER, Vector3(x, 1.963, 0.439), Vector3.ZERO, 0.052)
-		k.box(Vector3(0.182, top - 1.94, 0.154), WOOD, Vector3(x, (top + 1.94) * 0.5, 0.483))
+		k.box(Vector3(0.199, 1.29, 0.062), WOOD, Vector3(x, 0.84, 0.246), Vector3.ZERO, 0.026)
+		k.box(Vector3(0.22, 0.092, 0.082), PLUM, Vector3(x, 0.369, 0.246), Vector3.ZERO, 0.032)
+		# Bed the sockets in the rock before the crown leans out over the wood.
+		# The long arms reach back into the receding west wall too.
+		k.box(Vector3(0.22, 0.43, 0.28), PLUM, Vector3(x, 1.65, 0.149), Vector3.ZERO, 0.032)
+		k.box(Vector3(0.186, 0.24, 0.66), LEATHER, Vector3(x, 1.94, 0.338), Vector3.ZERO, 0.052)
+		k.box(Vector3(0.182, top - 1.94, 0.154), WOOD, Vector3(x, (top + 1.94) * 0.5, 0.553))
 		k.can(0.047, 0.038, 0.048, COPPER, Vector3(x, 1.963, 0.652), FRONT, 8)
 
 
@@ -390,6 +392,7 @@ static func _coat(k: RoundKit) -> void:
 ## A pair of returned pipes and the lunch shelf the crew fitted across the brackets.
 static func _shelf(k: RoundKit) -> void:
 	_uprights(k, 0.337, 2.76)
+	k.frame = RoundKit.pose(Vector3(0, 0, 0.07))
 	k.box(Vector3(1.983, 0.145, 0.46), HONEY, Vector3(0, 2.072, 0.711), Vector3.ZERO, 0.082)
 	k.box(Vector3(1.905, 0.092, 0.059), LEATHER, Vector3(0, 2.123, 0.938))
 	for i: int in 2:
