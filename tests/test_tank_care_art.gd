@@ -2,7 +2,13 @@ extends RefCounted
 ## Measure the parts the dome actually draws, in each prop's local coordinates.
 
 const Care := preload("res://tests/test_spider_care.gd")
+const Show := preload("res://tests/test_show_tanks.gd")
 const EPS: float = 0.0001
+# Outside at the click box. The old grip stood another 0.01 m above it.
+const CASES: Array[Vector3] = [Vector3(1.064, 0.565, 0.484), Vector3(0.464, 0.865, 0.424), Vector3(0.584, 0.685, 0.464)]
+const HANG: Array[Vector3] = [Vector3(3.45, 4, 1.51), Vector3(3.56, 3.25, 1.23), Vector3(4.25, 3.42, 1.23)]
+const SCALE: Array[float] = [0.69, 0.64, 0.56]
+const BOWLS: Array[Vector3] = [Vector3(0.408, 0.1, -0.132), Vector3(0.126, 0.1, 0.1064), Vector3(-0.1836, 0.1, 0.1344)]
 
 
 func _faces(root: Node3D, skip: Node = null) -> PackedVector3Array:
@@ -120,6 +126,8 @@ func test_feeder_and_tap_keep_their_places() -> String:
 		var feeder: FeederBox = dome.get_node("FeederBox")
 		var box: Node3D = feeder.get_node("Box")
 		var tap: Node3D = feeder.get_node("Tap")
+		if feeder.tap_click.verb != SpiderCare.line("tap_verb") or feeder.tap_click.hint != SpiderCare.line("tap_hint"):
+			return "Changed tap prompt."
 		if not box.position.is_equal_approx(Vector3(1.84, 0, 2.5)) or not tap.position.is_equal_approx(Vector3(-1.02, 0, -0.76)):
 			return "Moved a station."
 		var issue := _whole(feeder)
@@ -169,6 +177,10 @@ func _cup_states(feeder: FeederBox, box: Node3D) -> String:
 	for step: int in 3:
 		if step > 0:
 			feeder.box_click.activate()
+		var price := SP811.integer(int(SpiderCare.num("feed_credits")))
+		var hint := SpiderCare.line("box_back_hint") if step == 1 else SpiderCare.line("box_hint") % price
+		if feeder.box_click.verb != SpiderCare.line("box_back_verb" if step == 1 else "box_verb") or feeder.box_click.hint != hint:
+			return "Changed feeder prompt."
 		var points := _faces(box)
 		var height := 0.802 if step == 1 else 0.9
 		var issue := _fits(points, AABB(Vector3(-0.26, 0, -0.21), Vector3(0.52, height, 0.436)))
@@ -180,3 +192,75 @@ func _cup_states(feeder: FeederBox, box: Node3D) -> String:
 		elif feeder.carrying or points != before:
 			return "Putting the cup back did not restore the outline."
 	return ""
+
+
+func test_the_three_show_tanks() -> String:
+	return await Show.new()._shown(func(dome: Node, row: ShowTanks) -> String:
+		var walk: DomeWalk = dome.get_node("DomeWalk")
+		for part: Node3D in walk._solids:
+			if row.is_ancestor_of(part):
+				return "A hanging tank blocks the floor."
+		var shared: Mesh
+		for i: int in Show.IDS.size():
+			var holder := row.tanks[Show.IDS[i]]
+			var tank: ShowTank = holder.get_node("ShowTank")
+			var issue := _show_case(holder, tank, i)
+			if issue != "":
+				return "%s: %s" % [tank.id, issue]
+			var dish := (tank.dish().get_node("Solid") as MeshInstance3D).mesh
+			if shared != null and shared != dish:
+				return "The show dishes need one shared mesh."
+			shared = dish
+		return "")
+
+
+func _meshes(tank: ShowTank) -> Array[Mesh]:
+	var meshes: Array[Mesh] = []
+	for part: MeshInstance3D in tank.find_children("*", "MeshInstance3D", true, false):
+		if not tank.spider.is_ancestor_of(part):
+			meshes.append(part.mesh)
+	return meshes
+
+
+func _show_case(holder: Node3D, tank: ShowTank, i: int) -> String:
+	var pose := Transform3D(Basis(Vector3.UP, deg_to_rad(-34)).scaled_local(Vector3.ONE * SCALE[i]), HANG[i])
+	if not holder.transform.is_equal_approx(pose) or not tank.transform.is_equal_approx(Transform3D.IDENTITY):
+		return "Moved tank."
+	var size := CASES[i]
+	var click := ShowTanks.inspect_of(holder)
+	if click.verb != "Look" or click.hint != "Look at the %s" % SpecialPets.title(tank.id):
+		return "Changed inspection."
+	var issue := _click(holder, click, size, true)
+	if issue == "":
+		issue = _whole(tank, tank.spider)
+	if issue != "":
+		return issue
+	var copy := ShowTank.make(tank.id)
+	var same := _meshes(copy) == _meshes(tank)
+	copy.free()
+	if not same:
+		return "The shop and dome made different meshes."
+	var points := _faces(tank, tank.spider)
+	if points.size() > 6000 * 3:
+		return "%d triangles without her." % [points.size() / 3]
+	issue = _fits(points, AABB(Vector3(-size.x, 0, -size.z) * 0.5, size + Vector3.UP * 0.01))
+	if issue != "":
+		return issue
+	var cards := holder.find_children("*", "Label3D", false, false)
+	if cards.size() != 2:
+		return "Missing card."
+	for line: Label3D in cards:
+		if _bounds(points).end.z >= line.position.z or not is_equal_approx(line.position.z, size.z * 0.5 + 0.07):
+			return "Obstructed or moved card."
+	var pane := (tank.get_node("Glass") as MeshInstance3D).material_override as StandardMaterial3D
+	if pane == null or pane.transparency != BaseMaterial3D.TRANSPARENCY_ALPHA or pane.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED:
+		return "Opaque or lit glass."
+	if not pane.albedo_color.is_equal_approx(Color(0.8, 0.9, 0.95, 0.03)):
+		return "Changed the glass."
+	var floor_points := _faces(tank._floor)
+	if floor_points.is_empty() or _bounds(floor_points).end.y < 0.105:
+		return "Flat bed."
+	var bowl := _faces(tank.dish())
+	if bowl.size() > 500 * 3:
+		return "Show dish over budget."
+	return _fits(bowl, AABB(BOWLS[i] - Vector3(0.0425, 0.009, 0.0425), Vector3(0.085, 0.033, 0.085)))
