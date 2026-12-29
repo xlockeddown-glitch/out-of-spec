@@ -975,6 +975,28 @@ func test_one_game_last_each_day_after_the_usual_little_idea() -> String:
 		return "")
 
 
+func test_a_game_with_no_place_gives_way_to_the_next_open_game() -> String:
+	return await _farm_phone(func(_keys: Phone, _hud: FieldPhoneHUD) -> String:
+		GameState.set_world_seed(384)
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(8, 11)
+		var pots := TodaySpots.row(GameState, HOST, 8, "today/pollen_puffs")
+		if pots.is_empty() or WhatNow._game(GameState, HOST, 8).get("id") != pots.id:
+			return "Expected pollen puffs first on day eight."
+		for slot: int in pots.places:
+			var at := Transform3D(Basis.IDENTITY, GolfCart.ground(GameState, pots.places[slot]))
+			GameState.carts["player_%d" % (slot + 1)] = {"at": at, "used": 0.0}
+		GameState.carts_changed.emit()
+		if not TodaySpots.row(GameState, HOST, 8, pots.id).is_empty():
+			return "The carts should cover every pot."
+		var eggs := TodaySpots.row(GameState, HOST, 8, "today/egg_runs")
+		if eggs.is_empty() or WhatNow._game(GameState, HOST, 8).get("id") != eggs.id:
+			return "No egg catchers after the pots were covered."
+		GameState.egg_runs = {"day": 8, "done": {HOST: eggs.places.keys()}}
+		if WhatNow._game(GameState, HOST, 8).get("id") != "today/dew_trays":
+			return "The search did not wrap past the finished egg catchers."
+		return "")
+
+
 func test_a_chosen_game_leads_until_its_last_turn() -> String:
 	return await _farm_phone(func(_keys: Phone, hud: FieldPhoneHUD) -> String:
 		GameState.set_world_seed(384)
@@ -1014,8 +1036,9 @@ func test_a_chosen_game_leads_until_its_last_turn() -> String:
 		hud._refresh_ideas()
 		if not WhatNow._done(GameState, HOST, idea) or not hud._choice.is_empty() or guide._place != "" or not guide._fixed.is_empty():
 			return "The old idea or its arrow stayed."
-		if hud._ideas.any(func(row: Dictionary) -> bool: return row.id.begins_with(TodaySpots.PREFIX)):
-			return "Finishing the day's game offered a second one."
+		var offered: Dictionary = hud._ideas.back()
+		if offered.id == idea.id or TodaySpots.row(GameState, HOST, 3, offered.id).is_empty():
+			return "Finishing the day's game should offer another open game last."
 		if WhatNow._game(GameState, GUEST, 3) != guest:
 			return "A friend's suggestion moved too."
 		for row: Dictionary in TodaySpots.read(GameState, HOST, 3).rows:
@@ -1041,7 +1064,11 @@ func test_a_game_never_displaces_a_quest_or_a_ripe_crop() -> String:
 		_ripe()
 		var page := WhatNow.ideas(GameState, HOST)
 		if page.size() != 3 or page[0].kind != "Goal" or page[1].id != "crop" or page[2].kind != "Little" or page[2].id == game.id:
-			return "The goal and the crop come first: %s" % [page]
+			return "An unchosen game took the little idea's place: %s" % [page]
+		hud._refresh_ideas()
+		page = hud._ideas
+		if page.size() != 3 or page[0].kind != "Goal" or page[1].id != "crop" or page[2].id != game.id:
+			return "The chosen game should follow the goal and the crop: %s" % [page]
 		_ask_for("daily_roz_holes")
 		var keep: Array[String] = [game.id]
 		for chosen: String in ["", game.id]:

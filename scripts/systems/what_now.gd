@@ -18,7 +18,7 @@ static func ideas(farm: Node, player_id: String) -> Array[Dictionary]:
 
 ## A page already being read keeps its unfinished rows, even if a new
 ## ask would otherwise push a chosen outing out of the first three. The `chosen` row
-## comes before all others of its kind. Today's game only takes a spare last row.
+## comes before all others of its kind. An unchosen game only takes a spare last row.
 static func shortlist(farm: Node, player_id: String, keep: Array[String], chosen: String = "") -> Array[Dictionary]:
 	var wanted: Array[String] = keep.duplicate()
 	if chosen != "":
@@ -76,15 +76,23 @@ static func shortlist(farm: Node, player_id: String, keep: Array[String], chosen
 		_add_jobs(farm, player_id, asks, wanted)
 	if not asks.is_empty():
 		rows.append(_first(asks, wanted))
+	var picked: Dictionary = {}
+	if home and chosen.begins_with(TodaySpots.PREFIX):
+		if rows.size() < 3:
+			picked = TodaySpots.row(farm, player_id, day, chosen)
+			if not picked.is_empty():
+				rows.append(_game_idea(picked, day))
+		if rows.size() == 3:
+			return rows
 	if home and (rows.size() < 3 or wanted.any(func(id: String) -> bool: return not _has(rows, id))):
 		var little: Dictionary = _little(farm, player_id, day, wanted, chosen, rows)
-		if rows.size() == 3 and little.get("id") in wanted and not chosen.begins_with(TodaySpots.PREFIX):
+		if rows.size() == 3 and little.get("id") in wanted:
 			var out: int = rows.rfind_custom(func(row: Dictionary) -> bool: return row.id not in wanted)
 			if out >= 0 or little.id == chosen:
 				rows.remove_at(out if out >= 0 else 2)
 		if rows.size() < 3 and not little.is_empty():
 			rows.append(little)
-		if rows.size() < 3:
+		if rows.size() < 3 and picked.is_empty():
 			var game := _game(farm, player_id, day)
 			if not game.is_empty():
 				rows.append(game)
@@ -403,13 +411,23 @@ static func _caught_today(farm: Node, who: String) -> bool:
 	return Fishing.landed_today(farm, who, Fishing.WEST_RIVER) > 0 or Fishing.landed_today(farm, who, "west_river_lake") > 0
 
 
-## One game per player per day. Finishing it leaves the last row free.
+## Start at the same game all day. Crossing off a different one can't move the pick.
 static func _game(farm: Node, who: String, day: int) -> Dictionary:
 	var books := TodaySpots.GAMES.keys()
-	var book: String = books[posmod(who.hash() + day, books.size())]
-	var pick := TodaySpots.row(farm, who, day, TodaySpots.PREFIX + book)
+	var start := posmod(who.hash() + day, books.size())
+	var pick: Dictionary = {}
+	var best := books.size()
+	for row: Dictionary in TodaySpots.read(farm, who, day).rows:
+		var rank := posmod(books.find(row.id.trim_prefix(TodaySpots.PREFIX)) - start, books.size())
+		if rank < best:
+			best = rank
+			pick = row
 	if pick.is_empty():
 		return {}
+	return _game_idea(pick, day)
+
+
+static func _game_idea(pick: Dictionary, day: int) -> Dictionary:
 	var idea := _idea("Little", pick.id, pick.name, pick.line, pick.id)
 	idea.day = day
 	return idea
