@@ -939,6 +939,27 @@ func test_three_veins_counts_distinct_veins_across_all_players() -> String:
 	return "\n".join(problems)
 
 
+func test_forgetting_a_guest_keeps_their_vein_kinds() -> String:
+	var gs := _state()
+	var alone: Array[String] = [HOST]
+	var guest: String = gs.let_in_guest("f".repeat(32), {}, alone)
+	var both: Array[String] = [HOST, guest]
+	_open_quest(gs, both)
+	gs._note_olympus_vein(HOST, 2)
+	gs._note_olympus_vein(guest, 4)
+	QuestEngine.update(gs, both)
+	gs._forget_a_guest(alone)
+	gs._note_olympus_vein(HOST, 4)
+	gs._note_olympus_vein(HOST, 2)
+	QuestEngine.update(gs, alone)
+	var waiting: bool = not gs.action_counts.has(guest) and gs._quest_open(OlympusDepth.QUEST_ID)
+	gs._note_olympus_vein(HOST, 0)
+	QuestEngine.update(gs, alone)
+	var done := QuestEngine.is_done(gs, OlympusDepth.QUEST_ID)
+	gs.free()
+	return "" if waiting and done else "Forgetting a guest must still leave exactly one new vein to find."
+
+
 func test_veins_taken_before_the_quest_opens_do_not_count_or_block() -> String:
 	var problems: Array[String] = []
 	var who: Array[String] = [HOST]

@@ -80,6 +80,7 @@ signal prestige_changed  # the prestige water cell was taken
 signal belt_weigh_changed  # the outpost's inertial-balance weighing was logged today
 signal floaters_changed
 signal debris_judged_changed
+signal phobos_hatch_entered(player_id: String)
 signal phobos_finds_changed  # a Phobos station find was taken today, on deck 1 or 2
 signal cooking_changed  # recipes_known or dishes_held changed (slice 330)
 signal hydro_changed  # hydro_trays changed (slice 328B)
@@ -6354,10 +6355,14 @@ func _forget_a_guest(players: Array[String]) -> void:
 			# Older saves kept the farm's daily spool count under the programmer.
 			var counts: Dictionary = action_counts.get(player_id, {})
 			for key: String in counts:
-				if key.begins_with(ROBOT_SILK_COUNT):
+				if key.begins_with(ROBOT_SILK_COUNT) or key == OlympusDepth.VEIN_MASK:
 					var shared: Dictionary = action_counts.get_or_add(HOST_PLAYER_ID, {})
 					var tally: Dictionary = shared.get_or_add(key, {"count": 0, "xp": 0})
-					tally.count += counts[key].count
+					if key == OlympusDepth.VEIN_MASK:
+						# The quest keeps the count. Keep which kinds have counted too.
+						tally.count |= int(counts[key].count)
+					else:
+						tally.count += counts[key].count
 			action_counts.erase(player_id)
 			_talked_on.erase(player_id)
 			if npc_bonds.erase(player_id):
@@ -9410,7 +9415,13 @@ func _on_day_started(day: int) -> void:
 		_debris_judged = judged_today
 		debris_judged_changed.emit()
 	_phobos_wiped.clear()
-	_on_phobos_deck.clear()
+	# The deck redraw resets the wing, but a lift rider can miss both scenes'
+	# dawn requests. Keep the hatch admission until they leave the station.
+	for who: String in _on_phobos_deck.keys():
+		if shuttle_trips.has(who) and place_of(who) == Shuttle.PHOBOS:
+			_on_phobos_deck[who] = PhobosDepth.DEPTH
+		else:
+			_on_phobos_deck.erase(who)
 	_deimos_wiped.clear()
 	_on_deimos_deck.clear()
 	# A rover below stands on the new day's floor.
@@ -12535,6 +12546,8 @@ func leave_zone(player_id: String = "") -> String:
 			_release_field_rover()
 			_emit_field_rover_changed()
 		return ""
+	if zone != TUNNELS_ZONE and _walkers().is_in_zone(player_id, zone):
+		return CoopWalkers.REFUSAL
 	if rover_zone == zone and _zone_rover_empty():
 		var at_pad: Variant = _rover_pose_now(TUNNEL_ROVER)
 		var on_exit_pad: bool = not rover_lent and depth_of(player_id) == 0 and rover_depth == 0 \
@@ -12546,8 +12559,6 @@ func leave_zone(player_id: String = "") -> String:
 			if place_of(player_id) == zone:
 				return "The tow could not reach you. Try again."
 			return ""
-	if zone != TUNNELS_ZONE and _walkers().is_in_zone(player_id, zone):
-		return CoopWalkers.REFUSAL  # the tractor drives out of these, not a person; the tow above still comes for a walker
 	if rover_lent:
 		return FastTravel.text("use_the_mouth")  # the farm's rover is out: it comes home by the mouth
 	if depth_of(player_id) != 0 or rover_depth != 0:
@@ -15566,6 +15577,8 @@ func enter_phobos_deep(player_id: String = "") -> String:
 		return problem
 	if not _on_phobos_deck.has(who):  # the deck's scene asks again as it opens: no new trip, so a wipe stays
 		_phobos_wiped.erase(who)
+		if who != local_player_id:
+			phobos_hatch_entered.emit(who)
 	_on_phobos_deck[who] = PhobosDepth.DEPTH
 	return ""
 

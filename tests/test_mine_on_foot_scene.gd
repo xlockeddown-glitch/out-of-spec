@@ -373,24 +373,20 @@ func _seam(index: int) -> Dictionary:
 	return (_scene.get("_seams") as Array[Dictionary])[index]
 
 
-func test_a_walker_walks_up_to_a_seam_and_mines_it_with_real_keys() -> String:
-	await _open(1, 0, true)
-	await _press(KEY_F)
-	if not _out():
-		return _finish("F through the window did not get out")
+func _walk_up_to_seam(cell: Vector2i, prompt: String) -> String:
 	var walker: Walker = _walkers()._own
-	var at: Vector3 = TunnelRock.at(_seam(0).cell)
+	var at := TunnelRock.at(cell)
 	# Two cells back along the passage, out of reach, then on foot up to the seam.
 	var from := Vector3.INF
 	for way: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
-		var cells: Array = [_seam(0).cell + way, _seam(0).cell + way * 2]
-		if cells.all(func(cell: Vector2i) -> bool: return not HandMining._rock_at(ZoneDepth.local_layout.grid, cell)):
+		var cells: Array = [cell + way, cell + way * 2]
+		if cells.all(func(step: Vector2i) -> bool: return not HandMining._rock_at(ZoneDepth.local_layout.grid, step)):
 			from = TunnelRock.at(cells[1])
 	if not from.is_finite():
-		return _finish("No open passage to the seam in this world")
+		return "No open passage to the seam in this world"
 	_walk_to(from)
-	if _verb() == "Mine the seam":
-		return _finish("The seam is offered from %.1f m" % from.distance_to(at))
+	if _verb() == prompt:
+		return "%s is offered from %.1f m" % [prompt, from.distance_to(at)]
 	var keys := Vector2(walker.camera.global_basis.x.dot((at - from).normalized()), 0.0)
 	var back := Vector3(walker.camera.global_basis.z.x, 0.0, walker.camera.global_basis.z.z).normalized()
 	keys.y = back.dot((at - from).normalized())
@@ -407,7 +403,18 @@ func test_a_walker_walks_up_to_a_seam_and_mines_it_with_real_keys() -> String:
 	await _settle()
 	var gap: float = walker.global_position.distance_to(at)
 	if gap > 0.8:
-		return _finish("Something stopped the walker %.1f m from the middle of the seam's place" % gap)
+		return "Something stopped the walker %.1f m from the middle of the seam's place" % gap
+	return ""
+
+
+func test_a_walker_walks_up_to_a_seam_and_mines_it_with_real_keys() -> String:
+	await _open(1, 0, true)
+	await _press(KEY_F)
+	if not _out():
+		return _finish("F through the window did not get out")
+	var problem: String = await _walk_up_to_seam(_seam(0).cell, "Mine the seam")
+	if problem != "":
+		return _finish(problem)
 	var stone: int = GameState.stone
 	await _press(KEY_E)
 	if GameState.stone != stone + 2 or not _said("You mined the seam."):
@@ -426,6 +433,40 @@ func test_a_seam_out_of_your_league_gives_a_reason_and_no_key() -> String:
 		return _finish("Wrong reason, or a key beside it: %s" % target)
 	_walk_to(TunnelRock.at(_seam(0).cell))
 	return _finish("" if _scene.verb_target().get("action", &"interact") != &"" else "A seam that can be mined lost its key")
+
+
+func test_walking_to_overlapping_hazards_at_a_locked_seam() -> String:
+	await _open(2)
+	_key(KEY_F)
+	await _settle()
+	if not _out():
+		return _finish("Could not walk to the hazards.")
+	var cell: Vector2i = _seam(2).cell
+	var layout := ZoneDepth.local_layout.duplicate()
+	ZoneDepth.local_layout = layout
+	layout.rockfalls = [{"id": "r0", "cell": cell, "shored": false}]
+	layout.bad_air = {"id": "a0", "cell": cell, "cleared": false}
+	layout.charges = [{"id": "c0", "cell": cell, "safe": false}]
+	var problem: String = await _walk_up_to_seam(cell, "Shore it up")
+	if problem != "":
+		return _finish(problem)
+	_scene.call("_process", 0.0)
+	if _verb() != "Shore it up" or _scene.verb_target().get("action") != &"interact":
+		return _finish("A rockfall should come first at the seam. Got " + _verb())
+	layout.rockfalls[0].shored = true
+	_scene.call("_process", 0.0)
+	if _verb() != "Run a fan (%d held)" % GameState.mine_fans or _scene.verb_target().get("action") != &"interact":
+		return _finish("Bad air should come before the charge. Got " + _verb())
+	layout.bad_air.cleared = true
+	_scene.call("_process", 0.0)
+	if _verb() != "Make the old charge safe":
+		return _finish("The charge should come before the locked seam. Got " + _verb())
+	layout.charges[0].safe = true
+	_scene.call("_process", 0.0)
+	var target: Dictionary = _scene.verb_target()
+	if target.get("verb") != "Requires Hand Mining 16." or target.get("action") != &"":
+		return _finish("Expected the locked seam without a key. Got %s" % target)
+	return _finish("")
 
 
 func test_a_seam_you_cannot_mine_hides_nothing_you_can_use() -> String:

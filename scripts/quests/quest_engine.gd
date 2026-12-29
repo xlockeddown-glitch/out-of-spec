@@ -1841,7 +1841,7 @@ static func step_count(farm: Node, step: Dictionary, entry: Dictionary, present:
 	var base: int = 0 if step.get("ever", false) else int(entry.get("base", {}).get(id, 0))
 	var value: int
 	if step.get("account_standard", false):
-		value = _returned_standard(farm, step, int(entry.get("base", {}).get("send", 0)), base)
+		value = _returned_standard(farm, step, base)
 	elif step.has("distinct"):
 		# The base counts matching rows. Deduplicate only those after it.
 		value = _count_rows(farm, step.log, step.where, base, step.distinct)
@@ -2173,17 +2173,13 @@ static func _survey_weighings(farm: Node, where: Variant) -> int:
 	return total
 
 
-## Paperwork From Orbit saves the number of standard trips at acceptance (send)
-## and the number of non-founding OIRM certificates when the last step opens.
-static func _returned_standard(farm: Node, step: Dictionary, sent: int, certificates: int) -> int:
+## Count new certificates, including one for a bought standard already away
+## when Paperwork From Orbit opened. The certificate base excludes past returns.
+static func _returned_standard(farm: Node, step: Dictionary, certificates: int) -> int:
 	var returned: Dictionary = {}
 	for i: int in farm.oirm_trips.size():
 		var trip: Dictionary = farm.oirm_trips[i]
-		if trip.standard_id == "":
-			continue
-		if sent > 0:
-			sent -= 1
-		elif farm.is_account_trip(trip) and not farm._trip_is_open(i):
+		if trip.standard_id != "" and farm.is_account_trip(trip) and not farm._trip_is_open(i):
 			returned[trip.standard_id] = trip.return_day
 	for row: Dictionary in farm.certificate_log:
 		if not _matches_row(row, step.where):

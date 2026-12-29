@@ -483,6 +483,32 @@ func _full_pack(world: World, farm: Node, view: ForageView, me: Vector2, figure:
 		why = "A full pack kept a find in front of a person."
 	figure.global_position = home
 	figure.visible = shown
+	# Keep the packet closer than either choice. Hide the bay's own look prompt.
+	var packet: Dictionary = view.left[0].duplicate()
+	var cart_at: Vector3 = farm._walkers._own.global_position + Vector3.RIGHT * 1.6
+	var carts := GameState.carts.duplicate()
+	GameState.carts[HOST] = {"at": Transform3D(Basis.IDENTITY, cart_at), "used": 0.0}
+	if not farm._farm_target().has("no_room") or farm.verb_target().get("cart") != HOST:
+		why = "A full stack hid the cart."
+	world._tree().root.push_input(world._press(KEY_F))
+	if not CoopWalkers.driving.has(HOST) or not view.left.has(packet) or packet.id in GameState.forage_taken_today():
+		why = "F should board the cart and leave the full packet on the ground."
+	CoopWalkers.park_cart(HOST)
+	GameState.carts = carts
+	await world._stand(me)
+	var bay: BramBay = farm._bram_bay
+	var parked := bay.global_position
+	var visible := bay.visible
+	bay.hide()
+	bay.global_position = cart_at
+	if not farm._farm_target().has("no_room") or farm.verb_target().get("sheet") != farm._stall:
+		why = "A full stack hid Bram's stall."
+	world._tree().root.push_input(world._press(KEY_E))
+	if not farm._stall.visible or not view.left.has(packet) or packet.id in GameState.forage_taken_today():
+		why = "E should open Bram's stall and leave the full packet on the ground."
+	farm._stall.close()
+	bay.global_position = parked
+	bay.visible = visible
 	if not farm._sand.left.has(0):
 		why = "Need a sand patch beside a full stack."
 	else:

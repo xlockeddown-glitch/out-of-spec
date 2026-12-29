@@ -594,6 +594,49 @@ func test_leaving_on_foot_is_refused() -> String:
 	return _end_with("")
 
 
+func test_an_empty_tractor_does_not_tow_a_walker() -> String:
+	var host: Node = _host()
+	var walkers: Node = _walkers(host)
+	_guest(host)
+	var state: Node = walkers.farm
+	state.credits = 500
+	state.crystal_ore = 10
+	for zone: String in ZONES:
+		for lent: bool in [false, true]:
+			_below(state, zone, 1, Vector3.ZERO)
+			state.rover_lent = lent
+			state.rover_fuel[state._tank_id(TUNNEL)] = 0.0
+			_stand(walkers, Vector3.RIGHT, Vector3.ZERO, "player_2")
+			var reply: String = _reply_text(host.commands.execute("player_2", &"leave_zone", []))
+			if reply != CoopWalkers.REFUSAL or state.player_places.get("player_2") != [zone, 1] or not walkers.is_in_zone("player_2", zone):
+				return _end_with("A walker called a tow in %s, lent=%s: %s" % [zone, lent, reply])
+			if state.credits != 500 or state.crystal_ore != 10:
+				return _end_with("A refused tow charged the farm.")
+			walkers._go_in("player_2")
+	return _end_with("")
+
+
+func test_hub_steps_end_the_elevator_air_stay() -> String:
+	var walkers: Node = _walkers(_session())
+	var state: Node = walkers.farm
+	var door := ElevatorDoor.hub_position()
+	_below(state, VallesDepth.ZONE, 0, door + FAR)
+	for who: String in ["player_1", "player_2"]:
+		_stand(walkers, door, door + FAR, who)
+		walkers.enter_area(who, ElevatorRooms.LOBBY_ID)
+		state._air_stay[who] = 0.29
+		walkers.leave_area(who)
+		if not walkers.is_in_zone(who) or not state._air_stay.has(who):
+			return _end_with("The room change must keep the stay until a hub step.")
+		if who == state.local_player_id:
+			walkers.moved(door + Vector3.BACK, 0.0, 1.0)
+		else:
+			walkers._zone_walked(who, [door.x, 0.0, door.z + 1.0, 0.0, 1.0, WalkersScript.zone_tag(VallesDepth.ZONE, 0)], Time.get_ticks_msec())
+		if state._air_stay.has(who):
+			return _end_with("A walk back into Valles kept %s's old elevator stay." % who)
+	return _end_with("")
+
+
 func test_the_air_stamp_is_kept_from_the_lobby_to_the_car() -> String:
 	var walkers: Node = _walkers(_session())
 	var state: Node = walkers.farm

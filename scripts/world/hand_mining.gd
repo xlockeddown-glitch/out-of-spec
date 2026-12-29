@@ -271,9 +271,11 @@ static func _mine_seams(layout: Dictionary, base: int) -> Array[Dictionary]:
 
 
 # On the old floor a middle pick can rule out both ends. Try another order before settling for fewer.
-static func _pick_seams(options: Array[Vector2i], base: int, index: int) -> Array[Vector2i]:
+static func _pick_seams(options: Array[Vector2i], base: int, index: int, visits: Array[int] = []) -> Array[Vector2i]:
 	var best: Array[Vector2i] = []
 	while not options.is_empty():
+		if not visits.is_empty():
+			visits[index] += 1
 		var cell: Vector2i = options.pop_at(ZoneDepth.draw(base, MINE_SEAM_TAG + index, options.size()))
 		var chosen: Array[Vector2i] = [cell]
 		if index < 2:
@@ -281,7 +283,7 @@ static func _pick_seams(options: Array[Vector2i], base: int, index: int) -> Arra
 			for other: Vector2i in options:
 				if maxi(absi(other.x - cell.x), absi(other.y - cell.y)) > 1:
 					kept.append(other)
-			chosen.append_array(_pick_seams(kept, base, index + 1))
+			chosen.append_array(_pick_seams(kept, base, index + 1, visits))
 		if chosen.size() > best.size():
 			best = chosen
 		if best.size() + index == 3:

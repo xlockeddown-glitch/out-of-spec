@@ -104,7 +104,7 @@ static func crosses_wall(a: Vector2, b: Vector2, pieces: Dictionary[Vector2i, in
 			if pieces.get(cell, -1) != StonePieces.WALL:
 				continue
 			var wall := (Vector2(cell) + Vector2.ONE * 0.5) * Terrain.CELL_M
-			if Structures.may_leave_solid(a, ahead, wall):
+			if Structures.may_leave_solid(a, ahead, wall, Vector2.ONE * Terrain.CELL_M * 0.5):
 				continue
 			var gap := wall - centre
 			if absf(gap.dot(ahead)) < length + reach and absf(gap.dot(side)) < Terrain.ROVER_HALF_WIDTH_M + reach:

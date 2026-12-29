@@ -306,6 +306,7 @@ func start(with_session: Node, with_farm: Node, with_rovers: Node) -> void:
 	session.joined.connect(forget.unbind(1))
 	farm.farm_loaded.connect(forget)
 	farm.shuttle_trips_changed.connect(_on_shuttle_trips_changed)
+	farm.phobos_hatch_entered.connect(station_entered)
 	farm.ride_charge_changed.connect(_recharged)
 	farm.built_rides_changed.connect(_recharged)
 	# Slice 336: after the forget above, a farm whose tractor job is unfinished
@@ -2334,6 +2335,9 @@ func _zone_walked(player_id: String, pose: Array, now: int) -> void:
 
 ## Host only, after accepting the step. Getting up keeps the paid night.
 func _zone_moved(player_id: String, at: Vector3) -> void:
+	# Walking in the hub confirms the lobby exit was not a move between elevator rooms.
+	if farm.rover_zone == VallesDepth.ZONE and farm.rover_depth == 0:
+		farm._air_stay.erase(player_id)
 	if farm.is_camping(player_id) and not Camp.near(farm.rover_zone, at):
 		farm.get_up(player_id)
 	farm.watch_tube_walker(player_id)
@@ -2913,7 +2917,7 @@ static func moon_rooms() -> Dictionary[String, Dictionary]:
 		_add_moon_room(UmbraLedge.ROOM, Shuttle.PHOBOS, 0, UmbraLedge.LIMIT, 5.0, UmbraLedge.START)
 		_add_moon_room(MOON_TUNNEL, Shuttle.PHOBOS, 0, Vector2(PhobosServiceTunnel.HALF_LENGTH_M, PhobosServiceTunnel.HALF_WIDTH_M), PhobosServiceTunnel.WALL_HEIGHT_M)
 		_add_moon_room(MOON_DECK_1, Shuttle.PHOBOS, 0, Vector2(PhobosDepth.WIDTH, PhobosDepth.HEIGHT) * PhobosDepth.CELL_M * 0.5, PhobosDepth.WALL_HEIGHT_M, PhobosDepth.cell_to_world(PhobosDepth.START_CELL), &"_on_phobos_deck")
-		# The station hatch admits both decks.
+		# Both decks share the trip flag. Only the lift leads to deck 2.
 		_add_moon_room(MOON_DECK_2, Shuttle.PHOBOS, 0, Vector2(PhobosDepth2.WIDTH, PhobosDepth2.HEIGHT) * PhobosDepth2.CELL_M * 0.5, PhobosDepth2.WALL_HEIGHT_M, PhobosDepth2.cell_to_world(PhobosDepth2.START_CELL), &"_on_phobos_deck")
 		_add_moon_room(MOON_STORES, Shuttle.DEIMOS, 0, Vector2(DeimosDepth.WIDTH, DeimosDepth.HEIGHT) * DeimosDepth.CELL_M * 0.5, DeimosDepth.WALL_HEIGHT_M, DeimosDepth.cell_to_world(DeimosDepth.START_CELL), &"_on_deimos_deck")
 		for depth: int in range(1, MoonDepth.MAX_DEPTH + 1):
@@ -2996,8 +3000,13 @@ func _is_in_moon_room(player_id: String, room: String) -> bool:
 
 ## Keep one layout per deck, shared by all the poses checked there this day.
 var _station_decks: Dictionary = {}
-## Host: the last accepted station step, even while silence or MOON_GONE hides the guest.
+## Host: the hatch admission or last station step, even while silence or MOON_GONE hides the guest.
 var _station_last: Dictionary[String, Dictionary] = {}
+
+
+func station_entered(player_id: String, now: int = Time.get_ticks_msec()) -> void:
+	on_moon.erase(player_id)
+	_station_last[player_id] = { "moon": MOON_DECK_1, "at": now, "day": GameClock.get_day_index(), "left": MOON_BURST_M }
 
 
 func _prune_station(player_id: String) -> void:
@@ -3005,32 +3014,66 @@ func _prune_station(player_id: String) -> void:
 		_station_last.erase(player_id)
 
 
-func _station_reach(room: String, entry: Dictionary, at: Vector3, day: int, now: int) -> float:
+func _station_deck(room: String, day: int) -> Dictionary:
 	var deck: Dictionary = _station_decks.get(room, {})
 	if deck.get("day") != day or deck.get("seed") != farm.world_seed:
 		deck = PhobosDepth.layout(farm.world_seed, day) if room == MOON_DECK_1 else PhobosDepth2.layout(farm.world_seed, day)
 		deck["seed"] = farm.world_seed
 		_station_decks[room] = deck
+	return deck
+
+
+func _station_reach(room: String, entry: Dictionary, at: Vector3, day: int, now: int) -> float:
+	if entry.is_empty() and room == MOON_DECK_2:
+		return -1.0
 	var facts: Dictionary = moon_rooms()[room]
+	var deck := _station_deck(room, day)
+	var changing_decks: bool = not entry.is_empty() and entry.moon != room
+	var continuing: bool = not changing_decks and entry.has("pose") and entry.day == day
 	var last: Vector3 = facts.start
-	var continuing: bool = entry.get("moon") == room and entry.get("day") == day
 	if continuing:
 		last = spot(entry.pose)
-	elif at.distance_to(last) > MOON_START_M:
-		# The lift back up opens in the middle of deck 1.
+	elif changing_decks and room == MOON_DECK_1:
+		# A lift from deck 2 opens here, even if dawn broke during the ride.
 		last = PhobosDepth.cell_to_world(PhobosDepth.LIFT_DOWN_CELL) + PhobosDeep.LIFT_ARRIVE_OFFSET
-		if room != MOON_DECK_1 or at.distance_to(last) > MOON_START_M:
-			return -1.0
 	var origin := PhobosDepth.cell_to_world(Vector2i.ZERO)
 	var from := (last - origin) / PhobosDepth.CELL_M
 	var to := (at - origin) / PhobosDepth.CELL_M
 	var clear := HandMining.clear_segment(deck.grid, from, to)
-	if not continuing:
-		return facts.burst if clear else -1.0
 	var distance := last.distance_to(at)
-	if not clear:
-		distance = _station_path_m(deck, from, to)
+	if continuing:
+		if not clear:
+			distance = _station_path_m(deck, from, to)
+	elif not clear or distance > MOON_START_M:
+		return -1.0
+	elif not changing_decks:
+		return facts.burst
+	else:
+		# Missing poses can cover the walk to the lift. Allow three late updates,
+		# since a full burst alone would cover the whole walk from the hatch.
+		var walk := maxf(0.0, _walk_to_lift(entry) - 3 * MOVING_MS * MOON_MPS / 1000.0)
+		if walk > (now - int(entry.at)) * MOON_MPS / 1000.0:
+			return -1.0
+		distance += walk
 	return _room_reach(entry, distance, facts.mps, now)
+
+
+func _walk_to_lift(entry: Dictionary) -> float:
+	var down: bool = entry.moon == MOON_DECK_1
+	var lift := PhobosDepth.cell_to_world(PhobosDepth.LIFT_DOWN_CELL) if down else PhobosDepth2.cell_to_world(PhobosDepth2.LIFT_CELL)
+	var reach := PhobosDepth.REACH_M if down else PhobosDepth2.REACH_M
+	var at: Vector3 = spot(entry.pose) if entry.has("pose") else moon_rooms()[MOON_DECK_1].start
+	at.y = 0.0  # Both lift buttons check horizontal reach.
+	var distance := at.distance_to(lift)
+	if distance <= reach:
+		return 0.0
+	var deck := _station_deck(entry.moon, entry.day)
+	var origin := PhobosDepth.cell_to_world(Vector2i.ZERO)
+	var from := (at - origin) / PhobosDepth.CELL_M
+	var to := (lift - origin) / PhobosDepth.CELL_M
+	if not HandMining.clear_segment(deck.grid, from, to):
+		distance = _station_path_m(deck, from, to)
+	return distance - reach
 
 
 ## Poses can go missing around a corner. Charge the walk around the wall, including

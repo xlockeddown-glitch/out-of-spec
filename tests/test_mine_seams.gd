@@ -57,6 +57,31 @@ func test_mine_seams_keep_the_passage_rules() -> String:
 	return ""
 
 
+func test_seam_search_cost_on_crowded_and_large_floors() -> String:
+	# Reachable cells are unique. In each of the four (x, y) parity groups
+	# all cells are mutually legal, so at most eight cells can yield only two.
+	var cluster: Array[Vector2i] = []
+	for x: int in 4:
+		for y: int in 2:
+			cluster.append(Vector2i(x, y))
+	var large: Array[Vector2i] = []
+	for x: int in 32:
+		for y: int in 32:
+			large.append(Vector2i(x, y))
+	for base: int in 256:
+		var visits: Array[int] = [0, 0, 0]
+		if HandMining._pick_seams(cluster.duplicate(), base, 0, visits).size() != 2:
+			return "The crowded floor must yield exactly two seams."
+		# Eight first picks and twelve legal pairs (three pairs of columns, four ways each).
+		if visits != [8, 12, 0]:
+			return "Crowded floor at seed %d visited %s candidates by depth." % [base, visits]
+		# Each pick rules out at most nine cells. Above 18 the first branch must finish.
+		visits.fill(0)
+		if HandMining._pick_seams(large.duplicate(), base, 0, visits).size() != 3 or visits != [1, 1, 1]:
+			return "Large floor at seed %d visited %s candidates by depth." % [base, visits]
+	return ""
+
+
 func test_shoring_does_not_move_a_seam() -> String:
 	var base: int = ZoneDepth.stream(4, MineDepth.ZONE, 3, 1)
 	var before: Array[Dictionary] = HandMining.zone_seams(MineDepth.ZONE, 4, 3, 1)
