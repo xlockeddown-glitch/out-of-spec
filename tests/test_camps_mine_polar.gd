@@ -731,6 +731,8 @@ func test_entering_and_taking_finds_record_mine_and_polar_counters() -> String:
 		ft.player_places[HOST] = [ZonePresence.DOME, 0]
 		_at_noon(func() -> String:
 			var why: String = ft.fast_travel(zone, HOST)
+			if why == "":
+				why = ft.report_place(zone, 0, HOST)
 			if why != "":
 				problems.append("%s fast travel refused: '%s'" % [zone, why])
 			if _count(ft, HOST, "reached_" + zone) != 1:

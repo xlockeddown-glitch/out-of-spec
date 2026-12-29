@@ -501,6 +501,8 @@ func tick_hazards(delta: float) -> void:
 	elif state.is_fall(area.world_to_cell(walker.global_position)):
 		walker.global_position = area.cell_to_world(area.spawn_cell)
 		walker.velocity = Vector3.ZERO
+		# Reset the walk baseline now, before the model reports its last running speed.
+		CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, 0.0)
 		_toast("You fell and landed back at the start.")
 
 

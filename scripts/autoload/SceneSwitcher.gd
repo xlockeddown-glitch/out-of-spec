@@ -59,7 +59,6 @@ func _ready() -> void:
 	add_child(_fade)
 	GameState.shuttle_trips_changed.connect(reconcile_trip)
 	scene_swapped.connect(func(_path: String) -> void: reconcile_trip())
-	scene_swapped.connect(func(_path: String) -> void: swap_finished.emit())
 
 
 ## Any press skips the take-off, and does nothing else.
@@ -372,8 +371,7 @@ func airlock_to(path: String) -> void:
 		if problem == ZonePresence.NO_ANSWER:
 			# The host may have taken it and the answer is late: it would then hold this
 			# player in transit to a place they never went. Say where they still are.
-			ZonePresence.forget_acknowledged()
-			CoopScenes.report_scene(current_path)
+			CoopScenes.confirm_source(current_path)
 		reconcile_trip()
 		return
 	_commit_swap(path)
@@ -407,8 +405,6 @@ func swap_to(path: String, on_failure: Callable = Callable()) -> void:
 	var previous_layout := ZoneDepth.local_layout
 	var previous_zone := ZoneDepth.local_zone
 	var me := GameState.local_player_id
-	var place := GameState.place_of(me)
-	var depth := GameState.depth_of(me)
 	if path == TITLE_SCENE:
 		FastTravel.pending = false  # leaving the farm: no answer is waited for
 		_airlock_pending = false
@@ -421,7 +417,6 @@ func swap_to(path: String, on_failure: Callable = Callable()) -> void:
 		ZoneDepth.follow(GameState.rover_depth, GameState.world_seed, GameClock.get_day_index(), _zone_of_scene(path), GameState.basalt_cleared)
 	_flight_inbound = is_flight(from, path)
 	_note_outside(path)
-	note_arrival(path)
 	var tween: Tween = create_tween()
 	tween.tween_property(_fade, "color:a", 1.0, FADE_SECONDS)
 	await tween.finished
@@ -430,14 +425,9 @@ func swap_to(path: String, on_failure: Callable = Callable()) -> void:
 		outside = previous_outside
 		ZoneDepth.set_local(previous_depth, previous_layout, previous_zone)
 		if FarmCommands.guest:
-			# Even an unchanged place must clear the host's airlock transit.
-			# Keep a report in flight so it sends the correction next.
-			if not ZonePresence._sending:
-				ZonePresence.forget_acknowledged()
-			CoopScenes.report_scene(from)
+			CoopScenes.confirm_source(from)
 		else:
-			GameState._in_transit.erase(me)
-			GameState._set_place(me, place, depth)
+			GameState.cancel_transit(me)
 		_flight_inbound = false
 		_let_off()
 	# change_scene_to_file swaps at the end of the frame; wait for it.
@@ -446,29 +436,13 @@ func swap_to(path: String, on_failure: Callable = Callable()) -> void:
 	tween = create_tween()
 	tween.tween_property(_fade, "color:a", 0.0, FADE_SECONDS)
 	await tween.finished
+	if err == OK:
+		# Finish the arrival report before another swap can change the local depth.
+		scene_swapped.emit(path)
 	_busy = false
-	if err != OK:
-		if on_failure.is_valid():
-			on_failure.call()
-		swap_finished.emit()
-		return
-	scene_swapped.emit(path)
-
-
-## The player is in a zone from the moment the swap into it is committed, not when
-## its scene has loaded: nothing the host decides in the fade (a console arrival, a
-## rescue) may treat them as still at home. The host sets it directly; a guest tells
-## the host now, as the console path does (the report after the swap says it again,
-## and a place the host already has is not sent twice). Any other place is reported
-## when the swap is done.
-func note_arrival(path: String) -> void:
-	var at: Array = ZonePresence.for_scene(path)
-	if at.is_empty() or at[0] in [ZonePresence.FARM, ZonePresence.DOME]:
-		return
-	if FarmCommands.guest:
-		CoopScenes.report_scene(path)
-	else:
-		GameState._set_place(GameState.local_player_id, str(at[0]), int(at[1]))
+	if err != OK and on_failure.is_valid():
+		on_failure.call()
+	swap_finished.emit()
 
 
 func _note_outside(path: String) -> void:

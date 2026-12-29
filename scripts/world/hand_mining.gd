@@ -298,14 +298,20 @@ static func _ban_disk(ban: Dictionary, cell: Vector2i) -> void:
 ## A short reach to a cell center, with the walker's offset in cells. Check the
 ## whole segment against solid squares, including both sides of a corner.
 static func clear_reach(grid: PackedStringArray, target: Vector2i, offset: Vector3, state: WalkAreaState = null) -> bool:
-	offset.y = 0.0
-	var start := Vector2i(roundi(offset.x), roundi(offset.z))
-	for z: int in range(mini(start.y, 0), maxi(start.y, 0) + 1):
-		for x: int in range(mini(start.x, 0), maxi(start.x, 0) + 1):
-			var cell := target + Vector2i(x, z)
+	var end := Vector3(target.x, 0.0, target.y)
+	return clear_segment(grid, end + offset, end, state)
+
+
+## Positions in cell units, including the fractions between cell centers.
+static func clear_segment(grid: PackedStringArray, from: Vector3, to: Vector3, state: WalkAreaState = null) -> bool:
+	from.y = 0.0
+	to.y = 0.0
+	for z: int in range(ceili(minf(from.z, to.z) - 0.5), floori(maxf(from.z, to.z) + 0.5) + 1):
+		for x: int in range(ceili(minf(from.x, to.x) - 0.5), floori(maxf(from.x, to.x) + 0.5) + 1):
+			var cell := Vector2i(x, z)
 			var blocked := not state.passable(cell) if state != null else _rock_at(grid, cell)
 			var square := AABB(Vector3(x - 0.5, -0.5, z - 0.5), Vector3.ONE)
-			if blocked and square.intersects_segment(offset, Vector3.ZERO) != null:
+			if blocked and square.intersects_segment(from, to) != null:
 				return false
 	return true
 

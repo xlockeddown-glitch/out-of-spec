@@ -1410,10 +1410,9 @@ const POLAR_PAD: Vector3 = Vector3(-76.0, 0.0, 28.0)
 ## player not in it is on the farm. Not saved: a loaded farm has everyone on the
 ## farm. A guest holds the host's copy, from the clock (FarmSync).
 var player_places: Dictionary = {}
-## Host: players who have been acknowledged to cross the airlock and are fading
-## to their destination, as player id -> [place, depth]. Counted for zone-empty
-## checks, 02:00 recall, and rover release; cleared on arrival report,
-## player_left, farm_loaded, and day change. Not saved.
+## Host: airlock or console crossings, player id -> [place, depth] with a third
+## entry for the console. They reserve the rover but do not count for recall.
+## Cleared on arrival report, player_left, farm_loaded, and day change. Not saved.
 var _in_transit: Dictionary = {}
 const AIRLOCK_NO_ROVER: String = "The rover is not in that zone."  # [PLACEHOLDER]
 const HOST_PLAYER_ID: String = "player_1"
@@ -10963,7 +10962,7 @@ func service_wheels(player_id: String = "", score: int = MinigameScore.SKIPPED) 
 ## Host: a player asks to cross the airlock to `place` (the farm, the dome, or
 ## the zone where a rover is live). `player_id` is filled in from the connection
 ## (FarmCommands). Returns "" on accept (recording the player in transit at once,
-## so zone-empty checks, 02:00 recall, and rover release count them during the
+## so zone-empty checks and rover release count them during the
 ## fade) or a refusal string.
 const DOME_DOOR_REACH_M: float = 4.0
 const DOME_TRACTOR_REACH_M: float = 6.5
@@ -11053,7 +11052,15 @@ func use_airlock(place: String, player_id: String = "") -> String:
 ## Where `player_id` is currently in transit to ([place, depth]), or [] if not
 ## crossing the airlock.
 func in_transit_of(player_id: String) -> Array:
-	return (_in_transit.get(player_id, []) as Array).duplicate()
+	return (_in_transit.get(player_id, []) as Array).slice(0, 2)
+
+
+## A failed crossing leaves the source untouched. Release a field rover reserved only for it.
+func cancel_transit(player_id: String) -> void:
+	var transit: Array = _in_transit.get(player_id, [])
+	_in_transit.erase(player_id)
+	if not transit.is_empty() and transit[0] == rover_zone and not rover_lent and _nobody_on_the_trip():
+		bring_rover_home()
 
 
 ## Host: a player says where they are. `player_id` is filled in from the
@@ -11099,10 +11106,19 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 	if not Shuttle.is_away_place(place) and shuttle_trips.has(player_id) and Shuttle.is_away_place(place_of(player_id)):
 		# No free way home from a camp: the return morning or a paid recovery flight is the way.
 		return Shuttle.text("haul_no_report_text" if Shuttle.is_long_haul(place_of(player_id)) else "home_by_console_text")
-	var transit: Variant = _in_transit.get(player_id)
-	var transit_in_zone: bool = transit is Array and not (transit as Array).is_empty() and str(transit[0]) == rover_zone
+	var transit: Array = _in_transit.get(player_id, [])
+	if not transit.is_empty() and transit[0] != place and place_of(player_id) == place and depth_of(player_id) == depth:
+		cancel_transit(player_id)
+		return ""
+	var transit_in_zone := not transit.is_empty() and str(transit[0]) == rover_zone
 	var on_trip: bool = rover_zone != "" and (_trip_players.has(player_id) or transit_in_zone or (player_places.has(player_id) and place_of(player_id) == rover_zone))
 	_in_transit.erase(player_id)
+	if transit == [place, depth, "console"]:
+		if not trip_on_foot:
+			_console_arrivals[player_id] = true
+		if player_id != MANAGER_ID:
+			_count_quest_action(player_id, REACHED_PREFIX + place)
+		_note_player_depth(player_id, place, depth)
 	_set_place(player_id, place, depth)
 	# Walk areas send no place report. This one is the return to the rover in the hub.
 	if place == VallesDepth.ZONE and depth == 0 and not in_elevator(player_id) and _walkers().has_method(&"forget_room"):
@@ -12373,18 +12389,18 @@ func _join_field(zone_id: String, player_id: String, mouth: bool) -> String:
 		_fuel_clues.erase(TUNNEL_ROVER)
 		rover_fuel[TUNNEL_ROVER] = FIELD_RESERVE_L
 		fuel_changed.emit()
-	_in_transit.erase(player_id)
-	_set_place(player_id, zone_id, rover_depth)
-	if zone_id != "" and _player(player_id) != MANAGER_ID:
-		_count_quest_action(_player(player_id), REACHED_PREFIX + zone_id)
-	if rover_depth > 0:
+	if not mouth:
+		# Reserve the rover through the fade. Only report_place commits the visit and walker.
+		_in_transit[player_id] = [zone_id, rover_depth, "console"]
+	else:
+		_in_transit.erase(player_id)
+		_set_place(player_id, zone_id, rover_depth)
+		if _player(player_id) != MANAGER_ID:
+			_count_quest_action(_player(player_id), REACHED_PREFIX + zone_id)
 		_note_player_depth(_player(player_id), zone_id, rover_depth)
-	_trip_players[player_id] = true
-	if trip_on_foot:
-		_walkers().arrive_below(player_id)
-	elif not mouth:
-		_console_arrivals[player_id] = true
-	if mouth:
+		_trip_players[player_id] = true
+		if trip_on_foot:
+			_walkers().arrive_below(player_id)
 		_walkers().out.erase(player_id)
 		post_phone(_crossing_line(zone_id, true))
 	if plan != FastTravel.JOIN:
@@ -12495,7 +12511,7 @@ func _places_in(zone_id: String, except_player: String = "") -> Array:
 		var id: String = str(who)
 		seen[id] = true
 		if id != except_player and str(_in_transit[who][0]) == zone_id:
-			found.append(_in_transit[who])
+			found.append(in_transit_of(id))
 	for who: Variant in player_places:
 		var id: String = str(who)
 		if not seen.has(id) and id != except_player and str(player_places[who][0]) == zone_id:
@@ -12595,20 +12611,12 @@ func _effective_place(player_id: String) -> String:
 	return ""
 
 
-## Host: the guests the host has below (or in transit into a zone), in a zone and
-## not on the farm or in the dome (the same rule as for the host itself), in a
-## fixed order.
+## Reserve a place during the fade, but wait for the guest's arrival before recall.
 func _guests_below() -> Array[String]:
 	var found: Array[String] = []
-	var seen: Dictionary = {}
-	for who: Variant in _in_transit:
-		var id: String = str(who)
-		seen[id] = true
-		if id != local_player_id and _is_zone_place(str(_in_transit[who][0])):
-			found.append(id)
 	for who: Variant in player_places:
 		var id: String = str(who)
-		if not seen.has(id) and id != local_player_id and _is_zone_place(place_of(id)):
+		if not _in_transit.has(id) and id != local_player_id and _is_zone_place(place_of(id)):
 			found.append(id)
 	found.sort()
 	return found
@@ -12719,7 +12727,7 @@ func _tick_recall() -> void:
 ## The host is in the tunnels (out through the pad or airlock into the dome/farm
 ## while still fading out of the tunnels scene: already home).
 func _host_below() -> bool:
-	return _local_in_tunnels() and not _effective_place(local_player_id) in [ZonePresence.DOME, ZonePresence.FARM]
+	return not _in_transit.has(local_player_id) and _local_in_tunnels() and not _effective_place(local_player_id) in [ZonePresence.DOME, ZonePresence.FARM]
 
 
 ## Not inside the clock's own signal: the day may end and the scene change.
@@ -12739,14 +12747,14 @@ func _tell_guest(player_id: String, step: String) -> void:
 
 
 ## Still below, at the moment of the carrying: the host in the tunnels scene with the
-## rover in a zone, or a guest in or in transit to any rover zone (even if an earlier
+## rover in a zone, or a guest who arrived in any rover zone (even if an earlier
 ## rescue already brought the rover home).
 func _carry_out_due(player_id: String) -> bool:
 	if is_camping(player_id):
 		return false
 	if player_id == local_player_id:
 		return rover_in_tunnels and _host_below()
-	return _is_zone_place(_effective_place(player_id))
+	return not _in_transit.has(player_id) and _is_zone_place(place_of(player_id))
 
 
 ## The crew carries these players out of the tunnels, all of them as one act: each

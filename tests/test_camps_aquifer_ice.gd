@@ -425,6 +425,8 @@ func test_fast_travelling_to_the_aquifer_counts_the_visit_once() -> String:
 	var problems: Array[String] = []
 	_at_noon(func() -> String:
 		var why: String = gs.fast_travel(AQUIFER, HOST)
+		if why == "":
+			why = gs.report_place(AQUIFER, 0, HOST)
 		if why != "":
 			problems.append("The console refused: '%s'" % why)
 		if _count(gs, HOST, "reached_flooded_aquifer") != 1:

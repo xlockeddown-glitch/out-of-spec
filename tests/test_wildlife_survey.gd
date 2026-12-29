@@ -155,9 +155,13 @@ func test_guest_weigh_request_goes_through_host_and_syncs() -> String:
 		return host_cmd.execute("player_2", action, arguments)
 
 	var problem: String = ""
+	var far: Variant = await guest_cmd.request(&"weigh_animal", ["dome_hen"])
+	if not far is Dictionary or not far.get("refused", false) or host.animal_weighed_today():
+		problem = "A guest outside the feeding spot's reach spent the shared weighing."
+	host.rover_transforms[host.rover_for("player_2")] = Transform3D(Basis.IDENTITY, WildAnimals.HOME_SPOTS.scrub)
 	var res1: Variant = await guest_cmd.request(&"weigh_animal", ["dome_hen"])
 	var res2: Variant = await guest_cmd.request(&"weigh_animal", ["dome_hen"])
-	if routed.size() != 2 or routed[0] != &"weigh_animal":
+	if routed.size() != 3 or routed[0] != &"weigh_animal":
 		problem = "Guest weigh_animal must route through host remote, got %s." % [routed]
 	elif not (res1 is Dictionary and (res1 as Dictionary).get("accepted", false)):
 		problem = "Host should accept guest's first weighing, got %s." % [res1]
@@ -361,6 +365,10 @@ func test_world_weigh_prompt_and_scale_prop() -> String:
 	# Quest active + trust 1 -> weigh prompt coexists with collect prompt without stealing it.
 	if problem == "":
 		GameState.quest_state[GameState.WILDLIFE_SURVEY_QUEST] = { "accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1 }
+		var hen: Node3D = wa._groups["dome_hen"].animals[0].node
+		hen.position = hen_spot + WildAnimals.FIND_OFFSETS.scrub
+		if not wa.weigh_target(hen.position + WildAnimals.FIND_OFFSETS.scrub).is_empty():
+			problem = "A hen lingering at a collected find must not move the scale prompt."
 		var t_interact: Dictionary = wa.interact_target(hen_spot)
 		var t_weigh: Dictionary = wa.weigh_target(hen_spot)
 		if t_interact.get("kind", "") != "collect":

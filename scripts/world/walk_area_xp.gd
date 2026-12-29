@@ -38,7 +38,7 @@ const SAME_VISIT_MS: int = 10000
 static var _visits: Dictionary = {}
 
 
-## What the host's own player was paid for levels, map cells and air tanks today, by area.
+## What the host's own player was paid for levels and map cells today, by area.
 ## Not saved: a loaded farm starts it again (forget).
 static var _host_day: Dictionary = {}
 
@@ -68,17 +68,20 @@ static func host_explored(area_id: String, visited: int, day: int) -> bool:
 	return true
 
 
-static func host_tank(area_id: String, tank: Vector2i, day: int) -> bool:
-	var tanks: Array = _host_paid(area_id, day)["tanks"]
-	if tank in tanks:
+## Save the last paid day in the area's counters. Older saves have no entry for the tank.
+static func host_tank(area_id: String, tank: Vector2i, day: int, farm: Node = GameState) -> bool:
+	var state: WalkAreaState = farm.walk_area_state(area_id)
+	var key := tank_id(tank)
+	if state.counters.get(key, -1) == day:
 		return false
-	tanks.append(tank)
+	state.counters[key] = day
+	farm.save_walk_area(area_id, state)
 	return true
 
 
 static func _host_paid(area_id: String, day: int) -> Dictionary:
 	if not _host_day.has(area_id) or _host_day[area_id]["day"] != day:
-		_host_day[area_id] = { "day": day, "levels": [], "explored": 0, "tanks": [] }
+		_host_day[area_id] = { "day": day, "levels": [], "explored": 0 }
 	return _host_day[area_id]
 
 

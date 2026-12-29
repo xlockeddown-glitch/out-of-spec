@@ -643,6 +643,27 @@ func _go(scene: WalkAreaScene, cell: Vector2i) -> void:
 	scene.track_cell()
 
 
+func test_host_tank_payment_survives_a_same_day_reload() -> String:
+	var farm: GameStateScript = _session().commands.state
+	farm.set_world_seed(424242)
+	var area := WalkArea.get_area(VentMaze.ID)
+	var tank: Vector2i = area.air_refills[0]
+	var day := GameClock.get_day_index()
+	var old := farm.farm_to_dict()
+	if not WalkAreaXp.host_tank(area.id, tank, day, farm):
+		return _end_with("The first refill should pay.")
+	WalkAreaXp.award_for("refill", farm.local_player_id, farm)
+	var xp: int = farm.skill_xp("suit_ops", farm.local_player_id)
+	var saved := farm.farm_to_dict()
+	if farm.farm_from_dict(saved) != "" or farm.skill_xp("suit_ops", farm.local_player_id) != xp:
+		return _end_with("Reload lost the refill XP.")
+	if WalkAreaXp.host_tank(area.id, tank, day, farm) or not WalkAreaXp.host_tank(area.id, tank, day + 1, farm):
+		return _end_with("A saved tank should pay again only the next day.")
+	if farm.farm_from_dict(old) != "" or not WalkAreaXp.host_tank(area.id, tank, day, farm):
+		return _end_with("An old farm without a tank record should start empty.")
+	return _end_with("")
+
+
 func _host_runs(problems: Array[String]) -> void:
 	var me: String = GameState.local_player_id
 	# Olympus, top to bottom: the lever, valves, plates, switches, all three levels and one air station.

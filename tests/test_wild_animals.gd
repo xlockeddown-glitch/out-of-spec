@@ -336,9 +336,16 @@ func test_guest_chores_need_the_right_group_on_the_farm() -> String:
 	CoopWalkers.out = held
 	var pickup: Vector3 = WildAnimals.HOME_SPOTS.scrub + WildAnimals.FIND_OFFSETS.scrub * 2.0
 	host.rover_transforms[rover] = Transform3D(Basis.IDENTITY, pickup)
+	if commands.is_within_reach(&"weigh_animal", ["dome_hen"], who):
+		problems.append("A pending find must not extend weighing reach.")
 	var result: Dictionary = commands.execute(who, &"collect_animal_find", ["dome_hen"])
 	if not result.get("ok", false) or host.animal_find_pending("dome_hen"):
 		problems.append("The find should be in reach at its marker even when the feeding spot is not.")
+	if commands.is_within_reach(&"weigh_animal", ["dome_hen"], who):
+		problems.append("Roaming distance must not extend weighing reach.")
+	host.rover_transforms[rover] = Transform3D(Basis.IDENTITY, WildAnimals.HOME_SPOTS.scrub + Vector3.RIGHT * WildAnimals.INTERACT_REACH_M)
+	if not commands.is_within_reach(&"weigh_animal", ["dome_hen"], who):
+		problems.append("The scale should still work at the edge of the feeding spot's reach.")
 	commands.free()
 	_done(host)
 	return "\n".join(problems)

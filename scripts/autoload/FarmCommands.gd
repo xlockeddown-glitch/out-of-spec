@@ -673,17 +673,9 @@ func _near_animals(action: StringName, group_id: String, player_id: String) -> b
 		return false
 	var home: String = farm.animal_group(group_id).home_kind
 	var spot: Vector3 = WildAnimals.HOME_SPOTS[home]
-	var reach := WildAnimals.INTERACT_REACH_M
 	if action == &"collect_animal_find":
 		spot += WildAnimals.FIND_OFFSETS[home]
-	elif action == &"weigh_animal":
-		# Each screen moves its own animals. The scale can reach one away from its feeding spot.
-		var roam := WildAnimals.HOME_RADIUS_M
-		if farm.animal_find_pending(group_id):
-			var offset: Vector3 = WildAnimals.FIND_OFFSETS[home]
-			roam = maxf(roam, offset.length() + WildAnimals.FIND_LINGER_RADIUS_M)
-		reach += roam
-	return Vector2(at.x - spot.x, at.z - spot.z).length() <= reach
+	return Vector2(at.x - spot.x, at.z - spot.z).length() <= WildAnimals.INTERACT_REACH_M
 
 
 ## Animal chores need a known position by the group. For cell actions, true unless

@@ -467,7 +467,7 @@ func test_rover_departure_returns_walker_once() -> String:
 	if _out() or not SceneSwitcher.is_busy():
 		problem = "External depth change did not board the walker and begin a rebuild"
 	if SceneSwitcher.is_busy():
-		await SceneSwitcher.scene_swapped
+		await SceneSwitcher.swap_finished
 		_scene = _tree().current_scene
 	_tree().current_scene = null
 	if _out() or (_scene.get("_walkers") as TunnelWalkers)._own != null:

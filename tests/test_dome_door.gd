@@ -280,7 +280,7 @@ func _borrowed_door(farm: GameStateScript, guest: Node, who: String, near: Trans
 		return problem
 	if _ask(guest, &"use_airlock", [ZonePresence.DOME]) != "" or _ask(guest, &"report_place", [ZonePresence.DOME, 0]) != "":
 		return "The borrower could not go back to the console."
-	if _ask(guest, &"fast_travel", [ZoneDepth.ZONE]) != "" or not walkers.is_in_zone(who):
+	if _ask(guest, &"fast_travel", [ZoneDepth.ZONE]) != "" or _ask(guest, &"report_place", [ZoneDepth.ZONE, 0]) != "" or not walkers.is_in_zone(who):
 		return "The console did not take the borrower to the tubes."
 	var exit_at := farm.TUNNEL_EXIT
 	walkers._put_in_zone(who, ZoneDepth.ZONE, 0, [exit_at.x, 0.0, exit_at.z, 0.0, 0.0])

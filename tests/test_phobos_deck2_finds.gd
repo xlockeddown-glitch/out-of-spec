@@ -240,6 +240,28 @@ func test_scene_shows_takes_and_hides_finds() -> String:
 		click.clicked.emit()
 		if GameState.credits != before or deck._hint.text != PhobosDepth2.TOO_FAR_TEXT:
 			problem = "A find out of reach must not be taken."
+		# Put a bulkhead between the live walker and the case, within clicking distance.
+		var grid: PackedStringArray = deck.layout_data.grid.duplicate()
+		var cell: Vector2i = finds[0].cell
+		var side := 1 if cell.x < PhobosDepth2.WIDTH / 2 else -1
+		var row: String = grid[cell.y]
+		row[cell.x + side] = "#"
+		row[cell.x + 2 * side] = "."
+		deck.layout_data.grid[cell.y] = row
+		deck.walker.position = click.position + Vector3.RIGHT * side * PhobosDepth2.REACH_M
+		var held_link := [FarmCommands.guest, FarmCommands.remote]
+		var asked: Array[StringName] = []
+		FarmCommands.guest = true
+		FarmCommands.remote = func(action: StringName, _args: Array) -> String:
+			asked.append(action)
+			return "Blocked."
+		deck._hint.text = ""
+		click.clicked.emit()
+		FarmCommands.guest = held_link[0]
+		FarmCommands.remote = held_link[1]
+		deck.layout_data.grid = grid
+		if not asked.is_empty() or deck._hint.text != PhobosDepth2.TOO_FAR_TEXT:
+			problem = "Deck 2 sent a take through a bulkhead."
 		deck.walker.position = click.position
 		CoopWalkers.moon_moved(CoopWalkers.MOON_DECK_2, click.position, 0.0, 0.0)
 		click.clicked.emit()

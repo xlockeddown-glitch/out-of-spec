@@ -580,6 +580,22 @@ func test_the_fall_back_to_spawn_does_not_count_as_walking() -> String:
 	return _end_with("")
 
 
+func test_dropped_ledge_pose_does_not_turn_a_reset_into_a_walk() -> String:
+	var mine := _walkers(_host())
+	var area := VallesCrawl.build()
+	var last := area.cell_to_world(Vector2i(7, 8))
+	var spawn := area.cell_to_world(area.spawn_cell)
+	mine.enter_area(GUEST_ID, area.id, [last.x, last.y, last.z, 0.0, 2.0])
+	mine._area_at[GUEST_ID] = 1000
+	# Miss the last step and the landing. Even the speed check would allow this by now.
+	var back := spawn + Vector3.RIGHT * 0.25
+	mine.area_walked(GUEST_ID, [back.x, back.y, back.z, 0.0, 2.0, area.id], 11000)
+	if mine.spot(mine.in_area[GUEST_ID].pose) != back or mine.farm._walk_m_left.get(GUEST_ID, 0.0) != 0.0:
+		return _end_with("The first pose back should reset the walk without earning distance.")
+	mine.area_walked(GUEST_ID, [back.x + 1.0, back.y, back.z, 0.0, 2.0, area.id], 11500)
+	return _end_with("" if mine.farm._walk_m_left.get(GUEST_ID) == 1.0 else "Walking must resume after the reset.")
+
+
 func test_the_falls_exemption_holds_only_near_the_spawn() -> String:
 	var host: Node = _host()
 	var mine := _walkers(host)

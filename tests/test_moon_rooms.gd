@@ -77,6 +77,10 @@ func _said(room: String, x: float, z: float, y: float = 0.0, speed: float = 4.0)
 	return [x, y, z, 0.0, speed, WalkersScript.moon_tag(room)]
 
 
+func _landing_z(room: String) -> float:
+	return WalkersScript.moon_rooms()[room].start.z if room in [DECK_1, DECK_2] else 0.0
+
+
 func _x(walkers: Node, player_id: String) -> float:
 	return walkers.on_moon[player_id]["pose"][0] if walkers.on_moon.has(player_id) else INF
 
@@ -131,10 +135,10 @@ func test_each_room_sees_its_own_and_not_the_ones_beside_it() -> String:
 	for room: String in _rooms():
 		var all: Array[Node] = _three(room)
 		var y: float = 0.0 if room.begins_with(BeltDepth.ZONE) else 1.2
-		all[1].moon_moved(room, Vector3(2.0, y, -1.0), 0.5, 4.0)
+		all[1].moon_moved(room, Vector3(2.0, y, _landing_z(room)), 0.5, 4.0)
 		all[0].moon_moved(room, Vector3(-1.0, 0.0, 1.0), 0.0, 0.0)
-		all[2].moon_moved(room, Vector3(3.0, 0.0, 1.0), 0.0, 0.0)
-		if not _hears(all[0], all[0], GUEST, 2.0) or not _hears(all[0], all[2], GUEST, 2.0) or not _hears(all[0], all[1], HOST, -1.0) or not _hears(all[0], all[1], THIRD, 3.0):
+		all[2].moon_moved(room, Vector3(-2.0, 0.0, _landing_z(room)), 0.0, 0.0)
+		if not _hears(all[0], all[0], GUEST, 2.0) or not _hears(all[0], all[2], GUEST, 2.0) or not _hears(all[0], all[1], HOST, -1.0) or not _hears(all[0], all[1], THIRD, -2.0):
 			return _end_with("%s: everyone hears the others" % room)
 		for walkers: Node in all:
 			for other: String in WalkersScript.moon_rooms():
@@ -148,14 +152,51 @@ func test_each_room_sees_its_own_and_not_the_ones_beside_it() -> String:
 	return ""
 
 
+func test_guest_must_enter_the_station_and_walk_around_bulkheads() -> String:
+	var held := GameClock.elapsed_days
+	GameClock.elapsed_days = 0.25
+	var host: Node = _three(DECK_1)[0]
+	host.farm.set_world_seed(865)
+	host.farm.walkers_node = host
+	var find: Dictionary = PhobosDepth.layout(865, 1).finds[0]
+	var problems: Array[String] = []
+	var walk := func(room: String, cell: Vector2i, now: int) -> void:
+		var at := PhobosDepth.cell_to_world(cell)
+		host._on_walked(GUEST, _said(room, at.x, at.z), now)
+	walk.call(DECK_1, find.cell, 1000)
+	if host.on_moon.has(GUEST):
+		problems.append("A first pose at a case skipped the hatch.")
+	walk.call(DECK_1, PhobosDepth.START_CELL, 2000)
+	walk.call(DECK_1, Vector2i(7, 5), 4000)
+	walk.call(DECK_1, Vector2i(11, 5), 6000)
+	walk.call(DECK_1, Vector2i(11, 4), 8000)
+	walk.call(DECK_1, find.cell, 10000)
+	if host.spot(host.on_moon[GUEST].pose) != PhobosDepth.cell_to_world(Vector2i(11, 5)) or host.farm.take_phobos_find(find.id, 1, GUEST) == "":
+		problems.append("A guest walked into or through the wall at (11, 4).")
+	walk.call(DECK_1, Vector2i(10, 5), 11000)
+	walk.call(DECK_1, Vector2i(10, 3), 12000)
+	if host.farm.take_phobos_find(find.id, 1, GUEST) != "":
+		problems.append("The open way around the bulkhead must work.")
+	walk.call(DECK_2, Vector2i(5, 6), 14000)
+	if host.moon_poses(DECK_2).has(GUEST):
+		problems.append("A room change skipped the lift landing.")
+	walk.call(DECK_2, PhobosDepth2.START_CELL, 15000)
+	walk.call(DECK_2, Vector2i(5, 4), 17000)
+	walk.call(DECK_2, Vector2i(5, 6), 19000)
+	if host.on_moon[GUEST].moon != DECK_2 or host.spot(host.on_moon[GUEST].pose) != PhobosDepth2.cell_to_world(Vector2i(5, 4)):
+		problems.append("Deck 2 must stop the walker at the wall at (5, 5).")
+	GameClock.elapsed_days = held
+	return _end_with("\n".join(problems))
+
+
 func test_two_rooms_at_once_stay_apart() -> String:
 	var pairs: Array = [[Shuttle.PHOBOS, LEDGE], [LEDGE, TUNNEL], [Shuttle.PHOBOS, TUNNEL], [TUNNEL, DECK_1], [DECK_1, DECK_2], [Shuttle.DEIMOS, STORES],
 		[Shuttle.OUTER_MOONS, "outer_moons:1"], ["outer_moons:3", "outer_moons:4"], ["asteroid_belt:1", "asteroid_belt:2"]]
 	for pair: Array in pairs:
 		var all: Array[Node] = _three(pair[0])
 		_put_in(all[0].farm, THIRD, pair[1])
-		all[1].moon_moved(pair[0], Vector3(2.0, 0.0, 1.0), 0.0, 0.0)
-		all[2].moon_moved(pair[1], Vector3(2.0, 0.0, 1.0), 0.0, 0.0)
+		all[1].moon_moved(pair[0], Vector3(2.0, 0.0, _landing_z(pair[0])), 0.0, 0.0)
+		all[2].moon_moved(pair[1], Vector3(2.0, 0.0, _landing_z(pair[1])), 0.0, 0.0)
 		if not _hears(all[0], all[2], GUEST, 2.0) or not _hears(all[0], all[1], THIRD, 2.0):
 			return _end_with("%s: both are told of" % [pair])
 		for walkers: Node in [all[0], all[1]]:
@@ -198,9 +239,8 @@ func test_a_room_the_host_knows_you_are_not_in_is_refused_without_a_fault() -> S
 		["outer_moons:2", "outer_moons:1", false], ["outer_moons:2", Shuttle.OUTER_MOONS, false], [Shuttle.OUTER_MOONS, "outer_moons:1", false],
 		["asteroid_belt:1", "asteroid_belt:2", false], [Shuttle.BELT, "asteroid_belt:1", false],
 		[TUNNEL, DECK_1, false], [Shuttle.DEIMOS, STORES, false],
-		# A guest's word that it climbed up can be lost, and at 06:00 the host forgets who is
-		# on a station deck. Neither may hide them.
-		[DECK_1, TUNNEL, true], [DECK_1, Shuttle.PHOBOS, true], [STORES, Shuttle.DEIMOS, true], [TUNNEL, DECK_2, true],
+		# A guest's word that it climbed up can be lost. A station pose still needs the hatch.
+		[DECK_1, TUNNEL, true], [DECK_1, Shuttle.PHOBOS, true], [STORES, Shuttle.DEIMOS, true], [TUNNEL, DECK_2, false],
 	]
 	for ask: Array in asks:
 		var all: Array[Node] = _three(ask[0])
@@ -220,7 +260,7 @@ func test_a_bad_pose_is_refused_and_the_guest_stays() -> String:
 		var half: Vector2 = facts["half"]
 		var all: Array[Node] = _three(room)
 		var host: Node = all[0]
-		host._on_walked(GUEST, _said(room, 0.0, 0.0), 1000)
+		host._on_walked(GUEST, _said(room, 0.0, _landing_z(room)), 1000)
 		var bad: Dictionary = {
 			"past the end": _said(room, half.x + 1.0, 0.0), "past the side": _said(room, 0.0, -half.y - 1.0),
 			"over the walls": _said(room, 0.5, 0.0, facts["high"] + 0.1), "under the floor": _said(room, 0.5, 0.0, -1.0),
@@ -247,7 +287,7 @@ func test_a_bad_pose_is_refused_and_the_guest_stays() -> String:
 		# Over the link nobody is dropped for any of them.
 		for what: String in bad:
 			all[1].session.walk(bad[what])
-		all[1].session.walk(_said(room, 0.25, 0.0))
+		all[1].session.walk(_said(room, 0.25, _landing_z(room)))
 		if not _until(func() -> bool: return _x(host, GUEST) == 0.25) or host.session.players.size() != 3 or not all[1].session.is_guest():
 			return _end_with("%s: a good one after them is taken, and nobody is dropped" % room)
 		_end_with("")
@@ -264,15 +304,17 @@ func test_an_honest_walk_and_jump_is_taken_in_every_room() -> String:
 		var pace: float = MoonGravity.speed_mps(facts["moon"]) * 1.15
 		var jump: float = MoonGravity.jump_mps(facts["moon"])
 		var ground: float = 1.5 if room == LEDGE else 0.0
-		var at := Vector3(-facts["half"].x + 1.0, 0.0, 0.0)
+		var station := room in [DECK_1, DECK_2]
+		var limit: float = 6.5 if station else facts["half"].x - 0.4
+		var at := Vector3(0.0 if station else -facts["half"].x + 1.0, 0.0, _landing_z(room))
 		var rise: float = jump
 		for step: int in 400:
 			at.x += pace * 0.05
 			at.y = maxf(at.y + rise * 0.05, 0.0)
 			rise = jump if at.y == 0.0 else rise - MoonGravity.fall_mps2(facts["moon"]) * 0.05
-			if absf(at.x) > facts["half"].x - 0.4:
+			if absf(at.x) > limit:
 				pace = -pace
-			host._on_walked(GUEST, _said(room, at.x, 0.0, ground + at.y + MoonGravity.hop_m(facts["moon"]), absf(pace)), 1000 + step * WalkersScript.MOVING_MS)
+			host._on_walked(GUEST, _said(room, at.x, at.z, ground + at.y + MoonGravity.hop_m(facts["moon"]), absf(pace)), 1000 + step * WalkersScript.MOVING_MS)
 			if not is_equal_approx(_x(host, GUEST), at.x):
 				return _end_with("%s: refused at %s after %d steps" % [room, at, step])
 		_end_with("")
@@ -313,10 +355,14 @@ func test_a_new_day_puts_them_back_at_the_start_at_once() -> String:
 			return "%s is redrawn at 06:00, so it has a start" % room
 		var host: Node = _three(room)[0]
 		var far: float = -signf(start.z) * (facts["half"].y - 1.0)
-		host._on_walked(GUEST, _said(room, 0.0, far), 1000)
+		host._on_walked(GUEST, _said(room, 0.0, start.z if room in [DECK_1, DECK_2] else far), 1000)
 		host._on_walked(GUEST, _said(room, 0.5, 0.0), 1010)
 		if _x(host, GUEST) != 0.0:
 			return _end_with("%s: no leap to the middle" % room)
+		if room in [DECK_1, DECK_2]:
+			host.on_moon[GUEST].day -= 1
+			if host.moon_poses(room).has(GUEST):
+				return _end_with("Yesterday's station pose survived the redraw.")
 		host._on_walked(GUEST, _said(room, MoonWalkers.APART_M, start.z), 1020)
 		if not is_equal_approx(_x(host, GUEST), MoonWalkers.APART_M):
 			return _end_with("%s: back at the start, a step beside it" % room)
@@ -328,7 +374,7 @@ func test_leaving_a_room_is_heard_at_once() -> String:
 	for room: String in [Shuttle.PHOBOS, TUNNEL, DECK_1, "outer_moons:2", "asteroid_belt:2"]:
 		var all: Array[Node] = _three(room)
 		all[0].moon_moved(room, Vector3(1.0, 0.0, 1.0), 0.0, 0.0)
-		all[1].moon_moved(room, Vector3(2.0, 0.0, 1.0), 0.0, 0.0)
+		all[1].moon_moved(room, Vector3(2.0, 0.0, _landing_z(room)), 0.0, 0.0)
 		if not _hears(all[0], all[2], GUEST, 2.0) or not _hears(all[0], all[2], HOST, 1.0):
 			return _end_with("%s: seen first" % room)
 		var from: int = Time.get_ticks_msec()
@@ -339,7 +385,7 @@ func test_leaving_a_room_is_heard_at_once() -> String:
 		all[0].moon_left()
 		if not _hears(all[0], all[2], HOST, INF) or all[0].session._noted_at.has(GUEST):
 			return _end_with("%s: so is the host, and no fault is noted" % room)
-		all[1].moon_moved(room, Vector3(2.0, 0.0, 1.0), 0.0, 0.0)
+		all[1].moon_moved(room, Vector3(2.0, 0.0, _landing_z(room)), 0.0, 0.0)
 		if not _hears(all[0], all[2], GUEST, 2.0):
 			return _end_with("%s: and whoever comes back is there again" % room)
 		_end_with("")
@@ -356,17 +402,17 @@ func test_up_down_home_and_a_dropped_link_take_them_off() -> String:
 	]
 	for way: Array in ways:
 		var all: Array[Node] = _three(way[0])
-		all[1].moon_moved(way[0], Vector3(2.0, 0.0, 1.0), 0.0, 0.0)
+		all[1].moon_moved(way[0], Vector3(2.0, 0.0, _landing_z(way[0])), 0.0, 0.0)
 		if not _hears(all[0], all[2], GUEST, 2.0):
 			return _end_with("%s: seen first" % way[0])
 		(way[1] as Callable).call(all[0].farm)
 		if not _hears(all[0], all[2], GUEST, INF):
 			return _end_with("%s: gone once the host knows" % way[0])
-		all[0]._on_walked(GUEST, _said(way[0], 2.0, 1.0))
+		all[0]._on_walked(GUEST, _said(way[0], 2.0, _landing_z(way[0])))
 		if all[0].on_moon.has(GUEST):
 			return _end_with("%s: a late pose does not put them back" % way[0])
 		_put_in(all[0].farm, GUEST, way[0])
-		all[0]._on_walked(GUEST, _said(way[0], 2.0, 1.0), 5000)
+		all[0]._on_walked(GUEST, _said(way[0], 2.0, _landing_z(way[0])), 5000)
 		all[0].tick(5000 + WalkersScript.MOON_SILENT_MS + 1)
 		if all[0].on_moon.has(GUEST):
 			return _end_with("%s: so does silence" % way[0])
@@ -398,7 +444,7 @@ func test_seen_or_not_the_finds_and_hatches_answer() -> String:
 				host.farm.walkers_node = host
 				host.farm.shuttle_trips[GUEST] = { "moon": WalkersScript.moon_rooms()[room]["moon"], "ends_at": GameClock.elapsed_days + 5.0 }
 				if seen:
-					host._on_walked(GUEST, _said(room, 0.0, 0.0))
+					host._on_walked(GUEST, _said(room, 0.0, _landing_z(room)))
 				if host.on_moon.has(GUEST) != seen:
 					return _end_with("%s: drawn or not" % room)
 				said.append("%s, %s CR" % [host.session.commands.execute(GUEST, ask[0], ask[1]), host.farm.credits])
