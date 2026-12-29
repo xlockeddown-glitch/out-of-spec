@@ -23,7 +23,7 @@ const RAIL_M := 2.47
 static func pen(parent: Node3D) -> void:
 	RoundKit.node(parent, "Mat", "tadah_mat", _mat)
 	RoundKit.node(parent, "Fence", "tadah_fence", _fence)
-	RoundKit.node(parent, "Prize", "tadah_prize", _prize, Vector3(0, 0.55, 2.45), Vector3(-16, 0, -9))
+	RoundKit.node(parent, "Prize", "tadah_prize", _prize, Vector3(0, 0.55, 2.43), Vector3(-16, 0, -9))
 
 
 ## A fluted edge and a big sunburst in the weave. The center stays flat under all four feet.
@@ -166,6 +166,20 @@ const TAILS: Array[Vector2] = [
 const KITE: Array[Vector2] = [
 	Vector2(-0.62, 0), Vector2(0.62, 0), Vector2(1, 0.25), Vector2(0.83, 0.46),
 	Vector2(0.14, 1), Vector2(-0.72, 0.52), Vector2(-1, 0.27)]
+const FOLDS: Array[Color] = [Color.WHITE, Color.WHITE, Color("#ffe5d8"), Color("#e6b6b9"),
+	Color("#ffe5d8"), Color.WHITE, Color("#ffe5d8")]
+
+static var _cloth: Dictionary[Color, StandardMaterial3D] = {}
+
+
+## Let the folds shade the window's ink without changing the paint on the rest of the town.
+static func _dyed(ink: Color) -> StandardMaterial3D:
+	if not _cloth.has(ink):
+		var dye := HullabalooTown.paint(ink).duplicate() as StandardMaterial3D
+		dye.vertex_color_use_as_albedo = true
+		dye.vertex_color_is_srgb = true
+		_cloth[ink] = dye
+	return _cloth[ink]
 
 
 ## One batch per ink so the window can still paint all the flags at once.
@@ -174,7 +188,7 @@ static func bunting(town: HullabalooTown, ribs: bool) -> void:
 	var batches: Array[MeshInstance3D] = []
 	for i: int in inks.size():
 		var flags := RoundKit.node(town, "Flags%d" % i, _key(ribs, i, ""), _lines.bind(ribs, i, KITE))
-		flags.material_override = town.paint(inks[i])
+		flags.material_override = _dyed(inks[i])
 		town.window.banner(flags, inks[i])
 		batches.append(flags)
 	RoundKit.node(town, "FlagCords", _key(ribs, -1, ""), _lines.bind(ribs, -1, KITE))
@@ -192,6 +206,8 @@ static func _recut(edition: String, batches: Array[MeshInstance3D], ribs: bool) 
 	elif edition == "plain":
 		cut = TICKET
 	for i: int in batches.size():
+		var ink := (batches[i].material_override as StandardMaterial3D).albedo_color
+		batches[i].material_override = _dyed(ink)
 		batches[i].mesh = RoundKit.made(_key(ribs, i, edition), _lines.bind(ribs, i, cut))
 
 
@@ -212,10 +228,12 @@ static func _lines(k: RoundKit, ribs: bool, ink: int, cut: Array[Vector2]) -> vo
 		# Bow the one over the chimes clear of their sign.
 		var sag := Vector3(-0.34, -0.54, 0) if deg == 302 else Vector3.DOWN * 0.35
 		_span(k, ink, cut, start, HullabalooTown._lamp_top(deg), sag, 11, 0.6, deg)
-	for pair: Array in HullabalooTown.RIB_LINES:
-		var start := HullabalooTown._rib_tip(pair[0])
-		var end := HullabalooTown._rib_tip(pair[1])
-		_span(k, ink, cut, start, end, Vector3.DOWN * 0.3, 9, 0.65, pair[0])
+	for i: int in HullabalooTown.RIB_LINES.size():
+		var first: float = HullabalooTown.RIB_LINES[i][0]
+		var last: float = HullabalooTown.RIB_LINES[i][1]
+		var start := HullabalooTown._rib_tip(first)
+		var end := HullabalooTown._rib_tip(last)
+		_span(k, ink, cut, start, end, Vector3.DOWN * 0.3, 9, 0.65, first)
 
 
 ## Bend each cord through the middle of every hanging edge. The high ends turn down
@@ -243,7 +261,7 @@ static func _span(k: RoundKit, ink: int, cut: Array[Vector2], start: Vector3, en
 		if start.y > 6:
 			knots.push_front(start + Vector3.DOWN * 0.57)
 			knots.append(end + Vector3.DOWN * 0.57)
-		k.tube(knots, 0.03, BARK, 3)
+		k.tube(knots, 0.028, BARK, 3)
 
 
 ## A padded fold with a ridge on each side. Kick the loose end out in the breeze.
@@ -256,9 +274,9 @@ static func _pennant(k: RoundKit, hook: Vector3, width: float, seam: float, drop
 	var middle := hook + Vector3(wind * width * 0.07, seam - (seam + drop) * 0.32, depth)
 	for p: Vector2 in cut:
 		var x := p.x + 0.22 * wind * p.y * (1 - absf(p.x))
-		var y := lerpf(seam, -drop, p.y) + wind * p.x * 0.019
+		var y := lerpf(seam, -drop, p.y) + wind * p.x * 0.017
 		var z := depth - 0.008 + p.y * (0.012 + wind * 0.008)
 		edge.append(hook + Vector3(x * width, y, z))
-		back.append(middle + Vector3.FORWARD * 0.025)
-		front.append(middle + Vector3.BACK * 0.025)
-	k.skin([back, edge, front], [CREAM], true, RoundKit.MATTE, false, false, false, true)
+		back.append(middle + Vector3.FORWARD * 0.0145)
+		front.append(middle + Vector3.BACK * 0.0145)
+	k.skin([back, edge, front], FOLDS, true, RoundKit.MATTE, false, false, true, true)
