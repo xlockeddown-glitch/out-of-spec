@@ -191,8 +191,8 @@ func _refresh() -> void:
 		var reason: String = state["reason"]
 		button.disabled = reason != "" or _busy
 		button.text = str(state["label"]) if reason == "" else "%s: %s" % [state["label"], reason]
-	# A button that went grey under the pad's focus hands it on.
-	if visible and focused is Button and (focused as Button).disabled and _buttons.values().has(focused):
+	# Wait for the answer before handing focus on: every button is grey while busy.
+	if visible and not _busy and focused is Button and (focused as Button).disabled and _buttons.values().has(focused):
 		_focus(_first_free())
 
 

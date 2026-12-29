@@ -188,11 +188,24 @@ func test_buy_standard_has_a_key_and_a_menu_row() -> String:
 
 
 func test_actions_keeps_the_offer_on_the_button_when_the_board_moves() -> String:
+	return _moved_offer(false)
+
+
+func test_actions_keeps_the_offer_when_the_phone_is_put_away() -> String:
+	return _moved_offer(true)
+
+
+func _moved_offer(put_away: bool) -> String:
 	return _in_scene(FARM, func(scene: Node) -> String:
 		var templates: Array[Dictionary] = GameState._job_templates()
 		GameState.job_board.clear()
 		GameState.job_board.append(templates[0])
 		GameState.job_board.append(templates[1])
+		var settings: ConfigFile = GameSettings._config()
+		var previous: Variant = settings.get_value("phone", "put_away") if settings.has_section_key("phone", "put_away") else null
+		settings.set_value("phone", "put_away", put_away)
+		scene._hud._switch(false)
+		settings.set_value("phone", "put_away", previous)
 		scene._hud.set_driving(true)
 		scene._refresh_jobs_hud()
 		scene._hud.set_page(FieldPhoneHUD.Page.TASKS, false)
@@ -201,11 +214,17 @@ func test_actions_keeps_the_offer_on_the_button_when_the_board_moves() -> String
 		for button: Button in menu.buttons():
 			if button.get_meta(&"action") == ActionsMenuUI.JOB_ACTIONS[0]:
 				GameState.job_board.remove_at(0)
-				scene._refresh_jobs_hud()
+				# Make the replacement available: a locked job would skip reveal anyway.
+				var offers: Array[Dictionary] = [{ "id": templates[1].id, "text": GameState.job_offer_text(templates[1]), "disabled": false }]
+				scene._hud.show_jobs(PackedStringArray(), offers, "")
 				_asked.clear()
+				_reply = "That job is gone."
 				button.pressed.emit()
+				_reply = null
 				if _asked != [[&"accept_job", [0, templates[0].id]]]:
 					return "The menu must send the offer it named: %s" % [_asked]
+				if scene._hud.put_away != put_away or not "JOB NOT ACCEPTED: That job is gone." in scene._hud._log_lines:
+					return "Show the host's refusal without revealing a different job."
 				return ""
 		return "No first job in Actions.")
 
