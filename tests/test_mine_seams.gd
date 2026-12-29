@@ -72,16 +72,17 @@ func test_seam_search_cost_on_crowded_and_large_floors() -> String:
 	for x: int in 32:
 		for y: int in 32:
 			large.append(Vector2i(x, y))
-	var started := Time.get_ticks_usec()
 	for base: int in 256:
-		var crowded := cluster.duplicate()
-		if HandMining._pick_seams(crowded, base, 0).size() != 2:
+		var visits: Array[int] = [0, 0, 0]
+		if HandMining._pick_seams(cluster.duplicate(), base, 0, visits).size() != 2:
 			return "The crowded floor must yield exactly two seams."
+		# Eight first picks and twelve legal pairs (three pairs of columns, four ways each).
+		if visits != [8, 12, 0]:
+			return "Crowded floor at seed %d visited %s candidates by depth." % [base, visits]
 		# Each pick rules out at most nine cells. Above 18 the first branch must finish.
-		var options := large.duplicate()
-		if HandMining._pick_seams(options, base, 0).size() != 3 or options.size() != large.size() - 1:
-			return "The large floor needed a second first pick at seed %d." % base
-	print("  Seam search, 256 crowded and large pairs in %d us." % (Time.get_ticks_usec() - started))
+		visits.fill(0)
+		if HandMining._pick_seams(large.duplicate(), base, 0, visits).size() != 3 or visits != [1, 1, 1]:
+			return "Large floor at seed %d visited %s candidates by depth." % [base, visits]
 	return ""
 
 

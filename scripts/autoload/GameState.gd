@@ -80,6 +80,7 @@ signal prestige_changed  # the prestige water cell was taken
 signal belt_weigh_changed  # the outpost's inertial-balance weighing was logged today
 signal floaters_changed
 signal debris_judged_changed
+signal phobos_hatch_entered(player_id: String)
 signal phobos_finds_changed  # a Phobos station find was taken today, on deck 1 or 2
 signal cooking_changed  # recipes_known or dishes_held changed (slice 330)
 signal hydro_changed  # hydro_trays changed (slice 328B)
@@ -9413,7 +9414,13 @@ func _on_day_started(day: int) -> void:
 		_debris_judged = judged_today
 		debris_judged_changed.emit()
 	_phobos_wiped.clear()
-	_on_phobos_deck.clear()
+	# The deck redraw resets the wing, but a lift rider can miss both scenes'
+	# dawn requests. Keep the hatch admission until they leave the station.
+	for who: String in _on_phobos_deck.keys():
+		if shuttle_trips.has(who) and place_of(who) == Shuttle.PHOBOS:
+			_on_phobos_deck[who] = PhobosDepth.DEPTH
+		else:
+			_on_phobos_deck.erase(who)
 	_deimos_wiped.clear()
 	_on_deimos_deck.clear()
 	# A rover below stands on the new day's floor.
@@ -15563,6 +15570,8 @@ func enter_phobos_deep(player_id: String = "") -> String:
 		return problem
 	if not _on_phobos_deck.has(who):  # the deck's scene asks again as it opens: no new trip, so a wipe stays
 		_phobos_wiped.erase(who)
+		if who != local_player_id:
+			phobos_hatch_entered.emit(who)
 	_on_phobos_deck[who] = PhobosDepth.DEPTH
 	return ""
 

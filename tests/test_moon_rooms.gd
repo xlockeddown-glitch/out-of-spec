@@ -30,6 +30,7 @@ func _walkers(session: Node) -> Node:
 	rovers.start(session, state)
 	var walkers: Node = WalkersScript.new()
 	walkers.start(session, state, rovers)
+	state.walkers_node = walkers
 	_made.append_array([walkers, rovers])
 	return walkers
 
@@ -58,6 +59,9 @@ func _put_in(farm: Node, player_id: String, room: String) -> void:
 		farm.get(flag).erase(player_id)
 	if room in [DECK_1, DECK_2]:
 		farm._on_phobos_deck[player_id] = PhobosDepth.DEPTH
+		if player_id != HOST:
+			# Give a guest already below time to have walked from the hatch.
+			farm.walkers_node.station_entered(player_id, -1000)
 	elif room == STORES:
 		farm._on_deimos_deck[player_id] = true
 
@@ -157,7 +161,6 @@ func test_guest_must_enter_the_station_and_walk_around_bulkheads() -> String:
 	GameClock.elapsed_days = 0.25
 	var host: Node = _three(DECK_1)[0]
 	host.farm.set_world_seed(865)
-	host.farm.walkers_node = host
 	var find: Dictionary = PhobosDepth.layout(865, 1).finds[0]
 	var problems: Array[String] = []
 	var walk := func(room: String, cell: Vector2i, now: int) -> void:
@@ -246,6 +249,56 @@ func test_hiding_on_the_same_deck_keeps_the_walk_and_the_spent_burst() -> String
 		return _end_with("The burst was already spent walking away from the hatch.")
 	host._on_walked(GUEST, _said(DECK_1, 4.0, z), 1200)
 	return _end_with("" if _x(host, GUEST) == 4.0 else "The guest must be able to keep walking from the last step.")
+
+
+func test_the_hatch_starts_the_lift_clock_before_the_first_pose() -> String:
+	var host: Node = _three(TUNNEL)[0]
+	host.farm.lab_gates_kept.assign([PhobosDepth.DEEP_GATE])
+	if host.farm.enter_phobos_deep(GUEST) != "":
+		return _end_with("The hatch did not open.")
+	var now := Time.get_ticks_msec()
+	var below := _said(DECK_2, 0.0, _landing_z(DECK_2))
+	host._on_walked(GUEST, below, now)
+	if host.on_moon.has(GUEST):
+		return _end_with("The first pose skipped the walk to the lift.")
+	host._on_walked(GUEST, below, now + 500)
+	return _end_with("" if host.moon_poses(DECK_2).has(GUEST) else "Losing every deck 1 pose stranded the guest.")
+
+
+func test_the_lift_up_can_cross_dawn() -> String:
+	var held := GameClock.elapsed_days
+	GameClock.elapsed_days = 0.99999
+	var host: Node = _three(DECK_2)[0]
+	host.farm.shuttle_trips[GUEST] = { "moon": Shuttle.PHOBOS, "ends_at": 5.0 }
+	host._on_walked(GUEST, _said(DECK_2, 0.0, _landing_z(DECK_2)), 1000)
+	var below: bool = host.moon_poses(DECK_2).has(GUEST)
+	host._on_walked(GUEST, _said(WalkersScript.MOON_GONE, 0.0, 0.0), 1001)
+	GameClock.elapsed_days = 1.0
+	host.farm._on_day_started(GameClock.get_day_index())
+	host.tick(1050)
+	host._on_walked(GUEST, _said(DECK_1, 0.0, _landing_z(DECK_1)), 1100)
+	var at_hatch: bool = host.on_moon.has(GUEST)
+	var lift := PhobosDepth.cell_to_world(PhobosDepth.LIFT_DOWN_CELL) + PhobosDeep.LIFT_ARRIVE_OFFSET
+	host._on_walked(GUEST, _said(DECK_1, lift.x, lift.z), 1101)
+	var above: bool = host.moon_poses(DECK_1).has(GUEST)
+	GameClock.elapsed_days = held
+	return _end_with("" if below and not at_hatch and above else "A ride across dawn must end at the upper lift.")
+
+
+func test_late_lift_updates_still_count_after_spending_the_burst() -> String:
+	var host: Node = _three(DECK_1)[0]
+	var z := _landing_z(DECK_1)
+	host._on_walked(GUEST, _said(DECK_1, 0.0, z), 1000)
+	host._on_walked(GUEST, _said(DECK_1, 3.0, z), 1000)
+	if _x(host, GUEST) != 3.0 or host.on_moon[GUEST].left != 0.0:
+		return _end_with("The step sideways must spend the burst.")
+	# 3.49 m to reach the button. With three late updates, 400 ms covers it but 300 ms does not.
+	var below := _said(DECK_2, 0.0, _landing_z(DECK_2))
+	host._on_walked(GUEST, below, 1300)
+	if host.moon_poses(DECK_2).has(GUEST):
+		return _end_with("The lift allowed too much time for lost steps.")
+	host._on_walked(GUEST, below, 1400)
+	return _end_with("" if host.moon_poses(DECK_2).has(GUEST) else "The lift charged the late updates twice.")
 
 
 func test_a_lift_trip_costs_the_walk_on_the_deck_left_behind() -> String:
@@ -555,7 +608,6 @@ func test_seen_or_not_the_finds_and_hatches_answer() -> String:
 				var all: Array[Node] = _three(room)
 				var host: Node = all[0]
 				host.session.commands.walkers = host
-				host.farm.walkers_node = host
 				host.farm.shuttle_trips[GUEST] = { "moon": WalkersScript.moon_rooms()[room]["moon"], "ends_at": GameClock.elapsed_days + 5.0 }
 				if seen:
 					host._on_walked(GUEST, _said(room, 0.0, _landing_z(room)))
