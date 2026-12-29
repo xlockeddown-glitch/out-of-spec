@@ -1556,7 +1556,8 @@ var fish_paid: Dictionary = {}
 ## before the first sale. Another day's is out of date (Fishing.sold_today). Saved, shared.
 var fish_market: Dictionary = {}
 ## The fish landed today at each water, for the tired waters: { day, landed: { player: { water: count } } }.
-## Another day's is out of date (Fishing.landed_today). Saved, shared.
+## "order" counts today's wanted catches across waters. Another day's counts are out of date.
+## Saved, shared.
 var fish_tired: Dictionary = {}
 var _foraging: Dictionary[String, Dictionary] = {}
 var _taming: Dictionary = {}
@@ -18025,7 +18026,7 @@ func jobs_open_band() -> String:
 
 
 ## Owned standards that can do `job` (its discipline, at its tier or better),
-## best first: those that give a traceable result, then the higher tier.
+## best first: traceable, then the larger grade bonus, then the higher tier.
 func job_standards(job: Dictionary) -> Array[String]:
 	var ids: Array[String] = []
 	var listed: Variant = job_disciplines().get(str(job.get("discipline", "")), [])
@@ -18040,6 +18041,11 @@ func job_standards(job: Dictionary) -> Array[String]:
 		var a_good: bool = standard_problem(a) == ""
 		if a_good != (standard_problem(b) == ""):
 			return a_good
+		if a_good:
+			var a_bonus: float = MinigameScore.job_bonus_for_grade(job_standard_grade(a))
+			var b_bonus: float = MinigameScore.job_bonus_for_grade(job_standard_grade(b))
+			if a_bonus != b_bonus:
+				return a_bonus > b_bonus
 		return get_sensor(a).tier > get_sensor(b).tier)
 	return ids
 

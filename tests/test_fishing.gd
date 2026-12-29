@@ -113,6 +113,15 @@ func test_the_minigame_finishes_after_three_rounds_and_grades_the_result() -> St
 	return "" if problems.is_empty() else "\n".join(problems)
 
 
+func test_catch_card_and_bag_price_the_same_length() -> String:
+	var rng := _rng(912)
+	for roll: int in 500:
+		var got: Dictionary = Fishing.roll_catch("gilded_koi", 0.95, 60, rng)
+		if got.value != Fishing.fish_value(got.species, got.length_cm, got.stars):
+			return "The catch card and bag disagree at %s cm." % got.length_cm
+	return ""
+
+
 func test_a_catch_roll_is_the_same_for_the_same_seed_and_in_range() -> String:
 	var problems: Array[String] = []
 	var a: Dictionary = Fishing.roll_catch("glacier_char", 0.7, 30, _rng(99))

@@ -300,6 +300,8 @@ static func harvest(farm: Node, slot: int, player_id: String, day: int = -1) -> 
 	if not is_ready(record, day):
 		return "Not ready yet."
 	var crop: Dictionary = DataManager.get_record(&"hydro_crops", str(record.get("crop", "")), "crops")
+	if farm.skill_level("hydroponics", player_id) < int(crop.get("min_level", 1)):
+		return "Requires Hydroponics %d." % int(crop.min_level)
 	farm.hydro_trays.erase(str(slot))
 	if not crop.is_empty():
 		var item: String = crop.item

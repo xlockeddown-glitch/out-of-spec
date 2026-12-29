@@ -66,6 +66,19 @@ func test_trays_grow_over_days_and_harvest_gives_items_and_xp() -> String:
 	return "\n".join(problems)
 
 
+func test_a_new_picker_cannot_take_a_melon_harvest() -> String:
+	var farm := _farm()
+	var guest: String = "player_2"
+	farm.credits = 100
+	_level(farm, "hydroponics", 86)
+	var planted: String = HydroRules.plant(farm, 0, "hydro_melon", ME, 1)
+	var refused: String = HydroRules.harvest(farm, 0, guest, 10)
+	var kept: bool = farm.skill_xp("hydroponics", guest) == 0 and not farm.walk_collectibles.has("hydro_melon")
+	var picked: String = HydroRules.harvest(farm, 0, ME, 10)
+	farm.free()
+	return "" if planted == "" and refused != "" and kept and picked == "" else "A ripe melon should wait for a skilled picker."
+
+
 func test_tending_cuts_growth_once_per_treatment_and_at_most_two_days() -> String:
 	var farm := _farm()
 	var problems: Array[String] = []

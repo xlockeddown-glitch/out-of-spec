@@ -240,6 +240,17 @@ func test_dome_bench_opens_and_craft_command_requires_the_dome() -> String:
 	return problem.strip_edges()
 
 
+func test_driving_wear_adds_up_between_workshop_updates() -> String:
+	var farm := _farm()
+	var signals: Array[int] = [0]
+	farm.workshop_changed.connect(func() -> void: signals[0] += 1)
+	for step: int in 8000:
+		MechRules.wear(farm, "rover", 0.125 * MechRules.ROVER_WEAR_PER_M, HOST_ROVER)
+	var left: float = MechRules.condition(farm, "rover", HOST_ROVER)
+	farm.free()
+	return "" if is_equal_approx(left, 99.0) and signals[0] in [1, 2] else "A kilometer left %s with %d updates." % [left, signals[0]]
+
+
 func test_wear_lowers_condition_until_zero_and_a_guest_is_spared() -> String:
 	var farm := _farm()
 	var problems: Array[String] = []
