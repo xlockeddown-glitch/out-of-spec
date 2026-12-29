@@ -371,12 +371,13 @@ static func pad_text(line: Dictionary) -> String:
 		return "LS"
 	if line.has("actions"):
 		var bindings: PackedStringArray = []
+		var any_bound: bool = false
 		for action: StringName in line["actions"]:
 			var button: String = Controls.pad_label(action)
-			if button != "":
-				var number: String = String(action).rsplit("_", true, 1)[-1]
-				bindings.append("%s: %s" % [number, button])
-		return ", ".join(bindings) if not bindings.is_empty() else "menu"
+			any_bound = any_bound or button != ""
+			var number: String = String(action).rsplit("_", true, 1)[-1]
+			bindings.append("%s: %s" % [number, button if button != "" else "menu"])
+		return ", ".join(bindings) if any_bound else "menu"
 	var pad: String = Controls.pad_label(line["action"])
 	return pad if pad != "" else "menu"
 

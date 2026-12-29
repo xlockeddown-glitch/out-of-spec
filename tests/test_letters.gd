@@ -195,6 +195,7 @@ func test_a_save_keeps_them_and_an_old_one_gets_what_its_log_holds() -> String:
 	gs.post_phone("RICK: Yesterday's.")
 	gs.post_phone("DAY 12  [HR & Morale] Smile. Warmly, Dispatch.")
 	gs.post_phone("ROBOT: Watered.")
+	gs.post_phone("[Odalys Brandt, BNH Dispatch] The sitter booking is cancelled for day 13. 40 CR is back in the shared wallet. Warmly, Dispatch.")
 	gs.post_phone("ROZ: Today's.")
 	var data: Dictionary = gs.farm_to_dict()
 	var again: GameStateScript = _state()

@@ -99,6 +99,8 @@ static func _is_quests(line: String, words: String) -> bool:
 static func _is_signed_receipt(words: String) -> bool:
 	if _receipts.is_empty():
 		var texts: Array = [str(DataManager.get_value(&"spider_care", "lines/sitter", ""))]
+		# Older phone logs used this spelling before the sitter receipt changed.
+		texts.append("[Odalys Brandt, BNH Dispatch] The sitter booking is cancelled for %s. %s. Warmly, Dispatch.")
 		for block: String in SIGNED_RECEIPTS:
 			var found: Variant = DataManager.get_value(&"economy", block, {})
 			if found is Dictionary:

@@ -342,17 +342,21 @@ func test_numbered_pad_offers_keep_their_own_number_after_loading() -> String:
 					continue
 				for slot: int in [0, 1]:
 					KeyBindings.forget()
+					if ControlsGuideUI.pad_text(line) != "menu":
+						return "An unbound group needs only the menu."
 					var action: StringName = line.actions[slot]
 					if _give(action, _pad(JOY_BUTTON_B), Kind.PAD) != "set":
 						return "Could not give B to " + action
 					KeyBindings.forget()
 					GameSettings.reset()
 					KeyBindings.load_saved()
-					if ControlsGuideUI.pad_text(line) != String(action).right(1) + ": B":
-						return "Wrong offer number for " + action
+					var expected: PackedStringArray = []
 					for choice: StringName in line.actions:
+						expected.append("%s: %s" % [String(choice).right(1), "B" if choice == action else "menu"])
 						if _does(_pad(JOY_BUTTON_B), choice) != (choice == action):
 							return "B picked the wrong offer."
+					if ControlsGuideUI.pad_text(line) != ", ".join(expected):
+						return "Wrong button or menu for %s: %s" % [action, ControlsGuideUI.pad_text(line)]
 		return "")
 
 

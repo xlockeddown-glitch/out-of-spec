@@ -371,6 +371,31 @@ func test_guest_recovery_preview_matches_the_wallet_and_return_on_reconnect() ->
 	return "\n".join(problems)
 
 
+func test_guest_recovery_preview_changes_at_six_without_a_trip_or_wallet_update() -> String:
+	var held: Dictionary = _globals()
+	var local: String = GameState.local_player_id
+	var host_days: float = GameClock._host_days
+	var host_limit: float = GameClock._host_limit
+	GameState.local_player_id = GUEST
+	FarmCommands.guest = true
+	GameState.shuttle_trips[GUEST] = {"moon": PLACE, "ends_at": 3.0, "expedition": true}
+	GameClock.follow(2.0 - GameClock.BEFORE_MORNING_DAYS, GameClock.seconds_per_day, false)
+	var hub: BeltHub = _hub()
+	var problem: String = ""
+	if hub.console_click.hint != "Fly home tomorrow at 06:00. Costs 300 CR from the shared wallet.":
+		problem = "Before morning an early flight should still be for sale."
+	GameClock.follow(2.0, GameClock.seconds_per_day, false)
+	hub._process(0.0)
+	if hub.console_click.hint != "A flight home is already due: you land at 06:00 on day 4.":
+		problem = "The guest still sees the old offer at 06:00: " + hub.console_click.hint
+	_drop_hub(hub)
+	GameClock._host_days = host_days
+	GameClock._host_limit = host_limit
+	GameState.local_player_id = local
+	_put_back(held)
+	return problem
+
+
 func test_the_sealed_can_is_built_clickable_and_ignores_a_click_from_far_away() -> String:
 	var hub: BeltHub = _hub()
 	var problem: String = ""

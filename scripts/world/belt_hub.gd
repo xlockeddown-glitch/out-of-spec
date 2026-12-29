@@ -81,6 +81,8 @@ var dock_click: Clickable
 var _shop_clicks: Dictionary[String, Clickable] = {}
 ## Whether the local player was in bed when the camp hint was last worded.
 var _hint_asleep: bool = false
+## Guests follow the host's clock without a day_started signal.
+var _console_day: int = 0
 
 
 func _moon() -> String:
@@ -123,6 +125,7 @@ func _console_hint() -> String:
 
 
 func _refresh_console_hint(_value: int = 0) -> void:
+	_console_day = GameClock.get_day_index()
 	console_click.hint = _console_hint()
 
 
@@ -188,6 +191,7 @@ func _build_world() -> void:
 	_build_dock()
 	_build_hab()
 	console_click = _make_console()
+	_console_day = GameClock.get_day_index()
 	GameState.credits_changed.connect(_refresh_console_hint)
 	GameState.shuttle_trips_changed.connect(_refresh_console_hint)
 	GameClock.day_started.connect(_refresh_console_hint)
@@ -544,6 +548,8 @@ func _process(delta: float) -> void:
 		table_click.enabled = _near_table()
 	if CoopBeds.in_bed.has(GameState.local_player_id) != _hint_asleep:
 		_refresh_camp_hint()
+	if _console_day != GameClock.get_day_index():
+		_refresh_console_hint()
 	super(delta)
 	if _near_table() and _toast_left <= 0 and _pad_pointer.active_selection() == null and Clickable.hovered == null:
 		_hint.text = "%s   %s" % [Controls.prompt(&"interact"), table_click.verb]
