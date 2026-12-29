@@ -2660,7 +2660,7 @@ func _draw_trade() -> void:
 
 ## Bram's wheel service, under his trade: one press when the nuts are due.
 func show_wheel_service(text: String, due: bool) -> void:
-	var grade: String = GameState.rover_grade(GameState.rover_for())
+	var grade: String = GameState.rover_grade(CoopWalkers.driven_rover(GameState.local_player_id))
 	_wheels_text = "Tractor grade: " + grade + "\n" + text
 	_wheels_due = due
 	_draw_wheels()

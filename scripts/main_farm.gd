@@ -1323,7 +1323,7 @@ func _farm_target() -> Dictionary:
 		pad = _olympus_pad if _tunnel_open() else null
 	elif _polar_pad != null and _polar_pad.rover_inside:
 		pad = _polar_pad if _tunnel_open() else null
-	elif _in_bay() and GameState.fuel_at_bram_bay(GameState.local_player_id):
+	elif GameState.fuel_at_bram_bay(GameState.local_player_id):
 		return {"at": BramBay.pose().origin, "verb": VERB_TRADE, "action": &"interact", "sheet": _stall}
 	if pad == null:
 		# A pad the rover is on takes the key even when it refuses: no talking there.
@@ -4590,7 +4590,7 @@ func _on_rover_entered_bay() -> void:
 	var lin_greeted: bool = not GameState.harvest_bin.is_empty()
 	if GameState.owned_standards.has("torque_standard") or not GameState.robots.is_empty():
 		_hud.push_log("BRAM: robots are built here. Press " + Controls.prompt(&"open_robots") + ".")
-	if GameState.wheels_due():
+	if GameState.wheels_due() and _in_bay():
 		_hud.push_log("BRAM: wheel nuts are due a re-torque. Press " + Controls.prompt(&"wheel_service") + ".")
 	_refresh_bram()
 	# Once a day each (GameState.talked_today, synced): no message when it would give nothing.
@@ -4617,7 +4617,9 @@ func _refresh_bram() -> void:
 	_bram_pad = Controls.shown_pad()
 	_hud.show_bram(_bram_line, GameState.treads_ore_cost(), GameState.crystal_ore, GameState.has_wide_treads)
 	_hud.show_fuel_can()
-	_hud.show_wheel_service(GameState.wheel_service_text(), GameState.wheels_due())
+	var due := GameState.wheels_due()
+	var park_own := due and CoopWalkers.borrowed.has(GameState.local_player_id) and not _in_bay()
+	_hud.show_wheel_service(GameState.BRAM_PARK if park_own else GameState.wheel_service_text(), due and not park_own)
 	var offers: Array[Dictionary] = []
 	if GameState.tier1_unlocked:
 		var catalog: Array[String] = GameState.bram_catalog()
@@ -4756,8 +4758,7 @@ func _play_joint_setup(game: TorqueToSpec) -> Array:
 	return [score, _round_helper]
 
 
-## Whether the local rover stands in Bram's bay, as the host counts it: the one
-## meaning the prompt, the stall and the wheel service share.
+## Bram works on this player's own wheels, even when they arrived in a friend's tractor.
 func _in_bay() -> bool:
 	return GameState.bram_rover_parked(GameState.local_player_id)
 

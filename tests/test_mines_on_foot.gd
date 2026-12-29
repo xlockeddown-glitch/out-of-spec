@@ -562,6 +562,52 @@ func _lend(who: String) -> String:
 	return commands.execute(who, &"borrow_tractor", [farm.ROVER])
 
 
+func test_guest_tills_and_digs_only_from_the_loan() -> String:
+	_start()
+	var own := farm.ensure_player_rover(FRIEND)
+	if farm.walk_tubes(HOST) != "" or _lend(FRIEND) != "":
+		return _end("The guest needs the host's tractor.")
+	farm.park_rover(own, Transform3D(Basis.IDENTITY, Vector3(-7.0, 0.0, -7.0)))
+	farm.park_rover(farm.ROVER, Transform3D(Basis.IDENTITY, Vector3(7.0, 0.0, 7.0)))
+	var far := Vector3i(-4, 0, -4)
+	if commands.execute(FRIEND, &"till", [far]) or farm.tilled_cells.has(far):
+		return _end("The empty tractor tilled a cell.")
+	if not commands.execute(FRIEND, &"till", [Vector3i(3, 0, 3)]):
+		return _end("The guest could not till beside the loan.")
+	var clear := OrePocket.cells(farm.world_seed).filter(func(at: Vector2i) -> bool: return farm.dig_problem(at) == "")
+	if clear.is_empty():
+		return _end("No clear ore pocket for the dig.")
+	var cell: Vector2i = clear[0]
+	var middle := (Vector2(cell) + Vector2.ONE * 0.5) * Terrain.CELL_M
+	farm.park_rover(farm.ROVER, Transform3D(Basis.IDENTITY, Vector3(middle.x + 2.0, 0.0, middle.y + 2.0)))
+	var parked := MechRules.condition(farm, "rover", own)
+	var driven := MechRules.condition(farm, "rover", farm.ROVER)
+	var why: String = commands.execute(FRIEND, &"dig", [Vector3i(cell.x, 0, cell.y)])
+	if why != "" or MechRules.condition(farm, "rover", farm.ROVER) >= driven:
+		return _end("The dig must wear the borrowed tractor. " + why)
+	return _end("" if MechRules.condition(farm, "rover", own) == parked else "The empty tractor took dig wear.")
+
+
+func test_bram_shows_the_loan_grade_but_needs_our_own_wheels() -> String:
+	var errand: RefCounted = preload("res://tests/test_earn_tractor.gd").new()
+	return errand._on_the_farm(GameState.TRACTOR_JOB_DONE, func(live: Node) -> String:
+		var loan := GameState.ensure_player_rover(FRIEND)
+		GameState.park_rover(loan, BramBay.pose())
+		GameState.rover_grades[loan] = {"first_grade": MinigameScore.RARE}
+		GameState.rover_grades.erase(GameState.ROVER)
+		GameState.wheel_meters = GameState.wheel_service_due_m()
+		CoopWalkers.went_in()
+		CoopWalkers.borrowed[HOST] = loan
+		live._bind_driven_rover()
+		live._refresh_bram()
+		var button: Button = live._hud._wheels_button
+		if not MinigameScore.RARE in button.text or not GameState.BRAM_PARK in button.text or not button.disabled:
+			return "The phone must show the driven grade and explain why service is closed. " + button.text
+		if not GameState.fuel_at_bram_bay(HOST) or live.verb_target().get("sheet") != live._stall:
+			return "The borrower should still be able to shop."
+		return "")
+
+
 func test_owner_comes_back_while_a_friend_drives() -> String:
 	_start()
 	farm.walk_tubes(HOST)

@@ -9050,7 +9050,7 @@ func standing_at(player_id: String) -> Variant:
 		if rover_is_away(ride_id):
 			return null
 		return _rover_pose_now(ride_id)
-	var rover_id: String = rover_for(player_id)
+	var rover_id: String = w.borrowed.get(player_id, rover_for(player_id))
 	if rover_is_away(rover_id):
 		return null
 	return _rover_pose_now(rover_id)
@@ -12844,7 +12844,7 @@ func fuel_at_bram_bay(player_id: String) -> bool:
 		var at: Variant = _walker_point(player_id)
 		return at != null and _flat_near(at, bay, RoverFuel.BAY_REACH_M)
 	# A passenger is where the rover they ride is, not where their own is parked.
-	var rid: String = walkers.riding_rover(player_id) if walkers.is_riding(player_id) else rover_for(player_id)
+	var rid: String = walkers.riding_rover(player_id) if walkers.is_riding(player_id) else walkers.borrowed.get(player_id, rover_for(player_id))
 	if rid.begins_with("cart_") or rid == "" or rover_is_away(rid):
 		return false
 	var parked: Variant = _rover_pose_now(rid)
@@ -15483,10 +15483,10 @@ func _prospect_xp(player_id: String, activity: String, key: String, once: bool =
 		ProspectRules.award(self, _player(player_id), activity, key, GameClock.get_day_index(), once)
 
 
-## Wears `player_id`'s own rover by `amount` (slice 380), when the player has a farm rover:
+## Wears the farm rover `player_id` drives by `amount` (slice 380), including a loan:
 ## a player with none wears nothing (no shared value to fall back on).
 func _wear_own_rover(player_id: String, amount: float) -> void:
-	var rid: String = rover_for(player_id)
+	var rid: String = _walkers().borrowed.get(_player(player_id), rover_for(player_id))
 	if rid in farm_rover_ids():
 		MechRules.wear(self, MechRules.ROVER_TARGET, amount * SkillPaths.factor(self, "dig_wear", player_id), rid)
 
@@ -19687,7 +19687,7 @@ func check_rover_battery(player_id: String = "") -> Dictionary:
 		return { "refused": true, "reason": TagOut.refusal(self, FM3_ID) }
 	if place_of(who) != ZonePresence.FARM:
 		return { "refused": true, "reason": "The rover battery check is done on the farm." }
-	var rover_id: String = rover_for(who)
+	var rover_id: String = _walkers().borrowed.get(who, rover_for(who))
 	if rover_is_away(rover_id):
 		return { "refused": true, "reason": "The rover is away. Bring it back to the farm first." }
 	var charge: float = rover_charge(rover_id)
@@ -19782,7 +19782,8 @@ func start_minigame(place: String, helper_id: String, player_id: String = "") ->
 ## { refused, reason }. It changes nothing, and takes no word from a guest on where
 ## the rover is.
 func survey_ore(player_id: String = "") -> Dictionary:
-	var rover_id: String = rover_for(player_id)
+	var who: String = _player(player_id)
+	var rover_id: String = _walkers().borrowed.get(who, rover_for(who))
 	if rover_is_away(rover_id):
 		return { "refused": true, "reason": "The rover is %s." % rover_place_phrase() }
 	SaveGame.saving.emit()  # it says where it is
@@ -19791,7 +19792,6 @@ func survey_ore(player_id: String = "") -> Dictionary:
 	if is_tagged(STEERING_ID):
 		return { "refused": true, "reason": TagOut.refusal(self, STEERING_ID) }
 	var at: Vector3 = parked_rover_transform(rover_id).origin
-	var who: String = _player(player_id)
 	var level: int = skill_level("prospecting", who)
 	var result: Dictionary = OrePocket.survey(get_sensor(STEERING_ID), world_seed, found_pockets, Vector2(at.x, at.z), new_pockets, ProspectRules.survey_range(level))
 	return ProspectRules.on_survey(self, who, result, Vector2(at.x, at.z), GameClock.get_day_index())
