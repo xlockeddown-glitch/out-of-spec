@@ -73,6 +73,9 @@ func _move(delta: float) -> void:
 	var left: float = 1.0 - since / PRESS_S
 	for i: int in _sway.size():
 		_sway[i].rotation.z = 0.22 * left * sin(since * 7.0 + float(i) * 0.4)
+		if part["kind"] == "bay":
+			# The flat inside of the ring rides up on one edge of the hook as it tilts.
+			_sway[i].position.y = StationGiftArt.bay_hook_bend(part["size"], part["height"]).y + 0.006 * absf(_sway[i].rotation.z)
 	for i: int in _steam.size():
 		var up: float = fposmod(since * 0.6 + float(i) / _steam.size(), 1.0)
 		_steam[i].visible = is_busy()
@@ -232,7 +235,7 @@ func _build_bay(size: Vector2, tall: float) -> void:
 
 	var hook := Node3D.new()
 	hook.name = "LampHook"
-	hook.position = Vector3(0.0, tall - 0.37, size.y * 0.04 + 0.04)
+	hook.position = StationGiftArt.bay_hook_bend(size, tall)
 	add_child(hook)
 	_put_mesh(StationGiftArt.bay_hook_lamp_mesh(), "HookFrame", Vector3.ZERO, hook)
 	_lamp_at(Vector3(0.0, -0.43, 0.0), 0.20, 4.5, hook)

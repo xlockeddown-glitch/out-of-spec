@@ -511,6 +511,79 @@ func test_nobody_is_built_in() -> String:
 		return problem)
 
 
+func test_similar_sized_gifts_keep_their_own_meshes() -> String:
+	var clock := StationGiftArt.clock_base_mesh(Vector2(1.6, 1.6), 4.2)
+	if clock == StationGiftArt.clock_base_mesh(Vector2(1.604, 1.6), 4.2):
+		return "The wider clock reused the narrow foot."
+	if StationGiftArt.lamp_body_mesh(1.9) == StationGiftArt.lamp_body_mesh(1.904):
+		return "The taller lamp reused the short post."
+	if StationGiftArt.lamp_glass_mesh(0.102) == StationGiftArt.lamp_glass_mesh(0.1024):
+		return "The wider glass reused the narrow globe."
+	return ""
+
+
+func test_the_shelter_brackets_reach_across_both_gaps() -> String:
+	var part: Dictionary = StationGifts.parts("east_shelter")[0]
+	var mesh := StationGiftArt.shelter_static_mesh(part["size"], part["height"])
+	var arrays: Array = mesh.surface_get_arrays(0)
+	var shell := TriangleMesh.new()
+	shell.create_from_faces(mesh.get_faces())
+	var lamp: Vector3 = Vector3(0.38, part["height"] - 0.19, -part["size"].y * 0.5 + 0.22)
+	var flue := Vector3(-0.91, 1.45, -0.21)
+	for at: Vector3 in [lamp, flue]:
+		if not shell.intersect_segment(at + Vector3.UP * 0.05, at + Vector3.DOWN * 0.05):
+			return "Missing shelter support at %s." % at
+		# From inside the rod we must enter the wall and fitting before hitting either iron end cap.
+		var along := Vector3.BACK if at == lamp else Vector3.RIGHT
+		for way: Vector3 in [along, -along]:
+			var hit := shell.intersect_ray(at + Vector3.UP * 0.002, way)
+			if hit.is_empty() or at.distance_to(hit.position) > 0.16:
+				return "Missing attachment at %s toward %s." % [at, way]
+			var corner: int = arrays[Mesh.ARRAY_INDEX][3 * hit.face_index]
+			if arrays[Mesh.ARRAY_COLOR][corner].to_html() == StationGiftArt.IRON_MID.to_html():
+				return "Exposed bracket end at %s." % hit.position
+	return ""
+
+
+func test_the_bay_lamp_ring_rests_on_the_hook() -> String:
+	var part: Dictionary = StationGifts.parts("bram_second_bay")[0]
+	var model := StationGiftModel.of(part)
+	_tree().root.add_child(model)
+	var bay := model.get_node("BayStatic") as MeshInstance3D
+	var hook := TriangleMesh.new()
+	hook.create_from_faces(bay.transform * bay.mesh.get_faces())
+	var frame := model.get_node("LampHook/HookFrame") as MeshInstance3D
+	var bend := StationGiftArt.bay_hook_bend(part["size"], part["height"])
+	var problem := ""
+	for seconds: float in [0.0, 0.22, 0.67]:
+		if seconds > 0.0:
+			model.press()
+			model._move(seconds)
+			if absf(frame.global_rotation.z) < 0.1:
+				problem = "The lamp did not sway."
+				break
+		var ring := TriangleMesh.new()
+		ring.create_from_faces(model.global_transform.affine_inverse() * frame.global_transform * frame.mesh.get_faces())
+		# Follow the hook through the hole, then measure the gap at both corners of its upper face.
+		var gap: float = INF
+		for side: float in [-1.0, 1.0]:
+			if ring.intersect_segment(bend, bend + Vector3(0, 0.012, side * 0.012)):
+				problem = "The hook cuts through the lamp ring."
+			var at := bend + Vector3(side * 0.0074, 0, -0.00545)
+			var top := hook.intersect_ray(at + Vector3.UP * 0.03, Vector3.DOWN)
+			var rim := ring.intersect_ray(at, Vector3.UP)
+			if top.is_empty() or rim.is_empty():
+				problem = "Missing hook or ring at %s." % at
+				break
+			gap = minf(gap, rim.position.y - top.position.y)
+		if problem == "" and (gap < 0.0 or gap > 0.0005):
+			problem = "Gap between hook and lamp ring: %f m." % gap
+		if problem:
+			break
+	model.free()
+	return problem
+
+
 ## What is drawn stays over the ground it takes, about as tall as the table says, and every number
 ## in it is a number before and after a press.
 func test_each_model_fits_its_ground() -> String:
@@ -529,10 +602,13 @@ func test_each_model_fits_its_ground() -> String:
 					if not (node as Node3D).transform.is_finite():
 						problems.append("%s: %s is nowhere." % [label, node.name])
 			var box := AABB()
+			var first: bool = true
 			for node: Node in model.find_children("*", "MeshInstance3D", true, false):
 				var mesh := node as MeshInstance3D
 				if mesh.visible:
-					box = box.merge(model.global_transform.affine_inverse() * mesh.global_transform * mesh.get_aabb())
+					var own: AABB = model.global_transform.affine_inverse() * mesh.global_transform * mesh.get_aabb()
+					box = own if first else box.merge(own)
+					first = false
 			var half: Vector2 = (part["size"] as Vector2) * 0.5 + Vector2.ONE * 0.06
 			if box.position.x < -half.x or box.end.x > half.x or box.position.z < -half.y or box.end.z > half.y:
 				problems.append("%s is drawn over its edge: %s." % [label, box])

@@ -94,12 +94,12 @@ func start(slot: int, day: int) -> void:
 	var rolls := HBoxContainer.new()
 	stack.add_child(rolls)
 	_test = _button(rolls, "Roll the wooden egg", _roll.bind("wood"))
-	_real = _button(rolls, "", _release)
-	_back = _button(stack, "Close", close)
+	_real = _button(rolls, "", _release, NotebookSticker.COLOURS[3])
+	_back = _button(stack, "Close", close, NotebookSticker.COLOURS[4])
 	_request()
 
-func _button(row: Container, words: String, pressed: Callable) -> Button:
-	var key := PaperPanel.button(words, pressed)
+func _button(row: Container, words: String, pressed: Callable, tint: Color = NotebookSticker.COLOURS[1]) -> Button:
+	var key := PaperPanel.button(words, pressed, tint)
 	key.custom_minimum_size.y = 29 if _compact else 42
 	key.add_theme_font_size_override(&"font_size", 14 if _compact else 19)
 	row.add_child(key)
@@ -232,7 +232,7 @@ func _select(i: int) -> void:
 		tab.text = ("Dots" if not j else "Dashes") + ("   Done" if _released[j] else ("   In use" if i == j else ""))
 		tab.disabled = _released[j]
 		# The same mint and red as the two wheels on the catcher.
-		_paint(tab, (EggRunsView.RED if j else EggRunsView.ENAMEL).lerp(PaperPanel.PAPER, 0.4 if i == j else 0.75))
+		PaperPanel.style(tab, (EggRunsView.RED if j else EggRunsView.ENAMEL).lerp(PaperPanel.PAPER, 0.4 if i == j else 0.75))
 	_hint.text = EggRoll.HINT.cup if _tested[i] else "Try the wooden egg."
 	if _mode == Mode.OFF:
 		_hint.text = ""
@@ -242,14 +242,8 @@ func _update() -> void:
 	_nest.set_brake(_lane, _brakes[_lane], _tested[_lane])
 	_real.disabled = _mode != Mode.OFF and not _tested[_lane]
 	_real.text = "Let the egg roll" if _mode == Mode.OFF else ("Try the wooden egg first" if _real.disabled else "Let the real one go")
-	# The lit button is the next good step, in the yellow of the good marks.
-	_paint(_real, NotebookSticker.COLOURS[3] if not _real.disabled else PaperPanel.off_fill())
 	_wheel.queue_redraw()
 	_view.render_target_update_mode = SubViewport.UPDATE_ONCE
-
-func _paint(key: Button, face: Color) -> void:
-	for state: String in ["normal", "hover", "disabled"]:
-		key.add_theme_stylebox_override(state, ScopeTheme.box(face.lightened(0.12) if state == "hover" else face, PaperPanel.STAMP, 2, 9, 5))
 
 func _turn(step: int) -> void:
 	if _rest or _rolling != "" or not _dial.visible or _brakes[_lane] + step not in range(1, 6):

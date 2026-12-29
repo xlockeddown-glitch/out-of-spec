@@ -51,7 +51,7 @@ static func label(words: String, font_size: int, ink: Color = INK) -> Label:
 	return line
 
 
-static func button(words: String, pressed: Callable) -> Button:
+static func button(words: String, pressed: Callable, tint: Color = BUTTON) -> Button:
 	var key: Button = ScopeTheme.button(words, 22)
 	key.add_theme_font_override(&"font", ScopeTheme.body_font())
 	key.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -61,14 +61,14 @@ static func button(words: String, pressed: Callable) -> Button:
 	var ring: StyleBoxFlat = ScopeTheme.box(Color.TRANSPARENT, RING, 4, 13, 0)
 	ring.set_expand_margin_all(5)
 	key.add_theme_stylebox_override(&"focus", ring)
-	style(key)
+	style(key, tint)
 	return key
 
 
 ## Every state of a button, the muted one for a button that is off. Nothing here is a preselected choice.
-static func style(key: Button) -> void:
+static func style(key: Button, tint: Color = BUTTON) -> void:
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
-		var face: Color = BUTTON
+		var face: Color = tint
 		var ink: Color = INK
 		var edge: Color = STAMP
 		if state == "disabled":
@@ -76,9 +76,9 @@ static func style(key: Button) -> void:
 			ink = off_ink()
 			edge = NotebookPaper.RULE
 		elif state.contains("pressed"):
-			face = BUTTON.darkened(0.1)
+			face = tint.darkened(0.1)
 		elif state == "hover":
-			face = BUTTON.lightened(0.12)
+			face = tint.lightened(0.12)
 		key.add_theme_stylebox_override(state, ScopeTheme.box(face, edge, 2, 9, 5))
 		key.add_theme_color_override("font_color" if state == "normal" else "font_%s_color" % state, ink)
 	key.add_theme_color_override(&"font_focus_color", INK)

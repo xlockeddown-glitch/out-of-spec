@@ -102,8 +102,10 @@ static func hut(kit: RoundKit, table: Vector3) -> void:
 		for side: int in [-1, 1]:
 			kit.ball(Vector3(0.088, 0.041, 0.088), steel, Vector3(x + side * 0.85, 0.318, 3.18), Vector3.ZERO, 8)
 	kit.frame = RoundKit.pose(table + Vector3(-0.12, 0.965, -0.08))
-	kit.ring(0.135, 0.014, wood, Vector3(0.37, 0.002, 0.14), Vector3.ZERO, 16, RoundKit.MATTE, 0.49)
+	# A broad stain on the near plank, clear of both supper bowls.
+	kit.ring(0.135, 0.028, RelayHutArt.WOOD_DARK, Vector3(0.14, 0.002, 0.48), Vector3.ZERO, 16, RoundKit.MATTE, 0.25)
 	kit.lathe([Vector2.ZERO, Vector2(0.114, 0), Vector2(0.142, 0.042), Vector2(0.154, 0.26),
 		Vector2(0.14, 0.277), Vector2(0.121, 0.26), Vector2(0.118, 0.21), Vector2(0, 0.21)],
 		[SOCK, SOCK, SOCK, PALE, PALE, PALE, INK])
-	kit.ring(0.086, 0.032, PALE, Vector3(0.164, 0.154, 0), Vector3(90, 0, 0), 12)
+	# Face the loop toward the diagonal play camera so the cup leaves its hole open.
+	kit.ring(0.105, 0.034, PALE, Vector3(0.14, 0.154, -0.14), Vector3(90, 45, 0), 12)

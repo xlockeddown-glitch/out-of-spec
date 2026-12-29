@@ -92,7 +92,7 @@
  "scripts/ui/pucker_bench_ui.gd | raw color": 14,
  "scripts/ui/pucker_stopwatch.gd | PlanBoardUI/SkillsUI helper": 1,
  "scripts/ui/quests_ui.gd | PlanBoardUI/SkillsUI helper": 4,
- "scripts/ui/quiet_ui.gd | PlanBoardUI/SkillsUI helper": 5,
+ "scripts/ui/quiet_ui.gd | PlanBoardUI/SkillsUI helper": 3,
  "scripts/ui/quiet_ui.gd | raw color": 7,
  "scripts/ui/reliability_ui.gd | raw color": 1,
  "scripts/ui/river_pump_ui.gd | PlanBoardUI/SkillsUI helper": 5,

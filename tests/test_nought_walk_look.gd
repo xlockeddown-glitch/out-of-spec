@@ -274,6 +274,14 @@ func _near(points: Array[Vector3], at: Vector3, radius: float) -> bool:
 	return false
 
 
+func _luminance(mesh: Mesh, hit: Dictionary) -> float:
+	var arrays: Array = mesh.surface_get_arrays(0)
+	var corner: int = 3 * hit.face_index
+	if arrays[Mesh.ARRAY_INDEX] != null and not arrays[Mesh.ARRAY_INDEX].is_empty():
+		corner = arrays[Mesh.ARRAY_INDEX][corner]
+	return arrays[Mesh.ARRAY_COLOR][corner].srgb_to_linear().get_luminance()
+
+
 func _hut(room: Node3D, eye: Vector3) -> String:
 	var names: Array[String] = ["RoundTable", "GiftShelf", "RelayDoor", "Bunk", "HutDetails"]
 	var why: String = _forms(room, names + (["Dish", "Stove", "Notebook", "Fan", "Lever", "Heater"] as Array[String]))
@@ -286,6 +294,29 @@ func _hut(room: Node3D, eye: Vector3) -> String:
 			if p.x >= -0.86 and p.x <= 0.83 and p.z > -0.23 and p.z < 1.19:
 				continue
 			return "New obstruction in the hut at %s." % p
+	# Looking through the handle, see daylight in the middle and the loop on the far side.
+	var details: TriangleMesh = _screen(room, ["HutDetails"])
+	var hole := Vector3(0.02, 1.119, 0.28)
+	var rim_at := hole + Vector3(0.074, 0, -0.074)
+	if details.intersect_segment(hole + eye, hole - eye * 0.15) or not details.intersect_segment(rim_at + eye, rim_at - eye * 0.15):
+		return "The mug handle has no clear loop from the play camera."
+	# Both visible sides need a dark band at least 36 mm wide against the plank beneath.
+	var table := _screen(room, ["RoundTable"])
+	for side: float in [-1.0, 1.0]:
+		for radius: float in [0.095, 0.116, 0.135, 0.152, 0.17]:
+			var at := Vector3(0.02 + side * radius, 0.967, 0.90)
+			var stain := details.intersect_segment(at + eye, at)
+			if radius < 0.1 or radius > 0.16:
+				if not stain.is_empty():
+					return "The cup ring covers too much of the plank at %s." % at
+				continue
+			var plank := table.intersect_ray(at + Vector3.UP * 0.02, Vector3.DOWN)
+			if stain.is_empty() or plank.is_empty() or stain.position.y <= plank.position.y:
+				return "The cup ring is too narrow or hidden at %s." % at
+			var light := _luminance(room.get_node("RoundTable").mesh, plank)
+			var dark := _luminance(room.get_node("HutDetails").mesh, stain)
+			if (light + 0.05) / (dark + 0.05) < 3.0:
+				return "The cup ring blends into the plank at %s." % at
 	# The steel rim behind the wall dial must show all the way round: no wall, post, patch or snow over it.
 	var shell: TriangleMesh = _screen(room, ["CrawlGroundBoards"])
 	for i: int in 48:

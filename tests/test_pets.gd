@@ -636,6 +636,7 @@ func test_bought_companions_have_their_size_and_face_forward() -> String:
 		var pet := PetFollower.model(id) as PetModel
 		var box := AABB()
 		var eyes: Array[Vector3] = []
+		var triangles: int = 0
 		for part: Node in pet.find_children("*", "MeshInstance3D", true, false):
 			var mesh := part as MeshInstance3D
 			var at := Transform3D.IDENTITY
@@ -643,10 +644,13 @@ func test_bought_companions_have_their_size_and_face_forward() -> String:
 			while up != null:
 				at = up.transform * at
 				up = up.get_parent() as Node3D
+			triangles += mesh.mesh.get_faces().size() / 3
 			var own: AABB = at * mesh.get_aabb()
 			box = own if box.size == Vector3.ZERO else box.merge(own)
 			if (mesh.material_override as StandardMaterial3D).albedo_color == PetModel.EYE:
 				eyes.append(at.origin)
+		if triangles > 5000:
+			problems.append("%s has %d triangles, over the limit of 5000." % [id, triangles])
 		var middle := Vector3.ZERO
 		for eye: Vector3 in eyes:
 			middle += eye / eyes.size()
@@ -655,6 +659,28 @@ func test_bought_companions_have_their_size_and_face_forward() -> String:
 			problems.append("%s is drawn at %s with %d eyes at %s, wanted %s." % [id, box, eyes.size(), middle, want])
 		pet.free()
 	return "\n".join(problems)
+
+
+func test_both_vacuum_shines_break_the_pupil_surface() -> String:
+	var pet := PetModel.make("robot_vacuum")
+	var body := pet.get_node("Body") as MeshInstance3D
+	var arrays: Array = body.mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var seen: int = 0
+	for child: Node in pet.get_children():
+		var eye := child as MeshInstance3D
+		if eye == null or (eye.material_override as StandardMaterial3D).albedo_color != PetModel.EYE:
+			continue
+		var radius: float = eye.scale.x * 0.5
+		for i: int in points.size():
+			var offset: Vector3 = points[i] - eye.position
+			var raised: float = offset.length() - radius
+			if absf(colors[i].r - PetModel.SHINE.r) < 0.005 and offset.y > 0 and offset.z < 0 and raised > 0.002 and raised < 0.004:
+				seen += 1
+				break
+	pet.free()
+	return "" if seen == 2 else "Only %d vacuum pupils have a raised shine." % seen
 
 
 func test_the_sell_key_does_nothing_while_pets_is_open() -> String:

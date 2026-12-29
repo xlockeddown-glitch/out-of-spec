@@ -31,6 +31,15 @@ const WHISKER := Color(0.92, 0.89, 0.85)
 const SCARF := Color(0.50, 0.28, 0.41)
 const SCARF_TRIM := Color(0.89, 0.82, 0.72)
 const SHINE := Color(0.98, 0.96, 0.94)
+# The dark eyes are separate meshes. Their shines belong to the body.
+const GREY_EYE := Vector3(0.056, 0.149, -0.160)
+const BROWN_EYE := Vector3(0.056, 0.144, -0.158)
+const GREY_EYE_RADIUS: float = 0.021
+const BROWN_EYE_RADIUS: float = 0.0205
+const TORTOISE_EYE := Vector3(0.038, 0.214, -0.354)
+const TORTOISE_EYE_RADIUS: float = 0.0145
+const PUPILS: Array[Vector3] = [Vector3(-0.074, 0.151, -0.171), Vector3(0.076, 0.144, -0.167)]
+const PUPIL_RADII: Array[float] = [0.017, 0.015]
 
 const SHELL_GROOVE := Color(0.24, 0.17, 0.10)
 const SHELL_BAND := Color(0.31, 0.23, 0.14)
@@ -109,12 +118,10 @@ func _rat(at: Vector3, turn: float, is_grey: bool) -> void:
 	var key: String = "pet_rat_grey_body" if is_grey else "pet_rat_brown_body"
 	_kit_node(rat, "Body", key, _draw_rat_body.bind(is_grey))
 	# Big glossy 14-sided dark eyes perched on the head's surface so half the ball stands out clearly.
-	var eye_y: float = 0.149 if is_grey else 0.144
-	var eye_z: float = -0.160 if is_grey else -0.158
-	var eye_x: float = 0.056
-	var eye_s: float = 0.042 if is_grey else 0.041
+	var eye: Vector3 = GREY_EYE if is_grey else BROWN_EYE
+	var radius: float = GREY_EYE_RADIUS if is_grey else BROWN_EYE_RADIUS
 	for side: float in [-1.0, 1.0]:
-		_eye_node(rat, Vector3(eye_x * side, eye_y, eye_z), Vector3.ONE * eye_s, 14)
+		_eye_node(rat, eye * Vector3(side, 1, 1), radius)
 	# Short, thick furry-topped legs tucked into the plump body with bigger, simpler paws.
 	var hand_key: String = "pet_rat_grey_hand" if is_grey else "pet_rat_brown_hand"
 	var hind_key: String = "pet_rat_grey_hind" if is_grey else "pet_rat_brown_hind"
@@ -191,13 +198,11 @@ static func _draw_rat_body(kit: RoundKit, is_grey: bool) -> void:
 	for side: float in [-1.0, 1.0]:
 		# Smooth 14-sided cheek in near-fur tone sunk cleanly into the face so only a soft bulge shows.
 		kit.ball(Vector3(0.056, 0.042, 0.052), cheek_tint, Vector3(0.031 * side, 0.112 + head_dy, -0.158), Vector3(0.0, -10.0 * side, 0.0), 14)
-		var ex: float = 0.056 * side
-		var ey: float = 0.149 if is_grey else 0.144
-		var ez: float = -0.160 if is_grey else -0.158
-		var er: float = (0.042 if is_grey else 0.041) * 0.5
+		var eye: Vector3 = GREY_EYE if is_grey else BROWN_EYE
+		var radius: float = GREY_EYE_RADIUS if is_grey else BROWN_EYE_RADIUS
 		# White eye shine touching the visible front-upper surface of the eye ball (never floating on fur).
 		var glint_dir := Vector3(0.52 * side, 0.38, -0.76).normalized()
-		kit.ball(Vector3.ONE * 0.010, SHINE, Vector3(ex, ey, ez) + glint_dir * (er - 0.0015), Vector3.ZERO, 6)
+		kit.ball(Vector3.ONE * 0.010, SHINE, eye * Vector3(side, 1, 1) + glint_dir * (radius - 0.0015), Vector3.ZERO, 6)
 		# Two thin, delicate whiskers per cheek.
 		for w: int in 2:
 			var wy: float = 0.112 + head_dy + (w * 2 - 1) * 0.007
@@ -349,7 +354,7 @@ func _build_tortoise() -> void:
 	_kit_node(self, "Body", "pet_tortoise_body", _draw_tortoise_body)
 	# Two bigger, friendly dark eyes under a gentle brow.
 	for side: float in [-1.0, 1.0]:
-		_eye_node(self, Vector3(0.038 * side, 0.214, -0.354), Vector3.ONE * 0.029, 14)
+		_eye_node(self, TORTOISE_EYE * Vector3(side, 1, 1), TORTOISE_EYE_RADIUS)
 	# Four thick columnar legs with soft folds and rounded nails, swinging from hip joints.
 	for side: float in [-1.0, 1.0]:
 		_kit_foot(self, Vector3(0.145 * side, 0.098, -0.135), "pet_tortoise_leg_f", _draw_tortoise_leg.bind(true))
@@ -438,7 +443,7 @@ static func _draw_tortoise_body(kit: RoundKit) -> void:
 		# Soft rounded cheek below the eye.
 		kit.ball(Vector3(0.028, 0.016, 0.028), SKIN_LIGHT, Vector3(0.038 * side, 0.199, -0.352), Vector3.ZERO, 8)
 		# Bright eye shine & gentle nostril dimple.
-		kit.ball(Vector3.ONE * 0.008, SHINE, Vector3(0.042 * side, 0.219, -0.365), Vector3.ZERO, 6)
+		kit.ball(Vector3.ONE * 0.008, SHINE, (TORTOISE_EYE + Vector3(0.004, 0.005, -0.011)) * Vector3(side, 1, 1), Vector3.ZERO, 6)
 		kit.ball(Vector3.ONE * 0.0055, SKIN_LINE, Vector3(0.011 * side, 0.204, -0.390), Vector3.ZERO, 5)
 
 	# Short stubby tail tucked behind.
@@ -499,10 +504,10 @@ func _build_vacuum() -> void:
 	tall_m = 0.26
 	_kit_node(self, "Body", "pet_vacuum_body", _draw_vacuum_body)
 	# Status lamp with unshaded glow so it says it is trying.
-	_kit_node(self, "Lamp", "pet_vacuum_lamp", _draw_vacuum_lamp, Vector3.ZERO, Vector3.ZERO, RoundKit.GLOW)
+	_kit_node(self, "Lamp", "pet_vacuum_lamp", _draw_vacuum_lamp, RoundKit.GLOW)
 	# Large smooth 16-sided dark pupils sitting on big pure-white googly balls, slightly lopsided for charm.
-	_eye_node(self, Vector3(-0.074, 0.151, -0.171), Vector3.ONE * 0.034, 16)
-	_eye_node(self, Vector3(0.076, 0.144, -0.167), Vector3.ONE * 0.030, 16)
+	for i: int in PUPILS.size():
+		_eye_node(self, PUPILS[i], PUPIL_RADII[i], 16)
 	# Spinning side brush on the front-right corner.
 	_brush = Node3D.new()
 	_brush.name = "Brush"
@@ -571,16 +576,11 @@ static func _draw_vacuum_body(kit: RoundKit) -> void:
 	kit.ball(Vector3(0.024, 0.024, 0.024), DARK, Vector3(0.0, 0.012, -0.175), Vector3.ZERO, 8)
 
 	# Big pure-white googly balls nestled snugly on the lid (white from behind too!) with flush glints.
-	var eye_specs: Array = [
-		[Vector3(-0.074, 0.144, -0.145), 0.037, Vector3(-0.074, 0.151, -0.171)],
-		[Vector3(0.076, 0.140, -0.143), 0.034, Vector3(0.076, 0.144, -0.167)],
-	]
-	for spec: Array in eye_specs:
-		var pos: Vector3 = spec[0]
-		var r: float = spec[1]
-		var pupil: Vector3 = spec[2]
-		kit.ball(Vector3.ONE * (r * 2.0), GOOGLY_WHITE, pos, Vector3.ZERO, 16)
-		kit.ball(Vector3.ONE * 0.008, SHINE, pupil + Vector3(0.004, 0.005, -0.012), Vector3.ZERO, 6)
+	kit.ball(Vector3.ONE * 0.074, GOOGLY_WHITE, Vector3(-0.074, 0.144, -0.145), Vector3.ZERO, 16)
+	kit.ball(Vector3.ONE * 0.068, GOOGLY_WHITE, Vector3(0.076, 0.140, -0.143), Vector3.ZERO, 16)
+	var glint_dir := Vector3(0.004, 0.005, -0.012).normalized()
+	for i: int in PUPILS.size():
+		kit.ball(Vector3.ONE * 0.008, SHINE, PUPILS[i] + glint_dir * (PUPIL_RADII[i] - 0.001), Vector3.ZERO, 6)
 
 	# Mended back-right corner: terracotta patch plate, crossed kraft tape strips, and rivets.
 	kit.frame = RoundKit.pose(Vector3(0.140, 0.123, 0.116), Vector3(0.0, 38.0, -4.0))
@@ -643,19 +643,19 @@ static func _draw_vacuum_brush(kit: RoundKit) -> void:
 
 # --- RoundKit helpers ----------------------------------------------------------
 
-static func _kit_node(parent: Node3D, node_name: String, key: String, draw: Callable, at: Vector3 = Vector3.ZERO, turn: Vector3 = Vector3.ZERO, kind: int = RoundKit.MATTE) -> MeshInstance3D:
-	var out: MeshInstance3D = RoundKit.node(parent, node_name, key, draw, at, turn)
+static func _kit_node(parent: Node3D, node_name: String, key: String, draw: Callable, kind: int = RoundKit.MATTE) -> MeshInstance3D:
+	var out: MeshInstance3D = RoundKit.node(parent, node_name, key, draw)
 	out.material_override = RoundKit._material(kind)
 	return out
 
 
-static func _eye_node(parent: Node3D, at: Vector3, size: Vector3, sides: int = 14) -> MeshInstance3D:
+static func _eye_node(parent: Node3D, at: Vector3, radius: float, sides: int = 14) -> MeshInstance3D:
 	var out := MeshInstance3D.new()
 	out.name = "Eye"
 	out.mesh = RoundKit.made("pet_eye_ball_%d" % sides, _draw_eye_ball.bind(sides))
 	out.material_override = TunnelLook.flat_mat(EYE)
 	out.position = at
-	out.scale = size
+	out.scale = Vector3.ONE * (2.0 * radius)
 	parent.add_child(out)
 	return out
 

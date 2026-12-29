@@ -70,7 +70,7 @@ const INK := Color("#2a2220")
 
 
 static func _dim_key(prefix: String, size: Vector2, tall: float = 0.0) -> String:
-	return "%s_%d_%d_%d" % [prefix, roundi(size.x * 100.0), roundi(size.y * 100.0), roundi(tall * 100.0)]
+	return "%s_%.9f_%.9f_%.9f" % [prefix, size.x, size.y, tall]
 
 
 # --- Shared Brass Plate Plaque -------------------------------------------------
@@ -284,7 +284,7 @@ static func _curved_back_rail(k: RoundKit, wide: float, height: float, thick: fl
 # Glass is returned as a separate mesh so _light() swaps its material.
 
 static func lamp_body_mesh(tall: float) -> ArrayMesh:
-	var key: String = "gift_lamp_body_%d" % roundi(tall * 100.0)
+	var key: String = "gift_lamp_body_%.9f" % tall
 	return RoundKit.made(key, func(k: RoundKit) -> void:
 		var globe_mid: float = tall - 0.25
 		var globe_bot: float = globe_mid - 0.12
@@ -361,7 +361,7 @@ static func lamp_body_mesh(tall: float) -> ArrayMesh:
 
 
 static func lamp_glass_mesh(radius: float = 0.102, half_h: float = 0.11) -> ArrayMesh:
-	var key: String = "gift_lamp_glass_%d_%d" % [roundi(radius * 1000.0), roundi(half_h * 1000.0)]
+	var key: String = "gift_lamp_glass_%.9f_%.9f" % [radius, half_h]
 	return RoundKit.made(key, func(k: RoundKit) -> void:
 		var line: Array[Vector2] = [
 			Vector2(0.0, -half_h),
@@ -810,6 +810,10 @@ static func _shaped_hand(k: RoundKit, profile: Array[Array], thick: float, tint:
 # Round timber posts with braces, roof of overlapping curved sheets (over bench only),
 # worn workbench with a real vise, hammer and spanner, barrel with hoops, lamp on hook.
 
+static func bay_hook_bend(size: Vector2, tall: float) -> Vector3:
+	return Vector3(0.0, tall - 0.39, size.y * 0.04 + 0.04)
+
+
 static func bay_static_mesh(size: Vector2, tall: float) -> ArrayMesh:
 	return RoundKit.made(_dim_key("gift_bay_static", size, tall), func(k: RoundKit) -> void:
 		var hx: float = size.x * 0.5 - 0.14
@@ -944,7 +948,7 @@ static func bay_static_mesh(size: Vector2, tall: float) -> ArrayMesh:
 		var hook_curve: Array[Vector3] = [
 			Vector3(0.0, hook_y - 0.05, roof_front_z),
 			Vector3(0.0, hook_y - 0.13, roof_front_z),
-			Vector3(0.0, hook_y - 0.17, roof_front_z + 0.04),
+			bay_hook_bend(size, tall),
 			Vector3(0.0, hook_y - 0.14, roof_front_z + 0.07),
 		]
 		k.tube(hook_curve, 0.015, IRON_MID, 6))
@@ -974,7 +978,7 @@ static func _curved_roof_sheet(k: RoundKit, cx: float, width: float, z_back: flo
 static func bay_hook_lamp_mesh() -> ArrayMesh:
 	return RoundKit.made("gift_bay_hook_lamp_r2", func(k: RoundKit) -> void:
 		# Suspension ring & iron stem hanging from the roof-beam hook
-		k.ring(0.032, 0.011, IRON_MID, Vector3(0.0, 0.0, 0.0), Vector3(0.0, 90.0, 0.0), 8)
+		k.ring(0.032, 0.011, IRON_MID, Vector3.ZERO, Vector3(90, 0, 0), 8)
 		k.rod(Vector3(0.0, -0.02, 0.0), Vector3(0.0, -0.32, 0.0), 0.014, IRON_MID, 6)
 		# Small curved lantern hat + cage frame around glass at y = -0.44
 		var hat: Array[Vector2] = [
@@ -1092,17 +1096,24 @@ static func shelter_static_mesh(size: Vector2, tall: float) -> ArrayMesh:
 		k.ball(Vector3(0.045, 0.045, 0.045), BRASS_HI, shelf + Vector3(0.11, 0.48, 0.305), Vector3.ZERO, 6)
 		k.box(Vector3(0.64, 0.075, 0.62), IRON_HI, shelf + Vector3(0.0, 0.84, 0.0), Vector3.ZERO, 0.07, 0.025)
 		k.ring(0.17, 0.018, IRON_LOW, shelf + Vector3(0.0, 0.88, 0.0), Vector3.ZERO, 12)
+		var strap := shelf + Vector3(-0.16, 1.45, -0.26)
 		var flue: Array[Vector3] = RoundKit.curve([
 			shelf + Vector3(-0.14, 0.86, -0.18),
-			shelf + Vector3(-0.16, 1.45, -0.26),
+			strap,
 			shelf + Vector3(-0.16, tall - 0.12, -0.26),
 		], 3)
 		k.tube(flue, 0.052, IRON_LOW, 8)
+		k.ring(0.058, 0.015, IRON_HI, strap, Vector3.ZERO, 10)
+		k.rod(Vector3(-hx + 0.09, strap.y, strap.z), strap + Vector3.LEFT * 0.055, 0.023, IRON_MID)
 		k.ring(0.068, 0.016, IRON_HI, shelf + Vector3(-0.16, 0.90, -0.19), Vector3.ZERO, 8)
 
 		# Small brass ceiling lantern canopy & frame over the bench (glass is separate in _heads)
 		var lamp_pos := Vector3(0.38, tall - 0.34, -hz + 0.36)
-		k.can(0.09, 0.05, 0.08, BRASS_MID, lamp_pos + Vector3(0.0, 0.09, 0.0), Vector3.ZERO, 8, 0.012)
+		k.rod(Vector3(lamp_pos.x, roof_eave_y - 0.03, wall_z), lamp_pos + Vector3.UP * 0.15, 0.026, IRON_MID)
+		k.can(0.09, 0.05, 0.10, BRASS_MID, lamp_pos + Vector3.UP * 0.065, Vector3.ZERO, 8, 0.012)
+		for side: float in [-1.0, 1.0]:
+			var rib := lamp_pos + Vector3(side * 0.08, 0.0, 0.0)
+			k.rod(rib + Vector3.UP * 0.075, rib + Vector3.DOWN * 0.07, 0.01, IRON_HI, 6)
 		k.ring(0.085, 0.010, IRON_HI, lamp_pos + Vector3(0.0, -0.07, 0.0), Vector3.ZERO, 10))
 
 

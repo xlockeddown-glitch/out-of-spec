@@ -164,6 +164,13 @@ func _fits(screen: QuietUI, key: String, live: Array) -> String:
 		return "After %s these are live: %s, not %s. (%s)" % [key, _live(screen), live, screen._message.text]
 	if screen.get_viewport().gui_get_focus_owner() not in screen._stops:
 		return "After %s the focus is lost." % key
+	for stop: Button in screen._stops:
+		var face := stop.get_theme_stylebox(&"normal") as StyleBoxFlat
+		var ring := stop.get_theme_stylebox(&"focus") as StyleBoxFlat
+		if face.border_color != PaperPanel.STAMP or face.bg_color == PaperPanel.BUTTON or stop.get_theme_color(&"font_color") != PaperPanel.INK:
+			return "Missing paper button on " + stop.text
+		if ring.bg_color.a > 0 or ring.shadow_size > 0 or ring.border_color != PaperPanel.RING:
+			return "The focus ring must leave the words clear on " + stop.text
 	var extent: Vector2 = screen.get_viewport().get_visible_rect().size
 	if screen._panel.size.x > extent.x or screen._panel.size.y > extent.y:
 		return "After %s the screen is larger than the window: %s in %s" % [key, screen._panel.size, extent]
