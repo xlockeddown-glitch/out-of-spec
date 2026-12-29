@@ -7,13 +7,13 @@ const NONE := Vector2i(-1, -1)
 const MOVED := "The path changed. Look for the bowl by another wall."
 const OVER := "That turn is over."
 const ID := "drip_marbles"
-# Each cell points at the wall that feeds it. The last two mine sites need the door open.
+# Each cell points at the wall that feeds it, clear of the things in front of it from the camera.
+# Every mine site is past the lever door: before it, the pool and the veins hold the prompt.
 const SITES: Array[Dictionary] = [
-	{Vector2i(4, 5): Vector2i.UP, Vector2i(2, 5): Vector2i.UP,
-		Vector2i(8, 4): Vector2i.LEFT, Vector2i(8, 2): Vector2i.LEFT},
+	{Vector2i(8, 4): Vector2i.LEFT, Vector2i(8, 2): Vector2i.LEFT, Vector2i(9, 1): Vector2i.UP},
 	{Vector2i(1, 3): Vector2i.LEFT, Vector2i(5, 1): Vector2i.UP, Vector2i(5, 5): Vector2i.DOWN},
-	{Vector2i(3, 8): Vector2i.DOWN, Vector2i(6, 8): Vector2i.DOWN, Vector2i(8, 8): Vector2i.DOWN},
-	{Vector2i(3, 4): Vector2i.RIGHT, Vector2i(4, 3): Vector2i.DOWN, Vector2i(10, 6): Vector2i.LEFT},
+	{Vector2i(3, 8): Vector2i.DOWN, Vector2i(4, 7): Vector2i.UP, Vector2i(8, 8): Vector2i.DOWN},
+	{Vector2i(3, 4): Vector2i.RIGHT, Vector2i(4, 5): Vector2i.UP, Vector2i(10, 6): Vector2i.LEFT},
 ]
 
 static func place(farm: Node, slot: int, day: int) -> Vector2i:
@@ -26,11 +26,6 @@ static func place(farm: Node, slot: int, day: int) -> Vector2i:
 			if spec.area == state.area.id:
 				for cell: Vector2i in spec.cells:
 					cells.erase(cell)
-	# A hen can cover the only approach between the pool and the west wall.
-	if state.area.id == MineCrawl.ID:
-		for visit: Dictionary in Meetings.cave_for_day(farm.world_seed, day):
-			if visit.area == MineCrawl.ID and visit.cell.y >= 4:
-				cells.erase(Vector2i(2, 5))
 	var roll := ZoneDepth.stream(farm.world_seed, "drip_sites", slot, day)
 	var sites := SITES[slot].keys()
 	var first := ZoneDepth.draw(roll, 0, sites.size())

@@ -21,6 +21,9 @@ func test_guest_and_late_join() -> String:
 
 func _friends(farm: GameStateScript, guest: Node) -> String:
 	var who: String = guest.commands.state.local_player_id
+	farm.walk_areas[MINE] = {"levers": ["l0"]}
+	while DripMarbles.place(farm, 0, GameClock.get_day_index()) != Vector2i(8, 2):
+		GameClock.elapsed_days += 1.0
 	var day := GameClock.get_day_index()
 	var at := _bowl(farm)
 	var args := [0, day, Mode.SHARP, -14]
@@ -29,7 +32,8 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 	_stand(farm, who, at + Vector3.RIGHT * 5)
 	if _ask(guest, &"marble_start", args).ok:
 		return "Played too far away."
-	_stand(farm, who, at + Vector3.FORWARD * 3.25)
+	# (6, 2): walkable and in reach, with the rock at (7, 2) between.
+	_stand(farm, who, at + Vector3.LEFT * 3.2)
 	if _ask(guest, &"marble_start", args).ok:
 		return "Reached through the rock."
 	_stand(farm, who, _bowl(farm, 3), SingingCave.ID)
@@ -96,6 +100,7 @@ func test_late_finishes() -> String:
 func _late(farm: GameStateScript, _guest_end: Node) -> String:
 	var day := GameClock.get_day_index()
 	var walkers: Node = farm._walkers()
+	farm.walk_areas[MINE] = {"levers": ["l0"]}
 	for why: String in ["cancel", "leave", "walk", "fall", "day"]:
 		var slot := 2 if why == "fall" else 0
 		var area := WalkArea.get_area(DripMarbles.AREAS[slot])
@@ -247,6 +252,7 @@ func _play_page(page: DripMarblesUI, how: String, wire: Dictionary) -> String:
 		input._press(page._go, "mouse")
 		if page._closed or page._hint.text != DripMarbles.MOVED or GameState.holding_turn(ME) or GameState.skill_xp("hand_mining", ME):
 			return "The cut-off bowl paid, stuck or gave no reason."
+		GameState.walk_areas[MINE] = {"levers": ["l0"]}
 		_stand(GameState, ME, _bowl(GameState))
 		input._press(page._go, "key")
 		return "" if page._ticket and GameState.holding_turn(ME) else "Could not try again."
@@ -327,6 +333,7 @@ func test_mining_path_bonus() -> String:
 func _bonus(farm: GameStateScript, guest: Node) -> String:
 	var who: String = guest.commands.state.local_player_id
 	farm.skill_picks = {who: ["hand_mining"]}
+	farm.walk_areas[MINE] = {"levers": ["l0"]}
 	var counts := farm.action_counts.duplicate(true)
 	var raised := false
 	for i: int in 20:

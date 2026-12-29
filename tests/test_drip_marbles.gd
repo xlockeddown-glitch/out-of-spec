@@ -83,6 +83,10 @@ func _places(scene: WalkAreaScene) -> String:
 		scene.cave_meeting.layout()
 		scene._on_deposit_day(day)
 		var cell := view.cell
+		if area.id == MineCrawl.ID and day < 21:
+			if view.visible or cell != DripMarbles.NONE:
+				return "A mine bowl showed before the door opened."
+			continue
 		if cell not in Meetings._open_cells(area, sites.keys(), scene.state) or cell == scene.cave_meeting.meeting.get("cell"):
 			return "Blocked or reserved bowl in %s on day %d." % [area.id, day]
 		if area.char_at(cell + sites[cell]) != WalkArea.WALL:
@@ -98,6 +102,9 @@ func _places(scene: WalkAreaScene) -> String:
 			var problem := _art(scene)
 			if problem != "":
 				return "%s %s: %s" % [area.id, cell, problem]
+			var share := _offered(scene)
+			if share < 10:
+				return "%s %s: its prompt shows on only %d%% of the floor beside it." % [area.id, cell, share]
 			seen[cell] = true
 		# Try both sides of the walking line, inside the capsule clearance.
 		var offered := false
@@ -115,6 +122,24 @@ func _places(scene: WalkAreaScene) -> String:
 		if not offered:
 			return "No free approach in %s at %s on day %d." % [area.id, cell, day]
 	return "" if seen.size() == sites.size() and seen.size() >= 3 else "Missing a site in " + area.id
+
+# How much of the floor within reach of the bowl offers it, past every other prompt there.
+func _offered(scene: WalkAreaScene) -> int:
+	var view := scene.marbles
+	var spots := 0
+	var offered := 0
+	for x: int in range(-20, 21):
+		for z: int in range(-20, 21):
+			var at := Vector3(view.position.x, 0, view.position.z) + Vector3(x, 0, z) * 0.14
+			var here := scene.area.world_to_cell(at)
+			var off := at - scene.area.cell_to_world(here)
+			if scene.area.char_at(here) != WalkArea.FLOOR or maxf(absf(off.x), absf(off.z)) > 0.64 \
+					or at.distance_to(Vector3(view.position.x, 0, view.position.z)) > WalkArea.REACH_M:
+				continue
+			scene.walker.position = at
+			spots += 1
+			offered += int(str(scene.nearest_target().get("hint", "")).contains("drip marbles"))
+	return offered * 100 / maxi(spots, 1)
 
 func _art(scene: WalkAreaScene) -> String:
 	var view := scene.marbles
