@@ -272,3 +272,134 @@ static func _peaches(k: RoundKit, at: Vector3, i: int) -> void:
 				Vector3(0, 0, -side * 23), 8)
 	k.ball(Vector3(0.114, 0.062, 0.055), PINE, Vector3(0.034, 0.311, 0.18), Vector3(0, 0, 29), 8)
 	k.frame = Transform3D.IDENTITY
+
+
+## Wendell strung up one flag for each birthday. Sleeves follow the cord, with a
+## folded hem above each tip. The two ends and the high point tie to the lintel.
+static func bunting(k: RoundKit) -> void:
+	var cord: Array[Vector3] = []
+	for i: int in 25:
+		var tip := Vector3(-8.4 + 0.7 * i, 4.02 - 0.3 * absf(sin(i * PI / 12)), -3.2)
+		cord.append(tip)
+		if i % 12 == 0:
+			k.tube([tip + Vector3(0, -0.63, -0.29), tip + Vector3(0, -0.14, -0.14), tip], 0.048, BARK)
+			k.ball(Vector3(0.18, 0.2, 0.16), FLAX, tip + Vector3.UP * 0.06, Vector3.ZERO, 8)
+		k.frame = RoundKit.pose(tip, Vector3(0, cos(i) * 4, -6 * cos(i * PI / 12) * signf(sin((i + 0.1) * PI / 12))))
+		_flag(k, CLOTH[i % CLOTH.size()], i)
+	k.frame = Transform3D.IDENTITY
+	k.tube(cord, 0.018, MILK)
+
+
+static func _flag(k: RoundKit, tint: Color, i: int) -> void:
+	var fabric: Array[PackedVector3Array] = []
+	for step: Vector2 in [Vector2(0, 0), Vector2(0.23, 0), Vector2(0.212, 0.074), Vector2(0.121, 0.235),
+			Vector2(0.09, 0.28), Vector2(0.055, 0.34), Vector2(0, 0.384)]:
+		var ring := PackedVector3Array()
+		for j: int in 8:
+			var a: float = TAU * j / 8
+			var z: float = sin(a) * 0.115 * step.x + 0.04 * cos(a * 2) * step.x
+			ring.append(Vector3(step.x * cos(a) + step.y * 0.077 * sin(i), -step.y, z + step.y * step.y * 0.41))
+		fabric.append(ring)
+	k.skin(fabric, [BARK, tint.darkened(0.14), tint, MILK if tint != MILK else CLAY, tint, tint])
+	k.rod(Vector3(-0.23, 0, 0), Vector3(0.23, 0, 0), 0.034, tint.lightened(0.14), 7)
+	for side: int in [-1, 1]:
+		k.rod(Vector3(side * 0.151, -0.03, 0.024), Vector3(side * 0.151, 0.03, 0.024), 0.011, MILK, 5)
+
+
+## The two time bases share a case. The clock face, raised markers, hands and
+## central rivet occupy successive planes along +Z.
+static func clock(k: RoundKit) -> void:
+	k.rod(Vector3(0, 0.24, -0.047), Vector3(0, 0.57, -0.04), 0.069, CHESTNUT)
+	k.lathe([Vector2(0, -0.115), Vector2(0.34, -0.115), Vector2(0.406, -0.064),
+			Vector2(0.423, 0.021), Vector2(0.418, 0.078), Vector2(0.387, 0.113),
+			Vector2(0.355, 0.113), Vector2(0.341, 0.078), Vector2(0, 0.078)],
+			[BARK, CHESTNUT, CLAY, CHESTNUT, FLAX, MILK, CHESTNUT, MILK], Vector3.ZERO, FRONT, 28)
+	for i: int in 12:
+		var a: float = TAU * i / 12
+		var along := Vector3(sin(a), cos(a), 0)
+		var major: bool = i % 3 == 0
+		var tick: Vector3 = along * 0.317 + Vector3.BACK * 0.081
+		k.rod(tick, tick - along * (0.055 if major else 0.024), 0.019 if major else 0.013, BARK, 7)
+	k.can(0.039, 0.035, 0.15, CHESTNUT, Vector3.BACK * 0.069, FRONT, 10)
+	k.ball(Vector3(0.101, 0.101, 0.065), FLAX, Vector3.BACK * 0.217, Vector3.ZERO, 10)
+	for side: int in [-1, 1]:
+		k.rod(Vector3(side * 0.19, -0.3, 0.052), Vector3(side * 0.19, -0.46, 0.056), 0.027, FLAX)
+	k.box(Vector3(1.08, 0.092, 0.23), PINE, Vector3(0, -0.52, 0.07), FRONT, 0.094, 0.031)
+
+
+static func hand(k: RoundKit, index: int) -> void:
+	var z: float = -0.016 if index == 0 else 0.041
+	var end := Vector3(0, 0.19 + index * 0.11, z)
+	var tint: Color = INK if index == 0 else CHESTNUT
+	k.tube([Vector3(0, -0.059, z), Vector3(0, 0.047, z), end], 0.025 - index * 0.006, tint, 8, 0.51)
+	k.ball(Vector3(0.051 - index * 0.013, 0.068, 0.03), tint, end, Vector3.ZERO, 8)
+
+
+## The lunch tin is tucked in behind the stair click. A turnip on the lid and
+## sixteen little dents around the rim, one for each share of the sandwich.
+static func lunch(k: RoundKit) -> void:
+	k.box(Vector3(0.409, 0.175, 0.257), PINE, Vector3(0, -0.018, -0.048), Vector3.ZERO, 0.076, 0.039)
+	k.box(Vector3(0.426, 0.043, 0.271), MILK, Vector3(0, 0.047, -0.048), Vector3.ZERO, 0.079, 0.017)
+	k.box(Vector3(0.423, 0.057, 0.27), SAGE, Vector3(0, 0.079, -0.048), Vector3.ZERO, 0.078, 0.024)
+	for side: int in [-1, 1]:
+		for i: int in 8:
+			k.ball(Vector3(0.019, 0.018, 0.012), CLAY, Vector3(-0.137 + i * 0.039, 0.047, -0.048 + side * 0.135), Vector3.ZERO, 6)
+	k.box(Vector3(0.082, 0.027, 0.114), CHESTNUT, Vector3(0, 0.032, 0.086), FRONT, 0.026, 0.009)
+	k.ball(Vector3(0.044, 0.037, 0.022), FLAX, Vector3(0, 0.014, 0.1), Vector3.ZERO, 7)
+	k.ball(Vector3(0.081, 0.028, 0.077), MILK, Vector3(0.143, 0.108, -0.035), Vector3.ZERO, 8)
+	for side: int in [-1, 1]:
+		k.ball(Vector3(0.032, 0.021, 0.049), PINE, Vector3(0.143 + side * 0.016, 0.111, -0.083), Vector3(0, -side * 28, 0), 7)
+
+
+static func handle(k: RoundKit) -> void:
+	k.tube([Vector3(-0.085, -0.041, 0), Vector3(-0.08, 0.016, 0), Vector3(-0.05, 0.043, 0),
+			Vector3(0.05, 0.043, 0), Vector3(0.08, 0.016, 0), Vector3(0.085, -0.041, 0)], 0.016, BARK, 8)
+	k.rod(Vector3(-0.047, 0.043, 0), Vector3(0.047, 0.043, 0), 0.022, CLAY)
+
+
+## All six gifts fit between the two cups. Keep the front row behind z + 0.2
+## where the click for the Deep Lockers begins.
+static func gifts(k: RoundKit) -> void:
+	k.box(Vector3(0.18, 0.166, 0.16), SLATE, Vector3(-0.31, 0.081, 0.07), Vector3.ZERO, 0.037)
+	k.box(Vector3(0.187, 0.042, 0.166), SHALE, Vector3(-0.31, 0.15, 0.07), Vector3.ZERO, 0.036)
+	k.box(Vector3(0.028, 0.177, 0.175), MILK, Vector3(-0.31, 0.087, 0.07))
+	for side: int in [-1, 1]:
+		k.ring(0.029, 0.01, MILK, Vector3(-0.31 + side * 0.028, 0.198, 0.07), FRONT, 9)
+	k.lathe([Vector2.ZERO, Vector2(0.066, 0), Vector2(0.07, 0.028), Vector2(0.048, 0.04),
+			Vector2(0.056, 0.137), Vector2(0.072, 0.153), Vector2(0.063, 0.173), Vector2(0, 0.173)],
+			[PINE, SAGE, PINE, SAGE, MILK, PINE, SAGE], Vector3(-0.148, -0.002, 0.105), Vector3.ZERO, 10)
+	k.ball(Vector3.ONE * 0.151, FLAX, Vector3(0.157, 0.075, 0.104), Vector3.ZERO, 10)
+	k.ring(0.071, 0.01, MILK, Vector3(0.157, 0.075, 0.104), Vector3(32, 0, -15), 10)
+	k.lathe([Vector2.ZERO, Vector2(0.079, 0), Vector2(0.086, 0.031), Vector2(0.067, 0.046),
+			Vector2(0.037, 0.143), Vector2(0.026, 0.177), Vector2(0, 0.237)],
+			[CHESTNUT, MILK, MILK, CLAY, MILK, CLAY], Vector3(0.323, -0.002, 0.099), Vector3.ZERO, 12)
+	k.ball(Vector3.ONE * 0.068, MILK, Vector3(0.323, 0.233, 0.099), Vector3.ZERO, 8)
+	k.box(Vector3(0.18, 0.043, 0.25), PLUM, Vector3(0, 0.02, -0.22))
+	k.box(Vector3(0.166, 0.024, 0.233), MILK, Vector3(0.011, 0.019, -0.22))
+	k.rod(Vector3(-0.04, 0.045, -0.22), Vector3(0.041, 0.045, -0.22), 0.01, FLAX)
+	_bird(k)
+
+
+## Eight of Juniper's nine questions are about birds. Her little carved one
+## stands on two splayed feet and has a tuft, scalloped wings and inlaid eyes.
+static func _bird(k: RoundKit) -> void:
+	k.frame = RoundKit.pose(Vector3(0, 0, -0.008), Vector3(0, 19, 0))
+	for side: int in [-1, 1]:
+		k.ball(Vector3(0.074, 0.056, 0.116), CHESTNUT, Vector3(side * 0.044, 0.027, 0.025), Vector3(0, side * 14, 0), 8)
+	k.lathe([Vector2(0, 0.027), Vector2(0.087, 0.044), Vector2(0.119, 0.095),
+			Vector2(0.117, 0.146), Vector2(0.079, 0.213), Vector2(0, 0.23)],
+			[CHESTNUT, CLAY, FLAX, FLAX, CHESTNUT], Vector3.ZERO, Vector3.ZERO, 14)
+	k.ball(Vector3(0.139, 0.154, 0.066), MILK, Vector3(0, 0.128, 0.091))
+	k.ball(Vector3(0.286, 0.255, 0.256), FLAX, Vector3(0, 0.269, 0.024), Vector3.ZERO, 16)
+	for side: int in [-1, 1]:
+		for j: int in 3:
+			k.ball(Vector3(0.065, 0.102 - j * 0.011, 0.072), CLAY.lightened(0.063 * j),
+					Vector3(side * 0.107, 0.146 - 0.019 * j, 0.015 - j * 0.042), Vector3(38, 0, 0), 8)
+		var eye := Vector3(side * 0.065, 0.283, 0.133)
+		k.ball(Vector3(0.119, 0.123, 0.068), MILK, eye + Vector3.FORWARD * 0.016, Vector3.ZERO, 10)
+		k.ball(Vector3(0.064, 0.077, 0.043), INK, eye + Vector3.BACK * 0.014, Vector3.ZERO, 10)
+		k.ball(Vector3.ONE * 0.021, Color.WHITE, eye + Vector3(-0.007, 0.016, 0.031), Vector3.ZERO, 7)
+		k.ball(Vector3(0.042, 0.088, 0.046), CLAY, Vector3(side * 0.016, 0.406, 0.022), Vector3(-33, 0, -side * 22), 8)
+	k.lathe([Vector2.ZERO, Vector2(0.038, 0.006), Vector2(0.041, 0.018), Vector2(0.028, 0.045), Vector2(0, 0.061)],
+			[BARK, CHESTNUT, CLAY, CLAY], Vector3(0, 0.248, 0.135), FRONT, 10)
+	k.frame = Transform3D.IDENTITY
