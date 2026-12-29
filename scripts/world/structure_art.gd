@@ -72,6 +72,10 @@ static func _draw(k: RoundKit, kind: String) -> void:
 			_wind(k, kind == "wind_wall_long")
 		"small_greenhouse", "big_greenhouse":
 			_greenhouse(k, kind == "big_greenhouse")
+		"shed", "tool_barn", "workshop_shed":
+			_hall(k, kind)
+		"lookout_tower":
+			_tower(k)
 
 
 ## A clipped outline with a soft shoulder. Also used for the chest's slats.
@@ -330,3 +334,171 @@ static func _door(k: RoundKit, at: Vector3, tall: float, paint: Color) -> void:
 		k.rod(off + Vector3.UP * 0.103, off + Vector3.UP * (tall - 0.08), 0.014, paint.darkened(0.23), 5)
 	k.rod(at + Vector3(-0.452, 0.145, 0.018), at + Vector3(0.453, 0.145, 0.018), 0.071, BARK, 6)
 	k.ball(Vector3(0.142, 0.145, 0.114), HONEY, at + Vector3(0.294, 0.724, 0.04), Vector3.ZERO, 7)
+
+
+## A broad arch for the barn, a dipped ridge for the hut, a single pitch across the porch.
+static func _roof_y(kind: String, u: float, v: float) -> float:
+	match kind:
+		"tool_barn":
+			return 1.473 + 1.265 * sqrt(maxf(0, 1 - u * u)) + 0.048 * v * v
+		"workshop_shed":
+			return 2.083 + 0.302 * u + 0.05 * cos(u * PI) + 0.062 * v * v
+	return 1.458 + 0.613 * (1.0 - pow(absf(u), 1.38)) + 0.124 * v * v + 0.055 * u
+
+
+static func _hall(k: RoundKit, kind: String) -> void:
+	var porch := kind == "workshop_shed"
+	var wide := 2.654 if kind == "tool_barn" else 1.74
+	var deep := 2.646 if porch else 1.751
+	var left := -0.362 if porch else -wide + 0.218
+	var right := wide - 0.218
+	if porch:
+		k.frame = RoundKit.pose(Vector3.ZERO, Vector3.UP * 90)
+	var walls: Array[PackedVector3Array] = []
+	for side: int in [-1, 1]:
+		var z := side * (deep - 0.212)
+		var wall := PackedVector3Array([Vector3(left, 0.081, z)])
+		for i: int in 13:
+			var x := lerpf(left, right, i / 12.0)
+			wall.append(Vector3(x, _roof_y(kind, x / wide, 0) - 0.055, z))
+		wall.append(Vector3(right, 0.081, z))
+		var cap := PackedVector3Array()
+		cap.resize(wall.size())
+		cap.fill(Vector3((left + right) * 0.5, 0.8, z))
+		if side < 0:
+			walls.append(cap)
+		walls.append(wall)
+		if side > 0:
+			walls.append(cap)
+		for x: float in [left, right]:
+			k.rod(Vector3(x, 0.063, z), Vector3(x, _roof_y(kind, x / wide, z / deep) - 0.088, z), 0.119, HONEY)
+		for y: float in [0.236, 0.515, 0.802, 1.105, 1.417]:
+			k.rod(Vector3(left, y, z), Vector3(right, y, z), 0.039, WOOD, 5)
+			var edge := left if side < 0 else right
+			k.rod(Vector3(edge, y, -absf(z)), Vector3(edge, y, absf(z)), 0.044, WOOD, 5)
+	k.skin(walls, [HONEY, WOOD.lightened(0.16), HONEY])
+	_roof(k, kind, wide, deep)
+	k.frame = Transform3D.IDENTITY
+	if porch:
+		_workshop(k)
+	elif kind == "tool_barn":
+		_barn(k)
+	else:
+		_door(k, Vector3(-0.483, 0, 1.607), 1.687, SAGE)
+		_window(k, Vector3(0.745, 1.017, 1.596))
+
+
+static func _roof(k: RoundKit, kind: String, wide: float, deep: float) -> void:
+	var rows: Array[PackedVector3Array] = []
+	for i: int in 7:
+		var v := (i - 3) / 3.0
+		var top := PackedVector3Array()
+		var lining := PackedVector3Array()
+		var roll: Array[Vector3] = []
+		for j: int in 15:
+			var u := sin((j - 7) * PI / 14.0)
+			var p := Vector3(u * wide, _roof_y(kind, u, v), v * deep)
+			top.append(p)
+			lining.append(p - Vector3.UP * 0.177)
+			roll.append(p - Vector3.UP * (0.078 if i % 6 == 0 else 0.018))
+		if i % 6 == 0:
+			k.skin_from([top, lining], [BARK], Vector3.ZERO)
+			k.tube(roll, 0.087, CREAM, 8)
+		elif i % 2 == 0:
+			k.tube(roll, 0.049, CLAY.lightened(0.21))
+		lining.reverse()
+		top.append_array(lining)
+		rows.append(top)
+	var tiles: Array[Color] = []
+	for i: int in 14:
+		tiles.append(CLAY.lightened(0.13) if i in [3, 6, 7, 10] else CLAY)
+	for i: int in 16:
+		tiles.append(PLUM if i % 15 == 0 else BARK)
+	k.skin(rows, tiles, true, RoundKit.MATTE, false, false, true)
+
+
+static func _window(k: RoundKit, at: Vector3) -> void:
+	k.can(0.338, 0.324, 0.119, IRON, at - Vector3.BACK * 0.069, FACE, 14, 0.014)
+	k.ring(0.33, 0.073, CREAM, at + Vector3.BACK * 0.043, FACE, 14)
+	for way: Vector3 in [Vector3.UP, Vector3.RIGHT]:
+		k.rod(at - way * 0.322 + Vector3.BACK * 0.057, at + way * 0.322 + Vector3.BACK * 0.057, 0.034, HONEY, 6)
+
+
+static func _barn(k: RoundKit) -> void:
+	for side: int in [-1, 1]:
+		var x := side * 0.548
+		k.box(Vector3(1.082, 1.754, 0.152), SAGE, Vector3(x, 0.954, 1.608), Vector3.ZERO, 0.061)
+		for j: int in [-1, 0, 1]:
+			k.rod(Vector3(x + j * 0.27, 0.169, 1.683), Vector3(x + j * 0.27, 1.782, 1.683), 0.021, MOSS, 5)
+		for y: float in [0.217, 1.706]:
+			k.rod(Vector3(x - 0.515, y, 1.72), Vector3(x + 0.515, y, 1.72), 0.067, CREAM)
+		k.rod(Vector3(side * 0.982, 1.689, 1.705), Vector3(side * 0.105, 0.225, 1.705), 0.063, CREAM)
+		k.rod(Vector3(side * 1.111, 0.095, 1.606), Vector3(side * 1.111, 1.886, 1.606), 0.109, BARK)
+		k.ring(0.096, 0.028, IRON, Vector3(side * 0.16, 0.937, 1.71), FACE, 9)
+	k.rod(Vector3(-1.218, 1.871, 1.615), Vector3(1.218, 1.871, 1.615), 0.099, CREAM)
+	_window(k, Vector3(0, 2.264, 1.599))
+	# The rake and spade hang by their handles.
+	for side: int in [-1, 1]:
+		var rack := Vector3(1.69 * side, 1.432, 1.587)
+		k.box(Vector3(0.654, 0.149, 0.134), BARK, rack)
+		k.rod(rack, rack + Vector3.BACK * 0.166, 0.053, CREAM)
+		k.rod(rack + Vector3(0, 0.108, 0.114), rack + Vector3(0, -0.937, 0.114), 0.058, WOOD)
+		var head := rack + Vector3(0, -0.826, 0.112)
+		if side < 0:
+			k.ball(Vector3(0.426, 0.518, 0.145), IRON, head - Vector3.UP * 0.135, Vector3.ZERO, 9)
+		else:
+			k.rod(head - Vector3.RIGHT * 0.317, head + Vector3.RIGHT * 0.317, 0.076, PLUM)
+			for j: int in range(-2, 3):
+				var tine := head + Vector3.RIGHT * j * 0.133
+				k.rod(tine, tine + Vector3(0, -0.24, 0.06), 0.038, IRON, 6)
+
+
+static func _workshop(k: RoundKit) -> void:
+	_door(k, Vector3(-1.215, 0, 0.426), 1.626, PLUM)
+	for side: int in [-1, 1]:
+		var post := Vector3(2.356 * side, 0.077, 1.451)
+		k.rod(post, post + Vector3.UP * 1.715, 0.137, WOOD)
+		k.rod(post + Vector3.UP * 1.034, post + Vector3(-0.58 * side, 1.668, 0), 0.094, HONEY)
+		for z: float in [0.708, 1.294]:
+			var leg := Vector3(0.964 + side * 0.869, 0.083, z)
+			k.rod(leg, leg + Vector3.UP * 0.656, 0.101, BARK)
+	k.box(Vector3(2.178, 0.185, 0.974), HONEY, Vector3(0.965, 0.758, 1.016))
+	k.box(Vector3(1.732, 0.281, 0.156), WOOD, Vector3(0.963, 0.537, 1.284))
+	for x: float in [0.571, 1.376]:
+		k.ball(Vector3(0.155, 0.127, 0.114), CREAM, Vector3(x, 0.542, 1.371), Vector3.ZERO, 7)
+	k.rod(Vector3(0.273, 0.895, 1.256), Vector3(0.932, 0.899, 0.911), 0.056, WOOD)
+	k.box(Vector3(0.178, 0.18, 0.41), IRON, Vector3(0.927, 0.936, 0.911), Vector3(0, 27, 0))
+	k.lathe([Vector2(0.318, 1.89), Vector2(0.297, 2.329), Vector2(0.254, 2.438), Vector2(0.33, 2.476),
+		Vector2(0.32, 2.599), Vector2(0.222, 2.618), Vector2(0.195, 2.507), Vector2(0, 2.48)],
+		[IRON, PLUM, BARK, CLAY, HONEY, SOIL, SOIL], Vector3(1.654, 0, -0.653), Vector3.ZERO, 12)
+
+
+static func _tower(k: RoundKit) -> void:
+	for x: int in [-1, 1]:
+		for z: int in [-1, 1]:
+			var low := Vector3(x, 0, z) * 1.537
+			var high := Vector3(x, 0, z) * 1.042 + Vector3.UP * 1.69
+			k.rod(low + Vector3.UP * 0.084, high, 0.168, WOOD)
+			k.can(0.272, 0.239, 0.245, STONE, low + Vector3.UP * 0.075, Vector3.ZERO, 9)
+			k.rod(high - Vector3.UP * 0.167, high + Vector3.UP * 0.891, 0.085, BARK)
+			k.rod(low.lerp(high, 0.55), high - Vector3.RIGHT * x * 0.754, 0.088, HONEY)
+		_railings(k, Vector3(x * 1.052, 1.762, 0), Vector3.BACK, 5)
+		_railings(k, Vector3(0, 1.762, 1.052), Vector3.RIGHT * x, 2, 0.381)
+		var end := Vector3(x * 0.336, 0.083, 1.737)
+		k.rod(end, Vector3(x * 0.336, 1.818, 1.242), 0.064, WOOD)
+	_railings(k, Vector3(0, 1.762, -1.052), Vector3.RIGHT, 5)
+	_slab(k, Vector2(1.286, 1.286), 1.565, 1.807, HONEY, 0.17, 0.06)
+	for i: int in 7:
+		var mid := Vector3(0, 0.258 + i * 0.22, 1.687 - i * 0.063)
+		k.rod(mid - Vector3.RIGHT * 0.337, mid + Vector3.RIGHT * 0.337, 0.049, CREAM)
+	k.lathe([Vector2(0, 2.485), Vector2(1.658, 2.474), Vector2(1.746, 2.558), Vector2(1.7, 2.637),
+		Vector2(1.19, 2.714), Vector2(0.537, 2.924), Vector2(0.152, 3.15), Vector2(0, 3.238)],
+		[BARK, PLUM, CREAM, CLAY, CLAY, CLAY.lightened(0.13), HONEY], Vector3.ZERO, Vector3.ZERO, 20)
+
+
+static func _railings(k: RoundKit, edge: Vector3, along: Vector3, gaps: int, start: float = -1.052) -> void:
+	for i: int in range(0 if start > 0 else 1, gaps):
+		var bar := edge + along * lerpf(start, 1.052, float(i) / gaps)
+		k.rod(bar, bar + Vector3.UP * 0.468, 0.049, WOOD, 6)
+	edge.y = 2.226
+	k.rod(edge + along * start, edge + along * 1.052, 0.078, CREAM)

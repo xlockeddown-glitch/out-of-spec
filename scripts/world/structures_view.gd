@@ -5,11 +5,6 @@ extends Node3D
 
 signal said(text: String)
 
-## Family colours [PLACEHOLDER].
-const PALETTE: Dictionary = {
-	"shed": Color(0.62, 0.48, 0.32),
-	"large": Color(0.42, 0.36, 0.30),
-}
 const GHOST_OK := Color(0.30, 0.85, 0.35, 0.45)
 const GHOST_BAD := Color(0.90, 0.25, 0.20, 0.45)
 ## Nearest lit posts at night. The rest stay dark so the frame stays cheap [PLACEHOLDER].
@@ -21,7 +16,7 @@ const NIGHT_UNTIL: float = 6.0
 
 var _nodes: Dictionary[Vector2i, Node3D] = {}
 var _shown: Dictionary[Vector2i, String] = {}
-var _materials: Dictionary = {}
+var _previews: Dictionary[bool, StandardMaterial3D] = {}
 var _ghost: Node3D
 var _ghost_key: String = ""
 
@@ -140,8 +135,8 @@ func _build(origin: Vector2i, kind: String, rot: int, wear: int, ghost: bool, ok
 	var center := _center(origin, size)
 	var ground: float = Terrain.height(center, GameState.dug)
 	var sink: float = 0.0
+	var fall := _low_and_high(origin, size)
 	if Showpieces.has_kind(kind):  # wide and flat: it stands on its highest ground
-		var fall: Vector2 = _low_and_high(origin, size)
 		ground = fall.y
 		sink = fall.y - fall.x
 	var node := Node3D.new()
@@ -149,16 +144,15 @@ func _build(origin: Vector2i, kind: String, rot: int, wear: int, ghost: bool, ok
 	var solid := Vector3(wide * 0.92, height, deep * 0.92)
 	if Showpieces.has_kind(kind) and not ghost:
 		_add_showpiece(node, kind, rot, solid, sink)
-	elif Structures.family_of(kind) in ["fence", "path", "light", "storage", "planter", "greenhouse", "windbreak"]:
-		var drop := ground - _low_and_high(origin, size).x
-		StructureArt.add(node, kind, rot, drop, _material(kind, wear, true, ok) if ghost else null)
-	else:
-		var mesh_instance := MeshInstance3D.new()
+	elif Showpieces.has_kind(kind):  # Keep the showpiece placement guide.
+		var guide := MeshInstance3D.new()
 		var box := BoxMesh.new()
 		box.size = solid
-		mesh_instance.mesh = box
-		mesh_instance.material_override = _material(kind, wear, ghost, ok)
-		node.add_child(mesh_instance)
+		guide.mesh = box
+		guide.material_override = _preview(ok)
+		node.add_child(guide)
+	else:
+		StructureArt.add(node, kind, rot, ground - fall.x, _preview(ok) if ghost else null)
 	if Structures.is_light(kind) and not ghost:
 		var lamp := OmniLight3D.new()
 		lamp.name = "Lamp"
@@ -209,29 +203,14 @@ func _add_showpiece(node: Node3D, kind: String, rot: int, size: Vector3, sink: f
 		said.emit(Showpieces.press_text(GameState, kind)))
 
 
-func _material(kind: String, wear: int, ghost: bool, ok: bool) -> StandardMaterial3D:
-	if ghost:
-		var tint: Color = GHOST_OK if ok else GHOST_BAD
-		return _shared("ghost:%s" % ok, tint, true)
-	var base: Color = PALETTE.get(Structures.family_of(kind), Color(0.6, 0.6, 0.6))
-	var worn: float = clampf(float(wear) / float(Structures.MAX_WEAR), 0.0, 1.0)
-	var color: Color = base.lerp(Color(0.35, 0.30, 0.25), worn * 0.45)
-	var glass: bool = Structures.family_of(kind) == "greenhouse"
-	if glass:
-		color.a = 0.72
-	return _shared("%s:%d:%s" % [kind, int(float(wear) / 25.0), glass], color, glass)
-
-
-func _shared(key: String, color: Color, clear: bool) -> StandardMaterial3D:
-	if _materials.has(key):
-		return _materials[key]
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = 0.9
-	if clear:
+func _preview(ok: bool) -> StandardMaterial3D:
+	if not _previews.has(ok):
+		var material := StandardMaterial3D.new()
+		material.albedo_color = GHOST_OK if ok else GHOST_BAD
+		material.roughness = 0.9
 		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_materials[key] = material
-	return material
+		_previews[ok] = material
+	return _previews[ok]
 
 
 func _night() -> bool:
