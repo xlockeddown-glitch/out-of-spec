@@ -13,12 +13,20 @@ func test_00_launches() -> String:
 	GameState.new_farm()
 	var old := Eggs.new()
 	var found := {}
-	for world: int in range(39) + [384]:
+	# Run the full layout sweep with PUFF_FULL_SWEEP=1 before merging.
+	var worlds: Array = range(39) + [384] if OS.get_environment("PUFF_FULL_SWEEP") == "1" else [0, 1, 384]
+	for world: int in worlds:
 		GameState.world_seed = world
 		PathNetwork.reset()
 		BigScatter.reset()
 		MapFillNear.reset()
 		FarmBorders.forget_layout()
+		SurveyNails._spots_key = []
+		SurveyNails._bands_key = []
+		OldShapes._key = []
+		KnockStones._key = []
+		MugTrays._day = []
+		Forage._sites.clear()
 		old._layout(world, 0)
 		var scatter := old._scatter(world)
 		var marks := []
@@ -251,6 +259,71 @@ func test_save() -> String:
 	GameState.new_farm()
 	return "" if GameState.puff_boats.is_empty() else "Boats carried across farms."
 
+func _action(root: Window, action: StringName, down: bool) -> bool:
+	var event := InputEventAction.new()
+	event.action = action
+	event.pressed = down
+	root.push_input(event, true)
+	return root.is_input_handled()
+
+func _watch_page(root: Window, page: PuffBoatUI, phase: String) -> String:
+	var sent := []
+	var starts := [null, {"ok": true, "ticket": 42, "mode": 0, "level": 1}]
+	FarmCommands.remote = func(action: StringName, args: Array) -> Variant:
+		if action == &"puff_start":
+			return starts.pop_front()
+		sent.append([action, args])
+		return ""
+	var pose := PuffBoat.pose_id({"slot": 0, "at": PuffBoat.place(GameState, 0, 7), "ticket": 31, "boat": PuffRun.launch(), "gusts": 2})
+	PuffBoat.pose(CoopWalkers, "player_2", pose, "sail", 0)
+	page.start(0, 7)
+	page._process(PuffRun.WAIT + 1.0)
+	if not page._help.has_focus() or page._puff.text != "Race" or page._ticket:
+		return "Could not watch a friend."
+	var handled := _action(root, &"ui_accept", true)
+	_action(root, &"ui_accept", false)
+	if not handled or sent != [[&"puff_help", ["player_2", 31, 3]]]:
+		return "Side puff missed the boat or reached the farm."
+	if phase != "sail":
+		PuffBoat.pose(CoopWalkers, "player_2", pose, phase, 0)
+		page._process(0.1)
+		var words := "Your friend docked!" if phase == "cheer" else "Your friend has gone ashore."
+		if page._help.visible or not page._puff.has_focus() or page._hint.text != words:
+			return "Lost the news or focus when a friend stopped sailing."
+		return ""
+	page._puff.grab_focus()
+	Buttons.new()._press(page._puff, "key")
+	page._process(2.0)
+	if page._closed or not page._lost:
+		return "Watching used up the time to retry Race."
+	Buttons.new()._press(page._puff, "key")
+	page._process(PuffRun.WAIT - 1.0)
+	if page._closed or page._ticket != 42 or page._help.visible or not page._puff.has_focus():
+		return "Race did not get a full turn after watching."
+	_action(root, &"ui_accept", true)
+	page._process(0.2)
+	page._back.grab_focus()
+	if page._held:
+		return "Puff stayed down after losing focus."
+	_action(root, &"ui_accept", false)
+	page._process(0.2)
+	if page._path != "41":
+		return "The boat did not drift after release on Close."
+	handled = _action(root, &"interact", true)
+	_action(root, &"interact", false)
+	if not handled or page._closed:
+		return "Interact reached the farm from Close."
+	page._puff.grab_focus()
+	_action(root, &"interact", true)
+	if not page._held:
+		return "Interact did not hold Puff."
+	page.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	if page._held:
+		return "Puff stayed down outside the window."
+	_action(root, &"interact", false)
+	page._process(0.7)
+	return "" if page._closed and sent.back() == [&"puff_cancel", [42]] else "Race never timed out."
+
 func test_page() -> String:
 	var root := GameState.get_tree().root
 	var old := [root.content_scale_size, root.content_scale_factor, GameSettings.path, MinigameSettings.path,
@@ -280,8 +353,8 @@ func test_page() -> String:
 			problem = "Missing focus or oversized page."
 		Buttons.new()._press(page._puff, kind)
 		page._process(0.21)
-		if not page._boat.y:
-			problem = "No puff from " + kind
+		if not page._boat.y or page._held:
+			problem = "Puff did not start and release with " + kind
 		else:
 			GameState._puff_turns[ME].start -= 60000
 			for i: int in 130:
@@ -305,6 +378,15 @@ func test_page() -> String:
 	var sent := []
 	var replies := [null, {"ok": false, "reason": "Wait."}, {"ok": true, "xp": 5}]
 	FarmCommands.guest = true
+	for phase: String in ["cheer", "", "sail"]:
+		var watching := PuffBoatUI.new()
+		root.add_child(watching)
+		var issue := _watch_page(root, watching, phase)
+		watching.close()
+		CoopWalkers.gathering.erase("player_2")
+		if issue != "":
+			problem = issue
+			break
 	FarmCommands.remote = func(action: StringName, args: Array) -> Variant:
 		if action == &"puff_start":
 			return {"ok": true, "ticket": 77, "mode": 3, "level": 1}

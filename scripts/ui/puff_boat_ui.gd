@@ -11,6 +11,7 @@ var _mode: int
 var _ticket := 0
 var _before_xp: int
 var _age := 0.0
+var _turn_age := 0.0
 var _rest := true
 var _retry := false
 var _lost := false
@@ -69,6 +70,7 @@ func start(slot: int, day: int) -> void:
 	stack.add_child(keys)
 	_left = PaperPanel.button("Left", _steer.bind(-1))
 	_puff = PaperPanel.button("Puff", _press)
+	_puff.focus_exited.connect(func() -> void: _held = false)
 	_right = PaperPanel.button("Right", _steer.bind(1))
 	_back = PaperPanel.button("Close", close)
 	for key: Button in [_left, _puff, _right, _back]:
@@ -174,6 +176,7 @@ func _request() -> void:
 		return
 	else:
 		_ticket = reply.ticket
+		_turn_age = _age
 		_cancel_args = [_ticket]
 		_mode = reply.mode
 		_before_xp = GameState.skill_xp("navigation", GameState.local_player_id)
@@ -204,6 +207,7 @@ func _press() -> void:
 		return
 	if _watch != "":
 		_watch = ""
+		_turn_age = _age  # Leave time to retry if the start reply gets lost.
 		_help.hide()
 		_request()
 	elif _retry:
@@ -220,7 +224,13 @@ func _steer(way: int) -> void:
 		_way = way
 		_hint.text = "Left!" if way < 0 else "Right!"
 
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
+		_held = false
+
 func _input(event: InputEvent) -> void:
+	if event.is_action_released(&"ui_accept") or event.is_action_released(&"interact"):
+		_held = false
 	if _closed or not _back or PlaytestNotes.is_typing():
 		return
 	if event.is_action_pressed(&"ui_cancel"):
@@ -236,14 +246,17 @@ func _input(event: InputEvent) -> void:
 			accept_event()
 		elif _puff.has_focus():
 			accept_event()
-			if not event.is_echo():
-				_held = event.is_pressed()
-				if _held:
-					_press()
+			if event.is_pressed() and not event.is_echo():
+				_held = true
+				_press()
 	elif _left.visible and (event.is_action(&"ui_left") or event.is_action(&"ui_right")):
 		accept_event()
 		if event.is_pressed():
 			_steer(-1 if event.is_action(&"ui_left") else 1)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not _closed and not PlaytestNotes.is_typing() and (event.is_action(&"ui_accept") or event.is_action(&"interact")):
+		accept_event()
 
 func _tick() -> void:
 	var turn := int(_right.button_pressed or Pads.is_action_down(&"ui_right")) - int(_left.button_pressed or Pads.is_action_down(&"ui_left"))
@@ -277,7 +290,7 @@ func _process(delta: float) -> void:
 	_age += delta
 	_rest = _rest and (Pads.is_anything_down() or Pads.left_stick().length() > DialUI.STICK_REST)
 	var who := GameState.local_player_id
-	if _day != GameClock.get_day_index() or not PuffBoat.near(GameState, who, _at) or (_pending and _age >= PuffRun.WAIT and not _waiting):
+	if _day != GameClock.get_day_index() or not PuffBoat.near(GameState, who, _at) or (_pending and _age - _turn_age >= PuffRun.WAIT and not _waiting):
 		close(PuffRun.LATER if _pending else "")
 		return
 	if _row.is_empty():
