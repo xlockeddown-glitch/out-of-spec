@@ -11,6 +11,35 @@ var _visit := Visit.new()
 var _crawl := Crawl.new()
 
 
+func test_the_ledge_and_camp_redraw_the_same_vertices() -> String:
+	return await _visit._visit(_redraw)
+
+
+## Keep the cache reuse checks in _whole separate from two fresh draws.
+func _redraw() -> String:
+	var saved := RoundKit._made.duplicate()
+	var first := _draw()
+	var second := _draw()
+	RoundKit._made.assign(saved)
+	var checked := 0
+	for key: String in first:
+		if not key.begins_with("umbra_"):
+			continue
+		if not second.has(key) or first[key] == second[key]:
+			return "Did not redraw " + key
+		if first[key].surface_get_arrays(0) != second[key].surface_get_arrays(0):
+			return "Different mesh on redraw for " + key
+		checked += 1
+	return "" if checked == LEDGE.size() + CAMP.size() + 11 + 3 else "Missing Umbra meshes on redraw."
+
+
+func _draw() -> Dictionary[String, ArrayMesh]:
+	RoundKit._made.clear()
+	_visit._ledge().free()
+	UmbraCamp.build().free()
+	return RoundKit._made.duplicate()
+
+
 func _whole(node: MeshInstance3D, previous: Mesh) -> String:
 	if node == null or previous == null:
 		return "A named part is missing."
@@ -77,6 +106,10 @@ func _ledge() -> String:
 		if issue != "":
 			return "%s: %s" % [key, issue]
 		var tris := part.mesh.get_faces().size() / 3
+		if key == "BrokenRim":
+			issue = _rim_seams(ledge, part.mesh.get_faces())
+			if issue != "":
+				return issue
 		if key in ["BrokenRim", "Rail"]:
 			floor_tris += tris
 		if key in ["BenchEast", "BenchWest", "Staff"] and tris > 3000:
@@ -88,6 +121,40 @@ func _ledge() -> String:
 				if _in_front(p, box, room.camera.basis.z):
 					return "%s hides the rope at %s." % [key, p]
 	return "" if floor_tris <= 14000 else "Floor, rocks and rail have %d triangles." % floor_tris
+
+
+## At each shared edge the lower cap must still sit above the higher root.
+func _rim_seams(ledge: UmbraLedge, faces: PackedVector3Array) -> String:
+	var centers: Array[Vector3] = []
+	for holder: CollisionShape3D in ledge.body.get_children():
+		if holder.shape is BoxShape3D and (holder.shape as BoxShape3D).size == Vector3(2, 1.5, 2):
+			centers.append(holder.position.slide(Vector3.UP))
+	if centers.size() != 36:
+		return "Missing rim stones."
+	for center: Vector3 in centers:
+		for step: Vector3 in [Vector3.RIGHT, Vector3.BACK]:
+			var neighbor := center + step * WalkArea.CELL_M
+			if neighbor not in centers:
+				continue
+			var seam := center.lerp(neighbor, 0.5)
+			var hits := 0
+			var cap := INF
+			var root := -INF
+			for i: int in range(0, faces.size(), 3):
+				var a := faces[i]
+				var b := faces[i + 1]
+				var c := faces[i + 2]
+				var hit: Variant = Geometry3D.ray_intersects_triangle(seam + Vector3.UP * 4, Vector3.DOWN, a, b, c)
+				if hit == null:
+					continue
+				hits += 1
+				if (c - a).cross(b - a).y > 0:
+					cap = minf(cap, hit.y)
+				else:
+					root = maxf(root, hit.y)
+			if hits < 4 or root >= cap:
+				return "Open rim at %s." % seam
+	return ""
 
 
 ## The camera looks straight north. Continue the bottom of the box toward the eye.
@@ -117,6 +184,25 @@ func _on_fitting(ledge: UmbraLedge, key: String, p: Vector3) -> bool:
 				if at.distance_to(Vector2(lamp.x, lamp.z)) <= 0.165 + TOL:
 					return true
 	return false
+
+
+func test_the_rover_arch_clears_the_treads_between_knots() -> String:
+	var wheel := RoundKit.new()
+	var arch := RoundKit.new()
+	UmbraLedgeArt._wheel(wheel, Vector3.ZERO, 1)
+	UmbraLedgeArt._arch(arch, Vector3.ZERO, 1)
+	var radius := 0.0
+	for p: Vector3 in wheel.mesh().get_faces():
+		radius = maxf(radius, Vector2(p.y, p.z).length())
+	var faces := arch.mesh().get_faces()
+	for i: int in range(0, faces.size(), 3):
+		for j: int in 3:
+			var a := faces[i + j]
+			var b := faces[i + (j + 1) % 3]
+			var near := Geometry2D.get_closest_point_to_segment(Vector2.ZERO, Vector2(a.y, a.z), Vector2(b.y, b.z))
+			if near.length() <= radius:
+				return "The wheel arch cuts into the treads at %s." % near
+	return ""
 
 
 func test_the_camp_has_one_set_of_gear_clear_of_the_paths() -> String:

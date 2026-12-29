@@ -271,11 +271,7 @@ static func rover(k: RoundKit, part: Node3D) -> void:
 			var x := 0.709 * side
 			var hub := Vector3(x, UmbraCamp._drop(part, x, z) + 0.271, z)
 			_wheel(k, hub, side)
-			var arch: Array[Vector3] = []
-			for i: int in 9:
-				var a := (i - 4) * 0.363
-				arch.append(hub + Vector3(-0.075 * side, 0.352 * cos(a), 0.334 * sin(a)))
-			k.tube(arch, 0.069, BISCUIT if z < 0 else CHESTNUT, 7)
+			_arch(k, hub, side)
 		k.tube([Vector3(0.568 * side, 0.632, -0.235), Vector3(0.7 * side, 0.612, -0.17),
 			Vector3(0.7 * side, 0.612, 0.161), Vector3(0.568 * side, 0.632, 0.205)], 0.032, BRASS)
 		k.ball(Vector3(0.193, 0.179, 0.119), IRON, Vector3(side * 0.39, 0.645, -1.084), Vector3.ZERO, 8)
@@ -313,6 +309,14 @@ static func _cab(k: RoundKit) -> void:
 	for side: int in [-1, 1]:
 		k.rod(Vector3(side * 0.566, 0.937, -0.356), Vector3(side * 0.508, 1.316, -0.356), 0.042, CREAM)
 		k.rod(Vector3(side * 0.545, 1.189, -0.68), Vector3(side * 0.554, 1.142, -0.797), 0.018, PAPER)
+
+
+static func _arch(k: RoundKit, hub: Vector3, side: int) -> void:
+	var arch: Array[Vector3] = []
+	for i: int in 9:
+		var a := (i - 4) * 0.363
+		arch.append(hub + Vector3(-0.075 * side, 0.356 * cos(a), 0.356 * sin(a)))
+	k.tube(arch, 0.038, BISCUIT if hub.z < 0 else CHESTNUT, 7)
 
 
 static func _wheel(k: RoundKit, p: Vector3, side: int) -> void:
@@ -365,8 +369,12 @@ static func rim(k: RoundKit, stones: Array[Vector4]) -> void:
 	var cuts: Array[Vector2] = [Vector2(0, 0), Vector2(0.81, 0.09), Vector2(0.997, 0.44),
 		Vector2(0.945, 0.57), Vector2(0.833, 0.623), Vector2(0.966, 0.661),
 		Vector2(0.99, 0.78), Vector2(0.932, 0.886), Vector2(0.713, 0.968), Vector2(0, 1)]
+	var centers: Array[Vector2] = []
+	for stone: Vector4 in stones:
+		centers.append(Vector2(stone.x, stone.z))
 	for stone: Vector4 in stones:
 		var p := Vector3(stone.x, stone.y, stone.z)
+		var center := Vector2(p.x, p.z)
 		var notch := p.z == 8 and p.x in [0.0, 2.0]
 		var low := minf(-0.52, p.y - 1.54) if absf(p.x) + absf(p.z) > 12 else p.y - 0.96
 		var high := 0.488 if notch else p.y + stone.w
@@ -379,11 +387,22 @@ static func rim(k: RoundKit, stones: Array[Vector4]) -> void:
 		for cut: Vector2 in cuts:
 			var row := PackedVector3Array()
 			var inset := root * (1.0 - smoothstep(0.07, 0.58, cut.y)) * 1.16
+			# Overlap only toward a neighbor. The folded roots already meet.
+			var overlap := 0.4 if cut.x > 0 and (root == Vector3.ZERO or cut.y > 0.44) else 0.0
 			for j: int in 10:
 				var a := j * TAU / 10 + 0.13 * sin(phase)
 				var radius := cut.x * (0.954 + 0.043 * sin(3 * a + phase))
 				var x := cos(a) * radius
 				var z := sin(a) * radius
+				if center + Vector2(signf(x) * WalkArea.CELL_M, 0) in centers:
+					x += cos(a) * overlap
+				if center + Vector2(0, signf(z) * WalkArea.CELL_M) in centers:
+					z += sin(a) * overlap
+				# Keep the taller neighbors outside both ends of the rope's click boxes.
+				if p.x == -2 and p.z == 8:
+					x = minf(x, 1.1)
+				if p.x == 4 and p.z == 8:
+					x = maxf(x, -1.08)
 				var tilt := 0.48 * z if notch else 0.122 * x * sin(phase) + 0.083 * z * cos(phase)
 				row.append(Vector3(p.x + x, lerpf(low, high, cut.y) + tilt, p.z + z) + inset)
 			rows.append(row)
@@ -516,7 +535,7 @@ static func hoods(k: RoundKit, lamps: Array[Vector3]) -> void:
 			Vector2(0.158, 0.233), Vector2(0.155, 0.27), Vector2(0, 0.271)],
 			[NIGHT, IRON, PLUM, BRASS, CHESTNUT, IRON, BRASS, BARK], Vector3.ZERO, Vector3.ZERO, 10)
 		for side: int in [-1, 1]:
-			k.tube([Vector3(side * 0.127, 0.245, 0), Vector3(side * 0.149, 0.384, 0.043),
+			k.tube([Vector3(side * 0.127, 0.245, 0), Vector3(side * 0.14, 0.384, 0.043),
 				Vector3(side * 0.127, 0.529, 0)], 0.016, BARK, 5)
 		k.lathe([Vector2(0, 0.496), Vector2(0.145, 0.486), Vector2(0.164, 0.508),
 			Vector2(0.159, 0.542), Vector2(0.11, 0.566), Vector2(0.087, 0.615),
