@@ -18,6 +18,9 @@ const LIGHT := Vector3(0, 2.15, 0)
 const FACE := Vector3(90, 0, 0)
 
 
+static var _glass: StandardMaterial3D
+
+
 static func add(parent: Node3D, kind: String, rot: int, drop: float, preview: StandardMaterial3D) -> void:
 	var at := Vector3.DOWN * Structures.height_of(kind) * 0.5
 	var turn := Vector3.UP * (90.0 * rot)
@@ -27,6 +30,15 @@ static func add(parent: Node3D, kind: String, rot: int, drop: float, preview: St
 	foot.mesh = footing(kind, drop)
 	foot.transform = shape.transform
 	parent.add_child(foot)
+	if Structures.family_of(kind) == "greenhouse":
+		if _glass == null:
+			_glass = StandardMaterial3D.new()
+			_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			_glass.vertex_color_use_as_albedo = true
+			_glass.vertex_color_is_srgb = true
+			_glass.albedo_color = Color(1, 1, 1, 0.26)
+			_glass.roughness = 0.21
+		shape.set_surface_override_material(1, _glass)
 	if preview != null:
 		shape.material_override = preview
 		foot.material_override = preview
@@ -56,6 +68,10 @@ static func _draw(k: RoundKit, kind: String) -> void:
 			_barrel(k)
 		"light_post":
 			_lamp(k)
+		"windbreak", "wind_wall_long":
+			_wind(k, kind == "wind_wall_long")
+		"small_greenhouse", "big_greenhouse":
+			_greenhouse(k, kind == "big_greenhouse")
 
 
 ## A clipped outline with a soft shoulder. Also used for the chest's slats.
@@ -202,3 +218,115 @@ static func _lamp(k: RoundKit) -> void:
 	for side: int in [-1, 1]:
 		k.tube([LIGHT + Vector3(side * 0.126, -0.217, 0), LIGHT + Vector3(side * 0.265, -0.084, 0),
 			LIGHT + Vector3(side * 0.276, 0.08, 0), LIGHT + Vector3(side * 0.216, 0.179, 0)], 0.022, PLUM)
+
+
+static func _wind(k: RoundKit, long_run: bool) -> void:
+	if not long_run:
+		k.frame = RoundKit.pose(Vector3.ZERO, Vector3.UP * 90)
+	var count := 3 if long_run else 2
+	var pitch := 1.68 if long_run else 1.58
+	var tall := 1.6 if long_run else 1.4
+	for i: int in count + 1:
+		var x := pitch * (i - count * 0.5)
+		var low := Vector3(x, 0.07, -0.11)
+		var high := Vector3(x + (0.068 if i % 2 else -0.059), tall - 0.102, 0.076)
+		k.rod(low, high, 0.097, WOOD, 7)
+		k.lathe([Vector2(0.103, -0.113), Vector2(0.131, -0.035), Vector2(0.117, 0.056), Vector2(0, 0.119)],
+			[BARK, CREAM, CLAY], high, Vector3.ZERO, 8)
+		if i == count:
+			break
+		var rows: Array[PackedVector3Array] = []
+		for h: int in 8:
+			var row := PackedVector3Array()
+			var v := h / 7.0
+			for j: int in 7:
+				var u := j / 6.0
+				var bow := sin(u * PI)
+				var p := low.lerp(high, v)
+				p.x += u * (pitch + v * (0.127 if i % 2 == 0 else -0.127))
+				p.y = lerpf(0.179, tall - 0.2, v) - bow * 0.066
+				p.z += bow * (0.23 + sin(PI * v) * 0.265) + (0.033 if (h + j) % 2 else -0.033)
+				row.append(p)
+			rows.append(row)
+		k.cloth(rows, _weave)
+		for h: int in [0, 7]:
+			var hem: Array[Vector3] = []
+			for point: Vector3 in rows[h]:
+				hem.append(point)
+			k.tube(hem, 0.05, HONEY, 6)
+		for side: int in [-1, 1]:
+			_stone(k, Vector3(x + pitch * 0.5, 0.064, 0.47 * side), Vector3(1.46, 0.21, 0.86), STONE)
+
+
+static func _weave(row: int, col: int) -> Color:
+	var dye := SAGE if row % 3 else MOSS
+	if row == 5 or col == 1:
+		dye = CREAM
+	return dye.darkened(0.14) if (row + col) % 2 else dye
+
+
+## The big house has two low wings on either side of the high, rounded nave.
+static func _greenhouse(k: RoundKit, big: bool) -> void:
+	var deep := 2.56 if big else 1.66
+	var bays := 6 if big else 4
+	var arch: Array[Vector2] = [Vector2(0, 1.766), Vector2(0.83, 1.72), Vector2(1.304, 1.558),
+		Vector2(1.595, 1.263), Vector2(1.723, 0.834), Vector2(1.73, 0.138)]
+	if big:
+		arch = [Vector2(0, 2.337), Vector2(0.599, 2.294), Vector2(0.938, 2.096),
+			Vector2(1.12, 1.68), Vector2(1.751, 1.614), Vector2(2.193, 1.485),
+			Vector2(2.49, 1.21), Vector2(2.611, 0.91), Vector2(2.623, 0.138)]
+	var rows: Array[PackedVector3Array] = []
+	for i: int in bays + 1:
+		var z := lerpf(-deep, deep, float(i) / bays)
+		var rib: Array[Vector3] = []
+		for j: int in range(1 - arch.size(), arch.size()):
+			var p := arch[absi(j)]
+			rib.append(Vector3(p.x * signi(j), p.y, z))
+		rows.append(PackedVector3Array(rib))
+		k.tube(rib, 0.073 if i % 2 == 0 else 0.052, CREAM if i % 2 == 0 else HONEY)
+	for side: int in [-1, 1]:
+		var end := PackedVector3Array()
+		end.resize(rows[0].size())
+		end.fill(Vector3(0, 0.139, deep * side))
+		rows.insert(0 if side < 0 else rows.size(), end)
+		var sill := Vector3(arch[-1].x * side, 0.16, 0)
+		k.rod(sill + Vector3.FORWARD * deep, sill + Vector3.BACK * deep, 0.104, CLAY)
+		k.rod(Vector3(-arch[-1].x, 0.16, side * deep), Vector3(arch[-1].x, 0.16, side * deep), 0.097, CLAY)
+		var eave := arch[3]
+		k.rod(Vector3(eave.x * side, eave.y, -deep), Vector3(eave.x * side, eave.y, deep), 0.052, HONEY)
+		_bench(k, (1.78 if big else 1.11) * side, deep - 0.27, 5 if big else 3)
+	k.skin(rows, [Color("#f5efdb"), Color("#bbcdb8"), Color("#d5e0dd")], true, RoundKit.GLASS, false, false, true)
+	k.rod(Vector3(0, arch[0].y, -deep), Vector3(0, arch[0].y, deep), 0.083, CLAY)
+	_door(k, Vector3(0, 0, deep + 0.038), 1.794 if big else 1.464, SAGE)
+
+
+static func _bench(k: RoundKit, x: float, length: float, count: int) -> void:
+	k.box(Vector3(0.802, 0.15, length * 2), WOOD, Vector3(x, 0.488, 0))
+	for side: int in [-1, 1]:
+		var at := Vector3(x, 0.082, side * (length - 0.18))
+		k.rod(at, at + Vector3.UP * 0.356, 0.11, BARK, 6)
+	for i: int in count:
+		var pot := Vector3(x, 0.551, length * ((i * 2.0 + 1.0) / count - 1.0))
+		k.lathe([Vector2(0.173, 0), Vector2(0.258, 0.153), Vector2(0.261, 0.21), Vector2(0, 0.195)],
+			[CLAY, HONEY, SOIL], pot, Vector3.ZERO, 8)
+		for j: int in 4:
+			k.leaf(0.39, 0.315, SAGE if (j + i) % 2 else MOSS, pot + Vector3.UP * 0.189,
+				Vector3(0, j * 90 + i * 53, 16 + j * 13))
+
+
+static func _door(k: RoundKit, at: Vector3, tall: float, paint: Color) -> void:
+	var arch: Array[Vector3] = [at + Vector3(0.472, 0.098, 0)]
+	for i: int in 11:
+		var a := PI * i / 10.0
+		arch.append(at + Vector3(0.472 * cos(a), tall - 0.44 + 0.44 * sin(a), 0))
+	arch.append(at + Vector3(-0.472, 0.098, 0))
+	k.tube(arch, 0.092, CREAM, 8)
+	var mid := PackedVector3Array()
+	mid.resize(arch.size())
+	mid.fill(at + Vector3.UP * tall * 0.5)
+	k.skin([mid, PackedVector3Array(arch)], [paint], true, RoundKit.MATTE, false, true)
+	for side: int in [-1, 1]:
+		var off := at + Vector3(side * 0.154, 0, 0.005)
+		k.rod(off + Vector3.UP * 0.103, off + Vector3.UP * (tall - 0.08), 0.014, paint.darkened(0.23), 5)
+	k.rod(at + Vector3(-0.452, 0.145, 0.018), at + Vector3(0.453, 0.145, 0.018), 0.071, BARK, 6)
+	k.ball(Vector3(0.142, 0.145, 0.114), HONEY, at + Vector3(0.294, 0.724, 0.04), Vector3.ZERO, 7)

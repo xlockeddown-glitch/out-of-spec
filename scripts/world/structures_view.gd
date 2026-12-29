@@ -7,9 +7,7 @@ signal said(text: String)
 
 ## Family colours [PLACEHOLDER].
 const PALETTE: Dictionary = {
-	"windbreak": Color(0.45, 0.52, 0.40),
 	"shed": Color(0.62, 0.48, 0.32),
-	"greenhouse": Color(0.55, 0.75, 0.72),
 	"large": Color(0.42, 0.36, 0.30),
 }
 const GHOST_OK := Color(0.30, 0.85, 0.35, 0.45)
@@ -151,7 +149,7 @@ func _build(origin: Vector2i, kind: String, rot: int, wear: int, ghost: bool, ok
 	var solid := Vector3(wide * 0.92, height, deep * 0.92)
 	if Showpieces.has_kind(kind) and not ghost:
 		_add_showpiece(node, kind, rot, solid, sink)
-	elif Structures.family_of(kind) in ["fence", "path", "light", "storage", "planter"]:
+	elif Structures.family_of(kind) in ["fence", "path", "light", "storage", "planter", "greenhouse", "windbreak"]:
 		var drop := ground - _low_and_high(origin, size).x
 		StructureArt.add(node, kind, rot, drop, _material(kind, wear, true, ok) if ghost else null)
 	else:
