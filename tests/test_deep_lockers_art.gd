@@ -4,7 +4,41 @@ extends RefCounted
 
 const D := preload("res://scripts/world/deep_lockers.gd")
 const Forms := preload("res://scripts/world/deep_locker_forms.gd")
+const Art := preload("res://scripts/world/deep_lockers_art.gd")
 var yard := preload("res://tests/test_maybe_yard.gd").new()
+
+
+func test_chart_knots_clear_the_wood() -> String:
+	var kit := RoundKit.new()
+	Art.chart_frame(kit)
+	var stiles := _chart_part(kit, Art.P.WOOD)
+	var knots := _chart_part(kit, Art.LEATHER)
+	for side: int in [-1, 1]:
+		for i: int in 3:
+			# Just off the center so the ray lands inside a face, clear of the tip vertex.
+			var at := Vector3(side * 0.535 + 0.001, 0.32 + 0.54 * i + 0.1 * side, 1)
+			var wood: Dictionary = stiles.intersect_ray(at, Vector3.FORWARD)
+			var knot: Dictionary = knots.intersect_ray(at, Vector3.FORWARD)
+			if wood.is_empty() or knot.is_empty() or knot.position.z < wood.position.z + 0.003:
+				return "Missing or buried chart knot at %s." % at
+	return ""
+
+
+func _chart_part(kit: RoundKit, tint: Color) -> TriangleMesh:
+	var faces := PackedVector3Array()
+	for i: int in kit._points[RoundKit.MATTE].size():
+		if kit._colors[RoundKit.MATTE][i] == tint:
+			faces.append(kit._points[RoundKit.MATTE][i])
+	var part := TriangleMesh.new()
+	part.create_from_faces(faces)
+	return part
+
+
+func test_height_off_the_rock() -> String:
+	var rock: TriangleMesh = BoxMesh.new().generate_triangle_mesh()
+	if Art._height(rock, Vector3(2, 1, 0)) != 0.0:
+		return "A missed rock sample should fall back to floor level."
+	return ""
 
 
 func test_the_store_and_its_shelves() -> String:

@@ -52,7 +52,7 @@ static func chart_frame(k: RoundKit) -> void:
 			k.ball(Vector3.ONE * 0.068, OAT, Vector3(x, y, 0.091), Vector3.ZERO, 6)
 		for i: int in 3:
 			var y: float = 0.32 + 0.54 * i + 0.1 * side
-			k.ball(Vector3(0.035, 0.19 - i * 0.038, 0.026), LEATHER, Vector3(x, y, 0.081),
+			k.ball(Vector3(0.035, 0.19 - i * 0.038, 0.026), LEATHER, Vector3(x, y, 0.089),
 					Vector3(0, 0, 6 * side), 6)
 	k.can(0.098, 0.068, 0.119, P.WOOD_DARK, Vector3(-0.435, 0.98, 0.062), FRONT, 9)
 	k.can(0.059, 0.054, 0.022, OAT, Vector3(-0.435, 0.98, 0.174), FRONT, 9)
@@ -170,6 +170,8 @@ static func ribbon(k: RoundKit) -> void:
 ## the actual triangles. These casts happen once, while RoundKit makes deep_store.
 static func _height(rock: TriangleMesh, at: Vector3) -> float:
 	var hit: Dictionary = rock.intersect_ray(Vector3(at.x, 4, at.z), Vector3.DOWN)
+	if hit.is_empty():
+		return 0.0
 	var point: Vector3 = hit.position
 	return point.y
 
