@@ -39,6 +39,8 @@ func test_every_hub_and_depth_keeps_the_new_art_inside_its_own_space() -> String
 			var props: ZoneDepthProps = _props()
 			var sites: Dictionary[String, Site] = _build(props, zone, depth)
 			var problem: String = _room(props, sites, TunnelRock.grid(), _clearance(zone, depth))
+			if problem == "" and not _has_arch(zone, depth) and props.get_node_or_null("Hatch/SupportArch") != null:
+				problem = "A wooden arch stands among the hub's stone posts."
 			props.free()
 			if problem != "":
 				ZoneDepth.set_local(old_depth, old_layout, old_zone)
@@ -59,6 +61,11 @@ func _find_site(sites: Dictionary[String, Site], find: Dictionary, at: Vector3) 
 			sites[path + "CaseLatch"] = site
 
 
+## The Valles and Olympus hubs have their own stone posts over the hatch.
+func _has_arch(zone: String, depth: int) -> bool:
+	return depth > 0 or zone not in [VallesDepth.ZONE, OlympusDepth.ZONE]
+
+
 ## Expected mesh paths and the floor cells that own them, from the layout.
 func _build(props: ZoneDepthProps, zone: String, depth: int) -> Dictionary[String, Site]:
 	var sites: Dictionary[String, Site] = {}
@@ -66,7 +73,8 @@ func _build(props: ZoneDepthProps, zone: String, depth: int) -> Dictionary[Strin
 		props.build_hatch(depth, zone)
 		var at: Vector3 = ZoneDepth.descent_position(depth, zone)
 		sites["Hatch/HatchCover"] = Site.new(at)
-		sites["Hatch/SupportArch/FieldKit"] = Site.new(at)
+		if _has_arch(zone, depth):
+			sites["Hatch/SupportArch/FieldKit"] = Site.new(at)
 	if depth == 0:
 		return sites
 	var data: Dictionary = ZoneDepth.local_layout
@@ -210,7 +218,9 @@ func _space(part: MeshInstance3D, site: Site, grid: PackedStringArray) -> String
 	var hanging: bool = part.name == &"FieldKit"
 	var grate: bool = part.name == &"Grate"
 	var flat: bool = part.name in [&"HatchCover", &"VentLip", &"Grate"]
-	var half: Vector2 = _half_size(site.kind) * (1.0 if site.kind == "seam" else DeepFindArt.FIND_SCALE)
+	# Only the finds were enlarged.
+	var enlarged: bool = site.kind != "seam" and part.name in [&"Specimen", &"CaseLatch"]
+	var half: Vector2 = _half_size(site.kind) * (DeepFindArt.FIND_SCALE if enlarged else 1.0)
 	var radius: float = 1.42 if part.name == &"HatchCover" else (0.82 if grate else 1.22)
 	var frame := Transform3D(Basis.IDENTITY, at)
 	if site.kind == "seam":

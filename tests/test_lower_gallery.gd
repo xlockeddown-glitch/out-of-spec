@@ -118,7 +118,8 @@ func _walk(yard: RefCounted) -> String:
 	for key: String in "123456789":
 		var turn: float = PI / 2 if key in "67" else 0.0
 		for dot: int in int(key):
-			var mark := Vector3((dot % 3 - 1) * 0.25, 1.25 - floori(dot / 3.0) * 0.25, -0.56)
+			# A few mm off the middle: a ray through the cap's centre vertex can slip between its triangles.
+			var mark := Vector3((dot % 3 - 1) * 0.25 + 0.004, 1.253 - floori(dot / 3.0) * 0.25, -0.56)
 			var at: Vector3 = hall.area.cell_to_world(G.CELLS[key]) + mark.rotated(Vector3.UP, turn)
 			var eye: Vector3 = at + dir * 40
 			var hit: Dictionary = art.intersect_ray(eye, -dir)

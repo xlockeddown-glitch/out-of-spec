@@ -912,9 +912,9 @@ func _guest_floor(copy: Node, seams: Array[Dictionary], mined: int) -> String:
 		problem = "Guest seams %s differ from the host's %s." % [mine._seams, seams]
 	for i: int in (seams.size() if problem == "" else 0):
 		var node := mine._depth_props.find_node(seams[i].id)
-		if node == null or TunnelRock.cell_of(node.position) != seams[i].cell or not node.has_node("Deposit"):
+		if node == null or TunnelRock.cell_of(node.position) != seams[i].cell or not node.has_node("Specimen"):
 			problem = "Missing or misplaced guest deposit %s." % seams[i].id
-		elif (node.get_node("Deposit") as MeshInstance3D).is_visible_in_tree() != (i >= mined):
+		elif (node.get_node("Specimen") as MeshInstance3D).is_visible_in_tree() != (i >= mined):
 			problem = "Wrong visibility for %s after mining %d seams." % [seams[i].id, mined]
 	mine.free()
 	for field: String in kept:
