@@ -159,6 +159,8 @@ func _changes(host: Node) -> Dictionary:
 			host.lins_display = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [1, 3] } },
 		"two sifted heaps": func() -> void:
 			host.grit_sieve = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 3] } },
+		"two radio calls": func() -> void:
+			host.say_again_chet = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 3] } },
 		"two egg catchers": func() -> void:
 			host.egg_runs = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 2] } },
 		"two lost mugs": func() -> void:

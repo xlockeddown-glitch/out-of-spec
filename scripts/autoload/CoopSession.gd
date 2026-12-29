@@ -1007,6 +1007,10 @@ func _guest_read(packet: PackedByteArray) -> bool:
 			if message[3] != str(clampi(piece, 0, Forage.WIDTH * Forage.WIDTH * 10 - 1)) or message[4] not in ["", "rock", "cheer"] \
 					or piece % 10 > (3 if message[4] == "cheer" else 0):
 				return false
+		elif message[2] == "radio":
+			var cell := clampi(message[3].to_int() / 10, 0, Forage.WIDTH * Forage.WIDTH - 1)
+			if message[3] != str(cell * 10) or message[4] not in ["", "tune", "cheer"]:
+				return false
 		elif message[2] == "egg":
 			if message[3] != str(clampi(message[3].to_int(), 0, EggRuns.COUNT * 3 - 1)) or message[4] not in ["", "turn", "cheer"]:
 				return false

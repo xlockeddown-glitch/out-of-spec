@@ -125,7 +125,7 @@ func test_work_from_seat() -> String:
 			return net._end_with("Workbench from the driver seat.")
 	if w.session.commands.execute(PAL, &"swing_shoe", [1, 1, 0, 0]) != GolfCart.OUT or w.session.commands.execute(PAL, &"pitch_shoe", [1, 1, 0.0, 0.6, 0, 0]) != GolfCart.OUT:
 		return net._end_with("Pitching from the seat.")
-	for action: StringName in [&"knock_start", &"knock_finish", &"knock_cancel", &"mug_start", &"mug_finish", &"mug_cancel", &"egg_start", &"egg_finish", &"egg_cancel", &"core_start", &"core_finish", &"core_cancel", &"frost_start", &"frost_finish", &"frost_cancel", &"asterisk_start", &"asterisk_finish", &"asterisk_cancel", &"display_start", &"display_finish", &"display_cancel", &"grit_start", &"grit_finish", &"grit_cancel"]:
+	for action: StringName in [&"knock_start", &"knock_finish", &"knock_cancel", &"mug_start", &"mug_finish", &"mug_cancel", &"egg_start", &"egg_finish", &"egg_cancel", &"core_start", &"core_finish", &"core_cancel", &"frost_start", &"frost_finish", &"frost_cancel", &"asterisk_start", &"asterisk_finish", &"asterisk_cancel", &"display_start", &"display_finish", &"display_cancel", &"grit_start", &"grit_finish", &"grit_cancel", &"radio_start", &"radio_finish", &"radio_cancel"]:
 		if CoopWalkers.ON_FOOT.count(action) != 1:
 			return net._end_with("Expected one on-foot action for " + action)
 	for action: StringName in [&"dig", &"fill"]:
@@ -141,6 +141,8 @@ func test_work_from_seat() -> String:
 		return net._end_with("Peeling from the driver seat.")
 	if w.session.commands.execute(PAL, &"display_start", [0, 1, 0]).get("reason") != GolfCart.OUT:
 		return net._end_with("Packing vegetables from the driver seat.")
+	if w.session.commands.execute(PAL, &"radio_start", [0, 0, 0]).get("reason") != GolfCart.OUT:
+		return net._end_with("Tuning from the seat.")
 	if CoopWalkers.ON_FOOT.size() != 343:
 		return net._end_with("Review new actions for the driver's seat.")
 	for action: StringName in CoopWalkers.ON_FOOT:
