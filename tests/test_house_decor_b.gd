@@ -18,6 +18,7 @@ func test_guest_request_path_and_sync() -> String:
 	var good_guest: bool = FarmCommands.guest
 	FarmCommands.guest = false
 	host.credits = 5000
+	host.next_player_number = 3
 	host.guest_ids["decor_guest"] = OTHER  # known to the farm: their trophy fish comes back to them
 	host.player_places[OTHER] = [ZonePresence.DOME, 0]
 	_fixtures._level(host, "decorating", 40, OTHER)

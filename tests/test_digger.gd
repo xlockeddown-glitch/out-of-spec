@@ -291,13 +291,13 @@ func test_outline_and_bite() -> String:
 			return "Bite missed the teal cells."
 		r._step_digger(0.6)
 		var fills: Array[String] = []
-		r.fill_rejected.connect(fills.append)
+		# A lambda: the engine takes a second array's append for the one already connected.
+		r.fill_rejected.connect(func(why: String) -> void: fills.append(why))
 		r.queue_command(RoverController.Command.FILL)
-		var queued := r._commands.size()
 		r.global_position.x += r.dig_drift_m + 1.0
 		r._cancel_drifted_digs()
 		if r.ground_press() != null or fills != [RoverController.MOVED_REFUSAL] or GameState.dug.get(at) != 1:
-			return "Drifting away did not cancel the queued fill: press %s, refusals %s, dug %s, swing %s, queued %s, sends %s, mine %s, away %s, drift %s." % [r.ground_press(), fills, GameState.dug, r._swing, queued, r._can_send_command(), r.is_local_rover(), CoopWalkers.away_from_own_rover(), r.dig_drift_m]
+			return "Drifting away did not cancel the queued fill: press %s, refusals %s, dug %s." % [r.ground_press(), fills, GameState.dug]
 		return "")
 
 

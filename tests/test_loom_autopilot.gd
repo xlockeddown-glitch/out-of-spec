@@ -122,8 +122,11 @@ func test_a_fence_across_a_loom_step_stops_the_route_before_spending_fuel() -> S
 			gs.structures.clear()
 			gs.stone_pieces[cell] = StonePieces.WALL
 			gs.step_autopilot(2.0)
+			if not gs.rover_routes.has(own) or gs.parked_rover_transform(own) != start:
+				problem = "The Loom should wait at a stone wall."
+			gs.step_autopilot(gs.ROUTE_WAIT_S)
 			if gs.rover_routes.has(own) or gs.parked_rover_transform(own) != start:
-				problem = "The Loom drove through a stone wall."
+				problem = "The Loom should give up on a stone wall, not drive through it."
 	GameClock.elapsed_days = saved_day
 	gs.free()
 	return problem
