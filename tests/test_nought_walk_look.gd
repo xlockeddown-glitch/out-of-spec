@@ -286,6 +286,16 @@ func _hut(room: Node3D, eye: Vector3) -> String:
 			if p.x >= -0.86 and p.x <= 0.83 and p.z > -0.23 and p.z < 1.19:
 				continue
 			return "New obstruction in the hut at %s." % p
+	# Looking through the handle, see daylight in the middle and the loop on the far side.
+	var details: TriangleMesh = _screen(room, ["HutDetails"])
+	var hole := Vector3(0.02, 1.119, 0.28)
+	var rim_at := hole + Vector3(0.074, 0, -0.074)
+	if details.intersect_segment(hole + eye, hole - eye * 0.15) or not details.intersect_segment(rim_at + eye, rim_at - eye * 0.15):
+		return "The mug handle has no clear loop from the play camera."
+	for side: float in [-1.0, 1.0]:
+		var stain := Vector3(0.02 + side * 0.135, 0.967, 0.90)
+		if not details.intersect_segment(stain + eye, stain):
+			return "The cup ring is missing from the near plank."
 	# The steel rim behind the wall dial must show all the way round: no wall, post, patch or snow over it.
 	var shell: TriangleMesh = _screen(room, ["CrawlGroundBoards"])
 	for i: int in 48:
