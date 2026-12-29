@@ -287,7 +287,7 @@
       "steps": [
         {
           "id": "request",
-          "text": "Calibrate 1 gauge at the bench.",
+          "text": "At the bench, calibrate 1 gauge at least halfway to due with a traceable standard.",
           "check": "counter",
           "counter": "calibrate_player",
           "at_least": 1

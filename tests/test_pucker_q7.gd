@@ -41,6 +41,17 @@ func _do(farm: State, job: String, value: String = "") -> String:
 	return farm.pucker_do(job, value, ME)
 
 
+func test_lime_and_trout_name_the_east_shore_before_the_dock_exists() -> String:
+	var lines: Array[String] = [PuckerCase.line("now_jars"), PuckerCase.line("done_jars"), PuckerCase.line("now_clear")]
+	for step: Dictionary in DataManager.get_record(&"quests", QUEST, "quests").steps:
+		if step.id in ["poured", "stocked"]:
+			lines.append(QuestEngine.step_text(step))
+	for line: String in lines:
+		if "dock" in line or "sounding" not in line or "east shore" not in line:
+			return "Wrong shore directions: " + line
+	return ""
+
+
 func test_level_and_fan_gate() -> String:
 	return _farms._with(func() -> String:
 		for row: Array in [[39, true, false], [40, false, false], [40, true, true]]:
@@ -100,8 +111,11 @@ func test_from_four_jars_to_open_and_back_from_a_save() -> String:
 		for row: Array in PLAY:
 			var job: String = row[1]
 			var bench: bool = job in ["jar", "retitrate", "top_up"]
-			var use: Dictionary = PuckerCase.use_at(farm, PuckerCase.sound_at())
 			var shore: bool = job in ["pour_most", "stock"]
+			var target: Dictionary = QuestGuide.where_is(QuestGuide._place_for_quest(farm, ME, QUEST))
+			if target.get("at") != place(job) or (shore and target.within_m > PuckerCase.SOUND_M):
+				return "The guide misses %s at %s." % [job, target]
+			var use: Dictionary = PuckerCase.use_at(farm, target.at) if shore else {}
 			if PuckerCase.bench_open(farm) != bench or use.get("job", "") != (job if shore else ""):
 				return "Wrong page or shore action before %s." % job
 			if PuckerCase.stage(farm.pucker_state) != 6 or PuckerCase.features(farm.pucker_state) != PuckerCase.features({"mark": "q6", "refuge": "drip"}):

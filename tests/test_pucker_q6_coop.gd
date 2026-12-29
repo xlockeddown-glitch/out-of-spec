@@ -106,6 +106,9 @@ func _play_q6(farm: GameStateScript, guest: Node) -> String:
 	if why != "":
 		return why
 
+	var drains: Dictionary = QuestGuide.where_is(QuestGuide._place_for_quest(copy, gid, FAN))
+	if drains.get("at") != PuckerLook.pipe_at("7") or drains.within_m > PuckerCase.PIPE_M:
+		return "The guest's arrow misses the middle drain."
 	for press: Array in [["guest", "4", "log"], ["host", "7", "log"], ["guest", "9", "drains"]]:
 		got = _guest_does(guest, _pipe(press[1]), "probe", press[1]) if press[0] == "guest" else _host_does(farm, _pipe(press[1]), "probe", press[1])
 		if got != "":
@@ -125,6 +128,9 @@ func _play_q6(farm: GameStateScript, guest: Node) -> String:
 	if why != "":
 		return why
 
+	var door: Dictionary = QuestGuide.where_is(QuestGuide._place_for_quest(farm, farm.local_player_id, FAN))
+	if door.get("at") != PuckerLook.doorway_at() or door.within_m > PuckerCase.DOOR_M:
+		return "The host's arrow misses the headwall door."
 	if _hum(copy.pucker_state) <= 0.0:
 		return "The guest should hear the hum at the open door."
 	why = _both_press(farm, guest)

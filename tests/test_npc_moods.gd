@@ -68,6 +68,8 @@ func test_shipped_mood_quests_can_be_reached() -> String:
 			for step: Dictionary in quest["steps"]:
 				if str(step["check"]) == "counter" and not MOOD_QUEST_COUNTERS.has(str(step["counter"])):
 					problems.append("%s counts %s, which a new farm cannot reach" % [quest["id"], step["counter"]])
+				if step.get("counter") == "calibrate_player" and ("halfway" not in step.text or "traceable" not in step.text):
+					problems.append("%s leaves out which gauges count" % quest.id)
 				# A distance step must say the same meters the counter needs.
 				var per_m: int = 0
 				if str(step.get("counter", "")) == "walk_on_foot":

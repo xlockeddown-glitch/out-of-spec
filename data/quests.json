@@ -178,7 +178,7 @@
         { "id": "cal", "text": "Calibrate the soil probe against the gravimetric kit.",
           "check": "count", "log": "cal_log", "where": { "instrument_id": "soil_probe", "traceable": true, "not_performed_by": "Manager" },
           "minigame": "set_the_zero", "minigame_line": "npcs/lin/quests/thirsty_probe_reference" },
-        { "id": "sell", "text": "Sell Lin a crate of in-spec dust turnip.",
+        { "id": "sell", "text": "Grow a Dust Turnip (4 days). Sell Lin an in-spec crate at Bram's bay.",
           "check": "counter", "counter": "crops_sold_in_spec", "where": { "crop_id": "dust_turnip" } }
       ],
       "rewards": { "credits": 150, "quest_points": 1, "xp_certificate": 200, "phone": "npcs/lin/quests/thirsty_probe_done" }
@@ -325,7 +325,7 @@
       "offer": { "when": "always" },
       "offer_line": "npcs/rill/quests/daily_river_offer",
       "steps": [
-        { "id": "catch", "text": "Catch two fish in the West River.",
+        { "id": "catch", "text": "Catch two fish in the West River, not small fry. River fish at the ford count too.",
           "check": "counter", "counter": "fish_west_river", "at_least": 2 }
       ],
       "rewards": { "credits": 40, "xp_certificate": 25, "phone": "npcs/rill/quests/daily_river_done" }
@@ -1128,7 +1128,7 @@
         { "id": "crate", "text": "Have Lin seal the colony and the substrate pallet in a crate (the crate command).",
           "check": "larder_crate", "is": ["sealed", "at_dock", "consumed"] },
         { "id": "fly", "text": "Take the shuttle to Phobos.",
-          "check": "zone_visited", "zone": "phobos" },
+          "check": "larder_arrival" },
         { "id": "dock", "text": "Unload the crate at the Larder dock on Phobos.",
           "check": "larder_crate", "is": ["at_dock", "consumed"] },
         { "id": "calibrate", "text": "Calibrate the Larder bed gauge, thermometer and scale with current farm references.",
@@ -1309,12 +1309,12 @@
       "gates": {},
       "offer": { "when": "day_at_least", "day": 2 },
       "after": { "first_calibration": "" },
-      "offer_line_ahead": "One BNH feature we inherited: the Hygrometer's sticker was already expired when you arrived. You have calibrated it since, so the catch cup has a number it can use. - Desk 4, MASA",
+      "offer_line_ahead": "Your hygrometer came expired. You have calibrated it since. The Sentinel is out in the tunnels some mornings. We'll call when we spot it. - Desk 4, MASA",
       "offer_line": "npcs/masa/quests/masa_sticky_catch_offer",
       "steps": [
-        { "id": "calibrate", "text": "Calibrate the hygrometer at the bench with the humidity generator.",
+        { "id": "calibrate", "text": "Calibrate the hygrometer with the humidity generator. The Sentinel is out some mornings.",
           "check": "count", "log": "cal_log", "where": { "instrument_id": "hygrometer", "traceable": true, "not_performed_by": "Manager", "programmed_by": "" }, "ever": true },
-        { "id": "catch", "text": "Walk the tunnels, lamp off. Give the Sentinel room. Set the cup to the hygrometer number.",
+        { "id": "catch", "text": "MASA calls on Sentinel days. Walk, lamp off. Give it room. Set the cup to the hygrometer.",
           "check": "caught_species", "species": "cobalt_sentinel" }
       ],
       "rewards": { "credits": 80, "lab_xp": 0, "phone": "npcs/masa/quests/masa_sticky_catch_done" }
@@ -2478,11 +2478,11 @@
       "steps": [
         { "id": "jars", "text": "At Odile's chair on Pucker Lake's southeast shore, pick the jar a trout could live in.",
           "check": "state_is", "state": "pucker_stage", "is": ["jars", "poured", "clear", "stocked", "q7"] },
-        { "id": "poured", "text": "On foot at the dock end, pour four fifths of the lime. Test a fresh jar at Odile's chair.",
+        { "id": "poured", "text": "Pour four fifths of the lime at the east shore sounding spot. Test a jar at Odile's chair.",
           "check": "state_is", "state": "pucker_stage", "is": ["poured", "clear", "stocked", "q7"] },
         { "id": "clear", "text": "At Odile's chair, work out how much more lime the lake needs.",
           "check": "state_is", "state": "pucker_stage", "is": ["clear", "stocked", "q7"] },
-        { "id": "stocked", "text": "Walk to the dock end of the shore and let the young trout out of the crate.",
+        { "id": "stocked", "text": "Walk to the sounding spot on the east shore and let the young trout out of the crate.",
           "check": "state_is", "state": "pucker_stage", "is": ["stocked", "q7"] },
         { "id": "q7", "text": "Talk to Odile at her chair to open the lake.",
           "check": "state_is", "state": "pucker_stage", "is": ["q7"] }

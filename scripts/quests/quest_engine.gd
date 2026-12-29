@@ -125,7 +125,7 @@ const PROMPT_KEY: String = "prompt"
 const NOT_PREFIX: String = "not_"
 ## The checks check_value() knows: what a step's `check` may be, and with
 ## `always`, `day_at_least` and `day_at_most` (WHENS) what a `when` may be.
-const CHECKS: Array[String] = ["side_stage", "field_calibrated", "probe_read", "stat_at_least", "flag", "band_at_least", "owns_standard", "lab_size", "count", "state_is", "level", "counter", "quest_job", "found_blocks", "plot_untilled", "fissures_open", "vent_samples_left", "wheels_due", "can_slot_spool", "beacons_placed", "relay_spool", "master_audit_passed", "silk_stock", "animal_trust_reached", "colony_in_tolerance", "larder_crate", "larder_calibrated", "larder_stage_at_least", "caught_species", "zone_visited", "depth_reached", "find_in_zone", "lift_repaired"]
+const CHECKS: Array[String] = ["side_stage", "field_calibrated", "probe_read", "stat_at_least", "flag", "band_at_least", "owns_standard", "lab_size", "count", "state_is", "level", "counter", "quest_job", "found_blocks", "plot_untilled", "fissures_open", "vent_samples_left", "wheels_due", "can_slot_spool", "beacons_placed", "relay_spool", "master_audit_passed", "silk_stock", "animal_trust_reached", "colony_in_tolerance", "larder_crate", "larder_arrival", "larder_calibrated", "larder_stage_at_least", "caught_species", "zone_visited", "depth_reached", "find_in_zone", "lift_repaired"]
 ## A `when` that is not a step check (offer_holds).
 const WHENS: Array[String] = ["always", "day_at_least", "day_at_most"]
 ## A reward of skill XP is "xp_<skill id>".
@@ -1910,6 +1910,13 @@ static func check_value(farm: Node, step: Dictionary, present: Array[String], ow
 			return farm.max_animal_trust()
 		"colony_in_tolerance":
 			return int(farm.larder_colony_in_tolerance(StringName(str(step.get("species", "")))))
+		"larder_arrival":
+			if farm.larder_state.get("crate") in ["at_dock", "consumed"]:
+				return 1
+			for player: String in farm.player_places:
+				if farm.place_of(player) == Shuttle.PHOBOS:
+					return 1
+			return 0
 		"larder_calibrated":
 			return int(farm.larder_all_calibrated())
 		"larder_crate":

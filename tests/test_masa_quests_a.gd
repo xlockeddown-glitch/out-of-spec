@@ -163,6 +163,13 @@ func _check_sticky_catch(gs: GameStateScript) -> String:
 		return "A traceable hygrometer record must finish only the calibrate step."
 	if gs.is_caught("cobalt_sentinel"):
 		return "The test farm must start with no Cobalt Sentinel."
+	gs.sentinel_out = false
+	gs.update_quests([HOST], false)
+	var words: String = QuestEngine.current_step_text(_quest(QUEST), gs.quest_state[QUEST])
+	if "MASA calls on Sentinel days" not in words or "some mornings" not in _quest(QUEST).offer_line_ahead:
+		return "A quiet morning should explain when to look: " + words
+	GameClock.elapsed_days += 1.0
+	gs.sentinel_out = true
 	if not gs.catch_species("cobalt_sentinel"):
 		return "The Cobalt Sentinel must be catchable."
 	gs.update_quests([HOST], false)
