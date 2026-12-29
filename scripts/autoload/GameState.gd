@@ -2898,7 +2898,7 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 		return StarPictures.BAD
 	if not SnowPlay.valid(data.get("snow_play", {}), [HOST_PLAYER_ID] + data.get("guest_ids", {}).values(), floori(umbra_now) + 1):
 		return "Bad snow record."
-	if not KnockStones.valid(data.get("knock_stones", {}), [HOST_PLAYER_ID] + data.get("guest_ids", {}).values()):
+	if not _valid_knock_stones(data.get("knock_stones", {}), [HOST_PLAYER_ID] + data.get("guest_ids", {}).values()):
 		return "Bad knock-knock stone record."
 	if not KnockStones.valid(data.get("mug_trays", {}), [HOST_PLAYER_ID] + data.get("guest_ids", {}).values()):
 		return "Bad mug tray record."
@@ -4158,7 +4158,7 @@ func calibration_budget(instrument_id: String, player_id: String = "", by_robot:
 	# In tolerance, a robot is off by up to this share of the unit's MPE, with no
 	# stated confidence.
 	var u_robot: float = CalUncertainty.spec_to_standard(sensor.mpe * robot_fraction_of_mpe(), 0.0) if by_robot else 0.0
-	return CalUncertainty.budget(sensor, standard, u_op, u_robot)
+	return CalUncertainty.budget(sensor, standard, u_op, u_robot, certificates.get(standard.instrument_id, {}))
 
 
 ## True for a standard whose own reference is on the colony, so the bench can
@@ -4339,7 +4339,8 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 	# never changes them [ASSUMPTION].
 	var stated: Dictionary = budget
 	if standard != null and operator_scale < 1.0:
-		stated = CalUncertainty.budget(sensor, standard, float(budget["u_op"]) * operator_scale, float(budget["u_robot"]))
+		stated = CalUncertainty.budget(sensor, standard, float(budget["u_op"]) * operator_scale,
+			float(budget["u_robot"]), certificates.get(standard.instrument_id, {}))
 	# A robot's bench calibration against a standard of a unit (not a standard's
 	# own, whose U goes on its certificate) takes MinigameScore.robot_score() of
 	# its other sensors: Good, or a skip. The instrument itself is not counted.
@@ -4412,6 +4413,7 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 		sensor.cal_due_day = today + sensor.cal_interval_days
 		sensor.last_cal_day = today
 		sensor.usage_since_cal = 0.0
+		sensor.distance_crossed_day = -1
 	var record: Dictionary = {
 		"instrument_id": instrument_id,
 		"unit": sensor.error_unit,
@@ -6272,7 +6274,9 @@ func _forget_a_guest(players: Array[String]) -> void:
 			_knock_answers.erase(player_id)
 			_mug_answers.erase(player_id)
 			_egg_answers.erase(player_id)
-			if knock_stones.get("done", {}).erase(player_id):
+			if player_id in knock_stones.get("done", {}):
+				_paid_knocks()
+				knock_stones.done.erase(player_id)
 				knock_stones_changed.emit()
 			if mug_trays.get("done", {}).erase(player_id):
 				mug_trays_changed.emit()
@@ -10116,9 +10120,9 @@ func _excused_units(day: int) -> Dictionary:
 		var due: int = sensor.cal_due_day
 		if not sensor.is_overdue(day):
 			continue
-		# Past its distance before its day: no one wrote down when, so it counts as yesterday [ASSUMPTION].
+		# Older saves have no crossing day. Keep their previous estimate.
 		if sensor.is_past_distance():
-			due = mini(due, day - 1)
+			due = mini(due, sensor.distance_crossed_day if sensor.distance_crossed_day >= 0 else day - 1)
 		for i: int in oirm_trips.size():
 			var trip: Dictionary = oirm_trips[i]
 			if is_sample_oirm_trip(trip):
@@ -10817,7 +10821,11 @@ func _wear_by_distance(instrument_id: String, meters: float) -> void:
 	var sensor: DriftingSensor = get_sensor(instrument_id)
 	var held: bool = not sensor.is_past_distance()
 	sensor.add_usage(meters)
-	if sensor.is_past_distance() and not is_tagged(instrument_id):
+	if not sensor.is_past_distance():
+		return
+	if held:
+		sensor.distance_crossed_day = GameClock.get_day_index()
+	if not is_tagged(instrument_id):
 		if held:
 			post_phone("LAB: %s, %s m since its last calibration. It is OVERDUE from here on." % [ # [PLACEHOLDER]
 				instrument_name(instrument_id), SP811.integer(roundi(sensor.distance_limit()))])
@@ -14397,6 +14405,7 @@ func _put_units_in_service(standard_id: String) -> Array:
 		# Put in service today: the first calibration is not interval evidence.
 		unit.last_cal_day = today
 		unit.usage_since_cal = 0.0
+		unit.distance_crossed_day = -1
 		units.append(_mid_sentence(unit.short_name))
 	var taken_text: String = ""
 	if not taken.is_empty():
@@ -21530,6 +21539,29 @@ func egg_finish(ticket: int, picks: int, player_id: String = "") -> Dictionary:
 	return answer.duplicate()
 
 
+static func _valid_knock_stones(book: Variant, players: Array) -> bool:
+	if not book is Dictionary or not book.has("paid"):
+		return KnockStones.valid(book, players)
+	var openings: Dictionary = book.duplicate()
+	openings.erase("paid")
+	if not KnockStones.valid(openings, players) or openings.is_empty() or not book.paid is Array or book.paid.size() > KnockStones.COUNT:
+		return false
+	for slot: Variant in book.paid:
+		if not slot is int or slot < 0 or slot >= KnockStones.COUNT or book.paid.count(slot) != 1:
+			return false
+	return true
+
+
+## Older books kept only the openers. Keep their slots before forgetting anyone.
+func _paid_knocks() -> Array:
+	var paid: Array = knock_stones.get_or_add("paid", [])
+	for slots: Array in knock_stones.done.values():
+		for slot: int in slots:
+			if slot not in paid:
+				paid.append(slot)
+	return paid
+
+
 func knock_start(slot: int, day: int, mode: int, player_id: String = "", page: int = 0) -> Dictionary:
 	var who := _player(player_id)
 	prune_shapes()
@@ -21616,7 +21648,10 @@ func knock_finish(ticket: int, picks: int, player_id: String = "") -> Dictionary
 	knock_stones = KnockStones.today(knock_stones, turn.day)
 	knock_stones.day = turn.day
 	var done: Dictionary = knock_stones.get_or_add("done", {})
-	var shared := done.values().any(func(slots: Array) -> bool: return turn.slot in slots)
+	var paid: Array = _paid_knocks()
+	var shared: bool = turn.slot in paid
+	if not shared:
+		paid.append(turn.slot)
 	done.get_or_add(who, []).append(turn.slot)
 	var full := TradeRules.room_problem(self, turn.good, 1) != ""
 	var item: int = turn.answer.item

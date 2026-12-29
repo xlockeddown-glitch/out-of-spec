@@ -89,6 +89,8 @@ var due_by_distance: bool = false
 var distance_share_days: int = 5
 ## Usage since the last calibration, in the usage unit (metres). Counted by add_usage().
 var usage_since_cal: float = 0.0
+## First day past the distance limit, or -1 if still in date or unknown on an old save.
+var distance_crossed_day: int = -1
 
 var error: float = 0.0:
 	set(value):
@@ -240,6 +242,9 @@ func to_dict() -> Dictionary:
 		"rng_seed": str(_rng.seed),
 		"rng_state": str(_rng.state),
 	}
+	# Send the reset too. A guest merges this state over the last one.
+	if due_by_distance:
+		state["distance_crossed_day"] = distance_crossed_day
 	if first_grade != "":
 		state["first_grade"] = first_grade
 		state["graded_by"] = graded_by
@@ -299,18 +304,20 @@ static func valid_grade_record(data: Dictionary) -> bool:
 	return grade in [MinigameScore.STANDARD_GRADE, MinigameScore.RARE] or grade in MinigameScore.grade_names()
 
 
-## Restores what to_dict() wrote. Keys that are missing keep their current
-## values. A dictionary for another instrument, or with any value of the wrong
-## type or a non-finite number, is refused whole: nothing changes and it returns false.
+## Restores what to_dict() wrote. Missing keys keep their current values,
+## except for an unknown distance crossing day. A different instrument, a wrong
+## type or a non-finite number causes the whole update to be refused.
 func apply_dict(data: Dictionary) -> bool:
 	if str(data.get("instrument_id", instrument_id)) != instrument_id:
 		push_warning("DriftingSensor: state for '%s' can't load into '%s'." % [data.get("instrument_id"), instrument_id])
 		return false
 	for key: String in ["error", "reference_offset", "cal_interval_days", "cal_due_day", "last_cal_day",
-			"usage_drift_rate", "sign", "usage_since_cal"]:
+			"usage_drift_rate", "sign", "usage_since_cal", "distance_crossed_day"]:
 		if data.has(key) and not (typeof(data[key]) in [TYPE_FLOAT, TYPE_INT] and is_finite(data[key])):
 			push_warning("DriftingSensor: %s state has a bad '%s'; not loaded." % [instrument_id, key])
 			return false
+	if data.has("distance_crossed_day") and (data.distance_crossed_day < -1 or data.distance_crossed_day != int(data.distance_crossed_day)):
+		return false
 	for key: String in ["rng_seed", "rng_state"]:
 		if data.has(key) and not (typeof(data[key]) == TYPE_STRING and (data[key] as String).is_valid_int()):
 			push_warning("DriftingSensor: %s state has a bad '%s'; not loaded." % [instrument_id, key])
@@ -338,6 +345,7 @@ func apply_dict(data: Dictionary) -> bool:
 	last_cal_day = int(data.get("last_cal_day", last_cal_day))
 	# A save from before the count has none: its distance starts at the load.
 	usage_since_cal = maxf(float(data.get("usage_since_cal", usage_since_cal)), 0.0)
+	distance_crossed_day = int(data.get("distance_crossed_day", -1))
 	# A save from before the instrument had a standard keeps the one in the data.
 	if data.get("calibrated_by", "") != "":
 		calibrated_by = data["calibrated_by"]

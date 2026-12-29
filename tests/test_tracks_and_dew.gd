@@ -102,6 +102,23 @@ func test_covered_prints_stay_passed_without_pay() -> String:
 		return "")
 
 
+func test_a_fenced_in_print_does_not_stop_the_trail() -> String:
+	return Ground.new()._with_farm(func(farm: GameStateScript, finds: Array[Dictionary]) -> String:
+		var first: Vector2 = ZoneDepth.find_in({"finds": finds}, "print_0").at
+		var cell := Terrain.cell_at(first)
+		for x: int in range(-2, 3):
+			for z: int in range(-2, 3):
+				if maxi(absi(x), absi(z)) == 2:
+					farm.structures[cell + Vector2i(x, z)] = {"kind": "fence", "rot": 0}
+		if Forage.next_track(farm, finds, []) != "print_1":
+			return "The ring of fences stopped the trail."
+		Ground.new()._stand(farm, ZoneDepth.find_in({"finds": finds}, "print_1").at)
+		if farm.take_forage("print_1", 3, HOST) != "" or farm.skill_xp("scavenging", HOST) != 2:
+			return "Only the print we reached should pay."
+		farm.structures.clear()
+		return "" if Forage.next_track(farm, finds, farm.forage_taken_today()) == "print_2" else "The skipped print came back.")
+
+
 func test_mid_trail_book_and_new_day() -> String:
 	return Ground.new()._with_farm(func(farm: GameStateScript, finds: Array[Dictionary]) -> String:
 		var old := farm.farm_to_dict()

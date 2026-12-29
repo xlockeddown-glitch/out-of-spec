@@ -78,6 +78,22 @@ func test_a_standard_counts_the_calibrations_that_rest_on_it() -> String:
 		return "")
 
 
+func test_oirm_replaces_the_bench_chain_on_the_same_day() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		var meter: String = "field_meter_dc"
+		var reference: String = "multi_source_calibrator"
+		GameClock.elapsed_days = 6.0
+		for id: String in [meter, reference]:
+			farm.owned_standards[id] = 7
+			farm.oirm_calibrate(id, 7)
+		if not farm.calibrate(meter).get("traceable", false) or DriftExposure.of(farm, 7).parts[reference].dependents != 1:
+			return "The bench certificate should depend on the calibrator."
+		farm.oirm_calibrate(meter, 7)
+		if DriftExposure.of(farm, 7).parts[reference].dependents != 0:
+			return "The new OIRM certificate still rests on the old bench chain."
+		return "" if farm.cal_log.size() == 1 else "Replacing a certificate changed the bench history.")
+
+
 func test_the_score_never_reads_an_error() -> String:
 	return _farm(func(farm: GameStateScript) -> String:
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 8.0)

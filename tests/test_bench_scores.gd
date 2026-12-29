@@ -641,6 +641,23 @@ func _check_refused_and_failed(gs: GameStateScript) -> String:
 	return ""
 
 
+func test_a_guest_score_cannot_pay_above_reference() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		var id: String = gs.STEERING_ID
+		_own_standard(gs, gs.steering.calibrated_by)
+		gs.steering.last_cal_day = -1
+		var commands: Node = CommandsScript.new()
+		commands.state = gs
+		var answer: Dictionary = commands.execute("player_2", &"calibrate_at_bench", [id, 1000])
+		commands.state = null
+		commands.free()
+		if answer.get(MinigameScore.RECORD_KEY) != 100 or answer.get("grade") != "Reference":
+			return "The host must cap an eligible guest score at Reference."
+		if gs.skill_xp("calibration", "player_2") != _want_cal_xp(gs, answer, 100) or gs.lab_xp != _want_lab_xp(gs, answer, 100):
+			return "The host should pay only the Reference share of eligible player and lab XP."
+		return "")
+
+
 ## A second player's armed score gives the grade and the XP to that player only,
 ## and the manager's calibration never counts a score.
 func test_second_player_gets_own_xp_and_grade() -> String:

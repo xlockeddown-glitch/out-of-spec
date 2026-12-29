@@ -215,6 +215,28 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 	farm.prune_shapes()
 	return "Yesterday's turn stayed." if who in farm._knocking else ""
 
+func test_forgetting_the_only_opener_keeps_the_farm_payment() -> String:
+	return preload("res://tests/test_forage.gd").new()._with_farm(func(farm: GameStateScript, _finds: Array[Dictionary]) -> String:
+		farm.walkers_node.farm = farm
+		farm.guest_ids["key"] = "player_2"
+		# Before the farm kept its own list, the opener was the only receipt.
+		farm.knock_stones = {"day": 3, "done": {"player_2": [0]}}
+		farm._forget_a_guest([ME])
+		var saved: Dictionary = farm.farm_to_dict()
+		if farm.farm_from_dict(saved) != "":
+			return "The farm receipt did not reload."
+		var at := KnockStones.place(farm, 0, 3)
+		farm.walkers_node.stand(ME, ForageView._ground(at))
+		var turn := farm.knock_start(0, 3, 3)
+		if not turn.ok:
+			return "Another player should still be able to open the stone."
+		var stock: int = farm.stone + farm.crystal_ore
+		var answer := farm.knock_finish(turn.ticket, 0)
+		if not answer.ok or not answer.shared or farm.stone + farm.crystal_ore != stock:
+			return "The farm took a second prize for the forgotten player's stone."
+		return "" if farm.skill_xp("earthworks", ME) > 0 else "The second opener should still learn.")
+
+
 func test_save() -> String:
 	GameState.new_farm()
 	var day := GameClock.get_day_index()
@@ -235,6 +257,10 @@ func test_save() -> String:
 		data.knock_stones = bad
 		if GameState.farm_dict_problem(data) == "":
 			return "Accepted %s." % [bad]
+	for bad_paid: Variant in [null, {}, [1, 1], [4], [0.5], ["0"]]:
+		data.knock_stones = {"day": day, "done": {}, "paid": bad_paid}
+		if GameState.farm_dict_problem(data) == "":
+			return "Accepted a bad farm payment list: %s." % [bad_paid]
 	data.knock_stones = {"day": day + 1, "done": {ME: [2]}}
 	if GameState.farm_from_dict(data) != "" or not GameState.knock_stones.done.is_empty():
 		return "Tomorrow counted today."
