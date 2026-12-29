@@ -453,8 +453,12 @@ static func _box_rect(center: Vector2, half: Vector2) -> Rect2:
 
 ## A tractor turned for the step can already overlap a solid at the start.
 ## Let it leave if the solid is beside or behind it, even on a long step.
-static func may_leave_solid(start: Vector2, ahead: Vector2, solid_center: Vector2) -> bool:
-	return (solid_center - start).dot(ahead) <= 0.0
+static func may_leave_solid(start: Vector2, ahead: Vector2, solid_center: Vector2, extent: Vector2 = Vector2.ZERO) -> bool:
+	if (solid_center - start).dot(ahead) <= 0.0:
+		return true
+	# On a shallow turn away, the near face can be behind us even if the center is ahead.
+	var nearest := start.clamp(solid_center - extent, solid_center + extent)
+	return nearest != start and (nearest - start).dot(ahead) <= 0.0
 
 
 ## Everything solid on the farm that no player built, as ground rects: _yard_solids, the
@@ -487,7 +491,8 @@ static func may_sweep_off(here: Vector2, side: Vector2, middle: Vector2, half: V
 	if swept <= GolfCart.TOUCH_M:
 		return true
 	var start := GolfCart.depth(here, side, StonePieces.ROVER_HALF, center, Vector2.RIGHT, extent)
-	return start > GolfCart.TOUCH_M and swept <= start + 0.00001
+	# A small sideways overlap can hide the nose moving deeper into a corner.
+	return start > GolfCart.TOUCH_M and swept <= start + 0.00001 and may_leave_solid(here, middle - here, center, extent)
 
 
 ## The Loom turns to face the next waypoint, so its whole step is one long box.

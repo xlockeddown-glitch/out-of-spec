@@ -206,6 +206,15 @@ func test_autopilot_can_leave_a_wall_from_the_side_or_after_a_stop() -> String:
 	return problem
 
 
+func test_a_shallow_turn_away_from_a_wall_clears_the_near_face() -> String:
+	var walls: Dictionary[Vector2i, int] = {Vector2i(-31, -34): StonePieces.WALL}
+	var at := Vector2(-62.9, -67.4)
+	var next := at + Vector2.DOWN.rotated(deg_to_rad(10.0))
+	if Structures.blocks_route(at, next, {}, walls) or RoverAutopilot.crosses_wall(at, next, walls):
+		return "The tractor should be able to turn away from the west face."
+	return ""
+
+
 func test_an_overlapping_tractor_can_leave_but_not_go_deeper() -> String:
 	var walls: Dictionary[Vector2i, int] = {Vector2i.ZERO: StonePieces.WALL}
 	var at := Vector2(-0.5, 1.0)

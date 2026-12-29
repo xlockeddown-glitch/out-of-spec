@@ -157,6 +157,14 @@ func test_a_loom_turn_beside_a_fence_can_leave_but_not_drive_through_it() -> Str
 	return problem
 
 
+func test_a_loom_turn_cannot_clip_a_fence_ahead_and_to_the_side() -> String:
+	var here := Vector2.ONE - Vector2(1.75, 1.42)
+	var fences := { Vector2i.ZERO: { "kind": "fence", "rot": 0 } }
+	if not Structures.blocks_route(here, here + Vector2.RIGHT * 4.0, fences, {}):
+		return "The Loom drove through a fence corner after turning east."
+	return ""
+
+
 func test_a_loom_step_can_leave_a_wall_or_shed() -> String:
 	var here := Vector2.ONE
 	var step := Vector2.RIGHT * 0.02
