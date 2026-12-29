@@ -425,18 +425,52 @@ func test_buttons_grey_out_with_the_reason() -> String:
 	return problem
 
 
+func _park_empty_tractor(gs: GameStateScript, rover_id: String) -> void:
+	FarmCommands.guest = false
+	gs.farm_fuel_tank = 60.0
+	gs.farm_fuel_book = 60.0
+	gs.rover_fuel[rover_id] = 0.0
+	gs.park_rover(rover_id, Transform3D(Basis.IDENTITY, FarmFuel.PUMP_SPOT + Vector3(2.0, 0.0, 0.0)))
+	_stand(gs.local_player_id, FarmFuel.PUMP_SPOT + NEAR)
+
+
+func test_host_pump_signals_keep_focus_on_the_pump_button() -> String:
+	var gs: GameStateScript = _state()
+	var held: Dictionary = _hold()
+	_park_empty_tractor(gs, gs.ROVER)
+	var host: Node = CommandsScript.new()
+	host.state = gs
+	var screen: FarmPumpUI = _screen(gs, host)
+	screen.open()
+	var button: Button = screen._buttons[&"tractor_10"]
+	button.grab_focus()
+	button.pressed.emit()
+	var problem: String = ""
+	if gs.rover_fuel_liters(gs.ROVER) < 9.0 or button.disabled or not button.has_focus():
+		problem = "Pumping once must leave the host ready to pump again."
+	screen.free()
+	host.free()
+	_restore(held)
+	gs.free()
+	return problem
+
+
+func test_guest_pump_refresh_keeps_focus_on_the_pump_button() -> String:
+	return _guest_press(false)
+
+
 func test_guest_button_reaches_the_host_command() -> String:
+	return _guest_press(true)
+
+
+func _guest_press(move_to_close: bool) -> String:
 	var gs: GameStateScript = _state()
 	var held: Dictionary = _hold()
 	var guest_id: String = "player_2"
 	var guest_rover: String = gs.ensure_player_rover(guest_id)
 	gs.local_player_id = guest_id
 	gs.credits = 1000
-	gs.farm_fuel_tank = 60.0
-	gs.farm_fuel_book = 60.0
-	gs.rover_fuel[guest_rover] = 0.0
-	gs.park_rover(guest_rover, Transform3D(Basis.IDENTITY, FarmFuel.PUMP_SPOT + Vector3(2.0, 0.0, 0.0)))
-	_stand(guest_id, FarmFuel.PUMP_SPOT + NEAR)
+	_park_empty_tractor(gs, guest_rover)
 	var host: Node = CommandsScript.new()
 	host.state = gs
 	var asker: Node = CommandsScript.new()
@@ -460,16 +494,21 @@ func test_guest_button_reaches_the_host_command() -> String:
 	if button == null or button.disabled:
 		problem = "The guest's Pump 10 L button should be usable: %s" % (button.text if button != null else "missing")
 	if problem == "":
+		button.grab_focus()
 		button.pressed.emit()
-		screen._close_button.grab_focus()
+		if move_to_close:
+			screen._close_button.grab_focus()
+		screen._process(FarmPumpUI.REFRESH_S)
+		var expected: Button = screen._close_button if move_to_close else button
+		var stayed: bool = button.disabled and expected.has_focus()
 		pump_reply.emit()
 		var result := screen.find_child("Result", true, false) as Label
 		if heard.size() != 1 or heard[0][0] != &"pump_into_tractor" or heard[0][1] != [guest_rover, false]:
 			problem = "The press must ask the host to pump into the guest's tractor: %s" % [heard]
 		elif not is_equal_approx(gs.farm_fuel_tank + gs.rover_fuel_liters(guest_rover), 60.0) or gs.rover_fuel_liters(guest_rover) < 9.0:
 			problem = "The host did not pump: tank %s, tractor %s." % [gs.farm_fuel_tank, gs.rover_fuel_liters(guest_rover)]
-		elif not screen._close_button.has_focus() or button.disabled:
-			problem = "The delayed pump answer must leave focus on Close with the pump ready again."
+		elif not stayed or not expected.has_focus() or button.disabled:
+			problem = "The refresh and delayed answer must leave focus on %s." % expected.text
 		elif not result.text.begins_with("The meter said ") or not result.text.contains("went into your tractor"):
 			problem = "The screen must say what the meter said: %s" % result.text
 	if problem == "":

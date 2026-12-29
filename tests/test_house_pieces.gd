@@ -346,6 +346,38 @@ func test_the_list_and_a_right_click_tell_the_rug_from_the_chair() -> String:
 		return "")
 
 
+func test_guest_remove_move_and_right_click_send_the_piece_shown() -> String:
+	return await _rooms._in_the_house(func(house: HouseUI, wing: HouseWing) -> String:
+		GameState.house_state = House.default_state()
+		GameState.house_state["pieces"] = [_fixtures._entry(CHAIR, Vector2i(2, 2)), _fixtures._entry(RUG, Vector2i(2, 2))]
+		GameState.house_changed.emit()
+		var sent: Array = []
+		FarmCommands.guest = true
+		FarmCommands.remote = func(action: StringName, args: Array) -> String:
+			sent.append([action, args.duplicate()])
+			return ""
+		house._show_tab(HouseUI.TAB_PLACED)
+		_rooms._press(house, "piece 2,2,%d remove" % House.UNDERFOOT)
+		_rooms._press(house, "piece 2,2,0 move")
+		if not wing.placing():
+			return "MOVE did not pick up the chair."
+		wing._update_ghost(_screen(wing, Vector2i(3, 1), 0))
+		var confirm := InputEventAction.new()
+		confirm.action = &"ui_accept"
+		confirm.pressed = true
+		wing.get_viewport().push_input(confirm, true)
+		wing.start_placement("decor_shop_stool", 0)
+		await _click(wing, _screen(wing, Vector2i(2, 2), 0, 0.45), MOUSE_BUTTON_RIGHT)
+		wing.cancel_placement()
+		if sent != [
+			[&"remove_decor", [Vector3i(2, 2, House.UNDERFOOT), RUG]],
+			[&"move_decor", [Vector3i(2, 2, 0), Vector3i(3, 1, 0), 0, CHAIR]],
+			[&"remove_decor", [Vector3i(2, 2, 0), CHAIR]],
+		]:
+			return "House controls sent the wrong pieces: %s" % [sent]
+		return "")
+
+
 # --- A full house --------------------------------------------------------------------
 
 ## Only what changed is built anew, and the house still shows what the farm holds.

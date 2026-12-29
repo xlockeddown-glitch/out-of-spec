@@ -4463,7 +4463,9 @@ func _reveal_row(kind: StringName, index: int = 0) -> bool:
 
 
 func _pick_job(index: int, offer_id: String = "") -> void:
-	if not _reveal_row(&"job", index):
+	# A named offer that moved needs the host's answer, even with the phone put away.
+	var changed: bool = offer_id != "" and _hud.job_offer_id(index) != offer_id
+	if changed or not _reveal_row(&"job", index):
 		_try_accept_job(index, offer_id)
 
 
