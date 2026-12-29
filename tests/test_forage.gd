@@ -483,6 +483,22 @@ func _full_pack(world: World, farm: Node, view: ForageView, me: Vector2, figure:
 		why = "A full pack kept a find in front of a person."
 	figure.global_position = home
 	figure.visible = shown
+	# Keep the packet closer than either choice. Hide the bay's own look prompt.
+	var cart_at: Vector3 = farm._walkers._own.global_position + Vector3.RIGHT * 1.6
+	var carts := GameState.carts.duplicate()
+	GameState.carts[HOST] = {"at": Transform3D(Basis.IDENTITY, cart_at), "used": 0.0}
+	if not farm._farm_target().has("no_room") or farm.verb_target().get("cart") != HOST:
+		why = "A full stack hid the cart."
+	GameState.carts = carts
+	var bay: BramBay = farm._bram_bay
+	var parked := bay.global_position
+	var visible := bay.visible
+	bay.hide()
+	bay.global_position = cart_at
+	if not farm._farm_target().has("no_room") or farm.verb_target().get("sheet") != farm._stall:
+		why = "A full stack hid Bram's stall."
+	bay.global_position = parked
+	bay.visible = visible
 	if not farm._sand.left.has(0):
 		why = "Need a sand patch beside a full stack."
 	else:
