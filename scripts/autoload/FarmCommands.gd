@@ -790,10 +790,13 @@ func is_within_reach(action: StringName, arguments: Array, player_id: String = "
 	return _near_cell(arguments[0], stand)
 
 
-## The farm's fissure or boulder `id` is as near the player's rover as a cell must be. An unknown
-## name is left to the farm's own refusal; a rover not yet placed has no reach to hold to.
+## The farm's fissure or boulder `id` is as near the player's rover as a cell must be, with room
+## for lag. An unknown name is left to the farm's own refusal; a rover not yet placed has no reach
+## to hold to.
 func _near_ore(action: StringName, id: StringName, player_id: String) -> bool:
 	var farm: Node = _farm()
+	if not id in (GameState.FISSURES if action == &"mine_fissure" else GameState.BOULDERS):
+		return true
 	var who: String = player_id if player_id != "" else farm.local_player_id
 	var rover_id: String = _walkers().borrowed.get(who, farm.rover_for(who))
 	if farm.rover_is_away(rover_id):
@@ -802,13 +805,11 @@ func _near_ore(action: StringName, id: StringName, player_id: String) -> bool:
 		return true
 	var rover: Vector3 = farm.parked_rover_transform(rover_id).origin
 	var stand := Vector2(rover.x, rover.z)
+	var reach: float = CELL_REACH_M + CoopWalkers.LAG_SLACK_M
 	if action == &"mine_fissure":
-		var spot: int = GameState.FISSURES.find(id)
-		return spot < 0 or stand.distance_to(OreFissure.SPOTS[spot]) <= CELL_REACH_M
-	if not id in FarmBoulders.ROCKS:
-		return true
+		return stand.distance_to(OreFissure.SPOTS[GameState.FISSURES.find(id)]) <= reach
 	var gap: Vector2 = (stand - FarmBoulders.position_of(id, farm.world_seed)).abs() - FarmBoulders.half_size(id)
-	return gap.max(Vector2.ZERO).length() <= CELL_REACH_M
+	return gap.max(Vector2.ZERO).length() <= reach
 
 
 ## True when is_within_reach refused `action` because the player's rover is away, not far:

@@ -676,3 +676,20 @@ func test_pacing_in_an_area_counts_only_what_time_allows() -> String:
 	if mine.farm.skill_xp("stamina", GUEST_ID) != 0 or walked <= 0.0 or walked > 16.0:
 		return _end_with("Five seconds at 2 m/s counted %.1f m and %d XP." % [walked, mine.farm.skill_xp("stamina", GUEST_ID)])
 	return _end_with("")
+
+
+func test_steps_that_bunch_after_a_late_one_count_in_full() -> String:
+	var mine := _walkers(_host())
+	var area := WalkArea.get_area(MineCrawl.ID)
+	var start := area.cell_to_world(area.spawn_cell)
+	mine.enter_area(GUEST_ID, area.id, [start.x, start.y, start.z, 0.0, 2.0])
+	mine._area_at[GUEST_ID] = 1000
+	# 0.2 m a message at 2 m/s: the first is late, the next three arrive all but together.
+	var times: Array[int] = [1400, 1401, 1402, 1403]
+	for step: int in times.size():
+		var at: Vector3 = start + Vector3.RIGHT * 0.2 * (step + 1)
+		mine.area_walked(GUEST_ID, [at.x, at.y, at.z, 0.0, 2.0, area.id], times[step])
+	var walked: float = float(mine.farm._walk_m_left.get(GUEST_ID, 0.0))
+	if absf(walked - 0.8) > 0.02:
+		return _end_with("0.8 m walked counted %.2f m." % walked)
+	return _end_with("")

@@ -35,6 +35,8 @@ const WALK_SLACK_M: float = 0.05
 ## Late-message slack on an area move, and how near the start a guest enters [PLACEHOLDER].
 const AREA_SLACK_M: float = 1.0
 const AREA_ENTRY_M: float = 3.0
+## Room for 400 ms of a guest's lag at the fastest rover speed.
+const LAG_SLACK_M: float = 4.0
 ## Above the farm walker's run with the best meal buff (4.0 * 1.8 * 1.15 = 8.28,
 ## slice 336), for a late message.
 const BURST_MPS: float = 9.0
@@ -170,6 +172,8 @@ var finders: Dictionary[String, bool] = {}
 # The guest may still be waiting for the farm update that says the pack is flat.
 const FLAT_GRACE_MS := 4000
 var _flat_until: Dictionary[String, int] = {}
+## Metres a late message left unused, by player, up to LAG_SLACK_M.
+var _walk_spare: Dictionary[String, float] = {}
 const RIDE_TAGS := {"@board": FirstWheels.BOARD, "@scooter": FirstWheels.SCOOTER, "@electric": FirstWheels.ELECTRIC, "@trail": FirstWheels.TRAIL}
 var rolling: Dictionary[String, String] = {}
 var last_ride: Dictionary[String, String] = {}
@@ -2078,13 +2082,18 @@ func area_walked(player_id: String, pose: Array, now: int) -> void:
 				and at.distance_to(area.cell_to_world(area.spawn_cell)) <= AREA_ENTRY_M
 		if not falling and not reset and absf(float(pose[4])) > STOPPED_MPS:
 			# The 1 m of slack is for the check above. It is not walked metres.
-			_count_walk(player_id, last, at, absf(float(pose[4])) * elapsed_s + WALK_SLACK_M)
+			# Messages that bunch after a late one draw on what it did not use.
+			var allowed_m: float = float(_walk_spare.get(player_id, 0.0)) + absf(float(pose[4])) * elapsed_s + WALK_SLACK_M
+			_walk_spare[player_id] = clampf(allowed_m - Vector2(at.x - last.x, at.z - last.z).length(), 0.0, LAG_SLACK_M)
+			_count_walk(player_id, last, at, allowed_m)
 	elif not _may_enter_area(player_id, area, at, now):
 		_refuse(player_id, "an area entry at %s" % [at], now)
 		if not SideRooms.doors_of(area_id).is_empty():
 			_side_refused[player_id] = [area_id, now]
 		return
 	_side_refused.erase(player_id)
+	if not is_in_area(player_id, area_id):
+		_walk_spare.erase(player_id)
 	WalkAreaXp.walked(farm, player_id, area, at, not is_in_area(player_id, area_id), now)
 	enter_area(player_id, area_id, pose.slice(0, 5))
 	_side_ready[player_id] = _side_doors_near(area, at, [])

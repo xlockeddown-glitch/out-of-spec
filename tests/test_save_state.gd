@@ -793,6 +793,7 @@ func test_a_load_drops_a_backwards_seed_advance() -> String:
 	var gs: GameStateScript = _make_state()
 	var cell := Vector3i(1, 0, 1)
 	if not gs.till(cell) or gs.plant_crop(cell) != "":
+		gs.free()
 		return "The test needs a planted cell."
 	var crop: Variant = gs.plantings[cell]["crop_id"]
 	gs.plantings[cell]["advance"] = -1000
@@ -835,13 +836,13 @@ func test_only_a_standard_comes_back_from_oirm_certified() -> String:
 func test_a_load_never_lists_more_spools_than_are_in_stock() -> String:
 	var problems: PackedStringArray = []
 	# [ spools in stock, listed, listed after the load ]
-	for held: Array in [[0, 1, 0], [1, 0, 0], [1, 1, 1], [1, 2, 1]]:
+	for held: Array in [[0, 1, 0], [1, 0, 0], [1, 1, 1], [1, 2, 1], [-1, 1, 0]]:
 		var gs: GameStateScript = _make_state()
 		for i: int in held[1]:
 			gs._spool_species.append(&"curlyhair")
 		gs.optical_silk_spools = held[0]
 		var back: GameStateScript = _reloaded(gs)
-		if back == null or back.optical_silk_spools != held[0] or back._spool_species.size() != held[2]:
+		if back == null or back.optical_silk_spools != maxi(0, held[0]) or back._spool_species.size() != held[2]:
 			problems.append("%d in stock with %d listed should list %d." % held)
 		if back != null:
 			back.free()
@@ -861,4 +862,77 @@ func test_a_load_makes_the_main_tank_match_its_progress() -> String:
 		if back != null:
 			back.free()
 		gs.free()
+	return " ".join(problems)
+
+
+func test_a_load_trims_the_damage_marks_with_the_spools() -> String:
+	var gs: GameStateScript = _make_state()
+	for i: int in 2:
+		gs._spool_species.append(&"curlyhair")
+		gs._spool_damaged.append(true)
+	gs.optical_silk_spools = 1
+	var back: GameStateScript = _reloaded(gs)
+	gs.free()
+	if back == null:
+		return "The farm should load."
+	var got: Array = [back._spool_species.size(), back._spool_damaged.size()]
+	back.free()
+	return "" if got == [1, 1] else "Species and damage marks loaded as %s." % [got]
+
+
+func test_a_load_holds_the_main_tank_between_empty_and_ready() -> String:
+	var problems: PackedStringArray = []
+	for held: Array in [[-0.5, 0.0], [1.5, 1.0]]:
+		var gs: GameStateScript = _make_state()
+		gs.molt_progress = held[0]
+		var back: GameStateScript = _reloaded(gs)
+		if back == null or back.molt_progress != held[1]:
+			problems.append("Silk at %s should load at %s." % held)
+		if back != null:
+			back.free()
+		gs.free()
+	return " ".join(problems)
+
+
+func test_only_an_open_trip_or_the_crate_keeps_a_standard_at_oirm() -> String:
+	var gs: GameStateScript = _make_state()
+	# A trip that ended: it was closed on day 3, and nothing is waited for on day 5.
+	gs.at_oirm["humidity_generator"] = 5
+	gs.oirm_trips.append({ "standard_id": "humidity_generator", "sent_day": 1, "return_day": 3, "courier": true })
+	# A unit is no standard, whatever the trips say.
+	gs.at_oirm[GameState.HYGROMETER_ID] = 5
+	gs.oirm_trips.append({ "standard_id": GameState.HYGROMETER_ID, "sent_day": 1, "return_day": 5, "courier": true })
+	# Chet's crate is left alone, trip or none.
+	gs.at_oirm["rotary_table"] = 5
+	gs.certainty_state[ChetErrands.KEY] = { "day": 1, "sent": 1, "out": "rotary_table", "log": [], "done": 0 }
+	# put_farm(): the same repair, without the check on the made-up errands.
+	var back: GameStateScript = _make_state()
+	back.put_farm(gs.farm_to_dict())
+	var away: Array = back.at_oirm.keys()
+	gs.free()
+	back.free()
+	return "" if away == ["rotary_table"] else "Only Chet's crate should be away: %s" % [away]
+
+
+func test_a_part_or_a_guest_load_repairs_nothing() -> String:
+	var gs: GameStateScript = _make_state()
+	gs.molt_progress = 1.5
+	var problems: PackedStringArray = []
+	var part: GameStateScript = _make_state()
+	part.put_farm(gs.farm_to_dict(), { "molt_progress": 0 })
+	if part.molt_progress != 1.5:
+		problems.append("A part was repaired: %s." % part.molt_progress)
+	var held: bool = FarmCommands.guest
+	var guest: GameStateScript = _make_state()
+	FarmCommands.guest = true
+	guest.put_farm(gs.farm_to_dict())
+	FarmCommands.guest = held
+	if guest.molt_progress != 1.5:
+		problems.append("A guest repaired the host's farm: %s." % guest.molt_progress)
+	var host: GameStateScript = _make_state()
+	host.put_farm(gs.farm_to_dict())
+	if host.molt_progress != 1.0:
+		problems.append("A whole load on the host should repair: %s." % host.molt_progress)
+	for state: GameStateScript in [gs, part, guest, host]:
+		state.free()
 	return " ".join(problems)
