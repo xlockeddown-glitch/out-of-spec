@@ -249,7 +249,7 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 	return "" if farm.skill_xp("robotics", watcher.commands.state.local_player_id) == 0 else "Watcher paid."
 
 func test_save() -> String:
-	var farm := GameStateScript.new()
+	var farm: GameStateScript = GameStateScript.new()
 	farm._set_up_farm(384)
 	var why: String = _save(farm)
 	farm.free()

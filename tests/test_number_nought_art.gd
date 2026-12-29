@@ -59,7 +59,7 @@ func _check(scene: WalkAreaScene) -> String:
 	if why != "": return why
 	var drawn: Dictionary[Vector3, bool] = {}
 	for p: Vector3 in part.global_transform * points:
-		drawn[p] = true
+		drawn[p.snappedf(0.0001)] = true
 		var cell: Vector2i = scene.area.world_to_cell(p)
 		var floor_kind: String = scene.area.char_at(cell)
 		if floor_kind != WalkArea.FLOOR and not (floor_kind == WalkArea.LEDGE and p.x >= 7 and p.x <= 11 and p.z >= 3 and p.z <= 7):
@@ -138,7 +138,7 @@ func _sweep(piece: String, corners: PackedVector3Array, drawn: Dictionary[Vector
 		var bounds := AABB(corners[i], Vector3.ZERO)
 		for j: int in 3:
 			var p: Vector3 = corners[i + j]
-			if not drawn.has(p): return "Missing fitting at %s." % p
+			if not drawn.has(p.snappedf(0.0001)): return "Missing fitting at %s." % p
 			bounds = bounds.expand(p)
 		# Sweep the whole click box toward the orthographic camera. Expanding
 		# each triangle's bounds by the half-size lets one ray cover every edge.
