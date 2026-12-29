@@ -5,6 +5,8 @@ extends RefCounted
 ## No stone leaves the pit's own cells, so nobody walks into one.
 
 const SIDES: int = 7
+## Of the lower course, which is mostly in shade.
+const LOW_SIDES: int = 5
 ## A stone stops this far inside its cell, m.
 const INSIDE_M: float = 0.985
 ## How far the stones go down into the pit, and how far their feet draw back under the bank there, m.
@@ -88,19 +90,20 @@ func _side(cell: Vector2i, side: Vector2i) -> void:
 
 # A lumpy boulder: `size` is half its width along the rim and half its depth, `out` the way to the bank.
 func _stone(at: Vector3, out: Vector3, size: Vector2, high: float, dark: float = 0.0) -> void:
+	var sides: int = SIDES if dark == 0.0 else LOW_SIDES
 	var first: int = _verts.size()
 	var across := out.cross(Vector3.UP)
 	var turn: float = _rng.randf_range(0.0, TAU)
 	var lean: Vector3 = across * _rng.randf_range(-0.05, 0.05)
 	var tint: Color = Color(_area.look["wall"]).lightened(_rng.randf_range(0.10, 0.27)).lerp(Color(_area.look["floor"]), _rng.randf_range(0.0, 0.13)).darkened(dark)
 	var uneven: Array[float] = []
-	for i: int in SIDES:
+	for i: int in sides:
 		uneven.append(_rng.randf_range(0.86, 1.1))
 	var tints: Array[Color] = [tint.darkened(0.6), tint.darkened(0.22), tint, tint.lightened(0.05)]
 	for ring: int in RINGS.size() + 1:
 		var shape: Vector2 = Vector2(0.0, 0.92) if ring == 0 else RINGS[ring - 1]
-		for i: int in SIDES:
-			var angle: float = turn + TAU * (i + 0.25 * (ring % 2)) / SIDES
+		for i: int in sides:
+			var angle: float = turn + TAU * (i + 0.25 * (ring % 2)) / sides
 			var way: Vector3 = across * cos(angle) * size.x + out * sin(angle) * size.y
 			var p: Vector3 = at + way * shape.y * uneven[i] * _rng.randf_range(0.93, 1.05) + lean * shape.x
 			p.y = lerpf(-SUNK_M, high, shape.x * _rng.randf_range(0.94, 1.0)) if high < 0.1 else high * shape.x * _rng.randf_range(0.9, 1.0)
@@ -114,16 +117,16 @@ func _stone(at: Vector3, out: Vector3, size: Vector2, high: float, dark: float =
 	_normals.append(Vector3.UP)
 	_tints.append(tint.lightened(0.07))
 	for ring: int in RINGS.size():
-		for i: int in SIDES:
-			var a: int = first + ring * SIDES + i
-			var b: int = first + ring * SIDES + (i + 1) % SIDES
+		for i: int in sides:
+			var a: int = first + ring * sides + i
+			var b: int = first + ring * sides + (i + 1) % sides
 			# The back of a low stone is inside the bank, where nobody sees it.
 			if high < 0.1 and ((_verts[a] + _verts[b]) / 2.0 - at).dot(out) > (TUCK_M if ring == 0 else 0.0) + size.y * 0.6:
 				continue
-			_index.append_array([a, a + SIDES, b, b, a + SIDES, b + SIDES])
-	var top: int = first + RINGS.size() * SIDES
-	for i: int in SIDES:
-		_index.append_array([top + i, top + SIDES, top + (i + 1) % SIDES])
+			_index.append_array([a, a + sides, b, b, a + sides, b + sides])
+	var top: int = first + RINGS.size() * sides
+	for i: int in sides:
+		_index.append_array([top + i, top + sides, top + (i + 1) % sides])
 
 
 # `p` moved back into the pit's cells by the shortest way.

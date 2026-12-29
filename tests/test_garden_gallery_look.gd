@@ -242,11 +242,12 @@ func test_pit_edges() -> String:
 					var offset: Vector3 = point - area.cell_to_world(cell)
 					var out: float = offset.x * d.x + offset.z * d.y
 					var along: float = offset.z * d.x - offset.x * d.y
-					if out < 0.55 or out > 1.35 or absf(along) > 1.0:
+					# A rim mitred round the bank's own corner ends a little past its cell.
+					if out < 0.55 or out > 1.35 or absf(along) > (1.1 if out <= 1 else 1.0):
 						continue
 					if out > 1:
 						return "A pit edge protrudes into another cell."
-					var span: int = mini(3, floori((along + 1) * 2))
+					var span: int = clampi(floori((along + 1) * 2), 0, 3)
 					# Only the outer foot reaches this far toward the bank.
 					if out > 0.9 and point.y < 0:
 						var hit: Dictionary = bank.intersect_ray(Vector3(point.x, 1, point.z), Vector3.DOWN)

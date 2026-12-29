@@ -44,7 +44,8 @@ func crystal(base: Vector3, axis: Vector3, width: float) -> void:
 
 func _cut(base: Vector3, axis: Vector3, width: float) -> void:
 	var rows: Array[PackedVector3Array] = []
-	var cuts: Array[Vector2] = [  # Open below, where it stands among the stones.
+	var cuts: Array[Vector2] = [
+		Vector2(0.0, 0.0),
 		Vector2(0.0, 1.15),
 		Vector2(0.22, 1.00),
 		Vector2(0.56, 0.86),
@@ -59,7 +60,7 @@ func _cut(base: Vector3, axis: Vector3, width: float) -> void:
 			var w: float = width * cut.y * (1.0 + 0.08 * cos(j * 2.0))
 			row.append(base + axis * cut.x + Vector3(cos(angle), 0, sin(angle)) * w)
 		rows.append(row)
-	skin(rows, [DEEP_BASE, DEEP, ICE, PALE], true, MATTE, false, false, false, true)
+	skin(rows, [ROCK_FOOT, DEEP_BASE, DEEP, ICE, PALE], true, MATTE, false, false, false, true)
 
 
 # The dark rock behind the pit's boulders (PitStones), with small crystal groups that grow out between them.
