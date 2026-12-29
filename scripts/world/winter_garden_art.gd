@@ -10,10 +10,10 @@ const WOOD_DARK := Color("#6b4933")
 const WOOD_LIGHT := Color("#ba8d62")
 const TERRA := Color("#b86145")
 const TERRA_DARK := Color("#8e4531")
-const OAT := Color("#dac59d")
+const OAT := Color("#dac59e")
 const STRAW := Color("#d8b770")
 const SAGE := Color("#788f64")      # Distinct from LEAF (#68aa63) and STEM (#368572)
-const MOSS := Color("#5f754d")      # Distinct from LEAF/STEM for rubble heaps
+const MOSS := Color("#5f754e")      # Distinct from LEAF/STEM for rubble heaps
 const PLUM := Color("#7b536b")
 const DOOR_WARM := Color("#9e5d4b")
 const DOOR_TRIM := Color("#6e4437")
@@ -114,17 +114,11 @@ static func draw_wall_props(k: RoundKit) -> void:
 	k.rod(Vector3(0.30, -0.02, 0.11), Vector3(0.27, -0.16, 0.11), 0.028, TERRA, 4)
 	k.rod(Vector3(0.38, -0.02, 0.11), Vector3(0.41, -0.16, 0.11), 0.028, TERRA, 4)
 
-	# 4. West wall: coiled garden hose on a peg, straw sun hat, and wooden wall thermometer (strictly x <= -10.8).
+	# 4. West wall: coiled garden hose on a peg and wooden wall thermometer (strictly x <= -10.8).
 	k.frame = RoundKit.pose(Vector3(-11.12, 1.62, 0.25))
 	k.rod(Vector3(-0.10, 0, 0), Vector3(0.24, 0, 0), 0.04, WOOD_DARK, 4)
 	k.ring(0.26, 0.045, SAGE.darkened(0.1), Vector3(0.12, -0.24, 0), Vector3(0, 0, 90), 8)
 	k.ring(0.20, 0.042, SAGE, Vector3(0.18, -0.24, 0), Vector3(0, 0, 90), 8)
-	# Woven straw sun hat hung on a peg at (-11.12, 1.82, 1.55).
-	k.frame = RoundKit.pose(Vector3(-11.12, 1.82, 1.55))
-	k.rod(Vector3(-0.10, 0, 0), Vector3(0.20, 0, 0), 0.036, WOOD_DARK, 4)
-	k.can(0.38, 0.36, 0.05, STRAW, Vector3(0.10, 0, 0), Vector3(0, 0, -90), 8, 0)
-	k.can(0.20, 0.17, 0.14, STRAW.lightened(0.05), Vector3(0.14, 0, 0), Vector3(0, 0, -90), 6, 0)
-	k.can(0.21, 0.21, 0.045, PLUM, Vector3(0.15, 0, 0), Vector3(0, 0, -90), 6, 0)
 	# Warm greenhouse wall thermometer plaque at (-11.12, 1.72, -2.15).
 	k.frame = RoundKit.pose(Vector3(-11.12, 1.72, -2.15))
 	k.rod(Vector3(0.06, -0.29, 0), Vector3(0.06, 0.31, 0), 0.10, WOOD_LIGHT, 4)

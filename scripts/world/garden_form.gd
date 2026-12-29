@@ -103,11 +103,11 @@ func drift(bay: int) -> void:
 func bed(at: Vector3, flowers: RoundKit, mix: int) -> void:
 	frame = pose(at)
 	flowers.frame = frame
-	# Warm weathered timber bed box with blown sand banked at the corners.
-	plank(Vector3(3.88, 0.51, 3.88), Art.WOOD_DARK, Vector3.UP * 0.17, Vector3.ZERO, 0.38, 0.09)
-	plank(Vector3(3.98, 0.16, 3.98), SAND, Vector3.UP * 0.04, Vector3.ZERO, 0.06, 0.05)
+	# Warm weathered timber bed box seated firmly below ground (no floating gap at y = 0).
+	plank(Vector3(3.88, 0.58, 3.88), Art.WOOD_DARK, Vector3.UP * 0.15, Vector3.ZERO, 0.38, 0.08)
+	plank(Vector3(3.98, 0.26, 3.98), SAND, Vector3.DOWN * 0.02, Vector3.ZERO, 0.06, 0.04)
 	for i: int in 4:
-		var corner: Vector3 = Vector3(1.6, 0.02, 1.6).rotated(Vector3.UP, i * PI / 2)
+		var corner: Vector3 = Vector3(1.6, 0.0, 1.6).rotated(Vector3.UP, i * PI / 2)
 		ball(Vector3(0.74, 0.22 + 0.05 * (i % 2), 0.74), SAND, corner, Vector3.ZERO, 6)
 	# Friendlier warm-timber & cream coping rim (no teal; cream lip sits at y = 0.68 for test_furrows).
 	var rim: Array[PackedVector3Array] = []
@@ -119,36 +119,23 @@ func bed(at: Vector3, flowers: RoundKit, mix: int) -> void:
 	for i: int in [0, 1, 3]:
 		var bc: Vector3 = Vector3(1.78, 0.42, 1.78).rotated(Vector3.UP, i * PI / 2)
 		peg(0.12, 0.12, 0.16, P.BRASS, bc - Vector3.UP * 0.08, Vector3.ZERO, 5)
-	# Soft raked soil rows (SOIL & LOAM stay strictly below 0.68, LOAM spans > 0.08 m).
+	# Dug earth with 4 low rounded furrows (light LOAM top, dark SOIL side; all strictly below 0.68).
+	var ridge_h: Array[float] = [0.43, 0.57, 0.62, 0.50]
 	var field: Array[PackedVector3Array] = []
-	for z: int in 9:
+	for z: int in 17:
 		var row := PackedVector3Array()
-		for x: int in 7:
-			var y: float = 0.51 - 0.055 * cos(z * PI * 0.72) + 0.016 * sin(x * 3.5 + z + mix)
-			row.append(Vector3((x - 3) * 0.56, y, (z - 4) * 0.42))
+		var base_y: float = ridge_h[z % 4]
+		for x: int in 6:
+			var wobble: float = 0.018 * sin(x * 2.1 + z * 0.9 + mix) + 0.010 * cos(x * 3.7 - z * 0.6)
+			row.append(Vector3((x - 2.5) * 0.67, base_y + wobble, (z - 8) * 0.21))
 		field.append(row)
-	skin_from(field, [SOIL, LOAM, LOAM, SOIL], Vector3.DOWN)
-	# Low flat frost caps nestled along the rim and furrow crests (no pebble-like balls).
-	for i: int in 4:
-		var a: float = i * TAU / 4.0 + 0.55 + mix * 0.4
-		var fp := Vector3(cos(a) * 1.46, 0.545, sin(a) * 1.40)
-		ball(Vector3(0.38 + 0.06 * (i % 2), 0.085, 0.30), ICE, fp, Vector3(0, i * 28, 0), 5)
-	# Golden straw mulch wisps tucked along the sleeping soil rows.
-	for i: int in 4:
-		var sx: float = -0.95 + (i % 2) * 1.85 + 0.14 * sin(i + mix)
-		var sz: float = -0.82 + floorf(i / 2.0) * 1.62 + 0.1 * cos(i * 2.1)
-		rod(Vector3(sx - 0.20, 0.545, sz - 0.06), Vector3(sx + 0.20, 0.555, sz + 0.08), 0.022, Art.STRAW, 4)
-	# Sleeping sprouts + one rounded glass bell cloche sheltering a sprig.
+	skin_from(field, [LOAM, LOAM, SOIL, SOIL], Vector3.DOWN)
+	# Sleeping sprouts + grown plants.
 	for i: int in 9:
 		var p := Vector3(i % 3 - 1 + 0.08 * sin(i), 0.52, floorf(i / 3.0) - 1)
 		if i in [1, 3, 8]:
 			for j: int in 3:
 				_leaf(self, 0.34, 0.18, LEAF if j == 1 else STEM, p, Vector3(0, i * 33 + j * 120, 38 + j * 14))
-		if i == 3:
-			# Little frost-glass cloche hood with a wooden handle knob.
-			can(0.30, 0.24, 0.32, ICE, p + Vector3(0, 0.01, 0), Vector3.ZERO, 6, 0)
-			ball(Vector3(0.46, 0.22, 0.46), ICE, p + Vector3(0, 0.32, 0), Vector3.ZERO, 6)
-			ball(Vector3(0.11, 0.11, 0.11), Art.WOOD_DARK, p + Vector3(0, 0.44, 0), Vector3.ZERO, 4)
 		_plant(flowers, p, i + mix)
 	# Hand-made wooden plant tags with angled birch paddle and flush painted marks (no words).
 	for i: int in 2:
@@ -237,16 +224,10 @@ func door(at: Transform3D, is_front: bool = false) -> void:
 	# Brass handle.
 	tube([Vector3(0.56, 1.11, -0.66), Vector3(0.56, 1.1, -0.49),
 		Vector3(0.56, 0.77, -0.49), Vector3(0.56, 0.76, -0.66)], 0.064, P.BRASS, 5)
-	# Small character difference between house door and front door.
-	if is_front:
-		# Dried herb sprig/mini wreath above window (in SAGE & STRAW, not LEAF/STEM).
-		ring(0.18, 0.045, Art.SAGE, Vector3(0, 2.08, -0.62), Vector3(90, 0, 0), 6)
-		ball(Vector3(0.10, 0.10, 0.08), Art.STRAW, Vector3(0, 1.92, -0.58), Vector3.ZERO, 4)
-	else:
-		# Flat painted welcome mat right inside the house door (y <= 0.025) + brass hook on trim.
+	# Flat woven welcome mat right inside the house door (y <= 0.026).
+	if not is_front:
 		box(Vector3(1.18, 0.022, 0.62), Art.OAT, Vector3(0, 0.011, 0.04), Vector3.ZERO, 0.01)
 		box(Vector3(0.92, 0.026, 0.40), Art.PLUM, Vector3(0, 0.013, 0.04), Vector3.ZERO, 0.01)
-		peg(0.04, 0.03, 0.14, P.BRASS, Vector3(-0.62, 1.24, -0.64), Vector3(90, 0, 0), 5)
 
 
 func crank(at: Transform3D) -> void:
