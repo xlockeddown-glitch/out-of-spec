@@ -428,6 +428,35 @@ func test_a_seam_out_of_your_league_gives_a_reason_and_no_key() -> String:
 	return _finish("" if _scene.verb_target().get("action", &"interact") != &"" else "A seam that can be mined lost its key")
 
 
+func test_walking_to_overlapping_hazards_at_a_locked_seam() -> String:
+	await _open(2)
+	_key(KEY_F)
+	await _settle()
+	if not _out():
+		return _finish("Could not walk to the hazards.")
+	var cell: Vector2i = _seam(2).cell
+	var at := TunnelRock.at(cell)
+	var layout := ZoneDepth.local_layout.duplicate()
+	ZoneDepth.local_layout = layout
+	layout.rockfalls = [{"id": "r0", "cell": cell, "shored": false}]
+	layout.bad_air = {"id": "a0", "cell": cell, "cleared": false}
+	layout.charges = [{"id": "c0", "cell": cell, "safe": false}]
+	_walk_to(at)
+	if _verb() != "Shore it up" or _scene.verb_target().get("action") != &"interact":
+		return _finish("A rockfall should come first at the seam. Got " + _verb())
+	layout.rockfalls[0].shored = true
+	_walk_to(at)
+	if _verb() != "Run a fan (%d held)" % GameState.mine_fans or _scene.verb_target().get("action") != &"interact":
+		return _finish("Bad air should come before the charge. Got " + _verb())
+	layout.bad_air.cleared = true
+	_walk_to(at)
+	if _verb() != "Make the old charge safe":
+		return _finish("The charge should come before the locked seam. Got " + _verb())
+	layout.charges[0].safe = true
+	_walk_to(at)
+	return _finish("" if _scene.verb_target().get("action") == &"" else "The locked seam should be left without a key.")
+
+
 func test_a_seam_you_cannot_mine_hides_nothing_you_can_use() -> String:
 	await _open(3)
 	var layout: Dictionary = ZoneDepth.local_layout
