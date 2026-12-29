@@ -259,7 +259,7 @@ func local_refusal(action: StringName, arguments: Array = []) -> String:
 		return _bad_request(action, checked)
 	if not remote.is_valid():
 		return "Not connected to the host."
-	if action in [&"stop_pitch", &"hut_leave", &"coffee_shift", &"npc_conversation", &"npc_prompt", &"pole_cancel", &"fish_cancel", &"mine_cancel", &"cook_cancel", &"snow_cancel", &"mug_cancel", &"egg_cancel", &"knock_cancel", &"shape_cancel", &"forage_cancel", &"tame_step", &"tame_cancel"]:
+	if action in [&"stop_pitch", &"stop_kite", &"hut_leave", &"coffee_shift", &"npc_conversation", &"npc_prompt", &"pole_cancel", &"fish_cancel", &"mine_cancel", &"cook_cancel", &"snow_cancel", &"mug_cancel", &"egg_cancel", &"knock_cancel", &"shape_cancel", &"forage_cancel", &"tame_step", &"tame_cancel"]:
 		return ""
 	# A second press before the answer must not act twice.
 	if _waiting_side.has(_side_key(action, arguments)) if action in SIDE_ACTIONS else _waiting:

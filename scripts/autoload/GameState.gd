@@ -23916,6 +23916,8 @@ func tame_finish(quality: int, player_id: String = "") -> Dictionary:
 		return {"ok": false, "reason": "That score or time doesn't fit."}
 	var remaining: int = TamingBar.duration_ms(play.style, play.mode) - age
 	if remaining > 100:
+		if who != HOST_PLAYER_ID:
+			play.retry_ms = maxi(CoopSession.answer_timeout_ms, 0)
 		return {"ok": false, "reason": "Give it a moment.", "wait_ms": remaining}
 	_taming.erase(who)
 	var species: String = play.species

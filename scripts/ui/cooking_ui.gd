@@ -671,7 +671,7 @@ func _eat(dish_id: String) -> void:
 	var eater: String = _pid()
 	_waiting = FarmCommands.guest
 	var answer: Variant = await FarmCommands.request(&"eat_dish", [dish_id])
-	if str(answer) == "":
+	if not FarmCommands.guest and str(answer) == "":
 		MealBuffs.apply_dish(eater, dish_id)
 	if serial != _serial:
 		return
