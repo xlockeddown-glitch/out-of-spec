@@ -136,4 +136,5 @@ func clear_spot(at: Vector2, world: int, finds: Array, homes: Array) -> bool:
 		_kept[world] = FarmBorders.keep_clear(world)
 	var kept: Dictionary[Vector2i, bool] = _kept[world]
 	return FarmEdges._cell_open(Terrain.cell_at(at), kept) and FarmBorders.open_ground(world).is_free(at, 0.9, {}) \
+			and not GameState.Castles.by_sand(at) and not GolfCart.SITE.has_point(Terrain.cell_at(at)) \
 			and not (finds + homes).any(func(row: Dictionary) -> bool: return at.distance_to(row.at) < 4)

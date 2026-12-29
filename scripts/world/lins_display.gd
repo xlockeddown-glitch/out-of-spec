@@ -43,7 +43,7 @@ static func spots(world: int, day: int) -> Array[Vector2]:
 	if _key == [world, day]:
 		return _spots
 	var taken := MugTrays._sites(world, day).duplicate()
-	for row: Array in MugTrays.POINTS + EggRuns.POINTS:
+	for row: Array in MugTrays.POINTS + EggRuns.POINTS + WashLine.POINTS:
 		taken.append_array(row)
 	taken.append_array([SurveyNails.POST, SurveyNails.BOARD, LandMeasure.AIRLOCK, Vector2(21.2, 1.6), Vector2(-37, 18.6)])
 	var ground := FarmBorders.open_ground(world)

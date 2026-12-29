@@ -4,7 +4,7 @@ extends RefCounted
 const FarmSpots := preload("res://scripts/world/farm_spots.gd")
 const COUNT := 4
 # The nearest open cells: paths and the dome take the ground right under the panes.
-const WINDOWS := [Vector2(23, 25), Vector2(21, 27)]
+const WINDOWS := [Vector2(23, 27), Vector2(21, 27)]
 static var _traffic: Dictionary[Vector2i, bool] = {}
 static var _key: Array = []
 static var _sites: Array[Vector2] = []
@@ -54,7 +54,7 @@ static func spots(world: int, day: int) -> Array[Vector2]:
 		var at: Vector2 = WINDOWS[(roll + i) % WINDOWS.size()]
 		var cell := Terrain.cell_at(at)
 		if cell in paths and cell not in ground.dressing and cell not in _traffic and not FarmSpots.near(taken, at, 4) \
-				and not DrawnPaths.on_drawn_path(at, 0.96) and ground.is_free(at, 0.4, {}):
+				and not DrawnPaths.on_drawn_path(at, 0.96) and ground.is_free(at, 0.96, {}):
 			deck.append(at)
 	for at: Vector2 in FarmSpots.shuffled("trays", world, day):
 		if Terrain.cell_at(at) not in _traffic:

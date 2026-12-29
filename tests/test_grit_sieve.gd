@@ -132,6 +132,16 @@ func _turns(farm: GameStateScript, finds: Array[Dictionary]) -> String:
 		if not live.ok or farm.grit_finish(live.ticket, 0).ok or farm.grit_start(0, 3, 0).ok:
 			return "Started or finished off foot."
 		pair[0].erase(ME)
+	# Rolling off with the pan open loses the turn, even with the right answer.
+	var held_turn := farm.grit_start(0, 3, 0)
+	if not held_turn.ok:
+		return "No turn to roll away from."
+	farm._grit_turns[ME].from = 0
+	var answer: int = farm._grit_turns[ME].picks
+	w.rolling[ME] = "trail"
+	if farm.grit_finish(held_turn.ticket, answer).ok or ME in farm._grit_turns or farm.skill_xp("earthworks", ME):
+		return "Finished while rolling."
+	w.rolling.erase(ME)
 	farm._fish_bites[ME] = {}
 	if farm.grit_start(0, 3, 0).ok:
 		return "Hands were busy."

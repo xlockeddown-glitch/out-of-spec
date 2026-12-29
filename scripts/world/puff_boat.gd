@@ -62,7 +62,7 @@ static func place(farm: Node, slot: int, day: int) -> Vector2:
 		return Vector2.INF
 	var choices := banks(slot)
 	var paths := SurveyNails.paths(farm)
-	var sites := MugTrays._sites(farm.world_seed, day) + SurveyNails.spots(farm, day)
+	var sites := MugTrays._sites(farm.world_seed, day) + SurveyNails.spots(farm, day) + LinsDisplay.spots(farm.world_seed, day)
 	var ground := FarmBorders.open_ground(farm.world_seed)
 	var start := ZoneDepth.stream(farm.world_seed, "basket", slot, day)
 	for i: int in choices.size():

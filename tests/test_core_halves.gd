@@ -167,6 +167,17 @@ func _turns(farm: GameStateScript, _finds: Array[Dictionary]) -> String:
 		if farm.core_start(0, 3, 0).ok:
 			return "Started while driving or indoors."
 		seat.erase(ME)
+	# Pressing on the trail steps the rider off; rolling off again loses the turn.
+	walkers.rolling[ME] = "trail"
+	var stepped := farm.core_start(0, 3, 0)
+	if not stepped.ok or ME in walkers.rolling:
+		return "Did not step off to hold a core."
+	farm._core_turns[ME].from = 0
+	var right := _answer(CoreRoll.deal(384, 3, 0, stepped.level, stepped.mode))
+	walkers.rolling[ME] = "trail"
+	if farm.core_finish(stepped.ticket, right).ok or ME in farm._core_turns or farm.skill_xp("earthworks", ME):
+		return "Finished while rolling."
+	walkers.rolling.erase(ME)
 	farm._fish_bites[ME] = {}
 	if farm.core_start(0, 3, 0).ok:
 		return "Started with full hands."

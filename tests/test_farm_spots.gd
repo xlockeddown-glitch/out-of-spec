@@ -2,14 +2,19 @@ extends "res://tests/coop_farm.gd"
 
 ## Every small farm game deals its spots each day. No two games may share ground.
 
-func test_no_two_games_share_ground() -> String:
+const FarmSpots := preload("res://scripts/world/farm_spots.gd")
+
+func _bare_farm() -> void:
 	LayoutSweep._fixed_cells = {}
 	SurveyNails._fixed = {}
 	SurveyNails._last = []
 	GameState.new_farm()
+
+func test_no_two_games_share_ground() -> String:
+	_bare_farm()
 	var games: Array = [KnockStones, LinsDisplay, PollenPuffs, PuffBoat, WashLine, FrostZippers, CoreHalves,
-		AsteriskSays, DewTrays, GritSieve, RabbitCrossing, SayAgainChet]
-	for world: int in [0, 1, 13, 21, 39, 384]:
+		AsteriskSays, DewTrays, GritSieve, RabbitCrossing, SayAgainChet, MugTrays, EggRuns]
+	for world: int in range(39) + [384]:
 		GameState.world_seed = world
 		for day: int in [0, 1, 3, 8]:
 			var used: Array[Array] = []
@@ -25,8 +30,29 @@ func test_no_two_games_share_ground() -> String:
 							return "Seed %d day %d: %s at %s shares ground with %s at %s." % [world, day,
 								game.resource_path.get_file(), at, other[0].resource_path.get_file(), other[1]]
 					used.append([game, at])
-				# The games dealt from the shared ground always show every spot.
-				if game in [FrostZippers, CoreHalves, AsteriskSays, DewTrays, GritSieve, RabbitCrossing, SayAgainChet] \
-						and placed < game.COUNT:
+				# Every game here shows every spot on a bare farm, but a wash line may find no level ring.
+				var want: int = 2 if game == WashLine else (0 if game in [KnockStones, LinsDisplay] else game.COUNT)
+				if placed < want:
 					return "Seed %d day %d: %s placed %d." % [world, day, game.resource_path.get_file(), placed]
+	return ""
+
+func test_a_moved_puff_keeps_off_the_other_games() -> String:
+	_bare_farm()
+	for world: int in [0, 1, 13, 21, 39, 384]:
+		GameState.world_seed = world
+		for day: int in [0, 3]:
+			var shared: Array[Vector2] = FarmSpots.before(&"radio", world, day)
+			shared.append_array(SayAgainChet.spots(world, day))
+			for slot: int in PollenPuffs.COUNT:
+				var home := PollenPuffs.place(GameState, slot, day)
+				var cell := Terrain.cell_at(home)
+				GameState.dug[cell] = 1
+				var moved := PollenPuffs.place(GameState, slot, day)
+				GameState.dug.erase(cell)
+				if not moved.is_finite() or moved == home:
+					return "Seed %d day %d: puff %d did not move." % [world, day, slot]
+				if FarmSpots.near(shared, moved, FarmSpots.APART_M):
+					return "Seed %d day %d: puff %d moved onto another game at %s." % [world, day, slot, moved]
+				if PollenPuffs.place(GameState, slot, day) != home:
+					return "Seed %d day %d: puff %d did not come back." % [world, day, slot]
 	return ""

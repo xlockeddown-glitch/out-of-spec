@@ -1,6 +1,7 @@
 class_name PollenPuffs
 extends RefCounted
 
+const FarmSpots := preload("res://scripts/world/farm_spots.gd")
 const COUNT := 4
 const GOAL := 5
 const WAIT := 180
@@ -13,6 +14,8 @@ const Mode := MinigameSettings.Mode
 const CORNERS := [Vector2(-13, -13), Vector2(13, -13), Vector2(-13, 13), Vector2(25, 13)]
 static var _key: Array = []
 static var _places: Dictionary[int, Vector2] = {}
+static var _home_key: Array = []
+static var _homes: Dictionary[int, Vector2] = {}
 static var _traffic: Dictionary[Vector2i, bool] = {}
 
 static func deal(world: int, day: int, slot: int, level: int) -> Dictionary:
@@ -94,8 +97,31 @@ static func site(farm: Node, slot: int, day: int) -> Vector2:
 		_key = key.duplicate(true)
 		_places.clear()
 	if slot not in _places:
-		_places[slot] = _search(farm, slot, day)
+		var found := _search(farm, slot, day)
+		# The shared games ask where the puffs sit on a bare farm, which replaces the cache.
+		if key != _key:
+			_key = key.duplicate(true)
+			_places.clear()
+		_places[slot] = found
 	return _places[slot]
+
+# Where a puff sits on a bare farm. The shared games already keep off this one.
+static func _home(world: int, day: int, slot: int) -> Vector2:
+	if _home_key != [world, day]:
+		_home_key = [world, day]
+		_homes.clear()
+	if slot not in _homes:
+		var bare: Node = GameState.get_script().new()
+		bare.world_seed = world
+		_homes[slot] = _search(bare, slot, day, false)
+		bare.free()
+	return _homes[slot]
+
+# Every spot, spares included, that was dealt around the bare puffs.
+static func _shared(world: int, day: int) -> Array[Vector2]:
+	var out := FarmSpots.before(&"radio", world, day)
+	out.append_array(SayAgainChet.spots(world, day))
+	return out
 
 static func place(farm: Node, slot: int, day: int) -> Vector2:
 	var at := site(farm, slot, day)
@@ -118,7 +144,7 @@ static func cart_timed_out(farm: Node, turn: Dictionary) -> bool:
 	var now := Time.get_ticks_msec()
 	return now - int(turn.get_or_add("cart_since", now)) >= CART_GRACE_MS
 
-static func _search(farm: Node, slot: int, day: int) -> Vector2:
+static func _search(farm: Node, slot: int, day: int, moving := true) -> Vector2:
 	if _traffic.is_empty():
 		_lanes()
 	var sites: Array[Vector2] = MugTrays._sites(farm.world_seed, day).duplicate()
@@ -131,9 +157,11 @@ static func _search(farm: Node, slot: int, day: int) -> Vector2:
 	var paths := SurveyNails.paths(farm)
 	var ground := FarmBorders.open_ground(farm.world_seed)
 	var span := goal(deal(farm.world_seed, day, slot, 1), 0)
+	var home := _home(farm.world_seed, day, slot) if moving else Vector2.INF
+	var shared: Array[Vector2] = []
 	var corner: Vector2 = CORNERS[slot]
 	# Check the two ends as well as the pot, even before the breeze can turn.
-	for ring: int in 16:
+	for ring: int in 24:
 		for x: int in range(-ring, ring + 1):
 			for z: int in range(-ring, ring + 1):
 				if maxi(absi(x), absi(z)) != ring:
@@ -143,6 +171,11 @@ static func _search(farm: Node, slot: int, day: int) -> Vector2:
 					continue
 				if _open(farm, at, paths, ground, sites) and _open(farm, at + span, paths, ground, sites) \
 						and _open(farm, at - span, paths, ground, sites):
+					if moving and at != home:
+						if shared.is_empty():
+							shared = _shared(farm.world_seed, day)
+						if FarmSpots.near(shared, at, FarmSpots.APART_M):
+							continue
 					return at
 	return Vector2.INF
 

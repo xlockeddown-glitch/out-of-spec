@@ -327,7 +327,7 @@ func _process(_delta: float) -> void:
 	_rest = _rest and Pads.is_anything_down()
 	var now := Time.get_ticks_msec()
 	var who := GameState.local_player_id
-	var foot: Variant = GameState.tunnel_actor(who, Vector3.INF)
+	var foot: Variant = GameState.tunnel_actor(GameState.local_player_id, Vector3.INF)
 	if _day != GameClock.get_day_index() or not CoopWalkers.is_in_zone(who, WobbleStack.ZONES[_slot]) or foot == null \
 			or _at.distance_to(foot) > WobbleStack.REACH or (_pending and now - _began >= WobbleStack.WAIT * 1000):
 		close("The stones can wait." if _pending else "")
