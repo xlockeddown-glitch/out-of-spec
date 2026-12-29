@@ -3009,11 +3009,12 @@ func _refresh_relay_hud() -> void:
 
 ## "[ lowers and ] raises" (or the pad buttons): which key moves the set point which way.
 static func set_point_keys_text() -> String:
-	return "%s lowers and %s raises" % [Controls.prompt(&"setpoint_down"), Controls.prompt(&"setpoint_up")]
+	return "%s lowers and %s raises the set point. Even a moment outside the moisture band cuts the price for good." % [
+		Controls.prompt(&"setpoint_down"), Controls.prompt(&"setpoint_up")]
 
 
 func _on_soil_tilled(cell: Vector3i) -> void:
-	_hud.push_log("Tilled cell (%s, %s). %s again plants %s (%s CR seed%s); %s changes the seed; %s its starting set point." % [
+	_hud.push_log("Tilled cell (%s, %s). %s again plants %s (%s CR seed%s). %s changes the seed. %s" % [
 		SP811.integer(cell.x), SP811.integer(cell.z), Controls.prompt(&"rover_till"), GameState.crop_name(GameState.current_seed()),
 		SP811.integer(GameState.seed_cost(GameState.current_seed())),
 		ElevatorLasts.price_words(GameState.elevator_state, GameState.current_seed()), Controls.prompt(&"cycle_seed"),
@@ -3037,7 +3038,7 @@ func _on_tilled_cell_used(cell: Vector3i, seed_id: String, offset_steps: int, sh
 		_hud.push_log("HARVESTED %s, %s.%s" % [GameState.crop_name(entry["crop_id"]), grade, "" if FarmCommands.guest
 			else " Bin: %s items for Lin at Bram's bay." % SP811.integer(GameState.harvest_bin.size())])
 	elif GameState.plantings.has(cell):
-		_hud.push_log(GameState.crop_status_text(cell) + ". %s the set point." % set_point_keys_text())
+		_hud.push_log(GameState.crop_status_text(cell) + ". " + set_point_keys_text())
 	else:
 		var why: String = GameState.field_problem(cell)
 		if why != "":
@@ -3047,9 +3048,7 @@ func _on_tilled_cell_used(cell: Vector3i, seed_id: String, offset_steps: int, sh
 		if not is_inside_tree():
 			return
 		if problem.is_empty():
-			# A guest may hear back before the planting reaches it.
-			_hud.push_log("PLANTED " + (GameState.crop_status_text(cell) if GameState.plantings.has(cell)
-				else GameState.crop_name(seed_id)))
+			_hud.push_log("PLANTED " + GameState.planting_reply(cell, seed_id))
 		else:
 			_hud.push_log("PLANT FAILED: " + problem, true)
 

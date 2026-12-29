@@ -99,6 +99,7 @@ var _told_gate: bool = false
 ## Today's mood over this floor, in the zones that have them.
 var _mood: ZoneMood
 var _was_on_foot: bool = false
+var _showing_lamp: bool = false
 ## The day this player got out.
 var _foot_day: int = 0
 ## Why this player is aboard again, not yet said, and since when. A scene about to be
@@ -348,9 +349,12 @@ func _actor_at() -> Vector3:
 func _track_walker() -> void:
 	_check_walker_return()
 	if not CoopWalkers.asking:
-		if _on_foot() and not _was_on_foot:
+		var walking: bool = _on_foot()
+		if walking != _showing_lamp:
+			_show_lights()
+		if walking and not _was_on_foot:
 			_foot_day = GameClock.get_day_index()
-		_was_on_foot = _on_foot()
+		_was_on_foot = walking
 
 
 ## Trip zones share a clock, a walker and a gate that only the tractor can use.
@@ -1458,7 +1462,8 @@ func _lamp_on() -> bool:
 
 
 func _show_lights() -> void:
-	_hud.set_lights(_lamp_on() if _on_foot() else GameState.rover_lights)
+	_showing_lamp = _on_foot()
+	_hud.set_lights(_lamp_on() if _showing_lamp else GameState.rover_lights, true, _showing_lamp)
 
 
 func _toggle_lights() -> void:

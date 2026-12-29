@@ -149,6 +149,9 @@
         { "id": "read", "text": "On foot, walk up to the soil probe just south of the plot and look at what it says.", "prompt": "interact",
           "check": "counter", "counter": "read_probe" }
       ],
+      "endings": [
+        { "id": "planted", "when": "flag", "flag": "has_plantings", "phone": "npcs/lin/quests/read_the_probe_planted" }
+      ],
       "rewards": { "credits": 25, "lab_xp": 25, "phone": "npcs/lin/quests/read_the_probe_done" }
     },
     {

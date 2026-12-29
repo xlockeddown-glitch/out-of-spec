@@ -158,6 +158,43 @@ func test_jobs_taken_on_day_one_stay_open_and_finish_on_day_three() -> String:
 		return "" if _done(gs, "first_water") else "A job taken on day 1 would not finish on day 3.")
 
 
+func test_an_empty_probe_pays_once_and_lin_asks_for_another_look() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		var before: int = gs.credits
+		var start: int = gs.phone_log.size()
+		if gs.soil_probe_text() != "Nothing planted to read." or gs.read_probe(HOST) != "":
+			return "The empty probe should still count."
+		gs.update_quests()
+		var lines: String = "\n".join(gs.phone_log.slice(start))
+		if not _done(gs, "read_the_probe") or gs.credits != before + 25 or not lines.contains("LIN: Nothing planted yet? Look again after you plant"):
+			return "Lin should pay once and ask for a look after planting: " + lines
+		gs.till(CELL, HOST)
+		if gs.plant_crop(CELL) != "" or not gs.soil_probe_text().begins_with("1 plot"):
+			return "The second look needs a reading."
+		gs.update_quests()
+		before = gs.credits
+		gs.read_probe(HOST)
+		gs.update_quests()
+		return "" if gs.credits == before and "\n".join(gs.phone_log).count("QUEST DONE: Read the Probe") == 1 \
+			else "Looking again paid for Read the Probe twice.")
+
+
+func test_lin_answers_the_first_read_of_a_planted_plot() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		gs.till(CELL, HOST)
+		if gs.plant_crop(CELL) != "" or not gs.soil_probe_text().begins_with("1 plot"):
+			return "The first look needs a planted plot."
+		gs.update_quests()
+		var start: int = gs.phone_log.size()
+		if gs.read_probe(HOST) != "":
+			return "The planted probe should count."
+		gs.update_quests()
+		var lines: String = "\n".join(gs.phone_log.slice(start))
+		if not _done(gs, "read_the_probe") or not lines.contains("LIN: That is what it says.") or lines.contains("Look again after you plant"):
+			return "Lin should question the reading on the planted plot: " + lines
+		return "")
+
+
 func test_each_step_completes_by_its_check() -> String:
 	return _run(func(gs: GameStateScript) -> String:
 		var commands: Node = _commander(gs)

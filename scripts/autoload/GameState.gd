@@ -2400,6 +2400,9 @@ func farm_to_dict() -> Dictionary:
 			out.credits += play.cost
 			out.player_pets[who].days.erase(Pets.daily_key("tame", play.species))
 	_save_elevator_air(out["cold_since"])
+	# Only the host needs pending bills. Guests get the phone lines at dawn.
+	if not _rescue_notes.is_empty():
+		out["pending_rescue_notes"] = _rescue_notes.duplicate()
 	# FarmSync reads saved_to_dict directly and still sees the actual truck.
 	if not _coffee_shifts.is_empty():
 		out["coffee_truck"] = CoffeeTruck.placed(GameClock.elapsed_days)
@@ -2469,6 +2472,10 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 			return "'%s' is missing or not an integer." % key
 	if typeof(data.get("sensors")) != TYPE_DICTIONARY:
 		return "'sensors' is missing or not a dictionary."
+	if data.has("pending_rescue_notes"):
+		var notes: Variant = data["pending_rescue_notes"]
+		if not notes is Array or not notes.all(func(note: Variant) -> bool: return note is String):
+			return "'pending_rescue_notes' must be a list of phone lines."
 	for field: String in SAVED_FIELDS + SAVED_LATER if came.is_empty() else came.keys():
 		if field in ["world_seed", "rng_state", "sensors"]:  # not saved by name: read on their own
 			continue
@@ -3459,7 +3466,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	_campers.clear()
 	_car_sleepers.clear()
 	_tea_company.clear()
-	_rescue_notes.clear()
+	_rescue_notes.assign(data.get("pending_rescue_notes", []))
 	if not trip_on_foot:
 		_ore_at_entry = -1
 	zone_heat_trip = false
@@ -9266,6 +9273,8 @@ func _age_structures() -> void:
 
 
 func _on_day_started(day: int) -> void:
+	# Even the first reward can open the board. Wait for the audit to settle it.
+	_morning = true
 	if int(fish_market.get("day", day)) < day:
 		fish_market.clear()
 		fish_market_changed.emit()
@@ -9367,7 +9376,6 @@ func _on_day_started(day: int) -> void:
 	_finish_robot_builds(day)
 	_hold_relay_lock()
 	_note_holdover_lapses(day)
-	_morning = true
 	# Odalys's night bench is done before Vance lands; what it says comes after his lines.
 	_rescue_notes.append_array(TransferCase.dawn(self, day))
 	_rescue_notes.append_array(FormC1.dawn(self, day))
@@ -20542,6 +20550,19 @@ func sell_harvest_to_lin(player_id: String = "") -> int:
 	return total
 
 
+## A guest can hear that a seed went in before the planting reaches the phone.
+func planting_reply(cell: Vector3i, seed_id: String) -> String:
+	if plantings.has(cell):
+		return crop_status_text(cell)
+	return crop_name(seed_id) + _watering_problem()
+
+
+func _watering_problem() -> String:
+	if is_tagged(SOIL_PROBE_ID):
+		return ", not growing. Water is off. " + TagOut.refusal(self, SOIL_PROBE_ID).trim_suffix(".")
+	return ", not growing: the cistern is empty" if cistern_liters <= 0.0 else ""
+
+
 ## One line on the crop in `cell`, for the phone.
 func crop_status_text(cell: Vector3i) -> String:
 	var planting: Dictionary = plantings.get(cell, {})
@@ -20552,8 +20573,10 @@ func crop_status_text(cell: Vector3i) -> String:
 		else "day %s of %s" % [SP811.integer(int(planting["days_grown"])), SP811.integer(int(spec.get("growth_days", 1)))])
 	if Glitches.is_square(self, cell, GameClock.get_day_index()):
 		stage += ", with corners (%s)" % Glitches.why(self, SOIL_PROBE_ID, GameClock.get_day_index()) # [PLACEHOLDER]
-	if cistern_liters <= 0.0 and not is_crop_ready(cell):
-		stage += ", not growing: the cistern is empty"
+	if not is_crop_ready(cell):
+		stage += _watering_problem()
+	if planting.get("out_today", false) or int(planting.get("out_of_band_days", 0)) > 0:
+		stage += ". OFF SPEC. The soil left its moisture band. Lin will pay less"
 	return "%s, %s. Irrigation set point %s %%, target %s %%" % [
 		crop_name(planting["crop_id"]), stage,
 		SP811.number(float(planting["setpoint"]) * 100.0, 0),
