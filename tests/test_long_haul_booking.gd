@@ -575,20 +575,65 @@ func test_a_haul_never_advances_deimos_survey() -> String:
 		gs.update_quests([HOST], false)
 		if not survey.steps_done.is_empty():
 			problems.append("Booking %s counted as booking Deimos." % place)
-		# An old survey with one night already counted must keep just that night.
-		gs._count_quest_action(HOST, gs.EXPEDITION_BOOKED)
-		gs.update_quests([HOST], false)
-		gs._count_quest_action(HOST, Camp.EXPEDITION_NIGHT_COUNT)
-		gs.update_quests([HOST], false)
 		gs.camp_supplies = 1
 		gs._camp_night(HOST, Camp.EXPEDITION_NIGHT_COUNT, false, true)
 		gs.update_quests([HOST], false)
-		if gs.camp_supplies != 0 or gs.action_count(Camp.EXPEDITION_NIGHT_COUNT, HOST) != 2:
+		if gs.camp_supplies != 0 or gs.action_count(Camp.EXPEDITION_NIGHT_COUNT, HOST) != 1:
 			problems.append("A night on %s still costs a supply and counts as a night away." % place)
-		if survey.steps_done != ["book"] or survey.shown.get("nights") != 1:
+		if not survey.steps_done.is_empty() or gs.action_count("deimos_night", HOST) != 0:
 			problems.append("The night on %s changed Deimos Survey: %s" % [place, survey])
 		_done(gs)
 	return "\n".join(problems)
+
+
+# Keep the old night shown above the survey's base once, even if it was on the Belt. New haul nights add nothing.
+const OLD_SURVEY: Dictionary = {
+	"camp_supplies": 2, "camps_open": ["deimos"],
+	"action_counts": {HOST: {
+		"reached_asteroid_belt": {"count": 2, "xp": 0}, "expedition_booked": {"count": 2, "xp": 0},
+		"expedition_night": {"count": 2, "xp": 0}}},
+	"player_quest_state": {HOST: {"deimos_survey": {
+		"accepted": 3, "steps_done": ["book"], "players": [HOST], "done": -1, "carried": {},
+		"base": {"book": 1, "nights": 1, "home": 0}, "shown": {"book": 1, "nights": 1}}}},
+}
+
+
+func test_an_old_survey_keeps_its_shown_night_and_pays_once() -> String:
+	var gs: GameStateScript = _state()
+	GameClock.elapsed_days = 6.0
+	var problem: String = _resume_survey(gs, gs.farm_to_dict().merged(OLD_SURVEY, true))
+	_done(gs)
+	return problem
+
+
+func _resume_survey(gs: GameStateScript, old: Dictionary) -> String:
+	for moon: String in [PLACE, Shuttle.DEIMOS]:
+		var problem: String = gs.farm_from_dict(bytes_to_var(var_to_bytes(old)))
+		if problem != "":
+			return "Loading the survey: " + problem
+		gs.update_quests_on_load()
+		var survey: Dictionary = gs.player_quest_state[HOST][gs.EXPEDITION_QUEST]
+		if survey.steps_done != ["book"] or survey.shown.get("nights") != 1:
+			return "Reload changed the one night shown: %s" % [survey]
+		gs._fly_party([HOST], moon, GameClock.elapsed_days + 3.0, true)
+		if gs._camp_night(HOST, Camp.EXPEDITION_NIGHT_COUNT, false, true) != "":
+			return "The night on %s was refused." % moon
+		gs.update_quests([HOST], false)
+		var nights: int = 2 if moon == Shuttle.DEIMOS else 1
+		if survey.shown.get("nights") != nights or ("nights" in survey.steps_done) != (nights == 2) or gs.xp_certificates_given != 0:
+			return "Wrong survey progress before leaving %s: %s" % [moon, survey]
+		GameClock.elapsed_days += 3.0
+		gs._end_due_trips()
+		gs.update_quests([HOST], false)
+		old = gs.farm_to_dict()
+	if not QuestEngine.is_done(gs, gs.EXPEDITION_QUEST, HOST) or gs.held_xp_certificates(HOST) != {"deimos_survey#1": 40}:
+		return "Coming home should pay one survey certificate."
+	if gs.farm_from_dict(old) != "":
+		return "The finished survey did not reload."
+	gs.update_quests_on_load()
+	if gs.player_quest_state[HOST] != old.player_quest_state[HOST] or gs.xp_certificates_given != 1 or gs.xp_certificates != old.xp_certificates:
+		return "Reloading changed the finished survey or paid it again."
+	return ""
 
 
 func test_a_haul_is_never_credited_as_a_finished_expedition() -> String:

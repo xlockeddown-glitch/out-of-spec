@@ -58,7 +58,7 @@ const BACK: String = "Back"
 const SAFE: String = "safe"
 ## Each entry is the button that opened a page. More can also extend a long gift list.
 var _path: Array[String] = []
-var _gift_sent: bool = false
+var _gift_uncertain: bool = false
 var _picking_gift: bool:
 	get: return GIFT in _path
 var _picking_show: bool:
@@ -507,8 +507,6 @@ func _turn(page: String) -> String:
 		_return_to = _path.pop_back()
 	else:
 		_path.append(page)
-		if page == GIFT:
-			_gift_sent = false
 		# A second press must not spend today's gift or turn, buy, or take an offer.
 		_return_to = SAFE if page == MORE else BACK
 	return ""
@@ -626,8 +624,8 @@ func _ask_hullabaloo(speaker: String) -> String:
 
 
 func _give(item_id: String) -> String:
-	_gift_sent = true
 	var problem: String = await FarmCommands.request(&"npc_gift", [npc_id, item_id])
+	_gift_uncertain = problem in [FarmCommands.MAYBE_DONE_TEXT, ZonePresence.NO_ANSWER]
 	if problem == "" and not _closing and is_inside_tree():
 		_path.clear()
 		# A second press must not answer whatever the talk goes on with.
@@ -669,7 +667,7 @@ func _refresh() -> void:
 		_left_dome = true
 	if _left_dome:
 		_release()
-		if _picking_gift and not _gift_sent:
+		if _picking_gift and not _gift_uncertain:
 			_reply = GIFT_KEPT_LINE
 		_path.clear()
 		_speak(TIME_UP_LINE if _time_up else leaving_line())
