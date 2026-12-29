@@ -43,3 +43,59 @@ static func accepts(row: Dictionary, mode: int, picks: int) -> bool:
 			return false
 		picks >>= 4
 	return picks == 1
+
+static func begin(farm: Node, who: String, slot: int, day: int, mode: int, page: int, at: Vector2, now: int, deadline: int) -> Dictionary:
+	var ticket := Time.get_ticks_usec()
+	var answer := {"ok": true, "ticket": ticket, "mode": mode, "level": farm.skill_level("husbandry", who)}
+	farm._tortoise_answers.erase(who)
+	farm._tortoise_turns[who] = {"slot": slot, "day": day, "at": at, "page": page, "ticket": ticket,
+		"from": now + (0 if mode == Mode.OFF else roundi(HOLD * RUNS * 1000)), "until": deadline, "answer": answer}
+	if mode != Mode.OFF:
+		farm._walkers().mining_pose(who, "tortoise", str(KnockStones.grid_id(at)), "aim", mode)
+	return answer.duplicate()
+
+static func cancel(farm: Node, who: String, ticket: int) -> String:
+	var turn: Dictionary = farm._tortoise_turns.get(who, {})
+	if turn.get("ticket") == ticket or (ticket < 0 and turn.get("page") == ticket):
+		farm._tortoise_turns.erase(who)
+		if turn.answer.mode != Mode.OFF:
+			farm._walkers().mining_pose(who, "tortoise", str(KnockStones.grid_id(turn.at)), "")
+	return ""
+
+static func moved(farm: Node, who: String, turn: Dictionary) -> Dictionary:
+	cancel(farm, who, turn.ticket)
+	var reply := {"ok": false, "ticket": turn.ticket, "day": turn.day, "reason": MOVED}
+	farm._tortoise_answers[who] = reply
+	return reply.duplicate()
+
+static func finish(farm: Node, who: String, ticket: int, picks: int) -> Dictionary:
+	var day := GameClock.get_day_index()
+	var kept: Dictionary = farm._tortoise_answers.get(who, {})
+	if FarmCommands.guest:
+		return {"ok": false, "reason": LATER}
+	if kept.get("ticket") == ticket and kept.day == day:
+		return kept.duplicate()
+	farm._prune_knocks()
+	var turn: Dictionary = farm._tortoise_turns.get(who, {})
+	if turn.get("ticket") != ticket:
+		return {"ok": false, "reason": LATER}
+	if TortoiseSpots.place(farm, turn.slot, day) != turn.at:
+		return moved(farm, who, turn)
+	var row := deal(farm.world_seed, day, turn.slot, turn.answer.level)
+	if not accepts(row, turn.answer.mode, picks):
+		return {"ok": false, "reason": "Try aiming at the shell again."}
+	if Time.get_ticks_msec() < turn.from:
+		return {"ok": false, "reason": "Give the shell a moment to warm up."}
+	farm._tortoise_turns.erase(who)
+	farm.tortoise_days = KnockStones.today(farm.tortoise_days, day)
+	farm.tortoise_days.day = day
+	var done: Dictionary = farm.tortoise_days.get_or_add("done", {})
+	done.get_or_add(who, []).append(turn.slot)
+	var before: int = farm.skill_xp("husbandry", who)
+	farm._award_xp("tortoise_" + row.rarity, who)
+	var answer := {"ok": true, "ticket": ticket, "day": day, "xp": farm.skill_xp("husbandry", who) - before}
+	farm._tortoise_answers[who] = answer
+	if turn.answer.mode != Mode.OFF:
+		farm._walkers().mining_pose(who, "tortoise", str(KnockStones.grid_id(turn.at)), "cheer", turn.answer.mode)
+	farm.tortoise_days_changed.emit()
+	return answer.duplicate()
