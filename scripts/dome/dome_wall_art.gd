@@ -33,19 +33,30 @@ static func _frame(k: RoundKit, size: Vector2, lip: float, depths: Vector3, rim:
 		hub.resize(12)
 		hub.fill(Vector3.BACK * (depths.x if back else depths.z))
 		rows.insert(0 if back else rows.size(), hub)
-	k.skin(rows, [BARK, rim.darkened(0.32), rim, rim.lightened(0.19), rim.darkened(0.23), field])
+	k.skin(rows, [BARK, rim.darkened(0.32), rim.lightened(0.19), rim, rim.darkened(0.23), field])
 
 
 ## Pull the bottom corner up and in, leaving a gentle wave under the writing.
-static func _sheet(k: RoundKit, size: Vector2, tint: Color, lift: float, at: Vector3 = Vector3.ZERO) -> void:
+static func _sheet(k: RoundKit, size: Vector2, tint: Color, lift: float) -> void:
 	var rows: Array[PackedVector3Array] = []
 	for v: float in [0.0, 0.12, 0.32, 0.62, 1.0]:
 		var row := PackedVector3Array()
 		for u: float in [0.0, 0.4, 0.78, 0.92, 1.0]:
 			var curl := lift * pow(maxf(1.0 - (1.0 - u) * 8.0 - v * 5.0, 0.0), 2)
-			row.append(at + Vector3((u - 0.5) * size.x - curl * 0.35, (v - 0.5) * size.y + curl * 0.65,
+			row.append(Vector3((u - 0.5) * size.x - curl * 0.35, (v - 0.5) * size.y + curl * 0.65,
 				curl + 0.0015 * sin(u * TAU + v)))
 		rows.append(row)
+	# Fold the edge under the sheet.
+	var edge := PackedVector3Array()
+	for i: int in 4:
+		edge.append(rows[0][i])
+	for i: int in 4:
+		edge.append(rows[i][4])
+	for i: int in 4:
+		edge.append(rows[4][4 - i])
+	for i: int in 4:
+		edge.append(rows[4 - i][0])
+	k.skin([RoundKit.pose(Vector3.FORWARD * 0.007) * edge, edge], [tint.darkened(0.18)])
 	k.skin_from(rows, [tint.darkened(0.06), tint, tint, tint.lightened(0.04)], Vector3.FORWARD)
 
 
@@ -173,3 +184,66 @@ static func tag(k: RoundKit) -> void:
 	k.ring(0.012, 0.005, BRASS, Vector3.BACK * 0.003, FACE, 10)
 	k.rod(Vector3(0, -0.137, 0.005), Vector3(0, -0.055, 0.005), 0.009, PAPER)
 	k.ball(Vector3(0.023, 0.023, 0.013), PAPER, Vector3(0, -0.165, 0.005), FACE, 7)
+
+
+static func board(k: RoundKit) -> void:
+	_frame(k, Vector2(1.8, 1.15), 0.064, Vector3(-0.02, 0.032, 0.02), CEDAR, HONEY)
+	k.box(Vector3(1.81, 0.033, 0.062), BARK, Vector3(0, 0.559, 0.004), Vector3.ZERO, 0.029, 0.009)
+	k.box(Vector3(1.79, 0.023, 0.067), CEDAR, Vector3(0, 0.577, 0.003), Vector3.ZERO, 0.03, 0.008)
+
+
+static func post(k: RoundKit) -> void:
+	k.lathe([Vector2(0, -1), Vector2(0.039, -1), Vector2(0.039, -0.982), Vector2(0.026, -0.97),
+		Vector2(0.034, -0.94), Vector2(0.019, -0.9), Vector2(0.028, -0.2), Vector2(0.035, -0.17),
+		Vector2(0.022, -0.14), Vector2(0.024, -0.02), Vector2(0.033, 0), Vector2(0, 0.004)],
+		[BARK, BARK, BRASS, CEDAR, HONEY, CEDAR, BARK, BRASS, CEDAR, HONEY, BARK], Vector3.ZERO, Vector3.ZERO, 10)
+
+
+static func clips(k: RoundKit) -> void:
+	for x: float in [-0.29, 0.29]:
+		k.rod(Vector3(x, 0.57, 0.025), Vector3(x, 0.642, 0.025), 0.017, BRASS)
+
+
+static func plaque(k: RoundKit, size: Vector3, halfway: bool) -> void:
+	_frame(k, Vector2(size.x, size.y), 0.029, Vector3(-size.z * 0.5 - 0.004, 0.018, 0.009),
+		BRASS if halfway else PLUM, CREAM if halfway else ScopeTheme.ENAMEL_TOP)
+	for side: int in [-1, 1]:
+		_screw(k, Vector3(side * (size.x * 0.5 - 0.057), 0, 0.01), 0.018)
+
+
+static func certificate(k: RoundKit, gold: bool, audit: bool) -> void:
+	var rim := ScopeTheme.GOLD if gold else ScopeTheme.TERRA_DARK
+	_frame(k, Vector2(0.32, 0.24), 0.024 if gold else 0.015, Vector3(-0.018, 0.026 if gold else 0.021, 0.014), rim, CREAM)
+	if gold:
+		for x: int in [-1, 1]:
+			for y: int in [-1, 1]:
+				k.tube([Vector3(x * 0.113, y * 0.107, 0.028), Vector3(x * 0.142, y * 0.103, 0.028),
+					Vector3(x * 0.147, y * 0.073, 0.028)], 0.009, CREAM, 5)
+	k.frame = RoundKit.pose(Vector3.BACK * 0.019)
+	_sheet(k, Vector2(0.26, 0.18), PAPER, 0.006)
+	k.frame = Transform3D.IDENTITY
+	for i: int in 4:
+		k.square_box(Vector3(0.14 if i < 2 else 0.096, 0.008, 0.004), PLUM if i == 0 else HONEY,
+			Vector3(-0.021, 0.052 - 0.027 * i, 0.025))
+	k.tube([Vector3(-0.115, 0.038, 0.024), Vector3(-0.108, 0.067, 0.024),
+		Vector3(-0.078, 0.074, 0.024)], 0.005, rim, 5)
+	k.frame = RoundKit.pose(Vector3(0.0728, -0.0432, 0))
+	_seal(k, audit)
+
+
+## A round die for an audit and a scalloped rosette for a quest.
+static func _seal(k: RoundKit, audit: bool) -> void:
+	var dye := PLUM if audit else CEDAR
+	for s: int in [-1, 1]:
+		k.skin([PackedVector3Array([Vector3(s * 0.002, -0.042, 0.024), Vector3(s * 0.015, -0.033, 0.024), Vector3(s * 0.029, -0.04, 0.024)]),
+			PackedVector3Array([Vector3(0, 0, 0.023), Vector3(s * 0.01, 0, 0.023), Vector3(s * 0.02, 0, 0.023)])],
+			[dye.lightened(0.22)], false, RoundKit.MATTE, false, true)
+	var rows: Array[PackedVector3Array] = []
+	for step: Vector2 in [Vector2(0.024, 0.016), Vector2(0.027, 0.026), Vector2(0.023, 0.034),
+			Vector2(0.017, 0.034), Vector2(0.014, 0.03), Vector2(0, 0.03)]:
+		var row := PackedVector3Array()
+		for i: int in 16:
+			var r := step.x * (1.0 if audit else (1.22 if i % 2 else 0.82))
+			row.append(Vector3.RIGHT.rotated(Vector3.BACK, TAU * i / 16) * r + Vector3.BACK * step.y)
+		rows.append(row)
+	k.skin(rows, [dye.darkened(0.24), dye, dye.lightened(0.28), dye.darkened(0.32), dye], true, RoundKit.GLASS)
