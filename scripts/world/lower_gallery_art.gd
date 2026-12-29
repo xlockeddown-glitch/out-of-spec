@@ -25,40 +25,58 @@ func join(root: Node3D) -> void:
 	root.add_child(solid)
 
 
-# The pole stands on two turned feet even at the low, cut-away bits of rock.
+# Heavy cloth curtain on a gently sagging wooden rod with fat wooden rings, deep round folds,
+# a soft uneven hem, a braided side tie-back tassel, and a stitched round felt patch for the dots.
 func curtain(n: int, tint: Color) -> void:
-	var pole := Vector3(0, 1.82, -0.82)
-	rod(pole - Vector3.RIGHT * 0.9, pole + Vector3.RIGHT * 0.9, 0.055, WALNUT)
+	# Gently sagging wooden curtain rod (y = 1.84 at ends, dipping to 1.79 in the middle).
+	tube([
+		Vector3(-0.89, 1.84, -0.82),
+		Vector3(-0.45, 1.805, -0.82),
+		Vector3(0.0, 1.79, -0.82),
+		Vector3(0.45, 1.805, -0.82),
+		Vector3(0.89, 1.84, -0.82),
+	], 0.058, WALNUT, 5)
 	for side: int in [-1, 1]:
-		lathe([Vector2(0, -0.055), Vector2(0.092, -0.055), Vector2(0.097, 0.13),
-				Vector2(0.06, 0.2), Vector2(0.05, 1.73), Vector2(0.093, 1.79),
-				Vector2(0.096, 1.88), Vector2(0.063, 1.94), Vector2(0, 1.97)],
+		lathe([Vector2(0, -0.055), Vector2(0.094, -0.055), Vector2(0.098, 0.14),
+				Vector2(0.064, 0.22), Vector2(0.056, 1.74), Vector2(0.095, 1.81),
+				Vector2(0.098, 1.91), Vector2(0.068, 1.98), Vector2(0, 2.01)],
 				[BARK, WALNUT, BREAD, CLAY, WALNUT, PEACH, BREAD, LINEN],
-				Vector3(side * 0.89, 0, -0.82), Vector3.ZERO, 6)
+				Vector3(side * 0.875, 0, -0.82), Vector3.ZERO, 5)
+	# Five chunky wooden curtain loops hugging the sagging rod.
 	for i: int in 5:
-		var at := Vector3((i - 2) * 0.374, 0, -0.815)
-		tube([at + Vector3(0, 1.67, -0.077), at + Vector3(0, 1.83, -0.077),
-				at + Vector3(0, 1.89, 0), at + Vector3(0, 1.83, 0.077),
-				at + Vector3(0, 1.67, 0.077)], 0.032, BREAD, 5)
+		var rx: float = (i - 2) * 0.365
+		var sag: float = 0.05 * (1.0 - pow(rx / 0.89, 2.0))
+		var at := Vector3(rx, -sag, -0.815)
+		tube([at + Vector3(0, 1.67, -0.082), at + Vector3(0, 1.84, -0.082),
+				at + Vector3(0, 1.905, 0), at + Vector3(0, 1.84, 0.082),
+				at + Vector3(0, 1.67, 0.082)], 0.034, BREAD, 4)
 	_pleats(n, tint)
 	_badge(n)
+	# Braided tie-back cord & chunky tassel on the right post inviting a peek behind.
+	tube([Vector3(0.86, 0.74, -0.82), Vector3(0.84, 0.66, -0.70), Vector3(0.74, 0.64, -0.68)], 0.025, PEACH, 4)
+	ball(Vector3(0.092, 0.135, 0.092), CLAY, Vector3(0.74, 0.56, -0.68), Vector3.ZERO, 4)
 
 
-# The lining folds back at the top and bottom. Each pair of panels is one stripe,
-# and Pim has swapped the stripe at his own number on each curtain.
+# Heavy draped cloth with deep round folds and a soft undulating hem.
+# Each pair of columns is one stripe; Pim has swapped the stripe at his own number on each curtain.
 func _pleats(n: int, tint: Color) -> void:
 	var rows: Array[PackedVector3Array] = []
 	var colors: Array[Color] = []
 	var hem: Array[Vector3] = []
-	for t: float in [0.0, 0.028, 0.97, 1.0]:
+	for t: float in [0.0, 0.04, 0.96, 1.0]:
 		var row := PackedVector3Array()
-		var thick: float = 0.0 if t == 0.0 or t == 1.0 else 0.027
+		var thick: float = 0.0 if t == 0.0 or t == 1.0 else 0.026
+		var sag_top: float = 0.045 * t
 		for j: int in 38:
 			var i: int = j if j < 19 else 37 - j
-			var low: float = 0.12 + 0.047 * sin(clampi(i, 1, 17) * 1.55 + n)
-			var wave: float = sin(i * PI / 2) * (0.096 - 0.044 * t)
-			var point := Vector3((i - 9) * (0.095 - 0.009 * t), lerpf(low, 1.72, t),
-					-0.8 + wave + 0.012 * sin(i + n))
+			var x_norm: float = (i - 9) / 9.0
+			var ci: int = clampi(i, 1, 17)
+			var low: float = 0.115 + 0.026 * sin(ci * 0.95 + n * 1.1) + 0.042 * smoothstep(13.0, 17.0, float(ci))
+			var top_y: float = 1.74 - sag_top * (1.0 - x_norm * x_norm)
+			var fold_amp: float = 0.086 - 0.034 * t
+			var wave: float = sin(i * PI / 2.0) * fold_amp
+			var point := Vector3((i - 9) * (0.093 - 0.008 * t), lerpf(low, top_y, t),
+					-0.805 + wave + 0.008 * sin(i + n))
 			if i in [0, 18] and thick == 0.0:
 				point.x *= 0.968
 			row.append(point + Vector3.BACK * (thick if j < 19 else -thick))
@@ -70,24 +88,25 @@ func _pleats(n: int, tint: Color) -> void:
 				colors.append(WALNUT if j in [18, 37] else P.CREAM if pale else tint)
 		rows.append(row)
 	skin(rows, colors, true, MATTE, false, false, true)
-	tube(hem, 0.029, WALNUT, 4)
+	tube(hem, 0.022, WALNUT, 4)
 
 
-# A piped felt patch. The flat faces of the little covered buttons stay at z = -0.56.
+# A plump stitched round cloth patch with a rolled piped edge.
+# The flat faces of the n covered buttons stay strictly at z = -0.56.
 func _badge(n: int) -> void:
 	var at := Vector3(0, 1, -0.65)
-	lathe([Vector2(0, -0.095), Vector2(0.46, -0.083), Vector2(0.535, -0.038),
-			Vector2(0.54, 0.012), Vector2(0.505, 0.057), Vector2(0.474, 0.05),
-			Vector2(0.454, 0.035), Vector2(0, 0.04)],
-			[BARK, WALNUT, CLAY, BREAD, LINEN, PLUM, P.INK], at, FACE, 16)
-	for i: int in 7:
-		var a: float = (i + n * 0.13) * TAU / 7
-		rod(at + Vector3(0.5 * cos(a), 0.5 * sin(a), 0.053),
-				at + Vector3(0.5 * cos(a + 0.13), 0.5 * sin(a + 0.13), 0.053), 0.014, BARK, 4)
+	lathe([Vector2(0, -0.095), Vector2(0.45, -0.082), Vector2(0.525, -0.036),
+			Vector2(0.535, 0.022), Vector2(0.50, 0.068), Vector2(0.455, 0.068),
+			Vector2(0.435, 0.044), Vector2(0, 0.046)],
+			[BARK, WALNUT, CLAY, BREAD, LINEN, PLUM, P.INK], at, FACE, 12)
+	for i: int in 6:
+		var a: float = (i + n * 0.13) * TAU / 6.0
+		rod(at + Vector3(0.482 * cos(a), 0.482 * sin(a), 0.069),
+				at + Vector3(0.482 * cos(a + 0.16), 0.482 * sin(a + 0.16), 0.069), 0.015, BARK, 4)
 	for i: int in n:
 		var mark := Vector3((i % 3 - 1) * 0.25, 1.25 - floori(i / 3.0) * 0.25, -0.59)
-		lathe([Vector2(0, -0.03), Vector2(0.09, -0.026), Vector2(0.09, 0.012),
-				Vector2(0.074, 0.03), Vector2(0, 0.03)], [BARK, BREAD, LINEN, P.CREAM], mark, FACE, 8)
+		lathe([Vector2(0, -0.03), Vector2(0.089, -0.026), Vector2(0.089, 0.012),
+				Vector2(0.074, 0.03), Vector2(0, 0.03)], [BARK, BREAD, LINEN, P.CREAM], mark, FACE, 6)
 
 
 # Ballast's listening posts. A pair of half-length ticks on the stem and a padded
