@@ -247,3 +247,154 @@ static func _seal(k: RoundKit, audit: bool) -> void:
 			row.append(Vector3.RIGHT.rotated(Vector3.BACK, TAU * i / 16) * r + Vector3.BACK * step.y)
 		rows.append(row)
 	k.skin(rows, [dye.darkened(0.24), dye, dye.lightened(0.28), dye.darkened(0.32), dye], true, RoundKit.GLASS)
+
+
+static func plank(k: RoundKit) -> void:
+	k.box(Vector3(1.6, 0.05, 0.3), CEDAR, Vector3.ZERO, Vector3.ZERO, 0.05, 0.014)
+	k.tube([Vector3(-0.75, 0.01, 0.144), Vector3(-0.51, 0.012, 0.146), Vector3(-0.28, 0.008, 0.142),
+		Vector3(-0.18, 0.009, 0.146), Vector3(0.3, 0.012, 0.147), Vector3(0.69, 0.01, 0.144)], 0.01, HONEY, 6, 0.74)
+	for s: int in [-1, 1]:
+		k.frame = RoundKit.pose(Vector3(s * 0.69, 0, 0))
+		k.tube([Vector3(0, 0.016, -0.143), Vector3(0, -0.02, -0.143), Vector3(0, -0.029, -0.113),
+			Vector3(0, -0.029, 0.12), Vector3(0, -0.026, 0.15), Vector3(s * 0.016, -0.006, 0.154),
+			Vector3(s * 0.045, 0.009, 0.154), Vector3(s * 0.066, 0.001, 0.154),
+			Vector3(s * 0.06, -0.015, 0.154), Vector3(s * 0.044, -0.014, 0.154)], 0.009, BARK, 7, 0.72)
+		k.ball(Vector3.ONE * 0.022, BRASS, Vector3(s * 0.044, -0.014, 0.154), FACE, 7)
+
+
+static func keepsake(parent: Node3D, id: String) -> void:
+	var draws: Dictionary[String, Callable] = {
+		"first_brochure": _brochure,
+		"felt_lined_case": _case.bind(true), "colonists_case": _case.bind(false), "aggies_stick": _stick,
+		"wendells_card": _card.bind(false), "hush_first_card": _card.bind(true), "chets_notebook": _page,
+		"quades_monitor": _monitor, "ring_door_number": _one, "alarm_bell": _bell, "parcel": _parcel,
+	}
+	if id in KeepsakeShelf.CYLINDER_IDS:
+		draws[id] = _dial.bind(id == "pocket_watch")
+	var kind := id if draws.has(id) else "parcel"
+	RoundKit.node(parent, "Keepsake", "wall_shelf_" + kind, draws[kind])
+
+
+static func _dial(k: RoundKit, watch: bool) -> void:
+	var r := 0.061 if watch else 0.07
+	var metal := BRASS if watch else PLUM
+	k.frame = RoundKit.pose(Vector3(0, r - 0.072, 0), Vector3(-5, 0, 0))
+	k.lathe([Vector2(0, -0.014), Vector2(r - 0.008, -0.014), Vector2(r, -0.006), Vector2(r, 0.009),
+		Vector2(r - 0.008, 0.016), Vector2(r - 0.013, 0.009), Vector2(0, 0.009)],
+		[BARK, metal, metal, metal.lightened(0.3), BARK, PAPER if watch else SAGE], Vector3.ZERO, FACE, 18)
+	for i: int in (12 if watch else 7):
+		var v := Vector3.UP.rotated(Vector3.BACK, i * PI / 6.0 if watch else (i - 3) * 0.72)
+		k.rod(v * (r - 0.025) + Vector3.BACK * 0.014, v * (r - 0.017) + Vector3.BACK * 0.014, 0.003, INK, 5)
+	if watch:
+		k.tube([Vector3(-0.021, 0.013, 0.018), Vector3(0, 0, 0.018), Vector3(0.005, 0.035, 0.018)], 0.004, PLUM)
+		k.can(0.009, 0.012, 0.012, BRASS, Vector3.UP * 0.054, Vector3.ZERO, 8, 0)
+		k.ring(0.012, 0.004, BRASS, Vector3.UP * 0.071, FACE, 10)
+	else:
+		k.can(0.027, 0.018, 0.017, INK, Vector3.BACK * 0.006, FACE, 12)
+		k.rod(Vector3(0, 0, 0.025), Vector3(-0.021, 0.016, 0.023), 0.004, CREAM)
+
+
+static func _case(k: RoundKit, felt: bool) -> void:
+	k.box(Vector3(0.19, 0.05, 0.117), BARK, Vector3(0, -0.046, 0), Vector3.ZERO, 0.016, 0.009)
+	if felt:
+		k.frame = RoundKit.pose(Vector3(0, 0.016, -0.048), Vector3(-12, 0, 0))
+		_frame(k, Vector2(0.187, 0.1), 0.015, Vector3(-0.01, 0.014, 0.006), CEDAR, SAGE)
+		k.frame = RoundKit.pose(Vector3(0, -0.021, 0.009), Vector3(-90, 0, 0))
+		_frame(k, Vector2(0.183, 0.096), 0.01, Vector3(-0.009, 0.013, 0.006), HONEY, SAGE)
+		for i: int in 4:
+			k.box(Vector3(0.026, 0.006, 0.062 - i * 0.009), INK, Vector3(-0.057 + 0.038 * i, 0, 0.008), FACE, 0.006)
+	else:
+		k.box(Vector3(0.193, 0.075, 0.12), CEDAR, Vector3(0, 0.013, 0), Vector3.ZERO, 0.022, 0.018)
+		for x: float in [-0.063, 0.063]:
+			k.tube([Vector3(x, -0.045, 0.058), Vector3(x, 0.029, 0.06), Vector3(x, 0.051, 0.04),
+				Vector3(x, 0.051, -0.039), Vector3(x, 0.03, -0.058)], 0.007, BARK)
+		k.box(Vector3(0.037, 0.013, 0.046), BRASS, Vector3(0, -0.018, 0.063), FACE)
+		k.can(0.006, 0.006, 0.008, INK, Vector3(0, -0.022, 0.066), FACE, 8, 0)
+		for i: int in 3:
+			k.square_box(Vector3(0.006, 0.006, 0.018), BARK, Vector3(-0.029 + i * 0.01, 0.053, 0))
+
+
+static func _stick(k: RoundKit) -> void:
+	const ALLOY := Color("#c3c8d3")
+	for s: int in [-1, 1]:
+		k.rod(Vector3(0.058 * s, -0.071, 0), Vector3(0.058 * s, 0.021 * s, 0), 0.013, CEDAR)
+	k.frame = RoundKit.pose(Vector3.ZERO, Vector3(0, 0, 19))
+	k.can(0.017, 0.017, 0.201, ALLOY, Vector3.LEFT * 0.1, Vector3(0, 0, -90), 12, 0.005, RoundKit.GLASS)
+	for x: float in [-0.074, 0.074]:
+		k.rod(Vector3(x, -0.012, 0.01), Vector3(x + 0.007, 0.013, 0.012), 0.004, PLUM)
+	k.tube([Vector3(-0.02, 0.007, 0.017), Vector3(-0.009, 0.005, 0.019), Vector3(0, -0.005, 0.02),
+		Vector3(0.009, 0.006, 0.019), Vector3(0.02, 0.01, 0.017)], 0.003, INK)
+
+
+static func _one(k: RoundKit) -> void:
+	k.box(Vector3(0.104, 0.026, 0.055), BRASS, Vector3(0, -0.058, 0))
+	k.tube([Vector3(0.01, -0.06, 0), Vector3(0.01, 0.044, 0), Vector3(0.004, 0.056, 0),
+		Vector3(-0.044, 0.029, 0)], 0.019, BRASS, 10)
+	for y: float in [-0.03, 0.04]:
+		k.can(0.006, 0.005, 0.01, BARK, Vector3(0.01, y, 0.013), FACE, 8, 0)
+
+
+static func _bell(k: RoundKit) -> void:
+	k.lathe([Vector2(0.058, -0.049), Vector2(0.068, -0.07), Vector2(0.072, -0.056),
+		Vector2(0.056, -0.043), Vector2(0.044, -0.014), Vector2(0.038, 0.025),
+		Vector2(0.025, 0.04), Vector2(0, 0.044)], [BARK, BRASS, CREAM, HONEY, BRASS, HONEY, BRASS],
+		Vector3.ZERO, Vector3.ZERO, 16, RoundKit.GLASS)
+	k.ring(0.016, 0.007, BARK, Vector3.UP * 0.053, FACE, 10)
+	k.ring(0.047, 0.005, CEDAR, Vector3.DOWN * 0.023, Vector3.ZERO, 14)
+
+
+static func _monitor(k: RoundKit) -> void:
+	for x: float in [-0.06, 0.06]:
+		k.rod(Vector3(x, -0.071, 0), Vector3(x, -0.036, 0), 0.02, PLUM)
+	_frame(k, Vector2(0.18, 0.113), 0.019, Vector3(-0.045, 0.048, 0.034), SAGE, INK)
+	k.tube([Vector3(-0.061, 0, 0.04), Vector3(-0.03, 0, 0.04), Vector3(-0.017, 0.027, 0.04),
+		Vector3(0.004, -0.022, 0.04), Vector3(0.02, 0, 0.04), Vector3(0.057, 0, 0.04)], 0.005, ScopeTheme.TEAL)
+	k.tube([Vector3(-0.034, 0.05, 0), Vector3(-0.029, 0.066, 0),
+		Vector3(0.029, 0.066, 0), Vector3(0.034, 0.05, 0)], 0.008, BARK)
+
+
+static func _brochure(k: RoundKit) -> void:
+	k.frame = RoundKit.pose(Vector3(0, -0.004, 0), Vector3(-12, 0, 0))
+	_frame(k, Vector2(0.171, 0.136), 0.013, Vector3(-0.019, 0.021, 0.012), PLUM, PAPER)
+	k.can(0.016, 0.016, 0.008, BRASS, Vector3(0.032, 0.027, 0.01), FACE, 10, 0)
+	for i: int in 3:
+		var at := Vector3(-0.042 + 0.041 * i, -0.027, 0.014)
+		k.square_box(Vector3(0.033, 0.025, 0.006), CEDAR, at)
+		k.ball(Vector3(0.035, 0.039, 0.01), SAGE if i != 1 else PLUM, at + Vector3.UP * 0.014, FACE, 7)
+
+
+static func _card(k: RoundKit, hush: bool) -> void:
+	k.box(Vector3(0.118, 0.023, 0.059), CEDAR, Vector3(0, -0.059, 0))
+	k.frame = RoundKit.pose(Vector3(0, -0.006, 0), Vector3(-14, 0, 6 if hush else 0))
+	if hush:
+		_sheet(k, Vector2(0.152, 0.105), CREAM, 0.011)
+		for i: int in 3:
+			k.square_box(Vector3(0.066 + i * 0.016, 0.007, 0.005), PLUM, Vector3(0, 0.03 - 0.017 * i, 0.006))
+		k.tube([Vector3(-0.022, -0.022, 0.007), Vector3(-0.01, -0.032, 0.007), Vector3(0.02, -0.016, 0.007)], 0.005, SAGE)
+	else:
+		k.box(Vector3(0.103, 0.013, 0.131), INK, Vector3.ZERO, FACE, 0.018)
+		k.box(Vector3(0.09, 0.009, 0.118), PAPER, Vector3.BACK * 0.008, FACE, 0.014, 0.003, RoundKit.GLASS)
+		for i: int in 3:
+			var spoke := Vector3.UP.rotated(Vector3.BACK, PI * i / 3.0) * 0.031
+			var center := Vector3(0, 0.012, 0.016)
+			k.rod(center - spoke, center + spoke, 0.005, SAGE)
+		k.square_box(Vector3(0.057, 0.008, 0.006), INK, Vector3(0, -0.033, 0.017))
+
+
+static func _page(k: RoundKit) -> void:
+	k.box(Vector3(0.091, 0.02, 0.064), BARK, Vector3(0, -0.061, 0))
+	k.frame = RoundKit.pose(Vector3.ZERO, Vector3(-15, 0, -4))
+	_sheet(k, Vector2(0.118, 0.13), PAPER, 0.019)
+	for i: int in 4:
+		k.ring(0.01, 0.003, BRASS, Vector3(i * 0.026 - 0.039, 0.058, 0), Vector3(0, 0, 90), 7)
+		k.square_box(Vector3(0.069, 0.006, 0.006), INK, Vector3(0.008, 0.032 - i * 0.02, 0.007))
+	k.square_box(Vector3(0.005, 0.091, 0.005), CEDAR, Vector3(-0.036, -0.006, 0.006))
+
+
+static func _parcel(k: RoundKit) -> void:
+	k.box(Vector3(0.15, 0.096, 0.113), SAGE, Vector3(0, -0.023, 0))
+	k.box(Vector3(0.156, 0.026, 0.119), CREAM, Vector3(0, 0.022, 0))
+	k.box(Vector3(0.021, 0.111, 0.129), PLUM, Vector3(0, -0.015, 0))
+	for s: int in [-1, 1]:
+		k.tube([Vector3.UP * 0.034, Vector3(s * 0.033, 0.063, 0),
+			Vector3(s * 0.045, 0.049, 0), Vector3(0, 0.037, 0)], 0.007, PLUM)
