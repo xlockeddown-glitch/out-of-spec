@@ -936,3 +936,22 @@ func test_a_part_or_a_guest_load_repairs_nothing() -> String:
 	for state: GameStateScript in [gs, part, guest, host]:
 		state.free()
 	return " ".join(problems)
+
+
+func test_a_load_tells_an_open_oirm_trip_from_a_finished_one() -> String:
+	var problems: PackedStringArray = []
+	for finished: bool in [true, false]:
+		var gs: GameStateScript = _make_state()
+		gs.at_oirm["humidity_generator"] = 5
+		gs.oirm_trips.append({ "standard_id": "humidity_generator", "sent_day": 1, "return_day": 5, "courier": true })
+		if finished:
+			# It came home on the day waited for, and the entry was left behind.
+			gs._receive_oirm_returns(5)
+			gs.at_oirm["humidity_generator"] = 5
+		var back: GameStateScript = _reloaded(gs)
+		if back == null or back.at_oirm.has("humidity_generator") == finished:
+			problems.append("A finished trip should be dropped and an open one kept (finished: %s)." % finished)
+		if back != null:
+			back.free()
+		gs.free()
+	return " ".join(problems)

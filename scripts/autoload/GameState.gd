@@ -4221,8 +4221,10 @@ func _repair_loaded_values() -> void:
 		if str(id) == crate_out:
 			continue
 		# A trip that has ended was closed on the day it came back, not the day now waited for.
+		# A certificate from that day or later says it is home, whatever the day waited for.
 		var standard: DriftingSensor = get_sensor(str(id))
-		if standard == null or standard.role != "standard" or int(due.get(str(id), -1)) != int(at_oirm[id]):
+		var certified: int = int(certificates.get(str(id), {}).get("day", -1))
+		if standard == null or standard.role != "standard" or int(due.get(str(id), -1)) != int(at_oirm[id]) or certified >= int(at_oirm[id]):
 			at_oirm.erase(id)
 	# Every listed spool is one of the spools in stock.
 	optical_silk_spools = maxi(0, optical_silk_spools)

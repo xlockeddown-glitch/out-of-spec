@@ -477,6 +477,23 @@ func test_a_guest_drills_only_ore_beside_their_rover() -> String:
 	return " ".join(problems)
 
 
+func test_a_joined_guest_always_has_a_rover_pose_for_ore_reach() -> String:
+	var commands: Node = _make()
+	var state: GameStateScript = commands.state
+	var guest: String = state.let_in_guest("a-guest-key", {}, ["player_1"])
+	var rover: String = state.rover_for(guest)
+	var problems: PackedStringArray = []
+	# Joining parks a rover, so the reach check is never without a pose to judge from.
+	if guest == "" or not state.rover_transforms.has(rover):
+		problems.append("A guest joined with no rover pose.")
+	var ore: int = state.crystal_ore
+	state.rover_transforms[rover] = Transform3D(Basis.IDENTITY, Vector3.ZERO)
+	if commands.execute(guest, &"mine_fissure", [&"FissureA"]) or state.crystal_ore != ore:
+		problems.append("A joined guest drilled from across the farm.")
+	_free(commands)
+	return " ".join(problems)
+
+
 func test_guest_ore_reach_allows_for_lag_and_picks_the_right_rover() -> String:
 	var commands: Node = _make()
 	var state: GameStateScript = commands.state

@@ -2080,12 +2080,15 @@ func area_walked(player_id: String, pose: Array, now: int) -> void:
 		# but do not pay for a long jump back to the start even after a long silence.
 		var reset := area.has_hazard("falls") and last.distance_to(at) > AREA_ENTRY_M \
 				and at.distance_to(area.cell_to_world(area.spawn_cell)) <= AREA_ENTRY_M
-		if not falling and not reset and absf(float(pose[4])) > STOPPED_MPS:
+		if falling or reset:
+			_walk_spare.erase(player_id)
+		elif absf(float(pose[4])) > STOPPED_MPS:
 			# The 1 m of slack is for the check above. It is not walked metres.
 			# Messages that bunch after a late one draw on what it did not use.
-			var allowed_m: float = float(_walk_spare.get(player_id, 0.0)) + absf(float(pose[4])) * elapsed_s + WALK_SLACK_M
-			_walk_spare[player_id] = clampf(allowed_m - Vector2(at.x - last.x, at.z - last.z).length(), 0.0, LAG_SLACK_M)
-			_count_walk(player_id, last, at, allowed_m)
+			# Only time banks metres: the per-message tolerance is never carried over.
+			var earned_m: float = float(_walk_spare.get(player_id, 0.0)) + absf(float(pose[4])) * elapsed_s
+			_walk_spare[player_id] = clampf(earned_m - Vector2(at.x - last.x, at.z - last.z).length(), 0.0, LAG_SLACK_M)
+			_count_walk(player_id, last, at, earned_m + WALK_SLACK_M)
 	elif not _may_enter_area(player_id, area, at, now):
 		_refuse(player_id, "an area entry at %s" % [at], now)
 		if not SideRooms.doors_of(area_id).is_empty():
