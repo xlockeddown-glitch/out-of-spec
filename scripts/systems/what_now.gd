@@ -78,11 +78,12 @@ static func shortlist(farm: Node, player_id: String, keep: Array[String], chosen
 		rows.append(_first(asks, wanted))
 	var picked: Dictionary = {}
 	if home and chosen.begins_with(TodaySpots.PREFIX):
-		if rows.size() < 3:
-			picked = TodaySpots.row(farm, player_id, day, chosen)
-			if not picked.is_empty():
-				rows.append(_game_idea(picked, day))
 		if rows.size() == 3:
+			return rows
+		# Reserve the last button for the chosen game without moving it ahead of a little idea.
+		picked = TodaySpots.row(farm, player_id, day, chosen)
+		if rows.size() == 2 and not picked.is_empty():
+			rows.append(_game_idea(picked, day))
 			return rows
 	if home and (rows.size() < 3 or wanted.any(func(id: String) -> bool: return not _has(rows, id))):
 		var little: Dictionary = _little(farm, player_id, day, wanted, chosen, rows)
@@ -92,8 +93,8 @@ static func shortlist(farm: Node, player_id: String, keep: Array[String], chosen
 				rows.remove_at(out if out >= 0 else 2)
 		if rows.size() < 3 and not little.is_empty():
 			rows.append(little)
-		if rows.size() < 3 and picked.is_empty():
-			var game := _game(farm, player_id, day)
+		if rows.size() < 3:
+			var game := _game(farm, player_id, day) if picked.is_empty() else _game_idea(picked, day)
 			if not game.is_empty():
 				rows.append(game)
 	if rows.is_empty():

@@ -975,6 +975,28 @@ func test_one_game_last_each_day_after_the_usual_little_idea() -> String:
 		return "")
 
 
+func test_the_same_button_chooses_and_lets_go_of_a_game_after_refresh() -> String:
+	return await _farm_phone(func(_keys: Phone, hud: FieldPhoneHUD) -> String:
+		GameState.set_world_seed(384)
+		GameState.hygrometer.cal_due_day = 5
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 11)
+		_ripe()
+		hud.set_page(FieldPhoneHUD.Page.TASKS, false)
+		var before := _shown(hud)
+		if before.size() != 3 or before[0] != "crop" or hud._ideas[1].kind != "Little" or not before[2].begins_with(TodaySpots.PREFIX):
+			return "Expected a crop, a little idea and a game: %s" % [before]
+		var game: Dictionary = hud._ideas[2]
+		var button: Button = hud._idea_buttons[2]
+		button.pressed.emit()
+		hud._refresh_ideas()
+		if _shown(hud) != before or hud._choice.get("id") != game.id:
+			return "Choosing the game changed the rows: %s" % [_shown(hud)]
+		if hud._idea_buttons[2] != button or not button.text.contains(game.text):
+			return "The game moved to a different button."
+		button.pressed.emit()
+		return "" if hud._choice.is_empty() else "Pressing the same button did not let go of the game.")
+
+
 func test_a_game_with_no_place_gives_way_to_the_next_open_game() -> String:
 	return await _farm_phone(func(_keys: Phone, _hud: FieldPhoneHUD) -> String:
 		GameState.set_world_seed(384)
