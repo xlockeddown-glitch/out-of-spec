@@ -1099,7 +1099,10 @@ func test_a_tagged_robot_sensor_holds_the_collect_card() -> String:
 
 func test_a_tagged_grip_adds_no_error_to_a_robot_calibration() -> String:
 	return _robot_world(func(gs: GameStateScript) -> String:
+		var earlier: Dictionary = gs.calibrate(gs.STEERING_ID, HOST, true, 0.0, ROBOT)
+		earlier.erase("tagged_sensors")  # A record from before the robot logged its tags.
 		var grip: DriftingSensor = gs.get_sensor("robot_grip_torque@" + ROBOT)
+		gs.get_sensor(grip.calibrated_by).error = 0.0
 		grip.error = grip.mpe * 1.2
 		var unit: DriftingSensor = gs.get_sensor("rover_tire_pressure")
 		unit.cal_due_day = GameClock.get_day_index()
@@ -1116,7 +1119,44 @@ func test_a_tagged_grip_adds_no_error_to_a_robot_calibration() -> String:
 		_tick(gs, 7.25)
 		if gs.cal_log.size() != logged + 1 or gs.cal_log.back()["instrument_id"] != unit.instrument_id:
 			return "The calibration should run without the grip."
-		return "" if is_zero_approx(unit.reference_offset) else "The tagged grip biased the calibration."
+		if not is_zero_approx(unit.reference_offset):
+			return "The tagged grip biased the calibration."
+		var done: Dictionary = gs.cal_log.back()
+		if done.get("tagged_sensors", []) != [grip.instrument_id]:
+			return "The robot should record which sensor it left out."
+		why = _untag(gs, grip.instrument_id)
+		if why != "":
+			return why
+		if gs._robot_suspect_cals_since_good(ROBOT, grip.instrument_id).size() != 1:
+			return "Only the earlier work should be listed for the grip."
+		var check: Dictionary = gs.calibrate(grip.instrument_id)
+		if not check.get("traceable", false) or check.get("result") != CalUncertainty.FAIL:
+			return "The grip should fail its traceable check."
+		if not earlier.get("suspect", false) or earlier.has("tagged_sensors"):
+			return "The old record should still be recalled without adding a tag list."
+		if done["suspect"] or gs.suspect_units.has(unit.instrument_id):
+			return "The grip should not recall work done while it was tagged."
+		return ""
+	)
+
+
+func test_lost_grip_evidence_spares_work_that_used_only_other_sensors() -> String:
+	return _robot_world(func(gs: GameStateScript) -> String:
+		var grip: String = "robot_grip_torque@" + ROBOT
+		var why: String = _tag(gs, grip)
+		if why != "":
+			return why
+		var done: Dictionary = gs.calibrate(gs.TIRE_ID, HOST, true, 0.0, ROBOT)
+		if not done.get("traceable", false):
+			return "The robot should calibrate the tire gauge without its grip."
+		gs.calibrate(grip, HOST, false)
+		var check: Dictionary = gs.calibrate(grip)
+		if not check.get("traceable", false) or check.get("result") == CalUncertainty.FAIL or done["suspect"]:
+			return "A good check after an untraceable grip adjustment should leave the gauge alone."
+		var encoder: DriftingSensor = gs.get_sensor("robot_joint_encoder@" + ROBOT)
+		encoder.error = encoder.mpe * 2.0
+		gs.calibrate(encoder.instrument_id)
+		return "" if done.get("recalled_by") == encoder.instrument_id else "The untagged encoder should still recall the gauge."
 	)
 
 
