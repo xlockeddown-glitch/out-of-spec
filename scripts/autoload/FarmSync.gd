@@ -114,7 +114,7 @@ const SHOWN_BY: Dictionary = {
 	&"station_gifts_changed": ["station_gifts"],
 	&"own_moon_changed": ["own_moon"],
 	&"hullabaloo_voucher_changed": ["hullabaloo_voucher"],
-	&"hullabaloo_changed": ["hullabaloo_state"],
+	&"hullabaloo_changed": ["hullabaloo_state", "bunting_caller"],
 	&"chimes_changed": ["chimes"],
 	&"lamps_changed": ["lamp_strings"],
 	&"curios_changed": ["hullabaloo_finds_taken", "curios", "boasts"],
@@ -190,7 +190,7 @@ const SHOWN_BY: Dictionary = {
 	&"fish_paid_changed": ["fish_paid"],
 }
 ## Shown fields that farm_to_dict() leaves out (just for this visit); update() adds them to "before".
-const VISIT_ONLY: Array[String] = ["maybe_holder", "well_crew", "hut_holder", "kite_air", "gnat_jars", "fetch_runs", "pitch_runs"]
+const VISIT_ONLY: Array[String] = ["maybe_holder", "well_crew", "hut_holder", "kite_air", "gnat_jars", "fetch_runs", "pitch_runs", "bunting_caller"]
 ## These also show the day.
 const SHOW_THE_DAY: Array[StringName] = [&"skipping_changed", &"nails_changed", &"snow_play_changed", &"mug_trays_changed", &"egg_runs_changed", &"knock_stones_changed", &"old_shapes_changed", &"forage_changed", &"meetings_changed", &"npc_moods_changed", &"molt_changed", &"enclosures_changed", &"fissures_changed", &"jobs_changed", &"larder_changed", &"maybe_changed", &"marmalade_changed", &"drift_exposure_changed", &"door_changed", &"groundfall_changed", &"transfer_changed", &"credential_changed", &"sticks_changed", &"certainty_changed", &"quiet_changed", &"recal_changed", &"line_changed", &"star_pictures_changed"]
 ## The variables some of them carry.
@@ -229,6 +229,7 @@ static func snapshot(farm: Node = GameState) -> Dictionary:
 			taken.npc_rounds[talk.id].held = 1.0
 	taken["maybe_holder"] = farm.maybe_holder  # Guests only, never a save (slice 376).
 	taken["hut_holder"] = farm.hut_holder
+	taken["bunting_caller"] = farm.bunting_caller
 	taken["gnat_jars"] = farm.gnat_jars.duplicate(true)
 	taken["pitch_runs"] = farm.pitch_runs.duplicate(true)
 	taken["fetch_runs"] = farm.fetch_runs.duplicate(true)
@@ -369,6 +370,7 @@ static func update(bytes: PackedByteArray, farm: Node = GameState) -> String:
 	var before: Dictionary = farm.farm_to_dict()
 	before["maybe_holder"] = farm.maybe_holder
 	before["hut_holder"] = farm.hut_holder
+	before["bunting_caller"] = farm.bunting_caller
 	before["gnat_jars"] = farm.gnat_jars.duplicate(true)
 	before["pitch_runs"] = farm.pitch_runs.duplicate(true)
 	before["fetch_runs"] = farm.fetch_runs.duplicate(true)
@@ -474,7 +476,7 @@ static func _read_part(bytes: PackedByteArray, farm: Node) -> Dictionary:
 	joined.merge(fields, true)
 	for field: String in fields:
 		came[field] = came.get(field, 0)
-	if not joined["maybe_holder"] is String or not joined["hut_holder"] is String:
+	if not joined["maybe_holder"] is String or not joined["hut_holder"] is String or not joined["bunting_caller"] is String:
 		return { "problem": LACKS }
 	if not GameState.Gnats.valid(joined.gnat_jars, 0, joined.guest_ids, true) or not Kites.valid_air(joined.kite_air):
 		return {"problem": LACKS}
@@ -511,6 +513,8 @@ static func _read(bytes: PackedByteArray) -> Dictionary:
 		return { "problem": "The host sent a bad bench holder." }  # [PLACEHOLDER]
 	if not got["data"]["farm"].get("hut_holder", "") is String:
 		return { "problem": "The host sent a bad hut shift." }  # [PLACEHOLDER]
+	if not got["data"]["farm"].get("bunting_caller", "") is String:
+		return { "problem": UNREADABLE }
 	if not GameState.Gnats.valid(got.data.farm.get("gnat_jars", {}), 0, got.data.farm.get("guest_ids", {}), true):
 		return {"problem": UNREADABLE}
 	if not Kites.valid_air(got.data.farm.get("kite_air", {})):

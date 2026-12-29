@@ -21,14 +21,24 @@ func _frames(count: int = 2) -> void:
 
 ## Runs `body` on a town with the local player on Hullabaloo, then puts the game state back.
 func _kept(body: Callable) -> String:
-	return await _helper._with_state(func() -> String:
+	var caller := GameState.bunting_caller
+	var seen := GameState.bunting_welcome_seen
+	GameState.bunting_caller = ""
+	GameState.bunting_welcome_seen = false
+	var problem: String = await _helper._with_state(func() -> String:
 		GameState.player_places[GameState.local_player_id] = [Shuttle.HULLABALOO, 0]
 		return await body.call())
+	GameState.bunting_caller = caller
+	GameState.bunting_welcome_seen = seen
+	return problem
 
 
 func _run_hub(body: Callable) -> String:
-	return await Town.new()._on(func(hub: HullabalooHub, left: Array[String]) -> String:
+	var caller := GameState.bunting_caller
+	var problem: String = await Town.new()._on(func(hub: HullabalooHub, left: Array[String]) -> String:
 		return await body.call(hub, left))
+	GameState.bunting_caller = caller
+	return problem
 
 
 func _press_conv_first(conv: ConversationUI) -> void:
@@ -201,6 +211,7 @@ func test_bunting_refusals_close_the_talk_and_the_second_caller_can_try_again() 
 			conv._character = NpcMoods.definition(conv.npc_id)
 			_tree().root.add_child(conv)
 			if why == HullabalooCase.line("not_ready"):
+				GameState.bunting_caller = "friend"
 				await _sync("met_bunting")  # A friend got there first.
 				_host_wait.emit(why)
 			elif why == FarmCommands.MAYBE_DONE_TEXT:
@@ -222,6 +233,76 @@ func test_bunting_refusals_close_the_talk_and_the_second_caller_can_try_again() 
 		GameState.phone_message.disconnect(hear)
 		FarmCommands.remote = held_remote
 		FarmCommands._waiting = held_waiting
+		return "\n".join(problems))
+
+
+func test_guest_gets_buntings_welcome_once_even_if_the_reply_is_lost() -> String:
+	return await _kept(func() -> String:
+		var held_remote := FarmCommands.remote
+		var held_id := GameState.local_player_id
+		var gid := "player_2"
+		GameState.local_player_id = gid
+		GameState.player_places[gid] = [Shuttle.HULLABALOO, 0]
+		var welcome := PlayerText.glue(HullabalooCase.line("bunting_landed"))
+		var problems: Array[String] = []
+		for order: String in ["timeout first", "sync then timeout", "sync then reply", "reply first"]:
+			var host: GameStateScript = GameStateScript.new()
+			host.build_registry()
+			host.player_places[gid] = [Shuttle.HULLABALOO, 0]
+			host.hullabaloo_state = { "stage": "landed", "clock_done": false }
+			GameState.hullabaloo_state = host.hullabaloo_state.duplicate()
+			GameState._talked_on.erase(gid)
+			GameState.bunting_caller = ""
+			GameState.bunting_welcome_seen = false
+			FarmCommands.guest = true
+			var asked: Array[StringName] = []
+			FarmCommands.remote = func(action: StringName, args: Array) -> Variant:
+				asked.append(action)
+				if asked.size() > 1:
+					return ""
+				FarmCommands.guest = false
+				var said: String = host.hullabaloo_talk(args[0], gid)
+				FarmCommands.guest = true
+				await _host_wait
+				if "timeout" in order:
+					return null
+				return said
+			ConversationUI.open_for(GameState, Hullabaloo.BUNTING)
+			var conv := _tree().get_first_node_in_group(ConversationUI.GROUP) as ConversationUI
+			if order == "timeout first":
+				_host_wait.emit(null)
+				if not conv._closing or conv._reply != "":
+					problems.append("A timeout before sync should close the talk.")
+				conv.free()
+			elif order == "reply first":
+				_host_wait.emit(null)
+				if _conv_text(conv).count(welcome) != 1:
+					problems.append("The welcome should show before the farm catches up.")
+				conv.free()
+				ConversationUI.open_for(GameState, Hullabaloo.BUNTING)
+				conv = _tree().get_first_node_in_group(ConversationUI.GROUP) as ConversationUI
+			GameState._talked_on = host._talked_on.duplicate(true)
+			GameState.bunting_caller = host.bunting_caller
+			await _sync(host.hullabaloo_stage)
+			await _frames(1)
+			if order == "timeout first":
+				ConversationUI.open_for(GameState, Hullabaloo.BUNTING)
+				conv = _tree().get_first_node_in_group(ConversationUI.GROUP) as ConversationUI
+			elif order.begins_with("sync"):
+				if welcome not in _conv_text(conv):
+					problems.append("The farm should show the welcome while the reply is missing.")
+				_host_wait.emit(null)
+			if conv._closing or _conv_text(conv).count(welcome) != int(order != "reply first"):
+				problems.append("Missing or repeated welcome with %s." % order)
+			conv.free()
+			ConversationUI.open_for(GameState, Hullabaloo.BUNTING)
+			conv = _tree().get_first_node_in_group(ConversationUI.GROUP) as ConversationUI
+			if welcome in _conv_text(conv) or asked != [&"hullabaloo_talk"] or host.action_count("talk_npc", gid) != 1:
+				problems.append("Another welcome or hello with %s: %s." % [order, asked])
+			conv.free()
+			host.free()
+		GameState.local_player_id = held_id
+		FarmCommands.remote = held_remote
 		return "\n".join(problems))
 
 

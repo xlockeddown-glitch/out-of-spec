@@ -316,7 +316,7 @@ func close() -> void:
 
 func _process(delta: float) -> void:
 	# A farm signal between mouse down and up must leave the pressed button in place.
-	if _dirty and not _busy and not _mouse_down:
+	if _dirty and not _mouse_down and (not _busy or _bunting_welcome_pending()):
 		_refresh()
 	if PlaytestNotes.is_open():
 		_note_was_open = true
@@ -392,7 +392,16 @@ func _bunting_welcome_due() -> bool:
 	return npc_id == Hullabaloo.BUNTING and GameState.hullabaloo_stage == "landed"
 
 
+func _bunting_welcome_pending() -> bool:
+	return npc_id == Hullabaloo.BUNTING and FarmCommands.guest and not GameState.bunting_welcome_seen \
+			and (GameState.bunting_caller == GameState.local_player_id or _reply == HullabalooCase.line("bunting_landed"))
+
+
 func _begin_talk() -> void:
+	if _bunting_welcome_due() and FarmCommands.guest and GameState.bunting_welcome_seen:
+		# The reply beat the farm update. Neither command needs sending again.
+		_refresh()
+		return
 	if _bunting_welcome_due() or not GameState.talked_today(npc_id, GameState.local_player_id):
 		_busy = true
 		_refresh()
@@ -407,7 +416,7 @@ func _begin_talk() -> void:
 			var said: String = await _ask_hullabaloo(npc_id)
 			if said == HullabalooCase.line("bunting_landed"):
 				_reply = said
-			else:
+			elif _reply == "" and not _bunting_welcome_pending():
 				problem = said
 		elif not GameState.talked_today(npc_id, GameState.local_player_id):
 			problem = await FarmCommands.request(&"talk_to_npc", [npc_id])
@@ -642,6 +651,10 @@ func _give(item_id: String) -> String:
 func _refresh() -> void:
 	if _closing or not is_inside_tree():
 		return
+	# The farm can arrive while the reply is on its way, or after a timeout closed the talk.
+	if _bunting_welcome_pending():
+		_reply = HullabalooCase.line("bunting_landed")
+		GameState.bunting_welcome_seen = true
 	var focused: Control = get_viewport().gui_get_focus_owner()
 	_dirty = false
 	_place.text = _where()
