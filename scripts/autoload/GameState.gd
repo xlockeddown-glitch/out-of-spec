@@ -4183,7 +4183,55 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 			or owner_of_rover(carrier) not in players_present()):
 		marmalade_state.drum_at = "pad"
 		marmalade_state.last = "sealed"
+	if not part and not FarmCommands.guest:
+		_repair_loaded_values()
 	_putting_farm = false
+
+
+## A loaded save can hold values play never writes: put each back in range. An honest
+## save comes through unchanged.
+func _repair_loaded_values() -> void:
+	# Nobody is at the bench after a load.
+	for job: Dictionary in active_jobs:
+		job.erase("at_bench")
+	# A unit naming a standard the data no longer has goes back to the data's own.
+	for id: String in all_unit_ids():
+		var unit: DriftingSensor = get_sensor(id)
+		if unit.calibrated_by != "" and get_sensor(unit.calibrated_by) == null:
+			unit.calibrated_by = DriftingSensor.from_config(id).calibrated_by
+	# A lab being grown is always grown by one size.
+	if lab_build.get("kind", "") == "grow":
+		lab_build["size"] = mini(lab_size + 1, maxi(lab_sizes().size() - 1, 0))
+	# A fronted seed is never owed backwards.
+	for entries: Array in [harvest_bin, plantings.values()]:
+		for entry: Dictionary in entries:
+			if entry.has("advance"):
+				entry["advance"] = maxi(0, int(entry["advance"]))
+	# Whatever is away at OIRM left on a trip. Chet's crate is left to his own check.
+	var crate_out: String = str(ChetErrands.state_of(self).get("out", ""))
+	var sent: Array[String] = []
+	for trip: Dictionary in oirm_trips:
+		if not is_sample_oirm_trip(trip):
+			sent.append(str(trip.get("standard_id", "")))
+	for id: Variant in at_oirm.keys():
+		if str(id) != crate_out and not str(id) in sent:
+			at_oirm.erase(id)
+	# Every listed spool is one of the spools in stock.
+	optical_silk_spools = maxi(0, optical_silk_spools)
+	if _spool_species.size() > optical_silk_spools:
+		_spool_species.resize(optical_silk_spools)
+		_spool_damaged.resize(mini(_spool_damaged.size(), optical_silk_spools))
+	# The main tank's stage follows its progress, as the side tanks' must.
+	molt_progress = clampf(molt_progress, 0.0, 1.0)
+	molt_stage = _molt_stage_at(molt_progress)
+	# No more gifts wait than the dawns ever leave.
+	var gift_days: int = maxi(1, int(animal_trust_rule("gift_cap_days", 3.0)))
+	for group_id: Variant in animal_groups:
+		var group: Variant = animal_groups[group_id]
+		if group is Dictionary and group.has("gifts"):
+			var most: int = maxi(1, int(animal_group(str(group_id)).get("gift_count", 1))) * gift_days
+			var gifts: Variant = group["gifts"]
+			group["gifts"] = clampi(int(gifts), 0, most) if gifts is int or gifts is float else 0
 
 
 func get_sensor(instrument_id: String) -> DriftingSensor:
@@ -10549,6 +10597,10 @@ func _send_to_oirm(standard_id: String, chet: bool) -> Dictionary:
 func _receive_oirm_returns(day: int) -> void:
 	for id: Variant in at_oirm.keys():
 		if int(at_oirm[id]) <= day:
+			var sensor: DriftingSensor = get_sensor(str(id))
+			if sensor == null or sensor.role != "standard":
+				at_oirm.erase(id)  # Only a standard goes to OIRM: nothing else comes back certified.
+				continue
 			oirm_calibrate(str(id), day)
 	ChetErrands.landed(self, day)
 	_receive_ice_core_returns(day)
