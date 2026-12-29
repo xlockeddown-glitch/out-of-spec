@@ -73,7 +73,7 @@ func _build_hub_decor() -> void:
 	PolarLook.add_core_rack(_decor, PolarDepth.centre_position())
 	var hatch: Vector3 = PolarDepth.hatch_position()
 	PolarLook.add_snow_drift(_decor, hatch + DRIFT_OFFSET, 1.1)
-	FarHallArt.add_snow_foot(_decor, grid)
+	FarHallArt.add_snow_foot(_decor)
 
 
 ## The depths' dressing: a spire in each hall and a drift by the trunk (visual only).

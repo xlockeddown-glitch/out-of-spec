@@ -45,7 +45,9 @@ func build_hatch(depth: int = 0, zone: String = ZoneDepth.ZONE) -> void:
 	hatch.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.14, 0.05, 1.55)), Vector3(0.0, 0.14, 0.0), TunnelLook.flat_mat(TunnelLook.BASALT_MID)))
 	for x: float in [-0.95, 0.95]:
 		hatch.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.18, 0.10, 0.24)), Vector3(x, 0.11, 0.0), TunnelLook.flat_mat(TunnelLook.BRASS)))
-	TunnelLook.add_support_arch(hatch, Vector3(0.0, 0.0, -1.25), HATCH_ARCH_SPAN_M, HATCH_ARCH_HEIGHT_M)
+	# Valles and Olympus stand their own stone posts behind the hub's hatch.
+	if depth > 0 or zone not in [VallesDepth.ZONE, OlympusDepth.ZONE]:
+		TunnelLook.add_support_arch(hatch, Vector3(0.0, 0.0, -1.25), HATCH_ARCH_SPAN_M, HATCH_ARCH_HEIGHT_M)
 	hatch.add_child(TunnelLook.label("WAY DOWN", Vector3(0.0, 1.5, 0.0)))
 
 
