@@ -214,13 +214,13 @@ func rack(at: Vector3) -> void:
 	for x: float in posts:
 		# The middle support stops under the upper shelf, clear of the opening.
 		var top: float = 1.32 if x == 0.0 else 2.65
-		_board(Vector3(0.196, top + 0.04, 0.701), Vector3(x, (top - 0.04) * 0.5, -0.037), GRAIN, 0.084)
+		_board(Vector3(0.196, top + 0.04, 0.701), Vector3(x, (top - 0.04) * 0.5, -0.037), SAGE, 0.084)
 		if x != 0.0:
 			_board(Vector3(0.31, 0.168, 0.789), Vector3(x, 2.66, -0.054), WORN, 0.091)
 	for row: int in 2:
 		var level: float = row + 0.268
-		_board(Vector3(6.188, 0.16, 0.83), Vector3(-1, level, 0), GRAIN, 0.092)
-		_board(Vector3(6.112, 0.081, 0.073), Vector3(-1, level - 0.014, 0.414), BARK, 0.03)
+		_board(Vector3(6.188, 0.16, 0.83), Vector3(-1, level, 0), BUTTER, 0.092)
+		_board(Vector3(6.112, 0.081, 0.073), Vector3(-1, level - 0.014, 0.414), MOSS, 0.03)
 		for x: float in posts:
 			ball(Vector3(0.107, 0.107, 0.041), BRASS, Vector3(x, level, 0.437), Vector3.ZERO, 8)
 	# One heavy wheel left intact. Leave the other cubbies visibly empty.
@@ -329,7 +329,7 @@ func hoist_trim(at: Vector3) -> void:
 	frame = pose(at)
 	# Two chocks keep the sloshing barrel from rolling into the hoist.
 	for s: int in [-1, 1]:
-		_board(Vector3(2.672, 0.354, 0.413), Vector3(0, 0.264, s * 0.653), WORN, 0.106)
+		_board(Vector3(2.672, 0.354, 0.413), Vector3(0, 0.264, s * 0.653), SAGE, 0.106)
 	# Brace the beam from above to leave the hoist exit in view.
 	rod(Vector3(-1.753, 3.103, 0.945), Vector3(-2.7, 2.918, 0.945), 0.075, OAK)
 
@@ -349,7 +349,7 @@ func _barrel() -> void:
 				row.append(Vector3(step.x, 1 + r * cos(a), r * sin(a)))
 		rows.append(row)
 	for i: int in 14:
-		wood.append_array([WORN, GRAIN if i & 1 else CLAY, OAK, BARK] as Array[Color])
+		wood.append_array([MILK, BUTTER if i & 1 else WORN, GRAIN, BARK] as Array[Color])
 	skin(rows, wood, true, MATTE, false, false, true)
 	for s: int in [-1, 1]:
 		ring(0.785, 0.054, IRON, Vector3(s * 1.333, 1, 0), SIDE, 20, MATTE, 1.94)
@@ -372,8 +372,8 @@ func winch(at: Vector3) -> void:
 	frame = pose(at)
 	lathe([Vector2.ZERO, Vector2(0.202, 0), Vector2(0.186, 0.29), Vector2(0.132, 0.34),
 		Vector2(0.129, 2.687), Vector2(0.173, 2.954), Vector2(0.142, 3.047), Vector2(0, 3.059)],
-		[BARK, IRON, BRASS, OAK, BARK, BRASS, WORN], Vector3(-1.78, 0.096, 1), Vector3.ZERO, 10)
-	rod(Vector3(-3.447, 2.8, 1), Vector3(-1.45, 2.8, 1), 0.143, GRAIN, 10)
+		[BARK, IRON, BRASS, SAGE, MOSS, BRASS, BUTTER], Vector3(-1.78, 0.096, 1), Vector3.ZERO, 10)
+	rod(Vector3(-3.447, 2.8, 1), Vector3(-1.45, 2.8, 1), 0.143, BUTTER, 10)
 	lathe([Vector2.ZERO, Vector2(0.285, 0), Vector2(0.323, 0.047), Vector2(0.26, 0.14),
 		Vector2(0.323, 0.23), Vector2(0.301, 0.28), Vector2(0.165, 0.28),
 		Vector2(0.118, 0.343), Vector2(0, 0.343)], [BARK, BRASS, IRON, IRON, BRASS, WORN, BRONZE, MILK],
@@ -390,7 +390,7 @@ func winch(at: Vector3) -> void:
 		Vector2(0.679, 0.154), Vector2(0.625, 0.206), Vector2(0.554, 0.206),
 		Vector2(0.515, 0.173), Vector2(0.222, 0.173), Vector2(0.151, 0.294),
 		Vector2(0.094, 0.333), Vector2(0, 0.333)],
-		[BARK, OAK, PLUM, BRASS, WORN, BARK, GRAIN, OAK, BRASS, BRONZE], Vector3(-3, 0, 1), Vector3.ZERO, 18)
+		[BARK, MOSS, SAGE, BRASS, MILK, BARK, BUTTER, SAGE, BRASS, BRONZE], Vector3(-3, 0, 1), Vector3.ZERO, 18)
 
 
 func tank(at: Vector3) -> void:
@@ -423,16 +423,18 @@ func tank(at: Vector3) -> void:
 	tube([hole + Vector3(0, 0.019, 0.11), hole + Vector3(0, -0.038, 0.146),
 		hole + Vector3(0.044, -0.069, 0.21), hole + Vector3(0.069, -0.102, 0.28)], 0.038, WORN, 7, 0.73)
 	ball(Vector3(0.086, 0.08, 0.129), BUTTER, hole + Vector3(0.066, -0.109, 0.303), Vector3(30, 0, 0), 8)
-	_ledger(Vector3(1.34, 0, -0.24))
+	# Both stand low and to the sides, so the tank's round end stays in view.
+	_ledger(Vector3(1.485, 0, -0.31))
 	for s: int in [-1, 1]:
-		_measure(Vector3(1.41 + s * 0.26, 0, 0.38))
+		_measure(Vector3(1.42 + s * 0.24, 0, 0.385))
 
 
 func _ledger(at: Vector3) -> void:
 	lathe([Vector2(0, -0.039), Vector2(0.276, -0.039), Vector2(0.306, 0.056),
 		Vector2(0.218, 0.122), Vector2(0.111, 0.139), Vector2(0.082, 0.308),
-		Vector2(0.073, 0.679), Vector2(0.111, 0.728), Vector2(0.19, 0.868), Vector2(0, 0.9)],
+		Vector2(0.073, 0.379), Vector2(0.111, 0.428), Vector2(0.19, 0.568), Vector2(0, 0.6)],
 		[BARK, MOSS, SAGE, BRASS, OAK, GRAIN, BRASS, OAK, BARK], at, Vector3.ZERO, 12)
+	at.y -= 0.3
 	_board(Vector3(0.842, 0.103, 0.612), at + Vector3.UP * 0.891, PLUM, 0.097)
 	rod(at + Vector3(0, 0.95, -0.279), at + Vector3(0, 0.95, 0.279), 0.043, BARK)
 	for s: int in [-1, 1]:
