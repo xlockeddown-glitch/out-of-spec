@@ -167,16 +167,26 @@ func _turns(farm: GameStateScript, _finds: Array[Dictionary]) -> String:
 		if farm.core_start(0, 3, 0).ok:
 			return "Started while driving or indoors."
 		seat.erase(ME)
-	# Pressing on the trail steps the rider off; rolling off again loses the turn.
-	walkers.rolling[ME] = "trail"
-	var stepped := farm.core_start(0, 3, 0)
-	if not stepped.ok or ME in walkers.rolling:
+	# Starting steps the rider off. Rolling again loses the turn.
+	walkers._set_ride(ME, "trail")
+	if ME not in walkers.rolling or ME not in walkers.roads:
+		return "No rider at the core."
+	var stepped: Dictionary = farm.core_start(0, 3, Mode.STANDARD)
+	if not stepped.ok or ME in walkers.rolling or ME in walkers.roads:
 		return "Did not step off to hold a core."
+	if farm._core_turns.get(ME, {}).get("ticket") != stepped.ticket or not walkers.hands_busy(ME):
+		return "Stepping off did not start a live turn."
 	farm._core_turns[ME].from = 0
-	var right := _answer(CoreRoll.deal(384, 3, 0, stepped.level, stepped.mode))
+	var deal: Dictionary = CoreRoll.deal(farm.world_seed, 3, 0, stepped.level, stepped.mode)
+	var right: int = _answer(deal)
+	if not CoreRoll.accepts(deal, stepped.mode, right):
+		return "The core must fit before rolling away."
 	walkers.rolling[ME] = "trail"
-	if farm.core_finish(stepped.ticket, right).ok or ME in farm._core_turns or farm.skill_xp("earthworks", ME):
-		return "Finished while rolling."
+	var rolled: Dictionary = farm.core_finish(stepped.ticket, right)
+	if rolled.ok or rolled.reason != CoreRoll.LATER or ME in farm._core_turns or walkers.hands_busy(ME):
+		return "Rolling away did not cancel the live core."
+	if ME in farm._core_answers or not farm.core_halves.is_empty() or farm.skill_xp("earthworks", ME):
+		return "Rolling away paid or recorded the core."
 	walkers.rolling.erase(ME)
 	farm._fish_bites[ME] = {}
 	if farm.core_start(0, 3, 0).ok:
