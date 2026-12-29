@@ -3,8 +3,7 @@ extends Node3D
 ## Form T-4 in the dome (TransferCase): the tray by the calibration bench that holds the form, then
 ## the case, then the night bench, and Odalys herself with the bench light and her mug. Draws the
 ## shared state only. She has a body of her own (slice 503); if its model cannot be
-## read, she is the walking figure in the picker's lab coat. [PLACEHOLDER] The tray,
-## form, case and mug are plain boxes.
+## read, she is the walking figure in the picker's lab coat.
 
 ## The tray was clicked: open the panel.
 signal opened
@@ -50,17 +49,11 @@ static func line(key: String) -> String:
 func _ready() -> void:
 	_tray.position = TRAY_AT
 	add_child(_tray)
-	_box(_tray, TRAY_SIZE, Vector3(0.0, TRAY_SIZE.y / 2.0, 0.0), WOOD)
 	_tray.add_child(_form)
 	_form.position.y = TRAY_SIZE.y
-	_box(_form, Vector3(0.3, 0.015, 0.36), Vector3(0.0, 0.01, 0.0), ScopeTheme.ENAMEL_TOP)
-	for i: int in 4:
-		_box(_form, Vector3(0.2, 0.006, 0.014), Vector3(-0.02, 0.02, -0.11 + 0.06 * i), ScopeTheme.CARD_INK)
 	_tray.add_child(_case)
 	_case.position.y = TRAY_SIZE.y
-	_box(_case, Vector3(0.42, 0.12, 0.22), Vector3(0.0, 0.06, 0.0), CASE)
-	_box(_case, Vector3(0.43, 0.012, 0.23), Vector3(0.0, 0.08, 0.0), ScopeTheme.ENAMEL_LIP)
-	_box(_case, Vector3(0.06, 0.05, 0.02), Vector3(0.0, 0.075, 0.115), ScopeTheme.ENAMEL_LIP)
+	DomeTableArt.transfer(_tray, _form, _case)
 	LabFloor.dress(_title, Color(0.95, 0.88, 0.72))
 	_title.position.y = TRAY_SIZE.y + 0.26
 	_tray.add_child(_title)
@@ -87,7 +80,7 @@ func refresh() -> void:
 	var here: bool = TransferCase.is_here(GameState)
 	_tray.visible = stage != ""
 	_form.visible = stage in ["draft", "signed"]
-	# Later the same box stands for whatever was left out tonight.
+	# Later the same case stands for whatever was left out tonight.
 	_case.visible = stage in ["case", "certified"] or str(GameState.transfer_state.get("tonight", "")) != ""
 	var key: String = "night" if stage == "resident" else "certified" if stage == "arrived" else stage
 	_title.text = line("label_" + { "night": "night", "case": "case", "certified": "case" }.get(key, "draft"))
@@ -183,35 +176,8 @@ func _clickable(parent: Node3D, named: String, size: Vector3, at: Vector3) -> Cl
 func _make_mug() -> Node3D:
 	var out := Node3D.new()
 	out.name = "HerMug"
-	var cup := CylinderMesh.new()
-	cup.top_radius = 0.05
-	cup.bottom_radius = 0.045
-	cup.height = MUG_HEIGHT
-	_part(out, cup, Vector3.ZERO, ScopeTheme.TERRA_DARK)
-	_box(out, Vector3(0.035, 0.055, 0.018), Vector3(0.06, 0.0, 0.0), ScopeTheme.TERRA_DARK)
-	var tea := CylinderMesh.new()
-	tea.top_radius = 0.042
-	tea.bottom_radius = 0.042
-	tea.height = 0.008
-	_part(out, tea, Vector3(0.0, MUG_HEIGHT / 2.0, 0.0), ScopeTheme.SHADOW)
+	DomeTableArt.mug(out)
 	return out
-
-
-func _box(parent: Node3D, size: Vector3, at: Vector3, color: Color) -> void:
-	var box := BoxMesh.new()
-	box.size = size
-	_part(parent, box, at, color)
-
-
-func _part(parent: Node3D, mesh: Mesh, at: Vector3, color: Color) -> void:
-	var part := MeshInstance3D.new()
-	part.mesh = mesh
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = 0.7
-	part.material_override = material
-	part.position = at
-	parent.add_child(part)
 
 
 ## Odalys Brandt's modelled body. She breathes and blinks, and stands still under reduced effects.

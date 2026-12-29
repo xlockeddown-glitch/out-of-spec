@@ -243,3 +243,111 @@ static func _thermometer(k: RoundKit) -> void:
 	k.lathe([Vector2(0, -0.17), Vector2(0.014, -0.164), Vector2(0.014, 0.115),
 		Vector2(0.018, 0.14), Vector2(0.016, 0.161), Vector2(0, 0.172)],
 		[Color(OldStandardsStand.GLASS, 0.32)], Vector3.ZERO, FACE, 10, RoundKit.GLASS)
+
+
+static func transfer(tray: Node3D, form: Node3D, luggage: Node3D) -> void:
+	RoundKit.node(tray, "Stand", "transfer_stand", _tray)
+	RoundKit.node(form, "Clipboard", "transfer_clipboard", _form)
+	RoundKit.node(luggage, "Case", "transfer_luggage", _case)
+
+
+# Follow the edge of the tray or suitcase, changing the outline at each height.
+static func _rim(k: RoundKit, half: Vector2, corner: float, cuts: Array[Vector2], tints: Array[Color]) -> void:
+	var rows: Array[PackedVector3Array] = []
+	for cut: Vector2 in cuts:
+		var row := PackedVector3Array()
+		for side: int in 4:
+			var x := half.x - corner if side in [0, 3] else corner - half.x
+			var z := half.y - corner if side < 2 else corner - half.y
+			for i: int in 4:
+				var a := (side + i / 3.0) * PI * 0.5
+				row.append(Vector3((x + corner * cos(a)) * cut.x, cut.y, (z + corner * sin(a)) * cut.x))
+		rows.append(row)
+	k.skin(rows, tints)
+
+
+static func _tray(k: RoundKit) -> void:
+	for x: float in [-0.219, 0.219]:
+		for z: float in [-0.15, 0.15]:
+			k.lathe([Vector2.ZERO, Vector2(0.019, 0), Vector2(0.024, 0.009), Vector2(0.024, 0.065),
+				Vector2(0.021, 0.076), Vector2(0.032, 0.626), Vector2(0.038, 0.647), Vector2(0.037, 0.695),
+				Vector2(0, 0.695)], [BARK, BARK, TransferSpot.WOOD, HONEY, WOOD, CLAY, BARK, BARK],
+				Vector3(x, 0, z), Vector3.ZERO, 8)
+	k.box(Vector3(0.476, 0.035, 0.342), WOOD, Vector3(0, 0.177, 0), Vector3.ZERO, 0.043)
+	_rim(k, Vector2(0.28, 0.21), 0.057, [Vector2(0, 0.68), Vector2(0.9, 0.68), Vector2(0.97, 0.693),
+		Vector2(1, 0.727), Vector2(0.987, 0.736), Vector2(0.95, 0.737), Vector2(0.927, 0.725),
+		Vector2(0.9, 0.72), Vector2(0, 0.72)], [BARK, WOOD, CLAY, HONEY, CREAM, HONEY, BARK, WOOD])
+	for side: int in [-1, 1]:
+		var p := Vector3(side * 0.077, 0.25, side * 0.017)
+		k.can(0.056, 0.056, 0.3, CREAM, p - Vector3.BACK * 0.15, FACE, 12, 0.004)
+		k.ring(0.055, 0.006, SAGE if side > 0 else PLUM, p, FACE, 10, RoundKit.MATTE, 2.3)
+		var end: Array[Vector3] = []
+		for i: int in 19:
+			var a := i * 0.68
+			end.append(p + Vector3(cos(a), sin(a), 0) * (0.009 + i * 0.0023) + Vector3.BACK * 0.153)
+		k.tube(end, 0.004, WOOD, 4)
+
+
+static func _form(k: RoundKit) -> void:
+	k.box(Vector3(0.3, 0.017, 0.36), BARK, Vector3(0, 0.005, 0), Vector3.ZERO, 0.024)
+	k.box(Vector3(0.254, 0.009, 0.279), HONEY, Vector3(0, 0.0125, -0.015), Vector3.ZERO, 0.013)
+	var sheet: Array[PackedVector3Array] = []
+	for edge: Vector3 in [Vector3(0.02, -0.155, 0), Vector3(0.02, 0.095, 0), Vector3(0.021, 0.137, 0.007),
+			Vector3(0.024, 0.156, 0.012), Vector3(0.029, 0.16, 0.013), Vector3(0.03, 0.149, 0.011)]:
+		var row := PackedVector3Array()
+		for i: int in 7:
+			row.append(Vector3((i - 3) * 0.043, edge.x + edge.z * i / 6, edge.y))
+		sheet.append(row)
+	k.skin(sheet, [CREAM, CREAM, CREAM, HONEY, HONEY], false, RoundKit.MATTE, false, true)
+	for i: int in 4:
+		var z := -0.072 + i * 0.051
+		k.rod(Vector3(-0.097, 0.023, z), Vector3(0.043 if i == 3 else 0.098, 0.023, z), 0.005, PLUM, 5)
+	k.tube([Vector3(-0.049, 0.012, -0.164), Vector3(-0.049, 0.029, -0.126),
+		Vector3(0.049, 0.029, -0.126), Vector3(0.049, 0.012, -0.164)], 0.01, HONEY, 7)
+	k.rod(Vector3(-0.064, 0.023, -0.16), Vector3(0.064, 0.023, -0.16), 0.012, SAGE)
+
+
+static func _case(k: RoundKit) -> void:
+	var lining := TransferSpot.CASE
+	_rim(k, Vector2(0.214, 0.107), 0.054, [Vector2(0, -0.003), Vector2(0.88, -0.003), Vector2(0.97, 0.01),
+		Vector2(0.99, 0.023), Vector2(0.99, 0.062), Vector2(1, 0.068), Vector2(1, 0.075),
+		Vector2(0.97, 0.079), Vector2(0.993, 0.087), Vector2(0.97, 0.106), Vector2(0.89, 0.117),
+		Vector2(0.71, 0.122), Vector2(0, 0.122)], [INK, lining, PLUM, PLUM, BARK, HONEY, INK, lining,
+		SAGE.darkened(0.23), SAGE, SAGE.lightened(0.13), SAGE.lightened(0.13)])
+	for x: float in [-0.125, 0.125]:
+		var strap: Array[PackedVector3Array] = []
+		for p: Vector2 in [Vector2(-0.097, 0.01), Vector2(-0.111, 0.026), Vector2(-0.111, 0.096),
+				Vector2(-0.099, 0.121), Vector2(-0.075, 0.126), Vector2(0.075, 0.126),
+				Vector2(0.099, 0.121), Vector2(0.111, 0.096), Vector2(0.111, 0.026), Vector2(0.097, 0.01)]:
+			strap.append(PackedVector3Array([Vector3(x - 0.023, p.y, p.x), Vector3(x - 0.018, p.y, p.x),
+				Vector3(x + 0.018, p.y, p.x), Vector3(x + 0.023, p.y, p.x)]))
+		k.skin(strap, [BARK, CLAY, BARK], false, RoundKit.MATTE, false, true, true)
+		k.box(Vector3(0.055, 0.02, 0.056), HONEY, Vector3(x, 0.072, 0.115), FACE, 0.009)
+		k.box(Vector3(0.027, 0.009, 0.034), WOOD, Vector3(x, 0.069, 0.125), FACE, 0.005)
+	k.tube([Vector3(-0.073, 0.047, 0.101), Vector3(-0.061, 0.047, 0.129), Vector3(-0.047, 0.048, 0.134),
+		Vector3(0.047, 0.048, 0.134), Vector3(0.061, 0.047, 0.129), Vector3(0.073, 0.047, 0.101)], 0.011, BARK, 8)
+
+
+static func mug(parent: Node3D) -> void:
+	RoundKit.node(parent, "Clay", "transfer_mug", _mug)
+
+
+static func _mug(k: RoundKit) -> void:
+	# The pivot stays on the old arc. The foot meets the mat at 0.9 m.
+	var rows: Array[PackedVector3Array] = []
+	for section: Vector2 in [Vector2(0, -0.045), Vector2(0.032, -0.045), Vector2(0.037, -0.039),
+			Vector2(0.037, -0.033), Vector2(0.051, -0.021), Vector2(0.055, 0.007), Vector2(0.05, 0.038),
+			Vector2(0.052, 0.048), Vector2(0.049, 0.054), Vector2(0.044, 0.053), Vector2(0.042, 0.047),
+			Vector2(0.043, 0.038), Vector2(0.04, 0.036), Vector2(0, 0.036)]:
+		var row := PackedVector3Array()
+		for i: int in 18:
+			var a := TAU * i / 18.0
+			var r := section.x * (1 + 0.037 * cos(3 * a))
+			row.append(Vector3(cos(a) * r - 0.052 * section.y, section.y, sin(a) * r))
+		rows.append(row)
+	k.skin(rows.slice(0, 7), [BARK, WOOD, BARK, WOOD, CLAY, CLAY.lightened(0.1)])
+	# Gloss on the dipped lip and the surface of the tea.
+	k.skin(rows.slice(6, 10), [SAGE, CREAM, CREAM], true, RoundKit.GLASS)
+	k.skin(rows.slice(9), [SAGE, WOOD, HONEY, BARK], true, RoundKit.GLASS, true)
+	k.tube([Vector3(0.046, -0.019, 0), Vector3(0.064, -0.023, 0), Vector3(0.078, -0.013, 0),
+		Vector3(0.083, 0.006, 0), Vector3(0.078, 0.023, 0), Vector3(0.064, 0.032, 0), Vector3(0.045, 0.029, 0)], 0.009, CLAY, 8)
