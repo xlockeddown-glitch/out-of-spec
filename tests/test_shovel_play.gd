@@ -230,6 +230,35 @@ func test_mashing_holding_and_breaking_off() -> String:
 		return "" if not CoopWalkers.on_foot() else "F did not board.")
 
 
+## A key still down when a panel closes must not swing until it is let go and pressed again.
+func test_a_key_held_through_a_panel_does_nothing() -> String:
+	return await _play(func() -> String:
+		var tool: FarmShovel = farm._shovel
+		for row: Array in [[KEY_G, "dig", 1], [KEY_H, "fill", 0]]:
+			var before: int = _depth(cell)
+			calls.clear()
+			_key(row[0], true)
+			if not await _until(func() -> bool: return tool.pose.get("phase") == row[1], 0.25):
+				return "No swing to %s." % row[1]
+			await _tap(KEY_ESCAPE)
+			if farm._toolbar.free_to_use():
+				return "Escape opened nothing."
+			await _wait(0.1)
+			await _tap(KEY_ESCAPE)
+			if not await _until(func() -> bool: return farm._toolbar.free_to_use()):
+				return "The panel did not close."
+			await _wait(FarmShovel.DURATION + 0.3)
+			if not calls.is_empty() or _depth(cell) != before or tool.pose.get("phase") != "hold":
+				return "Held through a panel, the key to %s went on." % row[1]
+			_key(row[0], false)
+			await _tree().process_frame
+			await _tap(row[0])
+			if not await _until(func() -> bool: return _depth(cell) == row[2]) or calls != [StringName(row[1])]:
+				return "A new press to %s did not work after the panel." % row[1]
+			await _until(func() -> bool: return tool.pose.get("phase") == "hold")
+		return "")
+
+
 ## The tractor is parked, so its quiet for a repeated hint must not swallow the shovel's.
 func test_each_refused_press_says_why() -> String:
 	return await _play(func() -> String:

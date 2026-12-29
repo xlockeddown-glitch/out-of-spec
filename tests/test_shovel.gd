@@ -206,12 +206,15 @@ func test_old_farm_and_rewards() -> String:
 			host.commands.walkers.stand(HOST, Vector3(x * 2 + 1, 0, z * 2 + 3))
 			var wear: Dictionary = state.rover_condition.duplicate()
 			var ore: int = state.crystal_ore
+			var digs: int = state.action_count("dig", HOST)
 			var had: Array[int] = [state.skill_xp("prospecting", HOST), state.found_blocks.size(), state.action_count("find_block", HOST)]
 			if host.commands.execute(HOST, &"dig", [cell]) != "" or tractor.dig(cell, HOST) != "":
 				return net._end_with("Could not dig after loading.")
 			var xp: int = tractor.skill_xp("earthworks", HOST)
 			if xp <= 0 or state.skill_xp("earthworks", HOST) != xp or state.action_count("dig", HOST) != tractor.action_count("dig", HOST):
 				return net._end_with("Dig counter or XP differs.")
+			if state.action_count("dig", HOST) != digs + 1:
+				return net._end_with("One dig counted as %d." % (state.action_count("dig", HOST) - digs))
 			var found: int = state.skill_xp("prospecting", HOST)
 			var gained: Array[int] = [found - had[0], state.found_blocks.size() - had[1], state.action_count("find_block", HOST) - had[2]]
 			var want: Array[int] = [tractor.skill_xp("prospecting", HOST) - tractor.xp_for_level(11), 1, 1]
@@ -312,6 +315,10 @@ func _one_thing(farm: Node) -> String:
 	if held.call(model._pick) or not model._shovel.visible:
 		return "The pick stayed out."
 	shovel.call(false)
+	model.mine_pose("swing", 0.1, Vector3(41, 0, 41))
+	if not held.call(model._pick) or model._shovel.visible:
+		return "The pick did not come back."
+	model.put_away_pick()
 	CoopWalkers._cups[PAL] = Time.get_ticks_msec()
 	model._process(0.1)
 	if not held.call(model._cup):
@@ -331,8 +338,15 @@ func _one_thing(farm: Node) -> String:
 	model._process(0.1)
 	if not held.call(model._pole) or model._shovel.visible:
 		return "The pole did not take the shovel's place."
+	CoopWalkers.tick(Time.get_ticks_msec())
+	if CoopWalkers.shovels.has(PAL) or not CoopWalkers.lines.has(PAL):
+		return "The line should end the shovel's hold and stay out."
 	CoopWalkers.lines.erase(PAL)
 	show.call()
+	model._process(0.1)
+	if held.call(model._pole) or model._shovel.visible:
+		return "After fishing the hands should be empty until the shovel is told again."
+	shovel.call(true)
 	model._process(0.1)
 	if held.call(model._pole) or not model._shovel.visible:
 		return "The shovel did not come back after fishing."
