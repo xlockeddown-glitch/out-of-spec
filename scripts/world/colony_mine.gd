@@ -5,8 +5,9 @@ extends "res://scripts/basalt_tunnels.gd"
 ## to 6 (rooms, finds, rockfalls, lifts at 3 and 6). The rules are MineDepth's and the host's.
 
 ## Where `_build_hub_decor` stands its timber set and stencil sign (world x, z); the camp test keeps clear of them.
-const DECOR_TIMBER_AT := Vector3(-1.5, 0.0, 24.8)
-const DECOR_STENCIL_AT := Vector3(2.4, 0.0, 23.4)
+## The timber frames the way home, south of the parked rover. The sign faces the camera beside the lift.
+const DECOR_TIMBER_AT := Vector3(-1.5, 0.0, 28.2)
+const DECOR_STENCIL_AT := Vector3(-4.5, 0.0, 18.9)
 const CRATE: String = "crate"
 ## The hatch down into the vent maze (slice 325).
 const VENT: String = "vent_hatch"
@@ -145,7 +146,7 @@ func _build_hub_decor() -> void:
 	MineLook.add_winch_house(_decor, TunnelRock.at_in(MineDepth.hub_grid(), MineDepth.WINCH_CELL), 180.0)  # shutter faces north, into the yard
 	MineLook.add_timber_set(_decor, DECOR_TIMBER_AT, 7.8, 3.0, 0.0, true)
 	MineLook.add_rail_track(_decor, shaft + Vector3(0.0, 0.0, -5.1), 4.0, 0.0, true)
-	MineLook.add_stencil_sign(_decor, DECOR_STENCIL_AT, "COLONY MINE 01", "ORE DRIFT // KEEP CLEAR", -90.0)
+	MineLook.add_stencil_sign(_decor, DECOR_STENCIL_AT, "COLONY MINE 01", "ORE DRIFT // KEEP CLEAR")
 	_build_crawl_hatch()
 	_build_crawl_hatch(VentMaze.hub_position(), "VENT HATCH")
 
