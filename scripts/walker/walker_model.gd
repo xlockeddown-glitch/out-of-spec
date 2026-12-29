@@ -1179,7 +1179,9 @@ func _gather_pose(play: Dictionary) -> void:
 		_gather = play
 		var toward: Vector3 = to_local(ForageView._ground(play.find.at))
 		_figure.rotation.y = atan2(-toward.x, -toward.z)
-		if lift and play.find.has("mug"):
+		if lift and play.find.has("display"):
+			_find_piece = RoundKit.node(self, "Find", "display_turnip_%s" % play.find.display, LinsDisplayView.turnip.bind(Vector3.ZERO, play.find.display))
+		elif lift and play.find.has("mug"):
 			var row := DataManager.get_record(&"mug_cases", play.find.mug)
 			_find_piece = MugTraysView.make(self, row, int(row.calls[-1].right) - 1 if cheer else 0)
 		elif lift and play.find.has("core"):
@@ -1240,6 +1242,8 @@ func _gather_pose(play: Dictionary) -> void:
 		var goal: Vector3 = hand + Vector3.UP * (0.36 if cheer else 0.05)
 		_find_piece.global_position = ForageView._ground(play.find.at).lerp(goal, rise) + Vector3.UP * sin(PI * rise) * 0.65
 		_find_piece.rotation.y = TAU * rise if cheer and not still else 0
+		if play.find.has("display") and not cheer:
+			_find_piece.rotation.z = 0.0 if still else sin(t * 3.0) * 0.64
 		if play.find.has("mug"):
 			_find_piece.rotation.y += 0.8
 			_find_piece.rotation.x = 0.0 if still or cheer else -0.8 * (1 - cos(t * 2.5))

@@ -999,6 +999,9 @@ func _guest_read(packet: PackedByteArray) -> bool:
 		elif message[2] == "asterisk":
 			if message[3] != str(clampi(message[3].to_int(), 0, Forage.WIDTH * Forage.WIDTH - 1)) or message[4] not in ["", "copy", "cheer"]:
 				return false
+		elif message[2] == "display":
+			if not LinsDisplay.valid_pose(message[3]) or message[4] not in ["", "pick", "cheer"]:
+				return false
 		elif message[2] == "egg":
 			if message[3] != str(clampi(message[3].to_int(), 0, EggRuns.COUNT * 3 - 1)) or message[4] not in ["", "turn", "cheer"]:
 				return false
