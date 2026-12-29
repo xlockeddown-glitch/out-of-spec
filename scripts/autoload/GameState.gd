@@ -3363,7 +3363,8 @@ func farm_from_dict(data: Dictionary) -> String:
 	MealBuffs.clear()
 	_before_diggers = not data.has("diggers")
 	put_farm(data)
-	bunting_welcome_seen = bunting_caller != ""  # A join starts after any earlier welcome.
+	# The caller may have lost the reply before rejoining.
+	bunting_welcome_seen = bunting_caller != "" and bunting_caller != local_player_id
 	if not data.has("fishing_poles"):
 		for who: String in [HOST_PLAYER_ID] + guest_ids.values():
 			if skill_xp(Fishing.SKILL, who) > 0 or not fish_bags.get(who, {}).is_empty() or not fish_log.get(who, {}).is_empty() or not fish_paid.get(who, {}).is_empty():
@@ -8785,11 +8786,9 @@ func _fly_party(party: Array[String], moon: String, ends_at: float, expedition: 
 		rovers.release(flyer)
 		get_up(flyer)
 		_campers.erase(flyer)
-	# Any passenger who stayed behind on a flyer's rover is put on foot beside it.
+	# Only riders whose driver flew have to get off.
 	for flyer: String in party:
-		var rover_id: String = w.driven_rover(flyer)
-		w.end_loan(flyer)
-		w.drop_passengers(rover_id)
+		w.stop_driving(flyer)
 	shuttle_trips_changed.emit()
 	if moon == Shuttle.HULLABALOO:
 		HullabalooCase.notice(self)

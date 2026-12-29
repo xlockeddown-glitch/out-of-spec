@@ -724,7 +724,7 @@ func test_the_limit_has_words_for_everybody() -> String:
 
 
 func test_only_a_refused_gift_gets_reassurance_after_a_press() -> String:
-	for answer: Variant in ["Too far away.", null, ""]:
+	for answers: Array in [["Too far away."], [null], [null, "You have already given a gift today."], [null, ""], [""]]:
 		var problem: String = await _with_screen("bram", func(holder: Node, _pose: Dictionary) -> String:
 			GameState.npc_bonds.clear()
 			GameState.harvest_bin.assign([{"crop_id": "biscuit_reed", "in_spec": true}])
@@ -733,7 +733,7 @@ func test_only_a_refused_gift_gets_reassurance_after_a_press() -> String:
 			FarmCommands.remote = func(action: StringName, args: Array) -> Variant:
 				if action == &"npc_gift":
 					gifts.append(args)
-					return answer
+					return answers[gifts.size() - 1]
 				if action == &"npc_conversation":
 					return true
 				return ""
@@ -744,12 +744,13 @@ func test_only_a_refused_gift_gets_reassurance_after_a_press() -> String:
 			screen._refresh()
 			if screen._choices.is_empty() or screen._choices[0].disabled:
 				return "The gift was not available."
-			screen._choices[0].pressed.emit()
-			if gifts != [["bram", "biscuit_reed"]] or screen._picking_gift != (answer != ""):
-				return "Only a successful gift should close the picker."
+			for i: int in answers.size():
+				screen._choices[0].pressed.emit()
+				if gifts.size() != i + 1 or gifts.back() != ["bram", "biscuit_reed"] or screen._picking_gift != (answers[i] != ""):
+					return "Only a successful gift should close the picker."
 			_screen_ms(screen, GameState.TALK_LIMIT_MS)
-			if not _said_goodbye(screen) or _words(screen).contains(ConversationUI.GIFT_KEPT_LINE) != (answer == "Too far away."):
-				return "Wrong goodbye after gift answer %s: %s" % [answer, _words(screen)]
+			if not _said_goodbye(screen) or _words(screen).contains(ConversationUI.GIFT_KEPT_LINE) != (answers == ["Too far away."]):
+				return "Wrong goodbye after gift answers %s: %s" % [answers, _words(screen)]
 			return "")
 		if problem != "":
 			return problem

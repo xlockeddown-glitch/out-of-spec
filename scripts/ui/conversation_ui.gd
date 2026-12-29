@@ -641,7 +641,11 @@ func _ask_hullabaloo(speaker: String) -> String:
 
 func _give(item_id: String) -> String:
 	var problem: String = await FarmCommands.request(&"npc_gift", [npc_id, item_id])
-	_gift_uncertain = problem in [FarmCommands.MAYBE_DONE_TEXT, ZonePresence.NO_ANSWER]
+	# A refusal on a second press says nothing about the first gift.
+	if problem in [FarmCommands.MAYBE_DONE_TEXT, ZonePresence.NO_ANSWER]:
+		_gift_uncertain = true
+	elif problem == "":
+		_gift_uncertain = false
 	if problem == "" and not _closing and is_inside_tree():
 		_path.clear()
 		# A second press must not answer whatever the talk goes on with.

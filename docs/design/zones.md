@@ -179,7 +179,7 @@ Today there is no rescue (§0.2). Ryan chose a small cost, like Stardew passing 
 
 | Moment | What happens |
 |---|---|
-| 00:00 [PLACEHOLDER] | A phone warning: "Recall in 2 hours. Get to a lift or the landing." (Dispatch voice: Odalys.) |
+| 00:00 [PLACEHOLDER] | A phone warning: "Recall at 02:00. Get to a lift or the landing." (Dispatch voice: Odalys.) |
 | 02:00 | **You are rescued.** A recovery crew carries you out. You wake in your bed at 06:00. |
 | Cost [PLACEHOLDER] | A rescue fee of 50 CR from the shared wallet, plus part of the **ore** in your pack (about a third [PLACEHOLDER]) left at the spot. Finds (a tarantula, a block, a part, a sample) are kept. No extra drift hit. |
 | Quests | Quest progress is kept. A "be back by" step simply fails for the day and offers again. |

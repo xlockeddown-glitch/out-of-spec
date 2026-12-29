@@ -634,6 +634,9 @@ func _paint_result(color: Color) -> void:
 	_summary.add_theme_color_override(&"font_color", color)
 	_result_label.add_theme_color_override("font_color", color)
 	_tint_card(_result_plate, color if color != ScopeTheme.INK else ScopeTheme.GLASS_LINE)
+	# A service result can take the summary line while Calibrate is still blocked.
+	if _row_problem != "" and _row_summary_shown != "":
+		_warn_about_standard(_budget.get("standard_id", ""))
 
 
 ## A card's edge in the verdict's colour.
@@ -863,10 +866,15 @@ func _on_upgrades_changed() -> void:
 ## A shown job can become impossible as the clock runs (the cancel cutoff
 ## gets too close): redraw it when its button would change.
 func _on_time_advanced() -> void:
+	# Refreshing a blocked reading can itself update the game's day.
+	var new_day: bool = visible and _game_name_day != GameClock.get_day_index()
 	_refresh_reason()
 	# A new day can be another game.
-	if visible and _game_name_day != GameClock.get_day_index():
+	if new_day:
 		_show_game_name()
+		var busy: bool = _send_core_button.disabled
+		_show_send_core()
+		_send_core_button.disabled = busy
 		if not _calibrated and _current_id != "":
 			var reference: String = _budget.get("standard_id", "")
 			if _current_id.begins_with(JOB_PREFIX):
@@ -1009,6 +1017,7 @@ func _select(index: int) -> void:
 	_summary.text = ""
 	_waiting_for_overhaul = false
 	_row_summary_shown = ""
+	_row_problem = ""
 	_show_unit_grade(null if _current_id.begins_with(JOB_PREFIX) else GameState.get_sensor(_current_id))
 	_glitch_layer.web_id = ""
 	_game_name_label.hide()
@@ -1157,6 +1166,8 @@ func _refresh_reason() -> void:
 ## Keep the cost of a bad reference in sight even when another button gives an answer.
 func _warn_about_standard(reference: String) -> void:
 	var notes: PackedStringArray = []
+	if _row_problem != "" and not _summary.text.contains(_row_problem):
+		notes.append(_row_problem)
 	if _risk != "":
 		notes.append(_risk)
 	elif reference != "":
@@ -1364,6 +1375,8 @@ func _show_standard(sensor: DriftingSensor) -> void:
 ## A customer's job: what it needs, when it is due, what it pays.
 func _show_job(job: Dictionary) -> void:
 	_budget = {}
+	_row_problem = ""
+	_row_summary_shown = ""
 	for meter: BandMeter in [_found_meter, _left_meter]:
 		meter.show_needle = false
 	for label: Label in [_found_value, _left_value]:
@@ -1391,12 +1404,13 @@ func _show_job(job: Dictionary) -> void:
 		else "No standard on the bench for this job.")
 	_show_chain("")
 	_calibrate_button.text = "CALIBRATE FOR CUSTOMER (%s min)" % SP811.integer(roundi(GameState.job_minutes(job)))
-	var problem: String = GameState.job_bench_problem(job)
-	_calibrate_button.disabled = problem != ""
+	_row_problem = GameState.job_bench_problem(job)
+	_calibrate_button.disabled = _row_problem != ""
 	var today: int = GameClock.get_day_index()
-	_result_label.text = problem if problem != "" else "%s. Pays %s CR on time and traceable; late or with an overdue standard it pays less and costs credibility." % [
+	_result_label.text = _row_problem if _row_problem != "" else "%s. Pays %s CR on time and traceable; late or with an overdue standard it pays less and costs credibility." % [
 		GameState.active_job_text(job), SP811.integer(int(job.get("pay", 0)))]
-	_summary.text = problem if problem != "" else GameState.active_job_text(job)
+	_summary.text = _row_problem if _row_problem != "" else GameState.active_job_text(job)
+	_row_summary_shown = _summary.text
 	_warn_about_standard(standard_id)
 	var trouble: String = GameState.standard_problem(standard_id) if standard_id != "" else ""
 	if trouble != "":
@@ -1888,6 +1902,8 @@ func _standard_text(instrument_id: String, budget: Dictionary) -> String:
 
 ## Keep at least two significant figures even for the smallest uncertainty terms.
 func _unsigned_precise(sensor: DriftingSensor, value: float) -> String:
+	if not is_finite(value):
+		return "--"
 	var places: int = maxi(3, 1 - floori(log(absf(value)) / log(10.0))) if value != 0.0 else 3
 	return sensor.format_value(value, places).trim_prefix("+")
 
