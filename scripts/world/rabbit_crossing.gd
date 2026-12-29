@@ -1,6 +1,7 @@
 class_name RabbitCrossing
 extends RefCounted
 
+const FarmSpots := preload("res://scripts/world/farm_spots.gd")
 const COUNT := 4
 const RADIUS_M := 0.96
 static var _key: Array = []
@@ -36,35 +37,7 @@ static func clear_route(at: Vector2) -> bool:
 static func spots(world: int, day: int) -> Array[Vector2]:
 	if _key == [world, day]:
 		return _spots
-	var ground := FarmBorders.open_ground(world)
-	var taken := KnockStones.spots(world, day) + OldShapes.sites(world, day)
-	# Deal every slot on reachable ground. A new building can still shift a nail later.
-	var bare: Node = GameState.get_script().new()
-	bare.world_seed = world
-	var paths := SurveyNails.paths(bare)
-	taken.append_array(SurveyNails.spots(bare, day))
-	bare.free()
-	for group: Array in MugTrays.POINTS + EggRuns.POINTS:
-		taken.append_array(group)
-	var pool: Array[Vector2] = []
-	for band: Array in SurveyNails._bands_for(world, day):
-		pool.append_array(band)
-	var roll := ZoneDepth.stream(world, "culverts", 0, day)
-	_spots = []
-	for i: int in pool.size():
-		var j := ZoneDepth.draw(roll, i, pool.size() - i)
-		var at := pool[j]
-		pool[j] = pool[pool.size() - 1 - i]
-		var cell := Terrain.cell_at(at)
-		if cell not in paths or cell in ground.dressing or not ground.is_free(at, RADIUS_M, {cell: true}) or not clear_route(at):
-			continue
-		if taken.any(func(p: Vector2) -> bool: return p.distance_to(at) < 4):
-			continue
-		if _spots.any(func(p: Vector2) -> bool: return p.distance_to(at) < 8):
-			continue
-		_spots.append(at)
-		if _spots.size() == COUNT * 3:
-			break
+	_spots = FarmSpots.deal(&"rabbit", world, day, FarmSpots.shuffled("culverts", world, day), COUNT * 3, 8)
 	_spots.make_read_only()
 	_key = [world, day]
 	return _spots

@@ -1,6 +1,7 @@
 class_name GritSieve
 extends RefCounted
 
+const FarmSpots := preload("res://scripts/world/farm_spots.gd")
 const COUNT := 4
 const RADIUS_M := 0.9
 const NPC_GAP_M := 3.0
@@ -75,33 +76,18 @@ static func spots(world: int, day: int) -> Array[Vector2]:
 		_survey(world, ground)
 	if _day == day:
 		return _spots
-	var kept := [Forage._ground, Forage._morning, Forage._sites, Forage._pearls]
-	Forage._sites = Forage._sites.duplicate()
-	var layout := Forage.layout(world, day)
-	var finds: Array[Dictionary] = layout.finds + Forage.layout(world, day, true).finds
-	var other := KnockStones.spots(world, day) + OldShapes.sites(world, day)
-	Forage._ground = kept[0]
-	Forage._morning = kept[1]
-	Forage._sites = kept[2]
-	Forage._pearls = kept[3]
+	var clear := FarmSpots.open(world, day)
 	var roll := ZoneDepth.stream(world, "grit", 0, day)
-	_spots = []
-	for pass_index: int in 3:
-		var deck := _spoil if pass_index == 1 else _banks
-		var start := ZoneDepth.draw(roll, _spots.size(), mini(deck.size(), 18))
-		for i: int in deck.size():
-			var at := deck[(start + i) % deck.size()]
-			if other.any(func(p: Vector2) -> bool: return at.distance_to(p) < 4):
-				continue
-			if _spots.any(func(p: Vector2) -> bool: return at.distance_to(p) < 8):
-				continue
-			if not Forage._free(at, ground, finds, layout.homes):
-				continue
-			_spots.append(at)
-			if _spots.size() == COUNT * 3 or (pass_index == 0 and _spots.size() == 2):
-				break
-		if _spots.size() == COUNT * 3:
-			break
+	var deck: Array[Vector2] = []
+	# Drain banks first, then old spoil, then any open place on a crowded day.
+	for bank: Array in [_banks, _spoil, FarmSpots.shuffled("grit", world, day)]:
+		var start := ZoneDepth.draw(roll, deck.size(), maxi(mini(bank.size(), 18), 1))
+		for i: int in bank.size():
+			var at: Vector2 = bank[(start + i) % bank.size()]
+			var cell := Terrain.cell_at(at)
+			if at in clear and cell not in _traffic and not CoffeeTruck.on_lane(cell):
+				deck.append(at)
+	_spots = FarmSpots.deal(&"grit", world, day, deck, COUNT * 3, 8)
 	_spots.make_read_only()
 	_day = day
 	return _spots

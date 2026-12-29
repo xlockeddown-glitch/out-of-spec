@@ -1,8 +1,10 @@
 class_name DewTrays
 extends RefCounted
 
+const FarmSpots := preload("res://scripts/world/farm_spots.gd")
 const COUNT := 4
-const WINDOWS := [Vector2(19, 13), Vector2(19, 15), Vector2(17, 15), Vector2(19, 17)]
+# The nearest open cells: paths and the dome take the ground right under the panes.
+const WINDOWS := [Vector2(23, 25), Vector2(21, 27)]
 static var _traffic: Dictionary[Vector2i, bool] = {}
 static var _key: Array = []
 static var _sites: Array[Vector2] = []
@@ -40,34 +42,24 @@ static func spots(world: int, day: int) -> Array[Vector2]:
 	if _traffic.is_empty():
 		_lanes()
 	var ground := FarmBorders.open_ground(world)
-	var taken := MugTrays._sites(world, day).duplicate()
-	for row: Array in MugTrays.POINTS + EggRuns.POINTS:
-		taken.append_array(row)
-	taken.append_array([LandMeasure.AIRLOCK, SurveyNails.POST, SurveyNails.BOARD, Vector2(21.2, 1.6), Vector2(-37, 18.6)])
 	var roll := ZoneDepth.stream(world, "trays", 0, day)
-	_sites = []
-	for width: int in [36, Forage.WIDTH]:
-		for i: int in range(-WINDOWS.size() if width == 36 else 0, width * width):
-			var index := (roll + i * 1931) % (width * width)
-			var at: Vector2 = WINDOWS[(roll - i) % WINDOWS.size()] if i < 0 else Vector2(index % width, index / width) * 2 - Vector2.ONE * (width - 1)
-			var cell := Terrain.cell_at(at)
-			if cell in _traffic or cell in ground.dressing or BiomeData.on_road(at) or Terrain.water_depth_m(at, true) > 0:
-				continue
-			var gap := 4.0 if i < 0 else 6.0
-			if _sites.any(func(p: Vector2) -> bool: return p.distance_to(at) < 10) or taken.any(func(p: Vector2) -> bool: return p.distance_to(at) < gap):
-				continue
-			if GameState.Castles.by_sand(at) or GolfCart.SITE.has_point(cell) or DrawnPaths.on_drawn_path(at, 0.96):
-				continue
-			# As for the egg stands, the window sites are inside the keep-clear strip.
-			var cells: Dictionary[Vector2i, bool] = {}
-			if i >= 0:
-				cells[cell] = true
-			if ground.is_free(at, 0.96, cells):
-				_sites.append(at)
-			if _sites.size() == COUNT * 3:
-				break
-		if _sites.size() == COUNT * 3:
-			break
+	var taken := FarmSpots.fixed(world, day)
+	var bare: Node = GameState.get_script().new()
+	bare.world_seed = world
+	var paths := SurveyNails.paths(bare)
+	bare.free()
+	var deck: Array[Vector2] = []
+	# A window tray first. As for the egg stands, those sit inside the keep-clear strip.
+	for i: int in WINDOWS.size():
+		var at: Vector2 = WINDOWS[(roll + i) % WINDOWS.size()]
+		var cell := Terrain.cell_at(at)
+		if cell in paths and cell not in ground.dressing and cell not in _traffic and not FarmSpots.near(taken, at, 4) \
+				and not DrawnPaths.on_drawn_path(at, 0.96) and ground.is_free(at, 0.4, {}):
+			deck.append(at)
+	for at: Vector2 in FarmSpots.shuffled("trays", world, day):
+		if Terrain.cell_at(at) not in _traffic:
+			deck.append(at)
+	_sites = FarmSpots.deal(&"dew", world, day, deck, COUNT * 3, 10)
 	_key = [world, day]
 	_sites.make_read_only()
 	return _sites

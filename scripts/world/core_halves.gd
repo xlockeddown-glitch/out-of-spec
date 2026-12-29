@@ -1,6 +1,7 @@
 class_name CoreHalves
 extends RefCounted
 
+const FarmSpots := preload("res://scripts/world/farm_spots.gd")
 const COUNT := 4
 const RADIUS_M := 0.88
 static var _ground: FarmBorders.Taken
@@ -36,13 +37,14 @@ static func _banks_for(ground: FarmBorders.Taken) -> Array[Array]:
 	for i: int in cells:
 		var at := Forage._candidate(i * 1931 % cells, 0, false)
 		var cell := Terrain.cell_at(at)
-		if cell in traffic or not ground.cell_open(cell) or cell in ground.dressing or Geometry2D.is_point_in_polygon(at, hull):
+		if cell in traffic or cell in ground.dressing or Geometry2D.is_point_in_polygon(at, hull):
 			continue
 		var gap := BiomeData.road_gap(at)
 		var shaft := at.distance_to(mouth) <= 13
 		if (gap > 14 and not shaft) or Terrain.water_depth_m(at, true) > 0 or DrawnPaths.on_drawn_path(at, RADIUS_M):
 			continue
-		if ground.is_free(at, RADIUS_M, {cell: true}) and Forage._free(at, ground, [], []):
+		# FarmSpots keeps these off lanes and finds. Here only standing things matter.
+		if ground.is_free(at, RADIUS_M, {}):
 			_banks[0 if shaft else (1 if gap <= 9 else 2)].append(at)
 	return _banks
 
@@ -51,23 +53,15 @@ static func spots(world: int, day: int) -> Array[Vector2]:
 	var ground := FarmBorders.open_ground(world)
 	if _key == [world, day] and ground == _ground:
 		return _spots
-	var nearby := MugTrays._sites(world, day).duplicate()
-	for row: Array in MugTrays.POINTS + EggRuns.POINTS:
-		nearby.append_array(row)
+	var clear := FarmSpots.open(world, day)
 	var roll := ZoneDepth.stream(world, "cuttings", 0, day)
-	_spots = []
+	var deck: Array[Vector2] = []
 	for bank: Array in _banks_for(ground):
 		for i: int in bank.size():
 			var at: Vector2 = bank[(roll + i) % bank.size()]
-			if nearby.any(func(p: Vector2) -> bool: return at.distance_to(p) < 8):
-				continue
-			if _spots.any(func(p: Vector2) -> bool: return at.distance_to(p) < 12):
-				continue
-			_spots.append(at)
-			if _spots.size() == COUNT * 3:
-				break
-		if _spots.size() == COUNT * 3:
-			break
+			if at in clear:
+				deck.append(at)
+	_spots = FarmSpots.deal(&"core", world, day, deck, COUNT * 3, 12, 12)
 	_spots.make_read_only()
 	_key = [world, day]
 	return _spots

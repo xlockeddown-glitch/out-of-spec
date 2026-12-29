@@ -32,7 +32,7 @@ func test_00_ground() -> String:
 					continue
 				if Terrain.cell_at(at) not in SurveyNails.paths(GameState) or BiomeData.on_road(at) or DrawnPaths.on_drawn_path(at, 0.9) or Terrain.water_depth_m(at, true) > 0:
 					return "Bad ground at %s." % at
-				if not Forage._free(at, FarmBorders.open_ground(world), before[0].finds + before[1].finds, before[0].homes):
+				if not clear_spot(at, world, before[0].finds + before[1].finds, before[0].homes):
 					return "A goat moved in with another animal or a find."
 				if old._traffic(at, routes, AsteriskSays.RADIUS_M) or places.any(func(p: Vector2) -> bool: return at.distance_to(p) < 9):
 					return "Two goats or traffic at %s." % at
@@ -117,11 +117,16 @@ func _turns(farm: GameStateScript, _finds: Array[Dictionary]) -> String:
 	if farm.asterisk_start(0, 3, 0).ok:
 		return "Too far."
 	w.stand(ME, ForageView._ground(at))
-	for table: Dictionary in [w.riding, w.rolling]:
-		table[ME] = "rover_1"
-		if farm.asterisk_start(0, 3, 0).ok:
-			return "Riding."
-		table.clear()
+	w.riding[ME] = "rover_1"
+	if farm.asterisk_start(0, 3, 0).ok:
+		return "Riding."
+	w.riding.clear()
+	# As with the stones, pressing on the trail steps the rider off.
+	w.rolling[ME] = "trail"
+	var stepped := farm.asterisk_start(0, 3, 0)
+	if not stepped.ok or ME in w.rolling:
+		return "Did not step off to play."
+	farm.asterisk_cancel(stepped.ticket)
 	w.driving[ME] = true
 	if farm.asterisk_start(0, 3, 0).ok:
 		return "Driving."
@@ -462,6 +467,9 @@ func _replies(root: Window) -> String:
 	GameState.asterisk_says = {}
 	var host := {"hold": &"", "sent": [], "start": [null, {"ok": true, "ticket": 77, "level": 1, "mode": Mode.OFF}],
 		"finish": [null, {"ok": false, "reason": "Give her a moment."}, null]}
+	# A host clock left by an earlier test would turn the day under a new page.
+	GameClock._host_days = GameClock.elapsed_days
+	GameClock._host_limit = GameClock.elapsed_days
 	FarmCommands.guest = true
 	FarmCommands.remote = func(action: StringName, args: Array) -> Variant:
 		host.sent.append([action, args.duplicate()])

@@ -1,6 +1,7 @@
 class_name FrostZippers
 extends RefCounted
 
+const FarmSpots := preload("res://scripts/world/farm_spots.gd")
 const COUNT := 4
 const RADIUS := 0.9
 const WIDTH := Terrain.SIZE_M / Terrain.CELL_M
@@ -42,32 +43,15 @@ static func _clear(at: Vector2) -> bool:
 			return false
 	return true
 
-# The survey's unbuilt bands already exclude roads, water, both dew layouts,
-# homes and lanes. Read them before looking at today's buildings or any player.
+# The shared open places already exclude roads, water, finds, homes and lanes.
+# Read them before looking at today's buildings or any player.
 static func spots(world: int, day: int) -> Array[Vector2]:
 	if _day == [world, day]:
 		return _spots
 	if _traffic.is_empty():
 		_routes()
-	var ground := FarmBorders.open_ground(world)
-	var kept := [Forage._ground, Forage._morning, Forage._sites, Forage._pearls]
-	Forage._sites = Forage._sites.duplicate()
-	var taken := KnockStones.spots(world, day) + OldShapes.sites(world, day)
-	for row: Array in MugTrays.POINTS + EggRuns.POINTS:
-		for point: Vector2 in row:
-			taken.append(point)
-	var bare: Node = GameState.get_script().new()
-	bare.world_seed = world
-	var paths := SurveyNails.paths(bare)
-	taken.append_array(SurveyNails.spots(bare, day))
-	bare.free()
 	var free: Array[Vector2] = []
-	for band: Array in SurveyNails._bands_for(world, day):
-		for at: Vector2 in band:
-			var cell := Terrain.cell_at(at)
-			if cell in paths and ground.is_free(at, RADIUS, {cell: true}) and _clear(at) \
-					and not taken.any(func(p: Vector2) -> bool: return p.distance_to(at) <= 3):
-				free.append(at)
+	free.assign(FarmSpots.open(world, day).filter(func(at: Vector2) -> bool: return _clear(at)))
 	# Favor the shady side of the lab and the cave approaches. A remote
 	# spare carries its own condenser elbow. Deal all mains before spares.
 	var anchors: Array[Vector2] = [RoverAutopilot.DOME_AT + Vector2.UP * RoverAutopilot.DOME_R]
@@ -86,27 +70,6 @@ static func spots(world: int, day: int) -> Array[Vector2]:
 		if not point.is_finite():
 			break
 		_spots.append(point)
-	# On a crowded morning the bands can run out. Try the outer forage grid.
-	if _spots.size() < COUNT * 2:
-		var layout := Forage.layout(world, day)
-		var finds: Array[Dictionary] = layout.finds + Forage.layout(world, day, true).finds
-		var cells := Forage.WIDTH * Forage.BAND
-		for i: int in cells * 4:
-			var at := Forage._candidate((roll + (i / 4) * 1931) % cells, i % 4, true)
-			var cell := Terrain.cell_at(at)
-			if cell not in paths or BiomeData.on_road(at) or Terrain.water_depth_m(at, true) > 0:
-				continue
-			if not ground.is_free(at, RADIUS, {cell: true}) or not Forage._free(at, ground, finds, layout.homes) or not _clear(at):
-				continue
-			if (taken + _spots).any(func(p: Vector2) -> bool: return p.distance_to(at) < 7):
-				continue
-			_spots.append(at)
-			if _spots.size() == COUNT * 2:
-				break
-	Forage._ground = kept[0]
-	Forage._morning = kept[1]
-	Forage._sites = kept[2]
-	Forage._pearls = kept[3]
 	_spots.make_read_only()
 	_day = [world, day]
 	return _spots

@@ -70,7 +70,7 @@ static func place(farm: Node, slot: int, day: int) -> Vector2:
 		var cell := Terrain.cell_at(at)
 		if cell not in paths or cell in ground.dressing or not OldShapes.open(farm, at) or not ground.is_free(at, 0.8, {}):
 			continue
-		if not DrawnPaths.on_drawn_path(at, 0.8) and not sites.any(func(p: Vector2) -> bool: return p.distance_to(at) < 2.8):
+		if not DrawnPaths.on_drawn_path(at, 0.8) and not sites.any(func(p: Vector2) -> bool: return p.distance_to(at) < 4.0):
 			return at
 	return Vector2.INF
 

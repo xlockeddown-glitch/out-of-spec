@@ -42,8 +42,8 @@ func test_00_ground() -> String:
 				var cell := Terrain.cell_at(at)
 				var ground := FarmBorders.open_ground(world)
 				if cell not in SurveyNails.paths(GameState) or cell in ground.dressing or not OldShapes.open(GameState, at) \
-						or not ground.is_free(at, RabbitCrossing.RADIUS_M, {cell: true}) \
-						or not Forage._free(at, ground, before[0].finds + before[1].finds, before[0].homes) \
+						or not ground.is_free(at, RabbitCrossing.RADIUS_M, {}) \
+						or not clear_spot(at, world, before[0].finds + before[1].finds, before[0].homes) \
 						or BiomeData.on_road(at) or Terrain.water_depth_m(at, true) > 0 or DrawnPaths.on_drawn_path(at, 0.9):
 					return "Bad crossing at %s, seed %d, day %d." % [at, world, day]
 				for leg: Array in traffic:
@@ -397,6 +397,9 @@ func test_page() -> String:
 func _pages(root: Window) -> String:
 	var input := Buttons.new()
 	var host := {"hold": false, "sent": [], "lost": true, "answers": []}
+	# A host clock left by an earlier test would turn the day under a new page.
+	GameClock._host_days = GameClock.elapsed_days
+	GameClock._host_limit = GameClock.elapsed_days
 	FarmCommands.guest = true
 	FarmCommands.remote = func(action: StringName, args: Array) -> Variant:
 		host.sent.append([action, args.duplicate()])

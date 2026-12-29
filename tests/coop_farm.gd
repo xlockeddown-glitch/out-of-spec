@@ -126,3 +126,14 @@ func _same(guest: Node) -> bool:
 
 func _walk(who: String, at: Vector2) -> void:
 	_host_end.commands.walkers.stand(who, Vector3(at.x, 0.0, at.y))
+
+var _kept := {}
+
+## Ground a small farm game may use: out of the kept lanes and pads, nothing
+## standing on it, and 4 m clear of every find and animal home.
+func clear_spot(at: Vector2, world: int, finds: Array, homes: Array) -> bool:
+	if not _kept.has(world):
+		_kept[world] = FarmBorders.keep_clear(world)
+	var kept: Dictionary[Vector2i, bool] = _kept[world]
+	return FarmEdges._cell_open(Terrain.cell_at(at), kept) and FarmBorders.open_ground(world).is_free(at, 0.9, {}) \
+			and not (finds + homes).any(func(row: Dictionary) -> bool: return at.distance_to(row.at) < 4)

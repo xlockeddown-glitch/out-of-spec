@@ -123,6 +123,7 @@ static func _search(farm: Node, slot: int, day: int) -> Vector2:
 		_lanes()
 	var sites: Array[Vector2] = MugTrays._sites(farm.world_seed, day).duplicate()
 	sites.append_array(SurveyNails.spots(farm, day))
+	sites.append_array(LinsDisplay.spots(farm.world_seed, day))
 	for group: Array in MugTrays.POINTS + EggRuns.POINTS:
 		for point: Vector2 in group:
 			sites.append(point)

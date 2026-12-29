@@ -49,7 +49,7 @@ func test_00_ground() -> String:
 					return "On a road or wet at %s." % at
 				if at.distance_to(LandMeasure.AIRLOCK) <= 4 or at.distance_to(Fishing.BENCH) < 3 or at.distance_to(HonestyTin.AT) < 3:
 					return "In front of a door, bench or tin."
-				if not Forage._free(at, FarmBorders.open_ground(world), before[0].finds + before[1].finds, before[0].homes):
+				if not clear_spot(at, world, before[0].finds + before[1].finds, before[0].homes):
 					return "On a find or home."
 				for group: Array in [before[2], before[3], before[4], before[5], nests, found]:
 					for other: Vector2 in group:

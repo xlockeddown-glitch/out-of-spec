@@ -1,6 +1,7 @@
 class_name SayAgainChet
 extends RefCounted
 
+const FarmSpots := preload("res://scripts/world/farm_spots.gd")
 const COUNT := 4
 const RADIUS := 0.8
 static var _key: Array = []
@@ -39,47 +40,13 @@ static func spots(world: int, day: int) -> Array[Vector2]:
 	if _key == [world, day]:
 		return _spots
 	_routes()
-	var ground := FarmBorders.open_ground(world)
-	var taken := KnockStones.spots(world, day) + OldShapes.sites(world, day)
-	for stop: Vector2 in [HonestyTin.AT, Fishing.RACK, Fishing.BENCH, Fishing.DINER, Fishing.FALLBACK]:
-		taken.append(stop)
-	for row: Array in MugTrays.POINTS + EggRuns.POINTS:
-		for point: Vector2 in row:
-			taken.append(point)
-	var kept := [Forage._ground, Forage._morning, Forage._sites, Forage._pearls]
-	Forage._sites = Forage._sites.duplicate()
-	var bare: Node = GameState.get_script().new()
-	bare.world_seed = world
-	var paths := SurveyNails.paths(bare)
-	taken.append_array(SurveyNails.spots(bare, day))
-	bare.free()
-	# The nails have already checked both dew layouts, homes, water and roads.
-	var bands := SurveyNails._bands_for(world, day)
-	Forage._ground = kept[0]
-	Forage._morning = kept[1]
-	Forage._sites = kept[2]
-	Forage._pearls = kept[3]
-	var ranked: Array[Vector2] = []
-	var ranks: Dictionary[Vector2, int] = {}
-	var roll := ZoneDepth.stream(world, "radio", 0, day)
-	for band: Array in bands:
-		for at: Vector2 in band:
-			var cell := Terrain.cell_at(at)
-			if cell not in paths or cell in _traffic or cell in ground.dressing or not ground.is_free(at, RADIUS, {cell: true}):
-				continue
-			if at.distance_to(LandMeasure.AIRLOCK) <= 4 or DrawnPaths.on_drawn_path(at, RADIUS) \
-					or taken.any(func(p: Vector2) -> bool: return p.distance_to(at) < 3):
-				continue
-			# Prefer the verge. Keep farther ground in reserve for crowded days.
-			ranks[at] = ZoneDepth.draw(roll, ranked.size(), 1000) + (0 if DrawnPaths.on_drawn_path(at, 7) else 1000)
-			ranked.append(at)
-	ranked.sort_custom(func(a: Vector2, b: Vector2) -> bool: return ranks[a] < ranks[b])
-	_spots = []
-	for at: Vector2 in ranked:
-		if not _spots.any(func(p: Vector2) -> bool: return p.distance_to(at) < 8):
-			_spots.append(at)
-			if _spots.size() == COUNT * 3:
-				break
+	# Prefer the verge. Keep farther ground in reserve for crowded days.
+	var verge: Array[Vector2] = []
+	var farther: Array[Vector2] = []
+	for at: Vector2 in FarmSpots.shuffled("radio", world, day):
+		if Terrain.cell_at(at) not in _traffic:
+			(verge if DrawnPaths.on_drawn_path(at, 7) else farther).append(at)
+	_spots = FarmSpots.deal(&"radio", world, day, verge + farther, COUNT * 3, 8)
 	_spots.make_read_only()
 	_key = [world, day]
 	return _spots

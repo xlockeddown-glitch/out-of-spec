@@ -46,7 +46,7 @@ func test_00_ground() -> String:
 				var cell := Terrain.cell_at(at)
 				if cell not in SurveyNails.paths(GameState) or cell in GritSieve._traffic or CoffeeTruck.on_lane(cell) \
 						or BiomeData.on_road(at) or DrawnPaths.on_drawn_path(at, 0.9) or Terrain.water_depth_m(at, true) > 0 \
-						or not ground.is_free(at, 0.9, {cell: true}) or not Forage._free(at, ground, finds, before[0].homes):
+						or not clear_spot(at, world, finds, before[0].homes):
 					return "Bad ground at %s on %d day %d." % [at, world, day]
 				for p: Vector2 in before[2] + before[3] + before[4] + before[5] + nests + used:
 					if p.distance_to(at) < 4:
@@ -120,16 +120,22 @@ func _turns(farm: GameStateScript, finds: Array[Dictionary]) -> String:
 	for bad: Array in [[-1, 3, 0], [4, 3, 0], [0, 2, 0], [0, 4, 0], [0, 3, -1], [0, 3, 4]]:
 		if farm.grit_start(bad[0], bad[1], bad[2]).ok:
 			return "Accepted %s." % [bad]
-	for pair: Array in [[w.riding, "rover_1"], [w.rolling, "trail"], [w.driving, true], [w.in_area, {}], [farm.player_places, [ZonePresence.DOME, 0]]]:
+	# As with the stones, pressing on the trail steps the rider off.
+	w.rolling[ME] = "trail"
+	var stepped := farm.grit_start(0, 3, 3)
+	if not stepped.ok or ME in w.rolling:
+		return "Did not step off to sift."
+	farm.grit_cancel(stepped.ticket)
+	for pair: Array in [[w.riding, "rover_1"], [w.driving, true], [w.in_area, {}], [farm.player_places, [ZonePresence.DOME, 0]]]:
 		var live := farm.grit_start(0, 3, 3)
 		pair[0][ME] = pair[1]
 		if not live.ok or farm.grit_finish(live.ticket, 0).ok or farm.grit_start(0, 3, 0).ok:
 			return "Started or finished off foot."
 		pair[0].erase(ME)
-	farm._angling[ME] = {}
+	farm._fish_bites[ME] = {}
 	if farm.grit_start(0, 3, 0).ok:
 		return "Hands were busy."
-	farm._angling.clear()
+	farm._fish_bites.clear()
 	var first := farm.grit_start(0, 3, 0, ME, -7)
 	if not first.ok or not w.hands_busy(ME) or farm.take_forage(finds[0].id, 3, ME) == "" or farm.fish_bite("farm_tank", ME).ok:
 		return "Hands not held."

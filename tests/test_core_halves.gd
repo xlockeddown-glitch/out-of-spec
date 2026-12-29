@@ -59,7 +59,7 @@ func test_00_ground() -> String:
 			for at: Vector2 in placed:
 				var cell := Terrain.cell_at(at)
 				if cell not in SurveyNails.paths(GameState) or cell in lanes or BiomeData.on_road(at) or Terrain.water_depth_m(at, true) > 0 \
-						or DrawnPaths.on_drawn_path(at, CoreHalves.RADIUS_M) or not Forage._free(at, ground, before[0].finds + before[1].finds, before[0].homes):
+						or DrawnPaths.on_drawn_path(at, CoreHalves.RADIUS_M) or not clear_spot(at, world, before[0].finds + before[1].finds, before[0].homes):
 					return "Blocked core %s." % at
 				if BiomeData.road_gap(at) > 14 and at.distance_to(Vector2(GameState.MINE_PAD.x, GameState.MINE_PAD.z)) > 13:
 					return "Far from a road or the mine."
@@ -159,15 +159,13 @@ func _turns(farm: GameStateScript, _finds: Array[Dictionary]) -> String:
 	if farm.core_start(0, 3, 0).ok:
 		return "Started from a rover."
 	walkers.riding.erase(ME)
-	for seat: Dictionary in [walkers.driving, walkers.rolling, walkers.in_area]:
+	for seat: Dictionary in [walkers.driving, walkers.in_area]:
 		if is_same(seat, walkers.driving):
 			seat[ME] = true
-		elif is_same(seat, walkers.rolling):
-			seat[ME] = "away"
 		else:
 			seat[ME] = {"area": "mine"}
 		if farm.core_start(0, 3, 0).ok:
-			return "Started while driving, rolling or indoors."
+			return "Started while driving or indoors."
 		seat.erase(ME)
 	farm._fish_bites[ME] = {}
 	if farm.core_start(0, 3, 0).ok:

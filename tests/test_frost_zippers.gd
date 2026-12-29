@@ -38,7 +38,7 @@ func test_00_sites() -> String:
 				count += 1
 				if Terrain.cell_at(at) not in SurveyNails.paths(GameState) or Terrain.water_depth_m(at, true) > 0 or BiomeData.on_road(at):
 					return "Unreachable frost, water or road at %s." % at
-				if not Forage._free(at, FarmBorders.open_ground(world), finds, before[0].homes) or DrawnPaths.on_drawn_path(at, 0.9):
+				if not clear_spot(at, world, finds, before[0].homes) or DrawnPaths.on_drawn_path(at, 0.9):
 					return "Blocked ground at %s." % at
 				for group: Array in [before[2], before[3], before[4], before[5], nests]:
 					if group.any(func(p: Vector2) -> bool: return at.distance_to(p) < 3):
@@ -193,12 +193,18 @@ func _turns(farm: GameStateScript, _finds: Array[Dictionary]) -> String:
 			return "Dropped a ribbon for %s." % start.get_method()
 		farm.cancel_turn(ME)
 	w.stand(ME, ForageView._ground(at))
-	for ride: Array in [[w.riding, "rover_1"], [w.driving, true], [w.rolling, "trail"]]:
+	for ride: Array in [[w.riding, "rover_1"], [w.driving, true]]:
 		var record: Dictionary = ride[0]
 		record[ME] = ride[1]
 		if farm.frost_start(0, 3, 0).ok:
 			return "Peeled while riding."
 		record.clear()
+	# As with the stones, pressing on the trail steps the rider off.
+	w.rolling[ME] = "trail"
+	var stepped := farm.frost_start(0, 3, 0)
+	if not stepped.ok or ME in w.rolling:
+		return "Did not step off to peel."
+	farm.frost_cancel(stepped.ticket)
 	for bad: Array in [[-1, 3, 0], [4, 3, 0], [0, 2, 0], [0, 4, 0], [0, 3, 4]]:
 		if farm.frost_start(bad[0], bad[1], bad[2]).ok:
 			return "Invalid start %s." % [bad]
