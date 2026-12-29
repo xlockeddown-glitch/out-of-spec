@@ -57,6 +57,11 @@ func _check_data(gs: GameStateScript) -> String:
 			"clean_audit", "collect_spool", "lay_substrate", "slot_spool", "mine_fissure", "till", "dig", "find_block"]:
 		if _xp(used) <= 0:
 			return "No XP for '%s'." % used
+	var pollen_xp := {"pollen_common": 5, "pollen_uncommon": 7, "pollen_rare": 10, "pollen_legendary": 14}
+	for id: String in pollen_xp:
+		var record := DataManager.get_record(&"skills", id, "xp_sources")
+		if record.get("skill") != "agronomy" or record.get("xp") != pollen_xp[id]:
+			return "%s must give %d Agronomy XP." % [id, pollen_xp[id]]
 	var egg_xp := {"egg_common": 5, "egg_uncommon": 7, "egg_rare": 10, "egg_legendary": 14}
 	for id: String in egg_xp:
 		var record := DataManager.get_record(&"skills", id, "xp_sources")

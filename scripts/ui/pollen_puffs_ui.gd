@@ -61,6 +61,7 @@ func start(view: PollenPuffsView, slot: int, walker: Walker) -> void:
 	_hint.add_theme_font_size_override(&"font_size", 15 if small else 19)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_go = PaperPanel.button("", _press)
+	FieldPanel.says_why(_go)
 	_back = PaperPanel.button("Close", close)
 	for key: Button in [_go, _back]:
 		header.add_child(key)
@@ -162,7 +163,9 @@ func _direction() -> Vector3:
 	if _closed or _rest or not _pending or _waiting or _retry or _mode == Mode.OFF or QuestsUI.other_panel_open(get_tree(), self):
 		return Vector3.ZERO
 	var offset := GolfCart.flat(_walker.global_position) - _at
-	if PollenPuffs.aligned(_row, _step, _mode, offset, _walker.rotation.y):
+	var toward := PollenPuffs.goal(_row, _step) - offset
+	# Walk into the ring even when Relaxed lets the paddle reach over the edge.
+	if toward.length() <= (0.52 if _step % 2 else 0.26) and PollenPuffs.aligned(_row, _step, _mode, offset, _walker.rotation.y):
 		return Vector3.ZERO
 	var keys := Pads.walk_axes()
 	var to := Vector3.ZERO
@@ -170,8 +173,7 @@ func _direction() -> Vector3:
 		_guided = false
 		to = Walker.heading(keys, _walker.camera.global_basis)
 	elif _guided:
-		var toward := PollenPuffs.goal(_row, _step) - offset
-		if toward.length() < 0.35 and _step % 2 == 0:
+		if toward.length() < 0.14 and _step % 2 == 0:
 			toward = _row.winds[_step / 2]
 		to = Vector3(toward.x, 0, toward.y).normalized()
 	if offset.length() > 3.1 and offset.dot(GolfCart.flat(to)) > 0:
@@ -185,6 +187,9 @@ func _input(event: InputEvent) -> void:
 		accept_event()
 		close()
 	elif event is InputEventJoypadMotion or (_rest and (event.is_action(&"ui_accept") or event.is_action(&"interact"))):
+		accept_event()
+	elif event is InputEventKey and _pending and _mode != Mode.OFF and not _retry and (event.is_action(&"rover_steer_left") \
+			or event.is_action(&"rover_steer_right") or event.is_action(&"rover_forward") or event.is_action(&"rover_reverse")):
 		accept_event()
 	elif event.is_action_pressed(&"interact") and not event.is_action(&"ui_accept"):
 		accept_event()
@@ -214,10 +219,12 @@ func _process(delta: float) -> void:
 	if _age >= PollenPuffs.WAIT or _day != GameClock.get_day_index() or not is_instance_valid(_walker) or not OldShapes.near(GameState, who, _at):
 		close(PollenPuffs.OVER)
 		return
-	if _waiting or _retry or _mode == Mode.OFF or PlaytestNotes.is_typing() or QuestsUI.other_panel_open(get_tree(), self):
+	if _waiting or PlaytestNotes.is_typing() or QuestsUI.other_panel_open(get_tree(), self):
 		return
 	if _view.left.get(_slot) != _at:
 		close(PollenPuffs.OVER)
+		return
+	if _retry or _mode == Mode.OFF:
 		return
 	_elapsed += delta
 	var delay := PollenPuffs.delay(_row, _step, _mode)
