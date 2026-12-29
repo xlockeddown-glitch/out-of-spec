@@ -441,6 +441,50 @@ func test_prompts_and_seated_visual_in_farm_scene() -> String:
 	return _end(problem)
 
 
+func test_crew_reports_a_stopped_loan_to_the_third_player() -> String:
+	var all := _pair()
+	var host: Node = all[0]
+	var mine: Node = all[4]
+	var guest := _guest(host)
+	var observer: Node = _setup_walkers(guest)[2]
+	mine.borrowed["player_2"] = GameState.ROVER
+	mine._broadcast_crew()
+	if not _until(func() -> bool: return observer.borrowed == mine.borrowed) or observer.is_riding("player_2"):
+		return _end("The third player did not see the driver of the parked tractor.")
+	mine.borrowed.clear()
+	mine._broadcast_crew()
+	if not _until(func() -> bool: return observer.borrowed.is_empty()):
+		return _end("The third player still sees the loan.")
+	return _end("")
+
+
+func test_a_third_player_rides_with_the_borrower() -> String:
+	var errand: RefCounted = preload("res://tests/test_earn_tractor.gd").new()
+	return errand._on_the_farm(GameState.TRACTOR_JOB_DONE, func(live: Node) -> String:
+		var owner := "player_2"
+		var driver := "player_3"
+		var id := GameState.ensure_player_rover(owner)
+		var empty := GameState.ensure_player_rover(driver)
+		live.rover_node_for_id(empty).global_position = Vector3(-30.0, 0.05, 0.0)
+		var at := Vector3(3.0, 0.05, 0.0)
+		GameState.park_rover(id, Transform3D(Basis.IDENTITY, at))
+		live.rover_node_for_id(id).global_position = at
+		GameState.trip_on_foot = true
+		GameState.rover_zone = ZoneDepth.ZONE
+		GameState.player_places[owner] = [ZoneDepth.ZONE, 0]
+		CoopWalkers._put_in_zone(owner, ZoneDepth.ZONE, 0, [0.0, 0.0, 0.0, 0.0, 0.0])
+		CoopWalkers.stand(driver, at + Vector3.LEFT)
+		if GameState.borrow_tractor(id, driver) != "":
+			return "The first friend could not borrow the tractor."
+		errand._stand(live, at + Vector3.RIGHT * 1.5)
+		if live.verb_target().get("verb") != "Ride with " + CoopUI.player_name(driver):
+			return "The third player should see a ride with the driver."
+		live._get_out_or_in()
+		if CoopWalkers.riding_rover(GameState.local_player_id) != id or CoopWalkers.borrowed.get(driver) != id:
+			return "Get in must take a passenger seat and leave the loan alone."
+		return "")
+
+
 func test_protocol_commands_and_bad_crew_packet() -> String:
 	if SessionScript.PROTOCOL != ProtocolPin.EXPECTED:
 		return "Expected CoopSession.PROTOCOL == %d, got %d." % [ProtocolPin.EXPECTED, SessionScript.PROTOCOL]

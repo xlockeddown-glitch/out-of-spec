@@ -580,6 +580,64 @@ func test_owner_comes_back_while_a_friend_drives() -> String:
 	return _end("" if why == "" and farm.can_drive_rover(HOST, farm.ROVER) and not farm.can_drive_rover(FRIEND, farm.ROVER) else "The owner drives again. " + why)
 
 
+func test_late_loan_then_walk_in_from_the_seat_and_drive_home() -> String:
+	_start(true)
+	var guest: Node = _guest(_sessions[0])
+	var copy: Node = preload("res://scripts/autoload/CoopWalkers.gd").new()
+	copy.start(guest, guest.commands.state, null)
+	guest.commands.state.walkers_node = copy
+	guest.commands.walkers = copy
+	var problem := _late_loan_trip(guest, copy)
+	copy.free()
+	return _end(problem)
+
+
+func _late_loan_trip(guest: Node, copy: Node) -> String:
+	var id: String = guest.commands.state.local_player_id
+	var own: String = farm.ensure_player_rover(id)
+	farm.walk_tubes(HOST)
+	crew.stand(id, farm.TUNNEL_PAD + Vector3.LEFT)
+	copy.stand(id, farm.TUNNEL_PAD + Vector3.LEFT)
+	guest.answer_timeout_ms = -1
+	var first := _request(guest, &"borrow_tractor", [farm.ROVER])
+	guest.poll()
+	guest.answer_timeout_ms = 3000
+	if first != [FarmCommands.MAYBE_DONE_TEXT] or copy.borrowed.has(id):
+		return "A timeout cannot grant a loan."
+	if not _until(func() -> bool: return copy.borrowed.has(id)) or copy.is_out(id) or copy.borrowed != crew.borrowed:
+		return "The late yes must seat the guest without another press."
+	farm.park_rover(farm.ROVER, Transform3D.IDENTITY)
+	var refused := _request(guest, &"walk_tubes")
+	if not _until(func() -> bool: return not refused.is_empty()) or refused == [""] or not copy.borrowed.has(id):
+		return "A refusal must leave the guest in the loan."
+	farm.park_rover(farm.ROVER, Transform3D(Basis.IDENTITY, farm.TUNNEL_PAD))
+	var walked := _request(guest, &"walk_tubes")
+	if not _until(func() -> bool: return not walked.is_empty()) or walked != [""] or crew.borrowed.has(id) or copy.borrowed.has(id):
+		return "Entering from the seat must end the loan on both screens."
+	_stand(farm.TUNNEL_EXIT, id)
+	if commands.execute(id, &"leave_zone", []) != "":
+		return "The borrower could not walk out."
+	crew.stand(id, farm.parked_rover_transform(own).origin + Vector3.LEFT)
+	if commands.execute(id, &"get_into_rover", []) != "" or not farm.can_drive_rover(id, own) or not guest.commands.state.can_drive_rover(id, own):
+		return "The guest could not drive their own tractor again."
+	return ""
+
+
+func test_late_borrow_reply_binds_only_on_success() -> String:
+	var errand: RefCounted = preload("res://tests/test_earn_tractor.gd").new()
+	return errand._on_the_farm(GameState.TRACTOR_JOB_DONE, func(live: Node) -> String:
+		var id := GameState.ensure_player_rover(FRIEND)
+		FarmCommands.guest = true
+		CoopSession.late_answer.emit(&"borrow_tractor", [id], "Stand beside the tractor.")
+		if live._rover.rover_id != GameState.ROVER or not CoopWalkers.is_out(HOST):
+			return "A late refusal moved the walker."
+		CoopSession.late_answer.emit(&"borrow_tractor", [id], "")
+		if live._rover.rover_id != id or CoopWalkers.is_out(HOST) or not GameState.can_drive_rover(HOST, id):
+			return "The late loan did not reach the controls."
+		CoopSession.late_answer.emit(&"get_out_of_rover", [0.0, 0.0], "")
+		return "" if live._rover.rover_id == GameState.ROVER else "The late exit left the loan bound.")
+
+
 func test_borrower_who_disconnects_gives_the_tractor_back() -> String:
 	_start(true)
 	var guest: Node = _guest(_sessions[0])

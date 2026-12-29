@@ -227,15 +227,37 @@ func _lent_and_borrowed(farm: GameStateScript, guest: Node) -> String:
 		return "With the tractor lent to a zone the dome is shut: %s, '%s'." % [lent, ack]
 	# Driving the friend's tractor, that one counts, not their own.
 	walkers.borrowed[who] = farm.rover_for(ME)
-	for at_door: bool in [true, false]:
+	for at_door: bool in [false, true]:
 		farm.park_rover(farm.rover_for(ME), near if at_door else far)
 		farm.park_rover(farm.rover_for(who), far if at_door else near)
 		ack = str(_ask(guest, &"use_airlock", [ZonePresence.DOME]))
-		farm._in_transit.erase(who)
 		if (ack == "") != at_door:
 			return "Borrowed tractor at the door=%s: '%s'." % [at_door, ack]
-	walkers.borrowed.erase(who)
-	return ""
+	for place: String in [ZonePresence.DOME, ZonePresence.FARM]:
+		if place == ZonePresence.FARM and _ask(guest, &"use_airlock", [place]) != "":
+			return "The borrower could not leave the dome."
+		if _ask(guest, &"report_place", [place, 0]) != "" or walkers.borrowed.get(who) != farm.ROVER:
+			return "The dome visit lost the loan."
+	# Build the returning guest's farm with the two tractors still apart.
+	var held := SaveGame.snapshot()
+	var local := GameState.local_player_id
+	GameState.local_player_id = who
+	GameState.park_rover(GameState.ensure_player_rover(ME), near)
+	GameState.park_rover(GameState.ensure_player_rover(who), far)
+	CoopWalkers.borrowed[who] = farm.ROVER
+	FarmCommands.guest = true
+	var live: Node = (load("res://scenes/main_farm.tscn") as PackedScene).instantiate()
+	(Engine.get_main_loop() as SceneTree).root.add_child(live)
+	var problem := ""
+	if live._rover.rover_id != farm.ROVER or not GameState.can_drive_rover(who, live._rover.rover_id):
+		problem = "The door returned the guest to the empty tractor."
+	elif live._walkers._driven_by(who) != live._rover:
+		problem = "The driver's tag stayed at the empty tractor."
+	live.free()
+	FarmCommands.guest = false
+	GameState.local_player_id = local
+	var back := SaveGame.restore(held)
+	return problem if problem != "" else back
 
 
 func test_grey_phone_button_says_the_distance_and_points_the_arrow() -> String:
