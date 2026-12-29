@@ -4,6 +4,7 @@ extends RefCounted
 
 const Props: GDScript = preload("res://tests/test_burrow_props.gd")
 const LIMIT: int = 40000
+const FLOOR_BOTTOM: float = -0.05
 const COUNTS: Dictionary[String, int] = {
 	"shell": 1, "porch": 1, "red_lamp": 2, "bay": 6, "cards": 1,
 	"bench": 1, "stove": 1, "chair1": 1, "chair2": 1,
@@ -82,22 +83,32 @@ func _geometry(scene: WalkAreaScene, room: BurrowEndRoom, parts: Array[MeshInsta
 	for station: String in BurrowEnd.CELLS:
 		keys.append("burrow_end:" + station)
 	for key: String in keys:
+		if not scene._interactions.has(key):
+			return "Missing interaction %s." % key
 		var click := scene._interactions[key][1] as Clickable
+		if click == null or click.get_child_count() == 0:
+			return "Missing click box for %s." % key
 		var holder := click.get_child(0) as CollisionShape3D
+		if holder == null or not holder.shape is BoxShape3D:
+			return "%s needs a box." % key
 		var size: Vector3 = (holder.shape as BoxShape3D).size
 		if not size.is_equal_approx(Vector3(1.6, 2, 1.6)):
 			return "%s has another click box." % key
 		clicks.append(back * holder.global_transform * AABB(-size * 0.5, size))
 	clear.append_array(clicks)
-	# Match the walking envelope of test_burrow_props, including its wall band.
+	# Keep the wall band from test_burrow_props. Check right down through the
+	# floor so even a thin strip laid on CrawlGround would be caught.
 	var half: float = WalkArea.CELL_M * 0.5 - Props.WALK_EDGE_M
 	for z: int in scene.area.height():
 		for x: int in scene.area.width():
 			var cell := Vector2i(x, z)
 			if not scene.area.is_solid(cell):
 				var at: Vector3 = scene.area.cell_to_world(cell)
-				clear.append(AABB(at + Vector3(-half, 0.06, -half), Vector3(half * 2, Props.HEAD_M - 0.06, half * 2)))
+				clear.append(AABB(at + Vector3(-half, FLOOR_BOTTOM, -half), Vector3(half * 2, Props.HEAD_M - FLOOR_BOTTOM, half * 2)))
 
+	var way: Vector3 = back.basis * scene.camera.global_basis.z
+	if way.x <= 0 or way.y <= 0 or way.z <= 0:
+		return "Expected the room camera above the open corner."
 	var total: int = 0
 	for piece: MeshInstance3D in parts:
 		var place: Transform3D = back * piece.global_transform
@@ -116,7 +127,7 @@ func _geometry(scene: WalkAreaScene, room: BurrowEndRoom, parts: Array[MeshInsta
 			if indices.is_empty() or indices.size() % 3 != 0 or points.size() != normals.size():
 				return "%s has an incomplete surface." % room.get_path_to(piece)
 			total += indices.size() / 3
-			var problem: String = _faces(points, normals, indices, place.basis, clear, clicks, scene.camera.global_basis.z)
+			var problem: String = _faces(points, normals, indices, place.basis, clear, clicks, way)
 			if problem != "":
 				return "%s: %s" % [room.get_path_to(piece), problem]
 	return "" if total < LIMIT else "Burrow End draws %d triangles." % total
@@ -124,9 +135,10 @@ func _geometry(scene: WalkAreaScene, room: BurrowEndRoom, parts: Array[MeshInsta
 
 func _faces(points: PackedVector3Array, normals: PackedVector3Array, indices: PackedInt32Array,
 		basis: Basis, clear: Array[AABB], clicks: Array[AABB], way: Vector3) -> String:
+	var axes: Array[Vector3] = [way.cross(Vector3.RIGHT), way.cross(Vector3.UP), way.cross(Vector3.BACK)]
 	for i: int in points.size():
 		var at: Vector3 = points[i]
-		if not at.is_finite() or absf(at.x) > 13.0001 or absf(at.z) > 7.0001 or at.y < -0.0501 or at.y > BurrowEndRoom.WALL_M:
+		if not at.is_finite() or absf(at.x) > 13.0001 or absf(at.z) > 7.0001 or at.y < FLOOR_BOTTOM - 0.0001 or at.y > BurrowEndRoom.WALL_M:
 			return "Outside the walls at %s." % at
 		if not normals[i].is_finite() or absf(normals[i].length() - 1.0) > 0.001:
 			return "Bad normal at %s." % at
@@ -142,6 +154,22 @@ func _faces(points: PackedVector3Array, normals: PackedVector3Array, indices: Pa
 			if box.intersects(face):
 				return "The face at %s enters %s." % [a, box]
 		for box: AABB in clicks:
-			if Geometry3D.ray_intersects_triangle(box.get_center(), way, a, b, c) != null:
+			if face.end.x < box.position.x or face.end.y < box.position.y or face.end.z < box.position.z:
+				continue
+			if _covers_click(box, axes, a, b, c):
 				return "In front of the click at %s." % box.get_center()
 	return ""
+
+
+## The three pairs of parallel edges of a box seen by the orthographic camera.
+## Require the whole triangle to clear at least one edge, including at the corners.
+func _covers_click(box: AABB, axes: Array[Vector3], a: Vector3, b: Vector3, c: Vector3) -> bool:
+	var center: Vector3 = box.get_center()
+	for axis: Vector3 in axes:
+		var radius: float = axis.abs().dot(box.size) * 0.5
+		var pa: float = axis.dot(a - center)
+		var pb: float = axis.dot(b - center)
+		var pc: float = axis.dot(c - center)
+		if minf(pa, minf(pb, pc)) > radius or maxf(pa, maxf(pb, pc)) < -radius:
+			return false
+	return true
