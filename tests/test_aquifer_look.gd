@@ -19,7 +19,11 @@ func _free(node: Node) -> void:
 	node.free()
 
 
+## The lift's posts stop walkers only (TunnelWalker.PROP_LAYER); anything else counts.
 func _has_collision(node: Node) -> bool:
+	if node is StaticBody3D and node.get_parent().name == &"Lift" \
+			and (node as StaticBody3D).collision_layer == TunnelWalker.PROP_LAYER:
+		return false
 	if node is CollisionObject3D or node is CollisionShape3D:
 		return true
 	for child: Node in node.get_children():
