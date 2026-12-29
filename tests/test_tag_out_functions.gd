@@ -237,6 +237,41 @@ func test_a_tagged_soil_probe_reads_nothing() -> String:
 	)
 
 
+func test_the_guest_sees_why_the_cistern_stopped_watering() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		var cell := Vector3i(1, 0, 2)
+		var why: String = _tag(farm, farm.SOIL_PROBE_ID)
+		if why != "":
+			return why
+		farm.tilled_cells[cell] = true
+		var seed_id: String = farm.current_seed()
+		var before: Dictionary = FarmSync.snapshot(farm)
+		if farm.plant_crop(cell, seed_id) != "":
+			return "Could not plant with the probe tagged."
+		GameClock.elapsed_days += 1.0
+		farm._grow_crops()
+		var tagged: Dictionary = FarmSync.snapshot(farm)
+		why = _untag(farm, farm.SOIL_PROBE_ID)
+		if why != "":
+			return why
+		var lifted: Dictionary = FarmSync.snapshot(farm)
+		var guest: GameStateScript = GameStateScript.new()
+		guest.build_registry()
+		FarmCommands.guest = true
+		guest.put_farm(before)
+		var reply: String = guest.planting_reply(cell, seed_id)
+		guest.put_farm(tagged)
+		var dry: String = guest.crop_status_text(cell)
+		guest.put_farm(lifted)
+		var clear: String = guest.crop_status_text(cell)
+		guest.free()
+		for line: String in [reply, dry]:
+			if not line.contains("Water is off") or not line.contains(TagOut.TAG) or not line.contains("Take the tag off"):
+				return "A guest needs the reason and the fix: " + line
+		return "" if clear != "" and not clear.contains("not growing") and not clear.contains(TagOut.TAG) else "Stale tag: " + clear
+	)
+
+
 func test_a_tagged_soil_probe_stops_the_crops_and_the_soil_excursions() -> String:
 	return _farm(func(farm: GameStateScript) -> String:
 		var cell: Vector3i = Vector3i(1, 0, 2)

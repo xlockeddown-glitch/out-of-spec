@@ -21,8 +21,14 @@ static func number(key: String, fallback: float) -> float:
 
 
 static func text(key: String) -> String:
+	var line: String = str(DataManager.get_value(TABLE, PATH + key, ""))
+	if key == "warn_text":
+		var minutes: int = roundi(number("rescue_hour", 2.0) * 60.0)
+		@warning_ignore("integer_division")
+		var pickup: String = "%02d:%02d" % [minutes / 60, minutes % 60]
+		line = line % [pickup, SP811.integer(int(number("fee_credits", 50.0)))]
 	# Signed as Dispatch signs by now (Form T-4), for the lines that are shown without the phone log.
-	return TransferCase.signed_off(GameState, str(DataManager.get_value(TABLE, PATH + key, "")))
+	return TransferCase.signed_off(GameState, line)
 
 
 ## The in-game time of a clock hour late in `day` (1-based). The day runs

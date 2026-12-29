@@ -261,6 +261,10 @@ func _sheet(layer: CanvasLayer) -> String:
 		return "The sheet did not fit or use the phone binding."
 	if not sheet._lines[2].text.contains(Controls.prompt(&"rover_dig")) or not sheet._lines[4].text.contains(EndDayPage.TITLE):
 		return "The sheet lost the dig key or the bedtime menu entry."
+	var field: String = sheet._lines[2].text
+	if not field.begins_with("Fix the tractor first. From the seat, dig") or field.find("sow") < field.find("dig") \
+			or not field.contains(Controls.prompt(&"rover_till")):
+		return "Explain the repair and the seat before the field keys: " + field
 	var book: RefCounted = preload("res://tests/test_handbook.gd").new()
 	layer.get_viewport().push_input(book._key(KEY_ESCAPE))
 	await world._frames()

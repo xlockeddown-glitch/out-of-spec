@@ -136,7 +136,7 @@ var _storm_badge_label: Label
 var _build_label: Label
 ## Amber, like the other warnings on the phone [PLACEHOLDER].
 const STORM_BADGE_COLOR := Color(0.85, 0.52, 0.10) # [PLACEHOLDER]
-## "LIGHTS: LOW" or "LIGHTS: ON" in the tunnels; hidden elsewhere.
+## Rover lights or suit lamp in the tunnels; hidden elsewhere.
 var _lights_label: Label
 var _battery_label: Label
 var _fuel_label: Label
@@ -2580,10 +2580,13 @@ func set_storm_badge(text: String) -> void:
 	_queue_fit_to_viewport()
 
 
-## The rover's headlights row, shown in the tunnels. ON is amber and LOW green, so they differ.
-func set_lights(on: bool, shown: bool = true) -> void:
+## The rover has low beams. The suit lamp switches off.
+func set_lights(on: bool, shown: bool = true, on_foot: bool = false) -> void:
 	_lights_label.visible = shown
-	_lights_label.text = "LIGHTS: " + ("ON" if on else "LOW")
+	if on_foot:
+		_lights_label.text = "SUIT LAMP: " + ("ON" if on else "OFF")
+	else:
+		_lights_label.text = "LIGHTS: " + ("ON" if on else "LOW")
 	_ink(_lights_label, ScopeTheme.on_card(COLOR_WARN if on else COLOR_OK))
 	_show_readings()
 	_refresh_strip()

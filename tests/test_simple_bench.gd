@@ -495,6 +495,26 @@ func test_web_brushed_says_so_without_hiding_a_refusal() -> String:
 		return "" if reason != "" and bench._summary.text == reason else "A refusal was overwritten: " + bench._summary.text)
 
 
+func test_a_tagged_chamber_blocks_the_first_reading_and_game_until_lifted() -> String:
+	return await _at(func(bench: CalBenchUI) -> String:
+		GameState.cal_log.clear()
+		MinigameSettings.set_mode(MinigameSettings.Mode.STANDARD)
+		if not bench._zero_game_due(HYGRO) or GameState.set_tag_out(Glitch.CHAMBER, true) != "":
+			return "Needs a first check and a tagged chamber."
+		bench.open(HYGRO)
+		if not bench._calibrate_button.disabled or bench._zero_game_due(HYGRO) or bench._game_name_label.visible:
+			return "A blocked row still offers a calibration or a game."
+		if bench._found_value.text != "--" or bench._found_meter.show_needle or not bench._summary.text.contains(TagOut.TAG):
+			return "Show the tag instead of a reading: " + bench._summary.text
+		bench._calibrate_button.pressed.emit()
+		if bench._game_is_up() or not GameState.cal_log.is_empty():
+			return "A blocked press started the game or calibrated the unit."
+		GameState.set_tag_out(Glitch.CHAMBER, false)
+		if bench._calibrate_button.disabled or not bench._zero_game_due(HYGRO) or not bench._found_meter.show_needle:
+			return "Lifting the tag should restore the open row and first game."
+		return "")
+
+
 func test_the_line_is_read_again_when_the_reason_clears_and_never_over_a_result() -> String:
 	return await _at(func(bench: CalBenchUI) -> String:
 		GameState.set_tag_out(Glitch.CHAMBER, true)
@@ -519,25 +539,27 @@ func test_the_line_is_read_again_when_the_reason_clears_and_never_over_a_result(
 			return "Day change: %s then %s" % [late, bench._summary.text]
 		# A game, a waiting request and a finished result keep their text.
 		bench.open(HYGRO)
-		GameState.set_tag_out(Glitch.CHAMBER, true)
 		bench._fixed_game.show()
 		var shown: String = bench._summary.text
+		GameState.set_tag_out(Glitch.CHAMBER, true)
 		GameState.oirm_changed.emit()
 		bench._fixed_game.hide()
 		if bench._summary.text != shown:
 			return "A game's line was replaced."
+		GameState.set_tag_out(Glitch.CHAMBER, false)
 		FarmCommands.guest = true
 		FarmCommands.remote = func(_action: StringName, _args: Array) -> Dictionary:
 			await host_reply
 			return {"refused": true, "reason": "Host answer."}
 		bench._calibrate_button.pressed.emit()
-		GameState.tagged_instruments.erase(Glitch.CHAMBER)
+		GameState.tagged_instruments.append(Glitch.CHAMBER)
 		GameState.oirm_changed.emit()
 		var waiting_kept: bool = bench._summary.text == shown
 		host_reply.emit()
 		if not waiting_kept or not bench._summary.text.contains("Host answer."):
 			return "A waiting request's line was replaced: " + bench._summary.text
 		FarmCommands.guest = false
+		GameState.set_tag_out(Glitch.CHAMBER, false)
 		bench.open(HYGRO)
 		await bench._on_calibrate_pressed()
 		var done: String = bench._summary.text

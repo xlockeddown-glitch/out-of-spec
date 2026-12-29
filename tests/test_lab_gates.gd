@@ -191,6 +191,26 @@ func test_the_job_board_waits_for_its_level() -> String:
 	return problem
 
 
+func test_a_return_that_opens_the_board_waits_for_the_audit() -> String:
+	var gs: GameStateScript = _state()
+	var held: float = GameClock.elapsed_days
+	GameClock.elapsed_days = 4.0
+	gs.credibility = 80
+	gs.lab_xp = gs.xp_for_level(gs.lab_gate_level("job_board")) - 1
+	gs.refresh_job_board(4)
+	gs.at_oirm["humidity_generator"] = 5
+	gs._on_day_started(5)
+	var lines: String = "\n".join(gs.phone_log)
+	var opened: bool = gs.lab_gate_open("job_board") and not gs.job_board.is_empty()
+	GameClock.elapsed_days = held
+	gs.free()
+	if not opened or lines.find("LAB LEVEL UP:") < 0 or lines.find("AUDIT DAY 5:") < lines.find("LAB LEVEL UP:"):
+		return "The courier should open the board before Vance lands: " + lines
+	if lines.count("JOB BOARD:") != 1 or lines.find("JOB BOARD:") < lines.find("AUDIT DAY 5:"):
+		return "Announce only the settled board: " + lines
+	return ""
+
+
 func test_the_lab_grows_at_its_levels() -> String:
 	var gs: GameStateScript = _state()
 	var problem: String = ""

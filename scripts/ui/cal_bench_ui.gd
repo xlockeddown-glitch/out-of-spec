@@ -41,6 +41,7 @@ var _showing_reveal: bool = false
 var _finished_summary: String = ""
 ## What _select last wrote to the short line; only that text may be re-read when the day or the books change.
 var _row_summary_shown: String = ""
+var _row_problem: String = ""
 const BRUSHED_SUMMARY: String = "Web brushed off. Nothing was adjusted."
 var _finished_text: String = ""
 var _finished_color: Color
@@ -212,6 +213,7 @@ func _ready() -> void:
 	_careful_check.add_sibling(_ask_quick_check)
 	GameState.drop_pod_changed.connect(_on_pod_or_oirm_changed.unbind(1))
 	GameState.oirm_changed.connect(_on_pod_or_oirm_changed)
+	GameState.drift_exposure_changed.connect(_refresh_reason)
 	GameState.certainty_changed.connect(_on_pod_or_oirm_changed)  # Chet's crate is out, or home.
 	GameState.lab_xp_changed.connect(_on_master_audit_state_changed)
 	GameState.credibility_changed.connect(_on_master_audit_state_changed.unbind(1))
@@ -768,7 +770,7 @@ func _on_careful_toggled(_on: bool) -> void:
 
 ## Whether ZERO / CALIBRATE opens the bench game for the instrument shown.
 func _zero_game_due(instrument_id: String) -> bool:
-	if MinigameSettings.mode() == MinigameSettings.Mode.OFF or _budget.get("refused", false):
+	if MinigameSettings.mode() == MinigameSettings.Mode.OFF or GameState.bench_problem(instrument_id, GameState.local_player_id) != "":
 		return false
 	return MinigameScore.is_due(GameState, instrument_id, GameState.local_player_id, MinigameSettings.careful())
 
@@ -960,6 +962,7 @@ func _grade_changed(record: Dictionary) -> void:
 				_instrument_option.grab_focus()
 			_calibrate_button.disabled = true
 			_calibrate_button.text = "CALIBRATED"
+			_row_summary_shown = ""
 			_game_name_label.hide()
 		return
 	_show_unit_grade(GameState.get_sensor(_current_id))
@@ -1034,7 +1037,6 @@ func _select(index: int) -> void:
 			return
 	_calibrate_button.text = CALIBRATE_TEXT
 	_budget = GameState.calibration_budget(_current_id)
-	_show_game_name()
 	_limit = _budget.get("acceptance_limit", sensor.mpe)
 	for meter: BandMeter in [_found_meter, _left_meter]:
 		meter.mpe = sensor.mpe
@@ -1042,37 +1044,13 @@ func _select(index: int) -> void:
 	_mpe_label.text = "%s   MPE ±%s" % [sensor.quantity_title(), _unsigned(sensor, sensor.mpe)]
 	_standard_label.text = _reference_text(_current_id, _budget)
 	_show_chain(_current_id)
-	# What the bench would read: the unit's error seen through the standard's.
-	var standard: DriftingSensor = GameState.get_sensor(_budget.get("standard_id", ""))
-	if BenchGlitchLayer.covers(GameState, GameClock.get_day_index(), _current_id):
-		_show_webbed()
-	else:
-		_show_as_found(sensor, sensor.error - (standard.error * sensor.standard_sensitivity if standard else 0.0))
+	_show_bench_reading(GameState.bench_problem(_current_id, GameState.local_player_id))
 	_left_value.text = "--"
 	_fit(_left_value)
 	_left_band.text = ""
 	_tint_card(_left_col, ScopeTheme.GLASS_LINE)
 	_left_meter.show_needle = false
-	_calibrate_button.disabled = false
-	_result_label.text = _last_record_text(_current_id)
-	if _glitch_layer.web_id != "":
-		_result_label.text = "%s\n%s" % [BenchGlitchLayer.WEB_TEXT, _result_label.text]
 	var standard_id: String = _budget.get("standard_id", "")
-	if GameState.at_oirm.has(standard_id):
-		_found_value.text = "--"
-		_fit(_found_value)
-		_tint_card(_found_col, ScopeTheme.GLASS_LINE)
-		_found_band.text = "STANDARD AT OIRM"
-		_found_band.add_theme_color_override("font_color", ScopeTheme.INK_MUTED)
-		_found_meter.show_needle = false
-		_calibrate_button.disabled = true
-		_result_label.text = "%s is at OIRM until day %d. %s" % [
-			GameState.instrument_name(standard_id, true), GameState.at_oirm[standard_id], _result_label.text]
-	# The Long Recal's order. Said here, so no game is played for a calibration that is refused.
-	var first: String = RecoveryChain.refusal(GameState, _current_id)
-	if first != "":
-		_calibrate_button.disabled = true
-		_result_label.text = "%s\n%s" % [first, _result_label.text]
 	_summary.text = _row_summary()
 	_row_summary_shown = _summary.text
 	_risk = _risk_text()
@@ -1082,14 +1060,41 @@ func _select(index: int) -> void:
 		_paint_result(DriftingSensor.band_color(DriftingSensor.Band.GUARDBAND))
 
 
+## Only read through a standard the bench can use. A tag can change while the row is open.
+func _show_bench_reading(problem: String) -> void:
+	_row_problem = problem
+	if problem != "" and _calibrate_button.has_focus():
+		_instrument_option.grab_focus()
+	_calibrate_button.disabled = problem != ""
+	_show_game_name()
+	_result_label.text = _last_record_text(_current_id)
+	if problem != "":
+		_glitch_layer.web_id = ""
+		_calibrate_button.text = CALIBRATE_TEXT
+		_found_value.text = "--"
+		_fit(_found_value)
+		_tint_card(_found_col, ScopeTheme.GLASS_LINE)
+		_found_band.text = "STANDARD AT OIRM" if GameState.at_oirm.has(_budget.get("standard_id", "")) else "NO READING"
+		_found_band.add_theme_color_override("font_color", ScopeTheme.INK_MUTED)
+		_found_meter.show_needle = false
+		_found_meter.value = 0.0
+		_result_label.text = "%s\n%s" % [problem, _result_label.text]
+	elif BenchGlitchLayer.covers(GameState, GameClock.get_day_index(), _current_id):
+		_show_webbed()
+		_result_label.text = "%s\n%s" % [BenchGlitchLayer.WEB_TEXT, _result_label.text]
+	else:
+		var sensor: DriftingSensor = GameState.get_sensor(_current_id)
+		var standard: DriftingSensor = GameState.get_sensor(_budget.get("standard_id", ""))
+		_show_as_found(sensor, sensor.error - (standard.error * sensor.standard_sensitivity if standard else 0.0))
+
+
 ## The one short line for a row nobody has touched yet: what is in the way, else how the last
 ## calibration went, else the next step.
 func _row_summary() -> String:
 	if _glitch_layer.web_id != "":
 		return BenchGlitchLayer.WEB_TEXT
-	var problem: String = GameState.bench_problem(_current_id, GameState.local_player_id)
-	if problem != "":
-		return problem
+	if _row_problem != "":
+		return _row_problem
 	var last: String = _last_verdict()
 	if last != "":
 		return last
@@ -1130,8 +1135,11 @@ func _record_notes() -> PackedStringArray:
 ## _select wrote. A finished result, a game, a waiting request or a refusal stays as it is.
 func _refresh_reason() -> void:
 	if not visible or _row_summary_shown == "" or _summary.text != _row_summary_shown or _calibrated \
-			or _game_is_up() or FarmCommands._waiting or _current_id.begins_with(JOB_PREFIX):
+			or _game_is_up() or FarmCommands._waiting or _waiting_for_overhaul or _current_id.begins_with(JOB_PREFIX):
 		return
+	var problem: String = GameState.bench_problem(_current_id, GameState.local_player_id)
+	if problem != _row_problem:
+		_show_bench_reading(problem)
 	_row_summary_shown = _row_summary()
 	_summary.text = _row_summary_shown
 	_warn_about_standard(_budget.get("standard_id", ""))
@@ -1438,6 +1446,8 @@ static func interval_verdict(record: Dictionary) -> String:
 
 
 func _on_calibrate_pressed() -> void:
+	if _calibrate_button.disabled:
+		return
 	if _glitch_layer.web_id != "":
 		_brush_web()
 		return

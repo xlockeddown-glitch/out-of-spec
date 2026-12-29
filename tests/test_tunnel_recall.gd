@@ -6,7 +6,7 @@ extends "res://tests/coop_net.gd"
 const BedsScript: GDScript = preload("res://scripts/autoload/CoopBeds.gd")
 const ClockScript: GDScript = preload("res://scripts/autoload/GameClock.gd")
 
-const WARN_LINE: String = "Recall in 2 hours"
+const WARN_LINE: String = "Recall at 02:00"
 
 
 ## Stands in for CoopBeds where a test only needs to know who was put to bed.
@@ -81,7 +81,22 @@ func test_the_numbers_are_data() -> String:
 		if DataManager.get_value(&"economy", "tunnel_recall/" + key) == null:
 			return "economy.json tunnel_recall must have %s" % key
 	if not TunnelRecall.text("warn_text").contains(WARN_LINE) or not TunnelRecall.text("warn_text").contains("Odalys"):
-		return "The warning must be Odalys's, two hours out"
+		return "Odalys must name the pickup time."
+	return ""
+
+
+func test_midnight_and_late_arrivals_hear_the_pickup_time_and_fee() -> String:
+	for hour: float in [0.0, 1.5]:
+		var gs: GameStateScript = _state(500, 4)
+		gs.rover_in_tunnels = true
+		gs.recall_in_tunnels = func() -> bool: return true
+		var problem: String = _at(hour, func() -> String:
+			gs._tick_recall()
+			return "")
+		var line: String = "\n".join(gs.phone_log)
+		gs.free()
+		if problem != "" or not line.contains(WARN_LINE) or not line.contains("50 CR") or not line.contains("third of the ore") or line.contains("in 2 hours"):
+			return "Arrival at %s needs the same pickup time and cost: %s %s" % [hour, line, problem]
 	return ""
 
 
@@ -281,6 +296,28 @@ func test_the_morning_says_what_the_rescue_cost() -> String:
 	return "" if said and cleared else "The morning must say the fee once: %s" % lines
 
 
+func test_a_rescue_bill_survives_closing_before_dawn() -> String:
+	var gs: GameStateScript = _state(200, 6)
+	gs._ore_at_entry = 0
+	var held: float = GameClock.elapsed_days
+	GameClock.elapsed_days = TunnelRecall.at_hour(1, 2.0)
+	gs.rescue_from_tunnels("player_2")
+	var saved: Dictionary = bytes_to_var(var_to_bytes(gs.farm_to_dict()))
+	gs.free()
+	var loaded: GameStateScript = _state(0, 0)
+	var problem: String = loaded.farm_from_dict(saved)
+	if problem == "":
+		GameClock.elapsed_days = 1.0
+		loaded._on_day_started(2)
+		var lines: String = "\n".join(loaded.phone_log)
+		if lines.count("Recovery fee for") != 1 or not lines.contains("50 CR") or not lines.contains("2 crystal ore") \
+				or loaded.credits != 150 or loaded.crystal_ore != 4 or not loaded._rescue_notes.is_empty():
+			problem = "One bill and one charge across a reload: " + lines
+	GameClock.elapsed_days = held
+	loaded.free()
+	return problem
+
+
 func test_a_rescued_player_counts_as_in_bed_with_friends() -> String:
 	var host: Node = _host()
 	_guest(host)
@@ -458,11 +495,12 @@ func test_the_whole_carry_out_charges_moves_the_rover_and_puts_the_player_to_bed
 
 func test_a_new_or_loaded_farm_forgets_the_nights_recall() -> String:
 	var gs: GameStateScript = _state(100, 0)
+	var old_save: Dictionary = gs.farm_to_dict()
 	gs._recall_warned_day = 3
 	gs._recall_rescued_day = 3
 	gs._rescue_notes.append("left over")
 	gs._ore_at_entry = 5
-	var problem: String = gs.farm_from_dict(gs.farm_to_dict())
+	var problem: String = gs.farm_from_dict(old_save)
 	var clear: bool = gs._recall_warned_day == 0 and gs._recall_rescued_day == 0 and gs._rescue_notes.is_empty() and gs._ore_at_entry == -1
 	gs.free()
 	return problem if problem != "" else ("" if clear else "Loading a farm starts the recall fresh")

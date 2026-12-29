@@ -145,6 +145,39 @@ func test_soil_probe_is_an_audited_unit() -> String:
 	return ""
 
 
+func test_brackets_back_to_target_still_show_the_lost_grade_to_a_guest() -> String:
+	var tip: String = preload("res://scripts/main_farm.gd").set_point_keys_text()
+	if not tip.contains("moisture band") or not tip.contains("price for good"):
+		return "Warn about the lasting price cut before the first adjustment: " + tip
+	var gs: GameStateScript = _make_state()
+	gs.plant_crop(CELL, "lensberry")
+	var clean: String = gs.crop_status_text(CELL)
+	for step: int in [1, -1]:
+		for i: int in 6:
+			gs.adjust_setpoint(CELL, step)
+	var today: String = gs.crop_status_text(CELL)
+	var back: bool = gs.is_soil_in_band(CELL)
+	_grow(gs, 1)
+	var guest: GameStateScript = GameStateScript.new()
+	guest.build_registry()
+	var saved_guest: bool = FarmCommands.guest
+	var data: Dictionary = FarmSync.snapshot(gs)
+	FarmCommands.guest = true
+	guest.put_farm(data)
+	var later: String = guest.crop_status_text(CELL)
+	FarmCommands.guest = saved_guest
+	guest.free()
+	_grow(gs, int(gs.crop("lensberry")["growth_days"]) - 1)
+	var entry: Dictionary = gs.harvest_crop(CELL)
+	_done(gs)
+	if not back or clean.contains("OFF SPEC") or entry.get("in_spec", true) or entry.get("out_of_band_days") != 1:
+		return "One trip outside the band must cost the grade: %s / %s" % [clean, entry]
+	for line: String in [today, later]:
+		if not line.contains("OFF SPEC") or not line.contains("moisture band") or not line.contains("pay less"):
+			return "Explain the lost grade even back on target: " + line
+	return ""
+
+
 ## GPT review 1: soil that leaves its band and comes back before morning
 ## still costs the crop its in-spec grade.
 func test_excursion_between_mornings_makes_crop_off_spec() -> String:
