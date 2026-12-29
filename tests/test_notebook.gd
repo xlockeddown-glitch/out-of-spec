@@ -641,6 +641,32 @@ func test_a_full_page_is_stamped() -> String:
 		return "" if GameState.credits == credits and said == "53 of 53 found".replace("53", str(Fishing.species_ids().size())) else "The full page says '%s'." % said)
 
 
+func test_webbing_keeps_the_same_rows() -> String:
+	return await _on_a_new_farm(func() -> String:
+		GameState.catch_species("cobalt_sentinel")
+		var book := NotebookUI.new()
+		_tree().root.add_child(book)
+		book.open()
+		book._select(Notebook.SPIDERS)
+		book._rows[0].grab_focus()
+		var row: int = book._rows[0].get_instance_id()
+		var before: String = book._found.text
+		for tick: int in 3:
+			GameState.enclosures["cobalt_sentinel"]["molt_progress"] = 0.01 * (tick + 1)
+			GameState.enclosures_changed.emit()
+			await _tree().process_frame
+		var problem: String = ""
+		if book._rows[0].get_instance_id() != row or not book._rows[0].has_focus() or book._found.text != before:
+			problem = "Webbing replaced the focused row or changed the tally."
+		GameState.catch_species("banded_regolith_runner")
+		await _tree().process_frame
+		if book._found.text == before:
+			problem = "A new species did not reach the open notebook."
+		book.close()
+		book.free()
+		return problem)
+
+
 ## The page follows the farm while it is open, and the pad keeps its row.
 func test_an_open_page_follows_the_farm() -> String:
 	return await _on_a_new_farm(func() -> String:

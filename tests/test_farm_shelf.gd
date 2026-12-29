@@ -120,6 +120,30 @@ func _start(count: int, own_seeds: bool = false) -> String:
 	return ""
 
 
+class CountingShelf extends FarmShelf:
+	var files_read: int = 0
+	var folders_read: int = 0
+
+	func _files() -> PackedStringArray:
+		files_read += 1
+		return PackedStringArray(["farm.save.old.new", "farm_2.save.bak", "farm_21.save.new.tmp"])
+
+	func _removed_folders() -> PackedStringArray:
+		folders_read += 1
+		var gone := PackedStringArray()
+		for n: int in range(3, 21):
+			gone.append("farm_%d.save_123_2" % n)
+		return gone
+
+
+func test_a_free_slot_lists_each_folder_once() -> String:
+	var shelf := CountingShelf.new(DIR)
+	var path: String = shelf.free_path()
+	if path != DIR + "farm_21.save" or shelf.files_read != 1 or shelf.folders_read != 1:
+		return "Free slot %s took %d file and %d folder lists." % [path, shelf.files_read, shelf.folders_read]
+	return ""
+
+
 func test_the_one_farm_of_an_earlier_build_opens_with_nothing_moved() -> String:
 	return _on_a_shelf(func() -> String:
 		if SaveGame.exists() or SaveGame.farm_path() != ONE or not SaveGame.farms().is_empty():
@@ -885,12 +909,19 @@ func _use_my_farms(title: Control) -> String:
 	_press(ui, "START A NEW FARM")
 	if ui._note.text != SaveGame.new_farm_problem() or not ui._note.visible or _files() != before:
 		return "And says the same no"
+	var card: int = ui._cards.get_child(1).get_instance_id()
 	_press(ui, "REMOVE", 1)
 	if not FarmShelf.NAMES[1] in ui._ask.text or not ui._back.has_focus():
 		return "Removing asks first, with BACK picked: %s" % ui._ask.text
 	_press(ui, "BACK")
 	if _files() != before or _names().size() != 5:
 		return "BACK must change nothing"
+	if ui._cards.get_child(1).get_instance_id() != card or not ui._cards.get_child(1).is_ancestor_of(ui.get_viewport().gui_get_focus_owner()):
+		return "BACK must reuse the card and focus it."
+	_press(ui, "RENAME", 1)
+	_press(ui, "BACK")
+	if ui._cards.get_child(1).get_instance_id() != card:
+		return "Cancelling a rename replaced a farm card."
 	_press(ui, "RENAME", 1)
 	if ui._name_field.text != FarmShelf.NAMES[1]:
 		return "The name it has is there to change"

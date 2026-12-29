@@ -263,13 +263,52 @@ func test_it_needs_two_monitors_and_a_controller() -> String:
 		return "")
 
 
+class CountingShelf extends FarmShelf:
+	var reads: int = 0
+
+	func last_path() -> String:
+		reads += 1
+		return "user://test_two_screens_missing.save"
+
+
+func test_the_title_does_not_poll_the_shelf() -> String:
+	var held: FarmShelf = SaveGame.shelf
+	var path: String = SaveGame.open_path
+	var args: PackedStringArray = SaveGame.user_args
+	var count: Callable = TwoScreens.screen_count
+	var list: Callable = Pads.list
+	var paused: bool = GameClock.paused
+	var shelf := CountingShelf.new()
+	SaveGame.shelf = shelf
+	SaveGame.open_path = ""
+	SaveGame.user_args = PackedStringArray()
+	TwoScreens.screen_count = func() -> int: return 2
+	Pads.list = func() -> Array: return [0]
+	var title := TitleScene.instantiate() as Control
+	_tree().root.add_child(title)
+	var before: int = shelf.reads
+	for i: int in 4:
+		title._process(0.0)
+	var problem: String = ""
+	if before == 0 or shelf.reads != before or title._together_button.disabled:
+		problem = "With two screens and a pad the empty shelf was checked %d more times." % (shelf.reads - before)
+	title.free()
+	TwoScreens.screen_count = count
+	Pads.list = list
+	SaveGame.shelf = held
+	SaveGame.open_path = path
+	SaveGame.user_args = args
+	GameClock.paused = paused
+	return problem
+
+
 func test_the_title_screen_says_why_not() -> String:
 	var title := TitleScene.instantiate() as Control
 	_tree().root.add_child(title)
 	var problem: String = ""
 	var count: Callable = TwoScreens.screen_count
 	var list: Callable = Pads.list
-	var exists: bool = SaveGame.exists() and not title._save.has("data")
+	var exists: bool = SaveGame.exists() and not title._save.has("day")
 	for case: Array in [[1, [0], TwoScreensScript.NEED_SCREEN], [2, [], TwoScreensScript.NEED_PAD], [2, [0], ""]]:
 		TwoScreens.screen_count = func() -> int: return case[0]
 		Pads.list = func() -> Array: return case[1]

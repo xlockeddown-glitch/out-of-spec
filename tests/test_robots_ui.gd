@@ -218,6 +218,51 @@ func _has_text(ui: RobotsUI, needle: String) -> bool:
 	return false
 
 
+class CountingBench extends CalBenchUI:
+	var visits: int = 0
+
+	func _read_robot_papers() -> void:
+		visits += 1
+		super()
+
+
+func test_a_new_sensor_checks_the_log_once_per_selection() -> String:
+	var held: Dictionary = _globals()
+	var log_before: Array[Dictionary] = GameState.cal_log
+	GameState.cal_log = []
+	for i: int in 100:
+		GameState.cal_log.append({"instrument_id": "hygrometer", "day": i})
+	_make_commissioning_robot()
+	var scene: Control = preload("res://ui/cal_bench_ui.tscn").instantiate()
+	scene.set_script(CountingBench)
+	var bench := scene as CountingBench
+	_root().add_child(bench)
+	bench.open(SENSORS[0])
+	var shown: String = bench._result_label.text
+	for i: int in 5:
+		bench._on_time_advanced()
+	var problem: String = ""
+	if bench._current_id != SENSORS[0] or bench.visits != 1 or bench._risk != "" or shown != bench._result_label.text:
+		problem = "An uncalibrated sensor changed or read the log %d times." % bench.visits
+	bench._zero_game.show()
+	GameState.cal_log.append({"instrument_id": "hygrometer", "day": 101})
+	bench._on_time_advanced()
+	if bench.visits != 1:
+		problem = "A game in progress must wait to read new papers."
+	bench._zero_game.hide()
+	bench._on_time_advanced()
+	if bench.visits != 2:
+		problem = "The new log entry did not invalidate the lookup."
+	bench._on_instrument_selected(bench._ids.find(SENSORS[1]))
+	if bench.visits != 3:
+		problem = "A different sensor needs its own lookup."
+	bench.close()
+	bench.free()
+	GameState.cal_log = log_before
+	_put_back(held)
+	return problem
+
+
 func test_open_close_esc_and_owned_robots() -> String:
 	var held: Dictionary = _globals()
 	var problem: String = ""

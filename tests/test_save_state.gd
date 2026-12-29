@@ -362,6 +362,17 @@ func _menu_check() -> String:
 	var found: Dictionary = SaveGame.check(PATH)
 	if not found.has("data") or not found.has("problem") or found["data"]["farm"]["credits"] != 5:
 		return "The backup must be offered, with the problem."
+	var menu: Control = preload("res://scripts/ui/title_menu.gd").new()
+	var previous: String = SaveGame.open_path
+	SaveGame.open_path = PATH
+	menu._check_save()
+	SaveGame.open_path = previous
+	var summary: Dictionary = menu._save
+	menu.free()
+	if summary != {"day": SaveGame.day_of(found["data"]), "problem": found["problem"]}:
+		return "The title must keep just the backup day and warning."
+	if not preload("res://scripts/ui/title_menu.gd").note_for(summary).contains("Continue"):
+		return "The title lost its backup warning."
 	DirAccess.remove_absolute(PATH + ".bak")
 	found = SaveGame.check(PATH)
 	if found.has("data") or not found.has("problem"):

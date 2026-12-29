@@ -120,6 +120,14 @@ func test_ribbon_follows_the_ground_and_every_road() -> String:
 	return ""
 
 
+class CountingRoads extends RoadSurface:
+	var paints: int = 0
+
+	func _update_mask() -> void:
+		paints += 1
+		super()
+
+
 ## The game's own ground out of the farm scene, or with `shader` false one that has none, with the
 ## roads beside it, both ready.
 func _roads(shader: bool) -> Node3D:
@@ -137,7 +145,7 @@ func _roads(shader: bool) -> Node3D:
 		ground.half_m = 8
 		ground.material = StandardMaterial3D.new()
 	holder.add_child(ground)
-	var surface := RoadSurface.new()
+	var surface := CountingRoads.new()
 	surface.name = "Roads"
 	holder.add_child(surface)
 	(Engine.get_main_loop() as SceneTree).root.add_child(holder)
@@ -176,6 +184,34 @@ func _painted_fault(holder: Node3D) -> String:
 		return "The painted roads also draw %d nodes" % surface.get_child_count()
 	if surface.transform != Transform3D.IDENTITY:
 		return "The roads stand off their place"
+	var roads := surface as CountingRoads
+	var paints: int = roads.paints
+	var original: PackedByteArray = roads._mask.get_image().get_data()
+	# Paying stone and then announcing the fence should paint once.
+	GameState.stone_changed.emit()
+	if roads.paints != paints:
+		return "Loose stone repainted the road."
+	# Headless runs only show the initial image, so require a fresh mask for each repaint.
+	roads._mask = null
+	GameState.structures_changed.emit()
+	if roads.paints != paints + 1 or roads._mask == null or roads._mask.get_image().get_data() != original:
+		return "Announcing the fence must repaint once with the same cuts."
+	var cell: Vector2i = Terrain.cell_at(Vector2(15.5, -24.5)) # On the frost road.
+	var cut: Image = wanted["path_cuts"].duplicate()
+	var corner := Vector2i((Vector2(cell * Terrain.CELL_M) + RoadSurface.ORIGIN) * RoadSurface.SCALE)
+	cut.fill_rect(Rect2i(corner, Vector2i.ONE * Terrain.CELL_M * RoadSurface.SCALE), Color.WHITE)
+	if cut.get_data() == original:
+		return "The wall cell was already cut out of the road."
+	var held := GameState.stone_pieces
+	GameState.stone_pieces = {cell: StonePieces.WALL}
+	roads._mask = null
+	GameState.stone_changed.emit()
+	var covered: bool = roads._mask != null and roads._mask.get_image().get_data() == cut.get_data()
+	GameState.stone_pieces = held
+	roads._mask = null
+	GameState.stone_changed.emit()
+	if not covered or roads.paints != paints + 3 or roads._mask == null or roads._mask.get_image().get_data() != original:
+		return "A wall must cut the road mask and lifting it must undo the cut."
 	return ""
 
 

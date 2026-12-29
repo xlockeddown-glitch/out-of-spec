@@ -160,6 +160,44 @@ func test_a_calibration_settles_the_score() -> String:
 		return "" if DriftExposure.of(farm, 3)["pct"] < before else "The score did not fall.")
 
 
+class CountingPhone extends FieldPhoneHUD:
+	var reads: int = 0
+
+	func _refresh_exposure() -> void:
+		reads += 1
+		super()
+
+
+func test_webbing_does_not_recalculate_exposure() -> String:
+	var held: Dictionary = GameState.enclosures
+	GameState.enclosures = {}
+	var scene: FieldPhoneHUD = preload("res://ui/field_phone_hud.tscn").instantiate()
+	# The original script creates these before _ready attaches them to the scene.
+	for loose: Node in [scene._attention, scene._shortcuts, scene._readings]:
+		loose.free()
+	scene.set_script(CountingPhone)
+	var phone := scene as CountingPhone
+	(Engine.get_main_loop() as SceneTree).root.add_child(phone)
+	var before: int = phone.reads
+	GameState.enclosures["cobalt_sentinel"] = {"molt_progress": 0.0, "molt_stage": 0, "exuvia_until_day": 0}
+	GameState.enclosures_changed.emit()
+	var problem: String = ""
+	if phone.reads != before + 1 or phone._exposure_label.text != PlayerText.glue(GameState.exposure_text()):
+		problem = "A new tank must refresh the drift line once."
+	for tick: int in 4:
+		GameState.enclosures["cobalt_sentinel"]["molt_progress"] = 0.01 * (tick + 1)
+		GameState.enclosures_changed.emit()
+	if phone.reads != before + 1 or phone._extra_tanks_box.get_child_count() != 1:
+		problem = "Progress must still show the tank without reading drift again."
+	GameState.enclosures.clear()
+	GameState.enclosures_changed.emit()
+	if phone.reads != before + 2:
+		problem = "Removing the tank must refresh drift once."
+	phone.free()
+	GameState.enclosures = held
+	return problem
+
+
 func test_the_phone_line() -> String:
 	return _farm(func(farm: GameStateScript) -> String:
 		_in_date(farm)

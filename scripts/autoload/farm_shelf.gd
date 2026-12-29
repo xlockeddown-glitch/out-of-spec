@@ -56,7 +56,7 @@ func _split(file_name: String) -> PackedStringArray:
 ## Every file of the farm `id`: what follows its name in each.
 func _tails(id: String) -> Array[String]:
 	var out: Array[String] = []
-	for file_name: String in DirAccess.get_files_at(folder):
+	for file_name: String in _files():
 		var parts: PackedStringArray = _split(file_name)
 		if parts[0] == id:
 			out.append(parts[1])
@@ -66,7 +66,7 @@ func _tails(id: String) -> Array[String]:
 ## The farms there are, in the order they were started, then the set-aside ones.
 func ids() -> Array[String]:
 	var out: Array[String] = []
-	for file_name: String in DirAccess.get_files_at(folder):
+	for file_name: String in _files():
 		var parts: PackedStringArray = _split(file_name)
 		if parts[0] != "" and parts[1] in HOLDS_A_FARM and not parts[0] in out:
 			out.append(parts[0])
@@ -92,10 +92,28 @@ func full() -> bool:
 ## file of another farm, not even one that can't be read, nor one a removed farm had: another
 ## window may still have that farm open and save it there.
 func free_path() -> String:
-	if full():
+	var occupied: Dictionary = {}
+	var farms: Dictionary = {}
+	for file_name: String in _files():
+		var parts: PackedStringArray = _split(file_name)
+		var id: String = parts[0]
+		if id == "":
+			continue
+		if parts[1] in HOLDS_A_FARM:
+			farms[id] = true
+		if parts[1] not in NEVER_PLACED:
+			occupied[id] = true
+		# The first place shares its files' names with the farms once set aside from it.
+		if id in EARLIER:
+			occupied[FIRST] = true
+	if farms.size() >= MOST:
 		return ""
+	for gone: String in _removed_folders():
+		var end: int = gone.find(".save_")
+		if end >= 0:
+			occupied[gone.left(end + ".save".length())] = true
 	var number: int = 1
-	while not _is_free(_id(number)):
+	while occupied.has(_id(number)):
 		number += 1
 	return path_of(_id(number))
 
@@ -104,17 +122,13 @@ static func _id(number: int) -> String:
 	return FIRST if number == 1 else "farm_%d.save" % number
 
 
-func _is_free(id: String) -> bool:
-	for tail: String in _tails(id):
-		if not tail in NEVER_PLACED:
-			return false
+func _files() -> PackedStringArray:
+	return DirAccess.get_files_at(folder)
+
+
+func _removed_folders() -> PackedStringArray:
 	var removed: String = folder.path_join(REMOVED)
-	if DirAccess.dir_exists_absolute(removed):  # there is none until a farm is removed
-		for gone: String in DirAccess.get_directories_at(removed):
-			if gone.begins_with(id + "_"):
-				return false
-	# The first place shares its files' names with the farms once set aside from it.
-	return id != FIRST or EARLIER.keys().all(func(old: String) -> bool: return _tails(old).is_empty())
+	return DirAccess.get_directories_at(removed) if DirAccess.dir_exists_absolute(removed) else PackedStringArray()
 
 
 ## The farm Continue opens: the last one played. If the index doesn't know, the one written

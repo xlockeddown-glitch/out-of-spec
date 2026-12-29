@@ -59,6 +59,8 @@ var _has_reference: bool = false
 var _away: String = ""
 ## _risk_text() as shown.
 var _risk: String = ""
+var _robot_papers: Dictionary = {}
+var _papers_at: int = -1
 ## Budget and acceptance limit of the selected instrument against its standard.
 var _budget: Dictionary = {}
 var _limit: float = 0.0
@@ -886,7 +888,7 @@ func _on_time_advanced() -> void:
 					reference = GameState.job_bench_standard(active)
 			_warn_about_standard(reference)
 	# What the row is calibrated against can fall due with the bench open.
-	if visible and not _calibrated and not _current_id.begins_with(JOB_PREFIX) and _risk_text() != _risk and not _game_is_up():
+	if visible and not _calibrated and not _current_id.begins_with(JOB_PREFIX) and not _game_is_up() and _risk_text() != _risk:
 		_on_instrument_selected(_ids.find(_current_id))
 	if not visible or not _current_id.begins_with(JOB_PREFIX):
 		return
@@ -964,6 +966,7 @@ func _buy_overhaul() -> void:
 
 
 func _grade_changed(record: Dictionary) -> void:
+	_papers_at = -1
 	if not visible or record.get("instrument_id") != _current_id or _showing_reveal:
 		return
 	# A second player's answer may beat the sync that carries the winner.
@@ -1031,6 +1034,7 @@ func _select(index: int) -> void:
 	_glitch_layer.web_id = ""
 	_game_name_label.hide()
 	_risk = ""
+	_papers_at = -1
 	_away = _away_text()
 	_has_reference = GameState.has_bench_reference(_current_id)
 	_zone_up = ZoneSign.is_up(GameState)
@@ -1192,6 +1196,12 @@ func _warn_about_standard(reference: String) -> void:
 	_warning.visible = not notes.is_empty()
 
 
+func _read_robot_papers() -> void:
+	# A new sensor has no papers. Remember that miss too, until selection or log changes.
+	_robot_papers = GameState._last_traceable_record(_current_id)
+	_papers_at = GameState.cal_log.size()
+
+
 ## Before a standard, or a robot's own sensor, is adjusted against a standard that isn't good: what
 ## that costs, or "". It goes by dates and papers only, never by what the instrument reads. Not where
 ## the bench refuses it anyway, not once the evidence is gone, and not for a robot that has
@@ -1201,7 +1211,9 @@ func _risk_text() -> String:
 	var robot: String = GameState.robot_of(id)
 	if (robot == "" and not _is_standard(id)) or GameState._untraceable_since_cal.has(id):
 		return ""
-	var papers: Dictionary = GameState.certificates.get(id, {}) if robot == "" else GameState._last_traceable_record(id)
+	if robot != "" and _papers_at != GameState.cal_log.size():
+		_read_robot_papers()
+	var papers: Dictionary = GameState.certificates.get(id, {}) if robot == "" else _robot_papers
 	var reference: String = GameState.get_sensor(id).calibrated_by
 	if papers.is_empty() or not GameState.owned_standards.has(reference):
 		return ""

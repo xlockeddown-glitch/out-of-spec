@@ -288,8 +288,12 @@ func test_real_prompt_and_interruptions() -> String:
 		GameState.stone = StonePieces.MAX_STONE if full else 0
 		farm._forage.left.assign([{"id": "probe", "kind": "stone", "at": at + (Vector2.UP * 0.3 if full else Vector2.RIGHT * 2.9)}])
 		farm._forage._last_at = Vector2.INF
-		if world._verb(farm) != "Look at the stars":
+		var checks: int = MapFillNear.telescope_checks
+		var target: Dictionary = farm.verb_target()
+		if target.get("verb") != "Look at the stars" or target.get("at") != ClaimPatch.ground(at) + Vector3.UP:
 			errors += "find hides scope full=%s " % full
+		if MapFillNear.telescope_checks != checks + 1:
+			errors += "expected one telescope coverage check "
 	GameState.stone = stone
 	farm._forage.left.clear()
 	farm._forage._last_at = Vector2.INF
