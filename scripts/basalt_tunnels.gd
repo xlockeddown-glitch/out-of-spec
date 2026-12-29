@@ -95,6 +95,7 @@ var _calibrate_prompt: VerbPrompt
 ## The rover this player just dipped. Its calibrate verb shows until they walk off.
 var _fuel := RoverFuel.new()
 var _walkers: TunnelWalkers
+var _stack: WobbleStackView
 var _told_gate: bool = false
 ## Today's mood over this floor, in the zones that have them.
 var _mood: ZoneMood
@@ -136,6 +137,10 @@ func _ready() -> void:
 			_rover.global_transform = ZoneDepth.arrive_at
 		ZoneDepth.arrive_pending = false
 	_build_zone()
+	if not _below and _zone_id() in WobbleStack.ZONES:
+		_stack = WobbleStackView.new()
+		_stack.slot = WobbleStack.ZONES.find(_zone_id())
+		_rover.get_parent().add_child(_stack)
 	if _climbed_out:
 		ZoneDepth.arrive_from = ""
 	if _can_walk_here():
@@ -374,6 +379,8 @@ func _process_zone(nearby: Callable) -> Vector3:
 
 ## Leave both the prompt and the key to the tow when a driver is stuck by a notice board.
 func _resolve_hub() -> void:
+	if _stack and _hub_near.is_empty() and not _in_reach and _on_foot() and _rover.away_text() == "" and _stack.near(_actor_at()):
+		_hub_near = {"kind": "wobble", "id": ""}
 	if _hub_near.get("kind") in ["sign", LavaHub.BOARD] and not _on_foot() and _rover.is_flat():
 		_hub_near = {}
 	_tell_hub()
@@ -679,7 +686,7 @@ func verb_target() -> Dictionary:
 		return { "at": at, "action": &"interact", "verb": VERB_CATCH }
 	var verb: String = _hub_verb(_hub_near) if not _hub_near.is_empty() else ""
 	if verb != "":
-		return { "at": at, "action": &"interact", "verb": verb }
+		return { "at": _stack.tower.position if _hub_near.kind == "wobble" else at, "action": &"interact", "verb": verb }
 	if _on_foot():
 		return {"at": _rover.global_position, "verb": "Get in rover", "action": &"get_out_in"} if not GameState.trip_on_foot and _walkers.rover_in_reach() else {}
 	return { "at": at, "action": &"interact", "verb": _tow_verb() } if _hub_near.is_empty() and _rover.is_flat() else {}
@@ -709,6 +716,8 @@ func _tow_verb() -> String:
 ## The verb for a _hub_near target ("" for none). The zones add their own kinds.
 func _hub_verb(target: Dictionary) -> String:
 	match target.get("kind", ""):
+		"wobble":
+			return "Stack the stones"
 		"walk_hatch":
 			return "Climb into the crawlspace"
 		LavaHub.RACK:
@@ -1030,6 +1039,11 @@ func _tell_camp() -> void:
 
 func _use_hub(target: Dictionary) -> void:
 	match target["kind"]:
+		"wobble":
+			if _stack and _on_foot() and _stack.near(_actor_at()) and not QuestsUI.other_panel_open(get_tree()):
+				var page := WobbleStackUI.new()
+				_hud.get_parent().add_child(page)
+				page.start(_stack.slot, _stack.day, _stack.tower.position)
 		"walk_hatch":
 			_enter_walk_hatch(target.id)
 		LavaHub.RACK:

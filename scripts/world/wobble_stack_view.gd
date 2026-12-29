@@ -1,0 +1,114 @@
+class_name WobbleStackView
+extends Node3D
+
+const TONES := [Color("96c7d6"), Color("ffcf8d"), Color("90cec0"), Color("dc9fbd"), Color("b6ace2"), Color("ffac87")]
+const CREAM := EggRunsView.CREAM
+const INK := EggRunsView.INK
+const MOSS := Color("7ab15e")
+
+# The page and the hall use the same ledge, stones and little inspector.
+class Tower extends Node3D:
+	var stones: Array[MeshInstance3D] = []
+	var sleeper: MeshInstance3D
+
+	func build(world: int, day: int, slot: int) -> void:
+		RoundKit.node(self, "Ledge", "wobble_ledge", _ledge)
+		for i: int in WobbleStack.HEIGHT:
+			var shape: int = WobbleStack.stone(world, day, slot, i, 1, 0).shape
+			stones.append(RoundKit.node(self, "Stone", "wobble_%d" % shape, _stone.bind(shape)))
+		sleeper = RoundKit.node(self, "Inspector", "wobble_nap", _nap)
+		heap()
+
+	func _ledge(k: RoundKit) -> void:
+		k.can(0.29, 0.30, 0.088, Color("786792"))
+		k.can(0.31, 0.30, 0.045, Color("bb94ad"), Vector3.UP * 0.065)
+		k.can(0.014, 0.012, 0.65, EggRunsView.WOOD, Vector3(0.205, 0.1, -0.18))
+		k.ball(Vector3.ONE * 0.052, ScopeTheme.GOLD, Vector3(0.205, 0.75, -0.18))
+		k.box(Vector3(0.145, 0.092, 0.023), EggRunsView.RED, Vector3(0.14, 0.66, -0.18))
+		k.ball(Vector3(0.048, 0.048, 0.018), CREAM, Vector3(0.14, 0.66, -0.168))
+
+	func _stone(k: RoundKit, shape: int) -> void:
+		var tint: Color = TONES[shape]
+		var width := 0.184 if shape == 1 else 0.239
+		k.ball(Vector3(width, 0.104, 0.19), tint, Vector3.ZERO, Vector3.ZERO, 20)
+		if shape == 2:
+			for i: int in 3:
+				k.ball(Vector3(0.067, 0.04, 0.085), MOSS.lightened(i * 0.08), Vector3(0.04 * i - 0.04, 0.034, 0.048))
+		else:
+			for i: int in 3:
+				k.ball(Vector3.ONE * (0.018 - i * 0.003), CREAM, Vector3(-0.036 + i * 0.023, 0.013, 0.078 + i * 0.005))
+
+	func _nap(k: RoundKit) -> void:
+		var fur := Color("f5a565")
+		k.ball(Vector3(0.28, 0.2, 0.24), fur, Vector3.UP * 0.095)
+		k.ball(Vector3(0.2, 0.126, 0.13), CREAM, Vector3(0, 0.08, 0.057))
+		k.ball(Vector3(0.035, 0.022, 0.022), INK, Vector3(0, 0.08, 0.12))
+		for s: int in [-1, 1]:
+			k.ball(Vector3(0.085, 0.096, 0.061), fur, Vector3(s * 0.088, 0.166, 0))
+			k.ball(Vector3(0.051, 0.052, 0.03), TONES[3], Vector3(s * 0.088, 0.173, 0.022))
+			k.ball(Vector3(0.07, 0.05, 0.071), fur, Vector3(s * 0.054, 0.03, 0.08))
+			k.tube([Vector3(s * 0.031, 0.11, 0.115), Vector3(s * 0.051, 0.1, 0.112), Vector3(s * 0.071, 0.11, 0.099)], 0.007, INK)
+
+	func heap() -> void:
+		sleeper.hide()
+		for i: int in stones.size():
+			var a := TAU * (i % 3) / 3
+			stones[i].show()
+			stones[i].rotation = Vector3.ZERO
+			stones[i].position = Vector3(0.126 * sin(a), 0.159 + 0.094 * (i / 3), 0.126 * cos(a))
+
+	func stack(count: int, tilt: float = 0, hop: float = 1) -> void:
+		for i: int in stones.size():
+			var stone := stones[i]
+			stone.visible = i < count
+			stone.rotation.z = -tilt
+			stone.position = Vector3.UP * 0.107 + Vector3(0, 0.052 + 0.094 * i, 0).rotated(Vector3.BACK, -tilt)
+		sleeper.visible = count == stones.size() and tilt == 0
+		sleeper.position = Vector3(-0.46 * (1 - hop), 0.677 + 0.19 * sin(PI * hop) - 0.56 * (1 - hop) ** 2, 0)
+
+var slot: int
+var day: int
+var finished: bool
+var tower: Tower
+var _site: Array
+
+func _ready() -> void:
+	for changed: Signal in [GameState.wobble_stacks_changed, GameState.world_seed_changed, GameState.farm_loaded]:
+		changed.connect(refresh)
+	add_child(PickupGlint.new(1, _glint))
+	refresh()
+
+func refresh() -> void:
+	day = GameClock.get_day_index()
+	finished = slot in KnockStones.today(GameState.wobble_stacks, day).get("done", {}).get(GameState.local_player_id, [])
+	if _site != [GameState.world_seed, day]:
+		_site = [GameState.world_seed, day]
+		if tower:
+			tower.hide()
+			tower.queue_free()
+			tower = null
+		var at := WobbleStack.place(GameState.world_seed, day, slot)
+		if at.is_finite():
+			tower = Tower.new()
+			add_child(tower)
+			tower.position = at
+			tower.rotation.y = PI / 4
+			tower.build(GameState.world_seed, day, slot)
+	if tower:
+		if finished:
+			tower.stack(WobbleStack.HEIGHT)
+		else:
+			tower.heap()
+
+func near(at: Vector3) -> bool:
+	return tower != null and not finished and tower.position.distance_to(at) <= WobbleStack.REACH
+
+func _glint(signs: PickupGlint) -> void:
+	var who := GameState.local_player_id
+	if tower and not finished and CoopWalkers.is_in_zone(who, WobbleStack.ZONES[slot]):
+		var foot := CoopWalkers.spot(CoopWalkers.pose_of(who))
+		signs.mark(tower.position, Vector2(foot.x, foot.z), near(foot))
+
+func _process(_delta: float) -> void:
+	if day != GameClock.get_day_index():
+		refresh()
