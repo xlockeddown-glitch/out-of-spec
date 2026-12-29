@@ -401,9 +401,9 @@ func _draw_sign() -> void:
 
 
 func _process(_delta: float) -> void:
-	var at: Vector3 = _process_zone(_mine_near)
+	_process_zone(_mine_near)
 	if _ambience != null and is_instance_valid(_ambience):
-		_ambience.set_bad_air(_below and _rover.away_text() == "" and MineDepth.in_pocket(ZoneDepth.local_layout, at))
+		_ambience.set_bad_air(_below and _rover.away_text() == "" and MineDepth.in_pocket(ZoneDepth.local_layout, _rover.global_position))
 
 
 func _gate_name() -> String:
@@ -413,6 +413,8 @@ func _gate_name() -> String:
 ## A seam is mined with E on foot, or with the get-out key aboard.
 func verb_target() -> Dictionary:
 	var target: Dictionary = super.verb_target()
+	if _hub_near.get("kind") == FIND and target.get("verb") == _lockout_problem():
+		target.action = &""
 	if _hub_near.get("kind") != "seam" or not target.has("action"):
 		return target
 	if _on_foot():
@@ -427,12 +429,15 @@ func verb_target() -> Dictionary:
 	return target
 
 
+func _lockout_problem() -> String:
+	var until: float = GameState.bad_air_until.get(GameState.local_player_id, 0.0)
+	return MineDepth.lockout_problem(until, GameClock.elapsed_days)
+
+
 ## What the walker still needs to mine this seam, or "".
 func _seam_problem(seam_id: String) -> String:
-	for seam: Dictionary in _seams:
-		if seam.id == seam_id:
-			return HandMining.problem(GameState, seam.node, GameState.local_player_id)
-	return ""
+	var reason: String = _lockout_problem()
+	return reason if reason != "" else super._seam_problem(seam_id)
 
 
 ## The way down, the lift, the vent hatch or the crawl hatch nearest to `at`, or "".
@@ -501,13 +506,9 @@ func _mine_near() -> Dictionary:
 	var charge_near: Dictionary = _charge_near(at)
 	if found.get("kind") == "seam":
 		var stuck: bool = not _on_foot() or _seam_problem(found.id) != ""
-		if stuck:
-			# A seam that cannot be mined from here must not hide a find that can be taken.
-			var other: Dictionary = _nearest_find(false)
-			found = other if not other.is_empty() else found
-		if found.get("kind") == "seam" and (not fall_near.is_empty() or not air_near.is_empty() or not charge_near.is_empty()
-				or (stuck and _near_station(at)) or (not _on_foot() and _rover.is_flat())):
-			found = {}  # Nor a hazard, the lift, or the tow for an empty tractor.
+		if not fall_near.is_empty() or not air_near.is_empty() or not charge_near.is_empty() \
+				or (stuck and _near_station(at)) or (not _on_foot() and _rover.is_flat()):
+			found = {}  # Leave the hazard, the lift or the tow for an empty tractor.
 	# A find in a buried, bad-air, or charged room cannot be taken yet: the hazard in reach is the better prompt.
 	if not found.is_empty() and not MineDepth.prefer_rockfall(ZoneDepth.local_layout, str(found.get("id", "")), not fall_near.is_empty()) and not MineDepth.prefer_bad_air(ZoneDepth.local_layout, str(found.get("id", "")), not air_near.is_empty()) and not MineDepth.prefer_charge(ZoneDepth.local_layout, str(found.get("id", "")), not charge_near.is_empty()):
 		return found  # a find beside the lift wins over the lift
@@ -553,6 +554,9 @@ func _rockfall_near(at: Vector3) -> Dictionary:
 
 
 func _tell_hub() -> void:
+	if _hub_near.get("kind") == FIND and _lockout_problem() != "":
+		_told_hub = ""
+		return
 	var key: String = "%s:%s" % [_hub_near.get("kind", ""), _hub_near.get("id", "")] if not _hub_near.is_empty() else ""
 	if key == _told_hub:
 		return
@@ -593,6 +597,10 @@ func _tell_hub() -> void:
 
 func _hub_verb(target: Dictionary) -> String:
 	match target.get("kind", ""):
+		FIND:
+			var reason: String = _lockout_problem()
+			if reason != "":
+				return reason
 		"seam":
 			if not _on_foot():
 				return "Get out to mine this"
@@ -699,6 +707,8 @@ func _taken_today() -> Array:
 
 
 func _use_find(find_id: String) -> void:
+	if _lockout_problem() != "":
+		return
 	if "_seam" in find_id:
 		await super._use_find(find_id)
 		return

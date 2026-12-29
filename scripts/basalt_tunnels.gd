@@ -348,10 +348,10 @@ func _actor_at() -> Vector3:
 ## Each frame: says why a walker was put back aboard, and remembers who is out.
 func _track_walker() -> void:
 	_check_walker_return()
+	var walking: bool = _on_foot()
+	if walking != _showing_lamp:
+		_show_lights()
 	if not CoopWalkers.asking:
-		var walking: bool = _on_foot()
-		if walking != _showing_lamp:
-			_show_lights()
 		if walking and not _was_on_foot:
 			_foot_day = GameClock.get_day_index()
 		_was_on_foot = walking
@@ -478,8 +478,12 @@ func _process(_delta: float) -> void:
 		_told_reach = false
 	# One target for the prompt and for E: the Sentinel's catch comes first, unless
 	# a held beacon has an empty spot in reach.
+	var blocked: Dictionary = {}
 	if _below:
 		_hub_near = _nearest_find() if rover_free and not catching else {}
+		if _hub_near.get("kind") == "seam" and _seam_problem(_hub_near.id) != "":
+			blocked = _hub_near
+			_hub_near = {}
 		if _hub_near.is_empty() and rover_free and not catching:
 			_hub_near = _sample_near(TunnelRock.CELL_M * 0.5)  # over the vent, it is nearer than a way down beside it
 	else:
@@ -496,6 +500,8 @@ func _process(_delta: float) -> void:
 			_hub_near = { "kind": "walk_hatch", "id": LavaCrawl.ID }  # last, so it never hides another hub spot
 	if _hub_near.is_empty() and rover_free and not catching and _can_wrap():
 		_hub_near = { "kind": WRAP, "id": "" }  # after all of them: it waits for a place with nothing else to use
+	if _hub_near.is_empty():
+		_hub_near = blocked
 	_resolve_hub()
 	if _below:
 		_watch_vents(rover_free)
@@ -1150,21 +1156,35 @@ func _hung_lamps() -> Array[Vector3]:
 	return []
 
 
-## The nearest find not taken within reach of the rover: { "kind": FIND, "id" }, or {}.
+func _seam_problem(seam_id: String) -> String:
+	for seam: Dictionary in _seams:
+		if seam.id == seam_id:
+			return HandMining.problem(GameState, seam.node, GameState.local_player_id)
+	return ""
+
+
+## The closest usable find. Keep the nearest blocked seam for its hint if nothing else is in reach.
 func _nearest_find(with_seams: bool = true) -> Dictionary:
 	var origin: Vector3 = _actor_at()
 	var taken: Array = _taken_today()
 	var best: float = ZoneDepth.REACH_M
 	var found: Dictionary = {}
+	var blocked: Dictionary = {}
+	var blocked_distance: float = best
 	for find: Dictionary in ZoneDepth.local_layout.get("finds", []) + (_seams if with_seams else []):
 		if str(find["id"]) in taken:
 			continue
 		var there: Vector3 = TunnelRock.at(find["cell"])
 		var away: float = Vector2(there.x - origin.x, there.z - origin.z).length()
 		if away <= best:
+			if find.kind == "seam" and (not _on_foot() or _seam_problem(find.id) != ""):
+				if away <= blocked_distance:
+					blocked_distance = away
+					blocked = {"kind": "seam", "id": str(find.id)}
+				continue
 			best = away
 			found = { "kind": "seam" if find.kind == "seam" else FIND, "id": str(find["id"]) }
-	return found
+	return blocked if found.is_empty() else found
 
 
 ## The nearest vent within `reach_m` whose sample nobody took today, or {}. Only the Lava

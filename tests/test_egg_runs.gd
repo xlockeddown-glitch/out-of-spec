@@ -1,5 +1,7 @@
 extends "res://tests/coop_farm.gd"
 
+signal finish_answer(reply: Dictionary)
+
 const ME := GameState.HOST_PLAYER_ID
 # Before the nests, including trays, one hash per seed of all twenty daily layouts and the three scatters.
 const BEFORE := [3560977745, 1063114555, 3821551040, 2540021945, 1686343239, 3720356025, 3704203091, 3276841622, 2525399905, 4214873866, 3785643250, 1078204810, 3248746973, 4176704902, 2857370889, 4260765540, 3505524096, 957486451, 560954263, 137610340, 316811606, 680165394, 2987415123, 1651692839, 1146429929, 3284435034, 3276888027, 126443683, 1533707938, 2305942050, 1932843495, 514775536, 804666918, 4192735088, 4066414065, 1937902864, 2282968401, 3682261393, 746617938, 1454659550]
@@ -591,9 +593,8 @@ func _buttons(page: EggUI, mode: int) -> String:
 	if page._rolling or not page._pending:
 		return "Opening press acted."
 	page._process(0.1)
-	if mode == 3:
-		input._press(page._real, "key")
-		return "" if not page._pending and not page._picks else "Off needed a puzzle."
+	if mode == MinigameSettings.Mode.OFF:
+		return _late_finish(page)
 	if not page._test.has_focus() or page._nest.crossed != (mode == 1):
 		return "Unsafe first focus or wrong rails."
 	GameState._egg_turns[ME].from = 0
@@ -647,6 +648,37 @@ func _buttons(page: EggUI, mode: int) -> String:
 	if page._pending or page._picks != _answer(page._row) or page._sound.playing:
 		return "Missed a lane, wrong order or made noise. " + page._hint.text
 	return ""
+
+# The guest releases just before the deadline. The done list arrives before the answer.
+func _late_finish(page: EggUI) -> String:
+	var sent: Array = []
+	var before := GameState.skill_xp("husbandry", ME)
+	var xp := int(DataManager.get_record(&"skills", "egg_" + page._row.rarity, "xp_sources").xp)
+	FarmCommands.guest = true
+	FarmCommands.remote = func(action: StringName, args: Array) -> Variant:
+		if action != &"egg_finish":
+			return ""
+		sent.append(args.duplicate())
+		return await finish_answer
+	page._age = EggRoll.WAIT - 0.1
+	preload("res://tests/test_mug_trays.gd").new()._press(page._real, "key")
+	page._process(0.2)
+	var problem := ""
+	if page._closed or not page._waiting or sent != [[page._ticket, 0]]:
+		problem = "The page gave up on the last press."
+	FarmCommands.guest = false
+	var reply := GameState.egg_finish(page._ticket, 0)
+	FarmCommands.guest = true
+	page._process(0.1)
+	if problem == "" and (page._pending or page._hint.text != EggUI.caption(page._day, page._slot)):
+		problem = "The page missed the nest in the done list."
+	finish_answer.emit(reply)
+	FarmCommands.guest = false
+	FarmCommands.remote = Callable()
+	if problem == "" and (page._closed or page._waiting or page._hint.text != EggUI.caption(page._day, page._slot)
+			or not reply.ok or GameState.skill_xp("husbandry", ME) != before + xp):
+		problem = "A late answer changed the result or the award."
+	return problem
 
 func _replies(root: Window) -> String:
 	var input := preload("res://tests/test_mug_trays.gd").new()
@@ -754,3 +786,65 @@ func _retries(root: Window) -> String:
 		problem = "A retry changed the brakes. %s" % [sent]
 	page.close()
 	return problem
+
+
+func test_finished_wheels_stop_in_the_cup_range() -> String:
+	var seen := {}
+	for day: int in range(1, 501):
+		var row := EggRoll.deal(384, day, 0)
+		if row.rarity in seen:
+			continue
+		seen[row.rarity] = true
+		var nest := EggRunsView.Nest.new()
+		nest.build(row, false, true)
+		for i: int in row.lanes.size():
+			var brake := 3 - roundi(nest.wheels[i].rotation.z / 0.55)
+			if EggRoll.land(row.lanes[i], brake) != "cup":
+				nest.free()
+				return "A finished %s wheel would miss." % row.rarity
+		nest.free()
+		if seen.size() == 4:
+			return ""
+	return "Missing a rarity."
+
+func test_the_lower_egg_clears_the_crossed_bed() -> String:
+	var day := 1
+	while day < 500 and EggRoll.deal(384, day, 0).rarity != "rare":
+		day += 1
+	var row := EggRoll.deal(384, day, 0)
+	if row.rarity != "rare":
+		return "No crossed nest."
+	for page: bool in [true, false]:
+		var nest := EggRunsView.Nest.new()
+		nest.build(row, page, false)
+		var problem := _lower_run(nest)
+		nest.free()
+		if problem != "":
+			return problem
+	return ""
+
+func _lower_run(nest: EggRunsView.Nest) -> String:
+	var egg := nest.eggs[1] as MeshInstance3D
+	var shell: PackedVector3Array = egg.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var post := nest._post(0)
+	var wheel := nest.wheels[0] as MeshInstance3D
+	var bounds := wheel.transform * wheel.get_aabb()
+	# As in EggUI._move, rotate the shell along its run. The bed spans 32 straight sections.
+	for step: int in range(9, 101):
+		var t := step / 100.0
+		var turn := Basis(Vector3.BACK, -t * nest.length / 0.12)
+		var center := nest.stop(1, t)
+		for point: Vector3 in shell:
+			var tip := center + turn * point
+			if tip.distance_to(Geometry3D.get_closest_point_to_segment(tip, post, wheel.position)) <= EggRunsView.Nest.POST_RADIUS:
+				return "The shell hits the upper wheel post at %.2f." % t
+			if bounds.has_point(tip):
+				return "The shell hits the upper wheel at %.2f." % t
+			var along := (tip.x + 0.225) / nest.length * 32
+			if along < 0 or along >= 32:
+				continue
+			var j := floori(along)
+			var upper := nest.path(0, j / 32.0).lerp(nest.path(0, (j + 1) / 32.0), along - j)
+			if absf(tip.z - upper.z) <= 0.19 and tip.y >= upper.y - 0.092:
+				return "The shell hits the upper bed at %.2f." % t
+	return ""

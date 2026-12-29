@@ -23,6 +23,10 @@ var _busy: bool = false
 var _short: Dictionary[String, bool] = {}
 ## The dish being handed over: its friends to pick from show under it. "" for none.
 var _giving: String = ""
+var _friends: Array[String] = []
+var _company: bool
+var _active: Label
+var _buff_tick: float
 
 ## The rest of the panel around the list, with a note of NOTE_PX under it.
 const FRAME_PX: float = 300
@@ -111,6 +115,7 @@ func _ready() -> void:
 	_close_button = _shell.close
 	_close_button.pressed.connect(hide)
 	GameState.cooking_changed.connect(_refresh)
+	GameState.crops_changed.connect(_crops_changed)
 	GameState.farm_loaded.connect(hide)
 	CoopSession.lost.connect(hide)
 	hide()
@@ -200,6 +205,11 @@ func _show_tab(index: int) -> void:
 	_scroll.scroll_vertical = 0
 
 
+func _crops_changed() -> void:
+	if visible and not _busy:
+		_refresh_in_place()
+
+
 func _refresh() -> void:
 	if not visible or _body == null or _game.visible:
 		return
@@ -226,8 +236,8 @@ func _refresh() -> void:
 		(button as Button).add_theme_stylebox_override(&"focus", ring)
 
 
-## A new day has other special orders. The page stays where it was.
-func _new_day() -> void:
+## Changes to orders, crops or company leave the page where the cook was reading.
+func _refresh_in_place() -> void:
 	var at: int = _scroll.scroll_vertical
 	_scroll.follow_focus = false
 	_refresh()
@@ -270,7 +280,9 @@ func _count_words(id: String, left: int) -> String:
 
 func _buff_line(r: Dictionary) -> String:
 	var buff: Dictionary = r["buff"]
-	return "%s +%d %% for %d min" % [str(buff["kind"]).replace("_", " "), roundi(float(buff["magnitude"]) * 100.0), roundi(float(buff["duration_s"]) / 60.0)]
+	var seconds: int = int(buff["duration_s"])
+	var duration: String = "%d s" % seconds if seconds % 60 != 0 else "%d min" % (seconds / 60.0)
+	return "%s +%d %% for %s" % [str(buff["kind"]).replace("_", " "), roundi(float(buff["magnitude"]) * 100.0), duration]
 
 
 # --- COOK ----------------------------------------------------------------------------
@@ -325,6 +337,9 @@ func _add_rows(heading: String, rows: Array[HBoxContainer]) -> void:
 
 
 func _build_dishes() -> void:
+	_company = GameState.players_present().size() > 1
+	if _giving != "":
+		_friends = GameState.plate_friends(_pid())
 	var card: VBoxContainer = DomeShell.card(_body, "DISHES IN HAND")
 	var dishes: Array[Dictionary] = Cooking.displayable_dishes(GameState, _pid())
 	if dishes.is_empty():
@@ -337,11 +352,20 @@ func _build_dishes() -> void:
 		PadPlace.tag(eat, "eat " + id)
 		var row: HBoxContainer = _row("%s ×%d" % [str(dish["name"]), int(dish["count"])], "[%s]" % _buff_line(Cooking.recipe(id)), [eat])
 		card.add_child(row)
-		if GameState.players_present().size() > 1:
+		if _company:
 			_add_give(card, row, id)
-	var active: Array[Dictionary] = MealBuffs.active(_pid())
-	for buff: Dictionary in active:
-		card.add_child(_text("Active: %s +%d %% (%d s left)" % [str(buff["kind"]).replace("_", " "), roundi(float(buff["magnitude"]) * 100.0), ceili(float(buff["remaining_s"]))], ScopeTheme.AMBER, 16))
+	_active = _text("", ScopeTheme.AMBER, 16)
+	card.add_child(_active)
+	_update_buffs()
+
+
+func _update_buffs() -> void:
+	_buff_tick = 1.0
+	var lines: Array[String] = []
+	for buff: Dictionary in MealBuffs.active(_pid()):
+		lines.append("Active: %s +%d %% (%d s left)" % [str(buff["kind"]).replace("_", " "), roundi(float(buff["magnitude"]) * 100.0), ceili(float(buff["remaining_s"]))])
+	_active.text = "\n".join(lines)
+	_active.visible = not lines.is_empty()
 
 
 ## GIVE beside EAT, for a farm with company; pressed, the friends within reach show under the
@@ -356,15 +380,14 @@ func _add_give(card: VBoxContainer, row: HBoxContainer, dish_id: String) -> void
 	row.add_child(give)
 	if _giving != dish_id:
 		return
-	var friends: Array[String] = GameState.plate_friends(GameState.local_player_id)
-	if friends.is_empty():
+	if _friends.is_empty():
 		card.add_child(_text("Nobody else is in the dome to take it.", ScopeTheme.AMBER, 16))
 		return
 	var hands := HFlowContainer.new()
 	hands.name = "Friends"
 	hands.alignment = FlowContainer.ALIGNMENT_END
 	card.add_child(hands)
-	for friend_id: String in friends:
+	for friend_id: String in _friends:
 		var to: Button = DomeShell.key("TO %s" % CoopUI.player_name(friend_id))
 		to.disabled = _busy
 		to.pressed.connect(_give.bind(dish_id, friend_id))
@@ -626,7 +649,13 @@ func _process(delta: float) -> void:
 		if _quick <= 0:
 			stove.emit("")
 	if not _game.visible and _day != GameClock.get_day_index():
-		_new_day()
+		_refresh_in_place()
+	if not _game.visible and tab == TAB_COOK:
+		if not _busy and (_company != (GameState.players_present().size() > 1) or (_giving != "" and _friends != GameState.plate_friends(_pid()))):
+			_refresh_in_place()
+		_buff_tick -= delta
+		if _buff_tick <= 0:
+			_update_buffs()
 	if _in_dome and GameState.place_of(GameState.local_player_id) != ZonePresence.DOME:
 		hide()
 	elif _bar != null:

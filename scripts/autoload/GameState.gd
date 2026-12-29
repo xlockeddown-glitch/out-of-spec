@@ -15870,9 +15870,14 @@ func loot_walk_cache(area_id: String, cache_id: String, player_id: String = "") 
 ## Recipe cards from one-time caches are shared with every present player. Whoever is not
 ## there gets them the next time they come in (let_in_guest).
 func _grant_walk_reward(reward: Dictionary, player_id: String = "") -> void:
-	for player: String in players_present():
-		for recipe_id: String in Cooking.reward_recipes(reward):
-			learn_recipe(player, recipe_id)
+	for recipe_id: String in Cooking.reward_recipes(reward):
+		var learned := false
+		for player: String in players_present():
+			if _write_recipe(player, recipe_id):
+				learned = true
+		if learned:
+			post_phone("RECIPE: %s." % Cooking.dish_name(recipe_id))
+			cooking_changed.emit()
 	for standard_id: Variant in reward.get("standards", []):
 		_grant_found_standard(str(standard_id), player_id)
 	var decor: Array = reward.get("decor", [])

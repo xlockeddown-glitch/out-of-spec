@@ -13,6 +13,8 @@ const PROMPT := "The egg catcher needs adjusting. Try the wooden egg."
 
 # The page uses a longer run so the two tracks stay legible in profile.
 class Nest extends Node3D:
+	const POST_RADIUS := 0.056
+
 	var hen: Paws
 	var wheels: Array[Node3D] = []
 	var covers: Array[Node3D] = []
@@ -45,7 +47,7 @@ class Nest extends Node3D:
 				k.ball(Vector3(0.11, 0.17, 0.36), HONEY)
 				k.ball(Vector3(0.058, 0.058, 0.058), RED, Vector3.BACK * 0.166), path(i, 0.025) + Vector3.UP * 0.08)
 			covers.append(cover)
-			set_brake(i, row.lanes[i].start, done)
+			set_brake(i, row.lanes[i].low if done else row.lanes[i].start, done)
 			var egg := _make_egg(false)
 			eggs.append(egg)
 			egg.visible = done
@@ -78,7 +80,8 @@ class Nest extends Node3D:
 		var drop := smoothstep(0.0, 0.75, t)
 		if crossed:
 			side *= 1 - 2 * smoothstep(0.16, 0.59, t)
-			drop = smoothstep(0.0, 0.48, t) if i else smoothstep(0.25, 0.75, t)
+			# The lower egg needs the full drop under the other bed at the crossing.
+			drop = smoothstep(0.0, 0.32, t) if i else smoothstep(0.43, 0.75, t)
 		return Vector3(-0.225 + length * t, 0.84 - 0.38 * drop, side)
 
 	func stop(i: int, t: float) -> Vector3:
@@ -94,9 +97,14 @@ class Nest extends Node3D:
 			piece.scale *= 0.7
 		return piece
 
+	func _post(i: int) -> Vector3:
+		# Cross under the second lane before its steep drop.
+		var t := 0.04 if crossed and i == 0 else 0.17 + i * 0.31
+		return path(i, t) - Vector3.UP * 0.04
+
 	func _hub(i: int) -> Vector3:
-		var anchor := path(i, 0.17 + i * 0.31)
-		return Vector3(anchor.x, 0.55 if not i else 0.435, 0.39) if paired else anchor + Vector3(0, -0.13, 0.2)
+		var post := _post(i)
+		return Vector3(post.x, 0.55 if not i else 0.435, 0.39) if paired else post + Vector3(0, -0.09, 0.2)
 
 	func _wheel(k: RoundKit, i: int) -> void:
 		k.can(0.14, 0.14, 0.085, INK, Vector3.ZERO, Vector3.RIGHT * 90)
@@ -117,7 +125,7 @@ class Nest extends Node3D:
 		k.ball(Vector3(0.76, 0.266, 0.78), RED, seat + Vector3.UP * 0.09)
 		k.ring(0.355, 0.024, CREAM, seat + Vector3.UP * 0.113)
 		for i: int in (2 if paired else 1):
-			k.rod(path(i, 0.17 + i * 0.31) - Vector3.UP * 0.04, _hub(i), 0.056, WOOD)
+			k.rod(_post(i), _hub(i), POST_RADIUS, WOOD)
 			var bed: Array[PackedVector3Array] = []
 			for j: int in 33:
 				var p := path(i, j / 32.0)

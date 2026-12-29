@@ -773,3 +773,44 @@ func test_phone_buttons_and_menu_rows_on_foot() -> String:
 	if FarmCommands.execute(GameState.local_player_id, &"set_rover_route", [GameState.TUNNEL_ROVER, []]) != CoopWalkers.REFUSAL:
 		return _finish("A route from the Loom is refused on foot")
 	return _finish("")
+
+
+func test_lights_follow_the_lamp_in_use() -> String:
+	await _open()
+	GameState.rover_lights = false
+	GameState.rover_lights_changed.emit()
+	CoopWalkers.suit_lamps[GameState.local_player_id] = true
+	_key(KEY_F)
+	await _settle()
+	_scene.call("_process", 0.0)
+	if not _out() or _hud()._lights_label.text != "LIGHTS: ON":
+		return _finish("Getting out did not show the suit lamp.")
+	_key(KEY_F)
+	await _settle()
+	_scene.call("_process", 0.0)
+	if _out() or _hud()._lights_label.text != "LIGHTS: LOW":
+		return _finish("Boarding did not show the rover lights.")
+	return _finish("")
+
+
+func test_a_locked_seam_gives_way_to_the_vent_sample() -> String:
+	await _open(1)
+	_key(KEY_F)
+	await _settle()
+	if not _out():
+		return _finish("Could not get out.")
+	GameState.trip_on_foot = true
+	var vent: Dictionary = _scene.get("_vents")[0]
+	var at: Vector3 = TunnelRock.at(vent.cell)
+	var seams: Array[Dictionary] = _scene.get("_seams")
+	seams.append({"kind": "seam", "cell": vent.cell + Vector2i.RIGHT, "id": "d1_seam2", "node": HandMining.NODES.lava_crawl[1]})
+	ZoneDepth.local_layout.finds = []
+	_walkers()._own.global_position = at
+	CoopWalkers.moved(at, 0.0, 0.0)
+	_scene.call("_process", 0.0)
+	var sample: String = ZoneHazards.sample_id(1, vent.id)
+	if _scene.verb_target().get("verb") != "Take a vent sample" or _scene.get("_hub_near").get("id") != sample:
+		return _finish("The seam hid the sample.")
+	_key(KEY_E)
+	await _settle()
+	return _finish("" if sample in _scene.call("_taken_today") else "E did not take the sample.")

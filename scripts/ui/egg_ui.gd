@@ -162,7 +162,7 @@ func _request() -> void:
 	var reply: Variant = await FarmCommands.request(&"egg_finish" if _ticket else &"egg_start",
 		[_ticket, _picks] if _ticket else [_slot, _day, _mode, _page_id])
 	_waiting = false
-	if _closed:
+	if _closed or not _pending:
 		return
 	_lost = not reply is Dictionary or reply.get("reason") in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT]
 	if _lost or not reply.ok:
@@ -368,9 +368,10 @@ func _process(delta: float) -> void:
 	_rest = _rest and Pads.is_anything_down()
 	_age += delta
 	var who := GameState.local_player_id
-	if _lost and _ticket and _day == GameState.egg_runs.get("day") and _slot in GameState.egg_runs.done.get(who, []):
+	if _pending and (_lost or _waiting) and _ticket and _day == GameState.egg_runs.get("day") and _slot in GameState.egg_runs.done.get(who, []):
 		_finish()
-	if _age >= EggRoll.WAIT or _day != GameClock.get_day_index() or not OldShapes.near(GameState, who, _at):
+	var timed_out := _age >= EggRoll.WAIT and _pending and not (_waiting and _ticket)
+	if timed_out or _day != GameClock.get_day_index() or not OldShapes.near(GameState, who, _at):
 		close(EggRoll.LATER if _pending else "")
 	elif _rolling != "":
 		_time += delta

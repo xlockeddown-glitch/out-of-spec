@@ -186,3 +186,40 @@ func test_the_camp_gets_up_a_sleeper() -> String:
 	GameState.rover_zone = zone_was
 	scene.free()
 	return "" if verb == "Get up" else "Camp asleep: \"%s\"" % verb
+
+
+func test_guest_tow_cost_follows_console_arrival() -> String:
+	var zone: String = GameState.rover_zone
+	var saved := [FarmCommands.guest, GameState._ore_at_entry, GameState.crystal_ore, GameState._console_arrivals]
+	var scene := _zone(SCENES[0])
+	GameState._ore_at_entry = 5
+	GameState.crystal_ore = 35
+	GameState._console_arrivals = {GameState.local_player_id: true}
+	var sent := FarmSync.clock()
+	GameState._console_arrivals = {}
+	FarmCommands.guest = true
+	var problem := FarmSync.follow_clock(sent)
+	if "ore" in str(scene.call("_tow_verb")):
+		problem = "The guest's console tow included ore."
+	sent.erase("console_arrivals")
+	if FarmSync.follow_clock(sent) != "" or "ore" not in str(scene.call("_tow_verb")):
+		problem = "An older clock left the console discount in place."
+	sent.console_arrivals = [7]
+	if FarmSync.follow_clock(sent) == "":
+		problem = "A bad list of arrivals was accepted."
+	scene.free()
+	GameState.rover_zone = zone
+	FarmCommands.guest = saved[0]
+	GameState._ore_at_entry = saved[1]
+	GameState.crystal_ore = saved[2]
+	GameState._console_arrivals = saved[3]
+	return problem
+
+
+func test_spent_suit_and_pack_explain_the_wait_on_both_screens() -> String:
+	for words: String in [VallesDepth.air_text(100), VallesDepth.air_out_reply(),
+			OlympusDepth.heat_text(100), OlympusDepth.heat_out_reply(),
+			PolarDepth.cold_text(100), PolarDepth.cold_out_reply()]:
+		if not words.contains("Wait") or not words.contains("hour") or not words.contains("farm"):
+			return "Missing the wait at the farm: " + words
+	return ""

@@ -309,14 +309,14 @@ static func cold_is_out(used: float) -> bool:
 
 static func cold_text(used: float) -> String:
 	if cold_is_out(used):
-		return ZoneDepth.danger_line("COLD", used, "pack's warmth") + " Go out to the farm and come back."
+		return ZoneDepth.danger_line("COLD", used, "pack's warmth") + " Wait about an hour at the farm before coming back."
 	if used >= COLD_WARN:
 		return ZoneDepth.danger_line("COLD", used, "pack's warmth") + " The ice is biting. Head back soon."
 	return ZoneDepth.danger_line("COLD", used, "pack's warmth")
 
 
 static func cold_out_reply() -> String:
-	return "The pack's warmth is spent. Go out to the farm and come back."
+	return "The pack's warmth is spent. Wait about an hour at the farm before coming back."
 
 
 ## Whether a player who left at `left` and is back at `now` keeps the cold they had taken.
