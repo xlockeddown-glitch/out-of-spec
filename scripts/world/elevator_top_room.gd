@@ -19,6 +19,7 @@ var _steam_left: float = 0.0
 func _init(things: ElevatorFloorProps, plate: Label3D) -> void:
 	_things = things
 	_plate = plate
+	ElevatorTopArt.build(things)
 
 
 func update(state: Dictionary, delta: float) -> void:
