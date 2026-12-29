@@ -261,7 +261,10 @@ static func execute(farm: Node, line_id: String, kind: String, units: int, playe
 			touched.append(good)
 			touched.append(target)
 	_log(farm, player_id, line_id, day)
-	farm._award_xp(line.source, player_id)
+	# Price one unit in whole XP, including the player's bonus. Count the trade once.
+	var source := DataManager.get_record(&"skills", line.source, "xp_sources")
+	var per_unit := roundi(float(source.xp) * SkillPaths.xp(farm, source, player_id))
+	farm.add_skill_xp(player_id, "trading", units * per_unit, line.source)
 	for each: String in touched:
 		_announce(farm, each)
 	farm.trade_changed.emit()

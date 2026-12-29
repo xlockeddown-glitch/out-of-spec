@@ -172,6 +172,29 @@ func test_trader_data_cannot_loop_credits() -> String:
 	return "\n".join(problems)
 
 
+func test_split_and_bulk_trades_pay_the_same_with_skill_bonuses() -> String:
+	var problems: Array[String] = []
+	for row: Array in [["sell_greens", "sell", 26], ["buy_stone", "buy", 42], ["barter_ore_ice", "barter", 105]]:
+		for split: Array in [[8], [2, 1, 5], [1, 1, 1, 1, 1, 1, 1, 1]]:
+			var farm := _farm()
+			_level(farm, "trading", 16)
+			farm.skill_picks[ME] = ["trade_sell_", "trade_buy_", "trade_barter_"]
+			farm.walk_collectibles["hydro_greens"] = 8
+			farm.crystal_ore = 8
+			farm.credits = 100
+			var before := farm.skill_xp("trading", ME)
+			for units: int in split:
+				if TradeRules.execute(farm, row[0], row[1], units, ME, 3) != "":
+					problems.append("Refused %s x%d." % [row[0], units])
+			var gained := farm.skill_xp("trading", ME) - before
+			if gained != 8 * int(row[2]) or TradeRules.traded_today(farm, ME, row[0], 3) != split.size():
+				problems.append("%s split %s paid %d XP or counted the wrong number of trades." % [row[0], split, gained])
+			if row[1] == "buy" and (TradeRules.execute(farm, row[0], "sell", 8, ME, 3) == "" or farm.skill_xp("trading", ME) != before + gained):
+				problems.append("Selling the purchase back paid XP.")
+			farm.free()
+	return "\n".join(problems)
+
+
 func test_buy_sell_and_daily_cap() -> String:
 	var farm := _farm()
 	var problems: Array[String] = []
@@ -183,8 +206,8 @@ func test_buy_sell_and_daily_cap() -> String:
 		problems.append("A sell line was used as a buy.")
 	if TradeRules.execute(farm, "sell_greens", "sell", 10, ME, 3) != "" or farm.credits != 21 or int(farm.walk_collectibles["hydro_greens"]) != 20:
 		problems.append("Ten greens at level 1 should pay 21 credits.")
-	if farm.skill_xp("trading", ME) != _xp("trade_sell_greens"):
-		problems.append("A trade should pay its xp once.")
+	if farm.skill_xp("trading", ME) != 10 * _xp("trade_sell_greens") or farm.action_count("trade_sell_greens", ME) != 1:
+		problems.append("A trade should pay for ten greens and count once.")
 	for index: int in 9:
 		TradeRules.execute(farm, "sell_greens", "sell", 1, ME, 3)
 	if TradeRules.execute(farm, "sell_greens", "sell", 1, ME, 3) == "":
@@ -835,7 +858,7 @@ func test_a_guest_player_earns_xp_and_trade_cap_on_their_own_id() -> String:
 	var reply: Variant = FarmCommands.execute(other, &"trade_sell", ["sell_greens", 2])
 	if str(reply) != "":
 		problems.append("The guest's sale was refused: %s." % str(reply))
-	if farm.skill_xp("trading", other) != _xp("trade_sell_greens") or farm.skill_xp("trading", ME) != 0:
+	if farm.skill_xp("trading", other) != 2 * _xp("trade_sell_greens") or farm.skill_xp("trading", ME) != 0:
 		problems.append("The trade xp should land on the guest, not the host.")
 	if int((farm.trade_log.get(other, {}) as Dictionary).get("sell_greens", 0)) != 1 or farm.trade_log.has(ME):
 		problems.append("The daily cap should be counted on the guest.")
