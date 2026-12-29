@@ -128,8 +128,9 @@ func _on_farm_changed() -> void:
 func _process(_delta: float) -> void:
 	var me: Vector2 = _me()
 	if _source == "idea" and _place.begins_with(TodaySpots.PREFIX) and not _still_here(_fixed):
-		_place = ""
-		_fixed = {}
+		_fixed = where_is(_place)
+		if _fixed.is_empty():
+			_place = ""
 	if map_target().begins_with(TodaySpots.PREFIX):
 		# A turn can end even while the tractor errand has the arrow.
 		if not _still_here(_today_target) or (me.is_finite() and me.distance_to(_today_target.at) <= _today_target.within_m):
@@ -189,19 +190,20 @@ static func map_target() -> String:
 	return GameState._map_choice
 
 
-static func lead_to(place_id: String) -> void:
+static func lead_to(place_id: String) -> bool:
 	if place_id == "":
 		stop_leading()
-		return
+		return false
 	var target: Dictionary = {}
 	if place_id.begins_with(TodaySpots.PREFIX):
 		target = _nearest_today(place_id)
 		if target.is_empty():
-			return
+			return false
 	_today_target = target
 	GameState._map_choice = place_id
 	GameState._idea_choice = {}
 	_notify_map_listeners()
+	return true
 
 
 static func stop_leading() -> void:

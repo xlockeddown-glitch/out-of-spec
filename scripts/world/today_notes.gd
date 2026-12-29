@@ -4,6 +4,7 @@ extends Node
 
 const NEAR_M := 6.0
 const PAUSE := 5.0
+const READ_SECONDS := 2.0
 
 var _farm: Node
 var _hud: FieldPhoneHUD
@@ -11,6 +12,8 @@ var _stands: Dictionary[String, Node]
 var _wait := 0.0
 var _shown := ""
 var _player := ""
+var _pending := ""
+var _shown_for := 0.0
 
 
 func _init(farm: Node) -> void:
@@ -60,6 +63,11 @@ func _process(delta: float) -> void:
 			_shown = ""
 		elif _player != who or not _quiet(who):
 			_give_way()
+		elif _pending != "":
+			_shown_for += delta
+			if _shown_for >= READ_SECONDS:
+				HazardHints.first_time(_pending)
+				_pending = ""
 	_wait -= delta
 	if _wait > 0:
 		return
@@ -87,6 +95,9 @@ func _first_near(who: String, foot: Vector2) -> String:
 			near.append({"book": book, "gap": best})
 	near.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.gap < b.gap)
 	for item: Dictionary in near:
-		if HazardHints.first_time("today|%s|%s" % [who, item.book]):
+		var key := "today|%s|%s" % [who, item.book]
+		if not HazardHints.seen_key(key):
+			_pending = key
+			_shown_for = 0.0
 			return TodaySpots.GAMES[item.book][2]
 	return ""

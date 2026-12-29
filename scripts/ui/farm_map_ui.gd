@@ -528,8 +528,10 @@ func _on_lead_pressed() -> void:
 	var picked: Dictionary = _selected_row()
 	if not is_on_farm() or not GameSettings.show_the_way() or picked.is_empty() or not bool(picked.get("present", false)):
 		return
-	QuestGuide.lead_to(str(picked["id"]))
-	close()
+	if QuestGuide.lead_to(str(picked["id"])):
+		close()
+	else:
+		_look_again()
 
 
 func _on_stop_pressed() -> void:

@@ -816,6 +816,30 @@ func test_today_mark_picks_the_row_but_gives_way_to_a_place() -> String:
 			return "" if ui.selected_id == home.id else "A tray hid the farm."))
 
 
+func test_lead_keeps_the_map_open_for_a_missing_pose_or_closed_game() -> String:
+	return await _clean(func() -> String:
+		_today_farm()
+		if not QuestGuide.lead_to("bram_bay"):
+			return "Could not start the earlier lead."
+		return await _with_map(func(ui: FarmMapUI) -> String:
+			ui.select_place(DEW)
+			if ui.selected_id != DEW or ui._lead_button.disabled:
+				return "No tray to lead to."
+			CoopWalkers.out.erase(HOST)
+			GameState.rover_transforms.erase(GameState.rover_for(HOST))
+			ui._lead_button.pressed.emit()
+			if ui._closing or ui.selected_id != DEW or QuestGuide.map_target() != "bram_bay":
+				return "Without a pose the map must wait for another try."
+			Guide.new()._stand(Vector2.ZERO)
+			GameState.dew_trays = {"day": 3, "done": {HOST: ui._selected_row().places.keys()}}
+			ui._lead_button.pressed.emit()
+			if ui._closing or ui.selected_id == DEW or ui._rows.any(func(row: Dictionary) -> bool: return row.id == DEW):
+				return "Lead closed the map or kept the stale row."
+			if QuestGuide.map_target() != "bram_bay" or not ui._stop_button.visible:
+				return "The earlier lead must still be available to stop."
+			return ""))
+
+
 func test_today_nearest_at_press_then_arrival_completion_or_morning() -> String:
 	return await _clean(func() -> String:
 		_today_farm()
@@ -892,7 +916,17 @@ func test_today_phone_size_keys_and_stick() -> String:
 		root.size = Vector2i(960, 540)
 		var problem: String = await Text.new()._at(1.25, func() -> String:
 			GameSettings.fill(root)
-			return await _with_map(_today_keys))
+			var kept_list := Pads.list
+			Pads.list = func() -> Array[int]: return [0]
+			Input.parse_input_event(_stick(JOY_AXIS_LEFT_Y, 0.85))
+			Input.parse_input_event(_stick(JOY_AXIS_LEFT_X, 0.85))
+			Input.flush_buffered_events()
+			var issue := await _with_map(_today_keys)
+			Input.parse_input_event(_stick(JOY_AXIS_LEFT_Y, 0.0))
+			Input.parse_input_event(_stick(JOY_AXIS_LEFT_X, 0.0))
+			Input.flush_buffered_events()
+			Pads.list = kept_list
+			return issue)
 		root.size = kept
 		root.content_scale_size = base
 		root.content_scale_aspect = aspect
@@ -900,6 +934,14 @@ func test_today_phone_size_keys_and_stick() -> String:
 
 
 func _today_keys(ui: FarmMapUI) -> String:
+	var picked := ui.selected_id
+	var focused := ui.get_viewport().gui_get_focus_owner()
+	ui._input(_stick(JOY_AXIS_LEFT_Y, 0.95))
+	ui._input(_stick(JOY_AXIS_LEFT_X, 0.95))
+	if ui.selected_id != picked or focused == null or not focused.has_focus():
+		return "A stick held at open moved the pick or the focus."
+	ui._input(_stick(JOY_AXIS_LEFT_Y, 0.0))
+	ui._input(_stick(JOY_AXIS_LEFT_X, 0.0))
 	var issue := await _legend_fits(ui)
 	if issue != "":
 		return issue

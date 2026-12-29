@@ -1229,13 +1229,16 @@ func _refresh_ideas(reopen: bool = false) -> void:
 			fresh = fresh.filter(func(row: Dictionary) -> bool: return row.kind not in [_choice.kind, "Rest"])
 			fresh.resize(mini(2, fresh.size()))
 			fresh.append(_choice)
-		else:
+		# A full list can hide today's game while the player is walking there.
+		elif not chosen.begins_with(TodaySpots.PREFIX) or WhatNow._done(GameState, GameState.local_player_id, _choice):
 			_choice = {}
 			idea_changed.emit()
 		_keep_choice()
 	if not reopen and not turned and _tasks_page.is_visible_in_tree():
 		# Keep an unfinished row in its slot when a new, higher priority job arrives.
 		for i: int in mini(_ideas.size(), fresh.size()):
+			if str(_ideas[i].id).begins_with(TodaySpots.PREFIX) or str(fresh[i].id).begins_with(TodaySpots.PREFIX):
+				break
 			var at: int = fresh.find_custom(func(row: Dictionary) -> bool: return row.id == _ideas[i].id)
 			if at >= 0:
 				var swap: Dictionary = fresh[at]

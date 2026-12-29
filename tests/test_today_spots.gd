@@ -4,13 +4,20 @@ const HOST := "player_1"
 const GUEST := "player_2"
 const DAY := 3
 const VIEWS := {
-	"dew_trays": DewTraysView, "knock_stones": KnockStonesView,
-	"puff_boats": PuffBoatView, "wash_lines": WashLineView,
-	"frost_zippers": FrostZippersView, "core_halves": CoreHalvesView,
-	"grit_sieve": GritSieveView, "rabbit_crossings": RabbitCrossingView,
-	"mug_trays": MugTraysView, "lins_display": LinsDisplayView,
-	"asterisk_says": AsteriskSaysView, "say_again_chet": SayAgainChetView,
-	"pollen_puffs": PollenPuffsView, "egg_runs": EggRunsView,
+	"dew_trays": preload("res://scripts/world/dew_trays_view.gd"),
+	"knock_stones": preload("res://scripts/world/knock_stones_view.gd"),
+	"puff_boats": preload("res://scripts/world/puff_boat_view.gd"),
+	"wash_lines": preload("res://scripts/world/wash_line_view.gd"),
+	"frost_zippers": preload("res://scripts/world/frost_zippers_view.gd"),
+	"core_halves": preload("res://scripts/world/core_halves_view.gd"),
+	"grit_sieve": preload("res://scripts/world/grit_sieve_view.gd"),
+	"rabbit_crossings": preload("res://scripts/world/rabbit_crossing_view.gd"),
+	"mug_trays": preload("res://scripts/world/mug_trays_view.gd"),
+	"lins_display": preload("res://scripts/world/lins_display_view.gd"),
+	"asterisk_says": preload("res://scripts/world/asterisk_says_view.gd"),
+	"say_again_chet": preload("res://scripts/world/say_again_chet_view.gd"),
+	"pollen_puffs": preload("res://scripts/world/pollen_puffs_view.gd"),
+	"egg_runs": preload("res://scripts/world/egg_runs_view.gd"),
 }
 
 
@@ -31,6 +38,17 @@ func _farm(body: Callable) -> String:
 	GameClock.elapsed_days = days
 	FarmCommands.guest = guest
 	return issue if issue is String else "The check stopped early."
+
+
+func test_game_and_view_constants_preload_their_scripts() -> String:
+	var games := FileAccess.get_file_as_string("res://scripts/systems/today_spots.gd")
+	var views := FileAccess.get_file_as_string("res://tests/test_today_spots.gd")
+	for book: String in VIEWS:
+		if not games.contains('preload("%s")' % TodaySpots.GAMES[book][0].resource_path):
+			return "Missing game preload for " + book
+		if not views.contains('preload("%s")' % VIEWS[book].resource_path):
+			return "Missing view preload for " + book
+	return ""
 
 
 func test_open_slots_follow_every_stand() -> String:
@@ -194,6 +212,7 @@ func test_first_line_once_per_game_per_player_on_this_computer() -> String:
 			notes._process(0.25)
 			if farm._hover_hint.text != game.line:
 				return "A second line covered the first."
+			notes._process(1.75)
 		if TodaySpots.place_calls != calls:
 			return "Walking searched for sites."
 		HazardHints.reset()
@@ -261,6 +280,19 @@ func test_first_line_waits_for_walking_a_clear_screen_and_hazards() -> String:
 		notes._process(6.0)
 		if farm._hover_hint.text != game.line:
 			return "The crossing wasn't explained once the hazard had its turn."
+		var key := "today|player_1|rabbit_crossings"
+		notes._process(1.9)
 		farm._hud._alerts.append("Low battery")
 		notes._process(0.01)
-		return "" if farm._hover_hint.text != game.line else "A warning needs the screen back.")
+		if farm._hover_hint.text == game.line or HazardHints.seen_key(key):
+			return "A warning must interrupt the line without spending it."
+		farm._hud._alerts.clear()
+		notes._process(6.0)
+		if farm._hover_hint.text != game.line:
+			return "The interrupted line never came back."
+		notes._process(0.25)
+		if HazardHints.seen_key(key):
+			return "The interrupted time counted toward the retry."
+		notes._process(1.75)
+		HazardHints.reset()
+		return "" if HazardHints.seen_key(key) else "The readable line was never remembered.")
