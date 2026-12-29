@@ -296,7 +296,7 @@ func test_outline_and_bite() -> String:
 		r.global_position.x += r.dig_drift_m + 1.0
 		r._cancel_drifted_digs()
 		if r.ground_press() != null or fills != [RoverController.MOVED_REFUSAL] or GameState.dug.get(at) != 1:
-			return "Drifting away did not cancel the queued fill."
+			return "Drifting away did not cancel the queued fill: press %s, refusals %s, dug %s." % [r.ground_press(), fills, GameState.dug]
 		return "")
 
 

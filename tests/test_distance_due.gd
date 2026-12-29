@@ -131,7 +131,7 @@ func test_a_dipstick_trip_only_excuses_a_crossing_while_away() -> String:
 		if fuel.distance_crossed_day != 5:
 			return "The next interval needs a fresh crossing day."
 		_calibrate(gs, FUEL)
-		return "" if fuel.to_dict().get("distance_crossed_day") == -1 else "A guest needs the reset after calibration."))
+		return "" if fuel.to_dict().get("distance_crossed_day") == -1 else "A guest needs the reset after calibration.")
 
 
 func test_an_audit_finds_a_gauge_past_its_distance() -> String:
