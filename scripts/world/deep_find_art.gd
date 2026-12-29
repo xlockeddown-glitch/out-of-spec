@@ -50,6 +50,14 @@ static func _stone(k: RoundKit, at: Vector3, size: Vector3, tint: Color, yaw: fl
 		Vector2(0.12, -0.92), Vector2(0.67, -0.74), Vector2(0.99, -0.26),
 	]
 	var rows: Array[PackedVector3Array] = []
+	var tones: Array[Color] = [tint.darkened(0.25), tint, tint.lightened(0.12), tint.lightened(0.22)]
+	if at.y > 0.0:
+		# Close the underside of any overhang on a higher course.
+		var sole := PackedVector3Array()
+		sole.resize(OUTLINE.size())
+		sole.fill(Vector3.DOWN * size.y * 0.06)
+		rows.append(sole)
+		tones.push_front(tint.darkened(0.36))
 	for step: Vector2 in [Vector2(0.82, 0), Vector2(1, 0.24), Vector2(0.91, 0.71), Vector2(0.66, 0.92), Vector2(0, 1)]:
 		var row := PackedVector3Array()
 		for p: Vector2 in OUTLINE:
@@ -60,7 +68,7 @@ static func _stone(k: RoundKit, at: Vector3, size: Vector3, tint: Color, yaw: fl
 		rows.append(row)
 	var saved: Transform3D = k.frame
 	k.frame = saved * RoundKit.pose(at, Vector3(0, yaw, 0))
-	k.skin(rows, [tint.darkened(0.25), tint, tint.lightened(0.12), tint.lightened(0.22)])
+	k.skin(rows, tones)
 	k.frame = saved
 
 
@@ -88,7 +96,7 @@ static func _ore(k: RoundKit) -> void:
 
 
 static func _seam(k: RoundKit) -> void:
-	_stone(k, Vector3.ZERO, Vector3(0.91, 0.16, 0.72), SHALE)
+	_stone(k, Vector3.ZERO, Vector3(0.88, 0.16, 0.72), SHALE)
 	_stone(k, Vector3(-0.04, 0.07, -0.14), Vector3(0.76, 0.32, 0.37), SLATE, -9)
 	_stone(k, Vector3(0.03, 0.06, 0.16), Vector3(0.77, 0.21, 0.35), SLATE, -8)
 	# Exposed quartz follows the break, including the little fork at the pick scar.
@@ -297,7 +305,7 @@ static func _lip(k: RoundKit) -> void:
 	for x: float in [-0.113, 0.0, 0.113]:
 		k.can(0.042, 0.039, 0.021, LEATHER, Vector3(x, 0.114, 0.988), Vector3.ZERO, 8)
 	for side: float in [-1.0, 1.0]:
-		k.rod(Vector3(side * 0.175, 0.075, 0.845), Vector3(side * 0.175, 0.074, 1.12), 0.036, IRON)
+		k.rod(Vector3(side * 0.175, 0.105, 0.845), Vector3(side * 0.175, 0.108, 1.12), 0.036, IRON)
 
 
 ## One cool slit, two as the pressure builds, three at full heat. The slot
@@ -332,7 +340,7 @@ static func rockfall(parent: Node3D, at: Vector3, beside: Vector3, grid: PackedS
 	return pile
 
 
-## In half meters, like the original pile. A spare drill shank with two
+## Drawn at half size, like the original pile. A spare drill shank with two
 ## leather wraps is wedged in the broken face.
 static func _breakdown(k: RoundKit) -> void:
 	_stone(k, Vector3.ZERO, Vector3(1.043, 0.111, 0.563), SHALE)
@@ -344,7 +352,7 @@ static func _breakdown(k: RoundKit) -> void:
 	for i: int in 6:
 		var width: float = 0.105 + 0.036 * (i % 3)
 		_stone(k, Vector3(-0.426 + 0.159 * i, 0, 0.247 + 0.037 * (i % 2)),
-			Vector3(width, width * 0.58, width * 0.76), SLATE if i % 2 else SHALE, i * 13)
+			Vector3(width, width * 0.58, width * 0.76), SLATE if i % 2 == 1 else SHALE, i * 13)
 	k.frame = RoundKit.pose(Vector3(-0.036, 0.094, 0.151), Vector3(14, 0, 39))
 	k.can(0.041, 0.048, 0.413, CLAY, Vector3.ZERO, Vector3.ZERO, 9)
 	for y: float in [0.279, 0.336]:
