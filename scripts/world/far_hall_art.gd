@@ -13,7 +13,6 @@ const SAGE := Color("#91a56d")
 const ICE := Color("#a6c8e4")
 const FROST := Color("#e4f2fa")
 const SNOW := Color("#fff9ef")
-const UP_FACE := Vector3(90, 0, 0)
 
 
 ## Soft shelves with a slight dip across the bedding plane. The two end rows close
@@ -219,3 +218,95 @@ static func _vent(k: RoundKit) -> void:
 		var end := Vector3.BACK.rotated(Vector3.UP, i * TAU / 3.0) * 0.29
 		k.rod(Vector3.UP * 0.205, end + Vector3.UP * 0.219, 0.026, WORN)
 	k.can(0.076, 0.068, 0.056, LINEN, Vector3.UP * 0.207, Vector3.ZERO, 6)
+
+
+## Low relief along the first floor row, facing the camera. Keep the whole
+## relief between the wall and the nearest walker centre (0.30 m from rock).
+static func add_canyon_foot(parent: Node3D, edges: Dictionary) -> void:
+	# The eastern gap between the 16 and 27 m heaps, or the gap west
+	# of the -17 m heap in the short canyon. The elevator is at x = 10.5.
+	var x: float = 22.0 if edges.east > 24.0 else -21.12
+	RoundKit.node(parent, "SampleLedge", "far_ledge", _ledge, Vector3(x, 0, edges.north + 0.211))
+
+
+static func _ledge(k: RoundKit) -> void:
+	# The three beds of a broken shelf, and a little matching cairn.
+	for i: int in 3:
+		var tint: Color = VallesLook.BANDS[i]
+		_stone(k, Vector3(-0.345 + i * 0.031, i * 0.118, 0),
+				Vector3(1.23 - i * 0.186, 0.152, 0.138), tint, 0.16)
+		_stone(k, Vector3(0.527 - i * 0.012, i * 0.089, 0.004),
+				Vector3(0.42 - i * 0.102, 0.111, 0.137), tint.lightened(0.12), -0.23)
+	for i: int in 5:
+		var w: float = 0.127 - i * 0.011
+		_stone(k, Vector3(0.757 + 0.097 * i, 0, 0.004), Vector3(w, w * 0.72, w),
+				VallesLook.TALUS_TONES[i % 4], 0.21)
+	# Vance's dust brush rests across the top bed, bristles over the edge.
+	k.rod(Vector3(-0.66, 0.406, 0), Vector3(-0.237, 0.406, 0), 0.032, SAGE)
+	k.rod(Vector3(-0.287, 0.406, 0), Vector3(-0.19, 0.406, 0), 0.046, COPPER)
+	for i: int in range(-1, 2):
+		k.rod(Vector3(-0.208, 0.41 + i * 0.018, 0), Vector3(-0.044, 0.419 + i * 0.035, 0),
+				0.026, LINEN if i == 0 else WORN)
+
+
+static func add_lava_foot(parent: Node3D, hall: Rect2i, grid: PackedStringArray) -> void:
+	var cell := Vector2i(16 if hall.end.x > 16 else 11, hall.position.y)
+	var at: Vector3 = TunnelRock.at_in(grid, cell) + Vector3.FORWARD * (TunnelRock.CELL_M * 0.5 - 0.211)
+	RoundKit.node(parent, "LavaRoots", "far_roots", _roots, at)
+
+
+static func _roots(k: RoundKit) -> void:
+	# Ropes of cooling lava with a fork of pale light between the folds.
+	_stone(k, Vector3.ZERO, Vector3(2.69, 0.224, 0.142), INK, -0.08)
+	for i: int in 3:
+		var y: float = 0.16 + i * 0.094
+		var span: float = 1.12 - 0.195 * i
+		var path: Array[Vector3] = RoundKit.curve([Vector3(-span, y - 0.085, 0),
+				Vector3(-0.4, y + 0.025, 0), Vector3(0.045, y, 0),
+				Vector3(0.39, y + 0.086, 0), Vector3(span, y - 0.066, 0)], 3)
+		k.tube(path, 0.068, SLATE if i == 2 else IRON, 8, 0.89)
+	var vein: Array[Vector3] = [Vector3(-0.68, 0.119, 0.028), Vector3(-0.394, 0.206, 0.058),
+			Vector3(-0.217, 0.204, 0.059), Vector3(0.014, 0.324, 0.058),
+			Vector3(0.226, 0.363, 0.057), Vector3(0.387, 0.418, 0.049)]
+	k.tube(vein, 0.018, LINEN, 6, 0.58, RoundKit.GLOW)
+	k.tube([vein[2], Vector3(0.018, 0.154, 0.057), Vector3(0.143, 0.102, 0.045)],
+			0.013, WORN, 6, 0.59, RoundKit.GLOW)
+	# A little scatter of stars caught in the crust below Bram's skylight.
+	for p: Vector3 in [Vector3(0.388, 0.399, 0.041), Vector3(0.566, 0.294, 0.036),
+			Vector3(0.735, 0.172, 0.04)] as Array[Vector3]:
+		k.ball(Vector3(0.107, 0.038, 0.055), LINEN, p, Vector3.ZERO, 8)
+		k.ball(Vector3(0.039, 0.103, 0.051), SNOW, p + Vector3.BACK * 0.008, Vector3.ZERO, 8)
+
+
+static func add_snow_foot(parent: Node3D, grid: PackedStringArray) -> void:
+	# The same straight run of trough in all three spirals.
+	var at: Vector3 = TunnelRock.at_in(grid, Vector2i(9, 1)) + Vector3.FORWARD * (TunnelRock.CELL_M * 0.5 - 0.204)
+	RoundKit.node(parent, "SnowCases", "far_cases", _cases, at)
+
+
+static func _cases(k: RoundKit) -> void:
+	for i: int in 2:
+		var x: float = -0.736 + i * 0.661
+		var h: float = 0.374 + i * 0.133
+		k.box(Vector3(0.63, h, 0.134), HIDE, Vector3(x, h * 0.5, 0), Vector3.ZERO, 0.049)
+		k.box(Vector3(0.605, h - 0.074, 0.14), COPPER, Vector3(x, h * 0.5, 0), Vector3.ZERO, 0.048)
+		for side: float in [-1.0, 1.0]:
+			k.box(Vector3(0.047, h, 0.153), IRON, Vector3(x + side * 0.214, h * 0.5 + 0.009, 0), Vector3.ZERO, 0.016)
+		k.box(Vector3(0.637, 0.068, 0.155), WORN, Vector3(x, h, 0), Vector3.ZERO, 0.052)
+		_stone(k, Vector3(x, h + 0.008, 0), Vector3(0.716, 0.121, 0.159), SNOW, 0.17)
+		k.ball(Vector3(0.182, 0.136, 0.082), FROST, Vector3(x + 0.134, h + 0.036, 0.042), Vector3.ZERO, 10)
+	# A pair of mittens clipped under the taller lid, thumbs turned in.
+	for side: float in [-1.0, 1.0]:
+		var wrist := Vector3(-0.075 + side * 0.085, 0.436, 0.064)
+		k.ball(Vector3(0.111, 0.184, 0.045), SAGE, wrist + Vector3.DOWN * 0.086, Vector3.ZERO, 10)
+		k.ball(Vector3(0.057, 0.072, 0.042), SAGE, wrist + Vector3(-side * 0.052, -0.074, 0.003), Vector3.ZERO, 8)
+		k.box(Vector3(0.12, 0.049, 0.04), LINEN, wrist, Vector3.ZERO, 0.018)
+		k.rod(wrist + Vector3.UP * 0.013, wrist + Vector3.UP * 0.064, 0.018, HIDE)
+	# Two spare cores sealed for the journey back.
+	for i: int in 2:
+		var x: float = 0.414 + i * 0.184
+		var h: float = 0.418 - i * 0.092
+		k.can(0.079, 0.074, 0.093, IRON, Vector3.RIGHT * x, Vector3.ZERO, 10)
+		k.can(0.065, 0.065, h, ICE, Vector3(x, 0.059, 0), Vector3.ZERO, 12, 0.014, RoundKit.GLASS)
+		k.can(0.071, 0.071, 0.038, FROST, Vector3(x, 0.189 + i * 0.074, 0), Vector3.ZERO, 10)
+		k.can(0.077, 0.066, 0.075, SAGE, Vector3(x, h + 0.034, 0), Vector3.ZERO, 10)

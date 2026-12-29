@@ -70,7 +70,7 @@ static func near_hub_hatch(at: Vector3) -> bool:
 	return Vector2(there.x - at.x, there.z - at.z).length() <= ZoneDepth.REACH_M
 
 
-## A plate of dark boards with a basalt rim and a label over the vent hatch [PLACEHOLDER].
+## A slatted grille with a valve wheel and a label over the vent hatch [PLACEHOLDER].
 static func build_hub_hatch(decor: Node3D) -> void:
 	var at: Vector3 = hub_position()
 	FarHallArt.add_hatch(decor, at, true)

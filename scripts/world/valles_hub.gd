@@ -147,6 +147,7 @@ func _build_hub_decor() -> void:
 		VallesLook.add_banded_post(_decor, Vector3(hatch.x + side, 0.0, hatch.z + POST_OFFSET.z), 1.6)
 	_build_crawl_hatch()
 	_build_elevator_door()
+	FarHallArt.add_canyon_foot(_decor, edges)
 
 
 func _build_elevator_door() -> void:
