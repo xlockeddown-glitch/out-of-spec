@@ -988,6 +988,11 @@ func _guest_read(packet: PackedByteArray) -> bool:
 		elif message[2] == "knock":
 			if message[3] != str(clampi(message[3].to_int(), 0, Forage.WIDTH * Forage.WIDTH * 10 - 1)) or message[4] not in ["", "tap", "cheer"]:
 				return false
+		elif message[2] == "core":
+			var code: int = message[3].to_int()
+			if message[3] != str(clampi(code, 0, Forage.WIDTH * Forage.WIDTH * 10 - 1)) or message[4] not in ["", "turn", "cheer"] \
+					or code % 10 >= (MugCall.TIERS.size() if message[4] == "cheer" else 1):
+				return false
 		elif message[2] == "egg":
 			if message[3] != str(clampi(message[3].to_int(), 0, EggRuns.COUNT * 3 - 1)) or message[4] not in ["", "turn", "cheer"]:
 				return false

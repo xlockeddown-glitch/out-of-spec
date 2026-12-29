@@ -506,6 +506,16 @@ func test_returning_mugs_trains_relationships_from_level_one() -> String:
 	return ""
 
 
+func test_joining_cores_trains_earthworks_from_level_one() -> String:
+	var rows: Array = DataManager.get_record(&"skills", "earthworks", "skills").training
+	for rarity: String in MugCall.TIERS:
+		var id := "core_" + rarity
+		var xp: int = DataManager.get_record(&"skills", id, "xp_sources").xp
+		if rows.count({"min_level": 1.0, "xp": float(xp), "source": id}) != 1:
+			return "Missing core lesson for " + rarity
+	return ""
+
+
 func test_level_99_opens_every_structure_recipe_fish_tray_and_decor_piece() -> String:
 	var levels: Dictionary[String, int] = {}
 	for row: Dictionary in Structures.KINDS:
