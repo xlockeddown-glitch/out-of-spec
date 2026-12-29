@@ -213,16 +213,29 @@ func _restore(gs: Farm, _commands: Commands) -> String:
 	gs.offer_first(GUEST)
 	if _open(gs, GUEST) != ["first_stone"]:
 		return "The new player must get their own offer."
+	var xp: int = gs.skill_xp("building", GUEST)
 	var ui := QuestsUI.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(ui)
 	var card: PanelContainer = ui._card(QuestLog.of(gs, GUEST).open[0])
+	ui._rows.add_child(card)
+	ui.show()
 	var skip: Button = ui._not_now_of(card)
-	var warning: String = skip.text if skip != null else ""
-	card.free()
+	if skip == null or not skip.is_visible_in_tree() or skip.disabled or skip.text != "Skip for good, no reward":
+		ui.free()
+		return "The skip button must be usable and warn before the press."
+	var previous: Node = FarmCommands.state
+	var path: String = QuestPin.path
+	QuestPin.path = "user://first_finds_pin.cfg"
+	FarmCommands.state = gs
+	gs.local_player_id = GUEST
+	skip.pressed.emit()
+	gs.local_player_id = HOST
+	FarmCommands.state = previous
 	ui.free()
-	if warning != "Skip for good, no reward":
-		return "A skip must warn before the press: " + warning
-	if gs.skip_first("first_stone", GUEST) != "":
-		return "The warned player can skip the lesson."
+	QuestPin.path = path
+	QuestPin.reset()
+	if not QuestEngine.is_done(gs, "first_stone", GUEST):
+		return "Pressing Skip left the lesson open."
 	gs._count_quest_action(HOST, "forage_dew")
 	gs.quests_known.assign(QuestEngine.all_ids())
 	gs.quests_known.erase("first_dew")
@@ -231,10 +244,13 @@ func _restore(gs: Farm, _commands: Commands) -> String:
 		return "An id added in a later build must migrate too."
 	var saved: Dictionary = gs.farm_to_dict()
 	gs.player_quest_state = {}
-	gs.put_farm(saved)
+	var problem: String = gs.farm_from_dict(saved)
+	if problem != "":
+		return "Reload after skipping: " + problem
 	gs.update_quests_on_load()
 	gs.offer_first(GUEST)
-	if not _open(gs, GUEST).is_empty() or not QuestLog.of(gs, GUEST).done.is_empty() or gs.credits != money:
+	if not QuestEngine.is_done(gs, "first_stone", GUEST) or not _open(gs, GUEST).is_empty() or not QuestLog.of(gs, GUEST).done.is_empty() \
+			or gs.credits != money or gs.skill_xp("building", GUEST) != xp:
 		return "The skipped card came back, showed as paid or paid on load."
 	return ""
 

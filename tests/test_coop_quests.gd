@@ -225,22 +225,39 @@ func test_a_guests_last_walk_travels_without_another_command() -> String:
 	var mileage: Dictionary = DataManager.get_record(&"quests", "bram_leg_work", "quests")
 	return _run(func() -> String:
 		DataManager._records[&"quests"].quests[&"bram_leg_work"] = mileage
-		var farm: Node = _farm()
-		var who: String = _join(farm)
-		QuestEngine.accept_offer(farm, mileage, who)
-		QuestEngine.accept_offer(farm, mileage, "player_1")
-		farm.add_walk_distance(99.0, who)
-		if not QuestEngine.travelling(farm, who).bram_leg_work.counts.is_empty():
-			return "A partial walk counted early."
-		farm.add_walk_distance(1.0, who)
-		farm.add_walk_distance(100.0, who)
-		var record: Dictionary = ProfileScript.no_record()
-		record.quests = QuestEngine.travelling(farm, who)
-		if record.quests.bram_leg_work.counts != {"walk": 2} or not QuestEngine.travelling(farm, "player_1").bram_leg_work.counts.is_empty():
-			return "Only the walker should carry both increments: %s" % [record.quests]
-		var next: Node = _farm()
-		var guest: String = _join(next, record)
-		return "" if QuestEngine.travelling(next, guest) == record.quests else "The walk was lost on the next farm.")
+		var net := preload("res://tests/coop_farm.gd").new()
+		var problem: String = net._play(func(farm: GameStateScript, guest: Node) -> String:
+			var view: Node = guest.commands.state
+			var who: String = view.local_player_id
+			guest.profile.path = FILE
+			guest.profile.start(guest, view)
+			QuestEngine.accept_offer(farm, mileage, who)
+			QuestEngine.accept_offer(farm, mileage, "player_1")
+			var host_before: Dictionary = QuestEngine.travelling(farm, "player_1")
+			farm.add_walk_distance(99.0, who)
+			if not QuestEngine.travelling(farm, who).bram_leg_work.counts.is_empty():
+				return "A partial walk counted early."
+			farm.add_walk_distance(1.0, who)
+			farm.add_walk_distance(100.0, who)
+			net._host_sync.tick(0)
+			if not net._both(func() -> bool: return view.action_count("walk_on_foot", who) == 2):
+				return "The last walk never reached the guest."
+			guest.leave()
+			if not net._both(func() -> bool: return who not in net._host_end.players):
+				return "The guest never left."
+			if farm.action_count("walk_on_foot", "player_1") != 0 or QuestEngine.travelling(farm, "player_1") != host_before:
+				return "The guest advanced the host's quest."
+			return "")
+		if problem != "":
+			return problem
+		var next: Node = _host()
+		var visitor: Node = _session()
+		visitor.profile.path = FILE
+		visitor.join(LOCAL, next.port())
+		if not _until(func() -> bool: return visitor.is_guest()):
+			return "The guest could not join the next farm."
+		var brought: Dictionary = QuestEngine.travelling(next.commands.state, visitor.commands.state.local_player_id)
+		return "" if brought.get("bram_leg_work", {}).get("counts") == {"walk": 2} else "Lost the last walk: %s" % [brought])
 
 
 func test_a_player_s_own_quest_travels() -> String:
