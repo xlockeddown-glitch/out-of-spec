@@ -37,7 +37,7 @@
   "_taming_note": "[PLACEHOLDER] Taming XP amounts and activity tiers. Species have their own taming requirements, and each optional help unlocks at its training tier.",
   "skill_groups": ["Lab", "Farm", "Field", "On foot", "Craft", "Social"],
   "skills": [
-    { "id": "calibration", "display_name": "Calibration", "scope": "player", "group": "Lab", "training": [ { "min_level": 1, "xp": 50, "source": "calibrate_player" }, { "min_level": 1, "xp": 30, "source": "featured_box" }, { "min_level": 1, "xp": 25, "source": "calibrate_found_oot" }, { "min_level": 1, "xp": 25, "source": "calibrate_robot_player" }, { "min_level": 1, "xp": 25, "source": "reject_proposal" }, { "min_level": 1, "xp": 0.5, "source": "job_done" }, { "min_level": 1, "xp": 5, "source": "weigh_belt_sample" }, { "min_level": 1, "xp": 5, "source": "log_dose_badge" }, { "min_level": 1, "xp": 5, "source": "take_moon_core"  } ],
+    { "id": "calibration", "display_name": "Calibration", "scope": "player", "group": "Lab", "training": [ { "min_level": 1, "xp": 50, "source": "calibrate_player" }, { "min_level": 1, "xp": 30, "source": "featured_box" }, { "min_level": 1, "xp": 25, "source": "calibrate_found_oot" }, { "min_level": 1, "xp": 25, "source": "calibrate_robot_player" }, { "min_level": 1, "xp": 25, "source": "reject_proposal" }, { "min_level": 1, "xp": 0.5, "source": "job_done" }, { "min_level": 1, "xp": 5, "source": "weigh_belt_sample" }, { "min_level": 1, "xp": 5, "source": "log_dose_badge" }, { "min_level": 1, "xp": 5, "source": "take_moon_core"  }, { "min_level": 1, "xp": 5, "source": "chet_common" }, { "min_level": 1, "xp": 7, "source": "chet_uncommon" }, { "min_level": 1, "xp": 10, "source": "chet_rare" }, { "min_level": 1, "xp": 14, "source": "chet_legendary" } ],
       "description": "Calibrating instruments on the bench: faster work and a smaller as-left error.",
       "milestones": [
         { "level": 10, "text": "Bench time −18 %, as-left error −11 %; the robots' CALIBRATE card needs Calibration 10." },
@@ -580,6 +580,10 @@
         { "level": 99, "text": "55 decor slots, and you can place every decor piece." } ] }
   ],
   "xp_sources": [
+    { "id": "chet_common", "skill": "calibration", "xp": 5, "how": "Tune a path radio (common)" },
+    { "id": "chet_uncommon", "skill": "calibration", "xp": 7, "how": "Tune a path radio (uncommon)" },
+    { "id": "chet_rare", "skill": "calibration", "xp": 10, "how": "Tune a path radio (rare)" },
+    { "id": "chet_legendary", "skill": "calibration", "xp": 14, "how": "Tune a path radio (legendary)" },
     { "id": "featured_box", "skill": "calibration", "xp": 30, "how": "test the featured box in Ta-Dah" },
     { "id": "egg_common", "skill": "husbandry", "xp": 5, "how": "Adjust an egg catcher (common)" },
     { "id": "egg_uncommon", "skill": "husbandry", "xp": 7, "how": "Adjust an egg catcher (uncommon)" },
