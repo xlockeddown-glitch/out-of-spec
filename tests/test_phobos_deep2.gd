@@ -269,6 +269,8 @@ func _round_trip(as_guest: bool) -> String:
 	_drop(deep)
 	if problem == "":
 		var deck: PhobosDeep2 = _open(PhobosDeep2.SCENE_PATH) as PhobosDeep2
+		if deck.dusty:
+			problem = "The wipe must follow the player down to deck 2."
 		deck.change_scene = func(_path: String) -> void: pass
 		deck.walker.position = PhobosDepth2.cell_to_world(PhobosDepth2.LIFT_CELL)
 		deck._on_lift_up()
@@ -284,7 +286,6 @@ func _round_trip(as_guest: bool) -> String:
 			problem = "The host's wipe must survive the round trip."
 		_drop(back)
 	PhobosDeep.arrive_at_lift = false
-	PhobosDeep.carried_dusty = true
 	FarmCommands.guest = held_guest
 	GameState._on_phobos_deck = held_deck
 	GameState._phobos_wiped = held_wiped

@@ -46,7 +46,7 @@ func _ready() -> void:
 	GameState.phone_message.connect(_toast)
 	_seen_trip = _has_trip()
 	add_child(PlaceSounds.build(self))
-	dusty = PhobosDeep.carried_dusty if FarmCommands.guest else GameState.is_phobos_dusty(GameState.local_player_id)
+	dusty = GameState.is_phobos_dusty(GameState.local_player_id)
 	if dusty and _seen_trip:
 		_toast(PhobosDepth2.DUSTY_TEXT)
 
@@ -77,8 +77,7 @@ func _process(delta: float) -> void:
 			walker.position = PhobosDepth2.cell_to_world(PhobosDepth2.START_CELL)
 		if _seen_trip:
 			FarmCommands.request(&"enter_phobos_deep")
-	if not FarmCommands.guest:
-		dusty = GameState.is_phobos_dusty(GameState.local_player_id)
+	dusty = GameState.is_phobos_dusty(GameState.local_player_id)
 	_clock.text = "%s   %s CR   %s   [%s]" % [GameClock.format_now(), SP811.integer(GameState.credits), PhobosDepth2.TITLE_TEXT, "DUSTY" if dusty else "CLEAN"]
 	if _toast_left > 0.0:
 		_toast_left -= delta
@@ -499,7 +498,6 @@ func _on_lift_up() -> void:
 	_swap_to(PhobosDeep.SCENE_PATH)
 
 
-## The host pays; the text names an amount only when the wallet moved by one this find can give.
 func _on_find_clicked(_at: Vector3, find: Dictionary, layout_day: int) -> void:
 	if _busy:
 		return
@@ -507,7 +505,6 @@ func _on_find_clicked(_at: Vector3, find: Dictionary, layout_day: int) -> void:
 		_toast(PhobosDepth2.TOO_FAR_TEXT)
 		return
 	_busy = true
-	var before_cr: int = GameState.credits
 	var problem: Variant = await FarmCommands.request(&"take_phobos_find", [str(find["id"]), layout_day])
 	_busy = false
 	if not is_inside_tree():
@@ -515,7 +512,9 @@ func _on_find_clicked(_at: Vector3, find: Dictionary, layout_day: int) -> void:
 	if str(problem) != "":
 		_toast(str(problem))
 		return
-	_toast(PhobosDepth2.taken_text(str(find["kind"]), GameState.credits - before_cr, int(find["note"])))
+	dusty = GameState.is_phobos_dusty(GameState.local_player_id)
+	var kind: String = find["kind"]
+	_toast(PhobosDepth2.taken_text(kind, PhobosDepth2.reward_credits(kind, dusty), int(find["note"])))
 
 
 func _show_finds() -> void:

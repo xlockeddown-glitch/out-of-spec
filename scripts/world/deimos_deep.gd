@@ -54,7 +54,7 @@ func _ready() -> void:
 	_seen_trip = _has_trip()
 	add_child(PlaceSounds.build(self))
 	# A farm opened down here keeps the wipe it was saved with (SaveGame.restore).
-	dusty = FarmCommands.guest or GameState.is_deimos_dusty(GameState.local_player_id)
+	dusty = GameState.is_deimos_dusty(GameState.local_player_id)
 	if dusty:
 		# The dust hint only on a real trip: a bare scene load is not a first contact.
 		var tip: String = HazardHints.tell(&"dust", GameState.local_player_id) if _seen_trip else ""
@@ -88,11 +88,9 @@ func _process(delta: float) -> void:
 		_build_deck(day)
 		if walker != null:
 			walker.position = DeimosDepth.cell_to_world(DeimosDepth.START_CELL)
-		dusty = true
 		if _seen_trip:
 			_notify_enter_deep()
-	if not FarmCommands.guest:
-		dusty = GameState.is_deimos_dusty(GameState.local_player_id)
+	dusty = GameState.is_deimos_dusty(GameState.local_player_id)
 	var dust_tag: String = "DUSTY" if dusty else "CLEAN"
 	_clock.text = "%s   %s CR   %s   [%s]" % [GameClock.format_now(), SP811.integer(GameState.credits), DeimosDepth.TITLE_TEXT, dust_tag]
 	if _toast_left > 0.0:
@@ -113,7 +111,7 @@ func _notify_enter_deep() -> void:
 	if not is_inside_tree():
 		return
 	if str(problem) == "":
-		dusty = true if FarmCommands.guest else GameState.is_deimos_dusty(GameState.local_player_id)
+		dusty = GameState.is_deimos_dusty(GameState.local_player_id)
 	else:
 		_toast("WAY DOWN: " + str(problem) + ("\n" + _dust_tip if _dust_tip != "" else ""))
 	_dust_tip = ""
@@ -438,8 +436,7 @@ func _on_hatch_up() -> void:
 func _on_wipe_stop() -> void:
 	if _busy or not _near(DeimosDepth.cell_to_world(DeimosDepth.WIPE_CELL)):
 		return
-	if not FarmCommands.guest:
-		dusty = GameState.is_deimos_dusty(GameState.local_player_id)
+	dusty = GameState.is_deimos_dusty(GameState.local_player_id)
 	if not dusty:
 		_toast(DeimosDepth.ALREADY_WIPED_TEXT)
 		return
@@ -451,7 +448,7 @@ func _on_wipe_stop() -> void:
 	if str(problem) != "":
 		_toast(str(problem))
 	else:
-		dusty = false if FarmCommands.guest else GameState.is_deimos_dusty(GameState.local_player_id)
+		dusty = GameState.is_deimos_dusty(GameState.local_player_id)
 		_toast(DeimosDepth.DUSTY_WIPED_TEXT)
 
 
@@ -459,7 +456,6 @@ func _on_crate_clicked(at: Vector3, crate_id: String, kind: String, locked: bool
 	if _busy or not _near(at):
 		return
 	_busy = true
-	var before_cr: int = GameState.credits
 	var before_blocks: int = LowExpansionBlocks.count_in(GameState.found_blocks.keys())
 	var problem: Variant = await FarmCommands.request(&"open_deimos_crate", [crate_id, layout_day])
 	_busy = false
@@ -468,22 +464,8 @@ func _on_crate_clicked(at: Vector3, crate_id: String, kind: String, locked: bool
 	if str(problem) != "":
 		_toast(str(problem))
 		return
-	var paid: int = GameState.credits - before_cr
-	var full_pay: int = DeimosDepth.reward_credits(kind, locked, mislabeled, false)
-	var dusty_pay: int = DeimosDepth.reward_credits(kind, locked, mislabeled, true)
-	if not FarmCommands.guest:
-		dusty = GameState.is_deimos_dusty(GameState.local_player_id)
-		_toast(DeimosDepth.reward_text(kind, locked, mislabeled, dusty))
-	elif paid == dusty_pay:
-		dusty = true
-		_toast(DeimosDepth.reward_text(kind, locked, mislabeled, true))
-	elif paid == full_pay:
-		dusty = false
-		_toast(DeimosDepth.reward_text(kind, locked, mislabeled, false))
-	else:
-		# The wallet moved by something else too: claim no amount the host
-		# did not confirm.
-		_toast("Crate opened.")
+	dusty = GameState.is_deimos_dusty(GameState.local_player_id)
+	_toast(DeimosDepth.reward_text(kind, locked, mislabeled, dusty))
 	if crate_id == DeimosDepth.block_crate_id(GameState.world_seed, DeimosDepth.layout(GameState.world_seed, layout_day)) \
 			and LowExpansionBlocks.count_in(GameState.found_blocks.keys()) > before_blocks:
 		_toast("%s %s" % [_hint.text, LowExpansionBlocks.FOUND_TEXT])

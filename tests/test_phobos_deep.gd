@@ -302,6 +302,8 @@ func test_guest_find_and_wipe_go_through_host_and_sync_to_late_joiner() -> Strin
 		FarmCommands.guest = false
 		if sync_err != "" or heard[0] < 1 or guest.commands.state.phobos_finds_taken_today() != farm.phobos_finds_taken_today():
 			problem = "Sync must deliver taken finds to guest: '%s', heard=%d" % [sync_err, heard[0]]
+		elif guest.commands.state.is_phobos_dusty(GUEST) or not guest.commands.state.is_phobos_dusty(HOST):
+			problem = "The host's wipe list must clean only the guest."
 		var late: GameStateScript = GameStateScript.new()
 		late.build_registry()
 		var load_err: String = late.farm_from_dict(farm.farm_to_dict())

@@ -16,8 +16,6 @@ const LIFT_ARRIVE_OFFSET := Vector3(0.0, 0.0, 2.2)
 
 ## Set by Station deck 2 before it swaps back here; read once so the walker arrives at the lift.
 static var arrive_at_lift: bool = false
-## A guest's dust state, kept across the trip to deck 2 (the host's own state is read on return).
-static var carried_dusty: bool = true
 
 var walker: PhobosWalker
 var camera: IsoCamera
@@ -70,11 +68,9 @@ func _ready() -> void:
 	GameState.phone_message.connect(_toast)
 	_seen_trip = _has_trip()
 	add_child(PlaceSounds.build(self))
+	dusty = GameState.is_phobos_dusty(GameState.local_player_id)
 	if _from_deck2:
-		dusty = carried_dusty if FarmCommands.guest else GameState.is_phobos_dusty(GameState.local_player_id)
 		return
-	# A farm opened down here keeps the wipe it was saved with (SaveGame.restore).
-	dusty = FarmCommands.guest or GameState.is_phobos_dusty(GameState.local_player_id)
 	if dusty:
 		# The dust hint only on a real trip: a bare scene load is not a first contact.
 		var tip: String = HazardHints.tell(&"dust", GameState.local_player_id) if _seen_trip else ""
@@ -112,7 +108,6 @@ func _process(delta: float) -> void:
 		_build_deck(day)
 		if walker != null:
 			walker.position = PhobosDepth.cell_to_world(PhobosDepth.START_CELL)
-		dusty = true
 		if _seen_trip:
 			_notify_enter_deep()
 	_update_station_labels()
@@ -124,8 +119,7 @@ func _process(delta: float) -> void:
 	_was_in_wing = in_wing
 	if _seen_trip and not _leaving and not _busy and _wing_reported and not in_wing:
 		_report_wing_exit()
-	if not FarmCommands.guest:
-		dusty = GameState.is_phobos_dusty(GameState.local_player_id)
+	dusty = GameState.is_phobos_dusty(GameState.local_player_id)
 	var dust_tag: String = "DUSTY" if dusty else "CLEAN"
 	_clock.text = "%s   %s CR   %s   [%s]" % [GameClock.format_now(), SP811.integer(GameState.credits), PhobosDepth.TITLE_TEXT, dust_tag]
 	if _toast_left > 0.0:
@@ -147,7 +141,7 @@ func _notify_enter_deep() -> void:
 		return
 	if str(problem) == "":
 		_wing_reported = false
-		dusty = true if FarmCommands.guest else GameState.is_phobos_dusty(GameState.local_player_id)
+		dusty = GameState.is_phobos_dusty(GameState.local_player_id)
 	else:
 		_toast("WAY DOWN: " + str(problem) + ("\n" + _dust_tip if _dust_tip != "" else ""))
 	_dust_tip = ""
@@ -640,15 +634,13 @@ func _on_lift_down() -> void:
 		_toast("WAY DOWN: " + problem)
 		return
 	_leaving = true
-	carried_dusty = dusty
 	_swap_to(PhobosDeep2.SCENE_PATH)
 
 
 func _on_wipe_stop() -> void:
 	if _busy or not _near(PhobosDepth.cell_to_world(PhobosDepth.WIPE_CELL)):
 		return
-	if not FarmCommands.guest:
-		dusty = GameState.is_phobos_dusty(GameState.local_player_id)
+	dusty = GameState.is_phobos_dusty(GameState.local_player_id)
 	if not dusty:
 		_toast(PhobosDepth.ALREADY_WIPED_TEXT)
 		return
@@ -660,7 +652,7 @@ func _on_wipe_stop() -> void:
 	if str(problem) != "":
 		_toast(str(problem))
 	else:
-		dusty = false if FarmCommands.guest else GameState.is_phobos_dusty(GameState.local_player_id)
+		dusty = GameState.is_phobos_dusty(GameState.local_player_id)
 		_toast(PhobosDepth.DUSTY_WIPED_TEXT)
 
 
@@ -681,7 +673,6 @@ func _on_find_clicked(_at: Vector3, find_id: String, kind: String, layout_day: i
 		_toast(PhobosDepth.TOO_FAR_TEXT)
 		return
 	_busy = true
-	var before_cr: int = GameState.credits
 	var before_blocks: int = LowExpansionBlocks.count_in(GameState.found_blocks.keys())
 	var problem: Variant = await FarmCommands.request(&"take_phobos_find", [find_id, layout_day])
 	_busy = false
@@ -690,20 +681,8 @@ func _on_find_clicked(_at: Vector3, find_id: String, kind: String, layout_day: i
 	if str(problem) != "":
 		_toast(str(problem))
 		return
-	var paid: int = GameState.credits - before_cr
-	var full_pay: int = PhobosDepth.reward_credits(kind, false)
-	var dusty_pay: int = PhobosDepth.reward_credits(kind, true)
-	if not FarmCommands.guest:
-		dusty = GameState.is_phobos_dusty(GameState.local_player_id)
-		_toast(PhobosDepth.reward_text(kind, dusty))
-	elif paid == dusty_pay:
-		dusty = true
-		_toast(PhobosDepth.reward_text(kind, true))
-	elif paid == full_pay:
-		dusty = false
-		_toast(PhobosDepth.reward_text(kind, false))
-	else:
-		_toast("Took %s." % str(PhobosDepth.NAMES.get(kind, kind)))
+	dusty = GameState.is_phobos_dusty(GameState.local_player_id)
+	_toast(PhobosDepth.reward_text(kind, dusty))
 	if find_id == PhobosDepth.block_find_id(GameState.world_seed, PhobosDepth.layout(GameState.world_seed, layout_day)) \
 			and LowExpansionBlocks.count_in(GameState.found_blocks.keys()) > before_blocks:
 		_toast("%s %s" % [_hint.text, LowExpansionBlocks.FOUND_TEXT])

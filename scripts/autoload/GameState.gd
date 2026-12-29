@@ -1058,7 +1058,7 @@ var floaters_today: Dictionary = {}
 ## log_dose_badge). Host-run and saved (so a save and load between the climb and the log keeps it); a load or a new
 ## farm replaces it, and the end of a moon trip clears the traveller's entry.
 var badge_dose: Dictionary = {}
-## Host-only per-trip dust wipe flags: player_id -> true while wiped on the current trip down.
+## Per-trip Phobos wipes, shared with the clock: player_id -> true while clean.
 var _phobos_wiped: Dictionary = {}
 ## Host-only Phobos trip presence: player_id -> 1 on the deck or 2 in its Larder wing.
 var _on_phobos_deck: Dictionary = {}
@@ -1071,7 +1071,7 @@ var test_pod: Dictionary = {}
 ## Deimos depth-1 crates opened today: { "day": int, "ids": Array of crate ids } (DeimosDepth).
 ## Pruned to today on save and load; host-run, synced via deimos_crates_changed.
 var deimos_crates_opened: Dictionary = {}
-## Host-only per-trip Deimos dust wipe flags: player_id -> true while wiped on the current trip down.
+## Per-trip Deimos wipes, shared with the clock: player_id -> true while clean.
 var _deimos_wiped: Dictionary = {}
 ## Host-only per-player Deimos deck flags: player_id -> true while down in Deimos Deep stores.
 var _on_deimos_deck: Dictionary = {}
