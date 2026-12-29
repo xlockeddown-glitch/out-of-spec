@@ -21,11 +21,13 @@ class BuildHUD extends FieldPhoneHUD:
 
 
 class BuildMoveFarm extends "res://scripts/main_farm.gd":
+	var target_cell := Vector2i(10, 10)
+
 	func _build_stopped() -> bool:
 		return true
 
 	func _build_cell() -> Vector2i:
-		return Vector2i(10, 10)
+		return target_cell
 
 	func _build_origin(target: Vector2i, kind: String, rot: int) -> Vector2i:
 		return Structures.placement_origin(target, kind, rot, Vector2.LEFT)
@@ -306,10 +308,11 @@ func test_remove_refunds_half_and_a_refused_move_stays() -> String:
 	if gs.remove_structure(_at(open)) != "" or gs.stone != stone_after + 3 or gs.credits != credits_after + 5:
 		problems.append("A shed must refund half: stone %d credits %d" % [gs.stone, gs.credits])
 	gs.place_structure(_at(open), "fence", 0)
+	var carried: Dictionary = gs.structures[open]
 	var before_stone: int = gs.stone
 	var before_xp: int = gs.skill_xp("building", ME)
-	if gs.move_structure(_at(open), _at(Vector2i(-1, -1)), 0) == "" or not gs.structures.has(open) or gs.structures.has(Vector2i(-1, -1)):
-		problems.append("A move onto the plot must leave the fence.")
+	if gs.move_structure(_at(open), _at(Vector2i(-1, -1)), 0) == "" or not is_same(gs.structures.get(open), carried) or gs.structures.has(Vector2i(-1, -1)):
+		problems.append("A move onto the plot must leave the same fence in hand.")
 	if gs.stone != before_stone or gs.skill_xp("building", ME) != before_xp:
 		problems.append("A refused move must spend nothing and pay no XP.")
 	if gs.move_structure(_at(open), _at(other), 1) != "" or gs.structures.has(open) or str(gs.structures[other].get("kind", "")) != "fence":
@@ -654,21 +657,27 @@ func test_carrying_sends_the_carried_kind_footprint_and_selected_rotation() -> S
 	var was_guest := FarmCommands.guest
 	var old_remote := FarmCommands.remote
 	var sent: Array = []
-	GameState.structures[source] = { "kind": "tool_barn", "rot": 0, "wear": 0 }
+	GameState.structures.clear()
+	GameState.structures[source] = { "kind": "tool_barn", "rot": 0, "wear": 0, "day_built": 4 }
 	FarmCommands.guest = true
 	FarmCommands.remote = func(action: StringName, arguments: Array) -> String:
 		sent.append_array([action, arguments])
 		return ""
-	farm._build_carrying = true
-	farm._build_carry = source
-	farm._build_kind = "fence"
+	farm._hud = BuildHUD.new()
+	farm._build_on = true
+	farm.target_cell = source
+	await farm._build_place()
+	# An unchanged copy from FarmSync should keep the move alive.
+	GameState.structures[source] = GameState.structures[source].duplicate()
+	farm.target_cell = Vector2i(10, 10)
 	farm._build_rot = 1
 	await farm._build_place()
+	farm._hud.free()
 	FarmCommands.remote = old_remote
 	FarmCommands.guest = was_guest
 	GameState.structures = saved
 	farm.free()
-	var expected := [&"move_structure", [Vector3i(-10, 0, -10), Vector3i(9, 0, 10), 1]]
+	var expected := [&"move_structure", [Vector3i(-10, 0, -10), Vector3i(9, 0, 10), 1, "tool_barn", 4]]
 	return "" if sent == expected else "Expected the move command to use the rotated barn's footprint: %s" % [sent]
 
 

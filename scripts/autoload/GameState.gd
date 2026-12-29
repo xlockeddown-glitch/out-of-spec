@@ -13951,15 +13951,18 @@ func _rover_spawn_transform(player_id: String) -> Transform3D:
 			if Vector2(pos.x, pos.z).distance_to(xz) < ROVER_MIN_GAP_M:
 				overlaps = true
 				break
-		for cart: Transform3D in parked_carts:
-			if GolfCart.depth(xz, Vector2.RIGHT, GolfCart.ROVER_HALF, GolfCart.flat(cart.origin),
-					GolfCart.flat(cart.basis.x).normalized(), GolfCart.flat(GolfCart.SIZE) * 0.5) > GolfCart.TOUCH_M:
-				overlaps = true
-				break
-		if not overlaps:
+		if not overlaps and not _spawn_hits_cart(xz, parked_carts):
 			return Transform3D(Basis.IDENTITY, Vector3(xz.x, Terrain.height(xz, dug) + ROVER_START_ORIGIN.y, xz.y))
 	var fallback_xz := Vector2(ROVER_START_ORIGIN.x + ROVER_SPAWN_OFFSETS[preferred % cols], ROVER_START_ORIGIN.z)
 	return Transform3D(Basis.IDENTITY, Vector3(fallback_xz.x, Terrain.height(fallback_xz, dug) + ROVER_START_ORIGIN.y, fallback_xz.y))
+
+
+func _spawn_hits_cart(xz: Vector2, parked_carts: Array[Transform3D]) -> bool:
+	for cart: Transform3D in parked_carts:
+		if GolfCart.depth(xz, Vector2.RIGHT, GolfCart.ROVER_HALF, GolfCart.flat(cart.origin),
+				GolfCart.flat(cart.basis.x).normalized(), GolfCart.flat(GolfCart.SIZE) * 0.5) > GolfCart.TOUCH_M:
+			return true
+	return false
 
 
 ## The OIRM account (section 1.7): opened by sending OIRM a standard that was
@@ -19001,7 +19004,7 @@ func move_structure(from_cell: Vector3i, to_cell: Vector3i, rot: int, player_id:
 	if origin == Structures.NO_ORIGIN:
 		return "Nothing is built here."
 	var dest := Vector2i(to_cell.x, to_cell.z)
-	var kept: Dictionary = (structures[origin] as Dictionary).duplicate()
+	var kept: Dictionary = structures[origin]
 	if dest == origin and rot == int(kept.get("rot", 0)):
 		return "It is already there."
 	var kind: String = str(kept.get("kind", ""))
@@ -19011,6 +19014,7 @@ func move_structure(from_cell: Vector3i, to_cell: Vector3i, rot: int, player_id:
 	if why != "":
 		structures[origin] = kept
 		return why
+	kept = kept.duplicate()
 	kept["rot"] = rot
 	structures[dest] = kept
 	structures_changed.emit()
@@ -19647,9 +19651,7 @@ func _lift_to_ground() -> void:
 		if pose.origin.y < ground_m:
 			pose.origin.y = ground_m
 			rover_transforms[id] = pose
-	if rover_lent:
-		return  # the players are in there too
-	for pose: Array in CoopWalkers.out.values():
+	for pose: Array in _walkers().out.values():
 		pose[1] = maxf(pose[1], Terrain.height(Vector2(pose[0], pose[2]), dug))
 
 
