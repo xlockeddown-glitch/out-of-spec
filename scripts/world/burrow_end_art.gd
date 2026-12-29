@@ -21,7 +21,7 @@ const PEWTER := Color("#786b72")
 const COPPER := Color("#ce9061")
 const FRONT := Vector3(90, 0, 0)  # Turn a lathe's +Y toward the camera side of a wall.
 const FIREBOX := Vector3(0, 0, 0.055)
-const SHADE := Vector3(-1.05, 0, 0)
+const WINDOW_ANGLES: Array[int] = [45, 135, 225, 315]
 
 
 static func mesh(id: String, part: String = "body") -> ArrayMesh:
@@ -212,8 +212,9 @@ static func _spider(k: RoundKit, yarn: Color, scale_xy: float) -> void:
 # --- The low fire and the tea Taddy makes -----------------------------------------
 
 static func _fire(k: RoundKit) -> void:
-	k.frame = RoundKit.pose(FIREBOX, Vector3(0, 45, 0))
-	k.ball(Vector3(0.366, 0.362, 0.064), LINEN, Vector3(0, 0.556, 0.43), Vector3.ZERO, 16)
+	for angle: int in WINDOW_ANGLES:
+		k.frame = RoundKit.pose(FIREBOX, Vector3(0, angle, 0))
+		k.can(0.166, 0.161, 0.024, LINEN, Vector3(0, 0.556, 0.425), FRONT, 8, 0.0)
 
 
 static func _stove(k: RoundKit) -> void:
@@ -226,11 +227,14 @@ static func _stove(k: RoundKit) -> void:
 			Vector2(0.406, 0.295), Vector2(0.379, 0.31), Vector2(0.427, 0.497), Vector2(0.411, 0.673),
 			Vector2(0.355, 0.716), Vector2(0.44, 0.747), Vector2(0.445, 0.805), Vector2(0.403, 0.831), Vector2(0, 0.831)],
 			[INK, IRON, PEWTER, COPPER, IRON, IRON, IRON, PEWTER, INK, IRON, COPPER, IRON], FIREBOX, Vector3.ZERO, 20)
-	k.frame = RoundKit.pose(FIREBOX, Vector3(0, 45, 0))
-	k.can(0.234, 0.218, 0.093, IRON, Vector3(0, 0.556, 0.336), FRONT, 16, 0.024)
-	k.ring(0.175, 0.028, COPPER, Vector3(0, 0.556, 0.438), FRONT, 16)
-	for x: float in [-0.079, 0.0, 0.079]:
-		k.rod(Vector3(x, 0.401, 0.46), Vector3(x, 0.715, 0.46), 0.017, IRON, 6)
+	# Four barred windows. Only the one facing the camera opens.
+	for angle: int in WINDOW_ANGLES:
+		k.frame = RoundKit.pose(FIREBOX, Vector3(0, angle, 0))
+		k.can(0.234, 0.218, 0.093, IRON, Vector3(0, 0.556, 0.336), FRONT, 8, 0.0)
+		k.ring(0.175, 0.028, COPPER, Vector3(0, 0.556, 0.438), FRONT, 8)
+		for x: float in [-0.06, 0.06]:
+			k.rod(Vector3(x, 0.401, 0.46), Vector3(x, 0.715, 0.46), 0.017, IRON, 6)
+	k.frame = RoundKit.pose(FIREBOX, Vector3(0, WINDOW_ANGLES[0], 0))
 	k.tube([Vector3(0.175, 0.535, 0.43), Vector3(0.234, 0.541, 0.47), Vector3(0.256, 0.54, 0.439)], 0.02, PEWTER)
 	k.ball(Vector3(0.097, 0.094, 0.084), WALNUT, Vector3(0.258, 0.54, 0.439), Vector3.ZERO, 8)
 	# The flue sits beside the kettle. Slide the damper toward the room's open side.
@@ -427,26 +431,25 @@ static func _airlock(k: RoundKit, side: float) -> void:
 
 
 static func _lamp(k: RoundKit) -> void:
-	# Shorten the swan neck so the shade stays west of the hatch in the
-	# camera view. Both lamps still cast their light out into the porch.
+	# The swan neck reaches from the west wall to the light at the origin.
 	_board(k, Vector3(-2.957, 0, 0), Vector3(0.595, 0.086, 0.242), WALNUT, 0.094, Vector3(0, 0, -90))
 	k.tube(RoundKit.curve([Vector3(-2.925, -0.052, 0), Vector3(-2.601, 0.071, 0),
-			Vector3(-2.226, 0.421, 0), Vector3(-1.769, 0.493, 0), SHADE + Vector3(-0.239, 0.487, 0),
-			SHADE + Vector3.UP * 0.336, SHADE + Vector3.UP * 0.149], 3), 0.042, IRON, 7)
+			Vector3(-2.226, 0.421, 0), Vector3(-1.314, 0.493, 0), Vector3(-0.7, 0.505, 0),
+			Vector3(-0.239, 0.487, 0), Vector3(0, 0.336, 0), Vector3(0, 0.149, 0)], 3), 0.042, IRON, 7)
 	k.tube([Vector3(-2.929, 0.194, 0), Vector3(-2.659, 0.328, 0), Vector3(-2.218, 0.415, 0)], 0.035, COPPER)
 	# An enamel shade with a rolled lip, and a wire basket around the night bulb.
 	k.lathe([Vector2(0, 0.052), Vector2(0.277, 0.025), Vector2(0.3, 0.051), Vector2(0.298, 0.08),
 			Vector2(0.213, 0.11), Vector2(0.132, 0.204), Vector2(0.067, 0.221), Vector2(0.069, 0.271), Vector2(0, 0.28)],
-			[FLAX, LINEN, LINEN, PLUM, MAUVE, PLUM, COPPER, IRON], SHADE, Vector3.ZERO, 14)
+			[FLAX, LINEN, LINEN, PLUM, MAUVE, PLUM, COPPER, IRON], Vector3.ZERO, Vector3.ZERO, 14)
 	for i: int in 5:
-		k.frame = RoundKit.pose(SHADE, Vector3(0, 72 * i, 0))
+		k.frame = RoundKit.pose(Vector3.ZERO, Vector3(0, 72 * i, 0))
 		k.tube([Vector3(0.224, 0.058, 0), Vector3(0.239, -0.093, 0), Vector3(0.175, -0.213, 0), Vector3(0.082, -0.256, 0)], 0.014, PEWTER, 5)
-	k.frame = RoundKit.pose(SHADE)
+	k.frame = Transform3D.IDENTITY
 	k.can(0.082, 0.13, 0.072, COPPER, Vector3(0, -0.314, 0), Vector3.ZERO, 10, 0.012)
 
 
 static func _bulb(k: RoundKit) -> void:
-	k.ball(Vector3(0.374, 0.389, 0.374), LINEN, SHADE - Vector3.UP * 0.063, Vector3.ZERO, 12)
+	k.ball(Vector3(0.374, 0.389, 0.374), LINEN, Vector3(0, -0.063, 0), Vector3.ZERO, 12)
 
 
 # --- The cutaway glasshouse -------------------------------------------------------

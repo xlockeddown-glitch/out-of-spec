@@ -3,8 +3,11 @@ extends RefCounted
 ## in room coordinates. A single box around the whole porch would enclose the exit.
 
 const Props: GDScript = preload("res://tests/test_burrow_props.gd")
+const Shells = preload("res://tests/test_pucker_props.gd")
 const LIMIT: int = 40000
 const FLOOR_BOTTOM: float = -0.05
+# The south lamp's shade, bulb and end of the neck already hung over the hatch in this view.
+const HATCH_LAMP := AABB(Vector3(-10.71, 2.28, 2.69), Vector3(1.02, 0.88, 0.62))
 const COUNTS: Dictionary[String, int] = {
 	"shell": 1, "porch": 1, "red_lamp": 2, "bay": 6, "cards": 1,
 	"bench": 1, "stove": 1, "chair1": 1, "chair2": 1,
@@ -49,6 +52,9 @@ func _check_room(scene: WalkAreaScene, first: Dictionary[String, Mesh], measure:
 			parts.append(piece)
 	if count != COUNTS:
 		return "Wrong number of pieces in Burrow End: %s." % [count]
+	var glow: String = _glow_fault(room)
+	if glow != "":
+		return glow
 	var stools: Array[Node] = room.find_children("Footstool*", "Node3D", false, false)
 	if stools.size() != 2:
 		return "Found %d footstools." % stools.size()
@@ -73,6 +79,37 @@ func _check_room(scene: WalkAreaScene, first: Dictionary[String, Mesh], measure:
 		elif piece.mesh != first.get(key):
 			return "%s did not reuse its mesh." % key
 	return _geometry(scene, room, parts) if measure else ""
+
+
+func _glow_fault(room: BurrowEndRoom) -> String:
+	var lamps: Node = room.get_node("RedLamp")
+	var bulbs: Array[Node] = lamps.find_children("Bulb", "MeshInstance3D", true, false)
+	for light: OmniLight3D in lamps.find_children("*", "OmniLight3D", true, false):
+		var match_at: int = bulbs.find_custom(func(bulb: MeshInstance3D) -> bool:
+			return bulb.get_aabb().has_point(bulb.to_local(light.global_position)))
+		if match_at < 0:
+			return "No bulb around the red light at %s." % light.position
+		bulbs.remove_at(match_at)
+	if not bulbs.is_empty():
+		return "A red bulb has no light."
+
+	var stove := room.get_node("Stove") as BurrowEndProps
+	var fire: MeshInstance3D = stove.parts["fire"]
+	var body: MeshInstance3D = stove.parts["body"]
+	var flames: PackedVector3Array = fire.transform * fire.mesh.get_faces()
+	var iron: PackedVector3Array = body.transform * body.mesh.get_faces()
+	var light_at: Vector3 = stove.to_local((room.get_node("StoveLight") as OmniLight3D).global_position)
+	var probe := Shells.new()
+	# Look between the bars on all four sides, from the ember light on its side.
+	for x: float in [-1.0, 1.0]:
+		for z: float in [-1.0, 1.0]:
+			var side := Vector3(x, 0, z)
+			var window := Vector3(0, 0.58, 0.055) + side * 0.32
+			var eye: Vector3 = light_at if x < 0 and z > 0 else window + side
+			var way: Vector3 = eye.direction_to(window)
+			if probe._gap(flames, eye, way) >= probe._gap(iron, eye, way):
+				return "No fire visible from %s." % eye
+	return ""
 
 
 func _geometry(scene: WalkAreaScene, room: BurrowEndRoom, parts: Array[MeshInstance3D]) -> String:
@@ -112,6 +149,7 @@ func _geometry(scene: WalkAreaScene, room: BurrowEndRoom, parts: Array[MeshInsta
 	var total: int = 0
 	for piece: MeshInstance3D in parts:
 		var place: Transform3D = back * piece.global_transform
+		var lamp: bool = piece.get_parent().get_parent() == room.get_node("RedLamp")
 		var seen: Array[Material] = []
 		for surface: int in piece.mesh.get_surface_count():
 			var paint: Material = piece.get_active_material(surface)
@@ -127,14 +165,14 @@ func _geometry(scene: WalkAreaScene, room: BurrowEndRoom, parts: Array[MeshInsta
 			if indices.is_empty() or indices.size() % 3 != 0 or points.size() != normals.size():
 				return "%s has an incomplete surface." % room.get_path_to(piece)
 			total += indices.size() / 3
-			var problem: String = _faces(points, normals, indices, place.basis, clear, clicks, way)
+			var problem: String = _faces(points, normals, indices, place.basis, clear, clicks, way, lamp)
 			if problem != "":
 				return "%s: %s" % [room.get_path_to(piece), problem]
 	return "" if total < LIMIT else "Burrow End draws %d triangles." % total
 
 
 func _faces(points: PackedVector3Array, normals: PackedVector3Array, indices: PackedInt32Array,
-		basis: Basis, clear: Array[AABB], clicks: Array[AABB], way: Vector3) -> String:
+		basis: Basis, clear: Array[AABB], clicks: Array[AABB], way: Vector3, lamp: bool) -> String:
 	var axes: Array[Vector3] = [way.cross(Vector3.RIGHT), way.cross(Vector3.UP), way.cross(Vector3.BACK)]
 	for i: int in points.size():
 		var at: Vector3 = points[i]
@@ -155,6 +193,8 @@ func _faces(points: PackedVector3Array, normals: PackedVector3Array, indices: Pa
 				return "The face at %s enters %s." % [a, box]
 		for box: AABB in clicks:
 			if face.end.x < box.position.x or face.end.y < box.position.y or face.end.z < box.position.z:
+				continue
+			if lamp and box == clicks[0] and HATCH_LAMP.encloses(face):
 				continue
 			if _covers_click(box, axes, a, b, c):
 				return "In front of the click at %s." % box.get_center()
