@@ -528,6 +528,13 @@ func _enter_vent(vent_id: String) -> void:
 	var problem: String = await FarmCommands.request(&"enter_vent", [vent_id, _built_day])
 	if not is_inside_tree():
 		return
+	if problem == GameState.VENT_CLEAR and FarmCommands.guest:
+		# The command can beat the step. Let the next walk reach the host,
+		# then let _watch_vents check the cell and heat again.
+		await get_tree().create_timer(0.15).timeout
+		if _in_vent == vent_id:
+			_in_vent = ""
+		return
 	if problem == FarmCommands.WAITING_TEXT:
 		_in_vent = ""  # another command was in flight: ask again next frame
 		return
@@ -712,9 +719,7 @@ func _hub_verb(target: Dictionary) -> String:
 		"sign":
 			return VERB_SIGN
 		CAMP:
-			if CoopBeds.in_bed.has(GameState.local_player_id):
-				return VERB_GET_UP
-			return VERB_SLEEP if GameState.camp_supplies > 0 else VERB_SUPPLIES
+			return _camp_verb()
 		WRAP:
 			return VERB_WRAP
 	return ""
@@ -995,6 +1000,8 @@ func _tell_hub() -> void:
 func _tell_camp() -> void:
 	if CoopBeds.in_bed.has(GameState.local_player_id):
 		_hud.push_log("CAMP: you are asleep. Press %s to get up." % Controls.prompt(&"interact"))
+	elif GameState.camp_paid(GameState.local_player_id):
+		_hud.push_log("CAMP: press %s to go back to sleep." % Controls.prompt(&"interact"))
 	elif GameState.camp_supplies > 0:
 		_hud.push_log("CAMP: press %s to sleep the night here (%d of supplies held)." % [Controls.prompt(&"interact"), GameState.camp_supplies])
 	else:
@@ -1224,19 +1231,25 @@ func _station_near() -> Dictionary:
 	return {}
 
 
-## The open camp the rover is by, or {}. Its id is the supplies held, so the prompt is
-## told again when a night's supplies are bought.
+func _camp_verb() -> String:
+	if CoopBeds.in_bed.has(GameState.local_player_id):
+		return VERB_GET_UP
+	return VERB_SLEEP if GameState.camp_supplies > 0 or GameState.camp_paid(GameState.local_player_id) else VERB_SUPPLIES
+
+
+## Tell the prompt again when the supplies or the sleeper's next action change.
 func _camp_near() -> Dictionary:
 	var zone: String = _zone_id()
 	if Camp.has_camp(zone) and GameState.camps_open.has(zone) and Camp.near(zone, _actor_at()):
-		return { "kind": CAMP, "id": str(GameState.camp_supplies) }
+		return { "kind": CAMP, "id": str(GameState.camp_supplies) + _camp_verb() }
 	return {}
 
 
 ## E at the camp: sleep the night if the farm holds supplies, else buy a night's (host-run).
 func _use_camp() -> void:
-	var asleep: bool = CoopBeds.in_bed.has(GameState.local_player_id)
-	var buying: bool = GameState.camp_supplies < 1 and not asleep
+	var verb: String = _camp_verb()
+	var asleep: bool = verb == VERB_GET_UP
+	var buying: bool = verb == VERB_SUPPLIES
 	var problem: String = ""
 	if asleep:
 		problem = await FarmCommands.request(&"get_up", [])

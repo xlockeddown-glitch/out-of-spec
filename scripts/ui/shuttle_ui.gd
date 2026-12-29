@@ -95,7 +95,7 @@ static func haul_view(place: String, elapsed_days: float, people: int) -> Dictio
 	var out: Array[String] = []
 	out.append(Shuttle.haul_window_line(place, elapsed_days))
 	out.append(Shuttle.haul_plan_line(place, elapsed_days))
-	var held: int = GameState.camp_supplies
+	var held: int = GameState.free_haul_supplies(elapsed_days)
 	var rate: float = GameState.skill_perk("shuttle_fare", GameState.local_player_id)
 	var cost: Dictionary = Shuttle.haul_cost(place, people, held, rate)
 	out.append(Shuttle.text("terminal_haul_cost") % [SP811.integer(int(cost["fare"])), SP811.integer(Shuttle.haul_fare(place, rate)), SP811.integer(people),
@@ -104,6 +104,8 @@ static func haul_view(place: String, elapsed_days: float, people: int) -> Dictio
 	var problem: String = Shuttle.haul_problem(place, GameState.lab_level(), GameState.shuttle_licensed, GameState.credits, people,
 		elapsed_days, ZoneData.is_playable(StringName(place)), GameState.lab_gate_level(permit),
 		GameState.lab_gate_open(permit), held, rate)
+	if problem == "":
+		problem = Shuttle.haul_stock_problem(GameState.camp_supplies, cost)
 	if problem != "":
 		out.append(problem)
 	else:

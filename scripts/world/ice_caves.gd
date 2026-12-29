@@ -389,9 +389,30 @@ func _use_hub(target: Dictionary) -> void:
 
 ## Climbs down on foot; the rover stays parked and the area's exit puts this scene back.
 func _go_crawl() -> void:
+	if _moving or CoopWalkers.asking or SceneSwitcher.is_busy():
+		return
 	if _crawl_problem() != "":
 		_hud.push_log("CRAWLSPACE: " + _crawl_problem())
 		return
+	if FarmCommands.guest and _on_foot():
+		# The last ordinary step may be lost. Keep the hub on screen until
+		# the host's roster puts this walker in the maze.
+		_asked = true
+		CoopWalkers.asking = true
+		CoopWalkers.ice_admitted = false
+		var until: int = Time.get_ticks_msec() + CoopWalkers.SILENT_MS
+		while _on_foot() and IceCrawl.near_hub_hatch(_actor_at()) and not CoopWalkers.ice_admitted \
+				and Time.get_ticks_msec() < until and CoopWalkers.asking and not SceneSwitcher.is_busy():
+			CoopWalkers.ask_ice_entry()
+			await get_tree().create_timer(0.15).timeout
+			if not is_inside_tree():
+				return
+		_asked = false
+		CoopWalkers.asking = false
+		if not CoopWalkers.ice_admitted or not _on_foot() or not IceCrawl.near_hub_hatch(_actor_at()) or SceneSwitcher.is_busy():
+			CoopWalkers.tell_left(IceCrawl.ID)
+			_hud.push_log("CRAWLSPACE: Step up to the hatch and try again.", true)
+			return
 	_begin_crawl(IceCrawl.ID)
 	SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
 

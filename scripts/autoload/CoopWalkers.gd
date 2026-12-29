@@ -153,6 +153,9 @@ const NOT_HERE: String = "You can't get out here yet."
 ## for a WalkArea id, finds no such area and ignores the pose (guest: _on_told; host:
 ## area_walked), so it only never sees a tunnel walker.
 const ZONE_TAG: String = "zone"
+const ZONE_BACK: String = ":back"
+## WALK carries the last outdoor pose. The host supplies the maze's spawn.
+const ICE_ENTRY: String = "zone:ice_caves:hatch"
 ## A zone walker is this near the level tunnel floor (the pool's hollow is shallower) [PLACEHOLDER].
 const ZONE_HEIGHT_M: float = 1.0
 ## How far a guest may seem to sink into a hall block and still be honest, pressed against it [PLACEHOLDER].
@@ -194,6 +197,9 @@ var in_zone: Dictionary = {}
 ## Players who went down a hub hatch on foot: player -> their `in_zone` entry and the "area".
 ## Session-only: never saved or sent.
 var _by_hatch: Dictionary = {}
+## Guest: keep the hatch pose while the host still lists us inside.
+var _leaving_room: String = ""
+var ice_admitted: bool = false
 ## True while the host is asked, so nobody leaves the farm meanwhile.
 var asking: bool = false
 ## A zone scene's unsaid line for the scene it is rebuilt as: { zone, depth, text }. That
@@ -1364,7 +1370,7 @@ func moved(at: Vector3, yaw: float, speed_mps: float, now: int = Time.get_ticks_
 			_count_walk(farm.local_player_id, spot(entry["pose"]), at)
 		entry["pose"] = pose
 		if not _is_guest():
-			farm.watch_tube_walker(farm.local_player_id)
+			_zone_moved(farm.local_player_id, at)
 		var wire_pose: Array = pose + [zone_tag(entry["zone"], entry["depth"])]
 		if _is_guest() and entry.zone == ZoneDepth.ZONE:
 			var crossing: Dictionary = entry.get_or_add("pass", {})
@@ -1494,7 +1500,8 @@ func tick(now: int) -> void:
 			poses[player_id] = entry.pose + [entry.area]
 		for player_id: String in in_zone:
 			var entry: Dictionary = in_zone[player_id]
-			poses[player_id] = (entry["pose"] as Array) + [zone_tag(entry["zone"], entry["depth"])]
+			var tag: String = zone_tag(entry["zone"], entry["depth"])
+			poses[player_id] = (entry["pose"] as Array) + [tag + ZONE_BACK if _to_correct.has(player_id) else tag]
 		for player_id: String in on_moon:
 			poses[player_id] = (on_moon[player_id]["pose"] as Array) + [moon_tag(on_moon[player_id]["moon"])]
 		for player_id: String in in_dome:
@@ -1611,6 +1618,8 @@ func _put_rides_away() -> void:
 
 func forget() -> void:
 	_by_hatch.clear()
+	_leaving_room = ""
+	ice_admitted = false
 	_clear_lines()
 	_put_rides_away()
 	finders.clear()
@@ -1653,6 +1662,8 @@ func forget() -> void:
 
 ## Puts a player on foot in the walk area `area_id` at `pose`.
 func enter_area(player_id: String, area_id: String, pose: Array = [0.0, 0.0, 0.0, 0.0, 0.0]) -> void:
+	if player_id == farm.local_player_id:
+		_leaving_room = ""
 	in_dome.erase(player_id)
 	park_cart(player_id)
 	step_off(player_id)
@@ -1747,9 +1758,18 @@ func leave_area(player_id: String, now: int = Time.get_ticks_msec()) -> void:
 		if player_id == farm.local_player_id and _is_guest():
 			_side_unseen_at = -1
 			_side_shut_out = false
-			# A room with side doors is named, so a late word can't throw anyone out of the next room.
-			var word: String = "" if SideRooms.doors_of(room).is_empty() else SIDE_LEFT_TAG + room
-			session.walk([0.0, 0.0, 0.0, 0.0, 0.0, word])
+			tell_left(room)
+
+
+func tell_left(room: String) -> void:
+	_leaving_room = room
+	session.walk([0.0, 0.0, 0.0, 0.0, 0.0, SIDE_LEFT_TAG + room])
+
+
+## Guest: wait for the previous climb out to be acknowledged before asking again.
+func ask_ice_entry() -> void:
+	if _leaving_room != IceCrawl.ID and is_in_zone(farm.local_player_id, IceDepth.ZONE):
+		session.walk(pose_of(farm.local_player_id) + [ICE_ENTRY])
 
 
 ## Host: a guest who climbs out of B Shift stands by the hatch, on foot. Their own screen does
@@ -2190,7 +2210,8 @@ func _zone_walked(player_id: String, pose: Array, now: int) -> void:
 	prune_zone()
 	if not is_in_zone(player_id):
 		return  # a late pose after getting in, as on the farm
-	var where: Array = zone_of_tag(pose[5])
+	var entering: bool = pose[5] == ICE_ENTRY
+	var where: Array = [IceDepth.ZONE, 0] if entering else zone_of_tag(pose[5])
 	if where.is_empty():
 		_refuse(player_id, "a zone pose with a junk tag", now)
 		return
@@ -2210,9 +2231,11 @@ func _zone_walked(player_id: String, pose: Array, now: int) -> void:
 	var left: float = minf(BURST_M, reach[0] + (now - reach[1]) * BURST_MPS / 1000.0)
 	var distance: float = from.distance_to(to)
 	if distance > left:
+		_to_correct[player_id] = true
 		_refuse(player_id, "a zone walker %.1f m away, %.1f m allowed" % [distance, left], now)
 		return
 	if absf(to.y) > ZONE_HEIGHT_M or not _zone_step_clear(from, Vector3(to.x, 0.0, to.z)):
+		_to_correct[player_id] = true
 		_refuse(player_id, "a zone walker in the rock or the pool at %s" % [to], now)
 		return
 	said[1] = 0.0  # the floor is level
@@ -2221,12 +2244,24 @@ func _zone_walked(player_id: String, pose: Array, now: int) -> void:
 		_count_walk(player_id, from, to, speed * maxf(0.0, (now - heard) / 1000.0) + WALK_SLACK_M)
 	_reach[player_id] = [left - distance, now]
 	entry["pose"] = said
+	_to_correct.erase(player_id)
+	_zone_moved(player_id, to)
+	if entering:
+		var area: WalkArea = WalkArea.get_area(IceCrawl.ID)
+		var start: Vector3 = area.cell_to_world(area.spawn_cell)
+		area_walked(player_id, [start.x, start.y, start.z, 0.0, 0.0, area.id], now)
+
+
+## Host only, after accepting the step. Getting up keeps the paid night.
+func _zone_moved(player_id: String, at: Vector3) -> void:
+	if farm.is_camping(player_id) and not Camp.near(farm.rover_zone, at):
+		farm.get_up(player_id)
 	farm.watch_tube_walker(player_id)
 
 
 ## Host: keeps the guest where it was (so everyone else sees it there), logs it
 ## now and then, and tells the guest at the next tick. The guest's own screen
-## only snaps back once it is more than SNAP_M from that place.
+## keeps nearby predictions unless the host marked a correction.
 func _refuse(player_id: String, what: String, now: int) -> void:
 	session.note_refusal(player_id, "refused " + what, now)
 	_sent_at = -STILL_MS
@@ -2243,6 +2278,14 @@ func _on_told(poses: Dictionary, now: int = Time.get_ticks_msec()) -> void:
 	var sent_back := false
 	driving.clear()
 	var mine_zone: Variant = in_zone.get(own)
+	var own_pose: Array = poses.get(own, [])
+	var own_tag: String = own_pose[5] if own_pose.size() == 6 else ""
+	ice_admitted = own_tag == IceCrawl.ID and _leaving_room != IceCrawl.ID
+	if _leaving_room != "":
+		if own_tag == _leaving_room:
+			tell_left(_leaving_room)
+		else:
+			_leaving_room = ""
 	out = {}
 	in_zone = {}
 	on_moon = {}
@@ -2282,7 +2325,7 @@ func _on_told(poses: Dictionary, now: int = Time.get_ticks_msec()) -> void:
 			else:
 				finders.erase(player_id)
 		if pose.size() == 6:
-			var where: Array = zone_of_tag(pose[5])
+			var where: Array = zone_of_tag(pose[5].trim_suffix(ZONE_BACK))
 			if moon_of_tag(pose[5]) != "":
 				if player_id != own:
 					on_moon[player_id] = { "moon": moon_of_tag(pose[5]), "pose": pose.slice(0, 5) }
@@ -2319,9 +2362,9 @@ func _on_told(poses: Dictionary, now: int = Time.get_ticks_msec()) -> void:
 		if told and spot(mine).distance_to(spot(pose_of(own))) <= SNAP_M:
 			if out.has(own) and mine_zone == null:
 				out[own] = mine
-			elif in_zone.has(own) and mine_zone != null and in_zone[own]["zone"] == mine_zone["zone"] and in_zone[own]["depth"] == mine_zone["depth"]:
+			elif in_zone.has(own) and mine_zone != null and not own_tag.ends_with(ZONE_BACK) and in_zone[own]["zone"] == mine_zone["zone"] and in_zone[own]["depth"] == mine_zone["depth"]:
 				in_zone[own] = mine_zone
-	elif asking or now - _own_changed_at <= GRACE_MS:
+	elif asking or _leaving_room != "" or now - _own_changed_at <= GRACE_MS:
 		out.erase(own)
 		in_zone.erase(own)
 		if mine_zone != null:

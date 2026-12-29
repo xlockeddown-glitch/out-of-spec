@@ -371,6 +371,11 @@ static func haul_cost(place: String, people: int, held: int, rate: float = 1.0) 
 	return { "fare": fare_total, "needed": needed, "buy": buy, "supplies": supplies, "total": fare_total + supplies }
 
 
+## Disconnected travellers can leave more than one crew's supplies on the books.
+static func haul_stock_problem(stock: int, cost: Dictionary) -> String:
+	return "Wait for a crew to come home first." if stock + int(cost["buy"]) > Camp.HELD_MOST else ""
+
+
 ## "" or the soft warning for a player of `lab_level` going to `place` (the band's start is its
 ## level): it warns and never walls (zones.md section 7.1).
 static func haul_warning(place: String, lab_level: int) -> String:
