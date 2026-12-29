@@ -384,7 +384,6 @@ func _heater_and_cannon(at: Vector3) -> void:
 		_part(_cannon, TunnelLook.box(Vector3(0.08, 0.14, 0.12)), Vector3(0.24, 0.98, -0.08), BRASS)
 	_beans.name = "CeilingBeans"
 	add_child(_beans)
-	MaybeArt.build_beans(_beans, at)
 	MaybeRoomArt.bean_rails(_beans, at)
 
 
