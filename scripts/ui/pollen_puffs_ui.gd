@@ -220,7 +220,7 @@ func _process(delta: float) -> void:
 	if _closed or not _go:
 		return
 	_rest = _rest and (Pads.is_anything_down() or Pads.left_stick().length() > DialUI.STICK_REST)
-	if not _go.visible and not _back.has_focus() and not QuestsUI.other_panel_open(get_tree(), self):
+	if not _go.visible and not _back.has_focus() and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree(), self):
 		_back.grab_focus()
 	if not _pending:
 		return
@@ -237,13 +237,16 @@ func _process(delta: float) -> void:
 			_before_cart = _hint.text
 			_hint.text = PollenPuffs.CART
 		_cart_ms += delta * 1000
-		if _cart_ms >= PollenPuffs.CART_GRACE_MS:
+		if _cart_ms >= PollenPuffs.CART_GRACE_MS and not _waiting:
 			close(PollenPuffs.CART)
 		return
 	if _cart_ms > 0:
 		_cart_ms = 0
 		if _hint.text == PollenPuffs.CART:
+			if _before_cart == "":
+				_before_cart = "Let the breeze fill this pot for you." if _mode == Mode.OFF else _cue()
 			_hint.text = _before_cart
+			_before_cart = ""
 	if _waiting or PlaytestNotes.is_typing() or QuestsUI.other_panel_open(get_tree(), self):
 		return
 	if _view.left.get(_slot) != _at:
