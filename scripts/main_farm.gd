@@ -1159,10 +1159,14 @@ func verb_target() -> Dictionary:
 	var target: Dictionary = _press_target()
 	if target.is_empty():
 		target = _no_jar_target()
-	if target.is_empty() and _tortoises and CoopWalkers.on_foot():
-		target = _tortoises.target()
-		if not target.is_empty() and (_on_foot_key(&"interact") == &"swap_scene" or GameState.fuel_at_bram_bay(GameState.local_player_id)):
-			return {}
+	# The tortoise comes last among things to do, so a look, an empty-handed gnat
+	# and a find with no room in the pack give way to it.
+	var gives_way: bool = target.is_empty() or target.has("scenery") or target.has("no_room") \
+			or (target.has("gnat") and target.gnat == _gnats.NO_JAR)
+	if gives_way and _tortoises and CoopWalkers.on_foot():
+		var tortoise: Dictionary = _tortoises.target()
+		if not tortoise.is_empty() and _on_foot_key(&"interact") != &"swap_scene" and not GameState.fuel_at_bram_bay(GameState.local_player_id):
+			return tortoise
 	return target
 
 

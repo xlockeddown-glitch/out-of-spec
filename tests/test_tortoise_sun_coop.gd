@@ -17,7 +17,7 @@ func _tickets(farm: GameStateScript, _finds: Array[Dictionary]) -> String:
 	if not at.is_finite() or farm.tortoise_start(0, 3, 0).ok:
 		return "Missing stand or played without a walker."
 	w.stand(ME, ForageView._ground(at))
-	for edit: String in ["dig", "shed", "walk", "cancel", "yesterday"]:
+	for edit: String in ["dig", "shed", "next door", "walk", "cancel", "yesterday"]:
 		var turn := farm.tortoise_start(0, 3, Mode.OFF)
 		if not turn.ok or not w.hands_busy(ME) or farm.tortoise_finish(turn.ticket, 4096).ok:
 			return "No turn or Off took a puzzle."
@@ -26,13 +26,14 @@ func _tickets(farm: GameStateScript, _finds: Array[Dictionary]) -> String:
 				farm.dug[Terrain.cell_at(at)] = 1
 				farm.terrain_changed.emit()
 			"shed": farm.structures[Terrain.cell_at(at)] = {"kind": "shed", "rot": 0}
+			"next door": farm.structures[Terrain.cell_at(at) + Vector2i.RIGHT] = {"kind": "shed", "rot": 0}
 			"walk": w.stand(ME, ForageView._ground(at + Vector2.RIGHT * 6))
 			"cancel": farm.tortoise_cancel(turn.ticket)
 			"yesterday": GameClock.elapsed_days += 1
 		var reply := farm.tortoise_finish(turn.ticket, 0)
 		if reply.ok or reply.reason == "" or w.hands_busy(ME) or farm.skill_xp("husbandry", ME):
 			return "Paid or stuck after " + edit
-		if edit in ["dig", "shed"]:
+		if edit in ["dig", "shed", "next door"]:
 			var spare := TortoiseSpots.place(farm, 0, 3)
 			if reply.reason != TortoiseSun.MOVED or not spare.is_finite() or spare == at:
 				return "Lost spare or missing reason."
@@ -109,3 +110,28 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 	var saved := loaded.farm_from_dict(farm.farm_to_dict()) == "" and loaded.tortoise_days == farm.tortoise_days
 	loaded.free()
 	return "" if saved else "Reload lost a player's turn."
+
+# The aim pose lasts a day, so a friend's screen has to be told when it ends.
+func test_kneel_clears() -> String:
+	return _play(_kneel_clears)
+
+func _kneel_clears(farm: GameStateScript, guest: Node) -> String:
+	var at := TortoiseSpots.place(farm, 0, 7)
+	var w: Node = guest.commands.walkers
+	for how: String in ["cancel", "walk"]:
+		_walk(ME, at)
+		var turn := farm.tortoise_start(0, 7, Mode.STANDARD)
+		if not turn.ok or not _both(func() -> bool:
+				w.tick(Time.get_ticks_msec())
+				return w.gathering.get(ME, {}).get("phase") == "aim"):
+			return "The guest saw no kneel before the %s." % how
+		if how == "cancel":
+			farm.tortoise_cancel(turn.ticket)
+		else:
+			_walk(ME, at + Vector2.RIGHT * 6)
+			farm.walkers_node.tick(Time.get_ticks_msec())
+		if not _both(func() -> bool:
+				w.tick(Time.get_ticks_msec())
+				return ME not in w.gathering):
+			return "The kneel stuck after the %s." % how
+	return ""

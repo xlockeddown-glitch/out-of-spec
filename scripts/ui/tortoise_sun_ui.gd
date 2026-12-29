@@ -139,12 +139,15 @@ func _press() -> void:
 func _request() -> void:
 	_waiting = true
 	_lost = false
+	# A release can land after the turn row has gone, so no press is carried over.
+	_mouse = false
+	_finger = -1
 	_back.focus_neighbor_top = NodePath()
 	_turn.hide()
 	_go.show()
 	_go.disabled = true
 	_go.text = "Checking..."
-	_track.grab_focus()
+	_focus(_track)
 	_cancel_args = [_ticket if _ticket else _page]
 	var reply: Variant = await FarmCommands.request(&"tortoise_finish" if _ticket else &"tortoise_start",
 		[_ticket, _picks] if _ticket else [_slot, _day, _mode, _page])
@@ -163,6 +166,7 @@ func _request() -> void:
 		_go.text = "All warm!"
 		_hint.text = ("Even the little one woke up!" if _stand.baby else "A stretch and a very long blink.") + "  +%d Husbandry XP" % reply.xp
 		_show()
+		_back.grab_focus()
 	else:
 		_ticket = reply.ticket
 		_cancel_args = [_ticket]
@@ -173,16 +177,21 @@ func _request() -> void:
 			_picks = 0
 			_hint.text = "Give the tortoise a warm patch of light."
 			_go.text = "Warm it up"
-			_go.grab_focus()
+			_focus(_go)
 		else:
 			_targets.assign(TortoiseSun.deal(GameState.world_seed, _day, _slot, reply.level).targets)
 			_turn.show()
 			_go.hide()
 			_back.focus_neighbor_top = _back.get_path_to(_turn.get_child(0))
-			(_turn.get_child(0) as Button).grab_focus()
+			_focus(_turn.get_child(0))
 			_hint.text = HELP
 		_show()
 		_site_changed()
+
+# The screen asks again by itself, so it never pulls a player off Close.
+func _focus(key: Control) -> void:
+	if not _back.has_focus():
+		key.grab_focus()
 
 func _refused(why: String) -> void:
 	if not _lost and _ticket and why != TortoiseSun.MOMENT:
@@ -199,7 +208,7 @@ func _refused(why: String) -> void:
 	_go.show()
 	_go.disabled = false
 	_go.text = "Ask again" if _lost else "Try again"
-	_go.grab_focus()
+	_focus(_go)
 	_hint.text = why
 	_show()
 

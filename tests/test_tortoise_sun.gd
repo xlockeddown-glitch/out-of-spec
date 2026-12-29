@@ -5,6 +5,7 @@ const Mode := MinigameSettings.Mode
 const Stand := TortoiseSpotsView.Stand
 const Buttons := preload("res://tests/test_mug_trays.gd")
 const FarmSpots := preload("res://scripts/world/farm_spots.gd")
+const FarmTest := preload("res://tests/test_look_closer.gd")
 
 func test_every_deal() -> String:
 	var tiers := {}
@@ -182,6 +183,8 @@ func _pages(root: Window) -> String:
 		while host.hold and action != &"tortoise_cancel":
 			await root.get_tree().process_frame
 		if action == &"tortoise_start":
+			if host.mute:
+				return null
 			return {"ok": true, "ticket": 77, "mode": args[2], "level": 1}
 		if action == &"tortoise_cancel":
 			return ""
@@ -189,11 +192,12 @@ func _pages(root: Window) -> String:
 			host.lost = false
 			return null
 		return {"ok": true, "xp": 5}
-	for how: String in ["play", "off", "dig", "shed", "esc", "pad", "close"]:
+	for how: String in ["play", "off", "dig", "shed", "esc", "pad", "close", "wander", "still"]:
 		host.sent.clear()
+		host.mute = how == "wander"
 		host.hold = how in ["esc", "pad", "close"]
 		MinigameSettings._file.set_value(MinigameSettings.SECTION, "mode", Mode.OFF if how == "off" else Mode.SHARP)
-		GameSettings._file.set_value(GameSettings.SECTION, GameSettings.KEY_REDUCED_EFFECTS, how == "off")
+		GameSettings._file.set_value(GameSettings.SECTION, GameSettings.KEY_REDUCED_EFFECTS, how in ["off", "still"])
 		var page := TortoiseSunUI.new()
 		root.add_child(page)
 		page.set_process(false)
@@ -236,9 +240,33 @@ func _pages(root: Window) -> String:
 				GameState.structures.erase(cell)
 			if page._closed or page._hint.text != TortoiseSun.MOVED or not page._go.has_focus():
 				problem = "No way back after " + how
+			page._mouse = true
+			page._finger = 1
 			input._press(page._go, "key")
 			if not page._turn.visible:
 				problem = "Retry lost the controls."
+			elif page._mouse or page._finger != -1:
+				problem = "An old press still aims."
+		elif how == "wander":
+			page._back.grab_focus()
+			page._process(1.6)
+			if not page._lost or not page._back.has_focus():
+				problem = "Asking again pulled focus off Close."
+			host.mute = false
+			page._process(1.6)
+			if page._lost or not page._turn.visible or not page._back.has_focus():
+				problem = "The late answer pulled focus off Close."
+		elif how == "still":
+			host.lost = false
+			page._rest = false
+			for i: int in TortoiseSun.RUNS:
+				page._aim(page._targets[i])
+				page._process(TortoiseSun.HOLD)
+				if page._shuffle != 0:
+					problem = "The tortoise shuffled with reduced effects."
+			page._process(0.01)
+			if problem == "" and (page._pending or page._walk != 1.0 or not page._back.has_focus()):
+				problem = "No still finish, or Close is not ready."
 		else:
 			problem = _aim(page, root, host)
 		host.hold = false
@@ -302,4 +330,56 @@ func _aim(page: TortoiseSunUI, root: Window, host: Dictionary) -> String:
 	page._process(1.6)
 	if page._pending or host.sent.size() != 3 or host.sent[1] != host.sent[2]:
 		return "Retry did not repeat the finish."
+	if not page._back.has_focus():
+		return "Close is not ready after the finish."
 	return ""
+
+func test_prompt_at_a_stand_beside_a_prop() -> String:
+	var f: RefCounted = FarmTest.new()
+	return await f._on_farm(func(farm: Node) -> String:
+		var held: ConfigFile = GameSettings._file
+		GameSettings._file = ConfigFile.new()
+		var out := await _beside(f, farm)
+		CoopWalkers.gathering.erase("player_2")
+		GameSettings._file = held
+		return out)
+
+func _beside(f: RefCounted, farm: Node) -> String:
+	var view: TortoiseSpotsView = farm._tortoises
+	var at: Vector2 = FarmBoulders.position_of(&"RockA") + Vector2(3, 0)
+	f._stand(at)
+	await f._frames(4)
+	view.left.clear()
+	if not farm.verb_target().has("scenery"):
+		return "No Look beside the rock."
+	view.left[0] = at + Vector2.RIGHT * 9
+	if not farm.verb_target().has("scenery"):
+		return "A tortoise out of reach took the Look away."
+	view.left[0] = at
+	if farm.verb_target().get("tortoise") != 0:
+		return "The Look hid the tortoise: %s" % farm.verb_target()
+	await f._press(&"interact")
+	var page: TortoiseSunUI = null
+	for child: Node in farm._hover_hint.get_parent().get_children():
+		if child is TortoiseSunUI:
+			page = child
+	if page == null:
+		return "E did not open the screen."
+	page.close()
+	await f._frames()
+	# Reduced effects: the lid stays put for a friend and the walk is over at once.
+	GameSettings._file.set_value(GameSettings.SECTION, GameSettings.KEY_REDUCED_EFFECTS, true)
+	GameState.tortoise_days = {}
+	view.refresh()
+	var stand: TortoiseSpotsView.Stand = view._shown[0]
+	CoopWalkers.gathering["player_2"] = {"find": {"tortoise": true, "at": Vector2(stand.position.x, stand.position.z)},
+		"phase": "aim", "start": Time.get_ticks_msec() - 800}
+	view._process(0.01)
+	if stand.notch != 6:
+		return "The lid swung with reduced effects."
+	CoopWalkers.gathering.erase("player_2")
+	GameState.tortoise_days = {"day": GameClock.get_day_index(), "done": {ME: [0]}}
+	view.refresh()
+	var still := stand.stroll
+	GameState.tortoise_days = {}
+	return "" if still == 1.0 and stand.awake else "The walk still played with reduced effects."

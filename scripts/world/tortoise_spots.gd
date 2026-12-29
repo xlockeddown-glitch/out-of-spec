@@ -13,10 +13,11 @@ static func spots(world: int, day: int) -> Array[Vector2]:
 		var ground := FarmBorders.open_ground(world)
 		var big := BigScatter.props(world)
 		var deck := FarmSpots.shuffled("tortoise", world, day)
-		var clear := deck.filter(func(at: Vector2) -> bool:
+		# Only the places the deal asks about are measured: this runs as the day turns.
+		var fits := func(at: Vector2) -> bool:
 			return at.distance_to(Vector2(-20, 88)) >= 25 and ground.is_free(at, RADIUS_M, {}) \
-				and _level(at, {}, true) and _clear(world, at, big))
-		_spots = FarmSpots.deal(&"tortoise", world, day, clear, COUNT * 3, 8)
+				and _level(at, {}, true) and _clear(world, at, big)
+		_spots = FarmSpots.deal(&"tortoise", world, day, deck, COUNT * 3, 8, FarmSpots.APART_M, fits)
 		_spots.make_read_only()
 		_key = [world, day]
 	return _spots
@@ -50,9 +51,21 @@ static func place(farm: Node, slot: int, day: int) -> Vector2:
 	var paths := SurveyNails.paths(farm)
 	for i: int in range(slot, sites.size(), COUNT):
 		var at: Vector2 = sites[i]
-		if Terrain.cell_at(at) in paths and OldShapes.open(farm, at) and _level(at, farm.dug, false) and not FarmSpots.near(nails, at, 4):
+		if Terrain.cell_at(at) in paths and OldShapes.open(farm, at) and _uncovered(farm, at) and _level(at, farm.dug, false) and not FarmSpots.near(nails, at, 4):
 			return at
 	return Vector2.INF
+
+# Anything built or planted in a cell the drawing reaches would clip it.
+static func _uncovered(farm: Node, at: Vector2) -> bool:
+	var last := Terrain.cell_at(at + Vector2.ONE * RADIUS_M)
+	var first := Terrain.cell_at(at - Vector2.ONE * RADIUS_M)
+	for x: int in range(first.x, last.x + 1):
+		for z: int in range(first.y, last.y + 1):
+			var corner := Vector2(x, z) * Terrain.CELL_M
+			if at.distance_to(at.clamp(corner, corner + Vector2.ONE * Terrain.CELL_M)) <= RADIUS_M \
+					and farm.forage_covered(corner + Vector2.ONE * Terrain.CELL_M * 0.5):
+				return false
+	return true
 
 # A joiner may see the lid before the first list of walkers.
 static func tell_joiner(walkers: Node, player: String) -> void:
