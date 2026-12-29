@@ -66,6 +66,11 @@ func _share(farm: GameStateScript, guest: Node) -> String:
 	if not _both(func() -> bool: return who not in _host_end.players):
 		return "The first guest did not leave."
 	farm._forget_a_guest(_host_end.players)
+	if not farm.suit_rows.has(who):
+		return "A guest on an open long haul was forgotten."
+	# The haul comes home; now the absent guest can be forgotten.
+	farm.shuttle_trips[who]["ends_at"] = GameClock.elapsed_days
+	farm._forget_a_guest(_host_end.players)
 	var loaded: GameStateScript = GameStateScript.new()
 	loaded.build_registry()
 	var problem: String = loaded.farm_from_dict(farm.farm_to_dict())
