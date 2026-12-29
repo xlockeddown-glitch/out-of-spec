@@ -1,0 +1,75 @@
+class_name PuffBoat
+extends RefCounted
+
+const COUNT := 3
+const CENTERS := [Vector2(-56.5, -9), Vector2(-70.5, 66), Terrain.WASH_AT]
+const FORD := 2
+static var _banks: Dictionary[int, Array] = {}
+static var _shore := PackedFloat32Array()
+
+# The basket stands just beyond casting range. The leaf starts well inside
+# the sandy lip. Keep even the corners of the jetty and a spinning bow wet.
+static func point(slot: int, at: Vector2, across: float, along: float) -> Vector2:
+	var center: Vector2 = CENTERS[slot]
+	var out := center.direction_to(at)
+	var distance := lerpf(1.42, -0.85, along) if slot == FORD else lerpf(4.15, -0.35, along)
+	return center + (Vector2.DOWN * 0.45 if slot == FORD else Vector2.ZERO) + out * distance + out.orthogonal() * across * 0.72
+
+static func wet(slot: int, p: Vector2) -> bool:
+	if slot != FORD:
+		return WestRiver.shore_m(p) < -1.0 and WestRiver.depth_m(p) > 0.15 and not WestRiver.on_bridge(p, 1)
+	if _shore.is_empty():
+		_shore = CuteNearLook.shoreline()
+	var way := (p - Terrain.WASH_AT) / Terrain.WASH_RADII
+	var turn := floori(fposmod(way.angle(), TAU) / TAU * CuteNearLook.TURNS) % CuteNearLook.TURNS
+	var edge := minf(_shore[turn], _shore[(turn + 1) % CuteNearLook.TURNS])
+	return way.length() < edge and (p - Terrain.WASH_AT).length() + CuteNearLook.POND_REACH_M + 0.18 < CuteNearLook._way(turn).length() * edge \
+		and Terrain.water_depth_m(p, true) > 0.14
+
+static func _fits(slot: int, at: Vector2) -> bool:
+	for i: int in range(-2, 23):
+		for j: int in range(-6, 7):
+			if not wet(slot, point(slot, at, j * 0.25, i * 0.05)):
+				return false
+	return true
+
+# Only the fixed shore needs a sweep. The skip shelf and the entire bottle
+# bend are outside these three bays.
+static func banks(slot: int) -> Array:
+	if slot in _banks:
+		return _banks[slot]
+	var choices: Array[Vector2] = []
+	for i: int in 64:
+		var out := Vector2.from_angle(TAU * i / 64)
+		var at: Vector2 = CENTERS[slot] + out * 7
+		if slot == FORD:
+			at = Terrain.WASH_AT + out * (2.7 + 1.0 / (out / Terrain.WASH_RADII).length())
+		else:
+			for step: int in 4:
+				at += out * (2.85 - WestRiver.shore_m(at))
+			if WestRiver.shore_m(at) > 3.35 or WestRiver.on_bridge(at, 3) or at.distance_to(StationLayout.LAKE_SHORE_AT) < 4:
+				continue
+		if Fishing.by_ford(at) or Fishing.by_river(at) or Terrain.water_depth_m(at, true) > 0:
+			continue
+		if _fits(slot, at):
+			choices.append(at)
+	choices.make_read_only()
+	_banks[slot] = choices
+	return choices
+
+static func place(farm: Node, slot: int, day: int) -> Vector2:
+	if not Terrain.river_cut or slot < 0 or slot >= COUNT:
+		return Vector2.INF
+	var choices := banks(slot)
+	var paths := SurveyNails.paths(farm)
+	var sites := MugTrays._sites(farm.world_seed, day) + SurveyNails.spots(farm, day)
+	var ground := FarmBorders.open_ground(farm.world_seed)
+	var start := ZoneDepth.stream(farm.world_seed, "basket", slot, day)
+	for i: int in choices.size():
+		var at: Vector2 = choices[(start + i) % choices.size()]
+		var cell := Terrain.cell_at(at)
+		if cell not in paths or cell in ground.dressing or not OldShapes.open(farm, at) or not ground.is_free(at, 0.8, {}):
+			continue
+		if not sites.any(func(p: Vector2) -> bool: return p.distance_to(at) < 2.8):
+			return at
+	return Vector2.INF
