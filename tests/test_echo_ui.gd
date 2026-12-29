@@ -289,6 +289,37 @@ func _room() -> void:
 			_problems.append("E at %s should open it, got %s" % [spot, [screen.mode, screen.index] if screen != null else "nothing"])
 
 
+func test_both_laces_have_room_at_every_crossing() -> String:
+	var cloth: TriangleMesh = SingingCaveArt.curtain_mesh(0, false, SingingCaveRoom.CLOTHS[0]).generate_triangle_mesh()
+	for row: int in 4:
+		var at := Vector3(0.002, 0.56 + row * 0.42, 0)
+		var back: Dictionary = cloth.intersect_ray(at, Vector3.BACK)
+		var front: Dictionary = cloth.intersect_ray(at + Vector3.BACK, Vector3.FORWARD)
+		# Two cords 40 mm thick, seen through the gap between the panels.
+		if back.is_empty() or front.is_empty() or front.position.z - back.position.z < 0.070:
+			return "The laces overlap at crossing %d." % row
+	return ""
+
+
+func test_the_tea_shows_inside_all_four_rims() -> String:
+	for full: bool in [true, false]:
+		var table: ArrayMesh = SingingCaveArt.tea_table_mesh(full)
+		var shape: TriangleMesh = table.generate_triangle_mesh()
+		var arrays: Array = table.surface_get_arrays(0)
+		for cup: int in 4:
+			var above := Vector3(0.32, 0.80, 0).rotated(Vector3.UP, -0.35 + cup * 1.27 + PI)
+			var rim: Dictionary = shape.intersect_ray(above + Vector3.RIGHT * 0.060, Vector3.DOWN)
+			var inside: Dictionary = shape.intersect_ray(above + Vector3(0.012, 0, 0.006), Vector3.DOWN)
+			if inside.is_empty() or rim.is_empty():
+				return "Cup %d has no rim or bottom." % cup
+			var vertex: int = arrays[Mesh.ARRAY_INDEX][inside.face_index * 3]
+			var tint: Color = arrays[Mesh.ARRAY_COLOR][vertex]
+			var depth: float = rim.position.y - inside.position.y
+			if not tint.is_equal_approx(SingingCaveArt.TEA_HI if full else SingingCaveArt.CREAM_LOW) or depth < 0.005 or (depth < 0.04) != full:
+				return "Cup %d (full %s) shows %s at depth %f." % [cup, full, tint, depth]
+	return ""
+
+
 func test_the_nooks_show_what_the_case_says() -> String:
 	return await _run(_nooks_show)
 
@@ -326,6 +357,17 @@ func _check_nooks(when: String, looked: Array, found: int, met: bool) -> void:
 		for part: String in wanted:
 			if piece.has_node(part) != wanted[part]:
 				_problems.append("%s: nook %d should %s %s." % [when, nook, "show" if wanted[part] else "not show", part])
+		if home and piece.has_node("TeaTable"):
+			var table := piece.get_node("TeaTable") as MeshInstance3D
+			if table.mesh != SingingCaveArt.tea_table_mesh(not met) or table.mesh == SingingCaveArt.tea_table_mesh(met):
+				_problems.append("%s: the cups should be %s." % [when, "empty" if met else "full"])
+		var steam: Array[Node] = piece.get_children().filter(func(child: Node) -> bool: return child is MaybeShed.Puffs)
+		if steam.size() != (1 if home and not met else 0):
+			_problems.append("%s: nook %d has %d clouds of steam." % [when, nook, steam.size()])
+		elif not steam.is_empty():
+			var puffs := steam[0] as MaybeShed.Puffs
+			if puffs.get_child_count() == 0 or puffs.is_visible_in_tree() == GameSettings.reduced_effects():
+				_problems.append("%s: wrong steam visibility." % when)
 		var figures: int = piece.get_children().filter(func(child: Node) -> bool: return child is NpcFigure).size()
 		if figures != (1 if home and not met else 0):
 			_problems.append("%s: nook %d has %d figures in it." % [when, nook, figures])
@@ -342,10 +384,15 @@ func _nooks_show() -> void:
 	var before: Dictionary = bytes_to_var(var_to_bytes(GameState.farm_to_dict()))
 	await _behind([2], HOME, false)
 	var saved: Dictionary = bytes_to_var(var_to_bytes(GameState.farm_to_dict()))
+	await _behind([2], HOME, true)
+	var gone: Dictionary = bytes_to_var(var_to_bytes(GameState.farm_to_dict()))
 	await _behind([], -1, false)
 	_loads(saved, "with Nana found")
 	await _frames()
 	_check_nooks("save with Nana found", [2], HOME, false)
+	_loads(gone, "with Nana gone home")
+	await _frames()
+	_check_nooks("save with Nana gone home", [2], HOME, true)
 	_loads(before, "with nothing looked at")
 	await _frames()
 	_check_nooks("save with nothing looked at", [], -1, false)
@@ -361,14 +408,35 @@ func test_the_cave_stays_under_its_triangle_budget() -> String:
 	return await _run(_budget)
 
 
-## The whole room at its fullest: every curtain open, and the tea table laid at each nook in turn.
+## Keep the heavier of the shut curtain and the whole open display at each nook.
 func _budget() -> void:
 	var room: SingingCaveRoom = _scene.find_child("SingingCaveRoom", true, false)
-	var most: int = 0
+	var shut: Array[int] = []
+	await _behind([], -1, false)
+	for piece: Node3D in room._nooks:
+		shut.append(_triangles(piece))
+	await _behind(range(shut.size()), -1, false)
+	var looked: Array[int] = []
+	var most: int = _triangles(room)
+	for nook: int in shut.size():
+		var opened: int = _triangles(room._nooks[nook])
+		if opened > shut[nook]:
+			looked.append(nook)
+		else:
+			most += shut[nook] - opened
+	await _behind(looked, -1, false)
+	if _triangles(room) != most:
+		_problems.append("The heaviest mix of curtains should have %d triangles." % most)
+	var figure: int = 0
 	for found: int in SingingCave.NOOKS.size():
-		await _behind([0, 1, 2, 3, 4, 5], found, false)
-		most = maxi(most, _triangles(room) - _triangles(room.nana))
-	print("Singing Cave: %d triangles at its fullest, without Nana Bea (%d)" % [most, _triangles(room.nana)])
+		var others: Array[int] = looked.duplicate()
+		others.erase(found)
+		await _behind(others, found, false)
+		figure = _triangles(room.nana)
+		most = maxi(most, _triangles(room) - figure)
+		await _behind(others, found, true)
+		most = maxi(most, _triangles(room))
+	print("Singing Cave: %d triangles at its fullest, without Nana Bea (%d)" % [most, figure])
 	if most > 50000:
 		_problems.append("The cave has %d triangles, over 50000." % most)
 

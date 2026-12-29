@@ -324,7 +324,7 @@ static func curtain_mesh(nook: int, opened: bool, cloth: Color) -> ArrayMesh:
 		# Crossed green wool laces down the center seam + soft sculpted bow
 		for row: int in 4:
 			var ly: float = 0.56 + float(row) * 0.42
-			k.rod(Vector3(-0.14, ly - 0.08, 0.105), Vector3(0.14, ly + 0.08, 0.105), 0.020, LACE_HI, 5)
+			k.rod(Vector3(-0.14, ly - 0.08, 0.145), Vector3(0.14, ly + 0.08, 0.145), 0.020, LACE_HI, 5)
 			k.rod(Vector3(-0.14, ly + 0.08, 0.105), Vector3(0.14, ly - 0.08, 0.105), 0.020, LACE_MID, 5)
 		# Soft bow at the bottom of the laces
 		k.ball(Vector3(0.095, 0.085, 0.075), LACE_MID, Vector3(0.0, 0.36, 0.125), Vector3.ZERO, 6)
@@ -688,19 +688,22 @@ static func tea_table_mesh(with_tea: bool) -> ArrayMesh:
 		k.tube(handle_pts, 0.016, BRASS_LOW, 5)
 		k.rod(kat + Vector3(-0.045, 0.385, -0.045), kat + Vector3(0.045, 0.385, 0.045), 0.024, WOOD_HI, 6)
 
-		# Four teacups on saucers (with ear handles and tea when Nana is still here)
+		# Turn the cup over the rim and down the inside to the tea or the bottom.
+		var level: float = 0.092 if with_tea else 0.030
+		var bowl: Array[Vector2] = [
+			Vector2(0, 0.016), Vector2(0.044, 0.016), Vector2(0.056, 0.028), Vector2(0.068, 0.104),
+			Vector2(0.056, 0.104), Vector2(0.054 if with_tea else 0.040, level), Vector2(0, level),
+		]
+		var tints: Array[Color] = [CREAM_MID, CREAM_HI, CREAM_HI, CREAM_HI, CREAM_MID, TEA_HI if with_tea else CREAM_LOW]
+		var saucer: Array[Vector2] = [Vector2.ZERO, Vector2(0.075, 0), Vector2(0.095, 0.012), Vector2(0.090, 0.018), Vector2(0, 0.018)]
 		for cup: int in 4:
 			var ang: float = -0.35 + float(cup) * 1.27 + PI
 			var cpos := Vector3(0.32, 0.645, 0.0).rotated(Vector3.UP, ang)
-			# Saucer
-			k.can(0.095, 0.075, 0.018, CREAM_MID, cpos, Vector3.ZERO, 10, 0.005)
-			# Rounded teacup body
-			k.can(0.056, 0.068, 0.088, CREAM_HI, cpos + Vector3(0.0, 0.016, 0.0), Vector3.ZERO, 10, 0.012)
+			k.lathe(saucer, [CREAM_MID], cpos, Vector3.ZERO, 10)
+			k.lathe(bowl, tints, cpos, Vector3.ZERO, 10)
 			# Tiny curved ear handle pointing outward
 			var hdir := Vector3(cos(ang), 0.0, -sin(ang))
 			k.ring(0.028, 0.009, CREAM_MID, cpos + Vector3(0.0, 0.06, 0.0) + hdir * 0.065, Vector3(90.0, rad_to_deg(ang), 0.0), 6)
-			if with_tea:
-				k.can(0.054, 0.054, 0.010, TEA_HI, cpos + Vector3(0.0, 0.092, 0.0), Vector3.ZERO, 8, 0.002)
 	)
 
 

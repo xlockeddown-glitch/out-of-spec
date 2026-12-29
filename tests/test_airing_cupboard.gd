@@ -119,6 +119,42 @@ func _visit_us(id: String) -> int:
 	_visit(id).free()
 	return Time.get_ticks_usec() - start
 
+func test_every_first_opening_draws_fresh_art() -> String:
+	var reused: Array[String] = []
+	var visit := func(id: String) -> int:
+		if CrawlGround._pebble != null or not RoundKit._materials.is_empty() or MaybeYardProps._sphere != null or not CaveProps._finishes.is_empty():
+			reused.append(id)
+		CrawlGround.pebble()
+		RoundKit._material(RoundKit.MATTE)
+		MaybeYardProps._sphere = SphereMesh.new()
+		CaveProps._finish(StandardMaterial3D.new())
+		return 10000
+	visit.call(Room.ID)
+	reused.clear()
+	Pace.first("mock", visit)
+	Pace.forget()
+	return "" if reused.is_empty() else "First openings reused art in %s." % [reused]
+
+func test_room_pace_uses_the_middle_of_both_sets_of_visits() -> String:
+	if Pace._median([400, 10, 25, 20]) != 22.5:
+		return "The median should average the two middle visits."
+	# A lucky room opening and a long pause in the Ruin must not hide a regular delay.
+	var visits: Dictionary[String, int] = {"mock": 0, Pace.ROOM: 0}
+	var slow: String = Pace.first("mock", func(id: String) -> int:
+		visits[id] += 1
+		if id == Pace.ROOM:
+			return 100000 if visits[id] == 1 else 10000
+		return 1000 if visits[id] == 1 else 21000)
+	if slow.is_empty():
+		return "One fast visit hid a slow room."
+	# Reverse the bad luck. Both get an untimed warm-up before the later visits.
+	visits = {"mock": 0, Pace.ROOM: 0}
+	return Pace.later("mock", func(id: String) -> int:
+		visits[id] += 1
+		if id == Pace.ROOM:
+			return 1000 if visits[id] == 2 else 10000
+		return 100000 if visits[id] == 2 else 14000)
+
 func test_cost_and_every_walk_there_and_back() -> String:
 	var held: String = WalkAreaScene.area_id
 	var slow: String = Pace.problem(Room.ID, _visit_us)

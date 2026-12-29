@@ -4,17 +4,36 @@ extends RefCounted
 ## A first opening draws everything anew: forget() runs before every one. A later opening finds it all drawn.
 
 const ROOM: String = ColonyRuin.ID
-## Measured on 12-28, three runs of seven rooms: first openings 0.93 to 1.67 times the yardstick, later ones 0.88 to 1.21.
 const FIRST_LIMIT: float = 2.0
 const LATER_LIMIT: float = 1.4
+const SAMPLES: int = 12
 
 
 ## Empties every store of drawn things that opening one of these rooms fills. They all fill themselves again.
 static func forget() -> void:
 	for store: Dictionary in [RoundKit._made, CrawlGround._laid, CrawlGround._skins, CrawlWalls._pieces, CrawlWalls._skins, CrawlMarks._made,
-			CaveProps._read, CuteLook._boxes, TunnelLook._flat_cache, TunnelLook._glow_cache, MaybeYardProps._drums, AiringCupboardProps._made, SilkStrip._made]:
+			CaveProps._read, CaveProps._finishes, CuteLook._boxes, TunnelLook._flat_cache, TunnelLook._glow_cache,
+			MaybeYardProps._drums, AiringCupboardProps._made, SilkStrip._made, DipstickProps._far,
+			OperatorArt._parts, CastArt._parts, StoryPeople._made, PlushLooks._looks, PlushLooks._built]:
 		store.clear()
+	RoundKit._materials.clear()
 	CrawlGround._far.clear()
+	CrawlGround._pebble = null
+	GroundRelief._picture = null
+	CrawlWater._mat = null
+	CrawlWater._wear = null
+	MoonKit._paint = null
+	CuteLook._blob = null
+	StoryClay._matte = null
+	StoryClay._shiny = null
+	StoryClay._glass = null
+	PlushSpider._material = null
+	PlushSpider._binds = null
+	JoinedParts._painted = null
+	StormCloud._storm_look = null
+	MaybeYardProps._sphere = null
+	MaybeYardProps._small = null
+	MaybeYardProps._small_sphere = null
 	MaybeYardRoom._pane = null
 	MaybeYardRoom._scenery = null
 	LowerGalleryRoom._scenery = null
@@ -39,12 +58,22 @@ static func later(id: String, open: Callable) -> String:
 	return _compare("later", id, open, LATER_LIMIT)
 
 
-## Takes the two rooms in turns and keeps the best of each, so a busy moment on the PC counts against neither.
+static func _median(times: Array[int]) -> float:
+	times.sort()
+	var middle: int = times.size() / 2
+	return (times[(times.size() - 1) / 2] + times[middle]) * 0.5
+
+
+## Alternate who goes first. A lucky visit or a busy moment shouldn't decide either room's time.
 static func _compare(which: String, id: String, open: Callable, limit: float) -> String:
-	var best: Dictionary[String, int] = {id: 1 << 60, ROOM: 1 << 60}
-	for turn: int in 8:
+	var visits: Array[int] = []
+	var ruin: Array[int] = []
+	for turn: int in SAMPLES:
 		for one: String in ([id, ROOM] if turn % 2 == 0 else [ROOM, id]):
-			best[one] = mini(best[one], open.call(one))
-	var said: String = "%s, %s opening: %.1f ms, the yardstick %.1f ms (%.2f times, limit %.1f)." % [id, which, best[id] / 1000.0, best[ROOM] / 1000.0, float(best[id]) / best[ROOM], limit]
+			var times: Array[int] = visits if one == id else ruin
+			times.append(open.call(one))
+	var room_us: float = _median(visits)
+	var ruin_us: float = _median(ruin)
+	var said: String = "%s, %s opening: %.1f ms, the yardstick %.1f ms (%.2f times, limit %.1f)." % [id, which, room_us / 1000.0, ruin_us / 1000.0, room_us / ruin_us, limit]
 	print(said)
-	return "" if best[id] <= best[ROOM] * limit else " Slow opening: " + said
+	return "" if room_us <= ruin_us * limit else " Slow opening: " + said
