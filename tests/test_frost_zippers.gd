@@ -494,6 +494,13 @@ func _track_press(page: FrostZippersUI, point: Vector2, down: bool) -> void:
 	mouse.pressed = down
 	page.get_viewport().push_input(mouse, true)
 
+func _stick(value: float) -> void:
+	var stick := InputEventJoypadMotion.new()
+	stick.axis = JOY_AXIS_LEFT_X
+	stick.axis_value = value
+	Input.parse_input_event(stick)
+	Input.flush_buffered_events()
+
 func _buttons(page: FrostZippersUI, root: Window, host: Dictionary) -> String:
 	var input := Buttons.new()
 	var first := page._lift if host.drop_start else page._keys[0]
@@ -516,27 +523,28 @@ func _buttons(page: FrostZippersUI, root: Window, host: Dictionary) -> String:
 		return "No ticket or oversized panel."
 	if page._tier != ["legendary", "rare", "common", "uncommon"][page._mode]:
 		return "Wrong frost for day %d." % page._day
+	page._seed_axes(Vector2(0.02, -0.02))
+	if page._axes[JOY_AXIS_LEFT_X] or page._axes[JOY_AXIS_LEFT_Y]:
+		return "Stick drift counted as a held direction."
+	if page._path and not page._rest:
+		return "Opening input cleared before the stick was held."
 	page._seed_axes(Vector2(0.5, -0.5))
-	if page._axes[JOY_AXIS_LEFT_X] != 1 or page._axes[JOY_AXIS_LEFT_Y] != -1:
-		return "Forgot the held stick."
-	if page._rest:
-		page._seed_axes(Vector2(0.02, -0.02))
-		if page._axes[JOY_AXIS_LEFT_X] or page._axes[JOY_AXIS_LEFT_Y]:
-			return "Stick drift counted as a held direction."
-	var stick := InputEventJoypadMotion.new()
-	stick.axis = JOY_AXIS_LEFT_X
-	stick.axis_value = 1.0
-	root.push_input(stick)
 	page._process(0.1)
-	root.push_input(stick)
-	stick.axis_value = 0.0
-	root.push_input(stick)
-	page._process(0.1)
-	if page._pulls or page._miss != -1 or not first.has_focus():
+	if page._rest or page._axes[JOY_AXIS_LEFT_X] != 1 or page._axes[JOY_AXIS_LEFT_Y] != -1:
+		return "Forgot the held stick when opening input cleared."
+	_stick(1.0)
+	var stayed := first.has_focus()
+	_stick(0.0)
+	if not stayed or not first.has_focus() or page._pulls or page._miss != -1:
 		return "Held stick moved the mitten."
 	var key := InputEventKey.new()
 	var pad := InputEventJoypadButton.new()
 	if page._path:
+		_stick(1.0)
+		_stick(0.0)
+		if not page._keys[1].has_focus() or page._pulls or page._miss != -1:
+			return "Fresh stick push did not focus the second pull."
+		first.grab_focus()
 		key.keycode = KEY_RIGHT
 		input._key(root, key)
 		if not page._keys[1].has_focus() or page._pulls or page._miss != -1:
@@ -623,7 +631,7 @@ func _replies(root: Window, host: Dictionary, blocked: bool) -> String:
 				CoopWalkers.stand(ME, ForageView._ground(page._at + Vector2.RIGHT * 4))
 				page._process(0.1)
 			"day":
-				GameClock.elapsed_days += 1
+				GameClock.follow(GameClock.elapsed_at_hour(4, 12), GameClock.seconds_per_day, true)
 				page._process(0.1)
 			"site":
 				var cell := Terrain.cell_at(page._at)
