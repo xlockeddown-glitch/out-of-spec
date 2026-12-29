@@ -1348,7 +1348,9 @@ func tick(now: int) -> void:
 			step_off(who)
 	for who: String in gathering.keys():
 		var pose: Dictionary = gathering[who]
-		if not is_out_on_farm(who) or is_riding(who) or Time.get_ticks_msec() - pose.start > pose.ms:
+		# The host can send a friend's sieve before the first list of walkers.
+		var waiting: bool = _awaits_word and who != farm.local_player_id and pose.find.has("grit")
+		if (not waiting and not is_out_on_farm(who)) or is_riding(who) or Time.get_ticks_msec() - pose.start > pose.ms:
 			gathering.erase(who)
 			if pose.has("next") and is_out_on_farm(who) and not is_riding(who):
 				pose.next.start = Time.get_ticks_msec()

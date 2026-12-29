@@ -182,16 +182,44 @@ func _turns(farm: GameStateScript, finds: Array[Dictionary]) -> String:
 	farm.structures.clear()
 	farm.stone = StonePieces.MAX_STONE
 	farm.crystal_ore = WalkAreaState.COUNT_MAX
-	turn = farm.grit_start(0, 3, 3)
-	var result := farm.grit_finish(turn.ticket, 0)
-	if not result.ok or not result.full or result.xp <= 0 or farm.stone != StonePieces.MAX_STONE or farm.crystal_ore != WalkAreaState.COUNT_MAX:
-		return "Full stores overflowed or lost XP."
-	if farm.grit_start(0, 3, 0).ok or farm.grit_finish(turn.ticket, 0) != result or farm.skill_xp("earthworks", ME) != result.xp:
+	turn = farm.grit_start(0, 3, 0)
+	held = farm._grit_turns[ME]
+	held.from = 0
+	var picks: int = held.picks
+	var good := "crystal_ore" if held.rarity in ["rare", "legendary"] else "stone"
+	var full := TradeRules.stock(farm, good)
+	var refused := farm.grit_finish(turn.ticket, picks)
+	if refused.ok or refused.reason != TradeRules.room_problem(farm, good, 1) or not farm.grit_sieve.is_empty() \
+			or ME in farm._grit_answers or farm.skill_xp("earthworks", ME) or TradeRules.stock(farm, good) != full:
+		return "Full stores spent the turn."
+	if ME not in farm._grit_turns or farm._grit_turns[ME].ticket != turn.ticket or farm._grit_turns[ME].picks != picks:
+		return "Full stores lost the ticket or picks."
+	farm.set(good, full - 1)
+	var result := farm.grit_finish(turn.ticket, picks)
+	if not result.ok or result.full or result.good != good or result.xp <= 0 or TradeRules.stock(farm, good) != full:
+		return "Making room did not pay the find."
+	if farm.grit_start(0, 3, 0).ok or farm.grit_finish(turn.ticket, picks) != result or farm.skill_xp("earthworks", ME) != result.xp:
 		return "Double payment."
 	w.stand(ME, ForageView._ground(GritSieve.place(farm, 1, 3)))
 	turn = farm.grit_start(1, 3, 3)
 	GameClock.elapsed_days += 1
 	return "Held yesterday's turn." if not turn.ok or farm.grit_finish(turn.ticket, 0).ok or w.hands_busy(ME) else ""
+
+func test_live_detour() -> String:
+	return preload("res://tests/test_forage.gd").new()._with_farm(func(farm: GameStateScript, _finds: Array[Dictionary]) -> String:
+		farm.walkers_node.farm = farm
+		var at := GritSieve.place(farm, 0, 3)
+		farm.walkers_node.stand(ME, ForageView._ground(at))
+		if not farm.grit_start(0, 3, 0).ok:
+			return "Could not start before the detour."
+		# Only the second segment crosses the heap. All the bends are clear.
+		var line := PackedVector2Array([at + Vector2(-4, 4), at + Vector2(-4, 0), at + Vector2(4, 0)])
+		farm._npc_detours["lin"] = {"legs": {1: line}}
+		farm.structures_changed.emit()
+		if ME in farm._grit_turns or GritSieve.place(farm, 0, 3) == at:
+			return "A live detour crossed the active heap."
+		farm._npc_detours.erase("lin")
+		return "" if GritSieve.place(farm, 0, 3) == at else "A detour changed the day's sites.")
 
 func _new_session() -> Node:
 	return Eggs.Lossy.new()
@@ -230,6 +258,23 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 	watcher.join(LOCAL, _host_end.port())
 	if not _both(func() -> bool: return sync.has_farm() and seen.has([who, "rock", KnockStones.pose_id(at)])):
 		return "Late join missed the sieve."
+	var walkers: Node = watcher.commands.walkers
+	if who in walkers.out:
+		return "The walker arrived before the test tick."
+	watcher.pick_told.emit(ME, "grit", KnockStones.pose_id(at), "rock", 0)
+	walkers.tick(Time.get_ticks_msec())
+	watcher.pick_told.emit(ME, "grit", KnockStones.pose_id(at), "", 0)
+	watcher.walkers_told.emit(farm.walkers_node.out)
+	walkers.tick(Time.get_ticks_msec())
+	if ME in walkers.gathering:
+		return "A canceled sieve came back with its walker."
+	if who not in walkers.out or walkers.gathering.get(who, {}).get("phase") != "rock" or walkers.gathering[who].find.at != at:
+		return "The sieve vanished before its walker arrived."
+	watcher.walkers_told.emit({})
+	walkers.tick(Time.get_ticks_msec())
+	if who in walkers.gathering:
+		return "The sieve stayed after its walker left."
+	watcher.walkers_told.emit(farm.walkers_node.out)
 	var row := SieveRound.deal(384, 7, 0, turn.level, turn.mode)
 	var args := [turn.ticket, SieveRound.answer(row)]
 	var good := "crystal_ore" if row.rarity in ["rare", "legendary"] else "stone"
@@ -317,6 +362,8 @@ func test_save() -> String:
 func test_panel() -> String:
 	var root := GameState.get_tree().root
 	var window := [root.content_scale_size, root.content_scale_factor]
+	var pads := Pads.list
+	var device := Controls.last_device
 	var out := CoopWalkers.out.duplicate(true)
 	var old := [MinigameSettings.mode(), GameSettings.reduced_effects(), GameSettings.text_size(), GameSettings.sound_volume(),
 		GameClock.paused, GameClock.elapsed_days, RoverController.input_blocked]
@@ -325,14 +372,16 @@ func test_panel() -> String:
 	GameClock.paused = true
 	GameSettings.set_sound_volume(0)
 	GameSettings.set_text_size(1.25)
-	root.content_scale_size = Vector2i(640, 360)
+	root.content_scale_size = Vector2i(1600, 900)
 	root.content_scale_factor = 1.25
 	await root.get_tree().process_frame
+	Pads.list = func() -> Array[int]: return [0] as Array[int]
 	var problem := ""
 	for mode: int in 4:
 		MinigameSettings.set_mode(mode)
 		GameSettings.set_reduced_effects(mode == 1)
 		var day: int = [21, 1, 29, 7][mode]
+		_stick(-1.0)
 		var page := await _open(root, day)
 		problem = await _buttons(page, mode)
 		page.close()
@@ -342,6 +391,8 @@ func test_panel() -> String:
 			break
 	if problem == "":
 		problem = await _replies(root)
+	Pads.list = pads
+	Controls.last_device = device
 	FarmCommands.guest = false
 	FarmCommands.remote = Callable()
 	CoopWalkers.out.assign(out)
@@ -366,29 +417,56 @@ func _open(root: Window, day: int) -> GritSieveUI:
 		await root.get_tree().process_frame
 	return page
 
+func _stick(value: float) -> void:
+	var motion := InputEventJoypadMotion.new()
+	motion.axis = JOY_AXIS_LEFT_Y
+	motion.axis_value = value
+	Input.parse_input_event(motion)
+	Input.flush_buffered_events()
+
+func _aim(page: GritSieveUI, index: int) -> bool:
+	var from := page._buttons.find(page.get_viewport().gui_get_focus_owner())
+	if from < 0:
+		return false
+	var pad := preload("res://tests/test_panel_pad.gd").new()
+	for step: int in absi(index - from):
+		pad._pad(JOY_BUTTON_DPAD_LEFT if index < from else JOY_BUTTON_DPAD_RIGHT)
+	return page._buttons[index].has_focus()
+
 func _buttons(page: GritSieveUI, mode: int) -> String:
 	var input := Presses.new()
 	var first_focus := page._back if mode == 3 else page._buttons[1]
+	var held: bool = page._axes.get(JOY_AXIS_LEFT_Y) == -1
+	page._process(0.1)
+	_stick(-0.9)
+	input._press(page._buttons[1], "key")
+	_stick(0.0)
 	if not page._ticket or not first_focus.has_focus() or not page.get_rect().encloses(page._panel.get_global_rect()):
 		return "Missing first focus or oversized sheet. " + page._hint.text
-	var stick := InputEventJoypadMotion.new()
-	stick.axis = JOY_AXIS_LEFT_Y
-	stick.axis_value = -1.0
-	page.get_viewport().push_input(stick)
-	input._press(page._buttons[1], "key")
-	stick.axis_value = 0.0
-	page.get_viewport().push_input(stick)
-	if page._stage != "scoop" or not first_focus.has_focus():
+	if not held or page._stage != "scoop":
 		return "Opening input acted."
 	page._process(0.1)
 	GameState._grit_turns[ME].from = 0
 	if mode == 3:
-		page._buttons[1].grab_focus()
+		_stick(1.0)
+		_stick(0.0)
+		if not page._buttons[1].has_focus():
+			return "The released stick could not reach Scoop."
 		input._press(page._buttons[1], "pad")
 	else:
 		for scoop: int in 3:
 			input._press(page._buttons[1], "key")
 			await page.get_tree().process_frame
+			if mode == 0 and scoop == 0:
+				var desktop := page.size
+				page.get_tree().root.content_scale_size = Vector2i(640, 360)
+				for frame: int in 4:
+					await page.get_tree().process_frame
+				if desktop.x <= 1070 or page.size.x >= 650 or not page._buttons[1].has_focus():
+					return "Resizing did not reach phone size with focus intact."
+				for key: Button in page._buttons + [page._back]:
+					if not key.is_visible_in_tree() or not page.get_rect().encloses(key.get_global_rect()):
+						return "Clipped %s after shrinking the window." % key.text
 			if page._stage != "rock" or not page.get_rect().encloses(page._panel.get_global_rect()):
 				return "Missing or oversized controls."
 			if scoop == 0:
@@ -408,8 +486,10 @@ func _buttons(page: GritSieveUI, mode: int) -> String:
 					page._process(page._row.beat)
 				await page.get_tree().process_frame
 			for step: int in range(page._step, page._row.rocks):
-				var key := page._buttons[page._row.moves[page._index()]]
-				key.grab_focus()
+				var move: int = page._row.moves[page._index()]
+				var key := page._buttons[move]
+				if scoop != 0 and not _aim(page, move):
+					return "The pad could not reach " + key.text
 				input._press(key, ["mouse", "key", "pad"][scoop])
 				if page._step != step + 1 or page._settle <= 0 or page._spring != (scoop * page._row.rocks + step == page._row.spring):
 					return "Lost a rock or spring."
@@ -420,7 +500,8 @@ func _buttons(page: GritSieveUI, mode: int) -> String:
 			page._press((hit + 1) % 3)
 			if page._stars != scoop:
 				return "A pebble counted."
-			page._buttons[hit].grab_focus()
+			if not _aim(page, hit):
+				return "The pad could not reach the star."
 			input._press(page._buttons[hit], "pad")
 	if page._pending or page._picks != SieveRound.answer(page._row) or not page._back.has_focus() or "Earthworks" not in page._hint.text:
 		return "Wrong finish. " + page._hint.text

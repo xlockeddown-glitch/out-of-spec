@@ -15,7 +15,7 @@ func _ready() -> void:
 		add_child(_piles.back())
 	for changed: Signal in [GameState.grit_sieve_changed, GameState.world_seed_changed, GameState.farm_loaded,
 			GameState.terrain_changed, GameState.structures_changed, GameState.stone_changed, GameState.crops_changed,
-			GameState.nails_changed, GameState.well_changed]:
+			GameState.nails_changed, GameState.well_changed, GameState.boulders_changed]:
 		changed.connect(refresh)
 	refresh()
 

@@ -41,24 +41,16 @@ func start(slot: int, day: int) -> void:
 		close.call_deferred(SieveRound.LATER)
 		return
 	for changed: Signal in [GameState.terrain_changed, GameState.stone_changed, GameState.structures_changed,
-			GameState.crops_changed, GameState.nails_changed, GameState.well_changed]:
+			GameState.crops_changed, GameState.nails_changed, GameState.well_changed, GameState.boulders_changed]:
 		changed.connect(_site_changed)
 	GameState.world_seed_changed.connect(close)
 	_axes = {JOY_AXIS_LEFT_X: int(signf(Pads.left_stick().x)), JOY_AXIS_LEFT_Y: int(signf(Pads.left_stick().y))}
 	var center := _panel.get_parent() as CenterContainer
 	center.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	if size.x > 1070:
-		center.anchor_right = FieldPhoneHUD.left_anchor(size)
-	var small := size.y < 480 or size.x < 650
-	_panel.custom_minimum_size = Vector2(minf(740, size.x * center.anchor_right - 14), minf(520, size.y - 12))
-	_panel.add_theme_stylebox_override(&"panel", ScopeTheme.box(PaperPanel.PAPER, NotebookPaper.CLOTH, 5, 19, 12 if small else 20))
 	var stack := _track.get_parent() as VBoxContainer
-	stack.add_theme_constant_override(&"separation", 7 if small else 12)
 	_title.add_theme_font_override(&"font", NotebookUI.hand_font())
-	_title.add_theme_font_size_override(&"font_size", 20 if small else 30)
 	_title.add_theme_color_override(&"font_color", PaperPanel.STAMP)
 	_hint.add_theme_color_override(&"font_color", INK)
-	_hint.add_theme_font_size_override(&"font_size", 16 if small else 21)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_track.focus_mode = FOCUS_NONE
 	_track.custom_minimum_size.y = 60
@@ -72,14 +64,28 @@ func start(slot: int, day: int) -> void:
 	stack.add_child(keys)
 	for i: int in 3:
 		var key := PaperPanel.button("", _press.bind(i))
-		key.custom_minimum_size.y = 38 if small else 52
-		key.add_theme_font_size_override(&"font_size", 16 if small else 22)
 		key.add_theme_stylebox_override(&"normal", ScopeTheme.box(MINT if i != 1 else PaperPanel.BACKDROP, INK, 2, 11, 6))
 		keys.add_child(key)
 		key.focus_neighbor_top = key.get_path_to(_back)
 		_buttons.append(key)
 	_back.focus_neighbor_bottom = _back.get_path_to(_buttons[1])
+	resized.connect(_fit)
+	_fit()
 	_request()
+
+func _fit() -> void:
+	var center := _panel.get_parent() as CenterContainer
+	center.anchor_right = FieldPhoneHUD.left_anchor(size) if size.x > 1070 else 1.0
+	var small := size.y < 480 or size.x < 650
+	_panel.custom_minimum_size = Vector2(minf(740, size.x * center.anchor_right - 14), minf(520, size.y - 12))
+	_panel.add_theme_stylebox_override(&"panel", ScopeTheme.box(PaperPanel.PAPER, NotebookPaper.CLOTH, 5, 19, 12 if small else 20))
+	var stack := _track.get_parent() as VBoxContainer
+	stack.add_theme_constant_override(&"separation", 7 if small else 12)
+	_title.add_theme_font_size_override(&"font_size", 20 if small else 30)
+	_hint.add_theme_font_size_override(&"font_size", 16 if small else 21)
+	for key: Button in _buttons:
+		key.custom_minimum_size.y = 38 if small else 52
+		key.add_theme_font_size_override(&"font_size", 16 if small else 22)
 
 func _site_changed() -> void:
 	if _pending and not _closed and (not FarmBorders.ground_known(GameState.world_seed) or GritSieve.place(GameState, _slot, _day) != _at):

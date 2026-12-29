@@ -2096,12 +2096,12 @@ func _init() -> void:
 	for changed: Signal in [terrain_changed, stone_changed, structures_changed, crops_changed, farm_loaded, world_seed_changed]:
 		changed.connect(func() -> void: tray_site = Vector2.ZERO)
 		changed.connect(func() -> void: _pit_known = false)
-	for changed: Signal in [terrain_changed, stone_changed, structures_changed, crops_changed, well_changed]:
+	for changed: Signal in [structures_changed, stone_changed, boulders_changed, terrain_changed]:
+		changed.connect(_mark_npc_detours_dirty)
+	for changed: Signal in [terrain_changed, stone_changed, structures_changed, crops_changed, well_changed, boulders_changed]:
 		changed.connect(_check_knock_sites)
 	for changed: Signal in [terrain_changed, stone_changed, structures_changed]:
 		changed.connect(_clear_counter_ore)
-	for changed: Signal in [structures_changed, stone_changed, boulders_changed, terrain_changed]:
-		changed.connect(_mark_npc_detours_dirty)
 	for changed: Signal in [farm_loaded, world_seed_changed]:
 		changed.connect(_start_npc_detours_over)
 
@@ -21262,18 +21262,19 @@ func grit_finish(ticket: int, picks: int, player_id: String = "") -> Dictionary:
 		return {"ok": false, "reason": "Check the pieces in your sieve."}
 	if Time.get_ticks_msec() < turn.from:
 		return {"ok": false, "reason": "Let the grit settle first."}
+	var good := "crystal_ore" if turn.rarity in ["rare", "legendary"] else "stone"
+	var problem := TradeRules.room_problem(self, good, 1)
+	if problem != "":
+		return {"ok": false, "reason": problem}
 	_grit_turns.erase(who)
 	grit_sieve = KnockStones.today(grit_sieve, turn.day)
 	grit_sieve.day = turn.day
 	var done: Dictionary = grit_sieve.get_or_add("done", {})
 	done.get_or_add(who, []).append(turn.slot)
-	var good := "crystal_ore" if turn.rarity in ["rare", "legendary"] else "stone"
-	var full := TradeRules.room_problem(self, good, 1) != ""
-	var answer := {"ok": true, "ticket": ticket, "full": full, "good": good}
+	var answer := {"ok": true, "ticket": ticket, "full": false, "good": good}
 	_grit_answers[who] = {"ticket": ticket, "picks": picks, "answer": answer}
-	if not full:
-		TradeRules._add(self, good, 1)
-		TradeRules._announce(self, good)
+	TradeRules._add(self, good, 1)
+	TradeRules._announce(self, good)
 	var before := skill_xp("earthworks", who)
 	_award_xp("grit_" + turn.rarity, who)
 	answer.xp = skill_xp("earthworks", who) - before

@@ -3,6 +3,7 @@ extends RefCounted
 
 const COUNT := 4
 const RADIUS_M := 0.9
+const NPC_GAP_M := 3.0
 static var _traffic: Dictionary[Vector2i, bool] = {}
 static var _ground: FarmBorders.Taken
 static var _banks: Array[Vector2] = []
@@ -16,7 +17,7 @@ static func _routes() -> void:
 		var points := NpcRounds.route_points(id)
 		for i: int in points.size():
 			if points[i].zone == NpcRounds.FARM and points[i - 1].zone == NpcRounds.FARM:
-				SurfaceScatter._mark_lane(_traffic, points[i - 1].at, points[i].at, 3.0)
+				SurfaceScatter._mark_lane(_traffic, points[i - 1].at, points[i].at, NPC_GAP_M)
 	var stops: Array[Vector3] = []
 	for id: String in RoverAutopilot.stop_ids():
 		stops.append(RoverAutopilot.stop_position(id))
@@ -105,6 +106,15 @@ static func spots(world: int, day: int) -> Array[Vector2]:
 	_day = day
 	return _spots
 
+# A building can move a walk after the day's sites have been dealt.
+static func _on_detour(farm: Node, at: Vector2) -> bool:
+	for id: String in NpcRounds.ids():
+		for line: PackedVector2Array in farm.npc_detour(id).get("legs", {}).values():
+			for i: int in range(1, line.size()):
+				if BiomeData.segment_gap(at, line[i - 1], line[i]) < NPC_GAP_M:
+					return true
+	return false
+
 static func place(farm: Node, slot: int, day: int) -> Vector2:
 	var sites := spots(farm.world_seed, day)
 	var paths := SurveyNails.paths(farm)
@@ -113,6 +123,6 @@ static func place(farm: Node, slot: int, day: int) -> Vector2:
 		var at := sites[i]
 		var cell := Terrain.cell_at(at)
 		if cell in paths and OldShapes.open(farm, at) and not WellRig.on_pad(farm.well_state, cell) \
-				and not nails.any(func(p: Vector2) -> bool: return p.distance_to(at) < 4):
+				and not nails.any(func(p: Vector2) -> bool: return p.distance_to(at) < 4) and not _on_detour(farm, at):
 			return at
 	return Vector2.INF
