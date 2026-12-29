@@ -297,3 +297,124 @@ static func _arm(k: RoundKit) -> void:
 	k.can(0.082, 0.064, 0.384, HONEY, Vector3(0.214, 0.091, -0.145), Vector3(90, 21, 0), 10)
 	k.ball(Vector3(0.189, 0.17, 0.178), IRON, Vector3(0.322, 0.085, 0.195), Vector3.ZERO, 10)
 	k.ring(0.082, 0.019, LEATHER, Vector3(0.232, 0.103, -0.095), Vector3(90, 21, 0), 10)
+
+
+## The south face of row 12 and the east face of column 6. Keep the feet in the
+## strip a walker's center cannot enter. Only the high brackets reach into the yard.
+static func add_wall_fittings(parent: Node3D) -> void:
+	RoundKit.node(parent, "ShiftPegs", "mine_shift_pegs", _pegs, Vector3(-15, 0, 21.95), Vector3(0, 90, 0))
+	RoundKit.node(parent, "LunchShelf", "mine_lunch_shelf", _shelf, Vector3(-5.45, 0, 6))
+
+
+static func _uprights(k: RoundKit, spacing: float, top: float) -> void:
+	for x: float in [-spacing, spacing]:
+		k.box(Vector3(0.244, 0.274, 0.076), IRON, Vector3(x, 0.137, 0.246), Vector3.ZERO, 0.03)
+		k.box(Vector3(0.199, 1.84, 0.062), WOOD, Vector3(x, 1.115, 0.246), Vector3.ZERO, 0.026)
+		for y: float in [0.369, 1.764]:
+			k.box(Vector3(0.22, 0.092, 0.082), PLUM, Vector3(x, y, 0.246), Vector3.ZERO, 0.032)
+		k.box(Vector3(0.186, 0.195, 0.458), LEATHER, Vector3(x, 1.963, 0.439), Vector3.ZERO, 0.052)
+		k.box(Vector3(0.182, top - 1.94, 0.154), WOOD, Vector3(x, (top + 1.94) * 0.5, 0.483))
+		k.can(0.047, 0.038, 0.048, COPPER, Vector3(x, 1.963, 0.652), FRONT, 8)
+
+
+static func _pegs(k: RoundKit) -> void:
+	_uprights(k, 0.61, 3.06)
+	k.box(Vector3(2.98, 0.291, 0.174), HONEY, Vector3(0, 2.935, 0.612), Vector3.ZERO, 0.076)
+	k.box(Vector3(3.07, 0.088, 0.238), LEATHER, Vector3(0, 3.076, 0.614))
+	for x: float in [-1.219, -0.561, 0.329, 1.103]:
+		k.can(0.052, 0.039, 0.216, LEATHER, Vector3(x, 2.931, 0.665), FRONT, 9)
+		k.ball(Vector3(0.121, 0.119, 0.09), COPPER, Vector3(x, 2.931, 0.875), Vector3.ZERO, 9)
+		k.frame = RoundKit.pose(Vector3(x, 2.931, 0.788))
+		if x < -1 or x > 1:
+			_lantern(k)
+		elif x < 0:
+			_coat(k)
+		else:
+			_rope(k)
+		k.frame = Transform3D.IDENTITY
+
+
+## Three turns of thick line pulled in at the top. The frayed tail tucks into the bundle.
+static func _rope(k: RoundKit) -> void:
+	for i: int in 3:
+		var path: Array[Vector3] = []
+		for j: int in 21:
+			var angle: float = 0.129 + (TAU - 0.258) * j / 20.0
+			path.append(Vector3((0.196 + 0.04 * i) * sin(angle), (0.28 + 0.028 * i) * (cos(angle) - 1.0) + 0.054,
+				0.016 * i + sin(angle * 2.0) * 0.017))
+		k.tube(path, 0.029, TWINE if i != 1 else HONEY, 7)
+	k.box(Vector3(0.151, 0.095, 0.131), LEATHER, Vector3(0, 0.052, 0.015))
+	k.tube([Vector3(0.203, -0.33, 0.024), Vector3(0.145, -0.57, 0.094),
+		Vector3(0.077, -0.694, 0.121), Vector3(0.105, -0.796, 0.102)], 0.029, TWINE, 7)
+	k.ball(Vector3(0.083, 0.106, 0.086), HONEY, Vector3(0.098, -0.755, 0.108), Vector3.ZERO, 7)
+
+
+## Unlit night lamps. A wire bail takes the weight, the ribs protect the milk glass.
+static func _lantern(k: RoundKit) -> void:
+	k.tube([Vector3(-0.108, -0.304, 0), Vector3(-0.097, -0.046, 0), Vector3(-0.052, 0.047, 0),
+		Vector3(0.052, 0.047, 0), Vector3(0.097, -0.046, 0), Vector3(0.108, -0.304, 0)], 0.018, IRON, 7)
+	k.lathe([Vector2(0, -0.716), Vector2(0.111, -0.716), Vector2(0.156, -0.674),
+		Vector2(0.154, -0.615), Vector2(0.107, -0.588), Vector2(0.135, -0.511), Vector2(0.118, -0.372),
+		Vector2(0.171, -0.354), Vector2(0.167, -0.324), Vector2(0.082, -0.253), Vector2(0, -0.25)],
+		[IRON, PLUM, CLAY, COPPER, TWINE, LINEN, IRON, COPPER, CLAY, PLUM], Vector3.ZERO, Vector3.ZERO, 12)
+	for x: float in [-0.076, 0.076]:
+		k.tube([Vector3(x, -0.651, 0.096), Vector3(x, -0.525, 0.135), Vector3(x, -0.34, 0.119)], 0.013, LEATHER)
+	k.can(0.041, 0.032, 0.052, COPPER, Vector3(0, -0.646, 0.125), FRONT, 7)
+
+
+## A folded work coat, with flutes widening into the hem and one mended sleeve.
+static func _coat(k: RoundKit) -> void:
+	k.tube([Vector3(-0.064, -0.135, 0), Vector3(-0.05, 0.051, 0),
+		Vector3(0.05, 0.051, 0), Vector3(0.064, -0.135, 0)], 0.021, TWINE, 7)
+	var rows: Array[PackedVector3Array] = []
+	for p: Vector3 in [Vector3(0, -0.947, 0), Vector3(0.257, -0.952, 0.119), Vector3(0.266, -0.888, 0.128),
+			Vector3(0.206, -0.518, 0.112), Vector3(0.235, -0.273, 0.135), Vector3(0.189, -0.167, 0.115),
+			Vector3(0.093, -0.124, 0.096), Vector3(0, -0.121, 0)]:
+		var row := PackedVector3Array()
+		for j: int in 20:
+			var a: float = TAU * j / 20.0
+			var fold: float = sin(6.0 * a + p.y) * p.z
+			row.append(Vector3(cos(a) * p.x, p.y + fold * 0.111, 0.041 + p.z * sin(a) + fold * 0.139))
+		rows.append(row)
+	k.skin(rows, [PINE, TWINE, SAGE, SAGE, PINE, SAGE, PINE])
+	k.rod(Vector3(0, -0.931, 0.162), Vector3(0, -0.232, 0.163), 0.023, PINE)
+	for side: float in [-1.0, 1.0]:
+		k.tube([Vector3(side * 0.133, -0.232, 0.029), Vector3(side * 0.256, -0.334, 0.042),
+			Vector3(side * 0.307, -0.533, 0.082), Vector3(side * 0.287, -0.736, 0.14)], 0.106, PINE, 10, 0.742)
+		k.can(0.087, 0.093, 0.089, TWINE, Vector3(side * 0.287, -0.773, 0.143), Vector3(-14, 0, 0), 10)
+		k.ball(Vector3(0.228, 0.119, 0.144), LINEN, Vector3(side * 0.093, -0.219, 0.127), Vector3(0, 0, side * 34), 10)
+		k.box(Vector3(0.131, 0.146, 0.069), PINE, Vector3(side * 0.123, -0.714, 0.139), Vector3(0, 0, side * 8))
+	for i: int in 3:
+		k.ball(Vector3(0.055, 0.055, 0.035), COPPER, Vector3(0, -0.37 - i * 0.151, 0.191), Vector3.ZERO, 8)
+	k.ball(Vector3(0.155, 0.143, 0.07), CLAY, Vector3(0.301, -0.54, 0.16), Vector3.ZERO, 9)
+	_flower(k, Vector3(0.301, -0.54, 0.19), 0.054)
+
+
+## A pair of returned pipes and the lunch shelf the crew fitted across the brackets.
+static func _shelf(k: RoundKit) -> void:
+	_uprights(k, 0.51, 2.76)
+	k.box(Vector3(1.983, 0.145, 0.46), HONEY, Vector3(0, 2.072, 0.711), Vector3.ZERO, 0.082)
+	k.box(Vector3(1.905, 0.092, 0.059), LEATHER, Vector3(0, 2.123, 0.938))
+	for i: int in 2:
+		var y: float = 2.661 + 0.189 * i
+		k.tube([Vector3(-0.77, y, 0.479), Vector3(-0.77, y, 0.655), Vector3(-0.69, y, 0.731),
+			Vector3(0.69, y, 0.731), Vector3(0.77, y, 0.655), Vector3(0.77, y, 0.479)], 0.063, CLAY if i == 1 else STEEL, 10)
+		for side: float in [-1.0, 1.0]:
+			k.can(0.092, 0.092, 0.078, COPPER, Vector3(side * 0.51 - 0.039, y, 0.731), ACROSS, 9)
+	for x: float in [-0.77, 0.77]:
+		k.box(Vector3(0.191, 0.37, 0.133), IRON, Vector3(x, 2.747, 0.508))
+	k.box(Vector3(1.704, 0.137, 0.138), LEATHER, Vector3(0, 2.794, 0.547))
+	# A packed tin with the same flower as the gear below.
+	k.box(Vector3(0.562, 0.217, 0.321), PLUM, Vector3(-0.407, 2.247, 0.724), Vector3.ZERO, 0.096)
+	k.box(Vector3(0.589, 0.076, 0.341), LINEN, Vector3(-0.407, 2.358, 0.724), Vector3.ZERO, 0.1)
+	k.tube([Vector3(-0.524, 2.38, 0.724), Vector3(-0.489, 2.467, 0.724),
+		Vector3(-0.325, 2.467, 0.724), Vector3(-0.29, 2.38, 0.724)], 0.021, HONEY, 8)
+	_flower(k, Vector3(-0.407, 2.25, 0.884), 0.061)
+	# A flask and an enamel cup left beside it.
+	k.lathe([Vector2(0, 0), Vector2(0.089, 0), Vector2(0.119, 0.031), Vector2(0.12, 0.304),
+		Vector2(0.085, 0.359), Vector2(0.086, 0.426), Vector2(0, 0.431)],
+		[PINE, LEATHER, SAGE, TWINE, COPPER, LINEN], Vector3(0.119, 2.14, 0.736), Vector3.ZERO, 12)
+	k.lathe([Vector2(0, 0), Vector2(0.093, 0), Vector2(0.116, 0.035), Vector2(0.129, 0.199),
+		Vector2(0.11, 0.203), Vector2(0.098, 0.045), Vector2(0, 0.04)],
+		[IRON, WOOD, CLAY, LINEN, TWINE, LEATHER], Vector3(0.467, 2.139, 0.736), Vector3.ZERO, 14)
+	k.ring(0.076, 0.022, LINEN, Vector3(0.607, 2.25, 0.737), FRONT, 12)
