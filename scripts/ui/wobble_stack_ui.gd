@@ -37,8 +37,6 @@ func start(slot: int, day: int, at: Vector3) -> void:
 	_slot = slot
 	_day = day
 	_at = at
-	_began = Time.get_ticks_msec()
-	_xp = GameState.skill_xp("spelunking", GameState.local_player_id)
 	add_child(_sound)
 	var compact := size.y < 480 or size.x < 650
 	var center := _panel.get_parent() as CenterContainer
@@ -83,6 +81,10 @@ func start(slot: int, day: int, at: Vector3) -> void:
 
 func _start_turn() -> void:
 	_watch = ""
+	_turn = {}
+	_fall = 0
+	_began = Time.get_ticks_msec()
+	_xp = GameState.skill_xp("spelunking", GameState.local_player_id)
 	_pending = true
 	_cancel_args = [_page_id]
 	_send(&"wobble_start", [_slot, _day, MinigameSettings.mode(), _page_id])
@@ -101,8 +103,9 @@ func _spectate() -> void:
 			_count.text = "6 / 6"
 		else:
 			_tower.heap()
+			_count.text = "0 / 6"
 		_hint.text = "Your friend's turn is over."
-		_keys(false, "My turn" if _can_play() else "")
+		_keys(false, "My turn" if _can_play() else "", false)
 		return
 	_count.text = "%d / 6" % play.height
 	_tower.stack(play.height + int(play.lean != 0), play.lean * 0.19)
@@ -110,8 +113,6 @@ func _spectate() -> void:
 	if play.lean:
 		_hint.text = "Push left to help!" if play.lean > 0 else "Push right to help!"
 	_keys(play.lean != 0, "My turn" if _can_play() else "", false)
-	if get_viewport().gui_get_focus_owner() == null:
-		_track.grab_focus()
 
 func _help(side: int) -> void:
 	if not side:
@@ -175,11 +176,10 @@ func _keys(push: bool, drop: String, focus: bool = true) -> void:
 	_right.visible = push
 	_drop.visible = drop != ""
 	_drop.text = drop
-	if focus:
-		if _drop.visible:
-			_drop.grab_focus()
-		else:
-			_track.grab_focus()
+	if focus and _drop.visible:
+		_drop.grab_focus()
+	elif focus or get_viewport().gui_get_focus_owner() == null:
+		_track.grab_focus()
 
 func _send(action: StringName, args: Array) -> void:
 	_waiting = true
@@ -197,7 +197,7 @@ func _send(action: StringName, args: Array) -> void:
 		if not lost and reply.reason == WobbleStack.OVER:
 			_pending = false
 			_retry = []
-			_keys(false, "")
+			_keys(false, "Start over" if _can_play() else "")
 		else:
 			_keys(false, "Check again" if lost else "Try again")
 	elif action == &"wobble_finish":
@@ -249,6 +249,8 @@ func _press(side: int) -> void:
 		_help(side)
 		return
 	if not _pending:
+		if not _won and _drop.visible and not side:
+			_start_turn()
 		return
 	if _retry:
 		if side == 0:
@@ -298,7 +300,7 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") or event.is_action_pressed(&"ui_accept"):
 		if _rest or not _close.has_focus():
 			accept_event()
-			_press(0)
+			_press(-1 if _left.has_focus() else (1 if _right.has_focus() else 0))
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed and _track.get_global_rect().has_point(event.position):
 		accept_event()
 		_press(0)
@@ -313,7 +315,9 @@ func _process(_delta: float) -> void:
 	_rest = _rest and Pads.is_anything_down()
 	var now := Time.get_ticks_msec()
 	var who := GameState.local_player_id
-	if _day != GameClock.get_day_index() or not GameState._at_stack(who, _slot, _at) or (_pending and now - _began >= WobbleStack.WAIT * 1000):
+	var foot: Variant = GameState.tunnel_actor(who, Vector3.INF)
+	if _day != GameClock.get_day_index() or not CoopWalkers.is_in_zone(who, WobbleStack.ZONES[_slot]) or foot == null \
+			or _at.distance_to(foot) > WobbleStack.REACH or (_pending and now - _began >= WobbleStack.WAIT * 1000):
 		close("The stones can wait." if _pending else "")
 	elif not _watch.is_empty():
 		_spectate()

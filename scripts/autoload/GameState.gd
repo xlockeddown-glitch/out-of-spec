@@ -21399,6 +21399,10 @@ func _prune_stacks() -> void:
 				or not _at_stack(who, turn.slot, turn.at):
 			wobble_cancel(turn.ticket, who)
 
+func _stack_hands_busy(who: String) -> bool:
+	return _walkers().hands_busy(who) or who in _brushing or who in _snow_turns or who in _fish_bites or is_camping(who) \
+		or (who in _pole_steps and Time.get_ticks_msec() - int(_pole_steps[who].t) <= Fishing.STEP_LIMIT_MS)
+
 func wobble_start(slot: int, day: int, mode: int, player_id: String = "", page: int = 0) -> Dictionary:
 	var who := _player(player_id)
 	if FarmCommands.guest or who not in players_present() or (who != HOST_PLAYER_ID and who not in guest_ids.values()):
@@ -21422,7 +21426,7 @@ func wobble_start(slot: int, day: int, mode: int, player_id: String = "", page: 
 		held.page = page
 		held.until = deadline
 		return held.answer.duplicate()
-	if _walkers().hands_busy(who) or who in _brushing or who in _snow_turns or who in _fish_bites or is_camping(who):
+	if _stack_hands_busy(who):
 		return {"ok": false, "reason": "Free your hands first."}
 	var ticket := Time.get_ticks_usec()
 	var answer := {"ok": true, "ticket": ticket, "mode": mode, "level": skill_level("spelunking", who),
@@ -21448,7 +21452,7 @@ func wobble_help(builder: String, ticket: int, step: int, side: int, player_id: 
 	_prune_stacks()
 	var turn: Dictionary = _stack_turns.get(builder, {})
 	if FarmCommands.guest or builder == who or who not in players_present() or (who != HOST_PLAYER_ID and who not in guest_ids.values()) \
-			or turn.get("ticket") != ticket or not _at_stack(who, turn.slot, turn.at) or _walkers().hands_busy(who):
+			or turn.get("ticket") != ticket or not _at_stack(who, turn.slot, turn.at) or _stack_hands_busy(who):
 		return {"ok": false, "reason": "Stand by your friend's stack with empty hands."}
 	if turn.get("help") == [who, step, side]:
 		return {"ok": true}

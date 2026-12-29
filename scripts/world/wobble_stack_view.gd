@@ -1,7 +1,7 @@
 class_name WobbleStackView
 extends Node3D
 
-const TONES := [Color("96c7d6"), Color("ffcf8d"), Color("90cec0"), Color("dc9fbd"), Color("b6ace2"), Color("ffac87")]
+const TONES := [Color("96c7d6"), Color("ffcf8e"), Color("90cec0"), Color("dc9fbd"), Color("b6ace2"), Color("ffac87")]
 const CREAM := EggRunsView.CREAM
 const INK := EggRunsView.INK
 const MOSS := Color("7ab15e")
@@ -64,7 +64,7 @@ class Tower extends Node3D:
 			stone.rotation.z = -tilt
 			stone.position = Vector3.UP * 0.107 + Vector3(0, 0.052 + 0.094 * i, 0).rotated(Vector3.BACK, -tilt)
 		sleeper.visible = count == stones.size() and tilt == 0
-		sleeper.position = Vector3(-0.46 * (1 - hop), 0.677 + 0.19 * sin(PI * hop) - 0.56 * (1 - hop) ** 2, 0)
+		sleeper.position = Vector3(-0.46 * (1 - hop), 0.677 + 0.19 * sin(PI * hop) - 0.672 * (1 - hop) ** 2, 0)
 
 var slot: int
 var day: int

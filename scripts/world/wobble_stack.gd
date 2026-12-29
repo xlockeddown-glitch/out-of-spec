@@ -23,6 +23,7 @@ static func place(world: int, day: int, slot: int) -> Vector3:
 static func _choose(world: int, day: int, slot: int) -> Vector3:
 	var zone: String = ZONES[slot]
 	var grid := ZoneDepth.grid_for(0, world, day, zone)
+	var paths := ZoneTrails.tree_of(zone, 0, {}, grid, world)
 	var keep := ZoneScatter.zone_keep_clear(zone, 0, {}, world, day)
 	var props := ZoneScatter.zone_props(zone, 0, world, day)
 	var avoid := ZoneTrails.avoid_points(zone, 0, world, day)
@@ -30,7 +31,7 @@ static func _choose(world: int, day: int, slot: int) -> Vector3:
 	if zone == MineDepth.ZONE:
 		# Only the west lip of the rail bay clears both hatch prompts.
 		var bay := Vector2i(8, 13)
-		if bay not in keep and grid[bay.y][bay.x] == ".":
+		if bay in paths and bay not in keep and grid[bay.y][bay.x] == ".":
 			for z: float in [1.16, -0.97]:
 				var at := TunnelRock.at_in(grid, bay) + Vector3(-0.97, 0, z)
 				if ColonyMine.nearest_hub_hatch(at) == "" and not MineDepth.near_sign(at) and MineDepth.crate_kind_near(at) == "" \
@@ -38,8 +39,7 @@ static func _choose(world: int, day: int, slot: int) -> Vector3:
 					return at
 		return Vector3.INF
 	if zone == ZoneDepth.ZONE:
-		avoid.append(LavaCrawl.hub_position())
-		for cell: Vector2i in LavaHub.SPOTS.values():
+		for cell: Vector2i in LavaHub.SPOTS.values() + [LavaCrawl.HUB_HATCH_CELL, LavaHub.RACK_CELL, LavaHub.BOARD_CELL]:
 			avoid.append(TunnelRock.at_in(grid, cell))
 	else:
 		avoid.append(TunnelRock.at_in(grid, VallesCrawl.HUB_HATCH_CELL))
@@ -53,10 +53,10 @@ static func _choose(world: int, day: int, slot: int) -> Vector3:
 	var first := ZoneDepth.draw(ZoneDepth.stream(world, "ledge", slot, day), 0, cells.size())
 	for i: int in cells.size():
 		var cell := cells[(first + i) % cells.size()]
-		if cell in keep or ZoneScatter._touches(grid, cell, "~"):
+		if cell in keep or cell not in paths or ZoneScatter._touches(grid, cell, "~"):
 			continue
 		var at := TunnelRock.at_in(grid, cell)
-		if zone == ZoneDepth.ZONE and (TunnelRock.POOL.has_point(Vector2(at.x, at.z)) or not LavaHub.nearest(at, [], false).is_empty()):
+		if zone == ZoneDepth.ZONE and TunnelRock.POOL.has_point(Vector2(at.x, at.z)):
 			continue
 		if _clear(at, avoid, ZoneDepth.REACH_M + REACH) and _clear(at, trail, 1.25):
 			return at
@@ -90,7 +90,7 @@ static func stone(world: int, day: int, slot: int, index: int, level: int, mode:
 	var base := ZoneDepth.stream(world, "swing", slot, day)
 	var shape := (index + ZoneDepth.draw(base, 0, HEIGHT)) % HEIGHT
 	var wide := (22 + mini(level, 40) / 2 - (6 if shape == 1 else 0)) * MinigameSettings.sweet_factor(mode)
-	var crossing := roundi((2700 + ZoneDepth.draw(base, index + 1, 501)) / MinigameSettings.speed_factor(mode))
+	var crossing := roundi((3150 + ZoneDepth.draw(base, index + 1, 501)) / MinigameSettings.speed_factor(mode))
 	return {"side": 1 - 2 * ZoneDepth.draw(base, index + 8, 2), "shape": shape, "wide": roundi(wide), "crossing": crossing}
 
 # Signed percentage of the swing. The host replays the release time, never
