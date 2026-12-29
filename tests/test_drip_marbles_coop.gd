@@ -22,8 +22,12 @@ func test_guest_and_late_join() -> String:
 func _friends(farm: GameStateScript, guest: Node) -> String:
 	var who: String = guest.commands.state.local_player_id
 	farm.walk_areas[MINE] = {"levers": ["l0"]}
-	while DripMarbles.place(farm, 0, GameClock.get_day_index()) != Vector2i(8, 2):
+	for wait: int in 60:
+		if DripMarbles.place(farm, 0, GameClock.get_day_index()) == Vector2i(8, 2):
+			break
 		GameClock.elapsed_days += 1.0
+	if DripMarbles.place(farm, 0, GameClock.get_day_index()) != Vector2i(8, 2):
+		return "No day put the bowl at (8, 2)."
 	var day := GameClock.get_day_index()
 	var at := _bowl(farm)
 	var args := [0, day, Mode.SHARP, -14]

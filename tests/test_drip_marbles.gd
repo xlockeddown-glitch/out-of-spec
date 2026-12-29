@@ -75,6 +75,7 @@ func _places(scene: WalkAreaScene) -> String:
 		return "The friend's crouch missed its start or end."
 	var sites: Dictionary = DripMarbles.SITES[view.slot]
 	var seen := {}
+	var shares := {}
 	for day: int in range(1, 41):
 		if day == 21 and area.id == MineCrawl.ID:
 			GameState.walk_areas[area.id] = {"levers": ["l0"]}
@@ -102,10 +103,13 @@ func _places(scene: WalkAreaScene) -> String:
 			var problem := _art(scene)
 			if problem != "":
 				return "%s %s: %s" % [area.id, cell, problem]
-			var share := _offered(scene)
-			if share < 10:
-				return "%s %s: its prompt shows on only %d%% of the floor beside it." % [area.id, cell, share]
 			seen[cell] = true
+		# Again for each meeting layout, whose own prompt may win the same floor.
+		var layout := [cell, scene.cave_meeting.meeting.get("cell")]
+		if not shares.has(layout):
+			shares[layout] = _offered(scene)
+			if shares[layout] < 10:
+				return "%s %s: its prompt shows on only %d%% of the floor beside it." % [area.id, cell, shares[layout]]
 		# Try both sides of the walking line, inside the capsule clearance.
 		var offered := false
 		for x: float in [-0.64, 0.0, 0.64]:
