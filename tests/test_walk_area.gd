@@ -208,6 +208,7 @@ func test_entering_and_leaving_keeps_the_rover_as_parked() -> String:
 	var mine := (load(SceneSwitcher.MINE_SCENE) as PackedScene).instantiate() as ColonyMine
 	root.add_child(mine)
 	var live := Transform3D(Basis(Vector3.UP, -1.2), MineCrawl.hub_position())
+	expected[GameState.TUNNEL_ROVER] = live
 	mine._rover.global_transform = live
 	mine._prepare_crawl()
 	mine.free()
@@ -218,6 +219,8 @@ func test_entering_and_leaving_keeps_the_rover_as_parked() -> String:
 	scene.change_scene = func(path: String) -> void: exits.append(path)
 	if not ZoneDepth.arrive_pending or ZoneDepth.arrive_at != live:
 		problem = "begin must leave the live rover pose for the scene it returns to."
+	elif WalkAreaScene.parked_on_entry != live or GameState.rover_transforms != expected:
+		problem = "The host must park the live rover before the crawl records its pose."
 	if problem == "" and scene.area.id != MineCrawl.ID:
 		problem = "The scene must build the mine crawl."
 	if problem == "" and scene.walker.moon != MoonGravity.MARS:
@@ -230,7 +233,7 @@ func test_entering_and_leaving_keeps_the_rover_as_parked() -> String:
 		if exits != [SceneSwitcher.MINE_SCENE]:
 			problem = "The hatch must exit to the Colony Mine scene: %s" % [exits]
 		elif GameState.rover_zone != MineDepth.ZONE or GameState.rover_transforms != expected:
-			problem = "The rover's zone and pose must be untouched."
+			problem = "The rover must stay parked at the hatch."
 	scene.free()
 	mine = (load(SceneSwitcher.MINE_SCENE) as PackedScene).instantiate() as ColonyMine
 	root.add_child(mine)

@@ -948,6 +948,11 @@ func note_hatch(player_id: String, area_id: String) -> void:
 	_by_hatch[player_id] = entry
 
 
+## The way out took this player home instead of back through the hatch.
+func forget_hatch(player_id: String) -> void:
+	_by_hatch.erase(player_id)
+
+
 ## Back up a hatch: on foot where they went in, if the trip rover is still on that level
 ## and they are too. Otherwise they are aboard, as anyone is.
 func back_from_hatch(player_id: String, now: int = Time.get_ticks_msec()) -> void:
