@@ -109,6 +109,7 @@ static func _skin(area: WalkArea) -> ShaderMaterial:
 	made.set_shader_parameter("warp_m", 0.0)
 	made.set_shader_parameter("lift_m", 0.0)
 	made.set_shader_parameter("painted", 1.0)
+	made.set_shader_parameter("soft", 0.0 if area.id == WhiteWalk.ID else 1.0)
 	# Dark rock gets more of the painted light, so the ways between the walls read without a lamp.
 	var floor_tint: Color = area.look.get("floor", area.theme.get("floor", WalkAreaScene.FLOOR_COLOR))
 	made.set_shader_parameter("painted_gain", clampf(0.17 / maxf(0.02, floor_tint.srgb_to_linear().get_luminance()), 1.9 if area.id in PLATED else 1.0, 2.4))
@@ -263,6 +264,11 @@ func _rock_field(cells: Array[Vector2i], tops: PackedFloat32Array) -> void:
 		_measure()
 	var broad: FastNoiseLite = MoonGround._noise(71, 0.09)
 	var lumps: FastNoiseLite = MoonGround._noise(72, 0.32)
+	var swell: FastNoiseLite = MoonGround._noise(927, 0.23)
+	swell.fractal_type = FastNoiseLite.FRACTAL_NONE
+	var open: bool = _open_rock(_area)
+	var soft: bool = _area.id != WhiteWalk.ID
+	var shoulders := PackedInt32Array()
 	var row: int = _wide * SIDES + 1
 	var corner: Vector3 = _area.cell_to_world(Vector2i.ZERO) - Vector3(1, 0, 1) * WalkArea.CELL_M * 0.5
 	var slot := PackedInt32Array()
@@ -304,17 +310,29 @@ func _rock_field(cells: Array[Vector2i], tops: PackedFloat32Array) -> void:
 				at.y = clampf(form / 14.0 - RELIEF_M * 0.5, -RELIEF_M, 0.0)
 				var light: float = form
 				var tint: Color
+				var belly: float = 0.0
 				if walled:
 					var up: float = smoothstep(0.0, RISE_M, away - 0.16 * clampf(0.5 + small, 0.0, 1.0))
 					var high: float = _top_at(tops, at - corner) * (1.0 + 0.3 * small + 0.25 * big)
+					if open:
+						# A broad shoulder rolls up to the old crown at the cell's middle.
+						belly = swell.get_noise_2d(at.x, at.z)
+						var t: float = clampf(away / (WalkArea.CELL_M * 0.5), 0.0, 1.0)
+						up = smoothstep(0.0, 1.0, t + (0.16 + 0.65 * belly) * t * (1.0 - t))
 					at.y = lerpf(at.y, high, up)
-					if not _open_rock(_area):
+					if not open:
 						at.y -= 2.0 * pow(maxf(0.0, away - 1.3), 2.0)
 					else:
 						# The rock's far side comes down to below the floor, however high it stands: no gap under it.
 						at.y = lerpf(at.y, FOOT_M * (1.0 + small), pow(clampf((away - 1.25) / 0.75, 0.0, 1.0), 1.6))
 					light = lerpf(form, at.y, up)
-					tint = own.lightened(clampf(0.18 * up + 0.35 * small, 0.0, 0.36)).darkened(0.35 * (1.0 - smoothstep(0.0, 0.5, up)))
+					if soft:
+						if at.y > 0.0:
+							shoulders.append(spot)
+						var crown: float = smoothstep(0.42, 1.0, up)
+						tint = own.lightened(crown * (0.17 + 0.09 * big)).darkened(0.32 * (1.0 - up))
+					else:
+						tint = own.lightened(clampf(0.18 * up + 0.35 * small, 0.0, 0.36)).darkened(0.35 * (1.0 - smoothstep(0.0, 0.5, up)))
 				elif pit:
 					# A bank that holds water has worn back here and there; a dry ledge breaks off where it is marked.
 					var wet: bool = CrawlWater.is_channel(_area, cell)
@@ -334,28 +352,38 @@ func _rock_field(cells: Array[Vector2i], tops: PackedFloat32Array) -> void:
 				if walled and away > 1.99 and _area.id == MaybeYard.ID:
 					at = _rounded(at, cell)
 				elif turn != Vector2i.ZERO:
-					at = _turned(at, cell, turn, away * (1.0 - _broken(away, small)))
+					at = _turned(at, cell, turn, away * (1.0 - _broken(away, belly)))
 				elif face != Vector2i.ZERO:
-					at += Vector3(face.x, 0.0, face.y) * away * _broken(away, small)
+					at += Vector3(face.x, 0.0, face.y) * away * _broken(away, belly)
 				slot[spot] = _verts.size()
 				spots.append(spot)
 				_verts.append(at)
 				_tints.append(tint)
 				seen.append(light)
-	# The light, from the slope of the rougher form.
+	if not shoulders.is_empty():
+		_roll(shoulders, slot, row)
 	for k: int in spots.size():
-		var here: float = seen[k]
 		var spot: int = spots[k]
 		var column: int = spot % row
-		var next: int = slot[spot - 1] if column > 0 else -1
-		var west: float = seen[next - first] if next >= 0 else here
-		next = slot[spot + 1] if column < row - 1 else -1
-		var east: float = seen[next - first] if next >= 0 else here
-		next = slot[spot - row] if spot >= row else -1
-		var north: float = seen[next - first] if next >= 0 else here
-		next = slot[spot + row] if spot + row < slot.size() else -1
-		var south: float = seen[next - first] if next >= 0 else here
-		_normals.append(Vector3(west - east, STEP * 2.0, north - south).normalized())
+		var west: int = slot[spot - 1] if column > 0 else -1
+		var east: int = slot[spot + 1] if column < row - 1 else -1
+		var north: int = slot[spot - row] if spot >= row else -1
+		var south: int = slot[spot + row] if spot + row < slot.size() else -1
+		# One normal per shared point, measured after the outer corners turn.
+		var here: int = first + k
+		if soft and _verts[here].y > 0.0:
+			var across: Vector3 = _verts[east if east >= 0 else here] - _verts[west if west >= 0 else here]
+			var along: Vector3 = _verts[south if south >= 0 else here] - _verts[north if north >= 0 else here]
+			var normal: Vector3 = along.cross(across)
+			if normal.y > 0.00001:
+				_normals.append(normal.normalized())
+				continue
+		# The floor takes its light from the rougher form.
+		var w: float = seen[west - first] if west >= 0 else seen[k]
+		var e: float = seen[east - first] if east >= 0 else seen[k]
+		var n: float = seen[north - first] if north >= 0 else seen[k]
+		var s: float = seen[south - first] if south >= 0 else seen[k]
+		_normals.append(Vector3(w - e, STEP * 2.0, n - s).normalized())
 	var laid: int = _index.size()
 	_index.resize(laid + cells.size() * SIDES * SIDES * 6)
 	for cell: Vector2i in cells:
@@ -383,7 +411,7 @@ func _rock_field(cells: Array[Vector2i], tops: PackedFloat32Array) -> void:
 				_stone(_area.cell_to_world(nook) + out + Vector3.UP * (tops[nook.y * _wide + nook.x] - 0.12), _rng.randf_range(0.42, 0.6), wall_tint.lightened(0.18))
 	for cell: Vector2i in cells:
 		if _wall(_area, cell) and _outer_corner(cell) != Vector2i.ZERO:
-			_corner_stones(cell, _outer_corner(cell), tops[cell.y * _wide + cell.x], wall_tint)
+			_corner_stones(cell, _outer_corner(cell), slot, row, wall_tint)
 	for cell: Vector2i in cells:
 		if not _wall(_area, cell):
 			if _area.char_at(cell) == WalkArea.FLOOR:
@@ -395,6 +423,34 @@ func _rock_field(cells: Array[Vector2i], tops: PackedFloat32Array) -> void:
 			for k: int in 3:
 				var tall: float = (0.55 + float((cell.x + cell.y) % 3) * 0.2) * (1.0 if k == 0 else 0.6)
 				_point(foot + Vector3(0.24 * (k - 1), 0.0, 0.16 * (k % 2)), tall, Vector3(0.28 * (k - 1), 1.0, 0.1).normalized())
+
+
+## Ease the high and low sides of each step toward one another. Keep the floor, the foot
+## below it and the cell centers that carry the room's fittings fixed.
+func _roll(shoulders: PackedInt32Array, slot: PackedInt32Array, row: int) -> void:
+	var rise := PackedFloat32Array()
+	rise.resize(_verts.size())
+	for spot: int in shoulders:
+		var here: int = slot[spot]
+		if _center(spot, row):
+			continue
+		for step: int in [1, row]:
+			if (step == 1 and spot % row == row - 1) or spot + step >= slot.size():
+				continue
+			var next: int = slot[spot + step]
+			if next < 0 or _verts[next].y <= 0.0 or _center(spot + step, row):
+				continue
+			var share: float = clampf((_verts[next].y - _verts[here].y) * 0.16, -0.09, 0.09)
+			rise[here] += share
+			rise[next] -= share
+	for spot: int in shoulders:
+		var here: int = slot[spot]
+		_verts[here].y += rise[here]
+		_tints[here] = _tints[here].darkened(clampf(rise[here] * 1.35, 0.0, 0.22))
+
+
+static func _center(spot: int, row: int) -> bool:
+	return (spot % row) % SIDES == SIDES / 2 and (spot / row) % SIDES == SIDES / 2
 
 
 ## `at` drawn in to a cell's width from the nearest floor: seen from outside, the rock's corners are round.
@@ -450,9 +506,9 @@ func _open_side(cell: Vector2i) -> Vector2i:
 	return found
 
 
-## The share of the way out that has broken off the rock's far side: a ragged foot, not a ruled one.
-static func _broken(away: float, small: float) -> float:
-	return smoothstep(1.0, 2.0, away) * clampf(0.12 + 0.55 * small, 0.0, 0.3)
+## The far side curves in below the crown. Keep successive rows in order.
+static func _broken(away: float, belly: float) -> float:
+	return smoothstep(1.0, 2.0, away) * (0.085 + 0.07 * belly)
 
 
 ## `at` moved in toward the floor's corner until it is `away` from it.
@@ -465,15 +521,17 @@ func _turned(at: Vector3, cell: Vector2i, turn: Vector2i, away: float) -> Vector
 	return Vector3(hub.x + out.x, at.y, hub.z + out.z)
 
 
-## Rock that came off an outer corner and lies against it.
-func _corner_stones(cell: Vector2i, turn: Vector2i, top: float, tint: Color) -> void:
-	var hub: Vector3 = _area.cell_to_world(cell) + Vector3(turn.x, 0.0, turn.y) * WalkArea.CELL_M * 0.5
+## Seat each stone on the fourth arc of the finished slope.
+func _corner_stones(cell: Vector2i, turn: Vector2i, slot: PackedInt32Array, row: int, tint: Color) -> void:
+	var hub: Vector2i = cell * SIDES + (turn + Vector2i.ONE) * (SIDES / 2)
 	for k: int in 3:
-		var way: float = PI * 0.25 + (k - 1.0) * 0.42 + _rng.randf_range(-0.12, 0.12)
+		var side: int = roundi(_rng.randf_range(1.0, 2.0))
+		var offset := Vector2i(side if k == 0 else 4, side if k == 2 else 4)
+		var grid: Vector2i = hub - turn * offset
+		var at: Vector3 = _verts[slot[grid.y * row + grid.x]]
 		var size: float = _rng.randf_range(0.26, 0.5)
-		var far: float = _rng.randf_range(1.36, 1.5)
-		var high: float = lerpf(top, FOOT_M, pow(clampf((far - 1.25) / 0.75, 0.0, 1.0), 1.6))
-		_stone(hub + Vector3(-turn.x * cos(way) * far, high - size * 0.55, -turn.y * sin(way) * far), size, tint.lightened(_rng.randf_range(0.08, 0.24)))
+		at.y -= size * _rng.randf_range(0.54, 0.72)
+		_plump(at, size, tint.lightened(_rng.randf_range(0.08, 0.24)), true)
 
 
 ## The height the walls round `from_corner` stand to, eased from one cell to the next.
@@ -509,7 +567,42 @@ func _loose_stones(cell: Vector2i, tint: Color) -> void:
 		for _k: int in _rng.randi_range(1, 3):
 			var size: float = _rng.randf_range(0.05, 0.13)
 			var at: Vector3 = _area.cell_to_world(cell) + out * (1.0 - _rng.randf_range(0.0, 0.10)) + Vector3(out.z, 0.0, out.x) * _rng.randf_range(-0.85, 0.85)
-			_stone(at - Vector3.UP * 0.03, size, tint.lightened(_rng.randf_range(0.05, 0.25)))
+			var color: Color = tint.lightened(_rng.randf_range(0.05, 0.25))
+			if _area.id == WhiteWalk.ID:
+				_stone(at - Vector3.UP * 0.03, size, color)
+			else:
+				_plump(at - Vector3.UP * 0.03, size, color, false)
+
+
+## A buried waist and a plump shoulder, leaning toward one end. Keep the same
+## two rolls and two rings of six as MoonGround so the banks and cracks stay put.
+func _plump(at: Vector3, size: float, tint: Color, close_base: bool) -> void:
+	var first: int = _verts.size()
+	var turn: float = _rng.randf_range(0.0, TAU)
+	var wide: float = _rng.randf_range(0.9, 1.09)
+	var lean := Vector3(cos(turn), 0, sin(turn)) * 0.16
+	for ring: int in 2:
+		for i: int in 6:
+			var angle: float = turn + TAU * i / 6.0
+			var out := Vector3(cos(angle) * wide, 0, sin(angle) / wide)
+			var reach: float = _rng.randf_range(0.94, 1.04)
+			var p: Vector3 = out * reach * (1.0 if ring == 0 else 0.78)
+			p += lean * (0.5 if ring == 1 else -0.5)
+			p.y = -0.14 if ring == 0 else 0.6 + 0.09 * cos(angle - turn)
+			_verts.append(at + p * size)
+			_normals.append((out.normalized() + Vector3.UP * (0.64 if ring == 1 else -0.14)).normalized())
+			_tints.append(tint if ring == 1 else tint.darkened(0.36))
+	_verts.append(at + (lean + Vector3.UP * 0.96) * size)
+	_normals.append(Vector3.UP)
+	_tints.append(tint.lightened(0.12))
+	for i: int in 6:
+		var a: int = first + i
+		var b: int = first + (i + 1) % 6
+		_index.append_array([a, b, a + 6, b, b + 6, a + 6, a + 6, b + 6, first + 12])
+	if close_base:
+		# A little of the underside can show on a steep bank.
+		for i: int in range(1, 5):
+			_index.append_array([first, first + i + 1, first + i])
 
 
 ## Worn stones along a channel's rim, on the water's side of it: they show where the floor ends.

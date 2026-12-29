@@ -283,24 +283,9 @@ func _meter_rack() -> void:
 	_solid(rack, Vector3(1.0, 1.45, 0.4))
 
 
-## Parts for UmbraStonePlace's separate SurfaceTool batches at the standing stones.
-static func meter_shape(st: SurfaceTool, at: Vector3) -> void:
-	_tube(st, at + Vector3(0, 0, -0.06), at + Vector3(0, 0, 0.06), Vector2(0.13, 0.13), DARK, 12)
-	_tube(st, at + Vector3(0, 0, 0.06), at + Vector3(0, 0, 0.07), Vector2(0.1, 0.1), WHITE, 12)
-	_tube(st, at + Vector3(0, 0, 0.075), at + Vector3(0.05, 0.06, 0.075), Vector2(0.006, 0.006), TAPE_DARK, 4)
-
-
 func _sun_card() -> void:
 	var card: Node3D = _part("SunCard", SUN_CARD_AT)
 	RoundKit.node(card, "Shape", "umbra_card", UmbraLedgeArt.card.bind(card))
-
-
-## A white board on a stand, facing south. `drop` gives the ground's height at (x, z) of the part.
-static func card_shape(st: SurfaceTool, drop: Callable) -> void:
-	for foot: Vector2 in [Vector2(-0.33, 0.03), Vector2(0.33, 0.03), Vector2(0, -0.45)]:
-		_tube(st, Vector3(foot.x, float(drop.call(foot.x, foot.y)) - SUNK_M, foot.y),
-			Vector3(foot.x * 0.8, 1.2, 0.03), Vector2(0.025, 0.025), WOOD, 6)
-	_panel(st, Vector3(0, 0.95, 0.06), Vector2(0.7, 0.55), 0.03, WHITE)
 
 
 ## A prop: it never moves, but it takes a rider to the standing stones (UmbraStone).
@@ -308,20 +293,6 @@ func _society_rover() -> void:
 	var rover: Node3D = _part("SocietyRover", ROVER_AT)
 	RoundKit.node(rover, "Shape", "umbra_rover", UmbraLedgeArt.rover.bind(rover))
 	_solid(rover, ROVER_BODY)
-
-
-## The rover, pointing north. `drop` as for the card.
-static func rover_shape(st: SurfaceTool, drop: Callable) -> void:
-	var along := Basis(Vector3.UP, PI * 0.5)  # A side shape, pushed across the rover.
-	_panel(st, Vector3(0, 0.62, 0), Vector2(2.3, 0.52), 1.2, ROVER_PAINT, along)
-	_panel(st, Vector3(0, 1.08, -0.45), Vector2(1.05, 0.62), 1.05, ROVER_PAINT, along)
-	_panel(st, Vector3(0, 1.14, -0.45), Vector2(0.7, 0.3), 1.08, GLASS, along)
-	for x: float in [-0.72, 0.72]:
-		for z: float in [-0.8, 0.8]:
-			var y: float = float(drop.call(x, z)) + 0.27
-			_tube(st, Vector3(x - 0.13, y, z), Vector3(x + 0.13, y, z), Vector2(0.3, 0.3), DARK, 12)
-	_tube(st, Vector3(0.3, 0.85, 0.75), Vector3(0.3, 1.45, 0.75), Vector2(0.025, 0.025), METAL, 6)
-	_tube(st, Vector3(0.3, 1.45, 0.73), Vector3(0.3, 1.45, 0.78), Vector2(0.16, 0.16), WHITE, 12)
 
 
 ## Four low pegs with tape, and the board that says why nobody digs here. Shown while the camp is hidden.
