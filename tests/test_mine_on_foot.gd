@@ -904,12 +904,13 @@ func _guest_floor(copy: Node, seams: Array[Dictionary], mined: int) -> String:
 		kept[field] = GameState.get(field)
 	for field: String in kept:
 		GameState.set(field, copy.get(field))
+	ZoneDepth.follow(copy.depth_of(copy.local_player_id), copy.world_seed, GameClock.get_day_index(), ZONE)
 	var mine := preload("res://scenes/colony_mine.tscn").instantiate() as ColonyMine
 	(Engine.get_main_loop() as SceneTree).root.add_child(mine)
 	var problem := ""
 	if mine._built_depth != copy.depth_of(copy.local_player_id) or mine._seams != seams:
 		problem = "Guest seams %s differ from the host's %s." % [mine._seams, seams]
-	for i: int in seams.size():
+	for i: int in (seams.size() if problem == "" else 0):
 		var node := mine._depth_props.find_node(seams[i].id)
 		if node == null or TunnelRock.cell_of(node.position) != seams[i].cell or not node.has_node("Deposit"):
 			problem = "Missing or misplaced guest deposit %s." % seams[i].id
