@@ -201,8 +201,10 @@ func _ball(at: Vector3, size: Vector3, color: Color, parent: Node3D = self) -> M
 	var mesh := SphereMesh.new()
 	mesh.radius = 0.5
 	mesh.height = 1.0
-	mesh.radial_segments = 24
-	mesh.rings = 12
+	# Spend the triangles on the fence and flags. The dial dots are only a few pixels across.
+	var dot: bool = size[size.max_axis_index()] < 0.1
+	mesh.radial_segments = 8 if dot else 24
+	mesh.rings = 3 if dot else 12
 	var part: MeshInstance3D = _add(mesh, at, color, parent)
 	part.scale = size
 	return part
@@ -540,14 +542,7 @@ func _bench(at: Vector2) -> void:
 ## Asterisk's pen. The goat stands in it and thinks.
 func _pen(at: Vector2) -> void:
 	var pen: Node3D = _group("GoatPen", at)
-	_can(Vector3(0.0, 0.04, 0.0), 2.4, 2.4, 0.08, MUSTARD.lerp(CREAM, 0.4), pen)
-	for i: int in 14:
-		var out := Vector2.from_angle(TAU * i / 14.0) * 2.55
-		var next := Vector2.from_angle(TAU * (i + 1) / 14.0) * 2.55
-		_box(Vector3(out.x, 0.45, out.y), Vector3(0.2, 0.9, 0.2), CREAM, pen)
-		for up: float in [0.4, 0.72]:
-			var rail: MeshInstance3D = _box(Vector3((out.x + next.x) * 0.5, up, (out.y + next.y) * 0.5), Vector3(0.08, 0.12, out.distance_to(next)), WOOD, pen)
-			rail.rotation.y = atan2(next.x - out.x, next.y - out.y)
+	HullabalooTownArt.pen(pen)
 	_stop(at, 2.7, 3.0)
 	var goat: Node3D = Asterisk.build()
 	var modelled: bool = goat != null
