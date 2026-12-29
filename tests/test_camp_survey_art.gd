@@ -111,3 +111,85 @@ func test_deck_targets() -> String:
 		_check(target.enabled and target.verb == verb and target.hint == Shuttle.text(hint), deck)
 		hub.free()
 	return ", ".join(_errors)
+
+
+## The imported tripod and stake keep their own meshes, measured at 0.1 m per voxel.
+func _model(root: Node3D, old: AABB, limit: int) -> void:
+	var faces := 0
+	var asset := root.get_child(0) as Node3D
+	for piece: MeshInstance3D in asset.find_children("*", "MeshInstance3D", true, false):
+		var points := asset.transform * _mesh(piece, str(asset.name) + "/" + str(piece.name))
+		_bounds(points, old, str(root.name))
+		faces += points.size() / 3
+	_check(faces > 0 and faces <= limit, str(root.name) + " imported triangles " + str(faces))
+
+
+func _paint(pins: SurveyPins, path: String, at: Vector2, half: Vector2) -> PackedVector3Array:
+	var points := _mesh(pins.get_node(path) as MeshInstance3D)
+	for p: Vector3 in points:
+		var d := (Vector2(p.x, p.z) - at).abs() - half
+		var lift := p.y - Terrain.height(Vector2(p.x, p.z), GameState.dug)
+		if d.x > 0.03 or d.y > 0.03 or absf(lift - 0.16) > 0.03:
+			_errors.append("Paint off ground or outside " + path)
+			break
+	return points
+
+
+func test_survey_outlines() -> String:
+	_errors.clear()
+	for state: String in ["cross", "sighted", "omitted", "mark", "miss", "found"]:
+		var pins := SurveyPins.new()
+		var sighted := state in ["sighted", "omitted"]
+		var pin := 3 if sighted else 5
+		var at := SurveyCase.cross_at(pin)
+		var row := {"pin": pin, "cross": at, "at": at + Vector2(67, 0), "sighted": sighted, "left_out": state == "omitted"}
+		pins._cross(row)
+		var post := pins.get_node("Post%d" % pin) as Node3D
+		var number := post.get_node("Number") as Label3D
+		_check(number.text == str(pin) and number.position.is_equal_approx(Vector3(0, 2, -0.06))
+				and number.basis.z.is_equal_approx(Vector3.FORWARD), "Post number moved")
+		var points := _mesh(post.get_node("Stake") as MeshInstance3D, "post")
+		for p: Vector3 in points:
+			var low := p.y < 1.62
+			if absf(p.x) > (0.09 if low else 0.43) or absf(p.z) > (0.09 if low else 0.07) or p.y < -0.03 or p.y > 2.38:
+				_errors.append("Stake or plate too big")
+				break
+			if not low and p.z < number.position.z + 0.003:
+				_errors.append("Number covered")
+				break
+		var total := points.size() + _paint(pins, "Cross%d" % pin, at, Vector2.ONE * 1.026).size()
+		if sighted:
+			pins._pin(row)
+			_model(pins.get_node("Tripod3"), AABB(Vector3(-0.35, 0, -0.35), Vector3(0.7, 1.4, 0.7)), 14256)
+			_model(pins.get_node("Pin3"), AABB(Vector3(-0.3, 0, -0.3), Vector3(0.6, 1.8, 0.6)), 10232)
+			var arrow := _paint(pins, "Arrow3", at + Vector2(33.65, 0), Vector2(31.95, 1.14))
+			var gap := true
+			for i: int in range(0, arrow.size(), 3):
+				var x := at.x + 3.45
+				if minf(arrow[i].x, arrow[i + 2].x) <= x and maxf(arrow[i].x, arrow[i + 2].x) >= x:
+					gap = false
+			_check(gap == (state == "omitted"), "Only a pin left out has a broken shaft")
+			var dirt := _mesh(pins.get_node("Dirt3/Rim"), "fresh")
+			_bounds(dirt, AABB(Vector3(-0.938, -0.026, -1.263), Vector3(1.838, 0.26, 2.352)), "fresh dirt")
+			total += arrow.size() + dirt.size()
+		if state in ["miss", "mark", "found"]:
+			for i: int in 6:
+				pins._hole("Hole%d" % i, at + Vector2(i * 4, 8))
+			if state == "mark":
+				pins._mark(at)
+				total += _paint(pins, "Mark", at, Vector2.ONE * 3.12).size()
+			if state == "found":
+				pins._tin(at)
+				var tin := _mesh(pins.get_node("Tin/OpenTin"), "tin")
+				_bounds(tin, AABB(Vector3(-0.35, 0.08, -0.25), Vector3(1.418, 0.42, 0.847)), "tin")
+				total += tin.size()
+			var rims := pins.find_children("Rim", "MeshInstance3D", true, false)
+			_check(rims.size() == (7 if state == "found" else 6), "Lost a hole")
+			for rim: MeshInstance3D in rims:
+				var soil := _mesh(rim, "hole")
+				_bounds(soil, AABB(Vector3(-1.452, -0.026, -1.245), Vector3(3.032, 0.26, 2.86)), "hole")
+				total += soil.size()
+		_check(total / 3 <= 3000, state + " field triangles " + str(total / 3))
+		_check(pins.find_children("*", "CollisionObject3D", true, false).is_empty(), "Solid survey")
+		pins.free()
+	return ", ".join(_errors)
