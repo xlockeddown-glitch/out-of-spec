@@ -27,6 +27,7 @@ const ERRAND_TRACTOR: String = "Your tractor"
 const DIPPED_TRACTOR: String = "The tractor you dipped"
 
 static var _map_listeners: Array[Callable] = []
+static var _today_target: Dictionary = {}
 
 var _hud: Control
 var _camera: IsoCamera
@@ -126,7 +127,11 @@ func _on_farm_changed() -> void:
 
 func _process(_delta: float) -> void:
 	var me: Vector2 = _me()
-	if _source == "map" and _place != "" and me.is_finite():
+	if map_target().begins_with(TodaySpots.PREFIX):
+		# A turn can end even while the tractor errand has the arrow.
+		if not _still_here(_today_target) or (me.is_finite() and me.distance_to(_today_target.at) <= _today_target.within_m):
+			stop_leading()
+	elif _source == "map" and _place != "" and me.is_finite():
 		var where: Dictionary = where_is(_place)
 		if where.is_empty():
 			stop_leading()
@@ -185,12 +190,19 @@ static func lead_to(place_id: String) -> void:
 	if place_id == "":
 		stop_leading()
 		return
+	var target: Dictionary = {}
+	if place_id.begins_with(TodaySpots.PREFIX):
+		target = _nearest_today(place_id)
+		if target.is_empty():
+			return
+	_today_target = target
 	GameState._map_choice = place_id
 	GameState._idea_choice = {}
 	_notify_map_listeners()
 
 
 static func stop_leading() -> void:
+	_today_target = {}
 	if GameState._map_choice == "":
 		return
 	GameState._map_choice = ""
@@ -311,11 +323,31 @@ static func _site_at(place: String) -> Vector2:
 	return StationLayout.site_at(place)
 
 
+static func _nearest_today(id: String) -> Dictionary:
+	var who := GameState.local_player_id
+	var day := GameClock.get_day_index()
+	var game := TodaySpots.row(GameState, who, day, id)
+	var slot := TodaySpots.nearest(game, FarmMapUI.local_player_pose().get("at", Vector2.INF))
+	if slot < 0:
+		return {}
+	return {"id": id, "who": who, "day": day, "slot": slot, "name": game.name,
+		"at": game.places[slot], "within_m": Forage.REACH_M}
+
+
+static func _still_here(target: Dictionary) -> bool:
+	return not target.is_empty() and target.who == GameState.local_player_id and target.day == GameClock.get_day_index() \
+		and TodaySpots.still_open(GameState, target.who, target.day, target.id, target.slot, target.at)
+
+
 ## Where `place` is now: { "name", "at", "within_m" }, with no "at" for a person who isn't
 ## here, or {} for a place nobody knows. Someone in the dome is shown by its airlock.
 static func where_is(place: String) -> Dictionary:
 	if place == "":
 		return {}
+	if place.begins_with(TodaySpots.PREFIX):
+		if map_target() == place:
+			return _today_target if _still_here(_today_target) else {}
+		return _nearest_today(place)
 	if place == "gnats":
 		return {"name": "Jar tree", "at": GameState.Gnats.shelf(GameState), "within_m": GameState.Gnats.SHELF}
 	if place == "sand":

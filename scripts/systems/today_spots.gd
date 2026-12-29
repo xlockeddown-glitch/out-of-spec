@@ -49,12 +49,16 @@ static func read(farm: Node, who: String, day: int) -> Dictionary:
 	if who == "" or day < 0 or day > SurveyNails.LIMIT:
 		var empty: Array[Dictionary] = []
 		return {"rows": empty, "finished": false}
+	return _for_day(farm, day)._page(farm, who, day)
+
+
+static func _for_day(farm: Node, day: int) -> TodaySpots:
 	var key := [farm.get_instance_id(), farm.world_seed, Terrain.river_cut, day]
 	if _cache == null or _cache._key != key:
 		_cache = TodaySpots.new()
 		_cache._key = key
 		_cache._watch(farm)
-	return _cache._page(farm, who, day)
+	return _cache
 
 
 static func row(farm: Node, who: String, day: int, id: String) -> Dictionary:
@@ -75,6 +79,14 @@ static func nearest(game: Dictionary, from: Vector2) -> int:
 	return pick
 
 
+## The arrow checks only the chosen slot between changes to the ground.
+static func still_open(farm: Node, who: String, day: int, id: String, slot: int, at: Vector2) -> bool:
+	var book := id.trim_prefix(PREFIX)
+	if book not in GAMES or slot in _done(farm.get(book), who, day):
+		return false
+	return _for_day(farm, day)._places(farm, day, book).get(slot) == at
+
+
 func _watch(farm: Node) -> void:
 	for changed: Signal in [farm.farm_loaded, farm.world_seed_changed, farm.terrain_changed,
 			farm.structures_changed, farm.stone_changed, farm.crops_changed, farm.nails_changed,
@@ -93,6 +105,11 @@ func _check_carts() -> void:
 
 
 func _places(farm: Node, day: int, book: String) -> Dictionary:
+	# Moving carts only cover pots. PollenPuffs keeps its ground search.
+	if book in _sites and not (book == "pollen_puffs" and _carts_changed):
+		return _sites[book]
+	if book == "pollen_puffs":
+		_carts_changed = false
 	var game: GDScript = GAMES[book][0]
 	var sites: Dictionary[int, Vector2] = {}
 	for slot: int in game.COUNT:
@@ -100,6 +117,9 @@ func _places(farm: Node, day: int, book: String) -> Dictionary:
 		var at: Vector2 = game.place(farm, slot, day)
 		if at.is_finite():
 			sites[slot] = at
+	if sites != _sites.get(book):
+		_sites[book] = sites
+		_pages.clear()
 	return sites
 
 
@@ -120,16 +140,8 @@ func _unchanged(farm: Node, who: String, day: int) -> bool:
 
 
 func _page(farm: Node, who: String, day: int) -> Dictionary:
-	if _sites.is_empty():
-		for book: String in GAMES:
-			_sites[book] = _places(farm, day, book)
-	elif _carts_changed:
-		# Moving carts only cover pots. PollenPuffs keeps its ground search.
-		var pots := _places(farm, day, "pollen_puffs")
-		if pots != _sites.pollen_puffs:
-			_sites.pollen_puffs = pots
-			_pages.clear()
-	_carts_changed = false
+	if _carts_changed:
+		_places(farm, day, "pollen_puffs")
 	if who in _pages and _unchanged(farm, who, day):
 		return _pages[who].page
 
@@ -139,7 +151,7 @@ func _page(farm: Node, who: String, day: int) -> Dictionary:
 	var done: Dictionary[String, Array] = {}
 	for book: String in GAMES:
 		done[book] = _done(farm.get(book), who, day).duplicate()
-		var sites: Dictionary = _sites[book]
+		var sites := _places(farm, day, book)
 		if sites.is_empty():
 			continue
 		any_sites = true

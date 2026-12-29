@@ -715,3 +715,207 @@ func test_keyboard_controller_focus_and_fit_125() -> String:
 			if not closed:
 				return "Controller B did not close FarmMapUI."
 			return ""))
+
+
+const DEW := "today/dew_trays"
+
+
+func test_today_has_its_own_outline_and_legend_word() -> String:
+	if FarmMapUI.KINDS != ["home", "work", "travel", "water", "people", "today"] or FarmMapUI.KIND_LABELS.today != "Today":
+		return "Keep the five signs in order and add Today."
+	var square := FarmMapUI._MapCanvas.outline("today")
+	if square.size() != 4 or not Geometry2D.is_point_in_polygon(Vector2(0.8, 0.8), square):
+		return "Today's square needs four corners."
+	for kind: String in FarmMapUI.KINDS:
+		if kind != "today" and FarmMapUI._MapCanvas.outline(kind) == square:
+			return "The square also means " + kind
+	return ""
+
+
+func _today_farm() -> void:
+	GameState.new_farm()
+	GameState.set_world_seed(384)
+	GameState.tractor_job = GameState.TRACTOR_JOB_DONE
+	GameState.quest_state = {}
+	GameState.player_quest_state = {}
+	GameState.player_places = {HOST: [ZonePresence.FARM, 0]}
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 11)
+	Guide.new()._stand(Vector2.ZERO)
+
+
+func _heading_count(ui: FarmMapUI, words: String) -> int:
+	var count := 0
+	for child: Node in ui._list_box.get_children():
+		if child is Label and child.text == words:
+			count += 1
+	return count
+
+
+func test_today_tracks_books_and_morning_without_losing_the_pick() -> String:
+	return await _clean(func() -> String:
+		_today_farm()
+		return await _with_map(func(ui: FarmMapUI) -> String:
+			ui.select_place(DEW)
+			await _frames(4)
+			var first := ui._selected_row()
+			if first.id != DEW or first.left < 2 or _heading_count(ui, "Today") != 1:
+				return "Expected the open trays under one heading."
+			var calls := TodaySpots.place_calls
+			var pages := TodaySpots.builds
+			for i: int in 12:
+				ui._process(0.26)
+			if calls != TodaySpots.place_calls or pages != TodaySpots.builds:
+				return "An unchanged quarter-second look dealt the games again."
+			var slot: int = first.places.keys()[0]
+			GameState.dew_trays = {"day": 3, "done": {HOST: [slot]}}
+			GameState.dew_trays_changed.emit()
+			ui._process(0.26)
+			await _frames(4)
+			var picked := ui._selected_row()
+			var owner: Button = _tree().root.gui_get_focus_owner() as Button
+			if ui.selected_id != DEW or owner == null or owner.get_meta(&"place_id", "") != DEW:
+				return "The remaining trays lost focus."
+			if owner.text != "Dew trays, %d of %d left" % [first.left - 1, first.total] or slot in picked.places:
+				return "A finished tray kept its mark or count."
+			if ui._status_label.text != picked.line or not ui._scroll.get_global_rect().grow(1).encloses(owner.get_global_rect()):
+				return "The picked tray or its line disappeared."
+			GameClock.elapsed_days += 1.0
+			ui._process(0.26)
+			await _frames(4)
+			picked = ui._selected_row()
+			if picked.id != DEW or picked.places == first.places or picked.places != TodaySpots.row(GameState, HOST, 4, DEW).places:
+				return "The marks did not move with the day."
+			for game: Dictionary in TodaySpots.read(GameState, HOST, 4).rows:
+				GameState.set(game.id.trim_prefix(TodaySpots.PREFIX), {"day": 4, "done": {HOST: game.places.keys()}})
+			ui._process(0.26)
+			await _frames(4)
+			owner = _tree().root.gui_get_focus_owner() as Button
+			if owner == null or owner.disabled or owner.get_meta(&"place_id", "") != ui.selected_id or ui.selected_id == DEW:
+				return "Finishing the last game stranded focus."
+			if _heading_count(ui, FarmMapUI.ALL_DONE) != 1 or _heading_count(ui, "Today") != 1:
+				return "The last turn needs a warm word."
+			ui._refresh({"rows": [], "finished": false})
+			return "" if not _heading_count(ui, "Today") else "Nothing opened, but Today has a heading."))
+
+
+func test_today_mark_picks_the_row_but_gives_way_to_a_place() -> String:
+	return await _clean(func() -> String:
+		_today_farm()
+		return await _with_map(func(ui: FarmMapUI) -> String:
+			var rect := FarmMapGround.land_rect(ui._canvas.size)
+			var home: Dictionary = ui._rows[0]
+			var free := Vector2(95, 95)
+			var sample := {"id": DEW, "kind": "today", "present": true, "name": "Dew trays",
+				"places": {0: home.at, 1: free}, "line": "Tilt the dew tray."}
+			ui._rows.assign([home, sample])
+			ui._rebuild_list()
+			ui._canvas._pick_near(FarmMapUI.world_to_map(free, rect))
+			if ui.selected_id != DEW:
+				return "The second mark did not pick the trays."
+			ui._canvas._pick_near(FarmMapUI.world_to_map(home.at, rect))
+			return "" if ui.selected_id == home.id else "A tray hid the farm."))
+
+
+func test_today_nearest_at_press_then_arrival_completion_or_morning() -> String:
+	return await _clean(func() -> String:
+		_today_farm()
+		var cam := IsoCamera.new()
+		var walker := Node3D.new()
+		_tree().root.add_child(walker)
+		_tree().root.add_child(cam)
+		cam.target = walker
+		var guide := QuestGuide.make(null, cam)
+		_tree().root.add_child(guide)
+		var problem := await _with_map(func(ui: FarmMapUI) -> String:
+			var game := TodaySpots.row(GameState, HOST, 3, DEW)
+			var slots: Array = game.places.keys()
+			var a: Vector2 = game.places[slots[0]]
+			var b: Vector2 = game.places[slots[1]]
+			Guide.new()._stand(a)
+			ui.select_place(DEW)
+			Guide.new()._stand(b)
+			ui._on_lead_pressed()
+			if QuestGuide.map_target() != DEW or QuestGuide.where_is(DEW).get("at") != b:
+				return "Lead used the position at selection."
+			Guide.new()._stand(a)
+			walker.position = Vector3(a.x, 0, a.y)
+			await _frames()
+			guide._process(0.05)
+			if QuestGuide.where_is(DEW).get("at") != b or QuestGuide.map_target() == "" or not guide.visible:
+				return "The arrow jumped to a nearer tray."
+			walker.position = Vector3(b.x, 0, b.y)
+			guide._process(0.05)
+			if QuestGuide.map_target() != "" or guide.visible:
+				return "The arrow stayed after arrival."
+			QuestGuide.lead_to(DEW)
+			GameState.dew_trays = {"day": 3, "done": {FRIEND_A: [slots[0]]}}
+			guide._process(0.05)
+			if QuestGuide.map_target() != DEW:
+				return "A friend's own turn took ours away."
+			GameState.dew_trays.done[HOST] = [slots[0]]
+			GameState.dew_trays_changed.emit()
+			guide._process(0.05)
+			if QuestGuide.map_target() != "" or guide.visible:
+				return "A finished slot sent us to another one."
+			QuestGuide.lead_to(DEW)
+			if QuestGuide.where_is(DEW).get("at") == a:
+				return "Lead picked the closest finished tray."
+			GameClock.elapsed_days += 1.0
+			guide._process(0.05)
+			return "" if QuestGuide.map_target() == "" and not guide.visible else "Yesterday's arrow stayed.")
+		guide.free()
+		cam.free()
+		walker.free()
+		return problem)
+
+
+func test_today_phone_size_keys_and_stick() -> String:
+	return await _clean(func() -> String:
+		_today_farm()
+		var root := _tree().root
+		var kept := root.size
+		var base := root.content_scale_size
+		var aspect := root.content_scale_aspect
+		root.size = Vector2i(960, 540)
+		var problem: String = await Text.new()._at(1.25, func() -> String:
+			GameSettings.fill(root)
+			return await _with_map(_today_keys))
+		root.size = kept
+		root.content_scale_size = base
+		root.content_scale_aspect = aspect
+		return problem)
+
+
+func _today_keys(ui: FarmMapUI) -> String:
+	var issue := await _legend_fits(ui)
+	if issue != "":
+		return issue
+	for pad: bool in [false, true]:
+		ui._focus_first()
+		for i: int in ui._row_buttons.size():
+			if pad:
+				ui._input(_stick(JOY_AXIS_LEFT_Y, 0.85))
+				ui._input(_stick(JOY_AXIS_LEFT_Y, 0.0))
+			else:
+				ui._input(_action(&"ui_down"))
+		await _frames(5)
+		var last: Button = ui._row_buttons.back()
+		var screen := Rect2(Vector2.ZERO, ui.get_viewport().get_visible_rect().size).grow(1)
+		if not last.has_focus() or not ui.selected_id.begins_with(TodaySpots.PREFIX):
+			return "Could not reach the last game."
+		if not ui._scroll.get_global_rect().grow(1).encloses(last.get_global_rect()):
+			return "The last game is cut off."
+		if ui._status_label.text != ui._selected_row().line or ui._status_label.get_visible_line_count() < ui._status_label.get_line_count():
+			return "The game's line is missing or cut off."
+		for item: Control in [last, ui._status_label, ui._lead_button, ui._close_button]:
+			if not screen.encloses(item.get_global_rect()):
+				return "Off the small screen: " + item.name
+		for key: Button in [ui._lead_button, ui._close_button]:
+			if pad:
+				ui._input(_stick(JOY_AXIS_LEFT_X, 0.85))
+				ui._input(_stick(JOY_AXIS_LEFT_X, 0.0))
+			else:
+				ui._input(_action(&"ui_right"))
+			if not key.has_focus():
+				return "Could not reach " + key.text
+	return ""
