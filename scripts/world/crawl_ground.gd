@@ -388,11 +388,14 @@ func _rock_field(cells: Array[Vector2i], tops: PackedFloat32Array) -> void:
 	_index.resize(laid + cells.size() * SIDES * SIDES * 6)
 	for cell: Vector2i in cells:
 		for j: int in SIDES:
+			var spot: int = (cell.y * SIDES + j) * row + cell.x * SIDES
+			var b: int = slot[spot]
+			var d: int = slot[spot + row]
 			for i: int in SIDES:
-				var a: int = slot[(cell.y * SIDES + j) * row + cell.x * SIDES + i]
-				var b: int = slot[(cell.y * SIDES + j) * row + cell.x * SIDES + i + 1]
-				var c: int = slot[(cell.y * SIDES + j + 1) * row + cell.x * SIDES + i]
-				var d: int = slot[(cell.y * SIDES + j + 1) * row + cell.x * SIDES + i + 1]
+				var a: int = b
+				var c: int = d
+				b = slot[spot + i + 1]
+				d = slot[spot + row + i + 1]
 				# Both halves share the corner pair b-c, or a-d, by turns.
 				var even: bool = (i + j) % 2 == 0
 				_index[laid] = a
@@ -430,27 +433,31 @@ func _rock_field(cells: Array[Vector2i], tops: PackedFloat32Array) -> void:
 func _roll(shoulders: PackedInt32Array, slot: PackedInt32Array, row: int) -> void:
 	var rise := PackedFloat32Array()
 	rise.resize(_verts.size())
+	var half: int = SIDES / 2
+	var last: int = slot.size() - row
 	for spot: int in shoulders:
-		var here: int = slot[spot]
-		if _center(spot, row):
+		var column: int = spot % row
+		var line: int = spot / row
+		var mid_column: bool = column % SIDES == half
+		var mid_line: bool = line % SIDES == half
+		if mid_column and mid_line:
 			continue
-		for step: int in [1, row]:
-			if (step == 1 and spot % row == row - 1) or spot + step >= slot.size():
-				continue
-			var next: int = slot[spot + step]
-			if next < 0 or _verts[next].y <= 0.0 or _center(spot + step, row):
-				continue
-			var share: float = clampf((_verts[next].y - _verts[here].y) * 0.16, -0.09, 0.09)
+		var here: int = slot[spot]
+		var tall: float = _verts[here].y
+		var next: int = slot[spot + 1] if column < row - 1 and not (mid_line and (column + 1) % SIDES == half) else -1
+		if next >= 0 and _verts[next].y > 0.0:
+			var share: float = clampf((_verts[next].y - tall) * 0.16, -0.09, 0.09)
+			rise[here] += share
+			rise[next] -= share
+		next = slot[spot + row] if spot < last and not (mid_column and (line + 1) % SIDES == half) else -1
+		if next >= 0 and _verts[next].y > 0.0:
+			var share: float = clampf((_verts[next].y - tall) * 0.16, -0.09, 0.09)
 			rise[here] += share
 			rise[next] -= share
 	for spot: int in shoulders:
 		var here: int = slot[spot]
 		_verts[here].y += rise[here]
 		_tints[here] = _tints[here].darkened(clampf(rise[here] * 1.35, 0.0, 0.22))
-
-
-static func _center(spot: int, row: int) -> bool:
-	return (spot % row) % SIDES == SIDES / 2 and (spot / row) % SIDES == SIDES / 2
 
 
 ## `at` drawn in to a cell's width from the nearest floor: seen from outside, the rock's corners are round.
@@ -540,14 +547,14 @@ func _top_at(tops: PackedFloat32Array, from_corner: Vector3) -> float:
 	var y: float = from_corner.z / WalkArea.CELL_M - 0.5
 	var sum: float = 0.0
 	var weight: float = 0.0
-	for down: int in 2:
-		for east: int in 2:
-			var cell := Vector2i(floori(x) + east, floori(y) + down)
-			if cell.x < 0 or cell.y < 0 or cell.x >= _wide or cell.y >= _deep:
-				continue
-			var top: float = tops[cell.y * _wide + cell.x]
+	var west: int = floori(x)
+	var north: int = floori(y)
+	for line: int in range(maxi(north, 0), mini(north + 2, _deep)):
+		var near: float = 1.0 - absf(y - line)
+		for column: int in range(maxi(west, 0), mini(west + 2, _wide)):
+			var top: float = tops[line * _wide + column]
 			if top > 0.0:
-				var share: float = maxf(0.001, (1.0 - absf(x - cell.x)) * (1.0 - absf(y - cell.y)))
+				var share: float = maxf(0.001, (1.0 - absf(x - column)) * near)
 				sum += top * share
 				weight += share
 	return sum / weight if weight > 0.0 else LOW_M
