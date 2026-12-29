@@ -338,8 +338,8 @@ func _ready() -> void:
 	($CertificateWall as CertificateWall).inspected.connect(_toast)
 	var cell := TriplePointCell.new()
 	cell.name = "TriplePointCell"
-	# On the lit back wall, between the keepsake shelf and the loose panel.
-	cell.position = Vector3(-3.1, 1.78, -3.57)
+	# On the lit back wall, under the loose panel: any nearer the keepsake shelf and its last keepsake cannot be picked on foot.
+	cell.position = Vector3(-2.6, 1.78, -3.57)
 	cell.scale = Vector3.ONE * 1.5
 	add_child(cell)
 	cell.inspected.connect(_toast)
