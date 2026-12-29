@@ -89,12 +89,14 @@ func _site_changed() -> void:
 		close(RabbitBridges.LATER)
 
 func _request() -> void:
+	var opening := not _pending
 	_waiting = true
 	_pending = true
 	_lost = false
 	_flips.hide()
-	_go.hide()
-	_back.grab_focus()
+	# Keep Close out from under a second press, even if the reply comes right away.
+	_go.text = "Checking..."
+	_go.grab_focus()
 	_hint.text = "Checking the crossing..."
 	_cancel_args = [_ticket if _ticket else _page_id]
 	var reply: Variant = await FarmCommands.request(&"rabbit_finish" if _ticket else &"rabbit_start",
@@ -107,9 +109,10 @@ func _request() -> void:
 		_hint.text = ("No reply yet. They may be across." if _ticket else "No reply yet.") if _lost else reply.reason
 		if not _lost and reply.reason == RabbitBridges.LATER:
 			_pending = false
+			_go.text = "Gone"
+			_go.disabled = true
 			return
 		_go.text = "Ask again" if _lost else "Try again"
-		_go.show()
 		_go.grab_focus()
 	elif _ticket:
 		_finish(int(reply.xp))
@@ -119,12 +122,12 @@ func _request() -> void:
 		_mode = reply.mode
 		_row = RabbitBridges.deal(GameState.world_seed, _day, _slot, reply.level)
 		_bridges = _row.start
-		_go.show()
 		if _mode == Mode.OFF:
 			_hint.text = "Let the rabbits cross together."
 			_go.text = "Help them cross"
 			_picks = 0
-			_back.grab_focus()
+			if opening:
+				_back.grab_focus()
 			_track.queue_redraw()
 			return
 		for i: int in _row.count:
@@ -146,8 +149,8 @@ func _finish(xp: int) -> void:
 	_pending = false
 	_lost = false
 	_run = RabbitBridges.RUNS
-	_go.hide()
-	_back.grab_focus()
+	_go.text = "Across!"
+	_go.disabled = true
 	var words := "One slept through it." if _row.asleep else "Everyone made it!"
 	_hint.text = words + ("  +%d Husbandry XP" % xp if xp > 0 else "  Earned Husbandry XP.")
 	_track.queue_redraw()
@@ -181,7 +184,7 @@ func _flip(i: int) -> void:
 	_play(0)
 
 func _send() -> void:
-	if _rest or _closed or _waiting or not _go.visible or _hop >= 0:
+	if _rest or _closed or _waiting or not _pending or _hop >= 0:
 		return
 	if not _flips.visible:
 		_request()
@@ -198,8 +201,8 @@ func _send() -> void:
 	_hop = 0
 	_swing.fill(0.0)
 	_flips.hide()
-	_go.hide()
-	_back.grab_focus()
+	_go.text = "Hopping..."
+	_go.grab_focus()
 	_hint.text = "Off they go!" if _run == _row.family else "Hop, hop, hop!"
 	_play(4)
 	_track.queue_redraw()

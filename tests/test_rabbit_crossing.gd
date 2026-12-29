@@ -10,6 +10,7 @@ func test_00_ground() -> String:
 	SurveyNails._last = []
 	GameState.new_farm()
 	var old := Eggs.new()
+	var traffic := _traffic()
 	for world: int in range(39) + [384]:
 		GameState.world_seed = world
 		PathNetwork.reset()
@@ -42,9 +43,12 @@ func test_00_ground() -> String:
 				var ground := FarmBorders.open_ground(world)
 				if cell not in SurveyNails.paths(GameState) or cell in ground.dressing or not OldShapes.open(GameState, at) \
 						or not ground.is_free(at, RabbitCrossing.RADIUS_M, {cell: true}) \
-						or not Forage._free(at, ground, before[0].finds + before[1].finds, before[0].homes) or not RabbitCrossing.clear_route(at) \
+						or not Forage._free(at, ground, before[0].finds + before[1].finds, before[0].homes) \
 						or BiomeData.on_road(at) or Terrain.water_depth_m(at, true) > 0 or DrawnPaths.on_drawn_path(at, 0.9):
 					return "Bad crossing at %s, seed %d, day %d." % [at, world, day]
+				for leg: Array in traffic:
+					if BiomeData.segment_gap(at, leg[0], leg[1]) < 3:
+						return "Crossing at %s too close to %s." % [at, leg]
 				for p: Vector2 in before[2] + before[3] + before[4] + before[5] + nests + seen:
 					if at.distance_to(p) < (8 if p in seen else 4):
 						return "Too close at %s and %s." % [at, p]
@@ -60,6 +64,26 @@ func test_00_ground() -> String:
 		if marks.back() != scatter or hash(marks) != Eggs.BEFORE[mini(39, world)]:
 			return "Old scatter or daily layout changed on seed %d." % world
 	return ""
+
+func _traffic() -> Array[Array]:
+	var legs: Array[Array] = []
+	for id: String in NpcRounds.ids():
+		var points := NpcRounds.route_points(id)
+		for i: int in points.size():
+			if points[i].zone == "farm" and points[i - 1].zone == "farm":
+				legs.append([points[i - 1].at, points[i].at])
+	var stops := RoverAutopilot.stop_ids()
+	for start: String in stops:
+		for end: String in stops:
+			var here := RoverAutopilot.stop_position(start)
+			var goal := RoverAutopilot.stop_position(end)
+			for hop: int in 12:
+				if here == goal:
+					break
+				var next := RoverAutopilot.waypoint(here, goal)
+				legs.append([Vector2(here.x, here.z), Vector2(next.x, next.z)])
+				here = next
+	return legs
 
 # Explore every legal single flip, from every possible starting position.
 func test_every_layout() -> String:
@@ -173,7 +197,42 @@ func _turns(farm: GameStateScript, _finds: Array[Dictionary]) -> String:
 		return "Next turn refused."
 	GameClock.elapsed_days += 1
 	farm.prune_shapes()
-	return "Kept yesterday's turn." if w.hands_busy(ME) else ""
+	if w.hands_busy(ME):
+		return "Kept yesterday's turn."
+	# Find a crossing with room for the whole well pad on bare ground.
+	for day: int in range(4, 14):
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 12)
+		for slot: int in RabbitCrossing.COUNT:
+			var site := RabbitCrossing.place(farm, slot, day)
+			if not site.is_finite() or not Terrain.can_dig(Terrain.cell_at(site)):
+				continue
+			var pad := WellRig.pad_cells(Terrain.cell_at(site) - Vector2i.ONE * WellRig.PAD_HALF)
+			if pad.all(func(c: Vector2i) -> bool: return Structures.bare_ground_problem(c, farm.world_seed) == ""):
+				return _build_over(farm, site, slot, day)
+	return "No crossing with room to build."
+
+func _build_over(farm: GameStateScript, at: Vector2, slot: int, day: int) -> String:
+	var cell := Terrain.cell_at(at)
+	var target := Vector3i(cell.x, 0, cell.y)
+	farm.stone = 3
+	farm.walkers_node.stand(ME, ForageView._ground(at + Vector2.RIGHT * 2))
+	for kind: String in ["fence", "channel", "well"]:
+		if not farm.rabbit_start(slot, day, 0).ok or farm._rabbit_turns[ME].at != at:
+			return "No turn before building a %s." % kind
+		if kind == "well":
+			farm.claim_state.stake = {"good": true, "seam": [at.x, at.y]}
+			if not farm.well_setup(ME).ok or not WellRig.on_pad(farm.well_state, cell):
+				return "Crossing blocked the well pad."
+		else:
+			var why := farm.place_structure(target, "fence", 0) if kind == "fence" else farm.place_stone(target, StonePieces.CHANNEL)
+			if why != "":
+				return "Could not build a %s over the crossing. %s" % [kind, why]
+		var spare := RabbitCrossing.place(farm, slot, day)
+		if ME in farm._rabbit_turns or farm.walkers_node.hands_busy(ME) or not spare.is_finite() or spare == at:
+			return "Building a %s kept the turn or lost the spare." % kind
+		farm.structures.clear()
+		farm.stone_pieces.clear()
+	return ""
 
 func _new_session() -> Node:
 	return Eggs.Lossy.new()
@@ -346,7 +405,7 @@ func _pages(root: Window) -> String:
 		if action == &"rabbit_start":
 			return null if host.lost else {"ok": true, "ticket": 77, "mode": args[2], "level": 25}
 		return host.answers.pop_front() if action == &"rabbit_finish" else ""
-	for how: String in ["play", "quiet", "sharp", "off", "esc", "pad", "close", "load"]:
+	for how: String in ["play", "quiet", "sharp", "off", "flip", "esc", "pad", "close", "load"]:
 		var mode := 3 if how == "pad" else maxi(0, ["play", "quiet", "sharp", "off"].find(how))
 		MinigameSettings.set_mode(mode)
 		GameSettings.set_reduced_effects(mode == 1)
@@ -354,6 +413,10 @@ func _pages(root: Window) -> String:
 		host.hold = how in ["esc", "close", "load"]
 		host.answers = [null, {"ok": false, "reason": "Give them a moment."}, {"ok": true, "ticket": 77, "xp": 10}]
 		CoopWalkers.stand(ME, ForageView._ground(RabbitCrossing.place(GameState, 0, 5)))
+		var before := Button.new()
+		root.add_child(before)
+		before.grab_focus()
+		var blocked := RoverController.input_blocked
 		var page := RabbitCrossingUI.new()
 		root.add_child(page)
 		page.set_process(false)
@@ -365,7 +428,17 @@ func _pages(root: Window) -> String:
 			host.hold = true
 			page._process(0.1)
 			input._press(page._go, "mouse")
-		if host.hold:
+		if how == "flip":
+			page._process(0.1)
+			input._press(page._flips.get_child(0) as Button, "key")
+			if page._bridges == page._row.start or not RoverController.input_blocked:
+				problem = "No flip before closing."
+			input._press(page._back, "mouse")
+			if not page._closed or host.sent.count([&"rabbit_cancel", [77]]) != 1:
+				problem = "Closing after a flip kept the ticket."
+			elif RoverController.input_blocked != blocked or not before.has_focus():
+				problem = "Closing after a flip did not restore controls and focus."
+		elif host.hold:
 			page._process(0.1)
 			if how == "esc":
 				var esc := InputEventAction.new()
@@ -386,9 +459,28 @@ func _pages(root: Window) -> String:
 		else:
 			problem = await _buttons(page, mode, host)
 		page.close()
+		before.free()
 		await root.get_tree().process_frame
 		if problem != "":
 			return problem
+	return ""
+
+func _twice(page: RabbitCrossingUI, host: Dictionary, kind: String) -> String:
+	var input := Buttons.new()
+	var root := page.get_tree().root
+	var rect := page._go.get_global_rect()
+	input._press(page._go, kind)
+	var sent: int = host.sent.size()
+	for frame: int in 3:
+		await root.get_tree().process_frame
+	# _press clicks the center. Check it is still the same spot after layout.
+	if page._go.get_global_rect() != rect:
+		return "Moved the button on %s." % kind
+	input._press(page._go, kind)
+	if page._closed or host.sent.size() != sent or [&"rabbit_cancel", [77]] in host.sent:
+		return "Second %s press closed the page or sent another command." % kind
+	if not page._go.has_focus():
+		return "Lost focus on %s." % kind
 	return ""
 
 func _buttons(page: RabbitCrossingUI, mode: int, host: Dictionary) -> String:
@@ -432,7 +524,9 @@ func _buttons(page: RabbitCrossingUI, mode: int, host: Dictionary) -> String:
 					if (page._swing[i] == 0) != GameSettings.reduced_effects():
 						return "Wrong movement."
 			page._go.grab_focus()
-			input._press(page._go, "key")
+			var problem := await _twice(page, host, ["key", "pad", "mouse"][run % 3])
+			if problem != "":
+				return problem
 			if page._hop < 0 or page._sound.playing:
 				return "No hop or made noise."
 			page._process(2.5)
@@ -446,10 +540,22 @@ func _buttons(page: RabbitCrossingUI, mode: int, host: Dictionary) -> String:
 		page._process(0.1)
 		GameState.rabbit_crossings = {}
 		return "Missed the synced crossing." if page._pending else ""
-	input._press(page._go, "key")
-	if not page._pending or page._go.text != "Try again" or page._hint.text != "Give them a moment.":
-		return "Refusal lost the route."
-	input._press(page._go, "key")
-	if page._pending or not page._back.has_focus() or not page._hint.text.contains("10 Husbandry XP") or host.sent.count([&"rabbit_finish", args]) != 3:
+	var kind: String = ["mouse", "key", "pad"][mode]
+	var rect := page._go.get_global_rect()
+	for retry: int in 2:
+		host.hold = true
+		var problem := await _twice(page, host, kind)
+		host.hold = false
+		if problem != "":
+			return problem
+		for frame: int in 3:
+			await root.get_tree().process_frame
+		if retry == 0 and (not page._pending or page._go.text != "Try again" or page._hint.text != "Give them a moment."):
+			return "Refusal lost the route."
+	# A quick reply can also beat the second press.
+	if not page._go.visible or page._go.get_global_rect() != rect:
+		return "Moved the button after the reply."
+	input._press(page._go, kind)
+	if page._closed or page._pending or not page._hint.text.contains("10 Husbandry XP") or host.sent.count([&"rabbit_finish", args]) != 3:
 		return "Changed an answer or missed the prize."
 	return ""
