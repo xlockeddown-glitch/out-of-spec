@@ -1,5 +1,7 @@
 extends "res://tests/coop_farm.gd"
 
+signal finish_answer(reply: Dictionary)
+
 const ME := GameState.HOST_PLAYER_ID
 # Batch 70, day seven. Normal and early finds with homes, sand, nails and all three scatters.
 const BEFORE := {
@@ -174,6 +176,22 @@ func test_first_opening_with_full_stores_leaves_the_item() -> String:
 		return "")
 
 
+func test_old_book_counts_open_stones_as_stored() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var who: String = guest.commands.state.local_player_id
+		farm.knock_stones = {"day": 7, "done": {ME: [0]}}
+		_walk(who, KnockStones.place(farm, 0, 7))
+		var turn := farm.knock_start(0, 7, MinigameSettings.Mode.OFF, who)
+		if not turn.ok or turn.full:
+			return "Expected a second opener with room in the stores."
+		var good: String = farm._knocking[who].good
+		var stock := TradeRules.stock(farm, good)
+		var answer := farm.knock_finish(turn.ticket, 0, who)
+		if not answer.ok or not answer.shared or TradeRules.stock(farm, good) != stock:
+			return "An opening from an old book paid twice."
+		return "")
+
+
 func test_friends() -> String:
 	return _play(_friends)
 
@@ -293,6 +311,8 @@ func test_panel() -> String:
 		if action == &"knock_start":
 			return {"ok": true, "ticket": 77, "seams": KnockBar.seams(384, 7, 0, 25, args[2]), "mode": args[2], "item": host.item, "full": true}
 		host.sent.append(args)
+		if host.sent.size() == 2:
+			return await finish_answer
 		if host.get("early", false):
 			host.early = false
 			return {"ok": false, "reason": "Give the wedge a moment.", "wait_ms": 500}
@@ -369,7 +389,13 @@ func _buttons(page: KnockUI, mode: int, host: Dictionary) -> String:
 		GameState.knock_stones = {"day": 7, "done": {ME: [0]}}
 		page._process(0.1)
 		GameState.knock_stones = {}
-		if "full" in page._hint.text or host.sent.size() < 2 or host.sent[-2] != host.sent[-1]:
+		GameClock.elapsed_days += 1
+		page._process(0.1)
+		finish_answer.emit({"ok": true, "shared": true, "full": false})
+		GameClock.elapsed_days -= 1
+		if page._closed or "The stores already have this one." not in page._hint.text or "full" in page._hint.text:
+			return "Morning lost the host's shared prize."
+		if host.sent.size() != 2 or host.sent[-2] != host.sent[-1]:
 			return "Retried another ticket."
 	if mode == 2 and (not page._waiting or page._wedge.visible):
 		return "A quick wedge asked for another try."

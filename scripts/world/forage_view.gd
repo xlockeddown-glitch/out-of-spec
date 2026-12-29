@@ -159,20 +159,30 @@ func target() -> Dictionary:
 				_nearby.append(find)
 	# A friend can fill or empty a stack while we stand still.
 	var chosen: Dictionary = {}
+	var full: Dictionary = {}
 	var nearest: float = Forage.REACH_M
 	for find: Dictionary in _nearby:
 		var away: float = at.distance_to(find.at)
-		if away <= nearest and TradeRules.room_problem(GameState, Forage.good(find.kind), Forage.KINDS[find.kind].count) == "":
+		if away > nearest:
+			continue
+		if TradeRules.room_problem(GameState, Forage.good(find.kind), Forage.KINDS[find.kind].count) == "":
 			nearest = away
 			chosen = find
+		elif chosen.is_empty() and (full.is_empty() or away < at.distance_to(full.at)):
+			full = find
+	var no_room := chosen.is_empty() and not full.is_empty()
+	if no_room:
+		chosen = full
 	var off := not chosen.is_empty() and MinigameSettings.mode() == MinigameSettings.Mode.OFF
-	if chosen == _target.get("forage", {}) and off == _games_off:
+	if chosen == _target.get("forage", {}) and off == _games_off and no_room == _target.has("no_room"):
 		return _target
 	_games_off = off
 	_target = {}
 	if not chosen.is_empty():
 		_target = {"at": _ground(chosen.at), "action": &"interact", "forage": chosen, "day": day,
 			"verb": "%s %s" % [{"print": "Follow", "heap": "Search"}.get(chosen.kind, "Pick up"), Forage.KINDS[chosen.kind].name.to_lower()]}
+		if no_room:
+			_target.no_room = true
 		var id: String = chosen.id
 		var level: int = GameState.skill_level("scavenging", GameState.local_player_id)
 		var style: String = ForageBar.choose(GameState.world_seed, day, id, level, false, Forage.early_dew())

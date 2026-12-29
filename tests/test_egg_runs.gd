@@ -158,7 +158,8 @@ func _turns(farm: GameStateScript, _finds: Array[Dictionary]) -> String:
 		return "Repeated start kept the old deadline."
 	farm.egg_cancel(-17)
 	var picks := _answer(EggRoll.deal(384, 3, 0))
-	if ME not in farm._egg_turns or farm.egg_finish(a.ticket, picks).ok or farm.fish_bite("farm_tank").ok \
+	var early := farm.egg_finish(a.ticket, picks)
+	if ME not in farm._egg_turns or early.ok or early.get("wait_ms", 0) <= 0 or farm.fish_bite("farm_tank").ok \
 			or farm.mine_start("", "", 0).ok or farm.pole_start("") != "Free your hands first.":
 		return "Late cancel, early finish or hands free."
 	farm.egg_cancel(-18)
@@ -745,7 +746,7 @@ func _replies(root: Window) -> String:
 func _retries(root: Window) -> String:
 	var input := preload("res://tests/test_mug_trays.gd").new()
 	var sent: Array = []
-	var replies: Array = [null, {"ok": false, "reason": "Give them a moment."}, {"ok": true, "ticket": 77}]
+	var replies: Array = [null, {"ok": false, "reason": "Give them a moment.", "wait_ms": 500}, {"ok": true, "ticket": 77}]
 	FarmCommands.remote = func(action: StringName, args: Array) -> Variant:
 		if action == &"egg_start":
 			return {"ok": true, "ticket": 77, "mode": MinigameSettings.Mode.STANDARD, "level": 1}
@@ -781,12 +782,13 @@ func _retries(root: Window) -> String:
 		problem = "No lost finish to retry. %s %s" % [sent, page._hint.text]
 	if problem == "":
 		input._press(page._real, "key")
-		if sent.size() != 2 or page._hint.text != "Give them a moment." or page._real.text != "Try again" or not page._pending:
-			problem = "No second try offered. %s %s" % [sent, page._hint.text]
+		page._process(0.4)
+		if sent.size() != 2 or page._hint.text != "Give them a moment." or page._real.visible or not page._waiting:
+			problem = "A correct roll did not wait for the host. %s %s" % [sent, page._hint.text]
 	if problem == "":
-		input._press(page._real, "key")
+		page._process(0.11)
 		if sent.size() != 3 or page._pending or page._hint.text != EggUI.caption(day, 0):
-			problem = "Try again did not finish. %s %s" % [sent, page._hint.text]
+			problem = "The roll did not finish on its own. %s %s" % [sent, page._hint.text]
 	var chosen := [77, _answer(page._row)]
 	if problem == "" and sent != [chosen, chosen, chosen]:
 		problem = "A retry changed the brakes. %s" % [sent]

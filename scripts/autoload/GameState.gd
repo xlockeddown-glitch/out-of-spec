@@ -5959,6 +5959,17 @@ func _answer_mood_quest(quest_id: String, player_id: String, accept: bool) -> St
 	return NpcMoods.answer_offer(self, quest_id, _player(player_id), accept)
 
 
+# A town greeting can happen on arrival. Showing a page or giving a gift needs a walker beside them now.
+func _npc_visit_problem(npc_id: String, who: String) -> String:
+	var problem := npc_reach_problem(npc_id, who)
+	if problem != "" or npc_id not in Hullabaloo.PEOPLE:
+		return problem
+	var pose: Array = _walkers().moon_poses(Shuttle.HULLABALOO).get(who, [])
+	if pose.size() < 3 or not TownRounds.in_reach(npc_id, Vector2(pose[0], pose[2]), HullabalooHub.NEAR_M + 0.5):
+		return "Walk a little closer."
+	return ""
+
+
 ## Each entry keeps just its last day, even when shown again.
 func npc_show(npc_id: String, key: String, player_id: String = "") -> String:
 	if FarmCommands.guest:
@@ -5966,7 +5977,7 @@ func npc_show(npc_id: String, key: String, player_id: String = "") -> String:
 	var who: String = _player(player_id)
 	if who == "" or who == MANAGER_ID or robots.has(who):
 		return "Only players can show their notebooks."
-	var problem: String = npc_reach_problem(npc_id, who)
+	var problem := _npc_visit_problem(npc_id, who)
 	if problem != "":
 		return problem
 	if ShowAndTell.shown_today(NpcMoods.bond(self, npc_id, who)):
@@ -5989,17 +6000,12 @@ func npc_show(npc_id: String, key: String, player_id: String = "") -> String:
 func npc_gift(npc_id: String, item_id: String, player_id: String = "") -> String:
 	if FarmCommands.guest:
 		return "Only the host can give gifts."
-	var problem: String = npc_reach_problem(npc_id, player_id)
+	var who: String = _player(player_id)
+	var problem := _npc_visit_problem(npc_id, who)
 	if problem != "":
 		return problem
-	var who: String = _player(player_id)
 	if who == MANAGER_ID:
 		return "Only players can give gifts."
-	# A town greeting can happen on arrival. Handing something over needs a walker beside them now.
-	if npc_id in Hullabaloo.PEOPLE:
-		var pose: Array = _walkers().moon_poses(Shuttle.HULLABALOO).get(who, [])
-		if pose.size() < 3 or not TownRounds.in_reach(npc_id, Vector2(pose[0], pose[2]), HullabalooHub.NEAR_M + 0.5):
-			return "Walk a little closer."
 	if NpcMoods.gifted_today(self, npc_id, who):
 		return "You have already given a gift today."
 	if not Cooking.recipe(item_id).is_empty():
@@ -21517,8 +21523,9 @@ func egg_finish(ticket: int, picks: int, player_id: String = "") -> Dictionary:
 	var row := EggRoll.deal(world_seed, turn.day, turn.slot)
 	if not EggRoll.accepts(row, turn.answer.mode, picks):
 		return {"ok": false, "reason": "Check the brake again."}
-	if Time.get_ticks_msec() < turn.from:
-		return {"ok": false, "reason": "Give them a moment."}
+	var wait_ms: int = turn.from - Time.get_ticks_msec()
+	if wait_ms > 0:
+		return {"ok": false, "reason": "Give them a moment.", "wait_ms": wait_ms}
 	_egg_turns.erase(who)
 	egg_runs = KnockStones.today(egg_runs, turn.day)
 	egg_runs.day = turn.day

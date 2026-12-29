@@ -325,6 +325,8 @@ func _process(delta: float) -> void:
 			_picture.reveal(3)
 			_wedge.hide()
 			_back.grab_focus()
+	elif _checked_opening and _waiting:
+		return
 	elif _day != GameClock.get_day_index() or not OldShapes.near(GameState, who, _at):
 		close("The stone will wait.")
 	elif _effect > 0:

@@ -234,20 +234,42 @@ func test_story_first_then_stop_then_ordinary_talk() -> String:
 		hub.bunting_click.activate()
 		return "" if hub._hint.text == TownRounds.stops("bunting")[1].line else "The first meeting spent the Board line.")
 
-func test_a_gift_waits_for_pru_to_be_near() -> String:
+func test_a_gift_and_notebook_wait_for_pru_to_be_near() -> String:
 	return await Town.new()._on(func(hub: HullabalooHub, _left: Array[String]) -> String:
 		var boards := preload("res://tests/test_goat_boards.gd").new()
 		var who := GameState.local_player_id
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(66, 9.9)
 		boards._go(hub, HOME.pru + Vector2.RIGHT)
 		GameState.harvest_bin = [{"crop_id": "biscuit_reed"}]
+		GameState.shopping_lists.assign(["plant"])
 		if GameState.npc_reach_problem("pru", who) != "":
 			return "Could not start a gift by Pru."
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(66, 11.0)
 		if GameState.npc_gift("pru", "biscuit_reed", who) == "" or GameState.harvest_bin.is_empty() or NpcMoods.gifted_today(GameState, "pru", who):
 			return "Pru took the crop from across town."
+		var before := GameState.npc_bonds.duplicate(true)
+		var xp := GameState.skill_xp("relationships", who)
+		if GameState.npc_show("pru", "colony:plant", who) != "Walk a little closer." or GameState.npc_bonds != before or GameState.skill_xp("relationships", who) != xp:
+			return "Pru read a page from across town."
 		boards._go(hub, TownRounds.pose("pru", GameClock.elapsed_days).at + Vector2.RIGHT)
+		if GameState.npc_show("pru", "colony:plant", who) != "":
+			return "Pru could not read the page up close."
 		return GameState.npc_gift("pru", "biscuit_reed", who))
+
+
+func test_pru_needs_the_guests_own_position_for_a_gift() -> String:
+	const Tall := preload("res://tests/test_twelve_hundred_tall.gd")
+	var net := preload("res://tests/coop_farm.gd").new()
+	return net._play(func(farm: Node, guest: Node) -> String:
+		var who: String = guest.commands.state.local_player_id
+		Tall.stand(farm, farm.local_player_id, HOME.pru)
+		farm.player_places[who] = [Shuttle.HULLABALOO, 0]
+		farm.harvest_bin.assign([{"crop_id": "biscuit_reed"}])
+		var args := ["pru", "biscuit_reed"]
+		if net._ask(guest, &"npc_gift", args) != "Walk a little closer." or farm.harvest_bin.is_empty():
+			return "The guest used the host's position to give a gift."
+		Tall.stand(farm, who, HOME.pru)
+		return net._works(guest, &"npc_gift", args))
 
 
 func test_side_talk_at_the_stops_and_on_the_way() -> String:

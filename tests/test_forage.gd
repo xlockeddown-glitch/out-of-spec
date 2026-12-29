@@ -471,14 +471,26 @@ func _full_pack(world: World, farm: Node, view: ForageView, me: Vector2, figure:
 		why = "Making room while standing still left the farther prompt."
 	GameState.walk_collectibles.seed_stock += 1
 	_packet(view, me + Vector2.RIGHT)
-	if not view.target().is_empty():
-		why = "A full stack still offered a pickup."
+	if farm.verb_target().get("forage") != view.left[0]:
+		why = "A lone full stack lost its no-room prompt."
+	view.left.append({"at": me + Vector2.RIGHT * 2, "id": "packet_1", "kind": "packet"})
+	view._last_at = Vector2.INF
+	if view.target().get("forage") != view.left[0]:
+		why = "The farther full stack took the prompt."
 	figure.visible = true
 	figure.global_position = Vector3(me.x + 1.6, home.y, me.y)
 	if why == "" and farm.verb_target().get("npc", "") != "bram":
 		why = "A full pack kept a find in front of a person."
 	figure.global_position = home
 	figure.visible = shown
+	if not farm._sand.left.has(0):
+		why = "Need a sand patch beside a full stack."
+	else:
+		var sand: Vector2 = farm._sand.left[0]
+		await world._stand(sand)
+		_packet(view, sand)
+		if not farm.verb_target().has("shape"):
+			why = "A full stack hid the sand patch."
 	GameState.walk_collectibles = saved
 	_packet(view, me + Vector2.RIGHT)
 	return why

@@ -279,8 +279,10 @@ static func dig(farm: Node, slot: int, day: int, who: String) -> String:
 		return "Stand over the nail."
 	if oldest >= 0 and ids.is_empty():
 		row.days.erase(oldest)
-		row.get("sites", {}).erase(oldest)
-	row.get_or_add("sites", {}).get_or_add(day, {})[slot] = sites[slot]
+	# Only today's markers need their exact positions. Keep the dig history in days.
+	var today: Dictionary = row.get("sites", {}).get(day, {})
+	today[slot] = sites[slot]
+	row.sites = {day: today}
 	row.days[day] = ids + str(slot)
 	row.total += 1
 	row.complete += int(ids.length() + 1 == COUNT)

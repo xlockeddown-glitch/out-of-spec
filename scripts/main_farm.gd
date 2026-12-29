@@ -1132,7 +1132,7 @@ func _press_target() -> Dictionary:
 	var other: Dictionary = _farm_target()
 	if _walkers and CoopWalkers.on_foot():
 		var cart: Dictionary = _walkers.cart_target()
-		if not cart.is_empty() and (other.is_empty() or other.get("action") == &"get_out_in" or _away_m(cart) <= _away_m(other)):
+		if not cart.is_empty() and (other.is_empty() or other.has("no_room") or other.get("action") == &"get_out_in" or _away_m(cart) <= _away_m(other)):
 			return cart
 	if _stall == null or CoopWalkers.is_riding(GameState.local_player_id):
 		return other
@@ -1148,7 +1148,7 @@ func _press_target() -> Dictionary:
 	# The pad Bram parks on is only something to look at, and sits right under his stall.
 	if nearest.sheet == _stall and other.has("prop") and ((other.at - _bram_bay.global_position) * Vector3(1, 0, 1)).length() < 1.0:
 		return nearest
-	return other if other.get("action") == &"interact" and _away_m(other) <= _away_m(nearest) else nearest
+	return other if other.get("action") == &"interact" and not other.has("no_room") and _away_m(other) <= _away_m(nearest) else nearest
 
 
 func _terminal_target() -> Dictionary:
@@ -1201,18 +1201,16 @@ func _farm_target() -> Dictionary:
 		var find: Dictionary = _forage.target() if _forage != null else {}
 		# With a full pack a find on its own still shows its prompt (E gives the no-room line), but it
 		# gives way as soon as anything else wants E.
-		var find_full: bool = false
-		if not find.is_empty():
-			var kind: String = find.forage.kind
-			find_full = TradeRules.room_problem(GameState, Forage.good(kind), Forage.KINDS[kind].count) != ""
+		var full_find: Dictionary = {}
+		if find.has("no_room"):
+			full_find = find
+			find = {}
 		var patch: Dictionary = _sand.target() if _sand != null else {}
 		if not patch.is_empty() and (find.is_empty() or _away_m(patch) < _away_m(find)):
 			find = patch
-			find_full = false
 		var stone: Dictionary = _knocks.target() if _knocks != null else {}
 		if not stone.is_empty() and not _rover_nearer_than(_away_m(stone), true) and (find.is_empty() or _away_m(stone) < _away_m(find)):
 			find = stone
-			find_full = false
 		# The kite rack is offered after the finds, so a stand beside it would hide it: the nearer wins.
 		for stand: Dictionary in [_mugs.target() if _mugs else {}, _eggs.target() if _eggs else {}]:
 			var kite_rack: Dictionary = _kites.target() if not stand.is_empty() and _kites != null else {}
@@ -1220,15 +1218,13 @@ func _farm_target() -> Dictionary:
 					and not _rover_nearer_than(_away_m(stand), true) and (find.is_empty() or _away_m(stand) < _away_m(find)) \
 					and not GameState.fuel_at_bram_bay(GameState.local_player_id) and _on_foot_key(&"interact") != &"swap_scene":
 				find = stand
-				find_full = false
 		var castle: Dictionary = _castles.target() if _castles != null else {}
 		if not castle.is_empty() and not _rover_nearer_than(_away_m(castle), true) and (find.is_empty() or _away_m(castle) < _away_m(find)):
 			find = castle
-			find_full = false
 		var pump_target: Dictionary = FarmPumpUI.verb_target()
 		if not pump_target.is_empty():
 			var pump_m: float = _away_m(pump_target)
-			if (not beside_first or pump_m <= _away_m(beside)) and (find.is_empty() or find_full or pump_m <= _away_m(find)):
+			if (not beside_first or pump_m <= _away_m(beside)) and (find.is_empty() or pump_m <= _away_m(find)):
 				return pump_target
 		# A tie goes to the first target. Ask Ballast for the clock before reopening
 		# its log, and give the log back as soon as the clock is collected.
@@ -1243,7 +1239,7 @@ func _farm_target() -> Dictionary:
 		if StarPictures.near(GameState, GameState.local_player_id):
 			scope = {"at": ClaimPatch.ground(MapFillNear.usable_telescope(GameState.world_seed)) + Vector3.UP,
 				"verb": "Look at the stars", "action": &"interact", "eyepiece": true}
-		if not find.is_empty() and not find_full and [nearest, sale, beside_vs_find, scope].all(func(other: Dictionary) -> bool: return other.is_empty() or _away_m(find) < _away_m(other)):
+		if not find.is_empty() and [nearest, sale, beside_vs_find, scope].all(func(other: Dictionary) -> bool: return other.is_empty() or _away_m(find) < _away_m(other)):
 			# An animal gives way to all the rest, but a find lying farther off than it does not hide it.
 			var visit: Dictionary = _meetings.target() if _meetings != null else {}
 			return visit if not visit.is_empty() and _nearer_to_me(visit["at"], find["at"]) else find
@@ -1271,7 +1267,7 @@ func _farm_target() -> Dictionary:
 			var glass: Vector3 = _groundfall_camp._called.get_node("DailyDial").global_position
 			return {"at": glass + Vector3.UP * 0.65, "verb": DailyDials.row("camp_glass").prompt, "action": &"interact", "daily_dial": true}
 		# Right on top of the post or a nail beats a full pack's find and a rover farther off than it.
-		if beside.is_empty() and (find.is_empty() or find_full) and _nails != null and _ping_map_target().is_empty():
+		if beside.is_empty() and find.is_empty() and _nails != null and _ping_map_target().is_empty():
 			var dig: Dictionary = _nails.target()
 			if not dig.is_empty() and not _rover_nearer_than(_away_m(dig), true):
 				return dig
@@ -1292,7 +1288,7 @@ func _farm_target() -> Dictionary:
 		if last.is_empty():
 			var kite: Dictionary = _kites.target() if find.is_empty() and _kites != null else {}
 			# A find in a full pack, or one lying farther off than the telescope, does not hide it.
-			if not scope.is_empty() and (find.is_empty() or find_full or _away_m(scope) < _away_m(find)) \
+			if not scope.is_empty() and (find.is_empty() or _away_m(scope) < _away_m(find)) \
 					and (kite.is_empty() or _away_m(scope) <= _away_m(kite)):
 				return scope
 			if not kite.is_empty():
@@ -1302,6 +1298,8 @@ func _farm_target() -> Dictionary:
 			var nail: Dictionary = _nails.target() if _nails != null else {}
 			if not nail.is_empty():
 				return nail
+			if not full_find.is_empty():
+				return full_find
 			var gnats: Dictionary = _gnats.target() if _gnats != null else {}
 			# The scenery comes last: a look never hides something to do.
 			return gnats if not gnats.is_empty() else _scenery_target()

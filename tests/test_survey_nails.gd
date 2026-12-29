@@ -108,6 +108,15 @@ func test_host_dig_reach_and_bad_claims() -> String:
 			return "A fourth payment."
 		if farm.survey_total != 3 or farm.skill_xp("field_ops") != 3 or farm.skill_xp("field_ops") >= Forage.KINDS.stone.xp:
 			return "A day's pay must be below one ordinary stone at every level."
+		GameClock.elapsed_days += 1
+		var next := SurveyNails.spots(farm, 4)
+		for i: int in 2:
+			ForageTests.new()._stand(farm, next[i])
+			if farm.dig_survey_nail(i, 4) != "":
+				return "Could not dig the next day."
+		var row: Dictionary = farm.survey_rows[HOST]
+		if row.days != {3: "012", 4: "01"} or row.sites != {4: {0: next[0], 1: next[1]}}:
+			return "The survey lost its history or kept the wrong markers."
 		return "")
 
 
