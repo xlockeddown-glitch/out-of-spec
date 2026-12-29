@@ -317,6 +317,31 @@ static func _paper(k: RoundKit, stars: bool, farm: bool) -> void:
 					Vector3(x + 0.01, y + 0.061, 0.018)], 3), 0.014, PINE, 6, 0.72)
 
 
+## The way down on foot: a round lid of bowed slats in a soft rim, propped a hand's
+## width open on its hinge, with a rope pull.
+static func hatch(parent: Node3D, at: Vector3) -> void:
+	RoundKit.node(parent, "CrawlCover", "far_hatch", _hatch, at)
+
+
+static func _hatch(k: RoundKit) -> void:
+	k.lathe([Vector2(0, 0), Vector2(0.93, 0), Vector2(0.97, 0.05), Vector2(0.93, 0.12), Vector2(0.84, 0.15),
+			Vector2(0.76, 0.12), Vector2(0.73, 0.05), Vector2(0, 0.05)], [PLUM, HIDE, CLAY, SUN, OAT, HIDE, INK],
+			Vector3.ZERO, Vector3.ZERO, 28)
+	for i: int in 8:
+		var a: float = TAU * (i + 0.5) / 8
+		k.ball(Vector3(0.09, 0.05, 0.09), BRASS, Vector3(cos(a) * 0.87, 0.148, sin(a) * 0.87), Vector3.ZERO, 8)
+	k.frame = RoundKit.pose(Vector3(0, 0.11, -0.7), Vector3(-9, 0, 0))
+	for i: int in 5:
+		var x: float = (i - 2) * 0.27
+		var half: float = sqrt(0.72 * 0.72 - x * x)
+		k.box(Vector3(0.25, 0.08, half * 2), [CLAY, SUN, OAT, SUN, CLAY][i], Vector3(x, 0.04, 0.7), Vector3.ZERO, 0.07)
+	for z: float in [0.36, 1.04]:
+		k.box(Vector3(1.12, 0.06, 0.14), PLUM, Vector3(0, 0.095, z), Vector3.ZERO, 0.05)
+	k.tube(RoundKit.curve([Vector3(-0.17, 0.12, 1.04), Vector3(-0.12, 0.25, 1.16), Vector3(0.12, 0.25, 1.16),
+			Vector3(0.17, 0.12, 1.04)], 4), 0.033, TWINE, 7)
+	k.frame = Transform3D.IDENTITY
+
+
 ## Three lugs for Orin's three lights. The empty socket is a hollow in
 ## one casting. Its lip and catches stay below the old pad's highest stud.
 static func pad(parent: Node3D) -> void:

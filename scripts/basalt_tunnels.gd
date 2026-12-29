@@ -607,11 +607,11 @@ func _update_phone_speed() -> void:
 		_hud.set_fuel(GameState.rover_fuel_reading(_rover.rover_id), GameState.fuel_can_on_rover(_rover.rover_id) > RoverFuel.RESIDUE)
 
 
-## A plate and label over a crawlspace hatch; the interact key enters [PLACEHOLDER].
+## A cover and label over a crawlspace hatch; the interact key enters.
 func _build_walk_hatch(parent: Node, id: String, at: Vector3) -> void:
 	var area := WalkArea.get_area(id)
 	var accent: Color = area.theme.accent
-	parent.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.8, 0.12, 1.8)), at + Vector3.UP * 0.06, TunnelLook.flat_mat(accent)))
+	FarCampArt.hatch(parent, at)
 	parent.add_child(TunnelLook.label("CRAWLSPACE", at + Vector3.UP, accent))
 
 
