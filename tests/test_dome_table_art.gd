@@ -148,6 +148,29 @@ func _click(owner: Node3D, click: Clickable, size: Vector3, at: Vector3, enabled
 		and (shape.shape as BoxShape3D).size.is_equal_approx(size), "Changed target on " + str(click.name))
 
 
+func test_dial_clears_grille_knob_and_lamp() -> String:
+	var dial := RoundKit.new()
+	var neighbors := RoundKit.new()
+	DomeTableArt._dial(dial)
+	DomeTableArt._grille(neighbors)
+	DomeTableArt._controls(neighbors)
+	var points := dial.mesh().get_faces()
+	var center := _bounds(points).get_center()
+	var hub := Vector2(center.x, center.y)
+	var radius := 0.0
+	for p: Vector3 in points:
+		radius = maxf(radius, hub.distance_to(Vector2(p.x, p.y)))
+	var faces := neighbors.mesh().get_faces()
+	for i: int in range(0, faces.size(), 3):
+		for j: int in 3:
+			var a := faces[i + j]
+			var b := faces[i + (j + 1) % 3]
+			var near := Geometry2D.get_closest_point_to_segment(hub, Vector2(a.x, a.y), Vector2(b.x, b.y))
+			if hub.distance_to(near) < radius + 0.003:
+				return "Too little space around the radio dial at %s" % near
+	return ""
+
+
 func test_radio_and_tripod() -> String:
 	var state := GameState.chet_state
 	var quests := GameState.quest_state
@@ -281,6 +304,24 @@ func test_tray_and_mug_from_draft_to_night_bench() -> String:
 	twin.free()
 	GameState.transfer_state = state
 	return "\n".join(_problems)
+
+
+func test_cradle_clears_glass_at_both_ends_of_the_cone() -> String:
+	var kit := RoundKit.new()
+	DomeTableArt._bulb(kit)
+	for y: float in [-0.064, -0.081]:
+		var glass := 0.0
+		var cup := INF
+		for p: Vector3 in kit._points[RoundKit.GLASS]:
+			if is_equal_approx(p.y, y):
+				glass = maxf(glass, Vector2(p.x, p.z).length())
+		for p: Vector3 in kit._points[RoundKit.MATTE]:
+			var radius := Vector2(p.x, p.z).length()
+			if is_equal_approx(p.y, y) and radius > 0.014:  # Skip the central well.
+				cup = minf(cup, radius)
+		if glass == 0.0 or cup == INF or cup - glass < 0.003 - 0.000001:
+			return "Cradle radius %.5f too close to glass radius %.5f at %.3f" % [cup, glass, y]
+	return ""
 
 
 func test_glass_cell_on_its_plank() -> String:

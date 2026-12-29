@@ -78,6 +78,7 @@ static func _radio(k: RoundKit) -> void:
 	k.tube([Vector3(0.14, 0.21, -0.05), Vector3(0.15, 0.372, -0.05), tip], 0.007, ChetRadio.STEEL, 7, 0.68)
 	k.ball(Vector3.ONE * 0.034, CLAY, tip, Vector3.ZERO, 8)
 	_grille(k)
+	_dial(k)
 	_controls(k)
 	_handset(k)
 
@@ -99,18 +100,21 @@ static func _grille(k: RoundKit) -> void:
 		k.tube(weave, 0.004, HONEY if i % 2 else CREAM, 4)
 
 
-static func _controls(k: RoundKit) -> void:
-	var dial := Vector3(0.052, 0.091, 0.092)
-	k.lathe([Vector2(0, -0.013), Vector2(0.052, -0.013), Vector2(0.055, 0.006),
-		Vector2(0.049, 0.014), Vector2(0.043, 0.011), Vector2(0, 0.011)], [INK, WOOD, HONEY, INK, CREAM], dial, FACE)
+static func _dial(k: RoundKit) -> void:
+	var dial := Vector3(0.065, 0.091, 0.092)
+	k.lathe([Vector2(0, -0.013), Vector2(0.045, -0.013), Vector2(0.048, 0.006),
+		Vector2(0.043, 0.014), Vector2(0.038, 0.011), Vector2(0, 0.011)], [INK, WOOD, HONEY, INK, CREAM], dial, FACE)
 	for i: int in 9:
 		var a := (i - 4) * 0.49
 		var ray := Vector3(sin(a), cos(a), 0)
-		k.rod(dial + ray * (0.026 if i % 2 == 0 else 0.032) + Vector3.BACK * 0.013,
-			dial + ray * 0.04 + Vector3.BACK * 0.013, 0.0035, INK, 4)
-	k.rod(dial + Vector3(-0.005, -0.009, 0.015), dial + Vector3(0.017, 0.03, 0.015), 0.0045, CLAY)
-	k.can(0.026, 0.022, 0.037, INK, Vector3(0.132, 0.067, 0.08), FACE, 10)
-	k.rod(Vector3(0.132, 0.067, 0.119), Vector3(0.127, 0.084, 0.119), 0.005, CREAM, 5)
+		k.rod(dial + ray * (0.023 if i % 2 == 0 else 0.028) + Vector3.BACK * 0.013,
+			dial + ray * 0.035 + Vector3.BACK * 0.013, 0.0035, INK, 4)
+	k.rod(dial + Vector3(-0.005, -0.009, 0.015), dial + Vector3(0.015, 0.026, 0.015), 0.0045, CLAY)
+
+
+static func _controls(k: RoundKit) -> void:
+	k.can(0.02, 0.017, 0.037, INK, Vector3(0.132, 0.067, 0.08), FACE, 10)
+	k.rod(Vector3(0.132, 0.067, 0.119), Vector3(0.128, 0.08, 0.119), 0.004, CREAM, 5)
 	var lamp := Vector3(0.1, 0.16, 0.1)
 	k.can(0.025, 0.022, 0.013, BARK, lamp - Vector3.BACK * 0.02, FACE, 9)
 	k.ball(Vector3.ONE * 0.035, ChetRadio.LAMP, lamp, Vector3.ZERO, 8, RoundKit.GLOW)
@@ -382,7 +386,7 @@ static func _bulb(k: RoundKit) -> void:
 	# The padded cup comes up around the heel of the bulb.
 	k.lathe([Vector2(0, -0.103), Vector2(0.052, -0.103), Vector2(0.059, -0.096),
 		Vector2(0.066, -0.078), Vector2(0.065, -0.065), Vector2(0.058, -0.059),
-		Vector2(0.049, -0.064), Vector2(0.035, -0.081), Vector2(0, -0.084)],
+		Vector2(0.052, -0.064), Vector2(0.038, -0.081), Vector2(0, -0.084)],
 		[BARK, WOOD, HONEY, PLUM, PLUM.lightened(0.2), PLUM, INK, INK])
 	k.ring(0.058, 0.006, CREAM, Vector3.DOWN * 0.06, Vector3.ZERO, 16)
 	# A blind well, open through the cork. The ice rises unevenly up its sides.
