@@ -436,3 +436,65 @@ func test_page() -> String:
 	FarmCommands.remote = old[7]
 	FarmCommands.guest = old[8]
 	return problem
+
+
+func test_basket_and_fishing_share_the_bank() -> String:
+	var world := preload("res://tests/test_claim_world.gd").new()
+	var saved := world._saved()
+	var paused := GameClock.paused
+	GameState.new_farm()
+	GameState.set_world_seed(384)
+	GameClock.paused = true
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 12)
+	GameState.fishing_poles[ME] = {"kind": "spare"}
+	var farm: Node = await world._open_farm()
+	var problem := _around_basket(farm, 7)
+	world._end_farm(farm)
+	world._put_back(saved)
+	GameClock.paused = paused
+	return problem
+
+
+func _around_basket(farm: Node, day: int) -> String:
+	var at := PuffBoat.place(GameState, 0, day)
+	if not at.is_finite():
+		return "Missing river basket."
+	var overlap := Vector2.INF
+	for side: int in 8:
+		var foot := at + Vector2.from_angle(side * TAU / 8) * 0.8
+		CoopWalkers.stand(ME, ForageView._ground(foot))
+		var prompt: Dictionary = farm.verb_target()
+		if prompt.get("puff") != 0 or prompt.get("action") != &"interact":
+			return "Side %d offered %s." % [side, prompt]
+		var reply := GameState.puff_start(0, day, MinigameSettings.Mode.OFF, ME)
+		if not reply.ok:
+			return "The host refused side %d: %s" % [side, reply]
+		GameState.puff_cancel(reply.ticket, ME)
+		if Fishing.by_river(foot):
+			overlap = foot
+	if not overlap.is_finite():
+		return "No fishing side to challenge the basket."
+	var bank := Vector2.INF
+	for side: int in 32:
+		var foot := at + Vector2.from_angle(side * TAU / 32) * 3.0
+		if Fishing.by_river(foot) and WestRiver.shore_m(foot) >= 1.0:
+			bank = foot
+			break
+	if not bank.is_finite():
+		return "No dry bank 3 m along the river."
+	CoopWalkers.stand(ME, ForageView._ground(bank))
+	if farm.verb_target().get("spot") != Fishing.WEST_RIVER or GameState.puff_start(0, day, 0, ME).ok:
+		return "The basket took a cast 3 m away."
+	CoopWalkers.stand(ME, ForageView._ground(overlap))
+	GameState._fish_bites[ME] = {"spot": Fishing.WEST_RIVER}
+	var busy: Dictionary = farm.verb_target()
+	var accepted: bool = GameState.puff_start(0, day, 0, ME).ok
+	GameState._fish_bites.erase(ME)
+	CoopWalkers.fishing_pose(ME, "strike")
+	var guest: Dictionary = farm.verb_target()
+	CoopWalkers.fishing_pose(ME, "")
+	if accepted or busy.get("spot") != Fishing.WEST_RIVER or guest.get("spot") != Fishing.WEST_RIVER:
+		return "The basket interrupted a bite."
+	GameState.puff_boats = {"day": day, "done": {ME: [0]}}
+	GameState.puff_boats_changed.emit()
+	return "" if farm.verb_target().get("spot") == Fishing.WEST_RIVER else "No cast after the race."

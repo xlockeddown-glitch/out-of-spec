@@ -2,6 +2,7 @@ class_name PuffBoat
 extends RefCounted
 
 const COUNT := 3
+const BASKET_M := 1.2
 const CENTERS := [Vector2(-56.5, -9), Vector2(-70.5, 66), Terrain.WASH_AT]
 const FORD := 2
 static var _banks: Dictionary[int, Array] = {}
@@ -77,8 +78,11 @@ static func place(farm: Node, slot: int, day: int) -> Vector2:
 static func near(farm: Node, who: String, at: Vector2) -> bool:
 	if not OldShapes.near(farm, who, at) or not GameState.Castles.near(farm, who, at):
 		return false
+	# Guests see the line pose. Only the host keeps the bite.
+	if who in farm._fish_bites or who in farm._walkers().lines:
+		return false
 	var foot := ClaimCase.foot_of(farm, who)
-	return not Fishing.by_river(foot) and not Fishing.by_ford(foot)
+	return foot.distance_to(at) <= BASKET_M or (not Fishing.by_river(foot) and not Fishing.by_ford(foot))
 
 static func valid(book: Variant, players: Array) -> bool:
 	if not KnockStones.valid(book, players, COUNT) or book.is_typed():

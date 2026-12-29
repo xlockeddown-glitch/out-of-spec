@@ -1277,6 +1277,12 @@ func _farm_target() -> Dictionary:
 		# A find takes E only when it is nearer than everything else here. A full pack leaves it lying,
 		# and it must not keep anyone from a person, the pool or a prop.
 		var beside_vs_find: Dictionary = {} if beside.is_empty() or _rover_nearer_than(_away_m(beside), true) else beside
+		# PuffBoat.near only allows this overlap right beside the basket.
+		if find.has("puff") and beside_vs_find.get("spot") in [Fishing.WEST_RIVER, Fishing.FORD_POOL]:
+			if find.puff in _boats.left:
+				beside_vs_find = {}
+			else:
+				find = {}  # Leave fishing available after the race, even with a friend sailing.
 		var scope: Dictionary = {}
 		var telescope: Vector2 = StarPictures.reachable_telescope(GameState, GameState.local_player_id)
 		if telescope.is_finite():
