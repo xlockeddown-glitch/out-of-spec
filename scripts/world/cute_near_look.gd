@@ -46,6 +46,8 @@ static var _sand_look: StandardMaterial3D
 
 ## The single mesh of one of this look's own models, or null when it is missing.
 static func mesh_of(model: StringName) -> Mesh:
+	if model == &"cute_banded_post" and not _meshes.has(model):
+		_meshes[model] = FarHallArt.banded_post()
 	if not _meshes.has(model):
 		var found: Mesh = null
 		var path: String = MODELS % model
