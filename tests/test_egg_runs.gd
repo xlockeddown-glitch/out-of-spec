@@ -4,7 +4,7 @@ const ME := GameState.HOST_PLAYER_ID
 # Before the nests, including trays, one hash per seed of all twenty daily layouts and the three scatters.
 const BEFORE := [3560977745, 1063114555, 3821551040, 2540021945, 1686343239, 3720356025, 3704203091, 3276841622, 2525399905, 4214873866, 3785643250, 1078204810, 3248746973, 4176704902, 2857370889, 4260765540, 3505524096, 957486451, 560954263, 137610340, 316811606, 680165394, 2987415123, 1651692839, 1146429929, 3284435034, 3276888027, 126443683, 1533707938, 2305942050, 1932843495, 514775536, 804666918, 4192735088, 4066414065, 1937902864, 2282968401, 3682261393, 746617938, 1454659550]
 
-func test_routes() -> String:
+func _routes() -> Array:
 	var lanes: Array = []
 	var spots: Array[Vector3] = []
 	for id: String in RoverAutopilot.stop_ids():
@@ -17,16 +17,25 @@ func test_routes() -> String:
 			var here := start
 			for hop: int in 12:
 				var next := RoverAutopilot.waypoint(here, goal)
-				var lane := [Vector2(here.x, here.z), Vector2(next.x, next.z)]
+				var lane := [Vector2(here.x, here.z), Vector2(next.x, next.z), Terrain.ROVER_HALF_WIDTH_M + 0.9]
 				if lane not in lanes and here != next: lanes.append(lane)
 				if next.is_equal_approx(here): break
 				here = next
-	var walks: Array = []
 	for id: String in NpcRounds.ids():
 		var points := NpcRounds.route_points(id)
 		for i: int in points.size():
 			if points[i].zone == "farm" and points[i-1].zone == "farm":
-				walks.append([points[i].at, points[i-1].at])
+				lanes.append([points[i].at, points[i-1].at, 3.0])
+	return lanes
+
+func _in_traffic(p: Vector2, lanes: Array) -> bool:
+	for lane: Array in lanes:
+		if Geometry2D.get_closest_point_to_segment(p, lane[0], lane[1]).distance_to(p) < lane[2]:
+			return true
+	return false
+
+func test_routes() -> String:
+	var lanes := _routes()
 	for row: Array in EggRuns.POINTS:
 		for p: Vector2 in row:
 			if DrawnPaths.on_drawn_path(p, 0.9) or BiomeData.on_road(p) or Terrain.water_depth_m(p, true) > 0 or p.distance_to(LandMeasure.AIRLOCK) <= 4:
@@ -35,9 +44,8 @@ func test_routes() -> String:
 				for q: Vector2 in taken:
 					if q.distance_to(p) < 3:
 						return "Too close to another stop at %s." % p
-			for lane: Array in walks + lanes:
-				if Geometry2D.get_closest_point_to_segment(p, lane[0], lane[1]).distance_to(p) < (3.0 if lane in walks else Terrain.ROVER_HALF_WIDTH_M + 0.9):
-					return "Traffic at %s." % p
+			if _in_traffic(p, lanes):
+				return "Traffic at %s." % p
 	return ""
 
 func _layout(world: int, day: int) -> Array:

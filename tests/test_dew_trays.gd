@@ -10,6 +10,10 @@ func test_00_placement() -> String:
 	SurveyNails._last = []
 	GameState.new_farm()
 	var old := Eggs.new()
+	var lanes := old._routes()
+	var roads := BigScatter.lane_cells(1.0)
+	roads.merge(BigScatter.branch_cells(1.0))
+	var window := false
 	for world: int in range(39) + [384]:
 		GameState.world_seed = world
 		var marks: Array = []
@@ -24,7 +28,9 @@ func test_00_placement() -> String:
 				if not at.is_finite():
 					continue
 				var cell := Terrain.cell_at(at)
-				if cell in DewTrays._traffic or cell not in SurveyNails.paths(GameState) or not OldShapes.open(GameState, at) \
+				if cell in roads or old._in_traffic(at, lanes):
+					return "Traffic at %s." % at
+				if cell not in SurveyNails.paths(GameState) or not OldShapes.open(GameState, at) \
 						or BiomeData.on_road(at) or DrawnPaths.on_drawn_path(at, 0.95) or Terrain.water_depth_m(at, true) > 0:
 					return "Bad ground at %s." % at
 				if live.any(func(p: Vector2) -> bool: return p.distance_to(at) < 10):
@@ -37,6 +43,8 @@ func test_00_placement() -> String:
 						return "Too close to another stand."
 				if Forage._candidate(KnockStones.pose_cell(at), 0, false) != at:
 					return "Wrong pose cell."
+				if at in DewTrays.WINDOWS:
+					window = true
 				live.append(at)
 			if live.size() < 3 or live.size() > 5:
 				return "Seed %d day %d has %d trays." % [world, day, live.size()]
@@ -49,7 +57,7 @@ func test_00_placement() -> String:
 		marks.append(hash(old._scatter(world)))
 		if marks.back() != scatter or hash(marks) != Eggs.BEFORE[mini(world, 39)]:
 			return "Changed the original scatter or daily layouts on seed %d." % world
-	return ""
+	return "" if window else "No window tray in the placement sweep."
 
 # A route independent of the replay code. Sweep each drop column from the
 # middle, crossing the divider once, then return to the mouth of the bottle.
@@ -208,6 +216,21 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 	var site := str(KnockStones.pose_cell(at))
 	if not _both(func() -> bool: return sync.has_farm() and seen.has([who, "tilt", site, Mode.SHARP])):
 		return "Late join missed the tray."
+	var watching: Node = watcher.commands.walkers
+	if who in watching.out:
+		return "The first walk arrived before the tilt test."
+	watching.tick(Time.get_ticks_msec())
+	if who not in watching.gathering:
+		return "Lost the tilt while waiting for the first walk."
+	watcher.walkers_told.emit(w.out.duplicate(true))
+	watching.tick(Time.get_ticks_msec())
+	var pose: Dictionary = watching.gathering.get(who, {})
+	if who not in watching.out or pose.get("phase") != "tilt" or pose.find.at != at or pose.mode != Mode.SHARP:
+		return "The first walk lost the tilt."
+	watcher.walkers_told.emit({})
+	watching.tick(Time.get_ticks_msec())
+	if who in watching.gathering:
+		return "Kept tilting after leaving the farm."
 	for bad: String in ["-1", "01", "1.5", "x", str(Forage.WIDTH * Forage.WIDTH)]:
 		if guest._guest_read(var_to_bytes([SessionScript.PICK_TOLD, ME, "dew", bad, "tilt", 0])):
 			return "Invalid pose cell."
@@ -301,6 +324,8 @@ func test_save() -> String:
 	return "" if GameState.dew_trays.is_empty() else "Bottles carried across farms."
 
 func test_page() -> String:
+	if MinigameSettings.path != "user://test_run_minigames.cfg":
+		return "The page needs the runner's minigame settings file."
 	var root := GameState.get_tree().root
 	var old := [root.content_scale_size, root.content_scale_factor, GameSettings.text_size(), GameSettings.reduced_effects(),
 		GameSettings.sound_volume(), MinigameSettings.mode(), GameClock.paused, GameClock.elapsed_days, RoverController.input_blocked]
@@ -358,7 +383,8 @@ func test_page() -> String:
 
 func _play_page(page: DewTraysUI, mode: int) -> String:
 	var input := preload("res://tests/test_mug_trays.gd").new()
-	if not page._ticket or not page._act.has_focus() or not page.get_rect().encloses(page._panel.get_global_rect()):
+	var first := page._back if mode == Mode.OFF else page._act
+	if not page._ticket or not first.has_focus() or not page.get_rect().encloses(page._panel.get_global_rect()):
 		return "No ticket, first focus or room."
 	var stick := InputEventJoypadMotion.new()
 	stick.axis = JOY_AXIS_LEFT_Y
@@ -367,9 +393,15 @@ func _play_page(page: DewTraysUI, mode: int) -> String:
 	page._process(0.1)
 	page._input(stick)
 	GameState.dew_trays_changed.emit()
-	if not page._moves.is_empty() or not page._act.has_focus():
+	if not page._moves.is_empty() or not first.has_focus():
 		return "Held stick acted or refresh stole focus."
-	if mode != Mode.OFF:
+	if mode == Mode.OFF:
+		var down := InputEventKey.new()
+		down.keycode = KEY_DOWN
+		input._key(page.get_tree().root, down)
+		if not page._act.has_focus() or page._full:
+			return "Off must move from Close to Fill bottle before accepting."
+	else:
 		GameState._dew_turns[ME].from = 0
 		if not page._gentle:
 			input._press(page._act, "pad")
@@ -408,12 +440,13 @@ func _replies(root: Window) -> String:
 		if action == &"dew_start":
 			while host.hold:
 				await root.get_tree().process_frame
-			return null if host.lost else {"ok": true, "ticket": 77, "mode": Mode.RELAXED, "level": 10}
+			return null if host.lost else {"ok": true, "ticket": 77, "mode": host.mode, "level": 10}
 		while action == &"dew_finish" and host.finish:
 			await root.get_tree().process_frame
 		return replies.pop_front() if action == &"dew_finish" else ""
-	for how: String in ["esc", "pad", "close", "load", "lost", "sync", "pending"]:
-		host.hold = how not in ["lost", "sync", "pending"]
+	for how: String in ["esc", "pad", "close", "load", "lost", "sync", "pending", "off"]:
+		host.mode = Mode.OFF if how == "off" else Mode.RELAXED
+		host.hold = how not in ["lost", "sync", "pending", "off"]
 		host.finish = how == "pending"
 		GameState.dew_trays = {}
 		CoopWalkers.stand(ME, ForageView._ground(DewTrays.place(GameState, 0, 7)))
@@ -443,6 +476,12 @@ func _replies(root: Window) -> String:
 				page.close()
 				return "Pending start kept the page."
 			await root.get_tree().process_frame
+			continue
+		if how == "off":
+			input._press(page._back, "pad")
+			if not page._closed or host.sent.back() != [&"dew_cancel", [77]]:
+				page.close()
+				return "Accepting Off without moving should close the tray."
 			continue
 		if how == "lost":
 			if not page._lost or not page._act.has_focus():

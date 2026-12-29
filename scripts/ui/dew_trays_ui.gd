@@ -134,7 +134,7 @@ func _request() -> void:
 		_hint.text = "Fill the bottle with dew." if _mode == Mode.OFF else "Use the arrows to join the drops and guide them to the bottle."
 		_track.queue_redraw()
 	_act.show()
-	_act.grab_focus()
+	(_back if _mode == Mode.OFF and not _retry else _act).grab_focus()
 
 func _finish(xp: int) -> void:
 	_full = true
