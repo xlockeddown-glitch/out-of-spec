@@ -5,7 +5,7 @@ extends RoundKit
 const P := preload("res://scripts/world/maybe_yard_props.gd")
 const ROCK_FOOT := Color("#554957")
 const ROCK_RIM := Color("#6b5962")
-const ROCK_FLOOR := Color("#836863")
+const ROCK_FLOOR := Color("#8f6f66")
 const DEEP_BASE := Color("#305e8c")
 const DEEP := Color("#4889b9")
 const MID_BLUE := Color("#6cb5da")
@@ -59,25 +59,25 @@ func pit_edge(at: Vector3, side: Vector2i, mix: int) -> void:
 	# 1. Low continuous rounded cave-rock lip along the pit edge (out in [0.58, 0.97], y up to 0.25).
 	var rows: Array[PackedVector3Array] = []
 	for s: int in 7:
-		var u: float = lerpf(-0.94, 0.94, s / 6.0)
-		var end_taper: float = smoothstep(0.74, 0.94, absf(u))
-		var bump: float = 0.045 * sin(mix * 3.7 + s * 1.55) + 0.025 * cos(mix * 1.9 - s * 1.1)
-		var h: float = lerpf(0.22 + bump, 0.175, end_taper)
-		var r_in: float = 0.58 + 0.04 * end_taper
-		var r_mid: float = 0.75 + 0.02 * sin(mix + s)
-		var r_out: float = 0.93 - 0.04 * end_taper
+		var u: float = lerpf(-0.975, 0.975, s / 6.0)
+		var end_taper: float = smoothstep(0.84, 0.975, absf(u))
+		var bump: float = 0.048 * sin(mix * 3.7 + s * 1.55) + 0.025 * cos(mix * 1.9 - s * 1.1)
+		var h: float = lerpf(0.23 + bump, 0.185, end_taper)
+		var r_in: float = 0.57 + 0.03 * end_taper
+		var r_mid: float = 0.75 + 0.035 * sin(mix * 2.1 + s * 1.3)
+		var r_out: float = 0.94 + 0.025 * cos(mix * 1.7 + s * 1.1) - 0.03 * end_taper
 		var center := at + across * u
 		var row := PackedVector3Array([
 			center + out * r_out - Vector3.UP * 0.14,
-			center + out * r_out + Vector3.UP * 0.04,
+			center + out * r_out + Vector3.UP * 0.035,
 			center + out * r_mid + Vector3.UP * h,
-			center + out * r_in + Vector3.UP * (h * 0.68),
+			center + out * r_in + Vector3.UP * (h * 0.72),
 			center + out * r_in - Vector3.UP * 0.20,
 		])
 		rows.append(row)
 	for cap_side: int in [-1, 1]:
 		var cap := PackedVector3Array()
-		var cu := at + across * (cap_side * 0.96) + out * 0.75 + Vector3.UP * 0.02
+		var cu := at + across * (cap_side * 0.985) + out * 0.75 + Vector3.UP * 0.04
 		for _j: int in 5:
 			cap.append(cu)
 		if cap_side < 0:

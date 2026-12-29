@@ -52,9 +52,10 @@ func curtain(n: int, tint: Color) -> void:
 				at + Vector3(0, 1.67, 0.082)], 0.034, BREAD, 4)
 	_pleats(n, tint)
 	_badge(n)
-	# Braided tie-back cord & chunky tassel on the right post inviting a peek behind.
-	tube([Vector3(0.86, 0.74, -0.82), Vector3(0.84, 0.66, -0.70), Vector3(0.74, 0.64, -0.68)], 0.025, PEACH, 4)
-	ball(Vector3(0.092, 0.135, 0.092), CLAY, Vector3(0.74, 0.56, -0.68), Vector3.ZERO, 4)
+	# Braided tie-back cord & chunky two-part tassel on the right post inviting a peek behind.
+	tube([Vector3(0.86, 0.78, -0.82), Vector3(0.84, 0.68, -0.68), Vector3(0.73, 0.66, -0.64)], 0.028, PEACH, 4)
+	ball(Vector3(0.075, 0.075, 0.075), BREAD, Vector3(0.73, 0.65, -0.64), Vector3.ZERO, 4)
+	ball(Vector3(0.108, 0.165, 0.108), CLAY, Vector3(0.73, 0.54, -0.64), Vector3.ZERO, 4)
 
 
 # Heavy draped cloth with deep round folds and a soft undulating hem.
@@ -205,41 +206,41 @@ func stand() -> void:
 	rod(Vector3(0.154, 0.061, 0.694), Vector3(0.35, 0.061, 0.67), 0.024, LILAC)
 
 
-# Pim has even sampled the ones underneath. Two trays of sixteen and eight on top.
+# Plump glazed stoneware snack bowl heaped with nine juicy whole and halved candied apricots.
 func bowl() -> void:
-	lathe([Vector2(0, -0.053), Vector2(0.298, -0.053), Vector2(0.347, 0.063),
-			Vector2(0.324, 0.123), Vector2(0.452, 0.184), Vector2(0.526, 0.301),
-			Vector2(0.532, 0.4), Vector2(0.551, 0.46), Vector2(0.54, 0.514),
-			Vector2(0.49, 0.532), Vector2(0.461, 0.48), Vector2(0.431, 0.298),
-			Vector2(0, 0.298)], [BARK, PINE, SAGE, WALNUT, CLAY, PEACH, PINE, SAGE,
-			LINEN, BREAD, WALNUT, CLAY], Vector3.ZERO, Vector3.ZERO, 18)
+	lathe([Vector2(0, -0.055), Vector2(0.32, -0.055), Vector2(0.37, 0.05),
+			Vector2(0.35, 0.12), Vector2(0.50, 0.20), Vector2(0.57, 0.34),
+			Vector2(0.585, 0.45), Vector2(0.56, 0.53), Vector2(0.50, 0.545),
+			Vector2(0.46, 0.48), Vector2(0.42, 0.32), Vector2(0, 0.31)],
+			[BARK, PINE, SAGE, WALNUT, CLAY, PEACH, SAGE, LINEN, BREAD, WALNUT, CLAY],
+			Vector3.ZERO, Vector3.ZERO, 14)
 	for side: int in [-1, 1]:
-		tube(curve([Vector3(side * 0.46, 0.37, -0.16), Vector3(side * 0.65, 0.476, -0.11),
-				Vector3(side * 0.66, 0.48, 0.12), Vector3(side * 0.46, 0.37, 0.16)], 2),
-				0.045, PINE, 7)
-	for i: int in 14:
-		var a: float = i * TAU / 14
-		rod(Vector3(sin(a) * 0.517, 0.293, cos(a) * 0.517),
-				Vector3(sin(a + 0.16) * 0.524, 0.401, cos(a + 0.16) * 0.524), 0.023, BREAD, 5)
-	for level: int in 3:
-		var count: int = 8 if level == 2 else 16
-		for i: int in count:
-			var angle: float = level * 0.33 + i * TAU / (7 if level == 2 else 5 if i <= 5 else 10)
-			var reach: float = 0.0 if i == 0 else 0.217 if level == 2 else 0.174 if i <= 5 else 0.348
-			var at := Vector3(cos(angle) * reach, 0.352 + level * 0.105, sin(angle) * reach)
-			_apricot(at, angle + 0.76 * sin(i + level))
+		tube(curve([Vector3(side * 0.48, 0.36, -0.17), Vector3(side * 0.69, 0.47, -0.12),
+				Vector3(side * 0.70, 0.48, 0.12), Vector3(side * 0.48, 0.36, 0.17)], 2),
+				0.055, PINE, 6)
+	# Warm woven ceramic beads ringing the belly.
+	for i: int in 10:
+		var a: float = i * TAU / 10.0
+		ball(Vector3(0.068, 0.052, 0.068), BREAD if i % 2 == 0 else LINEN,
+				Vector3(sin(a) * 0.555, 0.36, cos(a) * 0.555), Vector3.ZERO, 4)
+	# Six plump apricots around the rim and three heaped in the middle.
+	for i: int in 6:
+		var a: float = i * TAU / 6.0 + 0.22
+		var at := Vector3(cos(a) * 0.275, 0.44 + 0.025 * sin(i * 2.1), sin(a) * 0.275)
+		_apricot(at, a + 0.4, i % 2 == 0)
+	for i: int in 3:
+		var a: float = i * TAU / 3.0 + 0.75
+		var at := Vector3(cos(a) * 0.135, 0.58 + (0.04 if i == 0 else 0.0), sin(a) * 0.135)
+		_apricot(at, a + 1.1, i == 1)
 
 
-func _apricot(at: Vector3, bite: float) -> void:
-	var rows: Array[PackedVector3Array] = []
-	for cut: Vector2 in [Vector2(0, -0.074), Vector2(1, -0.012), Vector2(0.88, 0.052), Vector2(0, 0.067)]:
-		var row := PackedVector3Array()
-		for j: int in 9:
-			var a: float = j * TAU / 9 + bite
-			var r: float = (0.046 if j == 0 else 0.111 + 0.007 * sin(j * 3 + bite)) * cut.x
-			row.append(at + Vector3(cos(a) * r, cut.y, sin(a) * r))
-		rows.append(row)
-	skin(rows, [WALNUT, CLAY, PEACH, PEACH, CLAY, PEACH, PEACH, CLAY, BREAD], true, MATTE, false, false, true)
+func _apricot(at: Vector3, yaw: float, sugared: bool) -> void:
+	var tilt := Vector3(14.0 * sin(yaw), rad_to_deg(yaw), 16.0 * cos(yaw))
+	# Plump round candied apricot with warm peach/clay cheek.
+	ball(Vector3(0.285, 0.215, 0.265), PEACH if sugared else CLAY, at, tilt, 6)
+	# Creamy sugar cap or pale halved center on top so they read as sweet fruit in game.
+	ball(Vector3(0.165, 0.095, 0.155), LINEN if sugared else BREAD,
+			at + Vector3(0.015 * cos(yaw), 0.072, 0.015 * sin(yaw)), tilt, 5)
 
 
 # Nana's spoon hangs from the right-hand peg. Keep the three water sleeves and
@@ -272,33 +273,40 @@ func chimes() -> void:
 	ball(Vector3(0.123, 0.188, 0.045), WALNUT, Vector3(0.859, 1.319, 0.19), Vector3.ZERO, 8)
 
 
-# The two ways out have the same footprint and fall. The slope gets hand grips
-# and worn steps for Nana. Pim gets one smooth scooped run all the way down.
+# The two ways out have the same footprint and fall. The slope gets rounded wooden
+# planks and wrapped hand rails for Nana. Pim gets a smooth scooped slide with a landing mat.
 func ramp() -> void:
 	_bed(false)
 	for i: int in 6:
-		var x: float = (i - 2.5) * 0.28
-		var y: float = 0.476 - x * 0.38
-		box(Vector3(0.284, 0.115, 1.28), CLAY if i % 2 else WALNUT,
-				Vector3(x, y, 0), Vector3(0, 0, -20.8), 0.055)
-		rod(Vector3(x + 0.088, y + 0.025, -0.362), Vector3(x + 0.088, y + 0.025, 0.39),
-				0.018, PEACH, 5)
+		var x: float = (i - 2.5) * 0.275
+		var y: float = 0.48 - x * 0.38
+		# Chunky rounded timber plank tread with worn pale center edge.
+		box(Vector3(0.295, 0.138, 1.32), CLAY if i % 2 else WALNUT,
+				Vector3(x, y, 0), Vector3(0, 0, -20.8), 0.068)
+		rod(Vector3(x + 0.088, y + 0.042, -0.42), Vector3(x + 0.088, y + 0.042, 0.42),
+				0.026, BREAD if i % 2 else PEACH, 5)
 	for z: float in [-0.664, 0.664]:
-		tube([Vector3(-0.73, 0.66, z), Vector3(-0.73, 0.94, z), Vector3(-0.672, 1.006, z),
-				Vector3(-0.556, 0.996, z), Vector3(0.641, 0.543, z),
-				Vector3(0.736, 0.445, z), Vector3(0.736, 0.14, z)], 0.073, BREAD, 7)
-		rod(Vector3(-0.55, 0.993, z), Vector3(-0.126, 0.833, z), 0.089, SAGE, 8)
+		tube([Vector3(-0.74, 0.64, z), Vector3(-0.74, 0.93, z), Vector3(-0.65, 1.015, z),
+				Vector3(-0.52, 0.995, z), Vector3(0.64, 0.55, z),
+				Vector3(0.736, 0.45, z), Vector3(0.736, 0.12, z)], 0.074, BREAD, 6)
+		# Soft rope-wrapped sage hand grip with chunky end collars.
+		rod(Vector3(-0.54, 1.00, z), Vector3(-0.08, 0.825, z), 0.094, SAGE, 7)
+		ball(Vector3(0.16, 0.16, 0.16), CLAY, Vector3(-0.72, 1.02, z), Vector3.ZERO, 5)
+		ball(Vector3(0.15, 0.15, 0.15), CLAY, Vector3(0.736, 0.47, z), Vector3.ZERO, 5)
 
 
 func slide() -> void:
 	_bed(true)
-	for z: float in [-0.637, 0.637]:
-		tube([Vector3(-0.84, 0.806, z), Vector3(-0.78, 0.918, z), Vector3(-0.64, 0.917, z),
-				Vector3(0.57, 0.336, z), Vector3(0.793, 0.252, z), Vector3(0.882, 0.145, z)],
-				0.102, CLAY, 8)
+	for z: float in [-0.635, 0.635]:
+		tube([Vector3(-0.84, 0.81, z), Vector3(-0.78, 0.935, z), Vector3(-0.64, 0.935, z),
+				Vector3(0.57, 0.355, z), Vector3(0.79, 0.27, z), Vector3(0.88, 0.15, z)],
+				0.114, CLAY, 7)
 		for i: int in 3:
-			ball(Vector3(0.123, 0.123, 0.082), LINEN, Vector3(-0.65 + i * 0.147,
-					0.693 - i * 0.064, z * 1.098), Vector3.ZERO, 6)
+			ball(Vector3(0.135, 0.135, 0.095), LINEN, Vector3(-0.65 + i * 0.15,
+					0.695 - i * 0.064, z * 1.11), Vector3.ZERO, 5)
+	# Cozy plump woven landing cushion tucked right at the slide foot (stays inside cell).
+	box(Vector3(0.32, 0.12, 1.16), PLUM, Vector3(0.80, 0.025, 0), Vector3.ZERO, 0.06)
+	box(Vector3(0.24, 0.095, 0.96), LILAC, Vector3(0.80, 0.048, 0), Vector3.ZERO, 0.045)
 
 
 func _bed(scooped: bool) -> void:
@@ -307,13 +315,13 @@ func _bed(scooped: bool) -> void:
 		var edge: float = smoothstep(0.775, 0.91, absf(x))
 		var width: float = 0.704 - edge * 0.087
 		var seat: float = 0.455 - 0.38 * x - 0.045 * edge
-		var lip: float = seat + (lerpf(0.158 - 0.075 * x, 0.024, edge) if scooped else 0.024)
+		var lip: float = seat + (lerpf(0.195 - 0.085 * x, 0.032, edge) if scooped else 0.028)
 		var row := PackedVector3Array()
 		for side: int in [-1, 1]:
 			var z: float = width * side
 			var half := PackedVector3Array([Vector3(x, -0.062, z * 0.83), Vector3(x, 0.009, z),
 					Vector3(x, lip - 0.039, z), Vector3(x, lip, z * 0.923),
-					Vector3(x, lip - 0.004, z * 0.826), Vector3(x, seat + 0.01, z * 0.657),
+					Vector3(x, lip - 0.008, z * 0.826), Vector3(x, seat + 0.012, z * 0.657),
 					Vector3(x, seat, z * 0.438)])
 			if side == 1:
 				half.reverse()
@@ -327,9 +335,9 @@ func _bed(scooped: bool) -> void:
 			rows.push_front(cap)
 		else:
 			rows.append(cap)
-	var seat_tint: Color = BREAD if scooped else WALNUT
-	skin(rows, [BARK, PLUM, CLAY, PEACH, WALNUT, seat_tint, seat_tint, seat_tint,
-			WALNUT, PEACH, CLAY, PLUM, BARK, BARK], true, MATTE, false, false, true)
+	var seat_tint: Color = LINEN if scooped else WALNUT
+	skin(rows, [BARK, PLUM, CLAY, PEACH, WALNUT, BREAD if scooped else WALNUT, seat_tint, seat_tint,
+			BREAD if scooped else WALNUT, PEACH, CLAY, PLUM, BARK, BARK], true, MATTE, false, false, true)
 
 
 # The shared ground rolls down behind the crest and into the pit. Sample its cached
@@ -367,47 +375,50 @@ func vaults(area: WalkArea) -> void:
 	_bell()
 
 
-# Bowed boards, light on their worn upper lips and dark on the undersides.
+# Cozy timber-and-cloth vault awning with sturdy turned posts, stone/wood corbel feet,
+# thicker overhanging eaves with scalloped piping, and chunky cross-ribs.
 func _arch(reach: float, high: float, lining: Color) -> void:
 	for side: int in [-1, 1]:
-		var at := Vector3(side * (reach - 0.094), 0, 0)
+		var at := Vector3(side * (reach - 0.10), 0, 0)
 		var bottom: float = minf(_seat(frame * at), high - 0.46)
-		lathe([Vector2(0, bottom), Vector2(0.145, bottom), Vector2(0.162, bottom + 0.14),
-				Vector2(0.114, bottom + 0.225), Vector2(0.103, high - 0.224),
-				Vector2(0.142, high - 0.162), Vector2(0.161, high), Vector2(0, high + 0.036)],
+		lathe([Vector2(0, bottom), Vector2(0.165, bottom), Vector2(0.185, bottom + 0.16),
+				Vector2(0.128, bottom + 0.25), Vector2(0.118, high - 0.24),
+				Vector2(0.165, high - 0.16), Vector2(0.182, high + 0.02), Vector2(0, high + 0.06)],
 				[BARK, WALNUT, CLAY, WALNUT, BREAD, CLAY, BARK], at, Vector3.ZERO, 7)
-		# The wall leans out under the foot. A corbel carries the post back into it.
+		# Plump stone-and-timber corbel foot anchoring the post back into the leaning cave wall.
 		var foot: Vector3 = at + Vector3.UP * bottom
-		ball(Vector3(0.4, 0.2, 0.36), CLAY, foot + Vector3(0, -0.02, 0), Vector3.ZERO, 9)
-		tube(RoundKit.curve([foot + Vector3(0, -0.02, 0.01), foot + Vector3(0, -0.26, 0), foot + Vector3(0, -0.5, -0.13),
-				foot + Vector3(0, -0.66, -0.36)], 3), 0.14, WALNUT, 8, 0.6)
+		ball(Vector3(0.46, 0.24, 0.42), ROCK_RIM, foot + Vector3(0, -0.04, -0.02), Vector3.ZERO, 7)
+		ball(Vector3(0.38, 0.16, 0.34), CLAY, foot + Vector3(0, 0.06, 0.0), Vector3.ZERO, 6)
+		tube(RoundKit.curve([foot + Vector3(0, -0.02, 0.01), foot + Vector3(0, -0.26, 0), foot + Vector3(0, -0.5, -0.14),
+				foot + Vector3(0, -0.68, -0.38)], 3), 0.165, WALNUT, 6, 0.65)
 	var rows: Array[PackedVector3Array] = []
 	var piping: Array[Vector3] = []
 	for i: int in 9:
 		var t: float = (i - 4) / 4.0
-		var y: float = high + minf(0.675, reach * 0.54) * (1.0 - t * t)
+		var y: float = high + minf(0.68, reach * 0.55) * (1.0 - t * t)
 		var x: float = reach * t
+		var scallop: float = -0.042 * absf(sin(i * PI * 0.5))
 		var at := Vector3(x, y, 0)
 		var row := PackedVector3Array()
-		for p: Vector2 in [Vector2(-0.838, 0), Vector2(-0.71, 0.214), Vector2(-0.096, 0.172),
-				Vector2(0.102, 0.093), Vector2(0.137, -0.014), Vector2(0.077, -0.112),
-				Vector2(-0.087, -0.135), Vector2(-0.771, -0.111)]:
+		for p: Vector2 in [Vector2(-0.84, -0.01), Vector2(-0.71, 0.24), Vector2(-0.09, 0.20),
+				Vector2(0.11, 0.11), Vector2(0.145, -0.03 + scallop), Vector2(0.08, -0.14 + scallop),
+				Vector2(-0.10, -0.15), Vector2(-0.77, -0.12)]:
 			row.append(at + Vector3(0, p.y, p.x))
 		rows.append(row)
-		piping.append(at + Vector3(0, -0.065, 0.104))
+		piping.append(at + Vector3(0, -0.085 + scallop, 0.11))
 		if i in [1, 4, 7]:
-			tube([at + Vector3(0, 0.175, -0.737), at + Vector3(0, 0.197, -0.141),
-					at + Vector3(0, 0.089, 0.095), at + Vector3(0, -0.056, 0.1)], 0.059, CLAY, 6)
+			tube([at + Vector3(0, 0.20, -0.73), at + Vector3(0, 0.22, -0.12),
+					at + Vector3(0, 0.10, 0.10), at + Vector3(0, -0.07 + scallop, 0.105)], 0.064, CLAY, 6)
 	for side: int in [-1, 1]:
 		var cap := PackedVector3Array()
 		for i: int in 8:
-			cap.append(Vector3(side * (reach + 0.04), high, -0.334))
+			cap.append(Vector3(side * (reach + 0.04), high - 0.02, -0.33))
 		if side < 0:
 			rows.push_front(cap)
 		else:
 			rows.append(cap)
-	skin(rows, [BARK, lining, CLAY, PEACH, WALNUT, BARK, lining, BARK], true, MATTE, false, false, true)
-	tube(piping, 0.045, BREAD, 6)
+	skin(rows, [BARK, lining, lining, PEACH, CLAY, BARK, WALNUT, BARK], true, MATTE, false, false, true)
+	tube(piping, 0.048, BREAD, 6)
 
 
 # Three soft keepsakes for the three secrets of the Listening pool. A quiet
@@ -440,10 +451,13 @@ func _fish(x: float, high: float, fabric: Color, kind: int) -> void:
 
 
 func _bell() -> void:
-	rod(Vector3.UP * 2.075, Vector3.UP * 2.56, 0.029, BREAD, 6)
-	ball(Vector3(0.18, 0.2, 0.18), CLAY, Vector3.UP * 2.365, Vector3.ZERO, 7)
-	lathe([Vector2(0, 1.752), Vector2(0.284, 1.741), Vector2(0.315, 1.794),
-			Vector2(0.302, 1.86), Vector2(0.245, 1.932), Vector2(0.214, 2.144),
-			Vector2(0.133, 2.236), Vector2(0, 2.256)], [BARK, WALNUT, BREAD, CLAY, PEACH, BREAD, LINEN],
+	# Full flared bell with a clear clapper while keeping headroom >= 1.61 m and staying behind x = -15.0.
+	rod(Vector3.UP * 2.02, Vector3.UP * 2.55, 0.036, BREAD, 6)
+	ball(Vector3(0.20, 0.22, 0.20), CLAY, Vector3.UP * 2.34, Vector3.ZERO, 6)
+	lathe([Vector2(0, 1.76), Vector2(0.305, 1.74), Vector2(0.34, 1.80),
+			Vector2(0.32, 1.88), Vector2(0.26, 1.96), Vector2(0.23, 2.15),
+			Vector2(0.145, 2.24), Vector2(0, 2.26)],
+			[BARK, WALNUT, BREAD, PEACH, CLAY, BREAD, LINEN],
 			Vector3.ZERO, Vector3.ZERO, 12)
-	ball(Vector3.ONE * 0.24, PLUM, Vector3.UP * 1.72, Vector3.ZERO, 7)
+	ball(Vector3(0.25, 0.25, 0.25), PLUM, Vector3(0, 1.735, 0.0), Vector3.ZERO, 7)
+	ball(Vector3(0.11, 0.11, 0.11), LINEN, Vector3(0, 1.70, 0.07), Vector3.ZERO, 5)
