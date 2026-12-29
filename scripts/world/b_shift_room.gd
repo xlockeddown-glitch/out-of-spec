@@ -77,7 +77,7 @@ func build(scene: WalkAreaScene) -> void:
 	_desk(_spot("book") + Vector3(0, 0, -0.95))
 	_urn(Vector3(LEFT_X + 0.55, 0, _spot("urn").z))
 	_mat(_spot("mat"))
-	_table(_spot("juniper") + Vector3(1.6, 0, 1.0))
+	_table(_table_at())
 	_ladder(scene.area.cell_to_world(scene.area.hatch_cell))
 	_lamps()
 	_birthday()
@@ -257,6 +257,11 @@ func _mat(at: Vector3) -> void:
 		_sign(SticksCase.line("sign_boots"), at + Vector3(0, 1.25 - row * 0.36, -0.665), 0.0034, INK)
 
 
+## Juniper's table: its rug and stools clear the floor hatch, and Wendell has room to stand at the party.
+func _table_at() -> Vector3:
+	return _spot("juniper") + Vector3(1.6, 0, 0.62)
+
+
 func _table(at: Vector3) -> void:
 	BShiftProps.table(self, at, [Vector3(-0.85, 0, 0.35), Vector3(0.1, 0, 0.95), Vector3(0.85, 0, -0.35)])
 	# Lunch, for the farm that said it had brought some.
@@ -305,7 +310,7 @@ func _birthday() -> void:
 	_flags = RoundKit.node(self, "Bunting", "birthday_flags", Art.bunting)
 	_kept.name = "BirthdayShelf"
 	add_child(_kept)
-	RoundKit.node(_kept, "Presents", "birthday_gifts", _gifts, _spot("juniper") + Vector3(1.6, 0.565, 1))
+	RoundKit.node(_kept, "Presents", "birthday_gifts", _gifts, _table_at() + Vector3.UP * 0.565)
 	for i: int in 2:
 		var at := Vector3(2.4 + i * 1.62, 2.82, -3.45)
 		RoundKit.node(_kept, "Clock", "birthday_face", Art.clock, at)

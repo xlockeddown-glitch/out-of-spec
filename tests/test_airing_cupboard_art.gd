@@ -345,7 +345,7 @@ func _fits(area: WalkArea, at: Vector3, label: String) -> bool:
 	if absf(at.x) > 9.0001 or absf(at.z) > 4.0001:
 		return false
 	if label in ["Tin", "Handle", "Presents"]:
-		var table: Vector3 = area.cell_to_world(BShift.CELLS.juniper) + Vector3(1.6, 0.565, 1)
+		var table: Vector3 = area.cell_to_world(BShift.CELLS.juniper) + Vector3(1.6, 0.565, 0.62)
 		return at.y >= table.y - 0.003 and Vector2(at.x - table.x, at.z - table.z).length() <= 0.5
 	if label == "TeaBoard":
 		return at.y >= 1.87 and at.x <= -8.77
