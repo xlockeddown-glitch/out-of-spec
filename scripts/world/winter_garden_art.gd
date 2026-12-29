@@ -114,14 +114,7 @@ static func draw_wall_props(k: RoundKit) -> void:
 	k.rod(Vector3(0.30, -0.02, 0.11), Vector3(0.27, -0.16, 0.11), 0.028, TERRA, 4)
 	k.rod(Vector3(0.38, -0.02, 0.11), Vector3(0.41, -0.16, 0.11), 0.028, TERRA, 4)
 
-	# 4. West wall: wooden wall thermometer (strictly x <= -10.8).
-	k.frame = RoundKit.pose(Vector3(-11.12, 1.72, -2.15))
-	k.rod(Vector3(0.06, -0.29, 0), Vector3(0.06, 0.31, 0), 0.10, WOOD_LIGHT, 4)
-	k.rod(Vector3(0.10, -0.21, 0), Vector3(0.10, 0.25, 0), 0.062, P.CREAM, 4)
-	k.rod(Vector3(0.14, -0.18, 0), Vector3(0.14, 0.08, 0), 0.018, P.RED, 4)
-	k.ball(Vector3(0.075, 0.075, 0.075), P.RED, Vector3(0.14, -0.20, 0), Vector3.ZERO, 4)
-
-	# 5. Low rubble-heap dressing (strictly inside each 2x2 rubble cell: (6, 0, -6) and (-8, 0, 4), y < 1.1 m).
+	# 4. Low rubble-heap dressing (strictly inside each 2x2 rubble cell: (6, 0, -6) and (-8, 0, 4), y < 1.1 m).
 	# North-east rubble heap at (6, 0, -6): olive moss cushions + snow cap.
 	k.frame = RoundKit.pose(Vector3(6.0, 0.0, -6.0))
 	k.ball(Vector3(0.68, 0.28, 0.56), MOSS, Vector3(-0.24, 0.48, 0.22), Vector3(0, 18, 0), 5)
