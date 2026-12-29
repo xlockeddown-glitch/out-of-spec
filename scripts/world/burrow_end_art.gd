@@ -20,6 +20,8 @@ const IRON := Color("#46404c")
 const PEWTER := Color("#786b72")
 const COPPER := Color("#ce9061")
 const FRONT := Vector3(90, 0, 0)  # Turn a lathe's +Y toward the camera side of a wall.
+const FIREBOX := Vector3(0, 0, 0.055)
+const SHADE := Vector3(-1.05, 0, 0)
 
 
 static func mesh(id: String, part: String = "body") -> ArrayMesh:
@@ -76,10 +78,10 @@ static func footstool(parent: Node3D, id: String) -> void:
 	var cloth: Color = CLAY if id == "chair1" else SAGE
 	RoundKit.node(parent, "Body", "burrow_end_stool_" + id, func(k: RoundKit) -> void:
 		for x: float in [-0.153, 0.153]:
-			for z: float in [-0.112, 0.112]:
+			for z: float in [-0.079, 0.079]:
 				_foot(k, x, z, 0.134)
-		_cushion(k, Vector3(0, 0.15, 0), Vector3(0.54, 0.13, 0.43), cloth.darkened(0.25), FLAX)
-		_cushion(k, Vector3(0, (top + 0.19) * 0.5, 0), Vector3(0.58, top - 0.19, 0.49), cloth, LINEN)
+		_cushion(k, Vector3(0, 0.15, 0), Vector3(0.54, 0.13, 0.31), cloth.darkened(0.25), FLAX)
+		_cushion(k, Vector3(0, (top + 0.19) * 0.5, 0.025), Vector3(0.58, top - 0.19, 0.31), cloth, LINEN)
 		# Where two boots keep polishing the wool.
 		if id == "chair1":
 			for x: float in [-0.11, 0.11]:
@@ -210,7 +212,7 @@ static func _spider(k: RoundKit, yarn: Color, scale_xy: float) -> void:
 # --- The low fire and the tea Taddy makes -----------------------------------------
 
 static func _fire(k: RoundKit) -> void:
-	k.frame = RoundKit.pose(Vector3.ZERO, Vector3(0, 45, 0))
+	k.frame = RoundKit.pose(FIREBOX, Vector3(0, 45, 0))
 	k.ball(Vector3(0.366, 0.362, 0.064), LINEN, Vector3(0, 0.556, 0.43), Vector3.ZERO, 16)
 
 
@@ -222,26 +224,26 @@ static func _stove(k: RoundKit) -> void:
 			k.ball(Vector3(0.18, 0.083, 0.164), PEWTER, Vector3(x * 1.29, 0.135, z * 1.29), Vector3.ZERO, 7)
 	k.lathe([Vector2(0, 0.183), Vector2(0.32, 0.183), Vector2(0.406, 0.215), Vector2(0.427, 0.27),
 			Vector2(0.406, 0.295), Vector2(0.379, 0.31), Vector2(0.427, 0.497), Vector2(0.411, 0.673),
-			Vector2(0.355, 0.786), Vector2(0.44, 0.817), Vector2(0.445, 0.875), Vector2(0.403, 0.901), Vector2(0, 0.901)],
-			[INK, IRON, PEWTER, COPPER, IRON, IRON, IRON, PEWTER, INK, IRON, COPPER, IRON], Vector3.ZERO, Vector3.ZERO, 20)
-	k.frame = RoundKit.pose(Vector3.ZERO, Vector3(0, 45, 0))
+			Vector2(0.355, 0.716), Vector2(0.44, 0.747), Vector2(0.445, 0.805), Vector2(0.403, 0.831), Vector2(0, 0.831)],
+			[INK, IRON, PEWTER, COPPER, IRON, IRON, IRON, PEWTER, INK, IRON, COPPER, IRON], FIREBOX, Vector3.ZERO, 20)
+	k.frame = RoundKit.pose(FIREBOX, Vector3(0, 45, 0))
 	k.can(0.234, 0.218, 0.093, IRON, Vector3(0, 0.556, 0.336), FRONT, 16, 0.024)
-	k.ring(0.182, 0.028, COPPER, Vector3(0, 0.556, 0.438), FRONT, 16)
+	k.ring(0.175, 0.028, COPPER, Vector3(0, 0.556, 0.438), FRONT, 16)
 	for x: float in [-0.079, 0.0, 0.079]:
 		k.rod(Vector3(x, 0.401, 0.46), Vector3(x, 0.715, 0.46), 0.017, IRON, 6)
 	k.tube([Vector3(0.175, 0.535, 0.43), Vector3(0.234, 0.541, 0.47), Vector3(0.256, 0.54, 0.439)], 0.02, PEWTER)
 	k.ball(Vector3(0.097, 0.094, 0.084), WALNUT, Vector3(0.258, 0.54, 0.439), Vector3.ZERO, 8)
-	# The flue and its little sliding damper.
-	k.frame = Transform3D.IDENTITY
-	k.lathe([Vector2(0, 0.89), Vector2(0.188, 0.89), Vector2(0.175, 0.978), Vector2(0.12, 1.05),
+	# The flue sits beside the kettle. Slide the damper toward the room's open side.
+	k.frame = RoundKit.pose(Vector3(0.206, 0, 0.09))
+	k.lathe([Vector2(0, 0.82), Vector2(0.188, 0.82), Vector2(0.175, 0.908), Vector2(0.12, 0.98),
 			Vector2(0.112, 1.62), Vector2(0.142, 1.65), Vector2(0.14, 1.715), Vector2(0.112, 1.73),
 			Vector2(0.112, 2.59), Vector2(0.16, 2.62), Vector2(0.166, 2.681), Vector2(0.076, 2.75), Vector2(0, 2.75)],
 			[INK, PEWTER, COPPER, IRON, INK, COPPER, PEWTER, IRON, PEWTER, IRON, PEWTER, INK],
-			Vector3(0.123, 0, -0.155), Vector3.ZERO, 12)
-	k.rod(Vector3(0.206, 1.42, -0.155), Vector3(0.365, 1.42, -0.155), 0.019, COPPER)
-	k.ball(Vector3(0.073, 0.069, 0.069), OAK, Vector3(0.369, 1.42, -0.155), Vector3.ZERO, 7)
+			Vector3.ZERO, Vector3.ZERO, 12)
+	k.rod(Vector3(0, 1.42, 0.083), Vector3(0, 1.42, 0.242), 0.019, COPPER)
+	k.ball(Vector3(0.073, 0.069, 0.069), OAK, Vector3(0, 1.42, 0.246), Vector3.ZERO, 7)
 	# Swollen enamel kettle, rolled lid and an upturned spout.
-	k.frame = RoundKit.pose(Vector3(-0.144, 0.899, 0.124), Vector3(0, 23, 0))
+	k.frame = RoundKit.pose(Vector3(-0.144, 0.827, 0.189), Vector3(0, 23, 0))
 	k.lathe([Vector2.ZERO, Vector2(0.121, 0), Vector2(0.165, 0.055), Vector2(0.181, 0.123),
 			Vector2(0.152, 0.19), Vector2(0.112, 0.222), Vector2(0.126, 0.235), Vector2(0.087, 0.26), Vector2(0, 0.263)],
 			[MOSS, MOSS, SAGE, SAGE, LINEN, MOSS, SAGE, SAGE], Vector3.ZERO, Vector3.ZERO, 14)
@@ -254,55 +256,59 @@ static func _stove(k: RoundKit) -> void:
 # --- The potting bench ------------------------------------------------------------
 
 static func _bench(k: RoundKit) -> void:
+	# Keep the worktop low and the tall things against the far edge. Both the
+	# bench and Taddy have a click box on this side of it.
+	k.frame = RoundKit.pose(Vector3(0.126, 0, 0))
 	for z: float in [-2.43, 0.0, 2.43]:
-		for x: float in [-0.485, 0.485]:
+		for x: float in [-0.377, 0.377]:
 			k.lathe([Vector2.ZERO, Vector2(0.108, 0), Vector2(0.113, 0.074), Vector2(0.076, 0.128),
-					Vector2(0.067, 0.565), Vector2(0.104, 0.61), Vector2(0.087, 0.668), Vector2(0.09, 0.835), Vector2(0, 0.835)],
+					Vector2(0.067, 0.385), Vector2(0.104, 0.43), Vector2(0.087, 0.488), Vector2(0.09, 0.655), Vector2(0, 0.655)],
 					[BARK, WALNUT, OAK, WALNUT, OAK, EDGE, WALNUT, OAK], Vector3(x, 0, z), Vector3.ZERO, 8)
-		_board(k, Vector3(0, 0.756, z), Vector3(1.09, 0.13, 0.13), WALNUT, 0.034)
-	_board(k, Vector3(0, 0.241, 0), Vector3(1.012, 0.096, 5.08), WALNUT, 0.086)
+		_board(k, Vector3(0, 0.576, z), Vector3(0.878, 0.13, 0.13), WALNUT, 0.034)
+	_board(k, Vector3(0, 0.199, 0), Vector3(0.806, 0.096, 5.08), WALNUT, 0.086)
 	for i: int in 3:
-		k.box(Vector3(0.43, 0.122, 5.37), OAK.lightened(i * 0.074), Vector3((i - 1) * 0.435, 0.846, 0), Vector3.ZERO, 0.094, 0.026)
+		k.box(Vector3(0.345, 0.122, 5.37), OAK.lightened(i * 0.074), Vector3((i - 1) * 0.35, 0.666, 0), Vector3.ZERO, 0.094, 0.026)
 	# The drawers open toward the walk. Little curved handles fit a gloved hand.
 	for z: float in [-1.19, 1.19]:
-		_board(k, Vector3(0, 0.651, z), Vector3(1.04, 0.294, 2.12), OAK, 0.088)
-		for x: float in [-0.545, 0.545]:
-			_board(k, Vector3(x, 0.655, z), Vector3(0.218, 0.068, 1.98), EDGE, 0.058, Vector3(0, 0, -signf(x) * 90))
-		k.tube([Vector3(-0.57, 0.66, z - 0.18), Vector3(-0.624, 0.635, z - 0.13),
-				Vector3(-0.624, 0.635, z + 0.13), Vector3(-0.57, 0.66, z + 0.18)], 0.025, IRON, 7)
-	_board(k, Vector3(0.196, 0.933, -1.38), Vector3(0.749, 0.065, 2.383), WALNUT, 0.106)
-	var z_pot: float = -2.47
+		_board(k, Vector3(0, 0.471, z), Vector3(0.8, 0.294, 2.12), OAK, 0.088)
+		for x: float in [-0.425, 0.425]:
+			_board(k, Vector3(x, 0.475, z), Vector3(0.218, 0.068, 1.98), EDGE, 0.058, Vector3(0, 0, -signf(x) * 90))
+		k.tube([Vector3(-0.45, 0.48, z - 0.18), Vector3(-0.504, 0.455, z - 0.13),
+				Vector3(-0.504, 0.455, z + 0.13), Vector3(-0.45, 0.48, z + 0.18)], 0.025, IRON, 7)
+	_board(k, Vector3(0.184, 0.753, -1.195), Vector3(0.605, 0.065, 2.064), WALNUT, 0.106)
+	var z_pot: float = -2.18
 	for i: int in 5:
-		var r: float = 0.138 + 0.027 * i
+		var r: float = 0.125 + 0.022 * i
 		z_pot += r
-		k.frame = RoundKit.pose(Vector3(0.201, 0.962, z_pot))
+		k.frame = RoundKit.pose(Vector3(0.315, 0.782, z_pot))
 		_pot(k, r, i % 2 == 1)
 		z_pot += r + 0.064
 	# Lean a task lamp over the seedlings.
-	k.frame = RoundKit.pose(Vector3(-0.404, 0.904, -2.409))
+	k.frame = RoundKit.pose(Vector3(0.465, 0.724, -2.442))
 	k.can(0.154, 0.091, 0.071, MOSS)
-	k.tube(RoundKit.curve([Vector3(0, 0.045, 0), Vector3(-0.029, 0.443, 0),
-			Vector3(0.10, 0.648, 0.028), Vector3(0.34, 0.607, 0.084)], 3), 0.025, IRON)
+	k.tube(RoundKit.curve([Vector3(0, 0.045, 0), Vector3(-0.029, 0.575, 0),
+			Vector3(0, 0.828, 0.11), Vector3(-0.024, 0.787, 0.374)], 3), 0.025, IRON)
 	k.lathe([Vector2(0, 0), Vector2(0.192, 0), Vector2(0.193, 0.031), Vector2(0.101, 0.154),
 			Vector2(0.056, 0.185), Vector2(0, 0.185)], [LINEN, FLAX, SAGE, MOSS, SAGE],
-			Vector3(0.34, 0.444, 0.084), Vector3.ZERO, 12)
-	k.ball(Vector3(0.142, 0.138, 0.142), LINEN, Vector3(0.34, 0.432, 0.084), Vector3.ZERO, 8)
+			Vector3(-0.024, 0.624, 0.374), Vector3.ZERO, 12)
+	k.ball(Vector3(0.142, 0.138, 0.142), LINEN, Vector3(-0.024, 0.612, 0.374), Vector3.ZERO, 8)
 	# A trowel nested in a groove, and Taddy's two long thermometer leads.
-	k.frame = Transform3D.IDENTITY
-	_board(k, Vector3(-0.406, 0.94, -1.407), Vector3(0.314, 0.076, 1.168), WALNUT, 0.074)
-	k.ball(Vector3(0.241, 0.072, 0.491), PEWTER, Vector3(-0.407, 1.002, -1.699), Vector3.ZERO, 10)
-	k.rod(Vector3(-0.406, 1.008, -1.66), Vector3(-0.406, 1.015, -1.18), 0.041, IRON)
-	k.ball(Vector3(0.14, 0.114, 0.449), SAGE, Vector3(-0.406, 1.024, -1.105), Vector3.ZERO, 8)
+	k.frame = RoundKit.pose(Vector3(-0.16, 0.724, -1.407))
+	_board(k, Vector3(0, 0.036, 0), Vector3(0.314, 0.076, 1.168), WALNUT, 0.074)
+	k.ball(Vector3(0.241, 0.072, 0.491), PEWTER, Vector3(0, 0.098, -0.292), Vector3.ZERO, 10)
+	k.rod(Vector3(0, 0.104, -0.253), Vector3(0, 0.111, 0.227), 0.041, IRON)
+	k.ball(Vector3(0.14, 0.114, 0.449), SAGE, Vector3(0, 0.12, 0.302), Vector3.ZERO, 8)
+	k.frame = RoundKit.pose(Vector3(0, 0.724, 0))
 	for z: float in [0.084, 0.292]:
-		k.rod(Vector3(-0.494, 0.938, z), Vector3(0.12, 0.938, z), 0.035, LINEN)
-		k.rod(Vector3(0.083, 0.941, z), Vector3(0.315, 0.941, z), 0.041, COPPER)
-		k.tube([Vector3(0.286, 0.952, z), Vector3(0.447, 0.94, z), Vector3(0.529, 0.924, z + 0.087)], 0.023, IRON)
+		k.rod(Vector3(-0.296, 0.034, z), Vector3(0.12, 0.034, z), 0.035, LINEN)
+		k.rod(Vector3(0.083, 0.037, z), Vector3(0.315, 0.037, z), 0.041, COPPER)
+		k.tube([Vector3(0.286, 0.048, z), Vector3(0.447, 0.036, z), Vector3(0.529, 0.02, z + 0.087)], 0.023, IRON)
 	_bark_sack(k)
 	# Folded towels at the near end.
 	k.frame = Transform3D.IDENTITY
 	for i: int in 3:
 		var cloth: Color = [PLUM, LINEN, SAGE][i]
-		_cushion(k, Vector3(0.021, 0.952 + 0.087 * i, 2.193), Vector3(0.827, 0.114, 0.614), cloth, FLAX, Vector3(0, i * 4, 0))
+		_cushion(k, Vector3(0.232, 0.772 + 0.087 * i, 2.193), Vector3(0.66, 0.114, 0.614), cloth, FLAX, Vector3(0, i * 4, 0))
 
 
 static func _pot(k: RoundKit, r: float, planted: bool) -> void:
@@ -317,7 +323,7 @@ static func _pot(k: RoundKit, r: float, planted: bool) -> void:
 
 
 static func _bark_sack(k: RoundKit) -> void:
-	k.frame = RoundKit.pose(Vector3(0.045, 0.904, 1.119), Vector3(0, -8, 0))
+	k.frame = RoundKit.pose(Vector3(0.32, 0.724, 1.119), Vector3(0, -8, 0)).scaled_local(Vector3.ONE * 0.7)
 	var rows: Array[PackedVector3Array] = []
 	# Full belly, pinched neck, cuff turned back out. A different crease on each side.
 	for step: Vector2 in [Vector2.ZERO, Vector2(0.294, 0), Vector2(0.402, 0.094), Vector2(0.433, 0.263),
@@ -421,25 +427,26 @@ static func _airlock(k: RoundKit, side: float) -> void:
 
 
 static func _lamp(k: RoundKit) -> void:
-	# Bent swan neck fixed to the west wall, with a brace below it.
+	# Shorten the swan neck so the shade stays west of the hatch in the
+	# camera view. Both lamps still cast their light out into the porch.
 	_board(k, Vector3(-2.957, 0, 0), Vector3(0.595, 0.086, 0.242), WALNUT, 0.094, Vector3(0, 0, -90))
 	k.tube(RoundKit.curve([Vector3(-2.925, -0.052, 0), Vector3(-2.601, 0.071, 0),
-			Vector3(-2.226, 0.421, 0), Vector3(-1.314, 0.493, 0), Vector3(-0.239, 0.487, 0),
-			Vector3(0, 0.336, 0), Vector3(0, 0.149, 0)], 3), 0.042, IRON, 7)
+			Vector3(-2.226, 0.421, 0), Vector3(-1.769, 0.493, 0), SHADE + Vector3(-0.239, 0.487, 0),
+			SHADE + Vector3.UP * 0.336, SHADE + Vector3.UP * 0.149], 3), 0.042, IRON, 7)
 	k.tube([Vector3(-2.929, 0.194, 0), Vector3(-2.659, 0.328, 0), Vector3(-2.218, 0.415, 0)], 0.035, COPPER)
 	# An enamel shade with a rolled lip, and a wire basket around the night bulb.
 	k.lathe([Vector2(0, 0.052), Vector2(0.277, 0.025), Vector2(0.3, 0.051), Vector2(0.298, 0.08),
 			Vector2(0.213, 0.11), Vector2(0.132, 0.204), Vector2(0.067, 0.221), Vector2(0.069, 0.271), Vector2(0, 0.28)],
-			[FLAX, LINEN, LINEN, PLUM, MAUVE, PLUM, COPPER, IRON], Vector3.ZERO, Vector3.ZERO, 14)
+			[FLAX, LINEN, LINEN, PLUM, MAUVE, PLUM, COPPER, IRON], SHADE, Vector3.ZERO, 14)
 	for i: int in 5:
-		k.frame = RoundKit.pose(Vector3.ZERO, Vector3(0, 72 * i, 0))
+		k.frame = RoundKit.pose(SHADE, Vector3(0, 72 * i, 0))
 		k.tube([Vector3(0.224, 0.058, 0), Vector3(0.239, -0.093, 0), Vector3(0.175, -0.213, 0), Vector3(0.082, -0.256, 0)], 0.014, PEWTER, 5)
-	k.frame = Transform3D.IDENTITY
+	k.frame = RoundKit.pose(SHADE)
 	k.can(0.082, 0.13, 0.072, COPPER, Vector3(0, -0.314, 0), Vector3.ZERO, 10, 0.012)
 
 
 static func _bulb(k: RoundKit) -> void:
-	k.ball(Vector3(0.374, 0.389, 0.374), LINEN, Vector3(0, -0.063, 0), Vector3.ZERO, 12)
+	k.ball(Vector3(0.374, 0.389, 0.374), LINEN, SHADE - Vector3.UP * 0.063, Vector3.ZERO, 12)
 
 
 # --- The cutaway glasshouse -------------------------------------------------------
