@@ -14,6 +14,7 @@ const MAX_MESSAGES: int = 5
 const TestFilter: GDScript = preload("res://tests/helpers/test_filter.gd")
 const LookHelper: GDScript = preload("res://tests/helpers/look.gd")
 const SETTINGS_FILE: String = "user://test_run_settings.cfg"
+const MINIGAME_SETTINGS_FILE: String = "user://test_run_minigames.cfg"
 ## A file whose tests leave stand-ins in the model caches says `const FRESH_MODELS_EACH_TEST := true`.
 const FRESH_MODELS_EACH_TEST: String = "FRESH_MODELS_EACH_TEST"
 ## RUNNER_FIXTURES=1 runs the throwaway suites there instead, for test_runner_exit_code.gd.
@@ -263,12 +264,16 @@ static func _stale_look_argument(args: PackedStringArray) -> String:
 	return ""
 
 
-## Every setting back to a new player's, in a file of the runner's own.
+## Every setting back to a new player's, in files of the runner's own.
 func _reset_settings() -> void:
 	var settings: GDScript = load("res://scripts/game_settings.gd") as GDScript
 	settings.set(&"path", SETTINGS_FILE)
 	DirAccess.remove_absolute(SETTINGS_FILE)
 	settings.call(&"reset")
+	var minigames: GDScript = load("res://scripts/minigames/minigame_settings.gd") as GDScript
+	minigames.set(&"path", MINIGAME_SETTINGS_FILE)
+	DirAccess.remove_absolute(MINIGAME_SETTINGS_FILE)
+	minigames.set(&"_file", null)
 
 
 ## Every variable of the live farm that is plain data, copied. Those that hold an object (the
