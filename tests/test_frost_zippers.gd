@@ -1,5 +1,7 @@
 extends "res://tests/coop_farm.gd"
 
+signal delayed_reply
+
 const ME := GameState.HOST_PLAYER_ID
 const Eggs := preload("res://tests/test_egg_runs.gd")
 const Buttons := preload("res://tests/test_mug_trays.gd")
@@ -108,6 +110,10 @@ func _turns(farm: GameStateScript, _finds: Array[Dictionary]) -> String:
 	if farm.frost_start(0, 3, 0).ok or farm.frost_start(0, 3, 0, "unknown").ok:
 		return "Missing walker."
 	w.stand(ME, ForageView._ground(at))
+	w.lines[ME] = {}
+	if farm.frost_start(0, 3, 0).ok or ME in farm._frost_turns:
+		return "Peeled with full hands."
+	w.lines.erase(ME)
 	for ride: Array in [[w.riding, "rover_1"], [w.driving, true], [w.rolling, "trail"]]:
 		var record: Dictionary = ride[0]
 		record[ME] = ride[1]
@@ -324,8 +330,8 @@ func test_page() -> String:
 	FarmCommands.guest = true
 	FarmCommands.remote = func(action: StringName, args: Array) -> Variant:
 		host.sent.append([action, args])
-		while host.hold and host.wait_for == action:
-			await root.get_tree().process_frame
+		if host.hold and host.wait_for == action:
+			await delayed_reply
 		if action == &"frost_start":
 			if host.drop_start and host.sent.size() == 1:
 				return null
@@ -365,9 +371,13 @@ func test_page() -> String:
 				7:
 					Buttons.new()._press(page._lift, "key")
 					GameState.farm_loaded.emit()
-			host.hold = false
-			if not page._closed or [&"frost_cancel", [77 if mode == 7 else page._page_id]] not in host.sent:
+			if not page._closed or not delayed_reply.has_connections() or [&"frost_cancel", [77 if mode == 7 else page._page_id]] not in host.sent:
 				problem = "Pending page did not cancel."
+			# Deliver a successful reply before the closed page is freed.
+			host.replies = [{"ok": true, "ticket": 77, "xp": 8}]
+			delayed_reply.emit()
+			if page._end >= 0 or (mode != 7 and page._ticket):
+				problem = "A late reply changed a closed page."
 		else:
 			problem = _buttons(page, root, host)
 		page.close()
@@ -432,7 +442,13 @@ func _buttons(page: FrostZippersUI, root: Window, host: Dictionary) -> String:
 					root.push_input(mouse, true)
 		if page._pulls.size() != i + 1:
 			return "Missed pull %d." % i
-		page._process(0.6)
+		if i + 1 < page._path.size():
+			if (page._peel == 0) != GameSettings.reduced_effects():
+				return "Wrong pull motion setting."
+			var next: int = page._path[i + 1]
+			if page._gap(next) != 0 or page._gap(1 - next) <= 0:
+				return "The visible crack disagrees with the next pull."
+		page._process(0.05 if i % 2 == 0 else 0.6)
 	if not page._lift.has_focus() or page._lift.text != "Lift ribbon":
 		return "No lift."
 	page._ready_at = 0
