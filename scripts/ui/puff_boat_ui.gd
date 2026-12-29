@@ -19,10 +19,13 @@ var _row: Dictionary
 var _boat := PuffRun.launch()
 var _path := ""
 var _time := 0.0
+var _previous := Vector2.ZERO
 var _way := 0
 var _stick := 0
 var _tap := false
 var _gusts := 0
+var _watch := ""
+var _help: Button
 var _run := PuffBoatView.Run.new()
 var _view := SubViewport.new()
 var _left: Button
@@ -61,6 +64,7 @@ func start(slot: int, day: int) -> void:
 	_hint.add_theme_font_size_override(&"font_size", 15 if small else 20)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var keys := HBoxContainer.new()
+	keys.alignment = BoxContainer.ALIGNMENT_END
 	keys.add_theme_constant_override(&"separation", 9)
 	stack.add_child(keys)
 	_left = PaperPanel.button("Left", _steer.bind(-1))
@@ -71,11 +75,42 @@ func start(slot: int, day: int) -> void:
 		keys.add_child(key)
 		key.custom_minimum_size.y = 34 if small else 48
 		key.add_theme_font_size_override(&"font_size", 15 if small else 20)
+	_back.size_flags_horizontal = SIZE_FILL
+	_back.custom_minimum_size.x = 76 if small else 106
+	_help = PaperPanel.button("Side puff", _assist)
+	_help.custom_minimum_size.y = _back.custom_minimum_size.y
+	_help.add_theme_font_size_override(&"font_size", 15 if small else 20)
+	keys.add_child(_help)
+	keys.move_child(_help, 0)
+	_help.hide()
 	_left.focus_mode = FOCUS_NONE
 	_right.focus_mode = FOCUS_NONE
 	_puff.add_theme_stylebox_override("normal", ScopeTheme.box(PaperPanel.BACKDROP, PaperPanel.STAMP, 2, 9, 5))
 	_picture()
+	var fleet := PuffBoat.fleet(slot)
+	for who: String in fleet:
+		if who == GameState.local_player_id or fleet[who].wave:
+			continue
+		_watch = who
+		_row = PuffRun.deal(GameState.world_seed, day, slot, 1, _mode)
+		_run.build(slot, _at, _row, true)
+		_left.hide()
+		_right.hide()
+		_help.show()
+		_puff.visible = slot not in KnockStones.today(GameState.puff_boats, day).get("done", {}).get(GameState.local_player_id, [])
+		_puff.text = "Race"
+		_hint.text = "Give your friend a side puff or race to the flag." if _puff.visible else "Give your friend a side puff."
+		_help.grab_focus()
+		return
 	_request()
+
+func _assist() -> void:
+	var friend: Dictionary = PuffBoat.fleet(_slot).get(_watch, {})
+	if _rest or friend.is_empty() or friend.wave:
+		return
+	var reason: String = await FarmCommands.request(&"puff_help", [_watch, friend.ticket, friend.gusts + 1])
+	if not _closed and _watch != "":
+		_hint.text = "A puff for your friend!" if reason == "" else reason
 
 func _picture() -> void:
 	var picture := TextureRect.new()
@@ -105,7 +140,7 @@ func _picture() -> void:
 	_view.add_child(light)
 
 func _site_changed() -> void:
-	if _pending and not _closed and (not FarmBorders.ground_known(GameState.world_seed) or PuffBoat.place(GameState, _slot, _day) != _at):
+	if (_pending or _watch != "") and not _closed and (not FarmBorders.ground_known(GameState.world_seed) or PuffBoat.place(GameState, _slot, _day) != _at):
 		close(PuffRun.LATER)
 
 func _request() -> void:
@@ -143,11 +178,13 @@ func _request() -> void:
 		_mode = reply.mode
 		_before_xp = GameState.skill_xp("navigation", GameState.local_player_id)
 		_row = PuffRun.deal(GameState.world_seed, _day, _slot, reply.level, _mode)
-		_run.build(_slot, _at, _row, true)
+		if _run.row.is_empty():
+			_run.build(_slot, _at, _row, true)
 		_path = reply.get("path", "")
 		_gusts = reply.get("gusts", 0)
 		if _path != "":
 			_boat = PuffRun.replay(_row, PuffRun.chunks(_path), _gusts)
+			_previous = Vector2(_boat.x, _boat.y)
 		_left.visible = _mode != Mode.OFF
 		_right.visible = _left.visible
 		_puff.text = "Puff" if _left.visible else "Sail to the flag"
@@ -163,9 +200,13 @@ func _finish(xp: int) -> void:
 	_hint.text = "%s waves and gives you %d Navigation XP." % [PuffRun.RIDERS[_row.rider], xp]
 
 func _press() -> void:
-	if _rest or _waiting or not _pending:
+	if _rest or _waiting or not _puff.visible:
 		return
-	if _retry:
+	if _watch != "":
+		_watch = ""
+		_help.hide()
+		_request()
+	elif _retry:
 		_request()
 	elif _mode == Mode.OFF:
 		_boat = PuffRun.replay(_row, [], 0)
@@ -191,7 +232,7 @@ func _input(event: InputEvent) -> void:
 		if _rest or _left.visible:
 			accept_event()
 	elif event.is_action(&"ui_accept") or event.is_action(&"interact"):
-		if _rest or _age < _guard and _back.has_focus():
+		if _rest or (_age < _guard and _back.has_focus()):
 			accept_event()
 		elif _puff.has_focus():
 			accept_event()
@@ -209,18 +250,20 @@ func _tick() -> void:
 	if _way or _stick:
 		turn = _way if _way else _stick
 	var squeeze := _tap or _held or _puff.button_pressed
-	if not squeeze and _boat.y == 0 and not turn:
+	if not turn and (_boat.y == 1000 or (not squeeze and _boat.y == 0 and _gusts == _boat.help)):
+		_previous = Vector2(_boat.x, _boat.y)
 		return
 	var move := turn + 1 + (6 if _gusts > _boat.help else 3 if squeeze else 0)
 	_tap = false
 	_way = 0
 	_path += str(move)
+	_previous = Vector2(_boat.x, _boat.y)
 	PuffRun.step(_row, _boat, move)
 	_hint.text = "A friendly puff!" if move >= 6 else "Puff!" if squeeze else "Drifting..."
 	if _boat.spin:
 		_hint.text = "Oops! Around we go."
 	elif _boat.y >= 880:
-		_hint.text = "Steer left to the flag." if _boat.x > _row.goal else "Steer right to the flag."
+		_hint.text = "Straight ahead!" if absi(_boat.x - _row.goal) <= _row.width else ("Steer left to the flag." if _boat.x > _row.goal else "Steer right to the flag.")
 	if _boat.docked:
 		_request()
 	elif _boat.tick >= PuffRun.LIMIT:
@@ -239,6 +282,17 @@ func _process(delta: float) -> void:
 		return
 	if _row.is_empty():
 		return
+	var fleet := _run.show_friends(_age, delta)
+	if _watch != "":
+		if _help.visible and (_watch not in fleet or fleet[_watch].wave):
+			_hint.text = "Your friend docked!" if _watch in fleet else "Your friend has gone ashore."
+			if _help.has_focus():
+				(_puff if _puff.visible else _back).grab_focus()
+			_help.hide()
+			_guard = _age + 0.55
+		return
+	if who in fleet and fleet[who].ticket == _ticket:
+		_gusts = fleet[who].gusts
 	if _pending and (_waiting or _lost) and _day == GameState.puff_boats.get("day") and _slot in GameState.puff_boats.done.get(who, []):
 		_finish(GameState.skill_xp("navigation", who) - _before_xp)
 	if _left.visible and not _rest and not PlaytestNotes.is_typing():
@@ -248,4 +302,5 @@ func _process(delta: float) -> void:
 			_tick()
 	var fish := PuffRun.lane(_row, 2, _boat.tick)
 	_run.fish.position = _run.spot(fish, PuffRun.MARKS[2])
-	_run.sail(who, _boat.x, _boat.y, _age, maxf(0, _boat.spin - _time * 5) / 4, _boat.docked)
+	var pos := _previous.lerp(Vector2(_boat.x, _boat.y), 1.0 if _boat.docked else clampf(_time * 5, 0, 1))
+	_run.sail(who, pos.x, pos.y, _age, maxf(0, _boat.spin - _time * 5) / 4, _boat.docked)

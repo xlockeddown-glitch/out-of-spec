@@ -46,7 +46,7 @@ static func step(row: Dictionary, boat: Dictionary, move: int) -> void:
 	elif move >= 3:
 		boat.speed = mini(10, boat.speed + 2) if boat.speed < 10 else boat.speed - 1
 	else:
-		boat.speed = maxi(4 if boat.y else 0, boat.speed - 1)
+		boat.speed = maxi(5 if boat.y else 0, boat.speed - 1)
 	var last: int = boat.y
 	boat.y = mini(1000, boat.y + boat.speed)
 	for i: int in MARKS.size():

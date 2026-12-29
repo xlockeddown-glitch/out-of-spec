@@ -27,7 +27,7 @@ static func wet(slot: int, p: Vector2) -> bool:
 		and Terrain.water_depth_m(p, true) > 0.14
 
 static func _fits(slot: int, at: Vector2) -> bool:
-	for i: int in range(-2, 23):
+	for i: int in range(-3, 26):
 		for j: int in range(-6, 7):
 			if not wet(slot, point(slot, at, j * 0.25, i * 0.05)):
 				return false
@@ -70,7 +70,7 @@ static func place(farm: Node, slot: int, day: int) -> Vector2:
 		var cell := Terrain.cell_at(at)
 		if cell not in paths or cell in ground.dressing or not OldShapes.open(farm, at) or not ground.is_free(at, 0.8, {}):
 			continue
-		if not sites.any(func(p: Vector2) -> bool: return p.distance_to(at) < 2.8):
+		if not DrawnPaths.on_drawn_path(at, 0.8) and not sites.any(func(p: Vector2) -> bool: return p.distance_to(at) < 2.8):
 			return at
 	return Vector2.INF
 
@@ -89,3 +89,37 @@ static func valid(book: Variant, players: Array) -> bool:
 static func pose_id(turn: Dictionary) -> String:
 	return "%d:%d:%d:%d:%d:%d:%d" % [turn.slot, roundi(turn.at.x * 100), roundi(turn.at.y * 100),
 		turn.ticket, turn.boat.x, turn.boat.y, turn.gusts]
+
+static func valid_pose(id: String) -> bool:
+	if id.length() > 64:
+		return false
+	var parts := id.split(":")
+	if parts.size() != 7:
+		return false
+	for part: String in parts:
+		if str(part.to_int()) != part:
+			return false
+	var slot := parts[0].to_int()
+	var at := Vector2(parts[1].to_int(), parts[2].to_int()) / 100
+	return slot >= 0 and slot < COUNT and at.distance_to(CENTERS[slot]) < 20 and parts[3].to_int() > 0 \
+		and parts[4].to_int() in range(-100, 101) and parts[5].to_int() in range(1001) and parts[6].to_int() in range(13)
+
+static func pose(walkers: Node, who: String, id: String, phase: String, mode: int) -> void:
+	var p := id.split(":")
+	var find := {"puff": p[0].to_int(), "at": Vector2(p[1].to_int(), p[2].to_int()) / 100,
+		"ticket": p[3].to_int(), "x": p[4].to_int(), "y": p[5].to_int(), "gusts": p[6].to_int(), "wave": phase == "cheer"}
+	KnockStones.queue_pose(walkers, who, phase, mode, find)
+
+static func tell_joiner(walkers: Node, player: String) -> void:
+	for who: String in walkers.farm._puff_turns:
+		var turn: Dictionary = walkers.farm._puff_turns[who]
+		if turn.answer.mode != MinigameSettings.Mode.OFF:
+			walkers.session.tell_pick(who, "puff", pose_id(turn), "sail", turn.answer.mode, player)
+
+static func fleet(slot: int) -> Dictionary:
+	var boats := {}
+	for who: String in CoopWalkers.gathering:
+		var find: Dictionary = CoopWalkers.gathering[who].find
+		if find.get("puff") == slot:
+			boats[who] = find
+	return boats

@@ -50,6 +50,9 @@ static func hull(k: RoundKit, rider: int, other: bool) -> void:
 	k.ball(Vector3(0.32, 0.14, 0.5), MELON if other else LEAF, Vector3.UP * 0.025)
 	for side: int in [-1, 1]:
 		k.leaf(0.58, 0.21, GOLD if other else PEA, Vector3(side * 0.084, 0.01, 0.26), Vector3(side * 36, 90, 0))
+	if other:
+		k.rod(Vector3(0, 0.05, -0.12), Vector3(0, 0.46, -0.12), 0.016, WOOD)
+		k.box(Vector3(0.19, 0.11, 0.045), MELON, Vector3(-0.085, 0.41, -0.12))
 	var tint: Color = [CREAM, MELON, GOLD][rider]
 	k.ball(Vector3(0.21, 0.23, 0.16), tint, Vector3(0, 0.19, 0.04))
 	if rider == 0:
@@ -99,9 +102,19 @@ class Run extends Node3D:
 		else:
 			var stand := RoundKit.node(self, "Basket", "puff_basket", PuffBoatView.basket, ForageView._ground(at))
 			stand.quaternion = Quaternion(Vector3.UP, ForageView.lean(at))
+			# Match the farm mesh diagonal even across a cell corner.
+			var low := Vector2i(at.floor())
+			var t := at - Vector2(low)
+			var sign_step := 1 if t.x + t.y <= 1.0 else -1
+			if sign_step < 0:
+				low += Vector2i.ONE
+				t = Vector2.ONE - t
+			stand.position.y = Terrain.point_height(low, GameState.dug) * (1.0 - t.x - t.y) \
+				+ Terrain.point_height(low + Vector2i.RIGHT * sign_step, GameState.dug) * t.x \
+				+ Terrain.point_height(low + Vector2i.DOWN * sign_step, GameState.dug) * t.y
 			var way := at.direction_to(PuffBoat.CENTERS[slot])
 			yaw = atan2(-way.x, -way.y)
-		var dock := RoundKit.node(self, "Jetty", "puff_jetty", PuffBoatView.jetty, spot(row.goal, 1000))
+		var dock := RoundKit.node(self, "Jetty", "puff_jetty", PuffBoatView.jetty, spot(row.goal, 1090 if page else 1130 if slot == PuffBoat.FORD else 1070))
 		dock.rotation.y = yaw
 		dock.scale.x = 2 if page else 1
 		for i: int in PuffRun.MARKS.size():
@@ -118,6 +131,8 @@ class Run extends Node3D:
 			RoundKit.node(leaf, "Hand", "puff_hand", func(k: RoundKit) -> void:
 				k.rod(Vector3.ZERO, Vector3(0.072, 0.064, 0), 0.022, CREAM)
 				k.ball(Vector3.ONE * 0.065, CREAM, Vector3(0.072, 0.064, 0)), Vector3(0.077, 0.18, 0.06))
+			RoundKit.node(leaf, "Splash", "puff_splash", func(k: RoundKit) -> void:
+				k.ring(0.29, 0.018, CREAM, Vector3.ZERO, Vector3.ZERO, 20, 0.6))
 			leaf.scale = Vector3.ONE * (1.73 if page else 0.86)
 			boats[who] = leaf
 		var boat := boats[who]
@@ -125,9 +140,27 @@ class Run extends Node3D:
 		boat.position = spot(x, y)
 		var still := GameSettings.reduced_effects()
 		boat.rotation.y = yaw + (0.0 if still else spin * TAU)
-		boat.get_child(0).rotation.z = (0.5 if still else sin(age * 13)) if wave else -1.0
+		var hand := boat.get_child(0) as Node3D
+		hand.rotation.z = (0.5 if still else sin(age * 13)) if wave else -1.0
+		var splash := boat.get_child(1) as Node3D
+		splash.visible = not still and spin > 0
+		splash.scale = Vector3.ONE * (2.0 - spin)
 		if not still:
 			boat.position.y += sin(age * 4) * 0.014
+
+	func show_friends(age: float, delta: float) -> Dictionary:
+		var fleet := PuffBoat.fleet(slot)
+		for who: String in boats:
+			if who not in fleet and (not page or who != GameState.local_player_id):
+				boats[who].hide()
+		for who: String in fleet:
+			if page and who == GameState.local_player_id:
+				continue
+			var other: Dictionary = fleet[who]
+			var before := boats[who].position if who in boats else spot(0, 0)
+			sail(who, other.x, other.y, age, 0, other.wave)
+			boats[who].position = before.lerp(boats[who].position, minf(1, delta * 6))
+		return fleet
 
 var left: Dictionary[int, Vector2] = {}
 var runs: Dictionary[int, Run] = {}
@@ -160,9 +193,12 @@ func refresh() -> void:
 		run.build(slot, at, PuffRun.deal(GameState.world_seed, day, slot, 1, 0), false)
 
 func target() -> Dictionary:
-	for slot: int in left:
-		if OldShapes.near(GameState, GameState.local_player_id, left[slot]):
-			return {"at": ForageView._ground(left[slot]), "action": &"interact", "verb": "Puff the little boat", "puff": slot}
+	for slot: int in runs:
+		if not OldShapes.near(GameState, GameState.local_player_id, runs[slot].at):
+			continue
+		if slot in left or PuffBoat.fleet(slot).values().any(func(f: Dictionary) -> bool: return not f.wave):
+			return {"at": ForageView._ground(runs[slot].at), "action": &"interact", "puff": slot,
+				"verb": "Puff the little boat" if slot in left else "Puff for a friend"}
 	return {}
 
 func _process(delta: float) -> void:
@@ -170,4 +206,5 @@ func _process(delta: float) -> void:
 		refresh()
 	_age += delta
 	for run: Run in runs.values():
-		run.sail(GameState.local_player_id, 0, 0, _age, 0, false)
+		if run.show_friends(_age, delta).is_empty():
+			run.sail(GameState.local_player_id, 0, 0, _age, 0, false)
