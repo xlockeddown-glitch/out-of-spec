@@ -55,6 +55,18 @@ func test_open_quests_are_listed_with_giver_title_and_next_step() -> String:
 	return ""
 
 
+func test_skill_pay_is_listed_before_and_after_a_grade() -> String:
+	var quest: Dictionary = _quest("graded", "lab", "farm", [_step("cal", "flag", {"minigame": "set_the_zero"})])
+	quest.rewards = {"xp_earthworks": 15, "lab_xp": 10}
+	var entry: Dictionary = _entry(["cal"], DAY)
+	entry[QuestEngine.SCORES] = {"cal": 95}
+	var done: Array = QuestLog.build([quest], {"graded": entry}, {}).done
+	var open: Array = QuestLog.build([quest], {"graded": _entry()}, {}).open
+	if done.size() != 1 or done[0].reward != "10 lab XP, 18 Earthworks XP":
+		return "Only the skill XP gets the grade bonus: %s" % [done]
+	return "" if open.size() == 1 and open[0].pay == "10 lab XP, 15 Earthworks XP" else "Open shows the base XP: %s" % [open]
+
+
 func _grouping_lists() -> Dictionary:
 	var quests: Array = [
 		_quest("ask_q", "daily", "player", [_step("a")]),

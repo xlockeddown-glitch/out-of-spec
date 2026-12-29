@@ -206,8 +206,18 @@ func _restore(gs: Farm, _commands: Commands) -> String:
 		return "Old finds must stay out of the log."
 	gs._count_quest_action(GUEST, "forage_stone")
 	gs.offer_first(GUEST)
-	if _open(gs, GUEST) != ["first_stone"] or gs.skip_first("first_stone", GUEST) != "":
+	if _open(gs, GUEST) != ["first_stone"]:
 		return "The new player must get their own offer."
+	var ui := QuestsUI.new()
+	var card: PanelContainer = ui._card(QuestLog.of(gs, GUEST).open[0])
+	var skip: Button = ui._not_now_of(card)
+	var warning: String = skip.text if skip != null else ""
+	card.free()
+	ui.free()
+	if warning != "Skip for good, no reward":
+		return "A skip must warn before the press: " + warning
+	if gs.skip_first("first_stone", GUEST) != "":
+		return "The warned player can skip the lesson."
 	gs._count_quest_action(HOST, "forage_dew")
 	gs.quests_known.assign(QuestEngine.all_ids())
 	gs.quests_known.erase("first_dew")

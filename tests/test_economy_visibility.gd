@@ -13,11 +13,11 @@ func test_story_and_paid_rows() -> String:
 	for row: Dictionary in rows:
 		by_id[str(row.get("id", ""))] = row
 	var paid: Dictionary = by_id.get("first_water", {})
-	var unpaid: Dictionary = by_id.get("warmly_dispatch", {})
+	var audit: Dictionary = by_id.get("warmly_dispatch", {})
 	if by_id.size() != 2 or paid.get("pay") != "25 CR" or not "25 CR" in QuestLog.title_text(paid):
 		return "A paying quest shows its credits: %s" % [QuestLog.title_text(paid)]
-	if unpaid.get("pay") != "no pay" or not "no pay" in QuestLog.title_text(unpaid):
-		return "A zero-credit quest shows no pay: %s" % [QuestLog.title_text(unpaid)]
+	if audit.get("pay") != "100 lab XP, 1 quest point" or not "100 lab XP, 1 quest point" in QuestLog.title_text(audit):
+		return "The audit shows its XP and point: %s" % [QuestLog.title_text(audit)]
 	return ""
 
 

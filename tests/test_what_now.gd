@@ -161,19 +161,32 @@ func test_choice_yields_to_a_pin() -> String:
 
 
 func _directions(hud: FieldPhoneHUD, guide: QuestGuide) -> String:
+	var opening: String = hud._pinned_label.text
 	var at: int = hud._ideas.find_custom(func(row: Dictionary) -> bool: return row.kind == "Little")
 	if at < 0:
 		return "No little thing to follow."
 	hud._choose(at)
 	if guide._place != "" or not hud._ideas[at].why.contains("Try the "):
 		return "An arrow gave a lost thing away."
+	var goal: String = "NEXT: " + str(hud._choice.text)
+	if hud._pinned_label.text != PlayerText.glue(goal):
+		return "Choosing an idea must change the open phone at once."
+	hud._toggle()
+	var watch: String = hud.strip.priority.text + hud.strip.suggestion.text
+	hud._toggle()
+	if watch != goal or not hud._pinned_label.visible or hud._pinned_label.text != PlayerText.glue(goal) or hud._tasks_pinned_label.text != hud._pinned_label.text:
+		return "The phone and watch must show the chosen idea: %s, %s" % [hud._pinned_label.text, watch]
 	hud._choose(at)
+	if hud._pinned_label.text != opening or guide._place != "soil_probe":
+		return "Letting go must restore the opening quest on the phone and arrow."
 	GameClock.elapsed_days += 1.0
 	hud._refresh_ideas()
 	at = hud._ideas.find_custom(func(row: Dictionary) -> bool: return row.kind == "Little" and row.place != "")
 	if at < 0:
 		return "No known place to follow."
 	hud._choose(at)
+	if hud._pinned_label.text != PlayerText.glue("NEXT: " + str(hud._ideas[at].text)):
+		return "The phone should name the idea with a bearing."
 	if guide._place != hud._ideas[at].place or not QuestGuide.showing(guide._place, Vector2(120, 120)).has("at"):
 		return "A known place needs a real bearing."
 	var chosen: String = hud._choice.id
@@ -191,8 +204,8 @@ func _directions(hud: FieldPhoneHUD, guide: QuestGuide) -> String:
 	hud._choose(0)
 	GameClock.elapsed_days += 1.0
 	hud._refresh_ideas()
-	if not hud._choice.is_empty():
-		return "The choice outlived its day."
+	if not hud._choice.is_empty() or hud._pinned_label.visible:
+		return "The choice or its phone line outlived its day."
 	return ""
 
 

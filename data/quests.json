@@ -929,7 +929,7 @@
         { "id": "book", "text": "Book an expedition to Deimos at the pad terminal.",
           "check": "counter", "counter": "expedition_booked" },
         { "id": "nights", "text": "Spend 2 nights at the Deimos camp: turn in there each night.",
-          "check": "counter", "counter": "expedition_night", "at_least": 2 },
+          "check": "counter", "counter": "deimos_night", "at_least": 2 },
         { "id": "home", "text": "Come home when the expedition ends. Leaving early does not count.",
           "check": "counter", "counter": "expedition_done" }
       ],

@@ -58,6 +58,7 @@ const BACK: String = "Back"
 const SAFE: String = "safe"
 ## Each entry is the button that opened a page. More can also extend a long gift list.
 var _path: Array[String] = []
+var _gift_sent: bool = false
 var _picking_gift: bool:
 	get: return GIFT in _path
 var _picking_show: bool:
@@ -506,6 +507,8 @@ func _turn(page: String) -> String:
 		_return_to = _path.pop_back()
 	else:
 		_path.append(page)
+		if page == GIFT:
+			_gift_sent = false
 		# A second press must not spend today's gift or turn, buy, or take an offer.
 		_return_to = SAFE if page == MORE else BACK
 	return ""
@@ -623,6 +626,7 @@ func _ask_hullabaloo(speaker: String) -> String:
 
 
 func _give(item_id: String) -> String:
+	_gift_sent = true
 	var problem: String = await FarmCommands.request(&"npc_gift", [npc_id, item_id])
 	if problem == "" and not _closing and is_inside_tree():
 		_path.clear()
@@ -665,7 +669,7 @@ func _refresh() -> void:
 		_left_dome = true
 	if _left_dome:
 		_release()
-		if _picking_gift and _reply == "":
+		if _picking_gift and not _gift_sent:
 			_reply = GIFT_KEPT_LINE
 		_path.clear()
 		_speak(TIME_UP_LINE if _time_up else leaving_line())
@@ -676,7 +680,6 @@ func _refresh() -> void:
 			button.disabled = false
 		if not PlaytestNotes.is_open():
 			_close_button.grab_focus()
-		_seen_day = day
 		return
 	var mood: Dictionary = GameState.npc_mood(npc_id)
 	var bond: Dictionary = NpcMoods.bond(GameState, npc_id, who)
@@ -699,9 +702,7 @@ func _refresh() -> void:
 		_greeting(who, day, mood, friendship)
 	elif _path == [MORE]:
 		_label("How are they? " + str(mood.reason), PaperPanel.INK, 24)
-		var memory: Array = bond.memory
-		if not memory.is_empty() and day - int(memory.back().day) <= 3:
-			_label(_character.memory_lines.get(memory.back().kind, ""), PaperPanel.STAMP, 20)
+	var memory_at: int = _rows.get_child_count()
 	_answer = _label(_reply, PaperPanel.INK, 22)
 	if _reading and _answer != null:
 		_answer.focus_mode = Control.FOCUS_ALL
@@ -724,6 +725,14 @@ func _refresh() -> void:
 		_return_to = SAFE
 		_refresh()
 		return
+	# Keep the memory on More when there is one, otherwise just below the greeting.
+	var has_more: bool = _choices.any(func(button: Button) -> bool: return button.get_meta(&"stop") == MORE)
+	if _path == [MORE] or (_path.is_empty() and not has_more):
+		var memory: Array = bond.memory
+		if not memory.is_empty() and day - int(memory.back().day) <= 3:
+			var remembered: Label = _label(_character.memory_lines.get(memory.back().kind, ""), PaperPanel.STAMP, 20)
+			if remembered != null:
+				_rows.move_child(remembered, memory_at)
 	var offer_shown: bool = _stops.any(func(button: Button) -> bool: return button.get_meta(&"stop", "") == "Accept")
 	if not offer_shown:
 		for line: Label in _offer_labels:
@@ -770,13 +779,11 @@ func _refresh() -> void:
 			_refocusing = false
 	_describe_focus()
 	var offer_id: String = offer.get("id", "") if offer_shown else ""
-	if offer_id != "" and (offer_id != _seen_offer or day != _seen_day):
+	if not _busy and offer_id != "" and (offer_id != _seen_offer or day != _seen_day):
 		_seen_offer = offer_id
 		_seen_day = day
 		_show_offer()
 		_record_offer()
-	else:
-		_seen_day = day
 
 
 ## One place for the face: Leopold answers some lines on the couple's shared page, whoever's talk it is.

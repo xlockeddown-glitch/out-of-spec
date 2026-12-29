@@ -505,11 +505,17 @@ func _check_saved(commands: Node) -> String:
 	var kept: Variant = (loaded.quest_state.get(S1, {}) as Dictionary).get(QuestEngine.SCORES)
 	var paid: int = _sell(loaded) if problem == "" else 0
 	var lin: int = _lines(loaded, LIN_REFERENCE)
+	var reward: String = ""
+	for row: Dictionary in QuestLog.of(loaded, HOST).done:
+		if row.id == S1:
+			reward = row.reward
 	loaded.free()
 	if problem != "" or kept != { "cal": 100 }:
 		return "The score is there after a save and a load: %s %s" % [problem, kept]
 	if paid != 180 or lin != 1:
 		return "After a load the quest still pays its Reference bonus and Lin's line: %d CR, %d." % [paid, lin]
+	if reward != "180 CR, 1 quest point, a certificate":
+		return "DONE should include the saved Reference bonus: " + reward
 	# What is no score is refused, in the farm's quests and in a player's own.
 	for bad: Variant in [{ "cal": 59 }, { "cal": 101 }, { "cal": -1 }, { "cal": "95" }, { "cal": 95.0 }, { "": 95 }, { 3: 95 }, [95], 95, null]:
 		var wrong: Dictionary = data.duplicate(true)
