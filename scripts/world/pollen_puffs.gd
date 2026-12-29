@@ -1,0 +1,117 @@
+class_name PollenPuffs
+extends RefCounted
+
+const COUNT := 4
+const GOAL := 5
+const WAIT := 180
+const OVER := "That breeze has passed."
+const Mode := MinigameSettings.Mode
+# Three corners of the crop plot and the vents by the dome. Each has its own
+# quadrant, so losing a place to a new building cannot move another pot.
+const CORNERS := [Vector2(-13, -13), Vector2(13, -13), Vector2(-13, 13), Vector2(25, 13)]
+static var _key: Array = []
+static var _places: Dictionary[int, Vector2] = {}
+static var _traffic: Dictionary[Vector2i, bool] = {}
+
+static func deal(world: int, day: int, slot: int, level: int) -> Dictionary:
+	var roll := ZoneDepth.stream(world, "pollen", slot, day)
+	var face := ZoneDepth.draw(roll, 0, 100)
+	var rarity := "legendary"
+	for tier: String in MugCall.TIERS:
+		face -= int(Fishing.rarity_weight(tier))
+		if face < 0:
+			rarity = tier
+			break
+	var wind := Vector2.RIGHT.rotated(ZoneDepth.draw(roll, 1, 4) * PI / 2).round()
+	var winds: Array[Vector2] = []
+	for i: int in GOAL:
+		if (level >= 10 and i == 2) or (level >= 25 and i == 4):
+			wind = -wind
+		winds.append(wind)
+	return {"winds": winds, "rarity": rarity, "gold": rarity in ["rare", "legendary"],
+		"shower": ZoneDepth.draw(roll, 2, 8) == 0}
+
+# Even steps face upwind. Odd steps bring the loaded paddle back to the pot.
+static func goal(row: Dictionary, step: int) -> Vector2:
+	return Vector2.ZERO if step % 2 else row.winds[step / 2] * 2.0
+
+static func delay(row: Dictionary, step: int, mode: int) -> float:
+	if mode == Mode.OFF:
+		return 0.0
+	if step % 2:
+		return 1.65 if row.gold else 1.05
+	return 3.0 / MinigameSettings.speed_factor(mode)
+
+static func aligned(row: Dictionary, step: int, mode: int, offset: Vector2, yaw: float) -> bool:
+	var reach := minf(0.94, 0.76 * MinigameSettings.sweet_factor(mode))
+	if offset.distance_to(goal(row, step)) > reach:
+		return false
+	var facing := Vector2(-sin(yaw), -cos(yaw))
+	return step % 2 == 1 or facing.dot(row.winds[step / 2]) >= (0.65 if mode == Mode.SHARP else 0.4)
+
+# Cell centers only. Keep out of every automatic trip, including departures
+# from the different parking positions in the bay.
+static func _lanes() -> void:
+	for id: String in NpcRounds.ids():
+		var points := NpcRounds.route_points(id)
+		for i: int in points.size():
+			if points[i].zone == "farm" and points[i - 1].zone == "farm":
+				SurfaceScatter._mark_lane(_traffic, points[i].at, points[i - 1].at, 3.0)
+	var stops: Array[Vector3] = []
+	for id: String in RoverAutopilot.stop_ids():
+		stops.append(RoverAutopilot.stop_position(id))
+	for x: float in [14.9, 16.0, 17.0, 19.0, 21.0]:
+		for z: float in [-3.0, -2.0, -1.0]:
+			stops.append(Vector3(x, 0.05, z))
+	for start: Vector3 in stops:
+		for end: Vector3 in stops:
+			var here := start
+			for hop: int in 12:
+				var next := RoverAutopilot.waypoint(here, end)
+				SurfaceScatter._mark_lane(_traffic, GolfCart.flat(here), GolfCart.flat(next), Terrain.ROVER_HALF_WIDTH_M + 1.0)
+				if next.is_equal_approx(here):
+					break
+				here = next
+
+static func _open(farm: Node, at: Vector2, paths: Dictionary, ground: FarmBorders.Taken, sites: Array[Vector2]) -> bool:
+	var cell := Terrain.cell_at(at)
+	return cell in paths and cell not in _traffic and cell not in ground.dressing and not GolfCart.SITE.has_point(cell) \
+		and OldShapes.open(farm, at) and not BiomeData.on_road(at) and Terrain.water_depth_m(at, true) == 0 \
+		and ground.is_free(at, 0.96, {}) and not DrawnPaths.on_drawn_path(at, 0.95) \
+		and not sites.any(func(p: Vector2) -> bool: return p.distance_squared_to(at) < 9.0)
+
+static func place(farm: Node, slot: int, day: int) -> Vector2:
+	var key: Array = [farm.world_seed, day, farm.structures, farm.stone_pieces, farm.dug, farm.plantings.keys(), farm.well_state]
+	if key != _key:
+		_key = key.duplicate(true)
+		_places.clear()
+	if slot not in _places:
+		_places[slot] = _search(farm, slot, day)
+	return _places[slot]
+
+static func _search(farm: Node, slot: int, day: int) -> Vector2:
+	if _traffic.is_empty():
+		_lanes()
+	var sites: Array[Vector2] = MugTrays._sites(farm.world_seed, day).duplicate()
+	sites.append_array(SurveyNails.spots(farm, day))
+	for group: Array in MugTrays.POINTS + EggRuns.POINTS:
+		for point: Vector2 in group:
+			sites.append(point)
+	sites.append_array([SurveyNails.POST, SurveyNails.BOARD, LandMeasure.AIRLOCK, Vector2(21.2, 1.6), Vector2(-37, 18.6)])
+	var paths := SurveyNails.paths(farm)
+	var ground := FarmBorders.open_ground(farm.world_seed)
+	var span := goal(deal(farm.world_seed, day, slot, 1), 0)
+	var corner: Vector2 = CORNERS[slot]
+	# Check the two ends as well as the pot, even before the breeze can turn.
+	for ring: int in 16:
+		for x: int in range(-ring, ring + 1):
+			for z: int in range(-ring, ring + 1):
+				if maxi(absi(x), absi(z)) != ring:
+					continue
+				var at := corner + Vector2(x, z) * 2
+				if (at * corner.sign()).x < 5 or (at * corner.sign()).y < 5:
+					continue
+				if _open(farm, at, paths, ground, sites) and _open(farm, at + span, paths, ground, sites) \
+						and _open(farm, at - span, paths, ground, sites):
+					return at
+	return Vector2.INF

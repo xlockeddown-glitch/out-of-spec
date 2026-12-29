@@ -75,7 +75,7 @@
         { "level": 30, "text": "Webbing time −14 %." },
         { "level": 60, "text": "Webbing time −20 %." },
         { "level": 99, "text": "Webbing time −27 %." } ] },
-    { "id": "agronomy", "display_name": "Agronomy", "scope": "player", "group": "Farm", "training": [ { "min_level": 1, "xp": 5, "source": "till" }, { "min_level": 1, "xp": 5, "source": "plant_crop" }, { "min_level": 1, "xp": 0.25, "source": "harvest_in_spec" }, { "min_level": 1, "xp": 0.25, "source": "sell_crop" }, { "min_level": 1, "xp": 5, "source": "collect_animal_gift" }, { "min_level": 1, "xp": 5, "source": "weigh_animal"  } ],
+    { "id": "agronomy", "display_name": "Agronomy", "scope": "player", "group": "Farm", "training": [ { "min_level": 1, "xp": 5, "source": "till" }, { "min_level": 1, "xp": 5, "source": "plant_crop" }, { "min_level": 1, "xp": 0.25, "source": "harvest_in_spec" }, { "min_level": 1, "xp": 0.25, "source": "sell_crop" }, { "min_level": 1, "xp": 5, "source": "collect_animal_gift" }, { "min_level": 1, "xp": 5, "source": "weigh_animal"  }, { "min_level": 1, "xp": 5, "source": "pollen_common" }, { "min_level": 1, "xp": 7, "source": "pollen_uncommon" }, { "min_level": 1, "xp": 10, "source": "pollen_rare" }, { "min_level": 1, "xp": 14, "source": "pollen_legendary" } ],
       "description": "Tilling, planting and harvesting in spec: Lin pays more for what you grow.",
       "milestones": [
         { "level": 10, "text": "Lin pays 2.5 % more for crops and animal gifts." },
@@ -581,6 +581,10 @@
   ],
   "xp_sources": [
     { "id": "featured_box", "skill": "calibration", "xp": 30, "how": "test the featured box in Ta-Dah" },
+    { "id": "pollen_common", "skill": "agronomy", "xp": 5, "how": "Catch pollen (common)" },
+    { "id": "pollen_uncommon", "skill": "agronomy", "xp": 7, "how": "Catch pollen (uncommon)" },
+    { "id": "pollen_rare", "skill": "agronomy", "xp": 10, "how": "Catch pollen (rare)" },
+    { "id": "pollen_legendary", "skill": "agronomy", "xp": 14, "how": "Catch pollen (legendary)" },
     { "id": "egg_common", "skill": "husbandry", "xp": 5, "how": "Adjust an egg catcher (common)" },
     { "id": "egg_uncommon", "skill": "husbandry", "xp": 7, "how": "Adjust an egg catcher (uncommon)" },
     { "id": "egg_rare", "skill": "husbandry", "xp": 10, "how": "Adjust an egg catcher (rare)" },
