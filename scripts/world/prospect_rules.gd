@@ -175,7 +175,7 @@ static func on_survey(farm: Node, player_id: String, result: Dictionary, at: Vec
 		# One roll per pocket and day for the whole world, not per player.
 		if rare_roll(farm.world_seed, pocket_block, day, level) and mark(farm, WORLD_LOG, "rare_bonus:" + pocket_key, day, false):
 			rare = true
-			farm.crystal_ore += RARE_ORE
+			TradeRules._add(farm, "crystal_ore", RARE_ORE, player_id)
 			farm.ore_changed.emit(farm.crystal_ore)
 			farm.prospecting_changed.emit()  # the mark is written; sync it even if no xp follows
 			award(farm, player_id, "survey_rare", pocket_key, day)

@@ -321,12 +321,9 @@ static func problem(farm: Node, node: Dictionary, player_id: String) -> String:
 static func award(farm: Node, node: Dictionary, player_id: String, great: bool = false) -> String:
 	var count: int = int(node.count)
 	match node.reward:
-		"stone":
-			farm.stone += count
-			farm.stone_changed.emit()
-		"crystal_ore":
-			farm.crystal_ore += count
-			farm.ore_changed.emit(farm.crystal_ore)
+		"stone", "crystal_ore":
+			TradeRules._add(farm, node.reward, count, farm._player(player_id))
+			TradeRules._announce(farm, node.reward)
 		_:
 			farm.walk_collectibles[node.reward] = int(farm.walk_collectibles.get(node.reward, 0)) + count
 	farm._award_xp(node.source, player_id, 1.1 if great else 1.0)

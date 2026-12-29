@@ -142,13 +142,15 @@ static func room_problem(farm: Node, good: String, count: int) -> String:
 	return ""
 
 
+## All player gains of stone and ore go through here. Forage leaves the player
+## out until it has counted the pickup, then checks the cards itself.
 static func _add(farm: Node, good: String, count: int, player_id: String = "") -> void:
 	if good.begins_with(FabRules.COLLECTIBLE_INPUT):
 		var item: String = good.substr(FabRules.COLLECTIBLE_INPUT.length())
 		farm.walk_collectibles[item] = int(farm.walk_collectibles.get(item, 0)) + count
 	else:
 		farm.set(good, int(farm.get(good)) + count)
-		if good == "stone" and count > 0 and player_id != "":
+		if good in ["stone", "crystal_ore"] and count > 0 and player_id != "":
 			farm.offer_first(player_id)
 
 

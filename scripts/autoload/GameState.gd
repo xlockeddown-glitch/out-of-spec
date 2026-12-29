@@ -10571,7 +10571,7 @@ func mine_fissure(fissure_id: StringName, player_id: String = "") -> bool:
 	if not fissure_id in FISSURES or not is_fissure_available(fissure_id):
 		return false
 	mined_fissures[fissure_id] = GameClock.get_day_index()
-	crystal_ore += 1
+	TradeRules._add(self, "crystal_ore", 1, _player(player_id))
 	_keep_surface_ore(1)
 	_award_xp("mine_fissure", player_id)
 	ore_changed.emit(crystal_ore)
@@ -10590,16 +10590,20 @@ func is_boulder_broken(boulder_id: StringName) -> bool:
 	return boulder_hits.get(boulder_id, 0) >= BOULDER_HITS
 
 
+## Boulders and dismantling give back only what fits in the stone store.
+func _store_stone(count: int, player_id: String) -> void:
+	TradeRules._add(self, "stone", mini(count, StonePieces.MAX_STONE - stone), _player(player_id))
+
+
 ## Returns how often it has now been hit, or 0 if it can't be. A broken one stays
 ## broken. It costs nothing, and the hit that breaks it gives stone.
-@warning_ignore("unused_parameter")
 func hit_boulder(boulder_id: StringName, player_id: String = "") -> int:
 	if not boulder_id in BOULDERS or is_boulder_broken(boulder_id):
 		return 0
 	boulder_hits[boulder_id] = boulder_hits.get(boulder_id, 0) + 1
 	boulders_changed.emit()
 	if is_boulder_broken(boulder_id):
-		stone = mini(stone + StonePieces.PER_BOULDER, StonePieces.MAX_STONE)
+		_store_stone(StonePieces.PER_BOULDER, player_id)
 		stone_changed.emit()
 	return boulder_hits[boulder_id]
 
@@ -16343,7 +16347,7 @@ func take_find_result(find_id: String, layout_day: int, player_id: String = "") 
 		reply = _take_ice_core(pay, _player(player_id))  # an old-climate core is an ice core: the same stock
 	else:
 		if pay.has("crystal_ore"):
-			crystal_ore += int(pay["crystal_ore"])
+			TradeRules._add(self, "crystal_ore", int(pay["crystal_ore"]), _player(player_id))
 			ore_changed.emit(crystal_ore)
 		if pay.has("credits"):
 			add_credits(int(pay["credits"]))
@@ -18756,7 +18760,7 @@ func dig(cell: Vector3i, player_id: String = "") -> String:
 		if not found_pockets.has(at) and (at in OrePocket.cells(world_seed) or at in new_pockets):
 			found_pockets[at] = true
 			pocket_pending[at] = GameClock.get_day_index() + OrePocket.REGROW_DAYS
-			crystal_ore += OrePocket.ORE
+			TradeRules._add(self, "crystal_ore", OrePocket.ORE, _player(player_id))
 			_keep_surface_ore(OrePocket.ORE)
 			pockets_changed.emit()
 			ore_changed.emit(crystal_ore)
@@ -18866,8 +18870,9 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 	if kind == StonePieces.TAKE_UP:
 		if not stone_pieces.has(at):
 			return "Nothing is built here."
-		stone = mini(stone + StonePieces.cost(stone_pieces[at]), StonePieces.MAX_STONE)
+		var returned: int = StonePieces.cost(stone_pieces[at])
 		stone_pieces.erase(at)
+		_store_stone(returned, player_id)
 		_level_pads(true)
 		stone_changed.emit()
 		return ""
@@ -18970,7 +18975,6 @@ func place_structure(cell: Vector3i, kind: String, rot: int, player_id: String =
 
 
 ## Takes down the structure covering `cell` and refunds half its cost.
-@warning_ignore("unused_parameter")
 func remove_structure(cell: Vector3i, player_id: String = "") -> String:
 	if cell.y != 0:
 		return "Nothing is built here."
@@ -18979,7 +18983,7 @@ func remove_structure(cell: Vector3i, player_id: String = "") -> String:
 		return "Nothing is built here."
 	var kind: String = str(structures[origin].get("kind", ""))
 	structures.erase(origin)
-	_refund_structure(Structures.refund_of(kind))
+	_refund_structure(Structures.refund_of(kind), player_id)
 	structures_changed.emit()
 	return ""
 
@@ -19593,10 +19597,10 @@ func _spend_structure(cost: Dictionary) -> void:
 		add_credits(-need_credits)
 
 
-func _refund_structure(back: Dictionary) -> void:
+func _refund_structure(back: Dictionary, player_id: String) -> void:
 	var gained_stone: int = int(back.get("stone", 0))
 	if gained_stone > 0:
-		stone = mini(stone + gained_stone, StonePieces.MAX_STONE)
+		_store_stone(gained_stone, player_id)
 		stone_changed.emit()
 	var gained_credits: int = int(back.get("credits", 0))
 	if gained_credits > 0:
@@ -20508,7 +20512,6 @@ func collect_animal_gifts(group_id: String, player_id: String = "") -> int:
 ## (crystal_ore [PLACEHOLDER], credits). Unknown kinds pay nothing.
 ## Returns { ok, kind, amount } on success, or {} if no find is waiting or kind is unknown.
 func collect_animal_find(group_id: String, player_id: String = "") -> Dictionary:
-	var _actor: String = _player(player_id)
 	if not animal_group_exists(group_id):
 		return {}
 	var st: Dictionary = _ensure_animal_state(group_id)
@@ -20520,7 +20523,7 @@ func collect_animal_find(group_id: String, player_id: String = "") -> Dictionary
 	st["find_pending"] = false
 	var amount: int = maxi(1, int(DataManager.get_number(ANIMALS_TABLE, "find_reward/amount", 1.0)))
 	if kind == "crystal_ore":
-		crystal_ore += amount
+		TradeRules._add(self, kind, amount, _player(player_id))
 		_keep_surface_ore(amount)
 		ore_changed.emit(crystal_ore)
 	elif kind == "credits":
@@ -22041,7 +22044,8 @@ func fetch_floater(floater_id: String, player_id: String = "") -> String:
 		return BeltDepth.air_out_reply()
 	var item_id: String = str(floater["item"])
 	floaters_today = BeltHazards.without(floaters_today, day, floater_id)
-	_set_carried(item_id, _carried_count(item_id) + 1)
+	TradeRules._add(self, item_id, 1, who)
+	TradeRules._announce(self, item_id)
 	floaters_changed.emit()
 	return ""
 
