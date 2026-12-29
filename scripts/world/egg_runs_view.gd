@@ -45,7 +45,7 @@ class Nest extends Node3D:
 				k.ball(Vector3(0.11, 0.17, 0.36), HONEY)
 				k.ball(Vector3(0.058, 0.058, 0.058), RED, Vector3.BACK * 0.166), path(i, 0.025) + Vector3.UP * 0.08)
 			covers.append(cover)
-			set_brake(i, row.lanes[i].start, done)
+			set_brake(i, row.lanes[i].low if done else row.lanes[i].start, done)
 			var egg := _make_egg(false)
 			eggs.append(egg)
 			egg.visible = done
@@ -78,7 +78,8 @@ class Nest extends Node3D:
 		var drop := smoothstep(0.0, 0.75, t)
 		if crossed:
 			side *= 1 - 2 * smoothstep(0.16, 0.59, t)
-			drop = smoothstep(0.0, 0.48, t) if i else smoothstep(0.25, 0.75, t)
+			# The lower egg needs the full drop under the other bed at the crossing.
+			drop = smoothstep(0.0, 0.32, t) if i else smoothstep(0.43, 0.75, t)
 		return Vector3(-0.225 + length * t, 0.84 - 0.38 * drop, side)
 
 	func stop(i: int, t: float) -> Vector3:

@@ -243,15 +243,15 @@ func test_a_tractor_parked_on_a_walker_still_lets_them_back_in() -> String:
 	return _finish("")
 
 
-## A world whose depth 1 has bad air today, or -1.
+## A world with bad air at depth 1 on the day _open uses, or -1.
 func _air_world() -> int:
 	for world: int in 400:
-		if not (MineDepth.layout(world, 1, GameClock.get_day_index()).get("bad_air", {}) as Dictionary).is_empty():
+		if not (MineDepth.layout(world, 1, 1).get("bad_air", {}) as Dictionary).is_empty():
 			return world
 	return -1
 
 
-func test_the_bad_air_sound_follows_the_walker_not_the_tractor() -> String:
+func test_bad_air_dims_only_headlights_in_the_pocket() -> String:
 	var world: int = _air_world()
 	if world < 0:
 		return "No bad air at depth 1 in 400 worlds"
@@ -262,17 +262,15 @@ func test_the_bad_air_sound_follows_the_walker_not_the_tractor() -> String:
 	await _settle()
 	if not _out():
 		return _finish("Could not get out")
-	var ambience: MineAmbience = _scene.get("_ambience") as MineAmbience
-	if ambience == null:
-		return _finish("No mine ambience")
+	var lights := _rover().get_node("Headlights") as RoverLights
 	_rover().global_position = inside
 	_walk_to(inside + FAR * 4.0)
-	if not MineDepth.in_pocket(ZoneDepth.local_layout, inside) or ambience._in_bad_air:
-		return _finish("The tractor in the pocket made the walker's air bad")
+	if not is_equal_approx(lights.depth_dim_multiplier, MineAmbience.combined_lamp_multiplier(1, true)):
+		return _finish("The parked rover in bad air kept full lights.")
 	_rover().global_position = inside + FAR * 4.0
 	_walk_to(inside)
-	if not ambience._in_bad_air:
-		return _finish("A walker in the pocket did not get the bad air")
+	if not is_equal_approx(lights.depth_dim_multiplier, MineAmbience.combined_lamp_multiplier(1)):
+		return _finish("The walker dimmed a rover outside the pocket.")
 	return _finish("")
 
 
@@ -539,4 +537,39 @@ func test_a_new_day_brings_the_seams_back_for_a_walker() -> String:
 	var stone: int = GameState.stone
 	if (await FarmCommands.request(&"take_find", [yesterday, day])) == "" or GameState.stone != stone:
 		return _finish("Yesterday's seam paid today")
+	return _finish("")
+
+
+func test_bad_air_lockout_removes_the_seam_key_until_expiry() -> String:
+	await _open(1)
+	_key(KEY_F)
+	await _settle()
+	var until: float = GameClock.elapsed_days + MineDepth.BAD_AIR_LOCKOUT_MIN / 1440.0
+	GameState.bad_air_until[GameState.local_player_id] = until
+	_walk_to(TunnelRock.at(_seam(0).cell))
+	var target: Dictionary = _scene.verb_target()
+	if target.get("action") != &"" or target.get("verb") != MineDepth.lockout_problem(until, GameClock.elapsed_days):
+		return _finish("The seam still offered a key during lockout: %s" % target)
+	GameClock.elapsed_days = until
+	_scene.call("_process", 0.0)
+	target = _scene.verb_target()
+	if target.get("action") != &"interact" or target.get("verb") != "Mine the seam":
+		return _finish("The seam stayed locked: %s" % target)
+	return _finish("")
+
+
+func test_a_nearer_locked_seam_leaves_a_mineable_seam_in_reach() -> String:
+	await _open(1)
+	_key(KEY_F)
+	await _settle()
+	var locked := _seam(2)
+	var stone := _seam(0)
+	# Keep the walker on a clear tile, between two seams two cells apart.
+	var cell: Vector2i = stone.cell
+	locked.cell = cell + Vector2i.RIGHT
+	stone.cell = cell + Vector2i.LEFT
+	_walk_to(TunnelRock.at(cell) + Vector3.RIGHT * 0.5)
+	var found: Dictionary = _scene.get("_hub_near")
+	if found.get("id") != stone.id or _verb() != "Mine the seam" or _scene.verb_target().get("action") != &"interact":
+		return _finish("A locked seam hid the stone: %s, %s" % [found, _verb()])
 	return _finish("")
