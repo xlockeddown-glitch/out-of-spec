@@ -163,3 +163,66 @@ static func lid(k: RoundKit) -> void:
 	k.lathe([Vector2(0.108, 0.084), Vector2(0.11, 0.107), Vector2(0.093, 0.117), Vector2(0, 0.117)],
 			[HIDE, PEACH, CLAY], Vector3.ZERO, Vector3.ZERO, 12)
 	k.leaf(0.13, 0.076, OAT, Vector3(-0.065, 0.114, 0.012), Vector3(0, 18, 0))
+
+
+## Cut the paper right through. The same rays meet the eyelet, the edge and the back.
+static func tag(k: RoundKit) -> void:
+	var eye := Vector2(-0.437, 0.196)
+	var edge: Array[Vector2] = [Vector2(-0.525, 0.191), Vector2(-0.504, 0.231), Vector2(-0.46, 0.27),
+			Vector2(-0.421, 0.28), Vector2(-0.366, 0.278), Vector2(-0.31, 0.276), Vector2(0.438, 0.274),
+			Vector2(0.498, 0.258), Vector2(0.525, 0.214), Vector2(0.525, -0.145), Vector2(0.39, -0.28),
+			Vector2(-0.19, -0.28), Vector2(-0.426, -0.276), Vector2(-0.495, -0.244),
+			Vector2(-0.525, -0.193), Vector2(-0.525, 0.086), Vector2(-0.525, 0.15)]
+	var rows: Array[PackedVector3Array] = []
+	for cut: Vector2 in [Vector2(0.035, -0.024), Vector2(0, -0.024), Vector2(0, -0.003),
+			Vector2(0.056, -0.003), Vector2(0.05, 0.001), Vector2(0.035, 0.001), Vector2(0.035, -0.024)] as Array[Vector2]:
+		var row := PackedVector3Array()
+		for p: Vector2 in edge:
+			var at := p if cut.x == 0 else eye + eye.direction_to(p) * cut.x
+			row.append(Vector3(at.x, at.y, cut.y))
+		rows.append(row)
+	k.skin(rows, [TWINE, TWINE, Color("#fff1d3"), CLAY, BRASS, HIDE], true, RoundKit.MATTE, false, false, false, true)
+	# A dog-ear curling away from the letters.
+	var fold: Array[PackedVector3Array] = []
+	for p: Vector3 in [Vector3(0.39, -0.145, 0.135), Vector3(0.438, -0.181, 0.085),
+			Vector3(0.498, -0.237, 0.012), Vector3(0.505, -0.246, 0)] as Array[Vector3]:
+		var z := (0.135 - p.z) * -0.14
+		fold.append(PackedVector3Array([Vector3(p.x, p.y - p.z, z - 0.003), Vector3(p.x + p.z, p.y, z - 0.003),
+				Vector3(p.x + p.z, p.y, z - 0.024), Vector3(p.x, p.y - p.z, z - 0.024)]))
+	k.skin(fold, [TWINE, OAT, TWINE, TWINE], true, RoundKit.MATTE, false, false, true, true)
+	# Loop the cord through the eye and over a brass tack.
+	k.tube([Vector3(-0.417, 0.205, -0.034), Vector3(-0.417, 0.205, -0.003),
+			Vector3(-0.403, 0.213, 0.011), Vector3(-0.369, 0.221, 0.011), Vector3(-0.304, 0.262, 0.009),
+			Vector3(-0.3, 0.29, 0.005), Vector3(-0.324, 0.297, -0.01), Vector3(-0.37, 0.26, -0.034),
+			Vector3(-0.417, 0.205, -0.034)], 0.01, HIDE, 7)
+	k.can(0.016, 0.018, 0.047, PLUM, Vector3(-0.319, 0.258, -0.038), Vector3(90, 0, 0), 8, 0.0)
+	k.ball(Vector3(0.062, 0.056, 0.023), BRASS, Vector3(-0.319, 0.258, 0.009), Vector3.ZERO, 8)
+
+
+static func pocket_tin(k: RoundKit) -> void:
+	_press(k, Vector2(0.17, 0.12), [Vector2(0, -0.08), Vector2(0.87, -0.08), Vector2(1, -0.053),
+			Vector2(0.98, 0.043), Vector2(1, 0.076), Vector2(0, 0.076)], [PLUM, HIDE, CLAY, PEACH, HIDE])
+	k.frame = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.58), Vector3.UP * 0.063)
+	lid(k)
+
+
+static func pennant(k: RoundKit) -> void:
+	k.lathe([Vector2(0, -0.028), Vector2(0.044, -0.028), Vector2(0.042, 0.058), Vector2(0.019, 0.087),
+			Vector2(0.016, 1.058), Vector2(0.035, 1.079), Vector2(0.031, 1.106), Vector2(0, 1.126)],
+			[INK, PLUM, BRASS, HIDE, CLAY, PEACH, OAT], Vector3.ZERO, Vector3.ZERO, 9)
+	var rows: Array[PackedVector3Array] = []
+	# A broad pleat just past the hoist and a nick out of the trailing edge.
+	for i: int in 9:
+		var row := PackedVector3Array()
+		var t := i / 8.0
+		for j: int in 5:
+			var v := j / 4.0
+			var x := 0.036 * sin(8.0 * t + 0.9 * v) * minf(1.0, 4.0 * t)
+			var y := 0.822 + 0.237 * v + 0.027 * sin(6.0 * t) - 0.019 * t
+			var z := 0.01 + 0.45 * t - (0.044 if i == 8 and j == 2 else 0.0)
+			row.append(Vector3(x, y, z))
+		rows.append(row)
+	k.cloth(rows, func(i: int, j: int) -> Color:
+		return OAT if i == 1 else (HIDE if i == 0 else (PEACH if j == 3 else CLAY)))
+	for y: float in [0.842, 1.039]:
+		k.ring(0.019, 0.008, TWINE, Vector3.UP * y, Vector3.ZERO, 7)

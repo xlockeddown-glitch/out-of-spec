@@ -6,10 +6,7 @@ extends Node3D
 ## Scenery like the rest: no bodies, nothing saved or sent, worked out alike by host and guest.
 ## Colours, sizes and speeds are [PLACEHOLDER].
 
-const PAPER := Color("#fff1d3")
 const INK := Color("#3a2c26")
-const TIN := Color("#c4553b")
-const FLAG := Color("#e0a526")
 const SUIT := Color("#8a7f5c")
 const CARD_SIZE := Vector3(1.05, 0.56, 0.03)
 ## Where each card hangs, before the thing it is on: how far towards the view, and how high.
@@ -44,8 +41,7 @@ func join(colony: WonkyColony) -> void:
 	add_child(dot)
 	dot.add_child(body)
 	body.set_suit(SUIT)
-	_box(body._figure, Vector3(0.0, 1.02, -0.42), Vector3(0.34, 0.16, 0.24), TIN)
-	_box(body._figure, Vector3(0.0, 1.115, -0.42), Vector3(0.37, 0.04, 0.27), PAPER)
+	RoundKit.node(body._figure, "PocketTin", "dot_tin", CampSurveyArt.pocket_tin, Vector3(0, 1.02, -0.42))
 	for id: String in CARDS:
 		cards[id] = _card(id)
 	for part: String in WonkyColony.LEAF:  # The whole leaf: nothing of it stays in the opening.
@@ -57,21 +53,7 @@ func join(colony: WonkyColony) -> void:
 	flag.name = "Flag"
 	flag.position = Vector3(0.42, 0.36, 0.36)
 	colony.props["rover"].add_child(flag)
-	_box(flag, Vector3(0, 0.55, 0), Vector3(0.04, 1.1, 0.04), INK)
-	_box(flag, Vector3(0, 0.95, 0.24), Vector3(0.03, 0.28, 0.44), FLAG)
-
-
-static func _box(parent: Node3D, at: Vector3, size: Vector3, color: Color) -> void:
-	var part := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	var paint := StandardMaterial3D.new()
-	paint.albedo_color = color
-	paint.roughness = 0.9
-	mesh.material = paint
-	part.mesh = mesh
-	part.position = at
-	parent.add_child(part)
+	RoundKit.node(flag, "Pennant", "wonky_flag", CampSurveyArt.pennant)
 
 
 func _card(id: String) -> Node3D:
@@ -84,7 +66,7 @@ func _card(id: String) -> Node3D:
 	card.position = ClaimPatch.ground(at) + Vector3.UP * CARDS[id].y
 	card.rotation.y = atan2(to_view.x, to_view.y)
 	add_child(card)
-	_box(card, Vector3.ZERO, CARD_SIZE, PAPER)
+	RoundKit.node(card, "Tag", "wonky_tag", CampSurveyArt.tag)
 	var words: Label3D = ClaimPatch.label(OnBehalfCase.line(GameState, "card"), 40, 0.0025)
 	words.name = "Words"
 	words.position.z = CARD_SIZE.z * 0.5 + 0.01
