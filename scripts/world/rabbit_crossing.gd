@@ -38,6 +38,12 @@ static func spots(world: int, day: int) -> Array[Vector2]:
 		return _spots
 	var ground := FarmBorders.open_ground(world)
 	var taken := KnockStones.spots(world, day) + OldShapes.sites(world, day)
+	# Deal every slot on reachable ground. A new building can still shift a nail later.
+	var bare: Node = GameState.get_script().new()
+	bare.world_seed = world
+	var paths := SurveyNails.paths(bare)
+	taken.append_array(SurveyNails.spots(bare, day))
+	bare.free()
 	for group: Array in MugTrays.POINTS + EggRuns.POINTS:
 		taken.append_array(group)
 	var pool: Array[Vector2] = []
@@ -49,7 +55,8 @@ static func spots(world: int, day: int) -> Array[Vector2]:
 		var j := ZoneDepth.draw(roll, i, pool.size() - i)
 		var at := pool[j]
 		pool[j] = pool[pool.size() - 1 - i]
-		if not ground.is_free(at, RADIUS_M, {Terrain.cell_at(at): true}) or not clear_route(at):
+		var cell := Terrain.cell_at(at)
+		if cell not in paths or cell in ground.dressing or not ground.is_free(at, RADIUS_M, {cell: true}) or not clear_route(at):
 			continue
 		if taken.any(func(p: Vector2) -> bool: return p.distance_to(at) < 4):
 			continue

@@ -23,7 +23,7 @@ var _bridges := 0
 var _swing: Array[float] = []
 var _picks := 1
 var _hop := -1.0
-var _flips := HBoxContainer.new()
+var _flips: HBoxContainer
 var _go: Button
 var _back: Button
 var _compact: bool
@@ -67,6 +67,7 @@ func start(slot: int, day: int) -> void:
 	var row := MarginContainer.new()
 	row.custom_minimum_size.y = 32 if _compact else 46
 	stack.add_child(row)
+	_flips = HBoxContainer.new()
 	row.add_child(_flips)
 	var footer := HBoxContainer.new()
 	stack.add_child(footer)
@@ -167,7 +168,7 @@ func _point(event: InputEvent) -> void:
 func _flip(i: int) -> void:
 	if _rest or _closed or not _flips.visible or _hop >= 0 or i >= _swing.size():
 		return
-	_bridges ^= 1 << i
+	_bridges = RabbitBridges.flip(_bridges, i)
 	_swing[i] = 0.0 if GameSettings.reduced_effects() else 1.0 - _swing[i]
 	var ready := _bridges == int(_row.routes[_run])
 	var side := "down" if _bridges & (1 << i) else "up"
@@ -263,7 +264,7 @@ func _pier(i: int) -> Vector2:
 	return Vector2(88 + i * _span(), 106)
 
 func _branch(i: int, mask: int) -> Vector2:
-	return _pier(i) + Vector2(_span() * 0.5, 63 if mask & (1 << i) else -63)
+	return _pier(i) + Vector2(_span() * 0.5, 46 if mask & (1 << i) else -46)
 
 func _draw_track() -> void:
 	if _row.is_empty():
@@ -307,10 +308,6 @@ func _draw_track() -> void:
 			var label := pin + Vector2(_span() * 0.5, 0)
 			_track.draw_circle(label, 19, PAPER, true, -1, true)
 			_track.draw_string(ScopeTheme.body_font(), label + Vector2(-18, 9), str(i + 1), HORIZONTAL_ALIGNMENT_CENTER, 36, 26, INK)
-	if _row.asleep:
-		_track.draw_circle(Vector2(48, 173), 32, NotebookPaper.WIRE, true, -1, true)
-		_track.draw_circle(Vector2(48, 173), 27, INK, true, -1, true)
-		_bunny(Vector2(49, 186), 0.64, 1, true)
 	if done:
 		_bunny(Vector2(47, 105), 1, 1)
 		_bunny(Vector2(673, 105), 1, -1)
@@ -328,6 +325,11 @@ func _draw_track() -> void:
 		if family:
 			for dy: int in [-13, 13]:
 				_bunny(_travel(clampf((t - 0.18) / 0.82, 0, 1), direction) + Vector2(-direction * 31, dy), 0.46, direction)
+	_track.draw_set_transform((_track.size - BOARD * zoom) * 0.5, 0, Vector2.ONE * zoom)
+	if _row.asleep:
+		_track.draw_circle(Vector2(48, 173), 32, NotebookPaper.WIRE, true, -1, true)
+		_track.draw_circle(Vector2(48, 173), 27, INK, true, -1, true)
+		_bunny(Vector2(49, 186), 0.64, 1, true)
 	_track.draw_set_transform(Vector2.ZERO, 0)
 
 func _plank(a: Vector2, b: Vector2, width: int, face: Color) -> void:
@@ -351,7 +353,7 @@ func _bunny(at: Vector2, size_by: float, direction: int, asleep: bool = false) -
 	var unit := size_by * _zoom()
 	_track.draw_set_transform((_track.size - BOARD * _zoom()) * 0.5 + at * _zoom(), 0, Vector2(direction * unit, unit))
 	for x: int in [-7, 6]:
-		var tip := Vector2(x * 2, -50) if not asleep else Vector2(-27, -22 + x)
+		var tip := Vector2(x * 2, -47) if not asleep else Vector2(-27, -22 + x)
 		_track.draw_line(Vector2(6, -25), tip, INK, 14, true)
 		_track.draw_line(Vector2(6, -25), tip, PAINT[0], 9, true)
 	for p: Vector3 in [Vector3(-22, -9, 7), Vector3(-5, -13, 16), Vector3(10, -21, 15)]:

@@ -57,6 +57,12 @@ func _check_data(gs: GameStateScript) -> String:
 			"clean_audit", "collect_spool", "lay_substrate", "slot_spool", "mine_fissure", "till", "dig", "find_block"]:
 		if _xp(used) <= 0:
 			return "No XP for '%s'." % used
+	var training: Array = DataManager.get_record(&"skills", "husbandry", "skills").training
+	var rabbit_xp := {"rabbit_common": 5, "rabbit_uncommon": 7, "rabbit_rare": 10, "rabbit_legendary": 14}
+	for id: String in rabbit_xp:
+		var record := DataManager.get_record(&"skills", id, "xp_sources")
+		if record.get("skill") != "husbandry" or record.get("xp") != rabbit_xp[id] or training.count({"min_level": 1.0, "xp": float(rabbit_xp[id]), "source": id}) != 1:
+			return "Wrong rabbit lesson for " + id
 	var egg_xp := {"egg_common": 5, "egg_uncommon": 7, "egg_rare": 10, "egg_legendary": 14}
 	for id: String in egg_xp:
 		var record := DataManager.get_record(&"skills", id, "xp_sources")

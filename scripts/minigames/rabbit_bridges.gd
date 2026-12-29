@@ -29,6 +29,9 @@ static func deal(world: int, day: int, slot: int, level: int) -> Dictionary:
 		"family": ZoneDepth.draw(roll, 6, RUNS) if rarity in ["rare", "legendary"] else -1,
 		"asleep": ZoneDepth.draw(roll, 7, 6) == 0}
 
+static func flip(bridges: int, i: int) -> int:
+	return bridges ^ (1 << i)
+
 # Keep a leading one so even a run of all upper bridges must be sent in full.
 static func accepts(row: Dictionary, mode: int, picks: int) -> bool:
 	if mode == MinigameSettings.Mode.OFF:
