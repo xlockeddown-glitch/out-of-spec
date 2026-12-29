@@ -152,7 +152,8 @@ func _clear(hall: WalkAreaScene) -> String:
 				return "Gallery art at %s hides %s." % [faces[i], key]
 	if seen.size() != owners.size():
 		return "An old prop or a way out has lost its drawing."
-	return _keepsakes(faces)
+	why = _keepsakes(faces)
+	return why if why != "" else _slate(hall, faces, eye)
 
 
 # The interval of distances along the view at which the two boxes overlap on
@@ -161,6 +162,27 @@ func _covers(face: AABB, box: AABB, eye: Vector3) -> bool:
 	var near: Vector3 = (face.position - box.end) / eye
 	var far: Vector3 = (face.end - box.position) / eye
 	return maxf(0.0, near[near.max_axis_index()]) <= far[far.min_axis_index()]
+
+
+# Project the clasp, trim and chalk back onto the actual tilted sprite along the camera ray.
+func _slate(hall: WalkAreaScene, faces: PackedVector3Array, eye: Vector3) -> String:
+	var room := hall._root.get_node("LowerGalleryRoom") as LowerGalleryRoom
+	for child: Node in room.get_children():
+		if not child is Sprite3D:
+			continue
+		var face := child as Sprite3D
+		var local := JoinedParts._from(hall._root, face).affine_inverse()
+		var view := local.basis * eye
+		var half := Vector2(room.slate.size) * face.pixel_size * 0.5
+		for point: Vector3 in faces:
+			var p: Vector3 = local * point
+			if p.z < 0.0:
+				continue
+			var on_map: Vector3 = p - view * (p.z / view.z)
+			if absf(on_map.x) < half.x + 0.003 and absf(on_map.y) < half.y + 0.003:
+				return "Gallery trim covers the map at %s." % point
+		return ""
+	return "Missing map slate."
 
 
 func _keepsakes(faces: PackedVector3Array) -> String:

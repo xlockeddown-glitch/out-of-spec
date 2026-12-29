@@ -176,12 +176,12 @@ func stand() -> void:
 	frame *= pose(Vector3.UP * 0.72, Vector3(36, 0, 0))
 	box(Vector3(1.966, 0.17, 1.392), WALNUT, Vector3.DOWN * 0.094, Vector3.ZERO, 0.129)
 	for side: int in [-1, 1]:
-		var x: float = side * 0.947
-		tube([Vector3(x, -0.055, -0.583), Vector3(x, -0.006, -0.468),
-				Vector3(x, -0.006, 0.484), Vector3(x, -0.057, 0.58)], 0.034, PEACH)
+		var x: float = side * 0.954
+		tube([Vector3(x, -0.055, -0.583), Vector3(x, -0.012, -0.468),
+				Vector3(x, -0.012, 0.484), Vector3(x, -0.057, 0.58)], 0.025, PEACH)
 		# A pair of little compass rings clasp the top edge.
-		ring(0.066, 0.019, BREAD, Vector3(side * 0.57, -0.03, -0.685), Vector3(0, 0, 90), 8)
-	box(Vector3(1.74, 0.083, 0.109), CLAY, Vector3(0, 0.012, 0.681), Vector3.ZERO, 0.05)
+		ring(0.063, 0.016, BREAD, Vector3(side * 0.57, -0.03, -0.708), Vector3(0, 0, 90), 8)
+	box(Vector3(1.74, 0.083, 0.109), CLAY, Vector3(0, 0.012, 0.7), Vector3.ZERO, 0.05)
 	rod(Vector3(-0.56, 0.066, 0.677), Vector3(-0.235, 0.066, 0.693), 0.027, LINEN)
 	rod(Vector3(0.154, 0.061, 0.694), Vector3(0.35, 0.061, 0.67), 0.024, LILAC)
 
