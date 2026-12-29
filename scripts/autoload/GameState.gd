@@ -22146,6 +22146,7 @@ func _start_turn(slot: int, day: int, mode: int, who: String, page: int, places:
 	var pollen := places == PollenPuffs
 	var wash := places == WashLine
 	var puff := places == PuffBoat
+	var goat := places == AsteriskSays
 	prune_shapes()
 	if FarmCommands.guest or who not in players_present() or (who != HOST_PLAYER_ID and who not in guest_ids.values()):
 		return {"ok": false, "reason": "Come back to the farm."}
@@ -22209,7 +22210,6 @@ func _start_turn(slot: int, day: int, mode: int, who: String, page: int, places:
 	if _walkers().hands_busy(who) or who in _brushing or who in _snow_turns or who in _fish_bites \
 			or (who in _pole_steps and now - int(_pole_steps[who].t) <= Fishing.STEP_LIMIT_MS):
 		return {"ok": false, "reason": "Free your hands first."}
-	var goat := places == AsteriskSays
 	if places == DewTrays:
 		var ticket := Time.get_ticks_usec()
 		var answer := {"ok": true, "ticket": ticket, "mode": mode, "level": skill_level("scavenging", who)}

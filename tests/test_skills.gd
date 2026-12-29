@@ -89,7 +89,7 @@ func _check_data(gs: GameStateScript) -> String:
 		var record := DataManager.get_record(&"skills", id, "xp_sources")
 		if record.get("skill") != "calibration" or record.get("xp") != radio_xp[id]:
 			return "%s must give %d Calibration XP." % [id, radio_xp[id]]
-	var training: Array = DataManager.get_record(&"skills", "husbandry", "skills").training
+	training = DataManager.get_record(&"skills", "husbandry", "skills").training
 	var rabbit_xp := {"rabbit_common": 5, "rabbit_uncommon": 7, "rabbit_rare": 10, "rabbit_legendary": 14}
 	for id: String in rabbit_xp:
 		var record := DataManager.get_record(&"skills", id, "xp_sources")
