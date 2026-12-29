@@ -132,10 +132,11 @@ static func _done(farm: Node, who: String, choice: Dictionary) -> bool:
 	var day: int = GameClock.get_day_index()
 	var name: String = id.get_slice("/", 1)
 	match id.get_slice("/", 0):
-		"trail":
-			if FirstWheels.owns(farm.rides, who, BuiltWheels.TRAIL):
+		"trail", "digger":
+			var kind := id.get_slice("/", 0)
+			if (who in farm.diggers if kind == BuiltWheels.DIGGER else FirstWheels.owns(farm.rides, who, kind)):
 				return true
-			for part: Dictionary in BuiltWheels.RIDES[BuiltWheels.TRAIL].parts:
+			for part: Dictionary in BuiltWheels.plan(kind).parts:
 				if part.id == name:
 					return BuiltWheels.count(farm, who, part.source) >= part.count
 			return false
@@ -224,7 +225,7 @@ static func _ready_now(farm: Node, who: String, quest: Dictionary, step: Diction
 		"till":
 			return drive and (farm.untilled_cells() >= need or _can_plant(farm))
 		"blocks_found", "dig":
-			return drive
+			return home
 		"mine_fissure":
 			return drive and farm.open_fissures() >= need
 		"fish_west_river":
@@ -347,6 +348,18 @@ static func _side(find: Dictionary) -> String:
 	return "Try the farm’s %s %s." % [side, "edge" if Forage.KINDS[find.kind].ring else "side"]
 
 
+static func _digger(farm: Node, who: String) -> Dictionary:
+	if who in farm.diggers:
+		return {}
+	var have := BuiltWheels.progress(farm, who, BuiltWheels.DIGGER)
+	for part: Dictionary in BuiltWheels.TOOLS[BuiltWheels.DIGGER].parts:
+		if have[part.id] < part.count:
+			var why := "Digger: %s %d of %d" % [part.name, have[part.id], part.count]
+			var words: String = "Dig new ground with your shovel" if part.id == "bucket" else part.hint
+			return _idea("Little", "digger/" + part.id, words, why, {"arm": "tractor", "hoses": "bram_bay"}.get(part.id, ""))
+	return _idea("Little", "digger/build", "Build your tractor digger", "At Bram's workbench.", "bram_bay")
+
+
 static func _trail(farm: Node, who: String, shown: Array[Dictionary]) -> Dictionary:
 	if FirstWheels.owns(farm.rides, who, BuiltWheels.TRAIL):
 		return {}
@@ -414,7 +427,7 @@ static func _little(farm: Node, who: String, day: int, wanted: Array[String], ch
 	var pet: String = farm.active_pet(who)
 	if farm.fetch_books.get(who, {}).get("day") != day and (PetFetch.ready(farm, who, pet) or (chosen == "fetch" and pet != "")):
 		picks.append(_idea("Little", "fetch", "Play fetch", "Your pet is here."))
-	var trail: Dictionary = _trail(farm, who, shown)
+	var trail: Dictionary = _digger(farm, who) if FirstWheels.owns(farm.rides, who, BuiltWheels.TRAIL) else _trail(farm, who, shown)
 	if not trail.is_empty():
 		picks.append(trail)
 	for id: String in wanted:

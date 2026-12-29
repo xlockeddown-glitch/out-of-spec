@@ -38,6 +38,8 @@ func _forward(deg: float) -> Vector3:
 ## A rover on the farm's ground standing `behind_m` before the middle of `cell`, facing `deg`.
 func _rover(cell: Vector2i, deg: float, behind_m: float = 2.0) -> RoverController:
 	var rover := RoverController.new()
+	rover.set_meta("former_diggers", GameState.diggers.duplicate())
+	GameState.diggers[GameState.local_player_id] = 0
 	rover.rover_id = "test_dig_rover"
 	rover.ground = TerrainGround.new()
 	_root().add_child(rover)
@@ -48,6 +50,7 @@ func _rover(cell: Vector2i, deg: float, behind_m: float = 2.0) -> RoverControlle
 
 
 func _free(rover: RoverController) -> void:
+	GameState.diggers = rover.get_meta("former_diggers")
 	var id: String = rover.rover_id
 	rover.ground.free()
 	rover.free()
@@ -63,6 +66,9 @@ func test_the_outline_and_the_command_name_the_cell_in_front() -> String:
 		var rover: RoverController = _rover(cell, deg, 2.0)
 		var ahead := Vector2(rover.global_position.x, rover.global_position.z) + Vector2(_forward(deg).x, _forward(deg).z) * rover.dig_reach_m
 		var want: Vector2i = Terrain.cell_at(ahead)
+		var facing := Vector2(_forward(deg).x, _forward(deg).z)
+		if FarmShovel.aim(ahead - facing * 1.6, deg_to_rad(deg)) != want:
+			bad.append("The shovel missed the same cell at %s degrees" % deg)
 		if rover.dig_target() != want or rover.dig_cell() != want:
 			bad.append("%s deg: target %s, cell %s, wanted %s" % [deg, rover.dig_target(), rover.dig_cell(), want])
 		rover.queue_command(RoverController.Command.DIG)

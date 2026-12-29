@@ -87,8 +87,15 @@ func test_each_tool_knows_when_it_can_work() -> String:
 	var sensor: String = GameState.STEERING_ID
 	var ok: bool = FarmTools.problem(Tool.SEEDS, cell, true, sensor) != ""
 	GameState.tilled_cells[cell] = true
+	var who: String = GameState.local_player_id
+	var out: Dictionary = CoopWalkers.out.duplicate()
+	CoopWalkers.out.erase(who)
+	ok = ok and FarmTools.problem(Tool.SHOVEL, cell, true, sensor) != ""
+	# The shovel works on foot, so stand there.
+	CoopWalkers.out[who] = [0.0, 0.0, 0.0, 0.0, 0.0]
 	for tool: Tool in FarmTools.NAMES:
 		ok = ok and FarmTools.problem(tool, cell, true, sensor) == ""
+	CoopWalkers.out.assign(out)
 	for tool: Tool in [Tool.CHECK, Tool.STACK, Tool.SURVEY]:
 		ok = ok and FarmTools.problem(tool, cell, false, sensor) != ""
 	GameState.plantings[cell] = {}
@@ -260,6 +267,8 @@ func test_main_button_and_shortcuts_on_the_farm() -> String:
 		GameState.tilled_cells.clear()
 		GameState.plantings.clear()
 		farm._show_tools({})
+		if Tool.SHOVEL in bar.tools.slots or bar.tools.pick(Tool.SHOVEL):
+			return "The tractor kept the shovel."
 		var calls: Array[StringName] = []
 		var remote: Callable = FarmCommands.remote
 		var mode: int = MinigameSettings.mode()

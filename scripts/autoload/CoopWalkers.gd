@@ -57,6 +57,7 @@ const STOPPED_MPS: float = 0.05
 const FARTHEST_M: float = 500.0
 ## What someone on foot may still ask for [ASSUMPTION].
 const ON_FOOT: Array[StringName] = [
+	&"dig", &"fill",
 	&"skip_first",
 	&"buy_wide_treads", &"buy_standard", &"buy_ice_studs", &"service_wheels", &"accept_job",
 	&"take_flat_stone", &"skip_stone", &"read_bottle", &"stamp_castle", &"fetch_throw", &"fetch_catch", &"swing_shoe", &"pitch_shoe", &"stop_pitch",
@@ -100,10 +101,10 @@ const ON_FOOT: Array[StringName] = [
 	&"put_in_moon_jar", &"take_from_moon_jar", &"sign_moon", &"book_own_moon", &"plant_moon_flag",
 	&"maybe_open", &"maybe_hear", &"maybe_hold_bench", &"maybe_read", &"maybe_compare", &"maybe_name_cause", &"maybe_fix", &"maybe_tea", &"maybe_sign_out",
 	&"mine_start", &"mine_finish", &"mine_cancel", &"cook_cancel", &"sell_fish", &"sell_to_buyer", &"fish_cancel", &"pole_start", &"pole_finish", &"pole_cancel", &"pole_color", &"take_spare_pole",
-	&"tame_start", &"tame_step", &"tame_finish", &"tame_cancel", &"buy_showpiece", &"buy_pet", &"give_to_station", &"set_active_pet", &"set_pet_help", &"ask_pet_help", &"get_into_rover", &"ride_rover", &"tractor_pick_up", &"tractor_fit", &"tractor_inventory_opened", &"get_up", &"fish_bite", &"fish_reel", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"check_rover_battery", &"buy_fuel_can", &"check_board_wheel", &"buy_scooter", &"buy_electric_scooter", &"buy_cart", &"build_ride", &"calibrate_ride", &"drive_cart", &"pour_fuel", &"dip_fuel_tank", &"calibrate_fuel_gauge", &"stow_fuel_can", &"take_fuel_can", &"order_bulk_fuel", &"pour_into_farm_tank", &"pump_into_tractor", &"pump_into_can", &"prove_pump_meter", &"adjust_pump_meter", &"collect_animal_find", &"collect_animal_gifts", &"feed_animals", &"go_to_bed", &"larder_export", &"larder_seal", &"larder_harvest", &"read_cave_probe", &"read_probe", &"read_station_log", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"shuttle_home", &"take_skill_step", &"return_skill_step", &"spend_xp_certificate", &"set_lab_coat_color", &"npc_conversation", &"npc_prompt", &"talk_to_npc", &"weigh_animal", &"place_structure", &"remove_structure", &"move_structure", &"repair_structure", &"upgrade_structure", &"npc_choose", &"npc_joke", &"npc_gift", &"npc_show", &"buy_substrate", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
+	&"tame_start", &"tame_step", &"tame_finish", &"tame_cancel", &"buy_showpiece", &"buy_pet", &"give_to_station", &"set_active_pet", &"set_pet_help", &"ask_pet_help", &"get_into_rover", &"ride_rover", &"tractor_pick_up", &"tractor_fit", &"tractor_inventory_opened", &"get_up", &"fish_bite", &"fish_reel", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"check_rover_battery", &"buy_fuel_can", &"check_board_wheel", &"buy_scooter", &"buy_electric_scooter", &"buy_cart", &"build_ride", &"build_digger", &"calibrate_ride", &"calibrate_digger", &"drive_cart", &"pour_fuel", &"dip_fuel_tank", &"calibrate_fuel_gauge", &"stow_fuel_can", &"take_fuel_can", &"order_bulk_fuel", &"pour_into_farm_tank", &"pump_into_tractor", &"pump_into_can", &"prove_pump_meter", &"adjust_pump_meter", &"collect_animal_find", &"collect_animal_gifts", &"feed_animals", &"go_to_bed", &"larder_export", &"larder_seal", &"larder_harvest", &"read_cave_probe", &"read_probe", &"read_station_log", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"shuttle_home", &"take_skill_step", &"return_skill_step", &"spend_xp_certificate", &"set_lab_coat_color", &"npc_conversation", &"npc_prompt", &"talk_to_npc", &"weigh_animal", &"place_structure", &"remove_structure", &"move_structure", &"repair_structure", &"upgrade_structure", &"npc_choose", &"npc_joke", &"npc_gift", &"npc_show", &"buy_substrate", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
 ]
 ## What someone riding as a passenger may ask for [ASSUMPTION].
-const WHILE_RIDING: Array[StringName] = [&"skip_first", &"pole_cancel", &"snow_cancel", &"mug_cancel", &"egg_cancel", &"knock_cancel", &"shape_cancel", &"forage_cancel", &"mine_cancel", &"cook_cancel", &"fish_cancel", &"npc_conversation", &"set_tag_out", &"buy_showpiece", &"buy_pet", &"give_to_station", &"marmalade_sell", &"tame_cancel", &"set_active_pet", &"set_pet_help", &"ask_pet_help", &"hop_off_rover", &"get_up", &"go_to_bed", &"larder_export", &"larder_seal", &"larder_harvest", &"read_cave_probe", &"read_probe", &"check_rover_battery", &"buy_fuel_can", &"check_board_wheel", &"buy_scooter", &"buy_electric_scooter", &"buy_cart", &"build_ride", &"calibrate_ride", &"order_bulk_fuel", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"shuttle_home", &"take_skill_step", &"return_skill_step", &"spend_xp_certificate", &"set_lab_coat_color", &"talk_to_npc", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"npc_choose", &"npc_joke", &"npc_gift", &"npc_show", &"buy_substrate", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
+const WHILE_RIDING: Array[StringName] = [&"skip_first", &"pole_cancel", &"snow_cancel", &"mug_cancel", &"egg_cancel", &"knock_cancel", &"shape_cancel", &"forage_cancel", &"mine_cancel", &"cook_cancel", &"fish_cancel", &"npc_conversation", &"set_tag_out", &"buy_showpiece", &"buy_pet", &"give_to_station", &"marmalade_sell", &"tame_cancel", &"set_active_pet", &"set_pet_help", &"ask_pet_help", &"hop_off_rover", &"get_up", &"go_to_bed", &"larder_export", &"larder_seal", &"larder_harvest", &"read_cave_probe", &"read_probe", &"check_rover_battery", &"buy_fuel_can", &"check_board_wheel", &"buy_scooter", &"buy_electric_scooter", &"buy_cart", &"build_ride", &"build_digger", &"calibrate_ride", &"calibrate_digger", &"order_bulk_fuel", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"shuttle_home", &"take_skill_step", &"return_skill_step", &"spend_xp_certificate", &"set_lab_coat_color", &"talk_to_npc", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"npc_choose", &"npc_joke", &"npc_gift", &"npc_show", &"buy_substrate", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
 	&"put_in_moon_jar", &"take_from_moon_jar", &"sign_moon", &"book_own_moon"]
 const REFUSAL: String = "On foot. Get in the rover first."
 const RIDING_REFUSAL: String = "Riding as a passenger. Hop off first."
@@ -172,6 +173,8 @@ signal pick_shown(who: String, room: String, deposit: String, phase: String, mod
 var angels: Dictionary[String, Dictionary] = {}
 var gathering: Dictionary[String, Dictionary] = {}
 var fetch_streak: Dictionary[String, int] = {}
+var scoops: Dictionary[String, Dictionary] = {}
+var shovels: Dictionary[String, Dictionary] = {}
 var pet_poses: Dictionary[String, PetMoment] = {}
 var lines: Dictionary[String, Dictionary] = {}  # pose, water point and local start time
 ## Passenger player id -> farm rover id. Session-only: never saved.
@@ -301,6 +304,8 @@ func start(with_session: Node, with_farm: Node, with_rovers: Node) -> void:
 func _clear_lines() -> void:
 	angels.clear()
 	fetch_streak.clear()
+	scoops.clear()
+	shovels.clear()
 	pet_poses.clear()
 	lines.clear()
 	gathering.clear()
@@ -469,8 +474,21 @@ func on_farm(who: String) -> bool:
 
 
 func hands_busy(who: String) -> bool:
-	return angels.has(who) or lines.has(who) or (gathering.has(who) and not gathering[who].find.has("knock") and not gathering[who].find.has("mug") and not gathering[who].find.has("egg")) or pet_poses.has(who) or has_coffee(who) \
+	return has_coffee(who) or _using_hands(who)
+
+
+func _using_hands(who: String) -> bool:
+	return angels.has(who) or lines.has(who) or (gathering.has(who) and not gathering[who].find.has("knock") and not gathering[who].find.has("mug") and not gathering[who].find.has("egg")) or pet_poses.has(who) \
 		or farm.holding_turn(who) or farm._taming.has(who) or farm._foraging.has(who) or farm._mining.has(who) or farm.fuel_can_in_hand(who) > 0.0
+
+
+func shovel_problem(who: String) -> String:
+	if not on_farm(who) or driving.has(who) or rolling.has(who):
+		return "Stand on foot outside on the farm."
+	# A knock or a mug keeps its find up through the cheer, after its turn is over.
+	if _using_hands(who) or gathering.has(who) or finders.has(who) or farm._fish_bites.has(who):
+		return "Free your hands first."
+	return ""
 
 
 func ride_problem(who: String) -> String:
@@ -503,6 +521,15 @@ func _tagged(who: String, pose: Array) -> Array:
 
 
 func _show_find(who: String, room: String, id: String, phase: String, mode: int) -> void:
+	if room == "digger":
+		scoops[who] = {"phase": phase, "start": Time.get_ticks_msec()}
+		return
+	if room == "shovel":
+		shovels.erase(who)
+		if phase != "":
+			var cell := Vector2i(id.get_slice(",", 0).to_int(), id.get_slice(",", 1).to_int())
+			shovels[who] = {"cell": cell, "phase": phase, "start": Time.get_ticks_msec(), "age": 0.0}
+		return
 	if phase != "":
 		step_off(who)
 	if room in ["knock", "mug", "egg"]:
@@ -1333,6 +1360,15 @@ func moved(at: Vector3, yaw: float, speed_mps: float, now: int = Time.get_ticks_
 
 ## Host: says who is out and where.
 func tick(now: int) -> void:
+	for who: String in shovels.keys():
+		var play: Dictionary = shovels[who]
+		if shovel_problem(who) != "":
+			shovels.erase(who)
+		elif play.phase != "hold":
+			play.age = maxf(0.0, (now - int(play.start)) * 0.001)
+			if play.age >= FarmShovel.DURATION:
+				play.phase = "hold"
+				play.age = 0.0
 	for who: String in angels.keys():
 		var pose: Dictionary = angels[who]
 		var there: bool = is_out_on_farm(who) and ClaimCase.foot_of(farm, who).distance_to(pose.at) <= 0.08
@@ -2296,6 +2332,8 @@ func _on_crew_told(riders: Dictionary, now: int = Time.get_ticks_msec()) -> void
 
 
 func _on_player_left(player_id: String) -> void:
+	scoops.erase(player_id)
+	shovels.erase(player_id)
 	farm._knock_answers.erase(player_id)
 	farm._mug_answers.erase(player_id)
 	farm._egg_answers.erase(player_id)
@@ -2334,6 +2372,11 @@ func _on_player_left(player_id: String) -> void:
 
 func _on_player_joined(player_id: String) -> void:
 	if session != null and session.is_hosting():
+		for who: String in scoops:
+			if Time.get_ticks_msec() - scoops[who].start < 500:
+				session.tell_pick(who, "digger", "", scoops[who].phase, 0, player_id)
+		for who: String in shovels:
+			session.tell_pick(who, "shovel", "0,0", "hold", 0, player_id)
 		for who: String in farm._foraging:
 			var round: Dictionary = farm._foraging[who]
 			if round.mode != MinigameSettings.Mode.OFF:

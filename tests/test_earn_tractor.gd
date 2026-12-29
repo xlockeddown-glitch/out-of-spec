@@ -121,6 +121,10 @@ func test_new_game_starts_on_foot_with_a_locked_tractor() -> String:
 			return "A new farm is at step %d, not WALK." % GameState.tractor_job
 		if not CoopWalkers.is_out(HOST):
 			return "A new game must start on foot beside the rover."
+		var tools := FarmTools.new()
+		tools.refresh(false)
+		if not tools.pick(FarmTools.Tool.SHOVEL):
+			return "The shovel must be ready before the tractor."
 		var at: Vector3 = CoopWalkers.spot(CoopWalkers.out[HOST])
 		if at.distance_to(GameState.parked_rover_transform(GameState.ROVER).origin) > CoopWalkers.REACH_M:
 			return "On foot at %s, too far from the rover." % at
@@ -260,7 +264,8 @@ func test_a_guest_gets_its_own_unlocked_rover_and_cannot_advance_the_job() -> St
 		return _end_with("The guest hint is '%s'." % state.tractor_hint(GUEST))
 	# Rover farm commands do not run for the locked host rover.
 	host.commands.state = state
-	var refused: Variant = host.commands.execute(HOST, &"dig", [Vector3i(0, 0, 0)])
+	state.diggers[HOST] = 0
+	var refused: Variant = host.commands.execute(HOST, &"dig", [Vector3i(0, 0, 0), 0])
 	if refused != GameState.TRACTOR_LOCK_TEXT:
 		return _end_with("A locked rover command gave '%s'." % [refused])
 	return _end_with("")
@@ -724,6 +729,8 @@ func test_the_controls_line_reads_the_keys_as_they_are_set() -> String:
 ## Runs `body` on the farm scene, with the host on foot beside the tractor at step `job`.
 func _on_the_farm(job: int, body: Callable) -> String:
 	return _with_live(func() -> String:
+		# Another suite may have left a line in the water.
+		CoopWalkers.forget()
 		var saved: Array = [GameState.local_player_id, FarmCommands.guest, Controls.last_device, Controls.pad_present_override]
 		GameState.local_player_id = HOST
 		FarmCommands.guest = false

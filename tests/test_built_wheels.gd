@@ -294,12 +294,27 @@ func test_host_riding() -> String:
 			return "A free zero missed slot 10."
 		var stick := InputEventJoypadMotion.new()
 		stick.axis = JOY_AXIS_RIGHT_X
-		stick.axis_value = -0.9
 		var at: Vector2 = bar.get_global_transform() * bar.slot_rect(bar._slots.find(FarmTools.Tool.TRAIL)).get_center()
-		for event: InputEvent in [stick, keys._wheel(MOUSE_BUTTON_WHEEL_UP, area.get_center()), keys._wheel(MOUSE_BUTTON_LEFT, at)]:
+		bar.tools.pick(FarmTools.Tool.HANDS)
+		if not bar.switch(keys._wheel(MOUSE_BUTTON_LEFT, at), area, false) or bar.tools.picked() != FarmTools.Tool.TRAIL:
+			return "A click missed the board."
+		# Back from the hands, every tool comes round once: the shovel, the trail board and so on.
+		var back: Array = bar._slots.duplicate()
+		back.reverse()
+		if back.slice(0, 2) != [FarmTools.Tool.SHOVEL, FarmTools.Tool.TRAIL]:
+			return "The shovel comes last, after the trail board: %s." % [bar._slots]
+		for pad: bool in [true, false]:
 			bar.tools.pick(FarmTools.Tool.HANDS)
-			if not bar.switch(event, area, false) or bar.tools.picked() != 10:
-				return "Pad, wheel or click missed the board."
+			var seen: Array = []
+			for i: int in back.size():
+				stick.axis_value = 0.0
+				bar.switch(stick, area, false)
+				stick.axis_value = -0.9
+				if not bar.switch(stick if pad else keys._wheel(MOUSE_BUTTON_WHEEL_UP, area.get_center()), area, false):
+					return "A step back was not taken."
+				seen.append(bar.tools.picked())
+			if seen != back:
+				return "Pad or wheel missed a tool: %s, not %s." % [seen, back]
 		CoopWalkers.toggle_ride(HOST, T)
 		var walker: Walker = farm._walkers._own
 		var road: FirstWheels = CoopWalkers.roads[HOST]

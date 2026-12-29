@@ -807,7 +807,7 @@
     { "id": "knock_uncommon", "skill": "earthworks", "xp": 8, "how": "Open a knock-knock stone (uncommon)" },
     { "id": "knock_rare", "skill": "earthworks", "xp": 10, "how": "Open a knock-knock stone (rare)" },
     { "id": "knock_legendary", "skill": "earthworks", "xp": 14, "how": "Open a knock-knock stone (legendary)" },
-    { "id": "dig", "skill": "earthworks", "xp": 5, "how": "dig new ground" },
+    { "id": "dig", "skill": "earthworks", "xp": 5, "how": "dig new ground with a shovel or tractor digger" },
     { "id": "find_block", "skill": "earthworks", "xp": 25, "how": "dig up gauge blocks" },
     { "id": "build_robot", "skill": "robotics", "xp": 250, "how": "build robots" },
     { "id": "commission_robot", "skill": "robotics", "xp": 125, "how": "commission robots" },

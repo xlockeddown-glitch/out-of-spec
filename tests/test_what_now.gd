@@ -499,6 +499,9 @@ func test_the_tractor_lock_hides_its_rows() -> String:
 		if ids.call() != ["crop", "fuel", "mine"]:
 			return "Not all the tractor rows are there: %s" % [ids.call()]
 		GameState.tractor_job = GameState.TRACTOR_JOB_RUN
+		for counter: String in ["blocks_found", "dig"]:
+			if not WhatNow._ready_now(GameState, HOST, {}, {"counter": counter}, 1):
+				return "The shovel is ready while the tractor is locked."
 		if ids.call() != []:
 			return "Rows for a locked tractor: %s" % [ids.call()]
 		return "")

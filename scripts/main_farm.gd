@@ -100,6 +100,7 @@ var _other_rovers: Dictionary = {}
 ## The "[E] verb" label over what the interact key would use (VerbPrompt).
 var _verb_prompt: VerbPrompt
 var _toolbar: FarmToolbar
+var _shovel: FarmShovel
 var _scenery: LookAround = LookAround.new()
 ## The fuel-can key's own verb. It never replaces E.
 var _fuel_prompt: VerbPrompt
@@ -652,6 +653,7 @@ func _ready() -> void:
 	var relay_name: String = _rover.satellite_relay.relay_name if _rover.satellite_relay else "NO RELAY"
 	_hud.configure(relay_name, _rover.steering.mpe, _rover.steering.acceptance_ratio)
 	_walkers = FarmWalkers.new()
+	_walkers.shovel = _shovel
 	_walkers.rover = _rover
 	_walkers.camera = $WorldView/WorldViewport/World/IsoCamera
 	_walkers.rover_for_id = rover_node_for_id
@@ -786,6 +788,7 @@ func _ready() -> void:
 	_stall = BramStallUI.new()
 	_stall.service = _service_at_stall
 	_stall.calibrate = _board_at_stall
+	_stall.calibrate_pins = _board_at_stall.bind(true)
 	_hud.get_parent().add_child(_stall)
 	for sheet: OfferSheet in [_stall, _job_board]:
 		sheet.visibility_changed.connect(_hud.follow_sheet.bind(sheet))
@@ -809,6 +812,12 @@ func _setup_hint_and_prompt() -> void:
 	_toolbar = FarmToolbar.new()
 	_toolbar.battery_flat.connect(_show_inspect.bind("Battery's flat. It fills up overnight."))
 	_hover_hint.get_parent().add_child(_toolbar)
+	_shovel = FarmShovel.new()
+	_shovel.bar = _toolbar
+	_shovel.refused.connect(_on_shovel_refused)
+	_shovel.digging.connect(func() -> void: _dig_pressed_msec = Time.get_ticks_msec())
+	add_child(_shovel)
+	$WorldView/WorldViewport/World/DigOutline.shovel = _shovel
 	_hover_hint.offset_top -= FarmToolbar.HEIGHT
 	_hover_hint.offset_bottom -= FarmToolbar.HEIGHT
 	_hover_hint.offset_right -= NorthMark.BOX_PX
@@ -3047,11 +3056,16 @@ func _on_till_rejected(reason: String) -> void:
 
 
 func _on_dig_rejected(reason: String) -> void:
-	_hud.push_log("DIG FAILED: %s" % reason + (" Dig on the hills outside." if reason == RoverController.ROCK_REFUSAL else ""))
+	_hud.push_log(reason if reason == BuiltWheels.NO_DIGGER else "DIG FAILED: %s" % reason + (" Dig on the hills outside." if reason == RoverController.ROCK_REFUSAL else ""))
+
+
+## Each press answers for itself. The tractor stands still, so its hint line would stay quiet.
+func _on_shovel_refused(reason: String) -> void:
+	_hud.push_log(reason + (" Dig on the hills outside." if reason == RoverController.ROCK_REFUSAL else ""))
 
 
 func _on_fill_rejected(reason: String) -> void:
-	_hud.push_log("FILL FAILED: %s" % reason)
+	_hud.push_log(reason if reason == BuiltWheels.NO_DIGGER else "FILL FAILED: %s" % reason)
 
 
 const GAUGE_KIND_TEXT: Dictionary = {
@@ -3457,7 +3471,12 @@ func _show_tools(target: Dictionary) -> void:
 		FarmTools.Tool.SURVEY:
 			var at := Vector2(_rover.global_position.x, _rover.global_position.z)
 			line = "Survey ore" if ClaimCase.survey_kind(GameState.claim_state, at) == "" else "Survey claim"
-	if line != "":
+	if tools.picked() == FarmTools.Tool.SHOVEL:
+		var blocked: bool = not _shovel.pose.is_empty() and GameState.dig_problem(_shovel.pose.cell, true) != ""
+		line = off.get(FarmTools.Tool.SHOVEL, "%s %s   %s Fill" % [Controls.prompt(&"rover_dig"), "Dig blocked" if blocked else "Dig", Controls.prompt(&"rover_fill")])
+	elif picked == FarmTools.Tool.HANDS and line == "Nothing in reach" and not CoopWalkers.away_from_own_rover():
+		line = "%s Dig   %s Fill" % [Controls.prompt(&"rover_dig"), Controls.prompt(&"rover_fill")] if _rover.has_digger() else "Dig on foot or build a digger at Bram's"
+	elif line != "":
 		line = VerbPrompt.text_for(off.get(picked, line))
 	var who := GameState.local_player_id
 	if CoopWalkers.driving.has(who) and GameState.carts.has(who):
@@ -3562,7 +3581,7 @@ func _say_dug() -> void:
 	var own: bool = Time.get_ticks_msec() - _dig_pressed_msec < OWN_DIG_MS
 	if total > _dug_depth and own:
 		_dig_pressed_msec = -OWN_DIG_MS
-		_hud.push_log("Dug. " + Controls.prompt(&"rover_fill") + " fills it again.")
+		_hud.push_log("Dug one step. Press %s to fill it." % Controls.prompt(&"rover_fill"))
 	_dug_depth = total
 
 
@@ -3586,6 +3605,7 @@ func _show_dug() -> void:
 
 
 func _on_farm_loaded_rovers() -> void:
+	_dig_pressed_msec = -OWN_DIG_MS
 	_rack_visit += 1
 	_pickup_target = {}
 	_chosen_pickups = []
@@ -3653,7 +3673,7 @@ func _use_tool(target: Dictionary) -> bool:
 		return false
 	_sync_tools()
 	var tool: FarmTools.Tool = _tool_for(target)
-	if tool == FarmTools.Tool.HANDS:
+	if tool in [FarmTools.Tool.HANDS, FarmTools.Tool.SHOVEL]:
 		CoopWalkers.step_off(GameState.local_player_id)
 		return false
 	var why: String = FarmTools.problem(tool, _rover.cell_under(), _rover.is_stopped(), _block_instrument())
@@ -3741,7 +3761,7 @@ func _input(event: InputEvent) -> void:
 			CoopWalkers.step_off(GameState.local_player_id)
 			_gnats.use(aimed.gnat)
 			return
-	if event.is_action_pressed(&"rover_dig") and not RoverController.input_blocked and not (is_inside_tree() and get_tree().paused):
+	if event.is_action_pressed(&"rover_dig") and not CoopWalkers.away_from_own_rover() and not RoverController.input_blocked and not (is_inside_tree() and get_tree().paused):
 		_dig_pressed_msec = Time.get_ticks_msec()
 
 
@@ -3956,6 +3976,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _toolbar != null and not event is InputEventJoypadMotion and event.is_pressed() and not event.is_echo() and _toolbar.free_to_use():
 		_sync_tools()
+		if CoopWalkers.on_foot() and (event.is_action_pressed(&"rover_dig") or event.is_action_pressed(&"rover_fill")):
+			get_viewport().set_input_as_handled()
+			var why := CoopWalkers.shovel_problem(GameState.local_player_id)
+			if why != "":
+				_on_shovel_refused(why)
+			elif _toolbar.tools.pick(FarmTools.Tool.SHOVEL):
+				_shovel.press(event.is_action_pressed(&"rover_fill"))
+			return
 		if event is InputEventKey and _toolbar.switch(event, _world_view.clear_rect(), _bram_bay.rover_inside and not CoopWalkers.away_from_own_rover()):
 			get_viewport().set_input_as_handled()
 			return
@@ -4782,7 +4810,7 @@ func _try_wheel_service() -> void:
 	_refresh_bram()
 
 
-func _board_at_stall() -> Array:
+func _board_at_stall(pins: bool = false) -> Array:
 	if _torque_game == null:
 		_torque_game = TORQUE_SCENE.instantiate()
 		_hud.get_parent().add_child(_torque_game)
@@ -4792,11 +4820,13 @@ func _board_at_stall() -> Array:
 	_stall.sheet.hide()
 	_stall.hidden.connect(_torque_game.skip)
 	GameClock.day_started.connect(_stall.close.unbind(1))
-	_torque_game.setup_hint = "Skip to keep your range."
-	var score: int = await _play_torque(_torque_game, Time.get_ticks_usec(), "The trail board's wheel nuts", here)
+	_torque_game.bucket_pins = pins
+	_torque_game.setup_hint = "Skip to keep your grade." if pins else "Skip to keep your range."
+	var score: int = await _play_torque(_torque_game, Time.get_ticks_usec(), "The digger's bucket pins" if pins else "The trail board's wheel nuts", here)
 	if not is_inside_tree():
 		return []
 	_torque_game.setup_hint = ""
+	_torque_game.bucket_pins = false
 	GameClock.day_started.disconnect(_stall.close.unbind(1))
 	_stall.hidden.disconnect(_torque_game.skip)
 	_stall.sheet.show()

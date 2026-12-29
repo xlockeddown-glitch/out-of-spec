@@ -104,6 +104,8 @@ func test_a_change_lasts_after_a_restart() -> String:
 			return "Dig must be Insert after a restart, and G no more."
 		if not _does(_pad(JOY_BUTTON_B), &"rover_fill") or _does(_pad(JOY_BUTTON_Y), &"rover_fill"):
 			return "Fill must be B after a restart, and Y no more."
+		if Controls.key_label(&"rover_dig") == "G" or Controls.pad_label(&"rover_fill") != "B":
+			return "Shovel hints did not follow the new controls."
 		if not _does(_pad(JOY_BUTTON_X), &"rover_dig") or not _does(_press(KEY_H), &"rover_fill"):
 			return "A new key must leave the pad button alone, and the other way round."
 		return "")
@@ -596,7 +598,7 @@ func _whole_way(kind: Kind, to: Dictionary) -> String:
 	# A taken one: leave it, then swap it.
 	await _tap(window, to["accept"])
 	await _tap(window, to["fill"])
-	if panel._asking.is_empty() or not "Fill the ground" in panel._status.text or window.gui_get_focus_owner() != panel._swap_button:
+	if panel._asking.is_empty() or not "Fill with a shovel or tractor digger" in panel._status.text or window.gui_get_focus_owner() != panel._swap_button:
 		return "Fill's own must be named and SWAP offered, it says %s." % panel._status.text
 	await _tap(window, to["cancel"])
 	if not panel._asking.is_empty() or not panel.visible or (dig["button"] as Button).text != to["free_name"]:

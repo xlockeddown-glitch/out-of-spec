@@ -184,6 +184,7 @@ const SHOWN_BY: Dictionary = {
 	&"letters_changed": ["letters"],
 	&"rides_changed": ["rides"],
 	&"built_rides_changed": ["built_rides"],
+	&"diggers_changed": ["diggers"],
 	&"ride_charge_changed": ["ride_used"],
 	&"carts_changed": ["carts"],
 	&"fishing_poles_changed": ["fishing_poles"],
