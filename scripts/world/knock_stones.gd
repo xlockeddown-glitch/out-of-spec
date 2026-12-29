@@ -97,8 +97,11 @@ static func valid(book: Variant, players: Array, count: int = COUNT) -> bool:
 	return true
 
 # A joiner can see a tap before the farm arrives. Send the exact inner-grid cell.
+static func pose_cell(at: Vector2) -> int:
+	return int(at.x + 77) / 2 + Forage.WIDTH * (int(at.y + 77) / 2)
+
 static func pose_id(at: Vector2, item: int = 0) -> String:
-	return str((int(at.x + 77) / 2 + Forage.WIDTH * (int(at.y + 77) / 2)) * 10 + item)
+	return str(pose_cell(at) * 10 + item)
 
 static func pose(walkers: Node, who: String, id: String, phase: String, mode: int) -> void:
 	queue_pose(walkers, who, phase, mode, {"at": Forage._candidate(id.to_int() / 10, 0, false), "knock": id.to_int() % 10})
@@ -108,7 +111,7 @@ static func queue_pose(walkers: Node, who: String, phase: String, mode: int, fin
 	var play := {"phase": phase, "mode": mode, "start": Time.get_ticks_msec(), "ms": 3100 if phase == "cheer" else 190000,
 		"find": find}
 	# Hold each prize through the lift and another 2.3 seconds. A tap can be superseded.
-	while held.get("phase") == "cheer" and (held.find.has("knock") or held.find.has("mug") or held.find.has("egg")):
+	while held.get("phase") == "cheer" and (held.find.has("knock") or held.find.has("mug") or held.find.has("egg") or held.find.has("dew")):
 		if held.get("next", {}).get("phase") != "cheer":
 			if phase.is_empty():
 				held.erase("next")

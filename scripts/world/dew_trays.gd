@@ -2,7 +2,7 @@ class_name DewTrays
 extends RefCounted
 
 const COUNT := 4
-const WINDOWS := [Vector2(15, 13), Vector2(13, 11), Vector2(23, 3), Vector2(21, 1)]
+const WINDOWS := [Vector2(19, 13), Vector2(19, 15), Vector2(17, 15), Vector2(19, 17)]
 static var _traffic: Dictionary[Vector2i, bool] = {}
 static var _key: Array = []
 static var _sites: Array[Vector2] = []
@@ -53,10 +53,12 @@ static func spots(world: int, day: int) -> Array[Vector2]:
 			var cell := Terrain.cell_at(at)
 			if cell in _traffic or cell in ground.dressing or BiomeData.on_road(at) or Terrain.water_depth_m(at, true) > 0:
 				continue
-			if _sites.any(func(p: Vector2) -> bool: return p.distance_to(at) < 10) or taken.any(func(p: Vector2) -> bool: return p.distance_to(at) < 6):
+			var gap := 4.0 if i < 0 else 6.0
+			if _sites.any(func(p: Vector2) -> bool: return p.distance_to(at) < 10) or taken.any(func(p: Vector2) -> bool: return p.distance_to(at) < gap):
 				continue
 			if GameState.Castles.by_sand(at) or GolfCart.SITE.has_point(cell) or DrawnPaths.on_drawn_path(at, 0.96):
 				continue
+			# As for the egg stands, the window sites are inside the keep-clear strip.
 			var cells: Dictionary[Vector2i, bool] = {}
 			if i >= 0:
 				cells[cell] = true
@@ -79,3 +81,12 @@ static func place(farm: Node, slot: int, day: int) -> Vector2:
 		if Terrain.cell_at(at) in paths and OldShapes.open(farm, at) and not nails.any(func(p: Vector2) -> bool: return p.distance_to(at) < 4):
 			return at
 	return Vector2.INF
+
+static func pose(walkers: Node, who: String, id: String, phase: String, mode: int) -> void:
+	KnockStones.queue_pose(walkers, who, phase, mode, {"at": Forage._candidate(id.to_int(), 0, false), "dew": true})
+
+static func tell_joiner(walkers: Node, player: String) -> void:
+	for who: String in walkers.farm._dew_turns:
+		var turn: Dictionary = walkers.farm._dew_turns[who]
+		if turn.answer.mode != MinigameSettings.Mode.OFF:
+			walkers.session.tell_pick(who, "dew", str(KnockStones.pose_cell(turn.at)), "tilt", turn.answer.mode, player)

@@ -1108,6 +1108,8 @@ func _gather_pose(play: Dictionary) -> void:
 		if lift and play.find.has("mug"):
 			var row := DataManager.get_record(&"mug_cases", play.find.mug)
 			_find_piece = MugTraysView.make(self, row, int(row.calls[-1].right) - 1 if cheer else 0)
+		elif lift and play.find.has("dew"):
+			_find_piece = RoundKit.node(self, "Find", "dew_bottle", DewTraysView.bottle)
 		elif lift and play.find.has("knock"):
 			_find_piece = RoundKit.node(self, "Find", "knock_prize%d" % play.find.knock, KnockStonesView.crystal.bind(play.find.knock, Vector3.ZERO))
 		elif lift and play.find.has("shape"):
@@ -1125,6 +1127,13 @@ func _gather_pose(play: Dictionary) -> void:
 	var sweep: float = 0
 	if not still and play.phase in ["brush", "dig", "lucky"]:
 		sweep = sin(t * 6.6 * MinigameSettings.speed_factor(play.mode))
+	if play.find.has("dew") and not cheer:
+		var tilt := 0.0 if still else sin(t * 3.2) * 0.23
+		pose_upper(-0.08, Vector3(-0.34, 0, tilt * 0.45), Vector3.ONE)
+		pose_head(Vector3(-0.31, 0, -tilt))
+		for side: int in 2:
+			pose_arm(side, 1.05 + (tilt if side else -tilt), 0.33, 0.48)
+		return
 	if play.find.has("egg"):
 		var twist := 0.0 if still else sin(t * 5)
 		bend = 0.0 if cheer else 1.0

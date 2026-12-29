@@ -21406,6 +21406,8 @@ func _start_turn(slot: int, day: int, mode: int, who: String, page: int, places:
 		_dew_answers.erase(who)
 		_dew_turns[who] = {"slot": slot, "day": day, "at": at, "page": page, "ticket": ticket, "answer": answer,
 			"from": now + (0 if mode == MinigameSettings.Mode.OFF else DewTilt.MIN_MS), "until": deadline}
+		if mode != MinigameSettings.Mode.OFF:
+			_walkers().mining_pose(who, "dew", str(KnockStones.pose_cell(at)), "tilt", mode)
 		return answer.duplicate()
 	if egg:
 		var ticket := Time.get_ticks_usec()
@@ -21510,6 +21512,8 @@ func dew_cancel(ticket: int, player_id: String = "") -> String:
 	var turn: Dictionary = _dew_turns.get(who, {})
 	if turn.get("ticket") == ticket or (ticket < 0 and turn.get("page") == ticket):
 		_dew_turns.erase(who)
+		if turn.answer.mode != MinigameSettings.Mode.OFF:
+			_walkers().mining_pose(who, "dew", str(KnockStones.pose_cell(turn.at)), "")
 	return ""
 
 func dew_finish(ticket: int, moves: String, player_id: String = "") -> Dictionary:
@@ -21537,6 +21541,7 @@ func dew_finish(ticket: int, moves: String, player_id: String = "") -> Dictionar
 	_award_xp("dew_" + row.tier, who)
 	var answer := {"ok": true, "ticket": ticket, "xp": skill_xp("scavenging", who) - before}
 	_dew_answers[who] = answer
+	_walkers().mining_pose(who, "dew", str(KnockStones.pose_cell(turn.at)), "cheer")
 	dew_trays_changed.emit()
 	return answer.duplicate()
 

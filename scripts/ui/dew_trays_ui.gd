@@ -7,7 +7,7 @@ const INK := PaperPanel.INK
 const MILK := ScopeTheme.INK
 const WATER := DewTraysView.WATER
 const BLUE := DewTraysView.BLUE
-const HONEY := NotebookSticker.COLOURS[3]
+const HONEY: Color = NotebookSticker.COLOURS[3]
 
 var _page_id := -get_instance_id()
 var _slot: int
@@ -232,7 +232,8 @@ func _input(event: InputEvent) -> void:
 				return
 
 func _direction(i: int) -> void:
-	if _arrows.visible:
+	if _arrows and _arrows.visible:
+		_act.grab_focus()
 		_tilt(i)
 	elif _act and _act.visible:
 		(_back if _act.has_focus() else _act).grab_focus()
@@ -276,7 +277,7 @@ func _draw_track() -> void:
 		_track.draw_circle(p, 30, INK, true, -1, true)
 		_track.draw_circle(p, 23, HONEY, true, -1, true)
 		_track.draw_line(p - Vector2(11, 11), p + Vector2(11, 11), INK, 7, true)
-	var open := _row.drops.is_empty() or _mode == Mode.OFF
+	var open: bool = _row.drops.is_empty() or _mode == Mode.OFF
 	_track.draw_line(Vector2(880, 280), Vector2(1030, 280), INK, 38)
 	_track.draw_line(Vector2(880, 280), Vector2(1030, 280), WATER if _full else MILK, 24)
 	_track.draw_circle(_point(DewTilt.SPOUT), 39, HONEY if open else MILK, true, -1, true)
