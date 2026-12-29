@@ -117,8 +117,21 @@ func _check(zone: String, hub: Node, first: Node3D, second: Node3D) -> String:
 		for p: Vector3 in points:
 			if not _inside(node.name, i, p, grid, hatch, sign_at, crawl):
 				return "%s adds something on the walk at %s." % [node.name, p]
+	triangles = _hall_triangles(zone, triangles)
 	print("%s hall art, %d triangles." % [zone, triangles])
 	return "" if triangles < LIMIT else "Hall art exceeds the budget."
+
+
+## Budget the depth markers with the Olympus hall. Every player uses the same mesh.
+func _hall_triangles(zone: String, triangles: int) -> int:
+	if zone != OLYMPUS:
+		return triangles
+	var root := Node3D.new()
+	var marker: Node3D = OlympusLook.add_marker_beacon(root, Vector3.ZERO)
+	for node: MeshInstance3D in _art(marker):
+		triangles += node.mesh.get_faces().size() / 3 * CoopSession.MAX_PLAYERS
+	root.free()
+	return triangles
 
 
 ## Check for support under both ends, including the two shoes of the cold
@@ -317,6 +330,7 @@ func test_markers_are_shared_and_stay_on_the_old_feet() -> String:
 
 func _markers(root: Node3D) -> String:
 	var shared: Mesh
+	var triangles: int = 0
 	var grid: PackedStringArray = ZoneDepth.grid_for(1, 1210, 1, OLYMPUS)
 	for i: int in CoopSession.MAX_PLAYERS:
 		var at: Vector3 = TunnelRock.at_in(grid, Vector2i(1 + i, 3))
@@ -335,8 +349,11 @@ func _markers(root: Node3D) -> String:
 		for p: Vector3 in points:
 			if p.y >= 1.0 or Vector2(p.x - at.x, p.z - at.z).length() > 0.35:
 				return "A lantern leaves the old marker at %s." % p
-		if not _seated(points) or points.size() / 3 * CoopSession.MAX_PLAYERS >= LIMIT:
-			return "Check marker seating and cost."
+		if not _seated(points):
+			return "A lantern has a raised or buried foot."
+		triangles += points.size() / 3
+	if _hall_triangles(OLYMPUS, LIMIT - triangles) != LIMIT:
+		return "The Olympus hall budget must include every marker exactly once."
 	if not root.find_children("*", "CollisionObject3D", true, false).is_empty() or not root.find_children("*", "Light3D", true, false).is_empty():
 		return "A marker added a body or lamp."
 	return ""
