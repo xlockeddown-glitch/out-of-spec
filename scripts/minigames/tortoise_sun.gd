@@ -4,6 +4,7 @@ extends RefCounted
 const Mode := MinigameSettings.Mode
 const WAIT := 180
 const LATER := "That turn is over. Walk up to the lid again."
+const MOMENT := "Give the shell a moment to warm up."
 const MOVED := "The tortoise moved. Look for its lid again."
 const NOTCHES := 13
 const RUNS := 3
@@ -85,7 +86,7 @@ static func finish(farm: Node, who: String, ticket: int, picks: int) -> Dictiona
 	if not accepts(row, turn.answer.mode, picks):
 		return {"ok": false, "reason": "Try aiming at the shell again."}
 	if Time.get_ticks_msec() < turn.from:
-		return {"ok": false, "reason": "Give the shell a moment to warm up."}
+		return {"ok": false, "reason": MOMENT}
 	farm._tortoise_turns.erase(who)
 	farm.tortoise_days = KnockStones.today(farm.tortoise_days, day)
 	farm.tortoise_days.day = day
