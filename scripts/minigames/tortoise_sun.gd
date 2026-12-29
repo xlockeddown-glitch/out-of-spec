@@ -2,7 +2,8 @@ class_name TortoiseSun
 extends RefCounted
 
 const Mode := MinigameSettings.Mode
-const WAIT := 180
+# Leave the whole farm day to aim, even at the slowest clock speed.
+const WAIT := 24 * 60 * 60
 const LATER := "That turn is over. Walk up to the lid again."
 const MOMENT := "Give the shell a moment to warm up."
 const MOVED := "The tortoise moved. Look for its lid again."

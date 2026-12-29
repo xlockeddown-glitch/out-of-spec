@@ -116,7 +116,7 @@ class Stand extends Node3D:
 	func _stand(k: RoundKit) -> void:
 		k.can(0.24, 0.19, 0.095, WOOD, Vector3.DOWN * 0.016)
 		k.ring(0.187, 0.019, HONEY, Vector3.UP * 0.07)
-		k.tube([Vector3.UP * 0.06, Vector3(-0.043, 0.24, 0), Vector3.UP * 0.44], 0.053, WOOD)
+		k.tube([Vector3.UP * 0.06, Vector3(-0.043, 0.24, 0), Vector3.UP * 0.44] as Array[Vector3], 0.053, WOOD)
 		k.rod(Vector3.LEFT * 0.29 + Vector3.UP * 0.44, Vector3(0.29, 0.44, 0), 0.036, INK)
 		for side: int in [-1, 1]:
 			k.ball(Vector3(0.089, 0.104, 0.104), HONEY, Vector3(side * 0.28, 0.44, 0))
@@ -158,7 +158,7 @@ func refresh() -> void:
 		var pos := ForageView._ground(at) if at.is_finite() else Vector3.INF
 		var site := [GameState.world_seed, day, pos]
 		if at.is_finite():
-			for corner: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+			for corner: Vector2 in SurfaceScatter._BLEND_STEPS + SurfaceScatter._DIAGONAL_STEPS:
 				site.append(Terrain.height(at + corner, GameState.dug))
 		var stand: Stand = _shown.get(slot)
 		if stand and stand.get_meta("site") != site:

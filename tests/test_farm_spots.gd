@@ -13,7 +13,7 @@ func _bare_farm() -> void:
 func test_no_two_games_share_ground() -> String:
 	_bare_farm()
 	var games: Array = [KnockStones, LinsDisplay, PollenPuffs, PuffBoat, WashLine, FrostZippers, CoreHalves,
-		AsteriskSays, DewTrays, GritSieve, RabbitCrossing, SayAgainChet, MugTrays, EggRuns]
+		AsteriskSays, DewTrays, GritSieve, RabbitCrossing, SayAgainChet, TortoiseSpots, MugTrays, EggRuns]
 	for world: int in range(40) + [384]:
 		GameState.world_seed = world
 		for day: int in [0, 1, 3, 8]:
@@ -43,6 +43,7 @@ func test_a_moved_puff_keeps_off_the_other_games() -> String:
 		for day: int in [0, 3]:
 			var shared: Array[Vector2] = FarmSpots.before(&"radio", world, day)
 			shared.append_array(SayAgainChet.spots(world, day))
+			shared.append_array(TortoiseSpots.spots(world, day))
 			for slot: int in PollenPuffs.COUNT:
 				var home := PollenPuffs.place(GameState, slot, day)
 				var cell := Terrain.cell_at(home)

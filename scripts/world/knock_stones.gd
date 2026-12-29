@@ -119,6 +119,8 @@ static func queue_pose(walkers: Node, who: String, phase: String, mode: int, fin
 	var held: Dictionary = walkers.gathering.get(who, {})
 	var play := {"phase": phase, "mode": mode, "start": Time.get_ticks_msec(), "ms": 3100 if phase == "cheer" else 190000,
 		"find": find}
+	if find.has("tortoise") and phase == "aim":
+		play.ms = TortoiseSun.WAIT * 1000
 	# Hold each prize through the lift and another 2.3 seconds. A tap can be superseded.
 	while held.get("phase") == "cheer" and prize(held.find):
 		if held.get("next", {}).get("phase") != "cheer":

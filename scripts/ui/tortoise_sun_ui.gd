@@ -14,7 +14,7 @@ var _at: Vector2
 var _mode: int
 var _ticket := 0
 var _rest := true
-var _stick := 0
+var _axes: Dictionary[int, int] = {}
 var _finger := -1
 var _lost := false
 var _retry_in := 0.0
@@ -39,7 +39,8 @@ func start(slot: int, day: int) -> void:
 	_slot = slot
 	_day = day
 	_mode = MinigameSettings.mode()
-	_stick = int(signf(Pads.left_stick().x))
+	var stick := Pads.left_stick()
+	_axes = {JOY_AXIS_LEFT_X: int(signf(stick.x)), JOY_AXIS_LEFT_Y: int(signf(stick.y))}
 	_at = TortoiseSpots.place(GameState, slot, day)
 	for changed: Signal in [GameState.terrain_changed, GameState.stone_changed, GameState.structures_changed,
 			GameState.crops_changed, GameState.nails_changed, GameState.well_changed]:
@@ -172,7 +173,7 @@ func _request() -> void:
 			_picks = 0
 			_hint.text = "Give the tortoise a warm patch of light."
 			_go.text = "Warm it up"
-			(_back if _rest else _go).grab_focus()
+			_go.grab_focus()
 		else:
 			_targets.assign(TortoiseSun.deal(GameState.world_seed, _day, _slot, reply.level).targets)
 			_turn.show()
@@ -278,15 +279,17 @@ func _input(event: InputEvent) -> void:
 		close()
 	elif _rest and (event.is_action(&"ui_accept") or event.is_action(&"interact")):
 		accept_event()
-	elif event is InputEventJoypadMotion and event.axis == JOY_AXIS_LEFT_X:
+	elif event is InputEventJoypadMotion:
 		var d := int(signf(event.axis_value))
 		if absf(event.axis_value) < DialUI.STICK_REST:
-			_stick = 0
-		if _rest or d == _stick or absf(event.axis_value) < DialUI.STICK_PUSH:
+			_axes[event.axis] = 0
+		if absf(event.axis_value) < DialUI.STICK_PUSH or d == _axes.get(event.axis):
 			accept_event()
 		else:
-			_stick = d
-			if _turn.visible:
+			_axes[event.axis] = d
+			if _rest:
+				accept_event()
+			elif _turn.visible and event.axis == JOY_AXIS_LEFT_X:
 				_nudge(d)
 				accept_event()
 	elif _turn.visible and (event.is_action_pressed(&"ui_left", true) or event.is_action_pressed(&"ui_right", true)):

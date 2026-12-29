@@ -3,6 +3,7 @@ extends RefCounted
 
 const FarmSpots := preload("res://scripts/world/farm_spots.gd")
 const COUNT := 3
+# The last step reaches 0.51 m from center, plus 0.40 m to the nose.
 const RADIUS_M := 1.0
 static var _key: Array = []
 static var _spots: Array[Vector2] = []
