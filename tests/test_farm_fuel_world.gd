@@ -324,6 +324,28 @@ func test_interact_opens_only_when_the_pump_is_the_verb() -> String:
 	return problem
 
 
+func test_the_open_screen_swallows_the_fuel_can_key() -> String:
+	var gs: GameStateScript = _state()
+	var held: Dictionary = _hold()
+	var viewport := SubViewport.new()
+	_tree().root.add_child(viewport)
+	var screen := FarmPumpUI.new()
+	screen.set_farm(gs, null)
+	viewport.add_child(screen)
+	screen.show()
+	var press: InputEventKey = null
+	for bound: InputEvent in InputMap.action_get_events(&"fuel_can"):
+		if bound is InputEventKey:
+			press = bound.duplicate() as InputEventKey
+	press.pressed = true
+	viewport.push_input(press)
+	var problem: String = "" if viewport.is_input_handled() else "The fuel can key must not reach the farm behind the pump screen."
+	viewport.free()
+	_restore(held)
+	gs.free()
+	return problem
+
+
 func test_buttons_grey_out_with_the_reason() -> String:
 	var gs: GameStateScript = _state()
 	var held: Dictionary = _hold()

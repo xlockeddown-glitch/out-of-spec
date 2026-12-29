@@ -342,7 +342,7 @@ static func cans(farmer: RefCounted) -> void:
 	if not RoverFuel.holding(GameState.fuel_can_in_hand(farmer.who)):
 		await farmer.act(&"take_fuel_can", [rover])
 	if not RoverFuel.holding(GameState.fuel_can_in_hand(farmer.who)):
-		await farmer.act(&"buy_fuel_can")
+		await farmer.act(&"buy_fuel_can", [GameState.fuel_can_price()])
 	await farmer.act(&"stow_fuel_can", [rover])
 	await farmer.act(&"take_fuel_can", [rover])
 	var pump := Vector2(GameState.PUMP_SPOT.x + 1.0, GameState.PUMP_SPOT.z)

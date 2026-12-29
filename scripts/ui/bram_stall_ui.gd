@@ -272,7 +272,7 @@ func _goods(entries: Array[Dictionary]) -> void:
 		var why: String = GameState.free_can_problem(GameState.local_player_id) if free_can else ""
 		var cost: String = "Free" if free_can and why == "" else "%s CR" % SP811.integer(RoverFuel.CAN_PRICE_CR)
 		entries.append({"id": "can", "text": "Fuel can   " + cost, "why": why,
-			"key": "TAKE" if cost == "Free" else "BUY", "action": &"buy_fuel_can",
+			"key": "TAKE" if cost == "Free" else "BUY", "action": &"buy_fuel_can", "args": [0 if cost == "Free" else RoverFuel.CAN_PRICE_CR],
 			"reply": "Here's your can, Doc. Cap's on tight."})
 	if GameState.wheels_due():
 		entries.append({"id": "nuts", "text": "Wheel nuts   Free", "why": park,

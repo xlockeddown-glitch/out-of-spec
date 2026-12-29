@@ -604,7 +604,7 @@ func shopping() -> void:
 		await drive(Vector2(GameState.PUMP_SPOT.x + 1.5, GameState.PUMP_SPOT.z))
 		if not await act(&"pump_into_tractor", [GameState.rover_for(who), true]):
 			await on_foot(Vector2(bay.x, bay.z))
-			await act(&"buy_fuel_can")
+			await act(&"buy_fuel_can", [GameState.fuel_can_price()])
 			var parked: Vector3 = GameState.parked_rover_transform(GameState.rover_for(who)).origin
 			stand_at.call(who, Vector2(parked.x + 2.0, parked.z))
 			await act(&"dip_fuel_tank", [GameState.rover_for(who)])

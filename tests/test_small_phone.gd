@@ -587,7 +587,7 @@ func _keys_need_a_real_row() -> String:
 			if not hud._fuel_can_button.visible: problem = "Test setup: no fuel can row."
 			check._asked.clear()
 			farm._unhandled_input(check._press(&"fuel_can"))
-			if check._asked != [[&"buy_fuel_can", []]] or not hud.put_away:
+			if check._asked != [[&"buy_fuel_can", [GameState.fuel_can_price()]]] or not hud.put_away:
 				problem = "%s: the can key asked %s, phone away %s." % [who, check._asked, hud.put_away]
 			for action: StringName in [&"install_spool", &"accept_job_1", &"fuel_can", &"wheel_service"]:
 				if not hud.put_away: GameSettings.toggle_phone()

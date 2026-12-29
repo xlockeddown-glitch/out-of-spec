@@ -12923,7 +12923,7 @@ func fuel_can_at(who: String, beside: String, rack_only: bool = false) -> Dictio
 			return {"action": &"take_fuel_can", "args": [beside], "verb": RoverFuel.VERB_TAKE, "at": at}
 	# Full hands cannot take another can, so the key must not offer a buy it will refuse.
 	if not rack_only and fuel_at_bram_bay(who) and not RoverFuel.holding(fuel_can_in_hand(who)):
-		return {"action": &"buy_fuel_can", "args": [], "verb": RoverFuel.verb_buy(), "at": RoverAutopilot.stop_position("bram_bay")}
+		return {"action": &"buy_fuel_can", "args": [fuel_can_price()], "verb": RoverFuel.verb_buy(), "at": RoverAutopilot.stop_position("bram_bay")}
 	return {}
 
 
@@ -13058,13 +13058,21 @@ func buy_can_problem(who: String) -> String:
 	return "" if credits >= RoverFuel.CAN_PRICE_CR else free_can_problem(who)
 
 
-func buy_fuel_can(player_id: String = "") -> String:
+## The price a can is offered at right now: 0 is the free one.
+func fuel_can_price() -> int:
+	return RoverFuel.CAN_PRICE_CR if credits >= RoverFuel.CAN_PRICE_CR else 0
+
+
+## `shown_cr` is the price the buyer saw: no more than that is ever taken.
+func buy_fuel_can(shown_cr: int = -1, player_id: String = "") -> String:
 	if FarmCommands.guest:
 		return "The host handles fuel cans."
 	var who: String = _player(player_id)
 	var problem: String = buy_can_problem(who)
 	if problem != "":
 		return problem
+	if shown_cr >= 0 and fuel_can_price() > shown_cr:
+		return "The can costs %d CR now. Ask again if you want it." % RoverFuel.CAN_PRICE_CR
 	if credits >= RoverFuel.CAN_PRICE_CR:
 		add_credits(-RoverFuel.CAN_PRICE_CR)
 		fuel_in_hand[who] = RoverFuel.CAN_L

@@ -660,6 +660,26 @@ func test_changing_who_signs_never_lands_on_a_looser_way() -> String:
 		return "")
 
 
+func test_a_keyboard_inside_a_hidden_panel_ignores_keys() -> String:
+	var viewport := SubViewport.new()
+	_tree().root.add_child(viewport)
+	var page := Control.new()
+	viewport.add_child(page)
+	var keyboard := PadKeyboard.new()
+	page.add_child(keyboard)
+	keyboard.open()
+	page.hide()
+	var key := InputEventKey.new()
+	key.keycode = KEY_A
+	key.physical_keycode = KEY_A
+	key.unicode = "a".unicode_at(0)
+	key.pressed = true
+	viewport.push_input(key)
+	var problem: String = "A hidden keyboard ate a key." if viewport.is_input_handled() else ""
+	viewport.free()
+	return problem
+
+
 func test_a_row_that_needs_a_stand_keeps_the_pad() -> String:
 	return await _on_a_late_farm(func(holder: Node) -> String:
 		GameState.decor_found.erase("decor_dish_stand")
