@@ -137,6 +137,39 @@ func test_two_oclock_marks_the_rescue_and_it_is_not_repeated() -> String:
 	return problem if problem != "" else ("" if day == 1 else "The rescue is marked for day 1, got %d" % day)
 
 
+func test_only_a_walk_room_below_gets_the_local_recall() -> String:
+	var scene: Callable = CoopScenes.scene_at
+	var area: String = WalkAreaScene.area_id
+	var pending: bool = ZoneDepth.arrive_pending
+	var origin: String = ZoneDepth.arrive_from
+	CoopScenes.scene_at = func() -> String: return WalkAreaScene.SCENE_PATH
+	var problems: Array[String] = []
+	for room: String in [ColonyRuin.ID, MineCrawl.ID]:
+		var gs: GameStateScript = _state(500, 0)
+		gs.rover_zone = MineDepth.ZONE
+		gs.recall_beds = _NoBeds.new()
+		WalkAreaScene.area_id = room
+		ZoneDepth.arrive_pending = true
+		ZoneDepth.arrive_from = room
+		for hour: float in [0.5, 2.0]:
+			var problem: String = _at(hour, func() -> String:
+				gs._tick_recall()
+				return "")
+			if problem != "":
+				problems.append(problem)
+		if room == MineCrawl.ID:
+			if _warnings(gs) != 1 or gs.credits != 450 or gs.recall_beds.put_to_bed != [gs.local_player_id] or ZoneDepth.arrive_pending:
+				problems.append("In the mine, warn once and carry the player home for 50 CR.")
+		elif _warnings(gs) != 0 or gs.credits != 500 or not gs.recall_beds.put_to_bed.is_empty() or not ZoneDepth.arrive_pending:
+			problems.append("Leave the farm room alone.")
+		gs.free()
+	CoopScenes.scene_at = scene
+	WalkAreaScene.area_id = area
+	ZoneDepth.arrive_pending = pending
+	ZoneDepth.arrive_from = origin
+	return "\n".join(problems)
+
+
 func test_a_player_on_the_farm_or_in_the_dome_is_left_alone() -> String:
 	var gs: GameStateScript = _state(500, 4)
 	gs.recall_in_tunnels = func() -> bool: return false
@@ -333,6 +366,18 @@ func test_the_pile_already_in_the_farm_is_never_taken() -> String:
 	if also["ore"] != 0 or kept_too != 30:
 		return "A farm that loaded in the tunnels takes no ore: %s, %d" % [also, kept_too]
 	return ""
+
+
+func test_a_rescue_leaves_a_friends_surface_ore_alone() -> String:
+	var gs: GameStateScript = _state(500, 12)
+	gs.rover_transforms[gs.ROVER] = Transform3D(Basis.IDENTITY, gs.TUNNEL_PAD)
+	var problem: String = _at(12.0, func() -> String: return gs.move_rover(true, gs.local_player_id))
+	for fissure: StringName in [&"FissureA", &"FissureB", &"FissureC"]:
+		gs.mine_fissure(fissure, "player_2")
+	var bill: Dictionary = gs.rescue_from_tunnels()
+	var kept: bool = bill.ore == 0 and gs.crystal_ore == 15
+	gs.free()
+	return "" if problem == "" and kept else "The three surface ore must stay on the farm: %s %s" % [problem, bill]
 
 
 func test_the_rover_going_in_notes_the_ore_in_the_pile() -> String:

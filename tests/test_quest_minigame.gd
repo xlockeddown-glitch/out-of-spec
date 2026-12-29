@@ -427,6 +427,25 @@ func _check_no_step(commands: Node) -> String:
 
 # --- The quest grade (section 7.2) -------------------------------------------------
 
+func test_a_solo_reference_round_keeps_its_bonus_across_dawn() -> String:
+	return _run(func(commands: Node) -> String:
+		var gs: GameStateScript = commands.state
+		_accept(gs)
+		GameClock.elapsed_days = 2.0 - GameClock.BEFORE_MORNING_DAYS
+		var waits: bool = GameClock.morning_waits
+		GameClock.morning_waits = false
+		# This test farm lives outside the tree. Give it the morning quest check.
+		var morning: Callable = func(_day: int) -> void: gs.update_quests()
+		GameClock.day_started.connect(morning)
+		var answer: Dictionary = commands.execute(HOST, BENCH, [PROBE, 97])
+		GameClock.day_started.disconnect(morning)
+		GameClock.morning_waits = waits
+		if not answer.has("as_left") or GameClock.get_day_index() != 3:
+			return "The bench must take us into day 3: %s" % [answer]
+		var paid: int = _sell(gs)
+		return "" if paid == 180 and _lines(gs, LIN_REFERENCE) == 1 else "Expected 180 CR and Lin's line, got %d: %s" % [paid, gs.phone_log])
+
+
 func test_the_quest_pays_a_bonus_from_fine_up() -> String:
 	# score -> CR over the quest's 150, and whether Lin has her line for it.
 	var table: Array = [[60, 0, 0], [79, 0, 0], [80, 15, 0], [94, 15, 0], [95, 30, 1], [100, 30, 1]]

@@ -581,12 +581,10 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 			result[MinigameScore.RECORD_KEY] = score
 	# The quests only watch: after anything a player did, they look again. New
 	# ones are offered in the morning, not on top of this command's own line.
-	# A score the host counted for a calibration that happened is told to that
-	# look, for a quest step that carries the game (section 7.2's quest grade).
+	# A graded bench round already checked the quests before advancing the clock.
 	# A skipped round (given_score < 0) never counts for quest grades or helper XP.
+	var bench_round: bool = bench and given_score >= 0 and score != MinigameScore.SKIPPED and result is Dictionary and result.has("as_left")
 	var played: Dictionary = {}
-	if bench and given_score >= 0 and score != MinigameScore.SKIPPED and result is Dictionary and result.has("as_left"):
-		played = QuestEngine.played_game(MinigameScore.game_for(_farm(), str(passed[0])), str(passed[0]), player_id, score)
 	# Wring the Blocks: the stack's score is the action's own argument, and the
 	# farm's answer holds it cut to 0 to 100, or as a skip where the player has
 	# no open step for it (above) or played another length than today's. A skip
@@ -600,9 +598,10 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	# (the farm's answer is "" then, and why not otherwise).
 	if service and given_score >= 0 and score != MinigameScore.SKIPPED and result is String and result == "":
 		played = QuestEngine.played_game(MinigameScore.TORQUE_TO_SPEC, "", player_id, score)
-	var round_counted: bool = not played.is_empty()
+	var round_counted: bool = bench_round or not played.is_empty()
 	var none: Array[String] = []
-	_farm().update_quests(none, false, played)
+	if not bench_round or not MinigameScore.is_graded(score):
+		_farm().update_quests(none, false, played)
 	if verified_helper != "" and round_counted:
 		MinigameHelper.award_helper_xp(_farm(), player_id, verified_helper, before_xp, MinigameHelper.skills_for_action(action))
 	return result

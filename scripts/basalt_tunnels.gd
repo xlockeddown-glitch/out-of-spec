@@ -1365,6 +1365,8 @@ func _ride_home() -> void:
 ## same depth does not send again: if this scene is not the rover's depth, or the day
 ## its finds were drawn for, it is built again. Each frame, and when a swap is done.
 func _resync_depth() -> void:
+	if GameState.local_player_id in CoopBeds.in_bed:
+		return  # a new depth report would wake the camper
 	_ride_home()
 	if SceneSwitcher.is_busy() or GameState.rover_zone != _zone_id() or _rover.away_text() != "":
 		return
@@ -1652,6 +1654,8 @@ func _leave_tunnels() -> void:
 
 ## A guest's copy of the farm may come after the host's yes.
 func _on_rover_place_changed() -> void:
+	if GameState.local_player_id in CoopBeds.in_bed:
+		return  # a new depth report would wake the camper
 	_check_walker_return()
 	if GameState.rover_zone == _zone_id() and GameState.rover_depth != _built_depth and _rover.away_text() == "":
 		_rebuild_for_depth()

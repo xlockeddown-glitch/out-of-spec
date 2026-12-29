@@ -320,6 +320,56 @@ func test_a_camper_is_not_warned_or_rescued_but_a_neighbour_in_the_zone_is() -> 
 		return "\n".join(problems))
 
 
+class _CampScreen:
+	extends "res://scripts/basalt_tunnels.gd"
+	var followed: bool = false
+
+	func _rebuild_for_depth() -> void:
+		followed = true
+
+
+func test_a_friends_lift_ride_does_not_wake_a_camper_for_recall() -> String:
+	return _camp_farm(true, func(gs: GameStateScript, beds: Node, _clock: Node) -> String:
+		_hub(gs, [HOST, GUEST], Camp.position(ZONE))
+		if gs.go_to_bed(GUEST) != "":
+			return "The guest could not sleep at camp."
+		gs.lifts_repaired[ZONE] = [ZoneDepth.LIFT_EVERY]
+		gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, ZoneDepth.lift_position(0))
+		var why: String = gs.use_lift(ZoneDepth.LIFT_EVERY, HOST)
+		if why != "":
+			return "The host could not ride the lift: " + why
+		# On the sleeper's screen the lift arrives both by signal and by frame.
+		var screen := _CampScreen.new()
+		screen._rover = RoverController.new()
+		screen._rover.rover_id = GameState.TUNNEL_ROVER
+		screen.add_child(screen._rover)
+		var held: Array = [GameState.rover_zone, GameState.rover_depth, CoopBeds.in_bed.duplicate(), GameState.zone_heat_trip]
+		GameState.rover_zone = ZONE
+		GameState.rover_depth = gs.rover_depth
+		CoopBeds.in_bed.assign([GameState.local_player_id])
+		screen._on_rover_place_changed()
+		screen._resync_depth()
+		var followed: bool = screen.followed
+		CoopBeds.in_bed.clear()
+		screen._resync_depth()
+		var caught_up: bool = screen.followed
+		GameState.rover_zone = held[0]
+		GameState.rover_depth = held[1]
+		CoopBeds.in_bed.assign(held[2])
+		GameState.zone_heat_trip = held[3]
+		screen.free()
+		if not caught_up:
+			return "The screen must catch up once the camper gets up."
+		if followed:
+			gs.report_place(ZONE, gs.rover_depth, GUEST)
+		gs.recall_in_tunnels = func() -> bool: return false
+		gs.recall_told = func(_who: String, _step: String) -> void: pass
+		_at(2.0, func() -> void: gs._tick_recall())
+		if followed or beds.in_bed != [GUEST] or not gs.is_camping(GUEST) or gs.depth_of(GUEST) != 0 or gs.credits != 500:
+			return "The sleeping guest must stay at camp through the lift ride and recall."
+		return "")
+
+
 func test_a_camper_who_gets_up_is_the_recalls_again() -> String:
 	return _camp_farm(true, func(gs: GameStateScript, _beds: Node, _clock: Node) -> String:
 		gs.recall_in_tunnels = func() -> bool: return false

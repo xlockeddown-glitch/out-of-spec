@@ -496,6 +496,33 @@ func test_the_guest_screen_leaves_the_zone_only_if_it_is_in_one() -> String:
 	return ""
 
 
+func test_the_guest_screen_leaves_the_mine_crawl_on_rescue() -> String:
+	var session := _Session.new()
+	var gs: GameStateScript = _state()
+	var scenes: Node = ScenesScript.new()
+	scenes.start(session, gs)
+	scenes.scene_at = func() -> String: return WalkAreaScene.SCENE_PATH
+	var opened: Array[bool] = []
+	scenes.go_to_farm = func() -> void: opened.append(ZoneDepth.arrive_pending)
+	var phone: Array[String] = []
+	gs.phone_message.connect(func(line: String) -> void: phone.append(line))
+	var held: Array = [WalkAreaScene.area_id, ZoneDepth.arrive_pending, ZoneDepth.arrive_from]
+	for room: String in [MineCrawl.ID, ColonyRuin.ID]:
+		WalkAreaScene.area_id = room
+		ZoneDepth.arrive_pending = true
+		ZoneDepth.arrive_from = room
+		session.recalled.emit(TunnelRecall.WARN)
+		session.recalled.emit(TunnelRecall.RESCUE)
+	var kept: bool = ZoneDepth.arrive_pending and ZoneDepth.arrive_from == ColonyRuin.ID
+	WalkAreaScene.area_id = held[0]
+	ZoneDepth.arrive_pending = held[1]
+	ZoneDepth.arrive_from = held[2]
+	scenes.free()
+	session.free()
+	gs.free()
+	return "" if kept and phone == [TunnelRecall.text("warn_text")] and opened == [false] else "Only the mine hatch should give way to a rescue."
+
+
 func test_the_zone_scenes_are_told_from_the_rest() -> String:
 	var problems: Array[String] = []
 	if not ZonePresence.in_zone(SceneSwitcher.TUNNELS_SCENE):
