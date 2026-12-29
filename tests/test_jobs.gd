@@ -265,6 +265,27 @@ func test_overdue_standard_makes_job_untraceable() -> String:
 	return ""
 
 
+func test_tag_after_the_job_was_shown_does_not_swap_standards() -> String:
+	var gs: GameStateScript = _make_state()
+	for id: String in ["pressure_controller", "reference_gauge"]:
+		gs.owned_standards[id] = 0
+		gs.get_sensor(id).cal_due_day = 10
+		gs._issue_certificate(id, 1, null, 0.0, false)
+	var job_id: String = _take(gs, "kestrel_tire_gauge")
+	gs.get_sensor("reference_gauge").cal_due_day = 0
+	var job: Dictionary = gs.active_job(job_id)
+	var shown: String = gs.job_bench_standard(job)
+	if shown != "pressure_controller" or gs.set_tag_out(shown, true) != "" or gs.job_bench_standard(job) != "reference_gauge":
+		_done(gs)
+		return "The tag should leave just the other pressure standard."
+	var before: float = GameClock.elapsed_days
+	var answer: Dictionary = gs.complete_job(job_id, gs.local_player_id, shown)
+	var kept: bool = not gs.active_job(job_id).is_empty() and gs.job_log.is_empty() and gs.credits == 0 \
+			and gs.credibility == 30 and GameClock.elapsed_days == before
+	_done(gs)
+	return "" if kept and not answer.ok and "standard" in answer.reason else "The job used a different standard: %s" % [answer]
+
+
 func test_standard_at_oirm_blocks_the_job() -> String:
 	var gs: GameStateScript = _make_state()
 	var job_id: String = _take(gs, "relay_inclinometer")

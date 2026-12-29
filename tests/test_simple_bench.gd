@@ -85,6 +85,26 @@ func test_as_found_risk_is_visible_with_details_closed() -> String:
 	return problem
 
 
+func test_another_players_calibration_updates_the_open_reading() -> String:
+	return await _at(func(bench: CalBenchUI) -> String:
+		var sensor: DriftingSensor = GameState.get_sensor(HYGRO)
+		var standard: DriftingSensor = GameState.get_sensor(Glitch.CHAMBER)
+		standard.error = 0.0
+		sensor.error = 25.0
+		bench.open(HYGRO)
+		var before: String = bench._found_value.text
+		bench._calibrate_button.grab_focus()
+		var record: Dictionary = GameState.calibrate(HYGRO, "player_2")
+		var now: float = sensor.error - standard.error
+		if not record.has("as_left") or bench._found_value.text == before or bench._found_value.text != sensor.format_value(now) \
+				or not is_equal_approx(bench._found_meter.value, now):
+			return "The open bench kept the old reading after another player adjusted it."
+		if not bench._calibrate_button.disabled or not bench._instrument_option.has_focus():
+			return "The old button could run another calibration."
+		bench._on_row_picked(bench._ids.find(HYGRO))
+		return "" if not bench._calibrate_button.disabled else "Picking the unit again should start a new check.")
+
+
 func test_guest_refusal_reason_is_visible_with_details_closed() -> String:
 	return await _at(func(bench: CalBenchUI) -> String:
 		FarmCommands.guest = true
@@ -223,8 +243,8 @@ func test_details_advertises_new_services_and_moves_focus_before_hiding() -> Str
 		return "" if bench._details_button.has_focus() else "Focus was left in DETAILS.")
 
 
-func _job() -> String:
-	var job: Dictionary = preload("res://tests/test_jobs.gd").new()._template(GameState, "lin_soil_probe")
+func _job(template: String = "lin_soil_probe") -> String:
+	var job: Dictionary = preload("res://tests/test_jobs.gd").new()._template(GameState, template)
 	job.merge({"job_id": "J1", "due_day": Glitch.DAY + 1}, true)
 	GameState.active_jobs.append(job)
 	return CalBenchUI.JOB_PREFIX + "J1"
@@ -429,6 +449,20 @@ func test_simple_line_follows_the_result_and_the_full_text_agrees() -> String:
 		if bench._left_col.visible or bench._calibrated or bench._summary.text.begins_with("Passed"):
 			return "The result of the last row stayed: " + bench._summary.text
 		return "")
+
+
+func test_the_bench_sends_the_standard_it_showed_before_the_tag() -> String:
+	return await _at(func(bench: CalBenchUI) -> String:
+		bench.open(_job("kestrel_tire_gauge"))
+		var job: Dictionary = GameState.active_job("J1")
+		var shown: String = GameState.job_bench_standard(job)
+		if GameState.set_tag_out(shown, true) != "" or GameState.job_bench_standard(job) == "":
+			return "The pressure job needs a second standard after the tag."
+		await bench._on_calibrate_pressed()
+		if GameState.active_job("J1").is_empty() or not bench._summary.text.contains("standard changed"):
+			return "The bench did not warn about the replacement: " + bench._summary.text
+		var next: String = GameState.job_bench_standard(job)
+		return "" if GameState.instrument_name(next, true) in bench._standard_label.text else "The job still shows the tagged standard.")
 
 
 func test_job_done_and_sent_to_oirm_say_the_same_in_both_texts() -> String:

@@ -187,6 +187,29 @@ func test_buy_standard_has_a_key_and_a_menu_row() -> String:
 	return ""
 
 
+func test_actions_keeps_the_offer_on_the_button_when_the_board_moves() -> String:
+	return _in_scene(FARM, func(scene: Node) -> String:
+		var templates: Array[Dictionary] = GameState._job_templates()
+		GameState.job_board.clear()
+		GameState.job_board.append(templates[0])
+		GameState.job_board.append(templates[1])
+		scene._hud.set_driving(true)
+		scene._refresh_jobs_hud()
+		scene._hud.set_page(FieldPhoneHUD.Page.TASKS, false)
+		var menu: ActionsMenuUI = _menu(scene)
+		menu.open()
+		for button: Button in menu.buttons():
+			if button.get_meta(&"action") == ActionsMenuUI.JOB_ACTIONS[0]:
+				GameState.job_board.remove_at(0)
+				scene._refresh_jobs_hud()
+				_asked.clear()
+				button.pressed.emit()
+				if _asked != [[&"accept_job", [0, templates[0].id]]]:
+					return "The menu must send the offer it named: %s" % [_asked]
+				return ""
+		return "No first job in Actions.")
+
+
 ## One action for each offer the board can hold, so each ACCEPT button has its own.
 func test_accept_job_has_a_key_and_a_menu_row_for_each_offer() -> String:
 	var constants: Dictionary = (ActionsMenuUI as GDScript).get_script_constant_map()

@@ -84,6 +84,36 @@ func _check_gates(gs: GameStateScript) -> String:
 	return "" if gs.farm_dict_problem(data) != "" else "A card with no target must be refused."
 
 
+func test_one_calibrate_card_per_target_even_with_a_free_slot() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		if gs.add_robot_calibrate_card(ROBOT, TARGET) != "" or gs.set_robot_card_signing(ROBOT, 0, "ask") != "":
+			return "Could not put the first card on ask."
+		if gs.add_robot_calibrate_card(ROBOT, TARGET, "amber") == "" or gs.robot_cards(ROBOT).size() != 1:
+			return "A second trigger added a second card for the same unit."
+		return gs.add_robot_calibrate_card(ROBOT, OTHER))
+
+
+func test_old_card_buttons_cannot_change_the_next_card() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		if gs.add_robot_calibrate_card(ROBOT, TARGET) != "" or gs.add_robot_calibrate_card(ROBOT, OTHER) != "":
+			return "Could not set up both cards."
+		var first: String = gs.robot_card_kind(gs.robot_cards(ROBOT)[0])
+		var second: String = gs.robot_card_kind(gs.robot_cards(ROBOT)[1])
+		var commands: Node = CommandsScript.new()
+		commands.state = gs
+		var who: String = gs.local_player_id
+		var removed: String = commands.execute(who, &"remove_robot_card", [ROBOT, 0, first])
+		var kept: Array = gs.robot_cards(ROBOT).duplicate(true)
+		var signing: String = commands.execute(who, &"set_robot_card_signing", [ROBOT, 0, "ask", first])
+		var remove: String = commands.execute(who, &"remove_robot_card", [ROBOT, 0, first])
+		var unchanged: bool = kept == gs.robot_cards(ROBOT)
+		var fresh: String = commands.execute(who, &"set_robot_card_signing", [ROBOT, 0, "ask", second])
+		commands.free()
+		if removed != "" or kept.size() != 1 or kept[0].target != OTHER or signing == "" or remove == "" or not unchanged:
+			return "A stale sign or remove reached the next card."
+		return "" if fresh == "" and gs.robot_cards(ROBOT)[0].get("ask", false) else "The new row could not set signing.")
+
+
 func test_due_card() -> String:
 	return _run(_check_due)
 

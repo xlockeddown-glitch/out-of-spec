@@ -949,6 +949,18 @@ func _grade_changed(record: Dictionary) -> void:
 	# A second player's answer may beat the sync that carries the winner.
 	if _pay.has_focus() or _overhaul.has_focus():
 		_instrument_option.grab_focus()
+	# Read the adjusted unit again without ending a game or replacing a finished result.
+	var index: int = _ids.find(_current_id)
+	if index >= 0 and not _calibrated and not _game_is_up():
+		_on_instrument_selected(index)
+		# A press meant for the old reading must not run a second calibration.
+		if record.get("performed_by", "") != GameState.local_player_id and record.get("traceable", false):
+			if _calibrate_button.has_focus():
+				_instrument_option.grab_focus()
+			_calibrate_button.disabled = true
+			_calibrate_button.text = "CALIBRATED"
+			_game_name_label.hide()
+		return
 	_show_unit_grade(GameState.get_sensor(_current_id))
 	_show_game_name()
 	_wire_focus()
@@ -1353,6 +1365,7 @@ func _show_job(job: Dictionary) -> void:
 		return
 	_mpe_label.text = "%s: %s (%s)" % [job.get("customer", "?"), job.get("item", "?"), job.get("discipline", "?")]
 	var standard_id: String = GameState.job_bench_standard(job)
+	_budget["standard_id"] = standard_id
 	_standard_label.text = ("Standard: %s" % GameState.instrument_name(standard_id, true) if standard_id != ""
 		else "No standard on the bench for this job.")
 	_show_chain("")
@@ -1423,7 +1436,7 @@ func _on_calibrate_pressed() -> void:
 	var id: String = _current_id
 	var visit: int = _visit
 	if _current_id.begins_with(JOB_PREFIX):
-		var result: Dictionary = await FarmCommands.request(&"complete_job", [id.trim_prefix(JOB_PREFIX)])
+		var result: Dictionary = await FarmCommands.request(&"complete_job", [id.trim_prefix(JOB_PREFIX), _budget.get("standard_id", "")])
 		# The host's answer may come after another row was chosen.
 		if _visit != visit:
 			return
@@ -1431,6 +1444,7 @@ func _on_calibrate_pressed() -> void:
 			_show_refusal("", result)
 			return
 		if not result["ok"]:
+			_show_job(GameState.active_job(id.trim_prefix(JOB_PREFIX)))
 			_show_refusal("REFUSED: ", result)
 			return
 		_calibrate_button.disabled = true

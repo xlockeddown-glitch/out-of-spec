@@ -1,6 +1,8 @@
 extends RefCounted
 ## Slice 375: the farm fuel tank, pump and prover can in the world, and the pump screen.
 
+signal pump_reply
+
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const CommandsScript: GDScript = preload("res://scripts/autoload/FarmCommands.gd")
 const NEAR := Vector3(1.0, 0.0, 0.0)
@@ -443,6 +445,8 @@ func test_guest_button_reaches_the_host_command() -> String:
 	var heard: Array = []
 	asker.remote = func(action: StringName, arguments: Array) -> Variant:
 		heard.append([action, arguments])
+		if action == &"pump_into_tractor":
+			await pump_reply
 		# The host runs it as host.
 		FarmCommands.guest = false
 		var answer: Variant = host.execute(guest_id, action, arguments)
@@ -457,11 +461,15 @@ func test_guest_button_reaches_the_host_command() -> String:
 		problem = "The guest's Pump 10 L button should be usable: %s" % (button.text if button != null else "missing")
 	if problem == "":
 		button.pressed.emit()
+		screen._close_button.grab_focus()
+		pump_reply.emit()
 		var result := screen.find_child("Result", true, false) as Label
 		if heard.size() != 1 or heard[0][0] != &"pump_into_tractor" or heard[0][1] != [guest_rover, false]:
 			problem = "The press must ask the host to pump into the guest's tractor: %s" % [heard]
 		elif not is_equal_approx(gs.farm_fuel_tank + gs.rover_fuel_liters(guest_rover), 60.0) or gs.rover_fuel_liters(guest_rover) < 9.0:
 			problem = "The host did not pump: tank %s, tractor %s." % [gs.farm_fuel_tank, gs.rover_fuel_liters(guest_rover)]
+		elif not screen._close_button.has_focus() or button.disabled:
+			problem = "The delayed pump answer must leave focus on Close with the pump ready again."
 		elif not result.text.begins_with("The meter said ") or not result.text.contains("went into your tractor"):
 			problem = "The screen must say what the meter said: %s" % result.text
 	if problem == "":

@@ -360,7 +360,7 @@ func _on_pressed(id: StringName) -> void:
 	_result.text = problem if problem != "" else result_line(id, answer, float(farm.farm_fuel_tank) - tank_before)
 	_result.add_theme_color_override(&"font_color", AMBER if problem != "" else TEAL)
 	_refresh()
-	if visible:
+	if visible and get_viewport().gui_get_focus_owner() == null:
 		_focus(id)
 
 

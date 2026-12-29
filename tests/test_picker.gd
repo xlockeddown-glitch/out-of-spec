@@ -3,6 +3,8 @@ extends RefCounted
 ## driving, the save, the looks on the walker and the rover, and the screen itself.
 ## The co-op side is in test_coop_loadout.gd.
 
+signal loadout_reply
+
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 
 
@@ -367,6 +369,46 @@ func test_the_picker_cycles_names_and_applies() -> String:
 			or got["parts"][Loadout.POWER] != &"twin_cell_battery_pack" or got["parts"][Loadout.WHEELS] != &"wide_crawler_tracks":
 		return "Apply must set the loadout, got %s" % [got]
 	return "" if shut else "Applying closes the picker"
+
+
+func test_delayed_apply_keeps_the_original_coat_and_finish_and_leaves_a_new_visit_open() -> String:
+	var snap: Dictionary = _snapshot()
+	var guest: bool = FarmCommands.guest
+	var remote: Callable = FarmCommands.remote
+	var skills: Dictionary = GameState.player_skill_xp.duplicate(true)
+	var who: String = GameState.local_player_id
+	var suits: Array[String] = FinishLook.ids_of(FinishLook.SUIT)
+	GameState.player_skill_xp[who] = { "calibration": GameState.xp_for_level(50) }
+	GameState.player_loadouts = { who: { "name": "", "parts": {}, FinishLook.OWNED_KEY: [suits[1], suits[2]] } }
+	var sent: Array = []
+	FarmCommands.guest = true
+	FarmCommands.remote = func(action: StringName, arguments: Array) -> String:
+		sent.append([action, arguments])
+		if action == &"set_loadout":
+			await loadout_reply
+		return ""
+	var picker: PickerUI = _picker()
+	picker.open()
+	picker.cycle_coat_color(1)
+	picker.cycle_finish(FinishLook.SUIT, 1)
+	var coat: String = picker._coat_color
+	picker._apply_button.pressed.emit()
+	picker.close()
+	picker.open()
+	picker.cycle_coat_color(2)
+	picker.cycle_finish(FinishLook.SUIT, 2)
+	loadout_reply.emit()
+	var problem: String = ""
+	if sent.size() != 3 or sent[0][0] != &"set_loadout" or sent[1] != [&"set_lab_coat_color", [coat]] or sent[2] != [&"wear_finish", [suits[1]]]:
+		problem = "Apply must send only what was chosen on the first visit: %s" % [sent]
+	elif not picker.visible or not RoverController.input_blocked or picker._coat_color == coat or picker.shown_finish(FinishLook.SUIT) != suits[2]:
+		problem = "The old reply closed or changed the new preview."
+	_free(picker)
+	GameState.player_skill_xp = skills
+	FarmCommands.guest = guest
+	FarmCommands.remote = remote
+	_restore(snap)
+	return problem
 
 
 func test_closing_without_applying_changes_nothing() -> String:

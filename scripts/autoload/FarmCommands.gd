@@ -125,6 +125,9 @@ const ON_A_MOON: Array[StringName] = [&"skip_first", &"open_stray_case", &"solve
 	&"talk_to_npc", &"npc_choose", &"npc_offer_seen", &"npc_gift", &"npc_show"]
 const MOON_REFUSAL: String = "You are away on the shuttle. Take the return shuttle home first."
 const PLAYER_ARGUMENTS: Array[String] = ["player_id", "performed_by"]
+## Panels append the standard, piece or card kind they showed. Direct callers such as the
+## soak tools can still act on the current state without an open panel.
+const PANEL_TARGETS: Array[StringName] = [&"complete_job", &"move_decor", &"remove_decor", &"remove_robot_card", &"set_robot_card_signing"]
 ## Actions that may carry a mini-game's score (and optional helper id) after
 ## their own arguments: a whole number, then an optional String helper id (""
 ## when none). The host cuts the score to what it allows (MinigameScore.allowed,
@@ -525,11 +528,10 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		if recorded_helper != "" and recorded_helper != player_id and MinigameHelper.in_session(_session()) and recorded_helper in _session().players:
 			verified_helper = recorded_helper
 			before_xp = (_farm().player_skill_xp.get(player_id, {}) as Dictionary).duplicate()
-	if action in [&"knock_start", &"mug_start", &"egg_start"]:
-		# A page may supply a cancel ID after the three usual arguments.
-		passed.insert(_player_index(action), player_id)
-	elif _player_index(action) >= 0:
-		passed.append(player_id)
+	var player_index: int = _player_index(action)
+	if player_index >= 0:
+		# A cancel ID or the ID shown on a panel can follow the host-supplied player.
+		passed.insert(player_index, player_id)
 	if seat or service or setup:
 		# Thread the Spool and Torque to Spec: SKIPPED unless this player has an
 		# open step that carries the game (MinigameScore.seat_allowed,
@@ -764,9 +766,18 @@ func problem(action: StringName, arguments: Array) -> String:
 	if not action in ACTIONS:
 		return "'%s' is not a farm command." % action
 	var expected: Array = _method(action)["args"]
-	if _player_index(action) >= 0:
-		expected = expected.slice(0, _player_index(action))
 	var given: int = arguments.size()
+	var player_index: int = _player_index(action)
+	if action in PANEL_TARGETS:
+		if player_index >= 0:
+			expected = expected.duplicate()
+			expected.remove_at(player_index)
+		if given == expected.size() - 1:
+			expected = expected.slice(0, given)
+		elif given == expected.size() and arguments[-1] is String and arguments[-1] == "":
+			return "'%s' needs the ID shown on the panel." % action
+	elif player_index >= 0:
+		expected = expected.slice(0, player_index)
 	if action in SCORED:
 		if given == expected.size() + 2:
 			if typeof(arguments[-1]) != TYPE_STRING:
@@ -832,8 +843,7 @@ func rover_at(rover_id: String, at: Vector3, speed_mps: float) -> void:
 		_farm().watch_vents(rover_id, at, _farm().local_player_id)
 
 
-## Where the player goes among the action's arguments, or -1. Anything after it
-## is never asked for.
+## Where the host puts the player among the action's arguments, or -1.
 func _player_index(action: StringName) -> int:
 	var args: Array = _method(action)["args"]
 	for i: int in args.size():
