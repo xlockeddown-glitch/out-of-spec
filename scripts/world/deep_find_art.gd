@@ -111,8 +111,8 @@ static func _seam(k: RoundKit, node_kind: String) -> void:
 		Vector3(0.12, 0.3, 0.0), Vector3(0.3, 0.21, 0.065), Vector3(0.37, 0.11, 0.07)], 0.056, tint, 7)
 	k.tube([Vector3(-0.06, 0.29, 0.05), Vector3(-0.14, 0.28, 0.16), Vector3(-0.19, 0.2, 0.27)], 0.032, tint.lightened(0.4), 6, 0.42)
 	if node_kind == "crystal":
-		_point(k, Vector3(-0.06, 0.25, 0.05), Vector3(-8, 18, 14), 0.094, 0.38, tint)
-		_point(k, Vector3(0.12, 0.25, 0), Vector3(12, -13, -22), 0.073, 0.27, tint)
+		_point(k, Vector3(-0.06, 0.25, 0.05), Vector3(-8, 18, 14), 0.094, 0.48, tint)
+		_point(k, Vector3(0.12, 0.25, 0), Vector3(12, -13, -22), 0.073, 0.35, tint)
 	else:
 		_stone(k, Vector3(-0.06, 0.24, 0.05), Vector3(0.23, 0.17, 0.19), tint, 17)
 		_stone(k, Vector3(0.14, 0.24, 0), Vector3(0.18, 0.14, 0.17), tint, -21)
@@ -182,6 +182,9 @@ static func _sample(k: RoundKit, kind: String) -> void:
 	if kind == "brine":
 		# A bail on the side of the salt bottle.
 		k.tube([Vector3(0.076, 0.439, 0), Vector3(0.215, 0.414, 0), Vector3(0.268, 0.32, 0), Vector3(0.174, 0.213, 0)], 0.028, LEATHER)
+		# Salt has crept out round the stopper.
+		_point(k, Vector3(-0.01, top + 0.055, 0), Vector3(0, 0, 12), 0.07, 0.17, CREAM)
+		_point(k, Vector3(0.07, top + 0.045, 0), Vector3(0, 0, -34), 0.05, 0.12, CREAM)
 	elif kind == ZoneHazards.SAMPLE:
 		# A little valve wheel on the gas bottle.
 		k.rod(Vector3(0, top, 0), Vector3(0, top + 0.13, 0), 0.032, IRON)
