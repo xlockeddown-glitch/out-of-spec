@@ -6,13 +6,14 @@ const WAIT := 180
 const LATER := "That load is gone."
 const NAMES := ["Enormous sock", "Quilted vest", "Patched tea towel", "Very Important Pajamas"]
 const Mode := MinigameSettings.Mode
-# Cell centers around East Post, Works Yard and Market Square, then Science Plaza.
-# OuterFill keeps the inner 5 m clear beyond each plaza. Check the routes in test_wash_line.
+# Cell centers in Market Square, by East Post and Works Yard, then by Science Plaza with spares.
+# Few spots stay clear on every farm. The first of each of the first two rings does, so two lines
+# can always stand. The racks sit at an angle, so those two neighbors don't touch.
+# Check the routes and the lines on each day in test_wash_line.
 const POINTS := [
-	[Vector2(81, 19), Vector2(99, 19), Vector2(81, 37), Vector2(99, 37)],
-	[Vector2(-5, -49), Vector2(-7, -43), Vector2(-5, -37), Vector2(-1, -33), Vector2(1, -31), Vector2(3, -31),
-		Vector2(-27, 83), Vector2(-27, 85), Vector2(-27, 91), Vector2(-27, 93), Vector2(-19, 101), Vector2(-9, 101)],
-	[Vector2(-27, -57), Vector2(-27, -55)]]
+	[Vector2(1, -31), Vector2(81, 37), Vector2(99, 37)],
+	[Vector2(3, -31), Vector2(-19, 101), Vector2(-27, 85), Vector2(-27, 91), Vector2(-27, 93)],
+	[Vector2(-27, -57), Vector2(-27, -55), Vector2(-1, -33), Vector2(-5, -37), Vector2(-7, -43), Vector2(-5, -49)]]
 
 static func place(farm: Node, slot: int, day: int) -> Vector2:
 	var ring: Array = POINTS[slot]
@@ -59,7 +60,7 @@ static func swing(row: Dictionary, index: int, level: int, mode: int) -> Diction
 	var gust := index % 3 == 1
 	var mid := 2950 + ZoneDepth.draw(row.seed, 3 + index, 551) + (750 if gust else 0)
 	var speed := MinigameSettings.speed_factor(mode)
-	var width := (510 + mini(level, 50) * 3) * MinigameSettings.sweet_factor(mode)
+	var width := (560 + mini(level, 50) * 3) * MinigameSettings.sweet_factor(mode)
 	return {"gust": gust, "mid": roundi(mid / speed), "width": roundi(width / speed)}
 
 static func caught(beat: Dictionary, ms: int) -> bool:

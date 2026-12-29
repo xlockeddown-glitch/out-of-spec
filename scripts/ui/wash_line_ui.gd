@@ -58,6 +58,7 @@ func start(slot: int, day: int) -> void:
 	_title.add_theme_font_size_override(&"font_size", 19 if small else 30)
 	_title.add_theme_color_override(&"font_color", PaperPanel.STAMP)
 	_goal = PaperPanel.label("", 15 if small else 20)
+	_goal.autowrap_mode = TextServer.AUTOWRAP_OFF
 	header.add_child(_goal)
 	_hint.add_theme_color_override(&"font_color", INK)
 	_hint.add_theme_font_size_override(&"font_size", 15 if small else 21)
