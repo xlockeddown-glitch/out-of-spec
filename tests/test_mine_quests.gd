@@ -710,8 +710,9 @@ func test_colony_mine_scene_draws_case_without_colliders_and_lists_mine_quests()
 	var case_node: Node3D = scene._depth_props.find_node(case_id)
 	if case_node == null or not case_node.visible:
 		problem = "ColonyMine depth 1 did not build a visible node for case %s." % case_id
-	elif _count_type(case_node, "MeshInstance3D") < 6 or case_node.get_node_or_null("CaseLatch") == null or _count_type(case_node, "Label3D") != 1:
-		problem = "Case node must draw crate meshes, CaseLatch, and a label."
+	elif _count_type(case_node, "MeshInstance3D") != 2 or _count_type(case_node, "Label3D") != 1 \
+			or not case_node.get_node_or_null("Specimen") is MeshInstance3D or not case_node.get_node_or_null("CaseLatch") is MeshInstance3D:
+		problem = "The colonist's case needs a modelled trunk, CaseLatch and a label."
 	elif _has_collision(case_node):
 		problem = "Colonist's case visual prop must have zero colliders."
 	else:

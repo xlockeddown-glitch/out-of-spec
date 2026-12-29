@@ -198,6 +198,18 @@ func test_colony_mine_scene_builds_with_mine_look_in_hub_and_depth_one() -> Stri
 	return problem
 
 
+func _specimen_problem(node: Node3D, kind: String) -> String:
+	var expected := Node3D.new()
+	ZoneDepthProps.DeepFindArt.find_art(expected, kind, -1)
+	var same: bool = _count_type(node, "MeshInstance3D") == expected.get_child_count()
+	for part: MeshInstance3D in expected.get_children():
+		var piece := node.get_node_or_null(NodePath(part.name)) as MeshInstance3D
+		if piece == null or not piece.visible or piece.mesh != part.mesh:
+			same = false
+	expected.free()
+	return "" if same else "Replaced the %s drawing." % kind
+
+
 func test_colony_mine_draws_lost_gear_and_robot_parts_with_their_own_look() -> String:
 	var saved: Dictionary = _save_state()
 	var held_days: float = GameClock.elapsed_days
@@ -207,11 +219,11 @@ func test_colony_mine_draws_lost_gear_and_robot_parts_with_their_own_look() -> S
 		var kinds: Array[String] = []
 		for find: Dictionary in MineDepth.layout(SEED, depth, candidate).get("finds", []):
 			kinds.append(str(find["kind"]))
-		if "lost_gear" in kinds and "robot_parts" in kinds:
+		if "lost_gear" in kinds and "robot_parts" in kinds and MineDepth.CASE in kinds:
 			day = candidate
 			break
 	if day < 0:
-		return "No day with both lost gear and robot parts to build."
+		return "No day with lost gear, a case and robot parts to build."
 	GameClock.elapsed_days = float(day - 1) + 0.25
 	GameState.world_seed = SEED
 	GameState.rover_zone = MineDepth.ZONE
@@ -223,11 +235,27 @@ func test_colony_mine_draws_lost_gear_and_robot_parts_with_their_own_look() -> S
 	var problem: String = ""
 	var seen: Dictionary = {}
 	var props: ZoneDepthProps = _props_of(scene)
-	if props == null:
-		problem = "Depth _depth_props is missing, null or empty."
+	if props == null or scene._seams.is_empty():
+		problem = "Missing depth props or seams."
+	else:
+		for seam: Dictionary in scene._seams:
+			var marker: Node3D = props.find_node(seam.id)
+			if marker == null:
+				problem = "Missing seam " + str(seam.id)
+				break
+			problem = _specimen_problem(marker, seam.kind)
+			if problem != "":
+				break
+			var toward: Vector3 = marker.position - TunnelRock.at(seam.cell)
+			var side := Vector2i(roundi(toward.x), roundi(toward.z))
+			if not is_equal_approx(toward.length(), TunnelRock.CELL_M * 0.5 - 0.45) \
+					or not HandMining._rock_at(TunnelRock.grid(), seam.cell + side) \
+					or not marker.basis.z.is_equal_approx(-toward.normalized()):
+				problem = "Seam %s moved away from its wall." % seam.id
+				break
 	for find: Dictionary in ZoneDepth.local_layout.get("finds", []):
 		var kind: String = str(find["kind"])
-		if props == null or (kind != "lost_gear" and kind != "robot_parts"):
+		if problem != "" or not kind in ["lost_gear", "robot_parts", MineDepth.CASE]:
 			continue
 		var node: Node3D = props.find_node(str(find["id"]))
 		if node == null:
@@ -247,16 +275,18 @@ func test_colony_mine_draws_lost_gear_and_robot_parts_with_their_own_look() -> S
 				var piece: MeshInstance3D = node.get_node_or_null(part) as MeshInstance3D
 				if piece == null or piece.mesh == null:
 					problem = "The robot parts heap has no %s." % part
+		else:
+			problem = _specimen_problem(node, kind)
 		if kind == "robot_parts" and problem == "":
 			problem = PropBounds.heap_problem(node, props.global_transform * TunnelRock.at(find["cell"]))
 		if problem != "":
 			break
-		if (not modelled and node.get_child_count() < 4) or _has_collision(node):
-			problem = "%s marker is not a plain primitive pile." % kind
+		if _has_collision(node):
+			problem = "%s marker added a collider." % kind
 			break
 		seen[kind] = true
-	if problem == "" and seen.size() < 2:
-		problem = "Built scene did not hold both kinds (%s)." % str(seen.keys())
+	if problem == "" and seen.size() < 3:
+		problem = "Built scene did not hold all three kinds (%s)." % str(seen.keys())
 	_free(scene)
 	GameClock.elapsed_days = held_days
 	_restore_state(saved)

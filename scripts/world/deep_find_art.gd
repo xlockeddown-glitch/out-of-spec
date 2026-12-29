@@ -1,6 +1,6 @@
 extends RefCounted
-## Field equipment and specimens shared by the seven caves. One cached mesh per
-## find, including its broken rock bed. The mine can lift it out in one piece.
+## Field equipment and specimens shared by the seven caves. Cache each specimen
+## with its broken rock bed. The colonist's case has a separate brass latch.
 
 const SHALE := Color("#504258")
 const SLATE := Color("#78647c")
@@ -22,7 +22,12 @@ const VEINS: Array[Color] = [Color("#a85c4a"), BRASS, SLATE, SNOW, PEACH, SAGE]
 
 
 static func find_art(parent: Node3D, kind: String, layer: int) -> void:
+	if kind == "robot_parts" and RobotArt.available(RobotArt.PARTS):
+		RobotArt.add_parts(parent)
+		return
 	RoundKit.node(parent, "Specimen", "deep_find/%s/%d" % [kind, layer], _find.bind(kind, layer))
+	if kind == MineDepth.CASE:
+		RoundKit.node(parent, "CaseLatch", "deep_case_latch", _latch, Vector3(0, 0.336, 0.218))
 
 
 static func _find(k: RoundKit, kind: String, layer: int) -> void:
@@ -35,7 +40,7 @@ static func _find(k: RoundKit, kind: String, layer: int) -> void:
 			_geode(k, VEINS[layer] if layer >= 0 and layer < VEINS.size() else LILAC)
 		"core", "deep_core", "sediment":
 			_core(k, kind, BANDS[layer] if layer >= 0 and layer < BANDS.size() else CLAY)
-		"scrap", "probe", "case", "gear":
+		"scrap", "probe", "case", "gear", MineDepth.CASE, "lost_gear", "robot_parts":
 			_salvage(k, kind)
 		_:
 			_sample(k, kind)
@@ -169,6 +174,11 @@ static func _sample(k: RoundKit, kind: String) -> void:
 	if kind == "brine":
 		# A bail on the side of the salt bottle.
 		k.tube([Vector3(0.076, 0.439, 0), Vector3(0.215, 0.414, 0), Vector3(0.268, 0.32, 0), Vector3(0.174, 0.213, 0)], 0.028, LEATHER)
+	elif kind == ZoneHazards.SAMPLE:
+		# A little valve wheel on the gas bottle.
+		k.rod(Vector3(0, top, 0), Vector3(0, top + 0.13, 0), 0.032, IRON)
+		k.ring(0.128, 0.026, CLAY, Vector3(0, top + 0.12, 0))
+		k.rod(Vector3(-0.128, top + 0.12, 0), Vector3(0.128, top + 0.12, 0), 0.021, CLAY)
 	elif bulb:
 		k.ball(Vector3(0.119, 0.102, 0.119), SNOW, Vector3(0, top + 0.09, 0), Vector3.ZERO, 10, RoundKit.GLASS)
 	elif not liquid and not dust:
@@ -179,9 +189,36 @@ static func _sample(k: RoundKit, kind: String) -> void:
 	k.frame = Transform3D.IDENTITY
 
 
+static func _latch(k: RoundKit) -> void:
+	k.box(Vector3(0.138, 0.13, 0.045), BRASS, Vector3.ZERO, Vector3.ZERO, 0.02)
+	k.ball(Vector3(0.055, 0.055, 0.032), CREAM, Vector3(0, -0.014, 0.024), Vector3.ZERO, 8)
+
+
 static func _salvage(k: RoundKit, kind: String) -> void:
 	_stone(k, Vector3.ZERO, Vector3(0.74, 0.151, 0.64), SLATE)
 	match kind:
+		MineDepth.CASE:
+			# A banded trunk with a rolled lid.
+			k.box(Vector3(0.66, 0.24, 0.42), LEATHER, Vector3(0, 0.217, 0), Vector3.ZERO, 0.06)
+			k.can(0.214, 0.214, 0.66, CLAY, Vector3(0.33, 0.314, 0), Vector3(0, 0, 90), 16)
+			for x: float in [-0.212, 0.212]:
+				k.can(0.225, 0.225, 0.05, IRON, Vector3(x + 0.025, 0.314, 0), Vector3(0, 0, 90), 16)
+		"lost_gear":
+			# A trail pack with its bedroll still strapped on.
+			k.frame = RoundKit.pose(Vector3(0, 0.329, 0), Vector3(-8, 12, 8))
+			k.box(Vector3(0.398, 0.472, 0.294), SAGE, Vector3.ZERO, Vector3.ZERO, 0.112, 0.082)
+			k.box(Vector3(0.313, 0.217, 0.13), LEATHER, Vector3(0, -0.06, 0.142), Vector3.ZERO, 0.06)
+			k.can(0.103, 0.103, 0.556, PEACH, Vector3(0.278, 0.25, 0), Vector3(0, 0, 90))
+			for x: float in [-0.114, 0.114]:
+				k.can(0.112, 0.112, 0.045, LEATHER, Vector3(x + 0.0225, 0.25, 0), Vector3(0, 0, 90))
+				k.rod(Vector3(x, 0.25, 0.093), Vector3(x, 0, 0.155), 0.021, LEATHER)
+			k.frame = Transform3D.IDENTITY
+		"robot_parts":
+			# When the heap model is missing, leave a broken arm and one eye.
+			k.ball(Vector3(0.45, 0.37, 0.39), CREAM, Vector3(-0.07, 0.26, 0))
+			k.can(0.095, 0.086, 0.086, BLUE, Vector3(-0.07, 0.28, 0.18), Vector3(90, 0, 0))
+			k.rod(Vector3(0.14, 0.115, 0.12), Vector3(0.272, 0.419, -0.08), 0.06, IRON)
+			k.ball(Vector3.ONE * 0.172, BRASS, Vector3(0.272, 0.419, -0.08))
 		"probe":
 			k.rod(Vector3(-0.1, 0.09, 0), Vector3(0.118, 0.55, 0), 0.068, BRASS)
 			k.ball(Vector3(0.28, 0.227, 0.26), CREAM, Vector3(0.1, 0.493, 0), Vector3.ZERO, 12)
