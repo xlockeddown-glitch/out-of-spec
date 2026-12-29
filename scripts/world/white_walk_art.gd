@@ -512,19 +512,20 @@ static func _rope_stake(st: SurfaceTool, p: Vector3, leg: int, first: bool, last
 		Snow.puff(st, Vector3(17.50, 0.16, p.z), Vector3(0.96, 0.80, 1.78), SNOW)
 
 
-## Replaces Snow.banks with rounder half-buried west boulders (exact ROCK at x < -17, y > 0.5),
-## softer tumbled south ice blocks (exact ICE at z > 17, y > 0.3), and smooth east snowbanks
-## (exact SNOW at x > 17, y > 0.9).
+## The rope's snowbanks: round west boulders (exact ROCK at x < -17, y > 0.5), tumbled south ice
+## (exact ICE at z > 17, y > 0.3) and low east drifts (exact SNOW at x > 17, y > 0.9).
 static func draw_rope_banks(st: SurfaceTool) -> void:
-	# West leg (x < -17): varied half-buried rounded slate boulders with nestled snow pillows.
+	# West leg (x < -17): round boulders sunk in the slope, each with a snow cap, a small neighbor and snow banked at the foot.
 	for k: int in 3:
 		var z: float = [-7.4, 1.7, 10.0][k]
-		var bh: float = [0.84, 0.96, 0.80][k]
-		var tilt := Basis(Vector3.UP, (k - 1) * 0.20) * Basis(Vector3.BACK, 0.10 * (1 if k % 2 == 0 else -1))
-		P.lump(st, Vector3(-17.65, 0.38, z), Vector3(0.84, bh, 1.44), P.ROCK, 0.82, tilt)
-		Snow.puff(st, Vector3(-17.60, 0.34 + bh * 0.42, z - 0.10), Vector3(0.72, 0.34, 1.14), SNOW, tilt)
-		Snow.puff(st, Vector3(-17.56, 0.28, z + 0.82), Vector3(0.64, 0.56, 0.76), P.ROCK, Basis(Vector3.UP, (k - 1) * 0.25))
-		Snow.puff(st, Vector3(-17.52, 0.50, z + 0.78), Vector3(0.46, 0.22, 0.52), SNOW_SHADE)
+		var big: float = [0.70, 0.78, 0.66][k]
+		var at := Vector3(-18.0, _snow_at(-18.0, z)[0] - 0.20, z)
+		_boulder(st, at, Vector3(big * 1.08, big * 0.95, big * 1.24), 14, k * 1.9)
+		var near := Vector3(-17.62, 0.0, z + big * 1.12 + 0.24)
+		near.y = _snow_at(near.x, near.z)[0] - 0.10
+		lathe(st, [Vector2(0, -0.6), Vector2(0.98, -0.1), Vector2(0.88, 0.48), Vector2(0.5, 0.86), Vector2(0, 0.98)] as Array[Vector2],
+			[P.ROCK] as Array[Color], near, Basis.from_scale(Vector3(0.38, 0.36, 0.42)), 11, 0.04, k)
+		_snow_mound(st, Vector2(-17.50, z + 0.34), Vector2(0.49, 1.30), 0.40, 14, [0.60] as Array[float])
 	# South leg (z > 17): soft rounded tumbled ice blocks of varied height with snow nestled in hollows.
 	for gx: float in [-9.8, -1.2, 10.3]:
 		for i: int in 3:
@@ -535,10 +536,97 @@ static func draw_rope_banks(st: SurfaceTool) -> void:
 			P.lump(st, at, Vector3(w, ih, 0.96), ICE, 0.76, turn)
 			Snow.puff(st, at + turn.y * (ih * 0.42) + Vector3(0.0, 0.02, -0.04),
 				Vector3(w * 0.84, 0.22, 0.82), SNOW if i != 1 else SNOW_SHADE, turn)
-	# East leg (x > 17): smooth, plump wind-sculpted snowbanks with a gentle rolling crest.
+	# East leg (x > 17): low, broad drifts that rise out of the ground and take its tints at the edge.
 	for k: int in 3:
-		var z: float = [9.4, 0.4, -9.3][k]
-		var sh: float = [1.66, 1.84, 1.60][k]
-		var turn := Basis(Vector3.UP, 0.08 * (k - 1))
-		P.lump(st, Vector3(18.60, 0.34, z), Vector3(2.44, sh, 4.55), SNOW, 0.94, turn)
-		P.lump(st, Vector3(18.12, 0.28, z - 1.44), Vector3(1.62, 1.06, 3.65), SNOW, 0.92, turn)
+		_snow_mound(st, Vector2(19.25, [8.7, -0.3, -10.0][k]), Vector2(2.12, [3.5, 3.8, 3.3][k]),
+			[0.50, 0.55, 0.48][k], 22, [0.18, 0.38, 0.58, 0.78, 0.92] as Array[float])
+
+
+## Height and tint of the snow beyond the way, as WhiteWalkRoom._snow() draws it: worked out at the corners
+## of its wide triangles and evened out between them, so that a mound's edge meets the drawn ground.
+static func _snow_at(x: float, z: float) -> Array:
+	var col: int = _snow_line(x, 2)
+	var row: int = _snow_line(z, 1)
+	var across := Vector2(_snow_axis(col), _snow_axis(col + 2))
+	var along := Vector2(_snow_axis(row), _snow_axis(row + 1))
+	var u: float = inverse_lerp(across.x, across.y, x)
+	var v: float = inverse_lerp(along.x, along.y, z)
+	var east: Array = _snow_corner(across.y, along.x)
+	var south: Array = _snow_corner(across.x, along.y)
+	var last: Array = _snow_corner(across.x, along.x)
+	if u + v > 1.0:
+		last = _snow_corner(across.y, along.y)
+		u = 1.0 - u
+		v = 1.0 - v
+		var swap: Array = east
+		east = south
+		south = swap
+	return [last[0] + (east[0] - last[0]) * u + (south[0] - last[0]) * v,
+		last[1] + (east[1] - last[1]) * u + (south[1] - last[1]) * v]
+
+
+## The grid of WhiteWalkRoom._snow(): even near the way, wider far out.
+static func _snow_axis(i: int) -> float:
+	return i * 0.5 + signi(i) * pow(maxi(0, absi(i) - 36), 2) * 0.56
+
+
+static func _snow_line(at: float, step: int) -> int:
+	var i: int = floori(at * 2.0 / step) * step
+	while _snow_axis(i) > at:
+		i -= step
+	while _snow_axis(i + step) <= at:
+		i += step
+	return i
+
+
+static func _snow_corner(x: float, z: float) -> Array:
+	var wind: float = z + 0.23 * x + sin(x * 0.41 + z * 0.27)
+	var y: float = (2.4 + 0.55 * sin(wind) + 0.52 * cos(x * 0.7)) * smoothstep(16.5, 19.6, maxf(-x, -z))
+	y += (0.57 + 0.23 * sin(wind)) * smoothstep(16.6, 18.4, maxf(x, z))
+	var ripples: float = WhiteWalkRoom._ridge(fposmod(wind + 3, 4.8) - 3) * (0.48 + 0.18 * sin(0.7 * x + z))
+	ripples += 0.32 * WhiteWalkRoom._ridge(fposmod(wind - 0.38 * x + 3, 6) - 3) * smoothstep(-1, 1, sin(x * 0.4))
+	return [y, ICE.lerp(SNOW, clampf(0.46 + ripples * 0.95 + y * 0.06 + sin(wind * 1.4) * 0.12, 0.0, 1.0))]
+
+
+## A closed mound on the slope. Its height and tint fade into the ground, and its rim is tucked under.
+static func _snow_mound(st: SurfaceTool, at: Vector2, half: Vector2, high: float, sides: int, rings: Array[float]) -> void:
+	var tip := Vector3(at.x, _snow_at(at.x, at.y)[0] + high, at.y)
+	var points: Array[PackedVector3Array] = []
+	var tints: Array[PackedColorArray] = []
+	for r: float in rings + ([1.0] as Array[float]):
+		var ring := PackedVector3Array()
+		var paint := PackedColorArray()
+		for i: int in sides:
+			var a: float = TAU * i / sides
+			var reach: float = r * (0.95 + 0.05 * sin(2.0 * a + at.y))
+			var x: float = at.x + cos(a) * half.x * reach
+			var z: float = at.y + sin(a) * half.y * reach
+			var lift: float = high * pow(1.0 - r * r, 2) if r < 1.0 else -0.07
+			var ground: Array = _snow_at(x, z)
+			ring.append(Vector3(x, ground[0] + lift, z))
+			paint.append(SNOW if r < 0.2 else SNOW.lerp(ground[1], smoothstep(0.2, 0.85, r)))
+		points.append(ring)
+		tints.append(paint)
+	var under := Vector3(at.x, -0.6, at.y)
+	var last: int = points.size() - 1
+	for i: int in sides:
+		var j: int = (i + 1) % sides
+		_blend(st, [points[0][i], points[0][j], tip], [tints[0][i], tints[0][j], SNOW])
+		for k: int in last:
+			_blend(st, [points[k + 1][i], points[k + 1][j], points[k][j]], [tints[k + 1][i], tints[k + 1][j], tints[k][j]])
+			_blend(st, [points[k + 1][i], points[k][j], points[k][i]], [tints[k + 1][i], tints[k][j], tints[k][i]])
+		_blend(st, [under, points[last][j], points[last][i]], [tints[last][i], tints[last][j], tints[last][i]])
+
+
+static func _blend(st: SurfaceTool, corners: Array[Vector3], tints: Array[Color]) -> void:
+	for i: int in 3:
+		st.set_color(tints[i])
+		st.add_vertex(corners[i])
+
+
+## A round stone with snow lying on top.
+static func _boulder(st: SurfaceTool, at: Vector3, size: Vector3, sides: int, seed_v: float) -> void:
+	lathe(st, [Vector2(0, -0.8), Vector2(1, 0.0), Vector2(0.88, 0.50), Vector2(0.52, 0.84), Vector2(0, 0.96)] as Array[Vector2],
+		[P.ROCK] as Array[Color], at, Basis.from_scale(size), sides, 0.05, seed_v)
+	lathe(st, [Vector2(0, 0.50), Vector2(0.72, 0.64), Vector2(0.52, 1.0), Vector2(0, 1.12)] as Array[Vector2],
+		[SNOW_SHADE, SNOW] as Array[Color], at + Vector3(-0.22, 0, -0.10) * size, Basis.from_scale(size), sides, 0.10, seed_v)
