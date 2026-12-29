@@ -11550,8 +11550,9 @@ func forget_place(player_id: String) -> void:
 	# once they have no place they read at depth 0, so the time offline is never dosed at a depth rate.
 	_fold_moon_dose(player_id, ZonePresence.FARM, 0)
 	player_places.erase(player_id)
-	# A confirmed visit keeps the walk back to the door for the first farm report on rejoin.
-	if was != ZonePresence.DOME:
+	# A confirmed visit keeps the walk back to the door for the first farm report on rejoin,
+	# also when they drop again before that report. An entry never confirmed does not.
+	if was != ZonePresence.DOME and (was != "" or transit_place == ZonePresence.DOME):
 		dome_on_foot.erase(player_id)
 	_in_transit.erase(player_id)
 	_belt_miss_at.erase(player_id)

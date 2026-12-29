@@ -179,6 +179,9 @@ func test_guest_rejoins_on_foot_after_walking_into_the_dome() -> String:
 		guest.leave()
 		if not _both(func() -> bool: return who not in _host_end.players) or farm.player_places.has(who) or farm.walkers_node.is_out(who):
 			return "The guest did not leave the farm."
+		farm.forget_place(who)  # dropped again before their first report
+		if not farm.dome_on_foot.get(who, false):
+			return "A second drop cost the guest their walk back."
 		var sync := _watch(back)
 		back.join(LOCAL, _host_end.port())
 		if not _both(func() -> bool: return sync.has_farm()) or back.commands.state.local_player_id != who:
