@@ -35,7 +35,6 @@ func test_tube_seams_match_the_old_draw() -> String:
 
 func test_mine_seams_keep_the_passage_rules() -> String:
 	var seen_plan: Dictionary = {}
-	var short: int = 0
 	for seed_id: int in 200:
 		for depth: int in range(1, MineDepth.MAX_DEPTH + 1):
 			for day: int in DAYS:
@@ -50,12 +49,9 @@ func test_mine_seams_keep_the_passage_rules() -> String:
 				if depth > 1:
 					var fallback: Dictionary = MineDepth.layout_on(MineDepth.old_floor(base), base, depth, day)
 					var old: Array[Dictionary] = HandMining._mine_seams(fallback, base)
-					short += int(old.size() < 3)
 					why = _seams_ok(seed_id, depth, day, fallback, old)
 					if why != "":
 						return "Fallback " + why
-	if short != 18:
-		return "%d of 3000 fallback floors drew fewer than three seams" % short
 	if seen_plan.size() != MinePlans.PLANS.size():
 		return "Saw %d plans" % seen_plan.size()
 	return ""
@@ -70,7 +66,7 @@ func test_shoring_does_not_move_a_seam() -> String:
 
 func _seams_ok(seed_id: int, depth: int, day: int, layout: Dictionary, seams: Array[Dictionary]) -> String:
 	var where: String = "%d/%d/%d" % [seed_id, depth, day]
-	if seams.size() != 3 and not (depth == 6 and not layout.has("plan") and seams.size() == 2):
+	if seams.size() != 3 and not (depth == MineDepth.MAX_DEPTH and not layout.has("plan") and seams.size() == 2):
 		return "%d seams at %s" % [seams.size(), where]
 	var grid: PackedStringArray = layout.grid
 	var walls: Array[Vector2i] = []
@@ -92,6 +88,16 @@ func _seams_ok(seed_id: int, depth: int, day: int, layout: Dictionary, seams: Ar
 	for index: int in layout.rooms.size():
 		keep_clear.append(layout.mouths[index])
 		keep_clear.append(layout.mouths[index] + MineDepth.across_of(layout, index))
+	# On a short floor check every possible triple, including placements that move both picks.
+	if seams.size() < 3:
+		var options: Array[Vector2i] = []
+		for cell: Vector2i in open:
+			if _fits(layout, cell, ban, keep_clear):
+				for a: Vector2i in options:
+					for b: Vector2i in options:
+						if a.distance_squared_to(b) > 2 and a.distance_squared_to(cell) > 2 and b.distance_squared_to(cell) > 2:
+							return "Three seams fit at %s: %s, %s, %s" % [where, a, b, cell]
+				options.append(cell)
 	for index: int in seams.size():
 		var seam: Dictionary = seams[index]
 		var cell: Vector2i = seam.cell
@@ -100,17 +106,22 @@ func _seams_ok(seed_id: int, depth: int, day: int, layout: Dictionary, seams: Ar
 		var want: String = "stone_seam" if index < 2 else RARE[depth]
 		if seam.node.id != want:
 			return "Expected %s at %s" % [want, where]
-		if not open.has(cell) or ban.has(cell) or MineDepth.pocket_in_reach(layout, TunnelRock.at_in(grid, cell)):
+		if not open.has(cell) or not _fits(layout, cell, ban, keep_clear):
 			return "Bad cell %s at %s" % [cell, where]
-		for room: Rect2i in layout.rooms:
-			if room.has_point(cell):
-				return "In a room at %s" % where
-		for other: Vector2i in keep_clear:
-			if cell.distance_squared_to(other) <= 2:
-				return "Neighbors at %s" % where
 		keep_clear.append(cell)
-		var horizontal: String = grid[cell.y][cell.x - 1] + grid[cell.y][cell.x + 1]
-		var vertical: String = grid[cell.y - 1][cell.x] + grid[cell.y + 1][cell.x]
-		if horizontal == "##" or vertical == "##" or horizontal + vertical == "....":
-			return "Wrong passage width or missing rock at %s" % where
 	return ""
+
+
+func _fits(layout: Dictionary, cell: Vector2i, ban: Dictionary, keep_clear: Array[Vector2i]) -> bool:
+	var grid: PackedStringArray = layout.grid
+	if ban.has(cell) or MineDepth.pocket_in_reach(layout, TunnelRock.at_in(grid, cell)):
+		return false
+	for room: Rect2i in layout.rooms:
+		if room.has_point(cell):
+			return false
+	for other: Vector2i in keep_clear:
+		if cell.distance_squared_to(other) <= 2:
+			return false
+	var horizontal: String = grid[cell.y][cell.x - 1] + grid[cell.y][cell.x + 1]
+	var vertical: String = grid[cell.y - 1][cell.x] + grid[cell.y + 1][cell.x]
+	return horizontal != "##" and vertical != "##" and horizontal + vertical != "...."

@@ -457,7 +457,7 @@ func test_seams_pay_once_at_each_depth_and_count_for_bram() -> String:
 	farm.update_quests()
 	QuestEngine.accept_offer(farm, BuiltWheels.ore_run(), who)
 	var mined: int = 0
-	for depth: int in range(1, 7):
+	for depth: int in range(1, MineDepth.MAX_DEPTH + 1):
 		_below(farm, depth, ZoneDepth.start_transform().origin)
 		var layout: Dictionary = MineDepth.layout(farm.world_seed, depth, day)
 		var seams: Array[Dictionary] = HandMining.zone_seams(ZONE, farm.world_seed, depth, day)
@@ -486,7 +486,7 @@ func test_seams_pay_once_at_each_depth_and_count_for_bram() -> String:
 				return _end_with("Two seams should open Bram's gate")
 			if mined == 5 and not QuestEngine.is_done(farm, "brams_ore_run", who):
 				return _end_with("Five seams should finish Bram's Ore Run")
-	return _end_with("" if mined == 18 else "Missing deposits")
+	return _end_with("" if mined == 3 * MineDepth.MAX_DEPTH else "Missing deposits")
 
 
 func test_seam_requires_the_walker_here_today_with_a_pick() -> String:
@@ -902,6 +902,7 @@ func test_a_late_friend_and_a_returning_one_see_what_is_mined() -> String:
 	var walkers: Node = _walkers(host)
 	host.commands.walkers = walkers
 	var farm: Node = walkers.farm
+	farm.set_world_seed(424242)
 	var day: int = GameClock.get_day_index()
 	var grid: PackedStringArray = MineDepth.layout(farm.world_seed, 1, day).grid
 	var seams: Array[Dictionary] = HandMining.zone_seams(ZONE, farm.world_seed, 1, day)
@@ -928,8 +929,13 @@ func test_a_late_friend_and_a_returning_one_see_what_is_mined() -> String:
 		if reply != "" or not came or seen.size() != index + 1 or seams[index].id not in seen:
 			problem = "Join %d: '%s', came %s, saw %s" % [index, reply, came, seen]
 			break
+		var copy: Node = guest.commands.state
+		var drawn: Array[Dictionary] = HandMining.zone_seams(copy.rover_zone, copy.world_seed, copy.rover_depth, GameClock.get_day_index())
+		if drawn != seams:
+			problem = "Join %d: guest seams %s differ from the host's %s" % [index, drawn, seams]
+			break
 		var stone: int = farm.stone
-		var got: Array = _request(guest, &"take_find", [seams[index].id, day])
+		var got: Array = _request(guest, &"take_find", [drawn[index].id, day])
 		if not _until(func() -> bool: return not got.is_empty()) or got[0] == "" or farm.stone != stone:
 			problem = "Join %d: a mined seam paid the friend: %s" % [index, got]
 			break
