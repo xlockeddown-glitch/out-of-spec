@@ -197,6 +197,7 @@ func test_guest_sees_knock_stones_once_per_change() -> String:
 		host.bot_baths = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0] } }
 		host.wash_lines = {"day": GameClock.get_day_index(), "done": {GameState.HOST_PLAYER_ID: [1, 2]}}
 		host.wobble_stacks = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 2] } }
+		host.puff_boats = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 1] } }
 		host.egg_runs = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 2] } }
 		host.mug_trays = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [1, 2] } }
 		host.knock_stones = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 3] } }
@@ -229,6 +230,8 @@ func test_guest_sees_knock_stones_once_per_change() -> String:
 				return "Guest needs both lines and one signal after update %d." % (i + 1)
 			if guest.wobble_stacks != host.wobble_stacks or counts.get("wobble_stacks_changed", 0) != 1:
 				return "Guest needs both stacks and one signal."
+			if guest.puff_boats != host.puff_boats or counts.get("puff_boats_changed", 0) != 1:
+				return "Guest needs both boats and one signal."
 			if guest.egg_runs != host.egg_runs or counts.get("egg_runs_changed", 0) != 1:
 				return "Guest needs both nests and one signal after update %d." % (i + 1)
 			if guest.mug_trays != host.mug_trays or counts.get("mug_trays_changed", 0) != 1:

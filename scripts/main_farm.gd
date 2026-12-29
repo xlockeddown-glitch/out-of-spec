@@ -217,6 +217,7 @@ var _rabbits: RabbitCrossingView
 var _dew: DewTraysView
 var _pollen: PollenPuffsView
 var _wash: WashLineView
+var _boats: PuffBoatView
 var _sand: OldShapesView
 var _forage: ForageView
 var _glints: PickupGlint
@@ -587,6 +588,8 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(_pollen)
 	_wash = WashLineView.new()
 	$WorldView/WorldViewport/World.add_child(_wash)
+	_boats = PuffBoatView.new()
+	$WorldView/WorldViewport/World.add_child(_boats)
 	$WorldView/WorldViewport/World/Sun.daylight_changed.connect(_forage.refresh)
 	var stone_view := StonePiecesView.new()
 	stone_view.name = "StonePieces"
@@ -708,12 +711,12 @@ func _ready() -> void:
 	_gnats.can_show = _hud.is_visible_in_tree
 	$WorldView/WorldViewport/World.add_child(_gnats)
 	# The views have already connected, so the batch sees the same rows as the drawings.
-	var capacity := 3 + CoreHalves.COUNT + FrostZippers.COUNT + AsteriskSays.COUNT + LinsDisplay.COUNT + GritSieve.COUNT + SayAgainChet.COUNT + RabbitCrossing.COUNT + DewTrays.COUNT + PollenPuffs.COUNT + WashLine.COUNT + EggRuns.COUNT + MugTrays.COUNT + KnockStones.COUNT + SurveyNails.COUNT + BottleView.Rules.HOURS.size() + SkipRound.View.Rules.COUNT + GnatView.TIPS.size()
+	var capacity := 3 + CoreHalves.COUNT + FrostZippers.COUNT + AsteriskSays.COUNT + LinsDisplay.COUNT + GritSieve.COUNT + SayAgainChet.COUNT + RabbitCrossing.COUNT + DewTrays.COUNT + PollenPuffs.COUNT + WashLine.COUNT + PuffBoat.COUNT + EggRuns.COUNT + MugTrays.COUNT + KnockStones.COUNT + SurveyNails.COUNT + BottleView.Rules.HOURS.size() + SkipRound.View.Rules.COUNT + GnatView.TIPS.size()
 	for spec: Dictionary in Forage.KINDS.values():
 		capacity += spec.spots
 	_glints = PickupGlint.new(capacity, _show_pickups)
 	$WorldView/WorldViewport/World.add_child(_glints)
-	for changed: Signal in [GameState.core_halves_changed,GameState.frost_zippers_changed, GameState.asterisk_says_changed, GameState.lins_display_changed, GameState.grit_sieve_changed, GameState.say_again_chet_changed, GameState.rabbit_crossings_changed, GameState.dew_trays_changed, GameState.pollen_puffs_changed, GameState.wash_lines_changed, GameState.egg_runs_changed, GameState.mug_trays_changed, GameState.knock_stones_changed, GameState.old_shapes_changed, GameState.forage_changed, GameState.nails_changed, GameState.bottles_changed,
+	for changed: Signal in [GameState.core_halves_changed,GameState.frost_zippers_changed, GameState.asterisk_says_changed, GameState.lins_display_changed, GameState.grit_sieve_changed, GameState.say_again_chet_changed, GameState.rabbit_crossings_changed, GameState.dew_trays_changed, GameState.pollen_puffs_changed, GameState.wash_lines_changed, GameState.puff_boats_changed, GameState.egg_runs_changed, GameState.mug_trays_changed, GameState.knock_stones_changed, GameState.old_shapes_changed, GameState.forage_changed, GameState.nails_changed, GameState.bottles_changed,
 			GameState.skipping_changed, GameState.gnats_changed]:
 		changed.connect(_glints.refresh)
 	_umbra_sun_card.pings = PingMarkers.make(ZonePresence.FARM, 0, _world_camera, _walkers.pet_target)
@@ -1251,7 +1254,7 @@ func _farm_target() -> Dictionary:
 		if not stone.is_empty() and not _rover_nearer_than(_away_m(stone), true) and (find.is_empty() or _away_m(stone) < _away_m(find)):
 			find = stone
 		# The kite rack is offered after the finds, so a stand beside it would hide it: the nearer wins.
-		for stand: Dictionary in [_mugs.target() if _mugs else {}, _eggs.target() if _eggs else {}, _cores.target() if _cores else {}, _frost.target() if _frost else {}, _asterisk.target() if _asterisk else {}, _display.target() if _display else {}, _grit.target() if _grit else {}, _radios.target() if _radios else {}, _rabbits.target() if _rabbits else {}, _dew.target() if _dew else {}, _pollen.target() if _pollen else {}, _wash.target() if _wash else {}]:
+		for stand: Dictionary in [_mugs.target() if _mugs else {}, _eggs.target() if _eggs else {}, _cores.target() if _cores else {}, _frost.target() if _frost else {}, _asterisk.target() if _asterisk else {}, _display.target() if _display else {}, _grit.target() if _grit else {}, _radios.target() if _radios else {}, _rabbits.target() if _rabbits else {}, _dew.target() if _dew else {}, _pollen.target() if _pollen else {}, _wash.target() if _wash else {}, _boats.target() if _boats else {}]:
 			var kite_rack: Dictionary = _kites.target() if not stand.is_empty() and _kites != null else {}
 			if not stand.is_empty() and (kite_rack.is_empty() or _away_m(stand) < _away_m(kite_rack)) \
 					and not _rover_nearer_than(_away_m(stand), true) and (find.is_empty() or _away_m(stand) < _away_m(find)) \
@@ -2512,6 +2515,9 @@ func _show_pickups(signs: PickupGlint) -> void:
 	for slot: int in _wash.left:
 		var point := _wash.left[slot]
 		signs.mark(ForageView._ground(point), foot, _pickup_target.get("wash") == slot, false, ForageView.lean(point))
+	for slot: int in _boats.left:
+		var point := _boats.left[slot]
+		signs.mark(ForageView._ground(point), foot, _pickup_target.get("puff") == slot, false, ForageView.lean(point))
 	for slot: int in _eggs.left:
 		var point := _eggs.left[slot]
 		signs.mark(ForageView._ground(point), foot, _pickup_target.get("egg") == slot, false, ForageView.lean(point))
@@ -2554,7 +2560,7 @@ func _show_pickups(signs: PickupGlint) -> void:
 func _chosen_pickup(verb: Dictionary) -> Array:
 	var bottle: int = _bottles.target() if _bottles != null else -1
 	var stone: int = _skipping.beach.target().get("slot", -1) if _skipping != null else -1
-	return [verb.get("core"), verb.get("frost"), verb.get("asterisk"), verb.get("display"), verb.get("grit"), verb.get("radio"), verb.get("rabbit"), verb.get("dew"), verb.get("pollen"), verb.get("wash"), verb.get("egg"), verb.get("mug"), verb.get("knock"), verb.get("shape"), verb.get("forage"), verb.get("nails"), verb.get("gnat"), bottle, stone]
+	return [verb.get("core"), verb.get("frost"), verb.get("asterisk"), verb.get("display"), verb.get("grit"), verb.get("radio"), verb.get("rabbit"), verb.get("dew"), verb.get("pollen"), verb.get("wash"), verb.get("puff"), verb.get("egg"), verb.get("mug"), verb.get("knock"), verb.get("shape"), verb.get("forage"), verb.get("nails"), verb.get("gnat"), bottle, stone]
 
 
 ## Folding the labels leaves every action on its own key.
@@ -3829,7 +3835,7 @@ func _use_tool(target: Dictionary) -> bool:
 
 
 func _gather_target(use: Dictionary) -> bool:
-	return use.has("forage") or use.has("shape") or use.has("knock") or use.has("mug") or use.has("wash") or use.has("egg") or use.has("core") or use.has("frost") or use.has("asterisk") or use.has("display") or use.has("grit") or use.has("radio") or use.has("rabbit") or use.has("dew") or use.has("pollen") or use.has("snow")
+	return use.has("forage") or use.has("shape") or use.has("knock") or use.has("mug") or use.has("wash") or use.has("egg") or use.has("core") or use.has("frost") or use.has("asterisk") or use.has("display") or use.has("grit") or use.has("radio") or use.has("rabbit") or use.has("dew") or use.has("pollen") or use.has("puff") or use.has("snow")
 
 
 func _pick_forage() -> void:
@@ -3837,8 +3843,8 @@ func _pick_forage() -> void:
 	if use.has("snow"):
 		_snow.use(use)
 		return
-	if use.has("shape") or use.has("knock") or use.has("mug") or use.has("wash") or use.has("egg") or use.has("core") or use.has("frost") or use.has("asterisk") or use.has("display") or use.has("grit") or use.has("radio") or use.has("rabbit") or use.has("dew") or use.has("pollen"):
-		var page: GatherPanel = (CoreHalvesUI.new() if use.has("core") else FrostZippersUI.new() if use.has("frost") else AsteriskSaysUI.new() if use.has("asterisk") else LinsDisplayUI.new() if use.has("display") else GritSieveUI.new() if use.has("grit") else SayAgainChetUI.new() if use.has("radio") else RabbitCrossingUI.new() if use.has("rabbit") else DewTraysUI.new() if use.has("dew") else PollenPuffsUI.new() if use.has("pollen") else WashLineUI.new() if use.has("wash") else EggUI.new() if use.has("egg") else MugUI.new() if use.has("mug") else KnockUI.new() if use.has("knock") else ShapeUI.new())
+	if use.has("shape") or use.has("knock") or use.has("mug") or use.has("wash") or use.has("egg") or use.has("core") or use.has("frost") or use.has("asterisk") or use.has("display") or use.has("grit") or use.has("radio") or use.has("rabbit") or use.has("dew") or use.has("pollen") or use.has("puff"):
+		var page: GatherPanel = (CoreHalvesUI.new() if use.has("core") else FrostZippersUI.new() if use.has("frost") else AsteriskSaysUI.new() if use.has("asterisk") else LinsDisplayUI.new() if use.has("display") else GritSieveUI.new() if use.has("grit") else SayAgainChetUI.new() if use.has("radio") else RabbitCrossingUI.new() if use.has("rabbit") else DewTraysUI.new() if use.has("dew") else PollenPuffsUI.new() if use.has("pollen") else WashLineUI.new() if use.has("wash") else PuffBoatUI.new() if use.has("puff") else EggUI.new() if use.has("egg") else MugUI.new() if use.has("mug") else KnockUI.new() if use.has("knock") else ShapeUI.new())
 		_hover_hint.get_parent().add_child(page)
 		if _hover_hint.visible:
 			_hover_hint.hide()
@@ -3863,6 +3869,8 @@ func _pick_forage() -> void:
 			page.start(_pollen, use.pollen, _own_walker() as Walker)
 		elif page is WashLineUI:
 			page.start(use.wash, _wash.day)
+		elif page is PuffBoatUI:
+			page.start(use.puff, _boats.day)
 		elif page is EggUI:
 			page.start(use.egg, _eggs.day)
 		elif page is MugUI:

@@ -49,6 +49,7 @@ signal pollen_puffs_changed
 signal bot_baths_changed
 signal wash_lines_changed
 signal wobble_stacks_changed
+signal puff_boats_changed
 signal old_shapes_changed
 signal crockery_changed
 signal nails_changed
@@ -715,6 +716,9 @@ var _wash_answers: Dictionary[String, Dictionary] = {}
 var wobble_stacks: Dictionary = {}
 var _stack_turns: Dictionary[String, Dictionary] = {}
 var _stack_answers: Dictionary[String, Dictionary] = {}
+var puff_boats: Dictionary = {}
+var _puff_turns: Dictionary[String, Dictionary] = {}
+var _puff_answers: Dictionary[String, Dictionary] = {}
 var old_shapes: Dictionary = {}
 var _brushing: Dictionary[String, Dictionary] = {}
 var crockery: Dictionary = {}
@@ -2310,6 +2314,7 @@ func set_world_seed(p_seed: int) -> void:
 			bath_cancel(_bath_turns[who].ticket, who)
 		_wash_turns.clear()
 		_stack_turns.clear()
+		_puff_turns.clear()
 		_knock_answers.clear()
 		_mug_answers.clear()
 		_egg_answers.clear()
@@ -2326,6 +2331,7 @@ func set_world_seed(p_seed: int) -> void:
 		_bath_answers.clear()
 		_wash_answers.clear()
 		_stack_answers.clear()
+		_puff_answers.clear()
 		# Today's trays come from the seed, so what was mended today goes with the old one.
 		if not crockery.is_empty():
 			crockery.done = {}
@@ -2437,7 +2443,7 @@ const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "s
 	"show_tarantulas", "stray_cases",
 	"vent_spider_lost_day", "pack_wrapped",
 	"letters",
-	"snow_play", "knock_stones", "mug_trays", "egg_runs", "core_halves", "frost_zippers", "asterisk_says", "lins_display", "grit_sieve", "say_again_chet", "rabbit_crossings", "dew_trays", "pollen_puffs", "bot_baths", "wash_lines", "wobble_stacks", "old_shapes", "crockery", "station_gifts", "dome_on_foot"]
+	"snow_play", "knock_stones", "mug_trays", "egg_runs", "core_halves", "frost_zippers", "asterisk_says", "lins_display", "grit_sieve", "say_again_chet", "rabbit_crossings", "dew_trays", "pollen_puffs", "bot_baths", "wash_lines", "wobble_stacks", "puff_boats", "old_shapes", "crockery", "station_gifts", "dome_on_foot"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
@@ -2454,7 +2460,7 @@ const NOT_SAVED: Array[String] = [
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
 	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "pucker_refuge", "elevator_stage", "elevator_ride", "elevator_book", "elevator_second", "elevator_five", "elevator_told", "elevator_swap", "elevator_vigil", "elevator_left", "elevator_why", "elevator_plate_top", "elevator_tea", "umbra_stage", "burrow_end_stage", "maybe_yard_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_foraging", "_taming", "_pet_bag", "_mining", "_miners", "_pole_steps", "_cooking", "_chefs", "_fish_bites", "_fish_last_bite", "_angling", "_idea_choice", "_map_choice", "_tank_refused", "_coffee_tickets", "_coffee_shifts", "_last_shift", "_phone_shown", "_phone_shown_ahead", "_phone_times", "_phone_unread", "phone_replay_unread", "phone_replay_times", "phone_unread_log", "phone_unread_letter", "_phone_delivery_serial",
-	"_snow_turns", "_knocking", "_knock_answers", "_mug_turns", "_mug_answers", "_egg_turns", "_egg_answers", "_grit_turns", "_grit_answers", "_display_turns", "_display_answers", "_asterisk_turns", "_asterisk_answers", "_core_turns", "_core_answers", "_frost_turns", "_frost_answers", "_radio_turns", "_radio_answers", "_rabbit_turns", "_rabbit_answers", "_dew_turns", "_dew_answers", "_pollen_turns", "_pollen_answers", "_bath_turns", "_bath_answers", "_wash_turns", "_wash_answers", "_stack_turns", "_stack_answers", "_brushing", "tray_site", "_pit_known", "_pit_at", "_pad_problems", "_last_well_pad", "_fuel_dips", "_lost_robot_work", "_cards_running", "_growing_this_step", "_sync_log_marks",
+	"_snow_turns", "_knocking", "_knock_answers", "_mug_turns", "_mug_answers", "_egg_turns", "_egg_answers", "_grit_turns", "_grit_answers", "_display_turns", "_display_answers", "_asterisk_turns", "_asterisk_answers", "_core_turns", "_core_answers", "_frost_turns", "_frost_answers", "_radio_turns", "_radio_answers", "_rabbit_turns", "_rabbit_answers", "_dew_turns", "_dew_answers", "_pollen_turns", "_pollen_answers", "_bath_turns", "_bath_answers", "_wash_turns", "_wash_answers", "_stack_turns", "_stack_answers", "_puff_turns", "_puff_answers", "_brushing", "tray_site", "_pit_known", "_pit_at", "_pad_problems", "_last_well_pad", "_fuel_dips", "_lost_robot_work", "_cards_running", "_growing_this_step", "_sync_log_marks",
 	"hygro_stage", "line_stage", "somewhere_stage",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
@@ -2567,6 +2573,8 @@ func saved_to_dict(fields: Array, borrow: bool = false) -> Dictionary:
 		out.wash_lines = KnockStones.today(out.wash_lines, GameClock.get_day_index())
 	if out.has("wobble_stacks"):
 		out.wobble_stacks = KnockStones.today(out.wobble_stacks, GameClock.get_day_index())
+	if out.has("puff_boats"):
+		out.puff_boats = KnockStones.today(out.puff_boats, GameClock.get_day_index())
 	if out.has("old_shapes"):
 		out.old_shapes = OldShapes.today(out.old_shapes, GameClock.get_day_index())
 	if out.has("crockery") and not crockery.is_empty() and crockery.day < GameClock.get_day_index():
@@ -3017,6 +3025,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 		return "Bad mug tray record."
 	if not KnockStones.valid(data.get("wobble_stacks", {}), [HOST_PLAYER_ID] + data.get("guest_ids", {}).values(), WobbleStack.ZONES.size()):
 		return "Bad cave stack record."
+	if not PuffBoat.valid(data.get("puff_boats", {}), [HOST_PLAYER_ID] + data.get("guest_ids", {}).values()):
+		return "Bad boat record."
 	if not KnockStones.valid(data.get("egg_runs", {}), [HOST_PLAYER_ID] + data.get("guest_ids", {}).values(), EggRuns.COUNT):
 		return "Bad egg run record."
 	if not KnockStones.valid(data.get("core_halves", {}), [HOST_PLAYER_ID] + data.get("guest_ids", {}).values(), CoreHalves.COUNT):
@@ -3561,6 +3571,7 @@ func restore_checked_farm(data: Dictionary) -> void:
 	_bath_turns.clear()
 	_wash_turns.clear()
 	_stack_turns.clear()
+	_puff_turns.clear()
 	_knock_answers.clear()
 	_mug_answers.clear()
 	_egg_answers.clear()
@@ -3577,6 +3588,7 @@ func restore_checked_farm(data: Dictionary) -> void:
 	_bath_answers.clear()
 	_wash_answers.clear()
 	_stack_answers.clear()
+	_puff_answers.clear()
 	_brushing.clear()
 	old_shapes = OldShapes.today(old_shapes, GameClock.get_day_index())
 	_taming.clear()
@@ -3735,6 +3747,7 @@ func restore_checked_farm(data: Dictionary) -> void:
 	bot_baths_changed.emit()
 	wash_lines_changed.emit()
 	wobble_stacks_changed.emit()
+	puff_boats_changed.emit()
 	old_shapes_changed.emit()
 	crockery_changed.emit()
 	meetings_changed.emit()
@@ -3874,7 +3887,7 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 		if part and not field in came:
 			continue
 		var value: Variant = data.get(field, fresh.get(field))
-		if field in ["knock_stones", "mug_trays", "egg_runs", "frost_zippers", "core_halves", "asterisk_says", "lins_display", "grit_sieve", "say_again_chet", "rabbit_crossings", "dew_trays", "pollen_puffs", "bot_baths", "wash_lines", "wobble_stacks"]:
+		if field in ["knock_stones", "mug_trays", "egg_runs", "frost_zippers", "core_halves", "asterisk_says", "lins_display", "grit_sieve", "say_again_chet", "rabbit_crossings", "dew_trays", "pollen_puffs", "bot_baths", "wash_lines", "wobble_stacks", "puff_boats"]:
 			set(field, KnockStones.today(value, GameClock.get_day_index()).duplicate(true))
 		elif field == "dial_days":
 			dial_days = DailyDials.clean(value, [HOST_PLAYER_ID] + guest_ids.values())
@@ -6496,6 +6509,7 @@ func _forget_a_guest(players: Array[String]) -> void:
 			_bath_turns.erase(player_id)
 			_wash_turns.erase(player_id)
 			_stack_turns.erase(player_id)
+			_puff_turns.erase(player_id)
 			_knock_answers.erase(player_id)
 			_mug_answers.erase(player_id)
 			_egg_answers.erase(player_id)
@@ -6512,6 +6526,7 @@ func _forget_a_guest(players: Array[String]) -> void:
 			_bath_answers.erase(player_id)
 			_wash_answers.erase(player_id)
 			_stack_answers.erase(player_id)
+			_puff_answers.erase(player_id)
 			if pollen_puffs.get("done", {}).erase(player_id):
 				pollen_puffs_changed.emit()
 			if player_id in knock_stones.get("done", {}):
@@ -6544,6 +6559,8 @@ func _forget_a_guest(players: Array[String]) -> void:
 				wash_lines_changed.emit()
 			if wobble_stacks.get("done", {}).erase(player_id):
 				wobble_stacks_changed.emit()
+			if puff_boats.get("done", {}).erase(player_id):
+				puff_boats_changed.emit()
 			_brushing.erase(player_id)
 			if old_shapes.get("done", {}).erase(player_id):
 				old_shapes_changed.emit()
@@ -9579,6 +9596,7 @@ func _on_day_started(day: int) -> void:
 	wash_lines = KnockStones.today(wash_lines, day)
 	wobble_stacks = KnockStones.today(wobble_stacks, day)
 	_stack_answers.clear()
+	puff_boats = KnockStones.today(puff_boats, day)
 	knock_stones_changed.emit()
 	mug_trays_changed.emit()
 	egg_runs_changed.emit()
@@ -9594,6 +9612,7 @@ func _on_day_started(day: int) -> void:
 	bot_baths_changed.emit()
 	wash_lines_changed.emit()
 	wobble_stacks_changed.emit()
+	puff_boats_changed.emit()
 	old_shapes = OldShapes.today(old_shapes, day)
 	prune_shapes()
 	snow_play_changed.emit()
@@ -11790,6 +11809,7 @@ func forget_place(player_id: String) -> void:
 	_bath_answers.erase(player_id)
 	_wash_answers.erase(player_id)
 	_stack_answers.erase(player_id)
+	_puff_answers.erase(player_id)
 	_end_visit(player_id)
 	_last_talk.erase(player_id)
 	_last_shift.erase(player_id)
@@ -15109,7 +15129,7 @@ func _clear_visits(keep: String = "") -> void:
 	for who: String in _coffee_shifts.keys():
 		if who != keep:
 			_coffee_forget(who)
-	for held: Dictionary in [_knocking, _knock_answers, _mug_turns, _mug_answers, _egg_turns, _egg_answers, _core_turns, _core_answers, _frost_turns, _frost_answers, _asterisk_turns, _asterisk_answers, _display_turns, _display_answers, _grit_turns, _grit_answers, _radio_turns, _radio_answers, _rabbit_turns, _rabbit_answers, _dew_turns, _dew_answers, _pollen_turns, _pollen_answers, _bath_turns, _bath_answers, _wash_turns, _wash_answers, _stack_turns, _stack_answers, _last_shift, _talks, _last_talk, _prompts, _cooking]:
+	for held: Dictionary in [_knocking, _knock_answers, _mug_turns, _mug_answers, _egg_turns, _egg_answers, _core_turns, _core_answers, _frost_turns, _frost_answers, _asterisk_turns, _asterisk_answers, _display_turns, _display_answers, _grit_turns, _grit_answers, _radio_turns, _radio_answers, _rabbit_turns, _rabbit_answers, _dew_turns, _dew_answers, _pollen_turns, _pollen_answers, _bath_turns, _bath_answers, _wash_turns, _wash_answers, _stack_turns, _stack_answers, _puff_turns, _puff_answers, _last_shift, _talks, _last_talk, _prompts, _cooking]:
 		for who: String in held.keys():
 			if who != keep:
 				held.erase(who)
@@ -15119,7 +15139,7 @@ func _clear_visits(keep: String = "") -> void:
 
 
 func holding_turn(who: String) -> bool:
-	return who in _knocking or who in _mug_turns or who in _egg_turns or who in _core_turns or who in _frost_turns or who in _asterisk_turns or who in _display_turns or who in _grit_turns or who in _radio_turns or who in _rabbit_turns or who in _dew_turns or who in _pollen_turns or who in _bath_turns or who in _wash_turns or who in _stack_turns
+	return who in _knocking or who in _mug_turns or who in _egg_turns or who in _core_turns or who in _frost_turns or who in _asterisk_turns or who in _display_turns or who in _grit_turns or who in _radio_turns or who in _rabbit_turns or who in _dew_turns or who in _pollen_turns or who in _bath_turns or who in _wash_turns or who in _stack_turns or who in _puff_turns
 
 
 func cancel_turn(who: String) -> void:
@@ -15153,6 +15173,8 @@ func cancel_turn(who: String) -> void:
 		pollen_cancel(_pollen_turns[who].ticket, who)
 	if who in _wash_turns:
 		wash_cancel(_wash_turns[who].ticket, who)
+	if who in _puff_turns:
+		puff_cancel(_puff_turns[who].ticket, who)
 
 
 func _end_visit(who: String) -> void:
@@ -22063,7 +22085,7 @@ func _check_knock_sites() -> void:
 	for who: String in _brushing.keys():
 		if not OldShapes.open(self, _brushing[who].at):
 			shape_cancel(who)
-	for game: Array in [[_knocking, KnockStones], [_mug_turns, MugTrays], [_egg_turns, EggRuns], [_core_turns, CoreHalves], [_frost_turns, FrostZippers], [_asterisk_turns, AsteriskSays], [_display_turns, LinsDisplay], [_grit_turns, GritSieve], [_radio_turns, SayAgainChet], [_rabbit_turns, RabbitCrossing], [_dew_turns, DewTrays], [_pollen_turns, PollenPuffs], [_wash_turns, WashLine]]:
+	for game: Array in [[_knocking, KnockStones], [_mug_turns, MugTrays], [_egg_turns, EggRuns], [_core_turns, CoreHalves], [_frost_turns, FrostZippers], [_asterisk_turns, AsteriskSays], [_display_turns, LinsDisplay], [_grit_turns, GritSieve], [_radio_turns, SayAgainChet], [_rabbit_turns, RabbitCrossing], [_dew_turns, DewTrays], [_pollen_turns, PollenPuffs], [_wash_turns, WashLine], [_puff_turns, PuffBoat]]:
 		for who: String in game[0].keys():
 			var turn: Dictionary = game[0][who]
 			var at: Vector2 = PollenPuffs.site(self, turn.slot, turn.day) if game[1] == PollenPuffs else game[1].place(self, turn.slot, turn.day)
@@ -22072,7 +22094,7 @@ func _check_knock_sites() -> void:
 
 func _prune_knocks() -> void:
 	_prune_stacks()
-	for turns: Dictionary in [_knocking, _mug_turns, _egg_turns, _core_turns, _frost_turns, _asterisk_turns, _display_turns, _grit_turns, _radio_turns, _rabbit_turns, _dew_turns, _pollen_turns, _wash_turns]:
+	for turns: Dictionary in [_knocking, _mug_turns, _egg_turns, _core_turns, _frost_turns, _asterisk_turns, _display_turns, _grit_turns, _radio_turns, _rabbit_turns, _dew_turns, _pollen_turns, _wash_turns, _puff_turns]:
 		for who: String in turns.keys():
 			var turn: Dictionary = turns[who]
 			if turn.day != GameClock.get_day_index() or Time.get_ticks_msec() > turn.until or who not in players_present() \
@@ -22116,10 +22138,14 @@ func pollen_start(slot: int, day: int, mode: int, player_id: String = "", page: 
 func wash_start(slot: int, day: int, mode: int, player_id: String = "", page: int = 0) -> Dictionary:
 	return _start_turn(slot, day, mode, _player(player_id), page, WashLine, _wash_turns, wash_lines, WashLine.WAIT)
 
+func puff_start(slot: int, day: int, mode: int, player_id: String = "", page: int = 0) -> Dictionary:
+	return _start_turn(slot, day, mode, _player(player_id), page, PuffBoat, _puff_turns, puff_boats, PuffRun.WAIT)
+
 func _start_turn(slot: int, day: int, mode: int, who: String, page: int, places: GDScript,
 		turns: Dictionary[String, Dictionary], book: Dictionary, wait: int) -> Dictionary:
 	var pollen := places == PollenPuffs
 	var wash := places == WashLine
+	var puff := places == PuffBoat
 	prune_shapes()
 	if FarmCommands.guest or who not in players_present() or (who != HOST_PLAYER_ID and who not in guest_ids.values()):
 		return {"ok": false, "reason": "Come back to the farm."}
@@ -22140,6 +22166,8 @@ func _start_turn(slot: int, day: int, mode: int, who: String, page: int, places:
 		at = PollenPuffs.site(self, slot, day)
 		if at.is_finite() and who not in turns:
 			return {"ok": false, "reason": PollenPuffs.CART}
+	if puff and (page > 0 or not PuffBoat.near(self, who, at)):
+		return {"ok": false, "reason": "Walk up to the basket."}
 	if not at.is_finite() or not OldShapes.near(self, who, at) or who in _walkers().driving or (pollen and not _walkers().on_farm(who)):
 		return {"ok": false, "reason": "Walk a little closer."}
 	# The press steps the rider off even if it overtook the walking pose.
@@ -22154,6 +22182,8 @@ func _start_turn(slot: int, day: int, mode: int, who: String, page: int, places:
 				return {"ok": false, "reason": "Finish the other pot first."}
 			if wash:
 				return {"ok": false, "reason": "Finish the other load first."}
+			if puff:
+				return {"ok": false, "reason": "Dock the other boat first."}
 			if places == FrostZippers:
 				return {"ok": false, "reason": "Finish the other ribbon first."}
 			if places == CoreHalves:
@@ -22171,6 +22201,8 @@ func _start_turn(slot: int, day: int, mode: int, who: String, page: int, places:
 			return {"ok": false, "reason": "Finish the other nest first." if places == EggRuns else "Finish the other call first."}
 		turn.until = deadline
 		turn.page = page
+		if puff and turn.path != "":
+			return turn.answer.merged({"path": turn.path, "gusts": turn.gusts})
 		if wash and turn.answer.mode != MinigameSettings.Mode.OFF:
 			_walkers().mining_pose(who, "wash", WashLine.pose_id(turn), "peg", turn.answer.mode)
 		return turn.answer.duplicate(true)
@@ -22272,6 +22304,16 @@ func _start_turn(slot: int, day: int, mode: int, who: String, page: int, places:
 			"from": now, "until": deadline, "answer": answer}
 		if mode != MinigameSettings.Mode.OFF:
 			_walkers().mining_pose(who, "wash", WashLine.pose_id(_wash_turns[who]), "peg", mode)
+		return answer.duplicate()
+	if puff:
+		var ticket := Time.get_ticks_usec()
+		var answer := {"ok": true, "ticket": ticket, "mode": mode, "level": skill_level("navigation", who)}
+		_puff_answers.erase(who)
+		_puff_turns[who] = {"slot": slot, "day": day, "at": at, "page": page, "ticket": ticket, "answer": answer,
+			"start": now, "until": deadline, "gusts": 0, "next": 0, "boat": PuffRun.launch(), "path": "",
+			"row": PuffRun.deal(world_seed, day, slot, answer.level, mode)}
+		if mode != MinigameSettings.Mode.OFF:
+			_walkers().mining_pose(who, "puff", PuffBoat.pose_id(_puff_turns[who]), "sail", mode)
 		return answer.duplicate()
 	if places == EggRuns or goat:
 		var ticket := Time.get_ticks_usec()
@@ -22711,6 +22753,73 @@ func wash_finish(ticket: int, step: int, ms: int, player_id: String = "") -> Dic
 		wash_lines_changed.emit()
 	_walkers().mining_pose(who, "wash", WashLine.pose_id(turn), "cheer" if answer.paid else "peg", answer.mode)
 	return answer.duplicate(true)
+
+
+
+func puff_cancel(ticket: int, player_id: String = "") -> String:
+	var who := _player(player_id)
+	var turn: Dictionary = _puff_turns.get(who, {})
+	if turn.get("ticket") == ticket or (ticket < 0 and turn.get("page") == ticket):
+		_puff_turns.erase(who)
+		if turn.answer.mode != MinigameSettings.Mode.OFF:
+			_walkers().mining_pose(who, "puff", PuffBoat.pose_id(turn), "")
+	return ""
+
+func puff_sail(ticket: int, path: Array, player_id: String = "") -> Dictionary:
+	return _puff_check(ticket, path, _player(player_id), false)
+
+func puff_finish(ticket: int, path: Array, player_id: String = "") -> Dictionary:
+	var who := _player(player_id)
+	if not FarmCommands.guest and _puff_answers.get(who, {}).get("ticket") == ticket:
+		return _puff_answers[who].duplicate()
+	return _puff_check(ticket, path, who, true)
+
+func _puff_check(ticket: int, path: Array, who: String, finish: bool) -> Dictionary:
+	_prune_knocks()
+	var turn: Dictionary = _puff_turns.get(who, {})
+	if FarmCommands.guest or turn.get("ticket") != ticket or (who != HOST_PLAYER_ID and who not in guest_ids.values()):
+		return {"ok": false, "reason": PuffRun.LATER}
+	if not PuffBoat.near(self, who, turn.at) or (finish and PuffBoat.place(self, turn.slot, turn.day) != turn.at):
+		puff_cancel(ticket, who)
+		return {"ok": false, "reason": PuffRun.LATER}
+	var boat := PuffRun.replay(turn.row, path, turn.gusts)
+	if boat.is_empty() or boat.docked != finish or not "".join(path).begins_with(turn.path):
+		return {"ok": false, "reason": "Steer the boat up to the dock."}
+	if Time.get_ticks_msec() - turn.start < boat.tick * PuffRun.STEP_MS:
+		return {"ok": false, "reason": "Give the boat a moment."}
+	turn.boat = boat
+	turn.path = "".join(path)
+	if not finish:
+		_walkers().mining_pose(who, "puff", PuffBoat.pose_id(turn), "sail", turn.answer.mode)
+		return {"ok": true}
+	_puff_turns.erase(who)
+	puff_boats = KnockStones.today(puff_boats, turn.day)
+	puff_boats.day = turn.day
+	var done: Dictionary = puff_boats.get_or_add("done", {})
+	done.get_or_add(who, []).append(turn.slot)
+	var answer := {"ok": true, "ticket": ticket, "source": turn.row.source}
+	_puff_answers[who] = answer
+	var before := skill_xp("navigation", who)
+	_award_xp(turn.row.source, who)
+	answer.xp = skill_xp("navigation", who) - before
+	_walkers().mining_pose(who, "puff", PuffBoat.pose_id(turn), "cheer")
+	puff_boats_changed.emit()
+	return answer.duplicate()
+
+func puff_help(friend: String, ticket: int, number: int, player_id: String = "") -> String:
+	var who := _player(player_id)
+	_prune_knocks()
+	var turn: Dictionary = _puff_turns.get(friend, {})
+	if FarmCommands.guest or friend == who or turn.get("ticket") != ticket or turn.answer.mode == MinigameSettings.Mode.OFF:
+		return PuffRun.LATER
+	if who not in players_present() or (who != HOST_PLAYER_ID and who not in guest_ids.values()) or not PuffBoat.near(self, who, turn.at) or _walkers().hands_busy(who):
+		return "Stand by the basket with empty hands."
+	if number != turn.gusts + 1 or number > 12 or Time.get_ticks_msec() < turn.next:
+		return "Let the bellows fill up."
+	turn.gusts = number
+	turn.next = Time.get_ticks_msec() + 1600
+	_walkers().mining_pose(friend, "puff", PuffBoat.pose_id(turn), "sail", turn.answer.mode)
+	return ""
 
 func egg_cancel(ticket: int, player_id: String = "") -> String:
 	var who := _player(player_id)

@@ -1239,7 +1239,7 @@ func _bath_pose(play: Dictionary) -> void:
 func _gather_pose(play: Dictionary, delta: float = 0.0) -> void:
 	var cheer: bool = play.phase == "cheer"
 	var kneel: bool = play.find.has("egg") or play.find.has("rabbit")
-	var lift: bool = (cheer or play.phase == "pick") and not kneel and not play.find.has("asterisk") and not play.find.has("radio") and not play.find.has("wash") and not play.find.has("wobble")
+	var lift: bool = (cheer or play.phase == "pick") and not kneel and not play.find.has("asterisk") and not play.find.has("radio") and not play.find.has("wash") and not play.find.has("wobble") and not play.find.has("puff")
 	if not is_same(_gather, play):
 		_drop_find()
 		_put_away_cup()
@@ -1291,6 +1291,14 @@ func _gather_pose(play: Dictionary, delta: float = 0.0) -> void:
 	var sweep: float = 0
 	if not still and play.phase in ["brush", "dig", "lucky"]:
 		sweep = sin(t * 6.6 * MinigameSettings.speed_factor(play.mode))
+	if play.find.has("puff"):
+		var squeeze := 0.0 if still else 0.24 * cos(t * 8)
+		pose_leg(1, -bend, 0)
+		pose_upper(-0.23 * bend, Vector3(-0.44 * bend, 0, 0), Vector3.ONE)
+		pose_head(Vector3(-0.14, 0, 0.1))
+		for i: int in 2:
+			pose_arm(i, 2.3 if cheer else 1.08 + squeeze, 0.24, 0.31)
+		return
 	if play.find.has("wobble"):
 		var lean: float = play.find.lean * (0.22 if still else 0.22 + 0.09 * sin(age * 12))
 		pose_upper(0, Vector3(0 if cheer else -0.48, 0, lean), Vector3.ONE)
