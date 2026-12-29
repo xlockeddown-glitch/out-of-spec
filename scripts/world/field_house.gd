@@ -3,6 +3,8 @@ extends Node3D
 ## The window and the town's two editions. The shared clock also positions
 ## each scrap of paper, so a visit can begin anywhere in the shower.
 
+signal banners_changed(edition: String)
+
 const SCRAPS: Array[Color] = [HullabalooTown.CREAM, HullabalooTown.TEAL, HullabalooTown.MAGENTA, HullabalooTown.MUSTARD]
 
 var market: Node3D
@@ -91,6 +93,7 @@ func refresh(state: Dictionary, days: float, plain: bool) -> void:
 			elif pick == "festival":
 				ink = ink.lightened(0.22)
 			_banners[i].material_override = HullabalooTown.paint(ink)
+		banners_changed.emit(pick)
 	market.visible = pick == "plain"
 	paper.visible = KnobCase.confetti(state, days)
 	if paper.visible:

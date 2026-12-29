@@ -633,44 +633,7 @@ func _yard() -> void:
 			continue
 		_box(Vector3(0.0, wide * 0.4, 0.0), Vector3(wide, wide * 0.8, wide), crate[1], box)
 		_box(Vector3(0.0, wide * 0.8, 0.0), Vector3(wide * 1.1, wide * 0.14, wide * 1.1), CREAM, box)
-	if not model("wall").is_empty():
-		_flag_lines()
-		return
-	# Flags, from lamp to lamp round the front of the road, and none across it at head height.
-	var flags: Array[Color] = [MAGENTA, MUSTARD, TEAL, CREAM]
-	for i: int in range(1, LAMPS.size()):
-		var a: Vector2 = Vector2.from_angle(deg_to_rad(LAMPS[i - 1])) * LAMP_M
-		var b: Vector2 = Vector2.from_angle(deg_to_rad(LAMPS[i])) * LAMP_M
-		var many: int = 9
-		for j: int in many:
-			var share: float = (j + 0.5) / many
-			var at: Vector2 = a.lerp(b, share)
-			var flag := _flat(PackedVector2Array([Vector2(-0.22, 0.12), Vector2(0.0, -0.36), Vector2(0.22, 0.12)]),
-				Vector3(at.x, 2.45 - 1.5 * share * (1.0 - share), -at.y), flags[j % 4], self)
-			window.banner(flag, flags[j % 4])
-
-
-## The long lines: from lamp to lamp, from the tower down to the lamps, and high up from rib to rib. All the
-## flags of one color are one mesh, which the edition paints.
-func _flag_lines() -> void:
-	var inks: Array[Color] = [MAGENTA, MUSTARD, TEAL, CREAM]
-	var cloth: Array[SurfaceTool] = []
-	for i: int in inks.size() + 1:
-		cloth.append(SurfaceTool.new())
-		cloth[i].begin(Mesh.PRIMITIVE_TRIANGLES)
-		cloth[i].set_normal(Vector3.BACK)
-	for i: int in range(1, LAMPS.size()):
-		_flag_line(cloth, _lamp_top(LAMPS[i - 1]), _lamp_top(LAMPS[i]), 0.25, 9, 0.5)
-	for deg: float in TOWER_LINES:
-		var side := Vector2.from_angle(deg_to_rad(deg)) * 1.25
-		_flag_line(cloth, Vector3(side.x, 5.0, -side.y), _lamp_top(deg), 0.35, 11, 0.6)
-	for pair: Array in RIB_LINES:
-		_flag_line(cloth, _rib_tip(pair[0]), _rib_tip(pair[1]), 0.3, 9, 0.65)
-	for i: int in inks.size():
-		var flags: MeshInstance3D = _add(cloth[i].commit(), Vector3.ZERO, inks[i])
-		flags.name = "Flags%d" % i
-		window.banner(flags, inks[i])
-	_add(cloth[inks.size()].commit(), Vector3.ZERO, PLUM.darkened(0.35)).name = "FlagCords"
+	HullabalooTownArt.bunting(self, not model("wall").is_empty())
 
 
 static func _lamp_top(deg: float) -> Vector3:
@@ -684,34 +647,6 @@ static func _rib_tip(deg: float) -> Vector3:
 ## Where (right, away) is, in the town's own directions.
 static func spot_in(at: Vector2, up: float) -> Vector3:
 	return Vector3(at.x, up, -at.y)
-
-
-## One cord that sags, and the flags on it, each turned to the camera.
-func _flag_line(cloth: Array[SurfaceTool], from: Vector3, to: Vector3, sag: float, many: int, tall: float) -> void:
-	var hang := func(share: float) -> Vector3: return from.lerp(to, share) + Vector3.DOWN * sag * 4.0 * share * (1.0 - share)
-	var cord: SurfaceTool = cloth[cloth.size() - 1]
-	for j: int in many:
-		var a: Vector3 = hang.call(j / float(many))
-		var b: Vector3 = hang.call((j + 1.0) / many)
-		var thick: Vector3 = Vector3(-(b - a).y, (b - a).x, 0.0).normalized() * 0.03
-		if (b - a).x < 0.0:
-			thick = -thick
-		if thick.is_zero_approx():
-			thick = Vector3.RIGHT * 0.03
-		_face(cord, [a - thick, a + thick, b + thick])
-		_face(cord, [a - thick, b + thick, b - thick])
-		var top: Vector3 = hang.call((j + 0.5) / many) + Vector3.BACK * 0.02
-		var wide: float = tall * 0.42
-		_face(cloth[j % (cloth.size() - 1)], [top + Vector3(-wide, 0.05, 0.0), top + Vector3(wide, 0.05, 0.0), top + Vector3(0.0, -tall, 0.0)])
-
-
-## One triangle that faces the camera, whichever way its corners run.
-static func _face(into: SurfaceTool, corners: Array[Vector3]) -> void:
-	var over: Vector3 = (corners[1] - corners[0]).cross(corners[2] - corners[0])
-	if over.z > 0.0 or (is_zero_approx(over.z) and over.y > 0.0):
-		corners.reverse()  # front faces run clockwise
-	for corner: Vector3 in corners:
-		into.add_vertex(corner)
 
 
 # --- Billboards ---------------------------------------------------------------------

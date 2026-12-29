@@ -151,3 +151,114 @@ static func _prize(k: RoundKit) -> void:
 	k.lathe([Vector2(0, 0), Vector2(0.179, 0.03), Vector2(0.205, 0.089),
 		Vector2(0.174, 0.132), Vector2(0.138, 0.123), Vector2(0, 0.159)],
 		[CHESTNUT, BISCUIT, CREAM, CHESTNUT, BISCUIT], Vector3.ZERO, Vector3(90, 0, 0), 10)
+
+
+# --- The yard --------------------------------------------------------------------
+
+## A clipped ticket for the parcel market, two tails for the festival, a kite otherwise.
+## The cut runs clockwise from the top left. Heights are fractions of the drop.
+const TICKET: Array[Vector2] = [
+	Vector2(-0.94, 0), Vector2(0.94, 0), Vector2(1, 0.72), Vector2(0.69, 0.96),
+	Vector2(-0.56, 1), Vector2(-0.94, 0.82), Vector2(-1, 0.35)]
+const TAILS: Array[Vector2] = [
+	Vector2(-0.78, 0), Vector2(0.8, 0), Vector2(0.91, 0.28), Vector2(1, 1),
+	Vector2(0.07, 0.57), Vector2(-1, 0.93), Vector2(-0.88, 0.27)]
+const KITE: Array[Vector2] = [
+	Vector2(-0.62, 0), Vector2(0.62, 0), Vector2(1, 0.25), Vector2(0.83, 0.46),
+	Vector2(0.14, 1), Vector2(-0.72, 0.52), Vector2(-1, 0.27)]
+
+
+## One batch per ink so the window can still paint all the flags at once.
+static func bunting(town: HullabalooTown, ribs: bool) -> void:
+	var inks: Array[Color] = [ROSE, BISCUIT, SAGE, CREAM]
+	var batches: Array[MeshInstance3D] = []
+	for i: int in inks.size():
+		var flags := RoundKit.node(town, "Flags%d" % i, _key(ribs, i, ""), _lines.bind(ribs, i, KITE))
+		flags.material_override = town.paint(inks[i])
+		town.window.banner(flags, inks[i])
+		batches.append(flags)
+	RoundKit.node(town, "FlagCords", _key(ribs, -1, ""), _lines.bind(ribs, -1, KITE))
+	town.window.banners_changed.connect(_recut.bind(batches, ribs))
+
+
+static func _key(ribs: bool, ink: int, edition: String) -> String:
+	return "tadah_flags_%s_%d_%s" % ["high" if ribs else "low", ink, edition]
+
+
+static func _recut(edition: String, batches: Array[MeshInstance3D], ribs: bool) -> void:
+	var cut: Array[Vector2] = KITE
+	if edition == "festival":
+		cut = TAILS
+	elif edition == "plain":
+		cut = TICKET
+	for i: int in batches.size():
+		batches[i].mesh = RoundKit.made(_key(ribs, i, edition), _lines.bind(ribs, i, cut))
+
+
+## The short runs still hang between lamp posts when the wall has lost its ribs.
+static func _lines(k: RoundKit, ribs: bool, ink: int, cut: Array[Vector2]) -> void:
+	var lamps: Array[float] = HullabalooTown.LAMPS
+	for i: int in range(1, lamps.size()):
+		var deg := lamps[i - 1]
+		var start := HullabalooTown._lamp_top(deg)
+		var end := HullabalooTown._lamp_top(lamps[i])
+		var sag := Vector3.DOWN * (0.25 if ribs else 0.375)
+		_span(k, ink, cut, start, end, sag, 9, 0.5 if ribs else 0.36, deg)
+	if not ribs:
+		return
+	for deg: float in HullabalooTown.TOWER_LINES:
+		var side := Vector2.from_angle(deg_to_rad(deg)) * 1.25
+		var start := Vector3(side.x, 5.0, -side.y)
+		# Bow the one over the chimes clear of their sign.
+		var sag := Vector3(-0.34, -0.54, 0) if deg == 302 else Vector3.DOWN * 0.35
+		_span(k, ink, cut, start, HullabalooTown._lamp_top(deg), sag, 11, 0.6, deg)
+	for pair: Array in HullabalooTown.RIB_LINES:
+		var start := HullabalooTown._rib_tip(pair[0])
+		var end := HullabalooTown._rib_tip(pair[1])
+		_span(k, ink, cut, start, end, Vector3.DOWN * 0.3, 9, 0.65, pair[0])
+
+
+## Bend each cord through the middle of every hanging edge. The high ends turn down
+## into the orange collars on the ribs.
+static func _span(k: RoundKit, ink: int, cut: Array[Vector2], start: Vector3, end: Vector3,
+		sag: Vector3, count: int, drop: float, from_deg: float) -> void:
+	var knots: Array[Vector3] = [start]
+	var short := drop < 0.4
+	for i: int in count:
+		var t := (i + 0.5) / count
+		if from_deg == 58 and i < 2:  # Leave the dial numbers clear.
+			t += 0.034 * (2 - i)
+		var hook := start.lerp(end, t) + sag * 4 * t * (1 - t)
+		if ink == -1:
+			knots.append(hook)
+		elif ink == i % 4:
+			var half_width := 0.22 if short else drop * 0.42
+			var seam := 0.12 if short else 0.05
+			var wind := sin(hook.x * 2.3 + hook.z)
+			# A shallower hem over the claim on the back wall.
+			var hem := 0.48 if from_deg == 76 and i >= 2 and i <= 6 else drop
+			_pennant(k, hook, half_width, seam, hem, wind, cut)
+	if ink == -1:
+		knots.append(end)
+		if start.y > 6:
+			knots.push_front(start + Vector3.DOWN * 0.57)
+			knots.append(end + Vector3.DOWN * 0.57)
+		k.tube(knots, 0.03, BARK, 3)
+
+
+## A padded fold with a ridge on each side. Kick the loose end out in the breeze.
+static func _pennant(k: RoundKit, hook: Vector3, width: float, seam: float, drop: float,
+		wind: float, cut: Array[Vector2]) -> void:
+	var back := PackedVector3Array()
+	var front := PackedVector3Array()
+	var edge := PackedVector3Array()
+	var depth := 0.017 if drop >= 0.4 else 0.0
+	var middle := hook + Vector3(wind * width * 0.07, seam - (seam + drop) * 0.32, depth)
+	for p: Vector2 in cut:
+		var x := p.x + 0.22 * wind * p.y * (1 - absf(p.x))
+		var y := lerpf(seam, -drop, p.y) + wind * p.x * 0.019
+		var z := depth - 0.008 + p.y * (0.012 + wind * 0.008)
+		edge.append(hook + Vector3(x * width, y, z))
+		back.append(middle + Vector3.FORWARD * 0.025)
+		front.append(middle + Vector3.BACK * 0.025)
+	k.skin([back, edge, front], [CREAM], true, RoundKit.MATTE, false, false, false, true)
