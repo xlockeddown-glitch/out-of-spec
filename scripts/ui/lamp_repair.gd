@@ -177,6 +177,8 @@ func _send() -> void:
 	_refresh()
 
 func _input(event: InputEvent) -> void:
+	if PlaytestNotes.is_typing() or (event is InputEventKey and event.physical_keycode == KEY_F11):
+		return
 	if event is InputEventMouse or is_queued_for_deletion():
 		return
 	get_viewport().set_input_as_handled()

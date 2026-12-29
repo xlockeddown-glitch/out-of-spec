@@ -244,6 +244,7 @@ func _ready() -> void:
 		if area.id == ElevatorRooms.CAR_ID:
 			FarmCommands.answered.connect(_bed_answer)
 	_build_hud()
+	SaveGame.save_failed.connect(_toast)
 	if area.id == WhiteWalk.ID:
 		_air = WhiteAir.new()
 		_air.build(self)

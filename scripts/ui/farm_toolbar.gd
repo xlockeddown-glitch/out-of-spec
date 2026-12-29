@@ -316,6 +316,23 @@ func _seed_stick() -> void:
 			_held[device] = true
 
 
+static func _has_digit(digit: int) -> bool:
+	return not KeyBindings.is_changed(KeyBindings.Kind.KEY, ActionsMenuUI.BUY_ACTIONS[digit - 1])
+
+
+static func pick_hint(first: int, last: int, joiner: String = " / ") -> String:
+	var digits: PackedStringArray = []
+	for digit: int in range(first, last + 1):
+		if _has_digit(digit):
+			digits.append(str(digit))
+	if digits.is_empty():
+		return "wheel"
+	var numbers: String = " ".join(digits)
+	if digits.size() == last - first + 1:
+		numbers = "%d to %d" % [first, last]
+	return numbers + joiner + "wheel"
+
+
 func switch(event: InputEvent, area: Rect2, in_bay: bool) -> bool:
 	if not Pads.passes(event):
 		return false
@@ -339,7 +356,7 @@ func switch(event: InputEvent, area: Rect2, in_bay: bool) -> bool:
 				if KeyBindings.code_of(KeyBindings.current(KeyBindings.Kind.KEY, action)) == KEY_0:
 					return false
 			return tools.pick(Tool.TRAIL)
-		if code >= KEY_1 and code <= KEY_9 and not KeyBindings.is_changed(KeyBindings.Kind.KEY, ActionsMenuUI.BUY_ACTIONS[code - KEY_1]):
+		if code >= KEY_1 and code <= KEY_9 and _has_digit(code - KEY_0):
 			return tools.pick(code - KEY_0)
 	var click := event as InputEventMouseButton
 	if click != null and area.has_point(click.position):

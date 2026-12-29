@@ -369,8 +369,15 @@ static func pad_text(line: Dictionary) -> String:
 		return line["pad"]
 	if line.has("move"):
 		return "LS"
-	var action: StringName = line["actions"][0] if line.has("actions") else line["action"]
-	var pad: String = Controls.pad_label(action)
+	if line.has("actions"):
+		var bindings: PackedStringArray = []
+		for action: StringName in line["actions"]:
+			var button: String = Controls.pad_label(action)
+			if button != "":
+				var number: String = String(action).rsplit("_", true, 1)[-1]
+				bindings.append("%s: %s" % [number, button])
+		return ", ".join(bindings) if not bindings.is_empty() else "menu"
+	var pad: String = Controls.pad_label(line["action"])
 	return pad if pad != "" else "menu"
 
 
@@ -390,10 +397,10 @@ func _refresh() -> void:
 		for entry: Dictionary in group["lines"]:
 			_rows.add_child(_line(entry["verb"], key_text(entry), pad_text(entry), TEXT, 18))
 			if entry.get("action") == &"walk_run" and group.title == "ON FOOT":
-				_rows.add_child(_line("Board or scooter: pick it on the toolbar, then use it", "7, 8 or 9 / wheel", "RS left or right", TEXT, 18))
+				_rows.add_child(_line("Board or scooter: pick it on the toolbar, then use it", FarmToolbar.pick_hint(7, 9), "RS left or right", TEXT, 18))
 			# The toolbar shares the bay numbers. It has no separate binding to change.
 			if entry.get("action") == &"interact" and group.title == "DRIVING":
-				_rows.add_child(_line("Pick a farm tool (or click its slot)", "1 to 6 / wheel", "RS left or right", TEXT, 18))
+				_rows.add_child(_line("Pick a farm tool (or click its slot)", FarmToolbar.pick_hint(1, 6), "RS left or right", TEXT, 18))
 				_rows.add_child(_line("Use the tool when there is no prompt", key_text(entry), pad_text(entry), TEXT, 18))
 	var terms_title: Label = _cell(TERMS_TITLE, TEAL, 20)
 	terms_title.custom_minimum_size.y = ROW_H

@@ -200,6 +200,37 @@ func test_guest_two_lines_late_join_and_dropout() -> String:
 
 const World: GDScript = preload("res://tests/test_claim_world.gd")
 
+func test_picker_waits_for_a_held_stick_to_rest() -> String:
+	var before: int = Controls.last_device
+	var pads: Callable = Pads.list
+	Pads.list = func() -> Array[int]: return [0]
+	var stick := InputEventJoypadMotion.new()
+	stick.axis = JOY_AXIS_LEFT_Y
+	stick.axis_value = 0.5
+	Input.parse_input_event(stick)
+	Input.flush_buffered_events()
+	var page := preload("res://scripts/ui/kite_ui.gd").new()
+	var view := preload("res://scripts/world/kite_view.gd").new()
+	page.view = view
+	GameState.get_tree().root.add_child(page)
+	stick.axis_value = 0.9
+	page._input(stick)
+	var stayed: bool = page.stops[0].has_focus()
+	stick.axis_value = 0.0
+	Input.parse_input_event(stick)
+	Input.flush_buffered_events()
+	stick.axis_value = 0.9
+	page._input(stick)
+	var moved: bool = page.stops.size() > 1 and page.stops[1].has_focus()
+	page.free()
+	view.rack.free()
+	view.ribbon.free()
+	view.free()
+	Pads.list = pads
+	Controls.last_device = before
+	return "" if stayed and moved else "The kite picker must wait for rest, then move one row."
+
+
 func test_a_timed_out_launch_sends_stop_when_the_picker_closes() -> String:
 	var before := FarmCommands.guest
 	var saved := FarmCommands.remote

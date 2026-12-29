@@ -388,6 +388,32 @@ func test_the_way_back_can_be_stopped() -> String:
 		return problem)
 
 
+func test_cancel_stops_rejoining_and_backs_out_of_new_and_join() -> String:
+	return _with_title(func() -> String:
+		var asked: Array[String] = []
+		var title: Control = _cut_off_title("203.0.113.7", asked)
+		var back := InputEventJoypadButton.new()
+		back.button_index = JOY_BUTTON_B
+		back.pressed = true
+		title._on_refused(CoopSession.NO_HOST)
+		title._unhandled_input(back)
+		title._process(60.0)
+		var stopped: bool = asked.size() == 1 and title._main_buttons.visible and title._tries == 0
+		# Show the confirmation without starting a farm when the test has no save.
+		title._main_buttons.hide()
+		title._confirm_buttons.show()
+		title._unhandled_input(back)
+		var backed: bool = title._main_buttons.visible and not title._confirm_buttons.visible
+		title._show_join()
+		var esc := InputEventKey.new()
+		esc.keycode = KEY_ESCAPE
+		esc.pressed = true
+		title.get_viewport().push_input(esc)
+		var left: bool = title._main_buttons.visible and not title._join_buttons.visible
+		title.free()
+		return "" if stopped and backed and left else "Cancel failed on reconnect, new or join: %s." % [[stopped, backed, left]])
+
+
 func test_leaving_on_purpose_is_not_undone() -> String:
 	return _with_title(func() -> String:
 		for left: String in ["left", "stopped"]:

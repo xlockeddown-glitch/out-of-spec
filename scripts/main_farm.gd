@@ -742,6 +742,7 @@ func _ready() -> void:
 	_hud.get_parent().add_child(QuestsUI.new())
 	_hud.get_parent().add_child(CoopUI.new())
 	var actions := ActionsMenuUI.new(ActionsMenuUI.farm_actions())
+	actions.build_label = _build_label
 	actions.pick_job = _pick_job
 	actions.nearby = here_actions
 	actions.check_here = _here_problem
@@ -3270,6 +3271,26 @@ func _build_remove_or_repair(event: InputEvent) -> void:
 
 func _carried_build_kind() -> String:
 	return str(GameState.structures.get(_build_carry, {}).get("kind", _build_kind))
+
+
+func _build_label() -> String:
+	if not _build_on:
+		return ""
+	var kind: String = _build_kind
+	var verb: String = "BUILD"
+	if _build_carrying:
+		kind = _carried_build_kind()
+		verb = "PLACE"
+	else:
+		var existing: Vector2i = Structures.find_origin(_build_cell(), GameState.structures)
+		if existing != Structures.NO_ORIGIN:
+			var here: String = GameState.structures[existing].kind
+			if Structures.upgrade_to(here) == kind:
+				verb = "UPGRADE TO"
+			else:
+				verb = "MOVE"
+				kind = here
+	return "%s %s" % [verb, str(Structures.spec_of(kind).get("name", kind)).to_upper()]
 
 
 func _build_place() -> void:

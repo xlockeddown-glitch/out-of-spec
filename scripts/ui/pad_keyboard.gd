@@ -63,7 +63,7 @@ var _max_length: int = Loadout.MAX_NAME
 var _caps: bool = false
 var _row: int = 0
 var _col: int = 0
-var _stick_held: Vector2i = Vector2i.ZERO
+var _stick_held: Dictionary[int, bool] = {}
 
 var _buffer_label: Label
 var _count_label: Label
@@ -165,7 +165,7 @@ func _process(_delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if PlaytestNotes.is_typing():
+	if PlaytestNotes.is_typing() or (event is InputEventKey and event.physical_keycode == KEY_F11):
 		return
 	if not is_visible_in_tree():
 		return
@@ -174,10 +174,8 @@ func _input(event: InputEvent) -> void:
 	var viewport: Viewport = get_viewport()
 	if event is InputEventJoypadMotion:
 		var motion := event as InputEventJoypadMotion
-		if motion.axis == JOY_AXIS_LEFT_X:
-			_handle_stick_axis(motion.axis_value, true)
-		elif motion.axis == JOY_AXIS_LEFT_Y:
-			_handle_stick_axis(motion.axis_value, false)
+		if motion.axis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
+			_handle_stick_axis(motion.axis, motion.axis_value)
 		viewport.set_input_as_handled()
 		return
 	if event.is_action_pressed(&"ui_up") or _is_pad_button(event, JOY_BUTTON_DPAD_UP):
@@ -212,7 +210,11 @@ func open(initial: String = "", max_length: int = Loadout.MAX_NAME) -> void:
 	_caps = false
 	_row = 1
 	_col = 0
-	_stick_held = Vector2i.ZERO
+	_stick_held.clear()
+	var held: Vector2 = Pads.left_stick()
+	for axis: JoyAxis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
+		if absf(held[axis]) > STICK_REST:
+			_stick_held[axis] = true
 	_refresh_visuals()
 	_refresh_prompts()
 	show()
@@ -220,7 +222,7 @@ func open(initial: String = "", max_length: int = Loadout.MAX_NAME) -> void:
 
 ## Hides the keyboard without emitting finished or cancelled.
 func close() -> void:
-	_stick_held = Vector2i.ZERO
+	_stick_held.clear()
 	hide()
 
 
@@ -317,24 +319,16 @@ func _append_char(ch: String) -> void:
 	text_changed.emit(_buffer)
 
 
-func _handle_stick_axis(value: float, horizontal: bool) -> void:
-	var prev: int = _stick_held.x if horizontal else _stick_held.y
-	var next: int = prev
-	if value >= STICK_STEP:
-		next = 1
-	elif value <= -STICK_STEP:
-		next = -1
-	elif absf(value) <= STICK_REST:
-		next = 0
-	if next != prev:
-		if horizontal:
-			_stick_held.x = next
-			if next != 0:
-				move(0, next)
+func _handle_stick_axis(axis: JoyAxis, value: float) -> void:
+	if absf(value) <= STICK_REST:
+		_stick_held.erase(axis)
+	elif absf(value) >= STICK_STEP and not _stick_held.has(axis):
+		_stick_held[axis] = true
+		var step: int = 1 if value > 0.0 else -1
+		if axis == JOY_AXIS_LEFT_X:
+			move(0, step)
 		else:
-			_stick_held.y = next
-			if next != 0:
-				move(next, 0)
+			move(step, 0)
 
 
 static func _is_pad_button(event: InputEvent, button_index: JoyButton) -> bool:
@@ -385,4 +379,5 @@ func _refresh_prompts() -> void:
 	var press_p: String = Controls.prompt(&"ui_accept")
 	var back_p: String = Controls.prompt(&"ui_cancel")
 	var done_p: String = Controls.prompt(&"open_pause")
-	_prompt_label.text = "%s: Type  ·  %s: Backspace / Close  ·  %s: Done" % [press_p, back_p, done_p]
+	var finish_hint: String = "Pick " + DONE_LABEL if done_p == back_p else "%s: Done" % done_p
+	_prompt_label.text = "%s: Type  ·  %s: Backspace / Close  ·  %s" % [press_p, back_p, finish_hint]

@@ -311,6 +311,36 @@ func test_the_menu_opens_on_both_shoulders_and_sends_the_pick() -> String:
 	return problem
 
 
+func _stone_row(menu: ActionsMenuUI) -> String:
+	menu.open()
+	var words: String = ""
+	for button: Button in menu.buttons():
+		if button.get_meta(&"action") == &"place_stone":
+			words = button.text
+	menu.close()
+	return words
+
+
+func test_the_stone_row_names_the_current_build_action() -> String:
+	return await preload("res://tests/test_quest_guide.gd").new()._on_farm(func(farm: Node, _guide: QuestGuide) -> String:
+		for panel: Node in farm.get_tree().get_nodes_in_group(QuestsUI.MODAL_GROUP):
+			if panel is ActionsMenuUI and farm.is_ancestor_of(panel):
+				farm._build_on = true
+				farm._build_kind = "shed"
+				var before: Dictionary[Vector2i, Dictionary] = GameState.structures
+				GameState.structures = {}
+				var build: String = _stone_row(panel)
+				GameState.structures[farm._build_cell()] = {"kind": "shed", "rot": 0}
+				farm._build_kind = "tool_barn"
+				var upgrade: String = _stone_row(panel)
+				GameState.structures = before
+				farm._build_on = false
+				if build != "BUILD SHED" or upgrade != "UPGRADE TO TOOL BARN" or _stone_row(panel) != "PLACE A STONE":
+					return "The stone row did not follow Build Mode: %s, %s." % [build, upgrade]
+				return ""
+		return "No Actions menu on the farm.")
+
+
 func test_the_dome_menu_has_only_the_panels_and_b_closes_it() -> String:
 	var sent: Array[StringName] = []
 	var menu: ActionsMenuUI = _menu(ActionsMenuUI.PANEL_ACTIONS, sent)

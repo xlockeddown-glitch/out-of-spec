@@ -440,7 +440,7 @@ func _latest(arrived: bool = false) -> void:
 	if arrived and not latest.is_empty() and latest != _letter:
 		if put_away:
 			strip.notify_line(latest.who, PlayerText.glue(latest.text))
-		if not _comms_seen():
+		if not _comms_seen() or not GameSettings.phone_card("messages"):
 			GameState.phone_unread_letter = true
 		_keep_place()
 	_letter = latest
@@ -464,10 +464,14 @@ func _show_jobs() -> void:
 
 
 ## With the log card off, the entries come back for a moment when one needs an answer.
+func _log_on() -> bool:
+	return GameSettings.phone_card("log") or not _attention.is_stopped()
+
+
 func _show_log() -> void:
 	if _comms_list == null:
 		return
-	var on: bool = GameSettings.phone_card("log") or not _attention.is_stopped()
+	var on: bool = _log_on()
 	_comms_list.visible = on and not _comms_entries.is_empty()
 	_comms_empty_label.visible = not _comms_list.visible
 	_comms_empty_label.text = "No messages yet." if on else "The log is off in Settings."
@@ -1901,7 +1905,7 @@ func has_keys() -> bool:
 func _set_stops(mode: Control.FocusMode) -> void:
 	var all: Array[Node] = _open_quests_box.get_children()
 	all.append_array(_page_buttons)
-	all.append_array([_goal_button, _bay_banner_button, _bay_back_button])
+	all.append_array([_goal_button, _stop_map_button, _bay_banner_button, _bay_back_button])
 	for stop: Control in all:
 		stop.focus_mode = mode
 	for button: Button in _idea_buttons:
@@ -1934,7 +1938,7 @@ func _held_stop() -> Control:
 ## What up and down move over: the page names as one row, then the open page's keys.
 func _stops() -> Array[Control]:
 	var stops: Array[Control] = [_page_buttons[_page]]
-	var rows: Array[Control] = [_bay_back_button, _bay_banner_button, _goal_button]
+	var rows: Array[Control] = [_bay_back_button, _bay_banner_button, _goal_button, _stop_map_button]
 	rows.append_array(_idea_buttons)
 	rows.append_array(_open_quests_box.get_children())
 	for row: Control in rows:
@@ -2120,13 +2124,14 @@ func _comms_seen() -> bool:
 
 func _see_comms() -> void:
 	if _comms_seen():
-		_forget_unread()
+		_forget_unread(_log_on(), GameSettings.phone_card("messages"))
 
 
-func _forget_unread() -> void:
-	GameState.phone_forget_unread()
-	for entry: Dictionary in _comms_entries:
-		entry.unread = false
+func _forget_unread(read_log: bool = true, read_letters: bool = true) -> void:
+	GameState.phone_forget_unread(read_log, read_letters)
+	if read_log:
+		for entry: Dictionary in _comms_entries:
+			entry.unread = false
 	_update_comms_dot()
 
 
@@ -2134,8 +2139,7 @@ func _forget_unread() -> void:
 func _update_comms_dot() -> void:
 	if _comms_dot == null:
 		return
-	var log_on: bool = GameSettings.phone_card("log") or not _attention.is_stopped()
-	_comms_dot.visible = GameState.phone_unread_log and log_on or GameState.phone_unread_letter and GameSettings.phone_card("messages")
+	_comms_dot.visible = GameState.phone_unread_log and _log_on() or GameState.phone_unread_letter and GameSettings.phone_card("messages")
 
 
 func _refresh_footer_buttons() -> void:
@@ -3000,18 +3004,27 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
+## Key echo owns the log while a page key is held, even after a rebind.
+func _log_key_down() -> bool:
+	for action: StringName in [&"phone_scroll_up", &"phone_scroll_down"]:
+		for event: InputEvent in InputMap.action_get_events(action):
+			if event is InputEventKey:
+				if event.physical_keycode != KEY_NONE and Pads.is_physical_key_down(event.physical_keycode):
+					return true
+				if event.keycode != KEY_NONE and Pads.is_key_down(event.keycode):
+					return true
+	return false
+
+
 ## The stick scrolls while it is held. Input.get_axis applies the action deadzone
 ## and rescales the rest of the throw onto 0..1.
 ## The fraction int() would drop is kept, so a light push still moves and does not jitter.
-## While Page Up or Page Down is held, key echo owns the log and the stick waits,
-## so a held key and the stick do not add. The check is the key, not the action:
-## the action is also this stick.
 func _scroll_log_stick(delta: float) -> void:
-	if PlaytestNotes.is_typing() or not _phone_log_listening() or Pads.is_key_down(KEY_PAGEUP) or Pads.is_key_down(KEY_PAGEDOWN):
+	if PlaytestNotes.is_typing() or not _phone_log_listening():
 		_log_stick_carry = 0.0
 		return
 	var axis: float = Input.get_axis(&"phone_scroll_up", &"phone_scroll_down")
-	if is_zero_approx(axis):
+	if is_zero_approx(axis) or _log_key_down():
 		_log_stick_carry = 0.0
 		return
 	_log_stick_carry += axis * LOG_STICK_SPEED * delta
@@ -3231,7 +3244,7 @@ func push_log(line: String, refused: bool = false) -> void:
 	# A scene's old lines replayed on load are not new.
 	if not _replaying and not GameSettings.phone_card("log") and (urgent or _is_prompt(clean) or GameState.is_quest_or_job_notice(clean) or _is_urgent_notice(clean)):
 		_attention.start(Strip.SECONDS)
-	if not _replaying and not _comms_seen():
+	if not _replaying and (not _comms_seen() or not _log_on()):
 		_comms_entries[-1].unread = true
 		GameState.phone_note_unread()
 		_update_comms_dot()

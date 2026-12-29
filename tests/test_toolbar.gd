@@ -204,6 +204,28 @@ func _key(code: Key) -> InputEventKey:
 	return key
 
 
+func test_rebound_bay_numbers_leave_the_toolbar_and_its_hints() -> String:
+	var bindings := preload("res://tests/test_key_bindings.gd").new()
+	return await bindings._safely(func() -> String:
+		bindings._give(&"buy_2", _key(KEY_DELETE))
+		bindings._give(&"buy_8", _key(KEY_INSERT))
+		var bar := bindings._add(FarmToolbar.new()) as FarmToolbar
+		bar.sync(true)
+		var world := Rect2(0, 0, 960, 720)
+		bar.present(world, "", {})
+		if bar.switch(_key(KEY_2), world, false) or not bar.switch(_key(KEY_3), world, false):
+			return "Only the unchanged digit should still pick a tool."
+		var menu := bindings._add(ActionsMenuUI.new(ActionsMenuUI.farm_actions())) as ActionsMenuUI
+		if not menu._hint.text.contains("1 3 4 5 6 or wheel"):
+			return "The Actions hint still offers 2: " + menu._hint.text
+		var guide := bindings._add(ControlsGuideUI.new()) as ControlsGuideUI
+		guide.open()
+		for cell: Dictionary in guide._cells:
+			if (cell["keys"] as Label).text == "7 9 / wheel":
+				return ""
+		return "The board and scooter hint should offer 7 and 9.")
+
+
 func test_key_click_wheel_and_each_players_stick() -> String:
 	var bar := FarmToolbar.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(bar)

@@ -8407,11 +8407,13 @@ func _forget_phone_session() -> void:
 	phone_forget_unread()
 
 
-## COMMS is open: everything on it is read.
-func phone_forget_unread() -> void:
-	phone_unread_log = false
-	phone_unread_letter = false
-	_phone_unread.clear()
+## Opening COMMS reads the cards it shows. A new farm clears both.
+func phone_forget_unread(read_log: bool = true, read_letters: bool = true) -> void:
+	if read_log:
+		phone_unread_log = false
+		_phone_unread.clear()
+	if read_letters:
+		phone_unread_letter = false
 
 
 ## The phone shows a new line on a page nobody is looking at, a kept one while it is delivered.

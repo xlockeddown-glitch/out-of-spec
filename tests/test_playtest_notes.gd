@@ -142,6 +142,39 @@ func _open_in_viewport() -> Array:
 	return [viewport, notes, probe]
 
 
+func test_f11_reaches_notes_over_input_panels() -> String:
+	var keyboard := PadKeyboard.new()
+	var kite := preload("res://scripts/ui/kite_ui.gd").new()
+	var view := preload("res://scripts/world/kite_view.gd").new()
+	kite.view = view
+	var dial := DailyDialUI.new()
+	dial.dial = DailyDials.row("camp_glass")
+	var lamp := preload("res://scripts/ui/lamp_repair.gd").new()
+	var missed: PackedStringArray = []
+	for panel: Node in [keyboard, kite, PingUI.new(), BarrelUI.new(), dial, lamp]:
+		var opened: Array = _open_in_viewport()
+		var viewport := opened[0] as SubViewport
+		var notes := opened[1] as Notes
+		# The barrel panel closes on entry without a finished well.
+		var well: Dictionary = GameState.well_state
+		if panel is BarrelUI:
+			GameState.well_state = {"stage": "done"}
+		viewport.add_child(panel)
+		GameState.well_state = well
+		if panel is PadKeyboard:
+			keyboard.open("Ada")
+		viewport.push_input(_key(KEY_F11))
+		if not notes.is_open():
+			missed.append(panel.get_script().resource_path)
+		else:
+			notes._close(false)
+		viewport.free()
+	view.rack.free()
+	view.ribbon.free()
+	view.free()
+	return "" if missed.is_empty() else "F11 was taken by " + ", ".join(missed)
+
+
 func test_shortcut_swallows_game_key() -> String:
 	var parts: Array = _open_in_viewport()
 	var viewport := parts[0] as SubViewport

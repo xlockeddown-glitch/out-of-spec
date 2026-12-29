@@ -150,6 +150,16 @@ func test_car_and_bed_give_the_same_morning() -> String:
 		return "")
 
 
+func test_the_car_shows_a_failed_morning_save() -> String:
+	return _alone(func() -> String:
+		var car: WalkAreaScene = preload("res://tests/test_elevator_site.gd").new()._scene(CAR)
+		var warning: String = "Could not save the farm."
+		SaveGame.save_failed.emit(warning)
+		var shown: bool = car._hint.text == warning and car._toast_left > 0.0
+		car.free()
+		return "" if shown else "The car lost the save warning.")
+
+
 ## The suit's air used on the way in is not kept through a night in the car, as after any bed.
 func test_a_night_in_the_car_gives_fresh_air() -> String:
 	return _alone(func() -> String:
