@@ -4714,7 +4714,7 @@ func borrow_tractor(id: String, player_id: String = "") -> String:
 	if not crew.can_borrow(id) or not crew.is_out_on_farm(player_id) or place_of(player_id) != ZonePresence.FARM:
 		return "That tractor is not available."
 	if id in crew.borrowed.values() or crew.rovers.driver(id) != "":
-		return "Someone else is driving it."
+		return CoopWalkers.ALREADY_DRIVING
 	if not crew._near_rover_id(id, crew.spot(crew.pose_of(player_id))):
 		return "Stand beside the tractor."
 	crew._go_in(player_id)

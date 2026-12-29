@@ -37,9 +37,9 @@ signal pet_told(who: String, species: String, phase: String, mode: int, rich: bo
 signal pick_told(who: String, room: String, deposit: String, phase: String, mode: int)
 signal line_told(who: String, phase: String, water: Vector3)
 signal session_closed
-## Guest: the host says who is riding in which farm rover (player -> rover_id).
+## Guest: passengers and borrowers of farm rovers (each player -> rover_id).
 ## See CoopWalkers.
-signal crew_told(riders: Dictionary)
+signal crew_told(riders: Dictionary, loans: Dictionary)
 ## Host: a guest's mini-game meter or grade. Guest: the host says who is playing
 ## what (player -> entry). See CoopWatch.
 signal watched(player_id: String, entry: Array)
@@ -53,7 +53,7 @@ signal pinged(player_id: String, entry: Array)
 signal ping_told(player_id: String, told: Array)
 
 ## Raise it whenever two versions could disagree about the farm or the messages.
-const PROTOCOL: int = 231
+const PROTOCOL: int = 232
 const DEFAULT_PORT: int = 24711
 const MAX_PLAYERS: int = 4
 
@@ -411,10 +411,9 @@ func tell_walkers(poses: Dictionary) -> void:
 			_put(id, marked if others else quiet, false)
 
 
-## Host: tells every guest who is riding as a passenger in which farm rover
-## (player -> rover_id).
-func tell_crew(riders: Dictionary, reliable: bool = true) -> void:
-	var message: PackedByteArray = var_to_bytes([CREW, riders])
+## Host: tell every guest who rides and who drives a borrowed tractor.
+func tell_crew(riders: Dictionary, loans: Dictionary, reliable: bool = true) -> void:
+	var message: PackedByteArray = var_to_bytes([CREW, riders, loans])
 	for id: int in _links:
 		if _links[id]["player"] != "" and not _links[id].get("gone", false):
 			_put(id, message, reliable)
@@ -871,12 +870,20 @@ func _guest_read(packet: PackedByteArray) -> bool:
 			burrow_talk_on = message.size() == 3 and message[2]
 			walkers_told.emit(poses)
 		return true
-	if _is_shape(message, [CREW, TYPE_DICTIONARY]):
+	if _is_shape(message, [CREW, TYPE_DICTIONARY, TYPE_DICTIONARY]):
 		var riders: Dictionary = message[1]
-		if riders.size() > MAX_PLAYERS or not riders.keys().all(_is_player_id) or not riders.values().all(CoopWalkers.is_rider_rover):
+		var loans: Dictionary = message[2]
+		if riders.size() + loans.size() > MAX_PLAYERS:
 			return false
+		for seats: Dictionary in [riders, loans]:
+			if not seats.keys().all(_is_player_id) or not seats.values().all(CoopWalkers.is_rider_rover):
+				return false
+		var tractors := loans.values()
+		for who: String in loans:
+			if riders.has(who) or tractors.count(loans[who]) > 1:
+				return false
 		if _accepted:
-			crew_told.emit(riders)
+			crew_told.emit(riders, loans)
 		return true
 	if _is_shape(message, [WATCHERS, TYPE_DICTIONARY]):
 		var entries: Dictionary = message[1]

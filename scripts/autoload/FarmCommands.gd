@@ -224,7 +224,7 @@ func request(action: StringName, arguments: Array = []) -> Variant:
 		_waiting_side.erase(_side_key(action, arguments))
 	elif _waiting_id == my_id:
 		_waiting = false
-	elif action in CoopWalkers.TUBE_ACTIONS or action in [&"walk_tubes", &"borrow_tractor"]:
+	elif action in CoopWalkers.TUBE_ACTIONS:
 		# The wait was cut off after the press went out: the host may have done it, and paid for it.
 		return refusal(action, MAYBE_DONE_TEXT)
 	# A tank dip returns both readings on success and plain text on refusal.

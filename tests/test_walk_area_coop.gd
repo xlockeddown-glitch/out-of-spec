@@ -77,6 +77,105 @@ func test_a_borrower_enters_from_the_tractor_on_the_pad() -> String:
 	return _end_with("")
 
 
+func test_guest_returns_to_the_loan_at_the_ruin_but_walks_out_of_the_yard() -> String:
+	var host := _host()
+	var mine := _walkers(host)
+	var guest := _guest(host)
+	var theirs := _walkers(guest)
+	var farm: Node = mine.farm
+	farm.walkers_node = mine
+	farm.tractor_job = GameState.TRACTOR_JOB_DONE
+	farm.rover_zone = ZoneDepth.ZONE
+	farm.trip_on_foot = true
+	farm.player_places[GameState.HOST_PLAYER_ID] = [ZoneDepth.ZONE, 0]
+	mine._put_in_zone(GameState.HOST_PLAYER_ID, ZoneDepth.ZONE, 0, [0.0, 0.0, 0.0, 0.0, 0.0])
+	farm.park_rover(farm.ensure_player_rover(GUEST_ID), Transform3D.IDENTITY)
+	var now := Time.get_ticks_msec()
+	for room: String in [ColonyRuin.ID, MaybeShed.ID]:
+		var area := WalkArea.get_area(room)
+		var pad := ColonyRuin.PARK_AT if room == ColonyRuin.ID else MaybeShed.PARK_AT
+		var at := Vector3(pad.x, Terrain.height(pad, farm.dug), pad.y)
+		farm.park_rover(farm.ROVER, Transform3D(Basis.IDENTITY, at))
+		mine.stand(GUEST_ID, at + Vector3.LEFT)
+		var loan := _request(guest, &"borrow_tractor", [farm.ROVER])
+		if not _until(func() -> bool: return not loan.is_empty()) or loan != [""]:
+			return _end_with("The guest could not borrow the tractor at " + room)
+		theirs.area_moved(room, area.cell_to_world(area.spawn_cell), 0.0, 0.0, now)
+		host.poll()
+		if not mine.is_in_area(GUEST_ID, room):
+			return _end_with("The host missed the borrower entering " + room)
+		mine._area_at[GUEST_ID] -= 20000
+		now += 100
+		if room == ColonyRuin.ID:
+			theirs.area_moved(room, area.cell_to_world(area.breaker_in("hab").cell), 0.0, 0.0, now)
+			host.poll()
+			var thrown := _request(guest, &"throw_walk_breaker", [room, "hab"])
+			if not _until(func() -> bool: return not thrown.is_empty()) or thrown != [""] or not farm.walk_area_state(room).is_thrown("hab"):
+				return _end_with("The borrower could not throw the hab breaker.")
+			theirs.leave_area(GUEST_ID)
+			host.poll()
+			if mine.is_in_area(GUEST_ID) or mine.is_out(GUEST_ID) or mine.borrowed.get(GUEST_ID) != farm.ROVER or theirs.borrowed != mine.borrowed:
+				return _end_with("The airlock must return the guest to the borrowed seat.")
+			var out := _request(guest, &"get_out_of_rover", [pad.x - 1.0, pad.y])
+			if not _until(func() -> bool: return not out.is_empty()) or out != [""] or not mine.is_out_on_farm(GUEST_ID):
+				return _end_with("The guest could not get out beside the borrowed tractor.")
+			now += 100
+		else:
+			farm.maybe_state.solved.append(MaybeYard.OPENED_BY)
+			theirs.area_moved(room, area.cell_to_world(MaybeYard.SHED_CELL), 0.0, 0.0, now)
+			host.poll()
+			theirs.leave_area(GUEST_ID)
+			host.poll()
+	var yard := WalkArea.get_area(MaybeYard.ID)
+	theirs.area_moved(yard.id, yard.cell_to_world(MaybeYard.DOOR_LAND), 0.0, 0.0, now + 100)
+	host.poll()
+	if not mine.is_in_area(GUEST_ID, yard.id):
+		return _end_with("The borrower could not reach the yard.")
+	mine._area_at[GUEST_ID] -= 20000
+	theirs.area_moved(yard.id, yard.cell_to_world(MaybeYard.GATE_CELL), 0.0, 0.0, now + 200)
+	host.poll()
+	theirs.leave_area(GUEST_ID)
+	host.poll()
+	var gate := MaybeShed.gate_spot()
+	theirs.went_out(gate.x, gate.z)
+	if not mine.is_out_on_farm(GUEST_ID) or mine.borrowed.has(GUEST_ID) or theirs.borrowed.has(GUEST_ID):
+		return _end_with("Walking through the yard gate must return the tractor on both screens.")
+	return _end_with("")
+
+
+func test_yard_gate_binds_the_guests_own_tractor_without_moving_it() -> String:
+	var held := SaveGame.snapshot()
+	var local := GameState.local_player_id
+	var guest := FarmCommands.guest
+	var arrival := [ZoneDepth.arrive_at, ZoneDepth.arrive_from, ZoneDepth.arrive_pending]
+	GameState.local_player_id = GUEST_ID
+	FarmCommands.guest = false
+	var own := GameState.ensure_player_rover(GUEST_ID)
+	var pad := MaybeShed.PARK_AT
+	var parked := Transform3D(Basis.IDENTITY, Vector3(pad.x, 0.0, pad.y))
+	GameState.park_rover(own, Transform3D.IDENTITY)
+	GameState.park_rover(GameState.ensure_player_rover(GameState.HOST_PLAYER_ID), parked)
+	FarmCommands.guest = true
+	CoopSession.late_answer.emit(&"borrow_tractor", [GameState.ROVER], "")
+	ZoneDepth.arrive_at = parked
+	SideRooms.set_arrival(MaybeYard.GATE)
+	var live: Node = (load("res://scenes/main_farm.tscn") as PackedScene).instantiate()
+	(Engine.get_main_loop() as SceneTree).root.add_child(live)
+	var problem := ""
+	if not CoopWalkers.is_out_on_farm(GUEST_ID) or live._rover.rover_id != own or not GameState.can_drive_rover(GUEST_ID, own):
+		problem = "Walking out of the yard left the guest bound to the loan."
+	elif live._rover.global_position.distance_to(parked.origin) < CoopWalkers.REACH_M:
+		problem = "The guest's own tractor moved to the yard."
+	live.free()
+	ZoneDepth.arrive_at = arrival[0]
+	ZoneDepth.arrive_from = arrival[1]
+	ZoneDepth.arrive_pending = arrival[2]
+	FarmCommands.guest = guest
+	GameState.local_player_id = local
+	var back := SaveGame.restore(held)
+	return problem if problem != "" else back
+
+
 func test_the_host_hears_a_guest_walking_in_an_area() -> String:
 	var host: Node = _host()
 	var mine: Node = _walkers(host)
