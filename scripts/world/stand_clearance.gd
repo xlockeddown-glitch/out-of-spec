@@ -1,6 +1,9 @@
 extends RefCounted
 
 const GAP_M := 0.3
+# Keep-clear circles this wide hold walking room round a plaza, pad or errand,
+# not a model that size. Nothing is drawn in their outer metres.
+const WALK_ROOM_M := 4.0
 static var _world: int
 static var _day: int
 static var _ground: FarmBorders.Taken
@@ -19,11 +22,17 @@ static func order(world: int, day: int, slot: int, sites: Array[Vector2], count:
 	var key := Vector2(slot, radius)
 	if not _orders.has(key):
 		var clear: Array[Vector2] = []
+		var open_view: Array[Vector2] = []
 		var crowded: Array[Vector2] = []
 		var reach := radius + GAP_M
 		for i: int in range(slot, sites.size(), count):
 			var at := sites[i]
-			(clear if _room(at, reach, day) else crowded).append(at)
+			if _room(at, reach, day):
+				clear.append(at)
+			else:
+				# With no room to spare, walking room beats hiding under a rock.
+				(open_view if _room(at, reach, day, WALK_ROOM_M) else crowded).append(at)
+		clear.append_array(open_view)
 		clear.append_array(crowded)
 		clear.make_read_only()
 		_orders[key] = clear
@@ -55,11 +64,12 @@ static func _plant_radius(plant: HillDressing.Placed) -> float:
 static func _circle(at: Vector2, radius: float, poppy := false) -> void:
 	_circles.get_or_add(Vector2i((at / 8.0).floor()), []).append(Vector4(at.x, at.y, radius, 1.0 if poppy else 0.0))
 
-static func _room(at: Vector2, reach: float, day: int) -> bool:
+static func _room(at: Vector2, reach: float, day: int, walk_room := 0.0) -> bool:
 	var bucket := Vector2i((at / 8.0).floor())
 	# OuterFill indexes the scaled SurfaceScatter and EnvScatter rolls here.
 	for other: Vector3 in _ground.occupied.get(bucket, []):
-		if at.distance_to(Vector2(other.x, other.y)) < reach + other.z:
+		var radius := other.z - walk_room if other.z >= WALK_ROOM_M else other.z
+		if at.distance_to(Vector2(other.x, other.y)) < reach + radius:
 			return false
 	for index: int in _ground.near.get(bucket, []):
 		var piece := _ground.pieces[index]
