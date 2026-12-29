@@ -307,6 +307,30 @@ func test_two_windows_cannot_start_a_farm_in_the_same_free_place() -> String:
 		return "" if problem == SaveGame.FARM_BUSY and _files() == before else "The second window must leave the shelf alone.")
 
 
+## The first lookup saw a free slot. Another window saved and closed before we locked it.
+class StaleShelf extends FarmShelf:
+	var first: String
+
+	func free_path() -> String:
+		if first.is_empty():
+			return super()
+		var path := first
+		first = ""
+		return path
+
+
+func test_a_slot_filled_before_the_lock_is_checked_again() -> String:
+	return _on_a_shelf(func() -> String:
+		var shelf := StaleShelf.new(DIR)
+		shelf.first = shelf.free_path()
+		_put_farm(ONE, 123, 1)
+		var before := _files()
+		SaveGame.shelf = shelf
+		if SaveGame.start_new() != SaveGame.FARM_BUSY or _files() != before:
+			return "The second window must leave the newly saved farm alone."
+		return "")
+
+
 func test_two_farms_each_keep_only_their_own_day() -> String:
 	return _on_a_shelf(func() -> String:
 		if SaveGame.start_new() != "" or SaveGame.start_new() != "":
