@@ -1,4 +1,4 @@
-extends "res://tests/coop_net.gd"
+extends "res://tests/coop_farm.gd"
 ## Shuttle parties (docs/design/zones.md section 8.2, step 16): one booking flies the
 ## booker and everyone else on the farm at the terminal, each fare is paid from the
 ## shared wallet, each passenger has their own trip and goes home alone, and a guest's
@@ -253,6 +253,85 @@ func test_only_those_on_foot_at_the_terminal_or_driving_the_rover_there_are_in_t
 		problems.append("The rover's driver at the pad is in the party, its rider is not: %s" % [with_driver])
 	_done(gs)
 	return "\n".join(problems)
+
+
+func test_borrower_joins_a_friends_party_and_leaves_no_rider_in_the_tractor() -> String:
+	var gs := _state()
+	var loan := gs.rover_for(THIRD)
+	CoopWalkers.out.erase(GUEST)
+	CoopWalkers.borrowed[GUEST] = loan
+	gs.park_rover(loan, Transform3D(Basis.IDENTITY, AT_PAD))
+	gs.park_rover(gs.rover_for(GUEST), Transform3D.IDENTITY)
+	CoopRovers._drivers[loan] = [GUEST, Time.get_ticks_msec() + 60000]
+	var party := gs.shuttle_party(HOST)
+	# Fly just the driver to exercise the case of a rider left behind.
+	CoopWalkers.out.erase(HOST)
+	CoopWalkers.riding[HOST] = loan
+	gs._fly_party([GUEST], Shuttle.PHOBOS, Shuttle.trip_end(GameClock.elapsed_days), false)
+	var dropped := CoopWalkers.is_out_on_farm(HOST) and not CoopWalkers.is_riding(HOST)
+	CoopWalkers.riding.erase(HOST)
+	CoopWalkers.borrowed.erase(GUEST)
+	CoopRovers._drivers.erase(loan)
+	_done(gs)
+	if party != [HOST, GUEST]:
+		return "The borrower at the terminal was missing from the party."
+	return "" if dropped else "The passenger stayed seated after the driver flew."
+
+
+func test_guest_books_from_a_borrowed_tractor_and_drives_their_own_after_landing() -> String:
+	return _play(_borrowed_flight)
+
+
+func _borrowed_flight(farm: GameStateScript, guest: Node) -> String:
+	var rovers: Node = preload("res://scripts/autoload/CoopRovers.gd").new()
+	rovers.start(_host_end, farm)
+	rovers.walkers = farm.walkers_node
+	farm.walkers_node.rovers = rovers
+	farm.rovers_node = rovers
+	var problem := _fly_and_drive(farm, guest)
+	rovers.free()
+	return problem
+
+
+func _fly_and_drive(farm: GameStateScript, guest: Node) -> String:
+	var who: String = guest.commands.state.local_player_id
+	var crew: Node = farm.walkers_node
+	var copy: Node = guest.commands.walkers
+	GameClock.elapsed_days = 3.0 * HOUR
+	farm.credits = 500
+	farm.shuttle_licensed = true
+	farm.tractor_job = GameState.TRACTOR_JOB_DONE
+	var own := farm.ensure_player_rover(who)
+	var home := farm._pad_spot() + Vector3.LEFT * 2.0
+	farm.park_rover(own, Transform3D(Basis.IDENTITY, home))
+	farm.park_rover(farm.ensure_player_rover(HOST), Transform3D(Basis.IDENTITY, farm.TUNNEL_PAD))
+	if farm.walk_tubes(HOST) != "":
+		return "The owner could not walk into the tubes."
+	crew.stand(who, farm.TUNNEL_PAD + Vector3.LEFT)
+	if _ask(guest, &"borrow_tractor", [farm.ROVER]) != "" or copy.driven_rover(who) != farm.ROVER:
+		return "The guest could not borrow the parked tractor."
+	var booking := [Shuttle.PHOBOS, [who]]
+	if _ask(guest, &"book_shuttle", booking) != Shuttle.text("far_text") or crew.borrowed.get(who) != farm.ROVER or copy.borrowed != crew.borrowed:
+		return "The empty tractor at the pad must not book a flight or end the loan."
+	farm.park_rover(farm.ROVER, Transform3D(Basis.IDENTITY, AT_PAD + Vector3.RIGHT * 4.0))
+	var booked := _works(guest, &"book_shuttle", booking)
+	if booked != "" or not copy.farm.shuttle_trips.has(who):
+		return "The guest could not book from the borrowed seat. " + booked
+	if crew.borrowed.has(who) or copy.borrowed.has(who) or not farm.can_drive_rover(HOST, farm.ROVER):
+		return "Takeoff must give the tractor back on both screens."
+	if _ask(guest, &"shuttle_home") != "" or not crew.is_out_on_farm(who):
+		return "The guest did not land on foot."
+	# Only the host stands the traveller. A late crew packet must not restore the loan.
+	copy._on_crew_told({}, {who: farm.ROVER})
+	copy._on_told(crew.out, Time.get_ticks_msec() + CoopWalkers.GRACE_MS + 1)
+	if not copy.is_out_on_farm(who) or copy.driven_rover(who) != own or _ask(guest, &"get_into_rover") != "":
+		return "The returning guest could not board their own tractor."
+	copy.went_in()
+	var moved := home + Vector3.LEFT
+	guest.drive(copy.driven_rover(who), [moved.x, moved.y, moved.z, 0.0, 1.0, true])
+	if not _both(func() -> bool: return farm.rovers_node.driver(own) == who and farm.parked_rover_transform(own).origin.is_equal_approx(moved)):
+		return "The host did not accept the guest driving home."
+	return ""
 
 
 func test_the_manager_in_the_party_is_flown_and_never_counted() -> String:

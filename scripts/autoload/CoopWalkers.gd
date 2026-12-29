@@ -292,6 +292,7 @@ func start(with_session: Node, with_farm: Node, with_rovers: Node) -> void:
 	session.player_left.connect(_on_player_left)
 	session.joined.connect(forget.unbind(1))
 	farm.farm_loaded.connect(forget)
+	farm.shuttle_trips_changed.connect(_on_shuttle_trips_changed)
 	farm.ride_charge_changed.connect(_recharged)
 	farm.built_rides_changed.connect(_recharged)
 	# Slice 336: after the forget above, a farm whose tractor job is unfinished
@@ -883,10 +884,7 @@ func get_out(player_id: String, x: float, z: float, now: int = Time.get_ticks_ms
 	at.y = Terrain.height(Vector2(x, z), farm.dug)
 	if not _near_rover_id(rover_id, at):
 		return "The rover is too far away."
-	borrowed.erase(player_id)
-	out[player_id] = [at.x, at.y, at.z, 0.0, 0.0]
-	_heard_at[player_id] = now
-	_reach.erase(player_id)
+	stand(player_id, at, now)
 	return ""
 
 
@@ -1102,7 +1100,7 @@ func _player_place(player_id: String) -> Array:
 ## rover's side). The caller has judged the place.
 func stand(player_id: String, at: Vector3, now: int = Time.get_ticks_msec()) -> void:
 	in_dome.erase(player_id)
-	_end_loan(player_id)
+	end_loan(player_id)
 	if riding.erase(player_id):
 		_broadcast_crew()
 	in_zone.erase(player_id)
@@ -1144,10 +1142,16 @@ func _on_loan_answer(action: StringName, args: Array, answer: Variant) -> void:
 	elif action == &"get_out_of_rover" and borrowed.has(own):
 		went_out(args[0], args[1])
 	elif action == &"walk_tubes":
-		_end_loan(own)
+		end_loan(own)
 
 
-func _end_loan(who: String) -> void:
+## A friend may have booked for us. Follow our synced trip even without a booking reply.
+func _on_shuttle_trips_changed() -> void:
+	if _is_guest() and farm.shuttle_trips.has(farm.local_player_id):
+		end_loan(farm.local_player_id)
+
+
+func end_loan(who: String) -> void:
 	if borrowed.erase(who) and who == farm.local_player_id:
 		loan_changed.emit()
 
@@ -1296,7 +1300,7 @@ func went_out(x: float, z: float) -> void:
 		return
 	in_zone.erase(own)
 	out[own] = [x, Terrain.height(Vector2(x, z), farm.dug), z, 0.0, 0.0]
-	_end_loan(own)
+	end_loan(own)
 
 
 func went_in() -> void:
@@ -2354,7 +2358,7 @@ func _on_player_left(player_id: String) -> void:
 	farm._egg_answers.erase(player_id)
 	last_ride.erase(player_id)
 	farm.return_jar(player_id)
-	borrowed.erase(player_id)
+	end_loan(player_id)
 	suit_lamps.erase(player_id)
 	if farm.kite_air.erase(player_id):
 		farm.kites_changed.emit()
