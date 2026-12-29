@@ -4404,6 +4404,8 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 		# correcting for its error changes this result.
 		"suspect": false,
 	}
+	if robot_id != "":
+		record["tagged_sensors"] = robot_sensor_ids(robot_id).filter(is_tagged)
 	# Only on a unit that is also due by distance: the metres on its sticker from now on.
 	if is_finite(sensor.distance_limit()):
 		record["due_distance_m"] = sensor.distance_limit()
@@ -9708,7 +9710,7 @@ func _run_master_audit(day: int) -> void:
 	master_audit["status"] = "running"
 	var findings: Array[String] = []
 	var notes: Array[String] = []
-	var excused: Dictionary = _excused_units(day)
+	var excused: Dictionary = _master_audit_excuses(day)
 	# 1. Every in-service instrument traceable and in date (and units in tolerance),
 	#    skipping standards at OIRM and excusing units overdue only because their
 	#    standard was at OIRM. A released robot sensor out of tolerance triggers the
@@ -9840,6 +9842,22 @@ func _award_master_audit_band() -> void:
 		change_credibility(short_by, "master audit passed")  # [PLACEHOLDER] wording
 
 
+## Between regular audits, keep the deadline Vance gave each excused unit.
+func _master_audit_excuses(day: int) -> Dictionary:
+	var excused: Dictionary = _excused_units(day)
+	if audit_log.is_empty():
+		return excused
+	var report: Dictionary = audit_log.back()
+	var reported: int = int(report.get("day", 0))
+	if reported > 0 and reported < day:
+		var promised: Dictionary = _excused_units(reported)
+		for line: Dictionary in report.get("lines", []):
+			var id: String = line["instrument_id"]
+			if line.get("excused", false) and day < int(promised.get(id, 0)):
+				excused[id] = promised[id]
+	return excused
+
+
 ## Traceability check for a unit during the master audit: excuses overdue when
 ## its standard was at OIRM (matching Vance's `_excused_units`), while still
 ## failing missing, suspect, or untraceably adjusted calibrations.
@@ -9853,7 +9871,14 @@ func _master_audit_unit_traceable(id: String, excused: Dictionary) -> Dictionary
 	return chain
 
 
-## Calibrations `robot_id` performed since `sensor_id`'s last good check, newest first.
+## Older robot records have no tag list, so all the robot's sensors count.
+static func _robot_used_sensor(record: Dictionary, robot_id: String, sensor_id: String) -> bool:
+	var tagged: Variant = record.get("tagged_sensors")
+	return record.get("programmed_by", "") != "" and record.get("performed_by", "") == robot_id \
+			and (not tagged is Array or not sensor_id in tagged)
+
+
+## Calibrations that used this sensor since its last good check, newest first.
 func _robot_suspect_cals_since_good(robot_id: String, sensor_id: String) -> PackedStringArray:
 	var names: PackedStringArray = []
 	for i: int in range(cal_log.size() - 1, -1, -1):
@@ -9862,7 +9887,7 @@ func _robot_suspect_cals_since_good(robot_id: String, sensor_id: String) -> Pack
 			continue
 		if str(done.get("instrument_id", "")) == sensor_id and str(done.get("result", "")) != CalUncertainty.FAIL:
 			break
-		if str(done.get("programmed_by", "")) == "" or str(done.get("performed_by", "")) != robot_id:
+		if not _robot_used_sensor(done, robot_id, sensor_id):
 			continue
 		names.append("%s (day %s)" % [instrument_name(str(done["instrument_id"])), SP811.integer(int(done["day"]))])
 	return names
@@ -10331,7 +10356,7 @@ func _recall_unproven(standard_id: String, previous: Dictionary) -> void:
 
 
 ## A robot sensor found out of tolerance, by a traceable calibration, makes every
-## traceable calibration its robot did since that sensor's last good one suspect
+## traceable calibration that used it since its last good one suspect
 ## (section 3.4), whether or not its result would change.
 func _recall_after_robot_failure(record: Dictionary) -> void:
 	var sensor_id: String = record["instrument_id"]
@@ -10346,7 +10371,7 @@ func _recall_after_robot_failure(record: Dictionary) -> void:
 			continue
 		if done["instrument_id"] == sensor_id:
 			break
-		if done.get("programmed_by", "") == "" or done.get("performed_by", "") != robot_id:
+		if not _robot_used_sensor(done, robot_id, sensor_id):
 			continue
 		done["suspect"] = true
 		done["recalled_by"] = sensor_id
@@ -10361,8 +10386,8 @@ func _recall_after_robot_failure(record: Dictionary) -> void:
 
 
 ## A robot sensor that was adjusted without a traceable standard is good again. Its as-found covers
-## the time since that adjustment and nothing before it, so what the robot calibrated between the
-## sensor's last good calibration and the adjustment is suspect. A failed one has recalled
+## the time since that adjustment and nothing before it, so work that used the sensor between
+## its last good calibration and the adjustment is suspect. A failed one has recalled
 ## all of it already (_recall_after_robot_failure).
 func _recall_lost_robot_work(record: Dictionary) -> void:
 	var sensor_id: String = record["instrument_id"]
@@ -10382,7 +10407,7 @@ func _recall_lost_robot_work(record: Dictionary) -> void:
 			before = true
 			continue
 		if not before or done.get("suspect", false) or not done.get("traceable", false) \
-				or done.get("programmed_by", "") == "" or done.get("performed_by", "") != robot_id:
+				or not _robot_used_sensor(done, robot_id, sensor_id):
 			continue
 		done["suspect"] = true
 		done["recalled_by"] = sensor_id
@@ -23265,6 +23290,12 @@ func larder_calibrate(instrument: String, player_id: String = "") -> String:
 		var tagged: String = _larder_reference(kinds, true)
 		if tagged != "":
 			return TagOut.refusal(self, tagged)
+		var reference: String = _larder_reference(kinds, false, false)
+		if reference != "":
+			var standard: String = get_sensor(reference).calibrated_by
+			problem = "ODALYS: The %s is %s." % [instrument_name(standard, true), standard_problem(standard)]
+			post_phone(problem)
+			return problem
 		var names: Array[String] = []
 		for kind: String in kinds:
 			names.append(instrument_name(kind))
@@ -23287,13 +23318,15 @@ func _larder_reference_ready(kinds: Array) -> bool:
 	return _larder_reference(kinds, false) != ""
 
 
-## The first calibrated unit of these kinds that is (or is not) tagged, or "".
-func _larder_reference(kinds: Array, tagged: bool) -> String:
+## The first in-service unit of these kinds with the requested tag state, a sound current
+## calibration and a good standard, or "". Skip the standard check only to explain a refusal.
+func _larder_reference(kinds: Array, tagged: bool, check_standard: bool = true) -> String:
 	var day: int = GameClock.get_day_index()
 	for id: String in unit_ids():
 		var unit: DriftingSensor = sensors[id]
 		if unit.instrument_id in kinds and unit.last_cal_day >= 0 and not unit.is_overdue(day) and is_tagged(id) == tagged \
-				and not suspect_units.has(id) and not _untraceable_since_cal.has(id) and standard_problem(unit.calibrated_by) == "":
+				and not suspect_units.has(id) and not _untraceable_since_cal.has(id) \
+				and (not check_standard or standard_problem(unit.calibrated_by) == ""):
 			return id
 	return ""
 

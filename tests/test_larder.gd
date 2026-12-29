@@ -656,8 +656,10 @@ func test_the_thermometer_needs_a_sound_calibration_and_standard() -> String:
 		farm.suspect_units.erase(unit.instrument_id)
 		var standard: DriftingSensor = farm.get_sensor(unit.calibrated_by)
 		standard.cal_due_day = day - 1
-		if commands.execute(OTHER, &"larder_calibrate", ["thermometer"]) == "" or farm.larder_state != before:
-			return "An overdue standard must not back a thermometer check."
+		var refusal: String = str(commands.execute(OTHER, &"larder_calibrate", ["thermometer"]))
+		if not refusal.contains(standard.display_name) or not refusal.contains("overdue") \
+				or farm.phone_log.back() != refusal or farm.larder_state != before:
+			return "Odalys should name the overdue standard and refuse the check: %s" % refusal
 		if farm.calibrate(unit.instrument_id, HOST).get("traceable", true):
 			return "The overdue standard should only allow an untraceable adjustment."
 		standard.cal_due_day = day
