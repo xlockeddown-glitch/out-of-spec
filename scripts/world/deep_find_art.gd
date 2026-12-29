@@ -4,6 +4,8 @@ extends RefCounted
 
 const SHALE := Color("#504258")
 const SLATE := Color("#78647c")
+## Lighter and warmer than the violet rock it fell from.
+const BASALT := Color("#b08a7c")
 const LILAC := Color("#ad8faf")
 const IRON := Color("#413646")
 const LEATHER := Color("#804936")
@@ -21,14 +23,24 @@ const BANDS: Array[Color] = [CLAY, CREAM, LEATHER, SLATE, BRASS, SNOW]
 const VEINS: Array[Color] = [Color("#a85c4a"), BRASS, SLATE, SNOW, PEACH, SAGE]
 
 
+## Drawn small, shown big enough to tell apart from the rover's camera.
+const FIND_SCALE: float = 1.3
+## Tall finds grow less, so they stay below their labels.
+const FIND_TOP: float = 0.98
+
+
 static func find_art(parent: Node3D, kind: String, layer: int, node_kind: String = "") -> void:
 	if kind == "robot_parts" and RobotArt.available(RobotArt.PARTS):
 		RobotArt.add_parts(parent)
 		return
 	var key: String = "deep_find/%s/%d/%s" % [kind, layer, node_kind]
-	RoundKit.node(parent, "Specimen", key, _find.bind(kind, layer, node_kind))
+	var find: MeshInstance3D = RoundKit.node(parent, "Specimen", key, _find.bind(kind, layer, node_kind))
+	if kind == "seam":
+		return  # Fitted to its wall.
+	var size: float = minf(FIND_SCALE, FIND_TOP / find.mesh.get_aabb().end.y)
+	find.scale *= size
 	if kind == MineDepth.CASE:
-		RoundKit.node(parent, "CaseLatch", "deep_case_latch", _latch, Vector3(0, 0.336, 0.226))
+		RoundKit.node(parent, "CaseLatch", "deep_case_latch", _latch, Vector3(0, 0.336, 0.226) * size).scale *= size
 
 
 static func _find(k: RoundKit, kind: String, layer: int, node_kind: String) -> void:
@@ -393,16 +405,16 @@ static func rockfall(parent: Node3D, at: Vector3, beside: Vector3, grid: PackedS
 ## Drawn at half size, like the original pile. A spare drill shank with two
 ## leather wraps is wedged in the broken face.
 static func _breakdown(k: RoundKit) -> void:
-	_stone(k, Vector3.ZERO, Vector3(1.043, 0.111, 0.563), SHALE)
-	_stone(k, Vector3(-0.187, 0.033, -0.036), Vector3(0.57, 0.253, 0.449), SLATE, 4)
-	_stone(k, Vector3(0.196, 0.032, 0.008), Vector3(0.484, 0.312, 0.416), SHALE, -8)
-	_stone(k, Vector3(0.051, 0.208, -0.036), Vector3(0.482, 0.24, 0.384), SLATE, -6)
-	_stone(k, Vector3(-0.31, 0.046, 0.161), Vector3(0.254, 0.132, 0.195), LEATHER, 23)
-	_stone(k, Vector3(0.321, 0.027, 0.162), Vector3(0.277, 0.196, 0.173), SLATE, -20)
+	_stone(k, Vector3.ZERO, Vector3(1.043, 0.111, 0.563), BASALT)
+	_stone(k, Vector3(-0.187, 0.033, -0.036), Vector3(0.57, 0.253, 0.449), BASALT.lightened(0.2), 4)
+	_stone(k, Vector3(0.196, 0.032, 0.008), Vector3(0.484, 0.312, 0.416), BASALT, -8)
+	_stone(k, Vector3(0.051, 0.208, -0.036), Vector3(0.482, 0.24, 0.384), BASALT.lightened(0.2), -6)
+	_stone(k, Vector3(-0.31, 0.046, 0.161), Vector3(0.254, 0.132, 0.195), PEACH, 23)
+	_stone(k, Vector3(0.321, 0.027, 0.162), Vector3(0.277, 0.196, 0.173), BASALT.lightened(0.2), -20)
 	for i: int in 6:
 		var width: float = 0.105 + 0.036 * (i % 3)
 		_stone(k, Vector3(-0.426 + 0.159 * i, 0, 0.247 + 0.037 * (i % 2)),
-			Vector3(width, width * 0.58, width * 0.76), SLATE if i % 2 == 1 else SHALE, i * 13)
+			Vector3(width, width * 0.58, width * 0.76), BASALT.lightened(0.2) if i % 2 == 1 else BASALT, i * 13)
 	k.frame = RoundKit.pose(Vector3(-0.036, 0.094, 0.151), Vector3(14, 0, 39))
 	k.can(0.041, 0.048, 0.413, CLAY, Vector3.ZERO, Vector3.ZERO, 9)
 	for y: float in [0.279, 0.336]:
