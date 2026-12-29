@@ -83,6 +83,22 @@ func test_clock_place_and_dawn() -> String:
 		return "")
 
 
+func test_a_hen_that_turns_shy_at_dawn_finishes_a_round_already_started() -> String:
+	return _case(func(farm: Farm) -> String:
+		var hen: Dictionary = farm._ensure_animal_state("dome_hen")
+		hen.unfed_streak = 2
+		if not farm.tame_start("hen", "tame", 0).ok or farm.tame_step() != "":
+			return "Could not begin the hen's round."
+		GameClock.elapsed_days += 1
+		farm._step_animals_dawn(GameClock.get_day_index())
+		if hen.trust != 0 or farm.tame_problem("hen", PAL) == "":
+			return "The hen should be shy for a new turn."
+		farm._taming[ME].started -= 12000
+		if not farm.tame_finish(850).ok or not farm.owned_pets().has("hen") or farm.credits != 498:
+			return "Losing trust at dawn cost the player a paid turn."
+		return "")
+
+
 func test_pat_fetch_and_best_day() -> String:
 	return _case(func(farm: Farm) -> String:
 		farm.grant_pet("hen", "taming")

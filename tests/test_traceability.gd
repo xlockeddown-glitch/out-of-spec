@@ -218,6 +218,29 @@ func test_unit_due_while_standard_away_is_excused_once() -> String:
 	return problem
 
 
+func test_a_late_audit_does_not_excuse_the_same_unit_again_tomorrow() -> String:
+	var saved: float = GameClock.elapsed_days
+	var gs: GameStateScript = _make_state()
+	_all_in_band(gs)
+	gs.audit_grace_used = true
+	gs.steering.cal_due_day = 6
+	gs.oirm_trips.append({ "standard_id": gs.steering.calibrated_by, "sent_day": 1, "return_day": 8, "courier": true })
+	_set_day(9)
+	gs._run_audit(9)
+	var first: Dictionary = _lines_by_id(gs.audit_log[-1])[gs.STEERING_ID]
+	_set_day(10)
+	gs._run_audit(10)
+	var next: Dictionary = _lines_by_id(gs.audit_log[-1])[gs.STEERING_ID]
+	var problem: String = ""
+	if not first["excused"] or not gs._excused_units(9).has(gs.STEERING_ID):
+		problem = "The day 9 audit and its report should excuse the overdue steering."
+	elif next["excused"] or not next["violation"] or next["fine"] <= 0:
+		problem = "The next audit should fine the steering even one day later."
+	GameClock.elapsed_days = saved
+	gs.free()
+	return problem
+
+
 ## A courier trip outlasts the audit cadence: a unit stays excused while its
 ## standard is away and at the audit the morning it comes back, then has until
 ## the next audit.
@@ -553,7 +576,8 @@ func test_recall_skips_partial_cal_log_entries() -> String:
 	gs.cal_log.append({ "instrument_id": [], "traceable": true })
 	# Newest of all, so the latest-record search meets it first.
 	gs.cal_log.append({ "traceable": true })
-	var flagged: Array[Dictionary] = gs.recall(standard_id, 0.06, 0)
+	# The first record predates certificate IDs and still goes by day.
+	var flagged: Array[Dictionary] = gs.recall(standard_id, 0.06, 2, "OIRM-0001")
 	var problem: String = ""
 	if flagged.size() != 2 or not is_same(flagged[0], first) or not is_same(flagged[1], last):
 		problem = "Only the two complete records must be flagged, got %s." % [flagged]

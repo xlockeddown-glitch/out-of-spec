@@ -285,6 +285,33 @@ func test_a_held_audit_runs_the_morning_after_someone_is_home_and_only_once() ->
 ".join(problems)
 
 
+func test_the_first_audit_after_a_haul_excuses_a_unit_due_while_its_standard_was_away() -> String:
+	var gs: GameStateScript = _state()
+	GameClock.elapsed_days = 0.0
+	gs.audit_grace_used = true
+	gs.steering.error = 0.0
+	gs.steering.cal_due_day = 2
+	if gs.send_to_oirm(gs.steering.calibrated_by).get("return_day") != 8:
+		_done(gs)
+		return "The courier should bring the table back on day 8."
+	for who: String in gs.players_present():
+		gs.shuttle_trips[who] = { "moon": PLACE, "ends_at": 100.0, "expedition": true }
+	GameClock.elapsed_days = 4.0
+	gs._on_day_started(5)
+	gs.shuttle_trips.erase(HOST)
+	GameClock.elapsed_days = 7.0
+	gs._on_day_started(8)
+	GameClock.elapsed_days = 8.0
+	gs._on_day_started(9)
+	var problem: String = "The held audit should check the steering on day 9."
+	if _audits(gs) == 1 and gs.audit_log[0]["day"] == 9:
+		for line: Dictionary in gs.audit_log[0]["lines"]:
+			if line["instrument_id"] == gs.STEERING_ID:
+				problem = "" if line["excused"] and line["fine"] == 0 else "The hold cost the steering its first excuse."
+	_done(gs)
+	return problem
+
+
 ## The real landing: the traveller comes home just before 06:00 (_end_due_trips), the morning
 ## roll follows, and the audit does not run until the morning after.
 func test_a_landing_morning_does_not_run_the_held_audit_but_the_next_does() -> String:

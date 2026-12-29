@@ -122,6 +122,8 @@ func _release_larder(farm: GameStateScript, commands: Node) -> String:
 	for instrument: String in GameState.LARDER_INSTRUMENTS:
 		var reference: DriftingSensor = farm.get_sensor(GameState.LARDER_REFERENCE_KINDS[instrument][0])
 		farm.owned_standards.get_or_add(reference.calibrated_by, day)
+		if not farm.certificates.has(reference.calibrated_by):
+			farm._issue_certificate(reference.calibrated_by, day, null, 0.0, false, "the maker", "MKR")
 		reference.last_cal_day = day
 		reference.cal_due_day = day
 		if commands.execute(HOST, &"larder_calibrate", [instrument]) != "":
