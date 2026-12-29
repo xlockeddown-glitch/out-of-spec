@@ -306,6 +306,61 @@ static func _slots(k: RoundKit, count: int) -> void:
 	for i: int in count:
 		var x: float = (i - (count - 1) * 0.5) * 0.378
 		var length: float = 0.494 - absf(x) * 0.28
-		k.tube([Vector3(x - 0.026, 0.052, length), Vector3(x + 0.051, 0.084, length * 0.57),
+		k.tube([Vector3(x - 0.026, 0.071, length), Vector3(x + 0.051, 0.084, length * 0.57),
 			Vector3(x + 0.048, 0.087, length * 0.28), Vector3(x - 0.048, 0.087, -length * 0.28),
-			Vector3(x - 0.051, 0.084, -length * 0.57), Vector3(x + 0.026, 0.052, -length)], 0.073, CREAM, 8)
+			Vector3(x - 0.051, 0.084, -length * 0.57), Vector3(x + 0.026, 0.071, -length)], 0.069, CREAM, 8)
+
+
+## Keep the original pile and sign transform. The old center can be only
+## 0.15 m from rock, even beyond it along a two-cell fall. Face the nearest
+## blocked cell and set the stones back onto the open side of that boundary.
+static func rockfall(parent: Node3D, at: Vector3, beside: Vector3, grid: PackedStringArray, blocked: Array) -> Node3D:
+	var pile := Node3D.new()
+	pile.name = "Rockfall"
+	pile.position = at
+	pile.scale = Vector3.ONE * 2.0
+	parent.add_child(pile)
+	var toward := Vector3.ZERO
+	for cell: Vector2i in blocked:
+		var delta: Vector3 = TunnelRock.at_in(grid, cell) - beside
+		if delta.length_squared() == TunnelRock.CELL_M * TunnelRock.CELL_M:
+			toward = delta.normalized()
+			break
+	var center: Vector3 = beside + toward * 0.64
+	var yaw: float = Vector3.FORWARD.signed_angle_to(toward, Vector3.UP)
+	RoundKit.node(pile, "Breakdown", "deep_breakdown", _breakdown, (center - at) * 0.5, Vector3(0, rad_to_deg(yaw), 0))
+	return pile
+
+
+## In half meters, like the original pile. A spare drill shank with two
+## leather wraps is wedged in the broken face.
+static func _breakdown(k: RoundKit) -> void:
+	_stone(k, Vector3.ZERO, Vector3(1.043, 0.111, 0.563), SHALE)
+	_stone(k, Vector3(-0.187, 0.033, -0.036), Vector3(0.57, 0.253, 0.449), SLATE, 4)
+	_stone(k, Vector3(0.196, 0.032, 0.008), Vector3(0.484, 0.312, 0.416), SHALE, -8)
+	_stone(k, Vector3(0.051, 0.208, -0.036), Vector3(0.482, 0.24, 0.384), SLATE, -6)
+	_stone(k, Vector3(-0.31, 0.046, 0.161), Vector3(0.254, 0.132, 0.195), LEATHER, 23)
+	_stone(k, Vector3(0.321, 0.027, 0.162), Vector3(0.277, 0.196, 0.173), SLATE, -20)
+	for i: int in 6:
+		var width: float = 0.105 + 0.036 * (i % 3)
+		_stone(k, Vector3(-0.426 + 0.159 * i, 0, 0.247 + 0.037 * (i % 2)),
+			Vector3(width, width * 0.58, width * 0.76), SLATE if i % 2 else SHALE, i * 13)
+	k.frame = RoundKit.pose(Vector3(-0.036, 0.094, 0.151), Vector3(14, 0, 39))
+	k.can(0.041, 0.048, 0.413, CLAY, Vector3.ZERO, Vector3.ZERO, 9)
+	for y: float in [0.279, 0.336]:
+		k.can(0.054, 0.054, 0.037, LEATHER, Vector3(0, y, 0), Vector3.ZERO, 9)
+	k.can(0.057, 0.063, 0.046, BRASS, Vector3(0, 0.387, 0), Vector3.ZERO, 10)
+	k.frame = Transform3D.IDENTITY
+
+
+static func chips(parent: Node3D) -> void:
+	const OFFSETS: Array[Vector3] = [Vector3(-0.45, 0.07, -0.35), Vector3(0.42, 0.06, 0.30), Vector3(-0.18, 0.05, 0.48)]
+	for i: int in OFFSETS.size():
+		var at: Vector3 = OFFSETS[i]
+		RoundKit.node(parent, "Chip%d" % i, "deep_chip/%d" % i, _chip.bind(at.y, i), at, Vector3(0, 90.0 * at.x + 22.0, 0))
+
+
+static func _chip(k: RoundKit, rise: float, index: int) -> void:
+	_stone(k, Vector3.DOWN * rise, Vector3(0.31, rise * 2.0, 0.251), SLATE if index == 1 else SHALE)
+	# Pale drill scar across the fresh break.
+	k.rod(Vector3(-0.086, rise * 0.8, 0.048), Vector3(0.066, rise * 0.939, -0.043), 0.012, PEACH, 6)
