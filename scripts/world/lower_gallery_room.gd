@@ -231,6 +231,7 @@ static func _fixed_scenery(area: WalkArea) -> Node3D:
 				"map": art.stand()
 				"snacks": art.bowl()
 				"tubes": art.chimes()
+	art.vaults(area)
 	art.frame = Transform3D.IDENTITY
 	for y: int in area.height():
 		for x: int in area.width():

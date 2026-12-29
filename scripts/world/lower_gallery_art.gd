@@ -14,6 +14,8 @@ const PLUM := Color("#885575")
 const LILAC := Color("#c08ba3")
 const FACE := Vector3(90, 0, 0)
 
+var _rock: TriangleMesh
+
 
 func join(root: Node3D) -> void:
 	var solid := MeshInstance3D.new()
@@ -309,3 +311,115 @@ func _bed(scooped: bool) -> void:
 	var seat_tint: Color = BREAD if scooped else WALNUT
 	skin(rows, [BARK, PLUM, CLAY, PEACH, WALNUT, seat_tint, seat_tint, seat_tint,
 			WALNUT, PEACH, CLAY, PLUM, BARK, BARK], true, MATTE, false, false, true)
+
+
+# The shared ground rolls down behind the crest and into the pit. Sample its cached
+# mesh once when packing Scenery. Extend only the roots, leaving the tips in place.
+func _seat(at: Vector3) -> float:
+	var hit: Dictionary = _rock.intersect_ray(Vector3(at.x, 8, at.z), Vector3.DOWN)
+	return hit.position.y - 0.045 if not hit.is_empty() else at.y
+
+
+func crystal(base: Vector3, axis: Vector3, width: float) -> void:
+	var foot := base
+	foot.y = minf(base.y, _seat(base))
+	super.crystal(foot, base + axis - foot, width)
+
+
+# A cutaway roof over the back wall between hiding places, with a little return
+# above the steps. The camera looks along both axes, so leave the corners open.
+func vaults(area: WalkArea) -> void:
+	var sample := Node3D.new()
+	CrawlGround.lay(sample, area, null)
+	_rock = (sample.get_node("CrawlGround") as MeshInstance3D).mesh.generate_triangle_mesh()
+	sample.free()
+	frame = pose(Vector3(-13, 0, -9.213))
+	_arch(1.6, 2.28, PLUM)
+	_fish(0.0, 2.28, SAGE, 0)
+	frame = pose(Vector3(-4, 0, -9.213))
+	_arch(2.55, 2.62, PINE)
+	_fish(1.74, 2.62, PEACH, 1)
+	frame = pose(Vector3(5.12, 0, -9.213))
+	_arch(1.86, 2.39, PLUM)
+	_fish(0.31, 2.39, LILAC, 2)
+	frame = pose(Vector3(-15.213, 0, -8), Vector3(0, 90, 0))
+	_arch(0.724, 2.18, PINE)
+	frame *= pose(Vector3(0, 0, -0.148))
+	_bell()
+
+
+# Bowed boards, light on their worn upper lips and dark on the undersides.
+func _arch(reach: float, high: float, lining: Color) -> void:
+	for side: int in [-1, 1]:
+		var at := Vector3(side * (reach - 0.094), 0, 0)
+		var bottom: float = minf(_seat(frame * at), high - 0.46)
+		lathe([Vector2(0, bottom), Vector2(0.145, bottom), Vector2(0.162, bottom + 0.14),
+				Vector2(0.114, bottom + 0.225), Vector2(0.103, high - 0.224),
+				Vector2(0.142, high - 0.162), Vector2(0.161, high), Vector2(0, high + 0.036)],
+				[BARK, WALNUT, CLAY, WALNUT, BREAD, CLAY, BARK], at, Vector3.ZERO, 7)
+	var rows: Array[PackedVector3Array] = []
+	var piping: Array[Vector3] = []
+	for i: int in 9:
+		var t: float = (i - 4) / 4.0
+		var y: float = high + minf(0.675, reach * 0.54) * (1.0 - t * t)
+		var x: float = reach * t
+		var at := Vector3(x, y, 0)
+		var row := PackedVector3Array()
+		for p: Vector2 in [Vector2(-0.838, 0), Vector2(-0.71, 0.214), Vector2(-0.096, 0.172),
+				Vector2(0.102, 0.093), Vector2(0.137, -0.014), Vector2(0.077, -0.112),
+				Vector2(-0.087, -0.135), Vector2(-0.771, -0.111)]:
+			row.append(at + Vector3(0, p.y, p.x))
+		rows.append(row)
+		piping.append(at + Vector3(0, -0.065, 0.104))
+		if i in [1, 4, 7]:
+			tube([at + Vector3(0, 0.175, -0.737), at + Vector3(0, 0.197, -0.141),
+					at + Vector3(0, 0.089, 0.095), at + Vector3(0, -0.056, 0.1)], 0.059, CLAY, 6)
+	for side: int in [-1, 1]:
+		var cap := PackedVector3Array()
+		for i: int in 8:
+			cap.append(Vector3(side * (reach + 0.04), high, -0.334))
+		if side < 0:
+			rows.push_front(cap)
+		else:
+			rows.append(cap)
+	skin(rows, [BARK, lining, CLAY, PEACH, WALNUT, BARK, lining, BARK], true, MATTE, false, false, true)
+	tube(piping, 0.045, BREAD, 6)
+
+
+# Three soft keepsakes for the three secrets of the Listening pool. A quiet
+# minnow, a darter looking up at the light and a loach humming into the cave.
+func _fish(x: float, high: float, fabric: Color, kind: int) -> void:
+	var at := Vector3(x, high - 0.43, 0.01)
+	rod(at + Vector3.UP * 0.154, Vector3(x, high + (0.35 if kind == 1 else 0.654), 0.01),
+			0.026, BREAD, 5)
+	frame *= pose(at, Vector3(0, 0, 13 if kind == 1 else -6))
+	var rows: Array[PackedVector3Array] = []
+	for cut: Vector2 in [Vector2(-0.406, 0), Vector2(-0.343, 0.086), Vector2(-0.145, 0.2),
+			Vector2(0.058, 0.264), Vector2(0.242, 0.232), Vector2(0.348, 0.141), Vector2(0.377, 0)]:
+		var row := PackedVector3Array()
+		for i: int in 10:
+			var a: float = i * TAU / 10
+			row.append(Vector3(cut.x, cos(a) * cut.y, 0.553 * sin(a) * cut.y))
+		rows.append(row)
+	skin(rows, [fabric, fabric, fabric, BREAD, LINEN, LINEN, BREAD, fabric, fabric, fabric],
+			true, MATTE, false, false, true)
+	for side: int in [-1, 1]:
+		ball(Vector3(0.293, 0.151, 0.136), fabric, Vector3(-0.433, side * 0.077, 0),
+				Vector3(0, 0, -side * 32), 6)
+	ball(Vector3(0.245, 0.114, 0.112), LINEN, Vector3(-0.081, -0.036, 0.115), Vector3(0, 0, 29), 7)
+	var eye := Vector3(0.204, 0.05, 0.123)
+	ball(Vector3(0.126, 0.157, 0.068), P.INK, eye, Vector3.ZERO, 7)
+	ball(Vector3.ONE * 0.048, LINEN, eye + Vector3(0.018, 0.036, 0.028), Vector3.ZERO, 5)
+	ball(Vector3(0.099, 0.048, 0.04), CLAY, Vector3(0.155, -0.06, 0.125), Vector3.ZERO, 6)
+	if kind == 2:
+		ball(Vector3(0.069, 0.087, 0.053), BARK, Vector3(0.347, -0.014, 0.057), Vector3.ZERO, 6)
+
+
+func _bell() -> void:
+	rod(Vector3.UP * 2.075, Vector3.UP * 2.56, 0.029, BREAD, 6)
+	ball(Vector3(0.18, 0.2, 0.18), CLAY, Vector3.UP * 2.365, Vector3.ZERO, 7)
+	lathe([Vector2(0, 1.752), Vector2(0.284, 1.741), Vector2(0.315, 1.794),
+			Vector2(0.302, 1.86), Vector2(0.245, 1.932), Vector2(0.214, 2.144),
+			Vector2(0.133, 2.236), Vector2(0, 2.256)], [BARK, WALNUT, BREAD, CLAY, PEACH, BREAD, LINEN],
+			Vector3.ZERO, Vector3.ZERO, 12)
+	ball(Vector3.ONE * 0.24, PLUM, Vector3.UP * 1.72, Vector3.ZERO, 7)
