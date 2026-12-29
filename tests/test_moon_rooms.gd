@@ -169,8 +169,8 @@ func test_guest_must_enter_the_station_and_walk_around_bulkheads() -> String:
 	walk.call(DECK_1, PhobosDepth.START_CELL, 2000)
 	walk.call(DECK_1, Vector2i(7, 5), 4000)
 	walk.call(DECK_1, Vector2i(11, 5), 6000)
-	walk.call(DECK_1, Vector2i(11, 4), 8000)
-	walk.call(DECK_1, find.cell, 10000)
+	walk.call(DECK_1, Vector2i(11, 4), 6200)
+	walk.call(DECK_1, find.cell, 6500)
 	if host.spot(host.on_moon[GUEST].pose) != PhobosDepth.cell_to_world(Vector2i(11, 5)) or host.farm.take_phobos_find(find.id, 1, GUEST) == "":
 		problems.append("A guest walked into or through the wall at (11, 4).")
 	walk.call(DECK_1, Vector2i(10, 5), 11000)
@@ -180,13 +180,51 @@ func test_guest_must_enter_the_station_and_walk_around_bulkheads() -> String:
 	walk.call(DECK_2, Vector2i(5, 6), 14000)
 	if host.moon_poses(DECK_2).has(GUEST):
 		problems.append("A room change skipped the lift landing.")
-	walk.call(DECK_2, PhobosDepth2.START_CELL, 15000)
-	walk.call(DECK_2, Vector2i(5, 4), 17000)
-	walk.call(DECK_2, Vector2i(5, 6), 19000)
-	if host.on_moon[GUEST].moon != DECK_2 or host.spot(host.on_moon[GUEST].pose) != PhobosDepth2.cell_to_world(Vector2i(5, 4)):
-		problems.append("Deck 2 must stop the walker at the wall at (5, 5).")
 	GameClock.elapsed_days = held
 	return _end_with("\n".join(problems))
+
+
+func test_dropped_station_poses_charge_the_walk_around_the_bulkhead() -> String:
+	var host: Node = _three(DECK_2)[0]
+	var before := PhobosDepth2.cell_to_world(Vector2i(5, 4))
+	var after := PhobosDepth2.cell_to_world(Vector2i(5, 6))
+	host._on_walked(GUEST, _said(DECK_2, 0.0, _landing_z(DECK_2)), 1000)
+	host._on_walked(GUEST, _said(DECK_2, before.x, before.z), 3000)
+	# The steps around (5, 5) were lost. Across the wall is 6 m, around it is 12 m.
+	host._on_walked(GUEST, _said(DECK_2, after.x, after.z), 3500)
+	if host.spot(host.on_moon[GUEST].pose) != before:
+		return _end_with("Deck 2 must stop a shortcut through the wall.")
+	host._on_walked(GUEST, _said(DECK_2, after.x, after.z), 4400)
+	if host.spot(host.on_moon[GUEST].pose) != after:
+		return _end_with("A guest who had time to round the bulkhead stayed stuck.")
+	host._on_walked(GUEST, _said(DECK_2, after.x + PhobosDepth2.CELL_M, after.z), 4400)
+	return _end_with("" if _x(host, GUEST) == after.x else "The walk around the bulkhead must spend the burst too.")
+
+
+func test_a_silent_station_guest_resumes_away_from_the_landing() -> String:
+	for room: String in [DECK_1, DECK_2]:
+		var host: Node = _three(room)[0]
+		var z := _landing_z(room)
+		host._on_walked(GUEST, _said(room, 0.0, z), 1000)
+		host._on_walked(GUEST, _said(room, 4.0, z), 2000)
+		var now := 2000 + WalkersScript.MOON_SILENT_MS + 1
+		host.tick(now)
+		if host.moon_poses(room).has(GUEST):
+			return _end_with("%s: a silent guest must be hidden" % room)
+		host._on_walked(GUEST, _said(room, 6.0, z), now)
+		if _x(host, GUEST) != 6.0:
+			return _end_with("%s: a pause must not send the guest back to the landing" % room)
+		now += WalkersScript.MOON_SILENT_MS + 1
+		host._on_walked(GUEST, _said(room, NAN, z), now)
+		host.tick(now)
+		if host.moon_poses(room).has(GUEST):
+			return _end_with("%s: a refused pose kept the old one visible" % room)
+		host._on_walked(GUEST, _said(WalkersScript.MOON_GONE, 0.0, 0.0), now + 1)
+		host._on_walked(GUEST, _said(room, 6.0, z), now + 2)
+		if host.on_moon.has(GUEST):
+			return _end_with("%s: leaving the room must forget even a silent guest's pose" % room)
+		_end_with("")
+	return ""
 
 
 func test_two_rooms_at_once_stay_apart() -> String:

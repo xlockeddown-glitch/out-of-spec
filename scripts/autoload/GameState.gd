@@ -11113,12 +11113,13 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 	var transit_in_zone := not transit.is_empty() and str(transit[0]) == rover_zone
 	var on_trip: bool = rover_zone != "" and (_trip_players.has(player_id) or transit_in_zone or (player_places.has(player_id) and place_of(player_id) == rover_zone))
 	_in_transit.erase(player_id)
-	if transit == [place, depth, "console"]:
+	# A teammate can move the rover during the fade. Credit the reported depth below
+	# with the same check as for everyone else on the trip.
+	if transit.size() == 3 and transit[0] == place and transit[2] == "console":
 		if not trip_on_foot:
 			_console_arrivals[player_id] = true
 		if player_id != MANAGER_ID:
 			_count_quest_action(player_id, REACHED_PREFIX + place)
-		_note_player_depth(player_id, place, depth)
 	_set_place(player_id, place, depth)
 	# Walk areas send no place report. This one is the return to the rover in the hub.
 	if place == VallesDepth.ZONE and depth == 0 and not in_elevator(player_id) and _walkers().has_method(&"forget_room"):

@@ -979,6 +979,32 @@ func test_the_recall_charges_a_console_joiner_credits_only() -> String:
 ".join(problems)
 
 
+func test_console_guest_keeps_the_ore_when_the_rover_changes_depth_mid_trip() -> String:
+	var gs := _state()
+	var guest := _in_dome(gs, "player_2")
+	gs.credits = 500
+	gs.crystal_ore = 7
+	gs.rover_transforms[gs.ROVER] = Transform3D(Basis.IDENTITY, gs.TUNNEL_PAD)
+	gs.recall_beds = _NoBeds.new()
+	gs.recall_in_tunnels = func() -> bool: return false
+	var problems: Array[String] = []
+	_at(12.0, func() -> void:
+		if gs.move_rover(true) != "" or gs.fast_travel(ZONE, guest) != "" or gs.in_transit_of(guest) != [ZONE, 0]:
+			problems.append("The guest must join the lent rover at the hub.")
+		gs.crystal_ore = 90
+		gs._move_rover_to(1, gs.TUNNEL_START))
+	var held := CoopSession.players.duplicate()
+	CoopSession.players.assign([gs.local_player_id, guest])
+	var why := _at(2.0, func() -> String: return gs.report_place(ZONE, gs.rover_depth, guest))
+	CoopSession.players.assign(held)
+	if why != "" or gs.action_count(gs.REACHED_PREFIX + ZONE, guest) != 1 or gs.action_count(gs.DEPTH_PREFIX + ZONE, guest) != 1:
+		problems.append("The guest must get the console visit at the reported depth.")
+	if gs.recall_beds.put_to_bed != [guest] or gs.credits != 450 or gs.crystal_ore != 90 or gs.ore_carried_in() != 83:
+		problems.append("The guest's rescue must charge credits only and keep the lender's ore baseline.")
+	gs.free()
+	return "\n".join(problems)
+
+
 func test_the_recall_keeps_a_field_rover_for_those_below_and_brings_a_lent_one_home_only_when_empty() -> String:
 	var gs: GameStateScript = _state()
 	var me: String = _in_dome(gs)
