@@ -186,6 +186,7 @@ func test_guest_sees_knock_stones_once_per_change() -> String:
 			return problem
 		var counts: Dictionary = _count(guest)
 		host.core_halves = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [1, 3] } }
+		host.frost_zippers = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [1, 3] } }
 		host.egg_runs = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 2] } }
 		host.mug_trays = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [1, 2] } }
 		host.knock_stones = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 3] } }
@@ -196,6 +197,8 @@ func test_guest_sees_knock_stones_once_per_change() -> String:
 				return problem
 			if guest.core_halves != host.core_halves or counts.get("core_halves_changed", 0) != 1:
 				return "Guest needs both cores and one signal after update %d." % (i + 1)
+			if guest.frost_zippers != host.frost_zippers or counts.get("frost_zippers_changed", 0) != 1:
+				return "Guest needs both ribbons and one signal after update %d." % (i + 1)
 			if guest.egg_runs != host.egg_runs or counts.get("egg_runs_changed", 0) != 1:
 				return "Guest needs both nests and one signal after update %d." % (i + 1)
 			if guest.mug_trays != host.mug_trays or counts.get("mug_trays_changed", 0) != 1:

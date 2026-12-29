@@ -62,6 +62,13 @@ func _check_data(gs: GameStateScript) -> String:
 		var record := DataManager.get_record(&"skills", id, "xp_sources")
 		if record.get("skill") != "earthworks" or record.get("xp") != core_xp[id]:
 			return "%s must give %d Earthworks XP." % [id, core_xp[id]]
+	var frost_xp := {"frost_common": 6, "frost_uncommon": 8, "frost_rare": 10, "frost_legendary": 14}
+	var training: Array = DataManager.get_record(&"skills", "scavenging", "skills").training
+	for id: String in frost_xp:
+		var record := DataManager.get_record(&"skills", id, "xp_sources")
+		if record.get("skill") != "scavenging" or record.get("xp") != frost_xp[id] \
+				or training.count({"min_level": 1.0, "xp": float(frost_xp[id]), "source": id}) != 1:
+			return "%s must give %d Scavenging XP from level one." % [id, frost_xp[id]]
 	var egg_xp := {"egg_common": 5, "egg_uncommon": 7, "egg_rare": 10, "egg_legendary": 14}
 	for id: String in egg_xp:
 		var record := DataManager.get_record(&"skills", id, "xp_sources")
