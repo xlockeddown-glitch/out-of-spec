@@ -134,7 +134,12 @@ func _turns(farm: GameStateScript, _finds: Array[Dictionary]) -> String:
 		match leave:
 			"timeout": held.until = -1
 			"far": w.stand(ME, ForageView._ground(at + Vector2.UP * 4))
-			"cart": _park(farm, at - PollenPuffs.goal(held.row, 0))
+			"cart":
+				_park(farm, at - PollenPuffs.goal(held.row, 0))
+				farm.prune_shapes()
+				if ME not in farm._pollen_turns or not held.has("cart_since"):
+					return "A passing cart ended the turn at once."
+				held.cart_since -= 1000
 			"covered":
 				farm.dug[cell] = 1
 				farm.terrain_changed.emit()
@@ -159,6 +164,16 @@ func _turns(farm: GameStateScript, _finds: Array[Dictionary]) -> String:
 		if farm.pollen_step(ticket, step).ok or farm.pollen_finish(ticket, step).ok:
 			return "Early trip."
 		turn.from = 0
+		if step == 9:
+			_park(farm, at + PollenPuffs.goal(turn.row, 0))
+			farm.crops_changed.emit()
+			var blocked := farm.pollen_finish(ticket, step)
+			if blocked.ok or blocked.reason != "A cart is in the way." or ME not in farm._pollen_turns or turn.answer.step != step:
+				return "A passing cart finished or lost the last trip."
+			farm.carts.clear()
+			farm.prune_shapes()
+			if turn.has("cart_since"):
+				return "The host kept counting after the cart left."
 		if farm.pollen_step(ticket, step + 1).ok or (step != 9 and farm.pollen_finish(ticket, 9).ok):
 			return "Skipped a trip."
 		if step == 9:
@@ -225,7 +240,8 @@ func _friends(farm: GameStateScript, guest: Node, walker: Walker) -> String:
 	guest.commands.walkers.went_out(at.x, at.y)
 	var span := PollenPuffs.goal(PollenPuffs.deal(farm.world_seed, 7, 0, 1), 0)
 	_park(farm, at + span)
-	if _send_step(guest, &"pollen_start", args).ok or who in farm._pollen_turns:
+	var blocked := _send_step(guest, &"pollen_start", args)
+	if blocked.ok or blocked.reason != "A cart is in the way." or who in farm._pollen_turns:
 		return "Started a Sharp round through a cart."
 	farm.carts.clear()
 	farm.carts_changed.emit()
@@ -238,8 +254,11 @@ func _friends(farm: GameStateScript, guest: Node, walker: Walker) -> String:
 		return "Opening answer did not drop."
 	var turn := farm._pollen_turns[who]
 	var ticket: int = turn.ticket
+	_park(farm, at + span)
 	if _send_step(guest, &"pollen_start", args) != turn.answer or farm.pollen_finish(ticket, 9, ME).ok:
 		return "Wrong player or ticket after retry."
+	farm.carts.clear()
+	farm.carts_changed.emit()
 	if _send_step(guest, &"pollen_finish", [ticket, 9]).ok or _send_step(guest, &"pollen_step", [ticket, -1]).ok:
 		return "Guest skipped a trip."
 	for step: int in 10:
@@ -399,19 +418,41 @@ func _open(root: Window, view: PollenPuffsView, walker: Walker) -> PollenPuffsUI
 	return page
 
 func _obstructions(root: Window, view: PollenPuffsView, walker: Walker) -> String:
+	# A distant drive must not even rebuild the ground cache key.
+	PollenPuffs._key = []
+	_park(GameState, Vector2.ZERO)
+	GameState.carts.clear()
+	GameState.carts_changed.emit()
+	if not PollenPuffs._key.is_empty():
+		return "Driving past the pots checked the whole farm."
 	MinigameSettings.set_mode(Mode.SHARP)
 	var page := await _open(root, view, walker)
 	if not page._ticket:
 		page.close()
 		return "No Sharp round to block."
 	var at := page._at
-	_park(GameState, at + PollenPuffs.goal(page._row, 0))
+	var ticket := page._ticket
+	var messages: Array[String] = []
+	page.done.connect(func(words: String) -> void: messages.append(words))
+	var catch_at := at + PollenPuffs.goal(page._row, 0)
+	_park(GameState, catch_at)
+	page._process(0.75)
+	var withdrew := not page._closed and not view.pots[0].visible and not view._ring.visible and 0 not in view.left
+	GameState.carts.clear()
+	GameState.carts_changed.emit()
 	page._process(0.1)
-	var withdrew := page._closed and not view.pots[0].visible and not view._ring.visible and 0 not in view.left
+	if not withdrew or view.left.get(0) != at or not view._ring.visible or GameState._pollen_turns.get(ME, {}).get("ticket") != ticket:
+		page.close()
+		return "A crossing cart should pause the walk and leave the same ticket."
+	_park(GameState, catch_at)
+	page._process(0.75)
+	var paused := not page._closed and page._hint.text == "A cart is in the way."
+	page._process(0.25)
+	var expired := page._closed and messages == ["A cart is in the way."]
 	page.close()
 	GameState.carts.clear()
 	GameState.carts_changed.emit()
-	if not withdrew or view.left.get(0) != at or ME in GameState._pollen_turns:
+	if not paused or not expired or view.left.get(0) != at or ME in GameState._pollen_turns:
 		return "A cart should take the pot out of play only while it blocks the walk."
 	for lower_first: bool in [true, false]:
 		page = await _open(root, view, walker)
@@ -513,6 +554,8 @@ func _pages(root: Window, view: PollenPuffsView, walker: Walker) -> String:
 		if action == &"pollen_start" or (action == &"pollen_finish" and host.hold):
 			while host.hold:
 				await root.get_tree().process_frame
+			if action == &"pollen_finish":
+				return {"ok": true, "ticket": 77}
 			return {"ok": true, "ticket": 77, "mode": 3, "level": 1, "step": 0}
 		return host.replies.pop_front() if action == &"pollen_finish" else ""
 	for how: String in ["esc", "pad", "mouse", "load"]:
@@ -540,6 +583,22 @@ func _pages(root: Window, view: PollenPuffsView, walker: Walker) -> String:
 			page.close()
 			return "Failed to cancel with " + how
 		await root.get_tree().process_frame
+	var covered := await _open(root, view, walker)
+	covered._process(0.1)
+	host.hold = true
+	input._press(covered._go, "key")
+	var top := GatherPanel.new()
+	root.add_child(top)
+	host.hold = false
+	await root.get_tree().process_frame
+	covered._process(0.1)
+	var finished := not covered._go.visible and covered._hint.text.contains("Agronomy XP") and top._track.has_focus()
+	top.close()
+	covered._process(0.1)
+	var focused := covered._back.has_focus()
+	covered.close()
+	if not finished or not focused:
+		return "The final reply stole focus or left Close without it."
 	var last := await _open(root, view, walker)
 	last._process(0.1)
 	input._press(last._go, "key")

@@ -12,6 +12,7 @@ var day: int
 var left: Dictionary[int, Vector2] = {}
 var pots: Array[MeshInstance3D] = []
 var puffs: Array[MeshInstance3D] = []
+var _spots: Dictionary[int, Dictionary] = {}
 var _ring: MeshInstance3D
 var _age := 0.0
 var _playing := -1
@@ -29,9 +30,10 @@ func _ready() -> void:
 		for s: int in [-1, 1]:
 			k.rod(Vector3(0, 0.05, -0.92), Vector3(s * 0.28, 0.05, -0.64), 0.076, JADE))
 	_ring.hide()
-	for changed: Signal in [GameState.pollen_puffs_changed, GameState.world_seed_changed, GameState.terrain_changed, GameState.carts_changed,
+	for changed: Signal in [GameState.pollen_puffs_changed, GameState.world_seed_changed, GameState.terrain_changed,
 			GameState.structures_changed, GameState.stone_changed, GameState.crops_changed, GameState.nails_changed, GameState.well_changed]:
 		changed.connect(refresh)
+	GameState.carts_changed.connect(_check_carts)
 	GameState.farm_loaded.connect(stop)
 	refresh()
 
@@ -43,9 +45,9 @@ func stop() -> void:
 func refresh() -> void:
 	day = GameClock.get_day_index()
 	var done: Array = KnockStones.today(GameState.pollen_puffs, day).get("done", {}).get(GameState.local_player_id, [])
-	left.clear()
+	_spots.clear()
 	for slot: int in pots.size():
-		var at := PollenPuffs.place(GameState, slot, day)
+		var at := PollenPuffs.site(GameState, slot, day)
 		var pot := pots[slot]
 		pot.visible = at.is_finite()
 		if not pot.visible:
@@ -54,13 +56,26 @@ func refresh() -> void:
 		var vent := slot == 3
 		var full := slot in done
 		pot.mesh = RoundKit.made("pollen_pot_%s_%s" % [vent, full], _pot.bind(vent, full))
-		if not full:
-			left[slot] = at
+		var row := PollenPuffs.deal(GameState.world_seed, day, slot, 1)
+		_spots[slot] = {"at": at, "row": row, "full": full}
 		if slot != _playing:
 			puffs[slot].visible = not full
-			puffs[slot].mesh = cluster(PollenPuffs.deal(GameState.world_seed, day, slot, 1).gold)
+			puffs[slot].mesh = cluster(row.gold)
+	_check_carts()
+
+# Driving can send a change every tick. Keep even the hidden pots in the cache.
+func _check_carts() -> void:
+	left.clear()
+	for slot: int in _spots:
+		var spot := _spots[slot]
+		pots[slot].visible = PollenPuffs.clear_of_carts(GameState, spot.at, spot.row)
+		if pots[slot].visible and not spot.full:
+			left[slot] = spot.at
 	if _playing not in left:
 		_ring.hide()
+
+func cart_blocks(slot: int, at: Vector2) -> bool:
+	return slot in _spots and _spots[slot].at == at and not pots[slot].visible
 
 func target() -> Dictionary:
 	for slot: int in left:

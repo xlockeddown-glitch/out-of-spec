@@ -21345,7 +21345,8 @@ func _check_knock_sites() -> void:
 	for game: Array in [[_knocking, KnockStones], [_mug_turns, MugTrays], [_egg_turns, EggRuns], [_pollen_turns, PollenPuffs]]:
 		for who: String in game[0].keys():
 			var turn: Dictionary = game[0][who]
-			if game[1].place(self, turn.slot, turn.day) != turn.at:
+			var at: Vector2 = PollenPuffs.site(self, turn.slot, turn.day) if game[1] == PollenPuffs else game[1].place(self, turn.slot, turn.day)
+			if at != turn.at:
 				cancel_turn(who)
 
 func _prune_knocks() -> void:
@@ -21354,7 +21355,7 @@ func _prune_knocks() -> void:
 			var turn: Dictionary = turns[who]
 			if turn.day != GameClock.get_day_index() or Time.get_ticks_msec() > turn.until or who not in players_present() \
 					or who in _walkers().rolling or who in _walkers().driving or not OldShapes.near(self, who, turn.at) \
-					or (is_same(turns, _pollen_turns) and not PollenPuffs.clear_of_carts(self, turn.at, turn.row)):
+					or (is_same(turns, _pollen_turns) and PollenPuffs.cart_timed_out(self, turn)):
 				cancel_turn(who)
 
 func mug_start(slot: int, day: int, mode: int, player_id: String = "", page: int = 0) -> Dictionary:
@@ -21382,6 +21383,11 @@ func _start_turn(slot: int, day: int, mode: int, who: String, page: int, places:
 	if slot in done.get(who, []):
 		return {"ok": false, "reason": "You helped here already."}
 	var at: Vector2 = places.place(self, slot, day)
+	if pollen and not at.is_finite():
+		# A lost start reply can be retried while a cart crosses an existing turn.
+		at = PollenPuffs.site(self, slot, day)
+		if at.is_finite() and who not in turns:
+			return {"ok": false, "reason": PollenPuffs.CART}
 	if not at.is_finite() or not OldShapes.near(self, who, at) or who in _walkers().driving or (pollen and not _walkers().on_farm(who)):
 		return {"ok": false, "reason": "Walk a little closer."}
 	# The press steps the rider off even if it overtook the walking pose.
@@ -21501,9 +21507,11 @@ func _pollen_move(ticket: int, step: int, who: String, finish: bool) -> Dictiona
 	var turn: Dictionary = _pollen_turns.get(who, {})
 	if FarmCommands.guest or turn.get("ticket") != ticket:
 		return {"ok": false, "reason": PollenPuffs.OVER}
-	if not _walkers().on_farm(who) or PollenPuffs.place(self, turn.slot, turn.day) != turn.at:
+	if not _walkers().on_farm(who) or PollenPuffs.site(self, turn.slot, turn.day) != turn.at:
 		pollen_cancel(ticket, who)
 		return {"ok": false, "reason": PollenPuffs.OVER}
+	if turn.has("cart_since"):
+		return {"ok": false, "reason": PollenPuffs.CART}
 	var mode: int = turn.answer.mode
 	var last := 0 if mode == MinigameSettings.Mode.OFF else PollenPuffs.GOAL * 2 - 1
 	if not finish and step >= 0 and step < turn.answer.step:

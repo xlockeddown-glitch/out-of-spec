@@ -5,6 +5,8 @@ const COUNT := 4
 const GOAL := 5
 const WAIT := 180
 const OVER := "That breeze has passed."
+const CART := "A cart is in the way."
+const CART_GRACE_MS := 1000
 const Mode := MinigameSettings.Mode
 # Three corners of the crop plot and the vents by the dome. Each has its own
 # quadrant, so losing a place to a new building cannot move another pot.
@@ -86,14 +88,17 @@ static func _open(farm: Node, at: Vector2, paths: Dictionary, ground: FarmBorder
 		and ground.is_free(at, 0.96, {}) and not DrawnPaths.on_drawn_path(at, 0.95) \
 		and not sites.any(func(p: Vector2) -> bool: return p.distance_squared_to(at) < 9.0)
 
-static func place(farm: Node, slot: int, day: int) -> Vector2:
+static func site(farm: Node, slot: int, day: int) -> Vector2:
 	var key: Array = [farm.world_seed, day, farm.structures, farm.stone_pieces, farm.dug, farm.plantings.keys(), farm.well_state]
 	if key != _key:
 		_key = key.duplicate(true)
 		_places.clear()
 	if slot not in _places:
 		_places[slot] = _search(farm, slot, day)
-	var at := _places[slot]
+	return _places[slot]
+
+static func place(farm: Node, slot: int, day: int) -> Vector2:
+	var at := site(farm, slot, day)
 	if at.is_finite() and not farm.carts.is_empty() and not clear_of_carts(farm, at, deal(farm.world_seed, day, slot, 1)):
 		return Vector2.INF
 	return at
@@ -105,6 +110,13 @@ static func clear_of_carts(farm: Node, at: Vector2, row: Dictionary) -> bool:
 		if GolfCart.depth(at, Vector2.RIGHT, half, GolfCart.flat(cart.origin), GolfCart.flat(cart.basis.x), GolfCart.flat(GolfCart.SIZE) * 0.5) > 0:
 			return false
 	return true
+
+static func cart_timed_out(farm: Node, turn: Dictionary) -> bool:
+	if clear_of_carts(farm, turn.at, turn.row):
+		turn.erase("cart_since")
+		return false
+	var now := Time.get_ticks_msec()
+	return now - int(turn.get_or_add("cart_since", now)) >= CART_GRACE_MS
 
 static func _search(farm: Node, slot: int, day: int) -> Vector2:
 	if _traffic.is_empty():

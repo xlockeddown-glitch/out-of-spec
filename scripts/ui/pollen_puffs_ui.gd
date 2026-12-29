@@ -17,6 +17,8 @@ var _step := 0
 var _age := 0.0
 var _elapsed := 0.0
 var _steady := 0.0
+var _cart_ms := 0.0
+var _before_cart := ""
 var _rest := true
 var _guided := false
 var _lost := false
@@ -106,6 +108,8 @@ func _request() -> void:
 	elif not reply.get("ok", false):
 		_hint.text = reply.reason
 		if not _ticket or reply.reason == PollenPuffs.OVER:
+			if _view.cart_blocks(_slot, _at):
+				_hint.text = PollenPuffs.CART
 			_end()
 			return
 		_go.text = _action_text()
@@ -156,7 +160,7 @@ func _end() -> void:
 	_view.stop()
 
 func _press() -> void:
-	if _closed or _rest or _waiting or not _pending or QuestsUI.other_panel_open(get_tree(), self):
+	if _closed or _rest or _waiting or not _pending or _view.cart_blocks(_slot, _at) or QuestsUI.other_panel_open(get_tree(), self):
 		return
 	if _lost or _mode == Mode.OFF:
 		_request()
@@ -167,7 +171,7 @@ func _press() -> void:
 # The stick and movement keys steer normally. A click or an action press walks
 # one leg for you. Both go through Walker.walk, including walls and slopes.
 func _direction() -> Vector3:
-	if _closed or _rest or not _pending or _waiting or _lost or _mode == Mode.OFF or QuestsUI.other_panel_open(get_tree(), self):
+	if _closed or _rest or not _pending or _waiting or _lost or _mode == Mode.OFF or _view.cart_blocks(_slot, _at) or QuestsUI.other_panel_open(get_tree(), self):
 		return Vector3.ZERO
 	var offset := GolfCart.flat(_walker.global_position) - _at
 	var toward := PollenPuffs.goal(_row, _step) - offset
@@ -216,6 +220,8 @@ func _process(delta: float) -> void:
 	if _closed or not _go:
 		return
 	_rest = _rest and (Pads.is_anything_down() or Pads.left_stick().length() > DialUI.STICK_REST)
+	if not _go.visible and not _back.has_focus() and not QuestsUI.other_panel_open(get_tree(), self):
+		_back.grab_focus()
 	if not _pending:
 		return
 	_age += delta
@@ -226,6 +232,18 @@ func _process(delta: float) -> void:
 	if _age >= PollenPuffs.WAIT or _day != GameClock.get_day_index() or not is_instance_valid(_walker) or not OldShapes.near(GameState, who, _at):
 		close(PollenPuffs.OVER)
 		return
+	if _view.cart_blocks(_slot, _at):
+		if _hint.text != PollenPuffs.CART:
+			_before_cart = _hint.text
+			_hint.text = PollenPuffs.CART
+		_cart_ms += delta * 1000
+		if _cart_ms >= PollenPuffs.CART_GRACE_MS:
+			close(PollenPuffs.CART)
+		return
+	if _cart_ms > 0:
+		_cart_ms = 0
+		if _hint.text == PollenPuffs.CART:
+			_hint.text = _before_cart
 	if _waiting or PlaytestNotes.is_typing() or QuestsUI.other_panel_open(get_tree(), self):
 		return
 	if _view.left.get(_slot) != _at:
