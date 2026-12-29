@@ -77,7 +77,7 @@ static func _vault(k: RoundKit, top: Vector3) -> void:
 
 
 ## Five fluted surrounds, all alike so the loose thread still gives away the breathing gap.
-## The front of the stone stops in the wall cell. The two cleats above it reach the plate.
+## One rail carries the plate without singling out any gap before the reading.
 static func _limestone(k: RoundKit, at: Vector3) -> void:
 	for i: int in 5:
 		var x: float = at.x + (i - 2) * 0.92
@@ -89,9 +89,9 @@ static func _limestone(k: RoundKit, at: Vector3) -> void:
 					[INK, SLATE, FLAX, SHALE, MILK], foot, Vector3.ZERO, 6)
 		k.ball(Vector3(0.96, 0.42, 0.52), SHALE, Vector3(x, tall, at.z - 1.27), Vector3.ZERO, 6)
 	for side: int in [-1, 1]:
-		var pin: Vector3 = at + Vector3((HillQuests.LUNG - 2) * 0.92 + side * 0.3, 1.93, -1.29)
-		k.tube([pin, pin + Vector3(side * 0.14, 0.22, 0.26),
-				pin + Vector3(side * 0.22, 0.22, 0.755)], 0.068, CHESTNUT, 6)
+		var pin: Vector3 = at + Vector3(side * 2.14, 1.93, -1.29)
+		k.tube([pin, pin + Vector3(0, 0.22, 0.26), pin + Vector3(0, 0.22, 0.7)], 0.068, CHESTNUT, 5)
+	k.rod(at + Vector3(-2.19, 2.15, -0.59), at + Vector3(2.19, 2.15, -0.59), 0.067, CHESTNUT, 5)
 
 
 ## Spare twine above Posy's five hooks. A folded striped cloth and two wound bobbins.
