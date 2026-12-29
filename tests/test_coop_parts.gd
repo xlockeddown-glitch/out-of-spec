@@ -252,6 +252,46 @@ func test_unchanged_logs_reuse_their_marks_between_commands() -> String:
 		return "" if _until(func() -> bool: return guest.commands.state.cal_log == host.commands.state.cal_log) else "The new row did not arrive.")
 
 
+func test_waiting_standards_send_their_new_due_day_only_when_it_changes() -> String:
+	return _play_together(func(host: Node, guest: Node, sync: Node, _other: Node) -> String:
+		var farm: Node = host.commands.state
+		var same: Callable = func() -> bool: return guest.commands.state.certificates == farm.certificates
+		farm._hold_waiting_standards()
+		sync.send_farm()
+		if not _until(same):
+			return "The guest must start with today's due days."
+		var due: int = farm.certificates[farm.MASS_SET_ID].due_day
+		GameClock.elapsed_days += 1.0
+		farm._hold_waiting_standards()
+		sync.send_farm()
+		if farm.certificates[farm.MASS_SET_ID].due_day != due + 1:
+			return "The waiting mass set's due day must move on."
+		if not _until(same):
+			return "The guest must get the new due days without a new certificate."
+		var mark: Array = farm._sync_log_marks.certificate_log
+		farm._hold_waiting_standards()
+		sync.send_farm()
+		return "" if is_same(mark, farm._sync_log_marks.certificate_log) else "The same day rebuilt the certificate mark.")
+
+
+func test_a_recall_reaches_a_guest_who_already_has_the_calibration() -> String:
+	return _play_together(func(host: Node, guest: Node, sync: Node, _other: Node) -> String:
+		var farm: Node = host.commands.state
+		FarmCommands.guest = false
+		farm.hygrometer.error = 0.0  # A pass the recall will overturn.
+		var record: Dictionary = farm.calibrate(GameStateScript.HYGROMETER_ID)
+		FarmCommands.guest = true
+		if not record.get("traceable", false):
+			return "Need a traceable calibration."
+		sync.send_farm()
+		if not _until(func() -> bool: return guest.commands.state.cal_log == farm.cal_log):
+			return "The calibration did not arrive."
+		if farm.recall(record.standard_id, 1000.0, 0).size() != 1:
+			return "The recall must flag the old row."
+		sync.send_farm()
+		return "" if _until(func() -> bool: return guest.commands.state.cal_log == farm.cal_log) else "The recall did not arrive.")
+
+
 func test_an_unrelated_part_leaves_structures_and_old_certificates_alone() -> String:
 	return FarmTests.new()._as_guest(func(host: Node, guest: Node, bytes: PackedByteArray) -> String:
 		if FarmSync.join(bytes, guest) != "" or guest.certificate_log.is_empty():

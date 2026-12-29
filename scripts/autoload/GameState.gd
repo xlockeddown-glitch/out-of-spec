@@ -4078,7 +4078,8 @@ func _hold_waiting_standards() -> void:
 		if standard != null and owned_standards.has(id) and not at_oirm.has(id) and standard_awaits_service(id):
 			standard.error = 0.0
 			standard.cal_due_day = GameClock.get_day_index() + standard.cal_interval_days
-			if certificates.has(id):  # the log's own entry, so a save and a guest have the same day
+			if certificates.has(id) and certificates[id]["due_day"] != standard.cal_due_day:
+				_sync_log_marks.erase("certificate_log")  # The certificate is the log's own entry.
 				certificates[id]["due_day"] = standard.cal_due_day
 
 
