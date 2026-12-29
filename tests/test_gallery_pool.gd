@@ -332,6 +332,23 @@ func _edges(yard: Yard) -> String:
 	room.use(str(Q.daily_nook(GameState, 3)))
 	if hall._hint.text not in LINES:
 		problems.append("A guest's own catch gave no line.")
+	# The host has already crossed midnight. The guest's clock catches up next.
+	FarmCommands.answered.emit(&"fish_reel", [750], {"ok": true, "spot": POOL, "tired": [4, 1]})
+	if room._caught_day != 4:
+		problems.append("The guest dated a catch by the local clock.")
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 12)
+	var nook := str(Q.daily_nook(GameState, 4))
+	room.use(nook)
+	if hall._hint.text != LINES[0]:
+		problems.append("The guest missed the host day's line.")
+	room.use(nook)
+	if hall._hint.text != Q.line("stay"):
+		problems.append("Pim repeated the host day's line.")
+	for bad: Variant in [null, "5", {}, [], [5], [5, 1, 2], ["5", 1], [0, 1], [5, -1], [5, "1"], [5.5, 1]]:
+		room._forget_catch()
+		FarmCommands.answered.emit(&"fish_reel", [750], {"ok": true, "spot": POOL, "tired": bad})
+		if room._caught_day != 4:
+			problems.append("A malformed catch lost the local day.")
 	FarmCommands.guest = false
 	# Opening another farm forgets a catch that was not yet talked about.
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 12)

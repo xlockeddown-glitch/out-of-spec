@@ -97,6 +97,10 @@ func build(parent: WalkAreaScene) -> void:
 func _on_answer(action: StringName, _args: Array, answer: Variant) -> void:
 	if action == &"fish_reel" and answer is Dictionary and answer.get("ok", false) and answer.get("spot") == "gallery_pool":
 		_caught_day = GameClock.get_day_index()
+		var tired: Variant = answer.get("tired")
+		if tired is Array and tired.size() == 2 and tired[0] is int and tired[1] is int \
+				and tired[0] > 0 and tired[0] <= Fishing.MOST_COUNT and tired[1] > 0 and tired[1] <= Fishing.MOST_COUNT:
+			_caught_day = tired[0]
 
 func _forget_catch() -> void:
 	_caught_day = -1
