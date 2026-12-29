@@ -3,10 +3,13 @@ extends Node3D
 ## Each screen moves its own companion along the host's fetch path.
 
 const Paws := preload("res://scripts/world/soft_paws.gd")
+const Passenger := preload("res://scripts/walker/tractor_passenger.gd")
 
 # [PLACEHOLDER] Follow distance, snap distance, motion and bubble appearance.
 const FOLLOW_OFFSET := Vector3(0.55, 0.0, 0.95)
 const ROVER_OFFSET := Vector3(0.95, 0.0, 2.1)
+## Right, left and rear seats, leaving the driver's pet its usual spot.
+const PASSENGER_X: Array[float] = [1.9, -1.9, -0.95]
 const SNAP_DISTANCE := 7.0
 const FOLLOW_RATE := 7.0
 const SPEECH_INTERVAL := Vector2(15.0, 27.0)
@@ -147,6 +150,10 @@ func follow(target: Node3D, area: WalkArea, delta: float, player: String = "") -
 		if _ball != null:
 			_ball.hide()
 	var behind := ROVER_OFFSET if target is RoverController else FOLLOW_OFFSET
+	var rider := target as Passenger
+	if rider != null and is_instance_valid(rider.rover):
+		target = rider.rover
+		behind = Vector3(PASSENGER_X[rider.seat_index], 0.0, ROVER_OFFSET.z)
 	var offset := behind.rotated(Vector3.UP, target.global_rotation.y)
 	var at := target.global_position + offset
 	if area != null:

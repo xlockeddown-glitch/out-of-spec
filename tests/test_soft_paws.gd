@@ -538,8 +538,23 @@ func test_a_goat_settles_behind_the_tractor() -> String:
 			rover.rotation.y = PI * 0.25
 			for frame: int in 120:
 				pet.follow(rover, null, 1.0 / 60)
-			if rover.to_local(pet.global_position).z < Terrain.ROVER_HALF_LENGTH_M + 0.5:
+			var driver := rover.to_local(pet.global_position)
+			if driver.z < Terrain.ROVER_HALF_LENGTH_M + 0.5:
 				return "The goat settled against the tractor."
+			var places: Array[float] = [driver.x]
+			var rider := FarmWalkers.Passenger.new()
+			target.add_child(rider)
+			for slot: int in CoopWalkers.CREW_SEATS:
+				rider.follow(rover, slot)
+				for frame: int in 120:
+					pet.follow(rider, null, 1.0 / 60)
+				var at := rover.to_local(pet.global_position)
+				if at.z < Terrain.ROVER_HALF_LENGTH_M + 0.5:
+					return "The goat for seat %d settled under the tractor." % slot
+				for x: float in places:
+					if absf(at.x - x) < 0.5:
+						return "The goat for seat %d shares another pet's spot." % slot
+				places.append(at.x)
 			return ""))
 
 

@@ -169,6 +169,53 @@ func test_a_wall_across_the_approach_stops_the_route() -> String:
 	return problem
 
 
+func test_autopilot_can_leave_a_wall_from_the_side_or_after_a_stop() -> String:
+	var farm := preload("res://scripts/autoload/GameState.gd").new()
+	farm.build_registry()
+	farm.set_world_seed(7)
+	var guest := FarmCommands.guest
+	var clock := GameClock.elapsed_days
+	FarmCommands.guest = false
+	GameClock.elapsed_days = 0.25
+	var rid := GameState.ROVER
+	# The wall runs from x = -62 to -60. Park parallel, 0.9 m off its west face.
+	farm.stone_pieces[Vector2i(-31, -34)] = StonePieces.WALL
+	farm.park_rover(rid, Transform3D(Basis.IDENTITY, Vector3(-62.9, 0.05, -66.0)))
+	var problem := farm.set_rover_route(rid, ["relay_dish", "crop_fields"], GameState.HOST_PLAYER_ID)
+	if problem == "":
+		farm.step_autopilot(0.25)
+		if not is_equal_approx(farm.parked_rover_transform(rid).origin.x, -63.9):
+			problem = "The tractor could not turn away from the wall beside it."
+		# Approach the east face head on, stop with 1.25 m left, then turn back diagonally.
+		farm.park_rover(rid, Transform3D(Basis.IDENTITY, Vector3(-57.75, 0.05, -66.0)))
+		farm.step_autopilot(0.25)
+		farm.step_autopilot(0.25)
+		var stopped := farm.parked_rover_transform(rid).origin
+		if not is_equal_approx(stopped.x, -58.75):
+			problem = "The tractor should stop just short of the wall."
+		elif farm.set_rover_route(rid, ["crop_fields", "relay_dish"], GameState.HOST_PLAYER_ID) != "":
+			problem = "Could not reroute after the stop."
+		else:
+			farm.step_autopilot(0.25)
+			var moved := farm.parked_rover_transform(rid).origin
+			if moved.x <= stopped.x or moved.z <= stopped.z:
+				problem = "The rear corner caught on the wall after the stop."
+	farm.free()
+	GameClock.elapsed_days = clock
+	FarmCommands.guest = guest
+	return problem
+
+
+func test_an_overlapping_tractor_can_leave_but_not_go_deeper() -> String:
+	var walls: Dictionary[Vector2i, int] = {Vector2i.ZERO: StonePieces.WALL}
+	var at := Vector2(-0.5, 1.0)
+	if RoverAutopilot.crosses_wall(at, at + Vector2.LEFT * 0.1, walls):
+		return "A tractor partly in a wall should be able to leave."
+	if not RoverAutopilot.crosses_wall(at, at + Vector2.RIGHT * 0.1, walls):
+		return "A tractor partly in a wall should not go deeper."
+	return ""
+
+
 func test_a_diagonal_step_checks_the_treads_but_leaves_room_beside_them() -> String:
 	var walls: Dictionary[Vector2i, int] = {Vector2i(2, 4): StonePieces.WALL}
 	var goal := Vector2(10, 10)

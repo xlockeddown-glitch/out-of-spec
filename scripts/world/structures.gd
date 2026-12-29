@@ -451,6 +451,12 @@ static func _box_rect(center: Vector2, half: Vector2) -> Rect2:
 	return Rect2(center - half, half * 2.0)
 
 
+## A tractor turned for the step can already overlap a solid at the start.
+## Let it leave if the solid is beside or behind it, even on a long step.
+static func may_leave_solid(start: Vector2, ahead: Vector2, solid_center: Vector2) -> bool:
+	return (solid_center - start).dot(ahead) <= 0.0
+
+
 ## Everything solid on the farm that no player built, as ground rects: _yard_solids, the
 ## boulders not in `broken` and the hill rocks. A walking figure's way round a building
 ## (NpcDetours) has to miss these as well.
