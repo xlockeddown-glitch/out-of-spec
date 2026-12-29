@@ -3,6 +3,7 @@ extends RefCounted
 ## geometry in the same world coordinates used by the cave maps and exit pads.
 
 const CropModels = preload("res://tests/test_crop_models.gd")
+const DeepFindArt = ZoneDepthProps.DeepFindArt
 const ZONES: Array[String] = [ZoneDepth.ZONE, MineDepth.ZONE, VallesDepth.ZONE, OlympusDepth.ZONE,
 	PolarDepth.ZONE, AquiferDepth.ZONE, IceDepth.ZONE]
 const SEED: int = 916
@@ -282,6 +283,60 @@ func _faces(mesh: Mesh) -> String:
 	return ""
 
 
+## Measure each piece in the shared mesh, allowing for 8-bit vertex colours.
+func _paint_bounds(mesh: Mesh, tint: Color) -> AABB:
+	var bounds := AABB()
+	var found: bool = false
+	for surface: int in mesh.get_surface_count():
+		var arrays: Array = mesh.surface_get_arrays(surface)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+		for i: int in points.size():
+			var c: Color = colors[i]
+			if absi(c.r8 - tint.r8) <= 1 and absi(c.g8 - tint.g8) <= 1 and absi(c.b8 - tint.b8) <= 1:
+				bounds = bounds.expand(points[i]) if found else AABB(points[i], Vector3.ZERO)
+				found = true
+	return bounds
+
+
+func test_case_lid_clears_the_trunk_on_all_four_sides() -> String:
+	var marker := Node3D.new()
+	DeepFindArt.find_art(marker, MineDepth.CASE, -1)
+	var mesh: Mesh = (marker.get_node("Specimen") as MeshInstance3D).mesh
+	var latch := marker.get_node("CaseLatch") as MeshInstance3D
+	var plate: AABB = latch.transform * _paint_bounds(latch.mesh, DeepFindArt.BRASS)
+	marker.free()
+	var trunk: AABB = _paint_bounds(mesh, DeepFindArt.LEATHER)
+	var lid: AABB = _paint_bounds(mesh, DeepFindArt.CLAY)
+	var bands: AABB = _paint_bounds(mesh, DeepFindArt.IRON)
+	if not trunk.has_volume() or not lid.has_volume():
+		return "Missing trunk or lid."
+	for axis: int in [Vector3.AXIS_X, Vector3.AXIS_Z]:
+		if trunk.position[axis] - lid.position[axis] < 0.003 or lid.end[axis] - trunk.end[axis] < 0.003:
+			return "The lid must clear both trunk faces by at least 0.003 m on axis %d." % axis
+	if bands.end.z - lid.end.z < 0.003 or lid.position.z - bands.position.z < 0.003:
+		return "The iron bands sank into the lid."
+	if plate.position.z >= lid.end.z or plate.end.z - lid.end.z < 0.003:
+		return "The latch must sit on the front of the lid."
+	return ""
+
+
+func test_stone_and_quartz_seams_show_their_deposits() -> String:
+	var props: ZoneDepthProps = _props()
+	var finds: Array[Dictionary] = [
+		{"id": "stone", "kind": "seam", "cell": Vector2i(5, 5), "node": HandMining.NODES.mine_crawl[0]},
+		{"id": "quartz", "kind": "seam", "cell": Vector2i(6, 5), "node": HandMining.NODES.mine_crawl[2]},
+	]
+	props.build_finds({"finds": finds}, [])
+	var problem: String = _outlines(props, finds)
+	for find: Dictionary in finds:
+		var part := props.find_node(find.id).get_node("Specimen") as MeshInstance3D
+		if not _paint_bounds(part.mesh, CrawlMarks.PAINT[find.node.kind]).has_volume():
+			problem = "The %s vein lost its mining colour." % find.id
+	props.free()
+	return problem
+
+
 func test_both_sides_and_the_middle_of_the_field_kit_touch_the_beam() -> String:
 	var props: ZoneDepthProps = _props()
 	props.build_hatch()
@@ -382,8 +437,8 @@ func _outlines(props: ZoneDepthProps, finds: Array[Dictionary]) -> String:
 				return "Empty silhouette for " + str(find.kind)
 			for other: String in seen:
 				if masks._difference(outline, seen[other]) < 0.01:
-					return "%s and %s have the same outline at %s." % [find.kind, other, angle]
-			seen[find.kind] = outline
+					return "%s and %s have the same outline at %s." % [find.id, other, angle]
+			seen[find.id] = outline
 	return ""
 
 

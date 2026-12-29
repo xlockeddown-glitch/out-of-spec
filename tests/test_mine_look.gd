@@ -198,9 +198,9 @@ func test_colony_mine_scene_builds_with_mine_look_in_hub_and_depth_one() -> Stri
 	return problem
 
 
-func _specimen_problem(node: Node3D, kind: String) -> String:
+func _specimen_problem(node: Node3D, kind: String, node_kind: String = "") -> String:
 	var expected := Node3D.new()
-	ZoneDepthProps.DeepFindArt.find_art(expected, kind, -1)
+	ZoneDepthProps.DeepFindArt.find_art(expected, kind, -1, node_kind)
 	var same: bool = _count_type(node, "MeshInstance3D") == expected.get_child_count()
 	for part: MeshInstance3D in expected.get_children():
 		var piece := node.get_node_or_null(NodePath(part.name)) as MeshInstance3D
@@ -243,7 +243,7 @@ func test_colony_mine_draws_lost_gear_and_robot_parts_with_their_own_look() -> S
 			if marker == null:
 				problem = "Missing seam " + str(seam.id)
 				break
-			problem = _specimen_problem(marker, seam.kind)
+			problem = _specimen_problem(marker, seam.kind, seam.node.kind)
 			if problem != "":
 				break
 			var toward: Vector3 = marker.position - TunnelRock.at(seam.cell)
@@ -261,12 +261,15 @@ func test_colony_mine_draws_lost_gear_and_robot_parts_with_their_own_look() -> S
 		if node == null:
 			problem = "No marker for %s." % kind
 			break
-		var label_text: String = ""
+		var label: Label3D = null
 		for child: Node in node.get_children():
 			if child is Label3D:
-				label_text = (child as Label3D).text
-		if label_text != str(MineDepth.NAMES[kind]):
-			problem = "%s marker is labelled '%s'." % [kind, label_text]
+				label = child as Label3D
+		if label == null or label.text != str(MineDepth.NAMES[kind]):
+			problem = "%s marker lost its label." % kind
+			break
+		if not label.modulate.is_equal_approx(ZoomLabel.letters(MineLook.CRATE_LABEL)):
+			problem = "%s marker lost its amber lettering." % kind
 			break
 		# The cute look stands one modelled heap here (slice 494) instead of a pile of boxes.
 		var modelled: bool = kind == "robot_parts" and RobotArt.available(RobotArt.PARTS)

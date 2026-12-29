@@ -21,21 +21,22 @@ const BANDS: Array[Color] = [CLAY, CREAM, LEATHER, SLATE, BRASS, SNOW]
 const VEINS: Array[Color] = [Color("#a85c4a"), BRASS, SLATE, SNOW, PEACH, SAGE]
 
 
-static func find_art(parent: Node3D, kind: String, layer: int) -> void:
+static func find_art(parent: Node3D, kind: String, layer: int, node_kind: String = "") -> void:
 	if kind == "robot_parts" and RobotArt.available(RobotArt.PARTS):
 		RobotArt.add_parts(parent)
 		return
-	RoundKit.node(parent, "Specimen", "deep_find/%s/%d" % [kind, layer], _find.bind(kind, layer))
+	var key: String = "deep_find/%s/%d/%s" % [kind, layer, node_kind]
+	RoundKit.node(parent, "Specimen", key, _find.bind(kind, layer, node_kind))
 	if kind == MineDepth.CASE:
-		RoundKit.node(parent, "CaseLatch", "deep_case_latch", _latch, Vector3(0, 0.336, 0.218))
+		RoundKit.node(parent, "CaseLatch", "deep_case_latch", _latch, Vector3(0, 0.336, 0.226))
 
 
-static func _find(k: RoundKit, kind: String, layer: int) -> void:
+static func _find(k: RoundKit, kind: String, layer: int, node_kind: String) -> void:
 	match kind:
 		"ore":
 			_ore(k)
 		"seam":
-			_seam(k)
+			_seam(k, node_kind)
 		"mineral":
 			_geode(k, VEINS[layer] if layer >= 0 and layer < VEINS.size() else LILAC)
 		"core", "deep_core", "sediment":
@@ -100,14 +101,21 @@ static func _ore(k: RoundKit) -> void:
 		_point(k, Vector3(0.14 - 0.1 * i, 0.115, 0.22), Vector3(22, 15 * i, 0), 0.06, 0.14 + 0.035 * i, CREAM)
 
 
-static func _seam(k: RoundKit) -> void:
+static func _seam(k: RoundKit, node_kind: String) -> void:
 	_stone(k, Vector3.ZERO, Vector3(0.88, 0.16, 0.72), SHALE)
 	_stone(k, Vector3(-0.04, 0.07, -0.14), Vector3(0.76, 0.32, 0.37), SLATE, -9)
 	_stone(k, Vector3(0.03, 0.06, 0.16), Vector3(0.77, 0.21, 0.35), SLATE, -8)
-	# Exposed quartz follows the break, including the little fork at the pick scar.
+	# Follow the break with the same colour as the chips and split halves.
+	var tint: Color = CrawlMarks.PAINT.get(node_kind, CrawlMarks.PAINT.ore)
 	k.tube([Vector3(-0.36, 0.12, -0.04), Vector3(-0.22, 0.28, -0.03), Vector3(-0.06, 0.29, 0.05),
-		Vector3(0.12, 0.3, 0.0), Vector3(0.3, 0.21, 0.065), Vector3(0.37, 0.11, 0.07)], 0.056, ICE, 7)
-	k.tube([Vector3(-0.06, 0.29, 0.05), Vector3(-0.14, 0.28, 0.16), Vector3(-0.19, 0.2, 0.27)], 0.032, SNOW, 6, 0.42)
+		Vector3(0.12, 0.3, 0.0), Vector3(0.3, 0.21, 0.065), Vector3(0.37, 0.11, 0.07)], 0.056, tint, 7)
+	k.tube([Vector3(-0.06, 0.29, 0.05), Vector3(-0.14, 0.28, 0.16), Vector3(-0.19, 0.2, 0.27)], 0.032, tint.lightened(0.4), 6, 0.42)
+	if node_kind == "crystal":
+		_point(k, Vector3(-0.06, 0.25, 0.05), Vector3(-8, 18, 14), 0.094, 0.38, tint)
+		_point(k, Vector3(0.12, 0.25, 0), Vector3(12, -13, -22), 0.073, 0.27, tint)
+	else:
+		_stone(k, Vector3(-0.06, 0.24, 0.05), Vector3(0.23, 0.17, 0.19), tint, 17)
+		_stone(k, Vector3(0.14, 0.24, 0), Vector3(0.18, 0.14, 0.17), tint, -21)
 
 
 ## Bram's vein sample, broken open like a geode. The lip curls back into the cut.
@@ -198,11 +206,11 @@ static func _salvage(k: RoundKit, kind: String) -> void:
 	_stone(k, Vector3.ZERO, Vector3(0.74, 0.151, 0.64), SLATE)
 	match kind:
 		MineDepth.CASE:
-			# A banded trunk with a rolled lid.
+			# The rolled lid projects past both ends and the flat sides of the trunk.
 			k.box(Vector3(0.66, 0.24, 0.42), LEATHER, Vector3(0, 0.217, 0), Vector3.ZERO, 0.06)
-			k.can(0.214, 0.214, 0.66, CLAY, Vector3(0.33, 0.314, 0), Vector3(0, 0, 90), 16)
+			k.can(0.222, 0.222, 0.69, CLAY, Vector3(0.345, 0.314, 0), Vector3(0, 0, 90), 16)
 			for x: float in [-0.212, 0.212]:
-				k.can(0.225, 0.225, 0.05, IRON, Vector3(x + 0.025, 0.314, 0), Vector3(0, 0, 90), 16)
+				k.can(0.232, 0.232, 0.05, IRON, Vector3(x + 0.025, 0.314, 0), Vector3(0, 0, 90), 16)
 		"lost_gear":
 			# A trail pack with its bedroll still strapped on.
 			k.frame = RoundKit.pose(Vector3(0, 0.329, 0), Vector3(-8, 12, 8))

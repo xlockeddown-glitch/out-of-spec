@@ -102,8 +102,7 @@ func build_finds(layout_data: Dictionary, taken: Array, names: Dictionary = Zone
 		node.position = TunnelRock.at(find["cell"])
 		add_child(node)
 		_finds[str(find["id"])] = node
-		_draw_find(node, str(find["kind"]), find.get("node", {}).get("display_name", ""),
-			int(find.get("band", find.get("vein", -1))))
+		_draw_find(node, find)
 	show_taken(taken)
 
 
@@ -145,6 +144,13 @@ func find_node(find_id: String) -> Node3D:
 	return _finds.get(find_id)
 
 
-func _draw_find(node: Node3D, kind: String, title: String = "", layer: int = -1) -> void:
-	DeepFindArt.find_art(node, kind, layer)
-	node.add_child(TunnelLook.label(title if title != "" else str(_find_names.get(kind, kind.replace("_", " "))), Vector3(0.0, 1.5, 0.0)))
+func _draw_find(node: Node3D, find: Dictionary) -> void:
+	var kind: String = str(find["kind"])
+	var deposit: Dictionary = find.get("node", {})
+	var layer: int = int(find.get("band", find.get("vein", -1)))
+	DeepFindArt.find_art(node, kind, layer, deposit.get("kind", ""))
+	var title: String = deposit.get("display_name", "")
+	if title == "":
+		title = str(_find_names.get(kind, kind.replace("_", " ")))
+	var tint: Color = MineLook.CRATE_LABEL if kind in [MineDepth.CASE, "lost_gear", "robot_parts"] else TunnelLook.CRYSTAL
+	node.add_child(TunnelLook.label(title, Vector3(0.0, 1.5, 0.0), tint))
