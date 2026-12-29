@@ -30,6 +30,8 @@ func start(day: int) -> void:
 	_cancel_args = [_page]
 	_pending = true
 	_soap.resize(BotBath.PATCHES)
+	_soap.fill(0.0)
+	GameState.world_seed_changed.connect(close)
 	_row = BotBath.deal(GameState.world_seed, day)
 	var center := _panel.get_parent() as CenterContainer
 	center.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -147,6 +149,10 @@ func _thanks(reply: Dictionary) -> void:
 	_track.grab_focus()
 	_sponge.queue_redraw()
 
+func _stop_game() -> void:
+	_stick = Vector2.ZERO
+	_rest = true
+
 func _input(event: InputEvent) -> void:
 	if _closed or PlaytestNotes.is_typing():
 		return
@@ -202,7 +208,7 @@ func _process(delta: float) -> void:
 		_end += delta
 		_bot.leave(_end, true)
 		return
-	if (_waiting or _retry) and _action == &"bath_finish" and BotBath.done(GameState.bot_baths, _day, GameState.local_player_id):
+	if _retry and _action == &"bath_finish" and BotBath.done(GameState.bot_baths, _day, GameState.local_player_id):
 		_thanks({})
 		return
 	if _rest:
@@ -210,6 +216,9 @@ func _process(delta: float) -> void:
 		return
 	if _waiting or _retry or _mode == Mode.OFF or not _ticket or PlaytestNotes.is_typing():
 		return
+	var pose: Dictionary = CoopWalkers.bath_poses.get(GameState.local_player_id, {})
+	if pose.get("phase") == "rub" and (int(pose.clean) | _clean) != _clean:
+		_progress(pose.clean)
 	if _clean == BotBath.CLEAN:
 		_request(&"bath_finish", [_ticket, _clean])
 		return
@@ -229,7 +238,7 @@ func _process(delta: float) -> void:
 			return
 		_part = best
 	_soap[_part] = minf(1, _soap[_part] + delta / _seconds)
-	var left := 1 - 0.83 * _soap[_part]
+	var left := 1.0 if GameSettings.reduced_effects() else 1 - 0.83 * _soap[_part]
 	_bot.patches[_part].scale = Vector3(left, left, 1)
 	_sponge.queue_redraw()
 	if _soap[_part] >= 1:

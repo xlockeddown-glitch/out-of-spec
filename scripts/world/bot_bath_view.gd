@@ -17,6 +17,7 @@ class Bot extends Node3D:
 	var eyes: MeshInstance3D
 	var patches: Array[MeshInstance3D] = []
 	var gift: MeshInstance3D
+	var targets: Array[Vector3] = []
 	var drops: Array[MeshInstance3D] = []
 	var face: float
 	var wide: float
@@ -98,18 +99,36 @@ class Bot extends Node3D:
 	func leave(t: float, page: bool) -> void:
 		wash(BotBath.CLEAN)
 		var still := GameSettings.reduced_effects()
-		var roll := smoothstep(1.4, 2.65, t)
+		var roll := 0.0 if still else smoothstep(1.4, 2.65, t)
 		shell.rotation.y = 0.0 if still else sin(t * 33) * 0.53 * smoothstep(0.13, 0.29, t) * (1 - smoothstep(1.04, 1.35, t)) + roll * 1.48
 		shell.position.x = 0.0 if still else roll * (1.12 if page else 0.49)
-		shell.visible = still and page or (not still and roll < 1.0)
+		shell.visible = page if still else roll < 1.0
 		gift.visible = still or roll > (0.49 if page else 0.91)
 		gift.position = Vector3(-0.32, 0, 0.29) if still and page else Vector3.ZERO
+		if not page:
+			shell.transparency = smoothstep(0.58, 1, roll)
+			eyes.transparency = shell.transparency
+		_spray(-1.0 if still else t)
+
+	func _spray(t: float) -> void:
+		if t >= 0.24 and t <= 1.55 and drops.is_empty():
+			for i: int in 20:
+				drops.append(RoundKit.node(self, "Splash", "bath_drop", func(k: RoundKit) -> void:
+					k.ball(Vector3(0.058, 0.083, 0.058), WATER)
+					k.ball(Vector3.ONE * 0.029, FOAM, Vector3(-0.014, 0.019, 0.012))))
+		for i: int in drops.size():
+			var u := (t - 0.24 - (i % 6) * 0.105) / 0.75
+			drops[i].visible = u > 0 and u < 1
+			if drops[i].visible:
+				var way := Vector3.RIGHT.rotated(Vector3.UP, i * 2.4) * 0.86
+				var aim := targets[i % targets.size()] if i < targets.size() * 3 else way
+				drops[i].position = Vector3.UP.lerp(aim, u) * Vector3(1, 0.54, 1) + Vector3.UP * (1.58 * u * (1 - u))
 
 var walk: DomeWalk
 var bot: Bot
 var click := Clickable.new()
 var day := -1
-var world: int
+var leaving := -1.0
 var age := 0.0
 
 func _ready() -> void:
@@ -129,6 +148,7 @@ func _ready() -> void:
 	hit.position.y = 0.395
 	click.add_child(hit)
 	add_child(click)
+	CoopWalkers.pick_shown.connect(_pose)
 	walk.measured.connect(place)
 	GameState.bot_baths_changed.connect(refresh)
 	GameState.farm_loaded.connect(reset)
@@ -158,20 +178,61 @@ func reset() -> void:
 func refresh() -> void:
 	if day != GameClock.get_day_index():
 		day = GameClock.get_day_index()
-		world = GameState.world_seed
+		leaving = -1.0
 		if bot:
 			bot.free()
 		bot = Bot.new()
 		add_child(bot)
 		bot.position.x = 0.218
-		bot.build(BotBath.deal(world, day))
+		bot.build(BotBath.deal(GameState.world_seed, day))
 		age = 0
 	click.enabled = visible and not BotBath.done(GameState.bot_baths, day, GameState.local_player_id)
-	if not click.enabled:
+	if not click.enabled and leaving < 0:
 		bot.leave(3, false)
 
+
+func _pose(_who: String, room: String, _id: String, phase: String, _mode: int) -> void:
+	if room != "bath" or phase != "cheer" or leaving >= 0 or not visible:
+		return
+	leaving = 0.0
+	bot.targets.clear()
+	# Aim below the waist. Everyone within reach gets a share of the rinse.
+	for actor: WalkerModel in [walk.model] + walk.friends.values():
+		var to := bot.to_local(actor.global_position)
+		if actor.is_visible_in_tree() and to.length() <= WalkArea.REACH_M:
+			bot.targets.append(to + Vector3.UP * 0.86)
+
+func _actor(who: String, actor: WalkerModel) -> void:
+	actor.bath_at = bot.global_position if visible and who in CoopWalkers.bath_poses else Vector3.INF
+
 func _process(delta: float) -> void:
-	if not click.enabled:
+	_actor(GameState.local_player_id, walk.model)
+	for who: String in walk.friends:
+		_actor(who, walk.friends[who])
+	if leaving >= 0:
+		leaving += delta
+		bot.leave(leaving, false)
+		if leaving < 2.7:
+			return
+		leaving = -1
+		age = 0
+		refresh()
+	var mask := 0
+	var washing := false
+	for play: Dictionary in CoopWalkers.bath_poses.values():
+		if play.phase == "rub":
+			washing = true
+			mask |= int(play.clean)
+	if not click.enabled and not washing:
+		if bot.shell.visible:
+			bot.leave(3, false)
 		return
 	age += delta
+	bot.shell.show()
+	bot.shell.rotation.y = 0
+	bot.shell.position.x = 0
+	bot.shell.transparency = 0
+	bot.eyes.transparency = 0
+	bot.gift.hide()
+	bot.wash(mask)
 	bot.position.z = 0.0 if GameSettings.reduced_effects() else -0.46 * (1 - smoothstep(0, 0.84, age))

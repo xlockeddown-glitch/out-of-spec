@@ -175,6 +175,7 @@ var last_ride: Dictionary[String, String] = {}
 var roads: Dictionary[String, FirstWheels] = {}
 signal pick_shown(who: String, room: String, deposit: String, phase: String, mode: int)
 var angels: Dictionary[String, Dictionary] = {}
+var bath_poses: Dictionary[String, Dictionary] = {}
 var gathering: Dictionary[String, Dictionary] = {}
 var fetch_streak: Dictionary[String, int] = {}
 var pet_poses: Dictionary[String, PetMoment] = {}
@@ -321,6 +322,7 @@ func _clear_lines() -> void:
 	pet_poses.clear()
 	lines.clear()
 	gathering.clear()
+	bath_poses.clear()
 
 
 func _recharged() -> void:
@@ -522,6 +524,12 @@ func _tagged(who: String, pose: Array) -> Array:
 
 
 func _show_find(who: String, room: String, id: String, phase: String, mode: int) -> void:
+	if room == "bath":
+		if phase.is_empty():
+			bath_poses.erase(who)
+		else:
+			bath_poses[who] = {"phase": phase, "clean": id.to_int(), "start": Time.get_ticks_msec()}
+		return
 	if phase != "":
 		step_off(who)
 	if room in ["knock", "mug", "egg"]:
@@ -1425,6 +1433,10 @@ func tick(now: int) -> void:
 		var known: bool = not _is_guest() or who == farm.local_player_id or pose.has("seen")
 		if is_riding(who) or Time.get_ticks_msec() - pose.start > 6000 or (known and not there):
 			step_off(who)
+	for who: String in bath_poses.keys():
+		var pose: Dictionary = bath_poses[who]
+		if pose.phase == "cheer" and Time.get_ticks_msec() - int(pose.start) >= 2700:
+			bath_poses.erase(who)
 	for who: String in gathering.keys():
 		var pose: Dictionary = gathering[who]
 		if not is_out_on_farm(who) or is_riding(who) or Time.get_ticks_msec() - pose.start > pose.ms:
@@ -1495,7 +1507,8 @@ func tick(now: int) -> void:
 		if player_id == farm.local_player_id:
 			continue
 		if not player_id in session.players or (now - _heard_at.get(player_id, 0) > SILENT_MS and not (is_in_zone(player_id) and farm.trip_on_foot)):
-			_go_in(player_id)
+			# A last outdoor pose can go quiet while the player is already at the tub.
+			_go_in(player_id, player_id in farm._bath_turns and _in_dome(player_id))
 	for player_id: String in in_area.keys():
 		if player_id != farm.local_player_id and (not player_id in session.players or now - _heard_at.get(player_id, 0) > SILENT_MS):
 			leave_area(player_id)
@@ -2423,6 +2436,7 @@ func _on_crew_told(riders: Dictionary, loans: Dictionary, now: int = Time.get_ti
 func _on_player_left(player_id: String) -> void:
 	farm._knock_answers.erase(player_id)
 	farm._mug_answers.erase(player_id)
+	bath_poses.erase(player_id)
 	farm._bath_answers.erase(player_id)
 	farm._egg_answers.erase(player_id)
 	last_ride.erase(player_id)
@@ -2467,6 +2481,10 @@ func _on_player_joined(player_id: String) -> void:
 		KnockStones.tell_joiner(self, player_id)
 		MugTrays.tell_joiner(self, player_id)
 		EggRuns.tell_joiner(self, player_id)
+		for who: String in farm._bath_turns:
+			var answer: Dictionary = farm._bath_turns[who].answer
+			if answer.mode != MinigameSettings.Mode.OFF:
+				session.tell_pick(who, "bath", str(answer.clean), "rub", answer.mode, player_id)
 		for who: String in farm._brushing:
 			var turn: Dictionary = farm._brushing[who]
 			if not turn.off:
@@ -2489,8 +2507,9 @@ func _on_player_joined(player_id: String) -> void:
 		_broadcast_crew()
 
 
-func _go_in(player_id: String) -> void:
-	in_dome.erase(player_id)
+func _go_in(player_id: String, keep_bath: bool = false) -> void:
+	if not keep_bath:
+		in_dome.erase(player_id)
 	park_cart(player_id)
 	step_off(player_id)
 	if farm != null and farm._taming.has(player_id):
@@ -2504,7 +2523,7 @@ func _go_in(player_id: String) -> void:
 		farm.forage_cancel(player_id)
 	if farm != null and farm._snow_turns.has(player_id):
 		farm.snow_cancel(farm._snow_turns[player_id].ticket, player_id)
-	if farm != null:
+	if farm != null and not keep_bath:
 		farm.cancel_turn(player_id)
 	if farm != null and farm._brushing.has(player_id):
 		farm.shape_cancel(player_id)
