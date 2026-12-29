@@ -569,3 +569,23 @@ func test_loopback_coop_airlock_ack_and_disconnect_cleanup() -> String:
 	CoopSession.players.assign(held_players)
 	GameClock.elapsed_days = held_clock
 	return _finish("\n".join(problems))
+
+
+func test_a_guest_cannot_report_the_dome_from_across_the_farm() -> String:
+	var gs: GameStateScript = _state()
+	var door: Vector2 = gs.dome_door_spot()
+	gs.ensure_player_rover("player_2")
+	var rover: String = gs.rover_for("player_2")
+	gs.park_rover(rover, Transform3D(Basis.IDENTITY, Vector3(door.x + 60.0, 0.0, door.y)))
+	var held: Array[String] = CoopSession.players.duplicate()
+	CoopSession.players.assign([gs.local_player_id, "player_2"])
+	var problems: Array[String] = []
+	if gs.report_place(ZonePresence.DOME, 0, "player_2") == "" or gs.place_of("player_2") != ZonePresence.FARM:
+		problems.append("A report from far off put the guest in the dome.")
+	gs.park_rover(rover, Transform3D(Basis.IDENTITY, Vector3(door.x, 0.0, door.y)))
+	var at_door: String = gs.report_place(ZonePresence.DOME, 0, "player_2")
+	if at_door != "" or gs.place_of("player_2") != ZonePresence.DOME:
+		problems.append("At the door the report should be taken: '%s'." % at_door)
+	CoopSession.players.assign(held)
+	gs.free()
+	return "\n".join(problems)

@@ -2077,7 +2077,8 @@ func area_walked(player_id: String, pose: Array, now: int) -> void:
 		var reset := area.has_hazard("falls") and last.distance_to(at) > AREA_ENTRY_M \
 				and at.distance_to(area.cell_to_world(area.spawn_cell)) <= AREA_ENTRY_M
 		if not falling and not reset and absf(float(pose[4])) > STOPPED_MPS:
-			_count_walk(player_id, last, at)
+			# The 1 m of slack is for the check above. It is not walked metres.
+			_count_walk(player_id, last, at, absf(float(pose[4])) * elapsed_s + WALK_SLACK_M)
 	elif not _may_enter_area(player_id, area, at, now):
 		_refuse(player_id, "an area entry at %s" % [at], now)
 		if not SideRooms.doors_of(area_id).is_empty():

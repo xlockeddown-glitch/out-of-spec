@@ -11509,6 +11509,12 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 	if not transit.is_empty() and transit[0] != place and place_of(player_id) == place and depth_of(player_id) == depth:
 		cancel_transit(player_id)
 		return ""
+	# A guest goes in off the farm by the door: a report alone moves nobody there.
+	if place == ZonePresence.DOME and player_id != local_player_id and place_of(player_id) == ZonePresence.FARM \
+			and (transit.is_empty() or transit[0] != place):
+		var door: Dictionary = dome_door_check(player_id, CoopWalkers.AREA_SLACK_M)
+		if not bool(door.ok):
+			return str(door.line)
 	var transit_in_zone := not transit.is_empty() and str(transit[0]) == rover_zone
 	var on_trip: bool = rover_zone != "" and (_trip_players.has(player_id) or transit_in_zone or (player_places.has(player_id) and place_of(player_id) == rover_zone))
 	_in_transit.erase(player_id)

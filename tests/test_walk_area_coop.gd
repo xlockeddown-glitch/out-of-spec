@@ -660,3 +660,19 @@ func test_the_host_refuses_a_ladder_before_the_bridge_is_crossed() -> String:
 	if str(answer) == "" or host.commands.state.walk_area_state(area.id).solved.has("ladder"):
 		return _end_with("A walker at the start cannot let the far ladder down: %s" % [answer])
 	return _end_with("")
+
+
+func test_pacing_in_an_area_counts_only_what_time_allows() -> String:
+	var mine := _walkers(_host())
+	var area := WalkArea.get_area(MineCrawl.ID)
+	var start := area.cell_to_world(area.spawn_cell)
+	mine.enter_area(GUEST_ID, area.id, [start.x, start.y, start.z, 0.0, 2.0])
+	mine._area_at[GUEST_ID] = 1000
+	# A metre back and forth twenty times a second, for five seconds, saying 2 m/s.
+	for step: int in 100:
+		var at: Vector3 = start + Vector3.RIGHT if step % 2 == 0 else start
+		mine.area_walked(GUEST_ID, [at.x, at.y, at.z, 0.0, 2.0, area.id], 1050 + step * 50)
+	var walked: float = float(mine.farm._walk_m_left.get(GUEST_ID, 0.0))
+	if mine.farm.skill_xp("stamina", GUEST_ID) != 0 or walked <= 0.0 or walked > 16.0:
+		return _end_with("Five seconds at 2 m/s counted %.1f m and %d XP." % [walked, mine.farm.skill_xp("stamina", GUEST_ID)])
+	return _end_with("")

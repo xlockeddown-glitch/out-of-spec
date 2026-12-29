@@ -452,3 +452,26 @@ func test_a_guest_far_from_the_rover_acts_on_nothing_there() -> String:
 	if str(host_dig) == CommandsScript.FAR_REFUSAL:
 		return "The host's own screen judges its own reach"
 	return "" if other and away else "Only cells, and only on the farm"
+
+
+func test_a_guest_drills_only_ore_beside_their_rover() -> String:
+	var commands: Node = _make()
+	var state: GameStateScript = commands.state
+	var rover: String = state.rover_for("player_2")
+	var problems: PackedStringArray = []
+	state.rover_transforms[rover] = Transform3D(Basis.IDENTITY, Vector3.ZERO)
+	if commands.execute("player_2", &"mine_fissure", [&"FissureA"]) or state.crystal_ore != 0:
+		problems.append("Drilled a fissure from across the farm.")
+	if commands.execute("player_2", &"hit_boulder", [&"RockA"]) != 0:
+		problems.append("Drilled a boulder from across the farm.")
+	var fissure: Vector2 = OreFissure.SPOTS[0]
+	state.rover_transforms[rover] = Transform3D(Basis.IDENTITY, Vector3(fissure.x, 0.0, fissure.y))
+	if not commands.execute("player_2", &"mine_fissure", [&"FissureA"]):
+		problems.append("A fissure under the rover should be drilled.")
+	var rock: Vector2 = FarmBoulders.position_of(&"RockA", state.world_seed)
+	var off: float = FarmBoulders.half_size(&"RockA").x + 1.5
+	state.rover_transforms[rover] = Transform3D(Basis.IDENTITY, Vector3(rock.x + off, 0.0, rock.y))
+	if commands.execute("player_2", &"hit_boulder", [&"RockA"]) != 1:
+		problems.append("A boulder in front of the rover should be drilled.")
+	_free(commands)
+	return " ".join(problems)

@@ -736,6 +736,8 @@ func is_within_reach(action: StringName, arguments: Array, player_id: String = "
 	if action in AT_ANIMALS:
 		return arguments.size() == 1 and arguments[0] is String \
 				and _near_animals(action, arguments[0], player_id if player_id != "" else _farm().local_player_id)
+	if action in [&"mine_fissure", &"hit_boulder"]:
+		return arguments.size() != 1 or _near_ore(action, StringName(str(arguments[0])), player_id)
 	var moving := action == &"move_structure"
 	var placing := action == &"place_structure"
 	if (moving or placing) and (problem(action, arguments) != "" or (placing and arguments[1] == "")):
@@ -786,6 +788,27 @@ func is_within_reach(action: StringName, arguments: Array, player_id: String = "
 		var target: Vector3i = arguments[1] if moving else arguments[0]
 		return _near_footprint(Vector2i(target.x, target.z), kind, arguments[2], stand)
 	return _near_cell(arguments[0], stand)
+
+
+## The farm's fissure or boulder `id` is as near the player's rover as a cell must be. An unknown
+## name is left to the farm's own refusal; a rover not yet placed has no reach to hold to.
+func _near_ore(action: StringName, id: StringName, player_id: String) -> bool:
+	var farm: Node = _farm()
+	var who: String = player_id if player_id != "" else farm.local_player_id
+	var rover_id: String = _walkers().borrowed.get(who, farm.rover_for(who))
+	if farm.rover_is_away(rover_id):
+		return false
+	if not farm.rover_transforms.has(rover_id):
+		return true
+	var rover: Vector3 = farm.parked_rover_transform(rover_id).origin
+	var stand := Vector2(rover.x, rover.z)
+	if action == &"mine_fissure":
+		var spot: int = GameState.FISSURES.find(id)
+		return spot < 0 or stand.distance_to(OreFissure.SPOTS[spot]) <= CELL_REACH_M
+	if not id in FarmBoulders.ROCKS:
+		return true
+	var gap: Vector2 = (stand - FarmBoulders.position_of(id, farm.world_seed)).abs() - FarmBoulders.half_size(id)
+	return gap.max(Vector2.ZERO).length() <= CELL_REACH_M
 
 
 ## True when is_within_reach refused `action` because the player's rover is away, not far:
