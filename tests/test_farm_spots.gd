@@ -14,7 +14,7 @@ func test_no_two_games_share_ground() -> String:
 	_bare_farm()
 	var games: Array = [KnockStones, LinsDisplay, PollenPuffs, PuffBoat, WashLine, FrostZippers, CoreHalves,
 		AsteriskSays, DewTrays, GritSieve, RabbitCrossing, SayAgainChet, MugTrays, EggRuns]
-	for world: int in range(39) + [384]:
+	for world: int in range(40) + [384]:
 		GameState.world_seed = world
 		for day: int in [0, 1, 3, 8]:
 			var used: Array[Array] = []

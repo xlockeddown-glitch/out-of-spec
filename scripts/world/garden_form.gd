@@ -375,7 +375,7 @@ func radio(at: Transform3D) -> void:
 	for x: float in [-0.6, 0.6]:
 		for z: float in [-0.2, 0.2]:
 			peg(0.07, 0.09, 1.05, Art.WOOD_DARK, Vector3(x, -0.1, z), Vector3.ZERO, 5)
-	# Draped cream & sage cloth runner on the photo table (top at y = 1.082 so WinifredPhoto at 1.08 rests cleanly on it).
+	# Draped cream & sage cloth runner on the photo table (top at y = 1.084, just over the foot of WinifredPhoto at 1.08).
 	box(Vector3(1.42, 0.016, 0.56), P.CREAM, Vector3(0, 1.076, 0.02), Vector3.ZERO, 0.008)
 	box(Vector3(0.42, 0.22, 0.04), Art.SAGE, Vector3(0.42, 0.98, 0.37), Vector3(-8, 0, 0), 0.012)
 	# Little terracotta jar with a dried Mars flower (in WOOD_DARK, STRAW & PLUM — never LEAF/STEM).
