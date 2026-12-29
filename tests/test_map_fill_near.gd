@@ -427,7 +427,7 @@ func _edit_cell(node: MapFillNear, pieces: Array[Dictionary], before: int, cell:
 	for piece: Dictionary in pieces:
 		if _touches(piece, cell):
 			expected -= 1
-	for edit: Array in [[GameState.dug, GameState.terrain_changed, 1], [GameState.stone_pieces, GameState.stone_changed, 1], [GameState.structures, GameState.structures_changed, {}]]:
+	for edit: Array in [[GameState.dug, GameState.terrain_changed, 1], [GameState.stone_pieces, GameState.stone_changed, 1], [GameState.structures, GameState.structures_changed, {"kind": "fence", "rot": 0}]]:
 		var store: Dictionary = edit[0]
 		var changed: Signal = edit[1]
 		store[cell] = edit[2]

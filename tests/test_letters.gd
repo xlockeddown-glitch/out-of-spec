@@ -47,7 +47,7 @@ const NOT_SAID: Array[String] = [
 	"Curlyhair Tarantula: Eight feet, one friend.",
 	"The pump stopped. The tank scale reads 400 kg.",
 	"Chain: Dose badge <- Dose source (OIRM-0007, day 58)",
-	"[Odalys Brandt, BNH Dispatch] Recall in 2 hours. Get to the tunnel mouth. Warmly, Dispatch.",
+	"[Odalys Brandt, BNH Dispatch] Recall at 02:00. Get to the tunnel mouth before then. Rescue costs 50 CR and a third of the ore you mined here. Warmly, Dispatch.",
 	"DAY TRIP: booked.",
 	"",
 ]
