@@ -310,7 +310,7 @@ static func _cellar(k: RoundKit, w: float, d: float, tall: float, lamps: Array[V
 		_arm(k, bell, tall)
 		k.lathe([Vector2(0, -0.072), Vector2(0.061, -0.06), Vector2(0.083, -0.017),
 			Vector2(0.075, 0.039), Vector2(0.054, 0.065), Vector2(0, 0.065)], [LAMP], bell, Vector3.ZERO, 10, RoundKit.GLOW)
-		k.lathe([Vector2(0, 0.031), Vector2(0.114, 0.032), Vector2(0.111, 0.056), Vector2(0.065, 0.095),
+		k.lathe([Vector2(0, 0.041), Vector2(0.105, 0.045), Vector2(0.103, 0.066), Vector2(0.065, 0.095),
 			Vector2(0.044, 0.123), Vector2(0, 0.123)], [OAK, HONEY, IRON, IRON, CUT], bell, Vector3.ZERO, 10)
 
 
@@ -324,15 +324,17 @@ static func _arm(k: RoundKit, at: Vector3, tall: float) -> void:
 
 static func _picture_light(k: RoundKit, at: Vector3, tall: float) -> void:
 	_arm(k, at, tall)
+	# Lift the near lip so a sliver of the bulb shows from above.
 	k.lathe([Vector2(0, -0.208), Vector2(0.039, -0.182), Vector2(0.044, 0.182), Vector2(0, 0.208)],
-		[LAMP], at, Vector3(0, 0, 90), 8, RoundKit.GLOW)
+		[LAMP], at + Vector3.BACK * 0.023, Vector3(0, 0, 90), 8, RoundKit.GLOW)
 	var rows: Array[PackedVector3Array] = [_cap(at + Vector3.UP * 0.024, 14)]
 	for step: Vector3 in [Vector3(0.249, 0.019, 0.107), Vector3(0.256, 0.038, 0.116),
 			Vector3(0.239, 0.06, 0.105), Vector3(0.18, 0.118, 0.061), Vector3(0.073, 0.144, 0.042)]:
 		var row := PackedVector3Array()
 		for i: int in 14:
 			var angle := TAU * i / 14.0
-			row.append(at + Vector3(cos(angle), 1, sin(angle)) * step)
+			var z := sin(angle) * step.z
+			row.append(at + Vector3(cos(angle) * step.x, step.y + z * 0.55, z))
 		rows.append(row)
 	rows.append(_cap(at + Vector3.UP * 0.145, 14))
 	k.skin(rows, [MILK, HONEY, CUT, SAGE, SAGE.lightened(0.14), IRON])
@@ -404,12 +406,12 @@ static func ladder(k: RoundKit, tall: float) -> void:
 	for side: int in [-1, 1]:
 		var x := side * 0.232
 		k.box(Vector3(0.17, 0.108, 0.29), OAK, Vector3(x, -0.082, 0.159))
-		k.tube([Vector3(x, -0.056, 0.231), Vector3(x, tall - 0.04, 0.168),
-			Vector3(x, tall + 0.05, 0.158), Vector3(x, tall + 0.087, 0.126),
-			Vector3(x, tall + 0.077, 0.084), Vector3(x, tall + 0.034, 0.057),
-			Vector3(x, tall - 0.076, 0.055)], 0.046, CUT, 9)
+		k.tube([Vector3(x, -0.056, 0.231), Vector3(x, tall - 0.068, 0.205),
+			Vector3(x, tall + 0.016, 0.205), Vector3(x, tall + 0.069, 0.183),
+			Vector3(x, tall + 0.091, 0.13), Vector3(x, tall + 0.069, 0.077),
+			Vector3(x, tall + 0.016, 0.055), Vector3(x, tall - 0.076, 0.055)], 0.046, CUT, 9)
 		k.can(0.059, 0.052, 0.126, IRON, Vector3(x, -0.045, 0.231), Vector3.ZERO, 9)
 	for i: int in 8:
 		var y := (i + 1.0) * tall / 9.0
-		var z := lerpf(0.231, 0.168, y / tall)
+		var z := lerpf(0.231, 0.205, y / tall)
 		k.rod(Vector3(-0.262, y, z), Vector3(0.262, y, z), 0.037, HONEY, 9)
