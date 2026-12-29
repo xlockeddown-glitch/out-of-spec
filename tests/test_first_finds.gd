@@ -136,6 +136,8 @@ func _fish_pie(gs: Farm, _commands: Commands) -> String:
 	gs.update_quests([HOST], false)
 	if not made.ok or not left.is_empty() or Cooking.cooked_count(gs, HOST, "moss_fish_pie") != 1:
 		return "The pie was not cooked with the fish: %s, left %s" % [made, left]
+	if gs.dishes_held.get(HOST, {}).get("moss_fish_pie", 0) != 1:
+		return "Cooking the fish must leave one pie in hand."
 	if gs.action_count("cook_fish", HOST) != 0:
 		return "Test setup: this dish must not pay cook_fish."
 	return "" if _open(gs).is_empty() else "A cooked fish left the lesson open."

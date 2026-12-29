@@ -5458,10 +5458,12 @@ func _use_fuel_can(rack_only: bool = false, plan: Dictionary = {}) -> void:
 	var answer: String = str(await FarmCommands.request(plan["action"], plan["args"]))
 	if not is_inside_tree() or generation != _fuel.generation:
 		return
-	if is_inside_tree() and plan.action == &"buy_fuel_can" and answer == "":
-		_hud.finish_offer(&"can")
-	if answer != "" and is_inside_tree():
-		_hud.refresh_fuel_can()
+	if plan.action == &"buy_fuel_can":
+		if answer == "":
+			_hud.finish_offer(&"can")
+		else:
+			_hud.refresh_fuel_can()
+	if answer != "":
 		_hud.push_log(answer, true)
 
 

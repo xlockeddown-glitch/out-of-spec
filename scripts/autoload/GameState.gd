@@ -12923,7 +12923,8 @@ func fuel_can_at(who: String, beside: String, rack_only: bool = false) -> Dictio
 			return {"action": &"take_fuel_can", "args": [beside], "verb": RoverFuel.VERB_TAKE, "at": at}
 	# Full hands cannot take another can, so the key must not offer a buy it will refuse.
 	if not rack_only and fuel_at_bram_bay(who) and not RoverFuel.holding(fuel_can_in_hand(who)):
-		return {"action": &"buy_fuel_can", "args": [fuel_can_price(who)], "verb": RoverFuel.verb_buy(fuel_can_price(who)), "at": RoverAutopilot.stop_position("bram_bay")}
+		var price: int = fuel_can_price(who)
+		return {"action": &"buy_fuel_can", "args": [price], "verb": RoverFuel.verb_buy(price), "at": RoverAutopilot.stop_position("bram_bay")}
 	return {}
 
 
