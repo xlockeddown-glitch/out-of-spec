@@ -2247,7 +2247,8 @@ func set_world_seed(p_seed: int) -> void:
 		_knocking.clear()
 		_mug_turns.clear()
 		_egg_turns.clear()
-		_bath_turns.clear()
+		for who: String in _bath_turns.keys():
+			bath_cancel(_bath_turns[who].ticket, who)
 		_knock_answers.clear()
 		_mug_answers.clear()
 		_egg_answers.clear()

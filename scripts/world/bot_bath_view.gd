@@ -8,7 +8,7 @@ const HONEY := Color("ffbe49")
 const ROSE := Color("fa8977")
 const LEAF := Color("83cd50")
 const TIN := Color("91abc2")
-const MUD := Color("a6452d")
+const MUD := Color("a6452D")
 const PAINT := [Color("67d8bf"), Color("ffad56"), Color("b9a2ee")]
 
 # The page looks square on at the very same parts as the walking view.

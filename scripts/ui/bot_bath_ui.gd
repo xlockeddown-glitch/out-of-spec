@@ -29,6 +29,7 @@ func start(day: int) -> void:
 	_cancel = &"bath_cancel"
 	_cancel_args = [_page]
 	_pending = true
+	_part = BotBath.PATCHES - 1 if FarmCommands.guest else 0
 	_soap.resize(BotBath.PATCHES)
 	_soap.fill(0.0)
 	GameState.world_seed_changed.connect(close)
@@ -121,7 +122,9 @@ func _progress(mask: int) -> void:
 	_clean |= mask
 	_bot.wash(_clean)
 	var count := 0
-	for i: int in BotBath.PATCHES:
+	# Two players holding the button work in from opposite ends.
+	for step: int in BotBath.PATCHES:
+		var i := BotBath.PATCHES - 1 - step if FarmCommands.guest else step
 		if _clean & (1 << i):
 			count += 1
 		elif _clean & (1 << _part):
@@ -201,7 +204,7 @@ func _scale_px() -> float:
 func _process(delta: float) -> void:
 	if _closed or not _row:
 		return
-	if _day != GameClock.get_day_index() or GameState.place_of(GameState.local_player_id) != ZonePresence.DOME:
+	if _day != GameClock.get_day_index() or (not FarmCommands.guest and GameState.place_of(GameState.local_player_id) != ZonePresence.DOME):
 		close(BotBath.LATER if _pending else "")
 		return
 	if not _pending:
