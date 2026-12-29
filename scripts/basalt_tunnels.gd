@@ -1044,6 +1044,9 @@ func _use_hub(target: Dictionary) -> void:
 				var page := WobbleStackUI.new()
 				_hud.get_parent().add_child(page)
 				page.start(_stack.slot, _stack.day, _stack.tower.position)
+				var words: String = await page.done
+				if words != "" and is_inside_tree():
+					_hud.push_log(words)
 		"walk_hatch":
 			_enter_walk_hatch(target.id)
 		LavaHub.RACK:

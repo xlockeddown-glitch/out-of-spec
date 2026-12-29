@@ -30,6 +30,7 @@ var _won := false
 var _xp: int
 var _watch := ""
 var _seen: Dictionary = {}
+var _said_until := 0
 
 func start(slot: int, day: int, at: Vector3) -> void:
 	_cancel = &"wobble_cancel"
@@ -66,7 +67,7 @@ func start(slot: int, day: int, at: Vector3) -> void:
 	var keys := HBoxContainer.new()
 	column.add_child(keys)
 	_left = PaperPanel.button("Push left", _press.bind(-1))
-	_drop = PaperPanel.button("Drop", _press.bind(0))
+	_drop = PaperPanel.button("Drop", _press.bind(0, true))
 	_right = PaperPanel.button("Push right", _press.bind(1))
 	for key: Button in [_left, _drop, _right, _close]:
 		if key != _close:
@@ -94,39 +95,47 @@ func _can_play() -> bool:
 
 func _spectate() -> void:
 	var play := WobbleStack.playing(_slot, _day, _watch)
-	if play == _seen:
+	var fell := not play.is_empty() and _tower.watch(play, _seen, play.lean * 0.19)
+	var now := Time.get_ticks_msec()
+	if play == _seen and (not _said_until or now < _said_until):
 		return
 	_seen = play
+	if now >= _said_until or fell or play.get("lean", 0):
+		_said_until = 0
 	if play.is_empty():
-		if _slot in GameState.wobble_stacks.get("done", {}).get(_watch, []) or CoopWalkers.gathering.get(_watch, {}).get("phase") == "cheer":
+		var built: Dictionary = KnockStones.today(GameState.wobble_stacks, _day).get("done", {})
+		if _slot in built.get(_watch, []) or not WobbleStack.playing(_slot, _day, _watch, "cheer").is_empty():
 			_tower.stack(6)
 			_count.text = "6 / 6"
 		else:
 			_tower.heap()
 			_count.text = "0 / 6"
-		_hint.text = "Your friend's turn is over."
+		if not _said_until:
+			_hint.text = "Your friend's turn is over."
 		_keys(false, "My turn" if _can_play() else "", false)
 		return
 	_count.text = "%d / 6" % play.height
-	_tower.stack(play.height + int(play.lean != 0), play.lean * 0.19)
-	_hint.text = "Watch the stack and push against the lean to help."
-	if play.lean:
+	if fell:
+		_hint.text = "There they go!"
+	elif play.lean:
 		_hint.text = "Push left to help!" if play.lean > 0 else "Push right to help!"
+	elif not _said_until:
+		_hint.text = "Watch the stack and push against the lean to help."
 	_keys(play.lean != 0, "My turn" if _can_play() else "", false)
 
 func _help(side: int) -> void:
-	if not side:
-		if _can_play():
-			_start_turn()
-		return
 	if not _seen.get("lean", 0):
 		_hint.text = "It's steady for now."
 		return
 	_waiting = true
-	var reply: Variant = await FarmCommands.request(&"wobble_help", [_watch, _seen.ticket, _seen.step, side])
+	var lean := _seen
+	var reply: Variant = await FarmCommands.request(&"wobble_help", [_watch, lean.ticket, lean.step, side])
 	if _closed:
 		return
 	_waiting = false
+	if _seen != lean and _seen.get("lean", 0):
+		return
+	_said_until = Time.get_ticks_msec() + 1500
 	if not reply is Dictionary or reply.get("reason") in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT]:
 		_hint.text = "No reply yet. Watch the stack."
 	else:
@@ -192,13 +201,12 @@ func _send(action: StringName, args: Array) -> void:
 	_waiting = false
 	var lost: bool = not reply is Dictionary or reply.get("reason") in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT]
 	if lost or not reply.get("ok", false):
-		_retry = [action, args]
 		_hint.text = "No reply yet. Your turn may have gone through." if lost else reply.reason
-		if not lost and reply.reason == WobbleStack.OVER:
+		if not lost and reply.reason in [WobbleStack.OVER, WobbleStack.BUILT, WobbleStack.GONE]:
 			_pending = false
-			_retry = []
-			_keys(false, "Start over" if _can_play() else "")
+			_keys(false, "Start over" if reply.reason == WobbleStack.OVER and _can_play() else "")
 		else:
+			_retry = [action, args]
 			_keys(false, "Check again" if lost else "Try again")
 	elif action == &"wobble_finish":
 		_win(reply.xp)
@@ -209,6 +217,7 @@ func _send(action: StringName, args: Array) -> void:
 
 func _next() -> void:
 	_clock = Time.get_ticks_msec()
+	_began = _clock
 	_count.text = "%d / 6" % _turn.height
 	_row = WobbleStack.stone(GameState.world_seed, _day, _slot, _turn.height, _turn.level, _turn.mode)
 	if _turn.height == WobbleStack.HEIGHT:
@@ -242,11 +251,14 @@ func _win(xp: int) -> void:
 	_keys(false, "")
 	_play(1)
 
-func _press(side: int) -> void:
+func _press(side: int, button: bool = false) -> void:
 	if _closed or _rest or _waiting:
 		return
 	if not _watch.is_empty():
-		_help(side)
+		if side:
+			_help(side)
+		elif button and _can_play():
+			_start_turn()
 		return
 	if not _pending:
 		if not _won and _drop.visible and not side:
@@ -300,7 +312,7 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") or event.is_action_pressed(&"ui_accept"):
 		if _rest or not _close.has_focus():
 			accept_event()
-			_press(-1 if _left.has_focus() else (1 if _right.has_focus() else 0))
+			_press(-1 if _left.has_focus() else (1 if _right.has_focus() else 0), _drop.has_focus())
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed and _track.get_global_rect().has_point(event.position):
 		accept_event()
 		_press(0)
@@ -331,7 +343,7 @@ func _process(_delta: float) -> void:
 			_turn.fell = false
 			_fall = 0
 			_next()
-			if not _waiting and not _won:
+			if not _waiting and not _won and not _retry:
 				_hint.text = "Steady again!"
 		elif not _retry:
 			_animate(now - _clock)
@@ -346,7 +358,7 @@ func _animate(ms: int) -> void:
 	elif _turn.mode == Mode.OFF:
 		return
 	elif _turn.fell and ms < 1000 and not still:
-		_scatter(ms * 0.001)
+		_tower.scatter(_fall, _pushed, ms * 0.001)
 	else:
 		var tilt := float(_turn.lean) * (0.18 + (0.0 if still else 0.085 * sin(ms * 0.012)))
 		_tower.stack(_turn.height + int(_turn.lean != 0), tilt)
@@ -357,16 +369,3 @@ func _animate(ms: int) -> void:
 		if not still and not _pushed and _fall and not _turn.fell and _fall == _turn.height + int(_turn.lean != 0) and ms < 400:
 			var landing := _tower.stones[_fall - 1]
 			landing.position = Vector3(_offset, 0.99, 0).lerp(landing.position, (ms / 400.0) ** 2)
-
-func _scatter(t: float) -> void:
-	_tower.stack(_fall, 0.16)
-	for i: int in _fall:
-		var stone := _tower.stones[i]
-		var side := 1 if (i % 2) else -1
-		var floor_y := 0.06
-		var start_y := 0.99 if not _pushed and i == _fall - 1 else stone.position.y
-		var land := sqrt((start_y - floor_y) / 4)
-		var after := maxf(0, t - land)
-		stone.position.x = side * t * (0.52 + i * 0.064)
-		stone.position.y = maxf(floor_y, start_y - 4 * t * t) + 0.19 * absf(sin(after * 14)) * exp(-4 * after)
-		stone.rotation.z = -side * t * 8

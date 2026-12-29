@@ -7,6 +7,8 @@ const HEIGHT := 6
 const WAIT := 180
 const READY_MS := 1100
 const OVER := "That turn is over."
+const GONE := "That ledge is gone."
+const BUILT := "You built a stack here today."
 const Mode := MinigameSettings.Mode
 
 # Hubs keep their scatter overnight. Read the same plan even when the host is
@@ -121,13 +123,13 @@ static func decode(id: String) -> Dictionary:
 		return {}
 	return a
 
-static func playing(slot: int, day: int, who: String) -> Dictionary:
+static func playing(slot: int, day: int, who: String, phase: String = "stack") -> Dictionary:
 	var play: Dictionary = CoopWalkers.gathering.get(who, {})
 	var find: Dictionary = play.get("find", {})
-	return find if find.get("wobble") == slot and find.day == day and play.phase == "stack" else {}
+	return find if find.get("wobble") == slot and find.day == day and play.phase == phase else {}
 
-static func friend(slot: int, day: int) -> String:
+static func friend(slot: int, day: int, phase: String = "stack") -> String:
 	for who: String in CoopWalkers.gathering:
-		if who != GameState.local_player_id and not playing(slot, day, who).is_empty():
+		if who != GameState.local_player_id and not playing(slot, day, who, phase).is_empty():
 			return who
 	return ""

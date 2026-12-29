@@ -10,6 +10,8 @@ const MOSS := Color("7ab15e")
 class Tower extends Node3D:
 	var stones: Array[MeshInstance3D] = []
 	var sleeper: MeshInstance3D
+	var _toppled: Dictionary = {}
+	var _fell_at: int
 
 	func build(world: int, day: int, slot: int) -> void:
 		RoundKit.node(self, "Ledge", "wobble_ledge", _ledge)
@@ -66,12 +68,41 @@ class Tower extends Node3D:
 		sleeper.visible = count == stones.size() and tilt == 0
 		sleeper.position = Vector3(-0.46 * (1 - hop), 0.677 + 0.19 * sin(PI * hop) - 0.672 * (1 - hop) ** 2, 0)
 
+	# A new step back at zero on the same ticket is a fall, even on the first stone.
+	func watch(play: Dictionary, previous: Dictionary, tilt: float) -> bool:
+		if play != previous:
+			_toppled = {}
+			if not play.height and not play.lean and previous.get("ticket") == play.ticket and play.step > previous.step:
+				_toppled = previous
+				_fell_at = Time.get_ticks_msec()
+		var ms := Time.get_ticks_msec() - _fell_at
+		if play.height or play.lean:
+			stack(play.height + int(play.lean != 0), tilt)
+		elif _toppled and ms < 1000 and not GameSettings.reduced_effects():
+			scatter(_toppled.height + 1, _toppled.lean != 0, ms * 0.001)
+		else:
+			heap()
+		return not _toppled.is_empty()
+
+	func scatter(count: int, pushed: bool, t: float) -> void:
+		stack(count, 0.16)
+		for i: int in count:
+			var stone := stones[i]
+			var side := 1 if (i % 2) else -1
+			var floor_y := 0.06
+			var start_y := 0.99 if not pushed and i == count - 1 else stone.position.y
+			var land := sqrt((start_y - floor_y) / 4)
+			var after := maxf(0, t - land)
+			stone.position.x = side * t * (0.52 + i * 0.064)
+			stone.position.y = maxf(floor_y, start_y - 4 * t * t) + 0.19 * absf(sin(after * 14)) * exp(-4 * after)
+			stone.rotation.z = -side * t * 8
+
 var slot: int
 var day: int
 var finished: bool
 var tower: Tower
 var _site: Array
-var _watching := false
+var _watching: Dictionary = {}
 
 func _ready() -> void:
 	for changed: Signal in [GameState.wobble_stacks_changed, GameState.world_seed_changed, GameState.farm_loaded]:
@@ -115,11 +146,18 @@ func _process(_delta: float) -> void:
 		refresh()
 	if not tower:
 		return
-	var play := WobbleStack.playing(slot, day, WobbleStack.friend(slot, day))
-	if not play.is_empty():
-		_watching = true
-		var tilt: float = play.lean * (0.16 if GameSettings.reduced_effects() else 0.16 + 0.08 * sin(Time.get_ticks_msec() * 0.012))
-		tower.stack(play.height + int(play.lean != 0), tilt)
-	elif _watching:
-		_watching = false
+	for phase: String in ["cheer", "stack"]:
+		var who := WobbleStack.friend(slot, day, phase)
+		if who == "":
+			continue
+		var play := WobbleStack.playing(slot, day, who, phase)
+		if phase == "cheer":
+			tower.stack(WobbleStack.HEIGHT)
+		else:
+			var tilt: float = play.lean * (0.16 if GameSettings.reduced_effects() else 0.16 + 0.08 * sin(Time.get_ticks_msec() * 0.012))
+			tower.watch(play, _watching, tilt)
+		_watching = play
+		return
+	if _watching:
+		_watching = {}
 		refresh()

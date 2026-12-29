@@ -21403,22 +21403,25 @@ func _stack_hands_busy(who: String) -> bool:
 	return _walkers().hands_busy(who) or who in _brushing or who in _snow_turns or who in _fish_bites or is_camping(who) \
 		or (who in _pole_steps and Time.get_ticks_msec() - int(_pole_steps[who].t) <= Fishing.STEP_LIMIT_MS)
 
+func _stack_deadline(now: int) -> int:
+	return now + WobbleStack.WAIT * 1000 + maxi(CoopSession.answer_timeout_ms, 0) + 2000
+
 func wobble_start(slot: int, day: int, mode: int, player_id: String = "", page: int = 0) -> Dictionary:
 	var who := _player(player_id)
 	if FarmCommands.guest or who not in players_present() or (who != HOST_PLAYER_ID and who not in guest_ids.values()):
 		return {"ok": false, "reason": "Join the farm first."}
 	_prune_stacks()
 	if day != GameClock.get_day_index() or day < 0 or day > SurveyNails.LIMIT or slot < 0 or slot >= WobbleStack.ZONES.size():
-		return {"ok": false, "reason": "That ledge is gone."}
+		return {"ok": false, "reason": WobbleStack.GONE}
 	if mode not in MinigameSettings.Mode.values() or page > 0:
 		return {"ok": false, "reason": "Choose a game setting."}
 	if slot in KnockStones.today(wobble_stacks, day).get("done", {}).get(who, []):
-		return {"ok": false, "reason": "You built a stack here today."}
+		return {"ok": false, "reason": WobbleStack.BUILT}
 	var at := WobbleStack.place(world_seed, day, slot)
 	if not _at_stack(who, slot, at):
 		return {"ok": false, "reason": "Walk up to the ledge."}
 	var now := Time.get_ticks_msec()
-	var deadline := now + WobbleStack.WAIT * 1000 + maxi(CoopSession.answer_timeout_ms, 0) + 2000
+	var deadline := _stack_deadline(now)
 	if who in _stack_turns:
 		var held: Dictionary = _stack_turns[who]
 		if held.slot != slot or held.at != at:
@@ -21496,6 +21499,7 @@ func wobble_step(ticket: int, step: int, ms: int, side: int, player_id: String =
 	answer.step += 1
 	turn.last = [ms, side]
 	turn.from = now
+	turn.until = _stack_deadline(now)
 	_walkers().mining_pose(who, "wobble", WobbleStack.pose_id(turn), "stack", answer.mode)
 	return answer.duplicate()
 
