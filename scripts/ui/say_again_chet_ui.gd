@@ -25,7 +25,7 @@ var _voice: Label
 var _words: Label
 var _other: Label
 var _turns: HBoxContainer
-var _choices: VBoxContainer
+var _choices: BoxContainer
 var _change: Button
 var _send: Button
 var _back: Button
@@ -72,7 +72,7 @@ func _build() -> void:
 	scroll.follow_focus = true
 	scroll.size_flags_vertical = SIZE_EXPAND_FILL
 	stack.add_child(scroll)
-	var body := FieldPanel.stack(FieldPanel.ring_room(scroll), 8)
+	var body := FieldPanel.stack(FieldPanel.ring_room(scroll), 5 if _compact else 8)
 	_hint.reparent(body)
 	_hint.add_theme_font_size_override(&"font_size", 16 if _compact else 21)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -103,11 +103,12 @@ func _build() -> void:
 	_turns = FieldPanel.side_by_side(body)
 	_key_button(_turns, "Turn left", _turn.bind(-1))
 	_key_button(_turns, "Turn right", _turn.bind(1))
-	_choices = FieldPanel.stack(body, 8)
+	_choices = FieldPanel.side_by_side(body) if _compact and size.x >= 410 else FieldPanel.stack(body, 8)
 	for i: int in 3:
-		_key_button(_choices, "", _answer.bind(i))
-	_change = _key_button(body, "Change reply", _answer.bind(-1))
-	_send = _key_button(body, "Listen", _request)
+		_key_button(_choices, "", _answer.bind(i)).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var last := FieldPanel.side_by_side(body)
+	_change = _key_button(last, "Change reply", _answer.bind(-1))
+	_send = _key_button(last, "Listen", _request)
 
 func _dress(button: Button) -> void:
 	button.add_theme_stylebox_override(&"focus", _back.get_theme_stylebox(&"focus"))

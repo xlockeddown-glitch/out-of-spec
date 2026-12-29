@@ -41,6 +41,8 @@ static func spots(world: int, day: int) -> Array[Vector2]:
 	_routes()
 	var ground := FarmBorders.open_ground(world)
 	var taken := KnockStones.spots(world, day) + OldShapes.sites(world, day)
+	for stop: Vector2 in [HonestyTin.AT, Fishing.RACK, Fishing.BENCH, Fishing.DINER, Fishing.FALLBACK]:
+		taken.append(stop)
 	for row: Array in MugTrays.POINTS + EggRuns.POINTS:
 		for point: Vector2 in row:
 			taken.append(point)
@@ -65,7 +67,8 @@ static func spots(world: int, day: int) -> Array[Vector2]:
 			var cell := Terrain.cell_at(at)
 			if cell not in paths or cell in _traffic or cell in ground.dressing or not ground.is_free(at, RADIUS, {cell: true}):
 				continue
-			if DrawnPaths.on_drawn_path(at, RADIUS) or taken.any(func(p: Vector2) -> bool: return p.distance_to(at) < 3):
+			if at.distance_to(LandMeasure.AIRLOCK) <= 4 or DrawnPaths.on_drawn_path(at, RADIUS) \
+					or taken.any(func(p: Vector2) -> bool: return p.distance_to(at) < 3):
 				continue
 			# Prefer the verge. Keep farther ground in reserve for crowded days.
 			ranks[at] = ZoneDepth.draw(roll, ranked.size(), 1000) + (0 if DrawnPaths.on_drawn_path(at, 7) else 1000)
