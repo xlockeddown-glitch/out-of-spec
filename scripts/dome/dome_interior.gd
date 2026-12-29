@@ -845,9 +845,14 @@ func _on_terrarium_clicked() -> void:
 		_field(species, "common_name", "?"), _field(species, "ideal_temp_c", "?"), _field(species, "ideal_humidity_pct", "?")])
 
 
+static func spool_pickup_text(farm: Node, species: String = "") -> String:
+	var label: String = ", " + species if species != "" else ""
+	return "Collected 1 optical silk spool%s." % label + (" Install it at the farm relay." if farm.can_slot_spool() else "")
+
+
 func _on_spool_clicked() -> void:
 	if await FarmCommands.request(&"collect_spool"):
-		_toast("Collected 1 optical silk spool. Install it at the farm relay.")
+		_toast(spool_pickup_text(GameState))
 
 
 func _refresh_sentinel_hint() -> void:
@@ -880,7 +885,7 @@ func _enclosure_pet() -> String:
 
 func _on_sentinel_spool_clicked() -> void:
 	if await FarmCommands.request(&"collect_enclosure_spool", [_sentinel_tank.species_id]):
-		_toast("Collected 1 optical silk spool, %s. Install it at the farm relay." % _sentinel_name())
+		_toast(spool_pickup_text(GameState, _sentinel_name()))
 
 
 func _on_spinner_inspected(text: String) -> void:
@@ -890,7 +895,7 @@ func _on_spinner_inspected(text: String) -> void:
 func _on_spinner_spool_clicked() -> void:
 	if await FarmCommands.request(&"collect_enclosure_spool", [_spinner_tank.species_id]):
 		var spinner_name: String = _field(DataManager.get_record(GameState.SPECIES_TABLE, StringName(_spinner_tank.species_id)), "common_name", "?")
-		_toast("Collected 1 optical silk spool, %s. Install it at the farm relay." % spinner_name)
+		_toast(spool_pickup_text(GameState, spinner_name))
 
 
 func _refresh_terracotta_tank() -> void:

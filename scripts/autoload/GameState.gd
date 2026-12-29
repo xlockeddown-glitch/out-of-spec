@@ -8918,6 +8918,10 @@ func _return_traveller(player_id: String, line: String, completed: bool = false)
 	# An expedition run to its planned end counts for the quest (the Manager has none);
 	# coming home early, or by the 02:00 flight, does not.
 	if completed and player_id != MANAGER_ID and Shuttle.is_expedition(shuttle_trips.get(player_id, {})):
+		# The last bed can take us straight here. Open Home on the counted night
+		# before the return becomes part of its base, and only after the bed accepted.
+		if _campers.has(player_id) and expedition_quest_taken(player_id):
+			update_quests([], false)
 		var done: Dictionary = (action_counts.get_or_add(player_id, {}) as Dictionary).get_or_add(EXPEDITION_DONE, { "count": 0, "xp": 0 })
 		done["count"] = int(done["count"]) + 1
 	shuttle_trips.erase(player_id)
@@ -20768,7 +20772,7 @@ func meet_animal(id: String, layout_day: int, player_id: String = "") -> String:
 	var lines: Array = words[meeting.kind].lines
 	var line: String = lines[posmod(layout_day - 1, lines.size())] if not lines.is_empty() else ""
 	if good != "":
-		TradeRules._add(self, good, 1)
+		TradeRules._add(self, good, 1, who)
 		line += " " + words.gift.format({"good": TradeRules.good_name(good)})
 		TradeRules._announce(self, good)
 	_award_xp("meet_" + meeting.kind, who)
@@ -21286,7 +21290,7 @@ func knock_finish(ticket: int, picks: int, player_id: String = "") -> Dictionary
 	var answer := {"ok": true, "ticket": ticket, "item": item, "shared": shared, "full": full}
 	_knock_answers[who] = answer
 	if not shared and not full:
-		TradeRules._add(self, turn.good, 1)
+		TradeRules._add(self, turn.good, 1, who)
 		TradeRules._announce(self, turn.good)
 	_award_xp("knock_" + KnockStones.FINDS[item][1], who)
 	_walkers().mining_pose(who, "knock", KnockStones.pose_id(turn.at, item), "cheer")
