@@ -13,6 +13,8 @@ const SAGE := Color8(145, 165, 109)
 const ICE := Color("#a6c8e4")
 const FROST := Color("#e4f2fa")
 const SNOW := Color("#fff9ef")
+## From the north wall to the underside of each shelf, above a walking operator's hat.
+const SHELF_AT := Vector3(0, 2.0, 0.2)
 
 
 ## Soft shelves with a slight dip across the bedding plane. The two end rows close
@@ -220,16 +222,21 @@ static func _vent(k: RoundKit) -> void:
 	k.can(0.076, 0.068, 0.056, LINEN, Vector3.UP * 0.207, Vector3.ZERO, 6)
 
 
-## Low relief along the first floor row, facing the camera. Keep the whole
-## relief between the wall and the nearest walker centre (0.30 m from rock).
+## Run the shelf back to the wall and seat the samples on its top.
+static func _shelf(k: RoundKit, x: float, width: float, tint: Color) -> void:
+	k.box(Vector3(width, 0.1, 0.29), tint, Vector3(x, 0.05, -0.05), Vector3.ZERO, 0.05)
+	k.frame.origin.y = 0.1
+
+
 static func add_canyon_foot(parent: Node3D, edges: Dictionary) -> void:
 	# The eastern gap between the 16 and 27 m heaps, or the gap west
 	# of the -17 m heap in the short canyon. The elevator is at x = 10.5.
-	var x: float = 22.0 if edges.east > 24.0 else -21.12
-	RoundKit.node(parent, "SampleLedge", "far_ledge", _ledge, Vector3(x, 0, edges.north + 0.211))
+	var x: float = 22.0 if edges.east > 24.0 else -21.3
+	RoundKit.node(parent, "SampleLedge", "far_ledge", _ledge, Vector3(x, 0, edges.north) + SHELF_AT)
 
 
 static func _ledge(k: RoundKit) -> void:
+	_shelf(k, 0.1, 2.3, VallesLook.SHALE_RUST)
 	# The three beds of a broken shelf, and a little matching cairn.
 	for i: int in 3:
 		var tint: Color = VallesLook.BANDS[i]
@@ -251,11 +258,12 @@ static func _ledge(k: RoundKit) -> void:
 
 static func add_lava_foot(parent: Node3D, hall: Rect2i, grid: PackedStringArray) -> void:
 	var cell := Vector2i(16 if hall.end.x > 16 else 11, hall.position.y)
-	var at: Vector3 = TunnelRock.at_in(grid, cell) + Vector3.FORWARD * (TunnelRock.CELL_M * 0.5 - 0.211)
-	RoundKit.node(parent, "LavaRoots", "far_roots", _roots, at)
+	var at: Vector3 = TunnelRock.at_in(grid, cell) + Vector3.FORWARD * TunnelRock.CELL_M * 0.5
+	RoundKit.node(parent, "LavaRoots", "far_roots", _roots, at + SHELF_AT)
 
 
 static func _roots(k: RoundKit) -> void:
+	_shelf(k, 0, 2.78, IRON)
 	# Ropes of cooling lava with a fork of pale light between the folds.
 	_stone(k, Vector3.ZERO, Vector3(2.69, 0.224, 0.142), INK, 0.0)
 	for i: int in 3:
@@ -280,11 +288,12 @@ static func _roots(k: RoundKit) -> void:
 
 static func add_snow_foot(parent: Node3D, grid: PackedStringArray) -> void:
 	# The same straight run of trough in all three spirals.
-	var at: Vector3 = TunnelRock.at_in(grid, Vector2i(9, 1)) + Vector3.FORWARD * (TunnelRock.CELL_M * 0.5 - 0.2)
-	RoundKit.node(parent, "SnowCases", "far_cases", _cases, at)
+	var at: Vector3 = TunnelRock.at_in(grid, Vector2i(9, 1)) + Vector3.FORWARD * TunnelRock.CELL_M * 0.5
+	RoundKit.node(parent, "SnowCases", "far_cases", _cases, at + SHELF_AT)
 
 
 static func _cases(k: RoundKit) -> void:
+	_shelf(k, -0.21, 1.88, HIDE)
 	for i: int in 2:
 		var x: float = -0.736 + i * 0.661
 		var h: float = 0.374 + i * 0.133

@@ -7,6 +7,7 @@ const POLAR := PolarDepth.ZONE
 const WALL_PIECES: Array[StringName] = [&"SampleLedge", &"LavaRoots", &"SnowCases"]
 const LIMIT: int = 40000
 const EPS: float = 0.001
+const HATCH_RADIUS_M: float = 1.42
 
 
 func test_all_hall_outlines() -> String:
@@ -95,7 +96,8 @@ func _check(zone: String, hub: Node, first: Node3D, second: Node3D) -> String:
 	if art.size() != expected.size() or again.size() != expected.size():
 		return "Expected %s once each. Got %d and %d pieces." % [expected, art.size(), again.size()]
 	var clear: Array[Rect2] = _keep_clear(hub, zone, grid, sign_at)
-	var other_props: Array[Rect2] = ZoneTrails.decor_footprints(zone, 0, {}, grid, GameState.world_seed)
+	var wall_clear: Array[Rect2] = clear.duplicate()
+	wall_clear.append_array(ZoneTrails.decor_footprints(zone, 0, {}, grid, GameState.world_seed))
 	var triangles: int = 0
 	for i: int in art.size():
 		var node: MeshInstance3D = art[i]
@@ -106,39 +108,32 @@ func _check(zone: String, hub: Node, first: Node3D, second: Node3D) -> String:
 			return "%s. %s" % [node.name, problem]
 		var points: PackedVector3Array = node.global_transform * node.mesh.get_faces()
 		triangles += points.size() / 3
-		if not _seated(points):
+		var wall: bool = node.name in WALL_PIECES
+		if not _seated(points, node.global_position.y if wall else 0.0):
 			return "%s has a raised or buried foot." % node.name
+		problem = _clearance(points, grid, wall_clear if wall else clear, hatch)
+		if problem != "":
+			return "%s %s" % [node.name, problem]
 		for p: Vector3 in points:
-			if not TunnelRock.holds_in(grid, p):
-				return "%s crosses rock at %s." % [node.name, p]
-			for area: Rect2 in clear:
-				if area.has_point(Vector2(p.x, p.z)):
-					return "%s covers %s at %s." % [node.name, area, p]
-			if Vector2(p.x - hatch.x, p.z - hatch.z).length() < 1.42:
-				return "%s enters the way down at %s." % [node.name, p]
 			if not _inside(node.name, i, p, grid, hatch, sign_at, crawl):
 				return "%s adds something on the walk at %s." % [node.name, p]
-			if node.name in WALL_PIECES:
-				for other: Rect2 in other_props:
-					if other.has_point(Vector2(p.x, p.z)):
-						return "%s crosses the existing decor at %s." % [node.name, p]
 	print("%s hall art, %d triangles." % [zone, triangles])
 	return "" if triangles < LIMIT else "Hall art exceeds the budget."
 
 
 ## Check for support under both ends, including the two shoes of the cold
 ## box and the loose tubes at the end of the row. Use the drawn span.
-func _seated(points: PackedVector3Array) -> bool:
+func _seated(points: PackedVector3Array, base: float = 0.0) -> bool:
 	var left: float = INF
 	var right: float = -INF
 	var sole_left: float = INF
 	var sole_right: float = -INF
 	for p: Vector3 in points:
-		if p.y < -EPS:
+		if p.y < base - EPS:
 			return false
 		left = minf(left, p.x)
 		right = maxf(right, p.x)
-		if p.y <= EPS:
+		if p.y <= base + EPS:
 			sole_left = minf(sole_left, p.x)
 			sole_right = maxf(sole_right, p.x)
 	var margin: float = (right - left) * 0.22
@@ -171,8 +166,89 @@ func _keep_clear(hub: Node, zone: String, grid: PackedStringArray, sign_at: Vect
 	return out
 
 
-## Existing non-solid landmarks retain only their own footprints. At head
-## height only the two original posts may remain, inside their old shafts.
+func test_faces_crossing_reserved_ground() -> String:
+	var floor_grid := PackedStringArray(["...", "...", "..."])
+	var rock_grid := PackedStringArray(["...", ".#.", "..."])
+	var boxes: Array[Rect2] = [Rect2(-0.5, -0.5, 1, 1)]
+	# All three corners are on open floor, outside even the middle cell.
+	var span := PackedVector3Array([Vector3(-3, 0, 0), Vector3(3, 0, 0), Vector3(3, 0, 1)])
+	if _clearance(span, floor_grid, boxes) == "" or _clearance(span, rock_grid, []) == "":
+		return "A face can bridge a box or a rock cell."
+	if _clearance(span, floor_grid, [], Vector3.ZERO) == "":
+		return "An edge can cut across the way down."
+	var cover := PackedVector3Array([Vector3(-4, 0, -3), Vector3(4, 0, -3), Vector3(0, 0, 4)])
+	if _clearance(cover, floor_grid, boxes) == "":
+		return "A face can swallow a whole box."
+	var miss := PackedVector3Array([Vector3(-3, 0, 1), Vector3(1, 0, 3), Vector3(-3, 0, 3)])
+	return _clearance(miss, rock_grid, [])
+
+
+## Only test faces against obstacles within the piece's world bounds.
+func _clearance(points: PackedVector3Array, grid: PackedStringArray, clear: Array[Rect2],
+		hatch: Vector3 = Vector3.INF) -> String:
+	var bounds := AABB(points[0], Vector3.ZERO)
+	for p: Vector3 in points:
+		if not TunnelRock.holds_in(grid, p):
+			return "crosses rock at %s." % p
+		bounds = bounds.expand(p)
+	var span := Rect2(bounds.position.x, bounds.position.z, bounds.size.x, bounds.size.z)
+	var areas: Array[Rect2] = []
+	for area: Rect2 in clear:
+		if area.intersects(span, true):
+			areas.append(area)
+	var first: Vector2i = AquiferDepth.cell_in(grid, bounds.position)
+	var last: Vector2i = AquiferDepth.cell_in(grid, bounds.end)
+	var size := Vector2.ONE * TunnelRock.CELL_M
+	for y: int in range(first.y, last.y + 1):
+		for x: int in range(first.x, last.x + 1):
+			var at: Vector3 = TunnelRock.at_in(grid, Vector2i(x, y))
+			if not TunnelRock.holds_in(grid, at):
+				areas.append(Rect2(Vector2(at.x, at.z) - size * 0.5, size))
+	var centre := Vector2(hatch.x, hatch.z)
+	var near_hatch: bool = span.grow(HATCH_RADIUS_M).has_point(centre)
+	if areas.is_empty() and not near_hatch:
+		return ""
+	for i: int in range(0, points.size(), 3):
+		var a := Vector2(points[i].x, points[i].z)
+		var b := Vector2(points[i + 1].x, points[i + 1].z)
+		var c := Vector2(points[i + 2].x, points[i + 2].z)
+		for area: Rect2 in areas:
+			if _overlaps(a, b, c, area):
+				return "covers %s near %s." % [area, a]
+		if near_hatch and _hits_hatch(a, b, c, centre):
+			return "enters the way down near %s." % a
+	return ""
+
+
+## Separating axes of the box and the three edges. This also catches a
+## vertical face whose projection is just a line through the box.
+func _overlaps(a: Vector2, b: Vector2, c: Vector2, area: Rect2) -> bool:
+	if not Rect2(a, Vector2.ZERO).expand(b).expand(c).intersects(area, true):
+		return false
+	for edge: Vector2 in [b - a, c - b, a - c]:
+		var axis: Vector2 = edge.orthogonal()
+		var middle: float = axis.dot(area.get_center())
+		var half: float = axis.abs().dot(area.size) * 0.5
+		var low: float = minf(axis.dot(a), minf(axis.dot(b), axis.dot(c)))
+		var high: float = maxf(axis.dot(a), maxf(axis.dot(b), axis.dot(c)))
+		if high < middle - half or low > middle + half:
+			return false
+	return true
+
+
+func _hits_hatch(a: Vector2, b: Vector2, c: Vector2, centre: Vector2) -> bool:
+	if (b - a).cross(c - a) != 0.0 and Geometry2D.point_is_inside_triangle(centre, a, b, c):
+		return true
+	var previous: Vector2 = c
+	for point: Vector2 in [a, b, c]:
+		var nearest: Vector2 = Geometry2D.get_closest_point_to_segment(centre, previous, point)
+		if centre.distance_to(nearest) < HATCH_RADIUS_M:
+			return true
+		previous = point
+	return false
+
+
+## Existing non-solid landmarks retain only their own footprints.
 func _inside(piece: StringName, index: int, p: Vector3, grid: PackedStringArray,
 		hatch: Vector3, sign_at: Vector3, crawl: Vector3) -> bool:
 	if piece == &"SoftPost" or piece == &"ProppedBasalt":
@@ -181,12 +257,16 @@ func _inside(piece: StringName, index: int, p: Vector3, grid: PackedStringArray,
 		var half: float = 0.326 if piece == &"SoftPost" else 0.35
 		var side: float = -1.0 if index == 3 or index == 0 else 1.0
 		return absf(delta.x - side * offset.x) <= half and absf(delta.z - offset.z) <= half and p.y <= (1.601 if piece == &"SoftPost" else 2.401)
-	if p.y >= 1.0:
-		return false
 	if piece in WALL_PIECES:
+		# A walker hugging the wall sweeps the entire strip from the face
+		# to twice its radius. Allow for the hat and the bob above the capsule.
+		if p.y < maxf(Walker.TALL_M, 2.0) or p.y >= 2.8:
+			return false
 		var cell: Vector2i = AquiferDepth.cell_in(grid, p)
 		var face: float = TunnelRock.at_in(grid, cell).z - TunnelRock.CELL_M * 0.5
-		return grid[cell.y - 1][cell.x] == "#" and p.z > face + 0.05 and p.z < face + Walker.RADIUS_M - 0.01
+		return grid[cell.y - 1][cell.x] == "#" and p.z > face and p.z <= face + 0.3
+	if p.y >= 1.0:
+		return false
 	if piece == &"FieldCore":
 		return Vector2(p.x - sign_at.x - 2.6 - index * 0.5, p.z - sign_at.z + 0.6).length() <= 0.12 + EPS
 	if piece == &"ColdBox":
@@ -249,8 +329,11 @@ func _markers(root: Node3D) -> String:
 			return problem
 		shared = art[0].mesh
 		var points: PackedVector3Array = art[0].global_transform * shared.get_faces()
+		problem = _clearance(points, grid, [])
+		if problem != "":
+			return "Lantern %s" % problem
 		for p: Vector3 in points:
-			if not TunnelRock.holds_in(grid, p) or p.y >= 1.0 or Vector2(p.x - at.x, p.z - at.z).length() > 0.35:
+			if p.y >= 1.0 or Vector2(p.x - at.x, p.z - at.z).length() > 0.35:
 				return "A lantern leaves the old marker at %s." % p
 		if not _seated(points) or points.size() / 3 * CoopSession.MAX_PLAYERS >= LIMIT:
 			return "Check marker seating and cost."
