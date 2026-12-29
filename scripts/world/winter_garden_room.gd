@@ -132,7 +132,7 @@ static func _fixed_scenery(area: WalkArea) -> Node3D:
 	for cell: Vector2i in [G.HOUSE, G.FRONT]:
 		var door := P._group(root, "Door" + str(cell.x), area.cell_to_world(cell))
 		door.rotation.y = PI / 2 if cell == G.HOUSE else 0
-		fixed.door(door.transform)
+		fixed.door(door.transform, cell == G.FRONT)
 	var crank := P._group(root, "Crank", Vector3(-2, 0, -8.5))
 	P.solid_drum(crank, 0.18)
 	fixed.crank(crank.transform)
@@ -141,6 +141,7 @@ static func _fixed_scenery(area: WalkArea) -> Node3D:
 		fixed.furniture(at)
 	var radio := P._group(root, "Radio", Vector3(10.28, 1.17, 3.44))
 	fixed.radio(radio.transform)
+	Form.Art.draw_wall_props(fixed)
 	var dial := P.box(radio, Vector3(0, 0.19, 0.39), Vector3(0.86, 0.19, 0.05), P.LAMP)
 	P._glow(dial, P.LAMP, 2)
 	JoinedParts.clear(root, glass, "Panes")
@@ -177,21 +178,20 @@ func _light() -> void:
 	add_child(_sun)
 	_sun.add_child(_shaft)
 	_shaft.add_child(_dust)
-	var beam := TunnelLook.flat_mat_unique(Color(1, 0.9, 0.6, 0.065))
+	var beam := TunnelLook.flat_mat_unique(Color(1, 0.9, 0.6, 0.095))
 	beam.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	beam.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	beam.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	for i: int in 5:
-		var oval := P.drum(_sun, Vector3.UP * 0.052, 0.87 - i * 0.14, 0.01, ICE)
-		oval.scale.z = 0.62
-		oval.material_override = beam
-		if i < 3:
-			P.drum(_shaft, Vector3.UP * 2.3, 0.7 - i * 0.14, 4.5, ICE, Vector3.ZERO, 0.2).material_override = beam
+	beam.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var patch := RoundKit.node(_sun, "Patch", "garden_sun_patch", Form.Art.draw_sun_patch)
+	patch.material_override = beam
+	var shaft := RoundKit.node(_shaft, "Beam", "garden_sun_shaft", Form.Art.draw_sun_shaft)
+	shaft.material_override = beam
 	RoundKit.node(_dust, "Solid", "garden_motes", _motes)
 
 
 # Each speck is about two pixels wide. Eight triangles leave room for the soil dial.
 static func _motes(kit: RoundKit) -> void:
-	for i: int in 18:
-		var at := Vector3(0.35 * sin(i), i * 0.22, 0.31 * cos(i * 2))
+	for i: int in 12:
+		var at := Vector3(0.35 * sin(i * 1.4), i * 0.31, 0.31 * cos(i * 2.3))
 		kit.lathe([Vector2(0, -0.018), Vector2(0.022, 0), Vector2(0, 0.018)], [P.CREAM], at, Vector3.ZERO, 4)
