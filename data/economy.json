@@ -113,7 +113,7 @@
     "rescue_hour": 2.0,
     "fee_credits": 50,
     "ore_share": [1, 3],
-    "warn_text": "[Odalys Brandt, BNH Dispatch] Recall at %s. Get to the tunnel mouth before then. Rescue costs %s CR and a third of the ore you mined here. Warmly, Dispatch.",
+    "warn_text": "[Odalys Brandt, BNH Dispatch] Recall at %s. Get to the tunnel mouth before then. Rescue costs %s CR and %s of the ore you mined here. Warmly, Dispatch.",
     "rescue_text": "[Odalys Brandt, BNH Dispatch] A recovery crew has carried %s out of the tunnels. They are in bed until 06:00.",
     "cost_text": "[Odalys Brandt, BNH Dispatch] Recovery fee for %s: %s CR from the shared wallet and %s crystal ore gathered in the tunnels. Finds are kept. Warmly, Dispatch.",
     "cost_none_text": "[Odalys Brandt, BNH Dispatch] No recovery fee for %s this time. Finds are kept. Warmly, Dispatch.",

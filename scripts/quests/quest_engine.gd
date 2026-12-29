@@ -103,7 +103,7 @@ const KIND_DAILY: String = "daily"
 const WHOSE_FARM: String = "farm"
 ## What `stat_at_least` may read.
 const STATS: Array[String] = ["credits", "credibility", "crystal_ore", "stone", "optical_silk_spools", "clean_audit_streak"]
-## What `flag` may read; `oirm_account` is has_oirm_account().
+## Farm fields `flag` may read directly. The other flags are computed in check_value().
 const FLAGS: Array[String] = ["tier1_unlocked", "traceable_lab", "relay_slotted", "audit_grace_used"]
 ## What `state_is` may read.
 const STATES: Array[String] = ["hullabaloo_stage", "loud_stage", "knob_stage", "contract_state", "line_stage", "survey_stage", "second_stage", "breakfast_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "somewhere_stage", "claim_stage", "barrel_stage", "door_stage", "short_stage", "transfer_stage", "credential_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "chet_stage", "sticks_stage", "ring_stage", "hygro_stage", "bridge_stage", "bridge_choice", "vote_stage", "vote_choice", "certainty_stage", "quiet_stage", "recal_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan", "hut_stage", "pucker_stage", "elevator_stage", "elevator_ride", "elevator_book", "elevator_second", "elevator_five", "elevator_told", "elevator_swap", "elevator_vigil", "elevator_left", "elevator_why", "elevator_plate_top", "elevator_tea", "pucker_refuge", "burrow_end_stage", "umbra_stage", "maybe_yard_stage"]
@@ -1837,6 +1837,8 @@ static func check_value(farm: Node, step: Dictionary, present: Array[String], ow
 			var flag: String = str(step.get("flag", ""))
 			if flag == "oirm_account":
 				return int(farm.has_oirm_account())
+			if flag == "has_plantings":
+				return int(not farm.plantings.is_empty())
 			return int(bool(farm.get(flag))) if flag in FLAGS else 0
 		"band_at_least":
 			return int(farm.credibility_band_index() >= farm._band_index_named(str(step.get("band", ""))))

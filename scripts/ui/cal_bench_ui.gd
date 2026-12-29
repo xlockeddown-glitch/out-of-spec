@@ -1045,6 +1045,7 @@ func _select(index: int) -> void:
 	_standard_label.text = _reference_text(_current_id, _budget)
 	_show_chain(_current_id)
 	_show_bench_reading(GameState.bench_problem(_current_id, GameState.local_player_id))
+	_show_row_record()
 	_left_value.text = "--"
 	_fit(_left_value)
 	_left_band.text = ""
@@ -1067,7 +1068,6 @@ func _show_bench_reading(problem: String) -> void:
 		_instrument_option.grab_focus()
 	_calibrate_button.disabled = problem != ""
 	_show_game_name()
-	_result_label.text = _last_record_text(_current_id)
 	if problem != "":
 		_glitch_layer.web_id = ""
 		_calibrate_button.text = CALIBRATE_TEXT
@@ -1078,14 +1078,20 @@ func _show_bench_reading(problem: String) -> void:
 		_found_band.add_theme_color_override("font_color", ScopeTheme.INK_MUTED)
 		_found_meter.show_needle = false
 		_found_meter.value = 0.0
-		_result_label.text = "%s\n%s" % [problem, _result_label.text]
 	elif BenchGlitchLayer.covers(GameState, GameClock.get_day_index(), _current_id):
 		_show_webbed()
-		_result_label.text = "%s\n%s" % [BenchGlitchLayer.WEB_TEXT, _result_label.text]
 	else:
 		var sensor: DriftingSensor = GameState.get_sensor(_current_id)
 		var standard: DriftingSensor = GameState.get_sensor(_budget.get("standard_id", ""))
 		_show_as_found(sensor, sensor.error - (standard.error * sensor.standard_sensitivity if standard else 0.0))
+
+
+func _show_row_record() -> void:
+	_result_label.text = _last_record_text(_current_id)
+	if _row_problem != "":
+		_result_label.text = "%s\n%s" % [_row_problem, _result_label.text]
+	elif _glitch_layer.web_id != "":
+		_result_label.text = "%s\n%s" % [BenchGlitchLayer.WEB_TEXT, _result_label.text]
 
 
 ## The one short line for a row nobody has touched yet: what is in the way, else how the last
@@ -1131,17 +1137,20 @@ func _record_notes() -> PackedStringArray:
 	return notes
 
 
-## Day change, tag off, a pod: re-read what stops the row, but only while the line still shows what
-## _select wrote. A finished result, a game, a waiting request or a refusal stays as it is.
+## Keep the reading and button current even when another action has taken over both lines.
 func _refresh_reason() -> void:
-	if not visible or _row_summary_shown == "" or _summary.text != _row_summary_shown or _calibrated \
+	if not visible or _row_summary_shown == "" or _calibrated \
 			or _game_is_up() or FarmCommands._waiting or _waiting_for_overhaul or _current_id.begins_with(JOB_PREFIX):
 		return
 	var problem: String = GameState.bench_problem(_current_id, GameState.local_player_id)
-	if problem != _row_problem:
+	var changed: bool = problem != _row_problem
+	if changed:
 		_show_bench_reading(problem)
-	_row_summary_shown = _row_summary()
-	_summary.text = _row_summary_shown
+	if _summary.text == _row_summary_shown:
+		if changed:
+			_show_row_record()
+		_row_summary_shown = _row_summary()
+		_summary.text = _row_summary_shown
 	_warn_about_standard(_budget.get("standard_id", ""))
 
 

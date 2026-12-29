@@ -85,6 +85,18 @@ func test_the_numbers_are_data() -> String:
 	return ""
 
 
+func test_the_warning_and_the_bill_follow_the_same_ore_share() -> String:
+	var recall: Dictionary = DataManager._raw[&"economy"]["tunnel_recall"]
+	var held: Variant = recall["ore_share"]
+	recall["ore_share"] = [2, 5]
+	var line: String = TunnelRecall.text("warn_text")
+	var bill: Dictionary = TunnelRecall.cost(500, 10)
+	recall["ore_share"] = held
+	if not line.contains("2/5 of the ore") or bill["ore"] != 4:
+		return "The warning and bill should agree on 2/5 of the ore: %s / %s" % [line, bill]
+	return ""
+
+
 func test_midnight_and_late_arrivals_hear_the_pickup_time_and_fee() -> String:
 	for hour: float in [0.0, 1.5]:
 		var gs: GameStateScript = _state(500, 4)

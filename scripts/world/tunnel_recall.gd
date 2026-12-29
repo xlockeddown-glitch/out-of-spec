@@ -26,7 +26,9 @@ static func text(key: String) -> String:
 		var minutes: int = roundi(number("rescue_hour", 2.0) * 60.0)
 		@warning_ignore("integer_division")
 		var pickup: String = "%02d:%02d" % [minutes / 60, minutes % 60]
-		line = line % [pickup, SP811.integer(int(number("fee_credits", 50.0)))]
+		var share: Array[int] = _ore_share()
+		var fraction: String = "a third" if share == [1, 3] else "%d/%d" % share
+		line = line % [pickup, SP811.integer(int(number("fee_credits", 50.0))), fraction]
 	# Signed as Dispatch signs by now (Form T-4), for the lines that are shown without the phone log.
 	return TransferCase.signed_off(GameState, line)
 
@@ -58,6 +60,14 @@ static func closed(elapsed_days: float) -> bool:
 	return phase(elapsed_days, 0, 0) == RESCUE
 
 
+static func _ore_share() -> Array[int]:
+	var share: Variant = DataManager.get_value(TABLE, PATH + "ore_share")
+	if not share is Array or share.size() != 2:
+		return [1, 3]
+	var denominator: int = maxi(int(share[1]), 1)
+	return [clampi(int(share[0]), 0, denominator), denominator]
+
+
 ## What a rescue costs, given the shared wallet and the ore gained in the tunnels: { credits,
 ## ore, waived }. The fee never takes the wallet below 0: the crew takes what
 ## there is and `waived` is the rest. The ore is a share of what is carried,
@@ -65,9 +75,6 @@ static func closed(elapsed_days: float) -> bool:
 static func cost(wallet: int, ore: int) -> Dictionary:
 	var fee: int = maxi(int(number("fee_credits", 50.0)), 0)
 	var taken: int = clampi(wallet, 0, fee)
-	var share: Variant = DataManager.get_value(TABLE, PATH + "ore_share", [1, 3])
-	var ok: bool = share is Array and (share as Array).size() == 2
-	var numerator: int = maxi(int((share as Array)[0]), 0) if ok else 1
-	var denominator: int = maxi(int((share as Array)[1]), 1) if ok else 3
-	var lost: int = clampi(floori(float(maxi(ore, 0) * numerator) / float(denominator)), 0, maxi(ore, 0))
+	var share: Array[int] = _ore_share()
+	var lost: int = clampi(floori(float(maxi(ore, 0) * share[0]) / float(share[1])), 0, maxi(ore, 0))
 	return { "credits": taken, "ore": lost, "waived": fee - taken }

@@ -515,6 +515,44 @@ func test_a_tagged_chamber_blocks_the_first_reading_and_game_until_lifted() -> S
 		return "")
 
 
+func test_lifting_a_tag_restores_the_reading_and_keeps_the_ice_core_result() -> String:
+	return await _at(func(bench: CalBenchUI) -> String:
+		GameState.ice_cores_held = 1
+		GameState.lab_xp = GameState.xp_for_level(GameState.lab_gate_level("oirm_account"))
+		GameState.credits = GameState.ice_core_oirm_fee()
+		GameState.set_tag_out(Glitch.CHAMBER, true)
+		bench.open(HYGRO)
+		if not bench._calibrate_button.disabled or bench._found_value.text != "--":
+			return "The tagged chamber should block the reading."
+		await bench._on_send_core_pressed()
+		var sent: String = bench._summary.text
+		if not sent.begins_with("ICE CORE SENT") or bench._result_label.text != sent:
+			return "Needs a sent core: " + sent
+		GameState.set_tag_out(Glitch.CHAMBER, false)
+		if bench._calibrate_button.disabled or bench._found_value.text == "--" or not bench._found_meter.show_needle:
+			return "Lifting the tag did not restore calibration and the reading."
+		return "" if bench._summary.text == sent and bench._result_label.text == sent else "The ice core result was lost.")
+
+
+func test_guest_clock_blocks_and_restores_the_reading_without_erasing_a_refusal() -> String:
+	return await _at(func(bench: CalBenchUI) -> String:
+		FarmCommands.guest = true
+		var waits: bool = GameClock.morning_waits
+		GameClock.morning_waits = true
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(Glitch.DAY, 5.9)
+		GameClock.guest_time_shown.emit()
+		var blocked: bool = bench._calibrate_button.disabled and bench._found_value.text == "--" \
+			and bench._summary.text == GameState.NO_TIME_TONIGHT
+		bench._show_refusal("NOT BOOKED: ", {"reason": "Already booked."})
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(Glitch.DAY + 1, 6.0)
+		GameClock.guest_time_shown.emit()
+		GameClock.morning_waits = waits
+		if not blocked or bench._calibrate_button.disabled or not bench._found_meter.show_needle:
+			return "The guest bench should reopen at 06:00."
+		return "" if bench._summary.text == "NOT BOOKED: Already booked." and bench._result_label.text == bench._summary.text \
+			else "The morning erased the refusal.")
+
+
 func test_the_line_is_read_again_when_the_reason_clears_and_never_over_a_result() -> String:
 	return await _at(func(bench: CalBenchUI) -> String:
 		GameState.set_tag_out(Glitch.CHAMBER, true)

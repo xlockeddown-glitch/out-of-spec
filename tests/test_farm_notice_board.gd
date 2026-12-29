@@ -179,6 +179,22 @@ func test_an_empty_probe_pays_once_and_lin_asks_for_another_look() -> String:
 			else "Looking again paid for Read the Probe twice.")
 
 
+func test_lin_answers_the_first_read_of_a_planted_plot() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		gs.till(CELL, HOST)
+		if gs.plant_crop(CELL) != "" or not gs.soil_probe_text().begins_with("1 plot"):
+			return "The first look needs a planted plot."
+		gs.update_quests()
+		var start: int = gs.phone_log.size()
+		if gs.read_probe(HOST) != "":
+			return "The planted probe should count."
+		gs.update_quests()
+		var lines: String = "\n".join(gs.phone_log.slice(start))
+		if not _done(gs, "read_the_probe") or not lines.contains("LIN: That is what it says.") or lines.contains("Look again after you plant"):
+			return "Lin should question the reading on the planted plot: " + lines
+		return "")
+
+
 func test_each_step_completes_by_its_check() -> String:
 	return _run(func(gs: GameStateScript) -> String:
 		var commands: Node = _commander(gs)
