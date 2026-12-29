@@ -6,6 +6,14 @@ const Look: GDScript = preload("res://tests/test_crawl_water_look.gd")
 ## What stands on the floor may come this far out from its wall, m; a foot steps over what is lower than STEP_M.
 const BAND_M: float = 0.4
 const STEP_M: float = 0.06
+## What stands along the right wall: from where to where along it, m, and how high something of it is at least.
+const ALONG: Dictionary[String, Vector3] = {
+	"fern": Vector3(-2.5, -0.8, 0.8),
+	"umbrella stand": Vector3(0.9, 1.8, 0.8),
+	"boot scraper": Vector3(2.3, 3.2, 0.3),
+}
+## How far apart the points of the bell are that must be in sight, m.
+const SEEN_M: float = 0.02
 
 var _look: RefCounted = Look.new()
 
@@ -28,17 +36,18 @@ func test_the_lobby_art_leaves_the_floor_free() -> String:
 		var art: MeshInstance3D = _look._mesh(scene, "LobbyArt")
 		if art == null or not art.is_visible_in_tree():
 			return "there is no LobbyArt"
-		# How many points stand along the right wall, by the meter: three things, and so three places.
-		var along: Dictionary[int, int] = {}
+		var highest: Dictionary[String, float] = {}
 		for at: Vector3 in _faces(art):
 			if at.x > room.x + 0.001:
 				return "it goes %.3f m into the right wall at %s" % [at.x - room.x, at]
-			if at.x > room.x - 1.0 and at.z > -room.y + 1.0:
-				along[floori(at.z)] = along.get(floori(at.z), 0) + 1
+			for thing: String in ALONG:
+				if at.x > room.x - BAND_M - 0.001 and at.z > ALONG[thing].x and at.z < ALONG[thing].y:
+					highest[thing] = maxf(highest.get(thing, 0.0), at.y)
 			if at.y > STEP_M and minf(room.x - absf(at.x), room.y - absf(at.z)) > BAND_M:
 				return "it stands %.3f m out in the room at %s" % [minf(room.x - absf(at.x), room.y - absf(at.z)), at]
-		if along.size() < 3:
-			return "only %s stands along the right wall" % along
+		for thing: String in ALONG:
+			if highest.get(thing, 0.0) < ALONG[thing].z:
+				return "the %s is missing: what is there is %.2f m high" % [thing, highest.get(thing, 0.0)]
 		return "")
 
 
@@ -48,9 +57,16 @@ func test_the_lobby_art_does_not_cover_the_bell() -> String:
 		var bell: PackedVector3Array = _faces(room.bell)
 		if bell.is_empty():
 			return "the bell has no shape"
-		var seen: Dictionary[Vector3, bool] = {}
-		for at: Vector3 in bell:
-			seen[at.snappedf(0.02)] = true
+		# Points all over its faces, not only their corners. One of those that lie together is enough, just where it is.
+		var seen: Dictionary[Vector3, Vector3] = {}
+		for i: int in range(0, bell.size(), 3):
+			var one: Vector3 = bell[i + 1] - bell[i]
+			var two: Vector3 = bell[i + 2] - bell[i]
+			var steps: int = maxi(ceili(maxf(maxf(one.length(), two.length()), (two - one).length()) / SEEN_M), 1)
+			for a: int in steps + 1:
+				for b: int in steps + 1 - a:
+					var at: Vector3 = bell[i] + (one * a + two * b) / steps
+					seen.get_or_add(at.snappedf(SEEN_M * 0.5), at)
 		# Straight from the front, and from where the room's camera looks.
 		var ways: Array[Vector3] = [Vector3.BACK, scene.camera.global_basis.z]
 		var near := AABB(bell[0], Vector3.ZERO)
@@ -62,8 +78,30 @@ func test_the_lobby_art_does_not_cover_the_bell() -> String:
 		for i: int in range(0, art.size(), 3):
 			if not near.intersects(AABB(art[i], Vector3.ZERO).expand(art[i + 1]).expand(art[i + 2]).grow(0.001)):
 				continue
-			for at: Vector3 in seen:
+			for at: Vector3 in seen.values():
 				for way: Vector3 in ways:
 					if Geometry3D.segment_intersects_triangle(at, at + way, art[i], art[i + 1], art[i + 2]) != null:
 						return "it covers the bell's point %s at %s, looking from %s" % [at, art[i], way]
 		return "")
+
+
+func test_the_gate_folds_between_the_posts() -> String:
+	return _look._in([ElevatorRooms.LOBBY_ID] as Array[String], func(scene: WalkAreaScene, _area: WalkArea) -> String:
+		var car := (scene.find_child("ElevatorRoom", true, false) as ElevatorRoom).car
+		var free: float = INF
+		for at: Vector3 in _faces(_look._mesh(scene, "LobbyArt")):
+			if at.y < 2.3 and at.z < -3.0:
+				free = minf(free, absf(at.x))
+		var was: float = car.opened
+		var told: String = ""
+		for step: int in 11:
+			car.gate(step / 10.0)
+			var wide: float = 0.0
+			for part: MeshInstance3D in car._leaves + car._posts:
+				for at: Vector3 in _faces(part):
+					wide = maxf(wide, absf(at.x))
+			if wide == 0.0 or wide > free:
+				told = "%.1f open the gate reaches %.3f m from the middle, and the posts begin at %.3f m" % [step / 10.0, wide, free]
+				break
+		car.gate(was)
+		return told)

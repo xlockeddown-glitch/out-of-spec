@@ -82,10 +82,11 @@ static func _add_gate_surround(kit: RoundKit) -> void:
 		kit.box(Vector3(1.28, 0.09, 0.30), WOOD, Vector3(bx, 0.88, -3.85), Vector3.ZERO, 0.0, 0.0)
 		kit.box(Vector3(1.27, 0.028, 0.14), BRASS, Vector3(bx, 0.937, -3.75), Vector3.ZERO, 0.0, 0.0, RoundKit.GLASS)
 		# The room's red panels go on behind the car: its front hides them, and the wall is not bare without it.
-		kit.square_box(Vector3(1.28, 0.86, 0.02), PANEL, Vector3(bx, 0.43, -3.99))
-		kit.square_box(Vector3(1.28, 0.24, 0.06), WALNUT, Vector3(bx, 0.12, -3.97))
-		kit.square_box(Vector3(1.28, 0.04, 0.044), WOOD, Vector3(bx, 0.255, -3.978))
-		kit.square_box(Vector3(0.10, 0.60, 0.034), WOOD, Vector3(bx, 0.56, -3.983))
+		# They stand on one another up to the ledge, and none runs into the next. The skirting fits between the two feet.
+		kit.square_box(Vector3(1.19, 0.24, 0.06), WALNUT, Vector3(side * 2.465, 0.12, -3.97))
+		kit.square_box(Vector3(1.28, 0.04, 0.044), WOOD, Vector3(bx, 0.26, -3.978))
+		kit.square_box(Vector3(1.28, 0.555, 0.02), PANEL, Vector3(bx, 0.5575, -3.99))
+		kit.square_box(Vector3(0.10, 0.555, 0.014), WOOD, Vector3(bx, 0.5575, -3.973))
 
 	# Chunky rounded hotel lintel & stepped cornice above the gate, no wider than leaves the bell in sight from above.
 	kit.box(Vector3(3.71, 0.24, 0.36), WALNUT, Vector3(0.0, 2.58, z_mid + 0.01), Vector3.ZERO, 0.04, 0.018)
