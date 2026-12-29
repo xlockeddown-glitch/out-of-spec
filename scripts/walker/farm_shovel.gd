@@ -7,21 +7,30 @@ signal refused(why: String)
 const BITE := 0.32
 const TIP := 0.51
 const DURATION := 0.92
+## The shovel in the hands is told again this often: the host drops it while it still thinks
+## this player is indoors or has full hands, as when the first step comes after it.
+const TELL_AGAIN_S := 2.0
 var bar: FarmToolbar
 var pose: Dictionary = {}:
 	set(next):
 		if next.get("phase", "") != pose.get("phase", ""):
-			var cell: Vector2i = next.get("cell", Vector2i.ZERO)
-			var id := "%d,%d" % [cell.x, cell.y]
-			CoopWalkers.mining_pose(GameState.local_player_id, "shovel", id if valid_cell(id) else "0,0", next.get("phase", ""))
+			_tell(next)
 		pose = next
 var _origin: Vector2
 var _waiting := false
 var _load := 0
+var _told_s := 0.0
 ## The key held through a swing: the next one waits for the host's answer to this one.
 var _again: StringName
 var _sound := AudioStreamPlayer.new()
 static var _thud: AudioStreamWAV
+
+
+func _tell(play: Dictionary) -> void:
+	_told_s = 0.0
+	var cell: Vector2i = play.get("cell", Vector2i.ZERO)
+	var id := "%d,%d" % [cell.x, cell.y]
+	CoopWalkers.mining_pose(GameState.local_player_id, "shovel", id if valid_cell(id) else "0,0", play.get("phase", ""))
 
 
 static func valid_cell(id: String) -> bool:
@@ -89,7 +98,7 @@ static func thud() -> AudioStreamWAV:
 
 func _ready_to_use() -> bool:
 	return bar.tools != null and bar.tools.picked() == FarmTools.Tool.SHOVEL and bar.free_to_use() \
-		and not CoopWalkers.asking and CoopWalkers.shovel_problem(GameState.local_player_id) == ""
+		and not SceneSwitcher.swap_pending() and not CoopWalkers.asking and CoopWalkers.shovel_problem(GameState.local_player_id) == ""
 
 
 func press(fill: bool) -> void:
@@ -134,6 +143,9 @@ func _process(delta: float) -> void:
 				return
 	if pose.get("phase", "") == "hold":
 		pose.cell = aim(at, walk[3])
+		_told_s += delta
+		if _told_s >= TELL_AGAIN_S:
+			_tell(pose)
 	else:
 		pose = {"cell": aim(at, walk[3]), "phase": "hold", "age": 0.0}
 
@@ -150,5 +162,6 @@ func _send(at: Vector2i, fill: bool) -> void:
 	if started == _load and is_inside_tree():
 		_waiting = false
 		if why != "":
+			_again = &""  # a held key must not repeat what failed or may have worked
 			pose = {}
 			refused.emit(why)

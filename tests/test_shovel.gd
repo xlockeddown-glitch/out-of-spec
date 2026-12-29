@@ -134,10 +134,39 @@ func test_guest_reach_and_pose() -> String:
 			return net._end_with("Dug from %s." % [row[1]])
 		row[0].erase(PAL)
 	var link: int = host._links.keys()[0]
-	for fields: Array in [[HOST, "20,20", "dig"], [PAL, "-61,20", "dig"], [PAL, "20x,20", "fill"], [PAL, "20,20", "hit"]]:
-		var bad := [CoopSession.PICK_TOLD, fields[0], "shovel", fields[1], fields[2], 0]
+	for fields: Array in [[HOST, "20,20", "dig"], [PAL, "-61,20", "dig"], [PAL, "20x,20", "fill"], [PAL, "02,20", "dig"], [PAL, "20,20", "hit"], [PAL, "20,20", "hold", "mine"], [PAL, "20,20", "hold", "shovel", 1]]:
+		var bad := [CoopSession.PICK_TOLD, fields[0], fields[3] if fields.size() > 3 else "shovel", fields[1], fields[2], fields[4] if fields.size() > 4 else 0]
 		if host._host_read(link, var_to_bytes(bad), Time.get_ticks_msec(), true):
-			return net._end_with("Bad shovel pose accepted.")
+			return net._end_with("Host took a bad pose: %s" % [bad])
+		if fields[0] == PAL and bad[2] == "shovel" and guest._guest_read(var_to_bytes(bad)):
+			return net._end_with("Guest took a bad pose: %s" % [bad])
+	if guest._guest_read(var_to_bytes([CoopSession.PICK_TOLD, "nobody", "shovel", "20,20", "dig", 0])):
+		return net._end_with("Guest took a stranger's pose.")
+	# Only the walker's own feet count: not the cell under them, nor a rover beside the cell.
+	w.stand(PAL, Vector3(41, 0, 41))
+	if commands.execute(PAL, &"dig", [cell]) == "" or commands.execute(PAL, &"fill", [cell]) != "Too far for the shovel.":
+		return net._end_with("Dug under their own feet.")
+	w.farm.rover_transforms[net.GUEST_ROVER] = Transform3D(Basis.IDENTITY, Vector3(41, 0, 43))
+	w.stand(PAL, Vector3(41, 0, 80))
+	if commands.execute(PAL, &"dig", [cell]) == "":
+		return net._end_with("The rover's place gave the walker reach.")
+	w.stand(PAL, Vector3(41, 0, 43))
+	# Hands that are full, or a player indoors, hold no shovel for the others.
+	var hold := var_to_bytes([CoopSession.PICK_TOLD, PAL, "shovel", "20,20", "hold", 0])
+	for row: Array in [[w.farm.fuel_in_hand, 1.0], [w.in_zone, {"zone": "mine"}], [w.driving, true], [w.gathering, {"phase": "cheer", "find": {"knock": 0}, "start": Time.get_ticks_msec(), "ms": 9000}]]:
+		w.stand(PAL, Vector3(41, 0, 43))
+		row[0][PAL] = row[1]
+		if not host._host_read(link, hold, Time.get_ticks_msec(), true) or w.shovels.has(PAL):
+			return net._end_with("Held a shovel with %s." % [row[1]])
+		row[0].erase(PAL)
+		host._host_read(link, hold, Time.get_ticks_msec(), true)
+		if not w.shovels.has(PAL):
+			return net._end_with("No shovel after %s." % [row[1]])
+		row[0][PAL] = row[1]
+		w.tick(Time.get_ticks_msec())
+		row[0].erase(PAL)
+		if w.shovels.has(PAL):
+			return net._end_with("The shovel stayed with %s." % [row[1]])
 	guest.tell_pick(PAL, "shovel", "20,20", "dig", 0)
 	if not net._until(func() -> bool: return w.shovels.has(PAL)):
 		return net._end_with("No guest pose.")
@@ -146,7 +175,10 @@ func test_guest_reach_and_pose() -> String:
 	w.stand(HOST, Vector3(39, 0, 41))
 	var ok: bool = result == [""] and commands.execute(HOST, &"dig", [cell]) == "Dig around it first."
 	w.tick(Time.get_ticks_msec() + 1000)
-	return net._end_with("" if ok and w.shovels.get(PAL, {}).get("phase") == "hold" else "Double dig or stuck swing.")
+	if not ok or w.shovels.get(PAL, {}).get("phase") != "hold":
+		return net._end_with("Double dig or stuck swing.")
+	guest.leave()
+	return net._end_with("" if net._until(func() -> bool: return not w.shovels.has(PAL)) else "Someone who left still holds a shovel.")
 
 
 func test_old_farm_and_rewards() -> String:
@@ -170,17 +202,24 @@ func test_old_farm_and_rewards() -> String:
 			for farm: Node in [state, tractor]:
 				farm.new_pockets.append(at)
 				farm.ensure_player_rover(HOST)
+				farm.player_skill_xp.get_or_add(HOST, {})["prospecting"] = farm.xp_for_level(11)
 			host.commands.walkers.stand(HOST, Vector3(x * 2 + 1, 0, z * 2 + 3))
 			var wear: Dictionary = state.rover_condition.duplicate()
 			var ore: int = state.crystal_ore
+			var had: Array[int] = [state.skill_xp("prospecting", HOST), state.found_blocks.size(), state.action_count("find_block", HOST)]
 			if host.commands.execute(HOST, &"dig", [cell]) != "" or tractor.dig(cell, HOST) != "":
 				return net._end_with("Could not dig after loading.")
 			var xp: int = tractor.skill_xp("earthworks", HOST)
 			if xp <= 0 or state.skill_xp("earthworks", HOST) != xp or state.action_count("dig", HOST) != tractor.action_count("dig", HOST):
 				return net._end_with("Dig counter or XP differs.")
+			var found: int = state.skill_xp("prospecting", HOST)
+			var gained: Array[int] = [found - had[0], state.found_blocks.size() - had[1], state.action_count("find_block", HOST) - had[2]]
+			var want: Array[int] = [tractor.skill_xp("prospecting", HOST) - tractor.xp_for_level(11), 1, 1]
+			if gained != want or want[0] <= 0 or not state.found_pockets.has(at):
+				return net._end_with("Prospecting XP, blocks and block finds rose %s, not %s." % [gained, want])
 			if host.commands.execute(HOST, &"fill", [cell]) != "" or host.commands.execute(HOST, &"dig", [cell]) != "":
 				return net._end_with("Could not fill and dig again.")
-			var once: bool = state.found_blocks.has(at) and state.crystal_ore == ore + OrePocket.ORE and state.skill_xp("earthworks", HOST) == xp
+			var once: bool = state.found_blocks.has(at) and state.crystal_ore == ore + OrePocket.ORE and state.skill_xp("earthworks", HOST) == xp and state.skill_xp("prospecting", HOST) == found
 			return net._end_with("" if once and state.rover_condition == wear and tractor.rover_condition != wear else "Wear or repeated reward.")
 	return net._end_with("No test block.")
 
@@ -219,3 +258,85 @@ func test_friend_and_blocked_ground() -> String:
 		CoopSession.pick_told.emit(PAL, "shovel", "20,20", "", 0)
 		farm._walkers._show_friend(PAL, CoopWalkers.out[PAL], 0.1)
 		return "Shovel stayed out." if model._shovel.visible else "")
+
+
+## One thing at a time in the hands: each other tool goes away for the shovel and comes back.
+func test_the_hands_hold_one_thing() -> String:
+	return Tractor.new()._on_the_farm(GameState.TRACTOR_JOB_DONE, func(farm: Node) -> String:
+		var players: Array[String] = CoopSession.players.duplicate()
+		CoopSession.players.append(PAL)
+		var issue: String = _one_thing(farm)
+		CoopSession.players = players
+		CoopWalkers.gathering.erase(PAL)
+		CoopWalkers.lines.erase(PAL)
+		CoopWalkers.drop_cup(PAL)
+		GameState.fuel_in_hand.erase(PAL)
+		return issue)
+
+
+func _one_thing(farm: Node) -> String:
+	CoopWalkers.stand(PAL, Vector3(41, 0, 43))
+	var show := func() -> void: farm._walkers._show_friend(PAL, CoopWalkers.out[PAL], 0.1)
+	var shovel := func(on: bool) -> void:
+		CoopWalkers._show_find(PAL, "shovel", "20,20", "hold" if on else "", 0)
+		show.call()
+	shovel.call(true)
+	var model: WalkerModel = farm._walkers._friends[PAL]
+	var held := func(thing: Node3D) -> bool: return thing != null and thing.visible
+	var idle: float = WalkerMotion.TAP_AFTER_S + 0.05
+	model._process(idle)
+	if held.call(model._meter) or not model._shovel.visible:
+		return "The idle meter came out beside the shovel."
+	shovel.call(false)
+	model._process(idle)
+	if not held.call(model._meter):
+		return "The idle meter never comes back."
+	# The fuel can, both ways round, also before the rest of the game has caught up.
+	shovel.call(true)
+	GameState.fuel_in_hand[PAL] = 2.0
+	GameState.fuel_changed.emit()
+	if held.call(model._fuel_can):
+		return "The can came out beside the shovel."
+	show.call()
+	if not held.call(model._fuel_can) or model._shovel.visible:
+		return "The can did not take the shovel's place."
+	model.shovel_pose({"cell": Vector2i(20, 20), "phase": "hold", "age": 0.0}, farm._rover.ground)
+	if held.call(model._fuel_can) or not model._shovel.visible:
+		return "The shovel came out beside the can."
+	GameState.fuel_in_hand.erase(PAL)
+	GameState.fuel_changed.emit()
+	shovel.call(false)
+	# The pick, the cup and the pole.
+	model.mine_pose("swing", 0.1, Vector3(41, 0, 41))
+	shovel.call(true)
+	if held.call(model._pick) or not model._shovel.visible:
+		return "The pick stayed out."
+	shovel.call(false)
+	CoopWalkers._cups[PAL] = Time.get_ticks_msec()
+	model._process(0.1)
+	if not held.call(model._cup):
+		return "No cup to put away."
+	shovel.call(true)
+	model._process(0.1)
+	if held.call(model._cup):
+		return "The cup stayed out."
+	shovel.call(false)
+	model._process(0.1)
+	if not held.call(model._cup):
+		return "The cup did not come back."
+	CoopWalkers.drop_cup(PAL)
+	shovel.call(true)
+	CoopWalkers.lines[PAL] = {"water": Vector3(41, 0, 35), "phase": "wait", "start": Time.get_ticks_msec()}
+	show.call()
+	model._process(0.1)
+	if not held.call(model._pole) or model._shovel.visible:
+		return "The pole did not take the shovel's place."
+	CoopWalkers.lines.erase(PAL)
+	show.call()
+	model._process(0.1)
+	if held.call(model._pole) or not model._shovel.visible:
+		return "The shovel did not come back after fishing."
+	CoopWalkers.gathering[PAL] = {"phase": "cheer", "find": {"at": Vector2(41, 41), "knock": 0}, "mode": 0, "start": Time.get_ticks_msec(), "ms": 3100}
+	show.call()
+	model._process(0.1)
+	return "" if held.call(model._find_piece) and not model._shovel.visible else "The find and the shovel show together."

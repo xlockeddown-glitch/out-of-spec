@@ -291,7 +291,7 @@ func _refresh_can() -> void:
 		_fuel_can.position = Vector3(0.05, -0.49, 0.075)
 		_hands[1].add_child(_fuel_can)
 	if _fuel_can != null:
-		_fuel_can.visible = carried
+		_fuel_can.visible = carried and _digging.is_empty()
 
 
 func _forget_readings() -> void:
@@ -368,7 +368,7 @@ func _process(delta: float) -> void:
 		return
 	if not _digging.is_empty():
 		if _digging.phase == "hold":
-			_motion.advance(self, delta)
+			_motion.advance(self, delta, true)  # both hands are full: no idle meter
 		_motion.shovel(self, _digging)
 		return
 	if read_one:
@@ -1085,6 +1085,8 @@ func shovel_pose(play: Dictionary, ground: TerrainGround) -> void:
 		put_away_pick()
 		_put_away_cup()
 		_put_away_pole()
+		if _fuel_can != null:
+			_fuel_can.hide()
 		_rest()
 		_shovel.show()
 	if play.phase != "hold" and not is_same(play, _digging):

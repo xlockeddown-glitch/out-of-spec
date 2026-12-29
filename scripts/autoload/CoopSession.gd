@@ -705,10 +705,11 @@ func _host_read(from: int, packet: PackedByteArray, now: int, reliable: bool) ->
 		if message[1] != link.player or not _valid_shovel(message):
 			return false
 		# A swing can overtake the last step. Drop a stale pose without dropping the peer.
-		if message[4] in ["dig", "fill"]:
+		if message[4] != "":
 			var commands_here := _farm_commands()
 			var cell := Vector3i(message[3].get_slice(",", 0).to_int(), 0, message[3].get_slice(",", 1).to_int())
-			if commands_here._walkers().shovel_problem(link.player) != "" or not commands_here.is_within_reach(&"dig", [cell], link.player):
+			if commands_here._walkers().shovel_problem(link.player) != "" \
+					or (message[4] != "hold" and not commands_here.is_within_reach(&"dig", [cell], link.player)):
 				return true
 		pick_told.emit(link.player, "shovel", message[3], message[4], 0)
 		_tell_guests(message)
