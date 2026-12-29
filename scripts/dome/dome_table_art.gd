@@ -13,6 +13,10 @@ const SAGE := Color("#91ac80")
 const FACE := Vector3(90, 0, 0)
 
 
+static var _polish: StandardMaterial3D
+static var _glass: StandardMaterial3D
+
+
 static func radio(parent: Node3D) -> void:
 	RoundKit.node(parent, "Tripod", "chet_tripod", _tripod)
 	RoundKit.node(parent, "Radio", "chet_radio", _radio, Vector3.UP * 0.5)
@@ -129,3 +133,113 @@ static func _handset(k: RoundKit) -> void:
 		cord.append(Vector3(-0.206 + 0.011 * cos(a), 0.03 + 0.011 * sin(a), 0.047 + i * 0.0025))
 	cord.append(Vector3(-0.15, 0.039, 0.085))
 	k.tube(cord, 0.0045, INK, 4)
+
+
+# The rests belong to the table, even on a farm still looking for all three.
+static func standards(parent: Node3D, shapes: Dictionary[String, MeshInstance3D]) -> void:
+	RoundKit.node(parent, "Table", "standards_table", _stand)
+	RoundKit.node(parent, "MassRest", "standards_plate", _plate, Vector3(-0.22, 0.5, 0))
+	RoundKit.node(parent, "BlockRest", "standards_case", _felt_case, Vector3(0.02, 0.5, 0))
+	RoundKit.node(parent, "ThermometerRest", "standards_roll", _roll, Vector3(0.25, 0.5, 0))
+	shapes["mass"] = RoundKit.node(parent, "Mass", "standards_mass", _mass, Vector3(-0.22, 0.524, 0))
+	shapes["block"] = RoundKit.node(parent, "Block", "standards_block", _block, Vector3(0.02, 0.525, 0))
+	shapes["thermometer"] = RoundKit.node(parent, "Thermometer", "standards_thermometer", _thermometer, Vector3(0.25, 0.54, 0))
+	if _polish == null:
+		_polish = RoundKit._material(RoundKit.MATTE).duplicate() as StandardMaterial3D
+		_polish.metallic = 0.45
+		_polish.roughness = 0.26
+	shapes["mass"].material_override = _polish
+	shapes["block"].material_override = _polish
+	_glaze(shapes["thermometer"])
+
+
+# Only the shell is transparent. Keep the kit's shared finish intact.
+static func _glaze(part: MeshInstance3D) -> void:
+	if _glass == null:
+		_glass = RoundKit._material(RoundKit.GLASS).duplicate() as StandardMaterial3D
+		_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_glass.render_priority = 1
+	part.set_surface_override_material(1, _glass)
+
+
+static func _stand(k: RoundKit) -> void:
+	for x: float in [-0.316, 0.316]:
+		for z: float in [-0.17, 0.17]:
+			k.lathe([Vector2.ZERO, Vector2(0.038, 0), Vector2(0.046, 0.014), Vector2(0.042, 0.04),
+				Vector2(0.025, 0.065), Vector2(0.034, 0.215), Vector2(0.051, 0.268), Vector2(0.047, 0.299),
+				Vector2(0.032, 0.32), Vector2(0.047, 0.35), Vector2(0.044, 0.434), Vector2(0, 0.434)],
+				[BARK, BARK, WOOD, OldStandardsStand.WOOD, WOOD, WOOD, CLAY, HONEY, WOOD, BARK, BARK],
+				Vector3(x, 0, z), Vector3.ZERO, 8)
+	k.box(Vector3(0.717, 0.086, 0.418), BARK, Vector3(0, 0.401, 0), Vector3.ZERO, 0.054)
+	k.box(Vector3(0.8, 0.058, 0.5), WOOD, Vector3(0, 0.458, 0), Vector3.ZERO, 0.06)
+	k.box(Vector3(0.711, 0.016, 0.423), OldStandardsStand.CLOTH, Vector3(-0.006, 0.491, 0), Vector3.ZERO, 0.038)
+	k.box(Vector3(0.698, 0.012, 0.402), PLUM, Vector3(0, 0.499, 0.016), Vector3.ZERO, 0.033)
+	var rows: Array[PackedVector3Array] = []
+	var hem: Array[Vector3] = []
+	for fold: Vector3 in [Vector3(0, 0.501, 0.187), Vector3(0, 0.508, 0.227), Vector3(0, 0.492, 0.252),
+			Vector3(0.2, 0.458, 0.256), Vector3(0.7, 0.414, 0.258), Vector3(0.85, 0.402, 0.258), Vector3(1, 0.39, 0.258)]:
+		var row := PackedVector3Array()
+		for j: int in 17:
+			var u := (j - 8) / 8.0
+			var p := Vector3(0.338 * u, fold.y + fold.x * (0.047 * u * u + 0.008 * sin(14 * u)),
+				fold.z + fold.x * 0.006 * cos(14 * u))
+			row.append(p)
+			if fold.x == 1.0:
+				hem.append(p)
+		rows.append(row)
+	k.skin(rows, [PLUM, PLUM.lightened(0.12), PLUM, PLUM, HONEY, PLUM], false, RoundKit.MATTE, false, true)
+	k.tube(hem, 0.005, OldStandardsStand.CLOTH, 5)
+
+
+static func _plate(k: RoundKit) -> void:
+	k.lathe([Vector2.ZERO, Vector2(0.09, 0), Vector2(0.114, 0.012), Vector2(0.112, 0.028),
+		Vector2(0.1, 0.034), Vector2(0.09, 0.029), Vector2(0.081, 0.036), Vector2(0.076, 0.027),
+		Vector2(0.07, 0.025), Vector2(0, 0.025)], [INK, INK, PLUM, PLUM.lightened(0.14), PLUM,
+		OldStandardsStand.BRASS, HONEY, WOOD, HONEY], Vector3.ZERO, Vector3.ZERO, 16)
+
+
+static func _mass(k: RoundKit) -> void:
+	var gold := OldStandardsStand.BRASS
+	var shine := Color("#ffdd8d")
+	k.lathe([Vector2.ZERO, Vector2(0.066, 0), Vector2(0.073, 0.008), Vector2(0.073, 0.022),
+		Vector2(0.065, 0.03), Vector2(0.058, 0.046), Vector2(0.069, 0.079), Vector2(0.07, 0.095),
+		Vector2(0.064, 0.102), Vector2(0.028, 0.109), Vector2(0.022, 0.12), Vector2(0.037, 0.128),
+		Vector2(0.039, 0.143), Vector2(0.031, 0.152), Vector2(0, 0.155)],
+		[BARK, gold, HONEY, shine, gold.darkened(0.22), gold, HONEY, shine, gold, WOOD, gold, gold, shine, HONEY])
+
+
+static func _felt_case(k: RoundKit) -> void:
+	k.box(Vector3(0.218, 0.027, 0.134), BARK, Vector3(0, 0.009, 0), Vector3.ZERO, 0.023)
+	k.box(Vector3(0.197, 0.012, 0.112), PLUM, Vector3(0, 0.021, 0), Vector3.ZERO, 0.019)
+	for side: int in [-1, 1]:
+		var z := 0.043 * side
+		k.tube([Vector3(-0.092, 0.027, -0.003 * side), Vector3(-0.09, 0.027, z * 0.75), Vector3(-0.075, 0.027, z),
+			Vector3(0.075, 0.027, z), Vector3(0.09, 0.027, z * 0.75), Vector3(0.092, 0.027, -0.003 * side)],
+			0.011, PLUM.lightened(0.15), 6)
+	k.rod(Vector3(-0.093, 0.026, -0.062), Vector3(0.093, 0.026, -0.062), 0.008, HONEY)
+	k.frame = RoundKit.pose(Vector3(0, 0.026, -0.062), Vector3(62, 0, 0))
+	k.box(Vector3(0.218, 0.019, 0.134), WOOD, Vector3(0, 0, -0.064), Vector3.ZERO, 0.023)
+	k.box(Vector3(0.193, 0.014, 0.106), PLUM, Vector3(0, 0.009, -0.064), Vector3.ZERO, 0.018)
+
+
+static func _block(k: RoundKit) -> void:
+	k.box(Vector3(0.16, 0.08, 0.06), OldStandardsStand.STEEL.lightened(0.55), Vector3.UP * 0.04, Vector3.ZERO, 0.003, 0.002)
+
+
+static func _roll(k: RoundKit) -> void:
+	k.box(Vector3(0.106, 0.026, 0.372), OldStandardsStand.CLOTH, Vector3.UP * 0.012, Vector3.ZERO, 0.041)
+	for x: float in [-0.028, 0.028]:
+		k.rod(Vector3(x, 0.023, -0.159), Vector3(x, 0.023, 0.159), 0.018, PLUM)
+
+
+static func _thermometer(k: RoundKit) -> void:
+	var red := Color("#db493a")
+	k.rod(Vector3(0, 0, -0.16), Vector3(0, 0, 0.14), 0.008, CREAM)
+	k.rod(Vector3(0, 0.007, -0.04), Vector3(0, 0.007, 0.15), 0.004, red, 6)
+	k.ball(Vector3(0.026, 0.026, 0.041), red, Vector3(0, 0, 0.146), Vector3.ZERO, 8)
+	for i: int in 8:
+		var z := -0.124 + 0.031 * i
+		k.rod(Vector3(-0.009, 0.009, z), Vector3(-0.002, 0.009, z), 0.0025, INK, 4)
+	k.lathe([Vector2(0, -0.17), Vector2(0.014, -0.164), Vector2(0.014, 0.115),
+		Vector2(0.018, 0.14), Vector2(0.016, 0.161), Vector2(0, 0.172)],
+		[Color(OldStandardsStand.GLASS, 0.32)], Vector3.ZERO, FACE, 10, RoundKit.GLASS)
