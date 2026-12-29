@@ -174,6 +174,79 @@ func test_each_job_through_the_host_on_foot_and_aboard() -> String:
 	return _end()
 
 
+func test_only_an_accepted_walk_out_of_camp_wakes_the_sleeper() -> String:
+	_start()
+	var beds: Node = preload("res://scripts/autoload/CoopBeds.gd").new()
+	var clock: Node = preload("res://scripts/autoload/GameClock.gd").new()
+	beds.start(crew.session, clock)
+	farm.recall_beds = beds
+	_park(WATER, 0, FAR)
+	farm.camps_open.append(WATER)
+	farm.camp_supplies = 2
+	var at: Vector3 = Camp.position(WATER)
+	var away: Vector3 = at + Vector3.LEFT * (Camp.REACH_M + 0.5)
+	var tag: String = crew.zone_tag(WATER, 0)
+	var problem: String = ""
+	for who: String in [HOST, FRIEND]:
+		_stand(at, who)
+		if farm.go_to_bed(who) != "" or not farm.is_camping(who):
+			problem = "Could not sleep at the camp."
+			break
+		var held: int = farm.camp_supplies
+		if who == HOST:
+			crew.moved(away, 0.0, 4.0)
+		else:
+			crew._on_walked(who, [away.x, 5.0, away.z, 0.0, 4.0, tag])
+			if not farm.is_camping(who):
+				problem = "A rejected pose got the guest up."
+				break
+			crew._on_walked(who, [away.x, 0.0, away.z, 0.0, 4.0, tag])
+		if farm.is_camping(who) or not who in beds.still_up():
+			problem = "The day must wait for %s after walking away." % who
+			break
+		_stand(at, who)
+		if farm.go_to_bed(who) != "" or farm.camp_supplies != held or not farm.is_camping(who):
+			problem = "Walking back to bed must be free."
+			break
+		farm.get_up(who)
+	farm.recall_beds = null
+	beds.free()
+	clock.free()
+	return _end(problem)
+
+
+func test_ice_entry_carries_the_lost_last_step_and_allows_a_room_action() -> String:
+	_start()
+	_park(ICE, 0, FAR)
+	var hatch: Vector3 = IceCrawl.hub_position()
+	var outside: Vector3 = hatch + Vector3.LEFT * (ZoneDepth.REACH_M + 0.5)
+	_stand(outside)
+	var area: WalkArea = WalkArea.get_area(IceCrawl.ID)
+	var spawn: Vector3 = area.cell_to_world(area.spawn_cell)
+	crew._on_walked(FRIEND, [outside.x, 0.0, outside.z, 0.0, 0.0, crew.ICE_ENTRY], 1000)
+	if crew.is_in_area(FRIEND):
+		return _end("A request from too far away entered the maze.")
+	var guest: Node = _sessions[1]
+	var copy: Node = guest.commands.state
+	copy.rover_zone = ICE
+	copy.player_places[FRIEND] = [ICE, 0]
+	var walkers: Node = preload("res://scripts/autoload/CoopWalkers.gd").new()
+	walkers.start(guest, copy, farm.rovers_node)
+	walkers.went_out(hatch.x, hatch.z)
+	walkers.asking = true
+	walkers.ask_ice_entry()
+	var entered: bool = _until(func() -> bool: return crew.is_in_area(FRIEND, area.id))
+	var now: int = Time.get_ticks_msec()
+	crew.tick(now)
+	var confirmed: bool = _until(func() -> bool: return walkers.ice_admitted)
+	walkers.free()
+	if not entered or not confirmed or crew.spot(crew.in_area[FRIEND].pose) != spawn:
+		return _end("The hatch step must put the guest at the maze entrance.")
+	var heater: Vector3 = area.cell_to_world(area.piece_in("heater").cell)
+	crew._on_walked(FRIEND, [heater.x, heater.y, heater.z, 0.0, 0.0, area.id], now + 4000)
+	return _end(commands.execute(FRIEND, &"use_walk_piece", [area.id, "heater", ""]))
+
+
 func test_guest_crawl_poses_and_return() -> String:
 	_start()
 	for zone: String in [WATER, ICE]:

@@ -619,6 +619,53 @@ func _terminal_pose() -> Vector3:
 	return Vector3(Shuttle.TERMINAL_AT.x, 0.5, Shuttle.TERMINAL_AT.y)
 
 
+func test_two_separate_bookings_stock_both_travellers() -> String:
+	var gs: GameStateScript = _state()
+	var total: int = _total(gs)
+	var first: String = _book(gs, _open_day())
+	var players: Array[String] = CoopSession.players.duplicate()
+	CoopSession.players.assign([HOST, GUEST])
+	CoopWalkers.stand(GUEST, _terminal_pose())
+	var saved: Array = [GameState.shuttle_trips, GameState.camp_supplies, GameState._campers]
+	GameState.shuttle_trips = gs.shuttle_trips
+	GameState.camp_supplies = gs.camp_supplies
+	GameState._campers = {}
+	var quote: Dictionary = ShuttleUI.haul_view(PLACE, GameClock.elapsed_days, 1)
+	var expected: Dictionary = Shuttle.haul_cost(PLACE, 1, 0, GameState.skill_perk("shuttle_fare", GameState.local_player_id))
+	GameState.shuttle_trips = saved[0]
+	GameState.camp_supplies = saved[1]
+	GameState._campers = saved[2]
+	var second: String = gs.book_long_haul(PLACE, [GUEST], total, GUEST)
+	var problem: String = ""
+	if quote.total != expected.total:
+		problem = "The terminal offered supplies already owed to the first traveller."
+	elif first != "" or second != "" or gs.credits != 5000 - 2 * total or gs.camp_supplies != 2 * Shuttle.haul_nights(PLACE):
+		problem = "Both bookings need their own supplies: '%s', '%s', %d left." % [first, second, gs.camp_supplies]
+	else:
+		gs.camp_supplies += 1
+		gs._camp_night(HOST, Camp.EXPEDITION_NIGHT_COUNT, false, true)
+		if gs.free_haul_supplies(GameClock.elapsed_days) != 1:
+			problem = "A paid night must leave the spare supply free."
+		gs.shuttle_trips[GUEST].ends_at = floorf(GameClock.elapsed_days) + 1.0
+		if gs.free_haul_supplies(GameClock.elapsed_days) != Shuttle.haul_nights(PLACE):
+			problem = "An early return must release the later nights."
+	_done(gs)
+	CoopSession.players.assign(players)
+	return problem
+
+
+func test_disconnected_crews_cannot_push_the_stock_past_the_save_limit() -> String:
+	var gs: GameStateScript = _state()
+	var at: float = _open_day()
+	gs.camp_supplies = Camp.HELD_MOST
+	for index: int in Camp.HELD_MOST:
+		gs.shuttle_trips["player_%d" % (index + 2)] = {"moon": PLACE, "ends_at": floorf(at) + 1.0, "expedition": true}
+	var problem: String = _book(gs, at, int(Shuttle.haul_cost(PLACE, 1, 0).total))
+	var safe: bool = problem != "" and gs.camp_supplies == Camp.HELD_MOST and gs.credits == 5000 and not gs.shuttle_trips.has(HOST)
+	_done(gs)
+	return "" if safe else "A booking must leave a supply count the farm can save."
+
+
 func test_a_party_of_two_is_charged_and_both_get_rows_and_one_away_refuses_it() -> String:
 	var problems: Array[String] = []
 	var gs: GameStateScript = _state()

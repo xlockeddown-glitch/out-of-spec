@@ -271,6 +271,40 @@ func test_cool_hand_and_a_hot_step() -> String:
 	return _end()
 
 
+func test_vent_command_before_the_guest_step_retries_while_still_hot() -> String:
+	var scene_test := preload("res://tests/test_tunnel_walk_scene.gd").new()
+	var screen: Node = await scene_test._open(1)
+	screen.set_process(false)
+	_start()
+	farm.rover_zone = ZONE
+	farm.rover_depth = 1
+	farm.player_places[FRIEND] = [ZONE, 1]
+	var vent: Dictionary = screen._vents[0]
+	var at: Vector3 = TunnelRock.at(vent.cell)
+	while not ZoneHazards.is_hot(vent, GameClock.elapsed_days):
+		GameClock.elapsed_days += 1.0 / 1440.0
+	_stand(at + Vector3.BACK * TunnelRock.CELL_M, FRIEND)
+	var answers: Array = []
+	FarmCommands.guest = true
+	FarmCommands.remote = func(action: StringName, args: Array) -> String:
+		FarmCommands.guest = false
+		var reply: String = commands.execute(FRIEND, action, args)
+		FarmCommands.guest = true
+		answers.append(reply)
+		return reply
+	var pose: Array = [at.x, 0.0, at.z, 0.0, 0.0]
+	CoopWalkers._put_in_zone(HOST, ZONE, 1, pose)
+	screen._watch_vents(true)
+	crew._on_walked(FRIEND, pose + [crew.zone_tag(ZONE, 1)])
+	await scene_test._tree().create_timer(0.25).timeout
+	CoopWalkers._put_in_zone(HOST, ZONE, 1, pose)
+	screen._watch_vents(true)
+	var hit: bool = farm.zone_heat_trip and farm.tunnel_actor(FRIEND) != at
+	FarmCommands.guest = false
+	var problem: String = "" if hit and answers == ["You are clear of that vent.", ""] else "Missed the delayed vent step: %s" % [answers]
+	return scene_test._finish(_end(problem))
+
+
 func test_real_walking_scene_and_controller() -> String:
 	var saved: Dictionary = SaveGame.snapshot()
 	var tree: SceneTree = Engine.get_main_loop()

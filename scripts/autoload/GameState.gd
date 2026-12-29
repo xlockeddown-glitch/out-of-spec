@@ -1053,7 +1053,7 @@ var pump_owned: bool = false
 var camps_open: Array[String] = []
 ## Nights of camp supplies the farm holds, bought at a camp hub and used up by a night there, saved.
 var camp_supplies: int = 0
-## Host only: the players put to bed at a camp tonight (the day clears it). Not saved: a night is not.
+## Paid camp nights until dawn. CoopBeds alone says who is still in bed.
 var _campers: Dictionary = {}
 ## Host only: the players dozing in the elevator car (ElevatorTop), till they get up or the day turns. Not
 ## in _campers: a mark left there is a camp night already paid for.
@@ -2374,6 +2374,9 @@ const NOT_SAVED: Array[String] = [
 ## The whole farm as plain data (numbers, strings, arrays, dictionaries,
 ## Vector3i, Transform3D). It is a copy: later play doesn't change it.
 func farm_to_dict() -> Dictionary:
+	# Closing can save before the session ends. Guests reopen at the hub, so their
+	# last stretch below must already be in the dose and the instrument reading.
+	_fold_guest_doses()
 	var out: Dictionary = saved_to_dict(SAVED_FIELDS + SAVED_LATER)
 	# A save cannot resume the warning. Loading it should be like leaving before the cue.
 	for who: String in _taming:
@@ -4591,7 +4594,7 @@ func _go_to_camp_bed(player_id: String, zone: String) -> String:
 		return "The clock is paused."
 	# Paid for tonight already (kept until the day starts): waking and lying down again
 	# at the camp costs no second supply and counts no second night.
-	var paid: bool = _campers.has(player_id)
+	var paid: bool = camp_paid(player_id)
 	if paid and player_id in _beds().in_bed:
 		return ""
 	var why: String = camp_problem(player_id, zone, paid)
@@ -4639,7 +4642,7 @@ func _go_to_moon_camp_bed(player_id: String, moon: String) -> String:
 		return "Only the host's farm can end the day."
 	if GameClock.paused:
 		return "The clock is paused."
-	var paid: bool = _campers.has(player_id)
+	var paid: bool = camp_paid(player_id)
 	if paid and player_id in _beds().in_bed:
 		return ""
 	var why: String = Camp.moon_sleep_problem(moon, camps_open.has(moon), Shuttle.is_expedition(shuttle_trips.get(player_id, {})), maxi(camp_supplies, 1 if paid else 0))
@@ -4667,6 +4670,10 @@ func camp_scene_open(scene_path: String) -> bool:
 ## The player is asleep at a camp or in the elevator car tonight: the recall does not warn or carry them out.
 func is_camping(player_id: String) -> bool:
 	return (_campers.has(player_id) or _car_sleepers.has(player_id)) and player_id in _beds().in_bed
+
+
+func camp_paid(player_id: String) -> bool:
+	return _campers.has(player_id)
 
 
 ## Host: the farm opens the camp of `zone` (a quest does, Camp). Returns "" or why not.
@@ -8789,6 +8796,18 @@ func _haul_hub_ready(place: String) -> bool:
 	return Shuttle.is_long_haul(place) and ZoneData.is_playable(StringName(place))
 
 
+## A booked traveller still needs one supply per morning until landing, even
+## while disconnected. Tonight's may already have come out of the shared stock.
+func free_haul_supplies(elapsed_days: float) -> int:
+	var held: int = camp_supplies
+	for who: String in shuttle_trips:
+		var trip: Dictionary = shuttle_trips[who]
+		if Shuttle.is_long_haul(trip.moon):
+			var nights: int = floori(trip.ends_at) - floori(elapsed_days)
+			held -= maxi(0, nights - int(camp_paid(who)))
+	return maxi(held, 0)
+
+
 ## Host: books a long haul to `place` (the belt or the outer moons) for the party at the pad's
 ## terminal. The day trip's party rules (_booking_problem), then Shuttle.haul_problem's reasons
 ## in their order (the window, the permit, the wallet, and no hub: refused while the zone has
@@ -8810,11 +8829,15 @@ func book_long_haul(place: String, party_ids: Array, shown_total: int, player_id
 			return Shuttle.text("haul_already_text")
 	var permit: String = "expedition_permit"
 	var rate: float = skill_perk("shuttle_fare", id)
+	var held: int = free_haul_supplies(GameClock.elapsed_days)
 	var reason: String = Shuttle.haul_problem(place, lab_level(), shuttle_licensed, credits, party.size(), GameClock.elapsed_days,
-		_haul_hub_ready(place), lab_gate_level(permit), lab_gate_open(permit), camp_supplies, rate)
+		_haul_hub_ready(place), lab_gate_level(permit), lab_gate_open(permit), held, rate)
 	if reason != "":
 		return reason
-	var cost: Dictionary = Shuttle.haul_cost(place, party.size(), camp_supplies, rate)
+	var cost: Dictionary = Shuttle.haul_cost(place, party.size(), held, rate)
+	reason = Shuttle.haul_stock_problem(camp_supplies, cost)
+	if reason != "":
+		return reason
 	if shown_total != int(cost["total"]):
 		return Shuttle.text("expedition_changed_text") % SP811.integer(int(cost["total"]))
 	add_credits(-int(cost["total"]))
@@ -11317,13 +11340,16 @@ func forget_place(player_id: String) -> void:
 	dome_on_foot.erase(player_id)
 	_in_transit.erase(player_id)
 	_belt_miss_at.erase(player_id)
-	if _debris_judged.erase(player_id):
+	var keep_haul: bool = _haul_row_stays(player_id)
+	if not keep_haul and _debris_judged.erase(player_id):
 		debris_judged_changed.emit()
 	_track_cold(player_id, was)
 	if not FarmCommands.guest and bad_air_until.erase(player_id):
 		mine_changed.emit()
 	_coffee_forget(player_id)
-	_campers.erase(player_id)  # a camper who drops is out of bed (CoopBeds drops them too)
+	# CoopBeds drops the sleeper. On a continuing haul their receipt lasts until dawn.
+	if not keep_haul:
+		_campers.erase(player_id)
 	forget_car_bed(player_id)
 	_console_arrivals.erase(player_id)
 	_trip_players.erase(player_id)
@@ -11336,7 +11362,7 @@ func forget_place(player_id: String) -> void:
 	# is not the farm's rover, so nothing is sent home.
 	# A long haul is kept: the traveller who drops is still away, and has no free way home by
 	# disconnecting (let_in_guest puts them back in the camp).
-	if not FarmCommands.guest and shuttle_trips.has(player_id) and not _haul_row_stays(player_id):
+	if not FarmCommands.guest and shuttle_trips.has(player_id) and not keep_haul:
 		shuttle_trips.erase(player_id)
 		badge_dose.erase(player_id)
 		shuttle_trips_changed.emit()
@@ -11351,9 +11377,17 @@ func forget_place(player_id: String) -> void:
 		bring_rover_home()
 
 
+func _fold_guest_doses() -> void:
+	if not FarmCommands.guest:
+		for who: String in player_places:
+			if who != local_player_id:
+				_fold_moon_dose(who, ZonePresence.FARM, 0)
+
+
 ## A session starting or ending: only this screen's own player is known. A host whose
 ## session ends with the last one on the trip gone sends the rover home.
 func clear_other_places() -> void:
+	_fold_guest_doses()
 	_clear_visits("" if FarmCommands.guest else local_player_id)
 	var mine: Variant = player_places.get(local_player_id)
 	var my_transit: Variant = _in_transit.get(local_player_id)
@@ -16820,6 +16854,9 @@ func shut_valve(seal_id: String, layout_day: int, player_id: String = "") -> Str
 	return ""
 
 
+const VENT_CLEAR: String = "You are clear of that vent."
+
+
 ## Host: the rover is in a vent's cell (Lava Tubes, depths 1 to 3), for the player there.
 ## `player_id` is filled in from the connection (FarmCommands). Returns "" or why not.
 ## The host decides from its own state: the player is at that depth, the vent is one
@@ -16840,7 +16877,7 @@ func enter_vent(vent_id: String, layout_day: int, player_id: String = "") -> Str
 		var vent: Dictionary = ZoneHazards.vent_in(vents, vent_id)
 		var at: Variant = tunnel_actor(player_id)  # honours the told pose and the drive lease
 		if at != null and _walkers().is_in_zone(player_id) and ZoneHazards.cell_of(at) != vent.cell:
-			return "You are clear of that vent."
+			return VENT_CLEAR
 		reason = ZoneHazards.reach_problem(TunnelRock.at_in(today["grid"], vent["cell"]), rover_zone, at != null, at if at != null else Vector3.ZERO)
 	if reason != "":
 		return reason

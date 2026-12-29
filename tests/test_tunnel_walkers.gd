@@ -508,6 +508,60 @@ func test_a_burst_cannot_cross_a_rock_wall_between_floor_cells() -> String:
 	return _end_with("" if _at(mine, "player_2") == at else "A walk cannot cross rock to another floor cell")
 
 
+func test_lost_steps_round_a_hall_block_correct_the_guest_inside_snap_range() -> String:
+	var all: Array = _pair()
+	var mine: Node = all[2]
+	var theirs: Node = all[3]
+	var who: String = "player_2"
+	var zone: String = OlympusDepth.ZONE
+	var centre: Vector3 = OlympusLook.hub_blocks(mine.farm.world_seed)[0].at
+	var at: Vector3 = centre + Vector3.LEFT * 4.5
+	var across: Vector3 = centre + Vector3.RIGHT * 4.5
+	for walkers: Node in [mine, theirs]:
+		walkers.farm.rover_zone = zone
+		walkers.farm.player_places[who] = [zone, 0]
+		walkers._put_in_zone(who, zone, 0, [at.x, 0.0, at.z, 0.0, 0.0])
+	if not mine._zone_floor(across, Walker.RADIUS_M) or at.distance_to(across) >= WalkersScript.SNAP_M:
+		return _end_with("Need a nearby landing on the far side of the block.")
+	theirs.in_zone[who].pose = [across.x, 0.0, across.z, 0.0, 0.0]
+	mine._on_walked(who, theirs.pose_of(who) + [WalkersScript.zone_tag(zone, 0)], 3000)
+	if _at(mine, who) != at:
+		return _end_with("The host allowed a straight step through the block.")
+	mine.tick(3100)
+	if not _until(func() -> bool: return theirs.is_in_zone(who) and _at(theirs, who) == at):
+		return _end_with("Even inside snap range the guest must take the refused step back.")
+	return _end_with("")
+
+
+func test_a_lost_exit_is_repeated_while_the_roster_still_shows_the_crawl() -> String:
+	var all: Array = _pair()
+	var guest: Node = all[1]
+	var mine: Node = all[2]
+	var theirs: Node = all[3]
+	var who: String = "player_2"
+	var hatch: Vector3 = LavaCrawl.hub_position()
+	var area: WalkArea = WalkArea.get_area(LavaCrawl.ID)
+	var spawn: Vector3 = area.cell_to_world(area.spawn_cell)
+	var pose: Array = [spawn.x, spawn.y, spawn.z, 0.0, 0.0]
+	for walkers: Node in [mine, theirs]:
+		_below(walkers.farm, 0, hatch + Vector3.LEFT * 20.0)
+		walkers._put_in_zone(who, ZONE, 0, _step(hatch).slice(0, 5))
+		walkers.enter_area(who, area.id, pose)
+	guest._accepted = false  # drop just the climb out
+	theirs.leave_area(who)
+	guest._accepted = true
+	theirs.back_from_hatch(who)
+	mine._on_walked(who, _step(hatch))
+	var now: int = Time.get_ticks_msec() + WalkersScript.GRACE_MS + 1
+	theirs._on_told({who: pose + [area.id]}, now)
+	if not theirs.is_in_zone(who) or _at(theirs, who) != hatch:
+		return _end_with("A stale roster put the guest back aboard.")
+	if not _until(func() -> bool: return mine.is_in_zone(who)):
+		return _end_with("The host never heard the second exit.")
+	theirs._on_told({who: _step(_at(mine, who))}, now + 100)
+	return _end_with("" if theirs.is_in_zone(who) and _at(theirs, who) == hatch else "Lost the walker on return.")
+
+
 func test_the_guest_prunes_its_own_departure_and_a_new_day() -> String:
 	var all: Array = _pair()
 	var theirs: Node = all[3]

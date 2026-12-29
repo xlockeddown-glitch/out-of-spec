@@ -561,6 +561,27 @@ func test_debris_judgments_prune_at_day_start_and_on_departure() -> String:
 	)
 
 
+func test_a_guest_returning_to_a_claim_during_the_pass_takes_one_knock() -> String:
+	return _with_claims(func(farm: GameStateScript, commands: Node) -> String:
+		GameClock.elapsed_days = 6.255
+		var probe: DriftingSensor = _service(farm, "soil_probe")
+		var scale: DriftingSensor = _service(farm, "field_hanging_scale")
+		var problem: String = _to_depth(farm, commands, OTHER, 1)
+		if problem != "":
+			return problem
+		var before: Array = [probe.error, scale.error]
+		farm._judge_debris(0.002)
+		var after: Array = [probe.error, scale.error]
+		farm.forget_place(OTHER)
+		farm._restore_trip_on_return(OTHER)
+		if before == after or commands.execute(OTHER, &"change_belt_depth", [1]) != "":
+			return "The guest needs a first hit and a way back into the claim."
+		GameClock.elapsed_days += 0.0001
+		farm._judge_debris(0.0001)
+		return "" if [probe.error, scale.error] == after else "One pass hit a returning guest twice."
+	)
+
+
 func test_reloading_inside_a_judged_pass_does_not_apply_a_second_knock() -> String:
 	return _with_claims(func(farm: GameStateScript, commands: Node) -> String:
 		GameClock.elapsed_days = 6.255

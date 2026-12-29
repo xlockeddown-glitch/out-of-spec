@@ -521,6 +521,54 @@ func test_a_guest_who_drops_while_camped_is_forgotten() -> String:
 	return problem
 
 
+func test_a_guest_back_on_the_same_haul_keeps_tonights_supply() -> String:
+	return _camp_farm(true, func(gs: GameStateScript, beds: Node, clock: Node) -> String:
+		gs.camps_open.append(Shuttle.BELT)
+		gs.camp_supplies = 2
+		for who: String in [HOST, GUEST]:
+			gs.shuttle_trips[who] = {"moon": Shuttle.BELT, "expedition": true, "ends_at": GameClock.elapsed_days + 2.0}
+			gs._restore_trip_on_return(who)
+		if gs.go_to_bed(GUEST) != "":
+			return "The guest could not camp."
+		gs.forget_place(GUEST)
+		beds.session.players.erase(GUEST)
+		beds._look()
+		beds.session.players.append(GUEST)
+		gs._restore_trip_on_return(GUEST)
+		if gs.is_camping(GUEST) or gs.go_to_bed(GUEST) != "" or not gs.is_camping(GUEST):
+			return "The guest must come back awake and be able to lie down."
+		if gs.camp_supplies != 1 or gs.action_count(Camp.EXPEDITION_NIGHT_COUNT, GUEST) != 1:
+			return "The same night cost or counted twice."
+		if gs.go_to_bed(HOST) != "" or clock.elapsed_days != 1.0 or gs.camp_supplies != 0:
+			return "The last supply must get the host to morning."
+		return "")
+
+
+func test_camp_interact_after_the_last_supply_sleeps_again() -> String:
+	return _camp_farm(true, func(gs: GameStateScript, beds: Node, _clock: Node) -> String:
+		_hub(gs, [HOST], Camp.position(ZONE))
+		var screen: Node = preload("res://scripts/basalt_tunnels.gd").new()
+		var saved: Array = [FarmCommands.state, GameState.camp_supplies, GameState._campers, GameState.player_places, CoopBeds.in_bed.duplicate()]
+		FarmCommands.state = gs
+		GameState._campers = {}
+		var verbs: Array[String] = []
+		for press: int in 3:
+			GameState.camp_supplies = gs.camp_supplies
+			FarmSync._follow_places(FarmSync.clock(gs), GameState)
+			CoopBeds.in_bed.assign(beds.in_bed)
+			verbs.append(screen._hub_verb({"kind": screen.CAMP}))
+			screen._use_camp()
+		FarmCommands.state = saved[0]
+		GameState.camp_supplies = saved[1]
+		GameState._campers = saved[2]
+		GameState.player_places = saved[3]
+		CoopBeds.in_bed.assign(saved[4])
+		screen.free()
+		if verbs != ["Sleep", "Get up", "Sleep"] or not gs.is_camping(HOST) or gs.credits != 500 or gs.camp_supplies != 0:
+			return "The camp must offer the paid bed again: %s" % [verbs]
+		return "")
+
+
 func test_the_protocol_is_38() -> String:
 	return "" if CoopSession.PROTOCOL == ProtocolPin.EXPECTED else "PROTOCOL is %d, not %d." % [CoopSession.PROTOCOL, ProtocolPin.EXPECTED]
 
