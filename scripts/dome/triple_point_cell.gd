@@ -9,7 +9,7 @@ signal inspected(text: String)
 
 const PLANK_SIZE: Vector3 = Vector3(0.5, 0.05, 0.3)
 const CELL_SIZE: Vector3 = Vector3(0.12, 0.2, 0.12)
-const PLAQUE_SIZE: Vector3 = Vector3(0.3, 0.08, 0.02)
+const PLAQUE_SIZE: Vector3 = Vector3(0.48, 0.11, 0.02)
 const GLASS_COLOUR := Color(0.7, 0.9, 1.0, 0.6)
 ## [PLACEHOLDER] What the interact key does at the cell, for the "[E] verb" prompt.
 const VERB: String = "Look"
@@ -36,10 +36,14 @@ func refresh() -> void:
 	DomeTableArt.cell(self)
 	var text := Label3D.new()
 	text.name = "PlaqueText"
-	text.text = Shuttle.text("prestige_cell_plaque")
-	text.pixel_size = 0.0015
-	text.font_size = 32
-	text.position = Vector3(0.0, -CELL_SIZE.y / 2.0 - PLANK_SIZE.y - 0.04, 0.135)
+	# Two lines, so that all of it fits on the plate.
+	text.text = Shuttle.text("prestige_cell_plaque").replace(": ", "\n")
+	text.pixel_size = 0.001
+	text.font_size = 31
+	text.line_spacing = -6.0
+	text.outline_size = 0
+	text.modulate = DomeTableArt.CREAM
+	text.position = Vector3(0.0, -CELL_SIZE.y / 2.0 - PLANK_SIZE.y - PLAQUE_SIZE.y / 2.0, 0.135)
 	add_child(text)
 	var click := Clickable.new()
 	_click = click

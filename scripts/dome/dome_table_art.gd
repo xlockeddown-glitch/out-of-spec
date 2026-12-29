@@ -228,7 +228,15 @@ static func _felt_case(k: RoundKit) -> void:
 
 
 static func _block(k: RoundKit) -> void:
-	k.box(Vector3(0.16, 0.08, 0.06), OldStandardsStand.STEEL.lightened(0.55), Vector3.UP * 0.04, Vector3.ZERO, 0.003, 0.002)
+	k.box(Vector3(0.16, 0.08, 0.06), OldStandardsStand.STEEL.lightened(0.55), Vector3.UP * 0.04, Vector3.ZERO, 0.009, 0.008)
+	# Its size, 100, cut into the front face; the marks lie flush in the steel.
+	for bar: Array in [[-0.034, -0.014, -0.034, 0.014], [-0.034, 0.014, -0.041, 0.008]]:
+		k.rod(Vector3(bar[0], 0.04 + bar[1], 0.0285), Vector3(bar[2], 0.04 + bar[3], 0.0285), 0.0024, INK, 5)
+	for x: float in [-0.008, 0.026]:
+		var loop: Array[Vector3] = []
+		for i: int in 11:
+			loop.append(Vector3(x + 0.0105 * sin(TAU * i / 10.0), 0.04 + 0.015 * cos(TAU * i / 10.0), 0.0285))
+		k.tube(loop, 0.0024, INK, 5)
 
 
 static func _roll(k: RoundKit) -> void:
@@ -363,7 +371,7 @@ static func cell(parent: Node3D) -> void:
 	var plank := TriplePointCell.PLANK_SIZE.y
 	RoundKit.node(parent, "Plank", "triple_plank", _plank, Vector3.UP * (bottom - plank * 0.5))
 	_glaze(RoundKit.node(parent, "Cell", "triple_cell", _bulb))
-	RoundKit.node(parent, "Plaque", "triple_enamel", _enamel, Vector3(0, bottom - plank - 0.04, 0.12))
+	RoundKit.node(parent, "Plaque", "triple_enamel", _enamel, Vector3(0, bottom - plank - TriplePointCell.PLAQUE_SIZE.y * 0.5, 0.12))
 
 
 static func _plank(k: RoundKit) -> void:
@@ -376,10 +384,11 @@ static func _plank(k: RoundKit) -> void:
 static func _enamel(k: RoundKit) -> void:
 	var size := TriplePointCell.PLAQUE_SIZE
 	k.box(Vector3(size.x, size.z, size.y), HONEY, Vector3(0, 0, -0.003), FACE, 0.018)
-	k.box(Vector3(0.287, 0.007, 0.068), INK, Vector3(0, 0, 0.0085), FACE, 0.014)
-	for x: float in [-0.129, 0.129]:
-		k.rod(Vector3(x, 0.013, -0.009), Vector3(x, 0.051, -0.009), 0.008, BARK)
-		k.ball(Vector3(0.014, 0.014, 0.01), CREAM, Vector3(x, 0.024, 0.008), Vector3.ZERO, 8)
+	k.box(Vector3(size.x - 0.013, 0.007, size.y - 0.012), INK, Vector3(0, 0, 0.0085), FACE, 0.014)
+	var top := size.y * 0.5
+	for x: float in [0.021 - size.x * 0.5, size.x * 0.5 - 0.021]:
+		k.rod(Vector3(x, top - 0.027, -0.009), Vector3(x, top + 0.011, -0.009), 0.008, BARK)
+		k.ball(Vector3(0.014, 0.014, 0.01), CREAM, Vector3(x, top - 0.016, 0.008), Vector3.ZERO, 8)
 
 
 static func _bulb(k: RoundKit) -> void:

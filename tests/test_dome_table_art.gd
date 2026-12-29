@@ -337,13 +337,36 @@ func test_glass_cell_on_its_plank() -> String:
 		_click(cell, cell._click, Vector3(0.12, 0.2, 0.12), Vector3.ZERO, shown, 8)
 		_drawing(cell, twin, 3000, true)
 		if shown:
-			_size(cell, cell, AABB(Vector3(-0.25, -0.23, -0.15), Vector3(0.5, 0.33, 0.3)))
+			_size(cell, cell, AABB(Vector3(-0.25, -0.26, -0.15), Vector3(0.5, 0.36, 0.3)))
 			_size(cell, cell.get_node("Cell"), AABB(Vector3(-0.06, -0.1, -0.06), Vector3(0.12, 0.2, 0.12)))
 			_size(cell, cell.get_node("Plank"), AABB(Vector3(-0.25, -0.15, -0.15), Vector3(0.5, 0.05, 0.3)))
-			_size(cell, cell.get_node("Plaque"), AABB(Vector3(-0.15, -0.23, 0.11), Vector3(0.3, 0.08, 0.02)))
+			_size(cell, cell.get_node("Plaque"), AABB(Vector3(-0.24, -0.26, 0.11), Vector3(0.48, 0.11, 0.02)))
 			_rests(cell, cell.get_node("Plank"), cell.get_node("Cell"))
-			_label(cell, cell.get_node("PlaqueText"), Vector3(0, -0.19, 0.135))
+			_label(cell, cell.get_node("PlaqueText"), Vector3(0, -0.205, 0.135))
+			var words := (cell.get_node("PlaqueText") as Label3D).get_aabb().size
+			_need(words.x > 0.2 and words.x < TriplePointCell.PLAQUE_SIZE.x - 0.04 and words.y < TriplePointCell.PLAQUE_SIZE.y, "The words run off the plate: %s" % words)
 	cell.free()
 	twin.free()
 	GameState.prestige_cell_owned = owned
 	return "\n".join(_problems)
+
+
+## From the room's own camera, no rib of the vault stands before the glass cell or its plate.
+func test_glass_cell_clear_of_the_ribs() -> String:
+	var dome: Node = (load("res://scenes/dome_interior.tscn") as PackedScene).instantiate()
+	(Engine.get_main_loop() as SceneTree).root.add_child(dome)
+	var lens: Vector3 = (dome.get_node("Camera3D") as Camera3D).global_position
+	var item := dome.get_node("TriplePointCell") as Node3D
+	var problem: String = ""
+	for corner: int in 8:
+		var box := AABB(Vector3(-0.25, -0.26, -0.15), Vector3(0.5, 0.36, 0.3))
+		var at: Vector3 = item.global_transform * box.get_endpoint(corner)
+		if at.z < -3.8:
+			problem = "Sunk in the back wall at %s." % at
+		for rib: float in [-4.0, -2.0, 0.0, 2.0, 4.0]:
+			var seen: Vector3 = lens.lerp(at, minf((lens.z - rib) / (lens.z - at.z), 1.0))
+			# The ribs' inner line is an ellipse, 6.7 m by 5.2 m.
+			if absf(seen.x) > 6.7 * sqrt(1.0 - pow(minf(seen.y / 5.2, 1.0), 2.0)) - 0.05:
+				problem = "Behind the rib at z %.0f: %s." % [rib, at]
+	dome.free()
+	return problem
