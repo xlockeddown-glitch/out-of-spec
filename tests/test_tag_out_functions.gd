@@ -272,6 +272,32 @@ func test_a_tagged_soil_probe_stops_the_crops_and_the_soil_excursions() -> Strin
 	)
 
 
+func test_a_tagged_soil_probe_stops_the_cistern_draw() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		var cell := Vector3i(1, 0, 2)
+		farm.tilled_cells[cell] = true
+		if farm.plant_crop(cell) != "":
+			return "Could not plant."
+		var why := _tag(farm, farm.SOIL_PROBE_ID)
+		if why != "":
+			return why
+		var before := farm.cistern_liters
+		var delta_days := 3.0 / GameClock.HOURS_PER_DAY
+		GameClock.elapsed_days += delta_days
+		farm._on_time_advanced(delta_days)
+		if farm.cistern_liters != before:
+			return "The cistern lost water while the soil probe was tagged."
+		why = _untag(farm, farm.SOIL_PROBE_ID)
+		if why != "":
+			return why
+		GameClock.elapsed_days += delta_days
+		farm._on_time_advanced(delta_days)
+		if not is_equal_approx(farm.cistern_liters, before - 3.0 * farm.CISTERN_DRAW_L_PER_PLOT_HOUR):
+			return "Only the three untagged hours should draw water."
+		return ""
+	)
+
+
 func test_a_tagged_soil_probe_marks_no_crop_down_and_the_sitter_leaves_setpoints() -> String:
 	return _farm(func(farm: GameStateScript) -> String:
 		var cell: Vector3i = Vector3i(1, 0, 2)

@@ -278,6 +278,14 @@ func test_zone_tow_verb_and_subclasses_inherit_empty_handler() -> String:
 		var zone: Node = packed.instantiate()
 		root.add_child(zone)
 		zone.set_process(false)
+		if scene_path == SceneSwitcher.POLAR_SCENE:
+			zone._rover.global_position = PolarDepth.sign_position()
+			GameState.rover_fuel[GameState.TUNNEL_ROVER] = 1.0
+			zone._process(0.016)
+			if zone.verb_target().get("verb") != BasaltScript.VERB_SIGN:
+				problem = "With fuel the Polar notice board should still be readable."
+			GameState.rover_fuel[GameState.TUNNEL_ROVER] = 0.0
+			zone._process(0.016)
 		var target: Dictionary = zone.verb_target()
 		var verb: String = str(target.get("verb", ""))
 		if not verb.begins_with(BasaltScript.VERB_TOW) or not "50 CR" in verb or not "2 ore" in verb:

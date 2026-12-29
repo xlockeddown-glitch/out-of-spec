@@ -48,6 +48,10 @@ static func layout(world_seed: int, depth: int, day: int) -> Dictionary:
 		var at: Vector3 = head + Vector3(1.5, 0.0, 0.0)
 		if index != SLICK_FIND:
 			at = Vector3(float(ZoneDepth.draw(base, 1 + index, 9)) - 4.0, 0.0, 4.5 + float(ZoneDepth.draw(base, 10 + index, 3)))
+			# The camera looks along the diagonal. Separate the boxes across the screen
+			# (x - z) by more than their combined half widths and depths, 2.2 m.
+			if depth == LIFT_DEPTH and absf((at.x - at.z) - (LIFT_AT.x - LIFT_AT.z)) < 2.2:
+				at.x = LIFT_AT.x - 3.0
 		finds.append({ "id": ZoneDepth.find_id(index, depth), "kind": KINDS[index % KINDS.size()], "at": at, "slick": index == SLICK_FIND })
 	return { "depth": depth, "day": day, "foot": foot, "head": head, "finds": finds }
 

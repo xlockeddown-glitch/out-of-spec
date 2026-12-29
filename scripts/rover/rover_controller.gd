@@ -91,9 +91,10 @@ class UplinkCommand:
 	var seed_id: String
 	## Planting offset (set point steps) selected when a TILL was sent.
 	var offset_steps: int
-	## A DIG: the cell lit when the key was pressed (the one it digs) and where the
-	## rover stood, so a small drift keeps the dig and a large one cancels it.
+	## The soil under the rover or the dig in front when the key was pressed.
 	var cell: Vector2i = Vector2i.MAX
+	var had_crop: bool = false
+	## Where the rover stood, so a small drift keeps the dig and a large one cancels it.
 	var origin: Vector3 = Vector3.ZERO
 
 	func _init(p_sent_at: float, p_command: int, p_seed_id: String = "", p_offset_steps: int = 0) -> void:
@@ -181,10 +182,8 @@ var _applied_throttle: float = 0.0
 var _applied_steer: float = 0.0
 var _frames: Array[UplinkFrame] = []
 var _commands: Array[UplinkCommand] = []
-## Seeds selected at each till key press since the last physics tick, so a C
-## pressed before the tick can't change them and no press is lost.
-## Each entry is {"seed": String, "offset": int}.
-var _till_presses: Array[Dictionary] = []
+## Keep the cell and seed from each press until the next physics tick.
+var _till_presses: Array[UplinkCommand] = []
 ## Where the scene puts this rover, for a farm that has not parked it yet.
 var _start_transform: Transform3D
 ## Another player drives, or on a guest nobody does: it shows where it is told.
@@ -395,7 +394,7 @@ func _input(event: InputEvent) -> void:
 	if not is_local_rover():
 		return
 	if event.is_action_pressed(&"rover_till", false) and not input_blocked and not _panel_open() and not CoopWalkers.away_from_own_rover():
-		_till_presses.append({"seed": GameState.current_seed(), "offset": GameState.planting_offset_steps})
+		_till_presses.append(_make_command(Command.TILL))
 
 
 func _physics_process(delta: float) -> void:
@@ -425,7 +424,9 @@ func _physics_process(delta: float) -> void:
 		if flat and (not _was_flat or (throttle != 0.0 and (Input.is_action_just_pressed(&"rover_forward") or Input.is_action_just_pressed(&"rover_reverse")))):
 			fuel_refused.emit(flat_line())
 		_was_flat = flat
-	var moves: bool = CoopRovers.moves_here(rover_id, (throttle != 0.0 and not flat) or (not _following and not is_stopped()))
+	# Only manual motion asks for the wheel. Autopilot must not cancel itself.
+	var rolling: bool = not _following and speed_mps() >= CoopWalkers.STOPPED_MPS
+	var moves: bool = CoopRovers.moves_here(rover_id, (throttle != 0.0 and not flat) or rolling)
 	if moves == _following:
 		_set_following(not moves)
 	if not on_foot:
@@ -465,21 +466,29 @@ func set_rover_id(new_id: String) -> void:
 ## Queue a one-shot command. It executes after the current uplink lag. A TILL
 ## carries `seed_id` and `offset_steps`, or the current ones if no seed is given.
 func queue_command(command: Command, seed_id: String = "", offset_steps: int = 0) -> void:
-	if not is_local_rover() or GameState.rover_is_away(rover_id) or CoopWalkers.away_from_own_rover():
-		return
+	if _can_send_command():
+		_commands.append(_make_command(command, seed_id, offset_steps))
+
+
+func _can_send_command() -> bool:
+	return is_local_rover() and not GameState.rover_is_away(rover_id) and not CoopWalkers.away_from_own_rover()
+
+
+func _make_command(command: Command, seed_id: String = "", offset_steps: int = 0) -> UplinkCommand:
 	if command == Command.TILL and seed_id == "":
 		seed_id = GameState.current_seed()
 		offset_steps = GameState.planting_offset_steps
 	var sent := UplinkCommand.new(_uplink_clock, command, seed_id, offset_steps)
-	if command == Command.PLANT:
+	if command in [Command.PLANT, Command.TILL]:
 		var under: Vector3i = cell_under()
 		sent.cell = Vector2i(under.x, under.z)
+		sent.had_crop = GameState.plantings.has(under)
 	if command == Command.DIG:
 		# The cell in front now, as the outline shows it when nothing is in flight;
 		# with one in flight the outline keeps showing that one until it lands.
 		sent.cell = dig_cell()
 		sent.origin = global_position
-	_commands.append(sent)
+	return sent
 
 
 func get_current_lag() -> float:
@@ -500,7 +509,7 @@ func speed_mps() -> float:
 
 ## True once the rover has braked to a standstill (the field cal pad needs it).
 func is_stopped() -> bool:
-	return speed_mps() < 0.05
+	return speed_mps() < CoopWalkers.STOPPED_MPS and not GameState.is_autopilot_moving(rover_id)
 
 
 ## True when its tank is empty, so it cannot drive.
@@ -574,8 +583,10 @@ func _sample_local_input(throttle: float) -> void:
 	# +steer = left = +yaw about Y.
 	var steer: float = 0.0 if PlaytestNotes.is_typing() or input_blocked or panel_has_stick(get_tree()) else Input.get_axis(&"rover_steer_right", &"rover_steer_left")
 	_frames.append(UplinkFrame.new(_uplink_clock, throttle, steer))
-	for press: Dictionary in _till_presses:
-		queue_command(Command.TILL, str(press["seed"]), int(press["offset"]))
+	if not _till_presses.is_empty() and _can_send_command():
+		for press: UplinkCommand in _till_presses:
+			press.sent_at = _uplink_clock
+			_commands.append(press)
 	_till_presses.clear()
 	if not PlaytestNotes.is_typing() and not input_blocked and not _panel_open() and Input.is_action_just_pressed(&"rover_zero_steering"):
 		queue_command(Command.ZERO_STEERING)
@@ -606,7 +617,11 @@ func _execute(cmd: UplinkCommand) -> void:
 			else:
 				tilled_cell_used.emit(cell, cmd.seed_id, cmd.offset_steps)
 		Command.TILL:
-			_till_under_rover(cmd.seed_id, cmd.offset_steps)
+			var cell: Vector3i = cell_under()
+			if cmd.cell != Vector2i(cell.x, cell.z) or (cmd.had_crop and not GameState.plantings.has(cell)):
+				till_rejected.emit("The spot changed.")
+			else:
+				_till_under_rover(cmd.seed_id, cmd.offset_steps)
 		Command.ZERO_STEERING:
 			_zero_steering()
 		Command.DIG:

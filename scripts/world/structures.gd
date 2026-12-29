@@ -163,7 +163,7 @@ static func afford_problem(cost: Dictionary, stone: int, credits: int) -> String
 	var need_stone: int = int(cost.get("stone", 0))
 	var need_credits: int = int(cost.get("credits", 0))
 	var short_stone: bool = stone < need_stone
-	var short_credits: bool = credits < need_credits
+	var short_credits: bool = need_credits > 0 and credits < need_credits
 	if short_stone and short_credits:
 		return "Needs %d stone and %s CR; carrying %d stone and %s CR." % [need_stone, SP811.integer(need_credits), stone, SP811.integer(credits)]
 	if short_stone:

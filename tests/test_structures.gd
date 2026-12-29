@@ -259,6 +259,12 @@ func test_cost_and_level_gates() -> String:
 	gs.credits = 0
 	if gs.place_structure(_at(open), "fence", 0) == "" or not gs.structures.is_empty():
 		problems.append("No stone must refuse a fence.")
+	gs.stone = 2
+	gs.credits = -1
+	if gs.place_structure(_at(open), "fence", 0) != "" or gs.stone != 0 or gs.credits != -1:
+		problems.append("A fence in debt should take only its two stone.")
+	if gs.structures.has(open):
+		gs.remove_structure(_at(open))
 	gs.stone = 100
 	gs.credits = 500
 	for kind: String in Structures.kinds():

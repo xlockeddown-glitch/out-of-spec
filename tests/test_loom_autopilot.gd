@@ -560,6 +560,36 @@ func test_unknown_rover_route_is_dropped_not_parked() -> String:
 	return problem if problem != "" else back
 
 
+func test_solo_route_prices_and_leaves_from_the_live_tractor() -> String:
+	var held: Dictionary = SaveGame.snapshot()
+	GameClock.elapsed_days = 0.5
+	var rover := RoverController.new()
+	var own: String = GameState.rover_for()
+	rover.rover_id = own
+	GameState.park_rover(own, Transform3D(Basis.IDENTITY, RoverAutopilot.stop_position("crop_fields")))
+	(Engine.get_main_loop() as SceneTree).root.add_child(rover)
+	var start := Vector3(-110.0, 0.05, -4.0)
+	rover.global_position = start
+	var stops: Array[String] = ["crop_fields", "bram_bay"]
+	GameState.get_sensor(GameState.FUEL_GAUGE_ID).error = 0.0
+	GameState.rover_fuel[own] = RoverFuel.DISPLAY_STEP_L  # enough for the loop alone
+	var problem := ""
+	if not GameState.set_rover_route(own, stops).contains("Not enough fuel") or GameState.rover_routes.has(own):
+		problem = "The quote must include the drive back to the field."
+	GameState.rover_fuel[own] = RoverFuel.TANK_L
+	if GameState.set_rover_route(own, stops) != "":
+		problem = "A full tank should cover the approach and the loop."
+	else:
+		rover._physics_process(0.016)
+		GameState.step_autopilot(0.25)
+		var at := GameState.parked_rover_transform(own).origin
+		if not at.is_equal_approx(start + Vector3.RIGHT * RoverAutopilot.SPEED_MPS * 0.25) or GameState.rover_fuel_liters(own) >= RoverFuel.TANK_L:
+			problem = "The route must take a paid first step from the live tractor."
+	rover.free()
+	var back: String = SaveGame.restore(held)
+	return problem if problem != "" else back
+
+
 func test_guest_does_not_step_and_dt_is_clamped() -> String:
 	var held: Dictionary = SaveGame.snapshot()
 	var saved_day: float = GameClock.elapsed_days
@@ -589,6 +619,31 @@ func test_guest_does_not_step_and_dt_is_clamped() -> String:
 			problem = "CoopRovers.tick should clamp dt to 0.25 s (moved %.2f m)." % moved
 		elif CoopRovers.speed(own) != 0.0:
 			problem = "Solo, a routed rover reports no pose speed."
+	if problem == "":
+		var rover := RoverController.new()
+		rover.rover_id = own
+		var at := GameState.parked_rover_transform(own).origin
+		var refusal := CoopWalkers.get_out(GameState.HOST_PLAYER_ID, at.x + 2.0, at.z)
+		if rover.is_stopped() or refusal != RoverController.STOP_FIRST or CoopWalkers.is_out(GameState.HOST_PLAYER_ID):
+			problem = "Both driver and host must refuse to get out during autopilot."
+		rover.free()
+	if problem == "":
+		var tree := Engine.get_main_loop() as SceneTree
+		var paused := tree.paused
+		var pose := GameState.parked_rover_transform(own)
+		var fuel := GameState.rover_fuel_liters(own)
+		var charge := GameState.rover_charge(own)
+		tree.paused = true
+		CoopRovers.tick(62000)
+		CoopRovers.tick(63000)
+		tree.paused = false
+		CoopRovers.tick(70000)
+		if GameState.parked_rover_transform(own) != pose or GameState.rover_fuel_liters(own) != fuel or GameState.rover_charge(own) != charge:
+			problem = "A pause must cost no fuel or charge and leave no time to catch up."
+		CoopRovers.tick(70100)
+		tree.paused = paused
+		if GameState.parked_rover_transform(own) == pose:
+			problem = "The route should move again after the pause."
 	CoopRovers._last_autopilot_ms = saved_ms
 	CoopRovers._drivers = saved_drivers
 	GameClock.elapsed_days = saved_day

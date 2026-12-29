@@ -80,6 +80,52 @@ func test_the_open_floor_has_todays_finds_after_dawn() -> String:
 		return "" if rebuilt and answer == "" else "The new floor must let us take a find: " + answer)
 
 
+
+
+func test_clicking_the_flat_find_cannot_pay_for_the_lift() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var held := SaveGame.snapshot()
+	var depth := MoonCave.local_depth
+	var picking := tree.root.physics_object_picking
+	var paused := GameClock.paused
+	GameClock.paused = true
+	# This draw put the salt at (4, 0, 4.5), behind the broken lift.
+	GameState.set_world_seed(865)
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(76, 10.0)
+	MoonCave.local_depth = MoonDepth.LIFT_DEPTH
+	_arrive(GameState)
+	GameState._set_place(HOST, MOON, MoonDepth.LIFT_DEPTH)
+	GameState.lifts_repaired.erase(MOON)
+	GameState.moon_finds_taken.clear()
+	var cost := MoonDepth.lift_cost()
+	GameState.credits = cost.x
+	GameState.crystal_ore = cost.y
+	var cave := (load(MoonCave.SCENE_PATH) as PackedScene).instantiate() as MoonCave
+	tree.root.add_child(cave)
+	var id := ZoneDepth.find_id(0, MoonDepth.LIFT_DEPTH)
+	var find: Clickable = cave._finds[id]
+	cave.walker.global_position = MoonDepth.LIFT_AT + Vector3.BACK * 2.0
+	cave.camera.global_position = cave.camera._desired_position()
+	await tree.physics_frame
+	await tree.physics_frame
+	var pixel := cave.camera.unproject_position(find.global_position)
+	var origin := cave.camera.project_ray_origin(pixel)
+	var ray := PhysicsRayQueryParameters3D.create(origin, origin + cave.camera.project_ray_normal(pixel) * 100.0, 8)
+	ray.collide_with_areas = true
+	var hit := cave.get_world_3d().direct_space_state.intersect_ray(ray).get("collider") as Clickable
+	if hit != null:
+		hit.activate()
+	var problem := ""
+	if hit != find or id not in GameState.moon_finds_taken_today() or GameState.crystal_ore != cost.y or GameState.is_lift_repaired(MOON, MoonDepth.LIFT_DEPTH):
+		problem = "The camera ray must collect the salt without spending ore on the lift."
+	cave.free()
+	tree.root.physics_object_picking = picking
+	MoonCave.local_depth = depth
+	GameClock.paused = paused
+	var back := SaveGame.restore(held)
+	return problem if problem != "" else back
+
+
 func test_the_host_refuses_extra_args_the_wrong_place_a_missing_find_and_a_duplicate() -> String:
 	return _with_moon(func(farm: GameStateScript, commands: Node) -> String:
 		var day: int = GameClock.get_day_index()

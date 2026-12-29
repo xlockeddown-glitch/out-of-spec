@@ -128,6 +128,34 @@ func test_reach_cover_and_one_payment() -> String:
 		return "")
 
 
+func test_a_well_pad_covers_finds_and_moves_knock_stones() -> String:
+	return _with_farm(func(farm: State, today: Array[Dictionary]) -> String:
+		var find: Dictionary = today.front()
+		var at: Vector2 = find.at
+		var cell0 := Terrain.cell_at(at) - Vector2i.ONE
+		var redraws: Array[String] = []
+		farm.forage_changed.connect(func() -> void: redraws.append("forage"))
+		farm.old_shapes_changed.connect(func() -> void: redraws.append("sand"))
+		farm.well_state = {"stage": "set", "cell0": [cell0.x, cell0.y]}
+		farm.well_changed.emit()
+		if "forage" not in redraws or "sand" not in redraws:
+			return "Putting up a rig must refresh today's visible finds."
+		_stand(farm, at)
+		if OldShapes.open(farm, at) or farm.take_forage(find.id, 3, HOST) == "":
+			return "The rig should cover sand and forage on its pad."
+		farm.well_state = WellRig.clean()
+		var stone := KnockStones.place(farm, 0, 3)
+		if not stone.is_finite():
+			return "Need a stone to build over."
+		cell0 = Terrain.cell_at(stone) - Vector2i.ONE
+		farm.well_state = {"stage": "set", "cell0": [cell0.x, cell0.y]}
+		var moved := KnockStones.place(farm, 0, 3)
+		if moved.is_finite() and WellRig.on_pad(farm.well_state, Terrain.cell_at(moved)):
+			return "A knock stone stayed on the well pad."
+		return ""
+	)
+
+
 func test_frost_waits_for_dusk() -> String:
 	return _with_farm(func(farm: State, today: Array[Dictionary]) -> String:
 		var flower: Dictionary = ZoneDepth.find_in({"finds": today}, "salt_0")

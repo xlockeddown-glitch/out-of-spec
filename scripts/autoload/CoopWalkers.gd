@@ -869,7 +869,7 @@ func get_out(player_id: String, x: float, z: float, now: int = Time.get_ticks_ms
 		return "The rover is not on the farm."
 	if not rovers.driver(rover_id) in ["", player_id]:
 		return "Someone else is driving the rover."
-	if absf(rovers.speed(rover_id)) >= STOPPED_MPS:
+	if absf(rovers.speed(rover_id)) >= STOPPED_MPS or farm.is_autopilot_moving(rover_id):
 		return "Stop the rover first."
 	var at := Vector3(x, 0.0, z)
 	if not at.is_finite() or not _on_land(at):
