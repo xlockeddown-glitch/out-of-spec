@@ -2,7 +2,7 @@ class_name CoreHalvesUI
 extends GatherPanel
 
 const Mode := MinigameSettings.Mode
-const Art := CoreHalvesView
+const Art := preload("res://scripts/world/core_halves_view.gd")
 const GOAL := "Turn the marked piece until the bands line up, then slide it left."
 const SLIDE_S := 0.45
 

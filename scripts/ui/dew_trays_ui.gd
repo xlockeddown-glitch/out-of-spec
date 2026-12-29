@@ -219,7 +219,7 @@ func _input(event: InputEvent) -> void:
 			var fresh := _axes[event.axis] == 0
 			_axes[event.axis] = way
 			if fresh and not _rest:
-				var horizontal := event.axis == JOY_AXIS_LEFT_X
+				var horizontal: bool = event.axis == JOY_AXIS_LEFT_X
 				_direction((0 if way < 0 else 3) if horizontal else (1 if way < 0 else 2))
 	elif _rest and (event.is_action(&"ui_accept") or event.is_action(&"interact")):
 		accept_event()

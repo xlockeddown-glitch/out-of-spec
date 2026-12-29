@@ -652,7 +652,7 @@ func _replies(root: Window, host: Dictionary, blocked: bool) -> String:
 					page.close()
 					return "Wrong final state after " + why
 				page.close()
-		var canceled := [&"frost_cancel", [77]] in host.sent
+		var canceled: bool = [&"frost_cancel", [77]] in host.sent
 		if not page._closed or RoverController.input_blocked != blocked or canceled != (why in ["walk", "day", "site"]):
 			page.close()
 			return "Wrong cancel or input state after " + why

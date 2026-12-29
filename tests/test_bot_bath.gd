@@ -251,7 +251,7 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 func test_save() -> String:
 	var farm := GameStateScript.new()
 	farm._set_up_farm(384)
-	var why := _save(farm)
+	var why: String = _save(farm)
 	farm.free()
 	return why
 
