@@ -357,6 +357,11 @@ func _arch(reach: float, high: float, lining: Color) -> void:
 				Vector2(0.114, bottom + 0.225), Vector2(0.103, high - 0.224),
 				Vector2(0.142, high - 0.162), Vector2(0.161, high), Vector2(0, high + 0.036)],
 				[BARK, WALNUT, CLAY, WALNUT, BREAD, CLAY, BARK], at, Vector3.ZERO, 7)
+		# The wall leans out under the foot. A corbel carries the post back into it.
+		var foot: Vector3 = at + Vector3.UP * bottom
+		ball(Vector3(0.4, 0.2, 0.36), CLAY, foot + Vector3(0, -0.02, 0), Vector3.ZERO, 9)
+		tube(RoundKit.curve([foot + Vector3(0, -0.02, 0.01), foot + Vector3(0, -0.26, 0), foot + Vector3(0, -0.5, -0.13),
+				foot + Vector3(0, -0.66, -0.36)], 3), 0.14, WALNUT, 8, 0.6)
 	var rows: Array[PackedVector3Array] = []
 	var piping: Array[Vector3] = []
 	for i: int in 9:
