@@ -73,3 +73,19 @@ static func place(farm: Node, slot: int, day: int) -> Vector2:
 		if not sites.any(func(p: Vector2) -> bool: return p.distance_to(at) < 2.8):
 			return at
 	return Vector2.INF
+
+static func valid(book: Variant, players: Array) -> bool:
+	if not KnockStones.valid(book, players, COUNT) or book.is_typed():
+		return false
+	if book.is_empty():
+		return true
+	if book.done.is_typed():
+		return false
+	for slots: Array in book.done.values():
+		if slots.is_typed():
+			return false
+	return true
+
+static func pose_id(turn: Dictionary) -> String:
+	return "%d:%d:%d:%d:%d:%d:%d" % [turn.slot, roundi(turn.at.x * 100), roundi(turn.at.y * 100),
+		turn.ticket, turn.boat.x, turn.boat.y, turn.gusts]
