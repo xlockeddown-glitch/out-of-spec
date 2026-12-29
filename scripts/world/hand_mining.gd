@@ -114,8 +114,11 @@ static func _check(farm: Node, state: WalkAreaState, node: Dictionary, who: Stri
 		var at: Vector3 = walkers.spot(walkers.in_area[who].pose)
 		if not reachable.has(area.world_to_cell(at)) or not state.reachable(area.world_to_cell(at)).has(node.cell):
 			return "The path is blocked."
-		if at.distance_to(area.cell_to_world(node.cell)) > WalkAreaScene.REACH_M + CoopWalkers.AREA_SLACK_M:
+		var target := area.cell_to_world(node.cell)
+		if at.distance_to(target) > WalkAreaScene.REACH_M + CoopWalkers.AREA_SLACK_M:
 			return "Too far."
+		if not clear_reach(area.rows, node.cell, (at - target) / WalkArea.CELL_M, state):
+			return "The path is blocked."
 	if not state.powered(node.get("breaker", "")):
 		return ColonyRuin.logs_data()["planters_dark"]
 	if not available(state, node, floori(GameClock.elapsed_days)):
@@ -290,6 +293,27 @@ static func _ban_disk(ban: Dictionary, cell: Vector2i) -> void:
 	for dy: int in range(-1, 2):
 		for dx: int in range(-1, 2):
 			ban[cell + Vector2i(dx, dy)] = true
+
+
+## A short reach to a cell center, with the walker's offset in cells. Check the
+## whole segment against solid squares, including both sides of a corner.
+static func clear_reach(grid: PackedStringArray, target: Vector2i, offset: Vector3, state: WalkAreaState = null) -> bool:
+	var end := Vector3(target.x, 0.0, target.y)
+	return clear_segment(grid, end + offset, end, state)
+
+
+## Positions in cell units, including the fractions between cell centers.
+static func clear_segment(grid: PackedStringArray, from: Vector3, to: Vector3, state: WalkAreaState = null) -> bool:
+	from.y = 0.0
+	to.y = 0.0
+	for z: int in range(ceili(minf(from.z, to.z) - 0.5), floori(maxf(from.z, to.z) + 0.5) + 1):
+		for x: int in range(ceili(minf(from.x, to.x) - 0.5), floori(maxf(from.x, to.x) + 0.5) + 1):
+			var cell := Vector2i(x, z)
+			var blocked := not state.passable(cell) if state != null else _rock_at(grid, cell)
+			var square := AABB(Vector3(x - 0.5, -0.5, z - 0.5), Vector3.ONE)
+			if blocked and square.intersects_segment(from, to) != null:
+				return false
+	return true
 
 
 static func _rock_at(grid: PackedStringArray, cell: Vector2i) -> bool:

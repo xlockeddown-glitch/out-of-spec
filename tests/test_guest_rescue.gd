@@ -752,7 +752,7 @@ func test_a_warning_waits_for_a_swap_in_progress() -> String:
 	var early: int = phone.size()
 	here[0] = SceneSwitcher.TUNNELS_SCENE
 	SceneSwitcher._busy = false
-	SceneSwitcher.scene_swapped.emit(SceneSwitcher.TUNNELS_SCENE)
+	SceneSwitcher.swap_finished.emit()
 	var shown: bool = phone == [TunnelRecall.text("warn_text")]
 	scenes.free()
 	session.free()

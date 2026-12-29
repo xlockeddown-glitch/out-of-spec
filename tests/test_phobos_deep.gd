@@ -10,6 +10,23 @@ const HOST: String = "player_1"
 const GUEST: String = "player_2"
 
 
+## Put the player at a case for tests of pay, saves and quest credit.
+static func at_case(find: Dictionary) -> Dictionary:
+	var below := PhobosDepth2.is_valid_find_id(find.id)
+	var at := PhobosDepth2.cell_to_world(find.cell) if below else PhobosDepth.cell_to_world(find.cell)
+	return { "moon": CoopWalkers.MOON_DECK_2 if below else CoopWalkers.MOON_DECK_1, "pose": [at.x, at.y, at.z, 0.0, 0.0] }
+
+
+static func take_at_case(gs: Node, id: String, day: int, who: String = HOST) -> String:
+	var deck := PhobosDepth2.layout(gs.world_seed, day) if PhobosDepth2.is_valid_find_id(id) else PhobosDepth.layout(gs.world_seed, day)
+	var walkers: Node = gs._walkers()
+	var held: Dictionary = walkers.on_moon.duplicate()
+	walkers.on_moon[who] = at_case(PhobosDepth.find_in(deck, id))
+	var why: String = gs.take_phobos_find(id, day, who)
+	walkers.on_moon = held
+	return why
+
+
 func _root() -> Window:
 	return (Engine.get_main_loop() as SceneTree).root
 
@@ -86,6 +103,40 @@ func test_layout_is_deterministic_reachable_and_reseeds_next_day() -> String:
 	return ""
 
 
+func test_a_bulkhead_stops_both_players_at_six_meters() -> String:
+	var held := GameClock.elapsed_days
+	GameClock.elapsed_days = 0.25
+	var poses := CoopWalkers.on_moon.duplicate()
+	var problems: Array[String] = []
+	for who: String in [HOST, GUEST]:
+		var gs: GameStateScript = GameStateScript.new()
+		gs.build_registry()
+		gs.set_world_seed(865)
+		gs.lab_gates_kept = [PhobosDepth.DEEP_GATE]
+		gs.player_places[who] = [Shuttle.PHOBOS, 0]
+		gs.enter_phobos_deep(who)
+		var deck := PhobosDepth.layout(gs.world_seed, 1)
+		var find: Dictionary = deck.finds[0]
+		var before := gs.credits
+		var at := PhobosDepth.cell_to_world(Vector2i(11, 5))
+		CoopWalkers.on_moon.erase(who)
+		if gs.take_phobos_find(find.id, 1, who) == "":
+			problems.append("A missing pose let %s take a case." % who)
+		CoopWalkers.on_moon[who] = { "moon": CoopWalkers.MOON_DECK_1, "pose": [at.x, at.y, at.z, 0.0, 0.0] }
+		if find.cell != Vector2i(11, 3) or deck.grid[4][11] != "#" or PhobosDeep.find_in_reach(deck, find.cell, at):
+			problems.append("The wall at (11, 4) should block the click.")
+		if gs.take_phobos_find(find.id, 1, who) == "" or gs.credits != before or not gs.phobos_finds_taken_today().is_empty():
+			problems.append("%s took the case through the wall." % who)
+		at = PhobosDepth.cell_to_world(Vector2i(10, 3))
+		CoopWalkers.on_moon[who].pose = [at.x, at.y, at.z, 0.0, 0.0]
+		if gs.take_phobos_find(find.id, 1, who) != "" or gs.credits <= before:
+			problems.append("%s could not take the case from the open side." % who)
+		gs.free()
+	CoopWalkers.on_moon = poses
+	GameClock.elapsed_days = held
+	return "\n".join(problems)
+
+
 func test_find_pays_once_refuses_second_take_and_refuses_off_phobos() -> String:
 	return _on_phobos(func(gs: GameStateScript) -> String:
 		var day: int = GameClock.get_day_index()
@@ -105,7 +156,7 @@ func test_find_pays_once_refuses_second_take_and_refuses_off_phobos() -> String:
 		if gs.wipe_phobos_dust() != "":
 			return "wipe_phobos_dust must succeed after enter_phobos_deep."
 		var expected: int = PhobosDepth.reward_credits(kind, false)
-		var err: String = gs.take_phobos_find(fid, day)
+		var err: String = take_at_case(gs, fid, day)
 		if err != "":
 			return "First take must succeed: '%s'" % err
 		if gs.credits != before_cr + expected:
@@ -208,8 +259,11 @@ func test_guest_find_and_wipe_go_through_host_and_sync_to_late_joiner() -> Strin
 	if problem == "":
 		var before_cr: int = farm.credits
 		var dusty_pay: int = PhobosDepth.reward_credits(str(first["kind"]), true)
+		var held_poses := CoopWalkers.on_moon.duplicate()
+		CoopWalkers.on_moon[GUEST] = at_case(first)
 		var got: Array = _request(guest, &"take_phobos_find", [str(first["id"]), day])
 		_until(func() -> bool: return not got.is_empty())
+		CoopWalkers.on_moon = held_poses
 		if got != [""] or farm.credits != before_cr + dusty_pay or not str(first["id"]) in farm.phobos_finds_taken_today():
 			problem = "Host must process guest dusty find: reply=%s cr=%d" % [got, farm.credits - before_cr]
 		elif not guest.commands.state.phobos_finds_taken_today().is_empty():
@@ -224,8 +278,11 @@ func test_guest_find_and_wipe_go_through_host_and_sync_to_late_joiner() -> Strin
 	if problem == "":
 		var cr_mid: int = farm.credits
 		var full_pay: int = PhobosDepth.reward_credits(str(second["kind"]), false)
+		var held_poses := CoopWalkers.on_moon.duplicate()
+		CoopWalkers.on_moon[GUEST] = at_case(second)
 		var got2: Array = _request(guest, &"take_phobos_find", [str(second["id"]), day])
 		_until(func() -> bool: return not got2.is_empty())
+		CoopWalkers.on_moon = held_poses
 		if got2 != [""] or farm.credits != cr_mid + full_pay:
 			problem = "Host must pay full credits after wipe: reply=%s cr=%d" % [got2, farm.credits - cr_mid]
 
@@ -342,13 +399,13 @@ func test_dust_cuts_pay_until_wiped_reclogs_next_trip_and_never_blocks_leaving()
 			return "Dust must reduce pay by %d %% (%d -> %d)." % [PhobosDepth.DUST_CUT_PCT, base0, cut0]
 
 		var cr0: int = gs.credits
-		if gs.take_phobos_find(str(f0["id"]), day) != "" or gs.credits != cr0 + cut0:
+		if take_at_case(gs, str(f0["id"]), day) != "" or gs.credits != cr0 + cut0:
 			return "Dusty take must pay reduced credits."
 		if gs.wipe_phobos_dust() != "" or gs.is_phobos_dusty():
 			return "Wipe stop must clear dust."
 		var cr1: int = gs.credits
 		var base1: int = PhobosDepth.reward_credits(str(f1["kind"]), false)
-		if gs.take_phobos_find(str(f1["id"]), day) != "" or gs.credits != cr1 + base1:
+		if take_at_case(gs, str(f1["id"]), day) != "" or gs.credits != cr1 + base1:
 			return "Wiped take must pay full credits."
 		# The deck's own scene asks again as it opens: that is no new trip.
 		if gs.enter_phobos_deep() != "" or gs.is_phobos_dusty():
@@ -358,7 +415,7 @@ func test_dust_cuts_pay_until_wiped_reclogs_next_trip_and_never_blocks_leaving()
 			return "enter_phobos_deep must mark the new trip dusty again."
 		var cr2: int = gs.credits
 		var cut2: int = PhobosDepth.reward_credits(str(f2["kind"]), true)
-		if gs.take_phobos_find(str(f2["id"]), day) != "" or gs.credits != cr2 + cut2:
+		if take_at_case(gs, str(f2["id"]), day) != "" or gs.credits != cr2 + cut2:
 			return "New trip down must apply dust cut again."
 		return "")
 
@@ -417,6 +474,7 @@ func test_scene_logs_dusty_on_enter_and_wipe_and_leaving_is_never_blocked() -> S
 			var kind: String = deep2.find_kinds[0]
 			var at: Vector3 = deep2.find_nodes[0].position
 			deep2.walker.position = at
+			CoopWalkers.moon_moved(CoopWalkers.MOON_DECK_1, at, 0.0, 0.0)
 			await deep2._on_find_clicked(at, fid, kind, GameClock.get_day_index())
 			if deep2.dusty or "cut" in deep2._hint.text or deep2._hint.text != PhobosDepth.reward_text(kind, false):
 				problem = "Reward toast must match host clean payout and never claim a cut: '%s'" % deep2._hint.text
@@ -460,7 +518,7 @@ func test_old_saves_load_and_other_zones_and_strays_unchanged() -> String:
 		var data: Dictionary = PhobosDepth.layout(gs.world_seed, day)
 		var fid: String = str(data["finds"][0]["id"])
 		gs.enter_phobos_deep()
-		gs.take_phobos_find(fid, day)
+		take_at_case(gs, fid, day)
 
 		# Save round-trip & pruning of yesterday's finds.
 		var saved: Dictionary = gs.farm_to_dict()

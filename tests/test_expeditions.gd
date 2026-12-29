@@ -170,6 +170,17 @@ func test_without_the_permit_or_the_quest_an_expedition_is_refused_and_nothing_i
 	return "\n".join(problems)
 
 
+func test_a_wrong_destination_cannot_open_its_camp() -> String:
+	var gs := _state()
+	GameClock.elapsed_days = _fitting_day()
+	_take(gs, [HOST] as Array[String])
+	gs.camps_open.erase(ZoneDepth.ZONE)
+	var why := gs.book_expedition(ZoneDepth.ZONE, [HOST], 0)
+	var ok := gs.expedition_quest_taken(HOST) and why != "" and ZoneDepth.ZONE not in gs.camps_open
+	_done(gs)
+	return "" if ok else "A refused expedition opened the Lava Tubes camp."
+
+
 func test_a_window_that_shuts_before_the_return_refuses() -> String:
 	var day: float = _short_day()
 	if day < 0.0:

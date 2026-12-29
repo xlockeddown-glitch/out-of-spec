@@ -643,6 +643,27 @@ func _go(scene: WalkAreaScene, cell: Vector2i) -> void:
 	scene.track_cell()
 
 
+func test_host_tank_payment_survives_a_same_day_reload() -> String:
+	var farm: GameStateScript = _session().commands.state
+	farm.set_world_seed(424242)
+	var area := WalkArea.get_area(VentMaze.ID)
+	var tank: Vector2i = area.air_refills[0]
+	var day := GameClock.get_day_index()
+	var old := farm.farm_to_dict()
+	if not WalkAreaXp.host_tank(area.id, tank, day, farm):
+		return _end_with("The first refill should pay.")
+	WalkAreaXp.award_for("refill", farm.local_player_id, farm)
+	var xp: int = farm.skill_xp("suit_ops", farm.local_player_id)
+	var saved := farm.farm_to_dict()
+	if farm.farm_from_dict(saved) != "" or farm.skill_xp("suit_ops", farm.local_player_id) != xp:
+		return _end_with("Reload lost the refill XP.")
+	if WalkAreaXp.host_tank(area.id, tank, day, farm) or not WalkAreaXp.host_tank(area.id, tank, day + 1, farm):
+		return _end_with("A saved tank should pay again only the next day.")
+	if farm.farm_from_dict(old) != "" or not WalkAreaXp.host_tank(area.id, tank, day, farm):
+		return _end_with("An old farm without a tank record should start empty.")
+	return _end_with("")
+
+
 func _host_runs(problems: Array[String]) -> void:
 	var me: String = GameState.local_player_id
 	# Olympus, top to bottom: the lever, valves, plates, switches, all three levels and one air station.
@@ -723,11 +744,21 @@ func _host_runs(problems: Array[String]) -> void:
 	scene._reveal_map()
 	_go(scene, area.cache_in("c4")["cell"])
 	scene._on_cache("c4")
+	var tank: Vector2i = area.air_refills[0]
+	_go(scene, tank)
+	var before_air := GameState.skill_xp("suit_ops", me)
+	for use: int in 2:
+		scene.state.air_used_s = 1.0
+		scene._refill(tank)
+		if scene.state.air_used_s != 0.0 or GameState.skill_xp("suit_ops", me) != before_air + 1:
+			problems.append("Tank use %d should top up air and leave just one XP earned." % (use + 1))
+	if not WalkAreaXp.host_tank(area.id, tank, GameClock.get_day_index() + 1):
+		problems.append("A new day must let the tank pay again.")
 	scene.free()
 	CoopWalkers.leave_area(me)
 	got = _gain(GameState, me, was)
 	var from_map: int = 0 if fans == 0 else 3
-	if fans != area.levers.size() or got != { "spelunking": fans, "bypass": fans, "suit_ops": fans * 2, "navigation": from_map, "scavenging": 6 }:
+	if fans != area.levers.size() or got != { "spelunking": fans, "bypass": fans, "suit_ops": fans * 2 + 1, "navigation": from_map, "scavenging": 6 }:
 		problems.append("The vent maze (%d fans of %d) gave the host %s." % [fans, area.levers.size(), got])
 	# The drill hut's old standard: a rare find.
 	GameState.walk_areas[PolarCrawl.ID] = DRILL_HUT_OPEN.duplicate(true)
@@ -753,7 +784,9 @@ func test_the_host_s_own_runs_pay_what_they_always_did() -> String:
 	FarmCommands.guest = false
 	GameState.player_skill_xp = {}
 	var problems: Array[String] = []
+	WalkAreaXp.forget()
 	_host_runs(problems)
+	WalkAreaXp.forget()
 	for field: String in held:
 		GameState.set(field, held[field])
 	FarmCommands.guest = held_guest

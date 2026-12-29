@@ -387,7 +387,7 @@ func test_the_hosts_own_screen_follows_a_trip_and_not_after_the_trip_ended() -> 
 	SceneSwitcher.reconcile_trip()
 	GameState.shuttle_trips.erase(me)
 	SceneSwitcher._busy = false
-	SceneSwitcher.scene_swapped.emit(SceneSwitcher.FARM_SCENE)
+	SceneSwitcher.swap_finished.emit()
 	if not calls.is_empty():
 		problems.append("The trip ended during the wait: still went to %s" % [calls])
 	SceneSwitcher.swap_hook = Callable()

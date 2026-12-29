@@ -96,6 +96,7 @@ const BELOW_ONLY: Array[StringName] = [
 ## 2 m it digs ahead, half a cell's corner and what the host's word of the
 ## rover lags.
 const AT_CELL: Array[StringName] = [&"adjust_setpoint", &"dig", &"fill", &"harvest_crop", &"place_stone", &"place_structure", &"remove_structure", &"move_structure", &"repair_structure", &"upgrade_structure", &"plant_crop", &"till"]
+const AT_ANIMALS: Array[StringName] = [&"feed_animals", &"collect_animal_gifts", &"collect_animal_find", &"weigh_animal"]
 const CELL_REACH_M: float = 6.0
 const SHOVEL_REACH_M: float = 4.0
 const FAR_REFUSAL: String = "Too far from the rover."
@@ -433,8 +434,10 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	if reason == "" and Shuttle.is_away_place(_farm().place_of(player_id)) and not action in ON_A_MOON \
 			and not action.begins_with(&"side_"):  # Each quest checks the sender's walker.
 		reason = MOON_REFUSAL
-	if reason == "" and not shovel and player_id != _farm().local_player_id and not is_within_reach(action, arguments, player_id):
-		if _builds_while_away(action, player_id):
+	if reason == "" and not shovel and (action in AT_ANIMALS or player_id != _farm().local_player_id) and not is_within_reach(action, arguments, player_id):
+		if action in AT_ANIMALS:
+			reason = "Move closer to the animals."
+		elif _builds_while_away(action, player_id):
 			reason = AWAY_REFUSAL
 			CoopSession.note_refusal(player_id, "refused %s: the rover is away from the farm" % action)
 		else:
@@ -682,10 +685,29 @@ func use_walk_aid(area_id: String, object_id: String, player_id: String) -> Stri
 	return ""
 
 
-## True unless `action` acts at a cell farther from the player's farm rover than a
+func _near_animals(action: StringName, group_id: String, player_id: String) -> bool:
+	var farm := _farm()
+	if farm.place_of(player_id) != ZonePresence.FARM or not farm.in_transit_of(player_id).is_empty() \
+			or _walkers().is_in_area(player_id) or not farm.animal_group_exists(group_id):
+		return false
+	var at: Variant = farm.standing_at(player_id)
+	if not at is Vector3:
+		return false
+	var home: String = farm.animal_group(group_id).home_kind
+	var spot: Vector3 = WildAnimals.HOME_SPOTS[home]
+	if action == &"collect_animal_find":
+		spot += WildAnimals.FIND_OFFSETS[home]
+	return Vector2(at.x - spot.x, at.z - spot.z).length() <= WildAnimals.INTERACT_REACH_M
+
+
+## Animal chores need a known position by the group. For cell actions, true unless
+## `action` acts at a cell farther from the player's farm rover than a
 ## player in it reaches. Where the rover is not known or is in the tunnels, there is
 ## no reach to hold to: a player on foot acts where they stand (CoopWalkers), so it is allowed.
 func is_within_reach(action: StringName, arguments: Array, player_id: String = "") -> bool:
+	if action in AT_ANIMALS:
+		return arguments.size() == 1 and arguments[0] is String \
+				and _near_animals(action, arguments[0], player_id if player_id != "" else _farm().local_player_id)
 	var moving := action == &"move_structure"
 	var placing := action == &"place_structure"
 	if (moving or placing) and (problem(action, arguments) != "" or (placing and arguments[1] == "")):

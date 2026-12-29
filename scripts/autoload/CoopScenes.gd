@@ -30,7 +30,8 @@ const REPORT_WAIT_S: float = 0.3
 ## Only tests set others.
 var session: Node
 var farm: Node
-## Only tests set these two: where this screen's scene is, and what opens the farm.
+## Tests can stand in for a swap, the current scene and opening the farm.
+var switcher: Node = SceneSwitcher
 var scene_at: Callable = Callable()
 var go_to_farm: Callable = Callable()
 
@@ -104,6 +105,13 @@ func report_scene(path: String) -> void:
 	await ZonePresence.report_scene(path, get_tree(), REPORT_TRIES, REPORT_WAIT_S)
 
 
+## Cancel a crossing even if the host acknowledged the source before it started.
+func confirm_source(path: String) -> void:
+	if not ZonePresence._sending:
+		ZonePresence.forget_acknowledged()
+	report_scene(path)
+
+
 ## The walk scene is shared by farm rooms and crawlspaces. Only a hatch back
 ## into a rover zone puts this screen below for the recall.
 func below_for_recall() -> bool:
@@ -145,8 +153,8 @@ func _carry_out_here() -> void:
 
 
 func _swap_done() -> void:
-	while SceneSwitcher.is_busy():
-		await SceneSwitcher.scene_swapped
+	while switcher.is_busy():
+		await switcher.swap_finished
 
 
 func _scene_path() -> String:

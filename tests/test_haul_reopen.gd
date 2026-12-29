@@ -4,6 +4,8 @@ extends RefCounted
 ## drops and comes back is at the hub with the dose they left with. Below on Phobos and Deimos it is
 ## the same: back in that deck or store, or at the hub if the farm has not opened it.
 
+const PhobosTests := preload("res://tests/test_phobos_deep.gd")
+
 const HOST: String = "player_1"
 const GUEST: String = "player_2"
 const DAY: int = 9
@@ -345,7 +347,7 @@ func _paid(moon: String, depth: int) -> Array[int]:
 		return []
 	var layout: Dictionary = PhobosDepth.layout(GameState.world_seed, day) if depth == 1 else PhobosDepth2.layout(GameState.world_seed, day)
 	var find: Dictionary = layout["finds"][0]
-	GameState.take_phobos_find(find["id"], day)
+	PhobosTests.take_at_case(GameState, find["id"], day, GameState.local_player_id)
 	return [GameState.credits - before, PhobosDepth.reward_credits(find["kind"]) if depth == 1 else PhobosDepth2.reward_credits(find["kind"])]
 
 

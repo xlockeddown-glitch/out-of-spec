@@ -100,6 +100,21 @@ func test_a_piece_costs_its_stone_and_taking_it_up_gives_all_back() -> String:
 	return "\n".join(problems)
 
 
+func test_take_up_needs_room_for_the_whole_refund() -> String:
+	var gs: Node = _make()
+	var cell := _cells(1)[0]
+	gs.stone_pieces[cell] = StonePieces.WALL
+	gs.stone = StonePieces.MAX_STONE - 1
+	var problem := ""
+	if gs.place_stone(_at(cell), StonePieces.TAKE_UP) == "" or gs.stone != StonePieces.MAX_STONE - 1 or gs.stone_pieces.get(cell) != StonePieces.WALL:
+		problem = "A short refund must leave the wall and stock alone."
+	gs.stone = StonePieces.MAX_STONE - StonePieces.cost(StonePieces.WALL)
+	if gs.place_stone(_at(cell), StonePieces.TAKE_UP) != "" or gs.stone != StonePieces.MAX_STONE or gs.stone_pieces.has(cell):
+		problem = "A refund that fits exactly must take up the wall."
+	gs.free()
+	return problem
+
+
 func test_a_piece_is_refused_without_stone_or_where_it_cannot_stand() -> String:
 	var gs: Node = _make()
 	var cell: Vector2i = _cells(1)[0]

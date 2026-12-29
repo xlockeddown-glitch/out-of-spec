@@ -297,6 +297,47 @@ func test_every_phone_scene_feeds_the_badge() -> String:
 	return ""
 
 
+func test_inherited_zone_update_changes_the_live_badge() -> String:
+	var day := -1
+	for candidate: int in range(1, 400):
+		if Weather.forecast(SEED, candidate) and not Weather.storm_on(SEED, candidate):
+			day = candidate
+			break
+	if day < 1:
+		return "Need a clear day before a storm."
+	var held := [GameState.world_seed, GameClock.elapsed_days, GameState.rover_zone]
+	GameState.world_seed = SEED
+	GameState.rover_zone = ""
+	var hud := (load("res://ui/field_phone_hud.tscn") as PackedScene).instantiate() as FieldPhoneHUD
+	(Engine.get_main_loop() as SceneTree).root.add_child(hud)
+	var label := hud.find_child("StormBadgeLabel", true, false) as Label
+	var problems: Array[String] = []
+	for zone: String in ["colony_mine", "flooded_aquifer", "ice_caves", "olympus_hub", "polar_hub", "valles_hub"]:
+		var scene: Node = load("res://scripts/world/%s.gd" % zone).new()
+		scene._hud = hud
+		scene._rover = RoverController.new()
+		scene._rover.rover_id = GameState.TUNNEL_ROVER
+		scene._moving = true  # an absent rover must not send this fixture home
+		for hour: float in [17.5, 18.5, 17.5]:
+			GameClock.elapsed_days = TunnelRecall.at_hour(day, hour)
+			# Keep the fog unchanged. There is no 3D environment in this fixture.
+			if zone == "ice_caves":
+				scene._whiteout_on = IceSlick.whiteout_active(SEED, GameClock.elapsed_days)
+			elif zone == "polar_hub":
+				scene._whiteout_on = PolarDepth.whiteout_active(SEED, GameClock.elapsed_days)
+			scene._process(0.0)
+			var evening := hour >= StormForecast.FORECAST_HOUR
+			if label.visible != evening or (evening and label.text != StormForecast.BADGE_TOMORROW):
+				problems.append("%s did not update the forecast at %.1f." % [zone, hour])
+		scene._rover.free()
+		scene.free()
+	hud.free()
+	GameState.world_seed = held[0]
+	GameClock.elapsed_days = held[1]
+	GameState.rover_zone = held[2]
+	return "\n".join(problems)
+
+
 func test_beacon_model_has_lamp()-> String:
 	var scene: PackedScene = load(CuteLook.model_path(EnvScatter.model_path(&"env_storm_marker_beacon"))) as PackedScene
 	if scene == null:

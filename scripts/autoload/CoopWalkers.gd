@@ -1696,6 +1696,7 @@ func forget() -> void:
 	suit_lamps.clear()
 	in_zone.clear()
 	on_moon.clear()
+	_station_last.clear()
 	in_dome.clear()
 	_dome_hidden.clear()
 	_sent_at = -STILL_MS
@@ -1945,12 +1946,25 @@ func area_poses(area_id: String) -> Dictionary:
 	return found
 
 
+## A return to spawn from a ledge (or the last step before it) is not a walk.
+func _fall_return(area: WalkArea, last: Vector3, at: Vector3) -> bool:
+	if area == null or not area.has_hazard("falls") or at.distance_to(area.cell_to_world(area.spawn_cell)) > AREA_ENTRY_M:
+		return false
+	var cell := area.world_to_cell(last)
+	for offset: Vector2i in [Vector2i.ZERO, Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+		if area.char_at(cell + offset) == WalkArea.LEDGE:
+			return true
+	return false
+
+
 ## This screen's walker in an area: its pose is kept for the others, and sent as any walk pose.
 func area_moved(area_id: String, at: Vector3, yaw: float, speed_mps: float, now: int = Time.get_ticks_msec()) -> void:
 	var pose: Array = [at.x, at.y, at.z, yaw, speed_mps]
 	# The host's own walker earns Stamina here; a guest's is counted by the host (area_walked).
 	if not _is_guest() and speed_mps > 0.0 and is_in_area(farm.local_player_id, area_id):
-		_count_walk(farm.local_player_id, spot(in_area[farm.local_player_id].pose), at)
+		var last := spot(in_area[farm.local_player_id].pose)
+		if not _fall_return(WalkArea.get_area(area_id), last, at):
+			_count_walk(farm.local_player_id, last, at)
 	enter_area(farm.local_player_id, area_id, pose)
 	if not _is_guest() and (area_id == ElevatorRooms.LOBBY_ID or (farm != null and farm.elevator_state["second_at"] == farm.local_player_id)):
 		ElevatorBottom.check_hold(farm)
@@ -1982,17 +1996,15 @@ func area_walked(player_id: String, pose: Array, now: int) -> void:
 		if area_id == WhiteWalk.ID and WhiteWalk.crosses_ridge(last, at):
 			_refuse(player_id, "crossed a snow ridge", now)
 			return
-		var falling := false
-		if area.has_hazard("falls") and at.distance_to(area.cell_to_world(area.spawn_cell)) <= AREA_ENTRY_M:
-			var cell := area.world_to_cell(last)
-			for offset: Vector2i in [Vector2i.ZERO, Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
-				if area.char_at(cell + offset) == WalkArea.LEDGE:
-					falling = true
-					break
+		var falling := _fall_return(area, last, at)
 		if not falling and not area.is_ladder_jump(last, at) and last.distance_to(at) > AREA_MAX_MPS * elapsed_s + AREA_SLACK_M:
 			_refuse(player_id, "an area walker %.1f m away in %.2f s" % [last.distance_to(at), elapsed_s], now)
 			return
-		if absf(float(pose[4])) > STOPPED_MPS:
+		# A lost approach or reset pose can hide a fall. Keep the speed check above,
+		# but do not pay for a long jump back to the start even after a long silence.
+		var reset := area.has_hazard("falls") and last.distance_to(at) > AREA_ENTRY_M \
+				and at.distance_to(area.cell_to_world(area.spawn_cell)) <= AREA_ENTRY_M
+		if not falling and not reset and absf(float(pose[4])) > STOPPED_MPS:
 			_count_walk(player_id, last, at)
 	elif not _may_enter_area(player_id, area, at, now):
 		_refuse(player_id, "an area entry at %s" % [at], now)
@@ -2491,6 +2503,7 @@ func _on_player_left(player_id: String) -> void:
 	_side_left.erase(player_id)
 	_side_refused.erase(player_id)
 	on_moon.erase(player_id)
+	_station_last.erase(player_id)
 	_go_in(player_id)
 	if riding.erase(player_id):
 		_broadcast_crew()
@@ -2900,8 +2913,8 @@ static func moon_rooms() -> Dictionary[String, Dictionary]:
 		_add_moon_room(UmbraLedge.ROOM, Shuttle.PHOBOS, 0, UmbraLedge.LIMIT, 5.0, UmbraLedge.START)
 		_add_moon_room(MOON_TUNNEL, Shuttle.PHOBOS, 0, Vector2(PhobosServiceTunnel.HALF_LENGTH_M, PhobosServiceTunnel.HALF_WIDTH_M), PhobosServiceTunnel.WALL_HEIGHT_M)
 		_add_moon_room(MOON_DECK_1, Shuttle.PHOBOS, 0, Vector2(PhobosDepth.WIDTH, PhobosDepth.HEIGHT) * PhobosDepth.CELL_M * 0.5, PhobosDepth.WALL_HEIGHT_M, PhobosDepth.cell_to_world(PhobosDepth.START_CELL), &"_on_phobos_deck")
-		# The flag of deck 1 stands for deck 2 as well, but a new day clears it there.
-		_add_moon_room(MOON_DECK_2, Shuttle.PHOBOS, 0, Vector2(PhobosDepth2.WIDTH, PhobosDepth2.HEIGHT) * PhobosDepth2.CELL_M * 0.5, PhobosDepth2.WALL_HEIGHT_M, PhobosDepth2.cell_to_world(PhobosDepth2.START_CELL))
+		# The station hatch admits both decks.
+		_add_moon_room(MOON_DECK_2, Shuttle.PHOBOS, 0, Vector2(PhobosDepth2.WIDTH, PhobosDepth2.HEIGHT) * PhobosDepth2.CELL_M * 0.5, PhobosDepth2.WALL_HEIGHT_M, PhobosDepth2.cell_to_world(PhobosDepth2.START_CELL), &"_on_phobos_deck")
 		_add_moon_room(MOON_STORES, Shuttle.DEIMOS, 0, Vector2(DeimosDepth.WIDTH, DeimosDepth.HEIGHT) * DeimosDepth.CELL_M * 0.5, DeimosDepth.WALL_HEIGHT_M, DeimosDepth.cell_to_world(DeimosDepth.START_CELL), &"_on_deimos_deck")
 		for depth: int in range(1, MoonDepth.MAX_DEPTH + 1):
 			_add_moon_room(moon_room(MoonDepth.ZONE, depth), MoonDepth.ZONE, depth, Vector2(MoonCave.HALF_X, MoonCave.HALF_Z), MOON_CAVE_HIGH_M)
@@ -2945,6 +2958,8 @@ func moon_of_tag(tag: Variant) -> String:
 func moon_poses(room: String) -> Dictionary:
 	var found: Dictionary = {}
 	for player_id: String in on_moon:
+		if on_moon[player_id].has("day") and on_moon[player_id].day != GameClock.get_day_index():
+			continue
 		if on_moon[player_id]["moon"] == room:
 			found[player_id] = on_moon[player_id]["pose"]
 	return found
@@ -2979,9 +2994,79 @@ func _is_in_moon_room(player_id: String, room: String) -> bool:
 	return facts["flag"] == &"" or (farm.get(facts["flag"]) as Dictionary).has(player_id)
 
 
+## Keep one layout per deck, shared by all the poses checked there this day.
+var _station_decks: Dictionary = {}
+## Host: the last accepted station step, even while silence or MOON_GONE hides the guest.
+var _station_last: Dictionary[String, Dictionary] = {}
+
+
+func _prune_station(player_id: String) -> void:
+	if _station_last.has(player_id) and (player_id not in session.players or not _is_in_moon_room(player_id, _station_last[player_id].moon)):
+		_station_last.erase(player_id)
+
+
+func _station_reach(room: String, entry: Dictionary, at: Vector3, day: int, now: int) -> float:
+	var deck: Dictionary = _station_decks.get(room, {})
+	if deck.get("day") != day or deck.get("seed") != farm.world_seed:
+		deck = PhobosDepth.layout(farm.world_seed, day) if room == MOON_DECK_1 else PhobosDepth2.layout(farm.world_seed, day)
+		deck["seed"] = farm.world_seed
+		_station_decks[room] = deck
+	var facts: Dictionary = moon_rooms()[room]
+	var last: Vector3 = facts.start
+	var continuing := entry.get("moon") == room and entry.get("day") == day
+	if continuing:
+		last = spot(entry.pose)
+	elif at.distance_to(last) > MOON_START_M:
+		# The lift back up opens in the middle of deck 1.
+		last = PhobosDepth.cell_to_world(PhobosDepth.LIFT_DOWN_CELL) + PhobosDeep.LIFT_ARRIVE_OFFSET
+		if room != MOON_DECK_1 or at.distance_to(last) > MOON_START_M:
+			return -1.0
+	var origin := PhobosDepth.cell_to_world(Vector2i.ZERO)
+	var from := (last - origin) / PhobosDepth.CELL_M
+	var to := (at - origin) / PhobosDepth.CELL_M
+	var clear := HandMining.clear_segment(deck.grid, from, to)
+	if not continuing:
+		return facts.burst if clear else -1.0
+	var distance := last.distance_to(at)
+	if not clear:
+		distance = _station_path_m(deck, from, to)
+	return _room_reach(entry, distance, facts.mps, now)
+
+
+## Poses can go missing around a corner. Charge the walk around the wall, including
+## the actual ends of the walk and any change in height. Never cut a blocked corner.
+static func _station_path_m(deck: Dictionary, from: Vector3, to: Vector3) -> float:
+	if not HandMining.clear_segment(deck.grid, to, to):
+		return INF
+	if not deck.has("paths"):
+		var paths := AStarGrid2D.new()
+		paths.region = Rect2i(0, 0, deck.grid[0].length(), deck.grid.size())
+		paths.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+		paths.update()
+		for y: int in deck.grid.size():
+			for x: int in deck.grid[y].length():
+				if deck.grid[y][x] != ".":
+					paths.set_point_solid(Vector2i(x, y))
+		deck["paths"] = paths
+	var start := Vector2(from.x, from.z)
+	var end := Vector2(to.x, to.z)
+	var path: PackedVector2Array = deck.paths.get_point_path(Vector2i(start.round()), Vector2i(end.round()))
+	if path.size() < 2:
+		return INF
+	path[0] = start
+	path[-1] = end
+	var length := 0.0
+	for i: int in range(1, path.size()):
+		length += path[i - 1].distance_to(path[i])
+	return Vector2(length, to.y - from.y).length() * PhobosDepth.CELL_M
+
+
 ## Host: a guest says where it walks on a moon. The trip put it there; a pose never does.
 func _moon_walked(player_id: String, pose: Array, now: int) -> void:
 	var room: String = moon_of_tag(pose[5])
+	var station := room in [MOON_DECK_1, MOON_DECK_2]
+	if not station:
+		_prune_station(player_id)
 	if room == MOON_GONE:
 		on_moon.erase(player_id)
 		return
@@ -2990,21 +3075,26 @@ func _moon_walked(player_id: String, pose: Array, now: int) -> void:
 	if not place in MOON_DECKS or (place == facts["moon"] and not _is_in_moon_room(player_id, room)):
 		return  # a late pose after the flight home or a hatch
 	var entry: Dictionary = on_moon.get(player_id, {})
-	if not entry.is_empty():
+	if not entry.is_empty() and entry.moon not in [MOON_DECK_1, MOON_DECK_2]:
 		entry["heard"] = now
 	var said: Array = pose.slice(0, 5)
 	var problem: String = ""
 	var left: float = facts["burst"]
+	var day := GameClock.get_day_index()
 	if place != facts["moon"]:
 		problem = "a walker on another moon"
 	elif not is_sane(said) or absf(float(said[4])) > facts["mps"]:
 		problem = "a moon walker at %s" % [said]
 	elif not _in_moon_walls(spot(said), facts):
 		problem = "a moon walker outside %s at %s" % [room, spot(said)]
-	elif not entry.is_empty() and entry["moon"] == room and spot(said).distance_to(facts["start"]) > MOON_START_M:
+	elif station:
+		left = _station_reach(room, _station_last.get(player_id, {}), spot(said), day, now)
+		if left < 0.0:
+			problem = "a station walker outside the entry or beyond walking reach"
+	elif entry.get("moon") == room and spot(said).distance_to(facts["start"]) > MOON_START_M:
 		# Counted from the last pose taken, with no top: the host never moves a moon walker, so
 		# one refused must be taken again once it had the time to walk there.
-		left = _room_reach(entry, said, facts["mps"], now)
+		left = _room_reach(entry, spot(entry.pose).distance_to(spot(said)), facts["mps"], now)
 		if left < 0.0:
 			problem = "a moon walker %.1f m too far" % -left
 	if problem != "":
@@ -3012,6 +3102,9 @@ func _moon_walked(player_id: String, pose: Array, now: int) -> void:
 		return
 	step_off(player_id)
 	on_moon[player_id] = { "moon": room, "pose": said, "at": now, "heard": now, "left": minf(left, facts["burst"]) }
+	if station:
+		on_moon[player_id]["day"] = day
+		_station_last[player_id] = on_moon[player_id]
 
 
 ## The field shares the deck's height limits.
@@ -3025,12 +3118,14 @@ static func _in_moon_walls(at: Vector3, facts: Dictionary) -> bool:
 
 ## Host: takes off the moon whoever flew home, changed rooms, dropped out or fell silent.
 func _prune_moons(now: int) -> void:
+	for player_id: String in _station_last.keys():
+		_prune_station(player_id)
 	for player_id: String in on_moon.keys():
 		var entry: Dictionary = on_moon[player_id]
-		var keep: bool = _is_in_moon_room(player_id, entry["moon"])
-		if keep and player_id != farm.local_player_id:
-			keep = player_id in session.players and now - int(entry["heard"]) <= MOON_SILENT_MS
-		if not keep:
+		var guest: bool = player_id != farm.local_player_id
+		if not _is_in_moon_room(player_id, entry.moon) or (guest and player_id not in session.players):
+			on_moon.erase(player_id)
+		elif guest and now - int(entry.heard) > MOON_SILENT_MS:
 			on_moon.erase(player_id)
 
 
@@ -3050,9 +3145,9 @@ func _send_room_pose(pose: Array, tag: String, now: int) -> void:
 		session.walk(wire_pose)
 
 
-func _room_reach(entry: Dictionary, said: Array, speed: float, now: int) -> float:
+func _room_reach(entry: Dictionary, distance: float, speed: float, now: int) -> float:
 	var available: float = float(entry.left) + (now - int(entry.at)) * speed / 1000.0
-	return available - spot(entry.pose).distance_to(spot(said))
+	return available - distance
 
 
 func _in_dome(who: String) -> bool:
@@ -3098,7 +3193,7 @@ func _dome_walked(who: String, pose: Array, now: int) -> void:
 	var left: float = MOON_BURST_M
 	var last: Dictionary = in_dome.get(who, _dome_hidden.get(who, {}))
 	if not last.is_empty():
-		left = minf(left, _room_reach(last, said, BURST_MPS, now))
+		left = minf(left, _room_reach(last, spot(last.pose).distance_to(spot(said)), BURST_MPS, now))
 		if left < 0.0:
 			return
 	_dome_hidden.erase(who)

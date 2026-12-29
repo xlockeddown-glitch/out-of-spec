@@ -4,6 +4,8 @@ extends RefCounted
 ## One ask a day all the same. The clock, the session's players, the guest flag and
 ## SaveGame.farm_open are put back; every farm is freed.
 
+const PhobosTests := preload("res://tests/test_phobos_deep.gd")
+
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const ProfileScript: GDScript = preload("res://scripts/autoload/CoopProfile.gd")
 const HOST: String = "player_1"
@@ -147,7 +149,7 @@ func _do(gs: Node, ask: String, player: String = HOST) -> void:
 			gs.enter_phobos_deep(player)
 			for deck: Dictionary in [PhobosDepth.layout(gs.world_seed, day), PhobosDepth2.layout(gs.world_seed, day)]:
 				for find: Dictionary in deck["finds"]:
-					if str(find["kind"]) == "station_data" and gs.take_phobos_find(str(find["id"]), day, player) == "":
+					if str(find["kind"]) == "station_data" and PhobosTests.take_at_case(gs, str(find["id"]), day, player) == "":
 						return
 		CRATE:
 			gs.enter_deimos_deep(player)

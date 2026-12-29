@@ -3,6 +3,8 @@ extends "res://tests/coop_net.gd"
 ## a day at most on Phobos and Deimos depth 1 holds one, never a find on Mars. The
 ## material follows from the cell, so saves and guests need no new field.
 
+const PhobosTests := preload("res://tests/test_phobos_deep.gd")
+
 const HOST: String = "player_1"
 const GUEST: String = "player_2"
 const SEED: int = 717171
@@ -61,7 +63,7 @@ func _go(gs: GameStateScript, moon: String, who: String = HOST) -> void:
 
 
 func _take(gs: GameStateScript, moon: String, id: String, day: int, who: String = HOST) -> String:
-	return gs.take_phobos_find(id, day, who) if moon == Shuttle.PHOBOS else gs.open_deimos_crate(id, day, who)
+	return PhobosTests.take_at_case(gs, id, day, who) if moon == Shuttle.PHOBOS else gs.open_deimos_crate(id, day, who)
 
 
 func _pay(moon: String, find: Dictionary) -> int:
@@ -272,8 +274,12 @@ func test_a_guest_finds_one_and_sees_the_hosts_material() -> String:
 		GameClock.elapsed_days = float(int(pick["day"]) - 1) + 0.25
 		_go(farm, moon, GUEST)
 		var action: StringName = &"take_phobos_find" if moon == Shuttle.PHOBOS else &"open_deimos_crate"
+		var held_poses := CoopWalkers.on_moon.duplicate()
+		if moon == Shuttle.PHOBOS:
+			CoopWalkers.on_moon[GUEST] = PhobosTests.at_case(pick["find"])
 		var got: Array = _request(guest, action, [pick["id"], pick["day"]])
 		_until(func() -> bool: return not got.is_empty())
+		CoopWalkers.on_moon = held_poses
 		expected += 1
 		if got != [""] or farm.found_blocks.size() != expected:
 			problem = "%s: reply %s, the host has %s." % [moon, got, farm.found_blocks.keys()]
@@ -328,6 +334,7 @@ func test_the_scenes_and_the_tool_roll_say_so() -> String:
 			var at: Vector3 = PhobosDepth.cell_to_world(find["cell"]) if moon == Shuttle.PHOBOS else DeimosDepth.cell_to_world(find["cell"])
 			deep.walker.position = at
 			if moon == Shuttle.PHOBOS:
+				CoopWalkers.moon_moved(CoopWalkers.MOON_DECK_1, at, 0.0, 0.0)
 				await deep._on_find_clicked(at, id, find["kind"], pick["day"])
 			else:
 				await deep._on_crate_clicked(at, id, find["kind"], find["locked"], find["mislabeled"], pick["day"])

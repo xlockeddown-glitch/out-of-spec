@@ -77,7 +77,7 @@ func test_console_and_old_books() -> String:
 	_start()
 	farm.zones_unlocked.append(ZONE)
 	farm.player_places[HOST] = [ZonePresence.DOME, 0]
-	if farm.fast_travel(ZONE, HOST) != "" or not crew.is_in_zone(HOST) or not farm.trip_on_foot:
+	if farm.fast_travel(ZONE, HOST) != "" or farm.report_place(ZONE, 0, HOST) != "" or not crew.is_in_zone(HOST) or not farm.trip_on_foot:
 		return _end("Console trip on foot")
 	farm.rover_depth = 2
 	farm.crystal_ore += 6
@@ -151,7 +151,11 @@ func test_late_guest_takes_the_find_once_from_their_own_feet() -> String:
 	var guest: Node = _guest(_sessions[0])
 	var id: String = guest.commands.state.local_player_id
 	farm.player_places[id] = [ZonePresence.DOME, 0]
-	if farm.fast_travel(ZONE, id) != "" or crew.zone_poses(ZONE, 1).size() != 2:
+	var held := CoopSession.players.duplicate()
+	CoopSession.players.assign([HOST, id])
+	var arrived := farm.fast_travel(ZONE, id) == "" and farm.report_place(ZONE, 1, id) == ""
+	CoopSession.players.assign(held)
+	if not arrived or crew.zone_poses(ZONE, 1).size() != 2:
 		return _end("Late arrival at depth 1. " + id)
 	var layout: Dictionary = ZoneDepth.layout(0, ZONE, 1, 1)
 	var find: Dictionary = layout.finds[0]
