@@ -7,6 +7,8 @@ const OAK := Color("#b87449")
 const EDGE := Color("#e4ac76")
 const WALNUT := Color("#74432f")
 const BARK := Color("#52302c")
+## The room's own floor colour (BurrowEnd.look).
+const FLOOR := Color("#7a5a45")
 const LINEN := Color("#ffedcb")
 const FLAX := Color("#dbbc91")
 const CLAY := Color("#ce754e")
@@ -452,18 +454,38 @@ static func _bulb(k: RoundKit) -> void:
 	k.ball(Vector3(0.374, 0.389, 0.374), LINEN, Vector3(0, -0.063, 0), Vector3.ZERO, 12)
 
 
+## The top and front edge of one floor board. The rest is never seen.
+static func _plank(k: RoundKit, left: float, right: float, z: float, tint: Color) -> void:
+	var rows: Array[PackedVector3Array] = []
+	for x: float in [left, right]:
+		rows.append(PackedVector3Array([Vector3(x, -0.031, z + 0.235), Vector3(x, -0.001, z + 0.235), Vector3(x, -0.001, z - 0.235)]))
+	k.skin_from(rows, [tint], Vector3((left + right) * 0.5, -3, z - 1))
+
+
+## Boards cut as CrawlGround cuts them: four to a cell, each in two lengths.
+static func _floor(k: RoundKit, part: Rect2) -> void:
+	var middle: Vector2 = part.get_center()
+	k.square_box(Vector3(part.size.x - 0.01, 0.03, part.size.y - 0.01), FLOOR.darkened(0.3), Vector3(middle.x, -0.03, middle.y))
+	for row: int in int(part.size.y * 2):
+		var z: float = part.position.y + row * 0.5 + 0.25
+		for cell: int in int(part.size.x * 0.5):
+			if part.size.x == 12 and cell > 0 and row > 0 and row < 7:
+				continue  # The growing beds cover these.
+			var x: float = part.position.x + cell * 2
+			var pick: int = posmod(row * 3 + cell + int(part.position.x), 4)
+			var cut: float = 0.5 + 0.25 * pick
+			_plank(k, x + 0.015, x + cut - 0.015, z, FLOOR.lightened(0.03 * pick))
+			_plank(k, x + cut + 0.015, x + 1.985, z, FLOOR.darkened(0.03 * ((pick + row) % 3)))
+
+
 # --- The cutaway glasshouse -------------------------------------------------------
 
 static func _shell(k: RoundKit) -> void:
-	# CrawlGround lays the walkable boards. Thick hearthstones fill only the
-	# missing strips of floor under the beds, airlock, bench, keeper and seats.
-	for side: float in [-1.0, 1.0]:
-		_board(k, Vector3(1, -0.025, 5 * side), Vector3(11.996, 0.05, 3.996), WALNUT, 0.06)
-		_board(k, Vector3(-6, -0.025, 4 * side), Vector3(1.99, 0.05, 5.99), OAK, 0.063)
-	for i: int in 4:
-		_board(k, Vector3(12, -0.025, 2 * i - 4), Vector3(1.996, 0.05, 1.994), OAK if i % 2 == 1 else WALNUT, 0.045)
-	for i: int in 3:
-		_board(k, Vector3(8 + i * 2, -0.025, 6), Vector3(1.994, 0.05, 1.996), OAK if i % 2 == 1 else WALNUT, 0.045)
+	# CrawlGround lays the walkable boards. The same boards carry on under the
+	# beds, airlock, bench, keeper and seats, so the floor reads as one.
+	for part: Rect2 in [Rect2(-5, -7, 12, 4), Rect2(-5, 3, 12, 4), Rect2(-7, -7, 2, 6), Rect2(-7, 1, 2, 6),
+			Rect2(11, -5, 2, 8), Rect2(7, 5, 6, 2)]:
+		_floor(k, part)
 	# The same curving rafters on both high walls. The ceiling is cut short
 	# so it never hides a walker, the words or the keeper.
 	k.frame = RoundKit.pose(Vector3(0, 0, -7))
