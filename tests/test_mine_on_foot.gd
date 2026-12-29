@@ -894,56 +894,90 @@ func test_a_walker_in_a_hatch_room_is_not_stranded_when_a_friend_changes_level()
 	return await _friend_moves_the_rover("change level")
 
 
-## The host mines one seam before a friend joins and one after; the friend leaves and comes back.
+## The mine scene reads the local farm. Give it the floor and finds the guest actually received.
+func _guest_floor(copy: Node, seams: Array[Dictionary], mined: int) -> String:
+	if copy.place_of(copy.local_player_id) != ZONE or copy.depth_of(copy.local_player_id) != 1:
+		return "The guest did not arrive on the first mine floor."
+	var kept: Dictionary = {}
+	for field: String in ["world_seed", "rover_zone", "rover_depth", "rover_transforms", "trip_on_foot", "zone_heat_trip",
+			"local_player_id", "player_places", "rooms_shored", "air_cleared", "charges_safe", "finds_taken"]:
+		kept[field] = GameState.get(field)
+	for field: String in kept:
+		GameState.set(field, copy.get(field))
+	var mine := preload("res://scenes/colony_mine.tscn").instantiate() as ColonyMine
+	(Engine.get_main_loop() as SceneTree).root.add_child(mine)
+	var problem := ""
+	if mine._built_depth != copy.depth_of(copy.local_player_id) or mine._seams != seams:
+		problem = "Guest seams %s differ from the host's %s." % [mine._seams, seams]
+	for i: int in seams.size():
+		var node := mine._depth_props.find_node(seams[i].id)
+		if node == null or TunnelRock.cell_of(node.position) != seams[i].cell or not node.has_node("Deposit"):
+			problem = "Missing or misplaced guest deposit %s." % seams[i].id
+		elif (node.get_node("Deposit") as MeshInstance3D).is_visible_in_tree() != (i >= mined):
+			problem = "Wrong visibility for %s after mining %d seams." % [seams[i].id, mined]
+	mine.free()
+	for field: String in kept:
+		GameState.set(field, kept[field])
+	return problem
+
+
+## The host mines one seam before a friend joins and one while the friend is away.
 func test_a_late_friend_and_a_returning_one_see_what_is_mined() -> String:
-	var elapsed: float = GameClock.elapsed_days
 	var open: bool = SaveGame.farm_open
+	var was_guest: bool = FarmCommands.guest
+	var layout := [ZoneDepth.local_depth, ZoneDepth.local_layout, ZoneDepth.local_zone]
+	var arrival := [ZoneDepth.arrive_pending, ZoneDepth.arrive_from]
 	var host: Node = _host()
 	var walkers: Node = _walkers(host)
-	host.commands.walkers = walkers
 	var farm: Node = walkers.farm
 	farm.set_world_seed(424242)
 	var day: int = GameClock.get_day_index()
 	var grid: PackedStringArray = MineDepth.layout(farm.world_seed, 1, day).grid
 	var seams: Array[Dictionary] = HandMining.zone_seams(ZONE, farm.world_seed, 1, day)
-	var syncs: Array[Node] = [preload("res://scripts/autoload/CoopSync.gd").new()]
-	syncs[0].start(host, farm)
+	var guest: Node = _session()
+	var copy: Node = guest.commands.state
+	var sending: Node = preload("res://scripts/autoload/CoopSync.gd").new()
+	var receiving: Node = preload("res://scripts/autoload/CoopSync.gd").new()
+	sending.start(host, farm)
+	receiving.start(guest, copy)
+	var ready: Array = []
+	receiving.farm_ready.connect(ready.append.bind(true))
 	var problem: String = ""
+	SaveGame.farm_open = false
 	FarmCommands.guest = true
 	for index: int in 2:
-		farm.rover_zone = ZONE
-		farm.rover_depth = 1
-		farm.player_places["player_1"] = [ZONE, 1]
 		var at: Vector3 = TunnelRock.at_in(grid, seams[index].cell)
+		_below(farm, 1, at + FAR)
 		_stand(walkers, at, at + FAR)
 		var reply: String = host.commands.execute("player_1", &"take_find", [seams[index].id, day])
-		var guest: Node = _session()
-		var sync: Node = preload("res://scripts/autoload/CoopSync.gd").new()
-		sync.start(guest, guest.commands.state)
-		syncs.append(sync)
-		var ready: Array = []
-		sync.farm_ready.connect(ready.append.bind(true))
+		ready.clear()
 		guest.join(LOCAL, host.port())
 		var came: bool = _until(func() -> bool: return not ready.is_empty())
-		var seen: Array = ZoneDepth.taken_today(guest.commands.state.finds_taken, ZONE, day)
-		if reply != "" or not came or seen.size() != index + 1 or seams[index].id not in seen:
-			problem = "Join %d: '%s', came %s, saw %s" % [index, reply, came, seen]
+		var seen: Array = ZoneDepth.taken_today(copy.finds_taken, ZONE, day)
+		if reply != "" or not came or copy.local_player_id != "player_2" or seen.size() != index + 1 or seams[index].id not in seen:
+			problem = "Join %d: '%s', came %s as %s, saw %s" % [index, reply, came, copy.local_player_id, seen]
 			break
-		var copy: Node = guest.commands.state
-		var drawn: Array[Dictionary] = HandMining.zone_seams(copy.rover_zone, copy.world_seed, copy.rover_depth, GameClock.get_day_index())
-		if drawn != seams:
-			problem = "Join %d: guest seams %s differ from the host's %s" % [index, drawn, seams]
+		problem = _guest_floor(copy, seams, index + 1)
+		if problem:
+			break
+		_stand(walkers, at, at + FAR, copy.local_player_id)
+		if farm.tunnel_actor(copy.local_player_id) != at:
+			problem = "The guest is out of reach of %s." % seams[index].id
 			break
 		var stone: int = farm.stone
-		var got: Array = _request(guest, &"take_find", [drawn[index].id, day])
-		if not _until(func() -> bool: return not got.is_empty()) or got[0] == "" or farm.stone != stone:
-			problem = "Join %d: a mined seam paid the friend: %s" % [index, got]
+		var got: Array = _request(guest, &"take_find", [seams[index].id, day])
+		if not _until(func() -> bool: return not got.is_empty()) or got[0] != "That has been taken already." or farm.stone != stone:
+			problem = "Join %d: wrong reply or payout for a mined seam: %s" % [index, got]
 			break
 		guest.leave()
-		_until(func() -> bool: return host.players.size() == 1)
-	for sync: Node in syncs:
-		sync.free()
-	FarmCommands.guest = false
-	GameClock.elapsed_days = elapsed
+		if not _until(func() -> bool: return host.players.size() == 1):
+			problem = "The friend never left."
+			break
+	sending.free()
+	receiving.free()
+	ZoneDepth.set_local(layout[0], layout[1], layout[2])
+	ZoneDepth.arrive_pending = arrival[0]
+	ZoneDepth.arrive_from = arrival[1]
+	FarmCommands.guest = was_guest
 	SaveGame.farm_open = open
 	return _end_with(problem)
