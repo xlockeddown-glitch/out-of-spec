@@ -81,6 +81,7 @@ func _build() -> void:
 	_track.reparent(receiver)
 	_track.focus_mode = FOCUS_NONE
 	_track.custom_minimum_size = Vector2.ONE * (98 if _compact else 196)
+	_track.mouse_force_pass_scroll_events = false
 	_track.gui_input.connect(_wheel_input)
 	_track.add_child(_portrait)
 	_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -216,7 +217,7 @@ func _show_signal() -> void:
 			_voice.text += "   /   Turn " + direction
 		_words.text = RadioTuning.broken(row.choices[_choice].reply if returning else row.opening, absi(gap))
 		if _call.cross:
-			_other.text = RadioTuning.broken(row.line, maxi(0, 4 - absi(gap)))
+			_other.text = RadioTuning.broken(row.line, maxi(0, 6 - absi(gap)))
 			_other.show()
 		if get_viewport().gui_get_focus_owner() not in _turns.get_children():
 			(_turns.get_child(0) as Button).grab_focus()
@@ -292,7 +293,9 @@ func _input(event: InputEvent) -> void:
 		var step := int(event.is_action_pressed(&"ui_right", true)) - int(event.is_action_pressed(&"ui_left", true))
 		if step:
 			accept_event()
-			_turn(step)
+			if not _rest:
+				(_turns.get_child(int(step > 0)) as Button).grab_focus()
+				_turn(step)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not _closed and not PlaytestNotes.is_typing() and event.is_action(&"ui_accept"):

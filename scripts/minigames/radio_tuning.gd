@@ -44,8 +44,9 @@ static func gap(dial: int, goal: int, steps: int) -> int:
 static func broken(words: String, distance: int) -> String:
 	if distance == 0:
 		return words
+	# Let a few letters through even at the far end of the dial.
 	var bits := words.split(" ")
 	for i: int in bits.size():
-		if i % 6 < mini(distance, 5):
-			bits[i] = "..."
+		if (i * 5) % 12 < distance:
+			bits[i] = bits[i].left(1) + "..."
 	return " ".join(bits)
