@@ -5,7 +5,7 @@ const Mode := MinigameSettings.Mode
 const INK := PaperPanel.INK
 const PAPER := PaperPanel.PAPER
 const PAINT := NotebookSticker.COLOURS
-const HELP := "Tap a round drip marble or use left and right, then roll."
+const HELP := "Tap three round drip marbles or use left and right, then roll."
 
 var _slot: int
 var _day: int
@@ -40,7 +40,9 @@ func start(slot: int, day: int) -> void:
 	var compact := size.y < 480 or size.x < 650
 	var center := _panel.get_parent() as CenterContainer
 	center.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	_panel.custom_minimum_size = Vector2(minf(750, size.x - 14), minf(546, size.y - 12))
+	if size.x > 1070:
+		center.anchor_right = FieldPhoneHUD.left_anchor(size)
+	_panel.custom_minimum_size = Vector2(minf(750, size.x * center.anchor_right - 14), minf(546, size.y - 12))
 	_panel.add_theme_stylebox_override(&"panel", ScopeTheme.box(PAPER, NotebookPaper.CLOTH, 5, 19, 12 if compact else 22))
 	var stack := _track.get_parent() as VBoxContainer
 	stack.add_theme_constant_override(&"separation", 7 if compact else 12)
@@ -97,6 +99,7 @@ func _request() -> void:
 		_go.text = "Cups full!"
 		_go.disabled = true
 		FieldPanel.says_why(_go)
+		_track.focus_neighbor_bottom = _track.get_path_to(_back)
 		_hint.text = "Three in a row!  +%d Hand Mining XP" % int(reply.xp)
 		_track.grab_focus()
 	else:
@@ -113,8 +116,8 @@ func _request() -> void:
 		_picks = 0 if _mode == Mode.OFF else 1
 		_hint.text = "Three round ones for the cups." if _mode == Mode.OFF else HELP
 		_go.text = "Gather the marbles" if _mode == Mode.OFF else "Roll"
-		if _mode == Mode.OFF and opening:
-			_back.grab_focus()
+		if _mode == Mode.OFF:
+			(_back if opening else _go).grab_focus()
 		else:
 			_track.grab_focus()
 	_track.queue_redraw()
@@ -189,7 +192,8 @@ func _process(delta: float) -> void:
 			_land()
 	elif _queued and not _blur():
 		_launch()
-	if blurred != _blur() or rolling != (_roll >= 0) or ((blurred or rolling) and not GameSettings.reduced_effects()):
+	var falling: bool = fmod(_age, _row.period) > _row.period - 0.48
+	if blurred != _blur() or rolling != (_roll >= 0) or ((falling or blurred or rolling) and not GameSettings.reduced_effects()):
 		_track.queue_redraw()
 
 func _input(event: InputEvent) -> void:
@@ -203,6 +207,8 @@ func _input(event: InputEvent) -> void:
 		var way := int(signf(event.axis_value))
 		if absf(event.axis_value) < DialUI.STICK_REST:
 			_axes[event.axis] = 0
+		elif _rest:
+			_axes[event.axis] = way
 		if _rest or absf(event.axis_value) < DialUI.STICK_PUSH or _axes.get(event.axis) == way:
 			accept_event()
 			return
@@ -266,7 +272,9 @@ func _draw_track() -> void:
 			_stone(_cups[i], cup, r * 0.8)
 		elif not _pending:
 			_track.draw_circle(cup, r * 0.72, PAINT[i], true, -1, true)
-	for i: int in _row.bumps.size():
+	# Draw the rolling one last as it passes over the other row.
+	for j: int in _row.bumps.size():
+		var i := posmod(_pick + 1 + j, _row.bumps.size())
 		if i in _cups or (_mode == Mode.OFF and not _pending):
 			continue
 		var at := _spot(i)
@@ -287,9 +295,14 @@ func _draw_track() -> void:
 		else:
 			_stone(i, at, r)
 	if wet and not still:
-		var wave := fmod(_age, _row.period) / _row.blur
+		var wave: float = fmod(_age, _row.period) / _row.blur
 		for i: int in 3:
 			_track.draw_arc(_track.size * 0.5, (i + wave * 3) * r * 1.7, 0, TAU, 64, PAPER, 3, true)
+	elif not still and _pending and _mode != Mode.OFF:
+		var fall := smoothstep(_row.period - 0.48, _row.period, fmod(_age, _row.period))
+		var bead := _track.size * Vector2(0.5, 0.56 * fall * fall - 0.06)
+		_track.draw_circle(bead, r * 0.36, NotebookPaper.RULE, true, -1, true)
+		_track.draw_circle(bead + Vector2.UP * r * 0.1, r * 0.16, PAPER, true, -1, true)
 
 func _stone(i: int, at: Vector2, r: float, spin: float = 0) -> void:
 	if r < 1:

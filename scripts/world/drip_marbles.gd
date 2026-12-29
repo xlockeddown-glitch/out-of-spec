@@ -45,7 +45,7 @@ static func wall(slot: int, cell: Vector2i) -> Vector3:
 	return Vector3(side.x, 0, side.y)
 
 static func center(slot: int, cell: Vector2i) -> Vector3:
-	return WalkArea.get_area(AREAS[slot]).cell_to_world(cell) + wall(slot, cell) * 0.39
+	return WalkArea.get_area(AREAS[slot]).cell_to_world(cell) + wall(slot, cell) * 0.30
 
 static func done(farm: Node, who: String, slot: int, day: int) -> bool:
 	return farm.marble_days.get("day") == day and slot in farm.marble_days.done.get(who, [])
@@ -82,7 +82,7 @@ static func _check(farm: Node, who: String, turn: Dictionary) -> String:
 
 static func start(farm: Node, who: String, slot: int, day: int, mode: int, page: int) -> Dictionary:
 	if FarmCommands.guest or (who != GameState.HOST_PLAYER_ID and who not in farm.guest_ids.values()) \
-			or day != GameClock.get_day_index() or day > SurveyNails.LIMIT or slot < 0 or slot >= COUNT \
+			or day != GameClock.get_day_index() or day < 0 or day > SurveyNails.LIMIT or slot < 0 or slot >= COUNT \
 			or mode not in MinigameSettings.Mode.values() or page > 0:
 		return {"ok": false, "reason": OVER}
 	var held: Dictionary = farm._marble_turns.get(who, {})
@@ -136,7 +136,7 @@ static func prune(farm: Node) -> void:
 static func finish(farm: Node, who: String, ticket: int, picks: int) -> Dictionary:
 	if FarmCommands.guest:
 		return {"ok": false, "reason": OVER}
-	if farm._marble_answers.get(who, {}).get("ticket") == ticket:
+	if farm.marble_days.get("day") == GameClock.get_day_index() and farm._marble_answers.get(who, {}).get("ticket") == ticket:
 		return farm._marble_answers[who].duplicate()
 	var turn: Dictionary = farm._marble_turns.get(who, {})
 	if turn.get("ticket") != ticket:
@@ -157,7 +157,8 @@ static func finish(farm: Node, who: String, ticket: int, picks: int) -> Dictiona
 	var book: Dictionary = farm.marble_days.get_or_add("done", {})
 	book.get_or_add(who, []).append(turn.slot)
 	var before: int = farm.skill_xp("hand_mining", who)
-	farm._award_xp("marble_" + row.rarity, who)
+	var source := DataManager.get_record(&"skills", "marble_" + row.rarity, "xp_sources")
+	farm.give_skill_xp(source.skill, int(source.xp), who)
 	var answer := {"ok": true, "ticket": ticket, "xp": farm.skill_xp("hand_mining", who) - before}
 	farm._marble_answers[who] = answer
 	farm.marble_days_changed.emit()

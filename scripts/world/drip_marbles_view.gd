@@ -86,12 +86,16 @@ func _open() -> void:
 
 func _process(delta: float) -> void:
 	var still := GameSettings.reduced_effects()
-	age = 0.0 if still else fmod(age + delta, 4.0)
-	var fall := smoothstep(3.52, 4.0, age)
-	drop.position = Vector3(0, 0.49 - 0.29 * fall * fall, -0.04)
-	drop.scale = Vector3.ONE * (1.0 if still else maxf(0.01, smoothstep(0.0, 2.7, age)))
-	ripple.visible = not still and age < 1.0
-	ripple.scale = Vector3.ONE * (0.1 + 0.89 * minf(age, 1.0))
+	var mode := MinigameSettings.mode()
+	var period := MarbleRing.period(mode)
+	age = 0.0 if still else fmod(age + delta, period)
+	var fall := smoothstep(period - 0.48, period, age)
+	var bead := 1.0 if still else maxf(0.01, smoothstep(0.0, period - 1.3, age))
+	drop.position = Vector3(0, 0.61 - 0.12 * bead - 0.29 * fall * fall, -0.04)
+	drop.scale = Vector3.ONE * bead
+	var wave := age / MarbleRing.blur(mode)
+	ripple.visible = not still and wave < 1.0
+	ripple.scale = Vector3.ONE * (0.1 + 0.89 * minf(wave, 1.0))
 
 static func bowl(k: RoundKit) -> void:
 	k.frame = Transform3D(Basis(Vector3.RIGHT, Vector3(0.09, 1, 0), Vector3.BACK * 0.94), Vector3.ZERO)

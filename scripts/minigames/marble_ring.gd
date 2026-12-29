@@ -5,6 +5,12 @@ const Mode := MinigameSettings.Mode
 const CUPS := 3
 const ROLL_S := 2.8
 
+static func period(mode: int) -> float:
+	return 6.0 if mode == Mode.RELAXED else 4.0
+
+static func blur(mode: int) -> float:
+	return 0.7 if mode == Mode.RELAXED else 1.0
+
 # Zero is round. Other numbers put the bump at one of twelve clock positions.
 static func deal(world: int, day: int, slot: int, level: int, mode: int = Mode.STANDARD) -> Dictionary:
 	var roll := ZoneDepth.stream(world, "drip_marbles", slot, day)
@@ -28,7 +34,7 @@ static func deal(world: int, day: int, slot: int, level: int, mode: int = Mode.S
 		if i == 0 and rarity in ["rare", "legendary"]:
 			star = pick
 	return {"bumps": bumps, "star": star, "rarity": rarity,
-		"period": 6.0 if mode == Mode.RELAXED else 4.0, "blur": 0.7 if mode == Mode.RELAXED else 1.0}
+		"period": period(mode), "blur": blur(mode)}
 
 # Each roll appends three bits to a leading one, even when the first pick is zero.
 static func accepts(row: Dictionary, mode: int, picks: int) -> bool:
