@@ -8,6 +8,8 @@ const Saves := preload("res://tests/test_save_state.gd")
 const Stall := preload("res://tests/test_bram_stall.gd")
 const Tractor := preload("res://tests/test_earn_tractor.gd")
 
+signal reply(answer: String)
+
 
 func _parts(gs: Node, who: String) -> void:
 	gs.action_counts[who] = {"dig": {"count": 40, "xp": 200}, "prospect_dig_pocket": {"count": 3, "xp": 186}, "mine_fissure": {"count": 15, "xp": 0}}
@@ -54,12 +56,30 @@ func test_workbench_and_off() -> String:
 			return "Offered a finished build."
 		var mode := MinigameSettings.mode()
 		MinigameSettings.set_mode(MinigameSettings.Mode.OFF)
-		ui.turn()
-		var ok: bool = not stall._press(ui, "pins") and "Good" in ui._shown[5].text
-		var cell := _plain(GameState)
-		ok = ok and FarmCommands.execute(HOST, &"dig", [Vector3i(cell.x, 0, cell.y), 0]) == "" and GameState.dug.size() == 2
+		var rover := RoverController.new()
+		var at := _plain(GameState)
+		var args := [Vector3i(at.x, 0, at.y), 0]
+		var problem := ""
+		for grade: int in [0, 2, 3]:
+			GameState.diggers[HOST] = grade
+			ui.turn()
+			var width := 2 if grade == 0 else 3
+			var label: String = BuiltWheels.GRADES[maxi(1, grade)]
+			var before := MechRules.condition(GameState, "rover", GameState.ROVER)
+			var wear := MechRules.DIG_WEAR * (0.5 if grade == 3 else 1.0)
+			if stall._press(ui, "pins") or label not in ui._shown[5].text or rover.dig_row(at, 0).size() != width:
+				problem = "Wrong card or outline for " + label
+			elif FarmCommands.execute(HOST, &"dig", args) != "" or GameState.dug.size() != width or GameState.diggers[HOST] != grade:
+				problem = "Off changed the row or saved grade for " + label
+			elif not is_equal_approx(before - MechRules.condition(GameState, "rover", GameState.ROVER), wear):
+				problem = "Wrong wear for " + label
+			elif FarmCommands.execute(HOST, &"fill", args) != "" or not GameState.dug.is_empty():
+				problem = "Wrong fill for " + label
+			if problem != "":
+				break
+		rover.free()
 		MinigameSettings.set_mode(mode)
-		return "" if ok and GameState.diggers[HOST] == 0 else "Off must play as Good without tuning.")
+		return problem)
 
 
 func test_every_row() -> String:
@@ -94,14 +114,21 @@ func test_host_reach_row_rewards_and_wear() -> String:
 	var stand := Vector3(at.x * 2 + 1, 0, at.y * 2 + 3)
 	gs.park_rover(gs.rover_for(PAL), Transform3D(Basis.IDENTITY, stand))
 	for action: StringName in [&"dig", &"fill"]:
-		if cmd.execute(PAL, action, [cell]) != BuiltWheels.NO_DIGGER or cmd.execute(PAL, action, [cell, 0]) != BuiltWheels.NO_DIGGER:
+		if cmd.execute(PAL, action, [cell]) != BuiltWheels.NO_DIGGER or cmd.execute(PAL, action, [cell, 0, false]) != BuiltWheels.NO_DIGGER:
 			return net._end_with("A bare tractor got past the host.")
 	gs.diggers[PAL] = 3
-	for args: Array in [[cell], [cell, -1], [cell, 4], [cell, 1.0], [cell, 0, [at]]]:
+	for action: StringName in [&"dig", &"fill"]:
+		if cmd.execute(PAL, action, [cell, 0]) != FarmCommands.BAD_REQUEST_REFUSAL:
+			return net._end_with("A guest used the host's mode for " + str(action))
+		all[2].borrowed[PAL] = GameState.ROVER
+		if cmd.execute(PAL, action, [cell, 0, false]) != BuiltWheels.NO_DIGGER:
+			return net._end_with("Used a borrowed tractor for " + str(action))
+		all[2].borrowed.erase(PAL)
+	for args: Array in [[cell], [cell, -1, false], [cell, 4, false], [cell, 1.0, false], [cell, 0, [at]]]:
 		if cmd.execute(PAL, &"dig", args) == "":
 			return net._end_with("Accepted a forged row.")
 	gs.stone_pieces[at] = StonePieces.WALL
-	if cmd.execute(PAL, &"dig", [cell, 0]) != gs.STONE_IN_THE_WAY or not gs.dug.is_empty():
+	if cmd.execute(PAL, &"dig", [cell, 0, false]) != gs.STONE_IN_THE_WAY or not gs.dug.is_empty():
 		return net._end_with("A refused middle changed the ground.")
 	gs.stone_pieces.clear()
 	for grade: int in [3, 2]:
@@ -162,9 +189,14 @@ func test_saved_grade_and_late_model() -> String:
 	var have := BuiltWheels.progress(gs, HOST, BuiltWheels.DIGGER)
 	if have != {"bucket": 40, "teeth": 3, "arm": 15, "hoses": 1}:
 		problems.append("old parts %s" % have)
-	for i: int in 2:
-		gs.add_rover_usage(1.0, HOST, GameState.ROVER)
-	if gs.phone_log.count("BRAM: Digging's a shovel job now, Doc. Unless you want to build something.") != 1:
+	var line := "BRAM: Digging's a shovel job now, Doc. Unless you want to build something."
+	if gs.phone_log.count(line) != 1:
+		problems.append("Missing Bram's message on load.")
+	var reloaded: String = gs.farm_from_dict(gs.farm_to_dict())
+	if reloaded != "":
+		problems.append("Reload before driving: " + reloaded)
+	gs.add_rover_usage(1.0, HOST, GameState.ROVER)
+	if gs.phone_log.count(line) != 1:
 		problems.append("Bram's one message: %s" % [gs.phone_log])
 	var why_saved: String = gs.farm_from_dict(saved)
 	if why_saved != "" or gs.diggers != {PAL: 2}:
@@ -202,6 +234,31 @@ func test_saved_grade_and_late_model() -> String:
 		return "" if fitted else "Late join missed the bucket.")
 
 
+func test_digger_poses_for_a_late_joiner() -> String:
+	var net := Tractor.new()
+	var all := net._host_walkers(GameState.TRACTOR_JOB_DONE)
+	var host: Node = all[0]
+	var walkers: Node = all[2]
+	if not net._guest(host).is_guest():
+		return net._end_with("The first guest could not join.")
+	var guest: Node = net._session()
+	var told: Array = []
+	guest.pick_told.connect(func(who: String, room: String, id: String, phase: String, mode: int) -> void:
+		told.append([who, room, id, phase, mode]))
+	walkers.mining_pose(PAL, "digger", "", "dig")
+	walkers.scoops[PAL].start -= 500
+	walkers.mining_pose(HOST, "digger", "", "fill")
+	guest.join(net.LOCAL, host.port())
+	net._until(func() -> bool: return not told.is_empty())
+	if told != [[HOST, "digger", "", "fill", 0]]:
+		return net._end_with("Expected just the fresh swing, got %s." % [told])
+	for fields: Array in [["rock", "dig", 0], ["", "hold", 0], ["", "fill", 1]]:
+		var message := [CoopSession.PICK_TOLD, HOST, "digger"] + fields
+		if guest._guest_read(var_to_bytes(message)):
+			return net._end_with("Accepted a bad digger pose: %s" % [message])
+	return net._end_with("")
+
+
 func test_outline_and_bite() -> String:
 	return Tractor.new()._on_the_farm(GameState.TRACTOR_JOB_DONE, func(farm: Node) -> String:
 		CoopWalkers.out.clear()
@@ -230,7 +287,51 @@ func test_outline_and_bite() -> String:
 		if not r._commands.is_empty() or GameState.dug.has(at):
 			return "Second press or early bite."
 		r._step_digger(0.1)
-		return "" if GameState.dug == {at: 1, at + Vector2i.LEFT: 1} else "Bite missed the teal cells.")
+		if GameState.dug != {at: 1, at + Vector2i.LEFT: 1}:
+			return "Bite missed the teal cells."
+		r._step_digger(0.6)
+		var fills: Array[String] = []
+		r.fill_rejected.connect(fills.append)
+		r.queue_command(RoverController.Command.FILL)
+		r.global_position.x += r.dig_drift_m + 1.0
+		r._cancel_drifted_digs()
+		if r.ground_press() != null or fills != [RoverController.MOVED_REFUSAL] or GameState.dug.get(at) != 1:
+			return "Drifting away did not cancel the queued fill."
+		return "")
+
+
+func test_late_refusal_and_reload_mid_swing() -> String:
+	return Tractor.new()._on_the_farm(GameState.TRACTOR_JOB_DONE, func(farm: Node) -> String:
+		CoopWalkers.out.clear()
+		var r: RoverController = farm._rover
+		GameState.diggers[HOST] = 2
+		GameState.diggers_changed.emit()
+		var rest := r._digger.arm.rotation.x
+		var refused: Array[String] = []
+		r.dig_rejected.connect(refused.append)
+		var remote := FarmCommands.remote
+		FarmCommands.remote = func(_action: StringName, _args: Array) -> String: return await reply
+		FarmCommands.guest = true
+		r.queue_command(RoverController.Command.DIG)
+		r._uplink_clock += 1
+		r._deliver_uplink()
+		r._step_digger(0.3)
+		r._step_digger(0.6)
+		r.queue_command(RoverController.Command.FILL)
+		r._uplink_clock += 1
+		r._deliver_uplink()
+		r._step_digger(0.2)
+		var second := r._swing
+		var lowered := r._digger.arm.rotation.x
+		reply.emit("Too far.")
+		FarmCommands.guest = false
+		FarmCommands.remote = remote
+		if refused != ["Too far."] or second == null or r._swing != second or lowered == rest or r._digger.arm.rotation.x != lowered:
+			return "A late dig refusal was lost or stopped the next swing."
+		GameState.farm_loaded.emit()
+		if r._swing != null or not is_equal_approx(r._digger.arm.rotation.x, rest) or not is_zero_approx(r._digger.dip):
+			return "Loading left the bucket down."
+		return "")
 
 
 func test_three_quests_with_only_the_shovel() -> String:

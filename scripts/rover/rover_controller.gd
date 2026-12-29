@@ -272,7 +272,7 @@ func _exit_tree() -> void:
 
 
 func _unpark() -> void:
-	_swing = null
+	_cancel_swing()
 	_visit += 1
 	_commands = _commands.filter(func(cmd: UplinkCommand) -> bool: return cmd.command not in [Command.PLANT, Command.DIG, Command.FILL])
 	CoopRovers.reset_biome_crossing(rover_id)
@@ -540,10 +540,7 @@ func _show_place() -> void:
 		return
 	_refresh_rack()
 	_refresh_badge()
-	_swing = null
 	_fit_digger()
-	if _digger != null:
-		_digger.pose(0, false)
 	var away: bool = GameState.rover_is_away(rover_id) or (rover_id == GameState.TUNNEL_ROVER and GameState.trip_on_foot)
 	visible = not away
 	process_mode = Node.PROCESS_MODE_DISABLED if away else Node.PROCESS_MODE_INHERIT
@@ -555,7 +552,9 @@ func _show_place() -> void:
 	_applied_steer = 0.0
 	_speed_mps = 0.0
 	velocity = Vector3.ZERO
-	if not away:
+	if away:
+		_cancel_swing()
+	else:
 		_unpark()
 	broadcast_state()
 
@@ -634,6 +633,12 @@ func _fit_digger() -> void:
 		_visual.add_child(_digger)
 
 
+func _cancel_swing() -> void:
+	_swing = null
+	if _digger != null:
+		_digger.pose(0, false)
+
+
 func _step_digger(delta: float) -> void:
 	if _digger == null:
 		return
@@ -654,8 +659,7 @@ func _step_digger(delta: float) -> void:
 	if before < contact and (CoopWalkers.away_from_own_rover() or _drift_from(_swing.origin) > dig_drift_m):
 		if not CoopWalkers.away_from_own_rover():
 			(fill_rejected if fill else dig_rejected).emit(MOVED_REFUSAL)
-		_swing = null
-		_digger.pose(0, false)
+		_cancel_swing()
 		return
 	_digger.pose(_age, fill)
 	if before < contact and _age >= contact:
@@ -967,7 +971,7 @@ func dig_heading() -> int:
 
 func dig_row(at: Vector2i, heading: int) -> Array[Vector2i]:
 	var grade: int = GameState.diggers.get(GameState.local_player_id, 0)
-	return BuiltWheels.row(at, heading, 1 if MinigameSettings.mode() == MinigameSettings.Mode.OFF else grade)
+	return BuiltWheels.row(at, heading, maxi(1, grade) if MinigameSettings.mode() == MinigameSettings.Mode.OFF else grade)
 
 
 ## True when this rover can dig at all on this screen (the outline is shown, teal or
@@ -1012,21 +1016,19 @@ func _change_ground(deeper: bool, pressed: Vector2i = Vector2i.MAX, heading: int
 		rejected.emit(ROCK_REFUSAL if deeper else "There is nothing to fill here.")
 		return
 	if (absf(_speed_mps) > dig_drift_speed_mps) if deeper else not is_stopped():
-		_swing = null
-		if _digger != null:
-			_digger.pose(0, false)
+		_cancel_swing()
 		rejected.emit(STOP_FIRST)
 		return
 	var target: Vector2i = pressed if pressed != Vector2i.MAX else dig_cell()
 	var ticket := _visit
+	var swing := _swing
 	var args := [Vector3i(target.x, 0, target.y), dig_heading() if heading < 0 else heading]
 	if FarmCommands.guest:
 		args.append(MinigameSettings.mode() == MinigameSettings.Mode.OFF)
 	var problem: String = await FarmCommands.request(&"dig" if deeper else &"fill", args)
 	if problem != "" and ticket == _visit and is_inside_tree():
-		_swing = null
-		if _digger != null:
-			_digger.pose(0, false)
+		if _swing == swing:
+			_cancel_swing()
 		rejected.emit(problem)
 
 

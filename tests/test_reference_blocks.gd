@@ -148,7 +148,7 @@ func test_the_host_does_a_guests_check() -> String:
 		problems.append("With no block, a check must be refused and read nothing: %s" % [none])
 	var cell: Vector2i = _block_cell(gs)
 	gs.diggers["player_2"] = 0
-	commands.execute("player_2", &"dig", [Vector3i(cell.x, 0, cell.y), 0])
+	commands.execute("player_2", &"dig", [Vector3i(cell.x, 0, cell.y), 0, false])
 	var done: Dictionary = commands.execute("player_2", &"check_with_block", [gs.STEERING_ID])
 	if done.get("refused", true) or not done.has("reading") or not done.has("error"):
 		problems.append("A guest's check must be done by the host: %s" % [done])
