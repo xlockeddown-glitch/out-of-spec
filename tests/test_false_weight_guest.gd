@@ -49,6 +49,8 @@ func test_thirty_solves_open_the_third_set_for_each_player() -> String:
 			if FalseWeight.row(farm.false_weights, player).count != 31 or FalseWeight.daily(farm, player) != 3:
 				return "Lost the third set for %s." % player
 			farm.player_skill_xp[player] = {"metrology_theory": farm.xp_for_level(60)}
+			if farm.skill_perk("extra_weight", player) <= 0:
+				return "Level 60 did not turn the level perk on for %s." % player
 			if FalseWeight.daily(farm, player) != 3:
 				return "The level perk and the solve count must share one extra set."
 		return "")
