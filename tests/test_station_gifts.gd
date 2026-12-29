@@ -511,6 +511,47 @@ func test_nobody_is_built_in() -> String:
 		return problem)
 
 
+func test_similar_sized_gifts_keep_their_own_meshes() -> String:
+	var clock := StationGiftArt.clock_base_mesh(Vector2(1.6, 1.6), 4.2)
+	if clock == StationGiftArt.clock_base_mesh(Vector2(1.604, 1.6), 4.2):
+		return "The wider clock reused the narrow foot."
+	if StationGiftArt.lamp_body_mesh(1.9) == StationGiftArt.lamp_body_mesh(1.904):
+		return "The taller lamp reused the short post."
+	if StationGiftArt.lamp_glass_mesh(0.102) == StationGiftArt.lamp_glass_mesh(0.1024):
+		return "The wider glass reused the narrow globe."
+	return ""
+
+
+func test_the_shelter_brackets_reach_across_both_gaps() -> String:
+	var part: Dictionary = StationGifts.parts("east_shelter")[0]
+	var shell := TriangleMesh.new()
+	shell.create_from_faces(StationGiftArt.shelter_static_mesh(part["size"], part["height"]).get_faces())
+	# Cut through each support between the wall and the fitting, clear of both.
+	var lamp := Vector3(0.38, part["height"] - 0.19, -part["size"].y * 0.5 + 0.22)
+	var flue := Vector3(-0.91, 1.45, -0.21)
+	for at: Vector3 in [lamp, flue]:
+		if not shell.intersect_segment(at + Vector3.UP * 0.05, at + Vector3.DOWN * 0.05):
+			return "Missing shelter support at %s." % at
+	return ""
+
+
+func test_the_bay_lamp_ring_rests_on_the_hook() -> String:
+	var part: Dictionary = StationGifts.parts("bram_second_bay")[0]
+	var model := StationGiftModel.of(part)
+	_tree().root.add_child(model)
+	var frame := model.get_node("LampHook/HookFrame") as MeshInstance3D
+	var ring := TriangleMesh.new()
+	ring.create_from_faces(model.global_transform.affine_inverse() * frame.global_transform * frame.mesh.get_faces())
+	model.free()
+	# The top of the upright ring meets the underside of the bend. Just below it is the hole.
+	var top := StationGiftArt.bay_hook_bend(part["size"], part["height"]) + Vector3.DOWN * 0.012
+	var hole := top + Vector3.DOWN * 0.03
+	var ray := Vector3.BACK * 0.02
+	if not ring.intersect_segment(top + ray, top - ray) or ring.intersect_segment(hole + ray, hole - ray):
+		return "The lamp ring does not hang through the hook."
+	return ""
+
+
 ## What is drawn stays over the ground it takes, about as tall as the table says, and every number
 ## in it is a number before and after a press.
 func test_each_model_fits_its_ground() -> String:
@@ -529,10 +570,13 @@ func test_each_model_fits_its_ground() -> String:
 					if not (node as Node3D).transform.is_finite():
 						problems.append("%s: %s is nowhere." % [label, node.name])
 			var box := AABB()
+			var first: bool = true
 			for node: Node in model.find_children("*", "MeshInstance3D", true, false):
 				var mesh := node as MeshInstance3D
 				if mesh.visible:
-					box = box.merge(model.global_transform.affine_inverse() * mesh.global_transform * mesh.get_aabb())
+					var own: AABB = model.global_transform.affine_inverse() * mesh.global_transform * mesh.get_aabb()
+					box = own if first else box.merge(own)
+					first = false
 			var half: Vector2 = (part["size"] as Vector2) * 0.5 + Vector2.ONE * 0.06
 			if box.position.x < -half.x or box.end.x > half.x or box.position.z < -half.y or box.end.z > half.y:
 				problems.append("%s is drawn over its edge: %s." % [label, box])

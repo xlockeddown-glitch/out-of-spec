@@ -232,7 +232,7 @@ func _build_bay(size: Vector2, tall: float) -> void:
 
 	var hook := Node3D.new()
 	hook.name = "LampHook"
-	hook.position = Vector3(0.0, tall - 0.37, size.y * 0.04 + 0.04)
+	hook.position = StationGiftArt.bay_hook_bend(size, tall) + Vector3.DOWN * 0.043
 	add_child(hook)
 	_put_mesh(StationGiftArt.bay_hook_lamp_mesh(), "HookFrame", Vector3.ZERO, hook)
 	_lamp_at(Vector3(0.0, -0.43, 0.0), 0.20, 4.5, hook)
