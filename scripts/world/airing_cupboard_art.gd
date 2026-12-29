@@ -298,7 +298,7 @@ static func _peaches(k: RoundKit, at: Vector3, i: int) -> void:
 static func bunting(k: RoundKit) -> void:
 	var cord: Array[Vector3] = []
 	for i: int in 25:
-		var tip := Vector3(-8.4 + 0.7 * i, 4.02 - 0.3 * absf(sin(i * PI / 12)), -3.2)
+		var tip := Vector3(-8.4 + 0.7 * i, 4.02 - 0.12 * absf(sin(i * PI / 12)), -3.2)
 		cord.append(tip)
 		if i % 12 == 0:
 			k.frame = Transform3D.IDENTITY
