@@ -488,13 +488,13 @@ static func lamp_holders(line: Node3D, area: WalkArea) -> void:
 			var t: float = i / 8.0
 			var at := Vector3(t * 5.6 - 2.8, 3.1 - 1.8 * t * (1.0 - t), 0)
 			if i == 0 or i == 8:
-				var cell := Vector2i(12 if i == 0 else 14, 1)
+				var cell := Vector2i(11 if i == 0 else 14, 1)
 				var a: Vector3 = MaybeYardRoom._roof_at(area, cell)
 				var b: Vector3 = MaybeYardRoom._roof_at(area, cell + Vector2i.RIGHT)
 				var tie: Vector3 = a.lerp(b, (at.x + line.position.x - a.x) / WalkArea.CELL_M)
 				k.rod(at, tie + Vector3.DOWN * 0.14 - line.position, 0.028, WALNUT)
 				k.ball(Vector3.ONE * 0.119, CLAY, at, Vector3.ZERO, 7)
 			else:
-				k.lathe([Vector2(0, -0.079), Vector2(0.086, -0.079), Vector2(0.086, -0.049),
-					Vector2(0.071, -0.044), Vector2(0.049, 0.024), Vector2(0, 0.032)],
+				k.lathe([Vector2(0, -0.052), Vector2(0.069, -0.052), Vector2(0.071, -0.031),
+					Vector2(0.061, -0.027), Vector2(0.047, 0.024), Vector2(0, 0.032)],
 					[WALNUT, PAPER, OAK, CLAY if i % 2 == 1 else MOSS, BISCUIT], at, Vector3.ZERO, 8))
