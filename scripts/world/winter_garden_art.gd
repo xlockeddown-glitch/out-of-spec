@@ -114,12 +114,7 @@ static func draw_wall_props(k: RoundKit) -> void:
 	k.rod(Vector3(0.30, -0.02, 0.11), Vector3(0.27, -0.16, 0.11), 0.028, TERRA, 4)
 	k.rod(Vector3(0.38, -0.02, 0.11), Vector3(0.41, -0.16, 0.11), 0.028, TERRA, 4)
 
-	# 4. West wall: coiled garden hose on a peg and wooden wall thermometer (strictly x <= -10.8).
-	k.frame = RoundKit.pose(Vector3(-11.12, 1.62, 0.25))
-	k.rod(Vector3(-0.10, 0, 0), Vector3(0.24, 0, 0), 0.04, WOOD_DARK, 4)
-	k.ring(0.26, 0.045, SAGE.darkened(0.1), Vector3(0.12, -0.24, 0), Vector3(0, 0, 90), 8)
-	k.ring(0.20, 0.042, SAGE, Vector3(0.18, -0.24, 0), Vector3(0, 0, 90), 8)
-	# Warm greenhouse wall thermometer plaque at (-11.12, 1.72, -2.15).
+	# 4. West wall: wooden wall thermometer (strictly x <= -10.8).
 	k.frame = RoundKit.pose(Vector3(-11.12, 1.72, -2.15))
 	k.rod(Vector3(0.06, -0.29, 0), Vector3(0.06, 0.31, 0), 0.10, WOOD_LIGHT, 4)
 	k.rod(Vector3(0.10, -0.21, 0), Vector3(0.10, 0.25, 0), 0.062, P.CREAM, 4)

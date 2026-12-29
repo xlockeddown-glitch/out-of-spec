@@ -6,8 +6,8 @@ const Art := preload("res://scripts/world/winter_garden_art.gd")
 const ICE := Color("#d3edf4")
 const SAND := Color("#c99b74")
 const IRON := Color("#395563")
-const SOIL := Color("#614039")
-const LOAM := Color("#80523e")
+const SOIL := Color("#412f27")
+const LOAM := Color("#74543e")
 const LEAF := Color("#68aa63")
 const STEM := Color("#368572")
 
@@ -104,7 +104,7 @@ func bed(at: Vector3, flowers: RoundKit, mix: int) -> void:
 	frame = pose(at)
 	flowers.frame = frame
 	# Warm weathered timber bed box seated firmly below ground (no floating gap at y = 0).
-	plank(Vector3(3.88, 0.58, 3.88), Art.WOOD_DARK, Vector3.UP * 0.15, Vector3.ZERO, 0.38, 0.08)
+	plank(Vector3(3.88, 0.52, 3.88), Art.WOOD_DARK, Vector3.UP * 0.12, Vector3.ZERO, 0.38, 0.08)
 	plank(Vector3(3.98, 0.26, 3.98), SAND, Vector3.DOWN * 0.02, Vector3.ZERO, 0.06, 0.04)
 	for i: int in 4:
 		var corner: Vector3 = Vector3(1.6, 0.0, 1.6).rotated(Vector3.UP, i * PI / 2)
@@ -119,17 +119,7 @@ func bed(at: Vector3, flowers: RoundKit, mix: int) -> void:
 	for i: int in [0, 1, 3]:
 		var bc: Vector3 = Vector3(1.78, 0.42, 1.78).rotated(Vector3.UP, i * PI / 2)
 		peg(0.12, 0.12, 0.16, P.BRASS, bc - Vector3.UP * 0.08, Vector3.ZERO, 5)
-	# Dug earth with 4 low rounded furrows (light LOAM top, dark SOIL side; all strictly below 0.68).
-	var ridge_h: Array[float] = [0.43, 0.57, 0.62, 0.50]
-	var field: Array[PackedVector3Array] = []
-	for z: int in 17:
-		var row := PackedVector3Array()
-		var base_y: float = ridge_h[z % 4]
-		for x: int in 6:
-			var wobble: float = 0.018 * sin(x * 2.1 + z * 0.9 + mix) + 0.010 * cos(x * 3.7 - z * 0.6)
-			row.append(Vector3((x - 2.5) * 0.67, base_y + wobble, (z - 8) * 0.21))
-		field.append(row)
-	skin_from(field, [LOAM, LOAM, SOIL, SOIL], Vector3.DOWN)
+	_earth(mix)
 	# Sleeping sprouts + grown plants.
 	for i: int in 9:
 		var p := Vector3(i % 3 - 1 + 0.08 * sin(i), 0.52, floorf(i / 3.0) - 1)
@@ -145,6 +135,61 @@ func bed(at: Vector3, flowers: RoundKit, mix: int) -> void:
 		rod(tag + Vector3(-0.14, 0.053, -0.003), tag + Vector3(0.12, 0.053, -0.003), 0.015, Art.WOOD_DARK, 4)
 		rod(tag + Vector3(-0.11, -0.019, 0.050), tag + Vector3(0.09, -0.019, 0.050), 0.013, Art.TERRA_DARK, 4)
 	frame = Transform3D.IDENTITY
+
+
+# Dug, damp earth: three wandering rows heaped up at each plant, with crumbs in the furrows.
+# Colours blend from corner to corner: dark in the hollows, lighter on the crowns. All of it stays under the rim.
+func _earth(mix: int) -> void:
+	var across: Array[float] = [-1.7, -1.4, -1.16, -0.94, -0.68, -0.4, -0.12, 0.12, 0.38, 0.64, 0.9, 1.14, 1.4, 1.7]
+	var down: Array[float] = [-1.7, -1.46, -1.2, -0.96, -0.72, -0.48, -0.22, 0.04, 0.28, 0.52, 0.78, 1.02, 1.3, 1.7]
+	var wide: int = across.size()
+	var at := PackedVector3Array()
+	var soft := PackedVector3Array()
+	var tints := PackedColorArray()
+	for z: float in down:
+		for x: float in across:
+			var inner: float = smoothstep(1.7, 1.3, maxf(absf(x), absf(z)))
+			var spot := Vector2(x + 0.06 * sin(z * 7.0 + mix) * inner,
+				z + (0.13 * sin(x * 2.3 + z * 1.4 + mix) + 0.04 * sin(x * 6.1 - z * 3.0)) * inner)
+			at.append(Vector3(spot.x, _earth_height(spot, mix), spot.y))
+			var lie := Vector3(_earth_height(spot - Vector2(0.09, 0), mix) - _earth_height(spot + Vector2(0.09, 0), mix), 0.18,
+				_earth_height(spot - Vector2(0, 0.09), mix) - _earth_height(spot + Vector2(0, 0.09), mix))
+			soft.append((frame.basis * lie).normalized())
+			tints.append(SOIL.lerp(LOAM, smoothstep(0.435, 0.515, at[-1].y)))
+	for i: int in down.size() - 1:
+		for j: int in wide - 1:
+			var a: int = i * wide + j
+			for corner: int in [a, a + 1, a + wide, a + 1, a + wide + 1, a + wide]:
+				_points[MATTE].append(frame * at[corner])
+				_normals[MATTE].append(soft[corner])
+				_colors[MATTE].append(tints[corner])
+	for i: int in 11:
+		var spot := Vector2(1.42 * sin(i * 2.4 + mix), 1.42 * sin(i * 3.7 + 1.0 + mix * 0.5))
+		_clod(Vector3(spot.x, _earth_height(spot, mix), spot.y), 0.075 + 0.035 * absf(sin(i * 1.9)), i)
+
+
+func _earth_height(spot: Vector2, mix: int) -> float:
+	var row: float = clampf(roundf(spot.y - 0.1 * sin(spot.x * 2.3 + mix)), -1, 1)
+	var off: float = spot.y - 0.1 * sin(spot.x * 2.3 + mix) - row
+	var heap: float = exp(-off * off / 0.05) * (0.095 + 0.045 * sin(spot.x * 5.3 + row * 2.2 + mix))
+	for i: int in 9:
+		var away := spot - Vector2(i % 3 - 1 + 0.08 * sin(i), floorf(i / 3.0) - 1)
+		heap = maxf(heap, (0.145 + 0.025 * sin(i * 2.7 + mix)) * exp(-away.length_squared() / 0.075))
+	var bank: float = 0.05 * smoothstep(1.35, 1.62, maxf(absf(spot.x), absf(spot.y)))
+	return 0.43 + maxf(heap, bank) + 0.012 * sin(spot.x * 4.7 + mix) * sin(spot.y * 5.9)
+
+
+# A crumb of earth pressed into the soil: five faces, its open foot buried.
+func _clod(at: Vector3, r: float, i: int) -> void:
+	var foot := PackedVector3Array()
+	for j: int in 5:
+		foot.append(Vector3(r * (1 + 0.2 * sin(j * 2.6 + i)), 0, 0).rotated(Vector3.UP, j * TAU / 5 + i) + Vector3.DOWN * 0.03)
+	var tip := Vector3(0.02 * sin(i), minf(r * 0.85, 0.66 - at.y), 0.02 * cos(i))
+	for j: int in 5:
+		for p: Vector3 in [tip, foot[(j + 1) % 5], foot[j]]:
+			_points[MATTE].append(frame * (at + p))
+			_normals[MATTE].append((frame.basis * (p + Vector3.UP * 0.05)).normalized())
+			_colors[MATTE].append(LOAM.lightened(0.06) if p == tip else SOIL.lerp(LOAM, 0.5))
 
 
 # A folded blade with a bent tip.
