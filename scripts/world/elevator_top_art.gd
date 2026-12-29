@@ -26,6 +26,11 @@ static func build(things: ElevatorFloorProps) -> void:
 
 
 static func _draw(k: RoundKit) -> void:
+	_covers(k)
+	_dressing(k)
+
+
+static func _covers(k: RoundKit) -> void:
 	# The inside faces are at x = -7 and z = -4. The first click boxes start
 	# 0.20 m in. The horn and tea shelf sit between stations.
 	k.frame = RoundKit.pose(Vector3(-7, 0, 1), WEST)
@@ -43,7 +48,6 @@ static func _draw(k: RoundKit) -> void:
 	_call(k)
 	k.frame = RoundKit.pose(Vector3(-4.75, 1.55, -4))
 	_coat(k)
-	_dressing(k)
 
 
 ## Everything after the old fittings needs its own clearance from the operator.
@@ -61,9 +65,9 @@ static func _dressing(k: RoundKit) -> void:
 	_pencil(k)
 	k.frame = RoundKit.pose(Vector3(-7, 2.12, 2.968), WEST).scaled_local(Vector3.ONE * 0.57)
 	_postcard(k)
-	k.frame = RoundKit.pose(Vector3(-6.735, 0.55, -0.58), WEST)
-	_sill_flower(k)
-	k.frame = RoundKit.pose(Vector3(4, 0, -1.2))
+	k.frame = RoundKit.pose(Vector3(-6.71, 2.017, -0.16), WEST)
+	_window_flower(k)
+	k.frame = RoundKit.pose(Vector3(4, 0, -1.2)).scaled_local(Vector3(0.42, 1, 1))
 	_quilt(k)
 
 
@@ -258,12 +262,16 @@ static func _coat(k: RoundKit) -> void:
 	k.rod(Vector3(-0.28, -0.168, 0.166), Vector3(-0.28, -0.727, 0.171), 0.015, PLUM)
 
 
-## The window sill stops at x = -6.575. Leave a gap for the kettle, the
-## whole landing (including the sliding leaves) and the speaking pipe.
+## Run the panels above the operator, between the hanging things.
 static func _joinery(k: RoundKit) -> void:
-	_wainscot(k, -6.54, -4.016, 4)
-	_wainscot(k, -2.99, -1.23, 3)
-	_wainscot(k, 1.23, 6.966, 9)
+	var wall: Transform3D = k.frame
+	k.frame = wall.translated_local(Vector3.UP * 1.88).scaled_local(Vector3(1, 0.5, 1))
+	_panels(k, -6.54, -4.016, 4)
+	_panels(k, -2.42, -1.23, 2)
+	_panels(k, 2.9, 3.88, 2)
+	_panels(k, 4.12, 4.78, 1)
+	_panels(k, 5.42, 6.966, 3)
+	k.frame = wall
 	_cornice(k, -6.876, -1.22)
 	_cornice(k, 1.226, 3.932)
 	_cornice(k, 4.068, 6.978)
@@ -272,8 +280,8 @@ static func _joinery(k: RoundKit) -> void:
 
 
 ## Tucked, bevelled boards. The narrow back edge touches the plaster along
-## a line. The wider shoulder faces the light under the chair rail.
-static func _wainscot(k: RoundKit, left: float, right: float, count: int) -> void:
+## a line. The wider shoulder faces the light under the rail.
+static func _panels(k: RoundKit, left: float, right: float, count: int) -> void:
 	var width: float = (right - left) / count
 	var half: float = width * 0.5 - 0.008
 	for i: int in count:
@@ -407,9 +415,10 @@ static func _postcard(k: RoundKit) -> void:
 		_stud(k, Vector3(-0.212 + i * 0.087, -0.055, 0.154), 0.034 - i * 0.009, LINEN)
 
 
-## The other end of the sill has a little green plant already. This one's
-## first flower leans into the sunrise.
-static func _sill_flower(k: RoundKit) -> void:
+## The pot clips onto the brass curtain rail, clear of a passing pack.
+static func _window_flower(k: RoundKit) -> void:
+	for side: float in [-1.0, 1.0]:
+		k.rod(Vector3(0, 0.026, side * 0.03), Vector3(0, -0.029, side * 0.03), 0.012, WORN)
 	k.lathe([
 		Vector2(0, 0), Vector2(0.072, 0.007), Vector2(0.086, 0.032), Vector2(0.101, 0.127),
 		Vector2(0.111, 0.136), Vector2(0.109, 0.163),
@@ -430,12 +439,11 @@ static func _sill_flower(k: RoundKit) -> void:
 	_stud(k, Vector3(0.077, 0.326, 0.054), 0.049, PEACH)
 
 
-## Constance made up the bed. Follow the five bands for the floors below,
-## with a plump roll over each seam and a row of running stitches.
+## Five rolls for the floors below, tucked in from the edges of the bed.
 static func _quilt(k: RoundKit) -> void:
 	var bands: Array[Color] = [SAGE, PEG, CLAY, DAWN, MULBERRY]
 	for i: int in 5:
-		var z: float = 0.263 + i * 0.125
+		var z: float = 0.24 + i * 0.07
 		var rows: Array[PackedVector3Array] = []
 		for fold: Vector3 in [
 			Vector3(-0.856, 0.402, 0), Vector3(-0.844, 0.485, 0.85), Vector3(-0.805, 0.556, 1),
@@ -446,7 +454,7 @@ static func _quilt(k: RoundKit) -> void:
 			var row := PackedVector3Array()
 			for j: int in 8:
 				var a: float = TAU * j / 8.0
-				row.append(Vector3(fold.x, fold.y + 0.04 * fold.z * sin(a), z + fold.z * 0.062 * cos(a)))
+				row.append(Vector3(fold.x, fold.y + 0.04 * fold.z * sin(a), z + fold.z * 0.034 * cos(a)))
 			rows.append(row)
 		var tint: Color = bands[i]
 		k.skin(rows, [tint.darkened(0.12), tint, tint, tint.darkened(0.1), tint],

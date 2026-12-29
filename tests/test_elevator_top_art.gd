@@ -118,16 +118,26 @@ func _check_art(scene: WalkAreaScene, art: MeshInstance3D) -> String:
 	why = _contact(things, faces)
 	if why != "":
 		return why
-	why = _walker_clearance(scene, art)
+	# Only the covers on the original hardware may touch the operator.
+	# Match them once, so even a second copy in the room gets checked.
+	var kit := RoundKit.new()
+	ElevatorTopArt._covers(kit)
+	var covers: PackedVector3Array = art.global_transform * kit.mesh().get_faces()
+	if faces.slice(0, covers.size()) != covers:
+		return "The top room should start with the original fittings."
+	why = _walker_clearance(scene, faces.slice(covers.size()))
 	if why != "":
 		return why
+	# A stray face at boot height must fail even if the drawing is unchanged.
+	var low := PackedVector3Array([Vector3(3, 0.1, -3.9), Vector3(3.1, 0.1, -3.9), Vector3(3, 0.15, -3.9)])
+	if _walker_clearance(scene, low) == "":
+		return "Missed a low fitting by the operator's boots."
 	return _clearance(scene, faces)
 
 
-## Draw just the additions, leaving out the covers on the old fittings.
 ## For each triangle and turned part, subtract their bounds to get the
 ## entire rectangle of walker positions that would put them in contact.
-func _walker_clearance(scene: WalkAreaScene, art: MeshInstance3D) -> String:
+func _walker_clearance(scene: WalkAreaScene, faces: PackedVector3Array) -> String:
 	var walker: PhobosWalker = scene.walker
 	var local: Transform3D = walker.global_transform.affine_inverse()
 	var parts: Array[AABB] = []
@@ -135,9 +145,7 @@ func _walker_clearance(scene: WalkAreaScene, art: MeshInstance3D) -> String:
 		if part.is_visible_in_tree() and part.mesh != null:
 			for turn: int in 8:
 				var pose := Transform3D(Basis(Vector3.UP, turn * PI / 4.0), Vector3.ZERO)
-				var box: AABB = (pose * local * part.global_transform) * part.get_aabb()
-				if box.end.y > 1.0:
-					parts.append(box)
+				parts.append((pose * local * part.global_transform) * part.get_aabb())
 	if parts.is_empty():
 		return "Missing operator."
 	var solids: Array[AABB] = []
@@ -145,13 +153,8 @@ func _walker_clearance(scene: WalkAreaScene, art: MeshInstance3D) -> String:
 		var size: Vector3 = (shape.shape as BoxShape3D).size
 		solids.append(shape.global_transform * AABB(-size * 0.5, size))
 	var walkable := INSIDE.grow(-Walker.RADIUS_M)
-	var kit := RoundKit.new()
-	ElevatorTopArt._dressing(kit)
-	var faces: PackedVector3Array = art.global_transform * kit.mesh().get_faces()
 	for i: int in range(0, faces.size(), 3):
 		var bounds := AABB(faces[i], Vector3.ZERO).expand(faces[i + 1]).expand(faces[i + 2])
-		if bounds.end.y <= 1.0:
-			continue
 		for part: AABB in parts:
 			if bounds.position.y >= part.end.y or bounds.end.y <= part.position.y:
 				continue
@@ -199,9 +202,9 @@ func _contact(things: ElevatorFloorProps, faces: PackedVector3Array) -> String:
 		var support: PackedVector3Array = body.global_transform * body.mesh.get_faces()
 		for i: int in (5 if id == "bed" else 1):
 			# Just off center so the ray misses the seam between triangles.
-			var at := Vector3(4.003, 0, -0.935 + i * 0.125) if id == "bed" else Vector3(-6.734, 0, -0.582)
+			var at := Vector3(4.003, 0, -0.958 + i * 0.07) if id == "bed" else Vector3(-6.709, 0, -0.158)
 			var bottom: float = rays._gap(faces, at, Vector3.UP)
-			var top: float = 1.0 - rays._gap(support, at + Vector3.UP, Vector3.DOWN)
+			var top: float = ElevatorRoom.WALL_M - rays._gap(support, at + Vector3.UP * ElevatorRoom.WALL_M, Vector3.DOWN)
 			var depth: float = 0.028 if id == "bed" else 0.0025
 			if bottom > top or absf(top - bottom - depth) > 0.003:
 				return "Art at %s sits at %.4f m on %s at %.4f m." % [at, bottom, id, top]
