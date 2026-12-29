@@ -47,7 +47,7 @@ static func _draw(k: RoundKit) -> void:
 	_joinery(k)
 	k.frame = RoundKit.pose(Vector3(-7, 0, 0), WEST)
 	_cornice(k, -3.96, -0.12)
-	_post(k, -3.899, 0.89)
+	_post(k, -3.899)
 	k.frame = RoundKit.pose(Vector3(-3.5, 1.732, -4))
 	_tea_shelf(k)
 	k.frame = RoundKit.pose(Vector3(-2.615, 1.83, -4))
@@ -258,7 +258,7 @@ static func _joinery(k: RoundKit) -> void:
 	_cornice(k, 1.226, 3.932)
 	_cornice(k, 4.068, 6.978)
 	for x: float in [-6.443, -4.108, -2.904, -1.322, 1.308, 3.109, 4.574, 6.847]:
-		_post(k, x, 0.562)
+		_post(k, x)
 
 
 ## Tucked, bevelled boards. The narrow back edge touches the plaster along
@@ -289,7 +289,10 @@ static func _wainscot(k: RoundKit, left: float, right: float, count: int) -> voi
 	k.rod(Vector3(left + 0.067, 0.598, 0.137), Vector3(right - 0.067, 0.598, 0.137), 0.023, WORN)
 
 
-static func _post(k: RoundKit, x: float, foot: float) -> void:
+## Short posts under the cornice. The operator's hood and pack can reach
+## right through the wall when the capsule is against it.
+static func _post(k: RoundKit, x: float) -> void:
+	var foot: float = 2.22
 	_board(k, Vector3(x, (2.52 + foot) * 0.5, 0.047), 0.136, 2.52 - foot, 0.084, 0.065, WOOD)
 	k.rod(Vector3(x, foot + 0.059, 0.086), Vector3(x, 2.414, 0.086), 0.017, WORN)
 	_pad(k, x, foot + 0.116)

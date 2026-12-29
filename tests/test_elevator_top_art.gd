@@ -1,8 +1,8 @@
 extends RefCounted
-## Constance's room on a morning with Merritt at the window.
+## Constance's room before tea, at tea and as a friend finds it afterward.
 
-const Visit: GDScript = preload("res://tests/test_elevator_ui.gd")
 const Shells: GDScript = preload("res://tests/test_cupboard_lockers_look.gd")
+const Rays: GDScript = preload("res://tests/test_pucker_props.gd")
 const ROOM: String = "elevator_top"
 const LIMIT: int = 40000
 const INSIDE := AABB(Vector3(-7, 0, -4), Vector3(14, ElevatorRoom.WALL_M, 8))
@@ -10,10 +10,26 @@ const LANDING := AABB(Vector3(-1.2, 0, -4), Vector3(2.4, 3, 0.5))
 const STEPS := AABB(Vector3(-6.8, 0, 0.4), Vector3(0.5, 2.1, 1.2))
 
 
+## The guest must have the host's book before the room's very first update.
+class Visit extends "res://tests/test_elevator_ui.gd":
+	var after_tea: Dictionary = {}
+
+	func _state(stage: String) -> Dictionary:
+		if after_tea.is_empty():
+			return super._state(stage)
+		GameState.local_player_id = "player_2"
+		GameState._set_place(GameState.local_player_id, VallesDepth.ZONE, 0)
+		FarmCommands.guest = true
+		return after_tea.duplicate(true)
+
+
 func test_one_shared_mesh_on_two_visits() -> String:
 	var rooms := Visit.new()
 	var seen: Array[Mesh] = []
 	for visit: int in 2:
+		# Guest time follows the last host clock even while paused.
+		var pace: float = GameClock.seconds_per_day
+		GameClock.seconds_per_day = 0.0
 		var why: String = await rooms._in_room(ROOM, "top", func(scene: WalkAreaScene) -> String:
 			var room: ElevatorRoom = scene._elevator
 			var art := room.furniture.get_node_or_null(^"TopArt") as MeshInstance3D
@@ -33,7 +49,28 @@ func test_one_shared_mesh_on_two_visits() -> String:
 					or room.find_children("*", "CollisionShape3D", true, false).size() != 6:
 				return "Expected only the six original furniture solids."
 			seen.append(art.mesh)
-			return _check_art(scene, art) if visit == 0 else "")
+			var kettle: ElevatorFloorProps = room.furniture.piece("kettle")
+			var steam: MeshInstance3D = kettle.parts["steam"]
+			if kettle.steaming or steam.is_visible_in_tree():
+				return "The kettle should be quiet on entry, visit %d." % visit
+			if visit == 0:
+				if room._plate_words.text != ElevatorRooms.word("plate"):
+					return "Expected a blank plate before writing."
+				GameState.elevator_state.plates.append("top")
+				GameState.elevator_changed.emit()
+				await rooms._world._frames(2)
+				if room._plate_words.text != ElevatorTop.line("written").replace(" (", "\n(") or steam.is_visible_in_tree():
+					return "Writing should change the plate and leave the kettle cold."
+				GameState.elevator_state.tea_day = GameClock.get_day_index()
+				GameState.elevator_changed.emit()
+				await rooms._world._frames(2)
+				if not kettle.steaming or not steam.is_visible_in_tree():
+					return "The host saw no steam at tea."
+				rooms.after_tea = GameState.elevator_state.duplicate(true)
+			elif not FarmCommands.guest or GameState.elevator_state.tea_day != GameClock.get_day_index():
+				return "Expected a guest arriving after today's tea."
+			return _check_art(scene, art))
+		GameClock.seconds_per_day = pace
 		if why != "":
 			return why
 	if seen.size() != 2 or seen[0] != seen[1]:
@@ -75,7 +112,68 @@ func _check_art(scene: WalkAreaScene, art: MeshInstance3D) -> String:
 		total += part.mesh.get_faces().size() / 3
 	if total > 60000:
 		return "Furniture and top room art total %d triangles." % total
+	why = _coat(things, faces)
+	if why != "":
+		return why
+	why = _contact(things, faces)
+	if why != "":
+		return why
 	return _clearance(scene, faces)
+
+
+## Turn every visible part of the walker against the post between the plate
+## and the tube, both half a meter from the wall and at capsule contact.
+func _post_clearance(walker: PhobosWalker, post: AABB) -> String:
+	var local: Transform3D = walker.global_transform.affine_inverse()
+	var parts: Array[AABB] = []
+	for part: MeshInstance3D in walker.model.find_children("*", "MeshInstance3D", true, false):
+		if part.is_visible_in_tree() and part.mesh != null:
+			parts.append((local * part.global_transform) * part.get_aabb())
+	if parts.is_empty():
+		return "Missing operator."
+	for z: float in [-3.50, -4.0 + Walker.RADIUS_M]:
+		for turn: int in 8:
+			var pose := Transform3D(Basis(Vector3.UP, turn * PI / 4.0), Vector3(3.109, 0, z))
+			for part: AABB in parts:
+				if post.intersects(pose * part):
+					return "The operator meets the wall post at %s, turn %d." % [pose.origin, turn]
+	return ""
+
+
+func _coat(things: ElevatorFloorProps, faces: PackedVector3Array) -> String:
+	var body: MeshInstance3D = things.parts["body"]
+	var baked: PackedVector3Array = body.global_transform * body.mesh.get_faces()
+	for point: Vector3 in baked:
+		if point.z < -3.7 and point.y < 1.46 and absf(point.x + 4.75) < 0.6:
+			return "A second coat still hangs below the rack at %s." % point
+	var rays := Rays.new()
+	if rays._gap(baked, Vector3(-4.747, 1.551, -3.8), Vector3.FORWARD) > 0.16:
+		return "Missing coat rack."
+	for x: float in [-5.03, -4.47]:
+		if rays._gap(baked, Vector3(x + 0.002, 1.606, -3.8), Vector3.FORWARD) > 0.04:
+			return "Missing coat hook at %s." % x
+		var cloth: bool = rays._gap(faces, Vector3(x + 0.003, 1.1, -3.7), Vector3.FORWARD) < 0.2
+		if cloth != (x < -4.75):
+			return "Only the first hook should hold a coat."
+	return ""
+
+
+## Shoot up at the underside of the pot and each roll and down at the
+## furniture itself. The rolls nest in the bedding a little more than the pot.
+func _contact(things: ElevatorFloorProps, faces: PackedVector3Array) -> String:
+	var rays := Rays.new()
+	for id: String in ["sunrise_window", "bed"]:
+		var body: MeshInstance3D = things.piece(id).parts["body"]
+		var support: PackedVector3Array = body.global_transform * body.mesh.get_faces()
+		for i: int in (5 if id == "bed" else 1):
+			# Just off center so the ray misses the seam between triangles.
+			var at := Vector3(4.003, 0, -0.935 + i * 0.125) if id == "bed" else Vector3(-6.734, 0, -0.582)
+			var bottom: float = rays._gap(faces, at, Vector3.UP)
+			var top: float = 1.0 - rays._gap(support, at + Vector3.UP, Vector3.DOWN)
+			var depth: float = 0.028 if id == "bed" else 0.0025
+			if bottom > top or absf(top - bottom - depth) > 0.003:
+				return "Art at %s sits at %.4f m on %s at %.4f m." % [at, bottom, id, top]
+	return ""
 
 
 ## A triangle must fit entirely in the wall band or over one of the two
@@ -92,8 +190,17 @@ func _clearance(scene: WalkAreaScene, faces: PackedVector3Array) -> String:
 	if targets.size() != 8 or not scene._elevator_people.has("merritt"):
 		return "Expected five stations, stairs, landing and Merritt."
 	# Protect both lines of the written plate as well as the click below it.
-	var writing := Vector3(1.0, 0.45, 0.003)
-	targets.append(AABB(scene._elevator._plate_words.global_position - writing * 0.5, writing))
+	var plate: Label3D = scene._elevator._plate_words
+	var writing: AABB = plate.global_transform * plate.get_aabb()
+	if not plate.is_visible_in_tree() or plate.text != ElevatorTop.line("written").replace(" (", "\n(") \
+			or plate.font_size != 24 or plate.modulate.a <= 0 or writing.size.x <= 0 or writing.size.y <= 0 \
+			or not plate.global_position.is_equal_approx(Vector3(2, 1.8, -3.93)):
+		return "Missing or misplaced writing on the top plate."
+	var face := Vector3(1.0, 0.45, 0.003)
+	targets.append(AABB(plate.global_position - face * 0.5, face).merge(writing.grow(0.0015)))
+	var steam: MeshInstance3D = scene._elevator.furniture.piece("kettle").parts["steam"]
+	if steam.is_visible_in_tree():
+		targets.append(steam.global_transform * steam.get_aabb())
 	var supports: Array[AABB] = []
 	for title: String in ["SolidSunriseWindow", "SolidBed"]:
 		var body: Node = scene._elevator.furniture.get_node(title)
@@ -103,8 +210,13 @@ func _clearance(scene: WalkAreaScene, faces: PackedVector3Array) -> String:
 	var eye: Vector3 = scene.camera.global_basis.z
 	var walls: AABB = INSIDE.grow(0.00001)
 	var walk_edge: Vector3 = INSIDE.position + Vector3.ONE * Walker.RADIUS_M
+	# Isolate the post and its cap above the chair rail in the merged mesh.
+	var strip := AABB(Vector3(3.0, 0.63, -4), Vector3(0.22, 2, 0.3))
+	var post := AABB(Vector3(3.109, 2.52, -4), Vector3.ZERO)
 	for i: int in range(0, faces.size(), 3):
 		var bounds := AABB(faces[i], Vector3.ZERO).expand(faces[i + 1]).expand(faces[i + 2])
+		if strip.intersects(bounds):
+			post = post.merge(strip.intersection(bounds))
 		if not walls.encloses(bounds) or bounds.position.y <= 0.03 \
 				or bounds.intersects(LANDING) or bounds.intersects(STEPS):
 			return "Art crosses a wall, the floor or a doorway at %s." % faces[i]
@@ -117,4 +229,4 @@ func _clearance(scene: WalkAreaScene, faces: PackedVector3Array) -> String:
 			var swept := AABB(bounds.position - target.size * 0.5, bounds.size + target.size)
 			if bounds.intersects(target) or swept.intersects_ray(target.get_center(), eye) != null:
 				return "Art at %s covers the target at %s." % [faces[i], target.get_center()]
-	return ""
+	return _post_clearance(scene.walker, post)
