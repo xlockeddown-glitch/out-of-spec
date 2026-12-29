@@ -1,7 +1,6 @@
 class_name ShowpieceModel
 extends Node3D
-## One showpiece of Kestrel's Long List (Showpieces). The fountain, spider and moon clock are drawn by
-## ShowpieceArt; the rest are built from plain shapes until they have a model of their own.
+## One showpiece of Kestrel's Long List (Showpieces).
 ## It stands on y 0, faces +Z, and moves by itself: the fountain runs, the moon clock
 ## keeps the shuttle's timetable, the sign has a lamp after dark. press() shows what pressing it does.
 ## Only a look: nothing here is saved or sent. Every size, colour and time is a [PLACEHOLDER].
@@ -119,9 +118,6 @@ func _build_footing() -> void:
 			_drum(down, ShowpieceArt.CLOCK_FOOT_M, sink_m, STONE, 20)
 		"tall_stack":
 			_box(down, Vector3(1.2, sink_m, 0.6), STONE)
-		"farm_sign":
-			for side: float in [-2.35, 2.35]:
-				_box(down + Vector3(side, 0.0, 0.0), Vector3(0.6, sink_m, 0.6), STONE)
 		"the_click":
 			for x: float in [-1.75, 1.2]:
 				_box(down + Vector3(x, 0.0, 0.0), Vector3(0.8, sink_m, 1.1), STONE)
@@ -130,12 +126,6 @@ func _build_footing() -> void:
 # --- The six -------------------------------------------------------------------
 
 func _build_sign() -> void:
-	for side: float in [-1.0, 1.0]:
-		_box(Vector3(side * 2.35, 1.2, 0.0), Vector3(0.28, 2.4, 0.28), CLAY_DARK)
-		_box(Vector3(side * 2.35, 0.12, 0.0), Vector3(0.6, 0.24, 0.6), STONE)
-		_box(Vector3(side * 2.35, 2.48, 0.0), Vector3(0.4, 0.16, 0.4), BRASS)
-	_box(Vector3(0.0, 1.55, 0.0), Vector3(5.2, 1.25, 0.2), CLAY)
-	_box(Vector3(0.0, 1.55, 0.08), Vector3(4.9, 0.98, 0.14), CREAM)
 	_name = Label3D.new()
 	_name.name = "FarmName"
 	_name.font = ScopeTheme.display_font()
@@ -156,7 +146,7 @@ func _build_sign() -> void:
 	# It stands on the ground in front: hung over the board it would hide the name from above.
 	_lamp.position = Vector3(0.0, 0.5, 0.85)
 	add_child(_lamp)
-	_box(Vector3(0.0, 0.14, 0.8), Vector3(0.8, 0.28, 0.24), DARK)
+	ShowpieceMoreArt.build_sign(self, _lamp, sink_m)
 
 
 ## The letters as large as the board takes them.
