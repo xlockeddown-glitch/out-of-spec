@@ -1,6 +1,6 @@
 class_name LavaHubProps
 extends Node3D
-## The Lava Tubes hub's props, drawn from primitive meshes (LavaHub says where):
+## The Lava Tubes hub's props (LavaHub says where):
 ## Orin's beacon rack, the notice board, and a pad at each beacon spot that
 ## becomes a lit beacon once one is placed. Shows only; no rules.
 ## Palette and sizes are [PLACEHOLDER] via TunnelLook (ScopeTheme colours only).
@@ -14,8 +14,8 @@ const CYAN: Color = TunnelLook.CRYSTAL
 const LIGHT_RANGE_M: float = 7.0
 const LIGHT_ENERGY: float = 1.2
 ## Hub arch & rubble accent placement around the rack/board [PLACEHOLDER].
-const ARCH_SPAN_M: float = 2.6
-const ARCH_HEIGHT_M: float = 2.4
+const ARCH_SPAN_M: float = 3.7
+const ARCH_HEIGHT_M: float = 2.75
 const RUBBLE_OFFSET := Vector3(-1.35, 0.0, -0.35)
 const RUBBLE_SCALE: float = 0.65
 ## Over a pad that still waits for its beacon, in the phone's words [PLACEHOLDER].
@@ -46,6 +46,7 @@ func show_placed(placed: Array) -> void:
 	for spot_id: String in _spots:
 		var spot: Node3D = _spots[spot_id]
 		for child: Node in spot.get_children():
+			spot.remove_child(child)
 			child.queue_free()
 		if spot_id in placed:
 			_add_beacon(spot)
@@ -102,16 +103,23 @@ func _build_board() -> void:
 	add_child(board)
 	TunnelWalker.prop_box(board, Vector3(0, 0.85, 0), Vector3(1.94, 1.7, 0.28))
 	# Frame the hub board under a sturdy support-beam arch [PLACEHOLDER].
-	TunnelLook.add_support_arch(board, Vector3(0.0, 0.0, -0.35), ARCH_SPAN_M, ARCH_HEIGHT_M)
+	TunnelLook.add_support_arch(board, Vector3(0.0, 0.0, -0.8), ARCH_SPAN_M, ARCH_HEIGHT_M)
 
 
-## A notice board: stepped footplates, steel posts, timber backing & cap, brass
-## corner brackets, two pinned cream notes, and `title` over it. The lava hub's
-## and the farm's (NoticeBoard) are built the same way, at the origin of the node
-## returned; the caller puts it down. Every size is a [PLACEHOLDER].
+## The farm retains its hidden construction boxes under the visible fittings.
 static func board_node(title: String) -> Node3D:
 	var board := Node3D.new()
 	board.name = "NoticeBoard"
+	if title == "FARM NOTICE BOARD":
+		_farm_blanks(board)
+		CuteProps.notice_board(board)
+	else:
+		FarCampArt.board(board, false)
+	board.add_child(_label(title, Vector3(0.0, 2.5, 0.0)))
+	return board
+
+
+static func _farm_blanks(board: Node3D) -> void:
 	for x: float in [-0.82, 0.82]:
 		board.add_child(_part(_box(Vector3(0.28, 0.12, 0.28)), Vector3(x, 0.06, 0.0), _flat(DARK)))
 		board.add_child(_part(_box(Vector3(0.14, 1.56, 0.14)), Vector3(x, 0.82, 0.0), _flat(STEEL)))
@@ -123,9 +131,6 @@ static func board_node(title: String) -> Node3D:
 	board.add_child(_part(_box(Vector3(0.06, 0.06, 0.03)), Vector3(-0.4, 1.39, 0.085), _flat(TunnelLook.BRASS)))
 	board.add_child(_part(_box(Vector3(0.52, 0.36, 0.02)), Vector3(0.35, 0.95, 0.075), _flat(TunnelLook.CREAM)))
 	board.add_child(_part(_box(Vector3(0.06, 0.06, 0.03)), Vector3(0.35, 1.09, 0.085), _flat(TunnelLook.BRASS)))
-	# Above the cap by a clear label height, so the camera's tilt never lays the board across it [PLACEHOLDER].
-	board.add_child(_label(title, Vector3(0.0, 2.5, 0.0)))
-	return board
 
 
 static func _box(size: Vector3) -> Mesh:

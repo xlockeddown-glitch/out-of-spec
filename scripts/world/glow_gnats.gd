@@ -81,6 +81,8 @@ static func spots(farm: Node, day: int) -> Array[Vector2]:
 	var walk := reachable(farm, ground)
 	var layout := Forage.layout(farm.world_seed, day)
 	var home: Vector2 = shelf(farm)
+	# No light on one of Lin's stands: two prompts would share one ring.
+	var stands := LinsDisplay.spots(farm.world_seed, day)
 	var roll: int = ZoneDepth.stream(farm.world_seed, "glow", 0, day)
 	const CELLS: int = 116 * 116
 	# 0 not looked at, 1 fine, 2 no. The ground checks do not depend on the other lights.
@@ -95,7 +97,8 @@ static func spots(farm: Node, day: int) -> Array[Vector2]:
 				var index: int = (start + attempt * 1931) % CELLS
 				var at := Vector2(index % 116 * 2 - 115, index / 116 * 2 - 115)
 				var away: float = at.distance_to(home)
-				if away < 6 or away > limit or seen[index] == 2 or not _apart(picks, at):
+				if away < 6 or away > limit or seen[index] == 2 or not _apart(picks, at) \
+						or stands.any(func(p: Vector2) -> bool: return p.distance_to(at) < REACH):
 					continue
 				if seen[index] == 0:
 					var fine: bool = Terrain.cell_at(at) in walk and Forage._free(at, ground, layout.finds, layout.homes) \

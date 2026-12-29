@@ -125,7 +125,9 @@ func test_work_from_seat() -> String:
 			return net._end_with("Workbench from the driver seat.")
 	if w.session.commands.execute(PAL, &"swing_shoe", [1, 1, 0, 0]) != GolfCart.OUT or w.session.commands.execute(PAL, &"pitch_shoe", [1, 1, 0.0, 0.6, 0, 0]) != GolfCart.OUT:
 		return net._end_with("Pitching from the seat.")
-	for action: StringName in [&"knock_start", &"knock_finish", &"knock_cancel", &"mug_start", &"mug_finish", &"mug_cancel", &"egg_start", &"egg_finish", &"egg_cancel"]:
+	for action: StringName in [&"knock_start", &"knock_finish", &"knock_cancel", &"mug_start", &"mug_finish", &"mug_cancel", &"egg_start", &"egg_finish", &"egg_cancel", &"core_start", &"core_finish", &"core_cancel", &"frost_start", &"frost_finish", &"frost_cancel", &"asterisk_start", &"asterisk_finish", &"asterisk_cancel", &"display_start", &"display_finish", &"display_cancel", &"grit_start", &"grit_finish", &"grit_cancel", &"radio_start", &"radio_finish", &"radio_cancel", &"rabbit_start", &"rabbit_finish", &"rabbit_cancel", &"dew_start", &"dew_finish", &"dew_cancel",
+			&"pollen_start", &"pollen_step", &"pollen_finish", &"pollen_cancel", &"bath_start", &"bath_rub", &"bath_finish", &"bath_cancel", &"wash_start", &"wash_finish", &"wash_cancel",
+			&"wobble_start", &"wobble_step", &"wobble_help", &"wobble_finish", &"wobble_cancel", &"puff_start", &"puff_sail", &"puff_help", &"puff_finish", &"puff_cancel"]:
 		if CoopWalkers.ON_FOOT.count(action) != 1:
 			return net._end_with("Expected one on-foot action for " + action)
 	for action: StringName in [&"dig", &"fill"]:
@@ -137,7 +139,19 @@ func test_work_from_seat() -> String:
 			return net._end_with("Digger work from the driver seat.")
 	if w.session.commands.execute(PAL, &"sell_to_buyer", ["diner", "fish:x", 1, 0, 0]).get("reason") != GolfCart.OUT:
 		return net._end_with("Selling fish from the seat.")
-	if CoopWalkers.ON_FOOT.size() != 340:
+	if w.session.commands.execute(PAL, &"frost_start", [0, 1, 0]).get("reason") != GolfCart.OUT:
+		return net._end_with("Peeling from the driver seat.")
+	if w.session.commands.execute(PAL, &"display_start", [0, 1, 0]).get("reason") != GolfCart.OUT:
+		return net._end_with("Packing vegetables from the driver seat.")
+	if w.session.commands.execute(PAL, &"radio_start", [0, 0, 0]).get("reason") != GolfCart.OUT:
+		return net._end_with("Tuning from the seat.")
+	if w.session.commands.execute(PAL, &"rabbit_start", [0, 3, 0]).get("reason") != GolfCart.OUT:
+		return net._end_with("Helping rabbits from the driver seat.")
+	if w.session.commands.execute(PAL, &"dew_start", [0, GameClock.get_day_index(), 0]).get("reason") != GolfCart.OUT:
+		return net._end_with("Tilting a dew tray from the seat.")
+	if w.session.commands.execute(PAL, &"pollen_start", [0, GameClock.get_day_index(), 3]).get("reason") != GolfCart.OUT:
+		return net._end_with("Caught pollen from the seat.")
+	if CoopWalkers.ON_FOOT.size() != 385:
 		return net._end_with("Review new actions for the driver's seat.")
 	for action: StringName in CoopWalkers.ON_FOOT:
 		if action not in FarmCommands.ACTIONS:

@@ -185,6 +185,19 @@ func test_guest_sees_knock_stones_once_per_change() -> String:
 		if problem != "":
 			return problem
 		var counts: Dictionary = _count(guest)
+		host.core_halves = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [1, 3] } }
+		host.frost_zippers = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [1, 3] } }
+		host.asterisk_says = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [1, 3] } }
+		host.lins_display = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 3] } }
+		host.grit_sieve = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 3] } }
+		host.say_again_chet = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 3] } }
+		host.rabbit_crossings = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [1, 3] } }
+		host.dew_trays = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [1, 3] } }
+		host.pollen_puffs = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [1, 3] } }
+		host.bot_baths = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0] } }
+		host.wash_lines = {"day": GameClock.get_day_index(), "done": {GameState.HOST_PLAYER_ID: [1, 2]}}
+		host.wobble_stacks = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 2] } }
+		host.puff_boats = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 1] } }
 		host.egg_runs = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 2] } }
 		host.mug_trays = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [1, 2] } }
 		host.knock_stones = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 3] } }
@@ -193,6 +206,32 @@ func test_guest_sees_knock_stones_once_per_change() -> String:
 			problem = FarmSync.update(bytes, guest)
 			if problem != "":
 				return problem
+			if guest.core_halves != host.core_halves or counts.get("core_halves_changed", 0) != 1:
+				return "Guest needs both cores and one signal after update %d." % (i + 1)
+			if guest.frost_zippers != host.frost_zippers or counts.get("frost_zippers_changed", 0) != 1:
+				return "Guest needs both ribbons and one signal after update %d." % (i + 1)
+			if guest.asterisk_says != host.asterisk_says or counts.get("asterisk_says_changed", 0) != 1:
+				return "Guest needs both goats and one signal after update %d." % (i + 1)
+			if guest.lins_display != host.lins_display or counts.get("lins_display_changed", 0) != 1:
+				return "Guest needs both baskets and one signal after update %d." % (i + 1)
+			if guest.grit_sieve != host.grit_sieve or counts.get("grit_sieve_changed", 0) != 1:
+				return "Guest needs both sifted heaps and one signal after update %d." % (i + 1)
+			if guest.say_again_chet != host.say_again_chet or counts.get("say_again_chet_changed", 0) != 1:
+				return "Guest needs both calls and one signal after update %d." % (i + 1)
+			if guest.rabbit_crossings != host.rabbit_crossings or counts.get("rabbit_crossings_changed", 0) != 1:
+				return "Guest needs both crossings and one signal after update %d." % (i + 1)
+			if guest.dew_trays != host.dew_trays or counts.get("dew_trays_changed", 0) != 1:
+				return "Guest needs both bottles and one signal after update %d." % (i + 1)
+			if guest.pollen_puffs != host.pollen_puffs or counts.get("pollen_puffs_changed", 0) != 1:
+				return "Guest needs both pots and one signal after update %d." % (i + 1)
+			if guest.bot_baths != host.bot_baths or counts.get("bot_baths_changed", 0) != 1:
+				return "Guest needs one bath and one signal after update %d." % (i + 1)
+			if guest.wash_lines != host.wash_lines or counts.get("wash_lines_changed", 0) != 1:
+				return "Guest needs both lines and one signal after update %d." % (i + 1)
+			if guest.wobble_stacks != host.wobble_stacks or counts.get("wobble_stacks_changed", 0) != 1:
+				return "Guest needs both stacks and one signal."
+			if guest.puff_boats != host.puff_boats or counts.get("puff_boats_changed", 0) != 1:
+				return "Guest needs both boats and one signal."
 			if guest.egg_runs != host.egg_runs or counts.get("egg_runs_changed", 0) != 1:
 				return "Guest needs both nests and one signal after update %d." % (i + 1)
 			if guest.mug_trays != host.mug_trays or counts.get("mug_trays_changed", 0) != 1:

@@ -135,37 +135,29 @@ static func _block_tones(h: int) -> Array[Color]:
 	return out
 
 
-## A small beacon a player left on the floor at `at`: a dark post with an ember-lit cap and a pale
+## A small beacon a player left on the floor at `at`: a braced lantern with an ember-lit cap and a pale
 ## foot ring. Visual only [PLACEHOLDER].
 static func add_marker_beacon(parent: Node3D, at: Vector3) -> Node3D:
 	var beacon := Node3D.new()
 	beacon.name = "MarkerBeacon"
 	beacon.position = at
 	parent.add_child(beacon)
-	beacon.add_child(TunnelLook.part(TunnelLook.cylinder(0.35, 0.06), Vector3(0.0, 0.03, 0.0), rock_mat(EMBER_PALE)))
-	beacon.add_child(TunnelLook.part(TunnelLook.cylinder(0.08, 1.1), Vector3(0.0, 0.55, 0.0), rock_mat(BASALT_GREY)))
-	var cap_mat := StandardMaterial3D.new()
-	cap_mat.albedo_color = EMBER_ORANGE
-	cap_mat.emission_enabled = true
-	cap_mat.emission = EMBER_ORANGE
-	cap_mat.emission_energy_multiplier = 1.5
-	beacon.add_child(TunnelLook.part(TunnelLook.sphere(0.16), Vector3(0.0, 1.2, 0.0), cap_mat))
+	FarHallArt.add_marker(beacon)
 	return beacon
 
 
-## A basalt pillar `height` tall, with an ember-lit band near its top (visual only).
+## A basalt pillar `height` tall, with a copper band near its top (visual only).
 static func add_pillar(parent: Node3D, at: Vector3, height: float) -> Node3D:
 	var post := Node3D.new()
 	post.name = "BasaltPillar"
 	post.position = at
 	parent.add_child(post)
-	post.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.7, height, 0.7)), Vector3(0.0, height * 0.5, 0.0), rock_mat(BASALT_GREY)))
-	post.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.76, 0.2, 0.76)), Vector3(0.0, height - 0.5, 0.0), rock_mat(EMBER_ORANGE, 0.6)))
+	FarHallArt.add_pillar(post, height)
 	return post
 
 
 ## Adds a cap and footplates to NoticeSign without altering its base structure, position or label.
 static func add_sign_trim(board: Node3D) -> void:
-	board.add_child(TunnelLook.part(TunnelLook.box(Vector3(2.14, 0.07, 0.26)), Vector3(0.0, 1.75, 0.0), rock_mat(EMBER_ORANGE, 0.7)))
+	board.add_child(TunnelLook.part(FarCampArt.trim(Vector3(2.14, 0.07, 0.26)), Vector3(0.0, 1.75, 0.0), rock_mat(EMBER_ORANGE, 0.7)))
 	for x: float in [-0.82, 0.82]:
-		board.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.36, 0.05, 0.36)), Vector3(x, 0.025, 0.0), rock_mat(CRUST_BROWN, 0.8)))
+		board.add_child(TunnelLook.part(FarCampArt.trim(Vector3(0.36, 0.05, 0.36)), Vector3(x, 0.025, 0.0), rock_mat(CRUST_BROWN, 0.8)))

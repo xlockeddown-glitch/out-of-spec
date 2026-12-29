@@ -306,51 +306,13 @@ static func add_shored_arch(parent: Node3D, at: Vector3, span_m: float, height_m
 	return arch
 
 
-## Restyled hub PropCrate: weathered timber pallet, ochre-brown plank crate
-## bound in rusted iron straps, faded stencil front plate, stacked shoring
-## timbers and wedges on top, and label (visual only, no collision) [PLACEHOLDER].
+## Bram's shoring crate, on its original pallet footprint.
 static func build_prop_crate(at: Vector3) -> Node3D:
 	var crate := Node3D.new()
 	crate.name = "PropCrate"
 	crate.position = at
-	var art: Node3D = CaveProps.model("prop_crate")
-	if art != null:
-		crate.add_child(art)
-		crate.add_child(TunnelLook.label("PROP CRATE", Vector3(0.0, 1.55, 0.0), CRATE_LABEL))
-		return crate
-	var iron_mat: Material = flat_mat(IRON_DARK)
-	var rust_mat: Material = flat_mat(RUST_IRON)
-	var body_mat: Material = flat_mat(CRATE_BODY)
-	var wood_mat: Material = flat_mat(TIMBER_OLD)
-	var aged_mat: Material = flat_mat(TIMBER_AGED)
-	var split_mat: Material = flat_mat(TIMBER_SPLIT)
-	var stencil_mat: Material = flat_mat(STENCIL_CREAM)
-	var wedge_mat: Material = flat_mat(ORE_OCHRE)
-
-	# Heavy pallet runners & deck planks.
-	for z_off: float in [-0.36, 0.36]:
-		crate.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.40, 0.08, 0.16)), Vector3(0.0, 0.04, z_off), iron_mat))
-	crate.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.44, 0.06, 1.06)), Vector3(0.0, 0.11, 0.0), aged_mat))
-
-	# Planked crate box + rusted iron corner posts & mid strap + faded stencil badge.
-	crate.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.18, 0.64, 0.86)), Vector3(0.0, 0.46, 0.0), body_mat))
-	crate.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.22, 0.08, 0.90)), Vector3(0.0, 0.46, 0.0), rust_mat))
-	for sx: float in [-0.58, 0.58]:
-		for sz: float in [-0.42, 0.42]:
-			crate.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.11, 0.72, 0.11)), Vector3(sx, 0.47, sz), rust_mat))
-	crate.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.56, 0.22, 0.03)), Vector3(0.0, 0.52, 0.44), flat_mat(STENCIL_BOARD)))
-	crate.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.42, 0.06, 0.04)), Vector3(0.0, 0.55, 0.445), stencil_mat))
-	crate.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.30, 0.04, 0.04)), Vector3(-0.04, 0.46, 0.445), stencil_mat))
-
-	# Spare shoring posts and timber wedges strapped across the top.
-	for i: int in 3:
-		var post_mat: Material = split_mat if i == 1 else wood_mat
-		crate.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.15, 0.15, 1.16)),
-				Vector3(-0.36 + 0.36 * float(i), 0.88, 0.0), post_mat))
-	crate.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.14, 0.05, 0.12)), Vector3(0.0, 0.98, 0.0), rust_mat))
-	crate.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.22, 0.10, 0.18)), Vector3(0.34, 1.00, 0.28), wedge_mat, Vector3(0.0, 18.0, 0.0)))
-
-	crate.add_child(TunnelLook.label("PROP CRATE", Vector3(0.0, 1.55, 0.0), CRATE_LABEL))
+	ColonyMineArt.add_shoring(crate)
+	crate.add_child(TunnelLook.label("PROP CRATE", Vector3(1.0, 1.55, -1.0), CRATE_LABEL))  # Clear of the fan crate behind it.
 	return crate
 
 
@@ -359,6 +321,6 @@ static func build_prop_crate(at: Vector3) -> Node3D:
 static func add_sign_trim(board: Node3D) -> void:
 	var rust_mat: Material = flat_mat(RUST_IRON)
 	var wood_mat: Material = flat_mat(TIMBER_OLD)
-	board.add_child(TunnelLook.part(TunnelLook.box(Vector3(2.14, 0.05, 0.24)), Vector3(0.0, 1.74, 0.0), wood_mat))
+	board.add_child(TunnelLook.part(FarCampArt.trim(Vector3(2.14, 0.05, 0.24)), Vector3(0.0, 1.74, 0.0), wood_mat))
 	for x: float in [-0.82, 0.82]:
-		board.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.34, 0.04, 0.34)), Vector3(x, 0.02, 0.0), rust_mat))
+		board.add_child(TunnelLook.part(FarCampArt.trim(Vector3(0.34, 0.04, 0.34)), Vector3(x, 0.02, 0.0), rust_mat))

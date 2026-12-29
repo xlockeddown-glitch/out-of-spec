@@ -55,20 +55,14 @@ static func add_spire(parent: Node3D, at: Vector3, height: float, salt: int = 0,
 	return spire
 
 
-## The core rack at the spiral's centre: a frame holding a row of old-climate ice cores, each a
-## clear tube with an amber band for the year it records. Visual only [PLACEHOLDER].
+## The core rack at the spiral's centre: a frame holding a row of old-climate ice cores, each an
+## ice tube with an amber band for the year it records. Visual only [PLACEHOLDER].
 static func add_core_rack(parent: Node3D, at: Vector3) -> Node3D:
 	var rack := Node3D.new()
 	rack.name = "CoreRack"
 	rack.position = at
 	parent.add_child(rack)
-	var steel: StandardMaterial3D = IceLook.matte_mat(IceLook.DRILL_STEEL, 0.6)
-	rack.add_child(TunnelLook.part(TunnelLook.box(Vector3(2.0, 0.08, 0.5)), Vector3(0.0, 0.04, 0.0), steel))
-	rack.add_child(TunnelLook.part(TunnelLook.box(Vector3(2.0, 0.06, 0.5)), Vector3(0.0, 1.2, 0.0), steel))
-	for i: int in 5:
-		var x: float = -0.8 + 0.4 * float(i)
-		rack.add_child(TunnelLook.part(TunnelLook.cylinder(0.09, 1.1), Vector3(x, 0.65, 0.0), ice_mat(ICE_WHITE, 0.7, 0.12)))
-		rack.add_child(TunnelLook.part(TunnelLook.cylinder(0.095, 0.08), Vector3(x, 0.4 + 0.12 * float(i % 3), 0.0), IceLook.glow_mat(CORE_AMBER, 0.8)))
+	FarHallArt.add_rack(rack)
 	return rack
 
 
@@ -90,9 +84,9 @@ static func add_snow_drift(parent: Node3D, at: Vector3, radius: float) -> Node3D
 
 ## Adds a snow cap and footplates to NoticeSign without altering its base structure, position or label.
 static func add_sign_trim(board: Node3D) -> void:
-	board.add_child(TunnelLook.part(TunnelLook.box(Vector3(2.14, 0.07, 0.26)), Vector3(0.0, 1.75, 0.0), ice_mat(SNOW_WHITE, 0.96, 0.6)))
+	board.add_child(TunnelLook.part(FarCampArt.trim(Vector3(2.14, 0.07, 0.26)), Vector3(0.0, 1.75, 0.0), ice_mat(SNOW_WHITE, 0.96, 0.6)))
 	for x: float in [-0.82, 0.82]:
-		board.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.36, 0.05, 0.36)), Vector3(x, 0.025, 0.0), ice_mat(ICE_PALE_BLUE, 0.9)))
+		board.add_child(TunnelLook.part(FarCampArt.trim(Vector3(0.36, 0.05, 0.36)), Vector3(x, 0.025, 0.0), ice_mat(ICE_PALE_BLUE, 0.9)))
 
 
 ## Use the same clear cells as the dressing and the dashes already laid by the scene.

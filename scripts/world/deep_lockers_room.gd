@@ -115,8 +115,8 @@ func _store(k: RoundKit) -> void:
 	Forms.bell(k, _scene.area.cell_to_world(D.SHAFT), true)
 	Forms.bell(k, _at("8"), false)
 	Forms.pipe(k, _at("7"))
-	var area: WalkArea = _scene.area
-	Forms.odds(k, area.cell_to_world(Vector2i(6, 6)), area.cell_to_world(Vector2i(6, 2)), area.cell_to_world(Vector2i(7, 5)))
 	for key: String in ["4", "5", "6"]:
 		for j: int in 5:
 			k.ball(Vector3(0.17, 0.08, 0.32), P.CREAM_SHADE, _at(key) + Vector3(0.13 * cos(j * PI), -0.01, -0.5 - j * 0.29), Vector3(0, 12, 0), 8)
+	var ground := _scene._root.get_node("CrawlGround") as MeshInstance3D
+	Forms.walls(k, _scene.area, ground.mesh.generate_triangle_mesh())

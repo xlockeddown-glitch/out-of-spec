@@ -20,6 +20,7 @@ signal table_failed(table: StringName, reason: String)
 
 ## Table name -> res:// path.
 const DATA_FILES: Dictionary = {
+	&"chet_calls": "res://data/chet_calls.json",
 	&"mug_cases": "res://data/mug_cases.json",
 	&"jokes": "res://data/jokes.json",
 	&"show_and_tell": "res://data/show_and_tell.json",
@@ -133,6 +134,7 @@ const DATA_FILES: Dictionary = {
 ## Table -> { section -> required fields (besides "id") }.
 ## Records missing a required field are skipped with a warning.
 const RECORD_SECTIONS: Dictionary = {
+	&"chet_calls": {"": ["band", "caller", "opening", "line", "choices"]},
 	&"mug_cases": {"": ["rarity", "mugs", "calls"]},
 	&"daily_dials": {"dials": ["id", "place", "prompt", "title", "unit", "low", "high", "mark", "middle", "spread", "words"]},
 	&"pets": { "species": ["name", "speech"] },

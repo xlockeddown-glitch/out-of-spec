@@ -1,0 +1,98 @@
+[
+  {"id": "vest", "band": "solo", "caller": "Chet", "opening": "My new vest glows through the closet door. Sales start at dawn.", "line": "Bram: Doc, your kettle's blinking.", "choices": [
+    {"text": "Face it inward", "reply": "Every pocket gets a night light. That's five free upgrades."},
+    {"text": "Hang it by the gate", "reply": "Two rovers lined up. We're open early."},
+    {"text": "Wrap it in a towel", "reply": "The towel glows. Bath line launches tomorrow."}]},
+  {"id": "tape", "band": "solo", "caller": "Chet", "opening": "My tape sticks to anything. Both my gloves are on the roll.", "line": "Tibby: It sticks! Take notes!", "choices": [
+    {"text": "Clap for the tape", "reply": "Standing ovation. One clap and it holds."},
+    {"text": "Roll it back", "reply": "Both gloves came off together. Matching set."},
+    {"text": "Wear the roll", "reply": "Fits like a cuff. Comes with spare hands."}]},
+  {"id": "sample", "band": "solo", "caller": "Chet", "opening": "My free sample of dust is loose in the shop. I need it back.", "line": "Rick: I just swept that bit.", "choices": [
+    {"text": "Open a sample jar", "reply": "Got a jarful. Plenty left for a second offer."},
+    {"text": "Check your cuffs", "reply": "Two full cuffs. That's the travel size."},
+    {"text": "Use a damp cloth", "reply": "Now taking orders for mud. Same low price."}]},
+  {"id": "boot", "band": "solo", "caller": "Chet", "opening": "I sold a pair of quiet boots. The left one whistles.", "line": "Kestrel: One note. Wind is steady.", "choices": [
+    {"text": "Teach it a tune", "reply": "It does the first note. The rest is up to the foot."},
+    {"text": "Try a thicker sock", "reply": "Perfect hush. The sock gets top billing."},
+    {"text": "Add a bell on the right", "reply": "A full band for the price of shoes."}]},
+  {"id": "sign", "band": "solo", "caller": "Chet", "opening": "My sign says OPEN on both sides. It's bedtime.", "line": "Vance: The hours appear to overlap.", "choices": [
+    {"text": "Put it to bed", "reply": "Tucked in tight. First sign to close its eyes."},
+    {"text": "Turn it sideways", "reply": "One very thin customer came in. A receipt."},
+    {"text": "Cover it with a hat", "reply": "The hat sold. I'm back on duty."}]},
+  {"id": "crate", "band": "solo", "caller": "Chet", "opening": "My empty crate rattles. I sell silence by the box.", "line": "Bram: Found all but one washer.", "choices": [
+    {"text": "Look under the lid", "reply": "A washer. It came with its own shelf."},
+    {"text": "Pad it with socks", "reply": "Quiet enough to hear the socks stretch."},
+    {"text": "Shake it to a beat", "reply": "Percussion crate. First lesson included."}]},
+  {"id": "stamp", "band": "solo", "caller": "Chet", "opening": "My seal of approval is stuck to a turnip. Inspections start soon.", "line": "Dr. Lin: Roots intact. Ink fresh.", "choices": [
+    {"text": "Inspect the turnip", "reply": "Passed on the first try. Excellent roots."},
+    {"text": "Use a potato instead", "reply": "Clean print. It even has an eye for detail."},
+    {"text": "Stamp with the turnip", "reply": "Full seal plus a leafy border. Premium work."}]},
+  {"id": "chair", "band": "solo", "caller": "Chet", "opening": "My office chair rolls toward lunch every time I sit down.", "line": "Rick: The floor slopes toward soup.", "choices": [
+    {"text": "Give it a desk on wheels", "reply": "The whole office is in line for stew."},
+    {"text": "Park it on a rug", "reply": "The chair stays. Lunch now comes to me."},
+    {"text": "Follow its lead", "reply": "First at the counter. Management has spoken."}]},
+  {"id": "mirror", "band": "solo", "caller": "Chet", "opening": "A customer in my mirror keeps matching my prices.", "line": "Roz: I'll beat both offers!", "choices": [
+    {"text": "Offer a handshake", "reply": "Firm grip. Cool palm. Deal done."},
+    {"text": "Turn the mirror around", "reply": "No competition. Just a very nice wall."},
+    {"text": "Give him a smile", "reply": "Got two smiles for one. Best margin all day."}]},
+  {"id": "bubble", "band": "solo", "caller": "Chet", "opening": "My level has two bubbles. Both want the middle.", "line": "Tibby: Twins! Get a bigger tube!", "choices": [
+    {"text": "Give them name tags", "reply": "Meet Near and Enough. They work as a team."},
+    {"text": "Tip it gently", "reply": "They joined up. Family business now."},
+    {"text": "Offer a second middle", "reply": "Two little marks. Two satisfied bubbles."}]},
+  {"id": "pencil", "band": "solo", "caller": "Chet", "opening": "I've sharpened my best pencil down to the price tag.", "line": "Vance: One point remains.", "choices": [
+    {"text": "Tape it to a spoon", "reply": "Writes at both ends if lunch is thick."},
+    {"text": "Keep the point", "reply": "Pocket pencil. Fits in the seam."},
+    {"text": "Sell the shavings", "reply": "A bag of wooden curls. Gift wrap included."}]},
+  {"id": "button", "band": "solo", "caller": "Chet", "opening": "My big red button squeaks before I press it. It's eager.", "line": "Bram: Doc, that spring's wound up.", "choices": [
+    {"text": "Ask it to wait", "reply": "One polite squeak. Customer service comes first."},
+    {"text": "Give it a practice press", "reply": "It's ready for a crowd. I'm charging by the squeak."},
+    {"text": "Put a cushion on top", "reply": "Quiet as a nap. Still red under there."}]},
+  {"id": "soup", "band": "solo", "caller": "Chet", "opening": "My soup comes with a free spoon. The spoon sank.", "line": "Dr. Lin: Depth exceeds one spoon.", "choices": [
+    {"text": "Send in a fork", "reply": "Two utensils down. This is now a set."},
+    {"text": "Drink to the bottom", "reply": "Found it. Also found the free refill."},
+    {"text": "Float a cracker", "reply": "The cracker docked at the handle. Rescue complete."}]},
+  {"id": "socks", "band": "solo", "caller": "Chet", "opening": "I have three socks for two feet. I guarantee a perfect fit.", "line": "Rick: I counted heels twice.", "choices": [
+    {"text": "Save one for tomorrow", "reply": "Tomorrow's left foot is fully booked."},
+    {"text": "Dress the mic", "reply": "Warm sound. Soft words. No extra charge."},
+    {"text": "Double up on one foot", "reply": "One boot rides first class."}]},
+  {"id": "paint", "band": "solo", "caller": "Chet", "opening": "I painted a line to my booth. It ends at the back of my head.", "line": "Kestrel: Red stripe. Due west.", "choices": [
+    {"text": "Walk backward", "reply": "Walked right into my first sale."},
+    {"text": "Wear a tall arrow", "reply": "Everyone can find me now. Even in a crowd."},
+    {"text": "Sit by the booth", "reply": "The line ends here. So does my shift."}]},
+  {"id": "fan", "band": "solo", "caller": "Chet", "opening": "My desk fan keeps blowing my flyers back at me.", "line": "Roz: Put my number on those!", "choices": [
+    {"text": "Turn the fan around", "reply": "Full delivery. The next desk wants a subscription."},
+    {"text": "Fold paper planes", "reply": "Air mail has left the desk. Landing fees apply."},
+    {"text": "Use heavier paper", "reply": "Every flyer stays put. Come by for pickup."}]},
+  {"id": "kettle", "band": "guest", "caller": "Bram", "opening": "Doc, my kettle's got a nut in it. That's the last nut I need.", "line": "Chet: Hardware tea. Fresh batch.", "choices": [
+    {"text": "Fish with a magnet", "reply": "Got it, Doc. Picked up my spoon on the way."},
+    {"text": "Pour through a strainer", "reply": "There's my nut. And a washer I quit looking for."},
+    {"text": "Tip it over a rag", "reply": "Soft landing. I'll put the kettle back on."}]},
+  {"id": "log", "band": "guest", "caller": "Rick", "opening": "A page blew off my clipboard. I need it to check off my rounds.", "line": "Chet: Loose leaf. Buy by the sheet.", "choices": [
+    {"text": "Check by the pump", "reply": "Found it! The wet spot's right in the box for water."},
+    {"text": "Check your sleeve", "reply": "It was in my cuff. I went the whole round with it!"},
+    {"text": "Start a new list", "reply": "First job, find the old list. I checked that off first."}]},
+  {"id": "sprout", "band": "guest", "caller": "Dr. Lin", "opening": "One sprout has grown through my notes. I need the last word.", "line": "Chet: Garden paper. Plant it today.", "choices": [
+    {"text": "Read between the leaves", "reply": "The word is small. The sprout has since grown."},
+    {"text": "Hold it to the light", "reply": "I can read the word. The leaf has a fine set of veins."},
+    {"text": "Let the sprout finish", "reply": "It added a period. A single drop of water."}]},
+  {"id": "toast", "band": "guest", "caller": "Tibby", "opening": "My toast popped out sideways! I need to see where it lands.", "line": "Chet: Flying breakfast. Catch two.", "choices": [
+    {"text": "Set a plate on edge", "reply": "It bounced! We need a second plate!"},
+    {"text": "Follow the crumbs", "reply": "Little dots all the way to my pocket. It fits!"},
+    {"text": "Try a softer landing", "reply": "It made a perfect dent in the butter! I'm keeping the dent."}]},
+  {"id": "echo", "band": "double", "caller": "Chet", "opening": "I need a second opinion on my new slogan. Buy one, get one.", "line": "Chet on two: Sold. I'll take both.", "choices": [
+    {"text": "Ask who bought them", "reply": "It's me. My best customer is back."},
+    {"text": "Add the word free", "reply": "The other me wants his money back. Sharp buyer."},
+    {"text": "Offer him a third", "reply": "I took it. All three are in good hands."}]},
+  {"id": "phone", "band": "double", "caller": "Chet", "opening": "My other phone rings every time I call for help.", "line": "Chet on two: Help has arrived. That's me.", "choices": [
+    {"text": "Put him on speaker", "reply": "Two of me in one room. Service just doubled."},
+    {"text": "Take a message", "reply": "I've left myself a glowing review."},
+    {"text": "Trade phones", "reply": "I'm on the other end now. Excellent view."}]},
+  {"id": "queue", "band": "double", "caller": "Chet", "opening": "My first customer is still waiting at the front of the line.", "line": "Chet on two: I'm first. I brought a chair.", "choices": [
+    {"text": "Hand him a number", "reply": "I got number one. Framing it."},
+    {"text": "Open a second line", "reply": "I beat myself to the counter by a chair."},
+    {"text": "Offer him a break", "reply": "I gave myself the afternoon off. The line cleared."}]},
+  {"id": "award", "band": "double", "caller": "Chet", "opening": "My award for best salesman needs a judge.", "line": "Chet on two: I volunteer. I know the winner.", "choices": [
+    {"text": "Ask for a speech", "reply": "I thanked myself. Both channels applauded."},
+    {"text": "Split the prize", "reply": "I get the cup. I also get the handle."},
+    {"text": "Call it a tie", "reply": "First place twice. Put that on the banner."}]}
+]

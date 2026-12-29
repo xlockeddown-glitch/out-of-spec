@@ -169,9 +169,9 @@ func test_a_resting_water_refuses_only_ordinary_bites() -> String:
 	for attempt: int in 10:
 		if not refused.get("ok", false):
 			break
-		before = _kept(gs)
+		before = _untouched(gs)
 		refused = Fishing.bite(gs, ME, "farm_tank")
-	if refused.get("ok", false) or not refused.get("resting", false) or before != _kept(gs):
+	if refused.get("ok", false) or not refused.get("resting", false) or before != _untouched(gs):
 		problems.append("The 16th bite should be refused and change nothing: %s" % refused)
 
 	gs.downstream_state.marks.append("fish")
@@ -255,7 +255,7 @@ func _plain_day(gs: Node, spot_id: String) -> void:
 
 
 ## What a refused bite may not change: counts, the tired water and the line's own streak (not the host-only refusal count).
-func _kept(gs: Node) -> String:
+func _untouched(gs: Node) -> String:
 	var line: Dictionary = (gs._angling.get(ME, {}) as Dictionary).duplicate()
 	line.erase("refused")
 	line.erase("refused_key")
@@ -279,7 +279,7 @@ func test_a_resting_water_keeps_todays_order_and_the_page_agrees() -> String:
 	var took: int = 0
 	var refused: int = 0
 	for n: int in 200:
-		var before: String = _kept(gs)
+		var before: String = _untouched(gs)
 		var bite: Dictionary = Fishing.bite(gs, ME, "farm_tank")
 		if bite.get("ok", false):
 			took += 1
@@ -287,7 +287,7 @@ func test_a_resting_water_keeps_todays_order_and_the_page_agrees() -> String:
 				problems.append("Only the order bites at a resting water, not %s." % bite.species)
 		else:
 			refused += 1
-			if not bite.get("resting", false) or before != _kept(gs):
+			if not bite.get("resting", false) or before != _untouched(gs):
 				problems.append("An ordinary bite is refused and changes nothing: %s" % bite)
 	if took == 0 or refused == 0:
 		problems.append("Expected the order and refusals in 200 casts: %d and %d." % [took, refused])

@@ -419,6 +419,6 @@ static func add_test_pod(parent: Node3D, at: Vector3) -> Node3D:
 static func add_sign_trim(board: Node3D) -> void:
 	var frost_mat: Material = ice_mat(FROST_WHITE, 0.30, 0.94)
 	var ice_foot: Material = ice_mat(ICE_BLUE, 0.20, 0.88)
-	board.add_child(TunnelLook.part(TunnelLook.box(Vector3(2.14, 0.07, 0.26)), Vector3(0.0, 1.75, 0.0), frost_mat))
+	board.add_child(TunnelLook.part(FarCampArt.trim(Vector3(2.14, 0.07, 0.26)), Vector3(0.0, 1.75, 0.0), frost_mat))
 	for x: float in [-0.82, 0.82]:
-		board.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.36, 0.05, 0.36)), Vector3(x, 0.025, 0.0), ice_foot))
+		board.add_child(TunnelLook.part(FarCampArt.trim(Vector3(0.36, 0.05, 0.36)), Vector3(x, 0.025, 0.0), ice_foot))

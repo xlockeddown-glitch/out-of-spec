@@ -94,6 +94,9 @@ var _crumbs: MeshInstance3D
 var _digging: Dictionary = {}
 var _pick: MeshInstance3D
 var _find_piece: MeshInstance3D
+var _fluff: MeshInstance3D
+var bath_at := Vector3.INF
+var _laundry: MeshInstance3D
 var _gather: Dictionary = {}
 var _pole: Node3D
 var _shaft: MeshInstance3D
@@ -313,6 +316,8 @@ func _readings_taken() -> int:
 
 
 func _process(delta: float) -> void:
+	if _carrier != "" and is_inside_tree():
+		_helmet_puff()
 	if _pick != null and _pick.visible:
 		return
 	var read_one: bool = false
@@ -337,8 +342,13 @@ func _process(delta: float) -> void:
 	if _carrier in CoopWalkers.angels and is_inside_tree():
 		_snow_pose((Time.get_ticks_msec() - CoopWalkers.angels[_carrier].start) * 0.001)
 		return
+	if bath_at.is_finite() and CoopWalkers.bath_poses.has(_carrier) and is_inside_tree():
+		_bath_pose(CoopWalkers.bath_poses[_carrier])
+		return
+	if _laundry or CoopWalkers.gathering.has(_carrier):
+		_helmet()
 	if CoopWalkers.gathering.has(_carrier) and is_inside_tree():
-		_gather_pose(CoopWalkers.gathering[_carrier])
+		_gather_pose(CoopWalkers.gathering[_carrier], delta)
 		return
 	if not _gather.is_empty():
 		_drop_find()
@@ -1168,20 +1178,102 @@ func _snow_pose(age: float) -> void:
 		_legs[i].rotation.z = (1 if i else -1) * down * (0.1 + sweep * 0.52)
 	_place_coat()
 
-func _gather_pose(play: Dictionary) -> void:
+# Keep the cloth on the head joint through a nod. If the friend leaves the
+# line before the next press, the wind returns it to its owner.
+func _helmet() -> void:
+	var kind := -1
+	for who: String in CoopWalkers.gathering:
+		var find: Dictionary = CoopWalkers.gathering[who].find
+		if find.get("hat", "") == "":
+			continue
+		var friend: Dictionary = CoopWalkers.gathering.get(find.hat, {}).get("find", {})
+		var wearer: String = find.hat if friend.has("wash") and friend.at == find.at else who
+		if wearer == _carrier:
+			kind = find.kind
+			break
+	if _laundry and _laundry.get_meta("kind") != kind:
+		_laundry.hide()
+		_laundry.queue_free()
+		_laundry = null
+	if not _laundry and kind >= 0:
+		_laundry = RoundKit.node(_head, "Laundry", "wash_%d" % kind, WashLineView.garment.bind(kind),
+			Vector3(0, 0.61, 0.05), Vector3(63, -13, 0))
+		_laundry.scale = Vector3.ONE * 1.42
+		_laundry.set_meta("kind", kind)
+
+func _helmet_puff() -> void:
+	var age := (Time.get_ticks_msec() - CoopWalkers.pollen_shower) * 0.001
+	if age > 2.8 or not CoopWalkers.on_farm(_carrier):
+		if _fluff:
+			_fluff.hide()
+		return
+	if not _fluff:
+		_fluff = MeshInstance3D.new()
+		_fluff.mesh = PollenPuffsView.cluster(false)
+		_fluff.scale *= 0.65
+		_head.add_child(_fluff)
+	_fluff.show()
+	var fall := 0.0 if GameSettings.reduced_effects() else 1.0 - smoothstep(0, 0.5, age)
+	_fluff.position = Vector3(0.09, 0.64 + fall * 0.65, 0)
+
+
+func _bath_pose(play: Dictionary) -> void:
+	if not is_same(_gather, play):
+		_drop_find()
+		_rest()
+		_gather = play
+		_find_piece = RoundKit.node(_hands[1], "Sponge", "bath_sponge", func(k: RoundKit) -> void:
+			k.box(Vector3(0.28, 0.18, 0.18), BotBathView.HONEY, Vector3(0, -0.08, -0.09))
+			for i: int in 3:
+				k.ball(Vector3.ONE * 0.094, BotBathView.FOAM, Vector3((i - 1) * 0.073, 0.005, -0.14)))
+	var toward := to_local(bath_at)
+	_figure.rotation.y = atan2(-toward.x, -toward.z)
+	var shake := 0.0 if GameSettings.reduced_effects() else sin((Time.get_ticks_msec() - int(play.start)) * 0.01)
+	var wet: bool = play.phase == "cheer"
+	pose_upper(0 if wet else -0.15, Vector3(0.15 if wet else -0.48, 0, 0), Vector3.ONE)
+	pose_head(Vector3(-0.28, 0, 0.1 * shake))
+	pose_arm(0, 2.2 if wet else 0.4, 0.29)
+	pose_arm(1, 2.1 if wet else 1.05 + 0.23 * shake, 0.28, 0.34)
+
+
+func _gather_pose(play: Dictionary, delta: float = 0.0) -> void:
 	var cheer: bool = play.phase == "cheer"
-	var lift: bool = (cheer or play.phase == "pick") and not play.find.has("egg")
+	var kneel: bool = play.find.has("egg") or play.find.has("rabbit")
+	var lift: bool = (cheer or play.phase == "pick") and not kneel and not play.find.has("asterisk") and not play.find.has("radio") and not play.find.has("wash") and not play.find.has("wobble") and not play.find.has("puff")
 	if not is_same(_gather, play):
 		_drop_find()
 		_put_away_cup()
 		_put_away_pole()
 		_rest()
 		_gather = play
-		var toward: Vector3 = to_local(ForageView._ground(play.find.at))
+		var toward: Vector3 = to_local(play.find.at if play.find.has("wobble") else ForageView._ground(play.find.at))
 		_figure.rotation.y = atan2(-toward.x, -toward.z)
-		if lift and play.find.has("mug"):
+		if lift and play.find.has("display"):
+			_find_piece = RoundKit.node(self, "Find", "display_turnip_%s" % play.find.display, LinsDisplayView.turnip.bind(Vector3.ZERO, play.find.display))
+		elif play.find.has("grit"):
+			if cheer:
+				_find_piece = RoundKit.node(self, "Star", "grit_star%d" % play.find.grit, GritSieveView.star.bind(play.find.grit))
+			else:
+				_find_piece = RoundKit.node(self, "Sieve", "grit_pan", GritSieveView.pan)
+				_find_piece.scale = Vector3.ONE * 0.72
+		elif play.find.has("pollen"):
+			_figure.rotation.y = 0
+			_find_piece = RoundKit.node(self, "Paddle", "soft_paddle", PollenPuffsView.paddle)
+			if play.phase == "carry":
+				var load_puff := MeshInstance3D.new()
+				load_puff.mesh = PollenPuffsView.cluster(play.find.pollen)
+				load_puff.scale *= 0.72 if play.find.pollen else 0.55
+				load_puff.position = Vector3(0, 0.24, -0.5)
+				_find_piece.add_child(load_puff)
+		elif lift and play.find.has("mug"):
 			var row := DataManager.get_record(&"mug_cases", play.find.mug)
 			_find_piece = MugTraysView.make(self, row, int(row.calls[-1].right) - 1 if cheer else 0)
+		elif lift and play.find.has("core"):
+			_find_piece = RoundKit.node(self, "Find", "core_prize%d" % play.find.core, CoreHalvesView.prize.bind(play.find.core))
+		elif lift and play.find.has("frost"):
+			_find_piece = RoundKit.node(self, "Find", "frost_curl_" + play.find.frost, FrostZippersView.curl.bind(Vector3.ZERO, play.find.frost))
+		elif lift and play.find.has("dew"):
+			_find_piece = RoundKit.node(self, "Find", "dew_bottle", DewTraysView.bottle)
 		elif lift and play.find.has("knock"):
 			_find_piece = RoundKit.node(self, "Find", "knock_prize%d" % play.find.knock, KnockStonesView.crystal.bind(play.find.knock, Vector3.ZERO))
 		elif lift and play.find.has("shape"):
@@ -1199,7 +1291,75 @@ func _gather_pose(play: Dictionary) -> void:
 	var sweep: float = 0
 	if not still and play.phase in ["brush", "dig", "lucky"]:
 		sweep = sin(t * 6.6 * MinigameSettings.speed_factor(play.mode))
-	if play.find.has("egg"):
+	if play.find.has("puff"):
+		var squeeze := 0.0 if still else 0.24 * cos(t * 8)
+		pose_leg(1, -bend, 0)
+		pose_upper(-0.23 * bend, Vector3(-0.44 * bend, 0, 0), Vector3.ONE)
+		pose_head(Vector3(-0.14, 0, 0.1))
+		for i: int in 2:
+			pose_arm(i, 2.3 if cheer else 1.08 + squeeze, 0.24, 0.31)
+		return
+	if play.find.has("wobble"):
+		var lean: float = play.find.lean * (0.22 if still else 0.22 + 0.09 * sin(age * 12))
+		pose_upper(0, Vector3(0 if cheer else -0.48, 0, lean), Vector3.ONE)
+		pose_head(Vector3(-0.18, 0, -lean))
+		for i: int in 2:
+			pose_arm(i, 2.4 if cheer else (1.35 if play.phase == "hand" else 1.04), 0.25, lean)
+		return
+	if play.find.has("wash"):
+		var side := int(play.find.reverse)
+		var reach := 0.0 if still else maxf(0, sin(t * 4)) * 0.42
+		pose_upper(0, Vector3(-0.26 if not cheer else 0, 0, 0), Vector3.ONE)
+		pose_head(Vector3(0.18 if _laundry else -0.17, 0, 0.18))
+		pose_arm(side, 2.3 if cheer or _laundry else 1.4 + reach, 0.25)
+		pose_arm(1 - side, 2.3 if cheer else 0.72, 0.31)
+		return
+	if play.find.has("pollen"):
+		if not still:
+			_motion.advance(self, delta, true)
+		var tip := 0.0
+		if play.phase == "carry" and not still:
+			tip = 1.0 - smoothstep(0.65, 1.05, GolfCart.flat(global_position).distance_to(play.find.at))
+		pose_arm(1, 2.1 if cheer else 1.2 - tip * 0.32, 0.28, 0.21)
+		_find_piece.global_position = _hands[1].global_position
+		_find_piece.rotation.x = rise * 0.58 - tip * 0.83
+		return
+	if play.find.has("dew") and not cheer:
+		var tilt := 0.0 if still else sin(t * 3.2) * 0.23
+		pose_upper(-0.08, Vector3(-0.34, 0, tilt * 0.45), Vector3.ONE)
+		pose_head(Vector3(-0.31, 0, -tilt))
+		for side: int in 2:
+			pose_arm(side, 1.05 + (tilt if side else -tilt), 0.33, 0.48)
+		return
+	if play.find.has("asterisk"):
+		var beat := t / GoatSteps.beat(play.mode)
+		var pulse := 0.0 if still or cheer else sin(PI * fmod(beat, 1.0))
+		var move := int(beat) % 3
+		var stamp := pulse if move == 0 else 0.0
+		var dip := pulse if move == 2 else 0.0
+		pose_leg(0, 0.47 * stamp, 0.13 * stamp)
+		pose_upper(-0.12 * dip, Vector3(-0.52 * dip, 1.41 * pulse if move == 1 else 0.0, 0), Vector3.ONE)
+		pose_head(Vector3(-0.26 * dip, 0, 0.12))
+		for side: int in 2:
+			pose_arm(side, 2.24 if cheer else 0.38 + 0.52 * pulse, 0.49)
+		return
+	if play.find.has("grit") and not cheer:
+		var rock := 0.0 if still else sin(t * 3.5)
+		pose_upper(-0.05, Vector3(-0.24, 0, -0.06 * rock), Vector3.ONE)
+		pose_head(Vector3(-0.3, 0, 0))
+		for i: int in 2:
+			pose_arm(i, 1.12 + (0.14 if i else -0.14) * rock, 0.1, 0.32)
+		_find_piece.global_position = _hands[0].global_position.lerp(_hands[1].global_position, 0.5)
+		_find_piece.rotation = Vector3(0, _figure.rotation.y, rock * 0.18)
+		return
+	if play.find.has("radio"):
+		var twist := 0.0 if still or cheer else sin(t * 4)
+		pose_upper(0, Vector3(0 if cheer else -0.18, 0, 0), Vector3.ONE)
+		pose_head(Vector3(0.18 if cheer else -0.13, 0, 0.17))
+		pose_arm(0, 0.28 if cheer else 1.03, 0.38, 1.12 if not cheer else 0)
+		pose_arm(1, 2.48 if cheer else 1.24, 0.23 + 0.12 * twist, 0.25 + 0.21 * twist)
+		return
+	if kneel:
 		var twist := 0.0 if still else sin(t * 5)
 		bend = 0.0 if cheer else 1.0
 		pose_leg(1, -1.1 * bend, 0)
@@ -1208,18 +1368,24 @@ func _gather_pose(play: Dictionary) -> void:
 		pose_arm(0, 0.67 * bend, 0.25)
 		pose_arm(1, 2.18 if cheer else 1.18 + 0.21 * twist, 0.19, 0.42 + 0.3 * twist)
 		return
-	if play.find.has("shape") or play.find.has("knock"):
+	if play.find.has("core") and not cheer and not still:
+		sweep = sin(t * 4)
+	if play.find.has("shape") or play.find.has("knock") or play.find.has("core") or play.find.has("frost"):
 		pose_leg(1, -1.2 * bend, 0)
 	pose_upper(0.1 * rise - 0.15 * bend, Vector3(-0.68 * bend, sweep * 0.23, 0), Vector3.ONE)
 	pose_head(Vector3(-0.24 * bend + 0.3 * rise, 0, 0.1 * rise))
 	for side: int in 2:
 		var tap := maxf(0, sin(age * 7)) * 0.54 if side == 1 and play.phase == "tap" and not still else 0.0
+		if side == 1 and play.phase == "peel":
+			tap = 0.4 if still else 0.4 + 0.38 * sin(age * 3)
 		pose_arm(side, tap + 0.94 * bend + (2.48 if cheer else 1.12) * rise, 0.33 + 0.24 * sweep, 0.28, 0)
 	if lift:
 		var hand: Vector3 = _hands[1].global_position
 		var goal: Vector3 = hand + Vector3.UP * (0.36 if cheer else 0.05)
 		_find_piece.global_position = ForageView._ground(play.find.at).lerp(goal, rise) + Vector3.UP * sin(PI * rise) * 0.65
 		_find_piece.rotation.y = TAU * rise if cheer and not still else 0
+		if play.find.has("display") and not cheer:
+			_find_piece.rotation.z = 0.0 if still else sin(t * 3.0) * 0.64
 		if play.find.has("mug"):
 			_find_piece.rotation.y += 0.8
 			_find_piece.rotation.x = 0.0 if still or cheer else -0.8 * (1 - cos(t * 2.5))

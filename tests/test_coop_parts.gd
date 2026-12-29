@@ -149,6 +149,32 @@ func _changes(host: Node) -> Dictionary:
 			host.pitch_book[host.HOST_PLAYER_ID] = PackedInt32Array([0, 1, 3])
 			host.pitch_runs[host.HOST_PLAYER_ID] = {"number": 4},
 		"a rover's tank": func() -> void: host.rover_fuel["rover_1"] = 3.5,
+		"two drill cores": func() -> void:
+			host.core_halves = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [1, 3] } },
+		"two frost zippers": func() -> void:
+			host.frost_zippers = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [1, 3] } },
+		"two goats": func() -> void:
+			host.asterisk_says = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 3] } },
+		"two packed baskets": func() -> void:
+			host.lins_display = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [1, 3] } },
+		"two sifted heaps": func() -> void:
+			host.grit_sieve = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 3] } },
+		"two radio calls": func() -> void:
+			host.say_again_chet = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 3] } },
+		"two rabbit crossings": func() -> void:
+			host.rabbit_crossings = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [1, 3] } },
+		"two dew trays": func() -> void:
+			host.dew_trays = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [1, 3] } },
+		"two pollen pots": func() -> void:
+			host.pollen_puffs = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 3] } },
+		"a washed bot": func() -> void:
+			host.bot_baths = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0] } },
+		"two washing lines": func() -> void:
+			host.wash_lines = {"day": GameClock.get_day_index(), "done": {GameState.HOST_PLAYER_ID: [0, 2]}},
+		"two ledges": func() -> void:
+			host.wobble_stacks = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 2] } },
+		"two boats": func() -> void:
+			host.puff_boats = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 1] } },
 		"two egg catchers": func() -> void:
 			host.egg_runs = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 2] } },
 		"two lost mugs": func() -> void:

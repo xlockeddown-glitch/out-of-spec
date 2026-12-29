@@ -62,33 +62,6 @@ static func visitor(parent: Node3D, where: String) -> void:
 	wax.mesh = stream.mesh()
 	parent.add_child(wax)
 
-static func tank(kit: RoundKit) -> void:
-	var side := Vector3(0, 0, -90)
-	var radius: float = D.TANK_CM / 200.0 + 0.02
-	kit.can(radius, radius, 1.8, Art.STEEL, Vector3(-0.9, 0.76, 0), side, 24, 0.09)
-	for sign_x: int in [-1, 1]:
-		var x: float = sign_x * 0.59
-		kit.box(Vector3(0.24, 0.25, 1.26), Art.WOOD, Vector3(x, 0.125, 0))
-		for z: float in [-0.45, 0.45]:
-			kit.box(Vector3(0.24, 0.46, 0.23), Art.WOOD, Vector3(x, 0.26, z), Vector3(30 * signf(z), 0, 0))
-		kit.can(radius + 0.02, radius + 0.02, 0.09, Art.TEAL, Vector3(x - 0.045, 0.76, 0), side, 24)
-		kit.ring(0.46, 0.035, Art.BRASS, Vector3(sign_x * 0.9, 0.76, 0), side)
-	kit.can(0.14, 0.14, 0.16, Art.BRASS, HOLE - Vector3.UP * 0.15)
-	kit.can(0.099, 0.099, 0.02, Art.INK, HOLE)
-	var desk := Vector3(1.34, 0, -0.24)
-	kit.can(0.3, 0.23, 0.11, Art.TEAL, desk)
-	kit.can(0.07, 0.07, 0.86, Art.WOOD, desk)
-	kit.box(Vector3(0.82, 0.09, 0.59), Art.RED, desk + Vector3.UP * 0.9)
-	for s: int in [-1, 1]:
-		var page := desk + Vector3(s * 0.18, 0.97, 0)
-		kit.box(Vector3(0.36, 0.08, 0.5), Art.CREAM, page, Vector3(0, 0, 7 * s))
-		for i: int in 4:
-			kit.box(Vector3(0.22, 0.012, 0.021), Art.INK, page + Vector3(0, 0.041, 0.09 * i - 0.14), Vector3(0, 0, 7 * s))
-		var can := Vector3(1.41 + 0.26 * s, 0, 0.38)
-		kit.can(0.23, 0.23, 0.6, HONEY, can)
-		kit.can(0.24, 0.24, 0.1, Art.CREAM, can + Vector3.UP * 0.32)
-		kit.ring(0.14, 0.026, Art.INK, can + Vector3.UP * 0.55, Vector3(90, 0, 0))
-
 # Use the imported distance meshes in the wide cellar view. Keep the farm model intact.
 static func _cellar_mesh(mesh: ArrayMesh) -> ArrayMesh:
 	if not _far.has(mesh):

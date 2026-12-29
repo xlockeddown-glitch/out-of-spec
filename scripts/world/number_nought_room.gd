@@ -5,7 +5,7 @@ const D := preload("res://scripts/quest/dipstick_quest.gd")
 const N := preload("res://scripts/world/number_nought.gd")
 const P := preload("res://scripts/quest/patch_quests.gd")
 const Art := preload("res://scripts/world/maybe_yard_props.gd")
-const Fittings := preload("res://scripts/world/cellar_fittings.gd")
+const Fittings := preload("res://scripts/world/number_nought_art.gd")
 const GOLD := Color("#ffbd36")
 const JAM := Color("#ff640e")
 static var _scenery: PackedScene
@@ -74,17 +74,11 @@ static func _fixed_scenery(area: WalkArea) -> Node3D:
 	var tip := Art._group(root, "Tip", mark.position + Vector3.RIGHT * (P.END - P.START))
 	var art := Fittings.new()
 	art.plumb(mark.position)
-	art.frame = RoundKit.pose(tip.position)
-	for i: int in 5:
-		var foot := Vector3(0, 1, -1.27 + i * 0.23)
-		art.can(0.4 - i * 0.055, 0.04 if i == 4 else 0.24, 0.34, Art.CREAM if i % 2 else GOLD, foot, Vector3(90, 0, 0), 16, 0.012)
-	art.ball(Vector3(0.16, 0.38, 0.16), JAM, Vector3.UP * 0.64)
-	art.ball(Vector3(0.58, 0.12, 0.4), JAM)
+	art.drill(tip.position)
 	_wood(root, area, art)
 	_drum(root, art)
 	var tank := Art._group(root, "Tank", area.cell_to_world(N.CELLS.tank) + Vector3.FORWARD)
-	art.frame = RoundKit.pose(tank.position)
-	DipstickProps.tank(art)
+	art.tank(tank.position)
 	Art.solid_box(tank, 1.8, 1.28)
 	Art.solid_box(Art._group(tank, "Book", Vector3(1.41, 0, 0)), 1.0, 1.24)
 	var solid := MeshInstance3D.new()
@@ -105,16 +99,10 @@ static func _fixed_scenery(area: WalkArea) -> Node3D:
 	return root
 
 static func _wood(root: Node3D, area: WalkArea, art: Fittings) -> void:
-	art.frame = RoundKit.pose(area.cell_to_world(N.LADDER) - Vector3.RIGHT * 0.8)
-	for side: int in [-1, 1]:
-		art.rod(Vector3(0, -0.025, side * 0.48), Vector3(0, 3.625, side * 0.48), 0.09, Art.WOOD)
-	for i: int in 9:
-		art.rod(Vector3(0, 0.24 + i * 0.39, -0.57), Vector3(0, 0.24 + i * 0.39, 0.57), 0.06, Art.BRASS)
-	art.vault()
+	art.ladder(area.cell_to_world(N.LADDER) - Vector3.RIGHT * 0.8)
 	var shelf := Art._group(root, "Shelf", area.cell_to_world(N.CELLS.shelf) + Vector3(0, 0, -0.53))
 	art.rack(shelf.position)
-	for x: float in [-7.5, -6.45]:
-		art.crate(Vector3(x, 0, -8))
+	art.dress_walls(shelf.position)
 	for spot: String in ["label", "chalk"]:
 		var left: bool = spot == "label"
 		var at: Vector3 = area.cell_to_world(N.CELLS[spot]) + (Vector3.LEFT if left else Vector3.FORWARD) * 0.8
@@ -125,13 +113,6 @@ static func _drum(root: Node3D, art: Fittings) -> void:
 	var bed := Art._group(root, "Drum", Vector3(9, 0, 5))
 	Art.solid_box(bed, 4, 4)
 	art.hoist(bed.position)
-	art.rod(Vector3(-1.78, 0, 1), Vector3(-1.78, 3, 1), 0.14, Art.WOOD)
-	art.rod(Vector3(-3.45, 2.8, 1), Vector3(-1.45, 2.8, 1), 0.13, Art.WOOD)
-	art.can(0.32, 0.32, 0.24, GOLD, Vector3(-3, 2.61, 0.88), Vector3(90, 0, 0))
-	for i: int in 14:
-		var foot := Vector3(-3, 0.305 + i * 0.16, 1)
-		art.can(0.07, 0.07, 0.19, Art.STEEL if i & 1 else Art.INK, foot, Vector3.ZERO, 8, 0.018)
-	art.can(0.68, 0.68, 0.25, Art.WOOD, Vector3(-3, -0.025, 1))
 
 func _open(scene: WalkAreaScene) -> void:
 	if QuestsUI.other_panel_open(scene.get_tree()): return

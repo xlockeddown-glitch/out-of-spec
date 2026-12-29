@@ -53,7 +53,7 @@ signal pinged(player_id: String, entry: Array)
 signal ping_told(player_id: String, told: Array)
 
 ## Raise it whenever two versions could disagree about the farm or the messages.
-const PROTOCOL: int = 232
+const PROTOCOL: int = 233
 const DEFAULT_PORT: int = 24711
 const MAX_PLAYERS: int = 4
 
@@ -987,6 +987,50 @@ func _guest_read(packet: PackedByteArray) -> bool:
 				return false
 		elif message[2] == "knock":
 			if message[3] != str(clampi(message[3].to_int(), 0, Forage.WIDTH * Forage.WIDTH * 10 - 1)) or message[4] not in ["", "tap", "cheer"]:
+				return false
+		elif message[2] == "core":
+			var code: int = message[3].to_int()
+			if message[3] != str(clampi(code, 0, Forage.WIDTH * Forage.WIDTH * 10 - 1)) or message[4] not in ["", "turn", "cheer"] \
+					or code % 10 >= (MugCall.TIERS.size() if message[4] == "cheer" else 1):
+				return false
+		elif message[2] == "frost":
+			if not FrostZippers.valid_pose(message[3]) or message[4] not in ["", "peel", "cheer"]:
+				return false
+		elif message[2] == "asterisk":
+			if message[3] != str(clampi(message[3].to_int(), 0, Forage.WIDTH * Forage.WIDTH - 1)) or message[4] not in ["", "copy", "cheer"]:
+				return false
+		elif message[2] == "display":
+			if not LinsDisplay.valid_pose(message[3]) or message[4] not in ["", "pick", "cheer"]:
+				return false
+		elif message[2] == "grit":
+			var piece: int = message[3].to_int()
+			if message[3] != str(clampi(piece, 0, Forage.WIDTH * Forage.WIDTH * 10 - 1)) or message[4] not in ["", "rock", "cheer"] \
+					or piece % 10 > (3 if message[4] == "cheer" else 0):
+				return false
+		elif message[2] == "radio":
+			var cell := clampi(message[3].to_int() / 10, 0, Forage.WIDTH * Forage.WIDTH - 1)
+			if message[3] != str(cell * 10) or message[4] not in ["", "tune", "cheer"]:
+				return false
+		elif message[2] == "rabbit":
+			if message[3] != str(clampi(message[3].to_int(), 0, Forage.WIDTH * Forage.WIDTH - 1)) or message[4] not in ["", "flip", "cheer"]:
+				return false
+		elif message[2] == "dew":
+			if message[3] != str(clampi(message[3].to_int(), 0, Forage.WIDTH * Forage.WIDTH - 1)) or message[4] not in ["", "tilt", "cheer"]:
+				return false
+		elif message[2] == "pollen":
+			if not PollenPuffs.valid_pose(message[3]) or message[4] not in ["", "paddle", "carry", "cheer"]:
+				return false
+		elif message[2] == "bath":
+			if message[3] != str(clampi(message[3].to_int(), 0, BotBath.CLEAN)) or message[4] not in ["", "rub", "cheer"]:
+				return false
+		elif message[2] == "wash":
+			if message[3].length() > MAX_TEXT or not WashLine.valid_pose(message[3], message[4]):
+				return false
+		elif message[2] == "wobble":
+			if message[4] not in ["", "stack", "hand", "cheer"] or WobbleStack.decode(message[3]).is_empty():
+				return false
+		elif message[2] == "puff":
+			if not PuffBoat.valid_pose(message[3]) or message[4] not in ["", "sail", "cheer"]:
 				return false
 		elif message[2] == "egg":
 			if message[3] != str(clampi(message[3].to_int(), 0, EggRuns.COUNT * 3 - 1)) or message[4] not in ["", "turn", "cheer"]:

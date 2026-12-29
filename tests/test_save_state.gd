@@ -81,6 +81,32 @@ func test_every_variable_is_saved_or_named_as_not() -> String:
 		problems.append("Old farms need clear snow.")
 	if "old_shapes" not in gs.SAVED_LATER or gs.farm_to_dict().get("old_shapes") != {}:
 		problems.append("Old farms need an empty sand bed.")
+	if "core_halves" not in gs.SAVED_LATER or gs.farm_to_dict().get("core_halves") != {}:
+		problems.append("Old farms start with no cores joined.")
+	if "frost_zippers" not in gs.SAVED_LATER or gs.farm_to_dict().get("frost_zippers") != {}:
+		problems.append("Old farms need fresh frost.")
+	if "asterisk_says" not in gs.SAVED_LATER or gs.farm_to_dict().get("asterisk_says") != {}:
+		problems.append("Old farms need an empty goat record.")
+	if "lins_display" not in gs.SAVED_LATER or gs.farm_to_dict().get("lins_display") != {}:
+		problems.append("Old farms start with no baskets packed.")
+	if "grit_sieve" not in gs.SAVED_LATER or gs.farm_to_dict().get("grit_sieve") != {}:
+		problems.append("Old farms start with no grit sifted.")
+	if "say_again_chet" not in gs.SAVED_LATER or gs.farm_to_dict().get("say_again_chet") != {}:
+		problems.append("Old farms start without answered calls.")
+	if "rabbit_crossings" not in gs.SAVED_LATER or gs.farm_to_dict().get("rabbit_crossings") != {}:
+		return "A new farm starts with no rabbit crossings finished."
+	if "dew_trays" not in gs.SAVED_LATER or gs.farm_to_dict().get("dew_trays") != {}:
+		problems.append("Old farms start with empty dew trays.")
+	if "pollen_puffs" not in gs.SAVED_LATER or gs.farm_to_dict().get("pollen_puffs") != {}:
+		return "Missing empty pollen pots."
+	if "bot_baths" not in gs.SAVED_LATER or gs.farm_to_dict().get("bot_baths") != {}:
+		problems.append("Old farms start with no bots washed.")
+	if "wash_lines" not in gs.SAVED_LATER or gs.farm_to_dict().get("wash_lines") != {}:
+		return "Old farms need empty washing lines."
+	if "wobble_stacks" not in gs.SAVED_LATER or gs.farm_to_dict().get("wobble_stacks") != {}:
+		problems.append("Old farms start with no stacks.")
+	if "puff_boats" not in gs.SAVED_LATER or gs.farm_to_dict().get("puff_boats") != {}:
+		problems.append("Missing empty boat record.")
 	if "egg_runs" not in gs.SAVED_LATER or gs.farm_to_dict().get("egg_runs") != {}:
 		return "Missing empty egg runs."
 	if "mug_trays" not in gs.SAVED_LATER or gs.farm_to_dict().get("mug_trays") != {}:

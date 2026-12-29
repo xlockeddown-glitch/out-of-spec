@@ -147,6 +147,7 @@ func _build_hub_decor() -> void:
 		VallesLook.add_banded_post(_decor, Vector3(hatch.x + side, 0.0, hatch.z + POST_OFFSET.z), 1.6)
 	_build_crawl_hatch()
 	_build_elevator_door()
+	FarHallArt.add_canyon_foot(_decor)
 
 
 func _build_elevator_door() -> void:
@@ -154,11 +155,10 @@ func _build_elevator_door() -> void:
 	_decor.add_child(TunnelLook.label("ELEVATOR", ElevatorDoor.hub_position() + Vector3(0.0, ElevatorDoor.TALL_M + 0.5, -1.0), ElevatorDoor.BRASS))
 
 
-## A rust plate with a label over the crawlspace hatch in the canyon wall (slice 322) [PLACEHOLDER].
+## A runged cover with a label over the crawlspace hatch in the canyon wall (slice 322) [PLACEHOLDER].
 func _build_crawl_hatch() -> void:
 	var at: Vector3 = VallesCrawl.hub_position()
-	_decor.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.8, 0.08, 1.8)), at + Vector3(0.0, 0.04, 0.0), TunnelLook.flat_mat(Color(0.62, 0.34, 0.2))))
-	_decor.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.4, 0.10, 1.4)), at + Vector3(0.0, 0.06, 0.0), TunnelLook.flat_mat(Color(0.12, 0.07, 0.05))))
+	FarHallArt.add_hatch(_decor, at, false)
 	_decor.add_child(TunnelLook.label("CRAWLSPACE", at + Vector3(0.0, 1.0, 0.0), Color(1.0, 0.75, 0.5)))
 
 

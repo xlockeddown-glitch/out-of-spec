@@ -486,6 +486,16 @@ func test_a_level_with_nothing_new_opens_nothing() -> String:
 	return "" if quiet == 0 else "%d quiet levels were read, expected 0." % quiet
 
 
+func test_puff_boats_train_navigation_from_level_one() -> String:
+	var rows: Array = DataManager.get_record(&"skills", "navigation", "skills").training
+	for rarity: String in MugCall.TIERS:
+		var id := "puff_" + rarity
+		var xp: int = DataManager.get_record(&"skills", id, "xp_sources").xp
+		if rows.count({"min_level": 1.0, "xp": float(xp), "source": id}) != 1:
+			return "Missing boat lesson for " + rarity
+	return ""
+
+
 func test_egg_runs_train_husbandry_from_level_one() -> String:
 	var rows: Array = DataManager.get_record(&"skills", "husbandry", "skills").training
 	for rarity: String in MugCall.TIERS:
@@ -503,6 +513,16 @@ func test_returning_mugs_trains_relationships_from_level_one() -> String:
 		var xp: int = DataManager.get_record(&"skills", id, "xp_sources").xp
 		if rows.count({"min_level": 1.0, "xp": float(xp), "source": id}) != 1:
 			return "Missing mug lesson for " + rarity
+	return ""
+
+
+func test_joining_cores_trains_earthworks_from_level_one() -> String:
+	var rows: Array = DataManager.get_record(&"skills", "earthworks", "skills").training
+	for rarity: String in MugCall.TIERS:
+		var id := "core_" + rarity
+		var xp: int = DataManager.get_record(&"skills", id, "xp_sources").xp
+		if rows.count({"min_level": 1.0, "xp": float(xp), "source": id}) != 1:
+			return "Missing core lesson for " + rarity
 	return ""
 
 

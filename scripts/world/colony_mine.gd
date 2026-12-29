@@ -2,12 +2,12 @@ class_name ColonyMine
 extends "res://scripts/basalt_tunnels.gd"
 ## The Abandoned Colony Mine's scene (zones step 14): the Lava Tubes' scene with the Mine's
 ## hub (the way down, a notice board, the crate that sells shoring props) and its depths 1
-## to 6 (rooms, finds, rockfalls, lifts at 3 and 6). Built in code from primitives; the rules are MineDepth's and
-## the host's. A look [PLACEHOLDER]: no art yet.
+## to 6 (rooms, finds, rockfalls, lifts at 3 and 6). The rules are MineDepth's and the host's.
 
 ## Where `_build_hub_decor` stands its timber set and stencil sign (world x, z); the camp test keeps clear of them.
-const DECOR_TIMBER_AT := Vector3(-1.5, 0.0, 24.8)
-const DECOR_STENCIL_AT := Vector3(2.4, 0.0, 23.4)
+## The timber frames the way home, south of the parked rover. The sign faces the camera beside the lift.
+const DECOR_TIMBER_AT := Vector3(-1.5, 0.0, 28.2)
+const DECOR_STENCIL_AT := Vector3(-4.5, 0.0, 18.9)
 const CRATE: String = "crate"
 ## The hatch down into the vent maze (slice 325).
 const VENT: String = "vent_hatch"
@@ -29,9 +29,8 @@ const CHARGE_SAFE_GREY := Color(0.45, 0.47, 0.50)
 const RUBBLE_SCALE: float = 2.2
 ## How far north of its cell's middle a floor plan's sign stands [PLACEHOLDER].
 const PLAN_SIGN_BACK_M: float = 1.0
-## How far a seam's middle stands from the rock, and its lumps: along the rock, out from it, scale [PLACEHOLDER].
+## How far a seam's middle stands from the rock.
 const SEAM_OUT_M: float = 0.45
-const SEAM_LUMPS: Array[Vector3] = [Vector3(0.0, 0.0, 2.1), Vector3(-0.85, 0.12, 1.4), Vector3(0.8, 0.2, 1.2)]
 const ARCH_SPAN_M: float = 3.0
 const ARCH_HEIGHT_M: float = 2.2
 ## Each depth below 1 is this much darker, to a floor [PLACEHOLDER].
@@ -81,9 +80,7 @@ func _build_zone() -> void:
 		_seams = HandMining.zone_seams(MineDepth.ZONE, GameState.world_seed, _built_depth, _built_day)
 		_depth_props.build_finds({"finds": ZoneDepth.local_layout.finds + _seams}, _taken_today(), MineDepth.NAMES)
 		for seam: Dictionary in _seams:
-			_set_against_rock(seam)
-		_build_cases(ZoneDepth.local_layout)
-		_build_gear(ZoneDepth.local_layout)
+			_set_against_rock(_depth_props.find_node(seam.id), seam.cell)
 		for fall: Dictionary in ZoneDepth.local_layout.get("rockfalls", []):
 			_draw_rockfall(fall)
 		_draw_bad_air(ZoneDepth.local_layout.get("bad_air", {}))
@@ -145,18 +142,18 @@ func _hung_lamps() -> Array[Vector3]:
 func _build_hub_decor() -> void:
 	var shaft: Vector3 = MineDepth.hatch_position()
 	MineLook.add_head_frame(_decor, shaft)
+	ColonyMineArt.add_wall_fittings(_decor)
 	MineLook.add_winch_house(_decor, TunnelRock.at_in(MineDepth.hub_grid(), MineDepth.WINCH_CELL), 180.0)  # shutter faces north, into the yard
 	MineLook.add_timber_set(_decor, DECOR_TIMBER_AT, 7.8, 3.0, 0.0, true)
 	MineLook.add_rail_track(_decor, shaft + Vector3(0.0, 0.0, -5.1), 4.0, 0.0, true)
-	MineLook.add_stencil_sign(_decor, DECOR_STENCIL_AT, "COLONY MINE 01", "ORE DRIFT // KEEP CLEAR", -90.0)
+	MineLook.add_stencil_sign(_decor, DECOR_STENCIL_AT, "COLONY MINE 01", "ORE DRIFT // KEEP CLEAR")
 	_build_crawl_hatch()
 	_build_crawl_hatch(VentMaze.hub_position(), "VENT HATCH")
 
 
-## A plate of dark boards with a brass rim and a label over the crawlspace hatch [PLACEHOLDER].
+## A hinged cover over each on-foot entrance.
 func _build_crawl_hatch(at: Vector3 = MineCrawl.hub_position(), caption: String = "CRAWLSPACE") -> void:
-	_decor.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.8, 0.08, 1.8)), at + Vector3(0.0, 0.04, 0.0), TunnelLook.flat_mat(Color(0.45, 0.36, 0.14))))
-	_decor.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.4, 0.10, 1.4)), at + Vector3(0.0, 0.06, 0.0), TunnelLook.flat_mat(Color(0.10, 0.09, 0.08))))
+	ColonyMineArt.add_hatch(_decor, at, at == VentMaze.hub_position())
 	_decor.add_child(TunnelLook.label(caption, at + Vector3(0.0, 1.0, 0.0), MineLook.CRATE_LABEL))
 
 
@@ -242,16 +239,12 @@ func _draw_fan_crate(at: Vector3) -> void:
 	var crate := Node3D.new()
 	crate.name = "FanCrate"
 	crate.position = at
-	crate.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.74, 0.44, 0.62)), Vector3(0.0, 0.22, 0.0), MineLook.flat_mat(MineLook.IRON_DARK)))
-	crate.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.78, 0.06, 0.66)), Vector3(0.0, 0.44, 0.0), MineLook.flat_mat(MineLook.RUST_IRON)))
-	var fan_ring := TunnelLook.cylinder(0.20, 0.14)
-	crate.add_child(TunnelLook.part(fan_ring, Vector3(0.0, 0.56, 0.0), MineLook.flat_mat(MineLook.LAMP_BRASS), Vector3(90.0, 0.0, 0.0)))
+	ColonyMineArt.add_fan_crate(crate)
 	crate.add_child(TunnelLook.label("FAN CRATE", Vector3(0.0, 1.75, 0.0), MineLook.CRATE_LABEL))
 	_depth_props.add_child(crate)
 
 
 ## Draws the day's bad-air pocket haze (when uncleared) or a small fan prop (when cleared).
-## Primitives only, zero colliders [PLACEHOLDER].
 func _draw_bad_air(pocket: Variant) -> void:
 	if not pocket is Dictionary or (pocket as Dictionary).is_empty():
 		return
@@ -261,10 +254,7 @@ func _draw_bad_air(pocket: Variant) -> void:
 		var fan := Node3D.new()
 		fan.name = "PocketFan"
 		fan.position = edge
-		fan.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.56, 0.10, 0.56)), Vector3(0.0, 0.05, 0.0), MineLook.flat_mat(MineLook.IRON_DARK)))
-		fan.add_child(TunnelLook.part(TunnelLook.cylinder(0.26, 0.18), Vector3(0.0, 0.36, 0.0), MineLook.flat_mat(MineLook.RAIL_STEEL), Vector3(90.0, 0.0, 0.0)))
-		fan.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.42, 0.06, 0.08)), Vector3(0.0, 0.36, 0.10), MineLook.flat_mat(MineLook.LAMP_BRASS), Vector3(0.0, 0.0, 25.0)))
-		fan.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.08, 0.42, 0.06)), Vector3(0.0, 0.36, 0.10), MineLook.flat_mat(MineLook.LAMP_BRASS), Vector3(0.0, 0.0, 25.0)))
+		ColonyMineArt.add_running_fan(fan)
 		fan.add_child(TunnelLook.label("FAN RUNNING", Vector3(0.0, 1.4, 0.0), TunnelLook.CRYSTAL))
 		_bad_air.add_child(fan)
 		return
@@ -311,84 +301,17 @@ func _haze_mesh(rect: Rect2i) -> Mesh:
 	return tool.commit()
 
 
-## Draws one old charge: a small dull-red cylinder bundle with a wire stub when unsafe,
-## or a grey capped bundle once safe. Primitives only, zero colliders [PLACEHOLDER].
+## The charge keeps its warning until both leads are capped.
 func _draw_charge(charge: Dictionary) -> void:
 	var at: Vector3 = MineDepth.charge_position(charge)
 	var safe: bool = bool(charge.get("safe", false))
 	var node := Node3D.new()
 	node.name = "Charge_%s" % str(charge.get("id", "c0"))
 	node.position = at
-	var body_mat: StandardMaterial3D = MineLook.flat_mat(CHARGE_SAFE_GREY if safe else CHARGE_DULL_RED)
-	for offset: Vector3 in [Vector3(-0.07, 0.08, 0.0), Vector3(0.07, 0.08, 0.0), Vector3(0.0, 0.17, 0.0)]:
-		node.add_child(TunnelLook.part(TunnelLook.cylinder(0.055, 0.34), offset, body_mat, Vector3(90.0, 0.0, 0.0)))
-	if safe:
-		var cap_mat: StandardMaterial3D = MineLook.flat_mat(MineLook.IRON_DARK)
-		for z_off: float in [-0.18, 0.18]:
-			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.24, 0.20, 0.05)), Vector3(0.0, 0.12, z_off), cap_mat))
-	else:
-		node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.025, 0.025, 0.24)), Vector3(0.0, 0.17, 0.25), MineLook.flat_mat(MineLook.LAMP_BRASS)))
+	ColonyMineArt.add_charge(node, safe, CHARGE_SAFE_GREY if safe else CHARGE_DULL_RED)
 	var sign_at := Vector3(0.0, 1.3, 0.0)
 	node.add_child(TunnelLook.label("SAFE CHARGE", sign_at) if safe else TunnelLook.warning("OLD CHARGE", sign_at, TunnelLook.BROKEN_RED))
 	_charges.add_child(node)
-
-
-## Replaces the default find marker on any colonist's case with a small latched
-## crate built from primitives (visual only, no collision) [PLACEHOLDER].
-func _build_cases(layout_data: Dictionary) -> void:
-	for find: Dictionary in layout_data.get("finds", []):
-		if str(find.get("kind", "")) != MineDepth.CASE:
-			continue
-		var node: Node3D = _depth_props.find_node(str(find.get("id", "")))
-		if node == null:
-			continue
-		for child: Node in node.get_children():
-			node.remove_child(child)
-			child.free()
-		_draw_colonist_case(node)
-
-
-## Replaces the default marker on each lost gear and robot parts find (slice 186) with a small
-## primitive pile and its own name label: gear is a slumped pack with a rust strap, robot
-## parts a grey casing, an arm stub and a teal sensor eye (in the cute look a modelled heap). Visual only, no collision [PLACEHOLDER].
-func _build_gear(layout_data: Dictionary) -> void:
-	for find: Dictionary in layout_data.get("finds", []):
-		var kind: String = str(find.get("kind", ""))
-		if kind != "lost_gear" and kind != "robot_parts":
-			continue
-		var node: Node3D = _depth_props.find_node(str(find.get("id", "")))
-		if node == null:
-			continue
-		for child: Node in node.get_children():
-			node.remove_child(child)
-			child.free()
-		var modelled: bool = kind == "robot_parts" and RobotArt.available(RobotArt.PARTS)
-		if not modelled:
-			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.84, 0.08, 0.7)), Vector3(0.0, 0.04, 0.0), MineLook.flat_mat(MineLook.ORE_DARK)))
-		if modelled:
-			RobotArt.add_parts(node)
-		elif kind == "lost_gear":
-			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.52, 0.34, 0.30)), Vector3(0.0, 0.25, 0.0), MineLook.flat_mat(MineLook.CRATE_BODY), Vector3(0.0, 14.0, 6.0)))
-			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.56, 0.06, 0.34)), Vector3(0.0, 0.26, 0.0), MineLook.flat_mat(MineLook.RUST_IRON), Vector3(0.0, 14.0, 6.0)))
-			node.add_child(TunnelLook.part(TunnelLook.cylinder(0.07, 0.5), Vector3(0.3, 0.14, 0.2), MineLook.flat_mat(MineLook.LAMP_BRASS, 0.65), Vector3(0.0, 0.0, 80.0)))
-		else:
-			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.5, 0.3, 0.4)), Vector3(0.0, 0.23, 0.0), MineLook.flat_mat(TunnelLook.STEEL), Vector3(0.0, -18.0, 0.0)))
-			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.12, 0.12, 0.5)), Vector3(0.34, 0.14, 0.12), MineLook.flat_mat(MineLook.RUST_IRON), Vector3(0.0, 28.0, 0.0)))
-			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.16, 0.08, 0.04)), Vector3(0.0, 0.3, 0.21), TunnelLook.glow_mat(TunnelLook.CRYSTAL, 0.9), Vector3(0.0, -18.0, 0.0)))
-		node.add_child(TunnelLook.label(str(MineDepth.NAMES.get(kind, kind)), Vector3(0.0, 1.5, 0.0), MineLook.CRATE_LABEL))
-
-
-func _draw_colonist_case(node: Node3D) -> void:
-	node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.84, 0.10, 0.64)), Vector3(0.0, 0.05, 0.0), MineLook.flat_mat(MineLook.ORE_DARK)))
-	node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.68, 0.28, 0.48)), Vector3(0.0, 0.24, 0.0), MineLook.flat_mat(MineLook.CRATE_BODY)))
-	node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.72, 0.07, 0.52)), Vector3(0.0, 0.415, 0.0), MineLook.flat_mat(MineLook.TIMBER_SPLIT)))
-	for x_off: float in [-0.24, 0.24]:
-		node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.06, 0.36, 0.54)), Vector3(x_off, 0.25, 0.0), MineLook.flat_mat(MineLook.RUST_IRON)))
-	var latch: MeshInstance3D = TunnelLook.part(TunnelLook.box(Vector3(0.14, 0.12, 0.04)), Vector3(0.0, 0.36, 0.27), MineLook.flat_mat(MineLook.LAMP_BRASS, 0.65))
-	latch.name = &"CaseLatch"
-	node.add_child(latch)
-	node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.06, 0.08, 0.05)), Vector3(0.0, 0.34, 0.29), TunnelLook.glow_mat(TunnelLook.BRASS, 0.85)))
-	node.add_child(TunnelLook.label(MineDepth.NAMES[MineDepth.CASE], Vector3(0.0, 1.5, 0.0), MineLook.CRATE_LABEL))
 
 
 ## The notice board: the Lava hub's with mine-weathered trim and Bram's Mine notices [PLACEHOLDER].
@@ -462,21 +385,13 @@ static func nearest_hub_hatch(at: Vector3) -> String:
 	return best
 
 
-## Draws a seam as the crawlspace's own deposit, three lumps of it at the foot of the rock beside it.
-## Look only: nothing here has a collision.
-func _set_against_rock(seam: Dictionary) -> void:
-	var node: Node3D = _depth_props.find_node(seam.id)
-	for part: Node in node.get_children():
-		if part is MeshInstance3D:
-			part.free()
+## Keep the long edge of the specimen along the first rock face.
+static func _set_against_rock(node: Node3D, cell: Vector2i) -> void:
 	for side: Vector2i in [Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.DOWN]:
-		if HandMining._rock_at(ZoneDepth.local_layout.grid, seam.cell + side):
+		if HandMining._rock_at(ZoneDepth.local_layout.grid, cell + side):
 			var out := Vector3(-side.x, 0.0, -side.y)
 			node.position -= out * (TunnelRock.CELL_M * 0.5 - SEAM_OUT_M)
-			for lump: Vector3 in SEAM_LUMPS:
-				var at: Vector3 = out.cross(Vector3.UP) * lump.x + out * lump.y
-				var mesh: MeshInstance3D = MoonProps.place(node, "Deposit", CrawlMarks.ore(seam.node.kind), at, 140.0 * lump.x)
-				mesh.scale = Vector3.ONE * lump.z
+			node.rotation.y = Vector3.BACK.signed_angle_to(out, Vector3.UP)
 			return
 
 

@@ -57,6 +57,75 @@ func _check_data(gs: GameStateScript) -> String:
 			"clean_audit", "collect_spool", "lay_substrate", "slot_spool", "mine_fissure", "till", "dig", "find_block"]:
 		if _xp(used) <= 0:
 			return "No XP for '%s'." % used
+	var core_xp := {"core_common": 6, "core_uncommon": 8, "core_rare": 10, "core_legendary": 14}
+	for id: String in core_xp:
+		var record := DataManager.get_record(&"skills", id, "xp_sources")
+		if record.get("skill") != "earthworks" or record.get("xp") != core_xp[id]:
+			return "%s must give %d Earthworks XP." % [id, core_xp[id]]
+	var frost_xp := {"frost_common": 6, "frost_uncommon": 8, "frost_rare": 10, "frost_legendary": 14}
+	var training: Array = DataManager.get_record(&"skills", "scavenging", "skills").training
+	for id: String in frost_xp:
+		var record := DataManager.get_record(&"skills", id, "xp_sources")
+		if record.get("skill") != "scavenging" or record.get("xp") != frost_xp[id] \
+				or training.count({"min_level": 1.0, "xp": float(frost_xp[id]), "source": id}) != 1:
+			return "%s must give %d Scavenging XP from level one." % [id, frost_xp[id]]
+	var goat_xp := {"asterisk_common": 5, "asterisk_uncommon": 7, "asterisk_rare": 10, "asterisk_legendary": 14}
+	for id: String in goat_xp:
+		var record := DataManager.get_record(&"skills", id, "xp_sources")
+		if record.get("skill") != "husbandry" or record.get("xp") != goat_xp[id]:
+			return "%s must give %d Husbandry XP." % [id, goat_xp[id]]
+	var basket_xp := {"display_common": 5, "display_uncommon": 7, "display_rare": 10, "display_legendary": 14}
+	for id: String in basket_xp:
+		var record := DataManager.get_record(&"skills", id, "xp_sources")
+		if record.get("skill") != "agronomy" or record.get("xp") != basket_xp[id]:
+			return "%s must give %d Agronomy XP." % [id, basket_xp[id]]
+	var grit_xp := {"grit_common": 6, "grit_uncommon": 8, "grit_rare": 10, "grit_legendary": 14}
+	for id: String in grit_xp:
+		var record := DataManager.get_record(&"skills", id, "xp_sources")
+		if record.get("skill") != "earthworks" or record.get("xp") != grit_xp[id]:
+			return "%s must give %d Earthworks XP." % [id, grit_xp[id]]
+	var radio_xp := {"chet_common": 5, "chet_uncommon": 7, "chet_rare": 10, "chet_legendary": 14}
+	for id: String in radio_xp:
+		var record := DataManager.get_record(&"skills", id, "xp_sources")
+		if record.get("skill") != "calibration" or record.get("xp") != radio_xp[id]:
+			return "%s must give %d Calibration XP." % [id, radio_xp[id]]
+	training = DataManager.get_record(&"skills", "husbandry", "skills").training
+	var rabbit_xp := {"rabbit_common": 5, "rabbit_uncommon": 7, "rabbit_rare": 10, "rabbit_legendary": 14}
+	for id: String in rabbit_xp:
+		var record := DataManager.get_record(&"skills", id, "xp_sources")
+		if record.get("skill") != "husbandry" or record.get("xp") != rabbit_xp[id] or training.count({"min_level": 1.0, "xp": float(rabbit_xp[id]), "source": id}) != 1:
+			return "Wrong rabbit lesson for " + id
+	var dew_xp := {"dew_common": 5, "dew_uncommon": 7, "dew_rare": 9, "dew_legendary": 12}
+	var lessons: Array = DataManager.get_record(&"skills", "scavenging", "skills").training
+	for id: String in dew_xp:
+		var record := DataManager.get_record(&"skills", id, "xp_sources")
+		if record.get("skill") != "scavenging" or record.get("xp") != dew_xp[id] or lessons.count({"min_level": 1.0, "xp": float(dew_xp[id]), "source": id}) != 1:
+			return "Wrong Scavenging lesson for " + id
+	var pollen_xp := {"pollen_common": 5, "pollen_uncommon": 7, "pollen_rare": 10, "pollen_legendary": 14}
+	for id: String in pollen_xp:
+		var record := DataManager.get_record(&"skills", id, "xp_sources")
+		if record.get("skill") != "agronomy" or record.get("xp") != pollen_xp[id]:
+			return "%s must give %d Agronomy XP." % [id, pollen_xp[id]]
+	var bath_xp := {"bath_common": 5, "bath_uncommon": 7, "bath_rare": 10, "bath_legendary": 14}
+	for id: String in bath_xp:
+		var record := DataManager.get_record(&"skills", id, "xp_sources")
+		if record.get("skill") != "robotics" or record.get("xp") != bath_xp[id]:
+			return "%s must give %d Robotics XP." % [id, bath_xp[id]]
+	var wash_xp := {"wash_common": 5, "wash_uncommon": 7, "wash_rare": 10, "wash_legendary": 14}
+	for id: String in wash_xp:
+		var record := DataManager.get_record(&"skills", id, "xp_sources")
+		if record.get("skill") != "field_ops" or record.get("xp") != wash_xp[id]:
+			return "%s must give %d Field Ops XP." % [id, wash_xp[id]]
+	var wobble_xp := {"wobble_common": 5, "wobble_uncommon": 7, "wobble_rare": 10, "wobble_legendary": 14}
+	for id: String in wobble_xp:
+		var record := DataManager.get_record(&"skills", id, "xp_sources")
+		if record.get("skill") != "spelunking" or record.get("xp") != wobble_xp[id]:
+			return "%s must give %d Spelunking XP." % [id, wobble_xp[id]]
+	var puff_xp := {"puff_common": 5, "puff_uncommon": 7, "puff_rare": 10, "puff_legendary": 14}
+	for id: String in puff_xp:
+		var record := DataManager.get_record(&"skills", id, "xp_sources")
+		if record.get("skill") != "navigation" or record.get("xp") != puff_xp[id]:
+			return "%s must give %d Navigation XP." % [id, puff_xp[id]]
 	var egg_xp := {"egg_common": 5, "egg_uncommon": 7, "egg_rare": 10, "egg_legendary": 14}
 	for id: String in egg_xp:
 		var record := DataManager.get_record(&"skills", id, "xp_sources")

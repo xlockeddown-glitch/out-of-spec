@@ -607,7 +607,7 @@ static func add_sign_trim(board: Node3D) -> void:
 	var pipe_mat: Material = flat_mat(PIPE_GREEN_DARK, 0.62)
 	var rust_mat: Material = flat_mat(RUST_OXIDE, 0.84)
 	var mineral_mat: Material = flat_mat(MINERAL_STREAK, MINERAL_ROUGHNESS)
-	board.add_child(TunnelLook.part(TunnelLook.box(Vector3(2.08, 0.05, 0.20)), Vector3(0.0, 1.74, 0.0), pipe_mat))
-	board.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.42, 0.025, 0.22)), Vector3(-0.18, 1.77, 0.0), mineral_mat))
+	board.add_child(TunnelLook.part(FarCampArt.trim(Vector3(2.08, 0.05, 0.20)), Vector3(0.0, 1.74, 0.0), pipe_mat))
+	board.add_child(TunnelLook.part(FarCampArt.trim(Vector3(1.42, 0.025, 0.22)), Vector3(-0.18, 1.77, 0.0), mineral_mat))
 	for x: float in [-0.82, 0.82]:
-		board.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.34, 0.035, 0.34)), Vector3(x, 0.02, 0.0), rust_mat))
+		board.add_child(TunnelLook.part(FarCampArt.trim(Vector3(0.34, 0.035, 0.34)), Vector3(x, 0.02, 0.0), rust_mat))

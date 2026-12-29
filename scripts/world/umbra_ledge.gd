@@ -419,7 +419,7 @@ static func _oval(st: SurfaceTool, at: Vector3, size: Vector3, tint: Color, roug
 
 
 func _rocks() -> void:
-	var st := UmbraCamp._begin()
+	var stones: Array[Vector4] = []
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 568
 	for j: int in scene.area.height():
@@ -430,100 +430,55 @@ func _rocks() -> void:
 			var p := scene.area.cell_to_world(cell)
 			p.y = height(p.x, p.z) - 0.24
 			var rise := rng.randf_range(0.58, 0.84) if j >= 7 else rng.randf_range(0.83, 1.63)
-			var shade := Color("#67596b").lerp(Color("#938592"), rng.randf())
 			_solid(p + Vector3.UP * (rise - 0.84), Vector3(2.0, 1.5, 2.0))
-			_oval(st, p, Vector3(1.32, rise, 1.18), shade, 0.19)
-			for k: int in 4:
-				var q := p * 0.84 + Vector3(rng.randf_range(-0.8, 0.8), 0, rng.randf_range(-0.6, 0.6))
-				q.y = height(q.x, q.z)
-				_oval(st, q, Vector3(1, 0.64, 0.78) * rng.randf_range(0.09, 0.32), shade.lightened(0.16), 0.18)
-	UmbraCamp._finish(self, st, "BrokenRim")
+			stones.append(Vector4(p.x, p.y, p.z, rise))
+			# The next solid depends on the old shade draw and four draws of x, z and size.
+			for roll: int in 13:
+				rng.randf()
+	RoundKit.node(self, "BrokenRim", "umbra_rim", UmbraLedgeArt.rim.bind(stones))
 
 
 func _bench(x: float) -> void:
-	var st := UmbraCamp._begin()
 	var center := Vector3(x, 1.06, 2.05)
-	for side: int in [-1, 1]:
-		var leg := center + Vector3.RIGHT * side * 1.32
-		for dir: int in [-1, 1]:
-			var foot := leg + Vector3.BACK * dir * 0.33
-			foot.y = height(foot.x, foot.z) - 0.1
-			_bar(st, foot, leg, 0.074, IRON)
-			_oval(st, foot, Vector3(0.17, 0.14, 0.16), BRASS)
-		_bar(st, leg, leg + Vector3(0, 0.72, 0.42), 0.055, IRON)
-	for slat: int in 6:
-		var up := maxf(0, slat - 3) * 0.29
-		var prev := Vector3.ZERO
-		for i: int in 9:
-			var u := (i - 4) / 4.0
-			var p := center + Vector3(u * 1.68, up, minf(slat, 3) * 0.19 - 0.2 - u * u * 0.23 + up * 0.25)
-			var color := CORD if slat % 2 else BRASS
-			if i > 0:
-				UmbraCamp._tube(st, prev, p, Vector2(0.09, 0.064), color, 6)
-			if i in [0, 8]:
-				_oval(st, p, Vector3(0.08, 0.064, 0.09), color)
-			prev = p
 	_solid(center - Vector3.UP * 0.25, Vector3(3.38, 0.62, 0.76))
-	if x > 0:
-		var tip := center + Vector3(1.59, 0, 0.27)
-		_bar(st, tip, tip + Vector3.UP * 1.29, 0.042, IRON)
-		for j: int in 7:
-			var a := j * PI / 5.0
-			var b := a + PI / 5.0
-			var p := tip + Vector3(0.19, 1.29, 0)
-			_bar(st, p + Vector3(-cos(a), sin(a), 0) * 0.19, p + Vector3(-cos(b), sin(b), 0) * 0.19, 0.042, BRASS)
-	UmbraCamp._finish(self, st, "BenchWest" if x < 0 else "BenchEast")
+	var title := "BenchWest" if x < 0 else "BenchEast"
+	RoundKit.node(self, title, "umbra_" + title, UmbraLedgeArt.bench.bind(center))
 
 
 func _fittings() -> void:
 	_bench(-3.35)
 	_bench(3.35)
-	var st := UmbraCamp._begin()
-	var prev := Vector3.ZERO
+	var tips: Array[Vector3] = []
 	for i: int in 9:
 		var x := (i - 4) * 1.62
 		var tip := Vector3(x, 1.7, -6.5 + x * x * 0.009)
-		_bar(st, Vector3(x, height(x, tip.z) - 0.13, tip.z), tip, 0.072, IRON)
-		_oval(st, tip, Vector3.ONE * 0.11, BRASS)
 		if i > 0:
-			for y: float in [0, 0.49]:
-				_bar(st, prev - Vector3.UP * y, tip - Vector3.UP * y, 0.06, CORD)
-			_solid((tip + prev) * 0.5 - Vector3.UP * 0.56, Vector3(1.64, 1.18, 0.14))
-		prev = tip
-	UmbraCamp._finish(self, st, "Rail")
-	st = UmbraCamp._begin()
+			_solid((tip + tips[-1]) * 0.5 - Vector3.UP * 0.56, Vector3(1.64, 1.18, 0.14))
+		tips.append(tip)
+	RoundKit.node(self, "Rail", "umbra_rail", UmbraLedgeArt.rail.bind(tips))
 	var foot := Vector3(4, height(4, -4) - 0.12, -4)
-	_bar(st, foot, foot + Vector3.UP * 2.55, 0.083, CORD)
-	_oval(st, foot, Vector3(0.33, 0.27, 0.33), IRON)
-	for i: int in 22:
-		var p := foot + Vector3.UP * (0.37 + i * 0.1)
-		_bar(st, p, p + Vector3.UP * 0.04, 0.14 if i % 5 == 0 else 0.093, IRON)
 	_solid(foot + Vector3.UP * 1.25, Vector3(0.22, 2.5, 0.22))
-	UmbraCamp._finish(self, st, "Staff")
+	RoundKit.node(self, "Staff", "umbra_staff", UmbraLedgeArt.staff.bind(foot))
 	_rope(self, scene.area.cell_to_world(ROPE), SHELF_STEP)
 	_lamps()
 
 
 func _lamps() -> void:
-	var st := UmbraCamp._begin()
-	var glow := UmbraCamp._begin()
 	for i: int in range(1, 21):
 		var a := i * TAU / 21.0
 		var p := Vector3(sin(a) * 7.25, 0, cos(a) * 4.8 - 0.8)
 		p.y = height(p.x, p.z)
 		lamps.append(p)
-		_oval(st, p, Vector3(0.24, 0.17, 0.24), IRON)
-		_bar(st, p, p + Vector3.UP * 0.32, 0.09, BRASS)
-		_oval(glow, p + Vector3.UP * 0.39, Vector3(0.16, 0.17, 0.16), CORD)
-		_oval(st, p + Vector3.UP * 0.54, Vector3(0.25, 0.115, 0.25), IRON)
-		_oval(st, p + Vector3.UP * 0.63, Vector3.ONE * 0.062, BRASS)
 		_solid(p + Vector3.UP * 0.27, Vector3(0.33, 0.65, 0.33))
-	UmbraCamp._finish(self, st, "Hoods")
-	_beads(self, glow, "Beads")
+	RoundKit.node(self, "Hoods", "umbra_hoods", UmbraLedgeArt.hoods.bind(lamps))
+	_glow(RoundKit.node(self, "Beads", "umbra_beads", UmbraLedgeArt.beads.bind(lamps)))
 
 
 static func _beads(parent: Node3D, glow: SurfaceTool, title: String) -> void:
-	var beads := UmbraCamp._finish(parent, glow, title)
+	_glow(UmbraCamp._finish(parent, glow, title))
+
+
+static func _glow(beads: MeshInstance3D) -> void:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = CORD
 	mat.emission_enabled = true

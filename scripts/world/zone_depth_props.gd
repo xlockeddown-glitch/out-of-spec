@@ -1,11 +1,11 @@
 class_name ZoneDepthProps
 extends Node3D
-## The props of the depths (ZoneDepth), drawn from primitive meshes via
-## TunnelLook: a way down (hatch under a support-beam arch), the lift stations
+## The props of the depths (ZoneDepth): a way down (hatch under a support-beam arch), the lift stations
 ## (repaired timber-and-steel frame or broken with rubble), ore-vein / ice-seam
 ## find markers, and cracked thermal vents. Shows only; no rules.
 ## Palette and sizes are [PLACEHOLDER].
 
+const DeepFindArt = preload("res://scripts/world/deep_find_art.gd")
 const CuteProps = preload("res://scripts/world/cute_props.gd")
 
 ## The lift's gantry posts, and where the right one lies in a broken lift.
@@ -28,24 +28,15 @@ var _finds: Dictionary[String, Node3D] = {}
 var _vents: Dictionary = {}
 
 
-## A way down: a stepped steel & basalt hatch with cross-ribs, brass lugs, teal
-## rim ring, and a support-beam arch over the mouth. `depth` is the one it is at
-## (0, the hub; or 1 or 2 below, by the trunk).
+## A low hatch with folding pulls under the timber arch.
 func build_hatch(depth: int = 0, zone: String = ZoneDepth.ZONE) -> void:
 	var hatch := Node3D.new()
 	hatch.name = "Hatch"
 	hatch.position = MineDepth.hatch_position() if depth == 0 and zone == MineDepth.ZONE else ZoneDepth.descent_position(depth, zone)
 	add_child(hatch)
-	hatch.add_child(TunnelLook.part(TunnelLook.cylinder(1.42, 0.08), Vector3(0.0, 0.04, 0.0), TunnelLook.flat_mat(TunnelLook.BASALT_DARK)))
-	hatch.add_child(TunnelLook.part(TunnelLook.cylinder(1.28, 0.06), Vector3(0.0, 0.07, 0.0), TunnelLook.flat_mat(TunnelLook.STEEL)))
-	hatch.add_child(TunnelLook.part(TunnelLook.cylinder(1.14, 0.04), Vector3(0.0, 0.09, 0.0), TunnelLook.glow_mat(TunnelLook.CRYSTAL, 0.5)))
-	hatch.add_child(TunnelLook.part(TunnelLook.cylinder(0.98, 0.08), Vector3(0.0, 0.09, 0.0), TunnelLook.flat_mat(TunnelLook.BASALT_DARK)))
-	# Cross-ribbed hatch cover and brass latch lugs [PLACEHOLDER].
-	hatch.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.55, 0.05, 0.14)), Vector3(0.0, 0.14, 0.0), TunnelLook.flat_mat(TunnelLook.BASALT_MID)))
-	hatch.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.14, 0.05, 1.55)), Vector3(0.0, 0.14, 0.0), TunnelLook.flat_mat(TunnelLook.BASALT_MID)))
-	for x: float in [-0.95, 0.95]:
-		hatch.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.18, 0.10, 0.24)), Vector3(x, 0.11, 0.0), TunnelLook.flat_mat(TunnelLook.BRASS)))
-	TunnelLook.add_support_arch(hatch, Vector3(0.0, 0.0, -1.25), HATCH_ARCH_SPAN_M, HATCH_ARCH_HEIGHT_M)
+	# Valles and Olympus stand their own stone posts behind the hub's hatch.
+	var own_posts: bool = depth == 0 and zone in [VallesDepth.ZONE, OlympusDepth.ZONE]
+	DeepFindArt.hatch(hatch, HATCH_ARCH_SPAN_M, HATCH_ARCH_HEIGHT_M, not own_posts)
 	hatch.add_child(TunnelLook.label("WAY DOWN", Vector3(0.0, 1.5, 0.0)))
 
 
@@ -75,7 +66,7 @@ static func _lift_colliders(lift: Node3D, repaired: bool) -> void:
 
 ## The day's rockfall of a deep depth: a big rubble pile in the floor cell beside the blocked
 ## passage, pushed up against the fallen rock; or a few small stones at `beside` once
-## cleared (primitives only, zero colliders) [PLACEHOLDER]. Nothing when the layout has none.
+## cleared. Nothing when the layout has none.
 func build_rockfall(layout_data: Dictionary) -> void:
 	var old: Node = get_node_or_null("Rockfall")
 	if old != null:
@@ -92,17 +83,14 @@ func build_rockfall(layout_data: Dictionary) -> void:
 		cleared_node.name = "Rockfall"
 		cleared_node.position = Vector3(beside.x, 0.0, beside.z)
 		add_child(cleared_node)
-		var stones: Mesh = CaveRocks.scatter(&"breakdown_rubble", Vector3(0.34, 0.15, 0.28), TunnelLook.RUBBLE_TONES, TunnelLook.RUBBLE_TONES[0])
-		for offset: Vector3 in [Vector3(-0.45, 0.07, -0.35), Vector3(0.42, 0.06, 0.30), Vector3(-0.18, 0.05, 0.48)]:
-			cleared_node.add_child(TunnelLook.part(stones, offset, null, Vector3(0.0, 90.0 * offset.x + 22.0, 0.0)))
+		DeepFindArt.chips(cleared_node)
 		return
 	var middle := Vector3.ZERO
 	for cell: Vector2i in blocked:
 		middle += TunnelRock.at_in(grid, cell)
 	middle /= float(blocked.size())
 	var at: Vector3 = beside.lerp(middle, 0.45)
-	var pile: Node3D = TunnelLook.add_rubble_pile(self, Vector3(at.x, 0.0, at.z), 2.0)
-	pile.name = "Rockfall"
+	var pile: Node3D = DeepFindArt.rockfall(self, at, beside, grid, blocked)
 	pile.add_child(TunnelLook.label("LOOSE BASALT", Vector3(0.0, 1.6, 0.0)))
 
 
@@ -116,7 +104,7 @@ func build_finds(layout_data: Dictionary, taken: Array, names: Dictionary = Zone
 		node.position = TunnelRock.at(find["cell"])
 		add_child(node)
 		_finds[str(find["id"])] = node
-		_draw_find(node, str(find["kind"]), find.get("node", {}).get("display_name", ""))
+		_draw_find(node, find)
 	show_taken(taken)
 
 
@@ -135,20 +123,9 @@ func build_vents(vents: Array) -> void:
 		node.name = "Vent_" + str(vent["id"])
 		node.position = TunnelRock.at(vent["cell"])
 		add_child(node)
-		# Stepped dark basalt rim + scorched regolith crust chunks around the lip [PLACEHOLDER].
-		node.add_child(TunnelLook.part(TunnelLook.cylinder(1.22, 0.06), Vector3(0.0, 0.03, 0.0), TunnelLook.flat_mat(TunnelLook.BASALT_DARK)))
-		node.add_child(TunnelLook.part(TunnelLook.cylinder(1.06, 0.08), Vector3(0.0, 0.05, 0.0), TunnelLook.flat_mat(TunnelLook.BASALT_MID)))
-		for i: int in 6:
-			var rad: float = TAU * float(i) / 6.0
-			var mat: Material = TunnelLook.flat_mat(TunnelLook.REGOLITH_DARK if i % 2 == 0 else TunnelLook.BASALT_DARK)
-			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.32, 0.14, 0.24)), Vector3(cos(rad) * 1.04, 0.09, sin(rad) * 1.04), mat, Vector3(0.0, -rad * 57.2958, 0.0)))
 		var grate: StandardMaterial3D = TunnelLook.glow_mat(TunnelLook.vent_hot_color(), 0.0, false)
-		node.add_child(TunnelLook.part(TunnelLook.cylinder(0.82, 0.06), Vector3(0.0, 0.06, 0.0), grate))
-		# Dark iron grate slats over the warm glowing fissure [PLACEHOLDER].
-		for z_off: float in [-0.36, 0.0, 0.36]:
-			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.42, 0.04, 0.10)), Vector3(0.0, 0.10, z_off), TunnelLook.flat_mat(TunnelLook.BASALT_DARK)))
+		_vents[str(vent["id"])] = DeepFindArt.vent(node, vent, grate)
 		node.add_child(TunnelLook.warning("VENT", Vector3(0.0, 1.5, 0.0), TunnelLook.CRYSTAL))
-		_vents[str(vent["id"])] = { "vent": vent, "glow": grate }
 
 
 ## Light each vent by the clock (days, GameClock.elapsed_days): bright while hot,
@@ -157,7 +134,9 @@ func show_heat(elapsed_days: float) -> void:
 	for id: String in _vents:
 		var entry: Dictionary = _vents[id]
 		var material: StandardMaterial3D = entry["glow"]
-		material.emission_energy_multiplier = ZoneHazards.glow(entry["vent"], elapsed_days) * VENT_GLOW_SCALE
+		var heat: float = ZoneHazards.glow(entry["vent"], elapsed_days)
+		material.emission_energy_multiplier = heat * VENT_GLOW_SCALE
+		DeepFindArt.show_slots(entry, heat)
 
 
 var _find_names: Dictionary = ZoneDepth.NAMES
@@ -167,25 +146,13 @@ func find_node(find_id: String) -> Node3D:
 	return _finds.get(find_id)
 
 
-func _draw_find(node: Node3D, kind: String, title: String = "") -> void:
-	match kind:
-		"ore":
-			# Basalt matrix with stepped quartz-teal & crystal ore-vein clusters + brass flecks [PLACEHOLDER].
-			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.92, 0.22, 0.84)), Vector3(0.0, 0.11, 0.0), TunnelLook.flat_mat(TunnelLook.BASALT_DARK)))
-			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.56, 0.26, 0.48)), Vector3(-0.14, 0.22, 0.08), TunnelLook.flat_mat(TunnelLook.BASALT_MID)))
-			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.28, 0.34, 0.28)), Vector3(0.0, 0.28, 0.0), TunnelLook.flat_mat(TunnelLook.quartz_base_color())))
-			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.20, 0.62, 0.20)), Vector3(0.0, 0.56, 0.0), TunnelLook.glow_mat(ORE, 1.3), Vector3(4.0, 18.0, -5.0)))
-			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.16, 0.44, 0.16)), Vector3(0.28, 0.36, 0.10), TunnelLook.glow_mat(ORE, 1.0), Vector3(-6.0, -22.0, 14.0)))
-			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.10, 0.10, 0.10)), Vector3(-0.26, 0.32, -0.14), TunnelLook.flat_mat(TunnelLook.BRASS)))
-		"mineral", "seam":
-			# Basalt slab split by a pale ice-seam ribbon and amber mineral nodule [PLACEHOLDER].
-			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.88, 0.24, 0.78)), Vector3(0.0, 0.12, 0.0), TunnelLook.flat_mat(TunnelLook.BASALT_MID)))
-			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.92, 0.12, 0.22)), Vector3(0.0, 0.24, 0.0), TunnelLook.flat_mat(TunnelLook.ICE)))
-			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.36, 0.34, 0.34)), Vector3(0.06, 0.34, 0.02), TunnelLook.glow_mat(MINERAL, 0.85), Vector3(0.0, 24.0, 0.0)))
-		_:
-			# Compact basalt & ice-chip plinth with cream/brass sample canister [PLACEHOLDER].
-			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.76, 0.16, 0.76)), Vector3(0.0, 0.08, 0.0), TunnelLook.flat_mat(TunnelLook.BASALT_DARK)))
-			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.30, 0.12, 0.24)), Vector3(-0.22, 0.16, 0.18), TunnelLook.flat_mat(TunnelLook.ICE)))
-			node.add_child(TunnelLook.part(TunnelLook.cylinder(0.20, 0.42), Vector3(0.04, 0.34, -0.02), TunnelLook.flat_mat(TunnelLook.CREAM)))
-			node.add_child(TunnelLook.part(TunnelLook.cylinder(0.22, 0.08), Vector3(0.04, 0.56, -0.02), TunnelLook.flat_mat(TunnelLook.BRASS)))
-	node.add_child(TunnelLook.label(title if title != "" else str(_find_names.get(kind, kind.replace("_", " "))), Vector3(0.0, 1.5, 0.0)))
+func _draw_find(node: Node3D, find: Dictionary) -> void:
+	var kind: String = str(find["kind"])
+	var deposit: Dictionary = find.get("node", {})
+	var layer: int = int(find.get("band", find.get("vein", -1)))
+	DeepFindArt.find_art(node, kind, layer, deposit.get("kind", ""))
+	var title: String = deposit.get("display_name", "")
+	if title == "":
+		title = str(_find_names.get(kind, kind.replace("_", " ")))
+	var tint: Color = MineLook.CRATE_LABEL if kind in [MineDepth.CASE, "lost_gear", "robot_parts"] else TunnelLook.CRYSTAL
+	node.add_child(TunnelLook.label(title, Vector3(0.0, 1.5, 0.0), tint))

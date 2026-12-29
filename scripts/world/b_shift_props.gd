@@ -270,7 +270,7 @@ static func table(parent: Node3D, at: Vector3, stools: Array[Vector3]) -> void:
 		var tints: Array[Color] = [Color("#d8b98c"), Color("#c49d6c"), GREEN, Color("#d8b98c"), Color("#c49d6c"), Color("#e4cda6"), GREEN, Color("#c49d6c"), Color("#d8b98c")]
 		kit.can(1.4, 1.4, 0.02, tints[1], Vector3.ZERO, Vector3.ZERO, 32, 0.0)
 		for i: int in tints.size():
-			kit.ring(1.4 - i * 0.15, 0.08, tints[i], Vector3(0, 0.012, 0), Vector3.ZERO, 32, RoundKit.MATTE, 0.35), at)
+			kit.ring(1.4 - i * 0.15, 0.08, tints[i], Vector3(0, 0.012, 0), Vector3.ZERO, 32, RoundKit.MATTE, 0.35), at).scale = Vector3(0.78, 1, 0.78)
 	RoundKit.node(parent, "Table", "bshift_table", func(kit: RoundKit) -> void:
 		kit.can(0.3, 0.24, 0.06, GREEN_DARK, Vector3(0, 0.02, 0), Vector3.ZERO, 16)
 		kit.can(0.1, 0.08, 0.44, GREEN, Vector3(0, 0.06, 0), Vector3.ZERO, 12)
