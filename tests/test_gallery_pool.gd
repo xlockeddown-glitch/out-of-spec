@@ -349,6 +349,13 @@ func _edges(yard: Yard) -> String:
 		room.use(str(Q.daily_nook(GameState, host_day)))
 		if hall._hint.text != Q.line("stay"):
 			problems.append("Clock sync repeated the host day's line.")
+	# Both clocks agree at the catch. Wait until tomorrow to talk to Pim.
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(6, 12)
+	FarmCommands.answered.emit(&"fish_reel", [750], {"ok": true, "spot": POOL, "tired": [6, 1]})
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 12)
+	room.use(str(Q.daily_nook(GameState, 7)))
+	if hall._hint.text != Q.line("stay"):
+		problems.append("A guest's catch from yesterday still got a line.")
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 12)
 	for bad: Variant in [null, "5", {}, [], [5], [5, 1, 2], ["5", 1], [0, 1], [5, -1], [5, "1"], [5.5, 1]]:
 		room._forget_catch()

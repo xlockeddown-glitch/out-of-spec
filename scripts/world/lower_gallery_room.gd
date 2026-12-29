@@ -16,7 +16,7 @@ static var _scenery: PackedScene
 # A catch lasts this visit. A second visit must not repeat the line.
 static var _told_day: int = -1
 var _caught_day: int = -1
-var _host_dated: bool
+var _local_catch_day: int = -1
 var scene: WalkAreaScene
 var slate := SubViewport.new()
 var chime := AudioStreamPlayer.new()
@@ -97,30 +97,31 @@ func build(parent: WalkAreaScene) -> void:
 # Only this screen's own replies arrive here, including on a guest.
 func _on_answer(action: StringName, _args: Array, answer: Variant) -> void:
 	if action == &"fish_reel" and answer is Dictionary and answer.get("ok", false) and answer.get("spot") == "gallery_pool":
-		_caught_day = GameClock.get_day_index()
-		_host_dated = false
+		var local_day: int = GameClock.get_day_index()
+		_caught_day = local_day
 		var tired: Variant = answer.get("tired")
 		if tired is Array and tired.size() == 2 and tired[0] is int and tired[1] is int \
 				and tired[0] > 0 and tired[0] <= Fishing.MOST_COUNT and tired[1] > 0 and tired[1] <= Fishing.MOST_COUNT:
 			_caught_day = tired[0]
-			_host_dated = FarmCommands.guest
+		_local_catch_day = local_day if FarmCommands.guest else _caught_day
 
 func _forget_catch() -> void:
 	_caught_day = -1
-	_host_dated = false
+	_local_catch_day = -1
 
 static func _forget_talk() -> void:
 	_told_day = -1
 
 func _pim_line() -> String:
 	# The guest's midnight can fall on either side of the host's.
-	var day: int = _caught_day if _host_dated else GameClock.get_day_index()
-	if _caught_day == day and _told_day != day:
+	var day: int = GameClock.get_day_index()
+	var current: bool = mini(_local_catch_day, _caught_day) <= day and day <= maxi(_local_catch_day, _caught_day)
+	if current and _told_day != _caught_day:
 		if _told_day == -1:
 			GameState.farm_loaded.connect(_forget_talk, CONNECT_ONE_SHOT)
-		_told_day = day
+		_told_day = _caught_day
 		# [PLACEHOLDER] Take turns so all three secrets get a day.
-		return POOL_LINES[posmod(day - 1, 3)]
+		return POOL_LINES[posmod(_caught_day - 1, 3)]
 	return Q.line(SomewhereCase.of(GameState.second_state).choice)
 
 func _process(_delta: float) -> void:
