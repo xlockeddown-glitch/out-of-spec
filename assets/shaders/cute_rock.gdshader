@@ -55,6 +55,23 @@ float noise3(vec3 p) {
 	return mix(mix(a, b, f.y), mix(c, d, f.y), f.z);
 }
 
+// Whole-number hash: both sides of a lattice plane get the same value, so broad patches show no seam.
+float lattice(ivec3 p) {
+	uvec3 q = uvec3(p + ivec3(4096)) * uvec3(1597334673u, 3812015801u, 2798796415u);
+	uint n = (q.x ^ q.y ^ q.z) * 1597334673u;
+	return float((n ^ (n >> 16u)) & 65535u) / 65535.0;
+}
+
+float patch_noise(vec3 p) {
+	ivec3 i = ivec3(floor(p));
+	vec3 f = smoothstep(vec3(0.0), vec3(1.0), fract(p));
+	float a = mix(lattice(i), lattice(i + ivec3(1, 0, 0)), f.x);
+	float b = mix(lattice(i + ivec3(0, 1, 0)), lattice(i + ivec3(1, 1, 0)), f.x);
+	float c = mix(lattice(i + ivec3(0, 0, 1)), lattice(i + ivec3(1, 0, 1)), f.x);
+	float d = mix(lattice(i + ivec3(0, 1, 1)), lattice(i + ivec3(1, 1, 1)), f.x);
+	return mix(mix(a, b, f.y), mix(c, d, f.y), f.z);
+}
+
 vec3 to_linear(vec3 c) {
 	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
 }
@@ -147,8 +164,8 @@ void fragment() {
 	if (soft > 0.5) {
 		// Fill the whole pocket. The mineral fades into the stone on all sides.
 		vec3 field = world_at * vec3(0.48, 0.54, 0.48);
-		float mineral = noise3(field) * 0.72 + noise3(field * 0.61 + vec3(4.2, 0.0, 8.1)) * 0.28;
-		vein = 0.31 * smoothstep(0.46, 0.82, mineral) * wall * COLOR.a;
+		float mineral = patch_noise(field) * 0.72 + patch_noise(field * 0.61 + vec3(4.2, 0.0, 8.1)) * 0.28;
+		vein = 0.4 * smoothstep(0.46, 0.72, mineral) * wall * COLOR.a;
 	} else {
 		// Patchy deposits pinch out along a folded stratum, with a darker rim.
 		vec3 q = world_at * vec3(0.46, 0.8, 0.46);
