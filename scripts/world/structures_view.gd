@@ -1,23 +1,15 @@
 class_name StructuresView
 extends Node3D
-## Draws GameState.structures as plain boxes on the ground. One child per
-## structure, named by its origin cell, so a change can replace that child
-## alone. A ghost shows the cell under the build cursor. Numbers and colours
-## are [PLACEHOLDER]. No new art. A showpiece (Showpieces) is drawn by its own ShowpieceModel,
-## and pressing it says something (`said`).
+## One child per origin. A ghost shows the cell under the build cursor.
+## Showpieces have their own models and say something when pressed.
 
 signal said(text: String)
 
 ## Family colours [PLACEHOLDER].
 const PALETTE: Dictionary = {
-	"fence": Color(0.55, 0.42, 0.28),
-	"path": Color(0.62, 0.60, 0.56),
 	"windbreak": Color(0.45, 0.52, 0.40),
 	"shed": Color(0.62, 0.48, 0.32),
-	"light": Color(0.72, 0.66, 0.42),
 	"greenhouse": Color(0.55, 0.75, 0.72),
-	"storage": Color(0.58, 0.40, 0.28),
-	"planter": Color(0.50, 0.50, 0.48),
 	"large": Color(0.42, 0.36, 0.30),
 }
 const GHOST_OK := Color(0.30, 0.85, 0.35, 0.45)
@@ -156,15 +148,18 @@ func _build(origin: Vector2i, kind: String, rot: int, wear: int, ghost: bool, ok
 		sink = fall.y - fall.x
 	var node := Node3D.new()
 	node.position = Vector3(center.x, ground + height * 0.5, center.y)
-	var mesh_instance := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(wide * 0.92, height, deep * 0.92)
-	mesh_instance.mesh = box
-	mesh_instance.material_override = _material(kind, wear, ghost, ok)
+	var solid := Vector3(wide * 0.92, height, deep * 0.92)
 	if Showpieces.has_kind(kind) and not ghost:
-		mesh_instance.free()
-		_add_showpiece(node, kind, rot, box.size, sink)
+		_add_showpiece(node, kind, rot, solid, sink)
+	elif Structures.family_of(kind) in ["fence", "path", "light", "storage", "planter"]:
+		var drop := ground - _low_and_high(origin, size).x
+		StructureArt.add(node, kind, rot, drop, _material(kind, wear, true, ok) if ghost else null)
 	else:
+		var mesh_instance := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = solid
+		mesh_instance.mesh = box
+		mesh_instance.material_override = _material(kind, wear, ghost, ok)
 		node.add_child(mesh_instance)
 	if Structures.is_light(kind) and not ghost:
 		var lamp := OmniLight3D.new()
@@ -173,7 +168,7 @@ func _build(origin: Vector2i, kind: String, rot: int, wear: int, ghost: bool, ok
 		lamp.light_energy = LAMP_ENERGY
 		lamp.omni_range = LAMP_RANGE
 		lamp.shadow_enabled = false
-		lamp.position = Vector3(0.0, height * 0.5, 0.0)
+		lamp.position = StructureArt.LIGHT - Vector3.UP * height * 0.5
 		node.add_child(lamp)
 	if Structures.blocks(kind) and not ghost:
 		var body := StaticBody3D.new()
@@ -182,7 +177,7 @@ func _build(origin: Vector2i, kind: String, rot: int, wear: int, ghost: bool, ok
 		body.collision_mask = 0
 		var shape := CollisionShape3D.new()
 		var box_shape := BoxShape3D.new()
-		box_shape.size = box.size
+		box_shape.size = solid
 		box_shape.size.y += sink  # the stone footing is solid down to the lowest ground
 		shape.position.y = -sink * 0.5
 		shape.shape = box_shape
