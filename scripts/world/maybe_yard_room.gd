@@ -175,6 +175,7 @@ static func _fixed_scenery(area: WalkArea) -> Node3D:
 	_roof(scenery, area)
 	_stripes.clear()
 	_bulbs(scenery)
+	MaybeRoomArt.lamp_holders(scenery.get_node("Bulbs") as Node3D, area)
 	scenery.add_child(MaybeYardFloor.build(SUN))
 	for child: Node in scenery.find_children("*", "", true, false):
 		child.owner = scenery
@@ -205,13 +206,12 @@ static func _join(node: Node3D) -> void:
 	for part: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
 		if (part.material_override as StandardMaterial3D).emission_enabled:
 			apart.append(part)
-	var joined: MeshInstance3D = JoinedParts.solid(node, apart)
-	if node.name == "ThimbleStove":
-		_kitchen_front(joined)
+	_kitchen_front(MaybeRoomArt.yard_prop(node, apart))
 
 
-# The fixed camera never sees the backs or undersides. The joined kitchen casts no shadows.
+# The fixed camera never sees the backs or undersides. Like the kitchen, these fixed batches cast no shadows.
 static func _kitchen_front(part: MeshInstance3D) -> void:
+	var to_camera: Vector3 = (part.get_parent() as Node3D).basis.inverse() * Vector3.ONE
 	var arrays: Array = part.mesh.surface_get_arrays(0)
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var faces: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
@@ -219,11 +219,12 @@ static func _kitchen_front(part: MeshInstance3D) -> void:
 	for i: int in range(0, faces.size(), 3):
 		var a: Vector3 = vertices[faces[i]]
 		var normal: Vector3 = (vertices[faces[i + 2]] - a).cross(vertices[faces[i + 1]] - a)
-		if normal.dot(Vector3.ONE) > 0.0:
+		if normal.dot(to_camera) > 0.0:
 			front.append_array(faces.slice(i, i + 3))
 	arrays[Mesh.ARRAY_INDEX] = front
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.surface_set_material(0, part.mesh.surface_get_material(0))
 	part.mesh = mesh
 
 
@@ -310,7 +311,7 @@ static func _roof(parent: Node3D, area: WalkArea) -> void:
 			if area.char_at(cell) == WalkArea.WALL and (x + y) % 3 == 0:
 				MaybeYardProps.drum(root, at + Vector3.DOWN * 1.1, 0.1, 2.0, MaybeYardProps.WOOD, Vector3(0, 0, kind * 2.0 - 5.0))
 	JoinedParts.clear(root, _pane, "Panes")
-	JoinedParts.solid(root)  # The shade is MaybeYardFloor's.
+	_kitchen_front(JoinedParts.solid(root))  # The shade is MaybeYardFloor's.
 
 
 ## Cloth tied up at its corners: it hangs in the middle, and its stripes hang with it.
