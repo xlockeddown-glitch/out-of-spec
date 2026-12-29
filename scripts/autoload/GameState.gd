@@ -43,6 +43,7 @@ signal asterisk_says_changed
 signal lins_display_changed
 signal grit_sieve_changed
 signal say_again_chet_changed
+signal rabbit_crossings_changed
 signal old_shapes_changed
 signal crockery_changed
 signal nails_changed
@@ -691,6 +692,9 @@ var _grit_answers: Dictionary[String, Dictionary] = {}
 var say_again_chet: Dictionary = {}
 var _radio_turns: Dictionary[String, Dictionary] = {}
 var _radio_answers: Dictionary[String, Dictionary] = {}
+var rabbit_crossings: Dictionary = {}
+var _rabbit_turns: Dictionary[String, Dictionary] = {}
+var _rabbit_answers: Dictionary[String, Dictionary] = {}
 var old_shapes: Dictionary = {}
 var _brushing: Dictionary[String, Dictionary] = {}
 var crockery: Dictionary = {}
@@ -2280,6 +2284,7 @@ func set_world_seed(p_seed: int) -> void:
 		_display_turns.clear()
 		_grit_turns.clear()
 		_radio_turns.clear()
+		_rabbit_turns.clear()
 		_knock_answers.clear()
 		_mug_answers.clear()
 		_egg_answers.clear()
@@ -2289,6 +2294,7 @@ func set_world_seed(p_seed: int) -> void:
 		_display_answers.clear()
 		_grit_answers.clear()
 		_radio_answers.clear()
+		_rabbit_answers.clear()
 		# Today's trays come from the seed, so what was mended today goes with the old one.
 		if not crockery.is_empty():
 			crockery.done = {}
@@ -2400,7 +2406,7 @@ const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "s
 	"show_tarantulas", "stray_cases",
 	"vent_spider_lost_day", "pack_wrapped",
 	"letters",
-	"snow_play", "knock_stones", "mug_trays", "egg_runs", "core_halves", "frost_zippers", "asterisk_says", "lins_display", "grit_sieve", "say_again_chet", "old_shapes", "crockery", "station_gifts", "dome_on_foot"]
+	"snow_play", "knock_stones", "mug_trays", "egg_runs", "core_halves", "frost_zippers", "asterisk_says", "lins_display", "grit_sieve", "say_again_chet", "rabbit_crossings", "old_shapes", "crockery", "station_gifts", "dome_on_foot"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
@@ -2417,7 +2423,7 @@ const NOT_SAVED: Array[String] = [
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
 	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "pucker_refuge", "elevator_stage", "elevator_ride", "elevator_book", "elevator_second", "elevator_five", "elevator_told", "elevator_swap", "elevator_vigil", "elevator_left", "elevator_why", "elevator_plate_top", "elevator_tea", "umbra_stage", "burrow_end_stage", "maybe_yard_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_foraging", "_taming", "_pet_bag", "_mining", "_miners", "_pole_steps", "_cooking", "_chefs", "_fish_bites", "_fish_last_bite", "_angling", "_idea_choice", "_map_choice", "_tank_refused", "_coffee_tickets", "_coffee_shifts", "_last_shift", "_phone_shown", "_phone_shown_ahead", "_phone_times", "_phone_unread", "phone_replay_unread", "phone_replay_times", "phone_unread_log", "phone_unread_letter", "_phone_delivery_serial",
-	"_snow_turns", "_knocking", "_knock_answers", "_mug_turns", "_mug_answers", "_egg_turns", "_egg_answers", "_grit_turns", "_grit_answers", "_display_turns", "_display_answers", "_asterisk_turns", "_asterisk_answers", "_core_turns", "_core_answers", "_frost_turns", "_frost_answers", "_radio_turns", "_radio_answers", "_brushing", "tray_site", "_pit_known", "_pit_at", "_pad_problems", "_last_well_pad", "_fuel_dips", "_lost_robot_work", "_cards_running", "_growing_this_step", "_sync_log_marks",
+	"_snow_turns", "_knocking", "_knock_answers", "_mug_turns", "_mug_answers", "_egg_turns", "_egg_answers", "_grit_turns", "_grit_answers", "_display_turns", "_display_answers", "_asterisk_turns", "_asterisk_answers", "_core_turns", "_core_answers", "_frost_turns", "_frost_answers", "_radio_turns", "_radio_answers", "_rabbit_turns", "_rabbit_answers", "_brushing", "tray_site", "_pit_known", "_pit_at", "_pad_problems", "_last_well_pad", "_fuel_dips", "_lost_robot_work", "_cards_running", "_growing_this_step", "_sync_log_marks",
 	"hygro_stage", "line_stage", "somewhere_stage",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
@@ -2518,6 +2524,8 @@ func saved_to_dict(fields: Array, borrow: bool = false) -> Dictionary:
 		out.grit_sieve = KnockStones.today(out.grit_sieve, GameClock.get_day_index())
 	if out.has("say_again_chet"):
 		out.say_again_chet = KnockStones.today(out.say_again_chet, GameClock.get_day_index())
+	if out.has("rabbit_crossings"):
+		out.rabbit_crossings = KnockStones.today(out.rabbit_crossings, GameClock.get_day_index())
 	if out.has("old_shapes"):
 		out.old_shapes = OldShapes.today(out.old_shapes, GameClock.get_day_index())
 	if out.has("crockery") and not crockery.is_empty() and crockery.day < GameClock.get_day_index():
@@ -2980,6 +2988,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 		return "Bad sieve record."
 	if not KnockStones.valid(data.get("say_again_chet", {}), [HOST_PLAYER_ID] + data.get("guest_ids", {}).values(), SayAgainChet.COUNT):
 		return "Bad radio record."
+	if not KnockStones.valid(data.get("rabbit_crossings", {}), [HOST_PLAYER_ID] + data.get("guest_ids", {}).values(), RabbitCrossing.COUNT):
+		return "Bad rabbit crossing record."
 	if not OldShapes.valid(data.get("old_shapes", {}), [HOST_PLAYER_ID] + data.get("guest_ids", {}).values()):
 		return "Bad old shapes record."
 	if not Crockery.valid(data.get("crockery", {}), data.world_seed, [HOST_PLAYER_ID] + data.get("guest_ids", {}).values()):
@@ -3495,6 +3505,7 @@ func restore_checked_farm(data: Dictionary) -> void:
 	_display_turns.clear()
 	_grit_turns.clear()
 	_radio_turns.clear()
+	_rabbit_turns.clear()
 	_knock_answers.clear()
 	_mug_answers.clear()
 	_egg_answers.clear()
@@ -3504,6 +3515,7 @@ func restore_checked_farm(data: Dictionary) -> void:
 	_display_answers.clear()
 	_grit_answers.clear()
 	_radio_answers.clear()
+	_rabbit_answers.clear()
 	_brushing.clear()
 	old_shapes = OldShapes.today(old_shapes, GameClock.get_day_index())
 	_taming.clear()
@@ -3656,6 +3668,7 @@ func restore_checked_farm(data: Dictionary) -> void:
 	lins_display_changed.emit()
 	grit_sieve_changed.emit()
 	say_again_chet_changed.emit()
+	rabbit_crossings_changed.emit()
 	old_shapes_changed.emit()
 	crockery_changed.emit()
 	meetings_changed.emit()
@@ -3795,7 +3808,7 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 		if part and not field in came:
 			continue
 		var value: Variant = data.get(field, fresh.get(field))
-		if field in ["knock_stones", "mug_trays", "egg_runs", "frost_zippers", "core_halves", "asterisk_says", "lins_display", "grit_sieve", "say_again_chet"]:
+		if field in ["knock_stones", "mug_trays", "egg_runs", "frost_zippers", "core_halves", "asterisk_says", "lins_display", "grit_sieve", "say_again_chet", "rabbit_crossings"]:
 			set(field, KnockStones.today(value, GameClock.get_day_index()).duplicate(true))
 		elif field == "dial_days":
 			dial_days = DailyDials.clean(value, [HOST_PLAYER_ID] + guest_ids.values())
@@ -6412,6 +6425,7 @@ func _forget_a_guest(players: Array[String]) -> void:
 			_display_turns.erase(player_id)
 			_grit_turns.erase(player_id)
 			_radio_turns.erase(player_id)
+			_rabbit_turns.erase(player_id)
 			_knock_answers.erase(player_id)
 			_mug_answers.erase(player_id)
 			_egg_answers.erase(player_id)
@@ -6421,6 +6435,7 @@ func _forget_a_guest(players: Array[String]) -> void:
 			_display_answers.erase(player_id)
 			_grit_answers.erase(player_id)
 			_radio_answers.erase(player_id)
+			_rabbit_answers.erase(player_id)
 			if player_id in knock_stones.get("done", {}):
 				_stored_knocks()
 				knock_stones.done.erase(player_id)
@@ -6441,6 +6456,8 @@ func _forget_a_guest(players: Array[String]) -> void:
 				grit_sieve_changed.emit()
 			if say_again_chet.get("done", {}).erase(player_id):
 				say_again_chet_changed.emit()
+			if rabbit_crossings.get("done", {}).erase(player_id):
+				rabbit_crossings_changed.emit()
 			_brushing.erase(player_id)
 			if old_shapes.get("done", {}).erase(player_id):
 				old_shapes_changed.emit()
@@ -9469,6 +9486,7 @@ func _on_day_started(day: int) -> void:
 	lins_display = KnockStones.today(lins_display, day)
 	grit_sieve = KnockStones.today(grit_sieve, day)
 	say_again_chet = KnockStones.today(say_again_chet, day)
+	rabbit_crossings = KnockStones.today(rabbit_crossings, day)
 	knock_stones_changed.emit()
 	mug_trays_changed.emit()
 	egg_runs_changed.emit()
@@ -9478,6 +9496,7 @@ func _on_day_started(day: int) -> void:
 	lins_display_changed.emit()
 	grit_sieve_changed.emit()
 	say_again_chet_changed.emit()
+	rabbit_crossings_changed.emit()
 	old_shapes = OldShapes.today(old_shapes, day)
 	prune_shapes()
 	snow_play_changed.emit()
@@ -11668,6 +11687,7 @@ func forget_place(player_id: String) -> void:
 	_display_answers.erase(player_id)
 	_grit_answers.erase(player_id)
 	_radio_answers.erase(player_id)
+	_rabbit_answers.erase(player_id)
 	_end_visit(player_id)
 	_last_talk.erase(player_id)
 	_last_shift.erase(player_id)
@@ -14987,7 +15007,7 @@ func _clear_visits(keep: String = "") -> void:
 	for who: String in _coffee_shifts.keys():
 		if who != keep:
 			_coffee_forget(who)
-	for held: Dictionary in [_knocking, _knock_answers, _mug_turns, _mug_answers, _egg_turns, _egg_answers, _core_turns, _core_answers, _frost_turns, _frost_answers, _asterisk_turns, _asterisk_answers, _display_turns, _display_answers, _grit_turns, _grit_answers, _radio_turns, _radio_answers, _last_shift, _talks, _last_talk, _prompts, _cooking]:
+	for held: Dictionary in [_knocking, _knock_answers, _mug_turns, _mug_answers, _egg_turns, _egg_answers, _core_turns, _core_answers, _frost_turns, _frost_answers, _asterisk_turns, _asterisk_answers, _display_turns, _display_answers, _grit_turns, _grit_answers, _radio_turns, _radio_answers, _rabbit_turns, _rabbit_answers, _last_shift, _talks, _last_talk, _prompts, _cooking]:
 		for who: String in held.keys():
 			if who != keep:
 				held.erase(who)
@@ -14997,7 +15017,7 @@ func _clear_visits(keep: String = "") -> void:
 
 
 func holding_turn(who: String) -> bool:
-	return who in _knocking or who in _mug_turns or who in _egg_turns or who in _core_turns or who in _frost_turns or who in _asterisk_turns or who in _display_turns or who in _grit_turns or who in _radio_turns
+	return who in _knocking or who in _mug_turns or who in _egg_turns or who in _core_turns or who in _frost_turns or who in _asterisk_turns or who in _display_turns or who in _grit_turns or who in _radio_turns or who in _rabbit_turns
 
 
 func cancel_turn(who: String) -> void:
@@ -15019,6 +15039,8 @@ func cancel_turn(who: String) -> void:
 		grit_cancel(_grit_turns[who].ticket, who)
 	if who in _radio_turns:
 		radio_cancel(_radio_turns[who].ticket, who)
+	if who in _rabbit_turns:
+		rabbit_cancel(_rabbit_turns[who].ticket, who)
 
 
 func _end_visit(who: String) -> void:
@@ -21784,14 +21806,14 @@ func _check_knock_sites() -> void:
 	for who: String in _brushing.keys():
 		if not OldShapes.open(self, _brushing[who].at):
 			shape_cancel(who)
-	for game: Array in [[_knocking, KnockStones], [_mug_turns, MugTrays], [_egg_turns, EggRuns], [_core_turns, CoreHalves], [_frost_turns, FrostZippers], [_asterisk_turns, AsteriskSays], [_display_turns, LinsDisplay], [_grit_turns, GritSieve], [_radio_turns, SayAgainChet]]:
+	for game: Array in [[_knocking, KnockStones], [_mug_turns, MugTrays], [_egg_turns, EggRuns], [_core_turns, CoreHalves], [_frost_turns, FrostZippers], [_asterisk_turns, AsteriskSays], [_display_turns, LinsDisplay], [_grit_turns, GritSieve], [_radio_turns, SayAgainChet], [_rabbit_turns, RabbitCrossing]]:
 		for who: String in game[0].keys():
 			var turn: Dictionary = game[0][who]
 			if game[1].place(self, turn.slot, turn.day) != turn.at:
 				cancel_turn(who)
 
 func _prune_knocks() -> void:
-	for turns: Dictionary in [_knocking, _mug_turns, _egg_turns, _core_turns, _frost_turns, _asterisk_turns, _display_turns, _grit_turns, _radio_turns]:
+	for turns: Dictionary in [_knocking, _mug_turns, _egg_turns, _core_turns, _frost_turns, _asterisk_turns, _display_turns, _grit_turns, _radio_turns, _rabbit_turns]:
 		for who: String in turns.keys():
 			var turn: Dictionary = turns[who]
 			if turn.day != GameClock.get_day_index() or Time.get_ticks_msec() > turn.until or who not in players_present() \
@@ -21821,6 +21843,9 @@ func grit_start(slot: int, day: int, mode: int, player_id: String = "", page: in
 
 func radio_start(slot: int, day: int, mode: int, player_id: String = "", page: int = 0) -> Dictionary:
 	return _start_turn(slot, day, mode, _player(player_id), page, SayAgainChet, _radio_turns, say_again_chet, RadioTuning.WAIT)
+
+func rabbit_start(slot: int, day: int, mode: int, player_id: String = "", page: int = 0) -> Dictionary:
+	return _start_turn(slot, day, mode, _player(player_id), page, RabbitCrossing, _rabbit_turns, rabbit_crossings, RabbitBridges.WAIT)
 
 func _start_turn(slot: int, day: int, mode: int, who: String, page: int, places: GDScript,
 		turns: Dictionary[String, Dictionary], book: Dictionary, wait: int) -> Dictionary:
@@ -21862,6 +21887,10 @@ func _start_turn(slot: int, day: int, mode: int, who: String, page: int, places:
 				return {"ok": false, "reason": "Finish the other scoop first."}
 			if places == GritSieve:
 				return {"ok": false, "reason": "Finish the other scoop first."}
+			if rabbits:
+				return {"ok": false, "reason": "Finish the other crossing first."}
+			if places == RabbitCrossing:
+				return {"ok": false, "reason": "Finish the other crossing first."}
 			return {"ok": false, "reason": "Finish the other nest first." if places == EggRuns else "Finish the other call first."}
 		turn.until = deadline
 		turn.page = page
@@ -21870,6 +21899,16 @@ func _start_turn(slot: int, day: int, mode: int, who: String, page: int, places:
 			or (who in _pole_steps and now - int(_pole_steps[who].t) <= Fishing.STEP_LIMIT_MS):
 		return {"ok": false, "reason": "Free your hands first."}
 	var goat := places == AsteriskSays
+	if rabbits:
+		var ticket := Time.get_ticks_usec()
+		var answer := {"ok": true, "ticket": ticket, "mode": mode, "level": skill_level("husbandry", who)}
+		var play := mode != MinigameSettings.Mode.OFF
+		_rabbit_answers.erase(who)
+		_rabbit_turns[who] = {"slot": slot, "day": day, "at": at, "page": page, "ticket": ticket,
+			"from": now + (2000 * RabbitBridges.RUNS if play else 0), "until": deadline, "answer": answer}
+		if play:
+			_walkers().mining_pose(who, "rabbit", RabbitCrossing.pose_id(at), "flip", mode)
+		return answer.duplicate()
 	if radio:
 		var ticket := Time.get_ticks_usec()
 		var answer := {"ok": true, "ticket": ticket, "mode": mode, "level": skill_level("calibration", who)}
@@ -21943,6 +21982,16 @@ func _start_turn(slot: int, day: int, mode: int, who: String, page: int, places:
 			"from": now + (4000 if play else 0), "until": deadline, "answer": answer}
 		if play:
 			_walkers().mining_pose(who, "radio", KnockStones.pose_id(at), "tune", mode)
+		return answer.duplicate()
+	if places == RabbitCrossing:
+		var ticket := Time.get_ticks_usec()
+		var answer := {"ok": true, "ticket": ticket, "mode": mode, "level": skill_level("husbandry", who)}
+		var play := mode != MinigameSettings.Mode.OFF
+		_rabbit_answers.erase(who)
+		_rabbit_turns[who] = {"slot": slot, "day": day, "at": at, "page": page, "ticket": ticket,
+			"from": now + (2000 * RabbitBridges.RUNS if play else 0), "until": deadline, "answer": answer}
+		if play:
+			_walkers().mining_pose(who, "rabbit", RabbitCrossing.pose_id(at), "flip", mode)
 		return answer.duplicate()
 	if places == EggRuns or goat:
 		var ticket := Time.get_ticks_usec()
@@ -22087,6 +22136,47 @@ func display_finish(ticket: int, picks: int, player_id: String = "") -> Dictiona
 	_award_xp("display_" + row.rarity, who)
 	_walkers().mining_pose(who, "display", turn.pose, "cheer")
 	lins_display_changed.emit()
+	return answer.duplicate()
+
+
+
+
+func rabbit_cancel(ticket: int, player_id: String = "") -> String:
+	var who := _player(player_id)
+	var turn: Dictionary = _rabbit_turns.get(who, {})
+	if turn.get("ticket") == ticket or (ticket < 0 and turn.get("page") == ticket):
+		_rabbit_turns.erase(who)
+		if turn.answer.mode != MinigameSettings.Mode.OFF:
+			_walkers().mining_pose(who, "rabbit", RabbitCrossing.pose_id(turn.at), "")
+	return ""
+
+func rabbit_finish(ticket: int, picks: int, player_id: String = "") -> Dictionary:
+	var who := _player(player_id)
+	if _rabbit_answers.get(who, {}).get("ticket") == ticket:
+		return _rabbit_answers[who].duplicate()
+	_prune_knocks()
+	var turn: Dictionary = _rabbit_turns.get(who, {})
+	if FarmCommands.guest or turn.get("ticket") != ticket:
+		return {"ok": false, "reason": RabbitBridges.LATER}
+	if RabbitCrossing.place(self, turn.slot, turn.day) != turn.at:
+		rabbit_cancel(ticket, who)
+		return {"ok": false, "reason": RabbitBridges.LATER}
+	var row := RabbitBridges.deal(world_seed, turn.day, turn.slot, turn.answer.level)
+	if not RabbitBridges.accepts(row, turn.answer.mode, picks):
+		return {"ok": false, "reason": "Check the bridges again."}
+	if Time.get_ticks_msec() < turn.from:
+		return {"ok": false, "reason": "Give them a moment."}
+	_rabbit_turns.erase(who)
+	rabbit_crossings = KnockStones.today(rabbit_crossings, turn.day)
+	rabbit_crossings.day = turn.day
+	var done: Dictionary = rabbit_crossings.get_or_add("done", {})
+	done.get_or_add(who, []).append(turn.slot)
+	var before := skill_xp("husbandry", who)
+	_award_xp("rabbit_" + row.rarity, who)
+	var answer := {"ok": true, "ticket": ticket, "xp": skill_xp("husbandry", who) - before}
+	_rabbit_answers[who] = answer
+	_walkers().mining_pose(who, "rabbit", RabbitCrossing.pose_id(turn.at), "cheer")
+	rabbit_crossings_changed.emit()
 	return answer.duplicate()
 
 

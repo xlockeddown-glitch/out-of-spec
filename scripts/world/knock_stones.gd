@@ -97,14 +97,19 @@ static func valid(book: Variant, players: Array, count: int = COUNT) -> bool:
 	return true
 
 # A joiner can see a tap before the farm arrives. Send the exact inner-grid cell.
+static func grid_id(at: Vector2) -> int:
+	return int(at.x + 77) / 2 + Forage.WIDTH * (int(at.y + 77) / 2)
+
 static func pose_id(at: Vector2, item: int = 0) -> String:
-	return str((int(at.x + 77) / 2 + Forage.WIDTH * (int(at.y + 77) / 2)) * 10 + item)
+	return str(grid_id(at) * 10 + item)
 
 static func pose(walkers: Node, who: String, id: String, phase: String, mode: int) -> void:
 	queue_pose(walkers, who, phase, mode, {"at": Forage._candidate(id.to_int() / 10, 0, false), "knock": id.to_int() % 10})
 
 static func prize(find: Dictionary) -> bool:
-	return find.has("knock") or find.has("mug") or find.has("egg") or find.has("core") or find.has("frost") or find.has("radio") or find.has("grit") or find.has("display") or find.has("asterisk")
+	return find.has("knock") or find.has("mug") or find.has("egg") or find.has("core") or find.has("frost") or find.has("radio") or find.has("grit") or find.has("display") or find.has("asterisk") or find.has("rabbit")
+
+
 
 static func queue_pose(walkers: Node, who: String, phase: String, mode: int, find: Dictionary) -> void:
 	var held: Dictionary = walkers.gathering.get(who, {})

@@ -1170,7 +1170,8 @@ func _snow_pose(age: float) -> void:
 
 func _gather_pose(play: Dictionary) -> void:
 	var cheer: bool = play.phase == "cheer"
-	var lift: bool = (cheer or play.phase == "pick") and not play.find.has("egg") and not play.find.has("asterisk") and not play.find.has("radio")
+	var kneel: bool = play.find.has("egg") or play.find.has("rabbit")
+	var lift: bool = (cheer or play.phase == "pick") and not kneel and not play.find.has("asterisk") and not play.find.has("radio")
 	if not is_same(_gather, play):
 		_drop_find()
 		_put_away_cup()
@@ -1239,7 +1240,7 @@ func _gather_pose(play: Dictionary) -> void:
 		pose_arm(0, 0.28 if cheer else 1.03, 0.38, 1.12 if not cheer else 0)
 		pose_arm(1, 2.48 if cheer else 1.24, 0.23 + 0.12 * twist, 0.25 + 0.21 * twist)
 		return
-	if play.find.has("egg"):
+	if kneel:
 		var twist := 0.0 if still else sin(t * 5)
 		bend = 0.0 if cheer else 1.0
 		pose_leg(1, -1.1 * bend, 0)
