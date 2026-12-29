@@ -52,3 +52,10 @@ static func place(farm: Node, slot: int, day: int) -> Vector2:
 		if Terrain.cell_at(at) in paths and OldShapes.open(farm, at) and _level(at, farm.dug, false) and not FarmSpots.near(nails, at, 4):
 			return at
 	return Vector2.INF
+
+# A joiner may see the lid before the first list of walkers.
+static func tell_joiner(walkers: Node, player: String) -> void:
+	for who: String in walkers.farm._tortoise_turns:
+		var turn: Dictionary = walkers.farm._tortoise_turns[who]
+		if turn.answer.mode != MinigameSettings.Mode.OFF:
+			walkers.session.tell_pick(who, "tortoise", str(KnockStones.grid_id(turn.at)), "aim", turn.answer.mode, player)

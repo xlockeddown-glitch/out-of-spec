@@ -53,7 +53,7 @@ signal pinged(player_id: String, entry: Array)
 signal ping_told(player_id: String, told: Array)
 
 ## Raise it whenever two versions could disagree about the farm or the messages.
-const PROTOCOL: int = 233
+const PROTOCOL: int = 234
 const DEFAULT_PORT: int = 24711
 const MAX_PLAYERS: int = 4
 
@@ -1013,6 +1013,9 @@ func _guest_read(packet: PackedByteArray) -> bool:
 				return false
 		elif message[2] == "rabbit":
 			if message[3] != str(clampi(message[3].to_int(), 0, Forage.WIDTH * Forage.WIDTH - 1)) or message[4] not in ["", "flip", "cheer"]:
+				return false
+		elif message[2] == "tortoise":
+			if message[3] != str(clampi(message[3].to_int(), 0, Forage.WIDTH * Forage.WIDTH - 1)) or message[4] not in ["", "aim", "cheer"] or message[5] == MinigameSettings.Mode.OFF:
 				return false
 		elif message[2] == "dew":
 			if message[3] != str(clampi(message[3].to_int(), 0, Forage.WIDTH * Forage.WIDTH - 1)) or message[4] not in ["", "tilt", "cheer"]:
