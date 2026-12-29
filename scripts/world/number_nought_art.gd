@@ -306,18 +306,23 @@ func _herbs(at: Vector3) -> void:
 
 
 func hoist(at: Vector3) -> void:
+	drum(at)
+	winch(at)
+	hoist_trim(at)
+
+
+func drum(at: Vector3) -> void:
 	frame = pose(at)
 	for i: int in 8:
 		var top: float = 0.132 + 0.012 * sin(i)
 		_board(Vector3(3.986, top + 0.166, 0.489), Vector3(0, (top - 0.166) * 0.5, i * 0.5 - 1.75),
 			GRAIN if i & 1 else OAK, 0.094)
+	# Set the rails and studs back from the lower corner of the hoist exit's view.
 	for s: int in [-1, 1]:
-		_board(Vector3(3.946, 0.226, 0.219), Vector3(0, 0.21, s * 1.851), BARK, 0.089)
+		_board(Vector3(3.72, 0.226, 0.219), Vector3(0, 0.21, s * 1.851), BARK, 0.089)
 		for x: int in [-1, 1]:
-			ball(Vector3(0.188, 0.09, 0.188), BRASS, Vector3(x * 1.74, 0.318, s * 1.851), Vector3.ZERO, 8)
+			ball(Vector3(0.188, 0.09, 0.188), BRASS, Vector3(x * 1.63, 0.318, s * 1.851), Vector3.ZERO, 8)
 	_barrel()
-	_winch()
-	hoist_trim(at)
 
 
 func hoist_trim(at: Vector3) -> void:
@@ -363,7 +368,8 @@ func _barrel() -> void:
 		[IRON, BRASS, PLUM, PLUM, WORN, BRASS], Vector3(1.534, 1.53, -0.25), -SIDE, 10)
 
 
-func _winch() -> void:
+func winch(at: Vector3) -> void:
+	frame = pose(at)
 	lathe([Vector2.ZERO, Vector2(0.202, 0), Vector2(0.186, 0.29), Vector2(0.132, 0.34),
 		Vector2(0.129, 2.687), Vector2(0.173, 2.954), Vector2(0.142, 3.047), Vector2(0, 3.059)],
 		[BARK, IRON, BRASS, OAK, BARK, BRASS, WORN], Vector3(-1.78, 0.096, 1), Vector3.ZERO, 10)

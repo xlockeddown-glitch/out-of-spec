@@ -81,7 +81,7 @@ func _clearance(scene: WalkAreaScene, room: Node3D, faces: PackedVector3Array, d
 	var screen := TriangleMesh.new()
 	screen.create_from_faces(faces)
 	var eye: Vector3 = scene.camera.global_basis.z
-	var boxes: Array[AABB] = []
+	var boxes: Dictionary[String, AABB] = {}
 	for key: String in spots:
 		if not scene._interactions.has(key): return "Missing click " + key
 		var click: Clickable = scene._interactions[key][1]
@@ -93,7 +93,7 @@ func _clearance(scene: WalkAreaScene, room: Node3D, faces: PackedVector3Array, d
 		if key == "nought:tank": at.z -= 0.8
 		if not box.get_center().is_equal_approx(at) or not box.size.is_equal_approx(Vector3(1.6, 2, 1.6)):
 			return "Changed the click for " + key
-		boxes.append(box)
+		boxes[key] = box
 		# Each target occupies its own box. Sample the view from its near face
 		# through the whole room mesh, including both exits.
 		for x: float in [-0.4, 0.0, 0.4]:
@@ -103,32 +103,52 @@ func _clearance(scene: WalkAreaScene, room: Node3D, faces: PackedVector3Array, d
 				var front: Vector3 = box.intersects_segment(outside, inside)
 				if not screen.intersect_segment(front + eye * 0.003, outside).is_empty():
 					return "Covered " + key
-	# Isolate the added props from the targets in the merged surface.
-	var walls := Art.new()
-	walls.dress_walls(room.get_node("Shelf").position)
-	var hoist := Art.new()
-	hoist.hoist_trim(room.get_node("Drum").position)
-	var trim := PackedVector3Array()
-	for batch: Art in [walls, hoist]:
-		var mesh: ArrayMesh = batch.mesh()
+	# Only a target's own art may occupy its box. Walls and trim have no target.
+	var batches: Dictionary[String, Art] = {"walls": Art.new(), "trim": Art.new()}
+	for key: String in boxes:
+		batches[key] = Art.new()
+	batches["nought:mark"].plumb(room.get_node("Mark").position)
+	batches["nought:tip"].drill(room.get_node("Tip").position)
+	batches["door:" + N.DOOR].ladder(scene.area.cell_to_world(N.LADDER) - Vector3.RIGHT * 0.8)
+	batches["nought:shelf"].rack(room.get_node("Shelf").position)
+	batches["walls"].dress_walls(room.get_node("Shelf").position)
+	batches["nought:label"].board(scene.area.cell_to_world(N.CELLS.label) + Vector3.LEFT * 0.8, true)
+	batches["nought:chalk"].board(scene.area.cell_to_world(N.CELLS.chalk) + Vector3.FORWARD * 0.8, false)
+	var bed: Vector3 = room.get_node("Drum").position
+	batches["nought:drum"].drum(bed)
+	batches["door:" + N.ROPE].winch(bed)
+	batches["trim"].hoist_trim(bed)
+	batches["nought:tank"].tank(room.get_node("Tank").position)
+	var checked: int = 0
+	for piece: String in batches:
+		var mesh: ArrayMesh = batches[piece].mesh()
 		if mesh == null or mesh.get_surface_count() != 1:
-			return "Missing wall or hoist fittings."
-		var corners: PackedVector3Array = mesh.get_faces()
-		if corners.is_empty(): return "Empty wall or hoist fittings."
-		trim.append_array(room.global_transform * corners)
-	for i: int in range(0, trim.size(), 3):
-		var bounds := AABB(trim[i], Vector3.ZERO)
+			return "Missing fitting for " + piece
+		var corners: PackedVector3Array = room.global_transform * mesh.get_faces()
+		if corners.is_empty(): return "Empty fitting for " + piece
+		checked += corners.size()
+		var why: String = _sweep(piece, corners, drawn, boxes, eye)
+		if why != "": return why
+	if checked != faces.size(): return "Fitting batches differ from the cellar mesh."
+	return ""
+
+
+func _sweep(piece: String, corners: PackedVector3Array, drawn: Dictionary[Vector3, bool], boxes: Dictionary[String, AABB], eye: Vector3) -> String:
+	for i: int in range(0, corners.size(), 3):
+		var bounds := AABB(corners[i], Vector3.ZERO)
 		for j: int in 3:
-			var p: Vector3 = trim[i + j]
+			var p: Vector3 = corners[i + j]
 			if not drawn.has(p): return "Missing fitting at %s." % p
 			bounds = bounds.expand(p)
 		# Sweep the whole click box toward the orthographic camera. Expanding
 		# each triangle's bounds by the half-size lets one ray cover every edge.
-		for box: AABB in boxes:
+		for key: String in boxes:
+			if key == piece: continue
+			var box: AABB = boxes[key]
 			var expanded := AABB(bounds.position - box.size * 0.5, bounds.size + box.size).grow(0.003)
 			var center: Vector3 = box.get_center()
 			if expanded.intersects_segment(center, center + eye * 30) != null:
-				return "Fitting in front of or inside the click at %s." % center
+				return "%s in front of or inside the click for %s." % [piece, key]
 	return ""
 
 
