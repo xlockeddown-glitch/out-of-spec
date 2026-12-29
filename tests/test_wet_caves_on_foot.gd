@@ -285,7 +285,10 @@ func _let_go(view: RefCounted, held: Array, problem: String) -> String:
 	while SceneSwitcher.is_busy() and Time.get_ticks_msec() < deadline:
 		await tree.process_frame
 	if SceneSwitcher.is_busy():
-		# Putting the old scene back now would land in the middle of the swap.
+		# Putting the old scene back now would land in the middle of the swap, and going on would hand
+		# the next test a half-swapped tree. A swap this stuck ends the whole run.
+		printerr("SceneSwitcher was still swapping after 60 s; stopping the run")
+		tree.quit(1)
 		return "%sSceneSwitcher was still swapping after 60 s" % ["" if problem == "" else problem + "; "]
 	if tree.current_scene != null and tree.current_scene != held[0]:
 		view._scene = tree.current_scene
