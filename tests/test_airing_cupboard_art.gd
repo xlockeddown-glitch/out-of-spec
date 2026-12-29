@@ -13,11 +13,33 @@ var rooms := Rooms.new()
 
 
 func test_drying_lines_and_vault() -> String:
-	return await rooms._check(AiringCupboard.ID, _visit)
+	var saved: Dictionary = GameState.side_state[HillQuests.ID]
+	GameState.side_state[HillQuests.ID] = SideCase.EMPTY.merged({"stage": "measured", "found": HillQuests.ALL_READ}, true)
+	var why: String = await _check(AiringCupboard.ID)
+	GameState.side_state[HillQuests.ID] = saved
+	return why
 
 
 func test_shift_and_birthday() -> String:
-	return await rooms._check(BShift.ID, _visit)
+	var saved: Dictionary = GameState.side_state[DeepLockers.QUEST]
+	var sticks: Dictionary = GameState.sticks_state
+	GameState.side_state[DeepLockers.QUEST] = SideCase.EMPTY.merged({"stage": "gathered"}, true)
+	GameState.sticks_state = preload("res://tests/test_bridge.gd").GREETED.duplicate()
+	var why: String = await _check(BShift.ID)
+	GameState.side_state[DeepLockers.QUEST] = saved
+	GameState.sticks_state = sticks
+	return why
+
+
+func _check(id: String) -> String:
+	return await rooms.yard._held(func() -> String:
+		var scene: WalkAreaScene = rooms.yard._scene(id)
+		# Let Label3D finish its bounds without a room tick refreshing the initial state.
+		scene.process_mode = Node.PROCESS_MODE_DISABLED
+		await scene.get_tree().process_frame
+		var why: String = _visit(scene)
+		scene.free()
+		return why)
 
 
 func _visit(scene: WalkAreaScene) -> String:
@@ -34,7 +56,6 @@ func _visit(scene: WalkAreaScene) -> String:
 	if boxes.size() != (8 if cupboard else 12):
 		return "Missing or extra click boxes in " + scene.area.id
 	_other_positions(scene.area, boxes)
-	var signs: Array[Node] = room.find_children("*", "Label3D", true, false)
 	var names: Dictionary[String, String] = CUPBOARD if cupboard else SHIFT
 	var parts: Array[MeshInstance3D] = _art(room, names)
 	var triangles: int = 0
@@ -51,7 +72,7 @@ func _visit(scene: WalkAreaScene) -> String:
 	for part: MeshInstance3D in parts:
 		if part.get_child_count() != 0:
 			return "Unexpected child of " + str(part.name)
-		var problem: String = _geometry(scene, part, boxes, signs)
+		var problem: String = _geometry(scene, part, boxes)
 		if problem != "":
 			return problem
 		@warning_ignore("integer_division")
@@ -59,13 +80,10 @@ func _visit(scene: WalkAreaScene) -> String:
 	print("%s new art has %d triangles." % [scene.area.id, triangles])
 	if triangles >= 40000:
 		return "Too many triangles in " + scene.area.id
-	if not cupboard:
-		var problem: String = _shift_cost(scene._root)
-		if problem == "":
-			problem = _shift_stages(room as BShiftRoom, parts)
-		if problem != "":
-			return problem
-	return _repeat(scene.area.id, names, parts)
+	var why: String = _signs(scene, room, parts, false) if cupboard else _shift_cost(scene._root)
+	if why == "" and not cupboard:
+		why = _shift_stages(room as BShiftRoom, parts)
+	return why if why != "" else _repeat(scene.area.id, names, parts)
 
 
 ## Include the three modelled workers, the floor and even the hidden decorations.
@@ -85,29 +103,44 @@ func _shift_cost(root: Node3D) -> String:
 
 
 func _shift_stages(room: BShiftRoom, parts: Array[MeshInstance3D]) -> String:
-	var saved: Dictionary = GameState.side_state[DeepLockers.QUEST]
-	var sticks: Dictionary = GameState.sticks_state
-	GameState.side_state[DeepLockers.QUEST] = saved.duplicate()
-	GameState.sticks_state = sticks.duplicate()
-	var why: String = ""
+	# Check the late arrival and each guest update before calling _refresh ourselves.
+	var why: String = _shift_view(room, parts, "gathered", "who")
+	if why != "":
+		return why
+	var before: Dictionary = {"sticks_state": GameState.sticks_state.duplicate()}
+	GameState.sticks_state.said = "lunch"
+	FarmSync._show_changes(GameState, before, false)
+	why = _shift_view(room, parts, "gathered", "lunch")
+	if why != "":
+		return why
+	before = {"side_state": GameState.side_state.duplicate(true)}
+	GameState.side_state[DeepLockers.QUEST].stage = "party"
+	FarmSync._show_changes(GameState, before, false)
+	why = _shift_view(room, parts, "party", "lunch")
+	if why != "":
+		return why
 	for stage: String in ["", "asked", "party", "rung"]:
 		GameState.side_state[DeepLockers.QUEST].stage = stage
 		for said: String in ["", "lunch"]:
 			GameState.sticks_state.said = said
 			room._refresh()
-			var birthday: bool = stage in ["party", "rung"]
-			for part: MeshInstance3D in parts:
-				var shown: bool = true
-				match RoundKit._made.find_key(part.mesh):
-					"birthday_flags": shown = stage != ""
-					"shift_lunch", "shift_handle": shown = said == "lunch" and not birthday
-					"birthday_gifts", "birthday_face", "hour0", "hour1": shown = birthday
-				if part.is_visible_in_tree() != shown:
-					why = "Wrong visibility for %s at '%s' with '%s'." % [part.name, stage, said]
-	GameState.side_state[DeepLockers.QUEST] = saved
-	GameState.sticks_state = sticks
-	room._refresh()
-	return why
+			why = _shift_view(room, parts, stage, said)
+			if why != "":
+				return why
+	return ""
+
+
+func _shift_view(room: BShiftRoom, parts: Array[MeshInstance3D], stage: String, said: String) -> String:
+	var birthday: bool = stage in ["party", "rung"]
+	for part: MeshInstance3D in parts:
+		var shown: bool = true
+		match RoundKit._made.find_key(part.mesh):
+			"birthday_flags": shown = stage != ""
+			"shift_lunch", "shift_handle": shown = said == "lunch" and not birthday
+			"birthday_gifts", "birthday_face", "hour0", "hour1": shown = birthday
+		if part.is_visible_in_tree() != shown:
+			return "Wrong visibility for %s at '%s' with '%s'." % [part.name, stage, said]
+	return _signs(room._scene, room, parts, birthday)
 
 
 func _art(root: Node3D, names: Dictionary[String, String]) -> Array[MeshInstance3D]:
@@ -170,7 +203,46 @@ func _other_positions(area: WalkArea, boxes: Array[AABB]) -> void:
 	boxes.append(AABB(quiet - size * 0.5, size))
 
 
-func _geometry(scene: WalkAreaScene, part: MeshInstance3D, boxes: Array[AABB], signs: Array[Node]) -> String:
+## Consume one entry per visible sign, including both boots signs and both Satos.
+func _signs(scene: WalkAreaScene, room: Node3D, parts: Array[MeshInstance3D], birthday: bool) -> String:
+	var expected: Array[String] = []
+	if scene.area.id == AiringCupboard.ID:
+		expected.append(HillQuests.line("plate"))
+	else:
+		expected.assign(DataManager.get_value(SticksCase.TABLE, "locker_names", []))
+		if expected.size() != 14:
+			return "Missing locker names."
+		for key: String in ["wall", "wall_small", "juniper", "relief", "urn", "boots", "boots"]:
+			expected.append(SticksCase.line("sign_" + key))
+		if birthday:
+			expected.append(DeepLockers.line("shift"))
+			expected.append(DeepLockers.line("birthdays"))
+	for sign: Label3D in room.find_children("*", "Label3D", true, false):
+		if sign.get_parent() is NpcFigure or not sign.is_visible_in_tree():
+			continue
+		if sign.text.is_empty() or sign.text not in expected:
+			return "Unexpected sign '%s'." % sign.text
+		expected.erase(sign.text)
+		var bounds: AABB = sign.get_aabb()
+		if bounds.size.x <= 0 or bounds.size.y <= 0:
+			return "Empty lettering on " + sign.text
+		for part: MeshInstance3D in parts:
+			if not part.is_visible_in_tree():
+				continue
+			var shell: TriangleMesh = part.mesh.generate_triangle_mesh()
+			var eye: Vector3 = part.global_basis.inverse() * scene.camera.global_basis.z
+			var local: Transform3D = part.global_transform.affine_inverse() * sign.global_transform
+			var steps: int = 2 * sign.text.length()
+			for column: int in steps + 1:
+				var x: float = float(column) / steps
+				for y: float in [0.0, 0.5, 1.0]:
+					var start: Vector3 = local * (bounds.position + bounds.size * Vector3(x, y, 0))
+					if not shell.intersect_ray(start, eye).is_empty():
+						return "'%s' covered by %s at %s." % [sign.text, part.name, start]
+	return "" if expected.is_empty() else "Missing or hidden signs " + str(expected)
+
+
+func _geometry(scene: WalkAreaScene, part: MeshInstance3D, boxes: Array[AABB]) -> String:
 	var mesh: Mesh = part.mesh
 	var label: String = str(part.name)
 	# The lamp in the tunnel is the only second material.
@@ -196,21 +268,17 @@ func _geometry(scene: WalkAreaScene, part: MeshInstance3D, boxes: Array[AABB], s
 		return closed
 	var shell: TriangleMesh = mesh.generate_triangle_mesh()
 	if label == "WashingLines":
-		var why: String = _cupboard_fittings(scene.area, shell)
+		var why: String = _cupboard_fittings(scene.area, part, shell)
 		if why != "":
 			return why
 	if label == "Tunnel":
+		# The tile tops in BShiftProps.shell stand 14 mm above the collider.
+		var floor_at := Vector3(BShiftRoom.TUNNEL_X, 0.014, BShiftRoom.BACK_Z)
 		for side: int in [-1, 1]:
-			# The tile tops in BShiftProps.shell stand 14 mm above the collider.
 			for foot: Vector2 in [Vector2(1.04, 0.119), Vector2(0.79, 0.126), Vector2(0.54, 0.089)]:
-				if not _seated(shell, Vector3(side * foot.x, 0.014, foot.y)):
+				if not _seated(part, shell, floor_at + Vector3(side * foot.x, 0, foot.y)):
 					return "Floating tunnel foot at %s." % foot
 	var eye: Vector3 = part.global_basis.inverse() * scene.camera.global_basis.z
-	for sign: Label3D in signs:
-		if sign.get_parent() is NpcFigure:
-			continue
-		if not sign.visible or not shell.intersect_ray(part.to_local(sign.global_position), eye).is_empty():
-			return "Hidden sign '%s' near %s." % [sign.text, label]
 	# Bounds per triangle also catch a wide face spanning a click with all corners outside.
 	var nearby: Array[AABB] = []
 	var whole: AABB = part.global_transform * mesh.get_aabb()
@@ -231,16 +299,17 @@ func _geometry(scene: WalkAreaScene, part: MeshInstance3D, boxes: Array[AABB], s
 
 
 ## Probe the underside just off the cap's center, clear of its shared vertex.
-func _seated(shell: TriangleMesh, floor_at: Vector3) -> bool:
-	var hit: Dictionary = shell.intersect_ray(floor_at + Vector3(0.007, -0.1, 0.003), Vector3.UP)
-	return not hit.is_empty() and hit.position.y <= floor_at.y + 0.001
+func _seated(part: MeshInstance3D, shell: TriangleMesh, floor_at: Vector3) -> bool:
+	var start: Vector3 = part.to_local(floor_at + Vector3(0.007, -0.1, 0.003))
+	var hit: Dictionary = shell.intersect_ray(start, part.global_basis.inverse() * Vector3.UP)
+	return not hit.is_empty() and part.to_global(hit.position).y <= floor_at.y + 0.001
 
 
-func _cupboard_fittings(area: WalkArea, shell: TriangleMesh) -> String:
+func _cupboard_fittings(area: WalkArea, part: MeshInstance3D, shell: TriangleMesh) -> String:
 	for line: int in 3:
 		for end: int in [0, 1]:
 			var post: Vector3 = AiringCupboardProps._cord(line, end)
-			if not _seated(shell, Vector3(post.x, 0, post.z)):
+			if not _seated(part, shell, Vector3(post.x, 0, post.z)):
 				return "Floating post on line %d at end %d." % [line, end]
 	var gap: Vector3 = area.cell_to_world(AiringCupboard.CELLS.breathing_gap)
 	for i: int in HillQuests.GAPS:
@@ -254,7 +323,7 @@ func _cupboard_fittings(area: WalkArea, shell: TriangleMesh) -> String:
 			if has_pin != (absf(column) > 2):
 				return "Unexpected plate support layout at gap %d." % i
 			# Test the front of each base where the rock slopes down to the path.
-			if not _seated(shell, gap + Vector3(column, 0, -1.1)):
+			if not _seated(part, shell, gap + Vector3(column, 0, -1.1)):
 				return "Floating limestone beside gap %d." % i
 	var shelf: Vector3 = area.cell_to_world(AiringCupboard.CELLS.pea_wall) + Vector3(0, 2.45, -0.87)
 	for i: int in 2:
