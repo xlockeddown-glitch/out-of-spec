@@ -2,7 +2,7 @@ extends RefCounted
 ## Constance's room before tea, at tea and as a friend finds it afterward.
 
 const Shells: GDScript = preload("res://tests/test_cupboard_lockers_look.gd")
-const Rays: GDScript = preload("res://tests/test_pucker_props.gd")
+const Rays := preload("res://tests/test_pucker_props.gd")
 const ROOM: String = "elevator_top"
 const LIMIT: int = 40000
 const INSIDE := AABB(Vector3(-7, 0, -4), Vector3(14, ElevatorRoom.WALL_M, 8))
