@@ -203,15 +203,19 @@ func _two_lines(full: bool) -> String:
 
 
 func test_guest_off_reels_use_one_round_and_leave_the_hosts_line_alone() -> String:
+	var saved_mode := MinigameSettings.mode()
+	MinigameSettings.set_mode(MinigameSettings.Mode.SHARP)
 	var link := Link.new()
-	return link._play(func(farm: Node, guest: Node) -> String:
+	var problem := link._play(func(farm: Node, guest: Node) -> String:
 		var who: String = guest.commands.state.local_player_id
 		for player: String in [ME, who]:
 			farm.fishing_poles[player] = {"kind": "spare"}
 			link._walk(player, WestRiver.bridge_at())
 		var spot := Fishing.WEST_RIVER
-		if not farm.fish_bite(Fishing.cast_request(spot, MinigameSettings.Mode.SHARP), ME).ok:
+		if not farm.fish_bite(Fishing.cast_request(spot, MinigameSettings.mode()), ME).ok:
 			return "Host could not cast."
+		if farm._fish_bites[ME].mode != MinigameSettings.Mode.SHARP:
+			return "The host's cast should use Sharp."
 		# Three rounds, so the last 11 s reel is inside the host's limit whatever was rolled.
 		farm._fish_bites[ME].style = "steady"
 		farm._fish_bites[ME].special = false
@@ -231,6 +235,8 @@ func test_guest_off_reels_use_one_round_and_leave_the_hosts_line_alone() -> Stri
 				return "The guest changed the host's line."
 		farm._fish_bites[ME].t -= 11000
 		return "" if farm.fish_reel(1000, ME).ok else "The guest's score or time limit reached the host.")
+	MinigameSettings.set_mode(saved_mode)
+	return problem
 
 
 func test_guest_slip_uses_the_anglers_mode() -> String:

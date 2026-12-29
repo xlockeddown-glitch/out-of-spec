@@ -147,22 +147,28 @@ func test_price_curves_are_monotonic_and_clamped() -> String:
 	return "\n".join(problems)
 
 
-func test_trader_data_cannot_loop_credits() -> String:
+func test_trader_data_cannot_loop_credits_or_xp() -> String:
 	var problems: Array[String] = []
 	var bought: Dictionary = {}
-	var sold: Dictionary = {}
 	var lines: Array[Dictionary] = DataManager.get_records(&"trade_rates", "lines")
 	if lines.size() < 20:
 		problems.append("The trader should have at least 20 lines.")
 	for line: Dictionary in lines:
 		if line.kind == "buy":
 			bought[line.good] = true
-		elif line.kind == "sell":
-			sold[line.good] = true
-	for good: String in bought:
-		if sold.has(good):
-			problems.append("%s is both bought and sold." % good)
+			# A buy line itself must also refuse a sale, even with the goods in hand.
+			var farm := _farm()
+			_level(farm, "trading", int(line.min_level))
+			farm.credits = 1000
+			if TradeRules.execute(farm, line.id, "buy", 10, ME, 3) != "":
+				problems.append("Could not buy from %s." % line.id)
+			var before := farm.skill_xp("trading", ME)
+			if TradeRules.execute(farm, line.id, "sell", 10, ME, 3) == "" or farm.skill_xp("trading", ME) != before:
+				problems.append("%s took a purchase back or paid XP for trying." % line.id)
+			farm.free()
 	for line: Dictionary in lines:
+		if line.kind == "sell" and bought.has(line.good):
+			problems.append("%s lets players sell back %s for Trading XP." % [line.id, line.good])
 		if line.kind == "barter" and bought.has(line.good):
 			problems.append("%s is given in barter but also sold by the trader." % line.good)
 		if TradeRules.value_of(line.good) <= 0 or (line.kind == "barter" and TradeRules.value_of(str(line["get"])) <= 0):
@@ -242,13 +248,15 @@ func test_trade_units_survive_a_reload_and_belong_to_one_player() -> String:
 	var read := _save_trip(farm)
 	if read.has("problem") or loaded.farm_from_dict(read.data.farm) != "":
 		problems.append("A mid-day save did not load.")
-	elif _sell(loaded, ME, [10]) != 13:
-		problems.append("A reload should keep the day's 95 units.")
-	# A save from before units were counted starts at none.
-	loaded.trade_day = 3
-	loaded.trade_log = { ME: { "sell_greens": 3 } }
-	if _sell(loaded, ME, [10]) != _xp("trade_sell_greens"):
-		problems.append("An older mid-day trade log should pay from zero units.")
+	else:
+		if _sell(loaded, ME, [10]) != 13:
+			problems.append("A reload should keep the day's 95 units.")
+		# Older saves kept the deal count but had no unit counts.
+		read.data.farm["trade_log"] = { ME: { "sell_greens": 3 } }
+		if loaded.farm_from_dict(read.data.farm) != "" or TradeRules.traded_today(loaded, ME, "sell_greens", 3) != 3:
+			problems.append("An older mid-day trade log should keep its three sales.")
+		elif _sell(loaded, ME, [10]) != _xp("trade_sell_greens") or loaded.trade_log[ME].get("units:sell_greens") != 10:
+			problems.append("An older mid-day trade log should pay from zero units.")
 	loaded.free()
 	farm.free()
 	return "\n".join(problems)

@@ -246,7 +246,7 @@ func _ready() -> void:
 	GameState.loadouts_changed.connect(_on_loadouts_changed)
 	SaveGame.saving.connect(_park)
 	add_to_group(GameState.LIVE_ROVER_GROUP)
-	GameState.farm_loaded.connect(_unpark)
+	GameState.farm_loaded.connect(_on_farm_loaded)
 	GameState.farm_loaded.connect(_refresh_rack)
 	GameState.farm_loaded.connect(_refresh_badge)
 	GameState.workshop_changed.connect(_refresh_badge)
@@ -277,6 +277,11 @@ var keep_parked_on_exit: bool = false
 func _exit_tree() -> void:
 	if not keep_parked_on_exit:
 		_park()
+
+
+func _on_farm_loaded() -> void:
+	_service_hinted = false
+	_unpark()
 
 
 func _unpark() -> void:
