@@ -140,15 +140,65 @@ func test_a_clean_audit_of_a_big_farm_is_a_few_lines() -> String:
 	return _farm(func(farm: Node) -> String:
 		farm.tier1_unlocked = true
 		farm.traceable_lab = true
+		farm.offence_counts[farm.STEERING_ID] = 2
 		var said: Array[String] = audit_lines(farm, 60)
 		var report: Dictionary = farm.audit_log[-1]
 		if report["lines"].size() < 25 or not report.get("clean", false):
 			return "It should be a clean audit of 25 instruments or more, not %d: %s" % [report["lines"].size(), report["passed"]]
-		if said.size() > 4 or said[0] != "AUDIT DAY 60: Inspector Vance and AUD-1T have landed." or not said[2].begins_with("VANCE: Compliant."):
+		if said.size() > 4 or said[0] != "AUDIT DAY 60: Inspector Vance and AUD-1T have landed." or said[2] != "VANCE: Compliant. Repeat offenses cleared. I may keep a copy of this page.":
 			return "At most four lines, the landing, the tires, Vance and the trust it earned: %s" % [said]
 		if not said.any(func(line: String) -> bool: return line.begins_with("AUD-1T: Rover tires")):
 			return "AUD-1T still says what it measured: %s" % [said]
+		if not farm.offence_counts.is_empty():
+			return "A clean audit should wipe repeat offenses."
+		if farm.farm_from_dict(farm.farm_to_dict().duplicate(true)) != "" or not farm.offence_counts.is_empty():
+			return "A clean page should clear repeat offenses across reload."
 		return "" if farm.phone_log.has("FRIEND: message 0") else "Yesterday's messages are gone: %s" % [farm.phone_log])
+
+
+func test_tagged_pass_keeps_the_record() -> String:
+	return _farm(func(farm: Node) -> String:
+		farm.offence_counts[farm.STEERING_ID] = 1
+		farm.set_tag_out(farm.unit_ids()[3], true)
+		var said: String = "\n".join(audit_lines(farm, 60))
+		return "" if said.contains("tagged out. It passes.") and not farm.offence_counts.is_empty() else "Wrong verdict: " + said)
+
+
+func test_masa_warning_then_two_overdue_tools_on_both_phones() -> String:
+	return _farm(func(host: Node) -> String:
+		host.audit_grace_used = false
+		host.credibility = 25
+		var fine: int = AuditEngine.fine_for(0.0, false, true, 0)
+		var notice: String = QuestEngine.phone_line("npcs/masa/quests/masa_audit_eve_offer")
+		if not notice.contains("The first failed audit costs trust. After that, overdue tools can cost %d CR each or more." % fine):
+			return "MASA's notice disagrees with the overdue fine."
+		var guest: GameStateScript = GameStateScript.new()
+		guest.build_registry()
+		var issue: String = ""
+		for day: int in [60, 65]:
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 6.0)
+			for id: String in host.unit_ids() + host.standard_ids():
+				host.get_sensor(id).cal_due_day = day + 10
+				host.get_sensor(id).error = 0.0
+			for id: String in [host.HYGROMETER_ID, host.STEERING_ID]:
+				host.get_sensor(id).cal_due_day = day - 1
+			var before: int = host.credits
+			host._run_audit(day)
+			var opened: bool = SaveGame.farm_open
+			var packet: PackedByteArray = FarmSync.capture(host)
+			FarmCommands.guest = true
+			issue = FarmSync.join(packet, guest) if day == 60 else FarmSync.update(packet, guest)
+			FarmCommands.guest = false
+			SaveGame.farm_open = opened
+			if issue != "":
+				break
+			for farm: Node in [host, guest]:
+				if farm.credits != before - (0 if day == 60 else 2 * fine) or farm.credibility != (20 if day == 60 else 10):
+					issue = "Overdue fines are per tool and trust changes once per audit."
+			if issue != "":
+				break
+		guest.free()
+		return issue)
 
 
 func test_a_failed_audit_names_three_and_counts_the_rest() -> String:

@@ -286,11 +286,11 @@ func test_host_riding() -> String:
 		bar.present(area, "", reasons)
 		var keys := preload("res://tests/test_toolbar.gd").new()
 		var zero: InputEventKey = keys._key(KEY_0)
-		if bar.size.x * bar.scale.x > area.size.x or bar.switch(zero, area, false):
+		if FarmToolbar.ride_hint() != "Wheel or click" or bar.size.x * bar.scale.x > area.size.x or bar.switch(zero, area, false):
 			return "Overflow or stole the fuel gauge key."
 		var before: Dictionary = KeyBindings._changes[KeyBindings.Kind.KEY]
 		KeyBindings._change_to(KeyBindings.Kind.KEY, {&"calibrate_fuel_gauge": keys._key(KEY_F8)})
-		var picked: bool = bar.switch(zero, area, false) and bar.tools.picked() == 10
+		var picked: bool = FarmToolbar.ride_hint().ends_with("Trail board: 0") and bar.switch(zero, area, false) and bar.tools.picked() == 10
 		KeyBindings._change_to(KeyBindings.Kind.KEY, before)
 		if not picked:
 			return "A free zero missed slot 10."

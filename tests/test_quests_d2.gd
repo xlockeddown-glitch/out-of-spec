@@ -270,7 +270,9 @@ func test_one_ask_a_day_and_its_line_is_the_giver_s() -> String:
 		if held.size() != 1:
 			return "One ask: %s" % [gs.player_quest_state]
 		var quest: Dictionary = _shipped(held[0])
-		var line: String = "%s: %s %s %s" % [str(quest["giver"]).to_upper(), QuestEngine.phone_line(str(quest["offer_line"])), ASK, quest["steps"][0]["text"]]
+		var step: String = quest["steps"][0]["text"]
+		var line: String = "%s: %s %s %s, %s%s" % [str(quest["giver"]).to_upper(), QuestEngine.phone_line(str(quest["offer_line"])), ASK,
+			CoopUI.player_name(HOST, gs), step.left(1).to_lower(), step.substr(1)]
 		if not gs.phone_log.has(line) or _lines(gs, "New quest") != 0:
 			return "The ask is the giver's line and what counts, '%s': %s" % [line, gs.phone_log]
 		if QuestEngine.daily_ask(gs, HOST) != quest or QuestEngine.daily_done(gs, HOST):

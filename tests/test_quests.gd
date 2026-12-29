@@ -855,7 +855,8 @@ func test_daily_asks_post_for_each_player() -> String:
 	var body: Callable = func(gs: GameStateScript) -> String:
 		var both: Array[String] = [HOST, GUEST]
 		gs.update_quests(both)
-		if _lines(gs, "Today's ask: Do till.") != 2:
+		if _lines(gs, "Today's ask: %s, do till." % CoopUI.player_name(HOST, gs)) != 1 \
+				or _lines(gs, "Today's ask: %s, do till." % CoopUI.player_name(GUEST, gs)) != 1:
 			return "Each player must be told their own daily ask: %s" % [gs.phone_log]
 		gs.till(CELL, HOST)
 		gs.till(CELL + Vector3i(1, 0, 0), GUEST)

@@ -221,7 +221,7 @@ func _refresh_sitter() -> void:
 		_sitter_label.text = LabSitter.text("row_booked") % [LabSitter.sitter_name(), LabSitter.days_text(booking),
 			LabSitter.text("total_text") % SP811.integer(paid) if paid > 0 else LabSitter.text("no_fee_text")]
 		if LabSitter.future_days(booking, GameClock.get_day_index()) > 0:
-			_sitter_label.text += " " + LabSitter.text("cancel_hint")
+			_sitter_label.text += " " + LabSitter.text("cancel_hint" if paid > 0 else "cancel_free_hint")
 	else:
 		var days: int = _picked_days()
 		var free: bool = days == 1 and GameState.one_use_count(GameState.ONE_USE_SITTER, GameState.local_player_id) > 0

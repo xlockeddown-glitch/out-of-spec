@@ -112,7 +112,18 @@ func _can_prompt_console() -> bool:
 
 
 func _console_hint() -> String:
-	return Shuttle.text("belt_hint_console")
+	if not _has_trip():
+		return Shuttle.text("recovery_none_text")
+	var end: float = float(GameState.shuttle_trips[GameState.local_player_id]["ends_at"])
+	var landing: float = Shuttle.recovery_landing(GameClock.elapsed_days, end)
+	if end <= landing + Shuttle.EPSILON_H / 24.0:
+		return Shuttle.text("recovery_again_text") % [Shuttle.clock_text(end), SP811.integer(floori(end) + 1)]
+	var cost: Dictionary = Shuttle.recovery_cost(_moon(), 1, GameState.credits)
+	return Shuttle.text("belt_hint_console") % [Shuttle.clock_text(landing), SP811.integer(int(cost["charged"]))]
+
+
+func _refresh_console_hint(_value: int = 0) -> void:
+	console_click.hint = _console_hint()
 
 
 ## The painted board: the short notice only (the return day would go stale on a panel).
@@ -177,6 +188,9 @@ func _build_world() -> void:
 	_build_dock()
 	_build_hab()
 	console_click = _make_console()
+	GameState.credits_changed.connect(_refresh_console_hint)
+	GameState.shuttle_trips_changed.connect(_refresh_console_hint)
+	GameClock.day_started.connect(_refresh_console_hint)
 	board_click = _make_board()
 	board_click.hint = Shuttle.text("belt_hint_board")
 	console_click.clicked.connect(_on_console)

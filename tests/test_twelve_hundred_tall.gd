@@ -49,6 +49,9 @@ func _play(farm: Node, who: String, edition: String, pick: String) -> String:
 	offer(farm, edition)
 	if not farm.quest_state.has(ID) or farm.side_state[ID].stage != "":
 		return "No fresh offer."
+	var offer_words: String = "Our tallest sign has lost its smallest print! Come to Ta-Dah!"
+	if not "\n".join(farm.phone_log).contains("BUNTING: New quest, Twelve Hundred Tall. " + offer_words):
+		return "Both sentences of Bunting's offer need an exclamation mark."
 	var cr: int = farm.credits
 	var xp: int = farm.lab_xp
 	var points: int = QuestEngine.points_of(farm, who)
@@ -71,6 +74,8 @@ func _play(farm: Node, who: String, edition: String, pick: String) -> String:
 	var done: Dictionary = farm.side_state.duplicate(true)
 	if not QuestEngine.is_done(farm, ID) or done[ID].pick != pick or done[ID].found != 15:
 		return "Incomplete book."
+	if not farm.phone_log.has("BUNTING: The zip line is open! Mind the small print!"):
+		return "Bunting should cheer both sentences for " + pick
 	for task: Array in steps + [[&"side_choose", "footnote" if pick == "paint" else "paint", Footnotes.TOWER]]:
 		stand(farm, who, task[2])
 		if farm.call(task[0], ID, task[1], who).ok or done != farm.side_state:

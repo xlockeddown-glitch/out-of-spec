@@ -535,7 +535,7 @@
         "masa_pulling_to_starboard_done": "A field zero is a courtesy, not a calibration. Please file accordingly. - Desk 4, MASA",
         "masa_silk_in_the_uplink_offer": "Our telemetry piggybacks on BNH's relay dish, and that dish runs on tarantula silk. Collect a spool from your tarantula and seat it at the dish. - Desk 4, MASA",
         "masa_silk_in_the_uplink_done": "Uplink is clean. Our telemetry thanks your tarantula. - Desk 4, MASA",
-        "masa_audit_eve_offer": "Vance and AUD-1T land the morning of day 5. Every overdue instrument costs 50 CR and credibility. Calibrate two first, then check the due dates. - Desk 4, MASA",
+        "masa_audit_eve_offer": "Vance lands on day 5. The first failed audit costs trust. After that, overdue tools can cost 50 CR each or more. - Desk 4, MASA",
         "masa_audit_eve_done": "Audit Eve filed. The Manager's note has a mug ring on it, which BNH counts as a signature. - Desk 4, MASA",
         "masa_torque_tires_tier1_offer": "You survived an audit! Now visit Bram's bay. Rover wheels need re-torquing every 1500 m, and he sells Tier 1 standards. Watch your TUR improve. - Desk 4, MASA",
         "masa_torque_tires_tier1_done": "Tier 1 standard on the books, tire gauge traced. Your TUR thanks you. - Desk 4, MASA",
@@ -543,7 +543,7 @@
         "masa_below_the_shelf_done": "Field Ops has your block stamp. Please do not dig up the relay dish. - Desk 4, MASA",
         "masa_hens_goats_quiet_steps_offer": "Two last items: the Hanging Field Scale weighs animals too, and robot cards can automate watering, spools and bench work. - Desk 4, MASA",
         "masa_hens_goats_quiet_steps_done": "Animal weight logged. The hens did not file a complaint. - Desk 4, MASA",
-        "masa_gray_frequency_offer": "Onboarding done. Watch for solar flare nights. Credibility 30 opens the Job Board, lab level 12 your OIRM account. Warmly, no, sorry. Regards. - Desk 4, MASA",
+        "masa_gray_frequency_offer": "Onboarding done. Watch for solar flare nights. Jobs take 30 credibility and lab level 10. OIRM opens at level 12. Warmly, no, sorry. Regards. - Desk 4, MASA",
         "masa_gray_frequency_done": "Second audit on file. Desk 4 is closing your onboarding folder. Warmly, no, sorry. Regards. - Desk 4, MASA"
       }
     },

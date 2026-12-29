@@ -4,6 +4,62 @@ const Busy: GDScript = preload("res://tests/test_busy_asks.gd")
 const HOST: String = GameState.HOST_PLAYER_ID
 
 
+func test_the_live_ask_names_the_player_and_an_old_ask_stays_out_of_replay() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var copy: GameStateScript = guest.commands.state
+		var who: String = copy.local_player_id
+		farm.lab_xp = farm.xp_for_level(3)
+		farm.player_loadouts[who] = farm.loadout_of(who)
+		farm.player_loadouts[who].name = "Fern"
+		var hello: Dictionary = Busy.quest("daily_tibby_hello")
+		var hens: Dictionary = Busy.quest("daily_lin_hens")
+		farm.feed_bin = {"turnip_tops": 3}
+		var heard: Array[String] = []
+		copy.phone_message.connect(func(line: String) -> void: heard.append(line))
+		QuestEngine._update_dailies(farm, [hens], [HOST], true)
+		QuestEngine._update_dailies(farm, [hello], [who], true)
+		var mine: String = "Today's ask: %s, leave feed for the hens." % CoopUI.player_name(HOST, farm)
+		var theirs: String = "Today's ask: Fern, talk to two different people today."
+		if not _synced(farm, copy, who):
+			return "The asks did not sync."
+		for log: Array in [farm.phone_log, heard]:
+			if not "\n".join(log).contains(mine) or not "\n".join(log).contains(theirs):
+				return "The two live asks need their owners: %s" % [log]
+		for player: String in [HOST, who]:
+			farm.talk_to_npc("bram", player)
+			farm.talk_to_npc("lin", player)
+			QuestEngine._update_dailies(farm, [hello], [who], false)
+			if QuestEngine.daily_done(farm, who) != (player == who):
+				return "Only Fern's greetings should count."
+		var late: Node = _join()
+		if late == null:
+			return "Late join failed."
+		var fresh: GameStateScript = late.commands.state
+		var ask: String = "Today's ask: %s," % CoopUI.player_name(fresh.local_player_id, farm)
+		if not "\n".join(fresh.phone_log).contains(ask) or "\n".join(fresh.phone_replay_lines(99)).contains(theirs):
+			return "The late player should get a fresh ask and no replay of Fern's."
+		return "")
+
+
+func test_same_shared_chore_names_both_players() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var copy: GameStateScript = guest.commands.state
+		var both: Array[String] = [HOST, copy.local_player_id]
+		farm.lab_xp = farm.xp_for_level(3)
+		farm.feed_bin = {"turnip_tops": 3}
+		var asks: Array[Dictionary] = [Busy.quest("daily_lin_hens")]
+		QuestEngine._update_dailies(farm, asks, both, true)
+		if not _synced(farm, copy, both[1]):
+			return "The two asks did not arrive."
+		farm.feed_animals("dome_hen", HOST)
+		QuestEngine._update_dailies(farm, asks, both, false)
+		for player: String in both:
+			var text: String = "Today's ask: %s, leave feed for the hens." % CoopUI.player_name(player, farm)
+			if not "\n".join(copy.phone_log).contains(text) or not QuestEngine.daily_done(farm, player):
+				return "The shared chore missed " + player
+		return "")
+
+
 func test_two_asks_and_one_friend_doing_the_work() -> String:
 	return _play(_friends)
 

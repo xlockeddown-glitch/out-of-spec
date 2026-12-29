@@ -273,7 +273,7 @@ func test_the_trunk_opens_once() -> String:
 
 
 func _fronted(gs: FarmScript) -> int:
-	return gs.phone_log.filter(func(entry: Variant) -> bool: return str(entry).contains("front you")).size()
+	return gs.phone_log.filter(func(entry: Variant) -> bool: return str(entry).begins_with("LIN: I will cover the ")).size()
 
 
 func test_twelve_free_plantings_and_the_thirteenth_is_paid() -> String:

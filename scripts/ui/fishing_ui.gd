@@ -237,10 +237,11 @@ func _build_bag(column: VBoxContainer) -> void:
 func _market_text(order: String, at_rick: bool, fish: Array[Dictionary]) -> String:
 	var lines: Array[String] = ["The dome trader buys fish by phone."]
 	if at_rick:
-		lines[0] = "Rick buys here and pays %s %% of the price for river fish." % SP811.integer(int(DataManager.get_number(Fishing.TABLE, "market/rick_pct", 100.0)))
+		lines[0] = "Rick pays %s %% for river fish here. Legendary fish get the usual price." % SP811.integer(int(DataManager.get_number(Fishing.TABLE, "market/rick_pct", 100.0)))
 	if order != "":
 		lines.append("Wanted today: %s, at %s %% of the price." % [Fishing.species(order).get("name", order), SP811.integer(int(DataManager.get_number(Fishing.TABLE, "market/order_pct", 100.0)))])
-	lines.append("Each fish of a kind you sell lowers the price of the next one until dawn.")
+	var rates: Array = DataManager.get_value(Fishing.TABLE, "market/repeat_pct", [])
+	lines.append("The more of one kind you sell, the lower your rate, down to %s %%. It resets at dawn." % SP811.integer(Fishing.repeat_pct(rates.size() - 1)))
 	if fish.any(func(row: Dictionary) -> bool: return Fishing.sold_key(row["species"]) == "pucker"):
 		lines.append("All Pucker Lake fish share one sales count for the day.")
 	return "\n".join(lines)

@@ -294,6 +294,12 @@ func test_keys_that_can_not_be_used() -> String:
 
 func test_number_keys_may_be_used_and_say_what_else_they_do() -> String:
 	return await _safely(func() -> String:
+		for code: Key in [KEY_4, KEY_5, KEY_9]:
+			var note: String = "Keys 1 to 4 also pick numbered replies." if code == KEY_4 else ""
+			var physical: InputEventKey = _press(code)
+			physical.keycode = KEY_NONE
+			if KeyBindings.note_for(_press(code)) != note or KeyBindings.note_for(physical) != note:
+				return "The talk note disagrees with reply key %d." % code
 		if KeyBindings.note_for(_press(KEY_3)) != KeyBindings.NUMBER_NOTE or KeyBindings.note_for(_press(KEY_G)) != "":
 			return "Only the number keys get the number note."
 		return "" if "Shift" in KeyBindings.note_for(_press(KEY_SHIFT)) and KeyBindings.note_for(_press(KEY_R)) == "" else "Shift must say what else it does, and R does nothing else: furniture turns with build_rotate.")
@@ -327,6 +333,28 @@ func test_nobody_can_lock_themselves_out() -> String:
 
 
 # --- The pad ------------------------------------------------------------------
+
+func test_numbered_pad_offers_keep_their_own_number_after_loading() -> String:
+	return await _safely(func() -> String:
+		for group: Dictionary in ControlsGuideUI.GROUPS:
+			for line: Dictionary in group.lines:
+				if not line.has("actions"):
+					continue
+				for slot: int in [0, 1]:
+					KeyBindings.forget()
+					var action: StringName = line.actions[slot]
+					if _give(action, _pad(JOY_BUTTON_B), Kind.PAD) != "set":
+						return "Could not give B to " + action
+					KeyBindings.forget()
+					GameSettings.reset()
+					KeyBindings.load_saved()
+					if ControlsGuideUI.pad_text(line) != String(action).right(1) + ": B":
+						return "Wrong offer number for " + action
+					for choice: StringName in line.actions:
+						if _does(_pad(JOY_BUTTON_B), choice) != (choice == action):
+							return "B picked the wrong offer."
+		return "")
+
 
 func test_the_pad_rules() -> String:
 	return await _safely(func() -> String:
@@ -459,11 +487,40 @@ func test_the_prompt_the_guide_and_the_menu_show_the_new_key() -> String:
 			return "The guide's line about the actions menu must name Home."
 		if not "1 Delete 3" in text:
 			return "A run with a changed key must list every key."
+		if not text.contains("Bram's standards 1 to 9. Press twice while the offer is visible."):
+			return "The two presses need a visible offer."
 		if not "2: B" in text:
 			return "The guide must show the button assigned to the second standard."
 		if not "1 3 4 5 6 / wheel" in text or "1 to 6 / wheel" in text:
 			return "The toolbar hint must skip 2 after the second standard changes."
 		return "")
+
+
+func test_first_days_uses_this_players_dig_till_and_menu_keys() -> String:
+	return await _safely(func() -> String:
+		_give(&"rover_dig", _press(KEY_INSERT))
+		_give(&"rover_till", _press(KEY_DELETE))
+		_give(&"open_actions", _press(KEY_HOME))
+		var before: String = GameState.local_player_id
+		var job: int = GameState.tractor_job
+		var seen_path: String = QuickStart.path
+		QuickStart.path = "user://test_key_bindings_first_days.cfg"
+		var issue: String = ""
+		GameState.tractor_job = GameState.TRACTOR_JOB_WALK
+		for who: String in [GameState.HOST_PLAYER_ID, "player_2", GameState.HOST_PLAYER_ID]:
+			GameState.local_player_id = who
+			var sheet := _add(QuickStart.new()) as QuickStart
+			var first: String = "Fit the drive coupling and get in the tractor. Dig" if who == GameState.HOST_PLAYER_ID and GameState.tractor_locked() else "In your tractor, dig"
+			if sheet._lines[2].text != first + " [Insert]. Till, sow and harvest [Delete]." or not sheet._lines[5].text.begins_with("Open Home, choose PHONE: TURN PAGES"):
+				issue = "Wrong guide for %s: %s" % [who, sheet._lines[2].text]
+			sheet.free()
+			if who == "player_2":
+				GameState.tractor_job = GameState.TRACTOR_JOB_DONE
+		GameState.local_player_id = before
+		GameState.tractor_job = job
+		DirAccess.remove_absolute(QuickStart.path)
+		QuickStart.path = seen_path
+		return issue)
 
 
 func test_screens_that_wrote_a_key_down_are_told() -> String:

@@ -241,6 +241,7 @@ func _sheet(layer: CanvasLayer) -> String:
 	var other := Control.new()
 	other.add_to_group(QuestsUI.MODAL_GROUP)
 	layer.add_child(other)
+	GameState.tractor_job = GameState.TRACTOR_JOB_WALK
 	QuickStart.offer_next = true
 	var guide := ControlsGuideUI.new()
 	layer.add_child(guide)
@@ -257,12 +258,14 @@ func _sheet(layer: CanvasLayer) -> String:
 	var sheet := layer.get_child(-1) as QuickStart
 	if not QuickStart.seen() or sheet == null or not sheet._close.has_focus():
 		return "No first sheet on foot."
-	if sheet._lines.size() != 6 or not sheet._lines[5].text.contains(Controls.prompt(&"phone_toggle")) or Text.new()._outside(sheet) != "":
-		return "The sheet did not fit or use the phone binding."
+	var menu: String = ActionsMenuUI.CHORD_TEXT if Controls.shown_pad() else Controls.prompt(&"open_actions")
+	if sheet._lines.size() != 6 or sheet._lines[5].text != "Open %s, choose PHONE: TURN PAGES, then go to TASKS for WHAT NOW?" % menu \
+			or Text.new()._outside(sheet) != "":
+		return "The sheet did not fit or name the actions menu."
 	if not sheet._lines[2].text.contains(Controls.prompt(&"rover_dig")) or not sheet._lines[4].text.contains(EndDayPage.TITLE):
 		return "The sheet lost the dig key or the bedtime menu entry."
 	var field: String = sheet._lines[2].text
-	if not field.begins_with("Fix the tractor first. From the seat, dig") or field.find("sow") < field.find("dig") \
+	if not field.begins_with("Fit the drive coupling and get in the tractor. Dig") or field.find("sow") < field.find("dig") \
 			or not field.contains(Controls.prompt(&"rover_till")):
 		return "Explain the repair and the seat before the field keys: " + field
 	var book: RefCounted = preload("res://tests/test_handbook.gd").new()
@@ -278,12 +281,16 @@ func _sheet(layer: CanvasLayer) -> String:
 	if layer.get_child_count() != 1:
 		return "The sheet opened twice."
 	for pad: bool in [true, false]:
+		GameState.local_player_id = GUEST if pad else HOST
+		GameState.tractor_job = GameState.TRACTOR_JOB_WALK if pad else GameState.TRACTOR_JOB_DONE
 		guide.open()
 		(guide._buttons.get_child(1) as Button).pressed.emit()
 		await world._frames(4)
 		sheet = layer.get_child(-1) as QuickStart
 		if sheet == null or guide.visible:
 			return "No sheet from the controls."
+		if not sheet._lines[2].text.begins_with("In your tractor, dig"):
+			return "A guest or a driver was sent for a coupling."
 		if pad:
 			layer.get_viewport().push_input(book._pad(JOY_BUTTON_B))
 		else:
@@ -320,6 +327,37 @@ func _farm_phone(body: Callable, factor: float = 1.0) -> String:
 			keys._free(hud)
 		SaveGame.restore(saved)
 		return out if out is String else "The test stopped early.")
+
+
+func test_first_days_menu_route_focuses_tasks_from_either_phone_state() -> String:
+	return await _farm_phone(func(keys: Phone, hud: FieldPhoneHUD) -> String:
+		GameSettings.set_reduced_effects(true)
+		var menu := ActionsMenuUI.new([&"install_spool"] as Array[StringName])
+		hud.get_parent().add_child(menu)
+		var problem: String = ""
+		var local: String = GameState.local_player_id
+		for away: bool in [false, true]:
+			GameState.local_player_id = GUEST if away else HOST
+			if GameSettings.put_away() != away:
+				GameSettings.toggle_phone()
+			await keys._wait()
+			menu.open()
+			await keys._wait()
+			menu._pick(ActionsMenuUI.PHONE_PAGES)
+			await keys._wait()
+			if keys._focus(hud) != hud._page_buttons[0]:
+				problem = "Turn pages should focus DRIVE."
+			keys._key(hud, KEY_RIGHT)
+			await keys._wait()
+			if hud.current_page() != FieldPhoneHUD.Page.TASKS or keys._focus(hud) != hud._page_buttons[1]:
+				problem = "Right should focus TASKS."
+			keys._key(hud, KEY_LEFT)
+			await keys._wait()
+			keys._key(hud, KEY_ESCAPE)
+			await keys._wait()
+		GameState.local_player_id = local
+		menu.free()
+		return problem)
 
 
 func _tick(hud: FieldPhoneHUD) -> void:

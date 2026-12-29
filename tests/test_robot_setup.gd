@@ -207,7 +207,7 @@ func test_torque_practice_watching_and_reveal() -> String:
 		MinigameSettings._keep("practiced", [])
 		(ui._find_row(ID + " joints") as Button).pressed.emit()
 		var page: Page = ui._setup
-		if page == null or page.proceed.has_focus() or not "robot's grade for good" in page.line.text or not "Standard" in page.line.text:
+		if page == null or page.proceed.has_focus() or not "First setup grades your robot. Skip for Standard. Below the top grade you can pay for one retry." in page.line.text or not "Standard" in page.line.text:
 			return "No warning or unsafe focus."
 		page.proceed.pressed.emit()
 		var game: TorqueToSpec = page.game as TorqueToSpec
@@ -263,7 +263,7 @@ func test_setup_round_hint_tooltip_result_and_skip() -> String:
 			var game: TorqueToSpec = page.game as TorqueToSpec
 			if game == null or not game.is_playing() or game.practice:
 				return "No real round."
-			var said: String = Page.PAID_SKIP if paid else Page.FIRST_SKIP
+			var said: String = Page.PAID_SKIP if paid else "Esc/Skip gives Standard."
 			if not said in game._hint_label.text or game._skip_button.tooltip_text != said or "Bram" in game._hint_label.text + game._skip_button.tooltip_text:
 				return "Wrong skip words. " + game._hint_label.text
 			game._score = 98
@@ -578,11 +578,15 @@ func test_price_focus_paid_hint_and_largest_text() -> String:
 					return "Missing price or charged before confirmation."
 				page.proceed.pressed.emit()
 				page.proceed.pressed.emit()
+				if page.proceed.text != "Use up retry and keep grade" or not page.line.text.begins_with("Skip uses your only retry."):
+					return "The card must warn before the first skip."
 				if GameState.credits != before - price or page.proceed.has_focus() or GameState.robots[ID].overhaul != "pending":
 					return "A double tap spent the paid try."
 			else:
-				if GameState.credits < before and not "paid" in page.line.text:
-					return "Lost paid hint."
+				if GameState.credits < before:
+					if GameState.robots[ID].overhaul != "pending" or page.proceed.text != "Use up retry and keep grade" \
+							or page.line.text != "Skip uses your only retry. Close and turn games on to try for a better grade.":
+						return "Lost the paid retry or its warning."
 				page.proceed.pressed.emit()
 				await size._frames()
 				if not "Standard" in page.line.text or page.line.get_visible_line_count() != page.line.get_line_count() or size._outside(page) != "":
@@ -591,4 +595,11 @@ func test_price_focus_paid_hint_and_largest_text() -> String:
 			first = false
 		if ui._find_row(ID + " joints") != null:
 			return "Offered a third setup."
+		var copy: Farm = Farm.new()
+		copy.build_registry()
+		var issue: String = copy.farm_from_dict(GameState.farm_to_dict())
+		var kept: bool = issue == "" and copy.robot_grade(ID) == "Standard" and copy.robots[ID].overhaul == "used"
+		copy.free()
+		if not kept:
+			return "Skipping must save Standard and spend the retry. " + issue
 		return "" if ui._close_button.has_focus() else "With no joints button left, focus should go to CLOSE.")

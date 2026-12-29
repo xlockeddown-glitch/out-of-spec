@@ -469,6 +469,8 @@ func test_switching_is_refused_behind_a_screen_while_typing_and_with_a_held_stic
 		problems.append("a held key repeated")
 	var changed: Dictionary = KeyBindings._changes[KeyBindings.Kind.KEY]
 	changed[ActionsMenuUI.BUY_ACTIONS[2]] = true
+	if FarmToolbar.pick_hint(1, 6) != "1 2 4 5 6 / wheel":
+		problems.append("the guide kept the inactive digit")
 	if bar.switch(_key(KEY_3), world, false) or not bar.switch(_key(KEY_2), world, false):
 		problems.append("a rebound buy key still picked a slot")
 	changed.erase(ActionsMenuUI.BUY_ACTIONS[2])

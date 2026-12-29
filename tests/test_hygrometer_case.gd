@@ -65,6 +65,9 @@ func test_it_opens_when_greenhouse_four_is_done_and_not_before() -> String:
 			return "Started is not done."
 		moved_in(farm)
 		farm.hygro_quests()
+		var offer: String = "LIN: New quest, What the Hygrometer Said. I have stayed out of Greenhouse Four for two years. An old hygrometer is behind the loose panel. I will wait here."
+		if not "\n".join(farm.phone_log).contains(offer):
+			return "Missing Lin's offer."
 		return "" if farm.hygro_stage == "ready" and farm.quest_state.has("what_the_hygrometer_said") else "Done should open it.")
 
 
@@ -222,6 +225,8 @@ func test_all_the_way_with_wrong_answers() -> String:
 			return "The quest should be done: %s" % quest
 		if HygrometerCase.line("kestrel_phone") not in farm.phone_log:
 			return "Kestrel gets a copy."
+		if not farm.phone_log.has("LIN: I read it twice. Once standing, once seated in the greenhouse. I owe several apologies. Some have eight legs."):
+			return "Missing Lin's verdict."
 		if NpcMoods.bond(farm, "lin", farm.local_player_id).friendship <= trust:
 			return "Dr. Lin trusts you more."
 		return "" if farm.credits == credits and farm.lab_xp > xp else "It pays lab XP and no credits.")
@@ -391,6 +396,25 @@ func test_a_guest_is_sent_nothing_of_the_secret() -> String:
 		var said: Dictionary = farm.hygro_cause("high")
 		FarmCommands.guest = false
 		return "" if drawn.is_empty() and farm.hygro_secret.is_empty() and not said.ok else "A guest must not draw or judge alone.")
+
+
+func test_lins_quest_speech_has_no_contractions() -> String:
+	var contraction := RegEx.new()
+	contraction.compile("(?i)(n['’]t|['’](m|re|ve|ll|d)|(?:it|that|there|here|he|she|what|who|how|let)['’]s)\\b")
+	for quest: Dictionary in QuestEngine.quests():
+		if quest.get("giver") != "lin":
+			continue
+		var speech: Array = [quest.get("offer_line", ""), quest.get(QuestEngine.OFFER_LINE_AHEAD, ""),
+			quest.get("rewards", {}).get("phone", ""), quest.get(QuestEngine.JOB_AGAIN_LINE, "")]
+		for ending: Dictionary in quest.get("endings", []):
+			speech.append(ending.get("phone", ""))
+		for step: Dictionary in quest.steps:
+			speech.append(step.get(QuestEngine.MINIGAME_LINE, ""))
+		for path: String in speech:
+			var line: String = QuestEngine.phone_line(path)
+			if contraction.search(line) != null:
+				return "Lin used a contraction in %s: %s" % [quest.id, line]
+	return ""
 
 
 func test_every_line_is_there() -> String:

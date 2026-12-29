@@ -107,7 +107,7 @@ const GROUPS: Array[Dictionary] = [
 		{ "verb": "Dip the tank (on foot beside a rover)", "action": &"dip_fuel_tank" },
 		{ "verb": "Calibrate fuel gauge (after a dip)", "action": &"calibrate_fuel_gauge" },
 		{ "verb": "Wheel service (bay), setup (on foot)", "action": &"wheel_service" },
-		{ "verb": "Buy Bram's standards 1 to 9 (press twice)", "actions": [
+		{ "verb": "Bram's standards 1 to 9. Press twice while the offer is visible.", "actions": [
 			&"buy_1", &"buy_2", &"buy_3", &"buy_4", &"buy_5", &"buy_6", &"buy_7", &"buy_8", &"buy_9"] },
 	] },
 	{ "title": "PHONE", "lines": [
@@ -397,7 +397,7 @@ func _refresh() -> void:
 		for entry: Dictionary in group["lines"]:
 			_rows.add_child(_line(entry["verb"], key_text(entry), pad_text(entry), TEXT, 18))
 			if entry.get("action") == &"walk_run" and group.title == "ON FOOT":
-				_rows.add_child(_line("Board or scooter: pick it on the toolbar, then use it", FarmToolbar.pick_hint(7, 9), "RS left or right", TEXT, 18))
+				_rows.add_child(_line("Pick a board or scooter, then use it", FarmToolbar.ride_hint(), "RS left or right", TEXT, 18))
 			# The toolbar shares the bay numbers. It has no separate binding to change.
 			if entry.get("action") == &"interact" and group.title == "DRIVING":
 				_rows.add_child(_line("Pick a farm tool (or click its slot)", FarmToolbar.pick_hint(1, 6), "RS left or right", TEXT, 18))

@@ -80,21 +80,24 @@ func _ready() -> void:
 			DirAccess.rename_absolute(path + ".tmp", path)
 
 
+static func tractor_line() -> String:
+	var locked: bool = GameState.local_player_id == GameState.HOST_PLAYER_ID and GameState.tractor_locked()
+	var start: String = "Fit the drive coupling and get in the tractor. Dig" if locked else "In your tractor, dig"
+	return "%s [%s]. Till, sow and harvest [%s]." % [start, Controls.prompt(&"rover_dig"), Controls.prompt(&"rover_till")]
+
+
 func _refresh() -> void:
 	_pad = Controls.shown_pad()
 	_lines[0].text = "Walk with %s. Look for a sign by your feet." % Controls.move_prompt()
 	_lines[1].text = "Stand by someone and press %s to talk." % Controls.prompt(&"interact")
-	_lines[2].text = "Fix the tractor first. From the seat, dig [%s] or till, sow and harvest [%s]. The cistern waters." % [Controls.prompt(&"rover_dig"), Controls.prompt(&"rover_till")]
+	_lines[2].text = tractor_line()
 	_lines[3].text = "Check your tools at the dome bench before you trust them."
 	var menu: String = ActionsMenuUI.CHORD_TEXT if _pad else Controls.prompt(&"open_actions")
 	var sleep: String = Controls.short_prompt(&"end_day")
 	if sleep in ["", Controls.SHORT_MENU]:
 		sleep = menu + ", then " + EndDayPage.TITLE
-	var phone: String = Controls.short_prompt(&"phone_toggle")
-	if phone in ["", Controls.SHORT_MENU]:
-		phone = menu + ", then PHONE: TURN PAGES"
 	_lines[4].text = "Sleep to save. Press %s." % sleep
-	_lines[5].text = "Press %s. Find WHAT NOW? on TASKS." % phone
+	_lines[5].text = "Open %s, choose PHONE: TURN PAGES, then go to TASKS for WHAT NOW?" % menu
 	_close.text = "Close  [%s]" % Controls.prompt(&"ui_cancel")
 
 

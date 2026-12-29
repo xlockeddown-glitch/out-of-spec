@@ -201,6 +201,26 @@ func _first_job_press_does_not_accept() -> String:
 		return "" if check._asked.has([&"accept_job", [0, GameState.job_board[0].id]]) else "Second press did not act.")
 
 
+func _standard_sale(request: Array) -> String:
+	var host: Farm = Farm.new()
+	host.build_registry()
+	host.tier1_unlocked = true
+	host.lab_xp = host.xp_for_level(99)
+	host.credits = 99999
+	host.crystal_ore = 99
+	var id: String = request[1][0]
+	var before: int = host.credits
+	var price: int = host.standard_price_credits(id)
+	var guest: bool = FarmCommands.guest
+	FarmCommands.guest = false
+	var problem: String = host.buy_standard(id)
+	FarmCommands.guest = guest
+	if problem == "" and (not host.owned_standards.has(id) or host.credits != before - price):
+		problem = "The confirmed purchase should pay for one standard."
+	host.free()
+	return problem
+
+
 func _bay_and_spool_keys() -> String:
 	var check: Parity = Parity.new()
 	return check._in_scene(SceneSwitcher.FARM_SCENE, func(farm: Node) -> String:
@@ -257,6 +277,9 @@ func _bay_and_spool_keys() -> String:
 				farm._unhandled_input(check._press(action))
 				if check._asked != [[&"buy_standard", [standards[action]]]] or farm._armed_standard != "":
 					problem = "%s must then buy %s: %s" % [action, standards[action], check._asked]
+					break
+				problem = _standard_sale(check._asked[0])
+				if problem != "":
 					break
 				continue
 			# The phone is out now, so the same key does what its button does, or says why not.
