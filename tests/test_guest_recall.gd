@@ -113,6 +113,7 @@ func test_late_fade_in_after_rescue_is_evicted_without_double_billing_even_with_
 	if gs._rescue_notes.size() != 1 or _count(told, GUEST, TunnelRecall.RESCUE) != 1:
 		problems.append("Expected 1 rescue note and 1 RESCUE message: notes %d, told %s" % [gs._rescue_notes.size(), told])
 
+	beds.got_up.clear()  # arriving before the rescue got them up
 	# Guest's fade-in completes at 02:05 and reports arriving in Ice Caves depth 1,
 	# AFTER the rescue already brought the rover home.
 	var held_players: Array[String] = CoopSession.players.duplicate()

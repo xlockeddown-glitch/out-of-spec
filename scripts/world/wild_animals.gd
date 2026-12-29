@@ -179,7 +179,7 @@ func _weigh_verb(group_id: String) -> String:
 ## weighing has not yet been logged, or {} otherwise. The prompt itself shows only
 ## while the quest is active (main_farm._weigh_prompt).
 func weigh_target(player_pos: Vector3) -> Dictionary:
-	if not GameState.wildlife_survey_offered() or GameState.animal_weighed_today():
+	if _asleep or not GameState.wildlife_survey_offered() or GameState.animal_weighed_today():
 		return {}
 	var approach_min: int = int(GameState.animal_trust_rule("approach_min", 1.0))
 	var best: Dictionary = {}

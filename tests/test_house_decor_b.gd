@@ -73,7 +73,8 @@ func test_guest_request_path_and_sync() -> String:
 	var refused: Variant = await guest_cmd.request(&"move_decor", [Vector3i(3, 1, 0), Vector3i(0, 0, 3), 0, "decor_dish_stand"])
 	_fixtures._expect(problems, refused, "That floor is not built yet.")
 	_fixtures._expect(problems, host.house_state, before)
-	_fixtures._expect(problems, Fishing.fish_items(guest_state, OTHER)[0]["id"], fish_id)
+	var fish: Array[Dictionary] = Fishing.fish_items(guest_state, OTHER)
+	_fixtures._expect(problems, "" if fish.is_empty() else fish[0]["id"], fish_id)
 	_fixtures._expect(problems, host.credits, 5000 - 400 - 750 - 1200 - 80 - 65 - int(House.piece("decor_shop_chair")["price"]))
 	# The guest picks up a chair. The host replaces it before the guest confirms.
 	_fixtures._expect(problems, host.place_decor("decor_shop_chair", Vector3i.ZERO, 0, ME), "")

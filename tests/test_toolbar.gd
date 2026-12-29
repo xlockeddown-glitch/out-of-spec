@@ -235,9 +235,9 @@ func test_rebound_bay_numbers_leave_the_toolbar_and_its_hints() -> String:
 		var guide := bindings._add(ControlsGuideUI.new()) as ControlsGuideUI
 		guide.open()
 		for cell: Dictionary in guide._cells:
-			if (cell["keys"] as Label).text == "7 9 / wheel":
+			if (cell["keys"] as Label).text == FarmToolbar.ride_hint():
 				return ""
-		return "The board and scooter hint should offer 7 and 9.")
+		return "The board and scooter hint should match the toolbar.")
 
 
 func test_key_click_wheel_and_each_players_stick() -> String:

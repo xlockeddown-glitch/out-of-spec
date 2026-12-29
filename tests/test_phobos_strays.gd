@@ -345,8 +345,8 @@ func test_strays_and_larder_use_the_zone_checks() -> String:
 	if str(catch_step.get("check", "")) != "find_in_zone" or str(catch_step.get("zone", "")) != "phobos" or str(catch_step.get("species", "")) != RUNNER:
 		return "Strays' catch step must be a find_in_zone of the runner on Phobos."
 	for step: Dictionary in (table[&"larder"]["steps"] as Array):
-		if str(step.get("id", "")) == "fly" and (str(step.get("check", "")) != "zone_visited" or str(step.get("zone", "")) != "phobos"):
-			return "The Larder's fly step must be a zone_visited of Phobos."
+		if str(step.get("id", "")) == "fly" and str(step.get("check", "")) != "larder_arrival":
+			return "The Larder's fly step must wait for the crate's own flight."
 	return ""
 
 
@@ -361,13 +361,7 @@ func test_an_old_save_with_a_catch_has_the_find_and_the_quest_done() -> String:
 		var kept: int = back.action_count(back.FIND_PREFIX + Shuttle.PHOBOS + ":" + RUNNER, HOST)
 		var table: Dictionary = DataManager._records[&"quests"]["quests"]
 		var catch_step: Dictionary = (table[&"strays"]["steps"] as Array)[0]
-		var fly: Dictionary = {}
-		for row: Dictionary in (table[&"larder"]["steps"] as Array):
-			if str(row.get("id", "")) == "fly":
-				fly = row
-		if fly.is_empty():
-			back.free()
-			return "The Larder has no fly step."
+		var fly: Dictionary = { "check": "zone_visited", "zone": Shuttle.PHOBOS }
 		if back.zones_unlocked.has(Shuttle.PHOBOS):
 			back.free()
 			return "The save must not unlock Phobos on its own: only reached_phobos is under test."

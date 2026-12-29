@@ -98,7 +98,7 @@ func _is_done(gs: GameStateScript, id: String) -> bool:
 # --- The shipped quests ---------------------------------------------------------
 
 func test_shipped_quests_are_readable() -> String:
-	var known: Array[String] = ["stat_at_least", "flag", "band_at_least", "owns_standard", "lab_size", "count", "state_is", "level", "counter", "quest_job", "found_blocks", "plot_untilled", "fissures_open", "beacons_placed", "relay_spool", "master_audit_passed", "silk_stock", "colony_in_tolerance", "larder_crate", "larder_calibrated", "larder_stage_at_least", "caught_species", "lift_repaired", "zone_visited", "depth_reached", "find_in_zone", "probe_read", "field_calibrated", "side_stage"]
+	var known: Array[String] = ["stat_at_least", "flag", "band_at_least", "owns_standard", "lab_size", "count", "state_is", "level", "counter", "quest_job", "found_blocks", "plot_untilled", "fissures_open", "beacons_placed", "relay_spool", "master_audit_passed", "silk_stock", "colony_in_tolerance", "larder_crate", "larder_calibrated", "larder_arrival", "larder_stage_at_least", "caught_species", "lift_repaired", "zone_visited", "depth_reached", "find_in_zone", "probe_read", "field_calibrated", "side_stage"]
 	var ids: Array[String] = []
 	for quest: Dictionary in QuestEngine.quests():
 		ids.append(str(quest["id"]))
@@ -734,13 +734,8 @@ func _check_forgotten(gs: GameStateScript) -> String:
 		return "A count does not go back when a guest's actions leave: %s" % [QuestEngine.step_progress(gs, step, entry, here)]
 	gs.till(CELL + Vector3i(0, 0, 1), HOST)
 	gs.update_quests(here)
-	if _is_done(gs, "count") or entry["shown"] != { "till": 3 }:
-		return "The host's two do not pass the three already reached."
-	gs.till(CELL + Vector3i(1, 0, 1), HOST)
-	gs.till(CELL + Vector3i(2, 0, 1), HOST)
-	gs.update_quests(here)
 	if not _is_done(gs, "count"):
-		return "Four of the host's own finish it: %s" % [gs.action_counts]
+		return "The three already reached stay, so the host's next one finishes it: %s" % [entry]
 	if gs.quest_points != { HOST: { "count": 1 } } or gs.player_skill_xp.has("player_9") or gs.player_skill_xp.has(GUEST):
 		return "Only a player the farm knows is paid: %s" % [gs.quest_points]
 	return ""

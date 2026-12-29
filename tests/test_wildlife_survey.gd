@@ -379,10 +379,10 @@ func test_world_weigh_prompt_and_scale_prop() -> String:
 	if problem == "":
 		var hen: Node3D = wa._groups.dome_hen.animals[0].node
 		hen.position = hen_spot + Vector3.RIGHT * 12
-		if wa.weigh_target(hen.position).get("group_id") != "dome_hen":
-			problem = "A wandering hen could not be weighed."
+		if not wa.weigh_target(hen.position).is_empty() or wa.weigh_target(hen_spot).get("group_id") != "dome_hen":
+			problem = "The hen is weighed at her feeding spot, wherever she wanders."
 		wa._sleep(true)
-		if not wa.weigh_target(hen.position).is_empty():
+		if not wa.weigh_target(hen_spot).is_empty():
 			problem = "A hidden hen left a weigh prompt."
 		wa._sleep(false)
 

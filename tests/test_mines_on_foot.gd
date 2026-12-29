@@ -616,7 +616,7 @@ func _lend(who: String) -> String:
 	return commands.execute(who, &"borrow_tractor", [farm.ROVER])
 
 
-func test_guest_tills_and_digs_only_from_the_loan() -> String:
+func test_guest_tills_from_the_loan_but_a_loan_has_no_digger() -> String:
 	_start()
 	var own := farm.ensure_player_rover(FRIEND)
 	if farm.walk_tubes(HOST) != "" or _lend(FRIEND) != "":
@@ -637,9 +637,9 @@ func test_guest_tills_and_digs_only_from_the_loan() -> String:
 	var parked := MechRules.condition(farm, "rover", own)
 	var driven := MechRules.condition(farm, "rover", farm.ROVER)
 	var why: String = commands.execute(FRIEND, &"dig", [Vector3i(cell.x, 0, cell.y)])
-	if why != "" or MechRules.condition(farm, "rover", farm.ROVER) >= driven:
-		return _end("The dig must wear the borrowed tractor. " + why)
-	return _end("" if MechRules.condition(farm, "rover", own) == parked else "The empty tractor took dig wear.")
+	if why != BuiltWheels.NO_DIGGER or farm.dug.has(cell):
+		return _end("A borrowed tractor must refuse to dig: '%s'." % why)
+	return _end("" if MechRules.condition(farm, "rover", own) == parked and MechRules.condition(farm, "rover", farm.ROVER) == driven else "A refused dig wore a tractor.")
 
 
 func test_bram_shows_the_loan_grade_but_needs_our_own_wheels() -> String:

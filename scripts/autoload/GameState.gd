@@ -14123,7 +14123,8 @@ func step_autopilot(delta_s: float) -> void:
 		var obstacle := ""
 		var here := GolfCart.flat(current.origin)
 		var next := GolfCart.flat(step_result.transform.origin)
-		if Structures.blocks_route(here, next, structures, stone_pieces):
+		# Built things stop the route at once. Stone walls wait below.
+		if Structures.blocks_route(here, next, structures, {}):
 			clear_rover_route(rover_id)
 			post_phone("AUTOPILOT: The way is blocked. Route stopped.")
 			continue

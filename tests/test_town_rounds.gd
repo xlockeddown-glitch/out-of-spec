@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Tall := preload("res://tests/test_twelve_hundred_tall.gd")
 const Town := preload("res://tests/test_hullabaloo_town.gd")
 const HOME := {
 	"bunting": HullabalooHub.BUNTING_AT, "pru": HullabalooHub.PRU_AT,
@@ -258,7 +259,6 @@ func test_a_gift_and_notebook_wait_for_pru_to_be_near() -> String:
 
 
 func test_pru_needs_the_guests_own_position_for_a_gift() -> String:
-	const Tall := preload("res://tests/test_twelve_hundred_tall.gd")
 	var net := preload("res://tests/coop_farm.gd").new()
 	return net._play(func(farm: Node, guest: Node) -> String:
 		var who: String = guest.commands.state.local_player_id
@@ -276,7 +276,6 @@ func test_side_talk_at_the_stops_and_on_the_way() -> String:
 	return await Town.new()._on(_quests)
 
 func _quests(hub: HullabalooHub, _left: Array[String]) -> String:
-	const Tall := preload("res://tests/test_twelve_hundred_tall.gd")
 	Tall.offer(GameState, "festival")
 	_talk(hub, "bunting", 12.5)
 	if GameState.side_state[Tall.ID].stage != "asked":
