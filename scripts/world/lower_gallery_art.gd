@@ -14,8 +14,6 @@ const PLUM := Color("#885575")
 const LILAC := Color("#c08ba3")
 const FACE := Vector3(90, 0, 0)
 
-var _rock: TriangleMesh
-
 
 func join(root: Node3D) -> void:
 	var solid := MeshInstance3D.new()
@@ -268,16 +266,12 @@ func chimes() -> void:
 			Vector3(0.62, 1.92, 0), Vector3(0.96, 1.86, 0)], 0.118, CLAY, 8)
 	tube([Vector3(-0.94, 1.94, 0), Vector3(-0.62, 2.01, 0), Vector3(0.0, 2.05, 0),
 			Vector3(0.62, 2.01, 0), Vector3(0.94, 1.94, 0)], 0.084, SAGE, 7)
-	for i: int in 5:
-		var bx: float = (i - 2) * 0.36
-		var by: float = 2.035 - 0.06 * pow(bx / 0.94, 2.0)
-		ball(Vector3(0.11, 0.075, 0.14), BREAD if i % 2 == 0 else LINEN, Vector3(bx, by, 0), Vector3.ZERO, 4)
 	for i: int in 8:
 		var foot: Vector3 = tube_base(i)
 		var h: float = 1.8 - foot.y
 		lathe([Vector2.ZERO, Vector2(0.058, 0.01), Vector2(0.080, 0.055),
 				Vector2(0.077, h * 0.37), Vector2(0.071, h - 0.17), Vector2(0.090, h - 0.12),
-				Vector2(0.086, h - 0.072), Vector2(0.056, h - 0.05), Vector2(0.052, h + 0.02), Vector2(0, h + 0.02)],
+				Vector2(0.086, h - 0.072), Vector2(0.056, h - 0.05), Vector2(0.052, h + 0.045), Vector2(0, h + 0.045)],
 				[DEEP, ICE, ICE, PALE, ICE, LINEN, BREAD, WALNUT, BARK], foot, Vector3.ZERO, 8)
 		if i in [1, 3, 5]:
 			ring(0.076, 0.018, CLAY, foot + Vector3.UP * 0.2, Vector3.ZERO, 8)
@@ -351,18 +345,12 @@ func _bed(scooped: bool) -> void:
 			rows.push_front(cap)
 		else:
 			rows.append(cap)
-	var seat_tint: Color = LINEN if scooped else WALNUT
-	skin(rows, [BARK, PLUM, CLAY, PEACH, WALNUT, BREAD if scooped else WALNUT, seat_tint, seat_tint,
-			BREAD if scooped else WALNUT, PEACH, CLAY, PLUM, BARK, BARK], true, MATTE, false, false, true)
+	var trim: Color = BREAD if scooped else WALNUT
+	skin(rows, [BARK, PLUM, CLAY, PEACH, WALNUT, trim, LINEN if scooped else WALNUT,
+			trim, WALNUT, PEACH, CLAY, PLUM, BARK, BARK], true, MATTE, false, false, true)
 
 
-# The shared ground rolls down behind the crest and into the pit. Sample its cached
-# mesh once when packing Scenery. Extend only the roots, leaving the tips in place.
-func _seat(at: Vector3) -> float:
-	var hit: Dictionary = _rock.intersect_ray(Vector3(at.x, 8, at.z), Vector3.DOWN)
-	return hit.position.y - 0.045 if not hit.is_empty() else at.y
-
-
+# Extend only the roots, leaving the tips in place.
 func crystal(base: Vector3, axis: Vector3, width: float) -> void:
 	var foot := base
 	foot.y = minf(base.y, _seat(base))

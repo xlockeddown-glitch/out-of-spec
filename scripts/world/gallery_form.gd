@@ -11,6 +11,16 @@ const DEEP := Color("#4889b9")
 const ICE := Color("#91daf4")
 const PALE := Color("#d3edf4")
 
+var _rock: TriangleMesh
+
+
+# The shared ground rolls down behind the crest and into the pit.
+func _seat(at: Vector3) -> float:
+	if _rock == null:
+		return at.y
+	var hit: Dictionary = _rock.intersect_ray(Vector3(at.x, 8, at.z), Vector3.DOWN)
+	return hit.position.y - 0.045 if not hit.is_empty() else at.y
+
 
 func cluster(at: Vector3, mix: int) -> void:
 	if mix % 5 in [1, 4]:
@@ -50,50 +60,48 @@ func crystal(base: Vector3, axis: Vector3, width: float) -> void:
 	skin(rows, [ROCK_FOOT, DEEP_BASE, DEEP, ICE, PALE], true, MATTE, false, false, false, true)
 
 
-# Natural cave-rock pit rim with varied small crystal groups leaning gently over the hole
-# and calmer rocky stretches between them. Keeps every half-metre guarded (>0.16m, 0.55..0.99m).
+# Natural cave-rock pit rim with small crystal groups leaning gently over the hole.
 func pit_edge(at: Vector3, side: Vector2i, mix: int) -> void:
+	var area := WalkArea.get_area(LowerGallery.ID)
+	var cell := area.world_to_cell(at)
 	var out := Vector3(side.x, 0, side.y)
 	var across := out.cross(Vector3.UP)
-	# 1. Low continuous rounded cave-rock lip along the pit edge (out in [0.58, 0.97], y up to 0.25).
 	var rows: Array[PackedVector3Array] = []
 	for s: int in 7:
-		var u: float = lerpf(-0.975, 0.975, s / 6.0)
-		var end_taper: float = smoothstep(0.84, 0.975, absf(u))
+		var edge := at + out + across * ((s - 3) * 0.27)
+		var inward := -out
 		var bump: float = 0.048 * sin(mix * 3.7 + s * 1.55) + 0.025 * cos(mix * 1.9 - s * 1.1)
-		var h: float = lerpf(0.23 + bump, 0.185, end_taper)
-		var r_in: float = 0.57 + 0.03 * end_taper
-		var r_mid: float = 0.75 + 0.035 * sin(mix * 2.1 + s * 1.3)
-		var r_out: float = 0.94 + 0.025 * cos(mix * 1.7 + s * 1.1) - 0.03 * end_taper
-		var center := at + across * u
-		var row := PackedVector3Array([
-			center + out * r_out - Vector3.UP * 0.14,
-			center + out * r_out + Vector3.UP * 0.035,
-			center + out * r_mid + Vector3.UP * h,
-			center + out * r_in + Vector3.UP * (h * 0.72),
-			center + out * r_in - Vector3.UP * 0.20,
-		])
-		rows.append(row)
-	for cap_side: int in [-1, 1]:
-		var cap := PackedVector3Array()
-		var cu := at + across * (cap_side * 0.985) + out * 0.75 + Vector3.UP * 0.04
-		for _j: int in 5:
-			cap.append(cu)
-		if cap_side < 0:
-			rows.push_front(cap)
-		else:
-			rows.append(cap)
+		var end_row: bool = s == 0 or s == 6
+		if end_row:
+			# Share the full end profile. Miter corners toward the pit, leaving straight joins square.
+			var step := Vector2i(-side.y, side.x) * signi(s - 3)
+			var along := Vector3(step.x, 0, step.y)
+			edge = at + out + along
+			if area.char_at(cell + step) != WalkArea.LEDGE:
+				inward -= along
+			elif area.char_at(cell + step + side) == WalkArea.LEDGE:
+				inward += along
+		var h: float = 0.185 if end_row else 0.23 + bump
+		var outer := edge + inward * (0.06 if end_row else 0.06 - 0.025 * cos(mix * 1.7 + s * 1.1))
+		var crest := edge + inward * (0.25 if end_row else 0.25 - 0.035 * sin(mix * 2.1 + s * 1.3))
+		var inner := edge + inward * (0.40 if end_row else 0.43)
+		rows.append(PackedVector3Array([
+			outer + Vector3.UP * minf(-0.35, _seat(outer)),
+			outer + Vector3.UP * 0.035,
+			crest + Vector3.UP * h,
+			inner + Vector3.UP * (h * 0.72),
+			inner - Vector3.UP * 0.20,
+		]))
 	skin(rows, [ROCK_FOOT, ROCK_FLOOR, ROCK_RIM, ROCK_RIM, ROCK_FOOT], true, MATTE, false, false, true)
 
-	# 2. One cozy asymmetric crystal group per pit side (1 larger leaning crystal + 1-2 tiny companions),
-	# leaving calmer rocky stretches along the rest of the rim.
+	# One larger leaning crystal and one or two companions per side.
 	var group_u: float = -0.44 if (mix % 2 == 0) else 0.42
 	var specs: Array = [
 		[group_u, 0.72, 0.50, 0.14, -0.11],
-		[group_u + (0.24 if group_u < 0.0 else -0.24), 0.75, 0.34, 0.11, -0.06],
+		[group_u + (0.24 if group_u < 0.0 else -0.24), 0.75, 0.45, 0.11, -0.06],
 	]
 	if mix % 3 == 0:
-		specs.append([group_u + (-0.21 if group_u < 0.0 else 0.21), 0.74, 0.28, 0.09, -0.04])
+		specs.append([group_u + (-0.21 if group_u < 0.0 else 0.21), 0.74, 0.40, 0.09, -0.04])
 	for sp: Array in specs:
 		var u: float = sp[0]
 		var r: float = sp[1]

@@ -2,6 +2,7 @@ extends RefCounted
 
 const W := preload("res://scripts/world/winter_garden.gd")
 const G := preload("res://scripts/world/lower_gallery.gd")
+const Art := preload("res://scripts/world/lower_gallery_art.gd")
 const Garden := preload("res://scripts/world/garden_form.gd")
 const Yard := preload("res://tests/test_maybe_yard.gd")
 const P := preload("res://scripts/world/maybe_yard_props.gd")
@@ -212,6 +213,11 @@ func test_crystals() -> String:
 func test_pit_edges() -> String:
 	var area := WalkArea.get_area(G.ID)
 	var points := _gallery().get_faces()
+	var sample := Node3D.new()
+	CrawlGround.lay(sample, area, null)
+	var bank := (sample.get_node("CrawlGround") as MeshInstance3D).mesh.generate_triangle_mesh()
+	sample.free()
+	var tips: Dictionary = {}
 	for y: int in area.height():
 		for x: int in area.width():
 			var cell := Vector2i(x, y)
@@ -221,6 +227,7 @@ func test_pit_edges() -> String:
 				if area.char_at(cell + d) == WalkArea.LEDGE:
 					continue
 				var covered: Dictionary = {}
+				var seated: Dictionary = {}
 				for point: Vector3 in points:
 					var offset: Vector3 = point - area.cell_to_world(cell)
 					var out: float = offset.x * d.x + offset.z * d.y
@@ -229,10 +236,77 @@ func test_pit_edges() -> String:
 						continue
 					if out > 1:
 						return "A pit edge protrudes into another cell."
+					var span: int = mini(3, floori((along + 1) * 2))
 					if point.y > 0.16:
-						covered[floori((along + 1) * 2)] = true
+						covered[span] = true
+					if point.y > 0.31:
+						tips[point] = true
+					# Only the outer foot reaches this far toward the bank.
+					if out > 0.9 and point.y < 0:
+						var hit: Dictionary = bank.intersect_ray(Vector3(point.x, 1, point.z), Vector3.DOWN)
+						if hit.is_empty() or point.y > hit.position.y:
+							return "Pit lip floats above the bank at %s." % point
+						seated[span] = true
 				if covered.size() < 4:
 					return "A pit has an unguarded side."
+				if seated.size() < 4:
+					return "A pit edge is missing its foot."
+	# Eight pairs and two extra companions must clear even the highest crest.
+	if tips.size() != 18:
+		return "Expected 18 exposed pit crystal tips, found %d." % tips.size()
+	return ""
+
+
+func test_pit_joins() -> String:
+	var art := _gallery().generate_triangle_mesh()
+	var origin := WalkArea.get_area(G.ID).cell_to_world(Vector2i(9, 6))
+	# Probe both sides of the two straight seams and the inside turn.
+	for delta: float in [-0.005, 0.005]:
+		for at: Vector3 in [Vector3(1 + delta, 1, -0.75), Vector3(-0.75, 1, 1 + delta),
+				Vector3(0.75 + delta, 1, 0.75)]:
+			var hit: Dictionary = art.intersect_ray(origin + at, Vector3.DOWN)
+			if hit.is_empty() or hit.position.y <= 0.16:
+				return "Gap in the pit lip at %s." % at
+	return ""
+
+
+func _tinted(kit: RoundKit, tint: Color) -> PackedVector3Array:
+	var faces := PackedVector3Array()
+	for i: int in kit._points[RoundKit.MATTE].size():
+		if kit._colors[RoundKit.MATTE][i] == tint:
+			faces.append(kit._points[RoundKit.MATTE][i])
+	return faces
+
+
+func test_chimes() -> String:
+	var art := Art.new()
+	art.chimes()
+	for point: Vector3 in _tinted(art, Art.BREAD) + _tinted(art, Art.LINEN):
+		if point.y > 1.95:
+			return "Hidden trim inside the cloth crest."
+	var yoke := TriangleMesh.new()
+	yoke.create_from_faces(_tinted(art, Art.CLAY))
+	var caps := TriangleMesh.new()
+	caps.create_from_faces(_tinted(art, Art.BARK))
+	for i: int in 8:
+		var at := art.frame * (Art.tube_base(i) + Vector3.RIGHT * 0.005)
+		var wood: Dictionary = yoke.intersect_ray(Vector3(at.x, 1.75, at.z), Vector3.UP)
+		var cap: Dictionary = caps.intersect_ray(Vector3(at.x, 2, at.z), Vector3.DOWN)
+		if wood.is_empty() or cap.is_empty() or cap.position.y < wood.position.y:
+			return "Tuning tube %d hangs below the yoke." % i
+	return ""
+
+
+func test_slide_trim() -> String:
+	var art := Art.new()
+	art.slide()
+	for tint: Color in [Art.BREAD, Art.WALNUT]:
+		var trim := _tinted(art, tint)
+		if trim.is_empty():
+			return "Missing slide trim."
+		for point: Vector3 in trim:
+			if Vector3(point.x, point.y, -point.z) not in trim:
+				return "Slide lip colors differ at %s." % point
 	return ""
 
 
@@ -279,11 +353,14 @@ func test_curtain_stripes() -> String:
 			var p := ((points[order[i]] + points[order[i + 1]] + points[order[i + 2]]) / 3 - origin).rotated(Vector3.UP, -turn)
 			if absf(p.z + 0.8) > 0.16 or absf(p.x) > 0.84 or p.y < 0.35 or p.y > 1.15:
 				continue
-			var col: int = floori(p.x / (0.095 - 0.009 * (p.y - 0.1) / 1.6) + 9)
-			var stripe: int = floori(col / 2.0)
 			var pale: bool = _paint(colors[order[i]], P.CREAM)
 			if not pale and not _paint(colors[order[i]], preload("res://scripts/world/lower_gallery_room.gd").TINT[(n - 1) % 3]):
 				continue  # A counting mark, not the cloth.
+			# Triangle centers sit a third or two thirds across a column, with a little play for the sag.
+			var col: float = p.x / (0.093 - 0.008 * (p.y - 0.1) / 1.6) + 9
+			if absf(col - roundf(col * 3) / 3.0) > 0.06:
+				return "Wrong pleat spacing on curtain %d." % n
+			var stripe: int = floori(col / 2.0)
 			if pale != ((stripe % 2 == 0) != (stripe == n - 1)):
 				return "Wrong stripe %d on curtain %d." % [stripe, n]
 			seen[stripe] = true
