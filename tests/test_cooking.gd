@@ -8,6 +8,7 @@ const ME: String = "player_1"
 const GUEST: String = "player_2"
 const QUEST_RECIPE: String = "thin_air_broth"
 const HIGH_XP: int = 50000000
+const Cook: GDScript = preload("res://tests/helpers/cook.gd")
 
 
 func _state() -> GameStateScript:
@@ -133,7 +134,7 @@ func test_experiment_discovers_a_recipe_then_it_can_be_cooked() -> String:
 	_crops(gs, "lensberry", 2)
 	_crops(gs, "bubble_pods", 1)
 	var xp_before: int = gs.skill_xp("cooking")
-	var out: Dictionary = gs.experiment_dish(["lensberry", "bubble_pods", "lensberry"], ME)
+	var out: Dictionary = Cook.experiment(gs, ["lensberry", "bubble_pods", "lensberry"], ME)
 	var problem := ""
 	if str(out.get("result", "")) != "discovered":
 		problem = "Expected a discovery, got %s." % [out]
@@ -159,7 +160,7 @@ func test_experiment_failure_wastes_ingredients_names_a_silly_dish_and_pays_xp()
 	_crops(gs, "dust_turnip", 1)
 	_crops(gs, "lensberry", 1)
 	var xp_before: int = gs.skill_xp("cooking")
-	var out: Dictionary = gs.experiment_dish(["dust_turnip", "lensberry"], ME)
+	var out: Dictionary = Cook.experiment(gs, ["dust_turnip", "lensberry"], ME)
 	var problem := ""
 	if str(out.get("result", "")) != "failed":
 		problem = "Expected a failure, got %s." % [out]
@@ -178,11 +179,11 @@ func test_experiment_failure_wastes_ingredients_names_a_silly_dish_and_pays_xp()
 func test_experiment_refuses_what_you_do_not_hold_and_known_recipes_cost_nothing() -> String:
 	var gs: GameStateScript = _state()
 	var problem := ""
-	if str(gs.experiment_dish(["lensberry"], ME).get("result", "")) != "refused":
+	if str(Cook.experiment(gs, ["lensberry"], ME).get("result", "")) != "refused":
 		problem = "Experimenting with nothing in hand should be refused."
 	else:
 		_crops(gs, "biscuit_reed", 2)
-		var out: Dictionary = gs.experiment_dish(["biscuit_reed", "biscuit_reed"], ME)
+		var out: Dictionary = Cook.experiment(gs, ["biscuit_reed", "biscuit_reed"], ME)
 		if str(out.get("result", "")) != "known" or _crop_count(gs, "biscuit_reed") != 2:
 			problem = "A known recipe should say so and take nothing, got %s." % [out]
 	gs.free()
@@ -194,7 +195,7 @@ func test_experiment_refuses_non_ingredients_and_the_fish_tag_and_takes_nothing(
 	_crops(gs, "biscuit_reed", 2)
 	var problem := ""
 	for bad: Array in [["no_such_thing"], ["fish_any"], ["biscuit_reed", "fish_any"], ["biscuit_reed", "weird id"]]:
-		var out: Dictionary = gs.experiment_dish(bad, ME)
+		var out: Dictionary = Cook.experiment(gs, bad, ME)
 		if str(out.get("result", "")) != "refused" or bool(out.get("ok", true)):
 			problem = "%s should be refused, got %s." % [bad, out]
 			break
@@ -214,8 +215,8 @@ func test_experiment_on_a_recipe_you_may_not_make_refuses_and_takes_nothing() ->
 	_crops(gs, "biscuit_reed", 1)
 	var problem := ""
 	var before: int = gs.harvest_bin.size()
-	var under: Dictionary = gs.experiment_dish(["lensberry", "lensberry", "bubble_pods"], ME)
-	var card: Dictionary = gs.experiment_dish(["bubble_pods", "bubble_pods", "bubble_pods", "dust_turnip", "biscuit_reed"], ME)
+	var under: Dictionary = Cook.experiment(gs, ["lensberry", "lensberry", "bubble_pods"], ME)
+	var card: Dictionary = Cook.experiment(gs, ["bubble_pods", "bubble_pods", "bubble_pods", "dust_turnip", "biscuit_reed"], ME)
 	if str(under.get("result", "")) != "refused" or not str(under["text"]).contains("level"):
 		problem = "An under-level experiment recipe should refuse with a level hint: %s." % [under]
 	elif str(card.get("result", "")) != "refused":
@@ -224,7 +225,7 @@ func test_experiment_on_a_recipe_you_may_not_make_refuses_and_takes_nothing() ->
 		problem = "A refused experiment took ingredients or gave a dish."
 	else:
 		gs.player_skill_xp = { ME: { "cooking": HIGH_XP } }
-		var card_high: Dictionary = gs.experiment_dish(["bubble_pods", "bubble_pods", "bubble_pods", "dust_turnip", "biscuit_reed"], ME)
+		var card_high: Dictionary = Cook.experiment(gs, ["bubble_pods", "bubble_pods", "bubble_pods", "dust_turnip", "biscuit_reed"], ME)
 		if str(card_high.get("result", "")) != "refused" or not str(card_high["text"]).contains("card") or gs.harvest_bin.size() != before:
 			problem = "A card recipe at level should still need the card: %s." % [card_high]
 	gs.free()
@@ -288,7 +289,7 @@ func test_crops_owed_to_lin_are_not_cooked_and_the_reason_is_told() -> String:
 	var problem := ""
 	if Cooking.have(gs, ME, "biscuit_reed") != 0 or not Cooking.shortage(gs, ME, r).contains("Lin"):
 		problem = "An owed crop must not count, and the reason must name Lin."
-	var out: Dictionary = gs.experiment_dish(["biscuit_reed"], ME)
+	var out: Dictionary = Cook.experiment(gs, ["biscuit_reed"], ME)
 	if problem == "" and (not str(out.get("text", "")).contains("Lin") or gs.harvest_bin.size() != 1):
 		problem = "The pot must refuse an owed crop and say why: %s." % [out]
 	_crops(gs, "biscuit_reed", 1)
@@ -510,7 +511,7 @@ func test_experiment_refusal_points_to_the_quest() -> String:
 	gs.walk_collectibles = { "aquifer_moss": 1 }
 	_crops(gs, "bubble_pods", 2)
 	_crops(gs, "dust_turnip", 1)
-	var out: Dictionary = gs.experiment_dish(["aquifer_moss", "bubble_pods", "bubble_pods", "dust_turnip"], ME)
+	var out: Dictionary = Cook.experiment(gs, ["aquifer_moss", "bubble_pods", "bubble_pods", "dust_turnip"], ME)
 	var reason: String = str(out.get("text", "")).to_lower()
 	var problem := ""
 	if str(out.get("result", "")) != "refused" or not reason.contains("quest") or reason.contains("card"):

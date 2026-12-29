@@ -289,7 +289,10 @@ func test_phone_storm_badge_shows_and_hides() -> String:
 
 func test_every_phone_scene_feeds_the_badge() -> String:
 	for path: String in ["res://scripts/main_farm.gd", "res://scripts/basalt_tunnels.gd", "res://scripts/world/colony_mine.gd", "res://scripts/world/flooded_aquifer.gd", "res://scripts/world/ice_caves.gd", "res://scripts/world/olympus_hub.gd", "res://scripts/world/polar_hub.gd", "res://scripts/world/valles_hub.gd"]:
-		if not FileAccess.get_file_as_string(path).contains("set_storm_badge(StormForecast.badge_now())"):
+		var code: String = FileAccess.get_file_as_string(path)
+		# The trip zones feed it through the pass they share with the Lava Tubes (checked first here).
+		var shared: bool = code.contains('extends "res://scripts/basalt_tunnels.gd"') and code.contains("_process_zone(")
+		if not shared and not code.contains("set_storm_badge(StormForecast.badge_now())"):
 			return "%s does not feed the phone's storm badge" % path
 	return ""
 

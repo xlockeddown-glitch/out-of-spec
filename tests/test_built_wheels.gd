@@ -210,6 +210,8 @@ func test_page_by_mouse_key_and_pad() -> String:
 		for button: Button in ui.rows.find_children("*", "Button", true, false):
 			if button.get_meta(PadPlace.KEY) == "bench":
 				button.grab_focus()
+				# Enter only presses a row already in sight, so let the sheet scroll to it.
+				await ui.get_tree().process_frame
 				ui._input(keys._key(KEY_ENTER))
 				break
 		if ui.page != BramStallUI.WORKBENCH or not ui.message.has_focus():
