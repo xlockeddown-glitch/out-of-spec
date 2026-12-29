@@ -2,7 +2,7 @@
 # can be run too: tools/ci_try.sh <ref> <test list>.
 name: Full tests
 # A run that tests chosen files or another commit says so in its title.
-run-name: ${{ (inputs.tests || inputs.ref) && format('Chosen tests {0} at {1}', inputs.tests || 'all', inputs.ref || github.ref_name) || github.event.head_commit.message || format('Full tests at {0}', github.ref_name) }}
+run-name: ${{ (inputs.tests || inputs.ref) && format('Chosen tests {0} at {1}', inputs.tests || 'all', inputs.ref || github.ref_name) || '' }}
 
 on:
   push:
