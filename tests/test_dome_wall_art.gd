@@ -341,3 +341,31 @@ func test_keepsakes_and_full_shelf() -> String:
 	shelf.free()
 	again.free()
 	return ", ".join(_bad)
+
+
+## From the room's own camera, no rib of the vault stands before the keepsakes.
+func test_keepsake_shelf_clear_of_the_ribs() -> String:
+	var dome: Node = (load("res://scenes/dome_interior.tscn") as PackedScene).instantiate()
+	(Engine.get_main_loop() as SceneTree).root.add_child(dome)
+	var lens: Vector3 = (dome.get_node("Camera3D") as Camera3D).global_position
+	var item := dome.get_node("KeepsakeShelf") as Node3D
+	var problem: String = ""
+	for corner: int in 8:
+		var box := AABB(Vector3(-0.8, -0.12, -0.15), Vector3(1.6, 0.19, 0.3))
+		var at: Vector3 = item.global_transform * box.get_endpoint(corner)
+		if at.z < -3.8:
+			problem = "Sunk in the back wall at %s." % at
+		for rib: float in [-4.0, -2.0, 0.0, 2.0, 4.0]:
+			var seen: Vector3 = lens.lerp(at, minf((lens.z - rib) / (lens.z - at.z), 1.0))
+			# The ribs' inner line is an ellipse, 6.7 m by 5.2 m.
+			if absf(seen.x) > 6.7 * sqrt(1.0 - pow(minf(seen.y / 5.2, 1.0), 2.0)) - 0.05:
+				problem = "Behind the rib at z %.0f: %s." % [rib, at]
+	# On the wall it keeps its own place, whichever of its neighbours are up.
+	var mine := Rect2(item.position.x - 0.8 * item.scale.x, item.position.y - 0.12 * item.scale.y, 1.6 * item.scale.x, 0.19 * item.scale.y)
+	var cell := dome.get_node("TriplePointCell") as Node3D
+	var meter := dome.get_node("HygrometerPanel") as Node3D
+	if mine.intersects(Rect2(cell.position.x - 0.375, cell.position.y - 0.39, 0.75, 0.55)) \
+			or mine.intersects(Rect2(meter.position.x - 0.35, meter.position.y - 0.29, 0.7, 0.58)):
+		problem = "The shelf runs into the cell or the loose panel."
+	dome.free()
+	return problem

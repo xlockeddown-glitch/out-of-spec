@@ -142,7 +142,10 @@ static func cover(k: RoundKit) -> void:
 
 static func meter(k: RoundKit) -> void:
 	for s: int in [-1, 1]:
-		k.tube(RoundKit.curve([Vector3(0.24 * s, -0.212, 0.009), Vector3(0.22 * s, -0.13, 0.062),
+		# Each wire ends inside a screw block on the back plate.
+		k.box(Vector3(0.058, 0.066, 0.036), BARK, Vector3(0.24 * s, -0.199, 0.027), Vector3.ZERO, 0.01, 0.008)
+		_screw(k, Vector3(0.24 * s, -0.205, 0.046), 0.018)
+		k.tube(RoundKit.curve([Vector3(0.24 * s, -0.176, 0.03), Vector3(0.228 * s, -0.115, 0.06),
 			Vector3(0.206 * s, -0.014 * s, 0.082), Vector3(0.14 * s, 0.016, 0.078)], 3),
 			0.014, HONEY if s > 0 else CEDAR, 7)
 	_screw(k, Vector3(0.246, 0.174, 0.023), 0.02)
@@ -162,15 +165,13 @@ static func meter(k: RoundKit) -> void:
 	k.can(0.021, 0.018, 0.018, BRASS, pivot - Vector3.BACK * 0.007, FACE, 12)
 
 
+## The old calibration sticker, flat on the back plate under the dial.
 static func sticker(k: RoundKit) -> void:
-	var rows: Array[PackedVector3Array] = []
-	for p: Vector2 in [Vector2(0.133, 0.14), Vector2(0.159, 0.145), Vector2(0.18, 0.129),
-			Vector2(0.186, 0.104), Vector2(0.178, 0.072)]:
-		var row := PackedVector3Array()
-		for j: int in 6:
-			row.append(DIAL + Vector3.BACK * p.y + Vector3.RIGHT.rotated(Vector3.BACK, -1.21 + j * 0.134) * p.x)
-		rows.append(row)
-	k.skin(rows, [CREAM, SAGE, CREAM, HONEY], false, RoundKit.MATTE, false, true)
+	k.frame = RoundKit.pose(Vector3(0, -0.196, 0.016), Vector3(0, 0, -4))
+	k.box(Vector3(0.15, 0.006, 0.062), CREAM, Vector3.ZERO, FACE, 0.01, 0.002)
+	k.box(Vector3(0.138, 0.004, 0.016), HONEY, Vector3(0, 0.018, 0.003), FACE, 0.004, 0.001)
+	for y: float in [-0.001, -0.016]:
+		k.rod(Vector3(-0.055, y, 0.003), Vector3(0.05 if y > -0.01 else 0.015, y, 0.003), 0.003, INK, 5)
 
 
 static func tag(k: RoundKit) -> void:
