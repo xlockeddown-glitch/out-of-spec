@@ -494,7 +494,7 @@ func test_the_prompt_the_guide_and_the_menu_show_the_new_key() -> String:
 			return "A run with a changed key must list every key."
 		if not text.contains("Bram's standards 1 to 9. Press twice while the offer is visible."):
 			return "The two presses need a visible offer."
-		if not "2: B" in text:
+		if not "B for 2" in text:
 			return "The guide must show the button assigned to the second standard."
 		if not "1 3 4 5 6 / wheel" in text or "1 to 6 / wheel" in text:
 			return "The toolbar hint must skip 2 after the second standard changes."

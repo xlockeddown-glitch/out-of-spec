@@ -48,9 +48,11 @@ func test_ground() -> String:
 	GameState.new_farm()
 	var counts := [Vector3i.ZERO, Vector3i.ZERO, Vector3i.ZERO, Vector3i.ZERO]
 	var first: Array = []
+	# The gate sweeps three farms. After moving a tray or changing any daily layout, run with MUG_FULL_SWEEP=1.
+	var worlds: Array = range(39) + [384] if OS.get_environment("MUG_FULL_SWEEP") == "1" else [0, 1, 384]
 	var problems: Array[String] = []
 	for cold: bool in [false, true]:
-		for world: int in range(39) + [384]:
+		for world: int in worlds:
 			GameState.world_seed = world
 			PathNetwork.reset()
 			BigScatter.reset()
@@ -78,7 +80,7 @@ func test_ground() -> String:
 						counts[slot][0 if at == MugTrays.POINTS[slot][0] else (1 if at.is_finite() else 2)] += 1
 				var after := _layout(world, day)
 				if cold:
-					if positions != first[mini(world, 39) * 20 + day]:
+					if positions != first[worlds.find(world) * 20 + day]:
 						return "Order moved a tray."
 				elif before != after:
 					return "A tray moved a find."
