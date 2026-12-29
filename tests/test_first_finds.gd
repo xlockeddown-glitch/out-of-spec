@@ -138,6 +138,18 @@ func _fish_pie(gs: Farm, _commands: Commands) -> String:
 	return "" if _open(gs).is_empty() else "A cooked fish left the lesson open."
 
 
+func test_a_friends_higher_tray_leaves_room_for_the_tin_lesson() -> String:
+	return _run(func(gs: Farm, _commands: Commands) -> String:
+		gs.add_skill_xp(GUEST, "hydroponics", gs.xp_for_level(8))
+		if gs.hydro_plant(1, "hydro_greens", GUEST) != "":
+			return "A friend could not plant the second tray."
+		gs.walk_collectibles.assign({"pond_cress": 1, "seed_stock": 1, "nutrient_pack": 1})
+		gs.add_skill_xp(HOST, "hydroponics", gs.xp_for_level(6))
+		gs._count_quest_action(HOST, "forage_tin")
+		gs.offer_first(HOST)
+		return "" if _open(gs) == ["first_tin"] else "The first tray is free for a spice crop.")
+
+
 func test_order_days_level_and_already_used() -> String:
 	return _run(_pace)
 
@@ -257,6 +269,22 @@ func _guest(gs: Farm, commands: Commands) -> String:
 		return "A guest finish paid the host."
 	if host_lines.size() != 3 or not host_lines.back().contains("done") or not gs.phone_log.back().begins_with("NEW THINGS:"):
 		return "The guest's finish should be one line in the shared phone log."
+	var guest := Farm.new()
+	guest.local_player_id = GUEST
+	guest.phone_count = gs.phone_count
+	guest.phone_log.assign(gs.phone_log)
+	var guest_lines: Array[String] = []
+	guest.phone_message.connect(func(line: String) -> void:
+		if line.begins_with("NEW THINGS:"):
+			guest_lines.append(line))
+	FarmSync._show_news(guest, {"phone_count": 0}, {})
+	guest.free()
+	if guest_lines != host_lines:
+		return "The guest should hear the same pickup and reward lines."
+	var name := CoopUI.player_name(GUEST, gs)
+	for line: String in [host_lines.front(), host_lines.back()]:
+		if not line.contains(name):
+			return "The shared offer and reward should name the guest: " + line
 	gs._collect_forage("dew_0", GUEST)
 	if commands.execute(GUEST, &"skip_first", ["first_stone"]) == "" or commands.execute(GUEST, &"skip_first", ["first_dew"]) != "":
 		return "The host must accept only the sender's open card."

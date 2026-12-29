@@ -74,13 +74,19 @@ func refresh(terrain_changed: bool = false) -> void:
 		var rot := int(rec.get("rot", 0))
 		var wear := int(rec.get("wear", 0))
 		var sig := "%s|%d|%d" % [kind, rot, wear]
-		# A showpiece stands on its highest ground and sinks by the fall, so after a dig it is rebuilt.
-		var rebuild: bool = terrain_changed and Showpieces.has_kind(kind)
-		if _shown.get(origin, "") == sig and _nodes.has(origin) and not rebuild:
-			if terrain_changed:
-				var node: Node3D = _nodes[origin]
-				node.position.y = Terrain.height(Vector2(node.position.x, node.position.z), GameState.dug) + Structures.height_of(kind) * 0.5
-			continue
+		if _shown.get(origin, "") == sig and _nodes.has(origin):
+			if not terrain_changed:
+				continue
+			var node: Node3D = _nodes[origin]
+			var half := Structures.height_of(kind) * 0.5
+			if not Showpieces.has_kind(kind):
+				node.position.y = Terrain.height(Vector2(node.position.x, node.position.z), GameState.dug) + half
+				continue
+			# Only a change to the footing needs a new model and collision box.
+			var fall := _low_and_high(origin, Structures.footprint_size(kind, rot))
+			var model: ShowpieceModel = node.get_node("Showpiece")
+			if is_equal_approx(node.position.y, fall.y + half) and is_equal_approx(model.sink_m, fall.y - fall.x):
+				continue
 		_drop(origin)
 		var built: Node3D = _build(origin, kind, rot, wear, false, true)
 		if built == null:

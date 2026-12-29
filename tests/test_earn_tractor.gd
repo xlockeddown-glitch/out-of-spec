@@ -365,14 +365,14 @@ func test_save_load_at_board_keeps_the_host_on_foot_and_boarding_finishes() -> S
 			return "A BOARD load is at step %d." % GameState.tractor_job
 		if not CoopWalkers.is_out(HOST):
 			return "A BOARD load must put the host on foot beside the tractor."
-		var said_before: int = GameState.phone_log.count(GameState.tractor_controls_line())
+		var said_before: int = GameState.phone_log.count(GameState.TRACTOR_BOARDED_LINE)
 		var boarding: String = GameState.get_into_rover(HOST)
 		if boarding != "":
 			return "Boarding after a BOARD load gave '%s'." % boarding
 		if GameState.tractor_job != GameState.TRACTOR_JOB_DONE or CoopWalkers.is_out(HOST):
 			return "Boarding after a BOARD load must finish the job, at %d." % GameState.tractor_job
-		if GameState.phone_log.count(GameState.tractor_controls_line()) != said_before + 1:
-			return "Boarding must post the controls line once."
+		if GameState.phone_log.count(GameState.TRACTOR_BOARDED_LINE) != said_before + 1:
+			return "Boarding must post the shared line once."
 		return ""
 	)
 
@@ -527,11 +527,14 @@ func test_a_guest_joining_mid_job_follows_the_step_to_done() -> String:
 			elif not GameState.TRACTOR_JOB_FIT in heard:
 				problem = "The guest's tractor_job_changed was not emitted: %s." % [heard]
 		if problem == "":
-			state.tractor_job = GameState.TRACTOR_JOB_DONE
+			state.tractor_job = GameState.TRACTOR_JOB_BOARD
+			state.tractor_boarded(HOST)
 			host_sync.send_farm()
 			_until(func() -> bool: return gstate.tractor_job == GameState.TRACTOR_JOB_DONE)
 			if gstate.tractor_job != GameState.TRACTOR_JOB_DONE or not QuestLog.tractor_job_card(gstate, GUEST).is_empty():
 				problem = "DONE must reach the guest and clear its card (step %d)." % gstate.tractor_job
+			elif GameState.TRACTOR_BOARDED_LINE not in gstate.phone_log or gstate.phone_log.any(func(line: String) -> bool: return line.begins_with(GameState.TRACTOR_CONTROLS_START)):
+				problem = "The guest should hear about the tractor without the host's controls."
 			elif gstate.rover_for(GUEST) != GUEST_ROVER or gstate.tractor_lock_for(GUEST) != "":
 				problem = "The guest lost its own rover at DONE."
 	problem = _finish(problem)

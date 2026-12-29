@@ -306,7 +306,7 @@ func start(with_session: Node, with_farm: Node, with_rovers: Node) -> void:
 	# Slice 336: after the forget above, a farm whose tractor job is unfinished
 	# puts its host back on foot beside the parked rover.
 	farm.farm_loaded.connect(stand_host_for_tractor)
-	# The rover is in another scene, and everyone with it [ASSUMPTION].
+	_was_lent = farm.rover_lent
 	farm.rover_place_changed.connect(_on_rover_place)
 	# A load emits rover_place_changed after farm_loaded, which clears walkers:
 	# stand the host again after it (never when that rover is away).
@@ -544,12 +544,12 @@ func _show_find(who: String, room: String, id: String, phase: String, mode: int)
 	gathering[who] = {"phase": phase, "find": find, "mode": mode, "start": Time.get_ticks_msec(), "ms": ms}
 
 
-func _show_pet(who: String, species: String, phase: String, mode: int, rich: bool) -> void:
+func _show_pet(who: String, species: String, phase: String, mode: int, rich: bool, elapsed_ms: int = 0) -> void:
 	if phase == "":
 		pet_poses.erase(who)
 	else:
 		step_off(who)
-		pet_poses[who] = PetMoment.new(who, species, phase, mode, rich)
+		pet_poses[who] = PetMoment.new(who, species, phase, mode, rich, elapsed_ms)
 
 
 func pet_pose(who: String, species: String, phase: String, mode: int = 0, rich: bool = false) -> void:
@@ -1532,24 +1532,37 @@ func _hold_for_quiet_links(now: int) -> void:
 			_heard_at[player_id] = maxi(_heard_at[player_id], now - SILENT_MS / 2)
 
 
-## A field rover starting or going leaves those on foot at the farm where they are.
-## When a farm rover leaves the farm (e.g. ROVER lent to a zone), its passengers are
-## put on foot beside it while non-riding walkers are cleared as before.
+## A return is also unscoped. Remember the loan on each screen so neither crossing
+## resets people who stayed on the farm.
+var _was_lent: bool = false
+
+
 func _on_rover_place() -> void:
-	# Zone walkers first: a change that is the trip rover's alone (its depth, its going)
-	# returns below, and it is the one they are judged by. Farm walkers are not touched by it.
 	prune_zone()
 	var only: Variant = farm.get("rover_place_scope")
 	if only is String and only != "":
 		return
+	var returning: bool = _was_lent and not farm.rover_lent
+	_was_lent = farm.rover_lent
+	if returning:
+		return
+	if farm.rover_lent:
+		var tractor: String = farm.lent_rover()
+		var driver := driver_of(tractor)
+		if out.has(driver):
+			_go_in(driver)
+		if _is_guest():
+			for who: String in passengers_of(tractor):
+				riding.erase(who)
+				if who == farm.local_player_id:
+					_own_crew_changed_at = -GRACE_MS
+					_told_riding_own = false
+		else:
+			drop_passengers(tractor)
+		return
+	# Full placement after a load.
 	for who: String in driving.keys():
 		park_cart(who)
-	var away_riders: Dictionary = {}
-	if not _is_guest():
-		for pid: Variant in riding.keys():
-			var rid: String = str(riding[pid])
-			if farm.rover_is_away(rid):
-				away_riders[str(pid)] = rid
 	# Slice 336: a host on foot earning the tractor stays where they stand
 	# (a guest's zone change or a depth change is not theirs).
 	var host_id: String = GameState.HOST_PLAYER_ID
@@ -1578,22 +1591,6 @@ func _on_rover_place() -> void:
 		riding.clear()
 		_own_crew_changed_at = -GRACE_MS
 		_told_riding_own = false
-		return
-	if not away_riders.is_empty():
-		var now: int = Time.get_ticks_msec()
-		var dropped: Array[String] = []
-		for pid: String in away_riders:
-			dropped.append(pid)
-		dropped.sort()
-		for pid: String in dropped:
-			var rid: String = str(away_riders[pid])
-			var slot: int = seat_index(pid)
-			var at: Vector3 = _clear_side_spot(rid, slot, pid)
-			riding.erase(pid)
-			out[pid] = [at.x, at.y, at.z, 0.0, 0.0]
-			_heard_at[pid] = now
-		_broadcast_crew()
-		_sent_at = -STILL_MS
 
 
 ## Slice 336: on the host, a loaded farm with an unfinished tractor job starts
@@ -1626,6 +1623,7 @@ func _put_rides_away() -> void:
 
 
 func forget() -> void:
+	_was_lent = farm != null and farm.rover_lent
 	_by_hatch.clear()
 	_leaving_room = ""
 	ice_admitted = false
@@ -2462,7 +2460,9 @@ func _on_player_joined(player_id: String) -> void:
 				session.tell_pick(who, "shape", str(turn.slot), "brush", turn.mode, player_id)
 		for who: String in pet_poses:
 			var pet: PetMoment = pet_poses[who]
-			session.tell_pet(who, pet.species, pet.phase, pet.mode, pet.rich, player_id)
+			var elapsed_ms := Time.get_ticks_msec() - pet.started
+			if not pet.over():
+				session.tell_pet(who, pet.species, pet.phase, pet.mode, pet.rich, player_id, elapsed_ms)
 		for who: String in farm._mining:
 			var play: Dictionary = farm._mining[who]
 			if play.style in MiningBar.STYLES and play.mode != MinigameSettings.Mode.OFF:

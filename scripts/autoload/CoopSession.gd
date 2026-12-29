@@ -33,7 +33,7 @@ signal walked(player_id: String, pose: Array)
 signal walkers_told(poses: Dictionary)
 signal sip_ready(player_id: String)
 signal sip_told(player_id: String)
-signal pet_told(who: String, species: String, phase: String, mode: int, rich: bool)
+signal pet_told(who: String, species: String, phase: String, mode: int, rich: bool, elapsed_ms: int)
 signal pick_told(who: String, room: String, deposit: String, phase: String, mode: int)
 signal line_told(who: String, phase: String, water: Vector3)
 signal session_closed
@@ -57,7 +57,7 @@ const PROTOCOL: int = 232
 const DEFAULT_PORT: int = 24711
 const MAX_PLAYERS: int = 4
 
-enum { HELLO, COMMAND, WELCOME, REFUSED, JOINED, LEFT, ANSWER, STATE, DRIVE, ROVER, WALK, WALKERS, RECALL, WATCH, WATCHERS, CREW, PING, PING_TOLD, FARM_WANTED, BURROW_SIT, SIP_READY, SIP_TOLD, LINE_TOLD, PICK_TOLD, PET_TOLD }
+enum { HELLO, COMMAND, WELCOME, REFUSED, JOINED, LEFT, ANSWER, STATE, DRIVE, ROVER, WALK, WALKERS, RECALL, WATCH, WATCHERS, CREW, PING, PING_TOLD, FARM_WANTED, BURROW_SIT, SIP_READY, SIP_TOLD, LINE_TOLD, PICK_TOLD, PET_TOLD, NPC_CALL }
 
 const REASONS: Dictionary = {
 	"full": "The farm is full.",
@@ -378,9 +378,12 @@ func tell_sip(player_id: String) -> void:
 		_tell_guests([SIP_TOLD, player_id])
 
 
-func tell_pet(who: String, species: String, phase: String, mode: int, rich: bool, only: String = "") -> void:
+func tell_pet(who: String, species: String, phase: String, mode: int, rich: bool, only: String = "", elapsed_ms: int = 0) -> void:
 	if _hosting:
-		_tell_guests([PET_TOLD, who, species, phase, mode, rich], only)
+		var message := [PET_TOLD, who, species, phase, mode, rich]
+		if elapsed_ms > 0:
+			message.append(elapsed_ms)
+		_tell_guests(message, only)
 
 
 func tell_pick(who: String, room: String, deposit: String, phase: String, mode: int, only: String = "") -> void:
@@ -432,6 +435,19 @@ func tell_watchers(entries: Dictionary, reliable: bool = false) -> void:
 	for id: int in _links:
 		if _links[id]["player"] != "" and not _links[id].get("gone", false):
 			_put(id, message, reliable)
+
+
+## A phone call keeps a character busy for waves without stopping their walk.
+## The reliable open and close belong to this connection and go away with it.
+func tell_call(id: String) -> bool:
+	return _accepted and _send(1, [NPC_CALL, id])
+
+
+func on_call(id: String) -> bool:
+	for link: Dictionary in _links.values():
+		if link.get("call", "") == id and not link.get("gone", false):
+			return true
+	return false
 
 
 ## Guest: tells the host this player's signal (a CoopPing entry). Once each, reliably.
@@ -694,6 +710,11 @@ func _host_read(from: int, packet: PackedByteArray, now: int, reliable: bool) ->
 			return false
 		watched.emit(link["player"], message[1])
 		return true
+	if reliable and _is_shape(message, [NPC_CALL, TYPE_STRING]):
+		if message[1] != "" and not NpcRounds.has(message[1]):
+			return false
+		link["call"] = message[1]
+		return true
 	if reliable and _is_shape(message, [PING, TYPE_ARRAY]):
 		# Only the types are the sender's to get right: what it says is judged by CoopPing.
 		if not CoopPing.is_shape(message[1]):
@@ -922,11 +943,15 @@ func _guest_read(packet: PackedByteArray) -> bool:
 			return false
 		recalled.emit(message[1])
 		return true
-	if _is_shape(message, [PET_TOLD, TYPE_STRING, TYPE_STRING, TYPE_STRING, TYPE_INT, TYPE_BOOL]):
+	if _is_shape(message, [PET_TOLD, TYPE_STRING, TYPE_STRING, TYPE_STRING, TYPE_INT, TYPE_BOOL]) \
+			or _is_shape(message, [PET_TOLD, TYPE_STRING, TYPE_STRING, TYPE_STRING, TYPE_INT, TYPE_BOOL, TYPE_INT]):
+		var elapsed_ms: int = message[6] if message.size() == 7 else 0
+		if elapsed_ms < 0 or elapsed_ms > PetMoment.MAX_MS:
+			return false
 		if Pets.species(message[2]).is_empty() or message[3] not in PetMoment.PHASES or message[4] not in MinigameSettings.Mode.values():
 			return false
 		if message[1] in players:
-			pet_told.emit(message[1], message[2], message[3], message[4], message[5])
+			pet_told.emit(message[1], message[2], message[3], message[4], message[5], elapsed_ms)
 		return true
 	if _is_shape(message, [PICK_TOLD, TYPE_STRING, TYPE_STRING, TYPE_STRING, TYPE_STRING, TYPE_INT]):
 		if message[5] not in MinigameSettings.Mode.values():

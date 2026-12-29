@@ -1522,7 +1522,12 @@ static func _ready_first(farm: Node, quest: Dictionary, who: String) -> bool:
 			for tray: Dictionary in farm.hydro_trays.values():
 				if not HydroRules.is_ready(tray, day) and "feed_nutrient_pack" not in HydroRules.tended(tray) and HydroRules._bonus_ok(tray):
 					return true
-			if farm.hydro_trays.size() >= HydroRules.slot_count(farm.skill_level("hydroponics", who)):
+			var room := false
+			for slot: int in HydroRules.slot_count(farm.skill_level("hydroponics", who)):
+				if HydroRules.tray(farm, slot).is_empty():
+					room = true
+					break
+			if not room:
 				return false
 			for crop: Dictionary in DataManager.get_records(&"hydro_crops", "crops"):
 				if not HydroRules.is_spice(crop) or farm.skill_level("hydroponics", who) < crop.min_level:
@@ -1615,10 +1620,11 @@ static func settle_first(farm: Node) -> void:
 static func first_notice(farm: Node, owner: String, quest: Dictionary, finished: bool) -> void:
 	if FarmCommands.guest:
 		return
+	var prefix := "NEW THINGS: %s: " % CoopUI.player_name(owner, farm)
 	if finished:
-		farm.post_phone("NEW THINGS: %s done. %s." % [quest.title, reward_text(quest)], owner)
+		farm.post_phone(prefix + "%s done. %s." % [quest.title, reward_text(quest)], owner)
 	else:
-		farm.post_phone("NEW THINGS: %s %s" % [quest.offer_line, quest.steps[0].text], owner)
+		farm.post_phone(prefix + "%s %s" % [quest.offer_line, quest.steps[0].text], owner)
 
 
 # --- Offering -----------------------------------------------------------------

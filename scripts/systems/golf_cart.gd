@@ -226,8 +226,15 @@ static func exit_at(farm: Node, who: String, passenger: bool = false) -> Vector3
 	var solids: Array[Rect2] = []
 	if not cart:
 		solids = solids_for(farm)
+	var walkers: Node = farm._walkers()
+	var occupied: Array[Vector2] = []
+	for player: String in walkers.out:
+		if player != who:
+			occupied.append(flat(walkers.spot(walkers.out[player])))
 	for offset: Vector3 in FarmWalkers.SPOTS:
 		var p := ground(farm, flat(t * (offset * Vector3(-0.7 if passenger else 0.7, 1, 0.7))))
+		if occupied.any(func(at: Vector2) -> bool: return at.distance_to(flat(p)) < 2.0 * Walker.RADIUS_M):
+			continue
 		var trial := Transform3D(Basis.IDENTITY, p)
 		if clear(farm, who, trial, solids, true) and (not cart or not cart.blocked(trial, true)):
 			return p

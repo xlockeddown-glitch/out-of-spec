@@ -247,6 +247,22 @@ func test_a_cart_comes_out_of_a_body() -> String:
 
 
 ## The owner is on foot, or gone, and a friend sits in the parked cart.
+func test_parking_with_a_wall_leaves_two_clear_spots() -> String:
+	var net := Network.new()
+	var w: Node = net._walkers(net._session())
+	if _seat(w) != "":
+		return net._end_with("Could not drive the cart.")
+	w.stand(HOST, AT + Vector3.LEFT)
+	if w.ride(HOST, ID) != "":
+		return net._end_with("Could not ride along.")
+	w.farm.stone_pieces[Terrain.cell_at(GolfCart.flat(AT) + Vector2.RIGHT * 1.4)] = StonePieces.WALL
+	if w.drive_cart(PAL, ID, false) != "" or w.is_riding(HOST):
+		return net._end_with("Could not park beside the wall.")
+	var driver: Vector3 = w.spot(w.out[PAL])
+	var rider: Vector3 = w.spot(w.out[HOST])
+	return net._end_with("Both got out on the same spot." if driver.distance_to(rider) < 2.0 * Walker.RADIUS_M else "")
+
+
 func test_owner_leaves_a_friend_in_the_parked_cart() -> String:
 	var net := Network.new()
 	var w: Node = net._walkers(net._session())
@@ -334,6 +350,22 @@ func test_friend_gets_on_and_off_with_the_key() -> String:
 			if CoopWalkers._own_changed_at < 0 or CoopWalkers._own_crew_changed_at < 0 or CoopWalkers._told_riding_own:
 				return "No note of getting %s." % ("on" if on else "off")
 		return "" if CoopWalkers.spot(CoopWalkers.out[HOST]).distance_to(at) <= GolfCart.REACH else "Hopped off far away.")
+
+
+func test_ride_along_uses_only_the_live_stopped_cart() -> String:
+	return _on_farm(func(farm: Node) -> String:
+		var here: Vector3 = farm._walkers._own.global_position + Vector3.RIGHT
+		GameState.carts[PAL] = {"at": Transform3D(Basis.IDENTITY, here), "used": 0.0}
+		CoopWalkers.driving[PAL] = true
+		CoopWalkers.out[PAL] = _cart_pose(here.x + 15, here.z)
+		if not farm._walkers.cart_target().is_empty():
+			return "Offered the old parking spot."
+		GameState.carts[PAL].at.origin.x += 15
+		CoopWalkers.out[PAL] = _cart_pose(here.x, here.z, -0.5)
+		if not farm._walkers.cart_target().is_empty():
+			return "Offered a moving cart."
+		CoopWalkers.out[PAL][4] = 0.0
+		return "" if farm._walkers.cart_target().get("cart") == PAL else "Missed the stopped cart.")
 
 
 func test_tool_key_in_the_seat() -> String:

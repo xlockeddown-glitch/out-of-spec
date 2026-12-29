@@ -251,6 +251,42 @@ func test_hop_off_only_when_stopped_and_puts_passenger_on_foot_near_rover() -> S
 	return _end("")
 
 
+func test_a_tractor_trip_leaves_a_cart_and_walker_on_the_farm() -> String:
+	var all := _pair()
+	var farm: Node = all[2]
+	var walkers: Node = all[4]
+	var guest: Node = all[7]
+	var third := _guest(all[0])
+	var rider: String = third.commands.state.local_player_id
+	var fourth := _guest(all[0])
+	var at := Vector3(15, 0, -8)
+	var cart := "cart_player_2"
+	farm.carts["player_2"] = {"at": Transform3D(Basis.IDENTITY, at), "used": 0.0}
+	walkers.stand("player_2", at + Vector3.LEFT)
+	walkers.stand(rider, at + Vector3.RIGHT)
+	if walkers.drive_cart("player_2", cart, true) != "" or walkers.ride(rider, cart) != "":
+		return _end("Could not seat both friends in the cart.")
+	walkers.stand(fourth.commands.state.local_player_id, at + Vector3.BACK * 6)
+	var before: Dictionary = walkers.out.duplicate(true)
+	guest.farm.carts = farm.carts.duplicate(true)
+	guest.out = before.duplicate(true)
+	guest.driving["player_2"] = true
+	guest.riding[rider] = cart
+	farm.park_rover(farm.ROVER, Transform3D(Basis.IDENTITY, farm.AQUIFER_PAD))
+	if farm.move_rover_aquifer(true, "player_1") != "":
+		return _end("Could not drive into the aquifer.")
+	for away: bool in [true, false]:
+		if not away:
+			farm.bring_rover_home()
+		guest.farm.rover_zone = farm.rover_zone
+		guest.farm.rover_lent = farm.rover_lent
+		guest.farm.rover_place_changed.emit()
+		for screen: Node in [walkers, guest]:
+			if screen.out != before or not screen.driving.has("player_2") or screen.riding_rover(rider) != cart:
+				return _end("A tractor crossing disturbed the cart or the walker.")
+	return _end("")
+
+
 func test_rover_leaving_farm_drops_passengers_on_foot() -> String:
 	# 1. Zone trip (move_rover into tunnels): passenger on rover_1 is dropped on foot beside it.
 	var all: Array = _pair()

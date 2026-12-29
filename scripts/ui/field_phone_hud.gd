@@ -132,6 +132,7 @@ var _pinned_label: Label
 var _molt_label: Label
 ## "STORM TOMORROW" / "STORM TODAY" (StormForecast.badge_text); hidden when no storm is near.
 var _storm_badge_label: Label
+var _forecast_day: int = -1
 ## "BUILD MODE: ..." while structures are being placed. Hidden when build mode is off.
 var _build_label: Label
 ## Amber, like the other warnings on the phone [PLACEHOLDER].
@@ -365,6 +366,7 @@ func _make_strip() -> void:
 	_on_letters = _latest.bind(true)
 	GameState.letters_changed.connect(_on_letters)
 	GameClock.day_started.connect(_forecast.unbind(1))
+	GameClock.guest_time_shown.connect(_guest_forecast)
 	GameClock.day_started.connect(_refresh_pinned.unbind(1))
 	_cards()
 	add_child(strip)
@@ -423,9 +425,15 @@ func _cards() -> void:
 	_show_readings()
 
 
+func _guest_forecast() -> void:
+	if _forecast_day != GameClock.get_day_index():
+		_forecast()
+
+
 func _forecast() -> void:
-	var season_name: String = String(Weather.season_for_day(GameClock.get_day_index())).capitalize()
-	var dusty: bool = Weather.storm_on(GameState.world_seed, GameClock.get_day_index())
+	_forecast_day = GameClock.get_day_index()
+	var season_name: String = String(Weather.season_for_day(_forecast_day)).capitalize()
+	var dusty: bool = Weather.storm_on(GameState.world_seed, _forecast_day)
 	_weather_label.visible = GameSettings.phone_card("weather")
 	var sky: String = "Dust storm" if dusty else "Clear"
 	if _storm_badge_label != null and _storm_badge_label.visible:

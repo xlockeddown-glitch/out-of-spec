@@ -128,6 +128,23 @@ func _pay(farm: GameStateScript, _today: Array[Dictionary]) -> String:
 			return "Accepted %s." % bad
 	return ""
 
+func test_covering_a_patch_stops_the_guest_brushing() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var who: String = guest.commands.state.local_player_id
+		var day := GameClock.get_day_index()
+		var at := OldShapes.sites(farm.world_seed, day)[0]
+		_walk(who, at)
+		var turn: Dictionary = _ask(guest, &"shape_start", [0, day, MinigameSettings.Mode.STANDARD, true])
+		if not turn.ok or who not in farm.walkers_node.gathering:
+			return "No brush at the patch."
+		farm.stone_pieces[Terrain.cell_at(at)] = 1
+		farm.stone_changed.emit()
+		if who in farm._brushing or who in farm.walkers_node.gathering:
+			return "The brush kept going under the stone."
+		farm.stone_pieces.clear()
+		farm.stone_changed.emit()
+		return "The old ticket came back." if farm.shape_finish(turn.ticket, 900, who).ok else "")
+
 func test_two_brushes_one_ticket_each() -> String:
 	return _play(_share)
 

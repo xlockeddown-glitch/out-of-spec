@@ -339,6 +339,21 @@ func test_level_gate_and_wider_bands() -> String:
 		return "")
 
 
+func test_late_guest_sees_the_goat_nine_seconds_in() -> String:
+	var net: RefCounted = preload("res://tests/test_pucker_coop.gd").new()
+	return net._play(func(farm: Farm, _guest: Node) -> String:
+		farm.walkers_node.pet_pose(ME, "goat", "meet", MinigameSettings.Mode.RELAXED, true)
+		var host: PetMoment = farm.walkers_node.pet_poses[ME]
+		host.started -= 9000
+		var late: Node = net._join()
+		if late == null or not net._both(func() -> bool: return late.commands.walkers.pet_poses.has(ME)):
+			return "The late guest missed the goat."
+		var seen: PetMoment = late.commands.walkers.pet_poses[ME]
+		if seen.phase != "meet" or seen.mode != host.mode or not seen.rich or absf(seen.clock() - host.clock()) > 0.5:
+			return "The late guest restarted the goat's round."
+		return "")
+
+
 func test_live_guest_and_two_walkers() -> String:
 	var net: RefCounted = preload("res://tests/test_pucker_coop.gd").new()
 	return net._play(func(farm: Farm, guest: Node) -> String:
@@ -809,7 +824,8 @@ func test_rover_and_bad_poses_on_the_link() -> String:
 		var kind: int = CoopSession.PET_TOLD
 		for bad: Array in [[kind], [kind, ME, "hen", "wait", 0], [kind, ME, "hen", "wait", 0, 1], [kind, ME, "hen", "wait", 9, false],
 				[kind, ME, "hen", "fly", 0, false], [kind, ME, "none", "wait", 0, false], [kind, 1, "hen", "wait", 0, false],
-				[kind, ME, "hen", "wait", 0.0, false], [kind, ME, "hen", "wait", 0, false, 1]]:
+				[kind, ME, "hen", "wait", 0.0, false], [kind, ME, "hen", "wait", 0, false, -1],
+				[kind, ME, "hen", "wait", 0, false, 32001], [kind, ME, "hen", "wait", 0, false, 1.5]]:
 			if guest._guest_read(var_to_bytes(bad)) or not poses.is_empty():
 				return "Took a bad pose: %s" % [bad]
 		guest._guest_read(var_to_bytes([kind, "player_9", "hen", "wait", 0, false]))

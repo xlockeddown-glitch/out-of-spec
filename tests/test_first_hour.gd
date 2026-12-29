@@ -603,9 +603,14 @@ func _all_text(node: Node) -> String:
 func test_the_till_and_plant_hint_stays_until_the_first_planting() -> String:
 	return await _new_game(func() -> String:
 		GameState.tractor_job = GameState.TRACTOR_JOB_BOARD
+		var farm := await _open()
 		var problem: String = GameState.get_into_rover(HOST)
 		var till: String = Controls.prompt(&"rover_till")
-		var line: String = GameState.phone_log.back()
+		var lines: PackedStringArray = farm._hud._log_lines
+		var line: String = "" if lines.is_empty() else lines[-1]
+		_shut(farm)
+		if GameState.phone_log.back() != GameState.TRACTOR_BOARDED_LINE:
+			return "The shared line should leave out the host's keys."
 		if problem != "" or not line.begins_with(GameState.TRACTOR_CONTROLS_START) or not line.contains("Till the soil: %s" % till):
 			return "The controls line reads '%s' (%s)." % [line, problem]
 		var first: String = GameState.first_plant_hint(HOST, FarmGrid.Tile.SOIL_UNTILLED)
