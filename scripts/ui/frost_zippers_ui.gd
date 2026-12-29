@@ -47,7 +47,7 @@ func start(slot: int, day: int) -> void:
 	for changed: Signal in [GameState.terrain_changed, GameState.structures_changed, GameState.crops_changed,
 			GameState.stone_changed, GameState.nails_changed, GameState.well_changed, GameState.world_seed_changed]:
 		changed.connect(_site_changed)
-	_axes = {JOY_AXIS_LEFT_X: int(signf(Pads.left_stick().x)), JOY_AXIS_LEFT_Y: int(signf(Pads.left_stick().y))}
+	_seed_axes(Pads.left_stick())
 	var center := _panel.get_parent() as CenterContainer
 	center.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	if size.x > 1070:
@@ -75,7 +75,7 @@ func start(slot: int, day: int) -> void:
 	stack.add_child(row)
 	_keys.append(PaperPanel.button("Pull left", _pull.bind(0)))
 	_keys.append(PaperPanel.button("Pull right", _pull.bind(1)))
-	_lift = PaperPanel.button("Lift ribbon", _request)
+	_lift = PaperPanel.button("Lift ribbon", _on_lift)
 	_back = PaperPanel.button("Close", close)
 	for key: Button in [_keys[0], _keys[1], _lift, _back]:
 		key.custom_minimum_size.y = 32 if small else 46
@@ -83,9 +83,17 @@ func start(slot: int, day: int) -> void:
 		row.add_child(key)
 	_request()
 
+func _seed_axes(stick: Vector2) -> void:
+	_axes[JOY_AXIS_LEFT_X] = int(signf(stick.x)) if absf(stick.x) >= DialUI.STICK_REST else 0
+	_axes[JOY_AXIS_LEFT_Y] = int(signf(stick.y)) if absf(stick.y) >= DialUI.STICK_REST else 0
+
 func _site_changed() -> void:
 	if _pending and not _closed and (not FarmBorders.ground_known(GameState.world_seed) or FrostZippers.place(GameState, _slot, _day) != _at):
 		close(FrostPeel.LATER)
+
+func _on_lift() -> void:
+	if not _rest and _lift.visible:
+		_request()
 
 func _request() -> void:
 	if _waiting or _closed:
@@ -152,7 +160,7 @@ func _next() -> void:
 	_track.queue_redraw()
 
 func _pull(side: int) -> void:
-	if _closed or _waiting or not _keys[0].visible:
+	if _rest or _closed or _waiting or not _keys[0].visible:
 		return
 	_mouse = false
 	_peel = 0.0
@@ -214,10 +222,6 @@ func _input(event: InputEvent) -> void:
 			return
 	if _rest and (event.is_action(&"ui_accept") or event.is_action(&"interact") or event.is_action(&"ui_left") or event.is_action(&"ui_right")):
 		accept_event()
-	elif _back and _keys[0].visible and (event.is_action_pressed(&"ui_left", true) or event.is_action_pressed(&"ui_right", true)):
-		accept_event()
-		if not event.is_echo():
-			_pull(int(event.is_action_pressed(&"ui_right")))
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not _closed and not PlaytestNotes.is_typing() and event.is_action(&"ui_accept"):
@@ -228,7 +232,7 @@ func _fit() -> float:
 
 # Catch the corner and drag up either branch, or tap a branch directly.
 func _touch(event: InputEvent) -> void:
-	if _closed or not _keys[0].visible or _fit() <= 0 or PlaytestNotes.is_typing():
+	if _rest or _closed or not _keys[0].visible or _fit() <= 0 or PlaytestNotes.is_typing():
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		var p: Vector2 = (event.position - _track.size * 0.5) / _fit()
