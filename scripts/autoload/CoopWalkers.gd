@@ -1515,9 +1515,10 @@ func tick(now: int) -> void:
 			riding.erase(player_id)
 			crew_changed = true
 	if riding.has(farm.local_player_id):
-		var owner_id: String = vehicle(str(riding[farm.local_player_id])).owner
-		if owner_id != "" and owner_id != farm.local_player_id and not owner_id in session.players:
-			drop_passengers(str(riding[farm.local_player_id]), now)
+		var rover_id := riding_rover(farm.local_player_id)
+		var driver: String = vehicle(rover_id).owner if rover_id.begins_with("cart_") else driver_of(rover_id)
+		if driver != "" and driver != farm.local_player_id and not driver in session.players:
+			drop_passengers(rover_id, now)
 			crew_changed = false
 	if crew_changed:
 		_broadcast_crew()

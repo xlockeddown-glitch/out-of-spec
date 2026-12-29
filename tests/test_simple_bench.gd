@@ -550,6 +550,32 @@ func test_lifting_a_tag_restores_the_reading_and_keeps_the_ice_core_result() -> 
 		return "" if bench._summary.text == sent and bench._result_label.text == sent else "The ice core result was lost.")
 
 
+func test_a_blocked_job_keeps_its_reason_after_an_ice_core_refusal_and_send() -> String:
+	return await _at(func(bench: CalBenchUI) -> String:
+		GameState.ice_cores_held = 1
+		GameState.lab_xp = GameState.xp_for_level(GameState.lab_gate_level("oirm_account"))
+		var row: String = _job()
+		var job: Dictionary = GameState.active_job("J1")
+		var standard: String = GameState.job_bench_standard(job)
+		GameState.at_oirm[standard] = Glitch.DAY + 1
+		bench.open(row)
+		var reason: String = GameState.job_bench_problem(job)
+		if reason == "" or not bench._calibrate_button.disabled or bench._summary.text != reason:
+			return "The missing standard should block the customer job."
+		for result: String in ["NOT SENT", "ICE CORE SENT"]:
+			GameState.credits = 0 if result == "NOT SENT" else GameState.ice_core_oirm_fee()
+			await bench._on_send_core_pressed()
+			if not bench._summary.text.begins_with(result) or bench._result_label.text != bench._summary.text:
+				return "Expected %s on the job row, got %s." % [result, bench._summary.text]
+			if not bench._calibrate_button.disabled or not bench._warning.is_visible_in_tree() or not bench._warning.text.contains(reason):
+				return result + " hid why the customer job was blocked."
+		GameState.at_oirm.erase(standard)
+		GameState.oirm_changed.emit()
+		if bench._calibrate_button.disabled or bench._warning.text.contains(reason):
+			return "The customer job still looks blocked after the standard returned."
+		return "")
+
+
 func test_guest_clock_blocks_and_restores_the_reading_without_erasing_a_refusal() -> String:
 	return await _at(func(bench: CalBenchUI) -> String:
 		FarmCommands.guest = true

@@ -1375,6 +1375,8 @@ func _show_standard(sensor: DriftingSensor) -> void:
 ## A customer's job: what it needs, when it is due, what it pays.
 func _show_job(job: Dictionary) -> void:
 	_budget = {}
+	_row_problem = ""
+	_row_summary_shown = ""
 	for meter: BandMeter in [_found_meter, _left_meter]:
 		meter.show_needle = false
 	for label: Label in [_found_value, _left_value]:
@@ -1402,12 +1404,13 @@ func _show_job(job: Dictionary) -> void:
 		else "No standard on the bench for this job.")
 	_show_chain("")
 	_calibrate_button.text = "CALIBRATE FOR CUSTOMER (%s min)" % SP811.integer(roundi(GameState.job_minutes(job)))
-	var problem: String = GameState.job_bench_problem(job)
-	_calibrate_button.disabled = problem != ""
+	_row_problem = GameState.job_bench_problem(job)
+	_calibrate_button.disabled = _row_problem != ""
 	var today: int = GameClock.get_day_index()
-	_result_label.text = problem if problem != "" else "%s. Pays %s CR on time and traceable; late or with an overdue standard it pays less and costs credibility." % [
+	_result_label.text = _row_problem if _row_problem != "" else "%s. Pays %s CR on time and traceable; late or with an overdue standard it pays less and costs credibility." % [
 		GameState.active_job_text(job), SP811.integer(int(job.get("pay", 0)))]
-	_summary.text = problem if problem != "" else GameState.active_job_text(job)
+	_summary.text = _row_problem if _row_problem != "" else GameState.active_job_text(job)
+	_row_summary_shown = _summary.text
 	_warn_about_standard(standard_id)
 	var trouble: String = GameState.standard_problem(standard_id) if standard_id != "" else ""
 	if trouble != "":

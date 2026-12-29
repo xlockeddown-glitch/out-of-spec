@@ -378,10 +378,16 @@ func test_only_the_borrowers_disconnect_ends_the_ride() -> String:
 	var loan: String = walkers.farm.rover_for("player_2")
 	walkers.borrowed[driver] = loan
 	walkers.riding["player_1"] = loan
+	host.players.erase("player_2")
 	host.player_left.emit("player_2")
+	walkers.tick(Time.get_ticks_msec())
 	if walkers.riding_rover("player_1") != loan or walkers.driver_of(loan) != driver:
 		return _end("The owner left while a friend was driving. The ride should continue.")
+	host.players.erase(driver)
 	host.player_left.emit(driver)
+	if walkers.is_riding("player_1"):
+		return _end("The borrower leaving should end the ride before the next tick.")
+	walkers.tick(Time.get_ticks_msec())
 	if walkers.is_riding("player_1") or not walkers.is_out_on_farm("player_1") or walkers.borrowed.has(driver):
 		return _end("The borrower left. The rider should be on foot and the loan over.")
 	return _end("")
