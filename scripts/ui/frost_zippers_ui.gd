@@ -244,6 +244,12 @@ func _touch(event: InputEvent) -> void:
 		_drag = (event.position - _track.size * 0.5) / _fit()
 		_track.queue_redraw()
 
+# The next fork is playable as soon as the pull counts, even while the ribbon curls.
+func _gap(side: int) -> float:
+	if side == _path[_pulls.size()]:
+		return 0.0
+	return 0.18 if _mode == Mode.SHARP else 0.35
+
 func _draw_track() -> void:
 	if not _ticket or _fit() <= 0:
 		return
@@ -270,18 +276,15 @@ func _draw_track() -> void:
 			for i: int in 10:
 				_flake(Vector2.from_angle(i * TAU / 10) * Vector2(157 + spring * 31, 84), 10)
 		return
-	# While the mitten is pulling, keep the crack it just caught under it.
-	var step := _pulls.size() - int(_peel > 0.5 and not _mouse)
-	var right := _path[step]
 	for side: int in 2:
 		var dir := side * 2 - 1
 		var tip := Vector2(dir * 156, -66)
-		var bend := 16.0 * sin(step * 2.4 + side)
+		var bend := 16.0 * sin(_pulls.size() * 2.4 + side)
 		var seam := PackedVector2Array([CURL, Vector2(0, 13), Vector2(dir * 57, -19 + bend), Vector2(dir * 74, -10 + bend), tip])
 		# Both ends wear a snowflake. Only one seam reaches it without a gap.
 		var start := seam[3]
-		if side != right:
-			var gap := 0.18 if _mode == Mode.SHARP else 0.35
+		var gap := _gap(side)
+		if gap > 0:
 			seam[4] = start.lerp(tip, 0.47 - gap)
 			_track.draw_line(start.lerp(tip, 0.47 + gap), tip, PaperPanel.INK, 6, true)
 		_track.draw_polyline(seam, PaperPanel.INK, 6, true)
@@ -294,7 +297,8 @@ func _draw_track() -> void:
 	if _mouse and not GameSettings.reduced_effects():
 		hand = _drag.clamp(Vector2(-158, -65), Vector2(158, 51))
 	elif _peel > 0:
-		hand = CURL.lerp(Vector2((_pulls[-1] * 2 - 1) * 156, -66), sin(PI * _peel))
+		# Sweep the loose end below both branches so the mitten can't cover a gap.
+		hand = CURL.lerp(Vector2((_pulls[-1] * 2 - 1) * 136, 32), sin(PI * _peel))
 	if hand != CURL:
 		_track.draw_line(CURL, hand, EDGE, 22, true)
 		_track.draw_line(CURL, hand, SNOW, 15, true)
