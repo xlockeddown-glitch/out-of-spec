@@ -436,7 +436,7 @@ static func _postcard(k: RoundKit) -> void:
 ## The pot clips onto the brass curtain rail, clear of a passing pack.
 static func _window_flower(k: RoundKit) -> void:
 	for side: float in [-1.0, 1.0]:
-		k.rod(Vector3(0, 0.026, side * 0.03), Vector3(0, -0.029, side * 0.03), 0.012, WORN)
+		k.rod(Vector3(0, 0.026, side * 0.045), Vector3(0, -0.029, side * 0.045), 0.012, WORN)
 	k.lathe([
 		Vector2(0, 0), Vector2(0.072, 0.007), Vector2(0.086, 0.032), Vector2(0.101, 0.127),
 		Vector2(0.111, 0.136), Vector2(0.109, 0.163),
