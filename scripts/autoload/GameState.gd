@@ -526,6 +526,9 @@ var own_moon: Dictionary = {}
 ## The shared Hullabaloo Run, including a clock tested before the scale.
 signal hullabaloo_changed
 var hullabaloo_state: Dictionary = HullabalooCase.clean()
+## The host tells guests who got the welcome. Each screen keeps its own receipt for this visit.
+var bunting_caller: String = ""
+var bunting_welcome_seen: bool = false
 var hullabaloo_stage: String:
 	get:
 		return HullabalooCase.stage(hullabaloo_state)
@@ -2348,6 +2351,7 @@ const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "s
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
+	"bunting_caller", "bunting_welcome_seen",
 	"_unknown_perks", "_previous_level",  # Helpers for telling a new level, only while it is told.
 	"gnat_jars", "kite_air", "fetch_runs", "pitch_runs", "well_crew", "well_kick",  # Two-player drilling, just for this visit.
 	"ring_stage", "bridge_stage", "bridge_choice", "vote_stage", "vote_choice",
@@ -3332,6 +3336,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	ZoneDepth.arrive_pending = false
 	MealBuffs.clear()
 	put_farm(data)
+	bunting_welcome_seen = bunting_caller != ""  # A join starts after any earlier welcome.
 	if not data.has("fishing_poles"):
 		for who: String in [HOST_PLAYER_ID] + guest_ids.values():
 			if skill_xp(Fishing.SKILL, who) > 0 or not fish_bags.get(who, {}).is_empty() or not fish_log.get(who, {}).is_empty() or not fish_paid.get(who, {}).is_empty():
@@ -3599,6 +3604,7 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 			if data.rover_fuel.get(tank, RoverFuel.TANK_L) != rover_fuel_liters(tank):
 				_fuel_dips.erase(tank)
 	maybe_holder = data.get("maybe_holder", "") if FarmCommands.guest else ""
+	bunting_caller = data.get("bunting_caller", "") if FarmCommands.guest else ""
 	hut_holder = data.get("hut_holder", "") if FarmCommands.guest else ""
 	gnat_jars = data.get("gnat_jars", {}).duplicate(true) if FarmCommands.guest else {}
 	pitch_runs = data.get("pitch_runs", {}).duplicate(true) if FarmCommands.guest else {}
@@ -5870,8 +5876,6 @@ func talk_to_npc(npc_id: String, player_id: String = "") -> String:
 	var who: String = _player(player_id)
 	if who == MANAGER_ID:
 		return ""
-	if npc_id == Hullabaloo.BUNTING:
-		HullabalooCase.talk(self, npc_id, who)
 	if npc_id == "roz" and not bool(claim_state.met):
 		claim_state.met = true  # Finding her before the call counts too (slice 381).
 		claim_changed.emit()
@@ -15127,7 +15131,8 @@ func hullabaloo_quests() -> void:
 func hullabaloo_talk(speaker: String, player_id: String = "") -> String:
 	var who: String = _player(player_id)
 	var said: String = HullabalooCase.talk(self, speaker, who)
-	if speaker == Hullabaloo.BUNTING and not FarmCommands.guest and place_of(who) == Shuttle.HULLABALOO:
+	if speaker == Hullabaloo.BUNTING and said == HullabalooCase.line("bunting_landed"):
+		bunting_caller = who
 		talk_to_npc(speaker, who)
 	return said
 

@@ -93,7 +93,8 @@ static func reeds_ready(farm: Node) -> int:
 		var plant: Dictionary = farm.plantings[cell]
 		if plant.crop_id != "biscuit_reed" or not farm.is_crop_ready(cell):
 			continue
-		if int(plant.out_of_band_days) == 0 and not plant.get("out_today", false):
+		if int(plant.out_of_band_days) == 0 and not plant.get("out_today", false) \
+				and not Glitches.is_square(farm, cell, GameClock.get_day_index()):
 			count += 1
 	return count
 
