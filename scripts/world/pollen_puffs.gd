@@ -93,7 +93,18 @@ static func place(farm: Node, slot: int, day: int) -> Vector2:
 		_places.clear()
 	if slot not in _places:
 		_places[slot] = _search(farm, slot, day)
-	return _places[slot]
+	var at := _places[slot]
+	if at.is_finite() and not farm.carts.is_empty() and not clear_of_carts(farm, at, deal(farm.world_seed, day, slot, 1)):
+		return Vector2.INF
+	return at
+
+# Keep the ground search cached. A cart can cross either leg between two steps.
+static func clear_of_carts(farm: Node, at: Vector2, row: Dictionary) -> bool:
+	var half := goal(row, 0).abs() + Vector2.ONE * Walker.RADIUS_M
+	for cart: Transform3D in farm._cart_places():
+		if GolfCart.depth(at, Vector2.RIGHT, half, GolfCart.flat(cart.origin), GolfCart.flat(cart.basis.x), GolfCart.flat(GolfCart.SIZE) * 0.5) > 0:
+			return false
+	return true
 
 static func _search(farm: Node, slot: int, day: int) -> Vector2:
 	if _traffic.is_empty():

@@ -21353,7 +21353,8 @@ func _prune_knocks() -> void:
 		for who: String in turns.keys():
 			var turn: Dictionary = turns[who]
 			if turn.day != GameClock.get_day_index() or Time.get_ticks_msec() > turn.until or who not in players_present() \
-					or who in _walkers().rolling or who in _walkers().driving or not OldShapes.near(self, who, turn.at):
+					or who in _walkers().rolling or who in _walkers().driving or not OldShapes.near(self, who, turn.at) \
+					or (is_same(turns, _pollen_turns) and not PollenPuffs.clear_of_carts(self, turn.at, turn.row)):
 				cancel_turn(who)
 
 func mug_start(slot: int, day: int, mode: int, player_id: String = "", page: int = 0) -> Dictionary:

@@ -29,7 +29,7 @@ func _ready() -> void:
 		for s: int in [-1, 1]:
 			k.rod(Vector3(0, 0.05, -0.92), Vector3(s * 0.28, 0.05, -0.64), 0.076, JADE))
 	_ring.hide()
-	for changed: Signal in [GameState.pollen_puffs_changed, GameState.world_seed_changed, GameState.terrain_changed,
+	for changed: Signal in [GameState.pollen_puffs_changed, GameState.world_seed_changed, GameState.terrain_changed, GameState.carts_changed,
 			GameState.structures_changed, GameState.stone_changed, GameState.crops_changed, GameState.nails_changed, GameState.well_changed]:
 		changed.connect(refresh)
 	GameState.farm_loaded.connect(stop)
@@ -59,6 +59,8 @@ func refresh() -> void:
 		if slot != _playing:
 			puffs[slot].visible = not full
 			puffs[slot].mesh = cluster(PollenPuffs.deal(GameState.world_seed, day, slot, 1).gold)
+	if _playing not in left:
+		_ring.hide()
 
 func target() -> Dictionary:
 	for slot: int in left:

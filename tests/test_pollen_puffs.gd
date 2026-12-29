@@ -88,6 +88,11 @@ func _stand(walkers: Node, who: String, turn: Dictionary, step: int) -> void:
 	walkers.stand(who, ForageView._ground(turn.at + goal))
 	walkers.out[who][3] = atan2(-goal.x, -goal.y)
 
+func _park(farm: GameStateScript, point: Vector2) -> void:
+	var at := Transform3D(Basis(Vector3.UP, PI / 4), GolfCart.ground(farm, point))
+	farm.carts[ME] = {"at": at, "used": 0.0}
+	farm.carts_changed.emit()
+
 func test_host() -> String:
 	return preload("res://tests/test_forage.gd").new()._with_farm(_turns)
 
@@ -119,7 +124,7 @@ func _turns(farm: GameStateScript, _finds: Array[Dictionary]) -> String:
 	farm.pollen_cancel(-7)
 	if w.hands_busy(ME):
 		return "Page cancel missed."
-	for leave: String in ["timeout", "far", "covered", "ride", "scene", "day"]:
+	for leave: String in ["timeout", "far", "covered", "cart", "ride", "scene", "day"]:
 		var b := farm.pollen_start(0, 3, 0)
 		if not b.ok or b.ticket == a.ticket:
 			return "No fresh ticket."
@@ -129,6 +134,7 @@ func _turns(farm: GameStateScript, _finds: Array[Dictionary]) -> String:
 		match leave:
 			"timeout": held.until = -1
 			"far": w.stand(ME, ForageView._ground(at + Vector2.UP * 4))
+			"cart": _park(farm, at - PollenPuffs.goal(held.row, 0))
 			"covered":
 				farm.dug[cell] = 1
 				farm.terrain_changed.emit()
@@ -141,6 +147,7 @@ func _turns(farm: GameStateScript, _finds: Array[Dictionary]) -> String:
 		if w.hands_busy(ME) or farm.pollen_step(b.ticket, 0).ok:
 			return "Kept a turn after " + leave
 		w.rolling.clear()
+		farm.carts.clear()
 		farm.dug.clear()
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 12)
 		w.stand(ME, ForageView._ground(at))
@@ -187,9 +194,24 @@ func _send_step(guest: Node, action: StringName, args: Array) -> Dictionary:
 	return _ask(guest, action, args)
 
 func test_friends() -> String:
-	return _play(_friends)
+	var tree := GameState.get_tree()
+	await tree.physics_frame
+	var walker := Walker.new()
+	tree.root.add_child(walker)
+	var problem := _play(_friends.bind(walker))
+	walker.free()
+	return problem
 
-func _friends(farm: GameStateScript, guest: Node) -> String:
+func _packet(guest: Node, walker: Walker) -> bool:
+	var who: String = guest.commands.state.local_player_id
+	var pos := walker.global_position
+	var yaw := walker.rotation.y
+	_now += WalkersScript.STILL_MS
+	guest.commands.walkers.moved(pos, yaw, walker.model.speed_mps, _now)
+	var w: Node = _host_end.commands.walkers
+	return _both(func() -> bool: return w.spot(w.out[who]).is_equal_approx(pos) and is_equal_approx(w.out[who][3], yaw))
+
+func _friends(farm: GameStateScript, guest: Node, walker: Walker) -> String:
 	var who: String = guest.commands.state.local_player_id
 	var at := PollenPuffs.place(farm, 0, 7)
 	var w: Node = farm.walkers_node
@@ -199,6 +221,14 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 		return "Guest started from far away."
 	_walk(who, at)
 	_walk(ME, at)
+	walker.position = GolfCart.ground(farm, at)
+	guest.commands.walkers.went_out(at.x, at.y)
+	var span := PollenPuffs.goal(PollenPuffs.deal(farm.world_seed, 7, 0, 1), 0)
+	_park(farm, at + span)
+	if _send_step(guest, &"pollen_start", args).ok or who in farm._pollen_turns:
+		return "Started a Sharp round through a cart."
+	farm.carts.clear()
+	farm.carts_changed.emit()
 	for bad: Array in [[0, 7, 0, 0], [0, 7, 0, "page"], [0, 7, 0, -1, who], [0.0, 7, 0]]:
 		if FarmCommands.problem(&"pollen_start", bad) == "":
 			return "Bad page or player argument."
@@ -213,10 +243,23 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 	if _send_step(guest, &"pollen_finish", [ticket, 9]).ok or _send_step(guest, &"pollen_step", [ticket, -1]).ok:
 		return "Guest skipped a trip."
 	for step: int in 10:
-		_stand(w, who, turn, step)
 		turn.from = 0
 		var action := &"pollen_finish" if step == 9 else &"pollen_step"
 		var ask := [ticket, step]
+		var stop := at + PollenPuffs.goal(turn.row, step)
+		var way := (stop - GolfCart.flat(walker.position)).normalized()
+		var stride := Vector3(way.x, 0, way.y) * 0.65
+		for tick: int in 120:
+			walker.walk(stride, 1.0 / 60)
+			if GolfCart.flat(walker.position).distance_to(stop) <= (0.52 if step % 2 else 0.26):
+				break
+		if step == 0:
+			walker.walk(-stride, 1.0 / 60)
+			if not _packet(guest, walker) or _send_step(guest, action, ask).ok or turn.answer.step != 0:
+				return "Guest caught a puff facing backwards."
+			walker.walk(stride, 1.0 / 60)
+		if not _packet(guest, walker):
+			return "Guest walk did not reach the host at step %d." % step
 		if step in [0, 9]:
 			guest.drop = SessionScript.COMMAND
 			if _send_step(guest, action, ask).ok or turn.answer.step != step or farm.skill_xp("agronomy", who):
@@ -320,11 +363,13 @@ func test_panel() -> String:
 	root.content_scale_factor = 1.25
 	GameSettings.set_text_size(1.25)
 	GameSettings.set_sound_volume(0)
+	RoverController.input_blocked = false
 	var view := PollenPuffsView.new()
 	root.add_child(view)
 	var walker := Walker.new()
+	walker.camera = Camera3D.new()
+	view.add_child(walker.camera)
 	view.add_child(walker)
-	walker.set_physics_process(false)
 	var problem := await _pages(root, view, walker)
 	view.free()
 	CoopWalkers.out.assign(out)
@@ -353,9 +398,51 @@ func _open(root: Window, view: PollenPuffsView, walker: Walker) -> PollenPuffsUI
 		await root.get_tree().process_frame
 	return page
 
+func _obstructions(root: Window, view: PollenPuffsView, walker: Walker) -> String:
+	MinigameSettings.set_mode(Mode.SHARP)
+	var page := await _open(root, view, walker)
+	if not page._ticket:
+		page.close()
+		return "No Sharp round to block."
+	var at := page._at
+	_park(GameState, at + PollenPuffs.goal(page._row, 0))
+	page._process(0.1)
+	var withdrew := page._closed and not view.pots[0].visible and not view._ring.visible and 0 not in view.left
+	page.close()
+	GameState.carts.clear()
+	GameState.carts_changed.emit()
+	if not withdrew or view.left.get(0) != at or ME in GameState._pollen_turns:
+		return "A cart should take the pot out of play only while it blocks the walk."
+	for lower_first: bool in [true, false]:
+		page = await _open(root, view, walker)
+		if not page._ticket or RoverController.input_blocked or not RoverController.panel_has_stick(root.get_tree()):
+			page.close()
+			return "The strip should hold the stick through the modal group."
+		var top := GatherPanel.new()
+		root.add_child(top)
+		if not lower_first:
+			top.close()
+		page._process(PollenPuffs.WAIT)
+		var closed := page._closed and not walker.paddle_walk.is_valid() and RoverController.input_blocked == lower_first
+		top.close()
+		page.close()
+		if not closed or RoverController.input_blocked or RoverController.panel_has_stick(root.get_tree()):
+			return "The wrong panel held the keys after timeout."
+		var before := walker.position.x
+		Input.action_press(&"rover_steer_right")
+		await root.get_tree().physics_frame
+		await root.get_tree().physics_frame
+		Input.action_release(&"rover_steer_right")
+		if walker.position.x <= before:
+			return "The walker stayed stuck after both panels closed."
+	return ""
+
 func _pages(root: Window, view: PollenPuffsView, walker: Walker) -> String:
 	var input := Press.new()
 	var blocked := RoverController.input_blocked
+	var problem := await _obstructions(root, view, walker)
+	if problem != "":
+		return problem
 	for mode: int in 4:
 		GameSettings.set_reduced_effects(mode == Mode.RELAXED)
 		MinigameSettings.set_mode(mode)
@@ -373,22 +460,42 @@ func _pages(root: Window, view: PollenPuffsView, walker: Walker) -> String:
 			for i: int in 10:
 				if error != "":
 					break
+				var turn := GameState._pollen_turns[ME]
+				turn.from = 0
+				if mode == Mode.SHARP and i == 1:
+					page._request()
+					if page._hint.text != "Walk back to the pot." or page._ticket != turn.ticket or page._step != i:
+						error = "A refused drop lost the trip."
+						break
 				input._press(page._go, ["mouse", "key", "pad"][i % 3])
 				if not page._guided or page._direction() == Vector3.ZERO:
 					error = "No walk at %d. %s" % [i, page._hint.text]
 					break
-				var turn := GameState._pollen_turns[ME]
 				var before := walker.position
 				for frame: int in 120:
-					var way := page._direction()
-					if way == Vector3.ZERO:
+					await root.get_tree().physics_frame
+					if page._direction() == Vector3.ZERO:
 						break
-					walker.position += way * Walker.SPEED_MPS / 60
-					walker.rotation.y = atan2(-way.x, -way.z)
-				if walker.position.distance_to(before) < 1.0:
+				if GolfCart.flat(walker.position - before).length() < 1.0:
 					error = "A trip barely moved."
-				CoopWalkers.moved(walker.position, walker.rotation.y, 0.0)
-				turn.from = 0
+				if mode == Mode.SHARP and i == 0:
+					# A turn can reach the host before the catch request.
+					var wind: Vector2 = turn.row.winds[0]
+					var key := &"rover_steer_left" if wind.x > 0 else &"rover_steer_right"
+					if wind.y:
+						key = &"rover_forward" if wind.y > 0 else &"rover_reverse"
+					Input.action_press(key)
+					await root.get_tree().physics_frame
+					Input.action_release(key)
+					page._request()
+					if page._hint.text != "Face the puff inside the ring." or page._ticket != turn.ticket or page._step != i:
+						error = "A refused heading lost the trip."
+						break
+					input._press(page._go, "key")
+					await root.get_tree().physics_frame
+					if not page._guided or page._step != i:
+						error = "The paddle resent the catch instead of turning."
+						break
 				page._process(5.0)
 				if i < 9 and (page._step != i + 1 or not page._go.has_focus()):
 					error = "Lost a trip or focus."
@@ -436,7 +543,7 @@ func _pages(root: Window, view: PollenPuffsView, walker: Walker) -> String:
 	var last := await _open(root, view, walker)
 	last._process(0.1)
 	input._press(last._go, "key")
-	var refused := last._retry and not last._lost and last._ticket == 77 and last._hint.text == "Hold steady."
+	var refused := not last._lost and last._ticket == 77 and last._hint.text == "Hold steady." and last._go.text == "Fill the pot"
 	input._press(last._go, "key")
 	var lost := last._lost and last._pending
 	GameState.pollen_puffs = {"day": view.day, "done": {ME: [0]}}

@@ -20,12 +20,13 @@ var _steady := 0.0
 var _rest := true
 var _guided := false
 var _lost := false
-var _retry := false
 var _go: Button
 var _back: Button
 
 func _init() -> void:
 	_cancel = &"pollen_cancel"
+	# panel_has_stick follows visibility, even if this strip times out under another panel.
+	_modal_only = true
 
 func start(view: PollenPuffsView, slot: int, walker: Walker) -> void:
 	_view = view
@@ -83,7 +84,7 @@ func _stop_game() -> void:
 func _request() -> void:
 	_waiting = true
 	_lost = false
-	_retry = false
+	_steady = 0.0
 	_guided = false
 	_cancel_args = [_ticket if _ticket else _page_id]
 	_go.text = "Checking..."
@@ -96,16 +97,18 @@ func _request() -> void:
 	if _closed:
 		return
 	_go.disabled = false
-	if not _back.has_focus():
+	if not _back.has_focus() and not QuestsUI.other_panel_open(get_tree(), self):
 		_go.grab_focus()
 	_lost = not reply is Dictionary or reply.get("reason") in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT]
-	if _lost or not reply.get("ok", false):
-		_hint.text = "No reply yet. The host may have counted it." if _lost else reply.reason
-		if not _lost and reply.reason == PollenPuffs.OVER:
+	if _lost:
+		_hint.text = "No reply yet. The host may have counted it."
+		_go.text = "Ask again"
+	elif not reply.get("ok", false):
+		_hint.text = reply.reason
+		if not _ticket or reply.reason == PollenPuffs.OVER:
 			_end()
 			return
-		_retry = true
-		_go.text = "Ask again" if _lost else "Try again"
+		_go.text = _action_text()
 	elif action == &"pollen_finish":
 		_finish()
 	else:
@@ -115,16 +118,19 @@ func _request() -> void:
 		_step = reply.step
 		_row = PollenPuffs.deal(GameState.world_seed, _day, _slot, reply.level)
 		_elapsed = 0.0
-		_steady = 0.0
 		_title.text = "%d / %d" % [_step / 2, PollenPuffs.GOAL]
+		_go.text = _action_text()
 		if _mode == Mode.OFF:
-			_go.text = "Fill the pot"
 			_hint.text = "Let the breeze fill this pot for you."
 		else:
-			_go.text = "Walk to pot" if _step % 2 else "Walk to puff"
 			_hint.text = _cue()
 			if _slot in _view.left:
 				_view.aim(_slot, _row, _step, 0)
+
+func _action_text() -> String:
+	if _mode == Mode.OFF:
+		return "Fill the pot"
+	return "Walk to pot" if _step % 2 else "Walk to puff"
 
 func _cue() -> String:
 	if _step % 2:
@@ -145,13 +151,14 @@ func _end() -> void:
 	_pending = false
 	_lost = false
 	_go.hide()
-	_back.grab_focus()
+	if not QuestsUI.other_panel_open(get_tree(), self):
+		_back.grab_focus()
 	_view.stop()
 
 func _press() -> void:
-	if _closed or _rest or _waiting or not _pending:
+	if _closed or _rest or _waiting or not _pending or QuestsUI.other_panel_open(get_tree(), self):
 		return
-	if _retry or _mode == Mode.OFF:
+	if _lost or _mode == Mode.OFF:
 		_request()
 	else:
 		_guided = true
@@ -160,19 +167,19 @@ func _press() -> void:
 # The stick and movement keys steer normally. A click or an action press walks
 # one leg for you. Both go through Walker.walk, including walls and slopes.
 func _direction() -> Vector3:
-	if _closed or _rest or not _pending or _waiting or _retry or _mode == Mode.OFF or QuestsUI.other_panel_open(get_tree(), self):
+	if _closed or _rest or not _pending or _waiting or _lost or _mode == Mode.OFF or QuestsUI.other_panel_open(get_tree(), self):
 		return Vector3.ZERO
 	var offset := GolfCart.flat(_walker.global_position) - _at
 	var toward := PollenPuffs.goal(_row, _step) - offset
-	# Walk into the ring even when Relaxed lets the paddle reach over the edge.
-	if toward.length() <= (0.52 if _step % 2 else 0.26) and PollenPuffs.aligned(_row, _step, _mode, offset, _walker.rotation.y):
-		return Vector3.ZERO
 	var keys := Pads.walk_axes()
 	var to := Vector3.ZERO
 	if keys.length() > DialUI.STICK_REST:
 		_guided = false
 		to = Walker.heading(keys, _walker.camera.global_basis)
 	elif _guided:
+		# Stop the guided walk inside the ring. The player can still turn by hand.
+		if toward.length() <= (0.52 if _step % 2 else 0.26) and PollenPuffs.aligned(_row, _step, _mode, offset, _walker.rotation.y):
+			return Vector3.ZERO
 		if toward.length() < 0.14 and _step % 2 == 0:
 			toward = _row.winds[_step / 2]
 		to = Vector3(toward.x, 0, toward.y).normalized()
@@ -181,14 +188,14 @@ func _direction() -> Vector3:
 	return to * (0.38 if _row.gold and _step % 2 else 0.65)
 
 func _input(event: InputEvent) -> void:
-	if _closed or PlaytestNotes.is_typing():
+	if _closed or PlaytestNotes.is_typing() or QuestsUI.other_panel_open(get_tree(), self):
 		return
 	if event.is_action_pressed(&"ui_cancel"):
 		accept_event()
 		close()
 	elif event is InputEventJoypadMotion or (_rest and (event.is_action(&"ui_accept") or event.is_action(&"interact"))):
 		accept_event()
-	elif event is InputEventKey and _pending and _mode != Mode.OFF and not _retry and (event.is_action(&"rover_steer_left") \
+	elif event is InputEventKey and _pending and _mode != Mode.OFF and not _lost and (event.is_action(&"rover_steer_left") \
 			or event.is_action(&"rover_steer_right") or event.is_action(&"rover_forward") or event.is_action(&"rover_reverse")):
 		accept_event()
 	elif event.is_action_pressed(&"interact") and not event.is_action(&"ui_accept"):
@@ -197,12 +204,12 @@ func _input(event: InputEvent) -> void:
 
 func _gui_input(event: InputEvent) -> void:
 	if not PlaytestNotes.is_typing() and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT \
-			and _ticket and not _retry and _mode != Mode.OFF and not _panel.get_global_rect().has_point(event.position):
+			and _ticket and not _lost and _mode != Mode.OFF and not _panel.get_global_rect().has_point(event.position):
 		_press()
 		accept_event()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not _closed and not PlaytestNotes.is_typing() and event.is_action(&"ui_accept"):
+	if not _closed and not PlaytestNotes.is_typing() and event.is_action(&"ui_accept") and not QuestsUI.other_panel_open(get_tree(), self):
 		accept_event()
 
 func _process(delta: float) -> void:
@@ -224,7 +231,7 @@ func _process(delta: float) -> void:
 	if _view.left.get(_slot) != _at:
 		close(PollenPuffs.OVER)
 		return
-	if _retry or _mode == Mode.OFF:
+	if _lost or _mode == Mode.OFF:
 		return
 	_elapsed += delta
 	var delay := PollenPuffs.delay(_row, _step, _mode)
