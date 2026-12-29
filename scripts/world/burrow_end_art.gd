@@ -344,7 +344,7 @@ static func _bay(k: RoundKit) -> void:
 	# Keep each pane unbroken. The old heating pipe curls around the foot.
 	for i: int in 4:
 		k.frame = RoundKit.pose(Vector3.ZERO, Vector3(0, 90 * i, 0))
-		_board(k, Vector3(0, 0.16, 1.944), Vector3(3.856, 0.092, 0.32), OAK, 0.067, FRONT)
+		_board(k, Vector3(0, 0.166, 1.944), Vector3(3.856, 0.092, 0.308), OAK, 0.067, FRONT)
 		k.rod(Vector3(-1.917, 0.296, 1.948), Vector3(1.917, 0.296, 1.948), 0.046, COPPER)
 		k.square_box(Vector3(3.804, 0.228, 0.022), LINEN, Vector3(0, 0.421, 1.946), RoundKit.GLASS)
 		k.rod(Vector3(-1.916, 0.544, 1.946), Vector3(1.916, 0.544, 1.946), 0.049, LINEN)
@@ -400,11 +400,11 @@ static func _airlock(k: RoundKit, side: float) -> void:
 	# Keep a full two meters between the posts. Glass above the wooden kick plate.
 	var x: float = -6.0
 	k.square_box(Vector3(0.029, 1.814, 5.8), LINEN, Vector3(x, 1.261, 4 * side), RoundKit.GLASS)
-	_board(k, Vector3(x, 0.196, side * 4), Vector3(5.826, 0.392, 0.119), OAK, 0.042, Vector3(0, 90, 0))
+	_board(k, Vector3(x, 0.202, side * 4), Vector3(5.826, 0.38, 0.119), OAK, 0.042, Vector3(0, 90, 0))
 	k.rod(Vector3(x, 2.194, 1.082 * side), Vector3(x, 2.194, 6.932 * side), 0.079, LINEN)
 	k.rod(Vector3(x, 0.381, 1.091 * side), Vector3(x, 0.381, 6.918 * side), 0.047, EDGE)
 	for z: float in [1.091, 3.0, 5.0, 6.925]:
-		k.rod(Vector3(x, 0, z * side), Vector3(x, 2.207, z * side), 0.062, FLAX)
+		k.rod(Vector3(x, 0, z * side), Vector3(x, 2.12, z * side), 0.062, FLAX)
 		k.can(0.074, 0.071, 0.142, OAK, Vector3(x, 2.065, z * side), Vector3.ZERO, 7, 0)
 	# Drawn back and belted. The hem is just above the kick plate.
 	var rows: Array[PackedVector3Array] = []
@@ -457,45 +457,48 @@ static func _shell(k: RoundKit) -> void:
 	# The same curving rafters on both high walls. The ceiling is cut short
 	# so it never hides a walker, the words or the keeper.
 	k.frame = RoundKit.pose(Vector3(0, 0, -7))
-	_eaves(k, 25.97, [-12.59, -7.41, -5, -1, 3, 7, 12.69])
+	_eaves(k, 25.97, 3.085, [-12.59, -7.41, -5.0, -1.0, 3.0, 7.0, 12.69])
+	# One continuous sill over the three beds, clear of their 0.68 m finials.
+	_board(k, Vector3(1, 0.76, 0.078), Vector3(12.046, 0.138, 0.119), EDGE, 0.051, FRONT)
 	for x: float in [-3.0, 1.0, 5.0]:
 		_fanlight(k, x)
 	for x: float in [-10.0, 10.0]:
-		_board(k, Vector3(x, 0.546, 0.071), Vector3(5.237, 0.142, 0.148), EDGE, 0.046, FRONT)
+		_board(k, Vector3(x, 0.546, 0.082), Vector3(5.237, 0.142, 0.148), EDGE, 0.046, FRONT)
 		for i: int in 6:
-			_board(k, Vector3(x - 2.14 + i * 0.856, 0.258, 0.038), Vector3(0.836, 0.076, 0.516),
+			_board(k, Vector3(x - 2.14 + i * 0.856, 0.258, 0.043), Vector3(0.836, 0.076, 0.516),
 					WALNUT if i % 2 else OAK, 0.057, FRONT)
 	_vine(k)
 	k.frame = RoundKit.pose(Vector3(-13, 0, 0), Vector3(0, 90, 0))
-	_eaves(k, 13.94, [-6.57, -3.92, -1.066, 1.066, 3.92, 6.57])
+	# The west beams fit one step below the north ones at the corner.
+	_eaves(k, 13.94, 3.055, [-6.57, -3.92, -1.066, 1.066, 3.92, 6.57])
 	for side: float in [-1.0, 1.0]:
-		_board(k, Vector3(3.952 * side, 0.407, 0.036), Vector3(5.888, 0.072, 0.809), OAK, 0.071, FRONT)
-		_board(k, Vector3(3.963 * side, 0.831, 0.081), Vector3(5.905, 0.162, 0.116), EDGE, 0.055, FRONT)
+		_board(k, Vector3(3.952 * side, 0.407, 0.042), Vector3(5.888, 0.072, 0.809), OAK, 0.071, FRONT)
+		_board(k, Vector3(3.963 * side, 0.831, 0.093), Vector3(5.905, 0.162, 0.116), EDGE, 0.055, FRONT)
 		# Worn panels inset between the uprights. Leave the lamp brackets bare.
 		for x: float in [2.49, 5.239]:
-			_board(k, Vector3(side * x, 1.549, 0.021), Vector3(2.48, 0.042, 1.419), FLAX, 0.157, FRONT)
+			_board(k, Vector3(side * x, 1.549, 0.021), Vector3(2.42, 0.042, 1.419), FLAX, 0.157, FRONT)
 	_slippers(k)
 	_tea_shelf(k)
 	_satchel(k)
 
 
-static func _eaves(k: RoundKit, width: float, posts: Array[float]) -> void:
-	_board(k, Vector3(0, 3.085, 0.091), Vector3(width, 0.208, 0.182), WALNUT, 0.06)
-	k.rod(Vector3(-width * 0.5, 3.115, 0.188), Vector3(width * 0.5, 3.115, 0.188), 0.074, EDGE)
+static func _eaves(k: RoundKit, width: float, beam_y: float, posts: Array[float]) -> void:
+	_board(k, Vector3(0, beam_y, 0.097), Vector3(width, 0.208, 0.182), WALNUT, 0.06)
+	var end: float = width * 0.5 - 0.06
+	k.rod(Vector3(-end, beam_y + 0.03, 0.188), Vector3(end, beam_y + 0.03, 0.188), 0.074, EDGE)
 	for x: float in posts:
-		# The three center ribs spring from the ledge above the beds.
+		# The four center ribs spring from the sill above the beds.
 		var low: float = 0.724 if width > 20.0 and x >= -5.0 and x <= 7.0 else 0.0
 		_board(k, Vector3(x, 1.547 + low * 0.5, 0.084), Vector3(0.206, 0.168, 3.094 - low), OAK, 0.065, FRONT)
 		k.tube([Vector3(x, 2.413, 0.111), Vector3(x, 2.682, 0.183), Vector3(x, 2.936, 0.437),
 				Vector3(x, 3.037, 0.737)], 0.103, LINEN, 7)
-		k.rod(Vector3(x, 3.063, 0.1), Vector3(x, 3.063, 0.765), 0.125, OAK)
+		k.rod(Vector3(x, beam_y - 0.022, 0.1), Vector3(x, beam_y - 0.022, 0.765), 0.125, OAK)
 
 
 ## Old whitewashed panes under a fan of bent wood, echoing the gable outside.
 static func _fanlight(k: RoundKit, x: float) -> void:
 	var shade: Color = PLUM if x == 1.0 else MOSS
-	_board(k, Vector3(x, 1.409, 0.012), Vector3(3.831, 0.024, 1.398), FLAX, 0.126, FRONT)
-	_board(k, Vector3(x, 0.712, 0.069), Vector3(4.046, 0.138, 0.119), EDGE, 0.051, FRONT)
+	_board(k, Vector3(x, 1.409, 0.012), Vector3(3.78, 0.024, 1.398), FLAX, 0.126, FRONT)
 	var arch: Array[Vector3] = []
 	for i: int in 13:
 		var a: float = PI * i / 12.0
