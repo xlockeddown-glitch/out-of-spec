@@ -780,6 +780,9 @@ func ground_hazard(at: Vector2) -> bool:
 
 func _drive(delta: float) -> void:
 	var top_speed: float = (max_speed_mps if _applied_throttle >= 0.0 else reverse_speed_mps) * _factors[&"speed"]
+	var worn := MechRules.condition(GameState, MechRules.ROVER_TARGET, rover_id) < MechRules.WARN_AT
+	if worn:
+		top_speed *= 0.9
 	# Slower wading [PLACEHOLDER].
 	var here := Vector2(global_position.x, global_position.z)
 	if Terrain.water_depth_m(here) > 0.0 or PitWater.is_wading(here) or AquiferDepth.wading_at(here):
@@ -796,6 +799,8 @@ func _drive(delta: float) -> void:
 		# Drift is an offset on the steering zero, so a hands-off rover curves.
 		var grip: float = lerpf(1.0, top_speed_steer, clampf(absf(_speed_mps) / max_speed_mps, 0.0, 1.0))
 		var steer_rad: float = deg_to_rad(_steer_now * grip * max_steer_deg * _factors[&"turn"] + steering_drift_deg)
+		if worn and _applied_steer == 0.0 and _steer_now == 0.0:
+			steer_rad += deg_to_rad(0.6) * sin(_uplink_clock * PI)
 		rotate_y(_speed_mps / wheelbase_m * tan(steer_rad) * delta)
 
 	var forward: Vector3 = -global_transform.basis.z

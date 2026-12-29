@@ -113,3 +113,55 @@ func test_steering_eases_toward_the_wheel_and_tightens_less_at_speed() -> String
 	if absf(turned - reduced) > 0.05 * reduced or turned >= full:
 		return _done(rover, "At top speed the lock must shrink: turned %.5f, expected %.5f (full lock %.5f)" % [turned, reduced, full])
 	return _done(rover, "")
+
+
+func test_guest_drives_a_worn_tractor_slower_with_a_gentle_hands_off_wobble() -> String:
+	var rover := _rover()
+	rover.steering = DriftingSensor.new()
+	rover.rover_id = GameState.rover_id_for("player_2")
+	rover.keep_parked_on_exit = true
+	var fuel: Dictionary = GameState.rover_fuel
+	GameState.rover_fuel = {}
+	var conditions: Dictionary = GameState.rover_condition
+	var guest: bool = FarmCommands.guest
+	FarmCommands.guest = true
+	GameState.rover_condition = {rover.rover_id: MechRules.WARN_AT}
+	rover._applied_throttle = 1.0
+	rover._uplink_clock = 0.5
+	rover._drive(1.0)
+	var normal := rover.speed_mps()
+	var straight := rover.rotation.y
+	GameState.rover_condition[rover.rover_id] = 0.0
+	rover._drive(0.1)
+	var worn := rover.speed_mps()
+	var first := rover.rotation.y
+	rover._uplink_clock = 1.5
+	rover._drive(0.1)
+	var back := rover.rotation.y
+	rover._applied_steer = 0.001
+	rover._drive(0.1)
+	var turned := rover.rotation.y
+	# The host follows the guest's reported speed and heading as they are.
+	FarmCommands.guest = false
+	var poses: Dictionary = CoopRovers._poses
+	var drivers: Dictionary = CoopRovers._drivers
+	var now := Time.get_ticks_msec()
+	CoopRovers._poses = {rover.rover_id: [[20.0, 0.0, 0.0, first, worn, true], now]}
+	CoopRovers._drivers = {rover.rover_id: ["player_2", now + 1000]}
+	rover._set_following(true)
+	rover._follow(0.1)
+	var matched := is_equal_approx(rover.speed_mps(), worn) and is_equal_approx(rover.rotation.y, first)
+	CoopRovers._poses = poses
+	CoopRovers._drivers = drivers
+	GameState.rover_fuel = fuel
+	GameState.rover_condition = conditions
+	FarmCommands.guest = guest
+	if not matched:
+		return _done(rover, "Following the guest changed the reported speed or turn.")
+	if not is_equal_approx(normal, rover.max_speed_mps) or not is_zero_approx(straight):
+		return _done(rover, "Driving changed at the service line.")
+	if worn < normal * 0.88 or worn >= normal:
+		return _done(rover, "A worn guest tractor should still drive just a little slower.")
+	if is_zero_approx(first) or absf(first) > deg_to_rad(0.5) or not is_zero_approx(back) or turned <= back:
+		return _done(rover, "The wobble should alternate gently and yield to even a small turn.")
+	return _done(rover, "")
