@@ -490,11 +490,21 @@ func _around_basket(farm: Node, day: int) -> String:
 	var busy: Dictionary = farm.verb_target()
 	var accepted: bool = GameState.puff_start(0, day, 0, ME).ok
 	GameState._fish_bites.erase(ME)
-	CoopWalkers.fishing_pose(ME, "strike")
-	var guest: Dictionary = farm.verb_target()
-	CoopWalkers.fishing_pose(ME, "")
-	if accepted or busy.get("spot") != Fishing.WEST_RIVER or guest.get("spot") != Fishing.WEST_RIVER:
+	if accepted or busy.get("spot") != Fishing.WEST_RIVER:
 		return "The basket interrupted a bite."
+	for phase: String in ["cast", "strike", "hot_cast", "hot_strike"]:
+		CoopWalkers.fishing_pose(ME, phase)
+		if farm.verb_target().get("spot") != Fishing.WEST_RIVER or GameState.puff_start(0, day, 0, ME).ok:
+			return "The basket interrupted a %s." % phase
+	for phase: String in ["catch", "reel", "hot_prize"]:
+		CoopWalkers.fishing_pose(ME, "cast")
+		CoopWalkers.fishing_pose(ME, phase)
+		if farm.verb_target().get("puff") != 0:
+			return "No basket after a %s." % phase
+		var reply := GameState.puff_start(0, day, MinigameSettings.Mode.OFF, ME)
+		if not reply.ok or ME in CoopWalkers.lines:
+			return "A %s still held the pole." % phase
+		GameState.puff_cancel(reply.ticket, ME)
 	GameState.puff_boats = {"day": day, "done": {ME: [0]}}
 	GameState.puff_boats_changed.emit()
 	return "" if farm.verb_target().get("spot") == Fishing.WEST_RIVER else "No cast after the race."

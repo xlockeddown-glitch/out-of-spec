@@ -525,22 +525,38 @@ func _replies(root: Window) -> String:
 
 # Keep the poses used to write the batches. Headless MultiMesh reads return identity.
 var _drawn: Dictionary[Vector2i, Array] = {}
+var _vertices: Dictionary[Mesh, PackedVector3Array] = {}
 
-func _piece(mesh: Mesh, pose: Transform3D, column := false, poppy := false) -> void:
+func _points(mesh: Mesh) -> PackedVector3Array:
+	if mesh not in _vertices:
+		var points := PackedVector3Array()
+		for i: int in mesh.get_surface_count():
+			points.append_array(mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX])
+		_vertices[mesh] = points
+	return _vertices[mesh]
+
+func _radius(mesh: Mesh) -> float:
+	var radius := 0.0
+	for v: Vector3 in _points(mesh):
+		radius = maxf(radius, Vector2(v.x, v.z).length())
+	return radius
+
+func _piece(mesh: Mesh, pose: Transform3D, column := false, poppy := false, reserve := 0.0) -> void:
 	var box := pose * mesh.get_aabb()
 	var low := Vector2(box.position.x, box.position.z)
 	var high := Vector2(box.end.x, box.end.z)
-	var bounds := Rect2(low, high - low).grow(1.1)
+	var center := Vector2(pose.origin.x, pose.origin.z)
+	var bounds := Rect2(low, high - low).merge(Rect2(center, Vector2.ZERO).grow(reserve)).grow(1.1)
 	if column:
 		bounds = bounds.grow_individual(4, 4, 0, 0)
-	var row := {"mesh": mesh, "pose": pose, "bounds": bounds, "column": column, "poppy": poppy}
+	var row := {"mesh": mesh, "pose": pose, "bounds": bounds, "column": column, "poppy": poppy, "reserve": reserve}
 	var start := Vector2i((bounds.position / 4).floor())
 	var stop := Vector2i((bounds.end / 4).floor())
 	for x: int in range(start.x, stop.x + 1):
 		for z: int in range(start.y, stop.y + 1):
 			_drawn.get_or_add(Vector2i(x, z), []).append(row)
 
-func _dressing(world: int) -> void:
+func _dressing(world: int) -> String:
 	_drawn.clear()
 	var small := SurfaceScatter.new()
 	small.build(world)
@@ -555,16 +571,25 @@ func _dressing(world: int) -> void:
 					_piece(child.mesh, body.transform * child.transform, true)
 	small.free()
 	var hills := HillDressing.new()
+	var radii: Dictionary[Mesh, float] = {}
 	for plant: HillDressing.Placed in HillDressing.plants(world):
 		var path: String = HillDressing.LOOSE_SHRUB_MODEL if plant.is_loose() else HillDressing.PLANT_MODELS[plant.plant]
-		_piece(hills._mesh_of(path), plant.place(), false, plant.plant == HillDressing.Plant.POPPY)
+		var mesh := hills._mesh_of(path)
+		if mesh not in radii:
+			radii[mesh] = _radius(mesh)
+		var pose := plant.place()
+		var radius := radii[mesh] * pose.basis.x.length()
+		if absf(radius - DewTrays.Clearance._plant_radius(plant)) > 0.001:
+			hills.free()
+			return "Wrong plant radius for %s." % path
+		_piece(mesh, pose, false, plant.plant == HillDressing.Plant.POPPY, radius)
 	hills.free()
 	var fill := MapFillNear.new()
 	fill.build(world)
 	for group: int in fill._members.size():
 		for i: int in fill._members[group]:
 			if i not in fill._patch_data:
-				_piece(fill._batches[group].mesh, fill._poses[i])
+				_piece(fill._batches[group].mesh, fill._poses[i], false, false, fill.pieces[i].radius)
 	fill.free()
 	var outer := OuterFill.new()
 	outer.build(world)
@@ -578,23 +603,52 @@ func _dressing(world: int) -> void:
 	borders.build(world)
 	for i: int in borders.stones.size():
 		var batch := borders._stones_drawn if i < borders._large else borders._pebbles_drawn
-		_piece(batch.mesh, borders.stones[i].pose)
+		_piece(batch.mesh, borders.stones[i].pose, false, false, borders.stones[i].size.x * 1.2)
 	borders.free()
+	return ""
 
-func _touches(at: Vector2, gap: float, day: int) -> bool:
+# Project the whole column, including the space between its vertices.
+func _covers(box: AABB, at: Vector2, y: float, gap: float) -> bool:
+	var ends := PackedVector2Array()
+	for x: float in [box.position.x, box.end.x]:
+		for z: float in [box.position.z, box.end.z]:
+			ends.append(Vector2(x, z))
+			ends.append(Vector2(x, z) - Vector2.ONE * maxf(0, box.end.y - y))
+	var hull := Geometry2D.convex_hull(ends)
+	for i: int in range(1, hull.size()):
+		if at.distance_to(Geometry2D.get_closest_point_to_segment(at, hull[i - 1], hull[i])) < gap:
+			return true
+	return Geometry2D.is_point_in_polygon(at, hull)
+
+# The shared ground reserves seasonal scatter even when it isn't drawn today.
+func _reserved(ground: FarmBorders.Taken, at: Vector2, gap: float) -> bool:
+	var bucket := Vector2i((at / 8).floor())
+	for point: Vector3 in ground.occupied.get(bucket, []):
+		if at.distance_to(Vector2(point.x, point.y)) < gap + point.z:
+			return true
+	for i: int in ground.near.get(bucket, []):
+		var piece := ground.pieces[i]
+		if at.distance_to(piece.at) < gap + piece.radius:
+			return true
+	return false
+
+func _touches(at: Vector2, gap: float, day: int, reservations := false) -> bool:
 	var y := Terrain.height(at, {}, true)
 	for row: Dictionary in _drawn.get(Vector2i((at / 4).floor()), []):
 		if not row.bounds.has_point(at) or (row.poppy and EnvScatter.season_for_day(day) == &"winter"):
 			continue
 		var mesh: Mesh = row.mesh
 		var pose: Transform3D = row.pose
-		for i: int in mesh.get_surface_count():
-			var vertices: PackedVector3Array = mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
-			for v: Vector3 in vertices:
-				var p := pose * v
-				var d := Vector2(p.x, p.z) - at
-				if d.length() < gap or (row.column and p.y > y and (d - Vector2.ONE * (p.y - y)).length() < gap):
-					return true
+		if row.column:
+			if _covers(pose * mesh.get_aabb(), at, y, gap):
+				return true
+			continue
+		if reservations and row.reserve > 0 and at.distance_to(Vector2(pose.origin.x, pose.origin.z)) < gap + row.reserve:
+			return true
+		for v: Vector3 in _points(mesh):
+			var p := pose * v
+			if Vector2(p.x, p.z).distance_to(at) < gap:
+				return true
 	return false
 
 func _rim(stone: bool) -> float:
@@ -603,34 +657,44 @@ func _rim(stone: bool) -> float:
 		KnockStonesView.body(kit, 0, -1)
 	else:
 		DewTraysView._tray(kit, false, false)
-	var mesh := kit.mesh()
-	var radius := 0.0
-	for i: int in mesh.get_surface_count():
-		for v: Vector3 in mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
-			radius = maxf(radius, Vector2(v.x, v.z).length())
-	return radius
+	return _radius(kit.mesh())
 
 func test_clearance() -> String:
 	GameState.new_farm()
 	var tray := _rim(false)
 	var ring := _rim(true)
-	if tray < 0.68 or ring < 0.799:
+	# The hexagonal tube's outer vertices sit half a turn step off the radius.
+	if absf(tray - 0.743) > 0.002 or not is_equal_approx(ring, 0.72 + 0.08 * cos(PI / 6)):
 		return "Missing rim."
-	for world: int in range(19) + [384]:
+	# Seed 357 captures by day, game and slot. Keep the original deal.
+	var reported := {
+		[11, false, 2]: Vector2(-37, -73), # Poppies
+		[11, true, 1]: Vector2(39, -7), # Column
+		[18, false, 0]: Vector2(23, 27), # Window by the radio
+	}
+	for world: int in range(19) + [357, 384]:
 		GameState.world_seed = world
-		_dressing(world)
+		var problem := _dressing(world)
+		if problem != "":
+			return problem
+		var ground := FarmBorders.open_ground(world)
 		for day: int in range(1, 31):
 			var stands: Array[Vector2] = []
 			var radios := SayAgainChet.spots(world, day)
 			for stone: bool in [false, true]:
 				var sites := KnockStones.spots(world, day) if stone else DewTrays.spots(world, day)
 				var count := KnockStones.COUNT if stone else DewTrays.COUNT
-				var gap := (ring if stone else tray) + 0.3
+				var gap := (0.8 if stone else 0.743) + 0.3
 				var place := KnockStones.place if stone else DewTrays.place
 				for slot: int in count:
 					var at: Vector2 = place.call(GameState, slot, day)
 					if at != place.call(GameState, slot, day) or (at.is_finite() and at in stands):
 						return "Moved or doubled on %d day %d at %s." % [world, day, at]
+					var key := [day, stone, slot]
+					if world == 357 and key in reported:
+						if slot >= sites.size() or sites[slot] != reported[key] or not at.is_finite() or _touches(at, gap, day):
+							return "Check the reported spot %s on day %d, now %s." % [reported[key], day, at]
+						reported.erase(key)
 					stands.append(at)
 					var first := Vector2.INF
 					var clear := Vector2.INF
@@ -640,9 +704,11 @@ func test_clearance() -> String:
 							continue
 						if not first.is_finite():
 							first = p
-						if DewTrays.Clearance._room(p, (KnockStones.RADIUS_M if stone else DewTrays.RADIUS_M) + 0.3, day):
+						if not _reserved(ground, p, gap) and not _touches(p, gap, day, true):
 							clear = p
 							break
+					if first.is_finite() and first == clear and at != first:
+						return "Moved a clear main on %d day %d from %s to %s." % [world, day, first, at]
 					if at != (clear if clear.is_finite() else first):
 						return "Wrong spare on %d day %d at %s." % [world, day, at]
 					if not at.is_finite():
@@ -650,7 +716,7 @@ func test_clearance() -> String:
 					for radio: Vector2 in radios:
 						if radio.distance_to(at) < 4:
 							return "Radio beside %s." % at
-					if _touches(at, gap, day):
+					if not clear.is_finite() and _touches(at, gap, day):
 						for i: int in range(slot, sites.size(), count):
 							if OldShapes.open(GameState, sites[i]) and not _touches(sites[i], gap, day):
 								return "Crowded on %d day %d at %s with spare %s." % [world, day, at, sites[i]]
@@ -663,4 +729,5 @@ func test_clearance() -> String:
 					return "A dig moved %s on %d day %d." % [stands[i], world, day]
 			GameState.dug.clear()
 	_drawn.clear()
-	return ""
+	_vertices.clear()
+	return "" if reported.is_empty() else "Missed a reported spot."

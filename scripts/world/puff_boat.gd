@@ -79,7 +79,8 @@ static func near(farm: Node, who: String, at: Vector2) -> bool:
 	if not OldShapes.near(farm, who, at) or not GameState.Castles.near(farm, who, at):
 		return false
 	# Guests see the line pose. Only the host keeps the bite.
-	if who in farm._fish_bites or who in farm._walkers().lines:
+	var phase: String = farm._walkers().lines.get(who, {}).get("phase", "")
+	if who in farm._fish_bites or phase.trim_prefix("hot_") in ["cast", "strike"]:
 		return false
 	var foot := ClaimCase.foot_of(farm, who)
 	return foot.distance_to(at) <= BASKET_M or (not Fishing.by_river(foot) and not Fishing.by_ford(foot))

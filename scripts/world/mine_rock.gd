@@ -18,14 +18,23 @@ func show_seam(marker: Node3D, toward: Vector3) -> void:
 	if marker.basis.z.dot(toward) >= 0.0:
 		return
 	var cell := cell_of(marker.position - marker.basis.z)
+	var axis := marker.basis.z.abs().max_axis_index()
+	var edge := at(cell)[axis] - CELL_M * 0.5
 	var node := get_node("Blocks") as MultiMeshInstance3D
 	var blocks: Array[Transform3D] = node.get_meta(&"blocks")
 	for i: int in blocks.size():
 		var piece := blocks[i]
 		if cell_of(piece.origin) != cell:
 			continue
+		# Trim the overhang at the seam. Leave the back row and the far
+		# edge in place, and keep a rounded rock crown above the floor.
+		var overhang := edge - (piece.origin[axis] - piece.basis[axis][axis] * 0.5)
+		if overhang <= 0:
+			continue
+		piece.origin[axis] += overhang * 0.5
+		piece.basis[axis][axis] -= overhang
 		var bottom: float = piece.origin.y - piece.basis.y.y * 0.5
-		piece.basis.y.y = 0.2 - bottom
+		piece.basis.y.y = minf(piece.basis.y.y, 0.45 - bottom)
 		piece.origin.y = bottom + piece.basis.y.y * 0.5
 		blocks[i] = piece
 		node.multimesh.set_instance_transform(i, piece)

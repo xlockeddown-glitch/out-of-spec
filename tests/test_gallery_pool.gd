@@ -332,18 +332,24 @@ func _edges(yard: Yard) -> String:
 	room.use(str(Q.daily_nook(GameState, 3)))
 	if hall._hint.text not in LINES:
 		problems.append("A guest's own catch gave no line.")
-	# The host has already crossed midnight. The guest's clock catches up next.
-	FarmCommands.answered.emit(&"fish_reel", [750], {"ok": true, "spot": POOL, "tired": [4, 1]})
-	if room._caught_day != 4:
-		problems.append("The guest dated a catch by the local clock.")
+	# Talk before the clocks agree, then catch again on the same host day.
+	for host_day: int in [4, 5]:
+		var local_day := 3 if host_day == 4 else 6
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(local_day, 12)
+		var nook := str(Q.daily_nook(GameState, local_day))
+		FarmCommands.answered.emit(&"fish_reel", [750], {"ok": true, "spot": POOL, "tired": [host_day, 1]})
+		room.use(nook)
+		if hall._hint.text != LINES[(host_day - 1) % 3]:
+			problems.append("Guest on day %d missed the host's day %d line." % [local_day, host_day])
+		FarmCommands.answered.emit(&"fish_reel", [750], {"ok": true, "spot": POOL, "tired": [host_day, 2]})
+		room.use(nook)
+		if hall._hint.text != Q.line("stay"):
+			problems.append("Pim repeated the host day's line.")
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(host_day, 12)
+		room.use(str(Q.daily_nook(GameState, host_day)))
+		if hall._hint.text != Q.line("stay"):
+			problems.append("Clock sync repeated the host day's line.")
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 12)
-	var nook := str(Q.daily_nook(GameState, 4))
-	room.use(nook)
-	if hall._hint.text != LINES[0]:
-		problems.append("The guest missed the host day's line.")
-	room.use(nook)
-	if hall._hint.text != Q.line("stay"):
-		problems.append("Pim repeated the host day's line.")
 	for bad: Variant in [null, "5", {}, [], [5], [5, 1, 2], ["5", 1], [0, 1], [5, -1], [5, "1"], [5.5, 1]]:
 		room._forget_catch()
 		FarmCommands.answered.emit(&"fish_reel", [750], {"ok": true, "spot": POOL, "tired": bad})

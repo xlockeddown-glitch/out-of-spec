@@ -160,6 +160,15 @@ func _toward_camera() -> Vector3:
 	return toward
 
 
+func _blocked(blocks: MultiMeshInstance3D, from: Vector3, toward: Vector3) -> bool:
+	# Blocks are axis-aligned boxes. Use the poses sent to the renderer.
+	var box := blocks.multimesh.mesh.get_aabb()
+	for pose: Transform3D in blocks.get_meta(&"blocks"):
+		if (pose * box).intersects_ray(from, toward) != null:
+			return true
+	return false
+
+
 func test_south_wall_at_the_landing_leaves_the_quartz_visible() -> String:
 	var zone := ZoneDepth.local_zone
 	var depth := ZoneDepth.local_depth
@@ -175,17 +184,16 @@ func test_south_wall_at_the_landing_leaves_the_quartz_visible() -> String:
 	rock.show_seam(marker, toward)
 	var blocks := rock.get_node("Blocks") as MultiMeshInstance3D
 	var poses: Array[Transform3D] = blocks.get_meta(&"blocks")
-	var faces := blocks.multimesh.mesh.get_faces()
 	var seen := false
 	var problem := ""
+	if _blocked(blocks, marker.position + Vector3.UP * 0.3, toward):
+		problem = "The landing wall covers the quartz."
 	for pose: Transform3D in poses:
 		if TunnelRock.cell_of(pose.origin) != Vector2i(15, 15):
 			continue
 		seen = true
-		var from := marker.position + Vector3.UP * 0.3
-		for i: int in range(0, faces.size(), 3):
-			if Geometry3D.ray_intersects_triangle(from, toward, pose * faces[i], pose * faces[i + 1], pose * faces[i + 2]) != null:
-				problem = "The landing wall covers the quartz."
+		if pose.origin.y + pose.basis.y.y * 0.5 <= 0.25:
+			problem = "The solid wall lost its rock crown."
 	if not seen or not marker.position.is_equal_approx(Vector3(10.5, 0, 11.55)):
 		problem = "Missing the south wall or its seam."
 	rock.free()
@@ -220,13 +228,21 @@ func _sightline(zone: String, world: int, depth: int, day: int, toward: Vector3)
 	var drawing := ZoneScatter.build_scatter(null, kept)
 	var finds := ZoneDepthProps.new()
 	finds.build_finds({"finds": seams}, [])
+	var rock: TunnelRock = MineRock.new() if zone == MineDepth.ZONE else TunnelRock.new()
+	rock._build_blocks()
+	var blocks := rock.get_node("Blocks") as MultiMeshInstance3D
+	if rock is MineRock:
+		for seam: Dictionary in seams:
+			var marker := finds.find_node(seam.id)
+			ColonyMine._set_against_rock(marker, seam.cell)
+			rock.show_seam(marker, toward)
 	var problem := ""
 	for seam: Dictionary in seams:
 		var marker := finds.find_node(seam.id)
-		if zone == MineDepth.ZONE:
-			ColonyMine._set_against_rock(marker, seam.cell)
 		var specimen := marker.get_node("Specimen") as MeshInstance3D
 		var middle := marker.transform * specimen.transform * specimen.mesh.get_aabb().get_center()
+		if _blocked(blocks, middle, toward):
+			problem = "Rock covers " + str(seam.id)
 		for prop: Dictionary in kept:
 			if Rect2i(seam.cell, Vector2i(2, 2)).has_point(prop.cell):
 				problem = "Scatter in front of " + str(seam.id)
@@ -242,5 +258,6 @@ func _sightline(zone: String, world: int, depth: int, day: int, toward: Vector3)
 					if delta.dot(toward) > 0 and delta.cross(toward).length() < 0.25:
 						problem = "%s covers %s" % [prop.kind, seam.id]
 	finds.free()
+	rock.free()
 	drawing.free()
 	return problem if seams == before else "Drawing changed the seam picks or ids."

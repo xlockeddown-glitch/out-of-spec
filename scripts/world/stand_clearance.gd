@@ -43,10 +43,14 @@ static func _index(world: int) -> void:
 		_circle(piece.at, piece.size.x * 1.2)
 	var plants := HillDressing.plants(world) if Terrain.level_points.is_empty() else HillDressing._plants_for(world, true)
 	for plant: HillDressing.Placed in plants:
-		var half := plant.half_m() * plant.stretch().x
-		_circle(Vector2(plant.at.x, plant.at.z), Vector2(half, half).length(), plant.plant == HillDressing.Plant.POPPY)
+		_circle(Vector2(plant.at.x, plant.at.z), _plant_radius(plant), plant.plant == HillDressing.Plant.POPPY)
 	for prop: Dictionary in BigScatter.props(world):
 		_rocks.get_or_add(Vector2i((prop.at / 8.0).floor()), []).append(prop)
+
+# Outermost vertex of each model in metres, before the plant's width roll.
+static func _plant_radius(plant: HillDressing.Placed) -> float:
+	var radius := 0.483 if plant.plant == HillDressing.Plant.POPPY else (0.568 if plant.is_loose() else 0.562)
+	return radius * plant.size * plant.stretch().x
 
 static func _circle(at: Vector2, radius: float, poppy := false) -> void:
 	_circles.get_or_add(Vector2i((at / 8.0).floor()), []).append(Vector4(at.x, at.y, radius, 1.0 if poppy else 0.0))
