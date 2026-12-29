@@ -210,7 +210,7 @@ func _space(part: MeshInstance3D, site: Site, grid: PackedStringArray) -> String
 	var hanging: bool = part.name == &"FieldKit"
 	var grate: bool = part.name == &"Grate"
 	var flat: bool = part.name in [&"HatchCover", &"VentLip", &"Grate"]
-	var half: Vector2 = _half_size(site.kind)
+	var half: Vector2 = _half_size(site.kind) * (1.0 if site.kind == "seam" else DeepFindArt.FIND_SCALE)
 	var radius: float = 1.42 if part.name == &"HatchCover" else (0.82 if grate else 1.22)
 	var frame := Transform3D(Basis.IDENTITY, at)
 	if site.kind == "seam":
@@ -302,9 +302,10 @@ func _paint_bounds(mesh: Mesh, tint: Color) -> AABB:
 func test_case_lid_clears_the_trunk_on_all_four_sides() -> String:
 	var marker := Node3D.new()
 	DeepFindArt.find_art(marker, MineDepth.CASE, -1)
-	var mesh: Mesh = (marker.get_node("Specimen") as MeshInstance3D).mesh
+	var trunk_part := marker.get_node("Specimen") as MeshInstance3D
+	var mesh: Mesh = trunk_part.mesh
 	var latch := marker.get_node("CaseLatch") as MeshInstance3D
-	var plate: AABB = latch.transform * _paint_bounds(latch.mesh, DeepFindArt.BRASS)
+	var plate: AABB = trunk_part.transform.affine_inverse() * latch.transform * _paint_bounds(latch.mesh, DeepFindArt.BRASS)
 	marker.free()
 	var trunk: AABB = _paint_bounds(mesh, DeepFindArt.LEATHER)
 	var lid: AABB = _paint_bounds(mesh, DeepFindArt.CLAY)
@@ -454,6 +455,7 @@ func test_reordering_triangles_cannot_make_a_second_silhouette() -> String:
 	var copy := ArrayMesh.new()
 	copy.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	(props.get_node("Find_b/Specimen") as MeshInstance3D).mesh = copy
+	props.get_node("Find_b/Specimen").scale = props.get_node("Find_a/Specimen").scale
 	var problem: String = _outlines(props, finds)
 	props.free()
 	return "" if "same outline" in problem else "Reordered triangles passed for a new shape."
