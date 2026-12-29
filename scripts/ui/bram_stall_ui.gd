@@ -153,7 +153,9 @@ func _workbench() -> void:
 	var card := {"id": "scoop", "text": "Digger   %d of 4 parts" % total, "have": found, "key": "Next part"}
 	if who in GameState.diggers:
 		var off := MinigameSettings.mode() == MinigameSettings.Mode.OFF
-		var grade: int = 1 if off else GameState.diggers[who]
+		var grade: int = GameState.diggers[who]
+		if off:
+			grade = maxi(1, grade)
 		card.text = "Digger   %s   %s" % [BuiltWheels.GRADES[grade], WIDTHS[grade]]
 		if off:
 			card.key = "How to dig"

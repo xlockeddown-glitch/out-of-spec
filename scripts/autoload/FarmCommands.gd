@@ -424,7 +424,7 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 				reason = "Too far for the shovel."
 		elif player_id not in _farm().diggers or _walkers().borrowed.has(player_id):
 			reason = BuiltWheels.NO_DIGGER
-		elif arguments.size() < 2:
+		elif arguments.size() < 2 or (arguments.size() == 2 and player_id != GameState.HOST_PLAYER_ID):
 			reason = BAD_REQUEST_REFUSAL
 	# Slice 336: rover work (at a cell, or moving a rover) does not run for a
 	# locked host rover. Other work (the bench, the board) is not the rover's.

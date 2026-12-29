@@ -231,7 +231,7 @@ func test_a_guest_surveys_and_digs_through_the_host() -> String:
 	if not commands.execute("player_2", &"survey_ore", [at]).get("refused", false):
 		problems.append("A guest's word on where the rover is must be refused.")
 	gs.diggers["player_2"] = 0
-	commands.execute("player_2", &"dig", [Vector3i(cell.x, 0, cell.y), 0])
+	commands.execute("player_2", &"dig", [Vector3i(cell.x, 0, cell.y), 0, false])
 	if gs.crystal_ore != OrePocket.ORE:
 		problems.append("A guest's dig must give the farm its ore.")
 	gs.free()

@@ -1547,7 +1547,6 @@ var carts: Dictionary = {}
 var ride_used: Dictionary = {}
 var built_rides: Dictionary = {}
 var diggers: Dictionary = {}
-var _before_diggers := false
 var _ride_m_left: Dictionary = {}
 var fishing_poles: Dictionary = {}  # loaners, parts in progress and finished poles
 ## Slice 326 fishing (scripts/systems/fishing.gd owns the shapes): each player's own catch log
@@ -2388,7 +2387,7 @@ const NOT_SAVED: Array[String] = [
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
 	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_left_below", "_campers", "_car_sleepers", "_tea_company", "_cold_kept", "_air_stay", "_dose_carried", "_cold_opened_in", "_belt_miss_at", "_route_waits", "belt_clock",
 	"rover_in_tunnels", "player_places", "_in_transit", "settle_due", "zone_heat_trip", "_vent_pass", "_vent_pass_vents", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
-	"_tractor_walked_m", "_tractor_start", "_before_diggers",
+	"_tractor_walked_m", "_tractor_start",
 	"_truck_people", "_truck_vehicles", "_npc_vehicles", "_npc_people", "_talks", "_last_talk", "_talk_times", "_prompts", "_npc_scan_in", "_npc_detours", "_npc_detour_dirty", "_npc_detour_key", "_npc_detour_revision",
 	"_vent_spider_told_day", "corners_told_day",
 ]
@@ -3381,7 +3380,6 @@ func restore_checked_farm(data: Dictionary) -> void:
 	ZoneDepth.arrive_from = ""
 	ZoneDepth.arrive_pending = false
 	MealBuffs.clear()
-	_before_diggers = not data.has("diggers")
 	put_farm(data)
 	# The caller may have lost the reply before rejoining.
 	bunting_welcome_seen = bunting_caller != "" and bunting_caller != local_player_id
@@ -3504,6 +3502,8 @@ func restore_checked_farm(data: Dictionary) -> void:
 	if not FarmCommands.guest:
 		QuestEngine.backfill_recipe_rewards(self)
 		_teach_found_recipes(local_player_id)
+		if not data.has("diggers"):
+			post_phone("BRAM: Digging's a shovel job now, Doc. Unless you want to build something.")
 	farm_loaded.emit()
 	rides_changed.emit()
 	built_rides_changed.emit()
@@ -10983,10 +10983,6 @@ func add_rover_usage(meters: float, player_id: String = "", rover_id: String = "
 	drain_rover_battery(rover_id, meters * SkillPaths.factor(self, "battery", player_id))
 	drain_rover_fuel(rover_id, meters * SkillPaths.factor(self, "fuel", player_id), player_id, meters * heat)
 	if count_driving:
-		if _before_diggers and meters > 0 and not zone_rover and _player(player_id) == HOST_PLAYER_ID:
-			_before_diggers = false
-			if HOST_PLAYER_ID not in diggers:
-				post_phone("BRAM: Digging's a shovel job now, Doc. Unless you want to build something.")
 		_award_distance_xp("drive_distance", meters, player_id, _drive_m_left)
 	steering.add_usage(meters * heat * skill_factor("steering_usage", player_id) * filaments)
 	add_tire_usage(meters * heat * SkillPaths.factor(self, "tire", player_id))
@@ -19188,7 +19184,9 @@ func skip_side(at: Vector2i, deeper: bool, cached: bool = false) -> bool:
 
 
 func digger_pass(cell: Vector3i, heading: int, deeper: bool, who: String, games_off: bool) -> String:
-	var grade: int = 1 if games_off else diggers[who]
+	var grade: int = diggers[who]
+	if games_off:
+		grade = maxi(1, grade)
 	var middle := Vector2i(cell.x, cell.z)
 	var cells := BuiltWheels.row(middle, heading, grade)
 	# Don't unlock an amber side by lowering or raising the middle.
