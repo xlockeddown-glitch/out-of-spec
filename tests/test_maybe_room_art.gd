@@ -51,6 +51,11 @@ func _visit(scene: WalkAreaScene, saved: Dictionary[String, Mesh], places: Dicti
 	# Six stations plus hatch and back door, or nine spots plus two doors.
 	if clicks.size() != (8 if shed else 11):
 		return "%d click boxes in %s." % [clicks.size(), scene.area.id]
+	# A second instance can have an automatic name. Count the mesh itself too.
+	var copies: Dictionary[Mesh, int] = {}
+	for part: MeshInstance3D in room.find_children("*", "MeshInstance3D", true, false):
+		if part.mesh != null:
+			copies[part.mesh] = copies.get(part.mesh, 0) + 1
 	var triangles: int = 0
 	var names: Array[String] = SHED if shed else YARD
 	for key: String in names:
@@ -64,6 +69,8 @@ func _visit(scene: WalkAreaScene, saved: Dictionary[String, Mesh], places: Dicti
 		if art == null or not art.mesh is ArrayMesh or art.mesh.get_surface_count() != 1 \
 				or art.material_override != null or art.mesh.surface_get_material(0) == null or art.get_child_count() != 0:
 			return "%s needs one painted mesh and no attachments." % key
+		if copies[art.mesh] != 1:
+			return "%d instances of the %s mesh." % [copies[art.mesh], key]
 		if visit == 0:
 			saved[key] = art.mesh
 			places[key] = art.global_transform

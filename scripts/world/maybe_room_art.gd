@@ -167,8 +167,9 @@ static func _vent(k: RoundKit) -> void:
 	for i: int in 3:
 		var side: int = i - 1
 		var tip := Vector3(side * 0.283, 0.26 - absi(side) * 0.155, 0.205)
-		k.tube([Vector3(-0.05, -0.32, 0.08), Vector3(0, -0.21, 0.175), tip], 0.021, MOSS)
-		k.leaf(0.255, 0.146, SAGE, Vector3(0, -0.21, 0.178), Vector3(0, 0, i * 68 + 22))
+		var knot := Vector3(side * 0.038, -0.21, 0.175)
+		k.tube([Vector3(-0.05 + side * 0.054, -0.32, 0.08), knot, tip], 0.021, MOSS)
+		k.leaf(0.255, 0.146, SAGE, knot, Vector3(0, 0, i * 68 + 22))
 		for petal: int in 5:
 			var angle: float = TAU * petal / 5 + i
 			k.ball(Vector3(0.207, 0.14, 0.083), ROSE if i != 1 else CREAM,
