@@ -289,6 +289,99 @@ func _room() -> void:
 			_problems.append("E at %s should open it, got %s" % [spot, [screen.mode, screen.index] if screen != null else "nothing"])
 
 
+func test_the_nooks_show_what_the_case_says() -> String:
+	return await _run(_nooks_show)
+
+
+## The room with these curtains looked behind, Nana found behind `found` (-1 for not yet), and gone home or not.
+func _behind(looked: Array, found: int, met: bool) -> void:
+	_clean()
+	var book: Dictionary = EchoCase.of(GameState.second_state)
+	book.merge({"entered": true, "looked": looked, "found": found, "met": met}, true)
+	if found >= 0:  # nobody finds her before all three stones are heard and marked
+		var pings: Array = [[100, 50], [200, 40]]
+		book.merge({"heard": [pings, pings, pings], "marks": [0, 0, 0], "round": 0}, true)
+	GameState.second_state[EchoCase.KEY] = book
+	GameState.second_changed.emit()
+	await _frames()
+
+
+## Each nook has the right curtain, its own find, and nothing that belongs to another state.
+func _check_nooks(when: String, looked: Array, found: int, met: bool) -> void:
+	var room: SingingCaveRoom = _scene.find_child("SingingCaveRoom", true, false)
+	for nook: int in SingingCave.NOOKS.size():
+		var piece: Node = room.get_node("Nook%d" % nook)
+		var home: bool = nook == found
+		var opened: bool = home or nook in looked
+		var cloth: Mesh = (piece.get_node("Curtain") as MeshInstance3D).mesh
+		var shut_cloth: Mesh = SingingCaveArt.curtain_mesh(nook, false, SingingCaveRoom.CLOTHS[nook])
+		var open_cloth: Mesh = SingingCaveArt.curtain_mesh(nook, true, SingingCaveRoom.CLOTHS[nook])
+		if shut_cloth == open_cloth or cloth != (open_cloth if opened else shut_cloth):
+			_problems.append("%s: curtain %d should be %s." % [when, nook, "open" if opened else "shut"])
+		var wanted: Dictionary[String, bool] = {
+			"Find%d" % nook: opened and not home,
+			"TeaTable": home,
+			"Note": met if home else opened and nook in [2, 3, 5],
+		}
+		for part: String in wanted:
+			if piece.has_node(part) != wanted[part]:
+				_problems.append("%s: nook %d should %s %s." % [when, nook, "show" if wanted[part] else "not show", part])
+		var figures: int = piece.get_children().filter(func(child: Node) -> bool: return child is NpcFigure).size()
+		if figures != (1 if home and not met else 0):
+			_problems.append("%s: nook %d has %d figures in it." % [when, nook, figures])
+	if (room.nana != null) != (found >= 0 and not met):
+		_problems.append("%s: the room is wrong about Nana being here." % when)
+
+
+func _nooks_show() -> void:
+	for book: Array in [["nothing looked at", [], -1, false], ["one wrong curtain", [3], -1, false], ["every curtain", [0, 1, 2, 3, 4, 5], -1, false],
+			["Nana found", [2], HOME, false], ["Nana gone home", [2], HOME, true], ["shut again", [], -1, false]]:
+		await _behind(book[1], book[2], book[3])
+		_check_nooks(book[0], book[1], book[2], book[3])
+	# A save read back in has to redraw the room by itself.
+	var before: Dictionary = bytes_to_var(var_to_bytes(GameState.farm_to_dict()))
+	await _behind([2], HOME, false)
+	var saved: Dictionary = bytes_to_var(var_to_bytes(GameState.farm_to_dict()))
+	await _behind([], -1, false)
+	_loads(saved, "with Nana found")
+	await _frames()
+	_check_nooks("save with Nana found", [2], HOME, false)
+	_loads(before, "with nothing looked at")
+	await _frames()
+	_check_nooks("save with nothing looked at", [], -1, false)
+
+
+func _loads(farm: Dictionary, what: String) -> void:
+	var problem: String = GameState.farm_from_dict(farm)
+	if problem != "":
+		_problems.append("The save %s didn't load: %s" % [what, problem])
+
+
+func test_the_cave_stays_under_its_triangle_budget() -> String:
+	return await _run(_budget)
+
+
+## The whole room at its fullest: every curtain open, and the tea table laid at each nook in turn.
+func _budget() -> void:
+	var room: SingingCaveRoom = _scene.find_child("SingingCaveRoom", true, false)
+	var most: int = 0
+	for found: int in SingingCave.NOOKS.size():
+		await _behind([0, 1, 2, 3, 4, 5], found, false)
+		most = maxi(most, _triangles(room) - _triangles(room.nana))
+	print("Singing Cave: %d triangles at its fullest, without Nana Bea (%d)" % [most, _triangles(room.nana)])
+	if most > 50000:
+		_problems.append("The cave has %d triangles, over 50000." % most)
+
+
+static func _triangles(under: Node) -> int:
+	var count: int = 0
+	for part: MeshInstance3D in under.find_children("*", "MeshInstance3D", true, false):
+		count += part.mesh.get_faces().size() / 3
+	for many: MultiMeshInstance3D in under.find_children("*", "MultiMeshInstance3D", true, false):
+		count += many.multimesh.mesh.get_faces().size() / 3 * many.multimesh.instance_count
+	return count
+
+
 # --- By keyboard and pad ------------------------------------------------------------
 
 func test_the_whole_cave_by_keyboard() -> String:

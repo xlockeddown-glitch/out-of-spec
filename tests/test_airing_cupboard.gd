@@ -121,9 +121,7 @@ func _visit_us(id: String) -> int:
 
 func test_cost_and_every_walk_there_and_back() -> String:
 	var held: String = WalkAreaScene.area_id
-	for id: String in [Pace.ROOM, Room.ID]:
-		_visit(id).free()
-	var slow: String = Pace.problem(Room.ID, _visit_us, Pace.WARM_LIMIT)
+	var slow: String = Pace.problem(Room.ID, _visit_us)
 	var scene: WalkAreaScene = _visit(Room.ID)
 	scene.walker.set_physics_process(false)
 	await (Engine.get_main_loop() as SceneTree).physics_frame

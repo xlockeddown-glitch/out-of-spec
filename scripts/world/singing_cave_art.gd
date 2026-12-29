@@ -207,7 +207,7 @@ static func _knit_roll(k: RoundKit, wide: float, y: float, thick: float, cozy: C
 
 
 static func listening_stone_mesh(stone: int, cozy: Color) -> ArrayMesh:
-	var key: String = "cave_listen_stone_%d_r7" % stone
+	var key: String = "cave_listen_stone_%d_%s_r7" % [stone, cozy.to_html(false)]
 	return RoundKit.made(key, func(k: RoundKit) -> void:
 		var cozy_hi: Color = _tone(cozy, 0.10)
 		var cozy_low: Color = _tone(cozy, -0.14)
@@ -235,7 +235,7 @@ static func listening_stone_mesh(stone: int, cozy: Color) -> ArrayMesh:
 		for dot: int in stone + 1:
 			var way: float = PI * 0.25 + (float(dot) - float(stone) * 0.5) * 0.37
 			k.frame = placed * Transform3D(Basis.from_scale(Vector3.ONE * 0.93), Vector3.ZERO) * RoundKit.pose(Vector3(cos(way), 0.0, sin(way)) * (_pebble_r(0.40) + 0.022) + Vector3.UP * 0.40, Vector3(90.0, 90.0 - rad_to_deg(way), 0.0))
-			k.can(0.084, 0.078, 0.044, CREAM_MID, Vector3.ZERO, Vector3.ZERO, 16, 0.014)
+			k.can(0.084, 0.078, 0.044, CREAM_MID, Vector3.ZERO, Vector3.ZERO, 14, 0.014)
 			k.can(0.050, 0.050, 0.010, CREAM_LOW, Vector3(0.0, 0.040, 0.0), Vector3.ZERO, 12, 0.003)
 			for hole: float in [-0.019, 0.019]:
 				k.ball(Vector3(0.022, 0.012, 0.022), WOOD_DARK, Vector3(hole, 0.050, 0.0), Vector3.ZERO, 6)
@@ -270,7 +270,7 @@ static func listening_stone_mesh(stone: int, cozy: Color) -> ArrayMesh:
 		for sx: float in [-0.42, -0.24, 0.0, 0.24, 0.42]:
 			var st_col: Color = CUFF_OAT if absf(sx) > 0.30 else (cozy_hi if absf(sx) < 0.1 else cozy_low)
 			var st_w: float = 0.055 if absf(sx) > 0.30 else 0.11
-			k.box(Vector3(st_w, 0.010, 0.82), st_col, Vector3(sx, 0.0, 0.0), Vector3.ZERO, 0.015, 0.004)
+			k.square_box(Vector3(st_w, 0.010, 0.82), st_col, Vector3(sx, 0.0, 0.0))
 		# Small soft yarn fringe tassels along both short ends of the rug
 		for side_x: float in [-1.0, 1.0]:
 			for fi: int in 7:
@@ -283,7 +283,7 @@ static func listening_stone_mesh(stone: int, cozy: Color) -> ArrayMesh:
 # --- 3. Curtains (Turned Rail, Draped Folds, Laces, Bow, 6 Patterns) ----------
 
 static func curtain_mesh(nook: int, opened: bool, cloth: Color) -> ArrayMesh:
-	var key: String = "cave_curtain_%d_%s" % [nook, "open" if opened else "shut"]
+	var key: String = "cave_curtain_%d_%s_%s" % [nook, "open" if opened else "shut", cloth.to_html(false)]
 	return RoundKit.made(key, func(k: RoundKit) -> void:
 		var cloth_hi: Color = _tone(cloth, 0.11)
 		var cloth_low: Color = _tone(cloth, -0.15)
@@ -583,7 +583,7 @@ static func find_mesh(nook: int) -> ArrayMesh:
 			4:  # "WET PAINT" sign on a sturdy timber post + chunky paint pot & brush
 				# Crossed wooden base foot & chamfered upright post
 				k.box(Vector3(0.54, 0.065, 0.14), WOOD_DARK, Vector3(0.0, 0.032, -0.50), Vector3.ZERO, 0.02, 0.012)
-				k.box(Vector3(0.14, 0.065, 0.54), WOOD_DARK, Vector3(0.0, 0.032, -0.50), Vector3.ZERO, 0.02, 0.012)
+				k.box(Vector3(0.14, 0.065, 0.54), WOOD_DARK, Vector3(0.0, 0.037, -0.50), Vector3.ZERO, 0.02, 0.012)
 				k.can(0.058, 0.052, 1.24, WOOD_MID, Vector3(0.0, 0.04, -0.50), Vector3.ZERO, 8, 0.01)
 				# Framed warm parchment signboard (Label3D sits cleanly at z = -0.36)
 				k.box(Vector3(1.08, 0.68, 0.075), WOOD_DARK, Vector3(0.0, 1.30, -0.44), Vector3.ZERO, 0.04, 0.018)
@@ -823,10 +823,10 @@ static func radio_mesh() -> ArrayMesh:
 		k.box(Vector3(0.42, 0.32, 0.04), CREAM_MID, Vector3(-0.14, 0.93, 0.265), Vector3.ZERO, 0.04, 0.01)
 		for s: int in 4:
 			var sy: float = 0.82 + float(s) * 0.072
-			k.box(Vector3(0.38, 0.018, 0.025), WOOD_DARK, Vector3(-0.14, sy, 0.285), Vector3.ZERO, 0.006, 0.005)
+			k.square_box(Vector3(0.38, 0.018, 0.025), WOOD_DARK, Vector3(-0.14, sy, 0.285))
 		# Warm lit tuning dial window on the right
 		k.box(Vector3(0.22, 0.14, 0.035), DIAL_WARM, Vector3(0.20, 1.00, 0.268), Vector3.ZERO, 0.025, 0.008, RoundKit.GLOW)
-		k.box(Vector3(0.018, 0.10, 0.02), BERRY_HI, Vector3(0.22, 1.00, 0.285), Vector3.ZERO, 0.004, 0.004)
+		k.square_box(Vector3(0.018, 0.10, 0.02), BERRY_HI, Vector3(0.22, 1.00, 0.285))
 		# Two chunky brass knobs protruding from the front
 		for kx: float in [0.13, 0.28]:
 			k.can(0.058, 0.052, 0.055, BRASS_HI, Vector3(kx, 0.81, 0.275), Vector3(90.0, 0.0, 0.0), 10, 0.012)

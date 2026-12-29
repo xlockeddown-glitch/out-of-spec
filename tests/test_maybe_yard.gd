@@ -377,7 +377,6 @@ func test_the_gate_lets_out_beside_a_parked_rover() -> String:
 
 
 func _load_us(id: String) -> int:
-	CrawlGround._laid.clear()
 	var from: int = Time.get_ticks_usec()
 	var scene: WalkAreaScene = _scene(id)
 	var took: int = Time.get_ticks_usec() - from

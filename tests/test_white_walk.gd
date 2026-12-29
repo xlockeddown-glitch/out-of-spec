@@ -45,9 +45,6 @@ func test_cost_and_walks() -> String:
 	var saved: Dictionary = AiringCupboardProps._made.duplicate()
 	var kit: Dictionary = RoundKit._made.duplicate()
 	var ground: Dictionary = CrawlGround._laid.duplicate()
-	AiringCupboardProps._made.clear()
-	CrawlGround._laid.clear()
-	RoundKit._made.clear()
 	var order: Array[String] = [Pace.ROOM, WhiteWalk.ID, RelayHut.ID]
 	var poses: Array[Dictionary] = [CoopWalkers.out, CoopWalkers.in_zone, CoopWalkers.in_area, CoopWalkers._area_at,
 		CoopWalkers._side_passes, CoopWalkers._side_ready, CoopWalkers._side_left, CoopWalkers._side_refused]
@@ -56,14 +53,12 @@ func test_cost_and_walks() -> String:
 	var warm: Dictionary = {}
 	for id: String in order:
 		warm[id] = 1 << 60
-		cold[id] = _batch(id, 1)
+		cold[id] = 1 << 60
 	# One visit each is down to luck on a busy PC: the best of twelve, taken in turns.
-	for again: int in 11:
+	for again: int in 12:
 		order.reverse()
 		for id: String in order:
-			AiringCupboardProps._made.clear()
-			CrawlGround._laid.clear()
-			RoundKit._made.clear()
+			Pace.forget()
 			cold[id] = mini(cold[id], _batch(id, 1))
 	print("First visits in microseconds ", cold)
 	for batch: int in 4:
@@ -76,7 +71,7 @@ func test_cost_and_walks() -> String:
 	var pad: bool = Controls.pad_present_override
 	Controls.pad_present_override = true
 	for id: String in ROOMS:
-		if warm[id] > warm[Pace.ROOM] * Pace.WARM_LIMIT or cold[id] > cold[Pace.ROOM] * Pace.LIMIT:
+		if warm[id] > warm[Pace.ROOM] * Pace.LATER_LIMIT or cold[id] > cold[Pace.ROOM] * Pace.FIRST_LIMIT:
 			why += id + " opens clearly slower than the yardstick. "
 		for input: Controls.Device in [Controls.Device.KEY, Controls.Device.PAD]:
 			Controls.last_device = input

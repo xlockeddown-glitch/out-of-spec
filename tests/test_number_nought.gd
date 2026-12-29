@@ -36,9 +36,7 @@ func test_every_prompt_and_budget() -> String:
 	var old: String = WalkAreaScene.area_id
 	var cup := Cup.new()
 	var yard := Yard.new()
-	for id: String in [Pace.ROOM, N.ID]:
-		cup._visit(id).free()
-	var slow: String = Pace.problem(N.ID, cup._visit_us, Pace.WARM_LIMIT)
+	var slow: String = Pace.problem(N.ID, cup._visit_us)
 	var scene: WalkAreaScene = cup._visit(N.ID)
 	scene.walker.set_physics_process(false)
 	await yard._physics()
