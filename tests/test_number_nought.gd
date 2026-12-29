@@ -4,6 +4,7 @@ const N := preload("res://scripts/world/number_nought.gd")
 const P := preload("res://scripts/quest/patch_quests.gd")
 const Cup := preload("res://tests/test_airing_cupboard.gd")
 const Yard := preload("res://tests/test_maybe_yard.gd")
+const Pace := preload("res://tests/helpers/room_pace.gd")
 const Offers := preload("res://tests/test_load_offers.gd")
 var area: WalkArea = WalkArea.get_area(N.ID)
 
@@ -35,18 +36,13 @@ func test_every_prompt_and_budget() -> String:
 	var old: String = WalkAreaScene.area_id
 	var cup := Cup.new()
 	var yard := Yard.new()
-	var times: Array[int] = []
-	for id: String in [SingingCave.ID, N.ID]:
+	for id: String in [Pace.ROOM, N.ID]:
 		cup._visit(id).free()
-		var start: int = Time.get_ticks_usec()
-		for i: int in 5: cup._visit(id).free()
-		times.append(roundi((Time.get_ticks_usec() - start) / 5.0))
-	print("Singing Cave and cellar in microseconds ", times)
+	var slow: String = Pace.problem(N.ID, cup._visit_us, Pace.WARM_LIMIT)
 	var scene: WalkAreaScene = cup._visit(N.ID)
 	scene.walker.set_physics_process(false)
 	await yard._physics()
-	var why: String = cup._cost(scene._root, 60000, 4)
-	if times[1] > times[0] + 4000: why += " Slow opening."
+	var why: String = slow + cup._cost(scene._root, 60000, 4)
 	var shadows: int = 0
 	for lamp: Light3D in scene._root.find_children("*", "Light3D", true, false):
 		shadows += int(lamp.shadow_enabled)

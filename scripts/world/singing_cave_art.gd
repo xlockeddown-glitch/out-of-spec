@@ -49,6 +49,8 @@ const GLASS_PALE := Color("#7d98a6")
 const GLASS_SHINE := Color("#bfd6e0")
 const STEP_WORN := Color("#b88c7e")
 const CUFF_OAT := Color("#cbb492")
+## The widest part of a listening stone, before it is drawn to size.
+const PEBBLE_WAIST: float = 0.42
 const TEA_HI := Color("#9e6a38")
 const TEA_LOW := Color("#6e4520")
 const DIAL_WARM := Color("#f5d998")
@@ -174,77 +176,87 @@ static func crystal_foot_mesh(tier: int, variant: int) -> ArrayMesh:
 
 # --- 2. Listening Stones in Knitted Cozies & Braided Mats ---------------------
 
+## How far out the pebble under the wool reaches at a height; its foot is sunk in the floor.
+static func _pebble_r(y: float) -> float:
+	var far: float = (y - PEBBLE_WAIST) / ((1.12 if y > PEBBLE_WAIST else -0.14) - PEBBLE_WAIST)
+	var full: float = 2.4 if y > PEBBLE_WAIST else 2.0
+	return 0.53 * pow(maxf(1.0 - pow(far, full), 0.0), 1.0 / full)
+
+
+## Ribbed wool round +Y. `line` is (radius, height) from the bottom up: broad soft ribs with narrow creases.
+static func _knit(k: RoundKit, line: Array[Vector2], cozy: Color, deep: float = 0.014) -> void:
+	const RIBS: int = 14
+	var rows: Array[PackedVector3Array] = []
+	for step: Vector2 in line:
+		var row := PackedVector3Array()
+		for j: int in RIBS * 3:
+			var way: float = TAU * float(j) / float(RIBS * 3)
+			var out: float = step.x - (deep if j % 3 == 0 else -deep * 0.4)
+			row.append(Vector3(cos(way) * maxf(out, 0.0), step.y, sin(way) * maxf(out, 0.0)))
+		rows.append(row)
+	k.skin(rows, [_tone(cozy, -0.07), _tone(cozy, 0.07), _tone(cozy, -0.07)], true, RoundKit.MATTE, false, false, true)
+
+
+## A plump roll of the same wool, its inner side buried in the stone.
+static func _knit_roll(k: RoundKit, wide: float, y: float, thick: float, cozy: Color, steps: int = 4) -> void:
+	var line: Array[Vector2] = []
+	for i: int in steps + 1:
+		var way: float = lerpf(-0.62, 0.62, float(i) / steps) * PI
+		line.append(Vector2(wide + cos(way) * thick, y + sin(way) * thick))
+	_knit(k, line, cozy, 0.011)
+
+
 static func listening_stone_mesh(stone: int, cozy: Color) -> ArrayMesh:
-	var key: String = "cave_listen_stone_%d_r4" % stone
+	var key: String = "cave_listen_stone_%d_r7" % stone
 	return RoundKit.made(key, func(k: RoundKit) -> void:
 		var cozy_hi: Color = _tone(cozy, 0.10)
 		var cozy_low: Color = _tone(cozy, -0.14)
-		var cozy_soft: Color = _tone(cozy, 0.04)
+		var placed: Transform3D = k.frame
+		k.frame = placed * Transform3D(Basis.from_scale(Vector3.ONE * 0.93), Vector3.ZERO)
 
-		# Smooth rounded river-pebble stone (16 sides, gentle egg silhouette)
-		var stone_prof: Array[Vector2] = [
-			Vector2(0.0, 0.0),
-			Vector2(0.38, 0.03),
-			Vector2(0.47, 0.22),
-			Vector2(0.46, 0.50),
-			Vector2(0.41, 0.78),
-			Vector2(0.32, 0.98),
-			Vector2(0.18, 1.10),
-			Vector2(0.0, 1.14),
-		]
-		var stone_tints: Array[Color] = [STONE_LOW, STONE_LOW, STONE_MID, STONE_MID, STONE_HI, STONE_HI, STONE_HI, STONE_HI]
-		k.lathe(stone_prof, stone_tints, Vector3.ZERO, Vector3(0.0, float(stone) * 28.0, 2.0 if stone == 1 else -1.5), 16)
+		# A smooth river pebble, set down in the floor with a few crumbs round its foot.
+		var pebble: Array[Vector2] = []
+		for y: float in [-0.10, 0.02, 0.14, 0.60, 0.72, 0.84, 0.94, 1.03, 1.09, 1.12]:
+			pebble.append(Vector2(_pebble_r(y), y))
+		k.lathe(pebble, [STONE_LOW, STONE_LOW, STONE_LOW, STONE_HI], Vector3.ZERO, Vector3.ZERO, 20)
+		for i: int in 4:
+			var way: float = TAU * (float(i) * 0.21 + 0.36 + float(stone) * 0.05)
+			k.ball(Vector3(0.13, 0.09, 0.11) * (1.0 - float(i % 2) * 0.3), ROCK_MID, Vector3(cos(way) * 0.49, 0.02, sin(way) * 0.49), Vector3(0.0, float(i) * 50.0, 0.0), 7)
 
-		# Soft snug knitted cozy hugging the stone (subtle knit ribs, no harsh barrel stripes)
-		var rib_sides: int = 24
-		var v_rings: Array[float] = [0.14, 0.26, 0.44, 0.62, 0.75, 0.80]
-		var r_rings: Array[float] = [0.485, 0.515, 0.512, 0.482, 0.445, 0.422]
-		var cozy_rows: Array[PackedVector3Array] = []
-		var rib_tints: Array[Color] = []
-		for j: int in rib_sides:
-			var ang: float = TAU * float(j) / float(rib_sides)
-			var rib: float = cos(ang * 12.0)
-			rib_tints.append(cozy_low.lerp(cozy_hi, clampf(0.5 + rib * 0.16, 0.0, 1.0)))
-		for r_i: int in v_rings.size():
-			var row := PackedVector3Array()
-			var y: float = v_rings[r_i]
-			var rr: float = r_rings[r_i]
-			for j: int in rib_sides:
-				var ang: float = TAU * float(j) / float(rib_sides)
-				var flute: float = 1.0 + 0.014 * cos(ang * 12.0)
-				row.append(Vector3(cos(ang) * rr * flute, y, sin(ang) * rr * flute))
-			cozy_rows.append(row)
-		k.skin(cozy_rows, rib_tints, true, RoundKit.MATTE, false, false, true, false)
+		# Her sweater follows the pebble all the way up and ends in a fat rolled collar.
+		var body: Array[Vector2] = []
+		for y: float in [0.10, 0.20, 0.32, 0.46, 0.57, 0.66]:
+			body.append(Vector2(_pebble_r(y) + 0.032, y))
+		_knit(k, body, cozy)
+		_knit_roll(k, _pebble_r(0.11) + 0.012, 0.11, 0.046, cozy_low)
+		_knit_roll(k, _pebble_r(0.66), 0.66, 0.056, cozy_hi, 5)
 
-		# Soft knitted hem & collar cuffs in matching tonal wool (no stark barrel hoops)
-		k.ring(0.488, 0.030, cozy_hi, Vector3(0.0, 0.15, 0.0), Vector3.ZERO, 16)
-		k.ring(0.426, 0.032, cozy_hi, Vector3(0.0, 0.80, 0.0), Vector3.ZERO, 16)
-
-		# Cozy tilted knitted beanie hat perched on top of the stone with a fluffy round bobble
-		var hat_tilt := Vector3(5.0, float(stone) * 20.0, -6.0 if stone % 2 == 0 else 6.0)
-		var cap_prof: Array[Vector2] = [
-			Vector2(0.32, 0.96),
-			Vector2(0.30, 1.05),
-			Vector2(0.22, 1.14),
-			Vector2(0.10, 1.19),
-			Vector2(0.0, 1.20),
-		]
-		k.lathe(cap_prof, [cozy_low, cozy, cozy_soft, cozy_hi, cozy_hi], Vector3.ZERO, hat_tilt, 16)
-		k.ring(0.325, 0.032, cozy_hi, Vector3(0.0, 0.96, 0.0), hat_tilt, 16)
-		# Fluffy round pom-pom bobble (12-side core + soft wool puffs)
-		var pom_at := Vector3(0.04 if stone % 2 == 0 else -0.04, 1.24, 0.03)
-		k.ball(Vector3(0.22, 0.21, 0.22), CREAM_LOW, pom_at, Vector3.ZERO, 12)
-		for pi: int in 5:
-			var pang: float = TAU * float(pi) / 5.0
-			k.ball(Vector3(0.11, 0.11, 0.11), CUFF_OAT, pom_at + Vector3(cos(pang) * 0.065, 0.02 * sin(pang * 2.0), sin(pang) * 0.065), Vector3.ZERO, 6)
-
-		# 1, 2, or 3 genuinely round cream buttons facing the standing mat (+X, +Z)
+		# One, two or three round buttons in a row, facing the rug.
 		for dot: int in stone + 1:
-			var offset := Vector3(0.15, 0.0, -0.15) * (float(dot) - float(stone) * 0.5)
-			var bpos := Vector3(0.37, 0.48, 0.37) + offset
-			# Round flat-rimmed button (14 sides, oriented outward along +X/+Z)
-			k.can(0.082, 0.078, 0.034, CREAM_MID, bpos, Vector3(90.0, 45.0, 0.0), 14, 0.012)
-			k.ball(Vector3(0.032, 0.032, 0.022), WOOD_DARK, bpos + Vector3(0.018, 0.0, 0.018), Vector3.ZERO, 6)
+			var way: float = PI * 0.25 + (float(dot) - float(stone) * 0.5) * 0.37
+			k.frame = placed * Transform3D(Basis.from_scale(Vector3.ONE * 0.93), Vector3.ZERO) * RoundKit.pose(Vector3(cos(way), 0.0, sin(way)) * (_pebble_r(0.40) + 0.022) + Vector3.UP * 0.40, Vector3(90.0, 90.0 - rad_to_deg(way), 0.0))
+			k.can(0.084, 0.078, 0.044, CREAM_MID, Vector3.ZERO, Vector3.ZERO, 16, 0.014)
+			k.can(0.050, 0.050, 0.010, CREAM_LOW, Vector3(0.0, 0.040, 0.0), Vector3.ZERO, 12, 0.003)
+			for hole: float in [-0.019, 0.019]:
+				k.ball(Vector3(0.022, 0.012, 0.022), WOOD_DARK, Vector3(hole, 0.050, 0.0), Vector3.ZERO, 6)
+
+		# A bobble hat pulled down over the top, turned about the pebble's heart so it tips without lifting off.
+		var heart := Vector3(0.0, PEBBLE_WAIST, 0.0)
+		k.frame = placed * Transform3D(Basis.from_scale(Vector3.ONE * 0.93), Vector3.ZERO) * RoundKit.pose(heart, [Vector3(2.0, 0.0, -8.0), Vector3(-5.0, 0.0, 6.0), Vector3(7.0, 0.0, 4.0)][stone]) * RoundKit.pose(-heart)
+		_knit(k, [Vector2(0.44, 0.90), Vector2(0.445, 0.98), Vector2(0.405, 1.09), Vector2(0.30, 1.175), Vector2(0.16, 1.22), Vector2(0.0, 1.23)], cozy)
+		_knit_roll(k, 0.44, 0.895, 0.062, cozy_hi)
+		# The bobble: one soft ball, lumpy all over like cut wool.
+		var fluff: Array[PackedVector3Array] = []
+		for i: int in 8:
+			var up: float = PI * float(i) / 7.0
+			var row := PackedVector3Array()
+			for j: int in 14:
+				var way: float = TAU * float(j) / 14.0
+				var out: float = 0.128 if (i + j) % 2 == 0 or i == 0 or i == 7 else 0.114
+				row.append(Vector3(cos(way) * sin(up) * out, 1.315 - cos(up) * out, sin(way) * sin(up) * out))
+			fluff.append(row)
+		k.skin(fluff, [CREAM_MID])
+		k.frame = placed
 
 		# Soft woven rectangular rug with fringe & warm color stripes (no big white dinner-plate middle)
 		var mat_at := Vector3(0.76, 0.0, 0.76)
@@ -470,27 +482,30 @@ static func find_mesh(nook: int) -> ArrayMesh:
 				k.ball(Vector3(0.07, 0.06, 0.07), BRASS_HI, Vector3(0.30, 0.80, -0.32), Vector3.ZERO, 6)
 
 			1:  # One long cozy knitted mitten hanging from a sturdy wooden wall peg
-				# Wooden wall rosette backplate + angled wooden coat peg with dark knob (never looks like a flame)
-				k.can(0.11, 0.10, 0.04, WOOD_DARK, Vector3(0.0, 1.94, -0.90), Vector3(90.0, 0.0, 0.0), 10, 0.01)
-				k.rod(Vector3(0.0, 1.93, -0.90), Vector3(0.0, 2.02, -0.44), 0.046, WOOD_DARK, 8)
-				k.ball(Vector3(0.125, 0.125, 0.125), WOOD_MID, Vector3(0.0, 2.03, -0.42), Vector3.ZERO, 8)
-				# Muted wool hanging loop draped cleanly over the wooden peg
-				k.ring(0.068, 0.016, WOOL_LOW, Vector3(0.0, 1.90, -0.49), Vector3(0.0, 90.0, 0.0), 10)
-				# Soft oval knitted forearm sleeve + warm oat ribbed cuff (no bright white glow)
-				var m_sides: int = 18
-				var m_y: Array[float] = [1.80, 1.72, 1.62, 1.46, 1.26, 1.06, 0.92]
-				var m_rx: Array[float] = [0.22, 0.21, 0.19, 0.18, 0.19, 0.22, 0.24]
-				var m_rz: Array[float] = [0.11, 0.105, 0.095, 0.095, 0.10, 0.115, 0.12]
+				# A turned peg in the back wall (its face is at z = -0.90), tipped up so nothing slides off
+				k.can(0.15, 0.13, 0.05, WOOD_MID, Vector3(0.0, 1.93, -0.905), Vector3(90.0, 0.0, 0.0), 16, 0.016)
+				k.rod(Vector3(0.0, 1.93, -0.88), Vector3(0.0, 1.985, -0.50), 0.045, WOOD_HI, 10)
+				k.ball(Vector3(0.15, 0.15, 0.12), WOOD_HI, Vector3(0.0, 1.99, -0.48), Vector3.ZERO, 12)
+				# The mitten hangs just off the wall
+				var room_f: Transform3D = k.frame
+				k.frame = room_f * RoundKit.pose(Vector3(0.0, 0.0, -0.16))
+				# Its loop goes over the peg and down into the gathered top of the cuff
+				k.tube(RoundKit.curve([Vector3(-0.085, 1.74, -0.47), Vector3(-0.088, 1.87, -0.47), Vector3(-0.055, 1.985, -0.47), Vector3(0.0, 2.025, -0.47), Vector3(0.055, 1.985, -0.47), Vector3(0.088, 1.87, -0.47), Vector3(0.085, 1.74, -0.47)], 3), 0.023, WOOL_HI, 8)
+				# Soft oval knitted sleeve under a fat ribbed cuff, closed at the top
+				var m_sides: int = 27
+				var m_y: Array[float] = [1.80, 1.80, 1.775, 1.72, 1.66, 1.63, 1.60, 1.46, 1.26, 1.06, 0.92]
+				var m_rx: Array[float] = [0.0, 0.13, 0.205, 0.235, 0.225, 0.19, 0.185, 0.18, 0.19, 0.22, 0.24]
+				var m_rz: Array[float] = [0.0, 0.055, 0.105, 0.125, 0.12, 0.095, 0.093, 0.095, 0.10, 0.115, 0.12]
 				var m_rows: Array[PackedVector3Array] = []
-				var m_tints: Array[Color] = [CUFF_OAT, CREAM_LOW, WOOL_LOW, WOOL_MID, WOOL_HI, WOOL_HI, WOOL_HI]
+				var m_tints: Array[Color] = [CUFF_OAT, CUFF_OAT, CUFF_OAT, CUFF_OAT, _tone(CUFF_OAT, -0.12), WOOL_LOW, WOOL_MID, WOOL_HI, WOOL_HI, WOOL_HI]
 				for ri: int in m_y.size():
 					var row := PackedVector3Array()
 					for j: int in m_sides:
 						var ang: float = TAU * float(j) / float(m_sides)
-						var rib: float = 1.0 + (0.045 if ri < 2 else 0.016) * cos(ang * 9.0)
+						var rib: float = 1.0 - (0.075 if ri < 5 else 0.02) * (1.0 if j % 3 == 0 else 0.0)
 						row.append(Vector3(cos(ang) * m_rx[ri] * rib, m_y[ri], -0.47 + sin(ang) * m_rz[ri] * rib))
 					m_rows.append(row)
-				k.skin(m_rows, m_tints, true, RoundKit.MATTE, false, false, false, true)
+				k.skin(m_rows, m_tints)
 				# Soft oat knit wrist stripe
 				k.ball(Vector3(0.41, 0.075, 0.21), CUFF_OAT, Vector3(0.0, 1.54, -0.47), Vector3.ZERO, 12)
 				# Smoothly rounded plump mitten hand (14 sides, zero hexagonal tip) & soft curved thumb
@@ -506,6 +521,7 @@ static func find_mesh(nook: int) -> ArrayMesh:
 				for sx: float in [-0.045, 0.045]:
 					k.ball(Vector3(0.10, 0.10, 0.04), CUFF_OAT, Vector3(sx, 0.88, -0.345), Vector3.ZERO, 8)
 				k.box(Vector3(0.10, 0.10, 0.035), CUFF_OAT, Vector3(0.0, 0.835, -0.348), Vector3(0.0, 0.0, 45.0), 0.015, 0.008)
+				k.frame = room_f
 
 			2:  # Brass-framed wall mirror (soft blue-grey glass + diagonal shine, no glow), vanity, comb
 				# Round brass mirror hanging on back wall
@@ -513,9 +529,12 @@ static func find_mesh(nook: int) -> ArrayMesh:
 				k.ring(0.42, 0.055, BRASS_HI, Vector3(0.0, 1.48, -0.72), Vector3(90.0, 0.0, 0.0), 18)
 				# Matte soft blue-grey glass disc (no specular blowout / no white glow)
 				k.can(0.38, 0.38, 0.035, GLASS_PALE, Vector3(0.0, 1.48, -0.74), Vector3(90.0, 0.0, 0.0), 18, 0.006)
-				# Two crisp diagonal shine streaks across the blue-grey mirror face
-				k.box(Vector3(0.065, 0.48, 0.012), GLASS_SHINE, Vector3(-0.08, 1.52, -0.715), Vector3(0.0, 0.0, -36.0), 0.018, 0.004)
-				k.box(Vector3(0.032, 0.34, 0.012), GLASS_SHINE, Vector3(0.08, 1.44, -0.715), Vector3(0.0, 0.0, -36.0), 0.012, 0.004)
+				# Two soft round-ended streaks of shine, lying on the glass (its face is at z = -0.705)
+				var glass_f: Transform3D = k.frame
+				k.frame = glass_f * RoundKit.pose(Vector3(0.0, 1.48, -0.704), Vector3(0.0, 0.0, -36.0))
+				k.box(Vector3(0.085, 0.014, 0.46), GLASS_SHINE, Vector3(-0.09, 0.03, 0.0), Vector3(90.0, 0.0, 0.0), 0.042, 0.004)
+				k.box(Vector3(0.042, 0.014, 0.32), GLASS_SHINE, Vector3(0.03, 0.05, 0.0), Vector3(90.0, 0.0, 0.0), 0.021, 0.004)
+				k.frame = glass_f
 				# Small wooden vanity table
 				k.box(Vector3(0.98, 0.07, 0.50), WOOD_HI, Vector3(0.0, 0.68, -0.52), Vector3.ZERO, 0.04, 0.018)
 				for lx: float in [-0.40, 0.40]:

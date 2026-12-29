@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Pace := preload("res://tests/helpers/room_pace.gd")
 const Room: GDScript = preload("res://scripts/world/airing_cupboard.gd")
 const Vote: GDScript = preload("res://tests/test_vote_case.gd")
 var area: WalkArea = WalkArea.get_area(Room.ID)
@@ -112,22 +113,21 @@ func _visit(id: String) -> WalkAreaScene:
 	(Engine.get_main_loop() as SceneTree).root.add_child(scene)
 	return scene
 
+## Microseconds for one visit.
+func _visit_us(id: String) -> int:
+	var start: int = Time.get_ticks_usec()
+	_visit(id).free()
+	return Time.get_ticks_usec() - start
+
 func test_cost_and_every_walk_there_and_back() -> String:
 	var held: String = WalkAreaScene.area_id
-	var times: Dictionary = {}
-	for id: String in [SingingCave.ID, Room.ID]:
+	for id: String in [Pace.ROOM, Room.ID]:
 		_visit(id).free()
-		var start: int = Time.get_ticks_usec()
-		for i: int in 4:
-			_visit(id).free()
-		times[id] = (Time.get_ticks_usec() - start) / 4
-	print("Warm room loads in microseconds: ", times)
+	var slow: String = Pace.problem(Room.ID, _visit_us, Pace.WARM_LIMIT)
 	var scene: WalkAreaScene = _visit(Room.ID)
 	scene.walker.set_physics_process(false)
 	await (Engine.get_main_loop() as SceneTree).physics_frame
-	var why: String = _cost(scene._root, 60000, 2) + _walk(scene)
-	if times[Room.ID] > times[SingingCave.ID]:
-		why += " Cupboard builds slower than the singing cave."
+	var why: String = slow + _cost(scene._root, 60000, 2) + _walk(scene)
 	for part: MeshInstance3D in scene._root.find_children("*", "MeshInstance3D", true, false):
 		var solid := part.get_node_or_null("Solid") as StaticBody3D
 		if solid:

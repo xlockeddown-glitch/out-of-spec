@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Pace := preload("res://tests/helpers/room_pace.gd")
 const Q := preload("res://scripts/quest/gallery_quests.gd")
 const G := preload("res://scripts/world/lower_gallery.gd")
 const Yard := preload("res://tests/test_maybe_yard.gd")
@@ -174,10 +175,5 @@ func _walk(yard: RefCounted) -> String:
 	GameState.second_state = saved[1]
 	GameState.breakfast_stage = saved[2]
 	hall.free()
-	var gallery_us: int = 1 << 60
-	var cave_us: int = 1 << 60
-	for turn: int in 5:
-		cave_us = mini(cave_us, yard._load_us(SingingCave.ID))
-		gallery_us = mini(gallery_us, yard._load_us(G.ID))
-	print("Gallery %d triangles, %d us vs cave %d us" % [count, gallery_us, cave_us])
-	return why if gallery_us <= cave_us + 4000 else "Slow opening."
+	print("Gallery %d triangles" % count)
+	return why + Pace.problem(G.ID, yard._load_us)

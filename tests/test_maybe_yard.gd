@@ -2,6 +2,7 @@ extends RefCounted
 ## Slice 604: the Test Yard alone: its doors, the ways through its real solids, its form, its cost,
 ## what the camera sees, and the shed and farm round it.
 
+const Pace := preload("res://tests/helpers/room_pace.gd")
 const FarmScene: PackedScene = preload("res://scenes/main_farm.tscn")
 const CasesScript: GDScript = preload("res://tests/test_maybe_case.gd")
 const STEP_M: float = 0.25
@@ -395,13 +396,8 @@ func test_the_yard_costs_no_more_than_it_may() -> String:
 		scene.free()
 		if faces > 60000 or lights.size() > 4 or shadows > 1:
 			return "%d triangles, %d lights, %d with shadows." % [faces, lights.size(), shadows]
-		var yard: int = 1 << 60
-		var cave: int = 1 << 60
-		for turn: int in 5:
-			cave = mini(cave, _load_us(SingingCave.ID))
-			yard = mini(yard, _load_us(MaybeYard.ID))
-		print("Test Yard: %d triangles, loads in %.1f ms (singing cave %.1f ms)" % [faces, yard / 1000.0, cave / 1000.0])
-		return "" if yard <= cave else "The yard loads in %d us, the singing cave in %d us." % [yard, cave])
+		print("Test Yard: %d triangles" % faces)
+		return Pace.problem(MaybeYard.ID, _load_us))
 
 
 func test_every_string_fits() -> String:
