@@ -19,12 +19,25 @@ const FACE := Vector3(90, 0, 0)
 
 
 static var _glass: StandardMaterial3D
+static var _worn: Dictionary[int, StandardMaterial3D] = {}
 
 
-static func add(parent: Node3D, kind: String, rot: int, drop: float, preview: StandardMaterial3D) -> void:
+static func age(kind: String, wear: int) -> int:
+	return int(wear / 25.0) if Structures.weathers(kind) else 0
+
+
+static func add(parent: Node3D, kind: String, rot: int, wear: int, joins: int, drop: float, preview: StandardMaterial3D) -> void:
 	var at := Vector3.DOWN * Structures.height_of(kind) * 0.5
 	var turn := Vector3.UP * (90.0 * rot)
-	var shape := RoundKit.node(parent, "Shape", "farm_" + kind, _draw.bind(kind), at, turn)
+	var step := age(kind, wear)
+	var key := "farm_%s_%d_%d" % [kind, step, joins]
+	var shape := RoundKit.node(parent, "Shape", key, _draw.bind(kind, step, joins), at, turn)
+	if step > 0:
+		if not _worn.has(step):
+			var matte := shape.mesh.surface_get_material(0).duplicate() as StandardMaterial3D
+			matte.albedo_color = Color.WHITE.lerp(Color(0.52, 0.36, 0.25), step * 0.1125)
+			_worn[step] = matte
+		shape.set_surface_override_material(0, _worn[step])
 	var foot := MeshInstance3D.new()
 	foot.name = "Foot"
 	foot.mesh = footing(kind, drop)
@@ -51,15 +64,17 @@ static func footing(kind: String, drop: float) -> ArrayMesh:
 	var key := "farm_foot_%s_%s_%d" % [half, sand, steps]
 	return RoundKit.made(key, func(k: RoundKit) -> void:
 		var top := 0.032 if sand else 0.1
-		_slab(k, half, -0.025 - steps * 0.25, top, SAND if sand else STONE, 0.18, top * 0.6))
+		var low := -0.012 if steps == 0 else -steps * 0.25
+		_slab(k, half, low, top, SAND if sand else STONE, 0.18, top * 0.6))
 
 
-static func _draw(k: RoundKit, kind: String) -> void:
+static func _draw(k: RoundKit, kind: String, step: int, joins: int) -> void:
 	match kind:
 		"fence", "long_fence":
-			_fence(k, kind == "long_fence")
+			_fence(k, 3 if kind == "long_fence" else 1, step, joins)
 		"path", "wide_path":
 			_path(k, kind == "wide_path")
+			_pave(k, 2 if kind == "wide_path" else 1, joins)
 		"stone_planter":
 			_planter(k)
 		"storage_crate":
@@ -69,13 +84,25 @@ static func _draw(k: RoundKit, kind: String) -> void:
 		"light_post":
 			_lamp(k)
 		"windbreak", "wind_wall_long":
-			_wind(k, kind == "wind_wall_long")
+			_wind(k, kind == "wind_wall_long", step)
 		"small_greenhouse", "big_greenhouse":
 			_greenhouse(k, kind == "big_greenhouse")
 		"shed", "tool_barn", "workshop_shed":
-			_hall(k, kind)
+			_hall(k, kind, step)
 		"lookout_tower":
 			_tower(k)
+	if step > 0 and Structures.family_of(kind) not in ["fence", "windbreak"]:
+		_dust(k, kind, step)
+
+
+## Crescent drifts collect on the windward side.
+static func _dust(k: RoundKit, kind: String, step: int) -> void:
+	var half := Vector2(Structures.footprint_size(kind, 0)) * (Terrain.CELL_M * 0.46)
+	for i: int in step:
+		var x := half.x - 0.408 - i * 0.312
+		var z := half.y - 0.338 + sin(i * 1.31) * 0.062
+		var size := Vector3(0.632, 0.144 + 0.072 * step - 0.063 * i, 0.492)
+		_stone(k, Vector3(x, 0.069, z), size, SAND)
 
 
 ## A clipped outline with a soft shoulder. Also used for the chest's slats.
@@ -102,7 +129,11 @@ static func _slab(k: RoundKit, half: Vector2, low: float, high: float, tint: Col
 ## Broad, worn tops and a crooked edge. The bottom is buried in the bed.
 static func _stone(k: RoundKit, at: Vector3, size: Vector3, tint: Color, sides: int = 7) -> void:
 	var rows: Array[PackedVector3Array] = []
-	for step: Vector2 in [Vector2(0.91, 0), Vector2(1, 0.45), Vector2(0.8, 0.9), Vector2(0, 1)]:
+	var profile: Array[Vector2] = [Vector2(1, 0), Vector2(0.8, 0.87), Vector2(0, 1)]
+	if size.y > 0.12:
+		profile[0] = Vector2(1, 0.45)
+		profile.push_front(Vector2(0.91, 0))
+	for step: Vector2 in profile:
 		var row := PackedVector3Array()
 		for i: int in sides:
 			var a := TAU * i / sides + 0.32 * at.z
@@ -124,28 +155,88 @@ static func _path(k: RoundKit, wide: bool) -> void:
 		_stone(k, Vector3(0, 0.017, -0.1), Vector3(0.94, 0.09, 1.55), CREAM, 8)
 
 
-static func _fence(k: RoundKit, long_run: bool) -> void:
-	var width := 2.53 if long_run else 0.68
-	var spans := 3 if long_run else 1
-	for i: int in spans + 1:
-		var x := lerpf(-width, width, float(i) / spans)
+## Taper the sand out to just the occupied part of a shared edge.
+static func _pave(k: RoundKit, count: int, joins: int) -> void:
+	for i: int in 2 + count * 2:
+		if (joins & (1 << i)) == 0:
+			continue
+		var normal := (Vector3.RIGHT if i < 2 else Vector3.BACK) * (-1 if i % 2 == 0 else 1)
+		var along := normal.cross(Vector3.UP)
+		var span := count if i < 2 else 1
+		var cell := Vector3.ZERO if i < 2 else Vector3.RIGHT * (2 * ((i - 2) >> 1) - count + 1)
+		var rows: Array[PackedVector3Array] = []
+		for edge: Vector2 in [Vector2(span * 0.92 - 0.114, 0.026), Vector2(span, 0.038), Vector2(span - 0.012, -0.25)]:
+			var center := cell + normal * edge.x + Vector3.UP * edge.y
+			rows.append(PackedVector3Array([center - along * 0.802 - Vector3.UP * 0.062, center - along * 0.714,
+				center + along * 0.714, center + along * 0.802 - Vector3.UP * 0.062]))
+		k.skin_from(rows, [SAND, SAND.darkened(0.16)], cell + Vector3.DOWN)
+
+
+static func _fence(k: RoundKit, spans: int, step: int, joins: int) -> void:
+	var width := 2.53 if spans == 3 else 0.68
+	var posts: Array[float] = []
+	var ends := spans == 3 or (joins & 12) == 0
+	if ends and (joins & 1) == 0:
+		posts.append(-width)
+	for i: int in spans:
+		var x := float(2 * i - spans + 1)
+		if joins != 0:
+			posts.append(x)
+		elif i + 1 < spans:
+			posts.append(lerpf(-width, width, (i + 1.0) / spans))
+		for side: int in 2:
+			if joins & (4 << (side + 2 * i)):
+				_link(k, Vector3.RIGHT * x, Vector3.BACK * (side * 2 - 1), step)
+	if ends and (joins & 2) == 0:
+		posts.append(width)
+	if joins & 1:
+		_link(k, Vector3.RIGHT * posts[0], Vector3.LEFT, step)
+	if joins & 2:
+		_link(k, Vector3.RIGHT * posts[-1], Vector3.RIGHT, step)
+	for i: int in posts.size():
+		var x := posts[i]
 		k.lathe([Vector2(0.153, 0.06), Vector2(0.14, 0.69), Vector2(0.182, 0.73),
 			Vector2(0.174, 0.83), Vector2(0.117, 0.907), Vector2(0, 0.93)],
 			[WOOD, BARK, CLAY, HONEY, CREAM], Vector3(x, 0, 0), Vector3(2, 0, 4 if i % 2 else -3), 8)
-		if i == spans:
-			break
-		var mid := x + width / spans
-		for y: float in [0.4, 0.68]:
-			k.tube([Vector3(x, y, 0), Vector3(mid, y - 0.065, 0.032), Vector3(2 * mid - x, y, 0)],
-				0.075, HONEY if y > 0.5 else WOOD, 6)
+		if i > 0:
+			_rails(k, Vector3.RIGHT * posts[i - 1], Vector3.RIGHT * x, step)
 	for i: int in spans:
 		var x := (2 * i - spans + 1) * 0.89
 		for side: int in [-1, 1]:
 			_stone(k, Vector3(x - 0.4 * side, 0.06, 0.48 * side), Vector3(0.91, 0.23, 0.79), STONE)
 			_stone(k, Vector3(x + 0.31 * side, 0.07, 0.52 * side), Vector3(0.62, 0.16, 0.55), HONEY)
-			for j: int in 3:
+			for j: int in (2 if spans == 3 else 3):
 				k.leaf(0.37, 0.17, MOSS if j == 1 else SAGE, Vector3(x + 0.58 * side, 0.085, 0.32 * side),
 					Vector3(0, 75 * side + j * 105, 26 + j * 12))
+
+
+## Pair the ends with short upright cleats so a step in the ground still joins.
+static func _link(k: RoundKit, at: Vector3, way: Vector3, step: int) -> void:
+	_rails(k, at, at + way, step, true)
+	k.lathe([Vector2(0, 0.247), Vector2(0.111, 0.288), Vector2(0.111, 0.783), Vector2(0, 0.821)],
+		[BARK, WOOD, HONEY], at + way * 0.896, Vector3.ZERO, 8)
+
+
+## Rail ends meet on the same six points, even between straight and turning pieces.
+static func _rails(k: RoundKit, a: Vector3, b: Vector3, step: int, linked: bool = false) -> void:
+	var segments := 2 if linked else 3
+	var across := (b - a).normalized().cross(Vector3.UP)
+	for y: float in [0.401, 0.694]:
+		var rows: Array[PackedVector3Array] = []
+		for i: int in segments + 1:
+			var bow := 0.0 if i == 0 or i == segments else 1.0
+			var center := a.lerp(b, float(i) / segments) + Vector3.UP * (y - bow * (0.052 + 0.031 * step))
+			var row := PackedVector3Array()
+			for j: int in 6:
+				var angle := TAU * j / 6.0
+				row.append(center + across * (cos(angle) * 0.082) + Vector3.UP * (sin(angle) * 0.092))
+			rows.append(row)
+		if linked:
+			var cap := PackedVector3Array()
+			cap.resize(6)
+			cap.fill(b.lerp(a, 0.016) + Vector3.UP * y)
+			rows.append(cap)
+		k.skin(rows, [HONEY if y > 0.5 else WOOD])
 
 
 static func _planter(k: RoundKit) -> void:
@@ -224,7 +315,7 @@ static func _lamp(k: RoundKit) -> void:
 			LIGHT + Vector3(side * 0.276, 0.08, 0), LIGHT + Vector3(side * 0.216, 0.179, 0)], 0.022, PLUM)
 
 
-static func _wind(k: RoundKit, long_run: bool) -> void:
+static func _wind(k: RoundKit, long_run: bool, step: int) -> void:
 	if not long_run:
 		k.frame = RoundKit.pose(Vector3.ZERO, Vector3.UP * 90)
 	var count := 3 if long_run else 2
@@ -248,7 +339,7 @@ static func _wind(k: RoundKit, long_run: bool) -> void:
 				var bow := sin(u * PI)
 				var p := low.lerp(high, v)
 				p.x += u * (pitch + v * (0.127 if i % 2 == 0 else -0.127))
-				p.y = lerpf(0.179, tall - 0.2, v) - bow * 0.066
+				p.y = lerpf(0.179, tall - 0.2, v) - bow * (0.066 + 0.054 * step * v)
 				p.z += bow * (0.23 + sin(PI * v) * 0.265) + (0.033 if (h + j) % 2 else -0.033)
 				row.append(p)
 			rows.append(row)
@@ -313,9 +404,9 @@ static func _bench(k: RoundKit, x: float, length: float, count: int) -> void:
 		var pot := Vector3(x, 0.551, length * ((i * 2.0 + 1.0) / count - 1.0))
 		k.lathe([Vector2(0.173, 0), Vector2(0.258, 0.153), Vector2(0.261, 0.21), Vector2(0, 0.195)],
 			[CLAY, HONEY, SOIL], pot, Vector3.ZERO, 8)
-		for j: int in 4:
+		for j: int in 3:
 			k.leaf(0.39, 0.315, SAGE if (j + i) % 2 else MOSS, pot + Vector3.UP * 0.189,
-				Vector3(0, j * 90 + i * 53, 16 + j * 13))
+				Vector3(0, j * 120 + i * 53, 17 + j * 16))
 
 
 static func _door(k: RoundKit, at: Vector3, tall: float, paint: Color) -> void:
@@ -346,7 +437,7 @@ static func _roof_y(kind: String, u: float, v: float) -> float:
 	return 1.458 + 0.613 * (1.0 - pow(absf(u), 1.38)) + 0.124 * v * v + 0.055 * u
 
 
-static func _hall(k: RoundKit, kind: String) -> void:
+static func _hall(k: RoundKit, kind: String, step: int) -> void:
 	var porch := kind == "workshop_shed"
 	var wide := 2.654 if kind == "tool_barn" else 1.74
 	var deep := 2.646 if porch else 1.751
@@ -377,7 +468,7 @@ static func _hall(k: RoundKit, kind: String) -> void:
 			var edge := left if side < 0 else right
 			k.rod(Vector3(edge, y, -absf(z)), Vector3(edge, y, absf(z)), 0.044, WOOD, 5)
 	k.skin(walls, [HONEY, WOOD.lightened(0.16), HONEY])
-	_roof(k, kind, wide, deep)
+	_roof(k, kind, wide, deep, step)
 	k.frame = Transform3D.IDENTITY
 	if porch:
 		_workshop(k)
@@ -388,7 +479,7 @@ static func _hall(k: RoundKit, kind: String) -> void:
 		_window(k, Vector3(0.745, 1.017, 1.596))
 
 
-static func _roof(k: RoundKit, kind: String, wide: float, deep: float) -> void:
+static func _roof(k: RoundKit, kind: String, wide: float, deep: float, step: int) -> void:
 	var rows: Array[PackedVector3Array] = []
 	for i: int in 7:
 		var v := (i - 3) / 3.0
@@ -415,6 +506,19 @@ static func _roof(k: RoundKit, kind: String, wide: float, deep: float) -> void:
 	for i: int in 16:
 		tiles.append(PLUM if i % 15 == 0 else BARK)
 	k.skin(rows, tiles, true, RoundKit.MATTE, false, false, true)
+	if step >= 2:
+		# A strapped patch follows two or three courses of tiles.
+		var patch: Array[PackedVector3Array] = []
+		for i: int in range(3, 5):
+			var strip := PackedVector3Array()
+			var seam: Array[Vector3] = []
+			for j: int in range(8, 11 if step < 4 else 12):
+				var point: Vector3 = rows[i][j] + Vector3.UP * 0.032
+				strip.append(point)
+				seam.append(point)
+			k.tube(seam, 0.046, HONEY)
+			patch.append(strip)
+		k.skin_from(patch, [PLUM], Vector3.ZERO)
 
 
 static func _window(k: RoundKit, at: Vector3) -> void:

@@ -16,6 +16,7 @@ const NIGHT_UNTIL: float = 6.0
 
 var _nodes: Dictionary[Vector2i, Node3D] = {}
 var _shown: Dictionary[Vector2i, String] = {}
+var _cells: Dictionary[Vector2i, String] = {}
 var _previews: Dictionary[bool, StandardMaterial3D] = {}
 var _ghost: Node3D
 var _ghost_key: String = ""
@@ -47,6 +48,16 @@ class Press extends Inspectable:
 
 ## Draws what changed. Gone structures are freed at once.
 func refresh(terrain_changed: bool = false) -> void:
+	_cells.clear()
+	for origin: Vector2i in GameState.structures:
+		var rec: Dictionary = GameState.structures[origin]
+		var kind := str(rec.get("kind", ""))
+		var family := Structures.family_of(kind)
+		if family in ["fence", "path"]:
+			for cell: Vector2i in Structures.footprint(origin, kind, int(rec.get("rot", 0))):
+				_cells[cell] = family
+	if _ghost != null:
+		_ghost_key = "refresh"
 	var gone: Array[Vector2i] = []
 	for origin: Vector2i in _nodes:
 		if not GameState.structures.has(origin):
@@ -58,17 +69,22 @@ func refresh(terrain_changed: bool = false) -> void:
 		var kind := str(rec.get("kind", ""))
 		var rot := int(rec.get("rot", 0))
 		var wear := int(rec.get("wear", 0))
-		var sig := "%s|%d|%d" % [kind, rot, wear]
+		var sig := "%s|%d|%d|%d" % [kind, rot, StructureArt.age(kind, wear), _joins(origin, kind, rot)]
 		if _shown.get(origin, "") == sig and _nodes.has(origin):
 			if not terrain_changed:
 				continue
 			var node: Node3D = _nodes[origin]
 			var half := Structures.height_of(kind) * 0.5
+			var fall := _low_and_high(origin, Structures.footprint_size(kind, rot))
 			if not Showpieces.has_kind(kind):
-				node.position.y = Terrain.height(Vector2(node.position.x, node.position.z), GameState.dug) + half
+				var ground := Terrain.height(Vector2(node.position.x, node.position.z), GameState.dug)
+				node.position.y = ground + half
+				var foot: MeshInstance3D = node.get_node("Foot")
+				var bed := StructureArt.footing(kind, ground - fall.x)
+				if foot.mesh != bed:
+					foot.mesh = bed
 				continue
 			# Only a change to the footing needs a new model and collision box.
-			var fall := _low_and_high(origin, Structures.footprint_size(kind, rot))
 			var model: ShowpieceModel = node.get_node("Showpiece")
 			if is_equal_approx(node.position.y, fall.y + half) and is_equal_approx(model.sink_m, fall.y - fall.x):
 				continue
@@ -109,6 +125,29 @@ func _drop(origin: Vector2i) -> void:
 		_nodes[origin].free()
 		_nodes.erase(origin)
 	_shown.erase(origin)
+
+
+## In local order: the two ends, then the two sides of each cell along the run.
+func _joins(origin: Vector2i, kind: String, rot: int) -> int:
+	var family := Structures.family_of(kind)
+	if family not in ["fence", "path"]:
+		return 0
+	var count := Structures.footprint_size(kind, 0).x
+	var along := Vector2i.UP if rot == 1 else Vector2i.RIGHT
+	var across := Vector2i.RIGHT if rot == 1 else Vector2i.DOWN
+	var first := origin + Vector2i.DOWN * (count - 1) if rot == 1 else origin
+	var mask := 0
+	if _cells.get(first - along, "") == family:
+		mask |= 1
+	if _cells.get(first + along * count, "") == family:
+		mask |= 2
+	for i: int in count:
+		var here := first + along * i
+		if _cells.get(here - across, "") == family:
+			mask |= 4 << (2 * i)
+		if _cells.get(here + across, "") == family:
+			mask |= 8 << (2 * i)
+	return mask
 
 
 func _center(origin: Vector2i, size: Vector2i) -> Vector2:
@@ -152,7 +191,7 @@ func _build(origin: Vector2i, kind: String, rot: int, wear: int, ghost: bool, ok
 		guide.material_override = _preview(ok)
 		node.add_child(guide)
 	else:
-		StructureArt.add(node, kind, rot, ground - fall.x, _preview(ok) if ghost else null)
+		StructureArt.add(node, kind, rot, wear, _joins(origin, kind, rot), ground - fall.x, _preview(ok) if ghost else null)
 	if Structures.is_light(kind) and not ghost:
 		var lamp := OmniLight3D.new()
 		lamp.name = "Lamp"
