@@ -172,3 +172,50 @@ static func _rack(k: RoundKit) -> void:
 	for i: int in 5:
 		_ice_core(k, (i - 2) * 0.4, 0.4 + 0.12 * (i % 3))
 	_handle(k, Vector3(0, 0.769, -0.14), 0.29, 0.158, 0.036, SAGE)
+
+
+## Same 1.8 m square as the old cover. A recessed throat, two barrel hinges
+## and a pull at the near edge leave the middle easy to see from overhead.
+static func add_hatch(parent: Node3D, at: Vector3, vent: bool) -> void:
+	if vent:
+		RoundKit.node(parent, "VentGrille", "far_vent", _hatch.bind(true), at)
+	else:
+		RoundKit.node(parent, "CanyonGrille", "far_crawl", _hatch.bind(false), at)
+
+
+static func _hatch(k: RoundKit, vent: bool) -> void:
+	var rim: Color = SLATE if vent else COPPER
+	k.box(Vector3(1.79, 0.074, 1.79), HIDE, Vector3.UP * 0.037, Vector3.ZERO, 0.39, 0.029)
+	k.box(Vector3(1.746, 0.077, 1.746), rim, Vector3.UP * 0.069, Vector3.ZERO, 0.37, 0.03)
+	k.can(0.754, 0.738, 0.064, INK, Vector3.UP * 0.058, Vector3.ZERO, 32)
+	k.ring(0.716, 0.046, WORN if vent else LINEN, Vector3.UP * 0.112, Vector3.ZERO, 32, RoundKit.MATTE, 0.74)
+	for side: float in [-1.0, 1.0]:
+		var hinge := Vector3(side * 0.406, 0.112, -0.73)
+		k.rod(hinge - Vector3.RIGHT * 0.186, hinge + Vector3.RIGHT * 0.186, 0.052, IRON)
+		k.rod(hinge - Vector3.RIGHT * 0.118, hinge + Vector3.RIGHT * 0.118, 0.069, WORN, 12)
+		for z: float in [-0.586, 0.586]:
+			k.can(0.057, 0.05, 0.043, LINEN, Vector3(side * 0.713, 0.092, z), Vector3.ZERO, 6)
+	if vent:
+		_vent(k)
+	else:
+		# The three landings of the crawl, with worn centres on the rungs.
+		for x: float in [-0.313, 0.313]:
+			k.rod(Vector3(x, 0.121, -0.643), Vector3(x, 0.121, 0.643), 0.046, HIDE)
+		for z: float in [-0.31, 0.0, 0.31]:
+			k.rod(Vector3(-0.345, 0.143, z), Vector3(0.345, 0.143, z), 0.045, COPPER)
+			k.rod(Vector3(-0.189, 0.143, z), Vector3(0.189, 0.143, z), 0.054, WORN)
+	_handle(k, Vector3(0, 0.088, 0.811), 0.239, 0.104, 0.032, IRON)
+
+
+static func _vent(k: RoundKit) -> void:
+	for i: int in range(-2, 3):
+		var z: float = 0.235 * i
+		var width: float = 2.0 * sqrt(0.708 * 0.708 - z * z)
+		k.box(Vector3(width, 0.069, 0.131), IRON, Vector3(0, 0.131, z), Vector3(12, 0, 0), 0.049)
+	# A three-spoke wheel for the steam valves down below.
+	k.can(0.12, 0.093, 0.13, HIDE, Vector3.UP * 0.095, Vector3.ZERO, 12)
+	k.ring(0.292, 0.041, COPPER, Vector3.UP * 0.22)
+	for i: int in 3:
+		var end := Vector3.BACK.rotated(Vector3.UP, i * TAU / 3.0) * 0.29
+		k.rod(Vector3.UP * 0.205, end + Vector3.UP * 0.219, 0.026, WORN)
+	k.can(0.076, 0.068, 0.056, LINEN, Vector3.UP * 0.207, Vector3.ZERO, 6)

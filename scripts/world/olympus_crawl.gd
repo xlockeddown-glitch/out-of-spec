@@ -73,8 +73,7 @@ static func near_hub_hatch(at: Vector3) -> bool:
 ## A plate of dark boards with a basalt rim and a label over the vent hatch [PLACEHOLDER].
 static func build_hub_hatch(decor: Node3D) -> void:
 	var at: Vector3 = hub_position()
-	decor.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.8, 0.08, 1.8)), at + Vector3(0.0, 0.04, 0.0), TunnelLook.flat_mat(Color(0.40, 0.18, 0.10))))
-	decor.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.4, 0.10, 1.4)), at + Vector3(0.0, 0.06, 0.0), TunnelLook.flat_mat(Color(0.08, 0.07, 0.07))))
+	FarHallArt.add_hatch(decor, at, true)
 	decor.add_child(TunnelLook.label("VENT CRAWL", at + Vector3(0.0, 1.0, 0.0), LABEL_COLOR))
 
 
