@@ -386,7 +386,7 @@ static func _bulb(k: RoundKit) -> void:
 	# The padded cup comes up around the heel of the bulb.
 	k.lathe([Vector2(0, -0.103), Vector2(0.052, -0.103), Vector2(0.059, -0.096),
 		Vector2(0.066, -0.078), Vector2(0.065, -0.065), Vector2(0.058, -0.059),
-		Vector2(0.052, -0.064), Vector2(0.038, -0.081), Vector2(0, -0.084)],
+		Vector2(0.052, -0.064), Vector2(0.038, -0.081), Vector2(0, -0.091)],
 		[BARK, WOOD, HONEY, PLUM, PLUM.lightened(0.2), PLUM, INK, INK])
 	k.ring(0.058, 0.006, CREAM, Vector3.DOWN * 0.06, Vector3.ZERO, 16)
 	# A blind well, open through the cork. The ice rises unevenly up its sides.
