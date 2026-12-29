@@ -5,7 +5,7 @@ extends RefCounted
 
 const BARK := Color("#593b36")
 const OAK := Color("#966047")
-const CUT := Color("#bc865d")
+const CUT := Color("#BC865D")
 const HONEY := Color("#dbad79")
 const MILK := Color("#f3dfbd")
 const PLUM := Color("#776579")
@@ -70,7 +70,7 @@ static func _shell(k: RoundKit, id: String, cells: Vector2i, unit: float, w: flo
 				var end := Vector2(0.1 if side < 0 else w - 0.1, tall - 0.99)
 				_beam(k, end, peak, 0.104, OAK)
 				_peg(k, end.lerp(peak, 0.05))
-			_beam(k, Vector2(w * 0.5, tall - 0.46), Vector2(w * 0.5, tall - 0.21), 0.11, OAK, -0.001)
+			_beam(k, Vector2(w * 0.5, tall - 0.46), Vector2(w * 0.5, tall - 0.21), 0.11, OAK)
 			_peg(k, Vector2(w * 0.5, tall - 0.38))
 		"storey":
 			_panels(k, w, cells.x * 2, PLUM, MILK)
@@ -134,18 +134,18 @@ static func _plaster(k: RoundKit, length: float, tall: float, tint: Color, extra
 
 
 ## A broad timber let into the wall, with only its rounded cheek showing.
-static func _beam(k: RoundKit, a: Vector2, b: Vector2, radius: float, color: Color, face: float = -0.004) -> void:
+static func _beam(k: RoundKit, a: Vector2, b: Vector2, radius: float, color: Color) -> void:
 	var side := (b - a).normalized().orthogonal()
-	var rows: Array[PackedVector3Array] = [_cap(Vector3(a.x, a.y, face - 0.034), 10)]
+	var rows: Array[PackedVector3Array] = [_cap(Vector3(a.x, a.y, -0.038), 10)]
 	for t: float in [0.0, 0.045, 0.58, 0.96, 1.0]:
 		var row := PackedVector3Array()
 		var width := radius * (0.94 if t == 0.58 else 1.0)
 		for i: int in 10:
 			var angle := TAU * i / 10.0
 			var xy := a.lerp(b, t) + side * width * sin(angle)
-			row.append(Vector3(xy.x, xy.y, face - 0.034 * (1.0 - cos(angle))))
+			row.append(Vector3(xy.x, xy.y, -0.038 + 0.034 * cos(angle)))
 		rows.append(row)
-	rows.append(_cap(Vector3(b.x, b.y, face - 0.034), 10))
+	rows.append(_cap(Vector3(b.x, b.y, -0.038), 10))
 	k.skin(rows, [BARK, color.darkened(0.16), color, color, color.lightened(0.09), CUT])
 
 
@@ -158,7 +158,7 @@ static func _trim(k: RoundKit, w: float, tall: float) -> void:
 		var x := 0.064 if side < 0 else w - 0.064
 		var head := Vector2(x - side * 0.067, tall - 0.17)
 		_beam(k, Vector2(x, -0.026), head, 0.153, OAK)
-		_peg(k, head - Vector2(0, 0.125))
+		_peg(k, head - Vector2(0, 0.186))
 		_peg(k, Vector2(x, 0.23))
 	_rail(k, w, tall - 0.227, CUT)
 	_rail(k, w, 0.078, BARK)
@@ -192,8 +192,15 @@ static func _sides(k: RoundKit, id: String, w: float, d: float, tall: float) -> 
 static func _window(k: RoundKit, at: Vector3) -> void:
 	# An inset sky, a dark reveal and a thick turned rim.
 	k.lathe([Vector2(0, -0.033), Vector2(0.59, -0.031), Vector2(0.573, -0.006),
-		Vector2(0.538, 0.003), Vector2(0.465, 0.006), Vector2(0.435, -0.007),
+		Vector2(0.538, 0), Vector2(0.465, 0.003), Vector2(0.435, -0.007),
 		Vector2(0, -0.007)], [BARK, OAK, CUT, HONEY, BARK, Color("#eba981")], at, FACE, 28)
+	var low := PackedVector3Array()
+	var ridge := PackedVector3Array()
+	for i: int in 17:
+		var x := 0.426 * (i / 8.0 - 1.0)
+		low.append(at + Vector3(x, -sqrt(0.45 * 0.45 - x * x), -0.006))
+		ridge.append(at + Vector3(x, -0.07 + 0.064 * cos(x * 7.0 + 1.3), -0.001))
+	k.skin_from([low, ridge], [Color("#c47552")], at - Vector3.BACK)
 	k.can(0.107, 0.104, 0.011, MILK, at + Vector3(0.154, 0.165, -0.012), FACE, 16, 0)
 	for i: int in 6:
 		var a := TAU * i / 6.0
@@ -229,9 +236,13 @@ static func _sun_room(k: RoundKit, w: float, d: float, tall: float) -> void:
 	_rail(k, w, tall - 0.066, MILK)
 	for i: int in 5:
 		_pane(k, w * (i + 0.5) / 5.0, w / 5.0, tall)
+	for i: int in 6:
+		var x := w * i / 5.0
+		k.tube([Vector3(x, 0.412, -0.091), Vector3(x, 1.38, -0.065),
+			Vector3(x, tall - 0.29, -0.143), Vector3(x, tall - 0.064, -0.083)], 0.053, SAGE, 8)
 	for side: int in [-1, 1]:
 		var x := -0.119 if side < 0 else w + 0.119
-		k.box(Vector3(0.215, 0.47, d + 0.08), MILK, Vector3(x, 0.199, d * 0.5 - 0.04))
+		k.box(Vector3(0.215, 0.454, d + 0.08), MILK, Vector3(x, 0.194, d * 0.5 - 0.04))
 		k.rod(Vector3(x, tall - 0.078, -0.11), Vector3(x, tall - 0.078, d), 0.074, SAGE)
 		for i: int in 4:
 			var z := lerpf(-0.06, d - 0.04, i / 3.0)
@@ -306,7 +317,8 @@ static func _cellar(k: RoundKit, w: float, d: float, tall: float, lamps: Array[V
 ## Run above even the chandelier's ceiling plate, then turn down beside it.
 static func _arm(k: RoundKit, at: Vector3, tall: float) -> void:
 	var top := Vector3(at.x, tall - 0.022, at.z)
-	k.tube([Vector3(at.x, top.y, -0.057), top - Vector3.BACK * 0.083, top - Vector3(0, 0.022, 0.022),
+	k.can(0.048, 0.032, 0.081, CUT, Vector3(at.x, tall - 0.091, -0.09), Vector3.ZERO, 8, 0)
+	k.tube([Vector3(at.x, top.y, -0.09), top - Vector3.BACK * 0.083, top - Vector3(0, 0.022, 0.022),
 		top - Vector3.UP * 0.081, at + Vector3.UP * 0.106], 0.019, IRON, 7)
 
 
