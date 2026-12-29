@@ -995,6 +995,10 @@ func _ask(action: StringName, arguments: Array) -> Variant:
 	var plain: Array = []
 	plain.append_array(arguments)
 	if _pressed != 0 and _pressed_what == [action, plain]:
+		# Reopening the kitchen can release the command wait while the first request
+		# still listens. Two listeners would announce the same meal twice.
+		if action == &"eat_dish" and _asks.has(_pressed):
+			return FarmCommands.WAITING_TEXT
 		if not _asks.has(_pressed):
 			_asks[_pressed] = Ask.new()
 			_asks[_pressed].sent_at = _pressed_at

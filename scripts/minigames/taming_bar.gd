@@ -35,6 +35,8 @@ static func expired(play: Dictionary) -> bool:
 		var round_ms: int = duration_ms(play.style, play.mode)
 		# With no round to play, the page waits for the first step's answer, up to 10 s, before it finishes.
 		allowed = round_ms + 3500 if round_ms > 0 else 15000
+		# A guest asked to wait still needs a round trip for the reply and the retry.
+		allowed += int(play.get("retry_ms", 0))
 	return Time.get_ticks_msec() - play.started > allowed
 
 

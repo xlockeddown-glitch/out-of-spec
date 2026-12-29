@@ -62,12 +62,13 @@ static func length_ms(style: String, mode: int) -> int:
 
 
 static func deadline(style: String, mode: int, guest: bool = false) -> int:
-	return 3000 if mode == MinigameSettings.Mode.OFF else length_ms(style, mode) + _allowance(style, mode, guest) + 2000
+	var limit := 3000 if mode == MinigameSettings.Mode.OFF else length_ms(style, mode) + 2000
+	return limit + _allowance(style, mode, guest)
 
 
 ## The host starts the clock before the guest gets the ticket.
 static func _allowance(style: String, mode: int, guest: bool) -> int:
-	return pause_ms(style, mode) + (maxi(CoopSession.answer_timeout_ms, 0) if guest and mode != MinigameSettings.Mode.OFF else 0)
+	return pause_ms(style, mode) + (maxi(CoopSession.answer_timeout_ms, 0) if guest else 0)
 
 
 static func pause_ms(style: String, mode: int) -> int:

@@ -64,16 +64,19 @@ func test_reservation_retry_and_refund() -> String:
 
 func test_first_cue_reaches_the_host_late() -> String:
 	return _case(func(farm: Farm) -> String:
-		if not farm.tame_start("hen", "tame", 0).ok or farm.tame_step() != "":
+		if not farm.tame_start("hen", "tame", 0, PAL).ok or farm.tame_step(PAL) != "":
 			return "Could not start the hen round."
-		var turn: Dictionary = farm._taming[ME]
+		var turn: Dictionary = farm._taming[PAL]
 		turn.started -= TamingBar.duration_ms("hen", 0) - 600
-		var early := farm.tame_finish(900)
-		if early.ok or early.get("wait_ms", 0) <= 100 or early.wait_ms > 600 or farm.tame_finish(1001).has("wait_ms"):
+		var early := farm.tame_finish(900, PAL)
+		if early.ok or early.get("wait_ms", 0) <= 100 or early.wait_ms > 600 or farm.tame_finish(1001, PAL).has("wait_ms"):
 			return "Only a valid early score should get the time left: %s" % [early]
-		turn.started -= early.wait_ms
-		if not farm.tame_finish(900).ok or farm.credits != 498 or farm.owned_pets().get("hen") != "taming" or farm.tame_finish(900).ok:
+		turn.started -= early.wait_ms + 5000  # The answer and retry take another round trip.
+		if not farm.tame_finish(900, PAL).ok or farm.credits != 498 or farm.owned_pets(PAL).get("hen") != "taming" or farm.tame_finish(900, PAL).ok:
 			return "The same turn should finish once for one fee."
+		turn.started -= CoopSession.answer_timeout_ms
+		if not TamingBar.expired(turn):
+			return "The retry held the turn open too long."
 		return "")
 
 
