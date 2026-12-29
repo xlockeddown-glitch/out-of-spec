@@ -82,10 +82,16 @@ static func _tent(k: RoundKit, low: bool) -> void:
 
 
 static func _star(k: RoundKit, at: Vector3, radius: float, tint: Color) -> void:
-	for i: int in 4:
-		var angle: float = i * PI * 0.5
-		var tip := Vector3(cos(angle), 0, sin(angle)) * radius
-		k.tube([at, at + tip], radius * 0.32, tint, 6, 0.08)
+	var rim := PackedVector3Array()
+	var back := PackedVector3Array()
+	var front := PackedVector3Array()
+	for i: int in 8:
+		var angle: float = i * PI * 0.25
+		var length: float = radius if i % 2 == 0 else radius * 0.38
+		rim.append(at + Vector3(cos(angle), 0, sin(angle)) * length)
+		back.append(at + Vector3.DOWN * 0.01)
+		front.append(at + Vector3.UP * 0.014)
+	k.skin([back, rim, front], [tint], true, RoundKit.MATTE, false, false, false, true)
 
 
 static func _entrance(k: RoundKit) -> void:
@@ -173,3 +179,123 @@ static func _stove(k: RoundKit) -> void:
 	k.tube([Vector3(0, 0.602, 0.102), Vector3(0, 0.637, 0.171), Vector3(0, 0.714, 0.189)],
 			0.052, SAGE, 10, 0.53)
 	k.ring(0.026, 0.008, OAT, Vector3(0, 0.71, 0.188), Vector3(13, 0, 0), 10)
+
+
+## Keep the local material and mount on each cap and footplate.
+static func trim(size: Vector3) -> ArrayMesh:
+	return RoundKit.made("far_trim" + str(size), _trim.bind(size))
+
+
+static func _trim(k: RoundKit, size: Vector3) -> void:
+	k.box(size, Color.WHITE, Vector3.ZERO, Vector3.ZERO, 0.076, size.y * 0.39)
+
+
+## The farm keeps four fittings per post and two separately pinned sheets.
+## The cave signs use the same joinery, with a level seat for their local caps.
+static func board(parent: Node3D, farm: bool) -> void:
+	for side: int in [-1, 1]:
+		var post := RoundKit.node(parent, "WestPost" if side < 0 else "EastPost", "far_post", _post,
+				Vector3(0.82 * side, 0.8, 0))
+		RoundKit.node(post, "Boot", "far_boot", _boot, Vector3.DOWN * 0.8)
+		for y: float in [-0.56, -0.24, 0.74]:
+			RoundKit.node(post, "Ferrule" + str(post.get_child_count()), "far_band", _band, Vector3.UP * y)
+	RoundKit.node(parent, "Pinboard", "far_board", _backing, Vector3.UP * 1.12)
+	RoundKit.node(parent, "RainHood", "far_hood" if farm else "far_eaves", _roof.bind(farm), Vector3.UP * 1.66)
+	for side: int in [-1, 1]:
+		var stars: bool = side < 0
+		var at := Vector3(-0.4, 1.25, 0.075) if stars else Vector3(0.35, 0.95, 0.075)
+		if farm:
+			at = Vector3(side * 0.37, 1.12 - side * 0.075, 0.115)
+		var sheet := RoundKit.node(parent, "StarMap" if stars else "WindLog", "far_note_%s_%s" % [stars, farm],
+				_paper.bind(stars, farm), at)
+		sheet.rotation.z = side * 0.11
+
+
+static func _post(k: RoundKit) -> void:
+	k.box(Vector3(0.1558, 1.6, 0.1558), TWINE, Vector3.UP * 0.016, Vector3.ZERO, 0.064, 0.02)
+
+
+static func _boot(k: RoundKit) -> void:
+	k.lathe([Vector2(0, 0.012), Vector2(0.115, 0), Vector2(0.139, 0.022), Vector2(0.139, 0.086),
+			Vector2(0.117, 0.103), Vector2(0.11, 0.19), Vector2(0.092, 0.224), Vector2(0, 0.224)],
+			[INK, PLUM, PLUM, HIDE, CLAY, SUN, HIDE], Vector3.ZERO, Vector3.ZERO, 12)
+
+
+static func _band(k: RoundKit) -> void:
+	k.can(0.102, 0.098, 0.073, HIDE, Vector3.DOWN * 0.036, Vector3.ZERO, 12)
+	k.ring(0.097, 0.014, BRASS, Vector3.ZERO, Vector3.ZERO, 12)
+	k.ball(Vector3(0.043, 0.043, 0.026), OAT, Vector3.BACK * 0.109, Vector3.ZERO, 8)
+
+
+static func _backing(k: RoundKit) -> void:
+	k.box(Vector3(1.94, 0.15, 1.04), HIDE, Vector3.FORWARD * 0.015, Vector3(90, 0, 0), 0.135, 0.032)
+	# Recessed plum felt between the two rolled edges. Four worn brass studs.
+	k.box(Vector3(1.58, 0.033, 0.90), PLUM, Vector3.BACK * 0.0735, Vector3(90, 0, 0), 0.074)
+	for y: float in [-0.46, 0.46]:
+		k.rod(Vector3(-0.83, y, 0.058), Vector3(0.83, y, 0.058), 0.032, SUN, 10)
+		for x: float in [-0.839, 0.839]:
+			k.ball(Vector3(0.083, 0.083, 0.044), BRASS, Vector3(x, y, 0.066), Vector3.ZERO, 8)
+
+
+## The crown follows a bow on the farm. In the caves a flat ridge takes
+## the snow, salt, timber or pipe, just above the rounded tile noses.
+static func _roof(k: RoundKit, farm: bool) -> void:
+	var half: float = 1.06 if farm else 0.97
+	var rows: Array[PackedVector3Array] = []
+	var colors: Array[Color] = []
+	for i: int in range(-16, 17):
+		var t: float = i / 16.0
+		var x: float = t * half
+		var y: float = 0.21 * (1.0 - t * t) if farm else 0.0
+		var top: float = 0.105 if farm else 0.068
+		var edge: float = 0.014 if i % 4 == 0 and absi(i) != 16 else 0.0
+		var row := PackedVector3Array()
+		for p: Vector2 in [Vector2(-0.084, -0.09), Vector2(-0.105, -0.034), Vector2(-0.07, top - 0.014),
+				Vector2(0, top), Vector2(0.075, top - 0.025), Vector2(0.105, -0.042),
+				Vector2(0.09, -0.087), Vector2(0.035, -0.105)] as Array[Vector2]:
+			row.append(Vector3(x, y + p.y + (edge if p.y < 0 else 0.0), p.x))
+		if i == -16:
+			rows.append(_cap(row))
+			colors.append(HIDE)
+		rows.append(row)
+		colors.append(CLAY if posmod(i, 8) < 4 else SUN)
+		if i == 16:
+			rows.append(_cap(row))
+	k.skin(rows, colors)
+	# The apron fills the space between the bowed hood and the flat panel.
+	if farm:
+		k.box(Vector3(1.77, 0.227, 0.149), HIDE, Vector3.UP * 0.013, Vector3.ZERO, 0.064)
+		k.rod(Vector3(-0.67, 0.01, 0.072), Vector3(0.67, 0.01, 0.072), 0.018, TWINE)
+
+
+static func _cap(row: PackedVector3Array) -> PackedVector3Array:
+	var centre := Vector3.ZERO
+	for p: Vector3 in row:
+		centre += p
+	var cap := PackedVector3Array()
+	cap.resize(row.size())
+	cap.fill(centre / row.size())
+	return cap
+
+
+## Two little field drawings instead of writing. The edges curl away from
+## the board at the bottom, but the back of each sheet bites into the felt.
+static func _paper(k: RoundKit, stars: bool, farm: bool) -> void:
+	k.frame = RoundKit.pose(Vector3.BACK * (-0.03 if farm else 0.01))
+	k.box(Vector3(0.55, 0.027, 0.587), OAT, Vector3.ZERO, Vector3(90, 0, 0), 0.045)
+	k.can(0.031, 0.031, 0.481, TWINE, Vector3(-0.24, -0.276, 0.018), Vector3(0, 0, -90), 10)
+	k.ball(Vector3(0.098, 0.098, 0.054), CLAY if stars else PINE, Vector3(0, 0.228, 0.023), Vector3.ZERO, 10)
+	k.ball(Vector3(0.03, 0.03, 0.016), OAT, Vector3(-0.014, 0.246, 0.044), Vector3.ZERO, 8)
+	if stars:
+		k.frame = k.frame * RoundKit.pose(Vector3.BACK * 0.017, Vector3(90, 0, 0))
+		_star(k, Vector3(-0.088, 0, -0.049), 0.103, CLAY)
+		_star(k, Vector3(0.105, 0, 0.012), 0.068, PLUM)
+		_star(k, Vector3(0.016, 0, 0.129), 0.052, PLUM)
+	else:
+		# Vance's gusts trail off towards dawn.
+		for i: int in 3:
+			var y: float = 0.076 - 0.107 * i
+			var x: float = 0.131 - 0.066 * i
+			k.tube(RoundKit.curve([Vector3(-0.19, y, 0.018), Vector3(-0.082, y + 0.019, 0.018),
+					Vector3(x, y, 0.018), Vector3(x + 0.04, y + 0.036, 0.018),
+					Vector3(x + 0.01, y + 0.061, 0.018)], 3), 0.014, PINE, 6, 0.72)

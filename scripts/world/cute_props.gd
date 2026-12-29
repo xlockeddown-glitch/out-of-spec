@@ -417,13 +417,7 @@ static func notice_board(board: Node3D) -> void:
 	for child: Node in board.get_children():
 		if child is MeshInstance3D:
 			child.hide()
-	board_frame(board)
-	for side: float in [-1.0, 1.0]:
-		var note := plaque(board, Vector3(side * 0.37, 1.12 - side * 0.075, 0.115), Vector3(0.55, 0.61, 0.045), CREAM)
-		note.rotation.z = side * 0.11
-		round_part(note, Vector3(0, 0.23, 0.04), 0.062, 0.124, GOLD if side > 0 else CORAL, true)
-		for line: int in 3:
-			block(note, Vector3(0, 0.065 - line * 0.1, 0.025), Vector3(0.34 - line * 0.04, 0.032, 0.012), INK)
+	FarCampArt.board(board, true)
 
 
 static func board_frame(board: Node3D) -> void:
