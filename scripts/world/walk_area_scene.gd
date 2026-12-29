@@ -1291,6 +1291,7 @@ func leave() -> void:
 	if SceneSwitcher.is_zone_scene(area.exit_scene) and GameState.rover_zone != "" and SceneSwitcher.scene_for_zone(GameState.rover_zone) != area.exit_scene:
 		ZoneDepth.arrive_pending = false
 		ZoneDepth.arrive_from = ""
+		CoopWalkers.forget_hatch(GameState.local_player_id)
 		_go_out(SceneSwitcher.FARM_SCENE)
 		return
 	_go_out(area.exit_scene if area.exit_scene != "" else SceneSwitcher.FARM_SCENE)

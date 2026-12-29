@@ -125,8 +125,8 @@ func _ready() -> void:
 	_exit_pad.rover_entered.connect(_on_rover_entered_exit)
 	if ZoneDepth.arrive_pending:
 		_climbed_out = ZoneDepth.arrive_from != ""
-		# The controller has already loaded the shared rover. Only restore the
-		# live hatch pose when it is still ours and fits the floor we built.
+		# The controller has the latest shared pose, which can reach a guest
+		# before the farm snapshot. A drive still counts after the driver leaves.
 		var parked: Transform3D = GameState.parked_rover_transform(GameState.TUNNEL_ROVER)
 		var shared: bool = _climbed_out and (CoopRovers.together() or WalkAreaScene.parked_on_entry != parked)
 		if not TunnelRock.holds_in(TunnelRock.grid(), ZoneDepth.arrive_at.origin):
@@ -134,8 +134,9 @@ func _ready() -> void:
 		elif not shared:
 			_rover.global_transform = ZoneDepth.arrive_at
 		ZoneDepth.arrive_pending = false
-		ZoneDepth.arrive_from = ""
 	_build_zone()
+	if _climbed_out:
+		ZoneDepth.arrive_from = ""
 	if _can_walk_here():
 		if GameState.trip_on_foot and GameState.rover_zone == _zone_id() and not _on_foot():
 			CoopWalkers.arrive_below(GameState.local_player_id)
@@ -593,6 +594,9 @@ func _crawl_problem() -> String:
 ## The hatch remembers the walker's pose. Arrival places the tractor, if there is one.
 func _begin_crawl(id: String) -> void:
 	CoopWalkers.note_hatch(GameState.local_player_id, id)
+	# A friend joining during the crawl gets the parked pose. Park before
+	# begin records it, while this scene still has the live rover.
+	_rover._park()
 	_rover.keep_parked_on_exit = true
 	WalkAreaScene.begin(id, Transform3D(Basis.IDENTITY, _actor_at()) if GameState.trip_on_foot else _rover.global_transform)
 
