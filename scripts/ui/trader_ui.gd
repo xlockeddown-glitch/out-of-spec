@@ -118,6 +118,8 @@ func _ready() -> void:
 	_lines.item_selected.connect(_refresh.unbind(1))
 	_units.value_changed.connect(_refresh.unbind(1))
 	GameState.trade_changed.connect(_refresh)
+	GameState.hydro_changed.connect(_refresh)
+	GameState.cooking_changed.connect(_refresh)
 	GameState.credits_changed.connect(_refresh.unbind(1))
 	CoopSession.late_answer.connect(_late_trade)
 	hide()

@@ -823,3 +823,45 @@ func test_a_guest_player_earns_xp_and_trade_cap_on_their_own_id() -> String:
 	FarmCommands.state = previous
 	farm.free()
 	return "\n".join(problems)
+
+
+func test_open_tray_and_trader_follow_dawn_and_stock() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var elapsed: float = GameClock.elapsed_days
+	var trays: Dictionary = GameState.hydro_trays
+	var goods := GameState.walk_collectibles
+	var problems: Array[String] = []
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(5, 12)
+	GameState.hydro_trays = {"0": {"crop": "hydro_greens", "planted_day": 4, "ready_day": 6, "player": ME, "tends": ""}}
+	var tray := HydroTrayUI.new()
+	tree.root.add_child(tray)
+	tray.open()
+	if not tray._harvest.disabled:
+		problems.append("Harvest was ready a day early.")
+	GameClock.elapsed_days += 1.0
+	tray._process(0.1)
+	if tray._harvest.disabled:
+		problems.append("Harvest stayed off at dawn.")
+	tray.free()
+	GameState.walk_collectibles = {}
+	var trader := TraderUI.new()
+	tree.root.add_child(trader)
+	for i: int in trader._lines.item_count:
+		if trader._lines.get_item_metadata(i).id == "sell_greens":
+			trader._lines.select(i)
+	trader.open()
+	if not trader._held.text.begins_with("0 "):
+		problems.append("The trader started with greens.")
+	GameState.walk_collectibles["hydro_greens"] = 3
+	GameState.hydro_changed.emit()
+	if not trader._held.text.begins_with("3 "):
+		problems.append("The trader missed a harvest.")
+	GameState.walk_collectibles["hydro_greens"] = 1
+	GameState.cooking_changed.emit()
+	if not trader._held.text.begins_with("1 "):
+		problems.append("The trader missed the change from the kitchen.")
+	trader.free()
+	GameState.hydro_trays = trays
+	GameState.walk_collectibles = goods
+	GameClock.elapsed_days = elapsed
+	return " ".join(problems)

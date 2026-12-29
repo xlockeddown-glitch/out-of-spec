@@ -22,6 +22,7 @@ var _close: Button
 var _shell: DomeShell
 var _chip: PanelContainer
 var _busy: bool = false
+var _day: int
 
 
 static func place_trays(station: Node3D, ui_layer: CanvasLayer) -> void:
@@ -126,6 +127,11 @@ func _crop_line(crop: Dictionary) -> String:
 	return "%s · Level %d · %s CR" % [HydroRules.shown_name(GameState, crop), int(crop.min_level), SP811.integer(int(crop.solution_cost))]
 
 
+func _process(_delta: float) -> void:
+	if visible and _day != GameClock.get_day_index():
+		_refresh()
+
+
 func _refresh() -> void:
 	if not visible or _slots.selected < 0:
 		return
@@ -133,8 +139,8 @@ func _refresh() -> void:
 	var level: int = GameState.skill_level("hydroponics", player)
 	var slot: int = _slots.selected
 	var record: Dictionary = HydroRules.tray(GameState, slot)
-	var day: int = GameClock.get_day_index()
-	var is_ready: bool = HydroRules.is_ready(record, day)
+	_day = GameClock.get_day_index()
+	var is_ready: bool = HydroRules.is_ready(record, _day)
 	var crop_id: String = str(record.get("crop", ""))
 	var crop_name: String = str(DataManager.get_record(&"hydro_crops", crop_id, "crops").get("display_name", crop_id.capitalize()))
 	if slot >= HydroRules.slot_count(level):
@@ -148,7 +154,7 @@ func _refresh() -> void:
 		DomeShell.set_chip(_chip, "READY", DomeShell.GOOD)
 	else:
 		_status.text = "%s ready in %d days. Treatments done: %d." % [
-			crop_name, int(record.get("ready_day", day)) - day, HydroRules.tended(record).size()]
+			crop_name, int(record.get("ready_day", _day)) - _day, HydroRules.tended(record).size()]
 		DomeShell.set_chip(_chip, "IN USE", DomeShell.GOOD)
 	for index: int in _crops.item_count:
 		_crops.set_item_text(index, _crop_line(_crops.get_item_metadata(index)))

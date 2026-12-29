@@ -225,3 +225,64 @@ func test_a_plate_is_bought_once_a_day() -> String:
 	if Fishing.plate(gs, ME).done:
 		problems.append("The plate did not renew at dawn.")
 	return helper._done(gs, problems)
+
+
+func test_maple_marks_only_her_bonus_dishes_and_closes_at_departure() -> String:
+	var held: Array = [GameState.coffee_truck, GameState.dishes_held, CoopWalkers.out.duplicate(true)]
+	var who: String = GameState.local_player_id
+	var coffee := preload("res://tests/test_coffee_orders.gd").new()
+	coffee._open(GameState, CoopWalkers, [])
+	var at: Vector2 = GameState.coffee_truck_pose().hatch
+	CoopWalkers.out[who] = [at.x, 0.0, at.y, 0.0, 0.0]
+	GameState.dishes_held = {who: {"berry_tart": 1, "sweet_squash_cake": 1, "saffron_tart": 1, "ice_cake_for_all": 1}}
+	var page := preload("res://scripts/ui/buyer_page.gd").new()
+	page.buyer = "truck"
+	(Engine.get_main_loop() as SceneTree).root.add_child(page)
+	page._turn(true, 0)
+	page._process(0.1)
+	var problems: Array[String] = []
+	if page.is_queued_for_deletion() or not page._message.text.contains("marked +"):
+		problems.append("Maple did not explain the mark at the open hatch.")
+	var marked: Array[String] = []
+	for label: Label in page._rows.find_children("*", "Label", true, false):
+		if label.text.begins_with("+ "):
+			marked.append(label.text.trim_prefix("+ ").get_slice("    Have", 0))
+	marked.sort()
+	if marked != ["Berry Tart", "Squash Cake"]:
+		problems.append("Wrong bonus dishes: %s" % [marked])
+	coffee._drive(GameState)
+	page._process(0.1)
+	if not page.is_queued_for_deletion():
+		problems.append("Maple kept buying on the road.")
+	page.free()
+	GameState.coffee_truck = held[0]
+	GameState.dishes_held = held[1]
+	CoopWalkers.out.assign(held[2])
+	return " ".join(problems)
+
+
+func test_market_signal_at_dawn_disarms_dots_plate() -> String:
+	var helper := MARKET.new()
+	var held := helper._empty_bag()
+	var elapsed: float = GameClock.elapsed_days
+	var who: String = GameState.local_player_id
+	var plate := Fishing.plate(GameState, who)
+	for i: int in plate.count:
+		helper._give(GameState, who, plate.kind)
+	var page := preload("res://scripts/ui/buyer_page.gd").new()
+	page.buyer = "diner"
+	(Engine.get_main_loop() as SceneTree).root.add_child(page)
+	var thing: String = "plate:" + plate.kind
+	page._sell(thing, Fishing.counter_quote(GameState, who, "diner", thing))
+	var problem := ""
+	if page._armed.is_empty() or not page._message.text.contains("Press again"):
+		problem = "The plate did not arm."
+	GameClock.elapsed_days += 1.0
+	GameState.fish_market_changed.emit()
+	page._process(0.1)
+	if not page._armed.is_empty() or page._message.text != page._note:
+		problem = "Yesterday's plate stayed armed."
+	page.free()
+	GameClock.elapsed_days = elapsed
+	helper._put_back(held)
+	return problem

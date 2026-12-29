@@ -849,3 +849,24 @@ func test_a_chosen_find_stays_while_it_is_reserved_but_needs_room() -> String:
 				break
 		GameState._foraging.clear()
 		return problem)
+
+
+func test_saved_west_river_landing_finishes_todays_idea() -> String:
+	var helper := preload("res://tests/test_fish_market.gd").new()
+	var farm := helper._farm()
+	farm.fishing_poles[HOST] = {"kind": "spare"}
+	var wanted: Array[String] = ["fish"]
+	var problems: Array[String] = []
+	var day: int = GameClock.get_day_index()
+	for key: String in [Fishing.WEST_RIVER, "west_river_lake"]:
+		farm.fish_tired.clear()
+		if WhatNow._little(farm, HOST, day, wanted, "").get("id") != "fish":
+			problems.append("No river outing before the catch.")
+		Fishing._note_landed(farm, HOST, key)
+		if farm.farm_from_dict(farm.farm_to_dict().duplicate(true)) != "":
+			problems.append("The farm did not reload.")
+		elif WhatNow._little(farm, HOST, day, wanted, "").get("id") == "fish":
+			problems.append("Another outing after a catch at " + key)
+		elif not WhatNow._done(farm, HOST, {"id": "fish"}):
+			problems.append("A chosen outing stayed open at " + key)
+	return helper._done(farm, problems)
