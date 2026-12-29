@@ -5096,7 +5096,7 @@ func calibrate_at_bench(instrument_id: String, performed_by: String = "") -> Dic
 		record["graded_name"] = sensor.graded_name
 		record["grade_kept"] = previous_grade == sensor.first_grade
 	# Dawn checks the log too. Give the quest its score while this step is still open.
-	if MinigameScore.is_graded(score) and record.has("as_left"):
+	if MinigameScore.counts_for(performed_by, "") and MinigameScore.is_graded(score) and record.has("as_left"):
 		var played: Dictionary = QuestEngine.played_game(MinigameScore.game_for(self, instrument_id), instrument_id, _player(performed_by), score)
 		update_quests([], false, played)
 	if minutes > 0.0:

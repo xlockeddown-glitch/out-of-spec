@@ -74,6 +74,13 @@ var read_back: Callable = FileAccess.get_file_as_bytes
 var user_args: PackedStringArray = OS.get_cmdline_user_args()
 
 
+## Three bands from 10000 to 27999, under the ports Windows and Linux hand out themselves.
+## Never the port a friend joins on: holding that would stop this farm being hosted.
+static func _farm_port(band: int, number: int) -> int:
+	var port: int = 10000 + 6000 * band + number % 6000
+	return port + 1 if port == CoopSession.DEFAULT_PORT else port
+
+
 func _lock_farm(path: String) -> _Writer:
 	var key: String = ProjectSettings.globalize_path(path).simplify_path().to_lower()
 	if _writer != null and _writer.path == key:
@@ -82,7 +89,7 @@ func _lock_farm(path: String) -> _Writer:
 	writer.path = key
 	var slots: PackedByteArray = key.sha256_buffer()
 	for i: int in 3:
-		var number: int = 10000 + 12000 * i + slots.decode_u16(2 * i) % 12000
+		var number: int = _farm_port(i, slots.decode_u16(2 * i))
 		var port := PacketPeerUDP.new()
 		if port.bind(number, "127.0.0.1") == OK:
 			writer.ports.append(port)
@@ -230,8 +237,10 @@ func start_new(path: String = "") -> String:
 	open_scene = SceneSwitcher.FARM_SCENE
 	# Written whole before anything is moved, so a full disk costs nothing.
 	var fresh: String = path + ".new"
-	if FileAccess.file_exists(fresh):
-		DirAccess.remove_absolute(fresh)
+	# Leftovers of a new farm that was cut off, never a farm anyone played.
+	for leftover: String in [fresh, fresh + ".tmp", fresh + ".bak"]:
+		if FileAccess.file_exists(leftover):
+			DirAccess.remove_absolute(leftover)
 	var problem: String = write(fresh)
 	var made: Dictionary = {}
 	if problem == "":
