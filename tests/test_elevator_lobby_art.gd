@@ -91,11 +91,13 @@ func test_the_gate_folds_between_the_posts() -> String:
 		# Everything the gate sweeps through, from shut to open.
 		var was: float = car.opened
 		var swept := AABB()
+		var first: bool = true
 		for step: int in 11:
 			car.gate(step / 10.0)
 			for part: MeshInstance3D in car._leaves + car._posts:
 				for at: Vector3 in _faces(part):
-					swept = AABB(at, Vector3.ZERO) if swept == AABB() else swept.expand(at)
+					swept = AABB(at, Vector3.ZERO) if first else swept.expand(at)
+					first = false
 		car.gate(was)
 		var wide: float = maxf(-swept.position.x, swept.end.x)
 		if not wide > 0.5 or swept.size.y < 1.5:
@@ -103,6 +105,13 @@ func test_the_gate_folds_between_the_posts() -> String:
 		# The free half width at the gate's height. A face that crosses the middle leaves none.
 		var free: float = INF
 		var art: PackedVector3Array = _faces(_look._mesh(scene, "LobbyArt"))
+		# Probe each inner upright above the low rails and clear of its narrow trim.
+		var surround := TriangleMesh.new()
+		surround.create_from_faces(art)
+		for side: float in [-1.0, 1.0]:
+			var at := Vector3(side * 1.62, 1.3, -3.5)
+			if not surround.intersect_segment(at, at + Vector3.FORWARD * 0.6):
+				return "Missing inner gate post at x = %.2f m." % at.x
 		for i: int in range(0, art.size(), 3):
 			var face: AABB = AABB(art[i], Vector3.ZERO).expand(art[i + 1]).expand(art[i + 2])
 			if face.position.z >= -3.0 or face.end.y <= swept.position.y + 0.001 or face.position.y >= swept.end.y - 0.001:
