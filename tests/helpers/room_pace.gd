@@ -19,6 +19,8 @@ static func forget() -> void:
 			OperatorArt._parts, CastArt._parts, StoryPeople._made, PlushLooks._looks, PlushLooks._built]:
 		store.clear()
 	RoundKit._materials.clear()
+	# The banded post keeps one of the materials just cleared; the hall draws it anew.
+	CuteNearLook._meshes.erase(&"cute_banded_post")
 	CrawlGround._far.clear()
 	CrawlGround._pebble = null
 	GroundRelief._picture = null
