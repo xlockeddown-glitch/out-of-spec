@@ -4,7 +4,7 @@ extends Node3D
 const G := preload("res://scripts/world/lower_gallery.gd")
 const Q := preload("res://scripts/quest/gallery_quests.gd")
 const P := preload("res://scripts/world/maybe_yard_props.gd")
-const Form := preload("res://scripts/world/gallery_form.gd")
+const Form := preload("res://scripts/world/lower_gallery_art.gd")
 const ICE := Form.ICE
 const TINT: Array[Color] = [Color("#eb727c"), Color("#66dccc"), Color("#ffd076")]
 const POOL_LINES: Array[String] = [
@@ -247,7 +247,10 @@ static func _fixed_scenery(area: WalkArea) -> Node3D:
 	for end: Vector2i in [G.UP, G.OUT]:
 		var ramp := P._group(root, "Slope" if end == G.UP else "Slide", area.cell_to_world(end))
 		art.frame = ramp.transform
-		art.ramp()
+		if end == G.UP:
+			art.ramp()
+		else:
+			art.slide()
 	art.join(root)
 	for child: Node in root.find_children("*", "", true, false):
 		child.owner = root
@@ -259,9 +262,6 @@ static func _curtain(art: Form, prop: Node3D, n: int) -> void:
 	prop.rotation.y = PI / 2 if n in [6, 7] else 0.0
 	art.frame = prop.transform
 	art.curtain(n, TINT[(n - 1) % 3])
-	P.drum(prop, Vector3(0, 1, -0.65), 0.54, 0.08, P.INK, Vector3(90, 0, 0))
-	for i: int in n:
-		P.drum(prop, Vector3((i % 3 - 1) * 0.25, 1.25 - floori(i / 3.0) * 0.25, -0.59), 0.09, 0.06, P.CREAM, Vector3(90, 0, 0))
 
 func _bolt() -> void:
 	var speed: float = Walker.SPEED_MPS - 1.0
