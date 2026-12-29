@@ -55,7 +55,7 @@ static func _peg(k: RoundKit, at: Vector3, line: int, index: int) -> void:
 ## A broken stone arch running from the west wall to the rope's anchor. Each cross section
 ## is in the YZ plane. Two worn bands follow the bend all the way to the skylight.
 static func _vault(k: RoundKit, top: Vector3) -> void:
-	var foot := Vector3(-15.4, 2.72, -3.25)
+	var foot := Vector3(-15.82, 2.56, -3.25)
 	var end: Vector3 = top + Vector3(-1.15, 0.02, -0.45)
 	var stone: Array[PackedVector3Array] = []
 	for i: int in 15:
@@ -180,10 +180,13 @@ static func tunnel(k: RoundKit) -> void:
 				row.append(point)
 			rows.append(row)
 		k.skin(rows, [shadows[layer]], true, RoundKit.MATTE, false, false, false, true)
-		var depth: float = 0.163 - layer * 0.019
+		var depth: float = 0.163 - layer * 0.037
 		var rail: Array[Vector3] = BShiftProps._arch(wide, up, depth)
 		rail[0].y = 0.08
 		rail[-1].y = 0.08
+		if layer == 0:
+			rail[0].z = 0.115
+			rail[-1].z = 0.115
 		k.tube(rail, 0.103 if layer == 0 else 0.041, MILK if layer == 0 else FLAX.darkened(layer * 0.23), 9)
 	# The sleepers shrink with the rails.
 	for side: int in [-1, 1]:
@@ -232,7 +235,7 @@ static func shelf(k: RoundKit, ribs: Array[float]) -> void:
 	var left := Vector3(-8.8, 3.39, 0.51)
 	var right := Vector3(ribs[-1], 3.39, 0.51)
 	k.rod(left, right, 0.112, CHESTNUT, 10)
-	k.rod(left + Vector3(0, 0.068, 0.059), right + Vector3(0, 0.068, 0.059), 0.056, FLAX, 8)
+	k.rod(left + Vector3(0.016, 0.068, 0.059), right + Vector3(-0.016, 0.068, 0.059), 0.056, FLAX, 8)
 	for x: float in ribs:
 		k.rod(Vector3(x, 3.39, 0.38), Vector3(x, 3.39, 0.65), 0.158, PINE, 10)
 		k.ball(Vector3(0.13, 0.13, 0.07), MILK, Vector3(x, 3.39, 0.649), Vector3.ZERO, 8)
@@ -282,6 +285,7 @@ static func bunting(k: RoundKit) -> void:
 		var tip := Vector3(-8.4 + 0.7 * i, 4.02 - 0.3 * absf(sin(i * PI / 12)), -3.2)
 		cord.append(tip)
 		if i % 12 == 0:
+			k.frame = Transform3D.IDENTITY
 			k.tube([tip + Vector3(0, -0.63, -0.29), tip + Vector3(0, -0.14, -0.14), tip], 0.048, BARK)
 			k.ball(Vector3(0.18, 0.2, 0.16), FLAX, tip + Vector3.UP * 0.06, Vector3.ZERO, 8)
 		k.frame = RoundKit.pose(tip, Vector3(0, cos(i) * 4, -6 * cos(i * PI / 12) * signf(sin((i + 0.1) * PI / 12))))
@@ -367,7 +371,7 @@ static func gifts(k: RoundKit) -> void:
 		k.ring(0.029, 0.01, MILK, Vector3(-0.31 + side * 0.028, 0.198, 0.07), FRONT, 9)
 	k.lathe([Vector2.ZERO, Vector2(0.066, 0), Vector2(0.07, 0.028), Vector2(0.048, 0.04),
 			Vector2(0.056, 0.137), Vector2(0.072, 0.153), Vector2(0.063, 0.173), Vector2(0, 0.173)],
-			[PINE, SAGE, PINE, SAGE, MILK, PINE, SAGE], Vector3(-0.148, -0.002, 0.105), Vector3.ZERO, 10)
+			[PINE, SAGE, PINE, SAGE, MILK, PINE, SAGE], Vector3(-0.145, -0.002, 0.122), Vector3.ZERO, 10)
 	k.ball(Vector3.ONE * 0.151, FLAX, Vector3(0.157, 0.075, 0.104), Vector3.ZERO, 10)
 	k.ring(0.071, 0.01, MILK, Vector3(0.157, 0.075, 0.104), Vector3(32, 0, -15), 10)
 	k.lathe([Vector2.ZERO, Vector2(0.079, 0), Vector2(0.086, 0.031), Vector2(0.067, 0.046),
