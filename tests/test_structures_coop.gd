@@ -254,6 +254,43 @@ func test_a_guest_move_requires_the_destination_in_reach() -> String:
 	return result
 
 
+func test_a_guest_walking_away_from_a_fence_sees_the_move_refusal() -> String:
+	var dest := _open(GameState)
+	if dest == Structures.NO_ORIGIN:
+		return "No open cell for the move preview."
+	var farm := BuildTests.BuildMoveFarm.new()
+	farm._structures_view = StructuresView.new()
+	farm._hud = BuildTests.BuildHUD.new()
+	var saved := GameState.structures
+	var walkers := CoopWalkers.out.duplicate()
+	var was_guest := FarmCommands.guest
+	FarmCommands.guest = true
+	var source := dest + Vector2i.LEFT * 3
+	GameState.structures = {}
+	GameState.structures[source] = { "kind": "fence", "rot": 0, "day_built": 1 }
+	farm._build_on = true
+	farm.target_cell = source
+	await farm._build_place()
+	farm.target_cell = dest
+	var at := (Vector2(dest) + Vector2.ONE * 0.5) * Terrain.CELL_M
+	CoopWalkers.out[GameState.local_player_id] = [at.x - Terrain.CELL_M, 0.0, at.y, 0.0]
+	farm._update_build_preview()
+	var near := farm._build_why
+	CoopWalkers.out[GameState.local_player_id] = [at.x + Terrain.CELL_M, 0.0, at.y, 0.0]
+	farm._build_checked_ms -= farm.BUILD_RECHECK_MS
+	farm._update_build_preview()
+	var far := farm._build_why
+	GameState.structures = saved
+	CoopWalkers.out = walkers
+	FarmCommands.guest = was_guest
+	farm._structures_view.free()
+	farm._hud.free()
+	farm.free()
+	if near != "" or far != CommandsScript.FAR_REFUSAL:
+		return "A guest must reach both ends of the move. Near: '%s', far: '%s'." % [near, far]
+	return ""
+
+
 func test_a_guest_move_refuses_a_far_source_even_with_a_near_destination() -> String:
 	var commands: Node = CommandsScript.new()
 	commands.state = _make()

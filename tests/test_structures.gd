@@ -16,6 +16,11 @@ var _seen: Dictionary = {}
 
 
 class BuildHUD extends FieldPhoneHUD:
+	var build_text := ""
+
+	func set_build(text: String, _why: String = "") -> void:
+		build_text = text
+
 	func push_log(_line: String, _refused: bool = false) -> void:
 		pass
 
@@ -246,6 +251,36 @@ func test_a_footprint_must_not_trap_the_rover() -> String:
 	var path: String = Structures.problem(_pocket + Vector2i.RIGHT, "path", 0, none, walls, rovers, none, SEED, [], 99)
 	if path == "That would trap the rover.":
 		return "A path must not count as boxing the rover in."
+	return ""
+
+
+func test_a_rover_across_two_cells_needs_an_open_side_on_the_outer_ring() -> String:
+	var scan := _scan()
+	if scan != "":
+		return scan
+	var last := Structures.NO_ORIGIN
+	for cell: Vector2i in _ok:
+		if StonePieces.problem(cell, StonePieces.WALL, {}, [], {}, SEED) == "":
+			last = cell
+			break
+	if last == Structures.NO_ORIGIN:
+		return "No open spot for both a wall and a fence."
+	var first := last + Vector2i.LEFT + Vector2i.UP
+	var second := first + Vector2i.DOWN
+	var parked := _pose(first)
+	parked.origin.z += Terrain.CELL_M * 0.5
+	var rovers: Array[Transform3D] = [parked]
+	var fences: Dictionary = {}
+	for cell: Vector2i in [first + Vector2i.LEFT, first + Vector2i.RIGHT, second + Vector2i.LEFT, second + Vector2i.DOWN]:
+		fences[cell] = { "kind": "fence", "rot": 0 }
+	var walls: Dictionary[Vector2i, int] = {}
+	if Structures.problem(last, "fence", 0, fences, walls, rovers, {}, SEED, [], 99) != "":
+		return "The tractor still has an exit at the other end."
+	walls[first + Vector2i.UP] = StonePieces.WALL
+	if Structures.problem(last, "fence", 0, fences, walls, rovers, {}, SEED, [], 99) != "That would trap the rover.":
+		return "The sixth side must not close around a tractor parked on a cell edge."
+	if StonePieces.problem(last, StonePieces.WALL, walls, rovers, {}, SEED, [], [], fences) != "That would trap the rover.":
+		return "A stone wall must not close the same gap either."
 	return ""
 
 
@@ -648,6 +683,49 @@ func test_build_mode_can_close_when_the_rover_is_away() -> String:
 	if not closed:
 		return "An away rover must not prevent closing Build Mode and dropping the carry."
 	return "" if still_closed else "Build Mode must stay closed when the rover is away."
+
+
+func test_upgrade_preview_uses_the_existing_origin_and_rotation() -> String:
+	var saved := GameState.structures
+	var xp := GameState.player_skill_xp
+	var stone := GameState.stone
+	var credits := GameState.credits
+	GameState.structures = {}
+	GameState.player_skill_xp = { GameState.local_player_id: { "building": GameState.xp_for_level(60) } }
+	GameState.stone = 6
+	GameState.credits = 20
+	var farm := BuildMoveFarm.new()
+	farm._structures_view = StructuresView.new()
+	var hud := BuildHUD.new()
+	farm._hud = hud
+	farm._build_on = true
+	farm._build_kind = "tool_barn"
+	var problem := "No clear spot for a tool barn."
+	for x: int in range(-30, 30):
+		var origin := Vector2i(x, -20)
+		if GameState.preview_structure(_at(origin), "tool_barn", 1) != "":
+			continue
+		GameState.structures[origin] = { "kind": "shed", "rot": 1 }
+		farm.target_cell = origin + Vector2i.ONE
+		farm._update_build_preview()
+		var ghost := farm._structures_view._ghost
+		var center := (Vector2(origin) + Vector2(1.0, 1.5)) * Terrain.CELL_M
+		problem = ""
+		if farm._build_why != "" or ghost == null or Vector2(ghost.position.x, ghost.position.z) != center:
+			problem = "A shed upgrade should be green at the rotated shed's origin: %s" % farm._build_why
+		elif "6 stone, 20 CR" not in hud.build_text:
+			problem = "The preview should quote only the upgrade cost: %s" % hud.build_text
+		elif GameState.stone != 6 or GameState.credits != 20 or GameState.structures[origin].kind != "shed":
+			problem = "Previewing the upgrade must not buy it."
+		break
+	farm._structures_view.free()
+	farm._hud.free()
+	farm.free()
+	GameState.structures = saved
+	GameState.player_skill_xp = xp
+	GameState.stone = stone
+	GameState.credits = credits
+	return problem
 
 
 func test_carrying_sends_the_carried_kind_footprint_and_selected_rotation() -> String:

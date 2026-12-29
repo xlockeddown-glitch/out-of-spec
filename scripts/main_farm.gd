@@ -3179,6 +3179,11 @@ func _lost_carry() -> bool:
 	return current != _build_record if FarmCommands.guest else not is_same(current, _build_record)
 
 
+func _move_arguments(at: Vector2i) -> Array:
+	return [Vector3i(_build_carry.x, 0, _build_carry.y), Vector3i(at.x, 0, at.y),
+		_build_rot, _build_kind, _build_record.get("day_built", 0)]
+
+
 func _update_build_preview() -> void:
 	if _lost_carry():
 		_build_carrying = false
@@ -3186,31 +3191,45 @@ func _update_build_preview() -> void:
 	if _structures_view == null:
 		return
 	if not _build_on:
+		_build_key = ""
 		_structures_view.set_ghost(Vector2i.ZERO, "", 0, false, false)
 		_hud.set_build("")
 		return
-	var at: Vector2i = _build_cell()
+	var target := _build_cell()
 	var kind: String = _build_kind
 	var rot: int = _build_rot
+	var at := _build_origin(target, kind, rot)
 	var skip := _build_carry if _build_carrying else Structures.NO_ORIGIN
-	at = _build_origin(at, kind, rot)
-	# The full rule check is not cheap: rerun it when the target changes, else
-	# only every BUILD_RECHECK_MS (rovers and walkers move on their own).
-	var key: String = "%d,%d|%s|%d|%d,%d|%d" % [at.x, at.y, kind, rot, skip.x, skip.y, GameState.structures.size()]
-	var now: int = Time.get_ticks_msec()
-	if key != _build_key or now - _build_checked_ms >= BUILD_RECHECK_MS:
-		_build_key = key
-		_build_checked_ms = now
+	# An upgrade uses the aimed cell, a new piece uses the facing edge.
+	# Recheck both every BUILD_RECHECK_MS as rovers and walkers move.
+	var key := "%s|%s|%s|%d|%s|%d" % [target, at, kind, rot, skip, GameState.structures.size()]
+	var now := Time.get_ticks_msec()
+	if key == _build_key and now - _build_checked_ms < BUILD_RECHECK_MS:
+		return
+	_build_key = key
+	_build_checked_ms = now
+	var base := ""
+	if not _build_carrying:
+		var existing := Structures.find_origin(target, GameState.structures)
+		if existing != Structures.NO_ORIGIN and Structures.upgrade_to(GameState.structures[existing].kind) == kind:
+			base = GameState.structures[existing].kind
+			at = existing
+			rot = int(GameState.structures[existing].get("rot", 0))
+			skip = existing
+	if _build_carrying and FarmCommands.guest and not FarmCommands.is_within_reach(&"move_structure", _move_arguments(at), GameState.local_player_id):
+		_build_why = FarmCommands.FAR_REFUSAL
+	else:
 		_build_why = GameState.preview_structure(Vector3i(at.x, 0, at.y), kind, rot, "", skip)
 	var why: String = _build_why
 	_structures_view.set_ghost(at, kind, rot, why == "", true)
-	_hud.set_build(_build_hud(kind, why), why)
+	_hud.set_build(_build_hud(kind, why, base), why)
 
 
-func _build_hud(kind: String, why: String) -> String:
+func _build_hud(kind: String, why: String, base: String = "") -> String:
 	var spec: Dictionary = Structures.spec_of(kind)
 	var name: String = str(spec.get("name", kind))
-	var line: String = "BUILD MODE: %s  ·  %s  ·  Building %s" % [name, Structures.cost_text(Structures.cost_of(kind)), SP811.integer(Structures.level_of(kind))]
+	var cost := Structures.upgrade_cost(base) if base != "" else Structures.cost_of(kind)
+	var line: String = "BUILD MODE: %s  ·  %s  ·  Building %s" % [name, Structures.cost_text(cost), SP811.integer(Structures.level_of(kind))]
 	if Showpieces.has_kind(kind):
 		line = "BUILD MODE: %s, paid for" % name  # [PLACEHOLDER]
 	if _build_carrying:
@@ -3326,8 +3345,7 @@ func _build_place() -> void:
 	var at: Vector2i = _build_cell()
 	if _build_carrying:
 		at = _build_origin(at, _build_kind, _build_rot)
-		var moved: String = await FarmCommands.request(&"move_structure", [Vector3i(_build_carry.x, 0, _build_carry.y),
-			Vector3i(at.x, 0, at.y), _build_rot, _build_kind, _build_record.get("day_built", 0)])
+		var moved: String = await FarmCommands.request(&"move_structure", _move_arguments(at))
 		if not is_inside_tree():
 			return
 		if moved != "":
@@ -3346,6 +3364,7 @@ func _build_place() -> void:
 			if not is_inside_tree():
 				return
 			_hud.push_log("BUILD: upgraded." if upgraded == "" else "BUILD REFUSED: %s" % upgraded)
+			_build_key = ""  # An upgrade keeps the same structure count.
 			_update_build_preview()
 			return
 		_build_carrying = true

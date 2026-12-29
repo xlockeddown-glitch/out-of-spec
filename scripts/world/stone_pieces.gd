@@ -50,7 +50,7 @@ static func next_kind(kind: int) -> int:
 ## the farm stand, `walkers` where the players on foot are (x, z), and `dug` is the
 ## farm's digging (cell -> steps). Not about the stock. Nobody the host does not know
 ## of is checked: robots have no place on the farm.
-static func problem(cell: Vector2i, kind: int, pieces: Dictionary[Vector2i, int], rovers: Array[Transform3D], dug: Dictionary[Vector2i, int], world_seed: int, walkers: Array[Vector2] = [], carts: Array[Transform3D] = []) -> String:
+static func problem(cell: Vector2i, kind: int, pieces: Dictionary[Vector2i, int], rovers: Array[Transform3D], dug: Dictionary[Vector2i, int], world_seed: int, walkers: Array[Vector2] = [], carts: Array[Transform3D] = [], structures: Dictionary = {}) -> String:
 	if not is_kind(kind):
 		return "There is no such piece."
 	if Structures.Lots.cells().has(cell):
@@ -120,9 +120,8 @@ static func problem(cell: Vector2i, kind: int, pieces: Dictionary[Vector2i, int]
 		for pose: Transform3D in rovers:
 			if covers(cell, pose):
 				return "The rover is in the way. Back it up."
-		for pose: Transform3D in rovers:
-			if _boxed_in(Terrain.cell_at(Vector2(pose.origin.x, pose.origin.z)), cell, pieces):
-				return "That would trap the rover."
+		if Structures.traps_rover([cell], structures, pieces, rovers):
+			return "That would trap the rover."
 	return ""
 
 
@@ -188,27 +187,19 @@ static func dig_beside_pad_problem(cell: Vector2i, dug: Dictionary[Vector2i, int
 
 ## True if a rover standing as `pose` is over any of the cell.
 static func covers(cell: Vector2i, pose: Transform3D) -> bool:
+	return rover_cells(pose).has(cell)
+
+
+static func rover_cells(pose: Transform3D) -> Dictionary[Vector2i, bool]:
+	var cells: Dictionary[Vector2i, bool] = {}
 	var at := Vector2(pose.origin.x, pose.origin.z)
 	var right := Vector2(pose.basis.x.x, pose.basis.x.z).normalized()
 	var ahead := Vector2(pose.basis.z.x, pose.basis.z.z).normalized()
 	for i: int in range(-4, 5):
 		for j: int in range(-6, 7):
 			var point: Vector2 = at + right * ROVER_HALF.x * i / 4.0 + ahead * ROVER_HALF.y * j / 6.0
-			if Terrain.cell_at(point) == cell:
-				return true
-	return false
-
-
-## True if a wall on `wall` leaves all four sides of `middle` walled: a rover
-## is too wide for the gap at a corner.
-static func _boxed_in(middle: Vector2i, wall: Vector2i, pieces: Dictionary[Vector2i, int]) -> bool:
-	var sides: Array[Vector2i] = [middle + Vector2i.LEFT, middle + Vector2i.RIGHT, middle + Vector2i.UP, middle + Vector2i.DOWN]
-	if not wall in sides:
-		return false
-	for around: Vector2i in sides:
-		if around != wall and pieces.get(around, -1) != WALL:
-			return false
-	return true
+			cells[Terrain.cell_at(point)] = true
+	return cells
 
 
 ## Why these can't be a farm's pieces, or "". They may hold anything.
