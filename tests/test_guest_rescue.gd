@@ -696,6 +696,21 @@ func test_leaving_the_zone_while_a_friend_is_still_on_the_way_keeps_the_field_ro
 	return "" if reason == "" and kept else "The rover stays for one still on the trip (%s)" % reason
 
 
+func test_leaving_the_zone_with_no_id_is_the_local_player_leaving() -> String:
+	var gs: GameStateScript = _state()
+	var me: String = gs.local_player_id
+	gs.rover_zone = ZONE
+	gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, gs.TUNNEL_EXIT)
+	gs.player_places[me] = [ZONE, 0]
+	gs._in_transit[me] = true
+	gs._trip_players[me] = true
+	var reason: String = gs.leave_zone()
+	var out: bool = gs.place_of(me) == ZonePresence.DOME and not gs._in_transit.has(me) and not gs._trip_players.has(me)
+	var seen: String = "%s at %s, in transit %s, on the trip %s" % [reason, gs.player_places, gs._in_transit, gs._trip_players]
+	gs.free()
+	return "" if reason == "" and out else "No id means the local player (%s)" % seen
+
+
 func test_a_warning_waits_for_a_swap_in_progress() -> String:
 	var session: _Session = _Session.new()
 	var gs: GameStateScript = _state()

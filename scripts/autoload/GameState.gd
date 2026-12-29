@@ -12152,20 +12152,20 @@ func _join_field(zone_id: String, player_id: String, mouth: bool) -> String:
 ## go: the next arrival starts one again. `player_id` is filled in from the
 ## connection. Returns "" or why not.
 func leave_zone(player_id: String = "") -> String:
+	player_id = _player(player_id)
 	var zone: String = place_of(player_id)
 	if zone == ZonePresence.FARM or zone == ZonePresence.DOME:
 		return "You are not in a zone."
 	if Shuttle.is_away_place(zone):
 		return Shuttle.text("home_by_console_text")  # the way home is the hub's return shuttle
-	var leaving: String = _player(player_id)
 	if trip_on_foot and zone == TUNNELS_ZONE:
-		var at_exit: Variant = tunnel_actor(leaving)
+		var at_exit: Variant = tunnel_actor(player_id)
 		if rover_depth != 0 or at_exit == null or not within_reach(at_exit, TUNNEL_EXIT):
 			return "Walk to the exit in the hub."
-		_in_transit.erase(leaving)
-		_set_place(leaving, ZonePresence.FARM, 0)
-		_trip_players.erase(leaving)
-		_walkers().at_mouth(leaving)
+		_in_transit.erase(player_id)
+		_set_place(player_id, ZonePresence.FARM, 0)
+		_trip_players.erase(player_id)
+		_walkers().at_mouth(player_id)
 		if _nobody_on_the_trip():
 			_release_field_rover()
 			_emit_field_rover_changed()
@@ -12177,18 +12177,18 @@ func leave_zone(player_id: String = "") -> String:
 		if not on_exit_pad:
 			# The bill is paid and phoned inside rescue_from_tunnels, which does nothing on a
 			# guest copy: only say it worked if the player was really carried out.
-			rescue_from_tunnels(leaving)
+			rescue_from_tunnels(player_id)
 			if place_of(player_id) == zone:
 				return "The tow could not reach you. Try again."
 			return ""
-	if zone != TUNNELS_ZONE and _walkers().beside_rover(leaving):
+	if zone != TUNNELS_ZONE and _walkers().beside_rover(player_id):
 		return CoopWalkers.REFUSAL  # the tractor drives out of these, not a person
 	if rover_lent:
 		return FastTravel.text("use_the_mouth")  # the farm's rover is out: it comes home by the mouth
 	if depth_of(player_id) != 0 or rover_depth != 0:
 		return "The way home is from the hub."
 	var at: Variant = tunnel_actor(player_id)
-	if zone == rover_zone and _walkers().beside_rover(_player(player_id)) and (at == null or not within_reach(at, TUNNEL_EXIT)):
+	if zone == rover_zone and _walkers().beside_rover(player_id) and (at == null or not within_reach(at, TUNNEL_EXIT)):
 		return "Walk to the exit in the hub."
 	if at == null or (at as Vector3).distance_to(TUNNEL_EXIT) > TUNNEL_PAD_REACH_M:
 		return "The rover is not on the pad."

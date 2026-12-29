@@ -281,9 +281,12 @@ func _take_over(view: RefCounted) -> Array:
 
 func _let_go(view: RefCounted, held: Array, problem: String) -> String:
 	var tree: SceneTree = view._tree()
-	var deadline: int = Time.get_ticks_msec() + 5000
+	var deadline: int = Time.get_ticks_msec() + 60000
 	while SceneSwitcher.is_busy() and Time.get_ticks_msec() < deadline:
 		await tree.process_frame
+	if SceneSwitcher.is_busy():
+		# Putting the old scene back now would land in the middle of the swap.
+		return "%sSceneSwitcher was still swapping after 60 s" % ["" if problem == "" else problem + "; "]
 	if tree.current_scene != null and tree.current_scene != held[0]:
 		view._scene = tree.current_scene
 	tree.current_scene = held[0]
@@ -611,11 +614,24 @@ func test_late_guest_sees_a_walker_and_acts_on_foot() -> String:
 	for zone: String in [WATER, ICE]:
 		_start()
 		var today: Dictionary = AquiferDepth.layout(0, 1, day) if zone == WATER else IceDepth.layout(0, 1, day)
+		# The tractor by one find, and the guest's find out of its reach with a way on foot.
+		_park(zone, 1, ZoneDepth.start_transform().origin)
 		var find: Dictionary = {}
-		for each: Dictionary in today.finds:
-			if find.is_empty() and (zone == ICE or (each.room == -1 and AquiferDepth.seal_problem(today, each.id) == "")):
-				find = each
-		var bank: Vector3 = TunnelRock.at_in(today.grid, find.cell)
+		var bank := Vector3.ZERO
+		var route: Array[Vector3] = []
+		for from: Dictionary in today.finds:
+			var start: Vector3 = TunnelRock.at_in(today.grid, from.cell)
+			for each: Dictionary in today.finds:
+				var there: Vector3 = TunnelRock.at_in(today.grid, each.cell)
+				if farm.within_reach(start, there) or (zone == WATER and AquiferDepth.seal_problem(today, each.id) != ""):
+					continue
+				var way: Array[Vector3] = _way(today.grid, from.cell, each.cell)
+				if not way.is_empty() and (route.is_empty() or way.size() < route.size()):
+					route = way
+					find = each
+					bank = start
+		if route.is_empty():
+			return _end("%s: no find beyond the tractor has a way to it" % zone)
 		_park(zone, 1, bank)
 		_stand(bank, HOST)
 		var guest: Node = _guest(_sessions[0])
@@ -672,6 +688,13 @@ func test_late_guest_sees_a_walker_and_acts_on_foot() -> String:
 		else:
 			why = crew.get_out(id, bank.x, bank.z)
 		if why == "":
+			var early: Array = _request(guest, &"take_find", [find.id, day])
+			_until(func() -> bool: return not early.is_empty())
+			if early != ["Walk closer to the find."] or find.id in ZoneDepth.taken_today(farm.finds_taken, zone, day):
+				why = "The far find was not refused from beside the tractor: %s" % [early]
+			else:
+				why = _walk_over_link(guest, id, route)
+		if why == "":
 			var answer: Array = _request(guest, &"take_find", [find.id, day])
 			_until(func() -> bool: return not answer.is_empty())
 			if answer.is_empty() or not find.id in ZoneDepth.taken_today(farm.finds_taken, zone, day):
@@ -687,6 +710,44 @@ func test_late_guest_sees_a_walker_and_acts_on_foot() -> String:
 		why = _end("" if why == "" else "%s: %s" % [zone, why])
 		if why != "":
 			return why
+	return ""
+
+
+## The floor cells' middles from `start` to `goal` by steps the host allows, or [].
+func _way(grid: PackedStringArray, start: Vector2i, goal: Vector2i) -> Array[Vector3]:
+	var back: Dictionary = {start: start}
+	var queue: Array[Vector2i] = [start]
+	var was: Array = [farm.rover_zone, farm.rover_depth]
+	while not queue.is_empty() and not back.has(goal):
+		var cell: Vector2i = queue.pop_front()
+		for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var next: Vector2i = cell + step
+			if back.has(next) or next.y < 0 or next.y >= grid.size() or next.x < 0 or next.x >= grid[next.y].length():
+				continue
+			var to: Vector3 = TunnelRock.at_in(grid, next)
+			if crew._zone_floor(to, Walker.RADIUS_M) and crew._zone_step_clear(TunnelRock.at_in(grid, cell), to):
+				back[next] = cell
+				queue.append(next)
+	var way: Array[Vector3] = []
+	var at: Vector2i = goal
+	while back.has(at) and at != start:
+		way.push_front(TunnelRock.at_in(grid, at))
+		at = back[at]
+	return way
+
+
+## The guest says each step of `route` over the link, no faster than a walk, and
+## the host takes it. "" or where it stopped.
+func _walk_over_link(guest: Node, id: String, route: Array[Vector3]) -> String:
+	var tag: String = CoopWalkers.zone_tag(farm.rover_zone, farm.rover_depth)
+	for to: Vector3 in route:
+		OS.delay_msec(ceili(crew.spot(crew.pose_of(id)).distance_to(to) * 1000.0 / 8.0))
+		# A step may be lost on the way, so it is said until the host has it.
+		var there: bool = _until(func() -> bool:
+			guest.walk([to.x, 0.0, to.z, 0.0, 4.0, tag])
+			return crew.spot(crew.pose_of(id)).is_equal_approx(to))
+		if not there:
+			return "The host did not take the guest's walk to %s" % to
 	return ""
 
 
