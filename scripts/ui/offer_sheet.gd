@@ -290,4 +290,8 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"ui_focus_next") or event.is_action_pressed(&"ui_right") or event.is_action_pressed(&"ui_down"):
 		stops[(index + 1) % stops.size()].grab_focus()
 	elif event.is_action_pressed(&"ui_accept") and index >= 0 and focused is Button and not focused.disabled:
-		focused.pressed.emit()
+		# A button scrolled out of sight is only shown first: nothing unseen is bought.
+		if scroll.is_ancestor_of(focused) and not scroll.get_global_rect().has_point(focused.get_global_rect().get_center()):
+			scroll.ensure_control_visible(focused)
+		else:
+			focused.pressed.emit()

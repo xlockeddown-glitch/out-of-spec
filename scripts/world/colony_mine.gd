@@ -513,6 +513,8 @@ func _mine_near() -> Dictionary:
 		return found  # a find beside the lift wins over the lift
 	if _near_station(at):
 		return _station_near()
+	if not _on_foot() and _rover.is_flat():
+		return {}  # The tow for an empty tractor outranks a hazard.
 	match MineDepth.hazard_kind(not fall_near.is_empty(), not air_near.is_empty(), not charge_near.is_empty()):
 		"rockfall":
 			return fall_near

@@ -139,8 +139,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed(&"ui_cancel"):
 			get_viewport().set_input_as_handled()
 			hide()
-		elif event.is_action_pressed(&"swap_scene"):
-			get_viewport().set_input_as_handled()
+		elif event.is_pressed() and (event is InputEventKey or event is InputEventJoypadButton):
+			get_viewport().set_input_as_handled()  # no farm shortcut works behind the screen
 	elif event.is_action_pressed(&"interact") and _is_chosen() and not QuestsUI.other_panel_open(get_tree(), self):
 		get_viewport().set_input_as_handled()
 		open()

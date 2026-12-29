@@ -12923,7 +12923,7 @@ func fuel_can_at(who: String, beside: String, rack_only: bool = false) -> Dictio
 			return {"action": &"take_fuel_can", "args": [beside], "verb": RoverFuel.VERB_TAKE, "at": at}
 	# Full hands cannot take another can, so the key must not offer a buy it will refuse.
 	if not rack_only and fuel_at_bram_bay(who) and not RoverFuel.holding(fuel_can_in_hand(who)):
-		return {"action": &"buy_fuel_can", "args": [], "verb": RoverFuel.verb_buy(), "at": RoverAutopilot.stop_position("bram_bay")}
+		return {"action": &"buy_fuel_can", "args": [fuel_can_price(who)], "verb": RoverFuel.verb_buy(fuel_can_price(who)), "at": RoverAutopilot.stop_position("bram_bay")}
 	return {}
 
 
@@ -13058,13 +13058,22 @@ func buy_can_problem(who: String) -> String:
 	return "" if credits >= RoverFuel.CAN_PRICE_CR else free_can_problem(who)
 
 
-func buy_fuel_can(player_id: String = "") -> String:
+## The price a can is offered to `player_id` at right now: 0 is Bram's small free one, only when he would give it.
+func fuel_can_price(player_id: String = "") -> int:
+	return 0 if credits < RoverFuel.CAN_PRICE_CR and free_can_problem(player_id) == "" else RoverFuel.CAN_PRICE_CR
+
+
+## `shown_cr` is the price the buyer saw. The paid can and the free one are not the same can, so a change either way asks again.
+func buy_fuel_can(shown_cr: int = -1, player_id: String = "") -> String:
 	if FarmCommands.guest:
 		return "The host handles fuel cans."
 	var who: String = _player(player_id)
 	var problem: String = buy_can_problem(who)
 	if problem != "":
 		return problem
+	var price: int = fuel_can_price(who)
+	if shown_cr >= 0 and price != shown_cr:
+		return "The can costs %d CR now. Ask again if you want it." % price if price > 0 else "Bram has a small free can for you now. Ask again if you want it."
 	if credits >= RoverFuel.CAN_PRICE_CR:
 		add_credits(-RoverFuel.CAN_PRICE_CR)
 		fuel_in_hand[who] = RoverFuel.CAN_L
@@ -21094,7 +21103,7 @@ func _start_turn(slot: int, day: int, mode: int, who: String, page: int, egg: bo
 		turn.until = deadline
 		turn.page = page
 		return turn.answer.duplicate(true)
-	if _walkers().hands_busy(who) or who in _brushing or who in _snow_turns or who in _fish_bites or who in _angling \
+	if _walkers().hands_busy(who) or who in _brushing or who in _snow_turns or who in _fish_bites \
 			or (who in _pole_steps and now - int(_pole_steps[who].t) <= Fishing.STEP_LIMIT_MS):
 		return {"ok": false, "reason": "Free your hands first."}
 	if egg:

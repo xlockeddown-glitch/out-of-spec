@@ -564,6 +564,17 @@ func _keys_need_a_real_row() -> String:
 		check._reply = ""
 		farm._unhandled_input(check._press(&"fuel_can"))
 		if not buy.call(check._asked) or not hud.put_away: problem = "Fuel can did not buy and close: %s" % [check._asked]
+		# The key asks for the price on the button, also when the farm's credits just changed.
+		if hud.put_away: GameSettings.toggle_phone()
+		hud.reveal(&"can")
+		hud._fuel_can_cr = 0
+		check._asked.clear()
+		check._reply = "The can costs 30 CR now."
+		farm._unhandled_input(check._press(&"fuel_can"))
+		if check._asked != [[&"buy_fuel_can", [0]]]: problem = "The can key did not ask for the price shown: %s" % [check._asked]
+		if hud._fuel_can_cr != RoverFuel.CAN_PRICE_CR or not "30 CR" in hud._fuel_can_button.text: problem = "A refused can must show the new price."
+		check._reply = ""
+		farm._unhandled_input(check._press(&"fuel_can"))
 		check._reply = null
 		# 5. On foot, or riding, the farm keeps its own refusal: the key does not bring the phone out
 		# and it still gives its command or its words.
@@ -587,7 +598,7 @@ func _keys_need_a_real_row() -> String:
 			if not hud._fuel_can_button.visible: problem = "Test setup: no fuel can row."
 			check._asked.clear()
 			farm._unhandled_input(check._press(&"fuel_can"))
-			if check._asked != [[&"buy_fuel_can", []]] or not hud.put_away:
+			if check._asked != [[&"buy_fuel_can", [GameState.fuel_can_price()]]] or not hud.put_away:
 				problem = "%s: the can key asked %s, phone away %s." % [who, check._asked, hud.put_away]
 			for action: StringName in [&"install_spool", &"accept_job_1", &"fuel_can", &"wheel_service"]:
 				if not hud.put_away: GameSettings.toggle_phone()

@@ -19,6 +19,8 @@ const EXPERIMENT_SOURCE: String = "cook_experiment"
 const CARD_SOURCE: String = "cook_card"
 const TOPPING_SOURCE: String = "cook_topping"
 const FISH_TAG: String = "fish_any"
+## Quest counter for any dish or pot that used a fish, whatever XP its recipe pays.
+const FISH_USED: String = "fish_in_pot"
 ## What a failed experiment is called [PLACEHOLDER].
 const FAIL_DISHES: Array[String] = [
 	"Suspicious Slurry", "Regret Casserole", "Beige Surprise", "Dust Pudding", "Gravity Gruel",
@@ -79,7 +81,7 @@ static func held_ingredients(farm: Node, pid: String) -> Array[String]:
 	_load()
 	var out: Array[String] = []
 	for id: String in _ingredients:
-		if id != FISH_TAG and have(farm, pid, id) > 0:
+		if id != FISH_TAG and (have(farm, pid, id) > 0 or owed(farm, id) > 0):
 			out.append(id)
 	for fish_id: String in fish_ingredients(pid):
 		if not out.has(fish_id):
@@ -271,16 +273,32 @@ static func have(farm: Node, pid: String, id: String) -> int:
 	if src == "crop":
 		var n: int = 0
 		for entry: Dictionary in farm.harvest_bin:
-			if str(entry.get("crop_id", "")) == id:
+			if str(entry.get("crop_id", "")) == id and int(entry.get("advance", 0)) <= 0:
 				n += 1
 		return n
 	return int(farm.walk_collectibles.get(id, 0))
+
+
+## How many of crop `id` in the bin still owe Lin for their seed, so cannot be cooked.
+static func owed(farm: Node, id: String) -> int:
+	var n: int = 0
+	for entry: Dictionary in farm.harvest_bin:
+		if str(entry.get("crop_id", "")) == id and int(entry.get("advance", 0)) > 0:
+			n += 1
+	return n
+
+
+static func _owed_line(farm: Node, id: String) -> String:
+	if owed(farm, id) == 0:
+		return ""
+	return " Some %s still owes Lin for seed. Sell it to Lin first." % ingredient_name(id)
 
 
 ## What the player would put in the pot for `r`: { concrete id: count }, or {} when something is short.
 static func plan(farm: Node, pid: String, r: Dictionary) -> Dictionary:
 	var picks: Dictionary = {}
 	var fish: Array[String] = fish_ingredients(pid)
+	fish.reverse()  # Fishing lists the best first: an any-fish slot takes the cheapest
 	var wanted: Dictionary = r.get("ingredients", {})
 	for id: Variant in wanted:
 		var need: int = int(wanted[id])
@@ -302,12 +320,14 @@ static func plan(farm: Node, pid: String, r: Dictionary) -> Dictionary:
 ## "Needs 2 Dust Turnip, 1 Ice Salt" for what is short, "" when all is there.
 static func shortage(farm: Node, pid: String, r: Dictionary) -> String:
 	var bits: Array[String] = []
+	var debts: String = ""
 	var wanted: Dictionary = r.get("ingredients", {})
 	for id: Variant in wanted:
 		var short: int = int(wanted[id]) - have(farm, pid, str(id))
 		if short > 0:
 			bits.append("%d %s" % [short, ingredient_name(str(id))])
-	return "" if bits.is_empty() else "Short of " + ", ".join(bits) + "."
+			debts += _owed_line(farm, str(id))
+	return "" if bits.is_empty() else "Short of " + ", ".join(bits) + "." + debts
 
 
 ## Takes the picks out of the farm: crops from the harvest bin (out-of-spec ones first, they sell worst), the rest from the walk finds, fish from the catch.
@@ -349,7 +369,7 @@ static func consume(farm: Node, pid: String, picks: Dictionary) -> bool:
 					var entry: Dictionary = farm.harvest_bin[index]
 					# The one Lin pays least for goes first: square, then off spec, then picked under the Compliance Zone sign, then in spec.
 					var bad: int = 3 if entry.get("square", false) else 2 if not bool(entry.get("in_spec", true)) else 1 if entry.get("zone", false) else 0
-					if str(entry.get("crop_id", "")) == str(id) and bad > worst:
+					if str(entry.get("crop_id", "")) == str(id) and int(entry.get("advance", 0)) <= 0 and bad > worst:
 						best = index
 						worst = bad
 				if best >= 0:
@@ -360,6 +380,8 @@ static func consume(farm: Node, pid: String, picks: Dictionary) -> bool:
 				farm.walk_collectibles[str(id)] = left
 			else:
 				farm.walk_collectibles.erase(str(id))
+	if not taken.is_empty():
+		farm._count_quest_action(pid, FISH_USED)
 	return true
 
 
@@ -499,6 +521,8 @@ static func _serve(farm: Node, pid: String, recipe_id: String, quality: int, spe
 ## else is a failure with a silly name, which uses the ingredients up and pays a little XP.
 ## Asking for a recipe you already know takes nothing.
 static func experiment(farm: Node, pid: String, ids: Array) -> Dictionary:
+	if not _at_stove(farm, pid):
+		return { "ok": false, "result": "refused", "text": "Use the kitchen in the dome." }
 	if ids.is_empty() or ids.size() > MAX_PICKS:
 		return { "ok": false, "result": "refused", "text": "Pick between 1 and %d ingredients." % MAX_PICKS }
 	var picks: Dictionary = {}
@@ -509,7 +533,7 @@ static func experiment(farm: Node, pid: String, ids: Array) -> Dictionary:
 		picks[pick] = int(picks.get(pick, 0)) + 1
 	for id: Variant in picks:
 		if have(farm, pid, str(id)) < int(picks[id]):
-			return { "ok": false, "result": "refused", "text": "You do not have %d %s." % [int(picks[id]), ingredient_name(str(id))] }
+			return { "ok": false, "result": "refused", "text": "You do not have %d %s." % [int(picks[id]), ingredient_name(str(id))] + _owed_line(farm, str(id)) }
 	var found: Dictionary = resolve(ids)
 	if not found.is_empty() and is_known(farm, pid, str(found["id"])):
 		return { "ok": false, "result": "known", "text": "That is %s: you already know it. Cook it from the COOK tab." % str(found["name"]) }

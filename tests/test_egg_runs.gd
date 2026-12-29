@@ -114,6 +114,21 @@ func _answer(row: Dictionary) -> int:
 		picks = picks * 10 + lane.low
 	return picks
 
+func test_a_finished_bite_leaves_the_hands_free() -> String:
+	return preload("res://tests/test_forage.gd").new()._with_farm(_after_a_bite)
+
+func _after_a_bite(farm: GameStateScript, _finds: Array[Dictionary]) -> String:
+	var walkers: Node = farm.walkers_node
+	walkers.farm = farm
+	walkers.stand(ME, ForageView._ground(EggRuns.place(farm, 0, 3)))
+	# What a bite leaves behind once the line is in.
+	farm._angling[ME] = {"spot": "farm_tank", "streak": 0}
+	farm._fish_bites[ME] = {}
+	if farm.egg_start(0, 3, 0).ok:
+		return "A live bite must still hold the hands."
+	farm.fish_cancel(ME)
+	return "" if farm.egg_start(0, 3, 0).ok else "A past bite still holds the hands."
+
 func test_host() -> String:
 	return preload("res://tests/test_forage.gd").new()._with_farm(_turns)
 

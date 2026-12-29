@@ -113,6 +113,7 @@ var _standards_box: VBoxContainer
 var _standard_ids: PackedStringArray = []
 var _wheels_button: Button
 var _fuel_can_button: Button
+var _fuel_can_cr: int = RoverFuel.CAN_PRICE_CR  # the price on the button
 var _loom_button: Button
 ## Lab credibility band, a row under the clock, built in code.
 var _credibility_label: Label
@@ -2460,6 +2461,8 @@ func _on_calibration_recorded(_record: Dictionary) -> void:
 
 ## Fuel for the farm tank or a trip to OIRM may be in reach now, or no longer.
 func _check_credits(_credits: int) -> void:
+	if _fuel_can_button != null and _fuel_can_button.visible:
+		_draw_fuel_can()
 	if RecoveryChain.is_running(GameState):
 		_refresh_exposure()
 
@@ -2683,7 +2686,20 @@ func show_fuel_can() -> void:
 
 
 func _draw_fuel_can() -> void:
-	_fuel_can_button.text = "FUEL CAN  %d CR  [%s]" % [RoverFuel.CAN_PRICE_CR, Controls.short_prompt(&"fuel_can")]
+	_fuel_can_cr = GameState.fuel_can_price(GameState.local_player_id)
+	var cost: String = "%d CR" % _fuel_can_cr if _fuel_can_cr > 0 else "FREE"
+	_fuel_can_button.text = "FUEL CAN  %s  [%s]" % [cost, Controls.short_prompt(&"fuel_can")]
+
+
+## The price the player can see on the can's button, or the one right now when it is out of sight.
+func fuel_can_offer() -> int:
+	return _fuel_can_cr if _fuel_can_button != null and _fuel_can_button.is_visible_in_tree() else GameState.fuel_can_price(GameState.local_player_id)
+
+
+## After a refusal the button must show the new price, or the next press is refused too.
+func refresh_fuel_can() -> void:
+	if _fuel_can_button != null:
+		_draw_fuel_can()
 
 
 ## Bram's Tier 1 stock. Each offer is { "id", "text", "disabled" }; `note`

@@ -250,6 +250,21 @@ func test_cases() -> String:
 			return "Wrong weights %s." % [totals]
 	return ""
 
+func test_a_finished_bite_leaves_the_hands_free() -> String:
+	return preload("res://tests/test_forage.gd").new()._with_farm(_after_a_bite)
+
+func _after_a_bite(farm: GameStateScript, _finds: Array[Dictionary]) -> String:
+	var walkers: Node = farm.walkers_node
+	walkers.farm = farm
+	walkers.stand(ME, ForageView._ground(MugTrays.place(farm, 0, 3)))
+	# What a bite leaves behind once the line is in.
+	farm._angling[ME] = {"spot": "farm_tank", "streak": 0}
+	farm._fish_bites[ME] = {}
+	if farm.mug_start(0, 3, 0).ok:
+		return "A live bite must still hold the hands."
+	farm.fish_cancel(ME)
+	return "" if farm.mug_start(0, 3, 0).ok else "A past bite still holds the hands."
+
 func test_host() -> String:
 	return preload("res://tests/test_forage.gd").new()._with_farm(_turns)
 

@@ -167,7 +167,7 @@ func test_a_late_answer_opens_the_row_again() -> String:
 			for late: String in ["", "No room."]:
 				if not _lose(ui, "can") or _press(ui, "can"):
 					return "A lost reply must lock the row."
-				CoopSession.late_answer.emit(&"buy_fuel_can", [], late)
+				CoopSession.late_answer.emit(&"buy_fuel_can", [RoverFuel.CAN_PRICE_CR], late)
 				if ui._uncertain.has("can") or ui.hint != (late if late != "" else "Here's your can, Doc. Cap's on tight."):
 					return "A late answer %s must open the row and show it, saw '%s'." % [late, ui.hint]
 				if not _press(ui, "can"):
@@ -389,6 +389,36 @@ func test_stall_fits_and_refresh_keeps_place() -> String:
 	return await _at_stall(func(ui: BramStallUI) -> String:
 		ui.tools.pressed.emit()
 		return await check_layout(ui))
+
+
+func test_a_button_scrolled_out_of_sight_is_not_pressed() -> String:
+	return await _at_stall(func(ui: BramStallUI) -> String:
+		for frame: int in 4:
+			await ui.get_tree().process_frame
+		var trade: Button = null
+		for key: Button in ui.rows.find_children("*", "Button", true, false):
+			if key.get_meta(PadPlace.KEY) == "treads":
+				trade = key
+		trade.grab_focus()
+		# A tall gap above the list pushes the focused button below the window.
+		var gap := Control.new()
+		gap.custom_minimum_size.y = 3000.0
+		ui.rows.add_child(gap)
+		ui.rows.move_child(gap, 0)
+		for frame: int in 2:
+			await ui.get_tree().process_frame
+		ui.scroll.scroll_vertical = 0
+		var accept := InputEventAction.new()
+		accept.action = &"ui_accept"
+		accept.pressed = true
+		var hidden: bool = not ui.scroll.get_global_rect().has_point(trade.get_global_rect().get_center())
+		ui._input(accept)
+		if not hidden or GameState.has_wide_treads:
+			return "One press must not buy an unseen Trade (hidden %s)." % hidden
+		for frame: int in 2:
+			await ui.get_tree().process_frame
+		ui._input(accept)
+		return "" if GameState.has_wide_treads else "Once in view, the press must buy.")
 
 
 func check_layout(ui: OfferSheet) -> String:

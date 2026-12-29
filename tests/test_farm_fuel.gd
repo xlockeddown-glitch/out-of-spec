@@ -343,7 +343,7 @@ func test_bram_free_can_stays_independent_of_farm_tank() -> String:
 	gs.rover_cans[gs.ROVER] = 0.0
 	var bay: Vector3 = RoverAutopilot.stop_position("bram_bay")
 	_stand(gs.HOST_PLAYER_ID, bay)
-	var err: String = gs.buy_fuel_can(gs.HOST_PLAYER_ID)
+	var err: String = gs.buy_fuel_can(-1, gs.HOST_PLAYER_ID)
 	var got_can: float = gs.fuel_can_in_hand(gs.HOST_PLAYER_ID)
 	_restore(held, gs)
 	if err != "" or not is_equal_approx(got_can, RoverFuel.KIND_CAN_L):

@@ -289,6 +289,21 @@ func test_zone_tow_verb_and_subclasses_inherit_empty_handler() -> String:
 			zone._unhandled_input(ev)
 			if zone._moving or not ("TOW: You are not in a zone." in zone._hud._log_lines):
 				problem = "%s E handler must call _tow_out when flat." % scene_path
+		if problem == "" and scene_path == SceneSwitcher.MINE_SCENE:
+			# Slice 886: a rockfall in shoring reach must not hide the tow.
+			var fall: Dictionary = { "id": "r0", "cell": Vector2i(1, 1), "room": 0, "shored": false }
+			ZoneDepth.set_local(1, { "rockfalls": [fall], "finds": [] }, MineDepth.ZONE)
+			zone._below = true
+			zone._built_depth = 1
+			zone._rover.global_position = MineDepth.rockfall_position(fall)
+			GameState.rover_fuel[zone._rover.rover_id] = 5.0
+			var fueled: Dictionary = zone._mine_near()
+			GameState.rover_fuel[zone._rover.rover_id] = 0.0
+			var near: Dictionary = zone._mine_near()
+			if fueled.is_empty():
+				problem = "Test setup: a fueled rover must see the rockfall."
+			elif not near.is_empty():
+				problem = "A flat rover beside a rockfall must still be offered the tow, got %s." % near
 		root.remove_child(zone)
 		zone.free()
 		if problem != "":
