@@ -35,7 +35,7 @@ static func washing_lines(k: RoundKit, area: WalkArea, top: Vector3) -> void:
 
 ## Turned ends for the knots in CupboardTrim. Both sets of posts are in rock cells.
 static func _post(k: RoundKit, at: Vector3) -> void:
-	k.lathe([Vector2(0, -1.48), Vector2(0.11, -1.48), Vector2(0.15, -0.25),
+	k.lathe([Vector2(0, -at.y), Vector2(0.11, -at.y), Vector2(0.15, -0.25),
 			Vector2(0.083, -0.14), Vector2(0.082, 0.06), Vector2(0.175, 0.12),
 			Vector2(0.15, 0.216), Vector2(0, 0.26)],
 			[BARK, CHESTNUT, FLAX, CHESTNUT, BARK, CLAY, FLAX], at, Vector3.ZERO, 6)
@@ -83,8 +83,8 @@ static func _limestone(k: RoundKit, at: Vector3) -> void:
 		var x: float = at.x + (i - 2) * 0.92
 		var tall: float = 2.03 + 0.16 * sin(i * 2.1)
 		for side: int in [-1, 1]:
-			var foot := Vector3(x + side * 0.3, 0.19, at.z - 1.29)
-			k.lathe([Vector2.ZERO, Vector2(0.22, 0.08), Vector2(0.28, tall * 0.7),
+			var foot := Vector3(x + side * 0.3, 0, at.z - 1.29)
+			k.lathe([Vector2.ZERO, Vector2(0.22, 0), Vector2(0.28, tall * 0.7),
 					Vector2(0.26, tall * 0.78), Vector2(0.21, tall * 0.91), Vector2(0, tall)],
 					[INK, SLATE, FLAX, SHALE, MILK], foot, Vector3.ZERO, 6)
 		k.ball(Vector3(0.96, 0.42, 0.52), SHALE, Vector3(x, tall, at.z - 1.27), Vector3.ZERO, 6)
@@ -110,9 +110,10 @@ static func _sewing_shelf(k: RoundKit, wall: Vector3) -> void:
 				Vector2(0.224, 0.38), Vector2(0.22, 0.445), Vector2(0.075, 0.46), Vector2(0, 0.45)],
 				[BARK, FLAX, CHESTNUT, yarn, yarn.lightened(0.15), CHESTNUT, FLAX, MILK, BARK],
 				at, Vector3.ZERO, 8)
+		# Keep each wrap partly embedded across the flat front of the octagon.
 		for j: int in 3:
-			k.rod(at + Vector3(-0.11, 0.134 + j * 0.077, 0.132),
-					at + Vector3(0.116, 0.184 + j * 0.077, 0.134), 0.028, yarn.lightened(0.24), 4)
+			k.rod(at + Vector3(-0.065, 0.134 + j * 0.077, 0.172),
+					at + Vector3(0.065, 0.184 + j * 0.077, 0.172), 0.028, yarn.lightened(0.24), 4)
 	for fold: int in 3:
 		_fold(k, fold)
 	k.frame = Transform3D.IDENTITY
@@ -197,9 +198,9 @@ static func tunnel(k: RoundKit) -> void:
 		k.skin(rows, [shadows[layer]], true, RoundKit.MATTE, false, false, false, true)
 		var depth: float = 0.163 - layer * 0.037
 		var rail: Array[Vector3] = BShiftProps._arch(wide, up, depth)
-		rail[0].y = 0.08
-		rail[-1].y = 0.08
 		if layer == 0:
+			rail[0].y = 0.08
+			rail[-1].y = 0.08
 			rail[0].z = 0.115
 			rail[-1].z = 0.115
 		k.tube(rail, 0.103 if layer == 0 else 0.041, MILK if layer == 0 else FLAX.darkened(layer * 0.23), 9)
