@@ -527,7 +527,7 @@ func test_the_shelter_brackets_reach_across_both_gaps() -> String:
 	var shell := TriangleMesh.new()
 	shell.create_from_faces(StationGiftArt.shelter_static_mesh(part["size"], part["height"]).get_faces())
 	# Cut through each support between the wall and the fitting, clear of both.
-	var lamp := Vector3(0.38, part["height"] - 0.19, -part["size"].y * 0.5 + 0.22)
+	var lamp: Vector3 = Vector3(0.38, part["height"] - 0.19, -part["size"].y * 0.5 + 0.22)
 	var flue := Vector3(-0.91, 1.45, -0.21)
 	for at: Vector3 in [lamp, flue]:
 		if not shell.intersect_segment(at + Vector3.UP * 0.05, at + Vector3.DOWN * 0.05):
@@ -539,14 +539,19 @@ func test_the_bay_lamp_ring_rests_on_the_hook() -> String:
 	var part: Dictionary = StationGifts.parts("bram_second_bay")[0]
 	var model := StationGiftModel.of(part)
 	_tree().root.add_child(model)
+	var bay := model.get_node("BayStatic") as MeshInstance3D
+	var hook := TriangleMesh.new()
+	hook.create_from_faces(bay.transform * bay.mesh.get_faces())
 	var frame := model.get_node("LampHook/HookFrame") as MeshInstance3D
 	var ring := TriangleMesh.new()
 	ring.create_from_faces(model.global_transform.affine_inverse() * frame.global_transform * frame.mesh.get_faces())
 	model.free()
 	# The top of the upright ring meets the underside of the bend. Just below it is the hole.
-	var top := StationGiftArt.bay_hook_bend(part["size"], part["height"]) + Vector3.DOWN * 0.012
-	var hole := top + Vector3.DOWN * 0.03
-	var ray := Vector3.BACK * 0.02
+	var top: Vector3 = StationGiftArt.bay_hook_bend(part["size"], part["height"]) + Vector3.DOWN * 0.01
+	var hole := top + Vector3.DOWN * 0.033
+	var ray := Vector3.BACK * 0.2
+	if not hook.intersect_segment(top + ray, top - ray):
+		return "The hook misses the top of the lamp ring."
 	if not ring.intersect_segment(top + ray, top - ray) or ring.intersect_segment(hole + ray, hole - ray):
 		return "The lamp ring does not hang through the hook."
 	return ""
