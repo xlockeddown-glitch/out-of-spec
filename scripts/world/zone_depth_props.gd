@@ -28,24 +28,13 @@ var _finds: Dictionary[String, Node3D] = {}
 var _vents: Dictionary = {}
 
 
-## A way down: a stepped steel & basalt hatch with cross-ribs, brass lugs, teal
-## rim ring, and a support-beam arch over the mouth. `depth` is the one it is at
-## (0, the hub; or 1 or 2 below, by the trunk).
+## A low hatch with folding pulls under the timber arch.
 func build_hatch(depth: int = 0, zone: String = ZoneDepth.ZONE) -> void:
 	var hatch := Node3D.new()
 	hatch.name = "Hatch"
 	hatch.position = MineDepth.hatch_position() if depth == 0 and zone == MineDepth.ZONE else ZoneDepth.descent_position(depth, zone)
 	add_child(hatch)
-	hatch.add_child(TunnelLook.part(TunnelLook.cylinder(1.42, 0.08), Vector3(0.0, 0.04, 0.0), TunnelLook.flat_mat(TunnelLook.BASALT_DARK)))
-	hatch.add_child(TunnelLook.part(TunnelLook.cylinder(1.28, 0.06), Vector3(0.0, 0.07, 0.0), TunnelLook.flat_mat(TunnelLook.STEEL)))
-	hatch.add_child(TunnelLook.part(TunnelLook.cylinder(1.14, 0.04), Vector3(0.0, 0.09, 0.0), TunnelLook.glow_mat(TunnelLook.CRYSTAL, 0.5)))
-	hatch.add_child(TunnelLook.part(TunnelLook.cylinder(0.98, 0.08), Vector3(0.0, 0.09, 0.0), TunnelLook.flat_mat(TunnelLook.BASALT_DARK)))
-	# Cross-ribbed hatch cover and brass latch lugs [PLACEHOLDER].
-	hatch.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.55, 0.05, 0.14)), Vector3(0.0, 0.14, 0.0), TunnelLook.flat_mat(TunnelLook.BASALT_MID)))
-	hatch.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.14, 0.05, 1.55)), Vector3(0.0, 0.14, 0.0), TunnelLook.flat_mat(TunnelLook.BASALT_MID)))
-	for x: float in [-0.95, 0.95]:
-		hatch.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.18, 0.10, 0.24)), Vector3(x, 0.11, 0.0), TunnelLook.flat_mat(TunnelLook.BRASS)))
-	TunnelLook.add_support_arch(hatch, Vector3(0.0, 0.0, -1.25), HATCH_ARCH_SPAN_M, HATCH_ARCH_HEIGHT_M)
+	DeepFindArt.hatch(hatch, HATCH_ARCH_SPAN_M, HATCH_ARCH_HEIGHT_M)
 	hatch.add_child(TunnelLook.label("WAY DOWN", Vector3(0.0, 1.5, 0.0)))
 
 

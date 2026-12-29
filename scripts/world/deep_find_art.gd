@@ -201,3 +201,61 @@ static func _salvage(k: RoundKit, kind: String) -> void:
 			for end: Vector3 in [Vector3(-0.222, 0.206, 0.127), Vector3(0.194, 0.354, 0.122)]:
 				k.ring(0.085, 0.029, BRASS, end, Vector3(90, 0, 0), 10)
 				k.ball(Vector3(0.142, 0.142, 0.031), IRON, end + Vector3.BACK * 0.012, Vector3.ZERO, 8)
+
+
+static func hatch(parent: Node3D, span: float, height: float) -> void:
+	RoundKit.node(parent, "HatchCover", "deep_hatch", _cover)
+	var arch: Node3D = TunnelLook.add_support_arch(parent, Vector3(0, 0, -1.25), span, height)
+	RoundKit.node(arch, "FieldKit", "deep_field_kit", _field_kit, Vector3(0, height + 0.11, 0.175))
+
+
+## The boot tread slopes into a dark gasket. Both pulls fold flat into the cover.
+static func _cover(k: RoundKit) -> void:
+	k.lathe([Vector2(1.223, 0), Vector2(1.24, 0.024), Vector2(1.204, 0.063), Vector2(1.165, 0.079),
+		Vector2(1.017, 0.088), Vector2(0.99, 0.064), Vector2(0.9, 0.065), Vector2(0.862, 0.093),
+		Vector2(0.817, 0.107), Vector2(0, 0.109)], [IRON, LEATHER, PEACH, CLAY, LEATHER, IRON, SHALE, SLATE, SLATE],
+		Vector3.ZERO, Vector3.ZERO, 36)
+	k.ring(0.94, 0.028, CREAM, Vector3(0, 0.08, 0), Vector3.ZERO, 32, RoundKit.MATTE, 0.8)
+	for i: int in 12:
+		k.frame = RoundKit.pose(Vector3.ZERO, Vector3(0, 30 * i, 0))
+		k.can(0.056, 0.048, 0.04, BRASS, Vector3(0, 0.072, 1.097), Vector3.ZERO, 7)
+		k.rod(Vector3(-0.024, 0.112, 1.085), Vector3(0.024, 0.112, 1.109), 0.007, LEATHER, 5)
+	k.frame = Transform3D.IDENTITY
+	for side: float in [-1.0, 1.0]:
+		var x: float = side * 0.62
+		k.box(Vector3(0.223, 0.034, 0.483), IRON, Vector3(x, 0.108, 0), Vector3.ZERO, 0.106, 0.014)
+		k.tube([Vector3(x, 0.114, -0.182), Vector3(x - side * 0.044, 0.132, -0.123),
+			Vector3(x - side * 0.044, 0.132, 0.123), Vector3(x, 0.114, 0.182)], 0.032, BRASS, 8)
+		for z: float in [-0.225, 0.07]:
+			k.rod(Vector3(0.34 * side, 0.115, z), Vector3(0.01 * side, 0.115, z + 0.195), 0.045, CREAM)
+		for z: float in [-0.56, 0.56]:
+			k.rod(Vector3(0.035 * side, 0.107, z), Vector3(0.43 * side, 0.107, z), 0.022, SHALE)
+
+
+## All three hang on the front of the same log. The origin sits just inside
+## its bark. Nothing dangles more than 0.57 m below the center of the beam.
+static func _field_kit(k: RoundKit) -> void:
+	# Coiled rescue line with a leather keeper and one loose end.
+	for i: int in 3:
+		k.ring(0.172 + 0.014 * i, 0.03, CREAM if i == 1 else BRASS,
+			Vector3(-0.746, -0.247, 0.058 + 0.048 * i), Vector3(90, 0, 0), 16)
+	k.tube([Vector3(-0.9, -0.37, 0.13), Vector3(-0.918, -0.478, 0.115), Vector3(-0.87, -0.529, 0.098)], 0.028, BRASS)
+	k.box(Vector3(0.115, 0.206, 0.255), LEATHER, Vector3(-0.746, -0.023, 0.084), Vector3.ZERO, 0.047)
+	k.ball(Vector3(0.063, 0.063, 0.029), BRASS, Vector3(-0.746, -0.02, 0.213), Vector3.ZERO, 8)
+
+	# Orin's stamped brass direction marker. A raised V echoes the lid.
+	k.can(0.268, 0.249, 0.123, LEATHER, Vector3(0, -0.055, -0.062), Vector3(90, 0, 0), 18)
+	k.ring(0.211, 0.038, BRASS, Vector3(0, -0.055, 0.055), Vector3(90, 0, 0), 18)
+	k.tube([Vector3(-0.122, -0.01, 0.07), Vector3(0, -0.137, 0.07), Vector3(0.122, -0.01, 0.07)], 0.034, CREAM, 8)
+
+	# A sewn specimen pouch, buttoned shut and buckled to the rail.
+	k.frame = RoundKit.pose(Vector3(0.748, -0.319, 0.068), Vector3(0, -6, 6))
+	for side: float in [-1.0, 1.0]:
+		k.rod(Vector3(side * 0.143, 0.09, 0), Vector3(side * 0.111, 0.348, -0.103), 0.043, LEATHER)
+	k.box(Vector3(0.484, 0.348, 0.21), SAGE, Vector3.ZERO, Vector3.ZERO, 0.1, 0.072)
+	k.box(Vector3(0.461, 0.195, 0.126), CREAM, Vector3(0, 0.079, 0.079), Vector3.ZERO, 0.061)
+	for i: int in 6:
+		var x: float = -0.166 + 0.062 * i
+		k.rod(Vector3(x, 0.03, 0.146), Vector3(x + 0.032, 0.03, 0.146), 0.009, LEATHER, 5)
+	k.ball(Vector3(0.097, 0.097, 0.054), CLAY, Vector3(0, 0.012, 0.148), Vector3.ZERO, 10)
+	k.frame = Transform3D.IDENTITY
