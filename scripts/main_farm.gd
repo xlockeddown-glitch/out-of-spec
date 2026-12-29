@@ -5394,10 +5394,11 @@ func _open_setup(rid: String) -> void:
 
 
 func _buy_can_from_phone() -> void:
-	var answer: String = str(await FarmCommands.request(&"buy_fuel_can", [GameState.fuel_can_price()]))
+	var answer: String = str(await FarmCommands.request(&"buy_fuel_can", [_hud.fuel_can_offer()]))
 	# A refusal or a missing answer leaves the offer up to try again. Leaving the bay ends it too.
 	if is_inside_tree() and answer == "": _hud.finish_offer(&"can")
 	if answer != "" and is_inside_tree():
+		_hud.refresh_fuel_can()
 		_hud.push_log(answer, true)
 
 
@@ -5447,6 +5448,8 @@ func _use_fuel_can(rack_only: bool = false, plan: Dictionary = {}) -> void:
 	var generation: int = _fuel.generation
 	if plan.is_empty():
 		plan = GameState.fuel_can_plan(GameState.local_player_id, rack_only)
+		if plan.get("action") == &"buy_fuel_can":
+			plan["args"] = [_hud.fuel_can_offer()]
 	if plan.get("action") == &"buy_fuel_can" and _reveal_row(&"can"):
 		return
 	if plan.is_empty():
@@ -5458,6 +5461,7 @@ func _use_fuel_can(rack_only: bool = false, plan: Dictionary = {}) -> void:
 	if is_inside_tree() and plan.action == &"buy_fuel_can" and answer == "":
 		_hud.finish_offer(&"can")
 	if answer != "" and is_inside_tree():
+		_hud.refresh_fuel_can()
 		_hud.push_log(answer, true)
 
 

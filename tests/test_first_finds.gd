@@ -118,13 +118,24 @@ func _fish_pie(gs: Farm, _commands: Commands) -> String:
 		return "The first fish should open its lesson, got %s" % [_open(gs)]
 	var saved: Script = Cooking.fishing_override
 	var fake := GDScript.new()
-	fake.source_code = "extends RefCounted\nstatic func hook_ids(_p: String) -> Array:\n\treturn [\"tilapia\"]\nstatic func hook_take(_p: String, _id: String) -> bool:\n\treturn true\n"
+	fake.source_code = "extends RefCounted\nstatic var held: Array = [\"tilapia\"]\nstatic func hook_ids(_p: String) -> Array:\n\treturn held\nstatic func hook_take(_p: String, _id: String) -> bool:\n\tif held.is_empty():\n\t\treturn false\n\theld.clear()\n\treturn true\n"
 	fake.reload()
 	Cooking.fishing_override = fake
-	var took: bool = Cooking.consume(gs, HOST, {"fish_tilapia": 1})
+	# A pie pays cook_rare, not cook_fish: the pot itself has to count the fish.
+	gs.add_skill_xp(HOST, Cooking.SKILL, 100000000, "cook_rare")
+	gs.recipes_known.get_or_add(HOST, {})["moss_fish_pie"] = 0
+	gs.walk_collectibles["aquifer_moss"] = 1
+	for i: int in 2:
+		gs.harvest_bin.append({"crop_id": "biscuit_reed", "in_spec": true})
+	var made: Dictionary = Cooking._serve(gs, HOST, "moss_fish_pie", 500, false)
+	var left: Array[String] = Cooking.fish_ingredients(HOST)
 	Cooking.fishing_override = saved
 	gs.update_quests([HOST], false)
-	return "" if took and _open(gs).is_empty() else "A cooked fish left the lesson open."
+	if not made.ok or not left.is_empty() or Cooking.cooked_count(gs, HOST, "moss_fish_pie") != 1:
+		return "The pie was not cooked with the fish: %s, left %s" % [made, left]
+	if gs.action_count("cook_fish", HOST) != 0:
+		return "Test setup: this dish must not pay cook_fish."
+	return "" if _open(gs).is_empty() else "A cooked fish left the lesson open."
 
 
 func test_order_days_level_and_already_used() -> String:

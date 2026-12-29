@@ -201,6 +201,17 @@ func test_a_can_shown_as_free_is_never_charged_for() -> String:
 		problem = "The shown price must still buy."
 	else:
 		problem = ""
+	# The other way round: a friend spent the credits after the full can was offered.
+	gs.fuel_in_hand.clear()
+	gs.credits = 0
+	gs.rover_fuel[gs.ROVER] = 0.0
+	gs.rover_cans[gs.ROVER] = 0.0
+	if problem == "":
+		var refused: String = gs.buy_fuel_can(RoverFuel.CAN_PRICE_CR, who)
+		if refused == "" or _hand(gs, who) != 0.0 or gs._fuel_kind_day.has(who):
+			problem = "A full can must not turn into the small one, got '%s'." % refused
+		elif gs.fuel_can_price(who) != 0 or gs.buy_fuel_can(0, who) != "" or _hand(gs, who) != RoverFuel.KIND_CAN_L:
+			problem = "Asking again for the free can must give it."
 	_restore(held, gs)
 	return problem
 

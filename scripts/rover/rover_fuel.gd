@@ -77,8 +77,8 @@ static func gauge_verb(tank: Dictionary, action: StringName) -> Dictionary:
 	return {"at": tank["at"], "action": action, "verb": verb, "rover_id": tank.rover_id}
 
 
-static func verb_buy() -> String:
-	return "Buy fuel can (%d CR)" % CAN_PRICE_CR
+static func verb_buy(price: int = CAN_PRICE_CR) -> String:
+	return "Buy fuel can (%d CR)" % price if price > 0 else "Take the free fuel can"
 
 
 static func make_can() -> ModelSlot:

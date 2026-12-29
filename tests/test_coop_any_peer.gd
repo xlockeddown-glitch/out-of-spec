@@ -90,7 +90,8 @@ func test_a_full_experiment_pot_does_not_drop_the_guest() -> String:
 		if not _until(func() -> bool: return not got.is_empty()) or got[0].get("no_answer", false) or _got(guest, "lost"):
 			return _finish("%d picks must be answered, got %s" % [count, got])
 	var five: Array = ["a", "b", "c", "d", "e"]
-	if SessionScript.plain_arguments([five]):
+	_request(guest, &"book_shuttle", ["phobos", five])
+	if not _until(func() -> bool: return _got(guest, "lost") or host._links.is_empty()):
 		return _finish("Every other command keeps the short list")
 	return _finish("")
 

@@ -296,8 +296,13 @@ func test_zone_tow_verb_and_subclasses_inherit_empty_handler() -> String:
 			zone._below = true
 			zone._built_depth = 1
 			zone._rover.global_position = MineDepth.rockfall_position(fall)
+			GameState.rover_fuel[zone._rover.rover_id] = 5.0
+			var fueled: Dictionary = zone._mine_near()
+			GameState.rover_fuel[zone._rover.rover_id] = 0.0
 			var near: Dictionary = zone._mine_near()
-			if not near.is_empty():
+			if fueled.is_empty():
+				problem = "Test setup: a fueled rover must see the rockfall."
+			elif not near.is_empty():
 				problem = "A flat rover beside a rockfall must still be offered the tow, got %s." % near
 		root.remove_child(zone)
 		zone.free()

@@ -268,11 +268,11 @@ func _goods(entries: Array[Dictionary]) -> void:
 			"why": park if park != "" else IceSlick.studs_problem(false, GameState.credits),
 			"key": "BUY", "action": &"buy_ice_studs", "reply": "They're on, Doc. Let the ice try that again."})
 	if not RoverFuel.holding(GameState.fuel_can_in_hand(GameState.local_player_id)):
-		var free_can: bool = GameState.credits < RoverFuel.CAN_PRICE_CR
-		var why: String = GameState.free_can_problem(GameState.local_player_id) if free_can else ""
-		var cost: String = "Free" if free_can and why == "" else "%s CR" % SP811.integer(RoverFuel.CAN_PRICE_CR)
+		var can_cr: int = GameState.fuel_can_price(GameState.local_player_id)
+		var why: String = GameState.free_can_problem(GameState.local_player_id) if GameState.credits < RoverFuel.CAN_PRICE_CR else ""
+		var cost: String = "%s CR" % SP811.integer(can_cr) if can_cr > 0 else "Free"
 		entries.append({"id": "can", "text": "Fuel can   " + cost, "why": why,
-			"key": "TAKE" if cost == "Free" else "BUY", "action": &"buy_fuel_can", "args": [0 if cost == "Free" else RoverFuel.CAN_PRICE_CR],
+			"key": "BUY" if can_cr > 0 else "TAKE", "action": &"buy_fuel_can", "args": [can_cr],
 			"reply": "Here's your can, Doc. Cap's on tight."})
 	if GameState.wheels_due():
 		entries.append({"id": "nuts", "text": "Wheel nuts   Free", "why": park,

@@ -340,6 +340,25 @@ func test_the_open_screen_swallows_the_fuel_can_key() -> String:
 	press.pressed = true
 	viewport.push_input(press)
 	var problem: String = "" if viewport.is_input_handled() else "The fuel can key must not reach the farm behind the pump screen."
+	# The screen's own keys come first: a focused button still gets the press, and cancel still closes.
+	var pressed: Array[int] = [0]
+	var button := Button.new()
+	screen.add_child(button)
+	button.pressed.connect(func() -> void: pressed[0] += 1)
+	button.grab_focus()
+	for down: bool in [true, false]:
+		var pad := InputEventJoypadButton.new()
+		pad.button_index = JOY_BUTTON_A
+		pad.pressed = down
+		viewport.push_input(pad)
+	if problem == "" and pressed[0] != 1:
+		problem = "A pad must still press a button on the pump screen."
+	var cancel := InputEventAction.new()
+	cancel.action = &"ui_cancel"
+	cancel.pressed = true
+	viewport.push_input(cancel)
+	if problem == "" and screen.visible:
+		problem = "Cancel must still close the pump screen."
 	viewport.free()
 	_restore(held)
 	gs.free()
