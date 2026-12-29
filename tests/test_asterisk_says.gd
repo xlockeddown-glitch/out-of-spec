@@ -14,7 +14,10 @@ func test_00_ground() -> String:
 	SurveyNails._last = []
 	GameState.new_farm()
 	var old := Eggs.new()
-	for world: int in range(39) + [384]:
+	var routes := old._routes()
+	# Run ASTERISK_FULL_SWEEP=1 before merging changes to the ground or traffic.
+	var worlds: Array = range(39) + [384] if OS.get_environment("ASTERISK_FULL_SWEEP") == "1" else [0, 1, 384]
+	for world: int in worlds:
 		GameState.world_seed = world
 		var hashes := []
 		for day: int in 20:
@@ -31,9 +34,11 @@ func test_00_ground() -> String:
 					return "Bad ground at %s." % at
 				if not Forage._free(at, FarmBorders.open_ground(world), before[0].finds + before[1].finds, before[0].homes):
 					return "A goat moved in with another animal or a find."
-				if AsteriskSays._traffic(at) or places.any(func(p: Vector2) -> bool: return at.distance_to(p) < 9):
+				if old._traffic(at, routes, AsteriskSays.RADIUS_M) or places.any(func(p: Vector2) -> bool: return at.distance_to(p) < 9):
 					return "Two goats or traffic at %s." % at
-				for group: Array in [before[2], before[3], before[4], before[5], nests]:
+				if at.distance_to(LandMeasure.AIRLOCK) <= 4:
+					return "A goat blocked the airlock."
+				for group: Array in [before[2], before[3], before[4], before[5], nests, [HonestyTin.AT, Fishing.BENCH]]:
 					if group.any(func(p: Vector2) -> bool: return at.distance_to(p) < 3):
 						return "A goat hid another prompt."
 				places.append(at)
@@ -62,6 +67,8 @@ func test_deal() -> String:
 				for mode: int in Mode.values():
 					var rows := GoatSteps.deal(41, day, slot, level, mode)
 					if mode == Mode.OFF:
+						if GoatSteps.minimum_ms(rows, tier, mode) != 0:
+							return "Off needed a wait."
 						if not rows.is_empty() or not GoatSteps.accepts(rows, tier, 0) or GoatSteps.accepts(rows, tier, 1):
 							return "Off needed moves."
 						continue
@@ -82,6 +89,21 @@ func test_deal() -> String:
 	for i: int in 4:
 		if absi(counts[i] - int(Fishing.rarity_weight(MugCall.TIERS[i])) * 100) > 180:
 			return "Unexpected tiers %s." % [counts]
+	return ""
+
+func test_fast_copy() -> String:
+	for tier: String in MugCall.TIERS:
+		for mode: int in [Mode.STANDARD, Mode.RELAXED, Mode.SHARP]:
+			for n: int in range(3, 7):
+				var rows: Array[String] = ["123123".left(n), "231231".left(n)]
+				var seconds := 0.0
+				# Copy instantly. Even when the player leads, the goat performs both rows.
+				for row: String in rows:
+					for i: int in row.length():
+						seconds += GoatSteps.beat(mode) + AsteriskSaysUI._pause(tier, row.length(), i + 1)
+					seconds += AsteriskSaysUI._matched_seconds(row.length())
+				if int(seconds * 1000) < GoatSteps.minimum_ms(rows, tier, mode):
+					return "Page finished early for %s, mode %d, length %d." % [tier, mode, n]
 	return ""
 
 func test_host() -> String:
@@ -324,10 +346,17 @@ func test_panel() -> String:
 	RoverController.input_blocked = held[8]
 	return problem
 
-func _open(root: Window, day: int) -> AsteriskSaysUI:
+class TestPage extends AsteriskSaysUI:
+	var notes: Array[int] = []
+
+	func _play(move: int) -> void:
+		notes.append(move)
+		super._play(move)
+
+func _open(root: Window, day: int) -> TestPage:
 	CoopWalkers.stand(ME, ForageView._ground(AsteriskSays.place(GameState, 0, day)))
 	FarmBorders.open_ground(GameState.world_seed)
-	var page := AsteriskSaysUI.new()
+	var page := TestPage.new()
 	root.add_child(page)
 	page.set_process(false)
 	page.start(0, day)
@@ -335,7 +364,7 @@ func _open(root: Window, day: int) -> AsteriskSaysUI:
 		await root.get_tree().process_frame
 	return page
 
-func _buttons(page: AsteriskSaysUI, mode: int) -> String:
+func _buttons(page: TestPage, mode: int) -> String:
 	var input := Clicks.new()
 	if not page._ticket or not page._go.has_focus() or not page.get_rect().encloses(page._panel.get_global_rect()):
 		return "No turn, focus or room. " + page._hint.text
@@ -356,6 +385,8 @@ func _buttons(page: AsteriskSaysUI, mode: int) -> String:
 	if mode == Mode.OFF:
 		return "" if page._phase == "done" else "Off needed a puzzle."
 	GameState._asterisk_turns[ME].from = 0
+	var tap := InputEventJoypadButton.new()
+	tap.button_index = JOY_BUTTON_A
 	for i: int in 2:
 		var lead := i == 1 and page._tier == "legendary"
 		var row := page._rows[i]
@@ -363,6 +394,10 @@ func _buttons(page: AsteriskSaysUI, mode: int) -> String:
 			row = "1".repeat(row.length())
 		else:
 			for j: int in row.length():
+				if j == 1:
+					input._key(page.get_tree().root, tap)
+					if page._closed or page._phase != "watch":
+						return "An extra tap stopped the watch."
 				if page._shown != j + 1 or GoatSteps.MOVES[int(row[j]) - 1] not in page._hint.text:
 					return "Wrong move shown."
 				var animal := page._goat.animal
@@ -380,20 +415,28 @@ func _buttons(page: AsteriskSaysUI, mode: int) -> String:
 		if not page.get_rect().encloses(page._panel.get_global_rect()) or not page._keys.get_child(0).has_focus():
 			return "No room or focus on the moves."
 		if not lead:
+			page.notes.clear()
 			input._press(page._keys.get_child(int(row[0]) % 3), "mouse")
 			if page._mine != "" or not page._missed:
 				return "A miss advanced."
+			if not page.notes.is_empty():
+				return "A miss played a move."
 		for j: int in row.length():
 			var key := page._keys.get_child(int(row[j]) - 1) as Button
 			key.grab_focus()
 			input._press(key, ["mouse", "pad", "key"][j % 3])
 			if page._mine != row.left(j + 1):
 				return "Lost input at %d." % j
+			if not lead and (page.notes.is_empty() or page.notes.back() != int(row[j])):
+				return "Wrong sound for a matched move."
 		if lead:
 			if page._rows[1] != row or page._phase != "watch":
 				return "The goat didn't copy."
 			for j: int in row.length():
 				page._process(2)
+		input._key(page.get_tree().root, tap)
+		if page._closed or page._phase != "matched":
+			return "An extra tap lost the matched row."
 		page._process(3.2)
 	return "" if page._phase == "done" and "Husbandry XP" in page._hint.text and not page._sound.playing else "Failed or made noise."
 
@@ -420,6 +463,10 @@ func _replies(root: Window) -> String:
 		pending._process(0.1)
 		if host.hold == &"asterisk_finish":
 			input._press(pending._go, "key")
+		input._press(pending._go, "pad")
+		if pending._closed:
+			host.hold = &""
+			return "An extra tap closed the page before the host replied."
 		var cancel_id := 78 if host.hold == &"asterisk_finish" else pending._page_id
 		if how == "load":
 			GameState.farm_loaded.emit()

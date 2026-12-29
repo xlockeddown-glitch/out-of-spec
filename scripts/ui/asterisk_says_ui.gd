@@ -69,7 +69,6 @@ func start(slot: int, day: int) -> void:
 	_hint.add_theme_font_size_override(&"font_size", 15 if _compact else 21)
 	for line: Label in [_title, _hint]:
 		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_track.focus_mode = FOCUS_NONE
 	_track.custom_minimum_size.y = 52
 	_track.size_flags_vertical = SIZE_EXPAND_FILL
 	stack.add_child(_strip)
@@ -140,7 +139,11 @@ func _show_phase(phase: String, words: String, button: String = "") -> void:
 	_go.visible = button != ""
 	_go.text = button
 	_strip.queue_redraw()
-	if _keys.visible:
+	# A tap still in rhythm must not land on Close while the player waits.
+	_track.focus_mode = FOCUS_ALL if phase in ["watch", "matched", "wait"] else FOCUS_NONE
+	if _track.focus_mode == FOCUS_ALL:
+		_track.grab_focus()
+	elif _keys.visible:
 		(_keys.get_child(0) as Button).grab_focus()
 	else:
 		(_go if _go.visible else _back).grab_focus()
@@ -223,7 +226,6 @@ func _choose(move: int) -> void:
 		_missed = true
 		_strip.queue_redraw()
 		_hint.text = "%s? Try the circled sign again." % word
-		_play(1)
 		return
 	_missed = false
 	_mine += str(move)
@@ -243,11 +245,17 @@ func _matched() -> void:
 	_time = 0
 	_show_phase("matched", "One row down!" if not _round else "Two rows! Both ears up.")
 
+static func _matched_seconds(length: int) -> float:
+	# Even a fast copy leaves time to read the two results and clears the host minimum.
+	return maxf(1.8, length * 0.51)
+
+static func _pause(tier: String, length: int, shown: int) -> float:
+	return GoatSteps.PAUSE if tier == "rare" and shown == length / 2 else 0.0
+
 func _advance(delta: float) -> void:
 	_time += delta
 	if _phase == "matched":
-		# Even a fast copy leaves time to read the two results and clears the host minimum.
-		if _time < maxf(1.8, _rows[_round].length() * 0.51):
+		if _time < _matched_seconds(_rows[_round].length()):
 			return
 		if _round:
 			_request()
@@ -262,7 +270,7 @@ func _advance(delta: float) -> void:
 		return
 	var row := _rows[_round]
 	var beat := GoatSteps.beat(_mode)
-	var pause := GoatSteps.PAUSE if _tier == "rare" and _shown == row.length() / 2 else 0.0
+	var pause := _pause(_tier, row.length(), _shown)
 	if not GameSettings.reduced_effects():
 		_goat.act(int(row[_shown - 1]), minf(1, _time / beat))
 		_view.render_target_update_mode = SubViewport.UPDATE_ONCE
