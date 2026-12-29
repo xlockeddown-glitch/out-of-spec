@@ -204,6 +204,18 @@ func test_two_rovers_on_the_farm_do_not_overlap() -> String:
 	return _end("")
 
 
+func test_a_guest_tractor_skips_a_space_taken_by_a_cart() -> String:
+	var gs: Node = _fresh_farm()
+	var slot: Vector3 = gs.ROVER_START_ORIGIN + Vector3.RIGHT * gs.ROVER_SPAWN_OFFSETS[1]
+	var cart := Transform3D(Basis(Vector3.UP, PI / 4.0), slot)
+	gs.carts["player_1"] = { "at": cart, "used": 0.0 }
+	var guest: String = gs.let_in_guest(KEY_A, {}, ["player_1"] as Array[String], ProfileScript.no_record())
+	var at: Vector3 = gs.parked_rover_transform(gs.rover_for(guest)).origin
+	if GolfCart.flat(at).distance_to(GolfCart.flat(slot)) < gs.ROVER_MIN_GAP_M:
+		return _end("The new tractor landed on a parked cart.")
+	return _end("")
+
+
 func test_per_player_rover_actions_and_walkers() -> String:
 	var host: Node = _host()
 	var gs: Node = host.commands.state

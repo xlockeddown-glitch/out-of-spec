@@ -77,6 +77,8 @@ func _arguments(action: StringName, at: Vector3i) -> Array:
 			return [at + Vector3i(1, 0, 1), StonePieces.PAD]
 		&"place_structure":
 			return [at + Vector3i(1, 0, 1), "fence", 0]
+		&"remove_structure":
+			return [at, at, "fence"]
 		&"move_structure":
 			return [at, at + Vector3i(1, 0, 1), 0]
 		&"plant_crop":
@@ -159,7 +161,7 @@ func test_a_guest_with_the_rover_home_builds_in_reach_and_is_told_far_out_of_it(
 	var laid: String = str(_send(guest, &"place_stone", _arguments(&"place_stone", at)))
 	if laid in [CommandsScript.AWAY_REFUSAL, CommandsScript.FAR_REFUSAL]:
 		problems.append("place_stone by a guest at home in reach must reach the farm, got '%s'." % laid)
-	var removed: String = str(_send(guest, &"remove_structure", [at]))
+	var removed: String = str(_send(guest, &"remove_structure", _arguments(&"remove_structure", at)))
 	if removed != "" or gs.structures.has(cell):
 		problems.append("A guest at home in reach must take the fence down, got '%s'." % removed)
 	# Out of reach with the rover home: the far line, not the away line.
@@ -194,7 +196,7 @@ func test_the_host_builds_whoever_is_away() -> String:
 		var answer: String = str(host.commands.execute("player_1", action, _arguments(action, at)))
 		if answer in [CommandsScript.AWAY_REFUSAL, CommandsScript.FAR_REFUSAL]:
 			problems.append("The host's own %s is judged on its own screen, got '%s'." % [action, answer])
-	var removed: String = str(host.commands.execute("player_1", &"remove_structure", [at]))
+	var removed: String = str(host.commands.execute("player_1", &"remove_structure", _arguments(&"remove_structure", at)))
 	if removed != "" or gs.structures.has(cell):
 		problems.append("The host with its rover away must still take a fence down, got '%s'." % removed)
 	return _end("\n".join(problems))
@@ -227,7 +229,7 @@ func test_an_on_foot_guest_whose_rover_is_away_builds_where_they_stand() -> Stri
 			problems.append("%s on foot beside the cell must be in reach though the rover is away." % action)
 	if host.commands.is_within_reach(&"remove_structure", [at + Vector3i(40, 0, 0)], GUEST_ID):
 		problems.append("On foot, a cell far from where the guest stands must be out of reach.")
-	var removed: String = str(_send(guest, &"remove_structure", [at]))
+	var removed: String = str(_send(guest, &"remove_structure", _arguments(&"remove_structure", at)))
 	if removed != "" or gs.structures.has(cell):
 		problems.append("An on-foot guest whose rover is away must take the fence down, got '%s'." % removed)
 	# Stone is laid from the rover only: on foot it is refused for that, not as away.

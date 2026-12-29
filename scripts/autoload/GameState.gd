@@ -13921,8 +13921,11 @@ func _rover_spawn_transform(player_id: String) -> Transform3D:
 				preferred = maxi(rover_owners.size(), 1)
 		else:
 			preferred = maxi(rover_owners.size(), 1)
+	var parked_carts := _cart_places()
 	var cols: int = ROVER_SPAWN_OFFSETS.size()
-	for attempt: int in 64:
+	# If every usual space is taken, try the surrounding ground before reusing one.
+	var rings := 0 if parked_carts.is_empty() else floori((Terrain.HALF_M - 3.0) / ROVER_ROW_STEP_M)
+	for attempt: int in 64 + rings * 32:
 		var slot: int = preferred + attempt
 		@warning_ignore("integer_division")
 		var row: int = slot / cols
@@ -13931,6 +13934,10 @@ func _rover_spawn_transform(player_id: String) -> Transform3D:
 			ROVER_START_ORIGIN.x + ROVER_SPAWN_OFFSETS[col],
 			ROVER_START_ORIGIN.z + float(row) * ROVER_ROW_STEP_M
 		)
+		if attempt >= 64:
+			@warning_ignore("integer_division")
+			var ring: int = 1 + (attempt - 64) / 32
+			xz = GolfCart.flat(ROVER_START_ORIGIN) + Vector2.from_angle(TAU * (attempt % 32) / 32.0) * ring * ROVER_ROW_STEP_M
 		if maxf(absf(xz.x), absf(xz.y)) > Terrain.HALF_M - 3.0:
 			continue
 		if Terrain.is_deep(xz) or HillDressing.clear_of_rocks(xz) != xz:
@@ -13942,6 +13949,11 @@ func _rover_spawn_transform(player_id: String) -> Transform3D:
 				continue
 			var pos: Vector3 = (rover_transforms[existing_id] as Transform3D).origin
 			if Vector2(pos.x, pos.z).distance_to(xz) < ROVER_MIN_GAP_M:
+				overlaps = true
+				break
+		for cart: Transform3D in parked_carts:
+			if GolfCart.depth(xz, Vector2.RIGHT, GolfCart.ROVER_HALF, GolfCart.flat(cart.origin),
+					GolfCart.flat(cart.basis.x).normalized(), GolfCart.flat(GolfCart.SIZE) * 0.5) > GolfCart.TOUCH_M:
 				overlaps = true
 				break
 		if not overlaps:
@@ -18876,11 +18888,7 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 	for id: String in rover_transforms:
 		if id != TUNNEL_ROVER and not rover_is_away(id):  # a field rover's place is not here
 			rovers.append(rover_transforms[id])
-	var walkers: Array[Vector2] = []
-	if not rover_lent:
-		for pose: Array in CoopWalkers.out.values():
-			walkers.append(Vector2(pose[0], pose[2]))
-	walkers.append_array(_npc_farm_places())
+	var walkers: Array[Vector2] = _build_walkers()
 	if ColonyRuin.on_footprint(at):
 		return ColonyRuin.DIG_REFUSAL
 	if MaybeShed.on_footprint(at):
@@ -19561,12 +19569,7 @@ func _structure_problem(origin: Vector2i, kind: String, rot: int, player_id: Str
 	for id: String in rover_transforms:
 		if id != TUNNEL_ROVER and not rover_is_away(id):
 			rovers.append(rover_transforms[id])
-	var walkers: Array[Vector2] = []
-	if not rover_lent:
-		for pose: Array in CoopWalkers.out.values():
-			if pose.size() >= 3:
-				walkers.append(Vector2(pose[0], pose[2]))
-	walkers.append_array(_npc_farm_places())
+	var walkers: Array[Vector2] = _build_walkers()
 	var why: String = Structures.problem(origin, kind, rot, structures, stone_pieces, rovers, dug, world_seed, walkers, skill_level("building", _player(player_id)), skip)
 	if why in ["", "Someone is standing there."]:  # the driver counts as someone
 		for cell: Vector2i in Structures.footprint(origin, kind, rot):
@@ -19574,6 +19577,15 @@ func _structure_problem(origin: Vector2i, kind: String, rot: int, player_id: Str
 				if GolfCart.covers(cart, cell):
 					return GolfCart.IN_THE_WAY
 	return why
+
+
+## A lent rover takes its driver away. Everyone in the out table is still on the farm.
+func _build_walkers() -> Array[Vector2]:
+	var walkers: Array[Vector2] = _npc_farm_places()
+	for pose: Array in _walkers().out.values():
+		if pose.size() >= 3:
+			walkers.append(Vector2(pose[0], pose[2]))
+	return walkers
 
 
 func _cart_places() -> Array[Transform3D]:

@@ -95,7 +95,8 @@ static func trays(farmer: RefCounted) -> void:
 			tray = {}
 		for i: int in crops.size() if tray.is_empty() else 0:
 			var crop: Dictionary = crops[posmod(GameClock.get_day_index() + slot + i, crops.size())]
-			if HydroRules.shortage(GameState, HydroRules.needs(GameState, crop)) == "" and await farmer.act(&"hydro_plant", [slot, str(crop["id"])]):
+			var needs := HydroRules.needs(GameState, crop)
+			if HydroRules.shortage(GameState, needs) == "" and await farmer.act(&"hydro_plant", [slot, str(crop["id"]), int(needs.get(HydroRules.SEED, 0))]):
 				break
 		tray = HydroRules.tray(GameState, slot)
 		if tray.is_empty() or HydroRules.is_ready(tray, GameClock.get_day_index()):
@@ -321,7 +322,7 @@ static func building(farmer: RefCounted) -> void:
 					here = to
 				break
 		if origins.size() > 12:
-			await farmer.act(&"remove_structure", [here])
+			await farmer.act(&"remove_structure", [here, here, str(record["kind"])])
 	var cell := Vector3i(farmer.rng.randi_range(-30, 30), 0, farmer.rng.randi_range(-30, 30))
 	if await farmer.act(&"place_stone", [cell, StonePieces.PAD]) and today % 3 == 0:
 		await farmer.act(&"place_stone", [cell, StonePieces.TAKE_UP])

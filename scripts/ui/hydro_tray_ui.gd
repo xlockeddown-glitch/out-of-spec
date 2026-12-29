@@ -10,6 +10,7 @@ var _slots := OptionButton.new()
 var _crops := OptionButton.new()
 var _treatments := OptionButton.new()
 var _status := Label.new()
+var _shown_seeds: int = 0
 var _planting := Label.new()
 var _treating := Label.new()
 var _plant := Button.new()
@@ -152,6 +153,7 @@ func _refresh() -> void:
 	for index: int in _crops.item_count:
 		_crops.set_item_text(index, _crop_line(_crops.get_item_metadata(index)))
 	if _crops.selected >= 0:
+		_shown_seeds = int(HydroRules.needs(GameState, _crops.get_selected_metadata()).get(HydroRules.SEED, 0))
 		_planting.text = HydroRules.planting_text(GameState, _crops.get_selected_metadata(), level)
 	if _treatments.selected >= 0:
 		_treating.text = HydroRules.treatment_text(GameState, _treatments.get_selected_metadata())
@@ -165,7 +167,7 @@ func _refresh() -> void:
 
 func _do_plant() -> void:
 	var crop: Dictionary = _crops.get_selected_metadata()
-	await _request(FarmCommands.request.bind(&"hydro_plant", [_slots.selected, crop.id]), "Planted %s." % crop.display_name)
+	await _request(FarmCommands.request.bind(&"hydro_plant", [_slots.selected, crop.id, _shown_seeds]), "Planted %s." % crop.display_name)
 
 
 func _do_tend() -> void:

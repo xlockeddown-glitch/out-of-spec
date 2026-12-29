@@ -16,9 +16,8 @@ signal steering_zeroed(record: Dictionary)
 signal soil_tilled(cell: Vector3i)
 signal till_rejected(reason: String)
 ## Space on a cell that is already tilled: plant, check or harvest it.
-## `seed_id` and `offset_steps` are the seed and planting offset selected when
-## the command was sent.
-signal tilled_cell_used(cell: Vector3i, seed_id: String, offset_steps: int)
+## The seed, set point offset and price are the ones at the press.
+signal tilled_cell_used(cell: Vector3i, seed_id: String, offset_steps: int, shown_cost: int)
 signal ore_mined(fissure_id: StringName)
 ## A boulder was drilled, `hits` times by now.
 signal boulder_hit(hits: int)
@@ -91,6 +90,7 @@ class UplinkCommand:
 	var seed_id: String
 	## Planting offset (set point steps) selected when a TILL was sent.
 	var offset_steps: int
+	var shown_cost: int
 	## The soil under the rover or the dig in front when the key was pressed.
 	var cell: Vector2i = Vector2i.MAX
 	var had_crop: bool = false
@@ -480,6 +480,7 @@ func _make_command(command: Command, seed_id: String = "", offset_steps: int = 0
 		offset_steps = GameState.planting_offset_steps
 	var sent := UplinkCommand.new(_uplink_clock, command, seed_id, offset_steps)
 	if command in [Command.PLANT, Command.TILL]:
+		sent.shown_cost = GameState.seed_cost(seed_id)
 		var under: Vector3i = cell_under()
 		sent.cell = Vector2i(under.x, under.z)
 		sent.had_crop = GameState.plantings.has(under)
@@ -615,13 +616,13 @@ func _execute(cmd: UplinkCommand) -> void:
 			if cmd.cell != Vector2i(cell.x, cell.z) or not GameState.tilled_cells.has(cell) or GameState.plantings.has(cell):
 				till_rejected.emit("The planting spot changed.")
 			else:
-				tilled_cell_used.emit(cell, cmd.seed_id, cmd.offset_steps)
+				tilled_cell_used.emit(cell, cmd.seed_id, cmd.offset_steps, cmd.shown_cost)
 		Command.TILL:
 			var cell: Vector3i = cell_under()
 			if cmd.cell != Vector2i(cell.x, cell.z) or (cmd.had_crop and not GameState.plantings.has(cell)):
 				till_rejected.emit("The spot changed.")
 			else:
-				_till_under_rover(cmd.seed_id, cmd.offset_steps)
+				_till_under_rover(cmd.seed_id, cmd.offset_steps, cmd.shown_cost)
 		Command.ZERO_STEERING:
 			_zero_steering()
 		Command.DIG:
@@ -857,7 +858,7 @@ func _on_steering_error_changed(_error: float, _band: int) -> void:
 
 # --- Tilling ----------------------------------------------------------------
 
-func _till_under_rover(seed_id: String, offset_steps: int) -> void:
+func _till_under_rover(seed_id: String, offset_steps: int, shown_cost: int = 0) -> void:
 	if await _try_mine() or not is_inside_tree():
 		return
 	if await _try_boulder() or not is_inside_tree():
@@ -873,7 +874,7 @@ func _till_under_rover(seed_id: String, offset_steps: int) -> void:
 		FarmGrid.TillResult.TILLED:
 			soil_tilled.emit(cell)
 		FarmGrid.TillResult.ALREADY_TILLED:
-			tilled_cell_used.emit(cell, seed_id, offset_steps)
+			tilled_cell_used.emit(cell, seed_id, offset_steps, shown_cost)
 		FarmGrid.TillResult.NOT_SOIL:
 			till_rejected.emit(GameState.field_problem(cell))
 		FarmGrid.TillResult.REFUSED:

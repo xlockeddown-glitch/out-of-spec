@@ -297,6 +297,8 @@ const TRACTOR_PART_H_M: float = 0.38
 
 
 func _exit_tree() -> void:
+	if CoopWalkers.farm_walkers == _walkers:
+		CoopWalkers.farm_walkers = null
 	CoopWalkers.park_cart(GameState.local_player_id)
 	CoopWalkers.step_off(GameState.local_player_id)
 	if _prompt_person != "":
@@ -658,6 +660,7 @@ func _ready() -> void:
 	_walkers.camera = $WorldView/WorldViewport/World/IsoCamera
 	_walkers.rover_for_id = rover_node_for_id
 	_walkers.other_rovers = other_rover_nodes
+	CoopWalkers.farm_walkers = _walkers
 	$WorldView/WorldViewport/World.add_child(_walkers)
 	_kites = KiteView.new()
 	_kites.walkers = _walkers
@@ -3011,7 +3014,7 @@ func _on_soil_tilled(cell: Vector3i) -> void:
 
 
 ## Space on tilled soil: harvest a ready crop, report a growing one, or plant.
-func _on_tilled_cell_used(cell: Vector3i, seed_id: String, offset_steps: int) -> void:
+func _on_tilled_cell_used(cell: Vector3i, seed_id: String, offset_steps: int, shown_cost: int) -> void:
 	if GameState.is_crop_ready(cell):
 		var entry: Dictionary = await FarmCommands.request(&"harvest_crop", [cell])
 		if not is_inside_tree():
@@ -3033,7 +3036,7 @@ func _on_tilled_cell_used(cell: Vector3i, seed_id: String, offset_steps: int) ->
 		if why != "":
 			_hud.push_log(why)
 			return
-		var problem: String = await FarmCommands.request(&"plant_crop", [cell, seed_id, offset_steps])
+		var problem: String = await FarmCommands.request(&"plant_crop", [cell, seed_id, offset_steps, shown_cost])
 		if not is_inside_tree():
 			return
 		if problem.is_empty():
@@ -3146,6 +3149,9 @@ func _build_origin(target: Vector2i, kind: String, rot: int) -> Vector2i:
 
 
 func _update_build_preview() -> void:
+	if _build_carrying and not GameState.structures.has(_build_carry):
+		_build_carrying = false
+		_build_on = false  # A lost move must never turn into a purchase.
 	if _structures_view == null:
 		return
 	if not _build_on:
@@ -3156,8 +3162,6 @@ func _update_build_preview() -> void:
 	var kind: String = _build_kind
 	var rot: int = _build_rot
 	var skip: Vector2i = Structures.NO_ORIGIN
-	if _build_carrying and not GameState.structures.has(_build_carry):
-		_build_carrying = false  # taken down (or moved) by someone else
 	if _build_carrying:
 		kind = _carried_build_kind()
 		skip = _build_carry
@@ -3244,7 +3248,12 @@ func _build_remove_or_repair(event: InputEvent) -> void:
 	if repair:
 		problem = await FarmCommands.request(&"repair_structure", [Vector3i(at.x, 0, at.y)])
 	else:
-		problem = await FarmCommands.request(&"remove_structure", [Vector3i(at.x, 0, at.y)])
+		var origin := Structures.find_origin(at, GameState.structures)
+		if origin == Structures.NO_ORIGIN:
+			problem = "Nothing is built here."
+		else:
+			problem = await FarmCommands.request(&"remove_structure", [Vector3i(at.x, 0, at.y),
+				Vector3i(origin.x, 0, origin.y), GameState.structures[origin].kind])
 	if not is_inside_tree():
 		return
 	if problem != "":
@@ -3260,6 +3269,9 @@ func _carried_build_kind() -> String:
 
 
 func _build_place() -> void:
+	if _build_carrying and not GameState.structures.has(_build_carry):
+		_update_build_preview()
+		return
 	if not _build_stopped():
 		_hud.push_log("BUILD: stop the rover first.")
 		return

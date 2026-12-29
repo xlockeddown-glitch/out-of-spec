@@ -27,7 +27,8 @@ const STILL_MS: int = 1000
 ## 4 m/s, for a late message [PLACEHOLDER]. At once is past the 16 m a dig that
 ## floods the spot sends a walker (the rover's PIT_SEARCH_M).
 const BURST_M: float = 18.0
-const AREA_MAX_MPS: float = 7.0
+## PhobosWalker running on Mars with the fastest meal.
+const AREA_MAX_MPS: float = Walker.SPEED_MPS * Stamina.RUN_MULT * (1.0 + MealBuffs.MAX_MAGNITUDE)
 ## A walk pose may claim this far past speed × the time since the last one.
 ## Anything longer is a snap (a flood, a rescue), not walked distance [PLACEHOLDER].
 const WALK_SLACK_M: float = 0.05
@@ -331,6 +332,8 @@ var _to_correct: Dictionary[String, bool] = {}
 ## Host: until when a cart that has just run flat may still be slowing down.
 ## Only the distance that empties it sets this, so getting off and on earns no more.
 var _cart_flat_until: Dictionary[String, int] = {}
+## The host can check the actual bodies only while its farm scene is open.
+var farm_walkers: FarmWalkers
 var cart_nodes: Dictionary[String, GolfCart] = {}
 
 
@@ -1271,8 +1274,8 @@ func drop_passengers(rover_id: String = "", now: int = Time.get_ticks_msec()) ->
 	for p: String in victims:
 		var rid: String = str(riding[p])
 		var slot: int = seat_index(p)
+		var at: Vector3 = _clear_side_spot(rid, slot, p)
 		riding.erase(p)
-		var at: Vector3 = _clear_side_spot(rid, slot)
 		out[p] = [at.x, at.y, at.z, 0.0, 0.0]
 		_heard_at[p] = now
 		_reach.erase(p)
@@ -1560,8 +1563,8 @@ func _on_rover_place() -> void:
 		for pid: String in dropped:
 			var rid: String = str(away_riders[pid])
 			var slot: int = seat_index(pid)
+			var at: Vector3 = _clear_side_spot(rid, slot, pid)
 			riding.erase(pid)
-			var at: Vector3 = _clear_side_spot(rid, slot)
 			out[pid] = [at.x, at.y, at.z, 0.0, 0.0]
 			_heard_at[pid] = now
 		_broadcast_crew()
@@ -1859,7 +1862,7 @@ func area_moved(area_id: String, at: Vector3, yaw: float, speed_mps: float, now:
 
 
 func area_walked(player_id: String, pose: Array, now: int) -> void:
-	if not is_pose(pose) or absf(pose[4]) > AREA_MAX_MPS:
+	if not is_pose(pose) or absf(pose[4]) > AREA_MAX_MPS + 0.001:  # velocity rounding
 		return
 	var area_id: String = pose[5]
 	if area_id == "" or area_id.begins_with(SIDE_LEFT_TAG):
@@ -2459,7 +2462,14 @@ func _near_rover_id(rover_id: String, at: Vector3) -> bool:
 	return info.here and info.at.origin.distance_to(at) <= (GolfCart.REACH if info.cart else REACH_M)
 
 
-func _clear_side_spot(rover_id: String, slot: int) -> Vector3:
+func _clear_side_spot(rover_id: String, slot: int, passenger: String = "") -> Vector3:
+	# Use the same capsule and ray as a normal hop off, while the seat is still known.
+	if passenger != "" and is_instance_valid(farm_walkers) and farm_walkers.is_inside_tree():
+		var rover := farm_walkers._rover_node(rover_id)
+		if rover != null and rover.is_inside_tree() and not farm.rover_is_away(rover_id):
+			var spot_on_farm := farm_walkers._ground_spot(rover, passenger)
+			if spot_on_farm.is_finite() and _clear_drop(spot_on_farm, []):
+				return spot_on_farm
 	var t: Transform3D = Transform3D.IDENTITY
 	if rover_id.begins_with("cart_") and vehicle(rover_id).here:
 		var side := GolfCart.exit_at(farm, vehicle(rover_id).owner, true)
@@ -2471,21 +2481,26 @@ func _clear_side_spot(rover_id: String, slot: int) -> Vector3:
 	elif farm != null and farm.rover_transforms.has(rover_id):
 		t = farm.parked_rover_transform(rover_id)
 	var yaw: float = t.basis.get_euler().y
+	# With the host elsewhere, use the farm's solid footprints instead.
+	var solids := GolfCart.solids_for(farm)
 	for offset: Vector3 in FarmWalkers.seat_spots(slot) if slot >= 0 else FarmWalkers.spots_for(0):
 		var at: Vector3 = t.origin + offset.rotated(Vector3.UP, yaw)
-		if _on_land(at):
-			at.y = Terrain.height(Vector2(at.x, at.z), farm.dug)
-			return at
-	for radius: float in [2.0, 3.5, 5.0]:
-		for step: int in 8:
-			var angle: float = TAU * float(step) / 8.0
+		if _clear_drop(at, solids):
+			return GolfCart.ground(farm, GolfCart.flat(at))
+	# Keep looking past a boxed-in rover. Try more spots on the wider rings.
+	for ring: int in range(1, Terrain.HALF_M * 2):
+		var radius := 0.5 + 1.5 * ring
+		var steps := maxi(8, ring * 4)
+		for step: int in steps:
+			var angle: float = TAU * float(step) / steps
 			var at := Vector3(t.origin.x + cos(angle) * radius, 0.0, t.origin.z + sin(angle) * radius)
-			if _on_land(at):
-				at.y = Terrain.height(Vector2(at.x, at.z), farm.dug)
-				return at
-	var fallback := Vector3(clampf(t.origin.x, -Terrain.HALF_M, Terrain.HALF_M), 0.0, clampf(t.origin.z, -Terrain.HALF_M, Terrain.HALF_M))
-	fallback.y = Terrain.height(Vector2(fallback.x, fallback.z), farm.dug)
-	return fallback
+			if _clear_drop(at, solids):
+				return GolfCart.ground(farm, GolfCart.flat(at))
+	return GolfCart.ground(farm, GolfCart.flat(t.origin))
+
+
+func _clear_drop(at: Vector3, solids: Array[Rect2]) -> bool:
+	return _on_land(at) and GolfCart.clear(farm, "", Transform3D(Basis.IDENTITY, at), solids, true)
 
 
 func _broadcast_crew() -> void:
