@@ -220,6 +220,7 @@ func _together(bench: Bench, own: int = Pads.NOBODY) -> String:
 		if bench.line.get_status() == StreamPeerTCP.STATUS_CONNECTED:
 			break
 		OS.delay_msec(2)
+	bench.line.set_no_delay(true)
 	_tell(bench, { "say": "hello", "word": TwoScreensScript.value_of(args, "--line-word=") })
 	bench.session.player_joined.emit("player_2")
 	_turn(bench)
@@ -242,6 +243,7 @@ func _on_line(bench: Bench) -> String:
 		bench.copy._process(0.0)
 		if bench.line == null and bench.server.is_connection_available():
 			bench.line = bench.server.take_connection()
+			bench.line.set_no_delay(true)
 			break
 		OS.delay_msec(2)
 	if bench.line == null:
