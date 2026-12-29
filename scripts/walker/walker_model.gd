@@ -1238,7 +1238,7 @@ func _bath_pose(play: Dictionary) -> void:
 
 func _gather_pose(play: Dictionary, delta: float = 0.0) -> void:
 	var cheer: bool = play.phase == "cheer"
-	var kneel: bool = play.find.has("egg") or play.find.has("rabbit")
+	var kneel: bool = play.find.has("egg") or play.find.has("rabbit") or play.find.has("tortoise")
 	var lift: bool = (cheer or play.phase == "pick") and not kneel and not play.find.has("asterisk") and not play.find.has("radio") and not play.find.has("wash") and not play.find.has("wobble") and not play.find.has("puff")
 	if not is_same(_gather, play):
 		_drop_find()

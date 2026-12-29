@@ -192,6 +192,7 @@ func test_guest_sees_knock_stones_once_per_change() -> String:
 		host.grit_sieve = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 3] } }
 		host.say_again_chet = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 3] } }
 		host.rabbit_crossings = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [1, 3] } }
+		host.tortoise_days = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 2] } }
 		host.dew_trays = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [1, 3] } }
 		host.pollen_puffs = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [1, 3] } }
 		host.bot_baths = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0] } }
@@ -220,6 +221,8 @@ func test_guest_sees_knock_stones_once_per_change() -> String:
 				return "Guest needs both calls and one signal after update %d." % (i + 1)
 			if guest.rabbit_crossings != host.rabbit_crossings or counts.get("rabbit_crossings_changed", 0) != 1:
 				return "Guest needs both crossings and one signal after update %d." % (i + 1)
+			if guest.tortoise_days != host.tortoise_days or counts.get("tortoise_days_changed", 0) != 1:
+				return "Guest needs both tortoises and one signal after update %d." % (i + 1)
 			if guest.dew_trays != host.dew_trays or counts.get("dew_trays_changed", 0) != 1:
 				return "Guest needs both bottles and one signal after update %d." % (i + 1)
 			if guest.pollen_puffs != host.pollen_puffs or counts.get("pollen_puffs_changed", 0) != 1:

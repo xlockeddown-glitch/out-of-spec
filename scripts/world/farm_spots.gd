@@ -4,7 +4,7 @@ extends RefCounted
 ## comes from the seed and the day, so the host and a guest deal alike.
 
 ## A game may only ask about the games named before it.
-const ORDER: Array[StringName] = [&"frost", &"core", &"asterisk", &"dew", &"grit", &"rabbit", &"radio"]
+const ORDER: Array[StringName] = [&"frost", &"core", &"asterisk", &"dew", &"grit", &"rabbit", &"radio", &"tortoise"]
 ## Far enough apart that two prompts never share a player.
 const APART_M := 4.0
 
@@ -110,19 +110,21 @@ static func before(who: StringName, world: int, day: int) -> Array[Vector2]:
 			&"dew": out.append_array(DewTrays.spots(world, day))
 			&"grit": out.append_array(GritSieve.spots(world, day))
 			&"rabbit": out.append_array(RabbitCrossing.spots(world, day))
+			&"radio": out.append_array(SayAgainChet.spots(world, day))
 	return out
 
 
 ## Deal up to `want` of `deck`, `gap` apart and off the earlier games' spots.
-## A crowded day lets the spares stand closer to each other.
-static func deal(who: StringName, world: int, day: int, deck: Array, want: int, gap: float, tight := APART_M) -> Array[Vector2]:
+## A crowded day lets the spares stand closer to each other. A costly test of a
+## place goes in `fits`, so only the places asked about are measured.
+static func deal(who: StringName, world: int, day: int, deck: Array, want: int, gap: float, tight := APART_M, fits := Callable()) -> Array[Vector2]:
 	var others := before(who, world, day)
 	var out: Array[Vector2] = []
 	for own: float in [gap, tight]:
 		for at: Vector2 in deck:
 			if out.size() >= want:
 				return out
-			if not near(out, at, own) and not near(others, at, APART_M):
+			if not near(out, at, own) and not near(others, at, APART_M) and (not fits.is_valid() or fits.call(at)):
 				out.append(at)
 	return out
 

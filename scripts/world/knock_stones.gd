@@ -109,7 +109,7 @@ static func pose(walkers: Node, who: String, id: String, phase: String, mode: in
 	queue_pose(walkers, who, phase, mode, {"at": Forage._candidate(id.to_int() / 10, 0, false), "knock": id.to_int() % 10})
 
 static func prize(find: Dictionary) -> bool:
-	return find.has("knock") or find.has("mug") or find.has("egg") or find.has("core") or find.has("frost") or find.has("puff") or find.has("wash") or find.has("dew") or find.has("pollen") or find.has("radio") or find.has("grit") or find.has("display") or find.has("asterisk") or find.has("rabbit")
+	return find.has("knock") or find.has("mug") or find.has("egg") or find.has("core") or find.has("frost") or find.has("puff") or find.has("wash") or find.has("dew") or find.has("pollen") or find.has("radio") or find.has("grit") or find.has("display") or find.has("asterisk") or find.has("rabbit") or find.has("tortoise")
 
 
 
@@ -119,6 +119,8 @@ static func queue_pose(walkers: Node, who: String, phase: String, mode: int, fin
 	var held: Dictionary = walkers.gathering.get(who, {})
 	var play := {"phase": phase, "mode": mode, "start": Time.get_ticks_msec(), "ms": 3100 if phase == "cheer" else 190000,
 		"find": find}
+	if find.has("tortoise") and phase == "aim":
+		play.ms = TortoiseSun.WAIT * 1000
 	# Hold each prize through the lift and another 2.3 seconds. A tap can be superseded.
 	while held.get("phase") == "cheer" and prize(held.find):
 		if held.get("next", {}).get("phase") != "cheer":
