@@ -108,6 +108,8 @@ var offered: Array[StringName] = []
 var sender: Callable
 ## A job row names the offer shown when this menu opened.
 var pick_job: Callable
+## The farm shares the stone key with Build Mode.
+var build_label: Callable
 ## A scene supplies its offers, a check of a particular offer and its normal handler.
 var nearby: Callable
 var check_here: Callable
@@ -221,7 +223,8 @@ func rows() -> Array[Dictionary]:
 		if heading == ROVER_HEADING and group.is_empty() and offered.has(&"get_out_in"):
 			group.append({ "action": &"get_out_in", "label": "Get out of the rover, or back in" })
 		if offered.has(entry["action"]):
-			group.append(entry)
+			var label: String = build_label.call() if entry.action == &"place_stone" and build_label.is_valid() else ""
+			group.append(entry.merged({"label": label}, true) if label != "" else entry)
 	groups[heading].append({ "action": MESSAGES, "label": MessagesUI.TITLE })
 	groups[heading].append({ "action": FARM_MAP, "label": FarmMapUI.TITLE })
 	groups[heading].append({ "action": AUDIT_REPORT, "label": AuditReportUI.TITLE })
@@ -524,7 +527,7 @@ func _name_keys() -> void:
 		cancel = Controls.key_label(&"ui_cancel")
 	_hint.text = "%s picks, %s closes." % [pick, cancel]
 	if offered.has(&"buy_1"):
-		var change: String = "RS left or right" if _pad_keys else "1 to 6 or wheel"
+		var change: String = "RS left or right" if _pad_keys else FarmToolbar.pick_hint(1, 6, " or ")
 		var use: String = Controls.pad_label(&"interact") if _pad_keys else Controls.key_label(&"interact")
 		_hint.text += "  Farm tools: %s to pick, %s to use." % [change, use]
 	if _teach_here and _pad_keys:

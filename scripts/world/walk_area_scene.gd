@@ -153,6 +153,8 @@ var _running: bool = false
 var _doze_note: Dictionary = {}
 ## The note of a night that has ended with the car at the top: its picture waits for a free screen.
 var _ride_due: Dictionary = {}
+var _riding: bool = false
+var _save_warning: String = ""
 const HINT_MOVE_M: float = 0.05
 const HINT_EVERY_S: float = 0.1
 var _hint_cache: Dictionary = {}
@@ -244,6 +246,7 @@ func _ready() -> void:
 		if area.id == ElevatorRooms.CAR_ID:
 			FarmCommands.answered.connect(_bed_answer)
 	_build_hud()
+	SaveGame.save_failed.connect(_save_failed)
 	if area.id == WhiteWalk.ID:
 		_air = WhiteAir.new()
 		_air.build(self)
@@ -2110,6 +2113,19 @@ func _bed_answer(action: StringName, _args: Array, answer: Variant) -> void:
 
 func clear_doze_note() -> void:
 	_doze_note = {}
+	_show_save_warning()
+
+
+## The deferred dawn save can fail either side of the frame that opens the ride.
+func _save_failed(text: String) -> void:
+	_save_warning = text
+	_show_save_warning()
+
+
+func _show_save_warning() -> void:
+	if _save_warning != "" and _doze_note.is_empty() and _ride_due.is_empty() and not _riding:
+		_toast(_save_warning)
+		_save_warning = ""
 
 
 func _asleep_in_car() -> bool:
@@ -2157,7 +2173,11 @@ func _open_ride() -> void:
 		return
 	var note: Dictionary = _ride_due
 	_ride_due = {}
-	ElevatorRideUI.open_over(self, float(note.height), note.stage == "counted")
+	_riding = true
+	var ride := ElevatorRideUI.open_over(self, float(note.height), note.stage == "counted")
+	ride.tree_exited.connect(func() -> void:
+		_riding = false
+		_show_save_warning())
 
 
 func _use_elevator(station: String) -> void:

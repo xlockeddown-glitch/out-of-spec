@@ -104,7 +104,7 @@ func _process(_delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not visible or PlaytestNotes.is_typing():
+	if not visible or Controls.for_notes(event):
 		return
 	get_viewport().set_input_as_handled()
 	if event.is_action_pressed(&"ui_cancel") or event.is_action_pressed(&"ui_accept") or (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed):

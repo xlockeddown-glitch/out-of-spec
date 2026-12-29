@@ -452,3 +452,5 @@ static func _change_to(kind: Kind, changes: Dictionary) -> void:
 		for event: InputEvent in _events_with(action, _changes[Kind.KEY], _changes[Kind.PAD]):
 			InputMap.action_add_event(action, event)
 	Pads.refresh()
+	if kind == Kind.KEY and not touched.is_empty():
+		GameSettings.bus().keys_changed.emit()

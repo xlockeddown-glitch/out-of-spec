@@ -223,6 +223,35 @@ func test_walking_opens_the_page() -> String:
 			_problems.append("There should be a key to walk with."))
 
 
+func test_writing_a_note_keeps_chet_still() -> String:
+	return await _run(func() -> void:
+		await _press("start")
+		var before: Array = [Pads.active, Pads.claimed, Pads.list, Controls.last_device]
+		Pads.active = true
+		Pads.claimed = 0
+		Pads.list = func() -> Array[int]: return [0]
+		var stick := InputEventJoypadMotion.new()
+		stick.axis = JOY_AXIS_LEFT_X
+		stick.axis_value = 0.9
+		Input.parse_input_event(stick)
+		Input.flush_buffered_events()
+		_screen._process(0.1)
+		var walked: bool = _screen._room.steer.x > 0.0
+		PlaytestNotes._open()
+		_screen._process(0.1)
+		if not walked or _screen._room.steer != Vector2.ZERO:
+			_problems.append("A note should stop Chet even while the stick is held.")
+		stick.axis_value = 0.0
+		Input.parse_input_event(stick)
+		Input.flush_buffered_events()
+		PlaytestNotes._close(false)
+		PlaytestNotes._closing = false
+		Pads.active = before[0]
+		Pads.claimed = before[1]
+		Pads.list = before[2]
+		Controls.last_device = before[3])
+
+
 func test_the_radio_leads_to_the_hut() -> String:
 	return await _run(func() -> void:
 		_screen.free()

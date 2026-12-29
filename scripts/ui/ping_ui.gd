@@ -156,7 +156,7 @@ func _process(delta: float) -> void:
 		close()
 		return
 	if _marking and not _busy:
-		var way := Input.get_vector(&"ui_left", &"ui_right", &"ui_up", &"ui_down")
+		var way := Vector2.ZERO if PlaytestNotes.is_typing() else Input.get_vector(&"ui_left", &"ui_right", &"ui_up", &"ui_down")
 		_held = _held + delta if way != Vector2.ZERO else 0.0
 		if _held > HOLD_S:
 			_move_cross(way * HELD_M_PER_S * delta)
@@ -379,7 +379,7 @@ func _ask(request: Callable) -> void:
 # --- Keys and pad -----------------------------------------------------------------
 
 func _input(event: InputEvent) -> void:
-	if not (event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion or event is InputEventAction):
+	if not Controls.panel_input(event):
 		return
 	get_viewport().set_input_as_handled()
 	if _closing:

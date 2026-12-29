@@ -246,7 +246,7 @@ func _process(delta: float) -> void:
 	var text: String = HINT % [Controls.prompt(&"ui_up"), Controls.prompt(&"ui_down"), Controls.prompt(&"ui_cancel")]
 	if _hint.text != text:
 		_hint.text = text
-	var axis: float = 0.0 if _closing else Input.get_axis(&"ui_up", &"ui_down")
+	var axis: float = 0.0 if _closing or PlaytestNotes.is_typing() else Input.get_axis(&"ui_up", &"ui_down")
 	_held_s = 0.0 if is_zero_approx(axis) else _held_s + delta
 	if _held_s > HOLD_S:
 		_scroll.scroll_vertical += roundi(axis * SPEED * delta)
@@ -254,9 +254,7 @@ func _process(delta: float) -> void:
 
 ## Every key and pad press stays on the page.
 func _input(event: InputEvent) -> void:
-	if not (event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion or event is InputEventAction):
-		return
-	if PlaytestNotes.is_typing():
+	if not Controls.panel_input(event):
 		return
 	get_viewport().set_input_as_handled()
 	if _closing:

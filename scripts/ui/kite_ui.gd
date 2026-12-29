@@ -5,7 +5,7 @@ var view: View
 var host := Control.new()
 var picker: FieldPanel
 var stops: Array[Button] = []
-var pushed: Dictionary[int, int] = {}
+var pushed: Dictionary[int, bool] = {}
 var left: Button
 var right: Button
 var info: Label
@@ -20,6 +20,10 @@ func _ready() -> void:
 	layer = 90
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	who = GameState.local_player_id
+	var held: Vector2 = Pads.left_stick()
+	for axis: JoyAxis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
+		if absf(held[axis]) >= DialUI.STICK_REST:
+			pushed[axis] = true
 	host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(host)
 	host.add_to_group(QuestsUI.MODAL_GROUP)
@@ -99,6 +103,8 @@ func _draw_meter() -> void:
 		meter.draw_colored_polygon([tip, tip + back + Vector2.UP * 10, tip + back + Vector2.DOWN * 10], View.MILK)
 
 func lean() -> float:
+	if PlaytestNotes.is_typing():
+		return 0.0
 	if left.button_pressed or right.button_pressed:
 		return float(right.button_pressed) - float(left.button_pressed)
 	var move: float = Input.get_axis(&"rover_steer_left", &"rover_steer_right")
@@ -133,7 +139,7 @@ func _process(_delta: float) -> void:
 		FarmCommands.request(&"steer_kite", [roundi(f.side * 100), roundi(f.height)])
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventMouse:
+	if Controls.for_notes(event) or event is InputEventMouse:
 		return
 	get_viewport().set_input_as_handled()
 	if event.is_action_pressed(&"ui_cancel"):
@@ -141,12 +147,11 @@ func _input(event: InputEvent) -> void:
 	if view.flight != null or busy:
 		return
 	if event is InputEventJoypadMotion:
-		var last: int = pushed.get(event.axis, 0)
 		if absf(event.axis_value) < DialUI.STICK_REST:
-			pushed[event.axis] = 0
-		if absf(event.axis_value) < DialUI.STICK_PUSH or last == signf(event.axis_value):
+			pushed.erase(event.axis)
+		if absf(event.axis_value) < DialUI.STICK_PUSH or pushed.has(event.axis):
 			return
-		pushed[event.axis] = int(signf(event.axis_value))
+		pushed[event.axis] = true
 	var index: int = PadPlace.button_index(stops, get_viewport().gui_get_focus_owner())
 	if event.is_action_pressed(&"ui_accept") and index >= 0:
 		stops[index].pressed.emit()

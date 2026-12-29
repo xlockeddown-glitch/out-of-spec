@@ -70,7 +70,7 @@ func _refresh() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventMouse or PlaytestNotes.is_typing():
+	if event is InputEventMouse or Controls.for_notes(event):
 		return
 	get_viewport().set_input_as_handled()
 	if _closing:

@@ -178,6 +178,8 @@ func _build() -> void:
 	_address.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_address.add_theme_font_size_override(&"font_size", FONT_TEXT)
 	_address.text_submitted.connect(_on_join.unbind(1))
+	# The editor can take Esc before it reaches unhandled input.
+	_address.gui_input.connect(_unhandled_input)
 	_join_buttons.add_child(_address)
 	_button(_join_buttons, "JOIN", _on_join)
 	_join_button = _join_buttons.get_child(1) as Button
@@ -334,14 +336,23 @@ func _on_together_chosen() -> void:
 		_start_new()
 
 
-## Esc and the pad's B leave the settings, and Esc the choice of controllers.
+## Esc and the pad's B take the same way back as the page's button.
 func _unhandled_input(event: InputEvent) -> void:
-	if _together_buttons.visible and event.is_action_pressed(&"ui_cancel"):
-		get_viewport().set_input_as_handled()
+	if not event.is_action_pressed(&"ui_cancel"):
+		return
+	if _together_buttons.visible:
 		_on_together_back()
-	if _settings_box.visible and event.is_action_pressed(&"ui_cancel"):
-		get_viewport().set_input_as_handled()
+	elif _settings_box.visible:
 		_on_settings_back()
+	elif _rejoin_buttons.visible:
+		_on_stop_rejoin()
+	elif _confirm_buttons.visible:
+		_show_main()
+	elif _join_buttons.visible:
+		_on_join_back()
+	else:
+		return
+	get_viewport().set_input_as_handled()
 
 
 func _show_join() -> void:
