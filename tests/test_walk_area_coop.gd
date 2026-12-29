@@ -660,3 +660,67 @@ func test_the_host_refuses_a_ladder_before_the_bridge_is_crossed() -> String:
 	if str(answer) == "" or host.commands.state.walk_area_state(area.id).solved.has("ladder"):
 		return _end_with("A walker at the start cannot let the far ladder down: %s" % [answer])
 	return _end_with("")
+
+
+func test_pacing_in_an_area_counts_only_what_time_allows() -> String:
+	var mine := _walkers(_host())
+	var area := WalkArea.get_area(MineCrawl.ID)
+	var start := area.cell_to_world(area.spawn_cell)
+	mine.enter_area(GUEST_ID, area.id, [start.x, start.y, start.z, 0.0, 2.0])
+	mine._area_at[GUEST_ID] = 1000
+	# A metre back and forth twenty times a second, for five seconds, saying 2 m/s.
+	for step: int in 100:
+		var at: Vector3 = start + Vector3.RIGHT if step % 2 == 0 else start
+		mine.area_walked(GUEST_ID, [at.x, at.y, at.z, 0.0, 2.0, area.id], 1050 + step * 50)
+	var walked: float = float(mine.farm._walk_m_left.get(GUEST_ID, 0.0))
+	if mine.farm.skill_xp("stamina", GUEST_ID) != 0 or walked <= 0.0 or walked > 16.0:
+		return _end_with("Five seconds at 2 m/s counted %.1f m and %d XP." % [walked, mine.farm.skill_xp("stamina", GUEST_ID)])
+	return _end_with("")
+
+
+func test_steps_that_bunch_after_a_late_one_count_in_full() -> String:
+	var mine := _walkers(_host())
+	var area := WalkArea.get_area(MineCrawl.ID)
+	var start := area.cell_to_world(area.spawn_cell)
+	mine.enter_area(GUEST_ID, area.id, [start.x, start.y, start.z, 0.0, 2.0])
+	mine._area_at[GUEST_ID] = 1000
+	# 0.2 m a message at 2 m/s: the first is late, the next three arrive all but together.
+	var times: Array[int] = [1400, 1401, 1402, 1403]
+	for step: int in times.size():
+		var at: Vector3 = start + Vector3.RIGHT * 0.2 * (step + 1)
+		mine.area_walked(GUEST_ID, [at.x, at.y, at.z, 0.0, 2.0, area.id], times[step])
+	var walked: float = float(mine.farm._walk_m_left.get(GUEST_ID, 0.0))
+	if absf(walked - 0.8) > 0.02:
+		return _end_with("0.8 m walked counted %.2f m." % walked)
+	return _end_with("")
+
+
+func test_messages_with_no_time_between_them_bank_nothing() -> String:
+	var mine := _walkers(_host())
+	var area := WalkArea.get_area(MineCrawl.ID)
+	var start := area.cell_to_world(area.spawn_cell)
+	mine.enter_area(GUEST_ID, area.id, [start.x, start.y, start.z, 0.0, 2.0])
+	mine._area_at[GUEST_ID] = 1000
+	# Standing still, claiming 2 m/s, all in one instant.
+	for step: int in 40:
+		mine.area_walked(GUEST_ID, [start.x, start.y, start.z, 0.0, 2.0, area.id], 1000)
+	var spare: float = float(mine._walk_spare.get(GUEST_ID, 0.0))
+	if spare > 0.001:
+		return _end_with("The tolerance was banked: %.2f m." % spare)
+	return _end_with("")
+
+
+func test_a_reset_in_a_falls_area_discards_the_walk_bank() -> String:
+	var mine := _walkers(_host())
+	var area := WalkArea.get_area(AquiferCrawl.ID)
+	var spawn := area.cell_to_world(area.spawn_cell)
+	var away: Vector3 = spawn + Vector3.RIGHT * 4.0
+	mine.enter_area(GUEST_ID, area.id, [away.x, away.y, away.z, 0.0, 2.0])
+	mine._area_at[GUEST_ID] = 1000
+	mine._walk_spare[GUEST_ID] = 4.0
+	mine.area_walked(GUEST_ID, [spawn.x, spawn.y, spawn.z, 0.0, 2.0, area.id], 11000)
+	if mine.spot(mine.in_area[GUEST_ID].pose).distance_to(spawn) > 0.01:
+		return _end_with("The return to the spawn was refused.")
+	if mine._walk_spare.has(GUEST_ID):
+		return _end_with("The bank survived the reset.")
+	return _end_with("")

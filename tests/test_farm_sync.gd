@@ -414,6 +414,24 @@ func test_a_guest_keeps_its_own_planting_choices() -> String:
 		return problem)
 
 
+func test_a_part_leaves_a_guest_its_own_planting_choices() -> String:
+	return _as_guest(func(host: GameStateScript, guest: GameStateScript, bytes: PackedByteArray) -> String:
+		var problem: String = FarmSync.join(bytes, guest)
+		guest.seed_crop_id = "mine"
+		guest.planting_offset_steps = -3
+		var marks: Dictionary = FarmSync.marks_of(FarmSync.snapshot(host))
+		host.seed_crop_id = "hosts"
+		host.planting_offset_steps = 2
+		host.credits += 5
+		var taken: Dictionary = FarmSync.snapshot(host)
+		problem += FarmSync.update_part(FarmSync.part(taken, FarmSync.marks_of(taken), marks, [], host), guest)
+		if problem == "" and guest.credits != host.credits:
+			return "The part must have reached the guest."
+		if problem == "" and (guest.seed_crop_id != "mine" or guest.planting_offset_steps != -3):
+			return "A part must leave the guest's own choices: %s %d" % [guest.seed_crop_id, guest.planting_offset_steps]
+		return problem)
+
+
 func test_bad_bytes_change_nothing() -> String:
 	return _as_guest(func(host: GameStateScript, guest: GameStateScript, bytes: PackedByteArray) -> String:
 		var whole: Dictionary = { "clock": FarmSync.clock(), "farm": host.farm_to_dict() }

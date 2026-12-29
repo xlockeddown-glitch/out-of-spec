@@ -1472,6 +1472,9 @@ var player_places: Dictionary = {}
 ## entry for the console. They reserve the rover but do not count for recall.
 ## Cleared on arrival report, player_left, farm_loaded, and day change. Not saved.
 var _in_transit: Dictionary = {}
+## Player -> when the door let them into the dome (ticks ms). Dawn drops the transit but not this.
+var _dome_granted: Dictionary = {}
+const DOME_GRANT_MS: int = 60000
 const AIRLOCK_NO_ROVER: String = "The rover is not in that zone."  # [PLACEHOLDER]
 const HOST_PLAYER_ID: String = "player_1"
 const ROVER: String = "rover_1"
@@ -2465,7 +2468,7 @@ const NOT_SAVED: Array[String] = [
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
 	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_left_below", "_campers", "_car_sleepers", "_tea_company", "_cold_kept", "_air_stay", "_dose_carried", "_cold_opened_in", "_belt_miss_at", "_route_waits", "belt_clock",
-	"rover_in_tunnels", "player_places", "_in_transit", "settle_due", "zone_heat_trip", "_vent_pass", "_vent_pass_vents", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
+	"rover_in_tunnels", "player_places", "_in_transit", "_dome_granted", "settle_due", "zone_heat_trip", "_vent_pass", "_vent_pass_vents", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
 	"_tractor_walked_m", "_tractor_start",
 	"_truck_people", "_truck_vehicles", "_npc_vehicles", "_npc_people", "_talks", "_last_talk", "_talk_times", "_prompts", "_npc_scan_in", "_npc_detours", "_npc_detour_dirty", "_npc_detour_key", "_npc_detour_revision",
 	"_vent_spider_told_day", "corners_told_day",
@@ -3606,6 +3609,7 @@ func restore_checked_farm(data: Dictionary) -> void:
 	_map_choice = ""
 	_tank_refused = 0
 	_in_transit.clear()
+	_dome_granted.clear()
 	var cold_left: Array = _cold_left_with()
 	_prune_cold()
 	_cold_kept.clear()
@@ -4183,7 +4187,61 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 			or owner_of_rover(carrier) not in players_present()):
 		marmalade_state.drum_at = "pad"
 		marmalade_state.last = "sealed"
+	if not part and not FarmCommands.guest:
+		_repair_loaded_values()
 	_putting_farm = false
+
+
+## A loaded save can hold values play never writes: put each back in range. An honest
+## save comes through unchanged.
+func _repair_loaded_values() -> void:
+	# Nobody is at the bench after a load.
+	for job: Dictionary in active_jobs:
+		job.erase("at_bench")
+	# A unit naming a standard the data no longer has goes back to the data's own.
+	for id: String in all_unit_ids():
+		var unit: DriftingSensor = get_sensor(id)
+		if unit.calibrated_by != "" and get_sensor(unit.calibrated_by) == null:
+			unit.calibrated_by = DriftingSensor.from_config(id).calibrated_by
+	# A lab being grown is always grown by one size.
+	if lab_build.get("kind", "") == "grow":
+		lab_build["size"] = mini(lab_size + 1, maxi(lab_sizes().size() - 1, 0))
+	# A fronted seed is never owed backwards.
+	for entries: Array in [harvest_bin, plantings.values()]:
+		for entry: Dictionary in entries:
+			if entry.has("advance"):
+				entry["advance"] = maxi(0, int(entry["advance"]))
+	# Whatever is away at OIRM is a standard on its open trip. Chet's crate is left to his own check.
+	var crate_out: String = str(ChetErrands.state_of(self).get("out", ""))
+	var due: Dictionary = {}  # standard -> the return day of its latest trip
+	for trip: Dictionary in oirm_trips:
+		if not is_sample_oirm_trip(trip):
+			due[str(trip.get("standard_id", ""))] = int(trip.get("return_day", 0))
+	for id: Variant in at_oirm.keys():
+		if str(id) == crate_out:
+			continue
+		# A trip that has ended was closed on the day it came back, not the day now waited for.
+		# A certificate from that day or later says it is home, whatever the day waited for.
+		var standard: DriftingSensor = get_sensor(str(id))
+		var certified: int = int(certificates.get(str(id), {}).get("day", -1))
+		if standard == null or standard.role != "standard" or int(due.get(str(id), -1)) != int(at_oirm[id]) or certified >= int(at_oirm[id]):
+			at_oirm.erase(id)
+	# Every listed spool is one of the spools in stock.
+	optical_silk_spools = maxi(0, optical_silk_spools)
+	if _spool_species.size() > optical_silk_spools:
+		_spool_species.resize(optical_silk_spools)
+		_spool_damaged.resize(mini(_spool_damaged.size(), optical_silk_spools))
+	# The main tank's stage follows its progress, as the side tanks' must.
+	molt_progress = clampf(molt_progress, 0.0, 1.0)
+	molt_stage = _molt_stage_at(molt_progress)
+	# No more gifts wait than the dawns ever leave.
+	var gift_days: int = maxi(1, int(animal_trust_rule("gift_cap_days", 3.0)))
+	for group_id: Variant in animal_groups:
+		var group: Variant = animal_groups[group_id]
+		if group is Dictionary and group.has("gifts"):
+			var most: int = maxi(1, int(animal_group(str(group_id)).get("gift_count", 1))) * gift_days
+			var gifts: Variant = group["gifts"]
+			group["gifts"] = clampi(int(gifts), 0, most) if gifts is int or gifts is float else 0
 
 
 func get_sensor(instrument_id: String) -> DriftingSensor:
@@ -10549,6 +10607,10 @@ func _send_to_oirm(standard_id: String, chet: bool) -> Dictionary:
 func _receive_oirm_returns(day: int) -> void:
 	for id: Variant in at_oirm.keys():
 		if int(at_oirm[id]) <= day:
+			var sensor: DriftingSensor = get_sensor(str(id))
+			if sensor == null or sensor.role != "standard":
+				at_oirm.erase(id)  # Only a standard goes to OIRM: nothing else comes back certified.
+				continue
 			oirm_calibrate(str(id), day)
 	ChetErrands.landed(self, day)
 	_receive_ice_core_returns(day)
@@ -11367,7 +11429,7 @@ func use_airlock(place: String, player_id: String = "") -> String:
 	if shuttle_trips.has(who) and Shuttle.is_away_place(place_of(who)):
 		return Shuttle.text("home_by_console_text")
 	if place == ZonePresence.DOME and place_of(who) == ZonePresence.FARM:
-		var slack: float = CoopWalkers.AREA_SLACK_M if who != local_player_id else 0.0
+		var slack: float = CoopWalkers.AREA_SLACK_M + CoopWalkers.LAG_SLACK_M if who != local_player_id else 0.0
 		var door: Dictionary = dome_door_check(who, slack)
 		if not bool(door.ok):
 			return str(door.line)
@@ -11391,6 +11453,10 @@ func use_airlock(place: String, player_id: String = "") -> String:
 			if gate != "":
 				return gate
 	_in_transit[who] = [place, depth]
+	if place == ZonePresence.DOME and place_of(who) == ZonePresence.FARM:
+		_dome_granted[who] = Time.get_ticks_msec()
+	else:
+		_dome_granted.erase(who)
 	return ""
 
 
@@ -11404,6 +11470,7 @@ func in_transit_of(player_id: String) -> Array:
 func cancel_transit(player_id: String) -> void:
 	var transit: Array = _in_transit.get(player_id, [])
 	_in_transit.erase(player_id)
+	_dome_granted.erase(player_id)
 	if not transit.is_empty() and transit[0] == ZonePresence.DOME and place_of(player_id) == ZonePresence.FARM:
 		dome_on_foot.erase(player_id)
 	if not transit.is_empty() and transit[0] == rover_zone and not rover_lent and _nobody_on_the_trip():
@@ -11457,9 +11524,17 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 	if not transit.is_empty() and transit[0] != place and place_of(player_id) == place and depth_of(player_id) == depth:
 		cancel_transit(player_id)
 		return ""
+	# A guest goes in off the farm by the door: a report alone moves nobody there.
+	if place == ZonePresence.DOME and player_id != local_player_id and place_of(player_id) == ZonePresence.FARM \
+			and (transit.is_empty() or transit[0] != place) \
+			and Time.get_ticks_msec() - int(_dome_granted.get(player_id, -DOME_GRANT_MS)) >= DOME_GRANT_MS:
+		var door: Dictionary = dome_door_check(player_id, CoopWalkers.AREA_SLACK_M + CoopWalkers.LAG_SLACK_M)
+		if not bool(door.ok):
+			return str(door.line)
 	var transit_in_zone := not transit.is_empty() and str(transit[0]) == rover_zone
 	var on_trip: bool = rover_zone != "" and (_trip_players.has(player_id) or transit_in_zone or (player_places.has(player_id) and place_of(player_id) == rover_zone))
 	_in_transit.erase(player_id)
+	_dome_granted.erase(player_id)
 	# A teammate can move the rover during the fade. Credit the reported depth below
 	# with the same check as for everyone else on the trip.
 	if transit.size() == 3 and transit[0] == place and transit[2] == "console":
@@ -11828,6 +11903,7 @@ func forget_place(player_id: String) -> void:
 	if was != ZonePresence.DOME and (was != "" or transit_place == ZonePresence.DOME):
 		dome_on_foot.erase(player_id)
 	_in_transit.erase(player_id)
+	_dome_granted.erase(player_id)
 	_belt_miss_at.erase(player_id)
 	var keep_haul: bool = _haul_row_stays(player_id)
 	if not keep_haul and _debris_judged.erase(player_id):
@@ -11889,6 +11965,7 @@ func clear_other_places() -> void:
 		others = others or who != local_player_id
 	player_places.clear()
 	_in_transit.clear()
+	_dome_granted.clear()
 	if not FarmCommands.guest:
 		var staying: Dictionary = {}
 		for who: Variant in shuttle_trips:

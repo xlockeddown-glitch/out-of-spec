@@ -269,6 +269,9 @@ func test_cells_and_names_arrive() -> String:
 	host_farm.park_rover(host_farm.rover_for("player_2"), Transform3D(Basis.IDENTITY, Vector3((cell.x + 0.5) * Terrain.CELL_M, 0.05, (cell.z + 0.5) * Terrain.CELL_M)))
 	var tilled: Array = _request(guest, &"till", [cell])
 	_until(func() -> bool: return not tilled.is_empty())
+	# The guest drives over to the fissure before drilling it.
+	var fissure: Vector2 = OreFissure.SPOTS[0]
+	host_farm.park_rover(host_farm.rover_for("player_2"), Transform3D(Basis.IDENTITY, Vector3(fissure.x, 0.05, fissure.y)))
 	var ore: int = host_farm.crystal_ore
 	var mined: Array = _request(guest, &"mine_fissure", [&"FissureA"])
 	_until(func() -> bool: return not mined.is_empty())

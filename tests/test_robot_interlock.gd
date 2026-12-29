@@ -180,3 +180,35 @@ func _check_wear(gs: GameStateScript) -> String:
 	if not _is_at(gs, CELL, _target(gs) + 0.08) or gs.get_sensor(GRIP).error != 0.0 or gs.get_sensor(TANK).error == 0.0:
 		return "The job wears the encoder, tank and probe, and not the grip."
 	return "" if gs.is_robot_holding(ROBOT) and gs.robots[ROBOT]["holding"] else "The job that takes it out of tolerance is its last."
+
+
+func test_arming_by_hand_keeps_the_override_in_the_log() -> String:
+	return _run(_check_arming_by_hand)
+
+
+func _check_arming_by_hand(gs: GameStateScript) -> String:
+	gs.audit_grace_used = true
+	for id: String in gs.unit_ids() + gs.standard_ids():
+		gs.get_sensor(id).error = 0.0
+		gs.get_sensor(id).cal_due_day = 1000
+	gs.get_sensor(PROBE).error = 5.0
+	gs.set_interlock_override(ROBOT, true, "player_2")
+	if gs.set_interlock_override(ROBOT, false, "player_2") != "" or gs.is_interlock_overridden(ROBOT):
+		return "The interlock can be armed again by hand."
+	gs.get_sensor(PROBE).error = 0.0
+	var copy: GameStateScript = GameStateScript.new()
+	copy.build_registry()
+	var problem: String = copy.farm_from_dict(gs.farm_to_dict())
+	if problem == "" and copy.robots[ROBOT].get("override_by", "") != "player_2":
+		problem = "The save must keep who overrode it: %s" % [copy.robots[ROBOT]]
+	var credits: int = copy.credits
+	if problem == "":
+		copy._run_audit(10)
+		if copy.credits != credits - AuditEngine.interlock_fine() or copy.audit_log.back()["passed"]:
+			problem = "Arming again must not erase the fine, took %d." % (credits - copy.credits)
+	if problem == "":
+		copy._run_audit(15)
+		if not copy.audit_log.back()["passed"]:
+			problem = "It is fined once."
+	copy.free()
+	return problem

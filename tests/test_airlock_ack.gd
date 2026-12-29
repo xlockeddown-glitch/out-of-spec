@@ -569,3 +569,132 @@ func test_loopback_coop_airlock_ack_and_disconnect_cleanup() -> String:
 	CoopSession.players.assign(held_players)
 	GameClock.elapsed_days = held_clock
 	return _finish("\n".join(problems))
+
+
+func test_a_guest_cannot_report_the_dome_from_across_the_farm() -> String:
+	var gs: GameStateScript = _state()
+	var door: Vector2 = gs.dome_door_spot()
+	gs.ensure_player_rover("player_2")
+	var rover: String = gs.rover_for("player_2")
+	gs.park_rover(rover, Transform3D(Basis.IDENTITY, Vector3(door.x + 60.0, 0.0, door.y)))
+	var held: Array[String] = CoopSession.players.duplicate()
+	CoopSession.players.assign([gs.local_player_id, "player_2"])
+	var problems: Array[String] = []
+	if gs.report_place(ZonePresence.DOME, 0, "player_2") == "" or gs.place_of("player_2") != ZonePresence.FARM:
+		problems.append("A report from far off put the guest in the dome.")
+	gs.park_rover(rover, Transform3D(Basis.IDENTITY, Vector3(door.x, 0.0, door.y)))
+	var at_door: String = gs.report_place(ZonePresence.DOME, 0, "player_2")
+	if at_door != "" or gs.place_of("player_2") != ZonePresence.DOME:
+		problems.append("At the door the report should be taken: '%s'." % at_door)
+	CoopSession.players.assign(held)
+	gs.free()
+	return "\n".join(problems)
+
+
+## The host may have taken a request whose answer is late: the guest says where they still are.
+func test_a_timed_out_airlock_reports_the_old_place_again() -> String:
+	var held := [FarmCommands.guest, FarmCommands.remote, SceneSwitcher.swap_hook, SceneSwitcher.fake_scene_path,
+			SceneSwitcher.airlock_timeout_s, SceneSwitcher._airlock_pending, SceneSwitcher._busy]
+	var asked: Array = []
+	SceneSwitcher._busy = false
+	SceneSwitcher._airlock_pending = false
+	SceneSwitcher.fake_scene_path = SceneSwitcher.DOME_SCENE
+	SceneSwitcher.swap_hook = func(_path: String) -> void: pass
+	FarmCommands.guest = true
+	FarmCommands.remote = func(action: StringName, arguments: Array) -> Variant:
+		asked.append([action, arguments.duplicate()])
+		return await _mock_reply
+	ZonePresence.reset_reports()
+	ZonePresence._acknowledged = [ZonePresence.DOME, 0]
+	SceneSwitcher.airlock_timeout_s = 0.05
+	SceneSwitcher.airlock_to(SceneSwitcher.FARM_SCENE)
+	await (Engine.get_main_loop() as SceneTree).create_timer(0.15).timeout
+	var problem: String = ""
+	if not [&"report_place", [ZonePresence.DOME, 0]] in asked:
+		problem = "The host must hear the old place again: %s" % [asked]
+	_mock_reply.emit("")
+	ZonePresence.reset_reports()
+	FarmCommands.cancel_wait()
+	FarmCommands.guest = held[0]
+	FarmCommands.remote = held[1]
+	SceneSwitcher.swap_hook = held[2]
+	SceneSwitcher.fake_scene_path = held[3]
+	SceneSwitcher.airlock_timeout_s = held[4]
+	SceneSwitcher._airlock_pending = held[5]
+	SceneSwitcher._busy = held[6]
+	return problem
+
+
+func test_a_dome_trip_let_in_at_the_door_survives_the_dawn() -> String:
+	var gs: GameStateScript = _state()
+	var door: Vector2 = gs.dome_door_spot()
+	var far := Transform3D(Basis.IDENTITY, Vector3(door.x + 60.0, 0.0, door.y))
+	gs.ensure_player_rover("player_2")
+	var rover: String = gs.rover_for("player_2")
+	gs.park_rover(rover, Transform3D(Basis.IDENTITY, Vector3(door.x, 0.0, door.y)))
+	var held: Array[String] = CoopSession.players.duplicate()
+	CoopSession.players.assign([gs.local_player_id, "player_2"])
+	var problems: Array[String] = []
+	var let_in: String = gs.use_airlock(ZonePresence.DOME, "player_2")
+	gs._on_day_started(2)
+	gs.park_rover(rover, far)
+	var landed: String = gs.report_place(ZonePresence.DOME, 0, "player_2")
+	if let_in != "" or landed != "" or gs.place_of("player_2") != ZonePresence.DOME:
+		problems.append("The door let them in before dawn: '%s', then '%s'." % [let_in, landed])
+	# The pass is spent with the report.
+	gs.report_place(ZonePresence.FARM, 0, "player_2")
+	gs.park_rover(rover, far)
+	if gs.report_place(ZonePresence.DOME, 0, "player_2") == "":
+		problems.append("A used pass let them in again from far off.")
+	CoopSession.players.assign(held)
+	gs.free()
+	return "\n".join(problems)
+
+
+func test_a_guest_at_the_dome_door_has_room_for_lag() -> String:
+	var gs: GameStateScript = _state()
+	var door: Vector2 = gs.dome_door_spot()
+	gs.ensure_player_rover("player_2")
+	var rover: String = gs.rover_for("player_2")
+	var held: Array[String] = CoopSession.players.duplicate()
+	CoopSession.players.assign([gs.local_player_id, "player_2"])
+	var problems: Array[String] = []
+	gs.park_rover(rover, Transform3D(Basis.IDENTITY, Vector3(door.x + 10.0, 0.0, door.y)))
+	var near: String = gs.use_airlock(ZonePresence.DOME, "player_2")
+	gs.cancel_transit("player_2")
+	gs.park_rover(rover, Transform3D(Basis.IDENTITY, Vector3(door.x + 13.0, 0.0, door.y)))
+	var far: String = gs.use_airlock(ZonePresence.DOME, "player_2")
+	if near != "" or far == "":
+		problems.append("10 m should pass and 13 m should not: '%s', '%s'." % [near, far])
+	CoopSession.players.assign(held)
+	gs.free()
+	return "\n".join(problems)
+
+
+## The guest hears the host's line, goes back to the farm once, and is not counted as inside.
+func test_a_refused_dome_report_sends_the_guest_back_out() -> String:
+	var held := [FarmCommands.guest, FarmCommands.remote, SceneSwitcher.swap_hook, SceneSwitcher._busy]
+	var asked: Array = []
+	var swaps: Array[String] = []
+	var said: Array[String] = []
+	var hear := func(line: String) -> void: said.append(line)
+	SceneSwitcher._busy = false
+	SceneSwitcher.swap_hook = func(path: String) -> void: swaps.append(path)
+	FarmCommands.guest = true
+	FarmCommands.remote = func(_action: StringName, arguments: Array) -> Variant:
+		asked.append(arguments.duplicate())
+		return "Too far." if arguments[0] == ZonePresence.DOME else ""
+	GameState.phone_message.connect(hear)
+	ZonePresence.reset_reports()
+	await ZonePresence.report_scene(SceneSwitcher.DOME_SCENE, Engine.get_main_loop() as SceneTree, 0, 0.0)
+	var problem: String = ""
+	if asked != [[ZonePresence.DOME, 0]] or swaps != [SceneSwitcher.FARM_SCENE] or said != ["AIRLOCK: Too far."] \
+			or not ZonePresence._acknowledged.is_empty():
+		problem = "Asked %s, swapped %s, said %s, holds %s." % [asked, swaps, said, ZonePresence._acknowledged]
+	GameState.phone_message.disconnect(hear)
+	ZonePresence.reset_reports()
+	FarmCommands.guest = held[0]
+	FarmCommands.remote = held[1]
+	SceneSwitcher.swap_hook = held[2]
+	SceneSwitcher._busy = held[3]
+	return problem
