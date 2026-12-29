@@ -6,6 +6,7 @@ extends RefCounted
 ## escapes only if every round missed; the special fight, if both timing steps missed. [PLACEHOLDER] numbers throughout.
 
 const ROUNDS: int = 3
+const OFF_SCORE: int = 750
 const ROUND_TIME: float = 6.0
 const FULL_CURVE_LEVEL: int = 30
 const ZONE_BASE: float = 0.14
@@ -50,6 +51,9 @@ var _rng: RandomNumberGenerator
 
 
 static func deadline(bite: Dictionary) -> int:
+	if bite.get("mode") == MinigameSettings.Mode.OFF:
+		var hint := HINT if bite.get("special", false) else 0.0
+		return int((hint + ROUND_TIME) * 1000.0) + SPARE_MSEC
 	if bite.get("special", false):
 		return MAX_MSEC
 	var count: int = 1 if bite.get("style") in ["easy", "junk", "double"] else ROUNDS
@@ -144,7 +148,7 @@ func step(delta: float, press: bool, release: bool = false, way: int = 0) -> Eve
 	if time_in_round >= ROUND_TIME:
 		return _score(0.0)
 	if off:
-		return _score(0.75) if press else Event.NONE
+		return _score(OFF_SCORE / 1000.0) if press else Event.NONE
 	if steering():
 		return _score(1.0 if way == turn else 0.0) if way != 0 else Event.NONE
 	if tug():

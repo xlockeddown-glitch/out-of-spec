@@ -1725,15 +1725,14 @@ func pole_color(id: String, player_id: String = "") -> String:
 ## stays with the host until the reel) or { ok: false, reason }. The rod waits on this
 ## answer, then plays the minigame and calls fish_reel with how well it went.
 func fish_bite(spot_id: String, player_id: String = "") -> Dictionary:
-	var mode: int
+	# Older casts carry no setting. Never borrow the host's.
+	var mode: int = MinigameSettings.Mode.STANDARD
 	if ":" in spot_id:
 		var parts := spot_id.split(":")
 		if parts.size() != 2 or parts[1].length() != 1 or not parts[1].is_valid_int() or parts[1].to_int() not in MinigameSettings.Mode.values():
 			return {"ok": false, "reason": "Choose a game setting."}
 		spot_id = parts[0]
 		mode = parts[1].to_int()
-	else:
-		mode = MinigameSettings.mode()
 	if holding_turn(_player(player_id)):
 		return {"ok": false, "reason": "Free your hands first."}
 	var player: String = _player(player_id)
@@ -1759,6 +1758,7 @@ func fish_bite(spot_id: String, player_id: String = "") -> Dictionary:
 	if bool(bite.get("ok", false)):
 		if quick:
 			_angling[player].erase("quick")
+		bite["mode"] = mode
 		bite["t"] = now
 		if spot_id == Fishing.PUCKER_LAKE:
 			var at: Vector3 = standing_at(player)
@@ -1796,6 +1796,7 @@ func fish_reel(quality_pm: int, player_id: String = "") -> Dictionary:
 		return {"ok": false, "reason": "Nothing on the line."}
 	var elapsed: int = Time.get_ticks_msec() - int(bite.get("t", 0))
 	if quality_pm < 0 or quality_pm > 1000 or bite.get("style", "steady") not in FishingBar.STYLES \
+			or (bite.get("mode") == MinigameSettings.Mode.OFF and quality_pm not in [0, FishingBar.OFF_SCORE]) \
 			or elapsed < Fishing.MIN_REEL_MSEC or elapsed > FishingBar.deadline(bite) or not Fishing.at_spot(self, player, bite.spot):
 		fish_cancel(player)
 		return {"ok": false, "reason": "It got away."}
