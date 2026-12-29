@@ -2,6 +2,7 @@ extends RefCounted
 ## Old enamel and timber in the Deep Lockers. Sizes in meters [PLACEHOLDER].
 
 const P := preload("res://scripts/world/b_shift_props.gd")
+const Art := preload("res://scripts/world/deep_lockers_art.gd")
 const FRONT := Vector3(90, 0, 0)
 
 
@@ -34,10 +35,7 @@ static func locker(k: RoundKit, at: Vector3, index: int, ajar: bool) -> void:
 	k.box(Vector3(0.49, 0.054, 1.77), tint, Vector3(0.24, 0, 0), FRONT, 0.074, 0.02)
 	for y: float in [-0.61, 0.58]:
 		k.rod(Vector3(-0.013, y, 0), Vector3(-0.013, y + 0.15, 0), 0.031, P.STEEL, 6)
-	for y: float in [0.49, 0.59, 0.69]:
-		k.rod(Vector3(0.104, y, 0.024), Vector3(0.376, y, 0.024), 0.026, P.DARK, 6)
-	k.box(Vector3(0.24, 0.018, 0.13), P.CREAM, Vector3(0.24, 0.28, 0.03), FRONT, 0.03)
-	k.rod(Vector3(0.17, 0.28, 0.04), Vector3(0.31, 0.28, 0.04), 0.012, P.WOOD, 5)
+	Art.locker_front(k, index, tint)
 	k.tube([Vector3(0.388, -0.21, 0.02), Vector3(0.388, -0.18, 0.083),
 			Vector3(0.388, 0.01, 0.083), Vector3(0.388, 0.04, 0.02)], 0.03, P.STEEL, 7)
 	k.frame = Transform3D.IDENTITY
@@ -47,12 +45,8 @@ static func chart(k: RoundKit, at: Vector3, marks: Array[Vector2]) -> void:
 	k.frame = RoundKit.pose(at + Vector3.LEFT * 0.75, Vector3(0, 90, 0))
 	k.box(Vector3(1.13, 2.13, 0.18), P.WOOD_DARK, Vector3(0, 1.025, -0.03))
 	for side: float in [-1, 1]:
-		k.box(Vector3(0.1, 2.16, 0.18), P.WOOD, Vector3(side * 0.535, 1.04, 0))
 		k.box(Vector3(0.96, 0.106, 0.14), P.GREEN_DARK, Vector3(0, 1.04 + side * 0.93, 0.05))
-		for i: int in 3:
-			var y: float = 0.26 + i * 0.56 + 0.12 * side
-			k.ball(Vector3(0.065, 0.22 - i * 0.045, 0.018), P.WOOD, Vector3(side * 0.46, y, 0.106), Vector3.ZERO, 7)
-	k.ball(Vector3(0.14, 0.14, 0.12), P.MUSTARD, Vector3(-0.39, 0.98, 0.13), Vector3.ZERO, 8)
+	Art.chart_frame(k)
 	# Split the painted board at each cut. The last two readings share a height.
 	k.box(Vector3(0.48, 1.85, 0.07), P.GREEN, Vector3(-0.241, 1.04, 0.072))
 	var bottom: float = 0.115
@@ -71,10 +65,7 @@ static func boiler(k: RoundKit, at: Vector3) -> void:
 		for z: float in [-0.34, 0.34]:
 			k.can(0.13, 0.1, 0.42, P.STEEL_DARK, Vector3(x, -0.04, z), Vector3.ZERO, 8)
 	k.ball(Vector3(1.8, 1.92, 1.8), P.BLUE, Vector3.UP * 1.1, Vector3.ZERO, 20)
-	for side: float in [-1, 1]:
-		for j: int in range(-2, 3):
-			var x: float = side * 0.32 + j * 0.07
-			k.ball(Vector3.ONE * 0.083, P.DARK, Vector3(x, 1.2 + j * j * 0.018, sqrt(0.79 - x * x)), Vector3.ZERO, 8)
+	Art.sleepy_face(k)
 	for band: Vector2 in [Vector2(0.543, 0.34), Vector2(0.765, 1.61)]:
 		k.ring(band.x, 0.061, P.STEEL_DARK, Vector3.UP * band.y, Vector3.ZERO, 20)
 		for j: int in 10:
@@ -110,15 +101,7 @@ static func _blanket(k: RoundKit) -> void:
 		stripes.append(P.CREAM if j in [2, 3, 4] else P.MUSTARD if j in [6, 7, 8] else P.TERRACOTTA)
 	shawl.append(Vector2(0, 0.98))
 	k.lathe(shawl, stripes, Vector3.ZERO, Vector3.ZERO, 22)
-	var knot := Vector3(0.6, 0.72, 0.68)
-	k.ball(Vector3.ONE * 0.26, P.TERRACOTTA, knot, Vector3.ZERO, 10)
-	for side: int in [-1, 1]:
-		var color: Color = P.CREAM if side > 0 else P.TERRACOTTA
-		var end: Transform3D = RoundKit.pose(knot, Vector3(0, 41, side * 20))
-		k.box(Vector3(0.18, 0.08, 0.38), color, end * Vector3(0.045 * side, -0.2, 0.02), Vector3(90, 41, 0), 0.046)
-		for j: int in 4:
-			var tip: Vector3 = end * Vector3(0.045 * side, -0.2, 0.02) + Vector3(0.031 * (j - 1.5), -0.17, -0.027 * (j - 1.5))
-			k.rod(tip, tip + Vector3(side * 0.018, -0.1 + j % 2 * 0.025, 0.01), 0.016, color, 5)
+	Art.blanket(k)
 
 
 static func bell(k: RoundKit, at: Vector3, lift: bool) -> void:
@@ -145,6 +128,7 @@ static func bell(k: RoundKit, at: Vector3, lift: bool) -> void:
 			Vector2(0.345, 1.277), Vector2(0.19, 1.34), Vector2(0, 1.35)],
 			[P.WOOD_DARK, P.WOOD_DARK, P.WOOD, P.WOOD, P.MUSTARD, P.CREAM_SHADE, P.MUSTARD,
 			P.MUSTARD, P.MUSTARD, P.MUSTARD, P.CREAM_SHADE, P.MUSTARD, P.MUSTARD, P.MUSTARD], Vector3.ZERO, Vector3.ZERO, 12 if lift else 20)
+	Art.bell(k)
 	k.rod(Vector3.UP, Vector3(0.35, -0.22, 0.55), 0.052, P.WOOD_DARK)
 	k.ball(Vector3.ONE * 0.31, P.MUSTARD, Vector3(0.35, -0.22, 0.55), Vector3.ZERO, 9)
 	k.frame = Transform3D.IDENTITY
@@ -168,7 +152,7 @@ static func _hoist(k: RoundKit) -> void:
 	k.box(Vector3(0.46, 0.065, 0.32), P.STEEL_DARK, Vector3(0.71, 1.37, 0.126), FRONT, 0.064)
 	for x: float in [0.55, 0.87]:
 		k.ball(Vector3.ONE * 0.051, P.MUSTARD, Vector3(x, 1.37, 0.16), Vector3.ZERO, 6)
-	k.rod(Vector3(0.59, 1.49, 0.16), Vector3(0.74, 1.46, 0.16), 0.015, P.STEEL, 5)
+	Art.hoist(k)
 
 
 static func pipe(k: RoundKit, at: Vector3) -> void:
@@ -178,7 +162,7 @@ static func pipe(k: RoundKit, at: Vector3) -> void:
 			Vector3(-0.22, 1.85, 0.45), Vector3(0, 1.92, 0.31), Vector3(0.22, 1.85, 0.17),
 			Vector3(0.36, 1.68, 0.11), Vector3(0.42, 1.45, 0.11), Vector3(0.42, 0.98, 0.11),
 			Vector3(0.42, 0.38, 0.51), Vector3(0.42, -0.04, 0.51)], 0.13, P.GREEN, 12)
-	k.box(Vector3(1.1, 0.12, 0.82), P.STEEL, Vector3(0, 0.38, 0.28), FRONT, 0.11)
+	Art.guard(k)
 	for side: float in [-0.42, 0.42]:
 		for y: float in [0.19, 0.68]:
 			var bend: bool = side > 0 and y > 0.5
@@ -216,37 +200,21 @@ static func parcel(k: RoundKit) -> void:
 			k.skin([PackedVector3Array([inner, inner, inner]), PackedVector3Array([right, tip, left]),
 					PackedVector3Array([fold, fold, fold])], [P.WOOD if edge > 0 else P.ROCK_LIGHT], true, RoundKit.MATTE, false, false, false, true)
 		k.frame = Transform3D.IDENTITY
-		k.tube([Vector3(0, 0.437, 0), Vector3(0.118 * side, 0.525, 0), Vector3(0.186 * side, 0.499, -0.016),
-				Vector3(0.153 * side, 0.45, -0.032), Vector3(0, 0.449, -0.028)], 0.021, P.CREAM, 6)
-	k.box(Vector3(0.085, 0.457, 0.54), P.MUSTARD, Vector3.UP * 0.2, Vector3.ZERO, 0.036)
-	k.box(Vector3(0.64, 0.468, 0.075), P.CREAM, Vector3.UP * 0.2, Vector3.ZERO, 0.032)
-	k.ball(Vector3.ONE * 0.087, P.MUSTARD, Vector3.UP * 0.468, Vector3.ZERO, 7)
+	Art.ribbon(k)
+
+
+## Draw this last so the shelves can be checked separately from their neighboring targets.
+static func walls(k: RoundKit, area: WalkArea, rock: TriangleMesh) -> void:
+	Art.bays(k, area, rock)
+	var crate: Vector3 = Art.shelf(k, rock, area.cell_to_world(Vector2i(6, 6)))
+	var tools: Vector3 = Art.shelf(k, rock, area.cell_to_world(Vector2i(6, 2)))
+	var hose: Vector3 = Art.shelf(k, rock, area.cell_to_world(Vector2i(7, 5)))
+	odds(k, crate, tools, hose)
 
 
 ## The low wall tops hold whatever had to stay off the floor.
 static func odds(k: RoundKit, crate: Vector3, tools: Vector3, hose: Vector3) -> void:
-	k.frame = RoundKit.pose(crate, Vector3(0, -9, 0))
-	k.box(Vector3(0.91, 0.61, 0.78), P.WOOD_DARK, Vector3.UP * 0.46)
-	for y: float in [0.43, 0.66]:
-		k.box(Vector3(0.96, 0.18, 0.83), P.WOOD, Vector3.UP * y)
-	for i: int in 3:
-		var y: float = 0.82 + i * 0.165
-		k.box(Vector3(0.84 - i * 0.037, 0.19, 0.71), [P.BLUE, P.CREAM_SHADE, P.TERRACOTTA][i],
-				Vector3(0, y, 0), Vector3(0, i * 6 - 6, 0), 0.109, 0.088)
-		k.rod(Vector3(-0.32, y, 0.32), Vector3(0.21, y, 0.35), 0.019, P.WOOD_DARK, 5)
-	k.frame = RoundKit.pose(tools)
-	k.rod(Vector3(-0.26, 0.55, 0), Vector3(0.17, 2.12, -0.21), 0.048, P.WOOD)
-	k.can(0.26, 0.11, 0.48, P.MUSTARD, Vector3(-0.34, 0.15, 0), Vector3(0, 0, -12), 10)
-	k.ring(0.138, 0.037, P.TERRACOTTA, Vector3(-0.263, 0.532, 0), Vector3(0, 0, -12), 10)
-	for i: int in 3:
-		var spoke := Vector3(0.25, 0, 0).rotated(Vector3.UP, i * TAU / 3)
-		k.rod(Vector3(0.43, 0.13, -0.13) + spoke, Vector3(0.43, 0.7, -0.13) + spoke * 0.7, 0.058, P.WOOD_DARK)
-	k.can(0.38, 0.37, 0.15, P.WOOD, Vector3(0.43, 0.65, -0.13), Vector3.ZERO, 12)
-	k.frame = RoundKit.pose(hose, Vector3(0, 50, 0))
-	k.rod(Vector3.UP * 0.14, Vector3.UP * 1.24, 0.08, P.WOOD)
-	k.rod(Vector3.UP * 1.16, Vector3(0, 1.17, 0.43), 0.07, P.WOOD)
-	for j: int in 3:
-		k.ring(0.37, 0.057, P.GREEN, Vector3(0, 0.91, 0.14 + j * 0.112), FRONT, 13)
-	k.tube([Vector3(0.27, 1.16, 0.36), Vector3(0.4, 0.94, 0.36), Vector3(0.46, 0.52, 0.36)], 0.058, P.GREEN)
-	k.can(0.079, 0.074, 0.14, P.MUSTARD, Vector3(0.46, 0.49, 0.36), Vector3.ZERO, 7)
+	Art.linen(k, crate)
+	Art.sweep(k, tools)
+	Art.hose(k, hose)
 	k.frame = Transform3D.IDENTITY
