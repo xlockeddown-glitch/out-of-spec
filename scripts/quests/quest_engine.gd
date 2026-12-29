@@ -1620,7 +1620,9 @@ static func settle_first(farm: Node) -> void:
 static func first_notice(farm: Node, owner: String, quest: Dictionary, finished: bool) -> void:
 	if FarmCommands.guest:
 		return
-	var prefix := "NEW THINGS: %s: " % CoopUI.player_name(owner, farm)
+	var prefix := "NEW THINGS: "
+	if owner != farm.local_player_id or CoopSession.players.size() > 1:
+		prefix += "%s: " % CoopUI.player_name(owner, farm)
 	if finished:
 		farm.post_phone(prefix + "%s done. %s." % [quest.title, reward_text(quest)], owner)
 	else:

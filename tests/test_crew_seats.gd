@@ -287,6 +287,27 @@ func test_a_tractor_trip_leaves_a_cart_and_walker_on_the_farm() -> String:
 	return _end("")
 
 
+func test_guest_leaves_the_departing_tractor_before_the_host_sends_the_drop() -> String:
+	var all := _pair()
+	var guest: Node = all[7]
+	var farm: Node = guest.farm
+	var third := _guest(all[0])
+	var walker: String = third.commands.state.local_player_id
+	guest.stand(walker, Vector3(15, 0, -8))
+	guest.went_riding(farm.ROVER)
+	guest._on_crew_told({"player_2": farm.ROVER}, {})
+	if not guest.is_riding("player_2") or not guest._told_riding_own:
+		return _end("The guest should have a confirmed seat on the tractor.")
+	farm.rover_zone = farm.TUNNELS_ZONE
+	farm.rover_lent = true
+	farm.rover_place_changed.emit()
+	if guest.is_riding("player_2") or guest.is_out("player_2") or not guest.out.has(walker):
+		return _end("The guest should leave the seat and wait for the host's drop without moving the walker.")
+	if guest._told_riding_own or guest._own_crew_changed_at != -WalkersScript.GRACE_MS:
+		return _end("The departing tractor left the guest's seat change pending.")
+	return _end("")
+
+
 func test_rover_leaving_farm_drops_passengers_on_foot() -> String:
 	# 1. Zone trip (move_rover into tunnels): passenger on rover_1 is dropped on foot beside it.
 	var all: Array = _pair()

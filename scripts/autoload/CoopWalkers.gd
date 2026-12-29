@@ -375,18 +375,18 @@ func drive_cart(who: String, id: String, aboard: bool) -> String:
 func park_cart(who: String) -> void:
 	if not driving.has(who) and not riding.values().has("cart_" + who):
 		return
+	# The driver needs a close exit. A passenger can look farther afield.
+	var had_driver: bool = driving.has(who) and farm.carts.has(who)
+	if had_driver:
+		_reach.erase(who)
+		var at := GolfCart.exit_at(farm, who)
+		if at.is_finite() and out.has(who):
+			out[who] = [at.x, at.y, at.z, 0.0, 0.0]
+	driving.erase(who)
 	if not _is_guest():
 		drop_passengers("cart_" + who)
-	if not driving.has(who) or not farm.carts.has(who):
-		driving.erase(who)
-		return
-	_reach.erase(who)
-	var at := GolfCart.exit_at(farm, who)
-	driving.erase(who)
-	if at.is_finite() and out.has(who):
-		out[who] = [at.x, at.y, at.z, 0.0, 0.0]
-	if not _is_guest():
-		farm.carts_changed.emit()
+		if had_driver:
+			farm.carts_changed.emit()
 
 
 ## This screen: the host let the driver out. Not waiting for the next told pose
@@ -2557,8 +2557,15 @@ func _clear_side_spot(rover_id: String, slot: int, passenger: String = "") -> Ve
 	return GolfCart.ground(farm, GolfCart.flat(t.origin))
 
 
+func spot_taken(at: Vector3, skip: String = "") -> bool:
+	for player: String in out:
+		if player != skip and GolfCart.flat(spot(out[player]) - at).length() < 2.0 * Walker.RADIUS_M:
+			return true
+	return false
+
+
 func _clear_drop(at: Vector3, solids: Array[Rect2]) -> bool:
-	return _on_land(at) and GolfCart.clear(farm, "", Transform3D(Basis.IDENTITY, at), solids, true)
+	return _on_land(at) and not spot_taken(at) and GolfCart.clear(farm, "", Transform3D(Basis.IDENTITY, at), solids, true)
 
 
 func _broadcast_crew() -> void:

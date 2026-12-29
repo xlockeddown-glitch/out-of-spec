@@ -165,9 +165,22 @@ const Link := preload("res://tests/test_pucker_fishing_coop.gd")
 
 
 func test_two_lines_hook_the_old_one_but_only_one_lands_it() -> String:
+	return _two_lines(false)
+
+
+func test_the_second_angler_with_a_full_basket_releases_the_swapped_fish() -> String:
+	return _two_lines(true)
+
+
+func _two_lines(full: bool) -> String:
 	var link := Link.new()
 	return link._play(func(farm: Node, guest: Node) -> String:
 		var friend: String = guest.commands.state.local_player_id
+		var limit := Fishing.basket_limit(farm.skill_level(Fishing.SKILL, ME))
+		if full:
+			var helper := Helper.new()
+			for _i: int in limit:
+				Fishing.record_catch(farm, ME, helper._catch("tilapia", 2, 10))
 		farm.quest_state["the_old_one"] = {"accepted": GameClock.get_day_index(), "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}
 		var lake: Vector3 = WestRiver.LINE[-1]
 		for who: String in [ME, friend]:
@@ -182,6 +195,10 @@ func test_two_lines_hook_the_old_one_but_only_one_lands_it() -> String:
 			return "The first catch should be the quest fish."
 		if not next.ok or next.species == DownstreamCase.OLD_ONE or Fishing.species(next.species).rarity != "common":
 			return "The other line should land an ordinary fish."
+		if full:
+			if not next.get("released", false) or next.bag != [] or Fishing.basket_count(farm, ME) != limit:
+				return "The second angler should let the ordinary fish go when the basket is full."
+			return ""
 		return "" if not farm.fish_bags[ME].has(DownstreamCase.OLD_ONE) and Fishing.basket_count(farm, ME) == 1 else "A second quest fish reached the basket.")
 
 

@@ -246,7 +246,6 @@ func test_a_cart_comes_out_of_a_body() -> String:
 		return "" if not cart.blocked(stuck.translated(Vector3(0, 0, 0.4)), false, stuck) else "Stuck.")
 
 
-## The owner is on foot, or gone, and a friend sits in the parked cart.
 func test_parking_with_a_wall_leaves_two_clear_spots() -> String:
 	var net := Network.new()
 	var w: Node = net._walkers(net._session())
@@ -263,6 +262,53 @@ func test_parking_with_a_wall_leaves_two_clear_spots() -> String:
 	return net._end_with("Both got out on the same spot." if driver.distance_to(rider) < 2.0 * Walker.RADIUS_M else "")
 
 
+func test_hopping_off_a_parked_cart_avoids_the_owner() -> String:
+	var net := Network.new()
+	var w: Node = net._walkers(net._session())
+	if _seat(w) != "" or w.drive_cart(PAL, ID, false) != "":
+		return net._end_with("Could not park the cart.")
+	w.stand(HOST, AT + Vector3.LEFT)
+	if w.ride(HOST, ID) != "":
+		return net._end_with("Could not ride in the parked cart.")
+	var side := GolfCart.exit_at(w.farm, PAL, true)
+	if not side.is_finite():
+		return net._end_with("No passenger exit.")
+	w.stand(PAL, side)
+	if w.hop_off(HOST, side.x, side.z) != "" or not w.out.has(HOST):
+		return net._end_with("The friend could not get out on the other side.")
+	var rider: Vector3 = w.spot(w.out[HOST])
+	return net._end_with("Landed on the owner." if GolfCart.flat(rider - side).length() < 2.0 * Walker.RADIUS_M else "")
+
+
+func test_parking_with_one_clear_exit_leaves_it_for_the_driver() -> String:
+	var net := Network.new()
+	var w: Node = net._walkers(net._session())
+	if _seat(w) != "":
+		return net._end_with("Could not drive the cart.")
+	w.stand(HOST, AT + Vector3.LEFT)
+	if w.ride(HOST, ID) != "":
+		return net._end_with("Could not ride along.")
+	for side: float in [-1.4, 1.4]:
+		w.farm.stone_pieces[Terrain.cell_at(GolfCart.flat(AT) + Vector2.RIGHT * side)] = StonePieces.WALL
+	w.stand("player_3", AT + Vector3.FORWARD * 1.82)
+	w.stand("player_4", AT + FarmWalkers.seat_spots(0)[0])
+	var only := GolfCart.exit_at(w.farm, PAL)
+	if not only.is_finite() or only != GolfCart.exit_at(w.farm, PAL, true):
+		return net._end_with("Expected one shared exit behind the cart.")
+	if w.drive_cart(PAL, ID, false) != "" or w.driving.has(PAL) or w.is_riding(HOST) or not w.out.has(HOST):
+		return net._end_with("Both players should get out.")
+	if not w.out.has(PAL) or w.spot(w.out[PAL]) != only:
+		return net._end_with("The driver lost the only exit.")
+	var rider: Vector3 = w.spot(w.out[HOST])
+	if not GolfCart.clear(w.farm, "", Transform3D(Basis.IDENTITY, rider), GolfCart.solids_for(w.farm), true):
+		return net._end_with("The passenger landed in the cart or a solid.")
+	for who: String in [PAL, "player_3", "player_4"]:
+		if GolfCart.flat(rider - w.spot(w.out[who])).length() < 2.0 * Walker.RADIUS_M:
+			return net._end_with("The passenger landed on " + who)
+	return net._end_with("")
+
+
+## The owner is on foot, or gone, and a friend sits in the parked cart.
 func test_owner_leaves_a_friend_in_the_parked_cart() -> String:
 	var net := Network.new()
 	var w: Node = net._walkers(net._session())
