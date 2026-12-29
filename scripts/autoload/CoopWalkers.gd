@@ -180,7 +180,7 @@ var lines: Dictionary[String, Dictionary] = {}  # pose, water point and local st
 var riding: Dictionary = {}
 ## A friend can drive a parked tractor until they step out. Ownership never changes.
 var borrowed: Dictionary = {}
-const LOAN_TAG := "borrow:"
+const ALREADY_DRIVING := "Someone else is driving it."
 var suit_lamps: Dictionary = {}
 ## Players on foot in an on-foot area (WalkArea, slice 320): player -> { "area": String, "pose": Array }.
 ## Its own pose space: no farm ground checks, and a rover leaving the farm does not clear it.
@@ -698,10 +698,7 @@ func is_sane(pose: Array) -> bool:
 
 ## A valid farm rover id in a CREW message (non-empty short string, never the tunnel rover).
 func is_rider_rover(value: Variant) -> bool:
-	if not value is String or value.length() > CoopSession.MAX_TEXT:
-		return false
-	var id: String = value.trim_prefix(LOAN_TAG)
-	return id != "" and id != GameState.TUNNEL_ROVER
+	return value is String and value != "" and value.length() <= CoopSession.MAX_TEXT and value != GameState.TUNNEL_ROVER
 
 
 func spot(pose: Array) -> Vector3:
@@ -1113,6 +1110,7 @@ func _player_place(player_id: String) -> Array:
 ## rover's side). The caller has judged the place.
 func stand(player_id: String, at: Vector3, now: int = Time.get_ticks_msec()) -> void:
 	in_dome.erase(player_id)
+	_end_loan(player_id)
 	if riding.erase(player_id):
 		_broadcast_crew()
 	in_zone.erase(player_id)
@@ -1151,9 +1149,14 @@ func _on_loan_answer(action: StringName, args: Array, answer: Variant) -> void:
 		went_in()
 		borrowed[own] = args[0]
 		loan_changed.emit()
-	elif action in [&"walk_tubes", &"get_out_of_rover"] and borrowed.erase(own):
-		if action == &"get_out_of_rover":
-			went_out(args[0], args[1])
+	elif action == &"get_out_of_rover" and borrowed.has(own):
+		went_out(args[0], args[1])
+	elif action == &"walk_tubes":
+		_end_loan(own)
+
+
+func _end_loan(who: String) -> void:
+	if borrowed.erase(who) and who == farm.local_player_id:
 		loan_changed.emit()
 
 
@@ -1301,6 +1304,7 @@ func went_out(x: float, z: float) -> void:
 		return
 	in_zone.erase(own)
 	out[own] = [x, Terrain.height(Vector2(x, z), farm.dug), z, 0.0, 0.0]
+	_end_loan(own)
 
 
 func went_in() -> void:
@@ -2328,24 +2332,19 @@ func _on_told(poses: Dictionary, now: int = Time.get_ticks_msec()) -> void:
 
 
 ## Guest: the host says who is riding in which rover.
-func _on_crew_told(riders: Dictionary, now: int = Time.get_ticks_msec()) -> void:
+func _on_crew_told(riders: Dictionary, loans: Dictionary, now: int = Time.get_ticks_msec()) -> void:
 	if not _is_guest():
 		return
 	var own: String = farm.local_player_id
 	var mine: String = str(riding.get(own, ""))
 	var was_told: bool = _told_riding_own
-	# Crew updates can overtake replies. Only ordered answers change our own loan.
-	for who: String in borrowed.keys():
-		if who != own:
-			borrowed.erase(who)
-	riding = {}
-	for who: String in riders:
-		var id: String = riders[who]
-		if id.begins_with(LOAN_TAG):
-			if who != own:
-				borrowed[who] = id.trim_prefix(LOAN_TAG)
-		else:
-			riding[who] = id
+	# Crew updates can overtake replies. Keep our own loan until an answer or a return on foot.
+	loans = loans.duplicate()
+	loans.erase(own)
+	if borrowed.has(own):
+		loans[own] = borrowed[own]
+	borrowed = loans
+	riding = riders.duplicate()
 	var told: bool = riding.has(own)
 	_told_riding_own = told
 	if told != (mine != ""):
@@ -2520,10 +2519,7 @@ func _broadcast_crew() -> void:
 
 func _send_crew(reliable: bool) -> void:
 	if session != null and session.has_method(&"tell_crew"):
-		var seats := riding.duplicate()
-		for who: String in borrowed:
-			seats[who] = LOAN_TAG + borrowed[who]
-		session.tell_crew(seats, reliable)
+		session.tell_crew(riding, borrowed, reliable)
 
 
 func _on_land(at: Vector3) -> bool:

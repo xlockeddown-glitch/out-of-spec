@@ -631,29 +631,51 @@ func test_owner_comes_back_while_a_friend_drives() -> String:
 
 
 func test_late_loan_then_walk_in_from_the_seat_and_drive_home() -> String:
+	return _loan_trip(false)
+
+
+func test_cancelled_wait_keeps_the_loan_and_tube_answers() -> String:
+	return _loan_trip(true)
+
+
+func _loan_trip(cancel: bool) -> String:
 	_start(true)
+	farm.rovers_node.walkers = crew
 	var guest: Node = _guest(_sessions[0])
 	var copy: Node = preload("res://scripts/autoload/CoopWalkers.gd").new()
 	copy.start(guest, guest.commands.state, null)
 	guest.commands.state.walkers_node = copy
 	guest.commands.walkers = copy
-	var problem := _late_loan_trip(guest, copy)
+	var problem := _late_loan_trip(guest, copy, cancel)
 	copy.free()
 	return _end(problem)
 
 
-func _late_loan_trip(guest: Node, copy: Node) -> String:
+## Either the Ask expires first, or the UI stops waiting with the Ask still live.
+func _cut_wait(guest: Node, action: StringName, args: Array, cancel: bool) -> Array:
+	if not cancel:
+		guest.answer_timeout_ms = -1
+	var reply := _request(guest, action, args)
+	if cancel:
+		guest.commands.cancel_wait()
+	else:
+		guest.poll()
+		guest.answer_timeout_ms = 3000
+	return reply
+
+
+func _late_loan_trip(guest: Node, copy: Node, cancel: bool) -> String:
 	var id: String = guest.commands.state.local_player_id
 	var own: String = farm.ensure_player_rover(id)
+	guest.commands.state.ensure_player_rover(id)
+	var at := farm.TUNNEL_PAD + Vector3.RIGHT * 2.0
+	farm.park_rover(own, Transform3D(Basis.IDENTITY, at))
 	farm.walk_tubes(HOST)
 	crew.stand(id, farm.TUNNEL_PAD + Vector3.LEFT)
 	copy.stand(id, farm.TUNNEL_PAD + Vector3.LEFT)
-	guest.answer_timeout_ms = -1
-	var first := _request(guest, &"borrow_tractor", [farm.ROVER])
-	guest.poll()
-	guest.answer_timeout_ms = 3000
-	if first != [FarmCommands.MAYBE_DONE_TEXT] or copy.borrowed.has(id):
-		return "A timeout cannot grant a loan."
+	var first := _cut_wait(guest, &"borrow_tractor", [farm.ROVER], cancel)
+	if first != ([] if cancel else [FarmCommands.MAYBE_DONE_TEXT]) or copy.borrowed.has(id):
+		return "A cut wait cannot grant a loan."
 	if not _until(func() -> bool: return copy.borrowed.has(id)) or copy.is_out(id) or copy.borrowed != crew.borrowed:
 		return "The late yes must seat the guest without another press."
 	farm.park_rover(farm.ROVER, Transform3D.IDENTITY)
@@ -661,15 +683,24 @@ func _late_loan_trip(guest: Node, copy: Node) -> String:
 	if not _until(func() -> bool: return not refused.is_empty()) or refused == [""] or not copy.borrowed.has(id):
 		return "A refusal must leave the guest in the loan."
 	farm.park_rover(farm.ROVER, Transform3D(Basis.IDENTITY, farm.TUNNEL_PAD))
-	var walked := _request(guest, &"walk_tubes")
-	if not _until(func() -> bool: return not walked.is_empty()) or walked != [""] or crew.borrowed.has(id) or copy.borrowed.has(id):
+	var walked := _cut_wait(guest, &"walk_tubes", [], cancel)
+	if not _until(func() -> bool: return not copy.borrowed.has(id)) or crew.borrowed.has(id) or not crew.is_in_zone(id):
 		return "Entering from the seat must end the loan on both screens."
+	if walked != ([""] if cancel else [FarmCommands.MAYBE_DONE_TEXT]):
+		return "The live Ask must deliver the accepted entry to the farm."
 	_stand(farm.TUNNEL_EXIT, id)
-	if commands.execute(id, &"leave_zone", []) != "":
+	var left := _request(guest, &"leave_zone")
+	if not _until(func() -> bool: return not left.is_empty()) or left != [""] or not crew.is_out_on_farm(id):
 		return "The borrower could not walk out."
-	crew.stand(id, farm.parked_rover_transform(own).origin + Vector3.LEFT)
-	if commands.execute(id, &"get_into_rover", []) != "" or not farm.can_drive_rover(id, own) or not guest.commands.state.can_drive_rover(id, own):
+	copy.at_mouth(id)
+	var boarded := _request(guest, &"get_into_rover")
+	if not _until(func() -> bool: return not boarded.is_empty()) or boarded != [""] or not guest.commands.state.can_drive_rover(id, own):
 		return "The guest could not drive their own tractor again."
+	copy.went_in()
+	var moved := at + Vector3.RIGHT
+	guest.drive(own, [moved.x, moved.y, moved.z, 0.0, 1.0, true])
+	if not _until(func() -> bool: return farm.rovers_node.driver(own) == id and farm.parked_rover_transform(own).origin.is_equal_approx(moved)):
+		return "The host did not take the guest's drive after boarding."
 	return ""
 
 

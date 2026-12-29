@@ -344,6 +344,8 @@ func _ready() -> void:
 				CoopWalkers.went_out(side_spot.x, side_spot.z)
 			else:
 				CoopWalkers.stand(GameState.local_player_id, side_spot)
+			# Walking out ends a loan. The arrival pose belonged to the borrowed tractor.
+			_rover.set_rover_id(CoopWalkers.driven_rover(GameState.local_player_id))
 		if from_side["word"] != "":
 			_hud.push_log(from_side["word"])
 	elif ColonyRuin.take_arrival() or MaybeShed.take_arrival():
@@ -364,6 +366,7 @@ func _ready() -> void:
 	GameState.farm_loaded.connect(_on_farm_loaded_rovers)
 	CoopWalkers.loan_changed.connect(_bind_driven_rover)
 	CoopSession.late_answer.connect(_late_tube_entry)
+	FarmCommands.answered.connect(_late_tube_entry)
 	_build_sinkhole()
 	_build_mine_gate()
 	_build_colony_ruin()
@@ -4962,19 +4965,21 @@ func _get_out_or_in() -> void:
 		if _walkers != null and (not _walkers.rover_in_reach() or GameState.tractor_locked(_rover.rover_id)):
 			var other: RoverController = _walkers.nearby_other_rover()
 			if other != null:
+				var id: String = other.rover_id
 				CoopWalkers.asking = true
-				if CoopWalkers.offer_borrow(other.rover_id):
-					var reply: String = await FarmCommands.request(&"borrow_tractor", [other.rover_id])
-					CoopWalkers.asking = false
-					if reply != "" and is_inside_tree():
-						_hud.push_log(reply)
-					return
-				var ride_err: String = await FarmCommands.request(&"ride_rover", [other.rover_id])
+				if CoopWalkers.offer_borrow(id):
+					var reply: String = await FarmCommands.request(&"borrow_tractor", [id])
+					if reply != CoopWalkers.ALREADY_DRIVING or not is_inside_tree():
+						CoopWalkers.asking = false
+						if reply != "" and is_inside_tree():
+							_hud.push_log(reply)
+						return
+				var ride_err: String = await FarmCommands.request(&"ride_rover", [id])
 				CoopWalkers.asking = false
 				if ride_err == "" and is_inside_tree():
-					CoopWalkers.went_riding(other.rover_id)
+					CoopWalkers.went_riding(id)
 					_robots_ui.hide()
-					_hud.push_log("Riding with %s. %s hops off." % [CoopUI.player_name(CoopWalkers.driver_of(other.rover_id)), Controls.prompt(&"get_out_in")])
+					_hud.push_log("Riding with %s. %s hops off." % [CoopUI.player_name(CoopWalkers.driver_of(id)), Controls.prompt(&"get_out_in")])
 				elif is_inside_tree():
 					_hud.push_log("ON FOOT: " + ride_err, true)
 				return
