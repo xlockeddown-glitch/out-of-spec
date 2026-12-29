@@ -1647,7 +1647,7 @@ func forget() -> void:
 	suit_lamps.clear()
 	in_zone.clear()
 	on_moon.clear()
-	_station_silent.clear()
+	_station_last.clear()
 	in_dome.clear()
 	_dome_hidden.clear()
 	_sent_at = -STILL_MS
@@ -2453,7 +2453,7 @@ func _on_player_left(player_id: String) -> void:
 	_side_left.erase(player_id)
 	_side_refused.erase(player_id)
 	on_moon.erase(player_id)
-	_station_silent.erase(player_id)
+	_station_last.erase(player_id)
 	_go_in(player_id)
 	if riding.erase(player_id):
 		_broadcast_crew()
@@ -2941,8 +2941,13 @@ func _is_in_moon_room(player_id: String, room: String) -> bool:
 
 ## Keep one layout per deck, shared by all the poses checked there this day.
 var _station_decks: Dictionary = {}
-## A silent guest is hidden, but their next step still starts at the last accepted pose.
-var _station_silent: Dictionary[String, Dictionary] = {}
+## Host: the last accepted station step, even while silence or MOON_GONE hides the guest.
+var _station_last: Dictionary[String, Dictionary] = {}
+
+
+func _prune_station(player_id: String) -> void:
+	if _station_last.has(player_id) and (player_id not in session.players or not _is_in_moon_room(player_id, _station_last[player_id].moon)):
+		_station_last.erase(player_id)
 
 
 func _station_reach(room: String, entry: Dictionary, at: Vector3, day: int, now: int) -> float:
@@ -3004,21 +3009,22 @@ static func _station_path_m(deck: Dictionary, from: Vector3, to: Vector3) -> flo
 ## Host: a guest says where it walks on a moon. The trip put it there; a pose never does.
 func _moon_walked(player_id: String, pose: Array, now: int) -> void:
 	var room: String = moon_of_tag(pose[5])
+	var station := room in [MOON_DECK_1, MOON_DECK_2]
+	if not station:
+		_prune_station(player_id)
 	if room == MOON_GONE:
 		on_moon.erase(player_id)
-		_station_silent.erase(player_id)
 		return
 	var facts: Dictionary = moon_rooms()[room]
 	var place: String = farm.place_of(player_id)
 	if not place in MOON_DECKS or (place == facts["moon"] and not _is_in_moon_room(player_id, room)):
 		return  # a late pose after the flight home or a hatch
-	var entry: Dictionary = on_moon.get(player_id, _station_silent.get(player_id, {}))
+	var entry: Dictionary = on_moon.get(player_id, {})
 	if not entry.is_empty() and entry.moon not in [MOON_DECK_1, MOON_DECK_2]:
 		entry["heard"] = now
 	var said: Array = pose.slice(0, 5)
 	var problem: String = ""
 	var left: float = facts["burst"]
-	var station := room in [MOON_DECK_1, MOON_DECK_2]
 	var day := GameClock.get_day_index()
 	if place != facts["moon"]:
 		problem = "a walker on another moon"
@@ -3027,7 +3033,7 @@ func _moon_walked(player_id: String, pose: Array, now: int) -> void:
 	elif not _in_moon_walls(spot(said), facts):
 		problem = "a moon walker outside %s at %s" % [room, spot(said)]
 	elif station:
-		left = _station_reach(room, entry, spot(said), day, now)
+		left = _station_reach(room, _station_last.get(player_id, {}), spot(said), day, now)
 		if left < 0.0:
 			problem = "a station walker outside the entry or beyond walking reach"
 	elif entry.get("moon") == room and spot(said).distance_to(facts["start"]) > MOON_START_M:
@@ -3040,10 +3046,10 @@ func _moon_walked(player_id: String, pose: Array, now: int) -> void:
 		session.note_refusal(player_id, "refused " + problem, now)
 		return
 	step_off(player_id)
-	_station_silent.erase(player_id)
 	on_moon[player_id] = { "moon": room, "pose": said, "at": now, "heard": now, "left": minf(left, facts["burst"]) }
 	if station:
 		on_moon[player_id]["day"] = day
+		_station_last[player_id] = on_moon[player_id]
 
 
 ## The field shares the deck's height limits.
@@ -3057,17 +3063,14 @@ static func _in_moon_walls(at: Vector3, facts: Dictionary) -> bool:
 
 ## Host: takes off the moon whoever flew home, changed rooms, dropped out or fell silent.
 func _prune_moons(now: int) -> void:
-	for player_id: String in _station_silent.keys():
-		if player_id not in session.players or not _is_in_moon_room(player_id, _station_silent[player_id].moon):
-			_station_silent.erase(player_id)
+	for player_id: String in _station_last.keys():
+		_prune_station(player_id)
 	for player_id: String in on_moon.keys():
 		var entry: Dictionary = on_moon[player_id]
 		var guest: bool = player_id != farm.local_player_id
 		if not _is_in_moon_room(player_id, entry.moon) or (guest and player_id not in session.players):
 			on_moon.erase(player_id)
 		elif guest and now - int(entry.heard) > MOON_SILENT_MS:
-			if entry.moon in [MOON_DECK_1, MOON_DECK_2]:
-				_station_silent[player_id] = entry
 			on_moon.erase(player_id)
 
 

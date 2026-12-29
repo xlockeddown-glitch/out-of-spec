@@ -221,10 +221,55 @@ func test_a_silent_station_guest_resumes_away_from_the_landing() -> String:
 			return _end_with("%s: a refused pose kept the old one visible" % room)
 		host._on_walked(GUEST, _said(WalkersScript.MOON_GONE, 0.0, 0.0), now + 1)
 		host._on_walked(GUEST, _said(room, 6.0, z), now + 2)
-		if host.on_moon.has(GUEST):
-			return _end_with("%s: leaving the room must forget even a silent guest's pose" % room)
+		if _x(host, GUEST) != 6.0:
+			return _end_with("%s: a late goodbye must not strand a silent guest" % room)
 		_end_with("")
 	return ""
+
+
+func test_hiding_on_the_same_deck_keeps_the_walk_and_the_spent_burst() -> String:
+	var host: Node = _three(DECK_1)[0]
+	var z := _landing_z(DECK_1)
+	var lift := PhobosDepth.cell_to_world(PhobosDepth.LIFT_DOWN_CELL) + PhobosDeep.LIFT_ARRIVE_OFFSET
+	host._on_walked(GUEST, _said(DECK_1, 0.0, z), 1000)
+	host._on_walked(GUEST, _said(DECK_1, 3.0, z), 1000)  # spend the burst
+	host._on_walked(GUEST, _said(WalkersScript.MOON_GONE, 0.0, 0.0), 1001)
+	if host.moon_poses(DECK_1).has(GUEST):
+		return _end_with("A goodbye must hide the guest at once.")
+	host._on_walked(GUEST, _said(DECK_1, lift.x, lift.z), 1002)
+	if host.on_moon.has(GUEST):
+		return _end_with("Hiding must not give a free trip to the lift.")
+	# A late tunnel pose does not tell the host that the hatch was used.
+	host._on_walked(GUEST, _said(TUNNEL, 0.0, 0.0), 1003)
+	host._on_walked(GUEST, _said(DECK_1, 0.0, z), 1004)
+	if host.moon_poses(DECK_1).has(GUEST):
+		return _end_with("The burst was already spent walking away from the hatch.")
+	host._on_walked(GUEST, _said(DECK_1, 4.0, z), 1200)
+	return _end_with("" if _x(host, GUEST) == 4.0 else "The guest must be able to keep walking from the last step.")
+
+
+func test_a_hatch_exit_and_a_lift_trip_start_fresh() -> String:
+	var host: Node = _three(DECK_1)[0]
+	var z := _landing_z(DECK_1)
+	host._on_walked(GUEST, _said(DECK_1, 0.0, z), 1000)
+	host._on_walked(GUEST, _said(DECK_1, 6.0, z), 2000)
+	host._on_walked(GUEST, _said(WalkersScript.MOON_GONE, 0.0, 0.0), 2001)
+	_put_in(host.farm, GUEST, TUNNEL)
+	host.tick(2002)
+	_put_in(host.farm, GUEST, DECK_1)
+	host._on_walked(GUEST, _said(DECK_1, 6.0, z), 2003)
+	if host.on_moon.has(GUEST):
+		return _end_with("A new trip must start at a landing.")
+	host._on_walked(GUEST, _said(DECK_1, 0.0, z), 2004)
+	if _x(host, GUEST) != 0.0:
+		return _end_with("The hatch must admit a returning guest.")
+	host._on_walked(GUEST, _said(DECK_2, 0.0, _landing_z(DECK_2)), 4000)
+	if not host.moon_poses(DECK_2).has(GUEST):
+		return _end_with("The lift down must work even if the goodbye was lost.")
+	host._on_walked(GUEST, _said(WalkersScript.MOON_GONE, 0.0, 0.0), 4001)
+	var lift := PhobosDepth.cell_to_world(PhobosDepth.LIFT_DOWN_CELL) + PhobosDeep.LIFT_ARRIVE_OFFSET
+	host._on_walked(GUEST, _said(DECK_1, lift.x, lift.z), 4002)
+	return _end_with("" if host.moon_poses(DECK_1).has(GUEST) else "The lift must bring the guest back to deck 1.")
 
 
 func test_two_rooms_at_once_stay_apart() -> String:
