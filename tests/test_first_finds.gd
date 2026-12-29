@@ -108,6 +108,25 @@ func _earn(gs: Farm, _commands: Commands) -> String:
 	return ""
 
 
+func test_a_fish_in_any_dish_closes_your_first_fish() -> String:
+	return _run(_fish_pie)
+
+
+func _fish_pie(gs: Farm, _commands: Commands) -> String:
+	Fishing.reel(gs, HOST, {"ok": true, "species": "tilapia", "spot": "farm_tank"}, 600)
+	if _open(gs) != ["first_fish"]:
+		return "The first fish should open its lesson, got %s" % [_open(gs)]
+	var saved: Script = Cooking.fishing_override
+	var fake := GDScript.new()
+	fake.source_code = "extends RefCounted\nstatic func hook_ids(_p: String) -> Array:\n\treturn [\"tilapia\"]\nstatic func hook_take(_p: String, _id: String) -> bool:\n\treturn true\n"
+	fake.reload()
+	Cooking.fishing_override = fake
+	var took: bool = Cooking.consume(gs, HOST, {"fish_tilapia": 1})
+	Cooking.fishing_override = saved
+	gs.update_quests([HOST], false)
+	return "" if took and _open(gs).is_empty() else "A cooked fish left the lesson open."
+
+
 func test_order_days_level_and_already_used() -> String:
 	return _run(_pace)
 

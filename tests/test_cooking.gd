@@ -260,6 +260,54 @@ func test_fish_are_taken_by_the_id_fishing_listed_and_a_failed_take_gives_no_dis
 	return problem
 
 
+func test_any_fish_takes_the_cheapest_and_never_the_held_old_one() -> String:
+	var bags: Dictionary = GameState.fish_bags.duplicate(true)
+	var downstream: Dictionary = GameState.downstream_state.duplicate(true)
+	var me: String = GameState.local_player_id
+	var saved_hook: Script = Cooking.fishing_override
+	Cooking.fishing_override = null
+	GameState.fish_bags = {me: {"silt_sturgeon": [[190.0, 80.0, 10, 1]], "tilapia": [[20.0, 0.5, 1, 2]]}}
+	var problem := ""
+	var picks: Dictionary = Cooking.plan(GameState, me, {"ingredients": {"fish_any": 1}})
+	if picks != {"fish_tilapia": 1}:
+		problem = "The cheap fish should be cooked first, got %s." % [picks]
+	GameState.downstream_state.marks = ["old_one"]
+	GameState.downstream_state.old_one = {"player": me, "fish": "f2"}
+	if problem == "" and (Cooking.fish_ingredients(me) != ["fish_silt_sturgeon"] or Cooking.take_fish(me, "fish_tilapia")):
+		problem = "The fish waiting on Rick must not be cooked: %s." % [Cooking.fish_ingredients(me)]
+	Cooking.fishing_override = saved_hook
+	GameState.fish_bags = bags
+	GameState.downstream_state = downstream
+	return problem
+
+
+func test_crops_owed_to_lin_are_not_cooked_and_the_reason_is_told() -> String:
+	var gs: GameStateScript = _state()
+	gs.harvest_bin.append({ "crop_id": "biscuit_reed", "in_spec": true, "advance": 12 })
+	var r: Dictionary = { "ingredients": { "biscuit_reed": 1 } }
+	var problem := ""
+	if Cooking.have(gs, ME, "biscuit_reed") != 0 or not Cooking.shortage(gs, ME, r).contains("Lin"):
+		problem = "An owed crop must not count, and the reason must name Lin."
+	var out: Dictionary = gs.experiment_dish(["biscuit_reed"], ME)
+	if problem == "" and (not str(out.get("text", "")).contains("Lin") or gs.harvest_bin.size() != 1):
+		problem = "The pot must refuse an owed crop and say why: %s." % [out]
+	_crops(gs, "biscuit_reed", 1)
+	if problem == "" and (not Cooking.consume(gs, ME, { "biscuit_reed": 1 }) or gs.harvest_bin.size() != 1 or int(gs.harvest_bin[0].get("advance", 0)) != 12):
+		problem = "The paid-for crop is cooked and the owed one stays."
+	gs.free()
+	return problem
+
+
+func test_the_pot_is_only_for_a_cook_at_the_stove() -> String:
+	var gs: GameStateScript = _state()
+	_crops(gs, "lensberry", 1)
+	gs.player_places = { ME: [ZonePresence.FARM, 0] }
+	var out: Dictionary = gs.experiment_dish(["lensberry"], ME)
+	var problem := "" if not bool(out.get("ok", true)) and gs.harvest_bin.size() == 1 else "A cook away from the dome spent a crop: %s." % [out]
+	gs.free()
+	return problem
+
+
 func test_a_missing_second_fish_preserves_the_first_and_other_ingredients() -> String:
 	var gs: GameStateScript = _state()
 	_crops(gs, "biscuit_reed", 1)

@@ -1097,11 +1097,12 @@ static func take_fish(gs: Node, player: String, id: String) -> Dictionary:
 	return {}
 
 
-## Cooking hook (slice 330): one species id per fish the player holds.
+## Cooking hook (slice 330): one species id per fish the player may cook, best first.
 static func hook_ids(player: String) -> Array:
 	var out: Array = []
 	for row: Dictionary in fish_items(GameState, player):
-		out.append(str(row["species"]))
+		if sale_hold(GameState, row["id"]) == "":
+			out.append(str(row["species"]))
 	return out
 
 
@@ -1110,7 +1111,7 @@ static func hook_take(player: String, species: String) -> bool:
 	var pick: String = ""
 	var best: int = 1 << 30
 	for row: Dictionary in fish_items(GameState, player):
-		if str(row["species"]) == species and int(row["value"]) < best:
+		if str(row["species"]) == species and int(row["value"]) < best and sale_hold(GameState, row["id"]) == "":
 			best = int(row["value"])
 			pick = str(row["id"])
 	return pick != "" and not take_fish(GameState, player, pick).is_empty()

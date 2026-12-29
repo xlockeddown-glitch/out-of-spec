@@ -259,8 +259,13 @@ func _ingredient_line(r: Dictionary) -> String:
 	var bits: Array[String] = []
 	for id: Variant in r["ingredients"]:
 		var have: int = Cooking.have(GameState, _pid(), str(id))
-		bits.append("%d %s (%d)" % [int(r["ingredients"][id]), Cooking.ingredient_name(str(id)), have])
+		bits.append("%d %s (%s)" % [int(r["ingredients"][id]), Cooking.ingredient_name(str(id)), _count_words(str(id), have)])
 	return ", ".join(bits)
+
+
+func _count_words(id: String, left: int) -> String:
+	var owed: int = Cooking.owed(GameState, id)
+	return str(left) if owed == 0 else "%d, %d owed to Lin" % [left, owed]
 
 
 func _buff_line(r: Dictionary) -> String:
@@ -712,7 +717,7 @@ func _build_experiment() -> void:
 	for id: String in held:
 		var in_pot: int = _pot.count(id)
 		var left: int = Cooking.have(GameState, _pid(), id) - in_pot
-		var add: Button = DomeShell.key("%s  (%d)" % [Cooking.ingredient_name(id), left])
+		var add: Button = DomeShell.key("%s  (%s)" % [Cooking.ingredient_name(id), _count_words(id, left)])
 		add.disabled = left <= 0 or _pot.size() >= Cooking.MAX_PICKS
 		add.pressed.connect(_add_to_pot.bind(id))
 		PadPlace.tag(add, "add " + id)
