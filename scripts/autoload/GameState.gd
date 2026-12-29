@@ -21389,7 +21389,7 @@ func _start_turn(slot: int, day: int, mode: int, who: String, page: int, places:
 	if who in _walkers().rolling:
 		_walkers().step_off(who)
 	var now := Time.get_ticks_msec()
-	var wait := ChetRadio.WAIT if radio else (EggRoll.WAIT if egg else MugCall.WAIT)
+	var wait := RadioTuning.WAIT if radio else (EggRoll.WAIT if egg else MugCall.WAIT)
 	var deadline := now + wait * 1000 + maxi(CoopSession.answer_timeout_ms, 0) + 2000
 	if who in turns:
 		var turn: Dictionary = turns[who]
@@ -21525,11 +21525,11 @@ func radio_finish(ticket: int, first: int, choice: int, last: int, player_id: St
 	_prune_knocks()
 	var turn: Dictionary = _radio_turns.get(who, {})
 	if FarmCommands.guest or turn.get("ticket") != ticket:
-		return {"ok": false, "reason": ChetRadio.LATER}
+		return {"ok": false, "reason": RadioTuning.LATER}
 	if not _walkers().on_farm(who) or SayAgainChet.place(self, turn.slot, turn.day) != turn.at:
 		radio_cancel(ticket, who)
-		return {"ok": false, "reason": ChetRadio.LATER}
-	var call_data := ChetRadio.deal(world_seed, turn.day, turn.slot, turn.answer.level, turn.answer.mode)
+		return {"ok": false, "reason": RadioTuning.LATER}
+	var call_data := RadioTuning.deal(world_seed, turn.day, turn.slot, turn.answer.level, turn.answer.mode)
 	if first != call_data.first or last != call_data.last or choice < 0 or choice >= call_data.row.choices.size():
 		return {"ok": false, "reason": "Check the signal and your reply."}
 	if Time.get_ticks_msec() < turn.from:

@@ -1,4 +1,4 @@
-class_name ChetRadio
+class_name RadioTuning
 extends RefCounted
 
 const Mode := MinigameSettings.Mode

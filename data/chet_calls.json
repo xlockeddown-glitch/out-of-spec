@@ -67,10 +67,10 @@
     {"text": "Fish with a magnet", "reply": "Got it, Doc. Picked up my spoon on the way."},
     {"text": "Pour through a strainer", "reply": "There's my nut. And a washer I quit looking for."},
     {"text": "Tip it over a rag", "reply": "Soft landing. I'll put the kettle back on."}]},
-  {"id": "log", "band": "guest", "caller": "Vance", "opening": "One blank page escaped the logbook. It has no number.", "line": "Chet: Loose leaf. Buy by the sheet.", "choices": [
-    {"text": "Number the gap", "reply": "Gap recorded. It now has a filing place."},
-    {"text": "Check your sleeve", "reply": "Recovered at the cuff. No further flight."},
-    {"text": "Post a missing page", "reply": "The notice fills the gap. Case closed."}]},
+  {"id": "log", "band": "guest", "caller": "Rick", "opening": "A page blew off my clipboard. I need it to check off my rounds.", "line": "Chet: Loose leaf. Buy by the sheet.", "choices": [
+    {"text": "Check by the pump", "reply": "Found it! The wet spot's right in the box for water."},
+    {"text": "Check your sleeve", "reply": "It was in my cuff. I went the whole round with it!"},
+    {"text": "Start a new list", "reply": "First job, find the old list. I checked that off first."}]},
   {"id": "sprout", "band": "guest", "caller": "Dr. Lin", "opening": "One sprout has grown through my notes. I need the last word.", "line": "Chet: Garden paper. Plant it today.", "choices": [
     {"text": "Read between the leaves", "reply": "The word is small. The sprout has since grown."},
     {"text": "Hold it to the light", "reply": "I can read the word. The leaf has a fine set of veins."},
