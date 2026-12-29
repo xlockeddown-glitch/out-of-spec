@@ -369,7 +369,7 @@ static func draw_shell(st: SurfaceTool) -> void:
 				var ltint: Color = WALL if i % 2 == 0 else WALL_WARM.darkened(0.05)
 				if i in [-2, -1]:
 					# Recessed backing panel behind porthole bay (front face at x = -5.20, behind steel rim x = -5.19..-5.00).
-					box(st, Vector3(-5.35, 1.25, i), Vector3(0.30, 2.78, 1.04), ltint.darkened(0.06))
+					box(st, Vector3(-5.35, 1.25, i), Vector3(0.30, 2.78, 1.0), ltint.darkened(0.06))
 				else:
 					bevel_box(st, Vector3(-5.24, h * 0.45, i), Vector3(0.52, h, 1.04), ltint, 0.05)
 				# Timber skirting board at floor level (matching the back wall; no mid-height rail!).
@@ -566,8 +566,10 @@ static func draw_book(st: SurfaceTool) -> void:
 	var p_tip: Vector3 = p_b + (p_b - p_a).normalized() * 0.055
 	var p_end: Vector3 = p_a - (p_b - p_a).normalized() * 0.035
 	cyl(st, p_a, p_b, 0.020, 0.020, OCHRE, 6)
-	cyl(st, p_b, p_tip, 0.020, 0.004, CREAM, 6)
-	cyl(st, p_end, p_a, 0.020, 0.020, SOCK.lightened(0.1), 6)
+	# The tip and rubber sit a hair inside the pencil, so no two caps share an edge.
+	var tuck: Vector3 = (p_b - p_a).normalized() * 0.002
+	cyl(st, p_b - tuck, p_tip, 0.0195, 0.004, CREAM, 6)
+	cyl(st, p_end, p_a + tuck, 0.0195, 0.0195, SOCK.lightened(0.1), 6)
 
 
 # --- 4. Stove and 8 varied tins (`Stove`) --------------------------------------------

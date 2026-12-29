@@ -276,7 +276,7 @@ func _near(points: Array[Vector3], at: Vector3, radius: float) -> bool:
 
 func _hut(room: Node3D, eye: Vector3) -> String:
 	var names: Array[String] = ["RoundTable", "GiftShelf", "RelayDoor", "Bunk", "HutDetails"]
-	var why: String = _forms(room, names + (["Dish"] as Array[String]))
+	var why: String = _forms(room, names + (["Dish", "Stove", "Notebook", "Fan", "Lever", "Heater"] as Array[String]))
 	if why:
 		return why
 	for name: String in ["GiftShelf", "HutDetails"]:
@@ -286,6 +286,13 @@ func _hut(room: Node3D, eye: Vector3) -> String:
 			if p.x >= -0.86 and p.x <= 0.83 and p.z > -0.23 and p.z < 1.19:
 				continue
 			return "New obstruction in the hut at %s." % p
+	# The steel rim behind the wall dial must show all the way round: no wall, post, patch or snow over it.
+	var shell: TriangleMesh = _screen(room, ["CrawlGroundBoards"])
+	for i: int in 48:
+		var way: float = TAU * i / 48
+		var rim: Vector3 = DailyDials.SPOTS["hut_cold"] + Vector3(-0.238, sin(way) * 0.59, cos(way) * 0.59)
+		if shell.intersect_segment(rim, rim + eye * 30):
+			return "The hut wall hides the porthole rim at %s." % rim
 	return _visible(_screen(room, names), room, ["Dish", "Fan", "Lever"], eye)
 
 
