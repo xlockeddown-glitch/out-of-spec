@@ -21996,11 +21996,12 @@ func wobble_help(builder: String, ticket: int, step: int, side: int, player_id: 
 	var who := _player(player_id)
 	_prune_stacks()
 	var turn: Dictionary = _stack_turns.get(builder, {})
+	# A resent push, even though the helper's hand is still on the stone.
+	if not FarmCommands.guest and turn.get("ticket") == ticket and turn.get("help") == [who, step, side]:
+		return {"ok": true}
 	if FarmCommands.guest or builder == who or who not in players_present() or (who != HOST_PLAYER_ID and who not in guest_ids.values()) \
 			or turn.get("ticket") != ticket or not _at_stack(who, turn.slot, turn.at) or _stack_hands_busy(who):
 		return {"ok": false, "reason": "Stand by your friend's stack with empty hands."}
-	if turn.get("help") == [who, step, side]:
-		return {"ok": true}
 	if turn.answer.step != step or not turn.answer.lean:
 		return {"ok": false, "reason": "That stone has settled."}
 	if side != -turn.answer.lean:

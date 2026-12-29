@@ -225,6 +225,8 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 	var paid: Dictionary = _ask(guest, &"wobble_finish", [a.ticket])
 	if not paid.ok or paid.xp != xp or xp == 0 or farm.skill_xp("spelunking", who) != xp or farm.skill_xp("spelunking", ME):
 		return "Shared, lost or repeated XP."
+	# No frames ran here, so end the helper's one-second hand gesture by hand.
+	farm._walkers().gathering.erase(ME)
 	var own := farm.wobble_start(0, 7, Mode.OFF, ME)
 	if not own.ok or not farm.wobble_finish(own.ticket, ME).ok:
 		return "Helping used up a turn."
