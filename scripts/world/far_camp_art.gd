@@ -10,7 +10,7 @@ const HIDE := Color("#804331")
 const OAT := Color("#ffe4b4")
 const TWINE := Color("#dcb180")
 const SAGE := Color("#90a466")
-const PINE := Color("#4d674d")
+const PINE := Color("#4d674e")
 const TIN := Color("#b1b7b6")
 const BRASS := Color("#d6a359")
 
@@ -96,10 +96,14 @@ static func _star(k: RoundKit, at: Vector3, radius: float, tint: Color) -> void:
 
 static func _entrance(k: RoundKit) -> void:
 	# A dark recess under the roll, with a corded lip and two leather keepers.
-	k.box(Vector3(0.89, 0.06, 0.94), INK, Vector3(0, 0.51, 0.894), Vector3(90, 0, 0), 0.41)
-	k.tube(RoundKit.curve([Vector3(-0.44, 0.08, 0.926), Vector3(-0.44, 0.53, 0.926),
-			Vector3(-0.32, 0.84, 0.926), Vector3(0, 0.968, 0.926), Vector3(0.32, 0.84, 0.926),
-			Vector3(0.44, 0.53, 0.926), Vector3(0.44, 0.08, 0.926)], 4), 0.038, TWINE, 8)
+	var arch: Array[Vector3] = [Vector3(-0.44, 0.054, 0.924), Vector3(-0.44, 0.53, 0.924),
+			Vector3(-0.41, 0.70, 0.924), Vector3(-0.32, 0.84, 0.924), Vector3(-0.17, 0.936, 0.924),
+			Vector3(0, 0.968, 0.924), Vector3(0.17, 0.936, 0.924), Vector3(0.32, 0.84, 0.924),
+			Vector3(0.41, 0.70, 0.924), Vector3(0.44, 0.53, 0.924), Vector3(0.44, 0.054, 0.924)]
+	var front := PackedVector3Array(arch)
+	var back: PackedVector3Array = RoundKit.pose(Vector3.FORWARD * 0.05) * front
+	k.skin([_cap(back), back, front, _cap(front)], [HIDE, HIDE, INK])
+	k.tube(arch, 0.038, TWINE, 8)
 	k.can(0.088, 0.096, 0.89, CLAY, Vector3(-0.445, 0.97, 0.949), Vector3(0, 0, -90))
 	for x: float in [-0.295, 0.295]:
 		k.can(0.104, 0.104, 0.084, HIDE, Vector3(x - 0.042, 0.97, 0.949), Vector3(0, 0, -90))
@@ -139,9 +143,9 @@ static func _roll(k: RoundKit) -> void:
 		var z: float = -0.385 + i * 0.206
 		k.box(Vector3(0.46, 0.135, 0.228), SAGE if i != 0 else TWINE, Vector3(0, 0.086, z),
 				Vector3.ZERO, 0.088, 0.062)
-	k.can(0.088, 0.093, 0.47, CLAY, Vector3(-0.235, 0.105, 0.702), Vector3(0, 0, -90))
+	k.can(0.088, 0.093, 0.47, CLAY, Vector3(-0.235, 0.105, 0.695), Vector3(0, 0, -90))
 	for x: float in [-0.13, 0.13]:
-		k.can(0.098, 0.098, 0.047, HIDE, Vector3(x, 0.105, 0.702), Vector3(0, 0, -90), 10)
+		k.can(0.098, 0.098, 0.047, HIDE, Vector3(x, 0.105, 0.695), Vector3(0, 0, -90), 10)
 	for x: float in [-0.225, 0.225]:
 		k.rod(Vector3(x, 0.071, -0.37), Vector3(x, 0.071, 0.68), 0.014, OAT)
 
@@ -166,8 +170,8 @@ static func _stove(k: RoundKit) -> void:
 			Vector2(0.217, 0.47), Vector2(0.212, 0.503), Vector2(0, 0.503)],
 			[INK, PLUM, HIDE, CLAY, SUN, INK, PLUM, INK])
 	k.ring(0.20, 0.013, TWINE, Vector3.UP * 0.372)
-	k.can(0.068, 0.052, 0.04, PLUM, Vector3(0, 0.24, 0.187), Vector3(90, 0, 0), 10)
-	k.rod(Vector3(-0.023, 0.217, 0.23), Vector3(0.02, 0.26, 0.23), 0.01, OAT)
+	k.can(0.068, 0.052, 0.04, PLUM, Vector3(0, 0.24, 0.168), Vector3(90, 0, 0), 10)
+	k.rod(Vector3(-0.023, 0.217, 0.207), Vector3(0.02, 0.26, 0.207), 0.01, OAT)
 	# No firewood on Mars. The kettle sits directly on the glowing plate.
 	k.lathe([Vector2(0, 0.54), Vector2(0.094, 0.54), Vector2(0.138, 0.57),
 			Vector2(0.145, 0.63), Vector2(0.118, 0.686), Vector2(0.085, 0.708), Vector2(0, 0.708)],
@@ -176,9 +180,9 @@ static func _stove(k: RoundKit) -> void:
 	k.ball(Vector3(0.053, 0.042, 0.053), BRASS, Vector3.UP * 0.74, Vector3.ZERO, 8)
 	k.tube(RoundKit.curve([Vector3(-0.126, 0.644, 0), Vector3(-0.145, 0.787, 0),
 			Vector3(0, 0.844, 0), Vector3(0.145, 0.787, 0), Vector3(0.126, 0.644, 0)], 4), 0.018, PLUM)
-	k.tube([Vector3(0, 0.602, 0.102), Vector3(0, 0.637, 0.171), Vector3(0, 0.714, 0.189)],
+	k.tube([Vector3(0, 0.602, 0.102), Vector3(0, 0.637, 0.164), Vector3(0, 0.714, 0.181)],
 			0.052, SAGE, 10, 0.53)
-	k.ring(0.026, 0.008, OAT, Vector3(0, 0.71, 0.188), Vector3(13, 0, 0), 10)
+	k.ring(0.026, 0.008, OAT, Vector3(0, 0.71, 0.18), Vector3(13, 0, 0), 10)
 
 
 ## Keep the local material and mount on each cap and footplate.
@@ -198,7 +202,9 @@ static func board(parent: Node3D, farm: bool) -> void:
 				Vector3(0.82 * side, 0.8, 0))
 		RoundKit.node(post, "Boot", "far_boot", _boot, Vector3.DOWN * 0.8)
 		for y: float in [-0.56, -0.24, 0.74]:
-			RoundKit.node(post, "Ferrule" + str(post.get_child_count()), "far_band", _band, Vector3.UP * y)
+			var pencil: bool = side > 0 and y == -0.24
+			RoundKit.node(post, "Ferrule" + str(post.get_child_count()), "far_pencil" if pencil else "far_band",
+					_band.bind(pencil), Vector3.UP * y)
 	RoundKit.node(parent, "Pinboard", "far_board", _backing, Vector3.UP * 1.12)
 	RoundKit.node(parent, "RainHood", "far_hood" if farm else "far_eaves", _roof.bind(farm), Vector3.UP * 1.66)
 	for side: int in [-1, 1]:
@@ -221,10 +227,17 @@ static func _boot(k: RoundKit) -> void:
 			[INK, PLUM, PLUM, HIDE, CLAY, SUN, HIDE], Vector3.ZERO, Vector3.ZERO, 12)
 
 
-static func _band(k: RoundKit) -> void:
+static func _band(k: RoundKit, pencil: bool) -> void:
 	k.can(0.102, 0.098, 0.073, HIDE, Vector3.DOWN * 0.036, Vector3.ZERO, 12)
 	k.ring(0.097, 0.014, BRASS, Vector3.ZERO, Vector3.ZERO, 12)
 	k.ball(Vector3(0.043, 0.043, 0.026), OAT, Vector3.BACK * 0.109, Vector3.ZERO, 8)
+	if pencil:
+		# A short pencil left on its cord for the next entry in the wind log.
+		k.tube(RoundKit.curve([Vector3(-0.071, 0, 0.068), Vector3(-0.165, -0.177, 0.074),
+				Vector3(-0.31, -0.235, 0.081), Vector3(-0.41, -0.114, 0.079)], 4), 0.012, TWINE)
+		k.lathe([Vector2.ZERO, Vector2(0.029, 0.072), Vector2(0.03, 0.33),
+				Vector2(0.035, 0.345), Vector2(0.033, 0.39), Vector2(0, 0.394)],
+				[OAT, SAGE, BRASS, CLAY, HIDE], Vector3(-0.751, -0.18, 0.079), Vector3(0, 0, -79), 8)
 
 
 static func _backing(k: RoundKit) -> void:
