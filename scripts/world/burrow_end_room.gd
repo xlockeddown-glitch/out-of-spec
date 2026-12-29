@@ -92,14 +92,7 @@ func build(scene: WalkAreaScene) -> void:
 func _footstool(id: String) -> void:
 	var stool := _named("Footstool" + id.right(1), _scene.area.cell_to_world(BurrowVisits.PLACES[id]))
 	stool.rotation.y = BurrowEndVisit.CHAIR_TURN
-	var top: float = BurrowEndVisit.STOOLS[id]
-	var color: Color = Color("#a5522f") if id == "chair1" else Color("#5f7a4a")
-	for part: Array in [[0.29, top - 0.05, 0.0, color], [0.26, 0.05, top - 0.05, color.lightened(0.15)]]:
-		var mesh := CylinderMesh.new()
-		mesh.top_radius = part[0]
-		mesh.bottom_radius = part[0]
-		mesh.height = part[1]
-		stool.add_child(TunnelLook.part(mesh, Vector3(0, part[2] + part[1] * 0.5, BurrowEndVisit.STOOL_Z), TunnelLook.flat_mat(part[3])))
+	BurrowEndArt.footstool(stool, id)
 
 
 func _spot(station: String) -> Vector3:

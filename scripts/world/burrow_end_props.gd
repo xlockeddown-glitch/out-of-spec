@@ -18,7 +18,8 @@ const SIZES: Dictionary[String, Rect2] = {
 const PARTS: Dictionary[String, Array] = {"lamp": ["bulb"], "red_lamp": ["bulb"], "stove": ["fire"]}
 const HOUSE_SIZE: Vector3 = BurrowEndDoor.HOUSE_SIZE
 
-static var folder: String = "res://assets/voxels_cute/"  # Tests point this somewhere else.
+const MODELS: String = "res://assets/voxels_cute/"
+static var folder: String = MODELS  # Tests point this somewhere else.
 
 var id: String = ""
 var parts: Dictionary[String, MeshInstance3D] = {}
@@ -47,6 +48,14 @@ func modelled() -> bool:
 
 
 func _modelled() -> bool:
+	# The room uses the same named parts as the house. A different model folder still
+	# goes through the file loader, including its missing-file recovery.
+	var body: ArrayMesh = BurrowEndArt.mesh(id) if folder == MODELS else null
+	if body != null:
+		_piece("body", body, Vector3.ZERO)
+		for part: String in PARTS.get(id, []):
+			_piece(part, BurrowEndArt.mesh(id, part), Vector3.ZERO)
+		return true
 	var path: String = folder + "burrow_%s.glb" % id
 	var scene := load(path) as PackedScene if ResourceLoader.exists(path) else null
 	if scene == null or not scene.can_instantiate():
