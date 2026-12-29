@@ -368,7 +368,8 @@ func _open(root: Window, day: int) -> GritSieveUI:
 
 func _buttons(page: GritSieveUI, mode: int) -> String:
 	var input := Presses.new()
-	if not page._ticket or not page._buttons[1].has_focus() or not page.get_rect().encloses(page._panel.get_global_rect()):
+	var first_focus := page._back if mode == 3 else page._buttons[1]
+	if not page._ticket or not first_focus.has_focus() or not page.get_rect().encloses(page._panel.get_global_rect()):
 		return "Missing first focus or oversized sheet. " + page._hint.text
 	var stick := InputEventJoypadMotion.new()
 	stick.axis = JOY_AXIS_LEFT_Y
@@ -377,11 +378,12 @@ func _buttons(page: GritSieveUI, mode: int) -> String:
 	input._press(page._buttons[1], "key")
 	stick.axis_value = 0.0
 	page.get_viewport().push_input(stick)
-	if page._stage != "scoop" or not page._buttons[1].has_focus():
+	if page._stage != "scoop" or not first_focus.has_focus():
 		return "Opening input acted."
 	page._process(0.1)
 	GameState._grit_turns[ME].from = 0
 	if mode == 3:
+		page._buttons[1].grab_focus()
 		input._press(page._buttons[1], "pad")
 	else:
 		for scoop: int in 3:

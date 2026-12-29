@@ -83,7 +83,7 @@ func start(slot: int, day: int) -> void:
 
 func _site_changed() -> void:
 	if _pending and not _closed and (not FarmBorders.ground_known(GameState.world_seed) or GritSieve.place(GameState, _slot, _day) != _at):
-		close(SieveRound.LATER)
+		close(SieveRound.MOVED)
 
 func _show_step(stage: String, words: String, button: String = "") -> void:
 	var changed := stage != _stage
@@ -97,7 +97,8 @@ func _show_step(stage: String, words: String, button: String = "") -> void:
 	if stage == "pick":
 		_buttons[1].text = "Middle"
 	if changed:
-		(_buttons[1] if _buttons[1].visible else _back).grab_focus()
+		var can_collect := stage == "scoop" and _mode == Mode.OFF
+		(_buttons[1] if _buttons[1].visible and not can_collect else _back).grab_focus()
 	_track.queue_redraw()
 
 func _request() -> void:
@@ -115,7 +116,7 @@ func _request() -> void:
 	if _lost:
 		_show_step("retry", "No reply. The host may have your picks." if _ticket else "No reply from the host.", "Ask again")
 	elif not reply.ok:
-		if reply.reason == SieveRound.LATER:
+		if reply.reason in [SieveRound.LATER, SieveRound.MOVED]:
 			_pending = false
 		_show_step("retry", reply.reason, "Try again" if _pending else "")
 	elif _ticket:

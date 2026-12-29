@@ -4,6 +4,7 @@ extends RefCounted
 const Mode := MinigameSettings.Mode
 const WAIT := 180
 const LATER := "That scoop is over."
+const MOVED := "The grit has moved."
 const MESH := ["Wide", "Fine", "Silk"]
 const SCOOPS := 3
 const DIRECTIONS := ["Left", "Forward", "Right"]

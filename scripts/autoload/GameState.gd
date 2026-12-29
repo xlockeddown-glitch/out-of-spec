@@ -21257,7 +21257,7 @@ func grit_finish(ticket: int, picks: int, player_id: String = "") -> Dictionary:
 		return {"ok": false, "reason": SieveRound.LATER}
 	if GritSieve.place(self, turn.slot, turn.day) != turn.at:
 		grit_cancel(ticket, who)
-		return {"ok": false, "reason": "The grit has moved."}
+		return {"ok": false, "reason": SieveRound.MOVED}
 	if picks != turn.picks:
 		return {"ok": false, "reason": "Check the pieces in your sieve."}
 	if Time.get_ticks_msec() < turn.from:
