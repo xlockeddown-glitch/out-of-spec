@@ -8,7 +8,7 @@ class_name BuildingGate
 ## missing, are:
 ##   house_bigger_footprint: Building 40 and Decorating 20
 ##   house_loft: Building 50 and Decorating 30
-##   house_second_storey: Building 70 and Decorating 40
+##   house_second_storey: Building 55 and Decorating 40
 ## Each row also carries skill/level so the skills table will load it. `requires`
 ## is what meets() uses.
 ##

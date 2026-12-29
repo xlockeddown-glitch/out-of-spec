@@ -177,7 +177,7 @@ func test_upgrades_need_gate_price_and_order() -> String:
 	_expect(problems, gs.credits, 2500)
 	var pricing: Array[int] = [400, 750, 1200]
 	for tier: int in range(1, 4):
-		var building: int = [40, 50, 70][tier - 1]
+		var building: int = [40, 50, 55][tier - 1]
 		var decorating: int = [20, 30, 40][tier - 1]
 		var price: int = pricing[tier - 1]
 		var balance: int = gs.credits
@@ -197,6 +197,10 @@ func test_upgrades_need_gate_price_and_order() -> String:
 		_expect(problems, gs.upgrade_house(tier, ME), "The house has that already.")
 		_expect(problems, gs.credits, balance - price)
 	_expect(problems, House.rooms(int(gs.house_state["tier"])).size(), 3)
+	var saved: Dictionary = gs.farm_to_dict()
+	gs.house_state = House.default_state()
+	_expect(problems, gs.farm_from_dict(saved), "")
+	_expect(problems, gs.house_state["tier"], 3)
 	_done(gs)
 	return "\n".join(problems)
 
