@@ -291,6 +291,22 @@ func test_only_one_window_can_write_a_farm_until_it_closes() -> String:
 		return problem)
 
 
+func test_two_windows_cannot_start_a_farm_in_the_same_free_place() -> String:
+	return _on_a_shelf(func() -> String:
+		_put_farm(ONE, 100, 1)
+		var path: String = SaveGame.shelf.free_path()
+		var writer := SaveGame._lock_farm(path)
+		if writer == null or path != TWO:
+			return "The first window must lock the next free place."
+		var other: Node = preload("res://scripts/autoload/SaveGame.gd").new()
+		other.shelf = FarmShelf.new(DIR)
+		other.user_args = PackedStringArray()
+		var before: Dictionary = _files()
+		var problem: String = other.start_new()
+		other.free()
+		return "" if problem == SaveGame.FARM_BUSY and _files() == before else "The second window must leave the shelf alone.")
+
+
 func test_two_farms_each_keep_only_their_own_day() -> String:
 	return _on_a_shelf(func() -> String:
 		if SaveGame.start_new() != "" or SaveGame.start_new() != "":

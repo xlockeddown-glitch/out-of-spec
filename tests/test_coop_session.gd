@@ -224,6 +224,43 @@ func test_a_command_runs_as_the_sender() -> String:
 	return _finish("")
 
 
+func test_a_repeated_purchase_number_only_spends_once_per_link() -> String:
+	var host := _host()
+	var guest := _guest(host)
+	var farm: GameStateScript = host.commands.state
+	var who: String = guest.commands.state.local_player_id
+	farm._set_place(who, ZonePresence.DOME, 0)
+	farm.credits = 100000
+	var piece := ""
+	for id: String in House.piece_ids():
+		if str(House.piece(id).get("source", "")) == "shop":
+			piece = id
+	var first := _request(guest, &"buy_decor", [piece])
+	if not _until(func() -> bool: return not first.is_empty()) or first != [""] or farm.decor_stock(piece) != 1:
+		return _finish("The first purchase failed.")
+	var paid: int = 100000 - farm.credits
+	var repeat: Array = [SessionScript.COMMAND, guest._last_number, "buy_decor", [piece]]
+	if not guest._send(1, repeat):
+		return _finish("Could not repeat the purchase.")
+	var second := _request(guest, &"buy_decor", [piece])
+	if not _until(func() -> bool: return not second.is_empty()) or second != [""]:
+		return _finish("A new number must still work.")
+	if not guest._send(1, repeat):
+		return _finish("Could not resend the older purchase.")
+	# The next answer comes after the older packet on the same reliable channel.
+	var last := _request(guest, &"buy_decor", [piece])
+	if not _until(func() -> bool: return not last.is_empty()) or last != [""]:
+		return _finish("The next purchase failed.")
+	if paid <= 0 or farm.credits != 100000 - 3 * paid or farm.decor_stock(piece) != 3:
+		return _finish("A duplicate or late number bought another piece.")
+	var other := _guest(host)
+	farm._set_place(other.commands.state.local_player_id, ZonePresence.DOME, 0)
+	var theirs := _request(other, &"buy_decor", [piece])
+	if not _until(func() -> bool: return not theirs.is_empty()) or theirs != [""] or farm.decor_stock(piece) != 4:
+		return _finish("A different link must have its own first purchase.")
+	return _finish("")
+
+
 func test_cells_and_names_arrive() -> String:
 	var host: Node = _host()
 	var guest: Node = _guest(host)

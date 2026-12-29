@@ -138,6 +138,30 @@ func test_a_thrown_breaker_reaches_a_guest_without_the_next_farm() -> String:
 		return "" if _events == ["ready"] else "Got %s" % [_events])
 
 
+func test_one_breaker_sends_one_area_and_preserves_the_others() -> String:
+	return _play_together(func(host: Node, guest: Node, _host_sync: Node, _guest_sync: Node) -> String:
+		var farm: Node = host.commands.state
+		farm.walk_areas[ColonyRuin.UPPER_ID] = {"levers": ["old"]}
+		farm.walk_areas[ColonyRuin.ID] = {}
+		guest.commands.state.walk_areas = farm.walk_areas.duplicate(true)
+		var had := FarmSync.marks_of(FarmSync.snapshot(farm))
+		var problem := _host_throws(host, ColonyRuin.ID, "hab")
+		if problem != "":
+			return problem
+		var taken := FarmSync.snapshot(farm)
+		var now := FarmSync.marks_of(taken)
+		var part := FarmSync.part(taken, now, had, [], farm)
+		var data: Dictionary = bytes_to_var(part.slice(FarmSync.SUM_BYTES))
+		if data.fields.has("walk_areas") or data.get("areas", {}).keys() != [ColonyRuin.ID]:
+			return "Only the area with the breaker should travel."
+		if FarmSync.update_part(part, guest.commands.state) != "" or guest.commands.state.walk_areas != farm.walk_areas:
+			return "The other area must survive the change."
+		farm.walk_areas.erase(ColonyRuin.ID)
+		taken = FarmSync.snapshot(farm)
+		part = FarmSync.part(taken, FarmSync.marks_of(taken), now, [], farm)
+		return "" if FarmSync.update_part(part, guest.commands.state) == "" and guest.commands.state.walk_areas == farm.walk_areas else "A removed area stayed on the guest.")
+
+
 func test_a_bad_or_unknown_walk_area_message() -> String:
 	var unknown: String = _play_together(func(host: Node, guest: Node, _host_sync: Node, _guest_sync: Node) -> String:
 		host.send_state({ "walk_area": { "id": "no_such_area", "state": { "breakers": ["x"] } } })

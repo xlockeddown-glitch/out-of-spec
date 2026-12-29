@@ -27,7 +27,7 @@ const TOGETHER: Dictionary = {
 ## Big variables that GameState.farm_dict_problem() reads by themselves, or only with the others of
 ## their row. If none of a row came, its check is left out: it passed when they did.
 const READ_APART: Array[Array] = [["dug"], ["dug_paid"], ["found_blocks"], ["plantings"], ["action_counts"], ["house_state"],
-	["walk_areas"], ["npc_moods"], ["npc_bonds"], ["player_quest_state"], ["river_state"], ["quest_state", "beacons_placed", "hullabaloo_state", "breakfast_stage"],
+	["walk_areas"], ["structures"], ["showpieces"], ["npc_moods"], ["npc_bonds"], ["player_quest_state"], ["river_state"], ["quest_state", "beacons_placed", "hullabaloo_state", "breakfast_stage"],
 	["fish_log", "fish_bags", "fish_paid", "fish_next_id", "fish_market", "fish_tired"]]
 ## What a farm holds besides its saved variables.
 const BESIDES: Array[String] = ["world_seed", "rng_state", "sensors"]
@@ -219,9 +219,9 @@ static func whole(taken: Dictionary, farm: Node = GameState) -> PackedByteArray:
 ## On the host: all of the farm that a guest may have, as plain data. Every farm and part is made
 ## from this, so what is taken out here never travels. It is for reading at once: the logs in it are the
 ## farm's own. When to call it: see capture().
-static func snapshot(farm: Node = GameState) -> Dictionary:
+static func snapshot(farm: Node = GameState, borrow: bool = false) -> Dictionary:
 	SaveGame.saving.emit()  # rovers say where they are
-	var taken: Dictionary = farm.saved_to_dict((farm.SAVED_FIELDS + farm.SAVED_LATER).filter(func(field: String) -> bool: return not field in GROWS))
+	var taken: Dictionary = farm.saved_to_dict((farm.SAVED_FIELDS + farm.SAVED_LATER).filter(func(field: String) -> bool: return not field in GROWS), borrow)
 	for log: String in GROWS:
 		taken[log] = farm.get(log)  # the longest, so not copied
 	# Guests need only the existing standing pose to stop predicting steps.
@@ -255,7 +255,7 @@ static func snapshot(farm: Node = GameState) -> Dictionary:
 
 
 ## What tells whether a variable of a snapshot() changed: its hash, and before that a growing log's length.
-static func marks_of(taken: Dictionary) -> Dictionary:
+static func marks_of(taken: Dictionary, log_marks: Dictionary = {}) -> Dictionary:
 	var out: Dictionary = {}
 	for field: String in taken:
 		if field == "built_rides":
@@ -268,7 +268,18 @@ static func marks_of(taken: Dictionary) -> Dictionary:
 					badges.append([who, kind, pair[0], floori(10.0 * pair[1] / capacity)])
 			out[field] = [hash(badges)]
 			continue
-		out[field] = [taken[field].size(), hash(taken[field])] if field in GROWS else [hash(taken[field])]
+		if field == "walk_areas":
+			var areas: Dictionary = {}
+			for id: String in taken[field]:
+				areas[id] = hash(taken[field][id])
+			out[field] = areas
+		elif field in GROWS:
+			var size: int = taken[field].size()
+			if not log_marks.has(field) or log_marks[field][0] != size:
+				log_marks[field] = [size, hash(taken[field])]
+			out[field] = log_marks[field]
+		else:
+			out[field] = [hash(taken[field])]
 	return out
 
 
@@ -277,9 +288,15 @@ static func marks_of(taken: Dictionary) -> Dictionary:
 static func part(taken: Dictionary, now: Dictionary, had: Dictionary, again: Array[String] = [], farm: Node = GameState) -> PackedByteArray:
 	var fields: Dictionary = {}
 	var grown: Dictionary = {}
+	var areas: Dictionary = {}
 	for field: String in now:
 		var same: bool = now[field] == had.get(field)
-		if field in GROWS and had.has(field):
+		if field == "walk_areas" and not same and had.has(field) and now[field].has_all(had[field].keys()):
+			# A deletion or a periodic check still sends a complete table.
+			for id: String in now[field]:
+				if now[field][id] != had[field].get(id):
+					areas[id] = taken[field][id]
+		elif field in GROWS and had.has(field):
 			var log: Array = taken[field]
 			var start: int = had[field][0]
 			if not same and hash(log.slice(0, start)) != had[field][1]:
@@ -291,7 +308,10 @@ static func part(taken: Dictionary, now: Dictionary, had: Dictionary, again: Arr
 	for field: String in fields.keys():
 		for other: String in TOGETHER.get(field, []):
 			fields[other] = taken[other]
-	var bytes: PackedByteArray = var_to_bytes({ "clock": clock(farm), "fields": fields, "grown": grown })
+	var data: Dictionary = { "clock": clock(farm), "fields": fields, "grown": grown }
+	if not areas.is_empty():
+		data["areas"] = areas
+	var bytes: PackedByteArray = var_to_bytes(data)
 	return _sum(bytes) + bytes
 
 
@@ -359,7 +379,7 @@ static func join(bytes: PackedByteArray, farm: Node = GameState) -> String:
 	SaveGame.farm_open = false
 	GameClock.elapsed_days = got["data"]["clock"]["elapsed_days"]
 	_follow(got["data"]["clock"], farm)
-	farm.farm_from_dict(got["data"]["farm"])
+	farm.restore_checked_farm(got["data"]["farm"])
 	# Loading a farm forgets everyone's place; the host's word comes back.
 	_follow_places(got["data"]["clock"], farm)
 	# Loading a farm clears the lockout stamps too (they are not saved); the host's come back.
@@ -450,13 +470,18 @@ static func _read_part(bytes: PackedByteArray, farm: Node) -> Dictionary:
 	if bytes.size() <= SUM_BYTES or bytes.size() > MAX_BYTES or _sum(bytes.slice(SUM_BYTES)) != bytes.slice(0, SUM_BYTES):
 		return { "problem": UNREADABLE }
 	var data: Variant = bytes_to_var(bytes.slice(SUM_BYTES))
-	if not data is Dictionary or data.size() != 3 or not data.get("clock") is Dictionary or not data.get("fields") is Dictionary \
+	if not data is Dictionary or data.size() != (4 if data.has("areas") else 3) or not data.get("clock") is Dictionary or not data.get("fields") is Dictionary \
 			or not data.get("grown") is Dictionary:
 		return { "problem": UNREADABLE }
 	var problem: String = _clock_problem(data["clock"])
 	if problem != "":
 		return { "problem": problem }
 	var fields: Dictionary = data["fields"]
+	if data.has("areas"):
+		if not data.areas is Dictionary or fields.has("walk_areas"):
+			return { "problem": UNREADABLE }
+		# Validate the combined table below before touching the guest's copy.
+		fields["walk_areas"] = (farm.walk_areas as Dictionary).merged(data.areas, true)
 	for field: Variant in fields:
 		if not field is String or field.ends_with("_secret") \
 				or not (field in farm.SAVED_FIELDS or field in farm.SAVED_LATER or field in BESIDES or field in VISIT_ONLY):

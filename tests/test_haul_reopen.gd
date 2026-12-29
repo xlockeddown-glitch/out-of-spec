@@ -52,6 +52,18 @@ func _reopen(change: Callable = Callable()) -> String:
 	return SaveGame.restore(data)
 
 
+func test_dawn_during_an_open_haul_does_not_refill_the_suit() -> String:
+	return await _live(func() -> String:
+		_down(BeltDepth.ZONE, 1, 0.0)
+		GameClock.elapsed_days = float(DAY + 1)
+		GameState.cold_since[HOST] = GameClock.elapsed_days - 12.0 / 1440.0
+		var used := GameState.cold_of(HOST)
+		var problem := _reopen()
+		if problem != "":
+			return problem
+		return "" if used > 0.0 and GameState.depth_of(HOST) == 1 and is_equal_approx(GameState.cold_of(HOST), used) else "Dawn refilled the suit on Continue.")
+
+
 func test_the_host_is_back_at_the_depth_they_saved_at() -> String:
 	return await _live(func() -> String:
 		for case: Array in [[BeltDepth.ZONE, BeltClaim.SCENE_PATH], [MoonDepth.ZONE, MoonCave.SCENE_PATH]]:

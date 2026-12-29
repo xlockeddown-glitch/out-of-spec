@@ -304,6 +304,34 @@ func test_a_spool_left_by_a_spider_on_a_date() -> String:
 		return "" if gs.optical_silk_spools == spools + 1 else "She spins nothing while she is away.")
 
 
+func test_forgetting_the_programmer_keeps_the_farms_daily_round() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		var who := "player_2"
+		var here: Array[String] = [gs.HOST_PLAYER_ID]
+		gs.guest_ids["old".sha256_text()] = who
+		gs.next_player_number = 3
+		if gs.add_robot_collect_card(ROBOT) != "":
+			return "The robot needs a collect card."
+		gs.robot_cards(ROBOT)[0].added_by = who
+		_molt(gs)
+		var before := gs.optical_silk_spools
+		gs._run_robot_cards()
+		if gs.optical_silk_spools != before + 1 or gs.skill_xp("robotics", who) == 0:
+			return "One spool and the programmer's job XP must count."
+		# A second tank collected before the farm kept the tally on the host.
+		gs._count_quest_action(who, gs.ROBOT_SILK_COUNT + SENTINEL)
+		gs._forget_a_guest(here)
+		_molt(gs)
+		gs._run_robot_cards()
+		if gs.action_counts.has(who) or gs.optical_silk_spools != before + 1 or not gs.is_spool_ready():
+			return "Forgetting the programmer let the robot collect again."
+		if gs._robot_silk_today(SENTINEL) != 1:
+			return "An older save's spool tally was lost."
+		_new_round(gs)
+		gs._run_robot_cards()
+		return "" if gs.optical_silk_spools == before + 2 and gs._robot_silk_today(SENTINEL) == 0 else "Dawn must start a fresh round.")
+
+
 func test_two_robots_take_one_each() -> String:
 	return _run(func(gs: GameStateScript) -> String:
 		gs.add_robot_collect_card(ROBOT)

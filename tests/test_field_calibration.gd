@@ -288,6 +288,25 @@ func test_a_save_keeps_the_records_and_an_old_save_has_none() -> String:
 		return "")
 
 
+func test_replacing_the_oldest_guest_leaves_room_for_a_field_record() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		var here: Array[String] = [HOST, GUEST]
+		FieldCalibration.note(gs.field_calibrations, HOST, ICE, 1, GameClock.elapsed_days)
+		for i: int in gs.MAX_KNOWN_GUESTS:
+			var who := "player_%d" % (i + 2)
+			gs.guest_ids[str(i).sha256_text()] = who
+			FieldCalibration.note(gs.field_calibrations, who, ICE, 1, GameClock.elapsed_days)
+		gs.next_player_number = gs.MAX_KNOWN_GUESTS + 2
+		if gs.field_calibrations.size() != FieldCalibration.MAX_PLAYERS:
+			return "The book must start full."
+		var newcomer := gs.let_in_guest("new", {}, here)
+		if not FieldCalibration.note(gs.field_calibrations, newcomer, ICE, 1, GameClock.elapsed_days):
+			return "The new guest must be able to calibrate."
+		if gs.field_calibrations.has("player_3") or not gs.field_calibrations.has_all([HOST, GUEST, newcomer]):
+			return "Only the absent guest's field record should go."
+		return SaveGame.data_problem({"clock": {"elapsed_days": GameClock.elapsed_days}, "farm": gs.farm_to_dict()}))
+
+
 func test_malformed_entries_are_refused_and_skipped() -> String:
 	return _run(func(gs: GameStateScript) -> String:
 		var good: Dictionary = { "depth": 1, "at": 0.5 }
