@@ -3,6 +3,7 @@ extends Node3D
 ## What stands in the B Shift tunnel (slice 420): fourteen people's worth of tidy, kept up
 ## for 26 years. Positions, sizes and colours are [PLACEHOLDER].
 
+const Art := preload("res://scripts/world/airing_cupboard_art.gd")
 const CREAM := Color("#fff0ce")
 const YELLOW := Color("#e6b34a")
 const DARK := Color("#2a2630")
@@ -200,6 +201,7 @@ func _walls() -> void:
 		BShiftProps.rib(self, Vector3(x, 0, BACK_Z), 0.0)
 	for z: float in RIBS_Z:
 		BShiftProps.rib(self, Vector3(LEFT_X, 0, z), 90.0)
+	RoundKit.node(self, "ShiftShelf", "shift_shelf", Art.shelf.bind(RIBS_X), Vector3(0, 0, BACK_Z))
 	var urn_z: float = _spot("urn").z
 	BShiftProps.pipes(self, [
 		[Vector3(LEFT_X + 0.2, 3.12, 3.9), Vector3(LEFT_X + 0.2, 3.12, BACK_Z + 0.2), Vector3(8.9, 3.12, BACK_Z + 0.2)],
@@ -210,13 +212,13 @@ func _walls() -> void:
 
 ## A column of cards for every year, a row for everyone. The oldest have gone the colour of tea.
 func _timecards() -> void:
-	BShiftProps.card_wall(self, Vector2(4.6, 2.3), int(SticksCase.num("YEARS")), int(SticksCase.num("CREW")), Vector3(_spot("cards").x - 0.2, 1.65, BACK_Z + 0.1))
+	Art.cards(self, int(SticksCase.num("YEARS")), int(SticksCase.num("CREW")), Vector3(_spot("cards").x - 0.2, 1.65, BACK_Z + 0.1))
 
 
 ## The way on to where the other twelve work. It is only a picture of a tunnel: nobody walks in.
 func _tunnel() -> void:
-	BShiftProps.tunnel(self, Vector3(TUNNEL_X, 0, BACK_Z))
-	_part(CuteLook.box_mesh(Vector3(2.5, 0.66, 0.1), 0.4), Vector3(TUNNEL_X, 2.78, BACK_Z + 0.36), BShiftProps.GREEN_DARK)
+	RoundKit.node(self, "Tunnel", "shift_arch", Art.tunnel, Vector3(TUNNEL_X, 0, BACK_Z))
+	RoundKit.node(self, "DutyBoard", "shift_board", Art.duty_board, Vector3(TUNNEL_X, 2.78, BACK_Z + 0.36))
 	_sign(SticksCase.line("sign_wall"), Vector3(TUNNEL_X, 2.89, BACK_Z + 0.43), 0.0055, CREAM)
 	_sign(SticksCase.line("sign_wall_small"), Vector3(TUNNEL_X, 2.58, BACK_Z + 0.43), 0.0028, YELLOW)
 
@@ -239,7 +241,7 @@ func _desk(at: Vector3) -> void:
 func _urn(at: Vector3) -> void:
 	BShiftProps.urn(self, at)
 	BShiftProps.plant(self, Vector3(LEFT_X, 1.75, 0.8))
-	_box(Vector3(LEFT_X + 0.05, 2.05, at.z), Vector3(0.05, 0.34, 1.2), CREAM)
+	RoundKit.node(self, "TeaBoard", "shift_tea", Art.tea_board, Vector3(LEFT_X + 0.05, 2.05, at.z))
 	_sign(SticksCase.line("sign_urn"), Vector3(LEFT_X + 0.09, 2.05, at.z), 0.0028, INK, 90.0)
 	var steam := MaybeShed.Puffs.new()
 	steam.position = at + Vector3.UP * 1.5
