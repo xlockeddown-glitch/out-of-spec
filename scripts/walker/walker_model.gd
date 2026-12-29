@@ -95,6 +95,7 @@ var _digging: Dictionary = {}
 var _pick: MeshInstance3D
 var _find_piece: MeshInstance3D
 var _fluff: MeshInstance3D
+var bath_at := Vector3.INF
 var _gather: Dictionary = {}
 var _pole: Node3D
 var _shaft: MeshInstance3D
@@ -339,6 +340,9 @@ func _process(delta: float) -> void:
 		return
 	if _carrier in CoopWalkers.angels and is_inside_tree():
 		_snow_pose((Time.get_ticks_msec() - CoopWalkers.angels[_carrier].start) * 0.001)
+		return
+	if bath_at.is_finite() and CoopWalkers.bath_poses.has(_carrier) and is_inside_tree():
+		_bath_pose(CoopWalkers.bath_poses[_carrier])
 		return
 	if CoopWalkers.gathering.has(_carrier) and is_inside_tree():
 		_gather_pose(CoopWalkers.gathering[_carrier], delta)
@@ -1185,6 +1189,25 @@ func _helmet_puff() -> void:
 	_fluff.show()
 	var fall := 0.0 if GameSettings.reduced_effects() else 1.0 - smoothstep(0, 0.5, age)
 	_fluff.position = Vector3(0.09, 0.64 + fall * 0.65, 0)
+
+
+func _bath_pose(play: Dictionary) -> void:
+	if not is_same(_gather, play):
+		_drop_find()
+		_rest()
+		_gather = play
+		_find_piece = RoundKit.node(_hands[1], "Sponge", "bath_sponge", func(k: RoundKit) -> void:
+			k.box(Vector3(0.28, 0.18, 0.18), BotBathView.HONEY, Vector3(0, -0.08, -0.09))
+			for i: int in 3:
+				k.ball(Vector3.ONE * 0.094, BotBathView.FOAM, Vector3((i - 1) * 0.073, 0.005, -0.14)))
+	var toward := to_local(bath_at)
+	_figure.rotation.y = atan2(-toward.x, -toward.z)
+	var shake := 0.0 if GameSettings.reduced_effects() else sin((Time.get_ticks_msec() - int(play.start)) * 0.01)
+	var wet: bool = play.phase == "cheer"
+	pose_upper(0 if wet else -0.15, Vector3(0.15 if wet else -0.48, 0, 0), Vector3.ONE)
+	pose_head(Vector3(-0.28, 0, 0.1 * shake))
+	pose_arm(0, 2.2 if wet else 0.4, 0.29)
+	pose_arm(1, 2.1 if wet else 1.05 + 0.23 * shake, 0.28, 0.34)
 
 
 func _gather_pose(play: Dictionary, delta: float = 0.0) -> void:

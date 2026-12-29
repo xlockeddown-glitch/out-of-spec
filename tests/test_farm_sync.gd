@@ -194,6 +194,7 @@ func test_guest_sees_knock_stones_once_per_change() -> String:
 		host.rabbit_crossings = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [1, 3] } }
 		host.dew_trays = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [1, 3] } }
 		host.pollen_puffs = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [1, 3] } }
+		host.bot_baths = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0] } }
 		host.egg_runs = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 2] } }
 		host.mug_trays = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [1, 2] } }
 		host.knock_stones = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 3] } }
@@ -220,6 +221,8 @@ func test_guest_sees_knock_stones_once_per_change() -> String:
 				return "Guest needs both bottles and one signal after update %d." % (i + 1)
 			if guest.pollen_puffs != host.pollen_puffs or counts.get("pollen_puffs_changed", 0) != 1:
 				return "Guest needs both pots and one signal after update %d." % (i + 1)
+			if guest.bot_baths != host.bot_baths or counts.get("bot_baths_changed", 0) != 1:
+				return "Guest needs one bath and one signal after update %d." % (i + 1)
 			if guest.egg_runs != host.egg_runs or counts.get("egg_runs_changed", 0) != 1:
 				return "Guest needs both nests and one signal after update %d." % (i + 1)
 			if guest.mug_trays != host.mug_trays or counts.get("mug_trays_changed", 0) != 1:

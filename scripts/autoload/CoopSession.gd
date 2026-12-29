@@ -1020,6 +1020,9 @@ func _guest_read(packet: PackedByteArray) -> bool:
 		elif message[2] == "pollen":
 			if not PollenPuffs.valid_pose(message[3]) or message[4] not in ["", "paddle", "carry", "cheer"]:
 				return false
+		elif message[2] == "bath":
+			if message[3] != str(clampi(message[3].to_int(), 0, BotBath.CLEAN)) or message[4] not in ["", "rub", "cheer"]:
+				return false
 		elif message[2] == "egg":
 			if message[3] != str(clampi(message[3].to_int(), 0, EggRuns.COUNT * 3 - 1)) or message[4] not in ["", "turn", "cheer"]:
 				return false

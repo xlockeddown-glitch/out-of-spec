@@ -3,6 +3,8 @@ extends Node3D
 ## A flat floor in this view only. The outdoor Walker reports positions and steps off
 ## vehicles, so share its body dimensions, pace and clothes, never its physics tick.
 
+signal measured
+
 const ARRIVAL := Vector3(0, 0, -2.75)
 const FLOOR := Rect2(-6.85, -3.85, 13.7, 9.85)
 const FOLLOW: float = 7.0
@@ -42,6 +44,7 @@ var _rest: bool = true
 ## The floor may have changed: see once whether there is still a way out from here.
 var _check_floor: bool = true
 var hint_left: float = 0.0
+var _low_parts: Array[Rect2] = []
 var _solids: Dictionary[Node3D, Rect2] = {}
 var _cover: Dictionary[GeometryInstance3D, AABB] = {}
 var _faded: Dictionary[GeometryInstance3D, float] = {}
@@ -228,6 +231,7 @@ func _measure() -> void:
 	_check_floor = true
 	_restore()
 	_solids.clear()
+	_low_parts.clear()
 	_cover.clear()
 	for child: Node in get_parent().get_children():
 		var root: Node = child
@@ -252,12 +256,15 @@ func _measure() -> void:
 				box = part.global_transform * AABB(-size_m / 2.0, size_m)
 			if box.size.x > FLOOR.size.x or box.end.y < 0.1:
 				continue
+			if box.position.y < 1.0:
+				_low_parts.append(Rect2(box.position.x, box.position.z, box.size.x, box.size.z))
 			if box.end.y > 1.1 and box.size.length() > 0.2:
 				_cover[part] = box.grow(0.16)
 			if box.position.y < 0.35 and box.size.y > 0.1:
 				_solids[part] = Rect2(box.position.x, box.position.z, box.size.x, box.size.z)
 				if not part.visibility_changed.is_connected(_floor_changed):
 					part.visibility_changed.connect(_floor_changed)
+	measured.emit()
 
 
 func _floor_changed() -> void:
@@ -323,8 +330,7 @@ func _step(delta: float) -> void:
 	position = Vector3(here.x, 0.0, here.y)
 
 
-## The nearest spot to `here` on the widest floor one can walk. Never a pocket behind the furniture.
-func _free_spot(here: Vector2) -> Vector2:
+func room_cells() -> Array[Vector2i]:
 	var free: Dictionary[Vector2i, bool] = {}
 	var size_cells := Vector2i((FLOOR.size / CELL).floor())
 	var room_floor: Rect2 = FLOOR.grow(-Walker.RADIUS_M)
@@ -351,6 +357,12 @@ func _free_spot(here: Vector2) -> Vector2:
 		var part: Array[Vector2i] = _joined(free.keys()[0], free)
 		if part.size() > room.size():
 			room = part
+	return room
+
+
+## The nearest spot to `here` on the widest floor one can walk. Never a pocket behind the furniture.
+func _free_spot(here: Vector2) -> Vector2:
+	var room := room_cells()
 	var best: Vector2 = here
 	var far: float = INF
 	for cell: Vector2i in room:

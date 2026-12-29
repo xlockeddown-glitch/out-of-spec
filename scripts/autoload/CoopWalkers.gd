@@ -64,7 +64,7 @@ const ON_FOOT: Array[StringName] = [
 	&"buy_wide_treads", &"buy_standard", &"buy_ice_studs", &"service_wheels", &"accept_job",
 	&"take_flat_stone", &"skip_stone", &"read_bottle", &"stamp_castle", &"fetch_throw", &"fetch_catch", &"swing_shoe", &"pitch_shoe", &"stop_pitch",
 	&"gnat_jar", &"let_gnats_go", &"start_kite", &"steer_kite", &"stop_kite", &"land_kite",
-	&"snow_start", &"snow_finish", &"snow_cancel", &"snow_remove", &"mug_start", &"egg_start", &"core_start", &"asterisk_start", &"display_start", &"grit_start", &"radio_start", &"rabbit_start", &"dew_start", &"pollen_start", &"pollen_step", &"knock_start", &"mug_finish", &"egg_finish", &"frost_start", &"core_finish", &"frost_finish", &"asterisk_finish", &"display_finish", &"grit_finish", &"radio_finish", &"rabbit_finish", &"dew_finish", &"pollen_finish", &"knock_finish", &"shape_quick", &"shape_start", &"shape_finish", &"mug_cancel", &"egg_cancel", &"core_cancel", &"frost_cancel", &"asterisk_cancel", &"display_cancel", &"grit_cancel", &"radio_cancel", &"rabbit_cancel", &"dew_cancel", &"pollen_cancel", &"knock_cancel", &"shape_cancel", &"mend_crockery", &"chart_echo", &"climb_slab", &"open_stray_case", &"solve_false_weight", &"patch_suit", &"dig_survey_nail", &"take_forage", &"forage_start", &"forage_finish", &"forage_cancel", &"meet_animal", &"setup_tractor", &"overhaul_tractor",
+	&"snow_start", &"snow_finish", &"snow_cancel", &"snow_remove", &"mug_start", &"egg_start", &"core_start", &"asterisk_start", &"display_start", &"grit_start", &"radio_start", &"rabbit_start", &"dew_start", &"pollen_start", &"pollen_step", &"bath_start", &"bath_rub", &"knock_start", &"mug_finish", &"egg_finish", &"frost_start", &"core_finish", &"frost_finish", &"asterisk_finish", &"display_finish", &"grit_finish", &"radio_finish", &"rabbit_finish", &"dew_finish", &"pollen_finish", &"bath_finish", &"knock_finish", &"shape_quick", &"shape_start", &"shape_finish", &"mug_cancel", &"egg_cancel", &"core_cancel", &"frost_cancel", &"asterisk_cancel", &"display_cancel", &"grit_cancel", &"radio_cancel", &"rabbit_cancel", &"dew_cancel", &"pollen_cancel", &"bath_cancel", &"knock_cancel", &"shape_cancel", &"mend_crockery", &"chart_echo", &"climb_slab", &"open_stray_case", &"solve_false_weight", &"patch_suit", &"dig_survey_nail", &"take_forage", &"forage_start", &"forage_finish", &"forage_cancel", &"meet_animal", &"setup_tractor", &"overhaul_tractor",
 	&"side_step", &"side_read", &"side_answer", &"side_choose",
 	&"set_tag_out",
 	&"survey_sight", &"survey_look", &"survey_leave_out", &"survey_answer", &"survey_dig",
@@ -106,7 +106,7 @@ const ON_FOOT: Array[StringName] = [
 	&"tame_start", &"tame_step", &"tame_finish", &"tame_cancel", &"buy_showpiece", &"buy_pet", &"give_to_station", &"set_active_pet", &"set_pet_help", &"ask_pet_help", &"get_into_rover", &"ride_rover", &"tractor_pick_up", &"tractor_fit", &"tractor_inventory_opened", &"get_up", &"fish_bite", &"fish_reel", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"check_rover_battery", &"buy_fuel_can", &"check_board_wheel", &"buy_scooter", &"buy_electric_scooter", &"buy_cart", &"build_ride", &"build_digger", &"calibrate_ride", &"calibrate_digger", &"drive_cart", &"pour_fuel", &"dip_fuel_tank", &"calibrate_fuel_gauge", &"stow_fuel_can", &"take_fuel_can", &"order_bulk_fuel", &"pour_into_farm_tank", &"pump_into_tractor", &"pump_into_can", &"prove_pump_meter", &"adjust_pump_meter", &"collect_animal_find", &"collect_animal_gifts", &"feed_animals", &"go_to_bed", &"larder_export", &"larder_seal", &"larder_harvest", &"read_cave_probe", &"read_probe", &"read_station_log", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"shuttle_home", &"take_skill_step", &"return_skill_step", &"spend_xp_certificate", &"set_lab_coat_color", &"npc_conversation", &"npc_prompt", &"talk_to_npc", &"weigh_animal", &"place_structure", &"remove_structure", &"move_structure", &"repair_structure", &"upgrade_structure", &"npc_choose", &"npc_joke", &"npc_gift", &"npc_show", &"buy_substrate", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
 ]
 ## What someone riding as a passenger may ask for [ASSUMPTION].
-const WHILE_RIDING: Array[StringName] = [&"skip_first", &"pole_cancel", &"snow_cancel", &"mug_cancel", &"egg_cancel", &"core_cancel", &"frost_cancel", &"asterisk_cancel", &"display_cancel", &"grit_cancel", &"radio_cancel", &"rabbit_cancel", &"dew_cancel", &"pollen_cancel", &"knock_cancel", &"shape_cancel", &"forage_cancel", &"mine_cancel", &"cook_cancel", &"fish_cancel", &"npc_conversation", &"set_tag_out", &"buy_showpiece", &"buy_pet", &"give_to_station", &"marmalade_sell", &"tame_cancel", &"set_active_pet", &"set_pet_help", &"ask_pet_help", &"hop_off_rover", &"get_up", &"go_to_bed", &"larder_export", &"larder_seal", &"larder_harvest", &"read_cave_probe", &"read_probe", &"check_rover_battery", &"buy_fuel_can", &"check_board_wheel", &"buy_scooter", &"buy_electric_scooter", &"buy_cart", &"build_ride", &"build_digger", &"calibrate_ride", &"calibrate_digger", &"order_bulk_fuel", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"shuttle_home", &"take_skill_step", &"return_skill_step", &"spend_xp_certificate", &"set_lab_coat_color", &"talk_to_npc", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"npc_choose", &"npc_joke", &"npc_gift", &"npc_show", &"buy_substrate", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
+const WHILE_RIDING: Array[StringName] = [&"skip_first", &"pole_cancel", &"snow_cancel", &"mug_cancel", &"egg_cancel", &"core_cancel", &"frost_cancel", &"asterisk_cancel", &"display_cancel", &"grit_cancel", &"radio_cancel", &"rabbit_cancel", &"dew_cancel", &"pollen_cancel", &"bath_cancel", &"knock_cancel", &"shape_cancel", &"forage_cancel", &"mine_cancel", &"cook_cancel", &"fish_cancel", &"npc_conversation", &"set_tag_out", &"buy_showpiece", &"buy_pet", &"give_to_station", &"marmalade_sell", &"tame_cancel", &"set_active_pet", &"set_pet_help", &"ask_pet_help", &"hop_off_rover", &"get_up", &"go_to_bed", &"larder_export", &"larder_seal", &"larder_harvest", &"read_cave_probe", &"read_probe", &"check_rover_battery", &"buy_fuel_can", &"check_board_wheel", &"buy_scooter", &"buy_electric_scooter", &"buy_cart", &"build_ride", &"build_digger", &"calibrate_ride", &"calibrate_digger", &"order_bulk_fuel", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"shuttle_home", &"take_skill_step", &"return_skill_step", &"spend_xp_certificate", &"set_lab_coat_color", &"talk_to_npc", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"npc_choose", &"npc_joke", &"npc_gift", &"npc_show", &"buy_substrate", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
 	&"put_in_moon_jar", &"take_from_moon_jar", &"sign_moon", &"book_own_moon"]
 const REFUSAL: String = "On foot. Get in the rover first."
 const RIDING_REFUSAL: String = "Riding as a passenger. Hop off first."
@@ -176,6 +176,7 @@ var last_ride: Dictionary[String, String] = {}
 var roads: Dictionary[String, FirstWheels] = {}
 signal pick_shown(who: String, room: String, deposit: String, phase: String, mode: int)
 var angels: Dictionary[String, Dictionary] = {}
+var bath_poses: Dictionary[String, Dictionary] = {}
 var gathering: Dictionary[String, Dictionary] = {}
 var pollen_shower := -5000
 var fetch_streak: Dictionary[String, int] = {}
@@ -329,6 +330,7 @@ func _clear_lines() -> void:
 	lines.clear()
 	gathering.clear()
 	pollen_shower = -5000
+	bath_poses.clear()
 
 
 func _recharged() -> void:
@@ -551,6 +553,12 @@ func _show_find(who: String, room: String, id: String, phase: String, mode: int)
 		if phase != "":
 			var cell := Vector2i(id.get_slice(",", 0).to_int(), id.get_slice(",", 1).to_int())
 			shovels[who] = {"cell": cell, "phase": phase, "start": Time.get_ticks_msec(), "age": 0.0}
+		return
+	if room == "bath":
+		if phase.is_empty():
+			bath_poses.erase(who)
+		else:
+			bath_poses[who] = {"phase": phase, "clean": id.to_int(), "start": Time.get_ticks_msec()}
 		return
 	if phase != "":
 		step_off(who)
@@ -1499,6 +1507,10 @@ func tick(now: int) -> void:
 		var known: bool = not _is_guest() or who == farm.local_player_id or pose.has("seen")
 		if is_riding(who) or Time.get_ticks_msec() - pose.start > 6000 or (known and not there):
 			step_off(who)
+	for who: String in bath_poses.keys():
+		var pose: Dictionary = bath_poses[who]
+		if pose.phase == "cheer" and Time.get_ticks_msec() - int(pose.start) >= 2700:
+			bath_poses.erase(who)
 	for who: String in gathering.keys():
 		var pose: Dictionary = gathering[who]
 		# The host can send a friend's sieve before the first list of walkers.
@@ -1577,7 +1589,8 @@ func tick(now: int) -> void:
 		if player_id == farm.local_player_id:
 			continue
 		if not player_id in session.players or (now - _heard_at.get(player_id, 0) > SILENT_MS and not (is_in_zone(player_id) and farm.trip_on_foot)):
-			_go_in(player_id)
+			# A last outdoor pose can go quiet while the player is already at the tub.
+			_go_in(player_id, player_id in farm._bath_turns and _in_dome(player_id))
 	for player_id: String in in_area.keys():
 		if player_id != farm.local_player_id and (not player_id in session.players or now - _heard_at.get(player_id, 0) > SILENT_MS):
 			leave_area(player_id)
@@ -2523,6 +2536,8 @@ func _on_player_left(player_id: String) -> void:
 	shovels.erase(player_id)
 	farm._knock_answers.erase(player_id)
 	farm._mug_answers.erase(player_id)
+	bath_poses.erase(player_id)
+	farm._bath_answers.erase(player_id)
 	farm._egg_answers.erase(player_id)
 	farm._core_answers.erase(player_id)
 	farm._frost_answers.erase(player_id)
@@ -2595,6 +2610,10 @@ func _on_player_joined(player_id: String) -> void:
 		RabbitCrossing.tell_joiner(self, player_id)
 		DewTrays.tell_joiner(self, player_id)
 		PollenPuffs.tell_joiner(self, player_id)
+		for who: String in farm._bath_turns:
+			var answer: Dictionary = farm._bath_turns[who].answer
+			if answer.mode != MinigameSettings.Mode.OFF:
+				session.tell_pick(who, "bath", str(answer.clean), "rub", answer.mode, player_id)
 		for who: String in farm._brushing:
 			var turn: Dictionary = farm._brushing[who]
 			if not turn.off:
@@ -2617,8 +2636,9 @@ func _on_player_joined(player_id: String) -> void:
 		_broadcast_crew()
 
 
-func _go_in(player_id: String) -> void:
-	in_dome.erase(player_id)
+func _go_in(player_id: String, keep_bath: bool = false) -> void:
+	if not keep_bath:
+		in_dome.erase(player_id)
 	park_cart(player_id)
 	step_off(player_id)
 	if farm != null and farm._taming.has(player_id):
@@ -2632,7 +2652,7 @@ func _go_in(player_id: String) -> void:
 		farm.forage_cancel(player_id)
 	if farm != null and farm._snow_turns.has(player_id):
 		farm.snow_cancel(farm._snow_turns[player_id].ticket, player_id)
-	if farm != null:
+	if farm != null and not keep_bath:
 		farm.cancel_turn(player_id)
 	if farm != null and farm._brushing.has(player_id):
 		farm.shape_cancel(player_id)

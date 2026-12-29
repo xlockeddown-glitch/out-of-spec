@@ -373,6 +373,13 @@ func _ready() -> void:
 	ShowTanks.hang(self, _toast, closeup)
 	walk = Walk.new()
 	add_child(walk)
+	var bath := BotBathView.new()
+	walk.add_child(bath)
+	bath.click.clicked.connect(func() -> void:
+		if not walk.blocked():
+			var page := BotBathUI.new()
+			$UI.add_child(page)
+			page.start(bath.day))
 
 
 ## Builds Odalys's ceramic mug on the bench at the mug-ring spot using primitives
