@@ -14,6 +14,8 @@ const DEFAULT_CURVE: Dictionary = {
 	"sell_start": 0.7, "sell_end": 0.95,
 	"barter_start": 0.6, "barter_end": 0.9,
 	"trades_per_line_day": 10, "max_units": 99,
+	# This many units earn one deal's XP; only this many per line per day earn any.
+	"xp_batch_units": 10, "xp_units_per_line_day": 100,
 }
 
 
@@ -63,6 +65,20 @@ static func trades_per_day() -> int:
 
 static func max_units() -> int:
 	return maxi(1, int(_curve("max_units")))
+
+
+static func xp_batch() -> int:
+	return maxi(1, int(_curve("xp_batch_units")))
+
+
+static func xp_units_per_day() -> int:
+	return maxi(0, int(_curve("xp_units_per_line_day")))
+
+
+## XP earned by a day's first `units` units of a line. Floored over the running total,
+## so splitting a sale never changes the pay.
+static func xp_for_units(units: int, deal_xp: float, bonus: float) -> int:
+	return floori(float(mini(units, xp_units_per_day())) * deal_xp * bonus / float(xp_batch()) + 0.000001)
 
 
 static func buy_cost(value: int, units: int, level: int) -> int:
@@ -211,13 +227,17 @@ static func problem(farm: Node, line: Dictionary, kind: String, units: int, play
 	return ""
 
 
-static func _log(farm: Node, player_id: String, line_id: String, day: int) -> void:
+## Counts the deal and its units; returns the units traded on this line before it today.
+static func _log(farm: Node, player_id: String, line_id: String, units: int, day: int) -> int:
 	if int(farm.trade_day) != day:
 		farm.trade_log = {}
 		farm.trade_day = day
 	var mine: Dictionary = farm.trade_log.get(player_id, {})
 	mine[line_id] = int(mine.get(line_id, 0)) + 1
+	var before: int = int(mine.get("units:" + line_id, 0))
+	mine["units:" + line_id] = before + units
 	farm.trade_log[player_id] = mine
+	return before
 
 
 ## A one-unit sale rounds down separately from a batch.
@@ -260,11 +280,14 @@ static func execute(farm: Node, line_id: String, kind: String, units: int, playe
 			_add(farm, target, gained, player_id)
 			touched.append(good)
 			touched.append(target)
-	_log(farm, player_id, line_id, day)
-	# Price one unit in whole XP, including the player's bonus. Count the trade once.
+	var before := _log(farm, player_id, line_id, units, day)
 	var source := DataManager.get_record(&"skills", line.source, "xp_sources")
-	var per_unit := roundi(float(source.xp) * SkillPaths.xp(farm, source, player_id))
-	farm.add_skill_xp(player_id, "trading", units * per_unit, line.source)
+	var bonus := SkillPaths.xp(farm, source, player_id)
+	var earned := xp_for_units(before + units, float(source.xp), bonus) - xp_for_units(before, float(source.xp), bonus)
+	if earned > 0:
+		farm.add_skill_xp(player_id, "trading", earned, line.source)
+	else:
+		farm._count_quest_action(player_id, line.source)  # past the day's XP, still a trade
 	for each: String in touched:
 		_announce(farm, each)
 	farm.trade_changed.emit()

@@ -25,6 +25,10 @@ signal dig_rejected(reason: String)
 signal fill_rejected(reason: String)
 ## The local player's rover ran empty, or they tried to drive an empty one.
 signal fuel_refused(reason: String)
+## The driver set off in a badly worn tractor; once per drive.
+signal service_due(text: String)
+
+const SERVICE_HINT := "The tractor is badly worn. Repair it at the fabrication bench in the dome."
 ## The steering glitch's warning or plain-text line for this screen; "" clears it.
 signal steer_glitch_changed(text: String)
 
@@ -199,6 +203,7 @@ var _glitch_text: String = ""
 var _hazard: bool = false
 var _hazard_wait: float = 0.0
 var _was_flat: bool = false
+var _service_hinted: bool = false
 const Digger := preload("res://scripts/rover/tractor_digger.gd")
 var _digger: Digger
 var _swing: UplinkCommand
@@ -416,6 +421,7 @@ func _physics_process(delta: float) -> void:
 	_step_digger(delta)
 	_update_line_of_sight(delta)
 	if not is_local_rover():
+		_service_hinted = false
 		CoopRovers.moves_here(rover_id, false)
 		if not _following:
 			_set_following(true)
@@ -450,6 +456,7 @@ func _physics_process(delta: float) -> void:
 	_deliver_uplink()
 	_refresh_loadout()
 	_step_glitch(delta, on_foot, moves)
+	_hint_service(on_foot, moves and throttle != 0.0)
 	if moves:
 		_drive(delta)
 		CoopRovers.moved(rover_id, global_transform, _speed_mps, has_line_of_sight)
@@ -457,6 +464,16 @@ func _physics_process(delta: float) -> void:
 	else:
 		_follow(delta)
 	_lie_on_ground(delta)
+
+
+## A drive ends when the driver gets out.
+func _hint_service(on_foot: bool, setting_off: bool) -> void:
+	if on_foot:
+		_service_hinted = false
+	elif setting_off and not _service_hinted and _zone == "" \
+			and MechRules.condition(GameState, MechRules.ROVER_TARGET, rover_id) < MechRules.WARN_AT:
+		_service_hinted = true
+		service_due.emit(SERVICE_HINT)
 
 
 # --- Public API -------------------------------------------------------------
@@ -473,6 +490,7 @@ func set_rover_id(new_id: String) -> void:
 	if new_id == "" or new_id == rover_id:
 		return
 	rover_id = new_id
+	_service_hinted = false
 	_loadouts_dirty = true
 	_apply_player_tint()
 	_show_place()

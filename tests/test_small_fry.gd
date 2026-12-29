@@ -212,6 +212,9 @@ func test_guest_off_reels_use_one_round_and_leave_the_hosts_line_alone() -> Stri
 		var spot := Fishing.WEST_RIVER
 		if not farm.fish_bite(Fishing.cast_request(spot, MinigameSettings.Mode.SHARP), ME).ok:
 			return "Host could not cast."
+		# Three rounds, so the last 11 s reel is inside the host's limit whatever was rolled.
+		farm._fish_bites[ME].style = "steady"
+		farm._fish_bites[ME].special = false
 		var mine: Dictionary = farm._fish_bites[ME].duplicate()
 		var request := Fishing.cast_request(spot, MinigameSettings.Mode.OFF)
 		var before: int = farm.skill_xp("fishing", who)
