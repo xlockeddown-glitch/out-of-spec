@@ -369,7 +369,7 @@ static func draw_shell(st: SurfaceTool) -> void:
 				var ltint: Color = WALL if i % 2 == 0 else WALL_WARM.darkened(0.05)
 				if i in [-2, -1]:
 					# Recessed backing panel behind porthole bay (front face at x = -5.20, behind steel rim x = -5.19..-5.00).
-					box(st, Vector3(-5.35, h * 0.45, i), Vector3(0.30, h, 1.04), ltint.darkened(0.06))
+					box(st, Vector3(-5.35, 1.25, i), Vector3(0.30, 2.78, 1.04), ltint.darkened(0.06))
 				else:
 					bevel_box(st, Vector3(-5.24, h * 0.45, i), Vector3(0.52, h, 1.04), ltint, 0.05)
 				# Timber skirting board at floor level (matching the back wall; no mid-height rail!).
@@ -378,7 +378,7 @@ static func draw_shell(st: SurfaceTool) -> void:
 				if i != -1:
 					bevel_box(st, Vector3(-4.99, h * 0.46, i - 0.5), Vector3(0.24, h * 0.96, 0.14), STEEL.darkened(0.06), 0.022)
 				# Smoother uneven snow puffs on tall left wall + drips (kept high and back over porthole bay).
-				var lsy: float = 2.66 + 0.04 * sin(i * 2.4) if i in [-2, -1] else 2.58 + 0.09 * sin(i * 2.4)
+				var lsy: float = 2.80 + 0.02 * sin(i * 2.4) if i in [-2, -1] else 2.58 + 0.09 * sin(i * 2.4)
 				if i in [-2, -1]:
 					cushion(st, Vector3(-5.36, lsy, i + 0.06 * cos(i * 1.9)), Vector3(0.84, 0.36, 1.24), SNOW, 10, 0.0, Basis(Vector3.RIGHT, 0.05 * sin(i * 2.0)), 0.94)
 				else:
@@ -394,22 +394,20 @@ static func draw_shell(st: SurfaceTool) -> void:
 	# Full-thickness wall surround (x = -5.20..-4.98) framing a neat circular opening around DailyDial's frosted porthole.
 	var ph_y: float = 1.97
 	var ph_z: float = -1.37
-	var ph_sq: float = 0.37
+	# The rim is 0.62 m in radius (`RoundKit.can` takes radii), so it reaches y = 2.59, above the other panels.
+	var ph_sq: float = 0.67
 	var bay_y0: float = -0.1325
-	var bay_y1: float = 2.5175
 	var bay_z0: float = -2.52
 	var bay_z1: float = -0.48
 	var ph_y0: float = ph_y - ph_sq
-	var ph_y1: float = ph_y + ph_sq
 	var ph_z0: float = ph_z - ph_sq
 	var ph_z1: float = ph_z + ph_sq
-	# Below and above opening, plus left and right jamb sections (all closed boxes flush with x = -5.20..-4.98).
+	# Below the opening, plus left and right jamb sections (all closed boxes flush with x = -5.20..-4.98).
 	box(st, Vector3(-5.09, (bay_y0 + ph_y0) * 0.5, -2.00), Vector3(0.22, ph_y0 - bay_y0, 1.04), WALL)
 	box(st, Vector3(-5.09, (bay_y0 + ph_y0) * 0.5, -0.98), Vector3(0.22, ph_y0 - bay_y0, 1.00), WALL_WARM.darkened(0.05))
-	box(st, Vector3(-5.09, (ph_y1 + bay_y1) * 0.5, (bay_z0 + bay_z1) * 0.5), Vector3(0.22, bay_y1 - ph_y1, bay_z1 - bay_z0), WALL)
 	box(st, Vector3(-5.09, ph_y, (bay_z0 + ph_z0) * 0.5), Vector3(0.22, ph_sq * 2.0, ph_z0 - bay_z0), WALL)
 	box(st, Vector3(-5.09, ph_y, (ph_z1 + bay_z1) * 0.5), Vector3(0.22, ph_sq * 2.0, bay_z1 - ph_z1), WALL_WARM.darkened(0.05))
-	porthole_surround(st, -5.20, -4.98, ph_y, ph_z, 0.34, ph_sq, WALL, 16)
+	porthole_surround(st, -5.20, -4.98, ph_y, ph_z, 0.64, ph_sq, WALL, 16)
 
 	# Two riveted metal repair patches on the tall left wall (clear of bunk, shelf, porthole, dial, and scarf).
 	for lpatch: Array in [[Vector3(-4.965, 1.55, -2.95), WALL_PATCH, 0.06], [Vector3(-4.965, 2.08, 0.18), STEEL.darkened(0.14), -0.05]]:
