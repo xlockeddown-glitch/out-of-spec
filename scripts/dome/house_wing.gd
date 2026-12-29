@@ -712,7 +712,7 @@ func _outside(part: MeshInstance3D, floor_idx: int) -> void:
 func _add_stairs() -> void:
 	var base := Vector3(0.5, 0, _depth(0) + 0.41)
 	var gap := base.z - _depth(1)
-	_outside(RoundKit.node(_rooms_root, "Stringers", "house_stringers_%s_%s" % [STOREY_M, gap],
+	_outside(RoundKit.node(_rooms_root, "Stringers", "house_stringers_%s_%d" % [STOREY_M, roundi(gap * 1000.0)],
 		HouseRoomArt.stringers.bind(STOREY_M, gap), base), 1)
 	for i: int in 6:
 		var at := base + Vector3(0.4 * i, 0.25 + i * (STOREY_M / 6.0), 0)

@@ -142,7 +142,22 @@ func _room(wing: HouseWing, again: HouseWing, root: Node3D, number: int, id: Str
 			return "has a glow away from its light at %s." % p
 	if lit.size() != lamps.size():
 		return "is missing a lamp's glow."
-	return _surfaces(art, origin, cells, lamps)
+	if id == "sun_room" and not _clear_panes(parts[0] as MeshInstance3D):
+		return "needs see-through panes and nothing else see-through."
+	var rail := 0.442 if id == "sun_room" else 0.84 if id == "long_room" or number == 2 else -1.0
+	return _surfaces(art, origin, cells, lamps, rail)
+
+
+## Only the glossy panes let the sky show; the frame and floor stay solid.
+func _clear_panes(shell: MeshInstance3D) -> bool:
+	var clear := 0
+	for i: int in shell.mesh.get_surface_count():
+		var paint := shell.get_active_material(i) as StandardMaterial3D
+		var pane := shell.mesh.surface_get_material(i) == RoundKit._material(RoundKit.GLASS)
+		if pane != (paint.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA):
+			return false
+		clear += int(pane)
+	return clear == 1
 
 
 func _matches(node: Node, at: Vector3, energy: float, reach: float, tint: Color) -> bool:
@@ -224,7 +239,7 @@ func _face(faces: PackedVector3Array, at: Vector3, axis: Vector3) -> float:
 	return best
 
 
-func _surfaces(art: Drawing, origin: Vector3, cells: Vector2i, lamps: Array[Vector3]) -> String:
+func _surfaces(art: Drawing, origin: Vector3, cells: Vector2i, lamps: Array[Vector3], rail: float) -> String:
 	var size := Vector2(cells) * CELL
 	var high := PackedFloat32Array()
 	high.resize(cells.x * cells.y)
@@ -238,7 +253,7 @@ func _surfaces(art: Drawing, origin: Vector3, cells: Vector2i, lamps: Array[Vect
 		if p.x <= EPS or p.x >= size.x - EPS or p.z >= size.y:
 			continue
 		if p.z <= 0.04 + EPS:
-			if p.z > 0.02 + EPS and p.y > 0.15 and p.y < 2.25 and absf(p.y - 0.84) > 0.07 and absf(p.y - 0.442) > 0.07:
+			if p.z > 0.02 + EPS and p.y > 0.15 and p.y < 2.25 and absf(p.y - rail) > 0.07:
 				return "extra relief on the hanging face at %s." % p
 			crest = maxf(crest, p.y)
 			continue

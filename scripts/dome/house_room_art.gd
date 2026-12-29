@@ -39,7 +39,9 @@ static func draw(root: Node3D, front: Node3D, id: String, cells: Vector2i, unit:
 			_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			_glass.albedo_color = Color(1.0, 0.94, 0.84, 0.1)
 			_glass.roughness = 0.23
-		shell.set_surface_override_material(1, _glass)
+		for i: int in shell.mesh.get_surface_count():
+			if shell.mesh.surface_get_material(i) == RoundKit._material(RoundKit.GLASS):
+				shell.set_surface_override_material(i, _glass)
 
 
 static func _shell(k: RoundKit, id: String, cells: Vector2i, unit: float, w: float, d: float, tall: float, lamps: Array[Vector3]) -> void:
@@ -198,7 +200,7 @@ static func _window(k: RoundKit, at: Vector3) -> void:
 	var ridge := PackedVector3Array()
 	for i: int in 17:
 		var x := 0.426 * (i / 8.0 - 1.0)
-		low.append(at + Vector3(x, -sqrt(0.45 * 0.45 - x * x), -0.006))
+		low.append(at + Vector3(x, -sqrt(0.45 * 0.45 - x * x), -0.003))
 		ridge.append(at + Vector3(x, -0.07 + 0.064 * cos(x * 7.0 + 1.3), -0.001))
 	k.skin_from([low, ridge], [Color("#c47552")], at - Vector3.BACK)
 	k.can(0.107, 0.104, 0.011, MILK, at + Vector3(0.154, 0.165, -0.012), FACE, 16, 0)
@@ -213,8 +215,8 @@ static func _window(k: RoundKit, at: Vector3) -> void:
 
 static func _sun_room(k: RoundKit, w: float, d: float, tall: float) -> void:
 	var mid := w * 0.5
-	k.box(Vector3(w, tall - 0.48, 0.07), Color("#efb68e"), Vector3(mid, tall * 0.5 - 0.11, -0.365))
-	k.can(0.169, 0.17, 0.034, MILK, Vector3(w * 0.67, 1.83, -0.344), FACE, 20)
+	k.box(Vector3(w, tall - 0.48, 0.07), Color("#ffdcb4"), Vector3(mid, tall * 0.5 - 0.11, -0.365))
+	k.can(0.169, 0.17, 0.034, Color("#fffaf0"), Vector3(w * 0.67, 1.83, -0.344), FACE, 20)
 	# Distant ridge, then the slip face of a nearer dune.
 	for layer: int in 2:
 		var rows: Array[PackedVector3Array] = []
@@ -225,7 +227,7 @@ static func _sun_room(k: RoundKit, w: float, d: float, tall: float) -> void:
 				var u := i / 30.0
 				var crest := 0.81 + 0.31 * sin(u * 7.0) + 0.105 * sin(u * 14.0 + 1.3)
 				if layer == 1:
-					crest = 0.52 - 0.28 * sin(u * 6.1 + 0.27)
+					crest = 0.6 - 0.21 * sin(u * 6.1 + 0.27)
 				var z := -0.34 + layer * 0.162 + step.x * 0.145
 				row.append(Vector3(w * u, 0.246 + step.y * crest, z))
 			rows.append(row)
@@ -317,19 +319,20 @@ static func _cellar(k: RoundKit, w: float, d: float, tall: float, lamps: Array[V
 ## Run above even the chandelier's ceiling plate, then turn down beside it.
 static func _arm(k: RoundKit, at: Vector3, tall: float) -> void:
 	var top := Vector3(at.x, tall - 0.022, at.z)
+	# The room is seen from above: the arm crosses the pictures, so it is thin and pale.
 	k.can(0.048, 0.032, 0.081, CUT, Vector3(at.x, tall - 0.091, -0.09), Vector3.ZERO, 8, 0)
 	k.tube([Vector3(at.x, top.y, -0.09), top - Vector3.BACK * 0.083, top - Vector3(0, 0.022, 0.022),
-		top - Vector3.UP * 0.081, at + Vector3.UP * 0.106], 0.019, IRON, 7)
+		top - Vector3.UP * 0.081, at + Vector3.UP * 0.106], 0.012, HONEY, 7)
 
 
 static func _picture_light(k: RoundKit, at: Vector3, tall: float) -> void:
 	_arm(k, at, tall)
 	# Lift the near lip so a sliver of the bulb shows from above.
-	k.lathe([Vector2(0, -0.208), Vector2(0.039, -0.182), Vector2(0.044, 0.182), Vector2(0, 0.208)],
+	k.lathe([Vector2(0, -0.142), Vector2(0.039, -0.124), Vector2(0.044, 0.124), Vector2(0, 0.142)],
 		[LAMP], at + Vector3.BACK * 0.023, Vector3(0, 0, 90), 8, RoundKit.GLOW)
 	var rows: Array[PackedVector3Array] = [_cap(at + Vector3.UP * 0.024, 14)]
-	for step: Vector3 in [Vector3(0.249, 0.019, 0.107), Vector3(0.256, 0.038, 0.116),
-			Vector3(0.239, 0.06, 0.105), Vector3(0.18, 0.118, 0.061), Vector3(0.073, 0.144, 0.042)]:
+	for step: Vector3 in [Vector3(0.171, 0.019, 0.107), Vector3(0.178, 0.038, 0.116),
+			Vector3(0.166, 0.06, 0.105), Vector3(0.127, 0.118, 0.061), Vector3(0.057, 0.144, 0.042)]:
 		var row := PackedVector3Array()
 		for i: int in 14:
 			var angle := TAU * i / 14.0
