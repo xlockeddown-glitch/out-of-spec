@@ -8815,7 +8815,7 @@ func book_expedition(moon: String, party_ids: Array, shown_total: int, player_id
 	var permit: String = "expedition_permit"
 	# The camp is open whenever the quest is held, a brought, finished one too (the update
 	# that opens it has not necessarily run since it was taken): never a booking to a shut camp.
-	if expedition_quest_taken(id):
+	if moon == Shuttle.DEIMOS and expedition_quest_taken(id):
 		open_camp(moon)
 	var rate: float = skill_perk("shuttle_fare", id)
 	var held: int = free_haul_supplies(GameClock.elapsed_days)
@@ -15457,11 +15457,17 @@ func take_phobos_find(find_id: String, layout_day: int, player_id: String = "") 
 		return "That was yesterday's deck. Look again."
 	var today: Dictionary = PhobosDepth.layout(world_seed, day)
 	var on_deck_2: bool = PhobosDepth2.is_valid_find_id(find_id)
-	var find: Dictionary = PhobosDepth.find_in(PhobosDepth2.layout(world_seed, day) if on_deck_2 else today, find_id)
+	var deck := PhobosDepth2.layout(world_seed, day) if on_deck_2 else today
+	var find: Dictionary = PhobosDepth.find_in(deck, find_id)
 	if find.is_empty():
 		return "There is no '%s' here today." % find_id
 	if find_id in phobos_finds_taken_today():
 		return "That has been taken already."
+	var room := CoopWalkers.MOON_DECK_2 if on_deck_2 else CoopWalkers.MOON_DECK_1
+	var walkers := _walkers()
+	var pose: Array = walkers.moon_poses(room).get(who, [])
+	if not walkers.is_pose(pose) or not PhobosDeep.find_in_reach(deck, find.cell, walkers.spot(pose)):
+		return PhobosDepth.TOO_FAR_TEXT
 	phobos_finds_taken = PhobosDepth.with_taken(phobos_finds_taken, day, find_id)
 	var pay: int = PhobosDepth2.reward_credits(str(find["kind"]), is_phobos_dusty(who)) if on_deck_2 \
 			else PhobosDepth.reward_credits(str(find["kind"]), is_phobos_dusty(who))
@@ -19110,6 +19116,8 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 		if not stone_pieces.has(at):
 			return "Nothing is built here."
 		var returned: int = StonePieces.cost(stone_pieces[at])
+		if stone + returned > StonePieces.MAX_STONE:
+			return "Make room for the stone first."
 		stone_pieces.erase(at)
 		_store_stone(returned, player_id)
 		_level_pads(true)

@@ -5,6 +5,8 @@ extends "res://tests/coop_net.gd"
 ## mislabelled paying less and revealed only once opened), dust penalty and wipe stop,
 ## co-op guest path and sync, save/load, and isolation from other zones/hubs.
 
+const PhobosTests := preload("res://tests/test_phobos_deep.gd")
+
 const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 
 const HOST: String = "player_1"
@@ -592,7 +594,7 @@ func test_old_saves_load_and_other_zones_and_deimos_hub_features_unchanged() -> 
 			var p_data: Dictionary = PhobosDepth.layout(gs.world_seed, day)
 			var p_fid: String = str(p_data["finds"][0]["id"])
 			gs.lab_gates_kept.append(PhobosDepth.DEEP_GATE)
-			if gs.enter_phobos_deep(HOST) != "" or gs.take_phobos_find(p_fid, day, HOST) != "":
+			if gs.enter_phobos_deep(HOST) != "" or PhobosTests.take_at_case(gs, p_fid, day, HOST) != "":
 				problem = "Phobos deep must remain unchanged."
 
 		other.free()

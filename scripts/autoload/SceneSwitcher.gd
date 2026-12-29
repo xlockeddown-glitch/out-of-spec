@@ -3,6 +3,7 @@ extends CanvasLayer
 ## `SceneSwitcher`. Tab (action "swap_scene") goes to the dome and back.
 
 signal scene_swapped(path: String)
+signal swap_finished
 
 const FARM_SCENE: String = "res://scenes/main_farm.tscn"
 const TITLE_SCENE: String = "res://scenes/title_menu.tscn"
@@ -58,6 +59,7 @@ func _ready() -> void:
 	add_child(_fade)
 	GameState.shuttle_trips_changed.connect(reconcile_trip)
 	scene_swapped.connect(func(_path: String) -> void: reconcile_trip())
+	scene_swapped.connect(func(_path: String) -> void: swap_finished.emit())
 
 
 ## Any press skips the take-off, and does nothing else.
@@ -206,7 +208,7 @@ func _follow_trip(to: String) -> void:
 	var waited: bool = false
 	while _busy:
 		waited = true
-		await scene_swapped
+		await swap_finished
 	if waited:
 		to = _trip_hub()
 	if to == "" or _scene_path_now() == to:
@@ -224,7 +226,7 @@ func _follow_trip(to: String) -> void:
 ## `on_failure` is called when the swap itself is refused or fails, as in swap_to.
 func go_to(path: String, on_failure: Callable = Callable()) -> void:
 	while _busy:
-		await scene_swapped
+		await swap_finished
 	var current: Node = get_tree().current_scene
 	if current != null and current.scene_file_path == path:
 		return
@@ -320,7 +322,7 @@ func take_flight_inbound() -> bool:
 ## Intentionally rebuilds a scene even when its path is already current.
 func reload_to(path: String, on_failure: Callable = Callable()) -> void:
 	while _busy:
-		await scene_swapped
+		await swap_finished
 	_commit_swap(path, on_failure)
 
 
@@ -384,15 +386,29 @@ func _commit_swap(path: String, on_failure: Callable = Callable()) -> void:
 		swap_to(path, on_failure)
 
 
+func _change_scene(path: String) -> Error:
+	var err := get_tree().change_scene_to_file(path)
+	if err != OK:
+		push_error("SceneSwitcher: could not load %s (error %d)." % [path, err])
+	return err
+
+
 func swap_to(path: String, on_failure: Callable = Callable()) -> void:
-	var current: Node = get_tree().current_scene
-	if _busy or swap_blocked(path, current.scene_file_path if current != null else ""):
+	var from := _scene_path_now()
+	if _busy or swap_blocked(path, from):
 		if not _busy and _departing == null:  # a take-off still under way is for another swap
 			_let_off()
 		if on_failure.is_valid():
 			on_failure.call()
 		return
 	_busy = true
+	var previous_outside := outside
+	var previous_depth := ZoneDepth.local_depth
+	var previous_layout := ZoneDepth.local_layout
+	var previous_zone := ZoneDepth.local_zone
+	var me := GameState.local_player_id
+	var place := GameState.place_of(me)
+	var depth := GameState.depth_of(me)
 	if path == TITLE_SCENE:
 		FastTravel.pending = false  # leaving the farm: no answer is waited for
 		_airlock_pending = false
@@ -403,16 +419,25 @@ func swap_to(path: String, on_failure: Callable = Callable()) -> void:
 	else:
 		# A zone shows the depth the one rover is at.
 		ZoneDepth.follow(GameState.rover_depth, GameState.world_seed, GameClock.get_day_index(), _zone_of_scene(path), GameState.basalt_cleared)
-	var from: String = current.scene_file_path if current != null else ""
 	_flight_inbound = is_flight(from, path)
 	_note_outside(path)
 	note_arrival(path)
 	var tween: Tween = create_tween()
 	tween.tween_property(_fade, "color:a", 1.0, FADE_SECONDS)
 	await tween.finished
-	var err: Error = get_tree().change_scene_to_file(path)
+	var err := _change_scene(path)
 	if err != OK:
-		push_error("SceneSwitcher: could not load %s (error %d)." % [path, err])
+		outside = previous_outside
+		ZoneDepth.set_local(previous_depth, previous_layout, previous_zone)
+		if FarmCommands.guest:
+			# Even an unchanged place must clear the host's airlock transit.
+			# Keep a report in flight so it sends the correction next.
+			if not ZonePresence._sending:
+				ZonePresence.forget_acknowledged()
+			CoopScenes.report_scene(from)
+		else:
+			GameState._in_transit.erase(me)
+			GameState._set_place(me, place, depth)
 		_flight_inbound = false
 		_let_off()
 	# change_scene_to_file swaps at the end of the frame; wait for it.
@@ -422,8 +447,11 @@ func swap_to(path: String, on_failure: Callable = Callable()) -> void:
 	tween.tween_property(_fade, "color:a", 0.0, FADE_SECONDS)
 	await tween.finished
 	_busy = false
-	if err != OK and on_failure.is_valid():
-		on_failure.call()
+	if err != OK:
+		if on_failure.is_valid():
+			on_failure.call()
+		swap_finished.emit()
+		return
 	scene_swapped.emit(path)
 
 

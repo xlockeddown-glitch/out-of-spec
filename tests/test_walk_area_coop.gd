@@ -560,6 +560,26 @@ func test_guest_entry_is_refused_unless_every_condition_holds() -> String:
 	return _end_with("" if mine.is_in_area(GUEST_ID, area.id) else "A guest meeting every condition was refused.")
 
 
+func test_the_fall_back_to_spawn_does_not_count_as_walking() -> String:
+	var host := _host()
+	var mine := _walkers(host)
+	var area := VallesCrawl.build()
+	var spawn := area.cell_to_world(area.spawn_cell)
+	var ledge := area.cell_to_world(Vector2i(8, 8))
+	var me: String = mine.farm.local_player_id
+	for who: String in [me, GUEST_ID]:
+		mine.enter_area(who, area.id, [ledge.x, ledge.y, ledge.z, 0.0, 2.0])
+		mine._area_at[who] = 1000
+		for at: Vector3 in [spawn, spawn + Vector3.RIGHT]:
+			if who == me:
+				mine.area_moved(area.id, at, 0.0, 2.0)
+			else:
+				mine.area_walked(who, [at.x, at.y, at.z, 0.0, 2.0, area.id], 1100 if at == spawn else 1600)
+		if mine.spot(mine.in_area[who].pose) != spawn + Vector3.RIGHT or mine.farm._walk_m_left.get(who) != 1.0:
+			return _end_with("Only the meter walked after the fall should count for " + who)
+	return _end_with("")
+
+
 func test_the_falls_exemption_holds_only_near_the_spawn() -> String:
 	var host: Node = _host()
 	var mine := _walkers(host)

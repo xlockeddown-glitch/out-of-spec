@@ -1896,12 +1896,25 @@ func area_poses(area_id: String) -> Dictionary:
 	return found
 
 
+## A return to spawn from a ledge (or the last step before it) is not a walk.
+func _fall_return(area: WalkArea, last: Vector3, at: Vector3) -> bool:
+	if area == null or not area.has_hazard("falls") or at.distance_to(area.cell_to_world(area.spawn_cell)) > AREA_ENTRY_M:
+		return false
+	var cell := area.world_to_cell(last)
+	for offset: Vector2i in [Vector2i.ZERO, Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+		if area.char_at(cell + offset) == WalkArea.LEDGE:
+			return true
+	return false
+
+
 ## This screen's walker in an area: its pose is kept for the others, and sent as any walk pose.
 func area_moved(area_id: String, at: Vector3, yaw: float, speed_mps: float, now: int = Time.get_ticks_msec()) -> void:
 	var pose: Array = [at.x, at.y, at.z, yaw, speed_mps]
 	# The host's own walker earns Stamina here; a guest's is counted by the host (area_walked).
 	if not _is_guest() and speed_mps > 0.0 and is_in_area(farm.local_player_id, area_id):
-		_count_walk(farm.local_player_id, spot(in_area[farm.local_player_id].pose), at)
+		var last := spot(in_area[farm.local_player_id].pose)
+		if not _fall_return(WalkArea.get_area(area_id), last, at):
+			_count_walk(farm.local_player_id, last, at)
 	enter_area(farm.local_player_id, area_id, pose)
 	if not _is_guest() and (area_id == ElevatorRooms.LOBBY_ID or (farm != null and farm.elevator_state["second_at"] == farm.local_player_id)):
 		ElevatorBottom.check_hold(farm)
@@ -1933,17 +1946,11 @@ func area_walked(player_id: String, pose: Array, now: int) -> void:
 		if area_id == WhiteWalk.ID and WhiteWalk.crosses_ridge(last, at):
 			_refuse(player_id, "crossed a snow ridge", now)
 			return
-		var falling := false
-		if area.has_hazard("falls") and at.distance_to(area.cell_to_world(area.spawn_cell)) <= AREA_ENTRY_M:
-			var cell := area.world_to_cell(last)
-			for offset: Vector2i in [Vector2i.ZERO, Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
-				if area.char_at(cell + offset) == WalkArea.LEDGE:
-					falling = true
-					break
+		var falling := _fall_return(area, last, at)
 		if not falling and not area.is_ladder_jump(last, at) and last.distance_to(at) > AREA_MAX_MPS * elapsed_s + AREA_SLACK_M:
 			_refuse(player_id, "an area walker %.1f m away in %.2f s" % [last.distance_to(at), elapsed_s], now)
 			return
-		if absf(float(pose[4])) > STOPPED_MPS:
+		if not falling and absf(float(pose[4])) > STOPPED_MPS:
 			_count_walk(player_id, last, at)
 	elif not _may_enter_area(player_id, area, at, now):
 		_refuse(player_id, "an area entry at %s" % [at], now)

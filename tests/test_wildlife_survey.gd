@@ -141,6 +141,7 @@ func test_guest_weigh_request_goes_through_host_and_syncs() -> String:
 	var host: GameStateScript = _make_state(42)
 	var guest_state: GameStateScript = _make_state(42)
 	_calibrate_scale_clean(host)
+	host.rover_transforms[host.rover_for("player_2")] = Transform3D(Basis.IDENTITY, WildAnimals.HOME_SPOTS.scrub + Vector3.RIGHT * 5.0)
 	host.animal_groups["dome_hen"] = { "trust": 1, "fed_today": false, "unfed_streak": 0, "gifts": 0, "find_pending": false }
 
 	var host_cmd: FarmCommandsScript = FarmCommandsScript.new()

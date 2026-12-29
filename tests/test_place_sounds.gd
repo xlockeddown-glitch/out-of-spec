@@ -4,6 +4,8 @@ extends RefCounted
 ## different for what the player is not told. Frames are stepped by hand, so no test waits for
 ## a sound to end or needs a sound card.
 
+const PhobosTests := preload("res://tests/test_phobos_deep.gd")
+
 const HUB: String = SceneSwitcher.PHOBOS_SCENE
 const FAR_OFF: float = 1.0e9
 const LOOPS: Array[StringName] = [&"rumble", &"timber", &"ice", &"wind", &"draught", &"snow", &"suit", &"hum"]
@@ -327,8 +329,9 @@ func test_a_find_is_heard_on_its_own_deck_only() -> String:
 		var day: int = GameClock.get_day_index()
 		var above: Array = PhobosDepth.layout(GameState.world_seed, day)["finds"]
 		_put(scene, deck.find_nodes[0].global_position)
+		CoopWalkers.moon_moved(CoopWalkers.MOON_DECK_2, deck.walker.position, 0.0, 0.0)
 		return _hear_all(sounds, {
-			"a friend's find on deck 1": [[], func() -> void: GameState.take_phobos_find(str(above[0]["id"]), day)],
+			"a friend's find on deck 1": [[], func() -> void: PhobosTests.take_at_case(GameState, str(above[0]["id"]), day)],
 			"a find here": [[&"take"], func() -> void: deck.find_clicks[0].activate()],
 			"the same find again": [[], func() -> void: GameState.phobos_finds_changed.emit()],
 			"a find from too far": [[&"no"], func() -> void:

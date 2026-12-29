@@ -316,6 +316,56 @@ func test_guest_airlock_waits_for_ack_handles_refusal_and_times_out() -> String:
 	return "\n".join(problems)
 
 
+class FailedLoad extends "res://scripts/autoload/SceneSwitcher.gd":
+	func _change_scene(_path: String) -> Error:
+		return ERR_CANT_OPEN
+
+
+func test_failed_load_restores_the_old_place_without_an_arrival() -> String:
+	var held := [FarmCommands.guest, FarmCommands.remote, GameState.player_places.duplicate(true), GameState._in_transit.duplicate(true),
+			ZoneDepth.local_depth, ZoneDepth.local_layout, ZoneDepth.local_zone, ZonePresence._acknowledged, ZonePresence._latest]
+	var me := GameState.local_player_id
+	var switcher := FailedLoad.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(switcher)
+	switcher.fake_scene_path = SceneSwitcher.DOME_SCENE
+	var arrivals: Array[String] = []
+	var failed: Array[bool] = []
+	var finished: Array[bool] = []
+	var reports: Array = []
+	switcher.scene_swapped.connect(func(path: String) -> void: arrivals.append(path))
+	switcher.swap_finished.connect(func() -> void: finished.append(true))
+	FarmCommands.remote = func(action: StringName, args: Array) -> String:
+		if action == &"report_place":
+			reports.append(args)
+		return ""
+	var problems: Array[String] = []
+	for guest: bool in [false, true]:
+		FarmCommands.guest = guest
+		ZonePresence.reset_reports()
+		GameState.player_places[me] = [ZonePresence.DOME, 0]
+		GameState._in_transit[me] = [ZONE, 0]
+		ZoneDepth.set_local(0, {}, MineDepth.ZONE)
+		switcher.outside = SceneSwitcher.MINE_SCENE
+		await switcher.swap_to(SceneSwitcher.TUNNELS_SCENE, func() -> void: failed.append(true))
+		if switcher.is_busy() or switcher.outside != SceneSwitcher.MINE_SCENE or ZoneDepth.local_zone != MineDepth.ZONE:
+			problems.append("The failed swap changed the airlock exit or left the fade busy.")
+		if not guest and (GameState.place_of(me) != ZonePresence.DOME or not GameState.in_transit_of(me).is_empty()):
+			problems.append("The host was left in the tunnels or in transit.")
+	if reports != [[ZONE, GameState.rover_depth], [ZonePresence.DOME, 0]]:
+		problems.append("The guest did not correct the early report: %s" % [reports])
+	if not arrivals.is_empty() or failed.size() != 2 or finished.size() != 2:
+		problems.append("Each failed load should release waiters and call back once without announcing arrival.")
+	switcher.free()
+	FarmCommands.guest = held[0]
+	FarmCommands.remote = held[1]
+	GameState.player_places = held[2]
+	GameState._in_transit = held[3]
+	ZoneDepth.set_local(held[4], held[5], held[6])
+	ZonePresence._acknowledged = held[7]
+	ZonePresence._latest = held[8]
+	return "\n".join(problems)
+
+
 func test_solo_and_host_ack_synchronously() -> String:
 	var held_guest: bool = FarmCommands.guest
 	var held_hook: Callable = SceneSwitcher.swap_hook

@@ -4432,10 +4432,11 @@ func _adjust_setpoint(cell: Vector3i, step: int) -> void:
 ## and gives way if the menu opened.
 func _pad_setpoint(step: int) -> void:
 	var token: int = ActionsMenuUI.chord_token
+	var cell: Vector3i = _rover.cell_under()
 	await get_tree().create_timer(ActionsMenuUI.NUDGE_WAIT_S).timeout
 	# Overtaken by the menu, or the situation changed.
 	if (is_inside_tree() and token == ActionsMenuUI.chord_token and not QuestsUI.other_panel_open(get_tree())
-			and not CoopWalkers.away_from_own_rover() and _rover.away_text() == ""):
+			and not CoopWalkers.away_from_own_rover() and _rover.away_text() == "" and _rover.cell_under() == cell):
 		_step_setpoint(step)
 
 

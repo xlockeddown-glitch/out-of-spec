@@ -1536,7 +1536,9 @@ func _xp_for_aid(object_id: String) -> void:
 	if CoopSession.is_guest():
 		FarmCommands.request(&"use_walk_aid", [area.id, object_id])
 	else:
-		_xp_for(WalkAreaXp.aid(area, object_id)["pays"])
+		var aid := WalkAreaXp.aid(area, object_id)
+		if aid.pays != "refill" or WalkAreaXp.host_tank(area.id, aid.cell, GameClock.get_day_index()):
+			_xp_for(aid.pays)
 
 
 # --- Co-op ------------------------------------------------------------------------
