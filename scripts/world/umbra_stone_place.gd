@@ -161,9 +161,9 @@ func _ground_at(at: Vector3) -> float:
 	return height(Vector2(at.x, at.z), post)
 
 
-## The ground's height at (x, z) of a thing that stands at `at`, for UmbraCamp's shapes.
+## Sample the drawn triangle under each tire or foot, relative to its parent.
 func _drop_at(at: Vector3) -> Callable:
-	return func(x: float, z: float) -> float: return _ground_at(at + Vector3(x, 0, z)) - at.y
+	return func(x: float, z: float) -> float: return _form.drawn(Vector2(at.x + x, at.z + z)) - at.y
 
 
 func _on_ground(at: Vector3) -> Vector3:
@@ -196,17 +196,29 @@ func build(scene: WalkAreaScene) -> void:
 
 ## A bent skin through rows of points, top row first and left to right as seen from outside.
 func _skin(st: SurfaceTool, rows: Array[PackedVector3Array], tints: Array[PackedColorArray]) -> void:
-	for i: int in rows.size():
+	var wide: int = rows[0].size()
+	# Rock crowns meet at a single point. A fan saves one empty triangle per side.
+	var pole: bool = rows[0][0] == rows[0][1]
+	if pole:
+		st.set_color(tints[0][0])
+		st.add_vertex(rows[0][0])
+		_verts += 1
+	for i: int in range(int(pole), rows.size()):
 		for j: int in rows[i].size():
 			st.set_color(tints[i][j])
 			st.add_vertex(rows[i][j])
-	var wide: int = rows[0].size()
-	for i: int in rows.size() - 1:
+	if pole:
+		for j: int in wide - 1:
+			st.add_index(_verts - 1)
+			st.add_index(_verts + j + 1)
+			st.add_index(_verts + j)
+	var rings: int = rows.size() - int(pole)
+	for i: int in rings - 1:
 		for j: int in wide - 1:
 			var a: int = _verts + i * wide + j
 			for index: int in [a, a + 1, a + wide + 1, a, a + wide + 1, a + wide]:
 				st.add_index(index)
-	_verts += rows.size() * wide
+	_verts += rings * wide
 
 
 func _begin() -> SurfaceTool:
@@ -271,32 +283,43 @@ func _cut(x: float, y: float) -> float:
 
 
 func _build_stone() -> void:
+	const FRONT: int = 26
+	const BACK: int = 10
 	var noise := FastNoiseLite.new()
 	noise.seed = 24 + post
 	noise.frequency = 0.9
+	noise.fractal_type = FastNoiseLite.FRACTAL_NONE
 	var tint := Color("#8f7f74")
 	var rows: Array[PackedVector3Array] = []
 	var tints: Array[PackedColorArray] = []
 	var tall: float = STONE_TALL_M + STONE_SUNK_M
-	for i: int in 47:
-		var up: float = 1.0 - i / 46.0
-		var y: float = up * tall - STONE_SUNK_M
-		var top: float = maxf(up - 0.78, 0.0) / 0.22
-		var half: float = 0.68 * (1.0 - 0.24 * up) * sqrt(maxf(1.0 - top * top, 0.0))
+	# Spend the fine rows on the carving. The crown rolls over in seven steps.
+	for i: int in 34:
+		var y: float
+		if i < 7:
+			y = STONE_TALL_M - 0.64 * (1.0 - cos(PI * i / 14.0))
+		elif i <= 27:
+			y = lerpf(1.96, 0.84, (i - 7) / 20.0)
+		else:
+			y = lerpf(0.84, -STONE_SUNK_M, (i - 27) / 6.0)
+		var up: float = (y + STONE_SUNK_M) / tall
+		var crown: float = sin(PI * i / 14.0) if i < 7 else 1.0
+		var half: float = 0.68 * (1.0 - 0.24 * up) * crown
 		var row := PackedVector3Array()
 		var paint := PackedColorArray()
 		# The front from left to right in fine steps, then round the back.
-		for j: int in 47:
-			var front: bool = j <= 32
-			var u: float = sin((j / 32.0 - 0.5) * PI) if front else sin((0.5 - (j - 32) / 14.0) * PI)
-			var deep: float = pow(maxf(1.0 - pow(absf(u), 3.0), 0.0), 1.0 / 3.0) * 0.5 * (1.0 if front else -1.0)
+		for j: int in FRONT + BACK + 1:
+			var front: bool = j <= FRONT
+			var angle: float = PI * (float(j) / FRONT if front else 1.0 + float(j - FRONT) / BACK)
+			var u: float = -cos(angle)
+			var deep: float = sin(angle) * (0.56 + 0.11 * u * u)
 			var cut: float = _cut(u * half, y) if front else 0.0
 			var worn: float = 1.0 + 0.1 * noise.get_noise_3d(u, y, deep)
 			row.append(Vector3(u * half * worn, y, deep * half * worn - cut * 0.06))
-			paint.append(tint.darkened(clampf(cut * 0.55 + 0.12 * noise.get_noise_3d(u * 3.0, y * 3.0, deep), 0.0, 1.0)))
-		row[46] = row[0]
-		for j: int in 47:
-			paint[j].a = 0.0
+			var shade: float = 0.22 * (1.0 - up) + cut * 0.55 + 0.07 * noise.get_noise_3d(u, y, deep)
+			paint.append(Color(tint.lightened(0.12 * up).darkened(maxf(0.0, shade)), 0.0))
+		row[-1] = row[0]
+		paint[-1] = paint[0]
 		rows.append(row)
 		tints.append(paint)
 	var st: SurfaceTool = _begin()
@@ -326,16 +349,14 @@ func _build_ring() -> void:
 		tints.append(paint)
 	_skin(st, rows, tints)
 	_finish(st, "TentRing")
+	var lens: ArrayMesh = RoundKit.made("umbra_ring_lens", func(k: RoundKit) -> void:
+		k.lathe([Vector2(0, -0.07), Vector2(0.047, -0.052), Vector2(0.058, -0.012),
+			Vector2(0.041, 0.047), Vector2(0, 0.07)], [Color.WHITE], Vector3.ZERO, Vector3.ZERO, 8))
 	for k: int in RING_LAMPS:
 		var angle: float = TAU * (k + 0.5) / RING_LAMPS
 		var lamp := MeshInstance3D.new()
 		lamp.name = "RingLamp%d" % k
-		var shape := CapsuleMesh.new()
-		shape.radius = 0.05
-		shape.height = 0.14
-		shape.radial_segments = 8
-		shape.rings = 2
-		lamp.mesh = shape
+		lamp.mesh = lens
 		lamp.material_override = TunnelLook.glow_mat(UmbraCamp.LAMP, 1.8)
 		lamp.position = _on_ground(Vector3(sin(angle), 0, cos(angle)) * RING_M) + Vector3.UP * 0.15
 		add_child(lamp)
@@ -355,32 +376,21 @@ func _cell(cell: Vector2i) -> Vector3:
 
 func _build_rover() -> void:
 	var rover: Node3D = _part("SocietyRover", _cell(UmbraStone.ROVER))
-	var st: SurfaceTool = _begin()
-	UmbraCamp.rover_shape(st, _drop_at(rover.position))
-	UmbraCamp._finish(rover, st, "Shape")
+	RoundKit.node(rover, "Shape", "umbra_stone_%d_rover" % post, UmbraLedgeArt.rover.bind(rover, _drop_at(rover.position)))
 	ClaimPatch.solid(rover, UmbraCamp.ROVER_BODY)
 
 
 func _build_shelf() -> void:
 	var shelf: Node3D = _part("Shelf", _cell(UmbraStone.SHELF) + SHELF_BACK)
-	var drop: Callable = _drop_at(shelf.position)
-	var st: SurfaceTool = _begin()
-	for x: float in [-0.22, 0.22]:
-		UmbraCamp._tube(st, Vector3(x, float(drop.call(x, 0.0)) - SUNK_M, 0), Vector3(x, 1.0, 0), Vector2(0.035, 0.035), UmbraCamp.METAL)
-	UmbraCamp._tube(st, Vector3(-0.3, 1.0, 0), Vector3(0.3, 1.0, 0), Vector2(0.15, 0.025), UmbraCamp.WOOD)
-	UmbraCamp._finish(shelf, st, "Shape")
-	st = _begin()
-	UmbraCamp.meter_shape(st, Vector3(0, 1.15, 0))
-	_meter = UmbraCamp._finish(shelf, st, "Meter")
+	RoundKit.node(shelf, "Shape", "umbra_stone_%d_shelf" % post, UmbraLedgeArt.shelf.bind(_drop_at(shelf.position)))
+	_meter = RoundKit.node(shelf, "Meter", "umbra_stone_%d_meter" % post, UmbraLedgeArt.post_meter)
 	ClaimPatch.solid(shelf, Vector3(0.5, 1.2, 0.3))
 	click = _scene._click(_cell(UmbraStone.SHELF), "", _press, "umbra:meter", true)
 
 
 func _build_card() -> void:
 	var stand: Node3D = _part("SunCard", _cell(UmbraStone.CARD) + CARD_BACK)
-	var st: SurfaceTool = _begin()
-	UmbraCamp.card_shape(st, _drop_at(stand.position))
-	UmbraCamp._finish(stand, st, "Shape")
+	RoundKit.node(stand, "Shape", "umbra_stone_%d_card" % post, UmbraLedgeArt.card.bind(stand, _drop_at(stand.position)))
 	card = UmbraSunCard.new(null, Callable())
 	card.post = post
 	card.near = _near_card

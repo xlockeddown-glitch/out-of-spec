@@ -43,7 +43,8 @@ func test_only_the_crawl_mesh_uses_soft_rock() -> String:
 
 
 func test_zone_rocks_and_ledges_keep_their_shader_default() -> String:
-	return Zones.new()._with_rocks([0], 1, func(built: Array[Array]) -> String:
+	var depths: Array[int] = [0]
+	return Zones.new()._with_rocks(depths, 1, func(built: Array[Array]) -> String:
 		for entry: Array in built:
 			var rock: TunnelRock = entry[2]
 			var skin: ShaderMaterial = RockLook.skin(rock)
@@ -124,15 +125,8 @@ func test_the_wall_surface_has_no_seams_or_overhang() -> String:
 			spans.append(Vector2i(start, start + CELL_INDICES))
 			var center: Vector3 = vertices[_grid_point(index, start, 3, 3)]
 			var home: Vector3 = area.cell_to_world(cell)
-			var high: float = grid._top_at(grid.heights, home - origin)
-			high *= 1.0 + 0.3 * lumps.get_noise_2d(home.x, home.z) + 0.25 * broad.get_noise_2d(home.x, home.z)
-			if not id.ends_with("_crawl"):
-				# The back of an indoor wall falls away past the last floor.
-				var away := 2.0
-				for side: Vector2i in CrawlGround.AROUND:
-					if area.char_at(cell + side) != WalkArea.WALL:
-						away = minf(away, Vector2(side).length())
-				high -= 2.0 * pow(maxf(0.0, away - 1.3), 2.0)
+			var top: float = grid._top_at(grid.heights, home - origin)
+			var high: float = _old_center(area, cell, top, lumps.get_noise_2d(home.x, home.z), broad.get_noise_2d(home.x, home.z))
 			if absf(center.y - high) > 0.001:
 				return "%s moved the crown of %s to %s" % [id, cell, center]
 			for side: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN]:
@@ -163,6 +157,23 @@ func test_the_wall_surface_has_no_seams_or_overhang() -> String:
 	if seams == 0 or corners == 0 or loose == 0:
 		return "Missed the shared edges, the corner stones or the loose stones"
 	return ""
+
+
+## A single diagonal opening turns the whole slope. With two, the center
+## is already on the far slope, a little below the top.
+func _old_center(area: WalkArea, cell: Vector2i, top: float, small: float, big: float) -> float:
+	var high: float = top * (1.0 + 0.3 * small + 0.25 * big)
+	var away := 2.0
+	var openings := 0
+	for side: Vector2i in CrawlGround.AROUND:
+		if area.char_at(cell + side) != WalkArea.WALL:
+			openings += 1
+			away = minf(away, Vector2(side).length())
+	if not area.id.ends_with("_crawl"):
+		return high - 2.0 * pow(maxf(0.0, away - 1.3), 2.0)
+	if openings == 1:
+		return high
+	return lerpf(high, -0.3 * (1.0 + small), pow(clampf((away - 1.25) / 0.75, 0.0, 1.0), 1.6))
 
 
 ## Both ways of splitting a square put a, b, d and c in slots 0, 1, 4 and 5.
@@ -289,4 +300,162 @@ func test_white_walk_matches_the_original_rock() -> String:
 	for channel: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_INDEX]:
 		if before[channel] != now[channel]:
 			return "White Walk rock changed in mesh channel %d" % channel
+	return ""
+
+
+# --- The three standing stones ------------------------------------------------------
+
+const Visits := preload("res://tests/test_umbra_stone_scene.gd")
+const Surfaces := preload("res://tests/test_crawl_water_look.gd")
+const SOLIDS: Dictionary[String, Vector3] = {
+	"SocietyRover": Vector3(1.75, 1.45, 2.4), "Shelf": Vector3(0.5, 1.2, 0.3),
+}
+const FEET: Dictionary[String, Array] = {
+	"SocietyRover": [Vector2(-0.709, -0.8), Vector2(0.709, -0.8), Vector2(-0.709, 0.8), Vector2(0.709, 0.8)],
+	"Shelf": [Vector2(-0.206, 0), Vector2(0.206, 0)],
+	"SunCard": [Vector2(-0.33, 0.03), Vector2(0.33, 0.03), Vector2(0, -0.45)],
+}
+
+
+func test_each_stone_has_its_own_grounded_camp() -> String:
+	var seen: Array[Mesh] = []
+	var visits := Visits.new()
+	return await visits._at_each(_camp.bind(seen))
+
+
+func _camp(scene: WalkAreaScene, place: UmbraStonePlace, post: int, seen: Array[Mesh]) -> String:
+	if place == null or place.post != post:
+		return "Missing stone place"
+	if place._meter == null or place._meter != place.get_node_or_null("Shelf/Meter"):
+		return "Wrong meter node"
+	for out: bool in [false, true]:
+		GameState.umbra_state["out"] = 1 << post if out else 0
+		GameState.umbra_changed.emit()
+		if place._meter.is_visible_in_tree() != out:
+			return "The meter did not follow its shelf"
+	var ground := place.get_node_or_null("Ground") as MeshInstance3D
+	if ground == null or ground.mesh == null:
+		return "Missing ground"
+	var terrain := TriangleMesh.new()
+	terrain.create_from_faces(ground.global_transform * ground.mesh.get_faces())
+	var sites: Dictionary[String, Vector3] = {
+		"SocietyRover": scene.area.cell_to_world(UmbraStone.ROVER),
+		"Shelf": scene.area.cell_to_world(UmbraStone.SHELF) + Vector3(0, 0, -0.65),
+		"SunCard": scene.area.cell_to_world(UmbraStone.CARD) + Vector3(0, 0, -0.6),
+	}
+	for key: String in sites:
+		var part := place.get_node_or_null(key) as Node3D
+		var site: Vector3 = sites[key]
+		site.y = UmbraStonePlace.height(Vector2(site.x, site.z), post)
+		if part == null or not part.position.is_equal_approx(site):
+			return "Moved or missing " + key
+		var why: String = _fitting(part, key, terrain, seen)
+		if why != "":
+			return why
+	var clicks: Dictionary[String, Vector2i] = {"umbra:meter": UmbraStone.SHELF, "umbra:now": UmbraStone.CARD}
+	for key: String in clicks:
+		var target: Clickable = place.click if key == "umbra:meter" else place._card_click
+		if not scene._interactions.has(key) or target == null or scene._interactions[key][1] != target:
+			return "Lost the click for " + key
+		var at: Vector3 = scene.area.cell_to_world(clicks[key]) + Vector3.UP
+		if not target.position.is_equal_approx(at) or target.clicked.get_connections().is_empty() or target.hint.is_empty():
+			return "Moved or disconnected " + key
+	var reading: String = _reading(place._meter)
+	return _lamps_and_budget(place) if reading == "" else reading
+
+
+func _fitting(part: Node3D, key: String, terrain: TriangleMesh, seen: Array[Mesh]) -> String:
+	var solids: Array[Node] = part.find_children("*", "CollisionShape3D", true, false)
+	var bounds := AABB()
+	if SOLIDS.has(key):
+		if solids.size() != 1 or not part.has_node("Solid") or solids[0].get_parent() != part.get_node("Solid"):
+			return "Missing or extra solid on " + key
+		var holder := solids[0] as CollisionShape3D
+		var box := holder.shape as BoxShape3D
+		if box == null or box.size != SOLIDS[key] or holder.position != Vector3.UP * box.size.y * 0.5:
+			return "Changed solid on " + key
+		bounds = (holder.global_transform * AABB(-box.size * 0.5, box.size)).grow(0.05)
+	elif not solids.is_empty():
+		return "The Sun card has a new solid"
+	var shape := part.get_node_or_null("Shape") as MeshInstance3D
+	if shape == null or not shape.is_visible_in_tree() or shape.mesh == null or shape.mesh in seen:
+		return "Missing shape or a mesh borrowed from another post on " + key
+	seen.append(shape.mesh)
+	var checks := Surfaces.new()
+	var feet := PackedVector2Array(FEET[key])
+	var lowest := PackedVector3Array()
+	lowest.resize(feet.size())
+	lowest.fill(Vector3.ONE * INF)
+	var all_low := Vector3.ONE * INF
+	for shown: MeshInstance3D in part.find_children("*", "MeshInstance3D", true, false):
+		if shown.mesh == null or shown.mesh.get_surface_count() != 1:
+			return "Missing batch on " + key
+		var problem: String = checks._broken(shown.mesh)
+		if problem != "":
+			return "%s/%s %s" % [key, shown.name, problem]
+		var points: PackedVector3Array = shown.global_transform * shown.mesh.get_faces()
+		for at: Vector3 in points:
+			if SOLIDS.has(key) and not bounds.has_point(at):
+				return "%s/%s goes outside its solid at %s" % [key, shown.name, at]
+			if shown != shape:
+				continue
+			if at.y < all_low.y:
+				all_low = at
+			var local: Vector3 = part.to_local(at)
+			if local.y > 0.12:
+				continue
+			for i: int in feet.size():
+				if Vector2(local.x, local.z).distance_to(feet[i]) < 0.15 and at.y < lowest[i].y:
+					lowest[i] = at
+	lowest.append(all_low)
+	for foot: Vector3 in lowest:
+		if not foot.is_finite():
+			return "Missing foot on " + key
+		var hit: Dictionary = terrain.intersect_ray(foot + Vector3.UP * 2.0, Vector3.DOWN)
+		if hit.is_empty() or absf(foot.y - (hit.position as Vector3).y) > 0.03:
+			return "%s foot at %s misses the drawn ground" % [key, foot]
+	return ""
+
+
+## The red hand still runs from the old pin to the old reading.
+func _reading(meter: MeshInstance3D) -> String:
+	var arrays: Array = meter.mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = meter.global_transform * (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var pin: Vector3 = (meter.get_parent() as Node3D).to_global(Vector3(0, 1.15, 0.075))
+	var tip: Vector3 = pin + Vector3(0.05, 0.06, 0)
+	var start := false
+	var end := false
+	for i: int in colors.size():
+		if colors[i].r < 0.8 or colors[i].g > 0.4 or colors[i].b > 0.2:
+			continue
+		start = start or points[i].distance_to(pin) < 0.008
+		end = end or points[i].distance_to(tip) < 0.008
+	return "" if start and end else "The dial shows a different reading"
+
+
+func _lamps_and_budget(place: UmbraStonePlace) -> String:
+	var lights: Array[Node] = place.find_children("*", "Light3D", true, false)
+	if lights.size() != 1 or lights[0] != place.sun:
+		return "Expected only the Sun at the stone"
+	if place.find_children("RingLamp*", "MeshInstance3D", false, false).size() != 10:
+		return "Wrong lamp count"
+	for i: int in 10:
+		var lamp := place.get_node_or_null("RingLamp%d" % i) as MeshInstance3D
+		var angle: float = TAU * (i + 0.5) / 10.0
+		var at := Vector3(sin(angle), 0, cos(angle)) * 5.0
+		at.y = UmbraStonePlace.height(Vector2(at.x, at.z), place.post) + 0.15
+		if lamp == null or not lamp.position.is_equal_approx(at) or lamp.material_override != TunnelLook.glow_mat(UmbraCamp.LAMP, 1.8):
+			return "Missing, moved or unlit lamp %d" % i
+	var total := 0
+	var stone := 0
+	for shown: MeshInstance3D in place.find_children("*", "MeshInstance3D", true, false):
+		if shown.mesh == null or shown.mesh.get_surface_count() == 0:
+			return "Empty mesh on " + str(shown.name)
+		var triangles: int = shown.mesh.get_faces().size() / 3
+		if shown.name == &"Stone":
+			stone = triangles
+		total += triangles
+	if stone == 0 or stone > 6000 or total > 40000:
+		return "%d triangles on the stone, %d in the place" % [stone, total]
 	return ""
