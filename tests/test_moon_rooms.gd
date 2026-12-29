@@ -248,6 +248,37 @@ func test_hiding_on_the_same_deck_keeps_the_walk_and_the_spent_burst() -> String
 	return _end_with("" if _x(host, GUEST) == 4.0 else "The guest must be able to keep walking from the last step.")
 
 
+func test_a_lift_trip_costs_the_walk_on_the_deck_left_behind() -> String:
+	var host: Node = _three(DECK_1)[0]
+	var hatch := _said(DECK_1, 0.0, _landing_z(DECK_1))
+	var below := _said(DECK_2, 0.0, _landing_z(DECK_2))
+	var lift := PhobosDepth.cell_to_world(PhobosDepth.LIFT_DOWN_CELL) + PhobosDeep.LIFT_ARRIVE_OFFSET
+	var above := _said(DECK_1, lift.x, lift.z)
+	host._on_walked(GUEST, above, 900)
+	if host.on_moon.has(GUEST):
+		return _end_with("Only a return from deck 2 can start at the upper lift.")
+	host._on_walked(GUEST, hatch, 1000)
+	host._on_walked(GUEST, _said(WalkersScript.MOON_GONE, 0.0, 0.0), 1001)
+	host._on_walked(GUEST, below, 1002)
+	if host.on_moon.has(GUEST):
+		return _end_with("The goodbye skipped the walk from the hatch to the lift.")
+	# Three meters to get within reach. With lag, 350 ms is close enough.
+	host._on_walked(GUEST, below, 1350)
+	if not host.moon_poses(DECK_2).has(GUEST):
+		return _end_with("Lost steps on the way to the lift stranded a guest.")
+	host._on_walked(GUEST, _said(DECK_2, 6.0, _landing_z(DECK_2) + 3.0), 3000)
+	if _x(host, GUEST) != 6.0:
+		return _end_with("Could not walk away from the lower lift.")
+	host._on_walked(GUEST, above, 3001)
+	if not host.moon_poses(DECK_2).has(GUEST):
+		return _end_with("The return skipped the walk to the lower lift.")
+	host._on_walked(GUEST, hatch, 5000)
+	if not host.moon_poses(DECK_2).has(GUEST):
+		return _end_with("The lift returned straight to the hatch.")
+	host._on_walked(GUEST, above, 5001)
+	return _end_with("" if host.moon_poses(DECK_1).has(GUEST) else "The return landing was refused.")
+
+
 func test_a_hatch_exit_and_a_lift_trip_start_fresh() -> String:
 	var host: Node = _three(DECK_1)[0]
 	var z := _landing_z(DECK_1)
