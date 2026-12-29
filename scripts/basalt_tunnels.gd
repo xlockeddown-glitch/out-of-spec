@@ -354,12 +354,16 @@ func _process_zone(nearby: Callable) -> Vector3:
 	var at: Vector3 = _actor_at()
 	_tell_phone(at)
 	_hub_near = nearby.call() if _rover.away_text() == "" and at.is_finite() else {}
-	# Leave both the prompt and the key to the tow when a driver is stuck by a sign.
-	if _hub_near.get("kind") == "sign" and not _on_foot() and _rover.is_flat():
-		_hub_near = {}
-	_tell_hub()
+	_resolve_hub()
 	_tell_gate(at)
 	return at
+
+
+## Leave both the prompt and the key to the tow when a driver is stuck by a notice board.
+func _resolve_hub() -> void:
+	if _hub_near.get("kind") in ["sign", LavaHub.BOARD] and not _on_foot() and _rover.is_flat():
+		_hub_near = {}
+	_tell_hub()
 
 
 ## The phone's standing line, from where the player is.
@@ -479,7 +483,7 @@ func _process(_delta: float) -> void:
 			_hub_near = { "kind": "walk_hatch", "id": LavaCrawl.ID }  # last, so it never hides another hub spot
 	if _hub_near.is_empty() and rover_free and not catching and _can_wrap():
 		_hub_near = { "kind": WRAP, "id": "" }  # after all of them: it waits for a place with nothing else to use
-	_tell_hub()
+	_resolve_hub()
 	if _below:
 		_watch_vents(rover_free)
 
