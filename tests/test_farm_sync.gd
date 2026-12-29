@@ -201,6 +201,7 @@ func test_guest_sees_knock_stones_once_per_change() -> String:
 		host.puff_boats = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 1] } }
 		host.egg_runs = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 2] } }
 		host.mug_trays = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [1, 2] } }
+		host.marble_days = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [1, 3] } }
 		host.knock_stones = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 3] } }
 		bytes = FarmSync.capture(host)
 		for i: int in 2:
@@ -239,6 +240,8 @@ func test_guest_sees_knock_stones_once_per_change() -> String:
 				return "Guest needs both nests and one signal after update %d." % (i + 1)
 			if guest.mug_trays != host.mug_trays or counts.get("mug_trays_changed", 0) != 1:
 				return "Guest needs both returns and one signal after update %d." % (i + 1)
+			if guest.marble_days != host.marble_days or counts.get("marble_days_changed", 0) != 1:
+				return "Expected both bowls and one signal."
 			if guest.knock_stones != host.knock_stones or counts.get("knock_stones_changed", 0) != 1:
 				return "Guest needs both opened stones and one signal after update %d." % (i + 1)
 		return "")

@@ -97,6 +97,7 @@ var _find_piece: MeshInstance3D
 var _fluff: MeshInstance3D
 var bath_at := Vector3.INF
 var _laundry: MeshInstance3D
+var marble_turn: Dictionary = {}
 var _gather: Dictionary = {}
 var _pole: Node3D
 var _shaft: MeshInstance3D
@@ -344,6 +345,9 @@ func _process(delta: float) -> void:
 		return
 	if bath_at.is_finite() and CoopWalkers.bath_poses.has(_carrier) and is_inside_tree():
 		_bath_pose(CoopWalkers.bath_poses[_carrier])
+		return
+	if not marble_turn.is_empty():
+		_gather_pose(marble_turn)
 		return
 	if _laundry or CoopWalkers.gathering.has(_carrier):
 		_helmet()
@@ -1238,7 +1242,7 @@ func _bath_pose(play: Dictionary) -> void:
 
 func _gather_pose(play: Dictionary, delta: float = 0.0) -> void:
 	var cheer: bool = play.phase == "cheer"
-	var kneel: bool = play.find.has("egg") or play.find.has("rabbit") or play.find.has("tortoise")
+	var kneel: bool = play.find.has("marble") or play.find.has("egg") or play.find.has("rabbit") or play.find.has("tortoise")
 	var lift: bool = (cheer or play.phase == "pick") and not kneel and not play.find.has("asterisk") and not play.find.has("radio") and not play.find.has("wash") and not play.find.has("wobble") and not play.find.has("puff")
 	if not is_same(_gather, play):
 		_drop_find()
@@ -1246,7 +1250,7 @@ func _gather_pose(play: Dictionary, delta: float = 0.0) -> void:
 		_put_away_pole()
 		_rest()
 		_gather = play
-		var toward: Vector3 = to_local(play.find.at if play.find.has("wobble") else ForageView._ground(play.find.at))
+		var toward: Vector3 = to_local(play.find.at if play.find.has("marble") or play.find.has("wobble") else ForageView._ground(play.find.at))
 		_figure.rotation.y = atan2(-toward.x, -toward.z)
 		if lift and play.find.has("display"):
 			_find_piece = RoundKit.node(self, "Find", "display_turnip_%s" % play.find.display, LinsDisplayView.turnip.bind(Vector3.ZERO, play.find.display))
