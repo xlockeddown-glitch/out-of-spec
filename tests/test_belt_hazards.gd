@@ -416,6 +416,27 @@ func test_a_miss_drops_ore_on_the_host_unless_the_clip_holds_it() -> String:
 	)
 
 
+func test_a_miss_drops_ore_before_the_haul_ends_at_dawn() -> String:
+	var held := SaveGame.snapshot()
+	var waits := GameClock.morning_waits
+	GameClock.morning_waits = false
+	var result := _with_claims(func(farm: GameStateScript, commands: Node) -> String:
+		GameClock.elapsed_days = 7.0 - 0.5 / 1440.0
+		var problem := _to_depth(farm, commands, HOST, 1)
+		if problem != "":
+			return problem
+		farm.shuttle_trips[HOST].ends_at = 7.0
+		farm.crystal_ore = 3
+		GameClock.time_advanced.connect(farm._end_due_trips.unbind(1), CONNECT_ONE_SHOT)
+		problem = farm.miss_belt_catch(HOST)
+		if problem != "" or farm.shuttle_trips.has(HOST):
+			return "The missed grip must take us through the return flight."
+		return "" if farm.crystal_ore == 2 and farm.floaters_now().is_empty() else "The lost ore must belong to yesterday.")
+	GameClock.morning_waits = waits
+	var back := SaveGame.restore(held)
+	return result if result != "" else back
+
+
 func test_a_negative_floater_serial_is_refused() -> String:
 	return _with_claims(func(farm: GameStateScript, commands: Node) -> String:
 		var problem: String = _to_depth(farm, commands, HOST, 1)

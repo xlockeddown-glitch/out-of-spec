@@ -179,7 +179,7 @@ var _join_by: int = 0
 ## Guest: who this player was before joining, until leave().
 var _own_id: String = ""
 ## Host: peer -> { player ("" until let in), join_by, tokens, drive_tokens, at, gone (hung up),
-## key (a hash, once let in), pulse, quiet (ms with nothing heard) }.
+## key (a hash, once let in), pulse, quiet (ms with nothing heard), last_number, last_answer }.
 var _links: Dictionary = {}
 ## Guest: the link to the host: { quiet, pulse }, as in _links, and after a gap { went_at, back_at }: when
 ## the line went quiet and when it was heard again. `word`: something that comes in order has come since.
@@ -749,21 +749,22 @@ func _host_read(from: int, packet: PackedByteArray, now: int, reliable: bool) ->
 	var longest: int = Cooking.MAX_PICKS if action == "experiment_dish" else MAX_PLAYERS
 	if action.length() > MAX_TEXT or not plain_arguments(arguments, longest):
 		return false
-	# A slip settles at cast time. Even a late duplicate must not start another cast.
-	if action == "fish_bite" and link.has("cast_number") and message[1] <= link.cast_number:
-		if message[1] == link.cast_number:
-			_send(from, [ANSWER, message[1], link.cast_answer])
+	# Reliable commands arrive in order. A repeated request gets the same
+	# answer without doing the work again. Older numbers are already settled.
+	var number: int = message[1]
+	if link.has("last_number") and number <= link.last_number:
+		if number == link.last_number:
+			_send(from, [ANSWER, number, link.last_answer])
 		return true
 	var answer: Variant = _farm_commands().execute(link["player"], StringName(action), arguments)
-	if action == "fish_bite":
-		link.cast_number = message[1]
-		link.cast_answer = answer
+	link.last_number = number
+	link.last_answer = answer if is_plain([answer]) else null
 	# What the command changed must reach the guest before the answer does.
 	if _links.has(from) and action != "npc_prompt":
 		command_done.emit(link["player"])
 	# What the command set off may have ended the session.
 	if _links.has(from):
-		_send(from, [ANSWER, message[1], answer if is_plain([answer]) else null])
+		_send(from, [ANSWER, number, link.last_answer])
 	return true
 
 
@@ -785,7 +786,8 @@ func _let_in(id: int, key: String, skills: Dictionary, record: Dictionary) -> vo
 	var player_id: String = ""
 	if reason == "":
 		player_id = _farm_commands()._farm().let_in_guest(key, skills, players, record)
-		reason = "here" if player_id == "" else ""
+		if player_id == "":
+			reason = "here" if _farm_commands()._farm().guest_ids.has(key_hash) else "full"
 	if reason != "":
 		# The guest hangs up, or is dropped when its time is up.
 		_send(id, [REFUSED, reason])

@@ -412,6 +412,32 @@ func test_the_hold_survives_save_and_reload() -> String:
 
 # --- A dropped guest ---------------------------------------------------------------------
 
+func test_a_full_guest_book_keeps_a_traveller_until_landing() -> String:
+	var gs := _state()
+	GameClock.elapsed_days = _open_day()
+	var here: Array[String] = [HOST]
+	for i: int in gs.MAX_KNOWN_GUESTS:
+		gs.guest_ids[str(i).sha256_text()] = "player_%d" % (i + 2)
+	gs.next_player_number = gs.MAX_KNOWN_GUESTS + 2
+	var trip := {"moon": PLACE, "ends_at": GameClock.elapsed_days + 3.5, "expedition": true}
+	gs.shuttle_trips[GUEST] = trip
+	var problem := ""
+	if gs.let_in_guest("new", {}, here) == "" or gs.guest_ids.has("1".sha256_text()):
+		problem = "The next absent guest should make room."
+	elif gs.let_in_guest("0", {}, here) != GUEST or gs.place_of(GUEST) != PLACE:
+		problem = "The traveller lost their place or their camp."
+	else:
+		for who: String in gs.guest_ids.values():
+			gs.shuttle_trips[who] = trip.duplicate()
+		if gs.let_in_guest("another", {}, here) != "" or gs.guest_ids.size() != gs.MAX_KNOWN_GUESTS:
+			problem = "A full book of travellers must stay intact."
+		gs.shuttle_trips[GUEST].ends_at = GameClock.elapsed_days
+		if gs.let_in_guest("another", {}, here) == "" or gs.guest_ids.has("0".sha256_text()):
+			problem = "A completed haul must release its spot."
+	_done(gs)
+	return problem
+
+
 func test_a_reconnecting_guest_lands_in_the_camp_never_at_home() -> String:
 	var problems: Array[String] = []
 	var gs: GameStateScript = _state()

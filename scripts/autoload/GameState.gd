@@ -3792,6 +3792,13 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 			set(field, (value as Dictionary).duplicate(true))
 		else:
 			set(field, value)
+	if not part or "plantings" in came:
+		# Before fractional planting times, the saved day began at 06:00.
+		# With no date, preserve the growth so far and resume next morning.
+		for planting: Dictionary in plantings.values():
+			if not planting.has("planted_at"):
+				var latest: float = floorf(GameClock.elapsed_days) - float(planting.days_grown)
+				planting.planted_at = minf(latest, float(planting.planted_day) - 1.0) if planting.has("planted_day") else latest
 	if not part:
 		star_board.assign(StarPictures.current(star_board))
 		if star_night.get("day") != GameClock.get_day_index():
@@ -6061,8 +6068,8 @@ func _pay_building(key: String, player_id: String = "", source_id: String = "pla
 	_award_xp(source_id, who)
 
 
-## Host: the player this guest is, new or back again, or "" if already in. Each
-## own skill is the better of what the farm has and what the guest brings, up to
+## Host: the player this guest is, new or back again, or "" if already in or every
+## slot is in use. Each skill takes the better of farm and guest, up to
 ## the top level [ASSUMPTION]. `record` is the rest of the guest's own file
 ## (CoopProfile.record()): see _take_guest_record().
 func let_in_guest(key: String, brought: Dictionary, players: Array[String], record: Dictionary = {}) -> String:
@@ -6071,15 +6078,17 @@ func let_in_guest(key: String, brought: Dictionary, players: Array[String], reco
 	if player_id in players:
 		return ""
 	if player_id == "":
-		while player_id == "" or player_id in players:
-			player_id = "player_%d" % next_player_number
-			next_player_number += 1
 		if guest_ids.size() >= MAX_KNOWN_GUESTS:
 			# A loan still needs its owner slot and tank until the trip ends.
 			var keep: Array[String] = players.duplicate()
 			if rover_lent:
 				keep.append(owner_of_rover(lent_rover()))
 			_forget_a_guest(keep)
+			if guest_ids.size() >= MAX_KNOWN_GUESTS:
+				return ""  # Every slot is still in use.
+		while player_id == "" or player_id in players:
+			player_id = "player_%d" % next_player_number
+			next_player_number += 1
 		guest_ids[hashed] = player_id
 	_restore_trip_on_return(player_id)
 	if not player_skill_xp.has(player_id):
@@ -6214,13 +6223,13 @@ func _rover_owner_present(rover_id: String) -> bool:
 	return owner_id == HOST_PLAYER_ID or owner_id in guest_ids.values()
 
 
-## So strangers can't fill the farm: the first guest who isn't in, and the skills
-## they had here.
+## Retire the first absent guest who has no open haul or loan.
 func _forget_a_guest(players: Array[String]) -> void:
 	for hashed: String in guest_ids:
 		var player_id: String = guest_ids[hashed]
-		if not player_id in players:
+		if not player_id in players and not _haul_row_stays(player_id):
 			guest_ids.erase(hashed)
+			field_calibrations.erase(player_id)
 			if stray_cases.get("players", {}).erase(player_id):
 				stray_cases_changed.emit()
 			if suit_rows.erase(player_id):
@@ -6310,6 +6319,13 @@ func _forget_a_guest(players: Array[String]) -> void:
 			_fish_last_bite.erase(player_id)
 			_angling.erase(player_id)
 			skill_effect_floor.erase(player_id)
+			# Older saves kept the farm's daily spool count under the programmer.
+			var counts: Dictionary = action_counts.get(player_id, {})
+			for key: String in counts:
+				if key.begins_with(ROBOT_SILK_COUNT):
+					var shared: Dictionary = action_counts.get_or_add(HOST_PLAYER_ID, {})
+					var tally: Dictionary = shared.get_or_add(key, {"count": 0, "xp": 0})
+					tally.count += counts[key].count
 			action_counts.erase(player_id)
 			_talked_on.erase(player_id)
 			if npc_bonds.erase(player_id):
@@ -7594,8 +7610,8 @@ const JOB_WEARS: Dictionary[String, Array] = {
 	JOB_CALIBRATE: ["robot_joint_encoder"],
 	JOB_COLLECT: ["robot_joint_encoder", "robot_grip_torque"],
 }
-## A robot's silk is counted under this and the species in action_counts, for the player who
-## added the card, until the next 06:00 (_post_robot_silk): saved with them, no XP, no quest.
+## The farm keeps the daily spool limit on the host's permanent row until 06:00
+## (_post_robot_silk). The programmer still earns the job XP.
 const ROBOT_SILK_COUNT: String = "robot_silk_today:"
 ## The most spools the farm's robots take from one tank from one 06:00 to the next [PLACEHOLDER].
 const ROBOT_SPOOLS_A_TANK: int = 1
@@ -8169,7 +8185,7 @@ func _robot_collect(robot_id: String, player_id: String) -> void:
 		collect_spool(player_id, true, damaged)
 	else:
 		collect_enclosure_spool(tank, player_id, true, damaged)
-	_count_quest_action(player_id, ROBOT_SILK_COUNT + species)
+	_count_quest_action(HOST_PLAYER_ID, ROBOT_SILK_COUNT + species)
 	_wear_robot(robot_id, JOB_COLLECT)
 
 
@@ -11310,7 +11326,7 @@ func _save_elevator_air(stamps: Dictionary) -> void:
 
 ## Host, as a farm opens: the stamp the host's own player was saved with, as _cold_kept holds one
 ## ([stamp, now, zone]), or []. The save has a stamp only for someone who was down there, so a rover
-## that waits below while its player is home gives none. Nor does one of another day, or to come.
+## that waits below while its player is home gives none. An open haul can span dawn.
 func _cold_left_with() -> Array:
 	if FarmCommands.guest or not cold_since.has(local_player_id):
 		return []
@@ -11319,7 +11335,8 @@ func _cold_left_with() -> Array:
 		zone = str(shuttle_trips[local_player_id]["moon"])
 	var since: float = cold_since[local_player_id]
 	var now: float = GameClock.elapsed_days
-	return [since, now, zone] if _is_cold_place(zone) and since <= now and floori(since) == floori(now) else []
+	var same_trip: bool = floori(since) == floori(now) or _haul_row_stays(local_player_id)
+	return [since, now, zone] if _is_cold_place(zone) and since <= now and same_trip else []
 
 
 ## Host, as a farm opens: no time passes while the game is closed, so if the host's first place is the
@@ -22127,11 +22144,12 @@ func miss_belt_catch(player_id: String = "") -> String:
 	if _belt_miss_at.has(who) and now_ms - int(_belt_miss_at[who]) < BELT_MISS_GAP_MS:
 		return Shuttle.text("belt_claim_miss_wait")
 	_belt_miss_at[who] = now_ms
-	GameClock.advance(float(BeltHazards.miss_cost_min(depth, has_gear(BeltHazards.ANCHOR_LINE, who))) / (24.0 * 60.0))
 	# A miss lets go of a chunk of ore unless the suit clip holds it (host decides, not the client).
 	if not has_gear(BeltHazards.SUIT_CLIP, who) and crystal_ore >= 1 \
 			and not BeltHazards.is_full(floaters_today, GameClock.get_day_index()):
 		drop_item("crystal_ore", who)
+	# Dawn can clear the floater or end the trip. Charge the miss first.
+	GameClock.advance(float(BeltHazards.miss_cost_min(depth, has_gear(BeltHazards.ANCHOR_LINE, who))) / (24.0 * 60.0))
 	return ""
 
 

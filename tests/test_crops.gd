@@ -54,6 +54,35 @@ func test_plant_needs_tilled_empty_cell_and_charges_seed() -> String:
 	return problem
 
 
+func test_an_older_planting_gets_its_start_once_and_ripens() -> String:
+	var gs := _make_state()
+	GameClock.elapsed_days = 4.75
+	gs.plant_crop(CELL, "lensberry")
+	var days: int = gs.crop("lensberry").growth_days
+	var saved := gs.farm_to_dict()
+	var row: Dictionary = saved.plantings[CELL]
+	row.erase("planted_at")
+	row.days_grown = 1
+	var problem := ""
+	for dated: bool in [true, false]:
+		GameClock.elapsed_days = 6.75
+		if not dated:
+			row.erase("planted_day")
+		problem = gs.farm_from_dict(saved)
+		if problem != "":
+			break
+		var stamp: float = gs.plantings[CELL].get("planted_at", -1.0)
+		if stamp != (4.0 if dated else 5.0) or row.has("planted_at") or gs.plantings[CELL].days_grown != 1:
+			problem = "Restore the missing start without changing the saved crop or its growth."
+			break
+		_grow(gs, days - 1)
+		if not gs.is_crop_ready(CELL) or gs.farm_to_dict().plantings[CELL].planted_at != stamp:
+			problem = "The old planting must ripen from the same start."
+			break
+	_done(gs)
+	return problem
+
+
 func test_seed_cycles_through_every_crop() -> String:
 	var gs: GameStateScript = _make_state()
 	var ids: Array[String] = gs.crop_ids()
