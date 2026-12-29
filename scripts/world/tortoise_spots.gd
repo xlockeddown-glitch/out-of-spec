@@ -58,7 +58,8 @@ static func place(farm: Node, slot: int, day: int) -> Vector2:
 # Anything built or planted in a cell the drawing reaches would clip it.
 static func _uncovered(farm: Node, at: Vector2) -> bool:
 	var last := Terrain.cell_at(at + Vector2.ONE * RADIUS_M)
-	var first := Terrain.cell_at(at - Vector2.ONE * RADIUS_M)
+	# One more on the low sides: a cell that only touches the edge counts too.
+	var first := Terrain.cell_at(at - Vector2.ONE * RADIUS_M) - Vector2i.ONE
 	for x: int in range(first.x, last.x + 1):
 		for z: int in range(first.y, last.y + 1):
 			var corner := Vector2(x, z) * Terrain.CELL_M

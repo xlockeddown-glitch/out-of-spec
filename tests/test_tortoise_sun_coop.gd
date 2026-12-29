@@ -17,7 +17,7 @@ func _tickets(farm: GameStateScript, _finds: Array[Dictionary]) -> String:
 	if not at.is_finite() or farm.tortoise_start(0, 3, 0).ok:
 		return "Missing stand or played without a walker."
 	w.stand(ME, ForageView._ground(at))
-	for edit: String in ["dig", "shed", "next door", "walk", "cancel", "yesterday"]:
+	for edit: String in ["dig", "shed", "next door", "west", "north", "walk", "cancel", "yesterday"]:
 		var turn := farm.tortoise_start(0, 3, Mode.OFF)
 		if not turn.ok or not w.hands_busy(ME) or farm.tortoise_finish(turn.ticket, 4096).ok:
 			return "No turn or Off took a puzzle."
@@ -27,13 +27,15 @@ func _tickets(farm: GameStateScript, _finds: Array[Dictionary]) -> String:
 				farm.terrain_changed.emit()
 			"shed": farm.structures[Terrain.cell_at(at)] = {"kind": "shed", "rot": 0}
 			"next door": farm.structures[Terrain.cell_at(at) + Vector2i.RIGHT] = {"kind": "shed", "rot": 0}
+			"west": farm.structures[Terrain.cell_at(at) + Vector2i.LEFT * 2] = {"kind": "shed", "rot": 0}
+			"north": farm.structures[Terrain.cell_at(at) + Vector2i.UP * 2] = {"kind": "shed", "rot": 0}
 			"walk": w.stand(ME, ForageView._ground(at + Vector2.RIGHT * 6))
 			"cancel": farm.tortoise_cancel(turn.ticket)
 			"yesterday": GameClock.elapsed_days += 1
 		var reply := farm.tortoise_finish(turn.ticket, 0)
 		if reply.ok or reply.reason == "" or w.hands_busy(ME) or farm.skill_xp("husbandry", ME):
 			return "Paid or stuck after " + edit
-		if edit in ["dig", "shed", "next door"]:
+		if edit in ["dig", "shed", "next door", "west", "north"]:
 			var spare := TortoiseSpots.place(farm, 0, 3)
 			if reply.reason != TortoiseSun.MOVED or not spare.is_finite() or spare == at:
 				return "Lost spare or missing reason."
