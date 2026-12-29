@@ -27,7 +27,7 @@ static func clear_route(at: Vector2) -> bool:
 	if Geometry2D.is_point_in_polygon(at, _lanes):
 		return false
 	for leg: Array in _walks:
-		if Geometry2D.get_closest_point_to_segment(at, leg[0], leg[1]).distance_to(at) < 3:
+		if Geometry2D.get_closest_point_to_segment(at, leg[0] as Vector2, leg[1] as Vector2).distance_to(at) < 3:
 			return false
 	return true
 
@@ -63,11 +63,24 @@ static func spots(world: int, day: int) -> Array[Vector2]:
 	return _spots
 
 static func place(farm: Node, slot: int, day: int) -> Vector2:
-	var sites := spots(farm.world_seed, day)
+	var sites := spots(int(farm.world_seed), day)
 	var nails := SurveyNails.spots(farm, day)
 	var paths := SurveyNails.paths(farm)
 	for i: int in range(slot, sites.size(), COUNT):
-		var at := sites[i]
+		var at: Vector2 = sites[i]
 		if Terrain.cell_at(at) in paths and OldShapes.open(farm, at) and not nails.any(func(p: Vector2) -> bool: return at.distance_to(p) < 4):
 			return at
 	return Vector2.INF
+
+# As with a stone, the exact grid cell can arrive before the farm.
+static func pose_id(at: Vector2) -> String:
+	return str(KnockStones.grid_id(at))
+
+static func pose(walkers: Node, who: String, id: String, phase: String, mode: int) -> void:
+	KnockStones.queue_pose(walkers, who, phase, mode, {"at": Forage._candidate(id.to_int(), 0, false), "rabbit": true})
+
+static func tell_joiner(walkers: Node, player: String) -> void:
+	for who: String in walkers.farm._rabbit_turns:
+		var turn: Dictionary = walkers.farm._rabbit_turns[who]
+		if turn.answer.mode != MinigameSettings.Mode.OFF:
+			walkers.session.tell_pick(who, "rabbit", pose_id(turn.at as Vector2), "flip", turn.answer.mode, player)

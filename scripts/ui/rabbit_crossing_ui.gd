@@ -111,7 +111,7 @@ func _request() -> void:
 		_go.show()
 		_go.grab_focus()
 	elif _ticket:
-		_finish(reply.xp)
+		_finish(int(reply.xp))
 	else:
 		_ticket = reply.ticket
 		_cancel_args = [_ticket]
@@ -338,7 +338,7 @@ func _plank(a: Vector2, b: Vector2, width: int, face: Color) -> void:
 # Land on each corner. Reverse the same path for a rabbit from the other bank.
 func _travel(t: float, direction: int) -> Vector2:
 	var along := (t if direction > 0 else 1 - t) * float(_row.count)
-	var i := mini(floori(along), _row.count - 1)
+	var i := mini(floori(along), int(_row.count) - 1)
 	var a := _pier(i) if i else Vector2(50, 106)
 	var b := _pier(i + 1) if i + 1 < _row.count else Vector2(670, 106)
 	var mid := _branch(i, _bridges)

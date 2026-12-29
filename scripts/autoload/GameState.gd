@@ -21408,6 +21408,8 @@ func _start_turn(slot: int, day: int, mode: int, who: String, page: int, places:
 		_rabbit_answers.erase(who)
 		_rabbit_turns[who] = {"slot": slot, "day": day, "at": at, "page": page, "ticket": ticket,
 			"from": now + (2000 * RabbitBridges.RUNS if play else 0), "until": deadline, "answer": answer}
+		if play:
+			_walkers().mining_pose(who, "rabbit", RabbitCrossing.pose_id(at), "flip", mode)
 		return answer.duplicate()
 	if egg:
 		var ticket := Time.get_ticks_usec()
@@ -21474,6 +21476,8 @@ func rabbit_cancel(ticket: int, player_id: String = "") -> String:
 	var turn: Dictionary = _rabbit_turns.get(who, {})
 	if turn.get("ticket") == ticket or (ticket < 0 and turn.get("page") == ticket):
 		_rabbit_turns.erase(who)
+		if turn.answer.mode != MinigameSettings.Mode.OFF:
+			_walkers().mining_pose(who, "rabbit", RabbitCrossing.pose_id(turn.at), "")
 	return ""
 
 func rabbit_finish(ticket: int, picks: int, player_id: String = "") -> Dictionary:
@@ -21501,6 +21505,7 @@ func rabbit_finish(ticket: int, picks: int, player_id: String = "") -> Dictionar
 	_award_xp("rabbit_" + row.rarity, who)
 	var answer := {"ok": true, "ticket": ticket, "xp": skill_xp("husbandry", who) - before}
 	_rabbit_answers[who] = answer
+	_walkers().mining_pose(who, "rabbit", RabbitCrossing.pose_id(turn.at), "cheer")
 	rabbit_crossings_changed.emit()
 	return answer.duplicate()
 

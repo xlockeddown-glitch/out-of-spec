@@ -487,7 +487,7 @@ func on_farm(who: String) -> bool:
 
 
 func hands_busy(who: String) -> bool:
-	return angels.has(who) or lines.has(who) or (gathering.has(who) and not gathering[who].find.has("knock") and not gathering[who].find.has("mug") and not gathering[who].find.has("egg")) or pet_poses.has(who) or has_coffee(who) \
+	return angels.has(who) or lines.has(who) or (gathering.has(who) and not KnockStones.is_turn(gathering[who].find)) or pet_poses.has(who) or has_coffee(who) \
 		or farm.holding_turn(who) or farm._taming.has(who) or farm._foraging.has(who) or farm._mining.has(who) or farm.fuel_can_in_hand(who) > 0.0
 
 
@@ -523,6 +523,9 @@ func _tagged(who: String, pose: Array) -> Array:
 func _show_find(who: String, room: String, id: String, phase: String, mode: int) -> void:
 	if phase != "":
 		step_off(who)
+	if room == "rabbit":
+		RabbitCrossing.pose(self, who, id, phase, mode)
+		return
 	if room in ["knock", "mug", "egg"]:
 		(KnockStones if room == "knock" else EggRuns if room == "egg" else MugTrays).pose(self, who, id, phase, mode)
 		return
@@ -2461,6 +2464,7 @@ func _on_player_joined(player_id: String) -> void:
 		KnockStones.tell_joiner(self, player_id)
 		MugTrays.tell_joiner(self, player_id)
 		EggRuns.tell_joiner(self, player_id)
+		RabbitCrossing.tell_joiner(self, player_id)
 		for who: String in farm._brushing:
 			var turn: Dictionary = farm._brushing[who]
 			if not turn.off:

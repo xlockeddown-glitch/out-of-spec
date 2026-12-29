@@ -10,6 +10,7 @@ const RIM := EggRunsView.FELT
 var day: int
 var left: Dictionary[int, Vector2] = {}
 var _shown: Dictionary[int, Node3D] = {}
+var _hinges: Dictionary[int, Node3D] = {}
 
 func _ready() -> void:
 	for changed: Signal in [GameState.rabbit_crossings_changed, GameState.world_seed_changed, GameState.farm_loaded,
@@ -28,12 +29,13 @@ func refresh() -> void:
 		var pos := ForageView._ground(at) if at.is_finite() else Vector3.INF
 		var site := [GameState.world_seed, day, pos, slot in done]
 		if slot in _shown:
-			var old := _shown[slot]
+			var old: Node3D = _shown[slot]
 			if old.get_meta("site") == site:
 				continue
 			old.hide()
 			old.queue_free()
 			_shown.erase(slot)
+			_hinges.erase(slot)
 		if at.is_finite():
 			var root := RoundKit.node(self, "Crossing", "rabbit_drain", _drain, pos, Vector3.UP * 45)
 			root.set_meta("site", site)
@@ -41,7 +43,10 @@ func refresh() -> void:
 			var row := RabbitBridges.deal(GameState.world_seed, day, slot, 1)
 			for side: int in [-1, 1]:
 				var hinge := Vector3(side * 0.39, 0.54, 0)
-				RoundKit.node(root, "Bridge", "rabbit_bridge", _bridge, hinge, Vector3(0, 90 + side * 90, 0))
+				var leaf := RoundKit.node(root, "Bridge", "rabbit_bridge", _bridge, hinge, Vector3(0, 90 + side * 90, 0))
+				if side < 0:
+					_hinges[slot] = leaf
+					leaf.rotation.z = 0.74 if slot in left else 0.0
 				if slot in left:
 					_bunny(root, Vector3(side * 0.64, 0.58, 0), side, 0.037)
 					if row.family >= 0:
@@ -59,6 +64,15 @@ func target() -> Dictionary:
 func _process(_delta: float) -> void:
 	if day != GameClock.get_day_index():
 		refresh()
+	var still := GameSettings.reduced_effects()
+	for slot: int in _hinges:
+		var angle := 0.74 if slot in left else 0.0
+		for who: String in CoopWalkers.gathering:
+			var play: Dictionary = CoopWalkers.gathering[who]
+			if play.phase == "flip" and play.find.at == Vector2(_shown[slot].position.x, _shown[slot].position.z):
+				angle = 0.4 if still else 0.48 + 0.46 * sin((Time.get_ticks_msec() - int(play.start)) * 0.005)
+				break
+		_hinges[slot].rotation.z = angle
 
 static func _bunny(parent: Node3D, at: Vector3, side: int, size: float) -> void:
 	var bun := RoundKit.node(parent, "Rabbit", "crossing_bun", Art.rabbit, at, Vector3.UP * side * 113)
