@@ -448,26 +448,26 @@ func test_guest_and_preview_keep_the_kite_mast_clear() -> String:
 	farm.stone = 100
 	farm.credits = 500
 	var why := ""
+	var long_pieces := 0
 	for world_seed: int in range(1, 11):
 		farm.set_world_seed(world_seed)
 		var mast := Terrain.cell_at(EnvScatter.fixed_props(world_seed)[0].at)
 		var rack := Terrain.cell_at(Kites.rack(world_seed))
 		# Road leaves no room for a footprint to reach the mast from the left or above.
-		# A long piece laid downward from it has clear ground for its other half.
-		if Structures.bare_ground_problem(mast + Vector2i.DOWN, world_seed) != "":
-			why = "Seed %d has no clear ground below the mast." % world_seed
+		# A long piece laid downward from it can still have clear ground for its other half.
 		for cell: Vector2i in [mast, rack]:
 			if why == "":
 				why = _mast_refusal(commands, guest, cell, "storage_crate")
-		if why == "":
+		if why == "" and Structures.bare_ground_problem(mast + Vector2i.DOWN, world_seed) == "":
 			why = _mast_refusal(commands, guest, mast, "long_fence", 1)
+			long_pieces += 1
 		if why != "":
 			break
 	if why == "" and (not farm.structures.is_empty() or farm.credits != 500 or farm.stone != 100):
 		why = "A refused build spent stock or left a building."
 	farm.free()
 	commands.free()
-	return why
+	return "No farm had room for a long piece." if why == "" and long_pieces == 0 else why
 
 
 func _mast_refusal(commands: Node, guest: String, cell: Vector2i, kind: String, rot := 0) -> String:

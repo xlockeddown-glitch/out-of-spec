@@ -130,13 +130,14 @@ func test_legacy_save_keeps_a_moon_a_guest_reached() -> String:
 
 func test_deck_walls_and_hub_solids_pass_clicks_to_their_targets() -> String:
 	var tree := Engine.get_main_loop() as SceneTree
-	for script: GDScript in [PhobosDeep, PhobosDeep2, DeimosDeep, PhobosHub, DeimosHub, BeltHub]:
-		var scene: Node3D = script.new()
+	# The hubs need their scenes: their scripts alone have none of the signs and props.
+	for source: Variant in [PhobosDeep, PhobosDeep2, DeimosDeep, SceneSwitcher.PHOBOS_SCENE, SceneSwitcher.DEIMOS_SCENE, SceneSwitcher.BELT_SCENE]:
+		var scene: Node3D = (load(source) as PackedScene).instantiate() if source is String else source.new()
 		tree.root.add_child(scene)
 		var problem: String = _check_solids(scene)
 		scene.free()
 		if problem != "":
-			return "%s: %s" % [script.resource_path, problem]
+			return "%s: %s" % [source if source is String else source.resource_path, problem]
 	return ""
 
 
