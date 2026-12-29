@@ -1,14 +1,19 @@
 """Splits the test files into groups and runs them for .github/workflows/tests.yml.
 
+  python tools/ci_tests.py plan   how many machines the run needs, as GitHub step outputs
   python tools/ci_tests.py run <job> <jobs> <out folder>   one job's share, PER_JOB groups at once
   python tools/ci_tests.py report <folder with every job's output>   one result; exit 1 unless all passed
 
+TESTS, if set, is a comma list like the runner's --only and picks the files; else all of them.
+CI_ROOT names the project to test when this script is not inside it.
 GODOT names the engine. Every group gets its own user:// folder, and ends with the runner's own
 closing lines or counts as unfinished. A test can start the runner again (test_runner_exit_code.gd),
 and on Linux those children write into the same output, so only results of the group's own files
 and the group's own closing lines count. A file that failed gets one more try by itself.
 """
+import fnmatch
 import json
+import math
 import os
 import re
 import subprocess
@@ -18,21 +23,48 @@ import time
 from pathlib import Path
 
 PER_JOB = 2
+FULL_JOBS = 18
+SMALL_JOB_FILES = 10  # files to a machine when only some are asked for
 GROUP_LIMIT_S = 40 * 60
 RESULT = re.compile(r"^(PASS|FAIL) (test_\w+\.gd)(?:::|: )")
 COUNTS = re.compile(r"^Tests: (\d+) passed, (\d+) failed")
-ROOT = Path(__file__).resolve().parent.parent
-TIMES = ROOT / "tools" / "ci_test_times.json"
+ROOT = Path(os.environ.get("CI_ROOT") or Path(__file__).resolve().parent.parent).resolve()
+TIMES = Path(__file__).resolve().with_name("ci_test_times.json")
 
 
 def test_files() -> list[str]:
     return sorted(p.name for p in (ROOT / "tests").glob("test_*.gd"))
 
 
+def wanted() -> list[str]:
+    """The files to run. Each TESTS entry is a glob if it has * or ?, else a part of a name."""
+    every = test_files()
+    asked = [w.strip() for w in os.environ.get("TESTS", "").split(",") if w.strip()]
+    if not asked:
+        return every
+    picked: set[str] = set()
+    for word in asked:
+        hits = [n for n in every if (fnmatch.fnmatchcase(n, word) if "*" in word or "?" in word else word in n)]
+        if not hits:
+            sys.exit(f"No test file matches '{word}'. Nothing was run.")
+        picked.update(hits)
+    return sorted(picked)
+
+
+def plan() -> int:
+    files = wanted()
+    jobs = FULL_JOBS
+    if os.environ.get("TESTS", "").strip():
+        jobs = min(FULL_JOBS, math.ceil(len(files) / SMALL_JOB_FILES))
+    print(f"jobs={jobs}\nmatrix={json.dumps(list(range(jobs)))}")
+    print(f"{len(files)} files on {jobs} machine(s)", file=sys.stderr)
+    return 0
+
+
 def groups(count: int) -> list[list[str]]:
     """Longest files first, each to the lightest group. A file with no known time goes by its size."""
     known = json.loads(TIMES.read_text(encoding="utf-8")) if TIMES.exists() else {}
-    cost = {n: float(known.get(n, (ROOT / "tests" / n).stat().st_size / 3000)) for n in test_files()}
+    cost = {n: float(known.get(n, (ROOT / "tests" / n).stat().st_size / 3000)) for n in wanted()}
     out: list[list[str]] = [[] for _ in range(count)]
     load = [0.0] * count
     for name in sorted(cost, key=lambda n: (-cost[n], n)):
@@ -153,13 +185,14 @@ def report(folder: Path) -> int:
     second = [s for r in results for s in r["second"]]
     given = [f for r in results for f in r["files"]]
     seen = {f for r in results for f in r["times"]}
-    missing = sorted(set(test_files()) - set(given))
+    asked = wanted()
+    missing = sorted(set(asked) - set(given))
     silent = sorted(set(given) - seen)
     unfinished = [r for r in results if not r["summary"]]
     bad = [r for r in results if not r["ok"]]
     good = bool(results) and not (bad or missing or silent or len(given) != len(set(given)))
     text = [f"## {'PASS' if good else 'FAIL'}",
-            f"Files run: {len(seen)} of {len(test_files())}; PASS {sum(r['passed'] for r in results)} "
+            f"Files run: {len(seen)} of {len(asked)}{' asked for' if len(asked) < len(test_files()) else ''}; PASS {sum(r['passed'] for r in results)} "
             f"FAIL {len(fails)}",
             f"Groups: {len(results)}, unfinished {len(unfinished)}, failed {len(bad)}; "
             f"slowest {max((r['total_seconds'] for r in results), default=0):.0f} s, "
@@ -174,6 +207,7 @@ def report(folder: Path) -> int:
         text += ["- " + s["first"][:400] for s in second]
     times = {k: v for r in results for k, v in r["times"].items()}
     (folder / "ci_test_times.json").write_text(json.dumps(times, indent=0, sort_keys=True) + "\n", encoding="utf-8")
+    (folder / "ci_report.txt").write_text("\n".join(text) + "\n", encoding="utf-8")
     print("\n".join(text))
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
@@ -182,6 +216,8 @@ def report(folder: Path) -> int:
 
 
 if __name__ == "__main__":
+    if sys.argv[1] == "plan":
+        sys.exit(plan())
     if sys.argv[1] == "run":
         sys.exit(run(int(sys.argv[2]), int(sys.argv[3]), Path(sys.argv[4])))
     sys.exit(report(Path(sys.argv[2])))
