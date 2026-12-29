@@ -324,3 +324,80 @@ static func _picture_light(k: RoundKit, at: Vector3, tall: float) -> void:
 		rows.append(row)
 	rows.append(_cap(at + Vector3.UP * 0.145, 14))
 	k.skin(rows, [MILK, HONEY, CUT, SAGE, SAGE.lightened(0.14), IRON])
+
+
+# --- Seen from the dome -------------------------------------------------------
+
+## One outline for DomeWalk. Local +Z looks into the dome after the turn.
+static func door(k: RoundKit) -> void:
+	k.frame = RoundKit.pose(Vector3.ZERO, Vector3(0, -90, 0))
+	var rows: Array[PackedVector3Array] = [_cap(Vector3(0, 1, -0.119), 23)]
+	# Radius, foot and depth of each arch, from the back to the inset leaf.
+	for cut: Vector3 in [Vector3(0.617, 0.054, -0.119), Vector3(0.65, 0.021, -0.085),
+			Vector3(0.649, 0.024, 0.044), Vector3(0.632, 0.05, 0.082), Vector3(0.571, 0.07, 0.1),
+			Vector3(0.525, 0.086, 0.084), Vector3(0.502, 0.093, 0.002), Vector3(0.477, 0.108, -0.019),
+			Vector3(0.454, 0.119, 0.002), Vector3(0.43, 0.132, 0.012)]:
+		var row := PackedVector3Array([Vector3(cut.x, cut.y, cut.z)])
+		for i: int in 21:
+			var a := i * PI / 20.0
+			row.append(Vector3(cut.x * cos(a), 1.75 + cut.x * sin(a), cut.z))
+		row.append(Vector3(-cut.x, cut.y, cut.z))
+		rows.append(row)
+	rows.append(_cap(Vector3(0, 1, 0.012), 23))
+	k.skin(rows, [BARK, OAK, CUT, HONEY, MILK, HONEY, OAK, BARK, IRON, SAGE.darkened(0.25), SAGE])
+	k.box(Vector3(1.29, 0.118, 0.25), OAK, Vector3(0, 0.059, 0), Vector3.ZERO, 0.08, 0.034)
+	for x: float in [-0.286, -0.094, 0.094, 0.286]:
+		k.rod(Vector3(x, 0.12, 0.009), Vector3(x, 1.75 + sqrt(0.19 - x * x), 0.009), 0.009, SAGE.darkened(0.31), 6)
+	# A bull's-eye, two strap hinges and a mushroom handle.
+	k.lathe([Vector2(0, 0), Vector2(0.254, 0), Vector2(0.25, 0.038), Vector2(0.218, 0.063),
+		Vector2(0.185, 0.055), Vector2(0.163, 0.028), Vector2(0, 0.033)],
+		[BARK, BARK, CUT, HONEY, IRON, MILK], Vector3(0, 1.676, 0), FACE, 20)
+	for y: float in [0.485, 1.36]:
+		k.box(Vector3(0.31, 0.078, 0.038), IRON, Vector3(-0.371, y, 0.027))
+		k.can(0.039, 0.045, 0.19, IRON, Vector3(-0.504, y - 0.095, 0.07), Vector3.ZERO, 8)
+		k.can(0.021, 0.021, 0.03, HONEY, Vector3(-0.264, y, 0.039), FACE, 7)
+	k.lathe([Vector2(0, 0), Vector2(0.092, 0.007), Vector2(0.082, 0.031), Vector2(0.03, 0.04),
+		Vector2(0.035, 0.073), Vector2(0.069, 0.08), Vector2(0.064, 0.107), Vector2(0, 0.123)],
+		[BARK, IRON, IRON, CUT, OAK, HONEY, CUT], Vector3(0.31, 0.973, 0), FACE, 12)
+
+
+## Section through the worn nose, with the end grain turning under at both ends.
+static func tread(k: RoundKit) -> void:
+	var rows: Array[PackedVector3Array] = [_cap(Vector3(0, 0, -0.398), 10)]
+	for z: float in [-0.393, -0.36, -0.27, 0.036, 0.27, 0.36, 0.393]:
+		var row := PackedVector3Array()
+		for p: Vector2 in [Vector2(-0.234, 0.012), Vector2(-0.217, 0.055), Vector2(-0.167, 0.081),
+				Vector2(0.145, 0.081), Vector2(0.2, 0.064), Vector2(0.219, 0.022), Vector2(0.204, -0.042),
+				Vector2(0.157, -0.075), Vector2(-0.161, -0.075), Vector2(-0.21, -0.054)]:
+			var scale := 0.81 if absf(z) > 0.38 else 1.0
+			var dip := 0.012 if z == 0.036 and p.y > 0 else 0.0
+			row.append(Vector3(p.x * scale, p.y * scale - dip, z))
+		rows.append(row)
+	rows.append(_cap(Vector3(0, 0, 0.398), 10))
+	k.skin(rows, [CUT, HONEY, CUT, CUT, OAK, OAK, BARK, BARK, OAK, CUT], true, RoundKit.MATTE, false, false, true)
+	for z: float in [-0.282, 0.282]:
+		k.can(0.025, 0.021, 0.031, OAK, Vector3(0.104, 0.055, z), Vector3.ZERO, 7, 0)
+
+
+## Two stringers meet the landing. Its back edge meets either depth of loft.
+static func stringers(k: RoundKit, tall: float, gap: float) -> void:
+	k.box(Vector3(0.81, 0.154, 0.81), OAK, Vector3(0.09, 0.014, 0), Vector3.ZERO, 0.11)
+	for z: float in [-0.282, 0.282]:
+		k.rod(Vector3(0.08, 0.05, z), Vector3(2.34, tall - 0.093, z), 0.079, BARK, 10)
+	k.box(Vector3(0.71, 0.044, gap + 0.4), CUT, Vector3(2.538, tall - 0.022, (0.4 - gap) * 0.5))
+	k.box(Vector3(0.71, 0.145, 0.81), BARK, Vector3(2.538, tall - 0.109, 0))
+
+
+static func ladder(k: RoundKit, tall: float) -> void:
+	for side: int in [-1, 1]:
+		var x := side * 0.232
+		k.box(Vector3(0.17, 0.108, 0.29), OAK, Vector3(x, -0.082, 0.159))
+		k.tube([Vector3(x, -0.056, 0.231), Vector3(x, tall - 0.04, 0.168),
+			Vector3(x, tall + 0.05, 0.158), Vector3(x, tall + 0.087, 0.126),
+			Vector3(x, tall + 0.077, 0.084), Vector3(x, tall + 0.034, 0.057),
+			Vector3(x, tall - 0.076, 0.055)], 0.046, CUT, 9)
+		k.can(0.059, 0.052, 0.126, IRON, Vector3(x, -0.045, 0.231), Vector3.ZERO, 9)
+	for i: int in 8:
+		var y := (i + 1.0) * tall / 9.0
+		var z := lerpf(0.231, 0.168, y / tall)
+		k.rod(Vector3(-0.262, y, z), Vector3(0.262, y, z), 0.037, HONEY, 9)
