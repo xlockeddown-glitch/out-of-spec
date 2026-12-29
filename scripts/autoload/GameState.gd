@@ -8621,7 +8621,7 @@ func _at_terminal_for_party(player_id: String) -> bool:
 			return Shuttle.terminal_near(_rover_pose_now(ride_id), Shuttle.HOST_SLACK_M)
 		return false
 	var rovers: Node = rovers_node if rovers_node != null else CoopRovers
-	var rover_id: String = rover_for(player_id)
+	var rover_id: String = w.driven_rover(player_id)
 	if rovers.driver(rover_id) == player_id and not rover_is_away(rover_id):
 		return Shuttle.terminal_near(_rover_pose_now(rover_id), Shuttle.HOST_SLACK_M)
 	return false
@@ -8751,7 +8751,9 @@ func _fly_party(party: Array[String], moon: String, ends_at: float, expedition: 
 		_campers.erase(flyer)
 	# Any passenger who stayed behind on a flyer's rover is put on foot beside it.
 	for flyer: String in party:
-		w.drop_passengers(rover_for(flyer))
+		var rover_id: String = w.driven_rover(flyer)
+		w.end_loan(flyer)
+		w.drop_passengers(rover_id)
 	shuttle_trips_changed.emit()
 	if moon == Shuttle.HULLABALOO:
 		HullabalooCase.notice(self)
@@ -9061,10 +9063,11 @@ func _trip_over_line(moon: String) -> String:
 ## start here but at their first farm report or pose (CoopWalkers.heard), as their
 ## screen has the host's next send, a fade and a load to get through first.
 func _stand_at_pad(player_id: String) -> void:
+	var w: Node = _walkers()
 	if rover_is_away(rover_for(player_id)):
-		CoopWalkers.out.erase(player_id)
+		w.out.erase(player_id)
 		return
-	CoopWalkers.stand(player_id, _pad_spot(), Time.get_ticks_msec() + CoopWalkers.ARRIVAL_MS)
+	w.stand(player_id, _pad_spot(), Time.get_ticks_msec() + CoopWalkers.ARRIVAL_MS)
 
 
 func _pad_spot() -> Vector3:
@@ -11999,7 +12002,7 @@ func walk_tubes(player_id: String = "") -> String:
 		SaveGame.saving.emit()
 		clear_rover_route(rid)
 		fleet.release(who)
-		_walkers().borrowed.erase(who)
+		_walkers().end_loan(who)
 	var first: bool = not zones_unlocked.has(TUNNELS_ZONE)
 	if first:
 		_charge_first_drive(TUNNELS_ZONE)
