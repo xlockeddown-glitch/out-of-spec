@@ -197,13 +197,7 @@ static func rack(parent: Node3D) -> void:
 
 
 static func pad(parent: Node3D) -> void:
-	round_part(parent, Vector3(0, 0.06, 0), 0.82, 0.12, INK)
-	round_part(parent, Vector3(0, 0.12, 0), 0.69, 0.07, CORAL)
-	round_part(parent, Vector3(0, 0.16, 0), 0.51, 0.05, MINT)
-	round_part(parent, Vector3(0, 0.18, 0), 0.38, 0.05, INK)
-	for i: int in 4:
-		var angle := PI * 0.5 * i
-		round_part(parent, Vector3(cos(angle) * 0.61, 0.16, sin(angle) * 0.61), 0.084, 0.12, GOLD, true)
+	FarCampArt.pad(parent)
 
 
 static func beacon(parent: Node3D, x: float, stored: bool) -> void:

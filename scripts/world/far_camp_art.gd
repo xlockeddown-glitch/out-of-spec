@@ -299,3 +299,33 @@ static func _paper(k: RoundKit, stars: bool, farm: bool) -> void:
 			k.tube(RoundKit.curve([Vector3(-0.19, y, 0.018), Vector3(-0.082, y + 0.019, 0.018),
 					Vector3(x, y, 0.018), Vector3(x + 0.04, y + 0.036, 0.018),
 					Vector3(x + 0.01, y + 0.061, 0.018)], 3), 0.014, PINE, 6, 0.72)
+
+
+## Three lugs for Orin's three lights. The empty socket is a hollow in
+## one casting. Its lip and catches stay below the old pad's highest stud.
+static func pad(parent: Node3D) -> void:
+	RoundKit.node(parent, "BeaconSocket", "far_socket", _socket)
+
+
+static func _socket(k: RoundKit) -> void:
+	var rows: Array[PackedVector3Array] = []
+	for step: Vector2 in [Vector2.ZERO, Vector2(0.68, 0), Vector2(0.74, 0.036),
+			Vector2(0.75, 0.085), Vector2(0.72, 0.132), Vector2(0.65, 0.158),
+			Vector2(0.52, 0.158), Vector2(0.461, 0.18), Vector2(0.42, 0.166),
+			Vector2(0.388, 0.083), Vector2(0.35, 0.065), Vector2(0, 0.065)] as Array[Vector2]:
+		var row := PackedVector3Array()
+		for i: int in 36:
+			var angle: float = TAU * i / 36
+			var lobe: float = cos(3.0 * angle) * 0.063 if step.x >= 0.65 else 0.0
+			row.append(Vector3((step.x + lobe) * cos(angle), step.y, (step.x + lobe) * sin(angle)))
+		rows.append(row)
+	k.skin(rows, [INK, PLUM, PLUM, HIDE, CLAY, SUN, OAT, TWINE, PLUM, INK, INK])
+	k.ring(0.23, 0.02, SAGE, Vector3.UP * 0.074)
+	for i: int in 3:
+		k.frame = RoundKit.pose(Vector3.ZERO, Vector3(0, 120 * i, 0))
+		k.box(Vector3(0.198, 0.068, 0.24), PLUM, Vector3(0.608, 0.155, 0), Vector3.ZERO, 0.073)
+		k.can(0.051, 0.044, 0.035, BRASS, Vector3(0.62, 0.179, 0), Vector3.ZERO, 8)
+		k.rod(Vector3(0.60, 0.212, 0), Vector3(0.64, 0.212, 0), 0.007, HIDE, 6)
+		k.tube([Vector3(-0.565, 0.163, -0.082), Vector3(-0.508, 0.169, 0),
+				Vector3(-0.565, 0.163, 0.082)], 0.021, OAT, 6)
+		k.ball(Vector3(0.078, 0.027, 0.078), TWINE, Vector3(0.106, 0.069, 0), Vector3.ZERO, 8)

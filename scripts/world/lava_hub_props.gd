@@ -46,6 +46,7 @@ func show_placed(placed: Array) -> void:
 	for spot_id: String in _spots:
 		var spot: Node3D = _spots[spot_id]
 		for child: Node in spot.get_children():
+			spot.remove_child(child)
 			child.queue_free()
 		if spot_id in placed:
 			_add_beacon(spot)
