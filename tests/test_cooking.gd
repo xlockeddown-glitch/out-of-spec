@@ -844,6 +844,8 @@ func test_open_kitchen_tracks_company_ingredients_and_meal_time() -> String:
 	GameState.local_player_id = ME
 	GameState.player_places = {ME: [ZonePresence.DOME, 0]}
 	GameState.dishes_held = {ME: {"reed_porridge": 1}}
+	for id: String in Cooking.recipe_ids().slice(0, 20):
+		GameState.dishes_held[ME][id] = 1
 	GameState.harvest_bin = []
 	MealBuffs._active = {}
 	MealBuffs.apply_dish(ME, "reed_porridge")
@@ -865,15 +867,28 @@ func test_open_kitchen_tracks_company_ingredients_and_meal_time() -> String:
 		problems.append("An expired meal still shows.")
 	if not ui._short.get("reed_porridge", false):
 		problems.append("Porridge was ready with an empty bin.")
+	# Leave focus on the last GIVE button, then scroll up to read the first rows.
+	ui._pick_friend(Cooking.displayable_dishes(GameState, ME)[-1].id)
+	for frame: int in 3:
+		await ui.get_tree().process_frame
+	ui._scroll.scroll_vertical = 40
 	_crops(GameState, "biscuit_reed", 2)
 	GameState.crops_changed.emit()
+	for frame: int in 3:
+		await ui.get_tree().process_frame
+	if ui._scroll.scroll_vertical != 40:
+		problems.append("A harvest moved the kitchen list.")
 	if ui._short.get("reed_porridge", true):
 		problems.append("The new harvest did not enable porridge.")
-	ui._pick_friend("reed_porridge")
 	if ui._body.find_child("Friends", true, false) != null:
 		problems.append("A plate could leave the dome.")
+	ui._scroll.scroll_vertical = 40
 	GameState.player_places[GUEST] = [ZonePresence.DOME, 0]
 	ui._process(0.1)
+	for frame: int in 3:
+		await ui.get_tree().process_frame
+	if ui._scroll.scroll_vertical != 40:
+		problems.append("A friend's arrival moved the kitchen list.")
 	if ui._body.find_child("Friends", true, false) == null:
 		problems.append("The new arrival cannot take a plate.")
 	GameState.player_places.erase(GUEST)

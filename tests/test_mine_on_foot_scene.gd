@@ -550,11 +550,37 @@ func test_bad_air_lockout_removes_the_seam_key_until_expiry() -> String:
 	var target: Dictionary = _scene.verb_target()
 	if target.get("action") != &"" or target.get("verb") != MineDepth.lockout_problem(until, GameClock.elapsed_days):
 		return _finish("The seam still offered a key during lockout: %s" % target)
+	# The blocked seam gives way to an ordinary find one cell farther away.
+	var finds: Array = ZoneDepth.local_layout.finds
+	var find: Dictionary = finds[0].duplicate()
+	find.cell = _seam(0).cell + Vector2i.RIGHT
+	ZoneDepth.local_layout.finds = [find]
+	_scene.call("_process", 0.0)
+	var nearby: Dictionary = _scene.get("_hub_near")
+	target = _scene.verb_target()
+	if nearby.get("id") != find.id or target.get("action") != &"" or target.get("verb") != MineDepth.lockout_problem(until, GameClock.elapsed_days):
+		return _finish("Wrong find prompt during lockout: %s, %s" % [nearby, target])
+	var sent: Array[StringName] = []
+	FarmCommands.guest = true
+	FarmCommands.remote = func(action: StringName, _args: Array) -> String:
+		sent.append(action)
+		return "Still locked."
+	_key(KEY_E)
+	FarmCommands.guest = _guest
+	FarmCommands.remote = _remote
+	if &"take_find" in sent:
+		return _finish("A locked find still sent a request.")
 	GameClock.elapsed_days = until
 	_scene.call("_process", 0.0)
 	target = _scene.verb_target()
 	if target.get("action") != &"interact" or target.get("verb") != "Mine the seam":
 		return _finish("The seam stayed locked: %s" % target)
+	GameState.finds_taken = ZoneDepth.with_taken(GameState.finds_taken, MINE, GameClock.get_day_index(), _seam(0).id)
+	_scene.call("_process", 0.0)
+	target = _scene.verb_target()
+	ZoneDepth.local_layout.finds = finds
+	if target.get("action") != &"interact" or target.get("verb") != ColonyMine.VERB_FIND:
+		return _finish("The ordinary find stayed locked: %s" % target)
 	return _finish("")
 
 

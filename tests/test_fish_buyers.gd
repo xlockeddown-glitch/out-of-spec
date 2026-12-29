@@ -1,5 +1,7 @@
 extends "res://tests/coop_farm.gd"
 
+signal sale_answer(reply: Dictionary)
+
 const ME := GameState.HOST_PLAYER_ID
 const MARKET := preload("res://tests/test_fish_market.gd")
 
@@ -286,3 +288,42 @@ func test_market_signal_at_dawn_disarms_dots_plate() -> String:
 	GameClock.elapsed_days = elapsed
 	helper._put_back(held)
 	return problem
+
+
+func test_guest_sale_answer_survives_dawn_while_waiting() -> String:
+	var helper := MARKET.new()
+	var held := helper._empty_bag()
+	var elapsed := GameClock.elapsed_days
+	var guest := FarmCommands.guest
+	var remote := FarmCommands.remote
+	var who := GameState.local_player_id
+	helper._give(GameState, who, "tilapia")
+	var page := preload("res://scripts/ui/buyer_page.gd").new()
+	page.buyer = "diner"
+	(Engine.get_main_loop() as SceneTree).root.add_child(page)
+	FarmCommands.guest = true
+	FarmCommands.remote = func(_action: StringName, _args: Array) -> Variant:
+		return await sale_answer
+	var problems: Array[String] = []
+	for reason: String in ["The price changed.", ZonePresence.NO_ANSWER, ""]:
+		var deal := Fishing.counter_quote(GameState, who, "diner", "fish:tilapia")
+		page._sell("fish:tilapia", deal)
+		if not page._busy:
+			problems.append("The guest did not wait for a sale.")
+			break
+		GameClock.elapsed_days += 1.0
+		GameState.fish_market_changed.emit()
+		sale_answer.emit(deal if reason == "" else {"ok": false, "reason": reason})
+		var expected := reason
+		if reason == "":
+			expected = "Sold for %s CR." % SP811.integer(deal.credits)
+		elif reason == ZonePresence.NO_ANSWER:
+			expected = "No reply. Check your basket and credits."
+		if page._busy or page._day != GameClock.get_day_index() or page._message.text != expected:
+			problems.append("Expected '%s' after dawn, got '%s'." % [expected, page._message.text])
+	page.free()
+	FarmCommands.guest = guest
+	FarmCommands.remote = remote
+	GameClock.elapsed_days = elapsed
+	helper._put_back(held)
+	return " ".join(problems)

@@ -206,8 +206,8 @@ func _show_tab(index: int) -> void:
 
 
 func _crops_changed() -> void:
-	if not _busy:
-		_refresh()
+	if visible and not _busy:
+		_refresh_in_place()
 
 
 func _refresh() -> void:
@@ -236,8 +236,8 @@ func _refresh() -> void:
 		(button as Button).add_theme_stylebox_override(&"focus", ring)
 
 
-## A new day has other special orders. The page stays where it was.
-func _new_day() -> void:
+## Changes to orders, crops or company leave the page where the cook was reading.
+func _refresh_in_place() -> void:
 	var at: int = _scroll.scroll_vertical
 	_scroll.follow_focus = false
 	_refresh()
@@ -649,10 +649,10 @@ func _process(delta: float) -> void:
 		if _quick <= 0:
 			stove.emit("")
 	if not _game.visible and _day != GameClock.get_day_index():
-		_new_day()
+		_refresh_in_place()
 	if not _game.visible and tab == TAB_COOK:
 		if not _busy and (_company != (GameState.players_present().size() > 1) or (_giving != "" and _friends != GameState.plate_friends(_pid()))):
-			_refresh()
+			_refresh_in_place()
 		_buff_tick -= delta
 		if _buff_tick <= 0:
 			_update_buffs()

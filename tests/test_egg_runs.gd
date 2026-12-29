@@ -814,10 +814,21 @@ func test_the_lower_egg_clears_the_crossed_bed() -> String:
 	var row := EggRoll.deal(384, day, 0)
 	if row.rarity != "rare":
 		return "No crossed nest."
-	var nest := EggRunsView.Nest.new()
-	nest.build(row, true, false)
+	for page: bool in [true, false]:
+		var nest := EggRunsView.Nest.new()
+		nest.build(row, page, false)
+		var problem := _lower_run(nest)
+		nest.free()
+		if problem != "":
+			return problem
+	return ""
+
+func _lower_run(nest: EggRunsView.Nest) -> String:
 	var egg := nest.eggs[1] as MeshInstance3D
 	var shell: PackedVector3Array = egg.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var post := nest._post(0)
+	var wheel := nest.wheels[0] as MeshInstance3D
+	var bounds := wheel.transform * wheel.get_aabb()
 	# As in EggUI._move, rotate the shell along its run. The bed spans 32 straight sections.
 	for step: int in range(9, 101):
 		var t := step / 100.0
@@ -825,13 +836,15 @@ func test_the_lower_egg_clears_the_crossed_bed() -> String:
 		var center := nest.stop(1, t)
 		for point: Vector3 in shell:
 			var tip := center + turn * point
+			if tip.distance_to(Geometry3D.get_closest_point_to_segment(tip, post, wheel.position)) <= EggRunsView.Nest.POST_RADIUS:
+				return "The shell hits the upper wheel post at %.2f." % t
+			if bounds.has_point(tip):
+				return "The shell hits the upper wheel at %.2f." % t
 			var along := (tip.x + 0.225) / nest.length * 32
 			if along < 0 or along >= 32:
 				continue
 			var j := floori(along)
 			var upper := nest.path(0, j / 32.0).lerp(nest.path(0, (j + 1) / 32.0), along - j)
 			if absf(tip.z - upper.z) <= 0.19 and tip.y >= upper.y - 0.092:
-				nest.free()
 				return "The shell hits the upper bed at %.2f." % t
-	nest.free()
 	return ""

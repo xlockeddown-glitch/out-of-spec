@@ -413,6 +413,8 @@ func _gate_name() -> String:
 ## A seam is mined with E on foot, or with the get-out key aboard.
 func verb_target() -> Dictionary:
 	var target: Dictionary = super.verb_target()
+	if _hub_near.get("kind") == FIND and target.get("verb") == _lockout_problem():
+		target.action = &""
 	if _hub_near.get("kind") != "seam" or not target.has("action"):
 		return target
 	if _on_foot():
@@ -427,10 +429,14 @@ func verb_target() -> Dictionary:
 	return target
 
 
+func _lockout_problem() -> String:
+	var until: float = GameState.bad_air_until.get(GameState.local_player_id, 0.0)
+	return MineDepth.lockout_problem(until, GameClock.elapsed_days)
+
+
 ## What the walker still needs to mine this seam, or "".
 func _seam_problem(seam_id: String) -> String:
-	var until: float = GameState.bad_air_until.get(GameState.local_player_id, 0.0)
-	var reason: String = MineDepth.lockout_problem(until, GameClock.elapsed_days)
+	var reason: String = _lockout_problem()
 	return reason if reason != "" else super._seam_problem(seam_id)
 
 
@@ -548,6 +554,9 @@ func _rockfall_near(at: Vector3) -> Dictionary:
 
 
 func _tell_hub() -> void:
+	if _hub_near.get("kind") == FIND and _lockout_problem() != "":
+		_told_hub = ""
+		return
 	var key: String = "%s:%s" % [_hub_near.get("kind", ""), _hub_near.get("id", "")] if not _hub_near.is_empty() else ""
 	if key == _told_hub:
 		return
@@ -588,6 +597,10 @@ func _tell_hub() -> void:
 
 func _hub_verb(target: Dictionary) -> String:
 	match target.get("kind", ""):
+		FIND:
+			var reason: String = _lockout_problem()
+			if reason != "":
+				return reason
 		"seam":
 			if not _on_foot():
 				return "Get out to mine this"
@@ -694,6 +707,8 @@ func _taken_today() -> Array:
 
 
 func _use_find(find_id: String) -> void:
+	if _lockout_problem() != "":
+		return
 	if "_seam" in find_id:
 		await super._use_find(find_id)
 		return
