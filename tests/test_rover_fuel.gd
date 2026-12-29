@@ -249,6 +249,7 @@ func test_zone_tow_verb_and_subclasses_inherit_empty_handler() -> String:
 	var held_fuel: Dictionary = GameState.rover_fuel.duplicate()
 	var held_transforms: Dictionary = GameState.rover_transforms.duplicate()
 	var held_zone: String = GameState.rover_zone
+	var held_lent: bool = GameState.rover_lent
 	var held_credits: int = GameState.credits
 	var held_ore: int = GameState.crystal_ore
 	var held_entry_ore: int = GameState._ore_at_entry
@@ -278,17 +279,22 @@ func test_zone_tow_verb_and_subclasses_inherit_empty_handler() -> String:
 		var zone: Node = packed.instantiate()
 		root.add_child(zone)
 		zone.set_process(false)
-		if scene_path == SceneSwitcher.POLAR_SCENE:
-			zone._rover.global_position = PolarDepth.sign_position()
-			GameState.rover_fuel[GameState.TUNNEL_ROVER] = 1.0
+		if scene_path in [SceneSwitcher.TUNNELS_SCENE, SceneSwitcher.POLAR_SCENE]:
+			var lava: bool = scene_path == SceneSwitcher.TUNNELS_SCENE
+			if lava:
+				GameState.rover_lent = true  # Old saves can still have the farm rover here.
+			var tank: String = GameState._tank_id(GameState.TUNNEL_ROVER)
+			zone._rover.global_position = LavaHub.board_position() if lava else PolarDepth.sign_position()
+			GameState.rover_fuel[tank] = 1.0
 			zone._process(0.016)
-			if zone.verb_target().get("verb") != BasaltScript.VERB_SIGN:
-				problem = "With fuel the Polar notice board should still be readable."
-			GameState.rover_fuel[GameState.TUNNEL_ROVER] = 0.0
+			var expected: String = BasaltScript.VERB_BOARD if lava else BasaltScript.VERB_SIGN
+			if zone.verb_target().get("verb") != expected:
+				problem = "%s notice board should still be readable with fuel." % scene_path
+			GameState.rover_fuel[tank] = 0.0
 			zone._process(0.016)
 		var target: Dictionary = zone.verb_target()
 		var verb: String = str(target.get("verb", ""))
-		if not verb.begins_with(BasaltScript.VERB_TOW) or not "50 CR" in verb or not "2 ore" in verb:
+		if problem == "" and (not verb.begins_with(BasaltScript.VERB_TOW) or not "50 CR" in verb or not "2 ore" in verb):
 			problem = "%s must offer '%s' with cost when flat, got %s." % [scene_path, BasaltScript.VERB_TOW, target]
 		if problem == "":
 			var ev := InputEventAction.new()
@@ -299,6 +305,8 @@ func test_zone_tow_verb_and_subclasses_inherit_empty_handler() -> String:
 				problem = "%s E handler must call _tow_out when flat." % scene_path
 		root.remove_child(zone)
 		zone.free()
+		if scene_path == SceneSwitcher.TUNNELS_SCENE:
+			GameState.rover_lent = held_lent
 		if problem != "":
 			break
 	FarmCommands.guest = held_guest

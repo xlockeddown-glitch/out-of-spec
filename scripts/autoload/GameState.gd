@@ -744,6 +744,7 @@ var claim_stage: String:
 ## (the well gauge's hidden offset) is the host's alone: FarmSync never sends it to a guest.
 var well_state: Dictionary = WellRig.clean()
 var well_secret: Dictionary = {}
+var _last_well_pad: Array = []
 ## Two-player drilling, just for this visit: who is on the drill and the valve (WellRig.CREW_KEYS),
 ## shown to everyone, and the notches the line kicked by, which are the host's alone.
 var well_crew: Dictionary = {}
@@ -2094,9 +2095,11 @@ func _init() -> void:
 		changed.connect(func() -> void: _pit_known = false)
 	for changed: Signal in [terrain_changed, stone_changed, structures_changed, crops_changed, well_changed]:
 		changed.connect(_check_knock_sites)
-	# A new pad can cover finds that the farm has already drawn today.
+	# A guest may first see the pad after the rig is already bolted down.
 	well_changed.connect(func() -> void:
-		if well_state.get("stage") == "set":
+		var pad: Array = well_state.get("cell0", [])
+		if pad != _last_well_pad:
+			_last_well_pad = pad.duplicate()
 			forage_changed.emit()
 			old_shapes_changed.emit()
 	)
