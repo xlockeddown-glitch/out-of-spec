@@ -12533,6 +12533,8 @@ func leave_zone(player_id: String = "") -> String:
 			_release_field_rover()
 			_emit_field_rover_changed()
 		return ""
+	if zone != TUNNELS_ZONE and _walkers().is_in_zone(player_id, zone):
+		return CoopWalkers.REFUSAL
 	if rover_zone == zone and _zone_rover_empty():
 		var at_pad: Variant = _rover_pose_now(TUNNEL_ROVER)
 		var on_exit_pad: bool = not rover_lent and depth_of(player_id) == 0 and rover_depth == 0 \
@@ -12544,8 +12546,6 @@ func leave_zone(player_id: String = "") -> String:
 			if place_of(player_id) == zone:
 				return "The tow could not reach you. Try again."
 			return ""
-	if zone != TUNNELS_ZONE and _walkers().is_in_zone(player_id, zone):
-		return CoopWalkers.REFUSAL  # the tractor drives out of these, not a person; the tow above still comes for a walker
 	if rover_lent:
 		return FastTravel.text("use_the_mouth")  # the farm's rover is out: it comes home by the mouth
 	if depth_of(player_id) != 0 or rover_depth != 0:

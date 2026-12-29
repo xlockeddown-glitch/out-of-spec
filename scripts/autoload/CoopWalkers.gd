@@ -2334,6 +2334,9 @@ func _zone_walked(player_id: String, pose: Array, now: int) -> void:
 
 ## Host only, after accepting the step. Getting up keeps the paid night.
 func _zone_moved(player_id: String, at: Vector3) -> void:
+	# Walking in the hub confirms the lobby exit was not a move between elevator rooms.
+	if farm.rover_zone == VallesDepth.ZONE and farm.rover_depth == 0:
+		farm._air_stay.erase(player_id)
 	if farm.is_camping(player_id) and not Camp.near(farm.rover_zone, at):
 		farm.get_up(player_id)
 	farm.watch_tube_walker(player_id)
