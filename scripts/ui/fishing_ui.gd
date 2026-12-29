@@ -616,7 +616,8 @@ func _cast() -> void:
 	_water.text = Fishing.water_text(GameState, GameState.local_player_id, _spot)
 	_water.visible = _water.text != ""
 	_feel()
-	var bite: Variant = await FarmCommands.request(&"fish_bite", [_spot])
+	var mode := MinigameSettings.mode()
+	var bite: Variant = await FarmCommands.request(&"fish_bite", [Fishing.cast_request(_spot, mode)])
 	# A reply to an older cast describes a bite the host may have cancelled since.
 	if not is_inside_tree() or is_queued_for_deletion() or mine != _cast_count:
 		return
@@ -645,7 +646,7 @@ func _cast() -> void:
 		_clear_line("Unknown bite. The line is in.")
 		return
 	_again.hide()
-	_begin(bite, MinigameSettings.mode())
+	_begin(bite, mode)
 
 
 static func valid_bonus(bite: Dictionary) -> bool:

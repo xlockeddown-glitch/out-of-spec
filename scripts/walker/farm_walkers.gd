@@ -129,7 +129,10 @@ func cart_target() -> Dictionary:
 	if rover_in_reach():
 		best = minf(best, _own.global_position.distance_to(rover.global_position))
 	for who: String in GameState.carts:
-		var pos: Vector3 = GameState.carts[who].at.origin
+		var info := CoopWalkers.vehicle("cart_" + who)
+		if absf(info.speed) >= 0.5:
+			continue
+		var pos: Vector3 = info.at.origin
 		var gap := _own.global_position.distance_to(pos)
 		if gap <= best and (who == own or CoopWalkers.free_seats("cart_" + who) > 0):
 			best = gap

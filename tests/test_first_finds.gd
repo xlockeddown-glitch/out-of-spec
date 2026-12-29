@@ -143,6 +143,18 @@ func _fish_pie(gs: Farm, _commands: Commands) -> String:
 	return "" if _open(gs).is_empty() else "A cooked fish left the lesson open."
 
 
+func test_a_friends_higher_tray_leaves_room_for_the_tin_lesson() -> String:
+	return _run(func(gs: Farm, _commands: Commands) -> String:
+		gs.add_skill_xp(GUEST, "hydroponics", gs.xp_for_level(8))
+		if gs.hydro_plant(1, "hydro_greens", GUEST) != "":
+			return "A friend could not plant the second tray."
+		gs.walk_collectibles.assign({"pond_cress": 1, "seed_stock": 1, "nutrient_pack": 1})
+		gs.add_skill_xp(HOST, "hydroponics", gs.xp_for_level(6))
+		gs._count_quest_action(HOST, "forage_tin")
+		gs.offer_first(HOST)
+		return "" if _open(gs) == ["first_tin"] else "The first tray is free for a spice crop.")
+
+
 func test_order_days_level_and_already_used() -> String:
 	return _run(_pace)
 
@@ -255,6 +267,20 @@ func _restore(gs: Farm, _commands: Commands) -> String:
 	return ""
 
 
+func test_solo_offer_and_reward_leave_out_the_name() -> String:
+	return _run(func(gs: Farm, _commands: Commands) -> String:
+		CoopSession.players.assign([HOST])
+		var card: Dictionary = DataManager.get_record(&"quests", "first_stone", "quests")
+		gs._collect_forage("pebble_0", HOST)
+		if gs.place_stone(_cell(gs, 0), StonePieces.PAD, HOST) != "":
+			return "Could not place the stone pad."
+		gs.update_quests([HOST], false)
+		var lines: Array = gs.phone_log.filter(func(line: String) -> bool: return line.begins_with("NEW THINGS:"))
+		if lines.size() != 2 or not lines[0].begins_with("NEW THINGS: " + card.offer_line) or not lines[1].begins_with("NEW THINGS: " + card.title):
+			return "A solo offer and reward should go straight to the lesson: %s" % [lines]
+		return "")
+
+
 func test_guest_through_host() -> String:
 	return _run(_guest)
 
@@ -269,6 +295,8 @@ func _guest(gs: Farm, commands: Commands) -> String:
 		gs._collect_forage("stone_0" if who == HOST else "pebble_0", who)
 	if _open(gs) != ["first_stone"] or _open(gs, GUEST) != ["first_stone"] or host_lines.size() != 2:
 		return "Each player should see only their own stone."
+	if not host_lines[1].begins_with("NEW THINGS: %s: " % CoopUI.player_name(HOST, gs)):
+		return "The host's shared offer should name the host."
 	if gs.place_stone(_cell(gs, 0), StonePieces.PAD, GUEST) != "":
 		return "The guest could not put down a stone pad."
 	var guest_xp: int = gs.skill_xp("building", GUEST)
@@ -278,6 +306,22 @@ func _guest(gs: Farm, commands: Commands) -> String:
 		return "A guest finish paid the host."
 	if host_lines.size() != 3 or not host_lines.back().contains("done") or not gs.phone_log.back().begins_with("NEW THINGS:"):
 		return "The guest's finish should be one line in the shared phone log."
+	var guest := Farm.new()
+	guest.local_player_id = GUEST
+	guest.phone_count = gs.phone_count
+	guest.phone_log.assign(gs.phone_log)
+	var guest_lines: Array[String] = []
+	guest.phone_message.connect(func(line: String) -> void:
+		if line.begins_with("NEW THINGS:"):
+			guest_lines.append(line))
+	FarmSync._show_news(guest, {"phone_count": 0}, {})
+	guest.free()
+	if guest_lines != host_lines:
+		return "The guest should hear the same pickup and reward lines."
+	var name := CoopUI.player_name(GUEST, gs)
+	for line: String in [host_lines.front(), host_lines.back()]:
+		if not line.contains(name):
+			return "The shared offer and reward should name the guest: " + line
 	gs._collect_forage("dew_0", GUEST)
 	if commands.execute(GUEST, &"skip_first", ["first_stone"]) == "" or commands.execute(GUEST, &"skip_first", ["first_dew"]) != "":
 		return "The host must accept only the sender's open card."

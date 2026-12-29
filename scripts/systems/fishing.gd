@@ -747,7 +747,8 @@ static func bite(gs: Node, player: String, spot_id: String) -> Dictionary:
 	if why != "":
 		return { "ok": false, "reason": why }
 	var here: Dictionary = water(gs, player, spot_id)
-	var promised: bool = spot_id == WEST_RIVER and bool(here["lake"]) and DownstreamCase.old_one_bites(gs)
+	var old_one: bool = spot_id == WEST_RIVER and bool(here["lake"]) and DownstreamCase.old_one_bites(gs)
+	var promised := old_one
 	var count: int = basket_count(gs, player)
 	var limit: int = basket_limit(level)
 	var full: bool = count >= limit
@@ -819,17 +820,22 @@ static func bite(gs: Node, player: String, spot_id: String) -> Dictionary:
 		style = choose_style(rec, level, memory, rng)
 	var boost: Vector3i = bonuses(gs.fishing_poles.get(player, {}))
 	return { "ok": true, "let_go": full and spot_id == PUCKER_LAKE and not rec.get("release", false), "steady": boost.x, "smooth": boost.y, "spot": spot_id, "water": key, "species": id, "name": str(rec.get("name", id)),
-		"style": style, "special": special, "promised": promised, "hot": memory.streak >= 3,
+		"style": style, "special": special, "promised": promised, "old_one": old_one, "hot": memory.streak >= 3,
 		"difficulty": float(rec.get("difficulty", 0.5)), "level": level }
 
 
+## The command takes one string. Older callers send just the spot.
+static func cast_request(spot_id: String, mode: int) -> String:
+	return "%s:%d" % [spot_id, mode]
+
+
 ## Only the host accepting a cast can settle a slip. Nothing is left to reel.
-static func settle_slip(gs: Node, player: String, rolled: Dictionary) -> Dictionary:
+static func settle_slip(gs: Node, player: String, rolled: Dictionary, mode: int = MinigameSettings.mode()) -> Dictionary:
 	if not rolled.ok or rolled.style == "junk":
 		return {}
 	var cast: int = gs.action_count("fish_cast", player)
 	var line: String = slip_line(gs.world_seed, player, GameClock.get_day_index(), cast,
-			gs.action_count("fish_last_escape", player), MinigameSettings.mode(), species(rolled.species).rarity,
+			gs.action_count("fish_last_escape", player), mode, species(rolled.species).rarity,
 			not log_entry(gs, player, rolled.species).is_empty(), rolled.promised)
 	if line.is_empty():
 		return {}
@@ -852,11 +858,16 @@ static func reel(gs: Node, player: String, the_bite: Dictionary, quality_pm: int
 	if the_bite.get("style") == "junk":
 		return junk(gs, player, roller.randi_range(0, 2), roller)
 	var level: int = gs.skill_level(SKILL, player)
-	var got: Dictionary = roll_catch(str(the_bite["species"]), clampf(float(quality_pm) / 1000.0, 0.0, 1.0), level, roller, bonuses(gs.fishing_poles.get(player, {})).z)
+	var id: String = str(the_bite["species"])
+	# Two lines can hook the quest fish. A canal king caught normally still counts.
+	var already_landed: bool = the_bite.get("old_one", false) and not DownstreamCase.old_one_bites(gs)
+	if already_landed:
+		id = "canal_chub"
+	var got: Dictionary = roll_catch(id, clampf(float(quality_pm) / 1000.0, 0.0, 1.0), level, roller, bonuses(gs.fishing_poles.get(player, {})).z)
 	if got.is_empty():
 		return { "ok": false, "reason": "Nothing on the line." }
 	var spot_id: String = str(the_bite.get("spot", ""))
-	if the_bite.get("let_go", false):
+	if the_bite.get("let_go", false) or (already_landed and basket_count(gs, player) >= basket_limit(level)):
 		got["let_go"] = true
 	var is_new: bool = record_catch(gs, player, got)
 	_river_kind_at_pool(gs, player, spot_id, str(got["species"]))

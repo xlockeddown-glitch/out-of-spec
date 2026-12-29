@@ -2988,6 +2988,8 @@ func _on_relay_changed(_slotted: bool) -> void:
 
 ## A live phone line: logged, and marked shown so the next scene does not replay it.
 func _log_phone_line(text: String) -> void:
+	if text == GameState.TRACTOR_BOARDED_LINE and GameState.local_player_id == GameState.HOST_PLAYER_ID:
+		text = GameState.tractor_controls_line()
 	_hud.push_log(text)
 	GameState.phone_mark_shown()
 

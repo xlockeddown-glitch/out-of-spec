@@ -441,6 +441,25 @@ func test_the_farm_draws_it_and_says_its_line() -> String:
 	return problem
 
 
+func test_a_distant_dig_keeps_a_wish_running() -> String:
+	var kept: Array = [GameState.structures, GameState.showpieces, GameState.dug.duplicate()]
+	var origin := Vector2i(2, 2)
+	GameState.structures = {origin: {"kind": "fountain", "rot": 0, "by": ME}}
+	GameState.showpieces = {"fountain": {"by": ME, "day": 3}}
+	var view := StructuresView.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(view)
+	var model: ShowpieceModel = view._nodes[origin].get_node("Showpiece")
+	(view._nodes[origin].get_node("Press") as Inspectable).clicked.emit()
+	GameState.dug[Vector2i(-20, -20)] = 1
+	view.refresh(true)
+	var kept_wish := is_instance_valid(model) and view._nodes[origin].get_node("Showpiece") == model and model.is_busy()
+	view.free()
+	GameState.structures = kept[0]
+	GameState.showpieces = kept[1]
+	GameState.dug.assign(kept[2])
+	return "" if kept_wish else "Digging far away stopped the fountain."
+
+
 ## On a slope it stands on the highest ground under it, and its feet go down to the lowest.
 func test_it_stands_level_on_a_slope() -> String:
 	var kept: Array = [GameState.structures, GameState.showpieces]

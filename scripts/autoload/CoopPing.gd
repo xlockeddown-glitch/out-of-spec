@@ -45,6 +45,7 @@ const HELLO := {
 }
 var replies: Dictionary[String, Dictionary] = {}
 
+var _calling: String = ""
 var _asked_at: int = -GAP_MS
 ## Host: player -> when their last signal was taken.
 var _taken_at: Dictionary = {}
@@ -68,6 +69,11 @@ func start(with_session: Node, with_farm: Node, with_walkers: Node) -> void:
 
 func _process(_delta: float) -> void:
 	tick(Time.get_ticks_msec())
+	if session.is_guest():
+		var screen: Node = (Engine.get_main_loop() as SceneTree).get_first_node_in_group(ConversationUI.GROUP)
+		var id: String = screen.npc_id if screen != null and NpcRounds.has(screen.npc_id) else ""
+		if id != _calling and session.tell_call(id):
+			_calling = id
 
 
 ## True while someone else is in to see a signal.
@@ -195,7 +201,7 @@ func _answer(who: String, told: Array, now: int) -> void:
 		busy[screen.npc_id] = true
 	for id: String in NpcRounds.ids():
 		var pose: Dictionary = farm.npc_pose(id)
-		if pose.get("zone") != told[1] or id in busy:
+		if pose.get("zone") != told[1] or id in busy or session.on_call(id):
 			continue
 		# Someone with their hand still up lets the next nearest person answer.
 		if replies.has(id) and now - int(replies[id].made) < REST_MS:
@@ -250,6 +256,9 @@ func drop(player_id: String) -> void:
 
 
 func forget() -> void:
+	if _calling != "":
+		session.tell_call("")
+		_calling = ""
 	replies.clear()
 	marks.clear()
 	_taken_at.clear()

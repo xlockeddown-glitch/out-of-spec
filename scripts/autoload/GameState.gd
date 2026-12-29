@@ -258,6 +258,7 @@ const TRACTOR_LOCK_TEXT: String = "The tractor won't start - it needs a part"
 const TRACTOR_GUEST_TEXT: String = "The host is still earning the tractor"
 const TRACTOR_JOB_LINE: String = "The tractor needs a drive coupling. One is at the field cal pad."
 const TRACTOR_FITTED_LINE: String = "Drive coupling fitted. The tractor starts."
+const TRACTOR_BOARDED_LINE: String = "The farm tractor is ready to drive."
 ## The controls line's first words (tractor_controls_line() adds this player's keys) [PLACEHOLDER],
 ## and the whole line as farms before slice 443 have it in their phone log.
 const TRACTOR_CONTROLS_START: String = "The tractor is yours. Drive with "
@@ -1665,6 +1666,15 @@ func pole_color(id: String, player_id: String = "") -> String:
 ## stays with the host until the reel) or { ok: false, reason }. The rod waits on this
 ## answer, then plays the minigame and calls fish_reel with how well it went.
 func fish_bite(spot_id: String, player_id: String = "") -> Dictionary:
+	var mode: int
+	if ":" in spot_id:
+		var parts := spot_id.split(":")
+		if parts.size() != 2 or parts[1].length() != 1 or not parts[1].is_valid_int() or parts[1].to_int() not in MinigameSettings.Mode.values():
+			return {"ok": false, "reason": "Choose a game setting."}
+		spot_id = parts[0]
+		mode = parts[1].to_int()
+	else:
+		mode = MinigameSettings.mode()
 	if holding_turn(_player(player_id)):
 		return {"ok": false, "reason": "Free your hands first."}
 	var player: String = _player(player_id)
@@ -1682,7 +1692,7 @@ func fish_bite(spot_id: String, player_id: String = "") -> Dictionary:
 	if now - int(_fish_last_bite.get(player, now - wait)) < wait:
 		return { "ok": false, "retry": true, "reason": "The line is still settling." }
 	var bite: Dictionary = Fishing.bite(self, player, spot_id)
-	var slip: Dictionary = Fishing.settle_slip(self, player, bite)
+	var slip: Dictionary = Fishing.settle_slip(self, player, bite, mode)
 	if not slip.is_empty():
 		_fish_last_bite[player] = now
 		_walkers().fishing_pose(player, "")
@@ -4875,7 +4885,7 @@ func first_plant_hint(player_id: String, under: int) -> String:
 			return ""
 	if not tilled_cells.keys().any(func(cell: Vector3i) -> bool: return field_problem(cell).is_empty()):
 		return ("Press %s to till the soil under you" if under == FarmGrid.Tile.SOIL_UNTILLED else "Drive onto the field and press %s to till the soil") % Controls.prompt(&"rover_till")
-	if FarmCommands.guest or not phone_log.any(func(line: String) -> bool: return line.begins_with(TRACTOR_CONTROLS_START)):
+	if FarmCommands.guest or not phone_log.any(func(line: String) -> bool: return line == TRACTOR_BOARDED_LINE or line.begins_with(TRACTOR_CONTROLS_START)):
 		return ""
 	return ("Press %s again to plant %s" if under == FarmGrid.Tile.SOIL_TILLED else "Drive back onto the tilled cell and press %s to plant %s") % [Controls.prompt(&"rover_till"), crop_name(current_seed())]
 
@@ -4994,7 +5004,7 @@ func tractor_fit(x: float, z: float, player_id: String = "") -> String:
 func tractor_boarded(player_id: String = "") -> bool:
 	if _player(player_id) != HOST_PLAYER_ID or tractor_job != TRACTOR_JOB_BOARD:
 		return false
-	post_phone(tractor_controls_line())
+	post_phone(TRACTOR_BOARDED_LINE)
 	_tractor_set(TRACTOR_JOB_DONE)
 	return true
 
@@ -8434,7 +8444,7 @@ static func is_quest_or_job_notice(line: String) -> bool:
 		or line.begins_with("QUEST ") or line.begins_with("JOB BOARD:") or line.begins_with("WITHDRAWN:") or line.begins_with("JOB-") \
 		or line.begins_with("OIRM counts \"") or line.begins_with("XP CERTIFICATE:") \
 		or MaybeCase.is_invitation(line) or ClaimCase.is_invitation(line) or line.begins_with(TRACTOR_CONTROLS_START) \
-		or line in [TRACTOR_JOB_LINE, TRACTOR_FITTED_LINE, TRACTOR_OLD_CONTROLS_LINE]
+		or line in [TRACTOR_JOB_LINE, TRACTOR_FITTED_LINE, TRACTOR_BOARDED_LINE, TRACTOR_OLD_CONTROLS_LINE]
 
 
 ## A HUD acknowledges the particular retained line delivered to it.
@@ -15854,7 +15864,7 @@ func _grant_walk_reward(reward: Dictionary, player_id: String = "") -> void:
 		for recipe_id: String in Cooking.reward_recipes(reward):
 			learn_recipe(player, recipe_id)
 	for standard_id: Variant in reward.get("standards", []):
-		_grant_found_standard(str(standard_id))
+		_grant_found_standard(str(standard_id), player_id)
 	var decor: Array = reward.get("decor", [])
 	for decor_id: String in decor:
 		decor_found[decor_id] = decor_stock(decor_id) + 1
@@ -21332,6 +21342,9 @@ func knock_cancel(ticket: int, player_id: String = "") -> String:
 	return ""
 
 func _check_knock_sites() -> void:
+	for who: String in _brushing.keys():
+		if not OldShapes.open(self, _brushing[who].at):
+			shape_cancel(who)
 	for game: Array in [[_knocking, KnockStones], [_mug_turns, MugTrays], [_egg_turns, EggRuns]]:
 		for who: String in game[0].keys():
 			var turn: Dictionary = game[0][who]

@@ -136,6 +136,29 @@ func test_refresh_keeps_page_focus_and_scroll_until_farm_loaded() -> String:
 		return problem)
 
 
+func test_guest_forecast_follows_a_clear_new_season() -> String:
+	return await _own(func() -> String:
+		var held := [GameState.world_seed, GameClock.elapsed_days, GameClock._host_days, GameClock._host_limit, FarmCommands.guest]
+		FarmCommands.guest = true
+		while Weather.storm_on(GameState.world_seed, 7) or Weather.storm_on(GameState.world_seed, 8):
+			GameState.world_seed += 1
+		GameClock.follow(6.9, GameClock.seconds_per_day, true)
+		var hud := _hud()
+		hud.set_storm_badge("")
+		var before := hud._weather_label.text
+		GameClock.follow(7.0, GameClock.seconds_per_day, true)
+		GameClock._run_as_guest(0.0)
+		hud.set_storm_badge("")
+		var after := hud._weather_label.text
+		_free(hud)
+		GameState.world_seed = held[0]
+		GameClock.elapsed_days = held[1]
+		GameClock._host_days = held[2]
+		GameClock._host_limit = held[3]
+		FarmCommands.guest = held[4]
+		return "" if before == "Spring · Clear" and after == "Summer · Clear" else "Guest forecast: %s to %s" % [before, after])
+
+
 func test_warnings_show_on_other_pages() -> String:
 	return await _own(func() -> String:
 		var hud: FieldPhoneHUD = _hud()
