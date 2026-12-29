@@ -106,6 +106,8 @@ const PANEL_ACTIONS: Array[StringName] = [&"open_quests", &"open_skills", &"open
 var offered: Array[StringName] = []
 ## Sends one action. Replaceable in tests.
 var sender: Callable
+## A job row names the offer shown when this menu opened.
+var pick_job: Callable
 ## A scene supplies its offers, a check of a particular offer and its normal handler.
 var nearby: Callable
 var check_here: Callable
@@ -234,7 +236,7 @@ func rows() -> Array[Dictionary]:
 	if offered.has(JOB_ACTIONS[0]):
 		# One row for each offer on the board, in the board's order: the index the phone's button sends.
 		for i: int in mini(GameState.job_board.size(), JOB_ACTIONS.size()):
-			groups[JOBS_HEADING].append({ "action": JOB_ACTIONS[i],
+			groups[JOBS_HEADING].append({ "action": JOB_ACTIONS[i], "offer_id": GameState.job_board[i].id,
 				"label": PlayerText.glue("ACCEPT JOB: " + GameState.job_offer_text(GameState.job_board[i])) })
 	var order: Array = groups.keys()
 	var made: Array[Dictionary] = []
@@ -248,7 +250,7 @@ func rows() -> Array[Dictionary]:
 		order.insert(near if in_the_bay() else order.size(), BAY_HEADING)
 	for title: String in order:
 		for row: Dictionary in groups[title]:
-			made.append({ "action": row["action"], "label": row["label"], "heading": title })
+			made.append(row.merged({ "heading": title }))
 	return made
 
 
@@ -395,7 +397,7 @@ func open() -> void:
 			button.pressed.connect(_pick_here.bind(button, row.offer))
 			_refresh_offer(button, row.offer)
 		else:
-			button.pressed.connect(_pick.bind(row["action"]))
+			button.pressed.connect(_pick.bind(row["action"], row.get("offer_id", "")))
 		_add_key_cap(button)
 		_rows.add_child(button)
 		if first == null:
@@ -532,11 +534,19 @@ func _name_keys() -> void:
 		_name_cap(button)
 
 
-func _pick(action: StringName) -> void:
+func _pick(action: StringName, offer_id: String = "") -> void:
 	if action == END_DAY:
 		_show_end_day()
 		return
 	close()
+	if offer_id != "":
+		var index: int = JOB_ACTIONS.find(action)
+		if pick_job.is_valid():
+			pick_job.call(index, offer_id)
+			return
+		# Scenes that still use the key must never send it for a replacement.
+		if index >= GameState.job_board.size() or GameState.job_board[index].id != offer_id:
+			return
 	if action == &"phone_toggle":
 		GameSettings.toggle_phone()
 		return

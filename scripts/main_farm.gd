@@ -736,6 +736,7 @@ func _ready() -> void:
 	_hud.get_parent().add_child(QuestsUI.new())
 	_hud.get_parent().add_child(CoopUI.new())
 	var actions := ActionsMenuUI.new(ActionsMenuUI.farm_actions())
+	actions.pick_job = _pick_job
 	actions.nearby = here_actions
 	actions.check_here = _here_problem
 	actions.use_here = _use_here
@@ -4187,8 +4188,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif _job_index(event) >= 0 and _job_index(event) < GameState.job_board.size():
 		# Only an offer that is on the board has a button, so only it has a key.
 		get_viewport().set_input_as_handled()
-		if not _reveal_row(&"job", _job_index(event)):
-			_try_accept_job(_job_index(event))
+		_pick_job(_job_index(event))
 	elif event.is_action_pressed(&"build_mode") or (_build_on and _build_pressed(event)):
 		# Before the on-foot swallow: a walker can raise a structure where they stand.
 		get_viewport().set_input_as_handled()
@@ -4462,13 +4462,20 @@ func _reveal_row(kind: StringName, index: int = 0) -> bool:
 	return _hud.reveal(kind, index)
 
 
-func _try_accept_job(index: int) -> void:
+func _pick_job(index: int, offer_id: String = "") -> void:
+	if not _reveal_row(&"job", index):
+		_try_accept_job(index, offer_id)
+
+
+func _try_accept_job(index: int, offer_id: String = "") -> void:
 	if _refuse_on_foot():
 		return
 	if not _hud.takes_jobs():
 		_hud.push_log(FieldPhoneHUD.BOARD_ONLY, true)
 		return
-	var problem: String = await FarmCommands.request(&"accept_job", [index, _hud.job_offer_id(index)])
+	if offer_id == "":
+		offer_id = _hud.job_offer_id(index)
+	var problem: String = await FarmCommands.request(&"accept_job", [index, offer_id])
 	if is_inside_tree() and problem != "":
 		_hud.push_log("JOB NOT ACCEPTED: " + problem, true)
 

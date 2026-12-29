@@ -6412,6 +6412,10 @@ func lab_gates_opened_text(after: int, upto: int) -> String:
 
 # --- Late-level cosmetics (slice 35; Cosmetics) ---------------------------------
 
+## Longer than a nameplate and outside the paint list. Empty text still clears a field.
+const KEEP_ROBOT_FIELD: String = "[keep current]"
+
+
 ## Host: sets a robot's paint color and sanitized nameplate once lab gate
 ## `robot_paint` (level 85) is open. Robots are farm-shared, so any player may
 ## paint or name any robot (keep `player_id` name for FarmCommands).
@@ -6421,10 +6425,12 @@ func set_robot_cosmetic(robot_id: String, paint_id: String, nameplate: String, p
 		return gate
 	if not robots.has(robot_id):
 		return "There is no such robot."
+	var robot: Dictionary = robots[robot_id]
+	if paint_id == KEEP_ROBOT_FIELD:
+		paint_id = robot_paint(robot_id)
 	if not Cosmetics.is_robot_paint(paint_id):
 		return "Unknown robot paint."
-	var clean: String = Cosmetics.clean_nameplate(nameplate)
-	var robot: Dictionary = robots[robot_id]
+	var clean: String = str(robot.get("nameplate", "")) if nameplate == KEEP_ROBOT_FIELD else Cosmetics.clean_nameplate(nameplate)
 	if str(robot.get("paint", "")) == paint_id and str(robot.get("nameplate", "")) == clean:
 		return ""
 	robot["paint"] = paint_id
@@ -7592,6 +7598,9 @@ func add_robot_calibrate_card(robot_id: String, target: String, trigger: String 
 		problem = _robot_target_problem(robot_id, target, player_id)
 	if problem != "":
 		return problem
+	for existing: Dictionary in robot_cards(robot_id):
+		if existing["job"] == JOB_CALIBRATE and existing["target"] == target:
+			return "This robot already has a card for that instrument."
 	# Due and amber cards may run at once [ASSUMPTION]; clock cards wait.
 	var last_day: int = _latest_day_at(hour) + (-1 if trigger in ["due", "amber"] else 1 - every_days)
 	var card: Dictionary = { "trigger": trigger, "job": JOB_CALIBRATE, "hour": hour, "every_days": every_days,
@@ -7713,13 +7722,20 @@ func _robot_target_problem(robot_id: String, target: String, player_id: String) 
 	return ""
 
 
-func remove_robot_card(robot_id: String, index: int) -> String:
+## The part of a card that stays the same as it runs. Check it as well as the slot.
+func robot_card_kind(card: Dictionary) -> String:
+	return "%s_%s_%s_%s_%s" % [card["job"], card["trigger"], card.get("target", ""), card["hour"], card["every_days"]]
+
+
+func remove_robot_card(robot_id: String, index: int, expected_kind: String = "") -> String:
 	var problem: String = _robot_program_problem(robot_id)
 	if problem != "":
 		return problem
 	var cards: Array = robot_cards(robot_id).duplicate()
 	if index < 0 or index >= cards.size():
 		return "There is no such job card."
+	if expected_kind != "" and robot_card_kind(cards[index]) != expected_kind:
+		return "That card changed. Check the list again."
 	cards.remove_at(index)
 	robots[robot_id]["cards"] = cards
 	robots_changed.emit()
@@ -7729,13 +7745,15 @@ func remove_robot_card(robot_id: String, index: int) -> String:
 ## Sets how a CALIBRATE card signs (ReviewPlan.HOWS): it asks first and a player signs, it works to
 ## the review plan, or it signs alone, as every card did before and as a new one still does.
 ## Returns "" or why not.
-func set_robot_card_signing(robot_id: String, index: int, how: String) -> String:
+func set_robot_card_signing(robot_id: String, index: int, how: String, expected_kind: String = "") -> String:
 	var problem: String = _robot_program_problem(robot_id)
 	if problem != "":
 		return problem
 	var cards: Array = robot_cards(robot_id).duplicate(true)
 	if index < 0 or index >= cards.size() or cards[index]["job"] != JOB_CALIBRATE or not how in ReviewPlan.HOWS:
 		return "There is no such job card."
+	if expected_kind != "" and robot_card_kind(cards[index]) != expected_kind:
+		return "That card changed. Check the list again."
 	cards[index]["ask"] = how == ReviewPlan.HOW_ASK
 	cards[index].erase("plan")
 	if how == ReviewPlan.HOW_PLAN:
@@ -17990,7 +18008,7 @@ func job_standard_grade(standard_id: String) -> String:
 ## began. Each cuts the pay and costs credibility; a clean, on-time job earns
 ## a little. Returns { ok, reason } on failure, else the result written to
 ## job_log.
-func complete_job(job_id: String, player_id: String = "") -> Dictionary:
+func complete_job(job_id: String, player_id: String = "", expected_standard: String = "") -> Dictionary:
 	var job: Dictionary = active_job(job_id)
 	if job.is_empty():
 		return { "ok": false, "reason": "No such job." }
@@ -17998,6 +18016,8 @@ func complete_job(job_id: String, player_id: String = "") -> Dictionary:
 	if problem != "":
 		return { "ok": false, "reason": problem }
 	var standard_id: String = job_bench_standard(job)
+	if expected_standard != "" and standard_id != expected_standard:
+		return { "ok": false, "reason": "The standard changed. Check the job again." }
 	var fault: String = standard_problem(standard_id)
 	var traceable: bool = fault == ""
 	# The work takes its time. The job stays active, marked at the bench, so a
@@ -19214,7 +19234,7 @@ func place_decor(piece_id: String, cell: Vector3i, rot: int, player_id: String =
 
 
 ## Host: moves the piece at `from_cell` (x, y, floor) to `to_cell`. Free, no XP. "" or why not.
-func move_decor(from_cell: Vector3i, to_cell: Vector3i, rot: int, player_id: String = "") -> String:
+func move_decor(from_cell: Vector3i, to_cell: Vector3i, rot: int, player_id: String = "", expected_piece: String = "") -> String:
 	if FarmCommands.guest:
 		return "Only the host moves decor."
 	var from_grid: Vector2i = Vector2i(from_cell.x, from_cell.y)
@@ -19224,6 +19244,8 @@ func move_decor(from_cell: Vector3i, to_cell: Vector3i, rot: int, player_id: Str
 		return "Nothing is placed there."
 	var entry: Dictionary = (house_state["pieces"] as Array)[index]
 	var piece_id: String = str(entry["piece"])
+	if expected_piece != "" and piece_id != expected_piece:
+		return "That piece changed. Check the house again."
 	var stored_rot: int = House.moved_rot(piece_id, rot, int(entry.get("rot", 0)))
 	var why: String = House.problem(piece_id, to_grid, stored_rot, _house_check(player_id, index), to_cell.z)
 	if why != "":
@@ -19237,7 +19259,7 @@ func move_decor(from_cell: Vector3i, to_cell: Vector3i, rot: int, player_id: Str
 
 ## Host: takes the piece at `cell` (x, y, floor) back into stock.
 ## A mounted fish goes back to the player who hung it. A displayed dish was never taken from inventory.
-func remove_decor(cell: Vector3i, player_id: String = "") -> String:
+func remove_decor(cell: Vector3i, player_id: String = "", expected_piece: String = "") -> String:
 	if FarmCommands.guest:
 		return "Only the host removes decor."
 	var index: int = _house_index_at(Vector2i(cell.x, cell.y), cell.z)
@@ -19245,6 +19267,8 @@ func remove_decor(cell: Vector3i, player_id: String = "") -> String:
 		return "Nothing is placed there."
 	var entry: Dictionary = (house_state["pieces"] as Array)[index]
 	var piece_id: String = str(entry["piece"])
+	if expected_piece != "" and piece_id != expected_piece:
+		return "That piece changed. Check the house again."
 	if House.piece(piece_id).get("kind") == "trophy":
 		var extra: Dictionary = entry.get("extra", {})
 		var uid: int = House.trophy_uid(extra)

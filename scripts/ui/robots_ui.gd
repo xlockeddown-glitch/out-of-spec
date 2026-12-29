@@ -328,8 +328,7 @@ func _on_paint_pressed(id: String) -> void:
 		return
 	_armed_id = ""
 	var next_paint: String = Cosmetics.next_robot_paint(GameState.robot_paint(id))
-	var plate: String = str(GameState.robots.get(id, {}).get("nameplate", ""))
-	_show_result(await FarmCommands.request(&"set_robot_cosmetic", [id, next_paint, plate]), "Paint updated.")
+	_show_result(await FarmCommands.request(&"set_robot_cosmetic", [id, next_paint, GameState.KEEP_ROBOT_FIELD]), "Paint updated.")
 	_refresh()
 
 
@@ -337,8 +336,7 @@ func _on_nameplate_pressed(id: String, field: LineEdit) -> void:
 	if _keyboard != null and _keyboard.visible:
 		return
 	_armed_id = ""
-	var paint_id: String = GameState.robot_paint(id)
-	var problem: String = await FarmCommands.request(&"set_robot_cosmetic", [id, paint_id, field.text])
+	var problem: String = await FarmCommands.request(&"set_robot_cosmetic", [id, GameState.KEEP_ROBOT_FIELD, field.text])
 	if problem == "":
 		_typed.erase(id)
 	_show_result(problem, "Nameplate updated.")
@@ -393,6 +391,7 @@ func _add_card_rows(id: String) -> void:
 	_card.add_child(DomeShell.row(DomeShell.head("JOB CARDS"), [DomeShell.chip("%s OF %s IN USE" % [
 		SP811.integer(cards.size()), SP811.integer(GameState.robot_card_slots())], DomeShell.GOOD if not cards.is_empty() else DomeShell.OFF)]))
 	for i: int in cards.size():
+		var kind: String = GameState.robot_card_kind(cards[i])
 		if cards[i]["job"] == GameState.JOB_CALIBRATE:
 			var now: String = ReviewPlan.how_of(cards[i])
 			_card.add_child(ScopeTheme.label("Card %s now: %s" % [SP811.integer(i + 1), JigProposal.line("signing/" + now)], TEXT, 18))
@@ -400,10 +399,10 @@ func _add_card_rows(id: String) -> void:
 			for how: String in ReviewPlan.HOWS:
 				if how != now:
 					_add_card_button("CARD %s, CHANGE TO: %s" % [SP811.integer(i + 1), JigProposal.line("signing/" + how)],
-						"%s signs %s %s" % [id, card_keys[i], how], FarmCommands.request.bind(&"set_robot_card_signing", [id, i, how]),
+						"%s signs %s %s" % [id, card_keys[i], how], FarmCommands.request.bind(&"set_robot_card_signing", [id, i, how, kind]),
 						JigProposal.line("signing_done/" + how), ReviewPlan.HOWS.find(how) > ReviewPlan.HOWS.find(now))
 		_add_card_button("REMOVE CARD %s: %s" % [SP811.integer(i + 1), GameState.robot_card_text(cards[i])],
-			"%s remove %s" % [id, card_keys[i]], FarmCommands.request.bind(&"remove_robot_card", [id, i]), "Card removed.", true)
+			"%s remove %s" % [id, card_keys[i]], FarmCommands.request.bind(&"remove_robot_card", [id, i, kind]), "Card removed.", true)
 	if cards.size() >= GameState.robot_card_slots():
 		return
 	var water_gate: String = GameState.robot_job_gate(GameState.JOB_WATER)
@@ -483,7 +482,7 @@ static func _card_keys(cards: Array) -> Array[String]:
 	var out: Array[String] = []
 	var seen: Dictionary = {}
 	for card: Dictionary in cards:
-		var kind: String = "%s_%s_%s_%s_%s" % [card["job"], card["trigger"], card.get("target", ""), card["hour"], card["every_days"]]
+		var kind: String = GameState.robot_card_kind(card)
 		seen[kind] = int(seen.get(kind, 0)) + 1
 		out.append("%s#%d" % [kind, seen[kind]])
 	return out

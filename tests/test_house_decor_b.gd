@@ -41,11 +41,11 @@ func test_guest_request_path_and_sync() -> String:
 		[&"buy_decor", ["decor_dish_stand"]],
 		[&"upgrade_house", [1]], [&"upgrade_house", [2]], [&"upgrade_house", [3]],
 		[&"place_decor", ["decor_shop_chair", Vector3i.ZERO, 0]],
-		[&"move_decor", [Vector3i.ZERO, Vector3i(1, 2, 2), 1]],
+		[&"move_decor", [Vector3i.ZERO, Vector3i(1, 2, 2), 1, "decor_shop_chair"]],
 		[&"mount_trophy", [fish_id, "decor_trophy_mount", Vector3i.ZERO, 0]],
 		[&"display_dish_at", ["reed_porridge", "decor_dish_stand", Vector3i(3, 1, 0), 0]],
-		[&"remove_decor", [Vector3i(1, 2, 2)]],
-		[&"remove_decor", [Vector3i.ZERO]],
+		[&"remove_decor", [Vector3i(1, 2, 2), "decor_shop_chair"]],
+		[&"remove_decor", [Vector3i.ZERO, "decor_trophy_mount"]],
 	]:
 		var answer: Variant = await guest_cmd.request(step[0], step[1])
 		if answer != "" or routed.back() != step[0]:
@@ -59,7 +59,9 @@ func test_guest_request_path_and_sync() -> String:
 		_fixtures._expect(problems, guest_state.decor_found, host.decor_found)
 		_fixtures._expect(problems, guest_state.fish_bags, host.fish_bags)
 		_fixtures._expect(problems, guest_state.credits, host.credits)
-		var guest_answer: Variant = guest_state.callv(step[0], step[1] + [OTHER])
+		var direct: Array = step[1].duplicate()
+		direct.insert(guest_cmd._player_index(step[0]), OTHER)
+		var guest_answer: Variant = guest_state.callv(step[0], direct)
 		if not str(guest_answer).begins_with("Only the host"):
 			problems.append("Direct guest mutation %s was not refused: %s." % [step[0], guest_answer])
 		_fixtures._expect(problems, guest_state.house_state, host.house_state)
@@ -67,11 +69,26 @@ func test_guest_request_path_and_sync() -> String:
 		FarmCommands.guest = false
 	_fixtures._expect(problems, guest_updates.size(), routed.size())
 	var before: Dictionary = host.house_state.duplicate(true)
-	var refused: Variant = await guest_cmd.request(&"move_decor", [Vector3i(3, 1, 0), Vector3i(0, 0, 3), 0])
+	var refused: Variant = await guest_cmd.request(&"move_decor", [Vector3i(3, 1, 0), Vector3i(0, 0, 3), 0, "decor_dish_stand"])
 	_fixtures._expect(problems, refused, "That floor is not built yet.")
 	_fixtures._expect(problems, host.house_state, before)
 	_fixtures._expect(problems, Fishing.fish_items(guest_state, OTHER)[0]["id"], fish_id)
 	_fixtures._expect(problems, host.credits, 5000 - 400 - 750 - 1200 - 80 - 65 - int(House.piece("decor_shop_chair")["price"]))
+	# The guest picks up a chair. The host replaces it before the guest confirms.
+	_fixtures._expect(problems, host.place_decor("decor_shop_chair", Vector3i.ZERO, 0, ME), "")
+	_fixtures._expect(problems, host.remove_decor(Vector3i.ZERO, ME), "")
+	_fixtures._level(host, "decorating", 3, ME)
+	host.decor_found["decor_shop_stool"] = 1
+	_fixtures._expect(problems, host.place_decor("decor_shop_stool", Vector3i.ZERO, 0, ME), "")
+	before = host.house_state.duplicate(true)
+	for step: Array in [
+		[&"move_decor", [Vector3i.ZERO, Vector3i(2, 2, 0), 0, "decor_shop_chair"]],
+		[&"remove_decor", [Vector3i.ZERO, "decor_shop_chair"]],
+	]:
+		var answer: Variant = await guest_cmd.request(step[0], step[1])
+		if answer == "":
+			problems.append("The guest's old %s acted on the stool." % step[0])
+		_fixtures._expect(problems, host.house_state, before)
 	_fixtures._expect(problems, CoopSession.PROTOCOL, ProtocolPin.EXPECTED)
 	FarmCommands.guest = good_guest
 	guest_cmd.free()
