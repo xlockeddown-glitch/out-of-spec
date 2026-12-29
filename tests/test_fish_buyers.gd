@@ -240,9 +240,19 @@ func test_maple_marks_only_her_bonus_dishes_and_closes_at_departure() -> String:
 	var page := preload("res://scripts/ui/buyer_page.gd").new()
 	page.buyer = "truck"
 	(Engine.get_main_loop() as SceneTree).root.add_child(page)
-	page._turn(true, 0)
+	for tab: Button in page.find_children("*", "Button", true, false):
+		if tab.text == "Dishes":
+			tab.grab_focus()
+			for down: bool in [true, false]:
+				var key := InputEventKey.new()
+				key.keycode = KEY_ENTER
+				key.pressed = down
+				page.get_viewport().push_input(key)
+			break
 	page._process(0.1)
 	var problems: Array[String] = []
+	if not page._dishes:
+		problems.append("The Dishes button did not turn the page.")
 	if page.is_queued_for_deletion() or not page._message.text.contains("marked +"):
 		problems.append("Maple did not explain the mark at the open hatch.")
 	var marked: Array[String] = []
@@ -302,10 +312,14 @@ func test_guest_sale_answer_survives_dawn_while_waiting() -> String:
 	page.buyer = "diner"
 	(Engine.get_main_loop() as SceneTree).root.add_child(page)
 	FarmCommands.guest = true
-	FarmCommands.remote = func(_action: StringName, _args: Array) -> Variant:
-		return await sale_answer
 	var problems: Array[String] = []
-	for reason: String in ["The price changed.", ZonePresence.NO_ANSWER, ""]:
+	FarmCommands.remote = func(_action: StringName, args: Array) -> Variant:
+		if args.back() != GameClock.get_day_index():
+			problems.append("The buyer sent the page's old day with a fresh quote.")
+		return await sale_answer
+	# Get a new quote before the page's next frame catches up with the clock.
+	GameClock.elapsed_days += 1.0
+	for reason: String in ["The price changed.", "No sale.", ZonePresence.NO_ANSWER, ""]:
 		var deal := Fishing.counter_quote(GameState, who, "diner", "fish:tilapia")
 		page._sell("fish:tilapia", deal)
 		if not page._busy:
@@ -313,7 +327,10 @@ func test_guest_sale_answer_survives_dawn_while_waiting() -> String:
 			break
 		GameClock.elapsed_days += 1.0
 		GameState.fish_market_changed.emit()
-		sale_answer.emit(deal if reason == "" else {"ok": false, "reason": reason})
+		if reason == "No sale.":
+			sale_answer.emit({"ok": false})
+		else:
+			sale_answer.emit(deal if reason == "" else {"ok": false, "reason": reason})
 		var expected := reason
 		if reason == "":
 			expected = "Sold for %s CR." % SP811.integer(deal.credits)

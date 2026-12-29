@@ -199,7 +199,7 @@ func _sell(thing: String, deal: Dictionary) -> void:
 	_armed = {}
 	_busy = true
 	_message.text = "Waiting for the host."
-	var reply: Variant = await FarmCommands.request(&"sell_to_buyer", [buyer, thing, deal.held, deal.before, _day])
+	var reply: Variant = await FarmCommands.request(&"sell_to_buyer", [buyer, thing, deal.held, deal.before, deal.day])
 	if not is_inside_tree() or is_queued_for_deletion() or who != GameState.local_player_id:
 		return
 	var answer: String
@@ -213,7 +213,7 @@ func _sell(thing: String, deal: Dictionary) -> void:
 			var counts: Dictionary = Fishing.market_today(GameState).get("dishes", {}).get(who, {})
 			answer += " %d of %d dishes today." % [Cooking.dish_count(counts), Cooking.dish_limit()]
 	else:
-		answer = reply.reason
+		answer = str(reply.get("reason", "No sale."))
 	_busy = false
 	_refresh()
 	_message.text = answer  # Dawn may have cleared yesterday's confirmation while we waited.
