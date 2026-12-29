@@ -3,6 +3,7 @@ extends Node3D
 ## What stands in the B Shift tunnel (slice 420): fourteen people's worth of tidy, kept up
 ## for 26 years. Positions, sizes and colours are [PLACEHOLDER].
 
+const Art := preload("res://scripts/world/airing_cupboard_art.gd")
 const CREAM := Color("#fff0ce")
 const YELLOW := Color("#e6b34a")
 const DARK := Color("#2a2630")
@@ -200,6 +201,7 @@ func _walls() -> void:
 		BShiftProps.rib(self, Vector3(x, 0, BACK_Z), 0.0)
 	for z: float in RIBS_Z:
 		BShiftProps.rib(self, Vector3(LEFT_X, 0, z), 90.0)
+	RoundKit.node(self, "ShiftShelf", "shift_shelf", Art.shelf.bind(RIBS_X), Vector3(0, 0, BACK_Z))
 	var urn_z: float = _spot("urn").z
 	BShiftProps.pipes(self, [
 		[Vector3(LEFT_X + 0.2, 3.12, 3.9), Vector3(LEFT_X + 0.2, 3.12, BACK_Z + 0.2), Vector3(8.9, 3.12, BACK_Z + 0.2)],
@@ -210,13 +212,13 @@ func _walls() -> void:
 
 ## A column of cards for every year, a row for everyone. The oldest have gone the colour of tea.
 func _timecards() -> void:
-	BShiftProps.card_wall(self, Vector2(4.6, 2.3), int(SticksCase.num("YEARS")), int(SticksCase.num("CREW")), Vector3(_spot("cards").x - 0.2, 1.65, BACK_Z + 0.1))
+	Art.cards(self, int(SticksCase.num("YEARS")), int(SticksCase.num("CREW")), Vector3(_spot("cards").x - 0.2, 1.65, BACK_Z + 0.1))
 
 
 ## The way on to where the other twelve work. It is only a picture of a tunnel: nobody walks in.
 func _tunnel() -> void:
-	BShiftProps.tunnel(self, Vector3(TUNNEL_X, 0, BACK_Z))
-	_part(CuteLook.box_mesh(Vector3(2.5, 0.66, 0.1), 0.4), Vector3(TUNNEL_X, 2.78, BACK_Z + 0.36), BShiftProps.GREEN_DARK)
+	RoundKit.node(self, "Tunnel", "shift_arch", Art.tunnel, Vector3(TUNNEL_X, 0, BACK_Z))
+	RoundKit.node(self, "DutyBoard", "shift_board", Art.duty_board, Vector3(TUNNEL_X, 2.78, BACK_Z + 0.36))
 	_sign(SticksCase.line("sign_wall"), Vector3(TUNNEL_X, 2.89, BACK_Z + 0.43), 0.0055, CREAM)
 	_sign(SticksCase.line("sign_wall_small"), Vector3(TUNNEL_X, 2.58, BACK_Z + 0.43), 0.0028, YELLOW)
 
@@ -239,7 +241,7 @@ func _desk(at: Vector3) -> void:
 func _urn(at: Vector3) -> void:
 	BShiftProps.urn(self, at)
 	BShiftProps.plant(self, Vector3(LEFT_X, 1.75, 0.8))
-	_box(Vector3(LEFT_X + 0.05, 2.05, at.z), Vector3(0.05, 0.34, 1.2), CREAM)
+	RoundKit.node(self, "TeaBoard", "shift_tea", Art.tea_board, Vector3(LEFT_X + 0.05, 2.05, at.z))
 	_sign(SticksCase.line("sign_urn"), Vector3(LEFT_X + 0.09, 2.05, at.z), 0.0028, INK, 90.0)
 	var steam := MaybeShed.Puffs.new()
 	steam.position = at + Vector3.UP * 1.5
@@ -261,8 +263,8 @@ func _table(at: Vector3) -> void:
 	_lunch.name = "LunchBox"
 	_lunch.position = at + Vector3(0.1, 0.57, 0.08)
 	add_child(_lunch)
-	_part(TunnelLook.box(Vector3(0.4, 0.2, 0.26)), Vector3.UP * 0.1, YELLOW, Vector3.ZERO, _lunch)
-	_part(TunnelLook.box(Vector3(0.14, 0.05, 0.05)), Vector3.UP * 0.23, DARK, Vector3.ZERO, _lunch)
+	RoundKit.node(_lunch, "Tin", "shift_lunch", Art.lunch, Vector3.UP * 0.1)
+	RoundKit.node(_lunch, "Handle", "shift_handle", Art.handle, Vector3.UP * 0.23)
 
 
 func _ladder(at: Vector3) -> void:
@@ -300,36 +302,18 @@ func _birthday() -> void:
 		k.ring(0.16, 0.04, CREAM, Vector3.UP * 0.46, Vector3(90, 0, 0))
 		k.box(Vector3(0.49, 0.32, 0.2), YELLOW, Vector3.UP * 0.33)
 		k.ball(Vector3(0.11, 0.16, 0.05), DARK, Vector3(0, 0.33, 0.1)), door)
-	_flags = RoundKit.node(self, "Bunting", "birthday_flags", func(k: RoundKit) -> void:
-		var cord: Array[Vector3] = []
-		for i: int in 25:
-			var tip := Vector3(-8.4 + 0.7 * i, 4.02 - 0.3 * absf(sin(i * PI / 12)), -3.2)
-			cord.append(tip)
-			k.can(0.02, 0.25, 0.39, BShiftProps.LOCKER_TINTS[i % 7], tip + Vector3.DOWN * 0.39, Vector3(0, 30, 0), 3)
-		k.tube(cord, 0.018, CREAM))
+	_flags = RoundKit.node(self, "Bunting", "birthday_flags", Art.bunting)
 	_kept.name = "BirthdayShelf"
 	add_child(_kept)
 	RoundKit.node(_kept, "Presents", "birthday_gifts", _gifts, _spot("juniper") + Vector3(1.6, 0.565, 1))
 	for i: int in 2:
 		var at := Vector3(2.4 + i * 1.62, 2.82, -3.45)
-		RoundKit.node(_kept, "Clock", "birthday_face", func(k: RoundKit) -> void:
-			k.can(0.39, 0.39, 0.1, CREAM, Vector3.ZERO, Vector3(90, 0, 0))
-			k.ring(0.38, 0.045, YELLOW, Vector3(0, 0, 0.1), Vector3(90, 0, 0))
-			k.box(Vector3(1.08, 0.23, 0.06), BShiftProps.GREEN_DARK, Vector3(0, -0.52, 0.08)), at)
+		RoundKit.node(_kept, "Clock", "birthday_face", Art.clock, at)
 		var label: Label3D = _sign(DeepLockers.line("shift" if i == 0 else "birthdays"), at + Vector3(0, -0.52, 0.13), 0.0028, CREAM)
 		label.reparent(_kept, false)
 		for hand: int in 2:
-			_hands.append(RoundKit.node(_kept, "Hand", "hour" + str(hand), func(k: RoundKit) -> void:
-				k.rod(Vector3.ZERO, Vector3.UP * (0.19 + hand * 0.11), 0.035 - hand * 0.012, DARK), at + Vector3(0, 0, 0.15)))
+			_hands.append(RoundKit.node(_kept, "Hand", "hour" + str(hand), Art.hand.bind(hand), at + Vector3(0, 0, 0.15)))
 
 
 static func _gifts(k: RoundKit) -> void:
-	k.box(Vector3(0.18, 0.17, 0.16), BShiftProps.BLUE, Vector3(-0.31, 0.085, 0.07))
-	k.can(0.085, 0.065, 0.22, BShiftProps.GREEN, Vector3(-0.18, 0, 0.27))
-	k.ball(Vector3(0.16, 0.16, 0.16), YELLOW, Vector3(0.06, 0.08, 0.33))
-	k.can(0.09, 0.01, 0.26, BShiftProps.TERRACOTTA, Vector3(0.29, 0, 0.11))
-	k.box(Vector3(0.18, 0.04, 0.25), BShiftProps.MAUVE, Vector3(0, 0.02, -0.22))
-	k.ball(Vector3(0.28, 0.26, 0.2), BShiftProps.WOOD, Vector3(0, 0.13, 0.04))
-	k.ball(Vector3.ONE * 0.19, BShiftProps.WOOD, Vector3(0.07, 0.27, 0.04))
-	k.ball(Vector3.ONE * 0.04, DARK, Vector3(0.1, 0.29, 0.125))
-	k.can(0.045, 0.002, 0.1, YELLOW, Vector3(0.15, 0.26, 0.04), Vector3(0, 0, -90))
+	Art.gifts(k)
