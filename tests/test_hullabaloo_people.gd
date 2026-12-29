@@ -155,6 +155,24 @@ func test_ottos_card_shows_once_and_never_over_screens() -> String:
 	return problem
 
 
+func test_bunting_welcomes_the_first_caller_once() -> String:
+	return await _run_hub(func(hub: HullabalooHub, _left: Array[String]) -> String:
+		GameState.hullabaloo_state = { "stage": "landed", "clock_done": false }
+		hub.walker.global_position = hub._spots()["Bunting"]
+		var welcome: String = PlayerText.glue(HullabalooCase.line("bunting_landed"))
+		for visit: int in 2:
+			hub.bunting_click.clicked.emit()
+			await _frames(3)
+			var conv := _tree().get_first_node_in_group(ConversationUI.GROUP) as ConversationUI
+			if conv == null:
+				return "Bunting did not open."
+			var shown: String = _conv_text(conv)
+			conv.free()
+			if GameState.hullabaloo_stage != "met_bunting" or shown.count(welcome) != 1 - visit or "Otto" not in welcome:
+				return "Wrong welcome on visit %d: %s" % [visit + 1, shown]
+		return "")
+
+
 func test_whole_line_through_hub_conversation_and_bench() -> String:
 	return await _run_hub(func(hub: HullabalooHub, _left: Array[String]) -> String:
 		GameState.hullabaloo_state = { "stage": "landed", "clock_done": false }
@@ -312,7 +330,7 @@ func test_guest_sees_synced_shelf_and_bench_state() -> String:
 		if not _run_same(guest):
 			return "Landing did not sync."
 		var said: Variant = _ask(guest, &"hullabaloo_talk", ["bunting"])
-		if said == "" or farm.hullabaloo_stage != "met_bunting" or not _run_same(guest):
+		if said != HullabalooCase.line("bunting_landed") or farm.hullabaloo_stage != "met_bunting" or not _run_same(guest):
 			return "Guest talk did not sync: %s" % said
 		if HullabalooCase.conversation(guest.commands.state.hullabaloo_state)["speaker"] != "otto":
 			return "Guest did not see Otto as next speaker."

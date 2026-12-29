@@ -298,6 +298,9 @@ func test_a_kestrel_purchase_finishes_the_quest_without_the_zone_and_pays_once()
 		QuestEngine.update(gs, present)
 		if not QuestEngine.is_done(gs, QUEST, HOST) or QuestEngine.points_of(gs, HOST) != 1:
 			return "A Kestrel purchase must finish The Test Pod: points=%d" % QuestEngine.points_of(gs, HOST)
+		var thanks: String = QuestEngine.phone_line("npcs/kestrel/quests/test_pod_done")
+		if thanks not in "\n".join(gs.phone_log) or "tenant" in thanks or "Seal broken" in thanks:
+			return "Kestrel should thank the buyer without claiming the pod opened: " + thanks
 		QuestEngine.update(gs, present)
 		if QuestEngine.points_of(gs, HOST) != 1:
 			return "The quest point is paid once."

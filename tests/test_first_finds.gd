@@ -464,6 +464,23 @@ func test_a_knock_stone_releases_the_pickaxe_lesson() -> String:
 		return "The test needs three knock stones that give stone.")
 
 
+func test_one_pebble_points_from_the_wall_to_the_pad() -> String:
+	return _run(func(gs: Farm, _commands: Commands) -> String:
+		gs.stone = 0
+		gs._collect_forage("pebble_0", HOST)
+		if gs.stone != 1 or _open(gs) != ["first_stone"]:
+			return "One pebble should give one stone and the card."
+		var row: Dictionary = QuestLog.of(gs, HOST).open[0]
+		var words: String = QuestLog.step_text(row)
+		if "1 stone" not in words or "pad" not in words or row.get("prompt") != "stone_kind" or Controls.prompt(&"stone_kind") not in words:
+			return "The card needs the pad cost and switch key: " + words
+		var cell: Vector3i = _cell(gs, 0)
+		if gs.place_stone(cell, StonePieces.WALL, HOST) == "" or gs.place_stone(cell, StonePieces.next_kind(StonePieces.WALL), HOST) != "":
+			return "One stone should build a pad after switching from the wall."
+		gs.update_quests([HOST], false)
+		return "" if QuestEngine.is_done(gs, "first_stone", HOST) else "The pad must finish the card.")
+
+
 func test_only_a_stone_piece_finishes_the_stone_card() -> String:
 	return _run(func(gs: Farm, _commands: Commands) -> String:
 		gs.stone = 10

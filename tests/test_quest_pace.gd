@@ -218,8 +218,13 @@ func test_the_thirsty_probe_waits_for_a_plant_and_keeps_its_own_words() -> Strin
 		_morning(farm)
 		if farm.quest_state.has("thirsty_probe"):
 			return "Lin spoke of a turnip before anything was planted."
+		var thanks: String = QuestEngine.phone_line("npcs/lin/quests/first_calibration_done")
+		if "first seed" not in thanks or "morning" not in thanks or "The Thirsty Probe" not in thanks or thanks not in "\n".join(farm.phone_log):
+			return "Lin's thanks should explain when The Thirsty Probe comes: " + thanks
 		_count(farm, "plant_crop")
 		farm.update_quests([], false)
+		if farm.quest_state.has("thirsty_probe"):
+			return "Planting should wait for a morning offer."
 		_morning(farm)
 		if farm.quest_state["thirsty_probe"]["steps_done"] != ["kit"] or not "New quest, The Thirsty Probe. Your irrigation" in "\n".join(farm.phone_log):
 			return "Owning the kit is not having calibrated: %s" % [farm.quest_state["thirsty_probe"]]

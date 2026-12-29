@@ -399,7 +399,11 @@ func _begin_talk() -> void:
 				return
 		var problem: String = ""
 		if not GameState.talked_today(npc_id, GameState.local_player_id):
-			problem = await FarmCommands.request(&"talk_to_npc", [npc_id])
+			if npc_id == Hullabaloo.BUNTING and GameState.hullabaloo_stage == "landed":
+				# This command also records the daily hello and returns the welcome to this player.
+				_reply = await _ask_hullabaloo(npc_id)
+			else:
+				problem = await FarmCommands.request(&"talk_to_npc", [npc_id])
 		if _closing or not is_inside_tree():
 			return
 		_busy = false

@@ -166,8 +166,12 @@ func _check_sticky_catch(gs: GameStateScript) -> String:
 	gs.sentinel_out = false
 	gs.update_quests([HOST], false)
 	var words: String = QuestEngine.current_step_text(_quest(QUEST), gs.quest_state[QUEST])
-	if "MASA calls on Sentinel days" not in words or "some mornings" not in _quest(QUEST).offer_line_ahead:
+	if "MASA calls on Sentinel days" not in words:
 		return "A quiet morning should explain when to look: " + words
+	var quest: Dictionary = _quest(QUEST)
+	for offer: String in [QuestEngine.phone_line(quest.offer_line) + " " + quest.steps[0].text, quest.offer_line_ahead]:
+		if "some mornings" not in offer or "tunnels" not in offer:
+			return "Both offers should say when and where to look: " + offer
 	GameClock.elapsed_days += 1.0
 	gs.sentinel_out = true
 	if not gs.catch_species("cobalt_sentinel"):
@@ -178,7 +182,7 @@ func _check_sticky_catch(gs: GameStateScript) -> String:
 	return ""
 
 
-func test_silk_counts_only_spools_collected_and_seated_after_the_offer() -> String:
+func test_silk_counts_spools_collected_and_seated_before_the_offer() -> String:
 	return _run(1, _check_silk)
 
 
@@ -215,6 +219,32 @@ func _check_silk(gs: GameStateScript) -> String:
 	_offer(gs, QUEST)
 	if gs.quest_state[QUEST]["steps_done"] != ["collect", "seat"] or not QuestEngine.is_done(gs, QUEST):
 		return "Silk collected and seated on days 1 and 2 must count once Silk is offered."
+	return ""
+
+
+func test_silk_thanks_the_right_spider_with_two_tanks() -> String:
+	return _run(2, _sentinel_silk)
+
+
+func _sentinel_silk(gs: GameStateScript) -> String:
+	const QUEST: String = "masa_silk_in_the_uplink"
+	if not gs.catch_species("cobalt_sentinel"):
+		return "The second tank needs the Sentinel."
+	gs.enclosures["cobalt_sentinel"].molt_stage = GameStateScript.MoltStage.MOLTED
+	gs.relay_slotted = false
+	if not gs.collect_enclosure_spool("cobalt_sentinel", HOST) or not gs.slot_spool_into_relay(HOST) or not gs.has_relay_spool(&"cobalt_sentinel"):
+		return "Only the Sentinel should have supplied silk."
+	GameClock.elapsed_days = 2.0
+	_offer(gs, QUEST)
+	if gs.quest_state[QUEST]["steps_done"] != ["collect", "seat"] or not QuestEngine.is_done(gs, QUEST):
+		return "Silk from the Sentinel must count once Silk is offered."
+	var quest: Dictionary = _quest(QUEST)
+	var thanks: String = QuestEngine.phone_line(quest.rewards.phone)
+	for words: String in [QuestEngine.phone_line(quest.offer_line), quest.offer_line_ahead, quest.steps[0].text, thanks]:
+		if "Curlyhair" in words or "tarantula" not in words:
+			return "The Sentinel can supply the silk too: " + words
+	if thanks not in "\n".join(gs.phone_log):
+		return "Missing thanks for the Sentinel's silk."
 	return ""
 
 
