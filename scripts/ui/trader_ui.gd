@@ -118,7 +118,10 @@ func _ready() -> void:
 	_lines.item_selected.connect(_refresh.unbind(1))
 	_units.value_changed.connect(_refresh.unbind(1))
 	GameState.trade_changed.connect(_refresh)
+	GameState.hydro_changed.connect(_refresh)
+	GameState.cooking_changed.connect(_refresh)
 	GameState.credits_changed.connect(_refresh.unbind(1))
+	CoopSession.late_answer.connect(_late_trade)
 	hide()
 
 
@@ -204,6 +207,19 @@ func _request(action: Callable) -> void:
 	if not is_inside_tree():
 		return
 	_busy = false
+	_show_result(reply)
+
+
+func _late_trade(action: StringName, _args: Array, reply: Variant) -> void:
+	if action not in [&"trade_buy", &"trade_sell", &"trade_barter"] or not reply is String or not is_inside_tree():
+		return
+	if visible:
+		_show_result(reply)
+	else:
+		GameState.phone_message.emit("Trade done." if reply == "" else reply)
+
+
+func _show_result(reply: Variant) -> void:
 	_result.text = "Done." if reply == "" else str(reply)
 	_result.add_theme_color_override(&"font_color", ScopeTheme.TEAL if reply == "" else ScopeTheme.AMBER)
 	_refresh()

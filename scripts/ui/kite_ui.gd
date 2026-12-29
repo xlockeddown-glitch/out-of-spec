@@ -5,12 +5,13 @@ var view: View
 var host := Control.new()
 var picker: FieldPanel
 var stops: Array[Button] = []
-var pushed: Dictionary[int, int] = {}
+var pushed: Dictionary[int, bool] = {}
 var left: Button
 var right: Button
 var info: Label
 var meter: Control
 var busy: bool = false
+var launch_requested: bool = false
 var who: String
 var started: int
 var next_send: int
@@ -19,6 +20,10 @@ func _ready() -> void:
 	layer = 90
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	who = GameState.local_player_id
+	var held: Vector2 = Pads.left_stick()
+	for axis: JoyAxis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
+		if absf(held[axis]) >= DialUI.STICK_REST:
+			pushed[axis] = true
 	host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(host)
 	host.add_to_group(QuestsUI.MODAL_GROUP)
@@ -43,12 +48,10 @@ func _start(id: String) -> void:
 	if busy or view.flight != null:
 		return
 	busy = true
+	launch_requested = true
 	var reason: String = await FarmCommands.request(&"start_kite", [id])
 	busy = false
 	if not is_inside_tree():
-		# The screen closed while the rack answered: a flight that went up comes down again.
-		if reason == "" and GameState.kite_air.has(GameState.local_player_id):
-			FarmCommands.request(&"stop_kite")
 		return
 	if reason != "" or not GameState.kite_air.has(who):
 		GameState.phone_message.emit(reason)
@@ -100,6 +103,8 @@ func _draw_meter() -> void:
 		meter.draw_colored_polygon([tip, tip + back + Vector2.UP * 10, tip + back + Vector2.DOWN * 10], View.MILK)
 
 func lean() -> float:
+	if PlaytestNotes.is_typing():
+		return 0.0
 	if left.button_pressed or right.button_pressed:
 		return float(right.button_pressed) - float(left.button_pressed)
 	var move: float = Input.get_axis(&"rover_steer_left", &"rover_steer_right")
@@ -134,7 +139,7 @@ func _process(_delta: float) -> void:
 		FarmCommands.request(&"steer_kite", [roundi(f.side * 100), roundi(f.height)])
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventMouse:
+	if Controls.for_notes(event) or event is InputEventMouse:
 		return
 	get_viewport().set_input_as_handled()
 	if event.is_action_pressed(&"ui_cancel"):
@@ -142,12 +147,11 @@ func _input(event: InputEvent) -> void:
 	if view.flight != null or busy:
 		return
 	if event is InputEventJoypadMotion:
-		var last: int = pushed.get(event.axis, 0)
 		if absf(event.axis_value) < DialUI.STICK_REST:
-			pushed[event.axis] = 0
-		if absf(event.axis_value) < DialUI.STICK_PUSH or last == signf(event.axis_value):
+			pushed.erase(event.axis)
+		if absf(event.axis_value) < DialUI.STICK_PUSH or pushed.has(event.axis):
 			return
-		pushed[event.axis] = int(signf(event.axis_value))
+		pushed[event.axis] = true
 	var index: int = PadPlace.button_index(stops, get_viewport().gui_get_focus_owner())
 	if event.is_action_pressed(&"ui_accept") and index >= 0:
 		stops[index].pressed.emit()
@@ -157,5 +161,6 @@ func _input(event: InputEvent) -> void:
 func _exit_tree() -> void:
 	if is_instance_valid(view):
 		view.flight = null
-	if who == GameState.local_player_id and (GameState.kite_air.has(who) or (busy and FarmCommands.guest and left == null)):
+	# The launch can still be on its way after the wait ran out.
+	if who == GameState.local_player_id and (GameState.kite_air.has(who) or (launch_requested and FarmCommands.guest)):
 		FarmCommands.request(&"stop_kite")

@@ -132,6 +132,11 @@
       "WENDELL: Form 12 needs one signature from the next shift. Not today. You can’t sign for work you haven’t seen."
     ]
   },
+  "birthday": {
+    "aggie": "AGGIE: Back for a visit. Feels odd to walk in without punching the clock.",
+    "wendell": "WENDELL: I signed out. Now I get to sign the visitors’ book.",
+    "juniper": "JUNIPER: I went up to see the sky. It goes all the way around!"
+  },
   "daily": {
     "aggie": [
       "AGGIE: Boots. Good. You’re learning.",

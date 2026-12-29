@@ -30,7 +30,8 @@ const REPORT_WAIT_S: float = 0.3
 ## Only tests set others.
 var session: Node
 var farm: Node
-## Only tests set these two: where this screen's scene is, and what opens the farm.
+## Tests can stand in for a swap, the current scene and opening the farm.
+var switcher: Node = SceneSwitcher
 var scene_at: Callable = Callable()
 var go_to_farm: Callable = Callable()
 
@@ -104,13 +105,37 @@ func report_scene(path: String) -> void:
 	await ZonePresence.report_scene(path, get_tree(), REPORT_TRIES, REPORT_WAIT_S)
 
 
+## Cancel a crossing even if the host acknowledged the source before it started.
+func confirm_source(path: String) -> void:
+	if not ZonePresence._sending:
+		ZonePresence.forget_acknowledged()
+	report_scene(path)
+
+
+## The walk scene is shared by farm rooms and crawlspaces. Only a hatch back
+## into a rover zone puts this screen below for the recall.
+func below_for_recall() -> bool:
+	var path: String = _scene_path()
+	if path == WalkAreaScene.SCENE_PATH:
+		var area: WalkArea = WalkArea.get_area(WalkAreaScene.area_id)
+		return area != null and SceneSwitcher.is_zone_scene(area.exit_scene)
+	return SceneSwitcher.is_zone_scene(path)
+
+
+## The rescue replaces the trip back through the hatch.
+func clear_recall_return() -> void:
+	if _scene_path() == WalkAreaScene.SCENE_PATH:
+		ZoneDepth.arrive_pending = false
+		ZoneDepth.arrive_from = ""
+
+
 ## Guest: the host says the recall warns this player, or carries them out. The words
 ## and the cost are the host's; this screen only shows the warning and leaves the zone
 ## for the farm, where the host already has them in bed (the clock says so).
 func _on_recalled(step: String) -> void:
 	if step == TunnelRecall.WARN:
 		await _swap_done()
-		if ZonePresence.in_zone(_scene_path()):
+		if below_for_recall():
 			farm.phone_message.emit(TunnelRecall.text("warn_text"))
 	elif step == TunnelRecall.RESCUE:
 		_carry_out_here()
@@ -119,7 +144,8 @@ func _on_recalled(step: String) -> void:
 ## A swap in progress may be on its way into the zone, so it is waited for first.
 func _carry_out_here() -> void:
 	await _swap_done()
-	if ZonePresence.in_zone(_scene_path()):
+	if below_for_recall():
+		clear_recall_return()
 		if go_to_farm.is_valid():
 			go_to_farm.call()
 		else:
@@ -127,8 +153,8 @@ func _carry_out_here() -> void:
 
 
 func _swap_done() -> void:
-	while SceneSwitcher.is_busy():
-		await SceneSwitcher.scene_swapped
+	while switcher.is_busy():
+		await switcher.swap_finished
 
 
 func _scene_path() -> String:

@@ -402,6 +402,23 @@ func test_the_robot_works_on_while_a_look_waits() -> String:
 		return "" if gs.cal_log.back()["instrument_id"] == OTHER else "Before it would be overdue it is signed.")
 
 
+func test_the_first_overnight_card_can_stop_the_second() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		if gs.add_robot_calibrate_card(ROBOT, OTHER) != "" or gs.set_robot_card_signing(ROBOT, 1, ReviewPlan.HOW_PLAN) != "":
+			return "Could not add a second card on the review plan."
+		var today: int = GameClock.get_day_index()
+		gs.get_sensor(TARGET).cal_due_day = today
+		gs.get_sensor(OTHER).cal_due_day = today
+		var encoder: DriftingSensor = gs.get_sensor(ENCODER)
+		encoder.error = encoder.mpe * encoder._sign
+		var last_day: int = gs.robot_cards(ROBOT)[1]["last_day"]
+		var count: int = gs.cal_log.size()
+		gs._robots_before_morning(today)
+		if not gs.is_robot_holding(ROBOT) or gs.cal_log.size() != count + 1 or gs.cal_log.back()["instrument_id"] != TARGET:
+			return "The first calibration should trip the interlock and be the last one signed."
+		return "" if gs.robot_cards(ROBOT)[1]["last_day"] == last_day else "The second card lost its turn.")
+
+
 func test_an_unanswered_look_is_signed_after_two_days() -> String:
 	return _run(func(gs: GameStateScript) -> String:
 		var proposal: Dictionary = _sample(gs)

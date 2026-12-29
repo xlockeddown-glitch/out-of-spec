@@ -190,6 +190,83 @@ func test_a_new_farm_cut_short_by_an_earlier_build_loses_neither_old_one() -> St
 		return "" if problem == "" and _credits_in(EARLIER) == 20 and _credits_in(EARLIER + ".prev") == 10 else "A new farm must delete neither: %s %s" % [problem, _files().keys()])
 
 
+func test_the_farm_lock_never_takes_the_port_friends_join_on() -> String:
+	for band: int in 3:
+		for number: int in 6000:
+			var port: int = SaveGame._farm_port(band, number)
+			if port == CoopSession.DEFAULT_PORT or port < 10000 + 6000 * band or port >= 16000 + 6000 * band:
+				return "Band %d, number %d must not give port %d." % [band, number, port]
+	return ""
+
+
+func test_a_new_farm_cannot_replace_one_whose_older_farm_is_open() -> String:
+	return _on_a_shelf(func() -> String:
+		var problem: String = _start(1)
+		if problem != "":
+			return problem
+		_put_farm(EARLIER, 700, 1, 0, _seed)
+		SaveGame.farm_open = false
+		var other: Node = preload("res://scripts/autoload/SaveGame.gd").new()
+		var held: RefCounted = other._lock_farm(EARLIER)
+		var before: Dictionary = _files()
+		if held == null:
+			problem = "The other window could not open the older farm."
+		elif SaveGame.start_new(ONE) == "" or _files() != before:
+			problem = "A new farm must not move files the other window has open."
+		held = null
+		if problem == "" and SaveGame.start_new(ONE) != "":
+			problem = "Once the other window closes, the new farm must start."
+		SaveGame.farm_open = false
+		other.free()
+		return problem)
+
+
+func test_a_cut_off_new_farm_leaves_nothing_behind() -> String:
+	return _on_a_shelf(func() -> String:
+		var problem: String = _start(1)
+		if problem != "":
+			return problem
+		SaveGame.farm_open = false
+		_put_farm(ONE + ".new.tmp", 5, 1, 0, _seed)
+		if SaveGame.start_new(ONE) != "":
+			return "The new farm must start."
+		SaveGame.farm_open = false
+		for file: String in _files():
+			if ".new" in file:
+				return "%s was left beside the farm." % file
+		return "")
+
+
+func test_only_one_window_can_write_a_farm_until_it_closes() -> String:
+	return _on_a_shelf(func() -> String:
+		var problem: String = _start(2)
+		if problem != "" or SaveGame.continue_farm(ONE) != "":
+			return "The first window could not open its farm: " + problem
+		GameState.credits = 123
+		if SaveGame.write() != "":
+			return "The owner must be able to save."
+		var other: Node = preload("res://scripts/autoload/SaveGame.gd").new()
+		other.shelf = FarmShelf.new(DIR)
+		other.user_args = PackedStringArray()
+		(Engine.get_main_loop() as SceneTree).root.add_child(other)
+		var before: Dictionary = _files()
+		GameState.credits = 999
+		var refused: bool = other.continue_farm(ONE) != "" and not other.farm_open and GameState.credits == 999
+		refused = refused and other.write(ONE) != "" and other.start_new(ONE) != "" and other.remove_farm(ONE) != ""
+		if not refused or _files() != before:
+			problem = "The other window must leave the open farm and its backup alone."
+		elif other.continue_farm(TWO) != "" or GameState.credits != 200:
+			problem = "The other farm must still open."
+		SaveGame.farm_open = false
+		if problem == "" and (other.continue_farm(ONE) != "" or GameState.credits != 123 or other.write() != ""):
+			problem = "After closing, the next window must own the latest save."
+		other.free()
+		if problem == "" and SaveGame.continue_farm(ONE) != "":
+			problem = "Closing the window must release its farm."
+		SaveGame.farm_open = false
+		return problem)
+
+
 func test_two_farms_each_keep_only_their_own_day() -> String:
 	return _on_a_shelf(func() -> String:
 		if SaveGame.start_new() != "" or SaveGame.start_new() != "":
@@ -255,7 +332,8 @@ func test_a_save_that_stops_halfway_leaves_every_farm_able_to_open() -> String:
 			if SaveGame.farms().size() != 3 or SaveGame.continue_farm(path) != "" or GameState.credits != credits:
 				return "%s must open from its temporary file" % path
 			SaveGame.farm_open = false
-			DirAccess.rename_absolute(path + ".tmp", path)
+			if not FileAccess.file_exists(path) or FileAccess.file_exists(path + ".tmp"):
+				return "Continue must put the recovered file back in place."
 			# Stopped while writing: half a temporary file beside the whole save.
 			_put_text(path + ".tmp", "half")
 			if SaveGame.continue_farm(path) != "" or GameState.credits != credits or SaveGame.write() != "":

@@ -17,6 +17,7 @@ static var _bus: _Bus
 class _Bus extends RefCounted:
 	signal music_changed
 	signal cards_changed
+	signal keys_changed
 	signal phone_changed
 	var offer_phone: Node
 	signal reduced_effects_changed(enabled: bool)

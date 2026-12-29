@@ -1096,7 +1096,7 @@ func _snow_pose(age: float) -> void:
 
 func _gather_pose(play: Dictionary) -> void:
 	var cheer: bool = play.phase == "cheer"
-	var lift: bool = cheer or play.phase == "pick"
+	var lift: bool = (cheer or play.phase == "pick") and not play.find.has("egg")
 	if not is_same(_gather, play):
 		_drop_find()
 		_put_away_cup()
@@ -1125,6 +1125,15 @@ func _gather_pose(play: Dictionary) -> void:
 	var sweep: float = 0
 	if not still and play.phase in ["brush", "dig", "lucky"]:
 		sweep = sin(t * 6.6 * MinigameSettings.speed_factor(play.mode))
+	if play.find.has("egg"):
+		var twist := 0.0 if still else sin(t * 5)
+		bend = 0.0 if cheer else 1.0
+		pose_leg(1, -1.1 * bend, 0)
+		pose_upper(-0.25 * bend, Vector3(-0.53 * bend, 0, 0), Vector3.ONE)
+		pose_head(Vector3(-0.25, 0, 0.12))
+		pose_arm(0, 0.67 * bend, 0.25)
+		pose_arm(1, 2.18 if cheer else 1.18 + 0.21 * twist, 0.19, 0.42 + 0.3 * twist)
+		return
 	if play.find.has("shape") or play.find.has("knock"):
 		pose_leg(1, -1.2 * bend, 0)
 	pose_upper(0.1 * rise - 0.15 * bend, Vector3(-0.68 * bend, sweep * 0.23, 0), Vector3.ONE)

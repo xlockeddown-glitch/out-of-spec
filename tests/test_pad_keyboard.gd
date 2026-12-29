@@ -128,6 +128,55 @@ func test_picker_keyboard_writes_name_and_blocks_rows_while_open() -> String:
 	return problem
 
 
+func test_keyboard_finish_hint_keeps_the_name() -> String:
+	var before: int = Controls.last_device
+	var settled: bool = Controls.settle_text
+	Controls.last_device = Controls.Device.KEY
+	Controls.settle_text = false
+	var kb := PadKeyboard.new()
+	_root().add_child(kb)
+	var names: Array[String] = []
+	kb.finished.connect(func(value: String) -> void: names.append(value))
+	kb.open("Ada")
+	var hint: String = kb._prompt_label.text
+	# From q, wrap up to the bottom row and left to DONE.
+	for code: Key in [KEY_UP, KEY_UP, KEY_LEFT, KEY_ENTER]:
+		kb._input(_key(code))
+	_free(kb)
+	Controls.last_device = before
+	Controls.settle_text = settled
+	if "Esc: Done" in hint or "Pick DONE" not in hint:
+		return "Esc deletes a letter. The hint should point to DONE: " + hint
+	return "" if names == ["Ada"] else "Picking DONE must keep the whole name."
+
+
+func test_held_stick_waits_for_rest_on_open() -> String:
+	var before: int = Controls.last_device
+	var pads: Callable = Pads.list
+	Pads.list = func() -> Array[int]: return [0]
+	var stick := InputEventJoypadMotion.new()
+	stick.axis = JOY_AXIS_LEFT_X
+	stick.axis_value = 0.5
+	Input.parse_input_event(stick)
+	Input.flush_buffered_events()
+	var kb := PadKeyboard.new()
+	_root().add_child(kb)
+	kb.open()
+	stick.axis_value = 0.9
+	kb._input(stick)
+	var stayed: bool = kb.current_token() == "q"
+	stick.axis_value = 0.0
+	Input.parse_input_event(stick)
+	Input.flush_buffered_events()
+	stick.axis_value = 0.9
+	kb._input(stick)
+	var moved: bool = kb.current_token() == "w"
+	_free(kb)
+	Pads.list = pads
+	Controls.last_device = before
+	return "" if stayed and moved else "Only a fresh push should move from q to w."
+
+
 func test_pad_b_deletes_then_closes_when_empty() -> String:
 	var snap: Dictionary = _snapshot()
 	var picker := PickerUI.new()

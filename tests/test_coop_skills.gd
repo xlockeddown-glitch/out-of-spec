@@ -111,6 +111,34 @@ func test_the_file_keeps_a_guest_s_skills() -> String:
 	return _end("")
 
 
+func test_a_short_write_keeps_the_good_guest_profile() -> String:
+	_clear()
+	var profile: Node = ProfileScript.new()
+	profile.path = FILE
+	var mine: Dictionary = profile._all()
+	mine.skills["calibration"] = 60
+	profile._write(mine)
+	var before: PackedByteArray = FileAccess.get_file_as_bytes(FILE)
+	profile.read_back = func(path: String) -> PackedByteArray:
+		_put_file(path, "{")
+		return FileAccess.get_file_as_bytes(path)
+	mine.skills["calibration"] = 90
+	profile._write(mine)
+	var kept: bool = profile._failed and FileAccess.get_file_as_bytes(FILE) == before
+	# The good profile can also be the one left just before a rename.
+	if kept and DirAccess.rename_absolute(FILE, FILE + ".tmp") == OK:
+		profile._write(mine)
+		kept = FileAccess.file_exists(FILE) and FileAccess.get_file_as_bytes(FILE) == before
+	else:
+		kept = false
+	var card: Dictionary = profile.card()
+	profile.free()
+	_clear()
+	if not kept or card != {"key": mine.key, "skills": {"calibration": 60}}:
+		return "A short write must leave the guest's key and skills in place."
+	return ""
+
+
 func test_a_bad_file_is_set_aside() -> String:
 	var key: String = "0".repeat(32)
 	for text: String in ["", "{", "[]", "{}", '{"key":"%s"}' % key, '{"key":"x","skills":{}}', '{"key":"%s","skills":{"calibration":-1}}' % key,

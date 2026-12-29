@@ -283,7 +283,7 @@ func _check_commands(gs: GameStateScript) -> String:
 	for action: StringName in [&"plant_crop", &"harvest_crop", &"sell_harvest_to_lin", &"complete_job"]:
 		if commands._player_index(action) < 0:
 			problem = "%s must take the acting player." % action
-	if problem == "" and commands.problem(&"plant_crop", [CELL, "", gs.OFFSET_CURRENT]) + commands.problem(&"harvest_crop", [CELL]) \
+	if problem == "" and commands.problem(&"plant_crop", [CELL, "", gs.OFFSET_CURRENT, gs.seed_cost(gs.current_seed())]) + commands.problem(&"harvest_crop", [CELL]) \
 			+ commands.problem(&"sell_harvest_to_lin", []) != "":
 		problem = "The screens' calls must still be taken."
 	# A real run: the host executes a guest's sale and the guest is credited.

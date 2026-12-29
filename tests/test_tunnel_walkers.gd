@@ -176,10 +176,11 @@ func test_not_out_anywhere_else_underground() -> String:
 	state.player_places["player_1"] = [ZONE, 2]
 	if walkers.get_out("player_1", at.x, at.z) != WalkersScript.NOT_HERE:
 		return _end_with("Not out at another depth than the rover's")
-	state.player_places["player_1"] = [AquiferDepth.ZONE, 1]
+	state.player_places["player_1"] = [PolarDepth.ZONE, 1]
 	if walkers.get_out("player_1", at.x, at.z) != WalkersScript.NOT_HERE:
 		return _end_with("Not out in another zone than the rover's")
-	state.rover_zone = AquiferDepth.ZONE
+	state.player_places["player_1"] = ["made_up_zone", 1]
+	state.rover_zone = "made_up_zone"
 	if walkers.get_out("player_1", at.x, at.z) != WalkersScript.NOT_HERE:
 		return _end_with("Not out in a zone that is not walked yet")
 	state.player_places["player_1"] = [ZonePresence.DOME, 0]
@@ -435,7 +436,8 @@ func test_on_foot_below_only_the_rover_s_commands_need_boarding() -> String:
 		var reason: String = commands.execute("player_2", ask[0], ask[1])
 		if reason == "" or (reason == WalkersScript.REFUSAL) != (ask[0] == &"move_rover"):
 			return _end_with("Only driving needs boarding. %s got %s" % [ask[0], reason])
-	if commands.is_within_reach(&"remove_structure", [Vector3i.ZERO], "player_2"):
+	var remove := [Vector3i.ZERO, Vector3i.ZERO, "fence"]
+	if commands.problem(&"remove_structure", remove) != "" or commands.is_within_reach(&"remove_structure", remove, "player_2"):
 		return _end_with("A tunnel walker has no reach to a farm cell")
 	if not mine.is_in_zone("player_2") or state.rover_depth != 1 or state.rover_zone != ZONE:
 		return _end_with("A refused command changes nothing")
@@ -457,7 +459,7 @@ func test_the_tag_is_strict_and_the_protocol_is_the_same() -> String:
 	var junk: Array = [
 		"zone:%s:2x" % ZONE, "zone:%s:-1" % ZONE, "zone:%s:07" % ZONE, "zone:%s: 2" % ZONE, "zone:%s:2.0" % ZONE, "zone:%s:" % ZONE,
 		"zone:%s" % ZONE, "zone:%s:%d" % [ZONE, ZoneDepth.MAX_DEPTH + 1], "zone:%s:1:1" % ZONE, "zone:nowhere:1",
-		"zone:%s:1" % AquiferDepth.ZONE, "zone::1", "zone:", "Zone:%s:1" % ZONE, "%s:1" % ZONE, "", 7, null, [ZONE, 1],
+		"zone:%s:1" % ZonePresence.DOME, "zone::1", "zone:", "Zone:%s:1" % ZONE, "%s:1" % ZONE, "", 7, null, [ZONE, 1],
 	]
 	for bad: Variant in junk:
 		if not walkers.zone_of_tag(bad).is_empty():
@@ -505,6 +507,60 @@ func test_a_burst_cannot_cross_a_rock_wall_between_floor_cells() -> String:
 		return _end_with("Out on floor beside a wall")
 	mine._on_walked("player_2", _step(across), 3000)
 	return _end_with("" if _at(mine, "player_2") == at else "A walk cannot cross rock to another floor cell")
+
+
+func test_lost_steps_round_a_hall_block_correct_the_guest_inside_snap_range() -> String:
+	var all: Array = _pair()
+	var mine: Node = all[2]
+	var theirs: Node = all[3]
+	var who: String = "player_2"
+	var zone: String = OlympusDepth.ZONE
+	var centre: Vector3 = OlympusLook.hub_blocks(mine.farm.world_seed)[0].at
+	var at: Vector3 = centre + Vector3.LEFT * 4.5
+	var across: Vector3 = centre + Vector3.RIGHT * 4.5
+	for walkers: Node in [mine, theirs]:
+		walkers.farm.rover_zone = zone
+		walkers.farm.player_places[who] = [zone, 0]
+		walkers._put_in_zone(who, zone, 0, [at.x, 0.0, at.z, 0.0, 0.0])
+	if not mine._zone_floor(across, Walker.RADIUS_M) or at.distance_to(across) >= WalkersScript.SNAP_M:
+		return _end_with("Need a nearby landing on the far side of the block.")
+	theirs.in_zone[who].pose = [across.x, 0.0, across.z, 0.0, 0.0]
+	mine._on_walked(who, theirs.pose_of(who) + [WalkersScript.zone_tag(zone, 0)], 3000)
+	if _at(mine, who) != at:
+		return _end_with("The host allowed a straight step through the block.")
+	mine.tick(3100)
+	if not _until(func() -> bool: return theirs.is_in_zone(who) and _at(theirs, who) == at):
+		return _end_with("Even inside snap range the guest must take the refused step back.")
+	return _end_with("")
+
+
+func test_a_lost_exit_is_repeated_while_the_roster_still_shows_the_crawl() -> String:
+	var all: Array = _pair()
+	var guest: Node = all[1]
+	var mine: Node = all[2]
+	var theirs: Node = all[3]
+	var who: String = "player_2"
+	var hatch: Vector3 = LavaCrawl.hub_position()
+	var area: WalkArea = WalkArea.get_area(LavaCrawl.ID)
+	var spawn: Vector3 = area.cell_to_world(area.spawn_cell)
+	var pose: Array = [spawn.x, spawn.y, spawn.z, 0.0, 0.0]
+	for walkers: Node in [mine, theirs]:
+		_below(walkers.farm, 0, hatch + Vector3.LEFT * 20.0)
+		walkers._put_in_zone(who, ZONE, 0, _step(hatch).slice(0, 5))
+		walkers.enter_area(who, area.id, pose)
+	guest._accepted = false  # drop just the climb out
+	theirs.leave_area(who)
+	guest._accepted = true
+	theirs.back_from_hatch(who)
+	mine._on_walked(who, _step(hatch))
+	var now: int = Time.get_ticks_msec() + WalkersScript.GRACE_MS + 1
+	theirs._on_told({who: pose + [area.id]}, now)
+	if not theirs.is_in_zone(who) or _at(theirs, who) != hatch:
+		return _end_with("A stale roster put the guest back aboard.")
+	if not _until(func() -> bool: return mine.is_in_zone(who)):
+		return _end_with("The host never heard the second exit.")
+	theirs._on_told({who: _step(_at(mine, who))}, now + 100)
+	return _end_with("" if theirs.is_in_zone(who) and _at(theirs, who) == hatch else "Lost the walker on return.")
 
 
 func test_the_guest_prunes_its_own_departure_and_a_new_day() -> String:

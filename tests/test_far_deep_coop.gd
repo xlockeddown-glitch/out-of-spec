@@ -143,8 +143,15 @@ func test_far_zone_fast_travel_requires_the_same_unlock_for_host_and_guest() -> 
 			break
 		gs.zones_unlocked.append(zone)
 		guest_reply = _guest_command(guest, &"fast_travel", [zone])
-		if guest_reply != "" or gs.place_of(gid) != zone or gs.rover_zone != zone or gs.rover_depth != 0:
+		if guest_reply != "" or gs.in_transit_of(gid) != [zone, 0] or gs.rover_zone != zone or gs.rover_depth != 0:
 			problem = "The guest could not fast-travel to %s after unlocking it (%s)." % [zone, guest_reply]
+			break
+		var held := CoopSession.players.duplicate()
+		CoopSession.players.assign(host.players)
+		guest_reply = _guest_command(guest, &"report_place", [zone, 0])
+		CoopSession.players.assign(held)
+		if guest_reply != "" or gs.place_of(gid) != zone:
+			problem = "The guest could not arrive at %s (%s)." % [zone, guest_reply]
 			break
 		gs.rover_zone = ""
 		gs.player_places[gid] = [ZonePresence.DOME, 0]

@@ -41,6 +41,7 @@ var _showing_reveal: bool = false
 var _finished_summary: String = ""
 ## What _select last wrote to the short line; only that text may be re-read when the day or the books change.
 var _row_summary_shown: String = ""
+var _row_problem: String = ""
 const BRUSHED_SUMMARY: String = "Web brushed off. Nothing was adjusted."
 var _finished_text: String = ""
 var _finished_color: Color
@@ -67,6 +68,7 @@ var _limit: float = 0.0
 @onready var _chet_button := Button.new()
 ## Sends a held ice core sample from the cold box on the OIRM pod.
 @onready var _send_core_button := Button.new()
+var _core_quote: Array = []
 ## Requests the OIRM two-morning master audit (lab 52, Trusted, 3 clean audits in a row).
 @onready var _master_audit_button := Button.new()
 @onready var _larder_crate_button := Button.new()
@@ -211,6 +213,7 @@ func _ready() -> void:
 	_careful_check.add_sibling(_ask_quick_check)
 	GameState.drop_pod_changed.connect(_on_pod_or_oirm_changed.unbind(1))
 	GameState.oirm_changed.connect(_on_pod_or_oirm_changed)
+	GameState.drift_exposure_changed.connect(_refresh_reason)
 	GameState.certainty_changed.connect(_on_pod_or_oirm_changed)  # Chet's crate is out, or home.
 	GameState.lab_xp_changed.connect(_on_master_audit_state_changed)
 	GameState.credibility_changed.connect(_on_master_audit_state_changed.unbind(1))
@@ -767,7 +770,7 @@ func _on_careful_toggled(_on: bool) -> void:
 
 ## Whether ZERO / CALIBRATE opens the bench game for the instrument shown.
 func _zero_game_due(instrument_id: String) -> bool:
-	if MinigameSettings.mode() == MinigameSettings.Mode.OFF or _budget.get("refused", false):
+	if MinigameSettings.mode() == MinigameSettings.Mode.OFF or GameState.bench_problem(instrument_id, GameState.local_player_id) != "":
 		return false
 	return MinigameScore.is_due(GameState, instrument_id, GameState.local_player_id, MinigameSettings.careful())
 
@@ -949,6 +952,19 @@ func _grade_changed(record: Dictionary) -> void:
 	# A second player's answer may beat the sync that carries the winner.
 	if _pay.has_focus() or _overhaul.has_focus():
 		_instrument_option.grab_focus()
+	# Read the adjusted unit again without ending a game or replacing a finished result.
+	var index: int = _ids.find(_current_id)
+	if index >= 0 and not _calibrated and not _game_is_up():
+		_on_instrument_selected(index)
+		# A press meant for the old reading must not run a second calibration.
+		if record.get("performed_by", "") != GameState.local_player_id and record.get("traceable", false):
+			if _calibrate_button.has_focus():
+				_instrument_option.grab_focus()
+			_calibrate_button.disabled = true
+			_calibrate_button.text = "CALIBRATED"
+			_row_summary_shown = ""
+			_game_name_label.hide()
+		return
 	_show_unit_grade(GameState.get_sensor(_current_id))
 	_show_game_name()
 	_wire_focus()
@@ -1021,7 +1037,6 @@ func _select(index: int) -> void:
 			return
 	_calibrate_button.text = CALIBRATE_TEXT
 	_budget = GameState.calibration_budget(_current_id)
-	_show_game_name()
 	_limit = _budget.get("acceptance_limit", sensor.mpe)
 	for meter: BandMeter in [_found_meter, _left_meter]:
 		meter.mpe = sensor.mpe
@@ -1029,37 +1044,14 @@ func _select(index: int) -> void:
 	_mpe_label.text = "%s   MPE ±%s" % [sensor.quantity_title(), _unsigned(sensor, sensor.mpe)]
 	_standard_label.text = _reference_text(_current_id, _budget)
 	_show_chain(_current_id)
-	# What the bench would read: the unit's error seen through the standard's.
-	var standard: DriftingSensor = GameState.get_sensor(_budget.get("standard_id", ""))
-	if BenchGlitchLayer.covers(GameState, GameClock.get_day_index(), _current_id):
-		_show_webbed()
-	else:
-		_show_as_found(sensor, sensor.error - (standard.error if standard else 0.0))
+	_show_bench_reading(GameState.bench_problem(_current_id, GameState.local_player_id))
+	_show_row_record()
 	_left_value.text = "--"
 	_fit(_left_value)
 	_left_band.text = ""
 	_tint_card(_left_col, ScopeTheme.GLASS_LINE)
 	_left_meter.show_needle = false
-	_calibrate_button.disabled = false
-	_result_label.text = _last_record_text(_current_id)
-	if _glitch_layer.web_id != "":
-		_result_label.text = "%s\n%s" % [BenchGlitchLayer.WEB_TEXT, _result_label.text]
 	var standard_id: String = _budget.get("standard_id", "")
-	if GameState.at_oirm.has(standard_id):
-		_found_value.text = "--"
-		_fit(_found_value)
-		_tint_card(_found_col, ScopeTheme.GLASS_LINE)
-		_found_band.text = "STANDARD AT OIRM"
-		_found_band.add_theme_color_override("font_color", ScopeTheme.INK_MUTED)
-		_found_meter.show_needle = false
-		_calibrate_button.disabled = true
-		_result_label.text = "%s is at OIRM until day %d. %s" % [
-			GameState.instrument_name(standard_id, true), GameState.at_oirm[standard_id], _result_label.text]
-	# The Long Recal's order. Said here, so no game is played for a calibration that is refused.
-	var first: String = RecoveryChain.refusal(GameState, _current_id)
-	if first != "":
-		_calibrate_button.disabled = true
-		_result_label.text = "%s\n%s" % [first, _result_label.text]
 	_summary.text = _row_summary()
 	_row_summary_shown = _summary.text
 	_risk = _risk_text()
@@ -1069,14 +1061,46 @@ func _select(index: int) -> void:
 		_paint_result(DriftingSensor.band_color(DriftingSensor.Band.GUARDBAND))
 
 
+## Only read through a standard the bench can use. A tag can change while the row is open.
+func _show_bench_reading(problem: String) -> void:
+	_row_problem = problem
+	if problem != "" and _calibrate_button.has_focus():
+		_instrument_option.grab_focus()
+	_calibrate_button.disabled = problem != ""
+	_show_game_name()
+	if problem != "":
+		_glitch_layer.web_id = ""
+		_calibrate_button.text = CALIBRATE_TEXT
+		_found_value.text = "--"
+		_fit(_found_value)
+		_tint_card(_found_col, ScopeTheme.GLASS_LINE)
+		_found_band.text = "STANDARD AT OIRM" if GameState.at_oirm.has(_budget.get("standard_id", "")) else "NO READING"
+		_found_band.add_theme_color_override("font_color", ScopeTheme.INK_MUTED)
+		_found_meter.show_needle = false
+		_found_meter.value = 0.0
+	elif BenchGlitchLayer.covers(GameState, GameClock.get_day_index(), _current_id):
+		_show_webbed()
+	else:
+		var sensor: DriftingSensor = GameState.get_sensor(_current_id)
+		var standard: DriftingSensor = GameState.get_sensor(_budget.get("standard_id", ""))
+		_show_as_found(sensor, sensor.error - (standard.error * sensor.standard_sensitivity if standard else 0.0))
+
+
+func _show_row_record() -> void:
+	_result_label.text = _last_record_text(_current_id)
+	if _row_problem != "":
+		_result_label.text = "%s\n%s" % [_row_problem, _result_label.text]
+	elif _glitch_layer.web_id != "":
+		_result_label.text = "%s\n%s" % [BenchGlitchLayer.WEB_TEXT, _result_label.text]
+
+
 ## The one short line for a row nobody has touched yet: what is in the way, else how the last
 ## calibration went, else the next step.
 func _row_summary() -> String:
 	if _glitch_layer.web_id != "":
 		return BenchGlitchLayer.WEB_TEXT
-	var problem: String = GameState.bench_problem(_current_id, GameState.local_player_id)
-	if problem != "":
-		return problem
+	if _row_problem != "":
+		return _row_problem
 	var last: String = _last_verdict()
 	if last != "":
 		return last
@@ -1113,14 +1137,20 @@ func _record_notes() -> PackedStringArray:
 	return notes
 
 
-## Day change, tag off, a pod: re-read what stops the row, but only while the line still shows what
-## _select wrote. A finished result, a game, a waiting request or a refusal stays as it is.
+## Keep the reading and button current even when another action has taken over both lines.
 func _refresh_reason() -> void:
-	if not visible or _row_summary_shown == "" or _summary.text != _row_summary_shown or _calibrated \
-			or _game_is_up() or FarmCommands._waiting or _current_id.begins_with(JOB_PREFIX):
+	if not visible or _row_summary_shown == "" or _calibrated \
+			or _game_is_up() or FarmCommands._waiting or _waiting_for_overhaul or _current_id.begins_with(JOB_PREFIX):
 		return
-	_row_summary_shown = _row_summary()
-	_summary.text = _row_summary_shown
+	var problem: String = GameState.bench_problem(_current_id, GameState.local_player_id)
+	var changed: bool = problem != _row_problem
+	if changed:
+		_show_bench_reading(problem)
+	if _summary.text == _row_summary_shown:
+		if changed:
+			_show_row_record()
+		_row_summary_shown = _row_summary()
+		_summary.text = _row_summary_shown
 	_warn_about_standard(_budget.get("standard_id", ""))
 
 
@@ -1247,7 +1277,10 @@ func _show_send_core() -> void:
 	_send_core_button.visible = show_button
 	if not show_button:
 		return
-	_send_core_button.text = ("Send an ice core (%d held, %d deep)" % [held, deep_held]) if deep_held > 0 else ("Send an ice core (%d held)" % held)
+	_core_quote = GameState.ice_core_quote()
+	var stock: String = "%d held, %d deep" % [held, deep_held] if deep_held > 0 else "%d held" % held
+	_send_core_button.text = "Send ice core (%s)\nFee %s CR, back day %s\nNet %s CR" % [
+		stock, SP811.integer(_core_quote[0]), SP811.integer(_core_quote[1]), SP811.integer(_core_quote[2])]
 	_send_core_button.disabled = false
 
 
@@ -1353,6 +1386,7 @@ func _show_job(job: Dictionary) -> void:
 		return
 	_mpe_label.text = "%s: %s (%s)" % [job.get("customer", "?"), job.get("item", "?"), job.get("discipline", "?")]
 	var standard_id: String = GameState.job_bench_standard(job)
+	_budget["standard_id"] = standard_id
 	_standard_label.text = ("Standard: %s" % GameState.instrument_name(standard_id, true) if standard_id != ""
 		else "No standard on the bench for this job.")
 	_show_chain("")
@@ -1413,17 +1447,23 @@ static func interval_verdict(record: Dictionary) -> String:
 		return "Interval cut to the longest its drift and your driving allow." if record.has("due_distance_m") else "Interval cut to the longest its drift allows."
 	if not record["on_time"] or record["result"] != CalUncertainty.PASS:
 		return "Interval unchanged."
-	return ("Interval already at its longest for how far you drive." if record.has("due_distance_m") else "Interval already at its longest.") if record["interval_evidence"] else "Too soon after the last calibration to change the interval."
+	if not record["interval_evidence"]:
+		if record.get("half_run", false):
+			return "Interval unchanged. An earlier adjustment broke the chain."
+		return "Too soon after the last calibration to change the interval."
+	return "Interval already at its longest for how far you drive." if record.has("due_distance_m") else "Interval already at its longest."
 
 
 func _on_calibrate_pressed() -> void:
+	if _calibrate_button.disabled:
+		return
 	if _glitch_layer.web_id != "":
 		_brush_web()
 		return
 	var id: String = _current_id
 	var visit: int = _visit
 	if _current_id.begins_with(JOB_PREFIX):
-		var result: Dictionary = await FarmCommands.request(&"complete_job", [id.trim_prefix(JOB_PREFIX)])
+		var result: Dictionary = await FarmCommands.request(&"complete_job", [id.trim_prefix(JOB_PREFIX), _budget.get("standard_id", "")])
 		# The host's answer may come after another row was chosen.
 		if _visit != visit:
 			return
@@ -1431,6 +1471,7 @@ func _on_calibrate_pressed() -> void:
 			_show_refusal("", result)
 			return
 		if not result["ok"]:
+			_show_job(GameState.active_job(id.trim_prefix(JOB_PREFIX)))
 			_show_refusal("REFUSED: ", result)
 			return
 		_calibrate_button.disabled = true
@@ -1652,7 +1693,7 @@ func _on_send_core_pressed() -> void:
 	var visit: int = _visit
 	# One core per press: a double click must not send two and pay two fees.
 	_send_core_button.disabled = true
-	var sent: Dictionary = await FarmCommands.request(&"send_ice_core", [])
+	var sent: Dictionary = await FarmCommands.request(&"send_ice_core", _core_quote)
 	if _visit != visit:
 		return
 	if sent["ok"]:
@@ -1662,7 +1703,7 @@ func _on_send_core_pressed() -> void:
 		_summary.text = _result_label.text
 		_paint_result(DriftingSensor.band_color(DriftingSensor.Band.IN_BAND))
 		return
-	_send_core_button.disabled = false
+	_show_send_core()
 	_show_refusal("NOT SENT: ", sent)
 
 
@@ -1781,9 +1822,10 @@ func _last_record_text(instrument_id: String) -> String:
 	_paint_result(ScopeTheme.INK)
 	var sensor: DriftingSensor = GameState.get_sensor(instrument_id)
 	var today: int = GameClock.get_day_index()
+	var usage: String = GameState.gauge_usage_words(sensor)
 	var due: String = (sensor.overdue_words(today) if sensor.is_overdue(today)
 		else "Due %s (interval %d d%s)" % [sensor.due_words(), sensor.cal_interval_days,
-			"" if sensor.driven_words() == "" else ", " + sensor.driven_words()])
+			"" if usage == "" else ", " + usage])
 	if GameState.is_tagged(instrument_id):
 		due += "\nTagged %s. A traceable calibration takes the tag off." % TagOut.TAG
 	var record: Dictionary = GameState.last_cal_records.get(instrument_id, {})
@@ -1844,9 +1886,10 @@ func _standard_text(instrument_id: String, budget: Dictionary) -> String:
 		_unsigned_precise(sensor, budget["acceptance_limit"])]
 
 
-## Three decimals or more, so small U values don't read as 0.
+## Keep at least two significant figures even for the smallest uncertainty terms.
 func _unsigned_precise(sensor: DriftingSensor, value: float) -> String:
-	return sensor.format_value(value, maxi(3, sensor.display_decimals)).trim_prefix("+")
+	var places: int = maxi(3, 1 - floori(log(absf(value)) / log(10.0))) if value != 0.0 else 3
+	return sensor.format_value(value, places).trim_prefix("+")
 
 
 func _unsigned(sensor: DriftingSensor, value: float) -> String:

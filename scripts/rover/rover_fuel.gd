@@ -77,8 +77,8 @@ static func gauge_verb(tank: Dictionary, action: StringName) -> Dictionary:
 	return {"at": tank["at"], "action": action, "verb": verb, "rover_id": tank.rover_id}
 
 
-static func verb_buy() -> String:
-	return "Buy fuel can (%d CR)" % CAN_PRICE_CR
+static func verb_buy(price: int = CAN_PRICE_CR) -> String:
+	return "Buy fuel can (%d CR)" % price if price > 0 else "Take the free fuel can"
 
 
 static func make_can() -> ModelSlot:
@@ -249,5 +249,6 @@ func problem(row: Dictionary, fresh: bool = false) -> String:
 static func can_verb(plan: Dictionary) -> Dictionary:
 	if plan.is_empty():
 		return {}
-	var rid: String = "" if plan.args.is_empty() else plan.args[0]
+	# A buy carries the price shown, not a rover.
+	var rid: String = "" if plan.action == &"buy_fuel_can" or plan.args.is_empty() else plan.args[0]
 	return {"at": plan.at, "verb": plan.verb, "action": &"fuel_can", "plan": plan, "rover_id": rid}

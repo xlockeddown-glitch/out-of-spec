@@ -29,6 +29,8 @@ func _run(body: Callable) -> String:
 	var result: Variant = body.call(gs, commands)
 	commands.free()
 	gs.free()
+	# Forage here leaves a picking pose behind, and no frame runs to end it.
+	CoopWalkers.gathering.clear()
 	table.quests = original
 	CoopSession.players.assign(players)
 	GameClock.elapsed_days = days
@@ -108,6 +110,51 @@ func _earn(gs: Farm, _commands: Commands) -> String:
 	return ""
 
 
+func test_a_fish_in_any_dish_closes_your_first_fish() -> String:
+	return _run(_fish_pie)
+
+
+func _fish_pie(gs: Farm, _commands: Commands) -> String:
+	gs.quest_state["somethings_biting"] = {"done": 1}  # Rick has taught fishing.
+	Fishing.reel(gs, HOST, {"ok": true, "species": "tilapia", "spot": "farm_tank"}, 600)
+	if _open(gs) != ["first_fish"]:
+		return "The first fish should open its lesson, got %s" % [_open(gs)]
+	var saved: Script = Cooking.fishing_override
+	var fake := GDScript.new()
+	fake.source_code = "extends RefCounted\nstatic var held: Array = [\"tilapia\"]\nstatic func hook_ids(_p: String) -> Array:\n\treturn held\nstatic func hook_take(_p: String, _id: String) -> bool:\n\tif held.is_empty():\n\t\treturn false\n\theld.clear()\n\treturn true\n"
+	fake.reload()
+	Cooking.fishing_override = fake
+	# A pie pays cook_rare, not cook_fish: the pot itself has to count the fish.
+	gs.add_skill_xp(HOST, Cooking.SKILL, 100000000, "cook_rare")
+	gs.recipes_known.get_or_add(HOST, {})["moss_fish_pie"] = 0
+	gs.walk_collectibles["aquifer_moss"] = 1
+	for i: int in 2:
+		gs.harvest_bin.append({"crop_id": "biscuit_reed", "in_spec": true})
+	var made: Dictionary = Cooking._serve(gs, HOST, "moss_fish_pie", 500, false)
+	var left: Array[String] = Cooking.fish_ingredients(HOST)
+	Cooking.fishing_override = saved
+	gs.update_quests([HOST], false)
+	if not made.ok or not left.is_empty() or Cooking.cooked_count(gs, HOST, "moss_fish_pie") != 1:
+		return "The pie was not cooked with the fish: %s, left %s" % [made, left]
+	if gs.dishes_held.get(HOST, {}).get("moss_fish_pie", 0) != 1:
+		return "Cooking the fish must leave one pie in hand."
+	if gs.action_count("cook_fish", HOST) != 0:
+		return "Test setup: this dish must not pay cook_fish."
+	return "" if _open(gs).is_empty() else "A cooked fish left the lesson open."
+
+
+func test_a_friends_higher_tray_leaves_room_for_the_tin_lesson() -> String:
+	return _run(func(gs: Farm, _commands: Commands) -> String:
+		gs.add_skill_xp(GUEST, "hydroponics", gs.xp_for_level(8))
+		if gs.hydro_plant(1, "hydro_greens", GUEST) != "":
+			return "A friend could not plant the second tray."
+		gs.walk_collectibles.assign({"pond_cress": 1, "seed_stock": 1, "nutrient_pack": 1})
+		gs.add_skill_xp(HOST, "hydroponics", gs.xp_for_level(6))
+		gs._count_quest_action(HOST, "forage_tin")
+		gs.offer_first(HOST)
+		return "" if _open(gs) == ["first_tin"] else "The first tray is free for a spice crop.")
+
+
 func test_order_days_level_and_already_used() -> String:
 	return _run(_pace)
 
@@ -176,8 +223,31 @@ func _restore(gs: Farm, _commands: Commands) -> String:
 		return "Old finds must stay out of the log."
 	gs._count_quest_action(GUEST, "forage_stone")
 	gs.offer_first(GUEST)
-	if _open(gs, GUEST) != ["first_stone"] or gs.skip_first("first_stone", GUEST) != "":
+	if _open(gs, GUEST) != ["first_stone"]:
 		return "The new player must get their own offer."
+	var xp: int = gs.skill_xp("building", GUEST)
+	var ui := QuestsUI.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(ui)
+	var card: PanelContainer = ui._card(QuestLog.of(gs, GUEST).open[0])
+	ui._rows.add_child(card)
+	ui.show()
+	var skip: Button = ui._not_now_of(card)
+	if skip == null or not skip.is_visible_in_tree() or skip.disabled or skip.text != "Skip for good, no reward":
+		ui.free()
+		return "The skip button must be usable and warn before the press."
+	var previous: Node = FarmCommands.state
+	var path: String = QuestPin.path
+	QuestPin.path = "user://first_finds_pin.cfg"
+	FarmCommands.state = gs
+	gs.local_player_id = GUEST
+	skip.pressed.emit()
+	gs.local_player_id = HOST
+	FarmCommands.state = previous
+	ui.free()
+	QuestPin.path = path
+	QuestPin.reset()
+	if not QuestEngine.is_done(gs, "first_stone", GUEST):
+		return "Pressing Skip left the lesson open."
 	gs._count_quest_action(HOST, "forage_dew")
 	gs.quests_known.assign(QuestEngine.all_ids())
 	gs.quests_known.erase("first_dew")
@@ -186,12 +256,29 @@ func _restore(gs: Farm, _commands: Commands) -> String:
 		return "An id added in a later build must migrate too."
 	var saved: Dictionary = gs.farm_to_dict()
 	gs.player_quest_state = {}
-	gs.put_farm(saved)
+	var problem: String = gs.farm_from_dict(saved)
+	if problem != "":
+		return "Reload after skipping: " + problem
 	gs.update_quests_on_load()
 	gs.offer_first(GUEST)
-	if not _open(gs, GUEST).is_empty() or not QuestLog.of(gs, GUEST).done.is_empty() or gs.credits != money:
+	if not QuestEngine.is_done(gs, "first_stone", GUEST) or not _open(gs, GUEST).is_empty() or not QuestLog.of(gs, GUEST).done.is_empty() \
+			or gs.credits != money or gs.skill_xp("building", GUEST) != xp:
 		return "The skipped card came back, showed as paid or paid on load."
 	return ""
+
+
+func test_solo_offer_and_reward_leave_out_the_name() -> String:
+	return _run(func(gs: Farm, _commands: Commands) -> String:
+		CoopSession.players.assign([HOST])
+		var card: Dictionary = DataManager.get_record(&"quests", "first_stone", "quests")
+		gs._collect_forage("pebble_0", HOST)
+		if gs.place_stone(_cell(gs, 0), StonePieces.PAD, HOST) != "":
+			return "Could not place the stone pad."
+		gs.update_quests([HOST], false)
+		var lines: Array = gs.phone_log.filter(func(line: String) -> bool: return line.begins_with("NEW THINGS:"))
+		if lines.size() != 2 or not lines[0].begins_with("NEW THINGS: " + card.offer_line) or not lines[1].begins_with("NEW THINGS: " + card.title):
+			return "A solo offer and reward should go straight to the lesson: %s" % [lines]
+		return "")
 
 
 func test_guest_through_host() -> String:
@@ -208,6 +295,8 @@ func _guest(gs: Farm, commands: Commands) -> String:
 		gs._collect_forage("stone_0" if who == HOST else "pebble_0", who)
 	if _open(gs) != ["first_stone"] or _open(gs, GUEST) != ["first_stone"] or host_lines.size() != 2:
 		return "Each player should see only their own stone."
+	if not host_lines[1].begins_with("NEW THINGS: %s: " % CoopUI.player_name(HOST, gs)):
+		return "The host's shared offer should name the host."
 	if gs.place_stone(_cell(gs, 0), StonePieces.PAD, GUEST) != "":
 		return "The guest could not put down a stone pad."
 	var guest_xp: int = gs.skill_xp("building", GUEST)
@@ -217,6 +306,22 @@ func _guest(gs: Farm, commands: Commands) -> String:
 		return "A guest finish paid the host."
 	if host_lines.size() != 3 or not host_lines.back().contains("done") or not gs.phone_log.back().begins_with("NEW THINGS:"):
 		return "The guest's finish should be one line in the shared phone log."
+	var guest := Farm.new()
+	guest.local_player_id = GUEST
+	guest.phone_count = gs.phone_count
+	guest.phone_log.assign(gs.phone_log)
+	var guest_lines: Array[String] = []
+	guest.phone_message.connect(func(line: String) -> void:
+		if line.begins_with("NEW THINGS:"):
+			guest_lines.append(line))
+	FarmSync._show_news(guest, {"phone_count": 0}, {})
+	guest.free()
+	if guest_lines != host_lines:
+		return "The guest should hear the same pickup and reward lines."
+	var name := CoopUI.player_name(GUEST, gs)
+	for line: String in [host_lines.front(), host_lines.back()]:
+		if not line.contains(name):
+			return "The shared offer and reward should name the guest: " + line
 	gs._collect_forage("dew_0", GUEST)
 	if commands.execute(GUEST, &"skip_first", ["first_stone"]) == "" or commands.execute(GUEST, &"skip_first", ["first_dew"]) != "":
 		return "The host must accept only the sender's open card."
@@ -325,6 +430,24 @@ func _opening(gs: Farm, _commands: Commands) -> String:
 	return "" if _open(gs) == ["first_stone"] else "The card should come once the errand is done."
 
 
+func test_the_first_audit_does_not_hold_up_a_pebble_lesson() -> String:
+	var audit: Dictionary = DataManager.get_record(&"quests", "warmly_dispatch", "quests")
+	return _run(func(gs: Farm, _commands: Commands) -> String:
+		GameClock.elapsed_days = 1.0
+		DataManager._records[&"quests"].quests[&"warmly_dispatch"] = audit
+		gs.update_quests([HOST])
+		if not gs.quest_state.has("warmly_dispatch") or QuestEngine.is_done(gs, "warmly_dispatch"):
+			return "The first audit must still be ahead."
+		gs._collect_forage("pebble_0", HOST)
+		if _open(gs) != ["first_stone"] or gs.place_stone(_cell(gs, 0), StonePieces.PAD, HOST) != "":
+			return "The pebble should offer a lesson that can be done before the audit."
+		var cash: int = gs.credits
+		var xp: int = gs.skill_xp("building", HOST)
+		gs.update_quests([HOST], false)
+		gs.update_quests([HOST], false)
+		return "" if gs.credits == cash + 15 and gs.skill_xp("building", HOST) == xp + 10 else "The pebble lesson should pay once.")
+
+
 func _cell(gs: Farm, index: int) -> Vector3i:
 	var none: Dictionary[Vector2i, int] = {}
 	var no_rovers: Array[Transform3D] = []
@@ -390,6 +513,117 @@ func test_ore_and_dew_cards_need_the_means() -> String:
 		if _open(gs) != ["first_dew"]:
 			return "The sale card should start once greens can be sold."
 		return "")
+
+
+func _wait_for_pickaxe(gs: Farm, stone: int, ore: int, who: String = HOST) -> void:
+	gs.stone = stone
+	gs.crystal_ore = ore
+	gs._count_quest_action(who, "forage_ore")
+	gs.add_skill_xp(who, "fabrication", gs.xp_for_level(6))
+
+
+func test_a_seam_releases_the_pickaxe_lesson() -> String:
+	return _run(func(gs: Farm, _commands: Commands) -> String:
+		_wait_for_pickaxe(gs, 2, 1)
+		HandMining.award(gs, WalkArea.get_area(MineCrawl.ID).node_in("stone_seam"), HOST)
+		return "" if _open(gs) == ["first_ore"] else "The stone seam should offer the pickaxe right away.")
+
+
+func test_a_boulder_releases_the_pickaxe_lesson_on_the_last_hit() -> String:
+	return _run(func(gs: Farm, _commands: Commands) -> String:
+		_wait_for_pickaxe(gs, 2, 1, GUEST)
+		for _hit: int in Farm.BOULDER_HITS:
+			if not _open(gs, GUEST).is_empty():
+				return "The boulder has not broken yet."
+			gs.hit_boulder(&"RockA", GUEST)
+		return "" if _open(gs, GUEST) == ["first_ore"] else "The last hit should offer the guest the pickaxe right away.")
+
+
+func test_ore_last_from_a_quartz_seam() -> String:
+	return _run(func(gs: Farm, _commands: Commands) -> String:
+		_wait_for_pickaxe(gs, 3, 0)
+		HandMining.award(gs, WalkArea.get_area(MineCrawl.ID).node_in("quartz_seam"), HOST)
+		return "" if _open(gs) == ["first_ore"] else "The quartz seam should offer the pickaxe right away.")
+
+
+func test_ore_last_from_trade() -> String:
+	return _run(func(gs: Farm, _commands: Commands) -> String:
+		gs.add_skill_xp(HOST, "trading", gs.xp_for_level(99))
+		gs.walk_collectibles["hydro_beans"] = 4
+		_wait_for_pickaxe(gs, 3, 0)
+		if gs.trade_barter("barter_beans_ore", 4, HOST) != "":
+			return "Could not trade beans for ore."
+		return "" if _open(gs) == ["first_ore"] else "Bartered ore should offer the pickaxe right away.")
+
+
+func test_returned_stone_releases_the_pickaxe_lesson() -> String:
+	return _run(func(gs: Farm, _commands: Commands) -> String:
+		_wait_for_pickaxe(gs, 2, 1)
+		_wait_for_pickaxe(gs, 2, 1, GUEST)
+		gs.stone_pieces[Vector2i.ZERO] = StonePieces.PAD
+		if gs.place_stone(Vector3i.ZERO, StonePieces.TAKE_UP, HOST) != "" or _open(gs) != ["first_ore"] or not _open(gs, GUEST).is_empty():
+			return "Taking up a pad should offer the pickaxe to the host alone."
+		gs.stone = 2
+		gs.structures[Vector2i.ZERO] = {"kind": "fence", "rot": 0}
+		if gs.remove_structure(Vector3i.ZERO, GUEST) != "" or _open(gs, GUEST) != ["first_ore"]:
+			return "The fence refund should offer the guest the pickaxe right away."
+		return "")
+
+
+func test_a_knock_stone_releases_the_pickaxe_lesson() -> String:
+	return _run(_knock.bind("stone"))
+
+
+func test_ore_last_from_a_knock_stone() -> String:
+	return _run(_knock.bind("crystal_ore"))
+
+
+func _knock(gs: Farm, commands: Commands, good: String) -> String:
+	var count: int = 3 if good == "stone" else 1
+	if good == "stone":
+		_wait_for_pickaxe(gs, 0, 1)
+	else:
+		_wait_for_pickaxe(gs, 3, 0)
+	gs.walkers_node = CoopWalkers.get_script().new()
+	gs.add_child(gs.walkers_node)
+	gs.walkers_node.farm = gs
+	commands.walkers = gs.walkers_node
+	var day: int = GameClock.get_day_index()
+	for slot: int in count:
+		if not _open(gs).is_empty():
+			return "The pickaxe lesson started before the last find."
+		var at: Vector2 = KnockStones.place(gs, slot, day)
+		if not at.is_finite():
+			return "No knock stone at slot %d." % slot
+		gs.walkers_node.stand(HOST, Vector3(at.x, 0, at.y))
+		var turn: Dictionary = gs.knock_start(slot, day, MinigameSettings.Mode.OFF, HOST)
+		if not turn.ok:
+			return "Could not start knock stone %d." % slot
+		gs._knocking[HOST].good = good
+		gs._knocking[HOST].answer.item = 0 if good == "stone" else 7
+		if not commands.execute(HOST, &"knock_finish", [turn.ticket, 0]).ok:
+			return "Could not open knock stone %d." % slot
+	if _open(gs) != ["first_ore"]:
+		return "The last %s should offer the pickaxe right away." % good
+	var lines: Array = gs.phone_log.filter(func(line: String) -> bool: return line.begins_with("NEW THINGS:"))
+	return "" if lines.size() == 1 else "The pickaxe should have one notice."
+
+
+func test_one_pebble_points_from_the_wall_to_the_pad() -> String:
+	return _run(func(gs: Farm, _commands: Commands) -> String:
+		gs.stone = 0
+		gs._collect_forage("pebble_0", HOST)
+		if gs.stone != 1 or _open(gs) != ["first_stone"]:
+			return "One pebble should give one stone and the card."
+		var row: Dictionary = QuestLog.of(gs, HOST).open[0]
+		var words: String = QuestLog.step_text(row)
+		if "1 stone" not in words or "pad" not in words or row.get("prompt") != "stone_kind" or Controls.prompt(&"stone_kind") not in words:
+			return "The card needs the pad cost and switch key: " + words
+		var cell: Vector3i = _cell(gs, 0)
+		if gs.place_stone(cell, StonePieces.WALL, HOST) == "" or gs.place_stone(cell, StonePieces.next_kind(StonePieces.WALL), HOST) != "":
+			return "One stone should build a pad after switching from the wall."
+		gs.update_quests([HOST], false)
+		return "" if QuestEngine.is_done(gs, "first_stone", HOST) else "The pad must finish the card.")
 
 
 func test_only_a_stone_piece_finishes_the_stone_card() -> String:

@@ -189,12 +189,14 @@ func _on_changed() -> void:
 	_changed = visible
 
 
-func _refresh() -> void:
+func _refresh(focus_row: String = "") -> void:
 	_changed = false
 	refreshes += 1
 	# The row that has focus may be freed: remember which it is.
 	var focused: Control = get_viewport().gui_get_focus_owner() if is_inside_tree() else null
 	var was: String = str(focused.get_meta(&"row", "")) if focused != null and focused.get_parent() == _rows else ""
+	if focus_row != "":
+		was = focus_row
 	_build_rows()
 	if was == "" or not visible:
 		return
@@ -226,12 +228,12 @@ func _build_rows() -> void:
 		var skill: String = str(row["skill"])
 		var asked: bool = skill == _asked and row["problem"] == ""
 		wanted.append({ "row": "skill " + skill, "text": confirm_text(row) if asked else choice_text(row), "off": row["problem"] != "",
-			"act": _spend.bind(_picked, skill) if asked else _ask.bind(skill), "asked": asked })
+			"act": _spend.bind(_picked, skill) if asked else _ask.bind(skill) })
 	_show_rows(wanted)
 
 
-## A dictionary for each row: "row" (its name), "text", and for a button "act", with "off" and
-## "asked" if they are so. The same rows as before stay, with new words; else all are built again.
+## A dictionary for each row: "row" (its name), "text", and for a button "act" and "off".
+## The same rows as before stay, with new words; else all are built again.
 func _show_rows(wanted: Array[Dictionary]) -> void:
 	var same: bool = wanted.size() == _rows.get_child_count()
 	for i: int in wanted.size():
@@ -253,8 +255,6 @@ func _show_rows(wanted: Array[Dictionary]) -> void:
 		if row is Button:
 			(row as Button).disabled = spec.get("off", false)
 			row.set_meta(&"act", spec["act"])
-			if spec.get("asked", false) and visible:
-				row.grab_focus()
 
 
 ## A row's button does what the row says now.
@@ -273,7 +273,7 @@ func _pick(certificate_id: String) -> void:
 func _ask(skill_id: String) -> void:
 	_asked = skill_id
 	_note.text = "Click again to spend it there. A spent certificate can't be taken back."
-	_refresh()
+	_refresh("skill " + skill_id)
 
 
 func _spend(certificate_id: String, skill_id: String) -> void:

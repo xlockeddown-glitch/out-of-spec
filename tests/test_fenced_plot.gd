@@ -53,7 +53,7 @@ func _limits(farm: Farm, commands: Node) -> String:
 		var before: Dictionary = farm.action_counts.duplicate(true)
 		var lines: Array = farm.phone_log.duplicate()
 		for seed_id: String in [REED, ElevatorLasts.CROP]:
-			if farm.plant_crop(OUT, seed_id) != resting or commands.execute("player_2", &"plant_crop", [OUT, seed_id, 0]) != resting:
+			if farm.plant_crop(OUT, seed_id) != resting or commands.execute("player_2", &"plant_crop", [OUT, seed_id, 0, farm.seed_cost(seed_id)]) != resting:
 				return "A resting spot accepted a seed or gave the wrong words."
 		if farm.credits != money or farm.elevator_state.seeds != 1 or before != farm.action_counts or farm.plantings.has(OUT) or lines != farm.phone_log:
 			return "A refusal spent money, seed or advance, or paid XP."

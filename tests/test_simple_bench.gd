@@ -85,6 +85,26 @@ func test_as_found_risk_is_visible_with_details_closed() -> String:
 	return problem
 
 
+func test_another_players_calibration_updates_the_open_reading() -> String:
+	return await _at(func(bench: CalBenchUI) -> String:
+		var sensor: DriftingSensor = GameState.get_sensor(HYGRO)
+		var standard: DriftingSensor = GameState.get_sensor(Glitch.CHAMBER)
+		standard.error = 0.0
+		sensor.error = 25.0
+		bench.open(HYGRO)
+		var before: String = bench._found_value.text
+		bench._calibrate_button.grab_focus()
+		var record: Dictionary = GameState.calibrate(HYGRO, "player_2")
+		var now: float = sensor.error - standard.error
+		if not record.has("as_left") or bench._found_value.text == before or bench._found_value.text != sensor.format_value(now) \
+				or not is_equal_approx(bench._found_meter.value, now):
+			return "The open bench kept the old reading after another player adjusted it."
+		if not bench._calibrate_button.disabled or not bench._instrument_option.has_focus():
+			return "The old button could run another calibration."
+		bench._on_row_picked(bench._ids.find(HYGRO))
+		return "" if not bench._calibrate_button.disabled else "Picking the unit again should start a new check.")
+
+
 func test_guest_refusal_reason_is_visible_with_details_closed() -> String:
 	return await _at(func(bench: CalBenchUI) -> String:
 		FarmCommands.guest = true
@@ -223,8 +243,8 @@ func test_details_advertises_new_services_and_moves_focus_before_hiding() -> Str
 		return "" if bench._details_button.has_focus() else "Focus was left in DETAILS.")
 
 
-func _job() -> String:
-	var job: Dictionary = preload("res://tests/test_jobs.gd").new()._template(GameState, "lin_soil_probe")
+func _job(template: String = "lin_soil_probe") -> String:
+	var job: Dictionary = preload("res://tests/test_jobs.gd").new()._template(GameState, template)
 	job.merge({"job_id": "J1", "due_day": Glitch.DAY + 1}, true)
 	GameState.active_jobs.append(job)
 	return CalBenchUI.JOB_PREFIX + "J1"
@@ -431,6 +451,20 @@ func test_simple_line_follows_the_result_and_the_full_text_agrees() -> String:
 		return "")
 
 
+func test_the_bench_sends_the_standard_it_showed_before_the_tag() -> String:
+	return await _at(func(bench: CalBenchUI) -> String:
+		bench.open(_job("kestrel_tire_gauge"))
+		var job: Dictionary = GameState.active_job("J1")
+		var shown: String = GameState.job_bench_standard(job)
+		if GameState.set_tag_out(shown, true) != "" or GameState.job_bench_standard(job) == "":
+			return "The pressure job needs a second standard after the tag."
+		await bench._on_calibrate_pressed()
+		if GameState.active_job("J1").is_empty() or not bench._summary.text.contains("standard changed"):
+			return "The bench did not warn about the replacement: " + bench._summary.text
+		var next: String = GameState.job_bench_standard(job)
+		return "" if GameState.instrument_name(next, true) in bench._standard_label.text else "The job still shows the tagged standard.")
+
+
 func test_job_done_and_sent_to_oirm_say_the_same_in_both_texts() -> String:
 	return await _at(func(bench: CalBenchUI) -> String:
 		bench.open(_job())
@@ -461,6 +495,64 @@ func test_web_brushed_says_so_without_hiding_a_refusal() -> String:
 		return "" if reason != "" and bench._summary.text == reason else "A refusal was overwritten: " + bench._summary.text)
 
 
+func test_a_tagged_chamber_blocks_the_first_reading_and_game_until_lifted() -> String:
+	return await _at(func(bench: CalBenchUI) -> String:
+		GameState.cal_log.clear()
+		MinigameSettings.set_mode(MinigameSettings.Mode.STANDARD)
+		if not bench._zero_game_due(HYGRO) or GameState.set_tag_out(Glitch.CHAMBER, true) != "":
+			return "Needs a first check and a tagged chamber."
+		bench.open(HYGRO)
+		if not bench._calibrate_button.disabled or bench._zero_game_due(HYGRO) or bench._game_name_label.visible:
+			return "A blocked row still offers a calibration or a game."
+		if bench._found_value.text != "--" or bench._found_meter.show_needle or not bench._summary.text.contains(TagOut.TAG):
+			return "Show the tag instead of a reading: " + bench._summary.text
+		bench._calibrate_button.pressed.emit()
+		if bench._game_is_up() or not GameState.cal_log.is_empty():
+			return "A blocked press started the game or calibrated the unit."
+		GameState.set_tag_out(Glitch.CHAMBER, false)
+		if bench._calibrate_button.disabled or not bench._zero_game_due(HYGRO) or not bench._found_meter.show_needle:
+			return "Lifting the tag should restore the open row and first game."
+		return "")
+
+
+func test_lifting_a_tag_restores_the_reading_and_keeps_the_ice_core_result() -> String:
+	return await _at(func(bench: CalBenchUI) -> String:
+		GameState.ice_cores_held = 1
+		GameState.lab_xp = GameState.xp_for_level(GameState.lab_gate_level("oirm_account"))
+		GameState.credits = GameState.ice_core_oirm_fee()
+		GameState.set_tag_out(Glitch.CHAMBER, true)
+		bench.open(HYGRO)
+		if not bench._calibrate_button.disabled or bench._found_value.text != "--":
+			return "The tagged chamber should block the reading."
+		await bench._on_send_core_pressed()
+		var sent: String = bench._summary.text
+		if not sent.begins_with("ICE CORE SENT") or bench._result_label.text != sent:
+			return "Needs a sent core: " + sent
+		GameState.set_tag_out(Glitch.CHAMBER, false)
+		if bench._calibrate_button.disabled or bench._found_value.text == "--" or not bench._found_meter.show_needle:
+			return "Lifting the tag did not restore calibration and the reading."
+		return "" if bench._summary.text == sent and bench._result_label.text == sent else "The ice core result was lost.")
+
+
+func test_guest_clock_blocks_and_restores_the_reading_without_erasing_a_refusal() -> String:
+	return await _at(func(bench: CalBenchUI) -> String:
+		FarmCommands.guest = true
+		var waits: bool = GameClock.morning_waits
+		GameClock.morning_waits = true
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(Glitch.DAY, 5.9)
+		GameClock.guest_time_shown.emit()
+		var blocked: bool = bench._calibrate_button.disabled and bench._found_value.text == "--" \
+			and bench._summary.text == GameState.NO_TIME_TONIGHT
+		bench._show_refusal("NOT BOOKED: ", {"reason": "Already booked."})
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(Glitch.DAY + 1, 6.0)
+		GameClock.guest_time_shown.emit()
+		GameClock.morning_waits = waits
+		if not blocked or bench._calibrate_button.disabled or not bench._found_meter.show_needle:
+			return "The guest bench should reopen at 06:00."
+		return "" if bench._summary.text == "NOT BOOKED: Already booked." and bench._result_label.text == bench._summary.text \
+			else "The morning erased the refusal.")
+
+
 func test_the_line_is_read_again_when_the_reason_clears_and_never_over_a_result() -> String:
 	return await _at(func(bench: CalBenchUI) -> String:
 		GameState.set_tag_out(Glitch.CHAMBER, true)
@@ -485,25 +577,27 @@ func test_the_line_is_read_again_when_the_reason_clears_and_never_over_a_result(
 			return "Day change: %s then %s" % [late, bench._summary.text]
 		# A game, a waiting request and a finished result keep their text.
 		bench.open(HYGRO)
-		GameState.set_tag_out(Glitch.CHAMBER, true)
 		bench._fixed_game.show()
 		var shown: String = bench._summary.text
+		GameState.set_tag_out(Glitch.CHAMBER, true)
 		GameState.oirm_changed.emit()
 		bench._fixed_game.hide()
 		if bench._summary.text != shown:
 			return "A game's line was replaced."
+		GameState.set_tag_out(Glitch.CHAMBER, false)
 		FarmCommands.guest = true
 		FarmCommands.remote = func(_action: StringName, _args: Array) -> Dictionary:
 			await host_reply
 			return {"refused": true, "reason": "Host answer."}
 		bench._calibrate_button.pressed.emit()
-		GameState.tagged_instruments.erase(Glitch.CHAMBER)
+		GameState.tagged_instruments.append(Glitch.CHAMBER)
 		GameState.oirm_changed.emit()
 		var waiting_kept: bool = bench._summary.text == shown
 		host_reply.emit()
 		if not waiting_kept or not bench._summary.text.contains("Host answer."):
 			return "A waiting request's line was replaced: " + bench._summary.text
 		FarmCommands.guest = false
+		GameState.set_tag_out(Glitch.CHAMBER, false)
 		bench.open(HYGRO)
 		await bench._on_calibrate_pressed()
 		var done: String = bench._summary.text
@@ -634,3 +728,32 @@ func test_settings_survive_a_failed_save_and_a_stored_value_of_the_wrong_type() 
 			if bench._details.visible != GameState.has_oirm_account():
 				return "A stored %s changed the opening view." % [stored]
 		return "")
+
+
+func test_preview_converts_the_reference_error_to_the_units_quantity() -> String:
+	return await _at(func(bench: CalBenchUI) -> String:
+		var id: String = "terrarium_thermometer"
+		GameState.get_sensor("field_meter_dc").error = 0.01
+		GameState.get_sensor(id).error = 0.2
+		bench.open(id)
+		var preview: float = bench._found_meter.value
+		var record: Dictionary = GameState.calibrate(id)
+		if not is_equal_approx(preview, 0.15) or not is_equal_approx(preview, record["as_found"]):
+			return "The preview %s disagrees with the reading %s." % [preview, record]
+		return "")
+
+
+func test_small_budget_terms_keep_significant_figures() -> String:
+	return await _at(func(bench: CalBenchUI) -> String:
+		var budget: Dictionary = { "k": 2, "u_spec": 0.0000042, "u_cert": 0.00012, "u_res": 0.0, "u_op": 0.0 }
+		var line: String = bench._budget_text(HYGRO, budget)
+		if not line.contains(SP811.number(0.0000042, 7)) or not line.contains(SP811.number(0.00012, 5)):
+			return "The small terms lost their digits: " + line
+		return "")
+
+
+func test_an_adjustment_is_not_an_early_pass() -> String:
+	var record: Dictionary = { "previous_interval_days": 5, "interval_days": 5, "on_time": true,
+		"result": CalUncertainty.PASS, "interval_evidence": false, "half_run": true }
+	var verdict: String = CalBenchUI.interval_verdict(record)
+	return "" if verdict.contains("adjustment") and not verdict.contains("Too soon") else verdict

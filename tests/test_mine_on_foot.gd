@@ -445,6 +445,136 @@ func test_a_late_joiner_leaves_nobody_on_foot_alone() -> String:
 	return _end_with("")
 
 
+func test_seams_pay_once_at_each_depth_and_count_for_bram() -> String:
+	var walkers: Node = _walkers(_session())
+	var farm: Node = walkers.farm
+	var who: String = "player_1"
+	var day: int = GameClock.get_day_index()
+	farm.lab_xp = farm.xp_for_level(24)
+	farm.lifts_repaired[ZONE] = [3]
+	farm.add_skill_xp(who, "hand_mining", farm.xp_for_level(61))
+	farm.tools.crystal_pickaxe = 1
+	farm.update_quests()
+	QuestEngine.accept_offer(farm, BuiltWheels.ore_run(), who)
+	var mined: int = 0
+	for depth: int in range(1, 7):
+		_below(farm, depth, ZoneDepth.start_transform().origin)
+		var layout: Dictionary = MineDepth.layout(farm.world_seed, depth, day)
+		var seams: Array[Dictionary] = HandMining.zone_seams(ZONE, farm.world_seed, depth, day)
+		for index: int in seams.size():
+			var seam: Dictionary = seams[index]
+			var at: Vector3 = TunnelRock.at_in(layout.grid, seam.cell)
+			_stand(walkers, at, at + FAR)
+			var stone: int = farm.stone
+			var ore: int = farm.crystal_ore
+			var xp: int = farm.skill_xp("hand_mining", who)
+			var source: int = farm.action_count(seam.node.source, who)
+			var reply: String = farm.take_find(seam.id, day, who)
+			if reply != "" or farm.take_find(seam.id, day, who) == "":
+				return _end_with("Expected one payout for %s. %s" % [seam.id, reply])
+			mined += 1
+			var pieces: int = 2 if index < 2 else [0, 3, 1, 1, 3, 4, 6][depth]
+			var gain: int = 25 if index < 2 else [0, 40, 99, 99, 389, 1534, 6051][depth]
+			var rock: bool = index < 2 or depth == 1
+			if farm.stone != stone + (pieces if rock else 0) or farm.crystal_ore != ore + (0 if rock else pieces):
+				return _end_with("Wrong stock for " + seam.id)
+			if farm.skill_xp("hand_mining", who) != xp + gain or farm.action_count(seam.node.source, who) != source + 1:
+				return _end_with("Wrong hand mining progress for " + seam.id)
+			if farm.action_count("mine_fissure", who) != mined or BuiltWheels.count(farm, who, "finds") != 2 * mined:
+				return _end_with("Wrong wheel counts for " + seam.id)
+			if mined == 2 and not farm.mine_gate_open:
+				return _end_with("Two seams should open Bram's gate")
+			if mined == 5 and not QuestEngine.is_done(farm, "brams_ore_run", who):
+				return _end_with("Five seams should finish Bram's Ore Run")
+	return _end_with("" if mined == 18 else "Missing deposits")
+
+
+func test_seam_requires_the_walker_here_today_with_a_pick() -> String:
+	var walkers: Node = _walkers(_session())
+	var farm: Node = walkers.farm
+	var day: int = GameClock.get_day_index()
+	var who: String = "player_1"
+	var seams: Array[Dictionary] = HandMining.zone_seams(ZONE, farm.world_seed, 2, day)
+	var grid: PackedStringArray = MineDepth.layout(farm.world_seed, 2, day).grid
+	var at: Vector3 = TunnelRock.at_in(grid, seams[0].cell)
+	_below(farm, 2, at)
+	if farm.take_find(seams[0].id, day, who) == "":
+		return _end_with("The tractor mined a seam")
+	_stand(walkers, at + FAR, at)
+	if farm.take_find(seams[0].id, day, who) == "":
+		return _end_with("A distant walker used the tractor's reach")
+	_stand(walkers, at, at + FAR)
+	if farm.take_find(seams[0].id, day - 1, who) == "" or farm.take_find("d1_seam0", day, who) == "" or farm.take_find("d2_seam3", day, who) == "":
+		return _end_with("Wrong floor accepted")
+	farm.bad_air_until[who] = GameClock.elapsed_days + 0.01
+	if "breath" not in farm.take_find(seams[0].id, day, who):
+		return _end_with("Bad air lockout missed a seam")
+	farm.bad_air_until.clear()
+	_stand(walkers, TunnelRock.at_in(grid, seams[2].cell), at)
+	if "Hand Mining 16" not in farm.take_find(seams[2].id, day, who):
+		return _end_with("Quartz needs Hand Mining 16")
+	farm.add_skill_xp(who, "hand_mining", farm.xp_for_level(16))
+	if "pickaxe" not in farm.take_find(seams[2].id, day, who).to_lower():
+		return _end_with("Quartz needs a pickaxe")
+	for area: String in [MineCrawl.ID, VentMaze.ID]:
+		walkers.enter_area(who, area)
+		if farm.take_find(seams[0].id, day, who) == "":
+			return _end_with("Mined from " + area)
+	return _end_with("" if farm.finds_taken.is_empty() else "A refusal took a seam")
+
+
+func test_guest_seam_beside_the_tractor_and_two_requests() -> String:
+	var host: Node = _host()
+	var walkers: Node = _walkers(host)
+	host.commands.walkers = walkers
+	var guest: Node = _guest(host)
+	var farm: Node = walkers.farm
+	var day: int = GameClock.get_day_index()
+	var grid: PackedStringArray = MineDepth.layout(farm.world_seed, 1, day).grid
+	var seams: Array[Dictionary] = HandMining.zone_seams(ZONE, farm.world_seed, 1, day)
+	var before: int = farm.stone
+	_below(farm, 1, ZoneDepth.start_transform().origin)
+	for index: int in 2:
+		var at: Vector3 = TunnelRock.at_in(grid, seams[index].cell)
+		_stand(walkers, at, at + Vector3.RIGHT * 2.0, "player_2")
+		var args: Array = [seams[index].id, day]
+		var got: Array = _request(guest, &"take_find", args)
+		var local: String = "aboard"
+		if index == 1:
+			_stand(walkers, at, at + FAR)
+			local = host.commands.execute("player_1", &"take_find", args)
+		if not _until(func() -> bool: return not got.is_empty()) or (got[0] == "") == (local == ""):
+			return _end_with("Exactly one player should get the seam. %s / %s" % [got, local])
+		if farm.stone != before + 2 * (index + 1) or farm.action_count("mine_fissure", "player_2") < 1:
+			return _end_with("Guest stock or credit missing")
+	return _end_with("")
+
+
+func test_mined_seam_survives_loading_and_other_zones_stay_strict() -> String:
+	var walkers: Node = _walkers(_session())
+	var farm: Node = walkers.farm
+	var day: int = GameClock.get_day_index()
+	var old: Dictionary = farm.farm_to_dict().duplicate(true)
+	var seam: Dictionary = HandMining.zone_seams(ZONE, farm.world_seed, 1, day)[0]
+	var at: Vector3 = TunnelRock.at_in(MineDepth.layout(farm.world_seed, 1, day).grid, seam.cell)
+	farm.rover_lent = true
+	farm.mine_gate_open = true
+	_below(farm, 1, at)
+	_stand(walkers, at, at)
+	if farm.take_find(seam.id, day, "player_1") != "":
+		return _end_with("Could not mine before saving")
+	var loaded: Node = _session().commands.state
+	var problem: String = loaded.farm_from_dict(farm.farm_to_dict())
+	if problem != "" or seam.id not in ZoneDepth.taken_today(loaded.finds_taken, ZONE, day):
+		return _end_with("Lost a mined seam on load. " + problem)
+	if loaded.farm_from_dict(old) != "" or not loaded.finds_taken.is_empty():
+		return _end_with("Old save without seams did not load cleanly")
+	for pair: Array in [[AquiferDepth.ZONE, seam.id], [ZONE, "d7_seam0"], [ZONE, "d1_seam3"]]:
+		if ZoneDepth.taken_problem(ZoneDepth.with_taken({}, pair[0], day, pair[1])) == "":
+			return _end_with("Accepted an invalid seam %s" % [pair])
+	return _end_with("")
+
+
 # --- Every walker action goes through the host's rules (review round) -------------------
 
 ## The fixture a job needs, rebuilt each time it is called, or {} if the world has none. `name` is
@@ -489,6 +619,9 @@ func _prepare(state: Node, name: String) -> Dictionary:
 						state.world_seed = world
 						return { "args": [str(one["id"]), day], "spot": TunnelRock.at_in(today["grid"], one["cell"]), "depth": 1, "kind": str(one["kind"]), "action": &"take_find" if name == "take_case" else StringName(name) }
 			return {}
+		"mine_seam":
+			var seam: Dictionary = HandMining.zone_seams(ZONE, state.world_seed, 1, day)[0]
+			return { "args": [seam["id"], day], "spot": TunnelRock.at_in(MineDepth.layout(state.world_seed, 1, day)["grid"], seam["cell"]), "depth": 1, "action": &"take_find" }
 		"repair_lift":
 			return { "args": [], "spot": ZoneDepth.lift_position(ZoneDepth.LIFT_EVERY), "depth": ZoneDepth.LIFT_EVERY }
 		"use_lift":
@@ -508,7 +641,7 @@ func _prepare(state: Node, name: String) -> Dictionary:
 ## The actions the mine lets a walker do; each must be a name in CoopWalkers.ZONE_ACTIONS.
 const JOBS: Array[String] = [
 	"buy_mine_props", "buy_mine_fan", "shore_room", "clear_bad_air", "make_charge_safe", "take_find",
-	"take_find_result", "take_case", "repair_lift", "use_lift", "change_depth", "buy_camp_supplies", "set_rover_lights",
+	"take_find_result", "take_case", "mine_seam", "repair_lift", "use_lift", "change_depth", "buy_camp_supplies", "set_rover_lights",
 ]
 
 
@@ -529,7 +662,7 @@ func _is_reach_refusal(text: String) -> bool:
 func _numbers(state: Node, walkers: Node, who: String) -> String:
 	return var_to_str([state.credits, state.crystal_ore, state.mine_props, state.mine_fans, state.camp_supplies,
 		state.rover_depth, state.finds_taken, state.rooms_shored, state.air_cleared, state.charges_safe,
-		state.lifts_repaired, walkers.suit_lamps.get(who, null)])
+		state.lifts_repaired, walkers.suit_lamps.get(who, null), state.stone, state.action_count("mine_fissure", who)])
 
 
 ## "" if the job really happened after an allowed ask: its own state change, by name.
@@ -550,6 +683,8 @@ func _happened(state: Node, walkers: Node, name: String, job: Dictionary, reply:
 		"clear_bad_air":
 			if MineDepth.air_cleared_today(state.air_cleared, day, depth).size() != 1:
 				return "the bad air is still there"
+			if state.mine_fans != before["fans"] - MineDepth.FANS_PER_POCKET:
+				return "fans %d -> %d" % [before["fans"], state.mine_fans]
 		"make_charge_safe":
 			if MineDepth.charges_safe_today(state.charges_safe, day, depth).size() != 1:
 				return "the charge is not safe"
@@ -567,6 +702,11 @@ func _happened(state: Node, walkers: Node, name: String, job: Dictionary, reply:
 					return "the find paid nothing like %s" % str(pay)
 			elif text != "" and not MineDepth.is_case_fallback_reply(text):
 				return "text %s" % text
+		"mine_seam":
+			if ZoneDepth.taken_today(state.finds_taken, MineDepth.ZONE, day) != [job["args"][0]]:
+				return "the seam was not emptied"
+			if state.stone != before["stone"] + 2 or state.action_count("mine_fissure", who) != before["mined"] + 1:
+				return "stone %d -> %d, mined %d -> %d" % [before["stone"], state.stone, before["mined"], state.action_count("mine_fissure", who)]
 		"repair_lift":
 			var cost: Vector2i = ZoneDepth.lift_cost(depth)
 			if not state.is_lift_repaired(MineDepth.ZONE, depth) or state.credits != before["credits"] - cost.x or state.crystal_ore != before["ore"] - cost.y:
@@ -623,7 +763,8 @@ func _every_job_through_the_host(who: String) -> String:
 		_below(state, job["depth"], spot)
 		_stand(walkers, spot, spot + Vector3(40.0, 0.0, 0.0), who)
 		walkers.suit_lamps.erase(who)
-		var before: Dictionary = { "credits": state.credits, "ore": state.crystal_ore, "props": state.mine_props, "fans": state.mine_fans, "camp": state.camp_supplies }
+		var before: Dictionary = { "credits": state.credits, "ore": state.crystal_ore, "props": state.mine_props, "fans": state.mine_fans, "camp": state.camp_supplies,
+			"stone": state.stone, "mined": state.action_count("mine_fissure", who) }
 		var reply: Variant = host.commands.execute(who, action, job["args"])
 		var text: String = _reply_text(reply)
 		if text == WalkersScript.REFUSAL or text.begins_with("On foot"):
@@ -644,6 +785,28 @@ func test_every_mine_action_goes_through_the_host_for_a_guest_on_foot() -> Strin
 
 
 # --- A guest's hatch walk, through the real pose ---------------------------------------
+
+## The gate is for the rover: a walker at it is told so by the host too, in the screen's words,
+## and stays in the mine. Seated on the same pad, the same player drives out.
+func test_only_a_seated_player_leaves_by_the_gate() -> String:
+	var why: Array[String] = []
+	for who: String in ["player_1", "player_2"]:
+		var host: Node = _host()
+		var walkers: Node = _walkers(host)
+		_guest(host)
+		var state: Node = walkers.farm
+		state.rover_lent = false
+		_below(state, 0, GameState.TUNNEL_EXIT)
+		_stand(walkers, GameState.TUNNEL_EXIT, GameState.TUNNEL_EXIT, who)
+		var said: Variant = host.commands.execute(who, &"leave_zone", [])
+		if said != WalkersScript.REFUSAL or state.place_of(who) != ZONE or not walkers.is_in_zone(who, ZONE):
+			why.append("%s on foot: '%s', now in %s" % [who, said, state.place_of(who)])
+		walkers.in_zone.erase(who)
+		said = host.commands.execute(who, &"leave_zone", [])
+		if said != "" or state.place_of(who) != ZonePresence.DOME:
+			why.append("%s seated: '%s', now in %s" % [who, said, state.place_of(who)])
+	return _end_with("; ".join(why))
+
 
 func test_a_guest_goes_in_and_out_of_each_hatch_by_the_pose_they_send() -> String:
 	var host: Node = _host()
@@ -729,3 +892,52 @@ func test_a_walker_in_a_hatch_room_is_not_stranded_when_a_friend_drives_out() ->
 
 func test_a_walker_in_a_hatch_room_is_not_stranded_when_a_friend_changes_level() -> String:
 	return await _friend_moves_the_rover("change level")
+
+
+## The host mines one seam before a friend joins and one after; the friend leaves and comes back.
+func test_a_late_friend_and_a_returning_one_see_what_is_mined() -> String:
+	var elapsed: float = GameClock.elapsed_days
+	var open: bool = SaveGame.farm_open
+	var host: Node = _host()
+	var walkers: Node = _walkers(host)
+	host.commands.walkers = walkers
+	var farm: Node = walkers.farm
+	var day: int = GameClock.get_day_index()
+	var grid: PackedStringArray = MineDepth.layout(farm.world_seed, 1, day).grid
+	var seams: Array[Dictionary] = HandMining.zone_seams(ZONE, farm.world_seed, 1, day)
+	var syncs: Array[Node] = [preload("res://scripts/autoload/CoopSync.gd").new()]
+	syncs[0].start(host, farm)
+	var problem: String = ""
+	FarmCommands.guest = true
+	for index: int in 2:
+		farm.rover_zone = ZONE
+		farm.rover_depth = 1
+		farm.player_places["player_1"] = [ZONE, 1]
+		var at: Vector3 = TunnelRock.at_in(grid, seams[index].cell)
+		_stand(walkers, at, at + FAR)
+		var reply: String = host.commands.execute("player_1", &"take_find", [seams[index].id, day])
+		var guest: Node = _session()
+		var sync: Node = preload("res://scripts/autoload/CoopSync.gd").new()
+		sync.start(guest, guest.commands.state)
+		syncs.append(sync)
+		var ready: Array = []
+		sync.farm_ready.connect(ready.append.bind(true))
+		guest.join(LOCAL, host.port())
+		var came: bool = _until(func() -> bool: return not ready.is_empty())
+		var seen: Array = ZoneDepth.taken_today(guest.commands.state.finds_taken, ZONE, day)
+		if reply != "" or not came or seen.size() != index + 1 or seams[index].id not in seen:
+			problem = "Join %d: '%s', came %s, saw %s" % [index, reply, came, seen]
+			break
+		var stone: int = farm.stone
+		var got: Array = _request(guest, &"take_find", [seams[index].id, day])
+		if not _until(func() -> bool: return not got.is_empty()) or got[0] == "" or farm.stone != stone:
+			problem = "Join %d: a mined seam paid the friend: %s" % [index, got]
+			break
+		guest.leave()
+		_until(func() -> bool: return host.players.size() == 1)
+	for sync: Node in syncs:
+		sync.free()
+	FarmCommands.guest = false
+	GameClock.elapsed_days = elapsed
+	SaveGame.farm_open = open
+	return _end_with(problem)

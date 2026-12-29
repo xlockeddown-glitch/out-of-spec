@@ -3,6 +3,8 @@ extends "res://tests/coop_net.gd"
 ## taken through the host as deck 1's are, once each, for a little more pay; kept in the
 ## same saved field under ids of their own; and hidden in the scene once taken.
 
+const PhobosTests := preload("res://tests/test_phobos_deep.gd")
+
 const HOST: String = "player_1"
 const GUEST: String = "player_2"
 
@@ -94,7 +96,7 @@ func test_a_find_pays_once_more_than_deck_1_and_only_on_the_decks() -> String:
 			return "A refused take must change nothing."
 		# Still dusty from the trip down: the cut applies on deck 2 as well.
 		var dusty_pay: int = PhobosDepth2.reward_credits(kind, true)
-		if gs.take_phobos_find(fid, day) != "" or gs.credits != start + dusty_pay:
+		if PhobosTests.take_at_case(gs, fid, day) != "" or gs.credits != start + dusty_pay:
 			return "A dusty take must pay %d, got %d." % [dusty_pay, gs.credits - start]
 		if gs.take_phobos_find(fid, day) == "" or gs.credits != start + dusty_pay:
 			return "A second take must be refused and pay nothing."
@@ -103,14 +105,14 @@ func test_a_find_pays_once_more_than_deck_1_and_only_on_the_decks() -> String:
 		gs.wipe_phobos_dust()
 		var before: int = gs.credits
 		var next_kind: String = finds[1]["kind"]
-		if gs.take_phobos_find(finds[1]["id"], day) != "" or gs.credits - before != PhobosDepth.reward_credits(next_kind) + PhobosDepth2.EXTRA_CREDITS:
+		if PhobosTests.take_at_case(gs, finds[1]["id"], day) != "" or gs.credits - before != PhobosDepth.reward_credits(next_kind) + PhobosDepth2.EXTRA_CREDITS:
 			return "A clean take must pay deck 1's price plus the extra, got %d." % (gs.credits - before)
 		if dusty_pay >= PhobosDepth2.reward_credits(kind) or dusty_pay <= PhobosDepth.reward_credits(kind, true):
 			return "Dust must cut the pay, and deck 2 must still beat deck 1."
 		# Deck 1's finds of the same number are still there, at deck 1's price.
 		var upstairs: Dictionary = PhobosDepth.layout(gs.world_seed, day)["finds"][0]
 		before = gs.credits
-		if gs.take_phobos_find(upstairs["id"], day) != "" or gs.credits - before != PhobosDepth.reward_credits(upstairs["kind"]):
+		if PhobosTests.take_at_case(gs, upstairs["id"], day) != "" or gs.credits - before != PhobosDepth.reward_credits(upstairs["kind"]):
 			return "Taking deck 2's find must leave deck 1's alone."
 		return "")
 
@@ -129,10 +131,10 @@ func test_deck_2_never_holds_a_gauge_block() -> String:
 		GameClock.elapsed_days = float(day - 1) + 0.25
 		gs.enter_phobos_deep()
 		for find: Dictionary in _finds(gs.world_seed):
-			var why: String = gs.take_phobos_find(find["id"], day)
+			var why: String = PhobosTests.take_at_case(gs, find["id"], day)
 			if why != "" or not gs.found_blocks.is_empty():
 				return "Deck 2's %s must give no block: '%s' %s" % [find["id"], why, gs.found_blocks]
-		gs.take_phobos_find(PhobosDepth.block_find_id(gs.world_seed, PhobosDepth.layout(gs.world_seed, day)), day)
+		PhobosTests.take_at_case(gs, PhobosDepth.block_find_id(gs.world_seed, PhobosDepth.layout(gs.world_seed, day)), day)
 		return "" if gs.found_blocks.size() == 1 else "Deck 1's own find must still give its block.")
 
 
@@ -142,9 +144,9 @@ func test_saves_keep_them_and_old_saves_load() -> String:
 		var upstairs: String = PhobosDepth.layout(gs.world_seed, day)["finds"][0]["id"]
 		var fid: String = _finds(gs.world_seed)[0]["id"]
 		gs.enter_phobos_deep()
-		gs.take_phobos_find(upstairs, day)
+		PhobosTests.take_at_case(gs, upstairs, day)
 		var old_save: Dictionary = gs.farm_to_dict()  # as a build without deck 2 finds writes it
-		gs.take_phobos_find(fid, day)
+		PhobosTests.take_at_case(gs, fid, day)
 		var new_save: Dictionary = gs.farm_to_dict()
 		var other: GameStateScript = GameStateScript.new()
 		other.build_registry()
@@ -184,8 +186,11 @@ func test_a_guest_takes_one_through_the_host() -> String:
 	farm.enter_phobos_deep(HOST)
 	farm.enter_phobos_deep(GUEST)
 	var before: int = farm.credits
+	var held_poses := CoopWalkers.on_moon.duplicate()
+	CoopWalkers.on_moon[GUEST] = PhobosTests.at_case(find)
 	var got: Array = _request(guest, &"take_phobos_find", [fid, day])
 	_until(func() -> bool: return not got.is_empty())
+	CoopWalkers.on_moon = held_poses
 	if problem == "" and (got != [""] or farm.credits - before != PhobosDepth2.reward_credits(find["kind"], true)):
 		problem = "The host must take and pay a guest's find: %s, %d credits" % [got, farm.credits - before]
 	if problem == "" and farm.take_phobos_find(fid, day, HOST) == "":
@@ -235,7 +240,30 @@ func test_scene_shows_takes_and_hides_finds() -> String:
 		click.clicked.emit()
 		if GameState.credits != before or deck._hint.text != PhobosDepth2.TOO_FAR_TEXT:
 			problem = "A find out of reach must not be taken."
+		# Put a bulkhead between the live walker and the case, within clicking distance.
+		var grid: PackedStringArray = deck.layout_data.grid.duplicate()
+		var cell: Vector2i = finds[0].cell
+		var side := 1 if cell.x < PhobosDepth2.WIDTH / 2 else -1
+		var row: String = grid[cell.y]
+		row[cell.x + side] = "#"
+		row[cell.x + 2 * side] = "."
+		deck.layout_data.grid[cell.y] = row
+		deck.walker.position = click.position + Vector3.RIGHT * side * PhobosDepth2.REACH_M
+		var held_link := [FarmCommands.guest, FarmCommands.remote]
+		var asked: Array[StringName] = []
+		FarmCommands.guest = true
+		FarmCommands.remote = func(action: StringName, _args: Array) -> String:
+			asked.append(action)
+			return "Blocked."
+		deck._hint.text = ""
+		click.clicked.emit()
+		FarmCommands.guest = held_link[0]
+		FarmCommands.remote = held_link[1]
+		deck.layout_data.grid = grid
+		if not asked.is_empty() or deck._hint.text != PhobosDepth2.TOO_FAR_TEXT:
+			problem = "Deck 2 sent a take through a bulkhead."
 		deck.walker.position = click.position
+		CoopWalkers.moon_moved(CoopWalkers.MOON_DECK_2, click.position, 0.0, 0.0)
 		click.clicked.emit()
 		await (Engine.get_main_loop() as SceneTree).process_frame
 		var pay: int = PhobosDepth2.reward_credits(finds[0]["kind"], true)

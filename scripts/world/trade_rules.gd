@@ -142,12 +142,16 @@ static func room_problem(farm: Node, good: String, count: int) -> String:
 	return ""
 
 
-static func _add(farm: Node, good: String, count: int) -> void:
+## All player gains of stone and ore go through here. Forage leaves the player
+## out until it has counted the pickup, then checks the cards itself.
+static func _add(farm: Node, good: String, count: int, player_id: String = "") -> void:
 	if good.begins_with(FabRules.COLLECTIBLE_INPUT):
 		var item: String = good.substr(FabRules.COLLECTIBLE_INPUT.length())
 		farm.walk_collectibles[item] = int(farm.walk_collectibles.get(item, 0)) + count
 	else:
 		farm.set(good, int(farm.get(good)) + count)
+		if good in ["stone", "crystal_ore"] and count > 0 and player_id != "":
+			farm.offer_first(player_id)
 
 
 static func _announce(farm: Node, good: String) -> void:
@@ -241,7 +245,7 @@ static func execute(farm: Node, line_id: String, kind: String, units: int, playe
 	match kind:
 		"buy":
 			farm.add_credits(-buy_cost(value, units, level))
-			_add(farm, good, units)
+			_add(farm, good, units, player_id)
 			touched.append(good)
 		"sell":
 			_add(farm, good, -units)
@@ -253,7 +257,7 @@ static func execute(farm: Node, line_id: String, kind: String, units: int, playe
 			var target: String = line.get("get")
 			var gained: int = barter_get(value, value_of(target), units, level)
 			_add(farm, good, -units)
-			_add(farm, target, gained)
+			_add(farm, target, gained, player_id)
 			touched.append(good)
 			touched.append(target)
 	_log(farm, player_id, line_id, day)

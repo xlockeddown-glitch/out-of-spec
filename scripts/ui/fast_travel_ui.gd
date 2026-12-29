@@ -168,6 +168,8 @@ func _on_go(place: Dictionary) -> void:
 		_going = false
 		_clear_pending()
 		_status.text = problem
+		if FarmCommands.guest and problem in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT]:
+			CoopScenes.confirm_source(SceneSwitcher.DOME_SCENE)
 		_refresh_sitter()
 		return
 	# A guest's copy of the farm may come after the host's yes.
@@ -183,6 +185,7 @@ func _on_go(place: Dictionary) -> void:
 	_refresh_sitter()
 	if GameState.rover_zone != id:
 		_status.text = FastTravel.text("no_zone")
+		CoopScenes.confirm_source(SceneSwitcher.DOME_SCENE)
 		return
 	close()
 	SceneSwitcher.go_to(SceneSwitcher.scene_for_zone(GameState.rover_zone))

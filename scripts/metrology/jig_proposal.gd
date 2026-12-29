@@ -293,9 +293,10 @@ static func before_morning(farm: Node, robot_id: String) -> void:
 		var unit: DriftingSensor = farm.get_sensor(proposal["target"])
 		if unit.runs_out_today(today) or farm.get_sensor(unit.calibrated_by).cal_due_day <= today:
 			_sign_unseen(farm, robot_id, proposal)
-	if _stopped_by(farm, robot_id) != "":
-		return
 	for card: Dictionary in farm.robot_cards(robot_id):
+		# The last card may have worn the joint encoder out of tolerance.
+		if _stopped_by(farm, robot_id) != "":
+			return
 		if not ReviewPlan.on_plan(card) or not farm.is_in_service(card["target"]) or _is_tagged(farm, card["target"]) \
 				or farm.robot_proposals.values().any(func(open: Dictionary) -> bool: return open["target"] == card["target"]):
 			continue

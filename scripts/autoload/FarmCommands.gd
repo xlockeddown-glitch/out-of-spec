@@ -11,7 +11,7 @@ const ACTIONS: Array[StringName] = [
 	&"walk_tubes", &"borrow_tractor", &"solve_false_weight",
 	&"take_flat_stone", &"skip_stone", &"read_bottle", &"stamp_castle", &"fetch_throw", &"fetch_catch", &"swing_shoe", &"pitch_shoe", &"stop_pitch",
 	&"gnat_jar", &"let_gnats_go", &"start_kite", &"steer_kite", &"stop_kite", &"land_kite",
-	&"snow_start", &"snow_finish", &"snow_cancel", &"snow_remove", &"mug_start", &"knock_start", &"mug_finish", &"knock_finish", &"shape_quick", &"shape_start", &"shape_finish", &"mug_cancel", &"knock_cancel", &"shape_cancel", &"mend_crockery", &"chart_echo", &"climb_slab", &"open_stray_case", &"patch_suit", &"dig_survey_nail", &"take_forage", &"forage_start", &"forage_finish", &"forage_cancel", &"meet_animal", &"overhaul_unit", &"setup_tractor", &"overhaul_tractor", &"setup_robot", &"overhaul_robot",
+	&"snow_start", &"snow_finish", &"snow_cancel", &"snow_remove", &"mug_start", &"egg_start", &"knock_start", &"mug_finish", &"egg_finish", &"knock_finish", &"shape_quick", &"shape_start", &"shape_finish", &"mug_cancel", &"egg_cancel", &"knock_cancel", &"shape_cancel", &"mend_crockery", &"chart_echo", &"climb_slab", &"open_stray_case", &"patch_suit", &"dig_survey_nail", &"take_forage", &"forage_start", &"forage_finish", &"forage_cancel", &"meet_animal", &"overhaul_unit", &"setup_tractor", &"overhaul_tractor", &"setup_robot", &"overhaul_robot",
 	&"side_step", &"side_read", &"side_answer", &"side_choose",
 	&"survey_sight", &"survey_look", &"survey_leave_out", &"survey_answer", &"survey_dig",
 	&"breakfast_talk", &"breakfast_read", &"breakfast_answer",
@@ -79,7 +79,7 @@ const ACTIONS: Array[StringName] = [
 ]
 ## What a player in bed may do and stay in bed: going to bed, paperwork, and
 ## saying where they are.
-const NO_WAKE: Array[StringName] = [&"skip_first", &"build_ride", &"calibrate_ride", &"snow_start", &"snow_finish", &"snow_cancel", &"snow_remove", &"fetch_throw", &"fetch_catch", &"swing_shoe", &"pitch_shoe", &"stop_pitch", &"mug_start", &"knock_start", &"mug_finish", &"knock_finish", &"shape_quick", &"shape_start", &"shape_finish", &"mug_cancel", &"knock_cancel", &"shape_cancel", &"forage_start", &"forage_cancel", &"forage_finish", &"tame_start", &"tame_step", &"tame_finish", &"tame_cancel", &"cook_start", &"cook_finish", &"cook_cancel", &"mine_start", &"mine_cancel", &"mine_finish", &"pole_start", &"pole_finish", &"pole_cancel", &"pole_color", &"take_spare_pole", &"fish_cancel", &"chart_echo", &"play_it_back", &"read_bottle", &"stamp_castle", &"gnat_jar", &"let_gnats_go", &"coffee_shift", &"npc_conversation", &"npc_prompt", &"npc_joke", &"mend_lamps", &"mend_crockery", &"open_stray_case", &"solve_false_weight", &"patch_suit", &"dig_survey_nail", &"setup_tractor", &"overhaul_tractor", &"setup_robot", &"overhaul_robot", &"buy_camp_supplies", &"go_to_bed", &"elevator_doze", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"take_skill_step", &"return_skill_step", &"spend_xp_certificate", &"set_lab_coat_color", &"set_tag_out"]
+const NO_WAKE: Array[StringName] = [&"skip_first", &"build_ride", &"calibrate_ride", &"snow_start", &"snow_finish", &"snow_cancel", &"snow_remove", &"fetch_throw", &"fetch_catch", &"swing_shoe", &"pitch_shoe", &"stop_pitch", &"mug_start", &"egg_start", &"knock_start", &"mug_finish", &"egg_finish", &"knock_finish", &"shape_quick", &"shape_start", &"shape_finish", &"mug_cancel", &"egg_cancel", &"knock_cancel", &"shape_cancel", &"forage_start", &"forage_cancel", &"forage_finish", &"tame_start", &"tame_step", &"tame_finish", &"tame_cancel", &"cook_start", &"cook_finish", &"cook_cancel", &"mine_start", &"mine_cancel", &"mine_finish", &"pole_start", &"pole_finish", &"pole_cancel", &"pole_color", &"take_spare_pole", &"fish_cancel", &"chart_echo", &"play_it_back", &"read_bottle", &"stamp_castle", &"gnat_jar", &"let_gnats_go", &"coffee_shift", &"npc_conversation", &"npc_prompt", &"npc_joke", &"mend_lamps", &"mend_crockery", &"open_stray_case", &"solve_false_weight", &"patch_suit", &"dig_survey_nail", &"setup_tractor", &"overhaul_tractor", &"setup_robot", &"overhaul_robot", &"buy_camp_supplies", &"go_to_bed", &"elevator_doze", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"take_skill_step", &"return_skill_step", &"spend_xp_certificate", &"set_lab_coat_color", &"set_tag_out"]
 ## What is done only in a zone. A late one from a player already carried out (a command
 ## in flight at the 02:00 rescue) is refused by the farm and must not wake them from the
 ## bed they were put in.
@@ -96,6 +96,7 @@ const BELOW_ONLY: Array[StringName] = [
 ## 2 m it digs ahead, half a cell's corner and what the host's word of the
 ## rover lags.
 const AT_CELL: Array[StringName] = [&"adjust_setpoint", &"dig", &"fill", &"harvest_crop", &"place_stone", &"place_structure", &"remove_structure", &"move_structure", &"repair_structure", &"upgrade_structure", &"plant_crop", &"till"]
+const AT_ANIMALS: Array[StringName] = [&"feed_animals", &"collect_animal_gifts", &"collect_animal_find", &"weigh_animal"]
 const CELL_REACH_M: float = 6.0
 const FAR_REFUSAL: String = "Too far from the rover."
 ## A press the host may have acted on though no answer came in time. What only repeats itself (a place
@@ -125,6 +126,9 @@ const ON_A_MOON: Array[StringName] = [&"skip_first", &"open_stray_case", &"solve
 	&"talk_to_npc", &"npc_choose", &"npc_offer_seen", &"npc_gift", &"npc_show"]
 const MOON_REFUSAL: String = "You are away on the shuttle. Take the return shuttle home first."
 const PLAYER_ARGUMENTS: Array[String] = ["player_id", "performed_by"]
+## Panels append the standard, piece or card kind they showed. Direct callers such as the
+## soak tools can still act on the current state without an open panel.
+const PANEL_TARGETS: Array[StringName] = [&"complete_job", &"move_decor", &"remove_decor", &"remove_robot_card", &"set_robot_card_signing"]
 ## Actions that may carry a mini-game's score (and optional helper id) after
 ## their own arguments: a whole number, then an optional String helper id (""
 ## when none). The host cuts the score to what it allows (MinigameScore.allowed,
@@ -133,8 +137,8 @@ const PLAYER_ARGUMENTS: Array[String] = ["player_id", "performed_by"]
 ## start_minigame (MinigameHelper.host_allows).
 const SCORED: Array[StringName] = [&"calibrate_at_bench", &"slot_spool_into_relay", &"service_wheels", &"setup_tractor", &"setup_robot", &"calibrate_ride"]
 
-## Actions done here and not by the farm: they change nothing on it but the sender's XP.
-const DONE_HERE: Array[StringName] = [&"use_walk_aid"]
+## Commands with their own checks or arguments before calling the farm.
+const DONE_HERE: Array[StringName] = [&"use_walk_aid", &"remove_structure", &"move_structure", &"plant_crop", &"hydro_plant"]
 
 ## What the game answered a request of the player at this screen, a refusal from it too
 ## (one that never left a guest's screen is not said). For what only listens: the sounds.
@@ -171,7 +175,7 @@ var _waiting_id: int = 0
 ## hut_leave goes with closing the hut's screen, also while a job there is still being answered. It is
 ## never held back, not even by another one: the host takes commands in the order they were sent, so
 ## it can't pass the take it follows, and it does nothing for a player who has no seat.
-const SIDE_ACTIONS: Array[StringName] = [&"stop_pitch", &"pole_cancel", &"snow_cancel", &"mug_cancel", &"knock_cancel", &"shape_cancel", &"forage_cancel", &"tame_step", &"tame_cancel", &"mine_cancel", &"cook_cancel", &"fish_cancel", &"coffee_shift", &"npc_conversation", &"npc_prompt", &"stop_kite", &"steer_kite", &"report_place", &"talk_to_npc", &"npc_choose", &"npc_offer_seen", &"use_walk_aid", &"hut_leave"]
+const SIDE_ACTIONS: Array[StringName] = [&"stop_pitch", &"pole_cancel", &"snow_cancel", &"mug_cancel", &"egg_cancel", &"knock_cancel", &"shape_cancel", &"forage_cancel", &"tame_step", &"tame_cancel", &"mine_cancel", &"cook_cancel", &"fish_cancel", &"coffee_shift", &"npc_conversation", &"npc_prompt", &"stop_kite", &"steer_kite", &"report_place", &"talk_to_npc", &"npc_choose", &"npc_offer_seen", &"use_walk_aid", &"hut_leave"]
 var _waiting_side: Dictionary = {}
 ## Host-side validated helper recorded when a real mini-game round starts,
 ## keyed by "player_id|place". Consumed when the round's command arrives.
@@ -224,7 +228,7 @@ func request(action: StringName, arguments: Array = []) -> Variant:
 		_waiting_side.erase(_side_key(action, arguments))
 	elif _waiting_id == my_id:
 		_waiting = false
-	elif action in CoopWalkers.TUBE_ACTIONS or action in [&"walk_tubes", &"borrow_tractor"]:
+	elif action in CoopWalkers.TUBE_ACTIONS:
 		# The wait was cut off after the press went out: the host may have done it, and paid for it.
 		return refusal(action, MAYBE_DONE_TEXT)
 	# A tank dip returns both readings on success and plain text on refusal.
@@ -245,7 +249,7 @@ func request(action: StringName, arguments: Array = []) -> Variant:
 ## A quick brush pays once a day for each patch, however often it is sent. A brush round's finish stays out,
 ## so that its late reply is still told: its ticket is new each round, and the host takes a ticket once.
 static func asks_again(action: StringName) -> bool:
-	return action in SIDE_ACTIONS or action in [&"drive_cart", &"ride_rover", &"hop_off_rover", &"use_airlock", &"open_stray_case", &"pole_start", &"fish_bite", &"mine_start", &"mine_finish", &"cook_start", &"forage_start", &"snow_start", &"mug_start", &"knock_start", &"mug_finish", &"knock_finish", &"shape_start", &"shape_quick", &"tame_start", &"tame_finish"]
+	return action in SIDE_ACTIONS or action in [&"drive_cart", &"ride_rover", &"hop_off_rover", &"use_airlock", &"open_stray_case", &"pole_start", &"fish_bite", &"mine_start", &"mine_finish", &"cook_start", &"forage_start", &"snow_start", &"mug_start", &"egg_start", &"knock_start", &"mug_finish", &"egg_finish", &"knock_finish", &"shape_start", &"shape_quick", &"tame_start", &"tame_finish"]
 
 
 ## Why a guest's request would be refused here, before it reaches the host ("" if
@@ -256,7 +260,7 @@ func local_refusal(action: StringName, arguments: Array = []) -> String:
 		return _bad_request(action, checked)
 	if not remote.is_valid():
 		return "Not connected to the host."
-	if action in [&"stop_pitch", &"hut_leave", &"coffee_shift", &"npc_conversation", &"npc_prompt", &"pole_cancel", &"fish_cancel", &"mine_cancel", &"cook_cancel", &"snow_cancel", &"mug_cancel", &"knock_cancel", &"shape_cancel", &"forage_cancel", &"tame_step", &"tame_cancel"]:
+	if action in [&"stop_pitch", &"stop_kite", &"hut_leave", &"coffee_shift", &"npc_conversation", &"npc_prompt", &"pole_cancel", &"fish_cancel", &"mine_cancel", &"cook_cancel", &"snow_cancel", &"mug_cancel", &"egg_cancel", &"knock_cancel", &"shape_cancel", &"forage_cancel", &"tame_step", &"tame_cancel"]:
 		return ""
 	# A second press before the answer must not act twice.
 	if _waiting_side.has(_side_key(action, arguments)) if action in SIDE_ACTIONS else _waiting:
@@ -314,6 +318,8 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		return _farm().knock_finish(arguments[0], arguments[1], player_id)
 	if reason == "" and action == &"mug_finish" and _farm()._mug_answers.get(player_id, {}).get("ticket") == arguments[0]:
 		return _farm().mug_finish(arguments[0], arguments[1], player_id)
+	if reason == "" and action == &"egg_finish" and _farm()._egg_answers.get(player_id, {}).get("ticket") == arguments[0]:
+		return _farm().egg_finish(arguments[0], arguments[1], player_id)
 	if reason == "" and _walkers().driving.has(player_id) and action not in GolfCart.ALLOWED:
 		return refusal(action, GolfCart.OUT)
 	if reason == "" and action == &"accept_job" and arguments.size() == 2 and arguments[1] == "":
@@ -415,8 +421,10 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	if reason == "" and Shuttle.is_away_place(_farm().place_of(player_id)) and not action in ON_A_MOON \
 			and not action.begins_with(&"side_"):  # Each quest checks the sender's walker.
 		reason = MOON_REFUSAL
-	if reason == "" and player_id != _farm().local_player_id and not is_within_reach(action, arguments, player_id):
-		if _builds_while_away(action, player_id):
+	if reason == "" and (action in AT_ANIMALS or player_id != _farm().local_player_id) and not is_within_reach(action, arguments, player_id):
+		if action in AT_ANIMALS:
+			reason = "Move closer to the animals."
+		elif _builds_while_away(action, player_id):
 			reason = AWAY_REFUSAL
 			CoopSession.note_refusal(player_id, "refused %s: the rover is away from the farm" % action)
 		else:
@@ -523,11 +531,10 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		if recorded_helper != "" and recorded_helper != player_id and MinigameHelper.in_session(_session()) and recorded_helper in _session().players:
 			verified_helper = recorded_helper
 			before_xp = (_farm().player_skill_xp.get(player_id, {}) as Dictionary).duplicate()
-	if action in [&"knock_start", &"mug_start"]:
-		# A page may supply a cancel ID after the three usual arguments.
-		passed.insert(_player_index(action), player_id)
-	elif _player_index(action) >= 0:
-		passed.append(player_id)
+	var player_index: int = _player_index(action)
+	if player_index >= 0:
+		# A cancel ID or the ID shown on a panel can follow the host-supplied player.
+		passed.insert(player_index, player_id)
 	if seat or service or setup:
 		# Thread the Spool and Torque to Spec: SKIPPED unless this player has an
 		# open step that carries the game (MinigameScore.seat_allowed,
@@ -539,13 +546,13 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	var result: Variant = (self if action in DONE_HERE else _farm()).callv(action, passed)
 	if action == &"skip_first":
 		return result
-	if action in [&"npc_joke", &"snow_start", &"snow_cancel", &"snow_remove", &"drive_cart", &"buy_cart", &"mug_start", &"knock_start", &"shape_start", &"mug_cancel", &"knock_cancel", &"shape_cancel", &"forage_start", &"forage_cancel", &"mine_start", &"mine_cancel", &"cook_start", &"cook_cancel", &"tame_start", &"tame_step", &"tame_cancel"] or (action in [&"forage_finish", &"mine_finish", &"cook_finish", &"tame_finish"] and not result.ok):
+	if action in [&"npc_joke", &"snow_start", &"snow_cancel", &"snow_remove", &"drive_cart", &"buy_cart", &"mug_start", &"egg_start", &"knock_start", &"shape_start", &"mug_cancel", &"egg_cancel", &"knock_cancel", &"shape_cancel", &"forage_start", &"forage_cancel", &"mine_start", &"mine_cancel", &"cook_start", &"cook_cancel", &"tame_start", &"tame_step", &"tame_cancel"] or (action in [&"forage_finish", &"mine_finish", &"cook_finish", &"tame_finish"] and not result.ok):
 		return result
 	if action in [&"pole_start", &"pole_finish", &"pole_cancel", &"pole_color", &"take_spare_pole", &"fish_cancel", &"gnat_jar"] or (action == &"let_gnats_go" and result != ""):
 		return result
 	if action == &"star_picture" and result != "":
 		return result  # A refused picture cannot advance a quest.
-	if action in [&"snow_finish", &"mend_crockery", &"mug_finish", &"knock_finish", &"shape_finish", &"shape_quick"]:
+	if action in [&"snow_finish", &"mend_crockery", &"mug_finish", &"egg_finish", &"knock_finish", &"shape_finish", &"shape_quick"]:
 		# A mend may move a quest on; a refusal never does.
 		if result["ok"]:
 			var nobody: Array[String] = []
@@ -579,12 +586,10 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 			result[MinigameScore.RECORD_KEY] = score
 	# The quests only watch: after anything a player did, they look again. New
 	# ones are offered in the morning, not on top of this command's own line.
-	# A score the host counted for a calibration that happened is told to that
-	# look, for a quest step that carries the game (section 7.2's quest grade).
+	# A graded bench round already checked the quests before advancing the clock.
 	# A skipped round (given_score < 0) never counts for quest grades or helper XP.
+	var bench_round: bool = bench and given_score >= 0 and score != MinigameScore.SKIPPED and result is Dictionary and result.has("as_left")
 	var played: Dictionary = {}
-	if bench and given_score >= 0 and score != MinigameScore.SKIPPED and result is Dictionary and result.has("as_left"):
-		played = QuestEngine.played_game(MinigameScore.game_for(_farm(), str(passed[0])), str(passed[0]), player_id, score)
 	# Wring the Blocks: the stack's score is the action's own argument, and the
 	# farm's answer holds it cut to 0 to 100, or as a skip where the player has
 	# no open step for it (above) or played another length than today's. A skip
@@ -598,12 +603,56 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	# (the farm's answer is "" then, and why not otherwise).
 	if service and given_score >= 0 and score != MinigameScore.SKIPPED and result is String and result == "":
 		played = QuestEngine.played_game(MinigameScore.TORQUE_TO_SPEC, "", player_id, score)
-	var round_counted: bool = not played.is_empty()
+	var round_counted: bool = bench_round or not played.is_empty()
 	var none: Array[String] = []
-	_farm().update_quests(none, false, played)
+	if not bench_round or not MinigameScore.is_graded(score):
+		_farm().update_quests(none, false, played)
 	if verified_helper != "" and round_counted:
 		MinigameHelper.award_helper_xp(_farm(), player_id, verified_helper, before_xp, MinigameHelper.skills_for_action(action))
 	return result
+
+
+## Keep the cell for reach, even when it was the far end of a building.
+func remove_structure(cell: Vector3i, expected_origin: Vector3i, expected_kind: String, player_id: String) -> String:
+	if cell.y != 0:
+		return "Nothing is built here."
+	var farm := _farm()
+	var origin := Structures.find_origin(Vector2i(cell.x, cell.z), farm.structures)
+	if origin == Structures.NO_ORIGIN:
+		return "Nothing is built here."
+	if expected_origin != Vector3i(origin.x, 0, origin.y) or farm.structures[origin].kind != expected_kind:
+		return "The building changed. Try again."
+	return farm.remove_structure(cell, player_id)
+
+
+## The source of a carry is its origin. Another piece may cover it by the time we hear.
+func move_structure(from_cell: Vector3i, to_cell: Vector3i, rot: int, expected_kind: String, day_built: int, player_id: String) -> String:
+	if from_cell.y != 0 or to_cell.y != 0:
+		return "Nothing can be built here."
+	var farm := _farm()
+	var record: Dictionary = farm.structures.get(Vector2i(from_cell.x, from_cell.z), {})
+	if record.is_empty() or record.kind != expected_kind or record.get("day_built", 0) != day_built:
+		return "The building changed. Try again."
+	return farm.move_structure(from_cell, to_cell, rot, player_id)
+
+
+## The price at the press is only a check. The farm still works out what to take.
+func plant_crop(cell: Vector3i, crop_id: String, offset_steps: int, shown_cost: int, player_id: String) -> String:
+	var farm := _farm()
+	if crop_id == "":
+		crop_id = farm.current_seed()
+	if shown_cost != farm.seed_cost(crop_id):
+		return "The seed price changed. Try again."
+	return farm.plant_crop(cell, crop_id, offset_steps, player_id)
+
+
+## Only the Seed Stock count changes, when the last spice runs out or a new one arrives.
+func hydro_plant(slot: int, crop_id: String, shown_seeds: int, player_id: String) -> String:
+	var farm := _farm()
+	var crop: Dictionary = DataManager.get_record(&"hydro_crops", crop_id, "crops")
+	if not crop.is_empty() and shown_seeds != int(HydroRules.needs(farm, crop).get(HydroRules.SEED, 0)):
+		return "The seed count changed. Try again."
+	return farm.hydro_plant(slot, crop_id, player_id)
 
 
 ## Host: a guest used an air station, an air tank or the vent map (WalkAreaXp.aid). The air and the
@@ -614,15 +663,32 @@ func use_walk_aid(area_id: String, object_id: String, player_id: String) -> Stri
 	return ""
 
 
-## True unless `action` acts at a cell farther from the player's farm rover than a
+func _near_animals(action: StringName, group_id: String, player_id: String) -> bool:
+	var farm := _farm()
+	if farm.place_of(player_id) != ZonePresence.FARM or not farm.in_transit_of(player_id).is_empty() \
+			or _walkers().is_in_area(player_id) or not farm.animal_group_exists(group_id):
+		return false
+	var at: Variant = farm.standing_at(player_id)
+	if not at is Vector3:
+		return false
+	var home: String = farm.animal_group(group_id).home_kind
+	var spot: Vector3 = WildAnimals.HOME_SPOTS[home]
+	if action == &"collect_animal_find":
+		spot += WildAnimals.FIND_OFFSETS[home]
+	return Vector2(at.x - spot.x, at.z - spot.z).length() <= WildAnimals.INTERACT_REACH_M
+
+
+## Animal chores need a known position by the group. For cell actions, true unless
+## `action` acts at a cell farther from the player's farm rover than a
 ## player in it reaches. Where the rover is not known or is in the tunnels, there is
 ## no reach to hold to: a player on foot acts where they stand (CoopWalkers), so it is allowed.
 func is_within_reach(action: StringName, arguments: Array, player_id: String = "") -> bool:
+	if action in AT_ANIMALS:
+		return arguments.size() == 1 and arguments[0] is String \
+				and _near_animals(action, arguments[0], player_id if player_id != "" else _farm().local_player_id)
 	var moving := action == &"move_structure"
 	var placing := action == &"place_structure"
-	if (moving or placing) and (arguments.size() != 3 or not arguments[0] is Vector3i
-			or not arguments[2] is int or (moving and not arguments[1] is Vector3i)
-			or (placing and (not arguments[1] is String or arguments[1] == ""))):
+	if (moving or placing) and (problem(action, arguments) != "" or (placing and arguments[1] == "")):
 		return false
 	if not action in AT_CELL or arguments.is_empty() or not arguments[0] is Vector3i:
 		return true
@@ -651,7 +717,8 @@ func is_within_reach(action: StringName, arguments: Array, player_id: String = "
 			return true
 		stand = Vector2((pose as Array)[0], (pose as Array)[2])
 	else:
-		var rover_id: String = farm.rover_for(player_id)
+		var who: String = player_id if player_id != "" else farm.local_player_id
+		var rover_id: String = _walkers().borrowed.get(who, farm.rover_for(who))
 		# Slice 343: a guest whose rover is away (the tunnels, lent out) has no farm to build on;
 		# other cell actions are judged elsewhere, and a rover not yet placed has no reach to hold to.
 		if farm.rover_is_away(rover_id):
@@ -673,7 +740,8 @@ func is_within_reach(action: StringName, arguments: Array, player_id: String = "
 func _builds_while_away(action: StringName, player_id: String) -> bool:
 	if not action in BUILD_AT_CELL or _walkers().is_out_on_farm(player_id):
 		return false
-	return _walkers().is_in_zone(player_id) or _farm().rover_is_away(_farm().rover_for(player_id))
+	var rover_id: String = _walkers().borrowed.get(player_id, _farm().rover_for(player_id))
+	return _walkers().is_in_zone(player_id) or _farm().rover_is_away(rover_id)
 
 
 ## The footprint's near edge can be in reach while its origin is farther away.
@@ -731,9 +799,18 @@ func problem(action: StringName, arguments: Array) -> String:
 	if not action in ACTIONS:
 		return "'%s' is not a farm command." % action
 	var expected: Array = _method(action)["args"]
-	if _player_index(action) >= 0:
-		expected = expected.slice(0, _player_index(action))
 	var given: int = arguments.size()
+	var player_index: int = _player_index(action)
+	if action in PANEL_TARGETS:
+		if player_index >= 0:
+			expected = expected.duplicate()
+			expected.remove_at(player_index)
+		if given == expected.size() - 1:
+			expected = expected.slice(0, given)
+		elif given == expected.size() and arguments[-1] is String and arguments[-1] == "":
+			return "'%s' needs the ID shown on the panel." % action
+	elif player_index >= 0:
+		expected = expected.slice(0, player_index)
 	if action in SCORED:
 		if given == expected.size() + 2:
 			if typeof(arguments[-1]) != TYPE_STRING:
@@ -745,7 +822,7 @@ func problem(action: StringName, arguments: Array) -> String:
 			if typeof(arguments[-1]) != TYPE_INT:
 				return "'%s' has a bad score." % action
 			given -= 1
-	elif action in [&"knock_start", &"mug_start"] and given == expected.size() + 1:
+	elif action in [&"knock_start", &"mug_start", &"egg_start"] and given == expected.size() + 1:
 		if typeof(arguments[-1]) != TYPE_INT or arguments[-1] >= 0:
 			return "'%s' has a bad page." % action
 		given -= 1
@@ -799,8 +876,7 @@ func rover_at(rover_id: String, at: Vector3, speed_mps: float) -> void:
 		_farm().watch_vents(rover_id, at, _farm().local_player_id)
 
 
-## Where the player goes among the action's arguments, or -1. Anything after it
-## is never asked for.
+## Where the host puts the player among the action's arguments, or -1.
 func _player_index(action: StringName) -> int:
 	var args: Array = _method(action)["args"]
 	for i: int in args.size():

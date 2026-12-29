@@ -3,7 +3,7 @@ extends Node3D
 ## Phobos depth 2 ("Station deck 2", slice 270): rooms under Station deck 1, laid out
 ## from PhobosDepth2.layout(world_seed, day), reseeded at 06:00.
 ## Its finds look like deck 1's and are taken the same way, through
-## the host. Presence stays at depth 1: this scene never calls enter/leave_phobos_deep.
+## the host. Presence stays at depth 1. A new day renews it as on deck 1.
 
 const SCENE_PATH: String = "res://scenes/phobos_deep2.tscn"
 const GRACE_S: float = PhobosHub.GRACE_S
@@ -75,6 +75,8 @@ func _process(delta: float) -> void:
 		_build_deck(day)
 		if walker != null:
 			walker.position = PhobosDepth2.cell_to_world(PhobosDepth2.START_CELL)
+		if _seen_trip:
+			FarmCommands.request(&"enter_phobos_deep")
 	if not FarmCommands.guest:
 		dusty = GameState.is_phobos_dusty(GameState.local_player_id)
 	_clock.text = "%s   %s CR   %s   [%s]" % [GameClock.format_now(), SP811.integer(GameState.credits), PhobosDepth2.TITLE_TEXT, "DUSTY" if dusty else "CLEAN"]
@@ -497,8 +499,11 @@ func _on_lift_up() -> void:
 
 
 ## The host pays; the text names an amount only when the wallet moved by one this find can give.
-func _on_find_clicked(at: Vector3, find: Dictionary, layout_day: int) -> void:
-	if _busy or not _near(at):
+func _on_find_clicked(_at: Vector3, find: Dictionary, layout_day: int) -> void:
+	if _busy:
+		return
+	if not PhobosDeep.find_in_reach(layout_data, find.cell, walker.global_position):
+		_toast(PhobosDepth2.TOO_FAR_TEXT)
 		return
 	_busy = true
 	var before_cr: int = GameState.credits

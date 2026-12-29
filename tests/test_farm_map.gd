@@ -325,6 +325,28 @@ func test_errand_first_on_phone_and_arrow() -> String:
 		return problem)
 
 
+func test_drive_can_stop_leading_with_the_pad() -> String:
+	var keys := PhoneKeys.new()
+	var place: String = QuestGuide.map_target()
+	var idea: Dictionary = GameState._idea_choice
+	return await keys._in_view(Vector2i(1920, 1080), func(hud: FieldPhoneHUD) -> String:
+		QuestGuide.lead_to("bram_bay")
+		await _frames()
+		hud.enter_keys()
+		for i: int in hud._stops().size():
+			if hud._stop_map_button.has_focus():
+				break
+			keys._pad(hud, JOY_BUTTON_DPAD_DOWN)
+		var reached: bool = hud._stop_map_button.has_focus()
+		if reached:
+			keys._pad(hud, JOY_BUTTON_A)
+		var stopped: bool = QuestGuide.map_target() == ""
+		hud.leave_keys()
+		QuestGuide.lead_to(place)
+		GameState._idea_choice = idea
+		return "" if reached and stopped and hud._stop_map_button.focus_mode == Control.FOCUS_NONE else "D-pad down and A must stop leading on Drive.")
+
+
 func test_show_the_way_off_after_leading() -> String:
 	return await Guide.new()._on_farm(func(farm: Node, guide: QuestGuide) -> String:
 		var hud: FieldPhoneHUD = farm._hud

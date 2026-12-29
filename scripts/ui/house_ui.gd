@@ -326,7 +326,7 @@ func _placed_rows() -> Array:
 		out.append(_row(key, str(House.piece(id).get("name", id)), "%s, %s from the left, %s from the back." % [
 				floor_names[int(placed.get("floor", 0))], SP811.integer(at.x + 1), SP811.integer(at.y + 1)],
 			[_button(key + " move", "MOVE", _move.bind(id, at, int(placed.get("rot", 0)))),
-			_button(key + " remove", "REMOVE", _remove.bind(at), true, true)]))
+			_button(key + " remove", "REMOVE", _remove.bind(at, id), true, true)]))
 	if out.is_empty():
 		out.append(_line("empty", "Nothing stands in the house yet."))
 	return out
@@ -667,8 +667,8 @@ func _move(piece_id: String, from_cell: Vector3i, rot: int) -> void:
 		_give_way()
 
 
-func _remove(at: Vector3i) -> void:
-	_say(await FarmCommands.request(&"remove_decor", [at]))
+func _remove(at: Vector3i, piece_id: String) -> void:
+	_say(await FarmCommands.request(&"remove_decor", [at, piece_id]))
 
 
 func _mount(fish_id: String) -> void:

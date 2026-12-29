@@ -309,6 +309,73 @@ func test_reservations_and_forgeries() -> String:
 
 const Pages: GDScript = preload("res://tests/test_planboard_kestrel_ui.gd")
 
+## Hold the packet until the test delivers it through the normal answer path.
+class KitchenSession extends "res://scripts/autoload/CoopSession.gd":
+	func _send(_to: int, _message: Array) -> bool:
+		return true
+
+
+func test_closing_before_the_eat_answer_keeps_the_meal() -> String:
+	return await _meal_reply("close")
+
+
+func test_leaving_the_dome_before_the_eat_answer_keeps_the_meal() -> String:
+	return await _meal_reply("free")
+
+
+func test_eating_after_timeout_applies_the_meal_once() -> String:
+	return await _meal_reply("timeout")
+
+
+func test_reopening_the_kitchen_cannot_eat_the_same_plate_twice() -> String:
+	return await _meal_reply("reopen")
+
+
+func _meal_reply(after: String) -> String:
+	return await Pages.new()._with_state(func() -> String:
+		var saved: Callable = FarmCommands.remote
+		var buffs: Dictionary = MealBuffs._active
+		MealBuffs._active = {}
+		var guest := KitchenSession.new()
+		guest._accepted = true
+		guest.late_answer.connect(CoopSession.late_answer.emit)
+		FarmCommands.guest = true
+		FarmCommands.remote = guest._ask
+		# Clear each grant as it lands so a second one cannot hide by replacing it.
+		var meals: Array[bool] = []
+		var count: Callable = func(action: StringName, _args: Array, answer: Variant) -> void:
+			if action == &"eat_dish" and answer is String and answer == "":
+				meals.append(MealBuffs.remaining(GameState.local_player_id, MealBuffs.STAMINA) > 0)
+				MealBuffs.clear()
+		FarmCommands.answered.connect(count)
+		CoopSession.late_answer.connect(count)
+		var page := CookingUI.new()
+		GameState.get_tree().root.add_child(page)
+		page.open()
+		page._eat(DISH)
+		var packet := var_to_bytes([CoopSession.ANSWER, guest._last_number, ""])
+		match after:
+			"close": page.hide()
+			"free": page.free()
+			"timeout": guest._expire(Time.get_ticks_msec() + guest.answer_timeout_ms + 1)
+			"reopen":
+				page.hide()
+				page.open()
+				page._eat(DISH)
+		var waited := after != "timeout" or page._note.text == FarmCommands.MAYBE_DONE_TEXT
+		var early := not MealBuffs._active.is_empty() or not meals.is_empty()
+		guest._guest_read(packet)
+		guest._guest_read(packet)
+		var once := meals == [true] and MealBuffs._active.is_empty() and guest._asks.is_empty()
+		if is_instance_valid(page):
+			page.free()
+		FarmCommands.answered.disconnect(count)
+		CoopSession.late_answer.disconnect(count)
+		guest.free()
+		MealBuffs._active = buffs
+		FarmCommands.remote = saved
+		return "" if waited and once and not early else "Expected one meal on the host's answer after %s, got %s." % [after, meals])
+
 
 func test_kitchen_screen() -> String:
 	return await Pages.new()._with_state(_screen)

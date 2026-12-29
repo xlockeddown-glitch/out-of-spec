@@ -58,6 +58,7 @@ const BACK: String = "Back"
 const SAFE: String = "safe"
 ## Each entry is the button that opened a page. More can also extend a long gift list.
 var _path: Array[String] = []
+var _gift_uncertain: bool = false
 var _picking_gift: bool:
 	get: return GIFT in _path
 var _picking_show: bool:
@@ -316,7 +317,7 @@ func close() -> void:
 
 func _process(delta: float) -> void:
 	# A farm signal between mouse down and up must leave the pressed button in place.
-	if _dirty and not _busy and not _mouse_down:
+	if _dirty and not _mouse_down and (not _busy or _bunting_welcome_pending()):
 		_refresh()
 	if PlaytestNotes.is_open():
 		_note_was_open = true
@@ -388,8 +389,21 @@ func _refocus() -> void:
 	(_close_button if _left_dome or _busy else _safe_stop()).grab_focus()
 
 
+func _bunting_welcome_due() -> bool:
+	return npc_id == Hullabaloo.BUNTING and GameState.hullabaloo_stage == "landed"
+
+
+func _bunting_welcome_pending() -> bool:
+	return npc_id == Hullabaloo.BUNTING and FarmCommands.guest and not GameState.bunting_welcome_seen \
+			and (GameState.bunting_caller == GameState.local_player_id or _reply == HullabalooCase.line("bunting_landed"))
+
+
 func _begin_talk() -> void:
-	if not GameState.talked_today(npc_id, GameState.local_player_id):
+	if _bunting_welcome_due() and FarmCommands.guest and GameState.bunting_welcome_seen:
+		# The reply beat the farm update. Neither command needs sending again.
+		_refresh()
+		return
+	if _bunting_welcome_due() or not GameState.talked_today(npc_id, GameState.local_player_id):
 		_busy = true
 		_refresh()
 		# The bay or shop may already be recording its daily greeting.
@@ -398,7 +412,14 @@ func _begin_talk() -> void:
 			if _closing or not is_inside_tree():
 				return
 		var problem: String = ""
-		if not GameState.talked_today(npc_id, GameState.local_player_id):
+		if _bunting_welcome_due():
+			# Only the welcome is speech. Another player may have got there first.
+			var said: String = await _ask_hullabaloo(npc_id)
+			if said == HullabalooCase.line("bunting_landed"):
+				_reply = said
+			elif _reply == "" and not _bunting_welcome_pending():
+				problem = said
+		elif not GameState.talked_today(npc_id, GameState.local_player_id):
 			problem = await FarmCommands.request(&"talk_to_npc", [npc_id])
 		if _closing or not is_inside_tree():
 			return
@@ -620,6 +641,7 @@ func _ask_hullabaloo(speaker: String) -> String:
 
 func _give(item_id: String) -> String:
 	var problem: String = await FarmCommands.request(&"npc_gift", [npc_id, item_id])
+	_gift_uncertain = problem in [FarmCommands.MAYBE_DONE_TEXT, ZonePresence.NO_ANSWER]
 	if problem == "" and not _closing and is_inside_tree():
 		_path.clear()
 		# A second press must not answer whatever the talk goes on with.
@@ -631,6 +653,10 @@ func _give(item_id: String) -> String:
 func _refresh() -> void:
 	if _closing or not is_inside_tree():
 		return
+	# The farm can arrive while the reply is on its way, or after a timeout closed the talk.
+	if _bunting_welcome_pending():
+		_reply = HullabalooCase.line("bunting_landed")
+		GameState.bunting_welcome_seen = true
 	var focused: Control = get_viewport().gui_get_focus_owner()
 	_dirty = false
 	_place.text = _where()
@@ -661,7 +687,7 @@ func _refresh() -> void:
 		_left_dome = true
 	if _left_dome:
 		_release()
-		if _picking_gift and _reply == "":
+		if _picking_gift and not _gift_uncertain:
 			_reply = GIFT_KEPT_LINE
 		_path.clear()
 		_speak(TIME_UP_LINE if _time_up else leaving_line())
@@ -672,7 +698,6 @@ func _refresh() -> void:
 			button.disabled = false
 		if not PlaytestNotes.is_open():
 			_close_button.grab_focus()
-		_seen_day = day
 		return
 	var mood: Dictionary = GameState.npc_mood(npc_id)
 	var bond: Dictionary = NpcMoods.bond(GameState, npc_id, who)
@@ -695,9 +720,7 @@ func _refresh() -> void:
 		_greeting(who, day, mood, friendship)
 	elif _path == [MORE]:
 		_label("How are they? " + str(mood.reason), PaperPanel.INK, 24)
-		var memory: Array = bond.memory
-		if not memory.is_empty() and day - int(memory.back().day) <= 3:
-			_label(_character.memory_lines.get(memory.back().kind, ""), PaperPanel.STAMP, 20)
+	var memory_at: int = _rows.get_child_count()
 	_answer = _label(_reply, PaperPanel.INK, 22)
 	if _reading and _answer != null:
 		_answer.focus_mode = Control.FOCUS_ALL
@@ -720,6 +743,14 @@ func _refresh() -> void:
 		_return_to = SAFE
 		_refresh()
 		return
+	# Keep the memory on More when there is one, otherwise just below the greeting.
+	var has_more: bool = _choices.any(func(button: Button) -> bool: return button.get_meta(&"stop") == MORE)
+	if _path == [MORE] or (_path.is_empty() and not has_more):
+		var memory: Array = bond.memory
+		if not memory.is_empty() and day - int(memory.back().day) <= 3:
+			var remembered: Label = _label(_character.memory_lines.get(memory.back().kind, ""), PaperPanel.STAMP, 20)
+			if remembered != null:
+				_rows.move_child(remembered, memory_at)
 	var offer_shown: bool = _stops.any(func(button: Button) -> bool: return button.get_meta(&"stop", "") == "Accept")
 	if not offer_shown:
 		for line: Label in _offer_labels:
@@ -766,13 +797,11 @@ func _refresh() -> void:
 			_refocusing = false
 	_describe_focus()
 	var offer_id: String = offer.get("id", "") if offer_shown else ""
-	if offer_id != "" and (offer_id != _seen_offer or day != _seen_day):
+	if not _busy and offer_id != "" and (offer_id != _seen_offer or day != _seen_day):
 		_seen_offer = offer_id
 		_seen_day = day
 		_show_offer()
 		_record_offer()
-	else:
-		_seen_day = day
 
 
 ## One place for the face: Leopold answers some lines on the couple's shared page, whoever's talk it is.
@@ -838,7 +867,7 @@ func _draw_talk(offer: Dictionary, gifts: Array[Dictionary], mood: Dictionary, w
 	if _offered_open and GameState.pucker_stage == "q7":
 		return
 	var hullabaloo_conv: Dictionary = HullabalooCase.conversation(GameState.hullabaloo_state)
-	if hullabaloo_conv.get("speaker", "") == npc_id:
+	if hullabaloo_conv.get("speaker", "") == npc_id and not _bunting_welcome_due():
 		_add_action(HullabalooCase.line("ask_" + HullabalooCase.stage(GameState.hullabaloo_state)), _ask_hullabaloo.bind(npc_id), str(hullabaloo_conv["text"]))
 	if npc_id == Hullabaloo.PRU and KnobCase.open(GameState) and GameState.knob_stage == "":
 		_add_action(KnobCase.line("ask"), KnobCase.ask_start, KnobCase.line("asked"))

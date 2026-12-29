@@ -63,6 +63,9 @@ const SWITCH_COLOR := Color(0.55, 0.85, 0.45)
 
 ## Which area to build; set by `begin` before the swap here.
 static var area_id: String = ""
+## The saved pose can lag the live rover. A change during the visit wins even
+## if the friend who drove has since left.
+static var parked_on_entry: Transform3D = Transform3D.IDENTITY
 ## Slice 324: where the walker starts when it came up or down stairs (else the area's start).
 static var arrive_cell: Vector2i = Vector2i(-1, -1)
 
@@ -150,6 +153,8 @@ var _running: bool = false
 var _doze_note: Dictionary = {}
 ## The note of a night that has ended with the car at the top: its picture waits for a free screen.
 var _ride_due: Dictionary = {}
+var _riding: bool = false
+var _save_warning: String = ""
 const HINT_MOVE_M: float = 0.05
 const HINT_EVERY_S: float = 0.1
 var _hint_cache: Dictionary = {}
@@ -182,6 +187,7 @@ static func begin(for_area: String, rover_pose: Transform3D) -> void:
 	area_id = for_area
 	arrive_cell = Vector2i(-1, -1)
 	SideRooms.clear_arrival()
+	parked_on_entry = GameState.parked_rover_transform(GameState.TUNNEL_ROVER)
 	ZoneDepth.arrive_at = rover_pose
 	ZoneDepth.arrive_pending = true
 	ZoneDepth.arrive_from = for_area
@@ -240,6 +246,7 @@ func _ready() -> void:
 		if area.id == ElevatorRooms.CAR_ID:
 			FarmCommands.answered.connect(_bed_answer)
 	_build_hud()
+	SaveGame.save_failed.connect(_save_failed)
 	if area.id == WhiteWalk.ID:
 		_air = WhiteAir.new()
 		_air.build(self)
@@ -494,6 +501,8 @@ func tick_hazards(delta: float) -> void:
 	elif state.is_fall(area.world_to_cell(walker.global_position)):
 		walker.global_position = area.cell_to_world(area.spawn_cell)
 		walker.velocity = Vector3.ZERO
+		# Reset the walk baseline now, before the model reports its last running speed.
+		CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, 0.0)
 		_toast("You fell and landed back at the start.")
 
 
@@ -1269,7 +1278,7 @@ func _on_hatch() -> void:
 		leave()
 
 
-## Up the hatch: back to the scene that opened this one, where the rover waits as it was left.
+## Up the hatch: back to the same zone unless a new trip has started elsewhere.
 func leave() -> void:
 	if ledge != null:
 		ledge.back()
@@ -1284,6 +1293,12 @@ func leave() -> void:
 			ZoneDepth.arrive_from = area.id  # they may have come in by another room's hatch
 	if not area.fishing_spots.is_empty():
 		GameState._fish_bites.erase(GameState.local_player_id)
+	if SceneSwitcher.is_zone_scene(area.exit_scene) and GameState.rover_zone != "" and SceneSwitcher.scene_for_zone(GameState.rover_zone) != area.exit_scene:
+		ZoneDepth.arrive_pending = false
+		ZoneDepth.arrive_from = ""
+		CoopWalkers.forget_hatch(GameState.local_player_id)
+		_go_out(SceneSwitcher.FARM_SCENE)
+		return
 	_go_out(area.exit_scene if area.exit_scene != "" else SceneSwitcher.FARM_SCENE)
 
 
@@ -1523,7 +1538,9 @@ func _xp_for_aid(object_id: String) -> void:
 	if CoopSession.is_guest():
 		FarmCommands.request(&"use_walk_aid", [area.id, object_id])
 	else:
-		_xp_for(WalkAreaXp.aid(area, object_id)["pays"])
+		var aid := WalkAreaXp.aid(area, object_id)
+		if aid.pays != "refill" or WalkAreaXp.host_tank(area.id, aid.cell, GameClock.get_day_index()):
+			_xp_for(aid.pays)
 
 
 # --- Co-op ------------------------------------------------------------------------
@@ -2100,6 +2117,19 @@ func _bed_answer(action: StringName, _args: Array, answer: Variant) -> void:
 
 func clear_doze_note() -> void:
 	_doze_note = {}
+	_show_save_warning()
+
+
+## The deferred dawn save can fail either side of the frame that opens the ride.
+func _save_failed(text: String) -> void:
+	_save_warning = text
+	_show_save_warning()
+
+
+func _show_save_warning() -> void:
+	if _save_warning != "" and _doze_note.is_empty() and _ride_due.is_empty() and not _riding:
+		_toast(_save_warning)
+		_save_warning = ""
 
 
 func _asleep_in_car() -> bool:
@@ -2147,7 +2177,11 @@ func _open_ride() -> void:
 		return
 	var note: Dictionary = _ride_due
 	_ride_due = {}
-	ElevatorRideUI.open_over(self, float(note.height), note.stage == "counted")
+	_riding = true
+	var ride := ElevatorRideUI.open_over(self, float(note.height), note.stage == "counted")
+	ride.tree_exited.connect(func() -> void:
+		_riding = false
+		_show_save_warning())
 
 
 func _use_elevator(station: String) -> void:

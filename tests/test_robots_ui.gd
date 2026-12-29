@@ -640,6 +640,41 @@ func test_cosmetics_paint_and_nameplate_happy_path_and_gate() -> String:
 	return problem
 
 
+func test_guest_buttons_send_only_the_field_edited_and_the_card_shown() -> String:
+	var held: Dictionary = _globals()
+	var problem: String = _make_released_robot()
+	_set_skill("robotics", 15)
+	_set_skill("calibration", 10)
+	if problem == "":
+		problem = GameState.add_robot_card("TR-1", "clock")
+	if problem == "":
+		problem = GameState.add_robot_calibrate_card("TR-1", "rover_tire_pressure")
+	if problem == "":
+		var kind: String = GameState.robot_card_kind(GameState.robot_cards("TR-1")[1])
+		var paint: String = Cosmetics.next_robot_paint(GameState.robot_paint("TR-1"))
+		var sent: Array = []
+		FarmCommands.guest = true
+		FarmCommands.remote = func(action: StringName, args: Array) -> String:
+			sent.append([action, args.duplicate()])
+			return ""
+		var ui: RobotsUI = _open_ui()
+		await _press(_find_button(ui._rows, "PAINT "))
+		(ui._find_row("TR-1 name") as LineEdit).text = "Sparky"
+		await _press(_find_button(ui._rows, "SET NAMEPLATE"))
+		await _press(_find_button(ui._rows, "CARD 2, CHANGE TO: " + JigProposal.line("signing/ask")))
+		await _press(_find_button(ui._rows, "REMOVE CARD 2:"))
+		if sent != [
+			[&"set_robot_cosmetic", ["TR-1", paint, GameState.KEEP_ROBOT_FIELD]],
+			[&"set_robot_cosmetic", ["TR-1", GameState.KEEP_ROBOT_FIELD, "Sparky"]],
+			[&"set_robot_card_signing", ["TR-1", 1, "ask", kind]],
+			[&"remove_robot_card", ["TR-1", 1, kind]],
+		]:
+			problem = "Robot buttons sent the wrong edits or card: %s" % [sent]
+		_close_ui(ui)
+	_put_back(held)
+	return problem
+
+
 func test_coop_guest_behavior_and_player_facing_text() -> String:
 	var held: Dictionary = _globals()
 	var problem: String = _make_released_robot()

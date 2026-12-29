@@ -173,8 +173,8 @@ func _weigh_verb(group_id: String) -> String:
 	return "Weigh " + singular
 
 
-## Returns { kind, group_id, at, verb } for the closest trusting animal group
-## within INTERACT_REACH_M of `player_pos` once the wildlife survey quest has
+## Animals wander independently on each screen. Weigh at the shared feeding spot
+## of the closest trusting group in reach once the wildlife survey quest has
 ## been offered (active or done: weighing after the quest is allowed) and today's
 ## weighing has not yet been logged, or {} otherwise. The prompt itself shows only
 ## while the quest is active (main_farm._weigh_prompt).
@@ -194,12 +194,6 @@ func weigh_target(player_pos: Vector3) -> Dictionary:
 		if sdist <= best_dist:
 			best_dist = sdist
 			best = { "kind": "weigh", "group_id": group_id, "at": spot, "verb": _weigh_verb(group_id) }
-		for entry: Dictionary in g["animals"]:
-			var node := entry["node"] as Node3D
-			var adist: float = p2.distance_to(Vector2(node.position.x, node.position.z))
-			if adist <= best_dist:
-				best_dist = adist
-				best = { "kind": "weigh", "group_id": group_id, "at": node.position, "verb": _weigh_verb(group_id) }
 	return best
 
 

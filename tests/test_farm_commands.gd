@@ -150,7 +150,7 @@ func test_a_guest_cannot_make_soil_or_ore() -> String:
 		problems.append("Mined a fissure that is not there")
 	if not commands.execute("player_2", &"till", [Vector3i(3, 0, -4)]) or not commands.execute("player_2", &"mine_fissure", [&"FissureH"]):
 		problems.append("Real soil and fissures must work")
-	if commands.execute("player_2", &"plant_crop", [Vector3i(3, 0, -4), "no_such_crop", 0]) == "":
+	if commands.execute("player_2", &"plant_crop", [Vector3i(3, 0, -4), "no_such_crop", 0, 0]) == "":
 		problems.append("Planted a crop that is not in the data")
 	var kinds: Array = [commands.refusal(&"sell_harvest_to_lin", "no"), commands.refusal(&"adjust_setpoint", "no")]
 	if typeof(kinds[0]) != TYPE_INT or kinds[0] != 0 or kinds[1] != -1.0:
@@ -425,7 +425,11 @@ func test_a_guest_far_from_the_rover_acts_on_nothing_there() -> String:
 	state.rover_transforms[state.rover_for("player_2")] = Transform3D(Basis.IDENTITY, Vector3(1.0, 0.0, 1.0))
 	var near: Array = [commands.is_within_reach(&"dig", [Vector3i(0, 0, 0)]), commands.is_within_reach(&"till", [Vector3i(1, 0, 1)]),
 		commands.is_within_reach(&"fill", [Vector3i(0, 0, 2)])]
-	var far: Array = [commands.is_within_reach(&"dig", [anywhere]), commands.is_within_reach(&"plant_crop", [anywhere, "", 0]),
+	var planting := [anywhere, "", 0, state.seed_cost(state.current_seed())]
+	if commands.problem(&"plant_crop", planting) != "":
+		_free(commands)
+		return "Reach must use a complete planting request."
+	var far: Array = [commands.is_within_reach(&"dig", [anywhere]), commands.is_within_reach(&"plant_crop", planting),
 		commands.is_within_reach(&"place_stone", [anywhere, 0]), commands.is_within_reach(&"harvest_crop", [anywhere])]
 	var guest_dig: Variant = commands.execute("player_2", &"dig", [anywhere])
 	var guest_till: Variant = commands.execute("player_2", &"till", [Vector3i(0, 0, 0)])

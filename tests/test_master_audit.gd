@@ -311,8 +311,9 @@ func _check_jig3_beat(gs: GameStateScript) -> String:
 	_advance_morning(gs, 11)
 	if str(gs.master_audit.get("status", "")) != "running":
 		return "Jig-3 OOT sensor must NOT fail morning 1: %s / %s" % [gs.master_audit, gs.phone_log]
-	if not _has_line(gs, "robot quarantined 1 calibration as suspect: ") or not _has_line(gs, "Steering"):
-		return "Report must list Jig-3 self-quarantine and suspect Steering calibration: %s" % [gs.phone_log]
+	if not _has_line(gs, "Check 1 calibration: Steering") or _has_line(gs, "robot quarantined 1 calibration") \
+			or gs.suspect_units.has(gs.STEERING_ID):
+		return "The report should ask for a check without claiming a recall: %s" % [gs.phone_log]
 	_advance_morning(gs, 12)
 	if not gs.master_audit_passed:
 		return "Audit must still pass with Jig-3 self-quarantine credited."
@@ -558,6 +559,28 @@ func _check_oirm_standard_excused(gs: GameStateScript) -> String:
 	return ""
 
 
+func test_master_audit_keeps_the_excuse_until_the_promised_audit() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		gs.steering.cal_due_day = 8
+		gs.oirm_trips.append({ "standard_id": gs.steering.calibrated_by, "sent_day": 2, "return_day": 9, "courier": true })
+		gs._run_audit(10)
+		if not _has_line(gs, "Calibrate before the day 15 audit."):
+			return "Vance should give the steering until day 15: %s" % [gs.phone_log]
+		var err: String = gs.ask_master_audit(HOST)
+		if err != "":
+			return err
+		_advance_morning(gs, 11)
+		if gs.master_audit.get("days_done", 0) != 1:
+			return "The master audit should honor the day 10 excuse: %s" % [gs.phone_log]
+		# Check the deadline before a new regular report replaces the promise.
+		GameClock.elapsed_days = 14.0
+		gs._run_master_audit(15)
+		if gs.master_audit.get("status") != "cooldown" or gs._excused_units(15).has(gs.STEERING_ID):
+			return "Neither audit should excuse the steering on day 15."
+		return ""
+	)
+
+
 func test_lab_99_gold_border_excludes_oirm_quests_keeps_other_lab_quests() -> String:
 	return _run(_check_lab_99_gold_border)
 
@@ -661,7 +684,7 @@ func _check_robot_suspect_and_jig3_state(gs: GameStateScript) -> String:
 	# by verifying that if state != "released", Jig-3 self-quarantine is not credited.
 	gs.ask_master_audit(HOST)
 	_advance_morning(gs, 11)
-	if _has_line(gs, "JIG-3 SELF-QUARANTINE"):
+	if _has_line(gs, "JIG-3 CHECK"):
 		return "Non-released robot must not receive Jig-3 self-quarantine credit: %s" % [gs.phone_log]
 	return ""
 
@@ -1069,7 +1092,7 @@ func test_the_phone_counts_in_words() -> String:
 		var mpe: float = gs.get_sensor(gs.STEERING_ID).mpe
 		for wanted: String in [
 				"RECALL: 1 calibration made with the %s is suspect: %s (day 10). Redo it before the next audit." % [name, unit],
-				"RECALL: 2 calibrations made with the %s are suspect: %s (day 10), %s (day 10). Redo them before the next audit." % [name, unit, unit]]:
+				"RECALL: 2 calibrations made with the %s are suspect: %s (day 10), %s (day 10). Redo %s before the next audit." % [name, unit, unit, unit]]:
 			gs.cal_log.clear()
 			for i: int in wanted.count("(day 10)"):
 				gs.cal_log.append(_cal_row(gs.STEERING_ID, 10, { "standard_id": standard, "as_found": 0.0 }))

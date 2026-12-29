@@ -641,6 +641,11 @@ func test_a_field_rover_sent_home_ends_the_trip() -> String:
 ## in test_mines_on_foot.gd.
 func _by_rover(gs: GameStateScript, who: String) -> String:
 	var problem: String = gs.fast_travel(ZONE, who)
+	if problem == "":
+		var held := CoopSession.players.duplicate()
+		CoopSession.players.assign([HOST, GUEST])
+		problem = gs.report_place(ZONE, gs.rover_depth, who)
+		CoopSession.players.assign(held)
 	gs.trip_on_foot = false
 	gs._ore_at_entry = -1
 	gs._walkers().in_zone.erase(who)

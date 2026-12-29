@@ -242,7 +242,7 @@ func _on_continue_pressed() -> void:
 func _input(event: InputEvent) -> void:
 	if _closing:
 		return
-	if event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion or event is InputEventAction:
+	if Controls.panel_input(event):
 		get_viewport().set_input_as_handled()
 		if _elapsed >= GUARD_S and (event.is_action_pressed(&"ui_accept") or event.is_action_pressed(&"ui_cancel")):
 			closed_by_player = true

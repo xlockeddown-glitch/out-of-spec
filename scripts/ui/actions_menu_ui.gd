@@ -106,6 +106,10 @@ const PANEL_ACTIONS: Array[StringName] = [&"open_quests", &"open_skills", &"open
 var offered: Array[StringName] = []
 ## Sends one action. Replaceable in tests.
 var sender: Callable
+## A job row names the offer shown when this menu opened.
+var pick_job: Callable
+## The farm shares the stone key with Build Mode.
+var build_label: Callable
 ## A scene supplies its offers, a check of a particular offer and its normal handler.
 var nearby: Callable
 var check_here: Callable
@@ -219,7 +223,8 @@ func rows() -> Array[Dictionary]:
 		if heading == ROVER_HEADING and group.is_empty() and offered.has(&"get_out_in"):
 			group.append({ "action": &"get_out_in", "label": "Get out of the rover, or back in" })
 		if offered.has(entry["action"]):
-			group.append(entry)
+			var label: String = build_label.call() if entry.action == &"place_stone" and build_label.is_valid() else ""
+			group.append(entry.merged({"label": label}, true) if label != "" else entry)
 	groups[heading].append({ "action": MESSAGES, "label": MessagesUI.TITLE })
 	groups[heading].append({ "action": FARM_MAP, "label": FarmMapUI.TITLE })
 	groups[heading].append({ "action": AUDIT_REPORT, "label": AuditReportUI.TITLE })
@@ -234,7 +239,7 @@ func rows() -> Array[Dictionary]:
 	if offered.has(JOB_ACTIONS[0]):
 		# One row for each offer on the board, in the board's order: the index the phone's button sends.
 		for i: int in mini(GameState.job_board.size(), JOB_ACTIONS.size()):
-			groups[JOBS_HEADING].append({ "action": JOB_ACTIONS[i],
+			groups[JOBS_HEADING].append({ "action": JOB_ACTIONS[i], "offer_id": GameState.job_board[i].id,
 				"label": PlayerText.glue("ACCEPT JOB: " + GameState.job_offer_text(GameState.job_board[i])) })
 	var order: Array = groups.keys()
 	var made: Array[Dictionary] = []
@@ -248,7 +253,7 @@ func rows() -> Array[Dictionary]:
 		order.insert(near if in_the_bay() else order.size(), BAY_HEADING)
 	for title: String in order:
 		for row: Dictionary in groups[title]:
-			made.append({ "action": row["action"], "label": row["label"], "heading": title })
+			made.append(row.merged({ "heading": title }))
 	return made
 
 
@@ -395,7 +400,7 @@ func open() -> void:
 			button.pressed.connect(_pick_here.bind(button, row.offer))
 			_refresh_offer(button, row.offer)
 		else:
-			button.pressed.connect(_pick.bind(row["action"]))
+			button.pressed.connect(_pick.bind(row["action"], row.get("offer_id", "")))
 		_add_key_cap(button)
 		_rows.add_child(button)
 		if first == null:
@@ -522,7 +527,7 @@ func _name_keys() -> void:
 		cancel = Controls.key_label(&"ui_cancel")
 	_hint.text = "%s picks, %s closes." % [pick, cancel]
 	if offered.has(&"buy_1"):
-		var change: String = "RS left or right" if _pad_keys else "1 to 6 or wheel"
+		var change: String = "RS left or right" if _pad_keys else FarmToolbar.pick_hint(1, 6, " or ")
 		var use: String = Controls.pad_label(&"interact") if _pad_keys else Controls.key_label(&"interact")
 		_hint.text += "  Farm tools: %s to pick, %s to use." % [change, use]
 	if _teach_here and _pad_keys:
@@ -532,11 +537,19 @@ func _name_keys() -> void:
 		_name_cap(button)
 
 
-func _pick(action: StringName) -> void:
+func _pick(action: StringName, offer_id: String = "") -> void:
 	if action == END_DAY:
 		_show_end_day()
 		return
 	close()
+	if offer_id != "":
+		var index: int = JOB_ACTIONS.find(action)
+		if pick_job.is_valid():
+			pick_job.call(index, offer_id)
+			return
+		# Scenes that still use the key must never send it for a replacement.
+		if index >= GameState.job_board.size() or GameState.job_board[index].id != offer_id:
+			return
 	if action == &"phone_toggle":
 		GameSettings.toggle_phone()
 		return

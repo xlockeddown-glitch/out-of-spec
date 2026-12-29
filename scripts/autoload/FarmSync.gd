@@ -60,6 +60,7 @@ const SHOWN_BY: Dictionary = {
 	&"star_pictures_changed": ["star_finds", "star_night", "star_board"],
 	&"snow_play_changed": ["snow_play"],
 	&"mug_trays_changed": ["mug_trays"],
+	&"egg_runs_changed": ["egg_runs"],
 	&"knock_stones_changed": ["knock_stones"],
 	&"old_shapes_changed": ["old_shapes"],
 	&"crockery_changed": ["crockery"],
@@ -113,7 +114,7 @@ const SHOWN_BY: Dictionary = {
 	&"station_gifts_changed": ["station_gifts"],
 	&"own_moon_changed": ["own_moon"],
 	&"hullabaloo_voucher_changed": ["hullabaloo_voucher"],
-	&"hullabaloo_changed": ["hullabaloo_state"],
+	&"hullabaloo_changed": ["hullabaloo_state", "bunting_caller"],
 	&"chimes_changed": ["chimes"],
 	&"lamps_changed": ["lamp_strings"],
 	&"curios_changed": ["hullabaloo_finds_taken", "curios", "boasts"],
@@ -189,9 +190,9 @@ const SHOWN_BY: Dictionary = {
 	&"fish_paid_changed": ["fish_paid"],
 }
 ## Shown fields that farm_to_dict() leaves out (just for this visit); update() adds them to "before".
-const VISIT_ONLY: Array[String] = ["maybe_holder", "well_crew", "hut_holder", "kite_air", "gnat_jars", "fetch_runs", "pitch_runs"]
+const VISIT_ONLY: Array[String] = ["maybe_holder", "well_crew", "hut_holder", "kite_air", "gnat_jars", "fetch_runs", "pitch_runs", "bunting_caller"]
 ## These also show the day.
-const SHOW_THE_DAY: Array[StringName] = [&"skipping_changed", &"nails_changed", &"snow_play_changed", &"mug_trays_changed", &"knock_stones_changed", &"old_shapes_changed", &"forage_changed", &"meetings_changed", &"npc_moods_changed", &"molt_changed", &"enclosures_changed", &"fissures_changed", &"jobs_changed", &"larder_changed", &"maybe_changed", &"marmalade_changed", &"drift_exposure_changed", &"door_changed", &"groundfall_changed", &"transfer_changed", &"credential_changed", &"sticks_changed", &"certainty_changed", &"quiet_changed", &"recal_changed", &"line_changed", &"star_pictures_changed"]
+const SHOW_THE_DAY: Array[StringName] = [&"skipping_changed", &"nails_changed", &"snow_play_changed", &"mug_trays_changed", &"egg_runs_changed", &"knock_stones_changed", &"old_shapes_changed", &"forage_changed", &"meetings_changed", &"npc_moods_changed", &"molt_changed", &"enclosures_changed", &"fissures_changed", &"jobs_changed", &"larder_changed", &"maybe_changed", &"marmalade_changed", &"drift_exposure_changed", &"door_changed", &"groundfall_changed", &"transfer_changed", &"credential_changed", &"sticks_changed", &"certainty_changed", &"quiet_changed", &"recal_changed", &"line_changed", &"star_pictures_changed"]
 ## The variables some of them carry.
 const CARRIES: Dictionary = {
 	&"molt_changed": ["molt_progress", "molt_stage"], &"silk_changed": ["optical_silk_spools"],
@@ -228,6 +229,7 @@ static func snapshot(farm: Node = GameState) -> Dictionary:
 			taken.npc_rounds[talk.id].held = 1.0
 	taken["maybe_holder"] = farm.maybe_holder  # Guests only, never a save (slice 376).
 	taken["hut_holder"] = farm.hut_holder
+	taken["bunting_caller"] = farm.bunting_caller
 	taken["gnat_jars"] = farm.gnat_jars.duplicate(true)
 	taken["pitch_runs"] = farm.pitch_runs.duplicate(true)
 	taken["fetch_runs"] = farm.fetch_runs.duplicate(true)
@@ -306,6 +308,8 @@ static func clock(farm: Node = GameState) -> Dictionary:
 		"seconds_per_day": GameClock.seconds_per_day,
 		"paused": GameClock.paused,
 		"in_bed": Array(CoopBeds.in_bed, TYPE_NIL, &"", null),
+		"camp_paid": farm._campers.keys(),
+		"console_arrivals": farm._console_arrivals.keys(),
 		"places": farm.player_places.duplicate(true),
 		"bad_air_until": farm.bad_air_until.duplicate(true),
 	}
@@ -335,6 +339,12 @@ static func _follow(data: Dictionary, farm: Node = GameState) -> bool:
 ## Where everyone is, as the host has it (an older clock has none).
 static func _follow_places(data: Dictionary, farm: Node) -> void:
 	farm.player_places = (data["places"] as Dictionary).duplicate(true) if data.has("places") else {}
+	farm._campers.clear()
+	for who: String in data.get("camp_paid", []):
+		farm._campers[who] = true
+	farm._console_arrivals.clear()
+	for who: String in data.get("console_arrivals", []):
+		farm._console_arrivals[who] = true
 
 
 ## On a guest, joining: takes the whole farm, as a load would. Scenes must
@@ -368,6 +378,7 @@ static func update(bytes: PackedByteArray, farm: Node = GameState) -> String:
 	var before: Dictionary = farm.farm_to_dict()
 	before["maybe_holder"] = farm.maybe_holder
 	before["hut_holder"] = farm.hut_holder
+	before["bunting_caller"] = farm.bunting_caller
 	before["gnat_jars"] = farm.gnat_jars.duplicate(true)
 	before["pitch_runs"] = farm.pitch_runs.duplicate(true)
 	before["fetch_runs"] = farm.fetch_runs.duplicate(true)
@@ -473,7 +484,7 @@ static func _read_part(bytes: PackedByteArray, farm: Node) -> Dictionary:
 	joined.merge(fields, true)
 	for field: String in fields:
 		came[field] = came.get(field, 0)
-	if not joined["maybe_holder"] is String or not joined["hut_holder"] is String:
+	if not joined["maybe_holder"] is String or not joined["hut_holder"] is String or not joined["bunting_caller"] is String:
 		return { "problem": LACKS }
 	if not GameState.Gnats.valid(joined.gnat_jars, 0, joined.guest_ids, true) or not Kites.valid_air(joined.kite_air):
 		return {"problem": LACKS}
@@ -510,6 +521,8 @@ static func _read(bytes: PackedByteArray) -> Dictionary:
 		return { "problem": "The host sent a bad bench holder." }  # [PLACEHOLDER]
 	if not got["data"]["farm"].get("hut_holder", "") is String:
 		return { "problem": "The host sent a bad hut shift." }  # [PLACEHOLDER]
+	if not got["data"]["farm"].get("bunting_caller", "") is String:
+		return { "problem": UNREADABLE }
 	if not GameState.Gnats.valid(got.data.farm.get("gnat_jars", {}), 0, got.data.farm.get("guest_ids", {}), true):
 		return {"problem": UNREADABLE}
 	if not Kites.valid_air(got.data.farm.get("kite_air", {})):
@@ -525,9 +538,10 @@ static func _clock_problem(data: Dictionary) -> String:
 		var value: Variant = data.get(key)
 		if typeof(value) != TYPE_FLOAT or not is_finite(value) or value < 0.0:
 			return "The host's clock has a bad '%s'." % key
-	var in_bed: Variant = data.get("in_bed")
-	if typeof(in_bed) != TYPE_ARRAY or (in_bed as Array).any(func(id: Variant) -> bool: return typeof(id) != TYPE_STRING):
-		return "The host's clock has a bad 'in_bed'."
+	for key: String in ["in_bed", "camp_paid", "console_arrivals"]:
+		var players: Variant = data.get(key, null if key == "in_bed" else [])
+		if not players is Array or (players as Array).any(func(id: Variant) -> bool: return not id is String):
+			return "The host's clock has a bad '%s'." % key
 	if data.has("places") and ZonePresence.table_problem(data["places"]) != "":
 		return "The host's clock has bad 'places'."
 	if data.has("bad_air_until"):

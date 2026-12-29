@@ -511,7 +511,7 @@ func _walk_hint() -> String:
 
 
 func _process(_delta: float) -> void:
-	if _closing or not on_shift() or _busy or not (get_window().has_focus() or Pads.outlasts_focus()):
+	if _closing or not on_shift() or _busy or PlaytestNotes.is_typing() or not (get_window().has_focus() or Pads.outlasts_focus()):
 		_room.steer = Vector2.ZERO
 		return
 	var way := Vector2.ZERO
@@ -539,7 +539,7 @@ func _picture_input(event: InputEvent) -> void:
 # --- Keys and pad -------------------------------------------------------------------
 
 func _input(event: InputEvent) -> void:
-	if not (event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion or event is InputEventAction):
+	if not Controls.panel_input(event):
 		return
 	get_viewport().set_input_as_handled()
 	if _closing or event is InputEventJoypadMotion:  # The stick walks Chet.

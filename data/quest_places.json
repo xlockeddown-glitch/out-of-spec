@@ -1,6 +1,6 @@
 {
-  "_note": "Which Way: where the arrow for a pinned quest points (scripts/ui/quest_guide.gd). In its own file so quest branches don't meet here. places: id -> { name, and either nothing more (the id is a StationLayout.site_at id) or person (someone who walks a round in npc_rounds.json, or roz or rill, who stand still) }, with within_m where the arrow hides further out than the usual distance. steps: quest -> { step: place }. A step that is done anywhere, on the phone or with animals that move about has no place and so no arrow. A zone under the ground, far off or on a moon is shown by the pad or terminal that takes you there. finds: quest -> { step: why }, the steps where finding it is the puzzle: they never get an arrow, whatever steps says, and a test keeps the list. opening: the first days' quests in order; with nothing pinned, the first of them that is open is guided as if it were pinned. Every distance is [PLACEHOLDER]; the names were finished in slice 682.",
-  "opening": ["first_water", "read_the_probe", "first_calibration", "warmly_dispatch"],
+  "_note": "Which Way: where the arrow for a pinned quest points (scripts/ui/quest_guide.gd). In its own file so quest branches don't meet here. places: id -> { name, and either nothing more (the id is a QuestGuide._site_at id) or person (someone who walks a round in npc_rounds.json, or roz or rill, who stand still) }, with within_m where the arrow hides further out than the usual distance. steps: quest -> { step: place }. A step that is done anywhere, on the phone or with animals that move about has no place and so no arrow. A zone under the ground, far off or on a moon is shown by the pad or terminal that takes you there. finds: quest -> { step: why }, the steps where finding it is the puzzle: they never get an arrow, whatever steps says, and a test keeps the list. opening: the first days' quests in order; with nothing pinned, the first of them that is open is guided as if it were pinned. Every distance is [PLACEHOLDER]; the names were finished in slice 682.",
+  "opening": ["first_water", "read_the_probe", "first_calibration"],
   "places": {
     "west_lot": {"name": "West mailbox"},
     "west_parcel": {"name": "Parcel by Bram's bay"},
@@ -55,6 +55,9 @@
     "kestrel": { "name": "Kestrel", "person": "kestrel" },
     "odile": { "name": "Odile", "person": "odile" },
     "pucker_shore": { "name": "Pucker Lake" },
+    "pucker_drains": { "name": "West headwall drains", "within_m": 1.0 },
+    "pucker_door": { "name": "West headwall door", "within_m": 2.0 },
+    "pucker_sound": { "name": "East shore sounding spot", "within_m": 3.0 },
     "the_maybe": { "name": "The Maybe" }
   },
   "steps": {
@@ -68,7 +71,6 @@
     "first_water": { "plant": "farm" },
     "read_the_probe": { "read": "soil_probe" },
     "first_calibration": { "calibrate": "cal_lab" },
-    "warmly_dispatch": { "first_audit": "cal_lab" },
     "thirsty_probe": { "cal": "cal_lab" },
     "first_contract": { "run": "cal_lab" },
     "second_contract": { "calibrations": "cal_lab" },
@@ -208,7 +210,7 @@
     "the_stone_that_quit": { "why": "odile" },
     "how_much_lake": { "volume": "odile" },
     "one_drop_at_a_time": { "titrated": "odile", "dosed": "odile", "refuge": "odile" },
-    "fan_nine": { "log": "odile", "drains": "pucker_shore", "door": "odile", "q6": "pucker_shore" },
+    "fan_nine": { "log": "odile", "drains": "pucker_drains", "door": "odile", "q6": "pucker_door" },
     "bring_a_poncho": { "camp": "umbra_camp", "viewers": "umbra_camp" },
     "blink": { "pass": "umbra_camp" },
     "stand_in_a_line": { "speed": "umbra_camp" },
@@ -218,7 +220,7 @@
     "tenants_meeting": { "told": "valles_pad", "swap": "valles_pad", "vigil": "valles_pad", "morning": "valles_pad" },
     "the_missing_floor": { "left": "valles_pad", "why": "valles_pad", "stop": "valles_pad" },
     "elevator_top": { "doze": "valles_pad", "plate": "valles_pad", "seat": "valles_pad" },
-    "opening_day": { "jars": "odile", "poured": "pucker_shore", "clear": "odile", "stocked": "pucker_shore", "q7": "odile" }
+    "opening_day": { "jars": "odile", "poured": "pucker_sound", "clear": "odile", "stocked": "pucker_sound", "q7": "odile" }
   },
   "finds": {
     "soup_for_two": {"first": "Count to the first lantern.", "second": "Count to the second lantern.", "arrived": "Find the door by counting.", "home": "Follow the rope."},

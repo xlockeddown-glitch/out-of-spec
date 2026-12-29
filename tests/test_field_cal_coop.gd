@@ -193,6 +193,8 @@ func test_a_guest_finishes_the_larder_wing_quest() -> String:
 		for instrument: String in GameState.LARDER_INSTRUMENTS:
 			var reference: DriftingSensor = gs.get_sensor(GameState.LARDER_REFERENCE_KINDS[instrument][0])
 			gs.owned_standards.get_or_add(reference.calibrated_by, GameClock.get_day_index())
+			if not gs.certificates.has(reference.calibrated_by):
+				gs._issue_certificate(reference.calibrated_by, GameClock.get_day_index(), null, 0.0, false, "the maker", "MKR")
 			reference.last_cal_day = GameClock.get_day_index()
 			reference.cal_due_day = GameClock.get_day_index()
 	return _play(setup, func(gs: GameStateScript, copy: GameStateScript, gid: String) -> String:

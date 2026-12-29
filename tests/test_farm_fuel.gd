@@ -343,7 +343,7 @@ func test_bram_free_can_stays_independent_of_farm_tank() -> String:
 	gs.rover_cans[gs.ROVER] = 0.0
 	var bay: Vector3 = RoverAutopilot.stop_position("bram_bay")
 	_stand(gs.HOST_PLAYER_ID, bay)
-	var err: String = gs.buy_fuel_can(gs.HOST_PLAYER_ID)
+	var err: String = gs.buy_fuel_can(-1, gs.HOST_PLAYER_ID)
 	var got_can: float = gs.fuel_can_in_hand(gs.HOST_PLAYER_ID)
 	_restore(held, gs)
 	if err != "" or not is_equal_approx(got_can, RoverFuel.KIND_CAN_L):
@@ -436,4 +436,26 @@ func test_saved_problem_rejects_bad_farm_fuel_fields() -> String:
 			problem = "Bad %s must be rejected: %s" % [c[0], c[1]]
 	gs.free()
 	loaded.free()
+	return problem
+
+
+func test_a_cold_proving_run_needs_a_little_more_than_one_can() -> String:
+	var gs: GameStateScript = _state()
+	var held: Dictionary = _hold()
+	FarmCommands.guest = false
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(1, 5.0)
+	var who: String = gs.HOST_PLAYER_ID
+	_setup_at_pump(gs, who, gs.ROVER)
+	gs.get_sensor(gs.PUMP_METER_ID).error = 0.0
+	gs.farm_fuel_tank = 10.0
+	var reason: String = FarmPumpUI.button_states(gs, who)[&"prove"]["reason"]
+	var reply: Dictionary = gs.prove_pump_meter(who)
+	var problem: String = ""
+	if not is_equal_approx(FarmFuel.ambient_temp_c(GameClock.get_hour()), 7.0) or not reason.contains("a little more") \
+			or reply["ok"] or reply["reason"] != reason or not gs.farm_fuel_proving.is_empty():
+		problem = "At 7 °C the panel and host must explain the shortfall: %s / %s" % [reason, reply]
+	gs.farm_fuel_tank = 11.0
+	if problem == "" and (FarmPumpUI.button_states(gs, who)[&"prove"]["reason"] != "" or not gs.prove_pump_meter(who)["ok"]):
+		problem = "With 11 L the same cold run must work."
+	_restore(held, gs)
 	return problem

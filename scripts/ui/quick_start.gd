@@ -84,7 +84,7 @@ func _refresh() -> void:
 	_pad = Controls.shown_pad()
 	_lines[0].text = "Walk with %s. Look for a sign by your feet." % Controls.move_prompt()
 	_lines[1].text = "Stand by someone and press %s to talk." % Controls.prompt(&"interact")
-	_lines[2].text = "Dig [%s]. Till, sow and harvest [%s]. The cistern waters." % [Controls.prompt(&"rover_dig"), Controls.prompt(&"rover_till")]
+	_lines[2].text = "Fix the tractor first. From the seat, dig [%s] or till, sow and harvest [%s]. The cistern waters." % [Controls.prompt(&"rover_dig"), Controls.prompt(&"rover_till")]
 	_lines[3].text = "Check your tools at the dome bench before you trust them."
 	var menu: String = ActionsMenuUI.CHORD_TEXT if _pad else Controls.prompt(&"open_actions")
 	var sleep: String = Controls.short_prompt(&"end_day")
@@ -104,7 +104,7 @@ func _process(_delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not visible or PlaytestNotes.is_typing():
+	if not visible or Controls.for_notes(event):
 		return
 	get_viewport().set_input_as_handled()
 	if event.is_action_pressed(&"ui_cancel") or event.is_action_pressed(&"ui_accept") or (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed):

@@ -330,7 +330,7 @@ func _paint() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not visible or PlaytestNotes.is_typing() or event is InputEventMouse:
+	if not visible or Controls.for_notes(event) or event is InputEventMouse:
 		return
 	get_viewport().set_input_as_handled()
 	if event is InputEventJoypadMotion:

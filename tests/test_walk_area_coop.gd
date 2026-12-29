@@ -59,6 +59,123 @@ func test_a_player_in_an_area_has_a_pose_there_only() -> String:
 	return _end_with("")
 
 
+func test_a_borrower_enters_from_the_tractor_on_the_pad() -> String:
+	var mine := _walkers(_session())
+	var own: String = mine.farm.ensure_player_rover(GUEST_ID)
+	var loan: String = mine.farm.ensure_player_rover(GameState.HOST_PLAYER_ID)
+	mine.borrowed[GUEST_ID] = loan
+	mine.farm.player_places[GUEST_ID] = [ZonePresence.FARM, 0]
+	for id: String in [ColonyRuin.ID, MaybeShed.ID]:
+		var area := WalkArea.get_area(id)
+		var spawn := area.cell_to_world(area.spawn_cell)
+		var pad: Vector2 = ColonyRuin.PARK_AT if id == ColonyRuin.ID else MaybeShed.PARK_AT
+		for here: bool in [true, false]:
+			mine.farm.park_rover(loan if here else own, Transform3D(Basis.IDENTITY, Vector3(pad.x, 0.0, pad.y)))
+			mine.farm.park_rover(own if here else loan, Transform3D.IDENTITY)
+			if mine._may_enter_area(GUEST_ID, area, spawn) != here:
+				return _end_with("The host checked the wrong tractor at " + id)
+	return _end_with("")
+
+
+func test_guest_returns_to_the_loan_at_the_ruin_but_walks_out_of_the_yard() -> String:
+	var host := _host()
+	var mine := _walkers(host)
+	var guest := _guest(host)
+	var theirs := _walkers(guest)
+	var farm: Node = mine.farm
+	farm.walkers_node = mine
+	farm.tractor_job = GameState.TRACTOR_JOB_DONE
+	farm.rover_zone = ZoneDepth.ZONE
+	farm.trip_on_foot = true
+	farm.player_places[GameState.HOST_PLAYER_ID] = [ZoneDepth.ZONE, 0]
+	mine._put_in_zone(GameState.HOST_PLAYER_ID, ZoneDepth.ZONE, 0, [0.0, 0.0, 0.0, 0.0, 0.0])
+	farm.park_rover(farm.ensure_player_rover(GUEST_ID), Transform3D.IDENTITY)
+	var now := Time.get_ticks_msec()
+	for room: String in [ColonyRuin.ID, MaybeShed.ID]:
+		var area := WalkArea.get_area(room)
+		var pad := ColonyRuin.PARK_AT if room == ColonyRuin.ID else MaybeShed.PARK_AT
+		var at := Vector3(pad.x, Terrain.height(pad, farm.dug), pad.y)
+		farm.park_rover(farm.ROVER, Transform3D(Basis.IDENTITY, at))
+		mine.stand(GUEST_ID, at + Vector3.LEFT)
+		var loan := _request(guest, &"borrow_tractor", [farm.ROVER])
+		if not _until(func() -> bool: return not loan.is_empty()) or loan != [""]:
+			return _end_with("The guest could not borrow the tractor at " + room)
+		theirs.area_moved(room, area.cell_to_world(area.spawn_cell), 0.0, 0.0, now)
+		host.poll()
+		if not mine.is_in_area(GUEST_ID, room):
+			return _end_with("The host missed the borrower entering " + room)
+		mine._area_at[GUEST_ID] -= 20000
+		now += 100
+		if room == ColonyRuin.ID:
+			theirs.area_moved(room, area.cell_to_world(area.breaker_in("hab").cell), 0.0, 0.0, now)
+			host.poll()
+			var thrown := _request(guest, &"throw_walk_breaker", [room, "hab"])
+			if not _until(func() -> bool: return not thrown.is_empty()) or thrown != [""] or not farm.walk_area_state(room).is_thrown("hab"):
+				return _end_with("The borrower could not throw the hab breaker.")
+			theirs.leave_area(GUEST_ID)
+			host.poll()
+			if mine.is_in_area(GUEST_ID) or mine.is_out(GUEST_ID) or mine.borrowed.get(GUEST_ID) != farm.ROVER or theirs.borrowed != mine.borrowed:
+				return _end_with("The airlock must return the guest to the borrowed seat.")
+			var out := _request(guest, &"get_out_of_rover", [pad.x - 1.0, pad.y])
+			if not _until(func() -> bool: return not out.is_empty()) or out != [""] or not mine.is_out_on_farm(GUEST_ID):
+				return _end_with("The guest could not get out beside the borrowed tractor.")
+			now += 100
+		else:
+			farm.maybe_state.solved.append(MaybeYard.OPENED_BY)
+			theirs.area_moved(room, area.cell_to_world(MaybeYard.SHED_CELL), 0.0, 0.0, now)
+			host.poll()
+			theirs.leave_area(GUEST_ID)
+			host.poll()
+	var yard := WalkArea.get_area(MaybeYard.ID)
+	theirs.area_moved(yard.id, yard.cell_to_world(MaybeYard.DOOR_LAND), 0.0, 0.0, now + 100)
+	host.poll()
+	if not mine.is_in_area(GUEST_ID, yard.id):
+		return _end_with("The borrower could not reach the yard.")
+	mine._area_at[GUEST_ID] -= 20000
+	theirs.area_moved(yard.id, yard.cell_to_world(MaybeYard.GATE_CELL), 0.0, 0.0, now + 200)
+	host.poll()
+	theirs.leave_area(GUEST_ID)
+	host.poll()
+	var gate := MaybeShed.gate_spot()
+	theirs.went_out(gate.x, gate.z)
+	if not mine.is_out_on_farm(GUEST_ID) or mine.borrowed.has(GUEST_ID) or theirs.borrowed.has(GUEST_ID):
+		return _end_with("Walking through the yard gate must return the tractor on both screens.")
+	return _end_with("")
+
+
+func test_yard_gate_binds_the_guests_own_tractor_without_moving_it() -> String:
+	var held := SaveGame.snapshot()
+	var local := GameState.local_player_id
+	var guest := FarmCommands.guest
+	var arrival := [ZoneDepth.arrive_at, ZoneDepth.arrive_from, ZoneDepth.arrive_pending]
+	GameState.local_player_id = GUEST_ID
+	FarmCommands.guest = false
+	var own := GameState.ensure_player_rover(GUEST_ID)
+	var pad := MaybeShed.PARK_AT
+	var parked := Transform3D(Basis.IDENTITY, Vector3(pad.x, 0.0, pad.y))
+	GameState.park_rover(own, Transform3D.IDENTITY)
+	GameState.park_rover(GameState.ensure_player_rover(GameState.HOST_PLAYER_ID), parked)
+	FarmCommands.guest = true
+	CoopSession.late_answer.emit(&"borrow_tractor", [GameState.ROVER], "")
+	ZoneDepth.arrive_at = parked
+	SideRooms.set_arrival(MaybeYard.GATE)
+	var live: Node = (load("res://scenes/main_farm.tscn") as PackedScene).instantiate()
+	(Engine.get_main_loop() as SceneTree).root.add_child(live)
+	var problem := ""
+	if not CoopWalkers.is_out_on_farm(GUEST_ID) or live._rover.rover_id != own or not GameState.can_drive_rover(GUEST_ID, own):
+		problem = "Walking out of the yard left the guest bound to the loan."
+	elif live._rover.global_position.distance_to(parked.origin) < CoopWalkers.REACH_M:
+		problem = "The guest's own tractor moved to the yard."
+	live.free()
+	ZoneDepth.arrive_at = arrival[0]
+	ZoneDepth.arrive_from = arrival[1]
+	ZoneDepth.arrive_pending = arrival[2]
+	FarmCommands.guest = guest
+	GameState.local_player_id = local
+	var back := SaveGame.restore(held)
+	return problem if problem != "" else back
+
+
 func test_the_host_hears_a_guest_walking_in_an_area() -> String:
 	var host: Node = _host()
 	var mine: Node = _walkers(host)
@@ -233,6 +350,24 @@ func test_the_host_takes_a_ladder_climb_from_reach_but_not_a_teleport() -> Strin
 	mine.area_walked(GUEST_ID, [far.x, far.y, far.z, 0.0, 0.0, area.id], now + 100)
 	if mine.spot(mine.in_area[GUEST_ID].pose) != top:
 		return _end_with("The host took a 30 m teleport in 50 ms.")
+	return _end_with("")
+
+
+func test_a_guest_can_run_with_last_light_stew() -> String:
+	var mine := _walkers(_host())
+	var area := WalkArea.get_area(MineCrawl.ID)
+	var start := area.cell_to_world(area.spawn_cell)
+	var now := Time.get_ticks_msec()
+	mine.enter_area(GUEST_ID, area.id, [start.x, start.y, start.z, 0.0, 0.0])
+	mine._area_at[GUEST_ID] = now
+	for step: int in range(1, 4):
+		var at := start + Vector3.RIGHT * 7.36 * step * 0.05
+		mine.area_walked(GUEST_ID, [at.x, at.y, at.z, 0.0, 7.36, area.id], now + step * 50)
+		if mine.spot(mine.in_area[GUEST_ID].pose) != at:
+			return _end_with("The host missed a step at full running speed with a meal.")
+	mine.area_walked(GUEST_ID, [start.x, start.y, start.z, 0.0, 7.4, area.id], now + 200)
+	if mine.spot(mine.in_area[GUEST_ID].pose) == start:
+		return _end_with("The host took a step faster than the best meal allows.")
 	return _end_with("")
 
 
@@ -423,6 +558,42 @@ func test_guest_entry_is_refused_unless_every_condition_holds() -> String:
 	theirs.area_moved(area.id, spawn, 0.0, 0.0, now + 800)
 	host.poll()
 	return _end_with("" if mine.is_in_area(GUEST_ID, area.id) else "A guest meeting every condition was refused.")
+
+
+func test_the_fall_back_to_spawn_does_not_count_as_walking() -> String:
+	var host := _host()
+	var mine := _walkers(host)
+	var area := VallesCrawl.build()
+	var spawn := area.cell_to_world(area.spawn_cell)
+	var ledge := area.cell_to_world(Vector2i(8, 8))
+	var me: String = mine.farm.local_player_id
+	for who: String in [me, GUEST_ID]:
+		mine.enter_area(who, area.id, [ledge.x, ledge.y, ledge.z, 0.0, 2.0])
+		mine._area_at[who] = 1000
+		for at: Vector3 in [spawn, spawn + Vector3.RIGHT]:
+			if who == me:
+				mine.area_moved(area.id, at, 0.0, 2.0)
+			else:
+				mine.area_walked(who, [at.x, at.y, at.z, 0.0, 2.0, area.id], 1100 if at == spawn else 1600)
+		if mine.spot(mine.in_area[who].pose) != spawn + Vector3.RIGHT or mine.farm._walk_m_left.get(who) != 1.0:
+			return _end_with("Only the meter walked after the fall should count for " + who)
+	return _end_with("")
+
+
+func test_dropped_ledge_pose_does_not_turn_a_reset_into_a_walk() -> String:
+	var mine := _walkers(_host())
+	var area := VallesCrawl.build()
+	var last := area.cell_to_world(Vector2i(7, 8))
+	var spawn := area.cell_to_world(area.spawn_cell)
+	mine.enter_area(GUEST_ID, area.id, [last.x, last.y, last.z, 0.0, 2.0])
+	mine._area_at[GUEST_ID] = 1000
+	# Miss the last step and the landing. Even the speed check would allow this by now.
+	var back := spawn + Vector3.RIGHT * 0.25
+	mine.area_walked(GUEST_ID, [back.x, back.y, back.z, 0.0, 2.0, area.id], 11000)
+	if mine.spot(mine.in_area[GUEST_ID].pose) != back or mine.farm._walk_m_left.get(GUEST_ID, 0.0) != 0.0:
+		return _end_with("The first pose back should reset the walk without earning distance.")
+	mine.area_walked(GUEST_ID, [back.x + 1.0, back.y, back.z, 0.0, 2.0, area.id], 11500)
+	return _end_with("" if mine.farm._walk_m_left.get(GUEST_ID) == 1.0 else "Walking must resume after the reset.")
 
 
 func test_the_falls_exemption_holds_only_near_the_spawn() -> String:

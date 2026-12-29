@@ -161,19 +161,32 @@ func test_choice_yields_to_a_pin() -> String:
 
 
 func _directions(hud: FieldPhoneHUD, guide: QuestGuide) -> String:
+	var opening: String = hud._pinned_label.text
 	var at: int = hud._ideas.find_custom(func(row: Dictionary) -> bool: return row.kind == "Little")
 	if at < 0:
 		return "No little thing to follow."
 	hud._choose(at)
 	if guide._place != "" or not hud._ideas[at].why.contains("Try the "):
 		return "An arrow gave a lost thing away."
+	var goal: String = "NEXT: " + str(hud._choice.text)
+	if hud._pinned_label.text != PlayerText.glue(goal):
+		return "Choosing an idea must change the open phone at once."
+	hud._toggle()
+	var watch: String = hud.strip.priority.text + hud.strip.suggestion.text
+	hud._toggle()
+	if watch != goal or not hud._pinned_label.visible or hud._pinned_label.text != PlayerText.glue(goal) or hud._tasks_pinned_label.text != hud._pinned_label.text:
+		return "The phone and watch must show the chosen idea: %s, %s" % [hud._pinned_label.text, watch]
 	hud._choose(at)
+	if hud._pinned_label.text != opening or guide._place != "soil_probe":
+		return "Letting go must restore the opening quest on the phone and arrow."
 	GameClock.elapsed_days += 1.0
 	hud._refresh_ideas()
 	at = hud._ideas.find_custom(func(row: Dictionary) -> bool: return row.kind == "Little" and row.place != "")
 	if at < 0:
 		return "No known place to follow."
 	hud._choose(at)
+	if hud._pinned_label.text != PlayerText.glue("NEXT: " + str(hud._ideas[at].text)):
+		return "The phone should name the idea with a bearing."
 	if guide._place != hud._ideas[at].place or not QuestGuide.showing(guide._place, Vector2(120, 120)).has("at"):
 		return "A known place needs a real bearing."
 	var chosen: String = hud._choice.id
@@ -191,8 +204,8 @@ func _directions(hud: FieldPhoneHUD, guide: QuestGuide) -> String:
 	hud._choose(0)
 	GameClock.elapsed_days += 1.0
 	hud._refresh_ideas()
-	if not hud._choice.is_empty():
-		return "The choice outlived its day."
+	if not hud._choice.is_empty() or hud._pinned_label.visible:
+		return "The choice or its phone line outlived its day."
 	return ""
 
 
@@ -248,6 +261,10 @@ func _sheet(layer: CanvasLayer) -> String:
 		return "The sheet did not fit or use the phone binding."
 	if not sheet._lines[2].text.contains(Controls.prompt(&"rover_dig")) or not sheet._lines[4].text.contains(EndDayPage.TITLE):
 		return "The sheet lost the dig key or the bedtime menu entry."
+	var field: String = sheet._lines[2].text
+	if not field.begins_with("Fix the tractor first. From the seat, dig") or field.find("sow") < field.find("dig") \
+			or not field.contains(Controls.prompt(&"rover_till")):
+		return "Explain the repair and the seat before the field keys: " + field
 	var book: RefCounted = preload("res://tests/test_handbook.gd").new()
 	layer.get_viewport().push_input(book._key(KEY_ESCAPE))
 	await world._frames()
@@ -836,3 +853,24 @@ func test_a_chosen_find_stays_while_it_is_reserved_but_needs_room() -> String:
 				break
 		GameState._foraging.clear()
 		return problem)
+
+
+func test_saved_west_river_landing_finishes_todays_idea() -> String:
+	var helper := preload("res://tests/test_fish_market.gd").new()
+	var farm := helper._farm()
+	farm.fishing_poles[HOST] = {"kind": "spare"}
+	var wanted: Array[String] = ["fish"]
+	var problems: Array[String] = []
+	var day: int = GameClock.get_day_index()
+	for key: String in [Fishing.WEST_RIVER, "west_river_lake"]:
+		farm.fish_tired.clear()
+		if WhatNow._little(farm, HOST, day, wanted, "").get("id") != "fish":
+			problems.append("No river outing before the catch.")
+		Fishing._note_landed(farm, HOST, key)
+		if farm.farm_from_dict(farm.farm_to_dict().duplicate(true)) != "":
+			problems.append("The farm did not reload.")
+		elif WhatNow._little(farm, HOST, day, wanted, "").get("id") == "fish":
+			problems.append("Another outing after a catch at " + key)
+		elif not WhatNow._done(farm, HOST, {"id": "fish"}):
+			problems.append("A chosen outing stayed open at " + key)
+	return helper._done(farm, problems)

@@ -115,6 +115,7 @@ func _trip_problem() -> String:
 	hub._rover.global_transform = parked
 	hub._tell_air()
 	var told: int = hub._told_air_step
+	var warned: bool = hub._told_warn
 	var target: Dictionary = { "kind": "elevator", "id": "" }
 	WalkAreaScene.area_id = ""
 	hub._rover._speed_mps = 2.0
@@ -131,6 +132,8 @@ func _trip_problem() -> String:
 		return problem if problem != "" else "Setup: some air is used."
 	# The lobby's way out loads this scene again.
 	hub = _hub_scene()
+	if not hub._air_due or hub._told_air_step != told or hub._told_warn != warned or ZoneDepth.arrive_from != "":
+		problem = "The hub must restore the suit warnings before clearing the lobby arrival."
 	var lines: int = hub._hud._log_lines.size()
 	hub._tell_air()
 	if not hub._rover.global_transform.is_equal_approx(parked):
@@ -154,7 +157,7 @@ func _in_hub(variant: int, check: Callable) -> String:
 		var value: Variant = GameState.get(key)
 		held[key] = value.duplicate(true) if value is Array or value is Dictionary else value
 	var held_local: Array = [ZoneDepth.local_zone, ZoneDepth.local_depth, ZoneDepth.local_layout.duplicate(true),
-		ZoneDepth.arrive_pending, ZoneDepth.arrive_at, ZoneDepth.arrive_from, WalkAreaScene.area_id, WalkAreaScene.arrive_cell]
+		ZoneDepth.arrive_pending, ZoneDepth.arrive_at, ZoneDepth.arrive_from, WalkAreaScene.area_id, WalkAreaScene.arrive_cell, WalkAreaScene.parked_on_entry]
 	var world_seed: int = 0
 	while ZoneDepth.hub_variant(VALLES, world_seed) != variant:
 		world_seed += 1
@@ -181,6 +184,7 @@ func _in_hub(variant: int, check: Callable) -> String:
 	ZoneDepth.arrive_from = held_local[5]
 	WalkAreaScene.area_id = held_local[6]
 	WalkAreaScene.arrive_cell = held_local[7]
+	WalkAreaScene.parked_on_entry = held_local[8]
 	return problem
 
 

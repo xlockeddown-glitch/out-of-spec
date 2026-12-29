@@ -724,3 +724,28 @@ func _check_low_skill_guest(gs: GameStateScript) -> String:
 	if not gs.robot_cards(ROBOT).is_empty():
 		return "Refused guest card must not be added to the robot: %s" % [gs.robot_cards(ROBOT)]
 	return ""
+
+
+func test_a_recall_keeps_history_without_ordering_redone_work_again() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		var robot: Dictionary = gs.calibrate(TARGET, "", true, 0.0, ROBOT)
+		var hand: Dictionary = gs.calibrate(TARGET)
+		gs.get_sensor(GRIP).error = gs.get_sensor(GRIP).mpe * 2.0
+		gs.calibrate(GRIP)
+		var notice: String = gs.phone_log.back()
+		if not robot.get("suspect", false) or hand.get("suspect", false) or gs.suspect_units.has(TARGET) \
+				or not notice.contains("Already redone") or notice.contains("Redo "):
+			return "The robot job was already redone: " + notice
+		# The same rule applies when only the older result flips on a standard recall.
+		var standard: String = gs.get_sensor(OTHER).calibrated_by
+		gs.get_sensor(standard).error = 0.0
+		var drift: float = gs.get_sensor(standard).max_error
+		gs.get_sensor(OTHER).error = _near_limit(gs, OTHER, _carried_into(gs, OTHER, drift), false)
+		var near: Dictionary = gs.calibrate(OTHER)
+		gs.get_sensor(OTHER).error = 0.0
+		var latest: Dictionary = gs.calibrate(OTHER)
+		gs._recall_and_post(standard, drift, near["day"])
+		notice = gs.phone_log.back()
+		if not near["suspect"] or latest["suspect"] or gs.suspect_units.has(OTHER) or not notice.ends_with("Already redone."):
+			return "The standard recall asked for a second redo: " + notice
+		return "")

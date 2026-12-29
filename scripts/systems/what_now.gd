@@ -159,7 +159,7 @@ static func _done(farm: Node, who: String, choice: Dictionary) -> bool:
 		"talk":
 			return farm.talked_today(name, who)
 		"fish":
-			return farm._angling.get(who, {}).get("caught_day") == day
+			return _caught_today(farm, who)
 		"mine":
 			var mine: WalkAreaState = farm.walk_area_state(MineCrawl.ID)
 			return mine != null and not HandMining.available(mine, mine.area.node_in("stone_seam"), floori(GameClock.elapsed_days))
@@ -380,6 +380,10 @@ static func _trail(farm: Node, who: String, shown: Array[Dictionary]) -> Diction
 	return {}
 
 
+static func _caught_today(farm: Node, who: String) -> bool:
+	return Fishing.landed_today(farm, who, Fishing.WEST_RIVER) > 0 or Fishing.landed_today(farm, who, "west_river_lake") > 0
+
+
 ## `chosen` may be under way: a jar in hand, a ball in the air or a drive there is no reason to drop it.
 static func _little(farm: Node, who: String, day: int, wanted: Array[String], chosen: String, shown: Array[Dictionary] = []) -> Dictionary:
 	var picks: Array[Dictionary] = []
@@ -400,8 +404,7 @@ static func _little(farm: Node, who: String, day: int, wanted: Array[String], ch
 	for person: String in people:
 		if person != "" and not _has(picks, "talk/" + person):
 			picks.append(_idea("Little", "talk/" + person, "Talk to " + NpcFigure.NAMES[person], "No hello yet today.", person))
-	if Fishing.cast_problem(farm, who, Fishing.WEST_RIVER) == "" and farm._angling.get(who, {}).get("caught_day") != day \
-			and not Fishing.resting(farm, who, Fishing.WEST_RIVER, Fishing.WEST_RIVER):
+	if Fishing.cast_problem(farm, who, Fishing.WEST_RIVER) == "" and not _caught_today(farm, who):
 		picks.append(_idea("Little", "fish", "Fish the West River", "Your pole is ready.", "river_bank"))
 	if farm.tractor_lock_for(who) == "" and not farm.rover_is_away(farm.rover_for(who)) and _mine(farm, who):
 		picks.append(_idea("Little", "mine", "Mine the Stone Seam", "The crawlspace has stone.", "mine_pad"))

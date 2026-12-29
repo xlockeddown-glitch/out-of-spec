@@ -122,6 +122,8 @@ func _release_larder(farm: GameStateScript, commands: Node) -> String:
 	for instrument: String in GameState.LARDER_INSTRUMENTS:
 		var reference: DriftingSensor = farm.get_sensor(GameState.LARDER_REFERENCE_KINDS[instrument][0])
 		farm.owned_standards.get_or_add(reference.calibrated_by, day)
+		if not farm.certificates.has(reference.calibrated_by):
+			farm._issue_certificate(reference.calibrated_by, day, null, 0.0, false, "the maker", "MKR")
 		reference.last_cal_day = day
 		reference.cal_due_day = day
 		if commands.execute(HOST, &"larder_calibrate", [instrument]) != "":
@@ -503,6 +505,27 @@ func test_harvest_uses_the_acting_players_own_pose() -> String:
 		_park_at_pad(farm, OTHER)
 		if commands.execute(OTHER, &"larder_harvest", []) != "" or int(farm.larder_state["stage"]) != 6:
 			return "A guest at the crate must harvest even with the host away."
+		return ""
+	)
+
+
+func test_harvest_follows_a_borrowed_tractor_in_both_directions() -> String:
+	return _with_farm(func(farm: GameStateScript, commands: Node) -> String:
+		var problem := _release_larder(farm, commands)
+		if problem != "":
+			return problem
+		GameClock.elapsed_days += float(GameState.LARDER_HARVEST_DAYS)
+		var held := CoopWalkers.borrowed
+		CoopWalkers.borrowed = {OTHER: farm.ROVER}
+		_park_at_pad(farm, OTHER)
+		_park_away(farm, HOST)
+		var refused: String = commands.execute(OTHER, &"larder_harvest", [])
+		_park_away(farm, OTHER)
+		_park_at_pad(farm, HOST)
+		var collected: String = commands.execute(OTHER, &"larder_harvest", [])
+		CoopWalkers.borrowed = held
+		if refused != LarderWing.AT_PAD or collected != "" or farm.larder_state.stage != 6:
+			return "Only the tractor at the crate may collect it. '%s', '%s'." % [refused, collected]
 		return ""
 	)
 

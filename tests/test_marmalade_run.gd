@@ -24,6 +24,19 @@ func _full(farm: Node) -> void:
 	BarrelCase.fill(farm, 1.0)
 
 
+func test_a_guest_tractor_does_not_copy_the_hosts_loaded_drum() -> String:
+	var host := RoverController.new()
+	var visual := Node3D.new()
+	visual.name = "VisualRoot"
+	host.add_child(visual)
+	visual.add_child(BarrelSite.make_drum())
+	var peer := RoverController.spawn_peer_from(host, "rover_2")
+	var correct := visual.has_node("MarmaladeDrum") and not peer.has_node("VisualRoot/MarmaladeDrum")
+	peer.free()
+	host.free()
+	return "" if correct else "Only the tractor carrying the drum should show it."
+
+
 func test_worse_grade_at_both_inclusive_boundaries_and_pay_by_true_kg() -> String:
 	for row: Array in [[400, 404, 0.05, "A", 200], [400, 384, 0, "B", 140], [400, 400, 0.3, "B", 140],
 			[400, 400, 0.301, "C", 80], [384, 400, 0, "C", 77], [384, 400, 0.4, "C", 77]]:

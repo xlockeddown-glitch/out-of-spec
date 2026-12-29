@@ -153,6 +153,27 @@ func test_a_guest_goes_through_the_rooms_and_back_and_out_to_the_farm() -> Strin
 	return _done("")
 
 
+func test_a_stale_roster_between_rooms_keeps_the_side_door_pass() -> String:
+	_open(true)
+	_hw.open_hatch(_gid)
+	_walk(BShift.ID, Vector2i(5, 2))
+	_leave()
+	_walk(A, Vector2i(1, 2))
+	_walk(A, Vector2i(5, 2))
+	if not _in(A):
+		return _done("The guest did not reach room A.")
+	var stale: Dictionary = {_gid: _pose(A, Vector2i(5, 2))}
+	var heard: Array[String] = []
+	_host_end.walked.connect(func(_who: String, pose: Array) -> void: heard.append(pose[5]))
+	_leave()
+	_gw._on_told(stale, _now)  # The guest repeats the exit before the first step in B.
+	_deliver()
+	if heard != [LEFT + A, LEFT + A] or _in(A):
+		return _done("The host must hear both exits from A before the guest reaches B.")
+	_walk(B, Vector2i(2, 2))
+	return _done("" if _in(B) else "A repeated exit from A cost the guest the pass to B.")
+
+
 func test_two_cross_the_same_door_in_opposite_directions() -> String:
 	_open(true)
 	_hw.open_hatch(_gid)

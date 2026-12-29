@@ -358,7 +358,7 @@ func _card(row: Dictionary, is_pinned: bool = false, can_wait: bool = false) -> 
 		top.add_child(tag)
 	var first: bool = row.get("kind") == "first"
 	if can_wait or first:
-		var not_now: Button = ScopeTheme.button("Skip" if first else NOT_NOW, 18)
+		var not_now: Button = ScopeTheme.button("Skip for good, no reward" if first else NOT_NOW, 18)
 		not_now.name = &"NotNow"
 		not_now.set_meta(&"not_now", card)
 		if first:

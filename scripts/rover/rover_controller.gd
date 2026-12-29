@@ -16,9 +16,8 @@ signal steering_zeroed(record: Dictionary)
 signal soil_tilled(cell: Vector3i)
 signal till_rejected(reason: String)
 ## Space on a cell that is already tilled: plant, check or harvest it.
-## `seed_id` and `offset_steps` are the seed and planting offset selected when
-## the command was sent.
-signal tilled_cell_used(cell: Vector3i, seed_id: String, offset_steps: int)
+## The seed, set point offset and price are the ones at the press.
+signal tilled_cell_used(cell: Vector3i, seed_id: String, offset_steps: int, shown_cost: int)
 signal ore_mined(fissure_id: StringName)
 ## A boulder was drilled, `hits` times by now.
 signal boulder_hit(hits: int)
@@ -86,14 +85,16 @@ class UplinkFrame:
 class UplinkCommand:
 	var sent_at: float
 	var command: int
-	## Seed selected when a TILL was sent, so switching seeds while the
+	## Seed selected when TILL or PLANT was sent, so switching seeds while the
 	## command is in flight doesn't change what gets planted.
 	var seed_id: String
-	## Planting offset (set point steps) selected when a TILL was sent.
+	## Planting offset (set point steps) at the same press.
 	var offset_steps: int
-	## A DIG: the cell lit when the key was pressed (the one it digs) and where the
-	## rover stood, so a small drift keeps the dig and a large one cancels it.
+	var shown_cost: int
+	## The soil under the rover or the dig in front when the key was pressed.
 	var cell: Vector2i = Vector2i.MAX
+	var had_crop: bool = false
+	## Where the rover stood, so a small drift keeps the dig and a large one cancels it.
 	var origin: Vector3 = Vector3.ZERO
 
 	func _init(p_sent_at: float, p_command: int, p_seed_id: String = "", p_offset_steps: int = 0) -> void:
@@ -181,12 +182,12 @@ var _applied_throttle: float = 0.0
 var _applied_steer: float = 0.0
 var _frames: Array[UplinkFrame] = []
 var _commands: Array[UplinkCommand] = []
-## Seeds selected at each till key press since the last physics tick, so a C
-## pressed before the tick can't change them and no press is lost.
-## Each entry is {"seed": String, "offset": int}.
-var _till_presses: Array[Dictionary] = []
+## Keep the cell and seed from each press until the next physics tick.
+var _till_presses: Array[UplinkCommand] = []
 ## Where the scene puts this rover, for a farm that has not parked it yet.
 var _start_transform: Transform3D
+## Stays with this scene even while the next zone is loading.
+var _zone: String = ""
 ## Another player drives, or on a guest nobody does: it shows where it is told.
 var _following: bool = false
 var _glitch := SteerGlitch.new()
@@ -223,6 +224,8 @@ var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 
 
 
 func _ready() -> void:
+	if rover_id == GameState.TUNNEL_ROVER:
+		_zone = owner.call("_zone_id") if owner != null and owner.has_method("_zone_id") else ZoneDepth.local_zone
 	steering = GameState.steering
 	# Bound methods (not lambdas) so Godot drops these connections when the
 	# rover is freed on a scene swap; the sensor outlives us.
@@ -348,7 +351,7 @@ static func _stands_clear(at: Vector2, heading: Vector2) -> bool:
 ## A farm saved before the hills may have it parked inside one, or off the land.
 ## In the tunnels, one in the rock is back at the mouth.
 func _put_back_on_land() -> void:
-	if rover_id == GameState.TUNNEL_ROVER and (not TunnelRock.holds(global_position) or TunnelRock.in_deep(global_position)):
+	if rover_id == GameState.TUNNEL_ROVER and (not TunnelRock.holds(global_position) or (TunnelRock.has_sump() and TunnelRock.in_deep(global_position))):
 		global_transform = GameState.TUNNEL_START
 	if ground == null:
 		return
@@ -376,7 +379,7 @@ func _keep_off_edge() -> void:
 ## Where this rover is now, for a check that must not park it; null while it only
 ## follows the cache (then the cache is the newer word).
 func live_transform() -> Variant:
-	if _following or not is_inside_tree() or GameState.rover_is_away(rover_id) or (rover_id == GameState.TUNNEL_ROVER and GameState.trip_on_foot):
+	if _following or not is_inside_tree() or GameState.rover_is_away(rover_id, _zone) or (rover_id == GameState.TUNNEL_ROVER and GameState.trip_on_foot):
 		return null
 	return global_transform
 
@@ -384,7 +387,7 @@ func live_transform() -> Variant:
 func _park() -> void:
 	# Whoever drives says where it is.
 	# Out of the tree global_transform is the identity, which would park it at the origin.
-	if _following or not is_inside_tree() or GameState.rover_is_away(rover_id) or (rover_id == GameState.TUNNEL_ROVER and GameState.trip_on_foot):
+	if live_transform() == null:
 		return
 	FarmCommands.rover_parked(rover_id, global_transform)
 
@@ -395,7 +398,7 @@ func _input(event: InputEvent) -> void:
 	if not is_local_rover():
 		return
 	if event.is_action_pressed(&"rover_till", false) and not input_blocked and not _panel_open() and not CoopWalkers.away_from_own_rover():
-		_till_presses.append({"seed": GameState.current_seed(), "offset": GameState.planting_offset_steps})
+		_till_presses.append(_make_command(Command.TILL))
 
 
 func _physics_process(delta: float) -> void:
@@ -425,7 +428,9 @@ func _physics_process(delta: float) -> void:
 		if flat and (not _was_flat or (throttle != 0.0 and (Input.is_action_just_pressed(&"rover_forward") or Input.is_action_just_pressed(&"rover_reverse")))):
 			fuel_refused.emit(flat_line())
 		_was_flat = flat
-	var moves: bool = CoopRovers.moves_here(rover_id, (throttle != 0.0 and not flat) or (not _following and not is_stopped()))
+	# Only manual motion asks for the wheel. Autopilot must not cancel itself.
+	var rolling: bool = not _following and speed_mps() >= CoopWalkers.STOPPED_MPS
+	var moves: bool = CoopRovers.moves_here(rover_id, (throttle != 0.0 and not flat) or rolling)
 	if moves == _following:
 		_set_following(not moves)
 	if not on_foot:
@@ -448,7 +453,7 @@ func _physics_process(delta: float) -> void:
 ## True if this rover is controlled by this screen's player (their own farm rover,
 ## or the shared zone trip rover).
 func is_local_rover() -> bool:
-	return GameState.can_drive_rover(GameState.local_player_id, rover_id)
+	return (_zone == "" or _zone == GameState.rover_zone) and GameState.can_drive_rover(GameState.local_player_id, rover_id)
 
 
 ## Reassigns this rover node to `new_id` (used by MainFarm so %Rover tracks the
@@ -462,24 +467,33 @@ func set_rover_id(new_id: String) -> void:
 	_show_place()
 
 
-## Queue a one-shot command. It executes after the current uplink lag. A TILL
-## carries `seed_id` and `offset_steps`, or the current ones if no seed is given.
+## Queue a one-shot command. It executes after the current uplink lag. TILL and PLANT
+## carry `seed_id` and `offset_steps`, or the current ones if no seed is given.
 func queue_command(command: Command, seed_id: String = "", offset_steps: int = 0) -> void:
-	if not is_local_rover() or GameState.rover_is_away(rover_id) or CoopWalkers.away_from_own_rover():
-		return
-	if command == Command.TILL and seed_id == "":
+	if _can_send_command():
+		_commands.append(_make_command(command, seed_id, offset_steps))
+
+
+func _can_send_command() -> bool:
+	return is_local_rover() and not GameState.rover_is_away(rover_id) and not CoopWalkers.away_from_own_rover()
+
+
+func _make_command(command: Command, seed_id: String = "", offset_steps: int = 0) -> UplinkCommand:
+	if command in [Command.PLANT, Command.TILL] and seed_id == "":
 		seed_id = GameState.current_seed()
 		offset_steps = GameState.planting_offset_steps
 	var sent := UplinkCommand.new(_uplink_clock, command, seed_id, offset_steps)
-	if command == Command.PLANT:
+	if command in [Command.PLANT, Command.TILL]:
+		sent.shown_cost = GameState.seed_cost(seed_id)
 		var under: Vector3i = cell_under()
 		sent.cell = Vector2i(under.x, under.z)
+		sent.had_crop = GameState.plantings.has(under)
 	if command == Command.DIG:
 		# The cell in front now, as the outline shows it when nothing is in flight;
 		# with one in flight the outline keeps showing that one until it lands.
 		sent.cell = dig_cell()
 		sent.origin = global_position
-	_commands.append(sent)
+	return sent
 
 
 func get_current_lag() -> float:
@@ -500,7 +514,7 @@ func speed_mps() -> float:
 
 ## True once the rover has braked to a standstill (the field cal pad needs it).
 func is_stopped() -> bool:
-	return speed_mps() < 0.05
+	return speed_mps() < CoopWalkers.STOPPED_MPS and not GameState.is_autopilot_moving(rover_id)
 
 
 ## True when its tank is empty, so it cannot drive.
@@ -510,8 +524,10 @@ func is_flat() -> bool:
 
 ## "" if the rover is in this scene, or where it is.
 func away_text() -> String:
-	if not GameState.rover_is_away(rover_id):
+	if not GameState.rover_is_away(rover_id, _zone):
 		return ""
+	if rover_id == GameState.TUNNEL_ROVER and GameState.rover_zone != "":
+		return "The rover is %s. Press %s to go to the farm." % [GameState.rover_place_phrase(), Controls.prompt(&"interact")]
 	return "The rover is %s. Press %s to go there." % [(GameState.rover_place_phrase() if GameState.rover_in_tunnels else "on the farm"), Controls.prompt(&"interact")]
 
 
@@ -524,7 +540,7 @@ func _show_place() -> void:
 		return
 	_refresh_rack()
 	_refresh_badge()
-	var away: bool = GameState.rover_is_away(rover_id) or (rover_id == GameState.TUNNEL_ROVER and GameState.trip_on_foot)
+	var away: bool = GameState.rover_is_away(rover_id, _zone) or (rover_id == GameState.TUNNEL_ROVER and GameState.trip_on_foot)
 	visible = not away
 	process_mode = Node.PROCESS_MODE_DISABLED if away else Node.PROCESS_MODE_INHERIT
 	# Nothing sent before counts after.
@@ -574,8 +590,10 @@ func _sample_local_input(throttle: float) -> void:
 	# +steer = left = +yaw about Y.
 	var steer: float = 0.0 if PlaytestNotes.is_typing() or input_blocked or panel_has_stick(get_tree()) else Input.get_axis(&"rover_steer_right", &"rover_steer_left")
 	_frames.append(UplinkFrame.new(_uplink_clock, throttle, steer))
-	for press: Dictionary in _till_presses:
-		queue_command(Command.TILL, str(press["seed"]), int(press["offset"]))
+	if not _till_presses.is_empty() and _can_send_command():
+		for press: UplinkCommand in _till_presses:
+			press.sent_at = _uplink_clock
+			_commands.append(press)
 	_till_presses.clear()
 	if not PlaytestNotes.is_typing() and not input_blocked and not _panel_open() and Input.is_action_just_pressed(&"rover_zero_steering"):
 		queue_command(Command.ZERO_STEERING)
@@ -604,9 +622,13 @@ func _execute(cmd: UplinkCommand) -> void:
 			if cmd.cell != Vector2i(cell.x, cell.z) or not GameState.tilled_cells.has(cell) or GameState.plantings.has(cell):
 				till_rejected.emit("The planting spot changed.")
 			else:
-				tilled_cell_used.emit(cell, cmd.seed_id, cmd.offset_steps)
+				tilled_cell_used.emit(cell, cmd.seed_id, cmd.offset_steps, cmd.shown_cost)
 		Command.TILL:
-			_till_under_rover(cmd.seed_id, cmd.offset_steps)
+			var cell: Vector3i = cell_under()
+			if cmd.cell != Vector2i(cell.x, cell.z) or (cmd.had_crop and not GameState.plantings.has(cell)):
+				till_rejected.emit("The spot changed.")
+			else:
+				_till_under_rover(cmd.seed_id, cmd.offset_steps, cmd.shown_cost)
 		Command.ZERO_STEERING:
 			_zero_steering()
 		Command.DIG:
@@ -842,7 +864,7 @@ func _on_steering_error_changed(_error: float, _band: int) -> void:
 
 # --- Tilling ----------------------------------------------------------------
 
-func _till_under_rover(seed_id: String, offset_steps: int) -> void:
+func _till_under_rover(seed_id: String, offset_steps: int, shown_cost: int = 0) -> void:
 	if await _try_mine() or not is_inside_tree():
 		return
 	if await _try_boulder() or not is_inside_tree():
@@ -858,7 +880,7 @@ func _till_under_rover(seed_id: String, offset_steps: int) -> void:
 		FarmGrid.TillResult.TILLED:
 			soil_tilled.emit(cell)
 		FarmGrid.TillResult.ALREADY_TILLED:
-			tilled_cell_used.emit(cell, seed_id, offset_steps)
+			tilled_cell_used.emit(cell, seed_id, offset_steps, shown_cost)
 		FarmGrid.TillResult.NOT_SOIL:
 			till_rejected.emit(GameState.field_problem(cell))
 		FarmGrid.TillResult.REFUSED:
@@ -1062,7 +1084,7 @@ static func spawn_peer_from(template: RoverController, peer_rover_id: String) ->
 	peer.antenna = peer.get_node_or_null("Antenna") as Node3D
 	var peer_visual: Node = peer.get_node_or_null("VisualRoot")
 	if peer_visual != null:
-		var runtime_names: Array[String] = ["OwnerTrim", "FuelCan", "FuelDipstick", "GradeBadge"]
+		var runtime_names: Array[String] = ["OwnerTrim", "FuelCan", "FuelDipstick", "GradeBadge", "MarmaladeDrum"]
 		if template._visual != null:
 			if template._visual is ModelSlot and (template._visual as ModelSlot)._model != null:
 				runtime_names.append((template._visual as ModelSlot)._model.name)

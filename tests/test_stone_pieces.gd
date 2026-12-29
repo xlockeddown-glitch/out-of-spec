@@ -100,6 +100,21 @@ func test_a_piece_costs_its_stone_and_taking_it_up_gives_all_back() -> String:
 	return "\n".join(problems)
 
 
+func test_take_up_needs_room_for_the_whole_refund() -> String:
+	var gs: Node = _make()
+	var cell := _cells(1)[0]
+	gs.stone_pieces[cell] = StonePieces.WALL
+	gs.stone = StonePieces.MAX_STONE - 1
+	var problem := ""
+	if gs.place_stone(_at(cell), StonePieces.TAKE_UP) == "" or gs.stone != StonePieces.MAX_STONE - 1 or gs.stone_pieces.get(cell) != StonePieces.WALL:
+		problem = "A short refund must leave the wall and stock alone."
+	gs.stone = StonePieces.MAX_STONE - StonePieces.cost(StonePieces.WALL)
+	if gs.place_stone(_at(cell), StonePieces.TAKE_UP) != "" or gs.stone != StonePieces.MAX_STONE or gs.stone_pieces.has(cell):
+		problem = "A refund that fits exactly must take up the wall."
+	gs.free()
+	return problem
+
+
 func test_a_piece_is_refused_without_stone_or_where_it_cannot_stand() -> String:
 	var gs: Node = _make()
 	var cell: Vector2i = _cells(1)[0]
@@ -123,6 +138,22 @@ func test_a_piece_is_refused_without_stone_or_where_it_cannot_stand() -> String:
 			problems.append("A piece was allowed at %s" % [place])
 	gs.free()
 	return "\n".join(problems)
+
+
+func test_a_wall_must_clear_the_whole_walker() -> String:
+	var cell := _cells(1)[0]
+	var middle := GolfCart.flat(_pose(cell).origin)
+	var edge := middle + Vector2.RIGHT * Terrain.CELL_M * 0.5
+	var walkers: Array[Vector2] = [middle]
+	for at: Vector2 in [middle, edge + Vector2.RIGHT * 0.1, edge + Vector2.RIGHT * Walker.RADIUS_M]:
+		walkers[0] = at
+		if StonePieces.problem(cell, StonePieces.WALL, _no_pieces, _none, _no_dug, GameState.world_seed, walkers) != "Someone is standing there.":
+			return "The wall touches a walker at %s." % at
+	walkers[0] = edge + Vector2.RIGHT * (Walker.RADIUS_M + 0.01)
+	if StonePieces.problem(cell, StonePieces.WALL, _no_pieces, _none, _no_dug, GameState.world_seed, walkers) != "":
+		return "The walker is clear of the wall."
+	walkers[0] = edge + Vector2.DOWN * Terrain.CELL_M * 0.5 + Vector2.ONE * 0.25
+	return StonePieces.problem(cell, StonePieces.WALL, _no_pieces, _none, _no_dug, GameState.world_seed, walkers)
 
 
 func test_a_wall_needs_room_and_never_traps_a_rover() -> String:

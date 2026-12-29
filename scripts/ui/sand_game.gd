@@ -279,7 +279,7 @@ func _draw() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not page.visible or PlaytestNotes.is_typing() or event is InputEventMouse:
+	if not page.visible or Controls.for_notes(event) or event is InputEventMouse:
 		return
 	if event.is_action_pressed(&"ui_cancel"):
 		get_viewport().set_input_as_handled()

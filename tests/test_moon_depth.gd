@@ -57,6 +57,75 @@ func test_the_layout_is_seeded_and_every_depth_differs() -> String:
 	return ""
 
 
+func test_the_open_floor_has_todays_finds_after_dawn() -> String:
+	return _with_moon(func(farm: GameStateScript, commands: Node) -> String:
+		_arrive(farm)
+		if _descend(farm, commands, 1) != "":
+			return "Could not reach the cave."
+		var held: int = MoonCave.local_depth
+		MoonCave.local_depth = 1
+		var cave := MoonCave.new()
+		cave._clock = Label.new()
+		cave.add_child(cave._clock)
+		cave._toast_left = 1.0
+		cave._build_depth()
+		var floor_before: Node = cave._cave
+		GameClock.elapsed_days = 7.0
+		cave._process(0.0)
+		var id: String = ZoneDepth.find_id(0, 1)
+		var rebuilt: bool = cave._cave != floor_before and cave._finds.has(id)
+		var answer: String = commands.execute(HOST, &"take_moon_find", [id, cave._day])
+		cave.free()
+		MoonCave.local_depth = held
+		return "" if rebuilt and answer == "" else "The new floor must let us take a find: " + answer)
+
+
+
+
+func test_clicking_the_flat_find_cannot_pay_for_the_lift() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var held := SaveGame.snapshot()
+	var depth := MoonCave.local_depth
+	var picking := tree.root.physics_object_picking
+	var paused := GameClock.paused
+	GameClock.paused = true
+	# This draw put the salt at (4, 0, 4.5), behind the broken lift.
+	GameState.set_world_seed(865)
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(76, 10.0)
+	MoonCave.local_depth = MoonDepth.LIFT_DEPTH
+	_arrive(GameState)
+	GameState._set_place(HOST, MOON, MoonDepth.LIFT_DEPTH)
+	GameState.lifts_repaired.erase(MOON)
+	GameState.moon_finds_taken.clear()
+	var cost := MoonDepth.lift_cost()
+	GameState.credits = cost.x
+	GameState.crystal_ore = cost.y
+	var cave := (load(MoonCave.SCENE_PATH) as PackedScene).instantiate() as MoonCave
+	tree.root.add_child(cave)
+	var id := ZoneDepth.find_id(0, MoonDepth.LIFT_DEPTH)
+	var find: Clickable = cave._finds[id]
+	cave.walker.global_position = MoonDepth.LIFT_AT + Vector3.BACK * 2.0
+	cave.camera.global_position = cave.camera._desired_position()
+	await tree.physics_frame
+	await tree.physics_frame
+	var pixel := cave.camera.unproject_position(find.global_position)
+	var origin := cave.camera.project_ray_origin(pixel)
+	var ray := PhysicsRayQueryParameters3D.create(origin, origin + cave.camera.project_ray_normal(pixel) * 100.0, 8)
+	ray.collide_with_areas = true
+	var hit := cave.get_world_3d().direct_space_state.intersect_ray(ray).get("collider") as Clickable
+	if hit != null:
+		hit.activate()
+	var problem := ""
+	if hit != find or id not in GameState.moon_finds_taken_today() or GameState.crystal_ore != cost.y or GameState.is_lift_repaired(MOON, MoonDepth.LIFT_DEPTH):
+		problem = "The camera ray must collect the salt without spending ore on the lift."
+	cave.free()
+	tree.root.physics_object_picking = picking
+	MoonCave.local_depth = depth
+	GameClock.paused = paused
+	var back := SaveGame.restore(held)
+	return problem if problem != "" else back
+
+
 func test_the_host_refuses_extra_args_the_wrong_place_a_missing_find_and_a_duplicate() -> String:
 	return _with_moon(func(farm: GameStateScript, commands: Node) -> String:
 		var day: int = GameClock.get_day_index()
@@ -320,6 +389,50 @@ func test_the_dose_folds_once_per_depth_change_with_exact_numbers() -> String:
 			return "Time at the hub must add neither dose nor wear."
 		return ""
 	)
+
+
+func test_a_hatch_timeout_follows_the_depth_in_the_hosts_next_clock() -> String:
+	return await preload("res://tests/test_planboard_kestrel_ui.gd").new()._with_state(func() -> String:
+		var root := GameState.get_tree().root
+		var picking := root.physics_object_picking
+		var saved := FarmCommands.remote
+		var depth := MoonCave.local_depth
+		var arrival := MoonHub.arrive_at_cave_hatch
+		var paths: Array[String] = []
+		var change := func(path: String) -> void: paths.append(path)
+		var who := GameState.local_player_id
+		GameState.player_places[who] = [MOON, 0]
+		FarmCommands.guest = true
+		FarmCommands.remote = func(_action: StringName, _args: Array) -> Variant: return null
+		var hub := MoonHub.new()
+		hub.change_scene = change
+		root.add_child(hub)
+		hub.walker.position = hub._spots()["Hatch"]
+		hub._on_hatch()
+		hub._process(0.0)
+		var waited := paths.is_empty()
+		FarmSync._follow_places({"places": {who: [MOON, 1]}}, GameState)
+		hub._process(0.0)
+		hub.free()
+		var entered := paths == [MoonCave.SCENE_PATH] and MoonCave.local_depth == 1
+		MoonCave.local_depth = 1
+		var cave := MoonCave.new()
+		cave.change_scene = change
+		root.add_child(cave)
+		var followed := true
+		for target: int in [2, 1, 0]:
+			cave.walker.position = MoonDepth.HATCH_DOWN_AT if target == 2 else MoonDepth.HATCH_UP_AT
+			cave._move(target)
+			FarmSync._follow_places({"places": {who: [MOON, target]}}, GameState)
+			cave._process(0.0)
+			if target > 0 and MoonCave.local_depth != target:
+				followed = false
+		cave.free()
+		MoonCave.local_depth = depth
+		MoonHub.arrive_at_cave_hatch = arrival
+		FarmCommands.remote = saved
+		root.physics_object_picking = picking
+		return "" if waited and entered and followed and paths == [MoonCave.SCENE_PATH, SceneSwitcher.MOON_HUB_SCENE] else "Lost hatch: %s" % [paths])
 
 
 func test_the_hatches_go_one_depth_at_a_time_and_stay_inside_the_depths() -> String:

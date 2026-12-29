@@ -4,6 +4,8 @@ extends RefCounted
 ## drops and comes back is at the hub with the dose they left with. Below on Phobos and Deimos it is
 ## the same: back in that deck or store, or at the hub if the farm has not opened it.
 
+const PhobosTests := preload("res://tests/test_phobos_deep.gd")
+
 const HOST: String = "player_1"
 const GUEST: String = "player_2"
 const DAY: int = 9
@@ -121,6 +123,32 @@ func test_away_from_a_haul_nothing_is_noted_and_nothing_moves() -> String:
 			return "The farm has no haul depth."
 		var why: String = _reopen(func(data: Dictionary) -> void: data["haul_depth"] = 2)
 		return why if why != "" else ("" if GameState.place_of(HOST) == ZonePresence.FARM and SaveGame.open_scene == SceneSwitcher.FARM_SCENE else "A depth with no trip moved the host."))
+
+
+func test_stopping_sharing_and_saving_fold_guest_dose_and_wear_once() -> String:
+	return await _live(func() -> String:
+		GameState.owned_standards[GameState.get_sensor("soil_probe").calibrated_by] = 0
+		for save_first: bool in [false, true]:
+			_down(MoonDepth.ZONE, 1, 0.0)
+			GameState.shuttle_trips[GUEST] = GameState.shuttle_trips[HOST].duplicate()
+			GameState._set_place(GUEST, MoonDepth.ZONE, 1)
+			GameClock.elapsed_days += 0.01
+			var dose: float = GameState.dose_of(GUEST)
+			var before: Dictionary = GameState.sensors_to_dict()
+			var saved: Dictionary = SaveGame.snapshot().farm if save_first else {}
+			var session: Node = preload("res://scripts/autoload/CoopSession.gd").new()
+			session.players.assign([HOST, GUEST])
+			session.leave()
+			session.free()
+			var after: Dictionary = GameState.sensors_to_dict()
+			if dose <= 0.0 or not is_equal_approx(GameState.dose_of(GUEST), dose) or before == after:
+				return "Stopping the host lost the last dose or instrument wear."
+			if save_first and (not is_equal_approx(saved.dose_state[GUEST][0], dose) or saved.sensors != after):
+				return "Saving before closing must include exactly the same dose and wear."
+			GameState._restore_trip_on_return(GUEST)
+			if not is_equal_approx(GameState.dose_of(GUEST), dose) or GameState.sensors_to_dict() != after:
+				return "Returning to the hub changed the dose or wore the pack twice."
+		return "")
 
 
 func test_a_guest_who_drops_and_comes_back_has_the_dose_they_left_with() -> String:
@@ -307,7 +335,7 @@ func _paid(moon: String, depth: int) -> Array[int]:
 		return []
 	var layout: Dictionary = PhobosDepth.layout(GameState.world_seed, day) if depth == 1 else PhobosDepth2.layout(GameState.world_seed, day)
 	var find: Dictionary = layout["finds"][0]
-	GameState.take_phobos_find(find["id"], day)
+	PhobosTests.take_at_case(GameState, find["id"], day, GameState.local_player_id)
 	return [GameState.credits - before, PhobosDepth.reward_credits(find["kind"]) if depth == 1 else PhobosDepth2.reward_credits(find["kind"])]
 
 

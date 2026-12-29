@@ -182,6 +182,42 @@ func test_waving_figure_has_the_pose_and_words_and_stays_put() -> String:
 		CoopPing.replies = replies)
 
 
+class GuestCall extends Node:
+	var npc_id := "bram"
+
+
+func test_guest_call_keeps_bram_busy_until_hangup() -> String:
+	errors.clear()
+	var elapsed := GameClock.elapsed_days
+	GameClock.elapsed_days = 0
+	var host := _host()
+	var guest := _guest(host)
+	var ping := _waves(host)
+	var at: Vector2 = ping.farm.npc_pose("bram").at
+	ping.walkers.out[ME] = [at.x, 0.0, at.y + 2, 0.0, 0.0]
+	ping.walkers.out[FRIEND] = [at.x + 30, 0.0, at.y, 0.0, 0.0]
+	var caller := _waves(guest)
+	var screen := GuestCall.new()
+	helper._tree().root.add_child(screen)
+	screen.add_to_group(ConversationUI.GROUP)
+	caller._process(0.0)
+	# Only the guest can see this screen. The host has just the word over the link.
+	screen.free()
+	_check(_until(func() -> bool: return host.on_call("bram")), "call did not open")
+	ping.ping("wave", Vector2.ZERO, 0)
+	_check("bram" not in ping.replies and NpcMoods.bond(ping.farm, "bram", ME).friendship == 0, "Bram waved during a call")
+	_check(ping.farm._talk_targets().is_empty(), "a call held Bram still")
+	caller._process(0.0)
+	_check(_until(func() -> bool: return not host.on_call("bram")), "call did not close")
+	ping.ping("wave", Vector2.ZERO, 2000)
+	_check("bram" in ping.replies and NpcMoods.bond(ping.farm, "bram", ME).friendship == 1, "no wave after hangup")
+	guest.tell_call("bram")
+	_check(_until(func() -> bool: return host.on_call("bram")), "second call did not open")
+	guest.leave()
+	_check(_until(func() -> bool: return not host.on_call("bram")), "disconnect left Bram busy")
+	return _done([ping, caller], elapsed)
+
+
 func test_friends_see_the_same_wave() -> String:
 	errors.clear()
 	var elapsed := GameClock.elapsed_days

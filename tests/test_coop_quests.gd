@@ -194,6 +194,72 @@ func test_a_host_takes_only_what_its_quests_pay() -> String:
 		return farm.farm_dict_problem(farm.farm_to_dict()))
 
 
+func test_a_quiet_crate_brings_proof_before_any_step_is_done() -> String:
+	var crate: Dictionary = DataManager.get_record(&"quests", "a_quiet_crate", "quests")
+	return _run(func() -> String:
+		DataManager._records[&"quests"].quests[&"a_quiet_crate"] = crate
+		var a: Node = _farm()
+		var id_a: String = _join(a)
+		a._count_quest_action(id_a, "reached_deimos")
+		a.update_quests(_both(id_a))
+		var record: Dictionary = ProfileScript.no_record()
+		record.quests = QuestEngine.travelling(a, id_a)
+		if record.quests.get("a_quiet_crate") != {"done": false, "steps": [], "counts": {}}:
+			return "The cache should still be shut on the first farm."
+		var b: Node = _farm()
+		var id_b: String = _join(b, record)
+		if not b.has_kestrel_proof(id_b) or b.has_kestrel_proof("player_1") or QuestEngine.is_done(b, "a_quiet_crate", id_b):
+			return "Only the guest should have the proof as soon as they join."
+		var xp: int = b.skill_xp("husbandry", id_b)
+		b.player_places[id_b] = [Shuttle.DEIMOS, 0]
+		b.open_cache(id_b)
+		if not b.deimos_cache_opened_today():
+			return "The guest could not open the cache on the new farm."
+		b.update_quests(_both(id_b), false)
+		_join(b, record)
+		b.update_quests(_both(id_b), false)
+		return "" if b.skill_xp("husbandry", id_b) == xp + 150 else "The cache should pay once, even on rejoining.")
+
+
+func test_a_guests_last_walk_travels_without_another_command() -> String:
+	var mileage: Dictionary = DataManager.get_record(&"quests", "bram_leg_work", "quests")
+	return _run(func() -> String:
+		DataManager._records[&"quests"].quests[&"bram_leg_work"] = mileage
+		var net := preload("res://tests/coop_farm.gd").new()
+		var problem: String = net._play(func(farm: GameStateScript, guest: Node) -> String:
+			var view: Node = guest.commands.state
+			var who: String = view.local_player_id
+			guest.profile.path = FILE
+			guest.profile.start(guest, view)
+			QuestEngine.accept_offer(farm, mileage, who)
+			QuestEngine.accept_offer(farm, mileage, "player_1")
+			var host_before: Dictionary = QuestEngine.travelling(farm, "player_1")
+			farm.add_walk_distance(99.0, who)
+			if not QuestEngine.travelling(farm, who).bram_leg_work.counts.is_empty():
+				return "A partial walk counted early."
+			farm.add_walk_distance(1.0, who)
+			farm.add_walk_distance(100.0, who)
+			net._host_sync.tick(0)
+			if not net._both(func() -> bool: return view.action_count("walk_on_foot", who) == 2):
+				return "The last walk never reached the guest."
+			guest.leave()
+			if not net._both(func() -> bool: return who not in net._host_end.players):
+				return "The guest never left."
+			if farm.action_count("walk_on_foot", "player_1") != 0 or QuestEngine.travelling(farm, "player_1") != host_before:
+				return "The guest advanced the host's quest."
+			return "")
+		if problem != "":
+			return problem
+		var next: Node = _host()
+		var visitor: Node = _session()
+		visitor.profile.path = FILE
+		visitor.join(LOCAL, next.port())
+		if not _until(func() -> bool: return visitor.is_guest()):
+			return "The guest could not join the next farm."
+		var brought: Dictionary = QuestEngine.travelling(next.commands.state, visitor.commands.state.local_player_id)
+		return "" if brought.get("bram_leg_work", {}).get("counts") == {"walk": 2} else "Lost the last walk: %s" % [brought])
+
+
 func test_a_player_s_own_quest_travels() -> String:
 	return _run(func() -> String:
 		var profile: Node = _profile()

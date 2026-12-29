@@ -440,6 +440,7 @@ func test_the_prompt_the_guide_and_the_menu_show_the_new_key() -> String:
 		_give(&"interact", _pad(JOY_BUTTON_X), Kind.PAD)
 		_give(&"open_actions", _press(KEY_HOME))
 		_give(&"buy_2", _press(KEY_DELETE))
+		_give(&"buy_2", _pad(JOY_BUTTON_B), Kind.PAD)
 		if Controls.prompt(&"interact") != "Insert":
 			return "The prompt says %s, not Insert." % Controls.prompt(&"interact")
 		Controls.pad_present_override = true
@@ -458,6 +459,10 @@ func test_the_prompt_the_guide_and_the_menu_show_the_new_key() -> String:
 			return "The guide's line about the actions menu must name Home."
 		if not "1 Delete 3" in text:
 			return "A run with a changed key must list every key."
+		if not "2: B" in text:
+			return "The guide must show the button assigned to the second standard."
+		if not "1 3 4 5 6 / wheel" in text or "1 to 6 / wheel" in text:
+			return "The toolbar hint must skip 2 after the second standard changes."
 		return "")
 
 

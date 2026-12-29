@@ -402,7 +402,7 @@ func test_a_camper_wakes_with_a_full_suit_and_the_day_drains_it_again() -> Strin
 
 
 func test_a_night_at_olympus_keeps_the_pay_for_the_trips_finds() -> String:
-	return _farm(OLYMPUS, false, func(gs: GameStateScript, _beds: Node, _clock: Node) -> String:
+	return _farm(OLYMPUS, true, func(gs: GameStateScript, beds: Node, _clock: Node) -> String:
 		var problems: Array[String] = []
 		_hub(gs, OLYMPUS, [HOST])
 		gs.cold_since[HOST] = GameClock.elapsed_days
@@ -416,6 +416,7 @@ func test_a_night_at_olympus_keeps_the_pay_for_the_trips_finds() -> String:
 		# A friend is still up: the heat is checked through the evening too.
 		GameClock.elapsed_days = 0.98
 		gs.check_olympus_heat()
+		beds.go_to_bed(GUEST)  # the last sleeper clears in_bed before the morning jump
 		_wake(gs)
 		if [gs.credits, gs.crystal_ore] != paid:
 			problems.append("the night took the find's pay back: %s, had %s" % [[gs.credits, gs.crystal_ore], paid])
@@ -507,3 +508,19 @@ func test_both_camps_save_and_an_older_farm_still_loads() -> String:
 	for state: GameStateScript in [gs, back, older]:
 		state.free()
 	return "\n".join(problems)
+
+
+func test_getting_up_at_olympus_exposes_the_finds_to_heat_again() -> String:
+	return _farm(OLYMPUS, true, func(gs: GameStateScript, _beds: Node, _clock: Node) -> String:
+		_hub(gs, OLYMPUS, [HOST])
+		gs.cold_since[HOST] = GameClock.elapsed_days
+		var before: Array[int] = [gs.credits, gs.crystal_ore]
+		if _take_olympus_find(gs, HOST) != "" or [gs.credits, gs.crystal_ore] == before:
+			return "Setup: no find was paid."
+		if gs.go_to_bed(HOST) != "" or gs.get_up(HOST) != "":
+			return "Setup: the camper could not sleep and get up."
+		GameClock.elapsed_days += 10.5 * HOUR
+		gs.check_olympus_heat()
+		if gs.go_to_bed(HOST) != "" or gs.camp_supplies != 0:
+			return "The second sleep must still be free."
+		return "" if [gs.credits, gs.crystal_ore] == before else "The awake camper kept the finds at full heat.", 0.1)

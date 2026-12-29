@@ -113,6 +113,8 @@ func _choose(index: int) -> void:
 		note.text = reply.get("line", reply.get("reason", "")) if reply is Dictionary else str(reply)
 
 func _input(event: InputEvent) -> void:
+	if PlaytestNotes.is_typing() or (event is InputEventKey and event.physical_keycode == KEY_F11):
+		return
 	if event is InputEventMouse:
 		return
 	get_viewport().set_input_as_handled()

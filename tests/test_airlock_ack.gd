@@ -1,7 +1,7 @@
 extends "res://tests/coop_net.gd"
 ## Host-acknowledged guest airlock arrivals (Slice 8): guests ask the host via
 ## `use_airlock` before fading; the host records them in transit at once so
-## zone-empty checks, 02:00 recall, and field-rover release count them correctly;
+## the rover stays reserved while recall waits for a successful arrival;
 ## refusals and timeouts leave the guest put with a phone line; in-transit clears
 ## on arrival report, player_left, farm_loaded, and day change.
 
@@ -89,8 +89,7 @@ func test_race1_lent_rover_recall_counts_in_transit_guest_and_does_not_strand() 
 		problems.append("Rescuing the host must keep the lent rover while a guest is in transit to it.")
 	gs.free()
 
-	# Part B: full 02:00 _tick_recall rescues BOTH the host and the in-transit guest,
-	# clears in-transit, tells the guest RESCUE, and brings the rover home after all are out.
+	# Part B: the guest is rescued only after confirming arrival, even at a parked clock.
 	var full: GameStateScript = _state()
 	full.credits = 500
 	full.rover_transforms[full.ROVER] = Transform3D(Basis.IDENTITY, full.TUNNEL_PAD)
@@ -104,6 +103,12 @@ func test_race1_lent_rover_recall_counts_in_transit_guest_and_does_not_strand() 
 	var told: Array = []
 	full.recall_told = func(pid: String, step: String) -> void: told.append([pid, step])
 	_at(2.0, func() -> void: full._tick_recall())
+	if beds.put_to_bed != ["player_1"] or not told.is_empty() or not full.rover_lent:
+		problems.append("The host alone should be rescued while the guest is in transit.")
+	var held := CoopSession.players.duplicate()
+	CoopSession.players.assign(["player_1", "player_2"])
+	_at(2.0, func() -> void: full.report_place(ZONE, 0, "player_2"))
+	CoopSession.players.assign(held)
 	if beds.put_to_bed != ["player_1", "player_2"]:
 		problems.append("02:00 recall must rescue host and in-transit guest: %s" % [beds.put_to_bed])
 	if told != [["player_2", TunnelRecall.RESCUE]]:
@@ -174,6 +179,10 @@ func test_race2_field_rover_leave_zone_keeps_rover_while_other_guest_in_transit(
 
 ## A console trip to the tubes is on foot, so its walker leaves from the exit.
 func _walk_to_exit(gs: GameStateScript, who: String) -> void:
+	var held := CoopSession.players.duplicate()
+	CoopSession.players.assign([gs.local_player_id, who])
+	_at(12.0, func() -> void: gs.report_place(ZONE, 0, who))
+	CoopSession.players.assign(held)
 	CoopWalkers._put_in_zone(who, ZONE, 0, [gs.TUNNEL_EXIT.x, 0.0, gs.TUNNEL_EXIT.z, 0.0, 0.0])
 
 
@@ -313,6 +322,105 @@ func test_guest_airlock_waits_for_ack_handles_refusal_and_times_out() -> String:
 	SceneSwitcher.airlock_timeout_s = held_timeout
 	SceneSwitcher._airlock_pending = held_pending
 	SceneSwitcher._busy = held_busy
+	return "\n".join(problems)
+
+
+class TestLoad extends "res://scripts/autoload/SceneSwitcher.gd":
+	var result: Error = ERR_CANT_OPEN
+
+	func _change_scene(_path: String) -> Error:
+		return result
+
+
+func test_failed_load_restores_the_old_place_without_an_arrival() -> String:
+	var held := [FarmCommands.guest, FarmCommands.remote, GameState.player_places.duplicate(true), GameState._in_transit.duplicate(true),
+			ZoneDepth.local_depth, ZoneDepth.local_layout, ZoneDepth.local_zone, ZonePresence._acknowledged, ZonePresence._latest]
+	var me := GameState.local_player_id
+	var switcher := TestLoad.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(switcher)
+	switcher.fake_scene_path = SceneSwitcher.DOME_SCENE
+	var arrivals: Array[String] = []
+	var failed: Array[bool] = []
+	var finished: Array[bool] = []
+	var reports: Array = []
+	var host := _state()
+	var guest_id := "player_2"
+	host.credits = 500
+	host.rover_zone = ZONE
+	host.player_places[guest_id] = [ZonePresence.DOME, 0]
+	host.recall_beds = _NoBeds.new()
+	host.recall_in_tunnels = func() -> bool: return false
+	host.recall_told = func(_id: String, _step: String) -> void: pass
+	_at(1.95, func() -> void: host.use_airlock(ZONE, guest_id))
+	var problems: Array[String] = []
+	if host.in_transit_of(guest_id) != [ZONE, 0]:
+		problems.append("The host did not acknowledge the guest before recall.")
+	_at(2.0, func() -> void: host._tick_recall())
+	var scenes := preload("res://scripts/autoload/CoopScenes.gd").new()
+	scenes.switcher = switcher
+	var checked: Array[String] = []
+	scenes.scene_at = func() -> String:
+		checked.append(switcher.fake_scene_path)
+		return switcher.fake_scene_path
+	switcher.scene_swapped.connect(func(path: String) -> void: arrivals.append(path))
+	switcher.swap_finished.connect(func() -> void: finished.append(true))
+	FarmCommands.remote = func(action: StringName, args: Array) -> String:
+		if action != &"report_place":
+			return "Unexpected request."
+		reports.append(args)
+		var players := CoopSession.players.duplicate()
+		CoopSession.players.assign([host.local_player_id, guest_id])
+		var clock := GameClock.elapsed_days
+		GameClock.elapsed_days = TunnelRecall.at_hour(1, 2.1)
+		FarmCommands.guest = false
+		var answer := host.report_place(args[0], args[1], guest_id)
+		FarmCommands.guest = true
+		GameClock.elapsed_days = clock
+		CoopSession.players.assign(players)
+		return answer
+	for guest: bool in [false, true]:
+		FarmCommands.guest = guest
+		ZonePresence.reset_reports()
+		GameState.player_places[me] = [ZonePresence.DOME, 0]
+		GameState._in_transit[me] = [ZONE, 0]
+		ZoneDepth.set_local(0, {}, MineDepth.ZONE)
+		switcher.outside = SceneSwitcher.MINE_SCENE
+		switcher.swap_to(SceneSwitcher.TUNNELS_SCENE, func() -> void: failed.append(true))
+		scenes._on_recalled(TunnelRecall.RESCUE)
+		if not checked.is_empty() or not finished.is_empty():
+			problems.append("Recall did not wait for the fade.")
+		await switcher.swap_finished
+		if checked != [SceneSwitcher.DOME_SCENE] or finished != [true] or switcher.is_busy():
+			problems.append("The recall waiter did not finish at the source.")
+		checked.clear()
+		finished.clear()
+		if switcher.is_busy() or switcher.outside != SceneSwitcher.MINE_SCENE or ZoneDepth.local_zone != MineDepth.ZONE:
+			problems.append("The failed swap changed the airlock exit or left the fade busy.")
+		if not guest and (GameState.place_of(me) != ZonePresence.DOME or not GameState.in_transit_of(me).is_empty()):
+			problems.append("The host was left in the tunnels or in transit.")
+	if reports != [[ZonePresence.DOME, 0]] or host.place_of(guest_id) != ZonePresence.DOME or not host.in_transit_of(guest_id).is_empty():
+		problems.append("A failed load should only confirm the source: %s" % [reports])
+	if host.credits != 500 or host.action_count(host.REACHED_PREFIX + ZONE, guest_id) != 0 or not host._guest_rescued_day.is_empty():
+		problems.append("The failed guest arrival charged a rescue or earned visit credit.")
+	if not arrivals.is_empty() or failed.size() != 2:
+		problems.append("Each failed load should call back once without announcing arrival.")
+	var order: Array[String] = []
+	switcher.result = OK
+	switcher.scene_swapped.connect(func(_path: String) -> void: order.append("arrival"))
+	switcher.swap_finished.connect(func() -> void: order.append("finished"))
+	await switcher.swap_to(SceneSwitcher.DOME_SCENE)
+	if order != ["arrival", "finished"]:
+		problems.append("Queued swaps woke before the arrival listeners: %s" % [order])
+	scenes.free()
+	host.free()
+	switcher.free()
+	FarmCommands.guest = held[0]
+	FarmCommands.remote = held[1]
+	GameState.player_places = held[2]
+	GameState._in_transit = held[3]
+	ZoneDepth.set_local(held[4], held[5], held[6])
+	ZonePresence._acknowledged = held[7]
+	ZonePresence._latest = held[8]
 	return "\n".join(problems)
 
 

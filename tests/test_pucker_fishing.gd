@@ -169,6 +169,9 @@ func test_releases_pay_xp_and_count_without_ever_entering_the_bag() -> String:
 func test_the_old_log_completes_alone_and_the_register_cannot_pay_it_again() -> String:
 	var gs: State = _farm()
 	var problems: Array[String] = []
+	var slam: Dictionary = DataManager.get_record(&"skills", &"fish_grand_slam", "xp_sources")
+	if "every legendary fish in the main log" not in slam.how:
+		problems.append("The grand slam needs every legendary fish on the main page.")
 	var old: Array[StringName] = Fishing.species_ids()
 	if old.size() != 55:
 		gs.free()
@@ -177,6 +180,8 @@ func test_the_old_log_completes_alone_and_the_register_cannot_pay_it_again() -> 
 		var fish: Dictionary = _fish(String(old[i]))
 		var fresh: bool = Fishing.record_catch(gs, ME, fish)
 		var earned: Array[String] = Fishing.xp_sources_for(gs, ME, fish, Fishing.species(fish["species"])["spots"][0], fresh)
+		if gs.fish_paid.get(ME, {}).has("fish_grand_slam") != (Fishing.legendaries_found(gs, ME) == Fishing.legendary_ids().size()):
+			problems.append("Wrong grand slam at fish %d." % (i + 1))
 		if earned.has("fish_log_complete") != (i == 54):
 			problems.append("Wrong completion at fish %d." % (i + 1))
 	for id: String in IDS:

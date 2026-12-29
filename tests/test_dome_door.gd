@@ -225,16 +225,70 @@ func _lent_and_borrowed(farm: GameStateScript, guest: Node) -> String:
 	farm._in_transit.erase(who)
 	if not lent.ok or lent.on_foot or ack != "":
 		return "With the tractor lent to a zone the dome is shut: %s, '%s'." % [lent, ack]
-	# Driving the friend's tractor, that one counts, not their own.
-	walkers.borrowed[who] = farm.rover_for(ME)
-	for at_door: bool in [true, false]:
+	var held := SaveGame.snapshot()
+	var local := GameState.local_player_id
+	GameState.local_player_id = who
+	var rovers: Node = preload("res://scripts/autoload/CoopRovers.gd").new()
+	rovers.start(_host_end, farm)
+	farm.rovers_node = rovers
+	walkers.rovers = rovers
+	# The rebuilt farm uses the autoload. Feed it the same answers as the guest's walkers.
+	guest.commands.answered.connect(CoopWalkers._on_loan_answer)
+	var problem := _borrowed_door(farm, guest, who, near, far)
+	guest.commands.answered.disconnect(CoopWalkers._on_loan_answer)
+	rovers.free()
+	GameState.local_player_id = local
+	var back := SaveGame.restore(held)
+	return problem if problem != "" else back
+
+
+func _borrowed_door(farm: GameStateScript, guest: Node, who: String, near: Transform3D, far: Transform3D) -> String:
+	var walkers: Node = farm.walkers_node
+	var copy: Node = guest.commands.walkers
+	farm.tractor_job = GameState.TRACTOR_JOB_DONE
+	farm.park_rover(farm.ROVER, Transform3D(Basis.IDENTITY, farm.TUNNEL_PAD))
+	if farm.walk_tubes(ME) != "":
+		return "The owner could not start the walk."
+	walkers.stand(who, farm.TUNNEL_PAD + Vector3.LEFT)
+	if _ask(guest, &"borrow_tractor", [farm.ROVER]) != "":
+		return "The guest could not borrow the parked tractor."
+	for at_door: bool in [false, true]:
 		farm.park_rover(farm.rover_for(ME), near if at_door else far)
 		farm.park_rover(farm.rover_for(who), far if at_door else near)
-		ack = str(_ask(guest, &"use_airlock", [ZonePresence.DOME]))
-		farm._in_transit.erase(who)
+		var ack := str(_ask(guest, &"use_airlock", [ZonePresence.DOME]))
 		if (ack == "") != at_door:
 			return "Borrowed tractor at the door=%s: '%s'." % [at_door, ack]
-	walkers.borrowed.erase(who)
+	for place: String in [ZonePresence.DOME, ZonePresence.FARM]:
+		if place == ZonePresence.FARM and _ask(guest, &"use_airlock", [place]) != "":
+			return "The borrower could not leave the dome."
+		if _ask(guest, &"report_place", [place, 0]) != "" or walkers.borrowed.get(who) != farm.ROVER or copy.borrowed != walkers.borrowed:
+			return "The dome visit lost the loan."
+	# Build the returning guest's farm with the two tractors still apart.
+	GameState.park_rover(GameState.ensure_player_rover(ME), near)
+	GameState.park_rover(GameState.ensure_player_rover(who), far)
+	FarmCommands.guest = true
+	var live: Node = (load("res://scenes/main_farm.tscn") as PackedScene).instantiate()
+	(Engine.get_main_loop() as SceneTree).root.add_child(live)
+	var problem := ""
+	if live._rover.rover_id != farm.ROVER or not GameState.can_drive_rover(who, live._rover.rover_id):
+		problem = "The door returned the guest to the empty tractor."
+	elif live._walkers._driven_by(who) != live._rover:
+		problem = "The driver's tag stayed at the empty tractor."
+	live.free()
+	FarmCommands.guest = false
+	if problem != "":
+		return problem
+	if _ask(guest, &"use_airlock", [ZonePresence.DOME]) != "" or _ask(guest, &"report_place", [ZonePresence.DOME, 0]) != "":
+		return "The borrower could not go back to the console."
+	if _ask(guest, &"fast_travel", [ZoneDepth.ZONE]) != "" or _ask(guest, &"report_place", [ZoneDepth.ZONE, 0]) != "" or not walkers.is_in_zone(who):
+		return "The console did not take the borrower to the tubes."
+	var exit_at := farm.TUNNEL_EXIT
+	walkers._put_in_zone(who, ZoneDepth.ZONE, 0, [exit_at.x, 0.0, exit_at.z, 0.0, 0.0])
+	if _ask(guest, &"leave_zone") != "" or not walkers.is_out_on_farm(who):
+		return "The borrower could not walk home from the tubes."
+	copy.at_mouth(who)
+	if walkers.borrowed.has(who) or copy.borrowed.has(who):
+		return "Walking home from the console trip must return the tractor on both screens."
 	return ""
 
 

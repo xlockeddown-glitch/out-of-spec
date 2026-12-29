@@ -84,8 +84,33 @@ func test_a_guests_normal_talk_with_bunting_syncs() -> String:
 		_land_run(farm, [gid])
 		if not _run_same(guest):
 			return "The landing must sync."
-		for turn: int in 2:
-			var said: Variant = _ask(guest, &"talk_to_npc", [Hullabaloo.BUNTING])
-			if said != "" or farm.hullabaloo_stage != "met_bunting" or not _run_same(guest):
-				return "Talk %d: %s, stage %s" % [turn + 1, said, farm.hullabaloo_stage]
+		var said: Variant = _ask(guest, &"talk_to_npc", [Hullabaloo.BUNTING])
+		if said != "" or not farm.talked_today(Hullabaloo.BUNTING, gid) or farm.hullabaloo_stage != "landed" or not _run_same(guest):
+			return "The guest's daily hello should leave the welcome: %s" % said
+		said = _ask(guest, &"hullabaloo_talk", [Hullabaloo.BUNTING])
+		if said != HullabalooCase.line("bunting_landed") or farm.hullabaloo_stage != "met_bunting" or not _run_same(guest):
+			return "The welcome did not reach the guest: %s" % said
+		return "")
+
+
+func test_buntings_welcome_counts_only_the_guests_hello_once() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var copy: GameStateScript = guest.commands.state
+		var gid: String = copy.local_player_id
+		var hid: String = farm.local_player_id
+		_land_run(farm, [gid, hid])
+		if not _run_same(guest) or farm.talked_today(Hullabaloo.BUNTING, gid):
+			return "The guest should land without a hello."
+		for action: StringName in [&"hullabaloo_talk", &"talk_to_npc"]:
+			var said: Variant = _ask(guest, action, [Hullabaloo.BUNTING])
+			var expected: String = HullabalooCase.line("bunting_landed") if action == &"hullabaloo_talk" else ""
+			if said != expected or farm.hullabaloo_stage != "met_bunting" or not _run_same(guest):
+				return "Unexpected answer or stage after %s: %s" % [action, said]
+			for side: GameStateScript in [farm, copy]:
+				if not side.talked_today(Hullabaloo.BUNTING, gid) or side.action_count("talk_npc", gid) != 1:
+					return "The guest should have one daily hello after %s." % action
+				if side.talked_today(Hullabaloo.BUNTING, hid) or side.action_count("talk_npc", hid) != 0:
+					return "The guest's hello counted for the host."
+				if side.bunting_caller != gid:
+					return "Both farms should remember who got the welcome."
 		return "")

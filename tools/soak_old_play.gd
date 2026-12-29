@@ -51,7 +51,7 @@ func one_day() -> void:
 			var cell := Vector3i(x, 0, z)
 			await act(&"harvest_crop", [cell])
 			await act(&"till", [cell])
-			await act(&"plant_crop", [cell, "dust_turnip", 0])
+			await act(&"plant_crop", [cell, "dust_turnip", 0, GameState.seed_cost("dust_turnip")])
 	await act(&"sell_harvest_to_lin")
 	for npc: String in ["lin", "bram", "odalys", "orin"]:
 		await act(&"talk_to_npc", [npc])

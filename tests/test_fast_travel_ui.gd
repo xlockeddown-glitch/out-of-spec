@@ -755,8 +755,8 @@ func test_coop_guest_timeout_without_rover_zone_sync_clears_wait_and_shows_no_zo
 		var done: bool = await _wait_until(func() -> bool: return not ui._going, int(FastTravelUI.WAIT_S * 1000.0) + 3000)
 		if not done:
 			problems.append("The wait never ended")
-		if recorded != [[&"fast_travel", [ZONE_TUBES]]]:
-			problems.append("Expected remote fast_travel call, got %s" % [recorded])
+		if recorded != [[&"fast_travel", [ZONE_TUBES]], [&"report_place", [ZonePresence.DOME, 0]]]:
+			problems.append("A timed-out console trip must confirm the dome: %s" % [recorded])
 		if FastTravel.pending or ui._going or ui._sitter_button.disabled:
 			problems.append("Timeout should clear pending and waiting state")
 		if not ui.visible or ui._status.text != no_zone:

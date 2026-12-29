@@ -445,7 +445,13 @@ func _unhandled_input(event: InputEvent) -> void:
 				var placement_id: int = _placement_id
 				var piece: Node3D = piece_at_screen(event.position)
 				var at: Vector3i = piece.get_meta(&"at") if piece != null else _at(_pointed_cell(event.position, true))
-				var answer: Variant = await FarmCommands.request(&"remove_decor", [at])
+				var pieces: Array = GameState.house_state.get("pieces", [])
+				var index: int = House.index_at(pieces, at)
+				if index < 0:
+					_refuse("Nothing is placed there.")
+					return
+				var entry: Dictionary = piece.get_meta(&"entry") if piece != null else pieces[index]
+				var answer: Variant = await FarmCommands.request(&"remove_decor", [at, entry["piece"]])
 				if placement_id == _placement_id and answer is String and answer != "":
 					_refuse(answer)
 
@@ -465,7 +471,7 @@ func _confirm() -> void:
 		"dish":
 			answer = await FarmCommands.request(&"display_dish_at", [_payload, _piece, at, _rot])
 		"move":
-			answer = await FarmCommands.request(&"move_decor", [_from, at, _rot])
+			answer = await FarmCommands.request(&"move_decor", [_from, at, _rot, _piece])
 	_pending = false
 	if placement_id != _placement_id:
 		return

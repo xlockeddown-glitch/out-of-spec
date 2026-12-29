@@ -12,6 +12,7 @@ const VERB_CHECK_DOSE: String = "Check dose" # [PLACEHOLDER]
 const SIGN_ICE: String = "ICE HATCH" # [PLACEHOLDER]
 
 var shelter_click: Clickable
+var _hatch_timed_out: bool = false
 
 
 func _moon() -> String:
@@ -111,8 +112,14 @@ func _on_hatch() -> void:
 	if not is_inside_tree() or _leaving:
 		return
 	if problem != "":
+		if problem == ZonePresence.NO_ANSWER:
+			_hatch_timed_out = true
 		_toast(problem)
 		return
+	_enter_cave()
+
+
+func _enter_cave() -> void:
 	_leaving = true
 	MoonCave.local_depth = 1
 	_go_to(MoonCave.SCENE_PATH)
@@ -242,6 +249,11 @@ func _patch() -> void:
 
 func _process(delta: float) -> void:
 	super(delta)
+	# The host's clock carries everyone's place even if the hatch answer was lost.
+	if _hatch_timed_out and not _busy and not _leaving and FarmCommands.guest \
+			and GameState.place_of(GameState.local_player_id) == _moon() and GameState.depth_of(GameState.local_player_id) == 1:
+		_enter_cave()
+		return
 	if patch_click == null:
 		return
 	patch_click.enabled = _can_patch()

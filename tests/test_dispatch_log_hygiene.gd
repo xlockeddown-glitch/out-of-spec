@@ -823,6 +823,31 @@ func test_page_keys_scroll_the_log_by_a_page() -> String:
 	return problem
 
 
+func test_a_rebound_log_key_moves_just_one_page() -> String:
+	var bindings := preload("res://tests/test_key_bindings.gd").new()
+	return await bindings._safely(func() -> String:
+		var down := _page_key(KEY_DELETE)
+		if bindings._give(&"phone_scroll_down", down) != "set":
+			return "Could not bind Delete to scroll down."
+		var opened: Array = _phone_view()
+		var viewport := opened[0] as SubViewport
+		var hud := opened[1] as FieldPhoneHUD
+		_fill_long_log(hud)
+		await _frames()
+		var step: int = _log_page_step(hud)
+		viewport.push_input(down)
+		Input.parse_input_event(down)
+		Input.flush_buffered_events()
+		hud._process(0.1)
+		var at: int = hud._log_scroll.scroll_vertical
+		var released := _page_key(KEY_DELETE)
+		released.pressed = false
+		Input.parse_input_event(released)
+		Input.flush_buffered_events()
+		_close_phone(viewport)
+		return "" if step > 0 and at == step else "Held Delete moved %d instead of one page (%d)." % [at, step])
+
+
 func test_page_keys_clamp_at_the_ends() -> String:
 	var opened: Array = _phone_view()
 	var viewport := opened[0] as SubViewport

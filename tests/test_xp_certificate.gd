@@ -557,6 +557,15 @@ func _check_view(view: SkillsUI, me: String) -> String:
 		return "The first click on a skill spends nothing."
 	if rows[0].text != "Spend on Calibration?  CONFIRM" or rows[1].text.begins_with("Spend on") or _focus(view) != rows[0]:
 		return "The first click asks: %s" % rows[0].text
+	# A friend's spend refreshes this picker while our own question is still up.
+	picker._close_button.grab_focus()
+	GameState.xp_certificates[GUEST] = { "lump#2": 50 }
+	GameState.xp_certificates_given = 2
+	if GameState.spend_xp_certificate("lump#2", "agronomy", GUEST) != "":
+		return "The friend could not spend their certificate."
+	await _shown()
+	if _focus(view) != picker._close_button or not rows[0].text.begins_with("Spend on"):
+		return "The friend's spend moved focus from BACK to CONFIRM."
 	# BACK (and Esc, which calls the same) takes the question back and stays.
 	picker._close_button.pressed.emit()
 	rows = _buttons(picker._rows)

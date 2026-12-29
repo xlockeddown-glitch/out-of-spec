@@ -140,6 +140,10 @@ static func holds(place: Vector3) -> bool:
 	return is_floor(cell_of(place)) and absf(place.y) < ROCK_M
 
 
+static func has_sump() -> bool:
+	return ZoneDepth.local_zone == ZoneDepth.ZONE and ZoneDepth.local_depth == 0
+
+
 ## True if a rover here would stand in the deep water's edge, as one parked on the
 ## old floor could.
 static func in_deep(place: Vector3, edge_m: float = DEEP_EDGE_M) -> bool:
@@ -218,7 +222,7 @@ static func cell_of(place: Vector3) -> Vector2i:
 
 ## The ground's height at x and z: level but for the pool's hollow.
 static func ground_m(place: Vector2) -> float:
-	if not POOL.has_point(place) or tile(cell_of(Vector3(place.x, 0.0, place.y))) in "#*":
+	if not has_sump() or not POOL.has_point(place) or tile(cell_of(Vector3(place.x, 0.0, place.y))) in "#*":
 		return 0.0
 	var out: Vector2 = (place - Vector2(SUMP.x, SUMP.z)).abs() - Vector2.ONE * CELL_M * 0.5
 	var out_m: float = out.max(Vector2.ZERO).length()
@@ -244,8 +248,7 @@ func _ready() -> void:
 		_cave_light.call_deferred(Color("#B0AEFF"), Color("#CEC5FF"), Color("#19142F"))
 	_build_colliders()
 	_build_blocks()
-	# The Lava hub's sump is in the map's corner; the Aquifer's corner is rock.
-	if ZoneDepth.local_zone == ZoneDepth.ZONE:
+	if has_sump():
 		var water := VoxelWater.new()
 		water.name = "Water"
 		water.fill(POOL, WATER_M, drawn_ground_m)
@@ -317,14 +320,16 @@ func _hides_floor(cell: Vector2i) -> bool:
 
 func _build_colliders() -> void:
 	var end: Vector2 = Vector2(grid()[0].length(), grid().size()) * CELL_M * 0.5
-	# All but the pool's hollow.
-	_add_floor(-end, Vector2(end.x, POOL.position.y))
-	_add_floor(Vector2(-end.x, POOL.end.y), end)
-	_add_floor(Vector2(-end.x, POOL.position.y), Vector2(POOL.position.x, POOL.end.y))
-	_add_floor(Vector2(POOL.end.x, POOL.position.y), Vector2(end.x, POOL.end.y))
-	_add_hollow()
-	# Nothing falls out of the world, should it get through the hollow.
-	_add_body("Net", LAYER_WORLD, Vector3(POOL.get_center().x, -2.5, POOL.get_center().y), Vector3(POOL.size.x, 1.0, POOL.size.y))
+	if has_sump():
+		_add_floor(-end, Vector2(end.x, POOL.position.y))
+		_add_floor(Vector2(-end.x, POOL.end.y), end)
+		_add_floor(Vector2(-end.x, POOL.position.y), Vector2(POOL.position.x, POOL.end.y))
+		_add_floor(Vector2(POOL.end.x, POOL.position.y), Vector2(end.x, POOL.end.y))
+		_add_hollow()
+		# Nothing falls out of the world, should it get through the hollow.
+		_add_body("Net", LAYER_WORLD, Vector3(POOL.get_center().x, -2.5, POOL.get_center().y), Vector3(POOL.size.x, 1.0, POOL.size.y))
+	else:
+		_add_floor(-end, end)
 	for y: int in grid().size():
 		var x: int = 0
 		while x < grid()[y].length():
@@ -414,7 +419,7 @@ func _build_blocks() -> void:
 						magma.append(_block(part + Vector3.DOWN * 0.25, Vector3(half, 0.4, half)))
 						magma_colors.append(AMBER.darkened(0.1 + pick * 0.4))
 						continue
-					if kind != "#" and POOL.has_point(Vector2(part.x, part.z)):
+					if kind != "#" and has_sump() and POOL.has_point(Vector2(part.x, part.z)):
 						_add_hollow_blocks(part, half, rock, rock_colors)
 						continue
 					var top_m: float = 0.0

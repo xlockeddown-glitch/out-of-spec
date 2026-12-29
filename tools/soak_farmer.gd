@@ -386,7 +386,7 @@ func fields() -> void:
 			if not GameState.tilled_cells.has(cell):
 				await act(&"till", [cell])
 			var crop: String = words.ids["crops"][(x * 7 + z * 3 + GameClock.get_day_index()) % (words.ids["crops"] as Array).size()] if money() > KEEP_CR else "dust_turnip"
-			await act(&"plant_crop", [cell, crop, 0])
+			await act(&"plant_crop", [cell, crop, 0, GameState.seed_cost(crop)])
 	await act(&"read_probe")
 	if not GameState.harvest_bin.is_empty():
 		await Late.gift(self, "lin")
@@ -472,7 +472,7 @@ func jobs() -> void:
 			if GameState.get_sensor(id).tier > 0 and await act(&"send_to_oirm", [id]):
 				break
 	if GameState.ice_cores_held + GameState.deep_ice_cores_held > 0 and money() > KEEP_CR * 2:
-		await act(&"send_ice_core")
+		await act(&"send_ice_core", GameState.ice_core_quote())
 	for i: int in range(GameState.job_board.size() - 1, -1, -1):
 		if i < GameState.job_board.size():
 			await act(&"accept_job", [i, str(GameState.job_board[i].id)])
@@ -604,7 +604,7 @@ func shopping() -> void:
 		await drive(Vector2(GameState.PUMP_SPOT.x + 1.5, GameState.PUMP_SPOT.z))
 		if not await act(&"pump_into_tractor", [GameState.rover_for(who), true]):
 			await on_foot(Vector2(bay.x, bay.z))
-			await act(&"buy_fuel_can")
+			await act(&"buy_fuel_can", [GameState.fuel_can_price()])
 			var parked: Vector3 = GameState.parked_rover_transform(GameState.rover_for(who)).origin
 			stand_at.call(who, Vector2(parked.x + 2.0, parked.z))
 			await act(&"dip_fuel_tank", [GameState.rover_for(who)])

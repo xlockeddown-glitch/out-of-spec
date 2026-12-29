@@ -128,6 +128,39 @@ func test_reach_cover_and_one_payment() -> String:
 		return "")
 
 
+func test_a_well_pad_covers_finds_and_moves_knock_stones() -> String:
+	return _with_farm(func(farm: State, today: Array[Dictionary]) -> String:
+		var find: Dictionary = today.front()
+		var at: Vector2 = find.at
+		var cell0 := Terrain.cell_at(at) - Vector2i.ONE
+		var redraws: Array[String] = []
+		farm.forage_changed.connect(func() -> void: redraws.append("forage"))
+		farm.old_shapes_changed.connect(func() -> void: redraws.append("sand"))
+		farm.well_state = {"stage": "set", "cell0": [cell0.x, cell0.y]}
+		farm.well_changed.emit()
+		if "forage" not in redraws or "sand" not in redraws:
+			return "Putting up a rig must refresh today's visible finds."
+		redraws.clear()
+		farm.well_state.stage = "bolted"
+		farm.well_changed.emit()
+		if not redraws.is_empty():
+			return "Bolting down the same pad should not redraw the finds."
+		_stand(farm, at)
+		if OldShapes.open(farm, at) or farm.take_forage(find.id, 3, HOST) == "":
+			return "The rig should cover sand and forage on its pad."
+		farm.well_state = WellRig.clean()
+		var stone := KnockStones.place(farm, 0, 3)
+		if not stone.is_finite():
+			return "Need a stone to build over."
+		cell0 = Terrain.cell_at(stone) - Vector2i.ONE
+		farm.well_state = {"stage": "set", "cell0": [cell0.x, cell0.y]}
+		var moved := KnockStones.place(farm, 0, 3)
+		if moved.is_finite() and WellRig.on_pad(farm.well_state, Terrain.cell_at(moved)):
+			return "A knock stone stayed on the well pad."
+		return ""
+	)
+
+
 func test_frost_waits_for_dusk() -> String:
 	return _with_farm(func(farm: State, today: Array[Dictionary]) -> String:
 		var flower: Dictionary = ZoneDepth.find_in({"finds": today}, "salt_0")
@@ -208,12 +241,51 @@ func test_real_e_and_the_farm_camera() -> String:
 	GameClock.paused = true
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 12.0)
 	GameState.forage_taken = {}
+	GameState.old_shapes = {}
+	GameState.well_state = WellRig.clean()
+	GameState.well_changed.emit()
 	var farm: Node = await world._open_farm()
 	var problem: String = await _at_farm(world, farm, farm._forage)
+	if problem == "":
+		problem = await _guest_well_pad(world, farm, farm._forage, farm._sand)
 	world._end_farm(farm)
 	world._put_back(saved)
 	GameClock.paused = paused
 	return problem
+
+
+## The host set up and bolted the rig between updates. Try each kind of find at the pad center.
+func _guest_well_pad(world: World, farm: Node, view: ForageView, sand: OldShapesView) -> String:
+	if not sand.left.has(0) or not sand.patches[0].visible:
+		return "Need a visible sand patch to build over."
+	var find: Dictionary = view.left.front()
+	for at: Vector2 in [find.at, sand.left[0]]:
+		await world._stand(at)
+		var drawn := _drawn(view)
+		var before: Dictionary = farm.verb_target()
+		if not before.has("forage" if at == find.at else "shape"):
+			return "No find prompt before the rig at %s: %s." % [at, before]
+		var rig: Dictionary = preload("res://tests/test_well_site.gd")._state("bolted")
+		var cell0 := Terrain.cell_at(at) - Vector2i.ONE
+		rig.cell0 = [cell0.x, cell0.y]
+		rig.site = [at.x, at.y]
+		var fields := {"well_state": rig, "barrel_state": {}}
+		var update := FarmSync.part(fields, FarmSync.marks_of(fields), {})
+		FarmCommands.guest = true
+		var problem := FarmSync.update_part(update)
+		var after: Dictionary = farm.verb_target()
+		FarmCommands.guest = false
+		if problem != "":
+			return "Could not sync the bolted rig: " + problem
+		if at == find.at and (view.left.has(find) or _drawn(view) != drawn - 1):
+			return "The guest still sees forage under the rig."
+		if at != find.at and (sand.left.has(0) or sand.patches[0].visible):
+			return "The guest still sees sand under the rig."
+		if after.get("well") != "rig" or after.get("action") != &"interact":
+			return "The rig should have E at %s, got %s." % [at, after]
+		GameState.well_state = WellRig.clean()
+		GameState.well_changed.emit()
+	return ""
 
 
 func _at_farm(world: World, farm: Node, view: ForageView) -> String:

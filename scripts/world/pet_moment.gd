@@ -2,6 +2,7 @@ class_name PetMoment
 extends RefCounted
 ## Only the host names a pose. Each screen moves its own animals.
 
+const MAX_MS := 32000
 const PHASES: Array[String] = ["", "wait", "meet", "home", "happy", "late", "pat", "play", "rare",
 	"lean", "spin", "sneeze", "nap", "dance"]
 const SIDE := Vector3(0.707, 0, -0.707)
@@ -15,7 +16,8 @@ var point := Vector3.INF
 var bar: TamingBar
 
 
-func _init(player: String, id: String, action: String, setting: int, extra: bool) -> void:
+func _init(player: String, id: String, action: String, setting: int, extra: bool, elapsed_ms: int = 0) -> void:
+	started -= elapsed_ms
 	who = player
 	species = id
 	phase = action
@@ -55,7 +57,7 @@ func clock() -> float:
 
 
 func over() -> bool:
-	return age() > (32.0 if phase in ["wait", "meet", "rare", "play", "pat"] else 2.5)
+	return Time.get_ticks_msec() - started > (MAX_MS if phase in ["wait", "meet", "rare", "play", "pat"] else 2500)
 
 
 func pose(model: WalkerModel) -> void:

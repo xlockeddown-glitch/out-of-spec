@@ -82,17 +82,22 @@ func _clear() -> void:
 			DirAccess.remove_absolute(FILE + ending)
 
 
-## A farm at lab level 3, and one that has sold Lin the reeds her ask waits for.
-func _farm(level: int = 3, sold_reeds: bool = true) -> GameStateScript:
+## A farm at lab level 3, with enough reeds on hand for Lin's ask by default.
+func _farm(level: int = 3, ready_reeds: bool = true) -> GameStateScript:
 	var gs: GameStateScript = GameStateScript.new()
 	gs.build_registry()
 	gs.set_world_seed(SEED)
 	gs.reset_credibility()
 	gs.lab_xp = gs.xp_for_level(level)
-	if sold_reeds:
-		gs.crops_sold_in_spec = { "biscuit_reed": 3 }
+	if ready_reeds and not _shipped(LIN).is_empty():
+		_stock_reeds(gs)
 	_nodes.append(gs)
 	return gs
+
+
+func _stock_reeds(gs: Node) -> void:
+	for i: int in 3:
+		gs.harvest_bin.append({ "crop_id": "biscuit_reed", "in_spec": true, "out_of_band_days": 0, "advance": 0 })
 
 
 func _shipped(id: String) -> Dictionary:
@@ -172,8 +177,6 @@ func _till(gs: Node, player: String, count: int) -> void:
 func _do(gs: Node, ask: String, player: String = HOST) -> void:
 	match ask:
 		LIN:
-			for i: int in 3:
-				gs.harvest_bin.append({ "crop_id": "biscuit_reed", "in_spec": true, "out_of_band_days": 0, "advance": 0 })
 			gs.sell_harvest_to_lin(player)
 		BRAM:
 			var mined: int = 0
@@ -353,15 +356,15 @@ func test_every_ask_of_the_first_week_can_be_done_that_day() -> String:
 					return "Seed %d day %d: one ask, got %s" % [seed, day, held]
 				seen[held[0]] = true
 				if held[0] == LIN:
-					return "Seed %d day %d: Lin asks for reeds on a farm that has never sold one." % [seed, day]
+					return "Seed %d day %d: Lin asks for reeds on a farm with none." % [seed, day]
 				_do(gs, held[0])
 				_after(gs)
 				if not QuestEngine.daily_done(gs, HOST):
 					return "Seed %d day %d: %s can't be done with what is on the farm." % [seed, day, held[0]]
-		return "" if seen.has(BRAM) and seen.has(ORIN) else "The first week should ask for ore and rows: %s" % [seen.keys()])
+		return "" if seen.has(BRAM) and seen.has(ORIN) else "The first week should ask for seams and rows: %s" % [seen.keys()])
 
 
-func test_lin_asks_for_reeds_only_after_the_farm_s_first_three() -> String:
+func test_lin_asks_only_with_three_good_reeds_ripe_or_in_the_bin() -> String:
 	return _run(func(_unused: GameStateScript) -> String:
 		var gs: GameStateScript = _farm(3, false)
 		var reeds: Dictionary = _shipped(LIN)
@@ -372,20 +375,83 @@ func test_lin_asks_for_reeds_only_after_the_farm_s_first_three() -> String:
 			gs.plant_crop(cell, "biscuit_reed", 0, HOST)
 		if gs.plantings.size() != 3:
 			return "Setup: three reeds planted on day 1, got %d." % gs.plantings.size()
-		for day: int in range(1, 8):
+		for day: int in range(1, growth + 2):
 			GameClock.elapsed_days = float(day - 1)
 			gs._grow_crops()
-			for cell: Vector3i in gs.plantings.keys():
-				if gs.is_crop_ready(cell):
-					if day <= growth:
-						return "Setup: a reed ripe on day %d." % day
-					gs.plantings[cell]["out_of_band_days"] = 0
-					gs.harvest_crop(cell, HOST)
-			if QuestEngine.is_offered(gs, reeds, alone, HOST) != (day > growth + 1):
-				return "Day %d: the reeds should be asked for from day %d." % [day, growth + 2]
-			if day > growth:
-				gs.sell_harvest_to_lin(HOST)
-		return "")
+			if day <= growth and QuestEngine.is_offered(gs, reeds, alone, HOST):
+				return "Lin asked before the reeds were ripe."
+		for plant: Dictionary in gs.plantings.values():
+			plant.out_of_band_days = 0
+			plant.out_today = false
+		var first: Vector3i = gs.plantings.keys()[0]
+		gs.plantings[first].out_today = true
+		if QuestEngine.is_offered(gs, reeds, alone, HOST):
+			return "A reed out of spec today cannot count."
+		gs.plantings[first].out_today = false
+		for cell: Vector3i in gs.plantings.keys():
+			if not QuestEngine.is_offered(gs, reeds, alone, HOST):
+				return "Three good reeds split between field and bin should count."
+			gs.harvest_crop(cell, HOST)
+		if not QuestEngine.is_offered(gs, reeds, alone, HOST):
+			return "Three good reeds in the bin should count."
+		gs.harvest_bin[0].in_spec = false
+		if QuestEngine.is_offered(gs, reeds, alone, HOST):
+			return "A spoiled reed in the bin cannot count."
+		gs.harvest_bin[0].in_spec = true
+		gs.sell_harvest_to_lin(HOST)
+		GameClock.elapsed_days += 1.0
+		return "Yesterday's sale cannot fill today's ask." if QuestEngine.is_offered(gs, reeds, alone, HOST) else "")
+
+
+func test_lin_does_not_count_a_ripe_reed_with_corners() -> String:
+	var corners: Dictionary = DataManager.get_value(Glitches.TABLE, "corners")
+	var crop: String = corners.crop
+	# The shipped glitch targets Dust Turnips. Let the overdue probe affect reeds for this check.
+	corners.crop = "biscuit_reed"
+	var problem: String = _run(func(gs: GameStateScript) -> String:
+		gs.harvest_bin.pop_back()
+		gs.plantings[Vector3i.ZERO] = { "crop_id": "biscuit_reed", "days_grown": 99, "out_of_band_days": 0 }
+		var alone: Array[String] = [HOST]
+		if not QuestEngine.is_offered(gs, _shipped(LIN), alone, HOST):
+			return "Two in the bin and one ripe reed should count."
+		var probe: DriftingSensor = gs.get_sensor(gs.SOIL_PROBE_ID)
+		gs.owned_standards[probe.calibrated_by] = 0
+		gs.exposure_tier = 2
+		probe.cal_due_day = 1
+		GameClock.elapsed_days = float(probe.cal_interval_days)
+		if not Glitches.is_square(gs, Vector3i.ZERO, GameClock.get_day_index()):
+			return "Setup: the overdue probe should give the ripe reed corners."
+		return "Lin counted the square reed." if QuestEngine.is_offered(gs, _shipped(LIN), alone, HOST) else "")
+	corners.crop = crop
+	return problem
+
+
+func test_vance_needs_an_untaken_core_on_an_open_floor_for_a_returning_guest() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		var guest: String = "player_2"
+		var both: Array[String] = _both(guest)
+		var ask: Dictionary = _shipped(VANCE)
+		_open_valles(gs)
+		if QuestEngine.is_offered(gs, ask, both, guest):
+			return "Only the host has visited."
+		_open_valles(gs, guest)
+		var day: int = GameClock.get_day_index()
+		if not QuestEngine.is_offered(gs, ask, both, guest):
+			return "The returning guest can take a core."
+		for depth: int in range(1, VallesDepth.MAX_DEPTH + 1):
+			if depth == VallesDepth.DEEP_DEPTH:
+				if QuestEngine.is_offered(gs, ask, both, guest):
+					return "Only minerals and locked floors remain."
+				gs.lab_gates_kept = gs.all_lab_gate_ids()
+				if not QuestEngine.is_offered(gs, ask, both, guest):
+					return "Opening the lower floors should put cores in reach."
+			for find: Dictionary in VallesDepth.layout(gs.world_seed, depth, day).finds:
+				if VallesDepth.is_core(find.kind):
+					gs.finds_taken = ZoneDepth.with_taken(gs.finds_taken, VallesDepth.ZONE, day, find.id)
+		if QuestEngine.is_offered(gs, ask, both, guest):
+			return "The host already took every core."
+		GameClock.elapsed_days += 1.0
+		return "" if QuestEngine.is_offered(gs, ask, both, guest) else "The new day's cores should count.")
 
 
 # --- Done and paid ----------------------------------------------------------------
@@ -435,6 +501,12 @@ func _check_paid_once(gs: GameStateScript, ask: String) -> String:
 
 func test_counting_starts_when_the_ask_is_given() -> String:
 	return _run(func(gs: GameStateScript) -> String:
+		var ask: Dictionary = _shipped(BRAM)
+		if "Seams" not in ask.title or "Stone seams count" not in ask.steps[0].text:
+			return "Bram must ask for seams, including stone."
+		for path: String in [ask.offer_line, ask.rewards.phone]:
+			if "stone seams" not in QuestEngine.phone_line(path):
+				return "Bram forgot that stone counts: " + path
 		# Mined and tilled before there was an ask: none of it counts.
 		gs.lab_xp = 0
 		_morning(gs, 1)
@@ -448,10 +520,10 @@ func test_counting_starts_when_the_ask_is_given() -> String:
 		gs.mine_fissure(gs.FISSURES[2], HOST)
 		_after(gs)
 		if QuestEngine.daily_done(gs, HOST) or _lines(gs, "1 of 2") != 1:
-			return "One ore since the ask is 1 of 2: %s" % [gs.phone_log]
+			return "One seam since the ask is 1 of 2: %s" % [gs.phone_log]
 		gs.mine_fissure(gs.FISSURES[3], HOST)
 		_after(gs)
-		return "" if QuestEngine.daily_done(gs, HOST) else "Two ore since the ask does it.",
+		return "" if QuestEngine.daily_done(gs, HOST) else "Two seams since the ask do it.",
 		_only([BRAM] as Array[String]))
 
 
@@ -775,7 +847,7 @@ func test_a_shared_ask_is_never_put_out_of_reach() -> String:
 		var id: String = host.let_in_guest(KEY, {}, [HOST] as Array[String], ProfileScript.no_record())
 		_morning(host, 1, _both(id))
 		if _held(host) != [BRAM] or _held(host, id) != [BRAM]:
-			return "Both are asked for ore: %s" % [host.player_quest_state]
+			return "Both are asked for seams: %s" % [host.player_quest_state]
 		for fissure: StringName in host.FISSURES:
 			host.mine_fissure(fissure, id)
 		var credits: int = host.credits
@@ -796,7 +868,7 @@ func test_a_shared_ask_is_never_put_out_of_reach() -> String:
 		_only([BRAM] as Array[String])))
 	# Odalys's is the player's own: a check is not a thing that runs out.
 	if str(_shipped(ODALYS)["steps"][0].get("whose", "")) != "" or str(_shipped(ORIN)["steps"][0].get("whose", "")) != QuestEngine.WHOSE_FARM or str(_shipped(BRAM)["steps"][0].get("whose", "")) != QuestEngine.WHOSE_FARM:
-		problems.append("The row and the ore count the farm's doing; the block check the player's own.")
+		problems.append("The row and the seams count the farm's doing; the block check the player's own.")
 	return "\n".join(problems).strip_edges()
 
 
@@ -1163,6 +1235,8 @@ func _play_days(gs: GameStateScript, days: int, name: String, seen: Dictionary, 
 	for day: int in range(1, days + 1):
 		GameClock.elapsed_days = float(day - 1)
 		if late:
+			if DailyOffers.reeds_ready(gs) == 0:
+				_stock_reeds(gs)
 			for ask: String in LATER:
 				_ready_for(gs, ask)
 			# The book fixture ends with the story round on day 17.

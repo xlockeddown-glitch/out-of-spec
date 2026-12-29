@@ -485,6 +485,30 @@ func test_the_rare_loot_is_granted_once_and_falls_back_to_credits() -> String:
 	return problem
 
 
+func test_spare_standard_uses_the_finders_coupon() -> String:
+	var area := _area()
+	var held_guest: bool = FarmCommands.guest
+	FarmCommands.guest = false
+	var problem := ""
+	for holder: String in [GameState.HOST_PLAYER_ID, "player_2"]:
+		var farm: Node = _farm()
+		farm.walk_areas[area.id] = _all_open(area).to_dict()
+		farm.contract_state = "fulfilled"
+		farm.owned_standards["pressure_controller"] = 0
+		farm.give_one_use(GameState.ONE_USE_DISCOUNT, holder)
+		var price: int = farm.standard_price_credits("pressure_controller", "player_2")
+		var before: int = farm.credits
+		if price == farm.standard_price_credits("pressure_controller", GameState.HOST_PLAYER_ID):
+			problem = "The two prices should differ."
+		elif farm.loot_walk_cache(area.id, "c1", "player_2") != "" or farm.credits != before + 90 + price:
+			problem = "Wrong spare refund with the coupon held by " + holder
+		elif farm.one_use_count(GameState.ONE_USE_DISCOUNT, holder) != 1:
+			problem = "The spare spent the coupon."
+		farm.free()
+	FarmCommands.guest = held_guest
+	return problem
+
+
 func test_the_final_cache_carries_the_rare_find_and_the_best_pay() -> String:
 	var area: WalkArea = _area()
 	var credits: Array[int] = []

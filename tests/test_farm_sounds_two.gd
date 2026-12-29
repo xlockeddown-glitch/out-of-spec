@@ -136,8 +136,8 @@ func test_the_host_hears_its_own_planting_harvest_and_sale() -> String:
 			GameState.plantings.erase(CELL)
 			GameState.tilled_cells[CELL] = true
 			var steps: Array = [
-				["planting", &"plant", &"plant_crop", [CELL, SEED, 0]],
-				["planting a full cell", &"", &"plant_crop", [CELL, SEED, 0]],
+				["planting", &"plant", &"plant_crop", [CELL, SEED, 0, GameState.seed_cost(SEED)]],
+				["planting a full cell", &"", &"plant_crop", [CELL, SEED, 0, GameState.seed_cost(SEED)]],
 				["harvesting too soon", &"", &"harvest_crop", [CELL]],
 				["harvesting", &"harvest", &"harvest_crop", [CELL]],
 				["harvesting nothing", &"", &"harvest_crop", [CELL]],
@@ -163,7 +163,7 @@ func test_a_friends_and_a_machines_work_is_silent() -> String:
 		GameState.plantings.erase(CELL)
 		GameState.tilled_cells[CELL] = true
 		var heard: Array[StringName] = _hear(sounds, func() -> void:
-			FarmCommands.execute("player_2", &"plant_crop", [CELL, SEED, 0])
+			FarmCommands.execute("player_2", &"plant_crop", [CELL, SEED, 0, GameState.seed_cost(SEED)])
 			GameState.plantings[CELL]["days_grown"] = 999
 			FarmCommands.execute("player_2", &"harvest_crop", [CELL])
 			FarmCommands.execute("player_2", &"sell_harvest_to_lin", [])

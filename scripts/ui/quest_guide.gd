@@ -96,6 +96,7 @@ func _ready() -> void:
 	QuestPin.add_listener(_refresh_place)
 	add_map_listener(_refresh_place)
 	GameState.quests_changed.connect(_refresh_place)
+	GameState.pucker_changed.connect(_refresh_place)
 	GameState.farm_loaded.connect(_on_farm_changed)
 	_on_joined = _on_farm_changed.unbind(1)
 	CoopSession.joined.connect(_on_joined)
@@ -240,7 +241,11 @@ static func _place_for_quest(farm: Node, player_id: String, id: String) -> Strin
 	var quest: Dictionary = DataManager.get_record(&"quests", id, "quests")
 	var own: bool = str(quest.get("scope", "")) == QuestEngine.SCOPE_PLAYER
 	var kept: Dictionary = farm.player_quest_state.get(player_id, {}) if own else farm.quest_state
-	return place_of(id, str(QuestLog.open_step(quest, kept[id]).get("id", "")))
+	var step: String = str(QuestLog.open_step(quest, kept[id]).get("id", ""))
+	# The jar test finishes the pour step back at Odile's chair.
+	if id == PuckerCase.QUEST_OPENING and step == "poured" and farm.pucker_state.has("most"):
+		return "odile"
+	return place_of(id, step)
 
 
 ## Who this screen follows (the walker, the rover, or the rover ridden along in) as (x, z),
@@ -295,6 +300,17 @@ static func showing(place: String, me: Vector2, fixed: Dictionary = {}) -> Dicti
 	return {"text": "%s  %s m" % [where["name"], SP811.integer(roundi(away_m))], "from": me, "at": at}
 
 
+static func _site_at(place: String) -> Vector2:
+	match place:
+		"pucker_drains":
+			return PuckerLook.pipe_at("7")  # Middle of the three drains.
+		"pucker_door":
+			return PuckerLook.doorway_at()
+		"pucker_sound":
+			return PuckerCase.sound_at()
+	return StationLayout.site_at(place)
+
+
 ## Where `place` is now: { "name", "at", "within_m" }, with no "at" for a person who isn't
 ## here, or {} for a place nobody knows. Someone in the dome is shown by its airlock.
 static func where_is(place: String) -> Dictionary:
@@ -329,7 +345,7 @@ static func where_is(place: String) -> Dictionary:
 	var person: String = str((row as Dictionary).get("person", ""))
 	var at: Vector2 = Vector2.INF
 	if person == "":
-		at = StationLayout.site_at(place)
+		at = _site_at(place)
 	elif STANDING.has(person):
 		at = STANDING[person]
 	elif NpcRounds.has(person):
@@ -410,15 +426,7 @@ static func _is_open(farm: Node, player_id: String, id: String) -> bool:
 
 ## The place of the step `player_id`'s guided quest is at, as the phone's quest line shows it, or "".
 static func pinned_place(farm: Node, player_id: String) -> String:
-	var id: String = guided(farm, player_id)
-	if id == RecoveryChain.QUEST:
-		return str(RecoveryChain.next_step(farm).get("place", ""))
-	if id == "":
-		return ""
-	var quest: Dictionary = DataManager.get_record(&"quests", id, "quests")
-	var own: bool = str(quest.get("scope", "")) == QuestEngine.SCOPE_PLAYER
-	var kept: Dictionary = farm.player_quest_state.get(player_id, {}) if own else farm.quest_state
-	return place_of(id, str(QuestLog.open_step(quest, kept[id]).get("id", "")))
+	return _place_for_quest(farm, player_id, guided(farm, player_id))
 
 
 ## The place data/quest_places.json gives a quest's step, or "". A step on the `finds` list
@@ -444,7 +452,7 @@ static func problems(table: Dictionary) -> Array[String]:
 		var person: String = str(row.get("person", ""))
 		if str(row.get("name", "")) == "":
 			out.append("place %s has no name" % id)
-		if person == "" and not StationLayout.site_at(id).is_finite():
+		if person == "" and not _site_at(id).is_finite():
 			out.append("place %s is nowhere" % id)
 		if person != "" and not STANDING.has(person) and not NpcRounds.has(person):
 			out.append("place %s: nobody is called %s" % [id, person])
