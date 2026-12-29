@@ -857,6 +857,19 @@ func test_today_nearest_at_press_then_arrival_completion_or_morning() -> String:
 			guide._process(0.05)
 			if QuestGuide.map_target() != "" or guide.visible:
 				return "A finished slot sent us to another one."
+			# A friend's cart can close our chosen pot without changing our book.
+			QuestGuide.lead_to("today/pollen_puffs")
+			var pot := QuestGuide.where_is(QuestGuide.map_target())
+			if not pot.has("at"):
+				return "No pot to cover."
+			walker.position = Vector3(pot.at.x + 12.0, 0, pot.at.y)
+			GameState.carts[FRIEND_A] = {"at": Transform3D(Basis.IDENTITY, GolfCart.ground(GameState, pot.at)), "used": 0.0}
+			GameState.carts_changed.emit()
+			guide._process(0.05)
+			if QuestGuide.map_target() != "" or guide.visible:
+				return "The arrow stayed on the covered pot."
+			GameState.carts.clear()
+			GameState.carts_changed.emit()
 			QuestGuide.lead_to(DEW)
 			if QuestGuide.where_is(DEW).get("at") == a:
 				return "Lead picked the closest finished tray."
@@ -909,7 +922,11 @@ func _today_keys(ui: FarmMapUI) -> String:
 			return "The game's line is missing or cut off."
 		for item: Control in [last, ui._status_label, ui._lead_button, ui._close_button]:
 			if not screen.encloses(item.get_global_rect()):
-				return "Off the small screen: " + item.name
+				return "Off the small screen: " + str(item.name)
+			if item is Button:
+				var ring := item.get_theme_stylebox(&"focus") as StyleBoxFlat
+				if ring == null or ring.draw_center or ring.shadow_size:
+					return "The focus ring must leave the words clear."
 		for key: Button in [ui._lead_button, ui._close_button]:
 			if pad:
 				ui._input(_stick(JOY_AXIS_LEFT_X, 0.85))

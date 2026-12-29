@@ -135,3 +135,132 @@ func test_changed_ground_and_carts() -> String:
 		if TodaySpots.row(GameState, HOST, DAY, id) != first:
 			return "The cart moved but the pot did not come back."
 		return "" if TodaySpots.place_calls <= calls + 2 * PollenPuffs.COUNT else "A cart dealt the whole farm.")
+
+
+const Guide := preload("res://tests/test_quest_guide.gd")
+const World := preload("res://tests/test_claim_world.gd")
+const STORE := "user://test_today_notes.cfg"
+
+
+func _notes(body: Callable) -> String:
+	return await Guide.new()._apart(func() -> String:
+		var world := World.new()
+		var saved := world._saved()
+		var path := HazardHints.path
+		var blocked := RoverController.input_blocked
+		var driving := CoopWalkers.driving.duplicate()
+		var paused := GameClock.paused
+		GameClock.paused = true
+		HazardHints.path = STORE
+		DirAccess.remove_absolute(STORE)
+		HazardHints.reset()
+		GameState.new_farm()
+		GameState.set_world_seed(384)
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(DAY, 11)
+		var farm := await world._open_farm()
+		var notes := farm.get_node("WorldView/WorldViewport/World/TodayNotes") as TodayNotes
+		RoverController.input_blocked = false
+		farm._hud.strip.clear()
+		farm._hud._alerts.clear()
+		farm._hud._warning_banner.hide()
+		farm._inspect_left = 0.0
+		var issue: Variant = body.call(farm, notes)
+		GameState.local_player_id = HOST
+		FarmCommands.guest = false
+		world._end_farm(farm)
+		world._put_back(saved)
+		CoopWalkers.driving = driving
+		RoverController.input_blocked = blocked
+		GameClock.paused = paused
+		DirAccess.remove_absolute(STORE)
+		HazardHints.path = path
+		HazardHints.reset()
+		return issue if issue is String else "The note check stopped early.")
+
+
+func test_first_line_once_per_game_per_player_on_this_computer() -> String:
+	return await _notes(func(farm: Node, notes: TodayNotes) -> String:
+		var page := TodaySpots.read(GameState, HOST, DAY)
+		if notes._stands.size() != page.rows.size():
+			return "Not every game has a note."
+		var calls := TodaySpots.place_calls
+		for game: Dictionary in page.rows:
+			var at: Vector2 = game.places.values()[0]
+			Guide.new()._stand(at)
+			farm._inspect_left = 0.0
+			notes._process(6.0)
+			if farm._hover_hint.text != game.line:
+				return "Expected the nearest game's line for " + game.name
+			notes._process(0.25)
+			if farm._hover_hint.text != game.line:
+				return "A second line covered the first."
+		if TodaySpots.place_calls != calls:
+			return "Walking searched for sites."
+		HazardHints.reset()
+		var first: Dictionary = page.rows[0]
+		var point: Vector2 = first.places.values()[0]
+		Guide.new()._stand(point)
+		farm._inspect_left = 0.0
+		farm._hover_hint.text = ""
+		notes._process(6.0)
+		if farm._hover_hint.text != "":
+			return "Reloading the file repeated a line."
+		CoopWalkers.out[GUEST] = CoopWalkers.out[HOST].duplicate()
+		GameState.local_player_id = GUEST
+		FarmCommands.guest = true
+		notes._process(6.0)
+		return "" if farm._hover_hint.text == first.line else "The guest missed their own line.")
+
+
+func test_first_line_waits_for_walking_a_clear_screen_and_hazards() -> String:
+	return await _notes(func(farm: Node, notes: TodayNotes) -> String:
+		var game := TodaySpots.row(GameState, HOST, DAY, "today/rabbit_crossings")
+		var point: Vector2 = game.places.values()[0]
+		notes._stands.clear()
+		notes._stands["rabbit_crossings"] = farm._rabbits
+		GameState.rabbit_crossings = {"day": DAY, "done": {HOST: game.places.keys()}}
+		GameState.rabbit_crossings_changed.emit()
+		Guide.new()._stand(point)
+		notes._process(1.0)
+		# Reopen just one crossing for both sides of the distance check.
+		GameState.rabbit_crossings.done[HOST] = game.places.keys().slice(1)
+		GameState.rabbit_crossings_changed.emit()
+		Guide.new()._stand(point + Vector2.RIGHT * 6.1)
+		notes._process(1.0)
+		Guide.new()._stand(point + Vector2.RIGHT * 5.9)
+		CoopWalkers.driving[HOST] = true
+		notes._process(1.0)
+		CoopWalkers.driving.erase(HOST)
+		farm._hud.set_page(FieldPhoneHUD.Page.TASKS, false)
+		notes._process(1.0)
+		farm._hud.set_page(FieldPhoneHUD.Page.DRIVE, false)
+		var page := Control.new()
+		page.add_to_group(QuestsUI.MODAL_GROUP)
+		farm.add_child(page)
+		notes._process(1.0)
+		page.free()
+		var talk := Control.new()
+		talk.add_to_group(ConversationUI.GROUP)
+		talk.add_to_group(QuestsUI.MODAL_GROUP)
+		farm.add_child(talk)
+		RoverController.input_blocked = true
+		notes._process(1.0)
+		talk.free()
+		RoverController.input_blocked = false
+		var round_page := GatherPanel.new()
+		farm.add_child(round_page)
+		notes._process(1.0)
+		round_page.close()
+		farm._hud._alerts.append("Low battery")
+		notes._process(1.0)
+		farm._hud._alerts.clear()
+		farm._gnats.line.emit(HazardHints.tell(&"glow_gnats", HOST))
+		notes._process(0.25)
+		if farm._hover_hint.text == game.line or HazardHints._config().has_section_key(HazardHints.SECTION, "today|player_1|rabbit_crossings"):
+			return "A blocked line was spent early."
+		notes._process(6.0)
+		if farm._hover_hint.text != game.line:
+			return "The crossing wasn't explained once the hazard had its turn."
+		farm._hud._alerts.append("Low battery")
+		notes._process(0.01)
+		return "" if farm._hover_hint.text != game.line else "A warning needs the screen back.")

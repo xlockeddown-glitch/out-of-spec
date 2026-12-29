@@ -57,6 +57,7 @@ var _close_button: Button
 var _rows: Array[Dictionary] = []
 var _finished_today := false
 var _row_buttons: Array[Button] = []
+var _ring := ScopeTheme.focus_box()
 var _blocked_before: bool = false
 var _focus_before: Control
 var _closing: bool = false
@@ -270,6 +271,7 @@ func _ready() -> void:
 		if absf(Pads.axis_value(pad, JOY_AXIS_LEFT_X)) > DialUI.STICK_REST:
 			_stick_h_held = true
 	_root = Control.new()
+	_root.mouse_force_pass_scroll_events = false
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.add_to_group(QuestsUI.MODAL_GROUP)
 	add_child(_root)
@@ -302,6 +304,10 @@ func _ready() -> void:
 	FieldPanel.says_why(_lead_button)
 	_stop_button = _shell.key(STOP_TEXT, _on_stop_pressed)
 	_close_button = _shell.close_key("CLOSE", close)
+	_ring.draw_center = false
+	_ring.shadow_size = 0
+	for button: Button in [_lead_button, _stop_button, _close_button]:
+		button.add_theme_stylebox_override(&"focus", _ring)
 	_fit()
 	_refresh()
 	_focus_first()
@@ -407,6 +413,7 @@ func _rebuild_list() -> void:
 		var present: bool = bool(row["present"])
 		var label_text: String = row.get("label", row.name) if present else "%s - %s" % [str(row["name"]), NOT_HERE]
 		var btn: Button = FieldPanel.row_key(label_text, 34.0)
+		btn.add_theme_stylebox_override(&"focus", _ring)
 		btn.add_theme_font_size_override(&"font_size", _row_text())
 		btn.set_meta(&"place_id", id)
 		btn.disabled = not present
