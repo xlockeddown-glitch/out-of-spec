@@ -186,6 +186,8 @@ var _commands: Array[UplinkCommand] = []
 var _till_presses: Array[UplinkCommand] = []
 ## Where the scene puts this rover, for a farm that has not parked it yet.
 var _start_transform: Transform3D
+## Stays with this scene even while the next zone is loading.
+var _zone: String = ""
 ## Another player drives, or on a guest nobody does: it shows where it is told.
 var _following: bool = false
 var _glitch := SteerGlitch.new()
@@ -222,6 +224,8 @@ var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 
 
 
 func _ready() -> void:
+	if rover_id == GameState.TUNNEL_ROVER:
+		_zone = owner.call("_zone_id") if owner != null and owner.has_method("_zone_id") else ZoneDepth.local_zone
 	steering = GameState.steering
 	# Bound methods (not lambdas) so Godot drops these connections when the
 	# rover is freed on a scene swap; the sensor outlives us.
@@ -347,7 +351,7 @@ static func _stands_clear(at: Vector2, heading: Vector2) -> bool:
 ## A farm saved before the hills may have it parked inside one, or off the land.
 ## In the tunnels, one in the rock is back at the mouth.
 func _put_back_on_land() -> void:
-	if rover_id == GameState.TUNNEL_ROVER and (not TunnelRock.holds(global_position) or TunnelRock.in_deep(global_position)):
+	if rover_id == GameState.TUNNEL_ROVER and (not TunnelRock.holds(global_position) or (TunnelRock.has_sump() and TunnelRock.in_deep(global_position))):
 		global_transform = GameState.TUNNEL_START
 	if ground == null:
 		return
@@ -375,7 +379,7 @@ func _keep_off_edge() -> void:
 ## Where this rover is now, for a check that must not park it; null while it only
 ## follows the cache (then the cache is the newer word).
 func live_transform() -> Variant:
-	if _following or not is_inside_tree() or GameState.rover_is_away(rover_id) or (rover_id == GameState.TUNNEL_ROVER and GameState.trip_on_foot):
+	if _following or not is_inside_tree() or GameState.rover_is_away(rover_id, _zone) or (rover_id == GameState.TUNNEL_ROVER and GameState.trip_on_foot):
 		return null
 	return global_transform
 
@@ -383,7 +387,7 @@ func live_transform() -> Variant:
 func _park() -> void:
 	# Whoever drives says where it is.
 	# Out of the tree global_transform is the identity, which would park it at the origin.
-	if _following or not is_inside_tree() or GameState.rover_is_away(rover_id) or (rover_id == GameState.TUNNEL_ROVER and GameState.trip_on_foot):
+	if live_transform() == null:
 		return
 	FarmCommands.rover_parked(rover_id, global_transform)
 
@@ -449,7 +453,7 @@ func _physics_process(delta: float) -> void:
 ## True if this rover is controlled by this screen's player (their own farm rover,
 ## or the shared zone trip rover).
 func is_local_rover() -> bool:
-	return GameState.can_drive_rover(GameState.local_player_id, rover_id)
+	return (_zone == "" or _zone == GameState.rover_zone) and GameState.can_drive_rover(GameState.local_player_id, rover_id)
 
 
 ## Reassigns this rover node to `new_id` (used by MainFarm so %Rover tracks the
@@ -520,8 +524,10 @@ func is_flat() -> bool:
 
 ## "" if the rover is in this scene, or where it is.
 func away_text() -> String:
-	if not GameState.rover_is_away(rover_id):
+	if not GameState.rover_is_away(rover_id, _zone):
 		return ""
+	if rover_id == GameState.TUNNEL_ROVER and GameState.rover_zone != "":
+		return "The rover is %s. Press %s to go to the farm." % [GameState.rover_place_phrase(), Controls.prompt(&"interact")]
 	return "The rover is %s. Press %s to go there." % [(GameState.rover_place_phrase() if GameState.rover_in_tunnels else "on the farm"), Controls.prompt(&"interact")]
 
 
@@ -534,7 +540,7 @@ func _show_place() -> void:
 		return
 	_refresh_rack()
 	_refresh_badge()
-	var away: bool = GameState.rover_is_away(rover_id) or (rover_id == GameState.TUNNEL_ROVER and GameState.trip_on_foot)
+	var away: bool = GameState.rover_is_away(rover_id, _zone) or (rover_id == GameState.TUNNEL_ROVER and GameState.trip_on_foot)
 	visible = not away
 	process_mode = Node.PROCESS_MODE_DISABLED if away else Node.PROCESS_MODE_INHERIT
 	# Nothing sent before counts after.

@@ -3321,7 +3321,9 @@ func farm_from_dict(data: Dictionary) -> String:
 			if id.begins_with("cart_"):
 				set_down[rider] = id
 	var judged_before: Dictionary = _debris_judged
-	ZoneDepth.arrive_from = ""  # a load or a join forgets a ruin visit's parked pose (slice 324)
+	# A load or a join forgets the previous farm's hatch return.
+	ZoneDepth.arrive_from = ""
+	ZoneDepth.arrive_pending = false
 	MealBuffs.clear()
 	put_farm(data)
 	if not data.has("fishing_poles"):
@@ -11574,15 +11576,19 @@ func lava_deep_problem() -> String:
 func _rover_trip_problem(player_id: String) -> String:
 	if not rover_zone in [TUNNELS_ZONE, AquiferDepth.ZONE, MineDepth.ZONE, IceDepth.ZONE, VallesDepth.ZONE, OlympusDepth.ZONE, PolarDepth.ZONE]:
 		return "The rover is not in a zone."
-	if (rover_zone == TUNNELS_ZONE and trip_on_foot) or _walkers().beside_rover(_player(player_id)):
-		return "" if tunnel_actor(player_id) != null else "Join the group first."
-	var driver: String = CoopRovers.driver(TUNNEL_ROVER)
+	var who: String = _player(player_id)
+	if rover_zone == TUNNELS_ZONE and trip_on_foot:
+		return "" if tunnel_actor(who) != null else "Join the group first."
+	var rovers: Node = rovers_node if rovers_node != null else CoopRovers
+	var driver: String = rovers.driver(TUNNEL_ROVER)
+	if driver != "" and driver != who:
+		return "Someone else is driving the rover."
+	if _walkers().beside_rover(who):
+		return "" if tunnel_actor(who) != null else "Join the group first."
 	if driver == "":
 		var here: bool = place_of(player_id) == rover_zone and depth_of(player_id) == rover_depth
 		if not player_id in ["", local_player_id] and not here:
 			return "Only someone with the rover can take it up or down."
-	elif driver != player_id:
-		return "Someone else is driving the rover."
 	return ""
 
 
@@ -11830,10 +11836,11 @@ func _has_been_to_tunnels(data: Dictionary) -> bool:
 
 
 ## True if this is the rover's id in the place it is not in: the lent farm rover
-## while it is lent, a zone's field rover while no zone is live.
-func rover_is_away(rover_id: String) -> bool:
+## while it is lent, a zone's field rover while the trip is elsewhere. The fleet
+## tracks the trip across scenes, so only a scene supplies its own zone.
+func rover_is_away(rover_id: String, zone: String = "") -> bool:
 	if rover_id == TUNNEL_ROVER:
-		return rover_zone == ""
+		return rover_zone == "" or (zone != "" and zone != rover_zone)
 	return rover_id != "" and rover_id == lent_rover()
 
 
@@ -13880,7 +13887,8 @@ func can_drive_rover(player_id: String, rover_id: String) -> bool:
 	if player_id == "" or rover_id == "":
 		return false
 	if rover_id == TUNNEL_ROVER:
-		return not trip_on_foot
+		var place: String = place_of(player_id)
+		return not trip_on_foot and (place not in CoopWalkers.WALK_ZONES or place == rover_zone)
 	var loans: Dictionary = _walkers().borrowed
 	if loans.has(player_id):
 		return loans[player_id] == rover_id

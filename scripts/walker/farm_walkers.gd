@@ -420,8 +420,11 @@ static func _is_taken(at: Vector3, who: String = GameState.local_player_id) -> b
 
 ## True when the local walker stands within reach of the rover and the rover is here.
 func rover_in_reach() -> bool:
-	return (_own != null and rover.away_text() == ""
-			and _own.global_position.distance_to(rover.global_position) <= CoopWalkers.REACH_M)
+	if _own == null or rover.away_text() != "":
+		return false
+	if rover.rover_id == GameState.TUNNEL_ROVER:
+		return CoopWalkers.zone_rover_in_reach(_own.global_position, rover.global_position)
+	return _own.global_position.distance_to(rover.global_position) <= CoopWalkers.REACH_M
 
 
 ## Nearest other player's farm rover within reach of the local walker, or null.

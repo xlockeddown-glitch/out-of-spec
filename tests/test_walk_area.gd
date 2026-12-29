@@ -193,19 +193,21 @@ func _scene() -> WalkAreaScene:
 
 func test_entering_and_leaving_keeps_the_rover_as_parked() -> String:
 	var held_zone: String = GameState.rover_zone
+	var held_depth: int = GameState.rover_depth
 	var held_moves: Dictionary = GameState.rover_transforms.duplicate()
 	var held_areas: Dictionary = GameState.walk_areas
 	# The mine lays out its own floor plan, which would stay for the next test file.
 	var held_plan: Array = [ZoneDepth.local_depth, ZoneDepth.local_layout, ZoneDepth.local_zone]
-	var held_arrival: Array = [ZoneDepth.arrive_at, ZoneDepth.arrive_pending, ZoneDepth.arrive_from]
-	var parked := Transform3D(Basis(Vector3.UP, 0.75), Vector3(7.0, 0.0, 3.0))
-	GameState.rover_zone = "rover_zone_kept"
+	var held_arrival: Array = [ZoneDepth.arrive_at, ZoneDepth.arrive_pending, ZoneDepth.arrive_from, WalkAreaScene.parked_on_entry]
+	var parked := Transform3D(Basis(Vector3.UP, 0.75), GameState.TUNNEL_START.origin)
+	GameState.rover_zone = MineDepth.ZONE
+	GameState.rover_depth = 0
 	GameState.rover_transforms[GameState.TUNNEL_ROVER] = parked
 	var expected := GameState.rover_transforms.duplicate()
 	var root := (Engine.get_main_loop() as SceneTree).root
 	var mine := (load(SceneSwitcher.MINE_SCENE) as PackedScene).instantiate() as ColonyMine
 	root.add_child(mine)
-	var live := Transform3D(Basis(Vector3.UP, -1.2), Vector3(-8, 0, 1))
+	var live := Transform3D(Basis(Vector3.UP, -1.2), MineCrawl.hub_position())
 	mine._rover.global_transform = live
 	mine._prepare_crawl()
 	mine.free()
@@ -227,7 +229,7 @@ func test_entering_and_leaving_keeps_the_rover_as_parked() -> String:
 		scene.use_nearest()
 		if exits != [SceneSwitcher.MINE_SCENE]:
 			problem = "The hatch must exit to the Colony Mine scene: %s" % [exits]
-		elif GameState.rover_zone != "rover_zone_kept" or GameState.rover_transforms != expected:
+		elif GameState.rover_zone != MineDepth.ZONE or GameState.rover_transforms != expected:
 			problem = "The rover's zone and pose must be untouched."
 	scene.free()
 	mine = (load(SceneSwitcher.MINE_SCENE) as PackedScene).instantiate() as ColonyMine
@@ -235,13 +237,41 @@ func test_entering_and_leaving_keeps_the_rover_as_parked() -> String:
 	if mine._rover.global_transform != live or GameState.rover_transforms != expected:
 		problem = "The rebuilt mine must use the full live entry transform."
 	mine.free()
+	# Even with no friend driving, never put a stale arrival inside a wall.
+	var wall := TunnelRock.at_in(MineDepth.hub_grid(), Vector2i(10, 14))
+	WalkAreaScene.begin(MineCrawl.ID, Transform3D(Basis.IDENTITY, wall))
+	mine = (load(SceneSwitcher.MINE_SCENE) as PackedScene).instantiate() as ColonyMine
+	root.add_child(mine)
+	if mine._rover.global_transform != live:
+		problem = "An arrival inside rock must fall back to the parked rover."
+	mine.free()
 	ZoneDepth.set_local(held_plan[0], held_plan[1], held_plan[2])
 	ZoneDepth.arrive_at = held_arrival[0]
 	ZoneDepth.arrive_pending = held_arrival[1]
 	ZoneDepth.arrive_from = held_arrival[2]
+	WalkAreaScene.parked_on_entry = held_arrival[3]
 	GameState.rover_zone = held_zone
+	GameState.rover_depth = held_depth
 	GameState.rover_transforms = held_moves
 	GameState.walk_areas = held_areas
+	return problem
+
+
+func test_loading_a_farm_forgets_the_previous_hatch() -> String:
+	var held := [ZoneDepth.arrive_at, ZoneDepth.arrive_pending, ZoneDepth.arrive_from, WalkAreaScene.area_id, WalkAreaScene.arrive_cell, WalkAreaScene.parked_on_entry]
+	var farm: Node = _farm()
+	var data: Dictionary = farm.farm_to_dict()
+	WalkAreaScene.begin(MineCrawl.ID, Transform3D(Basis.IDENTITY, MineCrawl.hub_position()))
+	var problem: String = farm.farm_from_dict(data)
+	if ZoneDepth.arrive_pending or ZoneDepth.arrive_from != "":
+		problem = "Loading kept the previous farm's hatch."
+	farm.free()
+	ZoneDepth.arrive_at = held[0]
+	ZoneDepth.arrive_pending = held[1]
+	ZoneDepth.arrive_from = held[2]
+	WalkAreaScene.area_id = held[3]
+	WalkAreaScene.arrive_cell = held[4]
+	WalkAreaScene.parked_on_entry = held[5]
 	return problem
 
 
