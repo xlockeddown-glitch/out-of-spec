@@ -9,6 +9,7 @@ var left: Array[Dictionary] = []
 var _spots: Array[Dictionary] = []
 var _groups: Dictionary[String, MultiMesh] = {}
 var _last_at: Vector2 = Vector2.INF
+var _nearby: Array[Dictionary] = []
 var _target: Dictionary = {}
 var _dew: int = -1
 var _asking: bool = false
@@ -81,6 +82,7 @@ func refresh() -> void:
 		day = GameClock.get_day_index()
 		_spots = Forage.current(GameState.world_seed).finds.duplicate(true)
 	_last_at = Vector2.INF
+	_nearby.clear()
 	_target = {}
 	left.clear()
 	for hint: MeshInstance3D in _hints.values():
@@ -143,19 +145,27 @@ func mark_finds(signs: PickupGlint, foot: Vector2, chosen: Dictionary) -> void:
 
 func target() -> Dictionary:
 	var at: Vector2 = ClaimCase.foot_of(GameState, GameState.local_player_id)
-	if at == _last_at:
-		return _target
-	_last_at = at
-	_target = {}
+	if at != _last_at:
+		_last_at = at
+		_nearby.clear()
+		for find: Dictionary in left:
+			if at.distance_squared_to(find.at) <= Forage.REACH_M * Forage.REACH_M:
+				_nearby.append(find)
+	# A friend can fill or empty a stack while we stand still.
+	var chosen: Dictionary = {}
 	var nearest: float = Forage.REACH_M
-	for find: Dictionary in left:
+	for find: Dictionary in _nearby:
 		var away: float = at.distance_to(find.at)
-		if away <= nearest:
+		if away <= nearest and TradeRules.room_problem(GameState, Forage.good(find.kind), Forage.KINDS[find.kind].count) == "":
 			nearest = away
-			_target = {"at": _ground(find.at), "action": &"interact", "forage": find, "day": day,
-				"verb": "%s %s" % [{"print": "Follow", "heap": "Search"}.get(find.kind, "Pick up"), Forage.KINDS[find.kind].name.to_lower()]}
-	if not _target.is_empty():
-		var id: String = _target.forage.id
+			chosen = find
+	if chosen == _target.get("forage", {}):
+		return _target
+	_target = {}
+	if not chosen.is_empty():
+		_target = {"at": _ground(chosen.at), "action": &"interact", "forage": chosen, "day": day,
+			"verb": "%s %s" % [{"print": "Follow", "heap": "Search"}.get(chosen.kind, "Pick up"), Forage.KINDS[chosen.kind].name.to_lower()]}
+		var id: String = chosen.id
 		var level: int = GameState.skill_level("scavenging", GameState.local_player_id)
 		var style: String = ForageBar.choose(GameState.world_seed, day, id, level, false, Forage.early_dew())
 		if style == "lucky":

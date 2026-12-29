@@ -395,6 +395,18 @@ func test_joining_sees_the_brush() -> String:
 		end.commands.walkers.pick_shown.connect(func(id: String, room: String, deposit: String, phase: String, mode: int) -> void: seen.append([id, room, deposit, phase, mode]))
 		end.join(LOCAL, _host_end.port())
 		_both(func() -> bool: return sync.has_farm() and not seen.is_empty())
+		var walkers: Node = end.commands.walkers
+		walkers.out.erase(ME)
+		walkers._show_find(ME, "shape", "0", "brush", MinigameSettings.Mode.RELAXED)
+		walkers.tick(Time.get_ticks_msec())
+		if ME not in walkers.gathering:
+			return "The brush vanished before the walker arrived."
+		walkers.stand(ME, ForageView._ground(OldShapes.sites(384, day)[0]))
+		walkers.tick(Time.get_ticks_msec())
+		walkers.out.erase(ME)
+		walkers.tick(Time.get_ticks_msec())
+		if ME in walkers.gathering:
+			return "The brush stayed after the walker left."
 		return "" if seen == [[ME, "shape", "0", "brush", MinigameSettings.Mode.RELAXED]] else "Saw %s." % [seen])
 
 func test_page_input() -> String:

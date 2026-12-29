@@ -555,7 +555,7 @@ func _buttons(page: MugUI, mode: int) -> String:
 		return "" if page._thanks and page._picks == 0 else "Off needed a puzzle."
 	if page._heard.size() != int(mode != 2):
 		return "Wrong first clue."
-	GameState._mug_turns[ME].from = 0
+	GameState._mug_turns[ME].from = Time.get_ticks_msec() + 4000
 	for i: int in page._row.calls.size():
 		if not page._questions[0].has_focus():
 			return "No safe question."
@@ -579,6 +579,11 @@ func _buttons(page: MugUI, mode: int) -> String:
 		if right not in page._picture.flipped or (mode == 0 and not page._picture.spilled):
 			return "Missed the base or the little mug."
 		_press(page._give, "mouse")
+		if i + 1 == page._row.calls.size():
+			if not page._waiting or page._give.visible:
+				return "A quick right answer asked for another try."
+			GameState._mug_turns[ME].from = 0
+			page._process(4.1)
 		if not page._thanks or page._hint.text != page._caller.thanks or page._sound.playing:
 			return "No quiet thanks. " + page._hint.text
 		if page._pending:

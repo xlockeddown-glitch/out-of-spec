@@ -874,6 +874,11 @@ func _refresh() -> void:
 		for cell: Vector2i in edits:
 			for index: int in props_at(cell):
 				hidden_now[index] = true
+	for origin: Vector2i in GameState.structures:
+		var row: Dictionary = GameState.structures[origin]
+		for cell: Vector2i in Structures.footprint(origin, row.kind, row.get("rot", 0)):
+			for index: int in props_at(cell):
+				hidden_now[index] = true
 	var dirty: Dictionary[Vector3i, bool] = {}
 	for index: int in _hidden:
 		if not hidden_now.has(index):

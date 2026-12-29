@@ -420,13 +420,16 @@ func _full_pack(world: World, farm: Node, view: ForageView, me: Vector2, figure:
 	_packet(view, me + Vector2.RIGHT)
 	GameState.walk_collectibles.seed_stock = WalkAreaState.COUNT_MAX
 	var why: String = ""
-	var message: String = ""
-	if not farm.verb_target().has("forage"):
-		why = "A full pack hid a lone find's prompt."
-	else:
-		message = await view.pick_up(farm.verb_target())
-		if message == "" or GameState.walk_collectibles.seed_stock != WalkAreaState.COUNT_MAX:
-			why = "A full pack gave no room line or overflowed."
+	view.left.append({"at": me + Vector2.RIGHT * 2, "id": "list_0", "kind": "list"})
+	if view.target().get("forage", {}).get("kind") != "list":
+		why = "A full stack hid the next usable find."
+	GameState.walk_collectibles.seed_stock -= 1
+	if view.target().get("forage", {}).get("kind") != "packet":
+		why = "Making room while standing still left the farther prompt."
+	GameState.walk_collectibles.seed_stock += 1
+	_packet(view, me + Vector2.RIGHT)
+	if not view.target().is_empty():
+		why = "A full stack still offered a pickup."
 	figure.visible = true
 	figure.global_position = Vector3(me.x + 1.6, home.y, me.y)
 	if why == "" and farm.verb_target().get("npc", "") != "bram":

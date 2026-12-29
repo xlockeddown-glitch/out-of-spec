@@ -71,6 +71,8 @@ static func paths(farm: Node) -> Dictionary[Vector2i, bool]:
 			LayoutSweep._box(blocked, prop.at, Vector2(prop.size.x, prop.size.z) * 0.5, "rock")
 		for origin: Vector2i in farm.structures:
 			var row: Dictionary = farm.structures[origin]
+			if not Structures.blocks(row.kind):
+				continue
 			for cell: Vector2i in Structures.footprint(origin, row.kind, row.get("rot", 0)):
 				blocked[cell] = "building"
 		for cell: Vector2i in farm.stone_pieces.keys() + farm.dug.keys():
@@ -213,10 +215,21 @@ static func problem(rows: Variant, total: Variant, players: Array) -> String:
 	var remaining: int = total
 	for who: Variant in rows:
 		var row: Variant = rows[who]
-		if not who is String or who not in players or not row is Dictionary or row.size() != 3:
+		if not who is String or who not in players or not row is Dictionary or row.size() != 3 + int(row.has("sites")):
 			return "Unknown surveyor."
 		if not row.get("total") is int or not row.get("complete") is int or not row.get("days") is Dictionary or row.days.size() > HISTORY or row.total < 1 or row.total > LIMIT or row.complete < 0 or row.complete > row.total / COUNT:
 			return "Invalid survey record."
+		var sites: Variant = row.get("sites", {})
+		if not sites is Dictionary or sites.size() > row.days.size():
+			return "Invalid nail sites."
+		for day: Variant in sites:
+			if not day is int or not row.days.get(day) is String or not sites[day] is Dictionary or sites[day].size() > COUNT:
+				return "Invalid nail day."
+			for slot: Variant in sites[day]:
+				var at: Variant = sites[day][slot]
+				if not slot is int or slot < 0 or slot >= COUNT or str(slot) not in row.days[day] \
+						or not at is Vector2 or not at.is_finite() or absf(at.x) > 78 or absf(at.y) > 78:
+					return "Invalid nail site."
 		var complete: int = 0
 		var count: int = 0
 		for day: Variant in row.days:
@@ -266,6 +279,8 @@ static func dig(farm: Node, slot: int, day: int, who: String) -> String:
 		return "Stand over the nail."
 	if oldest >= 0 and ids.is_empty():
 		row.days.erase(oldest)
+		row.get("sites", {}).erase(oldest)
+	row.get_or_add("sites", {}).get_or_add(day, {})[slot] = sites[slot]
 	row.days[day] = ids + str(slot)
 	row.total += 1
 	row.complete += int(ids.length() + 1 == COUNT)

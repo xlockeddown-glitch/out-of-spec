@@ -379,6 +379,12 @@ func test_dig_and_stone_hide_and_restore_fixed_props() -> String:
 	var stoned: int = _visible(scatter)
 	GameState.stone_pieces.clear()
 	GameState.stone_changed.emit()
+	var structures := GameState.structures
+	GameState.structures = {cell: {"kind": "path", "rot": 0}}
+	GameState.structures_changed.emit()
+	var paved := _visible(scatter)
+	GameState.structures = structures
+	GameState.structures_changed.emit()
 	var restored: int = _visible(scatter)
 	var restored_transforms: Array[Transform3D] = _shown_transforms(scatter)
 	scatter.free()
@@ -387,6 +393,8 @@ func test_dig_and_stone_hide_and_restore_fixed_props() -> String:
 	_restore_seed(saved_seed)
 	GameState.terrain_changed.emit()
 	GameState.stone_changed.emit()
+	if paved != dug:
+		return "A path left small props showing."
 	if indexed.is_empty() or dug != before - indexed.size() or stoned != dug or restored != before:
 		return "Visibility was %d, %d, %d, %d for %d indexed props" % [before, dug, stoned, restored, indexed.size()]
 	if restored_transforms != before_transforms:

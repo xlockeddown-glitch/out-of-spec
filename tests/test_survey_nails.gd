@@ -61,6 +61,11 @@ func test_three_each_day_on_open_and_crowded_farms() -> String:
 func test_building_moves_a_nail() -> String:
 	return ForageTests.new()._with_farm(func(farm: GameStateScript, _today: Array[Dictionary]) -> String:
 		var first := SurveyNails.spots(farm, 3)
+		for side: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			farm.structures[Terrain.cell_at(first[0]) + side] = {"kind": "path", "rot": 0}
+		if SurveyNails.spots(farm, 3) != first:
+			return "A ring of paths moved a nail."
+		farm.structures.clear()
 		farm.structures[Terrain.cell_at(first[0])] = {"kind": "shed", "rot": 0}
 		var moved := SurveyNails.spots(farm, 3)
 		if first[0] in moved or moved.size() != 3 or moved != SurveyNails.spots(farm, 3):
@@ -300,6 +305,10 @@ func _field(world: World, farm: Node, view: SurveyNailsView) -> String:
 		view._process(0.25)
 		if view.sound.stream != view.HUM or farm.verb_target().get("verb") != view.DIG:
 			return "Missing hum or dig at %s, got %s." % [view.sites[slot], farm.verb_target()]
+		CoopWalkers.stand(HOST, ForageView._ground(view.sites[slot] + Vector2.RIGHT * 1.3))
+		if not view.target().is_empty():
+			return "A cached dig stayed beyond reach."
+		CoopWalkers.stand(HOST, ForageView._ground(view.sites[slot]))
 		farm._unhandled_input(world._press(KEY_E))
 		if not view.nails[slot].visible or not lines[-1].begins_with("Nail ") and slot != 2:
 			return "No standing nail or note."
@@ -541,6 +550,32 @@ func test_a_found_nail_hides_instead_of_jumping() -> String:
 	GameState.survey_rows = saved_rows
 	view.free()
 	return problem
+
+
+func test_reloaded_nail_stays_at_the_spare_after_the_land_clears() -> String:
+	return ForageTests.new()._with_farm(func(farm: GameStateScript, _today: Array[Dictionary]) -> String:
+		var cell := Terrain.cell_at(SurveyNails.spots(farm, 3)[0])
+		farm.dug[cell] = 1
+		var spare := SurveyNails.spots(farm, 3)[0]
+		ForageTests.new()._stand(farm, spare)
+		farm._walkers().finders[HOST] = true
+		if farm.dig_survey_nail(0, 3) != "":
+			return "Could not dig the spare."
+		farm.dug.clear()
+		if farm.farm_from_dict(bytes_to_var(var_to_bytes(farm.farm_to_dict()))) != "":
+			return "Could not load the spare."
+		var rows := GameState.survey_rows
+		var seed_before := GameState.world_seed
+		GameState.world_seed = farm.world_seed
+		GameState.survey_rows = farm.survey_rows
+		var view := SurveyNailsView.new()
+		Engine.get_main_loop().root.add_child(view)
+		view._loaded()
+		var stayed := view.nails[0].visible and view.nails[0].position == ForageView._ground(spare)
+		view.free()
+		GameState.survey_rows = rows
+		GameState.world_seed = seed_before
+		return "" if stayed else "A dug nail jumped back to the first site.")
 
 
 func test_bounded_history_keeps_totals_and_will_not_pay_old_days() -> String:

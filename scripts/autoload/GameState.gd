@@ -2897,7 +2897,7 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 		return StarPictures.BAD
 	if not SnowPlay.valid(data.get("snow_play", {}), [HOST_PLAYER_ID] + data.get("guest_ids", {}).values(), floori(umbra_now) + 1):
 		return "Bad snow record."
-	if not KnockStones.valid(data.get("knock_stones", {}), [HOST_PLAYER_ID] + data.get("guest_ids", {}).values()):
+	if not _valid_knock_book(data.get("knock_stones", {}), [HOST_PLAYER_ID] + data.get("guest_ids", {}).values()):
 		return "Bad knock-knock stone record."
 	if not KnockStones.valid(data.get("mug_trays", {}), [HOST_PLAYER_ID] + data.get("guest_ids", {}).values()):
 		return "Bad mug tray record."
@@ -21470,8 +21470,9 @@ func mug_finish(ticket: int, picks: int, player_id: String = "") -> Dictionary:
 		return {"ok": false, "reason": MugCall.LATER}
 	if picks != turn.picks:
 		return {"ok": false, "reason": "Check the mugs again."}
-	if Time.get_ticks_msec() < turn.from:
-		return {"ok": false, "reason": "Give them a moment."}
+	var wait_ms: int = turn.from - Time.get_ticks_msec()
+	if wait_ms > 0:
+		return {"ok": false, "reason": "Give them a moment.", "wait_ms": wait_ms}
 	_mug_turns.erase(who)
 	mug_trays = KnockStones.today(mug_trays, turn.day)
 	mug_trays.day = turn.day
@@ -21591,6 +21592,17 @@ func _hands_busy_reason(who: String, now: int) -> String:
 	return "Free your hands first."
 
 
+func _valid_knock_book(book: Variant, players: Array) -> bool:
+	if book is Dictionary and book.has("stored"):
+		if not book.stored is int or book.stored < 0 or book.stored >= (1 << KnockStones.COUNT):
+			return false
+		book = book.duplicate()
+		book.erase("stored")
+		if book.is_empty():
+			return false
+	return KnockStones.valid(book, players)
+
+
 func knock_finish(ticket: int, picks: int, player_id: String = "") -> Dictionary:
 	var who := _player(player_id)
 	if _knock_answers.get(who, {}).get("ticket") == ticket:
@@ -21604,19 +21616,28 @@ func knock_finish(ticket: int, picks: int, player_id: String = "") -> Dictionary
 		return {"ok": false, "reason": "The stone has moved."}
 	if picks != KnockBar.picks(turn.seams):
 		return {"ok": false, "reason": "That bit's solid. Try another."}
-	if Time.get_ticks_msec() < turn.from:
-		return {"ok": false, "reason": "Give the wedge a moment."}
+	var wait_ms: int = turn.from - Time.get_ticks_msec()
+	if wait_ms > 0:
+		return {"ok": false, "reason": "Give the wedge a moment.", "wait_ms": wait_ms}
 	_knocking.erase(who)
 	knock_stones = KnockStones.today(knock_stones, turn.day)
 	knock_stones.day = turn.day
 	var done: Dictionary = knock_stones.get_or_add("done", {})
-	var shared := done.values().any(func(slots: Array) -> bool: return turn.slot in slots)
+	# Old books treated every opened stone as paid. Keep those claims on the first new opening.
+	if not knock_stones.has("stored"):
+		knock_stones.stored = 0
+		for slots: Array in done.values():
+			for slot: int in slots:
+				knock_stones.stored |= 1 << slot
+	var bit := 1 << int(turn.slot)
+	var shared := (int(knock_stones.stored) & bit) != 0
 	done.get_or_add(who, []).append(turn.slot)
 	var full := TradeRules.room_problem(self, turn.good, 1) != ""
 	var item: int = turn.answer.item
 	var answer := {"ok": true, "ticket": ticket, "item": item, "shared": shared, "full": full}
 	_knock_answers[who] = answer
 	if not shared and not full:
+		knock_stones.stored |= bit
 		TradeRules._add(self, turn.good, 1, who)
 		if turn.good == "crystal_ore":
 			_keep_surface_ore(1)
@@ -21751,6 +21772,8 @@ func forage_start(find_id: String, layout_day: int, mode: int, play: bool, playe
 	var ticket: int = Time.get_ticks_usec()
 	_foraging[who] = {"id": find_id, "day": layout_day, "at": find.at, "style": style,
 		"mode": mode, "ticket": ticket, "started": Time.get_ticks_msec()}
+	if find.kind == "dew":
+		_foraging[who].morning = Forage.dew_morning()
 	if mode != MinigameSettings.Mode.OFF:
 		_walkers().mining_pose(who, "forage", find_id, style, mode)
 	return {"ok": true, "style": style, "ticket": ticket}
@@ -21768,7 +21791,7 @@ func forage_finish(ticket: int, quality: int, player_id: String = "") -> Diction
 			or not ForageBar.in_time(play.style, Time.get_ticks_msec() - play.started, play.mode, who != HOST_PLAYER_ID):
 		return over
 	var good: String = Forage.good(play.id.get_slice("_", 0))
-	var why: String = _forage_problem(play.id, play.day, who)
+	var why: String = _forage_problem(play.id, play.day, who, play.get("morning", -1))
 	if why != "":
 		# A friend may fill the last space during the round. The find waits on the ground.
 		if why == TradeRules.room_problem(self, good, 1):
@@ -21791,7 +21814,7 @@ func take_forage(find_id: String, layout_day: int, player_id: String = "") -> St
 	return SHARP_EYES if _collect_forage(find_id, who) > 0 else ""
 
 
-func _forage_problem(find_id: String, layout_day: int, who: String) -> String:
+func _forage_problem(find_id: String, layout_day: int, who: String, morning: int = -1) -> String:
 	if holding_turn(who):
 		return "Free your hands first."
 	if who in _fish_bites or _walkers().lines.has(who):
@@ -21799,7 +21822,7 @@ func _forage_problem(find_id: String, layout_day: int, who: String) -> String:
 	var day: int = GameClock.get_day_index()
 	if FarmCommands.guest or place_of(who) != ZonePresence.FARM or not _walkers().is_out_on_farm(who):
 		return "Walk over to pick it up."
-	if day != layout_day:
+	if day != layout_day and (morning < 0 or morning != Forage.dew_morning()):
 		return "The ground has changed."
 	var layout: Dictionary = Forage.current(world_seed)
 	var find: Dictionary = ZoneDepth.find_in(layout, find_id)
