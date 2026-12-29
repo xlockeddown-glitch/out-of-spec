@@ -34,7 +34,9 @@ func build_hatch(depth: int = 0, zone: String = ZoneDepth.ZONE) -> void:
 	hatch.name = "Hatch"
 	hatch.position = MineDepth.hatch_position() if depth == 0 and zone == MineDepth.ZONE else ZoneDepth.descent_position(depth, zone)
 	add_child(hatch)
-	DeepFindArt.hatch(hatch, HATCH_ARCH_SPAN_M, HATCH_ARCH_HEIGHT_M)
+	# Valles and Olympus stand their own stone posts behind the hub's hatch.
+	var own_posts: bool = depth == 0 and zone in [VallesDepth.ZONE, OlympusDepth.ZONE]
+	DeepFindArt.hatch(hatch, HATCH_ARCH_SPAN_M, HATCH_ARCH_HEIGHT_M, not own_posts)
 	hatch.add_child(TunnelLook.label("WAY DOWN", Vector3(0.0, 1.5, 0.0)))
 
 

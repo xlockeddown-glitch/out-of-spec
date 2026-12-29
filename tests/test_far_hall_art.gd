@@ -109,9 +109,10 @@ func _check(zone: String, hub: Node, first: Node3D, second: Node3D) -> String:
 		var points: PackedVector3Array = node.global_transform * node.mesh.get_faces()
 		triangles += points.size() / 3
 		var wall: bool = node.name in WALL_PIECES
-		if not _seated(points, node.global_position.y if wall else 0.0):
+		# A shelf turns to face the aisle, so check its own foot.
+		if not _seated(node.mesh.get_faces() if wall else points):
 			return "%s has a raised or buried foot." % node.name
-		problem = _clearance(points, grid, wall_clear if wall else clear, hatch)
+		problem = _shelf_problem(points, grid, wall_clear) if wall else _clearance(points, grid, clear, hatch)
 		if problem != "":
 			return "%s %s" % [node.name, problem]
 		for p: Vector3 in points:
@@ -271,13 +272,7 @@ func _inside(piece: StringName, index: int, p: Vector3, grid: PackedStringArray,
 		var side: float = -1.0 if index == 3 or index == 0 else 1.0
 		return absf(delta.x - side * offset.x) <= half and absf(delta.z - offset.z) <= half and p.y <= (1.601 if piece == &"SoftPost" else 2.401)
 	if piece in WALL_PIECES:
-		# A walker hugging the wall sweeps the entire strip from the face
-		# to twice its radius. Allow for the hat and the bob above the capsule.
-		if p.y < maxf(Walker.TALL_M, 2.0) or p.y >= 2.8:
-			return false
-		var cell: Vector2i = AquiferDepth.cell_in(grid, p)
-		var face: float = TunnelRock.at_in(grid, cell).z - TunnelRock.CELL_M * 0.5
-		return grid[cell.y - 1][cell.x] == "#" and p.z > face and p.z <= face + 0.3
+		return true  # _shelf_problem() has measured it.
 	if p.y >= 1.0:
 		return false
 	if piece == &"FieldCore":
@@ -286,6 +281,27 @@ func _inside(piece: StringName, index: int, p: Vector3, grid: PackedStringArray,
 		var d: Vector3 = p - PolarDepth.centre_position()
 		return absf(d.x) <= 1.0 and absf(d.z) <= 0.25
 	return absf(p.x - crawl.x) <= 0.9 and absf(p.z - crawl.z) <= 0.9 and p.y < 0.27
+
+
+## A shelf hangs on the landing's west wall: its back sunk in the rock, its front past the
+## 0.7 m the drawn stone can bulge, and all of it above a walker's hat and the bob.
+func _shelf_problem(points: PackedVector3Array, grid: PackedStringArray, clear: Array[Rect2]) -> String:
+	var box := AABB(points[0], Vector3.ZERO)
+	for p: Vector3 in points:
+		box = box.expand(p)
+	if box.position.y < maxf(Walker.TALL_M, 2.0) or box.end.y >= 3.1:
+		return "leaves its height, %.2f to %.2f." % [box.position.y, box.end.y]
+	var face: float = TunnelRock.at_in(grid, FarHallArt.SHELF_CELL).x - TunnelRock.CELL_M * 0.5
+	if box.position.x > face - 0.3 or box.end.x < face + 0.8 or box.end.x > face + 1.0:
+		return "is not out from the wall, %.2f to %.2f at %.2f." % [box.position.x, box.end.x, face]
+	for z: float in [box.position.z, box.end.z]:
+		if TunnelRock.holds_in(grid, Vector3(face - 0.1, 0, z)) or not TunnelRock.holds_in(grid, Vector3(face + 0.9, 0, z)):
+			return "runs past its wall at %.2f." % z
+	var span := Rect2(box.position.x, box.position.z, box.size.x, box.size.z)
+	for area: Rect2 in clear:
+		if area.intersects(span):
+			return "hangs over %s." % area
+	return ""
 
 
 func _mesh_problem(node: MeshInstance3D) -> String:

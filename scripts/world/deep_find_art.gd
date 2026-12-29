@@ -259,8 +259,10 @@ static func _salvage(k: RoundKit, kind: String) -> void:
 				k.ball(Vector3(0.142, 0.142, 0.031), IRON, end + Vector3.BACK * 0.012, Vector3.ZERO, 8)
 
 
-static func hatch(parent: Node3D, span: float, height: float) -> void:
+static func hatch(parent: Node3D, span: float, height: float, arch_too: bool = true) -> void:
 	RoundKit.node(parent, "HatchCover", "deep_hatch", _cover)
+	if not arch_too:
+		return
 	var arch: Node3D = TunnelLook.add_support_arch(parent, Vector3(0, 0, -1.25), span, height)
 	RoundKit.node(arch, "FieldKit", "deep_field_kit", _field_kit, Vector3(0, height + 0.11, 0.175))
 

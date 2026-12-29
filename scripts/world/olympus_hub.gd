@@ -81,7 +81,7 @@ func _build_hub_decor() -> void:
 	var hatch: Vector3 = OlympusDepth.hatch_position()
 	for side: float in [-POST_OFFSET.x, POST_OFFSET.x]:
 		OlympusLook.add_pillar(_decor, Vector3(hatch.x + side, 0.0, hatch.z + POST_OFFSET.z), 2.4)
-	FarHallArt.add_lava_foot(_decor, OlympusDepth.plan()["hall"], OlympusDepth.hub_grid())
+	FarHallArt.add_lava_foot(_decor)
 
 
 ## A small beacon at the marker each player left on this depth today (every marker is shown).
