@@ -95,6 +95,25 @@ func test_every_basket_fits() -> String:
 							used |= VegBasket.mask(row, i, move)
 	return "" if tiers.size() == 4 else "Missing an order."
 
+func test_hints_after_a_different_fit() -> String:
+	# Four straight pieces of length three. Start at the right of the top row.
+	var row := VegBasket.deal(11, 0, 0, 1)
+	var used := VegBasket.mask(row, 0, 1)
+	if not used or used == VegBasket.mask(row, 0, row.pieces[0].home):
+		return "Expected a different first placement."
+	# Filling the bottom row from the left leaves room for the third piece but never the fourth.
+	var blocked := used | VegBasket.mask(row, 1, 8)
+	if VegBasket.hint(row, 2, blocked, {}) != -1:
+		return "A hint led into a dead end."
+	var answer := (1 << 6) | 1
+	for i: int in range(1, row.pieces.size()):
+		var move := VegBasket.hint(row, i, used, {})
+		if move < 0:
+			return "No hint after a different first placement."
+		used |= VegBasket.mask(row, i, move)
+		answer = (answer << 6) | move
+	return "" if VegBasket.accepts(row, 0, answer) else "Hints did not finish the basket."
+
 func test_host() -> String:
 	return preload("res://tests/test_forage.gd").new()._with_farm(_turns)
 
@@ -369,6 +388,17 @@ func _buttons(root: Window, page: LinsDisplayUI, how: String, host: Dictionary) 
 	root.push_input(stick, true)
 	if page._corner != Vector2i.ZERO:
 		return "A held stick moved the first vegetable."
+	if how == "pad":
+		stick.axis_value = 0.0
+		root.push_input(stick, true)
+		stick.axis_value = 1.0
+		root.push_input(stick, true)
+		if page._corner != Vector2i.RIGHT:
+			return "A fresh stick push did not move the vegetable one spot right."
+		stick.axis_value = -1.0
+		root.push_input(stick, true)
+		if page._corner != Vector2i.ZERO:
+			return "The stick did not move the vegetable back."
 	if how != "off":
 		if (page._guide > 0) != (how == "mouse") or page._help.visible == (how == "pad"):
 			return "Wrong help."
