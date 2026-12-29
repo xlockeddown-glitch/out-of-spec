@@ -646,6 +646,18 @@ func _terminal_pose() -> Vector3:
 	return Vector3(Shuttle.TERMINAL_AT.x, 0.5, Shuttle.TERMINAL_AT.y)
 
 
+func _quote(gs: GameStateScript, place: String) -> Dictionary:
+	var saved: Array = [GameState.shuttle_trips, GameState.camp_supplies, GameState._campers]
+	GameState.shuttle_trips = gs.shuttle_trips
+	GameState.camp_supplies = gs.camp_supplies
+	GameState._campers = gs._campers
+	var quote: Dictionary = ShuttleUI.expedition_view(GameClock.elapsed_days, 1) if place == Shuttle.DEIMOS else ShuttleUI.haul_view(place, GameClock.elapsed_days, 1)
+	GameState.shuttle_trips = saved[0]
+	GameState.camp_supplies = saved[1]
+	GameState._campers = saved[2]
+	return quote
+
+
 func test_two_separate_bookings_stock_both_travellers() -> String:
 	var gs: GameStateScript = _state()
 	var total: int = _total(gs)
@@ -653,15 +665,8 @@ func test_two_separate_bookings_stock_both_travellers() -> String:
 	var players: Array[String] = CoopSession.players.duplicate()
 	CoopSession.players.assign([HOST, GUEST])
 	CoopWalkers.stand(GUEST, _terminal_pose())
-	var saved: Array = [GameState.shuttle_trips, GameState.camp_supplies, GameState._campers]
-	GameState.shuttle_trips = gs.shuttle_trips
-	GameState.camp_supplies = gs.camp_supplies
-	GameState._campers = {}
-	var quote: Dictionary = ShuttleUI.haul_view(PLACE, GameClock.elapsed_days, 1)
+	var quote: Dictionary = _quote(gs, PLACE)
 	var expected: Dictionary = Shuttle.haul_cost(PLACE, 1, 0, GameState.skill_perk("shuttle_fare", GameState.local_player_id))
-	GameState.shuttle_trips = saved[0]
-	GameState.camp_supplies = saved[1]
-	GameState._campers = saved[2]
 	var second: String = gs.book_long_haul(PLACE, [GUEST], total, GUEST)
 	var problem: String = ""
 	if quote.total != expected.total:
@@ -679,6 +684,34 @@ func test_two_separate_bookings_stock_both_travellers() -> String:
 	_done(gs)
 	CoopSession.players.assign(players)
 	return problem
+
+
+func test_deimos_and_the_belt_stock_both_travellers_in_either_order() -> String:
+	var players: Array[String] = CoopSession.players.duplicate()
+	var problems: Array[String] = []
+	var haul: int = Shuttle.haul_cost(PLACE, 1, 0).total
+	var expedition: int = Shuttle.expedition_cost(1, 0).total
+	var rate: float = GameState.skill_perk("shuttle_fare", GameState.local_player_id)
+	for belt_first: bool in [true, false]:
+		var gs: GameStateScript = _state()
+		GameClock.elapsed_days = _open_day()  # Both windows open on the first morning.
+		CoopSession.players.assign([HOST])
+		QuestEngine.update(gs, [HOST, GUEST], true, {}, [gs.EXPEDITION_QUEST])
+		var first: String = _book(gs, GameClock.elapsed_days) if belt_first else gs.book_expedition(Shuttle.DEIMOS, [HOST], expedition, HOST)
+		CoopSession.players.append(GUEST)
+		CoopWalkers.stand(GUEST, _terminal_pose())
+		var next: String = Shuttle.DEIMOS if belt_first else PLACE
+		var quote: Dictionary = _quote(gs, next)
+		var expected: Dictionary = Shuttle.expedition_cost(1, 0, rate) if belt_first else Shuttle.haul_cost(PLACE, 1, 0, rate)
+		if quote.total != expected.total or gs.expedition_cost(1, GUEST).total != expedition:
+			problems.append("The quote for %s used supplies already owed." % next)
+		var second: String = gs.book_expedition(next, [GUEST], expedition, GUEST) if belt_first else gs.book_long_haul(next, [GUEST], haul, GUEST)
+		if first != "" or second != "" or gs.credits != 5000 - haul - expedition \
+				or gs.camp_supplies != Shuttle.haul_nights(PLACE) + Shuttle.expedition_nights():
+			problems.append("Booking %s second: '%s', '%s', %d supplies." % [next, first, second, gs.camp_supplies])
+		_done(gs)
+	CoopSession.players.assign(players)
+	return "\n".join(problems)
 
 
 func test_disconnected_crews_cannot_push_the_stock_past_the_save_limit() -> String:

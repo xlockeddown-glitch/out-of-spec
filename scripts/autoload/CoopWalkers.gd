@@ -1916,8 +1916,8 @@ func area_walked(player_id: String, pose: Array, now: int) -> void:
 	var area_id: String = pose[5]
 	if area_id == "" or area_id.begins_with(SIDE_LEFT_TAG):
 		var room: String = area_id.trim_prefix(SIDE_LEFT_TAG)
-		if room != "" and is_in_area(player_id) and not is_in_area(player_id, room):
-			return  # a late word about a room they are out of already
+		if room != "" and not is_in_area(player_id, room):
+			return  # A repeated exit must keep the pass to the next room.
 		_wipe_passes(player_id)
 		leave_area(player_id, now)
 		return

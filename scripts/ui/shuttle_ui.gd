@@ -74,14 +74,16 @@ static func expedition_view(elapsed_days: float, people: int) -> Dictionary:
 	var back: float = Shuttle.expedition_end(elapsed_days)
 	out.append(Shuttle.text("terminal_exp_plan") % [SP811.integer(Shuttle.expedition_nights()), SP811.integer(floori(back) + 1), Shuttle.clock_text(back)])
 	var rate: float = GameState.skill_perk("shuttle_fare", GameState.local_player_id)
-	var cost: Dictionary = GameState.expedition_cost(people, GameState.local_player_id)
-	var held: int = GameState.camp_supplies
+	var held: int = GameState.free_haul_supplies(elapsed_days)
+	var cost: Dictionary = Shuttle.expedition_cost(people, held, rate)
 	out.append(Shuttle.text("terminal_exp_cost") % [SP811.integer(int(cost["fare"])), SP811.integer(Shuttle.fare(rate)), SP811.integer(people),
 		SP811.integer(int(cost["supplies"])), SP811.integer(int(cost["needed"])), SP811.integer(held), SP811.integer(int(cost["total"]))])
 	var permit: String = "expedition_permit"
 	var problem: String = Shuttle.expedition_problem(Shuttle.DEIMOS, GameState.lab_level(), GameState.shuttle_licensed, GameState.credits, people,
 		elapsed_days, ZoneData.is_playable(&"deimos"), GameState.lab_gate_level(permit), GameState.lab_gate_open(permit),
 		GameState.expedition_quest_taken(GameState.local_player_id), held, rate)
+	if problem == "":
+		problem = Shuttle.haul_stock_problem(GameState.camp_supplies, cost)
 	if problem != "":
 		out.append(problem)
 	# The Deimos level warning is not repeated here: lines() above it on the same panel shows it.
