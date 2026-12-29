@@ -16,6 +16,7 @@ import json
 import math
 import os
 import re
+import signal
 import subprocess
 import sys
 import threading
@@ -26,6 +27,8 @@ PER_JOB = 2
 FULL_JOBS = 18
 SMALL_JOB_FILES = 10  # files to a machine when only some are asked for
 GROUP_LIMIT_S = 40 * 60
+SECOND_LIMIT_S = 15 * 60  # the longest single file takes about 11 minutes
+GROUP_END_S = 52 * 60  # second tries stop here, so the job's 60 minutes still leave room to report
 RESULT = re.compile(r"^(PASS|FAIL) (test_\w+\.gd)(?:::|: )")
 COUNTS = re.compile(r"^Tests: (\d+) passed, (\d+) failed")
 ROOT = Path(os.environ.get("CI_ROOT") or Path(__file__).resolve().parent.parent).resolve()
@@ -110,7 +113,18 @@ class Output:
         return (int(hit[1]), int(hit[2])) if hit else (0, 0)
 
 
-def run_files(files: list[str], home: Path, log) -> tuple[Output, int]:
+def kill_all(run: subprocess.Popen) -> None:
+    """Ends the engine and every child it started; a child left alive would hold the output open."""
+    if hasattr(os, "killpg"):
+        try:
+            os.killpg(run.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    else:
+        run.kill()
+
+
+def run_files(files: list[str], home: Path, log, limit: float = GROUP_LIMIT_S) -> tuple[Output, int]:
     env = dict(os.environ)
     home.mkdir(parents=True, exist_ok=True)
     for key in ("HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "APPDATA", "LOCALAPPDATA"):
@@ -120,8 +134,8 @@ def run_files(files: list[str], home: Path, log) -> tuple[Output, int]:
         [env["GODOT"], "--headless", "--path", str(ROOT), "--script", "res://tests/run_tests.gd",
          "--", "--only=" + ",".join(files)],
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
-        env=env, text=True, encoding="utf-8", errors="replace")
-    killer = threading.Timer(GROUP_LIMIT_S, run.kill)
+        env=env, text=True, encoding="utf-8", errors="replace", start_new_session=True)
+    killer = threading.Timer(limit, kill_all, [run])
     killer.start()
     for line in run.stdout:
         log.write(line)
@@ -146,8 +160,12 @@ def run_group(number: int, files: list[str], out: Path) -> None:
             fails = []
             for name in sorted({name for name, _ in said.fails}):
                 first = [line for n, line in said.fails if n == name]
+                left = min(SECOND_LIMIT_S, GROUP_END_S - (time.monotonic() - start))
+                if left <= 0:
+                    fails += first + [f"(second try) {name}: no time left for it"]
+                    continue
                 log.write(f"=== second try: {name}\n")
-                again, again_code = run_files([name], home.with_name(f"{home.name}_again_{Path(name).stem}"), log)
+                again, again_code = run_files([name], home.with_name(f"{home.name}_again_{Path(name).stem}"), log, left)
                 if again.summary and again_code == 0 and again.counts()[1] == 0 and not again.fails:
                     second.append({"file": name, "first": first[0]})
                     passed += len(first)
@@ -191,8 +209,11 @@ def report(folder: Path) -> int:
     unfinished = [r for r in results if not r["summary"]]
     bad = [r for r in results if not r["ok"]]
     good = bool(results) and not (bad or missing or silent or len(given) != len(set(given)))
-    text = [f"## {'PASS' if good else 'FAIL'}",
-            f"Files run: {len(seen)} of {len(asked)}{' asked for' if len(asked) < len(test_files()) else ''}; PASS {sum(r['passed'] for r in results)} "
+    subset = len(asked) < len(test_files())
+    text = [f"## {'PASS' if good else 'FAIL'} {'SUBSET' if subset else 'FULL'}"
+            f"{f', {len(second)} only on second try' if second else ''}",
+            f"Commit: {os.environ.get('CI_SHA') or 'unknown'}",
+            f"Files run: {len(seen)} of {len(asked)}{' asked for' if subset else ''}; PASS {sum(r['passed'] for r in results)} "
             f"FAIL {len(fails)}",
             f"Groups: {len(results)}, unfinished {len(unfinished)}, failed {len(bad)}; "
             f"slowest {max((r['total_seconds'] for r in results), default=0):.0f} s, "
@@ -209,6 +230,9 @@ def report(folder: Path) -> int:
     (folder / "ci_test_times.json").write_text(json.dumps(times, indent=0, sort_keys=True) + "\n", encoding="utf-8")
     (folder / "ci_report.txt").write_text("\n".join(text) + "\n", encoding="utf-8")
     print("\n".join(text))
+    for s in second:  # shows on the run's own page, not only inside the report
+        said = s["first"][:400].replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+        print(f"::warning::Passed only on second try: {said}")
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
             f.write("\n\n".join(text) + "\n")

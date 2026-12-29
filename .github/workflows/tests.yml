@@ -1,6 +1,8 @@
 # The whole test suite, split over many machines, for batch branches and by hand. A few named files
 # can be run too: tools/ci_try.sh <ref> <test list>.
 name: Full tests
+# A run that tests chosen files or another commit says so in its title.
+run-name: ${{ (inputs.tests || inputs.ref) && format('Chosen tests {0} at {1}', inputs.tests || 'all', inputs.ref || github.ref_name) || github.event.head_commit.message || format('Full tests at {0}', github.ref_name) }}
 
 on:
   push:
@@ -42,7 +44,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Keep the CI scripts
-        run: mkdir -p "$RUNNER_TEMP/ci" && cp tools/ci_tests.py tools/ci_test_times.json "$RUNNER_TEMP/ci/"
+        run: mkdir -p "$RUNNER_TEMP/ci" && cp tools/ci_tests.py tools/ci_test_times.json tools/test_ci_tests.py "$RUNNER_TEMP/ci/"
+      - name: Check the CI script itself
+        run: python3 "$RUNNER_TEMP/ci/test_ci_tests.py"
       - name: Read what to test
         id: ask
         env:
@@ -149,6 +153,8 @@ jobs:
           retention-days: 14
 
   result:
+    # Only a run of everything at its own commit is called plain "result".
+    name: ${{ (inputs.tests || startsWith(github.ref, 'refs/heads/ci/')) && 'partial result' || inputs.ref && 'other commit result' || 'result' }}
     needs: [prepare, test]
     if: always() && needs.prepare.result == 'success'
     runs-on: ubuntu-24.04
@@ -171,6 +177,7 @@ jobs:
         env:
           TESTS: ${{ needs.prepare.outputs.tests }}
           CI_ROOT: ${{ github.workspace }}
+          CI_SHA: ${{ needs.prepare.outputs.sha }}
         run: python3 "$RUNNER_TEMP/ci/ci_tests.py" report results
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
