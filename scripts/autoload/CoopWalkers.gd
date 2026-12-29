@@ -1187,6 +1187,15 @@ func end_loan(who: String) -> void:
 		loan_changed.emit()
 
 
+## Host: a driver leaves by shuttle or disconnects. A loan can outlast the owner's visit.
+func stop_driving(player_id: String) -> void:
+	var rover_id := driven_rover(player_id)
+	var drove := driver_of(rover_id) == player_id
+	end_loan(player_id)
+	if drove and rover_id != "":
+		drop_passengers(rover_id)
+
+
 func _clear_loans() -> void:
 	var mine := borrowed.has(farm.local_player_id)
 	borrowed.clear()
@@ -2426,7 +2435,6 @@ func _on_player_left(player_id: String) -> void:
 	farm._egg_answers.erase(player_id)
 	last_ride.erase(player_id)
 	farm.return_jar(player_id)
-	end_loan(player_id)
 	suit_lamps.erase(player_id)
 	if farm.kite_air.erase(player_id):
 		farm.kites_changed.emit()
@@ -2444,11 +2452,11 @@ func _on_player_left(player_id: String) -> void:
 	_go_in(player_id)
 	if riding.erase(player_id):
 		_broadcast_crew()
-	if not _is_guest():
+	if _is_guest():
+		end_loan(player_id)
+	else:
 		UmbraQuests.left(farm, player_id)
-		var owned_rover: String = farm.rover_for(player_id)
-		if owned_rover != "" and not passengers_of(owned_rover).is_empty():
-			drop_passengers(owned_rover)
+		stop_driving(player_id)
 		if farm.get("well_crew"):
 			WellRig.tidy(farm)
 		if farm.get("hut_holder") == player_id:

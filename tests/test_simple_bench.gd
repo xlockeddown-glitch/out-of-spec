@@ -17,6 +17,14 @@ func _at(body: Callable) -> String:
 	return problem
 
 
+func test_nonfinite_uncertainties_show_no_value() -> String:
+	return await _at(func(bench: CalBenchUI) -> String:
+		for value: float in [NAN, INF, -INF]:
+			if bench._unsigned_precise(GameState.hygrometer, value) != "--":
+				return "An invalid uncertainty should show a missing reading."
+		return "")
+
+
 func test_first_grade_warning_is_visible_with_details_closed() -> String:
 	return await _at(func(bench: CalBenchUI) -> String:
 		bench.open(PROBE)
@@ -528,9 +536,17 @@ func test_lifting_a_tag_restores_the_reading_and_keeps_the_ice_core_result() -> 
 		var sent: String = bench._summary.text
 		if not sent.begins_with("ICE CORE SENT") or bench._result_label.text != sent:
 			return "Needs a sent core: " + sent
+		var reason: String = GameState.bench_problem(HYGRO)
+		if not bench._warning.is_visible_in_tree() or not bench._warning.text.contains(reason):
+			return "The core result hid why Calibrate is disabled."
 		GameState.set_tag_out(Glitch.CHAMBER, false)
 		if bench._calibrate_button.disabled or bench._found_value.text == "--" or not bench._found_meter.show_needle:
 			return "Lifting the tag did not restore calibration and the reading."
+		if bench._warning.text.contains(reason):
+			return "The old reason stayed after the tag came off."
+		GameState.set_tag_out(Glitch.CHAMBER, true)
+		if not bench._calibrate_button.disabled or not bench._warning.is_visible_in_tree() or not bench._warning.text.contains(reason):
+			return "A new tag disabled Calibrate without explaining why."
 		return "" if bench._summary.text == sent and bench._result_label.text == sent else "The ice core result was lost.")
 
 
@@ -544,9 +560,15 @@ func test_guest_clock_blocks_and_restores_the_reading_without_erasing_a_refusal(
 		var blocked: bool = bench._calibrate_button.disabled and bench._found_value.text == "--" \
 			and bench._summary.text == GameState.NO_TIME_TONIGHT
 		bench._show_refusal("NOT BOOKED: ", {"reason": "Already booked."})
+		GameState.ice_cores_held = 1
+		GameState.drop_pod_present = false
+		bench._show_send_core()
+		var back: int = bench._core_quote[1]
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(Glitch.DAY + 1, 6.0)
 		GameClock.guest_time_shown.emit()
 		GameClock.morning_waits = waits
+		if bench._core_quote != GameState.ice_core_quote() or not bench._send_core_button.text.contains("back day %d" % (back + 1)):
+			return "The new morning still offers yesterday's ice core trip."
 		if not blocked or bench._calibrate_button.disabled or not bench._found_meter.show_needle:
 			return "The guest bench should reopen at 06:00."
 		return "" if bench._summary.text == "NOT BOOKED: Already booked." and bench._result_label.text == bench._summary.text \

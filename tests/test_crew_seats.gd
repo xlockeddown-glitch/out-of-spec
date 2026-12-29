@@ -370,6 +370,23 @@ func test_rover_leaving_farm_drops_passengers_on_foot() -> String:
 	return _end("")
 
 
+func test_only_the_borrowers_disconnect_ends_the_ride() -> String:
+	var all := _pair()
+	var host: Node = all[0]
+	var walkers: Node = all[4]
+	var driver: String = _guest(host).commands.state.local_player_id
+	var loan: String = walkers.farm.rover_for("player_2")
+	walkers.borrowed[driver] = loan
+	walkers.riding["player_1"] = loan
+	host.player_left.emit("player_2")
+	if walkers.riding_rover("player_1") != loan or walkers.driver_of(loan) != driver:
+		return _end("The owner left while a friend was driving. The ride should continue.")
+	host.player_left.emit(driver)
+	if walkers.is_riding("player_1") or not walkers.is_out_on_farm("player_1") or walkers.borrowed.has(driver):
+		return _end("The borrower left. The rider should be on foot and the loan over.")
+	return _end("")
+
+
 func test_a_driver_disconnect_drops_the_passenger_clear_of_a_wall() -> String:
 	return _drop_beside(Vector3(31, 0, 31), "wall")
 

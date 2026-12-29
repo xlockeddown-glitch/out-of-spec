@@ -255,6 +255,21 @@ func test_only_those_on_foot_at_the_terminal_or_driving_the_rover_there_are_in_t
 	return "\n".join(problems)
 
 
+func test_the_owner_can_fly_while_friends_keep_riding() -> String:
+	var gs := _state(500, [HOST, GUEST, THIRD])
+	var loan := gs.rover_for(THIRD)
+	CoopWalkers.out.erase(GUEST)
+	CoopWalkers.out.erase(HOST)
+	CoopWalkers.borrowed[GUEST] = loan
+	CoopWalkers.riding[HOST] = loan
+	gs._fly_party([THIRD], Shuttle.PHOBOS, Shuttle.trip_end(GameClock.elapsed_days), false)
+	var riding := CoopWalkers.riding_rover(HOST) == loan and CoopWalkers.driver_of(loan) == GUEST
+	CoopWalkers.riding.erase(HOST)
+	CoopWalkers.borrowed.erase(GUEST)
+	_done(gs)
+	return "" if riding else "The owner's flight interrupted a friend's drive."
+
+
 func test_borrower_joins_a_friends_party_and_leaves_no_rider_in_the_tractor() -> String:
 	var gs := _state()
 	var loan := gs.rover_for(THIRD)

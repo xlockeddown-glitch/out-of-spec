@@ -200,6 +200,20 @@ func test_guest_sees_knock_stones_once_per_change() -> String:
 		return "")
 
 
+func test_buntings_caller_can_still_hear_the_welcome_after_rejoining() -> String:
+	return _as_guest(func(host: GameStateScript, guest: GameStateScript, _bytes: PackedByteArray) -> String:
+		host.bunting_caller = "player_2"
+		var welcome := FarmSync.capture(host)
+		for who: String in ["player_3", "player_2"]:
+			guest.local_player_id = who
+			var problem := FarmSync.join(welcome, guest)
+			if problem != "":
+				return problem
+			if guest.bunting_caller != host.bunting_caller or guest.bunting_welcome_seen != (who != host.bunting_caller):
+				return "Only the returning caller should have a welcome waiting."
+		return "")
+
+
 func test_guest_has_the_hosts_farm_after_join_and_update() -> String:
 	return _as_guest(func(host: GameStateScript, guest: GameStateScript, bytes: PackedByteArray) -> String:
 		var id: String = guest.local_player_id
