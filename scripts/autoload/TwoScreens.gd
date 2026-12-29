@@ -152,6 +152,9 @@ class Line extends RefCounted:
 
 	func _init(on: StreamPeerTCP) -> void:
 		peer = on
+		# Send each short message at once. Linux otherwise holds it until the last one is acknowledged.
+		if peer.get_status() in [StreamPeerTCP.STATUS_CONNECTED, StreamPeerTCP.STATUS_CONNECTING]:
+			peer.set_no_delay(true)
 
 	func is_open() -> bool:
 		peer.poll()

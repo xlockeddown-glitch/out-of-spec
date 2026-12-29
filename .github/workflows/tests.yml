@@ -1,0 +1,189 @@
+# The whole test suite, split over many machines, for batch branches and by hand. A few named files
+# can be run too: tools/ci_try.sh <ref> <test list>.
+name: Full tests
+# A run that tests chosen files or another commit says so in its title.
+run-name: ${{ (inputs.tests || inputs.ref) && format('Chosen tests {0} at {1}', inputs.tests || 'all', inputs.ref || github.ref_name) || '' }}
+
+on:
+  push:
+    branches: ["feat/batch-*", "feat/github-tests", "ci/**"]
+  workflow_dispatch:
+    inputs:
+      tests:
+        description: Test files, a comma list like the runner's --only. Empty runs all.
+        type: string
+        default: ""
+      ref:
+        description: Branch or commit to test. Empty tests the one the run starts from.
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}-${{ inputs.ref }}-${{ inputs.tests }}
+  cancel-in-progress: true
+
+env:
+  GODOT_ZIP: Godot_v4.7.2-stable_linux.x86_64.zip
+  GODOT_SHA256: cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4
+  GODOT: ${{ github.workspace }}/../godot/Godot_v4.7.2-stable_linux.x86_64
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      sha: ${{ steps.tree.outputs.sha }}
+      tests: ${{ steps.ask.outputs.tests }}
+      jobs: ${{ steps.plan.outputs.jobs }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Keep the CI scripts
+        run: mkdir -p "$RUNNER_TEMP/ci" && cp tools/ci_tests.py tools/ci_test_times.json tools/test_ci_tests.py "$RUNNER_TEMP/ci/"
+      - name: Check the CI script itself
+        run: python3 "$RUNNER_TEMP/ci/test_ci_tests.py"
+      - name: Read what to test
+        id: ask
+        env:
+          INPUT_REF: ${{ inputs.ref }}
+          INPUT_TESTS: ${{ inputs.tests }}
+        run: |
+          ref="$INPUT_REF"
+          tests="$INPUT_TESTS"
+          if [[ "$GITHUB_REF" == refs/heads/ci/* && -f .github/ci-only.txt ]]; then
+            ref="$(sed -n '1p' .github/ci-only.txt | tr -d '\r')"
+            tests="$(sed -n '2p' .github/ci-only.txt | tr -d '\r')"
+          fi
+          ref="${ref:-$GITHUB_SHA}"
+          ref_ok='^[A-Za-z0-9_][A-Za-z0-9._/-]{0,200}$'
+          tests_ok='^[A-Za-z0-9_.*?, ]{0,2000}$'
+          [[ "$ref" =~ $ref_ok ]] || { echo "::error::The ref has characters that are not allowed."; exit 1; }
+          [[ "$tests" =~ $tests_ok ]] || { echo "::error::The test list has characters that are not allowed."; exit 1; }
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "tests=$tests" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.ask.outputs.ref }}
+          persist-credentials: false
+      - name: Which files, on how many machines
+        id: plan
+        env:
+          TESTS: ${{ steps.ask.outputs.tests }}
+          CI_ROOT: ${{ github.workspace }}
+        run: |
+          python3 "$RUNNER_TEMP/ci/ci_tests.py" plan >> "$GITHUB_OUTPUT"
+      - name: Note the commit
+        id: tree
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Written checks
+        run: |
+          python3 tools/check_sp811.py | tail -5 | tee sp811.txt
+          grep -q "check: 0 problem" sp811.txt
+          python3 tools/check_copy_and_ui.py | tail -5 | tee copy.txt
+          grep -q "check: 0 problem" copy.txt
+      - name: Get Godot
+        run: |
+          mkdir -p ../godot
+          curl -fsSL --retry 4 -o "$GODOT_ZIP" "https://github.com/godotengine/godot/releases/download/4.7.2-stable/$GODOT_ZIP"
+          echo "$GODOT_SHA256  $GODOT_ZIP" | sha256sum -c -
+          unzip -q "$GODOT_ZIP" -d ../godot
+          rm "$GODOT_ZIP"
+      - name: Import the project
+        run: timeout 1200 "$GODOT" --headless --path . --import --quit > import.log 2>&1 || { tail -40 import.log; exit 1; }
+      - name: Start the game once
+        run: |
+          timeout 300 "$GODOT" --headless --path . --quit-after 120 > boot.log 2>&1
+          ! grep -iE "error|warning" boot.log
+      - name: Pack the engine and the imported files
+        run: tar -cf - .godot -C .. godot | zstd -q -T0 -o "$RUNNER_TEMP/ready.tar.zst"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ready
+          path: ${{ runner.temp }}/ready.tar.zst
+          compression-level: 0
+          retention-days: 1
+
+  test:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        job: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Keep the CI scripts
+        run: mkdir -p "$RUNNER_TEMP/ci" && cp tools/ci_tests.py tools/ci_test_times.json "$RUNNER_TEMP/ci/"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ready
+          path: ${{ runner.temp }}
+      - name: Unpack
+        run: |
+          tar --zstd -xf "$RUNNER_TEMP/ready.tar.zst" .godot
+          tar --zstd -xf "$RUNNER_TEMP/ready.tar.zst" -C .. godot
+      - name: Fonts for the letters the game's own font lacks
+        run: fc-list | grep -qi dejavu || { sudo apt-get update -q && sudo apt-get install -qy fonts-dejavu-core; }
+      - name: Run this machine's share
+        env:
+          TESTS: ${{ needs.prepare.outputs.tests }}
+          CI_ROOT: ${{ github.workspace }}
+          JOB: ${{ matrix.job }}
+          JOBS: ${{ needs.prepare.outputs.jobs }}
+        run: python3 "$RUNNER_TEMP/ci/ci_tests.py" run "$JOB" "$JOBS" "$RUNNER_TEMP/out"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: result-${{ matrix.job }}
+          path: |
+            ${{ runner.temp }}/out/*.log
+            ${{ runner.temp }}/out/*.json
+          retention-days: 14
+
+  result:
+    # Only a run of everything at its own commit is called plain "result".
+    name: ${{ (inputs.tests || startsWith(github.ref, 'refs/heads/ci/')) && 'partial result' || inputs.ref && 'other commit result' || 'result' }}
+    needs: [prepare, test]
+    if: always() && needs.prepare.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Keep the CI scripts
+        run: mkdir -p "$RUNNER_TEMP/ci" && cp tools/ci_tests.py tools/ci_test_times.json "$RUNNER_TEMP/ci/"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: result-*
+          path: results
+      - name: Put the results together
+        env:
+          TESTS: ${{ needs.prepare.outputs.tests }}
+          CI_ROOT: ${{ github.workspace }}
+          CI_SHA: ${{ needs.prepare.outputs.sha }}
+        run: python3 "$RUNNER_TEMP/ci/ci_tests.py" report results
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: times
+          path: |
+            results/ci_test_times.json
+            results/ci_report.txt
+          retention-days: 14
