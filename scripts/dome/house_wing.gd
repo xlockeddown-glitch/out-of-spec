@@ -2,9 +2,7 @@ class_name HouseWing
 extends Node3D
 ## Slice 331: the HOUSE wing on the cal lab, east of the dome's right wall.
 ## The house is looked into at a slant, one floor at a time. The bought rooms (House.BOUGHT_ROOMS)
-## stand apart and show only then. DecorLook draws the rooms and every piece.
-## [PLACEHOLDER] greybox geometry: one floor per built room (ground, loft, second storey), a
-## hatch door in the dome, stairs to the loft and a ladder to the storey.
+## stand apart and show only then. DecorLook and HouseRoomArt draw the pieces and rooms.
 ## A piece's name shows while it is pointed at, or picked in the HOUSE panel's list.
 ## Placement mode: a ghost of the piece follows the mouse over the chosen floor; click
 ## confirms (FarmCommands, so a guest asks the host), `build_rotate` turns, `ui_cancel` cancels,
@@ -636,10 +634,7 @@ func _build_door() -> void:
 	door.name = "HouseDoor"
 	door.position = Vector3(-0.6, 0, 1.0)
 	add_child(door)
-	var frame := CSGBox3D.new()
-	frame.size = Vector3(0.25, 2.4, 1.3)
-	frame.position = Vector3(0, 1.2, 0)
-	door.add_child(frame)
+	RoundKit.node(door, "Frame", "house_door", HouseRoomArt.door)
 	var title: Label3D = LabFloor.station_sign("HOUSE", TITLE_AT, Color.WHITE)
 	title.name = "Title"
 	door.add_child(title)
@@ -703,34 +698,31 @@ func _add_room(floor_idx: int, room: Dictionary) -> void:
 	_rooms_root.add_child(light)
 
 
-## The stairs and the ladder go up from the floor below, so they show from the dome only.
+## The stairs and ladder follow the open front edge, visible only from the dome.
+func _depth(floor_idx: int) -> float:
+	var shown: Dictionary = _rooms_root.get_meta(&"shown")
+	return int(shown[floor_idx]["h"]) * CELL_M
+
+
+func _outside(part: MeshInstance3D, floor_idx: int) -> void:
+	part.set_meta(&"floor", floor_idx)
+	part.set_meta(&"outside", true)
+
+
 func _add_stairs() -> void:
+	var base := Vector3(0.5, 0, _depth(0) + 0.41)
+	var gap := base.z - _depth(1)
+	_outside(RoundKit.node(_rooms_root, "Stringers", "house_stringers_%s_%d" % [STOREY_M, roundi(gap * 1000.0)],
+		HouseRoomArt.stringers.bind(STOREY_M, gap), base), 1)
 	for i: int in 6:
-		var step := MeshInstance3D.new()
-		step.name = "Stair%d" % i
-		var box := BoxMesh.new()
-		box.size = Vector3(0.8, 0.15, 0.45)
-		step.mesh = box
-		step.position = Vector3(0.5, 0.25 + i * (STOREY_M / 6.0), 3.2 - i * 0.4)
-		step.set_meta(&"floor", 1)
-		step.set_meta(&"outside", true)
-		_rooms_root.add_child(step)
+		var at := base + Vector3(0.4 * i, 0.25 + i * (STOREY_M / 6.0), 0)
+		_outside(RoundKit.node(_rooms_root, "Stair%d" % i, "house_tread", HouseRoomArt.tread, at), 1)
 
 
 func _add_ladder() -> void:
-	var ladder := MeshInstance3D.new()
-	ladder.name = "Ladder"
-	var box := BoxMesh.new()
-	box.size = Vector3(0.5, STOREY_M, 0.1)
-	ladder.mesh = box
-	ladder.position = Vector3(5.2, STOREY_M + STOREY_M / 2.0, 0.3)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.60, 0.60, 0.65)
-	mat.metallic = 0.6
-	ladder.material_override = mat
-	ladder.set_meta(&"floor", 2)
-	ladder.set_meta(&"outside", true)
-	_rooms_root.add_child(ladder)
+	var foot := Vector3(5.2, STOREY_M, _depth(1))
+	_outside(RoundKit.node(_rooms_root, "Ladder", "house_ladder_%s" % STOREY_M,
+		HouseRoomArt.ladder.bind(STOREY_M), foot), 2)
 
 
 func _add_piece(entry: Dictionary) -> void:

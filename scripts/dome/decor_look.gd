@@ -1,10 +1,8 @@
 class_name DecorLook
 extends RefCounted
-## What the dear decor pieces and the bought rooms look like (HouseWing puts them in place).
-## This file draws the dear pieces and the rooms, DecorLookFurniture and DecorLookFinds the older
-## pieces. Greybox made of plain shapes [PLACEHOLDER]: a real model takes a piece's place in
-## build(), or a room's in room(). View only: nothing here changes the farm. All that is a box in a piece is
-## one MultiMesh, and so are its rods and its balls, so a full house stays cheap.
+## HouseWing places the rooms and their furniture. HouseRoomArt draws the shells.
+## This file draws the dear pieces, DecorLookFurniture and DecorLookFinds the older ones.
+## Each piece shares one MultiMesh for its boxes, one for its rods and one for its balls.
 ## No teal, amber or red: here those mean a reading (README, Palette).
 
 ## Height of each drawn piece in metres, for the ghost and the label.
@@ -466,144 +464,32 @@ static func light(parent: Node3D, at: Vector3, energy: float, reach: float, colo
 	parent.add_child(lamp)
 
 
-# --- The bought rooms ----------------------------------------------------------------
-
-## The bare room, `cells` big: its floor's top at Y = 0, its back left corner at the origin, its
-## open front toward +Z. The floor shows the grid that pieces stand on.
+## Back left is the origin. Only the tier rooms can also be seen from the dome.
 static func room(room_id: String, cells: Vector2i, cell_m: float, tall: float) -> Node3D:
-	if OLD_FLOORS.has(room_id):
-		return _old_floor(room_id, cells, cell_m, tall)
 	var root := Node3D.new()
 	root.name = "Room_" + room_id
-	var shapes := Shapes.new()
-	var w: float = cells.x * cell_m
-	var d: float = cells.y * cell_m
-	var tones: Array = {
-		"sun_room": [Color("#D9C3A0"), Color("#CDB38C")], "cellar": [Color("#6F6A66"), Color("#625D5B")],
-		"long_room": [Color("#8F6240"), Color("#845837")],
-	}.get(room_id, [WOOD, WOOD_DARK])
-	shapes.box(Vector3(w * 0.5, -0.1, d * 0.5), Vector3(w + 0.24, 0.16, d + 0.24), STONE_DARK if room_id == "cellar" else WOOD_DARK)
-	for x: int in cells.x:
-		for y: int in cells.y:
-			shapes.box(Vector3((x + 0.5) * cell_m, -0.01, (y + 0.5) * cell_m), Vector3(cell_m - 0.02, 0.02, cell_m - 0.02), tones[(x + y) % 2])
+	var front := root
+	var w := cells.x * cell_m
+	var d := cells.y * cell_m
+	var lamps: Array[Vector3] = []
+	if OLD_FLOORS.has(room_id):
+		front = Node3D.new()
+		front.name = "Close"
+		front.hide()
+		root.add_child(front)
 	match room_id:
 		"sun_room":
-			_sun_room(root, shapes, w, d, tall)
+			light(root, Vector3(w * 0.5, tall + 0.6, d * 0.6), 1.7, 9.0, Color("#FFF1D8"))
 		"cellar":
-			_cellar(root, shapes, w, d, tall)
+			for i: int in 3:
+				var at := Vector3(w * (i + 0.5) / 3.0, tall - 0.5, 0.75)
+				lamps.append(at)
+				light(root, at, 1.1, 5.0, Color("#FFCF94"))
 		"long_room":
-			_long_room(root, shapes, w, d, tall)
-	shapes.draw(root)
-	# From where you look, so what stands there has a lit front.
-	light(root, Vector3(w * 0.5, tall * 0.7, d + 2.5), 0.7, w + 4.0, Color("#FFEEDD"))
-	return root
-
-
-## Glass above a low sill, with the desert behind it.
-static func _sun_room(root: Node3D, shapes: Shapes, w: float, d: float, tall: float) -> void:
-	var white := Color("#F1EBDF")
-	glow(root, Vector3(w * 0.5, tall * 0.47, -0.3), Vector3(w, tall * 0.9, 0.02), Color("#D9A87C"))
-	shapes.ball(Vector3(w * 0.3, 0.3, -0.27), Vector3(w * 0.56, 1.5, 0.02), Color("#BD7A52"))
-	shapes.ball(Vector3(w * 0.69, 0.3, -0.26), Vector3(w * 0.6, 1.1, 0.02), Color("#A8623F"))
-	glow(root, Vector3(w * 0.7, tall * 0.76, -0.27), Vector3(0.2, 0.2, 0.02), PAPER)
-	shapes.box(Vector3(w * 0.5, 0.22, -0.08), Vector3(w + 0.24, 0.44, 0.16), white)
-	shapes.box(Vector3(w * 0.5, tall, -0.08), Vector3(w + 0.24, 0.12, 0.16), white)
-	shapes.box(Vector3(w * 0.5, tall * 0.62, -0.08), Vector3(w, 0.05, 0.08), white)
-	var panes: int = 5
-	for post: int in panes + 1:
-		shapes.box(Vector3(w * post / panes, tall * 0.5, -0.08), Vector3(0.08, tall, 0.12), white)
-	for x: float in [-0.08, w + 0.08]:
-		shapes.box(Vector3(x, 0.22, d * 0.5), Vector3(0.12, 0.44, d), white)
-		for post: int in 3:
-			shapes.box(Vector3(x, tall * 0.5, d * (post + 1) / 3.0 - 0.05), Vector3(0.08, tall, 0.08), white)
-		shapes.box(Vector3(x, tall, d * 0.5), Vector3(0.08, 0.08, d), white)
-	light(root, Vector3(w * 0.5, tall + 0.6, d * 0.6), 1.7, 9.0, Color("#FFF1D8"))
-
-
-## Courses of stone, two heavy posts, and a lamp between them.
-static func _cellar(root: Node3D, shapes: Shapes, w: float, d: float, tall: float) -> void:
-	var course_m: float = tall / 7.0
-	for course: int in 7:
-		var x: float = -0.12 if course % 2 == 0 else -0.52
-		var stone: int = 0
-		while x < w + 0.12:
-			var from: float = maxf(x, -0.12)
-			var to: float = minf(x + 0.8, w + 0.12)
-			var tone: float = 0.92 + 0.05 * float((stone * 7 + course * 5) % 4)
-			shapes.box(Vector3((from + to) * 0.5, (course + 0.5) * course_m, -0.1), Vector3(to - from - 0.02, course_m - 0.02, 0.2), Color(STONE.r * tone, STONE.g * tone, STONE.b * tone))
-			x += 0.8
-			stone += 1
-	shapes.box(Vector3(w * 0.5, tall * 0.5, -0.16), Vector3(w + 0.2, tall, 0.14), STONE_DARK)
-	for x: float in [-0.12, w + 0.12]:
-		shapes.box(Vector3(x, tall * 0.5, d * 0.5), Vector3(0.2, tall, d), STONE_DARK)
-	shapes.box(Vector3(w * 0.5, tall - 0.1, 0.05), Vector3(w + 0.2, 0.2, 0.16), WOOD_DARK)
-	for lamp: int in 3:
-		var x: float = w * (lamp + 0.5) / 3.0
-		shapes.box(Vector3(x, tall - 0.32, 0.08), Vector3(0.04, 0.2, 0.04), INK)
-		glow(root, Vector3(x, tall - 0.48, 0.1), Vector3(0.14, 0.18, 0.14))
-		light(root, Vector3(x, tall - 0.5, 0.75), 1.1, 5.0, Color("#FFCF94"))
-
-
-## Wood panels below, a plain wall above for whatever hangs there, and a row of picture lights.
-static func _long_room(root: Node3D, shapes: Shapes, w: float, d: float, tall: float) -> void:
-	shapes.box(Vector3(w * 0.5, tall * 0.5, -0.09), Vector3(w + 0.24, tall, 0.14), Color("#DDCCAB"))
-	shapes.box(Vector3(w * 0.5, 0.36, -0.01), Vector3(w, 0.72, 0.04), WOOD)
-	shapes.box(Vector3(w * 0.5, 0.74, 0.0), Vector3(w, 0.06, 0.08), WOOD_DARK)
-	shapes.box(Vector3(w * 0.5, 0.06, 0.0), Vector3(w, 0.12, 0.06), WOOD_DARK)
-	shapes.box(Vector3(w * 0.5, tall - 0.06, 0.0), Vector3(w + 0.24, 0.12, 0.1), WOOD_DARK)
-	var panels: int = 14
-	for i: int in panels + 1:
-		shapes.box(Vector3(w * i / panels, 0.42, 0.012), Vector3(0.05, 0.58, 0.03), WOOD_DARK)
-	for x: float in [-0.08, w + 0.08]:
-		shapes.box(Vector3(x, tall * 0.5, d * 0.5), Vector3(0.14, tall, d), WOOD_DARK)
-	var lamps: int = 5
-	for i: int in lamps:
-		var x: float = w * (i + 0.5) / lamps
-		shapes.box(Vector3(x, tall - 0.2, 0.1), Vector3(0.7, 0.05, 0.1), BRASS)
-		glow(root, Vector3(x, tall - 0.24, 0.1), Vector3(0.64, 0.03, 0.07))
-		light(root, Vector3(x, tall - 0.3, 1.1), 0.9, 4.0)
-
-
-# --- The three old floors -------------------------------------------------------------
-
-## The bare floor and its back wall, like room(). "Close" holds what shows only while
-## you look into the house: its side walls, which would hide it from the dome, and a light.
-static func _old_floor(floor_id: String, cells: Vector2i, cell_m: float, tall: float) -> Node3D:
-	var root := Node3D.new()
-	var shapes := Shapes.new()
-	var w: float = cells.x * cell_m
-	var d: float = cells.y * cell_m
-	var tones: Array = { "ground": [Color("#8E6340"), Color("#825937")], "loft": [Color("#A5845D"), Color("#997852")],
-		"storey": [Color("#6F5F66"), Color("#65565D")] }[floor_id]
-	shapes.box(Vector3(w * 0.5, -0.07, d * 0.5), Vector3(w, 0.1, d), WOOD_DARK)
-	for x: int in cells.x:
-		for y: int in cells.y:
-			shapes.box(Vector3((x + 0.5) * cell_m, -0.01, (y + 0.5) * cell_m), Vector3(cell_m - 0.02, 0.02, cell_m - 0.02), tones[(x + y) % 2])
-	var wall: Color = { "ground": Color("#D8C4A0"), "loft": WOOD_PALE, "storey": Color("#A9A3B4") }[floor_id]
-	shapes.box(Vector3(w * 0.5, tall * 0.5 - 0.06, -0.07), Vector3(w, tall - 0.12, 0.1), wall)
-	match floor_id:
-		"ground":  # Low panels under plaster.
-			shapes.box(Vector3(w * 0.5, 0.28, -0.01), Vector3(w, 0.56, 0.04), WOOD)
-			shapes.box(Vector3(w * 0.5, 0.58, 0.0), Vector3(w, 0.05, 0.07), WOOD_DARK)
-			for post: int in cells.x + 1:
-				shapes.box(Vector3(clampf(post * cell_m, 0.025, w - 0.025), 0.28, 0.012), Vector3(0.05, 0.54, 0.03), WOOD_DARK)
-		"loft":  # Boards, and the roof's beams.
-			for board: int in cells.x * 2 + 1:
-				shapes.box(Vector3(clampf(board * cell_m * 0.5, 0.01, w - 0.01), tall * 0.5, -0.018), Vector3(0.02, tall - 0.16, 0.01), WOOD)
-			for beam: int in 3:
-				shapes.box(Vector3(w * (beam + 0.5) / 3.0, tall - 0.2, 0.0), Vector3(0.12, 0.24, 0.08), WOOD_DARK)
-		"storey":  # Paint, with a pale rail.
-			shapes.box(Vector3(w * 0.5, 0.42, -0.012), Vector3(w, 0.84, 0.02), Color("#7F7890"))
-			shapes.box(Vector3(w * 0.5, 0.85, 0.0), Vector3(w, 0.05, 0.05), CREAM)
-	shapes.box(Vector3(w * 0.5, 0.05, 0.0), Vector3(w, 0.1, 0.06), WOOD_DARK)
-	shapes.box(Vector3(w * 0.5, tall - 0.14, 0.0), Vector3(w, 0.09, 0.08), WOOD_DARK)
-	shapes.draw(root)
-	var close := Node3D.new()
-	close.name = "Close"
-	var sides := Shapes.new()
-	for x: float in [-0.06, w + 0.06]:
-		sides.box(Vector3(x, tall * 0.5 - 0.06, d * 0.5 - 0.06), Vector3(0.12, tall - 0.12, d + 0.12), WOOD_DARK)
-	sides.draw(close)
-	light(close, Vector3(w * 0.5, tall * 0.7, d + 2.5), 0.7, w + 4.0, Color("#FFEEDD"))
-	root.add_child(close)
+			for i: int in 5:
+				var at := Vector3(w * (i + 0.5) / 5.0, tall - 0.3, 1.1)
+				lamps.append(at)
+				light(root, at, 0.9, 4.0)
+	light(front, Vector3(w * 0.5, tall * 0.7, d + 2.5), 0.7, w + 4.0, Color("#FFEEDD"))
+	HouseRoomArt.draw(root, front, room_id, cells, cell_m, tall, lamps)
 	return root
