@@ -13,6 +13,8 @@ const SAGE := Color("#8faf75")
 const PINE := Color("#4e7054")
 const SLATE := Color("#61708a")
 const SHALE := Color("#9fa6b3")
+## Deeper than the cloth: the lamps hang close and wash the flags out.
+const FLAGS: Array[Color] = [Color("#c4502a"), Color("#4c8a3f"), Color("#74408c"), MILK, Color("#3565a6")]
 const CLOTH: Array[Color] = [CLAY, SAGE, PLUM, MILK, FLAX]
 
 
@@ -28,6 +30,8 @@ static func washing_lines(k: RoundKit, area: WalkArea, top: Vector3) -> void:
 			elif (i + line) % 4 == 0:
 				_peg(k, p, line, i)
 		k.tube(cord, 0.031, MILK, 4)
+	_washing(k)
+	_basket(k, Vector3(5.95, 0.34, 8.7))
 	_vault(k, top)
 	_limestone(k, area.cell_to_world(AiringCupboard.CELLS.breathing_gap))
 	_sewing_shelf(k, area.cell_to_world(AiringCupboard.CELLS.pea_wall))
@@ -51,29 +55,100 @@ static func _peg(k: RoundKit, at: Vector3, line: int, index: int) -> void:
 	k.frame = Transform3D.IDENTITY
 
 
-## A broken stone arch running from the west wall to the rope's anchor. Each cross section
-## is in the YZ plane. Two worn bands follow the bend all the way to the skylight.
+## A stone arch, from deep in the west wall over the rope's knot and down into the
+## tall boulder. Two worn bands follow the bend.
 static func _vault(k: RoundKit, top: Vector3) -> void:
-	var foot := Vector3(-15.82, 2.56, -3.25)
-	var end: Vector3 = top + Vector3(-1.15, 0.02, -0.45)
+	var crown: Vector3 = top + Vector3(-1.18, 0.35, -0.66)
+	var path: Array[Vector3] = RoundKit.curve([
+		Vector3(-15.9, 2.1, -3.2), Vector3(-14.5, 4.7, -3.0), Vector3(-11.2, 6.7, -2.4), crown,
+		Vector3(-4.1, 5.5, -1.75), Vector3(-2.6, 3.6, -1.35), Vector3(-2.05, 1.3, -0.95),
+	], 4)
 	var stone: Array[PackedVector3Array] = []
-	for i: int in 11:
-		var t: float = clampf((i - 1) / 8.0, 0, 1)
-		var at: Vector3 = foot.lerp(end, t)
-		at.y += 1.42 * sin(PI * t) + 0.07 * sin(4 * PI * t)
-		var reach: float = (0.36 + 0.55 * pow(1.0 - t, 3) + 0.07 * sin(15 * t)) if i > 0 and i < 10 else 0.0
+	for i: int in path.size():
+		var t: float = float(i) / (path.size() - 1)
+		var way: Vector3 = (path[mini(i + 1, path.size() - 1)] - path[maxi(i - 1, 0)]).normalized()
+		var across: Vector3 = way.cross(Vector3.UP).normalized()
+		var over: Vector3 = across.cross(way)
+		var reach: float = 0.42 + 0.5 * pow(1.0 - t, 3) + 0.18 * pow(t, 4) + 0.05 * sin(15 * t)
+		if i == 0 or i == path.size() - 1:
+			reach = 0.0
 		var row := PackedVector3Array()
 		for j: int in 10:
 			var a: float = TAU * j / 10
-			row.append(at + Vector3(0, cos(a) * 1.13, sin(a)) * reach)
+			row.append(path[i] + (over * cos(a) * 1.13 + across * sin(a)) * reach)
 		stone.append(row)
 	k.skin(stone, [SHALE, SHALE, FLAX, SLATE, INK, SLATE, SLATE, SLATE, SHALE, SHALE],
 			true, RoundKit.MATTE, false, false, true)
-	# Fine roots trail from the broken edge as far as the first rope knot.
+	# The rope goes round the stone twice. A few fine roots trail beside it.
 	for i: int in 2:
-		var start: Vector3 = end + Vector3(-0.84 + i * 0.36, -0.09, 0.06)
-		k.tube([start, start + Vector3(0.05, -0.29, 0.13), start + Vector3(0.18, -0.6, 0.16),
-				start + Vector3(0.13, -0.82 + 0.18 * i, 0.18)], 0.057, FLAX, 5, 0.24)
+		var turn: Array[Vector3] = []
+		for j: int in 13:
+			var a: float = TAU * j / 12
+			turn.append(crown + Vector3(0.09 * sin(a) + i * 0.15, 0.6 * cos(a), 0.55 * sin(a)))
+		k.tube(turn, 0.085, FLAX, 6)
+		var start: Vector3 = crown + Vector3(-1.0 + i * 1.9, -0.3, 0.3)
+		k.tube([start, start + Vector3(0.05, -0.39, 0.13), start + Vector3(0.18, -0.7, 0.16),
+				start + Vector3(0.13, -0.95 + 0.18 * i, 0.18)], 0.057, FLAX, 5, 0.24)
+
+
+## Towels, a sheet and a blanket, pegged where the pairs of socks never hang.
+static func _washing(k: RoundKit) -> void:
+	for one: Array in [
+		[1, 0.18, 0.052, 0.86, CLAY, MILK], [1, 0.31, 0.042, 0.7, SAGE, MILK],
+		[1, 0.44, 0.058, 0.8, MILK, PLUM], [0, 0.35, 0.055, 0.76, PLUM, FLAX],
+		[1, 0.575, 0.045, 0.74, FLAX, CLAY], [0, 0.49, 0.043, 0.68, CLAY, MILK],
+	]:
+		_towel(k, one[0], one[1], one[2], one[3], one[4], one[5])
+
+
+## One cloth folded over its cord. The front falls further than the back, with a
+## band above the hem, and the wind has got into the bottom edge.
+static func _towel(k: RoundKit, line: int, middle: float, half: float, drop: float, tint: Color, band: Color) -> void:
+	var rows: Array[PackedVector3Array] = []
+	for i: int in 11:
+		var side: float = clampf((i - 5) / 4.0, -1, 1)
+		var at: Vector3 = AiringCupboardProps._cord(line, middle + side * half)
+		var blow: float = 0.07 * sin(side * 5.0 + middle * 40)
+		var row := PackedVector3Array()
+		for p: Vector2 in [Vector2(0.1, -1), Vector2(0.105, -0.86), Vector2(0.1, -0.7), Vector2(0.085, -0.35),
+				Vector2(0.06, 0), Vector2(0, 0.075), Vector2(-0.06, 0), Vector2(-0.085, -0.35),
+				Vector2(-0.1, -0.6), Vector2(-0.05, -0.6), Vector2(0, -0.12), Vector2(0.045, -1)]:
+			var fall: float = p.y * drop if p.y < 0 else p.y
+			var corner: float = 0.0 if absf(side) < 0.9 else 0.03 * p.y
+			row.append(at + Vector3(0.3, 0, 0.95) * (p.x + blow * p.y * p.y * signf(p.x + 0.001))
+					+ Vector3(0, fall - corner, 0))
+		if i in [0, 10]:
+			var heart := at + Vector3(0, -0.35 * drop, 0)
+			row.fill(heart)
+		rows.append(row)
+	k.skin(rows, [tint, band, tint, tint, tint.lightened(0.08), tint.lightened(0.08), tint, tint, tint.darkened(0.12),
+			tint.darkened(0.2), tint.darkened(0.2), tint], true, RoundKit.MATTE, false, false, true)
+	for side: float in [-0.7, 0.7]:
+		var at: Vector3 = AiringCupboardProps._cord(line, middle + side * half)
+		k.box(Vector3(0.075, 0.24, 0.17), CHESTNUT if tint != CLAY else FLAX, at + Vector3(0, 0.02, 0), Vector3(0, 14, 0), 0.03)
+
+
+## The rest of the load, on the low rocks right of the way in: a wicker basket with
+## towels folded into it and one slipping over the side.
+static func _basket(k: RoundKit, at: Vector3) -> void:
+	k.frame = RoundKit.pose(at, Vector3(0, 32, 0))
+	k.lathe([Vector2(0, 0), Vector2(0.5, 0), Vector2(0.56, 0.1), Vector2(0.6, 0.3), Vector2(0.65, 0.5),
+			Vector2(0.7, 0.55), Vector2(0.66, 0.62), Vector2(0.58, 0.55), Vector2(0.52, 0.36), Vector2(0, 0.34)],
+			[BARK, CHESTNUT, FLAX, CHESTNUT.lightened(0.12), FLAX, FLAX, MILK, CHESTNUT, BARK], Vector3.ZERO, Vector3.ZERO, 16)
+	for i: int in 16:
+		var a: float = TAU * i / 16
+		k.rod(Vector3(cos(a) * 0.57, 0.05, sin(a) * 0.57), Vector3(cos(a) * 0.655, 0.52, sin(a) * 0.655), 0.034, BARK if i % 2 else CHESTNUT, 5)
+	for side: int in [-1, 1]:
+		k.tube(RoundKit.curve([Vector3(side * 0.63, 0.5, -0.2), Vector3(side * 0.83, 0.66, -0.13),
+				Vector3(side * 0.83, 0.66, 0.13), Vector3(side * 0.63, 0.5, 0.2)], 3), 0.045, CHESTNUT, 6)
+	var heap: Array[Array] = [[Vector3(-0.17, 0.52, -0.13), 12, CLAY], [Vector3(0.2, 0.52, 0.12), -20, SAGE],
+			[Vector3(-0.08, 0.66, 0.1), 38, MILK], [Vector3(0.1, 0.78, -0.03), -8, PLUM]]
+	for one: Array in heap:
+		k.box(Vector3(0.62, 0.17, 0.44), one[2], one[0], Vector3(0, one[1], 0), 0.12, 0.07)
+		k.box(Vector3(0.64, 0.035, 0.45), (one[2] as Color).lightened(0.3), one[0], Vector3(0, one[1], 0), 0.12, 0.012)
+	k.tube(RoundKit.curve([Vector3(0.1, 0.6, 0.42), Vector3(0.12, 0.71, 0.62), Vector3(0.14, 0.6, 0.77),
+			Vector3(0.15, 0.32, 0.75)], 3), 0.1, FLAX, 8)
+	k.frame = Transform3D.IDENTITY
 
 
 ## Five fluted surrounds, all alike so the loose thread still gives away the breathing gap.
@@ -145,6 +220,9 @@ static func cards(parent: Node3D, years: int, crew: int, at: Vector3) -> void:
 static func _rack(k: RoundKit, years: int, crew: int) -> void:
 	k.box(Vector3(4.84, 0.088, 2.54), PINE, Vector3(0, 0, -0.048), FRONT, 0.116, 0.032)
 	k.box(Vector3(4.64, 0.038, 2.34), INK, Vector3(0, 0, -0.006), FRONT, 0.06, 0.015)
+	# One big card to every nine, so each still reads as a card from across the room.
+	years = ceili(years / 3.0)
+	crew = ceili(crew / 3.0)
 	var step := Vector2(4.6 / years, 2.3 / crew)
 	for row: int in crew:
 		var y: float = 1.15 - step.y * (row + 0.5)
@@ -172,10 +250,14 @@ static func _ticket(k: RoundKit, at: Vector3, step: Vector2, paper: Color) -> vo
 		for corner: Vector2 in [Vector2(-0.39, -0.43), Vector2(0.39, -0.43), Vector2(0.39, 0.19),
 				Vector2(0.18, 0.41), Vector2(-0.39, 0.41)]:
 			var p: Vector2 = corner * step if level in [1, 2] else Vector2.ZERO
-			row.append(at + Vector3(p.x, p.y, 0.031 + p.y * 0.27 + (0.019 if level >= 2 else 0.0)))
+			row.append(at + Vector3(p.x, p.y, 0.031 + p.y * 0.16 + (0.019 if level >= 2 else 0.0)))
 		rows.append(row)
 	k.skin(rows, [CHESTNUT, paper.darkened(0.22), paper], true, RoundKit.MATTE, false, false, false, true)
-	k.can(0.016, 0.013, 0.015, BARK, at + Vector3(-0.17 * step.x, 0.19 * step.y, 0.051), FRONT, 4, 0.0)
+	k.can(0.028, 0.024, 0.016, BARK, at + Vector3(-0.2 * step.x, 0.24 * step.y, 0.05 + 0.038 * step.y), FRONT, 7, 0.0)
+	for line: int in 2:
+		var y: float = (0.02 - line * 0.18) * step.y
+		k.square_box(Vector3(step.x * (0.5 - line * 0.14), 0.022, 0.012), CLAY if line == 0 else SHALE,
+				at + Vector3(-0.06 * step.x * line, y, 0.053 + y * 0.16))
 
 
 ## The maintenance tunnel narrows in three steps. Each inner arch sits farther back.
@@ -298,14 +380,14 @@ static func _peaches(k: RoundKit, at: Vector3, i: int) -> void:
 static func bunting(k: RoundKit) -> void:
 	var cord: Array[Vector3] = []
 	for i: int in 25:
-		var tip := Vector3(-8.4 + 0.7 * i, 4.02 - 0.12 * absf(sin(i * PI / 12)), -3.2)
+		var tip := Vector3(-8.4 + 0.7 * i, 4.08 - 0.2 * absf(sin(i * PI / 12)), -3.35)
 		cord.append(tip)
 		if i % 12 == 0:
 			k.frame = Transform3D.IDENTITY
-			k.tube([tip + Vector3(0, -0.63, -0.29), tip + Vector3(0, -0.14, -0.14), tip], 0.048, BARK)
+			k.tube([tip + Vector3(0, -0.63, -0.19), tip + Vector3(0, -0.14, -0.1), tip], 0.048, BARK)
 			k.ball(Vector3(0.18, 0.2, 0.16), FLAX, tip + Vector3.UP * 0.06, Vector3.ZERO, 8)
-		k.frame = RoundKit.pose(tip, Vector3(0, cos(i) * 4, -6 * cos(i * PI / 12) * signf(sin((i + 0.1) * PI / 12))))
-		_flag(k, CLOTH[i % CLOTH.size()], i)
+		k.frame = RoundKit.pose(tip, Vector3(0, cos(i) * 4, -8 * cos(i * PI / 12) * signf(sin((i + 0.1) * PI / 12)))).scaled_local(Vector3.ONE * 1.18)
+		_flag(k, FLAGS[i % FLAGS.size()], i)
 	k.frame = Transform3D.IDENTITY
 	k.tube(cord, 0.018, MILK)
 

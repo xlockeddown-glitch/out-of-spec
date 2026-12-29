@@ -164,9 +164,9 @@ func refresh() -> void:
 
 
 static func _cord(line: float, t: float) -> Vector3:
-	var start := Vector3(-15.82, 2.87, -5.8 + line * 1.25)
-	var end := Vector3(-3.61 + line * 1.08, 2.73, -8.83)
-	return start.lerp(end, t) - Vector3.UP * sin(PI * t) * 0.64
+	var start := Vector3(-15.82, 3.5, -5.8 + line * 1.25)
+	var end := Vector3(-3.61 + line * 1.08, 3.4, -8.83)
+	return start.lerp(end, t) - Vector3.UP * sin(PI * t) * 0.46
 
 
 ## Three lines waiting for washing, with a few pegs left on them.
@@ -206,18 +206,14 @@ func pea_trough(at: Vector3) -> void:
 		lump(st, at + Vector3(0, 0.5, -0.78), Vector3(2.9, 0.22, 0.44), Color("#4a3330"), 0.4)))
 
 
-## The rope, the ring of roof it hangs from, and what fell in when the roof went.
+## The rope, tied to the arch overhead, and what fell in when the roof went.
 func rope(at: Vector3, top: Vector3) -> void:
 	made(self, "Skylight", func(st: SurfaceTool) -> void:
 		var anchor: Vector3 = top + Vector3(-1.18, 0, -0.46)
 		UmbraCamp._tube(st, at + Vector3.UP * 0.14, anchor, Vector2.ONE * 0.064, CORD)
 		for i: int in range(1, 10):
 			var knot: Vector3 = at.lerp(anchor, i * 0.1)
-			UmbraCamp._tube(st, knot, knot + Vector3.UP * 0.13, Vector2.ONE * 0.106, CORD)
-		for i: int in 13:
-			var turn := Basis(Vector3.UP, -i * TAU / 13)
-			var away: float = 1.32 + 0.16 * sin(i * 2.7)
-			lump(st, top + turn * Vector3(away, 0.12 * sin(i * 1.9), 0), Vector3(0.95 + 0.4 * sin(i * 1.3), 0.62, 0.86), ROCK.darkened(0.1 * (i % 3)), 0.7, turn))
+			UmbraCamp._tube(st, knot, knot + Vector3.UP * 0.13, Vector2.ONE * 0.106, CORD))
 	var poses: Array[Transform3D] = []
 	var tints: Array[Color] = []
 	for i: int in 18:
