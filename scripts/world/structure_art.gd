@@ -225,12 +225,12 @@ static func _fence(k: RoundKit, spans: int, step: int, joins: int) -> void:
 					Vector3(0, 75 * side + j * 105, 26 + j * 12))
 
 
-## The octagons meet face to face. Only the higher cleat extends down.
+## Leave 0.003 m between opposing faces. Only the higher cleat extends down.
 static func _link(k: RoundKit, at: Vector3, way: Vector3, step: int, drop: float) -> void:
 	_rails(k, at, at + way, step, true)
 	var inset := 0.111 * cos(PI / 8.0)
 	k.lathe([Vector2(0, 0.247 - drop), Vector2(0.111, 0.288 - drop), Vector2(0.111, 0.783), Vector2(0, 0.821)],
-		[BARK, WOOD, HONEY], at + way * (1.0 - inset), Vector3.ZERO, 8)
+		[BARK, WOOD, HONEY], at + way * (1.0 - inset - 0.0015), Vector3.ZERO, 8)
 
 
 ## Rail ends meet on the same six points, even between straight and turning pieces.

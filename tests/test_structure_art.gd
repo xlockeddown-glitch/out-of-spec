@@ -181,17 +181,29 @@ func test_visible_preview_follows_neighbor_changes() -> String:
 
 func test_four_hundred_fences_share_their_meshes() -> String:
 	var saved := GameState.structures
+	var levels := Terrain.level_points
+	# Count only join patterns and wear, without downhill cleat lengths.
+	Terrain.level_points = {}
+	for x: int in 20 * Terrain.CELL_M + 1:
+		for z: int in 20 * Terrain.CELL_M + 1:
+			Terrain.level_points[Vector2i(x, z)] = 0.0
 	GameState.structures = {}
 	for i: int in 400:
 		GameState.structures[Vector2i(i % 20, i / 20)] = {"kind": "fence", "rot": i % 2, "wear": (i % 5) * 25}
 	var view := StructuresView.new()
 	view.refresh()
 	var meshes: Dictionary[Mesh, bool] = {}
+	var flat := true
 	for at: Vector2i in view._nodes:
+		if not is_zero_approx(view._fence_ground[at]):
+			flat = false
 		meshes[(view._nodes[at].get_node("Shape") as MeshInstance3D).mesh] = true
 	var good := view.get_child_count() == 400 and meshes.size() <= 16 * 5
 	view.free()
 	GameState.structures = saved
+	Terrain.level_points = levels
+	if not flat:
+		return "Mesh sharing needs flat ground."
 	return "" if good else "400 fences used %d shapes." % meshes.size()
 
 
@@ -221,11 +233,12 @@ func _meet(a: Node3D, b: Node3D, edge: Vector3, axis: Vector3) -> bool:
 	return true
 
 
-## The bottom of the cleat's flat face is the lowest point on the shared edge.
+## Only count the cleat face set back from the edge, excluding the rail ends.
 func _edge_low(built: Node3D, edge: Vector3, axis: Vector3) -> float:
 	var low := INF
 	for p: Vector3 in _faces(built, "Shape"):
-		if absf((p - edge).dot(axis)) <= 0.001:
+		var inset := (edge - p).dot(axis)
+		if inset >= 0.0015 - EPS and inset <= 0.002:
 			low = minf(low, p.y)
 	return low
 
@@ -276,7 +289,7 @@ func test_join_and_remove_only_touching_pieces_change() -> String:
 		errors.append("End cleat missed the long fence's center height.")
 	if not is_equal_approx(_edge_low(long_run, Vector3(4, 0, 5), Vector3.RIGHT), 0.9 + 0.288 - 1.0):
 		errors.append("Side cleat missed the downhill fence.")
-	if not is_equal_approx(_edge_low(long_run, Vector3(3, 0, 2), Vector3.BACK), 0.9 + 0.288):
+	if not is_equal_approx(_edge_low(long_run, Vector3(3, 0, 2), Vector3.FORWARD), 0.9 + 0.288):
 		errors.append("Extended the uphill end too.")
 	var mesh := (long_run.get_node("Shape") as MeshInstance3D).mesh
 	Terrain.level_points[Vector2i(3, 5)] = 0.85
