@@ -15,8 +15,8 @@ const SAID: Dictionary = {
 	"ROZ TANDY: That was a survey pin?": "Roz",
 	"BRAM: New quest, Terracotta Knee. Wrap the steering encoder.": "Bram",
 	"BRAM: Treads are on. Steering drift per meter is down 50 %. Don't till any boulders.": "Bram",
-	"LIN: I'll front you the Dust Turnip seed and take the 5 CR out of what I pay for that crop.": "Lin",
-	"VANCE: Compliant. Repeat-offence record cleared. Disappointing, frankly.": "Vance",
+	"LIN: I will cover the Dust Turnip seed. I will take up to 9 CR from the sale of that crop.": "Lin",
+	"VANCE: Compliant. Repeat offenses cleared. I may keep a copy of this page.": "Vance",
 	"MANAGER: Caught it before Vance got in: Hygrometer. One-time favor. Don't make it a habit.": "Manager",
 	"DAY 61  [Audit Division] Encoder error logged. Warmly, Dispatch.": "Dispatch",
 	"[Odalys Brandt, BNH Dispatch] Lab level 99. I am sending down my good mug. Warmly, Dispatch.": "Odalys",
@@ -195,6 +195,7 @@ func test_a_save_keeps_them_and_an_old_one_gets_what_its_log_holds() -> String:
 	gs.post_phone("RICK: Yesterday's.")
 	gs.post_phone("DAY 12  [HR & Morale] Smile. Warmly, Dispatch.")
 	gs.post_phone("ROBOT: Watered.")
+	gs.post_phone("[Odalys Brandt, BNH Dispatch] The sitter booking is cancelled for day 13. 40 CR is back in the shared wallet. Warmly, Dispatch.")
 	gs.post_phone("ROZ: Today's.")
 	var data: Dictionary = gs.farm_to_dict()
 	var again: GameStateScript = _state()

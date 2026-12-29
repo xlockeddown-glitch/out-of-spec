@@ -49,7 +49,7 @@ const PROMISES: Array[Array] = [
 	["layer_by_layer", "steps/bands/text", "three different bands", "steps/bands/at_least"],
 	["three_veins", "steps/veins/text", "three different kinds", "steps/veins/at_least"],
 	["belt_balance_job", "steps/weigh_samples/text", "three different days", "steps/weigh_samples/at_least"],
-	["masa_audit_eve", "steps/calibrate/text", "two in-service instruments", "steps/calibrate/at_least"],
+	["masa_audit_eve", "steps/calibrate/text", "two traceable calibrations", "steps/calibrate/at_least"],
 	["presumed_innocent", "steps/folder/text", "8 traceable as-founds", "steps/folder/at_least"],
 	["presumed_innocent", "rewards/phone", "Eight, and you", "steps/folder/at_least"],
 	["daily_belt_pair", "steps/take/text", "two metal samples", "steps/take/at_least"],

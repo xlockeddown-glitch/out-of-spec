@@ -148,6 +148,7 @@ func test_both_episodes_by_button() -> String:
 
 
 func _episodes() -> void:
+	var spoken: Array[String] = []
 	var phones: Array[String] = []
 	var before: Array[int] = []
 	var ending_calls: int = GameState.phone_log.count(MaybeCase.ending().phone)
@@ -159,6 +160,26 @@ func _episodes() -> void:
 			_problems.append("Tibby started building too early.")
 		_open("board")
 		_press("Open the case: " + story.title)
+		if story.id == "seed_cannon":
+			var local: String = GameState.local_player_id
+			GameState.local_player_id = OTHER
+			_open("board")
+			if _screen._expanded:
+				_press("Fold up")
+			_press("What happened")
+			GameState.local_player_id = local
+		var opening: Array[String] = []
+		for label: Label in _screen.find_children("*", "Label", true, false):
+			if label.is_visible_in_tree() and label.text in story.opening:
+				opening.append(label.text)
+		if opening != story.opening:
+			_problems.append("Missing or out of order: " + story.title)
+		for line: String in opening:
+			if not line.begins_with("Tibby:"):
+				continue
+			if line in spoken:
+				_problems.append("A repeated opening: " + line)
+			spoken.append(line)
 		if not _shows(story.opening.back()) or not _shows(MaybeCase.needs_problem(GameState.maybe_state)):
 			_problems.append("Missing opening or lock.")
 		for card: Dictionary in story.causes:

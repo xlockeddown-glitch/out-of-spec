@@ -93,6 +93,8 @@ func _earn(gs: Farm, _commands: Commands) -> String:
 			"first_dew":
 				why = gs.trade_sell("sell_greens", 1, HOST)
 			"first_fish":
+				if not QuestLog.of(gs, HOST).open[0].step.contains("Sell a fish you caught or use it in a dish."):
+					return "Name both choices before selling."
 				var sale: Dictionary = gs.sell_fish("tilapia", "f%d" % gs.fish_next_id, 1, HOST)
 				why = sale.reason
 		if why != "":
@@ -119,6 +121,10 @@ func _fish_pie(gs: Farm, _commands: Commands) -> String:
 	Fishing.reel(gs, HOST, {"ok": true, "species": "tilapia", "spot": "farm_tank"}, 600)
 	if _open(gs) != ["first_fish"]:
 		return "The first fish should open its lesson, got %s" % [_open(gs)]
+	var lesson: String = "Your first catch can be dinner. Sell a fish you caught or use it in a dish."
+	if QuestLog.of(gs, HOST).open[0].step != lesson:
+		return "The lesson should mention cooking and selling."
+	Fishing.reel(gs, GUEST, {"ok": true, "species": "tilapia", "spot": "farm_tank"}, 600)
 	var saved: Script = Cooking.fishing_override
 	var fake := GDScript.new()
 	fake.source_code = "extends RefCounted\nstatic var held: Array = [\"tilapia\"]\nstatic func hook_ids(_p: String) -> Array:\n\treturn held\nstatic func hook_take(_p: String, _id: String) -> bool:\n\tif held.is_empty():\n\t\treturn false\n\theld.clear()\n\treturn true\n"
@@ -133,7 +139,12 @@ func _fish_pie(gs: Farm, _commands: Commands) -> String:
 	var made: Dictionary = Cooking._serve(gs, HOST, "moss_fish_pie", 500, false)
 	var left: Array[String] = Cooking.fish_ingredients(HOST)
 	Cooking.fishing_override = saved
-	gs.update_quests([HOST], false)
+	var cash: int = gs.credits
+	var xp: int = gs.skill_xp("fishing", HOST)
+	for i: int in 2:
+		gs.update_quests([HOST, GUEST], false)
+	if gs.credits != cash + 15 or gs.skill_xp("fishing", HOST) != xp + 10 or _open(gs, GUEST) != ["first_fish"]:
+		return "Only the cook should earn the lesson, once."
 	if not made.ok or not left.is_empty() or Cooking.cooked_count(gs, HOST, "moss_fish_pie") != 1:
 		return "The pie was not cooked with the fish: %s, left %s" % [made, left]
 	if gs.dishes_held.get(HOST, {}).get("moss_fish_pie", 0) != 1:

@@ -81,6 +81,8 @@ var dock_click: Clickable
 var _shop_clicks: Dictionary[String, Clickable] = {}
 ## Whether the local player was in bed when the camp hint was last worded.
 var _hint_asleep: bool = false
+## Guests follow the host's clock without a day_started signal.
+var _console_day: int = 0
 
 
 func _moon() -> String:
@@ -112,7 +114,19 @@ func _can_prompt_console() -> bool:
 
 
 func _console_hint() -> String:
-	return Shuttle.text("belt_hint_console")
+	if not _has_trip():
+		return Shuttle.text("recovery_none_text")
+	var end: float = float(GameState.shuttle_trips[GameState.local_player_id]["ends_at"])
+	var landing: float = Shuttle.recovery_landing(GameClock.elapsed_days, end)
+	if end <= landing + Shuttle.EPSILON_H / 24.0:
+		return Shuttle.text("recovery_again_text") % [Shuttle.clock_text(end), SP811.integer(floori(end) + 1)]
+	var cost: Dictionary = Shuttle.recovery_cost(_moon(), 1, GameState.credits)
+	return Shuttle.text("belt_hint_console") % [Shuttle.clock_text(landing), SP811.integer(int(cost["charged"]))]
+
+
+func _refresh_console_hint(_value: int = 0) -> void:
+	_console_day = GameClock.get_day_index()
+	console_click.hint = _console_hint()
 
 
 ## The painted board: the short notice only (the return day would go stale on a panel).
@@ -177,6 +191,10 @@ func _build_world() -> void:
 	_build_dock()
 	_build_hab()
 	console_click = _make_console()
+	_console_day = GameClock.get_day_index()
+	GameState.credits_changed.connect(_refresh_console_hint)
+	GameState.shuttle_trips_changed.connect(_refresh_console_hint)
+	GameClock.day_started.connect(_refresh_console_hint)
 	board_click = _make_board()
 	board_click.hint = Shuttle.text("belt_hint_board")
 	console_click.clicked.connect(_on_console)
@@ -530,6 +548,8 @@ func _process(delta: float) -> void:
 		table_click.enabled = _near_table()
 	if CoopBeds.in_bed.has(GameState.local_player_id) != _hint_asleep:
 		_refresh_camp_hint()
+	if _console_day != GameClock.get_day_index():
+		_refresh_console_hint()
 	super(delta)
 	if _near_table() and _toast_left <= 0 and _pad_pointer.active_selection() == null and Clickable.hovered == null:
 		_hint.text = "%s   %s" % [Controls.prompt(&"interact"), table_click.verb]

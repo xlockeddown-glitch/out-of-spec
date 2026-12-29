@@ -558,7 +558,8 @@ static func _update_one(farm: Node, quest: Dictionary, state: Dictionary, presen
 			said = said.trim_suffix(MASA_TAIL) + " " + quote + (MASA_TAIL if said.ends_with(MASA_TAIL) else "")
 		if is_daily(quest):
 			# An ask is the giver's own line, then what counts.
-			_post_phone(farm, daily_ask_line(giver_name(quest), said, next), posted, owner)
+			var task: String = "%s, %s%s" % [CoopUI.player_name(owner, farm), next.left(1).to_lower(), next.substr(1)]
+			_post_phone(farm, daily_ask_line(giver_name(quest), said, task), posted, owner)
 		else:
 			# The offer already says the step on a few early quests; say that objective once.
 			# Masa's sign-off is its own line, not glued to the step.
@@ -1003,7 +1004,7 @@ static func phone_line(reward: String) -> String:
 	return found if found is String else reward
 
 
-## How a quest's thanks began before slice 800 made them shorter: a farm saved then has those words in its
+## How a quest's thanks began in older versions: a farm saved then has those words in its
 ## phone log, and they are no more to be shown again than today's.
 const OLD_NOTICES: Array[String] = [
 	"ODALYS: Your first audit is on file. The form",
@@ -1026,6 +1027,9 @@ const OLD_NOTICES: Array[String] = [
 	"ODALYS: I heard the bell from here. That can",
 	"ODALYS: A small card has reached me by post.",
 	"ODALYS: I rang the Quiet House this morning.",
+	"LIN: Lin: Your curlyhair is ready to come home.",
+	"LIN: I read it standing up. Then I read it sitting down,",
+	"BUNTING: The zip line is open. Mind the small print!",
 ]
 
 

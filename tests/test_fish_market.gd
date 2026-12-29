@@ -158,6 +158,15 @@ func test_the_price_falls_with_each_sale_and_is_back_at_dawn() -> String:
 		if paid[i] > paid[i - 1] or (Fishing.repeat_pct(i) < Fishing.repeat_pct(i - 1) and paid[i] >= paid[i - 1]):
 			problems.append("The price should fall with each sale: %s" % [paid])
 			break
+	var ui := FishingUI.new()
+	var words: String = ui._market_text("", false, [])
+	ui.free()
+	var floor_rate: int = Fishing.repeat_pct(6)
+	if not words.contains("down to %d %%. It resets at dawn." % floor_rate) or paid[6] != paid[7] or paid[7] != paid[8] \
+			or paid[6] != maxi(1, roundi(paid[0] * floor_rate / 100.0)):
+		problems.append("The basket disagrees with sales seven through nine: %s" % [paid])
+	if gs.farm_from_dict(gs.farm_to_dict().duplicate(true)) != "" or Fishing.sold_today(gs, HOST).get(kind) != 9:
+		problems.append("The repeat rate reset on reload.")
 	if paid[-1] >= paid[0] / 2 or paid[-1] < 1:
 		problems.append("The ninth fish should pay under half and never nothing: %s" % [paid])
 	# Another kind, and another player, still get the full price.
@@ -272,6 +281,32 @@ func test_rick_pays_more_for_river_fish_at_the_pump_house() -> String:
 	if Fishing.rick_buys(gs, HOST):
 		problems.append("Rick can't buy from someone in the dome.")
 	return _done(gs, problems)
+
+
+func test_guest_basket_names_the_legendary_exception_at_ricks_price() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var copy: GameStateScript = guest.commands.state
+		var who: String = copy.local_player_id
+		_walk(who, DownstreamCase.RILL_AT + Vector2.ONE)
+		var ids: Dictionary = {}
+		for kind: String in ["silt_sturgeon", "canal_king"]:
+			ids[kind] = _give(farm, who, kind)
+		_same(guest)
+		if not _both(func() -> bool: return copy.fish_bags == farm.fish_bags) or not Fishing.rick_buys(farm, who):
+			return "The guest needs two fish near Rick."
+		var ui := FishingUI.new()
+		guest.commands.walkers.stand(who, farm.standing_at(who))
+		var text: String = ui._market_text(Fishing.todays_order(copy, who), Fishing.rick_buys(copy, who), Fishing.fish_items(copy, who))
+		ui.free()
+		if not text.contains("Rick pays 125 % for river fish here. Legendary fish get the usual price."):
+			return "The basket missed the Canal king."
+		for kind: String in ids:
+			var shown: Dictionary = Fishing.quote(copy, who, kind, ids[kind])
+			var before: int = farm.credits
+			var sale: Variant = _ask(guest, &"sell_fish", [kind, ids[kind], 1])
+			if not sale is Dictionary or not sale.ok or sale.credits != shown.credits or farm.credits != before + shown.credits:
+				return "Rick paid the guest a different price for " + kind
+		return "")
 
 
 func test_the_old_one_waits_for_its_catchers_choice() -> String:

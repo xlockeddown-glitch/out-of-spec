@@ -9556,7 +9556,7 @@ func _run_audit(day: int) -> void:
 	elif report["passed"]:
 		# A fully clean audit wipes the repeat-offence history.
 		offence_counts.clear()
-		post_phone("VANCE: Compliant. Repeat-offence record cleared. Disappointing, frankly.")
+		post_phone("VANCE: Compliant. Repeat offenses cleared. I may keep a copy of this page.")
 	else:
 		add_credits(-int(report["total_fine"]))
 		var fines: Array[Dictionary] = DataManager.get_records(DISPATCH_TABLE, "audit_fines")
@@ -18528,7 +18528,11 @@ func job_board_note() -> String:
 	var open_band: String = jobs_open_band()
 	if open_band == "":
 		return ""
-	if credibility_band_index() < _band_index_named(open_band):
+	var required: int = _band_index_named(open_band)
+	if credibility_band_index() < required:
+		if not lab_gate_open("job_board"):
+			return "Jobs need %s credibility and lab level %s." % [
+				SP811.integer(int(_cred_bands()[required]["min_points"])), SP811.integer(lab_gate_level("job_board"))]
 		return "JOB BOARD opens at %s." % open_band.to_upper()
 	if not lab_gate_open("job_board"):
 		return "JOB BOARD %s." % lab_gate_problem("job_board").trim_suffix(".").to_lower()
@@ -20287,7 +20291,7 @@ func plant_crop(cell: Vector3i, crop_id: String = "", offset_steps: int = OFFSET
 		elevator_state["seeds"] = ElevatorLasts.seeds_left(elevator_state) - 1
 	_note_soil_excursions(false)
 	if advance > 0:
-		post_phone("LIN: I'll front you the %s seed and take the %s CR out of what I pay for that crop." % [
+		post_phone("LIN: I will cover the %s seed. I will take up to %s CR from the sale of that crop." % [
 			crop_name(crop_id), SP811.integer(advance)])
 	else:
 		add_credits(-cost)
@@ -20671,7 +20675,7 @@ func sell_harvest_to_lin(player_id: String = "") -> int:
 			DataManager.get_value(&"dialogue_dispatches", "npcs/lin/corners_" + ("one" if square == 1 else "many"), ""),
 			SP811.integer(square), SP811.number(Glitches.square_share() * 100.0, 0)]
 	if advanced > 0:
-		note += " That's after taking out the %s CR of seed I fronted you." % SP811.integer(advanced)
+		note += " I took out %s CR for seed." % SP811.integer(advanced)
 	var what: String = "crops" if gift_count == 0 else ("gifts" if crop_count == 0 else "items")
 	post_phone("LIN: Bought %s %s for %s CR. %s%s" % [SP811.integer(count), what, SP811.integer(total), quote, note])
 	NpcMoods.event(self, "sale", "", _player(player_id), "lin")
@@ -23865,7 +23869,7 @@ func larder_export(player_id: String = "") -> String:
 	var crops_sold: int = sell_harvest_to_lin(who) if not harvest_bin.is_empty() else 0
 	add_credits(LARDER_EXPORT_CREDITS)
 	larder_state["stage"] = maxi(int(larder_state["stage"]), 7)
-	var with_crops: String = " with the crops on the same rocket" if crops_sold > 0 else ""
+	var with_crops: String = " with the harvest bin's contents" if crops_sold > 0 else ""
 	var wax: String = OrangeSeal.sealed_with(larder_state)
 	var keepsake: String = OrangeSeal.line("keepsake") % wax if wax != "" else ""
 	post_phone("EXPORT: Lin sealed the certified silk%s, and Kestrel signed the manifest (%s CR). Chain: %s.%s" % [

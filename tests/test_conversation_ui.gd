@@ -339,6 +339,21 @@ func _check_input() -> String:
 	var problems: Array[String] = []
 	ConversationUI.open_for(holder, "lin")
 	var screen := tree.get_first_node_in_group(ConversationUI.GROUP) as ConversationUI
+	# Isolate the four visible replies from what any particular choice does.
+	var real: Array[Button] = screen._choices
+	var picked: Array[int] = []
+	screen._choices = []
+	for n: int in range(1, 5):
+		var reply := Button.new()
+		reply.pressed.connect(func() -> void: picked.append(n))
+		screen._choices.append(reply)
+	for code: Key in [KEY_5, KEY_9, KEY_4]:
+		screen._input(_key_event(code))
+	if picked != [4]:
+		problems.append("Only key 4 should choose a reply: %s" % [picked])
+	for reply: Button in screen._choices:
+		reply.free()
+	screen._choices = real
 	# ui_cancel closes the screen, so it goes last.
 	for event: InputEvent in [click] + events:
 		tree.root.push_input(event, true)

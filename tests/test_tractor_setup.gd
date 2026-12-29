@@ -207,7 +207,7 @@ func test_prompt_key_errand_tank_get_in_and_real_round() -> String:
 			return "The screen edge buried a key."
 		camera.global_transform = home
 		var page: Page = _press(farm)
-		if page == null or not "grade for good" in page.line.text or page.proceed.has_focus():
+		if page == null or not "First setup grades your tractor. Skip for Standard. Below the top grade you can pay for one retry." in page.line.text or page.proceed.has_focus():
 			return "No safe warning on the wheel key."
 		MinigameSettings.set_mode(MinigameSettings.Mode.STANDARD)
 		page.proceed.pressed.emit()
@@ -234,13 +234,16 @@ func test_prompt_key_errand_tank_get_in_and_real_round() -> String:
 
 
 func test_wheel_key_through_overhaul_payment_and_last_try() -> String:
-	return Errand.new()._on_the_farm(GameState.TRACTOR_JOB_DONE, func(farm: Node) -> String:
+	var previous: String = MinigameSettings.path
+	MinigameSettings.path = "user://test_tractor_setup_off.cfg"
+	var result: String = Errand.new()._on_the_farm(GameState.TRACTOR_JOB_DONE, func(farm: Node) -> String:
 		GameState.rover_grades.clear()
 		GameState.credits = 800
 		farm._world_camera.look_at_from_position(Vector3(-10, 14, 10), Vector3(-19, 0, 0))
 		FarmCommands.execute(HOST, SETUP, [TRACTOR, 60])
 		farm._update_verb_prompt(0)
 		farm._update_verb_prompt(1500)
+		MinigameSettings.set_mode(MinigameSettings.Mode.OFF)
 		var buy: Page = _press(farm)
 		if not "Overhaul" in farm._dip_prompt.text or buy == null or not "800 CR" in buy.proceed.text:
 			return "The overhaul prompt and wheel key disagree."
@@ -248,17 +251,30 @@ func test_wheel_key_through_overhaul_payment_and_last_try() -> String:
 		buy.proceed.pressed.emit()
 		if GameState.credits != 0 or GameState.rover_grades[TRACTOR].overhaul != "pending" or buy.game != null:
 			return "A double tap spent the paid round."
+		var warning: String = "Skip uses your only retry. Close and turn games on to try for a better grade."
+		if buy.line.text != warning or buy.proceed.text != "Use up retry and keep grade":
+			return "No warning after paying with games off."
 		buy.free()
 		farm._update_verb_prompt(1600)
 		var again: Page = _press(farm)
-		if not "again" in farm._dip_prompt.text or again == null or not "paid" in again.line.text:
+		if not "again" in farm._dip_prompt.text or again == null or again.line.text != warning or GameState.rover_grades[TRACTOR].overhaul != "pending":
 			return "The paid prompt and wheel key disagree."
+		again.proceed.pressed.emit()
 		again.free()
-		FarmCommands.execute(HOST, SETUP, [TRACTOR, 80])
+		var copy: Farm = Farm.new()
+		copy.build_registry()
+		var issue: String = copy.farm_from_dict(GameState.farm_to_dict())
+		var kept: bool = issue == "" and copy.rover_grade(TRACTOR) == "Good" and copy.rover_grades[TRACTOR].overhaul == "used"
+		copy.free()
+		if not kept:
+			return "Skipping must save Good and spend the retry. " + issue
 		farm._update_verb_prompt()
 		if farm._setup_prompt.visible or _press(farm) != null:
 			return "A used overhaul offered a third try."
 		return "")
+	DirAccess.remove_absolute(MinigameSettings.path)
+	MinigameSettings.path = previous
+	return result
 
 
 func _round(farm: Node, paid: bool, practice: bool) -> Page:
@@ -291,7 +307,7 @@ func test_setup_round_hint_tooltip_result_skip_and_leaving() -> String:
 			var game: SetTheZero = page.game as SetTheZero
 			if game == null or not game.is_playing() or game.practice:
 				return "No real round."
-			var said: String = Page.PAID_SKIP if paid else Page.FIRST_SKIP
+			var said: String = Page.PAID_SKIP if paid else "Esc/Skip gives Standard."
 			if not said in game._hint_label.text or game._skip_button.tooltip_text != said or "calibrates" in game._hint_label.text + game._skip_button.tooltip_text:
 				return "Wrong skip words. " + game._hint_label.text
 			game._score = 98
@@ -491,6 +507,7 @@ func test_price_focus_paid_hint_and_largest_text() -> String:
 		GameState.tractor_job = GameState.TRACTOR_JOB_DONE
 		GameState.player_loadouts[who] = GameState.loadout_of(who)
 		GameState.player_loadouts[who].name = "W".repeat(Loadout.MAX_NAME)
+		MinigameSettings.set_mode(MinigameSettings.Mode.STANDARD)
 		var first: Dictionary = FarmCommands.execute(who, SETUP, [rid, 80])
 		if not first.ok:
 			return "Could not open the offer."

@@ -69,8 +69,8 @@
       "first": {"from": ["fish_new_species"], "uses": ["sell_fish", "cook_fish", "fish_in_pot"], "order": 5},
       "gates": {},
       "offer": {"when": "always"},
-      "offer_line": "A fish you caught can be sold for credits.",
-      "steps": [{"id": "use", "text": "Sell a fish you caught.", "check": "counter", "counter": "sell_fish", "also": ["cook_fish", "fish_in_pot"]}],
+      "offer_line": "Your first catch can be dinner.",
+      "steps": [{"id": "use", "text": "Sell a fish you caught or use it in a dish.", "check": "counter", "counter": "sell_fish", "also": ["cook_fish", "fish_in_pot"]}],
       "rewards": {"credits": 15, "xp_fishing": 10}
     },
     {
@@ -80,7 +80,7 @@
       "steps": [
         { "id": "feed", "text": "Leave feed for the wild hens.", "check": "counter", "counter": "pet_feed_hen" }
       ],
-      "rewards": { "pet_curlyhair": true, "decor": "decor_quest_case", "phone": "Lin: Your curlyhair is ready to come home." }
+      "rewards": { "pet_curlyhair": true, "decor": "decor_quest_case", "phone": "Your curlyhair is ready to come home." }
     },
     {
       "id": "every_sticker_counts",
@@ -589,7 +589,7 @@
       "id": "what_the_hygrometer_said", "kind": "story", "giver": "lin", "title": "What the Hygrometer Said", "scope": "farm",
       "gates": { "quest_done": "greenhouse_four" },
       "offer": { "when": "always" },
-      "offer_line": "I haven't been inside Greenhouse Four for two years. There's a loose panel by the airlock, and an old hygrometer behind it. Would you look? I'll wait out here.",
+      "offer_line": "I have stayed out of Greenhouse Four for two years. An old hygrometer is behind the loose panel. I will wait here.",
       "steps": [
         { "id": "open", "text": "Take the loose panel off, on the back wall of the dome, left of the airlock.",
           "check": "state_is", "state": "hygro_stage", "is": ["open", "clues", "tied", "fixed", "named", "done"] },
@@ -602,7 +602,7 @@
         { "id": "verdict", "text": "Say what went wrong in Greenhouse Four, and what would have caught it.",
           "check": "state_is", "state": "hygro_stage", "is": ["done"] }
       ],
-      "rewards": { "lab_xp": 120, "phone": "I read it standing up. Then I read it sitting down, in the greenhouse. I've some apologies to make, and some of them have eight legs." }
+      "rewards": { "lab_xp": 120, "phone": "I read it twice. Once standing, once seated in the greenhouse. I owe several apologies. Some have eight legs." }
     },
     {
       "id": "brams_ore_run", "kind": "personal", "giver": "bram", "title": "Bram's Ore Run", "scope": "player",
@@ -1356,7 +1356,7 @@
       "queue": false,
       "offer_line": "npcs/masa/quests/masa_audit_eve_offer",
       "steps": [
-        { "id": "calibrate", "text": "Calibrate two in-service instruments at the bench before the audit.",
+        { "id": "calibrate", "text": "Log two traceable calibrations by hand. The same tool can count twice.",
           "check": "count", "log": "cal_log", "where": { "traceable": true, "not_performed_by": "Manager", "programmed_by": "" }, "at_least": 2 }
       ],
       "rewards": { "credits": 100, "lab_xp": 0, "phone": "npcs/masa/quests/masa_audit_eve_done" }
@@ -1516,7 +1516,7 @@
       "id": "twelve_hundred_tall", "kind": "story", "giver": "bunting", "title": "Twelve Hundred Tall", "scope": "farm",
       "side": true, "queue": true, "gates": {"quest_done": "label_the_knob"},
       "offer": {"when": "always"},
-      "offer_line": "Our tallest sign has lost its smallest print. Come to Ta-Dah!",
+      "offer_line": "Our tallest sign has lost its smallest print! Come to Ta-Dah!",
       "steps": [
         {"id": "asked", "text": "Ask Bunting about the tower on Hullabaloo.",
           "check": "side_stage", "quest": "twelve_hundred_tall", "is": ["asked", "solved", "found", "chosen"]},
@@ -1527,7 +1527,7 @@
         {"id": "chosen", "text": "Choose how to finish the sign at the tower.",
           "check": "side_stage", "quest": "twelve_hundred_tall", "is": ["chosen"]}
       ],
-      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The zip line is open. Mind the small print!"}
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The zip line is open! Mind the small print!"}
     },
     {
       "_note": "[PLACEHOLDER] Directions for the quest log.",

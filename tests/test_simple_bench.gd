@@ -30,7 +30,7 @@ func test_first_grade_warning_is_visible_with_details_closed() -> String:
 		bench.open(PROBE)
 		if bench._details.is_visible_in_tree() or not bench._grade_line.is_visible_in_tree():
 			return "The first calibration warning must be on the main bench."
-		if not bench._grade_line.text.contains("sets its grade for good"):
+		if not bench._grade_line.text.contains("Only a paid overhaul can improve it."):
 			return "The warning lost the consequence: " + bench._grade_line.text
 		return "")
 
@@ -48,7 +48,7 @@ func test_overhaul_offer_price_and_payment_are_visible_with_details_closed() -> 
 			return "The price must be visible before payment."
 		bench._pay.pressed.emit()
 		if GameState.credits != 0 or bench._details.is_visible_in_tree() or not bench._grade_line.is_visible_in_tree() \
-				or not bench._grade_line.text.contains("Overhaul paid"):
+				or not bench._grade_line.text.contains("uses the paid try without a score"):
 			return "The paid chance must stay visible."
 		return "")
 

@@ -105,7 +105,11 @@ func test_a_save_at_every_step_can_be_finished_without_running() -> String:
 			GameState.tractor_pick_up(site.x, site.y, HOST)
 			GameState.tractor_inventory_opened(HOST)
 			GameState.tractor_fit(rover_at.x, rover_at.z, HOST)
+			if not QuickStart.tractor_line().begins_with("In your tractor"):
+				return "The coupling is already fitted."
 			problem = GameState.get_into_rover(HOST)
+			if not QuickStart.tractor_line().begins_with("In your tractor"):
+				return "The driver was sent back for the coupling."
 			if problem != "" or GameState.tractor_job != GameState.TRACTOR_JOB_DONE:
 				return "From a save at step %d the job ends at %d: %s" % [step, GameState.tractor_job, problem]
 		return "")
@@ -125,6 +129,8 @@ func test_new_game_starts_on_foot_with_a_locked_tractor() -> String:
 		tools.refresh(false)
 		if not tools.pick(FarmTools.Tool.SHOVEL):
 			return "The shovel must be ready before the tractor."
+		if not QuickStart.tractor_line().begins_with("Fit the drive coupling first."):
+			return "First days must explain the locked tractor."
 		var at: Vector3 = CoopWalkers.spot(CoopWalkers.out[HOST])
 		if at.distance_to(GameState.parked_rover_transform(GameState.ROVER).origin) > CoopWalkers.REACH_M:
 			return "On foot at %s, too far from the rover." % at

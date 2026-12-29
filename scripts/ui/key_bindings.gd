@@ -41,7 +41,7 @@ const UNUSABLE_KEYS: Array[int] = [
 	KEY_NONE, KEY_UNKNOWN, KEY_META, KEY_CAPSLOCK, KEY_NUMLOCK, KEY_SCROLLLOCK, KEY_PRINT, KEY_SYSREQ, KEY_MENU, KEY_HYPER]
 ## Keys that also do something small of their own, read past the InputMap. The player may
 ## use them and is told. [PLACEHOLDER] words.
-const NUMBER_NOTE: String = "1 to 9 also pick a line in a talk."
+const NUMBER_NOTE: String = "Keys 1 to 4 also pick numbered replies."
 const KEY_NOTES: Dictionary[int, String] = {
 	KEY_SHIFT: "Shift also repairs a structure in build mode and pushes harder at the Belt claim.",
 }
@@ -192,7 +192,7 @@ static func note_for(event: InputEvent) -> String:
 	if key == null:
 		return ""
 	var code: int = code_of(key)
-	if (code >= KEY_1 and code <= KEY_9) or (key.physical_keycode >= KEY_1 and key.physical_keycode <= KEY_9):
+	if (code >= KEY_1 and code <= KEY_4) or (key.physical_keycode >= KEY_1 and key.physical_keycode <= KEY_4):
 		return NUMBER_NOTE
 	return KEY_NOTES.get(code, "")
 

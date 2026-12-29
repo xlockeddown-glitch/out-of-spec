@@ -52,6 +52,7 @@ var _haul_rows: Dictionary[String, HaulRow] = {}
 ## The card for the silk crate's launch and its seal, while there is one to see to.
 var _crate_card: Control
 var _larder_export_button: Button
+var _larder_notice: Label
 ## The Orange Seal (slice 436): the button, and the box it opens with a prompt and its choices.
 var _seal_button: Button
 var _seal_box: VBoxContainer
@@ -199,7 +200,9 @@ func _ready() -> void:
 		_haul_rows[place] = row
 	var crate: VBoxContainer = FieldPanel.card(content, 8)
 	_crate_card = crate.get_parent() as Control
-	_larder_export_button = _crate_key(crate, "Launch Larder silk export (%s CR)" % SP811.integer(GameState.LARDER_EXPORT_CREDITS), "LarderExport", _on_larder_export)
+	_larder_notice = ScopeTheme.label("Lin also buys everything in the harvest bin, including animal gifts.", ScopeTheme.INK, FieldPanel.SMALL)
+	crate.add_child(_larder_notice)
+	_larder_export_button = _crate_key(crate, "Export silk for %s CR" % SP811.integer(GameState.LARDER_EXPORT_CREDITS), "LarderExport", _on_larder_export)
 	_larder_export_button.hide()
 	_seal_button = _crate_key(crate, OrangeSeal.line("ui_button"), "SealCrate", _on_seal_open)
 	_seal_button.hide()
@@ -340,6 +343,7 @@ func _refresh() -> void:
 		var ready_to_fly: bool = int(GameState.larder_state.get("stage", 0)) == 6
 		if not ready_to_fly:
 			_keep_focus_from(_larder_export_button)
+		_larder_notice.visible = ready_to_fly
 		_larder_export_button.visible = ready_to_fly
 		_larder_export_button.disabled = _busy
 	if _seal_button != null:

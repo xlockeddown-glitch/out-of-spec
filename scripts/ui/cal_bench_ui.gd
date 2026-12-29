@@ -754,6 +754,9 @@ func _show_game_choices() -> void:
 func _on_game_mode_picked(index: int) -> void:
 	MinigameSettings.set_mode(_game_option.get_item_id(index))
 	_show_game_name()
+	var unit: DriftingSensor = GameState.get_sensor(_current_id)
+	if _pay.visible or (unit != null and unit.overhaul == "pending"):
+		_grade_line.text = _overhaul_hint(not _pay.visible)
 
 
 ## Today's game for the instrument shown, named beside the game setting. Not for
@@ -915,11 +918,17 @@ func _on_farm_loaded() -> void:
 		close()
 
 
+func _overhaul_hint(paid: bool) -> String:
+	if MinigameSettings.mode() == MinigameSettings.Mode.OFF:
+		return "Turn games on before you calibrate. Calibrating now uses the paid try without a score."
+	return "Overhaul paid. Your next calibration keeps the better grade." if paid else "One more try? You keep the better grade."
+
+
 func _ask_overhaul() -> void:
 	if _pay.visible:
 		_show_unit_grade(GameState.get_sensor(_current_id))
 	else:
-		_grade_line.text = "One more try? You keep the better grade."
+		_grade_line.text = _overhaul_hint(false)
 		_grade_line.show()
 		_pay.text = "PAY %s CR" % SP811.integer(DriftingSensor.overhaul_cost())
 		_pay.show()
@@ -1001,10 +1010,10 @@ func _show_unit_grade(unit: DriftingSensor, answer: Dictionary = {}) -> void:
 		_grade_line.text = MinigameScore.reveal(answer, "A little star for the bench!")
 		_grade_line.show()
 	elif unit.overhaul == "pending":
-		_grade_line.text = "Overhaul paid. Your next calibration keeps the better grade."
+		_grade_line.text = _overhaul_hint(true)
 		_grade_line.show()
 	elif unit.grade_due():
-		_grade_line.text = "Ungraded. This first calibration sets its grade for good."
+		_grade_line.text = "Your first calibration sets the grade. Only a paid overhaul can improve it."
 		_grade_line.show()
 
 

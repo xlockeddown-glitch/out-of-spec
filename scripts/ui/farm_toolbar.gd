@@ -324,6 +324,17 @@ static func _has_digit(digit: int) -> bool:
 	return not KeyBindings.is_changed(KeyBindings.Kind.KEY, ActionsMenuUI.BUY_ACTIONS[digit - 1])
 
 
+static func _zero_free() -> bool:
+	for action: StringName in KeyBindings.game_actions():
+		if KeyBindings.code_of(KeyBindings.current(KeyBindings.Kind.KEY, action)) == KEY_0:
+			return false
+	return true
+
+
+static func ride_hint() -> String:
+	return "Wheel or click\nTrail board: 0" if _zero_free() else "Wheel or click"
+
+
 static func _slot_number(tool: Tool) -> String:
 	return str(tool) if tool == Tool.TRAIL or _has_digit(tool) else ""
 
@@ -360,10 +371,7 @@ func switch(event: InputEvent, area: Rect2, in_bay: bool) -> bool:
 	if key != null and not in_bay and not key.is_command_or_control_pressed() and not key.alt_pressed:
 		var code: int = key.physical_keycode if key.physical_keycode != 0 else key.keycode
 		if code == KEY_0:
-			for action: StringName in KeyBindings.game_actions():
-				if KeyBindings.code_of(KeyBindings.current(KeyBindings.Kind.KEY, action)) == KEY_0:
-					return false
-			return tools.pick(Tool.TRAIL)
+			return _zero_free() and tools.pick(Tool.TRAIL)
 		if code >= KEY_1 and code <= KEY_9 and _has_digit(code - KEY_0):
 			return tools.pick(code - KEY_0)
 	var click := event as InputEventMouseButton
