@@ -586,6 +586,19 @@ func test_the_host_ticks_and_poses() -> String:
 		return "")
 
 
+func test_bram_steps_around_a_parked_cart() -> String:
+	return _at(3, 6.5, func(gs: GameStateScript) -> String:
+		var bay: Vector2 = NpcRounds.point_at("bram", _stop_s("bram", 6.5)).at
+		var at := Vector3(bay.x + 0.5, 0.05, bay.y + 0.5)
+		gs.carts[GameState.HOST_PLAYER_ID] = {"at": Transform3D(Basis.IDENTITY, at), "used": 0.0}
+		for i: int in 30:
+			gs.tick_npc_rounds(0.1)
+		var shown: Vector2 = gs.npc_pose("bram").at
+		if shown.distance_to(GolfCart.flat(at)) < NpcRounds.VEHICLE_M - 0.05:
+			return "Bram stood inside a parked cart."
+		return "")
+
+
 func test_the_tick_steps_round_rovers_and_stops_for_walkers() -> String:
 	return _at(3, 6.5, func(gs: GameStateScript) -> String:
 		var bay: Vector2 = NpcRounds.point_at("bram", _stop_s("bram", 6.5))["at"]

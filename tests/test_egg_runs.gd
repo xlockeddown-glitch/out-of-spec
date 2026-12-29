@@ -456,6 +456,12 @@ func test_friend_at_finished_nest() -> String:
 	view._process(0.1)
 	if stand.hen.head.position != tucked or stand.wheels[0].rotation.z != stand.rest_angle:
 		problem = "She stirred for nobody."
+	var old: Vector2 = EggRuns.POINTS[0][1 if at == EggRuns.POINTS[0][0] else 0]
+	CoopWalkers.stand("p2", ForageView._ground(old))
+	CoopWalkers.mining_pose("p2", "egg", EggRuns.pose_id({"slot": 0, "at": old}), "turn", 0)
+	view._process(0.1)
+	if stand.hen.head.position != tucked or stand.wheels[0].rotation.z != stand.rest_angle:
+		problem = "A turn at the old nest moved the new stand."
 	CoopWalkers.stand("p2", ForageView._ground(at + Vector2.RIGHT))
 	CoopWalkers.mining_pose("p2", "egg", EggRuns.pose_id({"slot": 0, "at": at}), "turn", 0)
 	view._process(0.1)

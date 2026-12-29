@@ -482,6 +482,13 @@ func test_a_pet_at_home_lies_in_the_bed() -> String:
 			if bed._shown != Array(row[1], TYPE_STRING, "", null) or bed.get_child_count() != row[1].size():
 				return "%s should hold %s, not %s." % [row[0], row[1], bed._shown]
 		var bed: PetsAtHome = wing.find_children("*", "PetsAtHome", true, false)[0]
+		CoopWalkers._show_pet(me, "hen", "play", 0, false)
+		bed.look()
+		var playing := bed._shown.duplicate()
+		CoopWalkers._show_pet(me, "hen", "", 0, false)
+		bed.look()
+		if playing != ["tortoise"] or bed._shown != ["hen", "tortoise"]:
+			return "A hen playing in the dome should return to bed only after play."
 		for step: Array in [
 				["the host is on the farm", { me: [ZonePresence.FARM, 0], FRIEND: [ZonePresence.DOME, 0] }, ["tortoise"]],
 				["both are on the farm", { me: [ZonePresence.FARM, 0], FRIEND: [ZonePresence.FARM, 0] }, []],

@@ -234,6 +234,22 @@ func test_story_first_then_stop_then_ordinary_talk() -> String:
 		hub.bunting_click.activate()
 		return "" if hub._hint.text == TownRounds.stops("bunting")[1].line else "The first meeting spent the Board line.")
 
+func test_a_gift_waits_for_pru_to_be_near() -> String:
+	return await Town.new()._on(func(hub: HullabalooHub, _left: Array[String]) -> String:
+		var boards := preload("res://tests/test_goat_boards.gd").new()
+		var who := GameState.local_player_id
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(66, 9.9)
+		boards._go(hub, HOME.pru + Vector2.RIGHT)
+		GameState.harvest_bin = [{"crop_id": "biscuit_reed"}]
+		if GameState.npc_reach_problem("pru", who) != "":
+			return "Could not start a gift by Pru."
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(66, 11.0)
+		if GameState.npc_gift("pru", "biscuit_reed", who) == "" or GameState.harvest_bin.is_empty() or NpcMoods.gifted_today(GameState, "pru", who):
+			return "Pru took the crop from across town."
+		boards._go(hub, TownRounds.pose("pru", GameClock.elapsed_days).at + Vector2.RIGHT)
+		return GameState.npc_gift("pru", "biscuit_reed", who))
+
+
 func test_side_talk_at_the_stops_and_on_the_way() -> String:
 	return await Town.new()._on(_quests)
 

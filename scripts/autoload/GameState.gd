@@ -5995,6 +5995,11 @@ func npc_gift(npc_id: String, item_id: String, player_id: String = "") -> String
 	var who: String = _player(player_id)
 	if who == MANAGER_ID:
 		return "Only players can give gifts."
+	# A town greeting can happen on arrival. Handing something over needs a walker beside them now.
+	if npc_id in Hullabaloo.PEOPLE:
+		var pose: Array = _walkers().moon_poses(Shuttle.HULLABALOO).get(who, [])
+		if pose.size() < 3 or not TownRounds.in_reach(npc_id, Vector2(pose[0], pose[2]), HullabalooHub.NEAR_M + 0.5):
+			return "Walk a little closer."
 	if NpcMoods.gifted_today(self, npc_id, who):
 		return "You have already given a gift today."
 	if not Cooking.recipe(item_id).is_empty():
@@ -14890,7 +14895,7 @@ func tick_npc_rounds(seconds: float) -> void:
 		npc_rounds[id] = NpcRounds.step(state, id, hour, day, seconds, _npc_vehicles, _npc_people, npc_detour(id), prompt)
 
 
-## The farm rovers on the farm and the players on foot there, as (x, z). Riders and
+## The rovers, carts and players on foot on the farm, as (x, z). Riders and
 ## anyone walking a zone or an on-foot area are not in the figures' way.
 func _look_for_npc_obstacles() -> void:
 	_npc_vehicles.clear()
@@ -14901,6 +14906,8 @@ func _look_for_npc_obstacles() -> void:
 		var at: Variant = _rover_pose_now(rover_id)
 		if at is Vector3 and (at as Vector3).is_finite():
 			_npc_vehicles.append(Vector2((at as Vector3).x, (at as Vector3).z))
+	for cart: Dictionary in carts.values():
+		_npc_vehicles.append(GolfCart.flat(cart.at.origin))
 	var out: Variant = _walkers().get("out")
 	if not out is Dictionary:
 		return

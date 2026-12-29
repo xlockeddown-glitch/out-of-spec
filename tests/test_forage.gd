@@ -234,6 +234,50 @@ func test_scavenging_training_matches_the_finds() -> String:
 const World: GDScript = preload("res://tests/test_claim_world.gd")
 
 
+func test_odd_find_follows_the_ground_and_the_game_setting() -> String:
+	var world: World = World.new()
+	var saved := world._saved()
+	var mode := MinigameSettings.mode()
+	GameState.local_player_id = HOST
+	GameState.forage_taken = {}
+	GameState.stone = 0
+	var find: Dictionary = {}
+	for day: int in range(1, 500):
+		if not ForageBar.lucky(GameState.world_seed, day, "stone_0"):
+			continue
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 12)
+		var stone := ZoneDepth.find_in(Forage.current(GameState.world_seed), "stone_0")
+		var dug := GameState.dug.duplicate()
+		dug[Terrain.cell_at(stone.at)] = 1
+		if not GameState.forage_covered(stone.at) and Terrain.height(stone.at, dug) < ForageView._ground(stone.at).y:
+			find = stone
+			break
+	if find.is_empty():
+		world._put_back(saved)
+		return "No odd stone on diggable ground."
+	var view := ForageView.new()
+	GameState.get_tree().root.add_child(view)
+	CoopWalkers.stand(HOST, ForageView._ground(find.at))
+	MinigameSettings.set_mode(MinigameSettings.Mode.STANDARD)
+	var problem := ""
+	if not view._hints.has(find.id) or "quick game" not in view.target().get("verb", ""):
+		problem = "No game at the odd find."
+	else:
+		MinigameSettings.set_mode(MinigameSettings.Mode.OFF)
+		if "game" in view.target().verb:
+			problem = "Games off still offered a game."
+		var hint: MeshInstance3D = view._hints[find.id]
+		var before := hint.position.y
+		GameState.dug[Terrain.cell_at(find.at)] = 1
+		view.refresh()
+		if hint.position.y >= before or not is_equal_approx(hint.position.y, ForageView._ground(find.at).y + 1.45):
+			problem = "The stars stayed above the old ground."
+	view.free()
+	MinigameSettings.set_mode(mode)
+	world._put_back(saved)
+	return problem
+
+
 func test_real_e_and_the_farm_camera() -> String:
 	var world: World = World.new()
 	var saved: Dictionary = world._saved()
@@ -412,8 +456,7 @@ func _beside_others(world: World, farm: Node, find: Dictionary) -> String:
 	return why
 
 
-## With a full pack a find on its own still shows its prompt and E gives the no-room line; it gives
-## way as soon as a person wants E.
+## A full stack leaves the prompt free for another find or a person.
 func _full_pack(world: World, farm: Node, view: ForageView, me: Vector2, figure: Node3D, home: Vector3, shown: bool) -> String:
 	var saved: Dictionary = GameState.walk_collectibles.duplicate()
 	await world._stand(me)

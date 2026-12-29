@@ -257,6 +257,31 @@ func test_sweep_rim_and_lift() -> String:
 	bar.step(1.5, Vector2.ZERO, false)
 	return "" if bar.picture.size() == 6 and bar.level and bar.puffs == 0 and bar.result() == 1000 and bar.finished else "Rare lift missed."
 
+func test_games_off_hides_the_hold_on_mastered_sand() -> String:
+	var world := preload("res://tests/test_claim_world.gd").new()
+	var saved := world._saved()
+	var mode := MinigameSettings.mode()
+	GameState.local_player_id = ME
+	CoopWalkers.in_area.clear()
+	GameState.old_shapes = {}
+	GameState.give_skill_xp("archaeology", GameState.xp_for_level(40), ME)
+	var view := OldShapesView.new()
+	GameState.get_tree().root.add_child(view)
+	MinigameSettings.set_mode(MinigameSettings.Mode.STANDARD)
+	var problem := "No mastered patch."
+	for slot: int in view.left:
+		CoopWalkers.stand(ME, ForageView._ground(view.left[slot]))
+		if view.target().get("mastered", false):
+			MinigameSettings.set_mode(MinigameSettings.Mode.OFF)
+			var prompt := view.target()
+			problem = "Games off still offered a hold." if prompt.mastered or "hold" in prompt.verb else ""
+			break
+	view.free()
+	MinigameSettings.set_mode(mode)
+	world._put_back(saved)
+	return problem
+
+
 func test_patch_bed_and_reload() -> String:
 	var saved := GameState.old_shapes
 	var reduced := GameSettings.reduced_effects()

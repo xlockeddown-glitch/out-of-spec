@@ -195,6 +195,8 @@ func weigh_target(player_pos: Vector3) -> Dictionary:
 			best_dist = sdist
 			best = { "kind": "weigh", "group_id": group_id, "at": spot, "verb": _weigh_verb(group_id) }
 		for entry: Dictionary in g["animals"]:
+			if not entry.visual.visible:
+				continue
 			var node := entry["node"] as Node3D
 			var adist: float = p2.distance_to(Vector2(node.position.x, node.position.z))
 			if adist <= best_dist:

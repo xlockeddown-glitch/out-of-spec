@@ -429,6 +429,18 @@ func test_busy_disables_choices_but_not_goodbye() -> String:
 		return "" if waiting[0] and seen.is_empty() else "Wrong buttons off: %s" % [seen])
 
 
+func test_show_a_page_names_the_fetch_sticker() -> String:
+	return await state._with_state(func() -> String:
+		var who := GameState.local_player_id
+		GameState.player_pets[who] = {"owned": {"hen": "taming"}, "active": "hen", "help": false, "days": {}}
+		GameState.fetch_books[who] = {"pets": {"hen": true}}
+		var entries := ShowAndTell.entries(GameState, who)
+		var name: String = Pets.species("hen").name
+		if entries.get("animals:hen") != name or entries.get("animals:fetch_hen") != name + " (Fetch)":
+			return "The pet and its fetch sticker need separate names."
+		return "")
+
+
 func test_grid_caption_and_tiles() -> String:
 	return await state._with_state(func() -> String:
 		var errors: Array[String] = []

@@ -215,8 +215,8 @@ func _process(delta: float) -> void:
 			if not CoopWalkers.on_farm(who):
 				continue
 			var at := stand.to_local(CoopWalkers.spot(CoopWalkers.out[who]))
-			var turning: bool = CoopWalkers.gathering.get(who, {}).get("find", {}).get("egg") == slot
-			if turning:
+			var find: Dictionary = CoopWalkers.gathering.get(who, {}).get("find", {})
+			if find.get("egg") == slot and find.get("at") == Vector2(stand.position.x, stand.position.z):
 				turned = true
 				angle += 0.55 * sin(_age * 5)
 				goal = at + Vector3.UP * 1.25

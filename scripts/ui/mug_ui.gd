@@ -207,7 +207,7 @@ func _next() -> void:
 	for key: Button in _keys:
 		key.queue_redraw()
 	_title.text = NpcFigure.NAMES[_caller.caller]
-	if _row.calls.size() > 1:
+	if _row.calls.size() > 1 and _mode != MinigameSettings.Mode.OFF:
 		_title.text += "   %d of 2" % (_step + 1)
 	_portrait.show_person(_caller.caller, _title.text)
 	_say(_caller.high if _level >= MugCall.SHARED and _mode != MinigameSettings.Mode.SHARP else _caller.opening)

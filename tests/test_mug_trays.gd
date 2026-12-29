@@ -552,6 +552,8 @@ func _buttons(page: MugUI, mode: int) -> String:
 	page._process(0.1)
 	if mode == 3:
 		_press(page._give, "key")
+		if page._row.calls.size() != 2 or page._title.text != NpcFigure.NAMES[page._caller.caller]:
+			return "A skipped pair still had a call number."
 		return "" if page._thanks and page._picks == 0 else "Off needed a puzzle."
 	if page._heard.size() != int(mode != 2):
 		return "Wrong first clue."
