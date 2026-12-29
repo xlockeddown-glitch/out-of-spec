@@ -291,7 +291,7 @@ static func tend(farm: Node, slot: int, treatment_id: String, player_id: String,
 	return ""
 
 
-static func harvest(farm: Node, slot: int, player_id: String, day: int = -1) -> String:
+static func harvest(farm: Node, slot: int, _player_id: String, day: int = -1) -> String:
 	if day < 0:
 		day = GameClock.get_day_index()
 	var record: Dictionary = tray(farm, slot)
@@ -300,13 +300,14 @@ static func harvest(farm: Node, slot: int, player_id: String, day: int = -1) -> 
 	if not is_ready(record, day):
 		return "Not ready yet."
 	var crop: Dictionary = DataManager.get_record(&"hydro_crops", str(record.get("crop", "")), "crops")
-	if farm.skill_level("hydroponics", player_id) < int(crop.get("min_level", 1)):
-		return "Requires Hydroponics %d." % int(crop.min_level)
 	farm.hydro_trays.erase(str(slot))
 	if not crop.is_empty():
 		var item: String = crop.item
 		farm.walk_collectibles[item] = int(farm.walk_collectibles.get(item, 0)) + int(crop.yield) + (yield_bonus(record) if is_spice(crop) else 0)
-		farm._award_xp(crop.source, player_id)
+		# Anyone can clear a ripe tray. Only a planter the farm still knows earns XP.
+		var planter: String = record.get("player", "")
+		if planter == farm.HOST_PLAYER_ID or planter in farm.guest_ids.values():
+			farm._award_xp(crop.source, planter)
 	farm.hydro_changed.emit()
 	return ""
 

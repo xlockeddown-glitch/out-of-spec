@@ -350,7 +350,8 @@ static func note_job(farm: Node, job: Dictionary, result: Dictionary) -> void:
 	item.resolution = float(spec.resolution)
 	item.standard_sensitivity = float(spec.standard_sensitivity)
 	var u_op: float = item.mpe * DataManager.get_number(farm.DRIFT_TABLE, "calibration_uncertainty/operator_fraction_of_mpe", 0.0)
-	var limit: float = CalUncertainty.budget(item, farm.get_sensor(result.standard_id), u_op).acceptance_limit
+	var limit: float = CalUncertainty.budget(item, farm.get_sensor(result.standard_id), u_op, 0.0,
+		farm.certificates.get(result.standard_id, {})).acceptance_limit
 	var found: float = snappedf(farm.rng.randfn(0.0, num("SPREAD")) * item.mpe, item.resolution)
 	var raw: String = str(spec.unit)
 	result["sticker"] = SOURCE

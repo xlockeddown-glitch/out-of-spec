@@ -5,6 +5,7 @@ extends "res://tests/coop_farm.gd"
 const HOST: String = GameState.HOST_PLAYER_ID
 const OTHER: String = "player_2"
 const SEED: int = 326326
+const StateHelper: GDScript = preload("res://tests/test_planboard_kestrel_ui.gd")
 
 
 func _farm() -> GameStateScript:
@@ -599,6 +600,25 @@ func test_a_fishing_level_behind_the_bag_reprices_the_old_order() -> String:
 		break
 	_put_back(held)
 	return problem
+
+
+func test_a_landing_without_a_level_refreshes_the_open_bag() -> String:
+	return await StateHelper.new()._with_state(func() -> String:
+		var me: String = GameState.local_player_id
+		GameState.fish_bags = {}
+		GameState.fish_market = {}
+		GameState.player_skill_xp[me] = {"fishing": GameState.xp_for_level(99)}
+		var ui := FishingUI.open_bag((Engine.get_main_loop() as SceneTree).root)
+		var bite: Dictionary = {"ok": true, "spot": "farm_tank", "species": "tilapia"}
+		var got: Dictionary = Fishing.reel(GameState, me, bite, 500)
+		var id: String = "f%d" % GameState.fish_next_id
+		await _frames(1)
+		var shown: String = ui._sellers[id].text if ui._sellers.has(id) else ""
+		ui.free()
+		var sale: Dictionary = Fishing.sell(GameState, me, "tilapia", id, 1)
+		if not got.ok or not sale.ok or shown != "SELL  %s CR" % SP811.integer(sale.credits):
+			return "The open bag showed '%s' for the new catch: %s" % [shown, sale]
+		return "")
 
 
 func test_new_prices_leave_the_pad_where_it_was() -> String:

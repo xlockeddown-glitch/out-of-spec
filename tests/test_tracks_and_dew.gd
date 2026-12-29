@@ -102,14 +102,30 @@ func test_covered_prints_stay_passed_without_pay() -> String:
 		return "")
 
 
+func _ring(farm: GameStateScript, at: Vector2, kind: String) -> void:
+	var cell := Terrain.cell_at(at)
+	for x: int in range(-2, 3):
+		for z: int in range(-2, 3):
+			if maxi(absi(x), absi(z)) == 2:
+				farm.structures[cell + Vector2i(x, z)] = {"kind": kind, "rot": 0}
+
+
+func test_a_ring_of_paths_leaves_the_print_open() -> String:
+	return Ground.new()._with_farm(func(farm: GameStateScript, finds: Array[Dictionary]) -> String:
+		var first: Vector2 = ZoneDepth.find_in({"finds": finds}, "print_0").at
+		_ring(farm, first, "path")
+		if Terrain.cell_at(first) in SurveyNails.paths(farm):
+			return "The path ring should still close off nail placement."
+		if Forage.next_track(farm, finds, []) != "print_0":
+			return "The path ring hid the first print."
+		Ground.new()._stand(farm, first)
+		return farm.take_forage("print_0", 3, HOST))
+
+
 func test_a_fenced_in_print_does_not_stop_the_trail() -> String:
 	return Ground.new()._with_farm(func(farm: GameStateScript, finds: Array[Dictionary]) -> String:
 		var first: Vector2 = ZoneDepth.find_in({"finds": finds}, "print_0").at
-		var cell := Terrain.cell_at(first)
-		for x: int in range(-2, 3):
-			for z: int in range(-2, 3):
-				if maxi(absi(x), absi(z)) == 2:
-					farm.structures[cell + Vector2i(x, z)] = {"kind": "fence", "rot": 0}
+		_ring(farm, first, "fence")
 		if Forage.next_track(farm, finds, []) != "print_1":
 			return "The ring of fences stopped the trail."
 		Ground.new()._stand(farm, ZoneDepth.find_in({"finds": finds}, "print_1").at)

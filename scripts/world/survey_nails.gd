@@ -37,7 +37,7 @@ const NOTES: Array[String] = [
 
 static var _fixed: Dictionary[Vector2i, String] = {}
 static var _last: Array = []
-static var _reachable: Dictionary[Vector2i, bool] = {}
+static var _routes: Dictionary = {}
 static var _spots_key: Array = []
 static var _spots: Array[Vector2] = []
 static var _bands_key: Array = []
@@ -60,8 +60,20 @@ static func stage(total: int) -> int:
 
 # Use the farm route sweep, including player-built enclosures. Flood only on changes.
 static func paths(farm: Node) -> Dictionary[Vector2i, bool]:
+	return _paths(farm, false)
+
+
+## A walker can cross a path tile even though a nail or stone cannot go there.
+static func walking_paths(farm: Node) -> Dictionary[Vector2i, bool]:
+	return _paths(farm, true)
+
+
+static func _paths(farm: Node, walking: bool) -> Dictionary[Vector2i, bool]:
 	var key: Array = [farm.world_seed, farm.structures, farm.stone_pieces, farm.dug]
 	if key != _last:
+		_last = key.duplicate(true)
+		_routes.clear()
+	if not _routes.has(walking):
 		if _fixed.is_empty():
 			_fixed = LayoutSweep.fixed_cells()
 		var blocked: Dictionary[Vector2i, String] = _fixed.duplicate()
@@ -71,16 +83,16 @@ static func paths(farm: Node) -> Dictionary[Vector2i, bool]:
 			LayoutSweep._box(blocked, prop.at, Vector2(prop.size.x, prop.size.z) * 0.5, "rock")
 		for origin: Vector2i in farm.structures:
 			var row: Dictionary = farm.structures[origin]
+			if walking and not Structures.blocks(row.kind):
+				continue
 			for cell: Vector2i in Structures.footprint(origin, row.kind, row.get("rot", 0)):
 				blocked[cell] = "building"
 		for cell: Vector2i in farm.stone_pieces.keys() + farm.dug.keys():
 			blocked[cell] = "works"
-		_last = key.duplicate(true)
 		# Start on the approach to the hook. The farm centre can have a shed on it.
-		_reachable = LayoutSweep._reachable(blocked, Terrain.cell_at(POST + Vector2.DOWN * 2))
-		if _reachable.is_empty():
-			_reachable = LayoutSweep._reachable(blocked)
-	return _reachable
+		var reachable := LayoutSweep._reachable(blocked, Terrain.cell_at(POST + Vector2.DOWN * 2))
+		_routes[walking] = LayoutSweep._reachable(blocked) if reachable.is_empty() else reachable
+	return _routes[walking]
 
 
 # Each slot keeps to its own band of the farm's free ground, with BAND_GAP_M between bands, so covering one

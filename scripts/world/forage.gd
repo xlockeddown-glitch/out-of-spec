@@ -230,7 +230,7 @@ static func next_track(farm: Node, finds: Array[Dictionary], taken: Array[String
 static func _can_reach_print(farm: Node, at: Vector2) -> bool:
 	if farm.structures.is_empty() and farm.stone_pieces.is_empty():
 		return true
-	var paths := SurveyNails.paths(farm)
+	var paths := SurveyNails.walking_paths(farm)
 	if Terrain.cell_at(at) in paths:
 		return true
 	var low := Terrain.cell_at(at - Vector2.ONE * REACH_M)

@@ -144,11 +144,7 @@ func _refresh() -> void:
 	var crop_id: String = str(record.get("crop", ""))
 	var crop: Dictionary = DataManager.get_record(&"hydro_crops", crop_id, "crops")
 	var crop_name: String = str(crop.get("display_name", crop_id.capitalize()))
-	var required: int = int(crop.get("min_level", 1))
-	if is_ready and level < required:
-		_status.text = "Harvesting %s needs Hydroponics %d." % [crop_name, required]
-		DomeShell.set_chip(_chip, "LOCKED", DomeShell.CARE)
-	elif not is_ready and slot >= HydroRules.slot_count(level):
+	if not is_ready and slot >= HydroRules.slot_count(level):
 		_status.text = "Opens at Hydroponics %d." % HydroRules.SLOT_LEVELS[slot]
 		DomeShell.set_chip(_chip, "LOCKED", DomeShell.CARE)
 	elif record.is_empty():
@@ -171,7 +167,7 @@ func _refresh() -> void:
 	var is_open: bool = slot < HydroRules.slot_count(level)
 	_plant.disabled = _busy or not is_open or not record.is_empty() or _crops.selected < 0
 	_tend.disabled = _busy or record.is_empty() or is_ready or _treatments.selected < 0
-	_harvest.disabled = _busy or not is_ready or level < required
+	_harvest.disabled = _busy or not is_ready
 	if not _busy:
 		PadPlace.off_grey(_column, _close)
 
