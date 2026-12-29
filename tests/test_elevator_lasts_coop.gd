@@ -114,6 +114,7 @@ func test_two_guests_ask_for_the_last_free_seed_at_once() -> String:
 		CoopSession.players.assign(_net._host_end.players)
 		var price: int = farm.seed_cost(CROP)
 		farm.elevator_state["seeds"] = 1
+		var shown := farm.seed_cost(CROP)
 		var asked: Array = []
 		for end: Node in [guest, other]:
 			var cell := Vector3i(asked.size(), 0, 3)
@@ -121,13 +122,17 @@ func test_two_guests_ask_for_the_last_free_seed_at_once() -> String:
 			farm.tilled_cells[cell] = true
 			farm._set_place(_b._id(end), ZonePresence.FARM, 0)
 			farm.rover_transforms[farm.rover_for(_b._id(end))] = Transform3D(Basis.IDENTITY, Vector3(cell) * Terrain.CELL_M)
-			asked.append(_net._request(end, &"plant_crop", [cell, CROP, 0]))
+			asked.append(_net._request(end, &"plant_crop", [cell, CROP, 0, shown]))
 		if not _net._both(func() -> bool: return asked[0].size() == 1 and asked[1].size() == 1):
 			return "Missing reply."
-		if str(asked[0][0]) != "" or str(asked[1][0]) != "":
-			return "Both should plant: %s." % [asked]
-		if price <= 0 or farm.credits != 500 - price or farm.elevator_state["seeds"] != 0:
-			return "One is free and one pays %d: %d CR, %d seeds." % [price, farm.credits, farm.elevator_state["seeds"]]
+		var replies := [asked[0][0], asked[1][0]]
+		if replies.count("") != 1 or not "The seed price changed. Try again." in replies:
+			return "Only the first free planting should go through: %s." % [asked]
+		if shown != 0 or farm.credits != 500 or farm.elevator_state["seeds"] != 0 or farm.seed_cost(CROP) != price:
+			return "The last free seed should cost nothing and leave the next at full price."
+		for index: int in 2:
+			if farm.plantings.has(Vector3i(index, 0, 3)) != (replies[index] == ""):
+				return "The crops do not match the replies."
 		return "")
 
 

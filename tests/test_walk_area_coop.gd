@@ -254,6 +254,24 @@ func test_the_host_takes_a_ladder_climb_from_reach_but_not_a_teleport() -> Strin
 	return _end_with("")
 
 
+func test_a_guest_can_run_with_last_light_stew() -> String:
+	var mine := _walkers(_host())
+	var area := WalkArea.get_area(MineCrawl.ID)
+	var start := area.cell_to_world(area.spawn_cell)
+	var now := Time.get_ticks_msec()
+	mine.enter_area(GUEST_ID, area.id, [start.x, start.y, start.z, 0.0, 0.0])
+	mine._area_at[GUEST_ID] = now
+	for step: int in range(1, 4):
+		var at := start + Vector3.RIGHT * 7.36 * step * 0.05
+		mine.area_walked(GUEST_ID, [at.x, at.y, at.z, 0.0, 7.36, area.id], now + step * 50)
+		if mine.spot(mine.in_area[GUEST_ID].pose) != at:
+			return _end_with("The host missed a step at full running speed with a meal.")
+	mine.area_walked(GUEST_ID, [start.x, start.y, start.z, 0.0, 7.4, area.id], now + 200)
+	if mine.spot(mine.in_area[GUEST_ID].pose) == start:
+		return _end_with("The host took a step faster than the best meal allows.")
+	return _end_with("")
+
+
 ## The area pose (six values) must not open a way around the farm's own checks.
 func test_farm_ground_and_distance_checks_still_hold() -> String:
 	var host: Node = _host()

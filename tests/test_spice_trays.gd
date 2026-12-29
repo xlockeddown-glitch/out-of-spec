@@ -131,7 +131,7 @@ func _grow_and_cook(who: String) -> String:
 	farm.learn_recipe(who, "vent_curry")
 	for crop: String in ["dust_turnip", "dust_turnip", "bubble_pods"]:
 		farm.harvest_bin.append({ "crop_id": crop, "in_spec": true })
-	var said: String = str(FarmCommands.execute(who, &"hydro_plant", [0, "tray_vent_pepper"]))
+	var said: String = str(FarmCommands.execute(who, &"hydro_plant", [0, "tray_vent_pepper", 1]))
 	if said != "" or not farm.walk_collectibles.is_empty() or farm.credits != 500 - int(_crop("vent_pepper").solution_cost):
 		problems.append("Planting should take the pepper, the seed and the solution: %s %s." % [said, farm.walk_collectibles])
 	if str(HydroRules.tray(farm, 0).get("player", "")) != who:
@@ -174,6 +174,31 @@ func test_a_short_planting_is_refused_and_takes_nothing() -> String:
 			problems.append("%s with %d CR: said '%s' and left %s, %d CR." % [case[0], case[1], said, farm.walk_collectibles, farm.credits])
 	farm.free()
 	return "\n".join(problems)
+
+
+func test_two_trays_cannot_trade_the_last_pepper_for_extra_seed_without_asking() -> String:
+	var farm := _farm()
+	var commands := preload("res://scripts/autoload/FarmCommands.gd").new()
+	commands.state = farm
+	var cache: Array = _cache_items()["vent_pepper"]
+	farm.walk_areas = { cache[0]: { "levers": [], "looted": [cache[1]] } }
+	farm.walk_collectibles = { "vent_pepper": 1, "seed_stock": 4 }
+	farm.player_places[ME] = [ZonePresence.DOME, 0]
+	farm.player_places[GUEST] = [ZonePresence.DOME, 0]
+	var crop := _crop("vent_pepper")
+	var shown := int(HydroRules.needs(farm, crop)[HydroRules.SEED])
+	var problem := ""
+	if commands.execute(ME, &"hydro_plant", [0, crop.id, shown]) != "":
+		problem = "The first tray should take the pepper."
+	elif commands.execute(GUEST, &"hydro_plant", [1, crop.id, shown]) == "" or not HydroRules.tray(farm, 1).is_empty():
+		problem = "The second tray should ask before using extra seed."
+	elif farm.walk_collectibles != { "seed_stock": 3 } or farm.credits != 500 - int(crop.solution_cost):
+		problem = "The refused tray spent seed or credits."
+	elif commands.execute(GUEST, &"hydro_plant", [1, crop.id, shown + HydroRules.REGROW_SEEDS]) != "":
+		problem = "A new press with the extra seed should work."
+	commands.free()
+	farm.free()
+	return problem
 
 
 func test_a_spice_found_once_and_used_up_can_still_be_grown() -> String:

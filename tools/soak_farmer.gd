@@ -386,7 +386,7 @@ func fields() -> void:
 			if not GameState.tilled_cells.has(cell):
 				await act(&"till", [cell])
 			var crop: String = words.ids["crops"][(x * 7 + z * 3 + GameClock.get_day_index()) % (words.ids["crops"] as Array).size()] if money() > KEEP_CR else "dust_turnip"
-			await act(&"plant_crop", [cell, crop, 0])
+			await act(&"plant_crop", [cell, crop, 0, GameState.seed_cost(crop)])
 	await act(&"read_probe")
 	if not GameState.harvest_bin.is_empty():
 		await Late.gift(self, "lin")

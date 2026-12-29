@@ -341,6 +341,30 @@ func _plant_them(gs: FarmScript) -> String:
 	return "" if gs.elevator_state["seeds"] == 0 and writes.is_empty() else "The trunk went below nothing."
 
 
+func test_two_plantings_from_one_free_quote_cannot_take_an_advance() -> String:
+	var gs := _crops_farm()
+	var commands := preload("res://scripts/autoload/FarmCommands.gd").new()
+	commands.state = gs
+	gs.credits = 0
+	gs.elevator_state = _b._books._with("top", ["seeds"], 1)
+	var shown := gs.seed_cost(CROP)
+	var calls := _fronted(gs)
+	var first := _seed_cell(0)
+	var next := _seed_cell(1)
+	gs.tilled_cells[first] = true
+	gs.tilled_cells[next] = true
+	var problem := ""
+	if shown != 0 or commands.execute(HOST, &"plant_crop", [first, CROP, 0, shown]) != "":
+		problem = "The first free seed was refused."
+	elif commands.execute(HOST, &"plant_crop", [next, CROP, 0, shown]) == "" or gs.plantings.has(next) or _fronted(gs) != calls:
+		problem = "The second free press planted or took an advance."
+	elif commands.execute(HOST, &"plant_crop", [next, CROP, 0, gs.seed_cost(CROP)]) != "" or gs.plantings[next].advance != 17:
+		problem = "A fresh press at full price should still let Lin front the seed."
+	commands.free()
+	_crops_done(gs)
+	return problem
+
+
 func test_another_crop_takes_no_seed_and_pays() -> String:
 	var gs: FarmScript = _crops_farm()
 	gs.elevator_state = _b._books._with("top", ["seeds"], 7)

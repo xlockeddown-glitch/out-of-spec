@@ -150,7 +150,7 @@ func test_a_guest_cannot_make_soil_or_ore() -> String:
 		problems.append("Mined a fissure that is not there")
 	if not commands.execute("player_2", &"till", [Vector3i(3, 0, -4)]) or not commands.execute("player_2", &"mine_fissure", [&"FissureH"]):
 		problems.append("Real soil and fissures must work")
-	if commands.execute("player_2", &"plant_crop", [Vector3i(3, 0, -4), "no_such_crop", 0]) == "":
+	if commands.execute("player_2", &"plant_crop", [Vector3i(3, 0, -4), "no_such_crop", 0, 0]) == "":
 		problems.append("Planted a crop that is not in the data")
 	var kinds: Array = [commands.refusal(&"sell_harvest_to_lin", "no"), commands.refusal(&"adjust_setpoint", "no")]
 	if typeof(kinds[0]) != TYPE_INT or kinds[0] != 0 or kinds[1] != -1.0:

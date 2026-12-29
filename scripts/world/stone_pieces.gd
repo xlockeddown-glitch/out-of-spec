@@ -111,6 +111,12 @@ static func problem(cell: Vector2i, kind: int, pieces: Dictionary[Vector2i, int]
 		return "Too steep for a wall."
 	# A rover drives over a channel, so only a wall needs the room.
 	if kind == WALL:
+		var corner := Vector2(cell) * Terrain.CELL_M
+		var end := corner + Vector2.ONE * Terrain.CELL_M
+		for at: Vector2 in walkers:
+			var gap := at.distance_to(at.clamp(corner, end))
+			if gap <= Walker.RADIUS_M or is_equal_approx(gap, Walker.RADIUS_M):
+				return "Someone is standing there."
 		for pose: Transform3D in rovers:
 			if covers(cell, pose):
 				return "The rover is in the way. Back it up."

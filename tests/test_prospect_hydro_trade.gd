@@ -317,8 +317,8 @@ func test_host_commands_refuse_bad_input_and_leave_the_farm_alone() -> String:
 	farm.credits = 50
 	var snapshot: Dictionary = { "trays": farm.hydro_trays.duplicate(true), "log": farm.trade_log.duplicate(true), "credits": farm.credits }
 	var bad: Array = [
-		[&"hydro_plant", ["zero", "hydro_greens"]], [&"hydro_plant", [0, 5]], [&"hydro_plant", [9, "hydro_greens"]],
-		[&"hydro_plant", [-1, "hydro_greens"]], [&"hydro_plant", [0, "no_such_crop"]], [&"hydro_tend", [0, "check_ph"]],
+		[&"hydro_plant", ["zero", "hydro_greens", 0]], [&"hydro_plant", [0, 5, 0]], [&"hydro_plant", [9, "hydro_greens", 0]],
+		[&"hydro_plant", [-1, "hydro_greens", 0]], [&"hydro_plant", [0, "no_such_crop", 0]], [&"hydro_tend", [0, "check_ph"]],
 		[&"hydro_harvest", [0]], [&"hydro_harvest", ["zero"]], [&"trade_buy", ["buy_stone", 0]], [&"trade_buy", ["buy_stone", -4]],
 		[&"trade_sell", ["sell_greens", 100000]], [&"trade_sell", ["sell_greens", "many"]], [&"trade_sell", ["no_line", 1]],
 		[&"trade_buy", ["sell_greens", 1]], [&"trade_barter", ["sell_greens", 1]], [&"trade_sell", ["sell_greens"]],
@@ -331,12 +331,12 @@ func test_host_commands_refuse_bad_input_and_leave_the_farm_alone() -> String:
 	if farm.hydro_trays != snapshot.trays or farm.trade_log != snapshot.log or farm.credits != snapshot.credits or not farm.walk_collectibles.is_empty():
 		problems.append("A refused command changed the farm.")
 	farm.player_places.erase(ME)
-	if str(FarmCommands.execute(ME, &"hydro_plant", [0, "hydro_greens"])) != "Use the hydroponic trays in the dome.":
+	if str(FarmCommands.execute(ME, &"hydro_plant", [0, "hydro_greens", 0])) != "Use the hydroponic trays in the dome.":
 		problems.append("Trays should need the dome.")
 	if str(FarmCommands.execute(ME, &"trade_buy", ["buy_stone", 1])) != "Use the trader in the dome.":
 		problems.append("The trader should need the dome.")
 	farm.player_places[ME] = [ZonePresence.DOME, 0]
-	if str(FarmCommands.execute(ME, &"hydro_plant", [0, "hydro_greens"])) != "" or farm.credits != 46 or HydroRules.tray(farm, 0).is_empty():
+	if str(FarmCommands.execute(ME, &"hydro_plant", [0, "hydro_greens", 0])) != "" or farm.credits != 46 or HydroRules.tray(farm, 0).is_empty():
 		problems.append("A good plant command in the dome should work.")
 	var was_guest: bool = FarmCommands.guest
 	FarmCommands.guest = true
@@ -817,7 +817,7 @@ func test_a_guest_player_earns_xp_and_trade_cap_on_their_own_id() -> String:
 	if int((farm.trade_log.get(other, {}) as Dictionary).get("sell_greens", 0)) != 1 or farm.trade_log.has(ME):
 		problems.append("The daily cap should be counted on the guest.")
 	farm.credits = 20
-	reply = FarmCommands.execute(other, &"hydro_plant", [0, "hydro_greens"])
+	reply = FarmCommands.execute(other, &"hydro_plant", [0, "hydro_greens", 0])
 	if str(reply) != "" or str(HydroRules.tray(farm, 0).get("player", "")) != other:
 		problems.append("The guest's planting should be the guest's own.")
 	FarmCommands.state = previous

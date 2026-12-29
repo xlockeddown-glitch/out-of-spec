@@ -313,6 +313,43 @@ func test_rover_leaving_farm_drops_passengers_on_foot() -> String:
 	return _end("")
 
 
+func test_a_driver_disconnect_drops_the_passenger_clear_of_a_wall() -> String:
+	return _drop_beside(Vector3(31, 0, 31), true)
+
+
+func test_a_driver_disconnect_drops_the_passenger_clear_of_brams_front_post() -> String:
+	# FrontL in the rotated bay frame is at (17.2, 0.1). Approach along the bay.
+	return _drop_beside(Vector3(17.2, 0, 0.1), false)
+
+
+func _drop_beside(blocked: Vector3, wall: bool) -> String:
+	var all := _pair()
+	var host: Node = all[0]
+	var gs: Node = all[2]
+	var walkers: Node = all[4]
+	var rid: String = gs.rover_for("player_2")
+	var slot: int = walkers.passenger_slot("player_1", rid)
+	var turn := Basis.IDENTITY if wall else Basis(Vector3.UP, -PI / 2.0)
+	var middle := blocked - turn * FarmWalkers.seat_spots(slot)[0]
+	middle.y = Terrain.height(GolfCart.flat(middle), gs.dug)
+	gs.park_rover(rid, Transform3D(turn, middle))
+	walkers.stand("player_1", middle - turn.x * 2.0)
+	if walkers.ride("player_1", rid) != "":
+		return _end("The host could not board the guest tractor.")
+	var cell := Terrain.cell_at(GolfCart.flat(blocked))
+	if wall:
+		gs.stone_pieces[cell] = StonePieces.WALL
+	host.player_left.emit("player_2")
+	if not walkers.out.has("player_1"):
+		return _end("The passenger did not get out.")
+	var at: Vector3 = walkers.spot(walkers.out["player_1"])
+	var half := Terrain.CELL_M * 0.5 if wall else 0.3
+	var gap := (GolfCart.flat(at - blocked).abs() - Vector2.ONE * half).max(Vector2.ZERO)
+	if gap.length() < Walker.RADIUS_M or at.distance_to(middle) > WalkersScript.REACH_M:
+		return _end("Dropped at %s beside the obstacle at %s." % [at, blocked])
+	return _end("")
+
+
 func test_disconnecting_passenger_frees_seat() -> String:
 	var all: Array = _pair()
 	var host: Node = all[0]

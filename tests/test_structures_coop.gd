@@ -3,6 +3,7 @@ extends RefCounted
 
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const CommandsScript: GDScript = preload("res://scripts/autoload/FarmCommands.gd")
+const BuildTests := preload("res://tests/test_structures.gd")
 const SEED: int = 424242
 
 
@@ -13,11 +14,13 @@ func _make() -> Node:
 	return gs
 
 
-func _open(gs: Node, far_from: Vector2i = Structures.NO_ORIGIN, kind: String = "fence") -> Vector2i:
+func _open(gs: Node, far_from: Vector2i = Structures.NO_ORIGIN, kind: String = "fence", need_pad: bool = false) -> Vector2i:
 	for x: int in range(-30, 30, 3):
 		for z: int in range(-30, 30, 3):
 			var cell := Vector2i(x, z)
 			if far_from != Structures.NO_ORIGIN and Vector2(cell - far_from).length() * Terrain.CELL_M <= CommandsScript.CELL_REACH_M:
+				continue
+			if need_pad and StonePieces.problem(cell, StonePieces.PAD, gs.stone_pieces, [], gs.dug, gs.world_seed) != "":
 				continue
 			if Structures.problem(cell, kind, 0, gs.structures, gs.stone_pieces, [], gs.dug, gs.world_seed, [], 99) == "":
 				return cell
@@ -44,11 +47,138 @@ func test_a_guest_places_and_takes_down_through_the_host() -> String:
 		problems.append("A guest's fence must be built from the farm's stone.")
 	if commands.execute("player_2", &"place_structure", [Vector3i(cell.x, 0, cell.y), "fence", "no"]) == "":
 		problems.append("A bad rotation type must be refused before the farm.")
-	if commands.execute("player_2", &"remove_structure", [Vector3i(cell.x, 0, cell.y)]) != "" or gs.stone != 5 or not gs.structures.is_empty():
+	if commands.execute("player_2", &"remove_structure", [Vector3i(cell.x, 0, cell.y), Vector3i(cell.x, 0, cell.y), "fence"]) != "" or gs.stone != 5 or not gs.structures.is_empty():
 		problems.append("A guest must take it down for half the stone.")
 	gs.free()
 	commands.free()
 	return "\n".join(problems)
+
+
+func test_take_down_refuses_a_replacement_even_on_the_same_cell() -> String:
+	var commands: Node = CommandsScript.new()
+	var gs := _make()
+	commands.state = gs
+	var farm := BuildTests.BuildMoveFarm.new()
+	var cell := farm._build_cell()
+	var at := Vector3i(cell.x, 0, cell.y)
+	var saved := GameState.structures.duplicate(true)
+	var was_guest := FarmCommands.guest
+	var remote := FarmCommands.remote
+	var press: Array = []
+	GameState.structures.clear()
+	GameState.structures[cell] = { "kind": "shed", "rot": 0 }
+	FarmCommands.guest = true
+	FarmCommands.remote = func(action: StringName, args: Array) -> String:
+		if action == &"remove_structure":
+			press.append_array(args)
+		return ""
+	await farm._build_remove_or_repair(InputEventAction.new())
+	FarmCommands.remote = remote
+	FarmCommands.guest = was_guest
+	GameState.structures = saved
+	farm.free()
+	var problems: PackedStringArray = []
+	for replacement: String in ["fence", "shed"]:
+		gs.structures.clear()
+		var origin := cell if replacement == "fence" else cell + Vector2i.LEFT
+		gs.structures[origin] = { "kind": replacement, "rot": 0 }
+		var before: Dictionary = gs.structures.duplicate(true)
+		var stone: int = gs.stone
+		var money: int = gs.credits
+		var why: String = commands.execute("player_2", &"remove_structure", press)
+		if why != "The building changed. Try again." or gs.structures != before or gs.stone != stone or gs.credits != money:
+			problems.append("A late take-down must leave the new %s and the wallet alone." % replacement)
+	if commands.execute("player_2", &"remove_structure", [at, at + Vector3i.LEFT, "shed"]) != "" or not gs.structures.is_empty():
+		problems.append("A fresh take-down at the edge of the shed should work.")
+	gs.free()
+	commands.free()
+	return "\n".join(problems)
+
+
+func test_a_lost_carry_closes_build_mode_before_place_can_buy_a_fence() -> String:
+	var farm := BuildTests.BuildMoveFarm.new()
+	farm._structures_view = StructuresView.new()
+	farm._hud = BuildTests.BuildHUD.new()
+	var saved := GameState.structures.duplicate(true)
+	var source := Vector2i(-10, -10)
+	var sent: Array[StringName] = []
+	var was_guest := FarmCommands.guest
+	var remote := FarmCommands.remote
+	FarmCommands.guest = true
+	FarmCommands.remote = func(action: StringName, _args: Array) -> String:
+		sent.append(action)
+		return ""
+	var closed := true
+	for preview_first: bool in [true, false]:
+		GameState.structures[source] = { "kind": "fence", "rot": 0 }
+		farm._build_on = true
+		farm._build_carrying = true
+		farm._build_carry = source
+		farm._build_kind = "fence"
+		GameState.structures[source + Vector2i.LEFT] = GameState.structures[source]
+		GameState.structures.erase(source)
+		if preview_first:
+			farm._update_build_preview()
+		if farm._build_on:
+			await farm._build_place()
+		closed = closed and not farm._build_on and not farm._build_carrying
+	GameState.structures = saved
+	FarmCommands.remote = remote
+	FarmCommands.guest = was_guest
+	farm._structures_view.free()
+	farm._hud.free()
+	farm.free()
+	return "" if closed and sent.is_empty() else "The missing fence must cancel the move. Sent %s." % [sent]
+
+
+func test_a_lent_tractor_leaves_farm_walkers_in_the_build_checks() -> String:
+	var gs := _make()
+	var rovers := preload("res://scripts/autoload/CoopRovers.gd").new()
+	var walkers := preload("res://scripts/autoload/CoopWalkers.gd").new()
+	rovers.start(CoopSession, gs)
+	walkers.start(CoopSession, gs, rovers)
+	gs.walkers_node = walkers
+	gs.rovers_node = rovers
+	var clock := GameClock.elapsed_days
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(1, 9.0)
+	var problem := _build_during_trip(gs, walkers)
+	GameClock.elapsed_days = clock
+	walkers.free()
+	rovers.free()
+	gs.free()
+	return problem
+
+
+func _build_during_trip(gs: Node, walkers: Node) -> String:
+	gs.local_player_id = "player_1"
+	for who: String in ["player_1", "player_2", "player_3"]:
+		gs.ensure_player_rover(who)
+	gs.park_rover(gs.ROVER, Transform3D(Basis.IDENTITY, gs.AQUIFER_PAD))
+	var trip: String = gs.move_rover_aquifer(true, "player_1")
+	if trip != "" or not gs.rover_lent:
+		return "Could not drive into the Aquifer. " + trip
+	gs.stone = 20
+	gs.credits = 100
+	gs.give_skill_xp("building", gs.xp_for_level(18), "player_3")
+	var cell := _open(gs, Structures.NO_ORIGIN, "shed", true)
+	if cell == Structures.NO_ORIGIN:
+		return "No site for a shed and a pad."
+	var at := Vector3i(cell.x, 0, cell.y)
+	var middle := (Vector2(cell) + Vector2.ONE * 0.5) * Terrain.CELL_M
+	gs.park_rover(gs.rover_for("player_2"), Transform3D(Basis.IDENTITY, GolfCart.ground(gs, middle + Vector2.LEFT * 4.0)))
+	_park(gs, "player_3", cell + Vector2i.UP * 2)
+	if walkers.get_out("player_2", middle.x, middle.y) != "":
+		return "Could not step out on the building site."
+	for answer: String in [
+		gs.preview_structure(at, "shed", 0, "player_3"),
+		gs.place_structure(at, "shed", 0, "player_3"),
+		gs.place_stone(at, StonePieces.PAD, "player_3"),
+	]:
+		if answer != "Someone is standing there.":
+			return "A walker should stop the shed and pad during a trip. Got '%s'." % answer
+	if gs.stone != 20 or gs.credits != 100 or not gs.structures.is_empty() or not gs.stone_pieces.is_empty():
+		return "A refused build changed the farm."
+	return ""
 
 
 func test_a_guest_move_requires_the_destination_in_reach() -> String:

@@ -133,8 +133,8 @@ const PLAYER_ARGUMENTS: Array[String] = ["player_id", "performed_by"]
 ## start_minigame (MinigameHelper.host_allows).
 const SCORED: Array[StringName] = [&"calibrate_at_bench", &"slot_spool_into_relay", &"service_wheels", &"setup_tractor", &"setup_robot", &"calibrate_ride"]
 
-## Actions done here and not by the farm: they change nothing on it but the sender's XP.
-const DONE_HERE: Array[StringName] = [&"use_walk_aid"]
+## Commands with their own checks or arguments before calling the farm.
+const DONE_HERE: Array[StringName] = [&"use_walk_aid", &"remove_structure", &"plant_crop", &"hydro_plant"]
 
 ## What the game answered a request of the player at this screen, a refusal from it too
 ## (one that never left a guest's screen is not said). For what only listens: the sounds.
@@ -605,6 +605,36 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	if verified_helper != "" and round_counted:
 		MinigameHelper.award_helper_xp(_farm(), player_id, verified_helper, before_xp, MinigameHelper.skills_for_action(action))
 	return result
+
+
+## Keep the cell for reach, even when it was the far end of a building.
+func remove_structure(cell: Vector3i, expected_origin: Vector3i, expected_kind: String, player_id: String) -> String:
+	var farm := _farm()
+	var origin := Structures.find_origin(Vector2i(cell.x, cell.z), farm.structures)
+	if origin == Structures.NO_ORIGIN:
+		return "Nothing is built here."
+	if expected_origin != Vector3i(origin.x, 0, origin.y) or farm.structures[origin].kind != expected_kind:
+		return "The building changed. Try again."
+	return farm.remove_structure(cell, player_id)
+
+
+## The price at the press is only a check. The farm still works out what to take.
+func plant_crop(cell: Vector3i, crop_id: String, offset_steps: int, shown_cost: int, player_id: String) -> String:
+	var farm := _farm()
+	if crop_id == "":
+		crop_id = farm.current_seed()
+	if shown_cost != farm.seed_cost(crop_id):
+		return "The seed price changed. Try again."
+	return farm.plant_crop(cell, crop_id, offset_steps, player_id)
+
+
+## Only the Seed Stock count changes, when the last spice runs out or a new one arrives.
+func hydro_plant(slot: int, crop_id: String, shown_seeds: int, player_id: String) -> String:
+	var farm := _farm()
+	var crop: Dictionary = DataManager.get_record(&"hydro_crops", crop_id, "crops")
+	if shown_seeds != int(HydroRules.needs(farm, crop).get(HydroRules.SEED, 0)):
+		return "The seed count changed. Try again."
+	return farm.hydro_plant(slot, crop_id, player_id)
 
 
 ## Host: a guest used an air station, an air tank or the vent map (WalkAreaXp.aid). The air and the
