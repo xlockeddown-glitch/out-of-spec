@@ -290,8 +290,14 @@ func test_the_hosts_own_skid_moves_the_rover_once_and_a_repeat_on_the_same_cell_
 		_rover_at(gs, found["from"], day)
 		var rate: float = gs.steering.usage_drift_rate
 		var before: float = absf(gs.steering.error)
+		var builds: int = IceSlick.layouts_built
+		var cells := IceSlick.slick_cells(SEED, 1, day)
+		if IceSlick.layouts_built != builds + 1 or cells != IceSlick.slick_cells(SEED, 1, day, IceDepth.layout(SEED, 1, day)):
+			return "A supplied floor must give the same slick cells."
 		if not gs.ice_rolled(HOST, found["from"], found["slick"]):
 			return "The host's roll onto slick ice was not a skid."
+		if IceSlick.layouts_built != builds + 1:
+			return "The slick check built another layout for an existing floor."
 		var once: float = absf(gs.steering.error)
 		if not is_equal_approx(once - before, IceSlick.SKID_WEAR_M * rate):
 			problems.append("The skid wear is %f, not %f." % [once - before, IceSlick.SKID_WEAR_M * rate])

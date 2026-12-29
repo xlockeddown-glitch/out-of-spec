@@ -664,16 +664,23 @@ var pieces: Array[Dictionary] = []
 var _batches: Array[MultiMesh] = []
 var _members: Array[Array] = []
 var _patch_data: Dictionary[int, Color] = {}
+var _stones: Dictionary[Vector2i, int] = {}
 var _poses: Array[Transform3D] = []
 var _by_cell: Dictionary[Vector2i, Array] = {}
 ## Where Nana Bea's pod stands, so no bed grows through it.
 var _pod_cells: Array[Vector2i] = []
 
 
+## Spending or picking up loose stone leaves the map alone.
+func _on_stone_changed() -> void:
+	if _stones != GameState.stone_pieces:
+		_refresh()
+
+
 func _ready() -> void:
 	build(GameState.world_seed)
 	GameState.terrain_changed.connect(_refresh)
-	GameState.stone_changed.connect(_refresh)
+	GameState.stone_changed.connect(_on_stone_changed)
 	GameState.structures_changed.connect(_refresh)
 	GameState.second_changed.connect(_on_second_changed)
 	GameState.world_seed_changed.connect(_rebuild, CONNECT_DEFERRED)
@@ -778,6 +785,8 @@ func build(world_seed: int) -> void:
 
 ## Repack visible instances on edits only. Patches share the same footprint index.
 func _refresh() -> void:
+	if _stones != GameState.stone_pieces:
+		_stones = GameState.stone_pieces.duplicate()
 	var hidden: Dictionary[int, bool] = {}
 	for edits: Dictionary in [GameState.dug, GameState.stone_pieces, Structures.Lots.cells(), GameState.Castles.clearing(), GameState.Shoes.clearing()]:
 		for cell: Vector2i in edits:

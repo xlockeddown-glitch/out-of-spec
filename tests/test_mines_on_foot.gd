@@ -108,6 +108,18 @@ func _edge(at: Vector3, action: StringName, args: Array, who: String = HOST) -> 
 	return "" if reason == "" else "%s refused at 4 meters. %s" % [action, reason]
 
 
+func test_repeated_exit_checks_build_no_more_grids() -> String:
+	var expected := TunnelRock.at_in(ZoneDepth._blank(), ZoneDepth.UP_CELL)
+	var edge := expected + Vector3.RIGHT * ZoneDepth.REACH_M
+	if ZoneDepth.ascent_position() != expected:
+		return "The way up moved."
+	var before: int = ZoneDepth.blank_grids
+	for i: int in 10:
+		if ZoneDepth.ascent_position() != expected or not ZoneDepth.near_ascent(edge) or ZoneDepth.near_ascent(edge + Vector3.RIGHT):
+			return "The exit must keep its reach."
+	return "" if ZoneDepth.blank_grids == before else "Looking for the exit built another blank grid."
+
+
 func test_hatches_lift_and_tomorrow_move_both_walkers() -> String:
 	_start()
 	farm.walk_tubes(HOST)

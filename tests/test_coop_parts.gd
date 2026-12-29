@@ -193,6 +193,34 @@ func _of(part: PackedByteArray, log: String) -> Variant:
 	return data["grown"].get(log, data["fields"].get(log))
 
 
+class CountingFarm extends "res://scripts/autoload/GameState.gd":
+	var shortened: Array[int] = []
+
+	func _shorten_audit(report: Dictionary) -> void:
+		shortened.append(report["day"])
+		super(report)
+
+
+func test_appending_an_audit_shortens_only_the_one_aging_out() -> String:
+	var farm := CountingFarm.new()
+	farm._set_up_farm(909)
+	for day: int in range(1, 11):
+		farm.audit_log.append({"day": day, "passed": true, "lines": [], "interlocks": [], "tire_check": {}})
+	# Older saves can still arrive with every report whole.
+	farm.shorten_old_audits()
+	var problem: String = ""
+	if farm.shortened.size() != 8 or farm.audit_log[0] != {"day": 1, "passed": true}:
+		problem = "Loading must still shorten all old reports."
+	farm.shortened.clear()
+	farm._run_audit(11)
+	if farm.shortened != [9] or farm.audit_log[8] != {"day": 9, "passed": true}:
+		problem = "Appending day 11 shortened %s." % [farm.shortened]
+	if not farm.audit_log[-2].has("lines") or not farm.audit_log[-1].has("lines"):
+		problem = "The two newest reports need their lines."
+	farm.free()
+	return problem
+
+
 func test_a_log_sends_its_new_rows_alone_unless_an_old_one_changed() -> String:
 	var helper: RefCounted = FarmTests.new()
 	return helper._as_guest(func(host: Node, _guest: Node, _bytes: PackedByteArray) -> String:

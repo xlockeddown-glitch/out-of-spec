@@ -30,6 +30,7 @@ var _ground: TerrainGround
 var _cuts: Image
 var _mask: ImageTexture
 
+var _stones: Dictionary[Vector2i, int] = {}
 var _dug: Dictionary[Vector2i, int] = {}
 var _lines: Array[Array] = []
 
@@ -330,11 +331,19 @@ func _coverage_mask() -> Image:
 
 
 func _update_mask() -> void:
+	if _stones != GameState.stone_pieces:
+		_stones = GameState.stone_pieces.duplicate()
 	var image: Image = _coverage_mask()
 	if _mask == null:
 		_mask = ImageTexture.create_from_image(image)
 	else:
 		_mask.update(image)
+
+
+## Spending or picking up loose stone leaves the map alone.
+func _on_stone_changed() -> void:
+	if _stones != GameState.stone_pieces:
+		_update_mask()
 
 
 func _ready() -> void:
@@ -354,7 +363,7 @@ func _ready() -> void:
 	if material is ShaderMaterial:
 		_build_field(material)
 		GameState.structures_changed.connect(_update_mask)
-		GameState.stone_changed.connect(_update_mask)
+		GameState.stone_changed.connect(_on_stone_changed)
 		GameState.farm_loaded.connect(_update_mask)
 	else:
 		for i: int in _lines.size():

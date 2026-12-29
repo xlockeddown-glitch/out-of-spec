@@ -207,6 +207,7 @@ static func spin(at: Vector2i, world_seed: int = GameState.world_seed) -> int:
 	return _layout(world_seed).spin.get(at, ROCK_QUARTER_TURNS.get(rocks(world_seed).get(at, Rock.BUTTE), 0))
 
 
+const KEPT_SEEDS: int = 4
 static var _layouts: Dictionary[int, Dictionary] = {}
 
 
@@ -278,6 +279,8 @@ static func _layout(world_seed: int) -> Dictionary:
 	spins.make_read_only()
 	var result: Dictionary = {"rocks": placed, "spin": spins}
 	result.make_read_only()
+	if _layouts.size() >= KEPT_SEEDS:
+		_layouts.erase(_layouts.keys()[0])
 	_layouts[world_seed] = result
 	return result
 

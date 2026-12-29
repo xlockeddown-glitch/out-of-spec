@@ -22,6 +22,8 @@ const PIT_SIDES := 18
 const PIT_FORM: Array[Vector4] = [Vector4(0.02, 0.006, 0.0, 0.10), Vector4(0.50, 0.007, -0.25, 0.10), Vector4(0.78, 0.013, -0.75, 0.38),
 	Vector4(0.98, 0.016, -0.10, 0.85), Vector4(1.18, 0.012, 0.30, 0.62), Vector4(1.60, -0.04, 0.20, 0.46)]
 static var _worn: Dictionary[ArrayMesh, ArrayMesh] = {}
+# The four rocks turn with the five possible hold offsets.
+static var _pit_meshes: Dictionary[ArrayMesh, Dictionary] = {}
 ## The committed ore chunk (10 x 8 x 10 voxels) and its voxel size: about 0.8 m across.
 const ORE_CHUNK_PATH: String = "res://assets/voxels/zone_belt_ore_chunk.glb"
 const ORE_CHUNK_VOXEL_M: float = 0.08
@@ -220,7 +222,10 @@ static func rock_for(at: Vector3, index: int) -> Node3D:
 	# Turned back by the rock's yaw: the pits keep clear of the grip and the beacons, which do not turn with it.
 	var pits := MeshInstance3D.new()
 	pits.name = "Pits"
-	pits.mesh = _pits(plain, rock.basis)
+	var turns: Dictionary = _pit_meshes.get_or_add(plain, {})
+	if not turns.has(rock.basis):
+		turns[rock.basis] = _pits(plain, rock.basis)
+	pits.mesh = turns[rock.basis]
 	pits.rotation.y = -rock.rotation.y
 	pits.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	rock.add_child(pits)

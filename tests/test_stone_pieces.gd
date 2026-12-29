@@ -281,6 +281,49 @@ func test_a_guest_is_shown_the_stone_and_the_pieces() -> String:
 	return "" if "stone" in shown and "stone_pieces" in shown else "FarmSync must show both to a guest."
 
 
+func test_only_changed_ground_and_channel_edges_replace_pieces() -> String:
+	var cells := _cells(3)
+	var wall: Vector2i = cells[0]
+	var channel: Vector2i = cells[1]
+	var pad: Vector2i = cells[2]
+	var pieces := GameState.stone_pieces
+	var dug := GameState.dug
+	var levels := Terrain.level_points
+	GameState.stone_pieces = {wall: StonePieces.WALL, channel: StonePieces.CHANNEL, pad: StonePieces.PAD}
+	GameState.dug = {}
+	Terrain.use_pads([pad], GameState.dug)
+	var view := StonePiecesView.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(view)
+	var body: int = view._pieces[wall].get_instance_id()
+	var slab: int = view._pieces[pad].get_instance_id()
+	var original := view._pieces[channel] as MeshInstance3D
+	var vertices: PackedVector3Array = original.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var problem: String = ""
+	GameState.dug[channel] = 1
+	GameState.terrain_changed.emit()
+	var lower := view._pieces[channel] as MeshInstance3D
+	if lower == original or lower.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] == vertices:
+		problem = "The channel did not follow the lowered ground."
+	GameState.dug.clear()
+	GameState.terrain_changed.emit()
+	var filled := view._pieces[channel] as MeshInstance3D
+	if filled == lower or filled.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] != vertices:
+		problem = "Filling did not restore the channel."
+	GameState.stone_pieces[channel + Vector2i.RIGHT] = StonePieces.CHANNEL
+	GameState.stone_changed.emit()
+	var joined := view._pieces[channel] as MeshInstance3D
+	var joined_vertices: PackedVector3Array = joined.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	if joined_vertices.size() >= vertices.size():
+		problem = "Joined channels kept their shared lip."
+	if view._pieces[wall].get_instance_id() != body or view._pieces[pad].get_instance_id() != slab:
+		problem = "An edit replaced a distant wall or pad."
+	view.free()
+	GameState.stone_pieces = pieces
+	GameState.dug = dug
+	Terrain.level_points = levels
+	return problem
+
+
 func test_a_wall_stops_rovers_and_not_the_uplink() -> String:
 	var cell: Vector2i = _cells(1)[0]
 	var box: AABB = StonePieces.wall_box(cell, GameState.dug)

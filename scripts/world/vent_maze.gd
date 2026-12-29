@@ -29,6 +29,7 @@ const WARN_S: float = 1.5
 const BLAST_START: float = 0.45
 const BLAST_END: float = 0.70
 
+const KEPT_SEEDS: int = 4
 static var _areas: Dictionary = {}
 
 
@@ -47,6 +48,8 @@ static func for_seed(seed_value: int) -> WalkArea:
 		var fault: String = area.problem()
 		if fault != "":
 			push_error("VentMaze seed %d: %s" % [seed_value, fault])
+		if _areas.size() >= KEPT_SEEDS:
+			_areas.erase(_areas.keys()[0])
 		_areas[seed_value] = area
 	return _areas[seed_value]
 

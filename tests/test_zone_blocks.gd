@@ -79,6 +79,24 @@ func test_an_olympus_breakdown_block_is_voxel_with_the_same_collider() -> String
 	return result
 
 
+func test_claim_pits_are_shared_only_for_the_same_rock_and_turn() -> String:
+	var seen: Array[Mesh] = []
+	for pair: Array in [[0, 0], [2, 0], [0, 1], [0, 0]]:
+		var at := Vector3(pair[0], 0, 0)
+		var rock := BeltClaim.rock_for(at, pair[1])
+		var pits := rock.get_node("Pits") as MeshInstance3D
+		var plain := BeltLook.asteroid(roundi(at.x * 10.0) + pair[1] * 31, BeltClaim.ROCK_SIZE, BeltClaim.rock_tones())
+		var expected := BeltClaim._pits(plain, rock.basis)
+		var points: PackedVector3Array = pits.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		seen.append(pits.mesh)
+		rock.free()
+		if points != expected.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			return "Cached pits moved off the stone."
+	if seen.count(seen[0]) != 2 or seen[0] != seen[3] or seen[1] == seen[2]:
+		return "A return visit needs the same pits, a different stone or turn its own."
+	return ""
+
+
 func test_the_claim_rock_and_targets_are_voxel_and_fill_their_click_boxes() -> String:
 	var rock: Node3D = BeltClaim.rock_for(Vector3(4, 0, 0), 1)
 	var rock2: Node3D = BeltClaim.rock_for(Vector3(4, 0, 0), 1)

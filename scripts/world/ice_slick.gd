@@ -72,15 +72,20 @@ static func touches(keep: Array[Vector2i], cell: Vector2i) -> bool:
 	return false
 
 
+static var layouts_built: int = 0
+
+
 ## Today's slick cells at `depth` (only the Ice Caves' depth 1 has any), in reading order.
 ## Picked from the layout's own hash, so the same seed and day always give the same cells.
-static func slick_cells(world_seed: int, depth: int, day: int) -> Array[Vector2i]:
+static func slick_cells(world_seed: int, depth: int, day: int, today: Dictionary = {}) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	if depth != ZoneDepth.DEPTH:
 		return out
-	var today: Dictionary = IceDepth.layout(world_seed, depth, day)
 	if today.is_empty():
-		return out
+		layouts_built += 1
+		today = IceDepth.layout(world_seed, depth, day)
+		if today.is_empty():
+			return out
 	var grid: PackedStringArray = today["grid"]
 	var keep: Array[Vector2i] = protected_cells(today)
 	var base: int = ZoneDepth.stream(world_seed, IceDepth.ZONE, depth, day)

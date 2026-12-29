@@ -9546,7 +9546,8 @@ func _run_audit(day: int) -> void:
 	if lab_gate_open(Cosmetics.GATE_GOLD_BORDER):
 		report["gold_border"] = true
 	audit_log.append(report)
-	shorten_old_audits()
+	if audit_log.size() > WHOLE_AUDITS:
+		_shorten_audit(audit_log[-WHOLE_AUDITS - 1])
 	audit_completed.emit(report)
 
 
@@ -9560,8 +9561,12 @@ const AUDIT_DAY_ONLY: Array[String] = ["lines", "interlocks", "tire_check"]
 ## with its day, verdict and total: they are counted, and hang on the certificate wall.
 func shorten_old_audits() -> void:
 	for i: int in audit_log.size() - WHOLE_AUDITS:
-		for key: String in AUDIT_DAY_ONLY:
-			audit_log[i].erase(key)
+		_shorten_audit(audit_log[i])
+
+
+func _shorten_audit(report: Dictionary) -> void:
+	for key: String in AUDIT_DAY_ONLY:
+		report.erase(key)
 
 
 ## True once AUD-1T's own tire gauge has been calibrated: the quest aud1t_gauge is done
@@ -16722,7 +16727,7 @@ func ice_rolled(player_id: String, from: Vector2i, to: Vector2i, heading: Basis 
 	if has_ice_studs or dir == Vector2i.ZERO or not _skid_last.is_empty():
 		return false
 	var today: Dictionary = IceDepth.layout(world_seed, rover_depth, day)
-	if today.is_empty() or not IceSlick.is_slick(IceSlick.slick_cells(world_seed, rover_depth, day), to):
+	if today.is_empty() or not IceSlick.is_slick(IceSlick.slick_cells(world_seed, rover_depth, day, today), to):
 		return false
 	var finds: Array = []
 	for find: Dictionary in today["finds"]:

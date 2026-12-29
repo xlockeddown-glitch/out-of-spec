@@ -414,6 +414,19 @@ func test_seed_zero_keeps_off_the_roads_and_keeps_its_spins() -> String:
 	return "" if moved >= 1 else "Seed 0 lost the historical shift at (3, 65)."
 
 
+func test_only_a_few_hill_layouts_stay_between_farms() -> String:
+	var first := HillDressing._layout(909)
+	for world_seed: int in range(910, 920):
+		HillDressing.rocks(world_seed)
+	var recent := HillDressing._layout(918)
+	if HillDressing._layouts.size() != 4 or HillDressing._layouts.has(909):
+		return "Old farm layouts were kept."
+	if not is_same(recent, HillDressing._layout(918)):
+		return "A recent layout was built twice."
+	var again := HillDressing._layout(909)
+	return "" if first == again and not is_same(first, again) else "The rocks or turns changed after eviction."
+
+
 func test_the_ring_caches_are_read_only_and_reload_clears_them() -> String:
 	if not HillDressing.rocks(7).is_read_only():
 		return "rocks() hands out a cache anyone may edit."
