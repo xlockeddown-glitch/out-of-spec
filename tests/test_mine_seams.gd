@@ -150,3 +150,97 @@ func _fits(layout: Dictionary, cell: Vector2i, ban: Dictionary, keep_clear: Arra
 	var horizontal: String = grid[cell.y][cell.x - 1] + grid[cell.y][cell.x + 1]
 	var vertical: String = grid[cell.y - 1][cell.x] + grid[cell.y + 1][cell.x]
 	return horizontal != "##" and vertical != "##" and horizontal + vertical != "...."
+
+
+func _toward_camera() -> Vector3:
+	var camera := IsoCamera.new()
+	camera.rotation_degrees = Vector3(camera.pitch_deg, camera.yaw_deg, 0)
+	var toward := camera.basis.z
+	camera.free()
+	return toward
+
+
+func test_south_wall_at_the_landing_leaves_the_quartz_visible() -> String:
+	var zone := ZoneDepth.local_zone
+	var depth := ZoneDepth.local_depth
+	var layout := ZoneDepth.local_layout
+	ZoneDepth.set_local(2, MinePlans.build(MinePlans.PLANS[4], 0, 2), MineDepth.ZONE)
+	var rock := MineRock.new()
+	rock._build_blocks()
+	var marker := Node3D.new()
+	var cell := Vector2i(15, 14)
+	marker.position = TunnelRock.at(cell)
+	ColonyMine._set_against_rock(marker, cell)
+	var toward := _toward_camera()
+	rock.show_seam(marker, toward)
+	var blocks := rock.get_node("Blocks") as MultiMeshInstance3D
+	var poses: Array[Transform3D] = blocks.get_meta(&"blocks")
+	var faces := blocks.multimesh.mesh.get_faces()
+	var seen := false
+	var problem := ""
+	for pose: Transform3D in poses:
+		if TunnelRock.cell_of(pose.origin) != Vector2i(15, 15):
+			continue
+		seen = true
+		var from := marker.position + Vector3.UP * 0.3
+		for i: int in range(0, faces.size(), 3):
+			if Geometry3D.ray_intersects_triangle(from, toward, pose * faces[i], pose * faces[i + 1], pose * faces[i + 2]) != null:
+				problem = "The landing wall covers the quartz."
+	if not seen or not marker.position.is_equal_approx(Vector3(10.5, 0, 11.55)):
+		problem = "Missing the south wall or its seam."
+	rock.free()
+	marker.free()
+	ZoneDepth.set_local(depth, layout, zone)
+	return problem
+
+
+func test_the_fixed_camera_sees_through_scatter() -> String:
+	var zone := ZoneDepth.local_zone
+	var depth := ZoneDepth.local_depth
+	var layout := ZoneDepth.local_layout
+	var toward := _toward_camera()
+	for place: String in [MineDepth.ZONE, ZoneDepth.ZONE]:
+		for world: int in 20:
+			for level: int in range(1, ZoneDepth.max_depth_of(place) + 1):
+				var why := _sightline(place, world, level, 1 + world % 5, toward)
+				if why != "":
+					ZoneDepth.set_local(depth, layout, zone)
+					return "%s %d/%d: %s" % [place, world, level, why]
+	ZoneDepth.set_local(depth, layout, zone)
+	return ""
+
+
+func _sightline(zone: String, world: int, depth: int, day: int, toward: Vector3) -> String:
+	var layout := ZoneScatter._plain_layout(zone, depth, world, day)
+	ZoneDepth.set_local(depth, layout, zone)
+	var seams := HandMining.zone_seams(zone, world, depth, day)
+	var before := seams.duplicate(true)
+	var list := ZoneScatter.zone_props(zone, depth, world, day, layout)
+	var kept := ColonyMine.scatter_by_seams(list, seams, toward)
+	var drawing := ZoneScatter.build_scatter(null, kept)
+	var finds := ZoneDepthProps.new()
+	finds.build_finds({"finds": seams}, [])
+	var problem := ""
+	for seam: Dictionary in seams:
+		var marker := finds.find_node(seam.id)
+		if zone == MineDepth.ZONE:
+			ColonyMine._set_against_rock(marker, seam.cell)
+		var specimen := marker.get_node("Specimen") as MeshInstance3D
+		var middle := marker.transform * specimen.transform * specimen.mesh.get_aabb().get_center()
+		for prop: Dictionary in kept:
+			if Rect2i(seam.cell, Vector2i(2, 2)).has_point(prop.cell):
+				problem = "Scatter in front of " + str(seam.id)
+			var part := drawing.get_node(NodePath(str(prop.kind))) as MultiMeshInstance3D
+			# Use the pose sent to the renderer. Headless readback loses it.
+			var pose := ZoneScatter.transform_of(prop) * ZoneScatter.model_fit(prop.kind)
+			var box: AABB = pose * part.multimesh.mesh.get_aabb()
+			if box.grow(0.25).intersects_ray(middle, toward) == null:
+				continue
+			for surface: int in part.multimesh.mesh.get_surface_count():
+				for vertex: Vector3 in part.multimesh.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
+					var delta: Vector3 = pose * vertex - middle
+					if delta.dot(toward) > 0 and delta.cross(toward).length() < 0.25:
+						problem = "%s covers %s" % [prop.kind, seam.id]
+	finds.free()
+	drawing.free()
+	return problem if seams == before else "Drawing changed the seam picks or ids."
