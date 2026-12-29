@@ -10,6 +10,19 @@ const LANDING := AABB(Vector3(-1.2, 0, -4), Vector3(2.4, 3, 0.5))
 const STEPS := AABB(Vector3(-6.8, 0, 0.4), Vector3(0.5, 2.1, 1.2))
 
 
+## RoundKit applies the frame directly to normals. Check each shape while
+## drawing, before the next frame replaces this one.
+class FrameCheck extends RoundKit:
+	var skewed: bool = false
+
+	func _faces(at: PackedVector3Array, soft: PackedVector3Array, wide: int, across: int,
+			tints: Array[Color], kind: int, turned: bool, by_column: bool, sharp: bool) -> void:
+		var scale: Vector3 = frame.basis.get_scale()
+		if not scale.is_equal_approx(Vector3.ONE * scale.x):
+			skewed = true
+		super._faces(at, soft, wide, across, tints, kind, turned, by_column, sharp)
+
+
 ## The guest must have the host's book before the room's very first update.
 class Visit extends "res://tests/test_elevator_ui.gd":
 	var after_tea: Dictionary = {}
@@ -76,8 +89,10 @@ func test_one_shared_mesh_on_two_visits() -> String:
 	if seen.size() != 2 or seen[0] != seen[1]:
 		return "The top room did not reuse its mesh."
 	# A cache hit alone would hide a random change in the drawing.
-	var fresh := RoundKit.new()
+	var fresh := FrameCheck.new()
 	ElevatorTopArt._draw(fresh)
+	if fresh.skewed:
+		return "An uneven frame skews the top room normals."
 	var again: ArrayMesh = fresh.mesh()
 	if again == null or again.get_surface_count() != 1 \
 			or seen[0].surface_get_arrays(0) != again.surface_get_arrays(0):
@@ -118,8 +133,7 @@ func _check_art(scene: WalkAreaScene, art: MeshInstance3D) -> String:
 	why = _contact(things, faces)
 	if why != "":
 		return why
-	# Only the covers on the original hardware may touch the operator.
-	# Match them once, so even a second copy in the room gets checked.
+	# Match the original hardware covers once, so even a second copy gets checked.
 	var kit := RoundKit.new()
 	ElevatorTopArt._covers(kit)
 	var covers: PackedVector3Array = art.global_transform * kit.mesh().get_faces()
@@ -129,7 +143,7 @@ func _check_art(scene: WalkAreaScene, art: MeshInstance3D) -> String:
 	if why != "":
 		return why
 	# A stray face at boot height must fail even if the drawing is unchanged.
-	var low := PackedVector3Array([Vector3(3, 0.1, -3.9), Vector3(3.1, 0.1, -3.9), Vector3(3, 0.15, -3.9)])
+	var low := PackedVector3Array([Vector3(3, 0.1, -3.98), Vector3(3.1, 0.1, -3.98), Vector3(3, 0.15, -3.969)])
 	if _walker_clearance(scene, low) == "":
 		return "Missed a low fitting by the operator's boots."
 	return _clearance(scene, faces)
@@ -155,6 +169,10 @@ func _walker_clearance(scene: WalkAreaScene, faces: PackedVector3Array) -> Strin
 	var walkable := INSIDE.grow(-Walker.RADIUS_M)
 	for i: int in range(0, faces.size(), 3):
 		var bounds := AABB(faces[i], Vector3.ZERO).expand(faces[i + 1]).expand(faces[i + 2])
+		# The boots already reach through the plaster. Treat only the first
+		# 3 cm of the back wall as its finish, and only for whole triangles.
+		if bounds.end.z <= INSIDE.position.z + 0.03:
+			continue
 		for part: AABB in parts:
 			if bounds.position.y >= part.end.y or bounds.end.y <= part.position.y:
 				continue
@@ -200,22 +218,44 @@ func _contact(things: ElevatorFloorProps, faces: PackedVector3Array) -> String:
 	for id: String in ["sunrise_window", "bed"]:
 		var body: MeshInstance3D = things.piece(id).parts["body"]
 		var support: PackedVector3Array = body.global_transform * body.mesh.get_faces()
+		if id == "sunrise_window":
+			# Above the rail and its end knobs, the arch is the frontmost wood.
+			var arch: float = -INF
+			for point: Vector3 in support:
+				if point.y > 2.04:
+					arch = maxf(arch, point.x)
+			if not is_finite(arch):
+				return "Missing sunrise arch."
+			for point: Vector3 in faces:
+				if point.y > 2.0 and absf(point.z + 0.16) < 0.22 and point.x <= arch:
+					return "The window flower cuts into the arch at %s." % point
 		for i: int in (5 if id == "bed" else 1):
 			# Just off center so the ray misses the seam between triangles.
-			var at := Vector3(4.003, 0, -0.958 + i * 0.07) if id == "bed" else Vector3(-6.709, 0, -0.158)
+			var stripe: float = body.global_position.z - 0.08 + i * 0.125 + 0.063
+			var at := Vector3(4.003, 0, stripe + 0.002) if id == "bed" else Vector3(-6.709, 0, -0.158)
 			var bottom: float = rays._gap(faces, at, Vector3.UP)
 			var top: float = ElevatorRoom.WALL_M - rays._gap(support, at + Vector3.UP * ElevatorRoom.WALL_M, Vector3.DOWN)
 			var depth: float = 0.028 if id == "bed" else 0.0025
 			if bottom > top or absf(top - bottom - depth) > 0.003:
 				return "Art at %s sits at %.4f m on %s at %.4f m." % [at, bottom, id, top]
+			if id == "bed":
+				# Each roll fills its stripe but leaves a gap at the next seam.
+				for offset: float in [-0.06, 0.06, 0.0625]:
+					var edge := Vector3(at.x, 0, stripe + offset)
+					if (rays._gap(faces, edge, Vector3.UP) < 0.65) != (absf(offset) < 0.062):
+						return "Quilt roll %d misses its stripe edge at %s." % [i, edge]
 	return ""
 
 
 ## A triangle must fit entirely in the wall band or over one of the two
 ## existing solids. Testing only its corners would let it bridge a walkway.
 func _clearance(scene: WalkAreaScene, faces: PackedVector3Array) -> String:
-	# The two gloves, pencil and postcard must still be in the room.
 	var rays := Rays.new()
+	for x: float in [-5.61, -2.68, 2.18, 6.03]:
+		var gap: float = rays._gap(faces, Vector3(x, 0.32, -3.9), Vector3.FORWARD)
+		if gap < 0.07 or gap > 0.09:
+			return "Missing or deep lower panel at x = %s." % x
+	# The two gloves, pencil and postcard must still be in the room.
 	for x: float in [-2.685, -2.541, 2.779]:
 		if rays._gap(faces, Vector3(x, 2.061, -3.7), Vector3.FORWARD) > 0.3:
 			return "Missing glove or pencil at x = %s." % x

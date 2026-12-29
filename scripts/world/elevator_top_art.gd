@@ -65,9 +65,10 @@ static func _dressing(k: RoundKit) -> void:
 	_pencil(k)
 	k.frame = RoundKit.pose(Vector3(-7, 2.12, 2.968), WEST).scaled_local(Vector3.ONE * 0.57)
 	_postcard(k)
-	k.frame = RoundKit.pose(Vector3(-6.71, 2.017, -0.16), WEST)
+	# The rail is 0.275 m out from the window, the arch nearly 0.21 m.
+	k.frame = RoundKit.pose(Vector3(-6.71, 2.017, -0.16), WEST).scaled_local(Vector3.ONE * 0.55)
 	_window_flower(k)
-	k.frame = RoundKit.pose(Vector3(4, 0, -1.2)).scaled_local(Vector3(0.42, 1, 1))
+	k.frame = RoundKit.pose(Vector3(4, 0, -1.2))
 	_quilt(k)
 
 
@@ -262,10 +263,14 @@ static func _coat(k: RoundKit) -> void:
 	k.rod(Vector3(-0.28, -0.168, 0.166), Vector3(-0.28, -0.727, 0.171), 0.015, PLUM)
 
 
-## Run the panels above the operator, between the hanging things.
+## Shallow wainscot clear of the sill, kettle and landing. The deeper
+## panels sit above the operator, between the hanging things.
 static func _joinery(k: RoundKit) -> void:
+	_wainscot(k, -6.54, -4.016, 4)
+	_wainscot(k, -2.99, -1.23, 3)
+	_wainscot(k, 1.23, 6.966, 9)
 	var wall: Transform3D = k.frame
-	k.frame = wall.translated_local(Vector3.UP * 1.88).scaled_local(Vector3(1, 0.5, 1))
+	k.frame = wall.translated_local(Vector3.UP * 1.88)
 	_panels(k, -6.54, -4.016, 4)
 	_panels(k, -2.42, -1.23, 2)
 	_panels(k, 2.9, 3.88, 2)
@@ -279,6 +284,19 @@ static func _joinery(k: RoundKit) -> void:
 		_post(k, x)
 
 
+## Straight boards with a narrow reveal. The cap projects furthest at 28 mm.
+static func _wainscot(k: RoundKit, left: float, right: float, count: int) -> void:
+	var width: float = (right - left) / count
+	for i: int in count:
+		var x: float = left + (i + 0.5) * width
+		var depth: float = 0.018 + (i % 3) * 0.002
+		k.square_box(Vector3(width - 0.016, 0.4, depth), WOOD if i % 2 == 0 else CLAY,
+			Vector3(x, 0.35, depth * 0.5))
+	var mid: float = (right + left) * 0.5
+	k.square_box(Vector3(right - left, 0.12, 0.026), WALNUT, Vector3(mid, 0.1, 0.013))
+	k.square_box(Vector3(right - left, 0.076, 0.028), WORN, Vector3(mid, 0.58, 0.014))
+
+
 ## Tucked, bevelled boards. The narrow back edge touches the plaster along
 ## a line. The wider shoulder faces the light under the rail.
 static func _panels(k: RoundKit, left: float, right: float, count: int) -> void:
@@ -289,8 +307,8 @@ static func _panels(k: RoundKit, left: float, right: float, count: int) -> void:
 		var rows: Array[PackedVector3Array] = []
 		var depth: float = 0.062 + (i % 3) * 0.004
 		for tier: Vector2 in [
-			Vector2(0.094, 0), Vector2(0.102, 0.94), Vector2(0.158, 1),
-			Vector2(0.533, 1), Vector2(0.58, 0.94), Vector2(0.584, 0),
+			Vector2(0.047, 0), Vector2(0.051, 0.94), Vector2(0.079, 1),
+			Vector2(0.2665, 1), Vector2(0.29, 0.94), Vector2(0.292, 0),
 		]:
 			var row := PackedVector3Array()
 			for corner: Vector2 in [
@@ -302,9 +320,9 @@ static func _panels(k: RoundKit, left: float, right: float, count: int) -> void:
 			rows.append(row)
 		k.skin(rows, [WALNUT, WOOD, CLAY if i % 2 == 0 else Color("#ae5d46"), WORN, PEG])
 	var mid: float = (right + left) * 0.5
-	_board(k, Vector3(mid, 0.098, 0.053), right - left, 0.129, 0.096, 0.044, WALNUT)
-	k.box(Vector3(right - left, 0.094, 0.144), WOOD, Vector3(mid, 0.581, 0.076), Vector3.ZERO, 0.056)
-	k.rod(Vector3(left + 0.067, 0.598, 0.137), Vector3(right - 0.067, 0.598, 0.137), 0.023, WORN)
+	_board(k, Vector3(mid, 0.049, 0.053), right - left, 0.0645, 0.096, 0.022, WALNUT)
+	k.box(Vector3(right - left, 0.047, 0.144), WOOD, Vector3(mid, 0.2905, 0.076), Vector3.ZERO, 0.056)
+	k.rod(Vector3(left + 0.067, 0.299, 0.148), Vector3(right - 0.067, 0.299, 0.148), 0.012, WORN)
 
 
 ## Short posts under the cornice. The operator's hood and pack can reach
@@ -439,28 +457,28 @@ static func _window_flower(k: RoundKit) -> void:
 	_stud(k, Vector3(0.077, 0.326, 0.054), 0.049, PEACH)
 
 
-## Five rolls for the floors below, tucked in from the edges of the bed.
+## Center each roll on its 0.126 m stripe in prop541b_top.bed. Keep the
+## ends tucked in so the pack clears both corners at the foot of the bed.
 static func _quilt(k: RoundKit) -> void:
 	var bands: Array[Color] = [SAGE, PEG, CLAY, DAWN, MULBERRY]
 	for i: int in 5:
-		var z: float = 0.24 + i * 0.07
+		var z: float = -0.017 + i * 0.125
 		var rows: Array[PackedVector3Array] = []
 		for fold: Vector3 in [
-			Vector3(-0.856, 0.402, 0), Vector3(-0.844, 0.485, 0.85), Vector3(-0.805, 0.556, 1),
-			Vector3(-0.721, 0.58, 1), Vector3(-0.354, 0.591, 1), Vector3(0, 0.596, 1),
-			Vector3(0.354, 0.591, 1), Vector3(0.721, 0.58, 1), Vector3(0.805, 0.556, 1),
-			Vector3(0.844, 0.485, 0.85), Vector3(0.856, 0.402, 0),
+			Vector3(-0.34, 0.57, 0), Vector3(-0.32, 0.582, 0.9), Vector3(-0.286, 0.587, 1),
+			Vector3(-0.141, 0.591, 1), Vector3(0, 0.596, 1), Vector3(0.141, 0.591, 1),
+			Vector3(0.286, 0.587, 1), Vector3(0.32, 0.582, 0.9), Vector3(0.34, 0.57, 0),
 		]:
 			var row := PackedVector3Array()
 			for j: int in 8:
 				var a: float = TAU * j / 8.0
-				row.append(Vector3(fold.x, fold.y + 0.04 * fold.z * sin(a), z + fold.z * 0.034 * cos(a)))
+				row.append(Vector3(fold.x, fold.y + 0.04 * fold.z * sin(a), z + fold.z * 0.062 * cos(a)))
 			rows.append(row)
 		var tint: Color = bands[i]
 		k.skin(rows, [tint.darkened(0.12), tint, tint, tint.darkened(0.1), tint],
 			true, RoundKit.MATTE, false, false, true)
 		for side: float in [-1.0, 1.0]:
 			for j: int in 3:
-				var x: float = (0.481 + 0.085 * j) * side
+				var x: float = (0.19 + 0.034 * j) * side
 				var y: float = 0.63 - j * 0.0025
-				k.rod(Vector3(x - 0.022, y, z), Vector3(x + 0.022, y, z), 0.009, LINEN, 5)
+				k.rod(Vector3(x - 0.009, y, z), Vector3(x + 0.009, y, z), 0.009, LINEN, 5)

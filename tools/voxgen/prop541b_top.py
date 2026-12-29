@@ -193,7 +193,7 @@ OAT_ = "#F2E6CB"
 
 
 def bed():
-    """A bed for two, made this morning. The quilt at its foot has one stripe for every floor below."""
+    """A bed for two, made this morning. The quilt has one stripe for every floor below."""
     p = Piece("bed", None, 2.4)
     w, long = 1.56, 2.0
     for s in (-1, 1):
@@ -225,8 +225,9 @@ def bed():
         return np.stack(rows)
     p.put("#FBF3E2", cloth(over(-.42, .94, .004, .17, 9)[::-1], .030), "cloth", tint=lambda q, n: 1 + .035 * np.sin(q[:, 0] * 17) * np.sin(q[:, 2] * 15))
     p.put("#BFD6EA", cloth(over(-.47, -.27, .022, .20, 4)[::-1], .022), "cloth")
+    # Leave room at the foot for a passing pack to clear ElevatorTopArt's rolls.
     for k in range(5):
-        z = .20 + .125 * k
+        z = -.08 + .125 * k
         p.put(QUILT[k], cloth(over(z, z + .126, .028, .14, 3)[::-1], .022), "cloth", tint=lambda q, n: 1 + .05 * noise(q, 12))
     p.done()
 
