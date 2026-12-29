@@ -136,6 +136,12 @@ func handle_ready_input(event: InputEvent) -> bool:
 	return true
 
 
+# Let the focused button act first, then keep its Space or A and the interact key off the farm.
+func _unhandled_input(event: InputEvent) -> void:
+	if not _closed and not Controls.for_notes(event) and (event.is_action(&"ui_accept") or event.is_action(&"interact")):
+		accept_event()
+
+
 func close(words: String = "") -> void:
 	if _closed:
 		return
