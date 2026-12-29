@@ -589,3 +589,37 @@ func test_a_guest_cannot_report_the_dome_from_across_the_farm() -> String:
 	CoopSession.players.assign(held)
 	gs.free()
 	return "\n".join(problems)
+
+
+## The host may have taken a request whose answer is late: the guest says where they still are.
+func test_a_timed_out_airlock_reports_the_old_place_again() -> String:
+	var held := [FarmCommands.guest, FarmCommands.remote, SceneSwitcher.swap_hook, SceneSwitcher.fake_scene_path,
+			SceneSwitcher.airlock_timeout_s, SceneSwitcher._airlock_pending, SceneSwitcher._busy]
+	var asked: Array = []
+	SceneSwitcher._busy = false
+	SceneSwitcher._airlock_pending = false
+	SceneSwitcher.fake_scene_path = SceneSwitcher.DOME_SCENE
+	SceneSwitcher.swap_hook = func(_path: String) -> void: pass
+	FarmCommands.guest = true
+	FarmCommands.remote = func(action: StringName, arguments: Array) -> Variant:
+		asked.append([action, arguments.duplicate()])
+		return await _mock_reply
+	ZonePresence.reset_reports()
+	ZonePresence._acknowledged = [ZonePresence.DOME, 0]
+	SceneSwitcher.airlock_timeout_s = 0.05
+	SceneSwitcher.airlock_to(SceneSwitcher.FARM_SCENE)
+	await (Engine.get_main_loop() as SceneTree).create_timer(0.15).timeout
+	var problem: String = ""
+	if not [&"report_place", [ZonePresence.DOME, 0]] in asked:
+		problem = "The host must hear the old place again: %s" % [asked]
+	_mock_reply.emit("")
+	ZonePresence.reset_reports()
+	FarmCommands.cancel_wait()
+	FarmCommands.guest = held[0]
+	FarmCommands.remote = held[1]
+	SceneSwitcher.swap_hook = held[2]
+	SceneSwitcher.fake_scene_path = held[3]
+	SceneSwitcher.airlock_timeout_s = held[4]
+	SceneSwitcher._airlock_pending = held[5]
+	SceneSwitcher._busy = held[6]
+	return problem

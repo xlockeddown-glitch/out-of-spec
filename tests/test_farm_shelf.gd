@@ -1014,3 +1014,66 @@ func test_a_new_farm_on_a_shelf_with_nothing_removed_reports_no_error() -> Strin
 		if path == "":
 			return "There is room for a farm."
 		return "" if log.said.is_empty() else "; ".join(log.said))
+
+
+## The menu's own saver runs here: only the quit is replaced.
+func test_save_and_quit_writes_the_open_farm_and_a_guest_writes_nothing() -> String:
+	return _on_a_shelf(func() -> String:
+		var problem: String = _start(2)
+		if problem == "":
+			problem = SaveGame.continue_farm(TWO)
+		if problem != "":
+			return problem
+		var guest: bool = FarmCommands.guest
+		var paused: bool = (Engine.get_main_loop() as SceneTree).paused
+		var quits: Array[bool] = []
+		var pause := PauseUI.new()
+		pause.quitter = func() -> void: quits.append(true)
+		(Engine.get_main_loop() as SceneTree).root.add_child(pause)
+		pause.open()
+		GameState.credits = 77
+		FarmCommands.guest = true
+		pause._on_quit()
+		pause._on_quit()
+		if _credits_in(TWO) != 200 or _credits_in(ONE) != 100 or quits.size() != 1:
+			problem = "A guest leaves and writes nothing: %d %d" % [_credits_in(ONE), _credits_in(TWO)]
+		FarmCommands.guest = false
+		pause.close()
+		pause.open()
+		pause._on_quit()
+		pause._on_quit()
+		if problem == "" and (_credits_in(TWO) != 77 or _credits_in(ONE) != 100 or quits.size() != 2):
+			problem = "Save and Quit writes the open farm only: %d %d" % [_credits_in(ONE), _credits_in(TWO)]
+		pause.close()
+		pause.free()
+		(Engine.get_main_loop() as SceneTree).paused = paused
+		FarmCommands.guest = guest
+		SaveGame.farm_open = false
+		return problem)
+
+
+func test_closing_the_window_saves_the_open_farm() -> String:
+	return _on_a_shelf(func() -> String:
+		var problem: String = _start(1)
+		if problem == "":
+			problem = SaveGame.continue_farm(ONE)
+		if problem != "":
+			return problem
+		var guest: bool = FarmCommands.guest
+		FarmCommands.guest = false
+		GameState.credits = 55
+		SaveGame.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+		if _credits_in(ONE) != 55:
+			problem = "Closing the window saves at once: %d" % _credits_in(ONE)
+		FarmCommands.guest = true
+		GameState.credits = 66
+		SaveGame.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+		if problem == "" and _credits_in(ONE) != 55:
+			problem = "A guest's closing window writes nothing."
+		FarmCommands.guest = false
+		SaveGame.farm_open = false
+		SaveGame.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+		if problem == "" and _credits_in(ONE) != 55:
+			problem = "With no farm open, closing the window writes nothing."
+		FarmCommands.guest = guest
+		return problem)
