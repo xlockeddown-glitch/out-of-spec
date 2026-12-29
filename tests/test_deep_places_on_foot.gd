@@ -524,7 +524,7 @@ func test_nobody_indoors_is_left_behind() -> String:
 				state.dug.clear()
 				state.diggers[who] = 0
 				state.rover_transforms[state.rover_for(who)] = Transform3D(Basis.IDENTITY, Vector3(cell.x + 0.5, 0.0, cell.z + 0.5) * Terrain.CELL_M)
-				var said: String = _reply_text(host.commands.execute(who, &"dig", [cell, 0]))
+				var said: String = _reply_text(host.commands.execute(who, &"dig", [cell, 0, false]))
 				if said != "":
 					return _end_with("%s: dig from the farm: %s" % [what, said])
 				continue
