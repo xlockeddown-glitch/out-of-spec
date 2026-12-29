@@ -51,8 +51,8 @@ static func hull(k: RoundKit, rider: int, other: bool) -> void:
 	for side: int in [-1, 1]:
 		k.leaf(0.58, 0.21, GOLD if other else PEA, Vector3(side * 0.084, 0.01, 0.26), Vector3(side * 36, 90, 0))
 	if other:
-		k.rod(Vector3(0, 0.05, -0.12), Vector3(0, 0.46, -0.12), 0.016, WOOD)
-		k.box(Vector3(0.19, 0.11, 0.045), MELON, Vector3(-0.085, 0.41, -0.12))
+		k.rod(Vector3(0, 0.05, -0.12), Vector3(0, 0.38, -0.12), 0.016, WOOD)
+		k.box(Vector3(0.19, 0.11, 0.045), MELON, Vector3(-0.085, 0.33, -0.12))
 	var tint: Color = [CREAM, MELON, GOLD][rider]
 	k.ball(Vector3(0.21, 0.23, 0.16), tint, Vector3(0, 0.19, 0.04))
 	if rider == 0:
@@ -116,7 +116,7 @@ class Run extends Node3D:
 			yaw = atan2(-way.x, -way.y)
 		var dock := RoundKit.node(self, "Jetty", "puff_jetty", PuffBoatView.jetty, spot(row.goal, 1090 if page else 1130 if slot == PuffBoat.FORD else 1070))
 		dock.rotation.y = yaw
-		dock.scale.x = 2 if page else 1
+		dock.scale = Vector3(2, 1, 1) if page else Vector3(1, 0.54, 1)
 		for i: int in PuffRun.MARKS.size():
 			var toy := RoundKit.node(self, "Toy", "puff_toy%d" % i, PuffBoatView.obstacle.bind(i),
 				spot(PuffRun.lane(row, i, 0), PuffRun.MARKS[i]))
@@ -151,7 +151,7 @@ class Run extends Node3D:
 	func show_friends(age: float, delta: float) -> Dictionary:
 		var fleet := PuffBoat.fleet(slot)
 		for who: String in boats:
-			if who not in fleet and (not page or who != GameState.local_player_id):
+			if who not in fleet and (who != GameState.local_player_id or (not page and not fleet.is_empty())):
 				boats[who].hide()
 		for who: String in fleet:
 			if page and who == GameState.local_player_id:
@@ -194,7 +194,7 @@ func refresh() -> void:
 
 func target() -> Dictionary:
 	for slot: int in runs:
-		if not OldShapes.near(GameState, GameState.local_player_id, runs[slot].at):
+		if not PuffBoat.near(GameState, GameState.local_player_id, runs[slot].at):
 			continue
 		if slot in left or PuffBoat.fleet(slot).values().any(func(f: Dictionary) -> bool: return not f.wave):
 			return {"at": ForageView._ground(runs[slot].at), "action": &"interact", "puff": slot,

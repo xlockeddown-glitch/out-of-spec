@@ -57,7 +57,7 @@ func start(slot: int, day: int) -> void:
 	_panel.add_theme_stylebox_override(&"panel", ScopeTheme.box(PaperPanel.PAPER, NotebookPaper.CLOTH, 5, 18, 10 if small else 18))
 	var stack := _track.get_parent() as VBoxContainer
 	stack.add_theme_constant_override(&"separation", 6 if small else 10)
-	_title.get_parent().hide()
+	(_title.get_parent() as Control).hide()
 	_track.focus_mode = FOCUS_NONE
 	_track.size_flags_vertical = SIZE_EXPAND_FILL
 	_hint.add_theme_color_override(&"font_color", PaperPanel.INK)
@@ -221,7 +221,7 @@ func _steer(way: int) -> void:
 		_hint.text = "Left!" if way < 0 else "Right!"
 
 func _input(event: InputEvent) -> void:
-	if _closed or PlaytestNotes.is_typing():
+	if _closed or not _back or PlaytestNotes.is_typing():
 		return
 	if event.is_action_pressed(&"ui_cancel"):
 		accept_event()
@@ -277,7 +277,7 @@ func _process(delta: float) -> void:
 	_age += delta
 	_rest = _rest and (Pads.is_anything_down() or Pads.left_stick().length() > DialUI.STICK_REST)
 	var who := GameState.local_player_id
-	if _day != GameClock.get_day_index() or not OldShapes.near(GameState, who, _at) or (_pending and _age >= PuffRun.WAIT and not _waiting):
+	if _day != GameClock.get_day_index() or not PuffBoat.near(GameState, who, _at) or (_pending and _age >= PuffRun.WAIT and not _waiting):
 		close(PuffRun.LATER if _pending else "")
 		return
 	if _row.is_empty():

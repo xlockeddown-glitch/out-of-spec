@@ -49,7 +49,7 @@ static func banks(slot: int) -> Array:
 				at += out * (2.85 - WestRiver.shore_m(at))
 			if WestRiver.shore_m(at) > 3.35 or WestRiver.on_bridge(at, 3) or at.distance_to(StationLayout.LAKE_SHORE_AT) < 4:
 				continue
-		if Fishing.by_ford(at) or Fishing.by_river(at) or Terrain.water_depth_m(at, true) > 0:
+		if GameState.Castles.by_sand(at, 0.8) or Fishing.by_ford(at) or Fishing.by_river(at) or Terrain.water_depth_m(at, true) > 0:
 			continue
 		if _fits(slot, at):
 			choices.append(at)
@@ -73,6 +73,12 @@ static func place(farm: Node, slot: int, day: int) -> Vector2:
 		if not DrawnPaths.on_drawn_path(at, 0.8) and not sites.any(func(p: Vector2) -> bool: return p.distance_to(at) < 2.8):
 			return at
 	return Vector2.INF
+
+static func near(farm: Node, who: String, at: Vector2) -> bool:
+	if not OldShapes.near(farm, who, at) or not GameState.Castles.near(farm, who, at):
+		return false
+	var foot := ClaimCase.foot_of(farm, who)
+	return not Fishing.by_river(foot) and not Fishing.by_ford(foot)
 
 static func valid(book: Variant, players: Array) -> bool:
 	if not KnockStones.valid(book, players, COUNT) or book.is_typed():

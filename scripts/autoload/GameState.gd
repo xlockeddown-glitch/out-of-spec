@@ -21434,9 +21434,9 @@ func _start_turn(slot: int, day: int, mode: int, who: String, page: int, places:
 	var done: Dictionary = KnockStones.today(puff_boats if puff else egg_runs if egg else mug_trays, day).get("done", {})
 	if slot in done.get(who, []):
 		return {"ok": false, "reason": "You helped here already."}
-	if puff and (page > 0 or who in _walkers().rolling):
-		return {"ok": false, "reason": "Walk up to the basket."}
 	var at: Vector2 = places.place(self, slot, day)
+	if puff and (page > 0 or not PuffBoat.near(self, who, at)):
+		return {"ok": false, "reason": "Walk up to the basket."}
 	if not at.is_finite() or not OldShapes.near(self, who, at) or who in _walkers().driving:
 		return {"ok": false, "reason": "Walk a little closer."}
 	# The press steps the rider off even if it overtook the walking pose.
@@ -21549,7 +21549,7 @@ func _puff_check(ticket: int, path: Array, who: String, finish: bool) -> Diction
 	var turn: Dictionary = _puff_turns.get(who, {})
 	if FarmCommands.guest or turn.get("ticket") != ticket or (who != HOST_PLAYER_ID and who not in guest_ids.values()):
 		return {"ok": false, "reason": PuffRun.LATER}
-	if finish and PuffBoat.place(self, turn.slot, turn.day) != turn.at:
+	if not PuffBoat.near(self, who, turn.at) or (finish and PuffBoat.place(self, turn.slot, turn.day) != turn.at):
 		puff_cancel(ticket, who)
 		return {"ok": false, "reason": PuffRun.LATER}
 	var boat := PuffRun.replay(turn.row, path, turn.gusts)
@@ -21582,8 +21582,7 @@ func puff_help(friend: String, ticket: int, number: int, player_id: String = "")
 	var turn: Dictionary = _puff_turns.get(friend, {})
 	if FarmCommands.guest or friend == who or turn.get("ticket") != ticket or turn.answer.mode == MinigameSettings.Mode.OFF:
 		return PuffRun.LATER
-	if who not in players_present() or (who != HOST_PLAYER_ID and who not in guest_ids.values()) or not OldShapes.near(self, who, turn.at) \
-			or who in _walkers().driving or who in _walkers().rolling or _walkers().hands_busy(who):
+	if who not in players_present() or (who != HOST_PLAYER_ID and who not in guest_ids.values()) or not PuffBoat.near(self, who, turn.at) or _walkers().hands_busy(who):
 		return "Stand by the basket with empty hands."
 	if number != turn.gusts + 1 or number > 12 or Time.get_ticks_msec() < turn.next:
 		return "Let the bellows fill up."

@@ -44,7 +44,7 @@ static func step(row: Dictionary, boat: Dictionary, move: int) -> void:
 		boat.help += 1
 		boat.speed = 17
 	elif move >= 3:
-		boat.speed = mini(10, boat.speed + 2) if boat.speed < 10 else boat.speed - 1
+		boat.speed = clampi(boat.speed + 2, 5, 10) if boat.speed < 10 else maxi(10, boat.speed - 1)
 	else:
 		boat.speed = maxi(5 if boat.y else 0, boat.speed - 1)
 	var last: int = boat.y
