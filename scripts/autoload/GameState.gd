@@ -11239,7 +11239,7 @@ func add_rover_usage(meters: float, player_id: String = "", rover_id: String = "
 	# The Ice Caves' cold multiplies it the same way, for the driver, once the pack is past the threshold.
 	if zone_rover and rover_zone == IceDepth.ZONE:
 		heat *= IceDepth.drift_multiplier(cold_of(player_id if player_id != "" else local_player_id))
-	var filaments: float = terracotta_usage_multiplier() if zone_rover and rover_zone == TUNNELS_ZONE else 1.0
+	var filaments: float = terracotta_usage_multiplier() if count_driving and not zone_rover else 1.0
 	drain_rover_battery(rover_id, meters * SkillPaths.factor(self, "battery", player_id))
 	drain_rover_fuel(rover_id, meters * SkillPaths.factor(self, "fuel", player_id), player_id, meters * heat)
 	if count_driving:
@@ -17932,11 +17932,15 @@ func wrap_steering_filaments(player_id: String = "") -> String:
 		return "The steering encoder is already wrapped."
 	if not terracotta_wrap_open():
 		return "Collect filaments from Orin's tank first."
+	var who: String = _player(player_id)
+	if place_of(who) != ZonePresence.FARM or rover_is_away(rover_for(who)):
+		return "Wrap the encoder with your tractor on the farm."
+	if _filament_factor() >= 1.0:
+		return "The wrap would not slow steering drift."
 	var index: int = _find_whole_spool(StringName(TERRACOTTA_KNEE))
 	if index < 0:
 		return "The encoder needs one whole Terracotta Knee spool."
 	_take_spool_at(index)
-	var who: String = _player(player_id)
 	if who == MANAGER_ID:
 		who = local_player_id
 	_count_quest_action(who, TERRACOTTA_WRAP_COUNT)
@@ -17945,11 +17949,14 @@ func wrap_steering_filaments(player_id: String = "") -> String:
 	return ""
 
 
-## Usage multiplier on the zone rover in the Basalt Thermal Tunnels.
+## Steering drift while driving on the farm.
 func terracotta_usage_multiplier() -> float:
-	if not QuestEngine.is_done(self, TERRACOTTA_KNEE):
-		return 1.0
-	return clampf(DataManager.get_number(DRIFT_TABLE, "terracotta_filaments/usage_drift_multiplier", 1.0), 0.0, 1.0)
+	return _filament_factor() if QuestEngine.is_done(self, TERRACOTTA_KNEE) else 1.0
+
+
+func _filament_factor() -> float:
+	var factor := DataManager.get_number(DRIFT_TABLE, "terracotta_filaments/usage_drift_multiplier", 1.0)
+	return factor if factor >= 0.0 and factor < 1.0 else 1.0
 
 
 # --- Relay ----------------------------------------------------------------------
