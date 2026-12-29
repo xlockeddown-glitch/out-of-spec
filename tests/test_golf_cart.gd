@@ -125,7 +125,7 @@ func test_work_from_seat() -> String:
 			return net._end_with("Workbench from the driver seat.")
 	if w.session.commands.execute(PAL, &"swing_shoe", [1, 1, 0, 0]) != GolfCart.OUT or w.session.commands.execute(PAL, &"pitch_shoe", [1, 1, 0.0, 0.6, 0, 0]) != GolfCart.OUT:
 		return net._end_with("Pitching from the seat.")
-	for action: StringName in [&"knock_start", &"knock_finish", &"knock_cancel", &"mug_start", &"mug_finish", &"mug_cancel", &"egg_start", &"egg_finish", &"egg_cancel", &"core_start", &"core_finish", &"core_cancel", &"frost_start", &"frost_finish", &"frost_cancel"]:
+	for action: StringName in [&"knock_start", &"knock_finish", &"knock_cancel", &"mug_start", &"mug_finish", &"mug_cancel", &"egg_start", &"egg_finish", &"egg_cancel", &"core_start", &"core_finish", &"core_cancel", &"frost_start", &"frost_finish", &"frost_cancel", &"asterisk_start", &"asterisk_finish", &"asterisk_cancel"]:
 		if CoopWalkers.ON_FOOT.count(action) != 1:
 			return net._end_with("Expected one on-foot action for " + action)
 	for action: StringName in [&"dig", &"fill"]:

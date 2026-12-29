@@ -69,6 +69,11 @@ func _check_data(gs: GameStateScript) -> String:
 		if record.get("skill") != "scavenging" or record.get("xp") != frost_xp[id] \
 				or training.count({"min_level": 1.0, "xp": float(frost_xp[id]), "source": id}) != 1:
 			return "%s must give %d Scavenging XP from level one." % [id, frost_xp[id]]
+	var goat_xp := {"asterisk_common": 5, "asterisk_uncommon": 7, "asterisk_rare": 10, "asterisk_legendary": 14}
+	for id: String in goat_xp:
+		var record := DataManager.get_record(&"skills", id, "xp_sources")
+		if record.get("skill") != "husbandry" or record.get("xp") != goat_xp[id]:
+			return "%s must give %d Husbandry XP." % [id, goat_xp[id]]
 	var egg_xp := {"egg_common": 5, "egg_uncommon": 7, "egg_rare": 10, "egg_legendary": 14}
 	for id: String in egg_xp:
 		var record := DataManager.get_record(&"skills", id, "xp_sources")
