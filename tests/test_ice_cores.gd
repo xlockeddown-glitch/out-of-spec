@@ -13,6 +13,11 @@ const SEED := 424242
 const ZONE: String = "ice_caves"
 
 
+func _send(gs: GameStateScript) -> Dictionary:
+	var quote: Array = gs.ice_core_quote()
+	return gs.send_ice_core(quote[0], quote[1], quote[2], HOST)
+
+
 func _state() -> GameStateScript:
 	var gs: GameStateScript = GameStateScript.new()
 	gs.build_registry()
@@ -168,7 +173,7 @@ func test_send_ice_core_refusals_change_nothing_and_reject_payload_player_id() -
 		_open_oirm_gate(gs)
 		gs.credits = 500
 		# 1. None held
-		var none: Dictionary = gs.send_ice_core(HOST)
+		var none: Dictionary = _send(gs)
 		if none.get("ok", false) or gs.credits != 500 or not gs.oirm_trips.is_empty():
 			problems.append("send_ice_core succeeded with none held: %s." % [none])
 		# 2. Without OIRM account / lab gate
@@ -176,17 +181,17 @@ func test_send_ice_core_refusals_change_nothing_and_reject_payload_player_id() -
 		low.drop_pod_present = true
 		low.ice_cores_held = 1
 		low.credits = 500
-		var gated: Dictionary = low.send_ice_core(HOST)
+		var gated: Dictionary = _send(low)
 		if gated.get("ok", false) or low.ice_cores_held != 1 or low.credits != 500 or not low.oirm_trips.is_empty():
 			problems.append("send_ice_core bypassed OIRM account gate: %s." % [gated])
 		low.free()
 		# 3. Without credits
 		gs.ice_cores_held = 1
 		gs.credits = GameStateScript.ICE_CORE_OIRM_FEE - 1
-		var poor: Dictionary = gs.send_ice_core(HOST)
+		var poor: Dictionary = _send(gs)
 		if poor.get("ok", false) or gs.ice_cores_held != 1 or gs.credits != GameStateScript.ICE_CORE_OIRM_FEE - 1 or not gs.oirm_trips.is_empty():
 			problems.append("send_ice_core succeeded without credits or mutated state: %s." % [poor])
-		# 4. Guest payload player_id is rejected by FarmCommands (send_ice_core takes 0 client args)
+		# 4. Guest payload player_id is rejected by FarmCommands (only the quote comes from the client)
 		gs.credits = 500
 		var bad_prob: String = FarmCommands.problem(&"send_ice_core", [HOST])
 		if bad_prob == "":
@@ -196,10 +201,12 @@ func test_send_ice_core_refusals_change_nothing_and_reject_payload_player_id() -
 			problems.append("FarmCommands.execute accepted a guest payload player_id: %s." % [bad_exec])
 		if gs.ice_cores_held != 1 or gs.credits != 500 or not gs.oirm_trips.is_empty():
 			problems.append("Rejected payload command mutated state.")
-		# 5. Connection player_id with 0 payload args succeeds
-		var good_exec: Variant = FarmCommands.execute(GUEST, &"send_ice_core", [])
+		# 5. Connection player_id with the displayed quote succeeds
+		if not CoopSession.plain_arguments(gs.ice_core_quote()):
+			problems.append("A guest cannot send the displayed quote.")
+		var good_exec: Variant = FarmCommands.execute(GUEST, &"send_ice_core", gs.ice_core_quote())
 		if not (good_exec is Dictionary) or not bool((good_exec as Dictionary).get("ok", false)):
-			problems.append("Valid FarmCommands.execute(GUEST, send_ice_core, []) failed: %s." % [good_exec])
+			problems.append("Valid FarmCommands.execute(GUEST, send_ice_core, quote) failed: %s." % [good_exec])
 		if gs.ice_cores_held != 0 or gs.credits != 500 - GameStateScript.ICE_CORE_OIRM_FEE or gs.oirm_trips.size() != 1:
 			problems.append("Valid send_ice_core did not deduct core/credits or record trip.")
 		gs.free()
@@ -218,7 +225,7 @@ func test_sample_trip_is_ignored_by_standard_code_and_paperwork_quest() -> Strin
 		_open_oirm_gate(gs)
 		gs.ice_cores_held = 1
 		gs.credits = 500
-		var sent: Dictionary = gs.send_ice_core(HOST)
+		var sent: Dictionary = _send(gs)
 		if not sent.get("ok", false):
 			gs.free()
 			return "send_ice_core failed: %s" % [sent]
@@ -256,7 +263,7 @@ func test_core_return_pays_once_bumps_counter_and_is_idempotent_across_reload() 
 		_open_oirm_gate(gs)
 		gs.ice_cores_held = 1
 		gs.credits = 500
-		var sent: Dictionary = gs.send_ice_core(HOST)
+		var sent: Dictionary = _send(gs)
 		if not sent.get("ok", false):
 			gs.free()
 			return "send_ice_core failed: %s" % [sent]
@@ -336,7 +343,7 @@ func test_a_core_to_certify_offered_after_visit_counts_in_order_and_pays_certifi
 			problems.append("Ice Caves notice board did not list A Core to Certify: %s." % [lines])
 		# Certifying a core BEFORE step 1 (take) must NOT complete step 2 (steps are in order)
 		gs.ice_cores_held = 1
-		var early_sent: Dictionary = gs.send_ice_core(HOST)
+		var early_sent: Dictionary = _send(gs)
 		gs._receive_oirm_returns(int(early_sent["return_day"]))
 		gs.update_quests([HOST], false)
 		var entry: Dictionary = gs.quest_state["a_core_to_certify"]
@@ -351,7 +358,7 @@ func test_a_core_to_certify_offered_after_visit_counts_in_order_and_pays_certifi
 		# Step 2: send and certify an ice core -> finishes quest and pays lab XP + XP certificate
 		var lab_xp_before: int = gs.lab_xp
 		var certs_before: int = gs.held_xp_certificates(HOST).size()
-		var sent: Dictionary = gs.send_ice_core(HOST)
+		var sent: Dictionary = _send(gs)
 		gs._receive_oirm_returns(int(sent["return_day"]))
 		gs.update_quests([HOST], false)
 		entry = gs.quest_state["a_core_to_certify"]
@@ -431,3 +438,36 @@ func test_protocol_is_48_and_command_is_registered() -> String:
 	if not "ice_cores_held" in GameStateScript.SAVED_LATER:
 		return "ice_cores_held is not in GameState.SAVED_LATER."
 	return ""
+
+
+func test_courier_price_and_loss_are_on_the_button_before_payment() -> String:
+	return await preload("res://tests/test_simple_bench.gd").new()._at(func(bench: CalBenchUI) -> String:
+		GameState.drop_pod_present = false
+		GameState.ice_cores_held = 1
+		GameState.deep_ice_cores_held = 0
+		bench._show_send_core()
+		var line: String = bench._send_core_button.text
+		for part: String in ["Fee 200 CR", "back day %d" % (GameClock.get_day_index() + 7), "Net %s CR" % SP811.integer(-60)]:
+			if not line.contains(part):
+				return "The courier button left out %s: %s" % [part, line]
+		return "")
+
+
+func test_a_stale_quote_spends_neither_credits_nor_stock() -> String:
+	return _at(4.0, func() -> String:
+		var gs: GameStateScript = _state()
+		_open_oirm_gate(gs)
+		gs.credits = 500
+		gs.ice_cores_held = 1
+		gs.drop_pod_present = true
+		var pod: Array = gs.ice_core_quote()
+		gs.drop_pod_present = false
+		var stale: Dictionary = gs.send_ice_core(pod[0], pod[1], pod[2], HOST)
+		var courier: Array = gs.ice_core_quote()
+		gs.deep_ice_cores_held = 1
+		var changed: Dictionary = gs.send_ice_core(courier[0], courier[1], courier[2], HOST)
+		var problem: String = ""
+		if stale["ok"] or changed["ok"] or gs.credits != 500 or gs.ice_cores_held != 1 or gs.deep_ice_cores_held != 1 or not gs.oirm_trips.is_empty():
+			problem = "A changed fee or payout went through."
+		gs.free()
+		return problem)

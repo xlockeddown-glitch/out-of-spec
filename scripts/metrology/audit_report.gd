@@ -316,7 +316,9 @@ static func _standards(farm: Node, report: Dictionary) -> Dictionary:
 		if not line.get("standard", false):
 			continue
 		var marks: Array[String] = _marks(line, int(report.get("day", 0)))
-		rows.append(_row([farm.instrument_name(line["instrument_id"]), certificate_at(farm, line["instrument_id"], int(report.get("day", 0)), int(line.get("due_day", 0))),
+		var certificate: String = str(line["certificate"]) if line.has("certificate") else certificate_at(
+			farm, line["instrument_id"], int(report.get("day", 0)), int(line.get("due_day", 0)))
+		rows.append(_row([farm.instrument_name(line["instrument_id"]), certificate,
 			_due(line), "IN DATE" if marks.is_empty() else ", ".join(marks)], Tone.WARN if line.get("violation", false) else Tone.GOOD))
 	if rows.is_empty():
 		return {}

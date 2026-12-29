@@ -183,8 +183,12 @@ func test_only_use_near_todays_interval_counts_for_the_verdict() -> String:
 	var after_three: Array[Dictionary] = _log(_times(8, _record(0.1, 3, 5)))
 	if Reliability.of(after_three, HYGRO, 11)["near"] != 0 or Reliability.of(after_three, HYGRO, 5)["near"] != 8:
 		return "Half of 5 is 3 days, half of 11 is 6."
-	# A gauge that is due by distance can be half used in a day.
-	return "" if Reliability.of(_log(_times(5, _record(0.1, 1, 5))), HYGRO, 5, true)["near"] == 5 else "By distance, a day can be half."
+	if Reliability.of(after_three, HYGRO, 11, true)["near"] != 0:
+		return "A short pass without distance evidence counted toward 11 days."
+	var parked: Dictionary = _record(0.1, 3, 5, { "half_distance": false })
+	var driven: Dictionary = _record(0.1, 1, 5, { "half_distance": true })
+	var mixed: Array[Dictionary] = [parked, driven]
+	return "" if Reliability.of(mixed, HYGRO, 11, true)["near"] == 1 else "Only the driven gauge covered half the distance."
 
 
 ## The brief's own trap: the page asks for "longer" only while the farm's rule still allows it.
@@ -342,3 +346,19 @@ func _walk(page: ReliabilityUI) -> String:
 		return "A calibration redraws it where it was."
 	_press(page, &"ui_cancel")
 	return "" if page.is_queued_for_deletion() else "Cancel closes it."
+
+
+func test_the_gauge_records_distance_before_the_sticker_changes() -> String:
+	return _with_farm(func(farm: GameStateScript) -> String:
+		GameClock.elapsed_days = 3.0
+		var id: String = farm.FUEL_GAUGE_ID
+		var gauge: DriftingSensor = farm.get_sensor(id)
+		gauge.cal_interval_days = 5
+		gauge.last_cal_day = 1
+		gauge.cal_due_day = 6
+		var parked: Dictionary = farm.calibrate(id, "", true, 0.0, "", true)
+		gauge.usage_since_cal = gauge.distance_limit() / 2.0
+		var driven: Dictionary = farm.calibrate(id, "", true, 0.0, "", true)
+		if parked.get("half_distance") != false or driven.get("half_distance") != true:
+			return "The calibration lost how far the gauge ran."
+		return "" if Reliability.of(farm.cal_log, id, 11, true)["near"] == 1 else "Only the drive counts toward 11 days.")

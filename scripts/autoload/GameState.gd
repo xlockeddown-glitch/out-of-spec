@@ -1053,7 +1053,7 @@ var pump_owned: bool = false
 var camps_open: Array[String] = []
 ## Nights of camp supplies the farm holds, bought at a camp hub and used up by a night there, saved.
 var camp_supplies: int = 0
-## Paid camp nights until dawn. CoopBeds alone says who is still in bed.
+## Players who paid for tonight at a camp, even if they got up again. Shared by the clock, never saved.
 var _campers: Dictionary = {}
 ## Host only: the players dozing in the elevator car (ElevatorTop), till they get up or the day turns. Not
 ## in _campers: a mark left there is a camp night already paid for.
@@ -3031,6 +3031,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 			return "'cal_log' has a bad grade."
 		if record.has("half_run") and not record["half_run"] is bool:
 			return "'cal_log' has a bad half_run."
+		if record.has("half_distance") and not record["half_distance"] is bool:
+			return "'cal_log' has a bad half_distance."
 	for cert: Dictionary in data["certificate_log"]:
 		if not _optional_fields(cert, ["issuer", "cal_initials", "cert_title"], []):
 			return "'certificate_log' has a field of the wrong type."
@@ -3931,6 +3933,13 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 		certificates.clear()
 	for cert: Dictionary in _rows_to_read({ "certificate_log": certificate_log }, "certificate_log", came):
 		certificates[cert["standard_id"]] = cert
+	# Loading a log (including a guest update) must not put a pre-OIRM bench note back.
+	if not part or came.has("certificate_log") or came.has("cal_log"):
+		for id: String in certificates:
+			var cert: Dictionary = certificates[id]
+			if cert.get("issuer") == "OIRM" and not _untraceable_since_cal.has(id) \
+					and int(cert["day"]) >= int(last_cal_records.get(id, {}).get("day", 0)):
+				last_cal_records.erase(id)
 	# Last: the tiers' conditions read the rebuilt certificates and logs.
 	if not data.has("lab_gates_kept") and not FarmCommands.guest:
 		# From before the lab-level gates: what it had open stays open.
@@ -4349,6 +4358,7 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 	var days_in_service: int = today - sensor.last_cal_day if sensor.last_cal_day >= 0 else previous_interval
 	# A unit that is also due by distance has run half of it in days or in metres.
 	var half_run: bool = sensor.has_run_half(days_in_service)
+	var half_distance: bool = sensor.usage_since_cal >= sensor.distance_limit() / 2.0
 	var enough_service: bool = half_run
 	var driven_per_day: float = sensor.usage_per_day(today)
 	var was_adjusted: bool = _untraceable_since_cal.has(instrument_id)
@@ -4423,6 +4433,7 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 		record["tagged_sensors"] = robot_sensor_ids(robot_id).filter(is_tagged)
 	# Only on a unit that is also due by distance: the metres on its sticker from now on.
 	if is_finite(sensor.distance_limit()):
+		record["half_distance"] = half_distance
 		record["due_distance_m"] = sensor.distance_limit()
 	# Only a graded row has the key (Good or better), so any other row is as it was.
 	if MinigameScore.is_graded(played):
@@ -4575,6 +4586,10 @@ func _beds() -> Object:
 	return recall_beds if recall_beds != null else CoopBeds
 
 
+func camp_paid(player_id: String) -> bool:
+	return _campers.has(player_id)
+
+
 ## Host: why `player_id` can't sleep at the camp in `zone` tonight, or "" (Camp.sleep_problem).
 func camp_problem(player_id: String, zone: String, paid: bool = false) -> String:
 	var at: Variant = tunnel_actor(player_id)
@@ -4675,10 +4690,6 @@ func camp_scene_open(scene_path: String) -> bool:
 ## The player is asleep at a camp or in the elevator car tonight: the recall does not warn or carry them out.
 func is_camping(player_id: String) -> bool:
 	return (_campers.has(player_id) or _car_sleepers.has(player_id)) and player_id in _beds().in_bed
-
-
-func camp_paid(player_id: String) -> bool:
-	return _campers.has(player_id)
 
 
 ## Host: the farm opens the camp of `zone` (a quest does, Camp). Returns "" or why not.
@@ -5186,7 +5197,9 @@ func _on_time_advanced(delta_days: float) -> void:
 	_end_due_trips()
 	_tick_expeditions()
 	_tick_recall()
-	check_olympus_heat()
+	# CoopBeds clears in_bed just before the jump to 06:00. The camp still shelters
+	# sleepers through that step, until _warm_cold_campers starts the new trip.
+	check_olympus_heat(fmod(GameClock.elapsed_days, 1.0) == 0.0)
 
 
 # --- Kestrel (section 1.7) ----------------------------------------------------
@@ -7736,6 +7749,8 @@ func _robot_target_problem(robot_id: String, target: String, player_id: String) 
 		return "The bench calibrates no such unit."
 	if target == FUEL_GAUGE_ID:
 		return FUEL_GAUGE_BENCH_REFUSAL
+	if target == PUMP_METER_ID:
+		return PUMP_METER_BENCH_REFUSAL
 	if robot_of(target) == robot_id:
 		return "A robot never calibrates itself."
 	var budget: Dictionary = calibration_budget(target, player_id, true)
@@ -9418,6 +9433,9 @@ func _run_audit(day: int) -> void:
 		if not audited.erase(id):
 			waits.erase(id)  # Tagged, which says enough.
 	var report: Dictionary = AuditEngine.evaluate(day, audited, offence_counts, since, fineable_suspects, excused)
+	for line: Dictionary in report["lines"]:
+		if line["standard"]:
+			line["certificate"] = certificates.get(line["instrument_id"], {}).get("id", "missing")
 	report["tagged"] = tagged
 	if not stickered.is_empty() or not waits.is_empty():
 		report["stickered"] = stickered + Array(waits.keys(), TYPE_STRING, &"", null)
@@ -9563,26 +9581,29 @@ func _update_clean_audit_gate(report: Dictionary) -> void:
 
 
 ## Turns this audit's fines into a one-time warning. The manager calibrates
-## each violating instrument (logged as theirs) before Vance inspects. Not a
+## or zeroes each violating unit before Vance inspects. Not a
 ## clean audit, so repeat-offence counts are neither raised nor cleared.
 func _apply_audit_grace(report: Dictionary) -> void:
 	audit_grace_used = true
 	var names: PackedStringArray = []
+	var zeroed: PackedStringArray = []
 	var excused: PackedStringArray = []
 	for line: Dictionary in report["lines"]:
 		if line["violation"]:
-			# The manager uses the bench standard; if the TUR refuses, they zero it
-			# without one (untraceable) rather than claim a calibration that didn't happen.
-			# Standards are waived as they are.
-			if get_sensor(line["instrument_id"]).role != "standard" \
-					and calibrate(line["instrument_id"], MANAGER_ID).get("refused", false):
-				calibrate(line["instrument_id"], MANAGER_ID, false)
+			var id: String = line["instrument_id"]
+			var title: String = _mid_sentence(instrument_name(id))
+			if get_sensor(id).role == "standard":
+				excused.append(title)
+			else:
+				var record: Dictionary = calibrate(id, MANAGER_ID)
+				if record.get("refused", false):
+					record = calibrate(id, MANAGER_ID, false)
+				if record.get("traceable", false):
+					names.append(title)
+				else:
+					zeroed.append(title)
 			line["fine"] = 0
 			line["waived"] = true
-			if get_sensor(line["instrument_id"]).role == "standard":
-				excused.append(_mid_sentence(instrument_name(line["instrument_id"])))
-			else:
-				names.append(_mid_sentence(instrument_name(line["instrument_id"])))
 	var tire: Dictionary = report.get("tire_check", {})
 	var tires_topped: bool = tire.get("violation", false)
 	if tires_topped:
@@ -9594,6 +9615,8 @@ func _apply_audit_grace(report: Dictionary) -> void:
 	var done: PackedStringArray = []
 	if not names.is_empty():
 		done.append("recalibrated the " + " and the ".join(names))
+	if not zeroed.is_empty():
+		done.append("zeroed the " + " and the ".join(zeroed) + " without a traceable standard")
 	if not excused.is_empty():
 		done.append("talked Vance out of the lapsed certificate on the " + " and the ".join(excused))
 	if tires_topped:
@@ -9813,10 +9836,10 @@ func _run_master_audit(day: int) -> void:
 					var suspect_list: PackedStringArray = _robot_suspect_cals_since_good(robot_id, id)
 					var s_name: String = sensor.short_name.trim_prefix(robot_id + " ")
 					if suspect_list.is_empty():
-						notes.append("JIG-3 SELF-QUARANTINE (credited, not a finding): %s %s out of tolerance; robot quarantined itself (no calibrations performed since last good check)." % [
+						notes.append("JIG-3 CHECK (no finding): %s %s out of tolerance. No calibrations since its last good check." % [
 							robots[robot_id]["name"], s_name])
 					else:
-						notes.append("JIG-3 SELF-QUARANTINE (credited, not a finding): %s %s out of tolerance; robot quarantined %s as suspect: %s." % [
+						notes.append("JIG-3 CHECK (no finding): %s %s out of tolerance. Check %s: %s." % [
 							robots[robot_id]["name"], s_name, _counted(suspect_list.size(), "calibration"), ", ".join(suspect_list)])
 				else:
 					findings.append("Finding: %s out of tolerance (%s × MPE)." % [
@@ -10190,6 +10213,7 @@ func oirm_calibrate(standard_id: String, day: int) -> Dictionary:
 		"in tolerance" if cert["as_found_in_tolerance"] else "OUT OF TOLERANCE", cert["due_day"]])
 	# OIRM's own certificate clears whatever was wrong with the last one.
 	suspect_units.erase(standard_id)
+	last_cal_records.erase(standard_id)
 	var was_adjusted: bool = _untraceable_since_cal.erase(standard_id)
 	_lift_tag(standard_id, "Certified at OIRM")
 	if was_adjusted:
@@ -10316,11 +10340,20 @@ func valles_depth_problem(depth: int) -> String:
 	return valles_deep_problem() if depth >= VallesDepth.DEEP_DEPTH else ""
 
 
+## Fee, return day and net credits for the next core. Deep cores go first.
+func ice_core_quote() -> Array:
+	var today: int = GameClock.get_day_index()
+	var fee: int = ice_core_oirm_fee()
+	var back: int = next_audit_day(today) if drop_pod_present else today + oirm_courier_days()
+	var payout: int = DEEP_ICE_CORE_RETURN_CREDITS if deep_ice_cores_held > 0 else ICE_CORE_RETURN_CREDITS
+	return [fee, back, payout - fee]
+
+
 ## Host: sends one held ice core on the OIRM drop pod (or by courier when no pod is
 ## on the pad). `player_id` comes from the connection (FarmCommands), never the
 ## payload. Follows send_to_oirm's account gate, pod/courier timing and refusal lines.
 ## Returns { "ok", "reason", "return_day", "courier", "fee" }.
-func send_ice_core(player_id: String = "") -> Dictionary:
+func send_ice_core(quoted_fee: int, quoted_day: int, quoted_net: int, player_id: String = "") -> Dictionary:
 	if FarmCommands.guest:
 		return { "ok": false, "reason": "Only the host sends an ice core to OIRM." }
 	if _player(player_id) == MANAGER_ID:
@@ -10329,8 +10362,11 @@ func send_ice_core(player_id: String = "") -> Dictionary:
 		return { "ok": false, "reason": "No ice cores in the cold box." }
 	if not has_oirm_account() and not lab_gate_open("oirm_account"):
 		return { "ok": false, "reason": lab_gate_problem("oirm_account", "An OIRM account") }
+	var current: Array = ice_core_quote()
+	if [quoted_fee, quoted_day, quoted_net] != current:
+		return { "ok": false, "reason": "The ice core quote changed. Check the new price and return day." }
 	var courier: bool = not drop_pod_present
-	var fee: int = ice_core_oirm_fee()
+	var fee: int = current[0]
 	if credits < fee:
 		return { "ok": false, "reason": "OIRM charges %s CR; balance %s CR." % [SP811.integer(fee), SP811.integer(credits)] }
 	# A deep core goes first: it is the one worth the most on return.
@@ -10341,7 +10377,7 @@ func send_ice_core(player_id: String = "") -> Dictionary:
 		ice_cores_held -= 1
 	add_credits(-fee)
 	var today: int = GameClock.get_day_index()
-	var return_day: int = today + oirm_courier_days() if courier else next_audit_day(today)
+	var return_day: int = current[1]
 	oirm_trips.append({
 		"standard_id": "",
 		"sample_kind": DEEP_ICE_CORE_SAMPLE_KIND if deep else ICE_CORE_SAMPLE_KIND,
@@ -10391,13 +10427,10 @@ func _receive_ice_core_returns(day: int) -> void:
 
 func _recall_and_post(standard_id: String, standard_error: float, since_day: int, certificate: String = "") -> void:
 	var flagged: Array[Dictionary] = recall(standard_id, standard_error, since_day, certificate)
-	var names: PackedStringArray = []
-	for record: Dictionary in flagged:
-		names.append("%s (day %d)" % [instrument_name(record["instrument_id"]), record["day"]])
-	if names.is_empty():
+	if flagged.is_empty():
 		post_phone("RECALL: no further calibration made with the %s is suspect." % instrument_name(standard_id, true))  # [PLACEHOLDER]
 		return
-	post_phone("RECALL: %s made with the %s %s" % [_counted(names.size(), "calibration"), instrument_name(standard_id, true), _redo(names)])
+	post_phone("RECALL: %s made with the %s %s" % [_counted(flagged.size(), "calibration"), instrument_name(standard_id, true), _redo(flagged)])
 
 
 ## "1 calibration", "3 calibrations".
@@ -10406,8 +10439,22 @@ static func _counted(count: int, thing: String) -> String:
 
 
 ## The end of a recall line: which calibrations are suspect, and what to do.
-static func _redo(names: PackedStringArray) -> String:
-	return "%s suspect: %s. Redo %s before the next audit." % ["is" if names.size() == 1 else "are", ", ".join(names), "it" if names.size() == 1 else "them"]
+func _redo(flagged: Array[Dictionary]) -> String:
+	var names: PackedStringArray = []
+	var redo: Dictionary = {}
+	for record: Dictionary in flagged:
+		var id: String = record["instrument_id"]
+		var title: String = instrument_name(id)
+		names.append("%s (day %s)" % [title, SP811.integer(record["day"])])
+		if suspect_units.has(id):
+			redo[id] = title
+	var text: String = "%s suspect: %s." % ["is" if names.size() == 1 else "are", ", ".join(names)]
+	if redo.is_empty():
+		return text + " Already redone."
+	var which: String = "it" if names.size() == 1 else "them"
+	if redo.size() != names.size():
+		which = ", ".join(redo.values())
+	return text + " Redo %s before the next audit." % which
 
 
 ## A standard that was adjusted without a traceable one has a good certificate again. Its as-found
@@ -10437,7 +10484,7 @@ func _recall_after_robot_failure(record: Dictionary) -> void:
 	var robot_id: String = robot_of(sensor_id)
 	if robot_id == "" or not record["traceable"] or record["result"] != CalUncertainty.FAIL:
 		return
-	var names: PackedStringArray = []
+	var flagged: Array[Dictionary] = []
 	# Newest first, from before this record back to the sensor's last good one.
 	for i: int in range(cal_log.size() - 2, -1, -1):
 		var done: Dictionary = cal_log[i]
@@ -10451,11 +10498,11 @@ func _recall_after_robot_failure(record: Dictionary) -> void:
 		done["recalled_by"] = sensor_id
 		if is_same(_last_traceable_record(done["instrument_id"]), done):
 			suspect_units[done["instrument_id"]] = record["day"]
-		names.append("%s (day %s)" % [instrument_name(done["instrument_id"]), SP811.integer(done["day"])])
-	if names.is_empty():
+		flagged.append(done)
+	if flagged.is_empty():
 		return
 	post_phone("RECALL: %s %s did since the last good one of its %s %s" % [
-		_counted(names.size(), "calibration"), robots[robot_id]["name"], get_sensor(sensor_id).short_name.trim_prefix(robot_id + " "), _redo(names)])
+		_counted(flagged.size(), "calibration"), robots[robot_id]["name"], get_sensor(sensor_id).short_name.trim_prefix(robot_id + " "), _redo(flagged)])
 	robots_changed.emit()
 
 
@@ -10586,13 +10633,7 @@ func traceability_chain(instrument_id: String) -> Dictionary:
 			return { "traceable": false, "text": "%s <- %s: SUSPECT, recalled day %d" % [name, cert["id"], suspect_units[instrument_id]] }
 		if _untraceable_since_cal.has(instrument_id):
 			return { "traceable": false, "text": "%s <- %s: adjusted since without a traceable standard" % [name, cert["id"]] }
-		var root: String = INTRINSIC_CHAIN_ROOT if intrinsic_standard else "OIRM"
-		if cert.has("reference_id"):
-			return { "traceable": true, "text": "%s <- %s (due day %d) <- %s (%s) <- %s" % [name, cert["id"], cert["due_day"],
-				instrument_name(cert["reference_id"]), cert["reference_certificate"], root] }
-		# A maker's certificate traces through the maker's own lab to OIRM.
-		var via: String = "" if str(cert.get("issuer", "OIRM")) == "OIRM" else " <- " + str(cert["issuer"])
-		return { "traceable": true, "text": "%s <- %s (due day %d)%s <- %s" % [name, cert["id"], cert["due_day"], via, root] }
+		return { "traceable": true, "text": "%s <- %s (due day %d)" % [name, cert["id"], cert["due_day"]] + _certificate_path(cert["id"]) }
 	var record: Dictionary = _last_traceable_record(instrument_id)
 	if record.is_empty():
 		return { "traceable": false, "text": "%s: no traceable calibration on record" % name }
@@ -10604,7 +10645,24 @@ func traceability_chain(instrument_id: String) -> Dictionary:
 		return { "traceable": false, "text": "%s: adjusted since without a traceable standard" % link }
 	if sensor.is_overdue(today):
 		return { "traceable": false, "text": "%s: %s" % [link, sensor.overdue_words(today)] }
-	return { "traceable": true, "text": link + " <- " + (INTRINSIC_CHAIN_ROOT if intrinsic_standard else "OIRM") }
+	return { "traceable": true, "text": link + _certificate_path(record.get("standard_certificate", "")) }
+
+
+## Follow the actual certificates, even if the reference has since been recertified.
+## Each parent was issued before its child, so one backward pass covers the chain.
+func _certificate_path(number: String) -> String:
+	var path: String = ""
+	for i: int in range(certificate_log.size() - 1, -1, -1):
+		var cert: Dictionary = certificate_log[i]
+		if cert["id"] != number:
+			continue
+		if not cert.has("reference_id"):
+			if cert.get("issuer", "OIRM") != "OIRM":
+				path += " <- " + str(cert["issuer"])
+			break
+		number = cert["reference_certificate"]
+		path += " <- %s (%s)" % [instrument_name(cert["reference_id"]), number]
+	return path + " <- " + (INTRINSIC_CHAIN_ROOT if intrinsic_standard else "OIRM")
 
 
 ## Whether a cal_log entry is whole enough to judge. A partial one is skipped,
@@ -10715,16 +10773,23 @@ func add_tire_usage(meters: float) -> void:
 		_wear_by_distance(TIRE_ID, meters)
 
 
+## Tire wear includes the driver's skill, so it can differ from the fuel gauge's distance.
+static func gauge_usage_words(sensor: DriftingSensor) -> String:
+	if sensor.instrument_id == TIRE_ID:
+		return "%s m of wear" % SP811.integer(floori(sensor.usage_since_cal))
+	return sensor.driven_words()
+
+
 ## Metres on a gauge that is also due by distance. The phone says it once, as they run out.
 func _wear_by_distance(instrument_id: String, meters: float) -> void:
 	var sensor: DriftingSensor = get_sensor(instrument_id)
 	var held: bool = not sensor.is_past_distance()
 	sensor.add_usage(meters)
-	if held and sensor.is_past_distance():
-		if not is_tagged(instrument_id):
+	if sensor.is_past_distance() and not is_tagged(instrument_id):
+		if held:
 			post_phone("LAB: %s, %s m since its last calibration. It is OVERDUE from here on." % [ # [PLACEHOLDER]
 				instrument_name(instrument_id), SP811.integer(roundi(sensor.distance_limit()))])
-		_note_exposure(false, GameClock.get_day_index())
+		_note_exposure(false, GameClock.get_day_index(), not held)
 
 
 ## Metres each driver has driven toward their next Driving XP (drive_distance's
@@ -11219,7 +11284,7 @@ func _keep_cold_on_opening(left: Array) -> void:
 ## Because take_find() pays rewards immediately (matching all other zones), an overload takes
 ## back the credits and crystal ore from that trip's finds. The finds stay taken: they are lost
 ## for the day, not put back to be taken again. Fires at most once per trip (_olympus_overloaded); guests do nothing.
-func check_olympus_heat() -> void:
+func check_olympus_heat(morning_jump: bool = false) -> void:
 	if FarmCommands.guest:
 		return
 	var day: int = GameClock.get_day_index()
@@ -11229,7 +11294,7 @@ func check_olympus_heat() -> void:
 		var who: String = str(raw_id)
 		if place_of(who) != OlympusDepth.ZONE:
 			continue
-		if _olympus_overloaded.has(who) or _campers.has(who):  # the camp cools a camper's suit (_warm_cold_campers)
+		if _olympus_overloaded.has(who) or is_camping(who) or (morning_jump and camp_paid(who)):
 			continue
 		if not OlympusDepth.heat_is_out(cold_of(who)):
 			continue
@@ -13647,6 +13712,26 @@ func pump_into_can(fill_up: bool, player_id: String = "") -> Dictionary:
 	return { "ok": true, "shown_l": shown_l, "temp_c": temp_c, "reason": "" }
 
 
+## A 10 L meter reading draws a different amount from the tank, which is kept at 15 °C.
+func _proving_liters(temp_c: float) -> float:
+	var meter: DriftingSensor = get_sensor(PUMP_METER_ID)
+	return FarmFuel.liters_at_15_for_meter_reading(FarmFuel.PROVER_NOMINAL_L, temp_c, meter.error if meter != null else 0.0)
+
+
+func pump_proof_problem() -> String:
+	if not owned_standards.has(PROVER_ID):
+		return "The prover can is not on the colony."
+	if at_oirm.has(PROVER_ID):
+		return "The prover can is at OIRM until day %d." % at_oirm[PROVER_ID]
+	if is_tagged(PROVER_ID):
+		return TagOut.refusal(self, PROVER_ID)
+	if farm_fuel_tank < FarmFuel.PROVER_MIN_TANK_L:
+		return "It needs %s L in the farm tank." % SP811.integer(int(FarmFuel.PROVER_MIN_TANK_L))
+	if farm_fuel_tank < _proving_liters(FarmFuel.ambient_temp_c(GameClock.get_hour())):
+		return "Add a little more fuel for this run."
+	return ""
+
+
 ## Host: runs a 10 L proving run into the prover can and returns the fuel to the tank (net zero).
 func prove_pump_meter(player_id: String = "") -> Dictionary:
 	if FarmCommands.guest:
@@ -13654,18 +13739,12 @@ func prove_pump_meter(player_id: String = "") -> Dictionary:
 	var who: String = _player(player_id)
 	if not farm_fuel_actor_near_pump(who):
 		return { "ok": false, "reason": "Stand on foot beside the pump." }
-	if not owned_standards.has(PROVER_ID):
-		return { "ok": false, "reason": "The prover can is not on the colony." }
-	if at_oirm.has(PROVER_ID):
-		return { "ok": false, "reason": "The prover can is at OIRM until day %d." % at_oirm[PROVER_ID] }
-	if is_tagged(PROVER_ID):
-		return { "ok": false, "reason": TagOut.refusal(self, PROVER_ID) }
+	var problem: String = pump_proof_problem()
+	if problem != "":
+		return { "ok": false, "reason": problem }
 	var temp_c: float = FarmFuel.ambient_temp_c(GameClock.get_hour())
+	var nominal_15: float = _proving_liters(temp_c)
 	var meter: DriftingSensor = get_sensor(PUMP_METER_ID)
-	var meter_err: float = meter.error if meter != null else 0.0
-	var nominal_15: float = FarmFuel.liters_at_15_for_meter_reading(FarmFuel.PROVER_NOMINAL_L, temp_c, meter_err)
-	if farm_fuel_tank < maxf(FarmFuel.PROVER_MIN_TANK_L, nominal_15):
-		return { "ok": false, "reason": "Need at least 10 L in the farm tank to prove the meter." }
 	var meter_reading: float = FarmFuel.PROVER_NOMINAL_L
 	var prover: DriftingSensor = get_sensor(PROVER_ID)
 	var true_vol_at_t: float = FarmFuel.volume_at_temp(nominal_15, temp_c)
@@ -17660,11 +17739,13 @@ func credibility_text() -> String:
 
 ## Settles the Drift Exposure tier. The host's alone: a guest is sent it. A robot's work at
 ## dawn waits for the morning's own step, so a round half done does not raise the tier.
-func _note_exposure(morning: bool, day: int) -> void:
+func _note_exposure(morning: bool, day: int, only_change: bool = false) -> void:
 	if FarmCommands.guest or _morning:
 		return
 	var target: int = DriftExposure.tier_for(DriftExposure.of(self, day, tagged_out())["pct"])
 	var next: Array[int] = DriftExposure.step(exposure_tier, exposure_calm_mornings, target, morning)
+	if only_change and next[0] == exposure_tier and next[1] == exposure_calm_mornings:
+		return
 	exposure_tier = next[0]
 	exposure_calm_mornings = next[1]
 	RecoveryChain.offer(self, day)

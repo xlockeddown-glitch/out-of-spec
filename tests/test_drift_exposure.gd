@@ -306,3 +306,17 @@ func test_a_standards_dependents_are_what_its_recall_would_flag() -> String:
 		var counted: int = DriftExposure.of(farm, 0)["parts"][standard]["dependents"]
 		var flagged: int = farm.recall(standard, 1000.0, 0).size()
 		return "" if counted == flagged and counted == 1 else "%d dependents, %d recalled: %s" % [counted, flagged, record])
+
+
+func test_driving_farther_raises_the_tier_before_dawn() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		var gauge: DriftingSensor = farm.get_sensor(farm.TIRE_ID)
+		farm.owned_standards[gauge.calibrated_by] = 0
+		_in_date(farm)
+		farm.add_tire_usage(gauge.distance_limit() + 1.0)
+		var crossed: int = farm.exposure_tier
+		farm.add_tire_usage(3.0 * gauge.distance_limit())
+		var target: int = DriftExposure.tier_for(DriftExposure.of(farm, GameClock.get_day_index())["pct"])
+		if target <= crossed or farm.exposure_tier != target:
+			return "The tier stayed at %d after driving on, expected %d." % [farm.exposure_tier, target]
+		return "")

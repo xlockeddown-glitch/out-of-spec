@@ -34,6 +34,9 @@ func test_gates() -> String:
 
 
 func _check_gates(gs: GameStateScript) -> String:
+	if gs.add_robot_calibrate_card(ROBOT, gs.PUMP_METER_ID) != gs.PUMP_METER_BENCH_REFUSAL \
+			or gs.PUMP_METER_ID in gs.robot_calibrate_targets(ROBOT) or not gs.robot_cards(ROBOT).is_empty():
+		return "The pump meter needs a person at the pump."
 	if gs.add_robot_calibrate_card(ROBOT, ENCODER) == "" or ENCODER in gs.robot_calibrate_targets(ROBOT):
 		return "A robot never calibrates itself."
 	if gs.add_robot_calibrate_card(ROBOT, "reference_gauge") == "" or gs.add_robot_calibrate_card(ROBOT, "nothing") == "":
@@ -303,7 +306,7 @@ func _check_recall(gs: GameStateScript) -> String:
 		return "Only the one not redone is suspect now: %s" % gs.suspect_units
 	var flagged: int = gs.cal_log.filter(func(r: Dictionary) -> bool: return r["suspect"]).size()
 	var said: String = str(gs.phone_log.back())
-	if flagged != 2 or not said.begins_with("RECALL: 2 calibrations ") or not said.contains(" are suspect: ") or not said.ends_with(". Redo them before the next audit."):
+	if flagged != 2 or not said.begins_with("RECALL: 2 calibrations ") or not said.contains(" are suspect: ") or not said.ends_with(". Redo %s before the next audit." % gs.instrument_name(TARGET)):
 		return "Both records are flagged, %d were: %s" % [flagged, said]
 	gs.calibrate(TARGET)
 	if not gs.suspect_units.is_empty():
