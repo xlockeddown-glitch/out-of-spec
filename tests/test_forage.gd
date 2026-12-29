@@ -243,6 +243,7 @@ func test_real_e_and_the_farm_camera() -> String:
 	GameState.forage_taken = {}
 	GameState.old_shapes = {}
 	GameState.well_state = WellRig.clean()
+	GameState.well_changed.emit()
 	var farm: Node = await world._open_farm()
 	var problem: String = await _at_farm(world, farm, farm._forage)
 	if problem == "":
