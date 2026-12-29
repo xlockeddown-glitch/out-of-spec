@@ -4,7 +4,7 @@ extends RefCounted
 ## by FarmCommands.execute for its own presses and a guest's), so a friend earns what the host does.
 ## Levels and cells have no command: the scene counts the host's own, and `walked` counts a guest's
 ## from the poses the host accepts. Air and the vent map are used on the presser's own screen: a
-## guest says which (FarmCommands.use_walk_aid), and the host pays if they stand by it, once a visit.
+## guest says which (FarmCommands.use_walk_aid), and the host checks where they stand.
 ## A guest's word for XP is never taken.
 
 ## What each solve pays: skill -> points. Every number is a [PLACEHOLDER].
@@ -21,7 +21,7 @@ const PAYS: Dictionary = {
 	"winch": { "spelunking": 1 },  # each crank
 	"frozen_door": { "bypass": 2 },
 	"level": { "spelunking": 1 },
-	"next_level": { "navigation": 1 },  # each level after the visit's first
+	"next_level": { "navigation": 1 },  # each level after the day's first
 	"refill": { "suit_ops": 1 },  # an air station or tank used
 	"map": { "navigation": 3 },  # the vent map picked up
 	"explored": { "navigation": 1, "spelunking": 1 },  # every EXPLORE_CELLS cells of the vent maze
@@ -34,55 +34,62 @@ const VENT_MAP: String = "vent_map"
 ## ms [PLACEHOLDER]: the host's own player has two scene changes to sit through.
 const SAME_VISIT_MS: int = 10000
 
-## The host's memory of its guests' visits: player id -> area id -> { "began": ms, "levels": Array, "cells": Dictionary, "used": Array }.
+## Unsaved visits by player and area. Paid steps live in the area counters.
 static var _visits: Dictionary = {}
 
 
-## What the host's own player was paid for levels and map cells today, by area.
-## Not saved: a loaded farm starts it again (forget).
-static var _host_day: Dictionary = {}
+## Keep the last paid day per player and level, even across visits and reloads.
+static func host_level(area_id: String, level: int, day: int, farm: Node = GameState) -> Array[String]:
+	return _level(farm, farm.local_player_id, farm.walk_area_state(area_id), level, day)
 
 
-## The host's own player came to `level` of `area_id`: the PAYS entries it earns now, once a day per place.
-static func host_level(area_id: String, level: int, day: int) -> Array[String]:
-	var paid: Dictionary = _host_paid(area_id, day)
-	var levels: Array = paid["levels"]
+static func _level(farm: Node, who: String, state: WalkAreaState, level: int, day: int) -> Array[String]:
 	var earned: Array[String] = []
-	if level in levels:
+	var key := "xp:%s:level:%d" % [who, level]
+	if FarmCommands.guest or state.counters.get(key, -1) == day:
 		return earned
-	levels.append(level)
+	state.counters[key] = day
 	earned.append("level")
-	if levels.size() > 1:
+	var first := "xp:%s:first" % who
+	if state.counters.get(first, -1) == day:
 		earned.append("next_level")
+	state.counters[first] = day
+	farm.save_walk_area(state.area.id, state)
 	return earned
 
 
-## The host's own player has `visited` cells of the vent map this visit: whether the step they have just reached is
-## new today, once a day per place.
-static func host_explored(area_id: String, visited: int, day: int) -> bool:
-	var paid: Dictionary = _host_paid(area_id, day)
+static func host_explored(area_id: String, visited: int, day: int, farm: Node = GameState) -> bool:
+	return _explored(farm, farm.local_player_id, farm.walk_area_state(area_id), visited, day)
+
+
+## A fresh map can only pay beyond today's best step.
+static func _explored(farm: Node, who: String, state: WalkAreaState, visited: int, day: int) -> bool:
+	var key := "xp:%s:explored" % who
 	var step: int = visited / EXPLORE_CELLS
-	if step <= int(paid["explored"]):
+	if FarmCommands.guest or step < 1 or (state.counters.get(key, -1) == day and step <= int(state.counters.get(key + ":step", 0))):
 		return false
-	paid["explored"] = step
+	state.counters[key] = day
+	state.counters[key + ":step"] = step
+	farm.save_walk_area(state.area.id, state)
 	return true
 
 
 ## Save the last paid day in the area's counters. Older saves have no entry for the tank.
 static func host_tank(area_id: String, tank: Vector2i, day: int, farm: Node = GameState) -> bool:
+	return _daily_aid(farm, area_id, tank_id(tank), day)
+
+
+static func host_map(area_id: String, day: int, farm: Node = GameState) -> bool:
+	return _daily_aid(farm, area_id, "xp:%s:%s" % [farm.local_player_id, VENT_MAP], day)
+
+
+static func _daily_aid(farm: Node, area_id: String, key: String, day: int) -> bool:
 	var state: WalkAreaState = farm.walk_area_state(area_id)
-	var key := tank_id(tank)
-	if state.counters.get(key, -1) == day:
+	if FarmCommands.guest or state.counters.get(key, -1) == day:
 		return false
 	state.counters[key] = day
 	farm.save_walk_area(area_id, state)
 	return true
-
-
-static func _host_paid(area_id: String, day: int) -> Dictionary:
-	if not _host_day.has(area_id) or _host_day[area_id]["day"] != day:
-		_host_day[area_id] = { "day": day, "levels": [], "explored": 0 }
-	return _host_day[area_id]
 
 
 static func award(skill_id: String, points: int, player_id: String = "", farm: Node = GameState) -> void:
@@ -165,8 +172,7 @@ static func _found(area: WalkArea, cache_id: String) -> Array[String]:
 	return out
 
 
-## Host: a guest's accepted pose in `area`. A level or cell new to the visit pays as the host's own
-## does, but only where the way there is open now. `entering` is true when the guest was not in the area.
+## Count only cells the guest can reach from the entrance.
 static func walked(farm: Node, player_id: String, area: WalkArea, at: Vector3, entering: bool, now_ms: int) -> void:
 	if area.levels.is_empty() and area.id != VentMaze.ID:
 		return
@@ -176,24 +182,27 @@ static func walked(farm: Node, player_id: String, area: WalkArea, at: Vector3, e
 	var cell: Vector2i = area.world_to_cell(at)
 	var level: int = area.level_of(cell)
 	var new_level: bool = level >= 0 and not level in levels
-	if (cells.has(cell) and not new_level) or not farm.walk_area_state(area.id).reachable(area.spawn_cell).has(cell):
+	if cells.has(cell) and not new_level:
+		return
+	var state: WalkAreaState = farm.walk_area_state(area.id)
+	if not state.reachable(area.spawn_cell).has(cell):
 		return
 	if new_level:
 		levels.append(level)
-		award_for("level", player_id, farm)
-		if levels.size() > 1:
-			award_for("next_level", player_id, farm)
+		for what: String in _level(farm, player_id, state, level, visit.day):
+			award_for(what, player_id, farm)
 	if not cells.has(cell):
 		cells[cell] = true
-		if area.id == VentMaze.ID and cells.size() % EXPLORE_CELLS == 0:
+		if area.id == VentMaze.ID and cells.size() % EXPLORE_CELLS == 0 and _explored(farm, player_id, state, cells.size(), visit.day):
 			award_for("explored", player_id, farm)
 
 
 ## The guest's visit to `area`, begun now when there is none or when they come in again long after.
 static func _visit(player_id: String, area: WalkArea, entering: bool, now_ms: int) -> Dictionary:
 	var visits: Dictionary = _visits.get_or_add(player_id, {})
-	if not visits.has(area.id) or (entering and absi(now_ms - int(visits[area.id]["began"])) >= SAME_VISIT_MS):
-		visits[area.id] = { "began": now_ms, "levels": [], "cells": { area.spawn_cell: true }, "used": [] }
+	var day := GameClock.get_day_index()
+	if not visits.has(area.id) or visits[area.id].get("day") != day or (entering and absi(now_ms - int(visits[area.id]["began"])) >= SAME_VISIT_MS):
+		visits[area.id] = { "day": day, "began": now_ms, "levels": [], "cells": { area.spawn_cell: true }, "used": [] }
 	return visits[area.id]
 
 
@@ -215,16 +224,17 @@ static func aid(area: WalkArea, object_id: String) -> Dictionary:
 	return { "cell": piece["cell"], "pays": "map" } if piece.get("kind", "") == "map" else {}
 
 
-## Host: a guest standing by `object_id` used it. Each pays once a visit; how much air they had
-## left is theirs to know, so it is not asked.
+## The maze map and tanks pay daily. Other air stations pay once a visit.
 static func aid_used(farm: Node, player_id: String, area: WalkArea, object_id: String, now_ms: int) -> void:
-	var used: Array = _visit(player_id, area, false, now_ms)["used"]
-	if not object_id in used:
-		used.append(object_id)
-		award_for(aid(area, object_id)["pays"], player_id, farm)
+	var visit := _visit(player_id, area, false, now_ms)
+	if object_id in visit.used:
+		return
+	visit.used.append(object_id)
+	if area.id == VentMaze.ID and not _daily_aid(farm, area.id, "xp:%s:%s" % [player_id, object_id], visit.day):
+		return
+	award_for(aid(area, object_id)["pays"], player_id, farm)
 
 
 ## Forgets every guest's visit.
 static func forget() -> void:
 	_visits.clear()
-	_host_day.clear()

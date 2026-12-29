@@ -89,16 +89,16 @@ func test_a_record_keeps_the_name_of_a_friend_who_left() -> String:
 # --- 8: the walk-in zones, once a day for the host ---------------------------------------------
 
 func test_the_host_is_paid_for_a_level_and_for_map_cells_once_a_day_per_place() -> String:
-	WalkAreaXp.forget()
-	var first: Array[String] = WalkAreaXp.host_level("a_place", 1, 5)
-	var again: Array[String] = WalkAreaXp.host_level("a_place", 1, 5)
-	var deeper: Array[String] = WalkAreaXp.host_level("a_place", 2, 5)
-	var next_day: Array[String] = WalkAreaXp.host_level("a_place", 1, 6)
-	var cells: Array[bool] = [WalkAreaXp.host_explored("a_place", WalkAreaXp.EXPLORE_CELLS, 5),
-		WalkAreaXp.host_explored("a_place", WalkAreaXp.EXPLORE_CELLS, 5),
-		WalkAreaXp.host_explored("a_place", 2 * WalkAreaXp.EXPLORE_CELLS, 5),
-		WalkAreaXp.host_explored("a_place", WalkAreaXp.EXPLORE_CELLS, 6)]
-	WalkAreaXp.forget()
+	var farm := GameStateScript.new()
+	var first: Array[String] = WalkAreaXp.host_level(OlympusCrawl.ID, 1, 5, farm)
+	var again: Array[String] = WalkAreaXp.host_level(OlympusCrawl.ID, 1, 5, farm)
+	var deeper: Array[String] = WalkAreaXp.host_level(OlympusCrawl.ID, 2, 5, farm)
+	var next_day: Array[String] = WalkAreaXp.host_level(OlympusCrawl.ID, 1, 6, farm)
+	var cells: Array[bool] = [WalkAreaXp.host_explored(VentMaze.ID, WalkAreaXp.EXPLORE_CELLS, 5, farm),
+		WalkAreaXp.host_explored(VentMaze.ID, WalkAreaXp.EXPLORE_CELLS, 5, farm),
+		WalkAreaXp.host_explored(VentMaze.ID, 2 * WalkAreaXp.EXPLORE_CELLS, 5, farm),
+		WalkAreaXp.host_explored(VentMaze.ID, WalkAreaXp.EXPLORE_CELLS, 6, farm)]
+	farm.free()
 	if first != ["level"] or not again.is_empty() or deeper != ["level", "next_level"] or next_day != ["level"]:
 		return "Levels paid %s, %s, %s, %s." % [first, again, deeper, next_day]
 	return "" if cells == [true, false, true, true] else "Map cells paid %s." % [cells]
