@@ -16,7 +16,6 @@ const SNOW_SHADE := Color("#d8e6f2")
 const ROCK_DARK := Color("#4f6475")
 const ROCK_LIGHT := Color("#879eb0")
 const WOOD_DARK := Color("#733b2e")
-const WOOD_LIGHT := Color("#b0624c")
 const CARROT := Color("#df8642")
 const WAX_DARK := Color("#b43b3c")
 const PAPER_SHADE := Color("#d6c298")
@@ -270,8 +269,9 @@ static func _arch_body(st: SurfaceTool, at: Vector3, for_hut: bool) -> void:
 	var icicle_xs: Array = [-0.92, -0.44, 0.10, 0.58, 0.96] if not for_hut else [-0.78, 0.04, 0.76]
 	for k: int in icicle_xs.size():
 		var ix: float = icicle_xs[k]
-		var top_y: float = 1.88 - ix * ix * 0.22
-		var ilen: float = 0.26 + 0.14 * absf(sin(k * 2.3 + (1.0 if for_hut else 0.0)))
+		# Every top sits inside the brow. The outer ones hang longer because the brow droops there.
+		var top_y: float = 1.88
+		var ilen: float = 0.26 + ix * ix * 0.14 + 0.14 * absf(sin(k * 2.3 + (1.0 if for_hut else 0.0)))
 		pill(st, at + Vector3(ix, top_y, 0.58), at + Vector3(ix, top_y - ilen, 0.58), 0.058, 0.014, ICE_PALE, 5)
 	# Soft banked snow drifts at the foot of both jambs + worn threshold sill on BankExit.
 	for side: int in [-1, 1]:
@@ -331,8 +331,8 @@ static func draw_snowman(st: SurfaceTool, at: Vector3) -> void:
 		for side: int in [-1, 1]:
 			Snow.puff(t, at + Vector3(0.115 * side, 1.58, 0.28), Vector3.ONE * 0.088, P.INK)
 		for i: int in range(-2, 3):
-			Snow.puff(t, at + Vector3(i * 0.054, 1.38 + i * i * 0.014, 0.295 - abs(i) * 0.014),
-				Vector3.ONE * 0.052, P.INK)
+			Snow.puff(t, at + Vector3(i * 0.054, 1.38 + i * i * 0.014, 0.325 - abs(i) * 0.005),
+				Vector3.ONE * 0.056, P.INK)
 		for y: float in [0.80, 1.00]:
 			Snow.puff(t, at + Vector3(-0.02, y, 0.415), Vector3.ONE * 0.102, P.INK)
 		# Left & right forked twig arms reaching out to hold the curled certificate.
@@ -357,13 +357,13 @@ static func draw_snowman(st: SurfaceTool, at: Vector3) -> void:
 		Snow.puff(t, seal_at + cert_turn * Vector3(0.0, 0.0, 0.022), Vector3(0.12, 0.12, 0.045), WAX_DARK, cert_turn)
 		pill(t, seal_at + cert_turn * Vector3(-0.03, -0.07, -0.01), seal_at + cert_turn * Vector3(-0.07, -0.18, -0.01), 0.022, 0.014, P.SOCK, 4)
 		pill(t, seal_at + cert_turn * Vector3(0.03, -0.07, -0.01), seal_at + cert_turn * Vector3(0.07, -0.18, -0.01), 0.022, 0.014, P.SOCK, 4)
-		# Small matching wax seal badge tucked in the left twig hand so both sides balance & hit bounds.
+		# A little snow resting on the left twig hand. It also sets the west edge of the box.
 		Snow.puff(t, at + Vector3(-0.84, 1.19, 0.24), Vector3(0.14, 0.14, 0.10), SNOW)
 	)
 
 
 ## 4. CAIRNS: 4 distinct rounded slate stones (Cairn 1) or 5 (Cairn 2) in 3 slate tones
-## with shadow gaps between them, snow ledges, and a clear mitten (hand, thumb, cream cuff)
+## with shadow gaps between them, and a clear mitten (hand, thumb, cream cuff)
 ## placed on the camera-facing shoulder so it is never hidden under the lantern.
 static func draw_cairn(st: SurfaceTool, at: Vector3, count: int) -> void:
 	var target: AABB = BOUNDS["Cairn1"] if count == 1 else BOUNDS["Cairn2"]
@@ -381,11 +381,6 @@ static func draw_cairn(st: SurfaceTool, at: Vector3, count: int) -> void:
 			# Rounded flat river-stone (separate clear height with dark shadow crease between stones).
 			snowball(t, at + Vector3(ox, y, oz), Vector3(w * 0.5, h * 0.44, d * 0.5),
 				tones[j % tones.size()], ROCK_DARK.darkened(0.16), 10, 0.06, j * 2.1 + count)
-			# Small snow cushion tucked on alternating protruding ledges.
-			if j == 0 or j == 2:
-				var sx: float = (0.24 if j == 0 else -0.18) * (1 if count == 1 else -1)
-				Snow.puff(t, at + Vector3(ox + sx, y + h * 0.34, oz + d * 0.24),
-					Vector3(w * 0.46, 0.10, 0.22), SNOW, yaw)
 		# Clearly mitten-shaped mitten (rounded hand, thumb, cream cuff) on the camera-facing shoulder!
 		var side: int = 1 if count == 1 else -1
 		var mit_at: Vector3 = at + Vector3(0.22 * side, 1.06, 0.24)
@@ -393,7 +388,7 @@ static func draw_cairn(st: SurfaceTool, at: Vector3, count: int) -> void:
 	)
 
 
-## Distinct mitten: fat rounded palm, angled thumb sticking out, ribbed cream cuff, and snow dusting.
+## Distinct mitten: fat rounded palm, angled thumb sticking out, and ribbed cream cuff.
 static func _cute_mitten(st: SurfaceTool, at: Vector3, side: int) -> void:
 	var turn := Basis(Vector3.UP, -0.22 * side) * Basis(Vector3.BACK, 0.48 * side) * Basis(Vector3.RIGHT, 0.28)
 	# Rounded red wool hand/palm.
@@ -413,8 +408,6 @@ static func _cute_mitten(st: SurfaceTool, at: Vector3, side: int) -> void:
 	]
 	lathe(st, cuff_p, [PAPER_SHADE, P.PALE, P.PALE, PAPER_SHADE], cuff_at, turn, 8)
 	ring_tube(st, 0.128, 0.032, P.PALE, cuff_at + turn * Vector3(0.0, 0.035, 0.0), turn, 8, 4)
-	# Tiny snow dusting on the upper curve of the mitten.
-	Snow.puff(st, at + turn * Vector3(-0.02 * side, 0.155, 0.02), Vector3(0.14, 0.065, 0.10), SNOW, turn)
 
 
 ## 5. CARD POST: warm wood post with wrapped red cloth, thick cream card angled slightly
@@ -460,7 +453,7 @@ static func draw_post(st: SurfaceTool, at: Vector3) -> void:
 	)
 
 
-## 6. BESIDE THE ROPE: exact strand & stakes with hugging snowdrifts, plus rounder half-buried
+## 6. BESIDE THE ROPE: exact strand & stakes with a snow collar at each foot, plus rounder half-buried
 ## west boulders, soft tumbled south ice chunks, and smooth wind-sculpted east snowbanks.
 static func draw_rope_strand(st: SurfaceTool, a: Vector3, b: Vector3, leg: int) -> void:
 	var across: Vector3 = (b - a).cross(Vector3.UP).normalized()
@@ -482,11 +475,11 @@ static func draw_rope_strand(st: SurfaceTool, a: Vector3, b: Vector3, leg: int) 
 			if j == 18:
 				UmbraCamp._tri(st, p, p + u, p + v, P.SOCK)
 		if j % 3 == 0 and (j > 0 or leg == 0):
-			_rope_stake(st, p, leg, leg == 0 and j == 0, leg == 2 and j == 18)
+			_rope_stake(st, p, leg == 0 and j == 0, leg == 2 and j == 18)
 		last = p
 
 
-static func _rope_stake(st: SurfaceTool, p: Vector3, leg: int, first: bool, last: bool) -> void:
+static func _rope_stake(st: SurfaceTool, p: Vector3, first: bool, last: bool) -> void:
 	# Rounded wooden stake rooted firmly below y = 0.
 	UmbraCamp._tube(st, p + Vector3.DOWN, p + Vector3.UP * (0.11 if last else 0.15), Vector2.ONE * 0.088, P.RUST, 7)
 	# Plump snow cap (exact SNOW above 1.06 m within 0.1 m of stake, strictly below 1.13 m).
@@ -497,19 +490,9 @@ static func _rope_stake(st: SurfaceTool, p: Vector3, leg: int, first: bool, last
 	# Cozy red wool knot (exact SOCK above 0.94 m within 0.15 m of stake) + short tucked tail.
 	Snow.puff(st, p, Vector3(0.25, 0.19, 0.18 if first else 0.24), P.SOCK, Basis(Vector3.BACK, 0.20))
 	Snow.puff(st, p + Vector3(0.065, -0.055, 0.070), Vector3(0.105, 0.21, 0.105), P.SOCK, Basis(Vector3.BACK, 0.40))
-	# Hugging snowdrift right around the base of the stake (strictly within 0.185 m on west leg,
-	# or banked into the wall cell on south & east legs so it never looks like a loose chip).
-	if leg == 0:
-		# Tight collar hugging the stake foot (within 0.18 m of stake and >= start.z + 3.91)
-		# + soft low apron flush with the ground strictly outside dist >= 1.0 (x <= -15.05).
-		Snow.puff(st, Vector3(p.x, 0.04, p.z + (0.025 if first else 0.0)), Vector3(0.30, 0.14, 0.24 if first else 0.32), SNOW)
-		Snow.puff(st, Vector3(-15.45, -0.01, p.z + (0.56 if first else 0.08)), Vector3(0.60, 0.06, 1.00 if first else 1.10), SNOW)
-	elif leg == 1:
-		Snow.puff(st, Vector3(p.x, 0.05, p.z), Vector3(0.34, 0.15, 0.34), SNOW)
-		Snow.puff(st, Vector3(p.x, 0.10, 17.42), Vector3(1.52, 0.62, 0.78), SNOW)
-	else:
-		Snow.puff(st, Vector3(p.x, 0.05, p.z), Vector3(0.34, 0.15, 0.34), SNOW)
-		Snow.puff(st, Vector3(17.50, 0.16, p.z), Vector3(0.96, 0.80, 1.78), SNOW)
+	# A low collar of snow right around the foot. The first one stays south of the rope's start.
+	Snow.puff(st, Vector3(p.x, 0.04, p.z + (0.025 if first else 0.0)),
+		Vector3(0.30, 0.14, 0.24 if first else 0.32), SNOW)
 
 
 ## The rope's snowbanks: round west boulders (exact ROCK at x < -17, y > 0.5), tumbled south ice
