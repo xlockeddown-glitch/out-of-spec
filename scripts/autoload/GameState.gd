@@ -12519,7 +12519,7 @@ func leave_zone(player_id: String = "") -> String:
 		if not on_exit_pad:
 			# The bill is paid and phoned inside rescue_from_tunnels, which does nothing on a
 			# guest copy: only say it worked if the player was really carried out.
-			rescue_from_tunnels(player_id)			rescue_from_tunnels(leaving, true)
+			rescue_from_tunnels(player_id, true)
 			if place_of(player_id) == zone:
 				return "The tow could not reach you. Try again."
 			return ""
