@@ -23,7 +23,7 @@ static func _frame(k: RoundKit, size: Vector2, lip: float, depths: Vector3, rim:
 		var row := PackedVector3Array()
 		var radius := lip * (1.2 - step.x)
 		for j: int in 12:
-			var a := (j / 3 + (j % 3) * 0.5) * PI / 2.0
+			var a := (floorf(j / 3.0) + (j % 3) * 0.5) * PI / 2.0
 			var corner := Vector2(1 if j < 3 or j >= 9 else -1, 1 if j < 6 else -1)
 			var p := corner * (size * 0.5 - Vector2.ONE * lip * 1.2) + Vector2.from_angle(a) * radius
 			row.append(Vector3(p.x, p.y, step.y))
@@ -77,7 +77,7 @@ static func cork(k: RoundKit) -> void:
 	k.skin_from(rows, [HONEY.darkened(0.12), HONEY, HONEY, HONEY, HONEY, HONEY, HONEY, HONEY.lightened(0.09)], Vector3.FORWARD)
 	for i: int in 90:
 		var x := (i % 9 - 4) * 0.077 + 0.026 * sin(i * 2.43)
-		var y := (i / 9 - 4.5) * 0.08 + 0.026 * sin(i * 5.97 + 1.4)
+		var y := (floorf(i / 9.0) - 4.5) * 0.08 + 0.026 * sin(i * 5.97 + 1.4)
 		var z := 0.016 + 0.006 * Vector2(x / 0.365, y / 0.415).length_squared()
 		k.can(0.004 + 0.001 * (i % 6), 0.005, 0.009, CEDAR if i % 3 else CREAM, Vector3(x, y, z - 0.004), FACE, 5, 0)
 	for x: float in [-0.376, 0.376]:
@@ -87,7 +87,8 @@ static func cork(k: RoundKit) -> void:
 		var size: Vector2 = [Vector2(0.16, 0.2), Vector2(0.22, 0.15), Vector2(0.15, 0.15)][i]
 		var at: Vector3 = [Vector3(-0.25, 0.27, 0.035), Vector3(-0.2, -0.31, 0.035), Vector3(0.24, -0.31, 0.035)][i]
 		k.frame = RoundKit.pose(at, Vector3(0, 0, [5, -4, 7][i]))
-		_sheet(k, size, [CREAM, SAGE.lightened(0.42), Color("#f3ac94")][i], 0.026)
+		var paper: Color = [CREAM, SAGE.lightened(0.42), Color("#f3ac94")][i]
+		_sheet(k, size, paper, 0.026)
 		_pin(k, size.y * 0.5 - 0.025, PLUM if i != 1 else CEDAR)
 		if i == 0:
 			k.tube([Vector3(-0.054, -0.046, 0.007), Vector3(-0.009, 0.018, 0.007),
@@ -95,14 +96,14 @@ static func cork(k: RoundKit) -> void:
 			k.can(0.017, 0.017, 0.006, BRASS, Vector3(-0.042, 0.033, 0.002), FACE, 10, 0)
 		else:
 			for j: int in 2:
-				k.square_box(Vector3(size.x * (0.7 - 0.22 * j), 0.012, 0.005), INK, Vector3(-0.009, 0.004 - j * 0.036, 0.007))
+				k.square_box(Vector3(size.x * (0.72 - 0.17 * j), 0.012, 0.005), INK, Vector3(-0.009, 0.004 - j * 0.036, 0.007))
 
 
 static func form(k: RoundKit) -> void:
 	_sheet(k, Vector2(0.42, 0.56), PAPER, 0.029)
 	_pin(k, 0.255, CEDAR)
 	for i: int in 7:
-		k.square_box(Vector3(0.3 if i % 2 == 0 else 0.23, 0.018 if i == 0 else 0.012, 0.006),
+		k.square_box(Vector3(0.3024 if i % 2 == 0 else 0.231, 0.018 if i == 0 else 0.012, 0.006),
 			PLUM if i == 0 else INK, Vector3(-0.018, 0.205 - 0.052 * i, 0.007))
 	for side: int in [-1, 1]:
 		k.square_box(Vector3(0.124, 0.006, 0.005), CEDAR, Vector3(0.11, -0.19 + side * 0.059, 0.007))
@@ -188,14 +189,14 @@ static func tag(k: RoundKit) -> void:
 
 static func board(k: RoundKit) -> void:
 	_frame(k, Vector2(1.8, 1.15), 0.064, Vector3(-0.02, 0.032, 0.02), CEDAR, HONEY)
-	k.box(Vector3(1.81, 0.033, 0.062), BARK, Vector3(0, 0.559, 0.004), Vector3.ZERO, 0.029, 0.009)
-	k.box(Vector3(1.79, 0.023, 0.067), CEDAR, Vector3(0, 0.577, 0.003), Vector3.ZERO, 0.03, 0.008)
+	k.box(Vector3(1.81, 0.033, 0.052), BARK, Vector3(0, 0.559, 0.01), Vector3.ZERO, 0.029, 0.009)
+	k.box(Vector3(1.79, 0.023, 0.054), CEDAR, Vector3(0, 0.577, 0.011), Vector3.ZERO, 0.03, 0.008)
 
 
 static func post(k: RoundKit) -> void:
 	k.lathe([Vector2(0, -1), Vector2(0.039, -1), Vector2(0.039, -0.982), Vector2(0.026, -0.97),
 		Vector2(0.034, -0.94), Vector2(0.019, -0.9), Vector2(0.028, -0.2), Vector2(0.035, -0.17),
-		Vector2(0.022, -0.14), Vector2(0.024, -0.02), Vector2(0.033, 0), Vector2(0, 0.004)],
+		Vector2(0.022, -0.14), Vector2(0.024, -0.02), Vector2(0.029, 0), Vector2(0, 0.004)],
 		[BARK, BARK, BRASS, CEDAR, HONEY, CEDAR, BARK, BRASS, CEDAR, HONEY, BARK], Vector3.ZERO, Vector3.ZERO, 10)
 
 
@@ -354,7 +355,7 @@ static func _monitor(k: RoundKit) -> void:
 
 
 static func _brochure(k: RoundKit) -> void:
-	k.frame = RoundKit.pose(Vector3(0, -0.004, 0), Vector3(-12, 0, 0))
+	k.frame = RoundKit.pose(Vector3(0, -0.0005, 0), Vector3(-12, 0, 0))
 	_frame(k, Vector2(0.171, 0.136), 0.013, Vector3(-0.019, 0.021, 0.012), PLUM, PAPER)
 	k.can(0.016, 0.016, 0.008, BRASS, Vector3(0.032, 0.027, 0.01), FACE, 10, 0)
 	for i: int in 3:
