@@ -1239,14 +1239,14 @@ func _bath_pose(play: Dictionary) -> void:
 func _gather_pose(play: Dictionary, delta: float = 0.0) -> void:
 	var cheer: bool = play.phase == "cheer"
 	var kneel: bool = play.find.has("egg") or play.find.has("rabbit")
-	var lift: bool = (cheer or play.phase == "pick") and not kneel and not play.find.has("asterisk") and not play.find.has("radio") and not play.find.has("wash")
+	var lift: bool = (cheer or play.phase == "pick") and not kneel and not play.find.has("asterisk") and not play.find.has("radio") and not play.find.has("wash") and not play.find.has("wobble")
 	if not is_same(_gather, play):
 		_drop_find()
 		_put_away_cup()
 		_put_away_pole()
 		_rest()
 		_gather = play
-		var toward: Vector3 = to_local(ForageView._ground(play.find.at))
+		var toward: Vector3 = to_local(play.find.at if play.find.has("wobble") else ForageView._ground(play.find.at))
 		_figure.rotation.y = atan2(-toward.x, -toward.z)
 		if lift and play.find.has("display"):
 			_find_piece = RoundKit.node(self, "Find", "display_turnip_%s" % play.find.display, LinsDisplayView.turnip.bind(Vector3.ZERO, play.find.display))
@@ -1291,6 +1291,13 @@ func _gather_pose(play: Dictionary, delta: float = 0.0) -> void:
 	var sweep: float = 0
 	if not still and play.phase in ["brush", "dig", "lucky"]:
 		sweep = sin(t * 6.6 * MinigameSettings.speed_factor(play.mode))
+	if play.find.has("wobble"):
+		var lean: float = play.find.lean * (0.22 if still else 0.22 + 0.09 * sin(age * 12))
+		pose_upper(0, Vector3(0 if cheer else -0.48, 0, lean), Vector3.ONE)
+		pose_head(Vector3(-0.18, 0, -lean))
+		for i: int in 2:
+			pose_arm(i, 2.4 if cheer else (1.35 if play.phase == "hand" else 1.04), 0.25, lean)
+		return
 	if play.find.has("wash"):
 		var side := int(play.find.reverse)
 		var reach := 0.0 if still else maxf(0, sin(t * 4)) * 0.42
