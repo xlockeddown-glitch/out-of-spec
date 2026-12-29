@@ -28,9 +28,8 @@ const CHARGE_SAFE_GREY := Color(0.45, 0.47, 0.50)
 const RUBBLE_SCALE: float = 2.2
 ## How far north of its cell's middle a floor plan's sign stands [PLACEHOLDER].
 const PLAN_SIGN_BACK_M: float = 1.0
-## How far a seam's middle stands from the rock, and its lumps: along the rock, out from it, scale [PLACEHOLDER].
+## How far a seam's middle stands from the rock.
 const SEAM_OUT_M: float = 0.45
-const SEAM_LUMPS: Array[Vector3] = [Vector3(0.0, 0.0, 2.1), Vector3(-0.85, 0.12, 1.4), Vector3(0.8, 0.2, 1.2)]
 const ARCH_SPAN_M: float = 3.0
 const ARCH_HEIGHT_M: float = 2.2
 ## Each depth below 1 is this much darker, to a floor [PLACEHOLDER].
@@ -80,9 +79,7 @@ func _build_zone() -> void:
 		_seams = HandMining.zone_seams(MineDepth.ZONE, GameState.world_seed, _built_depth, _built_day)
 		_depth_props.build_finds({"finds": ZoneDepth.local_layout.finds + _seams}, _taken_today(), MineDepth.NAMES)
 		for seam: Dictionary in _seams:
-			_set_against_rock(seam)
-		_build_cases(ZoneDepth.local_layout)
-		_build_gear(ZoneDepth.local_layout)
+			_set_against_rock(_depth_props.find_node(seam.id), seam.cell)
 		for fall: Dictionary in ZoneDepth.local_layout.get("rockfalls", []):
 			_draw_rockfall(fall)
 		_draw_bad_air(ZoneDepth.local_layout.get("bad_air", {}))
@@ -316,46 +313,6 @@ func _draw_charge(charge: Dictionary) -> void:
 	_charges.add_child(node)
 
 
-## Keep the original find node so a taken case disappears for everyone.
-func _build_cases(layout_data: Dictionary) -> void:
-	for find: Dictionary in layout_data.get("finds", []):
-		if str(find.get("kind", "")) != MineDepth.CASE:
-			continue
-		var node: Node3D = _depth_props.find_node(str(find.get("id", "")))
-		if node == null:
-			continue
-		for child: Node in node.get_children():
-			node.remove_child(child)
-			child.free()
-		_draw_colonist_case(node)
-
-
-## Replace the scrap marker with the lost gear or the robot heap.
-func _build_gear(layout_data: Dictionary) -> void:
-	for find: Dictionary in layout_data.get("finds", []):
-		var kind: String = str(find.get("kind", ""))
-		if kind != "lost_gear" and kind != "robot_parts":
-			continue
-		var node: Node3D = _depth_props.find_node(str(find.get("id", "")))
-		if node == null:
-			continue
-		for child: Node in node.get_children():
-			node.remove_child(child)
-			child.free()
-		if kind == "lost_gear":
-			ColonyMineArt.add_gear(node)
-		elif RobotArt.available(RobotArt.PARTS):
-			RobotArt.add_parts(node)
-		else:
-			ColonyMineArt.add_spare_parts(node)
-		node.add_child(TunnelLook.label(str(MineDepth.NAMES.get(kind, kind)), Vector3(0.0, 1.5, 0.0), MineLook.CRATE_LABEL))
-
-
-func _draw_colonist_case(node: Node3D) -> void:
-	ColonyMineArt.add_case(node)
-	node.add_child(TunnelLook.label(MineDepth.NAMES[MineDepth.CASE], Vector3(0.0, 1.5, 0.0), MineLook.CRATE_LABEL))
-
-
 ## The notice board: the Lava hub's with mine-weathered trim and Bram's Mine notices [PLACEHOLDER].
 func _draw_sign() -> void:
 	var board: Node3D = LavaHubProps.board_node("NOTICE BOARD")
@@ -427,21 +384,13 @@ static func nearest_hub_hatch(at: Vector3) -> String:
 	return best
 
 
-## Draws a seam as the crawlspace's own deposit, three lumps of it at the foot of the rock beside it.
-## Look only: nothing here has a collision.
-func _set_against_rock(seam: Dictionary) -> void:
-	var node: Node3D = _depth_props.find_node(seam.id)
-	for part: Node in node.get_children():
-		if part is MeshInstance3D:
-			part.free()
+## Keep the long edge of the specimen along the first rock face.
+static func _set_against_rock(node: Node3D, cell: Vector2i) -> void:
 	for side: Vector2i in [Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.DOWN]:
-		if HandMining._rock_at(ZoneDepth.local_layout.grid, seam.cell + side):
+		if HandMining._rock_at(ZoneDepth.local_layout.grid, cell + side):
 			var out := Vector3(-side.x, 0.0, -side.y)
 			node.position -= out * (TunnelRock.CELL_M * 0.5 - SEAM_OUT_M)
-			for lump: Vector3 in SEAM_LUMPS:
-				var at: Vector3 = out.cross(Vector3.UP) * lump.x + out * lump.y
-				var mesh: MeshInstance3D = MoonProps.place(node, "Deposit", CrawlMarks.ore(seam.node.kind), at, 140.0 * lump.x)
-				mesh.scale = Vector3.ONE * lump.z
+			node.rotation.y = Vector3.BACK.signed_angle_to(out, Vector3.UP)
 			return
 
 

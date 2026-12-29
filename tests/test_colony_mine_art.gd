@@ -1,15 +1,14 @@
 extends RefCounted
 ## Exercise the mine's own drawing calls without starting a zone, moving a rover or saving settings.
-## The hub and first floor share the same grid dimensions. The finds here occupy separate cells of
-## the west room so we can inspect both states of a charge and all the replacement art together.
+## The hub and first floor share the same grid dimensions. The fan and charges here stand in separate
+## cells of the west room, so both states of a charge can be inspected together. test_deep_find_art covers the finds.
 
 const LIMIT: int = 40000
 const EPS: float = 0.0001
 const HUB: Array[String] = ["Props/PropCrate", "Props/FanCrate", "Decor/CrawlCover", "Decor/VentCover",
 	"Decor/ShiftPegs", "Decor/LunchShelf"]
-const BELOW: Array[String] = ["Air/PocketFan", "Charges/Charge_c0", "Charges/Charge_c1",
-	"Props/Find_case", "Props/Find_gear", "SpareParts"]
-const CELLS: Array[Vector2i] = [Vector2i(2, 8), Vector2i(3, 8), Vector2i(4, 8), Vector2i(5, 8), Vector2i(6, 8), Vector2i(7, 8)]
+const BELOW: Array[String] = ["Air/PocketFan", "Charges/Charge_c0", "Charges/Charge_c1"]
+const CELLS: Array[Vector2i] = [Vector2i(2, 8), Vector2i(3, 8), Vector2i(4, 8)]
 
 var _stone := preload("res://tests/test_mine_and_camp_look.gd").new()
 
@@ -34,19 +33,6 @@ func _build() -> Node3D:
 	mine._draw_bad_air({"cell": CELLS[0], "cleared": true})
 	mine._draw_charge({"id": "c0", "cell": CELLS[1], "safe": false})
 	mine._draw_charge({"id": "c1", "cell": CELLS[2], "safe": true})
-	var layout: Dictionary = {"finds": [
-		{"id": "case", "cell": CELLS[3], "kind": MineDepth.CASE},
-		{"id": "gear", "cell": CELLS[4], "kind": "lost_gear"},
-	]}
-	mine._depth_props.build_finds(layout, [], MineDepth.NAMES)
-	mine._build_cases(layout)
-	mine._build_gear(layout)
-	# Exercise the missing-asset path even when the imported robot is available.
-	var spare := Node3D.new()
-	spare.name = "SpareParts"
-	spare.position = TunnelRock.at(CELLS[5])
-	world.add_child(spare)
-	ColonyMineArt.add_spare_parts(spare)
 	mine.free()
 	(Engine.get_main_loop() as SceneTree).root.add_child(world)
 	return world
@@ -201,8 +187,7 @@ func _clearance(path: String, corners: PackedVector3Array, blocks: Array[Transfo
 		"Rover": Rect2(-2.3, 21.3, 1.6, 2.4),
 	}
 	if not hub:
-		var sizes: Array[Vector2] = [Vector2(0.28, 0.28), Vector2(0.125, 0.37), Vector2(0.125, 0.205),
-			Vector2(0.42, 0.32), Vector2(0.42, 0.35), Vector2(0.42, 0.35)]
+		var sizes: Array[Vector2] = [Vector2(0.28, 0.28), Vector2(0.125, 0.37), Vector2(0.125, 0.205)]
 		reserved.clear()
 		for i: int in BELOW.size():
 			reserved[BELOW[i]] = _rect(TunnelRock.at_in(grid, CELLS[i]), sizes[i])
@@ -250,8 +235,7 @@ func _inspect(first: Node3D, second: Node3D) -> String:
 		if root == null:
 			return "Missing %s." % path
 		var pieces: Array[MeshInstance3D] = _pieces(root)
-		var expected: int = 6 if path == BELOW[3] else (3 if path in [BELOW[4], BELOW[5]] else 1)
-		if pieces.size() != expected:
+		if pieces.size() != 1:
 			return "%s has %d meshes." % [path, pieces.size()]
 		var corners := PackedVector3Array()
 		for piece: MeshInstance3D in pieces:
@@ -281,9 +265,7 @@ func _inspect(first: Node3D, second: Node3D) -> String:
 	var hub_cost: int = 0
 	for path: String in HUB:
 		hub_cost += cost[path]
-	# Even charging every find slot for the most costly new model.
 	var below_cost: int = cost[BELOW[0]] + MineDepth.CHARGE_IDS.size() * maxi(cost[BELOW[1]], cost[BELOW[2]])
-	below_cost += MineDepth.find_count() * maxi(cost[BELOW[3]], maxi(cost[BELOW[4]], cost[BELOW[5]]))
 	if maxi(hub_cost, below_cost) >= LIMIT:
 		return "New triangles in hub %d, on a floor %d." % [hub_cost, below_cost]
 	return ""
