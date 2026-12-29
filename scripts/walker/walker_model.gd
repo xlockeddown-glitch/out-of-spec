@@ -1181,6 +1181,12 @@ func _gather_pose(play: Dictionary) -> void:
 		_figure.rotation.y = atan2(-toward.x, -toward.z)
 		if lift and play.find.has("display"):
 			_find_piece = RoundKit.node(self, "Find", "display_turnip_%s" % play.find.display, LinsDisplayView.turnip.bind(Vector3.ZERO, play.find.display))
+		elif play.find.has("grit"):
+			if cheer:
+				_find_piece = RoundKit.node(self, "Star", "grit_star%d" % play.find.grit, GritSieveView.star.bind(play.find.grit))
+			else:
+				_find_piece = RoundKit.node(self, "Sieve", "grit_pan", GritSieveView.pan)
+				_find_piece.scale = Vector3.ONE * 0.72
 		elif lift and play.find.has("mug"):
 			var row := DataManager.get_record(&"mug_cases", play.find.mug)
 			_find_piece = MugTraysView.make(self, row, int(row.calls[-1].right) - 1 if cheer else 0)
@@ -1216,6 +1222,15 @@ func _gather_pose(play: Dictionary) -> void:
 		pose_head(Vector3(-0.26 * dip, 0, 0.12))
 		for side: int in 2:
 			pose_arm(side, 2.24 if cheer else 0.38 + 0.52 * pulse, 0.49)
+		return
+	if play.find.has("grit") and not cheer:
+		var rock := 0.0 if still else sin(t * 3.5)
+		pose_upper(-0.05, Vector3(-0.24, 0, -0.06 * rock), Vector3.ONE)
+		pose_head(Vector3(-0.3, 0, 0))
+		for i: int in 2:
+			pose_arm(i, 1.12 + (0.14 if i else -0.14) * rock, 0.1, 0.32)
+		_find_piece.global_position = _hands[0].global_position.lerp(_hands[1].global_position, 0.5)
+		_find_piece.rotation = Vector3(0, _figure.rotation.y, rock * 0.18)
 		return
 	if play.find.has("egg"):
 		var twist := 0.0 if still else sin(t * 5)

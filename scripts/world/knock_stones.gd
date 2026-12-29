@@ -104,7 +104,7 @@ static func pose(walkers: Node, who: String, id: String, phase: String, mode: in
 	queue_pose(walkers, who, phase, mode, {"at": Forage._candidate(id.to_int() / 10, 0, false), "knock": id.to_int() % 10})
 
 static func prize(find: Dictionary) -> bool:
-	return find.has("knock") or find.has("mug") or find.has("egg") or find.has("core") or find.has("frost") or find.has("display") or find.has("asterisk")
+	return find.has("knock") or find.has("mug") or find.has("egg") or find.has("core") or find.has("frost") or find.has("grit") or find.has("display") or find.has("asterisk")
 
 static func queue_pose(walkers: Node, who: String, phase: String, mode: int, find: Dictionary) -> void:
 	var held: Dictionary = walkers.gathering.get(who, {})

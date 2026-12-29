@@ -89,6 +89,8 @@ func test_every_variable_is_saved_or_named_as_not() -> String:
 		problems.append("Old farms need an empty goat record.")
 	if "lins_display" not in gs.SAVED_LATER or gs.farm_to_dict().get("lins_display") != {}:
 		problems.append("Old farms start with no baskets packed.")
+	if "grit_sieve" not in gs.SAVED_LATER or gs.farm_to_dict().get("grit_sieve") != {}:
+		problems.append("Old farms start with no grit sifted.")
 	if "egg_runs" not in gs.SAVED_LATER or gs.farm_to_dict().get("egg_runs") != {}:
 		return "Missing empty egg runs."
 	if "mug_trays" not in gs.SAVED_LATER or gs.farm_to_dict().get("mug_trays") != {}:
