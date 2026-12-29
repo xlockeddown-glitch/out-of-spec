@@ -525,3 +525,44 @@ func test_walking_to_bram_keeps_a_round_helper_without_a_tractor() -> String:
 	if not far.get("refused", false) or far.get("reason", "") == "":
 		return "A walker 20 m away started a round at Bram's bay."
 	return ""
+
+
+func test_last_scooter_step_into_the_wash_counts_once() -> String:
+	await (Engine.get_main_loop() as SceneTree).physics_frame
+	var tractor := preload("res://tests/test_earn_tractor.gd").new()
+	return tractor._on_the_farm(GameState.TRACTOR_JOB_DONE, func(farm: Node) -> String:
+		var who: String = GameState.local_player_id
+		var walker: Walker = farm._walkers._own
+		var dry := Vector2(63, 12)
+		var wet := Vector2(63, 10)
+		for i: int in 16:
+			var middle := dry.lerp(wet, 0.5)
+			if FirstWheels.wading(middle):
+				wet = middle
+			else:
+				dry = middle
+		walker.collision_mask = 0
+		walker.global_position = Vector3(dry.x, Terrain.height(dry, GameState.dug), dry.y)
+		walker.rotation.y = 0.0
+		walker.paddle_walk = func() -> Vector3: return Vector3.FORWARD
+		CoopWalkers.stand(who, walker.global_position)
+		GameState.stone_pieces[Terrain.cell_at(dry)] = StonePieces.PAD
+		GameState._give_ride(who, FirstWheels.ELECTRIC)
+		GameState.ride_used.erase(who)
+		GameState._ride_m_left.erase(who)
+		GameState._walk_m_left.erase(who)
+		CoopWalkers.toggle_ride(who, FirstWheels.ELECTRIC)
+		if not CoopWalkers.rolling.has(who):
+			return "Could not get on the scooter beside the wash."
+		CoopWalkers.roads[who].pace = 8.0
+		var blocked: bool = RoverController.input_blocked
+		RoverController.input_blocked = false
+		walker._physics_process(1.0 / 60.0)
+		RoverController.input_blocked = blocked
+		var there := Vector2(walker.global_position.x, walker.global_position.z)
+		var step := dry.distance_to(there)
+		if not FirstWheels.wading(there) or step <= 0.0 or CoopWalkers.rolling.has(who) or walker.model.speed_mps != 0.0:
+			return "The scooter did not stop at the water's edge."
+		if not is_equal_approx(GameState.ride_used.get(who, 0.0), step) or not is_equal_approx(GameState._ride_m_left.get(who, 0.0), step):
+			return "The last %.4f m did not count once for both charge and riding." % step
+		return "" if GameState._walk_m_left.get(who, 0.0) == 0.0 else "The last ride counted again on foot.")
