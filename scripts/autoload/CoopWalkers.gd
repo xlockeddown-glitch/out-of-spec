@@ -2958,7 +2958,7 @@ func _station_reach(room: String, entry: Dictionary, at: Vector3, day: int, now:
 		_station_decks[room] = deck
 	var facts: Dictionary = moon_rooms()[room]
 	var last: Vector3 = facts.start
-	var continuing := entry.get("moon") == room and entry.get("day") == day
+	var continuing: bool = entry.get("moon") == room and entry.get("day") == day
 	if continuing:
 		last = spot(entry.pose)
 	elif at.distance_to(last) > MOON_START_M:
