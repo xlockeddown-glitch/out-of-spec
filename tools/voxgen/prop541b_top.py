@@ -193,7 +193,7 @@ OAT_ = "#F2E6CB"
 
 
 def bed():
-    """A bed for two, made this morning. The quilt at its foot has one stripe for every floor below."""
+    """A bed for two, made this morning. The quilt has one stripe for every floor below."""
     p = Piece("bed", None, 2.4)
     w, long = 1.56, 2.0
     for s in (-1, 1):
@@ -225,8 +225,9 @@ def bed():
         return np.stack(rows)
     p.put("#FBF3E2", cloth(over(-.42, .94, .004, .17, 9)[::-1], .030), "cloth", tint=lambda q, n: 1 + .035 * np.sin(q[:, 0] * 17) * np.sin(q[:, 2] * 15))
     p.put("#BFD6EA", cloth(over(-.47, -.27, .022, .20, 4)[::-1], .022), "cloth")
+    # Leave room at the foot for a passing pack to clear ElevatorTopArt's rolls.
     for k in range(5):
-        z = .20 + .125 * k
+        z = -.08 + .125 * k
         p.put(QUILT[k], cloth(over(z, z + .126, .028, .14, 3)[::-1], .022), "cloth", tint=lambda q, n: 1 + .05 * noise(q, 12))
     p.done()
 
@@ -299,20 +300,12 @@ def top():
         with p.on((-.40, .842, 0)):
             pot(p, (0, 0, 0), .10, .14, "#4F7DB5")
             bush(p, (0, .115, 0), .14, .22, LEAVES, 8, 7)
-    # Two hooks by the stove: her coat on one. The other has always been free.
+    # ElevatorTopArt hangs the rounded coat on the first of these two hooks.
     with p.on((-4.75, 1.55, -4)):
         p.paint(HONEY, rbox((0, 0, .022), (.96, .16, .044), .02), "gloss")
         for s in (-1, 1):
             p.brass(pipe([(s * .28, .02, .04), (s * .28, .0, .11), (s * .28, .05, .15)], .013, 4, 7, X), BRASS_LIT)
             p.brass(ball((s * .28, .055, .152), (.024, .024, .024), 5, 8), BRASS_LIT)
-        rows = []
-        for y, w, z in ((.03, .06, .11), (-.04, .17, .12), (-.12, .27, .13), (-.40, .29, .15), (-.75, .34, .16)):
-            u = np.linspace(-.5, .5, 15)
-            rows.append(np.c_[-.28 + w * u * 1.2, np.full(15, y), .05 + (z - .02) * np.cos(u * pi)**.6 + .012 * np.sin(u * 22) * (y < -.2)])
-        p.put("#E3AE3C", cloth(np.stack(rows), .02), "cloth", tint=soft)
-        p.put("#C98A2C", hoop((-.28, -.03, .12), .075, .024, turned(.3, 0), 14, 6), "cloth")
-        for k in range(3):
-            p.brass(ball((-.28, -.22 - .13 * k, .185), (.016, .016, .010), 4, 7), BRASS_LIT)
     # Slippers: two pairs, side by side, toes out.
     for x, tone in ((3.18, "#B5523A"), (3.18, "#4F7DB5")):
         for s in (-1, 1):
