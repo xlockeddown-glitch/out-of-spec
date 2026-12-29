@@ -712,9 +712,7 @@ func _hub_verb(target: Dictionary) -> String:
 		"sign":
 			return VERB_SIGN
 		CAMP:
-			if CoopBeds.in_bed.has(GameState.local_player_id):
-				return VERB_GET_UP
-			return VERB_SLEEP if GameState.camp_supplies > 0 else VERB_SUPPLIES
+			return _camp_verb()
 		WRAP:
 			return VERB_WRAP
 	return ""
@@ -991,10 +989,18 @@ func _tell_hub() -> void:
 			_hud.push_log(VentSpider.WORDS["wrap"] % Controls.prompt(&"interact"))
 
 
+func _camp_verb() -> String:
+	if CoopBeds.in_bed.has(GameState.local_player_id):
+		return VERB_GET_UP
+	return VERB_SLEEP if GameState.camp_paid(GameState.local_player_id) or GameState.camp_supplies > 0 else VERB_SUPPLIES
+
+
 ## The camp's prompt (the zones that draw their own hub prompts call it too).
 func _tell_camp() -> void:
 	if CoopBeds.in_bed.has(GameState.local_player_id):
 		_hud.push_log("CAMP: you are asleep. Press %s to get up." % Controls.prompt(&"interact"))
+	elif GameState.camp_paid(GameState.local_player_id):
+		_hud.push_log("CAMP: tonight is paid for. Press %s to go back to sleep." % Controls.prompt(&"interact"))
 	elif GameState.camp_supplies > 0:
 		_hud.push_log("CAMP: press %s to sleep the night here (%d of supplies held)." % [Controls.prompt(&"interact"), GameState.camp_supplies])
 	else:
@@ -1229,14 +1235,15 @@ func _station_near() -> Dictionary:
 func _camp_near() -> Dictionary:
 	var zone: String = _zone_id()
 	if Camp.has_camp(zone) and GameState.camps_open.has(zone) and Camp.near(zone, _actor_at()):
-		return { "kind": CAMP, "id": str(GameState.camp_supplies) }
+		return { "kind": CAMP, "id": "%s:%d" % [_camp_verb(), GameState.camp_supplies] }
 	return {}
 
 
-## E at the camp: sleep the night if the farm holds supplies, else buy a night's (host-run).
+## E at the camp follows the same offer as the prompt.
 func _use_camp() -> void:
-	var asleep: bool = CoopBeds.in_bed.has(GameState.local_player_id)
-	var buying: bool = GameState.camp_supplies < 1 and not asleep
+	var verb: String = _camp_verb()
+	var asleep: bool = verb == VERB_GET_UP
+	var buying: bool = verb == VERB_SUPPLIES
 	var problem: String = ""
 	if asleep:
 		problem = await FarmCommands.request(&"get_up", [])

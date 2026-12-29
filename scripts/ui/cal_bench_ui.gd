@@ -1803,9 +1803,10 @@ func _last_record_text(instrument_id: String) -> String:
 	_paint_result(ScopeTheme.INK)
 	var sensor: DriftingSensor = GameState.get_sensor(instrument_id)
 	var today: int = GameClock.get_day_index()
+	var usage: String = GameState.gauge_usage_words(sensor)
 	var due: String = (sensor.overdue_words(today) if sensor.is_overdue(today)
 		else "Due %s (interval %d d%s)" % [sensor.due_words(), sensor.cal_interval_days,
-			"" if sensor.driven_words() == "" else ", " + sensor.driven_words()])
+			"" if usage == "" else ", " + usage])
 	if GameState.is_tagged(instrument_id):
 		due += "\nTagged %s. A traceable calibration takes the tag off." % TagOut.TAG
 	var record: Dictionary = GameState.last_cal_records.get(instrument_id, {})

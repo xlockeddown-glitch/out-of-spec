@@ -539,3 +539,19 @@ func test_a_later_certificate_with_the_same_due_day_stays_off_the_report() -> St
 		if first["due_day"] != second["due_day"] or not rows.contains(first["id"]) or rows.contains(second["id"]):
 			return "The report must keep the certificate Vance saw: " + rows
 		return "")
+
+
+func test_the_manager_names_zeros_separately_from_calibrations() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		var zero: String = farm.HYGROMETER_ID
+		var calibrated: String = farm.STEERING_ID
+		farm.at_oirm[farm.get_sensor(zero).calibrated_by] = 65
+		var report: Dictionary = { "lines": [
+			{ "instrument_id": zero, "violation": true }, { "instrument_id": calibrated, "violation": true }] }
+		farm._apply_audit_grace(report)
+		var text: String = report["waived_names"]
+		if farm.last_cal_records[zero]["traceable"] or not farm.last_cal_records[calibrated]["traceable"] \
+				or not text.contains("zeroed the " + GameStateScript._mid_sentence(farm.instrument_name(zero))) \
+				or not text.contains("recalibrated the " + GameStateScript._mid_sentence(farm.instrument_name(calibrated))):
+			return "The manager's summary does not match the records: " + text
+		return "")

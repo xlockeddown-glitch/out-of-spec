@@ -311,8 +311,9 @@ func _check_jig3_beat(gs: GameStateScript) -> String:
 	_advance_morning(gs, 11)
 	if str(gs.master_audit.get("status", "")) != "running":
 		return "Jig-3 OOT sensor must NOT fail morning 1: %s / %s" % [gs.master_audit, gs.phone_log]
-	if not _has_line(gs, "robot quarantined 1 calibration as suspect: ") or not _has_line(gs, "Steering"):
-		return "Report must list Jig-3 self-quarantine and suspect Steering calibration: %s" % [gs.phone_log]
+	if not _has_line(gs, "Check 1 calibration: Steering") or _has_line(gs, "robot quarantined 1 calibration") \
+			or gs.suspect_units.has(gs.STEERING_ID):
+		return "The report should ask for a check without claiming a recall: %s" % [gs.phone_log]
 	_advance_morning(gs, 12)
 	if not gs.master_audit_passed:
 		return "Audit must still pass with Jig-3 self-quarantine credited."
@@ -683,7 +684,7 @@ func _check_robot_suspect_and_jig3_state(gs: GameStateScript) -> String:
 	# by verifying that if state != "released", Jig-3 self-quarantine is not credited.
 	gs.ask_master_audit(HOST)
 	_advance_morning(gs, 11)
-	if _has_line(gs, "JIG-3 SELF-QUARANTINE"):
+	if _has_line(gs, "JIG-3 CHECK"):
 		return "Non-released robot must not receive Jig-3 self-quarantine credit: %s" % [gs.phone_log]
 	return ""
 
@@ -1091,7 +1092,7 @@ func test_the_phone_counts_in_words() -> String:
 		var mpe: float = gs.get_sensor(gs.STEERING_ID).mpe
 		for wanted: String in [
 				"RECALL: 1 calibration made with the %s is suspect: %s (day 10). Redo it before the next audit." % [name, unit],
-				"RECALL: 2 calibrations made with the %s are suspect: %s (day 10), %s (day 10). Redo them before the next audit." % [name, unit, unit]]:
+				"RECALL: 2 calibrations made with the %s are suspect: %s (day 10), %s (day 10). Redo %s before the next audit." % [name, unit, unit, unit]]:
 			gs.cal_log.clear()
 			for i: int in wanted.count("(day 10)"):
 				gs.cal_log.append(_cal_row(gs.STEERING_ID, 10, { "standard_id": standard, "as_found": 0.0 }))

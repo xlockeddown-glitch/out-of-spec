@@ -330,3 +330,14 @@ func test_the_daily_calibration_counts_distance_as_well_as_days() -> String:
 				return "One day in, %s of its distance driven: %d gauges count, not %d." % [row[0], ahead, row[1]]
 		tire.usage_since_cal = limit + 1.0
 		return "" if DailyOffers.due_ahead(gs, "player_1") == 0 else "Past its distance it is overdue, whatever its due day says.")
+
+
+func test_the_tire_card_labels_wear_separately_from_distance_driven() -> String:
+	return _with_farm(func(gs: GameStateScript) -> String:
+		var tire: DriftingSensor = gs.get_sensor(TIRE)
+		var fuel: DriftingSensor = gs.get_sensor(FUEL)
+		tire.usage_since_cal = 80.0
+		fuel.usage_since_cal = 100.0
+		if GameStateScript.gauge_usage_words(tire) != "80 m of wear" or GameStateScript.gauge_usage_words(fuel) != "100 m driven":
+			return "The tire gauge must label its skill-adjusted wear."
+		return "")

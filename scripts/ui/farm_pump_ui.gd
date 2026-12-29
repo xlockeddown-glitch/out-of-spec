@@ -306,15 +306,7 @@ static func button_states(farm: Node, who: String) -> Dictionary[StringName, Dic
 	states[&"can_10"] = { "label": "Pump %s L into my can" % SP811.integer(int(FarmFuel.PRESET_L)), "reason": into_can }
 	states[&"can_fill"] = { "label": "Fill up my can", "reason": into_can }
 	# Prove and adjust.
-	var prove: String = here
-	if prove == "" and not farm.owned_standards.has(FarmFuel.PROVER_ID):
-		prove = "The prover can is not on the colony."
-	elif prove == "" and farm.at_oirm.has(FarmFuel.PROVER_ID):
-		prove = "The prover can is at OIRM until day %d." % farm.at_oirm[FarmFuel.PROVER_ID]
-	elif prove == "" and farm.is_tagged(FarmFuel.PROVER_ID):
-		prove = TagOut.refusal(farm, FarmFuel.PROVER_ID)
-	elif prove == "" and tank < FarmFuel.PROVER_MIN_TANK_L:
-		prove = "It needs %s L in the farm tank." % SP811.integer(int(FarmFuel.PROVER_MIN_TANK_L))
+	var prove: String = here if here != "" else farm.pump_proof_problem()
 	states[&"prove"] = { "label": "Prove the meter (%s L)" % SP811.integer(int(FarmFuel.PROVER_NOMINAL_L)), "reason": prove }
 	var adjust: String = here
 	var run: Dictionary = farm.farm_fuel_proving

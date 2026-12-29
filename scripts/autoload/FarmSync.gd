@@ -307,6 +307,7 @@ static func clock(farm: Node = GameState) -> Dictionary:
 		"seconds_per_day": GameClock.seconds_per_day,
 		"paused": GameClock.paused,
 		"in_bed": Array(CoopBeds.in_bed, TYPE_NIL, &"", null),
+		"camp_paid": farm._campers.keys(),
 		"places": farm.player_places.duplicate(true),
 		"bad_air_until": farm.bad_air_until.duplicate(true),
 	}
@@ -336,6 +337,9 @@ static func _follow(data: Dictionary, farm: Node = GameState) -> bool:
 ## Where everyone is, as the host has it (an older clock has none).
 static func _follow_places(data: Dictionary, farm: Node) -> void:
 	farm.player_places = (data["places"] as Dictionary).duplicate(true) if data.has("places") else {}
+	farm._campers.clear()
+	for who: String in data.get("camp_paid", []):
+		farm._campers[who] = true
 
 
 ## On a guest, joining: takes the whole farm, as a load would. Scenes must
@@ -526,9 +530,10 @@ static func _clock_problem(data: Dictionary) -> String:
 		var value: Variant = data.get(key)
 		if typeof(value) != TYPE_FLOAT or not is_finite(value) or value < 0.0:
 			return "The host's clock has a bad '%s'." % key
-	var in_bed: Variant = data.get("in_bed")
-	if typeof(in_bed) != TYPE_ARRAY or (in_bed as Array).any(func(id: Variant) -> bool: return typeof(id) != TYPE_STRING):
-		return "The host's clock has a bad 'in_bed'."
+	for key: String in ["in_bed", "camp_paid"]:
+		var players: Variant = data.get(key, [] if key == "camp_paid" else null)
+		if not players is Array or (players as Array).any(func(id: Variant) -> bool: return not id is String):
+			return "The host's clock has a bad '%s'." % key
 	if data.has("places") and ZonePresence.table_problem(data["places"]) != "":
 		return "The host's clock has bad 'places'."
 	if data.has("bad_air_until"):

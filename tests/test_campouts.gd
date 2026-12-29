@@ -597,3 +597,42 @@ func _campless_zone() -> String:
 		if not Camp.has_camp(String(id)):
 			return String(id)
 	return "no_such_zone"
+
+
+func test_a_paid_guest_with_no_supplies_is_offered_sleep_on_the_next_press() -> String:
+	var host: GameStateScript = _state()
+	_hub(host, [GUEST], Camp.position(ZONE), true, 0)
+	host._campers[GUEST] = true
+	var sent: Dictionary = FarmSync.clock(host)
+	host.free()
+	var held: Dictionary = FarmSync.clock()
+	var player: String = GameState.local_player_id
+	var supplies: int = GameState.camp_supplies
+	var remote: Callable = FarmCommands.remote
+	var guest: bool = FarmCommands.guest
+	var asked: Array[StringName] = []
+	FarmCommands.guest = true
+	FarmCommands.remote = func(action: StringName, _arguments: Array) -> String:
+		asked.append(action)
+		return ""
+	GameState.local_player_id = GUEST
+	GameState.camp_supplies = 0
+	CoopBeds.in_bed.clear()
+	FarmSync._follow_places(sent, GameState)
+	var screen := _CampScreen.new()
+	var target: Dictionary = { "kind": "camp" }
+	var verb: String = screen._hub_verb(target)
+	await screen._use_camp()
+	sent.erase("camp_paid")
+	FarmSync._follow_places(sent, GameState)
+	var unpaid: String = screen._hub_verb(target)
+	screen.free()
+	FarmSync._follow_places(held, GameState)
+	CoopBeds.in_bed.assign(held["in_bed"])
+	GameState.local_player_id = player
+	GameState.camp_supplies = supplies
+	FarmCommands.remote = remote
+	FarmCommands.guest = guest
+	if verb != "Sleep" or asked != [&"go_to_bed"] or unpaid != "Buy supplies":
+		return "The paid guest saw %s and asked for %s, then saw %s without a paid night." % [verb, asked, unpaid]
+	return ""
