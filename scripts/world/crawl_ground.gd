@@ -109,6 +109,7 @@ static func _skin(area: WalkArea) -> ShaderMaterial:
 	made.set_shader_parameter("warp_m", 0.0)
 	made.set_shader_parameter("lift_m", 0.0)
 	made.set_shader_parameter("painted", 1.0)
+	made.set_shader_parameter("soft", 0.0 if area.id == WhiteWalk.ID else 1.0)
 	# Dark rock gets more of the painted light, so the ways between the walls read without a lamp.
 	var floor_tint: Color = area.look.get("floor", area.theme.get("floor", WalkAreaScene.FLOOR_COLOR))
 	made.set_shader_parameter("painted_gain", clampf(0.17 / maxf(0.02, floor_tint.srgb_to_linear().get_luminance()), 1.9 if area.id in PLATED else 1.0, 2.4))
