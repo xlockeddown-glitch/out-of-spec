@@ -142,8 +142,9 @@ func _refresh() -> void:
 	_day = GameClock.get_day_index()
 	var is_ready: bool = HydroRules.is_ready(record, _day)
 	var crop_id: String = str(record.get("crop", ""))
-	var crop_name: String = str(DataManager.get_record(&"hydro_crops", crop_id, "crops").get("display_name", crop_id.capitalize()))
-	if slot >= HydroRules.slot_count(level):
+	var crop: Dictionary = DataManager.get_record(&"hydro_crops", crop_id, "crops")
+	var crop_name: String = str(crop.get("display_name", crop_id.capitalize()))
+	if not is_ready and slot >= HydroRules.slot_count(level):
 		_status.text = "Opens at Hydroponics %d." % HydroRules.SLOT_LEVELS[slot]
 		DomeShell.set_chip(_chip, "LOCKED", DomeShell.CARE)
 	elif record.is_empty():

@@ -314,6 +314,23 @@ func test_a_resting_water_keeps_todays_order_and_the_page_agrees() -> String:
 	return "\n".join(problems)
 
 
+func test_three_order_catches_end_the_promise_for_today() -> String:
+	var gs: GameStateScript = _state()
+	var order: String = _order_day(gs, "farm_tank")
+	_count(gs, "farm_tank", Fishing.rest_after())
+	for n: int in 3:
+		if not Fishing.promised_open(gs, ME, "farm_tank") or not _land(gs, "farm_tank", order).get("ok", false):
+			_done(gs)
+			return "The tank should still give order fish %d." % (n + 1)
+	var shut: bool = Fishing.shut(gs, ME, "farm_tank", "farm_tank") and Fishing.bite(gs, ME, "farm_tank").get("resting", false)
+	gs.player_skill_xp["player_2"] = {"fishing": gs.xp_for_level(60)}
+	var other: bool = Fishing.promised_open(gs, "player_2", "farm_tank")
+	GameClock.elapsed_days += 1.0
+	var fresh: bool = Fishing.landed_today(gs, ME, Fishing.ORDER_COUNT) == 0
+	_done(gs)
+	return "" if shut and other and fresh else "The order limit should last one day for one angler."
+
+
 ## Casting again at a resting water with a promised fish open must not roll the same refusal for ever.
 func test_a_refused_cast_rolls_again_and_the_promised_fish_comes() -> String:
 	var problems: Array[String] = []

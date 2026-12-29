@@ -22,7 +22,7 @@ const DEFAULT_TIERS: Array = [{ "name": "IN SPEC", "from_pct": 0.0 }]
 ## An instrument in `tagged_out` counts as zero, but what rests on it stays in the total.
 static func of(farm: Node, day: int, tagged_out: Array[String] = []) -> Dictionary:
 	var ids: Array[String] = farm.unit_ids() + farm.standard_ids()
-	var made_with: Dictionary = _calibrations_in_force(farm.cal_log, ids)
+	var made_with: Dictionary = _calibrations_in_force(farm.cal_log, ids, farm.certificates)
 	var parts: Dictionary = {}
 	var total: int = 0
 	var sum: float = 0.0
@@ -116,7 +116,7 @@ static func _readers(farm: Node, id: String) -> int:
 
 ## Standard id -> the instruments whose latest traceable calibration was made with it: the
 ## records recall() can turn into suspect units. An older one no longer holds anything up.
-static func _calibrations_in_force(cal_log: Array[Dictionary], ids: Array[String]) -> Dictionary:
+static func _calibrations_in_force(cal_log: Array[Dictionary], ids: Array[String], certificates: Dictionary = {}) -> Dictionary:
 	var made_with: Dictionary = {}
 	var seen: Dictionary = {}
 	for i: int in range(cal_log.size() - 1, -1, -1):
@@ -125,6 +125,10 @@ static func _calibrations_in_force(cal_log: Array[Dictionary], ids: Array[String
 		if seen.has(id) or not id in ids or not record.get("traceable", false):
 			continue
 		seen[id] = true
+		# A return from OIRM replaces the bench certificate even on the same day.
+		var cert: Dictionary = certificates.get(id, {})
+		if cert.get("issuer") == "OIRM" and int(cert.get("day", 0)) >= int(record.get("day", 0)):
+			continue
 		(made_with.get_or_add(str(record.get("standard_id", "")), []) as Array).append(id)
 		if seen.size() == ids.size():
 			break

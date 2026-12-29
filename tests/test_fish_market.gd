@@ -5,6 +5,7 @@ extends "res://tests/coop_farm.gd"
 const HOST: String = GameState.HOST_PLAYER_ID
 const OTHER: String = "player_2"
 const SEED: int = 326326
+const StateHelper: GDScript = preload("res://tests/test_planboard_kestrel_ui.gd")
 
 
 func _farm() -> GameStateScript:
@@ -603,6 +604,56 @@ func test_the_old_ones_line_does_not_sell_the_others() -> String:
 	ui.free()
 	_put_back(held)
 	return "\n".join(problems)
+
+
+func test_a_fishing_level_behind_the_bag_reprices_the_old_order() -> String:
+	var held: Dictionary = _empty_bag()
+	var me: String = GameState.local_player_id
+	held["world_seed"] = GameState.world_seed
+	held["player_skill_xp"] = GameState.player_skill_xp.duplicate(true)
+	held["action_counts"] = GameState.action_counts.duplicate(true)
+	var own: Dictionary = GameState.player_skill_xp.get_or_add(me, {})
+	var problem: String = "No new level changed the order."
+	for seed_number: int in range(1, 50):
+		GameState.world_seed = seed_number
+		own.fishing = 0
+		var order: String = Fishing.todays_order(GameState, me)
+		own.fishing = GameState.xp_for_level(60)
+		if order == "" or Fishing.todays_order(GameState, me) == order:
+			continue
+		own.fishing = 0
+		var id: String = _give(GameState, me, order)
+		var ui: FishingUI = FishingUI.open_bag((Engine.get_main_loop() as SceneTree).root)
+		var before: String = ui._sellers[id].text
+		_give(GameState, me, "tilapia")
+		own.fishing = GameState.xp_for_level(60)
+		GameState.skill_leveled.emit(me, Fishing.SKILL, 60)
+		var shown: String = ui._sellers[id].text
+		var sale: Dictionary = Fishing.sell(GameState, me, order, id, 1)
+		problem = "" if sale.ok and shown != before and shown == "SELL  %s CR" % SP811.integer(sale.credits) else "The old order still showed %s for %s." % [shown, sale]
+		ui.free()
+		break
+	_put_back(held)
+	return problem
+
+
+func test_a_landing_without_a_level_refreshes_the_open_bag() -> String:
+	return await StateHelper.new()._with_state(func() -> String:
+		var me: String = GameState.local_player_id
+		GameState.fish_bags = {}
+		GameState.fish_market = {}
+		GameState.player_skill_xp[me] = {"fishing": GameState.xp_for_level(99)}
+		var ui := FishingUI.open_bag((Engine.get_main_loop() as SceneTree).root)
+		var bite: Dictionary = {"ok": true, "spot": "farm_tank", "species": "tilapia"}
+		var got: Dictionary = Fishing.reel(GameState, me, bite, 500)
+		var id: String = "f%d" % GameState.fish_next_id
+		await _frames(1)
+		var shown: String = ui._sellers[id].text if ui._sellers.has(id) else ""
+		ui.free()
+		var sale: Dictionary = Fishing.sell(GameState, me, "tilapia", id, 1)
+		if not got.ok or not sale.ok or shown != "SELL  %s CR" % SP811.integer(sale.credits):
+			return "The open bag showed '%s' for the new catch: %s" % [shown, sale]
+		return "")
 
 
 func test_new_prices_leave_the_pad_where_it_was() -> String:

@@ -119,6 +119,22 @@ func _check_certificate(gs: GameStateScript) -> String:
 	return ""
 
 
+func test_the_thermometer_uses_the_current_meter_certificate() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		_give_both(gs)
+		var original: float = gs.calibration_budget(THERMO).u_cert
+		var record: Dictionary = gs.calibrate(FM3)
+		if not record.get("traceable", false):
+			return "The meter needs an in-house certificate."
+		var cert: Dictionary = gs.certificates[FM3]
+		var expected: float = cert.expanded_uncertainty / cert.k * absf(gs.get_sensor(THERMO).standard_sensitivity)
+		var term: float = gs.calibration_budget(THERMO).u_cert
+		if is_equal_approx(term, original) or not is_equal_approx(term, expected):
+			return "The meter contributes %s instead of %s." % [term, expected]
+		gs.oirm_calibrate(FM3, 7)
+		return "" if is_equal_approx(gs.calibration_budget(THERMO).u_cert, original) else "OIRM should replace the bench uncertainty.")
+
+
 func test_overdue_reference_breaks_the_chain_below() -> String:
 	return _run(_check_overdue)
 

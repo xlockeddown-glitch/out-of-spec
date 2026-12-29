@@ -1563,7 +1563,8 @@ var fish_paid: Dictionary = {}
 ## before the first sale. Another day's is out of date (Fishing.sold_today). Saved, shared.
 var fish_market: Dictionary = {}
 ## The fish landed today at each water, for the tired waters: { day, landed: { player: { water: count } } }.
-## Another day's is out of date (Fishing.landed_today). Saved, shared.
+## "order" counts today's wanted catches across waters. Another day's counts are out of date.
+## Saved, shared.
 var fish_tired: Dictionary = {}
 var _foraging: Dictionary[String, Dictionary] = {}
 var _taming: Dictionary = {}
@@ -4198,7 +4199,7 @@ func calibration_budget(instrument_id: String, player_id: String = "", by_robot:
 	# In tolerance, a robot is off by up to this share of the unit's MPE, with no
 	# stated confidence.
 	var u_robot: float = CalUncertainty.spec_to_standard(sensor.mpe * robot_fraction_of_mpe(), 0.0) if by_robot else 0.0
-	return CalUncertainty.budget(sensor, standard, u_op, u_robot)
+	return CalUncertainty.budget(sensor, standard, u_op, u_robot, certificates.get(standard.instrument_id, {}))
 
 
 ## True for a standard whose own reference is on the colony, so the bench can
@@ -4379,7 +4380,8 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 	# never changes them [ASSUMPTION].
 	var stated: Dictionary = budget
 	if standard != null and operator_scale < 1.0:
-		stated = CalUncertainty.budget(sensor, standard, float(budget["u_op"]) * operator_scale, float(budget["u_robot"]))
+		stated = CalUncertainty.budget(sensor, standard, float(budget["u_op"]) * operator_scale,
+			float(budget["u_robot"]), certificates.get(standard.instrument_id, {}))
 	# A robot's bench calibration against a standard of a unit (not a standard's
 	# own, whose U goes on its certificate) takes MinigameScore.robot_score() of
 	# its other sensors: Good, or a skip. The instrument itself is not counted.
@@ -4452,6 +4454,7 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 		sensor.cal_due_day = today + sensor.cal_interval_days
 		sensor.last_cal_day = today
 		sensor.usage_since_cal = 0.0
+		sensor.distance_crossed_day = -1
 	var record: Dictionary = {
 		"instrument_id": instrument_id,
 		"unit": sensor.error_unit,
@@ -6327,7 +6330,9 @@ func _forget_a_guest(players: Array[String]) -> void:
 			_knock_answers.erase(player_id)
 			_mug_answers.erase(player_id)
 			_egg_answers.erase(player_id)
-			if knock_stones.get("done", {}).erase(player_id):
+			if player_id in knock_stones.get("done", {}):
+				_stored_knocks()
+				knock_stones.done.erase(player_id)
 				knock_stones_changed.emit()
 			if mug_trays.get("done", {}).erase(player_id):
 				mug_trays_changed.emit()
@@ -10182,9 +10187,9 @@ func _excused_units(day: int) -> Dictionary:
 		var due: int = sensor.cal_due_day
 		if not sensor.is_overdue(day):
 			continue
-		# Past its distance before its day: no one wrote down when, so it counts as yesterday [ASSUMPTION].
+		# Older saves have no crossing day. Keep their previous estimate.
 		if sensor.is_past_distance():
-			due = mini(due, day - 1)
+			due = mini(due, sensor.distance_crossed_day if sensor.distance_crossed_day >= 0 else day - 1)
 		for i: int in oirm_trips.size():
 			var trip: Dictionary = oirm_trips[i]
 			if is_sample_oirm_trip(trip):
@@ -10887,7 +10892,11 @@ func _wear_by_distance(instrument_id: String, meters: float) -> void:
 	var sensor: DriftingSensor = get_sensor(instrument_id)
 	var held: bool = not sensor.is_past_distance()
 	sensor.add_usage(meters)
-	if sensor.is_past_distance() and not is_tagged(instrument_id):
+	if not sensor.is_past_distance():
+		return
+	if held:
+		sensor.distance_crossed_day = GameClock.get_day_index()
+	if not is_tagged(instrument_id):
 		if held:
 			post_phone("LAB: %s, %s m since its last calibration. It is OVERDUE from here on." % [ # [PLACEHOLDER]
 				instrument_name(instrument_id), SP811.integer(roundi(sensor.distance_limit()))])
@@ -14526,6 +14535,7 @@ func _put_units_in_service(standard_id: String) -> Array:
 		# Put in service today: the first calibration is not interval evidence.
 		unit.last_cal_day = today
 		unit.usage_since_cal = 0.0
+		unit.distance_crossed_day = -1
 		units.append(_mid_sentence(unit.short_name))
 	var taken_text: String = ""
 	if not taken.is_empty():
@@ -18178,7 +18188,7 @@ func jobs_open_band() -> String:
 
 
 ## Owned standards that can do `job` (its discipline, at its tier or better),
-## best first: those that give a traceable result, then the higher tier.
+## best first: traceable, then the larger grade bonus, then the higher tier.
 func job_standards(job: Dictionary) -> Array[String]:
 	var ids: Array[String] = []
 	var listed: Variant = job_disciplines().get(str(job.get("discipline", "")), [])
@@ -18193,6 +18203,11 @@ func job_standards(job: Dictionary) -> Array[String]:
 		var a_good: bool = standard_problem(a) == ""
 		if a_good != (standard_problem(b) == ""):
 			return a_good
+		if a_good:
+			var a_bonus: float = MinigameScore.job_bonus_for_grade(job_standard_grade(a))
+			var b_bonus: float = MinigameScore.job_bonus_for_grade(job_standard_grade(b))
+			if a_bonus != b_bonus:
+				return a_bonus > b_bonus
 		return get_sensor(a).tier > get_sensor(b).tier)
 	return ids
 
@@ -21753,6 +21768,17 @@ func egg_finish(ticket: int, picks: int, player_id: String = "") -> Dictionary:
 	return answer.duplicate()
 
 
+## Which of the day's stones have already paid the farm, as bits.
+func _stored_knocks() -> int:
+	# Old books treated every opened stone as paid. Keep those claims.
+	if not knock_stones.has("stored"):
+		knock_stones.stored = 0
+		for slots: Array in knock_stones.get("done", {}).values():
+			for slot: int in slots:
+				knock_stones.stored |= 1 << slot
+	return knock_stones.stored
+
+
 func knock_start(slot: int, day: int, mode: int, player_id: String = "", page: int = 0) -> Dictionary:
 	var who := _player(player_id)
 	prune_shapes()
@@ -21851,14 +21877,8 @@ func knock_finish(ticket: int, picks: int, player_id: String = "") -> Dictionary
 	knock_stones = KnockStones.today(knock_stones, turn.day)
 	knock_stones.day = turn.day
 	var done: Dictionary = knock_stones.get_or_add("done", {})
-	# Old books treated every opened stone as paid. Keep those claims on the first new opening.
-	if not knock_stones.has("stored"):
-		knock_stones.stored = 0
-		for slots: Array in done.values():
-			for slot: int in slots:
-				knock_stones.stored |= 1 << slot
 	var bit := 1 << int(turn.slot)
-	var shared := (int(knock_stones.stored) & bit) != 0
+	var shared := (_stored_knocks() & bit) != 0
 	done.get_or_add(who, []).append(turn.slot)
 	var full := TradeRules.room_problem(self, turn.good, 1) != ""
 	var item: int = turn.answer.item

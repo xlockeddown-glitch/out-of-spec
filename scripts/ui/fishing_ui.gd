@@ -173,6 +173,9 @@ func _ready() -> void:
 		GameState.farm_loaded.connect(_on_load)
 		_fill_bag()
 		GameState.fish_market_changed.connect(_on_market_changed)
+		# The landing is counted before its XP changes the order and before a guest fills the bag.
+		GameState.fish_tired_changed.connect(_on_market_changed, CONNECT_DEFERRED)
+		GameState.skill_leveled.connect(_on_level)
 	else:
 		GameState.farm_loaded.connect(_on_load)
 		CoopSession.lost.connect(_on_load)
@@ -381,6 +384,11 @@ func _sell(species_id: String, fish_id: String, expected: int, at: int) -> void:
 			said = "Sold %s fish for %s CR." % [SP811.integer((deal["sold"] as Array).size()), SP811.integer(int(deal["credits"]))]
 	if is_inside_tree():
 		_fill_bag(said, at)
+
+
+func _on_level(player: String, skill: String, _level: int) -> void:
+	if player == GameState.local_player_id and skill == Fishing.SKILL:
+		_on_market_changed()
 
 
 ## Someone sold fish, or a guest's farm caught up. A sale of this screen's own draws itself.

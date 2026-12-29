@@ -1681,7 +1681,8 @@ func _recorded_budget(record: Dictionary) -> Dictionary:
 		var standard: DriftingSensor = GameState.get_sensor(str(budget["standard_id"]))
 		if unit != null and standard != null:
 			shown = CalUncertainty.budget(unit, standard,
-				float(shown.get("u_op", 0.0)) * MinigameScore.operator_factor(score), float(shown.get("u_robot", 0.0)))
+				float(shown.get("u_op", 0.0)) * MinigameScore.operator_factor(score), float(shown.get("u_robot", 0.0)),
+				GameState.certificates.get(standard.instrument_id, {}))
 	if shown.get("standard_id", "") == budget["standard_id"] \
 			and is_equal_approx(shown["expanded_uncertainty"], budget["expanded_uncertainty"]):
 		budget.merge(shown)

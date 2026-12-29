@@ -444,6 +444,29 @@ func test_the_loan_works_at_the_pump_and_the_plant_only() -> String:
 	)
 
 
+func test_two_lines_hook_the_old_one_but_only_the_first_reel_lands_it() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		RiverPump.wake(farm)
+		var why: String = _story(farm, "the_old_one")
+		if why != "":
+			return why
+		var gid: String = guest.commands.state.local_player_id
+		for who: String in [HOST, gid]:
+			_walk(who, _lake())
+			farm.fishing_poles[who] = {"kind": "spare"}
+			if not farm.fish_bite(Fishing.WEST_RIVER, who).ok or not farm._fish_bites[who].old_one:
+				return "Both lines should hook the Old One before either reels."
+			farm._fish_bites[who]["t"] -= Fishing.MIN_REEL_MSEC
+		var first: Dictionary = farm.fish_reel(900, gid)
+		var second: Dictionary = farm.fish_reel(900, HOST)
+		if first.get("species") != DownstreamCase.OLD_ONE or second.get("species") != "canal_chub":
+			return "Only the first reel should land the Old One: %s, %s" % [first, second]
+		if farm.downstream_state.old_one.player != gid or not DownstreamCase.still_held(farm) or not Fishing.fish_items(farm, HOST, DownstreamCase.OLD_ONE).is_empty():
+			return "The guest alone should hold the Old One."
+		return ""
+	)
+
+
 func test_the_old_one_bites_until_landed_and_a_full_bag_keeps_it() -> String:
 	return _play(func(farm: GameStateScript, _guest: Node) -> String:
 		RiverPump.wake(farm)

@@ -599,6 +599,37 @@ func test_the_bench_names_the_steady_hold_figures() -> String:
 	return problem
 
 
+func test_a_graded_hold_keeps_the_in_house_budget_terms() -> String:
+	var commands := _make()
+	var gs: Node = commands.state
+	var id: String = gs.HYGROMETER_ID
+	var standard: String = gs.get_sensor(id).calibrated_by
+	var cert: Dictionary = gs._issue_certificate(standard, GameClock.get_day_index(), 0.0, 0.0, false, gs.IN_HOUSE)
+	cert.expanded_uncertainty = 0.5
+	var plain: Dictionary = gs.calibration_budget(id, GUEST)
+	var elapsed: float = GameClock.elapsed_days
+	var record: Dictionary = commands.execute(GUEST, BENCH, [id, 100])
+	GameClock.elapsed_days = elapsed
+	if record.get(MinigameScore.RECORD_KEY) != 100:
+		_free(commands)
+		return "The bench did not count the hold: %s" % record
+	var bench := CalBenchUI.new()
+	bench._budget = plain
+	var saved: Dictionary = GameState.certificates
+	GameState.certificates = gs.certificates
+	var budget: Dictionary = bench._recorded_budget(record)
+	GameState.certificates = saved
+	var text: String = bench._budget_text(id, budget)
+	bench.free()
+	_free(commands)
+	if not budget.get("steady_hold", false) or not is_equal_approx(budget.get("u_cert", 0.0), 0.25):
+		return "The graded hold lost the measured certificate term: %s" % budget
+	for term: String in ["spec ", "certificate ", "resolution ", "operator "]:
+		if not text.contains(term):
+			return "The finished budget lost %s in %s." % [term, text]
+	return ""
+
+
 # --- What a score is worth -------------------------------------------------------
 
 func test_a_skip_and_a_poor_try_leave_the_same_farm() -> String:

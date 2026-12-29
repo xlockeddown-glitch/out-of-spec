@@ -66,6 +66,29 @@ func test_trays_grow_over_days_and_harvest_gives_items_and_xp() -> String:
 	return "\n".join(problems)
 
 
+func test_a_new_picker_can_clear_a_guests_melons_but_only_the_planter_trains() -> String:
+	var farm := _farm()
+	farm.credits = 100
+	var xp: int = farm.xp_for_level(86)
+	var guest: String = farm.let_in_guest("grower", {"hydroponics": xp}, [ME])
+	var problems: Array[String] = []
+	if HydroRules.plant(farm, 0, "hydro_melon", guest, 1) != "" or HydroRules.harvest(farm, 0, ME, 10) != "":
+		problems.append("The host could not pick a guest's melon.")
+	if farm.skill_xp("hydroponics", guest) != xp + _xp("hydro_harvest_melon"):
+		problems.append("The planter missed the harvest XP.")
+	if HydroRules.plant(farm, 0, "hydro_melon", guest, 11) != "":
+		problems.append("The guest could not plant a second melon.")
+	farm._forget_a_guest([ME])
+	if HydroRules.harvest(farm, 0, ME, 20) != "" or not HydroRules.tray(farm, 0).is_empty():
+		problems.append("The host could not clear the forgotten guest's tray.")
+	if farm.player_skill_xp.has(guest) or farm.skill_xp("hydroponics", ME) != 0:
+		problems.append("Harvesting trained the picker or brought back a forgotten guest.")
+	if farm.walk_collectibles.get("hydro_melon") != 12 or HydroRules.plant(farm, 0, "hydro_greens", ME, 21) != "":
+		problems.append("The farm should keep both harvests and have room for greens.")
+	farm.free()
+	return "\n".join(problems)
+
+
 func test_tending_cuts_growth_once_per_treatment_and_at_most_two_days() -> String:
 	var farm := _farm()
 	var problems: Array[String] = []
@@ -832,7 +855,7 @@ func test_open_tray_and_trader_follow_dawn_and_stock() -> String:
 	var goods := GameState.walk_collectibles
 	var problems: Array[String] = []
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(5, 12)
-	GameState.hydro_trays = {"0": {"crop": "hydro_greens", "planted_day": 4, "ready_day": 6, "player": ME, "tends": ""}}
+	GameState.hydro_trays = {"0": {"crop": "hydro_melon", "planted_day": 1, "ready_day": 6, "player": "player_2", "tends": ""}}
 	var tray := HydroTrayUI.new()
 	tree.root.add_child(tray)
 	tray.open()
@@ -840,8 +863,8 @@ func test_open_tray_and_trader_follow_dawn_and_stock() -> String:
 		problems.append("Harvest was ready a day early.")
 	GameClock.elapsed_days += 1.0
 	tray._process(0.1)
-	if tray._harvest.disabled:
-		problems.append("Harvest stayed off at dawn.")
+	if tray._harvest.disabled or not tray._status.text.contains("is ready"):
+		problems.append("The guest's melon should be ready to pick at dawn.")
 	tray.free()
 	GameState.walk_collectibles = {}
 	var trader := TraderUI.new()

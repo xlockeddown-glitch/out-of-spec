@@ -99,6 +99,23 @@ func test_a_graded_standard_adds_its_share_of_the_pay() -> String:
 	return ""
 
 
+func test_the_best_paying_pressure_standard_needs_no_tag() -> String:
+	var gs: GameStateScript = _make_state()
+	for id: String in ["pressure_controller", "reference_gauge"]:
+		gs.owned_standards[id] = 0
+		gs.get_sensor(id).cal_due_day = 10
+		gs._issue_certificate(id, 1, null, 0.0, false)
+	gs.certificates.reference_gauge["grade"] = "Reference"
+	var job_id: String = _take(gs, "kestrel_tire_gauge")
+	var job: Dictionary = gs.active_job(job_id)
+	var shown: String = gs.job_bench_standard(job)
+	var result: Dictionary = gs.complete_job(job_id)
+	_done(gs)
+	if shown != "reference_gauge" or result.get("standard_id") != shown or result.get("pay") != 180:
+		return "The Reference WD-1 should earn the full bonus with both standards available: %s." % [result]
+	return ""
+
+
 func test_an_untraceable_job_gets_no_grade_bonus() -> String:
 	var gs: GameStateScript = _make_state()
 	var job_id: String = _take(gs, "relay_inclinometer")
