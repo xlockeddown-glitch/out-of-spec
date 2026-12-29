@@ -344,8 +344,10 @@ func _build_gear(layout_data: Dictionary) -> void:
 			child.free()
 		if kind == "lost_gear":
 			ColonyMineArt.add_gear(node)
+		elif RobotArt.available(RobotArt.PARTS):
+			RobotArt.add_parts(node)
 		else:
-			ColonyMineArt.add_parts(node)
+			ColonyMineArt.add_spare_parts(node)
 		node.add_child(TunnelLook.label(str(MineDepth.NAMES.get(kind, kind)), Vector3(0.0, 1.5, 0.0), MineLook.CRATE_LABEL))
 
 

@@ -272,10 +272,7 @@ static func _flask(k: RoundKit) -> void:
 
 
 ## The same old service bot if the imported heap is missing.
-static func add_parts(parent: Node3D) -> void:
-	if RobotArt.available(RobotArt.PARTS):
-		RobotArt.add_parts(parent)
-		return
+static func add_spare_parts(parent: Node3D) -> void:
 	RoundKit.node(parent, "Frame", "mine_casing", _casing)
 	RoundKit.node(parent, "Eyes", "mine_optics", _optics, Vector3(-0.062, 0.177, 0.161), Vector3(-14, 0, -8))
 	RoundKit.node(parent, "Arm", "mine_arm", _arm)
@@ -303,7 +300,7 @@ static func _arm(k: RoundKit) -> void:
 ## strip a walker's center cannot enter. Only the high brackets reach into the yard.
 static func add_wall_fittings(parent: Node3D) -> void:
 	RoundKit.node(parent, "ShiftPegs", "mine_shift_pegs", _pegs, Vector3(-15, 0, 21.95), Vector3(0, 90, 0))
-	RoundKit.node(parent, "LunchShelf", "mine_lunch_shelf", _shelf, Vector3(-5.45, 0, 6))
+	RoundKit.node(parent, "LunchShelf", "mine_lunch_shelf", _shelf, Vector3(-5.23, 0, 6))
 
 
 static func _uprights(k: RoundKit, spacing: float, top: float) -> void:
@@ -392,7 +389,7 @@ static func _coat(k: RoundKit) -> void:
 
 ## A pair of returned pipes and the lunch shelf the crew fitted across the brackets.
 static func _shelf(k: RoundKit) -> void:
-	_uprights(k, 0.51, 2.76)
+	_uprights(k, 0.337, 2.76)
 	k.box(Vector3(1.983, 0.145, 0.46), HONEY, Vector3(0, 2.072, 0.711), Vector3.ZERO, 0.082)
 	k.box(Vector3(1.905, 0.092, 0.059), LEATHER, Vector3(0, 2.123, 0.938))
 	for i: int in 2:
@@ -400,7 +397,7 @@ static func _shelf(k: RoundKit) -> void:
 		k.tube([Vector3(-0.77, y, 0.479), Vector3(-0.77, y, 0.655), Vector3(-0.69, y, 0.731),
 			Vector3(0.69, y, 0.731), Vector3(0.77, y, 0.655), Vector3(0.77, y, 0.479)], 0.063, CLAY if i == 1 else STEEL, 10)
 		for side: float in [-1.0, 1.0]:
-			k.can(0.092, 0.092, 0.078, COPPER, Vector3(side * 0.51 - 0.039, y, 0.731), ACROSS, 9)
+			k.can(0.092, 0.092, 0.078, COPPER, Vector3(side * 0.337 - 0.039, y, 0.731), ACROSS, 9)
 	for x: float in [-0.77, 0.77]:
 		k.box(Vector3(0.191, 0.37, 0.133), IRON, Vector3(x, 2.747, 0.508))
 	k.box(Vector3(1.704, 0.137, 0.138), LEATHER, Vector3(0, 2.794, 0.547))
