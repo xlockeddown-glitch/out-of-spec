@@ -312,7 +312,7 @@ static func build_prop_crate(at: Vector3) -> Node3D:
 	crate.name = "PropCrate"
 	crate.position = at
 	ColonyMineArt.add_shoring(crate)
-	crate.add_child(TunnelLook.label("PROP CRATE", Vector3(0.0, 1.55, 0.0), CRATE_LABEL))
+	crate.add_child(TunnelLook.label("PROP CRATE", Vector3(1.0, 1.55, -1.0), CRATE_LABEL))  # Clear of the fan crate behind it.
 	return crate
 
 
