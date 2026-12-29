@@ -343,7 +343,11 @@ func test_glass_cell_on_its_plank() -> String:
 			_size(cell, cell.get_node("Plaque"), AABB(Vector3(-0.24, -0.26, 0.11), Vector3(0.48, 0.11, 0.02)))
 			_rests(cell, cell.get_node("Plank"), cell.get_node("Cell"))
 			_label(cell, cell.get_node("PlaqueText"), Vector3(0, -0.205, 0.135))
-			var words := (cell.get_node("PlaqueText") as Label3D).get_aabb().size
+			# Measured from the font: the label builds its own mesh only when a frame is drawn.
+			var text := cell.get_node("PlaqueText") as Label3D
+			var font: Font = text.font if text.font != null else ThemeDB.fallback_font
+			var words: Vector2 = font.get_multiline_string_size(text.text, HORIZONTAL_ALIGNMENT_CENTER, -1, text.font_size) * text.pixel_size
+			words.y += text.line_spacing * text.pixel_size
 			_need(words.x > 0.2 and words.x < TriplePointCell.PLAQUE_SIZE.x - 0.04 and words.y < TriplePointCell.PLAQUE_SIZE.y, "The words run off the plate: %s" % words)
 	cell.free()
 	twin.free()
