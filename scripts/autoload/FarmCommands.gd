@@ -652,7 +652,8 @@ func is_within_reach(action: StringName, arguments: Array, player_id: String = "
 			return true
 		stand = Vector2((pose as Array)[0], (pose as Array)[2])
 	else:
-		var rover_id: String = farm.rover_for(player_id)
+		var who: String = player_id if player_id != "" else farm.local_player_id
+		var rover_id: String = _walkers().borrowed.get(who, farm.rover_for(who))
 		# Slice 343: a guest whose rover is away (the tunnels, lent out) has no farm to build on;
 		# other cell actions are judged elsewhere, and a rover not yet placed has no reach to hold to.
 		if farm.rover_is_away(rover_id):
@@ -674,7 +675,8 @@ func is_within_reach(action: StringName, arguments: Array, player_id: String = "
 func _builds_while_away(action: StringName, player_id: String) -> bool:
 	if not action in BUILD_AT_CELL or _walkers().is_out_on_farm(player_id):
 		return false
-	return _walkers().is_in_zone(player_id) or _farm().rover_is_away(_farm().rover_for(player_id))
+	var rover_id: String = _walkers().borrowed.get(player_id, _farm().rover_for(player_id))
+	return _walkers().is_in_zone(player_id) or _farm().rover_is_away(rover_id)
 
 
 ## The footprint's near edge can be in reach while its origin is farther away.

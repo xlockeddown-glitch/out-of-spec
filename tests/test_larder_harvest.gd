@@ -509,6 +509,27 @@ func test_harvest_uses_the_acting_players_own_pose() -> String:
 	)
 
 
+func test_harvest_follows_a_borrowed_tractor_in_both_directions() -> String:
+	return _with_farm(func(farm: GameStateScript, commands: Node) -> String:
+		var problem := _release_larder(farm, commands)
+		if problem != "":
+			return problem
+		GameClock.elapsed_days += float(GameState.LARDER_HARVEST_DAYS)
+		var held := CoopWalkers.borrowed
+		CoopWalkers.borrowed = {OTHER: farm.ROVER}
+		_park_at_pad(farm, OTHER)
+		_park_away(farm, HOST)
+		var refused: String = commands.execute(OTHER, &"larder_harvest", [])
+		_park_away(farm, OTHER)
+		_park_at_pad(farm, HOST)
+		var collected: String = commands.execute(OTHER, &"larder_harvest", [])
+		CoopWalkers.borrowed = held
+		if refused != LarderWing.AT_PAD or collected != "" or farm.larder_state.stage != 6:
+			return "Only the tractor at the crate may collect it. '%s', '%s'." % [refused, collected]
+		return ""
+	)
+
+
 func test_landing_pad_crate_prop_follows_waiting_state() -> String:
 	var held_state: Dictionary = GameState.larder_state.duplicate(true)
 	var held_days: float = GameClock.elapsed_days

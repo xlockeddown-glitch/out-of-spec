@@ -221,6 +221,20 @@ func test_guest_command_path_via_farm_commands_execute() -> String:
 	return problem
 
 
+func test_borrowed_tractor_supplies_both_battery_readings() -> String:
+	var gs := _state()
+	_give_fm3(gs, 0.02)
+	var who := "player_2"
+	gs.rover_battery[gs.rover_for(who)] = 1.0
+	gs.rover_battery[gs.ROVER] = 0.5
+	var held := CoopWalkers.borrowed
+	CoopWalkers.borrowed = {who: gs.ROVER}
+	var answer := gs.check_rover_battery(who)
+	CoopWalkers.borrowed = held
+	gs.free()
+	return "" if answer.get("text") == "FM-3 reads 23.12 V (phone 23.1 V)" else "The meter and phone must read the loan. %s" % [answer]
+
+
 func test_battery_check_count_survives_save_round_trip() -> String:
 	var gs: GameStateScript = _state()
 	_give_fm3(gs, 0.0)

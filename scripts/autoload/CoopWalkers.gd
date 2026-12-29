@@ -8,6 +8,7 @@ extends Node
 
 ## Everyone was put back in without a word: a load, a join or leaving the host's farm.
 signal forgotten
+signal loan_changed
 
 ## Out and in are this near the rover's middle: what the tunnel pad asks of it.
 const REACH_M: float = 6.0
@@ -178,6 +179,7 @@ var lines: Dictionary[String, Dictionary] = {}  # pose, water point and local st
 var riding: Dictionary = {}
 ## A friend can drive a parked tractor until they step out. Ownership never changes.
 var borrowed: Dictionary = {}
+const LOAN_TAG := "borrow:"
 var suit_lamps: Dictionary = {}
 ## Players on foot in an on-foot area (WalkArea, slice 320): player -> { "area": String, "pose": Array }.
 ## Its own pose space: no farm ground checks, and a rover leaving the farm does not clear it.
@@ -279,6 +281,10 @@ func start(with_session: Node, with_farm: Node, with_rovers: Node) -> void:
 		session.sip_told.connect(_sip_told)
 		session.session_closed.connect(_clear_cups)
 		session.lost.connect(_clear_cups)
+	if session.has_signal(&"late_answer"):
+		session.late_answer.connect(_on_loan_answer)
+		session._farm_commands().answered.connect(_on_loan_answer)
+		session.session_closed.connect(_clear_loans)
 	if session.has_signal(&"crew_told"):
 		session.crew_told.connect(_on_crew_told)
 	if session.has_signal(&"player_joined"):
@@ -689,7 +695,10 @@ func is_sane(pose: Array) -> bool:
 
 ## A valid farm rover id in a CREW message (non-empty short string, never the tunnel rover).
 func is_rider_rover(value: Variant) -> bool:
-	return value is String and value != "" and (value as String).length() <= CoopSession.MAX_TEXT and value != GameState.TUNNEL_ROVER
+	if not value is String or value.length() > CoopSession.MAX_TEXT:
+		return false
+	var id: String = value.trim_prefix(LOAN_TAG)
+	return id != "" and id != GameState.TUNNEL_ROVER
 
 
 func spot(pose: Array) -> Vector3:
@@ -857,7 +866,7 @@ func away_from_own_rover() -> bool:
 ## Host: "" or why not.
 func get_out(player_id: String, x: float, z: float, now: int = Time.get_ticks_msec()) -> String:
 	prune_zone()
-	var rover_id: String = borrowed.get(player_id, farm.rover_for(player_id))
+	var rover_id: String = driven_rover(player_id)
 	if is_out(player_id):
 		return "You are already out."
 	if is_riding(player_id):
@@ -1116,7 +1125,41 @@ func heard(player_id: String, now: int = Time.get_ticks_msec()) -> void:
 		_heard_at[player_id] = now
 
 
-## Host: "" or why not.
+func driven_rover(player_id: String) -> String:
+	return borrowed.get(player_id, farm.rover_for(player_id))
+
+
+func driver_of(id: String) -> String:
+	var who: Variant = borrowed.find_key(id)
+	return who if who != null else farm.owner_of_rover(id)
+
+
+## Keep the answer even if the farm scene has gone away while we waited.
+func _on_loan_answer(action: StringName, args: Array, answer: Variant) -> void:
+	if not answer is String or answer != "":
+		return
+	var own: String = farm.local_player_id
+	if action == &"borrow_tractor":
+		went_in()
+		borrowed[own] = args[0]
+		loan_changed.emit()
+	elif action in [&"walk_tubes", &"get_out_of_rover"] and borrowed.erase(own):
+		if action == &"get_out_of_rover":
+			went_out(args[0], args[1])
+		loan_changed.emit()
+
+
+func _clear_loans() -> void:
+	var mine := borrowed.has(farm.local_player_id)
+	borrowed.clear()
+	if mine:
+		loan_changed.emit()
+
+
+func offer_borrow(id: String) -> bool:
+	return can_borrow(id) and not id in borrowed.values() and rovers.driver(id) == ""
+
+
 func can_borrow(id: String) -> bool:
 	return farm.trip_on_foot and id != GameState.TUNNEL_ROVER and is_in_zone(farm.owner_of_rover(id), ZoneDepth.ZONE) and not farm.tractor_locked(id)
 
@@ -1447,7 +1490,7 @@ func tick(now: int) -> void:
 		if _is_due(poses, now):
 			session.tell_walkers(poses)
 			_to_correct.clear()
-		if _is_crew_due(riding, now):
+		if _is_crew_due([riding, borrowed], now):
 			_send_crew(false)
 
 
@@ -1993,13 +2036,13 @@ func _may_enter_area(player_id: String, area: WalkArea, at: Vector3, now: int = 
 			return false
 		return at.distance_to(area.cell_to_world(area.spawn_cell)) <= AREA_ENTRY_M
 	if area.id == MaybeShed.ID:  # slice 376: like the ruin, only the driver knows the stop is fresh
-		var parked: Vector3 = rovers.place(farm.rover_for(player_id)).origin
+		var parked: Vector3 = rovers.place(driven_rover(player_id)).origin
 		return farm.place_of(player_id) == ZonePresence.FARM and MaybeShed.parked_at_entrance(parked, 0.0) \
 			and area.world_to_cell(at) == area.spawn_cell and at.distance_to(area.cell_to_world(area.spawn_cell)) <= AREA_ENTRY_M
 	if ColonyRuin.is_ruin(area.id):
 		if farm.place_of(player_id) != ZonePresence.FARM:
 			return false
-		var rover_id: String = farm.rover_for(player_id)
+		var rover_id: String = driven_rover(player_id)
 		# The place only: the guest's farm scene is gone once inside, so the last streamed pose is
 		# never refreshed and its speed may predate the stop (the guest's own screen checks that).
 		if not ColonyRuin.parked_at_entrance(rovers.place(rover_id).origin, 0.0):
@@ -2281,9 +2324,20 @@ func _on_crew_told(riders: Dictionary, now: int = Time.get_ticks_msec()) -> void
 	var own: String = farm.local_player_id
 	var mine: String = str(riding.get(own, ""))
 	var was_told: bool = _told_riding_own
-	var told: bool = riders.has(own)
+	# Crew updates can overtake replies. Only ordered answers change our own loan.
+	for who: String in borrowed.keys():
+		if who != own:
+			borrowed.erase(who)
+	riding = {}
+	for who: String in riders:
+		var id: String = riders[who]
+		if id.begins_with(LOAN_TAG):
+			if who != own:
+				borrowed[who] = id.trim_prefix(LOAN_TAG)
+		else:
+			riding[who] = id
+	var told: bool = riding.has(own)
 	_told_riding_own = told
-	riding = riders.duplicate()
 	if told != (mine != ""):
 		if was_told and not told:
 			return
@@ -2357,7 +2411,7 @@ func _on_player_joined(player_id: String) -> void:
 			session.tell_line(who, "snow", Vector3(pose.at.x, (Time.get_ticks_msec() - pose.start) * 0.001, pose.at.y), player_id)
 		for who: String in lines:
 			session.tell_line(who, lines[who].phase, lines[who].water, player_id)
-	if session != null and session.is_hosting() and not riding.is_empty():
+	if session != null and session.is_hosting() and (not riding.is_empty() or not borrowed.is_empty()):
 		_broadcast_crew()
 
 
@@ -2439,12 +2493,15 @@ func _broadcast_crew() -> void:
 	if session != null and session.is_hosting() and session.players.size() > 1:
 		_send_crew(true)
 		_crew_sent_at = Time.get_ticks_msec()
-		_crew_sent_hash = hash(riding)
+		_crew_sent_hash = hash([riding, borrowed])
 
 
 func _send_crew(reliable: bool) -> void:
 	if session != null and session.has_method(&"tell_crew"):
-		session.tell_crew(riding, reliable)
+		var seats := riding.duplicate()
+		for who: String in borrowed:
+			seats[who] = LOAN_TAG + borrowed[who]
+		session.tell_crew(seats, reliable)
 
 
 func _on_land(at: Vector3) -> bool:

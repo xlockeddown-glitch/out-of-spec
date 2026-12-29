@@ -59,6 +59,24 @@ func test_a_player_in_an_area_has_a_pose_there_only() -> String:
 	return _end_with("")
 
 
+func test_a_borrower_enters_from_the_tractor_on_the_pad() -> String:
+	var mine := _walkers(_session())
+	var own: String = mine.farm.ensure_player_rover(GUEST_ID)
+	var loan: String = mine.farm.ensure_player_rover(GameState.HOST_PLAYER_ID)
+	mine.borrowed[GUEST_ID] = loan
+	mine.farm.player_places[GUEST_ID] = [ZonePresence.FARM, 0]
+	for id: String in [ColonyRuin.ID, MaybeShed.ID]:
+		var area := WalkArea.get_area(id)
+		var spawn := area.cell_to_world(area.spawn_cell)
+		var pad: Vector2 = ColonyRuin.PARK_AT if id == ColonyRuin.ID else MaybeShed.PARK_AT
+		for here: bool in [true, false]:
+			mine.farm.park_rover(loan if here else own, Transform3D(Basis.IDENTITY, Vector3(pad.x, 0.0, pad.y)))
+			mine.farm.park_rover(own if here else loan, Transform3D.IDENTITY)
+			if mine._may_enter_area(GUEST_ID, area, spawn) != here:
+				return _end_with("The host checked the wrong tractor at " + id)
+	return _end_with("")
+
+
 func test_the_host_hears_a_guest_walking_in_an_area() -> String:
 	var host: Node = _host()
 	var mine: Node = _walkers(host)

@@ -254,7 +254,7 @@ func _driven_by(player_id: String) -> RoverController:
 		return null
 	if CoopWalkers.out.has(player_id) or CoopWalkers.is_riding(player_id) or GameState.place_of(player_id) != ZonePresence.FARM:
 		return null
-	var rid: String = GameState.rover_for(player_id)
+	var rid: String = CoopWalkers.driven_rover(player_id)
 	return null if GameState.rover_is_away(rid) else _rover_node(rid)
 
 
@@ -463,17 +463,19 @@ func hint() -> String:
 	var cart := cart_target()
 	if not cart.is_empty():
 		return "%s: %s" % [Controls.prompt(&"get_out_in"), cart.verb]
-	if rover_in_reach():
-		if GameState.tractor_locked(rover.rover_id):
-			return GameState.TRACTOR_LOCK_TEXT
+	if rover_in_reach() and not GameState.tractor_locked(rover.rover_id):
 		return "%s: %s" % [Controls.prompt(&"get_out_in"), GET_IN_CAPTION]
 	var other: RoverController = nearby_other_rover()
 	if other != null:
 		if GameState.tractor_locked(other.rover_id):
 			return GameState.TRACTOR_GUEST_TEXT
 		if CoopWalkers.free_seats(other.rover_id) > 0:
-			return "%s: Ride with %s" % [Controls.prompt(&"get_out_in"), CoopUI.player_name(GameState.owner_of_rover(other.rover_id))]
+			if CoopWalkers.offer_borrow(other.rover_id):
+				return "%s: Borrow tractor" % Controls.prompt(&"get_out_in")
+			return "%s: Ride with %s" % [Controls.prompt(&"get_out_in"), CoopUI.player_name(CoopWalkers.driver_of(other.rover_id))]
 		return "No free seat"
+	if rover_in_reach():
+		return GameState.TRACTOR_LOCK_TEXT
 	if rover.away_text() != "":
 		return ""
 	var far_m: float = _own.global_position.distance_to(rover.global_position)

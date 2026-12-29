@@ -327,7 +327,7 @@ func _ready() -> void:
 	CuteProps.cal_pad(_tunnel_pad, true)
 	GameState.world_seed_changed.connect(_place_boulders)
 	_place_boulders()
-	_rover.set_rover_id(GameState.rover_for(GameState.local_player_id))
+	_rover.set_rover_id(CoopWalkers.driven_rover(GameState.local_player_id))
 	_rover.steer_glitch_changed.connect(_hud.set_glitch)
 	GlitchStickers.attach(self, $WorldView/WorldViewport/World)
 	_rover.soil_grid.corners_grew.connect(func(id: String) -> void: _hud.push_log(Glitches.corners_note(GameState, id, GameClock.get_day_index())))
@@ -360,6 +360,8 @@ func _ready() -> void:
 	_sync_other_rovers()
 	GameState.rovers_changed.connect(_sync_other_rovers)
 	GameState.farm_loaded.connect(_on_farm_loaded_rovers)
+	CoopWalkers.loan_changed.connect(_bind_driven_rover)
+	CoopSession.late_answer.connect(_late_tube_entry)
 	_build_sinkhole()
 	_build_mine_gate()
 	_build_colony_ruin()
@@ -1274,9 +1276,9 @@ func _farm_target() -> Dictionary:
 		if _walkers != null:
 			var other: RoverController = _walkers.nearby_other_rover()
 			if other != null and CoopWalkers.free_seats(other.rover_id) > 0 and not GameState.tractor_locked(other.rover_id):
-				if CoopWalkers.can_borrow(other.rover_id):
+				if CoopWalkers.offer_borrow(other.rover_id):
 					return {"at": other.global_position, "verb": "Borrow tractor", "action": &"get_out_in"}
-				return {"at": other.global_position, "verb": "Ride with %s" % CoopUI.player_name(GameState.owner_of_rover(other.rover_id)), "action": &"get_out_in"}
+				return {"at": other.global_position, "verb": "Ride with %s" % CoopUI.player_name(CoopWalkers.driver_of(other.rover_id)), "action": &"get_out_in"}
 		var last: Dictionary = beside if not beside.is_empty() else _ping_map_target()
 		if last.is_empty():
 			var kite: Dictionary = _kites.target() if find.is_empty() and _kites != null else {}
@@ -1321,7 +1323,7 @@ func _farm_target() -> Dictionary:
 		pad = _olympus_pad if _tunnel_open() else null
 	elif _polar_pad != null and _polar_pad.rover_inside:
 		pad = _polar_pad if _tunnel_open() else null
-	elif _in_bay() and GameState.fuel_at_bram_bay(GameState.local_player_id):
+	elif GameState.fuel_at_bram_bay(GameState.local_player_id):
 		return {"at": BramBay.pose().origin, "verb": VERB_TRADE, "action": &"interact", "sheet": _stall}
 	if pad == null:
 		# A pad the rover is on takes the key even when it refuses: no talking there.
@@ -3589,7 +3591,11 @@ func _on_farm_loaded_rovers() -> void:
 	_rack_visit += 1
 	_pickup_target = {}
 	_chosen_pickups = []
-	_rover.set_rover_id(GameState.rover_for(GameState.local_player_id))
+	_bind_driven_rover()
+
+
+func _bind_driven_rover() -> void:
+	_rover.set_rover_id(CoopWalkers.driven_rover(GameState.local_player_id))
 	_sync_other_rovers()
 
 
@@ -4585,7 +4591,7 @@ func _on_rover_entered_bay() -> void:
 	var lin_greeted: bool = not GameState.harvest_bin.is_empty()
 	if GameState.owned_standards.has("torque_standard") or not GameState.robots.is_empty():
 		_hud.push_log("BRAM: robots are built here. Press " + Controls.prompt(&"open_robots") + ".")
-	if GameState.wheels_due():
+	if GameState.wheels_due() and _in_bay():
 		_hud.push_log("BRAM: wheel nuts are due a re-torque. Press " + Controls.prompt(&"wheel_service") + ".")
 	_refresh_bram()
 	# Once a day each (GameState.talked_today, synced): no message when it would give nothing.
@@ -4612,7 +4618,9 @@ func _refresh_bram() -> void:
 	_bram_pad = Controls.shown_pad()
 	_hud.show_bram(_bram_line, GameState.treads_ore_cost(), GameState.crystal_ore, GameState.has_wide_treads)
 	_hud.show_fuel_can()
-	_hud.show_wheel_service(GameState.wheel_service_text(), GameState.wheels_due())
+	var due := GameState.wheels_due()
+	var park_own := due and CoopWalkers.borrowed.has(GameState.local_player_id) and not _in_bay()
+	_hud.show_wheel_service(GameState.BRAM_PARK if park_own else GameState.wheel_service_text(), due and not park_own)
 	var offers: Array[Dictionary] = []
 	if GameState.tier1_unlocked:
 		var catalog: Array[String] = GameState.bram_catalog()
@@ -4751,8 +4759,7 @@ func _play_joint_setup(game: TorqueToSpec) -> Array:
 	return [score, _round_helper]
 
 
-## Whether the local rover stands in Bram's bay, as the host counts it: the one
-## meaning the prompt, the stall and the wheel service share.
+## Bram works on this player's own wheels, even when they arrived in a friend's tractor.
 func _in_bay() -> bool:
 	return GameState.bram_rover_parked(GameState.local_player_id)
 
@@ -4933,30 +4940,22 @@ func _get_out_or_in() -> void:
 		if not cart.is_empty():
 			_cart_key(cart.cart)
 			return
-		if _walkers != null and not _walkers.rover_in_reach():
+		if _walkers != null and (not _walkers.rover_in_reach() or GameState.tractor_locked(_rover.rover_id)):
 			var other: RoverController = _walkers.nearby_other_rover()
 			if other != null:
 				CoopWalkers.asking = true
-				if CoopWalkers.can_borrow(other.rover_id):
-					var id: String = other.rover_id
-					var reply: String = await FarmCommands.request(&"borrow_tractor", [id])
+				if CoopWalkers.offer_borrow(other.rover_id):
+					var reply: String = await FarmCommands.request(&"borrow_tractor", [other.rover_id])
 					CoopWalkers.asking = false
-					if not is_inside_tree():
-						return
-					if reply != "":
+					if reply != "" and is_inside_tree():
 						_hud.push_log(reply)
-						return
-					CoopWalkers.went_in()
-					CoopWalkers.borrowed[own] = id
-					_rover.set_rover_id(id)
-					_sync_other_rovers()
 					return
 				var ride_err: String = await FarmCommands.request(&"ride_rover", [other.rover_id])
 				CoopWalkers.asking = false
 				if ride_err == "" and is_inside_tree():
 					CoopWalkers.went_riding(other.rover_id)
 					_robots_ui.hide()
-					_hud.push_log("Riding with %s. %s hops off." % [CoopUI.player_name(GameState.owner_of_rover(other.rover_id)), Controls.prompt(&"get_out_in")])
+					_hud.push_log("Riding with %s. %s hops off." % [CoopUI.player_name(CoopWalkers.driver_of(other.rover_id)), Controls.prompt(&"get_out_in")])
 				elif is_inside_tree():
 					_hud.push_log("ON FOOT: " + ride_err, true)
 				return
@@ -4984,8 +4983,7 @@ func _get_out_or_in() -> void:
 	if problem == "" and is_inside_tree():
 		CoopWalkers.went_out(at.x, at.z)
 		if _rover.rover_id != GameState.rover_for(own):
-			CoopWalkers.borrowed.erase(own)
-			_on_farm_loaded_rovers()
+			_bind_driven_rover()
 		_robots_ui.hide()
 		_hud.push_log("On foot. " + Controls.prompt(&"get_out_in") + " gets back in the rover.")
 	elif is_inside_tree():
@@ -5096,6 +5094,13 @@ func _enter_zone(zone: StringName) -> void:
 		return
 	_move_granted = true
 	_on_rover_place_changed()
+
+
+func _late_tube_entry(action: StringName, _args: Array, answer: Variant) -> void:
+	if action == &"walk_tubes" and answer is String and answer == "" and not _moving:
+		_moving = true
+		_move_granted = true
+		_on_rover_place_changed()
 
 
 ## A guest's copy of the farm may come after the host's yes.

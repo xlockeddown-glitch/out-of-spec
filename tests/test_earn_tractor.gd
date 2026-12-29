@@ -793,6 +793,20 @@ func test_on_foot_each_key_says_what_it_needs() -> String:
 		return "" if later == tab else "With the tractor earned Tab said '%s'." % later)
 
 
+func test_a_locked_tractor_does_not_hide_the_ride_beside_it() -> String:
+	return _on_the_farm(GameState.TRACTOR_JOB_RUN, func(farm: Node) -> String:
+		var other := GameState.ensure_player_rover(GUEST)
+		var at := Vector3(3.0, 0.05, 0.0)
+		GameState.park_rover(other, Transform3D(Basis.IDENTITY, at))
+		farm.rover_node_for_id(other).global_position = at
+		farm._rover.global_position = at + Vector3.RIGHT * 4.0
+		_stand(farm, at + Vector3.RIGHT * 1.5)
+		if not farm._walkers.rover_in_reach() or not str(farm.verb_target().get("verb", "")).begins_with("Ride with"):
+			return "The locked tractor and a free ride must both be in reach."
+		farm._get_out_or_in()
+		return "" if CoopWalkers.riding_rover(HOST) == other else "Get in chose the locked tractor.")
+
+
 ## "Dip the tank" and "Take can" showed at the dead tractor from the first second. They wait
 ## for the first drive, so that getting in is the one thing asked.
 func test_no_fuel_prompt_until_the_tractor_starts() -> String:

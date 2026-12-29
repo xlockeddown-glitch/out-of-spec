@@ -263,6 +263,27 @@ func test_a_note_over_the_sheet_takes_the_keys() -> String:
 		return "" if stayed and not ui.visible and focus != null else "Esc for the note must not close the sheet under it.")
 
 
+func test_borrower_can_buy_a_standard_but_cannot_service_absent_wheels() -> String:
+	return await _at_stall(func(_ui: BramStallUI) -> String:
+		var who := "player_2"
+		var own := GameState.ensure_player_rover(who)
+		var loan := GameState.rover_for()
+		var id: String = GameState.bram_catalog()[0]
+		var held := CoopWalkers.borrowed
+		CoopWalkers.borrowed = {who: loan}
+		GameState.park_rover(own, BramBay.pose())
+		GameState.park_rover(loan, Transform3D.IDENTITY)
+		var refused: String = FarmCommands.execute(who, &"buy_standard", [id])
+		GameState.park_rover(own, Transform3D.IDENTITY)
+		GameState.park_rover(loan, BramBay.pose())
+		var wheels: String = FarmCommands.execute(who, &"service_wheels", [])
+		var bought: String = FarmCommands.execute(who, &"buy_standard", [id])
+		CoopWalkers.borrowed = held
+		if refused == "" or wheels != GameState.BRAM_PARK or not GameState.wheels_due():
+			return "Bram must check the driver for sales and the owner's tractor for service."
+		return "" if bought == "" and GameState.owned_standards.has(id) else "Bram refused the borrower. " + bought)
+
+
 func test_service_wheels_needs_the_askers_own_rover_in_the_bay() -> String:
 	return await _at_stall(func(ui: BramStallUI) -> String:
 		var who: String = "player_2"
