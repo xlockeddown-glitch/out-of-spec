@@ -279,11 +279,21 @@ func _take_and_trade(action: StringName, args: Array, host: GameStateScript, dus
 
 
 func test_bad_wipe_lists_are_refused_before_the_clock_changes() -> String:
-	var host := FarmSync.clock()
+	var guest: GameStateScript = GameStateScript.new()
+	var host := FarmSync.clock(guest)
+	guest._phobos_wiped[PLAYER] = true
+	guest._deimos_wiped[VISITOR] = true
+	var held_guest := FarmCommands.guest
+	var problem := ""
+	FarmCommands.guest = true
 	for key: String in ["phobos_wiped", "deimos_wiped"]:
 		for bad: Variant in [true, [VISITOR, 1]]:
 			var broken := host.duplicate(true)
 			broken[key] = bad
-			if FarmSync._clock_problem(broken) == "":
-				return "Accepted a bad %s list." % key
-	return ""
+			if not FarmSync.follow_clock(broken, guest).contains(key):
+				problem = "Expected the clock to refuse the bad %s list." % key
+			if guest._phobos_wiped != {PLAYER: true} or guest._deimos_wiped != {VISITOR: true}:
+				problem = "A bad %s list changed the guest's wipes." % key
+	FarmCommands.guest = held_guest
+	guest.free()
+	return problem

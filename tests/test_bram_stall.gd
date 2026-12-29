@@ -566,3 +566,26 @@ func test_last_scooter_step_into_the_wash_counts_once() -> String:
 		if not is_equal_approx(GameState.ride_used.get(who, 0.0), step) or not is_equal_approx(GameState._ride_m_left.get(who, 0.0), step):
 			return "The last %.4f m did not count once for both charge and riding." % step
 		return "" if GameState._walk_m_left.get(who, 0.0) == 0.0 else "The last ride counted again on foot.")
+
+
+## A guest steps off before sending the stop. The host sees no riding speed for this stretch.
+func test_guest_stop_in_the_wash_drains_charge_without_ride_xp() -> String:
+	var setup := preload("res://tests/test_minigame_helper.gd").new()
+	var env: Dictionary = setup._env(["player_1", "player_2"] as Array[String])
+	var farm: Node = env.gs
+	var walkers: Node = env.walkers
+	var who := "player_2"
+	var dry := Vector2(63, 12)
+	var wet := Vector2(63, 10)
+	var start := Vector3(dry.x, Terrain.height(dry, farm.dug), dry.y)
+	farm._give_ride(who, FirstWheels.ELECTRIC)
+	walkers.stand(who, start, 0)
+	walkers._on_walked(who, [start.x, start.y, start.z, 0.0, 8.0, "@electric"], 100)
+	walkers._on_walked(who, [wet.x, Terrain.height(wet, farm.dug), wet.y, 0.0, 0.0], 350)
+	var used: float = farm.ride_used.get(who, 0.0)
+	var ridden: float = farm._ride_m_left.get(who, 0.0)
+	var walked: float = farm._walk_m_left.get(who, 0.0)
+	setup._free_env(env)
+	if not FirstWheels.wading(wet) or not is_equal_approx(used, dry.distance_to(wet)):
+		return "The guest's last stretch into the wash did not drain the battery."
+	return "" if ridden == 0.0 and walked == 0.0 else "The guest's stopped pose earned riding or walking distance."
