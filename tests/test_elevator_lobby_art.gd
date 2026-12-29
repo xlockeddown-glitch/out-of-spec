@@ -88,20 +88,26 @@ func test_the_lobby_art_does_not_cover_the_bell() -> String:
 func test_the_gate_folds_between_the_posts() -> String:
 	return _look._in([ElevatorRooms.LOBBY_ID] as Array[String], func(scene: WalkAreaScene, _area: WalkArea) -> String:
 		var car := (scene.find_child("ElevatorRoom", true, false) as ElevatorRoom).car
-		var free: float = INF
-		for at: Vector3 in _faces(_look._mesh(scene, "LobbyArt")):
-			if at.y < 2.3 and at.z < -3.0:
-				free = minf(free, absf(at.x))
+		# Everything the gate sweeps through, from shut to open.
 		var was: float = car.opened
-		var told: String = ""
+		var swept := AABB()
 		for step: int in 11:
 			car.gate(step / 10.0)
-			var wide: float = 0.0
 			for part: MeshInstance3D in car._leaves + car._posts:
 				for at: Vector3 in _faces(part):
-					wide = maxf(wide, absf(at.x))
-			if wide == 0.0 or wide > free:
-				told = "%.1f open the gate reaches %.3f m from the middle, and the posts begin at %.3f m" % [step / 10.0, wide, free]
-				break
+					swept = AABB(at, Vector3.ZERO) if swept == AABB() else swept.expand(at)
 		car.gate(was)
-		return told)
+		var wide: float = maxf(-swept.position.x, swept.end.x)
+		if not wide > 0.5 or swept.size.y < 1.5:
+			return "the gate has no shape: %s" % swept
+		# The free half width at the gate's height. A face that crosses the middle leaves none.
+		var free: float = INF
+		var art: PackedVector3Array = _faces(_look._mesh(scene, "LobbyArt"))
+		for i: int in range(0, art.size(), 3):
+			var face: AABB = AABB(art[i], Vector3.ZERO).expand(art[i + 1]).expand(art[i + 2])
+			if face.position.z >= -3.0 or face.end.y <= swept.position.y + 0.001 or face.position.y >= swept.end.y - 0.001:
+				continue
+			free = minf(free, 0.0 if face.position.x <= 0.0 and face.end.x >= 0.0 else minf(absf(face.position.x), absf(face.end.x)))
+		if not is_finite(free):
+			return "the posts beside the gate are missing"
+		return "" if wide <= free else "the gate reaches %.3f m from the middle, and the posts begin at %.3f m (gate %s)" % [wide, free, swept])
