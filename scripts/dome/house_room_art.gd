@@ -10,23 +10,39 @@ const HONEY := Color("#dbad79")
 const MILK := Color("#f3dfbd")
 const PLUM := Color("#776579")
 const IRON := Color("#544451")
+const STONE := Color("#97847a")
+const SAGE := Color("#899377")
+const LAMP := Color("#ffe2ad")
 const FACE := Vector3(90, 0, 0)
 const TILES: Dictionary = {
 	"ground": [Color("#ac7953"), Color("#946345")],
 	"loft": [Color("#bf966c"), Color("#a47c55")],
 	"storey": [Color("#8c7376"), Color("#776069")],
+	"sun_room": [Color("#dec8a6"), Color("#c7aa87")],
+	"cellar": [Color("#817472"), Color("#6c6062")],
+	"long_room": [Color("#98664c"), Color("#83543f")],
 }
+static var _glass: StandardMaterial3D
 
 
-static func draw(root: Node3D, close: Node3D, id: String, cells: Vector2i, unit: float, tall: float) -> void:
+static func draw(root: Node3D, front: Node3D, id: String, cells: Vector2i, unit: float, tall: float, lamps: Array[Vector3]) -> void:
 	var key := "house_%s_%s_%s_%s" % [id, cells, unit, tall]
 	var w := cells.x * unit
 	var d := cells.y * unit
-	RoundKit.node(root, "Shell", key, _shell.bind(id, cells, unit, w, d, tall))
-	RoundKit.node(close, "Sides", key + "_sides", _sides.bind(id, w, d, tall))
+	var shell := RoundKit.node(root, "Shell", key, _shell.bind(id, cells, unit, w, d, tall, lamps))
+	if front != root:
+		RoundKit.node(front, "Sides", key + "_sides", _sides.bind(id, w, d, tall))
+	if id == "sun_room":
+		# The kit's usual glossy surface is opaque. Only these panes transmit light.
+		if _glass == null:
+			_glass = StandardMaterial3D.new()
+			_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			_glass.albedo_color = Color(1.0, 0.94, 0.84, 0.1)
+			_glass.roughness = 0.23
+		shell.set_surface_override_material(1, _glass)
 
 
-static func _shell(k: RoundKit, id: String, cells: Vector2i, unit: float, w: float, d: float, tall: float) -> void:
+static func _shell(k: RoundKit, id: String, cells: Vector2i, unit: float, w: float, d: float, tall: float, lamps: Array[Vector3]) -> void:
 	k.box(Vector3(w + 0.36, 0.12, d + 0.24), BARK, Vector3(w * 0.5, -0.09, d * 0.5 - 0.07), Vector3.ZERO, 0.1, 0.03)
 	k.frame = Transform3D(Basis(Vector3.RIGHT, Vector3.FORWARD, Vector3.UP), Vector3.ZERO)
 	for x: int in cells.x:
@@ -36,21 +52,33 @@ static func _shell(k: RoundKit, id: String, cells: Vector2i, unit: float, w: flo
 			var at := Vector3(x + 0.5, -y - 0.5, 0) * unit
 			_pad(k, at, Vector2.ONE * (unit - 0.012), 0.034 + wear * 0.3, dye.lightened(wear))
 	k.frame = Transform3D.IDENTITY
+	match id:
+		"sun_room":
+			_sun_room(k, w, d, tall)
+			return
+		"cellar":
+			_cellar(k, w, d, tall, lamps)
+			return
 	_plaster(k, w, tall, _lime(id), 0.116)
 	_trim(k, w, tall)
 	match id:
 		"ground":
-			_window(k, Vector3(w * 0.32, 1.55, 0))
+			_window(k, Vector3(w * 0.32, 1.55, -0.006))
 		"loft":
 			for side: int in [-1, 1]:
 				var peak := Vector2(w * 0.5, tall - 0.22)
 				var end := Vector2(0.1 if side < 0 else w - 0.1, tall - 0.99)
 				_beam(k, end, peak, 0.104, OAK)
 				_peg(k, end.lerp(peak, 0.05))
-			_beam(k, Vector2(w * 0.5, tall - 0.46), Vector2(w * 0.5, tall - 0.21), 0.11, OAK, 0.0)
+			_beam(k, Vector2(w * 0.5, tall - 0.46), Vector2(w * 0.5, tall - 0.21), 0.11, OAK, -0.001)
 			_peg(k, Vector2(w * 0.5, tall - 0.38))
 		"storey":
 			_panels(k, w, cells.x * 2, PLUM, MILK)
+		"long_room":
+			_sides(k, id, w, d, tall)
+			_panels(k, w, cells.x, OAK, CUT)
+			for at: Vector3 in lamps:
+				_picture_light(k, at, tall)
 
 
 ## Eight shoulders, a bevel and a flat face. Move the upper corners together
@@ -82,7 +110,8 @@ static func _cap(at: Vector3, count: int) -> PackedVector3Array:
 
 
 static func _lime(id: String) -> Color:
-	return { "ground": Color("#e6cfac"), "loft": Color("#d5b089"), "storey": Color("#c8b6be") }[id]
+	return { "ground": Color("#e6cfac"), "loft": Color("#d5b089"), "storey": Color("#c8b6be"),
+		"long_room": Color("#e4cead"), "cellar": STONE }[id]
 
 
 ## Sections through a hand plastered wall. The lip folds right over the top.
@@ -90,11 +119,11 @@ static func _plaster(k: RoundKit, length: float, tall: float, tint: Color, extra
 	var rows: Array[PackedVector3Array] = [_cap(Vector3(-extra, tall * 0.5, -0.11), 12)]
 	for i: int in 13:
 		var x := lerpf(-extra, length + extra, i / 12.0)
-		var swell := 0.003 * sin(i * 1.6)
+		var swell := 0.0019 * sin(i * 1.6)
 		var h := tall - 0.019 * (1.0 - cos(i * 1.3))
 		rows.append(PackedVector3Array([
 			Vector3(x, -0.042, -0.19), Vector3(x, -0.042, -0.017), Vector3(x, 0.15, -0.015),
-			Vector3(x, h * 0.47, -0.015 + swell), Vector3(x, h - 0.32, -0.015 - swell),
+			Vector3(x, h * 0.47, -0.018 + swell), Vector3(x, h - 0.32, -0.018 - swell),
 			Vector3(x, h - 0.2, -0.016), Vector3(x, h - 0.105, 0.009),
 			Vector3(x, h - 0.04, -0.019), Vector3(x, h, -0.105), Vector3(x, h - 0.022, -0.197),
 			Vector3(x, h - 0.09, -0.244), Vector3(x, h - 0.21, -0.21)]))
@@ -121,14 +150,14 @@ static func _beam(k: RoundKit, a: Vector2, b: Vector2, radius: float, color: Col
 
 
 static func _peg(k: RoundKit, p: Vector2) -> void:
-	k.can(0.042, 0.033, 0.019, HONEY, Vector3(p.x, p.y, -0.012), FACE, 8, 0.004)
+	k.can(0.042, 0.033, 0.019, HONEY, Vector3(p.x, p.y, -0.019), FACE, 8, 0.004)
 
 
 static func _trim(k: RoundKit, w: float, tall: float) -> void:
 	for side: int in [-1, 1]:
 		var x := 0.064 if side < 0 else w - 0.064
 		var head := Vector2(x - side * 0.067, tall - 0.17)
-		_beam(k, Vector2(x, -0.026), head, 0.153, OAK, 0.0)
+		_beam(k, Vector2(x, -0.026), head, 0.153, OAK)
 		_peg(k, head - Vector2(0, 0.125))
 		_peg(k, Vector2(x, 0.23))
 	_rail(k, w, tall - 0.227, CUT)
@@ -168,6 +197,130 @@ static func _window(k: RoundKit, at: Vector3) -> void:
 	k.can(0.107, 0.104, 0.011, MILK, at + Vector3(0.154, 0.165, -0.012), FACE, 16, 0)
 	for i: int in 6:
 		var a := TAU * i / 6.0
-		k.can(0.024, 0.021, 0.012, OAK, at + Vector3(0.5 * cos(a), 0.5 * sin(a), -0.001), FACE, 6, 0)
-	k.box(Vector3(1.34, 0.14, 0.28), CUT, at + Vector3(0, -0.582, -0.109), Vector3.ZERO, 0.107, 0.055)
+		k.can(0.024, 0.021, 0.012, OAK, at + Vector3(0.5 * cos(a), 0.5 * sin(a), -0.006), FACE, 6, 0)
+	k.box(Vector3(1.34, 0.14, 0.28), CUT, at + Vector3(0, -0.582, -0.134), Vector3.ZERO, 0.107, 0.055)
 	_beam(k, Vector2(at.x - 0.48, at.y - 0.689), Vector2(at.x + 0.48, at.y - 0.689), 0.059, OAK)
+
+
+# --- The rooms off the house --------------------------------------------------
+
+static func _sun_room(k: RoundKit, w: float, d: float, tall: float) -> void:
+	var mid := w * 0.5
+	k.box(Vector3(w, tall - 0.48, 0.07), Color("#efb68e"), Vector3(mid, tall * 0.5 - 0.11, -0.365))
+	k.can(0.169, 0.17, 0.034, MILK, Vector3(w * 0.67, 1.83, -0.344), FACE, 20)
+	# Distant ridge, then the slip face of a nearer dune.
+	for layer: int in 2:
+		var rows: Array[PackedVector3Array] = []
+		for step: Vector2 in [Vector2(0, 0.31), Vector2(0.21, 0.88), Vector2(0.36, 1),
+				Vector2(0.54, 0.94), Vector2(0.84, 0.54), Vector2(1, 0)]:
+			var row := PackedVector3Array()
+			for i: int in 31:
+				var u := i / 30.0
+				var crest := 0.81 + 0.31 * sin(u * 7.0) + 0.105 * sin(u * 14.0 + 1.3)
+				if layer == 1:
+					crest = 0.52 - 0.28 * sin(u * 6.1 + 0.27)
+				var z := -0.34 + layer * 0.162 + step.x * 0.145
+				row.append(Vector3(w * u, 0.246 + step.y * crest, z))
+			rows.append(row)
+		var sand := Color("#cb815b") if layer == 0 else Color("#ac6242")
+		k.skin(rows, [sand, sand.lightened(0.08), sand.lightened(0.18), sand, sand.darkened(0.11)], false)
+	k.box(Vector3(w + 0.21, 0.474, 0.36), MILK, Vector3(mid, 0.2, -0.17), Vector3.ZERO, 0.08, 0.061)
+	_rail(k, w, 0.442, SAGE)
+	_rail(k, w, tall - 0.066, MILK)
+	for i: int in 5:
+		_pane(k, w * (i + 0.5) / 5.0, w / 5.0, tall)
+	for side: int in [-1, 1]:
+		var x := -0.119 if side < 0 else w + 0.119
+		k.box(Vector3(0.215, 0.47, d + 0.08), MILK, Vector3(x, 0.199, d * 0.5 - 0.04))
+		k.rod(Vector3(x, tall - 0.078, -0.11), Vector3(x, tall - 0.078, d), 0.074, SAGE)
+		for i: int in 4:
+			var z := lerpf(-0.06, d - 0.04, i / 3.0)
+			k.tube([Vector3(x, 0.4, z), Vector3(x + side * 0.095, 1.5, z),
+				Vector3(x + side * 0.078, tall - 0.39, z), Vector3(x, tall - 0.08, z)], 0.062, MILK, 8)
+
+
+## One inflated seal around a pane. Bow the uprights and turn the four corners.
+static func _pane(k: RoundKit, x: float, width: float, tall: float) -> void:
+	var rows: Array[PackedVector3Array] = []
+	for cut: Vector2 in [Vector2(0.017, -0.21), Vector2(0, -0.086), Vector2(0.012, -0.019),
+			Vector2(0.042, 0.002), Vector2(0.074, -0.006), Vector2(0.093, -0.044), Vector2(0.083, -0.21)]:
+		var row := PackedVector3Array()
+		for q: int in 4:
+			var sx := 1.0 if q == 0 or q == 3 else -1.0
+			var r := 0.312 if q < 2 else 0.172
+			var hub := Vector3(x + sx * (width * 0.5 - r), tall - 0.064 - r if q < 2 else 0.424 + r, cut.y)
+			for j: int in 5:
+				var angle := PI * 0.5 * (q + j / 4.0)
+				row.append(hub + Vector3(cos(angle), sin(angle), 0) * (r - cut.x))
+			if q % 2 == 1:
+				row.append(Vector3(x + sx * (width * 0.5 - cut.x - 0.018), 1.38, cut.y))
+		rows.append(row)
+	k.skin(rows, [SAGE, MILK, MILK.lightened(0.14), MILK, HONEY, SAGE])
+	var half := width * 0.5
+	k.skin_from([PackedVector3Array([Vector3(x - half, 0.42, -0.014), Vector3(x + half, 0.42, -0.014)]),
+		PackedVector3Array([Vector3(x - half, tall - 0.07, -0.014), Vector3(x + half, tall - 0.07, -0.014)])],
+		[MILK], Vector3(0, 0, -1), RoundKit.GLASS)
+
+
+static func _cellar(k: RoundKit, w: float, d: float, tall: float, lamps: Array[Vector3]) -> void:
+	_sides(k, "cellar", w, d, tall)
+	k.box(Vector3(w + 0.26, tall, 0.2), IRON, Vector3(w * 0.5, tall * 0.5, -0.118))
+	var levels: Array[float] = [-0.031, 0.394, 0.825, 1.205, 1.7, 2.097, tall - 0.082]
+	for course: int in levels.size() - 1:
+		var h := levels[course + 1] - levels[course]
+		var left := -0.101
+		var joint := 0.0
+		var count := 6 + course % 2
+		for i: int in count:
+			var n := course * 17 + i * 5
+			var right := w + 0.101 if i == count - 1 else (i + 1.0) * w / count + 0.118 * sin(n)
+			var next := 0.0 if i == count - 1 else 0.084 * cos(n)
+			var at := Vector3((left + right) * 0.5, levels[course] + h * 0.5, -0.005)
+			_pad(k, at, Vector2(right - left - 0.012, h - 0.009), 0.073 + 0.019 * sin(n),
+				STONE.darkened(0.042 * (n % 4)), Vector2(joint, next))
+			left = right
+			joint = next
+	# Taper the arch stones to meet on radial lines. Sink the key a little lower.
+	var center := Vector3(w * 0.5, 1.024, 0.004)
+	for side: int in [-1, 1]:
+		for i: int in 3:
+			_pad(k, Vector3(center.x + side * 1.21, 0.166 + i * 0.342, 0.004),
+				Vector2(0.329, 0.334), 0.054, STONE.lightened(0.13))
+	for i: int in 11:
+		var angle := (i + 0.5) * PI / 11.0
+		var at := center + Vector3(cos(angle), sin(angle), 0) * 1.21
+		k.frame = RoundKit.pose(at, Vector3(0, 0, rad_to_deg(angle) - 90.0))
+		_pad(k, Vector3.ZERO, Vector2(0.286, 0.412 if i == 5 else 0.323), 0.038,
+			STONE.lightened(0.24 if i == 5 else 0.12), Vector2(-0.044, 0.044))
+	k.frame = Transform3D.IDENTITY
+	k.box(Vector3(w + 0.23, 0.195, 0.221), BARK, Vector3(w * 0.5, tall - 0.1, -0.093))
+	for at: Vector3 in lamps:
+		var bell := at + Vector3(0, 0.118, 0.1)
+		_arm(k, bell, tall)
+		k.lathe([Vector2(0, -0.072), Vector2(0.061, -0.06), Vector2(0.083, -0.017),
+			Vector2(0.075, 0.039), Vector2(0.054, 0.065), Vector2(0, 0.065)], [LAMP], bell, Vector3.ZERO, 10, RoundKit.GLOW)
+		k.lathe([Vector2(0, 0.031), Vector2(0.114, 0.032), Vector2(0.111, 0.056), Vector2(0.065, 0.095),
+			Vector2(0.044, 0.123), Vector2(0, 0.123)], [OAK, HONEY, IRON, IRON, CUT], bell, Vector3.ZERO, 10)
+
+
+## Run above even the chandelier's ceiling plate, then turn down beside it.
+static func _arm(k: RoundKit, at: Vector3, tall: float) -> void:
+	var top := Vector3(at.x, tall - 0.022, at.z)
+	k.tube([Vector3(at.x, top.y, -0.057), top - Vector3.BACK * 0.083, top - Vector3(0, 0.022, 0.022),
+		top - Vector3.UP * 0.081, at + Vector3.UP * 0.106], 0.019, IRON, 7)
+
+
+static func _picture_light(k: RoundKit, at: Vector3, tall: float) -> void:
+	_arm(k, at, tall)
+	k.lathe([Vector2(0, -0.208), Vector2(0.039, -0.182), Vector2(0.044, 0.182), Vector2(0, 0.208)],
+		[LAMP], at, Vector3(0, 0, 90), 8, RoundKit.GLOW)
+	var rows: Array[PackedVector3Array] = [_cap(at + Vector3.UP * 0.024, 14)]
+	for step: Vector3 in [Vector3(0.249, 0.019, 0.107), Vector3(0.256, 0.038, 0.116),
+			Vector3(0.239, 0.06, 0.105), Vector3(0.18, 0.118, 0.061), Vector3(0.073, 0.144, 0.042)]:
+		var row := PackedVector3Array()
+		for i: int in 14:
+			var angle := TAU * i / 14.0
+			row.append(at + Vector3(cos(angle), 1, sin(angle)) * step)
+		rows.append(row)
+	rows.append(_cap(at + Vector3.UP * 0.145, 14))
+	k.skin(rows, [MILK, HONEY, CUT, SAGE, SAGE.lightened(0.14), IRON])
