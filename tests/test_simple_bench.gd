@@ -668,3 +668,32 @@ func test_settings_survive_a_failed_save_and_a_stored_value_of_the_wrong_type() 
 			if bench._details.visible != GameState.has_oirm_account():
 				return "A stored %s changed the opening view." % [stored]
 		return "")
+
+
+func test_preview_converts_the_reference_error_to_the_units_quantity() -> String:
+	return await _at(func(bench: CalBenchUI) -> String:
+		var id: String = "terrarium_thermometer"
+		GameState.get_sensor("field_meter_dc").error = 0.01
+		GameState.get_sensor(id).error = 0.2
+		bench.open(id)
+		var preview: float = bench._found_meter.value
+		var record: Dictionary = GameState.calibrate(id)
+		if not is_equal_approx(preview, 0.15) or not is_equal_approx(preview, record["as_found"]):
+			return "The preview %s disagrees with the reading %s." % [preview, record]
+		return "")
+
+
+func test_small_budget_terms_keep_significant_figures() -> String:
+	return await _at(func(bench: CalBenchUI) -> String:
+		var budget: Dictionary = { "k": 2, "u_spec": 0.0000042, "u_cert": 0.00012, "u_res": 0.0, "u_op": 0.0 }
+		var line: String = bench._budget_text(HYGRO, budget)
+		if not line.contains(SP811.number(0.0000042, 7)) or not line.contains(SP811.number(0.00012, 5)):
+			return "The small terms lost their digits: " + line
+		return "")
+
+
+func test_an_adjustment_is_not_an_early_pass() -> String:
+	var record: Dictionary = { "previous_interval_days": 5, "interval_days": 5, "on_time": true,
+		"result": CalUncertainty.PASS, "interval_evidence": false, "half_run": true }
+	var verdict: String = CalBenchUI.interval_verdict(record)
+	return "" if verdict.contains("adjustment") and not verdict.contains("Too soon") else verdict

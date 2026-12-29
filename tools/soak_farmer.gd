@@ -472,7 +472,7 @@ func jobs() -> void:
 			if GameState.get_sensor(id).tier > 0 and await act(&"send_to_oirm", [id]):
 				break
 	if GameState.ice_cores_held + GameState.deep_ice_cores_held > 0 and money() > KEEP_CR * 2:
-		await act(&"send_ice_core")
+		await act(&"send_ice_core", GameState.ice_core_quote())
 	for i: int in range(GameState.job_board.size() - 1, -1, -1):
 		if i < GameState.job_board.size():
 			await act(&"accept_job", [i, str(GameState.job_board[i].id)])

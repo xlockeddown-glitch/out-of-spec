@@ -193,7 +193,7 @@ static func of(log: Array[Dictionary], instrument_id: String, interval: int, by_
 		out["at_longest"] = record.get("result") == CalUncertainty.PASS and int(record.get("interval_days", 0)) <= int(record.get("previous_interval_days", 0))
 		# Half the distance also counts as half the use, however few days it took.
 		var days: int = int(record["days_in_service"])
-		if days <= interval and (by_distance or days >= ceili(interval / 2.0)):
+		if days <= interval and (days >= ceili(interval / 2.0) or (by_distance and record.get("half_distance") == true)):
 			out["near"] += 1
 			out["near_passed"] += passed
 	out["noise"] = spread(noise)

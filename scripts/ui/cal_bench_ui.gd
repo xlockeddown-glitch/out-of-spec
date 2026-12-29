@@ -67,6 +67,7 @@ var _limit: float = 0.0
 @onready var _chet_button := Button.new()
 ## Sends a held ice core sample from the cold box on the OIRM pod.
 @onready var _send_core_button := Button.new()
+var _core_quote: Array = []
 ## Requests the OIRM two-morning master audit (lab 52, Trusted, 3 clean audits in a row).
 @onready var _master_audit_button := Button.new()
 @onready var _larder_crate_button := Button.new()
@@ -1046,7 +1047,7 @@ func _select(index: int) -> void:
 	if BenchGlitchLayer.covers(GameState, GameClock.get_day_index(), _current_id):
 		_show_webbed()
 	else:
-		_show_as_found(sensor, sensor.error - (standard.error if standard else 0.0))
+		_show_as_found(sensor, sensor.error - (standard.error * sensor.standard_sensitivity if standard else 0.0))
 	_left_value.text = "--"
 	_fit(_left_value)
 	_left_band.text = ""
@@ -1259,7 +1260,10 @@ func _show_send_core() -> void:
 	_send_core_button.visible = show_button
 	if not show_button:
 		return
-	_send_core_button.text = ("Send an ice core (%d held, %d deep)" % [held, deep_held]) if deep_held > 0 else ("Send an ice core (%d held)" % held)
+	_core_quote = GameState.ice_core_quote()
+	var stock: String = "%d held, %d deep" % [held, deep_held] if deep_held > 0 else "%d held" % held
+	_send_core_button.text = "Send ice core (%s)\nFee %s CR, back day %s\nNet %s CR" % [
+		stock, SP811.integer(_core_quote[0]), SP811.integer(_core_quote[1]), SP811.integer(_core_quote[2])]
 	_send_core_button.disabled = false
 
 
@@ -1426,7 +1430,11 @@ static func interval_verdict(record: Dictionary) -> String:
 		return "Interval cut to the longest its drift and your driving allow." if record.has("due_distance_m") else "Interval cut to the longest its drift allows."
 	if not record["on_time"] or record["result"] != CalUncertainty.PASS:
 		return "Interval unchanged."
-	return ("Interval already at its longest for how far you drive." if record.has("due_distance_m") else "Interval already at its longest.") if record["interval_evidence"] else "Too soon after the last calibration to change the interval."
+	if not record["interval_evidence"]:
+		if record.get("half_run", false):
+			return "Interval unchanged. An earlier adjustment broke the chain."
+		return "Too soon after the last calibration to change the interval."
+	return "Interval already at its longest for how far you drive." if record.has("due_distance_m") else "Interval already at its longest."
 
 
 func _on_calibrate_pressed() -> void:
@@ -1666,7 +1674,7 @@ func _on_send_core_pressed() -> void:
 	var visit: int = _visit
 	# One core per press: a double click must not send two and pay two fees.
 	_send_core_button.disabled = true
-	var sent: Dictionary = await FarmCommands.request(&"send_ice_core", [])
+	var sent: Dictionary = await FarmCommands.request(&"send_ice_core", _core_quote)
 	if _visit != visit:
 		return
 	if sent["ok"]:
@@ -1676,7 +1684,7 @@ func _on_send_core_pressed() -> void:
 		_summary.text = _result_label.text
 		_paint_result(DriftingSensor.band_color(DriftingSensor.Band.IN_BAND))
 		return
-	_send_core_button.disabled = false
+	_show_send_core()
 	_show_refusal("NOT SENT: ", sent)
 
 
@@ -1858,9 +1866,10 @@ func _standard_text(instrument_id: String, budget: Dictionary) -> String:
 		_unsigned_precise(sensor, budget["acceptance_limit"])]
 
 
-## Three decimals or more, so small U values don't read as 0.
+## Keep at least two significant figures even for the smallest uncertainty terms.
 func _unsigned_precise(sensor: DriftingSensor, value: float) -> String:
-	return sensor.format_value(value, maxi(3, sensor.display_decimals)).trim_prefix("+")
+	var places: int = maxi(3, 1 - floori(log(absf(value)) / log(10.0))) if value != 0.0 else 3
+	return sensor.format_value(value, places).trim_prefix("+")
 
 
 func _unsigned(sensor: DriftingSensor, value: float) -> String:

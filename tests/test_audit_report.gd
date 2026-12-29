@@ -527,3 +527,15 @@ func test_an_excused_instrument_has_no_day_under_the_compliance_sign() -> String
 			if rows.contains("the day 65 audit") == up or rows.contains(ZoneSign.line("excused")) != up:
 				return "Sign %s: %s" % [up, rows]
 		return "")
+
+
+func test_a_later_certificate_with_the_same_due_day_stays_off_the_report() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		var id: String = "rotary_table"
+		var first: Dictionary = farm.oirm_calibrate(id, 60)
+		farm._run_audit(60)
+		var second: Dictionary = farm.oirm_calibrate(id, 60)
+		var rows: String = "\n".join(section(latest(farm), "standards"))
+		if first["due_day"] != second["due_day"] or not rows.contains(first["id"]) or rows.contains(second["id"]):
+			return "The report must keep the certificate Vance saw: " + rows
+		return "")

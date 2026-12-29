@@ -134,6 +134,15 @@ func _check_overdue(gs: GameStateScript) -> String:
 	if below["traceable"] or below["standard_problem"] != "adjusted untraceably":
 		return "Work with that FM-3 must not be traceable: %s" % below
 	gs.oirm_calibrate(FM3, 7)
+	if gs.last_cal_records.has(FM3) or not gs.cal_log.has(record):
+		return "OIRM must retire the untraceable bench note and keep the history."
+	var restored: GameStateScript = GameStateScript.new()
+	var problem: String = restored.farm_from_dict(gs.farm_to_dict())
+	if problem == "" and restored.last_cal_records.has(FM3):
+		problem = "Reload brought back the old adjustment."
+	restored.free()
+	if problem != "":
+		return problem
 	if not gs.calibrate(THERMO)["traceable"] or not gs.traceability_chain(FM3)["traceable"]:
 		return "OIRM's calibration must mend it."
 	return ""
@@ -224,3 +233,18 @@ func _check_old_save(gs: GameStateScript) -> String:
 	data["calibrated_by"] = ""
 	sensor.apply_dict(data)
 	return "" if sensor.calibrated_by == HM3 else "An old save must not lose the FM-3's reference."
+
+
+func test_a_unit_keeps_the_reference_of_its_in_house_certificate() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		_give_both(gs)
+		var parent: String = gs.certificates[HM3]["id"]
+		var middle: Dictionary = gs.calibrate(FM3)
+		gs.calibrate(THERMO)
+		gs.oirm_calibrate(HM3, 7)
+		gs.oirm_calibrate(FM3, 7)
+		var chain: Dictionary = gs.traceability_chain(THERMO)
+		for part: String in [middle["certificate"], "HM-3", parent, "<- OIRM"]:
+			if not chain["traceable"] or not str(chain["text"]).contains(part):
+				return "Lost the original reference: %s" % chain
+		return "")

@@ -3027,6 +3027,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 			return "'cal_log' has a bad grade."
 		if record.has("half_run") and not record["half_run"] is bool:
 			return "'cal_log' has a bad half_run."
+		if record.has("half_distance") and not record["half_distance"] is bool:
+			return "'cal_log' has a bad half_distance."
 	for cert: Dictionary in data["certificate_log"]:
 		if not _optional_fields(cert, ["issuer", "cal_initials", "cert_title"], []):
 			return "'certificate_log' has a field of the wrong type."
@@ -3927,6 +3929,13 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 		certificates.clear()
 	for cert: Dictionary in _rows_to_read({ "certificate_log": certificate_log }, "certificate_log", came):
 		certificates[cert["standard_id"]] = cert
+	# Loading a log (including a guest update) must not put a pre-OIRM bench note back.
+	if not part or came.has("certificate_log") or came.has("cal_log"):
+		for id: String in certificates:
+			var cert: Dictionary = certificates[id]
+			if cert.get("issuer") == "OIRM" and not _untraceable_since_cal.has(id) \
+					and int(cert["day"]) >= int(last_cal_records.get(id, {}).get("day", 0)):
+				last_cal_records.erase(id)
 	# Last: the tiers' conditions read the rebuilt certificates and logs.
 	if not data.has("lab_gates_kept") and not FarmCommands.guest:
 		# From before the lab-level gates: what it had open stays open.
@@ -4345,6 +4354,7 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 	var days_in_service: int = today - sensor.last_cal_day if sensor.last_cal_day >= 0 else previous_interval
 	# A unit that is also due by distance has run half of it in days or in metres.
 	var half_run: bool = sensor.has_run_half(days_in_service)
+	var half_distance: bool = sensor.usage_since_cal >= sensor.distance_limit() / 2.0
 	var enough_service: bool = half_run
 	var driven_per_day: float = sensor.usage_per_day(today)
 	var was_adjusted: bool = _untraceable_since_cal.has(instrument_id)
@@ -4419,6 +4429,7 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 		record["tagged_sensors"] = robot_sensor_ids(robot_id).filter(is_tagged)
 	# Only on a unit that is also due by distance: the metres on its sticker from now on.
 	if is_finite(sensor.distance_limit()):
+		record["half_distance"] = half_distance
 		record["due_distance_m"] = sensor.distance_limit()
 	# Only a graded row has the key (Good or better), so any other row is as it was.
 	if MinigameScore.is_graded(played):
@@ -9386,6 +9397,9 @@ func _run_audit(day: int) -> void:
 		if not audited.erase(id):
 			waits.erase(id)  # Tagged, which says enough.
 	var report: Dictionary = AuditEngine.evaluate(day, audited, offence_counts, since, fineable_suspects, excused)
+	for line: Dictionary in report["lines"]:
+		if line["standard"]:
+			line["certificate"] = certificates.get(line["instrument_id"], {}).get("id", "missing")
 	report["tagged"] = tagged
 	if not stickered.is_empty() or not waits.is_empty():
 		report["stickered"] = stickered + Array(waits.keys(), TYPE_STRING, &"", null)
@@ -10158,6 +10172,7 @@ func oirm_calibrate(standard_id: String, day: int) -> Dictionary:
 		"in tolerance" if cert["as_found_in_tolerance"] else "OUT OF TOLERANCE", cert["due_day"]])
 	# OIRM's own certificate clears whatever was wrong with the last one.
 	suspect_units.erase(standard_id)
+	last_cal_records.erase(standard_id)
 	var was_adjusted: bool = _untraceable_since_cal.erase(standard_id)
 	_lift_tag(standard_id, "Certified at OIRM")
 	if was_adjusted:
@@ -10284,11 +10299,20 @@ func valles_depth_problem(depth: int) -> String:
 	return valles_deep_problem() if depth >= VallesDepth.DEEP_DEPTH else ""
 
 
+## Fee, return day and net credits for the next core. Deep cores go first.
+func ice_core_quote() -> Array:
+	var today: int = GameClock.get_day_index()
+	var fee: int = ice_core_oirm_fee()
+	var back: int = next_audit_day(today) if drop_pod_present else today + oirm_courier_days()
+	var payout: int = DEEP_ICE_CORE_RETURN_CREDITS if deep_ice_cores_held > 0 else ICE_CORE_RETURN_CREDITS
+	return [fee, back, payout - fee]
+
+
 ## Host: sends one held ice core on the OIRM drop pod (or by courier when no pod is
 ## on the pad). `player_id` comes from the connection (FarmCommands), never the
 ## payload. Follows send_to_oirm's account gate, pod/courier timing and refusal lines.
 ## Returns { "ok", "reason", "return_day", "courier", "fee" }.
-func send_ice_core(player_id: String = "") -> Dictionary:
+func send_ice_core(quoted_fee: int, quoted_day: int, quoted_net: int, player_id: String = "") -> Dictionary:
 	if FarmCommands.guest:
 		return { "ok": false, "reason": "Only the host sends an ice core to OIRM." }
 	if _player(player_id) == MANAGER_ID:
@@ -10297,8 +10321,11 @@ func send_ice_core(player_id: String = "") -> Dictionary:
 		return { "ok": false, "reason": "No ice cores in the cold box." }
 	if not has_oirm_account() and not lab_gate_open("oirm_account"):
 		return { "ok": false, "reason": lab_gate_problem("oirm_account", "An OIRM account") }
+	var current: Array = ice_core_quote()
+	if [quoted_fee, quoted_day, quoted_net] != current:
+		return { "ok": false, "reason": "The ice core quote changed. Check the new price and return day." }
 	var courier: bool = not drop_pod_present
-	var fee: int = ice_core_oirm_fee()
+	var fee: int = current[0]
 	if credits < fee:
 		return { "ok": false, "reason": "OIRM charges %s CR; balance %s CR." % [SP811.integer(fee), SP811.integer(credits)] }
 	# A deep core goes first: it is the one worth the most on return.
@@ -10309,7 +10336,7 @@ func send_ice_core(player_id: String = "") -> Dictionary:
 		ice_cores_held -= 1
 	add_credits(-fee)
 	var today: int = GameClock.get_day_index()
-	var return_day: int = today + oirm_courier_days() if courier else next_audit_day(today)
+	var return_day: int = current[1]
 	oirm_trips.append({
 		"standard_id": "",
 		"sample_kind": DEEP_ICE_CORE_SAMPLE_KIND if deep else ICE_CORE_SAMPLE_KIND,
@@ -10554,13 +10581,7 @@ func traceability_chain(instrument_id: String) -> Dictionary:
 			return { "traceable": false, "text": "%s <- %s: SUSPECT, recalled day %d" % [name, cert["id"], suspect_units[instrument_id]] }
 		if _untraceable_since_cal.has(instrument_id):
 			return { "traceable": false, "text": "%s <- %s: adjusted since without a traceable standard" % [name, cert["id"]] }
-		var root: String = INTRINSIC_CHAIN_ROOT if intrinsic_standard else "OIRM"
-		if cert.has("reference_id"):
-			return { "traceable": true, "text": "%s <- %s (due day %d) <- %s (%s) <- %s" % [name, cert["id"], cert["due_day"],
-				instrument_name(cert["reference_id"]), cert["reference_certificate"], root] }
-		# A maker's certificate traces through the maker's own lab to OIRM.
-		var via: String = "" if str(cert.get("issuer", "OIRM")) == "OIRM" else " <- " + str(cert["issuer"])
-		return { "traceable": true, "text": "%s <- %s (due day %d)%s <- %s" % [name, cert["id"], cert["due_day"], via, root] }
+		return { "traceable": true, "text": "%s <- %s (due day %d)" % [name, cert["id"], cert["due_day"]] + _certificate_path(cert["id"]) }
 	var record: Dictionary = _last_traceable_record(instrument_id)
 	if record.is_empty():
 		return { "traceable": false, "text": "%s: no traceable calibration on record" % name }
@@ -10572,7 +10593,24 @@ func traceability_chain(instrument_id: String) -> Dictionary:
 		return { "traceable": false, "text": "%s: adjusted since without a traceable standard" % link }
 	if sensor.is_overdue(today):
 		return { "traceable": false, "text": "%s: %s" % [link, sensor.overdue_words(today)] }
-	return { "traceable": true, "text": link + " <- " + (INTRINSIC_CHAIN_ROOT if intrinsic_standard else "OIRM") }
+	return { "traceable": true, "text": link + _certificate_path(record.get("standard_certificate", "")) }
+
+
+## Follow the actual certificates, even if the reference has since been recertified.
+## Each parent was issued before its child, so one backward pass covers the chain.
+func _certificate_path(number: String) -> String:
+	var path: String = ""
+	for i: int in range(certificate_log.size() - 1, -1, -1):
+		var cert: Dictionary = certificate_log[i]
+		if cert["id"] != number:
+			continue
+		if not cert.has("reference_id"):
+			if cert.get("issuer", "OIRM") != "OIRM":
+				path += " <- " + str(cert["issuer"])
+			break
+		number = cert["reference_certificate"]
+		path += " <- %s (%s)" % [instrument_name(cert["reference_id"]), number]
+	return path + " <- " + (INTRINSIC_CHAIN_ROOT if intrinsic_standard else "OIRM")
 
 
 ## Whether a cal_log entry is whole enough to judge. A partial one is skipped,
@@ -10688,11 +10726,11 @@ func _wear_by_distance(instrument_id: String, meters: float) -> void:
 	var sensor: DriftingSensor = get_sensor(instrument_id)
 	var held: bool = not sensor.is_past_distance()
 	sensor.add_usage(meters)
-	if held and sensor.is_past_distance():
-		if not is_tagged(instrument_id):
+	if sensor.is_past_distance() and not is_tagged(instrument_id):
+		if held:
 			post_phone("LAB: %s, %s m since its last calibration. It is OVERDUE from here on." % [ # [PLACEHOLDER]
 				instrument_name(instrument_id), SP811.integer(roundi(sensor.distance_limit()))])
-		_note_exposure(false, GameClock.get_day_index())
+		_note_exposure(false, GameClock.get_day_index(), not held)
 
 
 ## Metres each driver has driven toward their next Driving XP (drive_distance's
@@ -17611,11 +17649,13 @@ func credibility_text() -> String:
 
 ## Settles the Drift Exposure tier. The host's alone: a guest is sent it. A robot's work at
 ## dawn waits for the morning's own step, so a round half done does not raise the tier.
-func _note_exposure(morning: bool, day: int) -> void:
+func _note_exposure(morning: bool, day: int, only_change: bool = false) -> void:
 	if FarmCommands.guest or _morning:
 		return
 	var target: int = DriftExposure.tier_for(DriftExposure.of(self, day, tagged_out())["pct"])
 	var next: Array[int] = DriftExposure.step(exposure_tier, exposure_calm_mornings, target, morning)
+	if only_change and next[0] == exposure_tier and next[1] == exposure_calm_mornings:
+		return
 	exposure_tier = next[0]
 	exposure_calm_mornings = next[1]
 	RecoveryChain.offer(self, day)
