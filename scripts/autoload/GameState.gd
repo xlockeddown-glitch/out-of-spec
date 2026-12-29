@@ -5838,8 +5838,6 @@ func talk_to_npc(npc_id: String, player_id: String = "") -> String:
 	var who: String = _player(player_id)
 	if who == MANAGER_ID:
 		return ""
-	if npc_id == Hullabaloo.BUNTING:
-		HullabalooCase.talk(self, npc_id, who)
 	if npc_id == "roz" and not bool(claim_state.met):
 		claim_state.met = true  # Finding her before the call counts too (slice 381).
 		claim_changed.emit()
@@ -14925,7 +14923,7 @@ func hullabaloo_quests() -> void:
 func hullabaloo_talk(speaker: String, player_id: String = "") -> String:
 	var who: String = _player(player_id)
 	var said: String = HullabalooCase.talk(self, speaker, who)
-	if speaker == Hullabaloo.BUNTING and not FarmCommands.guest and place_of(who) == Shuttle.HULLABALOO:
+	if speaker == Hullabaloo.BUNTING and said == HullabalooCase.line("bunting_landed"):
 		talk_to_npc(speaker, who)
 	return said
 

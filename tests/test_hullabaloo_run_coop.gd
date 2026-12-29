@@ -84,8 +84,10 @@ func test_a_guests_normal_talk_with_bunting_syncs() -> String:
 		_land_run(farm, [gid])
 		if not _run_same(guest):
 			return "The landing must sync."
-		for turn: int in 2:
-			var said: Variant = _ask(guest, &"talk_to_npc", [Hullabaloo.BUNTING])
-			if said != "" or farm.hullabaloo_stage != "met_bunting" or not _run_same(guest):
-				return "Talk %d: %s, stage %s" % [turn + 1, said, farm.hullabaloo_stage]
+		var said: Variant = _ask(guest, &"talk_to_npc", [Hullabaloo.BUNTING])
+		if said != "" or not farm.talked_today(Hullabaloo.BUNTING, gid) or farm.hullabaloo_stage != "landed" or not _run_same(guest):
+			return "The guest's daily hello should leave the welcome: %s" % said
+		said = _ask(guest, &"hullabaloo_talk", [Hullabaloo.BUNTING])
+		if said != HullabalooCase.line("bunting_landed") or farm.hullabaloo_stage != "met_bunting" or not _run_same(guest):
+			return "The welcome did not reach the guest: %s" % said
 		return "")

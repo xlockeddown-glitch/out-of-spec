@@ -168,9 +168,61 @@ func test_bunting_welcomes_the_first_caller_once() -> String:
 				return "Bunting did not open."
 			var shown: String = _conv_text(conv)
 			conv.free()
+			if not GameState.talked_today(Hullabaloo.BUNTING):
+				return "The welcome missed the daily hello."
 			if GameState.hullabaloo_stage != "met_bunting" or shown.count(welcome) != 1 - visit or "Otto" not in welcome:
 				return "Wrong welcome on visit %d: %s" % [visit + 1, shown]
 		return "")
+
+
+func test_bunting_refusals_close_the_talk_and_the_second_caller_can_try_again() -> String:
+	return await _kept(func() -> String:
+		var held_remote := FarmCommands.remote
+		var held_waiting := FarmCommands._waiting
+		var me: String = GameState.local_player_id
+		GameState._talked_on.erase(me)
+		GameState.hullabaloo_state = { "stage": "landed", "clock_done": false }
+		var notes: Array[String] = []
+		var hear := func(line: String) -> void: notes.append(line)
+		GameState.phone_message.connect(hear)
+		var problems: Array[String] = []
+		for why: String in [CurioCase.line("not_here"), FarmCommands.WAITING_TEXT, "Not connected to the host.",
+				FarmCommands.MAYBE_DONE_TEXT, HullabalooCase.line("not_ready")]:
+			# The host has left town, or the guest is still waiting for news from there.
+			FarmCommands.guest = why != CurioCase.line("not_here")
+			GameState.player_places[me] = [Shuttle.HULLABALOO if FarmCommands.guest else ZonePresence.FARM, 0]
+			FarmCommands._waiting = why == FarmCommands.WAITING_TEXT
+			FarmCommands.remote = func(_action: StringName, _args: Array) -> Variant: return await _host_wait
+			if why == "Not connected to the host.":
+				FarmCommands.remote = Callable()
+			notes.clear()
+			var conv := ConversationUI.new()
+			conv.npc_id = Hullabaloo.BUNTING
+			conv._character = NpcMoods.definition(conv.npc_id)
+			_tree().root.add_child(conv)
+			if why == HullabalooCase.line("not_ready"):
+				await _sync("met_bunting")  # A friend got there first.
+				_host_wait.emit(why)
+			elif why == FarmCommands.MAYBE_DONE_TEXT:
+				_host_wait.emit(null)
+			if notes != [why] or not conv._closing or conv._reply != "":
+				problems.append("Expected a phone message and a closed talk for '%s', got %s." % [why, notes])
+			conv.free()
+		notes.clear()
+		var asked: Array[StringName] = []
+		FarmCommands.remote = func(action: StringName, _args: Array) -> String:
+			asked.append(action)
+			return ""
+		ConversationUI.open_for(GameState, Hullabaloo.BUNTING)
+		var screen := _tree().get_first_node_in_group(ConversationUI.GROUP) as ConversationUI
+		if screen == null or screen._closing or screen._reply != "" or asked != [&"talk_to_npc"] or not notes.is_empty():
+			problems.append("After sync the second caller should get an ordinary hello: %s %s." % [asked, notes])
+		if screen != null:
+			screen.free()
+		GameState.phone_message.disconnect(hear)
+		FarmCommands.remote = held_remote
+		FarmCommands._waiting = held_waiting
+		return "\n".join(problems))
 
 
 func test_whole_line_through_hub_conversation_and_bench() -> String:

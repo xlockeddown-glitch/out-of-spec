@@ -230,7 +230,7 @@ func test_too_late_costs_nothing_and_tells_nothing() -> String:
 		return "")
 
 
-func test_buntings_normal_talk_advances_once() -> String:
+func test_buntings_daily_hello_leaves_the_welcome_for_the_story() -> String:
 	return _with(func(farm: GameStateScript) -> String:
 		var why: String = _land(farm)
 		if why != "":
@@ -238,11 +238,15 @@ func test_buntings_normal_talk_advances_once() -> String:
 		var xp: int = farm.skill_xp("relationships", FRIEND)
 		var friends: float = NpcMoods.bond(farm, Hullabaloo.BUNTING, FRIEND)["friendship"]
 		why = farm.talk_to_npc(Hullabaloo.BUNTING, FRIEND)
-		if why != "" or farm.hullabaloo_stage != "met_bunting":
-			return "A normal talk moves the story on: %s %s" % [why, farm.hullabaloo_stage]
+		if why != "" or farm.hullabaloo_stage != "landed":
+			return "A daily hello swallowed the welcome: %s %s" % [why, farm.hullabaloo_stage]
 		var once: Array = [farm.skill_xp("relationships", FRIEND), NpcMoods.bond(farm, Hullabaloo.BUNTING, FRIEND)["friendship"]]
 		if once[0] <= xp or once[1] <= friends:
 			return "The talk still gives XP and friendship: %s" % [once]
+		if farm.hullabaloo_talk(Hullabaloo.BUNTING, FRIEND) != HullabalooCase.line("bunting_landed"):
+			return "The first caller missed the welcome."
+		if farm.hullabaloo_talk(Hullabaloo.BUNTING, HOST) != HullabalooCase.line("not_ready") or farm.talked_today(Hullabaloo.BUNTING, HOST):
+			return "A second caller's refused welcome counted as a hello."
 		why = farm.talk_to_npc(Hullabaloo.BUNTING, FRIEND)
 		if why != "" or farm.hullabaloo_stage != "met_bunting" or once != [farm.skill_xp("relationships", FRIEND), NpcMoods.bond(farm, Hullabaloo.BUNTING, FRIEND)["friendship"]]:
 			return "A second talk the same day changes nothing."

@@ -403,6 +403,29 @@ func test_lin_asks_only_with_three_good_reeds_ripe_or_in_the_bin() -> String:
 		return "Yesterday's sale cannot fill today's ask." if QuestEngine.is_offered(gs, reeds, alone, HOST) else "")
 
 
+func test_lin_does_not_count_a_ripe_reed_with_corners() -> String:
+	var corners: Dictionary = DataManager.get_value(Glitches.TABLE, "corners")
+	var crop: String = corners.crop
+	# The shipped glitch targets Dust Turnips. Let the overdue probe affect reeds for this check.
+	corners.crop = "biscuit_reed"
+	var problem: String = _run(func(gs: GameStateScript) -> String:
+		gs.harvest_bin.pop_back()
+		gs.plantings[Vector3i.ZERO] = { "crop_id": "biscuit_reed", "days_grown": 99, "out_of_band_days": 0 }
+		var alone: Array[String] = [HOST]
+		if not QuestEngine.is_offered(gs, _shipped(LIN), alone, HOST):
+			return "Two in the bin and one ripe reed should count."
+		var probe: DriftingSensor = gs.get_sensor(gs.SOIL_PROBE_ID)
+		gs.owned_standards[probe.calibrated_by] = 0
+		gs.exposure_tier = 2
+		probe.cal_due_day = 1
+		GameClock.elapsed_days = float(probe.cal_interval_days)
+		if not Glitches.is_square(gs, Vector3i.ZERO, GameClock.get_day_index()):
+			return "Setup: the overdue probe should give the ripe reed corners."
+		return "Lin counted the square reed." if QuestEngine.is_offered(gs, _shipped(LIN), alone, HOST) else "")
+	corners.crop = crop
+	return problem
+
+
 func test_vance_needs_an_untaken_core_on_an_open_floor_for_a_returning_guest() -> String:
 	return _run(func(gs: GameStateScript) -> String:
 		var guest: String = "player_2"

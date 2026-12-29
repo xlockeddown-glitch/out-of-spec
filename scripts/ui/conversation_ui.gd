@@ -388,8 +388,12 @@ func _refocus() -> void:
 	(_close_button if _left_dome or _busy else _safe_stop()).grab_focus()
 
 
+func _bunting_welcome_due() -> bool:
+	return npc_id == Hullabaloo.BUNTING and GameState.hullabaloo_stage == "landed"
+
+
 func _begin_talk() -> void:
-	if not GameState.talked_today(npc_id, GameState.local_player_id):
+	if _bunting_welcome_due() or not GameState.talked_today(npc_id, GameState.local_player_id):
 		_busy = true
 		_refresh()
 		# The bay or shop may already be recording its daily greeting.
@@ -398,12 +402,15 @@ func _begin_talk() -> void:
 			if _closing or not is_inside_tree():
 				return
 		var problem: String = ""
-		if not GameState.talked_today(npc_id, GameState.local_player_id):
-			if npc_id == Hullabaloo.BUNTING and GameState.hullabaloo_stage == "landed":
-				# This command also records the daily hello and returns the welcome to this player.
-				_reply = await _ask_hullabaloo(npc_id)
+		if _bunting_welcome_due():
+			# Only the welcome is speech. Another player may have got there first.
+			var said: String = await _ask_hullabaloo(npc_id)
+			if said == HullabalooCase.line("bunting_landed"):
+				_reply = said
 			else:
-				problem = await FarmCommands.request(&"talk_to_npc", [npc_id])
+				problem = said
+		elif not GameState.talked_today(npc_id, GameState.local_player_id):
+			problem = await FarmCommands.request(&"talk_to_npc", [npc_id])
 		if _closing or not is_inside_tree():
 			return
 		_busy = false
@@ -842,7 +849,7 @@ func _draw_talk(offer: Dictionary, gifts: Array[Dictionary], mood: Dictionary, w
 	if _offered_open and GameState.pucker_stage == "q7":
 		return
 	var hullabaloo_conv: Dictionary = HullabalooCase.conversation(GameState.hullabaloo_state)
-	if hullabaloo_conv.get("speaker", "") == npc_id:
+	if hullabaloo_conv.get("speaker", "") == npc_id and not _bunting_welcome_due():
 		_add_action(HullabalooCase.line("ask_" + HullabalooCase.stage(GameState.hullabaloo_state)), _ask_hullabaloo.bind(npc_id), str(hullabaloo_conv["text"]))
 	if npc_id == Hullabaloo.PRU and KnobCase.open(GameState) and GameState.knob_stage == "":
 		_add_action(KnobCase.line("ask"), KnobCase.ask_start, KnobCase.line("asked"))
