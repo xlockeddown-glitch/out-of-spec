@@ -566,44 +566,13 @@ static func _long_room(root: Node3D, shapes: Shapes, w: float, d: float, tall: f
 
 # --- The three old floors -------------------------------------------------------------
 
-## The bare floor and its back wall, like room(). "Close" holds what shows only while
-## you look into the house: its side walls, which would hide it from the dome, and a light.
+## The side walls and front light show only in the close view.
 static func _old_floor(floor_id: String, cells: Vector2i, cell_m: float, tall: float) -> Node3D:
 	var root := Node3D.new()
-	var shapes := Shapes.new()
-	var w: float = cells.x * cell_m
-	var d: float = cells.y * cell_m
-	var tones: Array = { "ground": [Color("#8E6340"), Color("#825937")], "loft": [Color("#A5845D"), Color("#997852")],
-		"storey": [Color("#6F5F66"), Color("#65565D")] }[floor_id]
-	shapes.box(Vector3(w * 0.5, -0.07, d * 0.5), Vector3(w, 0.1, d), WOOD_DARK)
-	for x: int in cells.x:
-		for y: int in cells.y:
-			shapes.box(Vector3((x + 0.5) * cell_m, -0.01, (y + 0.5) * cell_m), Vector3(cell_m - 0.02, 0.02, cell_m - 0.02), tones[(x + y) % 2])
-	var wall: Color = { "ground": Color("#D8C4A0"), "loft": WOOD_PALE, "storey": Color("#A9A3B4") }[floor_id]
-	shapes.box(Vector3(w * 0.5, tall * 0.5 - 0.06, -0.07), Vector3(w, tall - 0.12, 0.1), wall)
-	match floor_id:
-		"ground":  # Low panels under plaster.
-			shapes.box(Vector3(w * 0.5, 0.28, -0.01), Vector3(w, 0.56, 0.04), WOOD)
-			shapes.box(Vector3(w * 0.5, 0.58, 0.0), Vector3(w, 0.05, 0.07), WOOD_DARK)
-			for post: int in cells.x + 1:
-				shapes.box(Vector3(clampf(post * cell_m, 0.025, w - 0.025), 0.28, 0.012), Vector3(0.05, 0.54, 0.03), WOOD_DARK)
-		"loft":  # Boards, and the roof's beams.
-			for board: int in cells.x * 2 + 1:
-				shapes.box(Vector3(clampf(board * cell_m * 0.5, 0.01, w - 0.01), tall * 0.5, -0.018), Vector3(0.02, tall - 0.16, 0.01), WOOD)
-			for beam: int in 3:
-				shapes.box(Vector3(w * (beam + 0.5) / 3.0, tall - 0.2, 0.0), Vector3(0.12, 0.24, 0.08), WOOD_DARK)
-		"storey":  # Paint, with a pale rail.
-			shapes.box(Vector3(w * 0.5, 0.42, -0.012), Vector3(w, 0.84, 0.02), Color("#7F7890"))
-			shapes.box(Vector3(w * 0.5, 0.85, 0.0), Vector3(w, 0.05, 0.05), CREAM)
-	shapes.box(Vector3(w * 0.5, 0.05, 0.0), Vector3(w, 0.1, 0.06), WOOD_DARK)
-	shapes.box(Vector3(w * 0.5, tall - 0.14, 0.0), Vector3(w, 0.09, 0.08), WOOD_DARK)
-	shapes.draw(root)
 	var close := Node3D.new()
 	close.name = "Close"
-	var sides := Shapes.new()
-	for x: float in [-0.06, w + 0.06]:
-		sides.box(Vector3(x, tall * 0.5 - 0.06, d * 0.5 - 0.06), Vector3(0.12, tall - 0.12, d + 0.12), WOOD_DARK)
-	sides.draw(close)
-	light(close, Vector3(w * 0.5, tall * 0.7, d + 2.5), 0.7, w + 4.0, Color("#FFEEDD"))
+	close.hide()
 	root.add_child(close)
+	HouseRoomArt.draw(root, close, floor_id, cells, cell_m, tall)
+	light(close, Vector3(cells.x * cell_m * 0.5, tall * 0.7, cells.y * cell_m + 2.5), 0.7, cells.x * cell_m + 4.0, Color("#FFEEDD"))
 	return root
