@@ -91,7 +91,7 @@ class UplinkCommand:
 	## Planting offset (set point steps) at the same press.
 	var offset_steps: int
 	var shown_cost: int
-	## The soil under the rover or the dig in front when the key was pressed.
+	## The soil under the rover or the dig or fill in front when the key was pressed.
 	var cell: Vector2i = Vector2i.MAX
 	var had_crop: bool = false
 	## Where the rover stood, so a small drift keeps the dig and a large one cancels it.
@@ -493,6 +493,8 @@ func _make_command(command: Command, seed_id: String = "", offset_steps: int = 0
 		# with one in flight the outline keeps showing that one until it lands.
 		sent.cell = dig_cell()
 		sent.origin = global_position
+	elif command == Command.FILL:
+		sent.cell = dig_target()
 	return sent
 
 
@@ -634,7 +636,7 @@ func _execute(cmd: UplinkCommand) -> void:
 		Command.DIG:
 			_change_ground(true, cmd.cell)
 		Command.FILL:
-			_change_ground(false)
+			_change_ground(false, cmd.cell)
 
 
 # --- Steering glitch --------------------------------------------------------
@@ -893,12 +895,10 @@ func dig_cell() -> Vector2i:
 	return Terrain.cell_at(Vector2(at.x, at.z))
 
 
-## The cell a dig acts on, and so the cell the outline lights: the one a dig in
-## flight was pressed for, else the one in front now. The command and the outline
-## both ask here.
+## The outline lights the first dig or fill in flight, else the cell in front now.
 func dig_target() -> Vector2i:
 	for cmd: UplinkCommand in _commands:
-		if cmd.command == Command.DIG:
+		if cmd.command in [Command.DIG, Command.FILL]:
 			return cmd.cell
 	return dig_cell()
 
@@ -944,7 +944,10 @@ func _change_ground(deeper: bool, pressed: Vector2i = Vector2i.MAX) -> void:
 	if (absf(_speed_mps) > dig_drift_speed_mps) if deeper else not is_stopped():
 		rejected.emit(STOP_FIRST)
 		return
-	var target: Vector2i = pressed if deeper and pressed != Vector2i.MAX else dig_cell()
+	var target: Vector2i = pressed if pressed != Vector2i.MAX else dig_cell()
+	if not deeper and target != dig_cell():
+		rejected.emit("The fill spot changed.")
+		return
 	var cell := Vector3i(target.x, 0, target.y)
 	var problem: String
 	if deeper:
@@ -1248,6 +1251,8 @@ func _apply_upgrades() -> void:
 	if GameState.has_wide_treads and slot and slot.has_model() and slot.model_path != wide_tread_model_path:
 		slot.swap_model(wide_tread_model_path)
 		_paint(_finish, true)
+		if is_instance_valid(_trim_node):
+			_trim_node.show()
 		_refresh_badge()
 		_place_cargo()
 	for child: Node in visual.get_children():

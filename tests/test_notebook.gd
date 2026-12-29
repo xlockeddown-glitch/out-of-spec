@@ -208,6 +208,23 @@ func test_a_find_stays_found() -> String:
 		return "" if _row(Notebook.ANIMALS, "dome_hen")["found"] else "Hens fed once are known, even when they forget the player.")
 
 
+func test_feeding_before_training_stays_in_the_notebook() -> String:
+	return await _on_a_new_farm(func() -> String:
+		GameState.feed_bin["husk_flakes"] = 2
+		for id: String in ["dome_goat", "dome_rabbit"]:
+			if _row(Notebook.ANIMALS, id).found or GameState.feed_animals(id, ME) != "":
+				return "Expected to feed a new group: " + id
+		for day: int in range(2, 10):
+			GameState._step_animals_dawn(day)
+		var problem := GameState.farm_from_dict(GameState.farm_to_dict())
+		if problem != "":
+			return problem
+		for id: String in ["dome_goat", "dome_rabbit"]:
+			if GameState.animal_trust(id) != 0 or not _row(Notebook.ANIMALS, id).found:
+				return "The notebook lost a group fed at Taming 1: " + id
+		return "")
+
+
 ## Every item kind the game can put in walk_collectibles: caches, log rewards, deposits, trays, trades.
 func _collectible_ids() -> Array[String]:
 	var ids: Dictionary = {}

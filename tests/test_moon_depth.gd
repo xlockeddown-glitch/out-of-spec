@@ -295,6 +295,23 @@ func test_the_dose_falls_with_depth_and_the_moon_has_cold() -> String:
 	)
 
 
+func test_a_slide_waits_when_the_clock_would_stop_at_dawn() -> String:
+	return _with_moon(func(farm: GameStateScript, commands: Node) -> String:
+		GameClock.elapsed_days = 7.0 - 1.0 / 1440.0
+		_arrive(farm)
+		if _descend(farm, commands, 1) != "":
+			return "The hatch must lead to depth 1."
+		var slick := ZoneDepth.find_id(MoonDepth.SLICK_FIND, 1)
+		var before := GameClock.elapsed_days
+		var held := GameClock.morning_waits
+		GameClock.morning_waits = true
+		var reply: String = commands.execute(HOST, &"take_moon_find", [slick, GameClock.get_day_index()])
+		GameClock.morning_waits = held
+		if reply != farm.NO_TIME_TONIGHT or GameClock.elapsed_days != before or not farm.moon_finds_taken.is_empty():
+			return "A held morning cannot pay for a slide: " + reply
+		return "")
+
+
 func test_cleats_stop_the_slide_on_slick_ice() -> String:
 	if not MoonDepth.slides(true, false) or MoonDepth.slides(true, true) or MoonDepth.slides(false, false):
 		return "Only slick ice without cleats slides."

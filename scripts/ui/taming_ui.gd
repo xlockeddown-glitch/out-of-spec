@@ -6,6 +6,7 @@ const TITLES: Dictionary = {"hen": "Sit still", "rabbit": "The slow hand", "goat
 const LOST: String = "No reply from the host. Check your pets."
 
 const WARNING_S: float = 2.4
+const WARNING_TEXT: String = "Once the first cue starts, leaving costs the fee and today's try."
 
 var _center: CenterContainer
 var _panel: PanelContainer
@@ -115,7 +116,7 @@ func start(species: String, activity: String) -> void:
 		return
 	_title.text = TITLES[reply.style]
 	if activity == "tame" and mode != MinigameSettings.Mode.OFF:
-		_hint.text = "Leaving now ends today's try"
+		_hint.text = WARNING_TEXT
 		_warning = WARNING_S
 	_bar = TamingBar.new(reply.style, mode, reply.rich)
 	# The stick may have moved to CLOSE during the wait.

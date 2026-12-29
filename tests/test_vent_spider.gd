@@ -413,12 +413,40 @@ func test_a_blast_on_a_wrapped_pack_says_so() -> String:
 func test_her_first_spool_says_what_it_is_for() -> String:
 	return _run(func(farm: GameStateScript) -> String:
 		farm.catch_species(SPIDER)
+		farm._tick_enclosures(farm.tank_molt_days(SPIDER) + 0.0001)
+		if not farm.collect_enclosure_spool(SPIDER, HOST, false, true) or farm.phone_log.has(VentSpider.WORDS["resin"]):
+			return "A damaged spool cannot wrap the pack."
 		for wrapped: bool in [false, true]:
 			farm.pack_wrapped = wrapped
 			farm.phone_log.clear()
 			farm._tick_enclosures(farm.tank_molt_days(SPIDER) + 0.0001)
 			if not farm.collect_enclosure_spool(SPIDER) or farm.phone_log.has(VentSpider.WORDS["resin"]) == wrapped:
 				return "Wrapped %s: %s" % [wrapped, farm.phone_log]
+		return "")
+
+
+func test_a_new_trip_never_suggests_parking_in_the_tubes() -> String:
+	return _run(func(farm: GameStateScript) -> String:
+		farm.rover_zone = ""
+		farm.player_places = {HOST: [ZonePresence.DOME, 0]}
+		farm.zones_unlocked.append(ZONE)
+		GameClock.elapsed_days = 0.25
+		farm.catch_species(SPIDER)
+		farm._tick_enclosures(farm.tank_molt_days(SPIDER) + 0.0001)
+		if not farm.collect_enclosure_spool(SPIDER) or farm.phone_log.has(VentSpider.WORDS["resin"]):
+			return "The first spool at home should not suggest parking underground."
+		var walkers := preload("res://scripts/autoload/CoopWalkers.gd").new()
+		walkers.farm = farm
+		walkers.session = CoopSession
+		farm.walkers_node = walkers
+		var trip := farm.fast_travel(ZONE, HOST)
+		farm.walkers_node = null
+		walkers.free()
+		if trip != "" or not farm.trip_on_foot:
+			return "Expected a new trip on foot: " + trip
+		farm._tick_enclosures(farm.tank_molt_days(SPIDER) + 0.0001)
+		if not farm.collect_enclosure_spool(SPIDER) or farm.phone_log.has(VentSpider.WORDS["resin"]):
+			return "A trip on foot has no rover to park."
 		return "")
 
 

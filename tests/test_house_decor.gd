@@ -434,6 +434,26 @@ func test_legacy_and_duplicate_trophies_do_not_create_fish() -> String:
 	return "\n".join(problems)
 
 
+func test_a_forgotten_guests_trophy_goes_to_the_host() -> String:
+	var gs: GameStateScript = _state()
+	var problems: Array[String] = []
+	gs.guest_ids["visitor"] = OTHER
+	_level(gs, "decorating", 20, OTHER)
+	gs.decor_found["decor_trophy_mount"] = 1
+	var fish_id := _catch(gs, "tilapia", OTHER)
+	_expect(problems, gs.mount_trophy(fish_id, "decor_trophy_mount", Vector3i.ZERO, 0, OTHER), "")
+	_expect(problems, gs.remove_decor(Vector3i.ZERO, ME), "")
+	_expect(problems, Fishing.basket_count(gs, OTHER), 1)
+	_expect(problems, gs.mount_trophy(fish_id, "decor_trophy_mount", Vector3i.ZERO, 0, OTHER), "")
+	gs._forget_a_guest([ME])
+	_expect(problems, gs.guest_ids.is_empty(), true)
+	_expect(problems, gs.remove_decor(Vector3i.ZERO, ME), "")
+	_expect(problems, gs.fish_bags.has(OTHER), false)
+	_expect(problems, Fishing.take_fish(gs, ME, fish_id).get("species"), "tilapia")
+	_done(gs)
+	return "\n".join(problems)
+
+
 func test_full_bag_takes_trophy_back() -> String:
 	var gs: GameStateScript = _state()
 	var problems: Array[String] = []

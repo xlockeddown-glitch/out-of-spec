@@ -573,7 +573,7 @@ func test_cues_fit_and_follow_the_window() -> String:
 			for style: String in ["hen", "goat", "rabbit", "cobalt_sentinel", "play", "rare"]:
 				page._bar = TamingBar.new(style, 0, true)
 				page._title.text = TamingUI.TITLES[style]
-				var longest: String = "Leaving now ends today's try"
+				var longest: String = TamingUI.WARNING_TEXT
 				while not page._bar.finished:
 					page._bar.step(0.1, false)
 					if not page._bar.finished and page._cue().length() > longest.length():
@@ -909,9 +909,12 @@ func test_the_round_takes_focus_back_from_close() -> String:
 		var moved: bool = page._back.has_focus()
 		reply_ready.emit()
 		var good: bool = moved and page._bar != null and page._track.has_focus()
+		var warning: String = page._hint.text
 		page.close()
 		FarmCommands.remote = saved
 		MinigameSettings.set_mode(mode)
+		if not warning.contains("first cue") or not warning.contains("fee") or not warning.contains("today's try"):
+			return "The warning must say when leaving costs the fee and try: " + warning
 		return "" if good else "CLOSE kept the focus when the round began.")
 
 

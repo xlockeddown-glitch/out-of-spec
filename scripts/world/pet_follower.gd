@@ -6,6 +6,7 @@ const Paws := preload("res://scripts/world/soft_paws.gd")
 
 # [PLACEHOLDER] Follow distance, snap distance, motion and bubble appearance.
 const FOLLOW_OFFSET := Vector3(0.55, 0.0, 0.95)
+const ROVER_OFFSET := Vector3(0.95, 0.0, 2.1)
 const SNAP_DISTANCE := 7.0
 const FOLLOW_RATE := 7.0
 const SPEECH_INTERVAL := Vector2(15.0, 27.0)
@@ -145,7 +146,8 @@ func follow(target: Node3D, area: WalkArea, delta: float, player: String = "") -
 			_tail.hide()
 		if _ball != null:
 			_ball.hide()
-	var offset := FOLLOW_OFFSET.rotated(Vector3.UP, target.global_rotation.y)
+	var behind := ROVER_OFFSET if target is RoverController else FOLLOW_OFFSET
+	var offset := behind.rotated(Vector3.UP, target.global_rotation.y)
 	var at := target.global_position + offset
 	if area != null:
 		var target_cell := area.world_to_cell(target.global_position)

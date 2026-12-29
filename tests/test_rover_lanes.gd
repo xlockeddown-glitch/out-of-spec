@@ -134,6 +134,52 @@ func test_the_hulls_hold_every_solid_in_the_scene() -> String:
 	return ""
 
 
+func test_a_wall_across_the_approach_stops_the_route() -> String:
+	var farm := preload("res://scripts/autoload/GameState.gd").new()
+	farm.build_registry()
+	farm.set_world_seed(7)
+	var guest := FarmCommands.guest
+	var clock := GameClock.elapsed_days
+	FarmCommands.guest = false
+	GameClock.elapsed_days = 0.25
+	var rid := GameState.ROVER
+	var start := Transform3D(Basis.IDENTITY, Vector3(-38.0, 0.05, -66.0))
+	farm.park_rover(rid, start)
+	var problem := farm.set_rover_route(rid, ["relay_dish", "crop_fields"], GameState.HOST_PLAYER_ID)
+	if problem == "":
+		# A single step would land beyond the wall. Only the side of the tractor hits it.
+		var cell := Vector2i(-22, -33)
+		farm.stone_pieces[cell] = StonePieces.WALL
+		farm.step_autopilot(2.0)
+		if farm.parked_rover_transform(rid) != start or not farm.rover_routes.has(rid) or farm.rover_charge(rid) != 1.0:
+			problem = "The tractor should wait at the wall without using power."
+		farm.step_autopilot(farm.ROUTE_WAIT_S - 2.0)
+		if farm.rover_routes.has(rid) or farm.parked_rover_transform(rid) != start:
+			problem = "A wall left in place should stop the route."
+		farm.stone_pieces[cell] = StonePieces.CHANNEL
+		farm.stone_pieces[cell + Vector2i.LEFT] = StonePieces.PAD
+		if farm.set_rover_route(rid, ["relay_dish", "crop_fields"], GameState.HOST_PLAYER_ID) != "":
+			problem = "Could not restart the route."
+		farm.step_autopilot(2.0)
+		if not is_equal_approx(farm.parked_rover_transform(rid).origin.x, -46.0):
+			problem = "A channel and pad should let the tractor through."
+	farm.free()
+	GameClock.elapsed_days = clock
+	FarmCommands.guest = guest
+	return problem
+
+
+func test_a_diagonal_step_checks_the_treads_but_leaves_room_beside_them() -> String:
+	var walls: Dictionary[Vector2i, int] = {Vector2i(2, 4): StonePieces.WALL}
+	var goal := Vector2(10, 10)
+	if RoverAutopilot.crosses_wall(Vector2.ZERO, goal, walls):
+		return "The wall is beside the diagonal run."
+	walls[Vector2i(2, 3)] = StonePieces.WALL
+	if not RoverAutopilot.crosses_wall(Vector2.ZERO, goal, walls):
+		return "The tread would clip the wall corner."
+	return ""
+
+
 func test_every_stop_to_every_other() -> String:
 	var ids: Array[String] = RoverAutopilot.stop_ids()
 	for delta_s: float in [1.0 / 60.0, 0.25, 6.0]:

@@ -526,6 +526,23 @@ func _dug(farm: WildAnimals) -> String:
 	return ""
 
 
+func test_a_goat_settles_behind_the_tractor() -> String:
+	return _on_farm(func(_farm: WildAnimals) -> String:
+		return _with_pet("goat", func(pet: PetFollower, target: Node3D) -> String:
+			pet.follow(target, null, 0.0)
+			if not _flat(pet).is_equal_approx(Vector2(0.55, 0.95)):
+				return "The goat should stay close on foot."
+			var rover := RoverController.new()
+			rover.keep_parked_on_exit = true
+			target.add_child(rover)
+			rover.rotation.y = PI * 0.25
+			for frame: int in 120:
+				pet.follow(rover, null, 1.0 / 60)
+			if rover.to_local(pet.global_position).z < Terrain.ROVER_HALF_LENGTH_M + 0.5:
+				return "The goat settled against the tractor."
+			return ""))
+
+
 func test_followers_keep_up_nose_first() -> String:
 	return _on_farm(func(_farm: WildAnimals) -> String:
 		for kind: String in KINDS:

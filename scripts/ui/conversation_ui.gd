@@ -244,6 +244,8 @@ func _where() -> String:
 			return WalkArea.get_area(place.area).title
 	if npc_id in Hullabaloo.PEOPLE:
 		return ZonePresence.label(Shuttle.HULLABALOO)
+	if npc_id == "lin" and BurrowVisits.lin(GameState) != "":
+		return WalkArea.get_area(BurrowEnd.ID).title
 	if NpcRounds.has(npc_id):
 		return ZonePresence.label(GameState.npc_pose(npc_id).get("zone", ZonePresence.FARM))
 	return {"tibby": "The Maybe", "roz": "Roz's claim", "rill": "Pump house",
