@@ -163,6 +163,7 @@ var _hint_age: float = 0.0
 var _hint_dirty: bool = true
 const CaveMeeting: GDScript = preload("res://scripts/world/cave_meeting_view.gd")
 var cave_meeting: CaveMeeting
+var marbles: DripMarblesView
 ## Day index deposits were last refreshed for. Set before the first refresh so the
 ## first guest_time_shown (guests never get day_started) does not refresh twice.
 var _deposit_day: int = -1
@@ -267,6 +268,9 @@ func _ready() -> void:
 	if area.id in HandMining.NODES or Meetings.has_room(area.id):
 		cave_meeting = CaveMeeting.new()
 		add_child(cave_meeting)
+	if area.id in DripMarbles.AREAS:
+		marbles = DripMarblesView.new()
+		add_child(marbles)
 	var greens: int = _green_nodes().size()
 	if not cache_nodes.is_empty() or _cupboard != null or greens > 0:
 		_glints = PickupGlint.new(cache_nodes.size() + 1 + greens, _show_pickups)
@@ -359,6 +363,8 @@ func _on_deposit_day(day: int) -> void:
 	# Empty rooms sleep until the host or the guest clock shows another day.
 	if cave_meeting != null and cave_meeting.meeting.is_empty():
 		cave_meeting.layout()
+	if marbles != null:
+		marbles.layout()
 	_deposit_day = day
 	_refresh_deposits()
 
@@ -372,6 +378,8 @@ func _on_guest_time_for_deposits() -> void:
 func _on_walk_areas_changed(changed_id: String) -> void:
 	if changed_id == area.id and is_inside_tree():
 		refresh()
+		if marbles != null:
+			marbles.layout()
 
 
 func _refresh_deposits() -> void:
@@ -824,6 +832,8 @@ func nearest_target() -> Dictionary:
 		var meeting: Dictionary = cave_meeting.target() if cave_meeting != null and cave_meeting.is_processing() else {}
 		if nearby_pool == "" and meeting.is_empty() and echo_near() and not RoverController.input_blocked and not PlaytestNotes.is_typing():
 			return {"call": _shout, "hint": "[%s] Shout into the hole" % Controls.prompt(&"interact")}
+		if nearby_pool == "" and meeting.is_empty() and marbles != null:
+			return marbles.target()
 		if nearby_pool == "" or not meeting.is_empty():
 			return meeting
 		best = nearby_pool
