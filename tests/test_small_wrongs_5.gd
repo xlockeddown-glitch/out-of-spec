@@ -89,7 +89,7 @@ func test_a_record_keeps_the_name_of_a_friend_who_left() -> String:
 # --- 8: the walk-in zones, once a day for the host ---------------------------------------------
 
 func test_the_host_is_paid_for_a_level_and_for_map_cells_once_a_day_per_place() -> String:
-	var farm := GameStateScript.new()
+	var farm: Node = GameStateScript.new()
 	var first: Array[String] = WalkAreaXp.host_level(OlympusCrawl.ID, 1, 5, farm)
 	var again: Array[String] = WalkAreaXp.host_level(OlympusCrawl.ID, 1, 5, farm)
 	var deeper: Array[String] = WalkAreaXp.host_level(OlympusCrawl.ID, 2, 5, farm)
