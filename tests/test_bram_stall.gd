@@ -494,3 +494,34 @@ func check_layout(ui: OfferSheet) -> String:
 	root.size = old_window
 	root.content_scale_size = old_size
 	return error
+
+
+func test_walking_to_bram_keeps_a_round_helper_without_a_tractor() -> String:
+	var setup := preload("res://tests/test_minigame_helper.gd").new()
+	var env: Dictionary = setup._env(["player_1", "player_2"] as Array[String])
+	var farm: Node = env.gs
+	var commands: Node = env.commands
+	var walkers: Node = env.walkers
+	farm.walkers_node = walkers
+	farm.rovers_node = env.rovers
+	var who := "player_1"
+	var friend := "player_2"
+	var bay := BramBay.pose().origin
+	for player: String in [who, friend]:
+		farm.player_places[player] = [ZonePresence.FARM, 0]
+		farm.park_rover(farm.ensure_player_rover(player), Transform3D.IDENTITY)
+	walkers.stand(who, bay)
+	walkers.stand(friend, bay + Vector3.RIGHT)
+	var start: Dictionary = commands.execute(who, &"start_minigame", [CoopWatch.BRAM_BAY, friend])
+	var kept: String = commands._take_round_helper(who, CoopWatch.BRAM_BAY)
+	var service: String = commands.execute(who, &"service_wheels", [])
+	walkers.stand(who, bay + Vector3.RIGHT * 20.0)
+	var far: Dictionary = commands.execute(who, &"start_minigame", [CoopWatch.BRAM_BAY, friend])
+	setup._free_env(env)
+	if not start.get("ok", false) or start.get("helper") != friend or kept != friend:
+		return "Bram lost the helper for a round on foot: %s." % [start]
+	if service != GameState.BRAM_PARK:
+		return "Service without the tractor must ask for it, got '%s'." % service
+	if not far.get("refused", false) or far.get("reason", "") == "":
+		return "A walker 20 m away started a round at Bram's bay."
+	return ""

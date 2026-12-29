@@ -408,7 +408,7 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		if _walkers().spot(pose).distance_to(area.cell_to_world(cell)) > WalkAreaScene.REACH_M + slack:
 			return "Too far."
 	var starts_at_rover: bool = reason == "" and action == &"start_minigame" and (arguments[0] == CoopWatch.ROVER or (
-		arguments[0] == CoopWatch.BRAM_BAY and _farm().fuel_at_bram_bay(player_id) and _farm().bram_rover_parked(player_id)))
+		arguments[0] == CoopWatch.BRAM_BAY and _farm().fuel_at_bram_bay(player_id)))
 	# The farm's dome door takes a walker standing at it; use_airlock checks the reach itself.
 	var at_dome_door: bool = action == &"use_airlock" and arguments.size() > 0 and arguments[0] == ZonePresence.DOME \
 			and _farm().place_of(player_id) == ZonePresence.FARM and _walkers().is_out_on_farm(player_id)
