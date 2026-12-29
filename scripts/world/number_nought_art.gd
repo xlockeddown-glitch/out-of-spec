@@ -134,10 +134,13 @@ func dress_walls(shelf: Vector3) -> void:
 		_crate(Vector3(x, 0, -8))
 	frame = pose(shelf)
 	for i: int in 8:
-		var back := Vector3(-3.66 + 0.76 * i, 1.375, -0.429)
-		_board(Vector3(0.751, 2.274, 0.055), back, OAK if i & 1 else OAK.darkened(0.1), 0.023)
-	_straining_bag(Vector3(-3.47, 2.34, 0.404))
-	_herbs(Vector3(1.355, 2.34, 0.404))
+		var back := Vector3(-3.66 + 0.76 * i, 1.514, -0.429)
+		_board(Vector3(0.751, 2.552, 0.055), back, OAK if i & 1 else OAK.darkened(0.1), 0.023)
+	# The view over the shelf click rises from y = 2 at z = -8.8. At the front
+	# edge of the beam it reaches 2.666 m. Hang both bundles left of that view.
+	_board(Vector3(6.21, 0.219, 0.818), Vector3(-1, 2.82, -0.013), SAGE, 0.109)
+	_straining_bag(Vector3(-3.47, 2.81, 0.404))
+	_herbs(Vector3(-1.9, 2.81, 0.404))
 
 
 func _arch(center: float, span: float, rise: float) -> void:
@@ -209,15 +212,17 @@ func rack(at: Vector3) -> void:
 	frame = pose(at)
 	var posts: Array[float] = [-3.91, 0.0, 1.91]
 	for x: float in posts:
-		_board(Vector3(0.196, 2.683, 0.701), Vector3(x, 1.306, -0.037), GRAIN, 0.084)
-		_board(Vector3(0.31, 0.168, 0.789), Vector3(x, 2.514, -0.054), WORN, 0.091)
+		# The middle support stops under the upper shelf, clear of the opening.
+		var top: float = 1.32 if x == 0.0 else 2.65
+		_board(Vector3(0.196, top + 0.04, 0.701), Vector3(x, (top - 0.04) * 0.5, -0.037), GRAIN, 0.084)
+		if x != 0.0:
+			_board(Vector3(0.31, 0.168, 0.789), Vector3(x, 2.66, -0.054), WORN, 0.091)
 	for row: int in 2:
 		var level: float = row + 0.268
 		_board(Vector3(6.188, 0.16, 0.83), Vector3(-1, level, 0), GRAIN, 0.092)
 		_board(Vector3(6.112, 0.081, 0.073), Vector3(-1, level - 0.014, 0.414), BARK, 0.03)
 		for x: float in posts:
 			ball(Vector3(0.107, 0.107, 0.041), BRASS, Vector3(x, level, 0.437), Vector3.ZERO, 8)
-	_board(Vector3(6.21, 0.219, 0.818), Vector3(-1, 2.349, -0.013), SAGE, 0.109)
 	# One heavy wheel left intact. Leave the other cubbies visibly empty.
 	_wheel(Vector3(-3.5, 0.69, 0), 2)
 	_wheel(Vector3(-1.9, 0.69, 0), 0)
@@ -308,12 +313,20 @@ func hoist(at: Vector3) -> void:
 			GRAIN if i & 1 else OAK, 0.094)
 	for s: int in [-1, 1]:
 		_board(Vector3(3.946, 0.226, 0.219), Vector3(0, 0.21, s * 1.851), BARK, 0.089)
-		# Two chocks keep the sloshing barrel from rolling into the hoist.
-		_board(Vector3(2.672, 0.354, 0.413), Vector3(0, 0.264, s * 0.653), WORN, 0.106)
 		for x: int in [-1, 1]:
 			ball(Vector3(0.188, 0.09, 0.188), BRASS, Vector3(x * 1.74, 0.318, s * 1.851), Vector3.ZERO, 8)
 	_barrel()
 	_winch()
+	hoist_trim(at)
+
+
+func hoist_trim(at: Vector3) -> void:
+	frame = pose(at)
+	# Two chocks keep the sloshing barrel from rolling into the hoist.
+	for s: int in [-1, 1]:
+		_board(Vector3(2.672, 0.354, 0.413), Vector3(0, 0.264, s * 0.653), WORN, 0.106)
+	# Brace the beam from above to leave the hoist exit in view.
+	rod(Vector3(-1.753, 3.103, 0.945), Vector3(-2.7, 2.918, 0.945), 0.075, OAK)
 
 
 func _barrel() -> void:
@@ -355,7 +368,6 @@ func _winch() -> void:
 		Vector2(0.129, 2.687), Vector2(0.173, 2.954), Vector2(0.142, 3.047), Vector2(0, 3.059)],
 		[BARK, IRON, BRASS, OAK, BARK, BRASS, WORN], Vector3(-1.78, 0.096, 1), Vector3.ZERO, 10)
 	rod(Vector3(-3.447, 2.8, 1), Vector3(-1.45, 2.8, 1), 0.143, GRAIN, 10)
-	rod(Vector3(-1.753, 2.135, 1), Vector3(-2.421, 2.813, 1), 0.088, OAK)
 	lathe([Vector2.ZERO, Vector2(0.285, 0), Vector2(0.323, 0.047), Vector2(0.26, 0.14),
 		Vector2(0.323, 0.23), Vector2(0.301, 0.28), Vector2(0.165, 0.28),
 		Vector2(0.118, 0.343), Vector2(0, 0.343)], [BARK, BRASS, IRON, IRON, BRASS, WORN, BRONZE, MILK],
