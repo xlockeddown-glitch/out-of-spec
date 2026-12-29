@@ -12,6 +12,7 @@ var _mode: int
 var _ticket := 0
 var _lost := false
 var _age := 0.0
+var _reply_at := 0.0
 var _rest := true
 var _axes: Dictionary[int, int] = {}
 var _call: Dictionary
@@ -135,7 +136,7 @@ func _hide_keys() -> void:
 	_back.grab_focus()
 
 func _request() -> void:
-	if _closed or _waiting or (_rest and _pending):
+	if _closed or _waiting or _age < _reply_at or (_rest and _pending):
 		return
 	_hide_keys()
 	_waiting = true
@@ -177,7 +178,7 @@ func _play(note: int) -> void:
 		_sound.play()
 
 func _answer(index: int) -> void:
-	if _rest or _closed or not (_choices.visible if index >= 0 else _change.visible):
+	if _rest or _closed or _age < _reply_at or not (_choices.visible if index >= 0 else _change.visible):
 		return
 	if index >= 0:
 		_first = _dial
@@ -191,6 +192,8 @@ func _turn(step: int) -> void:
 	if _rest or _closed or not _turns.visible:
 		return
 	_dial = posmod(_dial + step, _call.steps)
+	if _gap() == 0:
+		_reply_at = _age + 0.25
 	_show_signal()
 	_play(2 if _turns.visible else 4)
 

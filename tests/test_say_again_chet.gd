@@ -371,17 +371,21 @@ func _buttons(page: SayAgainChetUI, sent: Array) -> String:
 	for pass_index: int in 2:
 		for frame: int in 3:
 			await page.get_tree().process_frame
+		var key := page._choices.get_child(0) as Button if pass_index == 0 else page._send
 		if page._turns.visible:
 			var gap := page._gap()
 			var turn := page._turns.get_child(int(gap > 0)) as Button
 			turn.grab_focus()
 			for i: int in absi(gap):
 				input._press(turn, kind)
+			input._press(key, "key")
+			if (pass_index == 0 and page._choice != -1) or not sent.is_empty():
+				return "An extra turn picked or sent a reply."
+			page._process(0.25)
 		if page._gap() != 0:
 			return "Couldn't tune with " + kind
 		for frame: int in 3:
 			await page.get_tree().process_frame
-		var key := page._choices.get_child(0) as Button if pass_index == 0 else page._send
 		if not key.has_focus() or not page.get_rect().encloses(key.get_global_rect()):
 			return "Lost focus or clipped reply."
 		GameState.crops_changed.emit()
