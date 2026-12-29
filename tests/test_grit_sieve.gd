@@ -437,13 +437,14 @@ func _buttons(page: GritSieveUI, mode: int) -> String:
 	var input := Presses.new()
 	var first_focus := page._back if mode == 3 else page._buttons[1]
 	var held: bool = page._axes.get(JOY_AXIS_LEFT_Y) == -1
+	# Test the opening press before the first tick can clear _rest.
+	input._press(page._buttons[1], "key")
 	page._process(0.1)
 	_stick(-0.9)
-	input._press(page._buttons[1], "key")
 	_stick(0.0)
 	if not page._ticket or not first_focus.has_focus() or not page.get_rect().encloses(page._panel.get_global_rect()):
 		return "Missing first focus or oversized sheet. " + page._hint.text
-	if not held or page._stage != "scoop":
+	if not held or page._closed or page._stage != "scoop":
 		return "Opening input acted."
 	page._process(0.1)
 	GameState._grit_turns[ME].from = 0
