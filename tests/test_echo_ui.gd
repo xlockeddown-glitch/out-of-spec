@@ -298,6 +298,13 @@ func test_both_laces_have_room_at_every_crossing() -> String:
 		# Two cords 40 mm thick, seen through the gap between the panels.
 		if back.is_empty() or front.is_empty() or front.position.z - back.position.z < 0.070:
 			return "The laces overlap at crossing %d." % row
+		# From the middle, each cord's near face comes first. Anything joining the two would hide it.
+		var middle := Vector3(at.x, at.y, (front.position.z + back.position.z) * 0.5)
+		var half: float = (front.position.z - back.position.z) * 0.5
+		for way: Vector3 in [Vector3.BACK, Vector3.FORWARD]:
+			var near: Dictionary = cloth.intersect_ray(middle, way)
+			if near.is_empty() or middle.distance_to(near.position) > half - 0.010:
+				return "Something joins the laces at crossing %d: %.1f of %.1f mm." % [row, middle.distance_to(near.get("position", at)) * 1000.0, half * 1000.0]
 	return ""
 
 

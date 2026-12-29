@@ -155,6 +155,15 @@ func test_room_pace_uses_the_middle_of_both_sets_of_visits() -> String:
 			return 1000 if visits[id] == 2 else 10000
 		return 100000 if visits[id] == 2 else 14000)
 
+func test_a_room_that_stalls_every_fourth_visit_is_slow() -> String:
+	var visits: Array[int] = [0]
+	var said: String = Pace.later("mock", func(id: String) -> int:
+		if id == Pace.ROOM:
+			return 10000
+		visits[0] += 1
+		return 30000 if visits[0] % 4 == 0 else 10000)
+	return "" if "stalls" in said else "A stall on every fourth visit went unseen."
+
 func test_cost_and_every_walk_there_and_back() -> String:
 	var held: String = WalkAreaScene.area_id
 	var slow: String = Pace.problem(Room.ID, _visit_us)

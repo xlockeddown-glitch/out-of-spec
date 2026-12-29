@@ -6,6 +6,8 @@ extends RefCounted
 const ROOM: String = ColonyRuin.ID
 const FIRST_LIMIT: float = 2.0
 const LATER_LIMIT: float = 1.4
+## One visit in four that stalls is a stutter the middle visit never shows.
+const STALL_LIMIT: float = 2.0
 const SAMPLES: int = 12
 
 
@@ -76,4 +78,10 @@ static func _compare(which: String, id: String, open: Callable, limit: float) ->
 	var ruin_us: float = _median(ruin)
 	var said: String = "%s, %s opening: %.1f ms, the yardstick %.1f ms (%.2f times, limit %.1f)." % [id, which, room_us / 1000.0, ruin_us / 1000.0, room_us / ruin_us, limit]
 	print(said)
-	return "" if room_us <= ruin_us * limit else " Slow opening: " + said
+	if room_us > ruin_us * limit:
+		return " Slow opening: " + said
+	# Both are sorted by now. The same place in each: a busy PC slows both.
+	var slow: int = SAMPLES * 3 / 4
+	if which == "later" and visits[slow] > ruin[slow] * STALL_LIMIT:
+		return " %s stalls on some later openings: %.1f ms, the yardstick %.1f ms." % [id, visits[slow] / 1000.0, ruin[slow] / 1000.0]
+	return ""
