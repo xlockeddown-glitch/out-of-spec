@@ -1,11 +1,11 @@
 class_name ZoneDepthProps
 extends Node3D
-## The props of the depths (ZoneDepth), drawn from primitive meshes via
-## TunnelLook: a way down (hatch under a support-beam arch), the lift stations
+## The props of the depths (ZoneDepth): a way down (hatch under a support-beam arch), the lift stations
 ## (repaired timber-and-steel frame or broken with rubble), ore-vein / ice-seam
 ## find markers, and cracked thermal vents. Shows only; no rules.
 ## Palette and sizes are [PLACEHOLDER].
 
+const DeepFindArt = preload("res://scripts/world/deep_find_art.gd")
 const CuteProps = preload("res://scripts/world/cute_props.gd")
 
 ## The lift's gantry posts, and where the right one lies in a broken lift.
@@ -116,7 +116,8 @@ func build_finds(layout_data: Dictionary, taken: Array, names: Dictionary = Zone
 		node.position = TunnelRock.at(find["cell"])
 		add_child(node)
 		_finds[str(find["id"])] = node
-		_draw_find(node, str(find["kind"]), find.get("node", {}).get("display_name", ""))
+		_draw_find(node, str(find["kind"]), find.get("node", {}).get("display_name", ""),
+			int(find.get("band", find.get("vein", -1))))
 	show_taken(taken)
 
 
@@ -167,25 +168,6 @@ func find_node(find_id: String) -> Node3D:
 	return _finds.get(find_id)
 
 
-func _draw_find(node: Node3D, kind: String, title: String = "") -> void:
-	match kind:
-		"ore":
-			# Basalt matrix with stepped quartz-teal & crystal ore-vein clusters + brass flecks [PLACEHOLDER].
-			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.92, 0.22, 0.84)), Vector3(0.0, 0.11, 0.0), TunnelLook.flat_mat(TunnelLook.BASALT_DARK)))
-			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.56, 0.26, 0.48)), Vector3(-0.14, 0.22, 0.08), TunnelLook.flat_mat(TunnelLook.BASALT_MID)))
-			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.28, 0.34, 0.28)), Vector3(0.0, 0.28, 0.0), TunnelLook.flat_mat(TunnelLook.quartz_base_color())))
-			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.20, 0.62, 0.20)), Vector3(0.0, 0.56, 0.0), TunnelLook.glow_mat(ORE, 1.3), Vector3(4.0, 18.0, -5.0)))
-			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.16, 0.44, 0.16)), Vector3(0.28, 0.36, 0.10), TunnelLook.glow_mat(ORE, 1.0), Vector3(-6.0, -22.0, 14.0)))
-			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.10, 0.10, 0.10)), Vector3(-0.26, 0.32, -0.14), TunnelLook.flat_mat(TunnelLook.BRASS)))
-		"mineral", "seam":
-			# Basalt slab split by a pale ice-seam ribbon and amber mineral nodule [PLACEHOLDER].
-			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.88, 0.24, 0.78)), Vector3(0.0, 0.12, 0.0), TunnelLook.flat_mat(TunnelLook.BASALT_MID)))
-			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.92, 0.12, 0.22)), Vector3(0.0, 0.24, 0.0), TunnelLook.flat_mat(TunnelLook.ICE)))
-			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.36, 0.34, 0.34)), Vector3(0.06, 0.34, 0.02), TunnelLook.glow_mat(MINERAL, 0.85), Vector3(0.0, 24.0, 0.0)))
-		_:
-			# Compact basalt & ice-chip plinth with cream/brass sample canister [PLACEHOLDER].
-			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.76, 0.16, 0.76)), Vector3(0.0, 0.08, 0.0), TunnelLook.flat_mat(TunnelLook.BASALT_DARK)))
-			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.30, 0.12, 0.24)), Vector3(-0.22, 0.16, 0.18), TunnelLook.flat_mat(TunnelLook.ICE)))
-			node.add_child(TunnelLook.part(TunnelLook.cylinder(0.20, 0.42), Vector3(0.04, 0.34, -0.02), TunnelLook.flat_mat(TunnelLook.CREAM)))
-			node.add_child(TunnelLook.part(TunnelLook.cylinder(0.22, 0.08), Vector3(0.04, 0.56, -0.02), TunnelLook.flat_mat(TunnelLook.BRASS)))
+func _draw_find(node: Node3D, kind: String, title: String = "", layer: int = -1) -> void:
+	DeepFindArt.find_art(node, kind, layer)
 	node.add_child(TunnelLook.label(title if title != "" else str(_find_names.get(kind, kind.replace("_", " "))), Vector3(0.0, 1.5, 0.0)))

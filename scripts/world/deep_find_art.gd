@@ -1,0 +1,203 @@
+extends RefCounted
+## Field equipment and specimens shared by the seven caves. One cached mesh per
+## find, including its broken rock bed. The mine can lift it out in one piece.
+
+const SHALE := Color("#504258")
+const SLATE := Color("#78647c")
+const LILAC := Color("#ad8faf")
+const IRON := Color("#413646")
+const LEATHER := Color("#804936")
+const CLAY := Color("#c56a45")
+const PEACH := Color("#efab76")
+const BRASS := Color("#deb36d")
+const CREAM := Color("#ffedca")
+const SAGE := Color("#92ae80")
+const ICE := Color("#aed5ec")
+const SNOW := Color("#effaff")
+const BLUE := Color("#708aba")
+
+# In BAND_NAMES and VEIN_NAMES order. The cache key includes the actual layer.
+const BANDS: Array[Color] = [CLAY, CREAM, LEATHER, SLATE, BRASS, SNOW]
+const VEINS: Array[Color] = [Color("#a85c4a"), BRASS, SLATE, SNOW, PEACH, SAGE]
+
+
+static func find_art(parent: Node3D, kind: String, layer: int) -> void:
+	RoundKit.node(parent, "Specimen", "deep_find/%s/%d" % [kind, layer], _find.bind(kind, layer))
+
+
+static func _find(k: RoundKit, kind: String, layer: int) -> void:
+	match kind:
+		"ore":
+			_ore(k)
+		"seam":
+			_seam(k)
+		"mineral":
+			_geode(k, VEINS[layer] if layer >= 0 and layer < VEINS.size() else LILAC)
+		"core", "deep_core", "sediment":
+			_core(k, kind, BANDS[layer] if layer >= 0 and layer < BANDS.size() else CLAY)
+		"scrap", "probe", "case", "gear":
+			_salvage(k, kind)
+		_:
+			_sample(k, kind)
+
+
+## A broken chunk with a flat sole, an off-center crown and a chipped shoulder.
+## Size is the full span. Keep the bottom open where it meets the ground.
+static func _stone(k: RoundKit, at: Vector3, size: Vector3, tint: Color, yaw: float = 0.0) -> void:
+	const OUTLINE: Array[Vector2] = [
+		Vector2(0.94, 0.28), Vector2(0.48, 0.87), Vector2(-0.27, 0.98),
+		Vector2(-0.86, 0.56), Vector2(-1, -0.08), Vector2(-0.68, -0.79),
+		Vector2(0.12, -0.92), Vector2(0.67, -0.74), Vector2(0.99, -0.26),
+	]
+	var rows: Array[PackedVector3Array] = []
+	for step: Vector2 in [Vector2(0.82, 0), Vector2(1, 0.24), Vector2(0.91, 0.71), Vector2(0.66, 0.92), Vector2(0, 1)]:
+		var row := PackedVector3Array()
+		for p: Vector2 in OUTLINE:
+			var x: float = p.x * step.x
+			var z: float = p.y * step.x
+			var y: float = step.y * (1.0 + 0.09 * z - 0.06 * x)
+			row.append(Vector3(x * 0.5 - step.y * 0.045, y, z * 0.5) * size)
+		rows.append(row)
+	var saved: Transform3D = k.frame
+	k.frame = saved * RoundKit.pose(at, Vector3(0, yaw, 0))
+	k.skin(rows, [tint.darkened(0.25), tint, tint.lightened(0.12), tint.lightened(0.22)])
+	k.frame = saved
+
+
+## Short hexagonal cuts, with a second bevel catching light just under the tip.
+static func _point(k: RoundKit, at: Vector3, turn: Vector3, radius: float, height: float, tint: Color) -> void:
+	var rows: Array[PackedVector3Array] = []
+	for step: Vector2 in [Vector2(0, 0), Vector2(0.8, 0.01), Vector2(1, 0.66), Vector2(0.84, 0.76), Vector2(0, 1)]:
+		var row := PackedVector3Array()
+		for i: int in 6:
+			var angle: float = TAU * i / 6.0
+			row.append(Vector3(cos(angle) * radius * step.x, height * step.y, sin(angle) * radius * step.x))
+		rows.append(RoundKit.pose(at, turn) * row)
+	k.skin(rows, [tint.darkened(0.3), tint, tint.lightened(0.3), tint.lightened(0.58)], true, RoundKit.GLASS, false, false, false, true)
+
+
+static func _ore(k: RoundKit) -> void:
+	_stone(k, Vector3.ZERO, Vector3(0.89, 0.22, 0.74), SHALE)
+	_stone(k, Vector3(-0.19, 0.1, 0.06), Vector3(0.47, 0.22, 0.46), SLATE, 21)
+	_point(k, Vector3(-0.06, 0.15, -0.06), Vector3(-7, 18, 4), 0.176, 0.73, LILAC)
+	_point(k, Vector3(0.09, 0.14, 0.03), Vector3(12, -13, -26), 0.138, 0.55, ICE)
+	_point(k, Vector3(-0.16, 0.18, 0.08), Vector3(16, 24, 29), 0.105, 0.39, PEACH)
+	# A run of little inclusions in the same order as the big points.
+	for i: int in 3:
+		_point(k, Vector3(0.14 - 0.1 * i, 0.115, 0.22), Vector3(22, 15 * i, 0), 0.06, 0.14 + 0.035 * i, CREAM)
+
+
+static func _seam(k: RoundKit) -> void:
+	_stone(k, Vector3.ZERO, Vector3(0.91, 0.16, 0.72), SHALE)
+	_stone(k, Vector3(-0.04, 0.07, -0.14), Vector3(0.76, 0.32, 0.37), SLATE, -9)
+	_stone(k, Vector3(0.03, 0.06, 0.16), Vector3(0.77, 0.21, 0.35), SLATE, -8)
+	# Exposed quartz follows the break, including the little fork at the pick scar.
+	k.tube([Vector3(-0.36, 0.12, -0.04), Vector3(-0.22, 0.28, -0.03), Vector3(-0.06, 0.29, 0.05),
+		Vector3(0.12, 0.3, 0.0), Vector3(0.3, 0.21, 0.065), Vector3(0.37, 0.11, 0.07)], 0.056, ICE, 7)
+	k.tube([Vector3(-0.06, 0.29, 0.05), Vector3(-0.14, 0.28, 0.16), Vector3(-0.19, 0.2, 0.27)], 0.032, SNOW, 6, 0.42)
+
+
+## Bram's vein sample, broken open like a geode. The lip curls back into the cut.
+static func _geode(k: RoundKit, vein: Color) -> void:
+	_stone(k, Vector3.ZERO, Vector3(0.81, 0.2, 0.69), SHALE)
+	k.frame = RoundKit.pose(Vector3(-0.04, 0.24, -0.04), Vector3(46, -12, 0))
+	k.lathe([Vector2(0, -0.18), Vector2(0.19, -0.12), Vector2(0.288, -0.015), Vector2(0.3, 0.07),
+		Vector2(0.273, 0.1), Vector2(0.236, 0.104), Vector2(0.194, 0.093), Vector2(0.17, 0.05), Vector2(0, 0.04)],
+		[SHALE, SLATE, SLATE, PEACH, CREAM, vein, vein.darkened(0.24), SHALE], Vector3.ZERO, Vector3.ZERO, 13)
+	for i: int in 7:
+		var angle: float = TAU * i / 7.0
+		_point(k, Vector3(cos(angle) * 0.114, 0.035, sin(angle) * 0.114), Vector3(0, i * 27, 0), 0.057, 0.09 + (i % 3) * 0.035, vein)
+	k.frame = Transform3D.IDENTITY
+	_stone(k, Vector3(0.245, 0.055, 0.125), Vector3(0.25, 0.16, 0.25), vein, 34)
+
+
+## Vance's wordless labels have a folded cream edge and a little punched dot.
+static func _label(k: RoundKit, at: Vector3, tint: Color) -> void:
+	k.box(Vector3(0.2, 0.128, 0.033), CREAM, at, Vector3(0, 0, -7), 0.014, 0.009)
+	k.ball(Vector3(0.071, 0.071, 0.024), tint, at + Vector3(0.025, 0, 0.017), Vector3.ZERO, 8)
+	k.ball(Vector3(0.025, 0.025, 0.02), LEATHER, at + Vector3(-0.066, 0.027, 0.018), Vector3.ZERO, 6)
+
+
+static func _core(k: RoundKit, kind: String, band: Color) -> void:
+	var earth: bool = kind == "sediment"
+	var deep: bool = kind == "deep_core"
+	_stone(k, Vector3.ZERO, Vector3(0.72, 0.147, 0.63), LEATHER if earth else BLUE)
+	k.frame = RoundKit.pose(Vector3(0.04, 0.084, 0), Vector3(-6, 0, -9 if earth else 8))
+	var tint: Color = band if earth else BLUE
+	k.lathe([Vector2(0, 0), Vector2(0.175, 0.01), Vector2(0.193, 0.04), Vector2(0.193, 0.132),
+		Vector2(0.148, 0.16), Vector2(0.149, 0.235), Vector2(0.152, 0.277), Vector2(0.15, 0.39),
+		Vector2(0.145, 0.425), Vector2(0.15, 0.494), Vector2(0.13, 0.521), Vector2(0, 0.525)],
+		[IRON, BRASS, LEATHER, BRASS, PEACH if earth else ICE, tint, CREAM if earth else SNOW,
+		LEATHER if earth else BLUE, tint if earth else ICE, CREAM, tint if earth else SNOW], Vector3.ZERO, Vector3.ZERO, 14)
+	if earth:
+		# The loose flake from the last slice is still perched on its end.
+		_stone(k, Vector3(-0.015, 0.514, 0), Vector3(0.22, 0.047, 0.2), band)
+	else:
+		for i: int in (3 if deep else 1):
+			_point(k, Vector3((i - 1 if deep else 0) * 0.074, 0.5, 0), Vector3(5, 10, 13 - 13 * i), 0.054, 0.14 if deep else 0.079, ICE)
+		if deep:
+			k.ring(0.154, 0.02, BRASS, Vector3(0, 0.365, 0), Vector3.ZERO, 12)
+	_label(k, Vector3(0, 0.148, 0.175), CLAY if earth else BLUE)
+	k.frame = Transform3D.IDENTITY
+
+
+static func _sample(k: RoundKit, kind: String) -> void:
+	var liquid: bool = kind in ["water", "brine"]
+	var bulb: bool = kind in ["bubble", "vent_sample"]
+	var dust: bool = kind == "dust"
+	var tint: Color = SAGE if kind == "brine" else (BLUE if liquid or bulb else CLAY)
+	_stone(k, Vector3.ZERO, Vector3(0.73, 0.135, 0.68), SHALE)
+	_stone(k, Vector3(-0.211, 0.042, 0.137), Vector3(0.25, 0.145, 0.24), ICE if liquid or bulb else PEACH)
+	k.frame = RoundKit.pose(Vector3(0.036, 0.093, -0.023), Vector3(0, -12, 0))
+	var shoulder: float = 0.222 if dust else 0.32
+	var neck: float = 0.098 if liquid or bulb else 0.193
+	var top: float = shoulder + (0.158 if liquid else 0.078)
+	var belly: float = 0.25 if dust or bulb else 0.207
+	k.lathe([Vector2(0, 0), Vector2(0.15, 0.006), Vector2(0.192, 0.036), Vector2(0.2, 0.078),
+		Vector2(belly, shoulder * 0.68), Vector2(0.203, shoulder), Vector2(neck, shoulder + 0.042),
+		Vector2(neck, top), Vector2(0, top + 0.004)], [IRON, LEATHER, BRASS, tint, ICE if bulb else CREAM, tint, tint, LEATHER])
+	k.can(neck + 0.016, neck + 0.01, 0.084, BRASS, Vector3(0, top - 0.01, 0), Vector3.ZERO, 12)
+	_label(k, Vector3(0, shoulder * 0.66, belly - 0.01), tint)
+	if kind == "brine":
+		# A bail on the side of the salt bottle.
+		k.tube([Vector3(0.076, 0.439, 0), Vector3(0.215, 0.414, 0), Vector3(0.268, 0.32, 0), Vector3(0.174, 0.213, 0)], 0.028, LEATHER)
+	elif bulb:
+		k.ball(Vector3(0.119, 0.102, 0.119), SNOW, Vector3(0, top + 0.09, 0), Vector3.ZERO, 10, RoundKit.GLASS)
+	elif not liquid and not dust:
+		k.tube([Vector3(-0.105, top + 0.06, 0), Vector3(-0.085, top + 0.136, 0),
+			Vector3(0.084, top + 0.136, 0), Vector3(0.106, top + 0.06, 0)], 0.024, LEATHER)
+	else:
+		k.ball(Vector3(neck * 1.45, 0.048, neck * 1.45), tint, Vector3(0, top + 0.072, 0), Vector3.ZERO, 10)
+	k.frame = Transform3D.IDENTITY
+
+
+static func _salvage(k: RoundKit, kind: String) -> void:
+	_stone(k, Vector3.ZERO, Vector3(0.74, 0.151, 0.64), SLATE)
+	match kind:
+		"probe":
+			k.rod(Vector3(-0.1, 0.09, 0), Vector3(0.118, 0.55, 0), 0.068, BRASS)
+			k.ball(Vector3(0.28, 0.227, 0.26), CREAM, Vector3(0.1, 0.493, 0), Vector3.ZERO, 12)
+			k.ball(Vector3(0.166, 0.166, 0.1), BLUE, Vector3(0.1, 0.5, 0.103), Vector3.ZERO, 10, RoundKit.GLASS)
+			_point(k, Vector3(-0.136, 0.073, 0.02), Vector3(13, 0, 21), 0.095, 0.29, ICE)
+		"case":
+			k.box(Vector3(0.56, 0.255, 0.39), SAGE, Vector3(0, 0.218, 0), Vector3.ZERO, 0.093)
+			k.box(Vector3(0.574, 0.115, 0.405), CREAM, Vector3(0, 0.357, 0), Vector3.ZERO, 0.099)
+			k.tube([Vector3(-0.112, 0.39, 0), Vector3(-0.084, 0.503, 0), Vector3(0.084, 0.503, 0), Vector3(0.112, 0.39, 0)], 0.029, LEATHER)
+			for x: float in [-0.163, 0.163]:
+				k.box(Vector3(0.07, 0.114, 0.04), BRASS, Vector3(x, 0.313, 0.2))
+		"gear":
+			# A drowned gauge, its needle still stuck at the stop.
+			k.frame = RoundKit.pose(Vector3(0, 0.264, 0), Vector3(48, -16, 14))
+			k.can(0.195, 0.233, 0.153, LEATHER, Vector3(0, -0.117, 0))
+			k.ring(0.206, 0.035, BRASS, Vector3(0, 0.044, 0))
+			k.can(0.185, 0.18, 0.034, CREAM, Vector3(0, 0.023, 0))
+			k.rod(Vector3(0, 0.068, 0), Vector3(-0.117, 0.068, 0.038), 0.015, IRON)
+			k.ball(Vector3.ONE * 0.059, CLAY, Vector3(0, 0.065, 0), Vector3.ZERO, 8)
+			k.frame = Transform3D.IDENTITY
+		"scrap":
+			# The cut ends of a bent return pipe and its paired collars.
+			k.tube([Vector3(-0.222, 0.206, 0.127), Vector3(-0.163, 0.193, -0.092), Vector3(0.073, 0.203, -0.14),
+				Vector3(0.192, 0.29, -0.06), Vector3(0.194, 0.354, 0.122)], 0.086, CLAY, 9)
+			for end: Vector3 in [Vector3(-0.222, 0.206, 0.127), Vector3(0.194, 0.354, 0.122)]:
+				k.ring(0.085, 0.029, BRASS, end, Vector3(90, 0, 0), 10)
+				k.ball(Vector3(0.142, 0.142, 0.031), IRON, end + Vector3.BACK * 0.012, Vector3.ZERO, 8)
