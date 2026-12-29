@@ -227,6 +227,10 @@ static func axis_value(device: int, axis: JoyAxis) -> float:
 	return Input.get_joy_axis(device, axis) if device in connected() else 0.0
 
 
+static func phone_scroll_axis() -> float:
+	return Input.get_axis(&"phone_scroll_up", &"phone_scroll_down")
+
+
 ## How far a list is being scrolled, -1 to 1: Page Up and Page Down, or the right stick of any pad.
 static func scroll_axis() -> float:
 	var push: float = (1.0 if is_key_down(KEY_PAGEDOWN) else 0.0) - (1.0 if is_key_down(KEY_PAGEUP) else 0.0)

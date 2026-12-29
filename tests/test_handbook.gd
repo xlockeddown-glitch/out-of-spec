@@ -548,3 +548,42 @@ func test_the_book_eats_the_farm_s_keys_and_frees_the_rover_if_torn_down() -> St
 		window.remove_child(book)
 		book.free()
 		return "" if not RoverController.input_blocked else "Tearing it down must free the rover.")
+
+
+func test_resizing_the_open_book_keeps_the_page_focus_and_scroll() -> String:
+	return await _safely(func() -> String:
+		var window := _window()
+		# SubViewports take logical units. Use the room left at the largest text size.
+		var wide := Vector2i(Vector2(2400, 1080) / 1.25)
+		var narrow := Vector2i(Vector2(1280, 900) / 1.25)
+		window.size = wide
+		var book := HandbookUI.new()
+		window.add_child(book)
+		var index := book.index_of("tarantula_handling")
+		var row: Button = book._rows[index]
+		row.grab_focus()
+		# Keep a nonzero offset possible at both widths, independent of font metrics.
+		book._page.custom_minimum_size.y = HandbookUI.PAGE_HEIGHT + 100.0
+		for frame: int in 4:
+			await _tree().process_frame
+		var title := _shown(book)
+		book._page_scroll.scroll_vertical = 40
+		book._scroll.scroll_vertical = int(row.position.y) - 120
+		var offset := book._scroll.scroll_vertical
+		var width := book._page_scroll.size.x
+		for extent: Vector2i in [narrow, wide]:
+			window.size = extent
+			for frame: int in 4:
+				await _tree().process_frame
+			var view := window.get_visible_rect()
+			for part: Control in [book._close_button, book._scroll, book._page_scroll]:
+				if not view.encloses(part.get_global_rect()) or not part.get_global_rect().has_area():
+					return "%s outside %s: %s" % [part, extent, part.get_global_rect()]
+			if (extent == narrow and book._page_scroll.size.x >= width) or (extent == wide and book._page_scroll.size.x != width):
+				return "The page did not follow the width at %s." % extent
+			if book._index != index or _shown(book) != title or window.gui_get_focus_owner() != row:
+				return "Resizing changed the word or moved the focus."
+			if book._scroll.scroll_vertical != offset or book._page_scroll.scroll_vertical != 40:
+				return "Resizing moved the list or page."
+		book.close()
+		return "Still listening after Back." if window.size_changed.is_connected(book._fit) else "")
