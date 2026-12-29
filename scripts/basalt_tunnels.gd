@@ -721,7 +721,9 @@ func _hub_verb(target: Dictionary) -> String:
 			var shut: String = GameState.deep_problem(_zone_id()) if ZoneDepth.is_deep(_built_depth + 1) else ""
 			return VERB_DOWN if shut == "" else ""
 		LIFT:
-			return VERB_LIFT if str(target.get("id", "")) == "repaired" else VERB_LIFT_REPAIR
+			if target.get("id", "") == "repaired":
+				return VERB_LIFT
+			return VERB_LIFT_REPAIR if _built_depth > 0 else ""
 		"seam":
 			return "Mine the seam"
 		FIND:

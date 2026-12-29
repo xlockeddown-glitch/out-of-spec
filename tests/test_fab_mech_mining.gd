@@ -632,6 +632,24 @@ func test_loader_skips_a_recipe_with_a_bad_input_quantity_or_store() -> String:
 	return "\n".join(problems)
 
 
+func test_open_bench_can_craft_as_soon_as_stone_returns() -> String:
+	var saved := GameState.stone
+	GameState.stone = 0
+	var ui := FabBenchUI.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(ui)
+	ui.open()
+	var short: bool = ui.visible and ui._recipes.get_selected_metadata().id == "service_bracket" and ui._craft.disabled
+	GameState.stone = 2
+	GameState.stone_changed.emit()
+	var held := ui._details.get_child(-1) as Label
+	var ready := not ui._craft.disabled and ui._craft_why.text == "" and held.text == "2"
+	ui.close()
+	ui.free()
+	GameState.stone = saved
+	GameState.stone_changed.emit()
+	return "" if short and ready else "Returning two stone should enable Craft at the open bench."
+
+
 func test_bench_shows_a_condition_delivered_by_workshop_changed() -> String:
 	var tree := Engine.get_main_loop() as SceneTree
 	var stage := Node3D.new()

@@ -12422,7 +12422,7 @@ func leave_zone(player_id: String = "") -> String:
 		if not on_exit_pad:
 			# The bill is paid and phoned inside rescue_from_tunnels, which does nothing on a
 			# guest copy: only say it worked if the player was really carried out.
-			rescue_from_tunnels(leaving)
+			rescue_from_tunnels(leaving, true)
 			if place_of(player_id) == zone:
 				return "The tow could not reach you. Try again."
 			return ""
@@ -12817,7 +12817,7 @@ func _evict_late_guest(leaving: String) -> void:
 ## the farm's, shared (there is no pack of one's own yet) [ASSUMPTION]. What a
 ## player found (tarantulas, blocks, parts, samples) is not touched, and nothing
 ## drifts for it. The morning's phone line says what it cost.
-func rescue_from_tunnels(player_id: String = "") -> Dictionary:
+func rescue_from_tunnels(player_id: String = "", tow: bool = false) -> Dictionary:
 	if FarmCommands.guest:
 		return TunnelRecall.cost(0, 0)  # the host decides and applies it
 	var who: String = performer_name(_player(player_id))
@@ -12828,7 +12828,7 @@ func rescue_from_tunnels(player_id: String = "") -> Dictionary:
 	var left_behind: bool = _left_below.get(leaving, rover_zone) != rover_zone
 	_in_transit.erase(leaving)
 	if player_places.has(leaving) or rover_zone != "":
-		_set_place(leaving, ZonePresence.FARM, 0)  # carried out, to bed
+		_set_place(leaving, ZonePresence.FARM, 0)
 	_cold_kept.erase(leaving)  # a rescue ends the cold: no grace
 	_air_stay.erase(leaving)
 	if trip_on_foot:
@@ -12856,7 +12856,10 @@ func rescue_from_tunnels(player_id: String = "") -> Dictionary:
 	# rescue back down). While someone is still recorded or in transit there it stays.
 	if _nobody_on_the_trip():
 		bring_rover_home()  # lent: home; field: released with its scoped emit
-	post_phone(TunnelRecall.text("rescue_text") % (who.to_lower() if who == LEGACY_LOCAL_PERFORMER else who))
+	var notice: String = TunnelRecall.text("rescue_text") % (who.to_lower() if who == LEGACY_LOCAL_PERFORMER else who)
+	if not tow:
+		notice += " " + TunnelRecall.text("bed_text")
+	post_phone(notice)
 	var line: String
 	if bill["credits"] == 0 and bill["ore"] == 0:
 		line = TunnelRecall.text("cost_none_text") % who
@@ -13993,6 +13996,10 @@ func step_autopilot(delta_s: float) -> void:
 		var blocked := false
 		var here := GolfCart.flat(current.origin)
 		var next := GolfCart.flat(step_result.transform.origin)
+		if Structures.blocks_route(here, next, structures, stone_pieces):
+			clear_rover_route(rover_id)
+			post_phone("AUTOPILOT: The way is blocked. Route stopped.")
+			continue
 		for cart: Dictionary in carts.values():
 			var at := GolfCart.flat(cart.at.origin)
 			var nearest := Geometry2D.get_closest_point_to_segment(at, here, next)
@@ -19155,7 +19162,7 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 		return RiverPumpSite.DIG_REFUSAL
 	if Structures.covers_cell(at, structures):
 		return Structures.TAKEN_DOWN
-	var problem: String = StonePieces.problem(at, kind, stone_pieces, rovers, dug, world_seed, walkers, _cart_places())
+	var problem: String = StonePieces.problem(at, kind, stone_pieces, rovers, dug, world_seed, walkers, _cart_places(), structures)
 	if problem != "":
 		return problem
 	if stone < StonePieces.cost(kind):

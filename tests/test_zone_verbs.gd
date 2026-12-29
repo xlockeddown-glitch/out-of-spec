@@ -80,7 +80,7 @@ func test_every_hub_kind_names_a_verb() -> String:
 
 func _run_every_hub_kind_names_a_verb(_zone_was: String) -> String:
 	var expected: Dictionary = {
-		"res://scenes/basalt_tunnels.tscn": { "rack": "Take a beacon", "board": "Read the board", "spot": "Set the beacon", "find": "Take the find", "lift": "Repair the lift" },
+		"res://scenes/basalt_tunnels.tscn": { "rack": "Take a beacon", "board": "Read the board", "spot": "Set the beacon", "find": "Take the find", "lift": "" },
 		"res://scenes/colony_mine.tscn": { "crate": "Buy a prop", "sign": "Read the sign", "rockfall": "Shore it up", "find": "Take the find" },
 		"res://scenes/flooded_aquifer.tscn": { "crate": "crate", "sign": "Read the sign", "pool": "Pump it dry", "seal": "Shut the valve" },
 		"res://scenes/ice_caves.tscn": { "crate": "Buy a heater", "sign": "Read the sign", "pod": "pod", "find": "Take the find" },
@@ -160,6 +160,8 @@ func test_the_way_down_and_the_lift_name_what_e_does() -> String:
 	scene.set(&"_hub_near", { "kind": "lift", "id": "repaired" })
 	var ride: String = _verb(scene)
 	scene.set(&"_hub_near", { "kind": "lift", "id": "broken" })
+	var broken_hub: String = _verb(scene)
+	scene.set(&"_built_depth", ZoneDepth.LIFT_EVERY)
 	var repair: String = _verb(scene)
 	# A hatch the farm may not go through yet (deep_problem) is silent: E would only refuse.
 	scene.set(&"_built_depth", 3)
@@ -168,6 +170,8 @@ func test_the_way_down_and_the_lift_name_what_e_does() -> String:
 	var shut: bool = ZoneDepth.is_deep(4) and GameState.deep_problem(GameState.TUNNELS_ZONE) != ""
 	GameState.rover_zone = zone_was
 	scene.free()
+	if broken_hub != "":
+		return "A broken lift can only be repaired below. The hub offered '%s'." % broken_hub
 	if open_hatch != "Go down" or ride != "Ride the lift" or repair != "Repair the lift":
 		return "Hatch \"%s\", lift \"%s\" and \"%s\"" % [open_hatch, ride, repair]
 	return "" if (deep == "") == shut else "Deep hatch \"%s\" but shut is %s" % [deep, shut]

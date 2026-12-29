@@ -92,6 +92,43 @@ func test_multi_rover_advances_and_loops() -> String:
 	return problem if problem != "" else back
 
 
+func test_a_fence_across_a_loom_step_stops_the_route_before_spending_fuel() -> String:
+	var gs: Node = GameStateScript.new()
+	gs.build_registry()
+	var saved_day := GameClock.elapsed_days
+	GameClock.elapsed_days = 0.5
+	var own: String = gs.ROVER
+	var start := Transform3D(Basis.IDENTITY, Vector3(-11.0, 0.05, -4.0))
+	gs.park_rover(own, start)
+	gs.rover_routes[own] = { "stops": ["crop_fields", "bram_bay"], "index": 0 }
+	var cell := Vector2i(-4, -2)
+	gs.structures[cell] = { "kind": "fence", "rot": 0 }
+	var fuel: float = gs.rover_fuel_liters(own)
+	# Both ends are clear. The tractor crosses the fence between them.
+	gs.step_autopilot(2.0)
+	var problem := ""
+	if gs.rover_routes.has(own) or gs.parked_rover_transform(own) != start or gs.rover_fuel_liters(own) != fuel:
+		problem = "The Loom must drop the blocked route before moving or spending fuel."
+	elif gs.phone_log.is_empty() or "Route stopped" not in gs.phone_log.back():
+		problem = "The phone should say why the Loom stopped."
+	else:
+		gs.structures[cell].kind = "path"
+		gs.rover_routes[own] = { "stops": ["crop_fields", "bram_bay"], "index": 0 }
+		gs.step_autopilot(2.0)
+		if not gs.rover_routes.has(own) or gs.parked_rover_transform(own) == start:
+			problem = "A path should let the tractor through."
+		else:
+			gs.park_rover(own, start)
+			gs.structures.clear()
+			gs.stone_pieces[cell] = StonePieces.WALL
+			gs.step_autopilot(2.0)
+			if gs.rover_routes.has(own) or gs.parked_rover_transform(own) != start:
+				problem = "The Loom drove through a stone wall."
+	GameClock.elapsed_days = saved_day
+	gs.free()
+	return problem
+
+
 func test_driving_and_lent_clear_route() -> String:
 	var held: Dictionary = SaveGame.snapshot()
 	var saved_day: float = GameClock.elapsed_days

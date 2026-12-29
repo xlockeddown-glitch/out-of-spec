@@ -274,7 +274,7 @@ static func problem(origin: Vector2i, kind: String, rot: int, structures: Dictio
 		for at: Variant in walkers:
 			if at is Vector2 and Terrain.cell_at(at) == cell:
 				return "Someone is standing there."
-	if _traps(origin, kind, rot, structures, pieces, rovers, skip):
+	if blocks(kind) and traps_rover(cells, structures, pieces, rovers, skip):
 		return "That would trap the rover."
 	return ""
 
@@ -474,15 +474,44 @@ static func _authored_rock(box: Vector4) -> bool:
 	return false
 
 
+## The Loom turns to face the next waypoint, so its whole step is one long box.
+## Check between the two poses too: a single tick can cross a fence.
+static func blocks_route(here: Vector2, next: Vector2, structures: Dictionary, pieces: Dictionary) -> bool:
+	if here == next or (structures.is_empty() and pieces.is_empty()):
+		return false
+	var middle := (here + next) * 0.5
+	var side := here.direction_to(next).orthogonal()
+	var half := StonePieces.ROVER_HALF + Vector2.DOWN * here.distance_to(next) * 0.5
+	for origin: Vector2i in structures:
+		var rec: Dictionary = structures[origin]
+		if not blocks(rec.kind):
+			continue
+		# The solid in StructuresView leaves a little room at the edges.
+		var extent := Vector2(footprint_size(rec.kind, int(rec.get("rot", 0)))) * Terrain.CELL_M * 0.5
+		var center := Vector2(origin) * Terrain.CELL_M + extent
+		if GolfCart.depth(middle, side, half, center, Vector2.RIGHT, extent * 0.92) > GolfCart.TOUCH_M:
+			return true
+	if pieces.is_empty():
+		return false
+	var margin := Vector2.ONE * StonePieces.ROVER_HALF.length()
+	var low := Terrain.cell_at(here.min(next) - margin)
+	var high := Terrain.cell_at(here.max(next) + margin)
+	var wall := Vector2.ONE * Terrain.CELL_M * 0.5
+	for x: int in range(low.x, high.x + 1):
+		for z: int in range(low.y, high.y + 1):
+			if pieces.get(Vector2i(x, z), -1) != StonePieces.WALL:
+				continue
+			if GolfCart.depth(middle, side, half, Vector2(x, z) * Terrain.CELL_M + wall, Vector2.RIGHT, wall * 0.95) > GolfCart.TOUCH_M:
+				return true
+	return false
+
+
 ## True when this footprint would finish boxing a rover in. Paths do not block.
 ## A rover that is already boxed, and that this footprint does not touch, is left.
-static func _traps(origin: Vector2i, kind: String, rot: int, structures: Dictionary, pieces: Dictionary, rovers: Array, skip: Vector2i) -> bool:
-	if not blocks(kind):
+static func traps_rover(fresh: Array[Vector2i], structures: Dictionary, pieces: Dictionary, rovers: Array, skip: Vector2i = NO_ORIGIN) -> bool:
+	if rovers.is_empty():
 		return false
-	var fresh: Dictionary[Vector2i, bool] = {}
-	for cell: Vector2i in footprint(origin, kind, rot):
-		fresh[cell] = true
-	var blocked: Dictionary[Vector2i, bool] = fresh.duplicate()
+	var blocked: Dictionary[Vector2i, bool] = {}
 	for other: Variant in structures:
 		if not other is Vector2i or other == skip:
 			continue
@@ -498,16 +527,20 @@ static func _traps(origin: Vector2i, kind: String, rot: int, structures: Diction
 	for pose: Variant in rovers:
 		if not pose is Transform3D:
 			continue
-		var middle: Vector2i = Terrain.cell_at(Vector2((pose as Transform3D).origin.x, (pose as Transform3D).origin.z))
-		var sides: Array[Vector2i] = [
-			middle + Vector2i.LEFT, middle + Vector2i.RIGHT, middle + Vector2i.UP, middle + Vector2i.DOWN]
+		var body := StonePieces.rover_cells(pose)
 		var touches: bool = false
 		var sealed: bool = true
-		for around: Vector2i in sides:
-			if fresh.has(around):
-				touches = true
-			if not blocked.has(around):
-				sealed = false
+		for cell: Vector2i in body:
+			if blocked.has(cell):
+				continue  # Already over a wall: that cell is not a way out.
+			for side: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+				var around := cell + side
+				if body.has(around) or blocked.has(around):
+					continue
+				if fresh.has(around):
+					touches = true
+				else:
+					sealed = false
 		if touches and sealed:
 			return true
 	return false

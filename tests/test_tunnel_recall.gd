@@ -489,6 +489,20 @@ func test_the_tunnels_are_closed_to_the_rover_between_the_rescue_and_the_morning
 	return "" if TunnelRecall.closed(TunnelRecall.at_hour(1, 5.5)) else "Closed until 06:00"
 
 
+func test_a_daytime_tow_leaves_the_player_awake() -> String:
+	var gs: GameStateScript = _state(200, 9)
+	gs.rover_zone = gs.TUNNELS_ZONE
+	gs._set_place(gs.local_player_id, gs.TUNNELS_ZONE, 1)
+	gs.rover_depth = 1
+	gs.rover_fuel[gs.TUNNEL_ROVER] = 0.0
+	var problem: String = _at(12.0, func() -> String: return gs.leave_zone(gs.local_player_id))
+	var lines := "\n".join(gs.phone_log)
+	if problem == "" and (gs.place_of(gs.local_player_id) != ZonePresence.FARM or "recovery crew" not in lines or "in bed" in lines or "06:00" in lines):
+		problem = "A tow should report the return to the farm without putting anyone to bed: %s" % lines
+	gs.free()
+	return problem
+
+
 func test_the_whole_carry_out_charges_moves_the_rover_and_puts_the_player_to_bed() -> String:
 	var gs: GameStateScript = _state(200, 9)
 	gs.rover_in_tunnels = true
@@ -500,6 +514,8 @@ func test_the_whole_carry_out_charges_moves_the_rover_and_puts_the_player_to_bed
 		gs._tick_recall()
 		return "")
 	var done: bool = gs.credits == 150 and gs.crystal_ore == 7 and not gs.rover_in_tunnels and beds.put_to_bed == [gs.local_player_id] and gs._rescue_notes.size() == 1
+	if problem == "" and "in bed until 06:00" not in "\n".join(gs.phone_log):
+		problem = "The overnight rescue should still say when the player wakes up."
 	var got: String = "%d CR, %d ore, tunnels %s, bed %s" % [gs.credits, gs.crystal_ore, gs.rover_in_tunnels, beds.put_to_bed]
 	gs.free()
 	return problem if problem != "" else ("" if done else "Charged, rover home, in bed: %s" % got)
