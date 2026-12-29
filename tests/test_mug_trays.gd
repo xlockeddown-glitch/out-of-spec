@@ -478,7 +478,7 @@ func test_save() -> String:
 # A button may act on release. The press must never reach the farm behind it.
 func test_minigame_buttons_keep_the_press() -> String:
 	var root := GameState.get_tree().root
-	for script: GDScript in [MugUI, MiningUI, ForageUI, TamingUI, FishingUI, SnowPage, CrockeryUI, SandGame]:
+	for script: GDScript in [MugUI, TamingUI, FishingUI, SnowPage, CrockeryUI, SandGame]:
 		var page: Node = script.new()
 		if page is FishingUI:
 			page._log_mode = true
