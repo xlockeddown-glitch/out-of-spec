@@ -259,18 +259,35 @@ static func _brass(clay: StoryClay, shape: Callable) -> void:
 	clay.shine = false
 
 
-## A shelf of a seat on two brackets, with a cushion.
+## A hotel lobby bench on turned legs, with a buttoned piped cushion and a folded newspaper.
 func _seat(clay: StoryClay) -> void:
-	for x: float in [-6.0, 6.0]:
-		clay.block(Vector3(x, 2.4, 0.5), Vector3(0.7, 3.8, 0.8), DARK_WOOD, Vector3.ZERO, 0.15)
-		clay.tube([Vector3(x, 1.2, 0.7), Vector3(x, 2.6, 1.3), Vector3(x, 4.0, 2.4)], [0.28, 0.3, 0.32], DARK_WOOD, 8)
-	clay.block(Vector3(0, 4.35, 1.4), Vector3(15.6, 0.5, 2.7), WOOD, Vector3.ZERO, 0.12)
-	clay.block(Vector3(0, 5.0, 1.45), Vector3(14.6, 1.0, 2.5), WINE, Vector3.ZERO, 0.3)
-	clay.block(Vector3(0, 7.6, 0.65), Vector3(14.6, 3.4, 0.9), WINE, Vector3.ZERO, 0.25)
-	clay.block(Vector3(0, 9.5, 0.6), Vector3(15.6, 0.5, 1.1), WOOD, Vector3.ZERO, 0.12)
+	# Four chunky turned walnut legs resting solidly on the floor (y = 0..4.1), inside z <= 2.9.
+	for x: float in [-6.8, 6.8]:
+		for z: float in [0.55, 2.35]:
+			clay.tube([Vector3(x, 0.0, z), Vector3(x, 1.8, z), Vector3(x, 4.1, z)],
+				[0.32, 0.42, 0.34], DARK_WOOD, 5)
+		clay.tube([Vector3(x, 1.3, 0.6), Vector3(x, 1.3, 2.3)], [0.16, 0.16], DARK_WOOD, 4)
+	# Seat frame, plump wine cushion with rounded front roll & cream piping, and buttoned backrest.
+	clay.block(Vector3(0, 4.35, 1.45), Vector3(15.6, 0.55, 2.7), WOOD, Vector3.ZERO, 0.0)
+	clay.block(Vector3(0, 5.10, 1.42), Vector3(14.6, 1.12, 2.35), WINE, Vector3.ZERO, 0.0)
+	clay.tube([Vector3(-7.3, 5.10, 2.55), Vector3(7.3, 5.10, 2.55)], [0.56, 0.56], WINE, 6)
+	clay.tube([Vector3(-7.2, 5.62, 2.66), Vector3(7.2, 5.62, 2.66)], [0.11, 0.11], CREAM, 4)
+	clay.block(Vector3(0, 7.65, 0.68), Vector3(14.6, 3.30, 0.90), WINE, Vector3.ZERO, 0.0)
+	clay.tube([Vector3(-7.2, 9.25, 1.08), Vector3(7.2, 9.25, 1.08)], [0.10, 0.10], CREAM, 4)
+	clay.block(Vector3(0, 9.55, 0.62), Vector3(15.8, 0.52, 1.18), WOOD, Vector3.ZERO, 0.0)
+	# Turned wooden armrests at both ends.
+	for side: float in [-1.0, 1.0]:
+		var ax: float = side * 7.55
+		clay.tube([Vector3(ax, 4.5, 2.45), Vector3(ax, 6.4, 2.45)], [0.22, 0.26], DARK_WOOD, 4)
+		clay.tube([Vector3(ax, 6.5, 0.7), Vector3(ax, 6.5, 2.55)], [0.26, 0.28], WOOD, 4)
+	# Brass tufting buttons on the backrest (3 crisp diamond-turned studs).
 	_brass(clay, func() -> void:
-		for i: int in 4:
-			clay.ball(Vector3(-5.1 + 3.4 * i, 7.7, 1.1), Vector3(0.45, 0.45, 0.25), GOLD, Vector3.ZERO, 8))
+		for i: int in 3:
+			clay.block(Vector3(-4.4 + 4.4 * i, 7.7, 1.16), Vector3(0.46, 0.46, 0.22), GOLD, Vector3(0.0, 0.0, 0.785), 0.0))
+	# Small neatly folded cream hotel newspaper resting on the left end of the cushion.
+	clay.block(Vector3(-4.6, 5.76, 1.55), Vector3(3.3, 0.22, 2.0), CREAM, Vector3(0.0, 0.14, 0.0), 0.0)
+	clay.block(Vector3(-4.5, 5.96, 1.52), Vector3(3.1, 0.18, 1.8), CREAM, Vector3(0.0, 0.08, 0.0), 0.0)
+	clay.block(Vector3(-4.5, 6.08, 1.52), Vector3(2.3, 0.08, 0.30), DARK_WOOD, Vector3(0.0, 0.08, 0.0), 0.0)
 
 
 ## Sand for a fire, which is all the fire plan there ever was.

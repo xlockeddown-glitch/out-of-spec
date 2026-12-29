@@ -455,6 +455,22 @@ func test_a_new_farms_standards_still_find_a_stickered_job() -> String:
 		return "" if days >= 16 else "Only %d mornings of 20 had one the lab can do." % days)
 
 
+func test_a_stickered_job_uses_the_gauges_current_certificate() -> String:
+	return _with_farm(func(farm: Node) -> String:
+		var job: Dictionary = {"id": "rick_river_gauge", "sticker": CertaintyCase.SOURCE}
+		var standard: String = "reference_gauge"
+		var cert: Dictionary = farm._issue_certificate(standard, 6, 0.0, 0.0, false, farm.IN_HOUSE)
+		cert.expanded_uncertainty = 0.28
+		# A reading near 0.60 kPa passes with the catalogue U but falls in the measured guard band.
+		farm.rng.seed = 912
+		for i: int in 256:
+			var row: Dictionary = {"standard_id": standard}
+			CertaintyCase.note_job(farm, job, row)
+			if absf(row.as_found) >= 0.57 and absf(row.as_found) <= 0.62:
+				return "" if row.as_found_result == CalUncertainty.INDETERMINATE else "The stickered gauge used the wrong limit: %s" % row
+		return "No borderline reading for the stickered gauge.")
+
+
 ## Takes and does the stickered job of the day. "" or why not.
 func _do_job(farm: Node) -> String:
 	for i: int in farm.job_board.size():

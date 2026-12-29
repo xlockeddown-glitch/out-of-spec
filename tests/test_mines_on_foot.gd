@@ -77,7 +77,7 @@ func test_console_and_old_books() -> String:
 	_start()
 	farm.zones_unlocked.append(ZONE)
 	farm.player_places[HOST] = [ZonePresence.DOME, 0]
-	if farm.fast_travel(ZONE, HOST) != "" or not crew.is_in_zone(HOST) or not farm.trip_on_foot:
+	if farm.fast_travel(ZONE, HOST) != "" or farm.report_place(ZONE, 0, HOST) != "" or not crew.is_in_zone(HOST) or not farm.trip_on_foot:
 		return _end("Console trip on foot")
 	farm.rover_depth = 2
 	farm.crystal_ore += 6
@@ -106,6 +106,18 @@ func _edge(at: Vector3, action: StringName, args: Array, who: String = HOST) -> 
 	_stand(at + Vector3.RIGHT * 4.0, who)
 	var reason: String = commands.execute(who, action, args)
 	return "" if reason == "" else "%s refused at 4 meters. %s" % [action, reason]
+
+
+func test_repeated_exit_checks_build_no_more_grids() -> String:
+	var expected := TunnelRock.at_in(ZoneDepth._blank(), ZoneDepth.UP_CELL)
+	var edge := expected + Vector3.RIGHT * ZoneDepth.REACH_M
+	if ZoneDepth.ascent_position() != expected:
+		return "The way up moved."
+	var before: int = ZoneDepth.blank_grids
+	for i: int in 10:
+		if ZoneDepth.ascent_position() != expected or not ZoneDepth.near_ascent(edge) or ZoneDepth.near_ascent(edge + Vector3.RIGHT):
+			return "The exit must keep its reach."
+	return "" if ZoneDepth.blank_grids == before else "Looking for the exit built another blank grid."
 
 
 func test_hatches_lift_and_tomorrow_move_both_walkers() -> String:
@@ -139,7 +151,11 @@ func test_late_guest_takes_the_find_once_from_their_own_feet() -> String:
 	var guest: Node = _guest(_sessions[0])
 	var id: String = guest.commands.state.local_player_id
 	farm.player_places[id] = [ZonePresence.DOME, 0]
-	if farm.fast_travel(ZONE, id) != "" or crew.zone_poses(ZONE, 1).size() != 2:
+	var held := CoopSession.players.duplicate()
+	CoopSession.players.assign([HOST, id])
+	var arrived := farm.fast_travel(ZONE, id) == "" and farm.report_place(ZONE, 1, id) == ""
+	CoopSession.players.assign(held)
+	if not arrived or crew.zone_poses(ZONE, 1).size() != 2:
 		return _end("Late arrival at depth 1. " + id)
 	var layout: Dictionary = ZoneDepth.layout(0, ZONE, 1, 1)
 	var find: Dictionary = layout.finds[0]
@@ -158,7 +174,7 @@ func test_late_guest_takes_the_find_once_from_their_own_feet() -> String:
 	return _end(_edge(TunnelRock.at_in(layout.grid, vent.cell), &"take_find", [ZoneHazards.sample_id(1, vent.id), 1]))
 
 
-func test_ice_still_needs_a_rover() -> String:
+func test_ice_allows_finds_but_not_lava_jobs() -> String:
 	_start()
 	farm.rover_zone = IceDepth.ZONE
 	farm.rover_depth = 1
@@ -167,7 +183,10 @@ func test_ice_still_needs_a_rover() -> String:
 	var at: Vector3 = TunnelRock.at_in(ice.grid, ice.finds[0].cell)
 	farm.park_rover(farm.TUNNEL_ROVER, Transform3D(Basis.IDENTITY, at))
 	crew._put_in_zone(HOST, IceDepth.ZONE, 1, [at.x, 0.0, at.z, 0.0, 0.0])
-	for ask: Array in [[&"take_find", [ice.finds[0].id, 1]], [&"change_depth", [0]], [&"use_lift", [0]], [&"repair_lift", []], [&"place_beacon", ["spot_west"]], [&"clear_loose_basalt", [1]], [&"enter_vent", ["vent", 1]], [&"catch_sentinel", [50.0]], [&"catch_vent_spider", [25.0]], [&"buy_camp_supplies", []], [&"leave_zone", []]]:
+	commands.execute(HOST, &"take_find", [ice.finds[0].id, 1])
+	if not ice.finds[0].id in ZoneDepth.taken_today(farm.finds_taken, IceDepth.ZONE, 1):
+		return _end("A walker beside an ice find can take it")
+	for ask: Array in [[&"place_beacon", ["spot_west"]], [&"clear_loose_basalt", [1]], [&"enter_vent", ["vent", 1]], [&"catch_sentinel", [50.0]], [&"catch_vent_spider", [25.0]]]:
 		if commands.execute(HOST, ask[0], ask[1]) != CoopWalkers.REFUSAL:
 			return _end("Ice let a walker ask for %s" % ask[0])
 	return _end()
@@ -266,6 +285,40 @@ func test_cool_hand_and_a_hot_step() -> String:
 	if safe.distance_to(at) < 2.0 or not TunnelRock.holds_in(grid, safe) or stock != [farm.crystal_ore, farm.rover_condition, farm.rover_fuel]:
 		return _end("Step back to safety without damage")
 	return _end()
+
+
+func test_vent_command_before_the_guest_step_retries_while_still_hot() -> String:
+	var scene_test := preload("res://tests/test_tunnel_walk_scene.gd").new()
+	var screen: Node = await scene_test._open(1)
+	screen.set_process(false)
+	_start()
+	farm.rover_zone = ZONE
+	farm.rover_depth = 1
+	farm.player_places[FRIEND] = [ZONE, 1]
+	var vent: Dictionary = screen._vents[0]
+	var at: Vector3 = TunnelRock.at(vent.cell)
+	while not ZoneHazards.is_hot(vent, GameClock.elapsed_days):
+		GameClock.elapsed_days += 1.0 / 1440.0
+	_stand(at + Vector3.BACK * TunnelRock.CELL_M, FRIEND)
+	var answers: Array = []
+	FarmCommands.guest = true
+	FarmCommands.remote = func(action: StringName, args: Array) -> String:
+		FarmCommands.guest = false
+		var reply: String = commands.execute(FRIEND, action, args)
+		FarmCommands.guest = true
+		answers.append(reply)
+		return reply
+	var pose: Array = [at.x, 0.0, at.z, 0.0, 0.0]
+	CoopWalkers._put_in_zone(HOST, ZONE, 1, pose)
+	screen._watch_vents(true)
+	crew._on_walked(FRIEND, pose + [crew.zone_tag(ZONE, 1)])
+	await scene_test._tree().create_timer(0.25).timeout
+	CoopWalkers._put_in_zone(HOST, ZONE, 1, pose)
+	screen._watch_vents(true)
+	var hit: bool = farm.zone_heat_trip and farm.tunnel_actor(FRIEND) != at
+	FarmCommands.guest = false
+	var problem: String = "" if hit and answers == ["You are clear of that vent.", ""] else "Missed the delayed vent step: %s" % [answers]
+	return scene_test._finish(_end(problem))
 
 
 func test_real_walking_scene_and_controller() -> String:
@@ -367,6 +420,8 @@ func test_the_gate_key_by_hand() -> String:
 	farm._move_rover_to(1, ZoneDepth.start_transform(), HOST)
 	var grid: PackedStringArray = ZoneDepth.grid_for(1, 0, 1)
 	var before: int = farm.stone
+	var ask: Dictionary = DataManager.get_record(&"quests", "daily_bram_ore", "quests")
+	var entry: Dictionary = QuestEngine._accepted(farm, ask, [HOST], HOST)
 	var seams: Array[Dictionary] = HandMining.tube_seams(0, 1, 1)
 	for seam: Dictionary in seams.slice(0, 2):
 		var reason: String = _edge(TunnelRock.at_in(grid, seam.cell), &"take_find", [seam.id, 1])
@@ -374,6 +429,8 @@ func test_the_gate_key_by_hand() -> String:
 			return _end("Each seam pays once. " + reason)
 	if not farm.mine_gate_open or farm.stone != before + 4:
 		return _end("Two seams should open the gate")
+	if QuestEngine.step_count(farm, ask.steps[0], entry, [HOST], HOST) != 2 or "stone" not in ask.steps[0].text.to_lower():
+		return _end("Bram's ask should name and count both stone seams.")
 	_stand(TunnelRock.at_in(grid, seams[2].cell))
 	if farm.take_find(seams[2].id, 1, HOST) == "":
 		return _end("Quartz needs skill and a pickaxe")
@@ -559,6 +616,52 @@ func _lend(who: String) -> String:
 	return commands.execute(who, &"borrow_tractor", [farm.ROVER])
 
 
+func test_guest_tills_from_the_loan_but_a_loan_has_no_digger() -> String:
+	_start()
+	var own := farm.ensure_player_rover(FRIEND)
+	if farm.walk_tubes(HOST) != "" or _lend(FRIEND) != "":
+		return _end("The guest needs the host's tractor.")
+	farm.park_rover(own, Transform3D(Basis.IDENTITY, Vector3(-7.0, 0.0, -7.0)))
+	farm.park_rover(farm.ROVER, Transform3D(Basis.IDENTITY, Vector3(7.0, 0.0, 7.0)))
+	var far := Vector3i(-4, 0, -4)
+	if commands.execute(FRIEND, &"till", [far]) or farm.tilled_cells.has(far):
+		return _end("The empty tractor tilled a cell.")
+	if not commands.execute(FRIEND, &"till", [Vector3i(3, 0, 3)]):
+		return _end("The guest could not till beside the loan.")
+	var clear := OrePocket.cells(farm.world_seed).filter(func(at: Vector2i) -> bool: return farm.dig_problem(at) == "")
+	if clear.is_empty():
+		return _end("No clear ore pocket for the dig.")
+	var cell: Vector2i = clear[0]
+	var middle := (Vector2(cell) + Vector2.ONE * 0.5) * Terrain.CELL_M
+	farm.park_rover(farm.ROVER, Transform3D(Basis.IDENTITY, Vector3(middle.x + 2.0, 0.0, middle.y + 2.0)))
+	var parked := MechRules.condition(farm, "rover", own)
+	var driven := MechRules.condition(farm, "rover", farm.ROVER)
+	var why: String = commands.execute(FRIEND, &"dig", [Vector3i(cell.x, 0, cell.y)])
+	if why != BuiltWheels.NO_DIGGER or farm.dug.has(cell):
+		return _end("A borrowed tractor must refuse to dig: '%s'." % why)
+	return _end("" if MechRules.condition(farm, "rover", own) == parked and MechRules.condition(farm, "rover", farm.ROVER) == driven else "A refused dig wore a tractor.")
+
+
+func test_bram_shows_the_loan_grade_but_needs_our_own_wheels() -> String:
+	var errand: RefCounted = preload("res://tests/test_earn_tractor.gd").new()
+	return errand._on_the_farm(GameState.TRACTOR_JOB_DONE, func(live: Node) -> String:
+		var loan := GameState.ensure_player_rover(FRIEND)
+		GameState.park_rover(loan, BramBay.pose())
+		GameState.rover_grades[loan] = {"first_grade": MinigameScore.RARE}
+		GameState.rover_grades.erase(GameState.ROVER)
+		GameState.wheel_meters = GameState.wheel_service_due_m()
+		CoopWalkers.went_in()
+		CoopWalkers.borrowed[HOST] = loan
+		live._bind_driven_rover()
+		live._refresh_bram()
+		var button: Button = live._hud._wheels_button
+		if not MinigameScore.RARE in button.text or not GameState.BRAM_PARK in button.text or not button.disabled:
+			return "The phone must show the driven grade and explain why service is closed. " + button.text
+		if not GameState.fuel_at_bram_bay(HOST) or live.verb_target().get("sheet") != live._stall:
+			return "The borrower should still be able to shop."
+		return "")
+
+
 func test_owner_comes_back_while_a_friend_drives() -> String:
 	_start()
 	farm.walk_tubes(HOST)
@@ -575,6 +678,95 @@ func test_owner_comes_back_while_a_friend_drives() -> String:
 		return _end("Getting out gives it back")
 	var why: String = crew.get_in(HOST)
 	return _end("" if why == "" and farm.can_drive_rover(HOST, farm.ROVER) and not farm.can_drive_rover(FRIEND, farm.ROVER) else "The owner drives again. " + why)
+
+
+func test_late_loan_then_walk_in_from_the_seat_and_drive_home() -> String:
+	return _loan_trip(false)
+
+
+func test_cancelled_wait_keeps_the_loan_and_tube_answers() -> String:
+	return _loan_trip(true)
+
+
+func _loan_trip(cancel: bool) -> String:
+	_start(true)
+	farm.rovers_node.walkers = crew
+	var guest: Node = _guest(_sessions[0])
+	var copy: Node = preload("res://scripts/autoload/CoopWalkers.gd").new()
+	copy.start(guest, guest.commands.state, null)
+	guest.commands.state.walkers_node = copy
+	guest.commands.walkers = copy
+	var problem := _late_loan_trip(guest, copy, cancel)
+	copy.free()
+	return _end(problem)
+
+
+## Either the Ask expires first, or the UI stops waiting with the Ask still live.
+func _cut_wait(guest: Node, action: StringName, args: Array, cancel: bool) -> Array:
+	if not cancel:
+		guest.answer_timeout_ms = -1
+	var reply := _request(guest, action, args)
+	if cancel:
+		guest.commands.cancel_wait()
+	else:
+		guest.poll()
+		guest.answer_timeout_ms = 3000
+	return reply
+
+
+func _late_loan_trip(guest: Node, copy: Node, cancel: bool) -> String:
+	var id: String = guest.commands.state.local_player_id
+	var own: String = farm.ensure_player_rover(id)
+	guest.commands.state.ensure_player_rover(id)
+	var at := farm.TUNNEL_PAD + Vector3.RIGHT * 2.0
+	farm.park_rover(own, Transform3D(Basis.IDENTITY, at))
+	farm.walk_tubes(HOST)
+	crew.stand(id, farm.TUNNEL_PAD + Vector3.LEFT)
+	copy.stand(id, farm.TUNNEL_PAD + Vector3.LEFT)
+	var first := _cut_wait(guest, &"borrow_tractor", [farm.ROVER], cancel)
+	if first != ([] if cancel else [FarmCommands.MAYBE_DONE_TEXT]) or copy.borrowed.has(id):
+		return "A cut wait cannot grant a loan."
+	if not _until(func() -> bool: return copy.borrowed.has(id)) or copy.is_out(id) or copy.borrowed != crew.borrowed:
+		return "The late yes must seat the guest without another press."
+	farm.park_rover(farm.ROVER, Transform3D.IDENTITY)
+	var refused := _request(guest, &"walk_tubes")
+	if not _until(func() -> bool: return not refused.is_empty()) or refused == [""] or not copy.borrowed.has(id):
+		return "A refusal must leave the guest in the loan."
+	farm.park_rover(farm.ROVER, Transform3D(Basis.IDENTITY, farm.TUNNEL_PAD))
+	var walked := _cut_wait(guest, &"walk_tubes", [], cancel)
+	if not _until(func() -> bool: return not copy.borrowed.has(id)) or crew.borrowed.has(id) or not crew.is_in_zone(id):
+		return "Entering from the seat must end the loan on both screens."
+	if walked != ([""] if cancel else [FarmCommands.MAYBE_DONE_TEXT]):
+		return "The live Ask must deliver the accepted entry to the farm."
+	_stand(farm.TUNNEL_EXIT, id)
+	var left := _request(guest, &"leave_zone")
+	if not _until(func() -> bool: return not left.is_empty()) or left != [""] or not crew.is_out_on_farm(id):
+		return "The borrower could not walk out."
+	copy.at_mouth(id)
+	var boarded := _request(guest, &"get_into_rover")
+	if not _until(func() -> bool: return not boarded.is_empty()) or boarded != [""] or not guest.commands.state.can_drive_rover(id, own):
+		return "The guest could not drive their own tractor again."
+	copy.went_in()
+	var moved := at + Vector3.RIGHT
+	guest.drive(own, [moved.x, moved.y, moved.z, 0.0, 1.0, true])
+	if not _until(func() -> bool: return farm.rovers_node.driver(own) == id and farm.parked_rover_transform(own).origin.is_equal_approx(moved)):
+		return "The host did not take the guest's drive after boarding."
+	return ""
+
+
+func test_late_borrow_reply_binds_only_on_success() -> String:
+	var errand: RefCounted = preload("res://tests/test_earn_tractor.gd").new()
+	return errand._on_the_farm(GameState.TRACTOR_JOB_DONE, func(live: Node) -> String:
+		var id := GameState.ensure_player_rover(FRIEND)
+		FarmCommands.guest = true
+		CoopSession.late_answer.emit(&"borrow_tractor", [id], "Stand beside the tractor.")
+		if live._rover.rover_id != GameState.ROVER or not CoopWalkers.is_out(HOST):
+			return "A late refusal moved the walker."
+		CoopSession.late_answer.emit(&"borrow_tractor", [id], "")
+		if live._rover.rover_id != id or CoopWalkers.is_out(HOST) or not GameState.can_drive_rover(HOST, id):
+			return "The late loan did not reach the controls."
+		CoopSession.late_answer.emit(&"get_out_of_rover", [0.0, 0.0], "")
+		return "" if live._rover.rover_id == GameState.ROVER else "The late exit left the loan bound.")
 
 
 func test_borrower_who_disconnects_gives_the_tractor_back() -> String:

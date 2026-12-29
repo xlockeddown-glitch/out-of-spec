@@ -114,8 +114,11 @@ static func _check(farm: Node, state: WalkAreaState, node: Dictionary, who: Stri
 		var at: Vector3 = walkers.spot(walkers.in_area[who].pose)
 		if not reachable.has(area.world_to_cell(at)) or not state.reachable(area.world_to_cell(at)).has(node.cell):
 			return "The path is blocked."
-		if at.distance_to(area.cell_to_world(node.cell)) > WalkAreaScene.REACH_M + CoopWalkers.AREA_SLACK_M:
+		var target := area.cell_to_world(node.cell)
+		if at.distance_to(target) > WalkAreaScene.REACH_M + CoopWalkers.AREA_SLACK_M:
 			return "Too far."
+		if not clear_reach(area.rows, node.cell, (at - target) / WalkArea.CELL_M, state):
+			return "The path is blocked."
 	if not state.powered(node.get("breaker", "")):
 		return ColonyRuin.logs_data()["planters_dark"]
 	if not available(state, node, floori(GameClock.elapsed_days)):
@@ -184,8 +187,26 @@ static func finish(farm: Node, quality: int, who: String) -> Dictionary:
 	return {"ok": true, "count": node.count, "extra": extra}
 
 
+## Third seam at colony-mine depths 1 to 6. Index 0 is unused.
+const MINE_SEAM_PATH: String = "res://data/mine_seams.json"
+## Mine plans draw 440 to 462. These tags are free on that stream.
+const MINE_SEAM_TAG: int = 480
+static var _rare_ids: Array = JSON.parse_string(FileAccess.get_file_as_string(MINE_SEAM_PATH))
+
+
 # Draw on the original floor so clearing the rubble never moves a seam.
 static func tube_seams(world_seed: int, depth: int, day: int) -> Array[Dictionary]:
+	return zone_seams(ZoneDepth.ZONE, world_seed, depth, day)
+
+
+static func zone_seams(zone: String, world_seed: int, depth: int, day: int) -> Array[Dictionary]:
+	if zone == MineDepth.ZONE:
+		var layout_today: Dictionary = MineDepth.layout(world_seed, depth, day)
+		if layout_today.is_empty():
+			return []
+		return _mine_seams(layout_today, ZoneDepth.stream(world_seed, zone, depth, day))
+	if zone != ZoneDepth.ZONE:
+		return []
 	var seams: Array[Dictionary] = []
 	var layout: Dictionary = ZoneDepth.layout(world_seed, ZoneDepth.ZONE, depth, day)
 	if layout.is_empty():
@@ -207,6 +228,112 @@ static func tube_seams(world_seed: int, depth: int, day: int) -> Array[Dictionar
 	return seams
 
 
+# Up to three seams in the passages. Nothing shored, cleared or made safe: the day's floor alone.
+static func _mine_seams(layout: Dictionary, base: int) -> Array[Dictionary]:
+	var depth: int = layout.depth
+	var grid: PackedStringArray = layout.grid
+	var paths: PackedStringArray = grid.duplicate()
+	var banned: Dictionary = ZoneDepth.ring_cells(depth, 1)
+	var blocked: Array[int] = MineDepth.blocked_rooms(base, depth)
+	for index: int in layout.rooms.size():
+		var mouth: Vector2i = layout.mouths[index]
+		for cell: Vector2i in [mouth, mouth + MineDepth.across_of(layout, index)]:
+			_ban_disk(banned, cell)
+			if index in blocked:
+				paths[cell.y] = paths[cell.y].erase(cell.x, 1).insert(cell.x, "#")
+		for cell: Vector2i in ZoneDepth.floor_cells(grid, layout.rooms[index]):
+			banned[cell] = true
+	for item: Dictionary in layout.finds + layout.charges:
+		_ban_disk(banned, item.cell)
+	var plan: Dictionary = MinePlans.plan_of(layout)
+	var decor: Array[Vector2i] = ZoneScatter.MINE_DEPTH_DECOR if plan.is_empty() else MinePlans.decor_cells(plan)
+	for cell: Vector2i in decor:
+		banned[cell] = true
+	banned[Vector2i(14, 15)] = true  # landing sign on every plan
+
+	var options: Array[Vector2i] = []
+	for cell: Vector2i in ZoneDepth.reachable(paths, ZoneDepth.START_CELL):
+		if banned.has(cell) or MineDepth.pocket_in_reach(layout, TunnelRock.at_in(grid, cell)):
+			continue
+		if _by_rock(grid, cell) and not _one_wide(grid, cell):
+			options.append(cell)
+	var seams: Array[Dictionary] = []
+	for cell: Vector2i in _pick_seams(options, base, 0):
+		var index: int = seams.size()
+		var node: Dictionary = NODES.mine_crawl[0]
+		if index == 2:
+			for deposit: Dictionary in NODES.mine_crawl:
+				if deposit.id == _rare_ids[depth]:
+					node = deposit
+					break
+		seams.append({"kind": "seam", "cell": cell, "id": "d%d_seam%d" % [depth, index], "node": node})
+	return seams
+
+
+# On the old floor a middle pick can rule out both ends. Try another order before settling for fewer.
+static func _pick_seams(options: Array[Vector2i], base: int, index: int, visits: Array[int] = []) -> Array[Vector2i]:
+	var best: Array[Vector2i] = []
+	while not options.is_empty():
+		if not visits.is_empty():
+			visits[index] += 1
+		var cell: Vector2i = options.pop_at(ZoneDepth.draw(base, MINE_SEAM_TAG + index, options.size()))
+		var chosen: Array[Vector2i] = [cell]
+		if index < 2:
+			var kept: Array[Vector2i] = []
+			for other: Vector2i in options:
+				if maxi(absi(other.x - cell.x), absi(other.y - cell.y)) > 1:
+					kept.append(other)
+			chosen.append_array(_pick_seams(kept, base, index + 1, visits))
+		if chosen.size() > best.size():
+			best = chosen
+		if best.size() + index == 3:
+			break
+	return best
+
+
+static func _ban_disk(ban: Dictionary, cell: Vector2i) -> void:
+	for dy: int in range(-1, 2):
+		for dx: int in range(-1, 2):
+			ban[cell + Vector2i(dx, dy)] = true
+
+
+## A short reach to a cell center, with the walker's offset in cells. Check the
+## whole segment against solid squares, including both sides of a corner.
+static func clear_reach(grid: PackedStringArray, target: Vector2i, offset: Vector3, state: WalkAreaState = null) -> bool:
+	var end := Vector3(target.x, 0.0, target.y)
+	return clear_segment(grid, end + offset, end, state)
+
+
+## Positions in cell units, including the fractions between cell centers.
+static func clear_segment(grid: PackedStringArray, from: Vector3, to: Vector3, state: WalkAreaState = null) -> bool:
+	from.y = 0.0
+	to.y = 0.0
+	for z: int in range(ceili(minf(from.z, to.z) - 0.5), floori(maxf(from.z, to.z) + 0.5) + 1):
+		for x: int in range(ceili(minf(from.x, to.x) - 0.5), floori(maxf(from.x, to.x) + 0.5) + 1):
+			var cell := Vector2i(x, z)
+			var blocked := not state.passable(cell) if state != null else _rock_at(grid, cell)
+			var square := AABB(Vector3(x - 0.5, -0.5, z - 0.5), Vector3.ONE)
+			if blocked and square.intersects_segment(from, to) != null:
+				return false
+	return true
+
+
+static func _rock_at(grid: PackedStringArray, cell: Vector2i) -> bool:
+	if cell.y < 0 or cell.y >= grid.size() or cell.x < 0 or cell.x >= grid[cell.y].length():
+		return true
+	return grid[cell.y][cell.x] != "."
+
+
+static func _by_rock(grid: PackedStringArray, cell: Vector2i) -> bool:
+	return _rock_at(grid, cell + Vector2i.LEFT) or _rock_at(grid, cell + Vector2i.RIGHT) \
+			or _rock_at(grid, cell + Vector2i.UP) or _rock_at(grid, cell + Vector2i.DOWN)
+
+
+static func _one_wide(grid: PackedStringArray, cell: Vector2i) -> bool:
+	return (_rock_at(grid, cell + Vector2i.UP) and _rock_at(grid, cell + Vector2i.DOWN)) \
+			or (_rock_at(grid, cell + Vector2i.LEFT) and _rock_at(grid, cell + Vector2i.RIGHT))
+
+
 static func problem(farm: Node, node: Dictionary, player_id: String) -> String:
 	var skill: String = node.get("skill", "hand_mining")
 	if farm.skill_level(skill, player_id) < int(node.min_level):
@@ -220,12 +347,9 @@ static func problem(farm: Node, node: Dictionary, player_id: String) -> String:
 static func award(farm: Node, node: Dictionary, player_id: String, great: bool = false) -> String:
 	var count: int = int(node.count)
 	match node.reward:
-		"stone":
-			farm.stone += count
-			farm.stone_changed.emit()
-		"crystal_ore":
-			farm.crystal_ore += count
-			farm.ore_changed.emit(farm.crystal_ore)
+		"stone", "crystal_ore":
+			TradeRules._add(farm, node.reward, count, farm._player(player_id))
+			TradeRules._announce(farm, node.reward)
 		_:
 			farm.walk_collectibles[node.reward] = int(farm.walk_collectibles.get(node.reward, 0)) + count
 	farm._award_xp(node.source, player_id, 1.1 if great else 1.0)

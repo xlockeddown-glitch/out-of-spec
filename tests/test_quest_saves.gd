@@ -1,6 +1,5 @@
 extends RefCounted
-## A farm saved before the quests left the Manager's calibrations out: its open steps go on where
-## they stood (QuestEngine.settle_bases).
+## A farm saved before a quest changed what it counts keeps its progress (QuestEngine.settle_bases).
 
 const HOST: String = "player_1"
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
@@ -72,6 +71,42 @@ func _load(farm: GameStateScript) -> String:
 	if problem == "":
 		farm.update_quests_on_load()
 	return problem
+
+
+func test_an_old_seam_count_does_not_delay_rozs_ask() -> String:
+	return _on_day_2(func(farm: GameStateScript) -> String:
+		var ask: Dictionary = _open("mine", 2)
+		ask.accepted = GameClock.get_day_index()
+		ask["carried"] = {}
+		farm.player_quest_state = {HOST: {"daily_roz_seam": ask}}
+		farm.action_counts = {HOST: {"mine_stone_seam": {"count": 2, "xp": 0}}}
+		var problem: String = _load(farm)
+		if problem != "":
+			return problem
+		if QuestEngine.daily_ask(farm, HOST).get("id") != "daily_roz_seam" or QuestEngine.daily_done(farm, HOST):
+			return "Roz's old ask must stay open."
+		problem = preload("res://tests/helpers/miner.gd").mine(farm, "mine_crawl", "stone_seam", HOST)
+		if problem != "":
+			return problem
+		farm.update_quests([HOST], false)
+		return "" if QuestEngine.daily_done(farm, HOST) else "The first crawlspace seam after loading should count.")
+
+
+func test_brams_old_ore_ask_keeps_a_forgotten_guests_fissure() -> String:
+	return _on_day_2(func(farm: GameStateScript) -> String:
+		var ask: Dictionary = _open("mine", 0, 1)
+		ask.accepted = GameClock.get_day_index()
+		ask["carried"] = {}
+		farm.player_quest_state = {HOST: {"daily_bram_ore": ask}}
+		for i: int in 2:
+			var problem: String = _load(farm)
+			if problem != "":
+				return problem
+			if _entry(farm, "daily_bram_ore").shown.get("mine") != 1 or QuestEngine.daily_done(farm, HOST):
+				return "The saved ask should still show one of two."
+		farm.mine_fissure(farm.FISSURES[0], HOST)
+		farm.update_quests([HOST], false)
+		return "" if QuestEngine.daily_done(farm, HOST) else "One more fissure should finish Bram's ask.")
 
 
 func test_a_save_in_the_middle_of_such_a_step_keeps_its_count() -> String:

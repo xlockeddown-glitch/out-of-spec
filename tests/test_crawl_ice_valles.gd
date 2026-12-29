@@ -308,10 +308,14 @@ func test_a_fall_in_valles_lands_back_at_the_start() -> String:
 	GameState.walk_areas = {}
 	var scene: WalkAreaScene = _scene(VallesCrawl.ID)
 	var problem: String = ""
+	var last := scene.area.cell_to_world(Vector2i(7, 8))
+	CoopWalkers.area_moved(scene.area.id, last, 0.0, 0.0)
 	scene.walker.global_position = scene.area.cell_to_world(Vector2i(9, 7))
 	scene.tick_hazards(0.0)
 	if scene.area.world_to_cell(scene.walker.global_position) != scene.area.spawn_cell:
 		problem = "A fall must put the walker back at the start."
+	elif CoopWalkers.spot(CoopWalkers.area_poses(scene.area.id)[GameState.local_player_id]) != scene.walker.global_position:
+		problem = "The fall must reset walking distance before the next movement."
 	scene.free()
 	GameState.walk_areas = held_areas
 	return problem

@@ -153,6 +153,8 @@ func _count(gs: GameStateScript) -> Dictionary:
 
 
 func test_every_saved_variable_has_a_signal_or_is_named_as_without() -> String:
+	if FarmSync.SHOWN_BY.get(&"diggers_changed") != ["diggers"]:
+		return "The bucket needs its own signal."
 	if FarmSync.SHOWN_BY.get(&"built_rides_changed") != ["built_rides"]:
 		return "The workbench needs its own signal."
 	if FarmSync.SHOWN_BY.get(&"fish_tired_changed") != ["fish_tired"]:
@@ -164,6 +166,7 @@ func test_every_saved_variable_has_a_signal_or_is_named_as_without() -> String:
 	var expected: Array[String] = gs.SAVED_FIELDS + gs.SAVED_LATER
 	expected.append("maybe_holder")  # Guests only (slice 376).
 	expected.append("hut_holder")
+	expected.append("bunting_caller")
 	expected.append("kite_air")
 	expected.append("fetch_runs")
 	expected.append("pitch_runs")
@@ -182,6 +185,7 @@ func test_guest_sees_knock_stones_once_per_change() -> String:
 		if problem != "":
 			return problem
 		var counts: Dictionary = _count(guest)
+		host.egg_runs = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 2] } }
 		host.mug_trays = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [1, 2] } }
 		host.knock_stones = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 3] } }
 		bytes = FarmSync.capture(host)
@@ -189,10 +193,26 @@ func test_guest_sees_knock_stones_once_per_change() -> String:
 			problem = FarmSync.update(bytes, guest)
 			if problem != "":
 				return problem
+			if guest.egg_runs != host.egg_runs or counts.get("egg_runs_changed", 0) != 1:
+				return "Guest needs both nests and one signal after update %d." % (i + 1)
 			if guest.mug_trays != host.mug_trays or counts.get("mug_trays_changed", 0) != 1:
 				return "Guest needs both returns and one signal after update %d." % (i + 1)
 			if guest.knock_stones != host.knock_stones or counts.get("knock_stones_changed", 0) != 1:
 				return "Guest needs both opened stones and one signal after update %d." % (i + 1)
+		return "")
+
+
+func test_buntings_caller_can_still_hear_the_welcome_after_rejoining() -> String:
+	return _as_guest(func(host: GameStateScript, guest: GameStateScript, _bytes: PackedByteArray) -> String:
+		host.bunting_caller = "player_2"
+		var welcome := FarmSync.capture(host)
+		for who: String in ["player_3", "player_2"]:
+			guest.local_player_id = who
+			var problem := FarmSync.join(welcome, guest)
+			if problem != "":
+				return problem
+			if guest.bunting_caller != host.bunting_caller or guest.bunting_welcome_seen != (who != host.bunting_caller):
+				return "Only the returning caller should have a welcome waiting."
 		return "")
 
 

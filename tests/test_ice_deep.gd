@@ -14,6 +14,11 @@ const ZONE: String = "ice_caves"
 const GATE: String = "ice_caves_cores"
 
 
+func _send(gs: GameStateScript) -> Dictionary:
+	var quote: Array = gs.ice_core_quote()
+	return gs.send_ice_core(quote[0], quote[1], quote[2], HOST)
+
+
 func _state() -> GameStateScript:
 	var gs: GameStateScript = GameStateScript.new()
 	gs.build_registry()
@@ -290,7 +295,7 @@ func test_sending_a_deep_core_goes_first_and_pays_the_deep_return() -> String:
 		gs.ice_cores_held = 1
 		gs.deep_ice_cores_held = 1
 		gs.credits = 2000
-		var sent: Dictionary = gs.send_ice_core(HOST)
+		var sent: Dictionary = _send(gs)
 		if not sent.get("ok", false):
 			gs.free()
 			return "send_ice_core failed: %s" % [sent]
@@ -317,7 +322,7 @@ func test_sending_a_deep_core_goes_first_and_pays_the_deep_return() -> String:
 		gs.deep_ice_cores_held = 1
 		gs.credits = 2000
 		GameClock.elapsed_days = 20.0
-		if not gs.send_ice_core(HOST).get("ok", false):
+		if not _send(gs).get("ok", false):
 			problems.append("A deep core alone could not be sent.")
 		gs.free()
 		return "")
@@ -439,7 +444,7 @@ func test_a_deep_core_trip_in_flight_survives_the_save() -> String:
 		gs.give_lab_xp(50000)
 		gs.deep_ice_cores_held = 1
 		gs.credits = 2000
-		var sent: Dictionary = gs.send_ice_core(HOST)
+		var sent: Dictionary = _send(gs)
 		if not sent.get("ok", false):
 			gs.free()
 			return "send_ice_core failed: %s" % [sent]
@@ -470,10 +475,10 @@ func test_a_plain_core_still_pays_the_plain_return_after_a_deep_one() -> String:
 		gs.ice_cores_held = 1
 		gs.deep_ice_cores_held = 1
 		gs.credits = 2000
-		var first: Dictionary = gs.send_ice_core(HOST)
+		var first: Dictionary = _send(gs)
 		gs._receive_oirm_returns(int(first.get("return_day", 0)))
 		GameClock.elapsed_days = 20.0
-		var second: Dictionary = gs.send_ice_core(HOST)
+		var second: Dictionary = _send(gs)
 		if not first.get("ok", false) or not second.get("ok", false) or gs.ice_cores_held != 0 or gs.deep_ice_cores_held != 0:
 			problems.append("Both cores were not sent: %s, %s." % [first, second])
 		var credits: int = gs.credits

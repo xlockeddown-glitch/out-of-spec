@@ -212,6 +212,7 @@ func _open(zone: String, depth: int) -> Node:
 		"save": SaveGame.snapshot(), "paused": GameClock.paused, "outside": SceneSwitcher.outside, "guest": FarmCommands.guest,
 		"layout": [ZoneDepth.local_depth, ZoneDepth.local_layout, ZoneDepth.local_zone],
 		"arrival": [ZoneDepth.arrive_at, ZoneDepth.arrive_pending, ZoneDepth.arrive_from], "hook": SceneSwitcher.swap_hook, "scene": _tree().current_scene,
+		"walk": [WalkAreaScene.area_id, WalkAreaScene.arrive_cell, WalkAreaScene.parked_on_entry], "player": GameState.local_player_id,
 		"bed": CoopBeds.in_bed.duplicate(),
 	}
 	_went.clear()
@@ -230,12 +231,18 @@ func _open(zone: String, depth: int) -> Node:
 
 func _scene(zone: String, depth: int) -> Node:
 	GameState.rover_transforms[GameState.TUNNEL_ROVER] = ZoneDepth.rebuild_pose(null, depth, GameState.world_seed, GameClock.get_day_index(), zone)
-	ZoneDepth.follow(depth, GameState.world_seed, GameClock.get_day_index(), zone, GameState.basalt_cleared)
+	var scene: Node = _mount(zone)
+	await _tree().physics_frame
+	await _tree().process_frame
+	return scene
+
+
+## Inspect the landing before a frame of following or parking can hide a bad pose.
+func _mount(zone: String) -> Node:
+	ZoneDepth.follow(GameState.rover_depth, GameState.world_seed, GameClock.get_day_index(), zone, GameState.basalt_cleared)
 	var scene: Node = (load(SceneSwitcher.scene_for_zone(zone)) as PackedScene).instantiate()
 	_tree().root.add_child(scene)
 	_tree().current_scene = scene
-	await _tree().physics_frame
-	await _tree().process_frame
 	return scene
 
 
@@ -243,12 +250,16 @@ func _close(scene: Node) -> void:
 	if is_instance_valid(scene):
 		scene.free()
 	_tree().current_scene = _held["scene"]
+	FarmCommands.guest = _held["guest"]
+	GameState.local_player_id = _held["player"]
 	CoopWalkers.forget()
 	SaveGame.restore(_held["save"])
 	GameClock.paused = _held["paused"]
 	SceneSwitcher.outside = _held["outside"]
 	SceneSwitcher.swap_hook = _held["hook"]
-	FarmCommands.guest = _held["guest"]
+	WalkAreaScene.area_id = _held["walk"][0]
+	WalkAreaScene.arrive_cell = _held["walk"][1]
+	WalkAreaScene.parked_on_entry = _held["walk"][2]
 	CoopBeds.in_bed.assign(_held["bed"])
 	ZoneDepth.set_local(_held["layout"][0], _held["layout"][1], _held["layout"][2])
 	ZoneDepth.arrive_at = _held["arrival"][0]
@@ -266,6 +277,196 @@ func _rover_leaves() -> void:
 func _frames(count: int = 3) -> void:
 	for index: int in count:
 		await _tree().process_frame
+
+
+func _crawl_in(mine: ColonyMine) -> WalkAreaScene:
+	mine._rover.global_position = MineCrawl.hub_position()
+	mine._prepare_crawl()
+	mine.free()
+	var crawl := WalkAreaScene.new()
+	crawl.area = WalkArea.get_area(MineCrawl.ID)
+	crawl.change_scene = func(path: String) -> void: _went.append(path)
+	return crawl
+
+
+func test_a_friend_joins_mid_crawl_and_finds_the_rover_at_the_hatch() -> String:
+	return await _host_crawl("joins")
+
+
+func test_the_rover_stays_beside_a_friend_when_nobody_drives() -> String:
+	return await _host_crawl("stands beside it")
+
+
+func test_a_friend_drives_then_leaves_before_the_host_climbs_out() -> String:
+	return await _host_crawl("drives then leaves")
+
+
+func _host_crawl(visit: String) -> String:
+	var mine: ColonyMine = await _open(MineDepth.ZONE, 0)
+	var held_session: Node = CoopRovers.session
+	var host := preload("res://scripts/autoload/CoopSession.gd").new()
+	host._hosting = true
+	host.players.append(GameState.local_player_id)
+	CoopRovers.session = host
+	var id: String = GameState.TUNNEL_ROVER
+	var friend: String = "player_2"
+	var hatch := Transform3D(Basis(Vector3.UP, 0.5), MineCrawl.hub_position())
+	var expected: Transform3D = hatch
+	var now: int = Time.get_ticks_msec()
+	var problem: String = ""
+	if visit != "joins":
+		host.players.append(friend)
+		GameState.player_places[friend] = [MineDepth.ZONE, 0]
+	mine._rover.global_transform = hatch
+	CoopRovers.moved(id, hatch, 0.0, true, now)
+	if visit == "stands beside it":
+		problem = CoopWalkers._get_out_in_zone(friend, MineDepth.ZONE, hatch.origin.x + 1.0, hatch.origin.z, now)
+	var crawl: WalkAreaScene = _crawl_in(mine)
+	if visit == "joins":
+		host.players.append(friend)
+	elif visit == "drives then leaves":
+		expected.origin.x += 1.0
+		CoopRovers._on_driven(friend, id, [expected.origin.x, expected.origin.y, expected.origin.z, 0.5, 0.0, true, GameState.rover_epoch], now)
+		CoopRovers._on_left(friend)
+		host.players.erase(friend)
+	# Long enough since the last local drive to seed a joining friend's pose from parking.
+	CoopRovers.tick(now + CoopRovers.STILL_MS)
+	if visit == "joins" and CoopRovers.told_pose(id) == null:
+		problem = "The host must have a pose to send the joining friend."
+	if not CoopRovers.place(id).is_equal_approx(expected) or not GameState.parked_rover_transform(id).is_equal_approx(expected):
+		problem = "The shared and parked rover must agree during the crawl."
+	crawl.leave()
+	crawl.free()
+	mine = _mount(MineDepth.ZONE) as ColonyMine
+	if not mine._rover.global_transform.is_equal_approx(expected) or not CoopRovers.place(id).is_equal_approx(expected):
+		problem = "Climbing out moved the rover."
+	if visit == "stands beside it" and not CoopWalkers.beside_rover(friend):
+		problem = "The friend must still be on foot beside the rover."
+	var saved: Transform3D = SaveGame.snapshot()["farm"]["rover_transforms"][id]
+	if not saved.is_equal_approx(expected):
+		problem = "Saving moved the rover."
+	CoopRovers.session = held_session
+	host.free()
+	_close(mine)
+	return problem
+
+
+func test_a_trip_on_foot_parks_nothing_at_the_crawl() -> String:
+	var hub: Node = await _open(ZoneDepth.ZONE, 0)
+	GameState.rover_lent = false
+	GameState.trip_on_foot = true
+	var before: Dictionary = GameState.rover_transforms.duplicate()
+	var hatch: Vector3 = LavaCrawl.hub_position()
+	CoopWalkers.went_out(hatch.x, hatch.z)
+	hub._rover.global_position = GameState.TUNNEL_EXIT
+	hub._begin_crawl(LavaCrawl.ID)
+	hub.free()
+	var ok: bool = GameState.rover_transforms == before and ZoneDepth.arrive_at.origin == hatch
+	_close(null)
+	return "" if ok else "A walking trip must remember the walker and park nothing."
+
+
+func test_a_drive_during_the_crawl_wins_on_both_screens_and_in_the_save() -> String:
+	var problems: Array[String] = []
+	var id: String = GameState.TUNNEL_ROVER
+	var moved := Transform3D(Basis(Vector3.UP, 0.5), GameState.TUNNEL_EXIT)
+	for guest: bool in [false, true]:
+		var mine: ColonyMine = await _open(MineDepth.ZONE, 0)
+		FarmCommands.guest = guest
+		var crawl: WalkAreaScene = _crawl_in(mine)
+		if guest:
+			# The pose can arrive before the next farm snapshot.
+			CoopRovers._on_told(id, "", [moved.origin.x, moved.origin.y, moved.origin.z, 0.5, 0.0, true, GameState.rover_epoch])
+		else:
+			GameState.park_rover(id, moved)
+		crawl.leave()
+		crawl.free()
+		mine = _mount(MineDepth.ZONE) as ColonyMine
+		if _went != [SceneSwitcher.MINE_SCENE] or not mine._rover.global_transform.is_equal_approx(moved):
+			problems.append("Guest %s: the hatch undid the drive to the exit." % guest)
+		if not guest and SaveGame.snapshot()["farm"]["rover_transforms"][id] != moved:
+			problems.append("Saving parked the rover back at the hatch.")
+		_close(mine)
+	return "\n".join(problems)
+
+
+func test_a_hatch_return_uses_the_new_depths_floor() -> String:
+	var mine: ColonyMine = await _open(MineDepth.ZONE, 0)
+	var crawl: WalkAreaScene = _crawl_in(mine)
+	GameState._move_rover_to(1, ZoneDepth.start_transform())
+	FarmCommands.guest = true
+	crawl.leave()
+	crawl.free()
+	mine = _mount(MineDepth.ZONE) as ColonyMine
+	var grid: PackedStringArray = TunnelRock.grid()
+	var ok: bool = mine._built_depth == 1 and not TunnelRock.holds_in(grid, MineCrawl.hub_position()) and TunnelRock.holds_in(grid, mine._rover.global_position)
+	_close(mine)
+	return "" if ok else "The mine hatch put the rover in depth 1 rock."
+
+
+func test_a_second_trip_before_climbing_out_sends_either_player_home() -> String:
+	var problems: Array[String] = []
+	for driver: String in ["player_1", "player_2"]:
+		var friend: String = "player_2" if driver == "player_1" else "player_1"
+		var mine: ColonyMine = await _open(MineDepth.ZONE, 0)
+		GameState.player_places[driver] = [MineDepth.ZONE, 0]
+		GameState.player_places[friend] = [MineDepth.ZONE, 0]
+		GameState.local_player_id = friend
+		FarmCommands.guest = friend != GameState.HOST_PLAYER_ID
+		var hatch: Vector3 = MineCrawl.hub_position()
+		CoopWalkers.went_out(hatch.x, hatch.z)
+		if not CoopWalkers.beside_rover(friend):
+			problems.append("%s must enter the crawl on foot." % friend)
+		var crawl: WalkAreaScene = _crawl_in(mine)
+		CoopWalkers.enter_area(friend, MineCrawl.ID)
+		GameState.local_player_id = GameState.HOST_PLAYER_ID
+		FarmCommands.guest = false
+		GameState.park_rover(GameState.TUNNEL_ROVER, Transform3D(Basis.IDENTITY, GameState.TUNNEL_EXIT))
+		var refused: String = _drive_out(GameState, MineDepth.ZONE, driver)
+		GameState.park_rover(GameState.lender_rover_of(driver), Transform3D(Basis.IDENTITY, GameState.AQUIFER_PAD))
+		GameState.zones_unlocked.append(AquiferDepth.ZONE)
+		if refused != "" or GameState._move_rover(AquiferDepth.ZONE, true, driver) != "":
+			problems.append("%s could not start the second trip." % driver)
+		GameState.local_player_id = friend
+		FarmCommands.guest = friend != GameState.HOST_PLAYER_ID
+		crawl.leave()
+		if _went != [SceneSwitcher.FARM_SCENE] or ZoneDepth.arrive_pending or ZoneDepth.arrive_from != "":
+			problems.append("%s left the old crawl for %s with a pending hatch: %s" % [friend, _went, ZoneDepth.arrive_pending])
+		CoopWalkers.leave_area(friend)
+		crawl.free()
+		# A later ride back to the same hub must not restore the old walk.
+		GameState.rover_zone = MineDepth.ZONE
+		GameState.player_places[friend] = [MineDepth.ZONE, 0]
+		mine = _mount(MineDepth.ZONE) as ColonyMine
+		if mine._on_foot():
+			problems.append("%s rode back aboard but appeared at the old hatch." % friend)
+		_close(mine)
+	return "\n".join(problems)
+
+
+func test_a_rover_in_the_ice_caves_stays_out_of_the_empty_mine() -> String:
+	var mine: ColonyMine = await _open(MineDepth.ZONE, 0)
+	var crawl: WalkAreaScene = _crawl_in(mine)
+	_rover_leaves()
+	crawl.leave()
+	crawl.free()
+	mine = _mount(MineDepth.ZONE) as ColonyMine
+	var id: String = GameState.TUNNEL_ROVER
+	GameState.rover_zone = IceDepth.ZONE
+	GameState.player_places["player_2"] = [IceDepth.ZONE, 0]
+	GameState.park_rover(id, GameState.TUNNEL_START)
+	GameState.rover_place_changed.emit()
+	var rover: RoverController = mine._rover
+	rover.global_position = MineCrawl.hub_position()
+	var problems: Array[String] = []
+	if rover.visible or rover.away_text() == "" or mine.verb_target().get("verb") != "Go to the farm":
+		problems.append("The Ice Caves rover appeared in the mine.")
+	if rover.is_local_rover() or rover.live_transform() != null or CoopRovers.moves_here(id, true) or not GameState.can_drive_rover("player_2", id):
+		problems.append("Only the friend in the Ice Caves may drive.")
+	if SaveGame.snapshot()["farm"]["rover_transforms"][id] != GameState.TUNNEL_START:
+		problems.append("The mine parked the Ice Caves rover.")
+	_close(mine)
+	return "\n".join(problems)
 
 
 func test_the_friends_screen_follows_the_rover_home_from_every_cave() -> String:

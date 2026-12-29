@@ -305,8 +305,55 @@ func test_unknown_find_kind_rejected_and_pays_nothing() -> String:
 	return problem
 
 
+func test_guest_chores_need_the_right_group_on_the_farm() -> String:
+	var host := _make_state()
+	var commands: FarmCommandsScript = FarmCommandsScript.new()
+	commands.state = host
+	var who := "player_2"
+	var rover := host.rover_for(who)
+	host.feed_bin["pod_pith"] = 1
+	host.animal_groups["dome_hen"] = { "trust": 4, "fed_today": false, "unfed_streak": 0, "gifts": 2, "find_pending": true }
+	var problems: Array[String] = []
+	host.rover_transforms.erase(rover)
+	if commands.is_within_reach(&"feed_animals", ["dome_hen"], who):
+		problems.append("A missing position cannot put a guest beside the hens.")
+	for place: String in [ZonePresence.FARM, ZonePresence.DOME]:
+		host.player_places[who] = [place, 0]
+		var spot: Vector3 = WildAnimals.HOME_SPOTS.gulch if place == ZonePresence.FARM else WildAnimals.HOME_SPOTS.scrub
+		host.rover_transforms[rover] = Transform3D(Basis.IDENTITY, spot)
+		for action: StringName in [&"feed_animals", &"collect_animal_gifts", &"collect_animal_find", &"weigh_animal"]:
+			var answer: Variant = commands.execute(who, action, ["dome_hen"])
+			if (answer is String and answer == "") or (answer is int and answer != 0) or (answer is Dictionary and not answer.get("refused", false)):
+				problems.append("%s went through from %s." % [action, place])
+	if host.feed_bin.get("pod_pith") != 1 or host.animal_fed_today("dome_hen") or host.animal_gifts_waiting("dome_hen") != 2 \
+			or not host.animal_find_pending("dome_hen") or host.animal_weighed_today():
+		problems.append("A distant request spent feed, gifts, a find or the day's weighing.")
+	host.player_places[who] = [ZonePresence.FARM, 0]
+	var held := CoopWalkers.out.duplicate()
+	CoopWalkers.out[who] = [0.0, 0.0, 0.0, 0.0, 0.0]
+	if commands.is_within_reach(&"feed_animals", ["dome_hen"], who):
+		problems.append("A walker cannot feed from a parked rover's position.")
+	CoopWalkers.out = held
+	var pickup: Vector3 = WildAnimals.HOME_SPOTS.scrub + WildAnimals.FIND_OFFSETS.scrub * 2.0
+	host.rover_transforms[rover] = Transform3D(Basis.IDENTITY, pickup)
+	if commands.is_within_reach(&"weigh_animal", ["dome_hen"], who):
+		problems.append("A pending find must not extend weighing reach.")
+	var result: Dictionary = commands.execute(who, &"collect_animal_find", ["dome_hen"])
+	if not result.get("ok", false) or host.animal_find_pending("dome_hen"):
+		problems.append("The find should be in reach at its marker even when the feeding spot is not.")
+	if commands.is_within_reach(&"weigh_animal", ["dome_hen"], who):
+		problems.append("Roaming distance must not extend weighing reach.")
+	host.rover_transforms[rover] = Transform3D(Basis.IDENTITY, WildAnimals.HOME_SPOTS.scrub + Vector3.RIGHT * WildAnimals.INTERACT_REACH_M)
+	if not commands.is_within_reach(&"weigh_animal", ["dome_hen"], who):
+		problems.append("The scale should still work at the edge of the feeding spot's reach.")
+	commands.free()
+	_done(host)
+	return "\n".join(problems)
+
+
 func test_guest_request_goes_through_host_and_syncs() -> String:
 	var host: GameStateScript = _make_state(42)
+	host.rover_transforms[host.rover_for("player_2")] = Transform3D(Basis.IDENTITY, WildAnimals.HOME_SPOTS.scrub)
 	var guest_state: GameStateScript = _make_state(42)
 	host.feed_bin["pod_pith"] = 2
 	host.animal_groups["dome_hen"] = { "trust": 2, "fed_today": false, "unfed_streak": 0, "gifts": 2, "find_pending": false }

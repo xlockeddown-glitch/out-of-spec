@@ -87,6 +87,8 @@ func fit(commands: Node, action: StringName, given: Array) -> Variant:
 			if typeof(value) != type:
 				return null
 			out.append(value)
+		elif i == takes - 1 and action in commands.PANEL_TARGETS:
+			break  # the ID shown on the panel may be left out, but not sent blank
 		elif i >= first_default:
 			out.append(defaults[i - first_default])
 		else:

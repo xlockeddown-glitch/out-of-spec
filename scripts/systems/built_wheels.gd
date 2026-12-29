@@ -15,11 +15,26 @@ const RIDES := {
 		],
 	},
 }
+const DIGGER := "digger"
+const NO_DIGGER := "No digger on this tractor. Get out and use the shovel, or build one at Bram's."
+const TOOLS := {
+	DIGGER: {"name": "Digger", "parts": [
+		{"id": "bucket", "name": "Bucket", "source": "dig", "count": 40, "hint": "Dig new ground, with the shovel or anything else"},
+		{"id": "teeth", "name": "Bucket teeth", "source": "dig_pocket", "count": 3, "hint": "Dig up ore pockets"},
+		{"id": "arm", "name": "Arm", "source": "mine_fissure", "count": 15, "hint": "Mine crystal fissures on the farm"},
+		{"id": "hoses", "name": "Hoses", "source": "short_measure", "count": 1, "hint": "Sort out the short measure at Bram's"},
+	]},
+}
 const GRADES := ["Standard", "Good", "Fine", "Reference"]
 
 
 static func count(farm: Node, who: String, source: String) -> int:
 	match source:
+		"dig_pocket":
+			# Old farms recorded only finds that paid Prospecting XP.
+			return farm.action_count(source, who) + farm.action_count(ProspectRules.source_of(source), who)
+		"short_measure":
+			return int(QuestEngine.is_done(farm, source))
 		"brams_ore_run":
 			return int(QuestEngine.is_done(farm, source, who))
 		"to_the_click":
@@ -55,16 +70,31 @@ static func hint(farm: Node, who: String, part: Dictionary) -> String:
 	return part.hint
 
 
+static func plan(kind: String) -> Dictionary:
+	return TOOLS[kind] if kind in TOOLS else RIDES[kind]
+
+
+## Clockwise from north. The aimed cell always goes first.
+static func row(at: Vector2i, heading: int, grade: int) -> Array[Vector2i]:
+	var right: Vector2i = [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP][heading]
+	var cells: Array[Vector2i] = [at]
+	if grade >= 1:
+		cells.append(at + right)
+	if grade >= 2:
+		cells.append(at - right)
+	return cells
+
+
 static func progress(farm: Node, who: String, kind: String = TRAIL) -> Dictionary:
 	var have: Dictionary = {}
-	for part: Dictionary in RIDES[kind].parts:
+	for part: Dictionary in plan(kind).parts:
 		have[part.id] = mini(part.count, count(farm, who, part.source))
 	return have
 
 
 static func earned(have: Dictionary, kind: String = TRAIL) -> int:
 	var total: int = 0
-	for part: Dictionary in RIDES[kind].parts:
+	for part: Dictionary in plan(kind).parts:
 		total += int(have[part.id] == part.count)
 	return total
 
@@ -72,7 +102,7 @@ static func earned(have: Dictionary, kind: String = TRAIL) -> int:
 static func news(before: Dictionary, after: Dictionary, kind: String = TRAIL) -> Array[String]:
 	var lines: Array[String] = []
 	var quiet: String = ""
-	var ride: Dictionary = RIDES[kind]
+	var ride: Dictionary = plan(kind)
 	for part: Dictionary in ride.parts:
 		var n: int = after[part.id]
 		if n <= before.get(part.id, n):
@@ -102,22 +132,33 @@ class Watch extends Node:
 		# Wait for both counts of a tube find, and any quest that finished with it.
 		GameState.skill_xp_changed.connect(_compare.unbind(2), CONNECT_DEFERRED)
 		GameState.quests_changed.connect(_compare, CONNECT_DEFERRED)
+		GameState.pockets_changed.connect(_compare, CONNECT_DEFERRED)
 
 	func _reset() -> void:
-		_before = BuiltWheels.progress(GameState, GameState.local_player_id)
+		for kind: String in [TRAIL, DIGGER]:
+			_before[kind] = BuiltWheels.progress(GameState, GameState.local_player_id, kind)
 
 	func _compare() -> void:
 		var who: String = GameState.local_player_id
-		if not is_inside_tree() or FirstWheels.owns(GameState.rides, who, TRAIL):
+		if not is_inside_tree():
 			return
-		var now: Dictionary = BuiltWheels.progress(GameState, who)
-		if now == _before:
-			return
-		var tell: Callable = _earned if BuiltWheels.earned(now) > BuiltWheels.earned(_before) else _quiet
-		var lines: Array[String] = BuiltWheels.news(_before, now)
-		_before = now
-		if not lines.is_empty():
-			tell.call("  ".join(lines))
+		var announced := false
+		if not FirstWheels.owns(GameState.rides, who, TRAIL):
+			announced = _check(who, TRAIL, false)
+		if who not in GameState.diggers:
+			_check(who, DIGGER, announced)
+
+	func _check(who: String, kind: String, announced: bool) -> bool:
+		var now: Dictionary = BuiltWheels.progress(GameState, who, kind)
+		var before: Dictionary = _before[kind]
+		if now == before:
+			return false
+		var gained := BuiltWheels.earned(now, kind) > BuiltWheels.earned(before, kind)
+		var lines: Array[String] = BuiltWheels.news(before, now, kind)
+		_before[kind] = now
+		if not lines.is_empty() and (gained or not announced):
+			(_earned if gained else _quiet).call("  ".join(lines))
+		return gained
 
 
 static func valid(rows: Dictionary, built: Dictionary) -> bool:

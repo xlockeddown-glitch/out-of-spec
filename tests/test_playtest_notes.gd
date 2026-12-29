@@ -142,6 +142,61 @@ func _open_in_viewport() -> Array:
 	return [viewport, notes, probe]
 
 
+func test_f11_reaches_notes_over_input_panels() -> String:
+	var keyboard := PadKeyboard.new()
+	var kite := preload("res://scripts/ui/kite_ui.gd").new()
+	var view := preload("res://scripts/world/kite_view.gd").new()
+	kite.view = view
+	var dial := DailyDialUI.new()
+	dial.dial = DailyDials.row("camp_glass")
+	var lamp := preload("res://scripts/ui/lamp_repair.gd").new()
+	var missed: PackedStringArray = []
+	var cards := preload("res://scripts/ui/phone_cards.gd").new()
+	for panel: Node in [keyboard, kite, PingUI.new(), BarrelUI.new(), dial, lamp, DialUI.new(), DuelUI.new(),
+			cards, MessagesUI.new(), KeyBindingsUI.new()]:
+		var opened: Array = _open_in_viewport()
+		var viewport := opened[0] as SubViewport
+		var notes := opened[1] as Notes
+		# The barrel panel closes on entry without a finished well.
+		var well: Dictionary = GameState.well_state
+		if panel is BarrelUI:
+			GameState.well_state = {"stage": "done"}
+		viewport.add_child(panel)
+		GameState.well_state = well
+		if panel is PadKeyboard:
+			keyboard.open("Ada")
+		elif panel is KeyBindingsUI:
+			panel._first_button().pressed.emit()
+		viewport.push_input(_key(KEY_F11))
+		if not notes.is_open():
+			missed.append(panel.get_script().resource_path)
+		else:
+			notes._close(false)
+		viewport.free()
+	view.rack.free()
+	view.ribbon.free()
+	view.free()
+	return "" if missed.is_empty() else "F11 was taken by " + ", ".join(missed)
+
+
+func test_arrows_in_notes_do_not_scroll_reports() -> String:
+	var root := (Engine.get_main_loop() as SceneTree).root
+	var missed: PackedStringArray = []
+	for page: Node in [AuditReportUI.new(), ReliabilityUI.new()]:
+		root.add_child(page)
+		root.push_input(_key(KEY_F11))
+		Input.action_press(&"ui_down")
+		page._process(1.0)
+		Input.action_release(&"ui_down")
+		if not PlaytestNotes.is_open() or page._held_s != 0.0:
+			missed.append(page.get_script().resource_path)
+		if PlaytestNotes.is_open():
+			PlaytestNotes._close(false)
+			PlaytestNotes._closing = false
+		page.free()
+	return "" if missed.is_empty() else "F11 or a note arrow went to " + ", ".join(missed)
+
+
 func test_shortcut_swallows_game_key() -> String:
 	var parts: Array = _open_in_viewport()
 	var viewport := parts[0] as SubViewport

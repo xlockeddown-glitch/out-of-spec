@@ -112,10 +112,10 @@ func _ready() -> void:
 	_said = _text(_card(_talk), "", BODY)
 	for job: String in QuietCase.JOBS:
 		if job != "enter" and not QuietCase.SPOTS.has(job):  # The front door has no page.
-			_button(_talk, job, line("ui_job/" + job)).pressed.connect(_step.bind(job))
+			_button(_talk, job, line("ui_job/" + job), _step.bind(job))
 	for job: String in BedsCase.JOBS:
 		if not job.begins_with("plan_"):  # The plans have their own cards.
-			_button(_talk, job, BedsCase.line("ui_job/" + job)).pressed.connect(_step.bind(job))
+			_button(_talk, job, BedsCase.line("ui_job/" + job), _step.bind(job))
 	if station == METER:
 		_build_bench(column)
 	elif station == SIGN:
@@ -127,11 +127,11 @@ func _ready() -> void:
 	_message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	footer.add_child(_message)
-	_close = PlanBoardUI._button(line("ui_close"))
+	_close = _paper_key(line("ui_close"), close, NotebookSticker.COLOURS[4])
 	_close.add_theme_font_size_override(&"font_size", BODY)
 	_close.custom_minimum_size = Vector2(170, 52)
 	_close.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_close.pressed.connect(close)
+	_close.size_flags_horizontal = Control.SIZE_FILL
 	footer.add_child(_close)
 	get_viewport().size_changed.connect(_fit)
 	GameState.quiet_changed.connect(_changed)
@@ -158,7 +158,7 @@ func _build_bench(parent: Control) -> void:
 	_parts[""] = _column(right, 8)
 	_text(_parts[""], line("ui_bench"), SMALL, ScopeTheme.INK)
 	for spot: String in QuietCase.SPOTS:
-		_button(_parts[""], spot, line("ui_job/" + spot)).pressed.connect(_step.bind(spot))
+		_button(_parts[""], spot, line("ui_job/" + spot), _step.bind(spot))
 	for question: String in QuietCase.ASKED_AT:
 		var part: VBoxContainer = _column(right, 8)
 		_parts[question] = part
@@ -174,8 +174,8 @@ func _dial_keys(part: Control, question: String, send: String) -> void:
 	var steps: HBoxContainer = _row(part)
 	steps.add_theme_constant_override(&"separation", 6)
 	for by: int in NUDGES[question]:
-		_button(steps, "%s_%d" % [question, by], QuietCase.say(by) if by < 0 else "+" + QuietCase.say(by)).pressed.connect(_nudge.bind(question, by))
-	_button(part, question, send).pressed.connect(_send.bind(question))
+		_button(steps, "%s_%d" % [question, by], QuietCase.say(by) if by < 0 else "+" + QuietCase.say(by), _nudge.bind(question, by))
+	_button(part, question, send, _send.bind(question))
 	_text(part, line("ui_cost") % QuietCase.say(QuietCase.num("WRONG_H")), SMALL, ScopeTheme.INK)
 
 
@@ -196,7 +196,7 @@ func _build_plans(parent: Control) -> void:
 		_plan_texts[plan] = _text(card, "", SMALL)
 		_plan_texts[plan].size_flags_vertical = Control.SIZE_EXPAND_FILL
 		_plan_texts[plan].vertical_alignment = VERTICAL_ALIGNMENT_TOP
-		_button(card, "plan_" + plan, "").pressed.connect(_pick.bind(plan))
+		_button(card, "plan_" + plan, "", _pick.bind(plan))
 
 
 func _fit() -> void:
@@ -233,16 +233,18 @@ func _text(parent: Control, said: String = "", size: int = SMALL, color: Color =
 	return label
 
 
-func _button(parent: Control, key: String, caption: String, height: float = 50.0) -> Button:
-	var button: Button = PlanBoardUI._button(caption)
-	button.theme_type_variation = ScopeTheme.PHONE_KEY
-	button.add_theme_font_size_override(&"font_size", SMALL)
-	button.custom_minimum_size.y = height
-	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.add_theme_color_override(&"font_disabled_color", ScopeTheme.CARD_INK_MUTED)
+func _paper_key(caption: String, pressed: Callable, tint: Color) -> Button:
+	var button := PaperPanel.button(caption, pressed, tint)
+	# Keep the ink ring on the light key, even where the backing is dark.
+	(button.get_theme_stylebox(&"focus") as StyleBoxFlat).set_expand_margin_all(0)
+	return button
+
+
+func _button(parent: Control, key: String, caption: String, pressed: Callable) -> void:
+	var button := _paper_key(caption, pressed, NotebookSticker.COLOURS[1])
+	button.custom_minimum_size.y = 50
 	parent.add_child(button)
 	_buttons[key] = button
-	return button
 
 
 func _exit_tree() -> void:
@@ -419,7 +421,7 @@ func _show_answer(answer: Variant) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not (event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion or event is InputEventAction):
+	if not Controls.panel_input(event):
 		return
 	get_viewport().set_input_as_handled()
 	if _closing:

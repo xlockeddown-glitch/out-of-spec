@@ -494,6 +494,17 @@ func test_a_repeated_shift_is_not_the_next_stop() -> String:
 		return "" if farm.coffee_shift(4, true, gid).reason == CoffeeOrders.say("next_stop") else "A late arrival should hear about the next stop.")
 
 
+func test_guest_prompt_renewals_get_answers_without_farm_sends() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var gid: String = guest.commands.state.local_player_id
+		_meet(farm, gid, "bram", 8.4)
+		var number: int = _host_sync._sent[gid].number
+		for i: int in 3:
+			if _tell(guest, gid, &"npc_prompt", ["bram"]) != true or farm._prompts.get(gid) != "bram":
+				return "The host must hear and answer each prompt."
+		return "" if _host_sync._sent[gid].number == number else "Prompt renewals sent extra farm parts.")
+
+
 func test_a_prompt_said_again_is_no_longer_wait() -> String:
 	return _play(func(farm: GameStateScript, guest: Node) -> String:
 		var gid: String = guest.commands.state.local_player_id
@@ -705,8 +716,8 @@ func test_the_limit_has_words_for_everybody() -> String:
 			if screen == null or GameState._talks.is_empty():
 				return "No hold on %s." % id
 			if id == "bram":
+				screen._reply = "A good day."
 				screen._turn(ConversationUI.GIFT)
-			screen._reply = ""
 			screen._busy = true
 			_screen_ms(screen, GameState.TALK_LIMIT_MS)
 			if screen._left_dome or not GameState._talks.is_empty():
@@ -717,6 +728,40 @@ func test_the_limit_has_words_for_everybody() -> String:
 				return "%s: %s" % [id, _words(screen)]
 			if _words(screen).contains(ConversationUI.GIFT_KEPT_LINE) != (id == "bram") or screen._picking_gift:
 				return "Only an open gift list needs a word about the gift (%s)." % id
+			return "")
+		if problem != "":
+			return problem
+	return ""
+
+
+func test_only_a_refused_gift_gets_reassurance_after_a_press() -> String:
+	for answers: Array in [["Too far away."], [null], [null, "You have already given a gift today."], [null, ""], [""]]:
+		var problem: String = await _with_screen("bram", func(holder: Node, _pose: Dictionary) -> String:
+			GameState.npc_bonds.clear()
+			GameState.harvest_bin.assign([{"crop_id": "biscuit_reed", "in_spec": true}])
+			var gifts: Array = []
+			FarmCommands.guest = true
+			FarmCommands.remote = func(action: StringName, args: Array) -> Variant:
+				if action == &"npc_gift":
+					gifts.append(args)
+					return answers[gifts.size() - 1]
+				if action == &"npc_conversation":
+					return true
+				return ""
+			var screen: ConversationUI = _open(holder, "bram")
+			if screen == null:
+				return "Bram did not open."
+			screen._turn(ConversationUI.GIFT)
+			screen._refresh()
+			if screen._choices.is_empty() or screen._choices[0].disabled:
+				return "The gift was not available."
+			for i: int in answers.size():
+				screen._choices[0].pressed.emit()
+				if gifts.size() != i + 1 or gifts.back() != ["bram", "biscuit_reed"] or screen._picking_gift != (answers[i] != ""):
+					return "Only a successful gift should close the picker."
+			_screen_ms(screen, GameState.TALK_LIMIT_MS)
+			if not _said_goodbye(screen) or _words(screen).contains(ConversationUI.GIFT_KEPT_LINE) != (answers == ["Too far away."]):
+				return "Wrong goodbye after gift answers %s: %s" % [answers, _words(screen)]
 			return "")
 		if problem != "":
 			return problem

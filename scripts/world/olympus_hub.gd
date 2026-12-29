@@ -76,11 +76,8 @@ func skylight_position() -> Vector3:
 ## open middle stay clear) [PLACEHOLDER].
 func _build_hub_decor() -> void:
 	OlympusLook.add_skylight(_decor, OlympusDepth.hub_skylight_position())
-	var grid: PackedStringArray = OlympusDepth.hub_grid()
-	var salt: int = 0
-	for entry: Array in OlympusDepth.plan()["blocks"]:
-		OlympusLook.add_breakdown_block(_decor, TunnelRock.at_in(grid, entry[0]), entry[1], salt)
-		salt += 5
+	for block: Dictionary in OlympusLook.hub_blocks(GameState.world_seed):
+		OlympusLook.add_breakdown_block(_decor, block["at"], block["size"], block["salt"])
 	var hatch: Vector3 = OlympusDepth.hatch_position()
 	for side: float in [-POST_OFFSET.x, POST_OFFSET.x]:
 		OlympusLook.add_pillar(_decor, Vector3(hatch.x + side, 0.0, hatch.z + POST_OFFSET.z), 2.4)
@@ -113,7 +110,7 @@ func _draw_sign() -> void:
 
 
 ## The phone's line: the way back to the skylight if the player has left a marker on this depth
-## today (`from` is the rover, `to` the skylight), else the usual line `usual`. The hall under the
+## today (`from` is the player, `to` the skylight), else the usual line `usual`. The hall under the
 ## skylight (depth 0) has no heading.
 static func phone_line(below: bool, marked: bool, from: Vector3, to: Vector3, usual: String) -> String:
 	if below and marked:
@@ -122,21 +119,19 @@ static func phone_line(below: bool, marked: bool, from: Vector3, to: Vector3, us
 
 
 func _process(_delta: float) -> void:
-	_resync_depth()
-	_hud.set_clock(GameClock.format_now())
-	var usual: String = GameState.molt_text() if GameState.has_skill_unlock("molt_on_phone") else ""
-	var marked: bool = _below and OlympusDepth.has_marker(GameState.olympus_markers, GameState.local_player_id, _built_depth, GameClock.get_day_index())
-	_hud.set_molt(phone_line(_below, marked, _rover.global_position, skylight_position() if _below else Vector3.ZERO, usual), marked)
-	_hud.set_storm_badge(StormForecast.badge_now())
-	_in_reach = false  # no Sentinel here
-	_hub_near = _olympus_near() if _rover.away_text() == "" else {}
-	_tell_hub()
+	_process_zone(_olympus_near)
 	_tell_heat()
+
+
+func _tell_phone(at: Vector3) -> void:
+	var usual: String = GameState.molt_text() if GameState.has_skill_unlock("molt_on_phone") else ""
+	var marked: bool = _below and at.is_finite() and OlympusDepth.has_marker(GameState.olympus_markers, GameState.local_player_id, _built_depth, GameClock.get_day_index())
+	_hud.set_molt(phone_line(_below, marked, at, skylight_position() if _below else Vector3.ZERO, usual), marked)
 
 
 ## The way down or the sign at the hub; below, the way further down or the nearest find: or {}.
 func _olympus_near() -> Dictionary:
-	var at: Vector3 = _rover.global_position
+	var at: Vector3 = _actor_at()
 	if _below:
 		if _built_depth < OlympusDepth.MAX_DEPTH and ZoneDepth.near_descent(at, _built_depth):
 			return { "kind": HATCH, "id": "" }
@@ -195,7 +190,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	super._unhandled_input(event)
 
 
-## Leaves a marker where the rover stands (the host decides; one per player per depth per day).
+## Leaves a marker where the player is (the host decides; one per player per depth per day).
 func _place_marker() -> void:
 	var problem: String = await FarmCommands.request(&"place_marker")
 	if not is_inside_tree():
@@ -209,11 +204,8 @@ func _hub_verb(target: Dictionary) -> String:
 	return super._hub_verb(target)
 
 
-## "" or why the crawl hatch is shut: the rover must be parked at the hatch (stopped).
-func _crawl_problem() -> String:
-	if not _rover.is_stopped():
-		return "Park the rover first."
-	return ""
+func _gate_name() -> String:
+	return "CLIMB TRACK"
 
 
 ## Climbs down on foot; the rover stays parked where it is and the area's exit brings the scene back to it.
@@ -226,8 +218,7 @@ func _go_crawl() -> void:
 
 
 func _prepare_crawl() -> void:
-	_rover.keep_parked_on_exit = true
-	WalkAreaScene.begin(OlympusCrawl.ID, _rover.global_transform)
+	_begin_crawl(OlympusCrawl.ID)
 
 
 func _use_hub(target: Dictionary) -> void:

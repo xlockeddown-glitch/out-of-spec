@@ -393,6 +393,8 @@ func _fit() -> String:
 	var scroll := talk._rows.get_parent() as ScrollContainer
 	for label: Label in talk._rows.find_children("*", "Label", false, false):
 		scroll.ensure_control_visible(label)
+		# The scroll moves its page on the next frame (a long offer may have scrolled past the greeting).
+		await (Engine.get_main_loop() as SceneTree).process_frame
 		if label.size.y < label.get_minimum_size().y or not scroll.get_global_rect().grow(1).encloses(label.get_global_rect()):
 			issues.append("Clipped " + label.text)
 	for row: Control in rows:

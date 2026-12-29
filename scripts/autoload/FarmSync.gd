@@ -27,7 +27,7 @@ const TOGETHER: Dictionary = {
 ## Big variables that GameState.farm_dict_problem() reads by themselves, or only with the others of
 ## their row. If none of a row came, its check is left out: it passed when they did.
 const READ_APART: Array[Array] = [["dug"], ["dug_paid"], ["found_blocks"], ["plantings"], ["action_counts"], ["house_state"],
-	["walk_areas"], ["npc_moods"], ["npc_bonds"], ["player_quest_state"], ["river_state"], ["quest_state", "beacons_placed", "hullabaloo_state", "breakfast_stage"],
+	["walk_areas"], ["structures"], ["showpieces"], ["npc_moods"], ["npc_bonds"], ["player_quest_state"], ["river_state"], ["quest_state", "beacons_placed", "hullabaloo_state", "breakfast_stage"],
 	["fish_log", "fish_bags", "fish_paid", "fish_next_id", "fish_market", "fish_tired"]]
 ## What a farm holds besides its saved variables.
 const BESIDES: Array[String] = ["world_seed", "rng_state", "sensors"]
@@ -60,6 +60,7 @@ const SHOWN_BY: Dictionary = {
 	&"star_pictures_changed": ["star_finds", "star_night", "star_board"],
 	&"snow_play_changed": ["snow_play"],
 	&"mug_trays_changed": ["mug_trays"],
+	&"egg_runs_changed": ["egg_runs"],
 	&"knock_stones_changed": ["knock_stones"],
 	&"old_shapes_changed": ["old_shapes"],
 	&"crockery_changed": ["crockery"],
@@ -113,7 +114,7 @@ const SHOWN_BY: Dictionary = {
 	&"station_gifts_changed": ["station_gifts"],
 	&"own_moon_changed": ["own_moon"],
 	&"hullabaloo_voucher_changed": ["hullabaloo_voucher"],
-	&"hullabaloo_changed": ["hullabaloo_state"],
+	&"hullabaloo_changed": ["hullabaloo_state", "bunting_caller"],
 	&"chimes_changed": ["chimes"],
 	&"lamps_changed": ["lamp_strings"],
 	&"curios_changed": ["hullabaloo_finds_taken", "curios", "boasts"],
@@ -183,15 +184,16 @@ const SHOWN_BY: Dictionary = {
 	&"letters_changed": ["letters"],
 	&"rides_changed": ["rides"],
 	&"built_rides_changed": ["built_rides"],
+	&"diggers_changed": ["diggers"],
 	&"ride_charge_changed": ["ride_used"],
 	&"carts_changed": ["carts"],
 	&"fishing_poles_changed": ["fishing_poles"],
 	&"fish_paid_changed": ["fish_paid"],
 }
 ## Shown fields that farm_to_dict() leaves out (just for this visit); update() adds them to "before".
-const VISIT_ONLY: Array[String] = ["maybe_holder", "well_crew", "hut_holder", "kite_air", "gnat_jars", "fetch_runs", "pitch_runs"]
+const VISIT_ONLY: Array[String] = ["maybe_holder", "well_crew", "hut_holder", "kite_air", "gnat_jars", "fetch_runs", "pitch_runs", "bunting_caller"]
 ## These also show the day.
-const SHOW_THE_DAY: Array[StringName] = [&"skipping_changed", &"nails_changed", &"snow_play_changed", &"mug_trays_changed", &"knock_stones_changed", &"old_shapes_changed", &"forage_changed", &"meetings_changed", &"npc_moods_changed", &"molt_changed", &"enclosures_changed", &"fissures_changed", &"jobs_changed", &"larder_changed", &"maybe_changed", &"marmalade_changed", &"drift_exposure_changed", &"door_changed", &"groundfall_changed", &"transfer_changed", &"credential_changed", &"sticks_changed", &"certainty_changed", &"quiet_changed", &"recal_changed", &"line_changed", &"star_pictures_changed"]
+const SHOW_THE_DAY: Array[StringName] = [&"skipping_changed", &"nails_changed", &"snow_play_changed", &"mug_trays_changed", &"egg_runs_changed", &"knock_stones_changed", &"old_shapes_changed", &"forage_changed", &"meetings_changed", &"npc_moods_changed", &"molt_changed", &"enclosures_changed", &"fissures_changed", &"jobs_changed", &"larder_changed", &"maybe_changed", &"marmalade_changed", &"drift_exposure_changed", &"door_changed", &"groundfall_changed", &"transfer_changed", &"credential_changed", &"sticks_changed", &"certainty_changed", &"quiet_changed", &"recal_changed", &"line_changed", &"star_pictures_changed"]
 ## The variables some of them carry.
 const CARRIES: Dictionary = {
 	&"molt_changed": ["molt_progress", "molt_stage"], &"silk_changed": ["optical_silk_spools"],
@@ -217,9 +219,9 @@ static func whole(taken: Dictionary, farm: Node = GameState) -> PackedByteArray:
 ## On the host: all of the farm that a guest may have, as plain data. Every farm and part is made
 ## from this, so what is taken out here never travels. It is for reading at once: the logs in it are the
 ## farm's own. When to call it: see capture().
-static func snapshot(farm: Node = GameState) -> Dictionary:
+static func snapshot(farm: Node = GameState, borrow: bool = false) -> Dictionary:
 	SaveGame.saving.emit()  # rovers say where they are
-	var taken: Dictionary = farm.saved_to_dict((farm.SAVED_FIELDS + farm.SAVED_LATER).filter(func(field: String) -> bool: return not field in GROWS))
+	var taken: Dictionary = farm.saved_to_dict((farm.SAVED_FIELDS + farm.SAVED_LATER).filter(func(field: String) -> bool: return not field in GROWS), borrow)
 	for log: String in GROWS:
 		taken[log] = farm.get(log)  # the longest, so not copied
 	# Guests need only the existing standing pose to stop predicting steps.
@@ -228,6 +230,7 @@ static func snapshot(farm: Node = GameState) -> Dictionary:
 			taken.npc_rounds[talk.id].held = 1.0
 	taken["maybe_holder"] = farm.maybe_holder  # Guests only, never a save (slice 376).
 	taken["hut_holder"] = farm.hut_holder
+	taken["bunting_caller"] = farm.bunting_caller
 	taken["gnat_jars"] = farm.gnat_jars.duplicate(true)
 	taken["pitch_runs"] = farm.pitch_runs.duplicate(true)
 	taken["fetch_runs"] = farm.fetch_runs.duplicate(true)
@@ -252,7 +255,7 @@ static func snapshot(farm: Node = GameState) -> Dictionary:
 
 
 ## What tells whether a variable of a snapshot() changed: its hash, and before that a growing log's length.
-static func marks_of(taken: Dictionary) -> Dictionary:
+static func marks_of(taken: Dictionary, log_marks: Dictionary = {}) -> Dictionary:
 	var out: Dictionary = {}
 	for field: String in taken:
 		if field == "built_rides":
@@ -265,7 +268,18 @@ static func marks_of(taken: Dictionary) -> Dictionary:
 					badges.append([who, kind, pair[0], floori(10.0 * pair[1] / capacity)])
 			out[field] = [hash(badges)]
 			continue
-		out[field] = [taken[field].size(), hash(taken[field])] if field in GROWS else [hash(taken[field])]
+		if field == "walk_areas":
+			var areas: Dictionary = {}
+			for id: String in taken[field]:
+				areas[id] = hash(taken[field][id])
+			out[field] = areas
+		elif field in GROWS:
+			var size: int = taken[field].size()
+			if not log_marks.has(field) or log_marks[field][0] != size:
+				log_marks[field] = [size, hash(taken[field])]
+			out[field] = log_marks[field]
+		else:
+			out[field] = [hash(taken[field])]
 	return out
 
 
@@ -274,9 +288,15 @@ static func marks_of(taken: Dictionary) -> Dictionary:
 static func part(taken: Dictionary, now: Dictionary, had: Dictionary, again: Array[String] = [], farm: Node = GameState) -> PackedByteArray:
 	var fields: Dictionary = {}
 	var grown: Dictionary = {}
+	var areas: Dictionary = {}
 	for field: String in now:
 		var same: bool = now[field] == had.get(field)
-		if field in GROWS and had.has(field):
+		if field == "walk_areas" and not same and had.has(field) and now[field].has_all(had[field].keys()):
+			# A deletion or a periodic check still sends a complete table.
+			for id: String in now[field]:
+				if now[field][id] != had[field].get(id):
+					areas[id] = taken[field][id]
+		elif field in GROWS and had.has(field):
 			var log: Array = taken[field]
 			var start: int = had[field][0]
 			if not same and hash(log.slice(0, start)) != had[field][1]:
@@ -288,7 +308,10 @@ static func part(taken: Dictionary, now: Dictionary, had: Dictionary, again: Arr
 	for field: String in fields.keys():
 		for other: String in TOGETHER.get(field, []):
 			fields[other] = taken[other]
-	var bytes: PackedByteArray = var_to_bytes({ "clock": clock(farm), "fields": fields, "grown": grown })
+	var data: Dictionary = { "clock": clock(farm), "fields": fields, "grown": grown }
+	if not areas.is_empty():
+		data["areas"] = areas
+	var bytes: PackedByteArray = var_to_bytes(data)
 	return _sum(bytes) + bytes
 
 
@@ -306,6 +329,8 @@ static func clock(farm: Node = GameState) -> Dictionary:
 		"seconds_per_day": GameClock.seconds_per_day,
 		"paused": GameClock.paused,
 		"in_bed": Array(CoopBeds.in_bed, TYPE_NIL, &"", null),
+		"camp_paid": farm._campers.keys(),
+		"console_arrivals": farm._console_arrivals.keys(),
 		"places": farm.player_places.duplicate(true),
 		"bad_air_until": farm.bad_air_until.duplicate(true),
 	}
@@ -335,6 +360,12 @@ static func _follow(data: Dictionary, farm: Node = GameState) -> bool:
 ## Where everyone is, as the host has it (an older clock has none).
 static func _follow_places(data: Dictionary, farm: Node) -> void:
 	farm.player_places = (data["places"] as Dictionary).duplicate(true) if data.has("places") else {}
+	farm._campers.clear()
+	for who: String in data.get("camp_paid", []):
+		farm._campers[who] = true
+	farm._console_arrivals.clear()
+	for who: String in data.get("console_arrivals", []):
+		farm._console_arrivals[who] = true
 
 
 ## On a guest, joining: takes the whole farm, as a load would. Scenes must
@@ -348,7 +379,7 @@ static func join(bytes: PackedByteArray, farm: Node = GameState) -> String:
 	SaveGame.farm_open = false
 	GameClock.elapsed_days = got["data"]["clock"]["elapsed_days"]
 	_follow(got["data"]["clock"], farm)
-	farm.farm_from_dict(got["data"]["farm"])
+	farm.restore_checked_farm(got["data"]["farm"])
 	# Loading a farm forgets everyone's place; the host's word comes back.
 	_follow_places(got["data"]["clock"], farm)
 	# Loading a farm clears the lockout stamps too (they are not saved); the host's come back.
@@ -368,6 +399,7 @@ static func update(bytes: PackedByteArray, farm: Node = GameState) -> String:
 	var before: Dictionary = farm.farm_to_dict()
 	before["maybe_holder"] = farm.maybe_holder
 	before["hut_holder"] = farm.hut_holder
+	before["bunting_caller"] = farm.bunting_caller
 	before["gnat_jars"] = farm.gnat_jars.duplicate(true)
 	before["pitch_runs"] = farm.pitch_runs.duplicate(true)
 	before["fetch_runs"] = farm.fetch_runs.duplicate(true)
@@ -438,13 +470,18 @@ static func _read_part(bytes: PackedByteArray, farm: Node) -> Dictionary:
 	if bytes.size() <= SUM_BYTES or bytes.size() > MAX_BYTES or _sum(bytes.slice(SUM_BYTES)) != bytes.slice(0, SUM_BYTES):
 		return { "problem": UNREADABLE }
 	var data: Variant = bytes_to_var(bytes.slice(SUM_BYTES))
-	if not data is Dictionary or data.size() != 3 or not data.get("clock") is Dictionary or not data.get("fields") is Dictionary \
+	if not data is Dictionary or data.size() != (4 if data.has("areas") else 3) or not data.get("clock") is Dictionary or not data.get("fields") is Dictionary \
 			or not data.get("grown") is Dictionary:
 		return { "problem": UNREADABLE }
 	var problem: String = _clock_problem(data["clock"])
 	if problem != "":
 		return { "problem": problem }
 	var fields: Dictionary = data["fields"]
+	if data.has("areas"):
+		if not data.areas is Dictionary or fields.has("walk_areas"):
+			return { "problem": UNREADABLE }
+		# Validate the combined table below before touching the guest's copy.
+		fields["walk_areas"] = (farm.walk_areas as Dictionary).merged(data.areas, true)
 	for field: Variant in fields:
 		if not field is String or field.ends_with("_secret") \
 				or not (field in farm.SAVED_FIELDS or field in farm.SAVED_LATER or field in BESIDES or field in VISIT_ONLY):
@@ -473,7 +510,7 @@ static func _read_part(bytes: PackedByteArray, farm: Node) -> Dictionary:
 	joined.merge(fields, true)
 	for field: String in fields:
 		came[field] = came.get(field, 0)
-	if not joined["maybe_holder"] is String or not joined["hut_holder"] is String:
+	if not joined["maybe_holder"] is String or not joined["hut_holder"] is String or not joined["bunting_caller"] is String:
 		return { "problem": LACKS }
 	if not GameState.Gnats.valid(joined.gnat_jars, 0, joined.guest_ids, true) or not Kites.valid_air(joined.kite_air):
 		return {"problem": LACKS}
@@ -510,6 +547,8 @@ static func _read(bytes: PackedByteArray) -> Dictionary:
 		return { "problem": "The host sent a bad bench holder." }  # [PLACEHOLDER]
 	if not got["data"]["farm"].get("hut_holder", "") is String:
 		return { "problem": "The host sent a bad hut shift." }  # [PLACEHOLDER]
+	if not got["data"]["farm"].get("bunting_caller", "") is String:
+		return { "problem": UNREADABLE }
 	if not GameState.Gnats.valid(got.data.farm.get("gnat_jars", {}), 0, got.data.farm.get("guest_ids", {}), true):
 		return {"problem": UNREADABLE}
 	if not Kites.valid_air(got.data.farm.get("kite_air", {})):
@@ -525,9 +564,10 @@ static func _clock_problem(data: Dictionary) -> String:
 		var value: Variant = data.get(key)
 		if typeof(value) != TYPE_FLOAT or not is_finite(value) or value < 0.0:
 			return "The host's clock has a bad '%s'." % key
-	var in_bed: Variant = data.get("in_bed")
-	if typeof(in_bed) != TYPE_ARRAY or (in_bed as Array).any(func(id: Variant) -> bool: return typeof(id) != TYPE_STRING):
-		return "The host's clock has a bad 'in_bed'."
+	for key: String in ["in_bed", "camp_paid", "console_arrivals"]:
+		var players: Variant = data.get(key, null if key == "in_bed" else [])
+		if not players is Array or (players as Array).any(func(id: Variant) -> bool: return not id is String):
+			return "The host's clock has a bad '%s'." % key
 	if data.has("places") and ZonePresence.table_problem(data["places"]) != "":
 		return "The host's clock has bad 'places'."
 	if data.has("bad_air_until"):

@@ -70,7 +70,7 @@ static func add_breakdown_block(parent: Node3D, at: Vector3, size: Vector3, salt
 	block.position = at
 	parent.add_child(block, true)
 	var h: int = hash_int(roundi(at.x * 2.0), roundi(at.z * 2.0), 71 + salt)
-	var yaw: float = 0.0 if grid_aligned else float(h % 90)
+	var yaw: float = 0.0 if grid_aligned else block_yaw(at, salt)
 	var main := MeshInstance3D.new()
 	main.mesh = CaveRocks.block(size, _block_tones(h), BLOCK_DUST, h)
 	main.name = "BlockRock"
@@ -96,6 +96,35 @@ static func add_breakdown_block(parent: Node3D, at: Vector3, size: Vector3, salt
 	slab.rotation_degrees.y = yaw
 	block.add_child(slab)
 	return block
+
+
+## How far a block that is off the grid is turned, in degrees.
+static func block_yaw(at: Vector3, salt: int) -> float:
+	return float(hash_int(roundi(at.x * 2.0), roundi(at.z * 2.0), 71 + salt) % 90)
+
+
+## The hall's fallen blocks under `world_seed`, each { "at", "size", "salt" }: what is drawn,
+## what stops a walker and what the host holds a guest to.
+static func hub_blocks(world_seed: int) -> Array[Dictionary]:
+	var grid: PackedStringArray = OlympusDepth.hub_grid_for(world_seed)
+	var out: Array[Dictionary] = []
+	for entry: Array in OlympusDepth.plan_for(world_seed)["blocks"]:
+		out.append({ "at": TunnelRock.at_in(grid, entry[0]), "size": entry[1], "salt": out.size() * 5 })
+	return out
+
+
+## True if `at` is nearer than `clear_m` to the footprint of a hall block's collider. A negative
+## `clear_m` asks for that far inside it.
+static func in_hub_block(world_seed: int, at: Vector3, clear_m: float) -> bool:
+	for block: Dictionary in hub_blocks(world_seed):
+		var centre: Vector3 = block["at"]
+		var size: Vector3 = block["size"]
+		var local: Vector3 = (at - centre).rotated(Vector3.UP, -deg_to_rad(block_yaw(centre, block["salt"])))
+		var past := Vector2(absf(local.x) - size.x * 0.5, absf(local.z) - size.z * 0.5)
+		var apart: float = past.max(Vector2.ZERO).length() + minf(maxf(past.x, past.y), 0.0)
+		if apart < clear_m:
+			return true
+	return false
 
 
 ## The block's strata: its own tone first, then the other two, so layers and speckle stay in the cave's palette.

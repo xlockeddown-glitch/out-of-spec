@@ -178,6 +178,9 @@ func test_the_larder_reference_needs_an_untagged_unit() -> String:
 			var ids: Array = kinds.duplicate()
 			for id: String in ids:
 				_tune(farm, id)
+				var standard: String = farm.get_sensor(id).calibrated_by
+				if not farm.certificates.has(standard):
+					farm._issue_certificate(standard, GameClock.get_day_index(), null, 0.0, false, "the maker", "MKR")
 				var why: String = _tag(farm, id)
 				if why != "":
 					return why
@@ -234,6 +237,41 @@ func test_a_tagged_soil_probe_reads_nothing() -> String:
 	)
 
 
+func test_the_guest_sees_why_the_cistern_stopped_watering() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		var cell := Vector3i(1, 0, 2)
+		var why: String = _tag(farm, farm.SOIL_PROBE_ID)
+		if why != "":
+			return why
+		farm.tilled_cells[cell] = true
+		var seed_id: String = farm.current_seed()
+		var before: Dictionary = FarmSync.snapshot(farm)
+		if farm.plant_crop(cell, seed_id) != "":
+			return "Could not plant with the probe tagged."
+		GameClock.elapsed_days += 1.0
+		farm._grow_crops()
+		var tagged: Dictionary = FarmSync.snapshot(farm)
+		why = _untag(farm, farm.SOIL_PROBE_ID)
+		if why != "":
+			return why
+		var lifted: Dictionary = FarmSync.snapshot(farm)
+		var guest: GameStateScript = GameStateScript.new()
+		guest.build_registry()
+		FarmCommands.guest = true
+		guest.put_farm(before)
+		var reply: String = guest.planting_reply(cell, seed_id)
+		guest.put_farm(tagged)
+		var dry: String = guest.crop_status_text(cell)
+		guest.put_farm(lifted)
+		var clear: String = guest.crop_status_text(cell)
+		guest.free()
+		for line: String in [reply, dry]:
+			if not line.contains("Water is off") or not line.contains(TagOut.TAG) or not line.contains("Take the tag off"):
+				return "A guest needs the reason and the fix: " + line
+		return "" if clear != "" and not clear.contains("not growing") and not clear.contains(TagOut.TAG) else "Stale tag: " + clear
+	)
+
+
 func test_a_tagged_soil_probe_stops_the_crops_and_the_soil_excursions() -> String:
 	return _farm(func(farm: GameStateScript) -> String:
 		var cell: Vector3i = Vector3i(1, 0, 2)
@@ -265,6 +303,32 @@ func test_a_tagged_soil_probe_stops_the_crops_and_the_soil_excursions() -> Strin
 		farm._grow_crops()
 		if grown.call() <= start:
 			return "With the tag off the crop should grow again."
+		return ""
+	)
+
+
+func test_a_tagged_soil_probe_stops_the_cistern_draw() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		var cell := Vector3i(1, 0, 2)
+		farm.tilled_cells[cell] = true
+		if farm.plant_crop(cell) != "":
+			return "Could not plant."
+		var why := _tag(farm, farm.SOIL_PROBE_ID)
+		if why != "":
+			return why
+		var before := farm.cistern_liters
+		var delta_days := 3.0 / GameClock.HOURS_PER_DAY
+		GameClock.elapsed_days += delta_days
+		farm._on_time_advanced(delta_days)
+		if farm.cistern_liters != before:
+			return "The cistern lost water while the soil probe was tagged."
+		why = _untag(farm, farm.SOIL_PROBE_ID)
+		if why != "":
+			return why
+		GameClock.elapsed_days += delta_days
+		farm._on_time_advanced(delta_days)
+		if not is_equal_approx(farm.cistern_liters, before - 3.0 * farm.CISTERN_DRAW_L_PER_PLOT_HOUR):
+			return "Only the three untagged hours should draw water."
 		return ""
 	)
 
@@ -1065,6 +1129,69 @@ func test_a_tagged_robot_sensor_holds_the_collect_card() -> String:
 			out.ran_after = out.ran_tagged or g.optical_silk_spools == spools + 1
 			return out
 		return _check_job(gs, "COLLECT", attempt, ["robot_joint_encoder", "robot_grip_torque"])
+	)
+
+
+func test_a_tagged_grip_adds_no_error_to_a_robot_calibration() -> String:
+	return _robot_world(func(gs: GameStateScript) -> String:
+		var earlier: Dictionary = gs.calibrate(gs.STEERING_ID, HOST, true, 0.0, ROBOT)
+		earlier.erase("tagged_sensors")  # A record from before the robot logged its tags.
+		var grip: DriftingSensor = gs.get_sensor("robot_grip_torque@" + ROBOT)
+		gs.get_sensor(grip.calibrated_by).error = 0.0
+		grip.error = grip.mpe * 1.2
+		var unit: DriftingSensor = gs.get_sensor("rover_tire_pressure")
+		unit.cal_due_day = GameClock.get_day_index()
+		gs.get_sensor(unit.calibrated_by).error = 0.0
+		if is_zero_approx(gs._robot_cal_error(ROBOT, unit.mpe)):
+			return "The drifted grip should affect the reading before it is tagged."
+		var why: String = _tag(gs, grip.instrument_id)
+		if why != "":
+			return why
+		why = gs.add_robot_calibrate_card(ROBOT, unit.instrument_id)
+		if why != "":
+			return why
+		var logged: int = gs.cal_log.size()
+		_tick(gs, 7.25)
+		if gs.cal_log.size() != logged + 1 or gs.cal_log.back()["instrument_id"] != unit.instrument_id:
+			return "The calibration should run without the grip."
+		if not is_zero_approx(unit.reference_offset):
+			return "The tagged grip biased the calibration."
+		var done: Dictionary = gs.cal_log.back()
+		if done.get("tagged_sensors", []) != [grip.instrument_id]:
+			return "The robot should record which sensor it left out."
+		why = _untag(gs, grip.instrument_id)
+		if why != "":
+			return why
+		if gs._robot_suspect_cals_since_good(ROBOT, grip.instrument_id).size() != 1:
+			return "Only the earlier work should be listed for the grip."
+		var check: Dictionary = gs.calibrate(grip.instrument_id)
+		if not check.get("traceable", false) or check.get("result") != CalUncertainty.FAIL:
+			return "The grip should fail its traceable check."
+		if not earlier.get("suspect", false) or earlier.has("tagged_sensors"):
+			return "The old record should still be recalled without adding a tag list."
+		if done["suspect"] or gs.suspect_units.has(unit.instrument_id):
+			return "The grip should not recall work done while it was tagged."
+		return ""
+	)
+
+
+func test_lost_grip_evidence_spares_work_that_used_only_other_sensors() -> String:
+	return _robot_world(func(gs: GameStateScript) -> String:
+		var grip: String = "robot_grip_torque@" + ROBOT
+		var why: String = _tag(gs, grip)
+		if why != "":
+			return why
+		var done: Dictionary = gs.calibrate(gs.TIRE_ID, HOST, true, 0.0, ROBOT)
+		if not done.get("traceable", false):
+			return "The robot should calibrate the tire gauge without its grip."
+		gs.calibrate(grip, HOST, false)
+		var check: Dictionary = gs.calibrate(grip)
+		if not check.get("traceable", false) or check.get("result") == CalUncertainty.FAIL or done["suspect"]:
+			return "A good check after an untraceable grip adjustment should leave the gauge alone."
+		var encoder: DriftingSensor = gs.get_sensor("robot_joint_encoder@" + ROBOT)
+		encoder.error = encoder.mpe * 2.0
+		gs.calibrate(encoder.instrument_id)
+		return "" if done.get("recalled_by") == encoder.instrument_id else "The untagged encoder should still recall the gauge."
 	)
 
 

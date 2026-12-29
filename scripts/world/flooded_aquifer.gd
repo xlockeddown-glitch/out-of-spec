@@ -363,19 +363,17 @@ func _on_aquifer_changed() -> void:
 
 
 func _process(_delta: float) -> void:
-	_resync_depth()
-	_hud.set_clock(GameClock.format_now())
-	_hud.set_molt(GameState.molt_text() if GameState.has_skill_unlock("molt_on_phone") else "")
-	_hud.set_storm_badge(StormForecast.badge_now())
-	_in_reach = false  # no Sentinel here
-	_hub_near = _aquifer_near() if _rover.away_text() == "" else {}
-	_tell_hub()
+	_process_zone(_aquifer_near)
+
+
+func _gate_name() -> String:
+	return "SINKHOLE"
 
 
 ## The way down, the crate or the sign at the hub; below, the nearest find (unless its
 ## room's open seal is also in reach), else the open seal, else the nearest full pool.
 func _aquifer_near() -> Dictionary:
-	var at: Vector3 = _rover.global_position
+	var at: Vector3 = _actor_at()
 	if not _below:
 		if AquiferDepth.near_hatch(at):
 			return { "kind": HATCH, "id": "" }
@@ -533,7 +531,14 @@ func _resync_depth() -> void:
 			_moving = true
 			ZoneDepth.arrive_at = _rover.global_transform
 			ZoneDepth.arrive_pending = true
-			SceneSwitcher.swap_to(SceneSwitcher.AQUIFER_SCENE)
+			_walkers.keep_on_floor = true
+			SceneSwitcher.swap_to(SceneSwitcher.AQUIFER_SCENE, _drain_swap_failed)
+
+
+func _drain_swap_failed() -> void:
+	_walkers.keep_on_floor = false
+	_moving = false
+	ZoneDepth.arrive_pending = false
 
 
 func _on_rover_entered_exit() -> void:

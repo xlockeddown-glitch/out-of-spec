@@ -103,7 +103,11 @@ func _refresh() -> void:
 		_rows.remove_child(child)
 		child.queue_free()
 	var who: String = GameState.local_player_id
-	_day = GameClock.get_day_index()
+	if _day != GameClock.get_day_index():
+		_day = GameClock.get_day_index()
+		_armed = {}
+		_message.text = ""
+		_page = 0
 	var old_note: String = _note
 	var things: Array[String] = []
 	var plate: Dictionary = {}
@@ -111,7 +115,7 @@ func _refresh() -> void:
 		for dish: Dictionary in Cooking.displayable_dishes(GameState, who):
 			things.append("dish:" + dish.id)
 		var counts: Dictionary = Fishing.market_today(GameState).get("dishes", {}).get(who, {})
-		_note = "Sold %d of %d dishes today. Maple pays extra for bakes and sweets." % [Cooking.dish_count(counts), Cooking.dish_limit()]
+		_note = "Sold %d of %d dishes today. Maple pays extra for dishes marked +." % [Cooking.dish_count(counts), Cooking.dish_limit()]
 	else:
 		plate = Fishing.plate(GameState, who) if buyer == "diner" else {}
 		if not plate.is_empty():
@@ -152,6 +156,8 @@ func _row(who: String, thing: String, plate: Dictionary) -> void:
 	line.add_child(NotebookSticker.new(&"pot", true, id, 54) if _dishes else FishPictures.thumbnail(id, Vector2(90, 56)))
 	var held: int = int(GameState.dishes_held.get(who, {}).get(id, 0)) if _dishes else GameState.fish_bags.get(who, {}).get(id, []).size()
 	var words: String = Cooking.dish_name(id) if _dishes else Fishing.species(id).name
+	if _dishes and Cooking.dish_price(id, "truck", 0) > Cooking.dish_price(id, "diner", 0):
+		words = "+ " + words
 	if batch:
 		words = "Plate   %d × %s   %d CR" % [plate.count, words, plate.credits]
 	var label := NotebookUI._words("%s    Have %d" % [words, held], NotebookSticker.INK, 24)
@@ -193,29 +199,35 @@ func _sell(thing: String, deal: Dictionary) -> void:
 	_armed = {}
 	_busy = true
 	_message.text = "Waiting for the host."
-	var reply: Variant = await FarmCommands.request(&"sell_to_buyer", [buyer, thing, deal.held, deal.before, _day])
+	var reply: Variant = await FarmCommands.request(&"sell_to_buyer", [buyer, thing, deal.held, deal.before, deal.day])
 	if not is_inside_tree() or is_queued_for_deletion() or who != GameState.local_player_id:
 		return
+	var answer: String
 	if not reply is Dictionary or reply.get("reason", "") in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT]:
-		_message.text = "No reply. Check your basket and credits."
+		answer = "No reply. Check your basket and credits."
 	elif reply.get("ok", false):
 		if FarmCommands.guest:
 			Fishing.apply_sale(GameState, who, reply)
-		_message.text = "Sold for %s CR." % SP811.integer(reply.credits)
+		answer = "Sold for %s CR." % SP811.integer(reply.credits)
 		if _dishes:
 			var counts: Dictionary = Fishing.market_today(GameState).get("dishes", {}).get(who, {})
-			_message.text += " %d of %d dishes today." % [Cooking.dish_count(counts), Cooking.dish_limit()]
+			answer += " %d of %d dishes today." % [Cooking.dish_count(counts), Cooking.dish_limit()]
 	else:
-		_message.text = reply.reason
+		answer = str(reply.get("reason", "No sale."))
 	_busy = false
 	_refresh()
+	_message.text = answer  # Dawn may have cleared yesterday's confirmation while we waited.
 
 
 func _process(_delta: float) -> void:
 	if _leaning and Pads.left_stick().length() < 0.3:
 		_leaning = false
-	if not _busy and _day != GameClock.get_day_index():
-		_turn(_dishes, 0)
+	if _busy:
+		return
+	if buyer == "truck" and CoffeeTruckUI.hatch_problem(CoffeeTruckUI.REACH_SLACK) != "":
+		close()
+	elif _day != GameClock.get_day_index():
+		_refresh()
 
 
 func _input(event: InputEvent) -> void:

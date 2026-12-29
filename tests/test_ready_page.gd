@@ -321,6 +321,11 @@ func _close_ways(root: Window, asked: Array[StringName]) -> String:
 					Click.on(page._track)
 				_:
 					button.grab_focus()
+					root.push_input(_key(&"interact", true))
+					if not root.is_input_handled():
+						page.close()
+						return "%s let interact through the focused Close button." % game
+					root.push_input(_key(&"interact", false))
 					_press(root, enter if way == "enter" else pad)
 			var closed: bool = page._closed
 			var sent: Array[StringName] = asked.duplicate()

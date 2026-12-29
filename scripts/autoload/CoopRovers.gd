@@ -236,7 +236,9 @@ func tick(now: int) -> void:
 	_expire(now)
 	if "settle_due" in farm and farm.settle_due:
 		farm.settle_rover_depth()
-	if not _is_guest() and farm.has_method("step_autopilot"):
+	if is_inside_tree() and get_tree().paused:
+		_last_autopilot_ms = -1
+	elif not _is_guest() and farm.has_method("step_autopilot"):
 		var dt: float = 0.0 if _last_autopilot_ms < 0 else clampf(float(now - _last_autopilot_ms) / 1000.0, 0.0, 0.25)
 		_last_autopilot_ms = now
 		if dt > 0.0:
@@ -276,6 +278,9 @@ func _on_driven(player_id: String, rover_id: String, pose: Array, now: int = Tim
 	_expire(now)
 	if not farm.rover_transforms.has(rover_id) or farm.rover_is_away(rover_id):
 		return
+	# A drive still in flight from another zone is old news, not an ownership refusal.
+	if rover_id == farm.TUNNEL_ROVER and farm.place_of(player_id) != farm.rover_zone:
+		return
 	if not farm.can_drive_rover(player_id, rover_id):
 		session.note_refusal(player_id, "refused another player's rover %s" % rover_id, now)
 		return
@@ -284,10 +289,6 @@ func _on_driven(player_id: String, rover_id: String, pose: Array, now: int = Tim
 	# On a day trip a player is off the farm: a late drive packet must not lease its rover.
 	var trips: Variant = farm.get("shuttle_trips")
 	if trips is Dictionary and (trips as Dictionary).has(player_id):
-		return
-	# Only one in the rover's zone drives it: a guest carried out at 02:00 may still have
-	# a drive in flight.
-	if rover_id == farm.TUNNEL_ROVER and farm.place_of(player_id) != farm.rover_zone:
 		return
 	# A pose sent before the guest knew the rover was moved is old news, not a fault.
 	if rover_id == farm.TUNNEL_ROVER and (pose.size() != 7 or pose[6] != farm.rover_epoch):

@@ -208,6 +208,23 @@ func test_a_find_stays_found() -> String:
 		return "" if _row(Notebook.ANIMALS, "dome_hen")["found"] else "Hens fed once are known, even when they forget the player.")
 
 
+func test_feeding_before_training_stays_in_the_notebook() -> String:
+	return await _on_a_new_farm(func() -> String:
+		GameState.feed_bin["husk_flakes"] = 2
+		for id: String in ["dome_goat", "dome_rabbit"]:
+			if _row(Notebook.ANIMALS, id).found or GameState.feed_animals(id, ME) != "":
+				return "Expected to feed a new group: " + id
+		for day: int in range(2, 10):
+			GameState._step_animals_dawn(day)
+		var problem := GameState.farm_from_dict(GameState.farm_to_dict())
+		if problem != "":
+			return problem
+		for id: String in ["dome_goat", "dome_rabbit"]:
+			if GameState.animal_trust(id) != 0 or not _row(Notebook.ANIMALS, id).found:
+				return "The notebook lost a group fed at Taming 1: " + id
+		return "")
+
+
 ## Every item kind the game can put in walk_collectibles: caches, log rewards, deposits, trays, trades.
 func _collectible_ids() -> Array[String]:
 	var ids: Dictionary = {}
@@ -622,6 +639,32 @@ func test_a_full_page_is_stamped() -> String:
 		if early or not stamped:
 			return "The stamp shows on a full page only."
 		return "" if GameState.credits == credits and said == "53 of 53 found".replace("53", str(Fishing.species_ids().size())) else "The full page says '%s'." % said)
+
+
+func test_webbing_keeps_the_same_rows() -> String:
+	return await _on_a_new_farm(func() -> String:
+		GameState.catch_species("cobalt_sentinel")
+		var book := NotebookUI.new()
+		_tree().root.add_child(book)
+		book.open()
+		book._select(Notebook.SPIDERS)
+		book._rows[0].grab_focus()
+		var row: int = book._rows[0].get_instance_id()
+		var before: String = book._found.text
+		for tick: int in 3:
+			GameState.enclosures["cobalt_sentinel"]["molt_progress"] = 0.01 * (tick + 1)
+			GameState.enclosures_changed.emit()
+			await _tree().process_frame
+		var problem: String = ""
+		if book._rows[0].get_instance_id() != row or not book._rows[0].has_focus() or book._found.text != before:
+			problem = "Webbing replaced the focused row or changed the tally."
+		GameState.catch_species("banded_regolith_runner")
+		await _tree().process_frame
+		if book._found.text == before:
+			problem = "A new species did not reach the open notebook."
+		book.close()
+		book.free()
+		return problem)
 
 
 ## The page follows the farm while it is open, and the pad keeps its row.

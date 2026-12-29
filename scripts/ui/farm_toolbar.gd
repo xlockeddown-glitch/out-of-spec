@@ -16,6 +16,7 @@ const PRESS: float = 0.14
 ## Inside its tile, from the tile's corner.
 const TAB := Rect2(32, 70, 36, 17)
 const PICTURES: Dictionary[Tool, Texture2D] = {
+	Tool.SHOVEL: preload("res://assets/ui/toolbar/shovel.png"),
 	Tool.TRAIL: preload("res://assets/ui/toolbar/trail.png"),
 	Tool.HANDS: preload("res://assets/ui/toolbar/hands.png"),
 	Tool.PROBE: preload("res://assets/ui/toolbar/probe.png"),
@@ -67,6 +68,7 @@ func _ready() -> void:
 	mouse_force_pass_scroll_events = false
 	mouse_default_cursor_shape = CURSOR_POINTING_HAND
 	GameState.farm_loaded.connect(_reset)
+	GameSettings.bus().keys_changed.connect(queue_redraw)
 	_seed_stick()
 
 
@@ -166,7 +168,8 @@ func present(area: Rect2, line: String, off: Dictionary[Tool, String]) -> void:
 	_area = area
 	size = Vector2(WIDTH * _slots.size(), HEIGHT)
 	scale = Vector2.ONE * minf(1.0, (area.size.x - 16.0) / size.x)
-	position = Vector2(area.get_center().x - size.x * scale.x * 0.5, area.end.y - HEIGHT * scale.y).round()
+	# Rounding down keeps the strip's last pixel row inside the area.
+	position = Vector2(area.get_center().x - size.x * scale.x * 0.5, area.end.y - HEIGHT * scale.y).floor()
 
 
 func slot_rect(index: int) -> Rect2:
@@ -253,7 +256,8 @@ func _draw() -> void:
 		draw_style_box(_rim if tool == _picked else _face, face)
 		draw_style_box(_well, Rect2(25, 5, 50, 46))
 		var ink: Color = ScopeTheme.CARD_INK_MUTED if _off.has(tool) else ScopeTheme.CARD_INK
-		draw_string(ScopeTheme.display_font(), Vector2(10, 31), str(tool), HORIZONTAL_ALIGNMENT_LEFT, -1, 19 if tool == Tool.TRAIL else 25, ink)
+		if tool != Tool.SHOVEL:
+			draw_string(ScopeTheme.display_font(), Vector2(10, 31), _slot_number(tool), HORIZONTAL_ALIGNMENT_LEFT, -1, 19 if tool == Tool.TRAIL else 25, ink)
 		draw_set_transform(origin + Vector2(50, 28), _angle(tool))
 		draw_texture_rect(_picture(tool), Rect2(-22, -22, 44, 44), false)
 		draw_set_transform(origin)
@@ -316,6 +320,38 @@ func _seed_stick() -> void:
 			_held[device] = true
 
 
+static func _has_digit(digit: int) -> bool:
+	return not KeyBindings.is_changed(KeyBindings.Kind.KEY, ActionsMenuUI.BUY_ACTIONS[digit - 1])
+
+
+static func _zero_free() -> bool:
+	for action: StringName in KeyBindings.game_actions():
+		if KeyBindings.code_of(KeyBindings.current(KeyBindings.Kind.KEY, action)) == KEY_0:
+			return false
+	return true
+
+
+static func ride_hint() -> String:
+	return "Wheel or click\nTrail board: 0" if _zero_free() else "Wheel or click"
+
+
+static func _slot_number(tool: Tool) -> String:
+	return str(tool) if tool == Tool.TRAIL or _has_digit(tool) else ""
+
+
+static func pick_hint(first: int, last: int, joiner: String = " / ") -> String:
+	var digits: PackedStringArray = []
+	for digit: int in range(first, last + 1):
+		if _has_digit(digit):
+			digits.append(str(digit))
+	if digits.is_empty():
+		return "wheel"
+	var numbers: String = " ".join(digits)
+	if digits.size() == last - first + 1:
+		numbers = "%d to %d" % [first, last]
+	return numbers + joiner + "wheel"
+
+
 func switch(event: InputEvent, area: Rect2, in_bay: bool) -> bool:
 	if not Pads.passes(event):
 		return false
@@ -335,11 +371,8 @@ func switch(event: InputEvent, area: Rect2, in_bay: bool) -> bool:
 	if key != null and not in_bay and not key.is_command_or_control_pressed() and not key.alt_pressed:
 		var code: int = key.physical_keycode if key.physical_keycode != 0 else key.keycode
 		if code == KEY_0:
-			for action: StringName in KeyBindings.game_actions():
-				if KeyBindings.code_of(KeyBindings.current(KeyBindings.Kind.KEY, action)) == KEY_0:
-					return false
-			return tools.pick(Tool.TRAIL)
-		if code >= KEY_1 and code <= KEY_9 and not KeyBindings.is_changed(KeyBindings.Kind.KEY, ActionsMenuUI.BUY_ACTIONS[code - KEY_1]):
+			return _zero_free() and tools.pick(Tool.TRAIL)
+		if code >= KEY_1 and code <= KEY_9 and _has_digit(code - KEY_0):
 			return tools.pick(code - KEY_0)
 	var click := event as InputEventMouseButton
 	if click != null and area.has_point(click.position):

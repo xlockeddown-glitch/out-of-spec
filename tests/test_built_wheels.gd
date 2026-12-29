@@ -210,6 +210,8 @@ func test_page_by_mouse_key_and_pad() -> String:
 		for button: Button in ui.rows.find_children("*", "Button", true, false):
 			if button.get_meta(PadPlace.KEY) == "bench":
 				button.grab_focus()
+				# Enter only presses a row already in sight, so let the sheet scroll to it.
+				await ui.get_tree().process_frame
 				ui._input(keys._key(KEY_ENTER))
 				break
 		if ui.page != BramStallUI.WORKBENCH or not ui.message.has_focus():
@@ -284,22 +286,37 @@ func test_host_riding() -> String:
 		bar.present(area, "", reasons)
 		var keys := preload("res://tests/test_toolbar.gd").new()
 		var zero: InputEventKey = keys._key(KEY_0)
-		if bar.size.x * bar.scale.x > area.size.x or bar.switch(zero, area, false):
+		if FarmToolbar.ride_hint() != "Wheel or click" or bar.size.x * bar.scale.x > area.size.x or bar.switch(zero, area, false):
 			return "Overflow or stole the fuel gauge key."
 		var before: Dictionary = KeyBindings._changes[KeyBindings.Kind.KEY]
 		KeyBindings._change_to(KeyBindings.Kind.KEY, {&"calibrate_fuel_gauge": keys._key(KEY_F8)})
-		var picked: bool = bar.switch(zero, area, false) and bar.tools.picked() == 10
+		var picked: bool = FarmToolbar.ride_hint().ends_with("Trail board: 0") and bar.switch(zero, area, false) and bar.tools.picked() == 10
 		KeyBindings._change_to(KeyBindings.Kind.KEY, before)
 		if not picked:
 			return "A free zero missed slot 10."
 		var stick := InputEventJoypadMotion.new()
 		stick.axis = JOY_AXIS_RIGHT_X
-		stick.axis_value = -0.9
 		var at: Vector2 = bar.get_global_transform() * bar.slot_rect(bar._slots.find(FarmTools.Tool.TRAIL)).get_center()
-		for event: InputEvent in [stick, keys._wheel(MOUSE_BUTTON_WHEEL_UP, area.get_center()), keys._wheel(MOUSE_BUTTON_LEFT, at)]:
+		bar.tools.pick(FarmTools.Tool.HANDS)
+		if not bar.switch(keys._wheel(MOUSE_BUTTON_LEFT, at), area, false) or bar.tools.picked() != FarmTools.Tool.TRAIL:
+			return "A click missed the board."
+		# Back from the hands, every tool comes round once: the shovel, the trail board and so on.
+		var back: Array = bar._slots.duplicate()
+		back.reverse()
+		if back.slice(0, 2) != [FarmTools.Tool.SHOVEL, FarmTools.Tool.TRAIL]:
+			return "The shovel comes last, after the trail board: %s." % [bar._slots]
+		for pad: bool in [true, false]:
 			bar.tools.pick(FarmTools.Tool.HANDS)
-			if not bar.switch(event, area, false) or bar.tools.picked() != 10:
-				return "Pad, wheel or click missed the board."
+			var seen: Array = []
+			for i: int in back.size():
+				stick.axis_value = 0.0
+				bar.switch(stick, area, false)
+				stick.axis_value = -0.9
+				if not bar.switch(stick if pad else keys._wheel(MOUSE_BUTTON_WHEEL_UP, area.get_center()), area, false):
+					return "A step back was not taken."
+				seen.append(bar.tools.picked())
+			if seen != back:
+				return "Pad or wheel missed a tool: %s, not %s." % [seen, back]
 		CoopWalkers.toggle_ride(HOST, T)
 		var walker: Walker = farm._walkers._own
 		var road: FirstWheels = CoopWalkers.roads[HOST]

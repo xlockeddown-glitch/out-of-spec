@@ -90,7 +90,7 @@ func _check_cans(scene: Node, who: String, own_id: String, other_id: String) -> 
 		return "Initial hand or rack copied another player's can."
 	var saved: Dictionary = GameState.farm_to_dict()
 	GameState.credits = RoverFuel.CAN_PRICE_CR
-	if GameState.buy_fuel_can(who) != "" or not _has_can(local):
+	if GameState.buy_fuel_can(-1, who) != "" or not _has_can(local):
 		return "Buying on foot at the counter did not put a can in the walker's hand."
 	GameState.fuel_in_hand.erase(GUEST)
 	GameState.rover_cans = {own_id: 0.0, other_id: 3.0}

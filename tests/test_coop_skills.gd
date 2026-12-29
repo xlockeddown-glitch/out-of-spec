@@ -78,6 +78,47 @@ func test_strangers_can_t_fill_the_farm() -> String:
 	return problem if ok else "The farm must forget, but not who is in"
 
 
+func test_forgetting_a_guest_does_not_swallow_new_mining() -> String:
+	return _guest_mining(false)
+
+
+func test_mining_after_acceptance_survives_forgetting_the_guest() -> String:
+	return _guest_mining(true)
+
+
+func _guest_mining(after_offer: bool) -> String:
+	var farm: GameStateScript = GameStateScript.new()
+	farm.build_registry()
+	var players: Array[String] = ["player_1"]
+	var first: String = farm.let_in_guest("f".repeat(32), {}, players)
+	if not after_offer:
+		farm.mine_fissure(farm.FISSURES[0], first)
+		farm.mine_fissure(farm.FISSURES[1], first)
+	farm.lab_xp = farm.xp_for_level(10)
+	farm.update_quests(players)
+	if after_offer:
+		farm.mine_fissure(farm.FISSURES[0], first)
+		farm.update_quests(["player_1", first], false)
+	var gate: Dictionary = farm.quest_state.get("the_gate_key", {})
+	if gate.get("base", {}).get("prove") != (0 if after_offer else 2) or gate.shown.get("prove", 0) != int(after_offer):
+		farm.free()
+		return "The gate must count only work after the offer."
+	var newcomer: String = ""
+	for i: int in GameStateScript.MAX_KNOWN_GUESTS:
+		newcomer = farm.let_in_guest("%032x" % i, {}, players)
+	var forgotten: bool = not first in farm.guest_ids.values()
+	farm.mine_fissure(farm.FISSURES[2], newcomer)
+	if not after_offer:
+		farm.mine_fissure(farm.FISSURES[3], newcomer)
+	players.append(newcomer)
+	farm.update_quests(players, false)
+	var opened: bool = farm.mine_gate_open and gate.shown.get("prove") == 2
+	farm.free()
+	if not forgotten:
+		return "The farm must have forgotten the first guest."
+	return "" if opened else "Two fissures after the offer should open the gate."
+
+
 func test_the_file_keeps_a_guest_s_skills() -> String:
 	_clear()
 	var host: Node = _host()
@@ -109,6 +150,34 @@ func test_the_file_keeps_a_guest_s_skills() -> String:
 	if not early.is_empty() or card != { "key": key, "skills": { "calibration": 60, "robotics": 70 } }:
 		return _end("Got %s, then %s" % [early, card])
 	return _end("")
+
+
+func test_a_short_write_keeps_the_good_guest_profile() -> String:
+	_clear()
+	var profile: Node = ProfileScript.new()
+	profile.path = FILE
+	var mine: Dictionary = profile._all()
+	mine.skills["calibration"] = 60
+	profile._write(mine)
+	var before: PackedByteArray = FileAccess.get_file_as_bytes(FILE)
+	profile.read_back = func(path: String) -> PackedByteArray:
+		_put_file(path, "{")
+		return FileAccess.get_file_as_bytes(path)
+	mine.skills["calibration"] = 90
+	profile._write(mine)
+	var kept: bool = profile._failed and FileAccess.get_file_as_bytes(FILE) == before
+	# The good profile can also be the one left just before a rename.
+	if kept and DirAccess.rename_absolute(FILE, FILE + ".tmp") == OK:
+		profile._write(mine)
+		kept = FileAccess.file_exists(FILE) and FileAccess.get_file_as_bytes(FILE) == before
+	else:
+		kept = false
+	var card: Dictionary = profile.card()
+	profile.free()
+	_clear()
+	if not kept or card != {"key": mine.key, "skills": {"calibration": 60}}:
+		return "A short write must leave the guest's key and skills in place."
+	return ""
 
 
 func test_a_bad_file_is_set_aside() -> String:

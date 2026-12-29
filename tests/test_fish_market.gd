@@ -5,6 +5,7 @@ extends "res://tests/coop_farm.gd"
 const HOST: String = GameState.HOST_PLAYER_ID
 const OTHER: String = "player_2"
 const SEED: int = 326326
+const StateHelper: GDScript = preload("res://tests/test_planboard_kestrel_ui.gd")
 
 
 func _farm() -> GameStateScript:
@@ -158,6 +159,15 @@ func test_the_price_falls_with_each_sale_and_is_back_at_dawn() -> String:
 		if paid[i] > paid[i - 1] or (Fishing.repeat_pct(i) < Fishing.repeat_pct(i - 1) and paid[i] >= paid[i - 1]):
 			problems.append("The price should fall with each sale: %s" % [paid])
 			break
+	var ui := FishingUI.new()
+	var words: String = ui._market_text("", false, [])
+	ui.free()
+	var floor_rate: int = Fishing.repeat_pct(6)
+	if not words.contains("down to %d %%. It resets at dawn." % floor_rate) or paid[6] != paid[7] or paid[7] != paid[8] \
+			or paid[6] != maxi(1, roundi(paid[0] * floor_rate / 100.0)):
+		problems.append("The basket disagrees with sales seven through nine: %s" % [paid])
+	if gs.farm_from_dict(gs.farm_to_dict().duplicate(true)) != "" or Fishing.sold_today(gs, HOST).get(kind) != 9:
+		problems.append("The repeat rate reset on reload.")
 	if paid[-1] >= paid[0] / 2 or paid[-1] < 1:
 		problems.append("The ninth fish should pay under half and never nothing: %s" % [paid])
 	# Another kind, and another player, still get the full price.
@@ -272,6 +282,32 @@ func test_rick_pays_more_for_river_fish_at_the_pump_house() -> String:
 	if Fishing.rick_buys(gs, HOST):
 		problems.append("Rick can't buy from someone in the dome.")
 	return _done(gs, problems)
+
+
+func test_guest_basket_names_the_legendary_exception_at_ricks_price() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var copy: GameStateScript = guest.commands.state
+		var who: String = copy.local_player_id
+		_walk(who, DownstreamCase.RILL_AT + Vector2.ONE)
+		var ids: Dictionary = {}
+		for kind: String in ["silt_sturgeon", "canal_king"]:
+			ids[kind] = _give(farm, who, kind)
+		_same(guest)
+		if not _both(func() -> bool: return copy.fish_bags == farm.fish_bags) or not Fishing.rick_buys(farm, who):
+			return "The guest needs two fish near Rick."
+		var ui := FishingUI.new()
+		guest.commands.walkers.stand(who, farm.standing_at(who))
+		var text: String = ui._market_text(Fishing.todays_order(copy, who), Fishing.rick_buys(copy, who), Fishing.fish_items(copy, who))
+		ui.free()
+		if not text.contains("Rick pays 125 % for river fish here. Legendary fish get the usual price."):
+			return "The basket missed the Canal king."
+		for kind: String in ids:
+			var shown: Dictionary = Fishing.quote(copy, who, kind, ids[kind])
+			var before: int = farm.credits
+			var sale: Variant = _ask(guest, &"sell_fish", [kind, ids[kind], 1])
+			if not sale is Dictionary or not sale.ok or sale.credits != shown.credits or farm.credits != before + shown.credits:
+				return "Rick paid the guest a different price for " + kind
+		return "")
 
 
 func test_the_old_one_waits_for_its_catchers_choice() -> String:
@@ -570,6 +606,56 @@ func test_the_old_ones_line_does_not_sell_the_others() -> String:
 	return "\n".join(problems)
 
 
+func test_a_fishing_level_behind_the_bag_reprices_the_old_order() -> String:
+	var held: Dictionary = _empty_bag()
+	var me: String = GameState.local_player_id
+	held["world_seed"] = GameState.world_seed
+	held["player_skill_xp"] = GameState.player_skill_xp.duplicate(true)
+	held["action_counts"] = GameState.action_counts.duplicate(true)
+	var own: Dictionary = GameState.player_skill_xp.get_or_add(me, {})
+	var problem: String = "No new level changed the order."
+	for seed_number: int in range(1, 50):
+		GameState.world_seed = seed_number
+		own.fishing = 0
+		var order: String = Fishing.todays_order(GameState, me)
+		own.fishing = GameState.xp_for_level(60)
+		if order == "" or Fishing.todays_order(GameState, me) == order:
+			continue
+		own.fishing = 0
+		var id: String = _give(GameState, me, order)
+		var ui: FishingUI = FishingUI.open_bag((Engine.get_main_loop() as SceneTree).root)
+		var before: String = ui._sellers[id].text
+		_give(GameState, me, "tilapia")
+		own.fishing = GameState.xp_for_level(60)
+		GameState.skill_leveled.emit(me, Fishing.SKILL, 60)
+		var shown: String = ui._sellers[id].text
+		var sale: Dictionary = Fishing.sell(GameState, me, order, id, 1)
+		problem = "" if sale.ok and shown != before and shown == "SELL  %s CR" % SP811.integer(sale.credits) else "The old order still showed %s for %s." % [shown, sale]
+		ui.free()
+		break
+	_put_back(held)
+	return problem
+
+
+func test_a_landing_without_a_level_refreshes_the_open_bag() -> String:
+	return await StateHelper.new()._with_state(func() -> String:
+		var me: String = GameState.local_player_id
+		GameState.fish_bags = {}
+		GameState.fish_market = {}
+		GameState.player_skill_xp[me] = {"fishing": GameState.xp_for_level(99)}
+		var ui := FishingUI.open_bag((Engine.get_main_loop() as SceneTree).root)
+		var bite: Dictionary = {"ok": true, "spot": "farm_tank", "species": "tilapia"}
+		var got: Dictionary = Fishing.reel(GameState, me, bite, 500)
+		var id: String = "f%d" % GameState.fish_next_id
+		await _frames(1)
+		var shown: String = ui._sellers[id].text if ui._sellers.has(id) else ""
+		ui.free()
+		var sale: Dictionary = Fishing.sell(GameState, me, "tilapia", id, 1)
+		if not got.ok or not sale.ok or shown != "SELL  %s CR" % SP811.integer(sale.credits):
+			return "The open bag showed '%s' for the new catch: %s" % [shown, sale]
+		return "")
+
+
 func test_new_prices_leave_the_pad_where_it_was() -> String:
 	var problems: Array[String] = []
 	var held: Dictionary = _empty_bag()
@@ -684,6 +770,73 @@ func test_the_pad_comes_back_to_the_fishing_panel_when_the_bag_closes() -> Strin
 			problems.append("The pad was lost after %s closed." % title)
 	ui.free()
 	return "\n".join(problems)
+
+
+## A guest's panel on the farm tank, with the host's answers faked by `answers`.
+func _with_guest_panel(answers: Callable, body: Callable) -> String:
+	var held: Dictionary = _empty_bag()
+	var poles: Dictionary = GameState.fishing_poles.duplicate(true)
+	var remote: Callable = FarmCommands.remote
+	var guest: bool = FarmCommands.guest
+	GameState.fishing_poles[GameState.local_player_id] = {"kind": "own", "color": "fern", "parts": {"rod": 95, "drag": 95, "rings": 95}}
+	FarmCommands.guest = true
+	FarmCommands.remote = answers
+	var why: String = body.call()
+	FarmCommands.guest = guest
+	FarmCommands.remote = remote
+	GameState.fishing_poles = poles
+	_put_back(held)
+	return why
+
+
+func test_room_made_in_a_full_basket_brings_cast_again_back() -> String:
+	var me: String = GameState.local_player_id
+	return _with_guest_panel(func(_action: StringName, _args: Array) -> Variant: return {"ok": false, "reason": "Your fish basket is full."}, func() -> String:
+		for i: int in Fishing.basket_limit(GameState.skill_level(Fishing.SKILL, me)):
+			_give(GameState, me, _plain(GameState, me))
+		var ui: FishingUI = FishingUI.open_fishing((Engine.get_main_loop() as SceneTree).root, "farm_tank")
+		ui.set_process(false)
+		ui._offer_again()
+		var why: String = "Cast Again showed with a full basket." if ui._again.visible else ""
+		(GameState.fish_bags[me] as Dictionary).values()[0].pop_back()
+		ui._offer_again()
+		if not ui._again.visible:
+			why = "Cast Again stayed hidden after making room."
+		ui.free()
+		return why)
+
+
+func test_a_reel_waits_out_a_guests_sale() -> String:
+	var asked: Array[StringName] = []
+	return _with_guest_panel(func(action: StringName, _args: Array) -> Variant:
+		asked.append(action)
+		if action == &"fish_bite":
+			return {"ok": true, "level": 1, "style": "steady", "difficulty": 0.5, "steady": 0, "smooth": 0, "special": false, "hot": false}
+		return {"ok": true, "junk": "Bottle note: Surprise!"}, func() -> String:
+		var ui: FishingUI = FishingUI.open_fishing((Engine.get_main_loop() as SceneTree).root, "farm_tank")
+		ui.set_process(false)
+		var waiting: bool = FarmCommands._waiting
+		FarmCommands._waiting = true  # a sale is out and not yet answered
+		ui._playing = false
+		ui._reel()
+		var why: String = "" if ui._landing and not &"fish_reel" in asked else "A refused reel was not kept for later."
+		FarmCommands._waiting = waiting
+		ui._earliest = 0
+		ui._process(0.0)
+		if not &"fish_reel" in asked or not ui._info.text.begins_with("Bottle note"):
+			why = "The catch was lost after the sale was answered."
+		ui.free()
+		return why)
+
+
+func test_a_let_go_fish_shows_its_xp_once() -> String:
+	var ui: FishingUI = FishingUI.open_fishing((Engine.get_main_loop() as SceneTree).root, "farm_tank")
+	ui.set_process(false)
+	ui._show_catch({"species": "tilapia", "name": "Tilapia", "length_cm": 30.0, "weight_kg": 1.0, "stars": 3,
+		"value": 10, "let_go": true, "xp": 7})
+	var shown: String = ui._info.text + ui._stamp.text
+	ui.free()
+	return "" if shown.count("XP") == 1 else "XP shown %d times: %s" % [shown.count("XP"), shown]
 
 
 func test_most_from_forty_of_one_kind() -> String:

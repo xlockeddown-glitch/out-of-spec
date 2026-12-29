@@ -14,6 +14,7 @@ const JUMP_M: float = 4.0
 ## Farther than this from where it was, this screen's own was moved by the host.
 const MOVED_M: float = 0.5
 
+var shovel: FarmShovel
 var rover: RoverController
 var camera: IsoCamera
 ## Returns the RoverController for a rover_id on this farm, or null.
@@ -129,7 +130,10 @@ func cart_target() -> Dictionary:
 	if rover_in_reach():
 		best = minf(best, _own.global_position.distance_to(rover.global_position))
 	for who: String in GameState.carts:
-		var pos: Vector3 = GameState.carts[who].at.origin
+		var info := CoopWalkers.vehicle("cart_" + who)
+		if absf(info.speed) >= 0.5:
+			continue
+		var pos: Vector3 = info.at.origin
 		var gap := _own.global_position.distance_to(pos)
 		if gap <= best and (who == own or CoopWalkers.free_seats("cart_" + who) > 0):
 			best = gap
@@ -204,6 +208,8 @@ func keep_above_ground() -> void:
 
 
 func _process(delta: float) -> void:
+	if _own != null and shovel != null:
+		_own.model.shovel_pose(shovel.pose, rover.ground)
 	for player_id: String in _riders.keys():
 		if CoopWalkers.driving.has(player_id):
 			continue
@@ -254,7 +260,7 @@ func _driven_by(player_id: String) -> RoverController:
 		return null
 	if CoopWalkers.out.has(player_id) or CoopWalkers.is_riding(player_id) or GameState.place_of(player_id) != ZonePresence.FARM:
 		return null
-	var rid: String = GameState.rover_for(player_id)
+	var rid: String = CoopWalkers.driven_rover(player_id)
 	return null if GameState.rover_is_away(rid) else _rover_node(rid)
 
 
@@ -339,6 +345,10 @@ func _show_friend(player_id: String, pose: Array, delta: float) -> void:
 	model.position = model.position.lerp(at, share)
 	model.rotation.y = lerp_angle(model.rotation.y, pose[3], share)
 	model.speed_mps = pose[4]
+	var play: Dictionary = CoopWalkers.shovels.get(player_id, {})
+	if not play.is_empty() and (rover == null or rover.ground == null or CoopWalkers.shovel_problem(player_id) != ""):
+		play = {}
+	model.shovel_pose(play, rover.ground if rover != null else null)
 
 
 func _clear_mouth(start: Vector3) -> Vector3:
@@ -420,8 +430,11 @@ static func _is_taken(at: Vector3, who: String = GameState.local_player_id) -> b
 
 ## True when the local walker stands within reach of the rover and the rover is here.
 func rover_in_reach() -> bool:
-	return (_own != null and rover.away_text() == ""
-			and _own.global_position.distance_to(rover.global_position) <= CoopWalkers.REACH_M)
+	if _own == null or rover.away_text() != "":
+		return false
+	if rover.rover_id == GameState.TUNNEL_ROVER:
+		return CoopWalkers.zone_rover_in_reach(_own.global_position, rover.global_position)
+	return _own.global_position.distance_to(rover.global_position) <= CoopWalkers.REACH_M
 
 
 ## Nearest other player's farm rover within reach of the local walker, or null.
@@ -463,17 +476,19 @@ func hint() -> String:
 	var cart := cart_target()
 	if not cart.is_empty():
 		return "%s: %s" % [Controls.prompt(&"get_out_in"), cart.verb]
-	if rover_in_reach():
-		if GameState.tractor_locked(rover.rover_id):
-			return GameState.TRACTOR_LOCK_TEXT
+	if rover_in_reach() and not GameState.tractor_locked(rover.rover_id):
 		return "%s: %s" % [Controls.prompt(&"get_out_in"), GET_IN_CAPTION]
 	var other: RoverController = nearby_other_rover()
 	if other != null:
 		if GameState.tractor_locked(other.rover_id):
 			return GameState.TRACTOR_GUEST_TEXT
 		if CoopWalkers.free_seats(other.rover_id) > 0:
-			return "%s: Ride with %s" % [Controls.prompt(&"get_out_in"), CoopUI.player_name(GameState.owner_of_rover(other.rover_id))]
+			if CoopWalkers.offer_borrow(other.rover_id):
+				return "%s: Borrow tractor" % Controls.prompt(&"get_out_in")
+			return "%s: Ride with %s" % [Controls.prompt(&"get_out_in"), CoopUI.player_name(CoopWalkers.driver_of(other.rover_id))]
 		return "No free seat"
+	if rover_in_reach():
+		return GameState.TRACTOR_LOCK_TEXT
 	if rover.away_text() != "":
 		return ""
 	var far_m: float = _own.global_position.distance_to(rover.global_position)

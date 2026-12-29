@@ -662,8 +662,21 @@ func _on_wipe_stop() -> void:
 		_toast(PhobosDepth.DUSTY_WIPED_TEXT)
 
 
-func _on_find_clicked(at: Vector3, find_id: String, kind: String, layout_day: int) -> void:
-	if _busy or not _near(at):
+## Both station decks use the same grid scale. A case must be in reach on this side of the wall.
+static func find_in_reach(deck: Dictionary, cell: Vector2i, here: Vector3) -> bool:
+	var below: bool = deck.depth == PhobosDepth2.DEPTH
+	var target := PhobosDepth2.cell_to_world(cell) if below else PhobosDepth.cell_to_world(cell)
+	var reach := PhobosDepth2.REACH_M if below else PhobosDepth.REACH_M
+	return Vector2(here.x - target.x, here.z - target.z).length() <= reach \
+			and HandMining.clear_reach(deck.grid, cell, (here - target) / PhobosDepth.CELL_M)
+
+
+func _on_find_clicked(_at: Vector3, find_id: String, kind: String, layout_day: int) -> void:
+	if _busy:
+		return
+	var find := PhobosDepth.find_in(layout_data, find_id)
+	if find.is_empty() or not find_in_reach(layout_data, find.cell, walker.global_position):
+		_toast(PhobosDepth.TOO_FAR_TEXT)
 		return
 	_busy = true
 	var before_cr: int = GameState.credits

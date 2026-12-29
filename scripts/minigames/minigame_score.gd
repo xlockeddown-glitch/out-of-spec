@@ -385,8 +385,9 @@ static func is_due(farm: Node, instrument_id: String, player_id: String, careful
 ## check. It cannot know the game was played, or how well: the score is the
 ## sender's word, for Hold the Reading as for Set the Zero. Among friends that
 ## is accepted [ASSUMPTION]; what a made-up score can gain is bounded by the
-## grade table (the record's stated U and TUR, or the as-left residual, and a
-## quest's bonus), never a verdict, an audit or XP.
+## grade table. It can change the stated U and TUR or the as-left residual,
+## earn a grade bonus and multiply eligible player and lab XP by up to 1.5.
+## The verdict and the clean-TUR check use the plain budget.
 static func allowed(farm: Node, instrument_id: String, player_id: String, score: int) -> int:
 	if not may_count(farm, instrument_id, player_id):
 		return SKIPPED
@@ -396,9 +397,8 @@ static func allowed(farm: Node, instrument_id: String, player_id: String, score:
 ## The host's cut of a score that came with a spool's seating (Thread the
 ## Spool): SKIPPED unless this player has an open quest step that carries the
 ## game (section 7.4), else held to 0 to MAX_SCORE. As above, the number is the
-## sender's word. Here it is worth XP, which the bench games' is not: at most
-## the seat's own XP times the table's best `xp`, and only while that step is
-## open (the seat that counts closes it).
+## sender's word. It can earn at most the seat's own XP times the table's
+## best XP factor, and only while that step is open.
 static func seat_allowed(farm: Node, player_id: String, score: int) -> int:
 	if not QuestEngine.has_minigame_step(farm, THREAD_THE_SPOOL, "", player_id):
 		return SKIPPED

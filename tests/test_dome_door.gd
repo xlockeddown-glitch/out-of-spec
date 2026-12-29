@@ -148,6 +148,54 @@ func _not_at_door(farm: GameStateScript, id: String) -> String:
 	return "" if off < 0.5 else "%s came out %.1f m from the door." % [id, off]
 
 
+func test_lost_airlock_reply_cancels_only_the_attempted_crossing() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var who: String = guest.commands.state.local_player_id
+		_walk(who, farm.dome_door_spot() + Vector2.LEFT)
+		var before: Array = farm.walkers_node.pose_of(who).duplicate()
+		# A timeout reports the source scene again, even though the host accepted the request.
+		if _ask(guest, &"use_airlock", [ZonePresence.DOME]) != "" or _ask(guest, &"report_place", [ZonePresence.FARM, 0]) != "":
+			return "The guest could not cancel entry."
+		if farm.dome_on_foot.has(who) or not farm.in_transit_of(who).is_empty() or farm.walkers_node.pose_of(who) != before:
+			return "A lost entry reply moved the walker or left a return pending."
+		if _ask(guest, &"use_airlock", [ZonePresence.DOME]) != "" or _ask(guest, &"report_place", [ZonePresence.DOME, 0]) != "":
+			return "The guest could not walk in."
+		if _ask(guest, &"use_airlock", [ZonePresence.FARM]) != "" or _ask(guest, &"report_place", [ZonePresence.DOME, 0]) != "":
+			return "The guest could not cancel the exit."
+		if not farm.dome_on_foot.get(who, false) or not farm.in_transit_of(who).is_empty() or farm.walkers_node.is_out(who):
+			return "A lost exit reply cost the guest their walk back."
+		return "")
+
+
+func test_guest_rejoins_on_foot_after_walking_into_the_dome() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		_host_end.player_left.connect(farm.forget_place)
+		var who: String = guest.commands.state.local_player_id
+		_walk(who, farm.dome_door_spot())
+		if _ask(guest, &"use_airlock", [ZonePresence.DOME]) != "" or _ask(guest, &"report_place", [ZonePresence.DOME, 0]) != "":
+			return "The guest could not walk in."
+		var back := _session()
+		back.profile._key = guest.profile.card().key
+		guest.leave()
+		if not _both(func() -> bool: return who not in _host_end.players) or farm.player_places.has(who) or farm.walkers_node.is_out(who):
+			return "The guest did not leave the farm."
+		farm.forget_place(who)  # dropped again before their first report
+		if not farm.dome_on_foot.get(who, false):
+			return "A second drop cost the guest their walk back."
+		var sync := _watch(back)
+		back.join(LOCAL, _host_end.port())
+		if not _both(func() -> bool: return sync.has_farm()) or back.commands.state.local_player_id != who:
+			return "The same guest could not rejoin."
+		if _ask(back, &"report_place", [ZonePresence.FARM, 0]) != "":
+			return "The returning guest could not report the farm."
+		var wrong := _not_at_door(farm, who)
+		if wrong != "":
+			return wrong
+		if not _told(farm, func() -> bool: return back.commands.walkers.out.has(who)):
+			return "The returning guest never saw the walker."
+		return "")
+
+
 ## The host's word decides where a guest who walked in stands on coming back.
 func test_a_guest_comes_out_at_the_door_after_a_load_or_with_the_rover_gone() -> String:
 	return _play(_back_from_the_dome)
@@ -225,16 +273,70 @@ func _lent_and_borrowed(farm: GameStateScript, guest: Node) -> String:
 	farm._in_transit.erase(who)
 	if not lent.ok or lent.on_foot or ack != "":
 		return "With the tractor lent to a zone the dome is shut: %s, '%s'." % [lent, ack]
-	# Driving the friend's tractor, that one counts, not their own.
-	walkers.borrowed[who] = farm.rover_for(ME)
-	for at_door: bool in [true, false]:
+	var held := SaveGame.snapshot()
+	var local := GameState.local_player_id
+	GameState.local_player_id = who
+	var rovers: Node = preload("res://scripts/autoload/CoopRovers.gd").new()
+	rovers.start(_host_end, farm)
+	farm.rovers_node = rovers
+	walkers.rovers = rovers
+	# The rebuilt farm uses the autoload. Feed it the same answers as the guest's walkers.
+	guest.commands.answered.connect(CoopWalkers._on_loan_answer)
+	var problem := _borrowed_door(farm, guest, who, near, far)
+	guest.commands.answered.disconnect(CoopWalkers._on_loan_answer)
+	rovers.free()
+	GameState.local_player_id = local
+	var back := SaveGame.restore(held)
+	return problem if problem != "" else back
+
+
+func _borrowed_door(farm: GameStateScript, guest: Node, who: String, near: Transform3D, far: Transform3D) -> String:
+	var walkers: Node = farm.walkers_node
+	var copy: Node = guest.commands.walkers
+	farm.tractor_job = GameState.TRACTOR_JOB_DONE
+	farm.park_rover(farm.ROVER, Transform3D(Basis.IDENTITY, farm.TUNNEL_PAD))
+	if farm.walk_tubes(ME) != "":
+		return "The owner could not start the walk."
+	walkers.stand(who, farm.TUNNEL_PAD + Vector3.LEFT)
+	if _ask(guest, &"borrow_tractor", [farm.ROVER]) != "":
+		return "The guest could not borrow the parked tractor."
+	for at_door: bool in [false, true]:
 		farm.park_rover(farm.rover_for(ME), near if at_door else far)
 		farm.park_rover(farm.rover_for(who), far if at_door else near)
-		ack = str(_ask(guest, &"use_airlock", [ZonePresence.DOME]))
-		farm._in_transit.erase(who)
+		var ack := str(_ask(guest, &"use_airlock", [ZonePresence.DOME]))
 		if (ack == "") != at_door:
 			return "Borrowed tractor at the door=%s: '%s'." % [at_door, ack]
-	walkers.borrowed.erase(who)
+	for place: String in [ZonePresence.DOME, ZonePresence.FARM]:
+		if place == ZonePresence.FARM and _ask(guest, &"use_airlock", [place]) != "":
+			return "The borrower could not leave the dome."
+		if _ask(guest, &"report_place", [place, 0]) != "" or walkers.borrowed.get(who) != farm.ROVER or copy.borrowed != walkers.borrowed:
+			return "The dome visit lost the loan."
+	# Build the returning guest's farm with the two tractors still apart.
+	GameState.park_rover(GameState.ensure_player_rover(ME), near)
+	GameState.park_rover(GameState.ensure_player_rover(who), far)
+	FarmCommands.guest = true
+	var live: Node = (load("res://scenes/main_farm.tscn") as PackedScene).instantiate()
+	(Engine.get_main_loop() as SceneTree).root.add_child(live)
+	var problem := ""
+	if live._rover.rover_id != farm.ROVER or not GameState.can_drive_rover(who, live._rover.rover_id):
+		problem = "The door returned the guest to the empty tractor."
+	elif live._walkers._driven_by(who) != live._rover:
+		problem = "The driver's tag stayed at the empty tractor."
+	live.free()
+	FarmCommands.guest = false
+	if problem != "":
+		return problem
+	if _ask(guest, &"use_airlock", [ZonePresence.DOME]) != "" or _ask(guest, &"report_place", [ZonePresence.DOME, 0]) != "":
+		return "The borrower could not go back to the console."
+	if _ask(guest, &"fast_travel", [ZoneDepth.ZONE]) != "" or _ask(guest, &"report_place", [ZoneDepth.ZONE, 0]) != "" or not walkers.is_in_zone(who):
+		return "The console did not take the borrower to the tubes."
+	var exit_at := farm.TUNNEL_EXIT
+	walkers._put_in_zone(who, ZoneDepth.ZONE, 0, [exit_at.x, 0.0, exit_at.z, 0.0, 0.0])
+	if _ask(guest, &"leave_zone") != "" or not walkers.is_out_on_farm(who):
+		return "The borrower could not walk home from the tubes."
+	copy.at_mouth(who)
+	if walkers.borrowed.has(who) or copy.borrowed.has(who):
+		return "Walking home from the console trip must return the tractor on both screens."
 	return ""
 
 
@@ -295,4 +397,5 @@ func _late_copy(farm: GameStateScript, guest: Node) -> String:
 	old.erase("dome_on_foot")
 	if farm.farm_dict_problem(old) != "":
 		return "An old save without the table was refused."
-	return ""
+	farm._forget_a_guest([ME])
+	return "A retired guest kept a dome return." if farm.dome_on_foot.has(who) else ""

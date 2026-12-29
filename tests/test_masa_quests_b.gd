@@ -26,11 +26,11 @@ const LAB_XP: Dictionary = {
 	HENS: 10,
 	GRAY: 10,
 }
-const AUDIT_EVE_OFFER: String = "Vance and AUD-1T land the morning of day 5. Every overdue instrument costs 50 CR and credibility. Calibrate two first, then check the due dates. - Desk 4, MASA"
+const AUDIT_EVE_OFFER: String = "Vance lands on day 5. The first failed audit costs trust. After that, overdue tools can cost 50 CR each or more. - Desk 4, MASA"
 const TORQUE_OFFER: String = "You survived an audit! Now visit Bram's bay. Rover wheels need re-torquing every 1500 m, and he sells Tier 1 standards. Watch your TUR improve. - Desk 4, MASA"
 const BELOW_OFFER: String = "Field Ops memo: there are crystal-ore fissures and buried reference gauge blocks out past the shelf. Dig with care. - Desk 4, MASA"
 const HENS_OFFER: String = "Two last items: the Hanging Field Scale weighs animals too, and robot cards can automate watering, spools and bench work. - Desk 4, MASA"
-const GRAY_OFFER: String = "Onboarding done. Watch for solar flare nights. Credibility 30 opens the Job Board, lab level 12 your OIRM account. Warmly, no, sorry. Regards. - Desk 4, MASA"
+const GRAY_OFFER: String = "Onboarding done. Watch for solar flare nights. Jobs take 30 credibility and lab level 10. OIRM opens at level 12. Warmly, no, sorry. Regards. - Desk 4, MASA"
 const OFFER_TEXT: Dictionary = {
 	AUDIT_EVE: AUDIT_EVE_OFFER,
 	TORQUE: TORQUE_OFFER,
@@ -63,9 +63,9 @@ func _run(day: int, body: Callable) -> String:
 
 ## A real bench (or remote zero) calibration. Returns "" or why it did not log a row
 ## of the wanted kind. The caller runs update_quests.
-func _calibrate(gs: GameStateScript, instrument: String, traceable: bool) -> String:
+func _calibrate(gs: GameStateScript, instrument: String, traceable: bool, who: String = HOST) -> String:
 	var before: int = gs.cal_log.size()
-	var record: Dictionary = gs.calibrate(instrument, HOST, traceable)
+	var record: Dictionary = gs.calibrate(instrument, who, traceable)
 	if record.is_empty() or record.get("refused", false) or gs.cal_log.size() != before + 1:
 		return "The calibration of %s must log one row: %s" % [instrument, record]
 	var row: Dictionary = gs.cal_log[gs.cal_log.size() - 1]
@@ -170,11 +170,11 @@ func test_masa_part_b_data_and_phone_lines() -> String:
 			var line: String = QuestEngine.phone_line(key)
 			if line.strip_edges().is_empty() or line == key or line.contains("["):
 				return "%s must resolve to phone text without key hints." % key
-		# The design doc's opening text (docs/design/starter-quests/README.md), exactly,
+		# The opening text as the player gets it,
 		# both through the engine and straight from dialogue_dispatches.json.
 		var raw: String = str(DataManager.get_value(&"dialogue_dispatches", path + "_offer"))
 		if QuestEngine.phone_line(path + "_offer") != OFFER_TEXT[id] or raw != OFFER_TEXT[id]:
-			return "%s offer must match the design's opening text exactly." % id
+			return "%s offer must match its opening text exactly." % id
 	var masa_quests: Variant = DataManager.get_value(&"dialogue_dispatches", "npcs/masa/quests")
 	if not masa_quests is Dictionary:
 		return "npcs/masa/quests must exist in dialogue_dispatches.json."
@@ -206,28 +206,58 @@ func _check_audit_eve(gs: GameStateScript) -> String:
 	gs.update_quests([HOST], false)
 	if gs.quest_state[AUDIT_EVE]["steps_done"] != [] or QuestEngine.is_done(gs, AUDIT_EVE):
 		return "Calibrations from before the offer must not count for Audit Eve."
-	problem = _calibrate(gs, gs.HYGROMETER_ID, false)
+	var step: Dictionary = _quest(AUDIT_EVE).steps[0]
+	if step.text != "Log traceable calibrations of two different tools by hand.":
+		return "Audit Eve needs the traceability and repeat rules."
+	GameClock.elapsed_days = 4.0
+	gs._run_audit(5)
+	GameClock.elapsed_days = 5.0
+	gs.get_sensor("gravimetric_kit").cal_due_day = 100
+	problem = _calibrate(gs, gs.SOIL_PROBE_ID, true, gs.MANAGER_ID)
+	if problem != "":
+		return problem
+	var robot: Dictionary = gs.cal_log.back().duplicate(true)
+	robot.performed_by = "TR-1"
+	robot.programmed_by = HOST
+	gs.cal_log.append(robot)
+	gs.update_quests([HOST], false)
+	gs.cal_log.pop_back()
+	if not gs.quest_state[AUDIT_EVE].shown.is_empty():
+		return "A Manager or robot advanced Audit Eve."
+	problem = _calibrate(gs, gs.SOIL_PROBE_ID, false)
 	if problem != "":
 		return problem
 	gs.update_quests([HOST], false)
 	if gs.quest_state[AUDIT_EVE]["steps_done"] != [] or QuestEngine.is_done(gs, AUDIT_EVE):
 		return "An untraceable calibration must leave Audit Eve open."
-	problem = _calibrate(gs, gs.HYGROMETER_ID, true)
+	problem = _calibrate(gs, gs.SOIL_PROBE_ID, true)
 	if problem != "":
 		return problem
 	gs.update_quests([HOST], false)
-	if gs.quest_state[AUDIT_EVE]["steps_done"] != [] or QuestEngine.is_done(gs, AUDIT_EVE):
-		return "One traceable calibration must leave Audit Eve open."
+	if gs.quest_state[AUDIT_EVE].shown.get("calibrate") != 1 or QuestEngine.is_done(gs, AUDIT_EVE):
+		return "One traceable calibration must leave Audit Eve at one."
+	problem = _calibrate(gs, gs.SOIL_PROBE_ID, true, GUEST)
+	if problem != "":
+		return problem
+	gs.update_quests([HOST], false)
+	if gs.quest_state[AUDIT_EVE]["shown"].get("calibrate") != 1 or QuestEngine.is_done(gs, AUDIT_EVE):
+		return "Calibrating the same soil probe twice is still one instrument."
 	problem = _calibrate(gs, gs.STEERING_ID, true)
 	if problem != "":
 		return problem
 	if gs.quest_state[AUDIT_EVE]["steps_done"] != []:
 		return "Nothing may finish before the quest update runs."
-	problem = _settle(gs, AUDIT_EVE, [HOST])
+	problem = _settle(gs, AUDIT_EVE, [HOST, GUEST])
 	if problem != "":
 		return problem
 	if gs.quest_state[AUDIT_EVE]["steps_done"] != ["calibrate"]:
 		return "Two traceable calibrations must finish the calibrate step."
+	var wallet: int = gs.credits
+	if gs.farm_from_dict(gs.farm_to_dict().duplicate(true)) != "" or not QuestEngine.is_done(gs, AUDIT_EVE):
+		return "Audit Eve lost its completion on reload."
+	gs.update_quests([HOST, GUEST], false)
+	if gs.credits != wallet:
+		return "Audit Eve paid again."
 	return ""
 
 

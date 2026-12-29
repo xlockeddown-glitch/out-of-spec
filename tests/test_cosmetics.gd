@@ -119,6 +119,28 @@ func test_robot_paint_and_nameplate_gate_sanitize_and_stand() -> String:
 	return problem
 
 
+func test_robot_paint_and_nameplate_edits_keep_each_other_in_either_order() -> String:
+	var gs: GameStateScript = _make_gs()
+	_add_robot(gs)
+	_set_lab_level(gs, 85)
+	var keep: String = gs.KEEP_ROBOT_FIELD
+	var problem: String = ""
+	for paint_first: bool in [false, true]:
+		gs.set_robot_cosmetic("TR-1", "", "")
+		if paint_first:
+			gs.set_robot_cosmetic("TR-1", "teal", keep)
+		gs.set_robot_cosmetic("TR-1", keep, "Sparky")
+		if not paint_first:
+			gs.set_robot_cosmetic("TR-1", "teal", keep)
+		if gs.robot_paint("TR-1") != "teal" or gs.robot_display_name("TR-1") != "Sparky":
+			problem = "One robot edit overwrote the other."
+	gs.set_robot_cosmetic("TR-1", keep, "")
+	if gs.robot_paint("TR-1") != "teal" or gs.robot_display_name("TR-1") != "Trellis TR-1":
+		problem = "An empty nameplate must still clear the name."
+	gs.free()
+	return problem
+
+
 func test_halfway_plaque_and_gold_border_on_wall() -> String:
 	var saved_days: float = GameClock.elapsed_days
 	GameClock.elapsed_days = 10.0

@@ -43,7 +43,7 @@ static func wear(farm: Node, target: String, amount: float, rover_id: String = "
 			factor *= float(upgrade.wear_factor)
 	var before: float = condition(farm, target, rover_id)
 	var after: float = maxf(0.0, before - amount * factor)
-	if is_equal_approx(after, before):
+	if after >= before:
 		return
 	_set_condition(farm, target, rover_id, after)
 	# A guest's bench listens for this. Driving wears every tick, so only a whole

@@ -168,6 +168,8 @@ func _on_go(place: Dictionary) -> void:
 		_going = false
 		_clear_pending()
 		_status.text = problem
+		if FarmCommands.guest and problem in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT]:
+			CoopScenes.confirm_source(SceneSwitcher.DOME_SCENE)
 		_refresh_sitter()
 		return
 	# A guest's copy of the farm may come after the host's yes.
@@ -183,6 +185,7 @@ func _on_go(place: Dictionary) -> void:
 	_refresh_sitter()
 	if GameState.rover_zone != id:
 		_status.text = FastTravel.text("no_zone")
+		CoopScenes.confirm_source(SceneSwitcher.DOME_SCENE)
 		return
 	close()
 	SceneSwitcher.go_to(SceneSwitcher.scene_for_zone(GameState.rover_zone))
@@ -221,7 +224,7 @@ func _refresh_sitter() -> void:
 		_sitter_label.text = LabSitter.text("row_booked") % [LabSitter.sitter_name(), LabSitter.days_text(booking),
 			LabSitter.text("total_text") % SP811.integer(paid) if paid > 0 else LabSitter.text("no_fee_text")]
 		if LabSitter.future_days(booking, GameClock.get_day_index()) > 0:
-			_sitter_label.text += " " + LabSitter.text("cancel_hint")
+			_sitter_label.text += " " + LabSitter.text("cancel_hint" if paid > 0 else "cancel_free_hint")
 	else:
 		var days: int = _picked_days()
 		var free: bool = days == 1 and GameState.one_use_count(GameState.ONE_USE_SITTER, GameState.local_player_id) > 0

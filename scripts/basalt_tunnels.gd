@@ -95,9 +95,11 @@ var _calibrate_prompt: VerbPrompt
 ## The rover this player just dipped. Its calibrate verb shows until they walk off.
 var _fuel := RoverFuel.new()
 var _walkers: TunnelWalkers
+var _told_gate: bool = false
 ## Today's mood over this floor, in the zones that have them.
 var _mood: ZoneMood
 var _was_on_foot: bool = false
+var _showing_lamp: bool = false
 ## The day this player got out.
 var _foot_day: int = 0
 ## Why this player is aboard again, not yet said, and since when. A scene about to be
@@ -124,11 +126,20 @@ func _ready() -> void:
 	_exit_pad.rover_entered.connect(_on_rover_entered_exit)
 	if ZoneDepth.arrive_pending:
 		_climbed_out = ZoneDepth.arrive_from != ""
-		_rover.global_transform = ZoneDepth.arrive_at
+		# The controller has the latest shared pose, which can reach a guest
+		# before the farm snapshot. A drive still counts after the driver leaves.
+		var parked: Transform3D = GameState.parked_rover_transform(GameState.TUNNEL_ROVER)
+		var shared: bool = _climbed_out and (CoopRovers.together() or WalkAreaScene.parked_on_entry != parked)
+		if not TunnelRock.holds_in(TunnelRock.grid(), ZoneDepth.arrive_at.origin):
+			_rover.global_transform = _rover_pose_for_rebuild()
+		elif not shared:
+			_rover.global_transform = ZoneDepth.arrive_at
 		ZoneDepth.arrive_pending = false
 	_build_zone()
+	if _climbed_out:
+		ZoneDepth.arrive_from = ""
 	if _can_walk_here():
-		if GameState.trip_on_foot and not _on_foot():
+		if GameState.trip_on_foot and GameState.rover_zone == _zone_id() and not _on_foot():
 			CoopWalkers.arrive_below(GameState.local_player_id)
 		CoopWalkers.back_from_hatch(GameState.local_player_id)
 		_walkers = TunnelWalkers.new()
@@ -259,7 +270,7 @@ func _build_zone() -> void:
 	if _below:
 		# The depth has its own finds, and none of the hub's rack, board or beacons.
 		if GameState.trip_on_foot and _zone_id() == ZoneDepth.ZONE:
-			_seams = HandMining.tube_seams(GameState.world_seed, _built_depth, _built_day)
+			_seams = HandMining.zone_seams(_zone_id(), GameState.world_seed, _built_depth, _built_day)
 		_depth_props.build_finds({"finds": ZoneDepth.local_layout.finds + _seams}, _taken_today())
 		_vents = ZoneHazards.vents_for(GameState.world_seed, ZoneDepth.ZONE, _built_depth, _built_day)
 		_depth_props.build_vents(_vents)
@@ -328,7 +339,7 @@ func _on_foot() -> bool:
 
 func _actor_at() -> Vector3:
 	var live: Vector3 = _rover.global_position if _rover.is_inside_tree() else _rover.position
-	if not _can_walk_here():
+	if not _can_walk_here() or GameState.rover_zone != _zone_id():
 		return live
 	var at: Variant = GameState.tunnel_actor(GameState.local_player_id, live)
 	return at if at != null else Vector3.INF
@@ -337,13 +348,63 @@ func _actor_at() -> Vector3:
 ## Each frame: says why a walker was put back aboard, and remembers who is out.
 func _track_walker() -> void:
 	_check_walker_return()
+	var walking: bool = _on_foot()
+	if walking != _showing_lamp:
+		_show_lights()
 	if not CoopWalkers.asking:
-		if _on_foot() and not _was_on_foot:
+		if walking and not _was_on_foot:
 			_foot_day = GameClock.get_day_index()
-		_was_on_foot = _on_foot()
+		_was_on_foot = walking
+
+
+## Trip zones share a clock, a walker and a gate that only the tractor can use.
+func _process_zone(nearby: Callable) -> Vector3:
+	_track_walker()
+	_resync_depth()
+	_hud.set_clock(GameClock.format_now())
+	_hud.set_storm_badge(StormForecast.badge_now())
+	_in_reach = false  # no Sentinel here
+	var at: Vector3 = _actor_at()
+	_tell_phone(at)
+	_hub_near = nearby.call() if _rover.away_text() == "" and at.is_finite() else {}
+	_resolve_hub()
+	_tell_gate(at)
+	return at
+
+
+## Leave both the prompt and the key to the tow when a driver is stuck by a notice board.
+func _resolve_hub() -> void:
+	if _hub_near.get("kind") in ["sign", LavaHub.BOARD] and not _on_foot() and _rover.is_flat():
+		_hub_near = {}
+	_tell_hub()
+
+
+## The phone's standing line, from where the player is.
+func _tell_phone(_at: Vector3) -> void:
+	_hud.set_molt(GameState.molt_text() if GameState.has_skill_unlock("molt_on_phone") else "")
+
+
+func _gate_name() -> String:
+	return ""
+
+
+## A walker at the gate cannot drive out: once on arriving, the phone says to get back in.
+func _tell_gate(at: Vector3) -> void:
+	var here: bool = at.is_finite() and _walker_at_gate()
+	if here and not _told_gate:
+		_hud.push_log("%s: get back in the rover (%s) to drive out." % [_gate_name(), Controls.prompt(&"get_out_in")])
+	_told_gate = here
+
+
+## A walker stands at the gate. A trip rover is lent (rover_lent) for the whole trip, so unlike
+## the Lava Tubes' exit check this does not ask whether it is.
+func _walker_at_gate() -> bool:
+	return _gate_name() != "" and _on_foot() and not _below and GameState.within_reach(_actor_at(), GameState.TUNNEL_EXIT)
 
 
 func _at_exit() -> bool:
+	if _walker_at_gate():
+		return true
 	if not _on_foot():
 		return _exit_pad.rover_inside
 	return (_below or not GameState.rover_lent) and GameState.within_reach(_actor_at(), ZoneDepth.ascent_position() if _below else GameState.TUNNEL_EXIT)
@@ -417,8 +478,12 @@ func _process(_delta: float) -> void:
 		_told_reach = false
 	# One target for the prompt and for E: the Sentinel's catch comes first, unless
 	# a held beacon has an empty spot in reach.
+	var blocked: Dictionary = {}
 	if _below:
 		_hub_near = _nearest_find() if rover_free and not catching else {}
+		if _hub_near.get("kind") == "seam" and _seam_problem(_hub_near.id) != "":
+			blocked = _hub_near
+			_hub_near = {}
 		if _hub_near.is_empty() and rover_free and not catching:
 			_hub_near = _sample_near(TunnelRock.CELL_M * 0.5)  # over the vent, it is nearer than a way down beside it
 	else:
@@ -435,7 +500,9 @@ func _process(_delta: float) -> void:
 			_hub_near = { "kind": "walk_hatch", "id": LavaCrawl.ID }  # last, so it never hides another hub spot
 	if _hub_near.is_empty() and rover_free and not catching and _can_wrap():
 		_hub_near = { "kind": WRAP, "id": "" }  # after all of them: it waits for a place with nothing else to use
-	_tell_hub()
+	if _hub_near.is_empty():
+		_hub_near = blocked
+	_resolve_hub()
 	if _below:
 		_watch_vents(rover_free)
 
@@ -471,6 +538,13 @@ func _watch_vents(rover_free: bool) -> void:
 func _enter_vent(vent_id: String) -> void:
 	var problem: String = await FarmCommands.request(&"enter_vent", [vent_id, _built_day])
 	if not is_inside_tree():
+		return
+	if problem == GameState.VENT_CLEAR and FarmCommands.guest:
+		# The command can beat the step. Let the next walk reach the host,
+		# then let _watch_vents check the cell and heat again.
+		await get_tree().create_timer(0.15).timeout
+		if _in_vent == vent_id:
+			_in_vent = ""
 		return
 	if problem == FarmCommands.WAITING_TEXT:
 		_in_vent = ""  # another command was in flight: ask again next frame
@@ -534,13 +608,26 @@ func _build_walk_hatch(parent: Node, id: String, at: Vector3) -> void:
 	parent.add_child(TunnelLook.label("CRAWLSPACE", at + Vector3.UP, accent))
 
 
+func _crawl_problem() -> String:
+	return "Park the rover first." if not _on_foot() and not _rover.is_stopped() else ""
+
+
+## The hatch remembers the walker's pose. Arrival places the tractor, if there is one.
+func _begin_crawl(id: String) -> void:
+	CoopWalkers.note_hatch(GameState.local_player_id, id)
+	# A friend joining during the crawl gets the parked pose. Park before
+	# begin records it, while this scene still has the live rover.
+	_rover._park()
+	_rover.keep_parked_on_exit = true
+	WalkAreaScene.begin(id, Transform3D(Basis.IDENTITY, _actor_at()) if GameState.trip_on_foot else _rover.global_transform)
+
+
 func _enter_walk_hatch(id: String) -> void:
 	var area := WalkArea.get_area(id)
-	if _below or _rover.away_text() != "" or not area.near_hub.call(_actor_at()) or (not _on_foot() and not _rover.is_stopped()):
+	if _below or _rover.away_text() != "" or not area.near_hub.call(_actor_at()) or _crawl_problem() != "":
 		_hud.push_log("Stand by the crawlspace hatch first.")
 		return
-	_rover.keep_parked_on_exit = true
-	WalkAreaScene.begin(id, Transform3D(Basis.IDENTITY, _actor_at()) if _on_foot() else _rover.global_transform)
+	_begin_crawl(id)
 	SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
 
 
@@ -577,25 +664,25 @@ func _job_index(event: InputEvent) -> int:
 ## What E would do now, in the order _unhandled_input answers it: { "at": Vector3, "verb": String },
 ## or {} (nothing in reach, a swap under way, or a verb E would only refuse).
 func verb_target() -> Dictionary:
-	if SceneSwitcher.is_busy():
+	if SceneSwitcher.is_busy() or _walker_at_gate():
 		return {}
 	var at: Vector3 = _actor_at()
 	if not at.is_finite():
 		return {}
 	if _rover.away_text() != "":
-		return { "at": at, "verb": VERB_FARM }
+		return { "at": at, "action": &"interact", "verb": VERB_FARM }
 	if _at_exit():
 		if _on_foot() and not _below and GameState.trip_on_foot:
-			return {"at": at, "verb": "Walk out"}
-		return { "at": at, "verb": VERB_UP if _below else (VERB_LEAVE if GameState.rover_lent else VERB_HOME) }
+			return {"at": at, "action": &"interact", "verb": "Walk out"}
+		return { "at": at, "action": &"interact", "verb": VERB_UP if _below else (VERB_LEAVE if GameState.rover_lent else VERB_HOME) }
 	if _in_reach:
-		return { "at": at, "verb": VERB_CATCH }
+		return { "at": at, "action": &"interact", "verb": VERB_CATCH }
 	var verb: String = _hub_verb(_hub_near) if not _hub_near.is_empty() else ""
 	if verb != "":
-		return { "at": at, "verb": verb }
+		return { "at": at, "action": &"interact", "verb": verb }
 	if _on_foot():
 		return {"at": _rover.global_position, "verb": "Get in rover", "action": &"get_out_in"} if not GameState.trip_on_foot and _walkers.rover_in_reach() else {}
-	return { "at": at, "verb": _tow_verb() } if _hub_near.is_empty() and _rover.is_flat() else {}
+	return { "at": at, "action": &"interact", "verb": _tow_verb() } if _hub_near.is_empty() and _rover.is_flat() else {}
 
 
 func event_fuel_target() -> Dictionary:
@@ -634,7 +721,9 @@ func _hub_verb(target: Dictionary) -> String:
 			var shut: String = GameState.deep_problem(_zone_id()) if ZoneDepth.is_deep(_built_depth + 1) else ""
 			return VERB_DOWN if shut == "" else ""
 		LIFT:
-			return VERB_LIFT if str(target.get("id", "")) == "repaired" else VERB_LIFT_REPAIR
+			if target.get("id", "") == "repaired":
+				return VERB_LIFT
+			return VERB_LIFT_REPAIR if _built_depth > 0 else ""
 		"seam":
 			return "Mine the seam"
 		FIND:
@@ -646,9 +735,7 @@ func _hub_verb(target: Dictionary) -> String:
 		"sign":
 			return VERB_SIGN
 		CAMP:
-			if CoopBeds.in_bed.has(GameState.local_player_id):
-				return VERB_GET_UP
-			return VERB_SLEEP if GameState.camp_supplies > 0 else VERB_SUPPLIES
+			return _camp_verb()
 		WRAP:
 			return VERB_WRAP
 	return ""
@@ -752,7 +839,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		_say_if_away()
 	elif event.is_action_pressed(&"interact") and _at_exit():
 		get_viewport().set_input_as_handled()
-		if _below:
+		if _walker_at_gate():
+			_hud.push_log(_gate_name() + ": " + CoopWalkers.REFUSAL, true)
+		elif _below:
 			_go_up()
 		else:
 			_leave_tunnels()
@@ -923,10 +1012,18 @@ func _tell_hub() -> void:
 			_hud.push_log(VentSpider.WORDS["wrap"] % Controls.prompt(&"interact"))
 
 
+func _camp_verb() -> String:
+	if CoopBeds.in_bed.has(GameState.local_player_id):
+		return VERB_GET_UP
+	return VERB_SLEEP if GameState.camp_paid(GameState.local_player_id) or GameState.camp_supplies > 0 else VERB_SUPPLIES
+
+
 ## The camp's prompt (the zones that draw their own hub prompts call it too).
 func _tell_camp() -> void:
 	if CoopBeds.in_bed.has(GameState.local_player_id):
 		_hud.push_log("CAMP: you are asleep. Press %s to get up." % Controls.prompt(&"interact"))
+	elif GameState.camp_paid(GameState.local_player_id):
+		_hud.push_log("CAMP: tonight is paid for. Press %s to go back to sleep." % Controls.prompt(&"interact"))
 	elif GameState.camp_supplies > 0:
 		_hud.push_log("CAMP: press %s to sleep the night here (%d of supplies held)." % [Controls.prompt(&"interact"), GameState.camp_supplies])
 	else:
@@ -1061,21 +1158,35 @@ func _hung_lamps() -> Array[Vector3]:
 	return []
 
 
-## The nearest find not taken within reach of the rover: { "kind": FIND, "id" }, or {}.
-func _nearest_find() -> Dictionary:
+func _seam_problem(seam_id: String) -> String:
+	for seam: Dictionary in _seams:
+		if seam.id == seam_id:
+			return HandMining.problem(GameState, seam.node, GameState.local_player_id)
+	return ""
+
+
+## The closest usable find. Keep the nearest blocked seam for its hint if nothing else is in reach.
+func _nearest_find(with_seams: bool = true) -> Dictionary:
 	var origin: Vector3 = _actor_at()
 	var taken: Array = _taken_today()
 	var best: float = ZoneDepth.REACH_M
 	var found: Dictionary = {}
-	for find: Dictionary in ZoneDepth.local_layout.get("finds", []) + _seams:
+	var blocked: Dictionary = {}
+	var blocked_distance: float = best
+	for find: Dictionary in ZoneDepth.local_layout.get("finds", []) + (_seams if with_seams else []):
 		if str(find["id"]) in taken:
 			continue
 		var there: Vector3 = TunnelRock.at(find["cell"])
 		var away: float = Vector2(there.x - origin.x, there.z - origin.z).length()
 		if away <= best:
+			if find.kind == "seam" and (not _on_foot() or _seam_problem(find.id) != ""):
+				if away <= blocked_distance:
+					blocked_distance = away
+					blocked = {"kind": "seam", "id": str(find.id)}
+				continue
 			best = away
 			found = { "kind": "seam" if find.kind == "seam" else FIND, "id": str(find["id"]) }
-	return found
+	return blocked if found.is_empty() else found
 
 
 ## The nearest vent within `reach_m` whose sample nobody took today, or {}. Only the Lava
@@ -1156,19 +1267,19 @@ func _station_near() -> Dictionary:
 	return {}
 
 
-## The open camp the rover is by, or {}. Its id is the supplies held, so the prompt is
-## told again when a night's supplies are bought.
+## Tell the prompt again when the supplies or the sleeper's next action change.
 func _camp_near() -> Dictionary:
 	var zone: String = _zone_id()
 	if Camp.has_camp(zone) and GameState.camps_open.has(zone) and Camp.near(zone, _actor_at()):
-		return { "kind": CAMP, "id": str(GameState.camp_supplies) }
+		return { "kind": CAMP, "id": "%s:%d" % [_camp_verb(), GameState.camp_supplies] }
 	return {}
 
 
-## E at the camp: sleep the night if the farm holds supplies, else buy a night's (host-run).
+## E at the camp follows the same offer as the prompt.
 func _use_camp() -> void:
-	var asleep: bool = CoopBeds.in_bed.has(GameState.local_player_id)
-	var buying: bool = GameState.camp_supplies < 1 and not asleep
+	var verb: String = _camp_verb()
+	var asleep: bool = verb == VERB_GET_UP
+	var buying: bool = verb == VERB_SUPPLIES
 	var problem: String = ""
 	if asleep:
 		problem = await FarmCommands.request(&"get_up", [])
@@ -1312,6 +1423,8 @@ func _ride_home() -> void:
 ## same depth does not send again: if this scene is not the rover's depth, or the day
 ## its finds were drawn for, it is built again. Each frame, and when a swap is done.
 func _resync_depth() -> void:
+	if GameState.local_player_id in CoopBeds.in_bed:
+		return  # a new depth report would wake the camper
 	_ride_home()
 	if SceneSwitcher.is_busy() or GameState.rover_zone != _zone_id() or _rover.away_text() != "":
 		return
@@ -1371,7 +1484,8 @@ func _lamp_on() -> bool:
 
 
 func _show_lights() -> void:
-	_hud.set_lights(_lamp_on() if _on_foot() else GameState.rover_lights)
+	_showing_lamp = _on_foot()
+	_hud.set_lights(_lamp_on() if _showing_lamp else GameState.rover_lights, true, _showing_lamp)
 
 
 func _toggle_lights() -> void:
@@ -1599,6 +1713,8 @@ func _leave_tunnels() -> void:
 
 ## A guest's copy of the farm may come after the host's yes.
 func _on_rover_place_changed() -> void:
+	if GameState.local_player_id in CoopBeds.in_bed:
+		return  # a new depth report would wake the camper
 	_check_walker_return()
 	if GameState.rover_zone == _zone_id() and GameState.rover_depth != _built_depth and _rover.away_text() == "":
 		_rebuild_for_depth()

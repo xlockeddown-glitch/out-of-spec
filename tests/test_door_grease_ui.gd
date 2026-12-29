@@ -53,6 +53,8 @@ func _play(world: ClaimWorld, farm: Node) -> String:
 	var hiss: DoorHiss = farm._airlock.get_node("DoorHiss")
 	if farm.verb_target().has("door") or hiss.visible:
 		return "Nothing should happen at the door before a drum is sold."
+	if not farm._dome_door_target().has("dome_door"):
+		return "The dome door should be in reach before the job."
 	GameState.marmalade_state = { "dial": 0.0, "drum_at": "", "sheet": MarmaladeRun.sheet_for(400.0, 400.0, 0.02) }
 	GameState.marmalade_changed.emit()
 	if farm.verb_target().get("verb", "") != DoorGrease.line("verb_ask") or not hiss.visible or not hiss._puffs.emitting:
@@ -72,6 +74,8 @@ func _play(world: ClaimWorld, farm: Node) -> String:
 	gauge.last_cal_day = GameClock.get_day_index()
 	gauge.cal_due_day = gauge.last_cal_day + 5
 	GameState.suspect_units.erase(DoorGrease.GAUGE_ID)
+	if not farm._dome_door_target().is_empty():
+		return "The dome target competed with Bram's grease job."
 	world._tree().root.push_input(world._press(KEY_E))
 	await world._frames(3)
 	var screen: DoorGreaseUI = world._tree().get_first_node_in_group(DoorGreaseUI.GROUP) as DoorGreaseUI

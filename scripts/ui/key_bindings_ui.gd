@@ -252,9 +252,9 @@ func _listen(cell: Dictionary) -> void:
 	_refresh()
 
 
-## Before anything else sees them: while it listens, every key and button stops here.
+## While it listens, every key and button except the playtest note stops here.
 func _input(event: InputEvent) -> void:
-	if _listening.is_empty() or PlaytestNotes.is_typing():
+	if _listening.is_empty() or Controls.for_notes(event):
 		return
 	if not (event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion or event is InputEventAction):
 		# A click anywhere stops listening, and then does what it would have done.

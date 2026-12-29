@@ -320,6 +320,56 @@ func test_a_camper_is_not_warned_or_rescued_but_a_neighbour_in_the_zone_is() -> 
 		return "\n".join(problems))
 
 
+class _CampScreen:
+	extends "res://scripts/basalt_tunnels.gd"
+	var followed: bool = false
+
+	func _rebuild_for_depth() -> void:
+		followed = true
+
+
+func test_a_friends_lift_ride_does_not_wake_a_camper_for_recall() -> String:
+	return _camp_farm(true, func(gs: GameStateScript, beds: Node, _clock: Node) -> String:
+		_hub(gs, [HOST, GUEST], Camp.position(ZONE))
+		if gs.go_to_bed(GUEST) != "":
+			return "The guest could not sleep at camp."
+		gs.lifts_repaired[ZONE] = [ZoneDepth.LIFT_EVERY]
+		gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, ZoneDepth.lift_position(0))
+		var why: String = gs.use_lift(ZoneDepth.LIFT_EVERY, HOST)
+		if why != "":
+			return "The host could not ride the lift: " + why
+		# On the sleeper's screen the lift arrives both by signal and by frame.
+		var screen := _CampScreen.new()
+		screen._rover = RoverController.new()
+		screen._rover.rover_id = GameState.TUNNEL_ROVER
+		screen.add_child(screen._rover)
+		var held: Array = [GameState.rover_zone, GameState.rover_depth, CoopBeds.in_bed.duplicate(), GameState.zone_heat_trip]
+		GameState.rover_zone = ZONE
+		GameState.rover_depth = gs.rover_depth
+		CoopBeds.in_bed.assign([GameState.local_player_id])
+		screen._on_rover_place_changed()
+		screen._resync_depth()
+		var followed: bool = screen.followed
+		CoopBeds.in_bed.clear()
+		screen._resync_depth()
+		var caught_up: bool = screen.followed
+		GameState.rover_zone = held[0]
+		GameState.rover_depth = held[1]
+		CoopBeds.in_bed.assign(held[2])
+		GameState.zone_heat_trip = held[3]
+		screen.free()
+		if not caught_up:
+			return "The screen must catch up once the camper gets up."
+		if followed:
+			gs.report_place(ZONE, gs.rover_depth, GUEST)
+		gs.recall_in_tunnels = func() -> bool: return false
+		gs.recall_told = func(_who: String, _step: String) -> void: pass
+		_at(2.0, func() -> void: gs._tick_recall())
+		if followed or beds.in_bed != [GUEST] or not gs.is_camping(GUEST) or gs.depth_of(GUEST) != 0 or gs.credits != 500:
+			return "The sleeping guest must stay at camp through the lift ride and recall."
+		return "")
+
+
 func test_a_camper_who_gets_up_is_the_recalls_again() -> String:
 	return _camp_farm(true, func(gs: GameStateScript, _beds: Node, _clock: Node) -> String:
 		gs.recall_in_tunnels = func() -> bool: return false
@@ -471,6 +521,54 @@ func test_a_guest_who_drops_while_camped_is_forgotten() -> String:
 	return problem
 
 
+func test_a_guest_back_on_the_same_haul_keeps_tonights_supply() -> String:
+	return _camp_farm(true, func(gs: GameStateScript, beds: Node, clock: Node) -> String:
+		gs.camps_open.append(Shuttle.BELT)
+		gs.camp_supplies = 2
+		for who: String in [HOST, GUEST]:
+			gs.shuttle_trips[who] = {"moon": Shuttle.BELT, "expedition": true, "ends_at": GameClock.elapsed_days + 2.0}
+			gs._restore_trip_on_return(who)
+		if gs.go_to_bed(GUEST) != "":
+			return "The guest could not camp."
+		gs.forget_place(GUEST)
+		beds.session.players.erase(GUEST)
+		beds._look()
+		beds.session.players.append(GUEST)
+		gs._restore_trip_on_return(GUEST)
+		if gs.is_camping(GUEST) or gs.go_to_bed(GUEST) != "" or not gs.is_camping(GUEST):
+			return "The guest must come back awake and be able to lie down."
+		if gs.camp_supplies != 1 or gs.action_count(Camp.EXPEDITION_NIGHT_COUNT, GUEST) != 1:
+			return "The same night cost or counted twice."
+		if gs.go_to_bed(HOST) != "" or clock.elapsed_days != 1.0 or gs.camp_supplies != 0:
+			return "The last supply must get the host to morning."
+		return "")
+
+
+func test_camp_interact_after_the_last_supply_sleeps_again() -> String:
+	return _camp_farm(true, func(gs: GameStateScript, beds: Node, _clock: Node) -> String:
+		_hub(gs, [HOST], Camp.position(ZONE))
+		var screen: Node = preload("res://scripts/basalt_tunnels.gd").new()
+		var saved: Array = [FarmCommands.state, GameState.camp_supplies, GameState._campers, GameState.player_places, CoopBeds.in_bed.duplicate()]
+		FarmCommands.state = gs
+		GameState._campers = {}
+		var verbs: Array[String] = []
+		for press: int in 3:
+			GameState.camp_supplies = gs.camp_supplies
+			FarmSync._follow_places(FarmSync.clock(gs), GameState)
+			CoopBeds.in_bed.assign(beds.in_bed)
+			verbs.append(screen._hub_verb({"kind": screen.CAMP}))
+			screen._use_camp()
+		FarmCommands.state = saved[0]
+		GameState.camp_supplies = saved[1]
+		GameState._campers = saved[2]
+		GameState.player_places = saved[3]
+		CoopBeds.in_bed.assign(saved[4])
+		screen.free()
+		if verbs != ["Sleep", "Get up", "Sleep"] or not gs.is_camping(HOST) or gs.credits != 500 or gs.camp_supplies != 0:
+			return "The camp must offer the paid bed again: %s" % [verbs]
+		return "")
+
+
 func test_the_protocol_is_38() -> String:
 	return "" if CoopSession.PROTOCOL == ProtocolPin.EXPECTED else "PROTOCOL is %d, not %d." % [CoopSession.PROTOCOL, ProtocolPin.EXPECTED]
 
@@ -547,3 +645,42 @@ func _campless_zone() -> String:
 		if not Camp.has_camp(String(id)):
 			return String(id)
 	return "no_such_zone"
+
+
+func test_a_paid_guest_with_no_supplies_is_offered_sleep_on_the_next_press() -> String:
+	var host: GameStateScript = _state()
+	_hub(host, [GUEST], Camp.position(ZONE), true, 0)
+	host._campers[GUEST] = true
+	var sent: Dictionary = FarmSync.clock(host)
+	host.free()
+	var held: Dictionary = FarmSync.clock()
+	var player: String = GameState.local_player_id
+	var supplies: int = GameState.camp_supplies
+	var remote: Callable = FarmCommands.remote
+	var guest: bool = FarmCommands.guest
+	var asked: Array[StringName] = []
+	FarmCommands.guest = true
+	FarmCommands.remote = func(action: StringName, _arguments: Array) -> String:
+		asked.append(action)
+		return ""
+	GameState.local_player_id = GUEST
+	GameState.camp_supplies = 0
+	CoopBeds.in_bed.clear()
+	FarmSync._follow_places(sent, GameState)
+	var screen := _CampScreen.new()
+	var target: Dictionary = { "kind": "camp" }
+	var verb: String = screen._hub_verb(target)
+	await screen._use_camp()
+	sent.erase("camp_paid")
+	FarmSync._follow_places(sent, GameState)
+	var unpaid: String = screen._hub_verb(target)
+	screen.free()
+	FarmSync._follow_places(held, GameState)
+	CoopBeds.in_bed.assign(held["in_bed"])
+	GameState.local_player_id = player
+	GameState.camp_supplies = supplies
+	FarmCommands.remote = remote
+	FarmCommands.guest = guest
+	if verb != "Sleep" or asked != [&"go_to_bed"] or unpaid != "Buy supplies":
+		return "The paid guest saw %s and asked for %s, then saw %s without a paid night." % [verb, asked, unpaid]
+	return ""

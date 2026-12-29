@@ -20,7 +20,8 @@ static func entries(farm: Node, who: String) -> Dictionary:
 				var key: String = "%s:%s" % [page, row.id]
 				# The Colony page also lists goals (kites, star pictures, lamps), and those are not finds.
 				if row.found and (page != Notebook.COLONY or catalog.has(key)):
-					out[key] = row.name
+					var fetch: bool = page == Notebook.ANIMALS and row.id.begins_with("fetch_") and not row.id.begins_with("fetch_find_")
+					out[key] = row.name + " (Fetch)" if fetch else row.name
 	return out
 
 

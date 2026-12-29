@@ -35,6 +35,7 @@ var _back: Button
 var _new: Button
 var _name_field: LineEdit
 var _keyboard: PadKeyboard
+var _first_buttons: Dictionary[String, Button] = {}
 ## The farm asked about, or "", and what a yes does with it.
 var _about: String = ""
 var _on_yes: Callable
@@ -122,7 +123,7 @@ func _build_ask(parent: Node) -> void:
 	_ask_view.add_child(_name_field)
 	var row := _row(_ask_view)
 	_yes = _button(row, "", func() -> void: _on_yes.call())
-	_back = _button(row, "BACK", show_list)
+	_back = _button(row, "BACK", _back_to_list)
 
 
 func _row(parent: Node) -> HBoxContainer:
@@ -148,11 +149,15 @@ func show_list(note: String = "") -> void:
 	for card: Node in _cards.get_children():
 		_cards.remove_child(card)
 		card.queue_free()
-	var focus: Button = _new
+	_first_buttons.clear()
 	for farm: Dictionary in farms:
-		var first: Button = _add_card(farm)
-		if focus == _new or farm["path"] == _about:
-			focus = first
+		_first_buttons[farm["path"]] = _add_card(farm)
+	_back_to_list()
+
+
+func _back_to_list() -> void:
+	var focus: Button = _new if _first_buttons.is_empty() else _first_buttons.values()[0]
+	focus = _first_buttons.get(_about, focus)
 	_about = ""
 	_list_view.show()
 	_ask_view.hide()
@@ -259,6 +264,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	get_viewport().set_input_as_handled()
 	if _ask_view.visible:
-		show_list()
+		_back_to_list()
 	else:
 		closed.emit()

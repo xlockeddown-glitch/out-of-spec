@@ -206,7 +206,7 @@ static func _near(there: Vector3, at: Vector3) -> bool:
 
 ## Depth `depth` on `day`, with the rooms in `shored` (rockfall ids), `air_cleared`
 ## (pocket ids) and `charges_safe` (charge ids) cleared: { "depth", "day", "grid", "start",
-## "rooms", "finds", "rockfalls", "bad_air", "charges" }. "room" is -1 for the landing.
+## "rooms", "mouths", "finds", "rockfalls", "bad_air", "charges" }. "room" is -1 for the landing.
 ## `shored` holds plain rockfall ids ("r0"; see shored_today), `air_cleared` holds plain
 ## pocket ids ("a0"; see air_cleared_today), `charges_safe` holds plain charge ids ("c0";
 ## see charges_safe_today). Only depths 1 to MAX_DEPTH exist: any other asks for {}.
@@ -216,6 +216,10 @@ static func layout(world_seed: int, depth: int, day: int, shored: Array = [], ai
 	var base: int = ZoneDepth.stream(world_seed, ZONE, depth, day)
 	# Depth 1 is as it was.
 	var floor_plan: Dictionary = checked_floor(MinePlans.floor_for(world_seed, depth, day), base, depth) if depth >= 2 else old_floor(base)
+	return layout_on(floor_plan, base, depth, day, shored, air_cleared, charges_safe)
+
+
+static func layout_on(floor_plan: Dictionary, base: int, depth: int, day: int, shored: Array = [], air_cleared: Array = [], charges_safe: Array = []) -> Dictionary:
 	var finds: Array = finds_on(floor_plan, base, depth)
 	var grid: PackedStringArray = floor_plan["grid"]
 	var rooms: Array[Rect2i] = floor_plan["rooms"]
@@ -228,7 +232,7 @@ static func layout(world_seed: int, depth: int, day: int, shored: Array = [], ai
 		fall_cells.append(mouths[room])
 	var bad_air: Dictionary = bad_air_pocket(base, depth, blocked, mouths, air_cleared)
 	var charges: Array = old_charges(base, depth, grid, rooms, blocked, bad_air, finds, charges_safe, fall_cells)
-	var out: Dictionary = { "depth": depth, "day": day, "grid": grid, "start": ZoneDepth.START_CELL, "rooms": rooms,
+	var out: Dictionary = { "depth": depth, "day": day, "grid": grid, "start": ZoneDepth.START_CELL, "rooms": rooms, "mouths": mouths,
 			"finds": finds, "rockfalls": rockfalls, "bad_air": bad_air, "charges": charges }
 	if floor_plan.has("plan"):
 		out["plan"] = floor_plan["plan"]

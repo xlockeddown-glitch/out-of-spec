@@ -181,6 +181,33 @@ func test_wall_shelves_keep_all_routes_open() -> String:
 	return ""
 
 
+func test_pumice_swing_cannot_cross_the_closed_corner() -> String:
+	var farm: Farm = Farm.new()
+	farm.build_registry()
+	farm.add_skill_xp(ME, "hand_mining", farm.xp_for_level(13))
+	var area := WalkArea.get_area(OlympusCrawl.ID)
+	var held := CoopWalkers.in_area.duplicate()
+	var corner := area.cell_to_world(Vector2i(9, 5))
+	var clear := area.cell_to_world(Vector2i(10, 3))
+	var pose := [corner.x, corner.y, corner.z, 0.0, 0.0]
+	var before := farm.skill_xp("hand_mining", ME)
+	var problems: Array[String] = []
+	CoopWalkers.in_area[ME] = { "area": area.id, "pose": pose }
+	if farm.mine_start(area.id, "pumice", MinigameSettings.Mode.STANDARD, ME).ok:
+		problems.append("The swing started through two touching rocks.")
+	CoopWalkers.in_area[ME].pose = [clear.x, clear.y, clear.z, 0.0, 0.0]
+	if not farm.mine_start(area.id, "pumice", MinigameSettings.Mode.STANDARD, ME).ok:
+		problems.append("The open side of the shelf must allow a swing.")
+	else:
+		Miner.wait(farm, ME)
+		CoopWalkers.in_area[ME].pose = pose
+		if farm.mine_finish(0, ME).ok or farm.stone != 0 or farm.skill_xp("hand_mining", ME) != before:
+			problems.append("A swing finished through the corner.")
+	CoopWalkers.in_area = held
+	farm.free()
+	return "\n".join(problems)
+
+
 func test_gates_keep_their_deposits() -> String:
 	var farm: Farm = Farm.new()
 	farm.build_registry()

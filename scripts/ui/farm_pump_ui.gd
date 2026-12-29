@@ -139,8 +139,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed(&"ui_cancel"):
 			get_viewport().set_input_as_handled()
 			hide()
-		elif event.is_action_pressed(&"swap_scene"):
-			get_viewport().set_input_as_handled()
+		elif event.is_pressed() and (event is InputEventKey or event is InputEventJoypadButton):
+			get_viewport().set_input_as_handled()  # no farm shortcut works behind the screen
 	elif event.is_action_pressed(&"interact") and _is_chosen() and not QuestsUI.other_panel_open(get_tree(), self):
 		get_viewport().set_input_as_handled()
 		open()
@@ -191,8 +191,8 @@ func _refresh() -> void:
 		var reason: String = state["reason"]
 		button.disabled = reason != "" or _busy
 		button.text = str(state["label"]) if reason == "" else "%s: %s" % [state["label"], reason]
-	# A button that went grey under the pad's focus hands it on.
-	if visible and focused is Button and (focused as Button).disabled and _buttons.values().has(focused):
+	# Wait for the answer before handing focus on: every button is grey while busy.
+	if visible and not _busy and focused is Button and (focused as Button).disabled and _buttons.values().has(focused):
 		_focus(_first_free())
 
 
@@ -306,15 +306,7 @@ static func button_states(farm: Node, who: String) -> Dictionary[StringName, Dic
 	states[&"can_10"] = { "label": "Pump %s L into my can" % SP811.integer(int(FarmFuel.PRESET_L)), "reason": into_can }
 	states[&"can_fill"] = { "label": "Fill up my can", "reason": into_can }
 	# Prove and adjust.
-	var prove: String = here
-	if prove == "" and not farm.owned_standards.has(FarmFuel.PROVER_ID):
-		prove = "The prover can is not on the colony."
-	elif prove == "" and farm.at_oirm.has(FarmFuel.PROVER_ID):
-		prove = "The prover can is at OIRM until day %d." % farm.at_oirm[FarmFuel.PROVER_ID]
-	elif prove == "" and farm.is_tagged(FarmFuel.PROVER_ID):
-		prove = TagOut.refusal(farm, FarmFuel.PROVER_ID)
-	elif prove == "" and tank < FarmFuel.PROVER_MIN_TANK_L:
-		prove = "It needs %s L in the farm tank." % SP811.integer(int(FarmFuel.PROVER_MIN_TANK_L))
+	var prove: String = here if here != "" else farm.pump_proof_problem()
 	states[&"prove"] = { "label": "Prove the meter (%s L)" % SP811.integer(int(FarmFuel.PROVER_NOMINAL_L)), "reason": prove }
 	var adjust: String = here
 	var run: Dictionary = farm.farm_fuel_proving
@@ -360,7 +352,7 @@ func _on_pressed(id: StringName) -> void:
 	_result.text = problem if problem != "" else result_line(id, answer, float(farm.farm_fuel_tank) - tank_before)
 	_result.add_theme_color_override(&"font_color", AMBER if problem != "" else TEAL)
 	_refresh()
-	if visible:
+	if visible and get_viewport().gui_get_focus_owner() == null:
 		_focus(id)
 
 

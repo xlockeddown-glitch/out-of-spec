@@ -339,7 +339,10 @@ static func _animals(farm: Node) -> Array[Dictionary]:
 
 ## Fed, weighed or tamed. Trust alone can fall back to 0, so what is kept for good counts too.
 static func _knows_animal(farm: Node, id: String) -> bool:
-	if farm.animal_trust(id) > 0 or farm.animal_fed_today(id) or int(farm.survey_weighings.get(id, 0)) > 0:
+	var group: Dictionary = farm.animal_state(id)
+	if group.get("ever_fed", false) or group.get("fed_today", false) or int(group.get("trust", 0)) > 0:
+		return true
+	if int(farm.survey_weighings.get(id, 0)) > 0:
 		return true
 	var pet: String = Pets.for_animal(id)
 	for player: Variant in farm.player_pets:

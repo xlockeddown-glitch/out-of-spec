@@ -176,19 +176,58 @@ func test_oirm_account_waits_for_its_level() -> String:
 func test_the_job_board_waits_for_its_level() -> String:
 	var gs: GameStateScript = _state()
 	gs.reset_credibility()
-	gs.credibility = 30
 	var level: int = gs.lab_gate_level("job_board")
 	var problem: String = ""
+	var note: String = gs.job_board_note()
+	var hud: FieldPhoneHUD = preload("res://ui/field_phone_hud.tscn").instantiate()
+	(Engine.get_main_loop() as SceneTree).root.add_child(hud)
+	hud.set_driving(true)
+	hud.show_jobs([], [], note)
+	if note != "Jobs need 30 credibility and lab level 10." or hud._jobs_box.get_child_count() != 1 \
+			or (hud._jobs_box.get_child(0) as Label).text != PlayerText.glue(note):
+		problem = "The driver and board should see both requirements: " + note
+	hud.free()
+	_at_level(gs, level)
+	if gs.job_board_note() != "JOB BOARD opens at TRUSTED.":
+		problem = "Only credibility is missing."
+	_at_level(gs, 1)
+	gs.lab_gates_kept.append("job_board")
+	if gs.job_board_note() != "JOB BOARD opens at TRUSTED.":
+		problem = "A waived level should not appear."
+	gs.lab_gates_kept.erase("job_board")
+	gs.credibility = 30
 	var job: Dictionary = { "job_id": "x", "min_band": "Trusted" }
 	if not gs.job_accept_problem(job).contains("lab level %d" % level):
 		problem = "A job says the board needs its level: '%s'" % gs.job_accept_problem(job)
 	if problem == "" and not gs.job_board_note().contains("lab level %d" % level):
 		problem = "The board's note says why it is empty: '%s'" % gs.job_board_note()
 	_at_level(gs, level)
+	if problem == "" and gs.job_board_note() != "JOB BOARD: no new jobs today.":
+		problem = "Both gates should be open."
 	if problem == "" and gs.job_accept_problem(job).contains("lab level"):
 		problem = "At the level the board is open: '%s'" % gs.job_accept_problem(job)
 	gs.free()
 	return problem
+
+
+func test_a_return_that_opens_the_board_waits_for_the_audit() -> String:
+	var gs: GameStateScript = _state()
+	var held: float = GameClock.elapsed_days
+	GameClock.elapsed_days = 4.0
+	gs.credibility = 80
+	gs.lab_xp = gs.xp_for_level(gs.lab_gate_level("job_board")) - 1
+	gs.refresh_job_board(4)
+	gs.at_oirm["humidity_generator"] = 5
+	gs._on_day_started(5)
+	var lines: String = "\n".join(gs.phone_log)
+	var opened: bool = gs.lab_gate_open("job_board") and not gs.job_board.is_empty()
+	GameClock.elapsed_days = held
+	gs.free()
+	if not opened or lines.find("LAB LEVEL UP:") < 0 or lines.find("AUDIT DAY 5:") < lines.find("LAB LEVEL UP:"):
+		return "The courier should open the board before Vance lands: " + lines
+	if lines.count("JOB BOARD:") != 1 or lines.find("JOB BOARD:") < lines.find("AUDIT DAY 5:"):
+		return "Announce only the settled board: " + lines
+	return ""
 
 
 func test_the_lab_grows_at_its_levels() -> String:

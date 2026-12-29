@@ -427,7 +427,7 @@ func _edit_cell(node: MapFillNear, pieces: Array[Dictionary], before: int, cell:
 	for piece: Dictionary in pieces:
 		if _touches(piece, cell):
 			expected -= 1
-	for edit: Array in [[GameState.dug, GameState.terrain_changed, 1], [GameState.stone_pieces, GameState.stone_changed, 1], [GameState.structures, GameState.structures_changed, {}]]:
+	for edit: Array in [[GameState.dug, GameState.terrain_changed, 1], [GameState.stone_pieces, GameState.stone_changed, 1], [GameState.structures, GameState.structures_changed, {"kind": "fence", "rot": 0}]]:
 		var store: Dictionary = edit[0]
 		var changed: Signal = edit[1]
 		store[cell] = edit[2]
@@ -438,6 +438,14 @@ func _edit_cell(node: MapFillNear, pieces: Array[Dictionary], before: int, cell:
 		if hidden >= before or hidden != expected or _shown(node) != before:
 			return "Wrong visibility on %s at %s" % [changed.get_name(), cell]
 	return ""
+
+
+class CountingFill extends MapFillNear:
+	var draws: int = 0
+
+	func _refresh() -> void:
+		draws += 1
+		super()
 
 
 func test_drawing_and_edits() -> String:
@@ -454,11 +462,17 @@ func test_drawing_and_edits() -> String:
 	world.add_child(scatter)
 	world.add_child(EnvDressing.new())
 	(Engine.get_main_loop() as SceneTree).root.add_child(world)
-	var node := MapFillNear.new()
+	var node := CountingFill.new()
 	var start := Time.get_ticks_msec()
 	world.add_child(node)
 	print("Near first build with neighbours %d ms, %d batches" % [Time.get_ticks_msec() - start, node.get_child_count()])
 	var issue := _edits(node)
+	var draws: int = node.draws
+	var shown: int = _shown(node)
+	GameState.stone_changed.emit()
+	GameState.structures_changed.emit()
+	if node.draws != draws + 1 or _shown(node) != shown:
+		issue = "Spending stone for a structure must leave just one scenery refresh."
 	MapFillNear.reset()
 	start = Time.get_ticks_msec()
 	node.build(GameState.world_seed)

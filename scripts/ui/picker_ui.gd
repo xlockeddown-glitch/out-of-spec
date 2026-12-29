@@ -68,6 +68,7 @@ var _sure_at: int = 0
 const SURE_LAPSE_MSEC: int = 5000
 const SURE_DELAY_MSEC: int = 400
 var _finish_asked: bool = false
+var _visit: int = 0
 var _scroll: ScrollContainer
 var _rows: VBoxContainer
 var _panel: PanelContainer
@@ -415,6 +416,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Shows the picker with the local player's current loadout.
 func open() -> void:
+	_visit += 1
 	if not visible:
 		_blocked_before = RoverController.input_blocked
 		_focus_before = get_viewport().gui_get_focus_owner()
@@ -527,24 +529,30 @@ func _show_parts() -> void:
 ## Asks for the picked loadout and name. Returns the refusal, or "" when it was taken;
 ## closes the picker once taken.
 func apply() -> String:
+	# The picker can close and open again while the host answers the first request.
+	var visit: int = _visit
+	var who: String = GameState.local_player_id
+	var coat: String = _coat_color
+	var change_coat: bool = Cosmetics.has_lab_coat_unlock(GameState, who) and coat != GameState.lab_coat_color(who)
+	var finishes: Array[String] = []
+	for kind: StringName in FinishLook.KINDS:
+		var id: String = shown_finish(kind)
+		if _has_finish(kind, id) and id != GameState.finish_worn(kind, who):
+			finishes.append(id)
 	var reason: String = ""
 	var answer: Variant = await FarmCommands.request(&"set_loadout", [_name_field.text, Loadout.encode(_parts)])
 	if answer is String:
 		reason = answer
-	if reason == "" and Cosmetics.has_lab_coat_unlock(GameState, GameState.local_player_id) \
-			and _coat_color != GameState.lab_coat_color(GameState.local_player_id):
-		var coat_answer: Variant = await FarmCommands.request(&"set_lab_coat_color", [_coat_color])
+	if reason == "" and change_coat:
+		var coat_answer: Variant = await FarmCommands.request(&"set_lab_coat_color", [coat])
 		if coat_answer is String:
 			reason = coat_answer
-	# A finish they own and left on show goes on with the rest. One they don't own was only a look.
-	for kind: StringName in FinishLook.KINDS:
-		if reason == "" and is_instance_valid(self) and _has_finish(kind, shown_finish(kind)) \
-				and shown_finish(kind) != GameState.finish_worn(kind, GameState.local_player_id):
-			reason = await _ask_finish(shown_finish(kind))
-	if reason != "":
-		if is_instance_valid(_note):
+	for id: String in finishes:
+		if reason == "" and is_instance_valid(self):
+			reason = await _ask_finish(id)
+	if is_instance_valid(self) and visible and visit == _visit:
+		if reason == "":
+			close()
+		else:
 			_note.text = reason
-		return reason
-	if is_instance_valid(self) and visible:
-		close()
-	return ""
+	return reason

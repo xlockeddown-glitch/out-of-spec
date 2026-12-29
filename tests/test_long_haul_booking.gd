@@ -285,6 +285,33 @@ func test_a_held_audit_runs_the_morning_after_someone_is_home_and_only_once() ->
 ".join(problems)
 
 
+func test_the_first_audit_after_a_haul_excuses_a_unit_due_while_its_standard_was_away() -> String:
+	var gs: GameStateScript = _state()
+	GameClock.elapsed_days = 0.0
+	gs.audit_grace_used = true
+	gs.steering.error = 0.0
+	gs.steering.cal_due_day = 2
+	if gs.send_to_oirm(gs.steering.calibrated_by).get("return_day") != 8:
+		_done(gs)
+		return "The courier should bring the table back on day 8."
+	for who: String in gs.players_present():
+		gs.shuttle_trips[who] = { "moon": PLACE, "ends_at": 100.0, "expedition": true }
+	GameClock.elapsed_days = 4.0
+	gs._on_day_started(5)
+	gs.shuttle_trips.erase(HOST)
+	GameClock.elapsed_days = 7.0
+	gs._on_day_started(8)
+	GameClock.elapsed_days = 8.0
+	gs._on_day_started(9)
+	var problem: String = "The held audit should check the steering on day 9."
+	if _audits(gs) == 1 and gs.audit_log[0]["day"] == 9:
+		for line: Dictionary in gs.audit_log[0]["lines"]:
+			if line["instrument_id"] == gs.STEERING_ID:
+				problem = "" if line["excused"] and line["fine"] == 0 else "The hold cost the steering its first excuse."
+	_done(gs)
+	return problem
+
+
 ## The real landing: the traveller comes home just before 06:00 (_end_due_trips), the morning
 ## roll follows, and the audit does not run until the morning after.
 func test_a_landing_morning_does_not_run_the_held_audit_but_the_next_does() -> String:
@@ -384,6 +411,32 @@ func test_the_hold_survives_save_and_reload() -> String:
 
 
 # --- A dropped guest ---------------------------------------------------------------------
+
+func test_a_full_guest_book_keeps_a_traveller_until_landing() -> String:
+	var gs := _state()
+	GameClock.elapsed_days = _open_day()
+	var here: Array[String] = [HOST]
+	for i: int in gs.MAX_KNOWN_GUESTS:
+		gs.guest_ids[str(i).sha256_text()] = "player_%d" % (i + 2)
+	gs.next_player_number = gs.MAX_KNOWN_GUESTS + 2
+	var trip := {"moon": PLACE, "ends_at": GameClock.elapsed_days + 3.5, "expedition": true}
+	gs.shuttle_trips[GUEST] = trip
+	var problem := ""
+	if gs.let_in_guest("new", {}, here) == "" or gs.guest_ids.has("1".sha256_text()):
+		problem = "The next absent guest should make room."
+	elif gs.let_in_guest("0", {}, here) != GUEST or gs.place_of(GUEST) != PLACE:
+		problem = "The traveller lost their place or their camp."
+	else:
+		for who: String in gs.guest_ids.values():
+			gs.shuttle_trips[who] = trip.duplicate()
+		if gs.let_in_guest("another", {}, here) != "" or gs.guest_ids.size() != gs.MAX_KNOWN_GUESTS:
+			problem = "A full book of travellers must stay intact."
+		gs.shuttle_trips[GUEST].ends_at = GameClock.elapsed_days
+		if gs.let_in_guest("another", {}, here) == "" or gs.guest_ids.has("0".sha256_text()):
+			problem = "A completed haul must release its spot."
+	_done(gs)
+	return problem
+
 
 func test_a_reconnecting_guest_lands_in_the_camp_never_at_home() -> String:
 	var problems: Array[String] = []
@@ -537,6 +590,78 @@ func test_a_booked_traveller_still_cannot_report_a_belt_depth() -> String:
 ".join(problems)
 
 
+func test_a_haul_never_advances_deimos_survey() -> String:
+	var problems: Array[String] = []
+	for place: String in Shuttle.HAULS:
+		var gs: GameStateScript = _state()
+		var quest: Dictionary = DataManager.get_record(&"quests", gs.EXPEDITION_QUEST, "quests")
+		QuestEngine.accept_offer(gs, quest, HOST)
+		var survey: Dictionary = gs.player_quest_state[HOST][gs.EXPEDITION_QUEST]
+		gs._fly_party([HOST], place, GameClock.elapsed_days + 3.0, true)
+		gs.update_quests([HOST], false)
+		if not survey.steps_done.is_empty():
+			problems.append("Booking %s counted as booking Deimos." % place)
+		gs.camp_supplies = 1
+		gs._camp_night(HOST, Camp.EXPEDITION_NIGHT_COUNT, false, true)
+		gs.update_quests([HOST], false)
+		if gs.camp_supplies != 0 or gs.action_count(Camp.EXPEDITION_NIGHT_COUNT, HOST) != 1:
+			problems.append("A night on %s still costs a supply and counts as a night away." % place)
+		if not survey.steps_done.is_empty() or gs.action_count("deimos_night", HOST) != 0:
+			problems.append("The night on %s changed Deimos Survey: %s" % [place, survey])
+		_done(gs)
+	return "\n".join(problems)
+
+
+# Keep the old night shown above the survey's base once, even if it was on the Belt. New haul nights add nothing.
+const OLD_SURVEY: Dictionary = {
+	"camp_supplies": 2, "camps_open": ["deimos"],
+	"action_counts": {HOST: {
+		"reached_asteroid_belt": {"count": 2, "xp": 0}, "expedition_booked": {"count": 2, "xp": 0},
+		"expedition_night": {"count": 2, "xp": 0}}},
+	"player_quest_state": {HOST: {"deimos_survey": {
+		"accepted": 3, "steps_done": ["book"], "players": [HOST], "done": -1, "carried": {},
+		"base": {"book": 1, "nights": 1, "home": 0}, "shown": {"book": 1, "nights": 1}}}},
+}
+
+
+func test_an_old_survey_keeps_its_shown_night_and_pays_once() -> String:
+	var gs: GameStateScript = _state()
+	GameClock.elapsed_days = 6.0
+	var problem: String = _resume_survey(gs, gs.farm_to_dict().merged(OLD_SURVEY, true))
+	_done(gs)
+	return problem
+
+
+func _resume_survey(gs: GameStateScript, old: Dictionary) -> String:
+	for moon: String in [PLACE, Shuttle.DEIMOS]:
+		var problem: String = gs.farm_from_dict(bytes_to_var(var_to_bytes(old)))
+		if problem != "":
+			return "Loading the survey: " + problem
+		gs.update_quests_on_load()
+		var survey: Dictionary = gs.player_quest_state[HOST][gs.EXPEDITION_QUEST]
+		if survey.steps_done != ["book"] or survey.shown.get("nights") != 1:
+			return "Reload changed the one night shown: %s" % [survey]
+		gs._fly_party([HOST], moon, GameClock.elapsed_days + 3.0, true)
+		if gs._camp_night(HOST, Camp.EXPEDITION_NIGHT_COUNT, false, true) != "":
+			return "The night on %s was refused." % moon
+		gs.update_quests([HOST], false)
+		var nights: int = 2 if moon == Shuttle.DEIMOS else 1
+		if survey.shown.get("nights") != nights or ("nights" in survey.steps_done) != (nights == 2) or gs.xp_certificates_given != 0:
+			return "Wrong survey progress before leaving %s: %s" % [moon, survey]
+		GameClock.elapsed_days += 3.0
+		gs._end_due_trips()
+		gs.update_quests([HOST], false)
+		old = gs.farm_to_dict()
+	if not QuestEngine.is_done(gs, gs.EXPEDITION_QUEST, HOST) or gs.held_xp_certificates(HOST) != {"deimos_survey#1": 40}:
+		return "Coming home should pay one survey certificate."
+	if gs.farm_from_dict(old) != "":
+		return "The finished survey did not reload."
+	gs.update_quests_on_load()
+	if gs.player_quest_state[HOST] != old.player_quest_state[HOST] or gs.xp_certificates_given != 1 or gs.xp_certificates != old.xp_certificates:
+		return "Reloading changed the finished survey or paid it again."
+	return ""
+
+
 func test_a_haul_is_never_credited_as_a_finished_expedition() -> String:
 	var problems: Array[String] = []
 	var gs: GameStateScript = _state()
@@ -590,6 +715,86 @@ func test_a_save_keeps_the_traveller_at_the_camp() -> String:
 
 func _terminal_pose() -> Vector3:
 	return Vector3(Shuttle.TERMINAL_AT.x, 0.5, Shuttle.TERMINAL_AT.y)
+
+
+func _quote(gs: GameStateScript, place: String) -> Dictionary:
+	var saved: Array = [GameState.shuttle_trips, GameState.camp_supplies, GameState._campers]
+	GameState.shuttle_trips = gs.shuttle_trips
+	GameState.camp_supplies = gs.camp_supplies
+	GameState._campers = gs._campers
+	var quote: Dictionary = ShuttleUI.expedition_view(GameClock.elapsed_days, 1) if place == Shuttle.DEIMOS else ShuttleUI.haul_view(place, GameClock.elapsed_days, 1)
+	GameState.shuttle_trips = saved[0]
+	GameState.camp_supplies = saved[1]
+	GameState._campers = saved[2]
+	return quote
+
+
+func test_two_separate_bookings_stock_both_travellers() -> String:
+	var gs: GameStateScript = _state()
+	var total: int = _total(gs)
+	var first: String = _book(gs, _open_day())
+	var players: Array[String] = CoopSession.players.duplicate()
+	CoopSession.players.assign([HOST, GUEST])
+	CoopWalkers.stand(GUEST, _terminal_pose())
+	var quote: Dictionary = _quote(gs, PLACE)
+	var expected: Dictionary = Shuttle.haul_cost(PLACE, 1, 0, GameState.skill_perk("shuttle_fare", GameState.local_player_id))
+	var second: String = gs.book_long_haul(PLACE, [GUEST], total, GUEST)
+	var problem: String = ""
+	if quote.total != expected.total:
+		problem = "The terminal offered supplies already owed to the first traveller."
+	elif first != "" or second != "" or gs.credits != 5000 - 2 * total or gs.camp_supplies != 2 * Shuttle.haul_nights(PLACE):
+		problem = "Both bookings need their own supplies: '%s', '%s', %d left." % [first, second, gs.camp_supplies]
+	else:
+		gs.camp_supplies += 1
+		gs._camp_night(HOST, Camp.EXPEDITION_NIGHT_COUNT, false, true)
+		if gs.free_haul_supplies(GameClock.elapsed_days) != 1:
+			problem = "A paid night must leave the spare supply free."
+		gs.shuttle_trips[GUEST].ends_at = floorf(GameClock.elapsed_days) + 1.0
+		if gs.free_haul_supplies(GameClock.elapsed_days) != Shuttle.haul_nights(PLACE):
+			problem = "An early return must release the later nights."
+	_done(gs)
+	CoopSession.players.assign(players)
+	return problem
+
+
+func test_deimos_and_the_belt_stock_both_travellers_in_either_order() -> String:
+	var players: Array[String] = CoopSession.players.duplicate()
+	var problems: Array[String] = []
+	var haul: int = Shuttle.haul_cost(PLACE, 1, 0).total
+	var expedition: int = Shuttle.expedition_cost(1, 0).total
+	var rate: float = GameState.skill_perk("shuttle_fare", GameState.local_player_id)
+	for belt_first: bool in [true, false]:
+		var gs: GameStateScript = _state()
+		GameClock.elapsed_days = _open_day()  # Both windows open on the first morning.
+		CoopSession.players.assign([HOST])
+		QuestEngine.update(gs, [HOST, GUEST], true, {}, [gs.EXPEDITION_QUEST])
+		var first: String = _book(gs, GameClock.elapsed_days) if belt_first else gs.book_expedition(Shuttle.DEIMOS, [HOST], expedition, HOST)
+		CoopSession.players.append(GUEST)
+		CoopWalkers.stand(GUEST, _terminal_pose())
+		var next: String = Shuttle.DEIMOS if belt_first else PLACE
+		var quote: Dictionary = _quote(gs, next)
+		var expected: Dictionary = Shuttle.expedition_cost(1, 0, rate) if belt_first else Shuttle.haul_cost(PLACE, 1, 0, rate)
+		if quote.total != expected.total or gs.expedition_cost(1, GUEST).total != expedition:
+			problems.append("The quote for %s used supplies already owed." % next)
+		var second: String = gs.book_expedition(next, [GUEST], expedition, GUEST) if belt_first else gs.book_long_haul(next, [GUEST], haul, GUEST)
+		if first != "" or second != "" or gs.credits != 5000 - haul - expedition \
+				or gs.camp_supplies != Shuttle.haul_nights(PLACE) + Shuttle.expedition_nights():
+			problems.append("Booking %s second: '%s', '%s', %d supplies." % [next, first, second, gs.camp_supplies])
+		_done(gs)
+	CoopSession.players.assign(players)
+	return "\n".join(problems)
+
+
+func test_disconnected_crews_cannot_push_the_stock_past_the_save_limit() -> String:
+	var gs: GameStateScript = _state()
+	var at: float = _open_day()
+	gs.camp_supplies = Camp.HELD_MOST
+	for index: int in Camp.HELD_MOST:
+		gs.shuttle_trips["player_%d" % (index + 2)] = {"moon": PLACE, "ends_at": floorf(at) + 1.0, "expedition": true}
+	var problem: String = _book(gs, at, int(Shuttle.haul_cost(PLACE, 1, 0).total))
+	var safe: bool = problem != "" and gs.camp_supplies == Camp.HELD_MOST and gs.credits == 5000 and not gs.shuttle_trips.has(HOST)
+	_done(gs)
+	return "" if safe else "A booking must leave a supply count the farm can save."
 
 
 func test_a_party_of_two_is_charged_and_both_get_rows_and_one_away_refuses_it() -> String:

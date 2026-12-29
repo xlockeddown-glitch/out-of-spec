@@ -12,6 +12,8 @@ func _farm() -> Farm:
 	farm.set_world_seed(327)
 	farm.credits = 500
 	farm.walkers_node = Walkers.new()
+	farm.walkers_node.farm = farm
+	farm.walkers_node.session = CoopSession
 	return farm
 
 
@@ -258,11 +260,38 @@ func test_lin_quest_rewards_a_curlyhair_and_companion_reacts() -> String:
 	farm.update_quests(present, false)
 	var passed: bool = feed == "" and farm.owned_pets().get("curlyhair") == "quest"
 	passed = passed and "Bok!" in "\n".join(farm.phone_log)
+	passed = passed and farm.phone_log.count("LIN: Your curlyhair is ready to come home.") == 1
 	passed = passed and farm.skill_xp("taming") == initial + _xp("pet_feed_hen") + _xp("pet_quest_curlyhair")
 	var details := "feed=%s, pets=%s, quest=%s, phone=%s" % [feed, farm.owned_pets(),
 		farm.player_quest_state.get(farm.local_player_id, {}).get("a_small_companion", {}), farm.phone_log]
 	_free(farm)
 	return "" if passed else "Lin's quest should award the Curlyhair and the hen should react. " + details
+
+
+func test_guest_curlyhair_has_one_sender_and_one_private_letter() -> String:
+	var farm := _farm()
+	farm.give_skill_xp("taming", farm.xp_for_level(2), GUEST)
+	farm.update_quests([GUEST])
+	farm.feed_bin["corn"] = 1
+	farm.feed_animals("dome_hen", GUEST)
+	for i: int in 2:
+		farm.update_quests([GUEST], false)
+	var body: String = "Your curlyhair is ready to come home."
+	var letter: Callable = func(row: Dictionary) -> bool: return row.who == "Lin" and row.text == body
+	var passed: bool = farm.phone_log.count("LIN: " + body) == 1 and farm.owned_pets(GUEST) == {"curlyhair": "quest"} \
+		and Letters.of(farm, GUEST).filter(letter).size() == 1 and not Letters.of(farm, farm.local_player_id).any(letter)
+	var late := _farm()
+	var guest: bool = FarmCommands.guest
+	var opened: bool = SaveGame.farm_open
+	var packet: PackedByteArray = FarmSync.capture(farm)
+	FarmCommands.guest = true
+	var issue: String = FarmSync.join(packet, late)
+	FarmCommands.guest = guest
+	SaveGame.farm_open = opened
+	passed = passed and issue == "" and not late.phone_replay_lines(99).has("LIN: " + body)
+	_free(late)
+	_free(farm)
+	return "" if passed else "Lin should sign once, with a letter for the guest and no replay. " + issue
 
 
 func test_optional_help_unlocks_and_awards_xp_once() -> String:
@@ -595,9 +624,9 @@ func test_follower_is_hidden_for_a_player_on_a_shuttle_trip() -> String:
 
 ## A bought companion on the farm, m: its lowest corner and size, and the middle of its eyes. It faces -Z.
 const DRAWN: Dictionary[String, Array] = {
-	"two_rats": [AABB(Vector3(-0.408, -0.014, -0.552), Vector3(0.838, 0.373, 1.440)), Vector3(0.016, 0.247, -0.329), 4],
-	"tortoise": [AABB(Vector3(-0.360, 0.000, -0.706), Vector3(0.719, 0.569, 1.260)), Vector3(0.000, 0.400, -0.657), 2],
-	"robot_vacuum": [AABB(Vector3(-0.441, 0.000, -0.441), Vector3(0.891, 0.454, 0.882)), Vector3(0.000, 0.270, -0.310), 2],
+	"two_rats": [AABB(Vector3(-0.421, 0.000, -0.579), Vector3(0.859, 0.377, 1.465)), Vector3(0.013, 0.264, -0.307), 4],
+	"tortoise": [AABB(Vector3(-0.361, 0.000, -0.708), Vector3(0.723, 0.581, 1.261)), Vector3(0.000, 0.385, -0.637), 2],
+	"robot_vacuum": [AABB(Vector3(-0.438, 0.000, -0.446), Vector3(0.885, 0.455, 0.876)), Vector3(0.002, 0.266, -0.304), 2],
 }
 
 
@@ -607,6 +636,7 @@ func test_bought_companions_have_their_size_and_face_forward() -> String:
 		var pet := PetFollower.model(id) as PetModel
 		var box := AABB()
 		var eyes: Array[Vector3] = []
+		var triangles: int = 0
 		for part: Node in pet.find_children("*", "MeshInstance3D", true, false):
 			var mesh := part as MeshInstance3D
 			var at := Transform3D.IDENTITY
@@ -614,10 +644,13 @@ func test_bought_companions_have_their_size_and_face_forward() -> String:
 			while up != null:
 				at = up.transform * at
 				up = up.get_parent() as Node3D
+			triangles += mesh.mesh.get_faces().size() / 3
 			var own: AABB = at * mesh.get_aabb()
 			box = own if box.size == Vector3.ZERO else box.merge(own)
 			if (mesh.material_override as StandardMaterial3D).albedo_color == PetModel.EYE:
 				eyes.append(at.origin)
+		if triangles > 5000:
+			problems.append("%s has %d triangles, over the limit of 5000." % [id, triangles])
 		var middle := Vector3.ZERO
 		for eye: Vector3 in eyes:
 			middle += eye / eyes.size()
@@ -626,3 +659,42 @@ func test_bought_companions_have_their_size_and_face_forward() -> String:
 			problems.append("%s is drawn at %s with %d eyes at %s, wanted %s." % [id, box, eyes.size(), middle, want])
 		pet.free()
 	return "\n".join(problems)
+
+
+func test_both_vacuum_shines_break_the_pupil_surface() -> String:
+	var pet := PetModel.make("robot_vacuum")
+	var body := pet.get_node("Body") as MeshInstance3D
+	var arrays: Array = body.mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var seen: int = 0
+	for child: Node in pet.get_children():
+		var eye := child as MeshInstance3D
+		if eye == null or (eye.material_override as StandardMaterial3D).albedo_color != PetModel.EYE:
+			continue
+		var radius: float = eye.scale.x * 0.5
+		for i: int in points.size():
+			var offset: Vector3 = points[i] - eye.position
+			var raised: float = offset.length() - radius
+			if absf(colors[i].r - PetModel.SHINE.r) < 0.005 and offset.y > 0 and offset.z < 0 and raised > 0.002 and raised < 0.004:
+				seen += 1
+				break
+	pet.free()
+	return "" if seen == 2 else "Only %d vacuum pupils have a raised shine." % seen
+
+
+func test_the_sell_key_does_nothing_while_pets_is_open() -> String:
+	return await preload("res://tests/test_photo_mode.gd").new()._in_scene(SceneSwitcher.FARM_SCENE, func(farm: Node) -> String:
+		farm._bram_bay.rover_inside = true
+		GameState.harvest_bin = [{ "crop_id": "dust_turnip", "in_spec": true }] as Array[Dictionary]
+		var panel: PetsUI = farm.find_children("*", "PetsUI", true, false)[0]
+		var sell := InputEventAction.new()
+		sell.action = &"sell_lin"
+		sell.pressed = true
+		panel.visible = true
+		farm._unhandled_input(sell)
+		if GameState.harvest_bin.size() != 1:
+			return "The bin was sold behind the Pets panel."
+		panel.visible = false
+		farm._unhandled_input(sell)
+		return "" if GameState.harvest_bin.is_empty() else "With Pets shut the key must still sell.")

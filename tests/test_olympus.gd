@@ -939,6 +939,27 @@ func test_three_veins_counts_distinct_veins_across_all_players() -> String:
 	return "\n".join(problems)
 
 
+func test_forgetting_a_guest_keeps_their_vein_kinds() -> String:
+	var gs := _state()
+	var alone: Array[String] = [HOST]
+	var guest: String = gs.let_in_guest("f".repeat(32), {}, alone)
+	var both: Array[String] = [HOST, guest]
+	_open_quest(gs, both)
+	gs._note_olympus_vein(HOST, 2)
+	gs._note_olympus_vein(guest, 4)
+	QuestEngine.update(gs, both)
+	gs._forget_a_guest(alone)
+	gs._note_olympus_vein(HOST, 4)
+	gs._note_olympus_vein(HOST, 2)
+	QuestEngine.update(gs, alone)
+	var waiting: bool = not gs.action_counts.has(guest) and gs._quest_open(OlympusDepth.QUEST_ID)
+	gs._note_olympus_vein(HOST, 0)
+	QuestEngine.update(gs, alone)
+	var done := QuestEngine.is_done(gs, OlympusDepth.QUEST_ID)
+	gs.free()
+	return "" if waiting and done else "Forgetting a guest must still leave exactly one new vein to find."
+
+
 func test_veins_taken_before_the_quest_opens_do_not_count_or_block() -> String:
 	var problems: Array[String] = []
 	var who: Array[String] = [HOST]
@@ -984,9 +1005,47 @@ func test_a_mineral_find_counts_its_vein_for_the_player_who_took_it() -> String:
 		var why: String = gs.take_find(str(sample["id"]), day, HOST)
 		if why != "":
 			return "The sample was refused: '%s'." % why
-		var counts: Dictionary = gs.action_counts.get(HOST, {})
-		if int((counts.get(OlympusDepth.NEW_VEIN, { "count": 0 }) as Dictionary)["count"]) != 1:
-			problems.append("A mineral sample did not count its vein: %s" % [counts])
+		var saved: Dictionary = bytes_to_var(var_to_bytes(gs.farm_to_dict()))
+		if gs.action_count(OlympusDepth.NEW_VEIN, HOST) != 0:
+			problems.append("Saving must leave the live sample at risk in the tube.")
+		gs._set_place(HOST, ZonePresence.FARM, 0)
+		if gs.action_count(OlympusDepth.NEW_VEIN, HOST) != 1:
+			problems.append("A safe exit did not bank the sample.")
+		gs.free()
+
+		gs = _state()
+		why = gs.farm_from_dict(saved)
+		if why != "":
+			gs.free()
+			return "The mid-trip save did not load: " + why
+		gs.update_quests_on_load()
+		gs._set_place(HOST, ZONE, 1)
+		gs._set_place(HOST, ZonePresence.FARM, 0)
+		gs.update_quests([HOST], false)
+		if gs.action_count(OlympusDepth.NEW_VEIN, HOST) != 1 or gs.quest_state[OlympusDepth.QUEST_ID].shown.get("veins") != 1:
+			problems.append("A safe exit after reloading must keep exactly one vein.")
+		gs.free()
+
+		gs = _state()
+		if _inside(gs) != "":
+			return "The second rover did not go in."
+		_at_find(gs, data, sample)
+		_open_quest(gs, [HOST] as Array[String])
+		if gs.take_find(sample.id, day, HOST) != "":
+			return "The second farm could not take the sample."
+		GameClock.elapsed_days += (OlympusDepth.HEAT_MAX / OlympusDepth.HEAT_PER_HOUR + 0.5) * HOUR
+		gs.check_olympus_heat()
+		gs._set_place(HOST, ZonePresence.FARM, 0)
+		var lost: int = sample.vein
+		gs._note_olympus_vein(HOST, (lost + 1) % OlympusDepth.VEIN_NAMES.size())
+		gs._note_olympus_vein(HOST, (lost + 2) % OlympusDepth.VEIN_NAMES.size())
+		gs.update_quests([HOST], false)
+		if gs.action_count(OlympusDepth.NEW_VEIN, HOST) != 2 or QuestEngine.is_done(gs, OlympusDepth.QUEST_ID):
+			problems.append("Two safe kinds and a lost one must leave Three Veins open.")
+		gs._note_olympus_vein(HOST, lost)
+		gs.update_quests([HOST], false)
+		if not QuestEngine.is_done(gs, OlympusDepth.QUEST_ID):
+			problems.append("Bringing back the lost kind later should finish Three Veins.")
 		gs.free()
 		return "")
 	return run if run != "" else "\n".join(problems)

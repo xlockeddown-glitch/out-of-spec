@@ -119,6 +119,22 @@ func _check_certificate(gs: GameStateScript) -> String:
 	return ""
 
 
+func test_the_thermometer_uses_the_current_meter_certificate() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		_give_both(gs)
+		var original: float = gs.calibration_budget(THERMO).u_cert
+		var record: Dictionary = gs.calibrate(FM3)
+		if not record.get("traceable", false):
+			return "The meter needs an in-house certificate."
+		var cert: Dictionary = gs.certificates[FM3]
+		var expected: float = cert.expanded_uncertainty / cert.k * absf(gs.get_sensor(THERMO).standard_sensitivity)
+		var term: float = gs.calibration_budget(THERMO).u_cert
+		if is_equal_approx(term, original) or not is_equal_approx(term, expected):
+			return "The meter contributes %s instead of %s." % [term, expected]
+		gs.oirm_calibrate(FM3, 7)
+		return "" if is_equal_approx(gs.calibration_budget(THERMO).u_cert, original) else "OIRM should replace the bench uncertainty.")
+
+
 func test_overdue_reference_breaks_the_chain_below() -> String:
 	return _run(_check_overdue)
 
@@ -134,6 +150,15 @@ func _check_overdue(gs: GameStateScript) -> String:
 	if below["traceable"] or below["standard_problem"] != "adjusted untraceably":
 		return "Work with that FM-3 must not be traceable: %s" % below
 	gs.oirm_calibrate(FM3, 7)
+	if gs.last_cal_records.has(FM3) or not gs.cal_log.has(record):
+		return "OIRM must retire the untraceable bench note and keep the history."
+	var restored: GameStateScript = GameStateScript.new()
+	var problem: String = restored.farm_from_dict(gs.farm_to_dict())
+	if problem == "" and restored.last_cal_records.has(FM3):
+		problem = "Reload brought back the old adjustment."
+	restored.free()
+	if problem != "":
+		return problem
 	if not gs.calibrate(THERMO)["traceable"] or not gs.traceability_chain(FM3)["traceable"]:
 		return "OIRM's calibration must mend it."
 	return ""
@@ -153,6 +178,37 @@ func _check_bench_recall(gs: GameStateScript) -> String:
 	gs.calibrate(FM3)
 	if not made["suspect"] or not gs.suspect_units.has(THERMO):
 		return "An out-of-tolerance FM-3 must recall the thermometer."
+	return ""
+
+
+func test_bench_recall_starts_at_the_last_same_day_certificate() -> String:
+	return _run(func(gs: GameStateScript) -> String: return _same_day_recall(gs, true))
+
+
+func test_oirm_recall_starts_at_the_last_same_day_certificate() -> String:
+	return _run(func(gs: GameStateScript) -> String: return _same_day_recall(gs, false))
+
+
+func _same_day_recall(gs: GameStateScript, bench: bool) -> String:
+	_give_both(gs)
+	var fm3: DriftingSensor = gs.get_sensor(FM3)
+	var thermo: DriftingSensor = gs.get_sensor(THERMO)
+	gs.get_sensor(HM3).error = 0.0
+	fm3.error = 0.0
+	thermo.error = 0.0
+	var before: Dictionary = gs.calibrate(THERMO)
+	gs.calibrate(FM3)
+	fm3.error = fm3.mpe * 40.0
+	thermo.error = fm3.error * thermo.standard_sensitivity
+	var after: Dictionary = gs.calibrate(THERMO)
+	if before["standard_certificate"] == after["standard_certificate"] or before["day"] != after["day"]:
+		return "Expected work on two certificates on the same day."
+	if bench:
+		gs.calibrate(FM3)
+	else:
+		gs.oirm_calibrate(FM3, GameClock.get_day_index())
+	if before["suspect"] or not after["suspect"]:
+		return "Only the work on the failed FM-3 certificate should be suspect."
 	return ""
 
 
@@ -193,3 +249,18 @@ func _check_old_save(gs: GameStateScript) -> String:
 	data["calibrated_by"] = ""
 	sensor.apply_dict(data)
 	return "" if sensor.calibrated_by == HM3 else "An old save must not lose the FM-3's reference."
+
+
+func test_a_unit_keeps_the_reference_of_its_in_house_certificate() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		_give_both(gs)
+		var parent: String = gs.certificates[HM3]["id"]
+		var middle: Dictionary = gs.calibrate(FM3)
+		gs.calibrate(THERMO)
+		gs.oirm_calibrate(HM3, 7)
+		gs.oirm_calibrate(FM3, 7)
+		var chain: Dictionary = gs.traceability_chain(THERMO)
+		for part: String in [middle["certificate"], "HM-3", parent, "<- OIRM"]:
+			if not chain["traceable"] or not str(chain["text"]).contains(part):
+				return "Lost the original reference: %s" % chain
+		return "")

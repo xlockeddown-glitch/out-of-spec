@@ -58,6 +58,12 @@ func test_from_offer_to_party() -> String:
 		farm.side_quests()
 		if ID not in farm.quest_state or not farm.side_step(ID, "talk").ok:
 			return "Missing invitation."
+		for who: String in SticksCase.PEOPLE:
+			var line: String = SticksCase.line("birthday/" + who)
+			if line == "" or SticksCase.page(farm, who, 3).said != line:
+				return "After signing out, %s should have a visitor's line." % who
+			if "'" in line:
+				return "%s has a straight apostrophe in the birthday visit." % who
 		var before: float = GameClock.elapsed_days
 		var xp: int = farm.lab_xp
 		var cr: int = farm.credits

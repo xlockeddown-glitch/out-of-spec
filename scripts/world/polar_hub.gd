@@ -122,11 +122,12 @@ func _watch_whiteout() -> void:
 
 func _hide_far_finds() -> void:
 	var taken: Array = _taken_today()
+	var at: Vector3 = _actor_at()
 	for find: Variant in ZoneDepth.local_layout.get("finds", []):
 		var id: String = str((find as Dictionary)["id"])
 		var node: Node3D = _depth_props.find_node(id)
 		if node != null:
-			var distance: float = node.global_position.distance_to(_rover.global_position)
+			var distance: float = node.global_position.distance_to(at)
 			node.visible = not id in taken and PolarDepth.shown_in_whiteout(true, distance)
 
 
@@ -140,20 +141,14 @@ func _draw_sign() -> void:
 
 
 func _process(_delta: float) -> void:
-	_resync_depth()
-	_hud.set_clock(GameClock.format_now())
-	_hud.set_molt(GameState.molt_text() if GameState.has_skill_unlock("molt_on_phone") else "")
-	_hud.set_storm_badge(StormForecast.badge_now())
-	_in_reach = false  # no Sentinel here
-	_hub_near = _polar_near() if _rover.away_text() == "" else {}
-	_tell_hub()
+	_process_zone(_polar_near)
 	_tell_cold()
 	_watch_whiteout()
 
 
 ## The way down or the sign at the hub; below, the way further down or the nearest find: or {}.
 func _polar_near() -> Dictionary:
-	var at: Vector3 = _rover.global_position
+	var at: Vector3 = _actor_at()
 	if _below:
 		if PolarDepth.has_way_down(_built_depth) and ZoneDepth.near_descent(at, _built_depth):
 			return { "kind": HATCH, "id": "" }
@@ -213,11 +208,8 @@ func _hub_verb(target: Dictionary) -> String:
 	return super._hub_verb(target)
 
 
-## "" or why the hut's hatch is shut: the rover must be parked at the hatch (stopped).
-func _crawl_problem() -> String:
-	if not _rover.is_stopped():
-		return "Park the rover first."
-	return ""
+func _gate_name() -> String:
+	return "POLAR TRACK"
 
 
 ## Climbs down on foot; the rover stays parked where it is and the hut's exit brings the scene back to it.
@@ -230,8 +222,7 @@ func _go_crawl() -> void:
 
 
 func _prepare_crawl() -> void:
-	_rover.keep_parked_on_exit = true
-	WalkAreaScene.begin(PolarCrawl.ID, _rover.global_transform)
+	_begin_crawl(PolarCrawl.ID)
 
 
 func _use_hub(target: Dictionary) -> void:

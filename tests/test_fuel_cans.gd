@@ -2,6 +2,7 @@ extends RefCounted
 ## Fuel cans: buy, kindness, pour, stow and the spare that comes with a rover.
 
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
+const CommandsScript: GDScript = preload("res://scripts/autoload/FarmCommands.gd")
 
 
 func _state() -> GameStateScript:
@@ -114,11 +115,11 @@ func test_a_parked_rover_does_not_shop_for_an_absent_player() -> String:
 	var problem: String = "" if gs.fuel_at_bram_bay(who) else "Aboard a rover in the bay should count as at the bay."
 	for place: String in [ZonePresence.DOME, "basalt_tunnels"]:
 		gs.player_places[who] = [place, 0]
-		if problem == "" and (gs.buy_fuel_can(who) == "" or gs.credits != 100 or _hand(gs, who) != 0.0):
+		if problem == "" and (gs.buy_fuel_can(-1, who) == "" or gs.credits != 100 or _hand(gs, who) != 0.0):
 			problem = "A player in %s must not buy through a rover parked in the bay." % place
 	gs.player_places[who] = [ZonePresence.FARM, 0]
 	CoopWalkers.in_area[who] = {"area": "anywhere", "pose": [0.0, 0.0, 0.0, 0.0, 0.0]}
-	if problem == "" and gs.buy_fuel_can(who) == "":
+	if problem == "" and gs.buy_fuel_can(-1, who) == "":
 		problem = "A player in a walk area must not buy through a parked rover."
 	CoopWalkers.in_area.clear()
 	# A passenger is wherever the friend's rover is.
@@ -146,7 +147,7 @@ func test_buy_on_foot_and_in_the_bay() -> String:
 	_stand(who, bay)
 	var heard: Array[String] = []
 	gs.phone_message.connect(func(line: String) -> void: heard.append(line))
-	var problem: String = gs.buy_fuel_can(who)
+	var problem: String = gs.buy_fuel_can(-1, who)
 	if problem != "" or _hand(gs, who) != RoverFuel.CAN_L or gs.credits != 70:
 		problem = "A walker at the bay should leave with a full can, got %s, %f L, %d CR." % [problem, _hand(gs, who), gs.credits]
 	if problem == "" and (heard.is_empty() or not heard[0].begins_with("BRAM:")):
@@ -155,34 +156,92 @@ func test_buy_on_foot_and_in_the_bay() -> String:
 	gs.credits = 100
 	CoopWalkers.out.erase(who)
 	_park(gs, gs.ROVER, bay)
-	if problem == "" and gs.buy_fuel_can(who) != "":
+	if problem == "" and gs.buy_fuel_can(-1, who) != "":
 		problem = "Parking the rover in the bay should be enough to buy."
 	if problem == "" and (_hand(gs, who) != RoverFuel.CAN_L or gs.credits != 70):
 		problem = "A bay purchase must take 30 CR and fill the hands."
 	gs.fuel_in_hand.clear()
 	gs.credits = 40
 	CoopWalkers.riding[who] = gs.ROVER
-	if problem == "" and gs.buy_fuel_can(who) != "":
+	if problem == "" and gs.buy_fuel_can(-1, who) != "":
 		problem = "Riding a rover that is in the bay should still buy a can."
 	var far := Vector3(80.0, 0.0, 80.0)
 	gs.fuel_in_hand.clear()
 	var credits: int = gs.credits
 	_stand(who, far)
 	_park(gs, gs.ROVER, far)
-	var refused: String = gs.buy_fuel_can(who)
+	var refused: String = gs.buy_fuel_can(-1, who)
 	if problem == "" and (refused == "" or _hand(gs, who) != 0.0 or gs.credits != credits):
 		problem = "Too far from the bay must refuse without taking credits, got %s." % refused
 	CoopWalkers.out.erase(who)
 	CoopWalkers.riding.erase(who)
 	_park(gs, gs.ROVER, far)
-	if problem == "" and gs.buy_fuel_can(who) == "":
+	if problem == "" and gs.buy_fuel_can(-1, who) == "":
 		problem = "A rover parked away from the bay must not buy a can."
 	_stand(who, bay)
 	gs.fuel_in_hand[who] = RoverFuel.CAN_L
 	credits = gs.credits
-	refused = gs.buy_fuel_can(who)
+	refused = gs.buy_fuel_can(-1, who)
 	if problem == "" and (not refused.contains("hands") or gs.credits != credits or _hand(gs, who) != RoverFuel.CAN_L):
 		problem = "Full hands must refuse the sale, got %s." % refused
+	_restore(held, gs)
+	return problem
+
+
+func test_can_verb_handles_a_missing_rover() -> String:
+	var plan: Dictionary = {"action": &"pour_fuel", "args": [], "at": Vector3.ZERO, "verb": RoverFuel.VERB_POUR}
+	var row: Dictionary = RoverFuel.can_verb(plan)
+	return "" if row.get("rover_id") == "" else "A plan without arguments has no rover."
+
+
+class CountingFarm extends "res://scripts/autoload/GameState.gd":
+	var quotes: int = 0
+
+	func fuel_can_price(player_id: String = "") -> int:
+		quotes += 1
+		return super.fuel_can_price(player_id)
+
+
+func test_guest_can_offer_refuses_both_price_changes_then_retries() -> String:
+	var held: Dictionary = _hold()
+	FarmCommands.guest = false
+	var gs := CountingFarm.new()
+	gs.build_registry()
+	gs.set_world_seed(7)
+	var host: CommandsScript = CommandsScript.new()
+	host.state = gs
+	var who: String = "player_2"
+	var rid: String = gs.ensure_player_rover(who)
+	gs.rover_fuel[rid] = 0.0
+	gs.rover_cans[rid] = 0.0
+	_stand(who, _bay())
+	var problem: String = ""
+	for shown: int in [0, 30]:
+		gs.fuel_in_hand.clear()
+		gs.credits = shown
+		gs.quotes = 0
+		var row: Dictionary = RoverFuel.can_verb(gs.fuel_can_plan(who))
+		if gs.quotes != 1 or row.get("verb") != RoverFuel.verb_buy(shown) or row.get("rover_id") != "" or row.plan.args != [shown]:
+			problem = "One guest price must supply both the verb and command, got %s." % row
+			break
+		# A sale or a friend's purchase changes the balance while the menu is open.
+		var balance: int = 100 if shown == 0 else 0
+		var price: int = 30 if shown == 0 else 0
+		gs.credits = balance
+		var refused: String = host.execute(who, row.plan.action, row.plan.args)
+		if not refused.contains("Ask again") or gs.credits != balance or _hand(gs, who) != 0.0 or gs._fuel_kind_day.has(who):
+			problem = "The stale %d CR offer must leave the guest empty-handed and the balance at %d CR, got '%s'." % [shown, balance, refused]
+			break
+		var retry: Dictionary = gs.fuel_can_plan(who)
+		if retry.get("args") != [price] or host.execute(who, retry.action, retry.args) != "":
+			problem = "The new %d CR offer must buy the can, got %s." % [price, retry]
+			break
+		var liters: float = RoverFuel.CAN_L if price > 0 else RoverFuel.KIND_CAN_L
+		var stamp: int = -1 if price > 0 else GameClock.get_day_index()
+		if gs.credits != balance - price or _hand(gs, who) != liters or gs._fuel_kind_day.get(who, -1) != stamp:
+			problem = "Wrong balance, can or kindness day after the %d CR retry." % price
+			break
+	host.free()
 	_restore(held, gs)
 	return problem
 
@@ -199,33 +258,33 @@ func test_kindness_is_once_a_day_and_says_what_to_do() -> String:
 	gs.rover_fuel[rid] = RoverFuel.TANK_L
 	gs.rover_cans[rid] = 0.0
 	var problem: String = ""
-	var poor: String = gs.buy_fuel_can(who)
+	var poor: String = gs.buy_fuel_can(-1, who)
 	if poor == "" or _hand(gs, who) != 0.0 or gs._fuel_kind_day.has(who) or not poor.contains("Sell a crop"):
 		problem = "A full tank and an empty wallet must refuse kindness, got %s." % poor
 	gs.rover_fuel[rid] = 0.0
-	if problem == "" and gs.buy_fuel_can(who) != "":
+	if problem == "" and gs.buy_fuel_can(-1, who) != "":
 		problem = "An empty tank with no can and no credits should get the small can."
 	if problem == "" and (_hand(gs, who) != RoverFuel.KIND_CAN_L or int(gs._fuel_kind_day.get(who, -1)) != GameClock.get_day_index() or gs.credits != 0):
 		problem = "Kindness is 4 L, free, stamped for today."
 	gs.fuel_in_hand.clear()
-	var again: String = gs.buy_fuel_can(who)
+	var again: String = gs.buy_fuel_can(-1, who)
 	if problem == "" and (not again.contains("tomorrow") or not again.contains("Sell a crop") or _hand(gs, who) != 0.0):
 		problem = "The small can is once a day, got %s." % again
 	GameClock.elapsed_days += 1.0
-	if problem == "" and gs.buy_fuel_can(who) != "":
+	if problem == "" and gs.buy_fuel_can(-1, who) != "":
 		problem = "The next day should give the small can again."
 	if problem == "" and _hand(gs, who) != RoverFuel.KIND_CAN_L:
 		problem = "The next day's can should be 4 L."
 	gs.fuel_in_hand.clear()
 	gs._fuel_kind_day.clear()
 	gs.rover_fuel[rid] = 5.0
-	var rich_tank: String = gs.buy_fuel_can(who)
+	var rich_tank: String = gs.buy_fuel_can(-1, who)
 	if problem == "" and (not rich_tank.contains(RoverFuel.text(5.0)) or not rich_tank.contains("Sell a crop") or _hand(gs, who) != 0.0):
 		problem = "Kindness must name the fuel still in the tank, got %s." % rich_tank
 	gs._fuel_kind_day.clear()
 	gs.rover_fuel[rid] = 0.0
 	gs.rover_cans[rid] = RoverFuel.CAN_L
-	var rack: String = gs.buy_fuel_can(who)
+	var rack: String = gs.buy_fuel_can(-1, who)
 	if problem == "" and (not rack.contains("Pour") or _hand(gs, who) != 0.0 or _rack(gs, rid) != RoverFuel.CAN_L):
 		problem = "A can already on the rover must be poured, not replaced, got %s." % rack
 	_restore(held, gs)
@@ -478,7 +537,7 @@ func test_removal_reconnect_and_guest_authority() -> String:
 	var before_log: int = guest.phone_log.size()
 	if synced != "" and problem == "":
 		problem = "Fuel cans should sync with the farm: %s" % synced
-	if problem == "" and (guest.buy_fuel_can(guest.HOST_PLAYER_ID) == "" or guest.pour_fuel(guest.ROVER, guest.HOST_PLAYER_ID) == "" or guest.stow_fuel_can(guest.ROVER, guest.HOST_PLAYER_ID) == "" or guest.take_fuel_can(guest.ROVER, guest.HOST_PLAYER_ID) == ""):
+	if problem == "" and (guest.buy_fuel_can(-1, guest.HOST_PLAYER_ID) == "" or guest.pour_fuel(guest.ROVER, guest.HOST_PLAYER_ID) == "" or guest.stow_fuel_can(guest.ROVER, guest.HOST_PLAYER_ID) == "" or guest.take_fuel_can(guest.ROVER, guest.HOST_PLAYER_ID) == ""):
 		problem = "A guest must not apply fuel-can commands locally."
 	if problem == "" and (_hand(guest, guest.HOST_PLAYER_ID) != before_hand or _rack(guest, guest.ROVER) != before_rack or guest.credits != before_credits or guest.phone_log.size() != before_log):
 		problem = "A guest copy must keep the host's cans, credits and phone log."
@@ -506,7 +565,7 @@ func test_hands_survive_and_a_dry_tractor_drives_again() -> String:
 	gs.rover_cans[rid] = 0.0
 	_stand(who, bay)
 	var problem: String = ""
-	if gs.buy_fuel_can(who) != "" or _hand(gs, who) != RoverFuel.KIND_CAN_L:
+	if gs.buy_fuel_can(-1, who) != "" or _hand(gs, who) != RoverFuel.KIND_CAN_L:
 		problem = "Broke, with a dry tractor, the walk to Bram should still yield a can."
 	_stand(who, Vector3(200.0, 0.0, 200.0))
 	gs.fuel_in_hand[who] = RoverFuel.KIND_CAN_L

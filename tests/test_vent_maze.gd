@@ -148,6 +148,19 @@ func test_thin_air_drains_only_in_a_patch_and_refills() -> String:
 	return "" if plain.thin_air.is_empty() and plain_state.air_used_s == 1.0 else "An area without patches drains everywhere."
 
 
+func test_old_vent_mazes_are_released() -> String:
+	var first := VentMaze.for_seed(FINGERPRINT_SEED)
+	for world_seed: int in range(910, 920):
+		VentMaze.for_seed(world_seed)
+	if VentMaze._areas.size() != 4 or VentMaze._areas.has(FINGERPRINT_SEED):
+		return "The maze cache kept old farms."
+	var recent := VentMaze.for_seed(918)
+	if recent != VentMaze.for_seed(918):
+		return "A recent maze was made twice."
+	var again := VentMaze.for_seed(FINGERPRINT_SEED)
+	return "" if first != again and _fingerprint(again) == FINGERPRINT else "The rebuilt maze changed."
+
+
 func test_the_vent_maze_is_registered_per_seed() -> String:
 	var held: int = GameState.world_seed
 	GameState.world_seed = 11

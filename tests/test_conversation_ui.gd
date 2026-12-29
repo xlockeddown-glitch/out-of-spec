@@ -76,6 +76,8 @@ func _check_screen() -> String:
 			GameState.elevator_state.stops = ElevatorCase.STOPS.duplicate()
 			var by_them: Vector3 = ElevatorTalk.talk_spot(ElevatorTalk.PLACES[id])
 			CoopWalkers.in_area[GameState.local_player_id] = {"area": ElevatorTalk.PLACES[id]["area"], "pose": [by_them.x, by_them.y, by_them.z, 0.0, 0.0]}
+		if id in ["merritt", "tibby"]:
+			NpcMoods.record_gift(GameState, id, "lensberry" if id == "merritt" else "biscuit_reed", GameState.local_player_id)
 		var opened: bool = ConversationUI.open_for(holder, id)
 		if id in Hullabaloo.PEOPLE:
 			GameState.shuttle_trips.erase(GameState.local_player_id)
@@ -92,6 +94,10 @@ func _check_screen() -> String:
 		ConversationUI.open_for(holder, id)
 		if tree.get_nodes_in_group(ConversationUI.GROUP).size() != 1:
 			problems.append("Duplicate conversation.")
+		if id in ["merritt", "tibby"]:
+			var memory: String = NpcMoods.definition(id).memory_lines.gift_liked
+			if helper._find_button(screen, ConversationUI.MORE) != null or not _labels_text(screen).contains(PlayerText.glue(memory)):
+				problems.append("Missing gift memory under the greeting for " + id)
 		if id == "tibby":
 			screen._choices[0].pressed.emit()
 			if screen._reply == "" or not GameState.npc_mood_quest(id).is_empty() or not GameState.talked_today(id):
@@ -188,6 +194,32 @@ func _check_screen() -> String:
 	RoverController.input_blocked = blocked
 	holder.free()
 	return "\n".join(problems)
+
+
+func test_a_job_lost_during_hello_was_never_seen() -> String:
+	var helper := StateHelper.new()
+	return await helper._with_state(func() -> String:
+		var who: String = GameState.local_player_id
+		GameState.tractor_job = GameState.TRACTOR_JOB_DONE
+		GameState.npc_bonds.clear()
+		GameState.player_quest_state.clear()
+		GameState._talked_on.clear()
+		GameState.npc_moods["bram"] = {"mood": "grumpy", "strength": 10, "reason": "A long day.", "fired": {}}
+		if GameState.npc_mood_quest("bram").get("id") != "bram_leg_work":
+			return "Manual Mileage should be ready before hello."
+		var holder := Node.new()
+		helper._tree().root.add_child(holder)
+		ConversationUI.open_for(holder, "bram")
+		var screen := helper._tree().get_first_node_in_group(ConversationUI.GROUP) as ConversationUI
+		var problem: String = ""
+		if screen == null or not GameState.talked_today("bram") or not GameState.npc_mood_quest("bram").is_empty():
+			problem = "The hello should lift Bram's mood and withdraw the offer."
+		elif screen._seen_offer != "" or not NpcMoods.bond(GameState, "bram", who).offer.is_empty():
+			problem = "The disabled offer counted as seen."
+		if screen != null:
+			screen.free()
+		holder.free()
+		return problem)
 
 
 func test_guest_conversation_requests() -> String:
@@ -307,6 +339,21 @@ func _check_input() -> String:
 	var problems: Array[String] = []
 	ConversationUI.open_for(holder, "lin")
 	var screen := tree.get_first_node_in_group(ConversationUI.GROUP) as ConversationUI
+	# Isolate the four visible replies from what any particular choice does.
+	var real: Array[Button] = screen._choices
+	var picked: Array[int] = []
+	screen._choices = []
+	for n: int in range(1, 5):
+		var reply := Button.new()
+		reply.pressed.connect(func() -> void: picked.append(n))
+		screen._choices.append(reply)
+	for code: Key in [KEY_5, KEY_9, KEY_4]:
+		screen._input(_key_event(code))
+	if picked != [4]:
+		problems.append("Only key 4 should choose a reply: %s" % [picked])
+	for reply: Button in screen._choices:
+		reply.free()
+	screen._choices = real
 	# ui_cancel closes the screen, so it goes last.
 	for event: InputEvent in [click] + events:
 		tree.root.push_input(event, true)

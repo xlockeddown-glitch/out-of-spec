@@ -23,7 +23,7 @@ func _tree() -> SceneTree:
 	return Engine.get_main_loop() as SceneTree
 
 
-func _open(depth: int = 0, zone: String = ZONE) -> Node:
+func _open(depth: int = 0, zone: String = ZONE, world: int = 0, days: float = 0.0) -> Node:
 	_saved = SaveGame.snapshot()
 	_paused = GameClock.paused
 	_input_blocked = RoverController.input_blocked
@@ -37,11 +37,11 @@ func _open(depth: int = 0, zone: String = ZONE) -> Node:
 		_keys[action] = Input.get_action_strength(action)
 		Input.action_release(action)
 	GameClock.paused = true
-	GameClock.elapsed_days = 0.0
+	GameClock.elapsed_days = days
 	RoverController.input_blocked = false
 	ZoneDepth.arrive_pending = false
 	GameState.new_farm()
-	GameState.set_world_seed(0)
+	GameState.set_world_seed(world)
 	GameState.rover_zone = zone
 	GameState.rover_depth = depth
 	GameState.player_places[GameState.local_player_id] = [zone, depth]
@@ -172,9 +172,14 @@ func test_on_foot_e_uses_the_walker_and_drive_keys_walk() -> String:
 	pad.rover_inside = false
 	CoopWalkers.moved(_walkers()._own.global_position, 0.0, 0.0)
 	var lights: bool = GameState.rover_lights
+	if _hud()._lights_label.text != "SUIT LAMP: OFF":
+		return _finish("Getting out should show the suit lamp before the first press.")
 	_key(KEY_L)
-	if not _scene.call("_lamp_on") or lights != GameState.rover_lights:
+	if not _scene.call("_lamp_on") or lights != GameState.rover_lights or _hud()._lights_label.text != "SUIT LAMP: ON":
 		return _finish("L on foot switches only the suit lamp")
+	_key(KEY_L)
+	if _scene.call("_lamp_on") or lights != GameState.rover_lights or _hud()._lights_label.text != "SUIT LAMP: OFF":
+		return _finish("L again turns the suit lamp off: " + _hud()._lights_label.text)
 	for key: Key in [KEY_G, KEY_H, KEY_R, KEY_SPACE]:
 		_hud()._log_lines.clear()
 		_key(key)
@@ -243,7 +248,7 @@ func test_flat_rover_and_pad_lights_or_board() -> String:
 	return _finish("")
 
 
-func test_panel_ignores_f_and_other_zones_refuse() -> String:
+func test_panel_ignores_f_and_other_zones_let_you_out() -> String:
 	await _open()
 	var panel := Control.new()
 	panel.add_to_group(QuestsUI.MODAL_GROUP)
@@ -252,17 +257,23 @@ func test_panel_ignores_f_and_other_zones_refuse() -> String:
 	if _out():
 		return _finish("F got out through a panel")
 	_finish("")
-	for zone: String in [IceDepth.ZONE, OlympusDepth.ZONE, AquiferDepth.ZONE, PolarDepth.ZONE, VallesDepth.ZONE]:
+	for zone: String in [OlympusDepth.ZONE, PolarDepth.ZONE, VallesDepth.ZONE]:
 		await _open(0, zone)
 		_hud()._log_lines.clear()
+		if not &"get_out_in" in (_scene.call("_menu_actions") as Array):
+			return _finish("No get out row in the menu in %s" % zone)
 		_key(KEY_F)
-		if not _said(CoopWalkers.NOT_HERE) or CoopWalkers.is_out(GameState.local_player_id) or _walkers() != null or &"get_out_in" in (_scene.call("_menu_actions") as Array):
-			return _finish("F must refuse in %s" % zone)
-		_hud()._log_lines.clear()
+		await _settle()
+		if _said(CoopWalkers.NOT_HERE) or not CoopWalkers.is_in_zone(GameState.local_player_id, zone):
+			return _finish("F must get out in %s" % zone)
+		_key(KEY_F)
+		await _settle()
+		if CoopWalkers.is_out(GameState.local_player_id):
+			return _finish("F must get back in in %s" % zone)
 		var lights: bool = GameState.rover_lights
 		_pad_up()
-		if lights == GameState.rover_lights or _said(CoopWalkers.NOT_HERE):
-			return _finish("D-pad up must only switch the lights in %s" % zone)
+		if lights == GameState.rover_lights:
+			return _finish("D-pad up must switch the lights in %s" % zone)
 		_finish("")
 	return ""
 
@@ -456,7 +467,7 @@ func test_rover_departure_returns_walker_once() -> String:
 	if _out() or not SceneSwitcher.is_busy():
 		problem = "External depth change did not board the walker and begin a rebuild"
 	if SceneSwitcher.is_busy():
-		await SceneSwitcher.scene_swapped
+		await SceneSwitcher.swap_finished
 		_scene = _tree().current_scene
 	_tree().current_scene = null
 	if _out() or (_scene.get("_walkers") as TunnelWalkers)._own != null:
@@ -762,3 +773,44 @@ func test_phone_buttons_and_menu_rows_on_foot() -> String:
 	if FarmCommands.execute(GameState.local_player_id, &"set_rover_route", [GameState.TUNNEL_ROVER, []]) != CoopWalkers.REFUSAL:
 		return _finish("A route from the Loom is refused on foot")
 	return _finish("")
+
+
+func test_lights_follow_the_lamp_in_use() -> String:
+	await _open()
+	GameState.rover_lights = false
+	GameState.rover_lights_changed.emit()
+	CoopWalkers.suit_lamps[GameState.local_player_id] = true
+	_key(KEY_F)
+	await _settle()
+	_scene.call("_process", 0.0)
+	if not _out() or _hud()._lights_label.text != "SUIT LAMP: ON":
+		return _finish("Getting out did not show the suit lamp.")
+	_key(KEY_F)
+	await _settle()
+	_scene.call("_process", 0.0)
+	if _out() or _hud()._lights_label.text != "LIGHTS: LOW":
+		return _finish("Boarding did not show the rover lights.")
+	return _finish("")
+
+
+func test_a_locked_seam_gives_way_to_the_vent_sample() -> String:
+	await _open(1)
+	_key(KEY_F)
+	await _settle()
+	if not _out():
+		return _finish("Could not get out.")
+	GameState.trip_on_foot = true
+	var vent: Dictionary = _scene.get("_vents")[0]
+	var at: Vector3 = TunnelRock.at(vent.cell)
+	var seams: Array[Dictionary] = _scene.get("_seams")
+	seams.append({"kind": "seam", "cell": vent.cell + Vector2i.RIGHT, "id": "d1_seam2", "node": HandMining.NODES.lava_crawl[1]})
+	ZoneDepth.local_layout.finds = []
+	_walkers()._own.global_position = at
+	CoopWalkers.moved(at, 0.0, 0.0)
+	_scene.call("_process", 0.0)
+	var sample: String = ZoneHazards.sample_id(1, vent.id)
+	if _scene.verb_target().get("verb") != "Take a vent sample" or _scene.get("_hub_near").get("id") != sample:
+		return _finish("The seam hid the sample.")
+	_key(KEY_E)
+	await _settle()
+	return _finish("" if sample in _scene.call("_taken_today") else "E did not take the sample.")

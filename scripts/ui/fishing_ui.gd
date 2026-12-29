@@ -44,6 +44,7 @@ var _from_width: float
 var _track: Control
 var _buttons: Container
 var _again: Button
+var _full_basket: bool = false  # the last cast was refused for want of room
 var _close: Button
 var _scroll: ScrollContainer
 var _focus_before: Control
@@ -172,6 +173,9 @@ func _ready() -> void:
 		GameState.farm_loaded.connect(_on_load)
 		_fill_bag()
 		GameState.fish_market_changed.connect(_on_market_changed)
+		# The landing is counted before its XP changes the order and before a guest fills the bag.
+		GameState.fish_tired_changed.connect(_on_market_changed, CONNECT_DEFERRED)
+		GameState.skill_leveled.connect(_on_level)
 	else:
 		GameState.farm_loaded.connect(_on_load)
 		CoopSession.lost.connect(_on_load)
@@ -236,10 +240,11 @@ func _build_bag(column: VBoxContainer) -> void:
 func _market_text(order: String, at_rick: bool, fish: Array[Dictionary]) -> String:
 	var lines: Array[String] = ["The dome trader buys fish by phone."]
 	if at_rick:
-		lines[0] = "Rick buys here and pays %s %% of the price for river fish." % SP811.integer(int(DataManager.get_number(Fishing.TABLE, "market/rick_pct", 100.0)))
+		lines[0] = "Rick pays %s %% for river fish here. Legendary fish get the usual price." % SP811.integer(int(DataManager.get_number(Fishing.TABLE, "market/rick_pct", 100.0)))
 	if order != "":
 		lines.append("Wanted today: %s, at %s %% of the price." % [Fishing.species(order).get("name", order), SP811.integer(int(DataManager.get_number(Fishing.TABLE, "market/order_pct", 100.0)))])
-	lines.append("Each fish of a kind you sell lowers the price of the next one until dawn.")
+	var rates: Array = DataManager.get_value(Fishing.TABLE, "market/repeat_pct", [])
+	lines.append("The more of one kind you sell, the lower your rate, down to %s %%. It resets at dawn." % SP811.integer(Fishing.repeat_pct(rates.size() - 1)))
 	if fish.any(func(row: Dictionary) -> bool: return Fishing.sold_key(row["species"]) == "pucker"):
 		lines.append("All Pucker Lake fish share one sales count for the day.")
 	return "\n".join(lines)
@@ -379,6 +384,11 @@ func _sell(species_id: String, fish_id: String, expected: int, at: int) -> void:
 			said = "Sold %s fish for %s CR." % [SP811.integer((deal["sold"] as Array).size()), SP811.integer(int(deal["credits"]))]
 	if is_inside_tree():
 		_fill_bag(said, at)
+
+
+func _on_level(player: String, skill: String, _level: int) -> void:
+	if player == GameState.local_player_id and skill == Fishing.SKILL:
+		_on_market_changed()
 
 
 ## Someone sold fish, or a guest's farm caught up. A sale of this screen's own draws itself.
@@ -547,8 +557,12 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed(&"ui_cancel") and not is_instance_valid(_over) and not PlaytestNotes.is_typing():
+	if is_instance_valid(_over) or is_queued_for_deletion() or Controls.for_notes(event):
+		return
+	if event.is_action_pressed(&"ui_cancel"):
 		close()
+		accept_event()
+	elif event.is_action(&"ui_accept") or event.is_action(&"interact"):
 		accept_event()
 
 
@@ -605,6 +619,7 @@ func _cast() -> void:
 	_reset_card()
 	_size_line.hide()
 	_again.hide()
+	_full_basket = false
 	_playing = false
 	_bar = null
 	_track.queue_redraw()
@@ -614,7 +629,8 @@ func _cast() -> void:
 	_water.text = Fishing.water_text(GameState, GameState.local_player_id, _spot)
 	_water.visible = _water.text != ""
 	_feel()
-	var bite: Variant = await FarmCommands.request(&"fish_bite", [_spot])
+	var mode := MinigameSettings.mode()
+	var bite: Variant = await FarmCommands.request(&"fish_bite", [Fishing.cast_request(_spot, mode)])
 	# A reply to an older cast describes a bite the host may have cancelled since.
 	if not is_inside_tree() or is_queued_for_deletion() or mine != _cast_count:
 		return
@@ -632,6 +648,7 @@ func _cast() -> void:
 			_hot = false
 			_title.text = Fishing.spot_name(_spot).to_upper()
 		_again.visible = bite.get("escaped", false) or bite.get("retry", false) or bite.get("resting", false)
+		_full_basket = not _has_room()
 		_feel()
 		# A resting water's line above already says why; where casting stays open, an ordinary fish just passes by.
 		_info.text = "" if _again.disabled else ("Nothing bit that time. Cast again." if bite.get("resting", false) else str(bite.get("reason", "No bite.")))
@@ -642,7 +659,7 @@ func _cast() -> void:
 		_clear_line("Unknown bite. The line is in.")
 		return
 	_again.hide()
-	_begin(bite, MinigameSettings.mode())
+	_begin(bite, mode)
 
 
 static func valid_bonus(bite: Dictionary) -> bool:
@@ -767,6 +784,8 @@ func _process(delta: float) -> void:
 		if _splash == 0.0:
 			_again.show()
 			_focus_next()
+	if _full_basket and not is_instance_valid(_over) and _has_room():
+		_offer_again()  # a guest's sale can be answered after the bag closed
 	if _landing and Time.get_ticks_msec() >= _earliest:
 		_landing = false
 		_reel()
@@ -820,6 +839,9 @@ func _reel() -> void:
 		return
 	if _lost(got):
 		return
+	if got is Dictionary and got.get("reason", "") == FarmCommands.WAITING_TEXT:
+		_landing = true  # the host has not had it: _process asks again
+		return
 	_hot = got.get("hot", false)
 	_title.text = Fishing.spot_name(_spot).to_upper() + ("    Hot streak!" if _hot else "")
 	_track.queue_redraw()
@@ -846,7 +868,7 @@ func _show_catch(catch: Dictionary) -> void:
 		SP811.number(float(catch["length_cm"]), 1), Fishing.weight_text(str(catch["species"]), float(catch["weight_kg"])),
 		SP811.integer(int(catch["stars"]))]
 	if catch.get("let_go", false):
-		_info.text += ".\nBasket full. Logged and let go. +%d XP" % catch.xp
+		_info.text += ".\nBasket full. Logged and let go."
 	elif catch.get("released", false):
 		_info.text += ".\nBack it goes. Odile writes it down."  # [PLACEHOLDER]
 	else:
@@ -936,7 +958,17 @@ func _on_page_closed() -> void:
 
 ## A page can close before the host has answered the cast or reel.
 func _offer_again() -> void:
+	if _full_basket and _has_room():
+		_full_basket = false
+		_again.show()
+		_info.text = "There is room again."
 	_focus_next()
+
+
+func _has_room() -> bool:
+	var player: String = GameState.local_player_id
+	return Fishing.cast_problem(GameState, player, _spot) == "" \
+			and Fishing.basket_count(GameState, player) < Fishing.basket_limit(GameState.skill_level(Fishing.SKILL, player))
 
 
 ## How far the splash has spread, 0 to 1. It stands still with reduced effects.

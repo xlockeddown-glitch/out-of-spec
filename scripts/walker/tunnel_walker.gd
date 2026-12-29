@@ -2,6 +2,7 @@ class_name TunnelWalker
 extends Walker
 ## A walker on the built tunnel grid, with a level walking surface.
 
+const WADE_FACTOR: float = 0.6
 const PROP_LAYER: int = 16
 const TUNNEL_MASK: int = Walker.MASK | PROP_LAYER
 
@@ -50,6 +51,10 @@ func walk(to: Vector3, _delta: float) -> void:
 	_recover()
 	running = not PlaytestNotes.is_typing() and Input.is_action_pressed(&"walk_run")
 	var speed_mps: float = speed_for(running) * MealBuffs.factor(MealBuffs.MOVE_SPEED, GameState.local_player_id)
+	if AquiferDepth.wading_at(Vector2(global_position.x, global_position.z)):
+		speed_mps *= WADE_FACTOR
+	# Wind slows a walker by half as much as it slows the rover.
+	speed_mps *= 1.0 - (1.0 - VallesDepth.wind_factor_at(Vector2(global_position.x, global_position.z))) * 0.5
 	velocity = to * speed_mps
 	if to != Vector3.ZERO:
 		rotation.y = atan2(-to.x, -to.z)

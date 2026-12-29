@@ -80,6 +80,27 @@ func test_standard_needs_two_matching_presses() -> String:
 		return "")
 
 
+func test_fuel_can_row_shows_why_bram_refuses() -> String:
+	return await _at_stall(func(ui: BramStallUI) -> String:
+		var who := GameState.local_player_id
+		GameState.credits = 0
+		GameState.rover_cans[GameState.rover_for(who)] = 0.0
+		GameState.rover_fuel[GameState.rover_for(who)] = RoverFuel.TANK_L
+		ui.refresh()
+		var why := GameState.buy_can_problem(who)
+		for key: Button in ui.rows.find_children("*", "Button", true, false):
+			if key.get_meta(PadPlace.KEY) != "can":
+				continue
+			var label := key.get_parent().get_child(1) as Label
+			if why == "" or not key.disabled or key.text != "BUY" or not label.text.contains(why):
+				return "The full tank should rule out a free can and say why: " + label.text
+			key.pressed.emit()
+			if GameState.fuel_can_in_hand(who) != 0.0 or GameState.credits != 0 or ui.busy:
+				return "The disabled can row started a sale."
+			return ""
+		return "The refused can disappeared.")
+
+
 func test_walker_free_can_and_leaving() -> String:
 	return await _at_stall(func(ui: BramStallUI) -> String:
 		ui.close()
@@ -167,7 +188,7 @@ func test_a_late_answer_opens_the_row_again() -> String:
 			for late: String in ["", "No room."]:
 				if not _lose(ui, "can") or _press(ui, "can"):
 					return "A lost reply must lock the row."
-				CoopSession.late_answer.emit(&"buy_fuel_can", [], late)
+				CoopSession.late_answer.emit(&"buy_fuel_can", [RoverFuel.CAN_PRICE_CR], late)
 				if ui._uncertain.has("can") or ui.hint != (late if late != "" else "Here's your can, Doc. Cap's on tight."):
 					return "A late answer %s must open the row and show it, saw '%s'." % [late, ui.hint]
 				if not _press(ui, "can"):
@@ -261,6 +282,27 @@ func test_a_note_over_the_sheet_takes_the_keys() -> String:
 		PlaytestNotes._box.hide()
 		ui._input(key)
 		return "" if stayed and not ui.visible and focus != null else "Esc for the note must not close the sheet under it.")
+
+
+func test_borrower_can_buy_a_standard_but_cannot_service_absent_wheels() -> String:
+	return await _at_stall(func(_ui: BramStallUI) -> String:
+		var who := "player_2"
+		var own := GameState.ensure_player_rover(who)
+		var loan := GameState.rover_for()
+		var id: String = GameState.bram_catalog()[0]
+		var held := CoopWalkers.borrowed
+		CoopWalkers.borrowed = {who: loan}
+		GameState.park_rover(own, BramBay.pose())
+		GameState.park_rover(loan, Transform3D.IDENTITY)
+		var refused: String = FarmCommands.execute(who, &"buy_standard", [id])
+		GameState.park_rover(own, Transform3D.IDENTITY)
+		GameState.park_rover(loan, BramBay.pose())
+		var wheels: String = FarmCommands.execute(who, &"service_wheels", [])
+		var bought: String = FarmCommands.execute(who, &"buy_standard", [id])
+		CoopWalkers.borrowed = held
+		if refused == "" or wheels != GameState.BRAM_PARK or not GameState.wheels_due():
+			return "Bram must check the driver for sales and the owner's tractor for service."
+		return "" if bought == "" and GameState.owned_standards.has(id) else "Bram refused the borrower. " + bought)
 
 
 func test_service_wheels_needs_the_askers_own_rover_in_the_bay() -> String:
@@ -389,6 +431,36 @@ func test_stall_fits_and_refresh_keeps_place() -> String:
 	return await _at_stall(func(ui: BramStallUI) -> String:
 		ui.tools.pressed.emit()
 		return await check_layout(ui))
+
+
+func test_a_button_scrolled_out_of_sight_is_not_pressed() -> String:
+	return await _at_stall(func(ui: BramStallUI) -> String:
+		for frame: int in 4:
+			await ui.get_tree().process_frame
+		var trade: Button = null
+		for key: Button in ui.rows.find_children("*", "Button", true, false):
+			if key.get_meta(PadPlace.KEY) == "treads":
+				trade = key
+		trade.grab_focus()
+		# A tall gap above the list pushes the focused button below the window.
+		var gap := Control.new()
+		gap.custom_minimum_size.y = 3000.0
+		ui.rows.add_child(gap)
+		ui.rows.move_child(gap, 0)
+		for frame: int in 2:
+			await ui.get_tree().process_frame
+		ui.scroll.scroll_vertical = 0
+		var accept := InputEventAction.new()
+		accept.action = &"ui_accept"
+		accept.pressed = true
+		var hidden: bool = not ui.scroll.get_global_rect().has_point(trade.get_global_rect().get_center())
+		ui._input(accept)
+		if not hidden or GameState.has_wide_treads:
+			return "One press must not buy an unseen Trade (hidden %s)." % hidden
+		for frame: int in 2:
+			await ui.get_tree().process_frame
+		ui._input(accept)
+		return "" if GameState.has_wide_treads else "Once in view, the press must buy.")
 
 
 func check_layout(ui: OfferSheet) -> String:

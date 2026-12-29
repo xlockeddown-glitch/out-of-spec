@@ -781,20 +781,24 @@ func _body_a_pad_change_leaves_the_tunnels_alone() -> String:
 		problems.append("A pad change must not move a rover that is in the tunnels.")
 	if GameState.rover_transforms[GameState.ROVER].origin.y < Terrain.height(spot, GameState.dug) - 0.0001:
 		problems.append("The farm rover on the pads must still be lifted.")
-	# In the tunnels: the players' poses are not the farm's either.
+	# In the tunnels: a player below is not on the farm; one on foot up here still is.
 	_hold(_pads(strip))
 	GameState.rover_in_tunnels = true
 	GameState.rover_transforms[GameState.ROVER] = low
 	CoopWalkers.out["test_walker"] = [spot.x, -50.0, spot.y, 0.0, 0.0]
+	CoopWalkers.in_zone["test_below"] = {"zone": GameState.TUNNELS_ZONE, "depth": 0, "pose": [spot.x, -50.0, spot.y, 0.0, 0.0]}
 	i = strip.size() - 1
 	while i > 1 and Terrain.level_points.is_empty():
 		GameState.place_stone(_at(strip[i]), StonePieces.TAKE_UP)
 		i -= 1
 	if GameState.rover_transforms[GameState.ROVER] != low:
 		problems.append("A pad change must not move the farm rover left behind while in the tunnels.")
-	if CoopWalkers.out["test_walker"][1] != -50.0:
+	if CoopWalkers.in_zone["test_below"]["pose"][1] != -50.0:
 		problems.append("A pad change must not move a player while the rover is in the tunnels.")
+	if CoopWalkers.out["test_walker"][1] < Terrain.height(spot, GameState.dug) - 0.0001:
+		problems.append("A player on foot on the pads must still be lifted during a rover trip.")
 	CoopWalkers.out.erase("test_walker")
+	CoopWalkers.in_zone.erase("test_below")
 	_restore(kept)
 	return "
 ".join(problems)

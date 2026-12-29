@@ -242,6 +242,21 @@ func test_driving_a_lent_rover_drains_tunnel_rover_and_triggers_zone_empty() -> 
 	return problem
 
 
+func _check_tow(zone: Node, where: String, tow: String) -> String:
+	var target: Dictionary = zone.verb_target()
+	var verb: String = str(target.get("verb", ""))
+	if target.get("action") != &"interact" or not verb.begins_with(tow) or not "50 CR" in verb or not "2 ore" in verb:
+		return "%s must offer '%s' with cost when flat, got %s." % [where, tow, target]
+	var ev := InputEventAction.new()
+	ev.action = &"interact"
+	ev.pressed = true
+	zone._hud._log_lines.clear()
+	zone._unhandled_input(ev)
+	if zone._moving or not ("TOW: You are not in a zone." in zone._hud._log_lines):
+		return "%s E handler must call _tow_out when flat." % where
+	return ""
+
+
 func test_zone_tow_verb_and_subclasses_inherit_empty_handler() -> String:
 	var BasaltScript: GDScript = preload("res://scripts/basalt_tunnels.gd")
 	if BasaltScript.VERB_TOW == "Walk out":
@@ -249,6 +264,7 @@ func test_zone_tow_verb_and_subclasses_inherit_empty_handler() -> String:
 	var held_fuel: Dictionary = GameState.rover_fuel.duplicate()
 	var held_transforms: Dictionary = GameState.rover_transforms.duplicate()
 	var held_zone: String = GameState.rover_zone
+	var held_lent: bool = GameState.rover_lent
 	var held_credits: int = GameState.credits
 	var held_ore: int = GameState.crystal_ore
 	var held_entry_ore: int = GameState._ore_at_entry
@@ -276,21 +292,46 @@ func test_zone_tow_verb_and_subclasses_inherit_empty_handler() -> String:
 	]:
 		var packed: PackedScene = load(scene_path) as PackedScene
 		var zone: Node = packed.instantiate()
+		# The rover is only here to tow when it is in this zone (B4).
+		GameState.rover_zone = zone._zone_id()
 		root.add_child(zone)
 		zone.set_process(false)
-		var target: Dictionary = zone.verb_target()
-		var verb: String = str(target.get("verb", ""))
-		if not verb.begins_with(BasaltScript.VERB_TOW) or not "50 CR" in verb or not "2 ore" in verb:
-			problem = "%s must offer '%s' with cost when flat, got %s." % [scene_path, BasaltScript.VERB_TOW, target]
+		if scene_path in [SceneSwitcher.TUNNELS_SCENE, SceneSwitcher.POLAR_SCENE]:
+			var lava: bool = scene_path == SceneSwitcher.TUNNELS_SCENE
+			if lava:
+				GameState.rover_lent = true  # Old saves can still have the farm rover here.
+			var tank: String = GameState._tank_id(GameState.TUNNEL_ROVER)
+			zone._rover.global_position = LavaHub.board_position() if lava else PolarDepth.sign_position()
+			GameState.rover_fuel[tank] = 1.0
+			zone._process(0.016)
+			var expected: String = BasaltScript.VERB_BOARD if lava else BasaltScript.VERB_SIGN
+			if zone.verb_target().get("verb") != expected:
+				problem = "%s notice board should still be readable with fuel." % scene_path
+			GameState.rover_fuel[tank] = 0.0
+			zone._process(0.016)
 		if problem == "":
-			var ev := InputEventAction.new()
-			ev.action = &"interact"
-			ev.pressed = true
-			zone._unhandled_input(ev)
-			if zone._moving or not ("TOW: You are not in a zone." in zone._hud._log_lines):
-				problem = "%s E handler must call _tow_out when flat." % scene_path
+			problem = _check_tow(zone, scene_path, BasaltScript.VERB_TOW)
+		if problem == "" and scene_path == SceneSwitcher.MINE_SCENE:
+			# Slice 886: a rockfall in shoring reach must not hide the tow.
+			var fall: Dictionary = { "id": "r0", "cell": Vector2i(1, 1), "room": 0, "shored": false }
+			ZoneDepth.set_local(1, { "rockfalls": [fall], "finds": [] }, MineDepth.ZONE)
+			zone._below = true
+			zone._built_depth = 1
+			zone._rover.global_position = MineDepth.rockfall_position(fall)
+			GameState.rover_fuel[zone._rover.rover_id] = 5.0
+			var fueled: Dictionary = zone._mine_near()
+			GameState.rover_fuel[zone._rover.rover_id] = 0.0
+			zone._hub_near = zone._mine_near()
+			if fueled.get("kind") != "rockfall" or fueled.get("id") != "r0":
+				problem = "Test setup: a fueled rover must see the rockfall."
+			elif not zone._hub_near.is_empty():
+				problem = "A flat rover beside a rockfall must still be offered the tow, got %s." % zone._hub_near
+			else:
+				problem = _check_tow(zone, "Beside the rockfall", BasaltScript.VERB_TOW)
 		root.remove_child(zone)
 		zone.free()
+		if scene_path == SceneSwitcher.TUNNELS_SCENE:
+			GameState.rover_lent = held_lent
 		if problem != "":
 			break
 	FarmCommands.guest = held_guest

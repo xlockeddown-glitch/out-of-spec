@@ -52,6 +52,7 @@ var _haul_rows: Dictionary[String, HaulRow] = {}
 ## The card for the silk crate's launch and its seal, while there is one to see to.
 var _crate_card: Control
 var _larder_export_button: Button
+var _larder_notice: Label
 ## The Orange Seal (slice 436): the button, and the box it opens with a prompt and its choices.
 var _seal_button: Button
 var _seal_box: VBoxContainer
@@ -74,14 +75,16 @@ static func expedition_view(elapsed_days: float, people: int) -> Dictionary:
 	var back: float = Shuttle.expedition_end(elapsed_days)
 	out.append(Shuttle.text("terminal_exp_plan") % [SP811.integer(Shuttle.expedition_nights()), SP811.integer(floori(back) + 1), Shuttle.clock_text(back)])
 	var rate: float = GameState.skill_perk("shuttle_fare", GameState.local_player_id)
-	var cost: Dictionary = GameState.expedition_cost(people, GameState.local_player_id)
-	var held: int = GameState.camp_supplies
+	var held: int = GameState.free_haul_supplies(elapsed_days)
+	var cost: Dictionary = Shuttle.expedition_cost(people, held, rate)
 	out.append(Shuttle.text("terminal_exp_cost") % [SP811.integer(int(cost["fare"])), SP811.integer(Shuttle.fare(rate)), SP811.integer(people),
 		SP811.integer(int(cost["supplies"])), SP811.integer(int(cost["needed"])), SP811.integer(held), SP811.integer(int(cost["total"]))])
 	var permit: String = "expedition_permit"
 	var problem: String = Shuttle.expedition_problem(Shuttle.DEIMOS, GameState.lab_level(), GameState.shuttle_licensed, GameState.credits, people,
 		elapsed_days, ZoneData.is_playable(&"deimos"), GameState.lab_gate_level(permit), GameState.lab_gate_open(permit),
 		GameState.expedition_quest_taken(GameState.local_player_id), held, rate)
+	if problem == "":
+		problem = Shuttle.haul_stock_problem(GameState.camp_supplies, cost)
 	if problem != "":
 		out.append(problem)
 	# The Deimos level warning is not repeated here: lines() above it on the same panel shows it.
@@ -95,7 +98,7 @@ static func haul_view(place: String, elapsed_days: float, people: int) -> Dictio
 	var out: Array[String] = []
 	out.append(Shuttle.haul_window_line(place, elapsed_days))
 	out.append(Shuttle.haul_plan_line(place, elapsed_days))
-	var held: int = GameState.camp_supplies
+	var held: int = GameState.free_haul_supplies(elapsed_days)
 	var rate: float = GameState.skill_perk("shuttle_fare", GameState.local_player_id)
 	var cost: Dictionary = Shuttle.haul_cost(place, people, held, rate)
 	out.append(Shuttle.text("terminal_haul_cost") % [SP811.integer(int(cost["fare"])), SP811.integer(Shuttle.haul_fare(place, rate)), SP811.integer(people),
@@ -104,6 +107,8 @@ static func haul_view(place: String, elapsed_days: float, people: int) -> Dictio
 	var problem: String = Shuttle.haul_problem(place, GameState.lab_level(), GameState.shuttle_licensed, GameState.credits, people,
 		elapsed_days, ZoneData.is_playable(StringName(place)), GameState.lab_gate_level(permit),
 		GameState.lab_gate_open(permit), held, rate)
+	if problem == "":
+		problem = Shuttle.haul_stock_problem(GameState.camp_supplies, cost)
 	if problem != "":
 		out.append(problem)
 	else:
@@ -195,7 +200,9 @@ func _ready() -> void:
 		_haul_rows[place] = row
 	var crate: VBoxContainer = FieldPanel.card(content, 8)
 	_crate_card = crate.get_parent() as Control
-	_larder_export_button = _crate_key(crate, "Launch Larder silk export (%s CR)" % SP811.integer(GameState.LARDER_EXPORT_CREDITS), "LarderExport", _on_larder_export)
+	_larder_notice = ScopeTheme.label("Lin also buys everything in the harvest bin, including animal gifts.", ScopeTheme.INK, FieldPanel.SMALL)
+	crate.add_child(_larder_notice)
+	_larder_export_button = _crate_key(crate, "Export silk for %s CR" % SP811.integer(GameState.LARDER_EXPORT_CREDITS), "LarderExport", _on_larder_export)
 	_larder_export_button.hide()
 	_seal_button = _crate_key(crate, OrangeSeal.line("ui_button"), "SealCrate", _on_seal_open)
 	_seal_button.hide()
@@ -336,6 +343,7 @@ func _refresh() -> void:
 		var ready_to_fly: bool = int(GameState.larder_state.get("stage", 0)) == 6
 		if not ready_to_fly:
 			_keep_focus_from(_larder_export_button)
+		_larder_notice.visible = ready_to_fly
 		_larder_export_button.visible = ready_to_fly
 		_larder_export_button.disabled = _busy
 	if _seal_button != null:

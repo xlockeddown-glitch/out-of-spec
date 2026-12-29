@@ -6,6 +6,7 @@ const TITLES: Dictionary = {"hen": "Sit still", "rabbit": "The slow hand", "goat
 const LOST: String = "No reply from the host. Check your pets."
 
 const WARNING_S: float = 2.4
+const WARNING_TEXT: String = "Once the first cue starts, leaving costs the fee and today's try."
 
 var _center: CenterContainer
 var _panel: PanelContainer
@@ -115,7 +116,7 @@ func start(species: String, activity: String) -> void:
 		return
 	_title.text = TITLES[reply.style]
 	if activity == "tame" and mode != MinigameSettings.Mode.OFF:
-		_hint.text = "Leaving now ends today's try"
+		_hint.text = WARNING_TEXT
 		_warning = WARNING_S
 	_bar = TamingBar.new(reply.style, mode, reply.rich)
 	# The stick may have moved to CLOSE during the wait.
@@ -156,6 +157,14 @@ func _finish(score: int) -> void:
 	_hint.text = "Checking in..."
 	_waiting = FarmCommands.guest
 	var reply: Dictionary = await FarmCommands.request(&"tame_finish", [score])
+	# The first cue may have taken longer to reach the host than the score did.
+	if not _closed and reply.get("wait_ms") is int and reply.wait_ms > 0:
+		_waiting = false
+		await get_tree().create_timer(reply.wait_ms / 1000.0).timeout
+		if _closed:
+			return
+		_waiting = FarmCommands.guest
+		reply = await FarmCommands.request(&"tame_finish", [score])
 	if _accepted(reply, false):
 		_pending = false
 		_show_result(str(reply.get("words", LOST)), false)
@@ -174,6 +183,11 @@ func _show_result(words: String, failed: bool) -> void:
 	_track.hide()
 	_hint.text = words
 	_back.grab_focus()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not _closed and not Controls.for_notes(event) and (event.is_action(&"ui_accept") or event.is_action(&"interact")):
+		accept_event()
 
 
 func _input(event: InputEvent) -> void:

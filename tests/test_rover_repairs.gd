@@ -44,6 +44,14 @@ func _loaded(data: Dictionary) -> Node:
 	return loaded if problem == "" else null
 
 
+func test_a_kilometer_in_short_driving_steps_wears_the_rover() -> String:
+	var gs: Node = _fresh_farm()
+	for step: int in 10000:
+		gs.add_rover_usage(0.1, HOST, gs.ROVER)
+	var left: float = MechRules.condition(gs, "rover", gs.ROVER)
+	return _end("" if is_equal_approx(left, 99.0) else "Short steps left the rover at %s." % left)
+
+
 func test_two_rovers_wear_separately() -> String:
 	var gs: Node = _fresh_farm()
 	var theirs: String = _guest_rover(gs)

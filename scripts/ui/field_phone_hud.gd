@@ -89,7 +89,7 @@ const CRED_TERM: String = "CRED: the lab's credibility. It opens jobs and contra
 ## What can change the Drift Exposure line: its tier, or a rover, tank, plot, robot or standard
 ## that counts towards it. So a host's phone and a joining guest's say the same.
 const EXPOSURE_SIGNALS: Array[StringName] = [&"drift_exposure_changed", &"farm_loaded", &"rovers_changed",
-	&"enclosures_changed", &"crops_changed", &"robots_changed", &"upgrades_changed", &"oirm_changed", &"quests_changed", &"certainty_changed"]
+	&"crops_changed", &"robots_changed", &"upgrades_changed", &"oirm_changed", &"quests_changed", &"certainty_changed"]
 ## [PLACEHOLDER] Before an opening quest that is guided with nothing pinned, where a pin says PINNED.
 const NEXT: String = "NEXT"
 const EXPOSURE_TERM: String = "DRIFT: how much of the farm rests on instruments that are overdue or recalled."
@@ -113,6 +113,7 @@ var _standards_box: VBoxContainer
 var _standard_ids: PackedStringArray = []
 var _wheels_button: Button
 var _fuel_can_button: Button
+var _fuel_can_cr: int = RoverFuel.CAN_PRICE_CR  # the price on the button
 var _loom_button: Button
 ## Lab credibility band, a row under the clock, built in code.
 var _credibility_label: Label
@@ -131,11 +132,12 @@ var _pinned_label: Label
 var _molt_label: Label
 ## "STORM TOMORROW" / "STORM TODAY" (StormForecast.badge_text); hidden when no storm is near.
 var _storm_badge_label: Label
+var _forecast_day: int = -1
 ## "BUILD MODE: ..." while structures are being placed. Hidden when build mode is off.
 var _build_label: Label
 ## Amber, like the other warnings on the phone [PLACEHOLDER].
 const STORM_BADGE_COLOR := Color(0.85, 0.52, 0.10) # [PLACEHOLDER]
-## "LIGHTS: LOW" or "LIGHTS: ON" in the tunnels; hidden elsewhere.
+## Rover lights or suit lamp in the tunnels; hidden elsewhere.
 var _lights_label: Label
 var _battery_label: Label
 var _fuel_label: Label
@@ -260,6 +262,7 @@ var _on_letters: Callable
 var _jobs_seen: bool
 var _jobs_known: PackedStringArray = []
 var _exposure_seen: int = -1
+var _dome_tanks: int = -1
 var _molt_seen: bool
 var _molt_told: String
 var _build_told: PackedStringArray = []
@@ -364,6 +367,7 @@ func _make_strip() -> void:
 	_on_letters = _latest.bind(true)
 	GameState.letters_changed.connect(_on_letters)
 	GameClock.day_started.connect(_forecast.unbind(1))
+	GameClock.guest_time_shown.connect(_guest_forecast)
 	GameClock.day_started.connect(_refresh_pinned.unbind(1))
 	_cards()
 	add_child(strip)
@@ -420,11 +424,18 @@ func _cards() -> void:
 	# a reading the player cannot trust is not one to hide.
 	_fuel_label.visible = (_fuel_tagged and GameSettings.phone_card("power")) or not _fuel_label.text.ends_with("--") and (_low_fuel or GameSettings.phone_card("power") or _fuel_label.text.ends_with("?"))
 	_show_readings()
+	_see_comms()
+
+
+func _guest_forecast() -> void:
+	if _forecast_day != GameClock.get_day_index():
+		_forecast()
 
 
 func _forecast() -> void:
-	var season_name: String = String(Weather.season_for_day(GameClock.get_day_index())).capitalize()
-	var dusty: bool = Weather.storm_on(GameState.world_seed, GameClock.get_day_index())
+	_forecast_day = GameClock.get_day_index()
+	var season_name: String = String(Weather.season_for_day(_forecast_day)).capitalize()
+	var dusty: bool = Weather.storm_on(GameState.world_seed, _forecast_day)
 	_weather_label.visible = GameSettings.phone_card("weather")
 	var sky: String = "Dust storm" if dusty else "Clear"
 	if _storm_badge_label != null and _storm_badge_label.visible:
@@ -439,7 +450,7 @@ func _latest(arrived: bool = false) -> void:
 	if arrived and not latest.is_empty() and latest != _letter:
 		if put_away:
 			strip.notify_line(latest.who, PlayerText.glue(latest.text))
-		if not _comms_seen():
+		if not _comms_seen() or not GameSettings.phone_card("messages"):
 			GameState.phone_unread_letter = true
 		_keep_place()
 	_letter = latest
@@ -463,10 +474,14 @@ func _show_jobs() -> void:
 
 
 ## With the log card off, the entries come back for a moment when one needs an answer.
+func _log_on() -> bool:
+	return GameSettings.phone_card("log") or not _attention.is_stopped()
+
+
 func _show_log() -> void:
 	if _comms_list == null:
 		return
-	var on: bool = GameSettings.phone_card("log") or not _attention.is_stopped()
+	var on: bool = _log_on()
 	_comms_list.visible = on and not _comms_entries.is_empty()
 	_comms_empty_label.visible = not _comms_list.visible
 	_comms_empty_label.text = "No messages yet." if on else "The log is off in Settings."
@@ -1058,10 +1073,12 @@ func _on_credibility_changed(_points: int) -> void:
 	_refresh_pinned()
 
 
-## Shows the locally pinned quest's title and current step, plus TASKS quest cards.
+## A new pin releases a chosen idea before the phone and TASKS read the active goal.
 func _refresh_pinned() -> void:
-	_find_step()
+	var pin: String = QuestPin.pinned()
+	_has_pin = pin != "" and QuestGuide._is_open(GameState, GameState.local_player_id, pin)
 	_refresh_ideas()
+	_find_step()
 	_refresh_quests_card()
 	_show_readings()
 	_refresh_strip()
@@ -1074,6 +1091,7 @@ func _on_map_changed() -> void:
 		_draw_ideas()
 		idea_changed.emit()
 	_find_step()
+	_refresh_quests_card()
 	_refresh_strip()
 
 
@@ -1092,46 +1110,35 @@ func _map_lead_line(place_id: String) -> String:
 func _find_step() -> void:
 	if _pinned_label == null:
 		return
+	var active: Dictionary = QuestGuide.active_target(GameState, GameState.local_player_id, _choice)
+	var line: String = ""
 	var map_id: String = QuestGuide.map_target()
-	var pinned_id: String = QuestGuide.guided(GameState, GameState.local_player_id)
-	_has_pin = pinned_id != "" and pinned_id == QuestPin.pinned()
-	if map_id != "" and GameSettings.phone_card("step"):
-		var line: String = _map_lead_line(map_id)
-		if line != "":
-			# The arrow follows the tractor errand first, so the errand comes first here too.
-			if QuestGuide.on_errand():
-				line = "NOW: %s. After that: %s" % [QuestGuide.errand_words(), line]
-			else:
-				line = "MAP: " + line
-			_pinned_label.text = PlayerText.glue(line)
-			_pinned_label.show()
-			if _goal_card != null:
-				_goal_card.show()
-			if _stop_map_button != null:
-				_stop_map_button.text = FarmMapUI.stop_text()
-				_stop_map_button.show()
-			_update_goal_way_chip()
-			return
-	if _stop_map_button != null:
-		_stop_map_button.hide()
-	if pinned_id == "" or not GameSettings.phone_card("step"):
-		_pinned_label.hide()
-		if _goal_card != null:
-			_goal_card.hide()
-		return
-	var lists: Dictionary = QuestLog.of(GameState, GameState.local_player_id)
-	for row: Dictionary in lists.get(QuestLog.OPEN, []):
-		if str(row.get("id", "")) == pinned_id:
-			var step: String = _recal_short if row.id == RecoveryChain.QUEST else QuestLog.step_text(row)
-			_pinned_label.text = PlayerText.glue("%s: %s%s" % ["PINNED" if pinned_id == QuestPin.pinned() else NEXT, str(row.get("title", "")), "" if step == "" else " - " + step])
-			_pinned_label.show()
-			if _goal_card != null:
-				_goal_card.show()
-			_update_goal_way_chip()
-			return
-	_pinned_label.hide()
+	if GameSettings.phone_card("step"):
+		match active.source:
+			"errand":
+				line = "NOW: " + QuestGuide.errand_words()
+				if map_id != "":
+					line += ". After that: " + _map_lead_line(map_id)
+			"map":
+				line = "MAP: " + _map_lead_line(map_id)
+			"idea":
+				line = NEXT + ": " + str(active.idea.text)
+			"pin", "opening":
+				for row: Dictionary in QuestLog.of(GameState, GameState.local_player_id).open:
+					if row.id == active.quest:
+						var step: String = _recal_short if row.id == RecoveryChain.QUEST else QuestLog.step_text(row)
+						line = "%s: %s%s" % ["PINNED" if active.source == "pin" else NEXT, row.title, "" if step == "" else " - " + step]
+						break
+	_pinned_label.visible = line != ""
 	if _goal_card != null:
-		_goal_card.hide()
+		_goal_card.visible = _pinned_label.visible
+	if _stop_map_button != null:
+		_stop_map_button.visible = map_id != "" and _pinned_label.visible
+		if _stop_map_button.visible:
+			_stop_map_button.text = FarmMapUI.stop_text()
+	if line != "":
+		_pinned_label.text = PlayerText.glue(line)
+		_update_goal_way_chip()
 
 
 func _update_goal_way_chip() -> void:
@@ -1181,6 +1188,8 @@ func _choose(index: int) -> void:
 		QuestGuide.stop_leading()
 	_keep_choice()
 	_draw_ideas()
+	_find_step()
+	_refresh_quests_card()
 	_refresh_strip()
 	idea_changed.emit()
 
@@ -1194,6 +1203,7 @@ func _refresh_ideas(reopen: bool = false) -> void:
 	if _idea_hint == null:
 		return
 	_idea_wait = 1.0
+	var previous: String = _choice.get("text", "")
 	var day: int = GameClock.get_day_index()
 	if _idea_day < 0 and GameState._idea_choice.get("day") == day:
 		_choice = GameState._idea_choice.row
@@ -1233,6 +1243,9 @@ func _refresh_ideas(reopen: bool = false) -> void:
 				fresh[i] = swap
 	_ideas = fresh
 	_draw_ideas()
+	if previous != _choice.get("text", ""):
+		_find_step()
+		_refresh_quests_card()
 
 
 ## A row that does nothing (a pin leads, or it is the rest) is only there to be read.
@@ -1276,7 +1289,7 @@ func _refresh_quests_card() -> void:
 		return
 	var lists: Dictionary = QuestLog.of(GameState, GameState.local_player_id)
 	var open_rows: Array = lists.get(QuestLog.OPEN, [])
-	var guided_id: String = QuestGuide.guided(GameState, GameState.local_player_id)
+	var guided_id: String = QuestGuide.active_target(GameState, GameState.local_player_id, _choice).get("quest", "")
 	var pinned_id: String = QuestPin.pinned()
 	if _pinned_label.visible:
 		_tasks_pinned_label.text = _pinned_label.text
@@ -1375,6 +1388,12 @@ func _refresh_tanks_card() -> void:
 		_ink(lbl)
 		_extra_tanks_box.add_child(lbl)
 		extra_count += 1
+	# Drift counts the extra dome tanks, not their progress. The first draw already reads it.
+	if _dome_tanks != extra_count:
+		var first: bool = _dome_tanks < 0
+		_dome_tanks = extra_count
+		if not first:
+			_refresh_exposure()
 	# The way back uses the same line of words but is on DRIVE.
 	var main_tank: bool = _molt_label != null and _molt_label.text != "" and _way == ""
 	if _molt_label != null:
@@ -1902,7 +1921,7 @@ func has_keys() -> bool:
 func _set_stops(mode: Control.FocusMode) -> void:
 	var all: Array[Node] = _open_quests_box.get_children()
 	all.append_array(_page_buttons)
-	all.append_array([_goal_button, _bay_banner_button, _bay_back_button])
+	all.append_array([_goal_button, _stop_map_button, _bay_banner_button, _bay_back_button])
 	for stop: Control in all:
 		stop.focus_mode = mode
 	for button: Button in _idea_buttons:
@@ -1935,7 +1954,7 @@ func _held_stop() -> Control:
 ## What up and down move over: the page names as one row, then the open page's keys.
 func _stops() -> Array[Control]:
 	var stops: Array[Control] = [_page_buttons[_page]]
-	var rows: Array[Control] = [_bay_back_button, _bay_banner_button, _goal_button]
+	var rows: Array[Control] = [_bay_back_button, _bay_banner_button, _goal_button, _stop_map_button]
 	rows.append_array(_idea_buttons)
 	rows.append_array(_open_quests_box.get_children())
 	for row: Control in rows:
@@ -2121,13 +2140,14 @@ func _comms_seen() -> bool:
 
 func _see_comms() -> void:
 	if _comms_seen():
-		_forget_unread()
+		_forget_unread(_log_on(), GameSettings.phone_card("messages"))
 
 
-func _forget_unread() -> void:
-	GameState.phone_forget_unread()
-	for entry: Dictionary in _comms_entries:
-		entry.unread = false
+func _forget_unread(read_log: bool = true, read_letters: bool = true) -> void:
+	GameState.phone_forget_unread(read_log, read_letters)
+	if read_log:
+		for entry: Dictionary in _comms_entries:
+			entry.unread = false
 	_update_comms_dot()
 
 
@@ -2135,8 +2155,7 @@ func _forget_unread() -> void:
 func _update_comms_dot() -> void:
 	if _comms_dot == null:
 		return
-	var log_on: bool = GameSettings.phone_card("log") or not _attention.is_stopped()
-	_comms_dot.visible = GameState.phone_unread_log and log_on or GameState.phone_unread_letter and GameSettings.phone_card("messages")
+	_comms_dot.visible = GameState.phone_unread_log and _log_on() or GameState.phone_unread_letter and GameSettings.phone_card("messages")
 
 
 func _refresh_footer_buttons() -> void:
@@ -2460,6 +2479,8 @@ func _on_calibration_recorded(_record: Dictionary) -> void:
 
 ## Fuel for the farm tank or a trip to OIRM may be in reach now, or no longer.
 func _check_credits(_credits: int) -> void:
+	if _fuel_can_button != null and _fuel_can_button.is_visible_in_tree():
+		_draw_fuel_can()
 	if RecoveryChain.is_running(GameState):
 		_refresh_exposure()
 
@@ -2579,10 +2600,13 @@ func set_storm_badge(text: String) -> void:
 	_queue_fit_to_viewport()
 
 
-## The rover's headlights row, shown in the tunnels. ON is amber and LOW green, so they differ.
-func set_lights(on: bool, shown: bool = true) -> void:
+## The rover has low beams. The suit lamp switches off.
+func set_lights(on: bool, shown: bool = true, on_foot: bool = false) -> void:
 	_lights_label.visible = shown
-	_lights_label.text = "LIGHTS: " + ("ON" if on else "LOW")
+	if on_foot:
+		_lights_label.text = "SUIT LAMP: " + ("ON" if on else "OFF")
+	else:
+		_lights_label.text = "LIGHTS: " + ("ON" if on else "LOW")
 	_ink(_lights_label, ScopeTheme.on_card(COLOR_WARN if on else COLOR_OK))
 	_show_readings()
 	_refresh_strip()
@@ -2660,7 +2684,7 @@ func _draw_trade() -> void:
 
 ## Bram's wheel service, under his trade: one press when the nuts are due.
 func show_wheel_service(text: String, due: bool) -> void:
-	var grade: String = GameState.rover_grade(GameState.rover_for())
+	var grade: String = GameState.rover_grade(CoopWalkers.driven_rover(GameState.local_player_id))
 	_wheels_text = "Tractor grade: " + grade + "\n" + text
 	_wheels_due = due
 	_draw_wheels()
@@ -2683,7 +2707,20 @@ func show_fuel_can() -> void:
 
 
 func _draw_fuel_can() -> void:
-	_fuel_can_button.text = "FUEL CAN  %d CR  [%s]" % [RoverFuel.CAN_PRICE_CR, Controls.short_prompt(&"fuel_can")]
+	_fuel_can_cr = GameState.fuel_can_price(GameState.local_player_id)
+	var cost: String = "%d CR" % _fuel_can_cr if _fuel_can_cr > 0 else "FREE"
+	_fuel_can_button.text = "FUEL CAN  %s  [%s]" % [cost, Controls.short_prompt(&"fuel_can")]
+
+
+## The price the player can see on the can's button, or the one right now when it is out of sight.
+func fuel_can_offer() -> int:
+	return _fuel_can_cr if _fuel_can_button != null and _fuel_can_button.is_visible_in_tree() else GameState.fuel_can_price(GameState.local_player_id)
+
+
+## After a refusal the button must show the new price, or the next press is refused too.
+func refresh_fuel_can() -> void:
+	if _fuel_can_button != null:
+		_draw_fuel_can()
 
 
 ## Bram's Tier 1 stock. Each offer is { "id", "text", "disabled" }; `note`
@@ -2986,18 +3023,27 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
+## Key echo owns the log while a page key is held, even after a rebind.
+func _log_key_down() -> bool:
+	for action: StringName in [&"phone_scroll_up", &"phone_scroll_down"]:
+		for event: InputEvent in InputMap.action_get_events(action):
+			if event is InputEventKey:
+				if event.physical_keycode != KEY_NONE and Pads.is_physical_key_down(event.physical_keycode):
+					return true
+				if event.keycode != KEY_NONE and Pads.is_key_down(event.keycode):
+					return true
+	return false
+
+
 ## The stick scrolls while it is held. Input.get_axis applies the action deadzone
 ## and rescales the rest of the throw onto 0..1.
 ## The fraction int() would drop is kept, so a light push still moves and does not jitter.
-## While Page Up or Page Down is held, key echo owns the log and the stick waits,
-## so a held key and the stick do not add. The check is the key, not the action:
-## the action is also this stick.
 func _scroll_log_stick(delta: float) -> void:
-	if PlaytestNotes.is_typing() or not _phone_log_listening() or Pads.is_key_down(KEY_PAGEUP) or Pads.is_key_down(KEY_PAGEDOWN):
+	if PlaytestNotes.is_typing() or not _phone_log_listening():
 		_log_stick_carry = 0.0
 		return
 	var axis: float = Input.get_axis(&"phone_scroll_up", &"phone_scroll_down")
-	if is_zero_approx(axis):
+	if is_zero_approx(axis) or _log_key_down():
 		_log_stick_carry = 0.0
 		return
 	_log_stick_carry += axis * LOG_STICK_SPEED * delta
@@ -3217,7 +3263,7 @@ func push_log(line: String, refused: bool = false) -> void:
 	# A scene's old lines replayed on load are not new.
 	if not _replaying and not GameSettings.phone_card("log") and (urgent or _is_prompt(clean) or GameState.is_quest_or_job_notice(clean) or _is_urgent_notice(clean)):
 		_attention.start(Strip.SECONDS)
-	if not _replaying and not _comms_seen():
+	if not _replaying and (not _comms_seen() or not _log_on()):
 		_comms_entries[-1].unread = true
 		GameState.phone_note_unread()
 		_update_comms_dot()

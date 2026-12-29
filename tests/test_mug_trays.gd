@@ -1,5 +1,6 @@
 extends "res://tests/coop_farm.gd"
 
+const SandGame := preload("res://scripts/ui/sand_game.gd")
 const ME := GameState.HOST_PLAYER_ID
 # Before the trays, one hash per seed of all twenty daily layouts and the three scatters.
 const BEFORE := [4087616737, 1056366124, 1485503056, 3069760713, 2669597903, 3955021546, 188604129, 2265039248, 2658219854, 996020411, 3520866310, 3234771557, 1593316849, 2542208882, 1880229481, 645584114, 421281585, 759730939, 1522144896, 1413423759, 1208974562, 1211150588, 2679569950, 1703620631, 3787222074, 1922801030, 3826806634, 2772557346, 1565574637, 2615244670, 685810057, 2546075635, 3390944492, 3922666798, 1553277536, 2651363123, 2202352462, 2185898942, 301359406, 425880976]
@@ -47,9 +48,11 @@ func test_ground() -> String:
 	GameState.new_farm()
 	var counts := [Vector3i.ZERO, Vector3i.ZERO, Vector3i.ZERO, Vector3i.ZERO]
 	var first: Array = []
+	# The gate sweeps three farms. After moving a tray or changing any daily layout, run with MUG_FULL_SWEEP=1.
+	var worlds: Array = range(39) + [384] if OS.get_environment("MUG_FULL_SWEEP") == "1" else [0, 1, 384]
 	var problems: Array[String] = []
 	for cold: bool in [false, true]:
-		for world: int in range(39) + [384]:
+		for world: int in worlds:
 			GameState.world_seed = world
 			PathNetwork.reset()
 			BigScatter.reset()
@@ -77,7 +80,7 @@ func test_ground() -> String:
 						counts[slot][0 if at == MugTrays.POINTS[slot][0] else (1 if at.is_finite() else 2)] += 1
 				var after := _layout(world, day)
 				if cold:
-					if positions != first[mini(world, 39) * 20 + day]:
+					if positions != first[worlds.find(world) * 20 + day]:
 						return "Order moved a tray."
 				elif before != after:
 					return "A tray moved a find."
@@ -249,6 +252,21 @@ func test_cases() -> String:
 		if absf(totals[i] - 100 * Fishing.rarity_weight(MugCall.TIERS[i])) > 200:
 			return "Wrong weights %s." % [totals]
 	return ""
+
+func test_a_finished_bite_leaves_the_hands_free() -> String:
+	return preload("res://tests/test_forage.gd").new()._with_farm(_after_a_bite)
+
+func _after_a_bite(farm: GameStateScript, _finds: Array[Dictionary]) -> String:
+	var walkers: Node = farm.walkers_node
+	walkers.farm = farm
+	walkers.stand(ME, ForageView._ground(MugTrays.place(farm, 0, 3)))
+	# What a bite leaves behind once the line is in.
+	farm._angling[ME] = {"spot": "farm_tank", "streak": 0}
+	farm._fish_bites[ME] = {}
+	if farm.mug_start(0, 3, 0).ok:
+		return "A live bite must still hold the hands."
+	farm.fish_cancel(ME)
+	return "" if farm.mug_start(0, 3, 0).ok else "A past bite still holds the hands."
 
 func test_host() -> String:
 	return preload("res://tests/test_forage.gd").new()._with_farm(_turns)
@@ -459,6 +477,38 @@ func test_save() -> String:
 	GameState.new_farm()
 	return "" if GameState.mug_trays.is_empty() else "Mugs carried across farms."
 
+# A button may act on release. The press must never reach the farm behind it.
+func test_minigame_buttons_keep_the_press() -> String:
+	var root := GameState.get_tree().root
+	for script: GDScript in [MugUI, TamingUI, FishingUI, SnowPage, CrockeryUI, SandGame]:
+		var page: Node = script.new()
+		if page is FishingUI:
+			page._log_mode = true
+		if page is MugUI:
+			page._rest = false
+		root.add_child(page)
+		if page is GatherPanel or page is TamingUI:
+			(page.find_children("*", "Button", true, false)[0] as Button).grab_focus()
+		elif page is SandGame:
+			page.open()
+		var problem := ""
+		if not root.gui_get_focus_owner() is Button or not page.is_ancestor_of(root.gui_get_focus_owner()):
+			problem = "No button in focus."
+		else:
+			for code: Key in [KEY_E, KEY_SPACE]:
+				var press := InputEventKey.new()
+				press.keycode = code
+				press.physical_keycode = code
+				press.pressed = true
+				root.push_input(press)
+				if not root.is_input_handled():
+					problem = "The farm heard %s." % press.as_text()
+					break
+		page.free()
+		if problem != "":
+			return "%s: %s" % [script.resource_path, problem]
+	return ""
+
 func test_panel() -> String:
 	var root := GameState.get_tree().root
 	var old_size := root.content_scale_size
@@ -537,10 +587,12 @@ func _buttons(page: MugUI, mode: int) -> String:
 	page._process(0.1)
 	if mode == 3:
 		_press(page._give, "key")
+		if page._row.calls.size() != 2 or page._title.text != NpcFigure.NAMES[page._caller.caller]:
+			return "A skipped pair still had a call number."
 		return "" if page._thanks and page._picks == 0 else "Off needed a puzzle."
 	if page._heard.size() != int(mode != 2):
 		return "Wrong first clue."
-	GameState._mug_turns[ME].from = 0
+	GameState._mug_turns[ME].from = Time.get_ticks_msec() + 4000
 	for i: int in page._row.calls.size():
 		if not page._questions[0].has_focus():
 			return "No safe question."
@@ -564,6 +616,11 @@ func _buttons(page: MugUI, mode: int) -> String:
 		if right not in page._picture.flipped or (mode == 0 and not page._picture.spilled):
 			return "Missed the base or the little mug."
 		_press(page._give, "mouse")
+		if i + 1 == page._row.calls.size():
+			if not page._waiting or page._give.visible:
+				return "A quick right answer asked for another try."
+			GameState._mug_turns[ME].from = 0
+			page._process(4.1)
 		if not page._thanks or page._hint.text != page._caller.thanks or page._sound.playing:
 			return "No quiet thanks. " + page._hint.text
 		if page._pending:

@@ -60,8 +60,8 @@ const GROUPS: Array[Dictionary] = [
 		{ "verb": "Build a block stack", "action": &"block_stack" },
 	] },
 	{ "title": "BUILDING AND STONE", "lines": [
-		{ "verb": "Dig the ground in front", "action": &"rover_dig" },
-		{ "verb": "Fill the ground in front", "action": &"rover_fill" },
+		{ "verb": "Dig with a shovel or tractor digger", "action": &"rover_dig" },
+		{ "verb": "Fill with a shovel or tractor digger", "action": &"rover_fill" },
 		{ "verb": "Place or take up a stone piece", "action": &"place_stone" },
 		{ "verb": "Leave a marker (in the caves)", "action": &"leave_marker" },
 		{ "verb": "Next stone piece", "action": &"stone_kind" },
@@ -107,7 +107,7 @@ const GROUPS: Array[Dictionary] = [
 		{ "verb": "Dip the tank (on foot beside a rover)", "action": &"dip_fuel_tank" },
 		{ "verb": "Calibrate fuel gauge (after a dip)", "action": &"calibrate_fuel_gauge" },
 		{ "verb": "Wheel service (bay), setup (on foot)", "action": &"wheel_service" },
-		{ "verb": "Buy Bram's standards 1 to 9 (press twice)", "actions": [
+		{ "verb": "Bram's standards 1 to 9: press twice while offered", "actions": [
 			&"buy_1", &"buy_2", &"buy_3", &"buy_4", &"buy_5", &"buy_6", &"buy_7", &"buy_8", &"buy_9"] },
 	] },
 	{ "title": "PHONE", "lines": [
@@ -369,8 +369,21 @@ static func pad_text(line: Dictionary) -> String:
 		return line["pad"]
 	if line.has("move"):
 		return "LS"
-	var action: StringName = line["actions"][0] if line.has("actions") else line["action"]
-	var pad: String = Controls.pad_label(action)
+	if line.has("actions"):
+		var bindings: PackedStringArray = []
+		var actions: Array = line["actions"]
+		for action: StringName in actions:
+			var button: String = Controls.pad_label(action)
+			if button == "":
+				continue
+			var number: String = String(action).rsplit("_", true, 1)[-1]
+			bindings.append("%s for %s" % [button, number])
+		if bindings.is_empty():
+			return "menu"
+		if bindings.size() < actions.size():
+			bindings.append("menu for the rest")
+		return ", ".join(bindings)
+	var pad: String = Controls.pad_label(line["action"])
 	return pad if pad != "" else "menu"
 
 
@@ -390,10 +403,10 @@ func _refresh() -> void:
 		for entry: Dictionary in group["lines"]:
 			_rows.add_child(_line(entry["verb"], key_text(entry), pad_text(entry), TEXT, 18))
 			if entry.get("action") == &"walk_run" and group.title == "ON FOOT":
-				_rows.add_child(_line("Board or scooter: pick it on the toolbar, then use it", "7, 8 or 9 / wheel", "RS left or right", TEXT, 18))
+				_rows.add_child(_line("Pick a board or scooter, then use it", FarmToolbar.ride_hint(), "RS left or right", TEXT, 18))
 			# The toolbar shares the bay numbers. It has no separate binding to change.
 			if entry.get("action") == &"interact" and group.title == "DRIVING":
-				_rows.add_child(_line("Pick a farm tool (or click its slot)", "1 to 6 / wheel", "RS left or right", TEXT, 18))
+				_rows.add_child(_line("Pick a farm tool (or click its slot)", FarmToolbar.pick_hint(1, 6), "RS left or right", TEXT, 18))
 				_rows.add_child(_line("Use the tool when there is no prompt", key_text(entry), pad_text(entry), TEXT, 18))
 	var terms_title: Label = _cell(TERMS_TITLE, TEAL, 20)
 	terms_title.custom_minimum_size.y = ROW_H

@@ -8,6 +8,7 @@ const ME: String = "player_1"
 const GUEST: String = "player_2"
 const QUEST_RECIPE: String = "thin_air_broth"
 const HIGH_XP: int = 50000000
+const Cook: GDScript = preload("res://tests/helpers/cook.gd")
 
 
 func _state() -> GameStateScript:
@@ -133,7 +134,7 @@ func test_experiment_discovers_a_recipe_then_it_can_be_cooked() -> String:
 	_crops(gs, "lensberry", 2)
 	_crops(gs, "bubble_pods", 1)
 	var xp_before: int = gs.skill_xp("cooking")
-	var out: Dictionary = gs.experiment_dish(["lensberry", "bubble_pods", "lensberry"], ME)
+	var out: Dictionary = Cook.experiment(gs, ["lensberry", "bubble_pods", "lensberry"], ME)
 	var problem := ""
 	if str(out.get("result", "")) != "discovered":
 		problem = "Expected a discovery, got %s." % [out]
@@ -159,7 +160,7 @@ func test_experiment_failure_wastes_ingredients_names_a_silly_dish_and_pays_xp()
 	_crops(gs, "dust_turnip", 1)
 	_crops(gs, "lensberry", 1)
 	var xp_before: int = gs.skill_xp("cooking")
-	var out: Dictionary = gs.experiment_dish(["dust_turnip", "lensberry"], ME)
+	var out: Dictionary = Cook.experiment(gs, ["dust_turnip", "lensberry"], ME)
 	var problem := ""
 	if str(out.get("result", "")) != "failed":
 		problem = "Expected a failure, got %s." % [out]
@@ -178,11 +179,11 @@ func test_experiment_failure_wastes_ingredients_names_a_silly_dish_and_pays_xp()
 func test_experiment_refuses_what_you_do_not_hold_and_known_recipes_cost_nothing() -> String:
 	var gs: GameStateScript = _state()
 	var problem := ""
-	if str(gs.experiment_dish(["lensberry"], ME).get("result", "")) != "refused":
+	if str(Cook.experiment(gs, ["lensberry"], ME).get("result", "")) != "refused":
 		problem = "Experimenting with nothing in hand should be refused."
 	else:
 		_crops(gs, "biscuit_reed", 2)
-		var out: Dictionary = gs.experiment_dish(["biscuit_reed", "biscuit_reed"], ME)
+		var out: Dictionary = Cook.experiment(gs, ["biscuit_reed", "biscuit_reed"], ME)
 		if str(out.get("result", "")) != "known" or _crop_count(gs, "biscuit_reed") != 2:
 			problem = "A known recipe should say so and take nothing, got %s." % [out]
 	gs.free()
@@ -194,7 +195,7 @@ func test_experiment_refuses_non_ingredients_and_the_fish_tag_and_takes_nothing(
 	_crops(gs, "biscuit_reed", 2)
 	var problem := ""
 	for bad: Array in [["no_such_thing"], ["fish_any"], ["biscuit_reed", "fish_any"], ["biscuit_reed", "weird id"]]:
-		var out: Dictionary = gs.experiment_dish(bad, ME)
+		var out: Dictionary = Cook.experiment(gs, bad, ME)
 		if str(out.get("result", "")) != "refused" or bool(out.get("ok", true)):
 			problem = "%s should be refused, got %s." % [bad, out]
 			break
@@ -214,8 +215,8 @@ func test_experiment_on_a_recipe_you_may_not_make_refuses_and_takes_nothing() ->
 	_crops(gs, "biscuit_reed", 1)
 	var problem := ""
 	var before: int = gs.harvest_bin.size()
-	var under: Dictionary = gs.experiment_dish(["lensberry", "lensberry", "bubble_pods"], ME)
-	var card: Dictionary = gs.experiment_dish(["bubble_pods", "bubble_pods", "bubble_pods", "dust_turnip", "biscuit_reed"], ME)
+	var under: Dictionary = Cook.experiment(gs, ["lensberry", "lensberry", "bubble_pods"], ME)
+	var card: Dictionary = Cook.experiment(gs, ["bubble_pods", "bubble_pods", "bubble_pods", "dust_turnip", "biscuit_reed"], ME)
 	if str(under.get("result", "")) != "refused" or not str(under["text"]).contains("level"):
 		problem = "An under-level experiment recipe should refuse with a level hint: %s." % [under]
 	elif str(card.get("result", "")) != "refused":
@@ -224,7 +225,7 @@ func test_experiment_on_a_recipe_you_may_not_make_refuses_and_takes_nothing() ->
 		problem = "A refused experiment took ingredients or gave a dish."
 	else:
 		gs.player_skill_xp = { ME: { "cooking": HIGH_XP } }
-		var card_high: Dictionary = gs.experiment_dish(["bubble_pods", "bubble_pods", "bubble_pods", "dust_turnip", "biscuit_reed"], ME)
+		var card_high: Dictionary = Cook.experiment(gs, ["bubble_pods", "bubble_pods", "bubble_pods", "dust_turnip", "biscuit_reed"], ME)
 		if str(card_high.get("result", "")) != "refused" or not str(card_high["text"]).contains("card") or gs.harvest_bin.size() != before:
 			problem = "A card recipe at level should still need the card: %s." % [card_high]
 	gs.free()
@@ -257,6 +258,54 @@ func test_fish_are_taken_by_the_id_fishing_listed_and_a_failed_take_gives_no_dis
 			problem = "A failed fish take must refuse with nothing used: %s." % [out]
 		gs.free()
 	Cooking.fishing_override = null
+	return problem
+
+
+func test_any_fish_takes_the_cheapest_and_never_the_held_old_one() -> String:
+	var bags: Dictionary = GameState.fish_bags.duplicate(true)
+	var downstream: Dictionary = GameState.downstream_state.duplicate(true)
+	var me: String = GameState.local_player_id
+	var saved_hook: Script = Cooking.fishing_override
+	Cooking.fishing_override = null
+	GameState.fish_bags = {me: {"silt_sturgeon": [[190.0, 80.0, 10, 1]], "tilapia": [[20.0, 0.5, 1, 2]]}}
+	var problem := ""
+	var picks: Dictionary = Cooking.plan(GameState, me, {"ingredients": {"fish_any": 1}})
+	if picks != {"fish_tilapia": 1}:
+		problem = "The cheap fish should be cooked first, got %s." % [picks]
+	GameState.downstream_state.marks = ["old_one"]
+	GameState.downstream_state.old_one = {"player": me, "fish": "f2"}
+	if problem == "" and (Cooking.fish_ingredients(me) != ["fish_silt_sturgeon"] or Cooking.take_fish(me, "fish_tilapia")):
+		problem = "The fish waiting on Rick must not be cooked: %s." % [Cooking.fish_ingredients(me)]
+	Cooking.fishing_override = saved_hook
+	GameState.fish_bags = bags
+	GameState.downstream_state = downstream
+	return problem
+
+
+func test_crops_owed_to_lin_are_not_cooked_and_the_reason_is_told() -> String:
+	var gs: GameStateScript = _state()
+	gs.harvest_bin.append({ "crop_id": "biscuit_reed", "in_spec": true, "advance": 12 })
+	var r: Dictionary = { "ingredients": { "biscuit_reed": 1 } }
+	var problem := ""
+	if Cooking.have(gs, ME, "biscuit_reed") != 0 or not Cooking.shortage(gs, ME, r).contains("Lin"):
+		problem = "An owed crop must not count, and the reason must name Lin."
+	var out: Dictionary = Cook.experiment(gs, ["biscuit_reed"], ME)
+	if problem == "" and (not str(out.get("text", "")).contains("Lin") or gs.harvest_bin.size() != 1):
+		problem = "The pot must refuse an owed crop and say why: %s." % [out]
+	_crops(gs, "biscuit_reed", 1)
+	if problem == "" and (not Cooking.consume(gs, ME, { "biscuit_reed": 1 }) or gs.harvest_bin.size() != 1 or int(gs.harvest_bin[0].get("advance", 0)) != 12):
+		problem = "The paid-for crop is cooked and the owed one stays."
+	gs.free()
+	return problem
+
+
+func test_the_pot_is_only_for_a_cook_at_the_stove() -> String:
+	var gs: GameStateScript = _state()
+	_crops(gs, "lensberry", 1)
+	gs.player_places = { ME: [ZonePresence.FARM, 0] }
+	var out: Dictionary = gs.experiment_dish(["lensberry"], ME)
+	var problem := "" if not bool(out.get("ok", true)) and gs.harvest_bin.size() == 1 else "A cook away from the dome spent a crop: %s." % [out]
+	gs.free()
 	return problem
 
 
@@ -462,7 +511,7 @@ func test_experiment_refusal_points_to_the_quest() -> String:
 	gs.walk_collectibles = { "aquifer_moss": 1 }
 	_crops(gs, "bubble_pods", 2)
 	_crops(gs, "dust_turnip", 1)
-	var out: Dictionary = gs.experiment_dish(["aquifer_moss", "bubble_pods", "bubble_pods", "dust_turnip"], ME)
+	var out: Dictionary = Cook.experiment(gs, ["aquifer_moss", "bubble_pods", "bubble_pods", "dust_turnip"], ME)
 	var reason: String = str(out.get("text", "")).to_lower()
 	var problem := ""
 	if str(out.get("result", "")) != "refused" or not reason.contains("quest") or reason.contains("card"):
@@ -718,6 +767,7 @@ func test_crawl_cache_recipe_rewards_teach_every_present_player() -> String:
 	gs.player_skill_xp["player_3"] = { "cooking": HIGH_XP }
 	var saved_players: Array[String] = CoopSession.players
 	CoopSession.players = [GUEST]
+	var before: int = gs.phone_count
 	gs._grant_walk_reward({ "recipes": ["turnip_bake"], "items": { ColonyRuin.RECIPE_CARD: 1 } }, GUEST)
 	CoopSession.players = saved_players
 	var problem := ""
@@ -725,6 +775,8 @@ func test_crawl_cache_recipe_rewards_teach_every_present_player() -> String:
 		if not Cooking.is_known(gs, pid, "turnip_bake") or not Cooking.is_known(gs, pid, "colony_stew"):
 			problem = "Both cache reward forms should teach %s." % pid
 			break
+	if gs.phone_count != before + 2:
+		problem = "Each of the two shared cards should post just once."
 	if problem == "" and gs.recipes_known.has("player_3"):
 		problem = "The cache taught a player who was absent."
 	gs.free()
@@ -784,3 +836,72 @@ func test_kitchen_friend_list_keeps_a_pad_focus_and_back_closes_only_the_list() 
 	GameState.player_places = held[2]
 	GameState.dishes_held = held[3]
 	return problem
+
+
+func test_open_kitchen_tracks_company_ingredients_and_meal_time() -> String:
+	var held: Array = [CoopSession.players, GameState.local_player_id, GameState.player_places,
+		GameState.dishes_held, GameState.harvest_bin, MealBuffs._active]
+	CoopSession.players = [ME, GUEST]
+	GameState.local_player_id = ME
+	GameState.player_places = {ME: [ZonePresence.DOME, 0]}
+	GameState.dishes_held = {ME: {"reed_porridge": 1}}
+	for id: String in Cooking.recipe_ids().slice(0, 20):
+		GameState.dishes_held[ME][id] = 1
+	GameState.harvest_bin = []
+	MealBuffs._active = {}
+	MealBuffs.apply_dish(ME, "reed_porridge")
+	var ui := CookingUI.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(ui)
+	ui.open()
+	var problems: Array[String] = []
+	if not ui._buff_line(Cooking.recipe("turnip_soup")).ends_with("150 s"):
+		problems.append("A half minute was rounded away.")
+	if not ui._active.visible or not ui._active.text.contains("Active:"):
+		problems.append("No meal time shown.")
+	# Half a second short of 60: exactly 60 can round up to 61 when no millisecond passes before the page reads it.
+	MealBuffs._active[ME][MealBuffs.STAMINA].expires = MealBuffs.now_s() + 59.5
+	ui._process(1.0)
+	if not ui._active.text.contains("60 s left"):
+		problems.append("The clock on the meal did not move.")
+	MealBuffs._active[ME][MealBuffs.STAMINA].expires -= 60.0
+	ui._process(1.0)
+	if ui._active.visible:
+		problems.append("An expired meal still shows.")
+	if not ui._short.get("reed_porridge", false):
+		problems.append("Porridge was ready with an empty bin.")
+	# Leave focus on the last GIVE button, then scroll up to read the first rows.
+	ui._pick_friend(Cooking.displayable_dishes(GameState, ME)[-1].id)
+	for frame: int in 3:
+		await ui.get_tree().process_frame
+	ui._scroll.scroll_vertical = 40
+	_crops(GameState, "biscuit_reed", 2)
+	GameState.crops_changed.emit()
+	for frame: int in 3:
+		await ui.get_tree().process_frame
+	if ui._scroll.scroll_vertical != 40:
+		problems.append("A harvest moved the kitchen list.")
+	if ui._short.get("reed_porridge", true):
+		problems.append("The new harvest did not enable porridge.")
+	if ui._body.find_child("Friends", true, false) != null:
+		problems.append("A plate could leave the dome.")
+	ui._scroll.scroll_vertical = 40
+	GameState.player_places[GUEST] = [ZonePresence.DOME, 0]
+	ui._process(0.1)
+	for frame: int in 3:
+		await ui.get_tree().process_frame
+	if ui._scroll.scroll_vertical != 40:
+		problems.append("A friend's arrival moved the kitchen list.")
+	if ui._body.find_child("Friends", true, false) == null:
+		problems.append("The new arrival cannot take a plate.")
+	GameState.player_places.erase(GUEST)
+	ui._process(0.1)
+	if ui._body.find_child("Friends", true, false) != null:
+		problems.append("The guest left but can still take a plate.")
+	ui.free()
+	CoopSession.players = held[0]
+	GameState.local_player_id = held[1]
+	GameState.player_places = held[2]
+	GameState.dishes_held = held[3]
+	GameState.harvest_bin = held[4]
+	MealBuffs._active = held[5]
+	return " ".join(problems)

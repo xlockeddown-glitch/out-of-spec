@@ -90,7 +90,7 @@ func _count(told: Array, player_id: String, step: String) -> int:
 
 
 func _recall_lines(gs: GameStateScript) -> int:
-	return gs.phone_log.filter(func(line: String) -> bool: return line.contains("Recall in")).size()
+	return gs.phone_log.filter(func(line: String) -> bool: return line.contains("Recall at")).size()
 
 
 # --- The host's side -------------------------------------------------------------------
@@ -496,6 +496,33 @@ func test_the_guest_screen_leaves_the_zone_only_if_it_is_in_one() -> String:
 	return ""
 
 
+func test_the_guest_screen_leaves_the_mine_crawl_on_rescue() -> String:
+	var session := _Session.new()
+	var gs: GameStateScript = _state()
+	var scenes: Node = ScenesScript.new()
+	scenes.start(session, gs)
+	scenes.scene_at = func() -> String: return WalkAreaScene.SCENE_PATH
+	var opened: Array[bool] = []
+	scenes.go_to_farm = func() -> void: opened.append(ZoneDepth.arrive_pending)
+	var phone: Array[String] = []
+	gs.phone_message.connect(func(line: String) -> void: phone.append(line))
+	var held: Array = [WalkAreaScene.area_id, ZoneDepth.arrive_pending, ZoneDepth.arrive_from]
+	for room: String in [MineCrawl.ID, ColonyRuin.ID]:
+		WalkAreaScene.area_id = room
+		ZoneDepth.arrive_pending = true
+		ZoneDepth.arrive_from = room
+		session.recalled.emit(TunnelRecall.WARN)
+		session.recalled.emit(TunnelRecall.RESCUE)
+	var kept: bool = ZoneDepth.arrive_pending and ZoneDepth.arrive_from == ColonyRuin.ID
+	WalkAreaScene.area_id = held[0]
+	ZoneDepth.arrive_pending = held[1]
+	ZoneDepth.arrive_from = held[2]
+	scenes.free()
+	session.free()
+	gs.free()
+	return "" if kept and phone == [TunnelRecall.text("warn_text")] and opened == [false] else "Only the mine hatch should give way to a rescue."
+
+
 func test_the_zone_scenes_are_told_from_the_rest() -> String:
 	var problems: Array[String] = []
 	if not ZonePresence.in_zone(SceneSwitcher.TUNNELS_SCENE):
@@ -696,6 +723,21 @@ func test_leaving_the_zone_while_a_friend_is_still_on_the_way_keeps_the_field_ro
 	return "" if reason == "" and kept else "The rover stays for one still on the trip (%s)" % reason
 
 
+func test_leaving_the_zone_with_no_id_is_the_local_player_leaving() -> String:
+	var gs: GameStateScript = _state()
+	var me: String = gs.local_player_id
+	gs.rover_zone = ZONE
+	gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, gs.TUNNEL_EXIT)
+	gs.player_places[me] = [ZONE, 0]
+	gs._in_transit[me] = true
+	gs._trip_players[me] = true
+	var reason: String = gs.leave_zone()
+	var out: bool = gs.place_of(me) == ZonePresence.DOME and not gs._in_transit.has(me) and not gs._trip_players.has(me)
+	var seen: String = "%s at %s, in transit %s, on the trip %s" % [reason, gs.player_places, gs._in_transit, gs._trip_players]
+	gs.free()
+	return "" if reason == "" and out else "No id means the local player (%s)" % seen
+
+
 func test_a_warning_waits_for_a_swap_in_progress() -> String:
 	var session: _Session = _Session.new()
 	var gs: GameStateScript = _state()
@@ -710,7 +752,7 @@ func test_a_warning_waits_for_a_swap_in_progress() -> String:
 	var early: int = phone.size()
 	here[0] = SceneSwitcher.TUNNELS_SCENE
 	SceneSwitcher._busy = false
-	SceneSwitcher.scene_swapped.emit(SceneSwitcher.TUNNELS_SCENE)
+	SceneSwitcher.swap_finished.emit()
 	var shown: bool = phone == [TunnelRecall.text("warn_text")]
 	scenes.free()
 	session.free()

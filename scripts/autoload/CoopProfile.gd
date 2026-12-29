@@ -68,6 +68,8 @@ var sync: Node
 ## Made when there is no file, and kept in case none can be written.
 var _key: String = ""
 var _failed: bool = false
+## As for farm saves, check the bytes after close. Only tests set another.
+var read_back: Callable = FileAccess.get_file_as_bytes
 
 
 func _ready() -> void:
@@ -389,7 +391,11 @@ func _write(data: Dictionary) -> void:
 	if path == "":
 		return
 	var temp: String = path + ".tmp"
-	var file: FileAccess = FileAccess.open(temp, FileAccess.WRITE)
+	# The profile we just read may itself be the only copy left in .tmp.
+	var ready_to_write: bool = true
+	if not FileAccess.file_exists(path) and FileAccess.file_exists(temp) and not _parse(FileAccess.get_file_as_bytes(temp)).is_empty():
+		ready_to_write = DirAccess.rename_absolute(temp, path) == OK
+	var file: FileAccess = FileAccess.open(temp, FileAccess.WRITE) if ready_to_write else null
 	var done: bool = file != null
 	if done:
 		var record: Dictionary = {}
@@ -401,13 +407,15 @@ func _write(data: Dictionary) -> void:
 		var text: String = JSON.stringify(all, "\t")
 		# A file too big to read back is not written over one that can be. A
 		# fitted record is never that big (MAX_FILE_BYTES).
-		done = text.to_utf8_buffer().size() <= MAX_FILE_BYTES
+		var bytes: PackedByteArray = text.to_utf8_buffer()
+		done = bytes.size() <= MAX_FILE_BYTES
 		if not done:
-			push_warning("CoopProfile: %s not written: %d bytes is over %d." % [path, text.to_utf8_buffer().size(), MAX_FILE_BYTES])
+			push_warning("CoopProfile: %s not written: %d bytes is over %d." % [path, bytes.size(), MAX_FILE_BYTES])
 		if done:
-			file.store_string(text)
+			file.store_buffer(bytes)
 			done = file.get_error() == OK
 		file.close()
+		done = done and read_back.call(temp) == bytes
 	# The new file is complete before it replaces the old one.
 	done = done and DirAccess.rename_absolute(temp, path) == OK
 	if not done and not _failed:

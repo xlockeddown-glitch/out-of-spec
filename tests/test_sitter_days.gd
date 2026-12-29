@@ -120,12 +120,32 @@ func test_a_booking_slept_past_is_pruned() -> String:
 	return "" if kept and gone else "Booked days are pruned once past (%s, %s)." % [kept, gone]
 
 
+func _guest_quote(gs: GameStateScript) -> String:
+	var local: String = GameState.local_player_id
+	var booking: Dictionary = GameState.lab_sitter
+	var held: Dictionary = GameState.one_use_held
+	GameState.local_player_id = GUEST
+	GameState.lab_sitter = gs.lab_sitter
+	GameState.one_use_held = gs.one_use_held
+	var ui := FastTravelUI.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(ui)
+	ui.open()
+	var quote: String = ui._sitter_label.text
+	ui.free()
+	GameState.local_player_id = local
+	GameState.lab_sitter = booking
+	GameState.one_use_held = held
+	return quote
+
+
 func test_cancel_refunds_only_future_paid_days_once() -> String:
 	var gs: GameStateScript = _state(500)
 	var problems: Array[String] = []
 	if gs.cancel_lab_sitter(GameClock.get_day_index()) != LabSitter.text("cancel_nothing"):
 		problems.append("Cancelling nothing must say so.")
 	gs.book_lab_sitter(4, 3)
+	if not _guest_quote(gs).ends_with("Cancel to get back the cost of days that have not started."):
+		problems.append("A guest should see which days are refundable.")
 	if gs.credits != 380 or gs.cancel_lab_sitter(GameClock.get_day_index()) != "" or gs.credits != 500 or not gs.lab_sitter.is_empty():
 		problems.append("Cancelling before she starts refunds all 3 days: %d, %s" % [gs.credits, gs.lab_sitter])
 	if gs.cancel_lab_sitter(GameClock.get_day_index()) == "" or gs.credits != 500:
@@ -136,7 +156,7 @@ func test_cancel_refunds_only_future_paid_days_once() -> String:
 		problems.append("A cancel for the wrong day is refused and refunds nothing: %d" % gs.credits)
 	if gs.cancel_lab_sitter(GameClock.get_day_index()) != "" or gs.credits != 460:
 		problems.append("After day 4 started, days 5 and 6 are refunded: %d" % gs.credits)
-	if _lines(gs, "cancelled for days 5-6") != 1:
+	if _lines(gs, "canceled for days 5-6") != 1:
 		problems.append("The cancel line names only the cancelled days 5-6: %s" % [gs.phone_log])
 	if gs.lab_sitter.get("days", 0) != 1 or gs.lab_sitter.get("day", 0) != 4:
 		problems.append("The booking is cut to the day worked: %s" % [gs.lab_sitter])
@@ -169,6 +189,20 @@ func test_the_reward_day_is_free_never_refunded_and_never_stacks() -> String:
 	gs.give_one_use(GameStateScript.ONE_USE_SITTER, GameStateScript.FARM_HOLDER)
 	if gs.book_lab_sitter(4, 1) != "" or gs.credits != 10 or gs.lab_sitter.get("paid", -1) != 0:
 		problems.append("The reward books one free day: %d, %s" % [gs.credits, gs.lab_sitter])
+	if not _guest_quote(gs).ends_with("Canceling loses the free day. You cannot use it again."):
+		problems.append("The second player missed the cost of canceling.")
+	if gs.cancel_lab_sitter(GameClock.get_day_index(), GUEST) != "" or not _guest_quote(gs).contains("40 CR"):
+		problems.append("Canceling should leave a full-price quote.")
+	var saved: Dictionary = gs.farm_to_dict().duplicate(true)
+	var copy: GameStateScript = GameStateScript.new()
+	copy.build_registry()
+	var issue: String = copy.farm_from_dict(saved)
+	var left: int = copy.one_use_count(GameStateScript.ONE_USE_SITTER)
+	copy.free()
+	if issue != "" or left != 0:
+		problems.append("Reloading restored a spent day.")
+	gs.give_one_use(GameStateScript.ONE_USE_SITTER, GameStateScript.FARM_HOLDER)
+	gs.book_lab_sitter(4, 1)
 	gs.give_one_use(GameStateScript.ONE_USE_SITTER, GameStateScript.FARM_HOLDER)
 	if gs.book_lab_sitter(4, 1) == "" or gs.one_use_count(GameStateScript.ONE_USE_SITTER) != 1:
 		problems.append("A reward must not stack onto a booked day.")

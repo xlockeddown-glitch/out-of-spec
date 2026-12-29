@@ -199,6 +199,22 @@ func _in_screen() -> bool:
 	return focused != null and _screen.is_ancestor_of(focused)
 
 
+func test_arrows_in_a_note_leave_the_cross_alone() -> String:
+	return await _run(func() -> void:
+		_at(3)
+		_open()
+		_screen._start_marking()
+		var start: Vector2 = _screen._cross
+		PlaytestNotes._open()
+		Input.action_press(&"ui_right")
+		_screen._process(PingUI.HOLD_S + 0.1)
+		Input.action_release(&"ui_right")
+		PlaytestNotes._close(false)
+		PlaytestNotes._closing = false
+		if _screen._cross != start or _screen._held != 0.0:
+			_problems.append("An arrow in the note moved the cross or started its repeat."))
+
+
 func test_all_of_it_by_keyboard_and_pad() -> String:
 	return await _run(_solving)
 

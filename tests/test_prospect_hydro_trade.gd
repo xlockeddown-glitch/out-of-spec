@@ -66,6 +66,29 @@ func test_trays_grow_over_days_and_harvest_gives_items_and_xp() -> String:
 	return "\n".join(problems)
 
 
+func test_a_new_picker_can_clear_a_guests_melons_but_only_the_planter_trains() -> String:
+	var farm := _farm()
+	farm.credits = 100
+	var xp: int = farm.xp_for_level(86)
+	var guest: String = farm.let_in_guest("grower", {"hydroponics": xp}, [ME])
+	var problems: Array[String] = []
+	if HydroRules.plant(farm, 0, "hydro_melon", guest, 1) != "" or HydroRules.harvest(farm, 0, ME, 10) != "":
+		problems.append("The host could not pick a guest's melon.")
+	if farm.skill_xp("hydroponics", guest) != xp + _xp("hydro_harvest_melon"):
+		problems.append("The planter missed the harvest XP.")
+	if HydroRules.plant(farm, 0, "hydro_melon", guest, 11) != "":
+		problems.append("The guest could not plant a second melon.")
+	farm._forget_a_guest([ME])
+	if HydroRules.harvest(farm, 0, ME, 20) != "" or not HydroRules.tray(farm, 0).is_empty():
+		problems.append("The host could not clear the forgotten guest's tray.")
+	if farm.player_skill_xp.has(guest) or farm.skill_xp("hydroponics", ME) != 0:
+		problems.append("Harvesting trained the picker or brought back a forgotten guest.")
+	if farm.walk_collectibles.get("hydro_melon") != 12 or HydroRules.plant(farm, 0, "hydro_greens", ME, 21) != "":
+		problems.append("The farm should keep both harvests and have room for greens.")
+	farm.free()
+	return "\n".join(problems)
+
+
 func test_tending_cuts_growth_once_per_treatment_and_at_most_two_days() -> String:
 	var farm := _farm()
 	var problems: Array[String] = []
@@ -317,8 +340,8 @@ func test_host_commands_refuse_bad_input_and_leave_the_farm_alone() -> String:
 	farm.credits = 50
 	var snapshot: Dictionary = { "trays": farm.hydro_trays.duplicate(true), "log": farm.trade_log.duplicate(true), "credits": farm.credits }
 	var bad: Array = [
-		[&"hydro_plant", ["zero", "hydro_greens"]], [&"hydro_plant", [0, 5]], [&"hydro_plant", [9, "hydro_greens"]],
-		[&"hydro_plant", [-1, "hydro_greens"]], [&"hydro_plant", [0, "no_such_crop"]], [&"hydro_tend", [0, "check_ph"]],
+		[&"hydro_plant", ["zero", "hydro_greens", 0]], [&"hydro_plant", [0, 5, 0]], [&"hydro_plant", [9, "hydro_greens", 0]],
+		[&"hydro_plant", [-1, "hydro_greens", 0]], [&"hydro_plant", [0, "no_such_crop", 0]], [&"hydro_tend", [0, "check_ph"]],
 		[&"hydro_harvest", [0]], [&"hydro_harvest", ["zero"]], [&"trade_buy", ["buy_stone", 0]], [&"trade_buy", ["buy_stone", -4]],
 		[&"trade_sell", ["sell_greens", 100000]], [&"trade_sell", ["sell_greens", "many"]], [&"trade_sell", ["no_line", 1]],
 		[&"trade_buy", ["sell_greens", 1]], [&"trade_barter", ["sell_greens", 1]], [&"trade_sell", ["sell_greens"]],
@@ -331,12 +354,12 @@ func test_host_commands_refuse_bad_input_and_leave_the_farm_alone() -> String:
 	if farm.hydro_trays != snapshot.trays or farm.trade_log != snapshot.log or farm.credits != snapshot.credits or not farm.walk_collectibles.is_empty():
 		problems.append("A refused command changed the farm.")
 	farm.player_places.erase(ME)
-	if str(FarmCommands.execute(ME, &"hydro_plant", [0, "hydro_greens"])) != "Use the hydroponic trays in the dome.":
+	if str(FarmCommands.execute(ME, &"hydro_plant", [0, "hydro_greens", 0])) != "Use the hydroponic trays in the dome.":
 		problems.append("Trays should need the dome.")
 	if str(FarmCommands.execute(ME, &"trade_buy", ["buy_stone", 1])) != "Use the trader in the dome.":
 		problems.append("The trader should need the dome.")
 	farm.player_places[ME] = [ZonePresence.DOME, 0]
-	if str(FarmCommands.execute(ME, &"hydro_plant", [0, "hydro_greens"])) != "" or farm.credits != 46 or HydroRules.tray(farm, 0).is_empty():
+	if str(FarmCommands.execute(ME, &"hydro_plant", [0, "hydro_greens", 0])) != "" or farm.credits != 46 or HydroRules.tray(farm, 0).is_empty():
 		problems.append("A good plant command in the dome should work.")
 	var was_guest: bool = FarmCommands.guest
 	FarmCommands.guest = true
@@ -817,9 +840,51 @@ func test_a_guest_player_earns_xp_and_trade_cap_on_their_own_id() -> String:
 	if int((farm.trade_log.get(other, {}) as Dictionary).get("sell_greens", 0)) != 1 or farm.trade_log.has(ME):
 		problems.append("The daily cap should be counted on the guest.")
 	farm.credits = 20
-	reply = FarmCommands.execute(other, &"hydro_plant", [0, "hydro_greens"])
+	reply = FarmCommands.execute(other, &"hydro_plant", [0, "hydro_greens", 0])
 	if str(reply) != "" or str(HydroRules.tray(farm, 0).get("player", "")) != other:
 		problems.append("The guest's planting should be the guest's own.")
 	FarmCommands.state = previous
 	farm.free()
 	return "\n".join(problems)
+
+
+func test_open_tray_and_trader_follow_dawn_and_stock() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var elapsed: float = GameClock.elapsed_days
+	var trays: Dictionary = GameState.hydro_trays
+	var goods := GameState.walk_collectibles
+	var problems: Array[String] = []
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(5, 12)
+	GameState.hydro_trays = {"0": {"crop": "hydro_melon", "planted_day": 1, "ready_day": 6, "player": "player_2", "tends": ""}}
+	var tray := HydroTrayUI.new()
+	tree.root.add_child(tray)
+	tray.open()
+	if not tray._harvest.disabled:
+		problems.append("Harvest was ready a day early.")
+	GameClock.elapsed_days += 1.0
+	tray._process(0.1)
+	if tray._harvest.disabled or not tray._status.text.contains("is ready"):
+		problems.append("The guest's melon should be ready to pick at dawn.")
+	tray.free()
+	GameState.walk_collectibles = {}
+	var trader := TraderUI.new()
+	tree.root.add_child(trader)
+	for i: int in trader._lines.item_count:
+		if trader._lines.get_item_metadata(i).id == "sell_greens":
+			trader._lines.select(i)
+	trader.open()
+	if not trader._held.text.begins_with("0 "):
+		problems.append("The trader started with greens.")
+	GameState.walk_collectibles["hydro_greens"] = 3
+	GameState.hydro_changed.emit()
+	if not trader._held.text.begins_with("3 "):
+		problems.append("The trader missed a harvest.")
+	GameState.walk_collectibles["hydro_greens"] = 1
+	GameState.cooking_changed.emit()
+	if not trader._held.text.begins_with("1 "):
+		problems.append("The trader missed the change from the kitchen.")
+	trader.free()
+	GameState.hydro_trays = trays
+	GameState.walk_collectibles = goods
+	GameClock.elapsed_days = elapsed
+	return " ".join(problems)

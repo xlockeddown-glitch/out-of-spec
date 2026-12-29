@@ -9,6 +9,22 @@ var _syncs: Array[Node] = []
 var _events: Array = []
 
 
+class RejectedSend extends "res://scripts/autoload/CoopSession.gd":
+	var requests := 0
+	var reject_first := false
+
+	func _send(to: int, message: Array) -> bool:
+		if message[0] == FARM_WANTED:
+			requests += 1
+			if reject_first and requests == 1:
+				return false
+		return super(to, message)
+
+
+func _new_session() -> Node:
+	return RejectedSend.new()
+
+
 # --- One farm, two guests: one takes whole farms, the other parts -------------------
 
 ## What `farm` emits, in order, with what the signals carry.
@@ -133,6 +149,8 @@ func _changes(host: Node) -> Dictionary:
 			host.pitch_book[host.HOST_PLAYER_ID] = PackedInt32Array([0, 1, 3])
 			host.pitch_runs[host.HOST_PLAYER_ID] = {"number": 4},
 		"a rover's tank": func() -> void: host.rover_fuel["rover_1"] = 3.5,
+		"two egg catchers": func() -> void:
+			host.egg_runs = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 2] } },
 		"two lost mugs": func() -> void:
 			host.mug_trays = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 3] } },
 		"two knock-knock stones": func() -> void:
@@ -175,6 +193,34 @@ func _of(part: PackedByteArray, log: String) -> Variant:
 	return data["grown"].get(log, data["fields"].get(log))
 
 
+class CountingFarm extends "res://scripts/autoload/GameState.gd":
+	var shortened: Array[int] = []
+
+	func _shorten_audit(report: Dictionary) -> void:
+		shortened.append(report["day"])
+		super(report)
+
+
+func test_appending_an_audit_shortens_only_the_one_aging_out() -> String:
+	var farm := CountingFarm.new()
+	farm._set_up_farm(909)
+	for day: int in range(1, 11):
+		farm.audit_log.append({"day": day, "passed": true, "lines": [], "interlocks": [], "tire_check": {}})
+	# Older saves can still arrive with every report whole.
+	farm.shorten_old_audits()
+	var problem: String = ""
+	if farm.shortened.size() != 8 or farm.audit_log[0] != {"day": 1, "passed": true}:
+		problem = "Loading must still shorten all old reports."
+	farm.shortened.clear()
+	farm._run_audit(11)
+	if farm.shortened != [9] or farm.audit_log[8] != {"day": 9, "passed": true}:
+		problem = "Appending day 11 shortened %s." % [farm.shortened]
+	if not farm.audit_log[-2].has("lines") or not farm.audit_log[-1].has("lines"):
+		problem = "The two newest reports need their lines."
+	farm.free()
+	return problem
+
+
 func test_a_log_sends_its_new_rows_alone_unless_an_old_one_changed() -> String:
 	var helper: RefCounted = FarmTests.new()
 	return helper._as_guest(func(host: Node, _guest: Node, _bytes: PackedByteArray) -> String:
@@ -196,6 +242,107 @@ func test_a_log_sends_its_new_rows_alone_unless_an_old_one_changed() -> String:
 			return "A log that changed further back must go whole"
 		var data: Dictionary = bytes_to_var(none.slice(FarmSync.SUM_BYTES))
 		return "" if data["fields"].is_empty() and data["grown"].is_empty() else "A farm that did not change sends nothing: %s" % [data["fields"].keys()])
+
+
+func test_synchronous_send_borrows_large_fields_without_changing_the_farm() -> String:
+	return FarmTests.new()._as_guest(func(host: Node, _guest: Node, _bytes: PackedByteArray) -> String:
+		var expected := FarmSync.snapshot(host)
+		var borrowed := FarmSync.snapshot(host, true)
+		var copies: int = 0
+		for field: String in ["plantings", "structures", "walk_areas", "tilled_cells", "dug"]:
+			if not is_same(borrowed[field], host.get(field)):
+				copies += 1
+		if copies != 0 or borrowed != expected or is_same(borrowed.npc_rounds, host.npc_rounds):
+			return "The send made %d extra copies or changed the snapshot." % copies
+		return "" if FarmSync.snapshot(host) == expected else "The send changed the live farm.")
+
+
+func test_unchanged_logs_reuse_their_marks_between_commands() -> String:
+	return _play_together(func(host: Node, guest: Node, sync: Node, _other: Node) -> String:
+		var who: String = guest.commands.state.local_player_id
+		var first: Dictionary = sync._sent[who].marks
+		var rebuilt: int = 0
+		for i: int in 3:
+			host.commands.state.credits += 1
+			sync.send_farm(who)
+			for field: String in FarmSync.GROWS:
+				if not is_same(first[field], sync._sent[who].marks[field]):
+					rebuilt += 1
+		if rebuilt != 0:
+			return "Unchanged logs were hashed %d more times." % rebuilt
+		FarmCommands.guest = false
+		host.commands.state.calibrate(GameStateScript.HYGROMETER_ID)
+		FarmCommands.guest = true
+		sync.send_farm(who)
+		var marks: Dictionary = sync._sent[who].marks
+		if marks.cal_log == first.cal_log or not is_same(marks.job_log, first.job_log):
+			return "Only the calibration log should need a new mark."
+		return "" if _until(func() -> bool: return guest.commands.state.cal_log == host.commands.state.cal_log) else "The new row did not arrive.")
+
+
+func test_waiting_standards_send_their_new_due_day_only_when_it_changes() -> String:
+	return _play_together(func(host: Node, guest: Node, sync: Node, _other: Node) -> String:
+		var farm: Node = host.commands.state
+		var same: Callable = func() -> bool: return guest.commands.state.certificates == farm.certificates
+		farm._hold_waiting_standards()
+		sync.send_farm()
+		if not _until(same):
+			return "The guest must start with today's due days."
+		var due: int = farm.certificates[farm.MASS_SET_ID].due_day
+		GameClock.elapsed_days += 1.0
+		farm._hold_waiting_standards()
+		sync.send_farm()
+		if farm.certificates[farm.MASS_SET_ID].due_day != due + 1:
+			return "The waiting mass set's due day must move on."
+		if not _until(same):
+			return "The guest must get the new due days without a new certificate."
+		var mark: Array = farm._sync_log_marks.certificate_log
+		farm._hold_waiting_standards()
+		sync.send_farm()
+		return "" if is_same(mark, farm._sync_log_marks.certificate_log) else "The same day rebuilt the certificate mark.")
+
+
+func test_a_recall_reaches_a_guest_who_already_has_the_calibration() -> String:
+	return _play_together(func(host: Node, guest: Node, sync: Node, _other: Node) -> String:
+		var farm: Node = host.commands.state
+		FarmCommands.guest = false
+		farm.hygrometer.error = 0.0  # A pass the recall will overturn.
+		var record: Dictionary = farm.calibrate(GameStateScript.HYGROMETER_ID)
+		FarmCommands.guest = true
+		if not record.get("traceable", false):
+			return "Need a traceable calibration."
+		sync.send_farm()
+		if not _until(func() -> bool: return guest.commands.state.cal_log == farm.cal_log):
+			return "The calibration did not arrive."
+		if farm.recall(record.standard_id, 1000.0, 0).size() != 1:
+			return "The recall must flag the old row."
+		sync.send_farm()
+		return "" if _until(func() -> bool: return guest.commands.state.cal_log == farm.cal_log) else "The recall did not arrive.")
+
+
+func test_an_unrelated_part_leaves_structures_and_old_certificates_alone() -> String:
+	return FarmTests.new()._as_guest(func(host: Node, guest: Node, bytes: PackedByteArray) -> String:
+		if FarmSync.join(bytes, guest) != "" or guest.certificate_log.is_empty():
+			return "Need a farm with certificates."
+		var fence := {"kind": "fence", "rot": 0}
+		guest.structures[Vector2i.ZERO] = fence
+		var pieces: Dictionary = guest.showpieces
+		# This old row would fail if visited. The same fault in a new row must be caught.
+		guest.certificate_log[0].gold_border = 1
+		var had := FarmSync.marks_of(FarmSync.snapshot(host))
+		host.credits += 1
+		var taken := FarmSync.snapshot(host)
+		var now := FarmSync.marks_of(taken)
+		var part := FarmSync.part(taken, now, had, [], host)
+		if FarmSync.update_part(part, guest) != "" or guest.credits != host.credits:
+			return "An old certificate was read again."
+		var copies := int(not is_same(guest.structures[Vector2i.ZERO], fence)) + int(not is_same(guest.showpieces, pieces))
+		if copies != 0:
+			return "An unrelated part made %d extra structure or showpiece copies." % copies
+		host.certificate_log.append(guest.certificate_log[0].duplicate())
+		taken = FarmSync.snapshot(host)
+		part = FarmSync.part(taken, FarmSync.marks_of(taken), now, [], host)
+		return "" if FarmSync.update_part(part, guest) == FarmSync.LACKS else "A bad new certificate passed.")
 
 
 ## A secret's value would be found by its name. No part may hold one, changed or not.
@@ -358,6 +505,28 @@ func test_a_lost_part_brings_the_whole_farm() -> String:
 		if not _until(func() -> bool: return guest.commands.state.credits == 556) or _came(guest, "farm").size() != 1:
 			return "Parts must go on after it"
 		return _same(host, guest) if _events.is_empty() else "Got %s" % [_events])
+
+
+func test_a_rejected_whole_farm_request_is_retried_until_the_farm_arrives() -> String:
+	return _play_together(func(host: Node, guest: Node, host_sync: Node, guest_sync: Node) -> String:
+		guest.reject_first = true
+		host.commands.state.credits = 555
+		host_sync._sent["player_2"].number += 1
+		host_sync.send_farm()
+		if not _until(func() -> bool: return guest.requests == 1):
+			return "The gap did not trigger a request."
+		var now := Time.get_ticks_msec()
+		guest_sync.tick(now)
+		if guest.requests != 1:
+			return "The guest asked again at once."
+		guest_sync.tick(now + 10000)
+		if not _until(func() -> bool: return not host_sync._sent["player_2"].has("marks")):
+			return "The guest never asked again."
+		host_sync.send_farm()
+		if not _until(func() -> bool: return guest.commands.state.credits == 555):
+			return "The missing farm never came."
+		guest_sync.tick(now + 20000)
+		return "" if guest.requests == 2 else "Requests continued after the whole farm arrived.")
 
 
 func test_a_part_twice_or_late_changes_nothing() -> String:

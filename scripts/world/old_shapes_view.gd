@@ -95,6 +95,6 @@ func target() -> Dictionary:
 		if OldShapes.near(GameState, who, left[slot]):
 			var level := GameState.skill_level("archaeology", who)
 			var band := OldShapes.layer(GameState.world_seed, day, slot, level, false, rare_rate)
-			var quick: bool = band < 3 and level >= OldShapes.MASTER[band]
+			var quick: bool = band < 3 and level >= OldShapes.MASTER[band] and MinigameSettings.mode() != MinigameSettings.Mode.OFF
 			return {"shape": slot, "at": patches[slot].position, "action": &"interact", "mastered": quick, "verb": OldShapes.VERBS[band] + (" (hold to play)" if quick else "")}
 	return {}

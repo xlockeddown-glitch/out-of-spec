@@ -218,9 +218,33 @@ static func _place_trail(roll: int, ground: FarmBorders.Taken, finds: Array[Dict
 
 static func next_track(farm: Node, finds: Array[Dictionary], taken: Array[String]) -> String:
 	for find: Dictionary in finds:
-		if find.id in TRAIL and find.id not in taken and not farm.forage_covered(find.at):
+		if find.id not in TRAIL or find.id in taken or farm.forage_covered(find.at):
+			continue
+		if find.kind != "print" or _can_reach_print(farm, find.at):
 			return find.id
 	return ""
+
+
+## A fence can leave the print's own cell clear. Check the farm's open routes,
+## including places close enough to pick it up from the other side.
+static func _can_reach_print(farm: Node, at: Vector2) -> bool:
+	if farm.structures.is_empty() and farm.stone_pieces.is_empty():
+		return true
+	var paths := SurveyNails.walking_paths(farm)
+	if Terrain.cell_at(at) in paths:
+		return true
+	var low := Terrain.cell_at(at - Vector2.ONE * REACH_M)
+	var high := Terrain.cell_at(at + Vector2.ONE * REACH_M)
+	var inset := Vector2.ONE * Walker.RADIUS_M
+	for z: int in range(low.y, high.y + 1):
+		for x: int in range(low.x, high.x + 1):
+			var cell := Vector2i(x, z)
+			if cell in paths:
+				var corner := Vector2(cell) * Terrain.CELL_M
+				var nearest := at.clamp(corner + inset, corner + Vector2.ONE * Terrain.CELL_M - inset)
+				if nearest.distance_to(at) <= REACH_M:
+					return true
+	return false
 
 
 ## Odd coordinates put the entire piece inside one terrain cell, even on a slope.

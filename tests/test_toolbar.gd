@@ -87,8 +87,15 @@ func test_each_tool_knows_when_it_can_work() -> String:
 	var sensor: String = GameState.STEERING_ID
 	var ok: bool = FarmTools.problem(Tool.SEEDS, cell, true, sensor) != ""
 	GameState.tilled_cells[cell] = true
+	var who: String = GameState.local_player_id
+	var out: Dictionary = CoopWalkers.out.duplicate()
+	CoopWalkers.out.erase(who)
+	ok = ok and FarmTools.problem(Tool.SHOVEL, cell, true, sensor) != ""
+	# The shovel works on foot, so stand there.
+	CoopWalkers.out[who] = [0.0, 0.0, 0.0, 0.0, 0.0]
 	for tool: Tool in FarmTools.NAMES:
 		ok = ok and FarmTools.problem(tool, cell, true, sensor) == ""
+	CoopWalkers.out.assign(out)
 	for tool: Tool in [Tool.CHECK, Tool.STACK, Tool.SURVEY]:
 		ok = ok and FarmTools.problem(tool, cell, false, sensor) != ""
 	GameState.plantings[cell] = {}
@@ -204,6 +211,35 @@ func _key(code: Key) -> InputEventKey:
 	return key
 
 
+func test_rebound_bay_numbers_leave_the_toolbar_and_its_hints() -> String:
+	var bindings := preload("res://tests/test_key_bindings.gd").new()
+	return await bindings._safely(func() -> String:
+		var bar := bindings._add(FarmToolbar.new()) as FarmToolbar
+		bar.sync(true)
+		var world := Rect2(0, 0, 960, 720)
+		bar.present(world, "", {})
+		if FarmToolbar._slot_number(Tool.PROBE) != "2" or not GameSettings.bus().keys_changed.is_connected(bar.queue_redraw):
+			return "The probe should show 2 and follow changes to the keys."
+		var changed: Array[String] = []
+		GameSettings.bus().keys_changed.connect(func() -> void: changed.append(FarmToolbar._slot_number(Tool.PROBE)), CONNECT_ONE_SHOT)
+		bindings._give(&"buy_2", _key(KEY_DELETE))
+		bindings._give(&"buy_8", _key(KEY_INSERT))
+		if changed != [""] or FarmToolbar._slot_number(Tool.SCOOTER) != "" \
+				or FarmToolbar._slot_number(Tool.SEEDS) != "3" or FarmToolbar._slot_number(Tool.TRAIL) != "10":
+			return "Only the rebound digits should disappear from the slots."
+		if bar.switch(_key(KEY_2), world, false) or not bar.switch(_key(KEY_3), world, false):
+			return "Only the unchanged digit should still pick a tool."
+		var menu := bindings._add(ActionsMenuUI.new(ActionsMenuUI.farm_actions())) as ActionsMenuUI
+		if not menu._hint.text.contains("1 3 4 5 6 or wheel"):
+			return "The Actions hint still offers 2: " + menu._hint.text
+		var guide := bindings._add(ControlsGuideUI.new()) as ControlsGuideUI
+		guide.open()
+		for cell: Dictionary in guide._cells:
+			if (cell["keys"] as Label).text == FarmToolbar.ride_hint():
+				return ""
+		return "The board and scooter hint should match the toolbar.")
+
+
 func test_key_click_wheel_and_each_players_stick() -> String:
 	var bar := FarmToolbar.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(bar)
@@ -260,6 +296,8 @@ func test_main_button_and_shortcuts_on_the_farm() -> String:
 		GameState.tilled_cells.clear()
 		GameState.plantings.clear()
 		farm._show_tools({})
+		if Tool.SHOVEL in bar.tools.slots or bar.tools.pick(Tool.SHOVEL):
+			return "The tractor kept the shovel."
 		var calls: Array[StringName] = []
 		var remote: Callable = FarmCommands.remote
 		var mode: int = MinigameSettings.mode()
@@ -315,6 +353,48 @@ func test_main_button_and_shortcuts_on_the_farm() -> String:
 		FarmCommands.remote = remote
 		MinigameSettings.set_mode(mode)
 		return "" if ok else "Wrong tool or shortcut on the farm. Host received %s." % [calls])
+
+
+func test_space_to_harvest_cannot_buy_a_seed_in_the_next_cell() -> String:
+	var fixture := preload("res://tests/test_earn_tractor.gd").new()
+	return fixture._on_the_farm(GameState.TRACTOR_JOB_DONE, func(farm: Node) -> String:
+		CoopWalkers.out.clear()
+		var rover: RoverController = farm._rover
+		var grid: FarmGrid = rover.soil_grid
+		var ripe := Vector3i.ZERO
+		var empty := Vector3i.RIGHT
+		GameState.credits = 100
+		GameState.till(ripe)
+		GameState.till(empty)
+		if GameState.plant_crop(ripe) != "" or grid.get_cell_item(empty) != FarmGrid.Tile.SOIL_TILLED:
+			return "Need a crop beside empty tilled soil."
+		GameState.plantings[ripe].days_grown = 100
+		var credits := GameState.credits
+		var refusals: Array[String] = []
+		rover.till_rejected.connect(func(why: String) -> void: refusals.append(why))
+		for before_tick: bool in [false, true]:
+			rover.global_position = grid.to_global(grid.map_to_local(ripe))
+			rover._input(_key(KEY_SPACE))
+			if before_tick:
+				rover.global_position = grid.to_global(grid.map_to_local(empty))
+			rover._sample_local_input(0.0)
+			rover.global_position = grid.to_global(grid.map_to_local(empty))
+			rover._uplink_clock += 1.0 + rover.get_current_lag()
+			rover._deliver_uplink()
+			if GameState.credits != credits or GameState.plantings.has(empty) or not GameState.is_crop_ready(ripe):
+				return "Space on the crop planted or harvested across a cell boundary."
+		if refusals.size() != 2:
+			return "Each moved harvest press should be refused."
+		# Two presses on the same crop must not replant after the first one lands.
+		rover.global_position = grid.to_global(grid.map_to_local(ripe))
+		rover._input(_key(KEY_SPACE))
+		rover._input(_key(KEY_SPACE))
+		rover._sample_local_input(0.0)
+		rover._uplink_clock += 1.0 + rover.get_current_lag()
+		rover._deliver_uplink()
+		if GameState.plantings.has(ripe) or GameState.credits != credits or refusals.size() != 3:
+			return "The crop should be harvested once without buying another seed."
+		return "")
 
 
 func test_pad_talks_to_bram_with_probe_picked() -> String:
@@ -398,6 +478,8 @@ func test_switching_is_refused_behind_a_screen_while_typing_and_with_a_held_stic
 		problems.append("a held key repeated")
 	var changed: Dictionary = KeyBindings._changes[KeyBindings.Kind.KEY]
 	changed[ActionsMenuUI.BUY_ACTIONS[2]] = true
+	if FarmToolbar.pick_hint(1, 6) != "1 2 4 5 6 / wheel":
+		problems.append("the guide kept the inactive digit")
 	if bar.switch(_key(KEY_3), world, false) or not bar.switch(_key(KEY_2), world, false):
 		problems.append("a rebound buy key still picked a slot")
 	changed.erase(ActionsMenuUI.BUY_ACTIONS[2])

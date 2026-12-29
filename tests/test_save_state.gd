@@ -81,6 +81,8 @@ func test_every_variable_is_saved_or_named_as_not() -> String:
 		problems.append("Old farms need clear snow.")
 	if "old_shapes" not in gs.SAVED_LATER or gs.farm_to_dict().get("old_shapes") != {}:
 		problems.append("Old farms need an empty sand bed.")
+	if "egg_runs" not in gs.SAVED_LATER or gs.farm_to_dict().get("egg_runs") != {}:
+		return "Missing empty egg runs."
 	if "mug_trays" not in gs.SAVED_LATER or gs.farm_to_dict().get("mug_trays") != {}:
 		problems.append("Old farms start with no mugs returned.")
 	if "knock_stones" not in gs.SAVED_LATER or gs.farm_to_dict().get("knock_stones") != {}:
@@ -178,6 +180,27 @@ func test_round_trip_is_exact_and_play_continues_the_same() -> String:
 	return problem
 
 
+class CountCopies extends "res://scripts/autoload/GameState.gd":
+	var copied: Array[String] = []
+
+	func _copy_saved(field: String) -> Variant:
+		copied.append(field)
+		return super(field)
+
+
+func test_daily_maps_are_pruned_without_copying_first() -> String:
+	var gs := CountCopies.new()
+	gs.finds_taken["old"] = {"day": -1}
+	gs.finds_taken["new"] = {"day": GameClock.get_day_index()}
+	var saved := gs.farm_to_dict()
+	var copied := gs.copied
+	gs.free()
+	for field: String in ["finds_taken", "pools_drained", "valves_shut", "packs_wet", "rooms_shored", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked"]:
+		if not saved.has(field) or copied.count(field) != 0:
+			return "Only the pruned copy of %s should be made." % field
+	return "" if copied.count("plantings") == 1 and saved.finds_taken.keys() == ["new"] else "Keep today's finds and one copy of the crops."
+
+
 func test_saved_data_is_a_copy() -> String:
 	var gs: GameStateScript = _make_state()
 	gs.tilled_cells[Vector3i(1, 0, 1)] = true
@@ -248,6 +271,36 @@ func _with_live(body: Callable) -> String:
 	_clean_files()
 	var back: String = SaveGame.restore(held)
 	return problem if problem != "" else back
+
+
+class CountReads extends "res://scripts/autoload/SaveGame.gd":
+	var checks: int = 0
+
+	func data_problem(data: Dictionary) -> String:
+		checks += 1
+		return super(data)
+
+
+func test_continue_checks_the_file_once() -> String:
+	return _with_live(func() -> String:
+		GameState.credits = 876
+		var problem := SaveGame.write(PATH)
+		if problem != "":
+			return problem
+		GameState.credits = 123
+		var reader := CountReads.new()
+		reader.user_args = PackedStringArray()
+		problem = reader.continue_farm(PATH)
+		var checks := reader.checks
+		reader.farm_open = false
+		if problem == "" and GameState.credits == 876 and DirAccess.rename_absolute(PATH, PATH + ".tmp") == OK:
+			GameState.credits = 123
+			problem = reader.continue_farm(PATH)
+		var recovered := reader.checks - checks
+		reader.free()
+		if problem != "" or GameState.credits != 876:
+			return "Continue did not restore the checked farm. " + problem
+		return "" if checks == 1 and recovered == 1 else "Continue made %d checks normally and %d after recovery." % [checks, recovered])
 
 
 func test_file_round_trip_and_backup() -> String:
@@ -360,6 +413,17 @@ func _menu_check() -> String:
 	var found: Dictionary = SaveGame.check(PATH)
 	if not found.has("data") or not found.has("problem") or found["data"]["farm"]["credits"] != 5:
 		return "The backup must be offered, with the problem."
+	var menu: Control = preload("res://scripts/ui/title_menu.gd").new()
+	var previous: String = SaveGame.open_path
+	SaveGame.open_path = PATH
+	menu._check_save()
+	SaveGame.open_path = previous
+	var summary: Dictionary = menu._save
+	menu.free()
+	if summary != {"day": SaveGame.day_of(found["data"]), "problem": found["problem"]}:
+		return "The title must keep just the backup day and warning."
+	if not preload("res://scripts/ui/title_menu.gd").note_for(summary).contains("Continue"):
+		return "The title lost its backup warning."
 	DirAccess.remove_absolute(PATH + ".bak")
 	found = SaveGame.check(PATH)
 	if found.has("data") or not found.has("problem"):
@@ -374,6 +438,34 @@ func _damage(path: String) -> void:
 	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
 	file.store_string("damaged")
 	file.close()
+
+
+func test_another_short_write_keeps_the_recovered_morning() -> String:
+	return _with_live(func() -> String:
+		for credits: int in [10, 20]:
+			GameState.credits = credits
+			if SaveGame.write(PATH) != "":
+				return "Could not set up the two mornings."
+		var newest: PackedByteArray = FileAccess.get_file_as_bytes(PATH)
+		var backup: PackedByteArray = FileAccess.get_file_as_bytes(PATH + ".bak")
+		if DirAccess.rename_absolute(PATH, PATH + ".tmp") != OK:
+			return "Could not leave the newest morning between renames."
+		if not SaveGame.check(PATH).has("data") or FileAccess.file_exists(PATH):
+			return "Looking at the shelf must leave the files alone."
+		GameState.credits = 0
+		var opened: bool = SaveGame.continue_farm(PATH) == "" and GameState.credits == 20
+		var promoted: bool = FileAccess.file_exists(PATH) and FileAccess.get_file_as_bytes(PATH) == newest
+		var held: Callable = SaveGame.read_back
+		SaveGame.read_back = func(path: String) -> PackedByteArray:
+			_damage(path)
+			return FileAccess.get_file_as_bytes(path)
+		GameState.credits = 30
+		var refused: bool = SaveGame.write(PATH) != ""
+		SaveGame.read_back = held
+		SaveGame.farm_open = false
+		if not opened or not promoted or not refused or FileAccess.get_file_as_bytes(PATH + ".bak") != backup:
+			return "Continue must protect the recovered morning and leave its backup alone."
+		return "" if SaveGame.read(PATH) == "" and GameState.credits == 20 else "The recovered morning must still load.")
 
 
 func test_interrupted_and_damaged_saves_fall_back() -> String:

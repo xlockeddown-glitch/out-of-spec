@@ -128,6 +128,39 @@ func test_reach_cover_and_one_payment() -> String:
 		return "")
 
 
+func test_a_well_pad_covers_finds_and_moves_knock_stones() -> String:
+	return _with_farm(func(farm: State, today: Array[Dictionary]) -> String:
+		var find: Dictionary = today.front()
+		var at: Vector2 = find.at
+		var cell0 := Terrain.cell_at(at) - Vector2i.ONE
+		var redraws: Array[String] = []
+		farm.forage_changed.connect(func() -> void: redraws.append("forage"))
+		farm.old_shapes_changed.connect(func() -> void: redraws.append("sand"))
+		farm.well_state = {"stage": "set", "cell0": [cell0.x, cell0.y]}
+		farm.well_changed.emit()
+		if "forage" not in redraws or "sand" not in redraws:
+			return "Putting up a rig must refresh today's visible finds."
+		redraws.clear()
+		farm.well_state.stage = "bolted"
+		farm.well_changed.emit()
+		if not redraws.is_empty():
+			return "Bolting down the same pad should not redraw the finds."
+		_stand(farm, at)
+		if OldShapes.open(farm, at) or farm.take_forage(find.id, 3, HOST) == "":
+			return "The rig should cover sand and forage on its pad."
+		farm.well_state = WellRig.clean()
+		var stone := KnockStones.place(farm, 0, 3)
+		if not stone.is_finite():
+			return "Need a stone to build over."
+		cell0 = Terrain.cell_at(stone) - Vector2i.ONE
+		farm.well_state = {"stage": "set", "cell0": [cell0.x, cell0.y]}
+		var moved := KnockStones.place(farm, 0, 3)
+		if moved.is_finite() and WellRig.on_pad(farm.well_state, Terrain.cell_at(moved)):
+			return "A knock stone stayed on the well pad."
+		return ""
+	)
+
+
 func test_frost_waits_for_dusk() -> String:
 	return _with_farm(func(farm: State, today: Array[Dictionary]) -> String:
 		var flower: Dictionary = ZoneDepth.find_in({"finds": today}, "salt_0")
@@ -201,6 +234,50 @@ func test_scavenging_training_matches_the_finds() -> String:
 const World: GDScript = preload("res://tests/test_claim_world.gd")
 
 
+func test_odd_find_follows_the_ground_and_the_game_setting() -> String:
+	var world: World = World.new()
+	var saved := world._saved()
+	var mode := MinigameSettings.mode()
+	GameState.local_player_id = HOST
+	GameState.forage_taken = {}
+	GameState.stone = 0
+	var find: Dictionary = {}
+	for day: int in range(1, 500):
+		if not ForageBar.lucky(GameState.world_seed, day, "stone_0"):
+			continue
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 12)
+		var stone := ZoneDepth.find_in(Forage.current(GameState.world_seed), "stone_0")
+		var dug := GameState.dug.duplicate()
+		dug[Terrain.cell_at(stone.at)] = 1
+		if not GameState.forage_covered(stone.at) and Terrain.height(stone.at, dug) < ForageView._ground(stone.at).y:
+			find = stone
+			break
+	if find.is_empty():
+		world._put_back(saved)
+		return "No odd stone on diggable ground."
+	var view := ForageView.new()
+	GameState.get_tree().root.add_child(view)
+	CoopWalkers.stand(HOST, ForageView._ground(find.at))
+	MinigameSettings.set_mode(MinigameSettings.Mode.STANDARD)
+	var problem := ""
+	if not view._hints.has(find.id) or "quick game" not in view.target().get("verb", ""):
+		problem = "No game at the odd find."
+	else:
+		MinigameSettings.set_mode(MinigameSettings.Mode.OFF)
+		if "game" in view.target().verb:
+			problem = "Games off still offered a game."
+		var hint: MeshInstance3D = view._hints[find.id]
+		var before := hint.position.y
+		GameState.dug[Terrain.cell_at(find.at)] = 1
+		view.refresh()
+		if hint.position.y >= before or not is_equal_approx(hint.position.y, ForageView._ground(find.at).y + 1.45):
+			problem = "The stars stayed above the old ground."
+	view.free()
+	MinigameSettings.set_mode(mode)
+	world._put_back(saved)
+	return problem
+
+
 func test_real_e_and_the_farm_camera() -> String:
 	var world: World = World.new()
 	var saved: Dictionary = world._saved()
@@ -208,12 +285,51 @@ func test_real_e_and_the_farm_camera() -> String:
 	GameClock.paused = true
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 12.0)
 	GameState.forage_taken = {}
+	GameState.old_shapes = {}
+	GameState.well_state = WellRig.clean()
+	GameState.well_changed.emit()
 	var farm: Node = await world._open_farm()
 	var problem: String = await _at_farm(world, farm, farm._forage)
+	if problem == "":
+		problem = await _guest_well_pad(world, farm, farm._forage, farm._sand)
 	world._end_farm(farm)
 	world._put_back(saved)
 	GameClock.paused = paused
 	return problem
+
+
+## The host set up and bolted the rig between updates. Try each kind of find at the pad center.
+func _guest_well_pad(world: World, farm: Node, view: ForageView, sand: OldShapesView) -> String:
+	if not sand.left.has(0) or not sand.patches[0].visible:
+		return "Need a visible sand patch to build over."
+	var find: Dictionary = view.left.front()
+	for at: Vector2 in [find.at, sand.left[0]]:
+		await world._stand(at)
+		var drawn := _drawn(view)
+		var before: Dictionary = farm.verb_target()
+		if not before.has("forage" if at == find.at else "shape"):
+			return "No find prompt before the rig at %s: %s." % [at, before]
+		var rig: Dictionary = preload("res://tests/test_well_site.gd")._state("bolted")
+		var cell0 := Terrain.cell_at(at) - Vector2i.ONE
+		rig.cell0 = [cell0.x, cell0.y]
+		rig.site = [at.x, at.y]
+		var fields := {"well_state": rig, "barrel_state": {}}
+		var update := FarmSync.part(fields, FarmSync.marks_of(fields), {})
+		FarmCommands.guest = true
+		var problem := FarmSync.update_part(update)
+		var after: Dictionary = farm.verb_target()
+		FarmCommands.guest = false
+		if problem != "":
+			return "Could not sync the bolted rig: " + problem
+		if at == find.at and (view.left.has(find) or _drawn(view) != drawn - 1):
+			return "The guest still sees forage under the rig."
+		if at != find.at and (sand.left.has(0) or sand.patches[0].visible):
+			return "The guest still sees sand under the rig."
+		if after.get("well") != "rig" or after.get("action") != &"interact":
+			return "The rig should have E at %s, got %s." % [at, after]
+		GameState.well_state = WellRig.clean()
+		GameState.well_changed.emit()
+	return ""
 
 
 func _at_farm(world: World, farm: Node, view: ForageView) -> String:
@@ -340,27 +456,67 @@ func _beside_others(world: World, farm: Node, find: Dictionary) -> String:
 	return why
 
 
-## With a full pack a find on its own still shows its prompt and E gives the no-room line; it gives
-## way as soon as a person wants E.
+## A full stack leaves the prompt free for another find or a person.
 func _full_pack(world: World, farm: Node, view: ForageView, me: Vector2, figure: Node3D, home: Vector3, shown: bool) -> String:
 	var saved: Dictionary = GameState.walk_collectibles.duplicate()
 	await world._stand(me)
 	_packet(view, me + Vector2.RIGHT)
 	GameState.walk_collectibles.seed_stock = WalkAreaState.COUNT_MAX
 	var why: String = ""
-	var message: String = ""
-	if not farm.verb_target().has("forage"):
-		why = "A full pack hid a lone find's prompt."
-	else:
-		message = await view.pick_up(farm.verb_target())
-		if message == "" or GameState.walk_collectibles.seed_stock != WalkAreaState.COUNT_MAX:
-			why = "A full pack gave no room line or overflowed."
+	view.left.append({"at": me + Vector2.RIGHT * 2, "id": "list_0", "kind": "list"})
+	if view.target().get("forage", {}).get("kind") != "list":
+		why = "A full stack hid the next usable find."
+	GameState.walk_collectibles.seed_stock -= 1
+	if view.target().get("forage", {}).get("kind") != "packet":
+		why = "Making room while standing still left the farther prompt."
+	GameState.walk_collectibles.seed_stock += 1
+	_packet(view, me + Vector2.RIGHT)
+	if farm.verb_target().get("forage") != view.left[0]:
+		why = "A lone full stack lost its no-room prompt."
+	view.left.append({"at": me + Vector2.RIGHT * 2, "id": "packet_1", "kind": "packet"})
+	view._last_at = Vector2.INF
+	if view.target().get("forage") != view.left[0]:
+		why = "The farther full stack took the prompt."
 	figure.visible = true
 	figure.global_position = Vector3(me.x + 1.6, home.y, me.y)
 	if why == "" and farm.verb_target().get("npc", "") != "bram":
 		why = "A full pack kept a find in front of a person."
 	figure.global_position = home
 	figure.visible = shown
+	# Keep the packet closer than either choice. Hide the bay's own look prompt.
+	var packet: Dictionary = view.left[0].duplicate()
+	var cart_at: Vector3 = farm._walkers._own.global_position + Vector3.RIGHT * 1.6
+	var carts := GameState.carts.duplicate()
+	GameState.carts[HOST] = {"at": Transform3D(Basis.IDENTITY, cart_at), "used": 0.0}
+	if not farm._farm_target().has("no_room") or farm.verb_target().get("cart") != HOST:
+		why = "A full stack hid the cart."
+	world._tree().root.push_input(world._press(KEY_F))
+	if not CoopWalkers.driving.has(HOST) or not view.left.has(packet) or packet.id in GameState.forage_taken_today():
+		why = "F should board the cart and leave the full packet on the ground."
+	CoopWalkers.park_cart(HOST)
+	GameState.carts = carts
+	await world._stand(me)
+	var bay: BramBay = farm._bram_bay
+	var parked := bay.global_position
+	var visible := bay.visible
+	bay.hide()
+	bay.global_position = cart_at
+	if not farm._farm_target().has("no_room") or farm.verb_target().get("sheet") != farm._stall:
+		why = "A full stack hid Bram's stall."
+	world._tree().root.push_input(world._press(KEY_E))
+	if not farm._stall.visible or not view.left.has(packet) or packet.id in GameState.forage_taken_today():
+		why = "E should open Bram's stall and leave the full packet on the ground."
+	farm._stall.close()
+	bay.global_position = parked
+	bay.visible = visible
+	if not farm._sand.left.has(0):
+		why = "Need a sand patch beside a full stack."
+	else:
+		var sand: Vector2 = farm._sand.left[0]
+		await world._stand(sand)
+		_packet(view, sand)
+		if not farm.verb_target().has("shape"):
+			why = "A full stack hid the sand patch."
 	GameState.walk_collectibles = saved
 	_packet(view, me + Vector2.RIGHT)
 	return why

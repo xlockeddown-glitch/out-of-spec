@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Pace := preload("res://tests/helpers/room_pace.gd")
 const D := preload("res://scripts/world/deep_lockers.gd")
 var yard := preload("res://tests/test_maybe_yard.gd").new()
 
@@ -84,14 +85,10 @@ func test_light_mesh_and_opening_time() -> String:
 		var lights: Array[Node] = scene._root.find_children("*", "Light3D", true, false)
 		var shadows: int = lights.filter(func(light: Light3D) -> bool: return light.shadow_enabled).size()
 		scene.free()
-		var cave: int = 1 << 60
-		var store: int = cave
-		for i: int in 5:
-			cave = mini(cave, yard._load_us(SingingCave.ID))
-			store = mini(store, yard._load_us(D.ID))
-		var result: String = "Deep Lockers: %d triangles, %d lights, %d shadows, %d us vs cave %d us" % [faces, lights.size(), shadows, store, cave]
+		var slow: String = Pace.problem(D.ID, yard._load_us)
+		var result: String = "Deep Lockers: %d triangles, %d lights, %d shadows.%s" % [faces, lights.size(), shadows, slow]
 		print(result)
-		return "" if faces <= 60000 and lights.size() == 4 and shadows == 1 and store <= cave + 4000 else result)
+		return "" if faces <= 60000 and lights.size() == 4 and shadows == 1 and slow == "" else result)
 
 
 ## Three taps in every eight seconds, each with its puff of dust; with reduced

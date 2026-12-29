@@ -102,6 +102,58 @@ func test_covered_prints_stay_passed_without_pay() -> String:
 		return "")
 
 
+func _ring(farm: GameStateScript, at: Vector2, kind: String) -> void:
+	var cell := Terrain.cell_at(at)
+	for x: int in range(-2, 3):
+		for z: int in range(-2, 3):
+			if maxi(absi(x), absi(z)) == 2:
+				farm.structures[cell + Vector2i(x, z)] = {"kind": kind, "rot": 0}
+
+
+func test_a_ring_of_paths_leaves_the_print_open() -> String:
+	return Ground.new()._with_farm(func(farm: GameStateScript, finds: Array[Dictionary]) -> String:
+		var first: Vector2 = ZoneDepth.find_in({"finds": finds}, "print_0").at
+		_ring(farm, first, "path")
+		if Forage.next_track(farm, finds, []) != "print_0":
+			return "The path ring hid the first print."
+		Ground.new()._stand(farm, first)
+		return farm.take_forage("print_0", 3, HOST))
+
+
+func test_only_stone_walls_close_off_a_print() -> String:
+	return Ground.new()._with_farm(func(farm: GameStateScript, finds: Array[Dictionary]) -> String:
+		var cell := Terrain.cell_at(ZoneDepth.find_in({"finds": finds}, "print_0").at)
+		for kind: int in [StonePieces.PAD, StonePieces.CHANNEL, StonePieces.WALL]:
+			for x: int in range(-2, 3):
+				for z: int in range(-2, 3):
+					if maxi(absi(x), absi(z)) == 2:
+						farm.stone_pieces[cell + Vector2i(x, z)] = kind
+			var open: bool = Forage.next_track(farm, finds, []) == "print_0"
+			if open == (kind == StonePieces.WALL):
+				return "Stone piece %d: the first print is %s." % [kind, "open" if open else "shut"]
+		farm.stone_pieces.clear()
+		for x: int in range(-2, 3):
+			for z: int in range(-2, 3):
+				if maxi(absi(x), absi(z)) == 2:
+					farm.dug[cell + Vector2i(x, z)] = 1
+		# Any building makes the farm check its routes.
+		farm.structures[cell + Vector2i(6, 6)] = {"kind": "path", "rot": 0}
+		return "" if Forage.next_track(farm, finds, []) == "print_0" else "A trench hid the first print.")
+
+
+func test_a_fenced_in_print_does_not_stop_the_trail() -> String:
+	return Ground.new()._with_farm(func(farm: GameStateScript, finds: Array[Dictionary]) -> String:
+		var first: Vector2 = ZoneDepth.find_in({"finds": finds}, "print_0").at
+		_ring(farm, first, "fence")
+		if Forage.next_track(farm, finds, []) != "print_1":
+			return "The ring of fences stopped the trail."
+		Ground.new()._stand(farm, ZoneDepth.find_in({"finds": finds}, "print_1").at)
+		if farm.take_forage("print_1", 3, HOST) != "" or farm.skill_xp("scavenging", HOST) != 2:
+			return "Only the print we reached should pay."
+		farm.structures.clear()
+		return "" if Forage.next_track(farm, finds, farm.forage_taken_today()) == "print_2" else "The skipped print came back.")
+
+
 func test_mid_trail_book_and_new_day() -> String:
 	return Ground.new()._with_farm(func(farm: GameStateScript, finds: Array[Dictionary]) -> String:
 		var old := farm.farm_to_dict()
@@ -200,6 +252,24 @@ func _window(farm: GameStateScript, _finds: Array[Dictionary], view: ForageView)
 		farm.forage_taken = {}
 		farm.walk_collectibles.clear()
 	return ""
+
+
+func test_lifting_a_pearl_across_dawn() -> String:
+	return Ground.new()._with_farm(func(farm: GameStateScript, _finds: Array[Dictionary]) -> String:
+		farm.give_skill_xp("scavenging", farm.xp_for_level(8), HOST)
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 5.99)
+		var pearl := ZoneDepth.find_in(Forage.current(farm.world_seed), "dew_0")
+		Ground.new()._stand(farm, pearl.at)
+		var turn := farm.forage_start(pearl.id, 3, MinigameSettings.Mode.RELAXED, true, HOST)
+		if not turn.ok:
+			return "Could not start the lift."
+		GameClock.elapsed_days = 3.0
+		farm._foraging[HOST].started -= ForageBar.length_ms(turn.style, MinigameSettings.Mode.RELAXED)
+		if not farm.forage_finish(turn.ticket, 700, HOST).ok or farm.forage_taken_today() != [pearl.id]:
+			return "Dawn lost the pearl in hand."
+		if farm.take_forage("dew_1", 3, HOST) != "The ground has changed.":
+			return "A stale pickup started after dawn."
+		return "")
 
 
 func test_one_morning_across_the_turn() -> String:

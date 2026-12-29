@@ -49,11 +49,23 @@ func _state() -> GameStateScript:
 	return gs
 
 
+## Finish a successful console trip as the loaded scene does.
+func _travel(gs: GameStateScript, who: String) -> String:
+	var why := gs.fast_travel(ZONE, who)
+	if why != "":
+		return why
+	var held := CoopSession.players.duplicate()
+	CoopSession.players.assign([who])
+	why = gs.report_place(ZONE, gs.rover_depth, who)
+	CoopSession.players.assign(held)
+	return why
+
+
 ## A trip as an old save has it: the field rover under the player. Fresh trips to the Lava Tubes
 ## go on foot (slice 762), so tests of the rover's rules put the trip back to the rover way.
 ## tests/test_mines_on_foot.gd covers the walk (the exit, the last one out, the rescue's ore).
 func _by_rover(gs: GameStateScript, who: String) -> String:
-	var problem: String = gs.fast_travel(ZONE, who)
+	var problem: String = _travel(gs, who)
 	gs.trip_on_foot = false
 	gs._ore_at_entry = -1
 	gs._walkers().in_zone.erase(who)
@@ -137,7 +149,7 @@ func test_the_first_traveller_starts_a_field_rover_and_the_farm_rover_stays_home
 	var epoch: int = gs.rover_epoch
 	var problem: String = ""
 	_at(12.0, func() -> String:
-		problem = gs.fast_travel(ZONE, me)
+		problem = _travel(gs, me)
 		return "")
 	var problems: Array[String] = []
 	if problem != "":
@@ -191,12 +203,12 @@ func test_a_second_traveller_joins_the_rover_where_it_is() -> String:
 	var results: Dictionary = {}
 	var pose: Transform3D = Transform3D(Basis.IDENTITY, Vector3(-1.5, 0.05, 20.0))
 	_at(12.0, func() -> String:
-		results["first"] = gs.fast_travel(ZONE, me)
+		results["first"] = _travel(gs, me)
 		return "")
 	gs.rover_transforms[gs.TUNNEL_ROVER] = pose
 	var epoch: int = gs.rover_epoch
 	_at(12.0, func() -> String:
-		results["second"] = gs.fast_travel(ZONE, friend)
+		results["second"] = _travel(gs, friend)
 		return "")
 	var problems: Array[String] = []
 	if results["first"] != "" or results["second"] != "":
@@ -219,7 +231,7 @@ func test_a_rover_left_below_with_nobody_below_starts_again_at_the_hub() -> Stri
 	var epoch: int = gs.rover_epoch
 	var problem: String = ""
 	_at(12.0, func() -> String:
-		problem = gs.fast_travel(ZONE, me)
+		problem = _travel(gs, me)
 		return "")
 	if problem != "" or gs.rover_depth != 0 or gs.parked_rover_transform(gs.TUNNEL_ROVER).origin != gs.TUNNEL_START.origin:
 		problems.append("Nobody below: the rover starts at the hub (%s, depth %d)" % [problem, gs.rover_depth])
@@ -235,7 +247,7 @@ func test_a_rover_left_below_with_nobody_below_starts_again_at_the_hub() -> Stri
 	var before: int = other.rover_epoch
 	var joined: String = ""
 	_at(12.0, func() -> String:
-		joined = other.fast_travel(ZONE, you)
+		joined = _travel(other, you)
 		return "")
 	if joined != "" or other.rover_depth != 1 or other.rover_epoch != before or other.place_of(you) != ZONE:
 		problems.append("Someone in the zone: join at depth 1 without a re-park (%s)" % joined)
@@ -322,7 +334,7 @@ func test_the_mouth_is_shut_while_a_field_rover_is_there() -> String:
 	var gs: GameStateScript = _state()
 	var me: String = _in_dome(gs)
 	_at(12.0, func() -> String:
-		gs.fast_travel(ZONE, me)
+		_travel(gs, me)
 		return "")
 	gs.rover_transforms[gs.ROVER] = Transform3D(Basis.IDENTITY, gs.TUNNEL_PAD)
 	var refused: String = gs.move_rover(true)
@@ -340,7 +352,7 @@ func test_the_host_in_a_zone_by_fast_travel_is_carried_to_bed_at_two() -> String
 	var me: String = _in_dome(gs)
 	gs.credits = 200
 	_at(12.0, func() -> String:
-		gs.fast_travel(ZONE, me)
+		_travel(gs, me)
 		return "")
 	gs.recall_in_tunnels = func() -> bool: return true
 	var beds: _NoBeds = _NoBeds.new()
@@ -362,7 +374,7 @@ func test_a_guest_in_a_zone_is_rescued_at_two_and_a_guests_copy_rescues_nobody()
 	var guest: String = _in_dome(gs, "player_2")
 	gs.credits = 200
 	_at(12.0, func() -> String:
-		gs.fast_travel(ZONE, guest)
+		_travel(gs, guest)
 		return "")
 	var beds: _NoBeds = _NoBeds.new()
 	gs.recall_beds = beds
@@ -485,7 +497,7 @@ func test_nobody_re_parks_the_rover_under_a_descent_in_the_fade() -> String:
 	var epoch: int = gs.rover_epoch
 	var problem: String = ""
 	_at(12.0, func() -> String:
-		problem = gs.fast_travel(ZONE, me)
+		problem = _travel(gs, me)
 		return "")
 	var bad: bool = problem != "" or gs.rover_depth != 1 or gs.rover_epoch != epoch
 	gs.free()
@@ -518,8 +530,8 @@ func test_rescuing_the_host_leaves_the_rover_to_a_guest_on_the_trip_in_the_dome(
 	var me: String = _in_dome(gs)
 	var guest: String = _in_dome(gs, "player_2")
 	_at(12.0, func() -> String:
-		gs.fast_travel(ZONE, me)
-		gs.fast_travel(ZONE, guest)
+		_travel(gs, me)
+		_travel(gs, guest)
 		return "")
 	gs.player_places[guest] = [ZonePresence.DOME, 0]  # came up to the dome: still on the trip, not below
 	gs.recall_in_tunnels = func() -> bool: return true
@@ -705,7 +717,7 @@ func test_a_guest_s_newer_pose_beats_the_host_controller_s_older_one() -> String
 	gs.rovers_node = rovers
 	var me: String = _in_dome(gs, "player_2")
 	_at(12.0, func() -> String:
-		gs.fast_travel(ZONE, me)
+		_travel(gs, me)
 		return "")
 	# The host has just loaded: its controller is on the pad, not yet following anyone.
 	var live := _LiveRover.new()
@@ -759,31 +771,21 @@ func test_a_depth_change_and_a_re_park_keep_the_farm_rover_s_lease() -> String:
 ".join(problems))
 
 
-func test_the_airlock_records_the_player_in_the_zone_at_the_commit() -> String:
-	var me: String = GameState.local_player_id
-	var held: Variant = GameState.player_places.get(me)
-	var guest_held: bool = FarmCommands.guest
-	FarmCommands.guest = false
-	GameState.player_places[me] = [ZonePresence.DOME, 0]
-	SceneSwitcher.note_arrival(SceneSwitcher.DOME_SCENE)
+func test_console_reserves_the_rover_without_recording_a_failed_visit() -> String:
+	var gs := _state()
+	var me := _in_dome(gs)
 	var problems: Array[String] = []
-	if GameState.place_of(me) != ZonePresence.DOME:
-		problems.append("Only a zone is recorded early")
-	SceneSwitcher.note_arrival(SceneSwitcher.TUNNELS_SCENE)
-	if GameState.place_of(me) != ZONE:
-		problems.append("The host is in the zone as the swap is committed")
-	FarmCommands.guest = guest_held
-	if held == null:
-		GameState.player_places.erase(me)
-	else:
-		GameState.player_places[me] = held
-	var source: String = FileAccess.get_file_as_string("res://scripts/autoload/SceneSwitcher.gd")
-	if not "CoopScenes.report_scene(path)" in source:
-		problems.append("A guest tells the host at swap start")
-	if not "note_arrival(path)" in source.split("func swap_to")[1].split("await")[0]:
-		problems.append("It is recorded before the fade")
-	return "
-".join(problems)
+	_at(12.0, func() -> String:
+		if gs.fast_travel(ZONE, me) != "" or gs.in_transit_of(me) != [ZONE, 0]:
+			problems.append("The console did not reserve the rover.")
+		if gs.place_of(me) != ZonePresence.DOME or gs.action_count(gs.REACHED_PREFIX + ZONE, me) != 0:
+			problems.append("The console credited a visit before the scene loaded.")
+		gs.cancel_transit(me)
+		if gs.place_of(me) != ZonePresence.DOME or gs.rover_zone != "" or gs._trip_players.has(me):
+			problems.append("A failed console load left the player on the trip.")
+		return "")
+	gs.free()
+	return "\n".join(problems)
 
 
 func test_a_console_arrival_does_not_re_park_a_rover_a_host_is_arriving_at() -> String:
@@ -793,10 +795,10 @@ func test_a_console_arrival_does_not_re_park_a_rover_a_host_is_arriving_at() -> 
 	gs.rover_depth = 0
 	var parked: Transform3D = Transform3D(Basis.IDENTITY, Vector3(-1.5, 0.05, 15.0))
 	gs.rover_transforms[gs.TUNNEL_ROVER] = parked
-	gs.player_places[gs.local_player_id] = [ZONE, 0]  # the host, in the fade into the zone
+	gs._in_transit[gs.local_player_id] = [ZONE, 0]  # the host, in the fade into the zone
 	var epoch: int = gs.rover_epoch
 	_at(12.0, func() -> String:
-		gs.fast_travel(ZONE, me)
+		_travel(gs, me)
 		return "")
 	var kept: bool = gs.parked_rover_transform(gs.TUNNEL_ROVER).origin == parked.origin and gs.rover_epoch == epoch
 	gs.free()
@@ -844,7 +846,7 @@ func test_a_console_join_keeps_the_lender_s_baseline_and_a_new_field_rover_clear
 	gs.player_places["player_2"] = [ZONE, 0]
 	gs.crystal_ore = 90
 	_at(12.0, func() -> String:
-		gs.fast_travel(ZONE, me)  # the host joins it by the console
+		_travel(gs, me)  # the host joins it by the console
 		return "")
 	var problems: Array[String] = []
 	if gs.ore_carried_in() != 83:
@@ -854,7 +856,7 @@ func test_a_console_join_keeps_the_lender_s_baseline_and_a_new_field_rover_clear
 	fresh.crystal_ore = 50
 	fresh._ore_at_entry = 10  # left over from an earlier trip
 	_at(12.0, func() -> String:
-		fresh.fast_travel(ZONE, you)
+		_travel(fresh, you)
 		return "")
 	if fresh.ore_carried_in() != 0:
 		problems.append("A new field rover by the console takes no ore (%d)" % fresh.ore_carried_in())
@@ -963,7 +965,7 @@ func test_the_recall_charges_a_console_joiner_credits_only() -> String:
 	gs.player_places["player_2"] = [ZONE, 0]
 	gs.crystal_ore = 90
 	_at(12.0, func() -> String:
-		gs.fast_travel(ZONE, me)  # the host joins by the console
+		_travel(gs, me)  # the host joins by the console
 		return "")
 	var host_bill: Dictionary = gs.rescue_from_tunnels(me)
 	var problems: Array[String] = []
@@ -977,11 +979,37 @@ func test_the_recall_charges_a_console_joiner_credits_only() -> String:
 ".join(problems)
 
 
+func test_console_guest_keeps_the_ore_when_the_rover_changes_depth_mid_trip() -> String:
+	var gs := _state()
+	var guest := _in_dome(gs, "player_2")
+	gs.credits = 500
+	gs.crystal_ore = 7
+	gs.rover_transforms[gs.ROVER] = Transform3D(Basis.IDENTITY, gs.TUNNEL_PAD)
+	gs.recall_beds = _NoBeds.new()
+	gs.recall_in_tunnels = func() -> bool: return false
+	var problems: Array[String] = []
+	_at(12.0, func() -> void:
+		if gs.move_rover(true) != "" or gs.fast_travel(ZONE, guest) != "" or gs.in_transit_of(guest) != [ZONE, 0]:
+			problems.append("The guest must join the lent rover at the hub.")
+		gs.crystal_ore = 90
+		gs._move_rover_to(1, gs.TUNNEL_START))
+	var held := CoopSession.players.duplicate()
+	CoopSession.players.assign([gs.local_player_id, guest])
+	var why := _at(2.0, func() -> String: return gs.report_place(ZONE, gs.rover_depth, guest))
+	CoopSession.players.assign(held)
+	if why != "" or gs.action_count(gs.REACHED_PREFIX + ZONE, guest) != 1 or gs.action_count(gs.DEPTH_PREFIX + ZONE, guest) != 1:
+		problems.append("The guest must get the console visit at the reported depth.")
+	if gs.recall_beds.put_to_bed != [guest] or gs.credits != 450 or gs.crystal_ore != 90 or gs.ore_carried_in() != 83:
+		problems.append("The guest's rescue must charge credits only and keep the lender's ore baseline.")
+	gs.free()
+	return "\n".join(problems)
+
+
 func test_the_recall_keeps_a_field_rover_for_those_below_and_brings_a_lent_one_home_only_when_empty() -> String:
 	var gs: GameStateScript = _state()
 	var me: String = _in_dome(gs)
 	_at(12.0, func() -> String:
-		gs.fast_travel(ZONE, me)
+		_travel(gs, me)
 		return "")
 	gs.player_places["player_2"] = [ZONE, 0]  # a guest is recorded below too
 	gs.rescue_from_tunnels(me)
@@ -1060,7 +1088,7 @@ func test_stale_console_arrivals_do_not_waive_a_later_mouth_trips_ore_charge() -
 	gs.move_rover(true, "player_2")
 	_in_dome(gs, host)
 	_at(12.0, func() -> String:
-		gs.fast_travel(ZONE, host)
+		_travel(gs, host)
 		return "")
 	var problems: Array[String] = []
 	if not gs._console_arrivals.has(host):
@@ -1100,7 +1128,7 @@ func test_solo_fast_travel_rescued_at_two_leaves_nothing_for_continue_to_send_ba
 	var gs: GameStateScript = _state()
 	var me: String = _in_dome(gs)
 	_at(12.0, func() -> String:
-		gs.fast_travel(ZONE, me)
+		_travel(gs, me)
 		return "")
 	gs.recall_in_tunnels = func() -> bool: return true
 	gs.recall_beds = _NoBeds.new()

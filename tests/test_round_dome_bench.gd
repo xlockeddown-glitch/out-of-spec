@@ -114,7 +114,7 @@ func _height(surface: TriangleMesh, at: Vector3) -> float:
 	return -INF if hit.is_empty() else (hit.position as Vector3).y
 
 
-func _rests(surface: TriangleMesh, item: Node3D) -> String:
+func _rests(surface: TriangleMesh, item: Node3D, slack: float = .01) -> String:
 	var faces: PackedVector3Array = _faces(item)
 	if faces.is_empty():
 		return "No feet on " + str(item.name)
@@ -124,7 +124,7 @@ func _rests(surface: TriangleMesh, item: Node3D) -> String:
 	for point: Vector3 in faces:
 		if point.y < box.position.y + .001 and _height(surface, point) > point.y + .009:
 			return "%s catches on the rail at %s." % [item.name, point]
-	return "" if absf(gap) < .01 else "%s misses its top by %.4f m." % [item.name, gap]
+	return "" if absf(gap) < slack else "%s misses its top by %.4f m." % [item.name, gap]
 
 
 func _top(surface: TriangleMesh, at: Vector3) -> String:
@@ -168,7 +168,7 @@ func test_maybe_bench_meter_and_tea() -> String:
 		why = "Old bench in The Maybe."
 	for item: Node3D in [room._kettle, room._towel, bench.get_child(-1)]:
 		if why == "":
-			why = _rests(surface, item)
+			why = _rests(surface, item, .001 if item == room._towel else .01)  # Cloth lies on the top itself.
 	var posts: int = 0
 	for node: Node in room.get_children():
 		if node is MeshInstance3D and (node as MeshInstance3D).get_aabb().size.is_equal_approx(Vector3(.1, .3, .1)):

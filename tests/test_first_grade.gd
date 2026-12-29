@@ -142,7 +142,7 @@ func test_largest_bench_warning_interruption_reveal_and_reopening() -> String:
 		func(bench: CalBenchUI) -> String:
 			bench.open(ID)
 			var why: String = await _fits(bench)
-			if why != "" or not bench._grade_line.visible or not "sets its grade for good" in bench._grade_line.text:
+			if why != "" or not bench._grade_line.visible or not "Only a paid overhaul can improve it." in bench._grade_line.text:
 				return "Missing first warning. " + why
 			bench._on_calibrate_pressed()
 			if not bench._zero_game.is_playing():
@@ -249,6 +249,24 @@ func test_guests_race_for_one_overhaul_and_sync_it() -> String:
 		return "")
 
 
+func test_a_guest_calibrating_without_a_score_spends_the_paid_try() -> String:
+	var net: Net = Net.new()
+	return net._play(func(farm: Node, guest: Node) -> String:
+		farm.get_sensor("gravimetric_kit").cal_due_day = 1000
+		var first: Dictionary = net._host_end.commands.execute("player_1", CAL, [ID, 60])
+		if first.get("unit_grade") != "Good":
+			return "The host should start with Good."
+		farm.credits = 800
+		if net._ask(guest, &"overhaul_unit", [ID]) != "":
+			return "The guest could not buy the retry."
+		var reply: Variant = net._ask(guest, CAL, [ID])
+		var late: Node = net._join()
+		if late == null or not reply is Dictionary or reply.get("unit_grade") != "Good":
+			return "Skipping should leave Good."
+		var unit: DriftingSensor = late.commands.state.get_sensor(ID)
+		return "" if unit.first_grade == "Good" and unit.overhaul == "used" else "The skipped retry came back.")
+
+
 func test_overhaul_confirmation_focus_and_paid_hint() -> String:
 	var root: Window = (Engine.get_main_loop() as SceneTree).root
 	var before: float = root.content_scale_factor
@@ -261,6 +279,15 @@ func test_overhaul_confirmation_focus_and_paid_hint() -> String:
 			if not bench._overhaul.visible or bench._pay.visible:
 				return "Missing overhaul offer."
 			bench._overhaul.pressed.emit()
+			var warning: String = "Turn games on before you calibrate. Calibrating now uses the paid try without a score."
+			if bench._grade_line.text != warning:
+				return "No warning before payment."
+			bench._on_game_mode_picked(bench._game_option.get_item_index(MinigameSettings.Mode.STANDARD))
+			if not bench._pay.visible or not bench._grade_line.text.begins_with("One more try?"):
+				return "Changing mode lost the confirmation."
+			bench._on_game_mode_picked(bench._game_option.get_item_index(MinigameSettings.Mode.OFF))
+			if bench._grade_line.text != warning:
+				return "Switching games off should bring back the warning."
 			var why: String = await _fits(bench)
 			if why != "" or not bench._pay.visible or not "800 CR" in bench._pay.text or bench._pay.has_focus():
 				return "The price and a safe focus must come first. " + why
@@ -272,9 +299,16 @@ func test_overhaul_confirmation_focus_and_paid_hint() -> String:
 			if GameState.credits != 0 or bench._pay.visible or not bench._instrument_option.has_focus():
 				return "Payment did not land safely."
 			bench.close()
+			var owner: String = GameState.local_player_id
+			GameState.local_player_id = "player_2"
 			bench.open(ID)
-			if not bench._grade_line.visible or not "Overhaul paid" in bench._grade_line.text or bench._overhaul.visible:
-				return "The paid chance should still show on reopening."
+			var off: bool = bench._grade_line.visible and bench._grade_line.text == warning and not bench._overhaul.visible
+			bench._on_game_mode_picked(bench._game_option.get_item_index(MinigameSettings.Mode.STANDARD))
+			var on: bool = bench._grade_line.text.begins_with("Overhaul paid.")
+			bench._on_game_mode_picked(bench._game_option.get_item_index(MinigameSettings.Mode.OFF))
+			GameState.local_player_id = owner
+			if not off or not on or bench._grade_line.text != warning:
+				return "The paid chance should follow the guest's game mode."
 			return await _fits(bench))
 	root.content_scale_factor = before
 	return problem

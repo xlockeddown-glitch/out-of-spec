@@ -208,7 +208,7 @@ func _exit_tree() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not (event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion or event is InputEventAction):
+	if not Controls.panel_input(event):
 		return
 	get_viewport().set_input_as_handled()
 	if _closing or (event is InputEventJoypadMotion and not _fresh_push(event)):

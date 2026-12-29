@@ -518,8 +518,13 @@ static func hatch_exit_transform(depth: int = 0, zone: String = "") -> Transform
 	return Transform3D(Basis.IDENTITY, descent_position(depth, zone) + Vector3(0.0, 0.05, TunnelRock.CELL_M))
 
 
+static var blank_grids: int = 0
+static var _ascent: Vector3 = Vector3.INF
+
+
 ## A grid of the depth's size, for places that only need its measures.
 static func _blank() -> PackedStringArray:
+	blank_grids += 1
 	var out := PackedStringArray()
 	for row in HEIGHT:
 		out.append(".".repeat(WIDTH))
@@ -528,7 +533,9 @@ static func _blank() -> PackedStringArray:
 
 ## Where the way up is (the exit pad's cell below).
 static func ascent_position() -> Vector3:
-	return TunnelRock.at_in(_blank(), UP_CELL)
+	if not _ascent.is_finite():
+		_ascent = TunnelRock.at_in(_blank(), UP_CELL)
+	return _ascent
 
 
 ## Where the rover is put when it comes to `depth`: the start below, beside the hatch
@@ -547,7 +554,7 @@ static func rebuild_pose(known: Variant, depth: int, world_seed: int, day: int, 
 
 ## True if a rover at `at` is within reach of the way up.
 static func near_ascent(at: Vector3) -> bool:
-	var there: Vector3 = TunnelRock.at_in(_blank(), UP_CELL)
+	var there: Vector3 = ascent_position()
 	return Vector2(there.x - at.x, there.z - at.z).length() <= REACH_M
 
 
@@ -894,7 +901,7 @@ static func taken_problem(taken: Variant) -> String:
 static func _is_find_id(text: String, zone: String = ZONE) -> bool:
 	# Only the canonical spelling: d01_f00 or d1_f+1 are not ids. Only depths the zone has.
 	for depth: int in range(DEPTH, max_depth_of(zone) + 1):
-		if zone == ZONE and text in ["d%d_seam0" % depth, "d%d_seam1" % depth, "d%d_seam2" % depth]:
+		if zone in [ZONE, MineDepth.ZONE] and text in ["d%d_seam0" % depth, "d%d_seam1" % depth, "d%d_seam2" % depth]:
 			return true
 		for index: int in find_count(depth):
 			if text == find_id(index, depth):

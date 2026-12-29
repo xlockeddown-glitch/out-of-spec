@@ -172,20 +172,15 @@ func _draw_sign() -> void:
 
 
 func _process(_delta: float) -> void:
-	_resync_depth()
-	_hud.set_clock(GameClock.format_now())
-	_hud.set_molt(GameState.molt_text() if GameState.has_skill_unlock("molt_on_phone") else "")
-	_hud.set_storm_badge(StormForecast.badge_now())
-	_in_reach = false  # no Sentinel here
-	_hub_near = _valles_near() if _rover.away_text() == "" else {}
-	_tell_hub()
+	var at: Vector3 = _process_zone(_valles_near)
 	_tell_air()
-	_tell_wind()
+	if at.is_finite():
+		_tell_wind(at)
 
 
 ## The way down or the sign at the hub; below, the way further down or the nearest find: or {}.
 func _valles_near() -> Dictionary:
-	var at: Vector3 = _rover.global_position
+	var at: Vector3 = _actor_at()
 	if _below:
 		if VallesDepth.has_way_down(_built_depth) and ZoneDepth.near_descent(at, _built_depth):
 			return { "kind": HATCH, "id": "" }
@@ -237,10 +232,9 @@ func _tell_air() -> void:
 		_tell_tip(&"thin_air")
 
 
-## The wind state, told when it changes (a gust starts or ends, or the rover enters or leaves shelter).
-func _tell_wind() -> void:
+## The wind state, told when it changes (a gust starts or ends, or the player enters or leaves shelter).
+func _tell_wind(at: Vector3) -> void:
 	var grid: PackedStringArray = TunnelRock.grid()
-	var at: Vector3 = _rover.global_position
 	var cell := Vector2i(roundi(at.x / TunnelRock.CELL_M + (ZoneDepth.WIDTH - 1) * 0.5),
 			roundi(at.z / TunnelRock.CELL_M + (ZoneDepth.HEIGHT - 1) * 0.5))
 	var gust: bool = VallesDepth.gusting(GameState.world_seed, _built_depth, GameClock.elapsed_days)
@@ -304,9 +298,8 @@ func _use_hub(target: Dictionary) -> void:
 			super._use_hub(target)
 
 
-## "" or why the crawlspace hatch is shut: the rover must be parked at the hatch (stopped).
-func _crawl_problem() -> String:
-	return "" if _rover.is_stopped() else "Park the rover first."
+func _gate_name() -> String:
+	return "CANYON ROAD"
 
 
 ## Climbs down on foot; the rover stays parked and the area's exit puts this scene back.
@@ -314,8 +307,7 @@ func _go_crawl() -> void:
 	if _crawl_problem() != "":
 		_hud.push_log("CRAWLSPACE: " + _crawl_problem())
 		return
-	_rover.keep_parked_on_exit = true
-	WalkAreaScene.begin(VallesCrawl.ID, _rover.global_transform)
+	_begin_crawl(VallesCrawl.ID)
 	SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
 
 
@@ -331,8 +323,7 @@ func _go_elevator() -> void:
 ## What coming back out needs: the rover left as it is, and the air call as it last was.
 func _prepare_elevator() -> void:
 	_told_at_door = [_told_air_step, _told_warn]
-	_rover.keep_parked_on_exit = true
-	WalkAreaScene.begin(ElevatorRooms.LOBBY_ID, _rover.global_transform)
+	_begin_crawl(ElevatorRooms.LOBBY_ID)
 
 
 func _taken_today() -> Array:

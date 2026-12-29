@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Farm: GDScript = preload("res://scripts/autoload/GameState.gd")
+const Commands: GDScript = preload("res://scripts/autoload/FarmCommands.gd")
 const Photo: GDScript = preload("res://tests/test_photo_mode.gd")
 const Wide: GDScript = preload("res://tests/test_wide_screens.gd")
 const Parity: GDScript = preload("res://tests/test_phone_pad_parity.gd")
@@ -199,6 +201,26 @@ func _first_job_press_does_not_accept() -> String:
 		return "" if check._asked.has([&"accept_job", [0, GameState.job_board[0].id]]) else "Second press did not act.")
 
 
+func _standard_sale(request: Array) -> String:
+	var host: Farm = Farm.new()
+	host.build_registry()
+	host.tier1_unlocked = true
+	host.lab_xp = host.xp_for_level(99)
+	host.credits = 99999
+	host.crystal_ore = 99
+	var id: String = request[1][0]
+	var before: int = host.credits
+	var price: int = host.standard_price_credits(id)
+	var guest: bool = FarmCommands.guest
+	FarmCommands.guest = false
+	var problem: String = host.buy_standard(id)
+	FarmCommands.guest = guest
+	if problem == "" and (not host.owned_standards.has(id) or host.credits != before - price):
+		problem = "The confirmed purchase should pay for one standard."
+	host.free()
+	return problem
+
+
 func _bay_and_spool_keys() -> String:
 	var check: Parity = Parity.new()
 	return check._in_scene(SceneSwitcher.FARM_SCENE, func(farm: Node) -> String:
@@ -255,6 +277,9 @@ func _bay_and_spool_keys() -> String:
 				farm._unhandled_input(check._press(action))
 				if check._asked != [[&"buy_standard", [standards[action]]]] or farm._armed_standard != "":
 					problem = "%s must then buy %s: %s" % [action, standards[action], check._asked]
+					break
+				problem = _standard_sale(check._asked[0])
+				if problem != "":
 					break
 				continue
 			# The phone is out now, so the same key does what its button does, or says why not.
@@ -497,6 +522,116 @@ func _spool_key_gives_the_true_reason() -> String:
 	return problem
 
 
+func test_guest_can_button_and_key_retry_at_the_new_price() -> String:
+	return await _own(_guest_can_prices)
+
+
+func _guest_can_prices() -> String:
+	var held: Dictionary = {"local_player_id": GameState.local_player_id, "credits": GameState.credits, "phone_unread_log": GameState.phone_unread_log}
+	for field: String in ["rover_transforms", "rover_fuel", "rover_cans", "fuel_in_hand", "_fuel_kind_day", "player_places", "_phone_unread"]:
+		held[field] = GameState.get(field).duplicate()
+	var gs: Farm = Farm.new()
+	gs.build_registry()
+	gs.set_world_seed(7)
+	var host: Commands = Commands.new()
+	host.state = gs
+	var who: String = "player_2"
+	var rid: String = gs.ensure_player_rover(who)
+	var bay := Transform3D(Basis.IDENTITY, RoverAutopilot.stop_position("bram_bay"))
+	gs.rover_transforms[rid] = bay
+	gs.rover_fuel[rid] = 0.0
+	gs.rover_cans[rid] = 0.0
+	var check: Parity = Parity.new()
+	var problem: String = check._in_scene(SceneSwitcher.FARM_SCENE, func(farm: Node) -> String:
+		GameState.local_player_id = who
+		GameState.player_places[who] = [ZonePresence.FARM, 0]
+		GameState.rover_transforms[rid] = bay
+		GameState.rover_fuel[rid] = 0.0
+		GameState.rover_cans[rid] = 0.0
+		GameState.fuel_in_hand.erase(who)
+		GameState._fuel_kind_day.erase(who)
+		CoopWalkers.out.erase(who)
+		CoopWalkers.riding.erase(who)
+		CoopWalkers.in_zone.erase(who)
+		FarmCommands.remote = func(action: StringName, args: Array) -> Variant:
+			check._asked.append([action, args.duplicate()])
+			FarmCommands.guest = false
+			var answer: Variant = host.execute(who, action, args)
+			FarmCommands.guest = true
+			return answer
+		if not farm._hud.put_away: GameSettings.toggle_phone()
+		for via: String in ["button", "key"]:
+			for shown: int in [0, 30]:
+				var issue: String = _can_price_change(farm, check, gs, via, shown)
+				if issue != "": return issue
+		# A failed pour has no bearing on a visible buy offer.
+		var hud: FieldPhoneHUD = farm._hud
+		GameState.credits = 0
+		farm._refresh_bram()
+		hud.reveal(&"can")
+		GameState.credits = 100
+		check._asked.clear()
+		hud._log_lines.clear()
+		farm._use_fuel_can(false, {"action": &"pour_fuel", "args": [rid]})
+		if check._asked != [[&"pour_fuel", [rid]]] or hud._log_lines.is_empty() or not "FREE" in hud._fuel_can_button.text:
+			return "A refused pour must log its reason and leave the can offer alone."
+		hud._check_credits(100)
+		if not "30 CR" in hud._fuel_can_button.text:
+			return "A visible can must follow the balance."
+		hud.hide_bram()
+		GameState.credits = 0
+		hud._check_credits(0)
+		if not hud._fuel_can_button.visible or not "30 CR" in hud._fuel_can_button.text or hud.fuel_can_offer() != 0:
+			return "A hidden row must stay untouched and supply no stale price."
+		return "")
+	host.free()
+	gs.free()
+	for field: String in held:
+		GameState.set(field, held[field])
+	return problem
+
+
+func _can_price_change(farm: Node, check: Parity, gs: Farm, via: String, shown: int) -> String:
+	var who: String = GameState.local_player_id
+	var hud: FieldPhoneHUD = farm._hud
+	var button: Button = hud._fuel_can_button
+	var press: Callable = func() -> void:
+		if via == "button": button.pressed.emit()
+		else: farm._unhandled_input(check._press(&"fuel_can"))
+	gs.fuel_in_hand.clear()
+	gs._fuel_kind_day.clear()
+	gs.credits = shown
+	GameState.credits = shown
+	farm._refresh_bram()
+	var label: String = "FREE" if shown == 0 else "30 CR"
+	if not hud.reveal(&"can") or not button.is_visible_in_tree() or not label in button.text:
+		return "%s must show %s before buying, got %s." % [via, label, button.text]
+	# The balance changed on both farms before the button was redrawn.
+	var balance: int = 100 if shown == 0 else 0
+	gs.credits = balance
+	GameState.credits = balance
+	var price: int = 30 if shown == 0 else 0
+	var next_label: String = "30 CR" if price == 30 else "FREE"
+	check._asked.clear()
+	hud._log_lines.clear()
+	press.call()
+	if check._asked != [[&"buy_fuel_can", [shown]]] or gs.credits != balance or gs.fuel_can_in_hand(who) != 0.0 or gs._fuel_kind_day.has(who):
+		return "%s must send %s and leave the sale untouched, got %s." % [via, label, check._asked]
+	if not str(hud._log_lines).contains("Ask again"):
+		return "%s did not show the host's price refusal, got %s." % [via, hud._log_lines]
+	if hud.put_away or not button.is_visible_in_tree() or not next_label in button.text:
+		return "%s must offer %s after refusal, got %s." % [via, next_label, button.text]
+	check._asked.clear()
+	press.call()
+	if check._asked != [[&"buy_fuel_can", [price]]] or not hud.put_away:
+		return "%s must retry once at %s and close, got %s." % [via, next_label, check._asked]
+	var liters: float = RoverFuel.CAN_L if price > 0 else RoverFuel.KIND_CAN_L
+	var stamp: int = -1 if price > 0 else GameClock.get_day_index()
+	if gs.credits != balance - price or gs.fuel_can_in_hand(who) != liters or gs._fuel_kind_day.get(who, -1) != stamp:
+		return "%s retry at %s gave the wrong balance, can or kindness day." % [via, next_label]
+	return ""
+
+
 func test_keys_need_a_real_row() -> String:
 	return await _own(_keys_need_a_real_row)
 
@@ -587,7 +722,7 @@ func _keys_need_a_real_row() -> String:
 			if not hud._fuel_can_button.visible: problem = "Test setup: no fuel can row."
 			check._asked.clear()
 			farm._unhandled_input(check._press(&"fuel_can"))
-			if check._asked != [[&"buy_fuel_can", []]] or not hud.put_away:
+			if check._asked != [[&"buy_fuel_can", [30]]] or not hud.put_away:
 				problem = "%s: the can key asked %s, phone away %s." % [who, check._asked, hud.put_away]
 			for action: StringName in [&"install_spool", &"accept_job_1", &"fuel_can", &"wheel_service"]:
 				if not hud.put_away: GameSettings.toggle_phone()

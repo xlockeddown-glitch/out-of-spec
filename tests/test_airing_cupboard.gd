@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Pace := preload("res://tests/helpers/room_pace.gd")
 const Room: GDScript = preload("res://scripts/world/airing_cupboard.gd")
 const Vote: GDScript = preload("res://tests/test_vote_case.gd")
 var area: WalkArea = WalkArea.get_area(Room.ID)
@@ -112,22 +113,64 @@ func _visit(id: String) -> WalkAreaScene:
 	(Engine.get_main_loop() as SceneTree).root.add_child(scene)
 	return scene
 
+## Microseconds for one visit.
+func _visit_us(id: String) -> int:
+	var start: int = Time.get_ticks_usec()
+	_visit(id).free()
+	return Time.get_ticks_usec() - start
+
+func test_every_first_opening_draws_fresh_art() -> String:
+	var reused: Array[String] = []
+	var visit := func(id: String) -> int:
+		if CrawlGround._pebble != null or not RoundKit._materials.is_empty() or MaybeYardProps._sphere != null or not CaveProps._finishes.is_empty():
+			reused.append(id)
+		CrawlGround.pebble()
+		RoundKit._material(RoundKit.MATTE)
+		MaybeYardProps._sphere = SphereMesh.new()
+		CaveProps._finish(StandardMaterial3D.new())
+		return 10000
+	visit.call(Room.ID)
+	reused.clear()
+	Pace.first("mock", visit)
+	Pace.forget()
+	return "" if reused.is_empty() else "First openings reused art in %s." % [reused]
+
+func test_room_pace_uses_the_middle_of_both_sets_of_visits() -> String:
+	if Pace._median([400, 10, 25, 20]) != 22.5:
+		return "The median should average the two middle visits."
+	# A lucky room opening and a long pause in the Ruin must not hide a regular delay.
+	var visits: Dictionary[String, int] = {"mock": 0, Pace.ROOM: 0}
+	var slow: String = Pace.first("mock", func(id: String) -> int:
+		visits[id] += 1
+		if id == Pace.ROOM:
+			return 100000 if visits[id] == 1 else 10000
+		return 1000 if visits[id] == 1 else 21000)
+	if slow.is_empty():
+		return "One fast visit hid a slow room."
+	# Reverse the bad luck. Both get an untimed warm-up before the later visits.
+	visits = {"mock": 0, Pace.ROOM: 0}
+	return Pace.later("mock", func(id: String) -> int:
+		visits[id] += 1
+		if id == Pace.ROOM:
+			return 1000 if visits[id] == 2 else 10000
+		return 100000 if visits[id] == 2 else 14000)
+
+func test_a_room_that_stalls_every_fourth_visit_is_slow() -> String:
+	var visits: Array[int] = [0]
+	var said: String = Pace.later("mock", func(id: String) -> int:
+		if id == Pace.ROOM:
+			return 10000
+		visits[0] += 1
+		return 30000 if visits[0] % 4 == 0 else 10000)
+	return "" if "stalls" in said else "A stall on every fourth visit went unseen."
+
 func test_cost_and_every_walk_there_and_back() -> String:
 	var held: String = WalkAreaScene.area_id
-	var times: Dictionary = {}
-	for id: String in [SingingCave.ID, Room.ID]:
-		_visit(id).free()
-		var start: int = Time.get_ticks_usec()
-		for i: int in 4:
-			_visit(id).free()
-		times[id] = (Time.get_ticks_usec() - start) / 4
-	print("Warm room loads in microseconds: ", times)
+	var slow: String = Pace.problem(Room.ID, _visit_us)
 	var scene: WalkAreaScene = _visit(Room.ID)
 	scene.walker.set_physics_process(false)
 	await (Engine.get_main_loop() as SceneTree).physics_frame
-	var why: String = _cost(scene._root, 60000, 2) + _walk(scene)
-	if times[Room.ID] > times[SingingCave.ID]:
-		why += " Cupboard builds slower than the singing cave."
+	var why: String = slow + _cost(scene._root, 60000, 2) + _walk(scene)
 	for part: MeshInstance3D in scene._root.find_children("*", "MeshInstance3D", true, false):
 		var solid := part.get_node_or_null("Solid") as StaticBody3D
 		if solid:

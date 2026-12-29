@@ -88,6 +88,10 @@ var _seen_close: bool = false
 var _petting: bool
 var _carrier: String
 var _fuel_can: Node3D
+var _shovel: MeshInstance3D
+var _clod: MeshInstance3D
+var _crumbs: MeshInstance3D
+var _digging: Dictionary = {}
 var _pick: MeshInstance3D
 var _find_piece: MeshInstance3D
 var _gather: Dictionary = {}
@@ -287,7 +291,7 @@ func _refresh_can() -> void:
 		_fuel_can.position = Vector3(0.05, -0.49, 0.075)
 		_hands[1].add_child(_fuel_can)
 	if _fuel_can != null:
-		_fuel_can.visible = carried
+		_fuel_can.visible = carried and _digging.is_empty()
 
 
 func _forget_readings() -> void:
@@ -361,6 +365,11 @@ func _process(delta: float) -> void:
 	if _mounted:
 		_put_away_cup()
 		_motion.ride(self, _ride_kind, delta)
+		return
+	if not _digging.is_empty():
+		if _digging.phase == "hold":
+			_motion.advance(self, delta, true)  # both hands are full: no idle meter
+		_motion.shovel(self, _digging)
 		return
 	if read_one:
 		_stop_sipping()
@@ -693,6 +702,7 @@ func _rest() -> void:
 func set_seated(on: bool) -> void:
 	if _seated == on:
 		return
+	shovel_pose({}, null)
 	_seated = on
 	_drop_find()
 	_put_away_pole()
@@ -1021,6 +1031,70 @@ func _material(color: Color) -> StandardMaterial3D:
 	return material
 
 
+static func soil_clod(parent: Node3D) -> MeshInstance3D:
+	return RoundKit.node(parent, "Clod", "shovel_soil", func(k: RoundKit) -> void:
+		k.ball(Vector3(0.38, 0.27, 0.24), Color.WHITE)
+		k.ball(Vector3.ONE * 0.17, Color.WHITE, Vector3(0.14, 0.08, 0)))
+
+
+static func soil_crumbs(parent: Node3D) -> MeshInstance3D:
+	return RoundKit.node(parent, "Crumbs", "shovel_crumbs", func(k: RoundKit) -> void:
+		k.ball(Vector3.ONE * 0.11, Color.WHITE, Vector3(0.18, 0.12, 0))
+		k.ball(Vector3.ONE * 0.09, Color.WHITE, Vector3(-0.16, 0.04, -0.12))
+		k.ball(Vector3.ONE * 0.13, Color.WHITE, Vector3(-0.09, -0.08, 0.08)))
+
+
+func shovel_pose(play: Dictionary, ground: TerrainGround) -> void:
+	if play.is_empty() or _seated or _mounted:
+		if not _digging.is_empty():
+			_digging = {}
+			_shovel.hide()
+			_clod.hide()
+			_crumbs.hide()
+			_figure.rotation.y = 0.0
+			for side: int in 2:
+				_arms[side].basis = Basis.IDENTITY
+				_elbows[side].basis = Basis.IDENTITY
+			_rest()
+			_refresh_can()
+		return
+	if _shovel == null:
+		_shovel = RoundKit.node(_figure, "Shovel", "farm_shovel", func(k: RoundKit) -> void:
+			var steel := Color("#8094ac")
+			var edge := Color("#bed3df")
+			# A plump leaf of a blade, with a rolled step for the boot.
+			k.ball(Vector3(0.44, 0.46, 0.12), steel, Vector3(0, -0.77, 0))
+			k.ball(Vector3(0.33, 0.24, 0.1), edge, Vector3(0, -0.9, 0))
+			for side: int in [-1, 1]:
+				k.rod(Vector3(0, -0.59, 0), Vector3(side * 0.17, -0.61, 0), 0.045, edge)
+				k.ball(Vector3.ONE * 0.1, edge, Vector3(side * 0.18, -0.61, 0))
+			k.rod(Vector3.DOWN * 0.62, Vector3.DOWN * 0.15, 0.055, Color("#de9150"))
+			k.rod(Vector3.DOWN * 0.78, Vector3.DOWN * 0.5, 0.073, Color("#536580"))
+			for side: int in [-1, 1]:
+				k.rod(Vector3.DOWN * 0.2, Vector3(side * 0.15, 0, 0), 0.045, Color("#c34637"))
+			k.rod(Vector3.LEFT * 0.15, Vector3.RIGHT * 0.15, 0.052, Color("#ff6944"))
+			for side: int in [-1, 1]:
+				k.ball(Vector3.ONE * 0.11, Color("#ff6944"), Vector3(side * 0.16, 0, 0)))
+		_clod = soil_clod(_figure)
+		_crumbs = soil_crumbs(_figure)
+		_clod.material_override = _material(Color.WHITE)
+		_crumbs.material_override = _clod.material_override
+		_crumbs.hide()
+		_clod.hide()
+	if _digging.is_empty():
+		put_away_pick()
+		_put_away_cup()
+		_put_away_pole()
+		if _fuel_can != null:
+			_fuel_can.hide()
+		_rest()
+		_shovel.show()
+	if play.phase != "hold" and not is_same(play, _digging):
+		var at := (Vector2(play.cell) + Vector2.ONE * 0.5) * Terrain.CELL_M
+		(_clod.material_override as StandardMaterial3D).albedo_color = (ground.surface_colour(at) * TerrainGround.GROUND_BASE).linear_to_srgb()
+	_digging = play
+
+
 func mine_pose(phase: String, age: float, at: Vector3) -> void:
 	if _pick == null:
 		_pick = RoundKit.node(_hands[1], "Pickaxe", "hand_pick", func(k: RoundKit) -> void:
@@ -1096,7 +1170,7 @@ func _snow_pose(age: float) -> void:
 
 func _gather_pose(play: Dictionary) -> void:
 	var cheer: bool = play.phase == "cheer"
-	var lift: bool = cheer or play.phase == "pick"
+	var lift: bool = (cheer or play.phase == "pick") and not play.find.has("egg")
 	if not is_same(_gather, play):
 		_drop_find()
 		_put_away_cup()
@@ -1125,6 +1199,15 @@ func _gather_pose(play: Dictionary) -> void:
 	var sweep: float = 0
 	if not still and play.phase in ["brush", "dig", "lucky"]:
 		sweep = sin(t * 6.6 * MinigameSettings.speed_factor(play.mode))
+	if play.find.has("egg"):
+		var twist := 0.0 if still else sin(t * 5)
+		bend = 0.0 if cheer else 1.0
+		pose_leg(1, -1.1 * bend, 0)
+		pose_upper(-0.25 * bend, Vector3(-0.53 * bend, 0, 0), Vector3.ONE)
+		pose_head(Vector3(-0.25, 0, 0.12))
+		pose_arm(0, 0.67 * bend, 0.25)
+		pose_arm(1, 2.18 if cheer else 1.18 + 0.21 * twist, 0.19, 0.42 + 0.3 * twist)
+		return
 	if play.find.has("shape") or play.find.has("knock"):
 		pose_leg(1, -1.2 * bend, 0)
 	pose_upper(0.1 * rise - 0.15 * bend, Vector3(-0.68 * bend, sweep * 0.23, 0), Vector3.ONE)

@@ -144,13 +144,19 @@ func test_a_coffee_paid_for_as_the_truck_drives_off_still_gives_its_boost() -> S
 	var me: String = GameState.local_player_id
 	var screen: CoffeeTruckUI = CoffeeTruckUI.new()
 	tree.root.add_child(screen)
+	var previous := CoopWalkers.coffee_order_visit
+	CoopWalkers.coffee_order_visit = -1
 	screen._buy()
+	var remembered := CoopWalkers.coffee_order_visit == CoopWalkers.coffee_visit
+	CoopWalkers.coffee_order_visit = previous
 	# There is no truck here, so the screen would close itself on its next frame.
 	screen.close()
 	for i: int in 3:
 		await tree.process_frame
 	var problem: String = ""
-	if not is_instance_valid(screen) or screen.is_queued_for_deletion():
+	if not remembered:
+		problem = "The order should remember this visit before the answer arrives."
+	elif not is_instance_valid(screen) or screen.is_queued_for_deletion():
 		problem = "The screen should wait for the host's answer."
 	elif MealBuffs.remaining(me, MealBuffs.MOVE_SPEED) > 0.0:
 		problem = "Nothing is sold before the host says so."

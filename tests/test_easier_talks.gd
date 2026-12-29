@@ -100,10 +100,16 @@ func test_all_actions_and_first_page() -> String:
 		var who: String = GameState.local_player_id
 		for id: String in NpcMoods.IDS:
 			NpcMoods.bond(GameState, id, who, true).friendship = 12
+			# Opening Bunting in town just after landing is the welcome itself, with no button to ask for it.
+			var before: Array = []
+			if id == Hullabaloo.BUNTING:
+				before = [GameState.hullabaloo_state.duplicate(true), GameState.quest_state.duplicate(true),
+						GameState.player_places.duplicate(true), GameState.bunting_caller]
+				GameState.player_places[who] = [Shuttle.HULLABALOO, 0]
 			var talk: ConversationUI = _talk(id)
 			var expected: Array = []
-			if id == Hullabaloo.BUNTING:
-				expected.append(HullabalooCase.line("ask_landed"))
+			if id == Hullabaloo.BUNTING and (talk._reply != HullabalooCase.line("bunting_landed") or GameState.hullabaloo_stage != "met_bunting"):
+				_errors.append("Bunting did not welcome on opening: '%s', stage %s." % [talk._reply, GameState.hullabaloo_stage])
 			if id == DownstreamCase.NPC:
 				for topic: Dictionary in DownstreamCase.topics(GameState, who):
 					expected.append(topic.text)
@@ -153,6 +159,12 @@ func test_all_actions_and_first_page() -> String:
 			if seen != expected:
 				_errors.append("%s expected %s got %s" % [id, expected, seen])
 			talk.free()
+			if id == Hullabaloo.BUNTING:
+				# The ids after Bunting are read before the welcome moved the town's story on.
+				GameState.hullabaloo_state = before[0]
+				GameState.quest_state = before[1]
+				GameState.player_places = before[2]
+				GameState.bunting_caller = before[3]
 		return "\n".join(_errors))
 
 

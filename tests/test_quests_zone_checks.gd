@@ -326,6 +326,8 @@ func test_fast_travel_records_the_travellers_visit() -> String:
 		var err: String = gs.fast_travel(TUBES, GUEST)
 		if err != "":
 			return "fast_travel failed: %s" % err
+		if gs.action_count(gs.REACHED_PREFIX + TUBES, GUEST) != 0 or gs.report_place(TUBES, 0, GUEST) != "":
+			return "The visit must wait for the arrival report."
 		if gs.action_count(gs.REACHED_PREFIX + TUBES, GUEST) < 1 or gs.action_count(gs.REACHED_PREFIX + TUBES, HOST) != 0:
 			return "fast_travel must record the visit for the traveller only."
 		gs.update_quests(both)

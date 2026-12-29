@@ -150,6 +150,41 @@ func test_car_and_bed_give_the_same_morning() -> String:
 		return "")
 
 
+func test_the_car_shows_a_failed_morning_save() -> String:
+	for during_ride: bool in [false, true]:
+		var problem: String = _alone(func() -> String:
+			var car: WalkAreaScene = preload("res://tests/test_elevator_site.gd").new()._scene(CAR)
+			var warning: String = "Could not save the farm."
+			SaveGame.save_failed.emit(warning)
+			if car._hint.text != warning or car._toast_left <= 0.0:
+				car.free()
+				return "The idle car lost the save warning."
+			_b._at(CAR, "lever")
+			car.request_doze()
+			warning = "Could not save the morning."
+			if not during_ride:
+				SaveGame.save_failed.emit(warning)
+			car._watch_doze()
+			var ride: ElevatorRideUI
+			for child: Node in car.get_children():
+				if child is ElevatorRideUI:
+					ride = child
+			if not _up(8) or ride == null:
+				car.free()
+				return "No morning ride in the car."
+			if during_ride:
+				SaveGame.save_failed.emit(warning)
+			car._update_hint(ElevatorRideUI.SECONDS)
+			ride._process(ElevatorRideUI.SECONDS)
+			car.remove_child(ride)  # Finish the queued exit in this frame.
+			var shown: bool = car._hint.is_visible_in_tree() and car._hint.text == warning and car._toast_left > 0.0
+			car.free()
+			return "" if shown else "The ride hid the morning save warning.")
+		if problem != "":
+			return problem
+	return ""
+
+
 ## The suit's air used on the way in is not kept through a night in the car, as after any bed.
 func test_a_night_in_the_car_gives_fresh_air() -> String:
 	return _alone(func() -> String:

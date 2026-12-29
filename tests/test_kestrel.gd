@@ -258,15 +258,44 @@ func test_contract_closes_when_bought() -> String:
 	return _run(_check_contract)
 
 
+func test_finding_the_controller_closes_the_active_contract_once_unpaid() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		gs.contract_state = "active"
+		gs.update_quests()
+		if not gs._quest_open("first_contract"):
+			return "The First Contract must be open before the find."
+		var xp: int = gs.lab_xp
+		var credits: int = gs.credits
+		var reason: String = gs._grant_found_standard(HB700, gs.HOST_PLAYER_ID)
+		if reason != "" or gs.contract_state != "fulfilled" or not QuestEngine.is_done(gs, "first_contract"):
+			return "Finding the HB-700 must close the active contract: " + reason
+		gs.update_quests([], false)
+		gs.update_quests([], false)
+		var closed: int = 0
+		for line: String in gs.phone_log:
+			if line.begins_with("OIRM CONTRACT closed"):
+				closed += 1
+		if closed != 1 or not gs.quest_state.first_contract.steps_done.is_empty() or gs.lab_xp != xp or gs.credits != credits:
+			return "Finding the controller must close the run once without paying it."
+		return "")
+
+
 func _check_contract(gs: GameStateScript) -> String:
 	_open_tier2(gs)
 	gs.traceable_lab = true
 	gs.owned_standards[HM3] = 1
 	gs.oirm_calibrate(HM3, GameClock.get_day_index())
 	gs.contract_state = "active"
+	gs.update_quests()
+	if not gs._quest_open("first_contract"):
+		return "The First Contract must be open before the purchase."
 	var reason: String = gs.buy_from_kestrel(HB700)
 	if reason != "" or gs.contract_state != "fulfilled" or gs.contract_text() != "":
 		return "Buying the HB-700 must close the contract: " + reason
+	var before: int = gs.lab_xp
+	gs.update_quests([], false)
+	if not QuestEngine.is_done(gs, "first_contract") or gs.lab_xp != before or not gs.quest_state.first_contract.steps_done.is_empty():
+		return "Owning the controller must close the unfinished run unpaid."
 	if gs.get_sensor(GAUGE).calibrated_by != HB700:
 		return "It must take over the dome gauge."
 	gs.contract_state = ""

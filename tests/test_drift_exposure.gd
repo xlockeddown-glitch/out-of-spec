@@ -78,6 +78,22 @@ func test_a_standard_counts_the_calibrations_that_rest_on_it() -> String:
 		return "")
 
 
+func test_oirm_replaces_the_bench_chain_on_the_same_day() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		var meter: String = "field_meter_dc"
+		var reference: String = "multi_source_calibrator"
+		GameClock.elapsed_days = 6.0
+		for id: String in [meter, reference]:
+			farm.owned_standards[id] = 7
+			farm.oirm_calibrate(id, 7)
+		if not farm.calibrate(meter).get("traceable", false) or DriftExposure.of(farm, 7).parts[reference].dependents != 1:
+			return "The bench certificate should depend on the calibrator."
+		farm.oirm_calibrate(meter, 7)
+		if DriftExposure.of(farm, 7).parts[reference].dependents != 0:
+			return "The new OIRM certificate still rests on the old bench chain."
+		return "" if farm.cal_log.size() == 1 else "Replacing a certificate changed the bench history.")
+
+
 func test_the_score_never_reads_an_error() -> String:
 	return _farm(func(farm: GameStateScript) -> String:
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 8.0)
@@ -158,6 +174,44 @@ func test_a_calibration_settles_the_score() -> String:
 		if record.is_empty() or told[0] != 1:
 			return "A calibration told the phone %d times." % told[0]
 		return "" if DriftExposure.of(farm, 3)["pct"] < before else "The score did not fall.")
+
+
+class CountingPhone extends FieldPhoneHUD:
+	var reads: int = 0
+
+	func _refresh_exposure() -> void:
+		reads += 1
+		super()
+
+
+func test_webbing_does_not_recalculate_exposure() -> String:
+	var held: Dictionary = GameState.enclosures
+	GameState.enclosures = {}
+	var scene: FieldPhoneHUD = preload("res://ui/field_phone_hud.tscn").instantiate()
+	# The original script creates these before _ready attaches them to the scene.
+	for loose: Node in [scene._attention, scene._shortcuts, scene._readings]:
+		loose.free()
+	scene.set_script(CountingPhone)
+	var phone := scene as CountingPhone
+	(Engine.get_main_loop() as SceneTree).root.add_child(phone)
+	var before: int = phone.reads
+	GameState.enclosures["cobalt_sentinel"] = {"molt_progress": 0.0, "molt_stage": 0, "exuvia_until_day": 0}
+	GameState.enclosures_changed.emit()
+	var problem: String = ""
+	if phone.reads != before + 1 or phone._exposure_label.text != PlayerText.glue(GameState.exposure_text()):
+		problem = "A new tank must refresh the drift line once."
+	for tick: int in 4:
+		GameState.enclosures["cobalt_sentinel"]["molt_progress"] = 0.01 * (tick + 1)
+		GameState.enclosures_changed.emit()
+	if phone.reads != before + 1 or phone._extra_tanks_box.get_child_count() != 1:
+		problem = "Progress must still show the tank without reading drift again."
+	GameState.enclosures.clear()
+	GameState.enclosures_changed.emit()
+	if phone.reads != before + 2:
+		problem = "Removing the tank must refresh drift once."
+	phone.free()
+	GameState.enclosures = held
+	return problem
 
 
 func test_the_phone_line() -> String:
@@ -306,3 +360,17 @@ func test_a_standards_dependents_are_what_its_recall_would_flag() -> String:
 		var counted: int = DriftExposure.of(farm, 0)["parts"][standard]["dependents"]
 		var flagged: int = farm.recall(standard, 1000.0, 0).size()
 		return "" if counted == flagged and counted == 1 else "%d dependents, %d recalled: %s" % [counted, flagged, record])
+
+
+func test_driving_farther_raises_the_tier_before_dawn() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		var gauge: DriftingSensor = farm.get_sensor(farm.TIRE_ID)
+		farm.owned_standards[gauge.calibrated_by] = 0
+		_in_date(farm)
+		farm.add_tire_usage(gauge.distance_limit() + 1.0)
+		var crossed: int = farm.exposure_tier
+		farm.add_tire_usage(3.0 * gauge.distance_limit())
+		var target: int = DriftExposure.tier_for(DriftExposure.of(farm, GameClock.get_day_index())["pct"])
+		if target <= crossed or farm.exposure_tier != target:
+			return "The tier stayed at %d after driving on, expected %d." % [farm.exposure_tier, target]
+		return "")

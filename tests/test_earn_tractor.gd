@@ -105,7 +105,11 @@ func test_a_save_at_every_step_can_be_finished_without_running() -> String:
 			GameState.tractor_pick_up(site.x, site.y, HOST)
 			GameState.tractor_inventory_opened(HOST)
 			GameState.tractor_fit(rover_at.x, rover_at.z, HOST)
+			if not QuickStart.tractor_line().begins_with("Dig ["):
+				return "The coupling is already fitted."
 			problem = GameState.get_into_rover(HOST)
+			if not QuickStart.tractor_line().begins_with("Dig ["):
+				return "The driver was sent back for the coupling."
 			if problem != "" or GameState.tractor_job != GameState.TRACTOR_JOB_DONE:
 				return "From a save at step %d the job ends at %d: %s" % [step, GameState.tractor_job, problem]
 		return "")
@@ -121,6 +125,12 @@ func test_new_game_starts_on_foot_with_a_locked_tractor() -> String:
 			return "A new farm is at step %d, not WALK." % GameState.tractor_job
 		if not CoopWalkers.is_out(HOST):
 			return "A new game must start on foot beside the rover."
+		var tools := FarmTools.new()
+		tools.refresh(false)
+		if not tools.pick(FarmTools.Tool.SHOVEL):
+			return "The shovel must be ready before the tractor."
+		if not QuickStart.tractor_line().begins_with("Fit the drive coupling first."):
+			return "First days must explain the locked tractor."
 		var at: Vector3 = CoopWalkers.spot(CoopWalkers.out[HOST])
 		if at.distance_to(GameState.parked_rover_transform(GameState.ROVER).origin) > CoopWalkers.REACH_M:
 			return "On foot at %s, too far from the rover." % at
@@ -260,7 +270,8 @@ func test_a_guest_gets_its_own_unlocked_rover_and_cannot_advance_the_job() -> St
 		return _end_with("The guest hint is '%s'." % state.tractor_hint(GUEST))
 	# Rover farm commands do not run for the locked host rover.
 	host.commands.state = state
-	var refused: Variant = host.commands.execute(HOST, &"dig", [Vector3i(0, 0, 0)])
+	state.diggers[HOST] = 0
+	var refused: Variant = host.commands.execute(HOST, &"dig", [Vector3i(0, 0, 0), 0])
 	if refused != GameState.TRACTOR_LOCK_TEXT:
 		return _end_with("A locked rover command gave '%s'." % [refused])
 	return _end_with("")
@@ -328,8 +339,16 @@ func test_rover_place_changed_leaves_an_on_foot_host_where_they_stand() -> Strin
 	state.rover_place_scope = ""
 	if not walkers.is_out(HOST) or walkers.spot(walkers.out[HOST]).distance_to(far) > 0.01:
 		return _end_with("A scoped rover_place_changed moved the host.")
-	# A host who is not on foot (as after a load) is still stood beside the tractor.
 	walkers.out.erase(HOST)
+	walkers.riding[HOST] = GUEST_ROVER
+	state._emit_field_rover_changed()
+	if walkers.riding_rover(HOST) != GUEST_ROVER or walkers.is_out(HOST):
+		return _end_with("A field trip took the host out of a friend's tractor.")
+	state.rover_place_changed.emit()
+	if walkers.riding_rover(HOST) != GUEST_ROVER or walkers.is_out(HOST):
+		return _end_with("An unrelated placement took the host out of the passenger seat.")
+	# A host without a ride (as after a load) is still stood beside the tractor.
+	walkers.riding.erase(HOST)
 	state.rover_place_changed.emit()
 	if not walkers.is_out(HOST):
 		return _end_with("A seated host mid-job must be stood beside the tractor.")
@@ -357,14 +376,14 @@ func test_save_load_at_board_keeps_the_host_on_foot_and_boarding_finishes() -> S
 			return "A BOARD load is at step %d." % GameState.tractor_job
 		if not CoopWalkers.is_out(HOST):
 			return "A BOARD load must put the host on foot beside the tractor."
-		var said_before: int = GameState.phone_log.count(GameState.tractor_controls_line())
+		var said_before: int = GameState.phone_log.count(GameState.TRACTOR_BOARDED_LINE)
 		var boarding: String = GameState.get_into_rover(HOST)
 		if boarding != "":
 			return "Boarding after a BOARD load gave '%s'." % boarding
 		if GameState.tractor_job != GameState.TRACTOR_JOB_DONE or CoopWalkers.is_out(HOST):
 			return "Boarding after a BOARD load must finish the job, at %d." % GameState.tractor_job
-		if GameState.phone_log.count(GameState.tractor_controls_line()) != said_before + 1:
-			return "Boarding must post the controls line once."
+		if GameState.phone_log.count(GameState.TRACTOR_BOARDED_LINE) != said_before + 1:
+			return "Boarding must post the shared line once."
 		return ""
 	)
 
@@ -519,11 +538,14 @@ func test_a_guest_joining_mid_job_follows_the_step_to_done() -> String:
 			elif not GameState.TRACTOR_JOB_FIT in heard:
 				problem = "The guest's tractor_job_changed was not emitted: %s." % [heard]
 		if problem == "":
-			state.tractor_job = GameState.TRACTOR_JOB_DONE
+			state.tractor_job = GameState.TRACTOR_JOB_BOARD
+			state.tractor_boarded(HOST)
 			host_sync.send_farm()
 			_until(func() -> bool: return gstate.tractor_job == GameState.TRACTOR_JOB_DONE)
 			if gstate.tractor_job != GameState.TRACTOR_JOB_DONE or not QuestLog.tractor_job_card(gstate, GUEST).is_empty():
 				problem = "DONE must reach the guest and clear its card (step %d)." % gstate.tractor_job
+			elif GameState.TRACTOR_BOARDED_LINE not in gstate.phone_log or gstate.phone_log.any(func(line: String) -> bool: return line.begins_with(GameState.TRACTOR_CONTROLS_START)):
+				problem = "The guest should hear about the tractor without the host's controls."
 			elif gstate.rover_for(GUEST) != GUEST_ROVER or gstate.tractor_lock_for(GUEST) != "":
 				problem = "The guest lost its own rover at DONE."
 	problem = _finish(problem)
@@ -724,6 +746,8 @@ func test_the_controls_line_reads_the_keys_as_they_are_set() -> String:
 ## Runs `body` on the farm scene, with the host on foot beside the tractor at step `job`.
 func _on_the_farm(job: int, body: Callable) -> String:
 	return _with_live(func() -> String:
+		# Another suite may have left a line in the water.
+		CoopWalkers.forget()
 		var saved: Array = [GameState.local_player_id, FarmCommands.guest, Controls.last_device, Controls.pad_present_override]
 		GameState.local_player_id = HOST
 		FarmCommands.guest = false
@@ -791,6 +815,20 @@ func test_on_foot_each_key_says_what_it_needs() -> String:
 		if not beside.contains(part) or not till.contains(part):
 			return "E at the tractor said '%s' and tilling '%s'." % [beside, till]
 		return "" if later == tab else "With the tractor earned Tab said '%s'." % later)
+
+
+func test_a_locked_tractor_does_not_hide_the_ride_beside_it() -> String:
+	return _on_the_farm(GameState.TRACTOR_JOB_RUN, func(farm: Node) -> String:
+		var other := GameState.ensure_player_rover(GUEST)
+		var at := Vector3(3.0, 0.05, 0.0)
+		GameState.park_rover(other, Transform3D(Basis.IDENTITY, at))
+		farm.rover_node_for_id(other).global_position = at
+		farm._rover.global_position = at + Vector3.RIGHT * 4.0
+		_stand(farm, at + Vector3.RIGHT * 1.5)
+		if not farm._walkers.rover_in_reach() or not str(farm.verb_target().get("verb", "")).begins_with("Ride with"):
+			return "The locked tractor and a free ride must both be in reach."
+		farm._get_out_or_in()
+		return "" if CoopWalkers.riding_rover(HOST) == other else "Get in chose the locked tractor.")
 
 
 ## "Dip the tank" and "Take can" showed at the dead tractor from the first second. They wait

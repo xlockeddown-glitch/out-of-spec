@@ -337,6 +337,8 @@ func _buy() -> void:
 	_set_busy(true)
 	var buyer: String = GameState.local_player_id
 	var visit: int = CoopWalkers.coffee_visit
+	if FarmCommands.guest:
+		CoopWalkers.coffee_order_visit = visit
 	var answer: Variant = await FarmCommands.request(&"coffee_buy", [])
 	# Paid for by now, so the boost comes before anything that could stop here.
 	var drunk: bool = sold(answer, buyer)
@@ -430,9 +432,7 @@ func _choose(more: bool) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if PlaytestNotes.is_typing():
-		return
-	if not (event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion or event is InputEventAction):
+	if not Controls.panel_input(event):
 		return
 	# The pour has its own keys.
 	if _game != null and _game.is_playing():

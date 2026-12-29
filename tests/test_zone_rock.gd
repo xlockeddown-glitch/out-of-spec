@@ -58,15 +58,18 @@ func test_every_zone_keeps_its_own_rock_and_material_beside_the_others() -> Stri
 func _material_problem(built: Array[Array], repainted: bool = true) -> String:
 	var owners: Dictionary[Material, String] = {}
 	var arches: int = 0
+	var unpainted: PackedStringArray = []  # every one at once: each mean is measured by a run
 	for entry: Array in built:
 		var rock: TunnelRock = entry[2]
 		var who: String = "%s depth %d" % [entry[0], entry[1]]
 		var wrong: String = RockLook.skin_problem(rock, entry[0])
 		# The Lava Tubes paint while they build, so theirs must always be right.
-		if wrong == "" and (repainted or entry[0] == "lava_tubes"):
-			wrong = RockLook.paint_problem(rock, entry[0], entry[1])
 		if wrong != "":
 			return "Depth %d, %s" % [entry[1], wrong]
+		if repainted or entry[0] == "lava_tubes":
+			var off: String = "Depth %d, %s" % [entry[1], RockLook.paint_problem(rock, entry[0], entry[1])]
+			if not off.ends_with(", ") and not off in unpainted:
+				unpainted.append(off)
 		var mine: Array[Material] = [RockLook.skin(rock)]
 		for middle: Vector3 in rock._lintels:
 			mine.append_array([rock._lintels[middle], rock._lintel_trims[middle]] as Array[Material])
@@ -75,6 +78,8 @@ func _material_problem(built: Array[Array], repainted: bool = true) -> String:
 				return "%s shares a material with %s." % [who, owners[material]]
 			owners[material] = who
 		arches += rock._lintels.size()
+	if not unpainted.is_empty():
+		return " | ".join(unpainted)
 	return "" if arches > 0 else "No arch was built, so the arch colors prove nothing."
 
 

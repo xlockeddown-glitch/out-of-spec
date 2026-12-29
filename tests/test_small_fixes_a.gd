@@ -214,8 +214,9 @@ func test_coming_back_from_the_farm_clears_the_dose() -> String:
 
 # --- The guide arrow ---------------------------------------------------------------
 
-func test_the_first_audit_points_at_the_lab() -> String:
-	if QuestGuide.place_of("warmly_dispatch", "first_audit") != "cal_lab":
+func test_waiting_for_the_first_audit_points_nowhere() -> String:
+	# The audit comes on its own day, so it is never NEXT and has no arrow (batch 74, C1).
+	if QuestGuide.place_of("warmly_dispatch", "first_audit") != "":
 		return "The first audit leads to '%s'." % QuestGuide.place_of("warmly_dispatch", "first_audit")
 	var wrong: Array[String] = QuestGuide.problems(DataManager.get_raw(QuestGuide.TABLE))
 	if not wrong.is_empty():
@@ -223,7 +224,7 @@ func test_the_first_audit_points_at_the_lab() -> String:
 	var guided: RefCounted = Guided.new()
 	return await guided._apart(func() -> String:
 		GameState.quest_state["warmly_dispatch"] = guided._entry()
-		if QuestGuide.suggested(GameState, HOST) != "warmly_dispatch":
+		if QuestGuide.suggested(GameState, HOST) != "":
 			return "The first open quest is '%s'." % QuestGuide.suggested(GameState, HOST)
 		var place: String = QuestGuide.pinned_place(GameState, HOST)
-		return "" if place == "cal_lab" else "The audit's arrow leads to '%s'." % place)
+		return "" if place == "" else "The audit's arrow leads to '%s'." % place)

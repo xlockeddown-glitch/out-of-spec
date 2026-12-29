@@ -2,6 +2,7 @@ extends RefCounted
 ## Slice 604: the Test Yard alone: its doors, the ways through its real solids, its form, its cost,
 ## what the camera sees, and the shed and farm round it.
 
+const Pace := preload("res://tests/helpers/room_pace.gd")
 const FarmScene: PackedScene = preload("res://scenes/main_farm.tscn")
 const CasesScript: GDScript = preload("res://tests/test_maybe_case.gd")
 const STEP_M: float = 0.25
@@ -152,6 +153,29 @@ func test_the_back_door_opens_in_a_shed_that_is_running() -> String:
 			return "Before the cannon is solved the back door is drawn shut, and is shut."
 		if not open or _swaps != [WalkAreaScene.SCENE_PATH] or WalkAreaScene.area_id != MaybeYard.ID or WalkAreaScene.arrive_cell != MaybeYard.DOOR_LAND:
 			return "Solved: open %s, led to %s at %s." % [open, WalkAreaScene.area_id, WalkAreaScene.arrive_cell]
+		return "")
+
+
+## The paper is behind the writing all the way across, not only in the middle.
+func test_the_shut_notes_writing_is_in_front_of_its_paper() -> String:
+	return await _held(func() -> String:
+		var scene: WalkAreaScene = _scene(MaybeShed.ID)
+		var note := scene.find_child("ShutNote", true, false) as Node3D
+		var words := note.find_children("*", "Label3D", true, false)[0] as Label3D
+		var paper := note.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+		var form: TriangleMesh = paper.mesh.generate_triangle_mesh()
+		var to_paper: Transform3D = paper.transform.affine_inverse() * words.transform
+		var size: Vector2 = scene._hint.get_theme_font(&"font").get_multiline_string_size(words.text, HORIZONTAL_ALIGNMENT_CENTER, -1, words.font_size) * words.pixel_size
+		scene.free()
+		for across: int in range(-5, 6):
+			for up: int in range(-2, 3):
+				var at := Vector3(size.x * across * 0.1, size.y * up * 0.2, 0.0)
+				var hit: Dictionary = form.intersect_ray(to_paper * (at + Vector3.BACK), to_paper.basis * Vector3.FORWARD)
+				if hit.is_empty():
+					return "The writing runs off the paper at %s." % at
+				var front: float = (to_paper.affine_inverse() * (hit.position as Vector3)).z
+				if front > -0.005:
+					return "The paper is %.3f m in front of the writing at %s." % [front, at]
 		return "")
 
 
@@ -376,7 +400,6 @@ func test_the_gate_lets_out_beside_a_parked_rover() -> String:
 
 
 func _load_us(id: String) -> int:
-	CrawlGround._laid.clear()
 	var from: int = Time.get_ticks_usec()
 	var scene: WalkAreaScene = _scene(id)
 	var took: int = Time.get_ticks_usec() - from
@@ -395,13 +418,8 @@ func test_the_yard_costs_no_more_than_it_may() -> String:
 		scene.free()
 		if faces > 60000 or lights.size() > 4 or shadows > 1:
 			return "%d triangles, %d lights, %d with shadows." % [faces, lights.size(), shadows]
-		var yard: int = 1 << 60
-		var cave: int = 1 << 60
-		for turn: int in 5:
-			cave = mini(cave, _load_us(SingingCave.ID))
-			yard = mini(yard, _load_us(MaybeYard.ID))
-		print("Test Yard: %d triangles, loads in %.1f ms (singing cave %.1f ms)" % [faces, yard / 1000.0, cave / 1000.0])
-		return "" if yard <= cave else "The yard loads in %d us, the singing cave in %d us." % [yard, cave])
+		print("Test Yard: %d triangles" % faces)
+		return Pace.problem(MaybeYard.ID, _load_us))
 
 
 func test_every_string_fits() -> String:

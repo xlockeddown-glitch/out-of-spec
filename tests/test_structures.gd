@@ -16,16 +16,23 @@ var _seen: Dictionary = {}
 
 
 class BuildHUD extends FieldPhoneHUD:
+	var build_text := ""
+
+	func set_build(text: String, _why: String = "") -> void:
+		build_text = text
+
 	func push_log(_line: String, _refused: bool = false) -> void:
 		pass
 
 
 class BuildMoveFarm extends "res://scripts/main_farm.gd":
+	var target_cell := Vector2i(10, 10)
+
 	func _build_stopped() -> bool:
 		return true
 
 	func _build_cell() -> Vector2i:
-		return Vector2i(10, 10)
+		return target_cell
 
 	func _build_origin(target: Vector2i, kind: String, rot: int) -> Vector2i:
 		return Structures.placement_origin(target, kind, rot, Vector2.LEFT)
@@ -247,6 +254,36 @@ func test_a_footprint_must_not_trap_the_rover() -> String:
 	return ""
 
 
+func test_a_rover_across_two_cells_needs_an_open_side_on_the_outer_ring() -> String:
+	var scan := _scan()
+	if scan != "":
+		return scan
+	var last := Structures.NO_ORIGIN
+	for cell: Vector2i in _ok:
+		if StonePieces.problem(cell, StonePieces.WALL, {}, [], {}, SEED) == "":
+			last = cell
+			break
+	if last == Structures.NO_ORIGIN:
+		return "No open spot for both a wall and a fence."
+	var first := last + Vector2i.LEFT + Vector2i.UP
+	var second := first + Vector2i.DOWN
+	var parked := _pose(first)
+	parked.origin.z += Terrain.CELL_M * 0.5
+	var rovers: Array[Transform3D] = [parked]
+	var fences: Dictionary = {}
+	for cell: Vector2i in [first + Vector2i.LEFT, first + Vector2i.RIGHT, second + Vector2i.LEFT, second + Vector2i.DOWN]:
+		fences[cell] = { "kind": "fence", "rot": 0 }
+	var walls: Dictionary[Vector2i, int] = {}
+	if Structures.problem(last, "fence", 0, fences, walls, rovers, {}, SEED, [], 99) != "":
+		return "The tractor still has an exit at the other end."
+	walls[first + Vector2i.UP] = StonePieces.WALL
+	if Structures.problem(last, "fence", 0, fences, walls, rovers, {}, SEED, [], 99) != "That would trap the rover.":
+		return "The sixth side must not close around a tractor parked on a cell edge."
+	if StonePieces.problem(last, StonePieces.WALL, walls, rovers, {}, SEED, [], [], fences) != "That would trap the rover.":
+		return "A stone wall must not close the same gap either."
+	return ""
+
+
 func test_cost_and_level_gates() -> String:
 	var scan: String = _scan()
 	if scan != "":
@@ -259,6 +296,12 @@ func test_cost_and_level_gates() -> String:
 	gs.credits = 0
 	if gs.place_structure(_at(open), "fence", 0) == "" or not gs.structures.is_empty():
 		problems.append("No stone must refuse a fence.")
+	gs.stone = 2
+	gs.credits = -1
+	if gs.place_structure(_at(open), "fence", 0) != "" or gs.stone != 0 or gs.credits != -1:
+		problems.append("A fence in debt should take only its two stone.")
+	if gs.structures.has(open):
+		gs.remove_structure(_at(open))
 	gs.stone = 100
 	gs.credits = 500
 	for kind: String in Structures.kinds():
@@ -300,10 +343,11 @@ func test_remove_refunds_half_and_a_refused_move_stays() -> String:
 	if gs.remove_structure(_at(open)) != "" or gs.stone != stone_after + 3 or gs.credits != credits_after + 5:
 		problems.append("A shed must refund half: stone %d credits %d" % [gs.stone, gs.credits])
 	gs.place_structure(_at(open), "fence", 0)
+	var carried: Dictionary = gs.structures[open]
 	var before_stone: int = gs.stone
 	var before_xp: int = gs.skill_xp("building", ME)
-	if gs.move_structure(_at(open), _at(Vector2i(-1, -1)), 0) == "" or not gs.structures.has(open) or gs.structures.has(Vector2i(-1, -1)):
-		problems.append("A move onto the plot must leave the fence.")
+	if gs.move_structure(_at(open), _at(Vector2i(-1, -1)), 0) == "" or not is_same(gs.structures.get(open), carried) or gs.structures.has(Vector2i(-1, -1)):
+		problems.append("A move onto the plot must leave the same fence in hand.")
 	if gs.stone != before_stone or gs.skill_xp("building", ME) != before_xp:
 		problems.append("A refused move must spend nothing and pay no XP.")
 	if gs.move_structure(_at(open), _at(other), 1) != "" or gs.structures.has(open) or str(gs.structures[other].get("kind", "")) != "fence":
@@ -641,6 +685,49 @@ func test_build_mode_can_close_when_the_rover_is_away() -> String:
 	return "" if still_closed else "Build Mode must stay closed when the rover is away."
 
 
+func test_upgrade_preview_uses_the_existing_origin_and_rotation() -> String:
+	var saved := GameState.structures
+	var xp := GameState.player_skill_xp
+	var stone := GameState.stone
+	var credits := GameState.credits
+	GameState.structures = {}
+	GameState.player_skill_xp = { GameState.local_player_id: { "building": GameState.xp_for_level(60) } }
+	GameState.stone = 6
+	GameState.credits = 20
+	var farm := BuildMoveFarm.new()
+	farm._structures_view = StructuresView.new()
+	var hud := BuildHUD.new()
+	farm._hud = hud
+	farm._build_on = true
+	farm._build_kind = "tool_barn"
+	var problem := "No clear spot for a tool barn."
+	for x: int in range(-30, 30):
+		var origin := Vector2i(x, -20)
+		if GameState.preview_structure(_at(origin), "tool_barn", 1) != "":
+			continue
+		GameState.structures[origin] = { "kind": "shed", "rot": 1 }
+		farm.target_cell = origin + Vector2i.ONE
+		farm._update_build_preview()
+		var ghost := farm._structures_view._ghost
+		var center := (Vector2(origin) + Vector2(1.0, 1.5)) * Terrain.CELL_M
+		problem = ""
+		if farm._build_why != "" or ghost == null or Vector2(ghost.position.x, ghost.position.z) != center:
+			problem = "A shed upgrade should be green at the rotated shed's origin: %s" % farm._build_why
+		elif "6 stone, 20 CR" not in hud.build_text:
+			problem = "The preview should quote only the upgrade cost: %s" % hud.build_text
+		elif GameState.stone != 6 or GameState.credits != 20 or GameState.structures[origin].kind != "shed":
+			problem = "Previewing the upgrade must not buy it."
+		break
+	farm._structures_view.free()
+	farm._hud.free()
+	farm.free()
+	GameState.structures = saved
+	GameState.player_skill_xp = xp
+	GameState.stone = stone
+	GameState.credits = credits
+	return problem
+
+
 func test_carrying_sends_the_carried_kind_footprint_and_selected_rotation() -> String:
 	var farm := BuildMoveFarm.new()
 	var source := Vector2i(-10, -10)
@@ -648,21 +735,27 @@ func test_carrying_sends_the_carried_kind_footprint_and_selected_rotation() -> S
 	var was_guest := FarmCommands.guest
 	var old_remote := FarmCommands.remote
 	var sent: Array = []
-	GameState.structures[source] = { "kind": "tool_barn", "rot": 0, "wear": 0 }
+	GameState.structures.clear()
+	GameState.structures[source] = { "kind": "tool_barn", "rot": 0, "wear": 0, "day_built": 4 }
 	FarmCommands.guest = true
 	FarmCommands.remote = func(action: StringName, arguments: Array) -> String:
 		sent.append_array([action, arguments])
 		return ""
-	farm._build_carrying = true
-	farm._build_carry = source
-	farm._build_kind = "fence"
+	farm._hud = BuildHUD.new()
+	farm._build_on = true
+	farm.target_cell = source
+	await farm._build_place()
+	# An unchanged copy from FarmSync should keep the move alive.
+	GameState.structures[source] = GameState.structures[source].duplicate()
+	farm.target_cell = Vector2i(10, 10)
 	farm._build_rot = 1
 	await farm._build_place()
+	farm._hud.free()
 	FarmCommands.remote = old_remote
 	FarmCommands.guest = was_guest
 	GameState.structures = saved
 	farm.free()
-	var expected := [&"move_structure", [Vector3i(-10, 0, -10), Vector3i(9, 0, 10), 1]]
+	var expected := [&"move_structure", [Vector3i(-10, 0, -10), Vector3i(9, 0, 10), 1, "tool_barn", 4]]
 	return "" if sent == expected else "Expected the move command to use the rotated barn's footprint: %s" % [sent]
 
 

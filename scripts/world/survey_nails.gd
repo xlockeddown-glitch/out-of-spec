@@ -37,7 +37,7 @@ const NOTES: Array[String] = [
 
 static var _fixed: Dictionary[Vector2i, String] = {}
 static var _last: Array = []
-static var _reachable: Dictionary[Vector2i, bool] = {}
+static var _routes: Dictionary = {}
 static var _spots_key: Array = []
 static var _spots: Array[Vector2] = []
 static var _bands_key: Array = []
@@ -60,8 +60,20 @@ static func stage(total: int) -> int:
 
 # Use the farm route sweep, including player-built enclosures. Flood only on changes.
 static func paths(farm: Node) -> Dictionary[Vector2i, bool]:
+	return _paths(farm, false)
+
+
+## A walker can cross a path tile even though a nail or stone cannot go there.
+static func walking_paths(farm: Node) -> Dictionary[Vector2i, bool]:
+	return _paths(farm, true)
+
+
+static func _paths(farm: Node, walking: bool) -> Dictionary[Vector2i, bool]:
 	var key: Array = [farm.world_seed, farm.structures, farm.stone_pieces, farm.dug]
 	if key != _last:
+		_last = key.duplicate(true)
+		_routes.clear()
+	if not _routes.has(walking):
 		if _fixed.is_empty():
 			_fixed = LayoutSweep.fixed_cells()
 		var blocked: Dictionary[Vector2i, String] = _fixed.duplicate()
@@ -71,16 +83,21 @@ static func paths(farm: Node) -> Dictionary[Vector2i, bool]:
 			LayoutSweep._box(blocked, prop.at, Vector2(prop.size.x, prop.size.z) * 0.5, "rock")
 		for origin: Vector2i in farm.structures:
 			var row: Dictionary = farm.structures[origin]
+			if not Structures.blocks(row.kind):
+				continue
 			for cell: Vector2i in Structures.footprint(origin, row.kind, row.get("rot", 0)):
 				blocked[cell] = "building"
-		for cell: Vector2i in farm.stone_pieces.keys() + farm.dug.keys():
-			blocked[cell] = "works"
-		_last = key.duplicate(true)
+		# A walker steps over pads, channels and dug ground. Only a wall stops them.
+		for cell: Vector2i in farm.stone_pieces:
+			if not walking or farm.stone_pieces[cell] == StonePieces.WALL:
+				blocked[cell] = "works"
+		if not walking:
+			for cell: Vector2i in farm.dug:
+				blocked[cell] = "works"
 		# Start on the approach to the hook. The farm centre can have a shed on it.
-		_reachable = LayoutSweep._reachable(blocked, Terrain.cell_at(POST + Vector2.DOWN * 2))
-		if _reachable.is_empty():
-			_reachable = LayoutSweep._reachable(blocked)
-	return _reachable
+		var reachable := LayoutSweep._reachable(blocked, Terrain.cell_at(POST + Vector2.DOWN * 2))
+		_routes[walking] = LayoutSweep._reachable(blocked) if reachable.is_empty() else reachable
+	return _routes[walking]
 
 
 # Each slot keeps to its own band of the farm's free ground, with BAND_GAP_M between bands, so covering one
@@ -213,10 +230,21 @@ static func problem(rows: Variant, total: Variant, players: Array) -> String:
 	var remaining: int = total
 	for who: Variant in rows:
 		var row: Variant = rows[who]
-		if not who is String or who not in players or not row is Dictionary or row.size() != 3:
+		if not who is String or who not in players or not row is Dictionary or row.size() != 3 + int(row.has("sites")):
 			return "Unknown surveyor."
 		if not row.get("total") is int or not row.get("complete") is int or not row.get("days") is Dictionary or row.days.size() > HISTORY or row.total < 1 or row.total > LIMIT or row.complete < 0 or row.complete > row.total / COUNT:
 			return "Invalid survey record."
+		var sites: Variant = row.get("sites", {})
+		if not sites is Dictionary or sites.size() > row.days.size():
+			return "Invalid nail sites."
+		for day: Variant in sites:
+			if not day is int or not row.days.get(day) is String or not sites[day] is Dictionary or sites[day].size() > COUNT:
+				return "Invalid nail day."
+			for slot: Variant in sites[day]:
+				var at: Variant = sites[day][slot]
+				if not slot is int or slot < 0 or slot >= COUNT or str(slot) not in row.days[day] \
+						or not at is Vector2 or not at.is_finite() or absf(at.x) > 78 or absf(at.y) > 78:
+					return "Invalid nail site."
 		var complete: int = 0
 		var count: int = 0
 		for day: Variant in row.days:
@@ -266,6 +294,10 @@ static func dig(farm: Node, slot: int, day: int, who: String) -> String:
 		return "Stand over the nail."
 	if oldest >= 0 and ids.is_empty():
 		row.days.erase(oldest)
+	# Only today's markers need their exact positions. Keep the dig history in days.
+	var today: Dictionary = row.get("sites", {}).get(day, {})
+	today[slot] = sites[slot]
+	row.sites = {day: today}
 	row.days[day] = ids + str(slot)
 	row.total += 1
 	row.complete += int(ids.length() + 1 == COUNT)

@@ -118,6 +118,7 @@ func build(scene: WalkAreaScene) -> void:
 		_card(at["card"])
 		_port(at["port"])
 		_tubes(at["tubes"])
+		ElevatorLobbyArt.build_lobby_art(self)
 		# Against the side wall, behind whoever uses it, and clear of the way out's sign.
 		rack = _piece(_thing("Rack", Vector3(-half.x + 0.4, 0.0, at["rack"].z - 0.25)), "weight_rack")
 		rack.rotation.y = PI / 2.0
@@ -233,8 +234,7 @@ func _lobby_gate(at: Vector3) -> void:
 	car.scale.z = 0.28
 	car.position.z = ElevatorProps.GATE_Z * car.scale.z + 0.16
 	bell = _piece(car.get_node("Bell"), "bell")
-	_card_on_gate = TunnelLook.part(TunnelLook.box(Vector3(0.6, 0.35, 0.03)), at + Vector3(0.0, 1.3, 0.2), TunnelLook.flat_mat(CREAM))
-	add_child(_card_on_gate)
+	_card_on_gate = ElevatorLobbyArt.build_gate_card(self, at + Vector3(0.0, 1.3, 0.2))
 
 
 func update_car(state: Dictionary, now: float, delta: float) -> void:
@@ -473,25 +473,15 @@ func _advance_bell(delta: float) -> void:
 
 
 func _drum_house(at: Vector3) -> void:
-	var house: Node3D = _thing("DrumHouse", at)
-	_box(house, Vector3(1.8, 0.3, 0.8), Vector3(0.0, 0.15, 0.4), WOOD)
-	_round(house, 0.55, 1.3, Vector3(0.0, 0.85, 0.45), STEEL, Vector3(0.0, 0.0, 90.0))
-	for side: float in [-0.7, 0.7]:
-		_round(house, 0.65, 0.1, Vector3(side, 0.85, 0.45), BRASS, Vector3(0.0, 0.0, 90.0))
+	ElevatorLobbyArt.build_drum_house(_thing("DrumHouse", at))
 
 
 func _card(at: Vector3) -> void:
-	var card: Node3D = _thing("Card", at)
-	_box(card, Vector3(0.9, 0.7, 0.04), Vector3(0.0, 1.45, 0.02), BRASS)
-	_box(card, Vector3(0.76, 0.56, 0.02), Vector3(0.0, 1.45, 0.05), CREAM)
+	ElevatorLobbyArt.build_notice_card(_thing("Card", at))
 
 
 func _tubes(at: Vector3) -> void:
-	var tubes: Node3D = _thing("Tubes", at)
-	for index: int in 5:
-		var x: float = -0.6 + 0.3 * index
-		_round(tubes, 0.07, 1.6, Vector3(x, 1.8, 0.1), BRASS)
-		_round(tubes, 0.13, 0.14, Vector3(x, 1.05, 0.16), BRASS, Vector3(60.0, 0.0, 0.0))
+	ElevatorLobbyArt.build_speaking_tubes(_thing("Tubes", at))
 
 
 func _port(at: Vector3) -> void:

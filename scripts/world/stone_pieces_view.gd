@@ -15,6 +15,7 @@ const LIP_WIDTH_M: float = 0.22
 
 var _pieces: Dictionary[Vector2i, Node3D] = {}
 var _shown: Dictionary[Vector2i, int] = {}
+var _heights: Dictionary[Vector2i, PackedFloat64Array] = {}
 var _material := StandardMaterial3D.new()
 
 
@@ -23,56 +24,51 @@ func _ready() -> void:
 	_material.roughness = 0.95
 	_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	GameState.stone_changed.connect(_refresh)
-	GameState.terrain_changed.connect(_rebuild)
-	_rebuild()
+	GameState.terrain_changed.connect(_refresh.bind(true))
+	_refresh()
 
 
-## Draws what changed.
-func _refresh() -> void:
-	# A pad moves the ground its neighbors stand on, so they are drawn again.
-	if _pads_moved():
-		for cell: Vector2i in _pieces.keys():
-			_remove(cell)
+## A terrain change includes any leveling under pads, on the host and guests alike.
+func _refresh(ground_changed: bool = false) -> void:
+	if not ground_changed and _shown == GameState.stone_pieces:
+		return
 	for cell: Vector2i in _pieces.keys():
-		if GameState.stone_pieces.get(cell, -1) != _shown.get(cell, -1) or _next_to_channel_change(cell):
+		if GameState.stone_pieces.get(cell, -1) != _shown.get(cell, -1) or _next_to_channel_change(cell) \
+				or (ground_changed and _heights[cell] != _ground_under(cell)):
 			_remove(cell)
 	for cell: Vector2i in GameState.stone_pieces:
 		if not _pieces.has(cell):
 			_add(cell)
-	_shown = GameState.stone_pieces.duplicate()
+	if _shown != GameState.stone_pieces:
+		_shown = GameState.stone_pieces.duplicate()
 
 
-## True if a pad was built or taken up since the pieces were last drawn.
-func _pads_moved() -> bool:
-	for cell: Vector2i in GameState.stone_pieces:
-		if GameState.stone_pieces[cell] == StonePieces.PAD and _shown.get(cell, -1) != StonePieces.PAD:
-			return true
-	for cell: Vector2i in _shown:
-		if _shown[cell] == StonePieces.PAD and GameState.stone_pieces.get(cell, -1) != StonePieces.PAD:
-			return true
-	return false
+## The nine samples used by the slabs, lips and wall box, including shared edges.
+func _ground_under(cell: Vector2i) -> PackedFloat64Array:
+	var heights := PackedFloat64Array()
+	var side: int = Terrain.CELL_M + 1
+	heights.resize(side * side)
+	for x: int in side:
+		for z: int in side:
+			heights[x * side + z] = _ground(cell * Terrain.CELL_M + Vector2i(x, z))
+	return heights
 
 
 ## A channel's lips depend on its neighbors.
 func _next_to_channel_change(cell: Vector2i) -> bool:
 	if GameState.stone_pieces.get(cell, -1) != StonePieces.CHANNEL:
 		return false
-	for around: Vector2i in Terrain.neighbors(cell):
+	for side: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+		var around := cell + side
 		if (GameState.stone_pieces.get(around, -1) == StonePieces.CHANNEL) != (_shown.get(around, -1) == StonePieces.CHANNEL):
 			return true
 	return false
 
 
-## Everything again, as the ground under it moved.
-func _rebuild() -> void:
-	for cell: Vector2i in _pieces.keys():
-		_remove(cell)
-	_refresh()
-
-
 func _remove(cell: Vector2i) -> void:
 	_pieces[cell].queue_free()
 	_pieces.erase(cell)
+	_heights.erase(cell)
 
 
 func _add(cell: Vector2i) -> void:
@@ -107,6 +103,7 @@ func _add(cell: Vector2i) -> void:
 	mesh_instance.mesh = tool.commit()
 	mesh_instance.material_override = _material
 	_pieces[cell] = node
+	_heights[cell] = _ground_under(cell)
 	add_child(node)
 
 

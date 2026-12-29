@@ -122,6 +122,8 @@ func _release_larder(farm: GameStateScript, commands: Node) -> String:
 	for instrument: String in GameState.LARDER_INSTRUMENTS:
 		var reference: DriftingSensor = farm.get_sensor(GameState.LARDER_REFERENCE_KINDS[instrument][0])
 		farm.owned_standards.get_or_add(reference.calibrated_by, day)
+		if not farm.certificates.has(reference.calibrated_by):
+			farm._issue_certificate(reference.calibrated_by, day, null, 0.0, false, "the maker", "MKR")
 		reference.last_cal_day = day
 		reference.cal_due_day = day
 		if commands.execute(HOST, &"larder_calibrate", [instrument]) != "":
@@ -279,28 +281,56 @@ func test_larder_export_pays_once_logs_chain_and_odalys_calls_once() -> String:
 	)
 
 
-func test_export_also_sells_crops_in_harvest_bin_when_present() -> String:
-	return _with_farm(func(farm: GameStateScript, commands: Node) -> String:
-		var setup_err: String = _release_larder(farm, commands)
-		if setup_err != "":
-			return setup_err
-		_park_at_pad(farm, HOST)
-		GameClock.elapsed_days += float(GameState.LARDER_HARVEST_DAYS)
-		if commands.execute(HOST, &"larder_harvest", []) != "":
-			return "Setup: harvest."
-		var crop_id: String = farm.crop_ids()[0]
-		farm.harvest_bin.append({ "crop_id": crop_id, "in_spec": true, "out_of_band_days": 0 })
-		var bin_val: int = farm.harvest_bin_value(HOST)
-		var credits_before: int = farm.credits
-		_park_at_terminal(farm, HOST)
-		if commands.execute(HOST, &"larder_export", []) != "":
-			return "Export with crops in bin must succeed."
-		if not farm.harvest_bin.is_empty() or farm.credits != credits_before + GameState.LARDER_EXPORT_CREDITS + bin_val:
-			return "Export must sell waiting crops in the same lump."
-		if _lines_with(farm, "certified silk with the crops") != 1:
-			return "The EXPORT line must mention the crops that were sold."
-		return ""
-	)
+func test_guest_export_sells_the_whole_bin_once() -> String:
+	for contents: String in ["empty", "gifts", "mixed"]:
+		var issue: String = _with_farm(_guest_export.bind(contents))
+		if issue != "":
+			return contents + ": " + issue
+	return ""
+
+
+func _guest_export(farm: GameStateScript, commands: Node, contents: String) -> String:
+	var issue: String = _release_larder(farm, commands)
+	if issue != "":
+		return issue
+	_park_at_pad(farm, OTHER)
+	GameClock.elapsed_days += float(GameState.LARDER_HARVEST_DAYS)
+	if commands.execute(OTHER, &"larder_harvest", []) != "":
+		return "Setup: harvest."
+	if contents != "empty":
+		farm.harvest_bin.append({"gift_id": "hen_egg", "gift_price": 12})
+	if contents == "mixed":
+		farm.harvest_bin.append({"crop_id": "dust_turnip", "in_spec": true, "out_of_band_days": 0})
+	_park_at_terminal(farm, OTHER)
+	var local: String = GameState.local_player_id
+	GameState.local_player_id = OTHER
+	GameState.larder_state = farm.larder_state.duplicate(true)
+	var ui := ShuttleUI.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(ui)
+	ui.open()
+	var warned: bool = ui._larder_notice.is_visible_in_tree() and ui._larder_export_button.is_visible_in_tree() \
+		and ui._larder_export_button.text == "Export silk for %s CR" % SP811.integer(GameState.LARDER_EXPORT_CREDITS) \
+		and ui._larder_notice.text == "Lin also buys everything in the harvest bin, including animal gifts."
+	ui.free()
+	GameState.local_player_id = local
+	var total: int = farm.credits + GameState.LARDER_EXPORT_CREDITS + farm.harvest_bin_value(OTHER)
+	if not warned or commands.execute(OTHER, &"larder_export", []) != "":
+		return "Missing sale warning or export refused."
+	if commands.execute(OTHER, &"larder_export", []) == "" or _lines_with(farm, "EXPORT: Lin sealed") != 1 \
+			or _lines_with(farm, "certified silk with the harvest bin's contents") != int(contents != "empty"):
+		return "Wrong receipt or second launch."
+	var late: GameStateScript = GameStateScript.new()
+	late.build_registry()
+	var opened: bool = SaveGame.farm_open
+	var packet: PackedByteArray = FarmSync.capture(farm)
+	FarmCommands.guest = true
+	issue = FarmSync.join(packet, late)
+	FarmCommands.guest = false
+	SaveGame.farm_open = opened
+	if issue == "" and (late.credits != total or late.larder_state.stage != 7 or not late.harvest_bin.is_empty()):
+		issue = "The late join missed the export or the bin sale."
+	late.free()
+	return issue
 
 
 func test_validator_and_saves_at_stages_5_6_7() -> String:
@@ -461,7 +491,7 @@ func test_guest_refuses_larder_export_locally_and_sunsetting_posts_once() -> Str
 		farm.update_quests()
 		if _lines_with(farm, sunsetting) != 1:
 			return "Sunsetting call must stay at one line, got %d." % _lines_with(farm, sunsetting)
-		if _lines_with(farm, "certified silk with the crops") != 0:
+		if _lines_with(farm, "certified silk with the harvest bin's contents") != 0:
 			return "The EXPORT line must not claim crops when none were sold."
 		return ""
 	)
@@ -503,6 +533,27 @@ func test_harvest_uses_the_acting_players_own_pose() -> String:
 		_park_at_pad(farm, OTHER)
 		if commands.execute(OTHER, &"larder_harvest", []) != "" or int(farm.larder_state["stage"]) != 6:
 			return "A guest at the crate must harvest even with the host away."
+		return ""
+	)
+
+
+func test_harvest_follows_a_borrowed_tractor_in_both_directions() -> String:
+	return _with_farm(func(farm: GameStateScript, commands: Node) -> String:
+		var problem := _release_larder(farm, commands)
+		if problem != "":
+			return problem
+		GameClock.elapsed_days += float(GameState.LARDER_HARVEST_DAYS)
+		var held := CoopWalkers.borrowed
+		CoopWalkers.borrowed = {OTHER: farm.ROVER}
+		_park_at_pad(farm, OTHER)
+		_park_away(farm, HOST)
+		var refused: String = commands.execute(OTHER, &"larder_harvest", [])
+		_park_away(farm, OTHER)
+		_park_at_pad(farm, HOST)
+		var collected: String = commands.execute(OTHER, &"larder_harvest", [])
+		CoopWalkers.borrowed = held
+		if refused != LarderWing.AT_PAD or collected != "" or farm.larder_state.stage != 6:
+			return "Only the tractor at the crate may collect it. '%s', '%s'." % [refused, collected]
 		return ""
 	)
 

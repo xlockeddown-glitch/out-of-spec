@@ -38,6 +38,8 @@ func _forward(deg: float) -> Vector3:
 ## A rover on the farm's ground standing `behind_m` before the middle of `cell`, facing `deg`.
 func _rover(cell: Vector2i, deg: float, behind_m: float = 2.0) -> RoverController:
 	var rover := RoverController.new()
+	rover.set_meta("former_diggers", GameState.diggers.duplicate())
+	GameState.diggers[GameState.local_player_id] = 0
 	rover.rover_id = "test_dig_rover"
 	rover.ground = TerrainGround.new()
 	_root().add_child(rover)
@@ -48,6 +50,7 @@ func _rover(cell: Vector2i, deg: float, behind_m: float = 2.0) -> RoverControlle
 
 
 func _free(rover: RoverController) -> void:
+	GameState.diggers = rover.get_meta("former_diggers")
 	var id: String = rover.rover_id
 	rover.ground.free()
 	rover.free()
@@ -63,6 +66,9 @@ func test_the_outline_and_the_command_name_the_cell_in_front() -> String:
 		var rover: RoverController = _rover(cell, deg, 2.0)
 		var ahead := Vector2(rover.global_position.x, rover.global_position.z) + Vector2(_forward(deg).x, _forward(deg).z) * rover.dig_reach_m
 		var want: Vector2i = Terrain.cell_at(ahead)
+		var facing := Vector2(_forward(deg).x, _forward(deg).z)
+		if FarmShovel.aim(ahead - facing * 1.6, deg_to_rad(deg)) != want:
+			bad.append("The shovel missed the same cell at %s degrees" % deg)
 		if rover.dig_target() != want or rover.dig_cell() != want:
 			bad.append("%s deg: target %s, cell %s, wanted %s" % [deg, rover.dig_target(), rover.dig_cell(), want])
 		rover.queue_command(RoverController.Command.DIG)
@@ -192,6 +198,36 @@ func test_a_dig_that_drifted_a_little_digs_the_lit_cell_and_a_fast_one_does_not(
 	if back != "":
 		bad.append("the farm did not restore: %s" % back)
 	return "" if bad.is_empty() else "; ".join(bad)
+
+
+func test_fill_refuses_a_different_pit_after_uplink_lag() -> String:
+	var cell := _diggable_cell()
+	if cell == Vector2i.MAX:
+		return SETUP
+	var held := SaveGame.snapshot()
+	var rover := _rover(cell, 0.0)
+	var said: Array[String] = []
+	rover.fill_rejected.connect(func(why: String) -> void: said.append(why))
+	var other := cell + Vector2i.RIGHT
+	GameState.dug[cell] = 1
+	GameState.dug[other] = 1
+	rover.global_position.x += 0.95
+	rover.queue_command(RoverController.Command.FILL)
+	rover.global_position.x += 0.1
+	var problem := ""
+	if rover.dig_cell() != other or rover.dig_target() != cell:
+		problem = "The pending fill lost its outline at the edge."
+	rover._execute(rover._commands.pop_front())
+	if said.size() != 1 or GameState.dug.get(cell) != 1 or GameState.dug.get(other) != 1:
+		problem = "A fill that crossed the edge must leave both pits alone."
+	rover.queue_command(RoverController.Command.FILL)
+	rover._execute(rover._commands.pop_front())
+	if said.size() != 1 or GameState.dug.has(other) or GameState.dug.get(cell) != 1:
+		problem = "A new press while stopped should fill only the new pit."
+	_free(rover)
+	var back := SaveGame.restore(held)
+	GameState.terrain_changed.emit()
+	return problem if back == "" else back
 
 
 func test_two_presses_each_keep_their_own_cell_and_origin() -> String:

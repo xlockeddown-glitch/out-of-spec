@@ -54,6 +54,35 @@ func test_plant_needs_tilled_empty_cell_and_charges_seed() -> String:
 	return problem
 
 
+func test_an_older_planting_gets_its_start_once_and_ripens() -> String:
+	var gs := _make_state()
+	GameClock.elapsed_days = 4.75
+	gs.plant_crop(CELL, "lensberry")
+	var days: int = gs.crop("lensberry").growth_days
+	var saved := gs.farm_to_dict()
+	var row: Dictionary = saved.plantings[CELL]
+	row.erase("planted_at")
+	row.days_grown = 1
+	var problem := ""
+	for dated: bool in [true, false]:
+		GameClock.elapsed_days = 6.75
+		if not dated:
+			row.erase("planted_day")
+		problem = gs.farm_from_dict(saved)
+		if problem != "":
+			break
+		var stamp: float = gs.plantings[CELL].get("planted_at", -1.0)
+		if stamp != (4.0 if dated else 5.0) or row.has("planted_at") or gs.plantings[CELL].days_grown != 1:
+			problem = "Restore the missing start without changing the saved crop or its growth."
+			break
+		_grow(gs, days - 1)
+		if not gs.is_crop_ready(CELL) or gs.farm_to_dict().plantings[CELL].planted_at != stamp:
+			problem = "The old planting must ripen from the same start."
+			break
+	_done(gs)
+	return problem
+
+
 func test_seed_cycles_through_every_crop() -> String:
 	var gs: GameStateScript = _make_state()
 	var ids: Array[String] = gs.crop_ids()
@@ -145,6 +174,39 @@ func test_soil_probe_is_an_audited_unit() -> String:
 	return ""
 
 
+func test_brackets_back_to_target_still_show_the_lost_grade_to_a_guest() -> String:
+	var tip: String = preload("res://scripts/main_farm.gd").set_point_keys_text()
+	if not tip.contains("moisture band") or not tip.contains("price for good"):
+		return "Warn about the lasting price cut before the first adjustment: " + tip
+	var gs: GameStateScript = _make_state()
+	gs.plant_crop(CELL, "lensberry")
+	var clean: String = gs.crop_status_text(CELL)
+	for step: int in [1, -1]:
+		for i: int in 6:
+			gs.adjust_setpoint(CELL, step)
+	var today: String = gs.crop_status_text(CELL)
+	var back: bool = gs.is_soil_in_band(CELL)
+	_grow(gs, 1)
+	var guest: GameStateScript = GameStateScript.new()
+	guest.build_registry()
+	var saved_guest: bool = FarmCommands.guest
+	var data: Dictionary = FarmSync.snapshot(gs)
+	FarmCommands.guest = true
+	guest.put_farm(data)
+	var later: String = guest.crop_status_text(CELL)
+	FarmCommands.guest = saved_guest
+	guest.free()
+	_grow(gs, int(gs.crop("lensberry")["growth_days"]) - 1)
+	var entry: Dictionary = gs.harvest_crop(CELL)
+	_done(gs)
+	if not back or clean.contains("OFF SPEC") or entry.get("in_spec", true) or entry.get("out_of_band_days") != 1:
+		return "One trip outside the band must cost the grade: %s / %s" % [clean, entry]
+	for line: String in [today, later]:
+		if not line.contains("OFF SPEC") or not line.contains("moisture band") or not line.contains("pay less"):
+			return "Explain the lost grade even back on target: " + line
+	return ""
+
+
 ## GPT review 1: soil that leaves its band and comes back before morning
 ## still costs the crop its in-spec grade.
 func test_excursion_between_mornings_makes_crop_off_spec() -> String:
@@ -172,6 +234,31 @@ func test_excursion_between_mornings_makes_crop_off_spec() -> String:
 
 ## GPT reviews 1-2: broke after fines, Lin fronts each seed and takes its cost
 ## out of that crop's sale.
+func test_guest_seed_loan_and_receipt_agree_after_reload() -> String:
+	var gs: GameStateScript = _make_state()
+	var who: String = "player_2"
+	gs.set_world_seed(77)
+	gs.credits = 0
+	var cost: int = gs.seed_cost("dust_turnip")
+	var loan: String = "I will cover the Dust Turnip seed. I will take up to %d CR from the sale of that crop." % cost
+	var issue: String = gs.plant_crop(CELL, "dust_turnip", 0, who)
+	if issue == "" and (not gs.phone_log.has("LIN: " + loan) or not Letters.of(gs, who).any(func(row: Dictionary) -> bool: return row.text == loan)):
+		issue = "The loan should be a letter with the seed price."
+	if issue == "":
+		issue = gs.farm_from_dict(gs.farm_to_dict().duplicate(true))
+	if issue == "":
+		_grow(gs, int(gs.crop("dust_turnip").growth_days))
+		gs.harvest_crop(CELL, who)
+		var quote: String = gs.lin_bin_quote(who)
+		var net: int = gs.harvest_bin_value(who)
+		var paid: int = gs.sell_harvest_to_lin(who)
+		var receipt: String = "LIN: Bought 1 crops for %d CR. %s I took out %d CR for seed." % [net, quote, cost]
+		if paid != net or gs.credits != net or not quote.contains("%d CR each" % net) or not gs.phone_log.has(receipt) or Letters.read(receipt)[0] != "":
+			issue = "Lin's receipt and the wallet disagree: %s" % [gs.phone_log]
+	_done(gs)
+	return issue
+
+
 func test_lin_fronts_a_seed_when_broke() -> String:
 	var gs: GameStateScript = _make_state()
 	gs.credits = -50

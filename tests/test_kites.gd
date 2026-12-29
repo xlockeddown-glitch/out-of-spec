@@ -200,6 +200,67 @@ func test_guest_two_lines_late_join_and_dropout() -> String:
 
 const World: GDScript = preload("res://tests/test_claim_world.gd")
 
+signal stop_answer
+
+
+
+func test_picker_waits_for_a_held_stick_to_rest() -> String:
+	var before: int = Controls.last_device
+	var pads: Callable = Pads.list
+	Pads.list = func() -> Array[int]: return [0]
+	var stick := InputEventJoypadMotion.new()
+	stick.axis = JOY_AXIS_LEFT_Y
+	stick.axis_value = 0.5
+	Input.parse_input_event(stick)
+	Input.flush_buffered_events()
+	var page := preload("res://scripts/ui/kite_ui.gd").new()
+	var view := preload("res://scripts/world/kite_view.gd").new()
+	page.view = view
+	GameState.get_tree().root.add_child(page)
+	stick.axis_value = 0.9
+	page._input(stick)
+	var stayed: bool = page.stops[0].has_focus()
+	stick.axis_value = 0.0
+	Input.parse_input_event(stick)
+	Input.flush_buffered_events()
+	stick.axis_value = 0.9
+	page._input(stick)
+	var moved: bool = page.stops.size() > 1 and page.stops[1].has_focus()
+	page.free()
+	view.rack.free()
+	view.ribbon.free()
+	view.free()
+	Pads.list = pads
+	Controls.last_device = before
+	return "" if stayed and moved else "The kite picker must wait for rest, then move one row."
+
+
+func test_a_timed_out_launch_sends_stop_when_the_picker_closes() -> String:
+	var before := FarmCommands.guest
+	var saved := FarmCommands.remote
+	var calls: Array[StringName] = []
+	FarmCommands.guest = true
+	FarmCommands.remote = func(action: StringName, _args: Array) -> Variant:
+		calls.append(action)
+		if action == &"stop_kite":
+			await stop_answer
+		return null if action == &"start_kite" else ""
+	FarmCommands.request(&"stop_kite")  # The last flight's stop is still unanswered.
+	var page := preload("res://scripts/ui/kite_ui.gd").new()
+	var view := preload("res://scripts/world/kite_view.gd").new()
+	page.view = view
+	GameState.get_tree().root.add_child(page)
+	page._start("hen")
+	page.free()
+	stop_answer.emit()
+	view.rack.free()
+	view.ribbon.free()
+	view.free()
+	FarmCommands.remote = saved
+	FarmCommands.guest = before
+	return "" if calls == [&"stop_kite", &"start_kite", &"stop_kite"] else "Launch timeout sent %s." % [calls]
+
+
 func test_camera_inputs_prompt_priority_and_interruptions() -> String:
 	var world: World = World.new()
 	var save: Dictionary = world._saved()
@@ -222,6 +283,10 @@ func _exercise(world: World, farm: Node, root: Window) -> String:
 	var at: Vector2 = Kites.rack(GameState.world_seed)
 	await world._stand(at + Vector2.LEFT * 1.4)
 	await world._park(farm, at + Vector2.LEFT * 5)
+	# The walker is made on a physics step, and a few drawn frames can pass without one.
+	for step: int in 2:
+		await world._tree().physics_frame
+	await world._frames()
 	if farm.verb_target().has("kite"):
 		return "Displaced rover."
 	await world._park(farm, Vector2.ZERO)
@@ -273,6 +338,17 @@ func _exercise(world: World, farm: Node, root: Window) -> String:
 			Input.action_release(action)
 			if lean != (-1.0 if action == &"rover_steer_left" else 1.0) or not RoverController.panel_has_stick(root.get_tree()):
 				return "Steering walked the flyer or missed a button."
+		if cause == "back":
+			PlaytestNotes._open()
+			for action: StringName in [&"rover_steer_left", &"ui_right"]:
+				Input.action_press(action)
+				var lean: float = page.lean()
+				Input.action_release(action)
+				if lean != 0.0:
+					PlaytestNotes._close(false)
+					return "Typing a note steered the kite."
+			PlaytestNotes._close(false)
+			await world._frames()
 		view.flight.age = 10
 		var camera: Camera3D = farm._world_camera
 		camera.global_position = camera._desired_position()

@@ -164,6 +164,68 @@ func test_daily_order_on_a_slip_roll_and_saved_spacing() -> String:
 const Link := preload("res://tests/test_pucker_fishing_coop.gd")
 
 
+func test_two_lines_hook_the_old_one_but_only_one_lands_it() -> String:
+	return _two_lines(false)
+
+
+func test_the_second_angler_with_a_full_basket_releases_the_swapped_fish() -> String:
+	return _two_lines(true)
+
+
+func _two_lines(full: bool) -> String:
+	var link := Link.new()
+	return link._play(func(farm: Node, guest: Node) -> String:
+		var friend: String = guest.commands.state.local_player_id
+		var limit := Fishing.basket_limit(farm.skill_level(Fishing.SKILL, ME))
+		if full:
+			var helper := Helper.new()
+			for _i: int in limit:
+				Fishing.record_catch(farm, ME, helper._catch("tilapia", 2, 10))
+		farm.quest_state["the_old_one"] = {"accepted": GameClock.get_day_index(), "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}
+		var lake: Vector3 = WestRiver.LINE[-1]
+		for who: String in [ME, friend]:
+			link._walk(who, Vector2(lake.x, lake.y))
+			farm.fishing_poles[who] = {"kind": "spare"}
+			if not farm.fish_bite(Fishing.WEST_RIVER, who).ok or farm._fish_bites[who].species != DownstreamCase.OLD_ONE:
+				return "Both lines should hook the Old One."
+			farm._fish_bites[who].t -= Fishing.MIN_REEL_MSEC
+		var first: Dictionary = farm.fish_reel(900, friend)
+		var next: Dictionary = farm.fish_reel(900, ME)
+		if not first.ok or first.species != DownstreamCase.OLD_ONE or not DownstreamCase.still_held(farm):
+			return "The first catch should be the quest fish."
+		if not next.ok or next.species == DownstreamCase.OLD_ONE or Fishing.species(next.species).rarity != "common":
+			return "The other line should land an ordinary fish."
+		if full:
+			if not next.get("released", false) or next.bag != [] or Fishing.basket_count(farm, ME) != limit:
+				return "The second angler should let the ordinary fish go when the basket is full."
+			return ""
+		return "" if not farm.fish_bags[ME].has(DownstreamCase.OLD_ONE) and Fishing.basket_count(farm, ME) == 1 else "A second quest fish reached the basket.")
+
+
+func test_guest_slip_uses_the_anglers_mode() -> String:
+	var link := Link.new()
+	return link._play(func(farm: Node, guest: Node) -> String:
+		var who: String = guest.commands.state.local_player_id
+		var spot := Fishing.PUCKER_LAKE
+		farm.fishing_poles[who] = {"kind": "spare"}
+		link._walk(who, PuckerLook.DOCK_AT)
+		for id: String in Fishing.eligible(spot, 1, Fishing.water(farm, who, spot)):
+			Fishing.record_catch(farm, who, Helper.new()._catch(id, 2, 9))
+		var host_mode := MinigameSettings.mode()
+		var mode := MinigameSettings.Mode.STANDARD if host_mode in [MinigameSettings.Mode.RELAXED, MinigameSettings.Mode.OFF] else MinigameSettings.Mode.RELAXED
+		var cast := 6
+		var day := GameClock.get_day_index()
+		while Fishing.slip_line(farm.world_seed, who, day, cast, 0, host_mode, "common", true, false) == "" \
+				or Fishing.slip_line(farm.world_seed, who, day, cast, 0, mode, "common", true, false) != "":
+			cast += 1
+		farm.action_counts[who] = {"fish_cast": {"count": cast - 1, "xp": 0}}
+		var invalid: Dictionary = link._ask(guest, &"fish_bite", [Fishing.cast_request(spot, 99)])
+		if invalid.ok or farm.action_count("fish_cast", who) != cast - 1:
+			return "An invalid setting took a cast."
+		var reply: Dictionary = link._ask(guest, &"fish_bite", [Fishing.cast_request(spot, mode)])
+		return "" if reply.ok and farm._fish_bites.has(who) else "The host's setting slipped the guest's line.")
+
+
 func test_slip_keeps_the_streak_and_pays_only_once() -> String:
 	var link := Link.new()
 	return link._play(func(farm: Node, guest: Node) -> String:

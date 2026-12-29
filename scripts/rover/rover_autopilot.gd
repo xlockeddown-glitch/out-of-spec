@@ -85,6 +85,33 @@ static func step_toward(current: Transform3D, target: Vector3, delta_s: float) -
 	return { "transform": Transform3D(Basis.looking_at(dir, Vector3.UP), next_origin), "arrived": false }
 
 
+## The tractor faces along the step, so its whole path is one long rectangle.
+## Check nearby wall cells on the grid axes, then on the tractor's two axes.
+static func crosses_wall(a: Vector2, b: Vector2, pieces: Dictionary[Vector2i, int]) -> bool:
+	if pieces.is_empty() or a == b:
+		return false
+	var ahead := a.direction_to(b)
+	var side := ahead.orthogonal()
+	var centre := (a + b) * 0.5
+	var length := a.distance_to(b) * 0.5 + Terrain.ROVER_HALF_LENGTH_M
+	var extent := ahead.abs() * length + side.abs() * Terrain.ROVER_HALF_WIDTH_M
+	var first := Terrain.cell_at(centre - extent)
+	var last := Terrain.cell_at(centre + extent)
+	var reach := (absf(ahead.x) + absf(ahead.y)) * Terrain.CELL_M * 0.5
+	for x: int in range(first.x, last.x + 1):
+		for z: int in range(first.y, last.y + 1):
+			var cell := Vector2i(x, z)
+			if pieces.get(cell, -1) != StonePieces.WALL:
+				continue
+			var wall := (Vector2(cell) + Vector2.ONE * 0.5) * Terrain.CELL_M
+			if Structures.may_leave_solid(a, ahead, wall, Vector2.ONE * Terrain.CELL_M * 0.5):
+				continue
+			var gap := wall - centre
+			if absf(gap.dot(ahead)) < length + reach and absf(gap.dot(side)) < Terrain.ROVER_HALF_WIDTH_M + reach:
+				return true
+	return false
+
+
 ## Solids on the farm a tractor must not drive through: [centre, half size, turn] boxes and a round
 ## one, as the ground plan (x, z) of scenes/main_farm.tscn. Bram's bay is a back and two sides, open
 ## to the east; the fuel stand; the lab dome and the vestibule on its south-east side; the big rock, the badlands

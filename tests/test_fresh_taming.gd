@@ -62,6 +62,24 @@ func test_reservation_retry_and_refund() -> String:
 		return "")
 
 
+func test_first_cue_reaches_the_host_late() -> String:
+	return _case(func(farm: Farm) -> String:
+		if not farm.tame_start("hen", "tame", 0, PAL).ok or farm.tame_step(PAL) != "":
+			return "Could not start the hen round."
+		var turn: Dictionary = farm._taming[PAL]
+		turn.started -= TamingBar.duration_ms("hen", 0) - 600
+		var early := farm.tame_finish(900, PAL)
+		if early.ok or early.get("wait_ms", 0) <= 100 or early.wait_ms > 600 or farm.tame_finish(1001, PAL).has("wait_ms"):
+			return "Only a valid early score should get the time left: %s" % [early]
+		turn.started -= early.wait_ms + 5000  # The answer and retry take another round trip.
+		if not farm.tame_finish(900, PAL).ok or farm.credits != 498 or farm.owned_pets(PAL).get("hen") != "taming" or farm.tame_finish(900, PAL).ok:
+			return "The same turn should finish once for one fee."
+		turn.started -= CoopSession.answer_timeout_ms
+		if not TamingBar.expired(turn):
+			return "The retry held the turn open too long."
+		return "")
+
+
 func test_clock_place_and_dawn() -> String:
 	return _case(func(farm: Farm) -> String:
 		if farm.tame_finish(900).ok or not farm.tame_start("hen", "tame", 0).ok or farm.tame_step() != "" or farm.tame_finish(900).ok:
@@ -80,6 +98,22 @@ func test_clock_place_and_dawn() -> String:
 		GameClock.elapsed_days += 1
 		if not farm.tame_finish(0).ok or farm._pet_day(ME, "tame", "hen") != GameClock.get_day_index() - 1:
 			return "Dawn took tomorrow or height mattered."
+		return "")
+
+
+func test_a_hen_that_turns_shy_at_dawn_finishes_a_round_already_started() -> String:
+	return _case(func(farm: Farm) -> String:
+		var hen: Dictionary = farm._ensure_animal_state("dome_hen")
+		hen.unfed_streak = 2
+		if not farm.tame_start("hen", "tame", 0).ok or farm.tame_step() != "":
+			return "Could not begin the hen's round."
+		GameClock.elapsed_days += 1
+		farm._step_animals_dawn(GameClock.get_day_index())
+		if hen.trust != 0 or farm.tame_problem("hen", PAL) == "":
+			return "The hen should be shy for a new turn."
+		farm._taming[ME].started -= 12000
+		if not farm.tame_finish(850).ok or not farm.owned_pets().has("hen") or farm.credits != 498:
+			return "Losing trust at dawn cost the player a paid turn."
 		return "")
 
 
@@ -308,6 +342,21 @@ func test_level_gate_and_wider_bands() -> String:
 		return "")
 
 
+func test_late_guest_sees_the_goat_nine_seconds_in() -> String:
+	var net: RefCounted = preload("res://tests/test_pucker_coop.gd").new()
+	return net._play(func(farm: Farm, _guest: Node) -> String:
+		farm.walkers_node.pet_pose(ME, "goat", "meet", MinigameSettings.Mode.RELAXED, true)
+		var host: PetMoment = farm.walkers_node.pet_poses[ME]
+		host.started -= 9000
+		var late: Node = net._join()
+		if late == null or not net._both(func() -> bool: return late.commands.walkers.pet_poses.has(ME)):
+			return "The late guest missed the goat."
+		var seen: PetMoment = late.commands.walkers.pet_poses[ME]
+		if seen.phase != "meet" or seen.mode != host.mode or not seen.rich or absf(seen.clock() - host.clock()) > 0.5:
+			return "The late guest restarted the goat's round."
+		return "")
+
+
 func test_live_guest_and_two_walkers() -> String:
 	var net: RefCounted = preload("res://tests/test_pucker_coop.gd").new()
 	return net._play(func(farm: Farm, guest: Node) -> String:
@@ -524,7 +573,7 @@ func test_cues_fit_and_follow_the_window() -> String:
 			for style: String in ["hen", "goat", "rabbit", "cobalt_sentinel", "play", "rare"]:
 				page._bar = TamingBar.new(style, 0, true)
 				page._title.text = TamingUI.TITLES[style]
-				var longest: String = "Leaving now ends today's try"
+				var longest: String = TamingUI.WARNING_TEXT
 				while not page._bar.finished:
 					page._bar.step(0.1, false)
 					if not page._bar.finished and page._cue().length() > longest.length():
@@ -542,6 +591,26 @@ func test_cues_fit_and_follow_the_window() -> String:
 		root.size = size
 		root.content_scale_factor = scale
 		return why)
+
+
+func test_the_page_retries_the_same_score_without_canceling() -> String:
+	return await Pages.new()._with_state(func() -> String:
+		var saved: Callable = FarmCommands.remote
+		var calls: Array = []
+		FarmCommands.guest = true
+		FarmCommands.remote = func(action: StringName, args: Array) -> Variant:
+			calls.append([action, args])
+			if action == &"tame_cancel":
+				return ""
+			return {"ok": false, "wait_ms": 1} if calls.size() == 1 else {"ok": true, "words": "Home!"}
+		var page := TamingUI.new()
+		GameState.get_tree().root.add_child(page)
+		page._pending = true
+		await page._finish(900)
+		var words := page._hint.text
+		page.close()
+		FarmCommands.remote = saved
+		return "" if words == "Home!" and calls == [[&"tame_finish", [900]], [&"tame_finish", [900]]] else "Bad retry: %s" % [calls])
 
 
 ## Off sends its score only once the first step is answered.
@@ -758,7 +827,8 @@ func test_rover_and_bad_poses_on_the_link() -> String:
 		var kind: int = CoopSession.PET_TOLD
 		for bad: Array in [[kind], [kind, ME, "hen", "wait", 0], [kind, ME, "hen", "wait", 0, 1], [kind, ME, "hen", "wait", 9, false],
 				[kind, ME, "hen", "fly", 0, false], [kind, ME, "none", "wait", 0, false], [kind, 1, "hen", "wait", 0, false],
-				[kind, ME, "hen", "wait", 0.0, false], [kind, ME, "hen", "wait", 0, false, 1]]:
+				[kind, ME, "hen", "wait", 0.0, false], [kind, ME, "hen", "wait", 0, false, -1],
+				[kind, ME, "hen", "wait", 0, false, 32001], [kind, ME, "hen", "wait", 0, false, 1.5]]:
 			if guest._guest_read(var_to_bytes(bad)) or not poses.is_empty():
 				return "Took a bad pose: %s" % [bad]
 		guest._guest_read(var_to_bytes([kind, "player_9", "hen", "wait", 0, false]))
@@ -839,9 +909,12 @@ func test_the_round_takes_focus_back_from_close() -> String:
 		var moved: bool = page._back.has_focus()
 		reply_ready.emit()
 		var good: bool = moved and page._bar != null and page._track.has_focus()
+		var warning: String = page._hint.text
 		page.close()
 		FarmCommands.remote = saved
 		MinigameSettings.set_mode(mode)
+		if not warning.contains("first cue") or not warning.contains("fee") or not warning.contains("today's try"):
+			return "The warning must say when leaving costs the fee and try: " + warning
 		return "" if good else "CLOSE kept the focus when the round began.")
 
 

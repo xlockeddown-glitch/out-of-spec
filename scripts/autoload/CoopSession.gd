@@ -33,13 +33,13 @@ signal walked(player_id: String, pose: Array)
 signal walkers_told(poses: Dictionary)
 signal sip_ready(player_id: String)
 signal sip_told(player_id: String)
-signal pet_told(who: String, species: String, phase: String, mode: int, rich: bool)
+signal pet_told(who: String, species: String, phase: String, mode: int, rich: bool, elapsed_ms: int)
 signal pick_told(who: String, room: String, deposit: String, phase: String, mode: int)
 signal line_told(who: String, phase: String, water: Vector3)
 signal session_closed
-## Guest: the host says who is riding in which farm rover (player -> rover_id).
+## Guest: passengers and borrowers of farm rovers (each player -> rover_id).
 ## See CoopWalkers.
-signal crew_told(riders: Dictionary)
+signal crew_told(riders: Dictionary, loans: Dictionary)
 ## Host: a guest's mini-game meter or grade. Guest: the host says who is playing
 ## what (player -> entry). See CoopWatch.
 signal watched(player_id: String, entry: Array)
@@ -53,11 +53,11 @@ signal pinged(player_id: String, entry: Array)
 signal ping_told(player_id: String, told: Array)
 
 ## Raise it whenever two versions could disagree about the farm or the messages.
-const PROTOCOL: int = 231
+const PROTOCOL: int = 232
 const DEFAULT_PORT: int = 24711
 const MAX_PLAYERS: int = 4
 
-enum { HELLO, COMMAND, WELCOME, REFUSED, JOINED, LEFT, ANSWER, STATE, DRIVE, ROVER, WALK, WALKERS, RECALL, WATCH, WATCHERS, CREW, PING, PING_TOLD, FARM_WANTED, BURROW_SIT, SIP_READY, SIP_TOLD, LINE_TOLD, PICK_TOLD, PET_TOLD }
+enum { HELLO, COMMAND, WELCOME, REFUSED, JOINED, LEFT, ANSWER, STATE, DRIVE, ROVER, WALK, WALKERS, RECALL, WATCH, WATCHERS, CREW, PING, PING_TOLD, FARM_WANTED, BURROW_SIT, SIP_READY, SIP_TOLD, LINE_TOLD, PICK_TOLD, PET_TOLD, NPC_CALL }
 
 const REASONS: Dictionary = {
 	"full": "The farm is full.",
@@ -179,7 +179,7 @@ var _join_by: int = 0
 ## Guest: who this player was before joining, until leave().
 var _own_id: String = ""
 ## Host: peer -> { player ("" until let in), join_by, tokens, drive_tokens, at, gone (hung up),
-## key (a hash, once let in), pulse, quiet (ms with nothing heard) }.
+## key (a hash, once let in), pulse, quiet (ms with nothing heard), last_number, last_answer }.
 var _links: Dictionary = {}
 ## Guest: the link to the host: { quiet, pulse }, as in _links, and after a gap { went_at, back_at }: when
 ## the line went quiet and when it was heard again. `word`: something that comes in order has come since.
@@ -378,14 +378,23 @@ func tell_sip(player_id: String) -> void:
 		_tell_guests([SIP_TOLD, player_id])
 
 
-func tell_pet(who: String, species: String, phase: String, mode: int, rich: bool, only: String = "") -> void:
+func tell_pet(who: String, species: String, phase: String, mode: int, rich: bool, only: String = "", elapsed_ms: int = 0) -> void:
 	if _hosting:
-		_tell_guests([PET_TOLD, who, species, phase, mode, rich], only)
+		var message := [PET_TOLD, who, species, phase, mode, rich]
+		if elapsed_ms > 0:
+			message.append(elapsed_ms)
+		_tell_guests(message, only)
 
 
 func tell_pick(who: String, room: String, deposit: String, phase: String, mode: int, only: String = "") -> void:
 	if _hosting:
 		_tell_guests([PICK_TOLD, who, room, deposit, phase, mode], only)
+	elif _accepted and room == "shovel" and who == _local_id():
+		_send(1, [PICK_TOLD, who, room, deposit, phase, mode])
+
+
+func _valid_shovel(message: Array) -> bool:
+	return message[2] == "shovel" and FarmShovel.valid_cell(message[3]) and message[4] in ["", "hold", "dig", "fill"] and message[5] == 0
 
 
 ## Only the host sends fishing poses. No species or score goes with them.
@@ -411,10 +420,9 @@ func tell_walkers(poses: Dictionary) -> void:
 			_put(id, marked if others else quiet, false)
 
 
-## Host: tells every guest who is riding as a passenger in which farm rover
-## (player -> rover_id).
-func tell_crew(riders: Dictionary, reliable: bool = true) -> void:
-	var message: PackedByteArray = var_to_bytes([CREW, riders])
+## Host: tell every guest who rides and who drives a borrowed tractor.
+func tell_crew(riders: Dictionary, loans: Dictionary, reliable: bool = true) -> void:
+	var message: PackedByteArray = var_to_bytes([CREW, riders, loans])
 	for id: int in _links:
 		if _links[id]["player"] != "" and not _links[id].get("gone", false):
 			_put(id, message, reliable)
@@ -433,6 +441,19 @@ func tell_watchers(entries: Dictionary, reliable: bool = false) -> void:
 	for id: int in _links:
 		if _links[id]["player"] != "" and not _links[id].get("gone", false):
 			_put(id, message, reliable)
+
+
+## A phone call keeps a character busy for waves without stopping their walk.
+## The reliable open and close belong to this connection and go away with it.
+func tell_call(id: String) -> bool:
+	return _accepted and _send(1, [NPC_CALL, id])
+
+
+func on_call(id: String) -> bool:
+	for link: Dictionary in _links.values():
+		if link.get("call", "") == id and not link.get("gone", false):
+			return true
+	return false
 
 
 ## Guest: tells the host this player's signal (a CoopPing entry). Once each, reliably.
@@ -639,14 +660,14 @@ func _link_with(key_hash: String) -> int:
 
 ## True if a guest's command `arguments` are plain: a few booleans, numbers (finite),
 ## short texts and grid cells, or a short list of short texts (a shuttle party's
-## player ids, at most MAX_PLAYERS; typed Array[String] or not). Nothing nested deeper.
-static func plain_arguments(arguments: Array) -> bool:
+## player ids, at most `longest`; typed Array[String] or not). Nothing nested deeper.
+static func plain_arguments(arguments: Array, longest: int = MAX_PLAYERS) -> bool:
 	if arguments.size() > MAX_ARGUMENTS or arguments.is_typed():
 		return false
 	for argument: Variant in arguments:
 		if argument is Array:
 			var list: Array = argument
-			if (list.is_typed() and list.get_typed_builtin() != TYPE_STRING) or list.size() > MAX_PLAYERS:
+			if (list.is_typed() and list.get_typed_builtin() != TYPE_STRING) or list.size() > longest:
 				return false
 			for item: Variant in argument:
 				if not item is String or (item as String).length() > MAX_TEXT:
@@ -695,6 +716,24 @@ func _host_read(from: int, packet: PackedByteArray, now: int, reliable: bool) ->
 			return false
 		watched.emit(link["player"], message[1])
 		return true
+	if reliable and _is_shape(message, [NPC_CALL, TYPE_STRING]):
+		if message[1] != "" and not NpcRounds.has(message[1]):
+			return false
+		link["call"] = message[1]
+		return true
+	if reliable and _is_shape(message, [PICK_TOLD, TYPE_STRING, TYPE_STRING, TYPE_STRING, TYPE_STRING, TYPE_INT]):
+		if message[1] != link.player or not _valid_shovel(message):
+			return false
+		# A swing can overtake the last step. Drop a stale pose without dropping the peer.
+		if message[4] != "":
+			var commands_here := _farm_commands()
+			var cell := Vector3i(message[3].get_slice(",", 0).to_int(), 0, message[3].get_slice(",", 1).to_int())
+			if commands_here._walkers().shovel_problem(link.player) != "" \
+					or (message[4] != "hold" and not commands_here.is_within_reach(&"dig", [cell], link.player)):
+				return true
+		pick_told.emit(link.player, "shovel", message[3], message[4], 0)
+		_tell_guests(message)
+		return true
 	if reliable and _is_shape(message, [PING, TYPE_ARRAY]):
 		# Only the types are the sender's to get right: what it says is judged by CoopPing.
 		if not CoopPing.is_shape(message[1]):
@@ -726,23 +765,25 @@ func _host_read(from: int, packet: PackedByteArray, now: int, reliable: bool) ->
 		return false
 	var action: String = message[2]
 	var arguments: Array = message[3]
-	if action.length() > MAX_TEXT or not plain_arguments(arguments):
+	var longest: int = Cooking.MAX_PICKS if action == "experiment_dish" else MAX_PLAYERS
+	if action.length() > MAX_TEXT or not plain_arguments(arguments, longest):
 		return false
-	# A slip settles at cast time. Even a late duplicate must not start another cast.
-	if action == "fish_bite" and link.has("cast_number") and message[1] <= link.cast_number:
-		if message[1] == link.cast_number:
-			_send(from, [ANSWER, message[1], link.cast_answer])
+	# Reliable commands arrive in order. A repeated request gets the same
+	# answer without doing the work again. Older numbers are already settled.
+	var number: int = message[1]
+	if link.has("last_number") and number <= link.last_number:
+		if number == link.last_number:
+			_send(from, [ANSWER, number, link.last_answer])
 		return true
 	var answer: Variant = _farm_commands().execute(link["player"], StringName(action), arguments)
-	if action == "fish_bite":
-		link.cast_number = message[1]
-		link.cast_answer = answer
+	link.last_number = number
+	link.last_answer = answer if is_plain([answer]) else null
 	# What the command changed must reach the guest before the answer does.
-	if _links.has(from):
+	if _links.has(from) and action != "npc_prompt":
 		command_done.emit(link["player"])
 	# What the command set off may have ended the session.
 	if _links.has(from):
-		_send(from, [ANSWER, message[1], answer if is_plain([answer]) else null])
+		_send(from, [ANSWER, number, link.last_answer])
 	return true
 
 
@@ -764,7 +805,8 @@ func _let_in(id: int, key: String, skills: Dictionary, record: Dictionary) -> vo
 	var player_id: String = ""
 	if reason == "":
 		player_id = _farm_commands()._farm().let_in_guest(key, skills, players, record)
-		reason = "here" if player_id == "" else ""
+		if player_id == "":
+			reason = "here" if _farm_commands()._farm().guest_ids.has(key_hash) else "full"
 	if reason != "":
 		# The guest hangs up, or is dropped when its time is up.
 		_send(id, [REFUSED, reason])
@@ -871,12 +913,20 @@ func _guest_read(packet: PackedByteArray) -> bool:
 			burrow_talk_on = message.size() == 3 and message[2]
 			walkers_told.emit(poses)
 		return true
-	if _is_shape(message, [CREW, TYPE_DICTIONARY]):
+	if _is_shape(message, [CREW, TYPE_DICTIONARY, TYPE_DICTIONARY]):
 		var riders: Dictionary = message[1]
-		if riders.size() > MAX_PLAYERS or not riders.keys().all(_is_player_id) or not riders.values().all(CoopWalkers.is_rider_rover):
+		var loans: Dictionary = message[2]
+		if riders.size() + loans.size() > MAX_PLAYERS:
 			return false
+		for seats: Dictionary in [riders, loans]:
+			if not seats.keys().all(_is_player_id) or not seats.values().all(CoopWalkers.is_rider_rover):
+				return false
+		var tractors := loans.values()
+		for who: String in loans:
+			if riders.has(who) or tractors.count(loans[who]) > 1:
+				return false
 		if _accepted:
-			crew_told.emit(riders)
+			crew_told.emit(riders, loans)
 		return true
 	if _is_shape(message, [WATCHERS, TYPE_DICTIONARY]):
 		var entries: Dictionary = message[1]
@@ -914,17 +964,32 @@ func _guest_read(packet: PackedByteArray) -> bool:
 			return false
 		recalled.emit(message[1])
 		return true
-	if _is_shape(message, [PET_TOLD, TYPE_STRING, TYPE_STRING, TYPE_STRING, TYPE_INT, TYPE_BOOL]):
+	if _is_shape(message, [PET_TOLD, TYPE_STRING, TYPE_STRING, TYPE_STRING, TYPE_INT, TYPE_BOOL]) \
+			or _is_shape(message, [PET_TOLD, TYPE_STRING, TYPE_STRING, TYPE_STRING, TYPE_INT, TYPE_BOOL, TYPE_INT]):
+		var elapsed_ms: int = message[6] if message.size() == 7 else 0
+		if elapsed_ms < 0 or elapsed_ms > PetMoment.MAX_MS:
+			return false
 		if Pets.species(message[2]).is_empty() or message[3] not in PetMoment.PHASES or message[4] not in MinigameSettings.Mode.values():
 			return false
 		if message[1] in players:
-			pet_told.emit(message[1], message[2], message[3], message[4], message[5])
+			pet_told.emit(message[1], message[2], message[3], message[4], message[5], elapsed_ms)
 		return true
 	if _is_shape(message, [PICK_TOLD, TYPE_STRING, TYPE_STRING, TYPE_STRING, TYPE_STRING, TYPE_INT]):
 		if message[5] not in MinigameSettings.Mode.values():
 			return false
-		if message[2] == "knock":
+		if message[2] == "shovel":
+			if message[1] not in players or not _valid_shovel(message):
+				return false
+			if message[1] == _local_id():
+				return true
+		elif message[2] == "digger":
+			if message[3] != "" or message[4] not in ["dig", "fill"] or message[5] != 0:
+				return false
+		elif message[2] == "knock":
 			if message[3] != str(clampi(message[3].to_int(), 0, Forage.WIDTH * Forage.WIDTH * 10 - 1)) or message[4] not in ["", "tap", "cheer"]:
+				return false
+		elif message[2] == "egg":
+			if message[3] != str(clampi(message[3].to_int(), 0, EggRuns.COUNT * 3 - 1)) or message[4] not in ["", "turn", "cheer"]:
 				return false
 		elif message[2] == "mug":
 			if not MugTrays.valid_pose(message[3]) or message[4] not in ["", "pick", "cheer"]:
@@ -991,6 +1056,10 @@ func _ask(action: StringName, arguments: Array) -> Variant:
 	var plain: Array = []
 	plain.append_array(arguments)
 	if _pressed != 0 and _pressed_what == [action, plain]:
+		# Reopening the kitchen can release the command wait while the first request
+		# still listens. Two listeners would announce the same meal twice.
+		if action == &"eat_dish" and _asks.has(_pressed):
+			return FarmCommands.WAITING_TEXT
 		if not _asks.has(_pressed):
 			_asks[_pressed] = Ask.new()
 			_asks[_pressed].sent_at = _pressed_at

@@ -34,6 +34,9 @@ func test_gates() -> String:
 
 
 func _check_gates(gs: GameStateScript) -> String:
+	if gs.add_robot_calibrate_card(ROBOT, gs.PUMP_METER_ID) != gs.PUMP_METER_BENCH_REFUSAL \
+			or gs.PUMP_METER_ID in gs.robot_calibrate_targets(ROBOT) or not gs.robot_cards(ROBOT).is_empty():
+		return "The pump meter needs a person at the pump."
 	if gs.add_robot_calibrate_card(ROBOT, ENCODER) == "" or ENCODER in gs.robot_calibrate_targets(ROBOT):
 		return "A robot never calibrates itself."
 	if gs.add_robot_calibrate_card(ROBOT, "reference_gauge") == "" or gs.add_robot_calibrate_card(ROBOT, "nothing") == "":
@@ -82,6 +85,36 @@ func _check_gates(gs: GameStateScript) -> String:
 		return "The card must save: %s" % gs.farm_dict_problem(data)
 	data["robots"][ROBOT]["cards"][0].erase("target")
 	return "" if gs.farm_dict_problem(data) != "" else "A card with no target must be refused."
+
+
+func test_one_calibrate_card_per_target_even_with_a_free_slot() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		if gs.add_robot_calibrate_card(ROBOT, TARGET) != "" or gs.set_robot_card_signing(ROBOT, 0, "ask") != "":
+			return "Could not put the first card on ask."
+		if gs.add_robot_calibrate_card(ROBOT, TARGET, "amber") == "" or gs.robot_cards(ROBOT).size() != 1:
+			return "A second trigger added a second card for the same unit."
+		return gs.add_robot_calibrate_card(ROBOT, OTHER))
+
+
+func test_old_card_buttons_cannot_change_the_next_card() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		if gs.add_robot_calibrate_card(ROBOT, TARGET) != "" or gs.add_robot_calibrate_card(ROBOT, OTHER) != "":
+			return "Could not set up both cards."
+		var first: String = gs.robot_card_kind(gs.robot_cards(ROBOT)[0])
+		var second: String = gs.robot_card_kind(gs.robot_cards(ROBOT)[1])
+		var commands: Node = CommandsScript.new()
+		commands.state = gs
+		var who: String = gs.local_player_id
+		var removed: String = commands.execute(who, &"remove_robot_card", [ROBOT, 0, first])
+		var kept: Array = gs.robot_cards(ROBOT).duplicate(true)
+		var signing: String = commands.execute(who, &"set_robot_card_signing", [ROBOT, 0, "ask", first])
+		var remove: String = commands.execute(who, &"remove_robot_card", [ROBOT, 0, first])
+		var unchanged: bool = kept == gs.robot_cards(ROBOT)
+		var fresh: String = commands.execute(who, &"set_robot_card_signing", [ROBOT, 0, "ask", second])
+		commands.free()
+		if removed != "" or kept.size() != 1 or kept[0].target != OTHER or signing == "" or remove == "" or not unchanged:
+			return "A stale sign or remove reached the next card."
+		return "" if fresh == "" and gs.robot_cards(ROBOT)[0].get("ask", false) else "The new row could not set signing.")
 
 
 func test_due_card() -> String:
@@ -273,7 +306,7 @@ func _check_recall(gs: GameStateScript) -> String:
 		return "Only the one not redone is suspect now: %s" % gs.suspect_units
 	var flagged: int = gs.cal_log.filter(func(r: Dictionary) -> bool: return r["suspect"]).size()
 	var said: String = str(gs.phone_log.back())
-	if flagged != 2 or not said.begins_with("RECALL: 2 calibrations ") or not said.contains(" are suspect: ") or not said.ends_with(". Redo them before the next audit."):
+	if flagged != 2 or not said.begins_with("RECALL: 2 calibrations ") or not said.contains(" are suspect: ") or not said.ends_with(". Redo %s before the next audit." % gs.instrument_name(TARGET)):
 		return "Both records are flagged, %d were: %s" % [flagged, said]
 	gs.calibrate(TARGET)
 	if not gs.suspect_units.is_empty():

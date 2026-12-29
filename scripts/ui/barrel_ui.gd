@@ -434,6 +434,8 @@ func _job(key: String) -> void:
 # --- Keys and pad -----------------------------------------------------------------
 
 func _input(event: InputEvent) -> void:
+	if PlaytestNotes.is_typing() or (event is InputEventKey and event.physical_keycode == KEY_F11):
+		return
 	if not (event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion or event is InputEventAction):
 		return
 	get_viewport().set_input_as_handled()

@@ -416,6 +416,27 @@ func test_a_miss_drops_ore_on_the_host_unless_the_clip_holds_it() -> String:
 	)
 
 
+func test_a_miss_drops_ore_before_the_haul_ends_at_dawn() -> String:
+	var held := SaveGame.snapshot()
+	var waits := GameClock.morning_waits
+	GameClock.morning_waits = false
+	var result := _with_claims(func(farm: GameStateScript, commands: Node) -> String:
+		GameClock.elapsed_days = 7.0 - 0.5 / 1440.0
+		var problem := _to_depth(farm, commands, HOST, 1)
+		if problem != "":
+			return problem
+		farm.shuttle_trips[HOST].ends_at = 7.0
+		farm.crystal_ore = 3
+		GameClock.time_advanced.connect(farm._end_due_trips.unbind(1), CONNECT_ONE_SHOT)
+		problem = farm.miss_belt_catch(HOST)
+		if problem != "" or farm.shuttle_trips.has(HOST):
+			return "The missed grip must take us through the return flight."
+		return "" if farm.crystal_ore == 2 and farm.floaters_now().is_empty() else "The lost ore must belong to yesterday.")
+	GameClock.morning_waits = waits
+	var back := SaveGame.restore(held)
+	return result if result != "" else back
+
+
 func test_a_negative_floater_serial_is_refused() -> String:
 	return _with_claims(func(farm: GameStateScript, commands: Node) -> String:
 		var problem: String = _to_depth(farm, commands, HOST, 1)
@@ -558,6 +579,27 @@ func test_debris_judgments_prune_at_day_start_and_on_departure() -> String:
 		if not farm._debris_judged.is_empty() or shown.size() != 2:
 			return "Forgetting a player must erase their judgments and signal the change."
 		return ""
+	)
+
+
+func test_a_guest_returning_to_a_claim_during_the_pass_takes_one_knock() -> String:
+	return _with_claims(func(farm: GameStateScript, commands: Node) -> String:
+		GameClock.elapsed_days = 6.255
+		var probe: DriftingSensor = _service(farm, "soil_probe")
+		var scale: DriftingSensor = _service(farm, "field_hanging_scale")
+		var problem: String = _to_depth(farm, commands, OTHER, 1)
+		if problem != "":
+			return problem
+		var before: Array = [probe.error, scale.error]
+		farm._judge_debris(0.002)
+		var after: Array = [probe.error, scale.error]
+		farm.forget_place(OTHER)
+		farm._restore_trip_on_return(OTHER)
+		if before == after or commands.execute(OTHER, &"change_belt_depth", [1]) != "":
+			return "The guest needs a first hit and a way back into the claim."
+		GameClock.elapsed_days += 0.0001
+		farm._judge_debris(0.0001)
+		return "" if [probe.error, scale.error] == after else "One pass hit a returning guest twice."
 	)
 
 

@@ -150,7 +150,7 @@ func test_a_guest_cannot_make_soil_or_ore() -> String:
 		problems.append("Mined a fissure that is not there")
 	if not commands.execute("player_2", &"till", [Vector3i(3, 0, -4)]) or not commands.execute("player_2", &"mine_fissure", [&"FissureH"]):
 		problems.append("Real soil and fissures must work")
-	if commands.execute("player_2", &"plant_crop", [Vector3i(3, 0, -4), "no_such_crop", 0]) == "":
+	if commands.execute("player_2", &"plant_crop", [Vector3i(3, 0, -4), "no_such_crop", 0, 0]) == "":
 		problems.append("Planted a crop that is not in the data")
 	var kinds: Array = [commands.refusal(&"sell_harvest_to_lin", "no"), commands.refusal(&"adjust_setpoint", "no")]
 	if typeof(kinds[0]) != TYPE_INT or kinds[0] != 0 or kinds[1] != -1.0:
@@ -229,9 +229,10 @@ func test_a_boulder_must_be_close_in_front_and_stand() -> String:
 
 func test_a_guest_digs_and_fills_only_by_the_rules() -> String:
 	var commands: Node = _make()
+	commands.state.diggers["player_2"] = 0
 	var problems: PackedStringArray = []
 	for cell: Vector3i in [Vector3i(0, 0, 0), Vector3i(20, 1, 20), Vector3i(2147483647, 0, -2147483648), Vector3i(-59, 0, 59)]:
-		if commands.execute("player_2", &"dig", [cell]) == "" or commands.execute("player_2", &"fill", [cell]) == "":
+		if commands.execute("player_2", &"dig", [cell, 0, false]) == "" or commands.execute("player_2", &"fill", [cell, 0, false]) == "":
 			problems.append("Changed the ground at %s" % cell)
 	for arguments: Array in [[], [Vector2i(20, 20)], [Vector3(20, 0, 20)], ["x"], [Vector3i(20, 0, 20), "player_1"]]:
 		for action: StringName in [&"dig", &"fill"]:
@@ -242,12 +243,15 @@ func test_a_guest_digs_and_fills_only_by_the_rules() -> String:
 	var told: Array = [0]
 	commands.state.terrain_changed.connect(func() -> void: told[0] += 1)
 	var cell := Vector3i(20, 0, 20)
-	if commands.execute("player_2", &"dig", [cell]) != "" or commands.state.dug.get(Vector2i(20, 20), 0) != 1:
+	if commands.execute("player_2", &"dig", [cell, 0, false]) != "" or commands.state.dug.get(Vector2i(20, 20), 0) != 1:
 		problems.append("A guest must dig")
-	if commands.execute("player_2", &"dig", [cell]) == "" or commands.state.dug[Vector2i(20, 20)] != 1:
+	if commands.execute("player_2", &"dig", [cell, 0, false]) == "" or commands.state.dug[Vector2i(20, 20)] != 1:
 		problems.append("Dug too steep")
-	if commands.execute("player_2", &"fill", [cell]) != "" or not commands.state.dug.is_empty() or told[0] != 2:
+	if commands.execute("player_2", &"fill", [cell, 0, false]) != "" or not commands.state.dug.is_empty() or told[0] != 2:
 		problems.append("A guest must fill, and each change be told")
+	for action: StringName in [&"dig", &"fill"]:
+		if action not in CoopWalkers.ON_FOOT or action in CoopWalkers.WHILE_RIDING or action in FarmCommands.NO_WAKE:
+			problems.append("Wrong shovel permissions for " + action)
 	_free(commands)
 	return "\n".join(problems)
 
@@ -425,11 +429,16 @@ func test_a_guest_far_from_the_rover_acts_on_nothing_there() -> String:
 	state.rover_transforms[state.rover_for("player_2")] = Transform3D(Basis.IDENTITY, Vector3(1.0, 0.0, 1.0))
 	var near: Array = [commands.is_within_reach(&"dig", [Vector3i(0, 0, 0)]), commands.is_within_reach(&"till", [Vector3i(1, 0, 1)]),
 		commands.is_within_reach(&"fill", [Vector3i(0, 0, 2)])]
-	var far: Array = [commands.is_within_reach(&"dig", [anywhere]), commands.is_within_reach(&"plant_crop", [anywhere, "", 0]),
+	var planting := [anywhere, "", 0, state.seed_cost(state.current_seed())]
+	if commands.problem(&"plant_crop", planting) != "":
+		_free(commands)
+		return "Reach must use a complete planting request."
+	var far: Array = [commands.is_within_reach(&"dig", [anywhere]), commands.is_within_reach(&"plant_crop", planting),
 		commands.is_within_reach(&"place_stone", [anywhere, 0]), commands.is_within_reach(&"harvest_crop", [anywhere])]
-	var guest_dig: Variant = commands.execute("player_2", &"dig", [anywhere])
+	state.diggers = {"player_1": 0, "player_2": 0}
+	var guest_dig: Variant = commands.execute("player_2", &"dig", [anywhere, 0, false])
 	var guest_till: Variant = commands.execute("player_2", &"till", [Vector3i(0, 0, 0)])
-	var host_dig: Variant = commands.execute("player_1", &"dig", [anywhere])
+	var host_dig: Variant = commands.execute("player_1", &"dig", [anywhere, 0])
 	var other: bool = commands.is_within_reach(&"get_into_rover", [])
 	state.rover_in_tunnels = true
 	var away: bool = commands.is_within_reach(&"dig", [anywhere])

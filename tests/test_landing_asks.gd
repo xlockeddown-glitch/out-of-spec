@@ -4,6 +4,8 @@ extends RefCounted
 ## One ask a day all the same. The clock, the session's players, the guest flag and
 ## SaveGame.farm_open are put back; every farm is freed.
 
+const PhobosTests := preload("res://tests/test_phobos_deep.gd")
+
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const ProfileScript: GDScript = preload("res://scripts/autoload/CoopProfile.gd")
 const HOST: String = "player_1"
@@ -147,7 +149,7 @@ func _do(gs: Node, ask: String, player: String = HOST) -> void:
 			gs.enter_phobos_deep(player)
 			for deck: Dictionary in [PhobosDepth.layout(gs.world_seed, day), PhobosDepth2.layout(gs.world_seed, day)]:
 				for find: Dictionary in deck["finds"]:
-					if str(find["kind"]) == "station_data" and gs.take_phobos_find(str(find["id"]), day, player) == "":
+					if str(find["kind"]) == "station_data" and PhobosTests.take_at_case(gs, str(find["id"]), day, player) == "":
 						return
 		CRATE:
 			gs.enter_deimos_deep(player)
@@ -212,6 +214,22 @@ func test_an_offer_for_a_landing_with_no_finds_is_refused() -> String:
 
 
 # --- Given, and always doable ---------------------------------------------------------
+
+func test_the_surface_cache_does_not_count_as_deep_stores() -> String:
+	return _run(func() -> String:
+		var gs: GameStateScript = _farm()
+		if _land(gs, DEIMOS) != "" or _held(gs) != [CRATE]:
+			return "The landing must give One Crate Short."
+		_give_proof(gs)
+		if gs.open_cache(HOST) != "":
+			return "The cache should hold a new species."
+		_after(gs)
+		if QuestEngine.daily_done(gs, HOST) or not gs.held_xp_certificates(HOST).is_empty():
+			return "The surface cache paid for a Deep stores crate."
+		_do(gs, CRATE)
+		_after(gs)
+		return "" if QuestEngine.daily_done(gs, HOST) else "A crate down the hatch should count.")
+
 
 ## 40 farms, each landing at each place, on a day and at a lab level of their own.
 func test_on_forty_farms_what_is_asked_can_be_done_there_that_day() -> String:

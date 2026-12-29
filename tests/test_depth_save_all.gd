@@ -3,6 +3,8 @@ extends RefCounted
 ## Iterates ZoneData.ids() + ZoneDepth.max_depth_of() so new depth zones are
 ## picked up automatically, and also covers Phobos/Deimos depth-1 decks.
 
+const PhobosTests := preload("res://tests/test_phobos_deep.gd")
+
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const HOST: String = GameState.HOST_PLAYER_ID
 const SEED: int = 424242
@@ -389,7 +391,7 @@ func test_save_round_trip_for_phobos_and_deimos_deep_decks() -> String:
 					gs.free()
 					return "%s: no finds on day %d" % [zone, day]
 				var fid: String = str(phobos_finds[0]["id"])
-				var take_err: String = gs.take_phobos_find(fid, day, HOST)
+				var take_err: String = PhobosTests.take_at_case(gs, fid, day, HOST)
 				if take_err != "":
 					gs.free()
 					return "%s: take_phobos_find failed: %s" % [zone, take_err]

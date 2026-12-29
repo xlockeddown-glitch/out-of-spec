@@ -273,7 +273,7 @@ func test_the_trunk_opens_once() -> String:
 
 
 func _fronted(gs: FarmScript) -> int:
-	return gs.phone_log.filter(func(entry: Variant) -> bool: return str(entry).contains("front you")).size()
+	return gs.phone_log.filter(func(entry: Variant) -> bool: return str(entry).begins_with("LIN: I will cover the ")).size()
 
 
 func test_twelve_free_plantings_and_the_thirteenth_is_paid() -> String:
@@ -339,6 +339,64 @@ func _plant_them(gs: FarmScript) -> String:
 	if gs.plant_crop(_seed_cell(13), CROP) != "" or gs.credits != 100 - price:
 		return "The next should cost %d, credits are %d." % [price, gs.credits]
 	return "" if gs.elevator_state["seeds"] == 0 and writes.is_empty() else "The trunk went below nothing."
+
+
+func test_two_plantings_from_one_free_quote_cannot_take_an_advance() -> String:
+	var gs := _crops_farm()
+	var commands := preload("res://scripts/autoload/FarmCommands.gd").new()
+	commands.state = gs
+	gs.credits = 0
+	gs.elevator_state = _b._books._with("top", ["seeds"], 1)
+	var shown := gs.seed_cost(CROP)
+	var calls := _fronted(gs)
+	var first := _seed_cell(0)
+	var next := _seed_cell(1)
+	gs.tilled_cells[first] = true
+	gs.tilled_cells[next] = true
+	var problem := ""
+	if shown != 0 or commands.execute(HOST, &"plant_crop", [first, CROP, 0, shown]) != "":
+		problem = "The first free seed was refused."
+	elif commands.execute(HOST, &"plant_crop", [next, CROP, 0, shown]) == "" or gs.plantings.has(next) or _fronted(gs) != calls:
+		problem = "The second free press planted or took an advance."
+	elif commands.execute(HOST, &"plant_crop", [next, CROP, 0, gs.seed_cost(CROP)]) != "" or gs.plantings[next].advance != 17:
+		problem = "A fresh press at full price should still let Lin front the seed."
+	commands.free()
+	_crops_done(gs)
+	return problem
+
+
+func test_the_uplink_keeps_the_seed_and_price_from_the_press() -> String:
+	var errand: RefCounted = preload("res://tests/test_earn_tractor.gd").new()
+	return errand._on_the_farm(GameState.TRACTOR_JOB_DONE, func(farm: Node) -> String:
+		CoopWalkers.out.erase(HOST)
+		var rover: RoverController = farm._rover
+		var cell := Vector3i.ZERO
+		rover.global_position = rover.soil_grid.to_global(rover.soil_grid.map_to_local(cell))
+		GameState.plantings.erase(cell)
+		GameState.tilled_cells[cell] = true
+		GameState.soil_tilled.emit(cell)
+		GameState.elevator_state = _b._books._with("top", ["seeds"], 0)
+		GameState.seed_crop_id = CROP
+		GameState.planting_offset_steps = 1
+		rover.queue_command(RoverController.Command.PLANT)
+		GameState.planting_offset_steps = -1
+		rover.queue_command(RoverController.Command.TILL)
+		GameState.elevator_state.seeds = 1
+		GameState.seed_crop_id = "lensberry"
+		GameState.planting_offset_steps = 0
+		var sent: Array = []
+		var remote := FarmCommands.remote
+		FarmCommands.guest = true
+		FarmCommands.remote = func(action: StringName, args: Array) -> String:
+			sent.append([action, args])
+			return "Try again."
+		rover._uplink_clock += rover.get_current_lag() + 1.0
+		rover._deliver_uplink()
+		FarmCommands.remote = remote
+		FarmCommands.guest = false
+		if sent != [[&"plant_crop", [cell, CROP, 1, 17]], [&"plant_crop", [cell, CROP, -1, 17]]]:
+			return "Plant and till must keep their own quotes. Sent %s." % [sent]
+		return "")
 
 
 func test_another_crop_takes_no_seed_and_pays() -> String:

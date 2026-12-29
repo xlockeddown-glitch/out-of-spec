@@ -230,12 +230,37 @@ func test_a_guest_surveys_and_digs_through_the_host() -> String:
 		problems.append("The answer must cross the wire: %s" % [told])
 	if not commands.execute("player_2", &"survey_ore", [at]).get("refused", false):
 		problems.append("A guest's word on where the rover is must be refused.")
-	commands.execute("player_2", &"dig", [Vector3i(cell.x, 0, cell.y)])
+	gs.diggers["player_2"] = 0
+	commands.execute("player_2", &"dig", [Vector3i(cell.x, 0, cell.y), 0, false])
 	if gs.crystal_ore != OrePocket.ORE:
 		problems.append("A guest's dig must give the farm its ore.")
 	gs.free()
 	commands.free()
 	return "\n".join(problems)
+
+
+func test_guest_surveys_and_gets_credit_from_the_borrowed_tractor() -> String:
+	var gs := _make()
+	var commands: Node = CommandsScript.new()
+	commands.state = gs
+	var who := "player_2"
+	var cell: Vector2i = OrePocket.cells(SEED)[0]
+	var at := _near(cell)
+	gs.steering.error = 0.0
+	gs.park_rover(gs.rover_for(who), Transform3D.IDENTITY)
+	gs.park_rover(gs.ROVER, Transform3D(Basis.IDENTITY, Vector3(at.x, 0.0, at.y)))
+	var held := CoopWalkers.borrowed
+	CoopWalkers.borrowed = {who: gs.ROVER}
+	var told: Dictionary = commands.execute(who, &"survey_ore", [])
+	CoopWalkers.borrowed = held
+	told.erase("rare")
+	var pocket := _middle(cell)
+	var key := "survey_pocket:%d,%d" % [roundi(pocket.x), roundi(pocket.y)]
+	var credited: bool = gs.prospect_log.get(who, {}).has(key)
+	var expected := OrePocket.survey(gs.steering, SEED, _none, at)
+	commands.free()
+	gs.free()
+	return "" if told == expected and credited else "The survey and pocket credit must follow the loan. %s" % [told]
 
 
 func test_a_survey_changes_nothing() -> String:

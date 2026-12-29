@@ -256,7 +256,7 @@ static func promised_bite(gs: Node, player: String, id: String, spot_id: String,
 			return true
 		if log_entry(gs, player, id).is_empty() and _unknown_text(id, level, river_catches(gs, player)) != "???":
 			return true
-	return not species(id).has("page") and id == todays_order(gs, player)
+	return not species(id).has("page") and landed_today(gs, player, ORDER_COUNT) < ORDER_LIMIT and id == todays_order(gs, player)
 
 
 ## The most Fishing level and a hot streak can lift the rare and legendary share: half again.
@@ -434,7 +434,7 @@ static func roll_catch(species_id: String, quality: float, level: int, rng: Rand
 	var stars: int = grade_stars(size_pos, quality)
 	return {
 		"species": species_id, "length_cm": length, "weight_kg": weight, "size_pos": size_pos,
-		"stars": stars, "value": value_of(species_id, size_pos, stars), "quality": clampf(quality, 0.0, 1.0),
+		"stars": stars, "value": fish_value(species_id, length, stars), "quality": clampf(quality, 0.0, 1.0),
 	}
 
 
@@ -747,7 +747,8 @@ static func bite(gs: Node, player: String, spot_id: String) -> Dictionary:
 	if why != "":
 		return { "ok": false, "reason": why }
 	var here: Dictionary = water(gs, player, spot_id)
-	var promised: bool = spot_id == WEST_RIVER and bool(here["lake"]) and DownstreamCase.old_one_bites(gs)
+	var old_one: bool = spot_id == WEST_RIVER and bool(here["lake"]) and DownstreamCase.old_one_bites(gs)
+	var promised := old_one
 	var count: int = basket_count(gs, player)
 	var limit: int = basket_limit(level)
 	var full: bool = count >= limit
@@ -819,17 +820,22 @@ static func bite(gs: Node, player: String, spot_id: String) -> Dictionary:
 		style = choose_style(rec, level, memory, rng)
 	var boost: Vector3i = bonuses(gs.fishing_poles.get(player, {}))
 	return { "ok": true, "let_go": full and spot_id == PUCKER_LAKE and not rec.get("release", false), "steady": boost.x, "smooth": boost.y, "spot": spot_id, "water": key, "species": id, "name": str(rec.get("name", id)),
-		"style": style, "special": special, "promised": promised, "hot": memory.streak >= 3,
+		"style": style, "special": special, "promised": promised, "old_one": old_one, "hot": memory.streak >= 3,
 		"difficulty": float(rec.get("difficulty", 0.5)), "level": level }
 
 
+## The command takes one string. Older callers send just the spot.
+static func cast_request(spot_id: String, mode: int) -> String:
+	return "%s:%d" % [spot_id, mode]
+
+
 ## Only the host accepting a cast can settle a slip. Nothing is left to reel.
-static func settle_slip(gs: Node, player: String, rolled: Dictionary) -> Dictionary:
+static func settle_slip(gs: Node, player: String, rolled: Dictionary, mode: int = MinigameSettings.mode()) -> Dictionary:
 	if not rolled.ok or rolled.style == "junk":
 		return {}
 	var cast: int = gs.action_count("fish_cast", player)
 	var line: String = slip_line(gs.world_seed, player, GameClock.get_day_index(), cast,
-			gs.action_count("fish_last_escape", player), MinigameSettings.mode(), species(rolled.species).rarity,
+			gs.action_count("fish_last_escape", player), mode, species(rolled.species).rarity,
 			not log_entry(gs, player, rolled.species).is_empty(), rolled.promised)
 	if line.is_empty():
 		return {}
@@ -852,19 +858,25 @@ static func reel(gs: Node, player: String, the_bite: Dictionary, quality_pm: int
 	if the_bite.get("style") == "junk":
 		return junk(gs, player, roller.randi_range(0, 2), roller)
 	var level: int = gs.skill_level(SKILL, player)
-	var got: Dictionary = roll_catch(str(the_bite["species"]), clampf(float(quality_pm) / 1000.0, 0.0, 1.0), level, roller, bonuses(gs.fishing_poles.get(player, {})).z)
+	var id: String = str(the_bite["species"])
+	# Two lines can hook the quest fish. A canal king caught normally still counts.
+	var already_landed: bool = the_bite.get("old_one", false) and not DownstreamCase.old_one_bites(gs)
+	if already_landed:
+		id = "canal_chub"
+	var got: Dictionary = roll_catch(id, clampf(float(quality_pm) / 1000.0, 0.0, 1.0), level, roller, bonuses(gs.fishing_poles.get(player, {})).z)
 	if got.is_empty():
 		return { "ok": false, "reason": "Nothing on the line." }
 	var spot_id: String = str(the_bite.get("spot", ""))
-	if the_bite.get("let_go", false):
+	if the_bite.get("let_go", false) or (already_landed and basket_count(gs, player) >= basket_limit(level)):
 		got["let_go"] = true
+	var ordered: bool = id == todays_order(gs, player)
 	var is_new: bool = record_catch(gs, player, got)
 	_river_kind_at_pool(gs, player, spot_id, str(got["species"]))
 	var species_id: String = str(got["species"])
 	var sources: Array[String] = xp_sources_for(gs, player, got, spot_id, is_new, str(the_bite.get("style", "")))
 	var key: String = str(the_bite.get("water", spot_id))
 	var pct: int = tired_pct(landed_today(gs, player, key))
-	_note_landed(gs, player, key)
+	_note_landed(gs, player, key, ordered)
 	var xp: int = 0
 	for source: String in sources:
 		var amount: int = int(DataManager.get_record(&"skills", StringName(source), "xp_sources").get("xp", 0))
@@ -1097,11 +1109,12 @@ static func take_fish(gs: Node, player: String, id: String) -> Dictionary:
 	return {}
 
 
-## Cooking hook (slice 330): one species id per fish the player holds.
+## Cooking hook (slice 330): one species id per fish the player may cook, best first.
 static func hook_ids(player: String) -> Array:
 	var out: Array = []
 	for row: Dictionary in fish_items(GameState, player):
-		out.append(str(row["species"]))
+		if sale_hold(GameState, row["id"]) == "":
+			out.append(str(row["species"]))
 	return out
 
 
@@ -1110,7 +1123,7 @@ static func hook_take(player: String, species: String) -> bool:
 	var pick: String = ""
 	var best: int = 1 << 30
 	for row: Dictionary in fish_items(GameState, player):
-		if str(row["species"]) == species and int(row["value"]) < best:
+		if str(row["species"]) == species and int(row["value"]) < best and sale_hold(GameState, row["id"]) == "":
 			best = int(row["value"])
 			pick = str(row["id"])
 	return pick != "" and not take_fish(GameState, player, pick).is_empty()
@@ -1171,14 +1184,23 @@ static func landed_today(gs: Node, player: String, key: String) -> int:
 	return int(((gs.fish_tired.get("landed", {}) as Dictionary).get(player, {}) as Dictionary).get(key, 0))
 
 
-static func _note_landed(gs: Node, player: String, key: String) -> void:
-	_set_landed(gs, player, key, GameClock.get_day_index(), landed_today(gs, player, key) + 1)
+## Count the day's order across all waters, even if a level changes the order.
+## After three catches it can still bite normally and keeps its sale price.
+const ORDER_COUNT: String = "order"
+const ORDER_LIMIT: int = 3
 
 
-static func _set_landed(gs: Node, player: String, key: String, day: int, count: int) -> void:
+static func _note_landed(gs: Node, player: String, key: String, ordered: bool = false) -> void:
+	_set_landed(gs, player, key, GameClock.get_day_index(), landed_today(gs, player, key) + 1, ordered)
+
+
+static func _set_landed(gs: Node, player: String, key: String, day: int, count: int, ordered: bool = false) -> void:
 	if int(gs.fish_tired.get("day", -1)) != day:
 		gs.fish_tired = { "day": day, "landed": {} }
-	((gs.fish_tired["landed"] as Dictionary).get_or_add(player, {}) as Dictionary)[key] = count
+	var mine: Dictionary = gs.fish_tired["landed"].get_or_add(player, {})
+	mine[key] = count
+	if ordered:
+		mine[ORDER_COUNT] = int(mine.get(ORDER_COUNT, 0)) + 1
 	gs.fish_tired_changed.emit()
 
 
@@ -1706,6 +1728,7 @@ static func saved_problem(data: Dictionary) -> String:
 		return "fish_tired is not a day's catch"
 	var keys: Array[StringName] = spot_ids()
 	keys.append(&"west_river_lake")
+	keys.append(StringName(ORDER_COUNT))
 	var landed: Dictionary = tired.get("landed", {})
 	if landed.size() > GameState.MAX_KNOWN_GUESTS + 1:
 		return "fish_tired has too many players"

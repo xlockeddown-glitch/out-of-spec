@@ -303,14 +303,14 @@ static func air_is_out(used: float) -> bool:
 
 static func air_text(used: float) -> String:
 	if air_is_out(used):
-		return ZoneDepth.danger_line("THIN AIR", used, "suit's air") + " Go out to the farm and come back."
+		return ZoneDepth.danger_line("THIN AIR", used, "suit's air") + " Wait just over an hour at the farm before coming back."
 	if used >= AIR_WARN:
 		return ZoneDepth.danger_line("THIN AIR", used, "suit's air") + " It drains %.1f times as fast in here. Head back soon." % THIN_AIR_MULT
 	return ZoneDepth.danger_line("THIN AIR", used, "suit's air")
 
 
 static func air_out_reply() -> String:
-	return "The suit is out of air. Go out to the farm and come back."
+	return "The suit is out of air. Wait just over an hour at the farm before coming back."
 
 
 ## Whether a player who left at `left` and is back at `now` keeps the air they had used.

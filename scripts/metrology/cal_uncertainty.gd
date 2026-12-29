@@ -35,11 +35,15 @@ static func resolution_to_standard(resolution: float) -> float:
 ## u_op and u_robot are standard uncertainties in the unit's unit. The
 ## standard's terms are converted into the unit's unit through
 ## `unit.standard_sensitivity` (section 1.5: a different quantity in the chain).
-static func budget(unit: DriftingSensor, standard: DriftingSensor, u_op: float = 0.0, u_robot: float = 0.0) -> Dictionary:
+static func budget(unit: DriftingSensor, standard: DriftingSensor, u_op: float = 0.0, u_robot: float = 0.0,
+		certificate: Dictionary = {}) -> Dictionary:
 	var sensitivity: float = absf(unit.standard_sensitivity)
 	var u_spec: float = spec_to_standard(standard.mpe, standard.spec_confidence_pct) * sensitivity
-	var u_cert: float = (standard.certificate_uncertainty / standard.certificate_k * sensitivity
-		if standard.certificate_k > 0.0 else 0.0)
+	# Founding stock has no measurement. A later certificate carries its own U and k.
+	var measured: Dictionary = {} if certificate.get("founding", false) else certificate
+	var cert_u: float = float(measured.get("expanded_uncertainty", standard.certificate_uncertainty))
+	var cert_k: float = float(measured.get("k", standard.certificate_k))
+	var u_cert: float = cert_u / cert_k * sensitivity if cert_k > 0.0 else 0.0
 	var u_res: float = resolution_to_standard(unit.resolution)
 	var k: float = coverage_factor()
 	var expanded: float = k * sqrt(u_spec * u_spec + u_cert * u_cert + u_res * u_res + u_op * u_op + u_robot * u_robot)

@@ -3,11 +3,12 @@ extends RefCounted
 ## Why the driver of a cart could not get out to use a tool.
 signal seat_refused(why: String)
 ## Slot numbers stay put even when the farm hasn't found any blocks yet.
-enum Tool { HANDS = 1, PROBE, SEEDS, CHECK, STACK, SURVEY, BOARD = 7, SCOOTER = 8, ELECTRIC = 9, TRAIL = 10 }
+enum Tool { HANDS = 1, PROBE, SEEDS, CHECK, STACK, SURVEY, BOARD = 7, SCOOTER = 8, ELECTRIC = 9, TRAIL = 10, SHOVEL }
 const NAMES: Dictionary[Tool, String] = {
 	Tool.HANDS: "Hands", Tool.PROBE: "Probe", Tool.SEEDS: "Seeds",
 	Tool.CHECK: "Check", Tool.STACK: "Stack", Tool.SURVEY: "Survey",
 	Tool.BOARD: "Board", Tool.SCOOTER: "Scooter", Tool.ELECTRIC: "Electric", Tool.TRAIL: "Trail board",
+	Tool.SHOVEL: "Shovel",
 }
 const RIDES: Dictionary[Tool, String] = {
 	Tool.BOARD: FirstWheels.BOARD, Tool.SCOOTER: FirstWheels.SCOOTER, Tool.ELECTRIC: FirstWheels.ELECTRIC, Tool.TRAIL: FirstWheels.TRAIL,
@@ -24,6 +25,7 @@ var _driving: bool
 var _picked: Dictionary[bool, Tool] = {}
 var _seen: Array[Tool] = []
 var _blocks: int = -1
+var _walking: bool
 var _board: bool
 var _scooter: bool
 var _electric: bool
@@ -56,8 +58,9 @@ func refresh(driving: bool) -> Array[Tool]:
 	var scooter: bool = walking and FirstWheels.owns(GameState.rides, who, FirstWheels.SCOOTER)
 	var electric: bool = walking and FirstWheels.owns(GameState.rides, who, FirstWheels.ELECTRIC)
 	var trail: bool = walking and FirstWheels.owns(GameState.rides, who, FirstWheels.TRAIL)
-	if _blocks == blocks and _probe == probe and _driving == driving and crop == seed and _board == board and _scooter == scooter and _electric == electric and _trail == trail:
+	if _walking == walking and _blocks == blocks and _probe == probe and _driving == driving and crop == seed and _board == board and _scooter == scooter and _electric == electric and _trail == trail:
 		return added
+	_walking = walking
 	_board = board
 	_scooter = scooter
 	_electric = electric
@@ -78,6 +81,8 @@ func refresh(driving: bool) -> Array[Tool]:
 		slots.append(Tool.ELECTRIC)
 	if trail:
 		slots.append(Tool.TRAIL)
+	if walking:
+		slots.append(Tool.SHOVEL)
 	if crop != "":
 		owned.append(Tool.SEEDS)
 	if blocks > 0:
@@ -89,6 +94,7 @@ func refresh(driving: bool) -> Array[Tool]:
 		slots = owned
 	if _seen.is_empty():
 		_seen = owned.duplicate()
+		_seen.append(Tool.SHOVEL)
 		# A ride from an earlier visit is no news, even if the farm opens in the cab.
 		for tool: Tool in RIDES:
 			if FirstWheels.owns(GameState.rides, who, RIDES[tool]):
@@ -152,6 +158,10 @@ static func seed_count(seed: String) -> int:
 
 static func problem(tool: Tool, cell: Vector3i, stopped: bool, instrument: String) -> String:
 	match tool:
+		Tool.SHOVEL:
+			# Picking the shovel steps off a board first.
+			if not CoopWalkers.rolling.has(GameState.local_player_id):
+				return CoopWalkers.shovel_problem(GameState.local_player_id)
 		Tool.BOARD, Tool.SCOOTER, Tool.ELECTRIC, Tool.TRAIL:
 			if CoopWalkers.is_out_on_farm(GameState.local_player_id) and not CoopWalkers.rolling.has(GameState.local_player_id):
 				return CoopWalkers.ride_problem(GameState.local_player_id)

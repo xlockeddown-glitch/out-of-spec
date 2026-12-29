@@ -189,13 +189,20 @@ func test_masa_takes_the_soil_probe_calibration_lin_asked_for() -> String:
 	return _farm(func(farm: GameStateScript) -> String:
 		_morning(farm)
 		_calibrated(farm, "hygrometer")
-		_count(farm, "plant_crop")
+		var cell := Vector3i(farm.FIELD.position.x, 0, farm.FIELD.position.y)
+		if not farm.till(cell, HOST) or farm.plant_crop(cell, "biscuit_reed", 0, HOST) != "":
+			return "Setup needs just a reed growing."
 		farm.update_quests([], false)
 		_morning(farm)
 		_calibrated(farm, "soil_probe")
 		farm.update_quests([], false)
 		if QuestEngine.is_done(farm, "thirsty_probe") or farm.quest_state["thirsty_probe"]["steps_done"] != ["kit", "cal"]:
 			return "The test needs Lin's quest at its last step: %s" % [farm.quest_state["thirsty_probe"]]
+		var pinned: Dictionary = QuestLog.sections(QuestLog.of(farm, HOST)[QuestLog.OPEN], "thirsty_probe").pinned
+		var words: String = QuestLog.step_text(pinned)
+		for part: String in ["Grow", "Dust Turnip", "4 days", "in-spec", "Bram's bay"]:
+			if part not in words:
+				return "With only a reed growing, the pin left out %s: %s" % [part, words]
 		_morning(farm)
 		var lines: String = "\n".join(farm.phone_log)
 		if not QuestEngine.is_done(farm, "masa_as_found") or not "MASA: Saw your soil-probe calibration" in lines:
@@ -211,8 +218,13 @@ func test_the_thirsty_probe_waits_for_a_plant_and_keeps_its_own_words() -> Strin
 		_morning(farm)
 		if farm.quest_state.has("thirsty_probe"):
 			return "Lin spoke of a turnip before anything was planted."
+		var thanks: String = QuestEngine.phone_line("npcs/lin/quests/first_calibration_done")
+		if "first seed" not in thanks or "morning" not in thanks or "The Thirsty Probe" not in thanks or thanks not in "\n".join(farm.phone_log):
+			return "Lin's thanks should explain when The Thirsty Probe comes: " + thanks
 		_count(farm, "plant_crop")
 		farm.update_quests([], false)
+		if farm.quest_state.has("thirsty_probe"):
+			return "Planting should wait for a morning offer."
 		_morning(farm)
 		if farm.quest_state["thirsty_probe"]["steps_done"] != ["kit"] or not "New quest, The Thirsty Probe. Your irrigation" in "\n".join(farm.phone_log):
 			return "Owning the kit is not having calibrated: %s" % [farm.quest_state["thirsty_probe"]]
@@ -254,6 +266,49 @@ func test_a_first_quest_that_can_not_come_is_not_waited_for() -> String:
 
 
 # --- The queue's edges ------------------------------------------------------------
+
+func test_an_old_farm_can_start_both_stories_without_lins_starter_jobs() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		GameClock.elapsed_days = 5.0
+		farm.quest_state.clear()
+		farm.quests_known.clear()
+		farm.lab_xp = farm.xp_for_level(8)
+		_calibrated(farm, "soil_probe", farm.MANAGER_ID)
+		farm.update_quests_on_load()
+		if farm.quest_state.has("bad_air_good_ground"):
+			return "The Manager cannot do Lin's calibration for the players."
+		_calibrated(farm, "soil_probe")
+		farm.update_quests()
+		if "bad_air_good_ground" not in _open(farm):
+			return "A player calibrated at lab level 8 but Odalys did not call."
+		farm.lab_xp = farm.xp_for_level(24)
+		farm.credibility = 30
+		farm.update_quests()
+		if farm.quest_state.has("everything_is_lovely"):
+			return "The Quiet House should wait for a probe reading."
+		_count(farm, "read_probe")
+		farm.update_quests()
+		if "everything_is_lovely" not in _open(farm):
+			return "Reading the probe at Trusted and lab level 24 should open the Quiet House."
+		return "" if not farm.quest_state.has("first_calibration") and not farm.quest_state.has("read_the_probe") else "Expired starters came back.")
+
+
+func test_waiting_for_the_audit_has_no_next_or_arrow() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		farm.tractor_job = GameState.TRACTOR_JOB_DONE
+		_morning(farm)
+		_count(farm, "plant_crop")
+		_count(farm, "read_probe")
+		_calibrated(farm, "hygrometer")
+		farm.update_quests([], false)
+		for day: int in [2, 3]:
+			_to_day(farm, day)
+			if "warmly_dispatch" not in _open(farm) or QuestGuide.suggested(farm, HOST) != "":
+				return "On day %d the audit should stay open without a NEXT job." % day
+			if QuestGuide._place_for_quest(farm, HOST, "warmly_dispatch") != "":
+				return "Even pinned, the audit should have no arrow."
+		return "")
+
 
 func test_the_word_about_the_audit_is_never_held_back() -> String:
 	return _farm(func(farm: GameStateScript) -> String:

@@ -543,19 +543,49 @@ func test_card_settings_on_their_pages() -> String:
 		hud.push_log("SYS: A chat.")
 		if hud._comms_dot.visible:
 			return "With the log off, a chat lights no dot."
+		GameState.phone_unread_letter = true
+		hud.set_page(FieldPhoneHUD.Page.COMMS, false)
+		if GameState.phone_unread_letter or not GameState.phone_unread_log or not hud._comms_entries[-1].unread:
+			return "With the log off, opening Comms should read only the letter."
+		hud.push_log("SYS: Another chat.")
+		if not hud._comms_entries[-1].unread:
+			return "A chat on a hidden card is unread even with Comms open."
+		hud.set_page(FieldPhoneHUD.Page.DRIVE, false)
 		GameSettings.set_phone_card("log", true)
 		await _wait()
 		if not hud._comms_dot.visible:
 			return "With the log on again, the chat is unread."
-		GameState.phone_unread_log = false
 		GameState.phone_unread_letter = true
 		GameSettings.set_phone_card("messages", false)
+		hud.set_page(FieldPhoneHUD.Page.COMMS, false)
+		if GameState.phone_unread_log or hud._comms_entries[-1].unread or not GameState.phone_unread_letter:
+			return "With messages off, opening Comms should read only the log."
+		hud.set_page(FieldPhoneHUD.Page.DRIVE, false)
 		await _wait()
 		if hud._comms_dot.visible:
 			return "With messages off, a letter lights no dot."
 		GameSettings.set_phone_card("messages", true)
 		await _wait()
 		return "" if hud._comms_dot.visible else "With messages on, the letter is unread.")
+
+
+func test_turning_cards_back_on_reads_only_what_comms_shows() -> String:
+	return await _in_view(Vector2i(1920, 1080), func(hud: FieldPhoneHUD) -> String:
+		hud.set_page(FieldPhoneHUD.Page.COMMS, false)
+		GameSettings.set_phone_card("log", false)
+		GameSettings.set_phone_card("messages", false)
+		hud._attention.stop()
+		hud.push_log("SYS: A chat.")
+		GameState.letters.append({"day": 1, "who": "Lin", "text": "Hello.", "owner": ""})
+		GameState.letters_changed.emit()
+		var hidden: bool = GameState.phone_unread_log and GameState.phone_unread_letter and not hud._comms_dot.visible
+		GameSettings.set_phone_card("log", true)
+		var read_log: bool = hud._comms_list.is_visible_in_tree() and not hud._comms_entries[-1].unread \
+			and not GameState.phone_unread_log and GameState.phone_unread_letter and not hud._comms_dot.visible
+		GameSettings.set_phone_card("messages", true)
+		var read_letter: bool = hud._message.is_visible_in_tree() and not GameState.phone_unread_letter and not hud._comms_dot.visible
+		GameState.letters.pop_back()
+		return "" if hidden and read_log and read_letter else "Turning cards on in Comms left the wrong news unread.")
 
 
 func test_the_spool_count_shows_as_before() -> String:

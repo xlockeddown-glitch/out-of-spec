@@ -35,6 +35,21 @@ const PREVIOUS_OLD: String = ".old.prev"
 ## The clear no to one farm too many [PLACEHOLDER].
 const SHELF_FULL: String = "Your shelf holds %d farms, and it is full. Remove one under MY FARMS to start another."
 
+const FARM_BUSY: String = "This farm may be open in another window. Close it and try again."
+
+
+## A local bind lasts only as long as its owner, even if the game crashes.
+## No packets are sent or read. Take two of three ports for the file: any
+## two writers would need at least one port in common, and one unrelated
+## busy port cannot keep a farm shut.
+class _Writer extends RefCounted:
+	var path: String
+	var ports: Array[PacketPeerUDP] = []
+
+
+var _writer: _Writer
+
+
 ## The farms on this PC. Only tests set another.
 var shelf: FarmShelf = FarmShelf.new()
 ## The file of the farm that is open, or "". Set by start_new() and continue_farm().
@@ -46,6 +61,7 @@ var farm_open: bool = false:
 		farm_open = value
 		if not value:
 			open_path = ""
+			_writer = null
 ## The scene the farm opened from the title menu starts in.
 var open_scene: String = SceneSwitcher.FARM_SCENE
 var _autosave_queued: bool = false
@@ -56,6 +72,30 @@ var read_back: Callable = FileAccess.get_file_as_bytes
 ## The user arguments of this launch. A test seam: tests set it to ask for
 ## `--playtest` without launching the game that way.
 var user_args: PackedStringArray = OS.get_cmdline_user_args()
+
+
+## Three bands from 10000 to 27999, under the ports Windows and Linux hand out themselves.
+## Never the port a friend joins on: holding that would stop this farm being hosted.
+static func _farm_port(band: int, number: int) -> int:
+	var port: int = 10000 + 6000 * band + number % 6000
+	return port + 1 if port == CoopSession.DEFAULT_PORT else port
+
+
+func _lock_farm(path: String) -> _Writer:
+	var key: String = ProjectSettings.globalize_path(path).simplify_path().to_lower()
+	if _writer != null and _writer.path == key:
+		return _writer
+	var writer := _Writer.new()
+	writer.path = key
+	var slots: PackedByteArray = key.sha256_buffer()
+	for i: int in 3:
+		var number: int = _farm_port(i, slots.decode_u16(2 * i))
+		var port := PacketPeerUDP.new()
+		if port.bind(number, "127.0.0.1") == OK:
+			writer.ports.append(port)
+			if writer.ports.size() == 2:
+				return writer
+	return null
 
 
 ## True when this launch asked for the playtest (`--playtest`).
@@ -110,6 +150,9 @@ func remove_farm(path: String) -> String:
 		return "There is no such farm on the shelf."
 	if path == open_path:
 		return "That farm is open."
+	var writer: _Writer = _lock_farm(path)
+	if writer == null:
+		return FARM_BUSY
 	return shelf.remove(shelf.id_of(path))
 
 
@@ -166,11 +209,23 @@ func _autosave() -> void:
 ## already there is kept beside it as ".old". Returns "" or why not; on a problem no farm
 ## opens and the saved farms stay where they were.
 func start_new(path: String = "") -> String:
-	if path == "" and not playtest():
+	var free_slot: bool = path == "" and not playtest()
+	if free_slot:
 		if new_farm_problem() != "":
 			return new_farm_problem()
 		path = shelf.free_path()
 	path = farm_path(path)
+	var writer: _Writer = _lock_farm(path)
+	if writer == null or (free_slot and shelf.free_path() != path):
+		return FARM_BUSY
+	# An explicit replacement may also move an older, separately playable farm.
+	var old: _Writer
+	var previous: _Writer
+	if exists(path + ".old") or exists(path + PREVIOUS_OLD):
+		old = _lock_farm(path + ".old")
+		previous = _lock_farm(path + PREVIOUS_OLD)
+		if old == null or previous == null:
+			return FARM_BUSY
 	farm_open = false
 	GameClock.elapsed_days = 0.0
 	GameState.new_farm()
@@ -182,8 +237,10 @@ func start_new(path: String = "") -> String:
 	open_scene = SceneSwitcher.FARM_SCENE
 	# Written whole before anything is moved, so a full disk costs nothing.
 	var fresh: String = path + ".new"
-	if FileAccess.file_exists(fresh):
-		DirAccess.remove_absolute(fresh)
+	# Leftovers of a new farm that was cut off, never a farm anyone played.
+	for leftover: String in [fresh, fresh + ".tmp", fresh + ".bak"]:
+		if FileAccess.file_exists(leftover):
+			DirAccess.remove_absolute(leftover)
 	var problem: String = write(fresh)
 	var made: Dictionary = {}
 	if problem == "":
@@ -210,6 +267,7 @@ func start_new(path: String = "") -> String:
 	for leftover: String in [path + ".tmp", path + ".bak", path + PREVIOUS_OLD]:
 		if FileAccess.file_exists(leftover):
 			DirAccess.remove_absolute(leftover)
+	_writer = writer
 	farm_open = true
 	if not playtest():
 		open_path = path
@@ -220,10 +278,19 @@ func start_new(path: String = "") -> String:
 ## Opens the saved farm. Returns "" or why not.
 func continue_farm(path: String = "") -> String:
 	path = farm_path(path)
-	var found: Dictionary = check(path)
-	var problem: String = _restore_found(found)
+	var writer: _Writer = _lock_farm(path)
+	if writer == null:
+		return FARM_BUSY
+	var found: Dictionary = {}
+	var problem: String = _promote_temp(path, found)
+	if problem != "":
+		return problem
+	if found.is_empty():
+		found = check(path)
+	problem = _restore_found(found)
 	farm_open = problem == ""
 	if farm_open:
+		_writer = writer
 		if not playtest():
 			open_path = path
 		_note_farm(path, found["data"])
@@ -332,9 +399,15 @@ func restore(data: Dictionary) -> String:
 	var problem: String = data_problem(data)
 	if problem != "":
 		return problem
+	_restore_checked(data)
+	return ""
+
+
+## Both restore() and the file decoder have already run data_problem().
+func _restore_checked(data: Dictionary) -> void:
 	# The clock first, so listeners see the loaded day.
 	GameClock.elapsed_days = data["clock"]["elapsed_days"]
-	problem = GameState.farm_from_dict(data["farm"])
+	GameState.restore_checked_farm(data["farm"])
 	GameState.shorten_old_audits()  # a save from before they were shortened as they aged
 	# Anything else, and a save from before this, opens the farm.
 	var in_tunnels: bool = GameState.rover_in_tunnels and SceneSwitcher.is_zone_scene(str(data.get("scene"))) and str(data.get("scene")) == SceneSwitcher.scene_for_zone(GameState.rover_zone)
@@ -363,7 +436,6 @@ func restore(data: Dictionary) -> String:
 		elif GameState.place_of(GameState.local_player_id) == Shuttle.PHOBOS and str(data.get("scene")) == PhobosServiceTunnel.SCENE_PATH:
 			open_scene = PhobosServiceTunnel.SCENE_PATH  # its scene stands them at the hub's end
 			PhobosServiceTunnel.arrive_at_deep_hatch = false
-	return problem
 
 
 ## Why `data` can't load, or "" if it can. Changes nothing.
@@ -390,6 +462,10 @@ func write(path: String = "") -> String:
 	path = farm_path(path)
 	if FarmCommands.guest:
 		return "Only the host saves the farm."
+	# An explicit save outside an open game holds this only through the write.
+	var writer: _Writer = _lock_farm(path)
+	if writer == null:
+		return FARM_BUSY
 	var data: Dictionary = snapshot()
 	# A farm that could not load again must not replace one that can.
 	var problem: String = data_problem(data)
@@ -401,7 +477,27 @@ func write(path: String = "") -> String:
 	return problem
 
 
+## A stop between renames left the newest whole farm under the scratch name.
+## Keep its exact bytes and the backup. Never open it for writing if the move fails.
+func _promote_temp(path: String, found: Dictionary = {}) -> String:
+	var temp: String = path + ".tmp"
+	if FileAccess.file_exists(path) or not FileAccess.file_exists(temp):
+		return ""
+	var checked: Dictionary = read_file(temp)
+	if not checked.has("data"):
+		return ""
+	var error: Error = DirAccess.rename_absolute(temp, path)
+	if error != OK:
+		return "Could not recover %s (error %d)." % [path, error]
+	found["data"] = checked["data"]
+	return ""
+
+
 func _write_data(data: Dictionary, path: String) -> String:
+	# A retry in the same window may have skipped Continue.
+	var problem: String = _promote_temp(path)
+	if problem != "":
+		return problem
 	# The new file is complete before it replaces the old one.
 	var temp: String = path + ".tmp"
 	var file: FileAccess = FileAccess.open(temp, FileAccess.WRITE)
@@ -480,7 +576,8 @@ func read(path: String = "") -> String:
 
 func _restore_found(found: Dictionary) -> String:
 	if found.has("data"):
-		return restore(found["data"])
+		_restore_checked(found["data"])
+		return ""
 	return found.get("problem", "There is no saved farm.")
 
 

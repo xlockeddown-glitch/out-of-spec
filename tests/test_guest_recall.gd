@@ -101,6 +101,10 @@ func test_late_fade_in_after_rescue_is_evicted_without_double_billing_even_with_
 	gs.rover_transforms[gs.TUNNEL_ROVER] = ZoneDepth.start_transform()
 	gs.player_places[GUEST] = [ZonePresence.DOME, 0]
 	_at(1.95, func() -> void: gs.use_airlock(IceDepth.ZONE, GUEST))
+	var held_first: Array[String] = CoopSession.players.duplicate()
+	CoopSession.players.assign([HOST, GUEST])
+	_at(1.97, func() -> void: gs.report_place(IceDepth.ZONE, 1, GUEST))  # only an arrived guest is carried out
+	CoopSession.players.assign(held_first)
 	_at(2.0, func() -> void: gs._tick_recall())
 
 	var problems: Array[String] = []
@@ -109,6 +113,7 @@ func test_late_fade_in_after_rescue_is_evicted_without_double_billing_even_with_
 	if gs._rescue_notes.size() != 1 or _count(told, GUEST, TunnelRecall.RESCUE) != 1:
 		problems.append("Expected 1 rescue note and 1 RESCUE message: notes %d, told %s" % [gs._rescue_notes.size(), told])
 
+	beds.got_up.clear()  # arriving before the rescue got them up
 	# Guest's fade-in completes at 02:05 and reports arriving in Ice Caves depth 1,
 	# AFTER the rescue already brought the rover home.
 	var held_players: Array[String] = CoopSession.players.duplicate()
@@ -281,7 +286,7 @@ func test_guest_is_warned_and_rescued_from_every_rover_zone_and_depth() -> Strin
 
 # --- In-transit guest at depth > 0 (warn + rescue, and transit out exempt) ---
 
-func test_in_transit_guest_at_depth_is_warned_and_rescued_while_leaving_guest_is_not() -> String:
+func test_guest_at_depth_is_warned_and_rescued_only_after_arrival() -> String:
 	var gs: GameStateScript = _state()
 	gs.credits = 500
 	var beds: _NoBeds = _NoBeds.new()
@@ -301,16 +306,22 @@ func test_in_transit_guest_at_depth_is_warned_and_rescued_while_leaving_guest_is
 
 	_at(0.5, func() -> void: gs._tick_recall())
 	var problems: Array[String] = []
+	if not told.is_empty():
+		problems.append("The guest has not arrived for a warning yet.")
+	var held := CoopSession.players.duplicate()
+	CoopSession.players.assign([HOST, GUEST, GUEST_B])
+	_at(0.5, func() -> void: gs.report_place(MineDepth.ZONE, 3, GUEST))
+	CoopSession.players.assign(held)
 	if _count(told, GUEST, TunnelRecall.WARN) != 1 or _count(told, GUEST_B, TunnelRecall.WARN) != 0:
-		problems.append("Only guest in transit INTO zone should be warned: %s" % [told])
+		problems.append("Only the guest who arrived should be warned: %s" % [told])
 
 	_at(2.0, func() -> void: gs._tick_recall())
 	if beds.put_to_bed != [GUEST] or gs.credits != 450:
-		problems.append("Only guest in transit INTO zone should be rescued and billed: beds %s, %d CR" % [beds.put_to_bed, gs.credits])
+		problems.append("Only the guest who arrived should be rescued and billed: beds %s, %d CR" % [beds.put_to_bed, gs.credits])
 	if not gs.in_transit_of(GUEST).is_empty() or gs.place_of(GUEST) != ZonePresence.FARM:
 		problems.append("In-transit guest must be cleared and placed on farm: transit %s, place %s" % [gs.in_transit_of(GUEST), gs.place_of(GUEST)])
 	if _count(told, GUEST, TunnelRecall.RESCUE) != 1 or _count(told, GUEST_B, TunnelRecall.RESCUE) != 0:
-		problems.append("Only guest in transit INTO zone should be told RESCUE: %s" % [told])
+		problems.append("Only the guest who arrived should be told RESCUE: %s" % [told])
 	gs.free()
 	return "\n".join(problems)
 
@@ -357,7 +368,7 @@ func test_guest_screen_handles_recall_in_all_rover_zones_waits_for_fade_and_igno
 		if not phone.is_empty() or not opened.is_empty():
 			problems.append("Moon scene %s must not react to tunnel RECALL: phone %d, opened %d" % [moon_path, phone.size(), opened.size()])
 
-	# RESCUE arriving while a fade into a zone is in progress waits for scene_swapped,
+	# RESCUE arriving while a fade into a zone is in progress waits for swap_finished,
 	# then swaps to the farm once the zone loads.
 	opened.clear()
 	here[0] = SceneSwitcher.DOME_SCENE
@@ -367,7 +378,7 @@ func test_guest_screen_handles_recall_in_all_rover_zones_waits_for_fade_and_igno
 	var early: int = opened.size()
 	here[0] = SceneSwitcher.MINE_SCENE
 	SceneSwitcher._busy = false
-	SceneSwitcher.scene_swapped.emit(SceneSwitcher.MINE_SCENE)
+	SceneSwitcher.swap_finished.emit()
 	SceneSwitcher._busy = held_busy
 	if early != 0 or opened.size() != 1:
 		problems.append("RESCUE during fade into a zone must wait until swap finishes then go to farm (early %d, after %d)" % [early, opened.size()])

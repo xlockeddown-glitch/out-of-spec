@@ -170,6 +170,17 @@ func test_without_the_permit_or_the_quest_an_expedition_is_refused_and_nothing_i
 	return "\n".join(problems)
 
 
+func test_a_wrong_destination_cannot_open_its_camp() -> String:
+	var gs := _state()
+	GameClock.elapsed_days = _fitting_day()
+	_take(gs, [HOST] as Array[String])
+	gs.camps_open.erase(ZoneDepth.ZONE)
+	var why := gs.book_expedition(ZoneDepth.ZONE, [HOST], 0)
+	var ok := gs.expedition_quest_taken(HOST) and why != "" and ZoneDepth.ZONE not in gs.camps_open
+	_done(gs)
+	return "" if ok else "A refused expedition opened the Lava Tubes camp."
+
+
 func test_a_window_that_shuts_before_the_return_refuses() -> String:
 	var day: float = _short_day()
 	if day < 0.0:
@@ -473,6 +484,45 @@ func test_going_home_early_ends_the_trip_and_does_not_complete_the_quest() -> St
 		problems.append("Leaving early is not finishing")
 	_done(gs)
 	return "\n".join(problems)
+
+
+func test_sleeping_through_the_survey_returns_home_with_the_certificate() -> String:
+	var solo: String = _bed_farm(false, _sleep_through_survey)
+	return solo if solo != "" else _bed_farm(true, _sleep_through_survey)
+
+
+func _sleep_through_survey(gs: GameStateScript, beds: Node, clock: Node) -> String:
+	clock.elapsed_days = _fitting_day()
+	GameClock.elapsed_days = clock.elapsed_days
+	beds.cooldown_ms = 0
+	# The farm reads the autoload clock. Follow the beds' clock before the trip
+	# ends on time_advanced, then let the real morning look at the quests.
+	clock.time_advanced.connect(func(_delta: float) -> void: GameClock.elapsed_days = clock.elapsed_days)
+	clock.time_advanced.connect(gs._on_time_advanced)
+	clock.day_started.connect(gs._on_day_started)
+	var party: Array[String] = [HOST]
+	_take(gs, party)
+	var why: String = _book(gs, party, clock.elapsed_days)
+	if why != "":
+		return "Could not book the survey: " + why
+	for night: int in Shuttle.expedition_nights():
+		if beds.together() and beds.go_to_bed(GUEST) != "":
+			return "The guest should be waiting in a farm bed."
+		if night == 1 and not beds.together():
+			beds.cooldown_ms = 60000
+			var refused: String = gs.go_to_bed(HOST)
+			beds.cooldown_ms = 0
+			if refused == "" or _count(gs, HOST, Camp.EXPEDITION_NIGHT_COUNT) != 1 or "nights" in gs.player_quest_state[HOST][QUEST].steps_done:
+				return "A refused second night must leave Nights open."
+		if gs.has_had_xp_certificate(QUEST, HOST):
+			return "The certificate came before the trip home."
+		why = gs.go_to_bed(HOST)
+		if why != "":
+			return "Night %d was refused: %s" % [night + 1, why]
+	if gs.place_of(HOST) != ZonePresence.FARM or not QuestEngine.is_done(gs, QUEST, HOST):
+		return "The first trip should finish the survey: %s" % [gs.player_quest_state[HOST][QUEST]]
+	gs.update_quests(party, false)
+	return "" if gs.held_xp_certificates(HOST).values().count(40) == 1 and gs.has_had_xp_certificate(QUEST, HOST) else "Expected one survey certificate."
 
 
 func test_the_quest_completes_after_the_nights_and_the_trip_home_only_for_who_did_it() -> String:
