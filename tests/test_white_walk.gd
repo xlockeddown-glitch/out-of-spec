@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Cupboard: GDScript = preload("res://tests/test_airing_cupboard.gd")
+const Pace := preload("res://tests/helpers/room_pace.gd")
 const ROOMS: Array[String] = [WhiteWalk.ID, RelayHut.ID]
 var tools: Cupboard = Cupboard.new()
 
@@ -31,54 +32,22 @@ func test_real_distances_and_doors() -> String:
 	return ""
 
 
-func _batch(id: String, visits: int) -> int:
-	var start: int = Time.get_ticks_usec()
-	for i: int in visits:
-		tools._visit(id).free()
-	return (Time.get_ticks_usec() - start) / visits
-
-
 func test_cost_and_walks() -> String:
 	var held: String = WalkAreaScene.area_id
 	var arrival: Vector2i = WalkAreaScene.arrive_cell
 	var saved: Dictionary = AiringCupboardProps._made.duplicate()
 	var kit: Dictionary = RoundKit._made.duplicate()
 	var ground: Dictionary = CrawlGround._laid.duplicate()
-	AiringCupboardProps._made.clear()
-	CrawlGround._laid.clear()
-	RoundKit._made.clear()
-	var order: Array[String] = [SingingCave.ID, WhiteWalk.ID, RelayHut.ID]
 	var poses: Array[Dictionary] = [CoopWalkers.out, CoopWalkers.in_zone, CoopWalkers.in_area, CoopWalkers._area_at,
 		CoopWalkers._side_passes, CoopWalkers._side_ready, CoopWalkers._side_left, CoopWalkers._side_refused]
 	var current: Array[Dictionary] = poses.duplicate(true)
-	var cold: Dictionary = {}
-	var warm: Dictionary = {}
-	for id: String in order:
-		warm[id] = 0
-		cold[id] = _batch(id, 1)
-	# One visit each is down to luck on a busy PC, and the White Walk is only about 3% quicker than the cave:
-	# the best of twelve, taken in turns, all under the same limit.
-	for again: int in 11:
-		order.reverse()
-		for id: String in order:
-			AiringCupboardProps._made.clear()
-			CrawlGround._laid.clear()
-			RoundKit._made.clear()
-			cold[id] = mini(cold[id], _batch(id, 1))
-	print("First visits in microseconds ", cold)
-	for batch: int in 4:
-		order.reverse()
-		for id: String in order:
-			warm[id] += _batch(id, 4) / 4.0
-	print("Warm visits in microseconds ", warm)
 	var why: String = ""
+	for id: String in ROOMS:
+		why += Pace.problem(id, tools._visit_us)
 	var device: Controls.Device = Controls.last_device
 	var pad: bool = Controls.pad_present_override
 	Controls.pad_present_override = true
-	# The best of twelve first visits still swings by about a tenth on a busy PC.
 	for id: String in ROOMS:
-		if warm[id] > warm[SingingCave.ID] or cold[id] > cold[SingingCave.ID] * 1.15:
-			why += id + " slower than the singing cave. "
 		for input: Controls.Device in [Controls.Device.KEY, Controls.Device.PAD]:
 			Controls.last_device = input
 			var scene: WalkAreaScene = tools._visit(id)

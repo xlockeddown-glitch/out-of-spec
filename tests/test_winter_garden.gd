@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Pace := preload("res://tests/helpers/room_pace.gd")
 const G := preload("res://scripts/world/winter_garden.gd")
 const Q := preload("res://scripts/quest/watches_quest.gd")
 var yard := preload("res://tests/test_maybe_yard.gd").new()
@@ -104,14 +105,10 @@ func test_sun_and_budget() -> String:
 				ok = false
 				print("%s said: %s" % [at, scene._hint.text])
 		scene.free()
-		var cave: int = 1 << 60
-		var garden: int = 1 << 60
-		for turn: int in 5:
-			cave = mini(cave, yard._load_us(SingingCave.ID))
-			garden = mini(garden, yard._load_us(G.ID))
-		var report: String = "Sun %s, %d triangles, %d lights, %d shadows, garden %d us, cave %d us." % [ok, faces, lights.size(), shadows, garden, cave]
+		var slow: String = Pace.problem(G.ID, yard._load_us)
+		var report: String = "Sun %s, %d triangles, %d lights, %d shadows.%s" % [ok, faces, lights.size(), shadows, slow]
 		print(report)
-		return "" if ok and faces <= 60000 and lights.size() <= 4 and shadows <= 1 and garden <= cave + 4000 else report)
+		return "" if ok and faces <= 60000 and lights.size() <= 4 and shadows <= 1 and slow == "" else report)
 
 func test_lounge_targets_and_mouse_at_clock_height() -> String:
 	return await held(func() -> String:
