@@ -2,8 +2,7 @@ class_name ColonyMine
 extends "res://scripts/basalt_tunnels.gd"
 ## The Abandoned Colony Mine's scene (zones step 14): the Lava Tubes' scene with the Mine's
 ## hub (the way down, a notice board, the crate that sells shoring props) and its depths 1
-## to 6 (rooms, finds, rockfalls, lifts at 3 and 6). Built in code from primitives; the rules are MineDepth's and
-## the host's. A look [PLACEHOLDER]: no art yet.
+## to 6 (rooms, finds, rockfalls, lifts at 3 and 6). The rules are MineDepth's and the host's.
 
 ## Where `_build_hub_decor` stands its timber set and stencil sign (world x, z); the camp test keeps clear of them.
 const DECOR_TIMBER_AT := Vector3(-1.5, 0.0, 24.8)
@@ -153,10 +152,9 @@ func _build_hub_decor() -> void:
 	_build_crawl_hatch(VentMaze.hub_position(), "VENT HATCH")
 
 
-## A plate of dark boards with a brass rim and a label over the crawlspace hatch [PLACEHOLDER].
+## A hinged cover over each on-foot entrance.
 func _build_crawl_hatch(at: Vector3 = MineCrawl.hub_position(), caption: String = "CRAWLSPACE") -> void:
-	_decor.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.8, 0.08, 1.8)), at + Vector3(0.0, 0.04, 0.0), TunnelLook.flat_mat(Color(0.45, 0.36, 0.14))))
-	_decor.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.4, 0.10, 1.4)), at + Vector3(0.0, 0.06, 0.0), TunnelLook.flat_mat(Color(0.10, 0.09, 0.08))))
+	ColonyMineArt.add_hatch(_decor, at, at == VentMaze.hub_position())
 	_decor.add_child(TunnelLook.label(caption, at + Vector3(0.0, 1.0, 0.0), MineLook.CRATE_LABEL))
 
 
@@ -242,16 +240,12 @@ func _draw_fan_crate(at: Vector3) -> void:
 	var crate := Node3D.new()
 	crate.name = "FanCrate"
 	crate.position = at
-	crate.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.74, 0.44, 0.62)), Vector3(0.0, 0.22, 0.0), MineLook.flat_mat(MineLook.IRON_DARK)))
-	crate.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.78, 0.06, 0.66)), Vector3(0.0, 0.44, 0.0), MineLook.flat_mat(MineLook.RUST_IRON)))
-	var fan_ring := TunnelLook.cylinder(0.20, 0.14)
-	crate.add_child(TunnelLook.part(fan_ring, Vector3(0.0, 0.56, 0.0), MineLook.flat_mat(MineLook.LAMP_BRASS), Vector3(90.0, 0.0, 0.0)))
+	ColonyMineArt.add_fan_crate(crate)
 	crate.add_child(TunnelLook.label("FAN CRATE", Vector3(0.0, 1.75, 0.0), MineLook.CRATE_LABEL))
 	_depth_props.add_child(crate)
 
 
 ## Draws the day's bad-air pocket haze (when uncleared) or a small fan prop (when cleared).
-## Primitives only, zero colliders [PLACEHOLDER].
 func _draw_bad_air(pocket: Variant) -> void:
 	if not pocket is Dictionary or (pocket as Dictionary).is_empty():
 		return
@@ -261,10 +255,7 @@ func _draw_bad_air(pocket: Variant) -> void:
 		var fan := Node3D.new()
 		fan.name = "PocketFan"
 		fan.position = edge
-		fan.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.56, 0.10, 0.56)), Vector3(0.0, 0.05, 0.0), MineLook.flat_mat(MineLook.IRON_DARK)))
-		fan.add_child(TunnelLook.part(TunnelLook.cylinder(0.26, 0.18), Vector3(0.0, 0.36, 0.0), MineLook.flat_mat(MineLook.RAIL_STEEL), Vector3(90.0, 0.0, 0.0)))
-		fan.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.42, 0.06, 0.08)), Vector3(0.0, 0.36, 0.10), MineLook.flat_mat(MineLook.LAMP_BRASS), Vector3(0.0, 0.0, 25.0)))
-		fan.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.08, 0.42, 0.06)), Vector3(0.0, 0.36, 0.10), MineLook.flat_mat(MineLook.LAMP_BRASS), Vector3(0.0, 0.0, 25.0)))
+		ColonyMineArt.add_running_fan(fan)
 		fan.add_child(TunnelLook.label("FAN RUNNING", Vector3(0.0, 1.4, 0.0), TunnelLook.CRYSTAL))
 		_bad_air.add_child(fan)
 		return
