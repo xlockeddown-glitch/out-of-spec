@@ -8,7 +8,6 @@ const ROCK_RIM := Color("#6b5962")
 const ROCK_FLOOR := Color("#8f6f66")
 const DEEP_BASE := Color("#305e8c")
 const DEEP := Color("#4889b9")
-const MID_BLUE := Color("#6cb5da")
 const ICE := Color("#91daf4")
 const PALE := Color("#d3edf4")
 
@@ -36,8 +35,8 @@ func crystal(base: Vector3, axis: Vector3, width: float) -> void:
 		Vector2(0.0, 0.0),
 		Vector2(0.0, 1.15),
 		Vector2(0.22, 1.00),
-		Vector2(0.60, 0.85),
-		Vector2(0.86, 0.48),
+		Vector2(0.56, 0.86),
+		Vector2(0.80, 0.56),
 		Vector2(1.0, 0.0),
 	]
 	for k: int in cuts.size():
