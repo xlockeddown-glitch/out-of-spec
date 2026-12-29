@@ -125,3 +125,35 @@ func test_legacy_save_keeps_a_moon_a_guest_reached() -> String:
 		problem = "A guest's visit to Deimos must keep the Deimos deck open, and only that one."
 	gs.free()
 	return problem
+
+
+func test_deck_walls_and_hub_solids_pass_clicks_to_their_targets() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	for script: GDScript in [PhobosDeep, PhobosDeep2, DeimosDeep, PhobosHub, DeimosHub, BeltHub]:
+		var scene: Node3D = script.new()
+		tree.root.add_child(scene)
+		var problem: String = _check_solids(scene)
+		scene.free()
+		if problem != "":
+			return "%s: %s" % [script.resource_path, problem]
+	return ""
+
+
+func _check_solids(scene: Node3D) -> String:
+	var floor_seen: bool = false
+	var walls: int = 0
+	for body: StaticBody3D in scene.find_children("*", "StaticBody3D", true, false):
+		if body.name in [&"DeckFloor", &"StoreFloor", &"Deck"]:
+			floor_seen = true
+			if not body.input_ray_pickable:
+				return "Floor lost its clicks."
+		elif not scene is PhobosHub or body.get_parent() is MeshInstance3D:
+			# Hub walls live under their meshes. The shuttle and loose props have their own solids.
+			walls += 1
+			if body.input_ray_pickable or not body.input_event.get_connections().is_empty():
+				return "Wall takes clicks at %s." % scene.get_path_to(body)
+	if not floor_seen or walls == 0:
+		return "Missing floor or walls."
+	if scene is PhobosDeep and scene._larder_door_click.enabled and not scene._larder_door_click.input_ray_pickable:
+		return "The closed bulkhead still needs its own click."
+	return ""

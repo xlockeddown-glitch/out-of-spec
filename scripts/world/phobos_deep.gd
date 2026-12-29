@@ -262,6 +262,7 @@ func _build_deck(day: int) -> void:
 				var at: Vector3 = PhobosDepth.cell_to_world(cell)
 				# A solid collider keeps the walker in the rooms.
 				var body := StaticBody3D.new()
+				body.input_ray_pickable = false
 				body.collision_layer = 1
 				var shape := CollisionShape3D.new()
 				var box := BoxShape3D.new()
@@ -446,6 +447,7 @@ func _build_larder() -> void:
 	var door_size := Vector3(0.45, PhobosDepth.WALL_HEIGHT_M, PhobosDepth.CELL_M)
 	var door_center: Vector3 = door_at + Vector3.UP * door_size.y * 0.5
 	_larder_door = StaticBody3D.new()
+	_larder_door.input_ray_pickable = false
 	_larder_door.name = "LarderBulkhead"
 	_larder_door.position = door_center
 	_larder_door.add_child(_larder_shape(door_size))

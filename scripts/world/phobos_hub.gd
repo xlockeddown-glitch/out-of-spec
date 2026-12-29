@@ -543,6 +543,7 @@ func _part(part_name: String, at: Vector3, size: Vector3, colour: Color, solid: 
 	box.position = at
 	if solid:
 		var body := StaticBody3D.new()
+		body.input_ray_pickable = false
 		body.collision_layer = 1
 		var shape := CollisionShape3D.new()
 		var hull := BoxShape3D.new()

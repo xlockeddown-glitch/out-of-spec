@@ -574,3 +574,41 @@ func test_protocol_and_commands_registered() -> String:
 	if CoopSession.PROTOCOL != ProtocolPin.EXPECTED:
 		return "CoopSession.PROTOCOL must be %d, got %d." % [ProtocolPin.EXPECTED, CoopSession.PROTOCOL]
 	return ""
+
+
+func test_click_reaches_a_case_over_the_cut_south_wall() -> String:
+	var deck := _open(PhobosDeep.SCENE_PATH) as PhobosDeep
+	# Daily finds use the side rooms. Set one on the last floor row of the hatch room.
+	var at := PhobosDepth.cell_to_world(Vector2i(7, PhobosDepth.HEIGHT - 2))
+	deck.add_child(PhobosDeep.find_prop("south", "station_data", at))
+	var click := PhobosDeep.find_click("south", "station_data", at)
+	deck.add_child(click)
+	deck.camera.follow_smoothing = 0.0
+	deck.camera._process(0.0)
+	await _root().get_tree().physics_frame
+	await _root().get_tree().physics_frame
+	var problem: String = _check_south_ray(deck, click)
+	_drop(deck)
+	return problem
+
+
+func _check_south_ray(deck: PhobosDeep, click: Clickable) -> String:
+	var aim := click.global_position + Vector3.RIGHT * 0.2
+	var pixel := deck.camera.unproject_position(aim)
+	var ray := PhysicsRayQueryParameters3D.create(deck.camera.project_ray_origin(pixel), aim, 1 | 8)
+	ray.collide_with_areas = true
+	var space := deck.get_world_3d().direct_space_state
+	var first: Dictionary = space.intersect_ray(ray)
+	var wall := first.get("collider") as StaticBody3D
+	var south := PhobosDepth.cell_to_world(Vector2i(8, PhobosDepth.HEIGHT - 1))
+	if wall == null or not is_equal_approx(wall.position.z, south.z) or first.position.y <= 0.75:
+		return "The raw ray must cross the invisible part of the south wall."
+	# Physics rays include non-pickable bodies. Skip those as the viewport does.
+	var passed: Array[RID] = []
+	for _step: int in deck._deck_root.get_child_count():
+		ray.exclude = passed
+		var hit := space.intersect_ray(ray).get("collider") as CollisionObject3D
+		if hit == null or hit.input_ray_pickable:
+			return "" if hit == click else "The wall swallowed the case click."
+		passed.append(hit.get_rid())
+	return "No case."

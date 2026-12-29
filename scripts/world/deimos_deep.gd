@@ -236,6 +236,7 @@ func _build_deck(day: int) -> void:
 					drum.visible = false
 					_deck_root.add_child(drum)
 				var body := StaticBody3D.new()
+				body.input_ray_pickable = false
 				body.collision_layer = 1
 				var shape := CollisionShape3D.new()
 				var box := BoxShape3D.new()
