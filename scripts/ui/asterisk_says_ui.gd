@@ -87,7 +87,11 @@ func start(slot: int, day: int) -> void:
 		sign_card.draw.connect(_key_sign.bind(sign_card, i + 1))
 	var footer := HBoxContainer.new()
 	stack.add_child(footer)
-	_go = _button(footer, "", _next)
+	# Keep Close out of the second click when the action button hides.
+	var action := HBoxContainer.new()
+	action.size_flags_horizontal = SIZE_EXPAND_FILL
+	footer.add_child(action)
+	_go = _button(action, "", _next)
 	_back = _button(footer, "Close", close)
 	_request()
 

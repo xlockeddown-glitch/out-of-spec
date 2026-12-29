@@ -364,6 +364,17 @@ func _open(root: Window, day: int) -> TestPage:
 		await root.get_tree().process_frame
 	return page
 
+func _double_click_go(page: TestPage) -> void:
+	var input := Clicks.new()
+	var mouse := InputEventMouseButton.new()
+	mouse.button_index = MOUSE_BUTTON_LEFT
+	mouse.position = page._go.get_global_rect().get_center()
+	mouse.global_position = mouse.position
+	input._press(page._go, "mouse")
+	await page.get_tree().process_frame
+	mouse.double_click = true
+	input._key(page.get_tree().root, mouse)
+
 func _buttons(page: TestPage, mode: int) -> String:
 	var input := Clicks.new()
 	if not page._ticket or not page._go.has_focus() or not page.get_rect().encloses(page._panel.get_global_rect()):
@@ -381,7 +392,12 @@ func _buttons(page: TestPage, mode: int) -> String:
 		return "A held stick moved focus."
 	stick.axis_value = 0
 	page.get_viewport().push_input(stick, true)
-	input._press(page._go, "key")
+	if mode == Mode.STANDARD:
+		await _double_click_go(page)
+		if page._closed or page._phase != "watch":
+			return "A double click on Watch stopped the watch."
+	else:
+		input._press(page._go, "key")
 	if mode == Mode.OFF:
 		return "" if page._phase == "done" else "Off needed a puzzle."
 	GameState._asterisk_turns[ME].from = 0
@@ -462,7 +478,7 @@ func _replies(root: Window) -> String:
 		var pending := await _open(root, day)
 		pending._process(0.1)
 		if host.hold == &"asterisk_finish":
-			input._press(pending._go, "key")
+			await _double_click_go(pending)
 		input._press(pending._go, "pad")
 		if pending._closed:
 			host.hold = &""
