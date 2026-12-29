@@ -14,8 +14,8 @@ const CYAN: Color = TunnelLook.CRYSTAL
 const LIGHT_RANGE_M: float = 7.0
 const LIGHT_ENERGY: float = 1.2
 ## Hub arch & rubble accent placement around the rack/board [PLACEHOLDER].
-const ARCH_SPAN_M: float = 2.6
-const ARCH_HEIGHT_M: float = 2.4
+const ARCH_SPAN_M: float = 3.7
+const ARCH_HEIGHT_M: float = 2.75
 const RUBBLE_OFFSET := Vector3(-1.35, 0.0, -0.35)
 const RUBBLE_SCALE: float = 0.65
 ## Over a pad that still waits for its beacon, in the phone's words [PLACEHOLDER].
@@ -103,7 +103,7 @@ func _build_board() -> void:
 	add_child(board)
 	TunnelWalker.prop_box(board, Vector3(0, 0.85, 0), Vector3(1.94, 1.7, 0.28))
 	# Frame the hub board under a sturdy support-beam arch [PLACEHOLDER].
-	TunnelLook.add_support_arch(board, Vector3(0.0, 0.0, -0.35), ARCH_SPAN_M, ARCH_HEIGHT_M)
+	TunnelLook.add_support_arch(board, Vector3(0.0, 0.0, -0.8), ARCH_SPAN_M, ARCH_HEIGHT_M)
 
 
 ## The farm retains its hidden construction boxes under the visible fittings.

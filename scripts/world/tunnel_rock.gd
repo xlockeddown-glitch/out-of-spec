@@ -392,6 +392,10 @@ func _build_blocks() -> void:
 	var hanging: Array[Transform3D] = []
 	var hangs_from: PackedInt32Array = []
 	var drawn: Dictionary[Vector2i, bool] = {}
+	# No crystals in the tent's doorway or over the notice board.
+	var clear: Array[Vector2i] = []
+	if ZoneDepth.local_depth == 0:
+		clear = [Camp.cell(ZoneDepth.ZONE), LavaHub.BOARD_CELL]
 	var magma: Array[Transform3D] = []
 	var magma_colors: Array[Color] = []
 	var half: float = CELL_M * 0.5
@@ -406,7 +410,7 @@ func _build_blocks() -> void:
 				continue
 			if seams != null and kind == "#" and _hash(x + 19, y + 73) < 0.38:
 				for side: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]:
-					if tile(cell + side) == "." and cell + side != ZoneDepth.UP_CELL:
+					if tile(cell + side) == "." and cell + side != ZoneDepth.UP_CELL and not cell + side in clear:
 						_bloom(at(cell) + Vector3(side.x, 0, side.y) * 1.82, 0.46 + _hash(x, y) * 0.28, seams)
 						break
 			var out_x: bool = kind == "#" and not _drawn_once(cell + Vector2i.RIGHT, drawn)

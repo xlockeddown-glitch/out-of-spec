@@ -17,7 +17,7 @@ const FOOTPRINT_M := Vector2(3.0, 3.0)
 
 ## [PLACEHOLDER] The tent's sign, in the phone's own word for it.
 const SIGN: String = "CAMP"
-const SIGN_AT := Vector3(0.0, 1.15, 0.0)
+const SIGN_AT := Vector3(0.8, 2.1, -0.8)  # Over the ridge, clear of the canvas and of a crawlspace's name beside it.
 
 var _zone: String = ""
 var _camp: Node3D
