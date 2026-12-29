@@ -6,74 +6,16 @@ const WAIT := 180
 const LATER := "That load is gone."
 const NAMES := ["Enormous sock", "Quilted vest", "Patched tea towel", "Very Important Pajamas"]
 const Mode := MinigameSettings.Mode
-# Each plaza belongs to just one slot. A building can move one line, never another.
-const PLAZAS := [["station_square", "east_post"], ["works_yard", "market_square"], ["science_plaza"]]
-static var _places: Dictionary[int, Array] = {}
-
-static func _routes() -> Array[Array]:
-	var lanes: Array[Array] = []
-	for id: String in NpcRounds.ids():
-		var points := NpcRounds.route_points(id)
-		for i: int in points.size():
-			if points[i].zone == "farm" and points[i-1].zone == "farm":
-				lanes.append([points[i].at, points[i-1].at, 3.0])
-	var stops: Array[Vector3] = []
-	for id: String in RoverAutopilot.stop_ids():
-		stops.append(RoverAutopilot.stop_position(id))
-	for x: float in [14.9, 16.0, 17.0, 19.0, 21.0]:
-		for z: float in [-3.0, -2.0, -1.0]:
-			stops.append(Vector3(x, 0.05, z))
-	for start: Vector3 in stops:
-		for goal: Vector3 in stops:
-			var here := start
-			for hop: int in 12:
-				var next := RoverAutopilot.waypoint(here, goal)
-				if here.is_equal_approx(next):
-					break
-				lanes.append([Vector2(here.x, here.z), Vector2(next.x, next.z), Terrain.ROVER_HALF_WIDTH_M + 1.2])
-				here = next
-	return lanes
-
-# Only the little rings around the plazas, once. The rack fits across one cell's diagonal.
-static func _rings() -> void:
-	var lanes := _routes()
-	var traffic := BigScatter.lane_cells(1.2)
-	traffic.merge(BigScatter.branch_cells(1.2))
-	traffic.merge(CoffeeTruck.lane_cells())
-	var posts: Array[Vector2] = []
-	for id: StringName in RoadLamps.lamp_ids():
-		posts.append_array(DrawnPosts.lamps(id))
-	for entry: Dictionary in ExitSignposts.signs():
-		posts.append(DrawnPosts.exit_sign(entry))
-	for row: Array in EggRuns.POINTS + MugTrays.POINTS:
-		posts.append_array(row)
-	for slot: int in COUNT:
-		var ring: Array[Vector2] = []
-		_places[slot] = ring
-		for plaza: Dictionary in StationLayout.plazas():
-			if plaza.id not in PLAZAS[slot]:
-				continue
-			var center := StationLayout.point(plaza.at)
-			var avoid := posts + DrawnPosts.plaza_lamps(plaza)
-			avoid.append(DrawnPosts.plaza_sign(plaza))
-			var cell := Terrain.cell_at(center)
-			for i: int in 225:
-				var c := cell + Vector2i(i % 15 - 7, i / 15 - 7)
-				var at := Vector2(c * 2) + Vector2.ONE
-				var gap := center.distance_to(at) - StationLayout.plaza_radius(plaza)
-				if gap < 1.3 or gap > 7 or c in traffic or BiomeData.road_gap(at) <= BiomeData.ROAD_HALF_M + 1.2:
-					continue
-				if BiomeData.is_road_cell(c) or BiomeMarkers.is_blocked_cell(c) or Terrain.water_depth_m(at, true) > 0 or DrawnPaths.on_drawn_path(at, 1.2):
-					continue
-				if avoid.any(func(p: Vector2) -> bool: return at.distance_to(p) < 3):
-					continue
-				if not lanes.any(func(l: Array) -> bool: return at.distance_to(Geometry2D.get_closest_point_to_segment(at, l[0], l[1])) < l[2]):
-					ring.append(at)
+# Cell centers around East Post, Works Yard and Market Square, then Science Plaza.
+# OuterFill keeps the inner 5 m clear beyond each plaza. Check the routes in test_wash_line.
+const POINTS := [
+	[Vector2(81, 19), Vector2(99, 19), Vector2(81, 37), Vector2(99, 37)],
+	[Vector2(-5, -49), Vector2(-7, -43), Vector2(-5, -37), Vector2(-1, -33), Vector2(1, -31), Vector2(3, -31),
+		Vector2(-27, 83), Vector2(-27, 85), Vector2(-27, 91), Vector2(-27, 93), Vector2(-19, 101), Vector2(-9, 101)],
+	[Vector2(-27, -57), Vector2(-27, -55)]]
 
 static func place(farm: Node, slot: int, day: int) -> Vector2:
-	if _places.is_empty():
-		_rings()
-	var ring: Array = _places[slot]
+	var ring: Array = POINTS[slot]
 	var world: int = farm.world_seed
 	var start := ZoneDepth.draw(ZoneDepth.stream(world, "basket", slot, day), 0, ring.size())
 	var sites := MugTrays._sites(world, day) + SurveyNails.spots(farm, day)

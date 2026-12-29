@@ -86,6 +86,7 @@ func _site_changed() -> void:
 		close(WashLine.LATER)
 
 func _request() -> void:
+	var keep := _back.has_focus()
 	_retry = false
 	_lost = false
 	_waiting = true
@@ -93,7 +94,8 @@ func _request() -> void:
 	_peg.disabled = true
 	_peg.focus_mode = FOCUS_NONE
 	_track.focus_mode = FOCUS_ALL
-	_track.grab_focus()
+	if not keep:
+		_track.grab_focus()
 	var starting := _turn.is_empty()
 	var reply: Variant = await FarmCommands.request(&"wash_start" if starting else &"wash_finish", _args)
 	_waiting = false
@@ -133,7 +135,8 @@ func _request() -> void:
 	_track.focus_mode = FOCUS_NONE
 	_peg.disabled = false
 	_peg.focus_mode = FOCUS_ALL
-	_peg.grab_focus()
+	if not keep and not _back.has_focus():
+		_peg.grab_focus()
 	_update()
 
 func _finish(words: String) -> void:
@@ -142,7 +145,8 @@ func _finish(words: String) -> void:
 	_goal.text = "All %d pegged" % _row.items.size()
 	_hint.text = words
 	_track.focus_mode = FOCUS_ALL
-	_track.grab_focus()
+	if not _back.has_focus():
+		_track.grab_focus()
 	# Keep Close out of the way of a second click on the last peg.
 	_peg.text = "All pegged"
 	_peg.focus_mode = FOCUS_NONE
@@ -182,6 +186,11 @@ func _input(event: InputEvent) -> void:
 			accept_event()
 			if _peg and event.is_pressed() and not event.is_echo():
 				_press()
+
+# Let Close take its keys first, then keep the same press out of the farm.
+func _unhandled_input(event: InputEvent) -> void:
+	if not _closed and not PlaytestNotes.is_typing() and (event.is_action(&"ui_accept") or event.is_action(&"interact")):
+		accept_event()
 
 func _process(delta: float) -> void:
 	if _closed or not _peg:

@@ -4,13 +4,74 @@ const ME := GameState.HOST_PLAYER_ID
 const Eggs := preload("res://tests/test_egg_runs.gd")
 const InputHelper := preload("res://tests/test_mug_trays.gd")
 
+func _add_lane(lanes: Array[Array], a: Vector2, b: Vector2, gap: float) -> void:
+	var lane := [a, b, gap] if a < b else [b, a, gap]
+	if lane not in lanes:
+		lanes.append(lane)
+
+func _routes() -> Array[Array]:
+	var lanes: Array[Array] = []
+	for id: String in NpcRounds.ids():
+		var points := NpcRounds.route_points(id)
+		for i: int in points.size():
+			if points[i].zone == "farm" and points[i-1].zone == "farm":
+				_add_lane(lanes, points[i].at, points[i-1].at, 3.0)
+	var stops: Array[Vector3] = []
+	for id: String in RoverAutopilot.stop_ids():
+		stops.append(RoverAutopilot.stop_position(id))
+	for x: float in [14.9, 16.0, 17.0, 19.0, 21.0]:
+		for z: float in [-3.0, -2.0, -1.0]:
+			stops.append(Vector3(x, 0.05, z))
+	for start: Vector3 in stops:
+		for goal: Vector3 in stops:
+			if start == goal:
+				continue
+			var here := start
+			for hop: int in 12:
+				var next := RoverAutopilot.waypoint(here, goal)
+				if here.is_equal_approx(next):
+					break
+				_add_lane(lanes, Vector2(here.x, here.z), Vector2(next.x, next.z), Terrain.ROVER_HALF_WIDTH_M + 1.2)
+				here = next
+	return lanes
+
+func test_routes() -> String:
+	var lanes := _routes()
+	var traffic := BigScatter.lane_cells(1.2)
+	traffic.merge(BigScatter.branch_cells(1.2))
+	traffic.merge(CoffeeTruck.lane_cells())
+	var posts: Array[Vector2] = []
+	for id: StringName in RoadLamps.lamp_ids():
+		posts.append_array(DrawnPosts.lamps(id))
+	for entry: Dictionary in ExitSignposts.signs():
+		posts.append(DrawnPosts.exit_sign(entry))
+	for row: Array in EggRuns.POINTS + MugTrays.POINTS:
+		posts.append_array(row)
+	for plaza: Dictionary in StationLayout.plazas():
+		posts.append_array(DrawnPosts.plaza_lamps(plaza))
+		posts.append(DrawnPosts.plaza_sign(plaza))
+	for ring: Array in WashLine.POINTS:
+		for at: Vector2 in ring:
+			var cell := Terrain.cell_at(at)
+			if not StationLayout.plazas().any(func(p: Dictionary) -> bool: return at.distance_to(StationLayout.point(p.at)) <= StationLayout.plaza_radius(p) + 7):
+				return "Too far from the plaza at %s." % at
+			if at != Vector2(cell * 2) + Vector2.ONE or cell in traffic or BiomeMarkers.is_blocked_cell(cell):
+				return "Blocked or off center at %s." % at
+			if BiomeData.road_gap(at) <= BiomeData.ROAD_HALF_M + 1.2 or DrawnPaths.on_drawn_path(at, 1.2) or Terrain.water_depth_m(at, true) > 0:
+				return "Bad ground at %s." % at
+			if posts.any(func(p: Vector2) -> bool: return at.distance_to(p) < 3):
+				return "Too close to a post or another stop at %s." % at
+			for lane: Array in lanes:
+				if at.distance_to(Geometry2D.get_closest_point_to_segment(at, lane[0], lane[1])) < lane[2]:
+					return "On a route at %s." % at
+	return ""
+
 func test_00_ground() -> String:
 	LayoutSweep._fixed_cells = {}
 	SurveyNails._fixed = {}
 	SurveyNails._last = []
 	GameState.new_farm()
 	var old := Eggs.new()
-	var lanes := WashLine._routes()
 	for world: int in range(39) + [384]:
 		GameState.world_seed = world
 		PathNetwork.reset()
@@ -37,13 +98,8 @@ func test_00_ground() -> String:
 				if not at.is_finite():
 					continue
 				seen.append(at)
-				if Terrain.cell_at(at) not in SurveyNails.paths(GameState) or DrawnPaths.on_drawn_path(at, 1.2) or BiomeData.on_road(at) or Terrain.water_depth_m(at, true) > 0:
+				if at not in WashLine.POINTS[slot] or Terrain.cell_at(at) not in SurveyNails.paths(GameState):
 					return "Bad ground at %s." % at
-				if not StationLayout.plazas().any(func(p: Dictionary) -> bool: return at.distance_to(StationLayout.point(p.at)) <= StationLayout.plaza_radius(p) + 7):
-					return "Too far from the plaza."
-				for lane: Array in lanes:
-					if at.distance_to(Geometry2D.get_closest_point_to_segment(at, lane[0], lane[1])) < lane[2]:
-						return "On a route."
 				for other: Vector2 in MugTrays._sites(world, day) + SurveyNails.spots(GameState, day):
 					if at.distance_to(other) < 4:
 						return "Crowded another find."
@@ -302,6 +358,13 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 	guest.leave()
 	return "" if _both(func() -> bool: return who not in _host_end.players and who not in farm._wash_answers) else "Kept an old answer."
 
+class Probe extends Node:
+	var heard := false
+
+	func _unhandled_input(event: InputEvent) -> void:
+		if event.is_action_pressed(&"ui_accept") or event.is_action_pressed(&"interact"):
+			heard = true
+
 func test_page() -> String:
 	var root := GameState.get_tree().root
 	var old := [root.content_scale_size, root.content_scale_factor, GameClock.paused, CoopWalkers.out.duplicate(true)]
@@ -350,7 +413,19 @@ func _buttons(page: WashLineUI) -> String:
 		return "Opening key acted."
 	page._process(0.1)
 	var off: bool = page._turn.mode == MinigameSettings.Mode.OFF
-	if not off:
+	if off:
+		# Move to Close after sending the last peg but before the reply.
+		GameState.wash_lines_changed.connect(page._back.grab_focus, CONNECT_ONE_SHOT)
+	else:
+		page._back.grab_focus()
+		page._start_ms = Time.get_ticks_msec() - page._beat.mid - page._beat.width - 381
+		GameState._wash_turns[ME].from = page._start_ms
+		page._process(0.1)
+		if page._turn.step != 1 or page._turn.hat != ME or not page._back.has_focus():
+			return "A passing cloth missed the helmet or took focus from Close."
+		page._peg.grab_focus()
+		page._start_ms -= 600
+		input._press(page._peg, "key")
 		page._start_ms -= 600
 		GameState._wash_turns[ME].from -= 1000
 		input._press(page._peg, "mouse")
@@ -371,9 +446,30 @@ func _buttons(page: WashLineUI) -> String:
 	if page._back.get_global_rect().has_point(old_spot):
 		return "Close moved under the mouse."
 	input._press(page._peg, "mouse")
-	input._press(page._back, "key")
-	if page._pending or page._closed or not page._track.has_focus() or page._sound.playing or "XP" not in page._hint.text:
+	if off:
+		if not page._back.has_focus():
+			return "The last reply took focus from Close."
+	else:
+		input._press(page._back, "key")
+		if not page._track.has_focus():
+			return "The last peg lost focus on the track."
+	if page._pending or page._closed or page._sound.playing or "XP" not in page._hint.text:
 		return "Double press, sound or missing reward."
+	var root := page.get_tree().root
+	var probe := Probe.new()
+	root.add_child(probe)
+	root.move_child(probe, page.get_index())
+	page._back.grab_focus()
+	var interact := InputEventAction.new()
+	interact.action = &"interact"
+	input._key(root, interact)
+	var focused := page._back.has_focus()
+	var kind := "key" if page._turn.mode % 2 == 0 else "pad"
+	input._press(page._back, kind)
+	var leaked := probe.heard
+	probe.free()
+	if not focused or not page._closed or leaked:
+		return "Close failed or sent a press to the farm with %s." % kind
 	return ""
 
 func test_refused_lost_then_reload() -> String:
@@ -396,10 +492,12 @@ func test_refused_lost_then_reload() -> String:
 		if sent.size() == 2:
 			return {"ok": false, "reason": "Wait here."}
 		if sent.size() == 3:
+			await root.get_tree().process_frame
 			return null
 		await root.get_tree().process_frame
 		return {"ok": true, "paid": true, "pinned": 8, "xp": 7}
 	root.add_child(page)
+	page.set_process(false)
 	page.start(0, day)
 	page._process(0.1)
 	var problem := ""
@@ -408,8 +506,12 @@ func test_refused_lost_then_reload() -> String:
 		page._press()
 		if i == 0 and (page._hint.text != "Wait here." or page._turn.pinned != 2 or not page._peg.has_focus()):
 			problem = "Refusal lost the player's work."
-		if i == 1 and (not page._lost or sent[1] != sent[2]):
-			problem = "Lost reply changed the press."
+		if i == 1:
+			page._back.grab_focus()
+			await root.get_tree().process_frame
+			if not page._lost or sent[1] != sent[2] or not page._back.has_focus():
+				problem = "Lost reply changed the press or took focus from Close."
+			page._peg.grab_focus()
 	GameState.farm_loaded.emit()
 	if not page._closed or RoverController.input_blocked != held or [&"wash_cancel", [17]] not in sent:
 		problem = "Reload left a pending page."
