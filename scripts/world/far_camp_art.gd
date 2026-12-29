@@ -157,7 +157,7 @@ static func stove(parent: Node3D, heat: Material) -> void:
 
 
 static func _hotplate(k: RoundKit) -> void:
-	k.can(0.14, 0.14, 0.05, OAT, Vector3.DOWN * 0.025)
+	k.can(0.19, 0.19, 0.05, OAT, Vector3.DOWN * 0.025)
 
 
 static func _stove(k: RoundKit) -> void:
@@ -232,12 +232,15 @@ static func _band(k: RoundKit, pencil: bool) -> void:
 	k.ring(0.097, 0.014, BRASS, Vector3.ZERO, Vector3.ZERO, 12)
 	k.ball(Vector3(0.043, 0.043, 0.026), OAT, Vector3.BACK * 0.109, Vector3.ZERO, 8)
 	if pencil:
-		# A short pencil left on its cord for the next entry in the wind log.
-		k.tube(RoundKit.curve([Vector3(-0.071, 0, 0.068), Vector3(-0.165, -0.177, 0.074),
-				Vector3(-0.31, -0.235, 0.081), Vector3(-0.41, -0.114, 0.079)], 4), 0.012, TWINE)
+		# A brass arm holds the wind log pencil clear of the boot.
+		var hook := Vector3(-0.21, 0, 0.085)
+		var eraser := hook + Vector3.DOWN * 0.10
+		k.rod(Vector3(-0.065, 0, 0.064), hook, 0.017, BRASS)
+		k.ball(Vector3.ONE * 0.052, BRASS, hook, Vector3.ZERO, 8)
+		k.rod(hook, eraser + Vector3.DOWN * 0.002, 0.012, TWINE, 6)
 		k.lathe([Vector2.ZERO, Vector2(0.029, 0.072), Vector2(0.03, 0.33),
 				Vector2(0.035, 0.345), Vector2(0.033, 0.39), Vector2(0, 0.394)],
-				[OAT, SAGE, BRASS, CLAY, HIDE], Vector3(-0.751, -0.18, 0.079), Vector3(0, 0, -79), 8)
+				[OAT, SAGE, BRASS, CLAY, HIDE], eraser + Vector3.DOWN * 0.394, Vector3.ZERO, 8)
 
 
 static func _backing(k: RoundKit) -> void:

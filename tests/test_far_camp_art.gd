@@ -162,17 +162,17 @@ func test_shared_meshes_and_worst_room_budget() -> String:
 	return problem
 
 
-## Measure the real top and underside at a point on a joint, including
-## slanted surfaces whose highest vertex lies somewhere else.
-func _span(piece: MeshInstance3D, at: Vector3) -> Vector2:
+## Measure both faces at a joint, even on a slope or a vertical board.
+func _span(piece: MeshInstance3D, at: Vector3, axis: Vector3 = Vector3.UP) -> Vector2:
 	var points := _points(piece)
 	var span := Vector2(INF, -INF)
 	for i: int in range(0, points.size(), 3):
-		var hit: Variant = Geometry3D.segment_intersects_triangle(at + Vector3.UP * 3, at + Vector3.DOWN * 3,
+		var hit: Variant = Geometry3D.segment_intersects_triangle(at + axis * 3, at - axis * 3,
 				points[i], points[i + 1], points[i + 2])
 		if hit is Vector3:
-			span.x = minf(span.x, (hit as Vector3).y)
-			span.y = maxf(span.y, (hit as Vector3).y)
+			var depth := (hit as Vector3).dot(axis)
+			span.x = minf(span.x, depth)
+			span.y = maxf(span.y, depth)
 	return span
 
 
@@ -221,7 +221,41 @@ func _camp_problem(camp: CampProps, zone: String, grid: PackedStringArray, doors
 		return "The fly is off the groundsheet."
 	if not _joined(stove, plate, at + Vector3(-1.22, 0, 0.91)):
 		return "The hotplate is off the stove."
+	for side: float in [-1.0, 1.0]:
+		var rim := plate.global_position + Vector3.RIGHT * side * 0.17
+		if _span(plate, rim).y <= _span(stove, rim).y + EPS:
+			return "The glowing rim is hidden beside the kettle."
 	return ""
+
+
+## The cord and pencil share a mesh with the brass arm and the band.
+func _pencil_problem(band: MeshInstance3D, boot: MeshInstance3D) -> String:
+	var data := band.mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = data[Mesh.ARRAY_COLOR]
+	var cord := PackedVector3Array()
+	var low := INF
+	var top := Vector3(0, -INF, 0)
+	var tip := Vector3(0, INF, 0)
+	for i: int in points.size():
+		var p := points[i]
+		if colors[i].is_equal_approx(FarCampArt.TWINE):
+			cord.append(p)
+			low = minf(low, p.y)
+		elif p.y < -0.05:  # Below the band, only the pencil remains.
+			if p.y > top.y:
+				top = p
+			if p.y < tip.y:
+				tip = p
+			var d := boot.to_local(band.to_global(p))
+			if d.y <= EPS or Vector2(d.x, d.z).length() <= 0.139:
+				return "Wind log pencil touches the floor or boot."
+	if top.y - tip.y < 0.35 or Vector2(top.x - tip.x, top.z - tip.z).length() > EPS:
+		return "Wind log pencil does not hang tip down."
+	for p: Vector3 in cord:
+		if p.y <= low + EPS and top.y >= low - EPS and top.distance_to(p) <= 0.003:
+			return ""
+	return "Wind log pencil is off the bottom of its cord."
 
 
 func _board_problem(board: Node3D, zone: String, grid: PackedStringArray, doors: Array[Vector2i]) -> String:
@@ -235,10 +269,26 @@ func _board_problem(board: Node3D, zone: String, grid: PackedStringArray, doors:
 	var panel := board.get_node("Pinboard") as MeshInstance3D
 	if not _joined(panel, roof, at + Vector3(0.05, 0, 0.017)):
 		return "Roof off its panel in %s." % zone
+	for sheet_name: String in ["StarMap", "WindLog"]:
+		var sheet := board.get_node(sheet_name) as MeshInstance3D
+		var sample := sheet.global_position + Vector3(0.12, 0.15, 0)
+		var felt := _span(panel, sample, Vector3.BACK)
+		var paper := _span(sheet, sample, Vector3.BACK)
+		if paper.x >= felt.y - EPS or paper.y <= felt.y + EPS:
+			return "%s does not sit in the felt in %s." % [sheet_name, zone]
 	for post: String in ["WestPost", "EastPost"]:
 		var boot := board.get_node(post + "/Boot") as MeshInstance3D
-		if absf(_bottom(boot)) > EPS or not _joined(boot, board.get_node(post) as MeshInstance3D, boot.global_position + Vector3.RIGHT * 0.04):
+		var upright := board.get_node(post) as MeshInstance3D
+		if absf(_bottom(boot)) > EPS or not _joined(boot, upright, boot.global_position + Vector3.RIGHT * 0.04):
 			return "Unseated %s in %s." % [post, zone]
+		for i: int in range(1, 4):
+			var band := upright.get_node("Ferrule" + str(i)) as MeshInstance3D
+			if not _joined(upright, band, upright.global_position + Vector3.RIGHT * 0.04):
+				return "Loose %s on %s in %s." % [band.name, post, zone]
+			if post == "EastPost" and i == 2:
+				problem = _pencil_problem(band, boot)
+				if problem != "":
+					return problem
 	var caps := 0
 	var seat := roof
 	for piece: MeshInstance3D in _pieces(board):
