@@ -1,0 +1,111 @@
+# The whole test suite, split over many machines. Runs for batch branches and by hand.
+name: Full tests
+
+on:
+  push:
+    branches: ["feat/batch-*", "feat/github-tests"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_ZIP: Godot_v4.7.2-stable_linux.x86_64.zip
+  GODOT_SHA256: cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4
+  GODOT: ${{ github.workspace }}/../godot/Godot_v4.7.2-stable_linux.x86_64
+  JOBS: 18
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Written checks
+        run: |
+          python3 tools/check_sp811.py | tail -5 | tee sp811.txt
+          grep -q "check: 0 problem" sp811.txt
+          python3 tools/check_copy_and_ui.py | tail -5 | tee copy.txt
+          grep -q "check: 0 problem" copy.txt
+      - name: Get Godot
+        run: |
+          mkdir -p ../godot
+          curl -fsSL --retry 4 -o "$GODOT_ZIP" "https://github.com/godotengine/godot/releases/download/4.7.2-stable/$GODOT_ZIP"
+          echo "$GODOT_SHA256  $GODOT_ZIP" | sha256sum -c -
+          unzip -q "$GODOT_ZIP" -d ../godot
+          rm "$GODOT_ZIP"
+      - name: Import the project
+        run: timeout 1200 "$GODOT" --headless --path . --import --quit > import.log 2>&1 || { tail -40 import.log; exit 1; }
+      - name: Start the game once
+        run: |
+          timeout 300 "$GODOT" --headless --path . --quit-after 120 > boot.log 2>&1
+          ! grep -iE "error|warning" boot.log
+      - name: Pack the engine and the imported files
+        run: tar -cf - .godot -C .. godot | zstd -q -T0 -o "$RUNNER_TEMP/ready.tar.zst"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ready
+          path: ${{ runner.temp }}/ready.tar.zst
+          compression-level: 0
+          retention-days: 1
+
+  test:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        job: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ready
+          path: ${{ runner.temp }}
+      - name: Unpack
+        run: |
+          tar --zstd -xf "$RUNNER_TEMP/ready.tar.zst" .godot
+          tar --zstd -xf "$RUNNER_TEMP/ready.tar.zst" -C .. godot
+      - name: Fonts for the letters the game's own font lacks
+        run: fc-list | grep -qi dejavu || { sudo apt-get update -q && sudo apt-get install -qy fonts-dejavu-core; }
+      - name: Run this machine's share
+        run: python3 tools/ci_tests.py run ${{ matrix.job }} "$JOBS" "$RUNNER_TEMP/out"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: result-${{ matrix.job }}
+          path: |
+            ${{ runner.temp }}/out/*.log
+            ${{ runner.temp }}/out/*.json
+          retention-days: 14
+
+  result:
+    needs: test
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: result-*
+          path: results
+      - name: Put the results together
+        run: python3 tools/ci_tests.py report results
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: times
+          path: results/ci_test_times.json
+          retention-days: 14
