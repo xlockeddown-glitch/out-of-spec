@@ -331,10 +331,19 @@ func test_the_stone_row_names_the_current_build_action() -> String:
 				GameState.structures = {}
 				var build: String = _stone_row(panel)
 				GameState.structures[farm._build_cell()] = {"kind": "shed", "rot": 0}
+				farm._build_kind = "fence"
+				var move: String = _stone_row(panel)
 				farm._build_kind = "tool_barn"
 				var upgrade: String = _stone_row(panel)
+				farm._build_carry = farm._build_cell()
+				farm._build_carrying = true
+				var place: String = _stone_row(panel)
+				farm._build_carrying = false
+				farm._build_carry = Structures.NO_ORIGIN
 				GameState.structures = before
 				farm._build_on = false
+				if move != "MOVE SHED" or place != "PLACE SHED":
+					return "The stone row lost the existing or carried shed: %s, %s." % [move, place]
 				if build != "BUILD SHED" or upgrade != "UPGRADE TO TOOL BARN" or _stone_row(panel) != "PLACE A STONE":
 					return "The stone row did not follow Build Mode: %s, %s." % [build, upgrade]
 				return ""

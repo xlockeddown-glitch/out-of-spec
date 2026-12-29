@@ -432,9 +432,7 @@ func _choose(more: bool) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if PlaytestNotes.is_typing():
-		return
-	if not (event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion or event is InputEventAction):
+	if not Controls.panel_input(event):
 		return
 	# The pour has its own keys.
 	if _game != null and _game.is_playing():

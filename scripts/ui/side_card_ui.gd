@@ -432,7 +432,7 @@ func _send(action: StringName, arg: Variant) -> void:
 	(_again if _again != null and _again.visible else _close).grab_focus()
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventMouse:
+	if event is InputEventMouse or Controls.for_notes(event):
 		return
 	if event is InputEventJoypadMotion and not _fresh_push(event as InputEventJoypadMotion):
 		get_viewport().set_input_as_handled()

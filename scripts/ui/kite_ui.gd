@@ -103,6 +103,8 @@ func _draw_meter() -> void:
 		meter.draw_colored_polygon([tip, tip + back + Vector2.UP * 10, tip + back + Vector2.DOWN * 10], View.MILK)
 
 func lean() -> float:
+	if PlaytestNotes.is_typing():
+		return 0.0
 	if left.button_pressed or right.button_pressed:
 		return float(right.button_pressed) - float(left.button_pressed)
 	var move: float = Input.get_axis(&"rover_steer_left", &"rover_steer_right")
@@ -137,9 +139,7 @@ func _process(_delta: float) -> void:
 		FarmCommands.request(&"steer_kite", [roundi(f.side * 100), roundi(f.height)])
 
 func _input(event: InputEvent) -> void:
-	if PlaytestNotes.is_typing() or (event is InputEventKey and event.physical_keycode == KEY_F11):
-		return
-	if event is InputEventMouse:
+	if Controls.for_notes(event) or event is InputEventMouse:
 		return
 	get_viewport().set_input_as_handled()
 	if event.is_action_pressed(&"ui_cancel"):

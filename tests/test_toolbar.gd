@@ -207,12 +207,19 @@ func _key(code: Key) -> InputEventKey:
 func test_rebound_bay_numbers_leave_the_toolbar_and_its_hints() -> String:
 	var bindings := preload("res://tests/test_key_bindings.gd").new()
 	return await bindings._safely(func() -> String:
-		bindings._give(&"buy_2", _key(KEY_DELETE))
-		bindings._give(&"buy_8", _key(KEY_INSERT))
 		var bar := bindings._add(FarmToolbar.new()) as FarmToolbar
 		bar.sync(true)
 		var world := Rect2(0, 0, 960, 720)
 		bar.present(world, "", {})
+		if FarmToolbar._slot_number(Tool.PROBE) != "2" or not GameSettings.bus().keys_changed.is_connected(bar.queue_redraw):
+			return "The probe should show 2 and follow changes to the keys."
+		var changed: Array[String] = []
+		GameSettings.bus().keys_changed.connect(func() -> void: changed.append(FarmToolbar._slot_number(Tool.PROBE)), CONNECT_ONE_SHOT)
+		bindings._give(&"buy_2", _key(KEY_DELETE))
+		bindings._give(&"buy_8", _key(KEY_INSERT))
+		if changed != [""] or FarmToolbar._slot_number(Tool.SCOOTER) != "" \
+				or FarmToolbar._slot_number(Tool.SEEDS) != "3" or FarmToolbar._slot_number(Tool.TRAIL) != "10":
+			return "Only the rebound digits should disappear from the slots."
 		if bar.switch(_key(KEY_2), world, false) or not bar.switch(_key(KEY_3), world, false):
 			return "Only the unchanged digit should still pick a tool."
 		var menu := bindings._add(ActionsMenuUI.new(ActionsMenuUI.farm_actions())) as ActionsMenuUI

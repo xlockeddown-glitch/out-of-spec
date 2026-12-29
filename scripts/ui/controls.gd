@@ -69,6 +69,16 @@ static func note_event(event: InputEvent) -> void:
 			last_device = Device.PAD
 
 
+## Panels hear _input before the note box, including the key that opens it.
+static func for_notes(event: InputEvent) -> bool:
+	return PlaytestNotes.is_typing() or (event is InputEventKey and event.physical_keycode == KEY_F11)
+
+
+## For panels that take every key and pad event and leave the mouse to the GUI.
+static func panel_input(event: InputEvent) -> bool:
+	return not for_notes(event) and (event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion or event is InputEventAction)
+
+
 static func pad_connected() -> bool:
 	return pad_present_override or not Pads.connected().is_empty()
 

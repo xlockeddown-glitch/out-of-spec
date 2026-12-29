@@ -326,6 +326,17 @@ func _exercise(world: World, farm: Node, root: Window) -> String:
 			Input.action_release(action)
 			if lean != (-1.0 if action == &"rover_steer_left" else 1.0) or not RoverController.panel_has_stick(root.get_tree()):
 				return "Steering walked the flyer or missed a button."
+		if cause == "back":
+			PlaytestNotes._open()
+			for action: StringName in [&"rover_steer_left", &"ui_right"]:
+				Input.action_press(action)
+				var lean: float = page.lean()
+				Input.action_release(action)
+				if lean != 0.0:
+					PlaytestNotes._close(false)
+					return "Typing a note steered the kite."
+			PlaytestNotes._close(false)
+			await world._frames()
 		view.flight.age = 10
 		var camera: Camera3D = farm._world_camera
 		camera.global_position = camera._desired_position()

@@ -421,6 +421,7 @@ func _cards() -> void:
 	# a reading the player cannot trust is not one to hide.
 	_fuel_label.visible = (_fuel_tagged and GameSettings.phone_card("power")) or not _fuel_label.text.ends_with("--") and (_low_fuel or GameSettings.phone_card("power") or _fuel_label.text.ends_with("?"))
 	_show_readings()
+	_see_comms()
 
 
 func _forecast() -> void:
