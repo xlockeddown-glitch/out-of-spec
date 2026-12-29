@@ -40,19 +40,22 @@ static func garment(k: RoundKit, kind: int) -> void:
 
 class Rack extends Node3D:
 	var site: Array
+	var rail: MeshInstance3D
+	var baskets: MeshInstance3D
 	var pieces: Array[MeshInstance3D] = []
 	var pegs: Array[MeshInstance3D] = []
 
 	func build(row: Dictionary) -> void:
-		RoundKit.node(self, "Baskets", "wash_rack", _stand)
+		baskets = RoundKit.node(self, "Baskets", "wash_baskets", _stand)
+		rail = RoundKit.node(self, "Posts", "wash_rail", _posts)
 		var count: int = row.items.size()
 		for i: int in count:
 			var p := Vector3(1.84 * ((i + 0.5) / count - 0.5), 0.79, 0)
 			var kind: int = row.items[i]
-			var cloth := RoundKit.node(self, "Laundry", "wash_%d" % kind, WashLineView.garment.bind(kind), p)
+			var cloth := RoundKit.node(rail, "Laundry", "wash_%d" % kind, WashLineView.garment.bind(kind), p)
 			cloth.scale.x = 0.79
 			pieces.append(cloth)
-			pegs.append(RoundKit.node(self, "Peg", "wash_peg", func(k: RoundKit) -> void:
+			pegs.append(RoundKit.node(rail, "Peg", "wash_peg", func(k: RoundKit) -> void:
 				k.box(Vector3(0.063, 0.139, 0.12), HONEY)
 				k.ball(Vector3.ONE * 0.042, INK, Vector3.BACK * 0.057), p))
 
@@ -64,17 +67,26 @@ class Rack extends Node3D:
 			k.box(Vector3(0.73, 0.073, 0.6), HONEY, foot + Vector3.UP * 0.236, Vector3.ZERO, 0.1)
 			for j: int in 4:
 				k.box(Vector3(0.08, 0.046, 0.023), HONEY, foot + Vector3((j - 1.5) * 0.135, 0.151, 0.293))
+
+	func _posts(k: RoundKit) -> void:
 		for side: int in [-1, 1]:
 			k.can(0.074, 0.056, 0.59, WOOD, Vector3(side, 0.24, 0))
 			k.ball(Vector3.ONE * 0.136, CLOTH[0], Vector3(side, 0.818, 0))
 		k.rod(Vector3(-1, 0.79, 0), Vector3(1, 0.79, 0), 0.022, CREAM)
 
 	func flutter(time: float, pinned: int, other: int = 0, loose: int = -1) -> void:
+		# The posts slide into the baskets underfoot. Nothing stops a walker.
+		var gap := INF
+		for pose: Array in CoopWalkers.out.values():
+			var foot := to_local(CoopWalkers.spot(pose))
+			gap = minf(gap, maxf(absf(foot.x) - 1.08, absf(foot.z) - 0.31))
+		var open := float(gap > 0.55) if time == 0 else smoothstep(0.52, 0.91, gap)
+		rail.position.y = -0.64 * (1.0 - open)
 		var wind := 0.93 * pow(maxf(0, sin(time * 1.08)), 10)
 		for i: int in pieces.size():
 			pegs[i].visible = i < pinned or i >= pieces.size() - other
 			pieces[i].visible = i != loose
-			pieces[i].rotation.x = 0 if pegs[i].visible or time == 0 else wind + 0.27 * sin(time * 4 + i * 0.53)
+			pieces[i].rotation.x = 0 if pegs[i].visible or time == 0 else open * (wind + 0.27 * sin(time * 4 + i * 0.53))
 
 func _ready() -> void:
 	for changed: Signal in [GameState.wash_lines_changed, GameState.world_seed_changed, GameState.farm_loaded,
@@ -109,12 +121,14 @@ func refresh() -> void:
 
 func target() -> Dictionary:
 	var who := GameState.local_player_id
+	if not CoopWalkers.on_farm(who) or who in CoopWalkers.driving or who in CoopWalkers.rolling:
+		return {}
 	var foot := ClaimCase.foot_of(GameState, who)
 	var nearest := {}
 	var best := INF
 	for slot: int in left:
 		var at := left[slot]
-		if foot.distance_to(at) < best and OldShapes.near(GameState, who, at) and who not in CoopWalkers.rolling:
+		if foot.distance_to(at) < best and OldShapes.near(GameState, who, at):
 			best = foot.distance_to(at)
 			nearest = {"at": ForageView._ground(at), "wash": slot, "action": &"interact", "verb": PROMPT}
 	return nearest

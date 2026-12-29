@@ -91,9 +91,11 @@ func _request() -> void:
 	_waiting = true
 	_peg.text = "Checking..."
 	_peg.disabled = true
+	_peg.focus_mode = FOCUS_NONE
 	_track.focus_mode = FOCUS_ALL
 	_track.grab_focus()
-	var reply: Variant = await FarmCommands.request(&"wash_start" if _turn.is_empty() else &"wash_finish", _args)
+	var starting := _turn.is_empty()
+	var reply: Variant = await FarmCommands.request(&"wash_start" if starting else &"wash_finish", _args)
 	_waiting = false
 	if _closed or not _pending:
 		return
@@ -103,7 +105,7 @@ func _request() -> void:
 		_hint.text = ("No reply yet." if _turn.is_empty() else "No reply yet. The host may have that peg.") if _lost else reply.reason
 		if not _lost and reply.reason == WashLine.LATER:
 			_pending = false
-			_peg.hide()
+			_peg.text = "Turn over"
 			return
 		_retry = true
 		_peg.text = "Check again" if _lost else "Try again"
@@ -130,6 +132,7 @@ func _request() -> void:
 			_play(5)
 	_track.focus_mode = FOCUS_NONE
 	_peg.disabled = false
+	_peg.focus_mode = FOCUS_ALL
 	_peg.grab_focus()
 	_update()
 
@@ -140,7 +143,10 @@ func _finish(words: String) -> void:
 	_hint.text = words
 	_track.focus_mode = FOCUS_ALL
 	_track.grab_focus()
-	_peg.hide()
+	# Keep Close out of the way of a second click on the last peg.
+	_peg.text = "All pegged"
+	_peg.focus_mode = FOCUS_NONE
+	_peg.disabled = true
 	_track.queue_redraw()
 	_play(5)
 
@@ -187,7 +193,7 @@ func _process(delta: float) -> void:
 	var who := GameState.local_player_id
 	if _day != GameClock.get_day_index() or not OldShapes.near(GameState, who, _at) or who in CoopWalkers.rolling:
 		close(WashLine.LATER if _pending else "")
-	elif _pending and _lost and GameState.wash_lines.get("day") == _day and _slot in GameState.wash_lines.done.get(who, []):
+	elif _pending and _lost and not _turn.is_empty() and GameState.wash_lines.get("day") == _day and _slot in GameState.wash_lines.done.get(who, []):
 		_finish("All pegged! You got Field Ops XP.")
 	elif _pending and not _waiting:
 		if _age > WashLine.WAIT:
