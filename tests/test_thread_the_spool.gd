@@ -6,6 +6,7 @@ extends RefCounted
 ## grade and nothing else.
 
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
+const DomeScript: GDScript = preload("res://scripts/dome/dome_interior.gd")
 const CommandsScript: GDScript = preload("res://scripts/autoload/FarmCommands.gd")
 const SessionScript: GDScript = preload("res://scripts/autoload/CoopSession.gd")
 const ProfileScript: GDScript = preload("res://scripts/autoload/CoopProfile.gd")
@@ -421,6 +422,27 @@ func test_the_quest_is_offered_with_a_spool_on_the_shelf() -> String:
 		if _lines(gs, "Seat it in the relay") != 1:
 			return "Odalys says so: %s" % [gs.phone_log]
 		return "")
+
+
+func test_an_equal_spare_waits_until_the_relay_can_take_it() -> String:
+	return _run(func() -> String:
+		var gs: Node = _seated([], false)
+		if gs == null:
+			return "The first spool should go in before the offer."
+		gs._add_spool(gs.dome_species_id)
+		GameClock.elapsed_days = 1.0
+		gs.update_quests()
+		if gs.can_slot_spool() or gs.quest_state.has(QUEST) or DomeScript.spool_pickup_text(gs).contains("relay"):
+			return "An equal spare cannot replace fresh silk."
+		gs.slotted_spool_fade_pct = 10.0
+		GameClock.elapsed_days = 2.0
+		gs.update_quests()
+		if not gs.quest_state.has(QUEST) or not DomeScript.spool_pickup_text(gs, "Curlyhair").contains("relay"):
+			return "Once the silk fades, the spare should be suggested and the quest offered."
+		if QuestEngine.is_done(gs, QUEST) or not gs.slot_spool_into_relay(HOST):
+			return "The quest needs a new seat."
+		gs.update_quests([HOST] as Array[String], false)
+		return "" if QuestEngine.is_done(gs, QUEST) else "Replacing the faded silk should finish the quest.")
 
 
 func test_a_poor_try_gives_what_a_skip_gives() -> String:

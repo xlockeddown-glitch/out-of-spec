@@ -194,6 +194,33 @@ func test_a_host_takes_only_what_its_quests_pay() -> String:
 		return farm.farm_dict_problem(farm.farm_to_dict()))
 
 
+func test_a_quiet_crate_brings_proof_before_any_step_is_done() -> String:
+	var crate: Dictionary = DataManager.get_record(&"quests", "a_quiet_crate", "quests")
+	return _run(func() -> String:
+		DataManager._records[&"quests"].quests[&"a_quiet_crate"] = crate
+		var a: Node = _farm()
+		var id_a: String = _join(a)
+		a._count_quest_action(id_a, "reached_deimos")
+		a.update_quests(_both(id_a))
+		var record: Dictionary = ProfileScript.no_record()
+		record.quests = QuestEngine.travelling(a, id_a)
+		if record.quests.get("a_quiet_crate") != {"done": false, "steps": [], "counts": {}}:
+			return "The cache should still be shut on the first farm."
+		var b: Node = _farm()
+		var id_b: String = _join(b, record)
+		if not b.has_kestrel_proof(id_b) or b.has_kestrel_proof("player_1") or QuestEngine.is_done(b, "a_quiet_crate", id_b):
+			return "Only the guest should have the proof as soon as they join."
+		var xp: int = b.skill_xp("husbandry", id_b)
+		b.player_places[id_b] = [Shuttle.DEIMOS, 0]
+		b.open_cache(id_b)
+		if not b.deimos_cache_opened_today():
+			return "The guest could not open the cache on the new farm."
+		b.update_quests(_both(id_b), false)
+		_join(b, record)
+		b.update_quests(_both(id_b), false)
+		return "" if b.skill_xp("husbandry", id_b) == xp + 150 else "The cache should pay once, even on rejoining.")
+
+
 func test_a_player_s_own_quest_travels() -> String:
 	return _run(func() -> String:
 		var profile: Node = _profile()

@@ -255,6 +255,32 @@ func test_a_first_quest_that_can_not_come_is_not_waited_for() -> String:
 
 # --- The queue's edges ------------------------------------------------------------
 
+func test_an_old_farm_can_start_both_stories_without_lins_starter_jobs() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		GameClock.elapsed_days = 5.0
+		farm.quest_state.clear()
+		farm.quests_known.clear()
+		farm.lab_xp = farm.xp_for_level(8)
+		_calibrated(farm, "soil_probe", farm.MANAGER_ID)
+		farm.update_quests_on_load()
+		if farm.quest_state.has("bad_air_good_ground"):
+			return "The Manager cannot do Lin's calibration for the players."
+		_calibrated(farm, "soil_probe")
+		farm.update_quests()
+		if "bad_air_good_ground" not in _open(farm):
+			return "A player calibrated at lab level 8 but Odalys did not call."
+		farm.lab_xp = farm.xp_for_level(24)
+		farm.credibility = 30
+		farm.update_quests()
+		if farm.quest_state.has("everything_is_lovely"):
+			return "The Quiet House should wait for a probe reading."
+		_count(farm, "read_probe")
+		farm.update_quests()
+		if "everything_is_lovely" not in _open(farm):
+			return "Reading the probe at Trusted and lab level 24 should open the Quiet House."
+		return "" if not farm.quest_state.has("first_calibration") and not farm.quest_state.has("read_the_probe") else "Expired starters came back.")
+
+
 func test_the_word_about_the_audit_is_never_held_back() -> String:
 	return _farm(func(farm: GameStateScript) -> String:
 		# Seven open already, all from today.

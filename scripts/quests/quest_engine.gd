@@ -125,7 +125,7 @@ const PROMPT_KEY: String = "prompt"
 const NOT_PREFIX: String = "not_"
 ## The checks check_value() knows: what a step's `check` may be, and with
 ## `always`, `day_at_least` and `day_at_most` (WHENS) what a `when` may be.
-const CHECKS: Array[String] = ["side_stage", "field_calibrated", "probe_read", "stat_at_least", "flag", "band_at_least", "owns_standard", "lab_size", "count", "state_is", "level", "counter", "quest_job", "found_blocks", "plot_untilled", "fissures_open", "vent_samples_left", "wheels_due", "beacons_placed", "relay_spool", "master_audit_passed", "silk_stock", "animal_trust_reached", "colony_in_tolerance", "larder_crate", "larder_calibrated", "larder_stage_at_least", "caught_species", "zone_visited", "depth_reached", "find_in_zone", "lift_repaired"]
+const CHECKS: Array[String] = ["side_stage", "field_calibrated", "probe_read", "stat_at_least", "flag", "band_at_least", "owns_standard", "lab_size", "count", "state_is", "level", "counter", "quest_job", "found_blocks", "plot_untilled", "fissures_open", "vent_samples_left", "wheels_due", "can_slot_spool", "beacons_placed", "relay_spool", "master_audit_passed", "silk_stock", "animal_trust_reached", "colony_in_tolerance", "larder_crate", "larder_calibrated", "larder_stage_at_least", "caught_species", "zone_visited", "depth_reached", "find_in_zone", "lift_repaired"]
 ## A `when` that is not a step check (offer_holds).
 const WHENS: Array[String] = ["always", "day_at_least", "day_at_most"]
 ## A reward of skill XP is "xp_<skill id>".
@@ -1534,8 +1534,7 @@ static func _ready_first(farm: Node, quest: Dictionary, who: String) -> bool:
 	return true
 
 
-## The opening errands (the host's tractor, the opening quests of quest_places.json) say what to
-## do first: a find's card waits until they are done, without a word.
+## A find waits for the opening errands, but the audit comes on its own.
 static func _opening_busy(farm: Node, who: String) -> bool:
 	if who == GameState.HOST_PLAYER_ID and farm.tractor_job < GameState.TRACTOR_JOB_DONE:
 		return true
@@ -1543,7 +1542,7 @@ static func _opening_busy(farm: Node, who: String) -> bool:
 	for row: Dictionary in QuestLog.of(farm, who).open:
 		open.append(str(row.id))
 	for id: Variant in DataManager.get_value(&"quest_places", "opening", []):
-		if str(id) in open:
+		if str(id) != "warmly_dispatch" and str(id) in open:
 			return true
 	return false
 
@@ -1682,7 +1681,7 @@ static func gates_hold(farm: Node, gates: Dictionary, present: Array[String], ow
 					return false
 			"quest_done":
 				for id: Variant in (gate if gate is Array else [gate]):
-					if not is_done(farm, str(id), owner):
+					if not is_done(farm, str(id), owner) and not _met_lapsed_starter(farm, str(id), present):
 						return false
 			"found_blocks":
 				# The farm's: blocks are shared, whoever dug them up.
@@ -1691,6 +1690,18 @@ static func gates_hold(farm: Node, gates: Dictionary, present: Array[String], ow
 			_:
 				return false
 	return true
+
+
+## A farm older than Lin's starter jobs can still do the work. Use the original
+## step for the story gate without creating or paying a starter on that farm.
+static func _met_lapsed_starter(farm: Node, id: String, present: Array[String]) -> bool:
+	if id not in ["first_calibration", "read_the_probe"] or farm.quest_state.has(id):
+		return false
+	var starter: Dictionary = DataManager.get_record(TABLE, id, SECTION)
+	if data_problem(starter) != "" or not offer_lapsed(starter.get("offer", {}), farm.quest_state):
+		return false
+	var step: Dictionary = starter.steps[0]
+	return check_value(farm, step, present) >= step_need(step)
 
 
 ## `closed_when` (a step check): true when it holds for a quest that was never
@@ -1883,6 +1894,8 @@ static func check_value(farm: Node, step: Dictionary, present: Array[String], ow
 			return farm.vent_samples_left()
 		"wheels_due":
 			return int(farm.wheels_due())
+		"can_slot_spool":
+			return int(farm.can_slot_spool())
 		"beacons_placed":
 			# The farm's, whoever set them down. Not a counting check: with only
 			# three spots, one set down before the quest was offered must count.
@@ -2388,6 +2401,9 @@ static func take_brought(farm: Node, player_id: String, brought: Dictionary) -> 
 					and not _first_blocked(own) and _ready_first(farm, quest, player_id)
 		else:
 			moved = _take_steps(farm, quest, entry, theirs, player_id, is_new)
+			# Acceptance alone can be proof, even before the first step (A Quiet Crate).
+			if is_new and theirs.get("done") == false and theirs.get("steps") == [] and theirs.get("counts") == {}:
+				moved = true
 		if moved:
 			own[id] = entry
 			farm.player_quest_state[player_id] = own

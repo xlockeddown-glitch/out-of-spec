@@ -646,7 +646,7 @@
     {
       "id": "a_clean_line", "kind": "lab", "giver": "odalys", "title": "A Clean Line", "scope": "farm",
       "gates": {},
-      "offer": { "when": "stat_at_least", "stat": "optical_silk_spools", "at_least": 1 },
+      "offer": { "when": "can_slot_spool" },
       "offer_line": "npcs/odalys/quests/a_clean_line_offer",
       "steps": [
         { "id": "seat", "text": "Seat a silk spool in the uplink relay.",

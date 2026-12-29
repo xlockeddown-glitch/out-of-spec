@@ -355,6 +355,24 @@ func _opening(gs: Farm, _commands: Commands) -> String:
 	return "" if _open(gs) == ["first_stone"] else "The card should come once the errand is done."
 
 
+func test_the_first_audit_does_not_hold_up_a_pebble_lesson() -> String:
+	var audit: Dictionary = DataManager.get_record(&"quests", "warmly_dispatch", "quests")
+	return _run(func(gs: Farm, _commands: Commands) -> String:
+		GameClock.elapsed_days = 1.0
+		DataManager._records[&"quests"].quests[&"warmly_dispatch"] = audit
+		gs.update_quests([HOST])
+		if not gs.quest_state.has("warmly_dispatch") or QuestEngine.is_done(gs, "warmly_dispatch"):
+			return "The first audit must still be ahead."
+		gs._collect_forage("pebble_0", HOST)
+		if _open(gs) != ["first_stone"] or gs.place_stone(_cell(gs, 0), StonePieces.PAD, HOST) != "":
+			return "The pebble should offer a lesson that can be done before the audit."
+		var cash: int = gs.credits
+		var xp: int = gs.skill_xp("building", HOST)
+		gs.update_quests([HOST], false)
+		gs.update_quests([HOST], false)
+		return "" if gs.credits == cash + 15 and gs.skill_xp("building", HOST) == xp + 10 else "The pebble lesson should pay once.")
+
+
 func _cell(gs: Farm, index: int) -> Vector3i:
 	var none: Dictionary[Vector2i, int] = {}
 	var no_rovers: Array[Transform3D] = []
@@ -420,6 +438,30 @@ func test_ore_and_dew_cards_need_the_means() -> String:
 		if _open(gs) != ["first_dew"]:
 			return "The sale card should start once greens can be sold."
 		return "")
+
+
+func test_a_knock_stone_releases_the_pickaxe_lesson() -> String:
+	return _run(func(gs: Farm, commands: Commands) -> String:
+		gs.add_skill_xp(HOST, "fabrication", gs.xp_for_level(6))
+		gs._collect_forage("ore_0", HOST)
+		gs.walkers_node = CoopWalkers.get_script().new()
+		gs.add_child(gs.walkers_node)
+		gs.walkers_node.farm = gs
+		commands.walkers = gs.walkers_node
+		var day: int = GameClock.get_day_index()
+		for slot: int in KnockStones.COUNT:
+			var at: Vector2 = KnockStones.place(gs, slot, day)
+			if not at.is_finite():
+				continue
+			if not _open(gs).is_empty():
+				return "The pickaxe needs three stones."
+			gs.walkers_node.stand(HOST, Vector3(at.x, 0, at.y))
+			var turn: Dictionary = gs.knock_start(slot, day, MinigameSettings.Mode.OFF, HOST)
+			if not turn.ok or not commands.execute(HOST, &"knock_finish", [turn.ticket, 0]).ok:
+				return "Could not open knock stone %d." % slot
+			if gs.stone == 3:
+				return "" if _open(gs) == ["first_ore"] else "The third stone should offer the pickaxe right away."
+		return "The test needs three knock stones that give stone.")
 
 
 func test_only_a_stone_piece_finishes_the_stone_card() -> String:
