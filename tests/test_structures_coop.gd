@@ -448,44 +448,34 @@ func test_guest_and_preview_keep_the_kite_mast_clear() -> String:
 	farm.stone = 100
 	farm.credits = 500
 	var why := ""
-	var corners := 0
 	for world_seed: int in range(1, 11):
 		farm.set_world_seed(world_seed)
 		var mast := Terrain.cell_at(EnvScatter.fixed_props(world_seed)[0].at)
 		var rack := Terrain.cell_at(Kites.rack(world_seed))
+		# Road leaves no room for a footprint to reach the mast from the left or above.
+		# A long piece laid downward from it has clear ground for its other half.
+		if Structures.bare_ground_problem(mast + Vector2i.DOWN, world_seed) != "":
+			why = "Seed %d has no clear ground below the mast." % world_seed
 		for cell: Vector2i in [mast, rack]:
-			why = _mast_refusal(commands, guest, cell, "storage_crate")
-			if why != "":
-				break
-		if why != "":
-			break
-		# Put only a far corner on the mast. Check that no earlier cell blocks the test.
-		for offset: Vector2i in [Vector2i(2, 2), Vector2i(2, 0), Vector2i(0, 2)]:
-			var origin := mast - offset
-			var clear := true
-			for cell: Vector2i in Structures.footprint(origin, "big_greenhouse", 0):
-				if cell != mast and Structures.bare_ground_problem(cell, world_seed) != "":
-					clear = false
-					break
-			if clear:
-				why = _mast_refusal(commands, guest, origin, "big_greenhouse")
-				corners += 1
-				break
+			if why == "":
+				why = _mast_refusal(commands, guest, cell, "storage_crate")
+		if why == "":
+			why = _mast_refusal(commands, guest, mast, "long_fence", 1)
 		if why != "":
 			break
 	if why == "" and (not farm.structures.is_empty() or farm.credits != 500 or farm.stone != 100):
 		why = "A refused build spent stock or left a building."
 	farm.free()
 	commands.free()
-	return "No clear greenhouse corners to test." if why == "" and corners < 2 else why
+	return why
 
 
-func _mast_refusal(commands: Node, guest: String, cell: Vector2i, kind: String) -> String:
+func _mast_refusal(commands: Node, guest: String, cell: Vector2i, kind: String, rot := 0) -> String:
 	var farm: Node = commands.state
 	_park(farm, guest, cell + Vector2i.LEFT * 2)
 	var at := Vector3i(cell.x, 0, cell.y)
-	var preview: String = farm.preview_structure(at, kind, 0, guest)
-	var host: String = commands.execute(guest, &"place_structure", [at, kind, 0])
+	var preview: String = farm.preview_structure(at, kind, rot, guest)
+	var host: String = commands.execute(guest, &"place_structure", [at, kind, rot])
 	if preview != "Keep the kite mast clear." or host != preview:
 		return "Seed %d, %s at %s: preview '%s', host '%s'." % [farm.world_seed, kind, cell, preview, host]
 	return ""

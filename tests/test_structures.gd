@@ -843,12 +843,13 @@ func _keep_fence(farm: Node, mast: Vector2i, rot: int) -> String:
 
 
 func test_skipping_a_neighbor_does_not_let_an_upgrade_reach_the_mast() -> String:
+	# Road runs left of and above the mast, so problem() would stop at the old fence.
+	# Ask about the mast cell alone, as it does for each cell of an upgrade.
 	for world_seed: int in range(1, 11):
 		var mast := Terrain.cell_at(Kites.rack(world_seed))
-		var origin := mast + Vector2i.LEFT
-		if Structures.bare_ground_problem(origin, world_seed) != "":
-			continue
-		var old := {origin: {"kind": "fence", "rot": 0}}
-		var why := Structures.problem(origin, "long_fence", 0, old, {}, [], {}, world_seed, [], 90, origin)
-		return "" if why == "Keep the kite mast clear." else "Extending a fence onto the mast gave '%s'." % why
-	return "No clear neighbor for a fence."
+		for step: Vector2i in [Vector2i.LEFT, Vector2i.UP]:
+			var old := {mast + step: {"kind": "fence", "rot": 0}}
+			var why := Structures._cell_problem(mast, old, {}, {}, world_seed, mast + step)
+			if why != "Keep the kite mast clear.":
+				return "Extending a fence onto the mast gave '%s'." % why
+	return ""
