@@ -63,6 +63,9 @@ const SWITCH_COLOR := Color(0.55, 0.85, 0.45)
 
 ## Which area to build; set by `begin` before the swap here.
 static var area_id: String = ""
+## The saved pose can lag the live rover. A change during the visit wins even
+## if the friend who drove has since left.
+static var parked_on_entry: Transform3D = Transform3D.IDENTITY
 ## Slice 324: where the walker starts when it came up or down stairs (else the area's start).
 static var arrive_cell: Vector2i = Vector2i(-1, -1)
 
@@ -182,6 +185,7 @@ static func begin(for_area: String, rover_pose: Transform3D) -> void:
 	area_id = for_area
 	arrive_cell = Vector2i(-1, -1)
 	SideRooms.clear_arrival()
+	parked_on_entry = GameState.parked_rover_transform(GameState.TUNNEL_ROVER)
 	ZoneDepth.arrive_at = rover_pose
 	ZoneDepth.arrive_pending = true
 	ZoneDepth.arrive_from = for_area
@@ -1269,7 +1273,7 @@ func _on_hatch() -> void:
 		leave()
 
 
-## Up the hatch: back to the scene that opened this one, where the rover waits as it was left.
+## Up the hatch: back to the same zone unless a new trip has started elsewhere.
 func leave() -> void:
 	if ledge != null:
 		ledge.back()
@@ -1284,6 +1288,11 @@ func leave() -> void:
 			ZoneDepth.arrive_from = area.id  # they may have come in by another room's hatch
 	if not area.fishing_spots.is_empty():
 		GameState._fish_bites.erase(GameState.local_player_id)
+	if SceneSwitcher.is_zone_scene(area.exit_scene) and GameState.rover_zone != "" and SceneSwitcher.scene_for_zone(GameState.rover_zone) != area.exit_scene:
+		ZoneDepth.arrive_pending = false
+		ZoneDepth.arrive_from = ""
+		_go_out(SceneSwitcher.FARM_SCENE)
+		return
 	_go_out(area.exit_scene if area.exit_scene != "" else SceneSwitcher.FARM_SCENE)
 
 

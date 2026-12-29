@@ -101,6 +101,28 @@ func test_out_walls_and_in_at_the_hub_and_a_level_down() -> String:
 	return _end_with("")
 
 
+func test_a_walker_cannot_take_a_driver_up_the_hatch_or_lift() -> String:
+	var walkers: Node = _walkers(_session())
+	var state: Node = walkers.farm
+	state.rovers_node = walkers.rovers
+	state.lifts_repaired[IceDepth.ZONE] = [ZoneDepth.LIFT_EVERY]
+	for lift: bool in [false, true]:
+		var depth: int = ZoneDepth.LIFT_EVERY if lift else 1
+		var at: Vector3 = ZoneDepth.lift_position(depth) if lift else ZoneDepth.ascent_position()
+		_below(state, IceDepth.ZONE, depth, GameState.TUNNEL_START.origin)
+		_stand(walkers, at, GameState.TUNNEL_START.origin, "player_2")
+		walkers.rovers._drivers[TUNNEL] = ["player_1", Time.get_ticks_msec() + RoversScript.HOLD_MS]
+		var before: Transform3D = state.rover_transforms[TUNNEL]
+		var reply: String = state.use_lift(0, "player_2") if lift else state.change_depth(0, "player_2")
+		if reply != "Someone else is driving the rover." or state.rover_depth != depth or state.rover_transforms[TUNNEL] != before:
+			return _end_with("A walker moved the driver's rover from depth %d: %s" % [depth, reply])
+		walkers.rovers.release("player_1")
+		reply = state.use_lift(0, "player_2") if lift else state.change_depth(0, "player_2")
+		if reply != "" or state.rover_depth != 0:
+			return _end_with("After the driver let go at depth %d: %s" % [depth, reply])
+	return _end_with("")
+
+
 func test_camp_way_up_and_finds_work_from_the_walker_or_the_tractor() -> String:
 	var walkers: Node = _walkers(_session())
 	var state: Node = walkers.farm
@@ -689,6 +711,49 @@ func test_f_out_prompts_the_way_out_and_back_in() -> String:
 				return _close("F did not get back in in %s at depth %d" % [zone, depth])
 			_close("")
 	return ""
+
+
+func test_handing_back_a_rover_at_the_sump_coordinates() -> String:
+	for zone: String in [PolarDepth.ZONE, ZoneDepth.ZONE]:
+		await _open(zone, 0)
+		var rover := _scene.get("_rover") as RoverController
+		var polar: bool = zone == PolarDepth.ZONE
+		# The second point is on floor in both grids but inside the Lava pool's edge.
+		for at: Vector3 in [TunnelRock.SUMP, TunnelRock.SUMP + Vector3.RIGHT * 2.0]:
+			if polar and not TunnelRock.holds(at):
+				return _close("Expected polar floor at %s." % at)
+			rover._set_following(true)
+			GameState.park_rover(TUNNEL, Transform3D(Basis.IDENTITY, at))
+			rover._set_following(false)
+			var expected: Vector3 = at if polar else GameState.TUNNEL_START.origin
+			if not rover.global_position.is_equal_approx(expected):
+				return _close("%s: handing back the rover at %s put it at %s." % [zone, at, rover.global_position])
+		var height: float = TunnelRock.ground_m(Vector2(TunnelRock.SUMP.x, TunnelRock.SUMP.z))
+		if (polar and height != 0.0) or (not polar and height >= 0.0):
+			return _close("%s: wrong floor at the sump coordinates." % zone)
+		_close("")
+	return ""
+
+
+func test_the_polar_wall_blocks_the_boarding_prompt_and_the_host() -> String:
+	await _open(PolarDepth.ZONE, 0)
+	# Seed 0 has floor at (10, 2) and (10, 4), with one cell of ice between.
+	var north := Vector3(-4.5, 0.0, -25.5)
+	var south := Vector3(-4.5, 0.0, -19.5)
+	var grid: PackedStringArray = TunnelRock.grid()
+	if not TunnelRock.holds_in(grid, north) or not TunnelRock.holds_in(grid, south) or TunnelRock.holds_in(grid, north.lerp(south, 0.5)):
+		return _close("Expected a single ice wall between two troughs.")
+	_stand(CoopWalkers, north, south, GameState.local_player_id)
+	var rover := _scene.get("_rover") as RoverController
+	rover.global_position = south
+	var walkers := _scene.get("_walkers") as TunnelWalkers
+	walkers._physics_process(0.0)
+	if walkers.rover_in_reach() or CoopWalkers.get_in(GameState.local_player_id) == "" or not CoopWalkers.is_out(GameState.local_player_id):
+		return _close("A walker could board through the ice.")
+	_walk_to(south + Vector3.RIGHT * 3.0)
+	if not walkers.rover_in_reach() or CoopWalkers.get_in(GameState.local_player_id) != "":
+		return _close("A walker beside the rover could not board.")
+	return _close("")
 
 
 func test_a_hall_block_off_the_grid_stops_the_walker() -> String:

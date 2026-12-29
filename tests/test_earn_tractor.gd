@@ -328,8 +328,16 @@ func test_rover_place_changed_leaves_an_on_foot_host_where_they_stand() -> Strin
 	state.rover_place_scope = ""
 	if not walkers.is_out(HOST) or walkers.spot(walkers.out[HOST]).distance_to(far) > 0.01:
 		return _end_with("A scoped rover_place_changed moved the host.")
-	# A host who is not on foot (as after a load) is still stood beside the tractor.
 	walkers.out.erase(HOST)
+	walkers.riding[HOST] = GUEST_ROVER
+	state._emit_field_rover_changed()
+	if walkers.riding_rover(HOST) != GUEST_ROVER or walkers.is_out(HOST):
+		return _end_with("A field trip took the host out of a friend's tractor.")
+	state.rover_place_changed.emit()
+	if walkers.riding_rover(HOST) != GUEST_ROVER or walkers.is_out(HOST):
+		return _end_with("An unrelated placement took the host out of the passenger seat.")
+	# A host without a ride (as after a load) is still stood beside the tractor.
+	walkers.riding.erase(HOST)
 	state.rover_place_changed.emit()
 	if not walkers.is_out(HOST):
 		return _end_with("A seated host mid-job must be stood beside the tractor.")

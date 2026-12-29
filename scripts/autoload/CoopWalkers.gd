@@ -1024,7 +1024,12 @@ func _zone_step_clear(from: Vector3, to: Vector3) -> bool:
 
 
 func _near_zone_rover(at: Vector3) -> bool:
-	return rovers.has_place(farm.TUNNEL_ROVER) and rovers.place(farm.TUNNEL_ROVER).origin.distance_to(at) <= REACH_M
+	return rovers.has_place(farm.TUNNEL_ROVER) and zone_rover_in_reach(at, rovers.place(farm.TUNNEL_ROVER).origin)
+
+
+## The prompt uses the live positions. The host checks the same path with its own poses.
+func zone_rover_in_reach(at: Vector3, rover_at: Vector3) -> bool:
+	return at.distance_to(rover_at) <= REACH_M and _zone_step_clear(at, rover_at)
 
 
 ## Puts a player on foot in a zone: judged against today first, and never also in `out`.
@@ -1574,6 +1579,8 @@ func _on_rover_place() -> void:
 ## is left where they stand.
 func stand_host_for_tractor() -> void:
 	if not _tractor_job_open() or is_out(GameState.HOST_PLAYER_ID) or farm.place_of(GameState.HOST_PLAYER_ID) in WALK_ZONES:
+		return
+	if farm.get("rover_place_scope") == GameState.TUNNEL_ROVER or is_riding(GameState.HOST_PLAYER_ID):
 		return
 	stand(GameState.HOST_PLAYER_ID, _clear_side_spot(GameState.ROVER, -1))
 

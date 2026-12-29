@@ -125,11 +125,19 @@ func _ready() -> void:
 	_exit_pad.rover_entered.connect(_on_rover_entered_exit)
 	if ZoneDepth.arrive_pending:
 		_climbed_out = ZoneDepth.arrive_from != ""
-		_rover.global_transform = ZoneDepth.arrive_at
+		# The controller has already loaded the shared rover. Only restore the
+		# live hatch pose when it is still ours and fits the floor we built.
+		var parked: Transform3D = GameState.parked_rover_transform(GameState.TUNNEL_ROVER)
+		var shared: bool = _climbed_out and (CoopRovers.together() or WalkAreaScene.parked_on_entry != parked)
+		if not TunnelRock.holds_in(TunnelRock.grid(), ZoneDepth.arrive_at.origin):
+			_rover.global_transform = _rover_pose_for_rebuild()
+		elif not shared:
+			_rover.global_transform = ZoneDepth.arrive_at
 		ZoneDepth.arrive_pending = false
+		ZoneDepth.arrive_from = ""
 	_build_zone()
 	if _can_walk_here():
-		if GameState.trip_on_foot and not _on_foot():
+		if GameState.trip_on_foot and GameState.rover_zone == _zone_id() and not _on_foot():
 			CoopWalkers.arrive_below(GameState.local_player_id)
 		CoopWalkers.back_from_hatch(GameState.local_player_id)
 		_walkers = TunnelWalkers.new()
@@ -329,7 +337,7 @@ func _on_foot() -> bool:
 
 func _actor_at() -> Vector3:
 	var live: Vector3 = _rover.global_position if _rover.is_inside_tree() else _rover.position
-	if not _can_walk_here():
+	if not _can_walk_here() or GameState.rover_zone != _zone_id():
 		return live
 	var at: Variant = GameState.tunnel_actor(GameState.local_player_id, live)
 	return at if at != null else Vector3.INF
