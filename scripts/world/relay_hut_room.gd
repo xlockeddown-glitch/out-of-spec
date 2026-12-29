@@ -3,11 +3,7 @@ extends AiringCupboardProps
 
 const Snow := preload("res://scripts/world/snow_fittings.gd")
 const Art := preload("res://scripts/world/relay_hut_art.gd")
-const WALL := Color("#7d8f96")
-const DARK := Color("#2c333a")
 const STEEL := Color("#aab6bd")
-const WOOD := Color("#9b7350")
-const RED := Color("#c8372a")
 const SNOW := Color("#eef5fa")
 const WARM := Color("#ffcf87")
 

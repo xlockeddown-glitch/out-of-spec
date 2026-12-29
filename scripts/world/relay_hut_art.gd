@@ -193,23 +193,26 @@ static func cushion(st: SurfaceTool, at: Vector3, size: Vector3, tint: Color, se
 		_tri(st, rings[rows.size() - 1][i], rings[rows.size() - 1][j], top_c, tint.lightened(0.06))
 
 
-## Closed multi-segment curved pipe/cord along a polyline.
+## Closed multi-segment curved pipe/cord along a polyline with parallel-transported frame.
 static func pipe(st: SurfaceTool, pts: Array[Vector3], r: float, tint: Color, segs: int = 6) -> void:
 	if pts.size() < 2:
 		return
 	var rings: Array[PackedVector3Array] = []
+	var x_d := Vector3.ZERO
 	for idx: int in pts.size():
-		var dir: Vector3
-		if idx == 0:
-			dir = (pts[1] - pts[0]).normalized()
-		elif idx == pts.size() - 1:
-			dir = (pts[idx] - pts[idx - 1]).normalized()
-		else:
-			dir = ((pts[idx] - pts[idx - 1]).normalized() + (pts[idx + 1] - pts[idx]).normalized()).normalized()
+		var dir: Vector3 = (pts[mini(idx + 1, pts.size() - 1)] - pts[maxi(idx - 1, 0)]).normalized()
 		if dir.length_squared() < 0.0001:
 			dir = Vector3.UP
-		var ref: Vector3 = Vector3.RIGHT if absf(dir.y) > 0.9 else Vector3.UP
-		var x_d: Vector3 = dir.cross(ref).normalized()
+		if x_d == Vector3.ZERO:
+			var ref: Vector3 = Vector3.RIGHT if absf(dir.y) > 0.9 else Vector3.UP
+			x_d = dir.cross(ref).normalized()
+		else:
+			x_d = x_d - dir * x_d.dot(dir)
+			if x_d.length_squared() < 0.0001:
+				var ref: Vector3 = Vector3.RIGHT if absf(dir.y) > 0.9 else Vector3.UP
+				x_d = dir.cross(ref).normalized()
+			else:
+				x_d = x_d.normalized()
 		var z_d: Vector3 = x_d.cross(dir).normalized()
 		var ring := PackedVector3Array()
 		for i: int in segs:
@@ -222,6 +225,31 @@ static func pipe(st: SurfaceTool, pts: Array[Vector3], r: float, tint: Color, se
 		for idx: int in pts.size() - 1:
 			_quad(st, rings[idx][i], rings[idx][j], rings[idx + 1][j], rings[idx + 1][i], tint)
 		_tri(st, rings[pts.size() - 1][i], rings[pts.size() - 1][j], pts[pts.size() - 1], tint.lightened(0.05))
+
+
+## Closed extruded square-to-circle wall frame around a circular porthole opening on the left wall.
+static func porthole_surround(st: SurfaceTool, x_back: float, x_front: float, cy: float, cz: float, r_in: float, half_sq: float, tint: Color, segs: int = 16) -> void:
+	var fi := PackedVector3Array()
+	var fo := PackedVector3Array()
+	var bi := PackedVector3Array()
+	var bo := PackedVector3Array()
+	for i: int in segs:
+		var a: float = TAU * i / segs
+		var ca: float = cos(a)
+		var sa: float = sin(a)
+		var sq_s: float = half_sq / maxf(absf(ca), absf(sa))
+		fi.append(Vector3(x_front, cy + sa * r_in, cz + ca * r_in))
+		fo.append(Vector3(x_front, cy + sa * sq_s, cz + ca * sq_s))
+		bi.append(Vector3(x_back, cy + sa * r_in, cz + ca * r_in))
+		bo.append(Vector3(x_back, cy + sa * sq_s, cz + ca * sq_s))
+	var shade_in: Color = tint.darkened(0.16)
+	var shade_out: Color = tint.darkened(0.08)
+	for i: int in segs:
+		var j: int = (i + 1) % segs
+		_quad(st, fi[i], fo[i], fo[j], fi[j], tint)
+		_quad(st, bi[i], bi[j], bo[j], bo[i], shade_out)
+		_quad(st, bi[i], fi[i], fi[j], bi[j], shade_in)
+		_quad(st, bo[i], bo[j], fo[j], fo[i], shade_out)
 
 
 ## Closed oval-clipped plank slice for the round tabletop.
@@ -333,29 +361,58 @@ static func draw_shell(st: SurfaceTool) -> void:
 	torus(st, Vector3(-2.96, 1.47, -3.53), 0.125, 0.032, STEEL.darkened(0.14), 10, 5, Basis(Vector3.RIGHT, PI * 0.5))
 
 	# Side walls: left wall matches back wall (tinted panels, vertical posts, skirting board, patches, smooth snow + drips).
+	# Around the frosted porthole at (y = 1.97, z = -1.37), recess wall to x = -5.20 with a neat rounded opening and drop the z = -1.5 post.
 	for side: int in [-1, 1]:
 		for i: int in range(-3, 4):
 			var h: float = 0.45 if side == 1 or i >= 2 else 2.65
 			if side == -1 and h > 1.0:
 				var ltint: Color = WALL if i % 2 == 0 else WALL_WARM.darkened(0.05)
-				bevel_box(st, Vector3(-5.24, h * 0.45, i), Vector3(0.52, h, 1.04), ltint, 0.05)
+				if i in [-2, -1]:
+					# Recessed backing panel behind porthole bay (front face at x = -5.20, behind steel rim x = -5.19..-5.00).
+					box(st, Vector3(-5.35, h * 0.45, i), Vector3(0.30, h, 1.04), ltint.darkened(0.06))
+				else:
+					bevel_box(st, Vector3(-5.24, h * 0.45, i), Vector3(0.52, h, 1.04), ltint, 0.05)
 				# Timber skirting board at floor level (matching the back wall; no mid-height rail!).
 				box(st, Vector3(-4.97, 0.24, i), Vector3(0.05, 0.48, 1.01), WOOD_DARK.lightened(0.05 * (i % 2)))
-				# Vertical steel rib post between left wall panels.
-				bevel_box(st, Vector3(-4.99, h * 0.46, i - 0.5), Vector3(0.24, h * 0.96, 0.14), STEEL.darkened(0.06), 0.022)
-				# Smoother uneven snow puffs on tall left wall + drips.
-				var lsy: float = 2.58 + 0.09 * sin(i * 2.4)
-				cushion(st, Vector3(-5.22, lsy, i + 0.08 * cos(i * 1.9)), Vector3(1.16, 0.46 + 0.08 * cos(i * 2.1), 1.32), SNOW, 11, 0.0, Basis(Vector3.RIGHT, 0.07 * sin(i * 2.0)), 0.94)
-				cushion(st, Vector3(-5.10, lsy + 0.04, i + 0.38), Vector3(0.82, 0.34, 0.88), SNOW_SHADE.lightened(0.5), 9, 0.0, Basis.IDENTITY, 0.95)
-				if i in [-2, 0, 1]:
+				# Vertical steel rib post between left wall panels (omit z = -1.5 so it never cuts the porthole).
+				if i != -1:
+					bevel_box(st, Vector3(-4.99, h * 0.46, i - 0.5), Vector3(0.24, h * 0.96, 0.14), STEEL.darkened(0.06), 0.022)
+				# Smoother uneven snow puffs on tall left wall + drips (kept high and back over porthole bay).
+				var lsy: float = 2.66 + 0.04 * sin(i * 2.4) if i in [-2, -1] else 2.58 + 0.09 * sin(i * 2.4)
+				if i in [-2, -1]:
+					cushion(st, Vector3(-5.36, lsy, i + 0.06 * cos(i * 1.9)), Vector3(0.84, 0.36, 1.24), SNOW, 10, 0.0, Basis(Vector3.RIGHT, 0.05 * sin(i * 2.0)), 0.94)
+				else:
+					cushion(st, Vector3(-5.22, lsy, i + 0.08 * cos(i * 1.9)), Vector3(1.16, 0.46 + 0.08 * cos(i * 2.1), 1.32), SNOW, 11, 0.0, Basis(Vector3.RIGHT, 0.07 * sin(i * 2.0)), 0.94)
+					cushion(st, Vector3(-5.10, lsy + 0.04, i + 0.38), Vector3(0.82, 0.34, 0.88), SNOW_SHADE.lightened(0.5), 9, 0.0, Basis.IDENTITY, 0.95)
+				if i in [-3, 0, 1]:
 					var ldrip_h: float = 0.20 + 0.14 * absf(sin(i * 2.7 + 0.6))
 					cyl(st, Vector3(-4.78, lsy - 0.08, i + 0.16), Vector3(-4.76, lsy - 0.08 - ldrip_h, i + 0.16), 0.062, 0.015, SNOW, 7)
 			else:
 				var tint: Color = WALL.darkened(0.18 + 0.05 * (i & 1))
 				bevel_box(st, Vector3(5.24 * side, h * 0.45, i), Vector3(0.52, h, 1.06), tint, 0.05)
 
-	# Two riveted metal repair patches on the tall left wall (clear of bunk, shelf, dial, and scarf).
-	for lpatch: Array in [[Vector3(-4.965, 1.48, -2.02), WALL_PATCH, 0.06], [Vector3(-4.965, 2.08, 0.18), STEEL.darkened(0.14), -0.05]]:
+	# Full-thickness wall surround (x = -5.20..-4.98) framing a neat circular opening around DailyDial's frosted porthole.
+	var ph_y: float = 1.97
+	var ph_z: float = -1.37
+	var ph_sq: float = 0.37
+	var bay_y0: float = -0.1325
+	var bay_y1: float = 2.5175
+	var bay_z0: float = -2.52
+	var bay_z1: float = -0.48
+	var ph_y0: float = ph_y - ph_sq
+	var ph_y1: float = ph_y + ph_sq
+	var ph_z0: float = ph_z - ph_sq
+	var ph_z1: float = ph_z + ph_sq
+	# Below and above opening, plus left and right jamb sections (all closed boxes flush with x = -5.20..-4.98).
+	box(st, Vector3(-5.09, (bay_y0 + ph_y0) * 0.5, -2.00), Vector3(0.22, ph_y0 - bay_y0, 1.04), WALL)
+	box(st, Vector3(-5.09, (bay_y0 + ph_y0) * 0.5, -0.98), Vector3(0.22, ph_y0 - bay_y0, 1.00), WALL_WARM.darkened(0.05))
+	box(st, Vector3(-5.09, (ph_y1 + bay_y1) * 0.5, (bay_z0 + bay_z1) * 0.5), Vector3(0.22, bay_y1 - ph_y1, bay_z1 - bay_z0), WALL)
+	box(st, Vector3(-5.09, ph_y, (bay_z0 + ph_z0) * 0.5), Vector3(0.22, ph_sq * 2.0, ph_z0 - bay_z0), WALL)
+	box(st, Vector3(-5.09, ph_y, (ph_z1 + bay_z1) * 0.5), Vector3(0.22, ph_sq * 2.0, bay_z1 - ph_z1), WALL_WARM.darkened(0.05))
+	porthole_surround(st, -5.20, -4.98, ph_y, ph_z, 0.34, ph_sq, WALL, 16)
+
+	# Two riveted metal repair patches on the tall left wall (clear of bunk, shelf, porthole, dial, and scarf).
+	for lpatch: Array in [[Vector3(-4.965, 1.55, -2.95), WALL_PATCH, 0.06], [Vector3(-4.965, 2.08, 0.18), STEEL.darkened(0.14), -0.05]]:
 		var lp: Vector3 = lpatch[0]
 		var lcol: Color = lpatch[1]
 		var lrot := Basis(Vector3.RIGHT, lpatch[2])
@@ -721,9 +778,6 @@ static func draw_heater(st: SurfaceTool) -> void:
 	var x0: float = 3.6415
 	var x1: float = 4.7985
 	var y0: float = -0.0295
-	var y1: float = 0.8255
-	var z0: float = -2.952
-	var z1: float = -1.964
 	var cx: float = (x0 + x1) * 0.5
 
 	# 4 sturdy rubber-tipped iron feet touching y = -0.0295.
@@ -823,14 +877,15 @@ static func draw_door(st: SurfaceTool, at: Vector3) -> void:
 	var bat_x_max: float = x1 - 0.014
 	var bat_thick: float = bat_x_max - back_x
 	var bat_cx: float = (back_x + bat_x_max) * 0.5
-	for by: float in [0.34, 1.08, 1.80]:
+	# Bottom batten sits at y = 0.56 (cleanly above the low right wall at y <= 0.4275) so all 3 battens and bolts show.
+	for by: float in [0.56, 1.18, 1.80]:
 		bevel_box(st, Vector3(bat_cx, by, cz), Vector3(bat_thick, 0.15, 1.42), WOOD_DARK.lightened(0.06), 0.016)
 		for bz: float in [-0.56, 0.0, 0.56]:
 			box(st, Vector3((bat_x_max + x1) * 0.5, by, cz + bz), Vector3(0.014, 0.046, 0.046), IRON)
 	# Diagonal Z-brace planks recessed cleanly inside the battens.
 	var brace_x: float = back_x + bat_thick * 0.42
-	box(st, Vector3(brace_x, 0.71, cz), Vector3(bat_thick * 0.68, 0.125, 1.22), WOOD_LIGHT.darkened(0.08), Basis(Vector3.RIGHT, 0.48))
-	box(st, Vector3(brace_x, 1.44, cz), Vector3(bat_thick * 0.68, 0.125, 1.22), WOOD_LIGHT.darkened(0.08), Basis(Vector3.RIGHT, -0.48))
+	box(st, Vector3(brace_x, 0.87, cz), Vector3(bat_thick * 0.68, 0.125, 1.14), WOOD_LIGHT.darkened(0.08), Basis(Vector3.RIGHT, 0.42))
+	box(st, Vector3(brace_x, 1.49, cz), Vector3(bat_thick * 0.68, 0.125, 1.14), WOOD_LIGHT.darkened(0.08), Basis(Vector3.RIGHT, -0.42))
 	# Outer iron latch ring sitting proud to exact x1.
 	box(st, Vector3(x1 - 0.024, 1.14, -0.51), Vector3(0.048, 0.22, 0.11), STEEL.darkened(0.15))
 
@@ -840,10 +895,9 @@ static func draw_door(st: SurfaceTool, at: Vector3) -> void:
 
 static func draw_shelf(st: SurfaceTool) -> void:
 	bevel_box(st, Vector3(-4.89, 1.3425, 0.33), Vector3(0.58, 0.125, 1.70), CORD.darkened(0.06), 0.025)
-	box(st, Vector3(-5.14, 1.46, 0.33), Vector3(0.08, 0.12, 1.64), WOOD_DARK)
 
 	for bz: float in [-0.34, 0.98]:
-		box(st, Vector3(-5.12, 1.07, bz), Vector3(0.10, 0.42, 0.11), WOOD_DARK)
+		box(st, Vector3(-4.96, 1.07, bz), Vector3(0.08, 0.42, 0.11), WOOD_DARK)
 		box(st, Vector3(-4.88, 1.24, bz), Vector3(0.46, 0.08, 0.10), WOOD)
 		cyl(st, Vector3(-5.08, 0.94, bz), Vector3(-4.72, 1.24, bz), 0.042, 0.042, WOOD_DARK, 6)
 
@@ -902,19 +956,24 @@ static func draw_table(st: SurfaceTool, at: Vector3) -> void:
 	var apron_basis := Basis(Vector3(rx, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, rz))
 	lathe(st, Vector3(cx, 0.72, cz), [Vector2(0.84, 0.0), Vector2(0.88, 0.05), Vector2(0.88, 0.13)], [WOOD_DARK, WOOD], 16, apron_basis)
 
-	# Clean oval tabletop rim touching EXACT x0, x1, z0, z1 (16 segs -> exact cardinal points).
-	# Top of rim base sits at y = 0.962; circular-clipped planks rise smoothly to exact y1 = 0.975 with crisp grooves.
+	# Clean oval tabletop base touching EXACT x0, x1, z0, z1 (16 segs -> exact cardinal points).
+	# Base top sits at y = 0.958; planks sit at y = 0.967 (clear of cup ring at y = 0.960..0.974); raised outer rim touches exact y1 = 0.975.
 	var rim_basis := Basis(Vector3(rx, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, rz))
 	lathe(st, Vector3(cx, 0.835, cz), [
-		Vector2(0.95, 0.0), Vector2(1.0, 0.035), Vector2(1.0, 0.105), Vector2(0.975, 0.127),
+		Vector2(0.95, 0.0), Vector2(1.0, 0.035), Vector2(1.0, 0.105), Vector2(0.975, 0.123),
 	], [WOOD_DARK, CORD.darkened(0.08), CORD], 16, rim_basis)
+	# Raised oval rim lip touching exact y1 = 0.975 and outer x0/x1/z0/z1 (tube_segs = 4 hits sin(PI/2) = 1.0 exactly).
+	var lip_minor: float = 0.035
+	var lip_h: float = 0.016
+	var lip_basis := Basis(Vector3(rx, 0, 0), Vector3(0, lip_h / lip_minor, 0), Vector3(0, 0, rz))
+	torus(st, Vector3(cx, y1 - lip_h, cz), 1.0 - lip_minor, lip_minor, CORD.darkened(0.06), 16, 4, lip_basis)
 
-	# 5 oval-clipped wooden planks cut cleanly to the circle (no square corners poking past the rim!).
-	var span_z: float = rz * 0.95
+	# 5 oval-clipped wooden planks cut cleanly inside the rim (top at y = 0.967 so cup ring sits cleanly on top).
+	var span_z: float = rz * 0.93
 	var gap: float = 0.014
 	var plank_w: float = (span_z * 2.0 - gap * 4.0) / 5.0
 	var tones: Array[Color] = [CORD, WOOD_LIGHT, CORD.darkened(0.05), WOOD_LIGHT.darkened(0.04), CORD]
 	for p: int in 5:
 		var pz_lo: float = cz - span_z + p * (plank_w + gap)
 		var pz_hi: float = pz_lo + plank_w
-		round_plank(st, cx, cz, rx * 0.965, rz * 0.965, pz_lo, pz_hi, 0.952, y1, tones[p])
+		round_plank(st, cx, cz, rx * 0.94, rz * 0.94, pz_lo, pz_hi, 0.952, 0.967, tones[p])
