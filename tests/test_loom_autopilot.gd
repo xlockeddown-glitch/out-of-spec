@@ -129,6 +129,46 @@ func test_a_fence_across_a_loom_step_stops_the_route_before_spending_fuel() -> S
 	return problem
 
 
+func test_a_loom_turn_beside_a_fence_can_leave_but_not_drive_through_it() -> String:
+	var gs: Node = GameStateScript.new()
+	gs.build_registry()
+	var saved_day := GameClock.elapsed_days
+	GameClock.elapsed_days = 0.5
+	var own: String = gs.ROVER
+	var start := Transform3D(Basis.IDENTITY, Vector3(-11.0, 0.05, -4.0))
+	gs.structures[Vector2i(-7, -3)] = { "kind": "fence", "rot": 0 }
+	gs.park_rover(own, start)
+	gs.rover_routes[own] = { "stops": ["crop_fields", "relay_dish"], "index": 0 }
+	# Turning east puts the rear 0.12 m into the fence. The first step is shorter.
+	gs.step_autopilot(0.01)
+	var problem := ""
+	if not gs.rover_routes.has(own) or gs.parked_rover_transform(own).origin.x <= start.origin.x:
+		problem = "The Loom should pull away from the fence and keep its route."
+	else:
+		# From the same spot a long step toward the dish would cross the fence.
+		gs.park_rover(own, start)
+		gs.rover_routes[own]["index"] = 1
+		var fuel: float = gs.rover_fuel_liters(own)
+		gs.step_autopilot(2.0)
+		if gs.rover_routes.has(own) or gs.parked_rover_transform(own) != start or gs.rover_fuel_liters(own) != fuel:
+			problem = "Turning into the fence must stop the route before moving or spending fuel."
+	GameClock.elapsed_days = saved_day
+	gs.free()
+	return problem
+
+
+func test_a_loom_step_can_leave_a_wall_or_shed() -> String:
+	var here := Vector2.ONE
+	var step := Vector2.RIGHT * 0.02
+	var walls := { Vector2i(-1, 0): StonePieces.WALL }
+	var sheds := { Vector2i(-2, 0): { "kind": "shed", "rot": 0 } }
+	if Structures.blocks_route(here, here + step, {}, walls) or Structures.blocks_route(here, here + step, sheds, {}):
+		return "The Loom should let the tractor pull away from a wall or shed."
+	if not Structures.blocks_route(here, here - step, {}, walls) or not Structures.blocks_route(here, here - step, sheds, {}):
+		return "Even a short step deeper into a wall or shed must stop the route."
+	return ""
+
+
 func test_driving_and_lent_clear_route() -> String:
 	var held: Dictionary = SaveGame.snapshot()
 	var saved_day: float = GameClock.elapsed_days

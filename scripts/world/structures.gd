@@ -474,6 +474,16 @@ static func _authored_rock(box: Vector4) -> bool:
 	return false
 
 
+## Turning in place can put the hull into a nearby solid. Allow that overlap
+## only if the whole sweep goes no deeper, even on a step ending past the solid.
+static func may_leave_solid(here: Vector2, side: Vector2, middle: Vector2, half: Vector2, center: Vector2, extent: Vector2) -> bool:
+	var swept := GolfCart.depth(middle, side, half, center, Vector2.RIGHT, extent)
+	if swept <= GolfCart.TOUCH_M:
+		return true
+	var start := GolfCart.depth(here, side, StonePieces.ROVER_HALF, center, Vector2.RIGHT, extent)
+	return start > GolfCart.TOUCH_M and swept <= start + 0.00001
+
+
 ## The Loom turns to face the next waypoint, so its whole step is one long box.
 ## Check between the two poses too: a single tick can cross a fence.
 static func blocks_route(here: Vector2, next: Vector2, structures: Dictionary, pieces: Dictionary) -> bool:
@@ -489,7 +499,7 @@ static func blocks_route(here: Vector2, next: Vector2, structures: Dictionary, p
 		# The solid in StructuresView leaves a little room at the edges.
 		var extent := Vector2(footprint_size(rec.kind, int(rec.get("rot", 0)))) * Terrain.CELL_M * 0.5
 		var center := Vector2(origin) * Terrain.CELL_M + extent
-		if GolfCart.depth(middle, side, half, center, Vector2.RIGHT, extent * 0.92) > GolfCart.TOUCH_M:
+		if not may_leave_solid(here, side, middle, half, center, extent * 0.92):
 			return true
 	if pieces.is_empty():
 		return false
@@ -501,7 +511,7 @@ static func blocks_route(here: Vector2, next: Vector2, structures: Dictionary, p
 		for z: int in range(low.y, high.y + 1):
 			if pieces.get(Vector2i(x, z), -1) != StonePieces.WALL:
 				continue
-			if GolfCart.depth(middle, side, half, Vector2(x, z) * Terrain.CELL_M + wall, Vector2.RIGHT, wall * 0.95) > GolfCart.TOUCH_M:
+			if not may_leave_solid(here, side, middle, half, Vector2(x, z) * Terrain.CELL_M + wall, wall * 0.95):
 				return true
 	return false
 
