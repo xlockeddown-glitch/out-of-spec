@@ -112,6 +112,17 @@ static func cancel(farm: Node, who: String, ticket: int) -> String:
 		farm._marble_turns.erase(who)
 	return ""
 
+static func reset(farm: Node) -> void:
+	for who: String in farm._marble_turns.keys():
+		cancel(farm, who, farm._marble_turns[who].ticket)
+	farm._marble_answers.clear()
+
+static func prune(farm: Node) -> void:
+	for who: String in farm._marble_turns.keys():
+		var turn: Dictionary = farm._marble_turns[who]
+		if turn.day != GameClock.get_day_index() or not near(farm._walkers(), who, turn):
+			cancel(farm, who, turn.ticket)
+
 static func finish(farm: Node, who: String, ticket: int, picks: int) -> Dictionary:
 	if FarmCommands.guest:
 		return {"ok": false, "reason": OVER}

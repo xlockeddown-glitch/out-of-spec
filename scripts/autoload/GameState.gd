@@ -177,6 +177,7 @@ signal structures_changed
 signal station_gifts_changed
 ## Slice 331: the house tier, placed decor or shared decor stock changed.
 signal house_changed
+signal marble_days_changed
 signal walk_areas_changed(area_id: String)  # an on-foot area's saved state changed (host: written; guest: shown)
 ## A boulder was hit or broken.
 signal boulders_changed
@@ -1620,6 +1621,9 @@ var fish_tired: Dictionary = {}
 var _foraging: Dictionary[String, Dictionary] = {}
 var _taming: Dictionary = {}
 var _pet_bag: Dictionary = {}
+var marble_days: Dictionary = {}
+var _marble_turns: Dictionary[String, Dictionary] = {}
+var _marble_answers: Dictionary[String, Dictionary] = {}
 var _mining: Dictionary = {}
 var _miners: Dictionary = {}
 var _pole_steps: Dictionary = {}
@@ -2297,6 +2301,7 @@ func set_world_seed(p_seed: int) -> void:
 	rng.seed = p_seed
 	_seed_sensors()
 	if changed:
+		DripMarbles.reset(self)
 		_snow_turns.clear()
 		_brushing.clear()
 		_knocking.clear()
@@ -2442,7 +2447,7 @@ const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "s
 	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "suit_rows", "suits_mended", "forage_taken", "survey_rows", "survey_total", "shopping_lists", "animals_met", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "showpieces", "parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "rover_grades", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving",
 	"show_tarantulas", "stray_cases",
 	"vent_spider_lost_day", "pack_wrapped",
-	"letters",
+	"letters", "marble_days",
 	"snow_play", "knock_stones", "mug_trays", "egg_runs", "core_halves", "frost_zippers", "asterisk_says", "lins_display", "grit_sieve", "say_again_chet", "rabbit_crossings", "dew_trays", "pollen_puffs", "bot_baths", "wash_lines", "wobble_stacks", "puff_boats", "old_shapes", "crockery", "station_gifts", "dome_on_foot"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
@@ -2459,6 +2464,7 @@ const NOT_SAVED: Array[String] = [
 	"certainty_stage", "certainty_log",
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
 	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "pucker_refuge", "elevator_stage", "elevator_ride", "elevator_book", "elevator_second", "elevator_five", "elevator_told", "elevator_swap", "elevator_vigil", "elevator_left", "elevator_why", "elevator_plate_top", "elevator_tea", "umbra_stage", "burrow_end_stage", "maybe_yard_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
+	"_marble_turns", "_marble_answers",
 	"walk_heaters", "_foraging", "_taming", "_pet_bag", "_mining", "_miners", "_pole_steps", "_cooking", "_chefs", "_fish_bites", "_fish_last_bite", "_angling", "_idea_choice", "_map_choice", "_tank_refused", "_coffee_tickets", "_coffee_shifts", "_last_shift", "_phone_shown", "_phone_shown_ahead", "_phone_times", "_phone_unread", "phone_replay_unread", "phone_replay_times", "phone_unread_log", "phone_unread_letter", "_phone_delivery_serial",
 	"_snow_turns", "_knocking", "_knock_answers", "_mug_turns", "_mug_answers", "_egg_turns", "_egg_answers", "_grit_turns", "_grit_answers", "_display_turns", "_display_answers", "_asterisk_turns", "_asterisk_answers", "_core_turns", "_core_answers", "_frost_turns", "_frost_answers", "_radio_turns", "_radio_answers", "_rabbit_turns", "_rabbit_answers", "_dew_turns", "_dew_answers", "_pollen_turns", "_pollen_answers", "_bath_turns", "_bath_answers", "_wash_turns", "_wash_answers", "_stack_turns", "_stack_answers", "_puff_turns", "_puff_answers", "_brushing", "tray_site", "_pit_known", "_pit_at", "_pad_problems", "_last_well_pad", "_fuel_dips", "_lost_robot_work", "_cards_running", "_growing_this_step", "_sync_log_marks",
 	"hygro_stage", "line_stage", "somewhere_stage",
@@ -2543,6 +2549,8 @@ func saved_to_dict(fields: Array, borrow: bool = false) -> Dictionary:
 			out[field] = get(field) if borrow and field not in ["npc_rounds", "crockery"] else _copy_saved(field)
 	if "star_night" in out and star_night.get("day") != GameClock.get_day_index():
 		out.star_night = {}
+	if out.has("marble_days"):
+		out.marble_days = KnockStones.today(out.marble_days, GameClock.get_day_index())
 	if out.has("knock_stones"):
 		out.knock_stones = KnockStones.today(out.knock_stones, GameClock.get_day_index())
 	if out.has("mug_trays"):
@@ -2606,7 +2614,7 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 				continue
 			return "'%s' is missing." % field
 		# put_farm cleans these fields individually.
-		if field in ["dial_days", "substrate_stock", "tank_substrates", "barrel_state", "barrel_secret", "old_std_secret", "line_secret"]:
+		if field in ["marble_days", "dial_days", "substrate_stock", "tank_substrates", "barrel_state", "barrel_secret", "old_std_secret", "line_secret"]:
 			continue
 		var mine: Variant = get(field)
 		var value: Variant = data[field]
@@ -3593,6 +3601,8 @@ func restore_checked_farm(data: Dictionary) -> void:
 	old_shapes = OldShapes.today(old_shapes, GameClock.get_day_index())
 	_taming.clear()
 	_pet_bag.clear()
+	_marble_turns.clear()
+	_marble_answers.clear()
 	_mining.clear()
 	_miners.clear()
 	_pole_steps.clear()
@@ -3731,6 +3741,7 @@ func restore_checked_farm(data: Dictionary) -> void:
 	false_weights_changed.emit()
 	suits_changed.emit()
 	forage_changed.emit()
+	marble_days_changed.emit()
 	snow_play_changed.emit()
 	knock_stones_changed.emit()
 	mug_trays_changed.emit()
@@ -3889,6 +3900,8 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 		var value: Variant = data.get(field, fresh.get(field))
 		if field in ["knock_stones", "mug_trays", "egg_runs", "frost_zippers", "core_halves", "asterisk_says", "lins_display", "grit_sieve", "say_again_chet", "rabbit_crossings", "dew_trays", "pollen_puffs", "bot_baths", "wash_lines", "wobble_stacks", "puff_boats"]:
 			set(field, KnockStones.today(value, GameClock.get_day_index()).duplicate(true))
+		elif field == "marble_days":
+			marble_days = KnockStones.today(value, GameClock.get_day_index()).duplicate(true) if KnockStones.valid(value, [HOST_PLAYER_ID] + guest_ids.values(), DripMarbles.COUNT) else {}
 		elif field == "dial_days":
 			dial_days = DailyDials.clean(value, [HOST_PLAYER_ID] + guest_ids.values())
 		elif field == "barrel_state":
@@ -6565,6 +6578,10 @@ func _forget_a_guest(players: Array[String]) -> void:
 			if old_shapes.get("done", {}).erase(player_id):
 				old_shapes_changed.emit()
 			tame_cancel(player_id)
+			_marble_turns.erase(player_id)
+			_marble_answers.erase(player_id)
+			if marble_days.get("done", {}).erase(player_id):
+				marble_days_changed.emit()
 			_mining.erase(player_id)
 			_miners.erase(player_id)
 			_pole_steps.erase(player_id)
@@ -9580,6 +9597,9 @@ func _on_day_started(day: int) -> void:
 	prune_snow()
 	if not FarmCommands.guest and not sand_castles.get("plots", {}).is_empty():
 		Castles.dawn(self, day, Weather.storm_on(world_seed, day))
+	DripMarbles.reset(self)
+	marble_days = KnockStones.today(marble_days, day)
+	marble_days_changed.emit()
 	knock_stones = KnockStones.today(knock_stones, day)
 	mug_trays = KnockStones.today(mug_trays, day)
 	egg_runs = KnockStones.today(egg_runs, day)
@@ -11794,6 +11814,7 @@ func players_in(place: String, among: Array[String]) -> Array[String]:
 
 ## Host: a player left, or dropped.
 func forget_place(player_id: String) -> void:
+	_marble_answers.erase(player_id)
 	_knock_answers.erase(player_id)
 	_mug_answers.erase(player_id)
 	_egg_answers.erase(player_id)
@@ -15129,7 +15150,7 @@ func _clear_visits(keep: String = "") -> void:
 	for who: String in _coffee_shifts.keys():
 		if who != keep:
 			_coffee_forget(who)
-	for held: Dictionary in [_knocking, _knock_answers, _mug_turns, _mug_answers, _egg_turns, _egg_answers, _core_turns, _core_answers, _frost_turns, _frost_answers, _asterisk_turns, _asterisk_answers, _display_turns, _display_answers, _grit_turns, _grit_answers, _radio_turns, _radio_answers, _rabbit_turns, _rabbit_answers, _dew_turns, _dew_answers, _pollen_turns, _pollen_answers, _bath_turns, _bath_answers, _wash_turns, _wash_answers, _stack_turns, _stack_answers, _puff_turns, _puff_answers, _last_shift, _talks, _last_talk, _prompts, _cooking]:
+	for held: Dictionary in [_marble_turns, _marble_answers, _knocking, _knock_answers, _mug_turns, _mug_answers, _egg_turns, _egg_answers, _core_turns, _core_answers, _frost_turns, _frost_answers, _asterisk_turns, _asterisk_answers, _display_turns, _display_answers, _grit_turns, _grit_answers, _radio_turns, _radio_answers, _rabbit_turns, _rabbit_answers, _dew_turns, _dew_answers, _pollen_turns, _pollen_answers, _bath_turns, _bath_answers, _wash_turns, _wash_answers, _stack_turns, _stack_answers, _puff_turns, _puff_answers, _last_shift, _talks, _last_talk, _prompts, _cooking]:
 		for who: String in held.keys():
 			if who != keep:
 				held.erase(who)
@@ -15139,10 +15160,12 @@ func _clear_visits(keep: String = "") -> void:
 
 
 func holding_turn(who: String) -> bool:
-	return who in _knocking or who in _mug_turns or who in _egg_turns or who in _core_turns or who in _frost_turns or who in _asterisk_turns or who in _display_turns or who in _grit_turns or who in _radio_turns or who in _rabbit_turns or who in _dew_turns or who in _pollen_turns or who in _bath_turns or who in _wash_turns or who in _stack_turns or who in _puff_turns
+	return who in _marble_turns or who in _knocking or who in _mug_turns or who in _egg_turns or who in _core_turns or who in _frost_turns or who in _asterisk_turns or who in _display_turns or who in _grit_turns or who in _radio_turns or who in _rabbit_turns or who in _dew_turns or who in _pollen_turns or who in _bath_turns or who in _wash_turns or who in _stack_turns or who in _puff_turns
 
 
 func cancel_turn(who: String) -> void:
+	if who in _marble_turns:
+		marble_cancel(_marble_turns[who].ticket, who)
 	if who in _bath_turns:
 		bath_cancel(_bath_turns[who].ticket, who)
 	if who in _knocking:
@@ -16263,6 +16286,18 @@ func mech_upgrade(target: String, upgrade_id: String, player_id: String = "") ->
 	if upgrade.get("target", "") != target or upgrade.is_empty():
 		return "Unknown upgrade for this equipment."
 	return MechRules.apply(self, upgrade, _player(player_id), false)
+
+
+func marble_start(slot: int, day: int, mode: int, player_id: String = "", page: int = 0) -> Dictionary:
+	return DripMarbles.start(self, _player(player_id), slot, day, mode, page)
+
+
+func marble_cancel(ticket: int, player_id: String = "") -> String:
+	return DripMarbles.cancel(self, _player(player_id), ticket)
+
+
+func marble_finish(ticket: int, picks: int, player_id: String = "") -> Dictionary:
+	return DripMarbles.finish(self, _player(player_id), ticket, picks)
 
 
 func mine_start(area_id: String, node_id: String, mode: int, player_id: String = "") -> Dictionary:
