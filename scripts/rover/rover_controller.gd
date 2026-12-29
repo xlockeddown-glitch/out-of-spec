@@ -25,6 +25,10 @@ signal dig_rejected(reason: String)
 signal fill_rejected(reason: String)
 ## The local player's rover ran empty, or they tried to drive an empty one.
 signal fuel_refused(reason: String)
+## The driver set off in a badly worn tractor; once per drive.
+signal service_due(text: String)
+
+const SERVICE_HINT := "The tractor is badly worn. Repair it at the fabrication bench in the dome."
 ## The steering glitch's warning or plain-text line for this screen; "" clears it.
 signal steer_glitch_changed(text: String)
 
@@ -199,6 +203,7 @@ var _glitch_text: String = ""
 var _hazard: bool = false
 var _hazard_wait: float = 0.0
 var _was_flat: bool = false
+var _service_hinted: bool = false
 const Digger := preload("res://scripts/rover/tractor_digger.gd")
 var _digger: Digger
 var _swing: UplinkCommand
@@ -241,7 +246,7 @@ func _ready() -> void:
 	GameState.loadouts_changed.connect(_on_loadouts_changed)
 	SaveGame.saving.connect(_park)
 	add_to_group(GameState.LIVE_ROVER_GROUP)
-	GameState.farm_loaded.connect(_unpark)
+	GameState.farm_loaded.connect(_on_farm_loaded)
 	GameState.farm_loaded.connect(_refresh_rack)
 	GameState.farm_loaded.connect(_refresh_badge)
 	GameState.workshop_changed.connect(_refresh_badge)
@@ -272,6 +277,11 @@ var keep_parked_on_exit: bool = false
 func _exit_tree() -> void:
 	if not keep_parked_on_exit:
 		_park()
+
+
+func _on_farm_loaded() -> void:
+	_service_hinted = false
+	_unpark()
 
 
 func _unpark() -> void:
@@ -416,6 +426,7 @@ func _physics_process(delta: float) -> void:
 	_step_digger(delta)
 	_update_line_of_sight(delta)
 	if not is_local_rover():
+		_service_hinted = false
 		CoopRovers.moves_here(rover_id, false)
 		if not _following:
 			_set_following(true)
@@ -450,6 +461,7 @@ func _physics_process(delta: float) -> void:
 	_deliver_uplink()
 	_refresh_loadout()
 	_step_glitch(delta, on_foot, moves)
+	_hint_service(on_foot, moves and throttle != 0.0)
 	if moves:
 		_drive(delta)
 		CoopRovers.moved(rover_id, global_transform, _speed_mps, has_line_of_sight)
@@ -457,6 +469,16 @@ func _physics_process(delta: float) -> void:
 	else:
 		_follow(delta)
 	_lie_on_ground(delta)
+
+
+## A drive ends when the driver gets out.
+func _hint_service(on_foot: bool, setting_off: bool) -> void:
+	if on_foot:
+		_service_hinted = false
+	elif setting_off and not _service_hinted and _zone == "" \
+			and MechRules.condition(GameState, MechRules.ROVER_TARGET, rover_id) < MechRules.WARN_AT:
+		_service_hinted = true
+		service_due.emit(SERVICE_HINT)
 
 
 # --- Public API -------------------------------------------------------------
@@ -473,6 +495,7 @@ func set_rover_id(new_id: String) -> void:
 	if new_id == "" or new_id == rover_id:
 		return
 	rover_id = new_id
+	_service_hinted = false
 	_loadouts_dirty = true
 	_apply_player_tint()
 	_show_place()
@@ -780,6 +803,9 @@ func ground_hazard(at: Vector2) -> bool:
 
 func _drive(delta: float) -> void:
 	var top_speed: float = (max_speed_mps if _applied_throttle >= 0.0 else reverse_speed_mps) * _factors[&"speed"]
+	var worn := MechRules.condition(GameState, MechRules.ROVER_TARGET, rover_id) < MechRules.WARN_AT
+	if worn:
+		top_speed *= 0.9
 	# Slower wading [PLACEHOLDER].
 	var here := Vector2(global_position.x, global_position.z)
 	if Terrain.water_depth_m(here) > 0.0 or PitWater.is_wading(here) or AquiferDepth.wading_at(here):
@@ -796,6 +822,8 @@ func _drive(delta: float) -> void:
 		# Drift is an offset on the steering zero, so a hands-off rover curves.
 		var grip: float = lerpf(1.0, top_speed_steer, clampf(absf(_speed_mps) / max_speed_mps, 0.0, 1.0))
 		var steer_rad: float = deg_to_rad(_steer_now * grip * max_steer_deg * _factors[&"turn"] + steering_drift_deg)
+		if worn and _applied_steer == 0.0 and _steer_now == 0.0:
+			steer_rad += deg_to_rad(0.6) * sin(_uplink_clock * PI)
 		rotate_y(_speed_mps / wheelbase_m * tan(steer_rad) * delta)
 
 	var forward: Vector3 = -global_transform.basis.z

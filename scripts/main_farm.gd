@@ -489,6 +489,7 @@ func _ready() -> void:
 	_rover.till_rejected.connect(_on_till_rejected)
 	_rover.dig_rejected.connect(_on_dig_rejected)
 	_rover.fill_rejected.connect(_on_fill_rejected)
+	_rover.service_due.connect(_hud.push_log)
 	GameState.terrain_changed.connect(_show_dug)
 	GameState.terrain_changed.connect(_say_dug)
 	_dug_depth = _total_dug()

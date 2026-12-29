@@ -113,3 +113,128 @@ func test_steering_eases_toward_the_wheel_and_tightens_less_at_speed() -> String
 	if absf(turned - reduced) > 0.05 * reduced or turned >= full:
 		return _done(rover, "At top speed the lock must shrink: turned %.5f, expected %.5f (full lock %.5f)" % [turned, reduced, full])
 	return _done(rover, "")
+
+
+func test_only_the_driver_gets_the_service_hint_once_per_drive() -> String:
+	var rover := _rover()
+	rover.keep_parked_on_exit = true
+	var conditions: Dictionary = GameState.rover_condition
+	var out: Dictionary = CoopWalkers.out
+	var riding: Dictionary = CoopWalkers.riding
+	var blocked := RoverController.input_blocked
+	var peer := GameState.rover_id_for("player_2")
+	GameState.rover_condition = {GameState.ROVER: MechRules.WARN_AT - 1.0, peer: 0.0}
+	CoopWalkers.out = {}
+	CoopWalkers.riding = {}
+	RoverController.input_blocked = false
+	var heard: Array[String] = []
+	rover.service_due.connect(func(line: String) -> void: heard.append(line))
+	rover.set_rover_id(peer)
+	Input.action_press(&"rover_forward")
+	rover._physics_process(0.016)
+	rover.set_rover_id(GameState.ROVER)
+	CoopWalkers.riding[GameState.local_player_id] = peer
+	rover._physics_process(0.016)
+	var quiet := heard.is_empty()
+	CoopWalkers.riding.clear()
+	rover._physics_process(0.016)
+	var first := heard == [RoverController.SERVICE_HINT]
+	rover._physics_process(0.016)
+	CoopWalkers.out[GameState.local_player_id] = [0.0, 0.0, 0.0, 0.0, 0.0]
+	rover._physics_process(0.016)
+	var once := heard.size() == 1
+	CoopWalkers.out.clear()
+	rover._physics_process(0.016)
+	Input.action_release(&"rover_forward")
+	RoverController.input_blocked = blocked
+	CoopWalkers.riding = riding
+	CoopWalkers.out = out
+	GameState.rover_condition = conditions
+	if not quiet or not first or not once or heard != [RoverController.SERVICE_HINT, RoverController.SERVICE_HINT]:
+		return _done(rover, "Only the driver should hear the service hint once per drive: %s." % [heard])
+	return _done(rover, "")
+
+
+func test_service_hint_starts_over_on_a_new_rover_or_farm() -> String:
+	var rover := _rover()
+	rover.keep_parked_on_exit = true
+	var conditions: Dictionary = GameState.rover_condition
+	var heard: Array[String] = []
+	rover.service_due.connect(func(line: String) -> void: heard.append(line))
+	GameState.rover_condition = {rover.rover_id: MechRules.WARN_AT}
+	rover._hint_service(false, true)
+	GameState.rover_condition[rover.rover_id] = 0.0
+	rover._zone = GameState.TUNNELS_ZONE
+	rover._hint_service(false, true)
+	rover._zone = ""
+	rover._hint_service(false, false)
+	var quiet := heard.is_empty()
+	rover._hint_service(false, true)
+	rover._show_place()
+	rover._hint_service(false, true)
+	var same_drive := heard.size()
+	GameState.farm_loaded.emit()
+	rover.set_rover_id(GameState.ROVER)
+	rover._hint_service(false, true)
+	var reloaded := heard.size()
+	rover.set_rover_id(GameState.rover_id_for("player_2"))
+	rover.set_rover_id(GameState.ROVER)
+	rover._hint_service(false, true)
+	GameState.rover_condition = conditions
+	if not quiet or same_drive != 1:
+		return _done(rover, "Only setting off in a worn farm tractor should prompt for service.")
+	if reloaded != 2 or heard.size() != 3:
+		return _done(rover, "Loading the same rover id or switching rovers should start a new drive.")
+	return _done(rover, "")
+
+
+func test_guest_drives_a_worn_tractor_slower_with_a_gentle_hands_off_wobble() -> String:
+	var rover := _rover()
+	rover.steering = DriftingSensor.new()
+	rover.rover_id = GameState.rover_id_for("player_2")
+	rover.keep_parked_on_exit = true
+	var fuel: Dictionary = GameState.rover_fuel
+	GameState.rover_fuel = {}
+	var conditions: Dictionary = GameState.rover_condition
+	var guest: bool = FarmCommands.guest
+	FarmCommands.guest = true
+	GameState.rover_condition = {rover.rover_id: MechRules.WARN_AT}
+	rover._applied_throttle = 1.0
+	rover._uplink_clock = 0.5
+	rover._drive(1.0)
+	var normal := rover.speed_mps()
+	var straight := rover.rotation.y
+	GameState.rover_condition[rover.rover_id] = 0.0
+	rover._drive(0.1)
+	var worn := rover.speed_mps()
+	var first := rover.rotation.y
+	rover._uplink_clock = 1.5
+	rover._drive(0.1)
+	var back := rover.rotation.y
+	rover._applied_steer = 0.001
+	rover._drive(0.1)
+	var turned := rover.rotation.y
+	# The host follows the guest's reported speed and heading as they are.
+	FarmCommands.guest = false
+	var poses: Dictionary = CoopRovers._poses
+	var drivers: Dictionary = CoopRovers._drivers
+	var now := Time.get_ticks_msec()
+	CoopRovers._poses = {rover.rover_id: [[20.0, 0.0, 0.0, first, worn, true], now]}
+	CoopRovers._drivers = {rover.rover_id: ["player_2", now + 1000]}
+	rover._set_following(true)
+	rover._follow(0.1)
+	var matched := is_equal_approx(rover.speed_mps(), worn) and is_equal_approx(rover.rotation.y, first)
+	CoopRovers._poses = poses
+	CoopRovers._drivers = drivers
+	GameState.rover_fuel = fuel
+	GameState.rover_condition = conditions
+	FarmCommands.guest = guest
+	if not matched:
+		return _done(rover, "Following the guest changed the reported speed or turn.")
+	if not is_equal_approx(normal, rover.max_speed_mps) or not is_zero_approx(straight):
+		return _done(rover, "Driving changed at the service line.")
+	if worn < normal * 0.88 or worn >= normal:
+		return _done(rover, "A worn guest tractor should still drive just a little slower.")
+	if is_zero_approx(first) or absf(first) > deg_to_rad(0.5) or not is_zero_approx(back) or turned <= back:
+		return _done(rover, "The wobble should alternate gently and yield to even a small turn.")
+	return _done(rover, "")

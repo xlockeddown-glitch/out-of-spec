@@ -1728,15 +1728,14 @@ func pole_color(id: String, player_id: String = "") -> String:
 ## stays with the host until the reel) or { ok: false, reason }. The rod waits on this
 ## answer, then plays the minigame and calls fish_reel with how well it went.
 func fish_bite(spot_id: String, player_id: String = "") -> Dictionary:
-	var mode: int
+	# Older casts carry no setting. Never borrow the host's.
+	var mode: int = MinigameSettings.Mode.STANDARD
 	if ":" in spot_id:
 		var parts := spot_id.split(":")
 		if parts.size() != 2 or parts[1].length() != 1 or not parts[1].is_valid_int() or parts[1].to_int() not in MinigameSettings.Mode.values():
 			return {"ok": false, "reason": "Choose a game setting."}
 		spot_id = parts[0]
 		mode = parts[1].to_int()
-	else:
-		mode = MinigameSettings.mode()
 	if holding_turn(_player(player_id)):
 		return {"ok": false, "reason": "Free your hands first."}
 	var player: String = _player(player_id)
@@ -1762,6 +1761,7 @@ func fish_bite(spot_id: String, player_id: String = "") -> Dictionary:
 	if bool(bite.get("ok", false)):
 		if quick:
 			_angling[player].erase("quick")
+		bite["mode"] = mode
 		bite["t"] = now
 		if spot_id == Fishing.PUCKER_LAKE:
 			var at: Vector3 = standing_at(player)
@@ -1799,6 +1799,7 @@ func fish_reel(quality_pm: int, player_id: String = "") -> Dictionary:
 		return {"ok": false, "reason": "Nothing on the line."}
 	var elapsed: int = Time.get_ticks_msec() - int(bite.get("t", 0))
 	if quality_pm < 0 or quality_pm > 1000 or bite.get("style", "steady") not in FishingBar.STYLES \
+			or (bite.get("mode") == MinigameSettings.Mode.OFF and quality_pm not in [0, FishingBar.OFF_SCORE]) \
 			or elapsed < Fishing.MIN_REEL_MSEC or elapsed > FishingBar.deadline(bite) or not Fishing.at_spot(self, player, bite.spot):
 		fish_cancel(player)
 		return {"ok": false, "reason": "It got away."}
@@ -11301,7 +11302,7 @@ func add_rover_usage(meters: float, player_id: String = "", rover_id: String = "
 	# The Ice Caves' cold multiplies it the same way, for the driver, once the pack is past the threshold.
 	if zone_rover and rover_zone == IceDepth.ZONE:
 		heat *= IceDepth.drift_multiplier(cold_of(player_id if player_id != "" else local_player_id))
-	var filaments: float = terracotta_usage_multiplier() if zone_rover and rover_zone == TUNNELS_ZONE else 1.0
+	var filaments: float = terracotta_usage_multiplier() if count_driving and not zone_rover else 1.0
 	drain_rover_battery(rover_id, meters * SkillPaths.factor(self, "battery", player_id))
 	drain_rover_fuel(rover_id, meters * SkillPaths.factor(self, "fuel", player_id), player_id, meters * heat)
 	if count_driving:
@@ -17949,7 +17950,7 @@ func collect_enclosure_spool(species_id: String, player_id: String = "", by_robo
 	if species_id == TERRACOTTA_KNEE and not by_robot:
 		var who: String = _player(player_id)
 		_count_quest_action(local_player_id if who == MANAGER_ID else who, TERRACOTTA_COLLECT_COUNT)
-	# New trips are on foot. Only suggest parking if a rover is already in the tubes.
+	# Only older trips have a rover in the tubes.
 	if species_id == VentSpider.SPECIES and not pack_wrapped and not by_robot \
 			and rover_zone == TUNNELS_ZONE and not trip_on_foot and whole_spools_of(StringName(species_id)) > 0:
 		post_phone(VentSpider.WORDS["resin"])
@@ -18009,11 +18010,15 @@ func wrap_steering_filaments(player_id: String = "") -> String:
 		return "The steering encoder is already wrapped."
 	if not terracotta_wrap_open():
 		return "Collect filaments from Orin's tank first."
+	var who: String = _player(player_id)
+	if place_of(who) != ZonePresence.FARM or rover_is_away(rover_for(who)):
+		return "Wrap the encoder with your tractor on the farm."
+	if _filament_factor() >= 1.0:
+		return "The wrap would not slow steering drift."
 	var index: int = _find_whole_spool(StringName(TERRACOTTA_KNEE))
 	if index < 0:
 		return "The encoder needs one whole Terracotta Knee spool."
 	_take_spool_at(index)
-	var who: String = _player(player_id)
 	if who == MANAGER_ID:
 		who = local_player_id
 	_count_quest_action(who, TERRACOTTA_WRAP_COUNT)
@@ -18022,11 +18027,14 @@ func wrap_steering_filaments(player_id: String = "") -> String:
 	return ""
 
 
-## Usage multiplier on the zone rover in the Basalt Thermal Tunnels.
+## Steering drift while driving on the farm.
 func terracotta_usage_multiplier() -> float:
-	if not QuestEngine.is_done(self, TERRACOTTA_KNEE):
-		return 1.0
-	return clampf(DataManager.get_number(DRIFT_TABLE, "terracotta_filaments/usage_drift_multiplier", 1.0), 0.0, 1.0)
+	return _filament_factor() if QuestEngine.is_done(self, TERRACOTTA_KNEE) else 1.0
+
+
+func _filament_factor() -> float:
+	var factor := DataManager.get_number(DRIFT_TABLE, "terracotta_filaments/usage_drift_multiplier", 1.0)
+	return factor if factor >= 0.0 and factor < 1.0 else 1.0
 
 
 # --- Relay ----------------------------------------------------------------------

@@ -482,7 +482,7 @@ func tick_hazards(delta: float) -> void:
 	state.air_use_mult = MealBuffs.factor(MealBuffs.SUIT_AIR, GameState.local_player_id)
 	state.tick_air_at(delta, cell)
 	if vent_map != null and vent_map.visit(cell) and vent_map.visited.size() % WalkAreaXp.EXPLORE_CELLS == 0 \
-			and WalkAreaXp.host_explored(area.id, vent_map.visited.size(), GameClock.get_day_index()):
+			and not CoopSession.is_guest() and WalkAreaXp.host_explored(area.id, vent_map.visited.size(), GameClock.get_day_index()):
 		_xp_for("explored")
 	if not area.blast.is_empty():
 		_vents.phase(state.blast_phase())
@@ -1436,8 +1436,9 @@ func track_cell() -> void:
 	if level >= 0 and not level in _levels_seen:
 		_levels_seen.append(level)
 		_toast(str(area.levels[level]["name"]))
-		for what: String in WalkAreaXp.host_level(area.id, level, GameClock.get_day_index()):
-			_xp_for(what)
+		if not CoopSession.is_guest():
+			for what: String in WalkAreaXp.host_level(area.id, level, GameClock.get_day_index()):
+				_xp_for(what)
 	for plate: Dictionary in area.plates:
 		if plate["cell"] == cell:
 			_on_plate(str(plate["id"]))
@@ -1539,7 +1540,9 @@ func _xp_for_aid(object_id: String) -> void:
 		FarmCommands.request(&"use_walk_aid", [area.id, object_id])
 	else:
 		var aid := WalkAreaXp.aid(area, object_id)
-		if aid.pays != "refill" or WalkAreaXp.host_tank(area.id, aid.cell, GameClock.get_day_index()):
+		var day := GameClock.get_day_index()
+		var earned := WalkAreaXp.host_map(area.id, day) if aid.pays == "map" else WalkAreaXp.host_tank(area.id, aid.cell, day)
+		if earned:
 			_xp_for(aid.pays)
 
 
