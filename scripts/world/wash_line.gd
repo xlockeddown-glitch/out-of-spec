@@ -6,14 +6,14 @@ const WAIT := 180
 const LATER := "That load is gone."
 const NAMES := ["Enormous sock", "Quilted vest", "Patched tea towel", "Very Important Pajamas"]
 const Mode := MinigameSettings.Mode
-# Cell centers in Market Square, by East Post and Works Yard, then by Science Plaza with spares.
-# Few spots stay clear on every farm. The first of each of the first two rings does, so two lines
-# can always stand. The racks sit at an angle, so those two neighbors don't touch.
+# Cell centers by East Post, then Market Square, then East Post again.
+# Each was checked against the drawn farm: clear of rocks and in the camera's view on every test farm.
+# The first of each of the first two rings stands on all those farms, so two lines can always stand.
 # Check the routes and the lines on each day in test_wash_line.
 const POINTS := [
-	[Vector2(1, -31), Vector2(81, 37), Vector2(99, 37)],
-	[Vector2(3, -31), Vector2(-19, 101), Vector2(-27, 85), Vector2(-27, 91), Vector2(-27, 93)],
-	[Vector2(-27, -57), Vector2(-27, -55), Vector2(-1, -33), Vector2(-5, -37), Vector2(-7, -43), Vector2(-5, -49)]]
+	[Vector2(93, 35), Vector2(81, 37), Vector2(99, 37)],
+	[Vector2(-3, 81), Vector2(-15, 95)],
+	[Vector2(81, 23)]]
 
 static func place(farm: Node, slot: int, day: int) -> Vector2:
 	var ring: Array = POINTS[slot]
@@ -27,7 +27,7 @@ static func place(farm: Node, slot: int, day: int) -> Vector2:
 		var cell := Terrain.cell_at(at)
 		if cell not in paths or cell in ground.dressing or not OldShapes.open(farm, at):
 			continue
-		if not ground.is_free(at, 1.2, {}) or sites.any(func(p: Vector2) -> bool: return p.distance_to(at) < 4):
+		if _solid_near(ground, at) or sites.any(func(p: Vector2) -> bool: return p.distance_to(at) < 4):
 			continue
 		if not SurfaceScatter.cell_props(world, floori(at.x / SurfaceScatter.CELL_M), floori(at.y / SurfaceScatter.CELL_M)).is_empty():
 			continue
@@ -39,6 +39,19 @@ static func place(farm: Node, slot: int, day: int) -> Vector2:
 		if level:
 			return at
 	return Vector2.INF
+
+# These spots are picked by hand, so ground that is only kept empty will do. Solid things will not.
+static func _solid_near(ground: FarmBorders.Taken, at: Vector2) -> bool:
+	var bucket := Vector2i((at / 8.0).floor())
+	for i: int in ground.near.get(bucket, []):
+		if at.distance_to(ground.pieces[i]["at"]) < 1.2 + float(ground.pieces[i]["radius"]):
+			return true
+	for z: int in range(-1, 2):
+		for x: int in range(-1, 2):
+			for thing: Dictionary in ground.stands.get(bucket + Vector2i(x, z), []):
+				if ((at - thing["at"]).abs() - thing["half"] * 1.12).max(Vector2.ZERO).length() < 1.2:
+					return true
+	return ground.boxes.any(func(box: Rect2) -> bool: return at.distance_to(at.clamp(box.position, box.end)) < 1.7)
 
 static func deal(world: int, day: int, slot: int) -> Dictionary:
 	var seed_value := ZoneDepth.stream(world, "wash", slot, day)

@@ -191,6 +191,40 @@ func test_drawn_clearance_and_seating() -> String:
 	scene.free()
 	return problem
 
+# The stone ledges by the Works Yard are drawn pieces the placing checks know nothing about. No rack
+# may touch one, or have one between it and the camera, which looks from +x, +y, +z.
+func test_clear_of_the_drawn_ledges() -> String:
+	var farm: Node = preload("res://scenes/main_farm.tscn").instantiate()
+	var world: Node3D = farm.get_node("WorldView/WorldViewport/World")
+	RoadLandmarks.ledges(world)
+	var faces := PackedVector3Array()
+	for part: MeshInstance3D in world.get_node("YardLedges").find_children("*", "MeshInstance3D", true, false):
+		var pose: Transform3D = part.transform
+		var up := part.get_parent() as Node3D
+		while up:
+			pose = up.transform * pose
+			up = up.get_parent() as Node3D
+		faces.append_array(pose * part.mesh.get_faces())
+	farm.free()
+	if faces.is_empty():
+		return "No drawn ledges to check."
+	var toward := Vector3.ONE.normalized()
+	for ring: Array in WashLine.POINTS:
+		for at: Vector2 in ring:
+			var rack := Transform3D(Basis(Vector3.UP, PI / 4), ForageView._ground(at))
+			# The hampers, posts and laundry, with a little air round them.
+			var room := AABB(Vector3(-1.2, 0.05, -0.45), Vector3(2.4, 0.9, 0.9))
+			var back := rack.affine_inverse()
+			for i: int in range(0, faces.size(), 3):
+				var face := AABB(back * faces[i], Vector3.ZERO).expand(back * faces[i + 1]).expand(back * faces[i + 2])
+				if face.intersects(room):
+					return "A drawn ledge touches the line at %s." % at
+				for x: int in range(-5, 6):
+					for y: float in [0.25, 0.55, 0.8]:
+						if Geometry3D.ray_intersects_triangle(rack * Vector3(x * 0.2, y, 0), toward, faces[i], faces[i + 1], faces[i + 2]) != null:
+							return "A drawn ledge hides the line at %s." % at
+	return ""
+
 func test_deals() -> String:
 	var tiers := {}
 	for world: int in 40:
