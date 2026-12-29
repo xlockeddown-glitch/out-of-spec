@@ -516,8 +516,8 @@ func test_first_days_uses_this_players_dig_till_and_menu_keys() -> String:
 		for who: String in [GameState.HOST_PLAYER_ID, "player_2", GameState.HOST_PLAYER_ID]:
 			GameState.local_player_id = who
 			var sheet := _add(QuickStart.new()) as QuickStart
-			var first: String = "Fit the drive coupling first. Dig" if who == GameState.HOST_PLAYER_ID and GameState.tractor_locked() else "Dig ["
-			if sheet._lines[2].text != first + " [Insert]. Till, sow and harvest [Delete]." or not sheet._lines[5].text.begins_with("Open Home, choose PHONE: TURN PAGES"):
+			var first: String = "Fit the drive coupling first. " if who == GameState.HOST_PLAYER_ID and GameState.tractor_locked() else ""
+			if sheet._lines[2].text != first + "Dig [Insert] with a shovel or digger. From the seat, till, sow and harvest [Delete]. The cistern waters." or not sheet._lines[5].text.begins_with("Open Home, choose PHONE: TURN PAGES"):
 				issue = "Wrong guide for %s: %s" % [who, sheet._lines[2].text]
 			sheet.free()
 			if who == "player_2":
