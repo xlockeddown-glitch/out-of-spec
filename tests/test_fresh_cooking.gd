@@ -309,6 +309,31 @@ func test_reservations_and_forgeries() -> String:
 
 const Pages: GDScript = preload("res://tests/test_planboard_kestrel_ui.gd")
 
+signal meal_ready
+
+
+func test_closing_before_the_eat_answer_keeps_the_meal() -> String:
+	return await Pages.new()._with_state(func() -> String:
+		var saved: Callable = FarmCommands.remote
+		var buffs: Dictionary = MealBuffs._active
+		MealBuffs._active = {}
+		FarmCommands.guest = true
+		FarmCommands.remote = func(_action: StringName, _args: Array) -> Variant:
+			await meal_ready
+			return ""
+		var page := CookingUI.new()
+		GameState.get_tree().root.add_child(page)
+		page.open()
+		page._eat(DISH)
+		page.hide()
+		var early: bool = not MealBuffs._active.is_empty()
+		meal_ready.emit()
+		var fed: bool = MealBuffs.remaining(GameState.local_player_id, MealBuffs.STAMINA) > 0
+		page.free()
+		MealBuffs._active = buffs
+		FarmCommands.remote = saved
+		return "" if fed and not early else "The meal must take effect when the host answers, even after Close.")
+
 
 func test_kitchen_screen() -> String:
 	return await Pages.new()._with_state(_screen)

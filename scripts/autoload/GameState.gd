@@ -21259,8 +21259,11 @@ func _start_turn(slot: int, day: int, mode: int, who: String, page: int, egg: bo
 	if slot in done.get(who, []):
 		return {"ok": false, "reason": "You helped here already."}
 	var at: Vector2 = places.place(self, slot, day)
-	if not at.is_finite() or not OldShapes.near(self, who, at) or who in _walkers().driving or who in _walkers().rolling:
+	if not at.is_finite() or not OldShapes.near(self, who, at) or who in _walkers().driving:
 		return {"ok": false, "reason": "Walk a little closer."}
+	# The press steps the rider off even if it overtook the walking pose.
+	if who in _walkers().rolling:
+		_walkers().step_off(who)
 	var now := Time.get_ticks_msec()
 	var deadline := now + (EggRoll.WAIT if egg else MugCall.WAIT) * 1000 + maxi(CoopSession.answer_timeout_ms, 0) + 2000
 	if who in turns:
@@ -21384,8 +21387,10 @@ func knock_start(slot: int, day: int, mode: int, player_id: String = "", page: i
 	if slot in done.get(who, []):
 		return {"ok": false, "reason": "You opened this one already."}
 	var at := KnockStones.place(self, slot, day)
-	if not at.is_finite() or not OldShapes.near(self, who, at) or who in _walkers().driving or who in _walkers().rolling:
+	if not at.is_finite() or not OldShapes.near(self, who, at) or who in _walkers().driving:
 		return {"ok": false, "reason": "Walk a little closer."}
+	if who in _walkers().rolling:
+		_walkers().step_off(who)
 	var now := Time.get_ticks_msec()
 	var deadline := now + KnockBar.WAIT * 1000 + maxi(CoopSession.answer_timeout_ms, 0) + 2000
 	if who in _knocking:
@@ -21569,7 +21574,7 @@ func prune_forage() -> void:
 		var play: Dictionary = _foraging[who]
 		if place_of(who) != ZonePresence.FARM or not _walkers().is_out_on_farm(who) \
 				or ClaimCase.foot_of(self, who).distance_to(play.at) > Forage.REACH_M \
-				or Time.get_ticks_msec() - play.started > ForageBar.deadline(play.style, play.mode):
+				or Time.get_ticks_msec() - play.started > ForageBar.deadline(play.style, play.mode, who != HOST_PLAYER_ID):
 			forage_cancel(who)
 
 
@@ -21610,7 +21615,7 @@ func forage_finish(ticket: int, quality: int, player_id: String = "") -> Diction
 	forage_cancel(who)
 	if quality < 0 or quality > 1000 or not ForageBar.BEATS.has(play.style) or play.mode not in MinigameSettings.Mode.values() \
 			or (play.mode == MinigameSettings.Mode.OFF and quality != MiningBar.OFF_SCORE) \
-			or not ForageBar.in_time(play.style, Time.get_ticks_msec() - play.started, play.mode):
+			or not ForageBar.in_time(play.style, Time.get_ticks_msec() - play.started, play.mode, who != HOST_PLAYER_ID):
 		return over
 	var good: String = Forage.good(play.id.get_slice("_", 0))
 	var why: String = _forage_problem(play.id, play.day, who)
@@ -23800,8 +23805,11 @@ func tame_finish(quality: int, player_id: String = "") -> Dictionary:
 		return {"ok": false, "reason": "That turn is over."}
 	var age: int = Time.get_ticks_msec() - play.started
 	var quick: bool = play.mode == MinigameSettings.Mode.OFF or play.style == "pat"
-	if quality < 0 or quality > 1000 or (quick and quality != MiningBar.OFF_SCORE) or age < TamingBar.duration_ms(play.style, play.mode) - 100:
+	if quality < 0 or quality > 1000 or (quick and quality != MiningBar.OFF_SCORE):
 		return {"ok": false, "reason": "That score or time doesn't fit."}
+	var remaining: int = TamingBar.duration_ms(play.style, play.mode) - age
+	if remaining > 100:
+		return {"ok": false, "reason": "Give it a moment.", "wait_ms": remaining}
 	_taming.erase(who)
 	var species: String = play.species
 	var great: bool = quality >= 850

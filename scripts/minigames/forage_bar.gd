@@ -61,8 +61,13 @@ static func length_ms(style: String, mode: int) -> int:
 	return 0 if mode == MinigameSettings.Mode.OFF else roundi(1000 * seconds / MinigameSettings.speed_factor(mode))
 
 
-static func deadline(style: String, mode: int) -> int:
-	return 3000 if mode == MinigameSettings.Mode.OFF else length_ms(style, mode) + pause_ms(style, mode) + 2000
+static func deadline(style: String, mode: int, guest: bool = false) -> int:
+	return 3000 if mode == MinigameSettings.Mode.OFF else length_ms(style, mode) + _allowance(style, mode, guest) + 2000
+
+
+## The host starts the clock before the guest gets the ticket.
+static func _allowance(style: String, mode: int, guest: bool) -> int:
+	return pause_ms(style, mode) + (maxi(CoopSession.answer_timeout_ms, 0) if guest and mode != MinigameSettings.Mode.OFF else 0)
 
 
 static func pause_ms(style: String, mode: int) -> int:
@@ -70,8 +75,8 @@ static func pause_ms(style: String, mode: int) -> int:
 
 
 ## Host: whether a round of `ms` is as long as its beats, the odd find's pauses on top.
-static func in_time(style: String, ms: int, mode: int) -> bool:
-	var paused: int = clampi(ms - length_ms(style, mode), 0, pause_ms(style, mode))
+static func in_time(style: String, ms: int, mode: int, guest: bool = false) -> bool:
+	var paused: int = clampi(ms - length_ms(style, mode), 0, _allowance(style, mode, guest))
 	return MiningBar.beats_in_time(BEATS.get(style, []), ms - paused, mode)
 
 

@@ -546,6 +546,28 @@ func test_a_stalled_host_is_no_answer_not_a_refusal_for_a_sale() -> String:
 	return _finish("")
 
 
+func test_a_late_trade_replaces_the_timeout_on_the_counter() -> String:
+	var host := _host()
+	var guest := _guest(host)
+	var farm: GameStateScript = host.commands.state
+	var who: String = guest.commands.state.local_player_id
+	farm._set_place(who, ZonePresence.DOME, 0)
+	farm.add_skill_xp(who, "trading", farm.xp_for_level(6))
+	farm.credits = 100
+	farm.stone = 0
+	var page := TraderUI.new()
+	GameState.get_tree().root.add_child(page)
+	page.show()
+	guest.late_answer.connect(CoopSession.late_answer.emit)
+	guest.answer_timeout_ms = -1
+	page._request(guest.commands.request.bind(&"trade_buy", ["buy_stone", 1]))
+	guest.poll()
+	var waited := page._result.text == FarmCommands.MAYBE_DONE_TEXT
+	var told := _until(func() -> bool: return page._result.text == "Done.")
+	page.free()
+	return _finish("" if waited and told and farm.stone == 1 else "The buyer should see the late sale after one press.")
+
+
 ## The answer takes longer than the friend waits, and the friend presses the same again.
 func test_the_same_press_again_before_its_answer_is_done_once() -> String:
 	var host: Node = _host()

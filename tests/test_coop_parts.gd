@@ -9,6 +9,22 @@ var _syncs: Array[Node] = []
 var _events: Array = []
 
 
+class RejectedSend extends "res://scripts/autoload/CoopSession.gd":
+	var requests := 0
+	var reject_first := false
+
+	func _send(to: int, message: Array) -> bool:
+		if message[0] == FARM_WANTED:
+			requests += 1
+			if reject_first and requests == 1:
+				return false
+		return super(to, message)
+
+
+func _new_session() -> Node:
+	return RejectedSend.new()
+
+
 # --- One farm, two guests: one takes whole farms, the other parts -------------------
 
 ## What `farm` emits, in order, with what the signals carry.
@@ -360,6 +376,28 @@ func test_a_lost_part_brings_the_whole_farm() -> String:
 		if not _until(func() -> bool: return guest.commands.state.credits == 556) or _came(guest, "farm").size() != 1:
 			return "Parts must go on after it"
 		return _same(host, guest) if _events.is_empty() else "Got %s" % [_events])
+
+
+func test_a_rejected_whole_farm_request_is_retried_until_the_farm_arrives() -> String:
+	return _play_together(func(host: Node, guest: Node, host_sync: Node, guest_sync: Node) -> String:
+		guest.reject_first = true
+		host.commands.state.credits = 555
+		host_sync._sent["player_2"].number += 1
+		host_sync.send_farm()
+		if not _until(func() -> bool: return guest.requests == 1):
+			return "The gap did not trigger a request."
+		var now := Time.get_ticks_msec()
+		guest_sync.tick(now)
+		if guest.requests != 1:
+			return "The guest asked again at once."
+		guest_sync.tick(now + 10000)
+		if not _until(func() -> bool: return not host_sync._sent["player_2"].has("marks")):
+			return "The guest never asked again."
+		host_sync.send_farm()
+		if not _until(func() -> bool: return guest.commands.state.credits == 555):
+			return "The missing farm never came."
+		guest_sync.tick(now + 20000)
+		return "" if guest.requests == 2 else "Requests continued after the whole farm arrived.")
 
 
 func test_a_part_twice_or_late_changes_nothing() -> String:

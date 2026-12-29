@@ -23,6 +23,7 @@ const HALF_Z: float = 8.0
 static var local_depth: int = 1
 
 var _day: int = 0
+var _hatch_timed_out: bool = false
 var _finds: Dictionary[String, Clickable] = {}
 var _cave: Node3D
 var _prestige_spider: Clickable
@@ -47,6 +48,11 @@ func _process(delta: float) -> void:
 	super(delta)
 	if _leaving:
 		return
+	if _hatch_timed_out and not _busy and FarmCommands.guest and GameState.place_of(GameState.local_player_id) == _moon():
+		var depth: int = GameState.depth_of(GameState.local_player_id)
+		if depth != local_depth:
+			_arrive_at_depth(depth)
+			return
 	if not _busy and _day != GameClock.get_day_index():
 		_build_depth()
 	if GameState.dose_of(GameState.local_player_id) > 0.0:
@@ -197,8 +203,15 @@ func _move(depth: int) -> void:
 	if not is_inside_tree() or _leaving:
 		return
 	if problem != "":
+		if problem == ZonePresence.NO_ANSWER:
+			_hatch_timed_out = true
 		_toast(problem)
 		return
+	_arrive_at_depth(depth)
+
+
+func _arrive_at_depth(depth: int) -> void:
+	_hatch_timed_out = false
 	if depth == 0:
 		_leaving = true
 		MoonHub.arrive_at_cave_hatch = true

@@ -200,6 +200,28 @@ func test_guest_two_lines_late_join_and_dropout() -> String:
 
 const World: GDScript = preload("res://tests/test_claim_world.gd")
 
+func test_a_timed_out_launch_sends_stop_when_the_picker_closes() -> String:
+	var before := FarmCommands.guest
+	var saved := FarmCommands.remote
+	var calls: Array[StringName] = []
+	FarmCommands.guest = true
+	FarmCommands.remote = func(action: StringName, _args: Array) -> Variant:
+		calls.append(action)
+		return null if action == &"start_kite" else ""
+	var page := preload("res://scripts/ui/kite_ui.gd").new()
+	var view := preload("res://scripts/world/kite_view.gd").new()
+	page.view = view
+	GameState.get_tree().root.add_child(page)
+	page._start("hen")
+	page.free()
+	view.rack.free()
+	view.ribbon.free()
+	view.free()
+	FarmCommands.remote = saved
+	FarmCommands.guest = before
+	return "" if calls == [&"start_kite", &"stop_kite"] else "Launch timeout sent %s." % [calls]
+
+
 func test_camera_inputs_prompt_priority_and_interruptions() -> String:
 	var world: World = World.new()
 	var save: Dictionary = world._saved()

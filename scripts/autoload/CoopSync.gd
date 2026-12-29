@@ -42,6 +42,7 @@ var _checked: int = 0
 var _number: int = 0
 ## Guest: a part is missing, and the whole farm has been asked for.
 var _waiting: bool = false
+var _ask_again_at: int = 0
 
 
 func _ready() -> void:
@@ -68,11 +69,13 @@ func _process(_delta: float) -> void:
 	tick(Time.get_ticks_msec())
 
 
-## Host: sends what is due.
+## Host: sends what is due. Guest: a request for the whole farm may have failed to send.
 func tick(now: int) -> void:
 	if not session.is_hosting():
 		_was_too_big = false
 		_sent.clear()
+		if _waiting and now >= _ask_again_at and session.is_guest():
+			_ask_for_the_farm(now)
 		return
 	if session.players.size() < 2:
 		return
@@ -261,6 +264,7 @@ func _take_part(bytes: PackedByteArray, number: int) -> String:
 
 
 ## Guest: until the whole farm comes, parts are left alone.
-func _ask_for_the_farm() -> void:
+func _ask_for_the_farm(now: int = Time.get_ticks_msec()) -> void:
 	_waiting = true
+	_ask_again_at = now + 3 * FARM_MS
 	session.want_farm()
