@@ -2,7 +2,7 @@ class_name DomeWallArt
 extends RefCounted
 ## Wall pieces face +Z. All the moving parts have their own cached mesh.
 
-const FACE := Vector3(90, 0, 0)
+const FACE := Vector3(90, 0, 0)  # Local Y is depth, Z is height.
 const DIAL := Vector3(0, 0.037, 0)
 const CREAM := Color("#ffe5b7")
 const PAPER := Color("#fff2d9")
@@ -62,7 +62,7 @@ static func _sheet(k: RoundKit, size: Vector2, tint: Color, lift: float) -> void
 
 static func _pin(k: RoundKit, y: float, tint: Color) -> void:
 	k.rod(Vector3(0, y, -0.024), Vector3(0, y, 0.014), 0.007, BARK)
-	k.ball(Vector3(0.044, 0.044, 0.032), tint, Vector3(0, y, 0.015), FACE, 10, RoundKit.GLASS)
+	k.ball(Vector3(0.044, 0.032, 0.044), tint, Vector3(0, y, 0.015), FACE, 10, RoundKit.GLASS)
 
 
 static func cork(k: RoundKit) -> void:
@@ -153,11 +153,12 @@ static func meter(k: RoundKit) -> void:
 		[ScopeTheme.GLASS_LINE, INK], DIAL, FACE, 24, RoundKit.GLASS)
 	for i: int in 13:
 		var mark := Vector3.UP.rotated(Vector3.BACK, (i - 6) * 0.36)
-		var center := DIAL + Vector3.BACK * 0.123
+		var center := DIAL + Vector3.BACK * 0.117
 		k.rod(center + mark * (0.082 if i % 3 == 0 else 0.096), center + mark * 0.113,
 			0.005, ScopeTheme.TEAL if i in [5, 6, 7] else CREAM, 5)
-	var pivot := DIAL + Vector3.BACK * 0.131
-	k.tube([pivot - Vector3(0.02, 0.016, 0), pivot + Vector3(0.085, 0.068, 0)], 0.011, ScopeTheme.AMBER, 6, 0.24)
+	# The glass falls away from the hub and the needle narrows toward its tip.
+	var pivot := DIAL + Vector3.BACK * 0.124
+	k.tube([pivot - Vector3(0.02, 0.016, 0), DIAL + Vector3(0.085, 0.068, 0.116)], 0.011, ScopeTheme.AMBER, 6, 0.24)
 	k.can(0.021, 0.018, 0.018, BRASS, pivot - Vector3.BACK * 0.007, FACE, 12)
 
 
@@ -184,7 +185,7 @@ static func tag(k: RoundKit) -> void:
 	k.skin(rows, [PLUM, ScopeTheme.RED, ScopeTheme.RED.darkened(0.1)], false, RoundKit.MATTE, false, true)
 	k.ring(0.012, 0.005, BRASS, Vector3.BACK * 0.003, FACE, 10)
 	k.rod(Vector3(0, -0.137, 0.005), Vector3(0, -0.055, 0.005), 0.009, PAPER)
-	k.ball(Vector3(0.023, 0.023, 0.013), PAPER, Vector3(0, -0.165, 0.005), FACE, 7)
+	k.ball(Vector3(0.023, 0.013, 0.023), PAPER, Vector3(0, -0.165, 0.005), FACE, 7)
 
 
 static func board(k: RoundKit) -> void:
@@ -361,7 +362,7 @@ static func _brochure(k: RoundKit) -> void:
 	for i: int in 3:
 		var at := Vector3(-0.042 + 0.041 * i, -0.027, 0.014)
 		k.square_box(Vector3(0.033, 0.025, 0.006), CEDAR, at)
-		k.ball(Vector3(0.035, 0.039, 0.01), SAGE if i != 1 else PLUM, at + Vector3.UP * 0.014, FACE, 7)
+		k.ball(Vector3(0.035, 0.01, 0.039), SAGE if i != 1 else PLUM, at + Vector3.UP * 0.014, FACE, 7)
 
 
 static func _card(k: RoundKit, hush: bool) -> void:

@@ -97,6 +97,37 @@ func _click(root: Node3D, part: Node3D, size: Vector3, at: Vector3, enabled: boo
 		and _relative(shape, root).is_equal_approx(Transform3D(Basis.IDENTITY, at)), "Hit box on %s" % part.name)
 
 
+## Measure the vertices in a small window seen from the front.
+func _detail(points: PackedVector3Array, at: Vector3, radius: float) -> AABB:
+	var box := AABB()
+	var found := false
+	for p: Vector3 in points:
+		if Vector2(p.x - at.x, p.y - at.y).length() <= radius:
+			box = box.expand(p) if found else AABB(p, Vector3.ZERO)
+			found = true
+	_need(found, "Missing detail at %s" % at)
+	return box
+
+
+func test_round_wall_details() -> String:
+	_bad.clear()
+	var kit := RoundKit.new()
+	DomeWallArt.form(kit)
+	var pin := _detail(kit._points[RoundKit.GLASS], Vector3.UP * 0.255, 0.024)
+	_need(pin.size.y > 0.039 and absf(pin.size.x - pin.size.y) < 0.003 and pin.size.z < 0.034, "Flattened pin head")
+	kit = RoundKit.new()
+	DomeWallArt.tag(kit)
+	var dot := _detail(kit.frame.inverse() * kit._points[RoundKit.MATTE], Vector3.DOWN * 0.165, 0.013)
+	_need(dot.size.y > 0.02 and dot.size.z < 0.015, "Misshapen tag dot")
+	kit = RoundKit.new()
+	DomeWallArt._brochure(kit)
+	var picture: PackedVector3Array = kit.frame.inverse() * kit._points[RoundKit.MATTE]
+	for i: int in 3:
+		var blob := _detail(picture, Vector3(-0.042 + 0.041 * i, -0.013, 0), 0.02)
+		_need(blob.size.y > 0.035 and blob.end.z < 0.021, "Picture %d should fit under the rim" % i)
+	return ", ".join(_bad)
+
+
 func test_form_and_ink() -> String:
 	_bad.clear()
 	var saved: Dictionary = GameState.credential_state
@@ -114,6 +145,27 @@ func test_form_and_ink() -> String:
 	GameState.credential_state = saved
 	board.free()
 	again.free()
+	return ", ".join(_bad)
+
+
+func _on_glass(kit: RoundKit, glass: TriangleMesh, at: Vector3, radius: float, part: String) -> void:
+	var box := _detail(kit._points[RoundKit.MATTE], at, radius)
+	var hit := glass.intersect_ray(at + Vector3.BACK, Vector3.FORWARD)
+	_need(not hit.is_empty() and box.position.z <= hit.position.z and box.end.z > hit.position.z, "Check glass contact at " + part)
+
+
+func test_meter_details_touch_glass() -> String:
+	_bad.clear()
+	var kit := RoundKit.new()
+	DomeWallArt.meter(kit)
+	var glass := TriangleMesh.new()
+	glass.create_from_faces(kit._points[RoundKit.GLASS])
+	var dial := DomeWallArt.DIAL
+	_on_glass(kit, glass, dial + Vector3.RIGHT * 0.001, 0.023, "hub")
+	_on_glass(kit, glass, dial + Vector3(0.085, 0.068, 0), 0.004, "needle tip")
+	for i: int in 13:
+		var mark := Vector3.UP.rotated(Vector3.BACK, (i - 6) * 0.36)
+		_on_glass(kit, glass, dial + mark * 0.113, 0.006, "tick %d" % i)
 	return ", ".join(_bad)
 
 
@@ -216,6 +268,32 @@ func test_twelve_frames_and_both_plaques() -> String:
 	return ", ".join(_bad)
 
 
+## A bare box, even with rounded edges, lies on one side of each face's plane.
+## A rim, handle or raised detail leaves vertices on both sides of some face.
+func _has_relief(points: PackedVector3Array) -> bool:
+	for i: int in range(0, points.size(), 3):
+		var plane := Plane(points[i], points[i + 1], points[i + 2])
+		var low := 0.0
+		var high := 0.0
+		for p: Vector3 in points:
+			var distance := plane.distance_to(p)
+			low = minf(low, distance)
+			high = maxf(high, distance)
+			if low < -0.002 and high > 0.002:
+				return true
+	return false
+
+
+## Both loops rise above the knot. Even a rounded box has a level or higher middle.
+func _parcel_bow(points: PackedVector3Array) -> void:
+	var parcel := TriangleMesh.new()
+	parcel.create_from_faces(points)
+	var knot := parcel.intersect_ray(Vector3(0.001, 1, 0.001), Vector3.DOWN)
+	for side: int in [-1, 1]:
+		var bow := parcel.intersect_ray(Vector3(side * 0.032, 1, 0.001), Vector3.DOWN)
+		_need(not knot.is_empty() and not bow.is_empty() and bow.position.y > knot.position.y + 0.015, "Missing bow loop %d" % side)
+
+
 func test_keepsakes_and_full_shelf() -> String:
 	_bad.clear()
 	var shelf := KeepsakeShelf.new()
@@ -243,7 +321,9 @@ func test_keepsakes_and_full_shelf() -> String:
 		var hull := _outline(points)
 		_need(not outlines.has(hull), "Repeated keepsake outline: " + id)
 		outlines.append(hull)
-		_need(hull.size() > 5, "Bare block: " + id)
+		_need(hull.size() > 5 and _has_relief(points), "Bare block: " + id)
+		if id == "unknown":
+			_parcel_bow(points)
 		var bottom := INF
 		for p: Vector2 in hull:
 			bottom = minf(bottom, p.y)
