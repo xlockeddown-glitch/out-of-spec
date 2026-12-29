@@ -257,6 +257,31 @@ func test_sweep_rim_and_lift() -> String:
 	bar.step(1.5, Vector2.ZERO, false)
 	return "" if bar.picture.size() == 6 and bar.level and bar.puffs == 0 and bar.result() == 1000 and bar.finished else "Rare lift missed."
 
+func test_games_off_hides_the_hold_on_mastered_sand() -> String:
+	var world := preload("res://tests/test_claim_world.gd").new()
+	var saved := world._saved()
+	var mode := MinigameSettings.mode()
+	GameState.local_player_id = ME
+	CoopWalkers.in_area.clear()
+	GameState.old_shapes = {}
+	GameState.give_skill_xp("archaeology", GameState.xp_for_level(40), ME)
+	var view := OldShapesView.new()
+	GameState.get_tree().root.add_child(view)
+	MinigameSettings.set_mode(MinigameSettings.Mode.STANDARD)
+	var problem := "No mastered patch."
+	for slot: int in view.left:
+		CoopWalkers.stand(ME, ForageView._ground(view.left[slot]))
+		if view.target().get("mastered", false):
+			MinigameSettings.set_mode(MinigameSettings.Mode.OFF)
+			var prompt := view.target()
+			problem = "Games off still offered a hold." if prompt.mastered or "hold" in prompt.verb else ""
+			break
+	view.free()
+	MinigameSettings.set_mode(mode)
+	world._put_back(saved)
+	return problem
+
+
 func test_patch_bed_and_reload() -> String:
 	var saved := GameState.old_shapes
 	var reduced := GameSettings.reduced_effects()
@@ -395,6 +420,18 @@ func test_joining_sees_the_brush() -> String:
 		end.commands.walkers.pick_shown.connect(func(id: String, room: String, deposit: String, phase: String, mode: int) -> void: seen.append([id, room, deposit, phase, mode]))
 		end.join(LOCAL, _host_end.port())
 		_both(func() -> bool: return sync.has_farm() and not seen.is_empty())
+		var walkers: Node = end.commands.walkers
+		walkers.out.erase(ME)
+		walkers._show_find(ME, "shape", "0", "brush", MinigameSettings.Mode.RELAXED)
+		walkers.tick(Time.get_ticks_msec())
+		if ME not in walkers.gathering:
+			return "The brush vanished before the walker arrived."
+		walkers.stand(ME, ForageView._ground(OldShapes.sites(384, day)[0]))
+		walkers.tick(Time.get_ticks_msec())
+		walkers.out.erase(ME)
+		walkers.tick(Time.get_ticks_msec())
+		if ME in walkers.gathering:
+			return "The brush stayed after the walker left."
 		return "" if seen == [[ME, "shape", "0", "brush", MinigameSettings.Mode.RELAXED]] else "Saw %s." % [seen])
 
 func test_page_input() -> String:

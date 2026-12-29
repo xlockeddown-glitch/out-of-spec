@@ -34,6 +34,9 @@ static func at_home() -> Array[String]:
 	var out: Array[String] = []
 	for player: String in players:
 		var id: String = GameState.active_pet(player)
+		var moment: PetMoment = CoopWalkers.pet_poses.get(player)
+		if moment and moment.species == id and GameState.place_of(player) == ZonePresence.DOME:
+			continue
 		if id != "" and not Pets.species(id).is_empty() and not PetFollower.is_out(player):
 			out.append(id)
 	return out

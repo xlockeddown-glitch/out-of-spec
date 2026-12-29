@@ -1472,7 +1472,10 @@ func tick(now: int) -> void:
 			step_off(who)
 	for who: String in gathering.keys():
 		var pose: Dictionary = gathering[who]
-		if not is_out_on_farm(who) or is_riding(who) or Time.get_ticks_msec() - pose.start > pose.ms:
+		if is_out_on_farm(who):
+			pose.seen = true
+		var known: bool = not _is_guest() or who == farm.local_player_id or pose.has("seen")
+		if (known and not is_out_on_farm(who)) or is_riding(who) or Time.get_ticks_msec() - pose.start > pose.ms:
 			gathering.erase(who)
 			if pose.has("next") and is_out_on_farm(who) and not is_riding(who):
 				pose.next.start = Time.get_ticks_msec()

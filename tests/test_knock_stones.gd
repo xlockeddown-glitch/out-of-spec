@@ -1,5 +1,7 @@
 extends "res://tests/coop_farm.gd"
 
+signal finish_answer(reply: Dictionary)
+
 const ME := GameState.HOST_PLAYER_ID
 # Batch 70, day seven. Normal and early finds with homes, sand, nails and all three scatters.
 const BEFORE := {
@@ -95,7 +97,7 @@ func _turns(farm: GameStateScript, _finds: Array[Dictionary]) -> String:
 	var earliest: int = farm._knocking[ME].from
 	if a != farm.knock_start(0, 3, 3) or earliest != farm._knocking[ME].from or farm.knock_start(1, 3, 0).ok:
 		return "Two tickets."
-	if farm.knock_finish(a.ticket, KnockBar.picks(a.seams)).ok or not walkers.hands_busy(ME):
+	if farm.knock_finish(a.ticket, KnockBar.picks(a.seams)).get("wait_ms", 0) <= 0 or not walkers.hands_busy(ME):
 		return "Early finish."
 	farm.knock_cancel(a.ticket)
 	var b := farm.knock_start(0, 3, 0)
@@ -149,6 +151,46 @@ class Lossy extends "res://scripts/autoload/CoopSession.gd":
 
 func _new_session() -> Node:
 	return Lossy.new()
+
+func test_first_opening_with_full_stores_leaves_the_item() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var who: String = guest.commands.state.local_player_id
+		var at := KnockStones.place(farm, 0, 7)
+		for id: String in [ME, who]:
+			_walk(id, at)
+		farm.stone = StonePieces.MAX_STONE
+		farm.crystal_ore = WalkAreaState.COUNT_MAX
+		var first := farm.knock_start(0, 7, MinigameSettings.Mode.OFF)
+		if not first.ok or not farm.knock_finish(first.ticket, 0).full:
+			return "Expected full stores."
+		var second := farm.knock_start(0, 7, MinigameSettings.Mode.OFF, who)
+		if not second.ok:
+			return "A friend could not open the stone."
+		var good: String = farm._knocking[who].good
+		farm.stone -= 1
+		farm.crystal_ore -= 1
+		var stock := TradeRules.stock(farm, good)
+		var answer := farm.knock_finish(second.ticket, 0, who)
+		if not answer.ok or answer.shared or answer.full or TradeRules.stock(farm, good) != stock + 1:
+			return "The second opener did not store the unclaimed find."
+		return "")
+
+
+func test_old_book_counts_open_stones_as_stored() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var who: String = guest.commands.state.local_player_id
+		farm.knock_stones = {"day": 7, "done": {ME: [0]}}
+		_walk(who, KnockStones.place(farm, 0, 7))
+		var turn := farm.knock_start(0, 7, MinigameSettings.Mode.OFF, who)
+		if not turn.ok or turn.full:
+			return "Expected a second opener with room in the stores."
+		var good: String = farm._knocking[who].good
+		var stock := TradeRules.stock(farm, good)
+		var answer := farm.knock_finish(turn.ticket, 0, who)
+		if not answer.ok or not answer.shared or TradeRules.stock(farm, good) != stock:
+			return "An opening from an old book paid twice."
+		return "")
+
 
 func test_friends() -> String:
 	return _play(_friends)
@@ -223,13 +265,16 @@ func test_save() -> String:
 	var data := GameState.farm_to_dict()
 	if GameState.farm_from_dict(data) != "" or GameState.knock_stones != book:
 		return "Lost openings."
+	data.knock_stones = {"day": day, "done": {ME: [0, 1]}, "stored": 1}
+	if GameState.farm_from_dict(data) != "" or GameState.farm_to_dict().knock_stones != data.knock_stones:
+		return "Lost which stone reached the stores."
 	var many := {}
 	for i: int in GameState.MAX_KNOWN_GUESTS + 2:
 		many[str(i)] = [0]
 	if KnockStones.valid({"day": day, "done": many}, many.keys()):
 		return "Too many players."
 	for bad: Variant in [null, [], 0, {"day": -1, "done": {}}, {"day": 0.0, "done": {}}, {"day": 1, "done": [], "extra": 0},
-			{"day": 0, "done": {}, "extra": 1}, {"day": day, "done": []}, {"day": day, "done": {"nobody": [1]}},
+			{"day": 0, "done": {}, "extra": 1}, {"day": day, "done": {}, "stored": 16}, {"day": day, "done": []}, {"day": day, "done": {"nobody": [1]}},
 			{"day": day, "done": {ME: 1}}, {"day": day, "done": {ME: [0.0]}}, {"day": day, "done": {ME: [-1]}},
 			{"day": day, "done": {ME: [4]}}, {"day": day, "done": {ME: [1, 1]}}]:
 		data.knock_stones = bad
@@ -266,11 +311,17 @@ func test_panel() -> String:
 		if action == &"knock_start":
 			return {"ok": true, "ticket": 77, "seams": KnockBar.seams(384, 7, 0, 25, args[2]), "mode": args[2], "item": host.item, "full": true}
 		host.sent.append(args)
-		return null if host.lost else {"ok": true}
+		if host.sent.size() == 2:
+			return await finish_answer
+		if host.get("early", false):
+			host.early = false
+			return {"ok": false, "reason": "Give the wedge a moment.", "wait_ms": 500}
+		return null if host.lost else {"ok": true, "shared": false, "full": false}
 	var problem := ""
 	for mode: int in [1, 2, 3, 0]:
 		MinigameSettings.set_mode(mode)
 		GameSettings.set_reduced_effects(mode == 0)
+		host.early = mode == 2
 		host.item = 7 if mode == 1 else 9
 		var page := KnockUI.new()
 		root.add_child(page)
@@ -335,9 +386,19 @@ func _buttons(page: KnockUI, mode: int, host: Dictionary) -> String:
 		if not page._lost or page._picks != KnockBar.picks(page._rows):
 			return "Lost work."
 		host.lost = false
-		page._wedge.pressed.emit()
-		if host.sent[-2] != host.sent[-1]:
+		GameState.knock_stones = {"day": 7, "done": {ME: [0]}}
+		page._process(0.1)
+		GameState.knock_stones = {}
+		GameClock.elapsed_days += 1
+		page._process(0.1)
+		finish_answer.emit({"ok": true, "shared": true, "full": false})
+		GameClock.elapsed_days -= 1
+		if page._closed or "The stores already have this one." not in page._hint.text or "full" in page._hint.text:
+			return "Morning lost the host's shared prize."
+		if host.sent.size() != 2 or host.sent[-2] != host.sent[-1]:
 			return "Retried another ticket."
+	if mode == 2 and (not page._waiting or page._wedge.visible):
+		return "A quick wedge asked for another try."
 	page._process(0.6)
 	if page._end < 0 or page._sound.playing or page._wedge.visible != (mode in [2, 3]):
 		return "Missing prize, sound or motion setting."

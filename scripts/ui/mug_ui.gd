@@ -16,6 +16,7 @@ var _chosen := 0
 var _heard: Array[int] = []
 var _rest := true
 var _lost := false
+var _retry_in := 0.0
 var _age := 0.0
 var _thanks := false
 var _axes: Dictionary[int, int] = {}
@@ -133,9 +134,15 @@ func _request() -> void:
 	_cancel_args = [_ticket if _ticket else _page_id]
 	var reply: Variant = await FarmCommands.request(&"mug_finish" if _ticket else &"mug_start",
 		[_ticket, _picks] if _ticket else [_slot, _day, _mode, _page_id])
-	_waiting = false
 	if _closed:
 		return
+	if _ticket and reply is Dictionary and reply.get("wait_ms", 0) > 0:
+		_retry_in = reply.wait_ms / 1000.0
+		_hint.text = reply.reason
+		_give.hide()
+		_back.grab_focus()
+		return
+	_waiting = false
 	_lost = not reply is Dictionary or reply.get("reason") in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT]
 	if _lost or not reply.ok:
 		_hint.text = ("No reply yet. They may have the mug." if _ticket else "No reply yet.") if _lost else reply.reason
@@ -200,7 +207,7 @@ func _next() -> void:
 	for key: Button in _keys:
 		key.queue_redraw()
 	_title.text = NpcFigure.NAMES[_caller.caller]
-	if _row.calls.size() > 1:
+	if _row.calls.size() > 1 and _mode != MinigameSettings.Mode.OFF:
 		_title.text += "   %d of 2" % (_step + 1)
 	_portrait.show_person(_caller.caller, _title.text)
 	_say(_caller.high if _level >= MugCall.SHARED and _mode != MinigameSettings.Mode.SHARP else _caller.opening)
@@ -359,6 +366,10 @@ func _process(delta: float) -> void:
 		return
 	_rest = _rest and Pads.is_anything_down()
 	_age += delta
+	if _retry_in > 0:
+		_retry_in -= delta
+		if _retry_in <= 0:
+			_request()
 	var who := GameState.local_player_id
 	if _lost and _ticket and _day == GameState.mug_trays.get("day") and _slot in GameState.mug_trays.done.get(who, []):
 		_thank()

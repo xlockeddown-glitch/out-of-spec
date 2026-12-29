@@ -142,17 +142,22 @@ func refresh() -> void:
 	if day != _placed_day:
 		_placed_day = day
 		placed.fill(Vector2.INF)
+	var dug: Dictionary = row.get("sites", {}).get(day, {})
 	for i: int in nails.size():
 		var nail := nails[i]
 		var found: bool = str(i) in ids
 		# A found nail stays where it was dug: covering its spot later hides it rather than moving it.
 		if not found:
 			placed[i] = Vector2.INF
+		elif dug.has(i):
+			placed[i] = dug[i]
 		elif not placed[i].is_finite():
 			placed[i] = sites[i]
 		nail.visible = found and sites[i].is_finite() and sites[i] == placed[i]
+		if found and dug.has(i):
+			nail.visible = not GameState.forage_covered(placed[i]) and Terrain.cell_at(placed[i]) not in GameState.dug
 		if nail.visible:
-			nail.position = ForageView._ground(sites[i])
+			nail.position = ForageView._ground(placed[i])
 			var index: int = row.total - ids.length() + ids.find(str(i))
 			nail.get_child(0).text = str(SurveyNails.number(GameState.world_seed, index))
 	# While a farm is being put in, its clock and seed can signal before its rows are here.
@@ -182,7 +187,7 @@ func target() -> Dictionary:
 	if at.distance_to(SurveyNails.POST) <= 2.8:
 		return {"nails": -1, "verb": "Hang up the finder" if held else "Take the finder",
 			"at": ForageView._ground(SurveyNails.POST) + Vector3.UP * 1.6, "action": &"interact"}
-	if held and nearest >= 0 and day == GameClock.get_day_index():
+	if held and nearest >= 0 and day == GameClock.get_day_index() and at.distance_to(sites[nearest]) <= SurveyNails.REACH:
 		return {"nails": nearest, "verb": DIG, "at": ForageView._ground(sites[nearest]) + Vector3.UP * 2.2, "action": &"interact"}
 	return {}
 
@@ -200,8 +205,6 @@ func use() -> void:
 			hook.hide()
 			sample_in = 0
 			message.emit(SurveyNails.DONE if ids.length() == 3 else "The first surveyors lost their paper. Five lamps mark a brass nail.")
-		return
-	if ClaimCase.foot_of(GameState, who).distance_to(sites[nearest]) > SurveyNails.REACH:
 		return
 	var slot: int = nearest
 	var dug: int = day

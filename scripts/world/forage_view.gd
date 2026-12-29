@@ -3,13 +3,17 @@ extends Node3D
 
 signal list_found
 
+const STAR_OFFSET := Vector3.UP * 1.45
+
 var caption: Label
 var day: int = -1
 var left: Array[Dictionary] = []
 var _spots: Array[Dictionary] = []
 var _groups: Dictionary[String, MultiMesh] = {}
 var _last_at: Vector2 = Vector2.INF
+var _nearby: Array[Dictionary] = []
 var _target: Dictionary = {}
+var _games_off := false
 var _dew: int = -1
 var _asking: bool = false
 var _loads: int = 0
@@ -81,6 +85,7 @@ func refresh() -> void:
 		day = GameClock.get_day_index()
 		_spots = Forage.current(GameState.world_seed).finds.duplicate(true)
 	_last_at = Vector2.INF
+	_nearby.clear()
 	_target = {}
 	left.clear()
 	for hint: MeshInstance3D in _hints.values():
@@ -102,6 +107,8 @@ func refresh() -> void:
 		if ForageBar.lucky(GameState.world_seed, day, find.id, _dew > day):
 			if not _hints.has(find.id):
 				_hints[find.id] = _shimmer(find.at)
+			else:
+				_hints[find.id].position = _ground(find.at) + STAR_OFFSET
 			_hints[find.id].show()
 		# Both flowers share one drawing. The salty one has pink petals.
 		var shape: String = spec.get("shape", find.kind)
@@ -126,7 +133,7 @@ func _shimmer(at: Vector2) -> MeshInstance3D:
 			for angle: int in [0, 90]:
 				kit.box(Vector3(0.2, 0.6, 0.2), Color("#ffb840"), center, Vector3(0, 0, angle))
 			kit.box(Vector3.ONE * 0.3, Color("#fff4b8"), center, Vector3(0, 0, 45)))
-	hint.position = _ground(at) + Vector3.UP * 1.45
+	hint.position = _ground(at) + STAR_OFFSET
 	if not GameSettings.reduced_effects():
 		var pulse: Tween = hint.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
 		pulse.tween_property(hint, "scale", Vector3.ONE * 0.64, 1.1)
@@ -143,26 +150,47 @@ func mark_finds(signs: PickupGlint, foot: Vector2, chosen: Dictionary) -> void:
 
 func target() -> Dictionary:
 	var at: Vector2 = ClaimCase.foot_of(GameState, GameState.local_player_id)
-	if at == _last_at:
-		return _target
-	_last_at = at
-	_target = {}
+	if at != _last_at:
+		_last_at = at
+		_target = {}
+		_nearby.clear()
+		for find: Dictionary in left:
+			if at.distance_squared_to(find.at) <= Forage.REACH_M * Forage.REACH_M:
+				_nearby.append(find)
+	# A friend can fill or empty a stack while we stand still.
+	var chosen: Dictionary = {}
+	var full: Dictionary = {}
 	var nearest: float = Forage.REACH_M
-	for find: Dictionary in left:
+	for find: Dictionary in _nearby:
 		var away: float = at.distance_to(find.at)
-		if away <= nearest:
+		if away > nearest:
+			continue
+		if TradeRules.room_problem(GameState, Forage.good(find.kind), Forage.KINDS[find.kind].count) == "":
 			nearest = away
-			_target = {"at": _ground(find.at), "action": &"interact", "forage": find, "day": day,
-				"verb": "%s %s" % [{"print": "Follow", "heap": "Search"}.get(find.kind, "Pick up"), Forage.KINDS[find.kind].name.to_lower()]}
-	if not _target.is_empty():
-		var id: String = _target.forage.id
+			chosen = find
+		elif chosen.is_empty() and (full.is_empty() or away < at.distance_to(full.at)):
+			full = find
+	var no_room := chosen.is_empty() and not full.is_empty()
+	if no_room:
+		chosen = full
+	var off := not chosen.is_empty() and MinigameSettings.mode() == MinigameSettings.Mode.OFF
+	if chosen == _target.get("forage", {}) and off == _games_off and no_room == _target.has("no_room"):
+		return _target
+	_games_off = off
+	_target = {}
+	if not chosen.is_empty():
+		_target = {"at": _ground(chosen.at), "action": &"interact", "forage": chosen, "day": day,
+			"verb": "%s %s" % [{"print": "Follow", "heap": "Search"}.get(chosen.kind, "Pick up"), Forage.KINDS[chosen.kind].name.to_lower()]}
+		if no_room:
+			_target.no_room = true
+		var id: String = chosen.id
 		var level: int = GameState.skill_level("scavenging", GameState.local_player_id)
 		var style: String = ForageBar.choose(GameState.world_seed, day, id, level, false, Forage.early_dew())
 		if style == "lucky":
-			_target.verb = "Something odd here: quick game"
+			_target.verb = "Pick up the odd find" if off else "Something odd here: quick game"
 		elif style != "pick":
 			_target.verb = ForageUI.NAMES[style]
-		elif MinigameSettings.mode() != MinigameSettings.Mode.OFF and ForageBar.choose(GameState.world_seed, day, id, level, true, Forage.early_dew()) != "pick":
+		elif not off and ForageBar.choose(GameState.world_seed, day, id, level, true, Forage.early_dew()) != "pick":
 			_target.mastered = true
 			_target.verb += " (hold to play)"
 		_target.style = style

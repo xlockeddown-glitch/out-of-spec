@@ -2048,6 +2048,9 @@ func _update_elevator_people(delta: float) -> void:
 	var here: Array[String] = ElevatorTalk.present(GameState.elevator_state, area.id)
 	for id: String in _elevator_people.keys():
 		if id not in here:
+			var talk := get_tree().get_first_node_in_group(ConversationUI.GROUP) as ConversationUI
+			if talk and talk.npc_id == id:
+				talk.close()
 			_elevator.remove_person(id)
 			for click: Clickable in _elevator_people[id]:
 				click.free()

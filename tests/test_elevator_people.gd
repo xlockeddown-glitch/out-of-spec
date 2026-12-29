@@ -459,6 +459,24 @@ func test_merritt_comes_out_while_you_stand_there() -> String:
 	)
 
 
+func test_merritt_leaves_the_upstairs_talk_at_ten() -> String:
+	return await _rooms._in_room("elevator_top", "top", func(scene: WalkAreaScene) -> String:
+		GameState.elevator_state.tea_day = 6
+		await _walk_to(scene, ElevatorTalk.talk_spot(ElevatorTalk.TOP_PLACE))
+		var before := RoverController.input_blocked
+		FarmCommands.guest = true
+		FarmCommands.remote = func(_action: StringName, _args: Array) -> String: return ""
+		scene._talk_in_elevator("merritt")
+		var tree := scene.get_tree()
+		var opened := tree.has_group(ConversationUI.GROUP)
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 10.1)
+		await _rooms._world._frames(3)
+		FarmCommands.guest = false
+		if not opened or tree.has_group(ConversationUI.GROUP) or RoverController.input_blocked != before:
+			return "Merritt left the window but the talk or its input lock stayed."
+		return "")
+
+
 func test_the_penhallows_at_their_desk() -> String:
 	for visit: int in 2:
 		var why: String = await _rooms._in_room(HOTEL, "running", _check_hotel)

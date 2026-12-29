@@ -367,6 +367,16 @@ func test_world_weigh_prompt_and_scale_prop() -> String:
 		elif t_weigh.get("kind", "") != "weigh" or t_weigh.get("verb", "") != "Weigh hen":
 			problem = "Expected 'Weigh hen' target, got %s." % [t_weigh]
 
+	if problem == "":
+		var hen: Node3D = wa._groups.dome_hen.animals[0].node
+		hen.position = hen_spot + Vector3.RIGHT * 12
+		if wa.weigh_target(hen.position).get("group_id") != "dome_hen":
+			problem = "A wandering hen could not be weighed."
+		wa._sleep(true)
+		if not wa.weigh_target(hen.position).is_empty():
+			problem = "A hidden hen left a weigh prompt."
+		wa._sleep(false)
+
 	# Quest done -> weighing still allowed (designer's decision), so the V path keeps a target.
 	if problem == "":
 		GameState.quest_state[GameState.WILDLIFE_SURVEY_QUEST]["done"] = 3

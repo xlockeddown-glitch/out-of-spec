@@ -40,6 +40,7 @@ var _real: Button
 var _back: Button
 var _compact: bool
 var _retry := false
+var _retry_in := 0.0
 
 func _init() -> void:
 	_cancel = &"egg_cancel"
@@ -161,9 +162,14 @@ func _request() -> void:
 	_cancel_args = [_ticket if _ticket else _page_id]
 	var reply: Variant = await FarmCommands.request(&"egg_finish" if _ticket else &"egg_start",
 		[_ticket, _picks] if _ticket else [_slot, _day, _mode, _page_id])
-	_waiting = false
 	if _closed or not _pending:
+		_waiting = false
 		return
+	if _ticket and reply is Dictionary and reply.get("wait_ms", 0) > 0:
+		_retry_in = reply.wait_ms / 1000.0
+		_hint.text = reply.reason
+		return
+	_waiting = false
 	_lost = not reply is Dictionary or reply.get("reason") in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT]
 	if _lost or not reply.ok:
 		_hint.text = ("No reply yet. The egg may be in." if _ticket else "No reply yet.") if _lost else reply.reason
@@ -373,6 +379,10 @@ func _process(delta: float) -> void:
 	var timed_out := _age >= EggRoll.WAIT and _pending and not (_waiting and _ticket)
 	if timed_out or _day != GameClock.get_day_index() or not OldShapes.near(GameState, who, _at):
 		close(EggRoll.LATER if _pending else "")
+	elif _pending and _retry_in > 0:
+		_retry_in -= delta
+		if _retry_in <= 0:
+			_request()
 	elif _rolling != "":
 		_time += delta
 		var fraction := minf(1, _time / (1.85 if _rolling == "real" else 1.5))

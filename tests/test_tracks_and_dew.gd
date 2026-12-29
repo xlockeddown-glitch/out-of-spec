@@ -202,6 +202,24 @@ func _window(farm: GameStateScript, _finds: Array[Dictionary], view: ForageView)
 	return ""
 
 
+func test_lifting_a_pearl_across_dawn() -> String:
+	return Ground.new()._with_farm(func(farm: GameStateScript, _finds: Array[Dictionary]) -> String:
+		farm.give_skill_xp("scavenging", farm.xp_for_level(8), HOST)
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 5.99)
+		var pearl := ZoneDepth.find_in(Forage.current(farm.world_seed), "dew_0")
+		Ground.new()._stand(farm, pearl.at)
+		var turn := farm.forage_start(pearl.id, 3, MinigameSettings.Mode.RELAXED, true, HOST)
+		if not turn.ok:
+			return "Could not start the lift."
+		GameClock.elapsed_days = 3.0
+		farm._foraging[HOST].started -= ForageBar.length_ms(turn.style, MinigameSettings.Mode.RELAXED)
+		if not farm.forage_finish(turn.ticket, 700, HOST).ok or farm.forage_taken_today() != [pearl.id]:
+			return "Dawn lost the pearl in hand."
+		if farm.take_forage("dew_1", 3, HOST) != "The ground has changed.":
+			return "A stale pickup started after dawn."
+		return "")
+
+
 func test_one_morning_across_the_turn() -> String:
 	return Ground.new()._with_farm(func(farm: GameStateScript, finds: Array[Dictionary]) -> String:
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 6.0)

@@ -22,8 +22,8 @@ var _wedge: Button
 var _sound := AudioStreamPlayer.new()
 var _rest := true
 var _lost := false
-var _shared := false
-var _full := false
+var _retry_in := 0.0
+var _checked_opening := false
 var _age := 0.0
 var _end := -1.0
 var _effect := 0.0
@@ -139,9 +139,15 @@ func _request() -> void:
 	_hint.text = "Still checking..."
 	var reply: Variant = await FarmCommands.request(&"knock_start" if starting else &"knock_finish",
 		[_slot, _day, _mode, _page_id] if starting else [_ticket, _picks])
-	_waiting = false
 	if _closed:
 		return
+	if _ticket and reply is Dictionary and reply.get("wait_ms", 0) > 0:
+		_retry_in = reply.wait_ms / 1000.0
+		_hint.text = reply.reason
+		_wedge.hide()
+		_back.grab_focus()
+		return
+	_waiting = false
 	_wedge.show()
 	if not reply is Dictionary or reply.get("reason") in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT]:
 		_lost = true
@@ -166,16 +172,13 @@ func _request() -> void:
 			_wedge.text = "Try again"
 			_wedge.grab_focus()
 	elif starting:
-		var done: Dictionary = KnockStones.today(GameState.knock_stones, _day).get("done", {})
-		_shared = done.values().any(func(slots: Array) -> bool: return _slot in slots)
 		_ticket = reply.ticket
 		_cancel_args = [_ticket]
 		_rows.assign(reply.seams)
 		_item = reply.item
 		_mode = reply.mode
 		_next()
-		_full = reply.full
-		if _full:
+		if reply.full:
 			_hint.text = FULL
 	else:
 		_open(reply)
@@ -298,12 +301,18 @@ func _process(delta: float) -> void:
 		return
 	_rest = _rest and Pads.is_anything_down()
 	_age += delta
+	if _retry_in > 0:
+		_retry_in -= delta
+		if _retry_in <= 0:
+			_request()
 	if _age >= KnockBar.WAIT:
 		close("The stone will wait." if _end < 0 else "")
 		return
 	var who := GameState.local_player_id
-	if _lost and _ticket and _day == GameState.knock_stones.get("day") and _slot in GameState.knock_stones.done.get(who, []):
-		_open({"shared": _shared, "full": _full})
+	if _lost and not _checked_opening and _ticket and _day == GameState.knock_stones.get("day") and _slot in GameState.knock_stones.done.get(who, []):
+		# The farm confirms the opening. Replay its ticket once for the host's receipt.
+		_checked_opening = true
+		_request()
 	if _end >= 0:
 		var before := _end
 		_end += delta
@@ -316,6 +325,8 @@ func _process(delta: float) -> void:
 			_picture.reveal(3)
 			_wedge.hide()
 			_back.grab_focus()
+	elif _checked_opening and _waiting:
+		return
 	elif _day != GameClock.get_day_index() or not OldShapes.near(GameState, who, _at):
 		close("The stone will wait.")
 	elif _effect > 0:
