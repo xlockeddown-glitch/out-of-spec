@@ -668,14 +668,16 @@ func _eat(dish_id: String) -> void:
 		return
 	_busy = true
 	var serial: int = _serial
+	var eater: String = _pid()
 	_waiting = FarmCommands.guest
 	var answer: Variant = await FarmCommands.request(&"eat_dish", [dish_id])
+	if str(answer) == "":
+		MealBuffs.apply_dish(eater, dish_id)
 	if serial != _serial:
 		return
 	_waiting = false
 	_busy = false
 	if str(answer) == "":
-		MealBuffs.apply_dish(_pid(), dish_id)
 		_note.text = "You eat the %s." % Cooking.dish_name(dish_id)
 	else:
 		_note.text = str(answer)

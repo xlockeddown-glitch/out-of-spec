@@ -183,6 +183,32 @@ func test_buying_takes_the_price_on_the_host_and_the_buff_is_the_buyers_own() ->
 	)
 
 
+func test_a_coffee_paid_after_timeout_still_boosts_the_buyer_once() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var who: String = guest.commands.state.local_player_id
+		_park(farm, [who])
+		farm.credits = CoffeeOrders.iced_price() + 3
+		var peer: Node = guest.commands.walkers
+		peer._on_told(farm.walkers_node.out)
+		peer.coffee_order_visit = peer.coffee_visit
+		var saved := MealBuffs._active
+		MealBuffs._active = {}
+		guest.answer_timeout_ms = -1
+		var got := _request(guest, &"coffee_buy")
+		var number: int = guest._last_number
+		guest.poll()
+		var waited := got == [FarmCommands.MAYBE_DONE_TEXT] and MealBuffs._active.is_empty()
+		var paid := _both(func() -> bool: return MealBuffs.remaining(who, MealBuffs.MOVE_SPEED) > 0)
+		var alone := MealBuffs.remaining(HOST_ID, MealBuffs.MOVE_SPEED) == 0
+		peer.coffee_ready(who)
+		var sipping := _both(func() -> bool: return farm.walkers_node.sips_started(who) >= 0)
+		MealBuffs.clear()
+		guest._guest_read(var_to_bytes([SessionScript.ANSWER, number, ""]))
+		var once := MealBuffs._active.is_empty()
+		MealBuffs._active = saved
+		return "" if waited and paid and alone and sipping and once and farm.credits == 3 else "The late sale should give just the buyer one boost.")
+
+
 func test_a_closed_truck_answers_a_guest_with_a_line() -> String:
 	return _play(func(farm: GameStateScript, guest: Node) -> String:
 		var gid: String = (guest.commands.state as GameStateScript).local_player_id

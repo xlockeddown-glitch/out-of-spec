@@ -211,6 +211,7 @@ var _paid_at: Dictionary[String, int] = {}
 var _awaits_word: bool = false
 ## Goes up when this player's own visit to the truck ends, so a late answer pours nothing.
 var coffee_visit: int = 0
+var coffee_order_visit: int = -1
 
 ## Only tests set others.
 var session: Node
@@ -284,6 +285,7 @@ func start(with_session: Node, with_farm: Node, with_rovers: Node) -> void:
 		session.lost.connect(_clear_cups)
 	if session.has_signal(&"late_answer"):
 		session.late_answer.connect(_on_loan_answer)
+		session.late_answer.connect(_on_coffee_answer)
 		session._farm_commands().answered.connect(_on_loan_answer)
 		session.session_closed.connect(_clear_loans)
 	if session.has_signal(&"crew_told"):
@@ -585,6 +587,13 @@ func fishing_pose(who: String, phase: String, water: Vector3 = Vector3.ZERO) -> 
 	_show_line(who, phase, water)
 	if session != null and session.has_method(&"tell_line"):
 		session.tell_line(who, phase, water)
+
+
+## The counter may have closed by the time the host confirms payment.
+func _on_coffee_answer(action: StringName, _args: Array, answer: Variant) -> void:
+	if action == &"coffee_buy" and _is_guest() and CoffeeTruckUI.sold(answer, farm.local_player_id):
+		if coffee_order_visit == coffee_visit:
+			coffee_paid(farm.local_player_id)
 
 
 func _clear_cups() -> void:

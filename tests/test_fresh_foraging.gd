@@ -246,6 +246,35 @@ func _changes(farm: GameStateScript, today: Array[Dictionary]) -> String:
 	return "" if not _open(farm, "dew_0").ok else "Paid twice for a pearl."
 
 
+func test_a_guests_round_includes_the_trip_for_the_ticket_and_score() -> String:
+	return Ground.new()._with_farm(func(farm: GameStateScript, _today: Array[Dictionary]) -> String:
+		var who := "player_2"
+		var id := _stone(false)
+		var find := ZoneDepth.find_in(Forage.current(farm.world_seed), id)
+		farm.walkers_node.stand(who, Vector3(find.at.x, 0, find.at.y))
+		var start := farm.forage_start(id, GameClock.get_day_index(), 0, true, who)
+		if not start.ok:
+			return str(start)
+		farm._foraging[who].started -= ForageBar.length_ms(start.style, 0) + 3500
+		farm.prune_forage()
+		if not farm.forage_finish(start.ticket, 900, who).ok or farm.forage_finish(start.ticket, 900, who).ok:
+			return "A delayed guest score should pay once."
+		return "")
+
+
+func test_a_gather_press_can_overtake_the_scooter_dismount() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var who: String = guest.commands.state.local_player_id
+		var day := GameClock.get_day_index()
+		_walk(who, KnockStones.place(farm, 0, day))
+		farm.walkers_node.rolling[who] = FirstWheels.SCOOTER
+		var reply: Variant = _ask(guest, &"knock_start", [0, day, MinigameSettings.Mode.OFF])
+		farm.prune_shapes()
+		if not reply is Dictionary or not reply.get("ok", false) or who in farm.walkers_node.rolling or who not in farm._knocking:
+			return "The first press should step off and start the turn: %s" % [reply]
+		return "")
+
+
 func test_live_guest_holds_until_leaving() -> String:
 	return _play(_together)
 

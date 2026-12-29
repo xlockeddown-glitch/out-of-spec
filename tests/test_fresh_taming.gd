@@ -62,6 +62,21 @@ func test_reservation_retry_and_refund() -> String:
 		return "")
 
 
+func test_first_cue_reaches_the_host_late() -> String:
+	return _case(func(farm: Farm) -> String:
+		if not farm.tame_start("hen", "tame", 0).ok or farm.tame_step() != "":
+			return "Could not start the hen round."
+		var turn: Dictionary = farm._taming[ME]
+		turn.started -= TamingBar.duration_ms("hen", 0) - 600
+		var early := farm.tame_finish(900)
+		if early.ok or early.get("wait_ms", 0) <= 100 or early.wait_ms > 600 or farm.tame_finish(1001).has("wait_ms"):
+			return "Only a valid early score should get the time left: %s" % [early]
+		turn.started -= early.wait_ms
+		if not farm.tame_finish(900).ok or farm.credits != 498 or farm.owned_pets().get("hen") != "taming" or farm.tame_finish(900).ok:
+			return "The same turn should finish once for one fee."
+		return "")
+
+
 func test_clock_place_and_dawn() -> String:
 	return _case(func(farm: Farm) -> String:
 		if farm.tame_finish(900).ok or not farm.tame_start("hen", "tame", 0).ok or farm.tame_step() != "" or farm.tame_finish(900).ok:
@@ -558,6 +573,26 @@ func test_cues_fit_and_follow_the_window() -> String:
 		root.size = size
 		root.content_scale_factor = scale
 		return why)
+
+
+func test_the_page_retries_the_same_score_without_canceling() -> String:
+	return await Pages.new()._with_state(func() -> String:
+		var saved: Callable = FarmCommands.remote
+		var calls: Array = []
+		FarmCommands.guest = true
+		FarmCommands.remote = func(action: StringName, args: Array) -> Variant:
+			calls.append([action, args])
+			if action == &"tame_cancel":
+				return ""
+			return {"ok": false, "wait_ms": 1} if calls.size() == 1 else {"ok": true, "words": "Home!"}
+		var page := TamingUI.new()
+		GameState.get_tree().root.add_child(page)
+		page._pending = true
+		await page._finish(900)
+		var words := page._hint.text
+		page.close()
+		FarmCommands.remote = saved
+		return "" if words == "Home!" and calls == [[&"tame_finish", [900]], [&"tame_finish", [900]]] else "Bad retry: %s" % [calls])
 
 
 ## Off sends its score only once the first step is answered.

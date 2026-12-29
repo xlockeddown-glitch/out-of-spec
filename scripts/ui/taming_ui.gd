@@ -156,6 +156,14 @@ func _finish(score: int) -> void:
 	_hint.text = "Checking in..."
 	_waiting = FarmCommands.guest
 	var reply: Dictionary = await FarmCommands.request(&"tame_finish", [score])
+	# The first cue may have taken longer to reach the host than the score did.
+	if not _closed and reply.get("wait_ms") is int and reply.wait_ms > 0:
+		_waiting = false
+		await get_tree().create_timer(reply.wait_ms / 1000.0).timeout
+		if _closed:
+			return
+		_waiting = FarmCommands.guest
+		reply = await FarmCommands.request(&"tame_finish", [score])
 	if _accepted(reply, false):
 		_pending = false
 		_show_result(str(reply.get("words", LOST)), false)

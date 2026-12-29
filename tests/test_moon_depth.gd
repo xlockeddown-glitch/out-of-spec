@@ -391,6 +391,50 @@ func test_the_dose_folds_once_per_depth_change_with_exact_numbers() -> String:
 	)
 
 
+func test_a_hatch_timeout_follows_the_depth_in_the_hosts_next_clock() -> String:
+	return await preload("res://tests/test_planboard_kestrel_ui.gd").new()._with_state(func() -> String:
+		var root := GameState.get_tree().root
+		var picking := root.physics_object_picking
+		var saved := FarmCommands.remote
+		var depth := MoonCave.local_depth
+		var arrival := MoonHub.arrive_at_cave_hatch
+		var paths: Array[String] = []
+		var change := func(path: String) -> void: paths.append(path)
+		var who := GameState.local_player_id
+		GameState.player_places[who] = [MOON, 0]
+		FarmCommands.guest = true
+		FarmCommands.remote = func(_action: StringName, _args: Array) -> Variant: return null
+		var hub := MoonHub.new()
+		hub.change_scene = change
+		root.add_child(hub)
+		hub.walker.position = hub._spots()["Hatch"]
+		hub._on_hatch()
+		hub._process(0.0)
+		var waited := paths.is_empty()
+		FarmSync._follow_places({"places": {who: [MOON, 1]}}, GameState)
+		hub._process(0.0)
+		hub.free()
+		var entered := paths == [MoonCave.SCENE_PATH] and MoonCave.local_depth == 1
+		MoonCave.local_depth = 1
+		var cave := MoonCave.new()
+		cave.change_scene = change
+		root.add_child(cave)
+		var followed := true
+		for target: int in [2, 1, 0]:
+			cave.walker.position = MoonDepth.HATCH_DOWN_AT if target == 2 else MoonDepth.HATCH_UP_AT
+			cave._move(target)
+			FarmSync._follow_places({"places": {who: [MOON, target]}}, GameState)
+			cave._process(0.0)
+			if target > 0 and MoonCave.local_depth != target:
+				followed = false
+		cave.free()
+		MoonCave.local_depth = depth
+		MoonHub.arrive_at_cave_hatch = arrival
+		FarmCommands.remote = saved
+		root.physics_object_picking = picking
+		return "" if waited and entered and followed and paths == [MoonCave.SCENE_PATH, SceneSwitcher.MOON_HUB_SCENE] else "Lost hatch: %s" % [paths])
+
+
 func test_the_hatches_go_one_depth_at_a_time_and_stay_inside_the_depths() -> String:
 	return _with_moon(func(farm: GameStateScript, commands: Node) -> String:
 		var step: String = Shuttle.text("moon_depth_step")
