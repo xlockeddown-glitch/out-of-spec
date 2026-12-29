@@ -4615,9 +4615,13 @@ func _camp_night(player_id: String, count_key: String, paid: bool, forced: bool 
 	if not paid:
 		camp_supplies -= 1
 		_campers[player_id] = true
+	var counters: Array[String] = []
 	if counted:
-		var done: Dictionary = (action_counts.get_or_add(player_id, {}) as Dictionary).get_or_add(count_key, { "count": 0, "xp": 0 })
-		done["count"] = int(done["count"]) + 1
+		counters.append(count_key)
+		if count_key == Camp.EXPEDITION_NIGHT_COUNT and shuttle_trips.get(player_id, {}).get("moon") != Shuttle.DEIMOS:
+			counters.append("haul_night")
+		for counter: String in counters:
+			_count_quest_action(player_id, counter)
 	camps_changed.emit()
 	if forced:
 		return ""
@@ -4626,8 +4630,8 @@ func _camp_night(player_id: String, count_key: String, paid: bool, forced: bool 
 		if not paid:
 			camp_supplies += 1  # the night did not happen
 			_campers.erase(player_id)
-		if counted:
-			var undone: Dictionary = (action_counts[player_id] as Dictionary)[count_key]
+		for counter: String in counters:
+			var undone: Dictionary = (action_counts[player_id] as Dictionary)[counter]
 			undone["count"] = int(undone["count"]) - 1
 		camps_changed.emit()
 	return refused
@@ -7134,6 +7138,10 @@ func quest_point_total(player_id: String = "") -> int:
 
 ## How many times `player_id` ("" = the local player) earned XP from a source.
 func action_count(source_id: String, player_id: String = "") -> int:
+	# Keep the total for all moon camps. Old saves have no haul tally, so their
+	# survey base and any nights already shown still use the original count.
+	if source_id == "deimos_night":
+		return action_count(Camp.EXPEDITION_NIGHT_COUNT, player_id) - action_count("haul_night", player_id)
 	return int(_action(source_id, player_id).get("count", 0))
 
 
@@ -8715,7 +8723,7 @@ func _fly_party(party: Array[String], moon: String, ends_at: float, expedition: 
 			var counts: Dictionary = action_counts.get_or_add(flyer, {}) as Dictionary
 			var reached: Dictionary = counts.get_or_add(REACHED_PREFIX + moon, { "count": 0, "xp": 0 })
 			reached["count"] = int(reached["count"]) + 1
-			if expedition:
+			if expedition and moon == Shuttle.DEIMOS:
 				var booked: Dictionary = counts.get_or_add(EXPEDITION_BOOKED, { "count": 0, "xp": 0 })
 				booked["count"] = int(booked["count"]) + 1
 		_in_transit.erase(flyer)
@@ -10765,6 +10773,9 @@ func _award_distance_xp(source: String, meters: float, player_id: String, remain
 	remaining[who] = total - whole * per_m
 	if whole > 0:
 		_award_xp(source, who, float(whole))
+		# A walker can leave before another command updates the counts that travel.
+		if source == "walk_on_foot":
+			update_quests([who], false)
 
 
 ## Driving wears the shared steering encoder, tire gauge and fuel gauge,

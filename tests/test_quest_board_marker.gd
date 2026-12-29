@@ -117,6 +117,25 @@ func test_marker_hides_after_quests_ui_closes_and_returns_on_new_quest() -> Stri
 	return "" if after_second else "Marker should show again when another unseen quest arrives."
 
 
+func test_reading_the_farm_board_points_to_unseen_quests() -> String:
+	var snap: Dictionary = _snapshot()
+	_clean_seen()
+	var helper := preload("res://tests/test_quest_guide.gd").new()
+	var problem: String = await helper._on_farm(func(farm: Node, _guide: QuestGuide) -> String:
+		GameState.quest_state["warmly_dispatch"] = _open_entry()
+		GameState.quests_changed.emit()
+		helper._stand(Vector2(NoticeBoard.FARM_POSITION.x, NoticeBoard.FARM_POSITION.z))
+		await farm._read_notice_board()
+		var marker := farm.find_child("QuestBoardMarker", true, false) as QuestBoardMarker
+		var prompt: String = PlayerText.glue("Open Quests [%s]" % Controls.prompt(&"open_quests"))
+		if marker == null or not marker.visible:
+			return "Reading notices must leave unseen quests marked NEW."
+		var lines: PackedStringArray = farm._hud._log_lines
+		return "" if "\n".join(lines).contains(prompt) else "The board should say how to see new jobs: %s" % [lines])
+	_restore(snap)
+	return problem
+
+
 func test_marker_uses_scope_theme_colours_only() -> String:
 	var marker := QuestBoardMarker.new()
 	_root().add_child(marker)

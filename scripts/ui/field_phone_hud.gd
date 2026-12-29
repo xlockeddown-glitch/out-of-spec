@@ -1059,10 +1059,12 @@ func _on_credibility_changed(_points: int) -> void:
 	_refresh_pinned()
 
 
-## Shows the locally pinned quest's title and current step, plus TASKS quest cards.
+## A new pin releases a chosen idea before the phone and TASKS read the active goal.
 func _refresh_pinned() -> void:
-	_find_step()
+	var pin: String = QuestPin.pinned()
+	_has_pin = pin != "" and QuestGuide._is_open(GameState, GameState.local_player_id, pin)
 	_refresh_ideas()
+	_find_step()
 	_refresh_quests_card()
 	_show_readings()
 	_refresh_strip()
@@ -1075,6 +1077,7 @@ func _on_map_changed() -> void:
 		_draw_ideas()
 		idea_changed.emit()
 	_find_step()
+	_refresh_quests_card()
 	_refresh_strip()
 
 
@@ -1093,46 +1096,35 @@ func _map_lead_line(place_id: String) -> String:
 func _find_step() -> void:
 	if _pinned_label == null:
 		return
+	var active: Dictionary = QuestGuide.active_target(GameState, GameState.local_player_id, _choice)
+	var line: String = ""
 	var map_id: String = QuestGuide.map_target()
-	var pinned_id: String = QuestGuide.guided(GameState, GameState.local_player_id)
-	_has_pin = pinned_id != "" and pinned_id == QuestPin.pinned()
-	if map_id != "" and GameSettings.phone_card("step"):
-		var line: String = _map_lead_line(map_id)
-		if line != "":
-			# The arrow follows the tractor errand first, so the errand comes first here too.
-			if QuestGuide.on_errand():
-				line = "NOW: %s. After that: %s" % [QuestGuide.errand_words(), line]
-			else:
-				line = "MAP: " + line
-			_pinned_label.text = PlayerText.glue(line)
-			_pinned_label.show()
-			if _goal_card != null:
-				_goal_card.show()
-			if _stop_map_button != null:
-				_stop_map_button.text = FarmMapUI.stop_text()
-				_stop_map_button.show()
-			_update_goal_way_chip()
-			return
-	if _stop_map_button != null:
-		_stop_map_button.hide()
-	if pinned_id == "" or not GameSettings.phone_card("step"):
-		_pinned_label.hide()
-		if _goal_card != null:
-			_goal_card.hide()
-		return
-	var lists: Dictionary = QuestLog.of(GameState, GameState.local_player_id)
-	for row: Dictionary in lists.get(QuestLog.OPEN, []):
-		if str(row.get("id", "")) == pinned_id:
-			var step: String = _recal_short if row.id == RecoveryChain.QUEST else QuestLog.step_text(row)
-			_pinned_label.text = PlayerText.glue("%s: %s%s" % ["PINNED" if pinned_id == QuestPin.pinned() else NEXT, str(row.get("title", "")), "" if step == "" else " - " + step])
-			_pinned_label.show()
-			if _goal_card != null:
-				_goal_card.show()
-			_update_goal_way_chip()
-			return
-	_pinned_label.hide()
+	if GameSettings.phone_card("step"):
+		match active.source:
+			"errand":
+				line = "NOW: " + QuestGuide.errand_words()
+				if map_id != "":
+					line += ". After that: " + _map_lead_line(map_id)
+			"map":
+				line = "MAP: " + _map_lead_line(map_id)
+			"idea":
+				line = NEXT + ": " + str(active.idea.text)
+			"pin", "opening":
+				for row: Dictionary in QuestLog.of(GameState, GameState.local_player_id).open:
+					if row.id == active.quest:
+						var step: String = _recal_short if row.id == RecoveryChain.QUEST else QuestLog.step_text(row)
+						line = "%s: %s%s" % ["PINNED" if active.source == "pin" else NEXT, row.title, "" if step == "" else " - " + step]
+						break
+	_pinned_label.visible = line != ""
 	if _goal_card != null:
-		_goal_card.hide()
+		_goal_card.visible = _pinned_label.visible
+	if _stop_map_button != null:
+		_stop_map_button.visible = map_id != "" and _pinned_label.visible
+		if _stop_map_button.visible:
+			_stop_map_button.text = FarmMapUI.stop_text()
+	if line != "":
+		_pinned_label.text = PlayerText.glue(line)
+		_update_goal_way_chip()
 
 
 func _update_goal_way_chip() -> void:
@@ -1182,6 +1174,8 @@ func _choose(index: int) -> void:
 		QuestGuide.stop_leading()
 	_keep_choice()
 	_draw_ideas()
+	_find_step()
+	_refresh_quests_card()
 	_refresh_strip()
 	idea_changed.emit()
 
@@ -1195,6 +1189,7 @@ func _refresh_ideas(reopen: bool = false) -> void:
 	if _idea_hint == null:
 		return
 	_idea_wait = 1.0
+	var previous: String = _choice.get("text", "")
 	var day: int = GameClock.get_day_index()
 	if _idea_day < 0 and GameState._idea_choice.get("day") == day:
 		_choice = GameState._idea_choice.row
@@ -1234,6 +1229,9 @@ func _refresh_ideas(reopen: bool = false) -> void:
 				fresh[i] = swap
 	_ideas = fresh
 	_draw_ideas()
+	if previous != _choice.get("text", ""):
+		_find_step()
+		_refresh_quests_card()
 
 
 ## A row that does nothing (a pin leads, or it is the rest) is only there to be read.
@@ -1277,7 +1275,7 @@ func _refresh_quests_card() -> void:
 		return
 	var lists: Dictionary = QuestLog.of(GameState, GameState.local_player_id)
 	var open_rows: Array = lists.get(QuestLog.OPEN, [])
-	var guided_id: String = QuestGuide.guided(GameState, GameState.local_player_id)
+	var guided_id: String = QuestGuide.active_target(GameState, GameState.local_player_id, _choice).get("quest", "")
 	var pinned_id: String = QuestPin.pinned()
 	if _pinned_label.visible:
 		_tasks_pinned_label.text = _pinned_label.text

@@ -5510,5 +5510,7 @@ func _read_notice_board() -> void:
 	var lines: Array[String] = NoticeBoard.farm_lines(QuestEngine.quests(), GameState.quest_state, own if own is Dictionary else {}, true)
 	if FarmCommands.guest and GameState.quest_state.is_empty():
 		lines.assign(answer.split("\n"))
+	if QuestSeen.has_unseen(QuestLog.of(GameState, GameState.local_player_id).open):
+		lines.append("Open Quests [%s] to see what is new." % Controls.prompt(&"open_quests"))
 	for line: String in lines:
 		_hud.push_log(line)

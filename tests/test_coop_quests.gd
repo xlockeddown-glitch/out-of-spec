@@ -221,6 +221,28 @@ func test_a_quiet_crate_brings_proof_before_any_step_is_done() -> String:
 		return "" if b.skill_xp("husbandry", id_b) == xp + 150 else "The cache should pay once, even on rejoining.")
 
 
+func test_a_guests_last_walk_travels_without_another_command() -> String:
+	var mileage: Dictionary = DataManager.get_record(&"quests", "bram_leg_work", "quests")
+	return _run(func() -> String:
+		DataManager._records[&"quests"].quests[&"bram_leg_work"] = mileage
+		var farm: Node = _farm()
+		var who: String = _join(farm)
+		QuestEngine.accept_offer(farm, mileage, who)
+		QuestEngine.accept_offer(farm, mileage, "player_1")
+		farm.add_walk_distance(99.0, who)
+		if not QuestEngine.travelling(farm, who).bram_leg_work.counts.is_empty():
+			return "A partial walk counted early."
+		farm.add_walk_distance(1.0, who)
+		farm.add_walk_distance(100.0, who)
+		var record: Dictionary = ProfileScript.no_record()
+		record.quests = QuestEngine.travelling(farm, who)
+		if record.quests.bram_leg_work.counts != {"walk": 2} or not QuestEngine.travelling(farm, "player_1").bram_leg_work.counts.is_empty():
+			return "Only the walker should carry both increments: %s" % [record.quests]
+		var next: Node = _farm()
+		var guest: String = _join(next, record)
+		return "" if QuestEngine.travelling(next, guest) == record.quests else "The walk was lost on the next farm.")
+
+
 func test_a_player_s_own_quest_travels() -> String:
 	return _run(func() -> String:
 		var profile: Node = _profile()

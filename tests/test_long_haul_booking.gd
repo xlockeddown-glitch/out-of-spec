@@ -564,6 +564,33 @@ func test_a_booked_traveller_still_cannot_report_a_belt_depth() -> String:
 ".join(problems)
 
 
+func test_a_haul_never_advances_deimos_survey() -> String:
+	var problems: Array[String] = []
+	for place: String in Shuttle.HAULS:
+		var gs: GameStateScript = _state()
+		var quest: Dictionary = DataManager.get_record(&"quests", gs.EXPEDITION_QUEST, "quests")
+		QuestEngine.accept_offer(gs, quest, HOST)
+		var survey: Dictionary = gs.player_quest_state[HOST][gs.EXPEDITION_QUEST]
+		gs._fly_party([HOST], place, GameClock.elapsed_days + 3.0, true)
+		gs.update_quests([HOST], false)
+		if not survey.steps_done.is_empty():
+			problems.append("Booking %s counted as booking Deimos." % place)
+		# An old survey with one night already counted must keep just that night.
+		gs._count_quest_action(HOST, gs.EXPEDITION_BOOKED)
+		gs.update_quests([HOST], false)
+		gs._count_quest_action(HOST, Camp.EXPEDITION_NIGHT_COUNT)
+		gs.update_quests([HOST], false)
+		gs.camp_supplies = 1
+		gs._camp_night(HOST, Camp.EXPEDITION_NIGHT_COUNT, false, true)
+		gs.update_quests([HOST], false)
+		if gs.camp_supplies != 0 or gs.action_count(Camp.EXPEDITION_NIGHT_COUNT, HOST) != 2:
+			problems.append("A night on %s still costs a supply and counts as a night away." % place)
+		if survey.steps_done != ["book"] or survey.shown.get("nights") != 1:
+			problems.append("The night on %s changed Deimos Survey: %s" % [place, survey])
+		_done(gs)
+	return "\n".join(problems)
+
+
 func test_a_haul_is_never_credited_as_a_finished_expedition() -> String:
 	var problems: Array[String] = []
 	var gs: GameStateScript = _state()

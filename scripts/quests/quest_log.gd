@@ -62,15 +62,16 @@ static func build(quests: Array, farm_state: Dictionary, own_state: Dictionary, 
 				"id": str(quest.get("id", "")), "kind": kind, "giver": QuestEngine.giver_name(quest),
 				"title": str(quest.get("title", "")), "step": "", "have": 0, "need": 0, "day": int(entry.get("done", -1)), "reward": "",
 			}
+			var rewards: Dictionary = quest.rewards if quest.get("rewards") is Dictionary else {}
 			if row["day"] >= 0:
 				if not is_closed(quest, entry):
-					var rewards_raw: Variant = quest.get("rewards")
-					row["reward"] = reward_text(rewards_raw) if rewards_raw is Dictionary else ""
+					row["reward"] = reward_text(_paid_rewards(quest, entry, rewards))
 					done.append(row)
 				continue
-			var rewards: Variant = quest.get("rewards")
-			var pay: int = int(rewards.get("credits", 0)) if rewards is Dictionary else 0
-			row["pay"] = "%s CR" % SP811.integer(pay) if pay > 0 else "no pay"
+			var pay: int = int(rewards.get("credits", 0))
+			row["pay"] = "%s CR" % SP811.integer(pay) if pay > 0 else reward_text(rewards)
+			if row["pay"] == "":
+				row["pay"] = "no pay"
 			if quest.get("job") is Dictionary and quest.job.has("pay"):
 				row["pay"] += " (bench job: %s CR)" % SP811.integer(int(quest.job.pay))
 			var step: Dictionary = open_step(quest, entry)
@@ -215,7 +216,19 @@ static func step_text(row: Dictionary) -> String:
 	return "%s  %s of %s" % [step, SP811.integer(int(row["have"])), SP811.integer(int(row["need"]))]
 
 
-## Short words for what a quest paid, joined with ", ", for the DONE list.
+## As in QuestEngine._finish, the grade adds to credits and skill XP only.
+static func _paid_rewards(quest: Dictionary, entry: Dictionary, rewards: Dictionary) -> Dictionary:
+	if not entry.has(QuestEngine.SCORES):
+		return rewards
+	var bonus: float = MinigameScore.quest_bonus(QuestEngine.quest_score(quest, entry))
+	var paid: Dictionary = rewards.duplicate()
+	for key: String in rewards:
+		if key == "credits" or QuestEngine._reward_skill(key) != "":
+			paid[key] = int(rewards[key]) + roundi(int(rewards[key]) * bonus)
+	return paid
+
+
+## Short words for what a quest pays, joined with ", ".
 ## Reads only the quest's rewards dictionary; ignores "phone" and unknown keys.
 static func reward_text(rewards: Dictionary) -> String:
 	var parts: Array[String] = []
