@@ -182,6 +182,8 @@ var gathering: Dictionary[String, Dictionary] = {}
 var pollen_shower := -5000
 var fetch_streak: Dictionary[String, int] = {}
 var scoops: Dictionary[String, Dictionary] = {}
+# A reliable pick can arrive before the first cave walker or the cave scene.
+var marble_poses: Dictionary[String, String] = {}
 var shovels: Dictionary[String, Dictionary] = {}
 var pet_poses: Dictionary[String, PetMoment] = {}
 var lines: Dictionary[String, Dictionary] = {}  # pose, water point and local start time
@@ -327,6 +329,7 @@ func _clear_lines() -> void:
 	fetch_streak.clear()
 	scoops.clear()
 	shovels.clear()
+	marble_poses.clear()
 	pet_poses.clear()
 	lines.clear()
 	gathering.clear()
@@ -546,6 +549,12 @@ func _tagged(who: String, pose: Array) -> Array:
 
 
 func _show_find(who: String, room: String, id: String, phase: String, mode: int) -> void:
+	if id == DripMarbles.ID and room in DripMarbles.AREAS:
+		if phase == "roll":
+			marble_poses[who] = room
+		else:
+			marble_poses.erase(who)
+		return
 	if room == "digger":
 		scoops[who] = {"phase": phase, "start": Time.get_ticks_msec()}
 		return
@@ -2563,6 +2572,7 @@ func _on_crew_told(riders: Dictionary, loans: Dictionary, now: int = Time.get_ti
 func _on_player_left(player_id: String) -> void:
 	scoops.erase(player_id)
 	shovels.erase(player_id)
+	marble_poses.erase(player_id)
 	farm._marble_answers.erase(player_id)
 	farm._knock_answers.erase(player_id)
 	farm._mug_answers.erase(player_id)
@@ -2662,6 +2672,7 @@ func _on_player_joined(player_id: String) -> void:
 			var elapsed_ms := Time.get_ticks_msec() - pet.started
 			if not pet.over():
 				session.tell_pet(who, pet.species, pet.phase, pet.mode, pet.rich, player_id, elapsed_ms)
+		DripMarbles.tell_joiner(self, player_id)
 		for who: String in farm._mining:
 			var play: Dictionary = farm._mining[who]
 			if play.style in MiningBar.STYLES and play.mode != MinigameSettings.Mode.OFF:

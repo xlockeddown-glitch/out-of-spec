@@ -1583,6 +1583,8 @@ func _show_friend(player_id: String, pose: Array, delta: float) -> void:
 		var made := WalkerModel.new(player_id)
 		add_child(made)
 		friends[player_id] = made
+		if marbles != null:
+			marbles.show_friend(player_id)
 		share = 1.0
 		made.dress_suit(player_id)
 		made.set_name_tag(Cosmetics.name_tag_text(GameState, player_id))

@@ -26,6 +26,9 @@ func _ready() -> void:
 		k.ball(Vector3(0.03, 0.05, 0.03), FOAM, Vector3(0.02, 0.054, 0.03), Vector3.ZERO, 6))
 	ripple = RoundKit.node(self, "Ripple", "drip_ripple", func(k: RoundKit) -> void:
 		k.ring(0.29, 0.009, FOAM), Vector3(0, 0.214, 0))
+	CoopWalkers.pick_shown.connect(_pose)
+	for ended: Signal in [GameState.farm_loaded, CoopSession.lost, CoopSession.session_closed]:
+		ended.connect(_clear)
 	GameState.world_seed_changed.connect(layout)
 	GameState.farm_loaded.connect(layout)
 	layout()
@@ -40,6 +43,23 @@ func layout() -> void:
 		var wall := DripMarbles.wall(slot, cell)
 		rotation.y = atan2(-wall.x, -wall.z)
 		_process(0)
+
+func _pose(who: String, area: String, id: String, phase: String, _mode: int) -> void:
+	if id != DripMarbles.ID or area != scene.area.id:
+		return
+	var model: WalkerModel = scene.walker.model if who == GameState.local_player_id else scene.friends.get(who)
+	if is_instance_valid(model):
+		model.marble_turn = {} if phase == "" else {"phase": phase, "start": Time.get_ticks_msec(),
+			"find": {"marble": true, "at": position}}
+
+func show_friend(who: String) -> void:
+	if CoopWalkers.marble_poses.get(who) == scene.area.id:
+		_pose(who, scene.area.id, DripMarbles.ID, "roll", 0)
+
+func _clear() -> void:
+	scene.walker.model.marble_turn = {}
+	for model: WalkerModel in scene.friends.values():
+		model.marble_turn = {}
 
 func target() -> Dictionary:
 	if not visible or day != GameClock.get_day_index() or scene._dist(position) > WalkArea.REACH_M \

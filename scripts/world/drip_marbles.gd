@@ -104,13 +104,23 @@ static func start(farm: Node, who: String, slot: int, day: int, mode: int, page:
 	turn.from = Time.get_ticks_msec() + (0 if mode == MinigameSettings.Mode.OFF else 7500)
 	farm._marble_answers.erase(who)
 	farm._marble_turns[who] = turn
+	if mode != MinigameSettings.Mode.OFF:
+		farm._walkers().mining_pose(who, turn.area, ID, "roll", mode)
 	return turn.answer.duplicate()
 
 static func cancel(farm: Node, who: String, ticket: int) -> String:
 	var turn: Dictionary = farm._marble_turns.get(who, {})
 	if turn.get("ticket") == ticket or (ticket < 0 and turn.get("page") == ticket):
 		farm._marble_turns.erase(who)
+		if turn.answer.mode != MinigameSettings.Mode.OFF:
+			farm._walkers().mining_pose(who, turn.area, ID, "")
 	return ""
+
+static func tell_joiner(walkers: Node, player: String) -> void:
+	for who: String in walkers.farm._marble_turns:
+		var turn: Dictionary = walkers.farm._marble_turns[who]
+		if turn.answer.mode != MinigameSettings.Mode.OFF:
+			walkers.session.tell_pick(who, turn.area, ID, "roll", turn.answer.mode, player)
 
 static func reset(farm: Node) -> void:
 	for who: String in farm._marble_turns.keys():

@@ -1049,6 +1049,9 @@ func _guest_read(packet: PackedByteArray) -> bool:
 				return false
 			if message[4] not in ["", "pick", "cheer"] and not ForageBar.BEATS.has(message[4]):
 				return false
+		elif message[3] == DripMarbles.ID and message[2] in DripMarbles.AREAS:
+			if message[4] not in ["", "roll"] or message[5] == MinigameSettings.Mode.OFF:
+				return false
 		elif not HandMining.NODES.has(message[2]) or (message[4] not in ["", "hit", "split"] and message[4] not in MiningBar.STYLES) \
 				or WalkArea.get_area(message[2]).node_in(message[3]).is_empty():
 			return false
