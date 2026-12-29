@@ -46,6 +46,7 @@ const ROW_SIZE: Vector2 = Vector2(NotebookPaper.PAGE.x - NotebookPaper.MARGIN - 
 static var _hand: Font
 
 var _page: StringName = Notebook.FISH
+var _species: Array = []
 var _marks: Dictionary = {}  # The favorite marks drawn on the open page.
 ## Which sheet of the page is open, from 0. Each shows two leaves, left and right.
 var _sheet: int = 0
@@ -145,13 +146,14 @@ func _ready() -> void:
 	_paper.add_child(_close_button)
 	# What the pages show changes with these. The story rows follow the signals of their chapters too.
 	for changed: Signal in [GameState.cooking_changed, GameState.pets_changed, GameState.fetch_changed, GameState.animals_changed,
-			GameState.enclosures_changed, GameState.house_changed, GameState.blocks_changed, GameState.farm_loaded,
+			GameState.house_changed, GameState.blocks_changed, GameState.farm_loaded,
 			GameState.certainty_changed, GameState.oirm_changed, GameState.larder_changed, GameState.line_changed,
 			GameState.burrow_end_changed, GameState.fish_paid_changed, GameState.crockery_changed, GameState.old_shapes_changed, GameState.snow_play_changed, GameState.false_weights_changed, GameState.forage_changed, GameState.stray_cases_changed, GameState.socks_changed,
 			GameState.skipping_changed, GameState.gnats_changed, GameState.kites_changed, GameState.star_pictures_changed, GameState.lamps_changed, GameState.slab_changed, GameState.suits_changed, GameState.nails_changed, GameState.echo_changed, GameState.chimes_changed, GameState.bottles_changed, GameState.castles_changed]:
 		changed.connect(_on_changed)
 	# Talk, gifts and moods change often; only a new favorite mark on this page changes the book.
 	GameState.npc_moods_changed.connect(_on_moods_changed)
+	GameState.enclosures_changed.connect(_on_tanks_changed)
 	# Both carry an argument this page does not read.
 	GameState.walk_areas_changed.connect(_on_changed.unbind(1))
 	GameState.credibility_changed.connect(_on_changed.unbind(1))
@@ -402,6 +404,12 @@ func _on_changed() -> void:
 		_rebuild.call_deferred()
 
 
+func _on_tanks_changed() -> void:
+	# Webbing changes the tanks every tick, but the book only lists the species.
+	if visible and not _dirty and (_species.size() != GameState.enclosures.size() or not GameState.enclosures.has_all(_species)):
+		_on_changed()
+
+
 func _on_moods_changed() -> void:
 	if visible and (_page == Notebook.JOKES or ShowAndTell.favorites(_page, GameState, GameState.local_player_id) != _marks):
 		_on_changed()
@@ -442,6 +450,7 @@ func _refresh() -> void:
 		child.queue_free()
 	_rows.clear()
 	var sections: Array[Dictionary] = Notebook.sections(_page, GameState, GameState.local_player_id)
+	_species = GameState.enclosures.keys()
 	_marks = ShowAndTell.favorites(_page, GameState, GameState.local_player_id)
 	var all: Array[int] = Notebook.tally(sections)
 	_found.text = FOUND_LINE % [SP811.integer(all[0]), SP811.integer(all[1])]

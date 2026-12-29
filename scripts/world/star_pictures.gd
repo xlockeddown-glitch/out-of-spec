@@ -46,11 +46,16 @@ static func deal(world_seed: int, day: int) -> Array[String]:
 
 
 static func near(farm: Node, who: String) -> bool:
+	return reachable_telescope(farm, who).is_finite()
+
+
+static func reachable_telescope(farm: Node, who: String) -> Vector2:
 	var foot: Vector2 = ClaimCase.foot_of(farm, who)
 	# The distance first: whether something covers the telescope takes a look at every building.
-	return foot.is_finite() and farm.place_of(who) == ZonePresence.FARM \
-		and foot.distance_to(MapFillNear.telescope(farm.world_seed)) <= REACH \
-		and MapFillNear.usable_telescope(farm.world_seed, farm).is_finite()
+	if not foot.is_finite() or farm.place_of(who) != ZonePresence.FARM \
+			or foot.distance_to(MapFillNear.telescope(farm.world_seed)) > REACH:
+		return Vector2.INF
+	return MapFillNear.usable_telescope(farm.world_seed, farm)
 
 
 static func sky(farm: Node) -> String:

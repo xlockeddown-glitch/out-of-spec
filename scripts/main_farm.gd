@@ -1240,8 +1240,9 @@ func _farm_target() -> Dictionary:
 		# and it must not keep anyone from a person, the pool or a prop.
 		var beside_vs_find: Dictionary = {} if beside.is_empty() or _rover_nearer_than(_away_m(beside), true) else beside
 		var scope: Dictionary = {}
-		if StarPictures.near(GameState, GameState.local_player_id):
-			scope = {"at": ClaimPatch.ground(MapFillNear.usable_telescope(GameState.world_seed)) + Vector3.UP,
+		var telescope: Vector2 = StarPictures.reachable_telescope(GameState, GameState.local_player_id)
+		if telescope.is_finite():
+			scope = {"at": ClaimPatch.ground(telescope) + Vector3.UP,
 				"verb": "Look at the stars", "action": &"interact", "eyepiece": true}
 		if not find.is_empty() and not find_full and [nearest, sale, beside_vs_find, scope].all(func(other: Dictionary) -> bool: return other.is_empty() or _away_m(find) < _away_m(other)):
 			# An animal gives way to all the rest, but a find lying farther off than it does not hide it.

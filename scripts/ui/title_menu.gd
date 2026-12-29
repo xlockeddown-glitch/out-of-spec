@@ -33,7 +33,7 @@ const TOGETHER_CONTINUES: String = "Your last farm opens."
 const TOGETHER_NEW: String = "A new farm starts."
 const TOGETHER_NO_FARM: String = "The saved farm did not load, so start or open another farm first."
 
-## The save checked when the menu opened (SaveGame.check()).
+## The day if playable, the problem if any. Empty when there was no file.
 var _save: Dictionary = {}
 var _starting: bool = false
 var _note: Label
@@ -80,7 +80,7 @@ func _ready() -> void:
 	CoopSession.refused.connect(_on_refused)
 	CoopSync.farm_ready.connect(_on_farm_ready)
 	TwoScreens.chosen.connect(_on_together_chosen)
-	_save = SaveGame.check()
+	_check_save()
 	_way_back = CoopScenes.take_way_back()
 	_build()
 	_show_main()
@@ -148,10 +148,10 @@ func _build() -> void:
 	_main_buttons = _button_box(inner)
 	if _way_back != "":
 		_button(_main_buttons, BACK_BUTTON, _start_rejoin)
-	if _save.has("data"):
+	if _save.has("day"):
 		_button(_main_buttons, _continue_text(), _on_continue)
 	_button(_main_buttons, "NEW FARM", _on_new_farm)
-	if not SaveGame.playtest() and SaveGame.exists():
+	if not SaveGame.playtest() and not _save.is_empty():
 		_button(_main_buttons, FarmShelfUI.TITLE, _show_farms)
 	_button(_main_buttons, CoopUI.JOIN_BUTTON, _show_join)
 	_button(_main_buttons, TwoScreens.BUTTON, _show_together)
@@ -225,9 +225,16 @@ func _show_main() -> void:
 	(_main_buttons.get_child(0) as Button).grab_focus()
 
 
+func _check_save() -> void:
+	_save = SaveGame.check()
+	if _save.has("data"):
+		_save["day"] = SaveGame.day_of(_save["data"])
+		_save.erase("data")
+
+
 ## Continue's words. With more than one farm they say which it opens.
 func _continue_text() -> String:
-	var day: int = SaveGame.day_of(_save["data"])
+	var day: int = _save["day"]
 	if SaveGame.playtest() or SaveGame.shelf.ids().size() < 2:
 		return "CONTINUE (DAY %d)" % day
 	return "CONTINUE: %s (DAY %d)" % [SaveGame.shelf.known(SaveGame.shelf.id_of(SaveGame.farm_path()))["name"], day]
@@ -238,7 +245,7 @@ static func note_for(save: Dictionary) -> String:
 	var problem: String = save.get("problem", "")
 	if problem == "":
 		return ""
-	if save.has("data"):
+	if save.has("day") or save.has("data"):
 		return "The newest save did not load: %s Continue opens the save before it." % problem
 	return "The saved farm did not load: %s" % problem
 
@@ -302,7 +309,7 @@ func _on_settings_back() -> void:
 ## Monitors and controllers can come and go while the menu is open.
 func _refresh_together() -> void:
 	var why: String = TwoScreens.refusal()
-	if why == "" and SaveGame.exists() and not _save.has("data"):
+	if why == "" and not _save.has("day") and not _save.is_empty():
 		why = TOGETHER_NO_FARM
 	_together_button.disabled = why != ""
 	_together_why.visible = why != ""
@@ -316,7 +323,7 @@ func _show_together() -> void:
 	_together_buttons.visible = true
 	TwoScreens.choose()
 	_note.text = "%s\n%s" % [TwoScreens.CHOOSE_LINE if TwoScreens.asking else TwoScreens.CHOOSE_KEYS_LINE,
-		TOGETHER_CONTINUES if _save.has("data") else TOGETHER_NEW]
+		TOGETHER_CONTINUES if _save.has("day") else TOGETHER_NEW]
 	# BACK has the focus: a second press of the same key must not choose for player 1.
 	(_together_buttons.get_child(1) as Button).grab_focus()
 
@@ -330,7 +337,7 @@ func _on_together_back() -> void:
 ## Player 1 has a controller or the keyboard. TwoScreens goes on when the farm is open.
 func _on_together_chosen() -> void:
 	_together_buttons.visible = false
-	if _save.has("data"):
+	if _save.has("day"):
 		_on_continue()
 	else:
 		_start_new()
@@ -495,6 +502,6 @@ func _rebuild() -> void:
 	for child: Node in get_children():
 		remove_child(child)
 		child.queue_free()
-	_save = SaveGame.check()
+	_check_save()
 	_build()
 	_show_main()

@@ -136,6 +136,7 @@ static var _bench_radius: float = 1.0
 static var _rescue: Array[Dictionary] = []
 static var _laid := false
 static var rescue_runs: int = 0
+static var telescope_checks: int = 0
 static var _themes: Array[String] = []
 
 ## How much of the ground's own light a plant bed keeps [PLACEHOLDER].
@@ -602,6 +603,7 @@ static func telescope(world_seed: int) -> Vector2:
 
 ## The telescope as it stands now: gone when a hole, a stone or a build covers it, as it is drawn.
 static func usable_telescope(world_seed: int, state: Node = GameState) -> Vector2:
+	telescope_checks += 1
 	var at: Vector2 = telescope(world_seed)
 	return Vector2.INF if at.is_finite() and covered(at, _bench_radius, state) else at
 

@@ -89,7 +89,7 @@ const CRED_TERM: String = "CRED: the lab's credibility. It opens jobs and contra
 ## What can change the Drift Exposure line: its tier, or a rover, tank, plot, robot or standard
 ## that counts towards it. So a host's phone and a joining guest's say the same.
 const EXPOSURE_SIGNALS: Array[StringName] = [&"drift_exposure_changed", &"farm_loaded", &"rovers_changed",
-	&"enclosures_changed", &"crops_changed", &"robots_changed", &"upgrades_changed", &"oirm_changed", &"quests_changed", &"certainty_changed"]
+	&"crops_changed", &"robots_changed", &"upgrades_changed", &"oirm_changed", &"quests_changed", &"certainty_changed"]
 ## [PLACEHOLDER] Before an opening quest that is guided with nothing pinned, where a pin says PINNED.
 const NEXT: String = "NEXT"
 const EXPOSURE_TERM: String = "DRIFT: how much of the farm rests on instruments that are overdue or recalled."
@@ -262,6 +262,7 @@ var _on_letters: Callable
 var _jobs_seen: bool
 var _jobs_known: PackedStringArray = []
 var _exposure_seen: int = -1
+var _dome_tanks: int = -1
 var _molt_seen: bool
 var _molt_told: String
 var _build_told: PackedStringArray = []
@@ -1387,6 +1388,12 @@ func _refresh_tanks_card() -> void:
 		_ink(lbl)
 		_extra_tanks_box.add_child(lbl)
 		extra_count += 1
+	# Drift counts the extra dome tanks, not their progress. The first draw already reads it.
+	if _dome_tanks != extra_count:
+		var first: bool = _dome_tanks < 0
+		_dome_tanks = extra_count
+		if not first:
+			_refresh_exposure()
 	# The way back uses the same line of words but is on DRIVE.
 	var main_tank: bool = _molt_label != null and _molt_label.text != "" and _way == ""
 	if _molt_label != null:
