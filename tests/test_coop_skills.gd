@@ -78,6 +78,31 @@ func test_strangers_can_t_fill_the_farm() -> String:
 	return problem if ok else "The farm must forget, but not who is in"
 
 
+func test_forgetting_a_guest_does_not_swallow_new_mining() -> String:
+	var farm: GameStateScript = GameStateScript.new()
+	farm.build_registry()
+	var players: Array[String] = ["player_1"]
+	var first: String = farm.let_in_guest("f".repeat(32), {}, players)
+	farm.mine_fissure(farm.FISSURES[0], first)
+	farm.mine_fissure(farm.FISSURES[1], first)
+	farm.lab_xp = farm.xp_for_level(10)
+	farm.update_quests(players)
+	var before: int = farm.quest_state.get("the_gate_key", {}).get("base", {}).get("prove", 0)
+	var newcomer: String = ""
+	for i: int in GameStateScript.MAX_KNOWN_GUESTS:
+		newcomer = farm.let_in_guest("%032x" % i, {}, players)
+	var forgotten: bool = not first in farm.guest_ids.values()
+	farm.mine_fissure(farm.FISSURES[2], newcomer)
+	farm.mine_fissure(farm.FISSURES[3], newcomer)
+	players.append(newcomer)
+	farm.update_quests(players, false)
+	var opened: bool = farm.mine_gate_open
+	farm.free()
+	if before != 2 or not forgotten:
+		return "The two earlier fissures must belong to the forgotten guest."
+	return "" if opened else "The new guest's two fissures should open the gate."
+
+
 func test_the_file_keeps_a_guest_s_skills() -> String:
 	_clear()
 	var host: Node = _host()

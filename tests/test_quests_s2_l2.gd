@@ -321,7 +321,8 @@ func _check_l2(gs: GameStateScript) -> String:
 	if _lines(gs, "OIRM: New quest, Paperwork From Orbit.") != 1 or _lines(gs, "Open an OIRM account.") != 1:
 		return "The offer names the first step: %s" % [gs.phone_log]
 	# A founding standard's trip opens no account, so no step moves.
-	gs.send_to_oirm("rotary_table")
+	if not gs.send_to_oirm("rotary_table").get("ok", false):
+		return "The rotary table must be away first."
 	gs.update_quests()
 	if not (gs.quest_state[L2]["steps_done"] as Array).is_empty():
 		return "A founding standard's trip must not do L2's steps: %s" % [gs.quest_state[L2]]
@@ -335,6 +336,11 @@ func _check_l2(gs: GameStateScript) -> String:
 		return "Sending a bought standard does the first two steps: %s" % [gs.quest_state[L2]]
 	if _lines(gs, "Get its certificate back.") != 1:
 		return "The phone names the last step: %s" % [gs.phone_log]
+	# Both tools are away. The founding tool returns after the certificate step opened.
+	gs.oirm_calibrate("rotary_table", 8)
+	gs.update_quests()
+	if QuestEngine.is_done(gs, L2) or not gs.at_oirm.has(FM3):
+		return "The rotary table's return must not pay for the FM-3."
 	gs.oirm_calibrate(FM3, 10)
 	var credits: int = gs.credits
 	var lab_xp: int = gs.lab_xp

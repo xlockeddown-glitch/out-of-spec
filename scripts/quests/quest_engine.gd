@@ -604,11 +604,37 @@ static func _is_ahead(quest: Dictionary, done: Array) -> bool:
 		return bool(step.get("ever", false)) and str(step.get("id", "")) in done)
 
 
+## Bases hold whole numbers. Store the part of a distance award already earned in
+## micrometers, alongside the whole awards. Older requests keep their whole-award base.
+const MICROMETERS_PER_METER: int = 1000000
+
+
+static func _distance_left(farm: Node, counter: String, owner: String) -> int:
+	var left: Dictionary = farm._walk_m_left if counter == "walk_on_foot" else farm._drive_m_left
+	return roundi(float(left.get(owner, 0.0)) * MICROMETERS_PER_METER)
+
+
+## A request's next full stretch can end between two XP awards.
+static func crossed_distance_base(own: Dictionary, source: String, before: float, total: float, per_m: float) -> bool:
+	for id: String in own:
+		var entry: Dictionary = own[id]
+		if entry.get("done", -1) >= 0 or not entry.get("base", {}).has(source):
+			continue
+		var target: int = entry.base[source]
+		if roundi(before * MICROMETERS_PER_METER) >= target:
+			target += roundi(per_m * MICROMETERS_PER_METER)
+		if roundi(total * MICROMETERS_PER_METER) >= target:
+			return true
+	return false
+
+
 static func _accepted(farm: Node, quest: Dictionary, present: Array[String], owner: String = "") -> Dictionary:
 	var base: Dictionary = {}
 	for step: Variant in quest["steps"]:
 		if str(step.get("check", "")) in COUNTING:
 			base[str(step.get("id", ""))] = check_value(farm, step, present, owner)
+			if owner != "" and step.get("counter", "") in ["walk_on_foot", "drive_distance"]:
+				base[step.counter] = _distance_left(farm, step.counter, owner)
 	var entry: Dictionary = { "accepted": GameClock.get_day_index(), "steps_done": [], "base": base, "shown": {}, "players": [], "done": -1 }
 	if owner != "":
 		entry["carried"] = {}
@@ -1799,12 +1825,20 @@ static func step_need(step: Dictionary) -> int:
 ## back: the highest it has reached is kept (a forgotten guest's actions leave
 ## the farm's counters). A player's own quest adds what they brought (`carried`).
 static func step_count(farm: Node, step: Dictionary, entry: Dictionary, present: Array[String], owner: String = "") -> int:
-	var value: int = check_value(farm, step, present, owner)
 	if not str(step.get("check", "")) in COUNTING:
-		return maxi(value, 0)
+		return maxi(check_value(farm, step, present, owner), 0)
 	var id: String = str(step.get("id", ""))
+	var base: int = 0 if step.get("ever", false) else int(entry.get("base", {}).get(id, 0))
+	var value: int
+	if step.has("distinct"):
+		# The base counts matching rows. Deduplicate only those after it.
+		value = _count_rows(farm, step.log, step.where, base, step.distinct)
+	else:
+		value = check_value(farm, step, present, owner) - base
 	if not bool(step.get("ever", false)):
-		value -= int((entry.get("base", {}) as Dictionary).get(id, 0))
+		var counter: String = step.get("counter", "")
+		if counter in ["walk_on_foot", "drive_distance"] and _distance_left(farm, counter, owner) < int(entry.get("base", {}).get(counter, 0)):
+			value -= 1
 		value += int((entry.get("carried", {}) as Dictionary).get(id, 0))
 	return maxi(value, int((entry.get("shown", {}) as Dictionary).get(id, 0)))
 
@@ -1857,6 +1891,10 @@ static func check_value(farm: Node, step: Dictionary, present: Array[String], ow
 			var growing: bool = bool(step.get("with_grow", false)) and str((farm.lab_build as Dictionary).get("kind", "")) == "grow"
 			return int(farm.lab_size) + (1 if growing else 0)
 		"count":
+			if step.get("account_standard", false):
+				var where: Dictionary = step.where.duplicate()
+				where["standard_id"] = farm.oirm_account_standard()
+				return _count_rows(farm, step.log, where)
 			return _count_rows(farm, str(step.get("log", "")), step.get("where", {}))
 		"side_stage":
 			return int(SideCase.valid_check(step) and farm.side_state[step.quest].stage in step["is"])
@@ -2126,10 +2164,11 @@ static func _survey_weighings(farm: Node, where: Variant) -> int:
 	return total
 
 
-static func _count_rows(farm: Node, log_name: String, where: Variant) -> int:
+static func _count_rows(farm: Node, log_name: String, where: Variant, skip: int = 0, distinct: String = "") -> int:
 	if not LOGS.has(log_name) or not where is Dictionary:
 		return 0
 	var count: int = 0
+	var seen: Dictionary = {}
 	for row: Variant in farm.get(LOGS[log_name]):
 		var matches: bool = row is Dictionary
 		for key: Variant in where:
@@ -2141,11 +2180,16 @@ static func _count_rows(farm: Node, log_name: String, where: Variant) -> int:
 				matches = false
 		if matches:
 			count += 1
-	return count
+			if distinct != "" and count > skip and row.get(distinct, "") != "":
+				seen[row[distinct]] = true
+	return count if distinct == "" else seen.size()
 
 
 ## JSON's numbers are floats and the logs hold whole numbers and names.
 static func _same(a: Variant, b: Variant) -> bool:
+	# A list in where matches any listed value. With not_ it rules them all out.
+	if b is Array:
+		return a in b
 	if (a is int or a is float) and (b is int or b is float):
 		return is_equal_approx(float(a), float(b))
 	if (a is String or a is StringName) and (b is String or b is StringName):

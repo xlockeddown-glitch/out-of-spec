@@ -376,6 +376,8 @@ func test_commands_use_the_hosts_pose_and_the_bench_cannot_skip_a_dip() -> Strin
 	var gs: GameStateScript = _ready_to_dip()
 	var commands := preload("res://scripts/autoload/FarmCommands.gd").new()
 	commands.state = gs
+	gs.lab_xp = gs.xp_for_level(Shuttle.license_level())
+	gs.update_quests()
 	var rid: String = gs.ROVER
 	var who: String = "player_2"
 	var problem: String = ""
@@ -395,6 +397,11 @@ func test_commands_use_the_hosts_pose_and_the_bench_cannot_skip_a_dip() -> Strin
 		problem = "Even with a dip, calibration belongs at the tank."
 	if commands.execute(who, &"calibrate_fuel_gauge", [rid]) != "" or gs.cal_log.size() != 1 or gs.cal_log.back()["performed_by"] != who:
 		problem = "The host must credit the walker who calibrated the gauge."
+	gs.update_quests([], false)
+	if not gs._quest_open("shuttle_exam") or gs.shuttle_licensed:
+		problem = "A guest's tank calibration must leave the Shuttle Exam open."
+	if not gs.quest_state.get("masa_audit_eve", {}).get("shown", {}).is_empty():
+		problem = "A tank calibration should not count toward Audit Eve's two bench instruments."
 	commands.free()
 	_restore(held, gs)
 	return problem

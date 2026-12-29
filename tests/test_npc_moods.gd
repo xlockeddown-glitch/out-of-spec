@@ -683,6 +683,46 @@ func test_storm_and_season_at_dawn() -> String:
 	return "\n".join(problems)
 
 
+func test_distance_requests_start_at_acceptance_between_xp_awards() -> String:
+	var farm: GameStateScript = _farm()
+	var problems: Array[String] = []
+	for id: String in ["bram_leg_work", "bram_running_fit"]:
+		var quest: Dictionary = DataManager.get_record(&"quests", id, "quests")
+		var walking: bool = id == "bram_leg_work"
+		if walking:
+			farm.add_walk_distance(90.0, FIRST)
+		else:
+			farm.add_rover_usage(40.0, FIRST)
+		QuestEngine.accept_offer(farm, quest, FIRST)
+		var problem: String = farm.farm_from_dict(farm.farm_to_dict().duplicate(true))
+		if problem != "":
+			problems.append(problem)
+			break
+		farm.update_quests_on_load()
+		# Ten meters earns XP. The first full stretch of the request still lies ahead.
+		if walking:
+			farm.add_walk_distance(10.0, FIRST)
+		else:
+			farm.add_rover_usage(10.0, FIRST)
+		farm.update_quests([FIRST], false)
+		if not farm.player_quest_state[FIRST][id].shown.is_empty():
+			problems.append(id + " counted distance from before the offer.")
+		if walking:
+			farm.add_walk_distance(389.0, FIRST)
+		else:
+			farm.add_rover_usage(489.0, FIRST)
+		if QuestEngine.is_done(farm, id, FIRST):
+			problems.append(id + " finished a meter early.")
+		if walking:
+			farm.add_walk_distance(1.0, FIRST)
+		else:
+			farm.add_rover_usage(1.0, FIRST)
+		if not QuestEngine.is_done(farm, id, FIRST):
+			problems.append(id + " missed the last meter between XP awards.")
+	farm.free()
+	return "; ".join(problems)
+
+
 func test_mood_quest_offer_lifecycle() -> String:
 	var farm: GameStateScript = _farm()
 	var elapsed: float = GameClock.elapsed_days

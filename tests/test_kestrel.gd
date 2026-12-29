@@ -264,9 +264,16 @@ func _check_contract(gs: GameStateScript) -> String:
 	gs.owned_standards[HM3] = 1
 	gs.oirm_calibrate(HM3, GameClock.get_day_index())
 	gs.contract_state = "active"
+	gs.update_quests()
+	if not gs._quest_open("first_contract"):
+		return "The First Contract must be open before the purchase."
 	var reason: String = gs.buy_from_kestrel(HB700)
 	if reason != "" or gs.contract_state != "fulfilled" or gs.contract_text() != "":
 		return "Buying the HB-700 must close the contract: " + reason
+	var before: int = gs.lab_xp
+	gs.update_quests([], false)
+	if not QuestEngine.is_done(gs, "first_contract") or gs.lab_xp != before or not gs.quest_state.first_contract.steps_done.is_empty():
+		return "Owning the controller must close the unfinished run unpaid."
 	if gs.get_sensor(GAUGE).calibrated_by != HB700:
 		return "It must take over the dome gauge."
 	gs.contract_state = ""

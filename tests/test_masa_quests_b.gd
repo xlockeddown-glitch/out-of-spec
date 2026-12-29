@@ -218,6 +218,12 @@ func _check_audit_eve(gs: GameStateScript) -> String:
 	gs.update_quests([HOST], false)
 	if gs.quest_state[AUDIT_EVE]["steps_done"] != [] or QuestEngine.is_done(gs, AUDIT_EVE):
 		return "One traceable calibration must leave Audit Eve open."
+	problem = _calibrate(gs, gs.HYGROMETER_ID, true)
+	if problem != "":
+		return problem
+	gs.update_quests([HOST], false)
+	if gs.quest_state[AUDIT_EVE]["shown"].get("calibrate") != 1 or QuestEngine.is_done(gs, AUDIT_EVE):
+		return "Calibrating the same hygrometer twice is still one instrument."
 	problem = _calibrate(gs, gs.STEERING_ID, true)
 	if problem != "":
 		return problem
