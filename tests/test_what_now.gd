@@ -262,7 +262,7 @@ func _sheet(layer: CanvasLayer) -> String:
 	if not sheet._lines[2].text.contains(Controls.prompt(&"rover_dig")) or not sheet._lines[4].text.contains(EndDayPage.TITLE):
 		return "The sheet lost the dig key or the bedtime menu entry."
 	var field: String = sheet._lines[2].text
-	if not field.begins_with("Fix the tractor first. From the seat, dig") or field.find("sow") < field.find("dig") \
+	if not field.begins_with("Fix the tractor first. Dig") or field.find("sow") < field.find("dig") \
 			or not field.contains(Controls.prompt(&"rover_till")):
 		return "Explain the repair and the seat before the field keys: " + field
 	var book: RefCounted = preload("res://tests/test_handbook.gd").new()
@@ -516,6 +516,9 @@ func test_the_tractor_lock_hides_its_rows() -> String:
 		if ids.call() != ["crop", "fuel", "mine"]:
 			return "Not all the tractor rows are there: %s" % [ids.call()]
 		GameState.tractor_job = GameState.TRACTOR_JOB_RUN
+		for counter: String in ["blocks_found", "dig"]:
+			if not WhatNow._ready_now(GameState, HOST, {}, {"counter": counter}, 1):
+				return "The shovel is ready while the tractor is locked."
 		if ids.call() != []:
 			return "Rows for a locked tractor: %s" % [ids.call()]
 		return "")

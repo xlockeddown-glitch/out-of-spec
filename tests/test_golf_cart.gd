@@ -128,9 +128,16 @@ func test_work_from_seat() -> String:
 	for action: StringName in [&"knock_start", &"knock_finish", &"knock_cancel", &"mug_start", &"mug_finish", &"mug_cancel", &"egg_start", &"egg_finish", &"egg_cancel"]:
 		if CoopWalkers.ON_FOOT.count(action) != 1:
 			return net._end_with("Expected one on-foot action for " + action)
+	for action: StringName in [&"dig", &"fill"]:
+		if w.session.commands.execute(PAL, action, [Vector3i(20, 0, 20)]) != GolfCart.OUT:
+			return net._end_with("A cart driver used the shovel.")
+	for action: StringName in [&"build_digger", &"calibrate_digger"]:
+		var args := [] if action == &"build_digger" else [80]
+		if action not in CoopWalkers.ON_FOOT or w.session.commands.execute(PAL, action, args) != GolfCart.OUT:
+			return net._end_with("Digger work from the driver seat.")
 	if w.session.commands.execute(PAL, &"sell_to_buyer", ["diner", "fish:x", 1, 0, 0]).get("reason") != GolfCart.OUT:
 		return net._end_with("Selling fish from the seat.")
-	if CoopWalkers.ON_FOOT.size() != 336:
+	if CoopWalkers.ON_FOOT.size() != 340:
 		return net._end_with("Review new actions for the driver's seat.")
 	for action: StringName in CoopWalkers.ON_FOOT:
 		if action not in FarmCommands.ACTIONS:
@@ -261,8 +268,12 @@ func test_cart_figures_and_charge() -> String:
 		CoopWalkers.stand(PAL, t.origin + Vector3.RIGHT)
 		var view: FarmWalkers = farm._walkers
 		view._physics_process(0.016)
-		if not Controls.prompt(&"get_out_in") in view.hint() or CoopWalkers.drive_cart(HOST, "cart_" + HOST, true) != "" or CoopWalkers.ride(PAL, "cart_" + HOST) != "":
-			return "Boarding prompt or seats."
+		var hint: String = view.hint()
+		if not Controls.prompt(&"get_out_in") in hint:
+			return "The boarding prompt says '%s'." % hint
+		var refused: String = CoopWalkers.drive_cart(HOST, "cart_" + HOST, true) + CoopWalkers.ride(PAL, "cart_" + HOST)
+		if refused != "":
+			return "Seats refused: %s" % refused
 		view._process(0.016)
 		for who: String in [HOST, PAL]:
 			var model: WalkerModel = view._riders[who]

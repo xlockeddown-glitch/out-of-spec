@@ -14,6 +14,7 @@ const JUMP_M: float = 4.0
 ## Farther than this from where it was, this screen's own was moved by the host.
 const MOVED_M: float = 0.5
 
+var shovel: FarmShovel
 var rover: RoverController
 var camera: IsoCamera
 ## Returns the RoverController for a rover_id on this farm, or null.
@@ -207,6 +208,8 @@ func keep_above_ground() -> void:
 
 
 func _process(delta: float) -> void:
+	if _own != null and shovel != null:
+		_own.model.shovel_pose(shovel.pose, rover.ground)
 	for player_id: String in _riders.keys():
 		if CoopWalkers.driving.has(player_id):
 			continue
@@ -342,6 +345,10 @@ func _show_friend(player_id: String, pose: Array, delta: float) -> void:
 	model.position = model.position.lerp(at, share)
 	model.rotation.y = lerp_angle(model.rotation.y, pose[3], share)
 	model.speed_mps = pose[4]
+	var play: Dictionary = CoopWalkers.shovels.get(player_id, {})
+	if not play.is_empty() and (rover == null or rover.ground == null or CoopWalkers.shovel_problem(player_id) != ""):
+		play = {}
+	model.shovel_pose(play, rover.ground if rover != null else null)
 
 
 func _clear_mouth(start: Vector3) -> Vector3:

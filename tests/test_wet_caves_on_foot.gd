@@ -8,6 +8,8 @@ const WATER: String = AquiferDepth.ZONE
 const ICE: String = IceDepth.ZONE
 const FAR := Vector3(40.0, 0.0, 0.0)
 const SceneTest: GDScript = preload("res://tests/test_tunnel_walk_scene.gd")
+const SyncScript: GDScript = preload("res://scripts/autoload/CoopSync.gd")
+const WalkersScript: GDScript = preload("res://scripts/autoload/CoopWalkers.gd")
 var farm: GameStateScript
 var crew: Node
 var commands: Node
@@ -359,7 +361,10 @@ func test_a_friend_cannot_leave_a_walker_behind() -> String:
 					GameClock.elapsed_days += 1.0
 				"drop":
 					crew._on_player_left(FRIEND)
-			crew.prune_zone()
+			if how == "day":
+				crew.tick(Time.get_ticks_msec())  # the game's own frame, not a direct prune
+			else:
+				crew.prune_zone()
 			if crew.is_out(FRIEND) or reply != "":
 				return _end("%s after %s: %s" % [zone, how, reply])
 	return _end()
@@ -398,26 +403,79 @@ func test_host_floor_and_drain_with_two_walkers() -> String:
 	return _end()
 
 
+## Makes `view`'s scene the running one, so SceneSwitcher can swap it. Hand the answer to _let_go.
+func _take_over(view: RefCounted) -> Array:
+	var held: Array = [view._tree().current_scene, SaveGame.farm_open]
+	SaveGame.farm_open = false
+	view._tree().current_scene = view._scene
+	return held
+
+
+func _let_go(view: RefCounted, held: Array, problem: String) -> String:
+	var tree: SceneTree = view._tree()
+	var deadline: int = Time.get_ticks_msec() + 60000
+	while SceneSwitcher.is_busy() and Time.get_ticks_msec() < deadline:
+		await tree.process_frame
+	if SceneSwitcher.is_busy():
+		# Putting the old scene back now would land in the middle of the swap, and going on would hand
+		# the next test a half-swapped tree. A swap this stuck ends the whole run.
+		printerr("SceneSwitcher was still swapping after 60 s; stopping the run")
+		tree.quit(1)
+		return "%sSceneSwitcher was still swapping after 60 s" % ["" if problem == "" else problem + "; "]
+	if tree.current_scene != null and tree.current_scene != held[0]:
+		view._scene = tree.current_scene
+	tree.current_scene = held[0]
+	SaveGame.farm_open = held[1]
+	return view._finish(problem)
+
+
+## The floor SceneSwitcher built in place of scene `old_id`, or null.
+func _rebuilt(view: RefCounted, old_id: int) -> Node:
+	var tree: SceneTree = view._tree()
+	var deadline: int = Time.get_ticks_msec() + 10000
+	while Time.get_ticks_msec() < deadline:
+		await tree.process_frame
+		var now: Node = tree.current_scene
+		if now != null and now.get_instance_id() != old_id and not SceneSwitcher.is_busy():
+			view._scene = now
+			await tree.physics_frame
+			await tree.physics_frame
+			return now
+	return null
+
+
 func test_same_floor_teardown_keeps_only_the_drain_walk() -> String:
 	var view: RefCounted = SceneTest.new()
 	var scene: Node = await view._open(1, WATER)
+	var held: Array = _take_over(view)
 	view._key(KEY_F)
 	await view._settle()
 	var who: String = GameState.local_player_id
-	var pose: Array = CoopWalkers.pose_of(who).duplicate()
-	if pose.is_empty():
-		return view._finish("No walker before the drain")
-	view._walkers().keep_on_floor = true
+	if view._walkers()._own == null:
+		return await _let_go(view, held, "No walker before the drain")
+	var bank: Vector3 = TunnelRock.at_in(ZoneDepth.local_layout.grid, Vector2i(11, 8))
+	view._walkers()._own.global_position = bank
+	CoopWalkers.moved(bank, 0.0, 0.0)
+	GameState.pump_owned = true
+	scene._process(0.0)
+	var old_id: int = scene.get_instance_id()
+	view._key(KEY_E)  # the pump, through FarmCommands
+	scene = await _rebuilt(view, old_id)
+	if scene == null or AquiferDepth.drained_today(GameState.pools_drained, GameClock.get_day_index()).is_empty():
+		return await _let_go(view, held, "The drain did not rebuild the floor")
+	var walkers: TunnelWalkers = view._walkers()
+	if walkers._own == null or walkers._own.global_position.distance_to(bank) > 0.05 or not CoopWalkers.is_out(who):
+		return await _let_go(view, held, "The walker moved on the rebuilt floor")
+	# A swap that never happens: the flags the drain set are put back.
+	walkers.keep_on_floor = true
+	scene._moving = true
+	ZoneDepth.arrive_pending = true
+	scene._drain_swap_failed()
+	if walkers.keep_on_floor or scene._moving or ZoneDepth.arrive_pending:
+		return await _let_go(view, held, "A failed swap left the drain's flags up")
+	view._tree().current_scene = held[0]
 	scene.free()
-	if CoopWalkers.pose_of(who) != pose:
-		return view._finish("The drain put the walker back aboard")
-	view._scene = (load(SceneSwitcher.AQUIFER_SCENE) as PackedScene).instantiate()
-	view._tree().root.add_child(view._scene)
-	await view._settle()
-	if view._walkers()._own == null or CoopWalkers.spot(CoopWalkers.pose_of(who)).distance_to(CoopWalkers.spot(pose)) > 0.05:
-		return view._finish("The walker moved on the rebuilt floor")
-	view._scene.free()
-	return view._finish("Walker survived a normal exit" if CoopWalkers.is_out(who) else "")
+	return await _let_go(view, held, "Walker survived a normal exit" if CoopWalkers.is_out(who) else "")
 
 
 func test_ice_grips_cold_and_suit_lamp() -> String:
@@ -544,33 +602,67 @@ func test_walk_into_the_water_edge_and_away() -> String:
 	return ""
 
 
+## The first generated shallow pool with a floor cell, on the open depths of a few worlds and days.
+func _find_shallow() -> Dictionary:
+	var was: float = GameClock.elapsed_days
+	var found: Dictionary = {}
+	for world: int in 20:
+		for days: int in 5:
+			GameClock.elapsed_days = float(days)
+			for depth: int in [1, 2]:
+				var layout: Dictionary = AquiferDepth.layout(world, depth, GameClock.get_day_index())
+				for pool: Dictionary in layout.pools:
+					var rect: Rect2i = pool.rect
+					for x: int in range(rect.position.x, rect.end.x):
+						for y: int in range(rect.position.y, rect.end.y):
+							if found.is_empty() and AquiferDepth.is_shallow(pool) and layout.grid[y][x] == ".":
+								found = { "world": world, "days": float(days), "depth": depth, "id": str(pool.id), "cell": Vector2i(x, y) }
+	GameClock.elapsed_days = was
+	return found
+
+
+## One step east or west from `at`: the speed the walker set out at.
+func _pace(walker: TunnelWalker, at: Vector3) -> float:
+	walker.set_physics_process(false)
+	var fastest: float = 0.0
+	for way: Vector3 in [Vector3.RIGHT, Vector3.LEFT]:
+		walker.global_position = at
+		walker.walk(way, 1.0 / 60.0)
+		fastest = maxf(fastest, absf(walker.velocity.x))
+	walker.global_position = at
+	return fastest
+
+
 func test_shallow_pool_slows_a_walker_until_drained() -> String:
+	var spot: Dictionary = _find_shallow()
+	if spot.is_empty():
+		return "Could not find a shallow pool"
 	var view: RefCounted = SceneTest.new()
-	await view._open(1, WATER)
+	var scene: Node = await view._open(spot.depth, WATER, spot.world, spot.days)
+	var held: Array = _take_over(view)
 	view._key(KEY_F)
 	await view._settle()
 	var walker: TunnelWalker = view._walkers()._own as TunnelWalker
 	if walker == null:
-		return view._finish("No walker for wading")
-	for world: int in 100:
-		var layout: Dictionary = AquiferDepth.layout(world, 1, GameClock.get_day_index())
-		for pool: Dictionary in layout.pools:
-			if not AquiferDepth.is_shallow(pool):
-				continue
-			# Stand on clear floor in the running scene. Put just the shallow
-			# footprint there so this test does not depend on the day's west passage.
-			var here: Vector3 = TunnelRock.at_in(walker.grid, Vector2i(11, 12))
-			pool.rect = Rect2i(11, 12, 1, 1)
-			ZoneDepth.local_layout.pools = [pool]
-			walker.global_position = here
-			walker.walk(Vector3.RIGHT, 1.0 / 60.0)
-			var wet: float = walker.velocity.x
-			pool.drained = true
-			walker.walk(Vector3.RIGHT, 1.0 / 60.0)
-			if wet <= 0.0 or not is_equal_approx(wet, walker.velocity.x * 0.6):
-				return view._finish("Wading and dry speeds: %s, %s" % [wet, walker.velocity.x])
-			return view._finish("")
-	return view._finish("Could not find a shallow pool")
+		return await _let_go(view, held, "No walker for wading")
+	var here: Vector3 = TunnelRock.at_in(walker.grid, spot.cell)
+	view._walkers().set_physics_process(false)
+	var wet: float = _pace(walker, here)
+	CoopWalkers.moved(here, 0.0, 0.0)
+	GameState.pump_owned = true
+	var old_id: int = scene.get_instance_id()
+	var reply: Variant = FarmCommands.execute(GameState.local_player_id, &"use_pump", [spot.id, GameClock.get_day_index()])
+	if reply != "":
+		return await _let_go(view, held, "Could not drain %s: %s" % [spot, reply])
+	if await _rebuilt(view, old_id) == null:
+		return await _let_go(view, held, "The drain did not rebuild the floor")
+	walker = view._walkers()._own as TunnelWalker
+	if walker == null or walker.global_position.distance_to(here) > 0.05:
+		return await _let_go(view, held, "The walker left the drained pool")
+	var dry: float = _pace(walker, here)
+	if wet <= 0.0 or not is_equal_approx(wet, dry * TunnelWalker.WADE_FACTOR) or not is_equal_approx(TunnelWalker.WADE_FACTOR, 0.6):
+		return await _let_go(view, held, "Wading and dry speeds at %s: %s, %s" % [spot, wet, dry])
+	return await _let_go(view, held, "")
 
 
 func test_walker_cannot_leave_without_the_tractor() -> String:
@@ -654,25 +746,144 @@ func test_walkers_get_no_extra_reach_at_pools_and_valves() -> String:
 
 
 func test_late_guest_sees_a_walker_and_acts_on_foot() -> String:
-	_start()
-	var today: Dictionary = AquiferDepth.layout(0, 1, day)
-	var bank: Vector3 = TunnelRock.at_in(today.grid, Vector2i(11, 8))
-	_park(WATER, 1, bank)
-	_stand(bank + Vector3.RIGHT, HOST)
-	var guest: Node = _guest(_sessions[0])
-	var id: String = guest.commands.state.local_player_id
-	farm.player_places[id] = [WATER, 1]
-	farm.pump_owned = true
-	if crew.zone_poses(WATER, 1).size() != 1:
-		return _end("The host walker is missing for the late guest")
-	var why: String = crew.get_out(id, bank.x, bank.z)
-	if why != "":
-		return _end("Late guest could not get out: " + why)
-	var answer: Array = _request(guest, &"use_pump", ["p0", day])
-	_until(func() -> bool: return not answer.is_empty())
-	if answer != [""] or crew.zone_poses(WATER, 1).size() != 2:
-		return _end("Late guest on foot: %s" % [answer])
-	return _end()
+	for zone: String in [WATER, ICE]:
+		_start()
+		var today: Dictionary = AquiferDepth.layout(0, 1, day) if zone == WATER else IceDepth.layout(0, 1, day)
+		# The tractor by one find, and the guest's find out of its reach with a way on foot.
+		_park(zone, 1, ZoneDepth.start_transform().origin)
+		var find: Dictionary = {}
+		var bank := Vector3.ZERO
+		var route: Array[Vector3] = []
+		for from: Dictionary in today.finds:
+			var start: Vector3 = TunnelRock.at_in(today.grid, from.cell)
+			for each: Dictionary in today.finds:
+				var there: Vector3 = TunnelRock.at_in(today.grid, each.cell)
+				if farm.within_reach(start, there) or (zone == WATER and AquiferDepth.seal_problem(today, each.id) != ""):
+					continue
+				var way: Array[Vector3] = _way(today.grid, from.cell, each.cell)
+				if not way.is_empty() and (route.is_empty() or way.size() < route.size()):
+					route = way
+					find = each
+					bank = start
+		if route.is_empty():
+			return _end("%s: no find beyond the tractor has a way to it" % zone)
+		_park(zone, 1, bank)
+		_stand(bank, HOST)
+		var guest: Node = _guest(_sessions[0])
+		var state: GameStateScript = guest.commands.state
+		var id: String = state.local_player_id
+		var guest_rovers: Node = preload("res://scripts/autoload/CoopRovers.gd").new()
+		guest_rovers.start(guest, state)
+		var seen: Node = WalkersScript.new()
+		# A guest knows its own place from the scene on its screen.
+		var tree: SceneTree = Engine.get_main_loop() as SceneTree
+		var shown: Node = tree.current_scene
+		var depth_was: int = ZoneDepth.local_depth
+		var screen := Node.new()
+		screen.scene_file_path = ZoneData.hub_scene(StringName(zone))
+		ZoneDepth.local_depth = 1
+		tree.root.add_child(screen)
+		tree.root.add_child(seen)  # its _ready starts it on the game's own autoloads
+		seen.start(guest, state, guest_rovers)  # so the guest's ends go in after
+		tree.current_scene = screen
+		# The farm reaches the guest as in a game, through CoopSync.
+		var host_sync: Node = SyncScript.new()
+		host_sync.start(_sessions[0], farm)
+		var guest_sync: Node = SyncScript.new()
+		guest_sync.start(guest, state)
+		host_sync.send_farm(id)
+		var deadline: int = Time.get_ticks_msec() + 3000
+		while not guest_sync.has_farm() and Time.get_ticks_msec() < deadline:
+			_sessions[0].poll()
+			# Only a guest takes the host's farm.
+			FarmCommands.guest = true
+			guest.poll()
+			FarmCommands.guest = false
+			OS.delay_msec(1)
+		# Both ends run in this one program, so later farms would reach a "host".
+		host_sync.free()
+		guest_sync.free()
+		var why: String = ""
+		# The host checks a report against the running game's player list.
+		var on_farm: Array = CoopSession.players.duplicate()
+		CoopSession.players.assign([HOST, id])
+		var moved: Array = _request(guest, &"report_place", [zone, 1])
+		_until(func() -> bool: return not moved.is_empty())
+		var told: Callable = func(who: String) -> bool:
+			return _until(func() -> bool:
+				crew._sent_at = -CoopWalkers.STILL_MS  # send at this tick
+				crew.tick(Time.get_ticks_msec())
+				return seen.zone_poses(zone, 1).has(who))
+		if state.rover_zone != zone or state.rover_depth != 1:
+			why = "The farm never reached the late guest"
+		elif moved != [""]:
+			why = "Late guest could not report its place: %s" % [moved]
+		elif not told.call(HOST):
+			why = "The late guest never saw the host on foot"
+		else:
+			why = crew.get_out(id, bank.x, bank.z)
+		if why == "":
+			var early: Array = _request(guest, &"take_find", [find.id, day])
+			_until(func() -> bool: return not early.is_empty())
+			if early != ["Walk closer to the find."] or find.id in ZoneDepth.taken_today(farm.finds_taken, zone, day):
+				why = "The far find was not refused from beside the tractor: %s" % [early]
+			else:
+				why = _walk_over_link(guest, id, route)
+		if why == "":
+			var answer: Array = _request(guest, &"take_find", [find.id, day])
+			_until(func() -> bool: return not answer.is_empty())
+			if answer.is_empty() or not find.id in ZoneDepth.taken_today(farm.finds_taken, zone, day):
+				why = "Late guest could not take the find on foot: %s" % [answer]
+			elif not told.call(id):
+				why = "The guest's own walker was not told back"
+		CoopSession.players.assign(on_farm)
+		tree.current_scene = shown
+		ZoneDepth.local_depth = depth_was
+		screen.free()
+		seen.free()
+		guest_rovers.free()
+		why = _end("" if why == "" else "%s: %s" % [zone, why])
+		if why != "":
+			return why
+	return ""
+
+
+## The floor cells' middles from `start` to `goal` by steps the host allows, or [].
+func _way(grid: PackedStringArray, start: Vector2i, goal: Vector2i) -> Array[Vector3]:
+	var back: Dictionary = {start: start}
+	var queue: Array[Vector2i] = [start]
+	var was: Array = [farm.rover_zone, farm.rover_depth]
+	while not queue.is_empty() and not back.has(goal):
+		var cell: Vector2i = queue.pop_front()
+		for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var next: Vector2i = cell + step
+			if back.has(next) or next.y < 0 or next.y >= grid.size() or next.x < 0 or next.x >= grid[next.y].length():
+				continue
+			var to: Vector3 = TunnelRock.at_in(grid, next)
+			if crew._zone_floor(to, Walker.RADIUS_M) and crew._zone_step_clear(TunnelRock.at_in(grid, cell), to):
+				back[next] = cell
+				queue.append(next)
+	var way: Array[Vector3] = []
+	var at: Vector2i = goal
+	while back.has(at) and at != start:
+		way.push_front(TunnelRock.at_in(grid, at))
+		at = back[at]
+	return way
+
+
+## The guest says each step of `route` over the link, no faster than a walk, and
+## the host takes it. "" or where it stopped.
+func _walk_over_link(guest: Node, id: String, route: Array[Vector3]) -> String:
+	var tag: String = CoopWalkers.zone_tag(farm.rover_zone, farm.rover_depth)
+	for to: Vector3 in route:
+		OS.delay_msec(ceili(crew.spot(crew.pose_of(id)).distance_to(to) * 1000.0 / 8.0))
+		# A step may be lost on the way, so it is said until the host has it.
+		var there: bool = _until(func() -> bool:
+			guest.walk([to.x, 0.0, to.z, 0.0, 4.0, tag])
+			return crew.spot(crew.pose_of(id)).is_equal_approx(to))
+		if not there:
+			return "The host did not take the guest's walk to %s" % to
+	return ""
 
 
 ## A guest's pose from `from` to `to`: true if the host took it.
@@ -723,14 +934,66 @@ func test_host_refuses_deep_water_and_takes_shallow() -> String:
 
 func test_hatch_is_remembered_only_beside_a_tractor() -> String:
 	_start()
-	_park(ZoneDepth.ZONE, 0, ZoneDepth.start_transform().origin)
-	_stand(ZoneDepth.start_transform().origin)
+	var hatch: Vector3 = LavaCrawl.hub_position()
+	_park(ZoneDepth.ZONE, 0, hatch)
+	_stand(hatch)
 	farm.trip_on_foot = false
-	crew.note_hatch(FRIEND, "somewhere")
-	if not crew._by_hatch.has(FRIEND):
-		return _end("A tractor trip forgot the walker's hatch")
+	crew.enter_area(FRIEND, LavaCrawl.ID)
+	if crew.is_out(FRIEND) or not crew.is_in_area(FRIEND, LavaCrawl.ID):
+		return _end("The walker did not climb in")
+	crew.leave_area(FRIEND)
+	if not crew.is_out(FRIEND) or not crew.spot(crew.pose_of(FRIEND)).is_equal_approx(hatch):
+		return _end("A tractor trip did not climb out on foot at the hatch")
 	farm.trip_on_foot = true
-	crew.note_hatch(FRIEND, "somewhere")
+	crew.enter_area(FRIEND, LavaCrawl.ID)
 	var kept: bool = crew._by_hatch.has(FRIEND)
+	crew.leave_area(FRIEND)
+	var out: bool = crew.is_out(FRIEND)
 	farm.trip_on_foot = false
-	return _end("A walk trip kept a hatch" if kept else "")
+	if kept or not out:
+		return _end("A walk trip: kept=%s, out after=%s" % [kept, out])
+	return _end()
+
+
+func test_a_save_with_the_rover_in_a_wet_cave_still_loads() -> String:
+	var original: Dictionary = SaveGame.snapshot()
+	var problem: String = ""
+	for zone: String in [WATER, ICE]:
+		GameState.new_farm()
+		GameState.rover_zone = zone
+		GameState.rover_lent = true
+		GameState.rover_lent_from = GameState.ROVER
+		var book: Dictionary = SaveGame.snapshot()
+		book.scene = SceneSwitcher.scene_for_zone(zone)
+		book.farm.erase("trip_on_foot")
+		book.farm.erase("_ore_at_entry")
+		GameState.new_farm()
+		var reason: String = SaveGame.restore(book)
+		if reason != "" or SaveGame.open_scene != SceneSwitcher.scene_for_zone(zone) or GameState.rover_zone != zone or GameState.trip_on_foot or CoopWalkers.is_out(GameState.local_player_id):
+			problem = "%s: %s, scene %s, rover %s" % [zone, reason, SaveGame.open_scene, GameState.rover_zone]
+			break
+	SaveGame.restore(original)
+	return problem
+
+
+func test_pod_valve_and_crawl_hatch_prompts_on_foot() -> String:
+	var view: RefCounted = SceneTest.new()
+	for case: Array in [[ICE, 0, "Open the pod"], [WATER, 1, "Shut the valve"], [WATER, 0, "Climb into the crawlspace"], [ICE, 0, "Climb into the crawlspace"]]:
+		var zone: String = case[0]
+		var scene: Node = await view._open(case[1], zone)
+		view._key(KEY_F)
+		await view._settle()
+		if view._walkers()._own == null:
+			return view._finish("No walker in %s" % zone)
+		var at: Vector3 = IceDepth.pod_position()
+		if case[2] == "Shut the valve":
+			at = AquiferDepth.seal_position(ZoneDepth.local_layout.seals[0])
+		elif case[2] == "Climb into the crawlspace":
+			at = AquiferCrawl.hub_position() if zone == WATER else IceCrawl.hub_position()
+		CoopWalkers.moved(at, 0.0, 0.0)
+		scene._process(0.0)
+		var verb: Dictionary = scene.verb_target()
+		if verb.get("verb") != case[2] or verb.get("action") != &"interact" or verb.get("at") != at:
+			return view._finish("%s prompt on foot in %s: %s %s" % [case[2], zone, scene._hub_near, verb])
+		view._finish("")
+	return ""

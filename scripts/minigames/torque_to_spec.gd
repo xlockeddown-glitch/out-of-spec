@@ -103,6 +103,7 @@ var _closeness: Array[int] = []
 var _score: int = MinigameScore.SKIPPED
 ## Set by a setup page before play(): what Esc/Skip does there. Empty in a real
 ## service, where the usual hint and result text stand.
+var bucket_pins := false
 var setup_hint: String = ""
 var _carry_s: float = 0.0
 var _last_usec: int = 0
@@ -322,7 +323,7 @@ func _set_nut(capped: bool) -> void:
 		return
 	_begin(Stage.SET)
 	if capped:
-		_hint_label.text = HOLD_CAP_HINT + "\n" + _hint_label.text
+		_hint_label.text = (HOLD_CAP_HINT.replace("nut", "pin") if bucket_pins else HOLD_CAP_HINT) + "\n" + _hint_label.text
 
 
 ## Ends the game with no score. At the result the score stands.
@@ -356,6 +357,9 @@ func _begin(next: Stage) -> void:
 			_stage_label.text = "FIVE NUTS TORQUED"
 			_hint_label.text = MinigameScore.practice_result(_score, MinigameScore.setup_result_text(_score) if setup_hint != "" else MinigameScore.service_text(_score), practice)
 			_hold_button.disabled = true
+	if bucket_pins:
+		_stage_label.text = _stage_label.text.replace("NUT", "PIN")
+		_hint_label.text = _hint_label.text.replace("marked nut", "marked pin")
 	_view.queue_redraw()
 
 
@@ -460,4 +464,4 @@ func _draw_view() -> void:
 	if _stage == Stage.SET or _stage == Stage.RESULT:
 		_view.draw_string(font, Vector2(left, h - 14.0), _said(), HORIZONTAL_ALIGNMENT_LEFT, bar_w, 22, mark)
 	elif _stage == Stage.READY:
-		_view.draw_string(font, Vector2(left, h - 14.0), "NUT %d IS NEXT" % (_nut + 1), HORIZONTAL_ALIGNMENT_LEFT, bar_w, 22, COLOR_MARK)
+		_view.draw_string(font, Vector2(left, h - 14.0), ("PIN %d IS NEXT" if bucket_pins else "NUT %d IS NEXT") % (_nut + 1), HORIZONTAL_ALIGNMENT_LEFT, bar_w, 22, COLOR_MARK)

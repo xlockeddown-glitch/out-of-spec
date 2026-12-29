@@ -74,7 +74,7 @@ func _click(bar: FarmToolbar, at: Vector2) -> bool:
 
 
 func _targets(bar: FarmToolbar) -> bool:
-	for i: int in 9:
+	for i: int in bar._slots.size():
 		var expected := Rect2(i * 104 + 2, 32 if i == 1 else 40, 100, 78)
 		if bar.slot_rect(i) != expected:
 			return false
@@ -165,7 +165,7 @@ func test_nine_tiles_and_their_counts_fit_beside_the_phone() -> String:
 	if not clear.encloses(bar.get_global_rect()):
 		problems.append("the strip leaves the clear area")
 	var strip := Rect2(Vector2.ZERO, bar.size)
-	for i: int in 9:
+	for i: int in bar._slots.size():
 		var tool: Tool = bar._slots[i]
 		bar._picked = tool
 		if not strip.encloses(bar.slot_rect(i)) or not strip.encloses(bar._tab_rect(i)):

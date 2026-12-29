@@ -7,7 +7,7 @@ extends Node
 ## the argument types, and its player argument is filled in here.
 const ACTIONS: Array[StringName] = [
 	&"check_board_wheel", &"buy_scooter", &"buy_electric_scooter", &"buy_cart", &"drive_cart",
-	&"build_ride", &"calibrate_ride",
+	&"build_ride", &"build_digger", &"calibrate_ride", &"calibrate_digger",
 	&"walk_tubes", &"borrow_tractor", &"solve_false_weight",
 	&"take_flat_stone", &"skip_stone", &"read_bottle", &"stamp_castle", &"fetch_throw", &"fetch_catch", &"swing_shoe", &"pitch_shoe", &"stop_pitch",
 	&"gnat_jar", &"let_gnats_go", &"start_kite", &"steer_kite", &"stop_kite", &"land_kite",
@@ -79,7 +79,7 @@ const ACTIONS: Array[StringName] = [
 ]
 ## What a player in bed may do and stay in bed: going to bed, paperwork, and
 ## saying where they are.
-const NO_WAKE: Array[StringName] = [&"skip_first", &"build_ride", &"calibrate_ride", &"snow_start", &"snow_finish", &"snow_cancel", &"snow_remove", &"fetch_throw", &"fetch_catch", &"swing_shoe", &"pitch_shoe", &"stop_pitch", &"mug_start", &"egg_start", &"knock_start", &"mug_finish", &"egg_finish", &"knock_finish", &"shape_quick", &"shape_start", &"shape_finish", &"mug_cancel", &"egg_cancel", &"knock_cancel", &"shape_cancel", &"forage_start", &"forage_cancel", &"forage_finish", &"tame_start", &"tame_step", &"tame_finish", &"tame_cancel", &"cook_start", &"cook_finish", &"cook_cancel", &"mine_start", &"mine_cancel", &"mine_finish", &"pole_start", &"pole_finish", &"pole_cancel", &"pole_color", &"take_spare_pole", &"fish_cancel", &"chart_echo", &"play_it_back", &"read_bottle", &"stamp_castle", &"gnat_jar", &"let_gnats_go", &"coffee_shift", &"npc_conversation", &"npc_prompt", &"npc_joke", &"mend_lamps", &"mend_crockery", &"open_stray_case", &"solve_false_weight", &"patch_suit", &"dig_survey_nail", &"setup_tractor", &"overhaul_tractor", &"setup_robot", &"overhaul_robot", &"buy_camp_supplies", &"go_to_bed", &"elevator_doze", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"take_skill_step", &"return_skill_step", &"spend_xp_certificate", &"set_lab_coat_color", &"set_tag_out"]
+const NO_WAKE: Array[StringName] = [&"skip_first", &"build_ride", &"build_digger", &"calibrate_ride", &"calibrate_digger", &"snow_start", &"snow_finish", &"snow_cancel", &"snow_remove", &"fetch_throw", &"fetch_catch", &"swing_shoe", &"pitch_shoe", &"stop_pitch", &"mug_start", &"egg_start", &"knock_start", &"mug_finish", &"egg_finish", &"knock_finish", &"shape_quick", &"shape_start", &"shape_finish", &"mug_cancel", &"egg_cancel", &"knock_cancel", &"shape_cancel", &"forage_start", &"forage_cancel", &"forage_finish", &"tame_start", &"tame_step", &"tame_finish", &"tame_cancel", &"cook_start", &"cook_finish", &"cook_cancel", &"mine_start", &"mine_cancel", &"mine_finish", &"pole_start", &"pole_finish", &"pole_cancel", &"pole_color", &"take_spare_pole", &"fish_cancel", &"chart_echo", &"play_it_back", &"read_bottle", &"stamp_castle", &"gnat_jar", &"let_gnats_go", &"coffee_shift", &"npc_conversation", &"npc_prompt", &"npc_joke", &"mend_lamps", &"mend_crockery", &"open_stray_case", &"solve_false_weight", &"patch_suit", &"dig_survey_nail", &"setup_tractor", &"overhaul_tractor", &"setup_robot", &"overhaul_robot", &"buy_camp_supplies", &"go_to_bed", &"elevator_doze", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"take_skill_step", &"return_skill_step", &"spend_xp_certificate", &"set_lab_coat_color", &"set_tag_out"]
 ## What is done only in a zone. A late one from a player already carried out (a command
 ## in flight at the 02:00 rescue) is refused by the farm and must not wake them from the
 ## bed they were put in.
@@ -97,6 +97,7 @@ const BELOW_ONLY: Array[StringName] = [
 ## rover lags.
 const AT_CELL: Array[StringName] = [&"adjust_setpoint", &"dig", &"fill", &"harvest_crop", &"place_stone", &"place_structure", &"remove_structure", &"move_structure", &"repair_structure", &"upgrade_structure", &"plant_crop", &"till"]
 const CELL_REACH_M: float = 6.0
+const SHOVEL_REACH_M: float = 4.0
 const FAR_REFUSAL: String = "Too far from the rover."
 ## A press the host may have acted on though no answer came in time. What only repeats itself (a place
 ## report, the airlock) keeps ZonePresence.NO_ANSWER, which its sender looks for, and so does a press cut
@@ -134,7 +135,7 @@ const PANEL_TARGETS: Array[StringName] = [&"complete_job", &"move_decor", &"remo
 ## or seat_allowed for the relay, or service_allowed for the wheel nuts) and
 ## pays only the helper validated and recorded when the round started via
 ## start_minigame (MinigameHelper.host_allows).
-const SCORED: Array[StringName] = [&"calibrate_at_bench", &"slot_spool_into_relay", &"service_wheels", &"setup_tractor", &"setup_robot", &"calibrate_ride"]
+const SCORED: Array[StringName] = [&"calibrate_at_bench", &"slot_spool_into_relay", &"service_wheels", &"setup_tractor", &"setup_robot", &"calibrate_ride", &"calibrate_digger"]
 
 ## Commands with their own checks or arguments before calling the farm.
 const DONE_HERE: Array[StringName] = [&"use_walk_aid", &"remove_structure", &"move_structure", &"plant_crop", &"hydro_plant"]
@@ -413,6 +414,18 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		reason = "Park the tractor beside the pump."
 	if reason == "" and _walkers().is_riding(player_id) and not action in CoopWalkers.WHILE_RIDING:
 		reason = CoopWalkers.RIDING_REFUSAL
+	var shovel: bool = action in [&"dig", &"fill"] and _walkers().is_out(player_id)
+	if reason == "" and action in [&"dig", &"fill"]:
+		if _walkers().is_in_area(player_id) or _farm().place_of(player_id) != ZonePresence.FARM:
+			reason = "Dig outside on the farm."
+		elif shovel:
+			reason = _walkers().shovel_problem(player_id) if arguments.size() == 1 else BAD_REQUEST_REFUSAL
+			if reason == "" and not is_within_reach(action, arguments, player_id):
+				reason = "Too far for the shovel."
+		elif player_id not in _farm().diggers or _walkers().borrowed.has(player_id):
+			reason = BuiltWheels.NO_DIGGER
+		elif arguments.size() < 2:
+			reason = BAD_REQUEST_REFUSAL
 	# Slice 336: rover work (at a cell, or moving a rover) does not run for a
 	# locked host rover. Other work (the bench, the board) is not the rover's.
 	if reason == "" and (action in AT_CELL or action.begins_with(&"move_rover")) and _farm().has_method(&"tractor_locked") and _farm().tractor_locked(GameState.ROVER) and player_id == GameState.HOST_PLAYER_ID and _farm().rover_for(player_id) == GameState.ROVER and not _walkers().is_out(player_id) and not _walkers().is_riding(player_id):
@@ -420,7 +433,7 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	if reason == "" and Shuttle.is_away_place(_farm().place_of(player_id)) and not action in ON_A_MOON \
 			and not action.begins_with(&"side_"):  # Each quest checks the sender's walker.
 		reason = MOON_REFUSAL
-	if reason == "" and player_id != _farm().local_player_id and not is_within_reach(action, arguments, player_id):
+	if reason == "" and not shovel and player_id != _farm().local_player_id and not is_within_reach(action, arguments, player_id):
 		if _builds_while_away(action, player_id):
 			reason = AWAY_REFUSAL
 			CoopSession.note_refusal(player_id, "refused %s: the rover is away from the farm" % action)
@@ -489,7 +502,7 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	var bench: bool = action == &"calibrate_at_bench"
 	var seat: bool = action == &"slot_spool_into_relay"
 	var service: bool = action == &"service_wheels"
-	var setup: bool = action in [&"setup_tractor", &"setup_robot", &"calibrate_ride"]
+	var setup: bool = action in [&"setup_tractor", &"setup_robot", &"calibrate_ride", &"calibrate_digger"]
 	var own_count: int = _own_count(action)
 	if scored and passed.size() == own_count + 2:
 		passed.pop_back()
@@ -540,7 +553,16 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	if bench:
 		MinigameScore.arm(_farm(), str(passed[0]), score)
 	var walk_before: Dictionary = WalkAreaXp.before(_farm(), player_id, action, arguments)
-	var result: Variant = (self if action in DONE_HERE else _farm()).callv(action, passed)
+	var result: Variant
+	if not shovel and action in [&"dig", &"fill"]:
+		var off: bool = arguments[2] if arguments.size() == 3 else MinigameSettings.mode() == MinigameSettings.Mode.OFF
+		result = _farm().digger_pass(arguments[0], arguments[1], action == &"dig", player_id, off)
+		if result == "":
+			_walkers().mining_pose(player_id, "digger", "", str(action))
+	elif shovel and action == &"dig":
+		result = _farm()._dig(arguments[0], player_id, false)
+	else:
+		result = (self if action in DONE_HERE else _farm()).callv(action, passed)
 	if action == &"skip_first":
 		return result
 	if action in [&"npc_joke", &"snow_start", &"snow_cancel", &"snow_remove", &"drive_cart", &"buy_cart", &"mug_start", &"egg_start", &"knock_start", &"shape_start", &"mug_cancel", &"egg_cancel", &"knock_cancel", &"shape_cancel", &"forage_start", &"forage_cancel", &"mine_start", &"mine_cancel", &"cook_start", &"cook_cancel", &"tame_start", &"tame_step", &"tame_cancel"] or (action in [&"forage_finish", &"mine_finish", &"cook_finish", &"tame_finish"] and not result.ok):
@@ -561,7 +583,7 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 			var none_here: Array[String] = []
 			_farm().update_quests(none_here, false, {})
 		return result
-	if setup or action in [&"build_ride", &"open_stray_case", &"overhaul_tractor", &"overhaul_robot", &"play_it_back", &"mend_lamps"] or (action in [&"npc_show", &"dig_survey_nail"] and result != ""):
+	if setup or action in [&"build_ride", &"build_digger", &"open_stray_case", &"overhaul_tractor", &"overhaul_robot", &"play_it_back", &"mend_lamps"] or (action in [&"npc_show", &"dig_survey_nail"] and result != ""):
 		return result
 	if action == &"burrow_last":
 		if result["ok"]:
@@ -692,8 +714,11 @@ func is_within_reach(action: StringName, arguments: Array, player_id: String = "
 	if action in CoopWalkers.ON_FOOT and _walkers().is_out_on_farm(player_id):
 		var pose: Variant = _walkers().out.get(player_id, [])
 		if not pose is Array or (pose as Array).size() < 3:
-			return true
+			return action not in [&"dig", &"fill"]
 		stand = Vector2((pose as Array)[0], (pose as Array)[2])
+		if action in [&"dig", &"fill"]:
+			var cell: Vector3i = arguments[0]
+			return Terrain.cell_at(stand) != Vector2i(cell.x, cell.z) and _near_cell(cell, stand, SHOVEL_REACH_M)
 	else:
 		var who: String = player_id if player_id != "" else farm.local_player_id
 		var rover_id: String = _walkers().borrowed.get(who, farm.rover_for(who))
@@ -730,9 +755,9 @@ func _near_footprint(origin: Vector2i, kind: String, rot: int, stand: Vector2) -
 	return false
 
 
-func _near_cell(cell: Vector3i, stand: Vector2) -> bool:
+func _near_cell(cell: Vector3i, stand: Vector2, reach: float = CELL_REACH_M) -> bool:
 	var middle := Vector2((cell.x + 0.5) * Terrain.CELL_M, (cell.z + 0.5) * Terrain.CELL_M)
-	return middle.distance_to(stand) <= CELL_REACH_M
+	return middle.distance_to(stand) <= reach
 
 
 ## The player's line for a request that failed problem(): it names the argument that was
@@ -789,6 +814,12 @@ func problem(action: StringName, arguments: Array) -> String:
 			return "'%s' needs the ID shown on the panel." % action
 	elif player_index >= 0:
 		expected = expected.slice(0, player_index)
+	if action in [&"dig", &"fill"] and given in [2, 3]:
+		if not arguments[1] is int or arguments[1] < 0 or arguments[1] > 3 or (given == 3 and not arguments[2] is bool):
+			return "Invalid digger heading or mode."
+		given = 1
+	if action == &"calibrate_digger" and (given == 0 or not arguments[0] is int or arguments[0] < 0 or arguments[0] > MinigameScore.MAX_SCORE):
+		return "'calibrate_digger' has a bad score."
 	if action in SCORED:
 		if given == expected.size() + 2:
 			if typeof(arguments[-1]) != TYPE_STRING:

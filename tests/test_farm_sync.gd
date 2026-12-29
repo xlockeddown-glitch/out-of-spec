@@ -153,6 +153,8 @@ func _count(gs: GameStateScript) -> Dictionary:
 
 
 func test_every_saved_variable_has_a_signal_or_is_named_as_without() -> String:
+	if FarmSync.SHOWN_BY.get(&"diggers_changed") != ["diggers"]:
+		return "The bucket needs its own signal."
 	if FarmSync.SHOWN_BY.get(&"built_rides_changed") != ["built_rides"]:
 		return "The workbench needs its own signal."
 	if FarmSync.SHOWN_BY.get(&"fish_tired_changed") != ["fish_tired"]:

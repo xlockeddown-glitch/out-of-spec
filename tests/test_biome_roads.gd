@@ -416,7 +416,8 @@ func test_the_host_refuses_a_road_dig_and_a_road_wall() -> String:
 	commands.state = gs
 	var cell: Vector3i = _plain_road_cell()
 	var bad: String = ""
-	var dug: Variant = commands.execute("player_1", &"dig", [cell])
+	gs.diggers["player_1"] = 0
+	var dug: Variant = commands.execute("player_1", &"dig", [cell, 0])
 	if dug != BiomeData.ROAD_TEXT:
 		bad = "The host's road dig answered %s" % [dug]
 	var wall: Variant = commands.execute("player_1", &"place_stone", [cell, StonePieces.WALL])

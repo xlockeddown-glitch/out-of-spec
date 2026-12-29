@@ -156,6 +156,8 @@ func test_on_foot_lists_walking_not_interact() -> String:
 				actions.append(&"walk")
 			elif line.has("action"):
 				actions.append(line["action"])
+				if line.action in [&"rover_dig", &"rover_fill"] and ("shovel" not in line.verb or "tractor" not in line.verb):
+					return "Both ways to dig and fill belong in the guide."
 		if group["title"] == "ON FOOT":
 			if not actions.has(&"walk") or actions.has(&"interact"):
 				return "ON FOOT must list walking and not interact: %s" % [actions]

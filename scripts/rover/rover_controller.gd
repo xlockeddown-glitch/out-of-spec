@@ -92,6 +92,8 @@ class UplinkCommand:
 	var offset_steps: int
 	var shown_cost: int
 	## The soil under the rover or the dig in front when the key was pressed.
+	var heading := 0
+	var row: Array[Vector2i] = []
 	var cell: Vector2i = Vector2i.MAX
 	var had_crop: bool = false
 	## Where the rover stood, so a small drift keeps the dig and a large one cancels it.
@@ -197,6 +199,11 @@ var _glitch_text: String = ""
 var _hazard: bool = false
 var _hazard_wait: float = 0.0
 var _was_flat: bool = false
+const Digger := preload("res://scripts/rover/tractor_digger.gd")
+var _digger: Digger
+var _swing: UplinkCommand
+var _age := 0.0
+var _visit := 0
 var _visual: Node3D
 var _rack_can: ModelSlot
 var _drum: ModelSlot
@@ -238,6 +245,7 @@ func _ready() -> void:
 	GameState.farm_loaded.connect(_refresh_rack)
 	GameState.farm_loaded.connect(_refresh_badge)
 	GameState.workshop_changed.connect(_refresh_badge)
+	GameState.diggers_changed.connect(_fit_digger)
 	GameState.fuel_changed.connect(_refresh_rack)
 	GameState.marmalade_changed.connect(_refresh_rack)
 	GameState.rover_place_changed.connect(_show_place)
@@ -267,7 +275,9 @@ func _exit_tree() -> void:
 
 
 func _unpark() -> void:
-	_commands = _commands.filter(func(cmd: UplinkCommand) -> bool: return cmd.command != Command.PLANT)
+	_swing = null
+	_visit += 1
+	_commands = _commands.filter(func(cmd: UplinkCommand) -> bool: return cmd.command not in [Command.PLANT, Command.DIG, Command.FILL])
 	CoopRovers.reset_biome_crossing(rover_id)
 	global_transform = CoopRovers.place(rover_id) if CoopRovers.together() and CoopRovers.has_place(rover_id) else GameState.parked_rover_transform(rover_id, _start_transform)
 	_put_back_on_land()
@@ -403,6 +413,7 @@ func _input(event: InputEvent) -> void:
 
 func _physics_process(delta: float) -> void:
 	_uplink_clock += delta
+	_step_digger(delta)
 	_update_line_of_sight(delta)
 	if not is_local_rover():
 		CoopRovers.moves_here(rover_id, false)
@@ -471,13 +482,16 @@ func set_rover_id(new_id: String) -> void:
 ## carry `seed_id` and `offset_steps`, or the current ones if no seed is given.
 func queue_command(command: Command, seed_id: String = "", offset_steps: int = 0) -> void:
 	if _can_send_command():
-		_commands.append(_make_command(command, seed_id, offset_steps))
+		var sent: UplinkCommand = _make_command(command, seed_id, offset_steps)
+		if sent != null:
+			_commands.append(sent)
 
 
 func _can_send_command() -> bool:
 	return is_local_rover() and not GameState.rover_is_away(rover_id) and not CoopWalkers.away_from_own_rover()
 
 
+## The command as it is now, or null if the digger can't take it.
 func _make_command(command: Command, seed_id: String = "", offset_steps: int = 0) -> UplinkCommand:
 	if command in [Command.PLANT, Command.TILL] and seed_id == "":
 		seed_id = GameState.current_seed()
@@ -488,10 +502,15 @@ func _make_command(command: Command, seed_id: String = "", offset_steps: int = 0
 		var under: Vector3i = cell_under()
 		sent.cell = Vector2i(under.x, under.z)
 		sent.had_crop = GameState.plantings.has(under)
-	if command == Command.DIG:
-		# The cell in front now, as the outline shows it when nothing is in flight;
-		# with one in flight the outline keeps showing that one until it lands.
-		sent.cell = dig_cell()
+	if command in [Command.DIG, Command.FILL]:
+		if _swing != null:
+			return null
+		if ground != null and not has_digger():
+			(dig_rejected if command == Command.DIG else fill_rejected).emit(BuiltWheels.NO_DIGGER)
+			return null
+		sent.heading = dig_heading()
+		sent.row = dig_row(dig_cell(), sent.heading)
+		sent.cell = sent.row[0]
 		sent.origin = global_position
 	return sent
 
@@ -540,6 +559,10 @@ func _show_place() -> void:
 		return
 	_refresh_rack()
 	_refresh_badge()
+	_swing = null
+	_fit_digger()
+	if _digger != null:
+		_digger.pose(0, false)
 	var away: bool = GameState.rover_is_away(rover_id, _zone) or (rover_id == GameState.TUNNEL_ROVER and GameState.trip_on_foot)
 	visible = not away
 	process_mode = Node.PROCESS_MODE_DISABLED if away else Node.PROCESS_MODE_INHERIT
@@ -610,7 +633,56 @@ func _deliver_uplink() -> void:
 		_applied_steer = frame.steer
 	while not _commands.is_empty() and _commands[0].sent_at <= arrival_cutoff:
 		var cmd: UplinkCommand = _commands.pop_front()
-		_execute(cmd)
+		if cmd.command in [Command.DIG, Command.FILL] and _digger != null:
+			if _swing == null:
+				_swing = cmd
+				_age = 0
+		else:
+			_execute(cmd)
+
+
+func _fit_digger() -> void:
+	if _visual == null:
+		return
+	if GameState.owner_of_rover(rover_id) not in GameState.diggers:
+		if _digger != null:
+			_digger.free()
+			_digger = null
+		_swing = null
+	elif _digger == null:
+		_digger = Digger.new()
+		_digger.name = "Digger"
+		_visual.add_child(_digger)
+
+
+func _step_digger(delta: float) -> void:
+	if _digger == null:
+		return
+	if not is_local_rover():
+		var play: Dictionary = CoopWalkers.scoops.get(GameState.owner_of_rover(rover_id), {})
+		if not play.is_empty():
+			var elapsed: float = (Time.get_ticks_msec() - play.start) * 0.001
+			if elapsed < Digger.DURATION or _age > 0:
+				_age = elapsed if elapsed < Digger.DURATION else 0.0
+				_digger.pose(_age, play.phase == "fill")
+		return
+	if _swing == null:
+		return
+	var fill := _swing.command == Command.FILL
+	var contact: float = Digger.TIP if fill else Digger.BITE
+	var before := _age
+	_age += delta
+	if before < contact and (CoopWalkers.away_from_own_rover() or _drift_from(_swing.origin) > dig_drift_m):
+		if not CoopWalkers.away_from_own_rover():
+			(fill_rejected if fill else dig_rejected).emit(MOVED_REFUSAL)
+		_swing = null
+		_digger.pose(0, false)
+		return
+	_digger.pose(_age, fill)
+	if before < contact and _age >= contact:
+		_execute(_swing)
+	if _age >= Digger.DURATION:
+		_swing = null
 
 
 func _execute(cmd: UplinkCommand) -> void:
@@ -631,10 +703,8 @@ func _execute(cmd: UplinkCommand) -> void:
 				_till_under_rover(cmd.seed_id, cmd.offset_steps, cmd.shown_cost)
 		Command.ZERO_STEERING:
 			_zero_steering()
-		Command.DIG:
-			_change_ground(true, cmd.cell)
-		Command.FILL:
-			_change_ground(false)
+		Command.DIG, Command.FILL:
+			_change_ground(cmd.command == Command.DIG, cmd.cell, cmd.heading)
 
 
 # --- Steering glitch --------------------------------------------------------
@@ -776,6 +846,8 @@ func _lie_on_ground(delta: float) -> void:
 	var share: float = 1.0 - exp(-tip_per_s * delta)
 	_tip = _tip.slerp((global_basis.inverse() * lies).get_rotation_quaternion(), share)
 	_visual.basis = Basis(_tip * _lean(delta))
+	if _digger != null:
+		_visual.rotate_object_local(Vector3.RIGHT, _digger.dip)
 	var highest_m: float = ground.height_at(global_position)
 	var middle_m: float = highest_m
 	for side: float in [-half_track_m, half_track_m]:
@@ -897,21 +969,44 @@ func dig_cell() -> Vector2i:
 ## flight was pressed for, else the one in front now. The command and the outline
 ## both ask here.
 func dig_target() -> Vector2i:
+	var cmd := ground_press()
+	return cmd.cell if cmd != null else dig_cell()
+
+
+func ground_press() -> UplinkCommand:
+	if _swing != null:
+		return _swing
 	for cmd: UplinkCommand in _commands:
-		if cmd.command == Command.DIG:
-			return cmd.cell
-	return dig_cell()
+		if cmd.command in [Command.DIG, Command.FILL]:
+			return cmd
+	return null
+
+
+func has_digger() -> bool:
+	return GameState.local_player_id in GameState.diggers and GameState.local_player_id not in CoopWalkers.borrowed
+
+
+func dig_heading() -> int:
+	return posmod(roundi(-global_rotation.y / (PI * 0.5)), 4)
+
+
+func dig_row(at: Vector2i, heading: int) -> Array[Vector2i]:
+	var grade: int = GameState.diggers.get(GameState.local_player_id, 0)
+	return BuiltWheels.row(at, heading, 1 if MinigameSettings.mode() == MinigameSettings.Mode.OFF else grade)
 
 
 ## True when this rover can dig at all on this screen (the outline is shown, teal or
 ## amber): on the farm's ground, in the world, not out on foot or away.
 func can_aim_dig() -> bool:
-	return visible and is_local_rover() and ground != null and not CoopWalkers.away_from_own_rover() and not GameState.rover_is_away(rover_id)
+	return visible and is_local_rover() and has_digger() and ground != null and not CoopWalkers.away_from_own_rover() and not GameState.rover_is_away(rover_id)
 
 
 ## Why a dig pressed now would not work, or "": the rover rolling too fast, then the
 ## host's own rule for the cell (GameState.dig_problem, the same call dig() makes).
 func dig_problem() -> String:
+	var cmd := ground_press()
+	if cmd != null and cmd.command == Command.FILL:
+		return GameState.fill_problem(cmd.cell) if is_stopped() else STOP_FIRST
 	if absf(_speed_mps) > dig_drift_speed_mps:
 		return STOP_FIRST
 	return GameState.dig_problem(dig_target(), true)
@@ -919,14 +1014,14 @@ func dig_problem() -> String:
 
 ## Drops a dig in flight once the rover has drifted past the allowance, and says so.
 func _cancel_drifted_digs() -> void:
-	var dropped: bool = false
+	var dropped := -1
 	for i: int in range(_commands.size() - 1, -1, -1):
 		var cmd: UplinkCommand = _commands[i]
-		if cmd.command == Command.DIG and _drift_from(cmd.origin) > dig_drift_m:
+		if cmd.command in [Command.DIG, Command.FILL] and _drift_from(cmd.origin) > dig_drift_m:
 			_commands.remove_at(i)
-			dropped = true
-	if dropped:
-		dig_rejected.emit(MOVED_REFUSAL)
+			dropped = cmd.command
+	if dropped >= 0:
+		(dig_rejected if dropped == Command.DIG else fill_rejected).emit(MOVED_REFUSAL)
 
 
 func _drift_from(origin: Vector3) -> float:
@@ -936,22 +1031,27 @@ func _drift_from(origin: Vector3) -> float:
 ## Digs or fills in front of it. A fill must stand, so that the cell outlined is the
 ## cell filled [ASSUMPTION]. A dig may roll a little (dig_drift_speed_mps) and
 ## digs the cell it was pressed for (`pressed`, else the one in front).
-func _change_ground(deeper: bool, pressed: Vector2i = Vector2i.MAX) -> void:
+func _change_ground(deeper: bool, pressed: Vector2i = Vector2i.MAX, heading: int = -1) -> void:
 	var rejected: Signal = dig_rejected if deeper else fill_rejected
 	if ground == null:
 		rejected.emit(ROCK_REFUSAL if deeper else "There is nothing to fill here.")
 		return
 	if (absf(_speed_mps) > dig_drift_speed_mps) if deeper else not is_stopped():
+		_swing = null
+		if _digger != null:
+			_digger.pose(0, false)
 		rejected.emit(STOP_FIRST)
 		return
-	var target: Vector2i = pressed if deeper and pressed != Vector2i.MAX else dig_cell()
-	var cell := Vector3i(target.x, 0, target.y)
-	var problem: String
-	if deeper:
-		problem = await FarmCommands.request(&"dig", [cell])
-	else:
-		problem = await FarmCommands.request(&"fill", [cell])
-	if problem != "" and is_inside_tree():
+	var target: Vector2i = pressed if pressed != Vector2i.MAX else dig_cell()
+	var ticket := _visit
+	var args := [Vector3i(target.x, 0, target.y), dig_heading() if heading < 0 else heading]
+	if FarmCommands.guest:
+		args.append(MinigameSettings.mode() == MinigameSettings.Mode.OFF)
+	var problem: String = await FarmCommands.request(&"dig" if deeper else &"fill", args)
+	if problem != "" and ticket == _visit and is_inside_tree():
+		_swing = null
+		if _digger != null:
+			_digger.pose(0, false)
 		rejected.emit(problem)
 
 
@@ -1084,7 +1184,7 @@ static func spawn_peer_from(template: RoverController, peer_rover_id: String) ->
 	peer.antenna = peer.get_node_or_null("Antenna") as Node3D
 	var peer_visual: Node = peer.get_node_or_null("VisualRoot")
 	if peer_visual != null:
-		var runtime_names: Array[String] = ["OwnerTrim", "FuelCan", "FuelDipstick", "GradeBadge", "MarmaladeDrum"]
+		var runtime_names: Array[String] = ["OwnerTrim", "FuelCan", "FuelDipstick", "GradeBadge", "MarmaladeDrum", "Digger"]
 		if template._visual != null:
 			if template._visual is ModelSlot and (template._visual as ModelSlot)._model != null:
 				runtime_names.append((template._visual as ModelSlot)._model.name)
