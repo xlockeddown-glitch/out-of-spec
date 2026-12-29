@@ -24,6 +24,7 @@ const FREE_SEARCH_M: float = 16.0
 const FREE_WAYS: int = 24
 
 var camera: Camera3D
+var paddle_walk: Callable
 var model := WalkerModel.new(GameState.local_player_id)
 ## True while walk_run is held (set each physics tick, and by walk()).
 var running: bool = false
@@ -64,7 +65,10 @@ func _physics_process(delta: float) -> void:
 		Input.get_axis(&"rover_steer_left", &"rover_steer_right"),
 		Input.get_axis(&"rover_forward", &"rover_reverse"))
 	running = not PlaytestNotes.is_typing() and Input.is_action_pressed(&"walk_run")
-	walk(Vector3(keys.x, 0, keys.y) if CoopWalkers.driving.has(GameState.local_player_id) else heading(keys, camera.global_basis), delta)
+	if paddle_walk.is_valid() and not PlaytestNotes.is_typing() and CoopWalkers.on_farm(GameState.local_player_id):
+		walk(paddle_walk.call(), delta)
+	else:
+		walk(Vector3(keys.x, 0, keys.y) if CoopWalkers.driving.has(GameState.local_player_id) else heading(keys, camera.global_basis), delta)
 	# The old scene may step once more while its replacement fades in.
 	if (self is TunnelWalker) == CoopWalkers.is_in_zone(GameState.local_player_id):
 		CoopWalkers.moved(global_position, rotation.y, model.speed_mps)
