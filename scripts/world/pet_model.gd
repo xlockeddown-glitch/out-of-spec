@@ -38,6 +38,7 @@ const GREY_EYE_RADIUS: float = 0.021
 const BROWN_EYE_RADIUS: float = 0.0205
 const TORTOISE_EYE := Vector3(0.038, 0.214, -0.354)
 const TORTOISE_EYE_RADIUS: float = 0.0145
+const TORTOISE_HIP_M: float = 0.098
 const PUPILS: Array[Vector3] = [Vector3(-0.074, 0.151, -0.171), Vector3(0.076, 0.144, -0.167)]
 const PUPIL_RADII: Array[float] = [0.017, 0.015]
 
@@ -93,8 +94,18 @@ func _process(delta: float) -> void:
 	for i: int in _feet.size():
 		# Neighbors step in turn.
 		_feet[i].rotation.x = sin(_clock_s * STEPS_S + (PI if i % 2 == 1 else 0.0)) * 0.5 * pace
+		# The tortoise's flat sole is wide: the hip rises so a swung foot stays on the floor.
+		if id == "tortoise":
+			_feet[i].position.y = TORTOISE_HIP_M + _tortoise_lift(_feet[i].rotation.x)
 	if _brush != null:
 		_brush.rotation.y = -_clock_s * STEPS_S * 1.5
+
+
+## How far below the floor the sole or the middle nail would reach at this swing, in model metres.
+static func _tortoise_lift(swing: float) -> float:
+	var sole: float = -TORTOISE_HIP_M * cos(swing) - 0.045 * absf(sin(swing))
+	var nail: float = -0.089 * cos(swing) + 0.052 * sin(swing) - 0.009
+	return maxf(0.0, -TORTOISE_HIP_M - minf(sole, nail))
 
 
 # --- Two rats ------------------------------------------------------------------
@@ -357,8 +368,8 @@ func _build_tortoise() -> void:
 		_eye_node(self, TORTOISE_EYE * Vector3(side, 1, 1), TORTOISE_EYE_RADIUS)
 	# Four thick columnar legs with soft folds and rounded nails, swinging from hip joints.
 	for side: float in [-1.0, 1.0]:
-		_kit_foot(self, Vector3(0.145 * side, 0.098, -0.135), "pet_tortoise_leg_f", _draw_tortoise_leg.bind(true))
-		_kit_foot(self, Vector3(0.148 * side, 0.098, 0.155), "pet_tortoise_leg_b", _draw_tortoise_leg.bind(false))
+		_kit_foot(self, Vector3(0.145 * side, TORTOISE_HIP_M, -0.135), "pet_tortoise_leg_f", _draw_tortoise_leg.bind(true))
+		_kit_foot(self, Vector3(0.148 * side, TORTOISE_HIP_M, 0.155), "pet_tortoise_leg_b", _draw_tortoise_leg.bind(false))
 
 
 static func _draw_tortoise_body(kit: RoundKit) -> void:

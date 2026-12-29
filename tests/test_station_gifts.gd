@@ -545,6 +545,17 @@ func test_the_shelter_brackets_reach_across_both_gaps() -> String:
 	return ""
 
 
+func test_the_shelter_stove_pipe_reaches_the_roof() -> String:
+	var part: Dictionary = StationGifts.parts("east_shelter")[0]
+	var arrays: Array = StationGiftArt.shelter_static_mesh(part["size"], part["height"]).surface_get_arrays(0)
+	var corners: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var top: float = 0.0
+	for i: int in corners.size():
+		if Vector2(corners[i].x + 0.78, corners[i].z + 0.21).length() < 0.07 and arrays[Mesh.ARRAY_COLOR][i].to_html() == StationGiftArt.IRON_LOW.to_html():
+			top = maxf(top, corners[i].y)
+	return "" if top > float(part["height"]) - 0.02 else "The stove pipe stops short of the roof, at %s." % top
+
+
 func test_the_bay_lamp_ring_rests_on_the_hook() -> String:
 	var part: Dictionary = StationGifts.parts("bram_second_bay")[0]
 	var model := StationGiftModel.of(part)

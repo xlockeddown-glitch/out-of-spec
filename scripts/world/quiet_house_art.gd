@@ -589,10 +589,11 @@ static func build_garden_door(parent: Node3D) -> void:
 		# Drawn flat and stood upright via LYING_X so front-facing door shoulders are genuinely rounded.
 		kit.box(Vector3(1.90, 0.14, 2.68), WOOD, Vector3(8.0, 1.34, -3.92), LYING_X, 0.24, 0.035)
 		kit.box(Vector3(1.62, 0.10, 2.44), SAGE, Vector3(8.0, 1.33, -3.82), LYING_X, 0.18, 0.025)
+		# The fittings reach back into the green panel: the frost in front of it comes off.
 		for h: float in [0.95, 1.76]:
-			kit.box(Vector3(1.68, 0.085, 0.08), CREAM, Vector3(8.0, h, -3.66), Vector3.ZERO, 0.025, 0.012)
-		kit.box(Vector3(0.075, 0.82, 0.07), CREAM, Vector3(8.0, 1.355, -3.66), Vector3.ZERO, 0.02, 0.01)
-		kit.can(0.085, 0.085, 0.03, BRASS_DARK, Vector3(7.30, 1.16, -3.71), LYING_X, 10, 0.008)
+			kit.box(Vector3(1.68, 0.085, 0.155), CREAM, Vector3(8.0, h, -3.6975), Vector3.ZERO, 0.025, 0.012)
+		kit.box(Vector3(0.075, 0.82, 0.15), CREAM, Vector3(8.0, 1.355, -3.70), Vector3.ZERO, 0.02, 0.01)
+		kit.can(0.085, 0.085, 0.095, BRASS_DARK, Vector3(7.30, 1.16, -3.775), LYING_X, 10, 0.008)
 		kit.ball(Vector3(0.16, 0.16, 0.14), BRASS, Vector3(7.30, 1.16, -3.60), Vector3.ZERO, 10, RoundKit.GLASS))
 
 
