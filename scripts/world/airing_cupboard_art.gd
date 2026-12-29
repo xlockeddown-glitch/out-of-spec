@@ -27,7 +27,7 @@ static func washing_lines(k: RoundKit, area: WalkArea, top: Vector3) -> void:
 				_post(k, p)
 			elif (i + line) % 4 == 0:
 				_peg(k, p, line, i)
-		k.tube(cord, 0.031, MILK, 6)
+		k.tube(cord, 0.031, MILK, 4)
 	_vault(k, top)
 	_limestone(k, area.cell_to_world(AiringCupboard.CELLS.breathing_gap))
 	_sewing_shelf(k, area.cell_to_world(AiringCupboard.CELLS.pea_wall))
@@ -35,11 +35,10 @@ static func washing_lines(k: RoundKit, area: WalkArea, top: Vector3) -> void:
 
 ## Turned ends for the knots in CupboardTrim. Both sets of posts are in rock cells.
 static func _post(k: RoundKit, at: Vector3) -> void:
-	k.lathe([Vector2(0, -1.48), Vector2(0.11, -1.48), Vector2(0.09, -0.39),
-			Vector2(0.15, -0.27), Vector2(0.15, -0.21), Vector2(0.083, -0.14),
-			Vector2(0.082, 0.06), Vector2(0.17, 0.095), Vector2(0.175, 0.17),
-			Vector2(0.12, 0.24), Vector2(0, 0.26)],
-			[BARK, CHESTNUT, CLAY, FLAX, BARK, CHESTNUT, BARK, CLAY, FLAX, MILK], at, Vector3.ZERO, 8)
+	k.lathe([Vector2(0, -1.48), Vector2(0.11, -1.48), Vector2(0.15, -0.25),
+			Vector2(0.083, -0.14), Vector2(0.082, 0.06), Vector2(0.175, 0.12),
+			Vector2(0.15, 0.216), Vector2(0, 0.26)],
+			[BARK, CHESTNUT, FLAX, CHESTNUT, BARK, CLAY, FLAX], at, Vector3.ZERO, 6)
 
 
 ## The jaws straddle the cord. Even at the deepest sag they finish above two meters.
@@ -47,8 +46,8 @@ static func _peg(k: RoundKit, at: Vector3, line: int, index: int) -> void:
 	k.frame = RoundKit.pose(at, Vector3(0, 14 + line * 5, 9 * (index % 3 - 1)))
 	for side: int in [-1, 1]:
 		k.rod(Vector3(0, -0.105, 0.041 * side), Vector3(0, 0.155, 0.077 * side),
-				0.045, CLOTH[(line + index / 4) % 3], 7)
-	k.rod(Vector3(-0.058, 0.055, 0), Vector3(0.058, 0.055, 0), 0.049, FLAX, 7)
+				0.049, CLOTH[(line + index / 4) % 3], 4)
+	k.rod(Vector3(-0.058, 0.055, 0), Vector3(0.058, 0.055, 0), 0.049, FLAX, 5)
 	k.frame = Transform3D.IDENTITY
 
 
@@ -58,23 +57,23 @@ static func _vault(k: RoundKit, top: Vector3) -> void:
 	var foot := Vector3(-15.82, 2.56, -3.25)
 	var end: Vector3 = top + Vector3(-1.15, 0.02, -0.45)
 	var stone: Array[PackedVector3Array] = []
-	for i: int in 15:
-		var t: float = clampf((i - 1) / 12.0, 0, 1)
+	for i: int in 11:
+		var t: float = clampf((i - 1) / 8.0, 0, 1)
 		var at: Vector3 = foot.lerp(end, t)
 		at.y += 1.42 * sin(PI * t) + 0.07 * sin(4 * PI * t)
-		var reach: float = (0.36 + 0.55 * pow(1.0 - t, 3) + 0.07 * sin(15 * t)) if i > 0 and i < 14 else 0.0
+		var reach: float = (0.36 + 0.55 * pow(1.0 - t, 3) + 0.07 * sin(15 * t)) if i > 0 and i < 10 else 0.0
 		var row := PackedVector3Array()
-		for j: int in 12:
-			var a: float = TAU * j / 12
+		for j: int in 10:
+			var a: float = TAU * j / 10
 			row.append(at + Vector3(0, cos(a) * 1.13, sin(a)) * reach)
 		stone.append(row)
-	k.skin(stone, [SHALE, SHALE, FLAX, SLATE, SLATE, INK, SLATE, SLATE, SLATE, SHALE, SHALE, SHALE],
+	k.skin(stone, [SHALE, SHALE, FLAX, SLATE, INK, SLATE, SLATE, SLATE, SHALE, SHALE],
 			true, RoundKit.MATTE, false, false, true)
 	# Fine roots trail from the broken edge as far as the first rope knot.
-	for i: int in 3:
-		var start: Vector3 = end + Vector3(-0.84 + i * 0.24, -0.09, 0.06)
+	for i: int in 2:
+		var start: Vector3 = end + Vector3(-0.84 + i * 0.36, -0.09, 0.06)
 		k.tube([start, start + Vector3(0.05, -0.29, 0.13), start + Vector3(0.18, -0.6, 0.16),
-				start + Vector3(0.13, -0.82 + 0.18 * i, 0.18)], 0.057, FLAX, 6, 0.24)
+				start + Vector3(0.13, -0.82 + 0.18 * i, 0.18)], 0.057, FLAX, 5, 0.24)
 
 
 ## Five fluted surrounds, all alike so the loose thread still gives away the breathing gap.
@@ -85,39 +84,55 @@ static func _limestone(k: RoundKit, at: Vector3) -> void:
 		var tall: float = 2.03 + 0.16 * sin(i * 2.1)
 		for side: int in [-1, 1]:
 			var foot := Vector3(x + side * 0.3, 0.19, at.z - 1.29)
-			k.lathe([Vector2.ZERO, Vector2(0.25, 0.08), Vector2(0.225, tall * 0.61),
-					Vector2(0.28, tall * 0.7), Vector2(0.26, tall * 0.78), Vector2(0.21, tall * 0.91),
-					Vector2(0, tall)], [INK, SLATE, SHALE, FLAX, SHALE, MILK], foot, Vector3.ZERO, 8)
-		k.ball(Vector3(0.96, 0.42, 0.52), SHALE, Vector3(x, tall, at.z - 1.27), Vector3.ZERO, 8)
+			k.lathe([Vector2.ZERO, Vector2(0.22, 0.08), Vector2(0.28, tall * 0.7),
+					Vector2(0.26, tall * 0.78), Vector2(0.21, tall * 0.91), Vector2(0, tall)],
+					[INK, SLATE, FLAX, SHALE, MILK], foot, Vector3.ZERO, 6)
+		k.ball(Vector3(0.96, 0.42, 0.52), SHALE, Vector3(x, tall, at.z - 1.27), Vector3.ZERO, 6)
 	for side: int in [-1, 1]:
 		var pin: Vector3 = at + Vector3((HillQuests.LUNG - 2) * 0.92 + side * 0.3, 1.93, -1.29)
 		k.tube([pin, pin + Vector3(side * 0.14, 0.22, 0.26),
-				pin + Vector3(side * 0.22, 0.22, 0.755)], 0.068, CHESTNUT, 8)
+				pin + Vector3(side * 0.22, 0.22, 0.755)], 0.068, CHESTNUT, 6)
 
 
 ## Spare twine above Posy's five hooks. A folded striped cloth and two wound bobbins.
 static func _sewing_shelf(k: RoundKit, wall: Vector3) -> void:
 	k.frame = RoundKit.pose(wall + Vector3(0, 2.45, -0.87))
-	k.box(Vector3(4.12, 0.19, 0.73), CHESTNUT, Vector3.ZERO, Vector3.ZERO, 0.16, 0.065)
-	k.rod(Vector3(-1.87, 0.024, 0.353), Vector3(1.87, 0.024, 0.353), 0.045, FLAX)
+	k.box(Vector3(4.12, 0.19, 0.73), CHESTNUT, Vector3.ZERO, Vector3.ZERO, 0.11, 0.065)
+	k.rod(Vector3(-1.87, 0.024, 0.353), Vector3(1.87, 0.024, 0.353), 0.045, FLAX, 5)
 	for side: int in [-1, 1]:
 		k.tube([Vector3(side * 1.63, -0.36, -0.29), Vector3(side * 1.63, -0.24, -0.06),
-				Vector3(side * 1.63, -0.065, 0.24)], 0.092, BARK, 7)
+				Vector3(side * 1.63, -0.065, 0.24)], 0.092, BARK, 5)
 	for i: int in 2:
 		var at := Vector3(-1.57 + i * 0.51, 0.089, 0.088)
 		var yarn: Color = PLUM if i == 0 else SAGE
-		k.lathe([Vector2.ZERO, Vector2(0.206, 0), Vector2(0.23, 0.042), Vector2(0.215, 0.084),
+		k.lathe([Vector2.ZERO, Vector2(0.206, 0), Vector2(0.23, 0.074),
 				Vector2(0.167, 0.09), Vector2(0.19, 0.22), Vector2(0.167, 0.37),
 				Vector2(0.224, 0.38), Vector2(0.22, 0.445), Vector2(0.075, 0.46), Vector2(0, 0.45)],
-				[BARK, CHESTNUT, FLAX, CHESTNUT, yarn, yarn.lightened(0.15), CHESTNUT, FLAX, MILK, BARK],
-				at, Vector3.ZERO, 10)
+				[BARK, FLAX, CHESTNUT, yarn, yarn.lightened(0.15), CHESTNUT, FLAX, MILK, BARK],
+				at, Vector3.ZERO, 8)
 		for j: int in 3:
 			k.rod(at + Vector3(-0.11, 0.134 + j * 0.077, 0.132),
-					at + Vector3(0.116, 0.184 + j * 0.077, 0.134), 0.028, yarn.lightened(0.24), 5)
+					at + Vector3(0.116, 0.184 + j * 0.077, 0.134), 0.028, yarn.lightened(0.24), 4)
 	for fold: int in 3:
-		k.box(Vector3(1.1 - fold * 0.068, 0.162, 0.54), MILK if fold == 1 else CLAY,
-				Vector3(1.16 + 0.036 * fold, 0.17 + fold * 0.15, 0.076), Vector3(0, 3 - fold * 4, 0), 0.1, 0.076)
+		_fold(k, fold)
 	k.frame = Transform3D.IDENTITY
+
+
+## Compress each fold at the ends. A rounded return at the front catches the light.
+static func _fold(k: RoundKit, fold: int) -> void:
+	var rows: Array[PackedVector3Array] = []
+	var mid := Vector3(1.16 + 0.036 * fold, 0.17 + fold * 0.15, 0.076)
+	for step: Vector2 in [Vector2(-1, 0), Vector2(-0.98, 0.8), Vector2(-0.79, 1),
+			Vector2(0.82, 1), Vector2(0.98, 0.81), Vector2(1, 0)]:
+		var row := PackedVector3Array()
+		for j: int in 8:
+			var a: float = TAU * j / 8
+			var end: float = step.x * (0.55 - 0.034 * fold)
+			row.append(mid + Vector3(end, 0.086 * cos(a) * step.y, 0.281 * sin(a) * step.y + end * (fold - 1) * 0.08))
+		rows.append(row)
+	var tint: Color = MILK if fold == 1 else CLAY
+	k.skin(rows, [tint.lightened(0.13), tint, tint, tint.darkened(0.21), tint.darkened(0.21), tint, tint, tint],
+			true, RoundKit.MATTE, false, false, true)
 
 
 ## Wendell's rack keeps a 4.6 by 2.3 meter field inside a 12 cm frame. The click
