@@ -783,7 +783,7 @@ func test_lights_follow_the_lamp_in_use() -> String:
 	_key(KEY_F)
 	await _settle()
 	_scene.call("_process", 0.0)
-	if not _out() or _hud()._lights_label.text != "LIGHTS: ON":
+	if not _out() or _hud()._lights_label.text != "SUIT LAMP: ON":
 		return _finish("Getting out did not show the suit lamp.")
 	_key(KEY_F)
 	await _settle()

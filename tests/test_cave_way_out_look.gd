@@ -10,24 +10,25 @@ const SCENES: Dictionary[String, String] = {
 	"ice_caves": "ice_caves", "olympus_caves": "olympus_caves", "polar_caps": "polar_caps",
 	"valles_marineris": "valles_marineris",
 }
-## Before the slice, with the seed and day above. The rock's bodies: how many, their layers added up, the
+## Before the slice, with the seed and day above; the solids since B4, which left the sump's split floor,
+## hollow and net only in the Lava hub (lava_tubes:0). The rock's bodies: how many, their layers added up, the
 ## sums of their places and of their sizes in meters. Then the lights in the whole scene. Then the low
 ## rocks (tops from 0.2 to 1.2 m): how many, the lowest top and the highest.
 const BEFORE: Dictionary[String, Array] = {
-	"colony_mine:0": [39, 191, 1256.50, 2041.00, 7, 84, 0.342, 0.963],
-	"colony_mine:1": [54, 266, 2095.00, 1822.00, 6, 250, 0.342, 1.029],
-	"flooded_aquifer:0": [50, 230, 1792.50, 1871.00, 10, 132, 0.342, 1.049],
-	"flooded_aquifer:1": [58, 270, 2139.00, 1862.00, 8, 250, 0.342, 1.029],
-	"ice_caves:0": [42, 206, 1510.00, 1846.00, 9, 121, 0.342, 1.024],
-	"ice_caves:1": [54, 266, 2095.00, 1822.00, 6, 250, 0.342, 1.029],
+	"colony_mine:0": [34, 170, 1023.50, 1873.00, 7, 84, 0.342, 0.963],
+	"colony_mine:1": [49, 245, 1862.00, 1654.00, 6, 250, 0.342, 1.029],
+	"flooded_aquifer:0": [45, 209, 1559.50, 1703.00, 10, 132, 0.342, 1.049],
+	"flooded_aquifer:1": [53, 249, 1906.00, 1694.00, 8, 250, 0.342, 1.029],
+	"ice_caves:0": [37, 185, 1277.00, 1678.00, 9, 121, 0.342, 1.024],
+	"ice_caves:1": [49, 245, 1862.00, 1654.00, 6, 250, 0.342, 1.029],
 	"lava_tubes:0": [81, 324, 2971.51, 2062.96, 49, 263, 0.342, 1.060],
-	"lava_tubes:1": [63, 311, 2332.00, 1966.00, 48, 290, 0.342, 1.049],
-	"olympus_caves:0": [46, 226, 1880.50, 1726.24, 8, 164, 0.342, 1.029],
-	"olympus_caves:1": [54, 266, 2029.00, 1759.24, 7, 217, 0.342, 1.029],
-	"polar_caps:0": [57, 281, 2470.00, 1745.02, 7, 383, 0.342, 1.060],
-	"polar_caps:1": [52, 256, 2174.50, 1646.31, 6, 237, 0.342, 1.029],
-	"valles_marineris:0": [44, 216, 1786.00, 1642.00, 7, 184, 0.342, 1.029],
-	"valles_marineris:1": [54, 266, 2095.00, 1822.00, 6, 250, 0.342, 1.029],
+	"lava_tubes:1": [58, 290, 2099.00, 1798.00, 48, 290, 0.342, 1.049],
+	"olympus_caves:0": [41, 205, 1647.50, 1543.00, 8, 164, 0.342, 1.029],
+	"olympus_caves:1": [49, 245, 1796.00, 1576.00, 7, 217, 0.342, 1.029],
+	"polar_caps:0": [52, 260, 2237.00, 1546.00, 7, 383, 0.342, 1.060],
+	"polar_caps:1": [47, 235, 1941.50, 1477.00, 6, 237, 0.342, 1.029],
+	"valles_marineris:0": [39, 195, 1553.00, 1474.00, 7, 184, 0.342, 1.029],
+	"valles_marineris:1": [49, 245, 1862.00, 1654.00, 6, 250, 0.342, 1.029],
 }
 ## How bright the floor round the pad is in a gray picture of the game, 0 to 1.
 const FLOOR_GRAY: Dictionary[String, float] = { "polar_caps": 193.0 / 255.0, "flooded_aquifer": 88.0 / 255.0 }

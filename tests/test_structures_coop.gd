@@ -200,7 +200,7 @@ func _build_during_trip(gs: Node, walkers: Node) -> String:
 
 
 func test_a_move_in_flight_cannot_take_a_replacement() -> String:
-	var commands := CommandsScript.new()
+	var commands: Node = CommandsScript.new()
 	var gs := _make()
 	commands.state = gs
 	var source := Vector2i(10, 10)

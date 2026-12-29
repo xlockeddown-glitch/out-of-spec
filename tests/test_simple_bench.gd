@@ -646,6 +646,10 @@ func test_long_line_and_two_line_warning_fit_with_chet_or_overhaul() -> String:
 	root.content_scale_size = Vector2i(1280, 720)
 	root.size = root.content_scale_size
 	root.content_scale_factor = 1.25
+	# Since slice 901 the bench re-reads its warning whenever time moves, which would
+	# write over the long text set here. Hold the clock while the layout is measured.
+	var paused: bool = GameClock.paused
+	GameClock.paused = true
 	var problem: String = await _at(func(bench: CalBenchUI) -> String:
 		for extra: String in ["chet", "overhaul"]:
 			bench.open(HYGRO)
@@ -659,6 +663,7 @@ func test_long_line_and_two_line_warning_fit_with_chet_or_overhaul() -> String:
 			if outside != "" or not bench._warning.is_visible_in_tree():
 				return "With %s: %s" % [extra, outside]
 		return "")
+	GameClock.paused = paused
 	root.content_scale_factor = scale
 	root.content_scale_size = canvas
 	root.size = window

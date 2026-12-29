@@ -292,6 +292,8 @@ func test_zone_tow_verb_and_subclasses_inherit_empty_handler() -> String:
 	]:
 		var packed: PackedScene = load(scene_path) as PackedScene
 		var zone: Node = packed.instantiate()
+		# The rover is only here to tow when it is in this zone (B4).
+		GameState.rover_zone = zone._zone_id()
 		root.add_child(zone)
 		zone.set_process(false)
 		if scene_path in [SceneSwitcher.TUNNELS_SCENE, SceneSwitcher.POLAR_SCENE]:

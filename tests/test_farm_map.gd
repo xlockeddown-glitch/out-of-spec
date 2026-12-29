@@ -326,7 +326,7 @@ func test_errand_first_on_phone_and_arrow() -> String:
 
 
 func test_drive_can_stop_leading_with_the_pad() -> String:
-	var keys := PhoneKeys.new()
+	var keys: PhoneKeys = PhoneKeys.new()
 	var place: String = QuestGuide.map_target()
 	var idea: Dictionary = GameState._idea_choice
 	return await keys._in_view(Vector2i(1920, 1080), func(hud: FieldPhoneHUD) -> String:

@@ -35,6 +35,9 @@ func test_zone_scenes_show_battery_at_ready_and_update_on_low_charge() -> String
 		GameState.rover_battery[GameState.TUNNEL_ROVER] = 0.5
 		var packed: PackedScene = load(scene_path) as PackedScene
 		var zone: Node = packed.instantiate()
+		# The rover reads as away in any zone but the one it is in (B4).
+		GameState.rover_zone = zone._zone_id()
+		GameState._set_place(GameState.local_player_id, GameState.rover_zone, 0)
 		root.add_child(zone)
 		zone.set_process(false)
 		var label: Label = zone._hud.get_node("%SpeedLabel").get_parent().get_node("BatteryLabel") as Label

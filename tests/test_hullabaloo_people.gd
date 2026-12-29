@@ -244,6 +244,10 @@ func test_guest_gets_buntings_welcome_once_even_if_the_reply_is_lost() -> String
 		GameState.local_player_id = gid
 		GameState.player_places[gid] = [Shuttle.HULLABALOO, 0]
 		var welcome := PlayerText.glue(HullabalooCase.line("bunting_landed"))
+		# A guest clock keeps running toward the last word from a host. Forget the one
+		# an earlier guest test left, or the day changes halfway through this talk.
+		GameClock._host_days = GameClock.elapsed_days
+		GameClock._host_limit = GameClock.elapsed_days
 		var problems: Array[String] = []
 		for order: String in ["timeout first", "sync then timeout", "sync then reply", "reply first"]:
 			var host: GameStateScript = GameStateScript.new()

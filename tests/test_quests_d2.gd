@@ -1126,6 +1126,10 @@ func test_a_later_ask_is_not_made_once_its_work_is_used_up() -> String:
 		for ask: String in [HELLO, DISH, MEND, SEAM, HENS, WHEELS, DUE, GIFTS]:
 			var gs: GameStateScript = _late_farm()
 			_all_fresh(gs)
+			if ask == DISH:
+				# _farm's reeds for Lin (C3) would make a second dish that cooking the
+				# turnip does not use up.
+				gs.harvest_bin.clear()
 			_ready_for(gs, ask)
 			if not QuestEngine.is_offered(gs, _shipped(ask), alone, HOST):
 				problems.append("%s should be open." % ask)

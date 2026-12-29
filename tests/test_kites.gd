@@ -283,6 +283,10 @@ func _exercise(world: World, farm: Node, root: Window) -> String:
 	var at: Vector2 = Kites.rack(GameState.world_seed)
 	await world._stand(at + Vector2.LEFT * 1.4)
 	await world._park(farm, at + Vector2.LEFT * 5)
+	# The walker is made on a physics step, and a few drawn frames can pass without one.
+	for step: int in 2:
+		await world._tree().physics_frame
+	await world._frames()
 	if farm.verb_target().has("kite"):
 		return "Displaced rover."
 	await world._park(farm, Vector2.ZERO)

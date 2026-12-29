@@ -579,6 +579,10 @@ func test_the_errand_leads_the_arrow_and_the_watch() -> String:
 	return await Guide.new()._on_farm(func(farm: Node, guide: QuestGuide) -> String:
 		var hud: FieldPhoneHUD = farm.find_children("*", "FieldPhoneHUD", true, false)[0]
 		GameState.feed_bin = {"radish": 9}
+		# A storm warning outranks the errand on the watch, so take a calm day.
+		while Weather.storm_on(GameState.world_seed, GameClock.get_day_index()):
+			GameClock.elapsed_days += 1.0
+		hud.set_storm_badge(StormForecast.badge_now())
 		hud._ideas.assign([{"id": "talk/bram", "text": "Talk to Bram", "why": "No hello yet today.", "place": "bram", "kind": "Little"}])
 		hud._idea_buttons[0].pressed.emit()
 		GameState.tractor_job = GameState.TRACTOR_JOB_RUN

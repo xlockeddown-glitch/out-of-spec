@@ -59,6 +59,8 @@ func test_the_layout_is_seeded_and_every_depth_differs() -> String:
 
 func test_the_open_floor_has_todays_finds_after_dawn() -> String:
 	return _with_moon(func(farm: GameStateScript, commands: Node) -> String:
+		# Just before dawn: hours underground would fill the suit, which is not what this is about.
+		GameClock.elapsed_days = 6.999
 		_arrive(farm)
 		if _descend(farm, commands, 1) != "":
 			return "Could not reach the cave."

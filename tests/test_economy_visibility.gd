@@ -160,7 +160,7 @@ func test_bench_job_quest_shows_its_pay() -> String:
 	var rows: Array = QuestLog.build(QuestEngine.quests(), state, state)[QuestLog.OPEN]
 	for row: Dictionary in rows:
 		if str(row.get("id", "")) == "certified_in_three_fonts":
-			return "" if "no pay (bench job: 200 CR)" in QuestLog.title_text(row) else "Got: " + QuestLog.title_text(row)
+			return "" if "1 quest point (bench job: 200 CR)" in QuestLog.title_text(row) else "Got: " + QuestLog.title_text(row)
 	return "The quest was not listed."
 
 

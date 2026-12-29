@@ -12,6 +12,8 @@ func _farm() -> Farm:
 	farm.set_world_seed(327)
 	farm.credits = 500
 	farm.walkers_node = Walkers.new()
+	farm.walkers_node.farm = farm
+	farm.walkers_node.session = CoopSession
 	return farm
 
 
