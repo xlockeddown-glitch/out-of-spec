@@ -410,28 +410,98 @@ func test_ore_and_dew_cards_need_the_means() -> String:
 		return "")
 
 
+func _wait_for_pickaxe(gs: Farm, stone: int, ore: int, who: String = HOST) -> void:
+	gs.stone = stone
+	gs.crystal_ore = ore
+	gs._count_quest_action(who, "forage_ore")
+	gs.add_skill_xp(who, "fabrication", gs.xp_for_level(6))
+
+
+func test_a_seam_releases_the_pickaxe_lesson() -> String:
+	return _run(func(gs: Farm, _commands: Commands) -> String:
+		_wait_for_pickaxe(gs, 2, 1)
+		HandMining.award(gs, WalkArea.get_area(MineCrawl.ID).node_in("stone_seam"), HOST)
+		return "" if _open(gs) == ["first_ore"] else "The stone seam should offer the pickaxe right away.")
+
+
+func test_a_boulder_releases_the_pickaxe_lesson_on_the_last_hit() -> String:
+	return _run(func(gs: Farm, _commands: Commands) -> String:
+		_wait_for_pickaxe(gs, 2, 1, GUEST)
+		for _hit: int in Farm.BOULDER_HITS:
+			if not _open(gs, GUEST).is_empty():
+				return "The boulder has not broken yet."
+			gs.hit_boulder(&"RockA", GUEST)
+		return "" if _open(gs, GUEST) == ["first_ore"] else "The last hit should offer the guest the pickaxe right away.")
+
+
+func test_ore_last_from_a_quartz_seam() -> String:
+	return _run(func(gs: Farm, _commands: Commands) -> String:
+		_wait_for_pickaxe(gs, 3, 0)
+		HandMining.award(gs, WalkArea.get_area(MineCrawl.ID).node_in("quartz_seam"), HOST)
+		return "" if _open(gs) == ["first_ore"] else "The quartz seam should offer the pickaxe right away.")
+
+
+func test_ore_last_from_trade() -> String:
+	return _run(func(gs: Farm, _commands: Commands) -> String:
+		gs.add_skill_xp(HOST, "trading", gs.xp_for_level(99))
+		gs.walk_collectibles["hydro_beans"] = 4
+		_wait_for_pickaxe(gs, 3, 0)
+		if gs.trade_barter("barter_beans_ore", 4, HOST) != "":
+			return "Could not trade beans for ore."
+		return "" if _open(gs) == ["first_ore"] else "Bartered ore should offer the pickaxe right away.")
+
+
+func test_returned_stone_releases_the_pickaxe_lesson() -> String:
+	return _run(func(gs: Farm, _commands: Commands) -> String:
+		_wait_for_pickaxe(gs, 2, 1)
+		_wait_for_pickaxe(gs, 2, 1, GUEST)
+		gs.stone_pieces[Vector2i.ZERO] = StonePieces.PAD
+		if gs.place_stone(Vector3i.ZERO, StonePieces.TAKE_UP, HOST) != "" or _open(gs) != ["first_ore"] or not _open(gs, GUEST).is_empty():
+			return "Taking up a pad should offer the pickaxe to the host alone."
+		gs.stone = 2
+		gs.structures[Vector2i.ZERO] = {"kind": "fence", "rot": 0}
+		if gs.remove_structure(Vector3i.ZERO, GUEST) != "" or _open(gs, GUEST) != ["first_ore"]:
+			return "The fence refund should offer the guest the pickaxe right away."
+		return "")
+
+
 func test_a_knock_stone_releases_the_pickaxe_lesson() -> String:
-	return _run(func(gs: Farm, commands: Commands) -> String:
-		gs.add_skill_xp(HOST, "fabrication", gs.xp_for_level(6))
-		gs._collect_forage("ore_0", HOST)
-		gs.walkers_node = CoopWalkers.get_script().new()
-		gs.add_child(gs.walkers_node)
-		gs.walkers_node.farm = gs
-		commands.walkers = gs.walkers_node
-		var day: int = GameClock.get_day_index()
-		for slot: int in KnockStones.COUNT:
-			var at: Vector2 = KnockStones.place(gs, slot, day)
-			if not at.is_finite():
-				continue
-			if not _open(gs).is_empty():
-				return "The pickaxe needs three stones."
-			gs.walkers_node.stand(HOST, Vector3(at.x, 0, at.y))
-			var turn: Dictionary = gs.knock_start(slot, day, MinigameSettings.Mode.OFF, HOST)
-			if not turn.ok or not commands.execute(HOST, &"knock_finish", [turn.ticket, 0]).ok:
-				return "Could not open knock stone %d." % slot
-			if gs.stone == 3:
-				return "" if _open(gs) == ["first_ore"] else "The third stone should offer the pickaxe right away."
-		return "The test needs three knock stones that give stone.")
+	return _run(_knock.bind("stone"))
+
+
+func test_ore_last_from_a_knock_stone() -> String:
+	return _run(_knock.bind("crystal_ore"))
+
+
+func _knock(gs: Farm, commands: Commands, good: String) -> String:
+	var count: int = 3 if good == "stone" else 1
+	if good == "stone":
+		_wait_for_pickaxe(gs, 0, 1)
+	else:
+		_wait_for_pickaxe(gs, 3, 0)
+	gs.walkers_node = CoopWalkers.get_script().new()
+	gs.add_child(gs.walkers_node)
+	gs.walkers_node.farm = gs
+	commands.walkers = gs.walkers_node
+	var day: int = GameClock.get_day_index()
+	for slot: int in count:
+		if not _open(gs).is_empty():
+			return "The pickaxe lesson started before the last find."
+		var at: Vector2 = KnockStones.place(gs, slot, day)
+		if not at.is_finite():
+			return "No knock stone at slot %d." % slot
+		gs.walkers_node.stand(HOST, Vector3(at.x, 0, at.y))
+		var turn: Dictionary = gs.knock_start(slot, day, MinigameSettings.Mode.OFF, HOST)
+		if not turn.ok:
+			return "Could not start knock stone %d." % slot
+		gs._knocking[HOST].good = good
+		gs._knocking[HOST].answer.item = 0 if good == "stone" else 7
+		if not commands.execute(HOST, &"knock_finish", [turn.ticket, 0]).ok:
+			return "Could not open knock stone %d." % slot
+	if _open(gs) != ["first_ore"]:
+		return "The last %s should offer the pickaxe right away." % good
+	var lines: Array = gs.phone_log.filter(func(line: String) -> bool: return line.begins_with("NEW THINGS:"))
+	return "" if lines.size() == 1 else "The pickaxe should have one notice."
 
 
 func test_only_a_stone_piece_finishes_the_stone_card() -> String:
