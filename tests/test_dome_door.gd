@@ -148,6 +148,54 @@ func _not_at_door(farm: GameStateScript, id: String) -> String:
 	return "" if off < 0.5 else "%s came out %.1f m from the door." % [id, off]
 
 
+func test_lost_airlock_reply_cancels_only_the_attempted_crossing() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var who: String = guest.commands.state.local_player_id
+		_walk(who, farm.dome_door_spot() + Vector2.LEFT)
+		var before: Array = farm.walkers_node.pose_of(who).duplicate()
+		# A timeout reports the source scene again, even though the host accepted the request.
+		if _ask(guest, &"use_airlock", [ZonePresence.DOME]) != "" or _ask(guest, &"report_place", [ZonePresence.FARM, 0]) != "":
+			return "The guest could not cancel entry."
+		if farm.dome_on_foot.has(who) or not farm.in_transit_of(who).is_empty() or farm.walkers_node.pose_of(who) != before:
+			return "A lost entry reply moved the walker or left a return pending."
+		if _ask(guest, &"use_airlock", [ZonePresence.DOME]) != "" or _ask(guest, &"report_place", [ZonePresence.DOME, 0]) != "":
+			return "The guest could not walk in."
+		if _ask(guest, &"use_airlock", [ZonePresence.FARM]) != "" or _ask(guest, &"report_place", [ZonePresence.DOME, 0]) != "":
+			return "The guest could not cancel the exit."
+		if not farm.dome_on_foot.get(who, false) or not farm.in_transit_of(who).is_empty() or farm.walkers_node.is_out(who):
+			return "A lost exit reply cost the guest their walk back."
+		return "")
+
+
+func test_guest_rejoins_on_foot_after_walking_into_the_dome() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		_host_end.player_left.connect(farm.forget_place)
+		var who: String = guest.commands.state.local_player_id
+		_walk(who, farm.dome_door_spot())
+		if _ask(guest, &"use_airlock", [ZonePresence.DOME]) != "" or _ask(guest, &"report_place", [ZonePresence.DOME, 0]) != "":
+			return "The guest could not walk in."
+		var back := _session()
+		back.profile._key = guest.profile.card().key
+		guest.leave()
+		if not _both(func() -> bool: return who not in _host_end.players) or farm.player_places.has(who) or farm.walkers_node.is_out(who):
+			return "The guest did not leave the farm."
+		farm.forget_place(who)  # dropped again before their first report
+		if not farm.dome_on_foot.get(who, false):
+			return "A second drop cost the guest their walk back."
+		var sync := _watch(back)
+		back.join(LOCAL, _host_end.port())
+		if not _both(func() -> bool: return sync.has_farm()) or back.commands.state.local_player_id != who:
+			return "The same guest could not rejoin."
+		if _ask(back, &"report_place", [ZonePresence.FARM, 0]) != "":
+			return "The returning guest could not report the farm."
+		var wrong := _not_at_door(farm, who)
+		if wrong != "":
+			return wrong
+		if not _told(farm, func() -> bool: return back.commands.walkers.out.has(who)):
+			return "The returning guest never saw the walker."
+		return "")
+
+
 ## The host's word decides where a guest who walked in stands on coming back.
 func test_a_guest_comes_out_at_the_door_after_a_load_or_with_the_rover_gone() -> String:
 	return _play(_back_from_the_dome)
@@ -349,4 +397,5 @@ func _late_copy(farm: GameStateScript, guest: Node) -> String:
 	old.erase("dome_on_foot")
 	if farm.farm_dict_problem(old) != "":
 		return "An old save without the table was refused."
-	return ""
+	farm._forget_a_guest([ME])
+	return "A retired guest kept a dome return." if farm.dome_on_foot.has(who) else ""

@@ -278,6 +278,11 @@ func _draw() -> void:
 		meter.draw_line(Vector2(w * pos, 10), Vector2(w * pos, 78), ScopeTheme.INK, 4)
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if page.visible and not Controls.for_notes(event) and event.is_action(&"ui_accept"):
+		get_viewport().set_input_as_handled()
+
+
 func _input(event: InputEvent) -> void:
 	if not page.visible or Controls.for_notes(event) or event is InputEventMouse:
 		return

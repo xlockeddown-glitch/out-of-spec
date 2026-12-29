@@ -363,11 +363,6 @@ func _input(event: InputEvent) -> void:
 	elif _rest and (event.is_action(&"ui_accept") or event.is_action(&"interact")):
 		accept_event()
 
-# A button takes Space or A but lets it through, and the farm would answer "Get in the rover first."
-func _unhandled_input(event: InputEvent) -> void:
-	if not _closed and not PlaytestNotes.is_typing() and event.is_action(&"ui_accept"):
-		accept_event()
-
 func _process(delta: float) -> void:
 	if _closed or not _real:
 		return

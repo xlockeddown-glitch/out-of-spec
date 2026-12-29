@@ -64,7 +64,7 @@ func _ready() -> void:
 	# A stick already pushed when the screen opens counts only after it has been let go.
 	for pad: int in Pads.connected():
 		for axis: JoyAxis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
-			var pushed: float = Input.get_joy_axis(pad, axis)
+			var pushed: float = Pads.axis_value(pad, axis)
 			if absf(pushed) >= DialUI.STICK_REST:
 				held[axis] = int(signf(pushed))
 	GameState.crockery_changed.connect(_saved)
@@ -200,7 +200,7 @@ func _input(event: InputEvent) -> void:
 		var focus := get_viewport().gui_get_focus_owner()
 		if focus in keys and not busy:
 			(focus as Button).pressed.emit()
-	else:
+	elif not event.is_action_pressed(&"interact"):
 		return
 	if direction != 0 and not busy:
 		var slot := PadPlace.button_index(keys, get_viewport().gui_get_focus_owner())

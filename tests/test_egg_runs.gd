@@ -524,14 +524,14 @@ func test_arrows() -> String:
 				if not step[1].has_focus():
 					var found := root.gui_get_focus_owner() as Button
 					problem = "%s nest: %s went to '%s', not '%s'." % [rarity, step[0], found.text if found else "nothing", step[1].text]
-		# Space or A on a button must stop here. The farm behind answers a stray one with a scolding.
+		# E, Space or A on a button must stop here.
 		page._process(0.1)
 		page._test.grab_focus()
-		for device: String in ["key", "pad"]:
-			var press: InputEvent = InputEventKey.new() if device == "key" else InputEventJoypadButton.new()
+		for device: String in ["interact", "key", "pad"]:
+			var press: InputEvent = InputEventJoypadButton.new() if device == "pad" else InputEventKey.new()
 			if press is InputEventKey:
-				press.keycode = KEY_SPACE
-				press.physical_keycode = KEY_SPACE
+				press.keycode = KEY_E if device == "interact" else KEY_SPACE
+				press.physical_keycode = press.keycode
 			press.pressed = true
 			root.push_input(press)
 			if problem == "" and not root.is_input_handled():

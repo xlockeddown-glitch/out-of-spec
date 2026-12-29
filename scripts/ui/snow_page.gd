@@ -276,6 +276,8 @@ func _input(event: InputEvent) -> void:
 			if focused.toggle_mode:
 				focused.button_pressed = true
 			focused.pressed.emit()
+	elif event.is_action_pressed(&"interact"):
+		accept_event()
 
 func close() -> void:
 	if _closed:

@@ -1,5 +1,6 @@
 extends "res://tests/coop_farm.gd"
 
+const SandGame := preload("res://scripts/ui/sand_game.gd")
 const ME := GameState.HOST_PLAYER_ID
 # Before the trays, one hash per seed of all twenty daily layouts and the three scatters.
 const BEFORE := [4087616737, 1056366124, 1485503056, 3069760713, 2669597903, 3955021546, 188604129, 2265039248, 2658219854, 996020411, 3520866310, 3234771557, 1593316849, 2542208882, 1880229481, 645584114, 421281585, 759730939, 1522144896, 1413423759, 1208974562, 1211150588, 2679569950, 1703620631, 3787222074, 1922801030, 3826806634, 2772557346, 1565574637, 2615244670, 685810057, 2546075635, 3390944492, 3922666798, 1553277536, 2651363123, 2202352462, 2185898942, 301359406, 425880976]
@@ -473,6 +474,38 @@ func test_save() -> String:
 		return "Forgotten friend kept a mug."
 	GameState.new_farm()
 	return "" if GameState.mug_trays.is_empty() else "Mugs carried across farms."
+
+# A button may act on release. The press must never reach the farm behind it.
+func test_minigame_buttons_keep_the_press() -> String:
+	var root := GameState.get_tree().root
+	for script: GDScript in [MugUI, TamingUI, FishingUI, SnowPage, CrockeryUI, SandGame]:
+		var page: Node = script.new()
+		if page is FishingUI:
+			page._log_mode = true
+		if page is MugUI:
+			page._rest = false
+		root.add_child(page)
+		if page is GatherPanel or page is TamingUI:
+			(page.find_children("*", "Button", true, false)[0] as Button).grab_focus()
+		elif page is SandGame:
+			page.open()
+		var problem := ""
+		if not root.gui_get_focus_owner() is Button or not page.is_ancestor_of(root.gui_get_focus_owner()):
+			problem = "No button in focus."
+		else:
+			for code: Key in [KEY_E, KEY_SPACE]:
+				var press := InputEventKey.new()
+				press.keycode = code
+				press.physical_keycode = code
+				press.pressed = true
+				root.push_input(press)
+				if not root.is_input_handled():
+					problem = "The farm heard %s." % press.as_text()
+					break
+		page.free()
+		if problem != "":
+			return "%s: %s" % [script.resource_path, problem]
+	return ""
 
 func test_panel() -> String:
 	var root := GameState.get_tree().root

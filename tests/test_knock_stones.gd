@@ -385,6 +385,8 @@ func _buttons(page: KnockUI, mode: int, host: Dictionary) -> String:
 			pad.button_index = JOY_BUTTON_A
 			pad.pressed = down
 			root.push_input(pad)
+			if down and not root.is_input_handled():
+				return "The farm heard the pebble press."
 		if 0 not in page._heard:
 			return "Pad missed pebble."
 		var hit := row.find(row[0], 1)

@@ -268,6 +268,28 @@ func _sheet(layer: CanvasLayer) -> String:
 	if not field.begins_with("Fit the drive coupling first. Dig") or field.find("sow") < field.find("dig") \
 			or not field.contains(Controls.prompt(&"rover_till")):
 		return "Explain the repair and the seat before the field keys: " + field
+	# The host still needs the coupling, so this is the longest version of the digger row.
+	var room := Vector2(GameSettings.drawn_size()) / 1.25
+	var paper := sheet._close.get_parent().get_parent() as PanelContainer
+	var line: Label = sheet._lines[2]
+	var device := Controls.last_device
+	var connected := Controls.pad_present_override
+	var fit := ""
+	Controls.pad_present_override = true
+	for pad: bool in [false, true]:
+		Controls.last_device = Controls.Device.PAD if pad else Controls.Device.KEY
+		await world._frames(4)
+		if sheet._pad != pad or not line.text.contains(Controls.prompt(&"rover_dig")):
+			fit = "The dig key did not follow the input device."
+		elif paper.size.x > room.x or paper.size.y > room.y:
+			fit = "First days needs %s in %s." % [paper.size, room]
+		elif not paper.get_global_rect().encloses(line.get_global_rect()) or line.size.y < line.get_minimum_size().y \
+				or line.get_line_count() == 0 or line.get_visible_line_count() < line.get_line_count():
+			fit = "Digger text shows %d of %d lines in %s." % [line.get_visible_line_count(), line.get_line_count(), line.size]
+	Controls.pad_present_override = connected
+	Controls.last_device = device
+	if fit != "":
+		return fit
 	var book: RefCounted = preload("res://tests/test_handbook.gd").new()
 	layer.get_viewport().push_input(book._key(KEY_ESCAPE))
 	await world._frames()

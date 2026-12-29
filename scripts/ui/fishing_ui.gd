@@ -557,8 +557,12 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed(&"ui_cancel") and not is_instance_valid(_over) and not PlaytestNotes.is_typing():
+	if is_instance_valid(_over) or is_queued_for_deletion() or Controls.for_notes(event):
+		return
+	if event.is_action_pressed(&"ui_cancel"):
 		close()
+		accept_event()
+	elif event.is_action(&"ui_accept") or event.is_action(&"interact"):
 		accept_event()
 
 

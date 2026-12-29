@@ -6256,6 +6256,7 @@ func _forget_a_guest(players: Array[String]) -> void:
 		var player_id: String = guest_ids[hashed]
 		if not player_id in players and not _haul_row_stays(player_id):
 			guest_ids.erase(hashed)
+			dome_on_foot.erase(player_id)
 			field_calibrations.erase(player_id)
 			if stray_cases.get("players", {}).erase(player_id):
 				stray_cases_changed.emit()
@@ -11043,11 +11044,6 @@ func service_wheels(player_id: String = "", score: int = MinigameScore.SKIPPED) 
 
 # --- Presence (zones doc section 12.2) ----------------------------------------
 
-## Host: a player asks to cross the airlock to `place` (the farm, the dome, or
-## the zone where a rover is live). `player_id` is filled in from the connection
-## (FarmCommands). Returns "" on accept (recording the player in transit at once,
-## so zone-empty checks and rover release count them during the
-## fade) or a refusal string.
 const DOME_DOOR_REACH_M: float = 4.0
 const DOME_TRACTOR_REACH_M: float = 6.5
 
@@ -11095,6 +11091,11 @@ func dome_door_check(player_id: String = "", slack_m: float = 0.0) -> Dictionary
 	return {"ok": ok, "at": door, "from": from, "on_foot": on_foot, "reach_m": reach_m, "line": "" if ok else PlaceBearing.line("Dome door", from, door)}
 
 
+## Host: a player asks to cross the airlock to `place` (the farm, the dome, or
+## the zone where a rover is live). `player_id` is filled in from the connection
+## (FarmCommands). Returns "" on accept (recording the player in transit at once,
+## so zone-empty checks and rover release count them during the
+## fade) or a refusal string.
 func use_airlock(place: String, player_id: String = "") -> String:
 	var who: String = _player(player_id)
 	if who == "":
@@ -11143,6 +11144,8 @@ func in_transit_of(player_id: String) -> Array:
 func cancel_transit(player_id: String) -> void:
 	var transit: Array = _in_transit.get(player_id, [])
 	_in_transit.erase(player_id)
+	if not transit.is_empty() and transit[0] == ZonePresence.DOME and place_of(player_id) == ZonePresence.FARM:
+		dome_on_foot.erase(player_id)
 	if not transit.is_empty() and transit[0] == rover_zone and not rover_lent and _nobody_on_the_trip():
 		bring_rover_home()
 
@@ -11547,7 +11550,10 @@ func forget_place(player_id: String) -> void:
 	# once they have no place they read at depth 0, so the time offline is never dosed at a depth rate.
 	_fold_moon_dose(player_id, ZonePresence.FARM, 0)
 	player_places.erase(player_id)
-	dome_on_foot.erase(player_id)
+	# A confirmed visit keeps the walk back to the door for the first farm report on rejoin,
+	# also when they drop again before that report. An entry never confirmed does not.
+	if was != ZonePresence.DOME and (was != "" or transit_place == ZonePresence.DOME):
+		dome_on_foot.erase(player_id)
 	_in_transit.erase(player_id)
 	_belt_miss_at.erase(player_id)
 	var keep_haul: bool = _haul_row_stays(player_id)

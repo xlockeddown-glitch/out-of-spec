@@ -185,6 +185,11 @@ func _show_result(words: String, failed: bool) -> void:
 	_back.grab_focus()
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if not _closed and not Controls.for_notes(event) and (event.is_action(&"ui_accept") or event.is_action(&"interact")):
+		accept_event()
+
+
 func _input(event: InputEvent) -> void:
 	if _closed or PlaytestNotes.is_typing():
 		return

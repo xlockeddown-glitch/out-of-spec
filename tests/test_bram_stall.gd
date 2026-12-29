@@ -80,6 +80,27 @@ func test_standard_needs_two_matching_presses() -> String:
 		return "")
 
 
+func test_fuel_can_row_shows_why_bram_refuses() -> String:
+	return await _at_stall(func(ui: BramStallUI) -> String:
+		var who := GameState.local_player_id
+		GameState.credits = 0
+		GameState.rover_cans[GameState.rover_for(who)] = 0.0
+		GameState.rover_fuel[GameState.rover_for(who)] = RoverFuel.TANK_L
+		ui.refresh()
+		var why := GameState.buy_can_problem(who)
+		for key: Button in ui.rows.find_children("*", "Button", true, false):
+			if key.get_meta(PadPlace.KEY) != "can":
+				continue
+			var label := key.get_parent().get_child(1) as Label
+			if why == "" or not key.disabled or key.text != "BUY" or not label.text.contains(why):
+				return "The full tank should rule out a free can and say why: " + label.text
+			key.pressed.emit()
+			if GameState.fuel_can_in_hand(who) != 0.0 or GameState.credits != 0 or ui.busy:
+				return "The disabled can row started a sale."
+			return ""
+		return "The refused can disappeared.")
+
+
 func test_walker_free_can_and_leaving() -> String:
 	return await _at_stall(func(ui: BramStallUI) -> String:
 		ui.close()
