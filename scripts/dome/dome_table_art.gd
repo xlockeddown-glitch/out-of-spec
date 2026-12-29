@@ -351,3 +351,62 @@ static func _mug(k: RoundKit) -> void:
 	k.skin(rows.slice(9), [SAGE, WOOD, HONEY, BARK], true, RoundKit.GLASS, true)
 	k.tube([Vector3(0.046, -0.019, 0), Vector3(0.064, -0.023, 0), Vector3(0.078, -0.013, 0),
 		Vector3(0.083, 0.006, 0), Vector3(0.078, 0.023, 0), Vector3(0.064, 0.032, 0), Vector3(0.045, 0.029, 0)], 0.009, CLAY, 8)
+
+
+static func cell(parent: Node3D) -> void:
+	var bottom := -TriplePointCell.CELL_SIZE.y * 0.5
+	var plank := TriplePointCell.PLANK_SIZE.y
+	RoundKit.node(parent, "Plank", "triple_plank", _plank, Vector3.UP * (bottom - plank * 0.5))
+	_glaze(RoundKit.node(parent, "Cell", "triple_cell", _bulb))
+	RoundKit.node(parent, "Plaque", "triple_enamel", _enamel, Vector3(0, bottom - plank - 0.04, 0.12))
+
+
+static func _plank(k: RoundKit) -> void:
+	var size := TriplePointCell.PLANK_SIZE
+	_rim(k, Vector2(size.x, size.z) * 0.5, 0.046, [Vector2(0, -0.025), Vector2(0.94, -0.025),
+		Vector2(0.99, -0.016), Vector2(1, 0.006), Vector2(0.99, 0.018), Vector2(0.94, 0.025),
+		Vector2(0, 0.025)], [BARK, BARK, WOOD, HONEY, CLAY, WOOD.lightened(0.13)])
+
+
+static func _enamel(k: RoundKit) -> void:
+	k.box(TriplePointCell.PLAQUE_SIZE, HONEY, Vector3(0, 0, -0.003), FACE, 0.018)
+	k.box(Vector3(0.287, 0.007, 0.068), INK, Vector3(0, 0, 0.0085), FACE, 0.014)
+	for x: float in [-0.129, 0.129]:
+		k.rod(Vector3(x, 0.013, -0.009), Vector3(x, 0.051, -0.009), 0.008, BARK)
+		k.ball(Vector3(0.014, 0.014, 0.01), CREAM, Vector3(x, 0.024, 0.008), Vector3.ZERO, 8)
+
+
+static func _bulb(k: RoundKit) -> void:
+	# The padded cup comes up around the heel of the bulb.
+	k.lathe([Vector2(0, -0.103), Vector2(0.052, -0.103), Vector2(0.059, -0.096),
+		Vector2(0.066, -0.078), Vector2(0.065, -0.065), Vector2(0.058, -0.059),
+		Vector2(0.049, -0.064), Vector2(0.035, -0.081), Vector2(0, -0.084)],
+		[BARK, WOOD, HONEY, PLUM, PLUM.lightened(0.2), PLUM, INK, INK])
+	k.ring(0.058, 0.006, CREAM, Vector3.DOWN * 0.06, Vector3.ZERO, 16)
+	# A blind well, open through the cork. The ice rises unevenly up its sides.
+	var frost := Color("#a0d9df")
+	var snow := Color("#effcfd")
+	k.lathe([Vector2(0, -0.073), Vector2(0.014, -0.067), Vector2(0.014, 0.1),
+		Vector2(0.012, 0.106), Vector2(0.008, 0.106)], [frost, frost, snow, CREAM])
+	k.lathe([Vector2(0, -0.064), Vector2(0.008, -0.063), Vector2(0.008, 0.106)],
+		[INK], Vector3.ZERO, Vector3.ZERO, 16, RoundKit.MATTE, true)
+	var ice: Array[PackedVector3Array] = []
+	for cut: Vector2 in [Vector2(0.013, -0.065), Vector2(0.028, -0.057), Vector2(0.036, -0.027),
+			Vector2(0.033, 0.018), Vector2(0.026, 0.035), Vector2(0.013, 0.031)]:
+		var row := PackedVector3Array()
+		for i: int in 16:
+			var a := TAU * i / 16.0
+			var r := cut.x * (1 + 0.07 * cos(5 * a))
+			var y := cut.y + (0.009 * sin(5 * a) - 0.015 * sin(a) if cut.y > 0 else 0.0)
+			row.append(Vector3(r * cos(a), y, r * sin(a)))
+		ice.append(row)
+	k.skin(ice, [frost.darkened(0.24), frost, frost.lightened(0.24), snow, frost], true, RoundKit.MATTE, false, false, false, true)
+	k.lathe([Vector2(0.014, 0.052), Vector2(0.033, 0.055), Vector2(0.036, 0.065),
+		Vector2(0.033, 0.074), Vector2(0.023, 0.077), Vector2(0.026, 0.096), Vector2(0.022, 0.101),
+		Vector2(0.013, 0.101)], [BARK, SAGE, CREAM, BARK, WOOD, HONEY, CLAY])
+	var glass := TriplePointCell.GLASS_COLOUR
+	k.lathe([Vector2(0, -0.087), Vector2(0.033, -0.081), Vector2(0.049, -0.064),
+		Vector2(0.056, -0.036), Vector2(0.053, 0.019), Vector2(0.046, 0.04),
+		Vector2(0.03, 0.054), Vector2(0.028, 0.064)],
+		[glass, glass, Color(glass, 0.4), Color(glass, 0.24), Color(glass, 0.32), glass, glass],
+		Vector3.ZERO, Vector3.ZERO, 24, RoundKit.GLASS)
