@@ -9,7 +9,7 @@ const HIDE := Color("#754336")
 const COPPER := Color("#bb6946")
 const WORN := Color("#e39b68")
 const LINEN := Color("#f5dfb7")
-const SAGE := Color("#91a56d")
+const SAGE := Color8(145, 165, 109)
 const ICE := Color("#a6c8e4")
 const FROST := Color("#e4f2fa")
 const SNOW := Color("#fff9ef")
@@ -46,10 +46,10 @@ static func _post(k: RoundKit) -> void:
 		var width: float = WIDTHS[i]
 		var foot := Vector3(0.013 * sin(i * 2.0), i * 0.49, 0)
 		var tall: float = 0.55 if i == 5 else 0.53
-		_stone(k, foot, Vector3(width, tall, width), VallesLook.BANDS[i], 0.18 if i % 2 == 1 else -0.14)
+		_stone(k, foot, Vector3(width, tall, width), VallesLook.BANDS[i], 0.16 if i % 2 == 1 else -0.08)
 	for i: int in 3:
 		k.ball(Vector3(0.075, 0.094, 0.055), LINEN, Vector3((i - 1) * 0.093,
-				0.26 + 0.024 * i, 0.279 - absf(i - 1) * 0.026), Vector3(0, 0, -16), 8)
+				0.26 + 0.024 * i, 0.295 - absf(i - 1) * 0.018), Vector3(0, 0, -16), 8)
 
 
 ## A low, flared sample shoe. The six cuts line up across all three cores.
@@ -95,7 +95,7 @@ static func add_pillar(post: Node3D, height: float) -> void:
 
 static func _pillar(k: RoundKit) -> void:
 	# A cinched waist and three splintered flutes under a broad cap.
-	_stone(k, Vector3.ZERO, Vector3(0.67, 0.43, 0.67), IRON, 0.14)
+	_stone(k, Vector3.ZERO, Vector3(0.65, 0.43, 0.66), IRON, 0.14)
 	_stone(k, Vector3.UP * 0.36, Vector3(0.49, 1.61, 0.48), IRON, -0.07)
 	for i: int in 3:
 		var x: float = (i - 1) * 0.153
@@ -106,8 +106,8 @@ static func _pillar(k: RoundKit) -> void:
 		var ores: Array[Color] = [WORN, LINEN, SAGE]
 		k.tube([foot + Vector3(-0.034, 0.26, 0.077), foot + Vector3(0.016, 0.43, 0.097),
 				foot + Vector3(-0.012, 0.51, 0.101), foot + Vector3(0.038, 0.65, 0.081)], 0.027, ores[i], 6, 0.52)
-	_stone(k, Vector3.UP * 1.78, Vector3(0.68, 0.26, 0.67), COPPER, -0.15)
-	_stone(k, Vector3.UP * 1.98, Vector3(0.64, 0.42, 0.62), SLATE, 0.19)
+	_stone(k, Vector3.UP * 1.78, Vector3(0.64, 0.26, 0.49), COPPER, -0.15)
+	_stone(k, Vector3.UP * 1.98, Vector3(0.62, 0.42, 0.48), SLATE, 0.19)
 	# Bram's two splayed braces, held by the same collar.
 	k.can(0.325, 0.319, 0.105, HIDE, Vector3.UP * 0.356)
 	for side: float in [-1.0, 1.0]:
@@ -257,7 +257,7 @@ static func add_lava_foot(parent: Node3D, hall: Rect2i, grid: PackedStringArray)
 
 static func _roots(k: RoundKit) -> void:
 	# Ropes of cooling lava with a fork of pale light between the folds.
-	_stone(k, Vector3.ZERO, Vector3(2.69, 0.224, 0.142), INK, -0.08)
+	_stone(k, Vector3.ZERO, Vector3(2.69, 0.224, 0.142), INK, 0.0)
 	for i: int in 3:
 		var y: float = 0.16 + i * 0.094
 		var span: float = 1.12 - 0.195 * i
@@ -280,7 +280,7 @@ static func _roots(k: RoundKit) -> void:
 
 static func add_snow_foot(parent: Node3D, grid: PackedStringArray) -> void:
 	# The same straight run of trough in all three spirals.
-	var at: Vector3 = TunnelRock.at_in(grid, Vector2i(9, 1)) + Vector3.FORWARD * (TunnelRock.CELL_M * 0.5 - 0.204)
+	var at: Vector3 = TunnelRock.at_in(grid, Vector2i(9, 1)) + Vector3.FORWARD * (TunnelRock.CELL_M * 0.5 - 0.2)
 	RoundKit.node(parent, "SnowCases", "far_cases", _cases, at)
 
 
