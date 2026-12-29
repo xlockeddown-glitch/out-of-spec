@@ -23,7 +23,7 @@ func _tree() -> SceneTree:
 	return Engine.get_main_loop() as SceneTree
 
 
-func _open(depth: int = 0, zone: String = ZONE) -> Node:
+func _open(depth: int = 0, zone: String = ZONE, world: int = 0, days: float = 0.0) -> Node:
 	_saved = SaveGame.snapshot()
 	_paused = GameClock.paused
 	_input_blocked = RoverController.input_blocked
@@ -37,11 +37,11 @@ func _open(depth: int = 0, zone: String = ZONE) -> Node:
 		_keys[action] = Input.get_action_strength(action)
 		Input.action_release(action)
 	GameClock.paused = true
-	GameClock.elapsed_days = 0.0
+	GameClock.elapsed_days = days
 	RoverController.input_blocked = false
 	ZoneDepth.arrive_pending = false
 	GameState.new_farm()
-	GameState.set_world_seed(0)
+	GameState.set_world_seed(world)
 	GameState.rover_zone = zone
 	GameState.rover_depth = depth
 	GameState.player_places[GameState.local_player_id] = [zone, depth]
