@@ -96,6 +96,7 @@ func _stone(at: Vector3, out: Vector3, size: Vector2, high: float, dark: float =
 	var uneven: Array[float] = []
 	for i: int in SIDES:
 		uneven.append(_rng.randf_range(0.86, 1.1))
+	var tints: Array[Color] = [tint.darkened(0.6), tint.darkened(0.22), tint, tint.lightened(0.05)]
 	for ring: int in RINGS.size() + 1:
 		var shape: Vector2 = Vector2(0.0, 0.92) if ring == 0 else RINGS[ring - 1]
 		for i: int in SIDES:
@@ -108,7 +109,7 @@ func _stone(at: Vector3, out: Vector3, size: Vector2, high: float, dark: float =
 				p += out * TUCK_M
 			_verts.append(_held(p))
 			_normals.append((way.normalized() * (1.2 - shape.x) + Vector3.UP * (0.15 + shape.x)).normalized())
-			_tints.append(tint.darkened([0.6, 0.22, 0.0, 0.0][ring]).lightened(0.05 if ring == 3 else 0.0))
+			_tints.append(tints[ring])
 	_verts.append(at + lean + Vector3.UP * (high + 0.01))
 	_normals.append(Vector3.UP)
 	_tints.append(tint.lightened(0.07))
@@ -116,6 +117,9 @@ func _stone(at: Vector3, out: Vector3, size: Vector2, high: float, dark: float =
 		for i: int in SIDES:
 			var a: int = first + ring * SIDES + i
 			var b: int = first + ring * SIDES + (i + 1) % SIDES
+			# The back of a low stone is inside the bank, where nobody sees it.
+			if high < 0.1 and ((_verts[a] + _verts[b]) / 2.0 - at).dot(out) > (TUCK_M if ring == 0 else 0.0) + size.y * 0.6:
+				continue
 			_index.append_array([a, a + SIDES, b, b, a + SIDES, b + SIDES])
 	var top: int = first + RINGS.size() * SIDES
 	for i: int in SIDES:
@@ -127,6 +131,9 @@ func _held(p: Vector3) -> Vector3:
 	var best := p
 	var least: float = INF
 	var here: Vector2i = _area.world_to_cell(p)
+	var from: Vector3 = p - _area.cell_to_world(here)
+	if absf(from.x) <= INSIDE_M and absf(from.z) <= INSIDE_M and _pit(here):
+		return p
 	for y: int in range(-1, 2):
 		for x: int in range(-1, 2):
 			var cell := here + Vector2i(x, y)
