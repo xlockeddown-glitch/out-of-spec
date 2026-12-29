@@ -717,7 +717,7 @@ func _tow_verb() -> String:
 func _hub_verb(target: Dictionary) -> String:
 	match target.get("kind", ""):
 		"wobble":
-			return "Stack the stones"
+			return "Watch or help" if WobbleStack.friend(_stack.slot, _stack.day) != "" else "Stack the stones"
 		"walk_hatch":
 			return "Climb into the crawlspace"
 		LavaHub.RACK:

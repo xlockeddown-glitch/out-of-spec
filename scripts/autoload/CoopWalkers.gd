@@ -63,7 +63,7 @@ const ON_FOOT: Array[StringName] = [
 	&"buy_wide_treads", &"buy_standard", &"buy_ice_studs", &"service_wheels", &"accept_job",
 	&"take_flat_stone", &"skip_stone", &"read_bottle", &"stamp_castle", &"fetch_throw", &"fetch_catch", &"swing_shoe", &"pitch_shoe", &"stop_pitch",
 	&"gnat_jar", &"let_gnats_go", &"start_kite", &"steer_kite", &"stop_kite", &"land_kite",
-	&"snow_start", &"snow_finish", &"snow_cancel", &"snow_remove", &"mug_start", &"egg_start", &"wobble_start", &"wobble_step", &"knock_start", &"mug_finish", &"egg_finish", &"wobble_finish", &"knock_finish", &"shape_quick", &"shape_start", &"shape_finish", &"mug_cancel", &"egg_cancel", &"wobble_cancel", &"knock_cancel", &"shape_cancel", &"mend_crockery", &"chart_echo", &"climb_slab", &"open_stray_case", &"solve_false_weight", &"patch_suit", &"dig_survey_nail", &"take_forage", &"forage_start", &"forage_finish", &"forage_cancel", &"meet_animal", &"setup_tractor", &"overhaul_tractor",
+	&"snow_start", &"snow_finish", &"snow_cancel", &"snow_remove", &"mug_start", &"egg_start", &"wobble_start", &"wobble_step", &"wobble_help", &"knock_start", &"mug_finish", &"egg_finish", &"wobble_finish", &"knock_finish", &"shape_quick", &"shape_start", &"shape_finish", &"mug_cancel", &"egg_cancel", &"wobble_cancel", &"knock_cancel", &"shape_cancel", &"mend_crockery", &"chart_echo", &"climb_slab", &"open_stray_case", &"solve_false_weight", &"patch_suit", &"dig_survey_nail", &"take_forage", &"forage_start", &"forage_finish", &"forage_cancel", &"meet_animal", &"setup_tractor", &"overhaul_tractor",
 	&"side_step", &"side_read", &"side_answer", &"side_choose",
 	&"set_tag_out",
 	&"survey_sight", &"survey_look", &"survey_leave_out", &"survey_answer", &"survey_dig",
@@ -488,7 +488,7 @@ func on_farm(who: String) -> bool:
 
 
 func hands_busy(who: String) -> bool:
-	return angels.has(who) or lines.has(who) or (gathering.has(who) and not gathering[who].find.has("knock") and not gathering[who].find.has("mug") and not gathering[who].find.has("egg")) or pet_poses.has(who) or has_coffee(who) \
+	return angels.has(who) or lines.has(who) or (gathering.has(who) and not gathering[who].find.has("knock") and not gathering[who].find.has("mug") and not gathering[who].find.has("egg") and not gathering[who].find.has("wobble")) or pet_poses.has(who) or has_coffee(who) \
 		or farm.holding_turn(who) or farm._taming.has(who) or farm._foraging.has(who) or farm._mining.has(who) or farm.fuel_can_in_hand(who) > 0.0
 
 
@@ -524,6 +524,18 @@ func _tagged(who: String, pose: Array) -> Array:
 func _show_find(who: String, room: String, id: String, phase: String, mode: int) -> void:
 	if phase != "":
 		step_off(who)
+	if room == "wobble":
+		gathering.erase(who)
+		if phase == "":
+			return
+		var stack := WobbleStack.decode(id)
+		if stack.is_empty():
+			return
+		stack.at = WobbleStack.place(farm.world_seed, stack.day, stack.wobble)
+		if stack.at.is_finite():
+			gathering[who] = {"phase": phase, "mode": mode, "start": Time.get_ticks_msec(), "find": stack,
+				"ms": 190000 if phase == "stack" else (2600 if phase == "cheer" else 1100)}
+		return
 	if room in ["knock", "mug", "egg"]:
 		(KnockStones if room == "knock" else EggRuns if room == "egg" else MugTrays).pose(self, who, id, phase, mode)
 		return
@@ -1427,6 +1439,11 @@ func tick(now: int) -> void:
 			step_off(who)
 	for who: String in gathering.keys():
 		var pose: Dictionary = gathering[who]
+		if pose.find.has("wobble"):
+			# A late joiner's reliable pick can precede the first walker packet.
+			if Time.get_ticks_msec() - pose.start > pose.ms or is_out_on_farm(who) or is_riding(who):
+				gathering.erase(who)
+			continue
 		if not is_out_on_farm(who) or is_riding(who) or Time.get_ticks_msec() - pose.start > pose.ms:
 			gathering.erase(who)
 			if pose.has("next") and is_out_on_farm(who) and not is_riding(who):
@@ -2467,6 +2484,10 @@ func _on_player_joined(player_id: String) -> void:
 		KnockStones.tell_joiner(self, player_id)
 		MugTrays.tell_joiner(self, player_id)
 		EggRuns.tell_joiner(self, player_id)
+		for who: String in farm._stack_turns:
+			var stack: Dictionary = farm._stack_turns[who]
+			if stack.answer.mode != MinigameSettings.Mode.OFF:
+				session.tell_pick(who, "wobble", WobbleStack.pose_id(stack), "stack", stack.answer.mode, player_id)
 		for who: String in farm._brushing:
 			var turn: Dictionary = farm._brushing[who]
 			if not turn.off:

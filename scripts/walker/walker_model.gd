@@ -1096,14 +1096,14 @@ func _snow_pose(age: float) -> void:
 
 func _gather_pose(play: Dictionary) -> void:
 	var cheer: bool = play.phase == "cheer"
-	var lift: bool = (cheer or play.phase == "pick") and not play.find.has("egg")
+	var lift: bool = (cheer or play.phase == "pick") and not play.find.has("egg") and not play.find.has("wobble")
 	if not is_same(_gather, play):
 		_drop_find()
 		_put_away_cup()
 		_put_away_pole()
 		_rest()
 		_gather = play
-		var toward: Vector3 = to_local(ForageView._ground(play.find.at))
+		var toward: Vector3 = to_local(play.find.at if play.find.has("wobble") else ForageView._ground(play.find.at))
 		_figure.rotation.y = atan2(-toward.x, -toward.z)
 		if lift and play.find.has("mug"):
 			var row := DataManager.get_record(&"mug_cases", play.find.mug)
@@ -1125,6 +1125,13 @@ func _gather_pose(play: Dictionary) -> void:
 	var sweep: float = 0
 	if not still and play.phase in ["brush", "dig", "lucky"]:
 		sweep = sin(t * 6.6 * MinigameSettings.speed_factor(play.mode))
+	if play.find.has("wobble"):
+		var lean: float = play.find.lean * (0.22 if still else 0.22 + 0.09 * sin(age * 12))
+		pose_upper(0, Vector3(0 if cheer else -0.48, 0, lean), Vector3.ONE)
+		pose_head(Vector3(-0.18, 0, -lean))
+		for i: int in 2:
+			pose_arm(i, 2.4 if cheer else (1.35 if play.phase == "hand" else 1.04), 0.25, lean)
+		return
 	if play.find.has("egg"):
 		var twist := 0.0 if still else sin(t * 5)
 		bend = 0.0 if cheer else 1.0

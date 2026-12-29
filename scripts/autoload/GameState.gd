@@ -664,10 +664,10 @@ var mug_trays: Dictionary = {}
 var _mug_turns: Dictionary[String, Dictionary] = {}
 var _mug_answers: Dictionary[String, Dictionary] = {}
 var egg_runs: Dictionary = {}
-var wobble_stacks: Dictionary = {}
 var _egg_turns: Dictionary[String, Dictionary] = {}
-var _stack_turns: Dictionary[String, Dictionary] = {}
 var _egg_answers: Dictionary[String, Dictionary] = {}
+var wobble_stacks: Dictionary = {}
+var _stack_turns: Dictionary[String, Dictionary] = {}
 var _stack_answers: Dictionary[String, Dictionary] = {}
 var old_shapes: Dictionary = {}
 var _brushing: Dictionary[String, Dictionary] = {}
@@ -21430,6 +21430,8 @@ func wobble_start(slot: int, day: int, mode: int, player_id: String = "", page: 
 	_stack_answers.erase(who)
 	_stack_turns[who] = {"slot": slot, "day": day, "at": at, "ticket": ticket, "page": page,
 		"from": now, "until": deadline, "answer": answer}
+	if mode != MinigameSettings.Mode.OFF:
+		_walkers().mining_pose(who, "wobble", WobbleStack.pose_id(_stack_turns[who]), "stack", mode)
 	return answer.duplicate()
 
 func wobble_cancel(ticket: int, player_id: String = "") -> String:
@@ -21437,7 +21439,29 @@ func wobble_cancel(ticket: int, player_id: String = "") -> String:
 	var turn: Dictionary = _stack_turns.get(who, {})
 	if turn.get("ticket") == ticket or (ticket < 0 and turn.get("page") == ticket):
 		_stack_turns.erase(who)
+		if turn.answer.mode != MinigameSettings.Mode.OFF:
+			_walkers().mining_pose(who, "wobble", WobbleStack.pose_id(turn), "")
 	return ""
+
+func wobble_help(builder: String, ticket: int, step: int, side: int, player_id: String = "") -> Dictionary:
+	var who := _player(player_id)
+	_prune_stacks()
+	var turn: Dictionary = _stack_turns.get(builder, {})
+	if FarmCommands.guest or builder == who or who not in players_present() or (who != HOST_PLAYER_ID and who not in guest_ids.values()) \
+			or turn.get("ticket") != ticket or not _at_stack(who, turn.slot, turn.at) or _walkers().hands_busy(who):
+		return {"ok": false, "reason": "Stand by your friend's stack with empty hands."}
+	if turn.get("help") == [who, step, side]:
+		return {"ok": true}
+	if turn.answer.step != step or not turn.answer.lean:
+		return {"ok": false, "reason": "That stone has settled."}
+	if side != -turn.answer.lean:
+		return {"ok": false, "reason": "Push the other way."}
+	turn.help = [who, step, side]
+	var result := wobble_step(ticket, step, 0, side, builder)
+	if not result.ok:
+		return result
+	_walkers().mining_pose(who, "wobble", WobbleStack.pose_id(turn), "hand")
+	return {"ok": result.ok}
 
 # A release carries the swing clock. A push carries only the direction.
 func wobble_step(ticket: int, step: int, ms: int, side: int, player_id: String = "") -> Dictionary:
@@ -21468,6 +21492,7 @@ func wobble_step(ticket: int, step: int, ms: int, side: int, player_id: String =
 	answer.step += 1
 	turn.last = [ms, side]
 	turn.from = now
+	_walkers().mining_pose(who, "wobble", WobbleStack.pose_id(turn), "stack", answer.mode)
 	return answer.duplicate()
 
 func wobble_finish(ticket: int, player_id: String = "") -> Dictionary:
@@ -21490,6 +21515,8 @@ func wobble_finish(ticket: int, player_id: String = "") -> Dictionary:
 	_award_xp("wobble_" + tier, who)
 	var answer := {"ok": true, "ticket": ticket, "xp": skill_xp("spelunking", who) - before, "tier": tier}
 	_stack_answers[who] = answer
+	turn.answer.height = WobbleStack.HEIGHT
+	_walkers().mining_pose(who, "wobble", WobbleStack.pose_id(turn), "cheer")
 	wobble_stacks_changed.emit()
 	return answer.duplicate()
 

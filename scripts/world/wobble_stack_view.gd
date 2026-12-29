@@ -71,6 +71,7 @@ var day: int
 var finished: bool
 var tower: Tower
 var _site: Array
+var _watching := false
 
 func _ready() -> void:
 	for changed: Signal in [GameState.wobble_stacks_changed, GameState.world_seed_changed, GameState.farm_loaded]:
@@ -101,7 +102,7 @@ func refresh() -> void:
 			tower.heap()
 
 func near(at: Vector3) -> bool:
-	return tower != null and not finished and tower.position.distance_to(at) <= WobbleStack.REACH
+	return tower != null and tower.position.distance_to(at) <= WobbleStack.REACH and (not finished or WobbleStack.friend(slot, day) != "")
 
 func _glint(signs: PickupGlint) -> void:
 	var who := GameState.local_player_id
@@ -111,4 +112,14 @@ func _glint(signs: PickupGlint) -> void:
 
 func _process(_delta: float) -> void:
 	if day != GameClock.get_day_index():
+		refresh()
+	if not tower:
+		return
+	var play := WobbleStack.playing(slot, day, WobbleStack.friend(slot, day))
+	if not play.is_empty():
+		_watching = true
+		var tilt: float = play.lean * (0.16 if GameSettings.reduced_effects() else 0.16 + 0.08 * sin(Time.get_ticks_msec() * 0.012))
+		tower.stack(play.height + int(play.lean != 0), tilt)
+	elif _watching:
+		_watching = false
 		refresh()
