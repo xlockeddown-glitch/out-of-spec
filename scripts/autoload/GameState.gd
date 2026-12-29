@@ -1118,7 +1118,7 @@ const BELT_MISS_GAP_MS: int = 1500
 ## Host only, not saved or synced: Olympus finds taken by each player on their current trip down
 ## (rewards are paid immediately on take_find() like every other zone, so this ledger lets the host
 ## take them back if heat hits 100 % before the player leaves).
-## player id -> Array of { "id": String, "day": int, "crystal_ore": int, "credits": int }.
+## Each entry holds id, day, crystal_ore, credits and, for Three Veins, the pending vein kind.
 var _olympus_trip_finds: Dictionary = {}
 ## Host only, not saved or synced: players whose suit cooling has already overloaded on the
 ## current Olympus trip (cleared when a fresh trip starts, so overload never fires twice).
@@ -2407,6 +2407,9 @@ func farm_to_dict() -> Dictionary:
 			out.credits += play.cost
 			out.player_pets[who].days.erase(Pets.daily_key("tame", play.species))
 	_save_elevator_air(out["cold_since"])
+	# A reload keeps the trip's rewards. Keep its vein credit too, without banking the live trip.
+	for who: String in _olympus_trip_finds:
+		_credit_olympus_finds(who, out.action_counts)
 	# Only the host needs pending bills. Guests get the phone lines at dawn.
 	if not _rescue_notes.is_empty():
 		out["pending_rescue_notes"] = _rescue_notes.duplicate()
@@ -5355,9 +5358,7 @@ func buy_from_kestrel(standard_id: String, player_id: String = "") -> String:
 	post_phone("KESTREL: One %s. No certificate. Just a number you can poke.%s" % [
 		sensor.short_name, _put_units_in_service(standard_id)[1]])
 	if standard_id == contract_standard_id() and contract_state == "active":
-		contract_state = "fulfilled"
-		credibility_changed.emit(credibility)
-		post_phone("OIRM CONTRACT closed: the %s is already on the colony." % instrument_name(standard_id))
+		_close_unfinished_contract()
 	_award_lab_xp("buy_standard", player_id, calibration_xp_scale(standard_id))
 	_count_quest_action(_player(player_id), TEST_POD_KESTREL_COUNT)
 	_count_quest_action(_player(player_id), FLARE_BUY_COUNT)
@@ -6389,6 +6390,7 @@ func _forget_a_guest(players: Array[String]) -> void:
 			for entry: Variant in quest_state.values():
 				if entry is Dictionary and entry.get("players") is Array:
 					(entry["players"] as Array).erase(player_id)
+			QuestEngine.settle_bases(self, players)
 			return
 
 
@@ -10933,14 +10935,18 @@ func _award_distance_xp(source: String, meters: float, player_id: String, remain
 	var per_m: float = float(DataManager.get_record(SKILLS_TABLE, source, "xp_sources").get("per_m", 0.0))
 	if not is_finite(per_m) or per_m <= 0.0:
 		return
-	var total: float = float(remaining.get(who, 0.0)) + meters
+	var before: float = float(remaining.get(who, 0.0))
+	var total: float = before + meters
 	var whole: int = floori(total / per_m)
 	remaining[who] = total - whole * per_m
 	if whole > 0:
 		_award_xp(source, who, float(whole))
-		# A walker can leave before another command updates the counts that travel.
-		if source == "walk_on_foot":
-			update_quests([who], false)
+		# One XP payment can cover several full stretches.
+		if whole > 1 and not FarmCommands.guest:
+			action_counts[who][source]["count"] += whole - 1
+	# A player can leave before another command updates the counts that travel.
+	if (whole > 0 and source == "walk_on_foot") or QuestEngine.crossed_distance_base(player_quest_state.get(who, {}), source, before, total, per_m):
+		update_quests([who], false)
 
 
 ## Driving wears the shared steering encoder, tire gauge and fuel gauge,
@@ -11327,7 +11333,7 @@ func _track_cold(player_id: String, was_place: String) -> void:
 		if cold_since.has(player_id) and not _olympus_overloaded.has(player_id) \
 				and OlympusDepth.heat_is_out(OlympusDepth.heat_used(float(cold_since[player_id]), now)):
 			_overload_olympus_player(player_id, GameClock.get_day_index())
-		_olympus_trip_finds.erase(player_id)
+		_bank_olympus_finds(player_id)
 	if in_caves and (not was_in_caves or not cold_since.has(player_id) or switched):
 		var kept: Variant = _cold_kept.get(player_id)
 		_cold_kept.erase(player_id)
@@ -11377,12 +11383,12 @@ func _cold_left_with() -> Array:
 ## A trip's Olympus finds are not saved, so heat that runs out after this takes nothing back.
 func _keep_cold_on_opening(left: Array) -> void:
 	_cold_opened_in = ""
+	_olympus_trip_finds.clear()
+	_olympus_overloaded.clear()
 	if left.is_empty():
 		return
 	_cold_kept[local_player_id] = left
 	_cold_opened_in = left[2]
-	_olympus_overloaded.erase(local_player_id)
-	_olympus_trip_finds.erase(local_player_id)
 
 
 ## Host: checks every player currently in the Olympus Mons caves for heat overload (100 %).
@@ -11457,7 +11463,7 @@ func _warm_cold_campers() -> void:
 		if cold_since.has(who) and place_of(str(who)) in [IceDepth.ZONE, PolarDepth.ZONE, VallesDepth.ZONE, OlympusDepth.ZONE]:
 			cold_since[who] = GameClock.elapsed_days
 			_olympus_overloaded.erase(who)
-			_olympus_trip_finds.erase(who)
+			_bank_olympus_finds(who)
 			warmed = true
 	if warmed:
 		ice_changed.emit()
@@ -12213,15 +12219,15 @@ func _note_valles_band(who: String, band: int) -> void:
 ## Host: item number `index` (0 and up) counts once for the farm for the quest `quest_id`: the first
 ## time anyone credits it while the quest is open, `new_counter` of that player goes up by one and
 ## `mask_counter` (a bitmask kept per player, read farm-wide) remembers it.
-func _note_distinct(who: String, quest_id: String, mask_counter: String, new_counter: String, index: int) -> void:
+func _note_distinct(who: String, quest_id: String, mask_counter: String, new_counter: String, index: int, actions: Dictionary = action_counts) -> void:
 	if who == MANAGER_ID or index < 0 or not _quest_open(quest_id):
 		return
 	var bit: int = 1 << index
-	for other: Variant in action_counts:
-		var other_mask: Variant = (action_counts[other] as Dictionary).get(mask_counter)
+	for other: Variant in actions:
+		var other_mask: Variant = (actions[other] as Dictionary).get(mask_counter)
 		if other_mask is Dictionary and int((other_mask as Dictionary)["count"]) & bit != 0:
 			return
-	var counts: Dictionary = action_counts.get_or_add(who, {}) as Dictionary
+	var counts: Dictionary = actions.get_or_add(who, {}) as Dictionary
 	var mask: Dictionary = counts.get_or_add(mask_counter, { "count": 0, "xp": 0 })
 	mask["count"] = int(mask["count"]) | bit
 	var fresh: Dictionary = counts.get_or_add(new_counter, { "count": 0, "xp": 0 })
@@ -12272,9 +12278,21 @@ func place_marker(player_id: String = "") -> String:
 	return ""
 
 
+## A safe exit or a night in camp keeps the samples. Overload already discarded its ledger.
+func _bank_olympus_finds(who: String) -> void:
+	_credit_olympus_finds(who, action_counts)
+	_olympus_trip_finds.erase(who)
+
+
+func _credit_olympus_finds(who: String, actions: Dictionary) -> void:
+	for item: Dictionary in _olympus_trip_finds.get(who, []):
+		if item.has("vein"):
+			_note_olympus_vein(who, item.vein, actions)
+
+
 ## Host: a mineral vein sample of vein kind `vein` counts once for the farm for Three Veins, while it is open.
-func _note_olympus_vein(who: String, vein: int) -> void:
-	_note_distinct(who, OlympusDepth.QUEST_ID, OlympusDepth.VEIN_MASK, OlympusDepth.NEW_VEIN, vein)
+func _note_olympus_vein(who: String, vein: int, actions: Dictionary = action_counts) -> void:
+	_note_distinct(who, OlympusDepth.QUEST_ID, OlympusDepth.VEIN_MASK, OlympusDepth.NEW_VEIN, vein, actions)
 
 
 ## Where a zone's mouth is on the farm.
@@ -14287,14 +14305,22 @@ func _spawn_hits_cart(xz: Vector2, parked_carts: Array[Transform3D]) -> bool:
 ## The OIRM account (section 1.7): opened by sending OIRM a standard that was
 ## bought, for its first calibration there.
 func has_oirm_account() -> bool:
+	return oirm_account_standard() != ""
+
+
+func oirm_account_standard() -> String:
 	for trip: Dictionary in oirm_trips:
-		# The Long Recal's pick-up is no account: the lab gate still opens that.
-		if is_sample_oirm_trip(trip) or trip.get("recal", false):
-			continue
-		var sensor: DriftingSensor = get_sensor(trip["standard_id"])
-		if sensor != null and sensor.tier >= 1:
-			return true
-	return false
+		if is_account_trip(trip):
+			return trip["standard_id"]
+	return ""
+
+
+func is_account_trip(trip: Dictionary) -> bool:
+	# The Long Recal's pick-up is no account: the lab gate still opens that.
+	if is_sample_oirm_trip(trip) or trip.get("recal", false):
+		return false
+	var sensor: DriftingSensor = get_sensor(trip["standard_id"])
+	return sensor != null and sensor.tier >= 1
 
 
 ## Why this standard's tier is not open yet, or "": the condition the tier has
@@ -15926,6 +15952,8 @@ func mine_finish(quality: int, player_id: String = "") -> Dictionary:
 	var play: Dictionary = _mining.get(who, {})
 	var before: int = crystal_ore
 	var result: Dictionary = HandMining.finish(self, quality, who)
+	if result.ok and play.area == "mine_crawl" and play.id == "stone_seam":
+		_count_quest_action(who, "mine_crawl_stone_seam")
 	if not _is_zone_place(place_of(who)):
 		_keep_surface_ore(crystal_ore - before)
 	if not result.ok and not play.is_empty():
@@ -16155,9 +16183,10 @@ func _grant_found_standard(standard_id: String, player_id: String = "") -> Strin
 	# The contract's standard found closes the contract as buying it does (buy_standard, buy_from_kestrel).
 	if standard_id == contract_standard_id() and contract_state in ["active", "complete"]:
 		if contract_state == "active":
-			post_phone("OIRM CONTRACT closed: the %s is already on the colony." % instrument_name(standard_id))
-		contract_state = "fulfilled"
-		credibility_changed.emit(credibility)
+			_close_unfinished_contract()
+		else:
+			contract_state = "fulfilled"
+			credibility_changed.emit(credibility)
 	upgrades_changed.emit()
 	oirm_changed.emit()
 	return ""
@@ -16472,6 +16501,7 @@ func open_deimos_crate(crate_id: String, layout_day: int, player_id: String = ""
 	if pay > 0:
 		add_credits(pay)
 	_count_quest_action(who, FIND_PREFIX + Shuttle.DEIMOS + ":" + str(crate["kind"]))
+	_count_quest_action(who, "open_deimos_crate")
 	if crate_id == DeimosDepth.block_crate_id(world_seed, today):
 		_find_moon_block(Shuttle.DEIMOS, who)
 	deimos_crates_changed.emit()
@@ -16698,13 +16728,13 @@ func take_find_result(find_id: String, layout_day: int, player_id: String = "") 
 			"crystal_ore": int(pay.get("crystal_ore", 0)),
 			"credits": int(pay.get("credits", 0)),
 		})
+		if OlympusDepth.is_vein(kind) and _quest_open(OlympusDepth.QUEST_ID):
+			ledger.back()["vein"] = int(taken_find.get("vein", -1))
 	if valles and kind == "sediment":
 		_note_valles_band(_player(player_id), int(taken_find.get("band", -1)))
 		if _player(player_id) != MANAGER_ID:
 			var cored: Dictionary = (action_counts.get_or_add(_player(player_id), {}) as Dictionary).get_or_add(VALLES_CORE_COUNT, { "count": 0, "xp": 0 })
 			cored["count"] = int(cored["count"]) + 1
-	if olympus and OlympusDepth.is_vein(kind):
-		_note_olympus_vein(_player(player_id), int(taken_find.get("vein", -1)))
 	if aquifer and _player(player_id) != MANAGER_ID:
 		var sampled: Dictionary = (action_counts.get_or_add(_player(player_id), {}) as Dictionary).get_or_add(AQUIFER_FIND_COUNT, { "count": 0, "xp": 0 })
 		sampled["count"] = int(sampled["count"]) + 1
@@ -18076,6 +18106,21 @@ func _band_index_named(band_name: String) -> int:
 		if str(bands[i].get("name", "")) == band_name:
 			return i
 	return bands.size()
+
+
+## Acquiring the controller during the run closes the quest without its completion pay.
+## Record it even if the quest has not yet come up in the morning queue.
+func _close_unfinished_contract() -> void:
+	contract_state = "fulfilled"
+	if not QuestEngine.is_done(self, "first_contract"):
+		var quest: Dictionary = DataManager.get_record(&"quests", "first_contract", "quests")
+		if not quest.is_empty():
+			if not quest_state.has("first_contract"):
+				quest_state["first_contract"] = QuestEngine._accepted(self, quest, players_present())
+			quest_state["first_contract"]["done"] = GameClock.get_day_index()
+			quests_changed.emit()
+	credibility_changed.emit(credibility)
+	post_phone("OIRM CONTRACT closed: the %s is already on the colony." % instrument_name(contract_standard_id()))
 
 
 func _offer_first_contract() -> void:

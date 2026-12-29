@@ -1074,6 +1074,35 @@ func _do_later(gs: Node, ask: String, player: String = HOST) -> void:
 			_do(gs, ask, player)
 
 
+func test_roz_waits_for_the_crawlspace_stone_seam() -> String:
+	return _run(func(_unused: GameStateScript) -> String:
+		var gs: GameStateScript = _late_farm()
+		_morning(gs, 1)
+		if _held(gs) != [SEAM]:
+			return "Roz must have asked for the crawlspace seam."
+		var seam: Dictionary = HandMining.tube_seams(gs.world_seed, 1, 1)[0]
+		var at: Vector3 = TunnelRock.at_in(ZoneDepth.grid_for(1, gs.world_seed, 1), seam.cell)
+		gs.rover_zone = ZoneDepth.ZONE
+		gs.rover_depth = 1
+		gs.trip_on_foot = true
+		gs.player_places[HOST] = [ZoneDepth.ZONE, 1]
+		var crew := preload("res://scripts/autoload/CoopWalkers.gd").new()
+		crew.farm = gs
+		crew.in_zone[HOST] = {"zone": ZoneDepth.ZONE, "depth": 1, "pose": [at.x, 0.0, at.z, 0.0, 0.0]}
+		gs.walkers_node = crew
+		var reason: String = gs.take_find(seam.id, 1, HOST)
+		gs.walkers_node = null
+		crew.free()
+		if reason != "" or gs.action_count("mine_stone_seam", HOST) != 1:
+			return "The Lava Tubes seam should give mining credit. " + reason
+		if QuestEngine.daily_done(gs, HOST):
+			return "A tube seam paid for the Colony Mine's crawlspace."
+		_do_later(gs, SEAM)
+		_after(gs)
+		return "" if QuestEngine.daily_done(gs, HOST) else "The crawlspace seam should count.",
+		_only([SEAM]))
+
+
 func test_each_later_ask_waits_until_it_can_be_done_and_is_paid_once() -> String:
 	var problems: PackedStringArray = []
 	for ask: String in LATER:

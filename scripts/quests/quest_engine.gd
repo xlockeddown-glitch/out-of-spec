@@ -593,10 +593,16 @@ static func _settle_entry(farm: Node, quest: Dictionary, entry: Dictionary, pres
 		return
 	for step: Variant in quest["steps"]:
 		var step_id: String = str(step.get("id", ""))
-		if (entry["base"] as Dictionary).has(step_id) and str(step.get("check", "")) in COUNTING:
-			# What a player brought from another farm (`carried`) was never in the count here.
-			var shown_here: int = int(entry["shown"].get(step_id, 0)) - int((entry.get("carried", {}) as Dictionary).get(step_id, 0))
-			entry["base"][step_id] = clampi(check_value(farm, step, present, owner) - maxi(shown_here, 0), 0, int(entry["base"][step_id]))
+		if not entry.base.has(step_id) or step.get("ever", false) or step_id in entry.steps_done or not str(step.get("check", "")) in COUNTING:
+			continue
+		# A forgotten guest may have worked after acceptance too. Keep that shortfall
+		# beside the nonnegative base, separate from work brought from other farms.
+		var offset: String = "offset:" + step_id
+		var shown_here: int = int(entry.shown.get(step_id, 0)) - int(entry.get("carried", {}).get(step_id, 0))
+		var left: int = check_value(farm, step, present, owner) + int(entry.base.get(offset, 0)) - maxi(shown_here, 0)
+		if left < 0:
+			entry.base[offset] = int(entry.base.get(offset, 0)) - left
+		entry.base[step_id] = clampi(left, 0, int(entry.base[step_id]))
 
 
 ## Whether a quest that has just been offered finds an `ever` step done and has words for it.
@@ -605,11 +611,37 @@ static func _is_ahead(quest: Dictionary, done: Array) -> bool:
 		return bool(step.get("ever", false)) and str(step.get("id", "")) in done)
 
 
+## Bases hold whole numbers. Store the part of a distance award already earned in
+## micrometers, alongside the whole awards. Older requests keep their whole-award base.
+const MICROMETERS_PER_METER: int = 1000000
+
+
+static func _distance_left(farm: Node, counter: String, owner: String) -> int:
+	var left: Dictionary = farm._walk_m_left if counter == "walk_on_foot" else farm._drive_m_left
+	return roundi(float(left.get(owner, 0.0)) * MICROMETERS_PER_METER)
+
+
+## A request's next full stretch can end between two XP awards.
+static func crossed_distance_base(own: Dictionary, source: String, before: float, total: float, per_m: float) -> bool:
+	for id: String in own:
+		var entry: Dictionary = own[id]
+		if entry.get("done", -1) >= 0 or not entry.get("base", {}).has(source):
+			continue
+		var target: int = entry.base[source]
+		if roundi(before * MICROMETERS_PER_METER) >= target:
+			target += roundi(per_m * MICROMETERS_PER_METER)
+		if roundi(total * MICROMETERS_PER_METER) >= target:
+			return true
+	return false
+
+
 static func _accepted(farm: Node, quest: Dictionary, present: Array[String], owner: String = "") -> Dictionary:
 	var base: Dictionary = {}
 	for step: Variant in quest["steps"]:
 		if str(step.get("check", "")) in COUNTING:
 			base[str(step.get("id", ""))] = check_value(farm, step, present, owner)
+			if owner != "" and step.get("counter", "") in ["walk_on_foot", "drive_distance"]:
+				base[step.counter] = _distance_left(farm, step.counter, owner)
 	var entry: Dictionary = { "accepted": GameClock.get_day_index(), "steps_done": [], "base": base, "shown": {}, "players": [], "done": -1 }
 	if owner != "":
 		entry["carried"] = {}
@@ -1803,13 +1835,24 @@ static func step_need(step: Dictionary) -> int:
 ## back: the highest it has reached is kept (a forgotten guest's actions leave
 ## the farm's counters). A player's own quest adds what they brought (`carried`).
 static func step_count(farm: Node, step: Dictionary, entry: Dictionary, present: Array[String], owner: String = "") -> int:
-	var value: int = check_value(farm, step, present, owner)
 	if not str(step.get("check", "")) in COUNTING:
-		return maxi(value, 0)
+		return maxi(check_value(farm, step, present, owner), 0)
 	var id: String = str(step.get("id", ""))
+	var base: int = 0 if step.get("ever", false) else int(entry.get("base", {}).get(id, 0))
+	var value: int
+	if step.get("account_standard", false):
+		value = _returned_standard(farm, step, int(entry.get("base", {}).get("send", 0)), base)
+	elif step.has("distinct"):
+		# The base counts matching rows. Deduplicate only those after it.
+		value = _count_rows(farm, step.log, step.where, base, step.distinct)
+	else:
+		value = check_value(farm, step, present, owner) - base
 	if not bool(step.get("ever", false)):
-		value -= int((entry.get("base", {}) as Dictionary).get(id, 0))
+		var counter: String = step.get("counter", "")
+		if counter in ["walk_on_foot", "drive_distance"] and _distance_left(farm, counter, owner) < int(entry.get("base", {}).get(counter, 0)):
+			value -= 1
 		value += int((entry.get("carried", {}) as Dictionary).get(id, 0))
+		value += int(entry.get("base", {}).get("offset:" + id, 0))
 	return maxi(value, int((entry.get("shown", {}) as Dictionary).get(id, 0)))
 
 
@@ -2130,26 +2173,57 @@ static func _survey_weighings(farm: Node, where: Variant) -> int:
 	return total
 
 
-static func _count_rows(farm: Node, log_name: String, where: Variant) -> int:
+## Paperwork From Orbit saves the number of standard trips at acceptance (send)
+## and the number of non-founding OIRM certificates when the last step opens.
+static func _returned_standard(farm: Node, step: Dictionary, sent: int, certificates: int) -> int:
+	var returned: Dictionary = {}
+	for i: int in farm.oirm_trips.size():
+		var trip: Dictionary = farm.oirm_trips[i]
+		if trip.standard_id == "":
+			continue
+		if sent > 0:
+			sent -= 1
+		elif farm.is_account_trip(trip) and not farm._trip_is_open(i):
+			returned[trip.standard_id] = trip.return_day
+	for row: Dictionary in farm.certificate_log:
+		if not _matches_row(row, step.where):
+			continue
+		if certificates > 0:
+			certificates -= 1
+		elif returned.has(row.standard_id) and returned[row.standard_id] == row.get("day"):
+			return 1
+	return 0
+
+
+static func _matches_row(row: Dictionary, where: Dictionary) -> bool:
+	for key: Variant in where:
+		# A key that starts with not_ wants the row's value to differ.
+		var negated: bool = str(key).begins_with(NOT_PREFIX)
+		var field: String = str(key).trim_prefix(NOT_PREFIX) if negated else str(key)
+		# A row from before robots calibrated names no programmer: nobody's robot did it.
+		if _same(row.get(field, "" if field == "programmed_by" else null), where[key]) == negated:
+			return false
+	return true
+
+
+static func _count_rows(farm: Node, log_name: String, where: Variant, skip: int = 0, distinct: String = "") -> int:
 	if not LOGS.has(log_name) or not where is Dictionary:
 		return 0
 	var count: int = 0
+	var seen: Dictionary = {}
 	for row: Variant in farm.get(LOGS[log_name]):
-		var matches: bool = row is Dictionary
-		for key: Variant in where:
-			# A key that starts with not_ wants the row's value to differ.
-			var negated: bool = str(key).begins_with(NOT_PREFIX)
-			var field: String = str(key).trim_prefix(NOT_PREFIX) if negated else str(key)
-			# A row from before robots calibrated names no programmer: nobody's robot did it.
-			if matches and _same((row as Dictionary).get(field, "" if field == "programmed_by" else null), where[key]) == negated:
-				matches = false
-		if matches:
+		if row is Dictionary and _matches_row(row, where):
 			count += 1
-	return count
+			if distinct != "" and count > skip and row.get(distinct, "") != "":
+				seen[row[distinct]] = true
+	return count if distinct == "" else seen.size()
 
 
 ## JSON's numbers are floats and the logs hold whole numbers and names.
 static func _same(a: Variant, b: Variant) -> bool:
+	# A list in where matches any listed value. With not_ it rules them all out.
+	if b is Array:
+		return a in b
 	if (a is int or a is float) and (b is int or b is float):
 		return is_equal_approx(float(a), float(b))
 	if (a is String or a is StringName) and (b is String or b is StringName):

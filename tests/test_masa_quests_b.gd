@@ -207,7 +207,7 @@ func _check_audit_eve(gs: GameStateScript) -> String:
 	if gs.quest_state[AUDIT_EVE]["steps_done"] != [] or QuestEngine.is_done(gs, AUDIT_EVE):
 		return "Calibrations from before the offer must not count for Audit Eve."
 	var step: Dictionary = _quest(AUDIT_EVE).steps[0]
-	if step.text != "Log two traceable calibrations by hand. The same tool can count twice.":
+	if step.text != "Log traceable calibrations of two different tools by hand.":
 		return "Audit Eve needs the traceability and repeat rules."
 	GameClock.elapsed_days = 4.0
 	gs._run_audit(5)
@@ -237,6 +237,12 @@ func _check_audit_eve(gs: GameStateScript) -> String:
 	if gs.quest_state[AUDIT_EVE].shown.get("calibrate") != 1 or QuestEngine.is_done(gs, AUDIT_EVE):
 		return "One traceable calibration must leave Audit Eve at one."
 	problem = _calibrate(gs, gs.SOIL_PROBE_ID, true, GUEST)
+	if problem != "":
+		return problem
+	gs.update_quests([HOST], false)
+	if gs.quest_state[AUDIT_EVE]["shown"].get("calibrate") != 1 or QuestEngine.is_done(gs, AUDIT_EVE):
+		return "Calibrating the same soil probe twice is still one instrument."
+	problem = _calibrate(gs, gs.STEERING_ID, true)
 	if problem != "":
 		return problem
 	if gs.quest_state[AUDIT_EVE]["steps_done"] != []:

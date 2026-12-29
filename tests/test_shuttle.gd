@@ -377,7 +377,8 @@ func test_the_exam_is_offered_at_level_20_and_a_clean_calibration_grants_the_lic
 	robot["performed_by"] = "TR-1"
 	robot["programmed_by"] = HOST
 	gs.cal_log.append(robot)
-	for flaw: Array in [["traceable", false], ["on_time", false], ["performed_by", "Manager"]]:
+	for flaw: Array in [["traceable", false], ["on_time", false], ["performed_by", "Manager"],
+			["instrument_id", gs.FUEL_GAUGE_ID], ["instrument_id", gs.PUMP_METER_ID]]:
 		var bad: Dictionary = row.duplicate()
 		bad[flaw[0]] = flaw[1]
 		gs.cal_log.append(bad)

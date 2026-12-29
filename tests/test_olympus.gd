@@ -984,9 +984,47 @@ func test_a_mineral_find_counts_its_vein_for_the_player_who_took_it() -> String:
 		var why: String = gs.take_find(str(sample["id"]), day, HOST)
 		if why != "":
 			return "The sample was refused: '%s'." % why
-		var counts: Dictionary = gs.action_counts.get(HOST, {})
-		if int((counts.get(OlympusDepth.NEW_VEIN, { "count": 0 }) as Dictionary)["count"]) != 1:
-			problems.append("A mineral sample did not count its vein: %s" % [counts])
+		var saved: Dictionary = bytes_to_var(var_to_bytes(gs.farm_to_dict()))
+		if gs.action_count(OlympusDepth.NEW_VEIN, HOST) != 0:
+			problems.append("Saving must leave the live sample at risk in the tube.")
+		gs._set_place(HOST, ZonePresence.FARM, 0)
+		if gs.action_count(OlympusDepth.NEW_VEIN, HOST) != 1:
+			problems.append("A safe exit did not bank the sample.")
+		gs.free()
+
+		gs = _state()
+		why = gs.farm_from_dict(saved)
+		if why != "":
+			gs.free()
+			return "The mid-trip save did not load: " + why
+		gs.update_quests_on_load()
+		gs._set_place(HOST, ZONE, 1)
+		gs._set_place(HOST, ZonePresence.FARM, 0)
+		gs.update_quests([HOST], false)
+		if gs.action_count(OlympusDepth.NEW_VEIN, HOST) != 1 or gs.quest_state[OlympusDepth.QUEST_ID].shown.get("veins") != 1:
+			problems.append("A safe exit after reloading must keep exactly one vein.")
+		gs.free()
+
+		gs = _state()
+		if _inside(gs) != "":
+			return "The second rover did not go in."
+		_at_find(gs, data, sample)
+		_open_quest(gs, [HOST] as Array[String])
+		if gs.take_find(sample.id, day, HOST) != "":
+			return "The second farm could not take the sample."
+		GameClock.elapsed_days += (OlympusDepth.HEAT_MAX / OlympusDepth.HEAT_PER_HOUR + 0.5) * HOUR
+		gs.check_olympus_heat()
+		gs._set_place(HOST, ZonePresence.FARM, 0)
+		var lost: int = sample.vein
+		gs._note_olympus_vein(HOST, (lost + 1) % OlympusDepth.VEIN_NAMES.size())
+		gs._note_olympus_vein(HOST, (lost + 2) % OlympusDepth.VEIN_NAMES.size())
+		gs.update_quests([HOST], false)
+		if gs.action_count(OlympusDepth.NEW_VEIN, HOST) != 2 or QuestEngine.is_done(gs, OlympusDepth.QUEST_ID):
+			problems.append("Two safe kinds and a lost one must leave Three Veins open.")
+		gs._note_olympus_vein(HOST, lost)
+		gs.update_quests([HOST], false)
+		if not QuestEngine.is_done(gs, OlympusDepth.QUEST_ID):
+			problems.append("Bringing back the lost kind later should finish Three Veins.")
 		gs.free()
 		return "")
 	return run if run != "" else "\n".join(problems)

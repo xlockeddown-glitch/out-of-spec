@@ -222,7 +222,7 @@
         { "id": "send", "text": "Send a standard to OIRM.",
           "check": "count", "log": "oirm_trips", "where": { "not_standard_id": "" }, "ever": true },
         { "id": "certificate", "text": "Get its certificate back.",
-          "check": "count", "log": "certificates", "where": { "issuer": "OIRM", "founding": false } }
+          "check": "count", "log": "certificates", "account_standard": true, "where": { "issuer": "OIRM", "founding": false } }
       ],
       "rewards": { "credits": 100, "lab_xp": 300, "phone": "npcs/oirm/quests/paperwork_from_orbit_done" }
     },
@@ -384,7 +384,7 @@
       "offer_line": "npcs/roz/quests/daily_seam_offer",
       "steps": [
         { "id": "mine", "text": "Mine the Stone Seam in the Colony Mine's crawlspace.",
-          "check": "counter", "counter": "mine_stone_seam", "whose": "farm" }
+          "check": "counter", "counter": "mine_crawl_stone_seam", "whose": "farm" }
       ],
       "rewards": { "credits": 50, "xp_certificate": 25, "phone": "npcs/roz/quests/daily_seam_done" }
     },
@@ -630,7 +630,7 @@
           "text": "Calibrate any instrument at the dome's bench: traceable, on time, by hand, not by robot.",
           "check": "count",
           "log": "cal_log",
-          "where": { "traceable": true, "on_time": true, "not_performed_by": "Manager", "programmed_by": "" }
+          "where": { "not_instrument_id": ["rover_fuel_gauge", "pump_meter"], "traceable": true, "on_time": true, "not_performed_by": "Manager", "programmed_by": "" }
         }
       ],
       "rewards": { "shuttle_license": true, "phone": "npcs/vance/quests/shuttle_exam_done" }
@@ -1356,8 +1356,8 @@
       "queue": false,
       "offer_line": "npcs/masa/quests/masa_audit_eve_offer",
       "steps": [
-        { "id": "calibrate", "text": "Log two traceable calibrations by hand. The same tool can count twice.",
-          "check": "count", "log": "cal_log", "where": { "traceable": true, "not_performed_by": "Manager", "programmed_by": "" }, "at_least": 2 }
+        { "id": "calibrate", "text": "Log traceable calibrations of two different tools by hand.",
+          "check": "count", "log": "cal_log", "distinct": "instrument_id", "where": { "not_instrument_id": ["rover_fuel_gauge", "pump_meter"], "traceable": true, "not_performed_by": "Manager", "programmed_by": "" }, "at_least": 2 }
       ],
       "rewards": { "credits": 100, "lab_xp": 0, "phone": "npcs/masa/quests/masa_audit_eve_done" }
     },
@@ -2161,7 +2161,7 @@
       ],
       "rewards": {"credits": 0, "lab_xp": 60, "quest_points": 1, "phone": "npcs/odalys/quests/forty_eight_beds_done"}},
     {
-      "_note": "[PLACEHOLDER] Landing asks: daily asks of the people where the shuttle lands. `zone` makes one: it is given when a player lands there (QuestEngine.landed), or in the morning to one who wakes there and stays the day, and never on the farm. Offer checks (DailyOffers): strays_loose (today's strays nobody has caught), landing_finds (zone, and kind on Phobos: today's finds the player can still take), cache_shut (they hold Kestrel's proof and today's cache is shut). All counters are the farm's, since the finds are shared. find:deimos:* also counts a new spider out of the smuggler cache. The belt's sample weighing is left out on purpose: whether the balance is in tolerance is its hidden error, so an ask could be impossible, or give it away. Pay is 30 to 50 CR beside a fare of 40 CR (Phobos, Deimos) or 150 CR (the belt), so an ask never pays for its flight. Givers, sizes and pay are [PLACEHOLDER]. The lines were finished in slice 675.",
+      "_note": "[PLACEHOLDER] Landing asks: daily asks of the people where the shuttle lands. `zone` makes one: it is given when a player lands there (QuestEngine.landed), or in the morning to one who wakes there and stays the day, and never on the farm. Offer checks (DailyOffers): strays_loose (today's strays nobody has caught), landing_finds (zone, and kind on Phobos: today's finds the player can still take), cache_shut (they hold Kestrel's proof and today's cache is shut). All counters are the farm's, since the finds are shared. Only Deep stores counts open_deimos_crate. The belt's sample weighing is left out on purpose: whether the balance is in tolerance is its hidden error, so an ask could be impossible, or give it away. Pay is 30 to 50 CR beside a fare of 40 CR (Phobos, Deimos) or 150 CR (the belt), so an ask never pays for its flight. Givers, sizes and pay are [PLACEHOLDER]. The lines were finished in slice 675.",
       "id": "daily_phobos_stray", "kind": "daily", "giver": "phobos_desk", "zone": "phobos", "title": "One for the Desk", "scope": "player",
       "gates": { "lab_level": 3 },
       "offer": {"when": "strays_loose"},
@@ -2187,7 +2187,7 @@
       "offer": {"when": "landing_finds", "zone": "deimos"},
       "offer_line": "npcs/deimos_stores/quests/daily_crate_offer",
       "steps": [
-        {"id": "open", "text": "Open one crate in Deep stores, down the hatch on Deimos.", "check": "counter", "counter": "find:deimos:*", "whose": "farm"}
+        {"id": "open", "text": "Open one crate in Deep stores, down the hatch on Deimos.", "check": "counter", "counter": "open_deimos_crate", "whose": "farm"}
       ],
       "rewards": {"credits": 30, "xp_certificate": 25, "phone": "npcs/deimos_stores/quests/daily_crate_done"}
     },
