@@ -258,7 +258,7 @@ func _draw() -> void:
 		draw_style_box(_well, Rect2(25, 5, 50, 46))
 		var ink: Color = ScopeTheme.CARD_INK_MUTED if _off.has(tool) else ScopeTheme.CARD_INK
 		if tool != Tool.SHOVEL:
-			draw_string(ScopeTheme.display_font(), Vector2(10, 31), _slot_number(tool), HORIZONTAL_ALIGNMENT_LEFT, -1, 19 if tool == Tool.TRAIL else 25, ink)
+			draw_string(ScopeTheme.display_font(), Vector2(10, 31), _slot_number(tool), HORIZONTAL_ALIGNMENT_LEFT, -1, 19 if tool in [Tool.TRAIL, Tool.ATV] else 25, ink)
 		draw_set_transform(origin + Vector2(50, 28), _angle(tool))
 		draw_texture_rect(_picture(tool), Rect2(-22, -22, 44, 44), false)
 		draw_set_transform(origin)
@@ -342,9 +342,10 @@ static func ride_hint() -> String:
 
 static func _slot_number(tool: Tool) -> String:
 	if tool == Tool.TRAIL:
-		return "10" if _zero_free() else ""
+		return "10"
 	if tool == Tool.ATV:
-		return "-" if _key_free(KEY_MINUS) else ""
+		# No number key is left for it: wheel, click or right stick.
+		return "11"
 	if tool > 9:
 		return ""
 	return str(tool) if _has_digit(tool) else ""
@@ -383,8 +384,6 @@ func switch(event: InputEvent, area: Rect2, in_bay: bool) -> bool:
 		var code: int = key.physical_keycode if key.physical_keycode != 0 else key.keycode
 		if code == KEY_0:
 			return _zero_free() and tools.pick(Tool.TRAIL)
-		if code == KEY_MINUS:
-			return _key_free(KEY_MINUS) and tools.pick(Tool.ATV)
 		if code >= KEY_1 and code <= KEY_9 and _has_digit(code - KEY_0):
 			return tools.pick(code - KEY_0)
 	var click := event as InputEventMouseButton
