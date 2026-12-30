@@ -4,7 +4,7 @@ extends RefCounted
 
 enum { CAP_ON = -3, CAP_OFF, LUX }
 enum { UNREAD, CAPPED, OPEN, READ }
-enum { BITE = 7, BLACK = 9, QUIET = 12, GLOW = 16, COVER = 21, OFFER = 24, REPLY, BLUE, BEAD = 29, END = 31 }
+enum { BITE = 7, VIEWERS_OFF, BLACK, QUIET = 12, GLOW = 16, COVER = 21, OFFER = 24, REPLY, BLUE, BEAD = 29, END = 31 }
 
 
 static func line(key: String) -> String:
@@ -41,7 +41,7 @@ static func ready(at: int, light: Dictionary) -> bool:
 		return false
 	if at >= BEAD:
 		return light.phase >= 1.0
-	if at >= BLACK:
+	if at >= VIEWERS_OFF:
 		return light.dark or (at >= REPLY and light.phase >= 1.0)
 	return at < BITE or light.before_s <= 10.0
 

@@ -1,7 +1,6 @@
 extends Control
 ## Two small panels leave the sky, the benches and the way back to the rope open.
 
-const D := UmbraDark
 var ledge: UmbraLedge
 var story: VBoxContainer
 var meter: VBoxContainer
@@ -28,13 +27,13 @@ func open(place: UmbraLedge, watch: Callable) -> void:
 	meter = _panel(true)
 	speaker = _label(story, ScopeTheme.AMBER)
 	speech = _label(story)
-	_key(story, "watch", D.line("watch"), watch)
-	_key(story, "next", D.line("next"), _advance)
-	_key(story, "take", D.line("take"), _choose.bind(1.0))
-	_key(story, "keep", D.line("keep"), _choose.bind(2.0))
+	_key(story, "watch", UmbraDark.line("watch"), watch)
+	_key(story, "next", UmbraDark.line("next"), _advance)
+	_key(story, "take", UmbraDark.line("take"), _choose.bind(1.0))
+	_key(story, "keep", UmbraDark.line("keep"), _choose.bind(2.0))
 	readings = _label(meter)
-	_key(meter, "on", UmbraMeters.line("cap_on"), _send.bind(D.CAP_ON, 0.0))
-	_key(meter, "off", UmbraMeters.line("cap_off"), _send.bind(D.CAP_OFF, 0.0))
+	_key(meter, "on", UmbraMeters.line("cap_on"), _send.bind(UmbraDark.CAP_ON, 0.0))
+	_key(meter, "off", UmbraMeters.line("cap_off"), _send.bind(UmbraDark.CAP_OFF, 0.0))
 	dial = HBoxContainer.new()
 	meter.add_child(dial)
 	_key(dial, "whole", "0", _turn.bind("whole"))
@@ -52,6 +51,7 @@ func open(place: UmbraLedge, watch: Callable) -> void:
 
 func _panel(right: bool) -> VBoxContainer:
 	var frame := PanelContainer.new()
+	frame.mouse_force_pass_scroll_events = false
 	add_child(frame)
 	frame.add_theme_stylebox_override(&"panel", ScopeTheme.box(ScopeTheme.GLASS_DEEP, ScopeTheme.GLASS_LINE, 2, 10, 10))
 	frame.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT if right else PRESET_TOP_LEFT)
@@ -99,11 +99,11 @@ func _turn(id: String) -> void:
 
 
 func _tell() -> void:
-	_send(D.LUX, float(keys.whole.text) + float(keys.tenths.text) / 10.0)
+	_send(UmbraDark.LUX, float(keys.whole.text) + float(keys.tenths.text) / 10.0)
 
 
 func _choose(choice: float) -> void:
-	_send(D.OFFER, choice)
+	_send(UmbraDark.OFFER, choice)
 
 
 func _advance() -> void:
@@ -121,7 +121,7 @@ func _send(at: int, value: float) -> void:
 		return
 	_busy = false
 	var said: String = UmbraGlobeUI.InstrumentSky.reply(answer).line
-	if at == D.LUX:
+	if at == UmbraDark.LUX:
 		hint.text = said
 		hint.visible = said != ""
 		meter.get_parent().size.y = 0
@@ -131,7 +131,7 @@ func _send(at: int, value: float) -> void:
 
 func tick(delta: float, at: int, watching: bool) -> void:
 	var light := ledge.ring.light
-	var live := D.ready(at, light) and watching
+	var live := UmbraDark.ready(at, light) and watching
 	var lamp: int = GameState.umbra_state.lamp
 	var step: int = GameState.umbra_state.lux_step
 	var state := [at, watching, live, lamp, step, light.dark, light.phase >= 1.0]
@@ -143,7 +143,7 @@ func tick(delta: float, at: int, watching: bool) -> void:
 		_step = step
 		_refresh(live, watching, lamp)
 	var room := ledge.scene
-	room._readout.visible = not (watching and at < D.END) and not keys.watch.visible
+	room._readout.visible = not (watching and at < UmbraDark.END) and not keys.watch.visible
 	ledge.ring.counter.visible = light.active and room._readout.visible
 	if not room._readout.visible or meter.get_parent().visible:
 		if room._toast_left <= 0 and not _at_rope():
@@ -157,10 +157,10 @@ func tick(delta: float, at: int, watching: bool) -> void:
 
 func _refresh(live: bool, watching: bool, lamp: int) -> void:
 	var light := ledge.ring.light
-	var ask := live and _at == D.OFFER and lamp == 0
-	var words := live and _at != D.QUIET
-	keys.watch.visible = not watching and _at < D.END
-	keys.next.visible = words and not ask
+	var ask := live and _at == UmbraDark.OFFER and lamp == 0
+	var words := live and _at != UmbraDark.QUIET
+	keys.watch.visible = not watching and _at < UmbraDark.END
+	keys.next.visible = live and not ask
 	keys.take.visible = ask
 	keys.keep.visible = ask
 	speaker.visible = words
@@ -168,13 +168,13 @@ func _refresh(live: bool, watching: bool, lamp: int) -> void:
 	if words:
 		var row: Dictionary = _lines[_at]
 		speaker.text = row.keys()[0]
-		speech.text = row[speaker.text][lamp - 1] if _at == D.REPLY else row[speaker.text]
-	story.get_parent().visible = words or keys.watch.visible
-	var missed: bool = light.phase >= 1.0 and (_step != D.READ or (watching and _at < D.REPLY))
-	meter.get_parent().visible = missed or (light.dark and _step != D.READ)
-	keys.on.visible = _step == D.UNREAD and light.dark
-	keys.off.visible = _step == D.CAPPED and light.dark
-	dial.visible = _step == D.OPEN and light.dark
+		speech.text = row[speaker.text][lamp - 1] if _at == UmbraDark.REPLY else row[speaker.text]
+	story.get_parent().visible = live or keys.watch.visible
+	var missed: bool = light.phase >= 1.0 and (_step != UmbraDark.READ or (watching and _at < UmbraDark.REPLY))
+	meter.get_parent().visible = missed or (light.dark and _step != UmbraDark.READ)
+	keys.on.visible = _step == UmbraDark.UNREAD and light.dark
+	keys.off.visible = _step == UmbraDark.CAPPED and light.dark
+	dial.visible = _step == UmbraDark.OPEN and light.dark
 	keys.tell.visible = dial.visible
 	if not dial.visible:
 		hint.hide()
@@ -182,12 +182,12 @@ func _refresh(live: bool, watching: bool, lamp: int) -> void:
 	var shown := UmbraMeters.line("reading")
 	readings.text = UmbraMeters.line("strips_title")
 	if missed:
-		readings.text = D.line("light")
-	elif _step >= D.CAPPED:
+		readings.text = UmbraDark.line("light")
+	elif _step >= UmbraDark.CAPPED:
 		readings.text = UmbraMeters.line("cap_on") + "   " + shown.format({"value": SP811.number(cap, 1)})
-		if _step == D.OPEN:
+		if _step == UmbraDark.OPEN:
 			readings.text += "\n" + UmbraMeters.line("cap_off") + "   " + shown.format({"value": SP811.number(cap + light.lux, 1)})
-			readings.text += "\n" + D.line("difference")
+			readings.text += "\n" + UmbraDark.line("difference")
 	for column: VBoxContainer in [story, meter]:
 		column.get_parent().size.y = 0
 	if not QuestsUI.other_panel_open(get_tree()):
@@ -205,10 +205,6 @@ func _at_rope() -> bool:
 
 func _input(event: InputEvent) -> void:
 	if not Controls.panel_input(event) or RoverController.input_blocked or QuestsUI.other_panel_open(get_tree()):
-		return
-	if _at == D.QUIET and event.is_action_pressed(&"ui_accept") and not _at_rope() and not meter.get_parent().visible:
-		_advance()
-		get_viewport().set_input_as_handled()
 		return
 	var stops: Array[Button] = []
 	for button: Button in keys.values():

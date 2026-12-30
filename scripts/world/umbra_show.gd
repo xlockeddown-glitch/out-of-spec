@@ -1,7 +1,6 @@
 extends Node3D
 ## A party's sky belongs to its trip. Only the seats and speech follow a reader.
 
-const D := UmbraDark
 const PanelScript := preload("res://scripts/ui/umbra_dark_ui.gd")
 const WARM := Color("#ffb452")
 const THROUGH := Color("#c94f32")
@@ -24,7 +23,7 @@ func open(place: UmbraLedge) -> void:
 	panel = PanelScript.new()
 	place.scene.get_node("UI").add_child(panel)
 	panel.open(place, _sit)
-	if GameState.umbra_stage == "sided" and _at() < D.END:
+	if GameState.umbra_stage == "sided" and _at() < UmbraDark.END:
 		_sit()
 
 
@@ -93,7 +92,7 @@ func tick(delta: float) -> void:
 	var walker := ledge.scene.walker
 	if Vector2(walker.position.x - _start.x, walker.position.z - _start.z).length() > 0.025 or walker.model.speed_mps > 0.1:
 		_moved = true
-	var tilt := 0.0 if _moved else move_toward(_tilt, 1.0 if at < D.END else 0.0, delta)
+	var tilt := 0.0 if _moved else move_toward(_tilt, 1.0 if at < UmbraDark.END else 0.0, delta)
 	if tilt != _tilt:
 		_tilt = tilt
 		var camera := ledge.scene.camera
@@ -104,9 +103,9 @@ func tick(delta: float) -> void:
 	for dye: StandardMaterial3D in _dyes:
 		dye.albedo_color = Color("#a37052").lerp(_dyes[dye], ledge.ring.sun.light_energy / 1.1)
 	var desmond := people[UmbraQuests.DESMOND]
-	lamp.visible = light.dark and at >= D.GLOW and at < D.REPLY
-	var covered := at >= D.COVER and at < D.OFFER
-	lamp.position = desmond.position + Vector3(0.38, 0.58 if at == D.OFFER else 0.24, 0.02)
+	lamp.visible = light.dark and at >= UmbraDark.GLOW and at < UmbraDark.REPLY
+	var covered := at >= UmbraDark.COVER and at < UmbraDark.OFFER
+	lamp.position = desmond.position + Vector3(0.38, 0.58 if at == UmbraDark.OFFER else 0.24, 0.02)
 	lamp.light_color = THROUGH if covered else WARM
 	lamp.light_energy = 0.38 if covered else 1.6
 	bulb.material_override = TunnelLook.glow_mat(lamp.light_color, lamp.light_energy)
@@ -114,9 +113,9 @@ func tick(delta: float) -> void:
 		person.advance(delta)
 		person._head.rotation.x = 0.34
 	if lamp.visible:
-		desmond._head.rotation = Vector3(-0.42 if at in [D.GLOW, D.COVER] else 0.26, -0.48, 0)
-		desmond._arms[1].rotation = Vector3(0.0, 0, 1.4 if at == D.OFFER else (0.53 if covered else 0.1))
-	if at == D.BEAD and light.phase >= 1.0:
+		desmond._head.rotation = Vector3(-0.42 if at in [UmbraDark.GLOW, UmbraDark.COVER] else 0.26, -0.48, 0)
+		desmond._arms[1].rotation = Vector3(0.0, 0, 1.4 if at == UmbraDark.OFFER else (0.53 if covered else 0.1))
+	if at == UmbraDark.BEAD and light.phase >= 1.0:
 		_clap += delta
 		if _clap > 0.9:
 			for side: int in 2:
