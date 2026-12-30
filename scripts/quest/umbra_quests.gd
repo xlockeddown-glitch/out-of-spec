@@ -6,6 +6,7 @@ const BLINK := "blink"
 const LINE := "stand_in_a_line"
 const EDGE := "the_shadows_edge"
 const WIDEST := "the_wrong_side_of_the_moon"
+const DARK := "dark"
 enum { HESTER, DESMOND, FIRST_MEMBER, BOARD = 11, MARKS, WATCH, LOSS, MOON, SPEED, SHADE, FLAG, GLOBE, STAFF, MINUTES }
 # Until blinked, seen's four validated bits are free. The high bit means loss accepted,
 # the low three keep the last paid hint even when a friend edits the marks.
@@ -94,6 +95,10 @@ static func say(farm: Node, what: int) -> String:
 	if what >= FIRST_MEMBER:
 		return words("members/%d" % (what - FIRST_MEMBER))
 	var ask: int = question(farm)
+	if state.stage == "dark":
+		return UmbraDark.line("desmond" if what == DESMOND else "hester")
+	if state.stage == "sided" and what == HESTER and farm._quest_open(DARK):
+		return UmbraDark.line("offer")
 	if state.stage == "sided":
 		return UmbraWidest.line("desmond" if what == DESMOND else "seats")
 	var pause: bool = ask >= 0 and waiting(state)

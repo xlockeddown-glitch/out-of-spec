@@ -19,6 +19,8 @@ const SHELF_STEP := Vector3(1.26, 0, 0.22)
 
 static var returning: bool = false
 static var _return_end: float = -1.0
+const Show := preload("res://scripts/world/umbra_show.gd")
+var performance: Show
 var ring := UmbraRing.new()
 var staff: Clickable
 var scene: WalkAreaScene
@@ -265,6 +267,12 @@ func tick(delta: float) -> void:
 				scene._hint.text = "[%s] %s" % [Controls.prompt(&"interact"), staff.verb]
 			elif not near:
 				scene._hint.text = UmbraWidest.line("find")
+	if performance == null and ring.light.active and UmbraDark.available(GameState):
+		performance = Show.new()
+		add_child(performance)
+		performance.open(self)
+	if performance != null:
+		performance.tick(delta)
 	if seen or asking or SceneSwitcher.swap_pending():
 		return
 	grace += delta

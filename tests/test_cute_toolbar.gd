@@ -31,6 +31,9 @@ func test_each_tool_and_seed_has_its_own_picture() -> String:
 			var id: String = FarmTools.NAMES[tool].to_lower()
 			pictures["trail" if id == "trail board" else id] = bar._picture(tool)
 	bar.free()
+	# Both rides must reach the grayscale comparison, even if a tile is renamed.
+	if not pictures.has("atv") or not pictures.has("sidecar"):
+		return "Missing ATV or Sidecar picture"
 	var grey: Dictionary[String, PackedByteArray] = {}
 	for id: String in pictures:
 		var picture: Texture2D = pictures[id]

@@ -215,6 +215,7 @@
     "blink": { "pass": "umbra_camp" },
     "stand_in_a_line": { "speed": "umbra_camp" },
     "the_wrong_side_of_the_moon": { "globe": "umbra_camp", "staff": "shuttle_terminal", "minutes": "umbra_camp" },
+    "dark": { "lamp": "shuttle_terminal", "scene": "shuttle_terminal", "meter": "shuttle_terminal" },
     "the_shadows_edge": { "flag": "umbra_camp", "ring": "umbra_camp" },
     "going_up": { "door": "valles_pad", "weight": "valles_pad", "ride": "valles_pad", "told": "valles_pad" },
     "floor_by_floor": { "read": "valles_pad", "order": "valles_pad" },

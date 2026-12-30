@@ -914,6 +914,11 @@ var umbra_state: Dictionary = UmbraCase.clean()
 var umbra_stage: String:
 	get:
 		return umbra_state["stage"]
+var umbra_watch: String:
+	get:
+		if umbra_stage == "dark" or umbra_state.watched:
+			return "seen"
+		return "answered" if umbra_state.lamp != 0 else ""
 var umbra_side: String:
 	get:
 		if umbra_stage in ["sided", "dark"] or umbra_state.angles.size() == UmbraWidest.READS:
@@ -2497,7 +2502,7 @@ const NOT_SAVED: Array[String] = [
 	"certainty_stage", "certainty_log",
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
 	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "pucker_refuge", "elevator_stage", "elevator_ride", "elevator_book", "elevator_second", "elevator_five", "elevator_told", "elevator_swap", "elevator_vigil", "elevator_left", "elevator_why", "elevator_plate_top", "elevator_tea", "umbra_stage", "umbra_flag", "umbra_side", "burrow_end_stage", "maybe_yard_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
-	"_marble_turns", "_marble_answers", "_cave_core_turns", "_cave_core_answers", "_cave_frost_turns", "_cave_frost_answers",
+	"_marble_turns", "_marble_answers", "_cave_core_turns", "_cave_core_answers", "_cave_frost_turns", "_cave_frost_answers", "umbra_watch",
 	"_cave_sieve_turns", "_cave_sieve_answers",
 	"walk_heaters", "_foraging", "_taming", "_pet_bag", "_mining", "_miners", "_pole_steps", "_cooking", "_chefs", "_fish_bites", "_fish_last_bite", "_angling", "_idea_choice", "_map_choice", "_tank_refused", "_coffee_tickets", "_coffee_shifts", "_last_shift", "_phone_shown", "_phone_shown_ahead", "_phone_times", "_phone_unread", "phone_replay_unread", "phone_replay_times", "phone_unread_log", "phone_unread_letter", "_phone_delivery_serial",
 	"_snow_turns", "_knocking", "_knock_answers", "_mug_turns", "_mug_answers", "_egg_turns", "_egg_answers", "_grit_turns", "_grit_answers", "_display_turns", "_display_answers", "_asterisk_turns", "_asterisk_answers", "_core_turns", "_core_answers", "_frost_turns", "_frost_answers", "_radio_turns", "_radio_answers", "_rabbit_turns", "_rabbit_answers", "_tortoise_turns", "_tortoise_answers", "_dew_turns", "_dew_answers", "_pollen_turns", "_pollen_answers", "_bath_turns", "_bath_answers", "_wash_turns", "_wash_answers", "_stack_turns", "_stack_answers", "_puff_turns", "_puff_answers", "_brushing", "tray_site", "_pit_known", "_pit_at", "_pad_problems", "_last_well_pad", "_fuel_dips", "_lost_robot_work", "_cards_running", "_growing_this_step", "_sync_log_marks",
@@ -3270,6 +3275,9 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 	if data.get("next_player_number", 2) < 2:
 		return "'next_player_number' is below 2."
 	var guests: Dictionary = data.get("guest_ids", {})
+	for reader: String in data.get("umbra_state", {}).get("audience", {}):
+		if reader != HOST_PLAYER_ID and reader not in guests.values():
+			return "Unknown reader on the ledge."
 	if not SkillPaths.valid(data.get("skill_picks", {}), [HOST_PLAYER_ID] + guests.values()):
 		return "The skill picks are damaged."
 	if not EchoHoles.valid(data.get("echo_charts", {}), data.get("echo_total", 0), guests.values()):
@@ -5519,6 +5527,7 @@ func _on_time_advanced(delta_days: float) -> void:
 	_hold_relay_lock()
 	_hold_waiting_standards()
 	_post_storm_forecast()
+	UmbraDark.evening(self)
 	Molts.tick(self, delta_days)
 	var errors_before: Dictionary = Pairing.errors(self)
 	for id: Variant in sensors:
@@ -6541,6 +6550,8 @@ func _forget_a_guest(players: Array[String]) -> void:
 		var player_id: String = guest_ids[hashed]
 		if not player_id in players and not _haul_row_stays(player_id):
 			guest_ids.erase(hashed)
+			if umbra_state.audience.erase(player_id):
+				umbra_changed.emit()
 			dome_on_foot.erase(player_id)
 			field_calibrations.erase(player_id)
 			if stray_cases.get("players", {}).erase(player_id):
@@ -9056,7 +9067,7 @@ func _at_terminal_for_party(player_id: String) -> bool:
 		return Shuttle.terminal_near(w.spot(w.out[player_id]), Shuttle.HOST_SLACK_M)
 	if w.is_riding(player_id):
 		var ride_id: String = w.riding_rover(player_id)
-		if ride_id.begins_with("cart_"):
+		if GolfCart.owner_of(ride_id) != "":
 			return Shuttle.terminal_near(w.vehicle(ride_id).at.origin, Shuttle.HOST_SLACK_M)
 		if not rover_is_away(ride_id):
 			return Shuttle.terminal_near(_rover_pose_now(ride_id), Shuttle.HOST_SLACK_M)
@@ -9175,6 +9186,7 @@ func _fly_party(party: Array[String], moon: String, ends_at: float, expedition: 
 			trip["expedition"] = true
 		# This trip also puts the companion away until the passenger comes home.
 		shuttle_trips[flyer] = trip
+		UmbraDark.new_trip(self, flyer)
 		if flyer != MANAGER_ID:
 			var counts: Dictionary = action_counts.get_or_add(flyer, {}) as Dictionary
 			var reached: Dictionary = counts.get_or_add(REACHED_PREFIX + moon, { "count": 0, "xp": 0 })
@@ -9185,6 +9197,7 @@ func _fly_party(party: Array[String], moon: String, ends_at: float, expedition: 
 		_in_transit.erase(flyer)
 		_set_place(flyer, moon, 0)
 		_trip_players.erase(flyer)
+		w._empty_sidecar(flyer)
 		w.out.erase(flyer)
 		w.leave_riding(flyer)
 		rovers.release(flyer)
@@ -9584,8 +9597,6 @@ func standing_at(player_id: String) -> Variant:
 		return w.spot(w.out[player_id])
 	if w.is_riding(player_id):
 		var ride_id: String = w.riding_rover(player_id)
-		if ride_id.begins_with("cart_"):
-			return w.vehicle(ride_id).at.origin
 		if rover_is_away(ride_id):
 			return null
 		return _rover_pose_now(ride_id)
@@ -12930,6 +12941,7 @@ func _join_field(zone_id: String, player_id: String, mouth: bool) -> String:
 		_trip_players[player_id] = true
 		if trip_on_foot:
 			_walkers().arrive_below(player_id)
+		_walkers()._empty_sidecar(player_id)
 		_walkers().out.erase(player_id)
 		post_phone(_crossing_line(zone_id, true))
 	if plan != FastTravel.JOIN:
@@ -13016,6 +13028,9 @@ func _rover_pose_now(rover_id: String) -> Variant:
 
 ## The same, with the way it faces.
 func _rover_transform_now(rover_id: String) -> Variant:
+	if GolfCart.owner_of(rover_id) != "":
+		var small: Dictionary = _walkers().vehicle(rover_id)
+		return small.at if small.here else null
 	var rovers: Node = rovers_node if rovers_node != null else CoopRovers
 	if rovers.together():
 		var heard: Variant = rovers.told_pose(rover_id)
@@ -13503,6 +13518,7 @@ func _post_storm_forecast() -> void:
 
 ## Bedtime: a player who slept before 18:00 still hears tomorrow's storm forecast.
 func _post_bedtime_forecast(day: int) -> void:
+	UmbraDark.evening(self, true)
 	var line: String = StormForecast.bedtime_line(world_seed, day, _storm_forecast_day)
 	if line.is_empty():
 		return
@@ -13618,7 +13634,7 @@ func fuel_at_bram_bay(player_id: String) -> bool:
 		return at != null and _flat_near(at, bay, RoverFuel.BAY_REACH_M)
 	# A passenger is where the rover they ride is, not where their own is parked.
 	var rid: String = walkers.riding_rover(player_id) if walkers.is_riding(player_id) else walkers.borrowed.get(player_id, rover_for(player_id))
-	if rid.begins_with("cart_") or rid == "" or rover_is_away(rid):
+	if GolfCart.owner_of(rid) != "" or rid == "" or rover_is_away(rid):
 		return false
 	var parked: Variant = _rover_pose_now(rid)
 	return parked is Vector3 and _flat_near(parked, bay, RoverFuel.BAY_INSIDE_M)
@@ -13747,7 +13763,7 @@ func _ride_bench_problem(kind: String, who: String, owned: bool, tool: bool = fa
 	if owned:
 		return ""
 	if not tool and not BuiltWheels.unlocked(self, who, kind):
-		return "Build the %s first, Doc." % BuiltWheels.RIDES[BuiltWheels.RIDES[kind].needs].name.to_lower()
+		return "Build the %s first, Doc." % BuiltWheels.label(BuiltWheels.RIDES[kind].needs)
 	var have: Dictionary = BuiltWheels.progress(self, who, kind)
 	if BuiltWheels.earned(have, kind) < BuiltWheels.plan(kind).parts.size():
 		return "Still short a part, Doc."
@@ -25978,6 +25994,10 @@ func umbra_answer(what: int, value: float, second: int, player_id: String = HOST
 
 func umbra_staff(left: float, right: float, count: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return UmbraWidest.measure(self, player_id, left, right, count)
+
+
+func umbra_dark(at: int, value: float, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return UmbraDark.act(self, player_id, at, value)
 
 
 func umbra_match(player_id: String = HOST_PLAYER_ID) -> Dictionary:

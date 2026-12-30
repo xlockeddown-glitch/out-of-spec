@@ -524,7 +524,8 @@ static func _field_bag(k: RoundKit) -> void:
 
 
 ## Two places on each bench. The padded back faces the camera, the sitters look out at Mars.
-static func bench(k: RoundKit, center: Vector3) -> void:
+## With `low` the back is folded away, so a full bench shows its people and not its padding.
+static func bench(k: RoundKit, center: Vector3, low: bool = false) -> void:
 	k.frame = RoundKit.pose(center)
 	var pad := MOSS if center.x < 0 else PLUM
 	for side: int in [-1, 1]:
@@ -536,21 +537,24 @@ static func bench(k: RoundKit, center: Vector3) -> void:
 			k.rod(foot - Vector3.UP * 0.06, Vector3(x, -0.054, z * 0.68), 0.058, IRON)
 			k.lathe([Vector2(0, -0.097), Vector2(0.093, -0.065), Vector2(0.092, 0.043),
 				Vector2(0.076, 0.076), Vector2(0, 0.088)], [BARK, CHESTNUT, BRASS, BISCUIT], foot, Vector3.ZERO, 7)
+		k.box(Vector3(1.546, 0.143, 0.554), pad.lightened(0.21), Vector3(side * 0.79, 0.006, -0.092), Vector3.ZERO, 0.21, 0.064)
+		if low:
+			continue
 		k.tube([Vector3(x, -0.122, 0.17), Vector3(x, 0.074, 0.258),
 			Vector3(x, 0.574, 0.295), Vector3(x, 0.642, 0.258)], 0.065, IRON, 7)
 		k.ball(Vector3(0.079, 0.077, 0.049), BISCUIT, Vector3(x, 0.435, 0.351), Vector3.ZERO, 6)
-		k.box(Vector3(1.546, 0.143, 0.554), pad.lightened(0.21), Vector3(side * 0.79, 0.006, -0.092), Vector3.ZERO, 0.21, 0.064)
 		k.box(Vector3(1.553, 0.127, 0.414), pad, Vector3(side * 0.791, 0.389, 0.228), FACE, 0.156, 0.057)
 	k.box(Vector3(3.362, 0.166, 0.732), CLAY, Vector3(0, -0.114, 0), Vector3.ZERO, 0.18, 0.059)
-	k.box(Vector3(3.238, 0.209, 0.124), CHESTNUT, Vector3(0, 0.154, 0.236), Vector3.ZERO, 0.058)
-	k.box(Vector3(3.309, 0.139, 0.201), BISCUIT, Vector3(0, 0.61, 0.231), Vector3.ZERO, 0.091)
-	for side: int in [-1, 1]:
-		for i: int in 6:
-			var x := side * (0.316 + i * 0.148)
-			k.rod(Vector3(x - 0.041, 0.476, 0.296), Vector3(x + 0.041, 0.484, 0.296), 0.011, CREAM, 4)
-	# One eclipse button across the meeting edges of the two back pads.
-	k.can(0.148, 0.141, 0.063, BRASS, Vector3(0, 0.391, 0.263), FACE, 12)
-	k.ball(Vector3(0.216, 0.223, 0.057), NIGHT, Vector3(0.019, 0.389, 0.328), Vector3.ZERO, 10)
+	if not low:
+		k.box(Vector3(3.238, 0.209, 0.124), CHESTNUT, Vector3(0, 0.154, 0.236), Vector3.ZERO, 0.058)
+		k.box(Vector3(3.309, 0.139, 0.201), BISCUIT, Vector3(0, 0.61, 0.231), Vector3.ZERO, 0.091)
+		for side: int in [-1, 1]:
+			for i: int in 6:
+				var x := side * (0.316 + i * 0.148)
+				k.rod(Vector3(x - 0.041, 0.476, 0.296), Vector3(x + 0.041, 0.484, 0.296), 0.011, CREAM, 4)
+		# One eclipse button across the meeting edges of the two back pads.
+		k.can(0.148, 0.141, 0.063, BRASS, Vector3(0, 0.391, 0.263), FACE, 12)
+		k.ball(Vector3(0.216, 0.223, 0.057), NIGHT, Vector3(0.019, 0.389, 0.328), Vector3.ZERO, 10)
 	if center.x > 0:
 		var hook: Array[Vector3] = [Vector3(1.59, -0.076, 0.27), Vector3(1.59, 1.29, 0.27)]
 		for i: int in range(1, 11):
