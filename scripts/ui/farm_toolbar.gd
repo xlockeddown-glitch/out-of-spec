@@ -20,6 +20,7 @@ const PICTURES: Dictionary[Tool, Texture2D] = {
 	Tool.TRAIL: preload("res://assets/ui/toolbar/trail.png"),
 	Tool.ATV: preload("res://assets/ui/toolbar/atv.png"),
 	Tool.MOTORCYCLE: preload("res://assets/ui/toolbar/sidecar.png"),
+	Tool.MINE_CART: MineCart.ICON,
 	Tool.HANDS: preload("res://assets/ui/toolbar/hands.png"),
 	Tool.PROBE: preload("res://assets/ui/toolbar/probe.png"),
 	Tool.CHECK: preload("res://assets/ui/toolbar/check.png"),

@@ -18,6 +18,8 @@ const SIGN: String = "sign"
 const ROCKFALL: String = "rockfall"
 const BAD_AIR: String = "bad_air"
 const CHARGE: String = "old_charge"
+## The landing, where a mine cart's owner puts the trip's ore out of a rescue's reach.
+const UNLOAD: String = "unload"
 ## Bad-air haze colour & height [PLACEHOLDER].
 const BAD_AIR_HAZE_COLOR := Color(0.68, 0.82, 0.22, 0.22)
 const BAD_AIR_HAZE_HEIGHT_M: float = 2.6
@@ -47,6 +49,16 @@ var _bad_air: Node3D
 var _charges: Node3D
 var _decor: Node3D
 var _ambience: MineAmbience
+## Hands and the mine cart, for a walker who has built one.
+var _bar: FarmToolbar
+
+
+func _ready() -> void:
+	super()
+	_bar = FarmToolbar.new()
+	_hud.get_parent().add_child(_bar)
+	# Panels stay in front of it, as on the farm.
+	_hud.get_parent().move_child(_bar, _verb_prompt.get_index())
 
 
 func _zone_id() -> String:
@@ -328,8 +340,59 @@ func _draw_sign() -> void:
 
 func _process(_delta: float) -> void:
 	_process_zone(_mine_near)
+	_step_bar()
 	if _ambience != null and is_instance_valid(_ambience):
 		_ambience.set_bad_air(_below and _rover.away_text() == "" and MineDepth.in_pocket(ZoneDepth.local_layout, _rover.global_position))
+
+
+func _step_bar() -> void:
+	if _bar == null:
+		return
+	var who: String = GameState.local_player_id
+	if _moving or SceneSwitcher.is_busy() or not MineCart.here(CoopWalkers, who) or not FirstWheels.owns(GameState.rides, who, MineCart.ID):
+		_bar.tools = null
+		return
+	_bar.sync(false)
+	var off: Dictionary[FarmTools.Tool, String] = {}
+	var why: String = _cart_problem()
+	if why != "":
+		off[FarmTools.Tool.MINE_CART] = why
+	var line: String = ""
+	if _cart_owns_press():
+		line = why if why != "" else VerbPrompt.text_for("Step off" if MineCart.riding(CoopWalkers, who) else "Ride mine cart")
+	_bar.present(_world_view.clear_rect(), line, off)
+
+
+func _cart_problem() -> String:
+	return FarmTools.problem(FarmTools.Tool.MINE_CART, Vector3i.ZERO, true, "")
+
+
+## The next E press is the cart's: it is picked, and nothing in reach wants the key.
+func _cart_owns_press() -> bool:
+	return _bar != null and _bar.tools != null and _bar.tools.for_press(verb_target()) == FarmTools.Tool.MINE_CART
+
+
+func _input(event: InputEvent) -> void:
+	# Take a slot click before the scenery behind it can hear it.
+	if _bar != null and (event is InputEventMouseButton or event is InputEventJoypadMotion) and _bar.switch(event, _world_view.clear_rect(), false):
+		get_viewport().set_input_as_handled()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _bar != null and _bar.tools != null and _bar.free_to_use() and event.is_pressed() and not event.is_echo():
+		if event is InputEventKey and _bar.switch(event, _world_view.clear_rect(), false):
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed(&"interact") and not _moving and not SceneSwitcher.is_busy() \
+				and not QuestsUI.other_panel_open(get_tree()) and _cart_owns_press():
+			get_viewport().set_input_as_handled()
+			var why: String = _cart_problem()
+			if why != "":
+				_hud.push_log(why, true)
+			else:
+				CoopWalkers.toggle_ride(GameState.local_player_id, MineCart.ID)
+			return
+	super(event)
 
 
 func _gate_name() -> String:
@@ -415,7 +478,8 @@ func _mine_near() -> Dictionary:
 			return { "kind": CRATE, "id": "" }
 		if MineDepth.near_sign(at):
 			return { "kind": SIGN, "id": "" }
-		return _camp_near()
+		var camp: Dictionary = _camp_near()
+		return camp if not camp.is_empty() else _unload_near(at)
 	if ZoneDepth.has_way_down(_built_depth) and ZoneDepth.near_descent(at, _built_depth):
 		return { "kind": HATCH, "id": "" }
 	var found: Dictionary = _nearest_find()
@@ -441,7 +505,15 @@ func _mine_near() -> Dictionary:
 			return air_near
 		"charge":
 			return charge_near
-	return {}
+	return _unload_near(at)
+
+
+## The landing, for a mine cart's owner on foot with new ore from this trip, or {}.
+func _unload_near(at: Vector3) -> Dictionary:
+	if not _on_foot() or not FirstWheels.owns(GameState.rides, GameState.local_player_id, MineCart.ID) \
+			or not MineCart.near_unload(at) or GameState.ore_carried_in() <= 0:
+		return {}
+	return { "kind": UNLOAD, "id": str(GameState.ore_carried_in()) }
 
 
 func _near_station(at: Vector3) -> bool:
@@ -511,6 +583,8 @@ func _tell_hub() -> void:
 		CHARGE:
 			_hud.push_log("OLD CHARGE: press %s to make it safe." % Controls.prompt(&"interact"))
 			_tell_tip(&"charge")
+		UNLOAD:
+			_hud.push_log("LANDING: press %s to unload %s crystal ore. A rescue can't take it then." % [Controls.prompt(&"interact"), SP811.integer(int(_hub_near["id"]))])
 
 
 func _hub_verb(target: Dictionary) -> String:
@@ -539,6 +613,8 @@ func _hub_verb(target: Dictionary) -> String:
 			return "Run a fan (%d held)" % GameState.mine_fans
 		CHARGE:
 			return "Make the old charge safe"
+		UNLOAD:
+			return "Unload %s ore" % SP811.integer(int(target["id"]))
 	return super._hub_verb(target)
 
 
@@ -562,6 +638,8 @@ func _use_hub(target: Dictionary) -> void:
 			_use_fan(str(target["id"]))
 		CHARGE:
 			_use_charge(str(target["id"]))
+		UNLOAD:
+			_use_unload()
 		_:
 			super._use_hub(target)
 
@@ -618,6 +696,15 @@ func _use_charge(charge_id: String) -> void:
 		return
 	_told_hub = ""
 	_hud.push_log("OLD CHARGE: " + (problem if problem != "" else "made it safe; recovered a spent detonator (+%d CR)." % MineDepth.charge_reward_credits(_built_depth)))
+
+
+func _use_unload() -> void:
+	var ore: int = GameState.ore_carried_in()
+	var problem: String = await FarmCommands.request(&"unload_mine_cart", [])
+	if not is_inside_tree():
+		return
+	_told_hub = ""
+	_hud.push_log("LANDING: " + (problem if problem != "" else "%s crystal ore unloaded. It's safe now." % SP811.integer(ore)))
 
 
 func _taken_today() -> Array:

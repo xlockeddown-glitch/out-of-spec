@@ -155,20 +155,22 @@ func _workbench() -> void:
 				greeting = "Best round sticks, Doc. That's what the lock nuts are for."
 				top.text = "%s   %s m" % [BuiltWheels.GRADES[grade], SP811.integer(ride.ranges[grade])]
 			else:
-				top.text = "%s   %s   %s m" % [ride.name, BuiltWheels.GRADES[grade], SP811.integer(ride.ranges[grade])]
+				top.text = "%s   %s   %s" % [ride.name, BuiltWheels.GRADES[grade], _reward(ride, grade)]
 			if grade < 3:
-				top.text += "\nNext: %s   %s m" % [BuiltWheels.GRADES[grade + 1], SP811.integer(ride.ranges[grade + 1])]
+				top.text += "\nNext: %s   %s" % [BuiltWheels.GRADES[grade + 1], _reward(ride, grade + 1)]
 			if MinigameSettings.mode() == MinigameSettings.Mode.OFF:
 				if is_trail:
 					greeting = RIDES_FINE
 			else:
 				top.merge({"id": "calibrate" if is_trail else "calibrate_" + kind, "key": "Calibrate the wheel nuts", "action": &"calibrate_ride",
-					"args": [kind], "reply": "Clicked, not cranked. She'll go further for it."}, true)
+					"args": [kind], "reply": "Clicked, not cranked. She'll %s for it." % ("roll faster" if kind == BuiltWheels.MINE_CART else "go further")}, true)
 		elif got == ride.parts.size():
 			greeting = "All here, Doc. Even the washer I dropped."
 			var built_reply := "Four parts, one board, no invoice. Accounting is unwell." if is_trail else "All four wheels on the ground, Doc. No invoice."
 			if kind == BuiltWheels.MOTORCYCLE:
 				built_reply = "Three wheels and a spare seat, Doc. Pick somebody who screams politely."
+			elif kind == BuiltWheels.MINE_CART:
+				built_reply = "She fits every tunnel down there, Doc. The walls won't move, so you steer."
 			top.merge({"id": kind, "key": "Build it", "action": &"build_ride", "args": [kind],
 				"reply": built_reply}, true)
 		entries.append(top)
@@ -218,6 +220,11 @@ func _workbench() -> void:
 			drawing.hop()
 	if not trail_pair.is_empty():
 		_assemble = false
+
+
+## What a grade is worth: range, or top speed for the ride with no battery.
+func _reward(ride: Dictionary, grade: int) -> String:
+	return "%s m/s" % SP811.number(ride.tops[grade], 1) if ride.has("tops") else "%s m" % SP811.integer(ride.ranges[grade])
 
 
 func _parts(entries: Array[Dictionary], who: String, kind: String, have: Dictionary) -> void:
