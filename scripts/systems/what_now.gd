@@ -485,11 +485,14 @@ static func _little(farm: Node, who: String, day: int, wanted: Array[String], ch
 	var pet: String = farm.active_pet(who)
 	if farm.fetch_books.get(who, {}).get("day") != day and (PetFetch.ready(farm, who, pet) or (chosen == "fetch" and pet != "")):
 		picks.append(_idea("Little", "fetch", "Play fetch", "Your pet is here."))
-	var trail: Dictionary = _digger(farm, who) if FirstWheels.owns(farm.rides, who, BuiltWheels.TRAIL) else _built_ride(farm, who, shown)
-	if trail.is_empty():
-		trail = _built_ride(farm, who, shown)
-	if not trail.is_empty():
-		picks.append(trail)
+	# The digger is no part of any ride, so each has its own say once the Trail board is built.
+	if FirstWheels.owns(farm.rides, who, BuiltWheels.TRAIL):
+		var digger: Dictionary = _digger(farm, who)
+		if not digger.is_empty():
+			picks.append(digger)
+	var ride: Dictionary = _built_ride(farm, who, shown)
+	if not ride.is_empty():
+		picks.append(ride)
 	for id: String in wanted:
 		if _has(picks, id):
 			return _first(picks, [id])
