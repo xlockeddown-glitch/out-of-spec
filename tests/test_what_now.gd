@@ -948,3 +948,167 @@ func test_saved_west_river_landing_finishes_todays_idea() -> String:
 		elif not WhatNow._done(farm, HOST, {"id": "fish"}):
 			problems.append("A chosen outing stayed open at " + key)
 	return helper._done(farm, problems)
+
+
+func test_one_game_last_each_day_after_the_usual_little_idea() -> String:
+	return await _farm_phone(func(_keys: Phone, hud: FieldPhoneHUD) -> String:
+		GameState.set_world_seed(384)
+		GameState.hygrometer.cal_due_day = 5
+		hud.set_page(FieldPhoneHUD.Page.TASKS, false)
+		for day: int in [1, 2, 3]:
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 11)
+			hud._refresh_ideas(true)
+			var games := hud._ideas.filter(func(row: Dictionary) -> bool: return row.id.begins_with(TodaySpots.PREFIX))
+			if games.size() != 1 or hud._ideas.back() != games[0] or games[0].kind != "Little":
+				return "Expected one game last on day %d: %s" % [day, _shown(hud)]
+			var little := _of("Little")
+			if little == games[0] or little.id not in _shown(hud):
+				return "The game took the other little idea's place."
+			if day == 1 and ZoneDepth.find_in(Forage.current(GameState.world_seed), little.id).is_empty():
+				return "The opening find was hidden."
+			if day == 2 and not little.id.begins_with("talk/"):
+				return "The hello was hidden."
+		GameState.quest_state = {"read_the_probe": Guide.new()._entry()}
+		hud._refresh_ideas()
+		if hud._ideas.size() != 3 or hud._ideas.back() != WhatNow._game(GameState, HOST, 3):
+			return "Keeping the old rows put the game ahead of a new goal."
+		return "")
+
+
+func test_the_same_button_chooses_and_lets_go_of_a_game_after_refresh() -> String:
+	return await _farm_phone(func(_keys: Phone, hud: FieldPhoneHUD) -> String:
+		GameState.set_world_seed(384)
+		GameState.hygrometer.cal_due_day = 5
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 11)
+		_ripe()
+		hud.set_page(FieldPhoneHUD.Page.TASKS, false)
+		var before := _shown(hud)
+		if before.size() != 3 or before[0] != "crop" or hud._ideas[1].kind != "Little" or not before[2].begins_with(TodaySpots.PREFIX):
+			return "Expected a crop, a little idea and a game: %s" % [before]
+		var game: Dictionary = hud._ideas[2]
+		var button: Button = hud._idea_buttons[2]
+		button.pressed.emit()
+		hud._refresh_ideas()
+		if _shown(hud) != before or hud._choice.get("id") != game.id:
+			return "Choosing the game changed the rows: %s" % [_shown(hud)]
+		if hud._idea_buttons[2] != button or not button.text.contains(game.text):
+			return "The game moved to a different button."
+		button.pressed.emit()
+		return "" if hud._choice.is_empty() else "Pressing the same button did not let go of the game.")
+
+
+func test_a_game_with_no_place_gives_way_to_the_next_open_game() -> String:
+	return await _farm_phone(func(_keys: Phone, _hud: FieldPhoneHUD) -> String:
+		GameState.set_world_seed(384)
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(8, 11)
+		var pots := TodaySpots.row(GameState, HOST, 8, "today/pollen_puffs")
+		if pots.is_empty() or WhatNow._game(GameState, HOST, 8).get("id") != pots.id:
+			return "Expected pollen puffs first on day eight."
+		for slot: int in pots.places:
+			var at := Transform3D(Basis.IDENTITY, GolfCart.ground(GameState, pots.places[slot]))
+			GameState.carts["player_%d" % (slot + 1)] = {"at": at, "used": 0.0}
+		GameState.carts_changed.emit()
+		if not TodaySpots.row(GameState, HOST, 8, pots.id).is_empty():
+			return "The carts should cover every pot."
+		var eggs := TodaySpots.row(GameState, HOST, 8, "today/egg_runs")
+		if eggs.is_empty() or WhatNow._game(GameState, HOST, 8).get("id") != eggs.id:
+			return "No egg catchers after the pots were covered."
+		GameState.egg_runs = {"day": 8, "done": {HOST: eggs.places.keys()}}
+		if WhatNow._game(GameState, HOST, 8).get("id") != "today/dew_trays":
+			return "The search did not wrap past the finished egg catchers."
+		return "")
+
+
+func test_a_chosen_game_leads_until_its_last_turn() -> String:
+	return await _farm_phone(func(_keys: Phone, hud: FieldPhoneHUD) -> String:
+		GameState.set_world_seed(384)
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 9)
+		var idea: Dictionary = WhatNow.ideas(GameState, HOST).back()
+		if not str(idea.get("id")).begins_with(TodaySpots.PREFIX) or idea.place != idea.id:
+			return "No game to follow on the third day."
+		var guest := WhatNow._game(GameState, GUEST, 3)
+		if guest.id == idea.id:
+			return "These two players should start on different games."
+		var game := TodaySpots.row(GameState, HOST, 3, idea.id)
+		if idea.text != game.name or idea.why != game.line or game.left < 2:
+			return "The phone and the map disagree."
+		var guide := QuestGuide.make(hud, null)
+		hud.add_child(guide)
+		if not _take(hud, idea.id) or guide._place != idea.place:
+			return "Picking the game did not start the guide."
+		var slot := TodaySpots.nearest(game, Vector2.ZERO)
+		var at: Vector2 = game.places[slot]
+		if guide._fixed.get("at") != at:
+			return "The game did not lead to the nearest spot."
+		var book: String = idea.id.trim_prefix(TodaySpots.PREFIX)
+		var done: Array = [slot]
+		GameState.set(book, {"day": 3, "done": {HOST: done}})
+		guide._process(0.05)
+		var left := TodaySpots.row(GameState, HOST, 3, idea.id)
+		var next := TodaySpots.nearest(left, Vector2.ZERO)
+		if guide._place != idea.place or guide._fixed.get("slot") != next or guide._fixed.get("at") != left.places[next]:
+			return "The arrow did not move to the nearest remaining turn."
+		for hour: int in [11, 17, 22]:
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(3, hour)
+			hud._refresh_ideas()
+			if hud._choice != idea or WhatNow._done(GameState, HOST, idea):
+				return "Time or one turn changed the day's game."
+		done.assign(game.places.keys())
+		guide._process(0.05)
+		hud._refresh_ideas()
+		if not WhatNow._done(GameState, HOST, idea) or not hud._choice.is_empty() or guide._place != "" or not guide._fixed.is_empty():
+			return "The old idea or its arrow stayed."
+		var offered: Dictionary = hud._ideas.back()
+		if offered.id == idea.id or TodaySpots.row(GameState, HOST, 3, offered.id).is_empty():
+			return "Finishing the day's game should offer another open game last."
+		if WhatNow._game(GameState, GUEST, 3) != guest:
+			return "A friend's suggestion moved too."
+		for row: Dictionary in TodaySpots.read(GameState, HOST, 3).rows:
+			GameState.set(row.id.trim_prefix(TodaySpots.PREFIX), {"day": 3, "done": {HOST: row.places.keys()}})
+		if WhatNow.ideas(GameState, HOST).any(func(row: Dictionary) -> bool: return row.id.begins_with(TodaySpots.PREFIX)):
+			return "The phone offered a game after the last turn."
+		return "")
+
+
+func test_a_game_never_displaces_a_quest_or_a_ripe_crop() -> String:
+	return await _farm_phone(func(_keys: Phone, hud: FieldPhoneHUD) -> String:
+		GameState.set_world_seed(384)
+		GameState.hygrometer.cal_due_day = 5
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 11)
+		var game := WhatNow._game(GameState, HOST, 3)
+		hud.set_page(FieldPhoneHUD.Page.TASKS, false)
+		var guide := QuestGuide.make(hud, null)
+		hud.add_child(guide)
+		if game.is_empty() or not _take(hud, game.id) or guide._fixed.is_empty():
+			return "Expected a game before the work arrived."
+		var target: Vector2 = guide._fixed.at
+		GameState.quest_state = {"read_the_probe": Guide.new()._entry()}
+		_ripe()
+		var page := WhatNow.ideas(GameState, HOST)
+		if page.size() != 3 or page[0].kind != "Goal" or page[1].id != "crop" or page[2].kind != "Little" or page[2].id == game.id:
+			return "An unchosen game took the little idea's place: %s" % [page]
+		hud._refresh_ideas()
+		page = hud._ideas
+		if page.size() != 3 or page[0].kind != "Goal" or page[1].id != "crop" or page[2].id != game.id:
+			return "The chosen game should follow the goal and the crop: %s" % [page]
+		_ask_for("daily_roz_holes")
+		var keep: Array[String] = [game.id]
+		for chosen: String in ["", game.id]:
+			page = WhatNow.shortlist(GameState, HOST, keep, chosen)
+			if page.size() != 3 or page[0].kind != "Goal" or page[1].id != "crop" or page[2].id != "daily_roz_holes/dig":
+				return "A game pushed a job off the page: %s" % [page]
+		hud._refresh_ideas()
+		guide._process(0.05)
+		if hud._ideas.size() != 3 or hud._choice != game or GameState._idea_choice.get("row") != game:
+			return "A full page lost the chosen game or hid a job."
+		for row: Dictionary in page:
+			if row.id not in _shown(hud):
+				return "The chosen game hid " + row.id
+		if guide._place != game.id or guide._fixed.get("at") != target:
+			return "The hidden game lost its arrow."
+		var slots: Array = TodaySpots.row(GameState, HOST, 3, game.id).places.keys()
+		GameState.set(game.id.trim_prefix(TodaySpots.PREFIX), {"day": 3, "done": {HOST: slots}})
+		hud._refresh_ideas()
+		if not hud._choice.is_empty() or not GameState._idea_choice.is_empty() or guide._place == game.id:
+			return "The hidden choice survived its final turn."
+		return "")
