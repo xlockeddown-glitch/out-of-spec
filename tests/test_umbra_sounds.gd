@@ -9,6 +9,17 @@ const BUILT: Dictionary[String, String] = {
 	"widest/left_": "key + \"_minus\"", "widest/right_": "key + \"_plus\"",
 	"edge/card/": "for key: String in STEPS:",
 }
+## What the code can put at the end of a built key. A start that is not here takes any number.
+const ENDS: Dictionary[String, Array] = {
+	"society/members": [""], "meter_pages/mark_": ["0", "1", "3"], "meter_pages/shape_": ["0", "1", "3"],
+	"widest/left_": ["minus", "plus"], "widest/right_": ["minus", "plus"],
+}
+## The class that reads each section, for files that never spell the section out.
+## Any file may name a line of a section that is not here.
+const READERS: Dictionary[String, Array] = {
+	"society": ["UmbraQuests"], "line_test": ["UmbraQuests"], "stones": ["UmbraStone"], "ledge": ["UmbraLedge"],
+	"meter_pages": ["UmbraMeters", "extends UmbraPage"], "dark": ["UmbraDark"], "widest": ["UmbraWidest"], "edge": ["UmbraEdge"],
+}
 
 
 func test_every_sound_has_its_words() -> String:
@@ -107,12 +118,16 @@ func test_a_story_sound_plays_once_and_a_loop_fades_out() -> String:
 
 func test_every_line_is_used() -> String:
 	var table: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/umbra.json"))
-	var text := PackedStringArray()
-	_read("res://scripts", text)
-	_read("res://data", text)
+	var files := PackedStringArray()
+	_read("res://scripts", files)
+	_read("res://data", files)
 	var unused := PackedStringArray()
-	_walk(table, "", "\n".join(text), unused)
-	return "" if unused.is_empty() else "Unused: " + ", ".join(unused)
+	_walk(table, "", files, unused)
+	if not unused.is_empty():
+		return "Unused: " + ", ".join(unused)
+	# A name only files that never read the section use, and an ending no code builds, are still unused lines.
+	_walk({"dark": {"signal": "x"}, "meter_pages": {"mark_unused": "x"}}, "", files, unused)
+	return "" if unused == PackedStringArray(["dark/signal", "meter_pages/mark_unused"]) else "Missed a dead line, found only: %s" % ", ".join(unused)
 
 
 func _read(dir: String, into: PackedStringArray) -> void:
@@ -123,22 +138,40 @@ func _read(dir: String, into: PackedStringArray) -> void:
 		_read(dir.path_join(child), into)
 
 
-## A line is used where its key is named other than to define it.
-func _walk(table: Dictionary, at: String, text: String, unused: PackedStringArray) -> void:
+## A line is used where a file that reads its section names its key other than to define it.
+func _walk(table: Dictionary, at: String, files: PackedStringArray, unused: PackedStringArray) -> void:
 	for key: String in table:
 		var value: Variant = table[key]
 		if key.begins_with("_"):
 			continue
 		if value is Dictionary:
-			_walk(value, at + key + "/", text, unused)
+			_walk(value, at + key + "/", files, unused)
 		elif value is String or value is Array and not value.is_empty() and not value[0] is float:
-			var named := RegEx.create_from_string("[\"/]%s\"(?!\\s*:)" % key)
-			if named.search(text) == null and not _is_built(at + key, text):
+			if not _is_named(at + key, files) and not _is_built(at + key, files):
 				unused.append(at + key)
 
 
-func _is_built(path: String, text: String) -> bool:
+func _is_named(path: String, files: PackedStringArray) -> bool:
+	var section: String = path.get_slice("/", 0)
+	var named := RegEx.create_from_string("[\"/]{k}\"(?!\\s*:)|_layout\\.{k}\\b".format({"k": path.get_file()}))
+	for text: String in files:
+		var reads: bool = not READERS.has(section) or (path if text.begins_with("{") else section + "/") in text  # data spells a path out
+		for reader: String in READERS.get(section, []):
+			reads = reads or reader in text
+		if reads and named.search(text) != null:
+			return true
+	return false
+
+
+func _is_built(path: String, files: PackedStringArray) -> bool:
 	for start: String in BUILT:
-		if path.begins_with(start) and BUILT[start] in text:
-			return start != "edge/card/" or UmbraCardUI.STEPS.has(path.trim_prefix(start))
+		if not path.begins_with(start):
+			continue
+		var end: String = path.trim_prefix(start)
+		var fits: bool = end in ENDS[start] if ENDS.has(start) else end.is_valid_int()
+		if start == "edge/card/":
+			fits = UmbraCardUI.STEPS.has(end)
+		for text: String in files:
+			if fits and BUILT[start] in text:
+				return true
 	return false

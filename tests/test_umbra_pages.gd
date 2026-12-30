@@ -584,6 +584,15 @@ func _friends_poncho() -> String:
 		page._refresh()
 		page._sounds._process(0.01)
 		var here: bool = post == UmbraSky.CAMP
+		var now: Array = _host.umbra_state.now.duplicate()
+		now[2 * post] = 5.0
+		_host.umbra_state = _host.umbra_state.merged({"now": now}, true)
+		_show()
+		page._refresh()
+		for i: int in 20:
+			page._sounds._process(0.1)
+		if StringName("now_%d" % post) not in heard:
+			return "Post %d: a press made no click, heard %s" % [post, heard]
 		if (page._drop > 0.0) != here or (&"poncho" in heard) != here:
 			return "Post %d: drop %.2f, heard %s" % [post, page._drop, heard]
 		var shown := ""
