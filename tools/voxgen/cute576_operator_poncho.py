@@ -4,7 +4,7 @@ from math import pi
 import numpy as np
 
 import cute414_operator as op
-from cute414_operator import A, MeshModel, X, Y, Z, rings, sweep, unit
+from cute414_operator import A, MeshModel, Y, Z, rings, sweep, unit
 from cute414_operator_wear import ROOT, SLATE, WHITE, compact, oval_ring
 from glb_joints import rejoint
 
@@ -31,8 +31,8 @@ def finish(m, part, g, flip=1):
     sheet(m, part, WOOL, g[-4:], n[-4:])
     # A coarser lining closes the silhouette when a hand goes up.
     inner = g - n*.067
-    sheet(m, part, BINDING, inner[::2] if len(g) % 2 else inner[1::2],
-          -n[::2] if len(g) % 2 else -n[1::2])
+    lining_rows = [0, *range(1, len(g)-1, 2), len(g)-1]
+    sheet(m, part, BINDING, inner[lining_rows], -n[lining_rows])
     for edge, lining, normal in [(g[-1], inner[-1], -up),
                                  (g[:, 0], inner[:, 0], g[:, 0]-g[:, 1]),
                                  (g[:, -1], inner[:, -1], g[:, -1]-g[:, -2])]:
@@ -48,8 +48,8 @@ def fall(m, back=False, lap=False):
     rows = [(4.74, 1.09, .84), (4.55, 1.48, 1.09), (4.29, 1.73, 1.23),
             (3.99, 1.79, 1.29)]
     if lap:
-        rows += [(3.82, 1.76, 1.40), (3.72, 1.75, 1.67), (3.69, 1.74, 1.93),
-                 (3.68, 1.72, 2.23), (3.59, 1.70, 2.53), (3.43, 1.63, 2.80)]
+        rows += [(3.84, 1.76, 1.38), (3.74, 1.75, 1.53), (3.69, 1.74, 1.68),
+                 (3.66, 1.72, 1.86), (3.64, 1.70, 2.04), (3.56, 1.68, 2.35)]
     else:
         rows += [(3.65, 1.77, 1.34), (3.28, 1.72, 1.38), (2.95, 1.69, 1.44),
                  (2.68, 1.71, 1.49), (2.36, 1.73, 1.54), (2.01, 1.76, 1.57)]
@@ -68,8 +68,8 @@ def fall(m, back=False, lap=False):
         if lap and j >= 4:
             # Roll the folds onto the thighs and round the hem over the knees.
             f = (j-3)/6
-            height = y+fold*f-.38*f*u**4+.08*np.sin(6*u)**2*f
-            depth = d*(1-.10*u**2-.22*u**8)+fold*(1-f)-point*.57
+            height = y+fold*f*.60-.40*f*u**6+.09*np.sin(4*u)**2*f
+            depth = d*(1-.10*u**2-.25*u**8)+fold*(1-f)-point*.39
         g.append(np.c_[x, height, depth if back else -depth])
     part = "poncho_back" if back else "poncho_lap" if lap else "poncho_front"
     finish(m, part, A(g), -1 if back else 1)

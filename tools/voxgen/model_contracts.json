@@ -2314,7 +2314,7 @@
   "operator_poncho": {
     "root": "operator_poncho",
     "parts": ["poncho_back", "poncho_front", "poncho_l", "poncho_lap", "poncho_r"],
-    "min": [-0.519601, 0.365206, -0.556898],
+    "min": [-0.519601, 0.365206, -0.468242],
     "max": [0.525808, 1.0008, 0.2802],
     "sha256": null,
     "unit": 1,
