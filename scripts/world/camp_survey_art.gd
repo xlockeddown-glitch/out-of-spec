@@ -127,7 +127,8 @@ static func soil(k: RoundKit, fresh: bool) -> void:
 	k.skin(rows, [HIDE, CLAY, HIDE if fresh else PLUM, HIDE if fresh else INK])
 	var count := 7
 	for i: int in count:
-		var a := TAU * i / count + 0.4
+		# Turned so the clods thrown farthest stay inside the old outline.
+		var a := TAU * i / count + (0.4 if fresh else -0.646)
 		var at := Vector3(cos(a), 0, sin(a)) * radius * (0.95 + 0.14 * (i % 3))
 		var r := 0.08 + 0.025 * (i % 3)
 		k.lathe([Vector2.ZERO, Vector2(r, r * 0.44), Vector2(r * 0.79, r * 1.35), Vector2(0, r * 1.7)],
