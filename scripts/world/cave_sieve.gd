@@ -21,7 +21,7 @@ const HURRY := "Let the grit settle first."
 const FINAL: Array[String] = [CaveTurns.OVER, TAKEN, MOVED, LAPSED, CaveTurns.HANDS]
 
 # Dry banks on the entry side of the sluice. The drain never moves them.
-const WEST: Array[Vector2i] = [Vector2i(1, 2), Vector2i(1, 3)]
+const WEST: Array[Vector2i] = [Vector2i(1, 2), Vector2i(1, 4)]
 const EAST: Array[Vector2i] = [Vector2i(4, 2), Vector2i(4, 4)]
 const NORTH := Vector2i(3, 1)
 
@@ -37,9 +37,12 @@ static func place(farm: Node, slot: int, day: int) -> Vector2i:
 
 
 static func center(cell: Vector2i) -> Vector3:
-	# The east piles lean away from the pool's sign, which would cover them.
-	var bank := Vector3.BACK if cell == NORTH else Vector3.RIGHT if cell in WEST else Vector3.FORWARD
-	return WalkArea.get_area(AREA).cell_to_world(cell) + bank * 0.5
+	# Close to the water, so the marbles bowls by the walls keep room for their own prompt.
+	var bank := Vector3.RIGHT * 0.5 if cell in WEST else Vector3.BACK * 0.5 if cell == NORTH else Vector3.LEFT * 0.5
+	# The east piles also shift out from under the pool's and the inlet's signs.
+	if cell in EAST:
+		bank += Vector3.FORWARD * (1.0 if cell == EAST[0] else 0.5)
+	return WalkArea.get_area(AREA).cell_to_world(cell) + bank
 
 
 static func deal(farm: Node, slot: int, day: int, level: int, mode: int) -> Dictionary:

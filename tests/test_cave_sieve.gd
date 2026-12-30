@@ -17,6 +17,7 @@ func test_the_banks_stay_dry_and_open() -> String:
 	for spec: Dictionary in Meetings.CAVES.values():
 		if spec.area == area.id:
 			taken.append_array(spec.cells)
+	taken.append_array(DripMarbles.SITES[DripMarbles.AREAS.find(area.id)].keys())
 	var seen := {}
 	var counts := {}
 	var problem := ""
