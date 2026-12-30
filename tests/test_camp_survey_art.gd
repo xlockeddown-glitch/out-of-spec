@@ -75,7 +75,6 @@ func test_all_camps() -> String:
 		if deimos:
 			limits[0] = AABB(Vector3(-1, 0, -1.1), Vector3(2, 1.4, 2.2))
 			limits[1] = AABB(Vector3(-1, 0, -1.2), Vector3(2, 0.04, 2.4))
-			limits[2] = AABB(Vector3(1, 0, -0.8), Vector3(0.5, 0.14, 1.6))
 		for opened: bool in [false, true]:
 			camp.show_open(opened)
 			await tree.process_frame
@@ -88,7 +87,7 @@ func test_all_camps() -> String:
 				_check(part.is_visible_in_tree() == opened, zone)
 				if not part.is_visible_in_tree():
 					continue
-				var key := str(i) + str(deimos and i < 3) + str(deck and i == 0)
+				var key := str(i) + str(deimos and i < 2) + str(deck and i == 0)
 				var points := _mesh(part, key)
 				_bounds(points, limits[i], zone)
 				for p: Vector3 in points:
@@ -135,6 +134,10 @@ func _paint(pins: SurveyPins, path: String, at: Vector2, half: Vector2) -> Packe
 		var lift := p.y - Terrain.height(Vector2(p.x, p.z), GameState.dug)
 		if d.x > 0.03 or d.y > 0.03 or absf(lift - 0.16) > 0.03:
 			_errors.append("Paint off ground or outside " + path)
+			break
+	for i: int in range(0, points.size(), 3):
+		if (points[i + 2] - points[i]).cross(points[i + 1] - points[i]).y <= 0.0:
+			_errors.append("Paint faces down on " + path)
 			break
 	return points
 
@@ -214,6 +217,10 @@ func test_survey_outlines() -> String:
 			for rim: MeshInstance3D in rims:
 				var soil := _mesh(rim, "hole")
 				_bounds(soil, AABB(Vector3(-1.452, -0.026, -1.245), Vector3(3.032, 0.26, 2.86)), "hole")
+				for p: Vector3 in soil:
+					if Vector2(p.x, p.z).length() < 1.0 and p.y >= 0.16:
+						_errors.append("Hole hides the paint over it")
+						break
 				total += soil.size()
 		var outline := _outline(pins, at)
 		if sighted:

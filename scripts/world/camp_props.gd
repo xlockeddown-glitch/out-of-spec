@@ -5,7 +5,6 @@ extends Node3D
 ## spot is bare floor and nothing changes for anyone. Shows only; no rules.
 
 const CANVAS := Color(0.62, 0.55, 0.42)
-const ROLL := Color(0.28, 0.34, 0.40)
 const DARK := Color(0.12, 0.12, 0.13)
 const EMBER := Color(0.95, 0.55, 0.2)
 ## The heater's glow [PLACEHOLDER].
@@ -40,9 +39,7 @@ func _ready() -> void:
 		_camp.add_child(TunnelLook.part(HubRocks.canopy(), Vector3.UP * 0.7, null))
 		var mat := CuteLook.box_mesh(Vector3(2.0, 0.04, 2.4), 0.45)
 		_camp.add_child(TunnelLook.part(mat, Vector3.UP * 0.02, TunnelLook.flat_mat(DARK)))
-		var roll := TunnelLook.part(TunnelLook.box(Vector3(0.5, 0.14, 1.6)), Vector3(1.25, 0.07, 0), TunnelLook.flat_mat(ROLL))
-		HubRocks.fitting(roll, "roll")
-		_camp.add_child(roll)
+		RoundKit.node(_camp, "Bedroll", "far_roll", CampSurveyArt.bedroll, Vector3(1.25, 0.07, 0))
 	else:
 		FarCampArt.pitch(_camp, Camp.is_moon_camp(_zone))
 	FarCampArt.stove(_camp, TunnelLook.glow_mat(EMBER, 1.4))

@@ -110,26 +110,28 @@ static func paint(strokes: Array[PackedVector2Array], wide: float, broken: bool)
 
 
 ## A dark scoop or fresh spoil. Break the crest into uneven clumps.
+## An empty hole's lip stays under the painted cross that runs over it.
 static func soil(k: RoundKit, fresh: bool) -> void:
 	var radius := 0.9 if fresh else 1.2
 	var rows: Array[PackedVector3Array] = []
-	for cut: Vector2 in [Vector2(0.98, -0.016), Vector2(0.86, 0.182), Vector2(0.72, 0.154),
-			Vector2(0.58, 0.127 if fresh else 0.087), Vector2(0, 0.21 if fresh else 0.08)] as Array[Vector2]:
+	for cut: Vector2 in [Vector2(0.98, -0.016), Vector2(0.86, 0.182 if fresh else 0.112),
+			Vector2(0.72, 0.154 if fresh else 0.09), Vector2(0.58, 0.127 if fresh else 0.056),
+			Vector2(0, 0.21 if fresh else 0.045)] as Array[Vector2]:
 		var row := PackedVector3Array()
 		for i: int in 16:
 			var a := TAU * i / 16.0
-			var r := radius * cut.x * (1.0 + 0.044 * sin(7 * a))
-			var y := cut.y + (0.041 * sin(5 * a + 0.7) if cut.x > 0.6 and cut.y > 0.1 else 0.0)
+			var r := radius * cut.x * (1.0 + 0.044 * sin(3 * a + 0.4))
+			var y := cut.y + ((0.041 if fresh else 0.024) * sin(5 * a + 0.7) if cut.x > 0.6 and cut.y > 0.0 else 0.0)
 			row.append(Vector3(r * cos(a), y, r * sin(a)))
 		rows.append(row)
 	k.skin(rows, [HIDE, CLAY, HIDE if fresh else PLUM, HIDE if fresh else INK])
-	var count := 7 if fresh else 9
+	var count := 7
 	for i: int in count:
 		var a := TAU * i / count + 0.4
 		var at := Vector3(cos(a), 0, sin(a)) * radius * (0.95 + 0.14 * (i % 3))
 		var r := 0.08 + 0.025 * (i % 3)
 		k.lathe([Vector2.ZERO, Vector2(r, r * 0.44), Vector2(r * 0.79, r * 1.35), Vector2(0, r * 1.7)],
-				[HIDE, HIDE, CLAY], at, Vector3(0, 31 * i, 0), 4)
+				[HIDE, HIDE, CLAY], at, Vector3(0, 31 * i, 0), 6)
 
 
 ## Press each course of the rim around the same four curved corners.
@@ -167,6 +169,7 @@ static func lid(k: RoundKit) -> void:
 
 ## Cut the paper right through. The same rays meet the eyelet, the edge and the back.
 static func tag(k: RoundKit) -> void:
+	k.frame = RoundKit.pose(Vector3.BACK * 0.015)  # The words stand just off the paper.
 	var eye := Vector2(-0.437, 0.196)
 	var edge: Array[Vector2] = [Vector2(-0.525, 0.191), Vector2(-0.504, 0.231), Vector2(-0.46, 0.27),
 			Vector2(-0.421, 0.28), Vector2(-0.366, 0.278), Vector2(-0.31, 0.276), Vector2(0.438, 0.274),
@@ -186,23 +189,23 @@ static func tag(k: RoundKit) -> void:
 	var fold: Array[PackedVector3Array] = []
 	for p: Vector3 in [Vector3(0.39, -0.145, 0.135), Vector3(0.438, -0.181, 0.085),
 			Vector3(0.498, -0.237, 0.012), Vector3(0.505, -0.246, 0)] as Array[Vector3]:
-		var z := (0.135 - p.z) * -0.14
+		var z := (0.135 - p.z) * -0.2
 		fold.append(PackedVector3Array([Vector3(p.x, p.y - p.z, z - 0.003), Vector3(p.x + p.z, p.y, z - 0.003),
 				Vector3(p.x + p.z, p.y, z - 0.024), Vector3(p.x, p.y - p.z, z - 0.024)]))
 	k.skin(fold, [TWINE, OAT, TWINE, TWINE], true, RoundKit.MATTE, false, false, true, true)
 	# Loop the cord through the eye and over a brass tack.
-	k.tube([Vector3(-0.417, 0.205, -0.034), Vector3(-0.417, 0.205, -0.003),
-			Vector3(-0.403, 0.213, 0.011), Vector3(-0.369, 0.221, 0.011), Vector3(-0.304, 0.262, 0.009),
-			Vector3(-0.3, 0.29, 0.005), Vector3(-0.324, 0.297, -0.01), Vector3(-0.37, 0.26, -0.034),
-			Vector3(-0.417, 0.205, -0.034)], 0.01, HIDE, 7)
-	k.can(0.016, 0.018, 0.047, PLUM, Vector3(-0.319, 0.258, -0.038), Vector3(90, 0, 0), 8, 0.0)
-	k.ball(Vector3(0.062, 0.056, 0.023), BRASS, Vector3(-0.319, 0.258, 0.009), Vector3.ZERO, 8)
+	k.tube([Vector3(-0.417, 0.205, -0.034), Vector3(-0.417, 0.205, -0.008),
+			Vector3(-0.403, 0.213, -0.001), Vector3(-0.369, 0.221, -0.001), Vector3(-0.304, 0.262, -0.001),
+			Vector3(-0.3, 0.29, -0.004), Vector3(-0.324, 0.297, -0.01), Vector3(-0.37, 0.26, -0.034),
+			Vector3(-0.417, 0.205, -0.034)], 0.007, HIDE, 7)
+	k.can(0.016, 0.018, 0.036, PLUM, Vector3(-0.319, 0.258, -0.038), Vector3(90, 0, 0), 8, 0.0)
+	k.ball(Vector3(0.062, 0.056, 0.023), BRASS, Vector3(-0.319, 0.258, -0.005), Vector3.ZERO, 8)
 
 
 static func pocket_tin(k: RoundKit) -> void:
 	_press(k, Vector2(0.17, 0.12), [Vector2(0, -0.08), Vector2(0.87, -0.08), Vector2(1, -0.053),
 			Vector2(0.98, 0.043), Vector2(1, 0.076), Vector2(0, 0.076)], [PLUM, HIDE, CLAY, PEACH, HIDE])
-	k.frame = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.58), Vector3.UP * 0.063)
+	k.frame = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.58), Vector3.UP * 0.056)
 	lid(k)
 
 
