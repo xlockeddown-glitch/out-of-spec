@@ -4,7 +4,7 @@ const Tool = FarmTools.Tool
 
 
 func test_new_farm_and_each_block_keep_the_same_numbers() -> String:
-	if FarmTools.RIDES.keys() != [7, 8, 9, 10] or FarmTools.NAMES[Tool.TRAIL] != "Trail board":
+	if FarmTools.RIDES.keys() != [7, 8, 9, 10, 11] or FarmTools.NAMES[Tool.TRAIL] != "Trail board":
 		return "Ride slots moved."
 	var original: Dictionary[Vector2i, bool] = GameState.found_blocks
 	GameState.found_blocks = {}

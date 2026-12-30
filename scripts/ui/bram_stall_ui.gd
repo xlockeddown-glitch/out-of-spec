@@ -12,6 +12,8 @@ var _price: String = ""
 var _wheel_hint: String = ""
 const WHEELS := -1
 const WORKBENCH := -2
+## How long a build with no answer stays shut before it can be pressed again.
+const BUILD_RETRY_MS := 10000
 const RIDES_FINE := "She rides fine, Doc. The wrench can wait."
 const DIGGER: String = BuiltWheels.DIGGER
 const PINS_WAIT := "The pins can wait, Doc."
@@ -79,17 +81,24 @@ func _say(entry: Dictionary, answer: String) -> void:
 
 func _settle() -> void:
 	# Another player's spending says nothing about an unanswered wheel or scooter.
+	var now: int = Time.get_ticks_msec()
 	for id: String in _unknown.keys():
-		if (id == DIGGER and GameState.local_player_id in GameState.diggers) or (id in [FirstWheels.ELECTRIC, BuiltWheels.TRAIL] and FirstWheels.owns(GameState.rides, GameState.local_player_id, id)) or (id == "cart" and GameState.carts.has(GameState.local_player_id)):
+		if (id == DIGGER and GameState.local_player_id in GameState.diggers) or ((id == FirstWheels.ELECTRIC or id in BuiltWheels.RIDES) and FirstWheels.owns(GameState.rides, GameState.local_player_id, id)) or (id == "cart" and GameState.carts.has(GameState.local_player_id)):
 			_uncertain.erase(id)
 			_unknown.erase(id)
 			if hint in [FarmCommands.MAYBE_DONE_TEXT, ZonePresence.NO_ANSWER]:
 				hint = ""
-		elif id in ["calibrate", "pins"]:
+		elif id in ["calibrate", "pins"] or id.begins_with("calibrate_"):
 			# A free round can always be played again. Only the best grade counts.
 			_uncertain.erase(id)
 			_unknown.erase(id)
-		elif id in [BuiltWheels.TRAIL, DIGGER] or id.begins_with("wheel") or id in ["cart", FirstWheels.SCOOTER, FirstWheels.ELECTRIC]:
+		elif _unknown[id].entry.action in [&"build_ride", &"build_digger"] and now - int(_unknown[id].get_or_add("since", now)) >= BUILD_RETRY_MS:
+			# The press may never have arrived. A build is free and the host refuses a second one.
+			_uncertain.erase(id)
+			_unknown.erase(id)
+			if hint in [FarmCommands.MAYBE_DONE_TEXT, ZonePresence.NO_ANSWER]:
+				hint = ""
+		elif id in BuiltWheels.RIDES or id == DIGGER or id.begins_with("wheel") or id in ["cart", FirstWheels.SCOOTER, FirstWheels.ELECTRIC]:
 			_unknown[id].mark = _mark()
 	super()
 
@@ -124,29 +133,44 @@ func _workbench() -> void:
 	tools.hide()
 	wallet.hide()
 	var who: String = GameState.local_player_id
-	var have: Dictionary = BuiltWheels.progress(GameState, who)
-	var ride: Dictionary = BuiltWheels.RIDES[BuiltWheels.TRAIL]
-	var got: int = BuiltWheels.earned(have)
-	var pair: Array = GameState.built_rides.get(who, {}).get(BuiltWheels.TRAIL, [])
 	var greeting := "Four parts, Doc. I'll throw in the washers."
-	var top := {"id": "plan", "text": "Trail board   %d of 4 parts" % got, "have": have}
-	if not pair.is_empty():
-		var grade: int = pair[0]
-		greeting = "Best round sticks, Doc. That's what the lock nuts are for."
-		top.text = "%s   %s m" % [BuiltWheels.GRADES[grade], SP811.integer(ride.ranges[grade])]
-		if grade < 3:
-			top.text += "\nNext: %s   %s m" % [BuiltWheels.GRADES[grade + 1], SP811.integer(ride.ranges[grade + 1])]
-		if MinigameSettings.mode() == MinigameSettings.Mode.OFF:
-			greeting = RIDES_FINE
-		else:
-			top.merge({"id": "calibrate", "key": "Calibrate the wheel nuts", "action": &"calibrate_ride",
-				"args": [BuiltWheels.TRAIL], "reply": "Clicked, not cranked. She'll go further for it."}, true)
-	elif got == ride.parts.size():
-		greeting = "All here, Doc. Even the washer I dropped."
-		top.merge({"id": BuiltWheels.TRAIL, "key": "Build it", "action": &"build_ride", "args": [BuiltWheels.TRAIL],
-			"reply": "Four parts, one board, no invoice. Accounting is unwell."}, true)
-	var entries: Array[Dictionary] = [top]
-	_parts(entries, who, BuiltWheels.TRAIL, have)
+	var entries: Array[Dictionary] = []
+	var trail_have: Dictionary = {}
+	var trail_pair: Array = []
+	for kind: String in BuiltWheels.RIDES:
+		if not FirstWheels.owns(GameState.rides, who, kind) and not BuiltWheels.unlocked(GameState, who, kind):
+			continue
+		var ride: Dictionary = BuiltWheels.RIDES[kind]
+		var have: Dictionary = BuiltWheels.progress(GameState, who, kind)
+		var got: int = BuiltWheels.earned(have, kind)
+		var pair: Array = GameState.built_rides.get(who, {}).get(kind, [])
+		var is_trail: bool = kind == BuiltWheels.TRAIL
+		if is_trail:
+			trail_have = have
+			trail_pair = pair
+		var top := {"id": "plan" if is_trail else "plan_" + kind, "text": "%s   %d of %d parts" % [ride.name, got, ride.parts.size()], "have": have}
+		if not pair.is_empty():
+			var grade: int = pair[0]
+			if is_trail:
+				greeting = "Best round sticks, Doc. That's what the lock nuts are for."
+				top.text = "%s   %s m" % [BuiltWheels.GRADES[grade], SP811.integer(ride.ranges[grade])]
+			else:
+				top.text = "%s   %s   %s m" % [ride.name, BuiltWheels.GRADES[grade], SP811.integer(ride.ranges[grade])]
+			if grade < 3:
+				top.text += "\nNext: %s   %s m" % [BuiltWheels.GRADES[grade + 1], SP811.integer(ride.ranges[grade + 1])]
+			if MinigameSettings.mode() == MinigameSettings.Mode.OFF:
+				if is_trail:
+					greeting = RIDES_FINE
+			else:
+				top.merge({"id": "calibrate" if is_trail else "calibrate_" + kind, "key": "Calibrate the wheel nuts", "action": &"calibrate_ride",
+					"args": [kind], "reply": "Clicked, not cranked. She'll go further for it."}, true)
+		elif got == ride.parts.size():
+			greeting = "All here, Doc. Even the washer I dropped."
+			var built_reply := "Four parts, one board, no invoice. Accounting is unwell." if is_trail else "All four wheels on the ground, Doc. No invoice."
+			top.merge({"id": kind, "key": "Build it", "action": &"build_ride", "args": [kind],
+				"reply": built_reply}, true)
+		entries.append(top)
+		_parts(entries, who, kind, have)
 	var index := entries.size()
 	var found := BuiltWheels.progress(GameState, who, DIGGER)
 	var total := BuiltWheels.earned(found, DIGGER)
@@ -184,13 +208,13 @@ func _workbench() -> void:
 	if not row.has_node("Drawing"):
 		var drawing := BoardDrawing.new()
 		drawing.name = "Drawing"
-		for part: Dictionary in ride.parts:
-			drawing.have[part.id] = have[part.id] == part.count
+		for part: Dictionary in BuiltWheels.RIDES[BuiltWheels.TRAIL].parts:
+			drawing.have[part.id] = trail_have.get(part.id, 0) == part.count
 		row.add_child(drawing)
 		row.move_child(drawing, 1)
-		if _assemble and not pair.is_empty() and not GameSettings.reduced_effects():
+		if _assemble and not trail_pair.is_empty() and not GameSettings.reduced_effects():
 			drawing.hop()
-	if not pair.is_empty():
+	if not trail_pair.is_empty():
 		_assemble = false
 
 
@@ -349,8 +373,9 @@ func _goods(entries: Array[Dictionary]) -> void:
 		entries.append({"id": "nuts", "text": "Wheel nuts   Free", "why": park,
 			"key": "TIGHTEN", "action": &"service_wheels", "reply": "Five clicks, Doc. All snug."})
 
-	entries.append({"id": "bench", "text": "Workbench   Trail board and digger", "key": "LOOK"})
 	var who: String = GameState.local_player_id
+	var bench_label: String = "Workbench   Rides and digger" if FirstWheels.owns(GameState.rides, who, BuiltWheels.TRAIL) else "Workbench   Trail board and digger"
+	entries.append({"id": "bench", "text": bench_label, "key": "LOOK"})
 	if not FirstWheels.owns(GameState.rides, who, FirstWheels.BOARD):
 		entries.append({"id": "deck", "text": "The wobbly deck", "key": "LOOK"})
 	if not FirstWheels.owns(GameState.rides, who, FirstWheels.SCOOTER):
@@ -424,10 +449,11 @@ func send(entry: Dictionary) -> String:
 	if entry.action == &"calibrate_ride":
 		if MinigameSettings.mode() == MinigameSettings.Mode.OFF or not calibrate.is_valid():
 			return RIDES_FINE
-		var round_result: Array = await calibrate.call()
+		var kind: String = entry.args[0]
+		var round_result: Array = await calibrate.call(kind)
 		if round_result.is_empty() or round_result[0] < 0:
 			return RIDES_FINE
-		var grade: int = GameState.built_rides[GameState.local_player_id][BuiltWheels.TRAIL][0]
+		var grade: int = GameState.built_rides[GameState.local_player_id][kind][0]
 		if BuiltWheels.GRADES.find(MinigameScore.grade_name(round_result[0])) <= grade:
 			entry.reply = "Kept the best one, Doc. No sense going backwards."
 		return await FarmCommands.request(&"calibrate_ride", entry.args + round_result)

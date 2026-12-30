@@ -224,7 +224,7 @@ func test_page_by_mouse_key_and_pad() -> String:
 		pad._pad(JOY_BUTTON_A)
 		if not GameState.built_rides.has(HOST) or not ui.message.has_focus():
 			return "Pad build failed or landed on another action."
-		ui.calibrate = func() -> Array: return [80, ""]
+		ui.calibrate = func(_kind: String) -> Array: return [80, ""]
 		for frame: int in 4:
 			await ui.get_tree().process_frame
 		var target: Button = ui.rows.find_children("*", "Button", true, false)[0]
@@ -236,7 +236,7 @@ func test_page_by_mouse_key_and_pad() -> String:
 			ui.get_viewport().push_input(click, true)
 		if GameState.built_rides[HOST][T][0] != 2 or "Fine" not in ui._shown[0].text or "Reference" not in ui._shown[0].text:
 			return "Mouse round or next grade missing."
-		ui.calibrate = func() -> Array: return [-1, ""]
+		ui.calibrate = func(_kind: String) -> Array: return [-1, ""]
 		if not stall._press(ui, "calibrate") or ui.hint != BramStallUI.RIDES_FINE:
 			return "A skip should be fine."
 		var mode: int = MinigameSettings.mode()
