@@ -5,7 +5,7 @@ extends SceneTree
 const OUT: String = "res://assets/ui/toolbar"
 const MODELS: Dictionary[String, String] = {
 	"probe": "soil_moisture_probe", "board": "skateboard",
-	"scooter": "kick_scooter", "electric": "electric_scooter", "trail": "trail_board",
+	"scooter": "kick_scooter", "electric": "electric_scooter", "trail": "trail_board", "atv": "atv",
 }
 const INK := Color("#363049")
 const CORAL := Color("#EF603C")
@@ -105,12 +105,14 @@ func _make(id: String) -> void:
 		"hands": _glove()
 		"survey": _compass()
 		"check", "stack": _blocks(id == "check")
-		"probe", "board", "scooter", "electric", "trail":
+		"probe", "board", "scooter", "electric", "trail", "atv":
 			var scene: PackedScene = load("res://assets/voxels_cute/%s.glb" % MODELS[id])
 			_toy.add_child(scene.instantiate())
 			_toy.rotation_degrees = Vector3(16, -118, 0)
 			if id in ["board", "trail"]:
 				_toy.rotation_degrees = Vector3(24, -122, 9)
+			elif id == "atv":
+				_toy.rotation_degrees = Vector3(-24, -139, 0)
 			elif id == "electric":
 				# A raised bolt above the battery stays legible even without the purple paint.
 				_toy.rotation_degrees = Vector3(13, -132, 0)
@@ -159,7 +161,7 @@ func _render() -> void:
 	sun.rotation_degrees = Vector3(-41, -36, 0)
 	sun.light_energy = 1.42
 	view.add_child(sun)
-	var ids: Array[String] = ["hands", "probe", "check", "stack", "survey", "board", "scooter", "electric", "trail"]
+	var ids: Array[String] = ["hands", "probe", "check", "stack", "survey", "board", "scooter", "electric", "trail", "atv"]
 	ids.append_array(root.get_node("GameState").call("crop_ids"))
 	var sheet := Image.create_empty(880, 720, false, Image.FORMAT_RGBA8)
 	sheet.fill(Color("#EAE0CC"))
