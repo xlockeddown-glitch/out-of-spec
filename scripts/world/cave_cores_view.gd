@@ -65,7 +65,7 @@ func _pose(who: String, area: String, id: String, phase: String, mode: int) -> v
 			near = gap
 			at = stone.global_position
 	model.marble_turn = {} if phase == "" else {"phase": phase, "mode": mode, "start": Time.get_ticks_msec(),
-		"find": {"core": 0, "at": at}}
+		"find": {"marble": 0, "at": at}} # the marbles' kneel, facing the stone
 
 
 func _clear() -> void:

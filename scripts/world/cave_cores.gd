@@ -46,7 +46,7 @@ static func place(farm: Node, slot: int, day: int) -> Vector2i:
 ## A core rests against a wall, out of the walking line.
 static func center(cell: Vector2i) -> Vector3:
 	var area := WalkArea.get_area(AREA)
-	for way: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+	for way: Vector2i in [Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP, Vector2i.RIGHT]: # front walls first: clear of the pool's label
 		if area.char_at(cell + way) == WalkArea.WALL:
 			return area.cell_to_world(cell) + Vector3(way.x, 0, way.y) * WALL_STEP_M
 	return area.cell_to_world(cell)

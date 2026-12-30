@@ -846,6 +846,11 @@ func nearest_target() -> Dictionary:
 			var cave_job := CaveJobs.prompt_target(cave_jobs)
 			if not cave_job.is_empty():
 				return cave_job
+		# A cave job beside an animal takes the key when it is the nearer of the two.
+		if not meeting.is_empty() and not cave_jobs.is_empty():
+			var job := CaveJobs.prompt_target(cave_jobs)
+			if not job.is_empty() and _dist(job.at) < _dist(cave_meeting.position):
+				return job
 		if nearby_pool == "" or not meeting.is_empty():
 			return meeting
 		best = nearby_pool
