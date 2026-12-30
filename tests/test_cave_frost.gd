@@ -235,6 +235,7 @@ func _hint_at(scene: WalkAreaScene, at: Vector3, with_jobs: bool) -> String:
 
 
 func _boundary(scene: WalkAreaScene, kind: String) -> String:
+	var rival: String = {"hole": Fishing.NEED_POLE, "node": "Mine ", "rabbits": "Rabbits in the frost"}[kind]
 	var view: CaveFrostView = scene.cave_jobs[0]
 	var spots: Array[Vector3] = []
 	match kind:
@@ -259,6 +260,8 @@ func _boundary(scene: WalkAreaScene, kind: String) -> String:
 			if other == "" or other != _hint_at(scene, spot, false) or other != _hint_at(scene, spot.lerp(piece.position, 0.55), false) \
 					or "cave frost" not in frost or "cave frost" in other:
 				continue
+			if rival not in other:
+				return "Expected the %s beside the strip, got: %s" % [kind, other]
 			var near := _hint_at(scene, spot.lerp(piece.position, 0.45), true)
 			var far := _hint_at(scene, spot.lerp(piece.position, 0.55), true)
 			return "done" if near == other and far == frost else "The farther one took the key: %s then %s" % [near, far]

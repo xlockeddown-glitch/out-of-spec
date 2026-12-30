@@ -34,7 +34,8 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 	var args := [0, day, Mode.STANDARD, -31]
 	for action: StringName in [&"cave_frost_start", &"cave_frost_finish", &"cave_frost_cancel"]:
 		var answer: Variant = _ask(guest, action, [])
-		if answer.get("ok", true) if answer is Dictionary else answer == "":
+		var said: Variant = answer.reason if answer is Dictionary and not answer.ok else answer
+		if (action == &"cave_frost_cancel") != (answer is String) or not said is String or said != "That request was rejected.":
 			return "Did not refuse an empty request: %s %s" % [action, answer]
 	_stand(farm, who, at + Vector3.RIGHT * 6.0)
 	if not _refused(_ask(guest, &"cave_frost_start", args), CaveFrost.AWAY):
