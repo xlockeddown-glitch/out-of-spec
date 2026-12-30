@@ -302,6 +302,8 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 	if xp != DataManager.get_record(&"skills", "core_" + row.rarity, "xp_sources").xp:
 		return "Wrong payout."
 	farm.walkers_node.out.erase(who)
+	if farm._core_answers[who].get("xp") != xp:
+		return "The receipt did not carry the paid XP."
 	if _ask(guest, &"core_finish", args) != farm._core_answers[who] or farm.skill_xp("earthworks", who) != xp:
 		return "Lost receipt after leaving the scene."
 	if not farm.core_finish(host.ticket, 0).ok or farm.skill_xp("earthworks", ME) != xp:
@@ -556,5 +558,19 @@ func _replies(root: Window) -> String:
 	input._press(live._join, "key")
 	GameState.core_halves = {"day": GameClock.get_day_index(), "done": {ME: [0]}}
 	live._process(0.1)
+	var joined: bool = live._won and host.sent.count(sent) == 3
 	live.close()
-	return "" if lost and refused and live._won and host.sent.count(sent) == 3 else "Lost reply, refusal or sync changed the work."
+	if "XP" in live._hint.text:
+		return "A recovered join guessed the XP: " + live._hint.text
+	GameState.core_halves = {}
+	host.replies = [{"ok": true, "ticket": 77, "xp": 13}]
+	var paid := await _page(root, 0)
+	paid._process(3)
+	for step: int in paid._row.starts[0]:
+		input._press(paid._up, "key")
+	input._press(paid._join, "mouse")
+	paid._process(0.6)
+	paid.close()
+	if "+13 Earthworks XP" not in paid._hint.text:
+		return "The host's amount was not shown: " + paid._hint.text
+	return "" if lost and refused and joined else "Lost reply, refusal or sync changed the work."

@@ -11,6 +11,11 @@ const NO_SCREEN_YET: Array[StringName] = [
 ]
 ## Sent by the side quests' reading card, which gets the action from its quest (slice 600).
 const THROUGH_THE_CARD: Array[StringName] = [&"side_step", &"side_read", &"side_answer", &"side_choose"]
+## The farm game screens that also send a cave job's actions, taken from the job's CaveJobs entry through its site.
+const CAVE_JOB_SCREENS: Dictionary[String, String] = {
+	"cave_cores": "res://scripts/ui/core_halves_ui.gd",
+	"cave_frost": "res://scripts/ui/frost_zippers_ui.gd",
+}
 ## Not actions, and not for a screen to call either.
 const RAW: Array[StringName] = [&"add_rover_usage", &"calibrate", &"park_rover", &"set_rover_uplink"]
 
@@ -392,7 +397,7 @@ func test_screens_do_not_change_the_farm_directly() -> String:
 	for action: StringName in CommandsScript.ACTIONS:
 		if action in [&"pour_fuel", &"stow_fuel_can", &"take_fuel_can"]:
 			continue # Sent through GameState.fuel_can_plan; checked below.
-		elif action in THROUGH_THE_CARD:
+		elif action in THROUGH_THE_CARD or CaveJobs.is_action(action):
 			continue # Checked below too.
 		elif not asked.has(action) and not action in NO_SCREEN_YET:
 			problems.append("No screen asks for %s" % action)
@@ -410,6 +415,17 @@ func test_screens_do_not_change_the_farm_directly() -> String:
 	for action: StringName in THROUGH_THE_CARD:
 		if not "&\"%s\"" % action in card or not action in CommandsScript.ACTIONS:
 			problems.append("The side card must know the action %s" % action)
+	var panel: String = FileAccess.get_file_as_string("res://scripts/ui/gather_panel.gd") # sends every cancel
+	for entry: Dictionary in CaveJobs.entries().values():
+		var screen: String = FileAccess.get_file_as_string(CAVE_JOB_SCREENS.get(entry.book, ""))
+		var site: Dictionary = CaveJobView.site_of(entry, Vector2i.ZERO, Vector3.ZERO, {})
+		for kind: String in ["start", "finish", "cancel"]:
+			if not "_site.get(\"%s\", &\"" % kind in screen:
+				problems.append("The screen for %s must take its %s action from the site" % [entry.book, kind])
+			if site[kind] != entry[kind] or not entry[kind] in CommandsScript.ACTIONS:
+				problems.append("The site for %s must give the action %s" % [entry.book, entry[kind]])
+		if not "FarmCommands.request(action," in screen or not "extends GatherPanel" in screen or not "FarmCommands.request(_cancel," in panel:
+			problems.append("The screen for %s must send its actions through FarmCommands.request" % entry.book)
 	for scene: String in ["res://scripts/main_farm.gd", "res://scripts/basalt_tunnels.gd"]:
 		if not "FarmCommands.request(plan[\"action\"], plan[\"args\"])" in FileAccess.get_file_as_string(scene):
 			problems.append("%s must send the fuel-can plan through FarmCommands.request" % scene)

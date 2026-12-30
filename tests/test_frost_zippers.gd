@@ -653,7 +653,7 @@ func _replies(root: Window, host: Dictionary, blocked: bool) -> String:
 						page.close()
 						return "Could not sync a lost lift."
 					page._process(0.1)
-				var words := "One long ribbon!  +8 Scavenging XP" if why == "sync" else FrostPeel.LATER
+				var words := "One long ribbon!" if why == "sync" else FrostPeel.LATER
 				if page._pending or page._lost or page._lift.visible or not page._back.has_focus() or page._hint.text != words:
 					page.close()
 					return "Wrong final state after " + why

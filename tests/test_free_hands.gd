@@ -172,7 +172,8 @@ func test_knock_ui_refusal_title() -> String:
 	tree.root.add_child(ui)
 	ui.start(0, GameClock.get_day_index())
 	var title_text: String = ui._title.text
-	ui.queue_free()
+	# Free it now: a page left in the tree hides the prompts in the next test file.
+	ui.free()
 	if title_text != "Knock-knock stone":
 		return "Expected Knock-knock stone title, got: %s" % title_text
 	return ""
