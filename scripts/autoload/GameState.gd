@@ -13731,6 +13731,8 @@ func _ride_bench_problem(kind: String, who: String, owned: bool, tool: bool = fa
 	# A finished build stays usable even if forgetting a guest lowers the counts.
 	if owned:
 		return ""
+	if not tool and not BuiltWheels.unlocked(self, who, kind):
+		return "Build the %s first, Doc." % BuiltWheels.RIDES[BuiltWheels.RIDES[kind].needs].name.to_lower()
 	var have: Dictionary = BuiltWheels.progress(self, who, kind)
 	if BuiltWheels.earned(have, kind) < BuiltWheels.plan(kind).parts.size():
 		return "Still short a part, Doc."

@@ -1,4 +1,14 @@
 {
+  "atv": {
+    "root": "atv",
+    "parts": ["body", "emit_headlight", "stem", "wheel_0", "wheel_1", "wheel_2", "wheel_3"],
+    "min": [-5.22144, 0.0, -7.56],
+    "max": [5.22144, 9.46, 7.61],
+    "sha256": null,
+    "glowing_materials": ["emit_FFF4B8"],
+    "unit": 0.1,
+    "triangle_budget": 30000
+  },
   "aud1t": {
     "root": "aud1t",
     "parts": [
