@@ -14,6 +14,10 @@ var _pending: int = -1
 var _up: bool = false
 var _drop: float = 0.0
 var _check: float = 0.0
+var _sounds := UmbraSounds.new()
+## The marks and the match when last looked at: empty on a page just opened.
+var _heard: Array = []
+var _heard_match: bool = false
 
 
 static func open_for(from: Node, post: int) -> bool:
@@ -40,6 +44,7 @@ func _harmless() -> Button:
 
 func _build(column: VBoxContainer) -> void:
 	GameState.farm_loaded.connect(close)
+	add_child(_sounds)
 	_hold_until = Time.get_ticks_msec() + HOLD_MS
 	var head: HBoxContainer = _row(column)
 	_button(head, "post", UmbraStone.word(_post, "place"), func() -> void: pass).flat = true
@@ -107,6 +112,7 @@ func _refresh() -> void:
 		close()
 		return
 	var state: Dictionary = GameState.umbra_state
+	_hear(state)
 	var days: float = GameClock.elapsed_days
 	_next = UmbraMeters._nearest(days)
 	while _next <= UmbraCase.MAX_K and (not UmbraSky.pass_of(_next) or UmbraPass._seconds_from(_next, days) > UmbraCase.MAX_PRESS_S):
@@ -133,6 +139,19 @@ func _refresh() -> void:
 	if _post == UmbraSky.CAMP:
 		_notes.text = _differences() if state.matched else UmbraQuests.line("invite")
 		_dials.queue_redraw()
+
+
+## A friend's press and drop arrive with the state, so everyone on this page hears them.
+func _hear(state: Dictionary) -> void:
+	if not _heard.is_empty():
+		for i: int in state.now.size():
+			if state.now[i] != UmbraCase.EMPTY and state.now[i] != _heard[i]:
+				_sounds.ask(StringName("now_%d" % (i >> 1)))
+		if _post == UmbraSky.CAMP and state.matched and not _heard_match:  # only this page draws the drop
+			_sounds.ask(&"poncho")
+			_drop = UmbraCase.num("line_test/drop_s")
+	_heard = state.now.duplicate()
+	_heard_match = state.matched
 
 
 func _date(k: int) -> String:

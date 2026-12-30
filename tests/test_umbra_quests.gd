@@ -551,7 +551,7 @@ func test_line_gate_and_all_five_strips() -> String:
 		_meters._stand(w, who, UmbraMeters.rack_at())
 		if not farm.umbra_match().ok or not farm.umbra_match().ok or not farm.umbra_set(0, true).ok:
 			return "Could not repeat the poncho test and put A out."
-		if farm.umbra_match().line != "One of them's in a field, dear.":
+		if farm.umbra_match().line != "One of the meters is still out in a field, dear.":
 			return "Matched with A out."
 		var area: String = UmbraStone.id_of(1)
 		var pos: Vector3 = WalkArea.get_area(area).cell_to_world(UmbraStone.SHELF)

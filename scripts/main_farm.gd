@@ -731,6 +731,8 @@ func _ready() -> void:
 	_lots.animals = _animals
 	$WorldView/WorldViewport/World.add_child(_animals)
 	$WorldView/WorldViewport/World.add_child(FarmSounds.build(_rover))
+	_umbra_camp.add_child(UmbraSounds.at_camp(_umbra_camp,
+		func() -> Vector3: return FarmSounds.ear_of(_umbra_camp, _rover)))
 	$WorldView/WorldViewport/World.add_child(PuckerSounds.build(_rover))
 	_npc_view = NpcView.make(NpcRounds.FARM)
 	$WorldView/WorldViewport/World.add_child(_npc_view)

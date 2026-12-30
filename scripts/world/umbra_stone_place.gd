@@ -190,6 +190,8 @@ func build(scene: WalkAreaScene) -> void:
 	_build_shelf()
 	_build_card()
 	_build_light()
+	add_child(UmbraSounds.at_stone(self, _cell(UmbraStone.SHELF),
+		func() -> Vector3: return _scene.walker.global_position if _scene.walker != null else Vector3.INF))
 	GameState.umbra_changed.connect(_refresh)
 	_refresh()
 
