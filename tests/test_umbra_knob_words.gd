@@ -176,6 +176,15 @@ const NUMBER_WORDS: String = ("zero|one|two|three|four|five|six|seven|eight|nine
 		+ "|ninth|tenth|eleventh|double|doubles|pair")
 ## Every number a line names, in digits or words. A new or changed one has to be looked at here.
 const NUMBERS: Dictionary[String, String] = {
+	"umbra/dark/lines/1/Desmond": "eleven",
+	"umbra/dark/lines/4/Hester": "nineteen",
+	"umbra/dark/lines/11/Hester": "both once",
+	"umbra/dark/lines/17/Hester": "sixteen",
+	"umbra/dark/lines/26/Hester": "one",
+	"umbra/dark/lines/27/Wick": "one",
+	"umbra/dark/lines/28/Hester": "thirty two one",
+	"umbra/dark/lines/29/Hester": "one",
+	"umbra/dark/lines/30/Desmond": "seven thirty nine",
 	"umbra/widest/tickets": "three",
 	"umbra/widest/trip": "three",
 	"umbra/widest/align": "both",

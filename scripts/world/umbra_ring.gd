@@ -90,6 +90,7 @@ var sun := DirectionalLight3D.new()
 var sky := WorldEnvironment.new()
 var counter := Label.new()
 var stars: MeshInstance3D
+var bead: MeshInstance3D
 var disk: MeshInstance3D
 var ring: MeshInstance3D
 var suppressed: bool = false
@@ -119,6 +120,10 @@ func setup(scene: WalkAreaScene) -> void:
 	scene.camera.add_child(self)
 	# An orthographic scale of five degrees per meter keeps the disk round at any width.
 	var radius := num("disk_deg") * 0.1
+	bead = _circle("SunDisk", 0.0, 0.46, """shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled;
+void fragment() { ALBEDO = vec3(1.0, 0.91, 0.62); }""")
+	bead.position.z = -90
 	disk = _circle("Mars", 0.0, radius, PLANET)
 	ring = _circle("Annulus", 1.0, radius, LIMB)
 	var mat := ring.material_override as ShaderMaterial
@@ -177,6 +182,14 @@ func seek() -> void:
 	elif light.dark:
 		# Ease the last bead into daylight without moving the clock boundaries.
 		day = 1.0 - smoothstep(0.0, 0.85 if reduced else 0.65, duration - seconds)
+	# The Sun travels behind the opaque globe. Its last edge slips out of sight at phase zero.
+	bead.visible = light.active and not light.dark
+	if bead.visible:
+		var side := 1.0 if phase >= 1.0 else -1.0
+		var away: float = -light.before_s - duration if side > 0 else light.before_s
+		bead.position.x = side * (disk.scale.x - bead.scale.x + 0.092 * minf(away, 35.0))
+		if side < 0:
+			day *= lerpf(0.48, 1.0, smoothstep(0.0, 10.0, away))
 	sun.light_energy = 1.1 * day
 	sun.light_color = Color("#db8260").lerp(CuteLook.SUN, day)
 	sky.environment.ambient_light_energy = lerpf(0.24, 0.74, day)
@@ -187,6 +200,6 @@ func seek() -> void:
 	(stars.material_override as StandardMaterial3D).albedo_color = Color("#c8d8fa") * power
 	(disk.material_override as ShaderMaterial).set_shader_parameter(&"day", day)
 	var mat := ring.material_override as ShaderMaterial
-	mat.set_shader_parameter(&"power", power)
+	mat.set_shader_parameter(&"power", power * smoothstep(0.8, 2.3, seconds))
 	mat.set_shader_parameter(&"blue", Vector2.from_angle(lerpf(PI, 0, phase)))
 	mat.set_shader_parameter(&"gather", 0.0 if reduced else smoothstep(0.93, 1, phase))
