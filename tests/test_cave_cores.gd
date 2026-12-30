@@ -2,6 +2,7 @@ extends RefCounted
 ## Focused tests for CaveCores placement, solo flow, save/load, and CaveJobs seam.
 
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
+const World := preload("res://tests/test_claim_world.gd")
 const Mode := MinigameSettings.Mode
 
 
@@ -132,7 +133,7 @@ func test_solo_full_job_and_farm_book_untouched() -> String:
 		return "Solo cave core start failed: %s" % started
 	var turn: Dictionary = gs._cave_core_turns[gs.local_player_id]
 	turn.from = Time.get_ticks_msec() - 1
-	var row := CoreRoll.deal(gs.world_seed, day, 0, started.level, Mode.STANDARD)
+	var row := CoreRoll.deal(gs.world_seed, day, 0, started.level, Mode.STANDARD, CaveCores.DEAL)
 	var picks := _solve_picks(row)
 	var wrong := gs.cave_core_finish(started.ticket, picks + 1, gs.local_player_id)
 	if wrong.ok:
@@ -235,4 +236,135 @@ func test_save_reload_old_save_bad_values_and_reset() -> String:
 	GameClock.elapsed_days = old_day
 	gs.free()
 	loaded.free()
+	return " ".join(problems)
+
+
+func test_mine_cores_do_not_tell_on_the_farm_core() -> String:
+	var same := 0
+	for day: int in range(1, 41):
+		for slot: int in CaveCores.COUNT:
+			var farm := CoreRoll.deal(4242, day, slot, 1, Mode.STANDARD)
+			if farm == CoreRoll.deal(4242, day, slot, 1, Mode.STANDARD, CaveCores.DEAL):
+				same += 1
+	return "" if same < 30 else "%d of 120 mine cores dealt like the farm's." % same
+
+
+func test_nearer_of_marbles_and_core_takes_the_key() -> String:
+	return _in_the_mine(_nearer)
+
+
+func test_friend_kneels_toward_their_core() -> String:
+	return _in_the_mine(_kneels)
+
+
+## Runs `check` on fresh mine scenes with the lever door open, seed by seed, until it says "done".
+func _in_the_mine(check: Callable) -> String:
+	var world := World.new()
+	var saved := world._saved()
+	var old := [WalkAreaScene.area_id, WalkAreaScene.arrive_cell, CoopWalkers.cave_job_poses.duplicate(true)]
+	GameState.local_player_id = GameState.HOST_PLAYER_ID
+	GameState.marble_days = {}
+	GameState.cave_cores = {}
+	GameState.animals_met = {}
+	WalkAreaScene.area_id = CaveCores.AREA
+	var result := "No seed set up the case."
+	for seed_value: int in range(1, 200):
+		GameState.set_world_seed(seed_value)
+		GameState.walk_areas[CaveCores.AREA] = {}
+		var state := GameState.walk_area_state(CaveCores.AREA)
+		state.levers.append("l0")
+		GameState.save_walk_area(CaveCores.AREA, state)
+		var scene := (load(WalkAreaScene.SCENE_PATH) as PackedScene).instantiate() as WalkAreaScene
+		GameState.get_tree().root.add_child(scene)
+		var got: String = check.call(scene)
+		scene.free()
+		if got != "":
+			result = "" if got == "done" else got
+			break
+	WalkAreaScene.area_id = old[0]
+	WalkAreaScene.arrive_cell = old[1]
+	CoopWalkers.cave_job_poses.assign(old[2])
+	world._put_back(saved)
+	return result
+
+
+func _nearer(scene: WalkAreaScene) -> String:
+	var view: CaveCoresView = scene.cave_jobs[0]
+	var marbles := scene.marbles
+	for stone: MeshInstance3D in view._pieces:
+		if not stone.visible:
+			continue
+		var hints: PackedStringArray = []
+		for share: float in [0.2, 0.8]: # near the marbles, then near the core
+			scene.walker.global_position = marbles.position.lerp(Vector3(stone.position.x, marbles.position.y, stone.position.z), share)
+			if marbles.target().is_empty() or view.target().is_empty() or scene._dist(view.target().at) > WalkArea.REACH_M:
+				break
+			hints.append(str(scene.nearest_target().get("hint", "")))
+		if hints.size() < 2:
+			continue
+		if "marbles" not in hints[0] or "drill core" not in hints[1]:
+			return "The farther one took the key: %s" % [hints]
+		return "done"
+	return ""
+
+
+func _kneels(scene: WalkAreaScene) -> String:
+	var view: CaveCoresView = scene.cave_jobs[0]
+	var stones: Array = view._pieces.filter(func(s: MeshInstance3D) -> bool: return s.visible)
+	stones.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.position.length() > b.position.length())
+	var stone: MeshInstance3D = stones[0] # the farthest from where a new walker is made
+	CoopWalkers.cave_job_poses["player_2"] = {"area": CaveCores.AREA, "id": CaveCores.ID, "phase": CaveCores.POSE, "mode": Mode.STANDARD}
+	scene._show_friend("player_2", [stone.position.x, 0.0, stone.position.z + 0.3, 0.0, 0.0], 0.0)
+	var at: Variant = (scene.friends["player_2"] as WalkerModel).marble_turn.get("find", {}).get("at")
+	return "done" if at == stone.global_position else "The friend knelt toward %s, not their core at %s." % [at, stone.global_position]
+
+
+## The host's final refusals end the mine core screen; others can be asked again.
+func test_screen_stops_on_final_refusals() -> String:
+	var root := GameState.get_tree().root
+	var old := [FarmCommands.guest, FarmCommands.remote, MinigameSettings.mode(), GameSettings.sound_volume()]
+	var day := GameClock.get_day_index()
+	var cell := CaveCores.place(GameState, 0, day)
+	var host := {"start": "", "finish": "", "sent": []}
+	var was_in := CoopWalkers.in_area.duplicate(true)
+	var spot := CaveCores.center(cell)
+	CoopWalkers.in_area[GameState.local_player_id] = {"area": CaveCores.AREA, "pose": [spot.x, 0.0, spot.z, 0.0, 0.0]}
+	FarmCommands.guest = true
+	MinigameSettings.set_mode(Mode.OFF)
+	GameSettings.set_sound_volume(0)
+	FarmCommands.remote = func(action: StringName, _args: Array) -> Variant:
+		host.sent.append(action)
+		if action == &"cave_core_start":
+			return {"ok": false, "reason": host.start} if host.start != "" else {"ok": true, "ticket": 5, "mode": Mode.OFF, "level": 1}
+		return {"ok": false, "reason": host.finish} if action == &"cave_core_finish" else ""
+	var problems: PackedStringArray = []
+	for case: Array in [["start", CaveCores.OVER], ["start", CaveCores.TAKEN], ["start", CaveCores.MOVED],
+			["finish", CaveCores.OVER], ["finish", CaveCores.TAKEN], ["finish", CaveCores.MOVED], ["start", CaveCores.BUSY]]:
+		host.start = case[1] if case[0] == "start" else ""
+		host.finish = case[1] if case[0] == "finish" else ""
+		host.sent.clear()
+		var page := CoreHalvesUI.new()
+		root.add_child(page)
+		page.set_process(false)
+		page.start(0, day, CaveCoresView.site(cell, CaveCores.center(cell)))
+		for frame: int in 3:
+			await root.get_tree().process_frame
+		if case[0] == "finish":
+			if page._row != CoreRoll.deal(GameState.world_seed, day, 0, 1, Mode.OFF, CaveCores.DEAL):
+				problems.append("The screen dealt another core than the host.")
+			page._process(0.1)
+			page._press()
+			page._process(0.6)
+			for frame: int in 3:
+				await root.get_tree().process_frame
+		var again: bool = case[1] == CaveCores.BUSY
+		if page._hint.text != case[1] or page._retry != again or page._join.visible != again \
+				or not host.sent.has(StringName("cave_core_" + case[0])):
+			problems.append("%s %s: %s" % [case[0], case[1], page._hint.text])
+		page.close()
+	FarmCommands.guest = old[0]
+	FarmCommands.remote = old[1]
+	MinigameSettings.set_mode(old[2])
+	GameSettings.set_sound_volume(old[3])
+	CoopWalkers.in_area = was_in
 	return " ".join(problems)

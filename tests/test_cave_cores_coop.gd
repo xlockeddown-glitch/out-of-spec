@@ -46,8 +46,10 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 		return "Played in the wrong area."
 	# A request with nothing in it is refused, not read.
 	for action: StringName in [&"cave_core_start", &"cave_core_finish", &"cave_core_cancel"]:
-		if _ask(guest, action, []) is Dictionary and _ask(guest, action, []).get("ok", false):
-			return "Accepted an empty request."
+		var answer: Variant = _ask(guest, action, [])
+		var refused: bool = not answer.get("ok", true) if answer is Dictionary else answer != "" and not answer.begins_with("No answer")
+		if not refused or farm.holding_turn(who):
+			return "Did not refuse an empty request: %s %s" % [action, answer]
 	# Both players stand at the same core: only one may hold it at a time.
 	for id: String in [ME, who]:
 		_stand(farm, id, at)
@@ -70,7 +72,7 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 	if not walkers.cave_job_poses.has(who):
 		return "Late joiner lost cave core pose before first walk."
 	# Host validates alignment and timing.
-	var row := CoreRoll.deal(farm.world_seed, day, 0, guest_turn.level, guest_turn.mode)
+	var row := CoreRoll.deal(farm.world_seed, day, 0, guest_turn.level, guest_turn.mode, CaveCores.DEAL)
 	var finish := [guest_turn.ticket, _solve_picks(row)]
 	var held: Dictionary = farm._cave_core_turns[who]
 	held.from = Time.get_ticks_msec() + 5000
@@ -149,3 +151,56 @@ func _interruptions(farm: GameStateScript, _guest_end: Node) -> String:
 		if farm.cave_core_finish(start.ticket, 0, ME).ok or farm.skill_xp("earthworks", ME) > 0 or farm.holding_turn(ME):
 			return "Kept or paid turn after " + why
 	return ""
+
+
+func test_shut_door_keeps_a_deep_core() -> String:
+	return _play(_behind_the_door)
+
+
+func _behind_the_door(farm: GameStateScript, guest: Node) -> String:
+	var who: String = guest.commands.state.local_player_id
+	var old_day := GameClock.elapsed_days
+	var state := farm.walk_area_state(MINE)
+	state.levers.append("l0")
+	farm.save_walk_area(MINE, state)
+	var cell := CaveCores.NONE
+	for i: int in 60:
+		cell = CaveCores.place(farm, 2, GameClock.get_day_index())
+		if cell in CaveCores.DEEP:
+			break
+		GameClock.elapsed_days += 1.0
+	var day := GameClock.get_day_index()
+	state.levers.erase("l0")
+	farm.save_walk_area(MINE, state)
+	var problem := "No deep core in 60 days."
+	if cell in CaveCores.DEEP:
+		_stand(farm, who, CaveCores.center(cell))
+		var shut: Variant = _ask(guest, &"cave_core_start", [2, day, Mode.OFF, -51])
+		state.levers.append("l0")
+		farm.save_walk_area(MINE, state)
+		var open: Variant = _ask(guest, &"cave_core_start", [2, day, Mode.OFF, -52])
+		problem = "" if not shut.ok and shut.reason == CaveCores.MOVED and open.ok else "Door: shut %s, open %s" % [shut, open]
+	GameClock.elapsed_days = old_day
+	return problem
+
+
+func test_guest_disconnects_mid_turn() -> String:
+	return _play(_drops_out)
+
+
+func _drops_out(farm: GameStateScript, guest: Node) -> String:
+	var who: String = guest.commands.state.local_player_id
+	var day := GameClock.get_day_index()
+	var at := CaveCores.center(CaveCores.place(farm, 0, day))
+	_stand(farm, who, at)
+	var start: Variant = _ask(guest, &"cave_core_start", [0, day, Mode.STANDARD, -61])
+	if not start.ok or not farm.holding_turn(who):
+		return "Guest could not start: %s" % start
+	guest.leave()
+	if not _both(func() -> bool: return who not in _host_end.players):
+		return "Guest did not leave."
+	if farm.holding_turn(who) or farm._walkers().cave_job_poses.has(who):
+		return "Leaving kept the turn or the pose."
+	_stand(farm, ME, at)
+	var mine := farm.cave_core_start(0, day, Mode.OFF, ME, -62)
+	return "" if mine.ok and farm.skill_xp("earthworks", who) == 0 else "The core stayed held: %s" % mine
