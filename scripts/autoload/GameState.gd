@@ -181,6 +181,7 @@ signal house_changed
 signal marble_days_changed
 signal cave_cores_changed
 signal cave_frost_changed
+signal cave_sieve_changed
 signal walk_areas_changed(area_id: String)  # an on-foot area's saved state changed (host: written; guest: shown)
 ## A boulder was hit or broken.
 signal boulders_changed
@@ -696,6 +697,9 @@ var _cave_core_answers: Dictionary[String, Dictionary] = {}
 var cave_frost: Dictionary = {}
 var _cave_frost_turns: Dictionary[String, Dictionary] = {}
 var _cave_frost_answers: Dictionary[String, Dictionary] = {}
+var cave_sieve: Dictionary = {}
+var _cave_sieve_turns: Dictionary[String, Dictionary] = {}
+var _cave_sieve_answers: Dictionary[String, Dictionary] = {}
 var frost_zippers: Dictionary = {}
 var _frost_turns: Dictionary[String, Dictionary] = {}
 var _frost_answers: Dictionary[String, Dictionary] = {}
@@ -2476,7 +2480,7 @@ const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "s
 	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "suit_rows", "suits_mended", "forage_taken", "survey_rows", "survey_total", "shopping_lists", "animals_met", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "showpieces", "parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "rover_grades", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving",
 	"show_tarantulas", "stray_cases",
 	"vent_spider_lost_day", "pack_wrapped",
-	"letters", "marble_days", "cave_cores", "cave_frost",
+	"letters", "marble_days", "cave_cores", "cave_frost", "cave_sieve",
 	"snow_play", "knock_stones", "mug_trays", "egg_runs", "core_halves", "frost_zippers", "asterisk_says", "lins_display", "grit_sieve", "say_again_chet", "rabbit_crossings", "tortoise_days", "dew_trays", "pollen_puffs", "bot_baths", "wash_lines", "wobble_stacks", "puff_boats", "old_shapes", "crockery", "station_gifts", "dome_on_foot"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
@@ -2494,6 +2498,7 @@ const NOT_SAVED: Array[String] = [
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
 	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "pucker_refuge", "elevator_stage", "elevator_ride", "elevator_book", "elevator_second", "elevator_five", "elevator_told", "elevator_swap", "elevator_vigil", "elevator_left", "elevator_why", "elevator_plate_top", "elevator_tea", "umbra_stage", "umbra_flag", "umbra_side", "burrow_end_stage", "maybe_yard_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"_marble_turns", "_marble_answers", "_cave_core_turns", "_cave_core_answers", "_cave_frost_turns", "_cave_frost_answers",
+	"_cave_sieve_turns", "_cave_sieve_answers",
 	"walk_heaters", "_foraging", "_taming", "_pet_bag", "_mining", "_miners", "_pole_steps", "_cooking", "_chefs", "_fish_bites", "_fish_last_bite", "_angling", "_idea_choice", "_map_choice", "_tank_refused", "_coffee_tickets", "_coffee_shifts", "_last_shift", "_phone_shown", "_phone_shown_ahead", "_phone_times", "_phone_unread", "phone_replay_unread", "phone_replay_times", "phone_unread_log", "phone_unread_letter", "_phone_delivery_serial",
 	"_snow_turns", "_knocking", "_knock_answers", "_mug_turns", "_mug_answers", "_egg_turns", "_egg_answers", "_grit_turns", "_grit_answers", "_display_turns", "_display_answers", "_asterisk_turns", "_asterisk_answers", "_core_turns", "_core_answers", "_frost_turns", "_frost_answers", "_radio_turns", "_radio_answers", "_rabbit_turns", "_rabbit_answers", "_tortoise_turns", "_tortoise_answers", "_dew_turns", "_dew_answers", "_pollen_turns", "_pollen_answers", "_bath_turns", "_bath_answers", "_wash_turns", "_wash_answers", "_stack_turns", "_stack_answers", "_puff_turns", "_puff_answers", "_brushing", "tray_site", "_pit_known", "_pit_at", "_pad_problems", "_last_well_pad", "_fuel_dips", "_lost_robot_work", "_cards_running", "_growing_this_step", "_sync_log_marks",
 	"hygro_stage", "line_stage", "somewhere_stage",
@@ -16456,6 +16461,18 @@ func cave_frost_finish(ticket: int, picks: int, player_id: String = "") -> Dicti
 	return CaveJobs.finish(self, "cave_frost", _player(player_id), ticket, picks)
 
 
+func cave_sieve_start(slot: int, day: int, mode: int, player_id: String = "", page: int = 0) -> Dictionary:
+	return CaveJobs.start(self, "cave_sieve", _player(player_id), slot, day, mode, page)
+
+
+func cave_sieve_cancel(ticket: int, player_id: String = "") -> String:
+	return CaveJobs.cancel(self, "cave_sieve", _player(player_id), ticket)
+
+
+func cave_sieve_finish(ticket: int, picks: int, player_id: String = "") -> Dictionary:
+	return CaveJobs.finish(self, "cave_sieve", _player(player_id), ticket, picks)
+
+
 func mine_start(area_id: String, node_id: String, mode: int, player_id: String = "") -> Dictionary:
 	if holding_turn(_player(player_id)):
 		return {"ok": false, "reason": "Free your hands first."}
@@ -22139,8 +22156,8 @@ func _prune_stacks() -> void:
 				or not _at_stack(who, turn.slot, turn.at):
 			wobble_cancel(turn.ticket, who)
 
-func _stack_hands_busy(who: String) -> bool:
-	return _walkers().hands_busy(who) or who in _brushing or who in _snow_turns or who in _fish_bites or is_camping(who) \
+func _stack_hands_busy(who: String, allow_held_turn: bool = false) -> bool:
+	return _walkers().hands_busy(who, allow_held_turn) or who in _brushing or who in _snow_turns or who in _fish_bites or is_camping(who) \
 		or (who in _pole_steps and Time.get_ticks_msec() - int(_pole_steps[who].t) <= Fishing.STEP_LIMIT_MS)
 
 func _stack_deadline(now: int) -> int:
@@ -23198,7 +23215,7 @@ func grit_finish(ticket: int, picks: int, player_id: String = "") -> Dictionary:
 		return {"ok": false, "reason": "Check the pieces in your sieve."}
 	if Time.get_ticks_msec() < turn.from:
 		return {"ok": false, "reason": "Let the grit settle first."}
-	var good := "crystal_ore" if turn.rarity in ["rare", "legendary"] else "stone"
+	var good := SieveRound.find(turn.rarity)
 	var problem := TradeRules.room_problem(self, good, 1)
 	if problem != "":
 		return {"ok": false, "reason": problem}

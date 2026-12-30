@@ -4,6 +4,7 @@ extends RefCounted
 ## `job` is the job's CaveJobs entry. Its script holds the places, the words and the deal.
 
 const OVER := "That turn is over."
+const HANDS := "Free your hands first."
 const HEATER := "Your hands are full. Take the heater to the frozen door first."
 const TURN_MS := 300000 # a held place goes back after this long, so nobody keeps it all day
 
@@ -119,10 +120,13 @@ static func start(farm: Node, job: Dictionary, who: String, slot: int, day: int,
 			cancel(farm, job, who, held.ticket)
 		return {"ok": false, "reason": why}
 	if not held.is_empty():
+		if farm._stack_hands_busy(who, true):
+			cancel(farm, job, who, held.ticket)
+			return {"ok": false, "reason": HANDS}
 		held.page = page
 		return held.answer.duplicate()
 	if farm._stack_hands_busy(who):
-		return {"ok": false, "reason": "Free your hands first."}
+		return {"ok": false, "reason": HANDS}
 	if farm.walk_heaters.get(who) == job.area:
 		var state: WalkAreaState = farm.walk_area_state(job.area)
 		for door: Dictionary in state.area.doors: # only an unthawed door still wants the heater
@@ -179,7 +183,11 @@ static func finish(farm: Node, job: Dictionary, who: String, ticket: int, picks:
 		return {"ok": false, "reason": OVER}
 	var kept: Dictionary = _answers(farm, job).get(who, {})
 	if kept.get("ticket") == ticket and (not kept.ok or farm.get(job.book).get("day") == GameClock.get_day_index()):
-		return kept.duplicate()
+		if kept.ok and kept.picks != picks:
+			return {"ok": false, "reason": job.script.WRONG}
+		var replay := kept.duplicate()
+		replay.erase("picks")
+		return replay
 	var turn: Dictionary = _turns(farm, job).get(who, {})
 	if turn.get("ticket") != ticket:
 		return {"ok": false, "reason": OVER}
@@ -190,12 +198,20 @@ static func finish(farm: Node, job: Dictionary, who: String, ticket: int, picks:
 	if why != "":
 		cancel(farm, job, who, ticket)
 		return {"ok": false, "reason": why}
+	if farm._stack_hands_busy(who, true):
+		cancel(farm, job, who, ticket)
+		return {"ok": false, "reason": HANDS}
 	var mode: int = turn.answer.mode
 	var deal: Dictionary = job.script.deal(farm, turn.slot, turn.day, turn.answer.level, mode)
 	if not job.script.accepts(deal, mode, picks):
 		return {"ok": false, "reason": job.script.WRONG}
 	if Time.get_ticks_msec() < turn.from:
 		return {"ok": false, "reason": job.script.HURRY}
+	var good: String = deal.get("good", "")
+	if good != "":
+		var problem := TradeRules.room_problem(farm, good, 1)
+		if problem != "":
+			return {"ok": false, "reason": problem}
 	cancel(farm, job, who, ticket)
 	var book := KnockStones.today(farm.get(job.book), turn.day)
 	book.day = turn.day
@@ -204,6 +220,10 @@ static func finish(farm: Node, job: Dictionary, who: String, ticket: int, picks:
 	var before: int = farm.skill_xp(job.script.SKILL, who)
 	farm._award_xp(deal.source, who)
 	var answer := {"ok": true, "ticket": ticket, "xp": farm.skill_xp(job.script.SKILL, who) - before}
-	_answers(farm, job)[who] = answer
+	if good != "":
+		TradeRules._add(farm, good, 1)
+		TradeRules._announce(farm, good)
+		answer.merge({"good": good, "full": false})
+	_answers(farm, job)[who] = answer.merged({"picks": picks})
 	farm.emit_signal(job.signal)
 	return answer.duplicate()
