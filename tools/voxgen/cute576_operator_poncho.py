@@ -6,7 +6,7 @@ import numpy as np
 import cute414_operator as op
 from cute414_operator import A, MeshModel, Y, Z, rings, sweep, unit
 from cute414_operator_wear import ROOT, SLATE, WHITE, compact, oval_ring
-from glb_joints import rejoint
+from glb_joints import _read, _write, rejoint
 
 WOOL, BINDING, THREAD = WHITE, "#B3B3B3", op.CREAM
 
@@ -22,7 +22,7 @@ def sheet(m, part, color, p, n):
 def finish(m, part, g, flip=1):
     """Turn the bottom edge under and pick out the binding in little running stitches."""
     hem = g[-1]
-    up = unit(g[-2]-hem)
+    up = unit(g[-2]-hem) * np.minimum(1, np.linalg.norm(g[-2]-hem, axis=1, keepdims=True)/.22)
     g = np.concatenate([g[:-1], [hem+up*h for h in (.18, .13, .048, .014, 0)]])
     n = flip*unit(np.cross(np.gradient(g, axis=1), np.gradient(g, axis=0)))
     g[-1] -= .027*n[-1]
@@ -48,8 +48,8 @@ def fall(m, back=False, lap=False):
     rows = [(4.74, 1.09, .84), (4.55, 1.48, 1.09), (4.29, 1.73, 1.23),
             (3.99, 1.79, 1.29)]
     if lap:
-        rows += [(3.84, 1.76, 1.38), (3.74, 1.75, 1.53), (3.69, 1.74, 1.68),
-                 (3.66, 1.72, 1.86), (3.64, 1.70, 2.04), (3.56, 1.68, 2.35)]
+        rows += [(3.88, 1.77, 1.25), (3.78, 1.76, 1.17), (3.72, 1.74, 1.13),
+                 (3.66, 1.73, 1.16), (3.63, 1.71, 1.21), (3.55, 1.69, 1.43)]
     else:
         rows += [(3.65, 1.77, 1.34), (3.28, 1.72, 1.38), (2.95, 1.69, 1.44),
                  (2.68, 1.71, 1.49), (2.36, 1.73, 1.54), (2.01, 1.76, 1.57)]
@@ -66,10 +66,11 @@ def fall(m, back=False, lap=False):
             depth = depth*.81
             height -= .17*t*t
         if lap and j >= 4:
-            # Roll the folds onto the thighs and round the hem over the knees.
+            # Gather the two sides into the gap between the knees and the boot tops.
             f = (j-3)/6
-            height = y+fold*f*.60-.40*f*u**6+.09*np.sin(4*u)**2*f
-            depth = d*(1-.10*u**2-.25*u**8)+fold*(1-f)-point*.39
+            knee = np.sin(pi*u)**2
+            height = y+fold*f*.35-.36*f*u**6+(.04+.25*knee)*f
+            depth = d*(1-.15*u**2-.31*u**8)+fold*(1-f)*.65-.028*knee*f
         g.append(np.c_[x, height, depth if back else -depth])
     part = "poncho_back" if back else "poncho_lap" if lap else "poncho_front"
     finish(m, part, A(g), -1 if back else 1)
@@ -116,6 +117,49 @@ def collar(m):
     m.add("poncho_back", op.WHITE, sweep(np.vstack([rim, rim[0]]), .024, sides=6, caps=False))
 
 
+def walking_folds(path):
+    """Two blend shapes per fall. Each advancing knee lifts only its own side."""
+    doc, blob = _read(path)
+
+    def vectors(index):
+        acc = doc["accessors"][index]
+        start = doc["bufferViews"][acc["bufferView"]]["byteOffset"]
+        return np.frombuffer(bytes(blob), "<f4", acc["count"]*3, start).reshape(-1, 3)
+
+    def delta(values):
+        data = values.astype("<f4").tobytes()
+        view = len(doc["bufferViews"])
+        doc["bufferViews"].append(dict(buffer=0, byteOffset=len(blob), byteLength=len(data), target=34962))
+        blob.extend(data)
+        doc["accessors"].append(dict(bufferView=view, componentType=5126, type="VEC3", count=len(values),
+                                     min=values.min(0).tolist(), max=values.max(0).tolist()))
+        return len(doc["accessors"])-1
+
+    for node in doc["nodes"]:
+        if node["name"] not in ("poncho_front", "poncho_back"):
+            continue
+        front = node["name"] == "poncho_front"
+        mesh = doc["meshes"][node["mesh"]]
+        mesh["extras"] = {"targetNames": ["Left", "Right"]}
+        mesh["weights"] = [0, 0]
+        for prim in mesh["primitives"]:
+            p = vectors(prim["attributes"]["POSITION"])+node["translation"]
+            n = vectors(prim["attributes"]["NORMAL"])
+            prim["targets"] = []
+            for _, sign in op.SIDES:
+                # Ease from the still shoulder to a turned hem, fading across the other thigh.
+                t = np.clip((.795-p[:, 1])/.40, 0, 1)
+                side = .5+.5*np.tanh(sign*p[:, 0]*9)
+                bend = (.78 if front else -.54)*side*t
+                c, s = np.cos(bend), np.sin(bend)
+                offset = np.c_[0*t, 1-c, -s]*(.795-p[:, 1:2])
+                x, y, z = n.T
+                normal = np.c_[x, c*y-s*z, s*y+c*z]
+                prim["targets"].append(dict(POSITION=delta(offset), NORMAL=delta(normal-n)))
+    doc["buffers"][0]["byteLength"] = len(blob)
+    _write(path, doc, blob)
+
+
 def main():
     model = MeshModel("operator_poncho")
     pivots = dict.fromkeys(("poncho_front", "poncho_back", "poncho_lap"), op.BODY)
@@ -134,6 +178,7 @@ def main():
     path = ROOT/"assets/voxels_cute/operator_poncho.glb"
     model.write_glb(path)
     rejoint(path, pivots)
+    walking_folds(path)
 
 
 if __name__ == "__main__":

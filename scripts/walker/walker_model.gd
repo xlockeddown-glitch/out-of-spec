@@ -631,6 +631,11 @@ func _pose_sip() -> void:
 ## foot `lift_m` off the ground.
 func pose_leg(side: int, angle: float, lift_m: float) -> void:
 	var leg: MeshInstance3D = _legs[side]
+	if not _poncho_parts.is_empty():
+		# Both folds relax as the foot passes under the hip.
+		var stride := clampf(sin(angle) * 4.0 * _leg_y / STEP_M, -1.0, 1.0)
+		_poncho_parts[0].set_blend_shape_value(side, maxf(stride, 0.0))
+		_poncho_parts[2].set_blend_shape_value(side, maxf(-stride, 0.0))
 	leg.rotation.x = angle
 	leg.position.y = _leg_y + lift_m
 	leg.position.z = 0.0
