@@ -76,9 +76,9 @@ static func _post(k: RoundKit, i: int) -> void:
 	var cap := MAGENTA if gate else (MUSTARD if i % 2 else CREAM)
 	# Radius, height and outward kick.
 	var cuts: Array[Vector3] = [
-		Vector3(0, -0.011, 0), Vector3(0.196, -0.011, 0), Vector3(0.18, 0.14, 0),
+		Vector3(0, -0.011, 0), Vector3(0.196, -0.011, -0.005), Vector3(0.18, 0.14, 0),
 		Vector3(0.12, 0.23, -0.02), Vector3(0.131, lift - 0.185, -0.02),
-		Vector3(0.196, lift - 0.15, 0.01), Vector3(0.203, lift - 0.11, 0.012), Vector3(0.169, lift - 0.043, 0.014),
+		Vector3(0.196, lift - 0.15, -0.008), Vector3(0.203, lift - 0.11, -0.012), Vector3(0.169, lift - 0.043, 0.005),
 		Vector3(0.09, lift - 0.008, 0.014), Vector3(0, lift, 0.014)]
 	var rows: Array[PackedVector3Array] = []
 	for cut: Vector3 in cuts:
@@ -181,14 +181,14 @@ static func _parcels(k: RoundKit) -> void:
 	var teal := HullabalooTown.TEAL
 	var deep := teal.darkened(0.3)
 	var loud := HullabalooTown.MAGENTA
-	k.lathe([Vector2(0, 0), Vector2(0.27, 0), Vector2(0.38, 0.16), Vector2(0.39, 0.31), Vector2(0.3, 0.45),
+	k.lathe([Vector2(0, 0), Vector2(0.27, 0), Vector2(0.375, 0.16), Vector2(0.382, 0.31), Vector2(0.3, 0.45),
 		Vector2(0.37, 0.5), Vector2(0.36, 0.56), Vector2(0, 0.55)],
 		[deep, deep, teal, teal, deep, BISCUIT, CREAM], Vector3(-0.84, 0, 0), Vector3.ZERO, 14)
 	k.lathe([Vector2(0, 0), Vector2(0.28, 0), Vector2(0.31, 0.09), Vector2(0.38, 0.12), Vector2(0.385, 0.2),
 		Vector2(0.35, 0.23), Vector2(0.35, 0.34), Vector2(0.385, 0.37), Vector2(0.38, 0.45), Vector2(0.31, 0.48),
 		Vector2(0.29, 0.55), Vector2(0, 0.55)],
 		[BARK, CHESTNUT, BARK, BISCUIT, BARK, CLAY, BARK, BISCUIT, BARK, CHESTNUT, CLAY], Vector3.ZERO, Vector3.ZERO, 14)
-	k.lathe([Vector2(0, 0), Vector2(0.38, 0), Vector2(0.39, 0.1), Vector2(0.26, 0.21), Vector2(0.25, 0.32),
+	k.lathe([Vector2(0, 0), Vector2(0.375, 0), Vector2(0.382, 0.1), Vector2(0.26, 0.21), Vector2(0.25, 0.32),
 		Vector2(0.35, 0.44), Vector2(0.385, 0.54), Vector2(0, 0.55)],
 		[PLUM, PLUM, loud, PLUM, loud, PLUM, CREAM], Vector3(0.84, 0, 0), Vector3.ZERO, 14)
 	# The hatbox, its lid pushed up on one side by a bow.
@@ -270,7 +270,7 @@ static func _board(k: RoundKit, half: float) -> void:
 			[BARK, PLUM, ROSE, CLAY, BARK, CREAM, BARK, CLAY, CLAY], Vector3(side * 1.45, 0, 0), Vector3(0, 0, side * 2.5), 9)
 	var frame := PackedVector2Array()
 	# Even scallops all the way round, a dip between each two.
-	var far := Vector2(half, 0.755)
+	var far := Vector2(half - 0.01, 0.755)
 	var along := 14
 	var up := 6
 	for side: int in 4:
@@ -426,7 +426,7 @@ static func _span(k: RoundKit, ink: int, cut: Array[Vector2], start: Vector3, en
 		if start.y > 6:
 			knots.push_front(start + Vector3.DOWN * 0.57)
 			knots.append(end + Vector3.DOWN * 0.57)
-		k.tube(knots, 0.028, PLUM, 5)
+		k.tube(knots, 0.018, PLUM, 5)
 
 
 ## A padded fold with a ridge on each side. Kick the loose end out in the breeze.
@@ -443,15 +443,16 @@ static func _pennant(k: RoundKit, hook: Vector3, width: float, seam: float, drop
 		line.append(cut[i])
 		# Puff out the middle of every side but the one on the cord.
 		line.append((cut[i] + next) / 2 + (next - cut[i]).orthogonal() * (0.07 if i > 0 else 0.0))
+		line[-1].y = minf(line[-1].y, 1.0)
 	for p: Vector2 in line:
 		var x := p.x + 0.22 * wind * p.y * (1 - absf(p.x))
 		var y := lerpf(seam, -drop, p.y) + wind * p.x * 0.017
 		var z := depth - 0.008 + p.y * (0.012 + wind * 0.008)
 		var at := hook + Vector3(x * width, y, z)
 		var hem := at.lerp(middle, 0.24)
-		rows[0].append(middle + Vector3.FORWARD * 0.02)
-		rows[1].append(hem + Vector3.FORWARD * 0.016)
+		rows[0].append(middle + Vector3.FORWARD * 0.0145)
+		rows[1].append(hem + Vector3.FORWARD * 0.005)
 		rows[2].append(at)
-		rows[3].append(hem + Vector3.BACK * 0.016)
-		rows[4].append(middle + Vector3.BACK * 0.02)
+		rows[3].append(hem + Vector3.BACK * 0.005)
+		rows[4].append(middle + Vector3.BACK * 0.0145)
 	k.skin(rows, [Color.WHITE, HEM, HEM, FOLD], true, RoundKit.MATTE, false, false, false, true)
