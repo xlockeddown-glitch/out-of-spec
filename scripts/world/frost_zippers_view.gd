@@ -82,8 +82,11 @@ static func _body(k: RoundKit, kind: int, tier: String) -> void:
 		for i: int in 7:
 			var a := i * PI / 6
 			k.ball(Vector3(0.48, 0.58, 0.65), KnockStonesView.CLAY[i % 2], Vector3(0.53 * cos(a), 0.19 + 0.51 * sin(a), 0))
-	if tier.is_empty():
-		return
+	if not tier.is_empty():
+		frost(k, tier)
+
+# The frost and its curl, on whatever lies under them.
+static func frost(k: RoundKit, tier: String) -> void:
 	k.ball(Vector3(1.24, 0.42, 0.65), ICE, Vector3(0, 0.79, 0.15))
 	for i: int in 7:
 		k.ball(Vector3(0.29, 0.25 + 0.11 * (i % 3), 0.33), SNOW, Vector3(0.17 * (i - 3), 0.75, 0.35))
