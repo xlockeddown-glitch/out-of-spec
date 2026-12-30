@@ -2407,6 +2407,21 @@
       "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 100, "phone": "We have seats for the next one. All of us together, or not at all." }
     },
     {
+      "id": "dark", "kind": "story", "giver": "hester", "title": "Dark", "scope": "farm",
+      "gates": { "lab_level": 42, "quest_done": ["the_wrong_side_of_the_moon"] },
+      "offer": { "when": "always" },
+      "offer_line": "umbra/dark/offer",
+      "steps": [
+        { "id": "lamp", "text": "umbra/dark/trip",
+          "check": "state_is", "state": "umbra_watch", "is": ["answered", "seen"] },
+        { "id": "scene", "text": "umbra/dark/stay",
+          "check": "state_is", "state": "umbra_watch", "is": ["seen"] },
+        { "id": "meter", "text": "umbra/dark/meter",
+          "check": "state_is", "state": "umbra_stage", "is": ["dark"] }
+      ],
+      "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 110 }
+    },
+    {
       "id": "going_up", "kind": "story", "giver": "orin", "title": "Going Up", "scope": "farm",
       "gates": { "lab_level": 12 },
       "offer": { "when": "always" },

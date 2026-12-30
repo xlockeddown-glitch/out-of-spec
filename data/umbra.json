@@ -270,6 +270,17 @@
 		"take": "Take meter {letter} in",
 		"out_at": "Meter {letter}: out at the {name}"
 	},
+	"dark": {
+		"offer": "Come up. I don't want to say why, in case it hears me.",
+		"trip": "Take a day trip to Phobos. Follow the rope to Loveday's Ledge and answer Desmond.",
+		"stay": "Watch from the ledge until the Sun comes back.",
+		"meter": "Read the meter in the dark on Loveday's Ledge. Any day trip to Phobos will do.",
+		"away": "Follow the rope from the Phobos hub to Loveday's Ledge.",
+		"light": "Wait for the dark. Missed it? Come back on any day trip.",
+		"hester": "I found my speech. It's a lovely speech. I'm glad I left it.",
+		"desmond": "I've put the lamp down as a guest.",
+		"lin": "I'm told it was beautiful. My subjects slept through it. I have never been prouder."
+	},
 	"widest": {
 		"globe": "Hester's globe",
 		"step": "Turn the moon",

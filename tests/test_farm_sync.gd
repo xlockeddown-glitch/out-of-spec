@@ -166,6 +166,8 @@ func test_staff_readings_are_shared_in_the_umbra_book() -> String:
 
 
 func test_every_saved_variable_has_a_signal_or_is_named_as_without() -> String:
+	if not UmbraCase.clean().has_all(["lux_step", "lamp", "audience", "watched", "lin_due"]):
+		return "Missing ledge records in the shared book."
 	if FarmSync.SHOWN_BY.get(&"umbra_changed") != ["umbra_state"]:
 		return "The staff needs the shared Umbra book."
 	if FarmSync.SHOWN_BY.get(&"diggers_changed") != ["diggers"]:

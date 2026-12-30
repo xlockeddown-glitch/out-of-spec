@@ -62,7 +62,7 @@ func _full() -> Dictionary:
 		"now_pass": 22, "matched": true, "flag": -9.5, "flag_pass": 5, "seen": 15, "wait_until": NOW + 0.02,
 		"by": ["host", "guest_2"], "now_owner": ["", "", "", "guest_2"], "line_seconds": 0.0,
 		"bar_passes": [7, 9], "bars": [14.5, 21.0, 18.0, 20.25], "flag_at": NOW - 1.0,
-		"near_side": false, "angles": [],
+		"near_side": false, "angles": [], "lux_step": 0, "lamp": 0, "audience": {}, "watched": false, "lin_due": false,
 	}
 
 
@@ -608,7 +608,7 @@ func test_json_floats_come_back_as_ints() -> String:
 	var older: Dictionary = { "stage": "timed", "out": 3.0 }
 	var older_problem: String = UmbraCase.problem(older, NOW)
 	older = UmbraCase.filled(older)
-	return _first([_got("An older key set", older_problem, ""), _got("Its keys, filled", older.size(), 21),
+	return _first([_got("An older key set", older_problem, ""), _got("Its keys, filled", older.size(), 26),
 		_got("No side yet", older.near_side, false), _got("No readings yet", older.angles, []),
 		_got("Its stage", older["stage"], "timed"), _got("Its meters", older["out"], 3)])
 
