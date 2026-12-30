@@ -185,6 +185,7 @@ const NUMBERS: Dictionary[String, String] = {
 	"umbra/dark/lines/28/Hester": "thirty two one",
 	"umbra/dark/lines/29/Hester": "one",
 	"umbra/dark/lines/30/Desmond": "seven thirty nine",
+	"umbra/talk/before": "fifty",
 	"umbra/widest/tickets": "three",
 	"umbra/widest/trip": "three",
 	"umbra/widest/align": "both",

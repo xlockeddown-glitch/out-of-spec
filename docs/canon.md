@@ -70,6 +70,8 @@ The Week 2 dome starter is Curlyhair. One optical silk spool cuts rover uplink l
 | Mrs. Bell | The hotel's Mexican Redknee tarantula, about 20 (slice 540) [PLACEHOLDER] | A real tarantula: wears nothing, does no tricks |
 | Odile Brack | Lifeguard of Pucker Lake, 61 (slices 480 to 491) | Broad shoulders, faded red jacket, white bathing cap, whistle, binoculars; calm, watchful, dry; talks as if the beach were full; certified by post and can't swim (hinted); she/her |
 | The Commodore | Odile's elderly fish friend in Pucker Lake (slices 480 to 491) | Pearly, round, serious; patrols the south shore and speaks in bubbles |
+| Hester Loveday | President of the Umbra Society, 71 (everyday talk: slice 571) | Brisk and hopeful; organizes hope like a picnic and counts her misses out loud; she/her |
+| Desmond Oakes | Treasurer of the Umbra Society, 49 (everyday talk: slice 571) | Careful, dry, kind; says what things cost; is afraid of the dark and never says so (hinted); he/him |
 | Edda Fairweather | Keeps Roz's gauge book at the Marmalade Patch | Tips her own wax into the tank to make the books come out right. |
 | Tallulah Pym | Painter | Carries a brush and a pot of paint, with another brush behind her ear. |
 | Winifred Threlkeld | Mail pilot, 74, Philippa's sister | Has six minutes to spare over the Quiet House. The moustache on the photograph is Philippa's work. |
@@ -163,4 +165,4 @@ In band `#38E1C6`, guard band `#F5A623`, out of tolerance `#FF5A5F` (`DriftingSe
 
 ## The Umbra Society
 
-In *Dark*, all eleven members watch Mars hide the Sun from Loveday's Ledge on Phobos. Hester Loveday counts thirty-two misses and one seen. Desmond Oakes, treasurer for sixteen years, finds the dark full and quiet. Either answer about his lamp stands. The eclipse returns on every day trip.
+In *Dark*, all eleven members watch Mars hide the Sun from Loveday's Ledge on Phobos. Hester Loveday counts thirty-two misses and one seen. Desmond Oakes, treasurer for sixteen years, finds the dark full and quiet. Either answer about his lamp stands. A player who asked about the glow in his pocket at the camp knows early, which changes four lines and nothing else. The eclipse returns on every day trip.

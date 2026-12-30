@@ -1,0 +1,142 @@
+{
+  "_note": "Character writing for Hester Loveday (slice 571). Age: 71. These lines are heard at every stage of her story, so none may say whether the great dark has been seen. Lines for one stage are in after, and in umbra.json under talk.",
+  "id": "hester",
+  "name": "Hester Loveday",
+  "role": "President, Umbra Society",
+  "normal_mood": "upbeat",
+  "drift": 40,
+  "moods": {
+    "upbeat": {
+      "label": "Upbeat",
+      "icon": "+",
+      "reason": "The ponchos are dry and the urn is hot.",
+      "price_scale": 1.0,
+      "lines": [
+        "Is that a cloud? Don't tell me. Is it?",
+        "Dark at noon, dear. Everybody ought to get one.",
+        "I pack for sun, dust and disappointment. The sandwiches go on top.",
+        "Stand anywhere you like, dear. The sky has no assigned seats.",
+        "I count my misses out loud. Then nobody else has to do it for me.",
+        "There's tea in the urn and a spare stool. Hope goes better sitting down.",
+        "Every camp needs a list, a kettle and somebody who sings flat. We have several."
+      ],
+      "friend_lines": [
+        "There you are, dear. I'd started saving you a stool.",
+        "You turn up when you say you will. Do you know how rare that is in this hobby?",
+        "If I ever forget the cookies, you're in charge. I've written it down.",
+        "Come and stand on this side. The wind has better manners here."
+      ]
+    },
+    "pleased": {
+      "label": "Pleased",
+      "icon": "*",
+      "reason": "Somebody brought her something nice.",
+      "price_scale": 1.0,
+      "lines": [
+        "Nobody has lost a hat all day. I may put up a plaque.",
+        "Somebody was kind to me today. I've put it on the list, under good weather.",
+        "Everybody has a chair and nobody has a complaint. I ought to ring a bell."
+      ],
+      "friend_lines": [
+        "You spoil me, dear. Don't stop on my account.",
+        "I told the others about you. I was accurate, and it still sounded like bragging.",
+        "I'd share my last sandwich with you. It's egg. Think it over."
+      ]
+    }
+  },
+  "daily": [],
+  "triggers": [
+    { "on": "talk", "mood": "upbeat", "strength": 0, "friendship": 2, "reason": "Somebody stopped by the desk." },
+    { "on": "choice", "is": "ask_about_desmond", "mood": "upbeat", "strength": 0, "friendship": 2, "reason": "Got to talk about her treasurer." },
+    { "on": "quest_done", "mood": "upbeat", "strength": 0, "friendship": 3, "reason": "The Society is a step further along." },
+    { "on": "gift", "is": "liked", "mood": "pleased", "strength": 20, "friendship": 5, "reason": "Somebody listens when she talks." },
+    { "on": "gift", "is": "neutral", "mood": "upbeat", "strength": 0, "friendship": 2, "reason": "Something new for the tin." },
+    { "on": "gift", "is": "disliked", "mood": "upbeat", "strength": 0, "friendship": 1, "reason": "A kind thought, seen through tears." }
+  ],
+  "choices": [
+    {
+      "id": "ask_day",
+      "text": "How is the camp today?",
+      "replies": {
+        "upbeat": "Eleven ponchos aired and the urn is on. We're ready for anything, dear, except rain.",
+        "pleased": "Splendid. Somebody has been spoiling me, and it's gone straight to my hat."
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_about_desmond",
+      "text": "How did you find Desmond?",
+      "replies": {
+        "upbeat": "He answered a notice and brought his own pencil. I gave him the money box that same afternoon.",
+        "pleased": "He found us, dear. I'd lost the receipts, and he couldn't bear it. He's been here since."
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_joining",
+      "text": "Can anybody join?",
+      "replies": {
+        "upbeat": "Anybody who can look up. There's a form. Desmond likes the form better than the sky.",
+        "pleased": "You practically have, dear. There's a poncho with your name on it. It's in pencil."
+      },
+      "moods": [],
+      "min_friendship": 0
+    }
+  ],
+  "gifts": {
+    "liked": ["lensberry"],
+    "disliked": [],
+    "dishes": {
+      "liked": {
+        "lantern_toast": "Round, and dark at the edges. You do listen."
+      },
+      "neutral": "Put it by the urn, dear. We'll cut it eleven ways.",
+      "disliked": {
+        "five_alarm_chilli": "I can't see through my eyes, dear, and I need them."
+      }
+    },
+    "replies": {
+      "liked": "A lens and a snack in the same berry. You chose that on purpose, dear.",
+      "neutral": "Pop it in the tin.",
+      "disliked": "Well. It came all this way, dear, and so did we. It can stay."
+    }
+  },
+  "friend_at": 20,
+  "after": [
+    { "quest": "bring_a_poncho", "lines": [
+      "You tested every last viewer and never skipped. I'd have been tempted.",
+      "The viewers you passed have their own tin now. The tin has its own label."
+    ] },
+    { "quest": "blink", "lines": [
+      "You kept me company for a very short shadow. It counts as company, dear.",
+      "That pass came early. I've forgiven it. It hasn't apologized."
+    ] },
+    { "quest": "stand_in_a_line", "lines": [
+      "You timed a shadow as it ran past. I've told everybody, and some of them twice.",
+      "I kept the poncho we dropped to start the clocks. It thinks it's important."
+    ] },
+    { "quest": "the_shadows_edge", "lines": [
+      "I walk past the spot where your flag stood. I nod to it.",
+      "The ring sat right where you said. I do like a punctual ring."
+    ] },
+    { "quest": "the_wrong_side_of_the_moon", "lines": [
+      "You turned my little moon the right way round. I'd had it backward for years.",
+      "Three trips to the wrong side, and we blamed the weather. Phobos has no weather."
+    ] },
+    { "quest": "dark", "lines": [
+      "One seen, dear. I say it at breakfast. Desmond pretends he isn't counting.",
+      "I still hear how quiet everybody went, up on the ledge.",
+      "My speech is back in its envelope. It has never been in better hands."
+    ] }
+  ],
+  "memory_lines": {
+    "gift_liked": "I'm still thinking about that treat you brought. The tin never saw it.",
+    "gift_disliked": "My eyes have stopped watering, dear. It was a very warm thought.",
+    "quest_done": "You saw that job right through. I've read it out to the whole camp.",
+    "quest_declined": "Another day, dear. The camp isn't going anywhere.",
+    "quest_ignored": "I took that notice down. The pin was rusting."
+  },
+  "quests": []
+}
