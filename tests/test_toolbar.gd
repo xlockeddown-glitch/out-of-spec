@@ -94,7 +94,8 @@ func test_each_tool_knows_when_it_can_work() -> String:
 	# The shovel works on foot, so stand there.
 	CoopWalkers.out[who] = [0.0, 0.0, 0.0, 0.0, 0.0]
 	for tool: Tool in FarmTools.NAMES:
-		ok = ok and FarmTools.problem(tool, cell, true, sensor) == ""
+		var why := FarmTools.problem(tool, cell, true, sensor)
+		ok = ok and ("Abandoned Colony Mine" in why if tool == Tool.MINE_CART else why == "")
 	CoopWalkers.out.assign(out)
 	for tool: Tool in [Tool.CHECK, Tool.STACK, Tool.SURVEY]:
 		ok = ok and FarmTools.problem(tool, cell, false, sensor) != ""

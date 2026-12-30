@@ -379,8 +379,24 @@ func _cart_owns_press() -> bool:
 
 func _input(event: InputEvent) -> void:
 	# Take a slot click before the scenery behind it can hear it.
-	if _bar != null and (event is InputEventMouseButton or event is InputEventJoypadMotion) and _bar.switch(event, _world_view.clear_rect(), false):
+	if _bar == null or _bar.tools == null:
+		return
+	if event is InputEventScreenTouch and event.pressed and _bar.free_to_use() and _hub_near.get("kind") == UNLOAD \
+			and _verb_prompt.visible and _verb_prompt.get_global_rect().has_point(event.position):
 		get_viewport().set_input_as_handled()
+		_use_unload()
+	elif (event is InputEventMouseButton or event is InputEventJoypadMotion or event is InputEventScreenTouch) and _bar.switch(event, _world_view.clear_rect(), false):
+		get_viewport().set_input_as_handled()
+		if event is InputEventScreenTouch and _bar.tools.picked() == FarmTools.Tool.MINE_CART:
+			_toggle_cart()
+
+
+func _toggle_cart() -> void:
+	var why: String = _cart_problem()
+	if why != "":
+		_hud.push_log(why, true)
+	else:
+		CoopWalkers.toggle_ride(GameState.local_player_id, MineCart.ID)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -391,11 +407,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed(&"interact") and not _moving and not SceneSwitcher.is_busy() \
 				and not QuestsUI.other_panel_open(get_tree()) and _cart_owns_press():
 			get_viewport().set_input_as_handled()
-			var why: String = _cart_problem()
-			if why != "":
-				_hud.push_log(why, true)
-			else:
-				CoopWalkers.toggle_ride(GameState.local_player_id, MineCart.ID)
+			_toggle_cart()
 			return
 	super(event)
 

@@ -207,6 +207,10 @@ func test_unload_and_rescue_only_bill_the_ore_since() -> String:
 			return t._end("Unloaded away from the landing.")
 		if not _ride(t, HOST, 1, MineCart.unload_position()) or t.commands.execute(HOST, UNLOAD, [day - 1]) == "":
 			return t._end("Accepted a stale day.")
+		t.crew.finders[HOST] = true
+		if t.commands.execute(HOST, UNLOAD, [day]) == "":
+			return t._end("Unloaded with busy hands.")
+		t.crew.finders.erase(HOST)
 		if unload:
 			if t.commands.execute(HOST, UNLOAD, [day]) != "" or t.farm.crystal_ore != 62 or t.farm.ore_carried_in() != 0:
 				return t._end("Saving twelve changed the count.")
@@ -222,19 +226,25 @@ func test_unload_and_rescue_only_bill_the_ore_since() -> String:
 
 func test_guest_movement_late_join_and_unloading() -> String:
 	var net := Net.new()
-	var pair := net._pair()
-	var host: Node = pair[2]
-	var guest: Node = pair[3]
+	var session := net._host()
+	var host := net._walkers(session)
 	var farm: Node = host.farm
 	farm.walkers_node = host
-	pair[0].commands.walkers = host
+	session.commands.walkers = host
 	var at := MineCart.unload_position()
+	farm.rover_zone = MINE
+	farm.rover_depth = 1
+	farm.player_places[HOST] = [MINE, 1]
+	farm.rover_transforms[GameState.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, at)
+	_own(farm, HOST)
+	host._put_in_zone(HOST, MINE, 1, [at.x, 0.0, at.z, 0.0, 0.0])
+	host.toggle_ride(HOST, CART)
+	var joined := net._guest(session)
+	var guest := net._walkers(joined)
+	guest.farm.rover_zone = MINE
+	guest.farm.rover_depth = 1
 	for state: Node in [farm, guest.farm]:
-		state.rover_zone = MINE
-		state.rover_depth = 1
 		state.player_places[PAL] = [MINE, 1]
-		state.player_places[HOST] = [MINE, 1]
-		state.rover_transforms[GameState.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, at)
 	var now := Time.get_ticks_msec()
 	if host.get_out(PAL, at.x, at.z, now) != "":
 		return net._end_with("Guest could not get out.")
@@ -256,15 +266,12 @@ func test_guest_movement_late_join_and_unloading() -> String:
 	host._on_walked(PAL, [at.x + 2.0, 0.0, at.z, 0.0, 10.0, pose[5]], now + 310)
 	if net._at(host, PAL).x != pose[0]:
 		return net._end_with("The guest outran the distance budget.")
-	_own(farm, HOST)
-	host._put_in_zone(HOST, MINE, 1, pose.slice(0, 5))
-	host.toggle_ride(HOST, CART)
 	host.tick(now + 400)
 	if not net._until(func() -> bool: return MineCart.riding(guest, HOST) and guest.is_in_zone(HOST, MINE)):
 		return net._end_with("First roster missed the rider.")
 	farm._ore_at_entry = 10
 	farm.crystal_ore = 22
-	var answer := net._request(pair[1], UNLOAD, [GameClock.get_day_index()])
+	var answer := net._request(joined, UNLOAD, [GameClock.get_day_index()])
 	net._until(func() -> bool: return not answer.is_empty())
 	if answer != [""] or farm.crystal_ore != 22 or farm.ore_carried_in() != 0:
 		return net._end_with("Guest unload: %s" % [answer])
@@ -405,13 +412,41 @@ func test_mine_toolbar_and_landing_prompt() -> String:
 		scene._unhandled_input(key)
 		if scene._bar.tools.picked() != FarmTools.Tool.MINE_CART:
 			errors.append("Keyboard slot")
+		var pad := InputEventJoypadButton.new()
+		pad.button_index = JOY_BUTTON_A
+		pad.pressed = true
+		scene._unhandled_input(pad)
+		if not MineCart.riding(CoopWalkers, HOST):
+			errors.append("Controller ride")
+		else:
+			var model: WalkerModel = scene._walkers._own.model
+			model.show_gear(HOST)
+			model._motion.ride(model, CART, 0.05)
+			if model._ride_slot.model_scale != MineCart.MODEL_SCALE or model._legs[0].rotation.x <= 0.5:
+				errors.append("Cart seat")
+		var space := scene._walkers.get_world_3d().direct_space_state
+		for obstacle: Vector3 in [MineDepth.crate_position(), ColonyMine.DECOR_TIMBER_AT + Vector3.RIGHT * 3.9, scene._rover.global_position]:
+			if TunnelWalker.clear_on_floor(space, MineDepth.hub_grid(), obstacle, false, false, true):
+				errors.append("No collision at %s" % obstacle)
+		var tap := InputEventScreenTouch.new()
+		tap.pressed = true
+		tap.position = scene._bar.get_global_transform() * scene._bar.slot_rect(1).get_center()
+		scene._input(tap)
+		if MineCart.riding(CoopWalkers, HOST):
+			errors.append("Tap to step off")
 		GameState._ore_at_entry = GameState.crystal_ore
 		if not scene._unload_near(at).is_empty():
 			errors.append("Nothing to unload")
 		GameState.crystal_ore += 7
-		var target := scene._unload_near(at)
+		var target := scene._mine_near()
 		if target.is_empty() or scene._hub_verb(target) != "Unload 7 ore":
 			errors.append("No amount at landing")
+		else:
+			scene._hub_near = target
+			key.physical_keycode = KEY_E
+			scene._unhandled_input(key)
+			if GameState.ore_carried_in() != 0 or MineCart.riding(CoopWalkers, HOST):
+				errors.append("Unload should win the key")
 	scene.free()
 	ZoneDepth.local_depth = old[0]
 	ZoneDepth.local_layout = old[1]
