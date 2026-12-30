@@ -25,7 +25,7 @@ static func fittings(k: RoundKit) -> void:
 	# How far out from the middle of the lid, and how high.
 	for cut: Vector2 in [Vector2(0, 0.803), Vector2(1, 0.803), Vector2(1.04, 0.812), Vector2(0.84, 0.823), Vector2(0, 0.827)]:
 		var row := PackedVector3Array()
-		for corner: Vector2 in [Vector2(-0.232, -0.068), Vector2(-0.19, -0.09), Vector2(0.19, -0.09), Vector2(0.232, -0.068),
+		for corner: Vector2 in [Vector2(-0.222, -0.09), Vector2(0.222, -0.09),
 				Vector2(0.232, 0.05), Vector2(0.19, 0.078), Vector2(-0.19, 0.078), Vector2(-0.232, 0.05)]:
 			row.append(Vector3(corner.x * cut.x, cut.y, corner.y * cut.x - 0.108))
 		rows.append(row)
