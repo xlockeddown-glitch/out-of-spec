@@ -1,7 +1,13 @@
 class_name CaveJobs
 extends RefCounted
 ## Registry of small jobs placed inside walk areas.
-## Adding a new cave job needs its world scripts, one entry here, its screen hook, and tests.
+## One entry here is not all a new cave job needs. It also needs:
+## - its world script and view;
+## - in GameState: the book, turns and answers vars, a signal, start, finish and cancel wrappers,
+##   the book in SAVED_LATER, and turns and answers in NOT_SAVED;
+## - its actions in FarmCommands.ACTIONS and CoopWalkers.ON_FOOT;
+## - its signal in FarmSync.SHOWN_BY;
+## - its screen (CoreHalvesUI names the cave_core_* actions itself), and tests.
 
 const CaveCoresScript: GDScript = preload("res://scripts/world/cave_cores.gd")
 const CaveCoresViewScript: GDScript = preload("res://scripts/world/cave_cores_view.gd")
