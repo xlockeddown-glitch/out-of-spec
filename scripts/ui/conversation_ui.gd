@@ -226,6 +226,8 @@ func _ready() -> void:
 		GameState.pucker_changed.connect(_changed)
 	if npc_id in ElevatorTalk.PLACES:
 		GameState.elevator_changed.connect(_changed)
+	if npc_id in UmbraTalk.PEOPLE:
+		GameState.umbra_changed.connect(_changed)
 	if npc_id in Hullabaloo.PEOPLE:
 		GameState.hullabaloo_changed.connect(_changed)
 	_fit()
@@ -249,7 +251,8 @@ func _where() -> String:
 	if NpcRounds.has(npc_id):
 		return ZonePresence.label(GameState.npc_pose(npc_id).get("zone", ZonePresence.FARM))
 	return {"tibby": "The Maybe", "roz": "Roz's claim", "rill": "Pump house",
-		"ondine": "The Quills' ship", "nana": "The Quills' ship", "odile": "Pucker Lake"}.get(npc_id, "")
+		"ondine": "The Quills' ship", "nana": "The Quills' ship", "odile": "Pucker Lake",
+		"hester": "The Umbra camp", "desmond": "The Umbra camp"}.get(npc_id, "")
 
 
 func _fit() -> void:
@@ -842,6 +845,9 @@ func _greeting(who: String, day: int, mood: Dictionary, friendship: int) -> void
 		var friendly: Array = definition["friend_lines"] if friendship >= int(_character["friend_at"]) else []
 		_hear(_label(NpcMoods.daily_line(GameState.world_seed, day, npc_id, mood["mood"], definition["lines"], friendly), PaperPanel.INK, 24))
 	_story(HygrometerCase.after_line(GameState, npc_id), false)
+	if npc_id in UmbraTalk.PEOPLE:
+		_story(UmbraTalk.now_line(GameState, npc_id, who), false)
+		_story(UmbraTalk.later_line(GameState, npc_id, who, day))  # On its days, instead of an after line.
 	if npc_id == DownstreamCase.NPC:
 		_story(DownstreamCase.now_line(GameState), DownstreamCase.next_mark(GameState) != "")
 	if npc_id == Hullabaloo.BUNTING:
@@ -895,6 +901,14 @@ func _draw_talk(offer: Dictionary, gifts: Array[Dictionary], mood: Dictionary, w
 	if npc_id == DownstreamCase.NPC:
 		for topic: Dictionary in DownstreamCase.topics(GameState, who):
 			_add_action(topic["text"], _ask_topic.bind(topic), topic["reply"])
+	if npc_id in UmbraTalk.PEOPLE:
+		if UmbraTalk.business(GameState, npc_id):
+			_add_action(UmbraTalk.value("quest"), _to_umbra_quest)
+		var asked: String = UmbraTalk.topic(GameState, npc_id, who)
+		if asked != "":
+			for i: int in 2:
+				_add_action(UmbraTalk.value(asked + "/say")[i], FarmCommands.request.bind(&"npc_choose",
+						[npc_id, "umbra_%s_%d" % [asked, i + 1]]), UmbraTalk.value(asked + "/reply")[i])
 	if not offer.is_empty():
 		# Dropped again if the buttons land on a page that is not this one.
 		for label: Label in [_label(str(offer["title"]), PaperPanel.STAMP, 22),
@@ -986,6 +1000,14 @@ func _replay_opening() -> String:
 func _to_pucker_bench() -> String:
 	var scene: Node = get_parent()
 	tree_exited.connect(func() -> void: PuckerBenchUI.open_for.call_deferred(scene), CONNECT_ONE_SHOT)
+	close()
+	return ""
+
+
+## Slice 571: the same way over to Hester's quest page.
+func _to_umbra_quest() -> String:
+	var scene: Node = get_parent()
+	tree_exited.connect(func() -> void: UmbraTalkUI.open_for.call_deferred(scene, UmbraQuests.HESTER), CONNECT_ONE_SHOT)
 	close()
 	return ""
 

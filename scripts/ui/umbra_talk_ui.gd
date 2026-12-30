@@ -38,6 +38,17 @@ func _harmless() -> Button:
 	return _buttons.name if _buttons.name.visible else _buttons.close
 
 
+## Slice 571: beside Close, the way over to an everyday talk with Hester.
+func _ready() -> void:
+	super()
+	if _who == UmbraQuests.HESTER:
+		var talk: Button = _button(_message.get_parent(), "talk", UmbraTalk.value("just"), _to_talk)
+		talk.size_flags_horizontal = Control.SIZE_SHRINK_END
+		talk.custom_minimum_size.x = _layout.close_width
+		talk.get_parent().move_child(talk, _buttons.close.get_index())
+		_order()
+
+
 func _build(column: VBoxContainer) -> void:
 	_title = _text(column, UmbraQuests.words("board_title") if _who == UmbraQuests.BOARD else NpcFigure.NAMES["hester"], _layout.title)
 	GameState.farm_loaded.connect(close)
@@ -73,8 +84,12 @@ func _set_wheels(decimals: int) -> void:
 	_dial.move_child(_wheels, 0)
 	for i: int in _wheels.keys.size():
 		_buttons["digit%d" % i] = _wheels.keys[i]
-	# Keep the last digit before Report and Close when a friend finishes Blink.
-	for key: String in ["report", "close"]:
+	_order()
+
+
+## Keep the last digit before Report and Close when a friend finishes Blink.
+func _order() -> void:
+	for key: String in ["report", "talk", "close"]:
 		if _buttons.has(key):
 			var button: Button = _buttons[key]
 			_buttons.erase(key)
@@ -164,6 +179,13 @@ func _to_card() -> void:
 		return
 	var open: Callable = UmbraGlobeUI.open_for if _ask == UmbraQuests.GLOBE else UmbraCardUI.open_for
 	tree_exited.connect(open.bind(get_parent()), CONNECT_DEFERRED | CONNECT_ONE_SHOT)
+	close()
+
+
+func _to_talk() -> void:
+	if _busy or _closing or Time.get_ticks_msec() < _hold_until:
+		return
+	tree_exited.connect(ConversationUI.open_for.bind(get_parent(), "hester"), CONNECT_DEFERRED | CONNECT_ONE_SHOT)
 	close()
 
 

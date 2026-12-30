@@ -317,7 +317,53 @@
 			{"Hester": "Well. When's the next one?"},
 			{"Desmond": "Seven hours and thirty-nine minutes. I looked it up. For the bookkeeping."}
 		],
+		"knew": {
+			"16": "I'm sorry. I'll put it away. You asked about it, and I said it was efficient. I don't get on with the dark. I never have.",
+			"18": "It was mostly the bookkeeping. Somebody did ask about the lamp.",
+			"24": "Would you hold this? You asked after it. I'd like to see it properly."
+		},
 		"evening": "I'm told it was beautiful. My subjects slept through it. I have never been prouder."
+	},
+	"talk": {
+		"_note": "Slice 571: everyday talk with Hester and Desmond. Each pair is the first and the second answer to one question. Read by UmbraTalk.",
+		"quest": "Talk about the quest",
+		"just": "Just talk",
+		"before": "Never look at it bare. I've waited fifty years to use these eyes.",
+		"viewer": {
+			"ask": "Go on, then, dear. What did you make of my old viewer?",
+			"say": ["Your viewer failed the test.", "It has earned a quiet shelf."],
+			"reply": [
+				"It did. Thank you for not dressing it up. It had a lovely case, and the case passed.",
+				"A quiet shelf. You're kind, dear. We know perfectly well it leaked like a colander."
+			],
+			"later": [
+				"I tell everybody my viewer failed. You said it plainly, and so can I.",
+				"My viewer is on a quiet shelf, dear. It was your idea. It's resting beautifully."
+			]
+		},
+		"lamp": {
+			"say": ["Is that a lamp in your pocket?", "Say nothing about his pocket."],
+			"reply": [
+				"Yes, the lamp's on. It's efficient.",
+				"You were about to say something. Never mind. Mind the rope."
+			]
+		},
+		"seats": {
+			"ask": "There's a gap beside Hester on the seating plan. I've been round it with a pencil all morning.",
+			"say": ["Sit by Hester yourself.", "Put Pip beside Hester."],
+			"reply": [
+				"Me? I'd planned to mind the bags. I'll move the bags.",
+				"Pip talks through everything. Hester will like that. I'll take her other side, for the bags."
+			],
+			"before": [
+				"I've put myself down beside Hester. In pencil.",
+				"Pip asked in writing for the seat by Hester. Approved."
+			],
+			"after": [
+				"I sat beside Hester. Good seat. No complaints from the bags.",
+				"Pip talked all the way home from the seat beside Hester. Nobody minded."
+			]
+		}
 	},
 	"widest": {
 		"globe": "Hester's globe",
@@ -344,7 +390,8 @@
 		"unit": "min",
 		"wait": "Give me {n} min. Desmond's putting the chairs in order.",
 		"seats": "Desmond has a seating plan. Both Janes have a window. So does the cooler.",
-		"desmond": "I've put the two Janes together. If I call the wrong one, she'll be right there."
+		"desmond": "I've put the two Janes together. If I call the wrong one, she'll be right there.",
+		"knew": "The Janes sit together. I've got the lamp. You know about the lamp."
 	},
 	"edge": {
 		"_note": "[PLACEHOLDER] Slice 567: The Shadow's Edge. The offer, the elbow lines (flag/off), what Hester says at the ring (lovely) and 'worked out by' are the brief's; every other line, and every number, is a draft. fit_s: how far two bars may be from what one shadow cuts. Read by UmbraEdge, UmbraCardUI, UmbraFlagPlace and UmbraCalendar.",

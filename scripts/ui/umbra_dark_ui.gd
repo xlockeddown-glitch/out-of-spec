@@ -200,7 +200,7 @@ func _refresh(live: bool, watching: bool, lamp: int) -> void:
 	if words:
 		var row: Dictionary = _lines[_at]
 		speaker.text = row.keys()[0]
-		speech.text = row[speaker.text][lamp - 1] if _at == UmbraDark.REPLY else row[speaker.text]
+		speech.text = row[speaker.text][lamp - 1] if _at == UmbraDark.REPLY else UmbraTalk.dark_line(GameState, GameState.local_player_id, _at, row[speaker.text])
 	story.get_parent().visible = live or keys.watch.visible
 	var missed: bool = light.phase >= 1.0 and (_step != UmbraDark.READ or (watching and _at < UmbraDark.REPLY))
 	meter.get_parent().visible = missed or (light.dark and _step != UmbraDark.READ)

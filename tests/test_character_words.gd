@@ -4,7 +4,7 @@ extends RefCounted
 ## so a new person is checked from the first day.
 
 const FOLDER: String = "res://data"
-const PEOPLE: int = 15
+const PEOPLE: int = 17
 ## Text that may keep the tag, and why. Nothing else may.
 const MAY_KEEP_TAG: Dictionary[String, String] = {
 	"_note": "for whoever edits the file: moods, chances and strengths still to be tuned",

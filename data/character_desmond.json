@@ -1,0 +1,143 @@
+{
+  "_note": "Character writing for Desmond Oakes (slice 571). Age: 49. He is afraid of the dark and never says so before the quest Dark is done. His clues are small and are never pointed out: the batteries in the ledger, the lamp in his tent at noon, the glow in his pocket, and his back to the Sun.",
+  "id": "desmond",
+  "name": "Desmond Oakes",
+  "role": "Treasurer, Umbra Society",
+  "normal_mood": "steady",
+  "drift": 40,
+  "moods": {
+    "steady": {
+      "label": "Steady",
+      "icon": "=",
+      "reason": "The columns add up.",
+      "price_scale": 1.0,
+      "lines": [
+        "A lamp battery costs less than a lost sandal. I've had to buy both.",
+        "I've priced a bigger tent. We like this tent.",
+        "Every tent peg is numbered. There's a spare, and the spare is numbered too.",
+        "Grandpa Teo pays his dues in cookies. I've had to invent a column.",
+        "I keep receipts for the free things too. It seems only fair.",
+        "Good batteries go in the tin. Tired ones go in the other tin. I check the tins.",
+        "The urn takes a liter an hour. The Society takes rather more."
+      ],
+      "friend_lines": [
+        "I've put you down as a friend of the Society. There's no fee.",
+        "You can lean on the table. It's been checked.",
+        "I kept a cup back for you. It's entered as breakage.",
+        "You ask before you touch the ledger. I noticed that."
+      ]
+    },
+    "pleased": {
+      "label": "Pleased",
+      "icon": "*",
+      "reason": "A kindness, received and entered.",
+      "price_scale": 1.0,
+      "lines": [
+        "The columns agree. Both of them. I had to sit down.",
+        "We came in under budget on rope. I've told nobody but you.",
+        "Somebody paid me back before I asked. I'm keeping the envelope."
+      ],
+      "friend_lines": [
+        "That was kind of you. I don't have a column for it. I'll rule a new one.",
+        "If I look cheerful, it's the arithmetic. And you, a little.",
+        "I've moved you up the list. It's a short list. You're at the top."
+      ]
+    }
+  },
+  "daily": [],
+  "triggers": [
+    { "on": "talk", "mood": "steady", "strength": 0, "friendship": 2, "reason": "Somebody stopped by the table." },
+    { "on": "choice", "is": "ask_about_ledger", "mood": "steady", "strength": 0, "friendship": 2, "reason": "Somebody asked about the ledger." },
+    { "on": "quest_done", "mood": "steady", "strength": 0, "friendship": 3, "reason": "A job finished and filed." },
+    { "on": "gift", "is": "liked", "mood": "pleased", "strength": 20, "friendship": 5, "reason": "Something warm to hold." },
+    { "on": "gift", "is": "neutral", "mood": "steady", "strength": 0, "friendship": 2, "reason": "A gift, entered under sundries." },
+    { "on": "gift", "is": "disliked", "mood": "steady", "strength": 0, "friendship": 1, "reason": "A noisy gift, though meant kindly." }
+  ],
+  "choices": [
+    {
+      "id": "ask_day",
+      "text": "How are the accounts today?",
+      "replies": {
+        "steady": "Balanced. We spent nothing and lost a spoon. The spoon is under review.",
+        "pleased": "Better than balanced. There's a little left over. I've counted it again, for pleasure."
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_about_ledger",
+      "text": "What's in the ledger?",
+      "replies": {
+        "steady": "This week? Tea, 2 tins. Rope, 30 m. Then batteries, 40, misc. Then sugar.",
+        "pleased": "All sorts. Sugar, rope, batteries, 40, misc. We're ahead on sugar."
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_cooler",
+      "text": "What's in the cooler?",
+      "replies": {
+        "steady": "Sandwiches, by initial. Mine says D. Nobody has taken it, so the system works.",
+        "pleased": "Sandwiches, and a spare for you. It says G, for guest."
+      },
+      "moods": [],
+      "min_friendship": 0
+    }
+  ],
+  "gifts": {
+    "liked": [],
+    "disliked": ["bubble_pods"],
+    "dishes": {
+      "liked": {
+        "berry_broth": "It's warm. I'll hold it a while.",
+        "colony_stew": "1 pot, 11 bowls. That's under budget. Thank you."
+      },
+      "neutral": "Lunch, donated. That has a column of its own. Thank you.",
+      "disliked": {
+        "pod_hotpot": "It's still popping. Thank you. I'll wait until it's finished."
+      }
+    },
+    "replies": {
+      "liked": "That's generous. I'll write it down in pen.",
+      "neutral": "I'll enter it under sundries.",
+      "disliked": "They pop. In the tent. At night."
+    }
+  },
+  "friend_at": 20,
+  "after": [
+    { "quest": "bring_a_poncho", "lines": [
+      "You marked every viewer and showed your work. I've kept the page.",
+      "Hester has my viewer. It suits her. I had other things to look at."
+    ] },
+    { "quest": "blink", "lines": [
+      "I've filed the strips from that short pass. They take up very little room.",
+      "You read a meter the way I read an invoice. I mean that well."
+    ] },
+    { "quest": "stand_in_a_line", "lines": [
+      "The speed you worked out is in the ledger. There's no charge for it.",
+      "I've noted who kept their eyes open for that pass. It wasn't me."
+    ] },
+    { "quest": "the_shadows_edge", "lines": [
+      "I walked your flag the last bit. It's the farthest I've gone for a piece of cloth.",
+      "The flag came back in good order. I've returned it to stock."
+    ] },
+    { "quest": "the_wrong_side_of_the_moon", "lines": [
+      "Three tickets to the wrong side, no refund. You can't put a price on turning a globe.",
+      "I checked your minutes against the timetable. They agree. I had tea to celebrate."
+    ] },
+    { "quest": "dark", "lines": [
+      "It was full up there. I keep looking for a column to put that in.",
+      "I switched the tent lamp off last night. Just to see. It was fine. It was quite nice.",
+      "I came in under budget on batteries this week. You may draw your own conclusions."
+    ] }
+  ],
+  "memory_lines": {
+    "gift_liked": "That gift of yours was still warm when I closed the books. Thank you.",
+    "gift_disliked": "The pods have stopped, I think. I've moved them two tents along.",
+    "quest_done": "That job is closed, signed and filed. You were very thorough.",
+    "quest_declined": "That's all right. I've left the line blank.",
+    "quest_ignored": "I've crossed that one out. With a ruler."
+  },
+  "quests": []
+}
