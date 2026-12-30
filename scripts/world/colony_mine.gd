@@ -44,6 +44,7 @@ const DIM_FLOOR: float = 0.5
 var _built_shored: Array = []
 var _built_air_cleared: Array = []
 var _built_charges_safe: Array = []
+var _stove_body: StaticBody3D
 var _rockfalls: Node3D
 var _bad_air: Node3D
 var _charges: Node3D
@@ -103,16 +104,23 @@ func _build_zone() -> void:
 			_draw_charge(charge)
 		_build_depth_decor()
 		if ZoneDepth.has_way_down(_built_depth):
-			_depth_props.build_hatch(_built_depth)
+			_depth_props.build_hatch(_built_depth, MineDepth.ZONE)
+			_block_hatch_arch()
 		GameState.finds_changed.connect(_on_finds_changed)
 	else:
 		_depth_props.build_hatch(0, MineDepth.ZONE)
+		_block_hatch_arch()
 		_draw_crate()
 		_draw_sign()
 		_build_hub_decor()
 		_rover.get_parent().add_child(CampProps.new(MineDepth.ZONE))
+		# The heater stove juts past the tent.
+		_stove_body = MineCart.obstacle(_depth_props, Camp.position(MineDepth.ZONE) + Vector3(-1.25, 0.0, 0.9), Vector3(0.5, 0.6, 0.5))
+		_block_stove()
+		GameState.camps_changed.connect(_block_stove)
 	# The lift station: at the hub, and at the depths that have one (3 and 6). Broken until repaired.
 	if ZoneDepth.is_lift_depth(_built_depth, _zone_id()) or _built_depth == 0:
+		MineCart.obstacle(_depth_props, ZoneDepth.lift_position(_built_depth) + LiftBeacon.LIFT_OFFSET, Vector3(0.2, 2.4, 0.2))
 		_depth_props.build_lift(_built_depth, GameState.is_lift_repaired(MineDepth.ZONE, _lift_depth()))
 		GameState.lifts_changed.connect(_on_lifts_changed)
 	_add_scatter()
@@ -245,6 +253,18 @@ func _draw_rockfall(fall: Dictionary) -> void:
 		_rockfalls.add_child(TunnelLook.warning("%s ROCKFALL" % id.to_upper(), at + Vector3(0.0, 1.9, 0.0), TunnelLook.BROKEN_RED))
 
 
+## The way down's arch is drawn for every hub; only here do its legs stop a mine cart.
+func _block_hatch_arch() -> void:
+	var hatch := _depth_props.get_node("Hatch") as Node3D
+	for side: float in [-0.5, 0.5]:
+		MineCart.obstacle(hatch, Vector3(side * ZoneDepthProps.HATCH_ARCH_SPAN_M, 0.0, -1.25), Vector3(MineLook.TIMBER_FOOT_W, ZoneDepthProps.HATCH_ARCH_HEIGHT_M, MineLook.TIMBER_FOOT_W))
+
+
+## The stove stands once the camp is open.
+func _block_stove() -> void:
+	_stove_body.set_deferred("collision_layer", MineCart.PROP_LAYER if GameState.camps_open.has(MineDepth.ZONE) else 0)
+
+
 ## The crate that sells shoring props, with the fan crate beside it [PLACEHOLDER].
 func _draw_crate() -> void:
 	_depth_props.add_child(MineLook.build_prop_crate(MineDepth.crate_position()))
@@ -338,6 +358,7 @@ func _draw_sign() -> void:
 	board.name = "NoticeSign"
 	board.position = MineDepth.sign_position()
 	_depth_props.add_child(board)
+	MineCart.obstacle(board, Vector3.ZERO, Vector3(1.94, 1.7, 0.28))
 	MineLook.add_sign_trim(board)
 
 

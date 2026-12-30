@@ -5,6 +5,7 @@ const Stall := preload("res://tests/test_bram_stall.gd")
 const Trip := preload("res://tests/test_mines_on_foot.gd")
 const Net := preload("res://tests/test_tunnel_walkers.gd")
 const Bike := preload("res://tests/test_motorcycle.gd")
+const Sync := preload("res://scripts/autoload/CoopSync.gd")
 const HOST := "player_1"
 const PAL := "player_2"
 const CART := BuiltWheels.MINE_CART
@@ -224,6 +225,199 @@ func test_unload_and_rescue_only_bill_the_ore_since() -> String:
 	return ""
 
 
+func test_guest_rescue_before_and_after_unloading() -> String:
+	for unload: bool in [false, true]:
+		var net := Net.new()
+		var session := net._host()
+		var host := net._walkers(session)
+		var farm: Node = host.farm
+		farm.walkers_node = host
+		session.commands.walkers = host
+		var at := MineCart.unload_position()
+		farm.rover_zone = MINE
+		farm.rover_depth = 1
+		farm.player_places[PAL] = [MINE, 1]
+		farm.rover_transforms[GameState.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, at)
+		_own(farm, PAL)
+		host._put_in_zone(PAL, MINE, 1, [at.x, 0.0, at.z, 0.0, 0.0])
+		farm._ore_at_entry = 50
+		farm.crystal_ore = 62
+		# The host's farm reaches the guest's copy as it does in a game.
+		var host_sync: Node = Sync.new()
+		host_sync.start(session, farm)
+		var joined: Node = net._session()
+		var guest_sync: Node = Sync.new()
+		guest_sync.start(joined, joined.commands.state)
+		FarmCommands.guest = true
+		joined.join(Net.LOCAL, session.port())
+		var guest: Node = joined.commands.state
+		var sees := func() -> bool:
+			host_sync.send_farm("")
+			return net._until(func() -> bool: return guest.crystal_ore == farm.crystal_ore and guest.ore_carried_in() == farm.ore_carried_in())
+		var problem: String = ""
+		if not net._until(func() -> bool: return guest.ore_carried_in() == 12):
+			problem = "The guest never saw the trip's ore."
+		if problem == "" and unload:
+			# One process plays both ends, so the host answers before it sends the farm.
+			session.command_done.disconnect(host_sync.send_farm)
+			FarmCommands.guest = false  # the host runs the request
+			var answer := net._request(joined, UNLOAD, [GameClock.get_day_index()])
+			net._until(func() -> bool: return not answer.is_empty())
+			FarmCommands.guest = true
+			if answer != [""] or farm.ore_carried_in() != 0:
+				problem = "Guest unload: %s" % [answer]
+			elif not sees.call() or guest.ore_carried_in() != 0:
+				problem = "The guest still counts %d ore as carried." % guest.ore_carried_in()
+		if problem == "":
+			farm.crystal_ore += 6
+			var credits: int = farm.credits
+			FarmCommands.guest = false  # the host's own rescue
+			var bill: Dictionary = farm.rescue_from_tunnels(PAL)
+			FarmCommands.guest = true
+			if bill != TunnelRecall.cost(credits, 6 if unload else 18) or farm.crystal_ore != 68 - int(bill.ore):
+				problem = "Guest rescue billed %s (unloaded: %s)" % [bill, unload]
+			elif not sees.call():
+				problem = "The guest's count differs after the rescue."
+		net._end_with("")
+		FarmCommands.guest = false
+		host_sync.free()
+		guest_sync.free()
+		if problem != "":
+			return problem
+	return ""
+
+
+## A finger down and up through the engine, which also makes a mouse click of it.
+func _finger_tap(at: Vector2) -> void:
+	for pressed: bool in [true, false]:
+		var touch := InputEventScreenTouch.new()
+		touch.pressed = pressed
+		touch.position = (Engine.get_main_loop() as SceneTree).root.get_final_transform() * at
+		Input.parse_input_event(touch)
+		Input.flush_buffered_events()
+
+
+## The cart is driven into each solid thing in the built hub and one depth.
+func test_the_cart_stops_at_solid_props_and_backs_out() -> String:
+	var errors := PackedStringArray()
+	for depth: int in [0, 1]:
+		var saved := SaveGame.snapshot()
+		var old := [ZoneDepth.local_depth, ZoneDepth.local_layout, ZoneDepth.local_zone]
+		var scene: ColonyMine = await _built_mine(depth)
+		_own(GameState, HOST)
+		CoopWalkers.toggle_ride(HOST, CART)
+		var rider: TunnelWalker = scene._walkers._own
+		scene._walkers.set_physics_process(false)
+		scene._walkers.set_process(false)
+		rider.set_physics_process(false)
+		rider.set_process(false)
+		# [what, middle of its footprint, half width and depth]
+		var targets: Array = []
+		var hatch: Vector3 = MineDepth.hatch_position() if depth == 0 else ZoneDepth.descent_position(depth, MINE)
+		for side: float in [-1.5, 1.5]:
+			targets.append(["arch leg %.1f" % side, hatch + Vector3(side, 0.0, -1.25), Vector2(0.21, 0.21)])
+		var rover_at: Vector3 = scene._rover.global_position
+		targets.append(["rover", Vector3(rover_at.x, 0.0, rover_at.z), Vector2.ZERO])
+		if depth == 0:
+			targets.append(["notice board", MineDepth.sign_position(), Vector2(0.97, 0.14)])
+			targets.append(["timber", ColonyMine.DECOR_TIMBER_AT + Vector3.RIGHT * 3.9, Vector2(0.21, 0.21)])
+			targets.append(["lift beacon", ZoneDepth.lift_position(0) + LiftBeacon.LIFT_OFFSET, Vector2(0.1, 0.1)])
+		else:
+			var beacon: Vector3 = scene._exit_pad.global_position + WayUpBeacon.PAD_OFFSET
+			targets.append(["way-up beacon", Vector3(beacon.x, 0.0, beacon.z), Vector2(0.3, 0.3)])
+			var fall: Dictionary = (ZoneDepth.local_layout["rockfalls"][0] as Dictionary).duplicate()
+			var fall_at: Vector3 = MineDepth.rockfall_position(fall)
+			for shored: bool in [false, true]:
+				for node: Node in scene._rockfalls.get_children():
+					node.free()
+				fall["shored"] = shored
+				scene._draw_rockfall(fall)
+				if not shored:
+					await _drive_at(scene, ["rockfall", fall_at, Vector2(1.32, 1.21)], errors)
+					continue
+				var arch: Node3D = scene._rockfalls.get_node("SupportArch")
+				var leg: Vector3 = arch.global_position + arch.global_basis.x * ColonyMine.ARCH_SPAN_M * 0.5
+				await _drive_at(scene, ["shored arch", leg, Vector2(0.21, 0.21)], errors)
+		if depth == 0:
+			# The tent and the rock leave no straight run at the stove, so ask for room beside it.
+			var by_stove: Vector3 = Camp.position(MINE) + Vector3(-1.8, 0.0, 0.75)
+			var space := rider.get_world_3d().direct_space_state
+			if TunnelWalker.clear_on_floor(space, rider.grid, by_stove, true, false, true) \
+					or not TunnelWalker.clear_on_floor(space, rider.grid, by_stove, true):
+				errors.append("The camp stove should stop a cart, not a walker")
+		for target: Array in targets:
+			await _drive_at(scene, target, errors)
+		scene.free()
+		ZoneDepth.local_depth = old[0]
+		ZoneDepth.local_layout = old[1]
+		ZoneDepth.local_zone = old[2]
+		CoopWalkers.forget()
+		SaveGame.restore(saved)
+	return ", ".join(errors)
+
+
+## Drives at `target` from the first side with a clear run-up, then away again. A zero
+## size takes whatever stops the cart short of the middle.
+func _drive_at(scene: ColonyMine, target: Array, errors: PackedStringArray) -> void:
+	var tree: SceneTree = Engine.get_main_loop()
+	await tree.physics_frame
+	var rider: TunnelWalker = scene._walkers._own
+	var space := rider.get_world_3d().direct_space_state
+	var middle: Vector3 = target[1]
+	var half: Vector2 = target[2]
+	var what: String = "%s at depth %d" % [target[0], ZoneDepth.local_depth]
+	for dir: Vector3 in [Vector3.FORWARD, Vector3.BACK, Vector3.LEFT, Vector3.RIGHT]:
+		var sized: bool = half != Vector2.ZERO
+		var reach: float = (half.x if dir.x != 0.0 else half.y) + MineCart.RADIUS_M if sized else 3.2
+		var start: Vector3 = middle - dir * (reach + (1.2 if sized else 0.0))
+		var near: Vector3 = middle - dir * (reach + 0.1) if sized else start
+		if not TunnelWalker.clear_on_floor(space, rider.grid, start, rider.hub, false, true) \
+				or not TunnelWalker.clear_on_floor(space, rider.grid, near, rider.hub, false, true):
+			continue
+		rider.global_position = start
+		rider.rotation.y = atan2(-dir.x, -dir.z)
+		rider._pace = 0.0
+		rider._last_good = start
+		for frame: int in 240:
+			if frame % 8 == 0:
+				await tree.physics_frame
+			rider.walk(dir, rider.get_physics_process_delta_time())
+		var short: float = (middle - rider.global_position).dot(dir)
+		var stopped: Vector3 = rider.global_position
+		if sized and absf(short - reach) > 0.12:
+			errors.append("%s: stopped %.2f from the middle, not %.2f" % [what, short, reach])
+		elif not sized and (short < MineCart.RADIUS_M or (stopped - start).dot(dir) < 0.3):
+			errors.append("%s: stopped %.2f from the middle" % [what, short])
+		rider._pace = 0.0
+		for frame: int in 120:
+			if frame % 8 == 0:
+				await tree.physics_frame
+			rider.walk(-dir, rider.get_physics_process_delta_time())
+		if (stopped - rider.global_position).dot(dir) < 0.5:
+			errors.append("%s: could not back out" % what)
+		return
+	errors.append("%s: no clear run-up round %s (stand %s)" % [what, middle, rider.global_position])
+
+
+## The local player at the landing of a built Colony Mine, the camp open. The caller
+## snapshots and restores the game.
+func _built_mine(depth: int) -> ColonyMine:
+	GameState.new_farm()
+	GameState.rover_zone = MINE
+	GameState.rover_depth = depth
+	GameState.player_places[HOST] = [MINE, depth]
+	GameState.camps_open.append(MINE)
+	ZoneDepth.follow(depth, GameState.world_seed, GameClock.get_day_index(), MINE)
+	var at := MineCart.unload_position() + Vector3.LEFT * 2.0
+	CoopWalkers._put_in_zone(HOST, MINE, depth, [at.x, 0.0, at.z, 0.0, 0.0])
+	var tree: SceneTree = Engine.get_main_loop()
+	var scene: ColonyMine = preload("res://scenes/colony_mine.tscn").instantiate()
+	tree.root.add_child(scene)
+	await tree.physics_frame
+	await tree.physics_frame
+	return scene
+
+
 func test_guest_movement_late_join_and_unloading() -> String:
 	var net := Net.new()
 	var session := net._host()
@@ -434,6 +628,13 @@ func test_mine_toolbar_and_landing_prompt() -> String:
 		scene._input(tap)
 		if MineCart.riding(CoopWalkers, HOST):
 			errors.append("Tap to step off")
+		# One finger: the touch, and the mouse click the engine makes from it, toggle once.
+		_finger_tap(tap.position)
+		if not MineCart.riding(CoopWalkers, HOST):
+			errors.append("One tap should mount")
+		_finger_tap(tap.position)
+		if MineCart.riding(CoopWalkers, HOST):
+			errors.append("The next tap should step off")
 		GameState._ore_at_entry = GameState.crystal_ore
 		if not scene._unload_near(at).is_empty():
 			errors.append("Nothing to unload")

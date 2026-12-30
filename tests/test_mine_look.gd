@@ -17,7 +17,8 @@ func _free(node: Node) -> void:
 
 
 func _has_collision(node: Node) -> bool:
-	if node is CollisionObject3D:
+	# The mine cart's own blocks, on a layer nothing else reads, don't count.
+	if node is CollisionObject3D and (node as CollisionObject3D).collision_layer != MineCart.PROP_LAYER:
 		return true
 	for child: Node in node.get_children():
 		if _has_collision(child):

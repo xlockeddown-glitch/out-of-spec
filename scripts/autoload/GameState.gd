@@ -3712,7 +3712,7 @@ func restore_checked_farm(data: Dictionary) -> void:
 	_car_sleepers.clear()
 	_tea_company.clear()
 	_rescue_notes.assign(data.get("pending_rescue_notes", []))
-	if not trip_on_foot:
+	if not trip_on_foot and not FarmCommands.guest:  # a joining guest keeps the host's mark
 		_ore_at_entry = -1
 	zone_heat_trip = false
 	if not FarmCommands.guest:

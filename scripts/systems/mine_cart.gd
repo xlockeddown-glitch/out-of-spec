@@ -95,8 +95,10 @@ static func unload_position() -> Vector3:
 
 
 ## Mine dressing only blocks the cart. Ordinary walkers and rovers keep their masks.
-static func obstacle(parent: Node3D, at: Vector3, size: Vector3) -> void:
-	TunnelWalker.prop_box(parent, at + Vector3.UP * size.y * 0.5, size).collision_layer = PROP_LAYER
+static func obstacle(parent: Node3D, at: Vector3, size: Vector3) -> StaticBody3D:
+	var body: StaticBody3D = TunnelWalker.prop_box(parent, at + Vector3.UP * size.y * 0.5, size)
+	body.collision_layer = PROP_LAYER
+	return body
 
 
 static func near_unload(at: Vector3) -> bool:
