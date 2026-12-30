@@ -1173,7 +1173,18 @@ func _cart_path_clear(from: Vector3, to: Vector3, riding: bool) -> bool:
 		for step: int in range(1, steps):
 			if not _zone_floor(from.lerp(to, float(step) / steps), MineCart.SWEEP_RADIUS_M):
 				return false
-	return MineCart.clear_of(_mine_blocks(), from, to, MineCart.RADIUS_M - BLOCK_SLACK_M, riding)
+	return MineCart.clear_of(_mine_blocks(), from, to, MineCart.RADIUS_M - BLOCK_SLACK_M, riding) \
+			and _cart_passes_rover(from, to, riding)
+
+
+## A parked rover is solid to the cart too. It moves, so it is not one of the cached blocks.
+func _cart_passes_rover(from: Vector3, to: Vector3, riding: bool) -> bool:
+	var rover_id: String = farm.TUNNEL_ROVER
+	if rovers.driver(rover_id) != "" or not rovers.has_place(rover_id):
+		return true
+	# In the rover's own frame its turned hull is a plain rect.
+	var into: Transform3D = rovers.place(rover_id).affine_inverse()
+	return MineCart.clear_of([MineCart.ROVER_HULL], into * from, into * to, MineCart.RADIUS_M - BLOCK_SLACK_M, riding)
 
 
 ## The mine floor's solid dressing on the depth below, from this host's farm.

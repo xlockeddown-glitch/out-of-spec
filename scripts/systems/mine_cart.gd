@@ -17,6 +17,8 @@ const FOOT_REST := Vector3(0.171, 0.27, -0.184)
 ## Enclose the whole cart even while turning in place.
 const RADIUS_M: float = 0.65
 const PROP_LAYER: int = 1 << 24
+## The rover's collision box from above, in its own frame (RoverShape in the zone scenes).
+const ROVER_HULL := Rect2(-0.8, -1.2, 1.6, 2.4)
 const SPEED_SLACK_MPS: float = 0.15
 const TURN_RAD_S: float = 9.0
 const SPEED_UP_S: float = 0.5

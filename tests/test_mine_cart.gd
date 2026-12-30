@@ -410,7 +410,7 @@ func _built_mine(depth: int, worked: bool = false) -> ColonyMine:
 		var day: int = GameClock.get_day_index()
 		var rooms: Array = MineDepth.ROCKFALL_IDS.map(func(id: String) -> String: return MineDepth.storage_id(depth, id))
 		var pockets: Array = MineDepth.BAD_AIR_IDS.map(func(id: String) -> String: return MineDepth.storage_id(depth, id))
-		GameState.lifts_repaired[MINE] = [depth]
+		GameState.lifts_repaired[MINE] = [depth if depth > 0 else 3]  # the hub has no lift depth of its own
 		GameState.rooms_shored[MINE] = {"day": day, "ids": rooms}
 		GameState.air_cleared[MINE] = {"day": day, "ids": pockets}
 	ZoneDepth.follow(depth, GameState.world_seed, GameClock.get_day_index(), MINE)
@@ -435,7 +435,7 @@ func test_guest_movement_late_join_and_unloading() -> String:
 	farm.rover_zone = MINE
 	farm.rover_depth = 1
 	farm.player_places[HOST] = [MINE, 1]
-	farm.rover_transforms[GameState.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, at)
+	farm.rover_transforms[GameState.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, at + Vector3.BACK * 2.0)  # beside them, not on them
 	_own(farm, HOST)
 	host._put_in_zone(HOST, MINE, 1, [at.x, 0.0, at.z, 0.0, 0.0])
 	host.toggle_ride(HOST, CART)
@@ -601,7 +601,7 @@ func test_farm_toolbar_leaves_the_cart_below() -> String:
 
 func test_host_geometry_matches_the_built_mine() -> String:
 	var errors := PackedStringArray()
-	for row: Array in [[0, false], [1, false], [2, false], [3, false], [1, true], [2, true], [3, true]]:
+	for row: Array in [[0, false], [1, false], [2, false], [3, false], [1, true], [2, true], [3, true], [0, true], [6, true]]:
 		var depth: int = row[0]
 		var saved := SaveGame.snapshot()
 		var old := [ZoneDepth.local_depth, ZoneDepth.local_layout, ZoneDepth.local_zone]
@@ -614,6 +614,10 @@ func test_host_geometry_matches_the_built_mine() -> String:
 			var box: AABB = hit.global_transform * AABB(-(hit.shape as BoxShape3D).size * 0.5, (hit.shape as BoxShape3D).size)
 			built.append(Rect2(box.position.x, box.position.z, box.size.x, box.size.z))
 		var told: Array[Rect2] = CoopWalkers._mine_blocks()
+		var hull: CollisionShape3D = scene._rover.get_node("CollisionShape3D")
+		var size: Vector3 = (hull.shape as BoxShape3D).size
+		if not Vector2(size.x, size.z).is_equal_approx(MineCart.ROVER_HULL.size):
+			errors.append("depth %d: the host's rover hull is not %s" % [depth, size])
 		for pair: Array in [["the host is missing", built, told], ["the host invents", told, built]]:
 			for rect: Rect2 in pair[1]:
 				if not (pair[2] as Array).any(func(other: Rect2) -> bool: return rect.position.distance_to(other.position) < 0.05 and rect.size.distance_to(other.size) < 0.05):
@@ -656,6 +660,44 @@ func test_guest_cart_cannot_drive_through_a_post() -> String:
 		var moved: bool = net._at(host, PAL).is_equal_approx(to)
 		if moved != row[2]:
 			problem = "Cart from %s to %s: moved %s" % [row[0], row[1], moved]
+			break
+	return net._end_with(problem)
+
+
+func test_guest_cart_cannot_drive_through_a_parked_rover() -> String:
+	var net := Net.new()
+	var session := net._host()
+	var host := net._walkers(session)
+	var farm: Node = host.farm
+	farm.walkers_node = host
+	session.commands.walkers = host
+	farm.rover_zone = MINE
+	farm.rover_depth = 1
+	farm.player_places[PAL] = [MINE, 1]
+	var at := MineCart.unload_position()
+	# Turned a quarter, so its length lies along x.
+	farm.rover_transforms[GameState.TUNNEL_ROVER] = Transform3D(Basis(Vector3.UP, PI * 0.5), at)
+	_own(farm, PAL)
+	var tag := CoopWalkers.zone_tag(MINE, 1) + MineCart.TAG
+	var now := Time.get_ticks_msec()
+	var problem := ""
+	var far: Vector3 = at + Vector3.LEFT * 2.2
+	var close: Vector3 = at + Vector3.LEFT * 1.5
+	# [from, to, driven, moves]: into it parked, into it driven, away from an overlap.
+	for row: Array in [[far, close, false, false], [far, close, true, true], [close, far, false, true]]:
+		var from: Vector3 = row[0]
+		var to: Vector3 = row[1]
+		host._put_in_zone(PAL, MINE, 1, [from.x, 0.0, from.z, 0.0, 0.0])
+		host._set_ride(PAL, CART)
+		host.rovers._drivers.erase(GameState.TUNNEL_ROVER)
+		if row[2]:
+			host.rovers._drivers[GameState.TUNNEL_ROVER] = [HOST, now + 100000]
+		host._reach[PAL] = [20.0, now]
+		now += 100
+		host._on_walked(PAL, [to.x, 0.0, to.z, 0.0, 4.0, tag], now)
+		var moved: bool = net._at(host, PAL).is_equal_approx(to)
+		if moved != row[3]:
+			problem = "Cart from %s to %s, driven %s: moved %s" % [from, to, row[2], moved]
 			break
 	return net._end_with(problem)
 
