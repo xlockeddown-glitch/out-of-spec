@@ -250,7 +250,7 @@ func test_knowing_about_the_lamp_changes_four_lines() -> String:
 func test_the_lines_fit_the_stage() -> String:
 	# Words of the dark as something seen, and as something still to come.
 	var seen: Array[String] = ["one seen", "up on the ledge", "up there", "all the way home", "i sat beside", "lamp off"]
-	var waiting: Array[String] = ["i've waited", "in pencil. ", "approved", "put myself down"]
+	var waiting: Array[String] = ["i've waited", "approved", "put myself down"]
 	return _meters._alone(func(farm: Node, _walkers: Node, _heard: Array[int]) -> String:
 		var spoken: Dictionary[String, bool] = {}
 		for pick: int in [0, 1, 2]:
@@ -272,7 +272,7 @@ func test_the_lines_fit_the_stage() -> String:
 								return "At '%s' %s says: %s" % [stage, npc, said]
 		# Each word on the lists is in some line, or the list checks nothing.
 		for word: String in seen + waiting:
-			if word != "in pencil. " and not spoken.keys().any(func(said: String) -> bool: return word in said):
+			if not spoken.keys().any(func(said: String) -> bool: return word in said):
 				return "Nobody says '%s' at any stage." % word
 		return "")
 
