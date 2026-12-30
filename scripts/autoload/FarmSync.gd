@@ -282,7 +282,7 @@ static func marks_of(taken: Dictionary, log_marks: Dictionary = {}) -> Dictionar
 			for who: String in taken[field]:
 				for kind: String in taken[field][who]:
 					var pair: Array = taken[field][who][kind]
-					var capacity: float = BuiltWheels.RIDES[kind].ranges[pair[0]]
+					var capacity: float = maxf(1.0, BuiltWheels.RIDES[kind].ranges[pair[0]])  # the mine cart has none
 					badges.append([who, kind, pair[0], floori(10.0 * pair[1] / capacity)])
 			out[field] = [hash(badges)]
 			continue

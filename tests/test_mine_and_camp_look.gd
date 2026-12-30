@@ -283,7 +283,9 @@ func test_round_shapes_face_outward() -> String:
 
 func test_the_looks_bring_no_solid() -> String:
 	return _each(func(what: String, piece: Node3D) -> String:
-		var bodies: int = piece.find_children("*", "CollisionObject3D", true, false).size()
+		# A body on the cart's own layer stops no player.
+		var bodies: int = piece.find_children("*", "CollisionObject3D", true, false).filter(
+				func(body: CollisionObject3D) -> bool: return body.collision_layer != MineCart.PROP_LAYER).size()
 		var was: int = 1 if what.ends_with("/Hut") else 0
 		return "" if bodies == was else "%s has %d solids, not %d." % [what, bodies, was])
 

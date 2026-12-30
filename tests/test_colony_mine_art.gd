@@ -224,7 +224,11 @@ func _clearance(path: String, corners: PackedVector3Array, blocks: Array[Transfo
 
 func _inspect(first: Node3D, second: Node3D) -> String:
 	for kind: String in ["Light3D", "CollisionObject3D", "CollisionShape3D", "CollisionPolygon3D"]:
-		if not first.find_children("*", kind, true, false).is_empty():
+		for found: Node in first.find_children("*", kind, true, false):
+			# The mine cart's own blocks, on a layer nothing else reads, don't count.
+			var body := (found.get_parent() if found is CollisionShape3D else found) as CollisionObject3D
+			if body != null and body.collision_layer == MineCart.PROP_LAYER:
+				continue
 			return "The art added a %s." % kind
 	var counts: Dictionary[Mesh, int] = {}
 	var cost: Dictionary[String, int] = {}

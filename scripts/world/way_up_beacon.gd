@@ -23,6 +23,8 @@ static func add_to_pad(pad: Node3D, depth: int) -> void:
 		var beacon := make()
 		beacon.position = PAD_OFFSET
 		pad.add_child(beacon)
+		if ZoneDepth.local_zone == MineDepth.ZONE:  # its post stops a mine cart
+			MineCart.obstacle(beacon, Vector3.ZERO, MineCart.WAY_UP_M)
 	else:
 		pad.add_child(TunnelLook.label(SIGN_LENT if GameState.rover_lent else SIGN_HOME, SIGN_AT))
 

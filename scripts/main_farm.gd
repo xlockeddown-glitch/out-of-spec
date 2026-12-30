@@ -731,6 +731,8 @@ func _ready() -> void:
 	_lots.animals = _animals
 	$WorldView/WorldViewport/World.add_child(_animals)
 	$WorldView/WorldViewport/World.add_child(FarmSounds.build(_rover))
+	_umbra_camp.add_child(UmbraSounds.at_camp(_umbra_camp,
+		func() -> Vector3: return FarmSounds.ear_of(_umbra_camp, _rover)))
 	$WorldView/WorldViewport/World.add_child(PuckerSounds.build(_rover))
 	_npc_view = NpcView.make(NpcRounds.FARM)
 	$WorldView/WorldViewport/World.add_child(_npc_view)
@@ -5029,7 +5031,7 @@ func _board_at_stall(pins: bool = false, kind: String = BuiltWheels.TRAIL) -> Ar
 	_stall.hidden.connect(_torque_game.skip)
 	GameClock.day_started.connect(_stall.close.unbind(1))
 	_torque_game.bucket_pins = pins
-	_torque_game.setup_hint = "Skip to keep your grade." if pins else "Skip to keep your range."
+	_torque_game.setup_hint = "Skip to keep your %s." % ("grade" if pins else ("speed" if kind == BuiltWheels.MINE_CART else "range"))
 	var subject: String = "The digger's bucket pins" if pins else "The %s's wheel nuts" % BuiltWheels.label(kind)
 	var score: int = await _play_torque(_torque_game, Time.get_ticks_usec(), subject, here)
 	if not is_inside_tree():

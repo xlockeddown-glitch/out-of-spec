@@ -70,7 +70,7 @@ var rover: RoverController
 var below: bool = false
 var _ground := GroundSounds.new()
 var _roll := AudioStreamPlayer.new()
-const WHEEL_PITCH := {FirstWheels.TRAIL: 1.02, FirstWheels.ATV: 0.85, FirstWheels.MOTORCYCLE: 0.95, FirstWheels.BOARD: 1.4, FirstWheels.SCOOTER: 1.55, FirstWheels.ELECTRIC: 1.15}
+const WHEEL_PITCH := {FirstWheels.TRAIL: 1.02, FirstWheels.ATV: 0.85, FirstWheels.MOTORCYCLE: 0.95, FirstWheels.MINE_CART: 1.1, FirstWheels.BOARD: 1.4, FirstWheels.SCOOTER: 1.55, FirstWheels.ELECTRIC: 1.15}
 const HUM_PITCH := {FirstWheels.TRAIL: 0.87, FirstWheels.ATV: 0.72, FirstWheels.MOTORCYCLE: 0.64}
 var _wheels: AudioStreamPlayer
 var _hum: AudioStreamPlayer
@@ -117,14 +117,14 @@ static func build(for_rover: RoverController, in_a_zone: bool = false) -> FarmSo
 
 
 func _ready() -> void:
+	_wheels = AudioStreamPlayer.new()
 	if not below:
-		_wheels = AudioStreamPlayer.new()
 		_hum = AudioStreamPlayer.new()
 	super()
 	CoopSession.lost.connect(_hush)
 	_add_loop(_roll, "Tyres", GroundSounds.ROLLS[&"dust"])
+	_add_loop(_wheels, "Wheels", GroundSounds.ROLLS[&"dust"])
 	if not below:
-		_add_loop(_wheels, "Wheels", GroundSounds.ROLLS[&"dust"])
 		_add_loop(_hum, "ScooterHum", MOTORS[&"twin_cell_battery_pack"])
 	_add_loop(_motor, "Motor", MOTOR)
 	_add_loop(_river, "River", RIVER)
@@ -150,10 +150,10 @@ func _hush() -> void:
 	super()
 	_motor.stop()
 	_roll.stop()
+	_wheels.stop()
+	_wheel_share = 0.0
 	if not below:
-		_wheels.stop()
 		_hum.stop()
-		_wheel_share = 0.0
 		_hum_share = 0.0
 		_wheel_fade = 0.0
 		_wheel_sample_s = 0.0
@@ -198,9 +198,10 @@ func _step_loops(delta: float) -> void:
 	var walking: bool = walker != null and not CoopWalkers.is_riding(GameState.local_player_id) and not CoopWalkers.rolling.has(GameState.local_player_id) and not CoopWalkers.driving.has(GameState.local_player_id)
 	if _ground.landed(walker.model if walking else null, walking and (walker is TunnelWalker or walker.is_on_floor())):
 		_boot(_ground.take(_under(walker.global_position)))
-	if below:
-		return
 	var ear: Vector3 = _ear()
+	if below:
+		_step_mine_cart(ear, delta)
+		return
 	_step_wheels(ear, delta)
 	_fetch_sounds(GolfCart.flat(ear))
 	_river_share = move_toward(_river_share, river_loudness(Vector2(ear.x, ear.z)), FADE_PER_S * delta)
@@ -279,6 +280,26 @@ func _step_wheels(ear: Vector3, delta: float) -> void:
 	if _wheel_share == 0.0:
 		_wheel_surface = &""
 		_wheel_sample_s = 0.0
+
+
+## Below, only a mine cart rolls. The loop follows the loudest one.
+func _step_mine_cart(ear: Vector3, delta: float) -> void:
+	var loudest: float = 0.0
+	var pose: Array = []
+	for who: String in CoopWalkers.rolling:
+		if not MineCart.riding(CoopWalkers, who) or not MineCart.here(CoopWalkers, who) or CoopWalkers.in_zone[who].depth != ZoneDepth.local_depth:
+			continue
+		var theirs: Array = CoopWalkers.pose_of(who)
+		var share: float = motor_loudness(absf(theirs[4]), CoopWalkers.spot(theirs).distance_to(ear), who == GameState.local_player_id)
+		if share > loudest:
+			loudest = share
+			pose = theirs
+	if not pose.is_empty():
+		if _wheel_share == 0.0:
+			_wheels.stream = GroundSounds.ROLLS[_under(CoopWalkers.spot(pose))]
+		_wheels.pitch_scale = WHEEL_PITCH[FirstWheels.MINE_CART] + absf(pose[4]) * 0.035
+	_wheel_share = move_toward(_wheel_share, loudest, FADE_PER_S * delta)
+	_set_loop(_wheels, _wheel_share, ROLL_DB - 9.0)
 
 
 ## One loop for every rover: it follows the loudest one.
