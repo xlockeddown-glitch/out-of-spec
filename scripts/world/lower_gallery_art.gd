@@ -14,6 +14,11 @@ const PLUM := Color("#885575")
 const LILAC := Color("#c08ba3")
 const FACE := Vector3(90, 0, 0)
 
+# What several curtains share, each drawn once in its own kit.
+var _hanger: RoundKit
+var _stitches: RoundKit
+var _button: RoundKit
+
 
 func join(root: Node3D) -> void:
 	var solid := MeshInstance3D.new()
@@ -26,6 +31,24 @@ func join(root: Node3D) -> void:
 # Heavy cloth curtain on a gently sagging wooden rod with fat wooden rings, deep round folds,
 # a soft uneven hem, a braided side tie-back tassel, and a stitched round felt patch for the dots.
 func curtain(n: int, tint: Color) -> void:
+	if _hanger == null:
+		var maker: RefCounted = (get_script() as GDScript).new()
+		maker.call(&"_hang")
+		_hanger = maker
+		_stitches = RoundKit.new()
+		for i: int in 6:
+			var a: float = i * TAU / 6.0
+			_stitches.rod(Vector3(0.482 * cos(a), 0.482 * sin(a), 0), Vector3(0.482 * cos(a + 0.16), 0.482 * sin(a + 0.16), 0), 0.015, BARK, 4)
+		_button = RoundKit.new()
+		_button.lathe([Vector2(0, -0.03), Vector2(0.089, -0.026), Vector2(0.089, 0.012),
+				Vector2(0.074, 0.03), Vector2(0, 0.03)], [BARK, BREAD, LINEN, P.CREAM], Vector3.ZERO, FACE, 6)
+	_copy(_hanger)
+	_pleats(n, tint)
+	_badge(n)
+
+
+# All that is the same on each of the nine: drawn once for the room, then set down nine times.
+func _hang() -> void:
 	# Gently sagging wooden curtain rod (y = 1.84 at ends, dipping to 1.79 in the middle).
 	tube([
 		Vector3(-0.89, 1.84, -0.82),
@@ -48,12 +71,23 @@ func curtain(n: int, tint: Color) -> void:
 		tube([at + Vector3(0, 1.67, -0.082), at + Vector3(0, 1.84, -0.082),
 				at + Vector3(0, 1.905, 0), at + Vector3(0, 1.84, 0.082),
 				at + Vector3(0, 1.67, 0.082)], 0.034, BREAD, 4)
-	_pleats(n, tint)
-	_badge(n)
+	lathe([Vector2(0, -0.095), Vector2(0.45, -0.082), Vector2(0.525, -0.036),
+			Vector2(0.535, 0.022), Vector2(0.50, 0.068), Vector2(0.455, 0.068),
+			Vector2(0.435, 0.044), Vector2(0, 0.046)],
+			[BARK, WALNUT, CLAY, BREAD, LINEN, PLUM, P.INK], Vector3(0, 1, -0.65), FACE, 12)
 	# Braided tie-back cord & chunky two-part tassel on the right post inviting a peek behind.
 	tube([Vector3(0.86, 0.78, -0.82), Vector3(0.84, 0.68, -0.68), Vector3(0.73, 0.66, -0.64)], 0.028, PEACH, 4)
 	ball(Vector3(0.075, 0.075, 0.075), BREAD, Vector3(0.73, 0.65, -0.64), Vector3.ZERO, 4)
 	ball(Vector3(0.108, 0.165, 0.108), CLAY, Vector3(0.73, 0.54, -0.64), Vector3.ZERO, 4)
+
+
+# Everything `other` drew, set down at `at` in this kit's frame.
+func _copy(other: RoundKit, at: Transform3D = Transform3D.IDENTITY) -> void:
+	var to: Transform3D = frame * at
+	for kind: int in KINDS:
+		_points[kind].append_array(to * other._points[kind])
+		_normals[kind].append_array(Transform3D(to.basis) * other._normals[kind])
+		_colors[kind].append_array(other._colors[kind])
 
 
 # Heavy draped cloth with deep round folds and a soft undulating hem.
@@ -93,19 +127,9 @@ func _pleats(n: int, tint: Color) -> void:
 # A plump stitched round cloth patch with a rolled piped edge.
 # The flat faces of the n covered buttons stay strictly at z = -0.56.
 func _badge(n: int) -> void:
-	var at := Vector3(0, 1, -0.65)
-	lathe([Vector2(0, -0.095), Vector2(0.45, -0.082), Vector2(0.525, -0.036),
-			Vector2(0.535, 0.022), Vector2(0.50, 0.068), Vector2(0.455, 0.068),
-			Vector2(0.435, 0.044), Vector2(0, 0.046)],
-			[BARK, WALNUT, CLAY, BREAD, LINEN, PLUM, P.INK], at, FACE, 12)
-	for i: int in 6:
-		var a: float = (i + n * 0.13) * TAU / 6.0
-		rod(at + Vector3(0.482 * cos(a), 0.482 * sin(a), 0.069),
-				at + Vector3(0.482 * cos(a + 0.16), 0.482 * sin(a + 0.16), 0.069), 0.015, BARK, 4)
+	_copy(_stitches, Transform3D(Basis(Vector3.BACK, n * 0.13 * TAU / 6.0), Vector3(0, 1, -0.581)))
 	for i: int in n:
-		var mark := Vector3((i % 3 - 1) * 0.25, 1.25 - floori(i / 3.0) * 0.25, -0.59)
-		lathe([Vector2(0, -0.03), Vector2(0.089, -0.026), Vector2(0.089, 0.012),
-				Vector2(0.074, 0.03), Vector2(0, 0.03)], [BARK, BREAD, LINEN, P.CREAM], mark, FACE, 6)
+		_copy(_button, Transform3D(Basis.IDENTITY, Vector3((i % 3 - 1) * 0.25, 1.25 - floori(i / 3.0) * 0.25, -0.59)))
 
 
 # Ballast's listening posts: wide cushioned coloured foot, chunkier turned wooden stem,
