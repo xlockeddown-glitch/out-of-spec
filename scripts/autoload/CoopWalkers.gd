@@ -105,11 +105,12 @@ const ON_FOOT: Array[StringName] = [
 	&"put_in_moon_jar", &"take_from_moon_jar", &"sign_moon", &"book_own_moon", &"plant_moon_flag",
 	&"maybe_open", &"maybe_hear", &"maybe_hold_bench", &"maybe_read", &"maybe_compare", &"maybe_name_cause", &"maybe_fix", &"maybe_tea", &"maybe_sign_out",
 	&"marble_start", &"marble_finish", &"marble_cancel",
+	&"cave_core_start", &"cave_core_finish", &"cave_core_cancel",
 	&"mine_start", &"mine_finish", &"mine_cancel", &"cook_cancel", &"sell_fish", &"sell_to_buyer", &"fish_cancel", &"pole_start", &"pole_finish", &"pole_cancel", &"pole_color", &"take_spare_pole",
 	&"tame_start", &"tame_step", &"tame_finish", &"tame_cancel", &"buy_showpiece", &"buy_pet", &"give_to_station", &"set_active_pet", &"set_pet_help", &"ask_pet_help", &"get_into_rover", &"ride_rover", &"tractor_pick_up", &"tractor_fit", &"tractor_inventory_opened", &"get_up", &"fish_bite", &"fish_reel", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"check_rover_battery", &"buy_fuel_can", &"check_board_wheel", &"buy_scooter", &"buy_electric_scooter", &"buy_cart", &"build_ride", &"build_digger", &"calibrate_ride", &"calibrate_digger", &"drive_cart", &"pour_fuel", &"dip_fuel_tank", &"calibrate_fuel_gauge", &"stow_fuel_can", &"take_fuel_can", &"order_bulk_fuel", &"pour_into_farm_tank", &"pump_into_tractor", &"pump_into_can", &"prove_pump_meter", &"adjust_pump_meter", &"collect_animal_find", &"collect_animal_gifts", &"feed_animals", &"go_to_bed", &"larder_export", &"larder_seal", &"larder_harvest", &"read_cave_probe", &"read_probe", &"read_station_log", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"shuttle_home", &"take_skill_step", &"return_skill_step", &"spend_xp_certificate", &"set_lab_coat_color", &"npc_conversation", &"npc_prompt", &"talk_to_npc", &"weigh_animal", &"place_structure", &"remove_structure", &"move_structure", &"repair_structure", &"upgrade_structure", &"npc_choose", &"npc_joke", &"npc_gift", &"npc_show", &"buy_substrate", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
 ]
 ## What someone riding as a passenger may ask for [ASSUMPTION].
-const WHILE_RIDING: Array[StringName] = [&"skip_first", &"pole_cancel", &"snow_cancel", &"mug_cancel", &"egg_cancel", &"core_cancel", &"frost_cancel", &"asterisk_cancel", &"display_cancel", &"grit_cancel", &"radio_cancel", &"rabbit_cancel", &"tortoise_cancel", &"dew_cancel", &"pollen_cancel", &"bath_cancel", &"wash_cancel", &"wobble_cancel", &"puff_cancel", &"knock_cancel", &"shape_cancel", &"forage_cancel", &"mine_cancel", &"marble_cancel", &"cook_cancel", &"fish_cancel", &"npc_conversation", &"set_tag_out", &"buy_showpiece", &"buy_pet", &"give_to_station", &"marmalade_sell", &"tame_cancel", &"set_active_pet", &"set_pet_help", &"ask_pet_help", &"hop_off_rover", &"get_up", &"go_to_bed", &"larder_export", &"larder_seal", &"larder_harvest", &"read_cave_probe", &"read_probe", &"check_rover_battery", &"buy_fuel_can", &"check_board_wheel", &"buy_scooter", &"buy_electric_scooter", &"buy_cart", &"build_ride", &"build_digger", &"calibrate_ride", &"calibrate_digger", &"order_bulk_fuel", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"shuttle_home", &"take_skill_step", &"return_skill_step", &"spend_xp_certificate", &"set_lab_coat_color", &"talk_to_npc", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"npc_choose", &"npc_joke", &"npc_gift", &"npc_show", &"buy_substrate", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
+const WHILE_RIDING: Array[StringName] = [&"skip_first", &"pole_cancel", &"snow_cancel", &"mug_cancel", &"egg_cancel", &"core_cancel", &"frost_cancel", &"asterisk_cancel", &"display_cancel", &"grit_cancel", &"radio_cancel", &"rabbit_cancel", &"tortoise_cancel", &"dew_cancel", &"pollen_cancel", &"bath_cancel", &"wash_cancel", &"wobble_cancel", &"puff_cancel", &"knock_cancel", &"shape_cancel", &"forage_cancel", &"mine_cancel", &"marble_cancel", &"cave_core_cancel", &"cook_cancel", &"fish_cancel", &"npc_conversation", &"set_tag_out", &"buy_showpiece", &"buy_pet", &"give_to_station", &"marmalade_sell", &"tame_cancel", &"set_active_pet", &"set_pet_help", &"ask_pet_help", &"hop_off_rover", &"get_up", &"go_to_bed", &"larder_export", &"larder_seal", &"larder_harvest", &"read_cave_probe", &"read_probe", &"check_rover_battery", &"buy_fuel_can", &"check_board_wheel", &"buy_scooter", &"buy_electric_scooter", &"buy_cart", &"build_ride", &"build_digger", &"calibrate_ride", &"calibrate_digger", &"order_bulk_fuel", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"shuttle_home", &"take_skill_step", &"return_skill_step", &"spend_xp_certificate", &"set_lab_coat_color", &"talk_to_npc", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"npc_choose", &"npc_joke", &"npc_gift", &"npc_show", &"buy_substrate", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
 	&"put_in_moon_jar", &"take_from_moon_jar", &"sign_moon", &"book_own_moon"]
 const REFUSAL: String = "On foot. Get in the rover first."
 const RIDING_REFUSAL: String = "Riding as a passenger. Hop off first."
@@ -188,6 +189,7 @@ var fetch_streak: Dictionary[String, int] = {}
 var scoops: Dictionary[String, Dictionary] = {}
 # A reliable pick can arrive before the first cave walker or the cave scene.
 var marble_poses: Dictionary[String, String] = {}
+var cave_job_poses: Dictionary[String, Dictionary] = {}
 var shovels: Dictionary[String, Dictionary] = {}
 var pet_poses: Dictionary[String, PetMoment] = {}
 var lines: Dictionary[String, Dictionary] = {}  # pose, water point and local start time
@@ -336,6 +338,7 @@ func _clear_lines() -> void:
 	scoops.clear()
 	shovels.clear()
 	marble_poses.clear()
+	cave_job_poses.clear()
 	pet_poses.clear()
 	lines.clear()
 	gathering.clear()
@@ -560,6 +563,8 @@ func _show_find(who: String, room: String, id: String, phase: String, mode: int)
 			marble_poses[who] = room
 		else:
 			marble_poses.erase(who)
+		return
+	if CaveJobs.show_pose(self, who, room, id, phase, mode):
 		return
 	if room == "digger":
 		scoops[who] = {"phase": phase, "start": Time.get_ticks_msec()}
@@ -1602,6 +1607,7 @@ func tick(now: int) -> void:
 		if TamingBar.expired(turn) or not TamingBar.here(farm, who, turn):
 			farm.tame_cancel(who)
 	DripMarbles.prune(farm)
+	CaveJobs.prune(farm)
 	for who: String in farm._mining.keys():
 		var play: Dictionary = farm._mining[who]
 		if not is_in_area(who, play.area) or Time.get_ticks_msec() - play.started > 10000 or (
@@ -1858,6 +1864,8 @@ func _move_area(player_id: String, to: String, move: Callable) -> void:
 		area_since[player_id] = GameClock.elapsed_days
 	if from != to and farm != null and player_id in farm._marble_turns:
 		farm.cancel_turn(player_id)
+	if from != to and farm != null:
+		CaveJobs.left_area(farm, player_id)
 	if from != to and farm != null and farm._mining.has(player_id):
 		farm.mine_cancel(player_id)
 	if from != to and Fishing.AREA_SPOT_CELLS.has(from) and not _is_guest():
@@ -2614,6 +2622,8 @@ func _on_player_left(player_id: String) -> void:
 	farm._wash_answers.erase(player_id)
 	farm._stack_answers.erase(player_id)
 	farm._puff_answers.erase(player_id)
+	cave_job_poses.erase(player_id)
+	CaveJobs.forget_answers(farm, player_id)
 	last_ride.erase(player_id)
 	farm.return_jar(player_id)
 	suit_lamps.erase(player_id)
@@ -2697,6 +2707,7 @@ func _on_player_joined(player_id: String) -> void:
 			if not pet.over():
 				session.tell_pet(who, pet.species, pet.phase, pet.mode, pet.rich, player_id, elapsed_ms)
 		DripMarbles.tell_joiner(self, player_id)
+		CaveJobs.tell_joiner(self, player_id)
 		for who: String in farm._mining:
 			var play: Dictionary = farm._mining[who]
 			if play.style in MiningBar.STYLES and play.mode != MinigameSettings.Mode.OFF:
