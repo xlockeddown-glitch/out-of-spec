@@ -6195,6 +6195,8 @@ func npc_reach_problem(npc_id: String, player_id: String = "") -> String:
 		return EchoCase.talk_problem(self, _player(player_id))
 	if npc_id in ElevatorTalk.PLACES:
 		return ElevatorTalk.talk_problem(self, _player(player_id), npc_id)
+	if npc_id in UmbraTalk.PEOPLE:
+		return UmbraTalk.reach_problem(self, _player(player_id), npc_id)
 	if npc_id not in NpcMoods.IDS or (npc_id == "kestrel" and not kestrel_present()):
 		return "Nobody to talk to."
 	var who: String = _player(player_id)
@@ -6257,6 +6259,8 @@ func npc_choose(npc_id: String, choice_id: String, player_id: String = "") -> St
 	var who: String = _player(player_id)
 	if who == MANAGER_ID:
 		return "Only players can talk to characters."
+	if npc_id in UmbraTalk.PEOPLE and choice_id.begins_with("umbra_"):
+		return UmbraTalk.choose(self, npc_id, choice_id, who)
 	for choice: Dictionary in NpcMoods.available_choices(self, npc_id, who):
 		if choice["id"] == choice_id:
 			NpcMoods.event(self, "choice", choice_id, who, npc_id)

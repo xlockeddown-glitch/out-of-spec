@@ -432,3 +432,20 @@ func test_unread_meter_still_restarts_a_part_way_reader() -> String:
 		farm.umbra_state.watched = true
 		D.new_trip(farm, who)
 		return "" if farm.umbra_stage == "sided" and not farm.umbra_state.audience.has(who) else "Kept a part-way place.")
+
+
+func test_the_ledge_shows_what_this_player_knows_of_the_lamp() -> String:
+	return await _at_offer(func(room: WalkAreaScene) -> String:
+		var me: String = GameState.local_player_id
+		var ui := room.ledge.performance.panel
+		for asked: bool in [false, true]:
+			NpcMoods.bond(GameState, "desmond", me, true).fired["umbra:lamp"] = 1 if asked else 2
+			for at: int in [16, 18, 24]:
+				# Off the line and back, so the panel draws it again.
+				for step: int in [at - 1, at]:
+					GameState.umbra_state.audience[me] = step
+					room._process(0.01)
+				var wanted: String = D.line("knew/%d" % at) if asked else D.line("lines/%d/Desmond" % at)
+				if wanted == "" or ui.speech.text != wanted:
+					return "Line %d, asked %s: '%s'." % [at, asked, ui.speech.text]
+		return "")

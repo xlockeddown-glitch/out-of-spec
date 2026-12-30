@@ -224,5 +224,35 @@
       "colony:soup": "Invite the man with the bowls. Splendid. One more place at table.",
       "tarantulas:curlyhair": "That is precisely the pile I wanted for the carpet."
     }
+  },
+  "hester": {
+    "fish": "It spends its life looking up at the light. I'd have it in the Society tomorrow.",
+    "animals": "Does it mind waiting about in a field? Then it's halfway to a badge.",
+    "colony": "Somebody carried that all this way, dear. People do pack the loveliest things.",
+    "tarantulas": "All those eyes, and it never looks up. What a waste of a good seat.",
+    "remember": "You showed me that one, dear. I liked it then, too.",
+    "favorite": "colony:party",
+    "reply": "A list for a party! Chairs, cake and somebody to sing. That's an eclipse trip, dear, with the sky left out.",
+    "things": {
+      "fish:channel_catfish": "Whiskers like my old rover driver. He got lost too.",
+      "animals:hen": "She goes to bed when it gets dark. Very sound. Bring her along.",
+      "colony:guest": "Fresh towels for a stranger. I'd have camped here sooner.",
+      "tarantulas:curlyhair": "What a sensible coat. Does it come in amber?"
+    }
+  },
+  "desmond": {
+    "fish": "Is there an upkeep? There's always an upkeep.",
+    "animals": "I'd need to know what it eats, and how often, and who's paying.",
+    "colony": "No receipt with it. Still, somebody looked after it. That's nearly the same.",
+    "tarantulas": "Eight feet. Boots would ruin it.",
+    "remember": "I have that one down already. The entry still stands.",
+    "favorite": "colony:soup",
+    "reply": "Soup for everybody, with the bowls counted. That's a warm evening and a good list. May I copy it out?",
+    "things": {
+      "fish:whiteleg_shrimp": "They travel in numbers. I can see the appeal.",
+      "animals:sleepers": "They all sleep in a heap. Yes. I can see why you would.",
+      "colony:ladder": "A ladder, itemized. Now that's a page I could frame.",
+      "tarantulas:banded_regolith_runner": "Neat stripes, evenly spaced. It could keep a ledger."
+    }
   }
 }

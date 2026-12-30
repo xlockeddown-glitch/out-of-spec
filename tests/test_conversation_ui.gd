@@ -76,6 +76,11 @@ func _check_screen() -> String:
 			GameState.elevator_state.stops = ElevatorCase.STOPS.duplicate()
 			var by_them: Vector3 = ElevatorTalk.talk_spot(ElevatorTalk.PLACES[id])
 			CoopWalkers.in_area[GameState.local_player_id] = {"area": ElevatorTalk.PLACES[id]["area"], "pose": [by_them.x, by_them.y, by_them.z, 0.0, 0.0]}
+		if id in UmbraTalk.PEOPLE:  # The Society has come, and they stand at its camp (slice 571).
+			GameState.quest_state[UmbraQuests.PONCHO] = {"accepted": 5, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}
+			CoopWalkers.in_area.erase(GameState.local_player_id)
+			var at_camp: Vector2 = UmbraQuests.spot(UmbraTalk.PEOPLE.find(id))
+			CoopWalkers.stand(GameState.local_player_id, Vector3(at_camp.x, 0.0, at_camp.y))
 		if id in ["merritt", "tibby"]:
 			NpcMoods.record_gift(GameState, id, "lensberry" if id == "merritt" else "biscuit_reed", GameState.local_player_id)
 		var opened: bool = ConversationUI.open_for(holder, id)

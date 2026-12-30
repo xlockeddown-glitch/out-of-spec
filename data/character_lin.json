@@ -244,6 +244,12 @@
     "quest_declined": "You said no, clearly and on time. I can work with a clear no.",
     "quest_ignored": "I left a gap in my notebook for that favor. It is still a gap. That is all right."
   },
+  "after": [
+    { "quest": "blink", "lines": [
+      "Eclipse at noon. Subjects' response: none. Excellent subjects.",
+      "I have written \"it got dark\" in the lab log. Beside it I have written \"so what\"."
+    ] }
+  ],
   "quests": [
     {
       "id": "lin_mood_request",
