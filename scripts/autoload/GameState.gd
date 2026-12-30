@@ -13722,6 +13722,8 @@ func ride_charge(player_id: String, kind: String = FirstWheels.ELECTRIC) -> floa
 		var pair: Array = built_rides.get(player_id, {}).get(kind, [])
 		if pair.is_empty():
 			return 0.0
+		if not FirstWheels.powered(kind):
+			return 1.0
 		var capacity: float = BuiltWheels.RIDES[kind].ranges[pair[0]]
 		return (capacity - pair[1]) / capacity
 	return (FirstWheels.RANGE_M - ride_used.get(player_id, 0.0)) / FirstWheels.RANGE_M
@@ -17453,6 +17455,16 @@ func buy_mine_props(player_id: String = "") -> String:
 	mine_props += MineDepth.PROPS_PER_BUY
 	mine_changed.emit()
 	return ""
+
+
+## Host: a mine cart's owner leaves the ore gained on this trip at the landing, where a rescue
+## can't take it. The farm counted that ore when it was mined, so its total stays the same.
+func unload_mine_cart(player_id: String = "") -> String:
+	var reason: String = MineCart.unload_problem(self, _walkers(), _player(player_id))
+	if reason == "":
+		_ore_at_entry = crystal_ore
+		mine_changed.emit()
+	return reason
 
 
 ## Host: the rover shores `rockfall_id` for today, spending a prop, for the player at
