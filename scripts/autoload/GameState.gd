@@ -23110,9 +23110,10 @@ func core_finish(ticket: int, picks: int, player_id: String = "") -> Dictionary:
 	core_halves.day = turn.day
 	var done: Dictionary = core_halves.get_or_add("done", {})
 	done.get_or_add(who, []).append(turn.slot)
-	var answer := {"ok": true, "ticket": ticket}
-	_core_answers[who] = answer
+	var before := skill_xp("earthworks", who)
 	_award_xp("core_" + row.rarity, who)
+	var answer := {"ok": true, "ticket": ticket, "xp": skill_xp("earthworks", who) - before}
+	_core_answers[who] = answer
 	_walkers().mining_pose(who, "core", KnockStones.pose_id(turn.at, MugCall.TIERS.find(row.rarity)), "cheer")
 	core_halves_changed.emit()
 	return answer.duplicate()

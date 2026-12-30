@@ -124,7 +124,7 @@ func _request() -> void:
 		_join.show()
 		_join.grab_focus()
 	elif _ticket:
-		_finish()
+		_finish(reply.get("xp", -1))
 	else:
 		_ticket = reply.ticket
 		_cancel_args = [_ticket]
@@ -143,16 +143,18 @@ func _request() -> void:
 			_feedback(_site.goal if _site.has("goal") else GOAL)
 		_track.queue_redraw()
 
-func _finish() -> void:
+# A negative xp means the reply was lost, so no amount is shown.
+func _finish(xp: int) -> void:
 	_lost = false
 	_pending = false
 	_won = true
 	_join.hide()
 	_back.grab_focus()
-	var source := DataManager.get_record(GameState.SKILLS_TABLE, "core_" + _row.rarity, "xp_sources")
 	var find: String = str(_site.done_line) if _site.has("done_line") else {"common": "A whole core!", "uncommon": "A striped core!", "rare": "Forked veins!",
 		"legendary": "A perfect hex bolt!"}[_row.rarity]
-	_hint.text = "%s   +%d Earthworks XP" % [find, source.xp]
+	_hint.text = find
+	if xp >= 0:
+		_hint.text += "   +%d Earthworks XP" % xp
 	_track.queue_redraw()
 	_play(2)
 
@@ -244,7 +246,7 @@ func _process(delta: float) -> void:
 	var who := GameState.local_player_id
 	var already_done: bool = _site.done.call(_slot, _day) if _site.has("done") else (_day == GameState.core_halves.get("day") and _slot in GameState.core_halves.done.get(who, []))
 	if _lost and _ticket and already_done:
-		_finish()
+		_finish(-1)
 	var still_near: bool = _site.near.call(who) if _site.has("near") else OldShapes.near(GameState, who, _at)
 	if _age >= CoreRoll.WAIT or _day != GameClock.get_day_index() or not still_near:
 		close(CoreRoll.LATER if _pending else "")

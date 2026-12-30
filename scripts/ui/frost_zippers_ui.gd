@@ -18,7 +18,6 @@ var _at: Vector2
 var _mode: int
 var _ticket := 0
 var _tier: String
-var _base_xp: int
 var _path: Array[int] = []
 var _pulls: Array[int] = []
 var _keys: Array[Button] = []
@@ -139,14 +138,13 @@ func _request() -> void:
 		_lift.show()
 		_lift.grab_focus()
 	elif _ticket:
-		_finish(reply.get("xp", _base_xp))
+		_finish(reply.get("xp", -1))
 	else:
 		_ticket = reply.ticket
 		_cancel_args = [_ticket]
 		_mode = reply.mode
 		var zone: String = _site.get("deal", "")
 		_tier = FrostPeel.rarity(GameState.world_seed, _day, _slot, zone)
-		_base_xp = int(DataManager.get_record(&"skills", "frost_" + _tier, "xp_sources").xp)
 		_path = FrostPeel.forks(GameState.world_seed, _day, _slot, reply.level, _mode, zone)
 		_ready_at = Time.get_ticks_msec() + FrostPeel.PULL_MS * _path.size()
 		_next()
@@ -194,7 +192,9 @@ func _finish(xp: int) -> void:
 	_back.grab_focus()
 	_end = 1.0 if GameSettings.reduced_effects() else 0.0
 	var prize := "A whole spiral!" if _tier == "legendary" else ("Two ribbons!" if _tier == "rare" else "One long ribbon!")
-	_hint.text = "%s  +%d Scavenging XP" % [_site.get("done_line", prize), xp]
+	_hint.text = _site.get("done_line", prize)
+	if xp >= 0:
+		_hint.text += "  +%d Scavenging XP" % xp
 	_track.queue_redraw()
 
 func _process(delta: float) -> void:
@@ -210,7 +210,7 @@ func _process(delta: float) -> void:
 	var already_done: bool = _site.done.call(_slot, _day) if not _site.is_empty() \
 			else _day == GameState.frost_zippers.get("day") and _slot in GameState.frost_zippers.done.get(who, [])
 	if _lost and _ticket and already_done:
-		_finish(_base_xp)
+		_finish(-1) # the reply was lost, so the amount is not known here
 	if _end >= 0 and _end < 1:
 		_end = 1.0 if GameSettings.reduced_effects() else minf(1, _end + delta * 1.3)
 		_track.queue_redraw()
