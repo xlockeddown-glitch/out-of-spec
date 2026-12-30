@@ -108,11 +108,11 @@ func shows_meter() -> bool:
 	return is_tapping() or (_reading_s > 0.0 and not carries)
 
 
-## ATV stand-in dimensions. The art step updates these constants for the final model.
-const ATV_WHEEL_RADIUS_M: float = 0.22
-const ATV_SEAT_HEIGHT_M: float = 0.56
-const ATV_GRIP_LEFT := Vector3(-0.28, 0.92, -0.44)
-const ATV_GRIP_RIGHT := Vector3(0.28, 0.92, -0.44)
+## Ground-relative dimensions from cute947_atv.py, with the bars straight.
+const ATV_WHEEL_RADIUS_M: float = 0.215
+const ATV_SEAT_HEIGHT_M: float = 0.55
+const ATV_GRIP_LEFT := Vector3(-0.28, 0.9, -0.4)
+const ATV_GRIP_RIGHT := Vector3(0.28, 0.9, -0.4)
 const WHEEL_RADIUS_M := {
 	FirstWheels.TRAIL: 0.18,
 	FirstWheels.ATV: ATV_WHEEL_RADIUS_M,
@@ -151,16 +151,25 @@ func ride(model: WalkerModel, kind: String, delta: float) -> void:
 		model._wheels[0].rotation.y = _lean
 	if kind == FirstWheels.ATV:
 		_last_speed = speed
+		model._wheels[1].rotation.y = _lean
+		var pivot: Vector3 = model._stem.position * model._ride_slot.model_scale
 		var seat_y: float = (ATV_SEAT_HEIGHT_M + hop) / model._figure.scale.y
 		model._figure.rotation.y = 0.0
-		model.pose_upper(seat_y - model._leg_y, Vector3(-0.14, 0.0, _lean * 0.6), Vector3.ONE)
+		# The bottom of the suit sits 0.056 m below the hip joint in figure space.
+		var seat_lift: float = seat_y + 0.056 - model._hip_voxels * WalkerModel.VOXEL_M
+		model.pose_upper(seat_lift, Vector3(-0.14, 0.0, _lean * 0.6), Vector3.ONE)
 		model.pose_head(Vector3(0.1, 0.0, 0.0))
 		for side: int in 2:
 			var sign_x: float = -1.0 if side == 0 else 1.0
 			var leg: Node3D = model._legs[side]
-			leg.rotation = Vector3(WalkerModel.SEATED_LEG_RAD * 0.72, 0.0, sign_x * 0.22)
-			leg.position = Vector3(sign_x * 0.22, seat_y, -0.04)
+			# Center the bottom of the sole on the sloped rubber step.
+			var sole: Vector3 = model._soles[side].get_center()
+			sole.y = model._soles[side].position.y
+			var step := Vector3(sign_x * 0.35, 0.25 + hop, -0.1)
+			leg.rotation = Vector3(0.52, 0.0, sign_x * 0.18)
+			leg.position = step / model._figure.scale.y - leg.basis * sole
 			var grip: Vector3 = ATV_GRIP_LEFT if side == 0 else ATV_GRIP_RIGHT
+			grip = pivot + model._stem.basis * (grip - pivot)
 			_grip(model, side, (grip + Vector3.UP * hop) / model._figure.scale.y)
 		return
 

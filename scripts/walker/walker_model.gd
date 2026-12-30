@@ -219,7 +219,7 @@ func _build_cute() -> void:
 
 var _finder: MeshInstance3D
 var _ride_slot: ModelSlot
-const ATV_MODEL := "res://assets/voxels_cute/electric_scooter.glb"
+const ATV_MODEL := "res://assets/voxels_cute/atv.glb"
 const RIDE_MODELS := {
 	FirstWheels.TRAIL: "res://assets/voxels_cute/trail_board.glb",
 	FirstWheels.ATV: ATV_MODEL,
