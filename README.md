@@ -24,6 +24,7 @@ The process (asking Ryan multiple-choice questions with a write-in, asking 2 to 
   - Drive the simulation from `GameClock` (`time_advanced`, `day_started`), not `_process` delta.
   - Calibration records name a player by `GameState.local_player_id`; `GameState.performer_name()` gives the name to show. `DriftingSensor` state saves with `to_dict()`/`apply_dict()` (all of it: `GameState.sensors_to_dict()`).
   - The whole farm saves with `GameState.farm_to_dict()`/`farm_from_dict()`, and `SaveGame` writes it to a file. List every new `GameState` variable in `SAVED_FIELDS`, `SAVED_LATER` or `NOT_SAVED`; a test fails until you do.
+- **Design principles.** [`docs/design/DESIGN_PRINCIPLES.md`](docs/design/DESIGN_PRINCIPLES.md) collects the game's design rules. The file is pinned by `tools/check_principles_pin.py`; update the pin in the same PR as any approved change.
 - **Ask when unsure.** Design calls, names and numbers are Ryan's to make. Ask as in [Asking Ryan](docs/workflow.md#1-asking-ryan): 2 to 4 choices plus a write-in, with "Ask other models first" offered on design calls. If reviewers disagree, ask Ryan.
 
 ### Shortcuts by task
@@ -48,7 +49,7 @@ The process (asking Ryan multiple-choice questions with a write-in, asking 2 to 
 
 1. Godot imports and runs with **0 errors and 0 warnings**.
 2. The tests pass. See [Local checks](#local-checks).
-3. `python tools/check_sp811.py` and `python tools/check_copy_and_ui.py` report 0 problems.
+3. `python tools/check_sp811.py`, `python tools/check_copy_and_ui.py` and `python tools/check_principles_pin.py` report 0 problems.
 4. A **different model** has reviewed the PR, and every valid finding is fixed or answered.
 5. The PR description lists assumptions, placeholders and open questions.
 
@@ -157,7 +158,7 @@ In a debug build, F10 applies the same unlock to whichever farm is open. That ch
 
 ## Local checks
 
-Before pushing: open the project in Godot 4.7 with no errors or warnings in Output, and run `python tools/check_sp811.py` (NIST SP 811 text rules, see `docs/sp811.md`) and `python tools/check_copy_and_ui.py`.
+Before pushing: open the project in Godot 4.7 with no errors or warnings in Output, and run `python tools/check_sp811.py` (NIST SP 811 text rules, see `docs/sp811.md`), `python tools/check_copy_and_ui.py` and `python tools/check_principles_pin.py`.
 
 Tests: `godot --headless --path . --script res://tests/run_tests.gd` (on Windows, use the `Godot_v4.7.2-stable_win64_console.exe` build so the command waits and returns the exit code). On a fresh clone, open the project once in the editor or run `godot --headless --path . --editor --import` first so Godot discovers the script classes.
 
