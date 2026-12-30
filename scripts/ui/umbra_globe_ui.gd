@@ -155,13 +155,13 @@ class InstrumentSky extends Control:
 		for i: int in range(10, 0, -1):
 			draw_circle(at, radius * (1 + i * 0.15), Color(ScopeTheme.AMBER, 0.07))
 		draw_circle(at, radius, ScopeTheme.AMBER, true, -1, true)
-		draw_circle(at, radius * 0.77, Color("#fff2bc"), true, -1, true)
+		draw_circle(at, radius * 0.77, ScopeTheme.SUN_CORE, true, -1, true)
 
 	func mars(c: Vector2, r: float) -> void:
-		var dark := Color("#742f32")
+		var dark := ScopeTheme.MARS_DARK
 		for i: int in 36:
 			var t := i / 36.0
-			draw_circle(c - Vector2(0.35, 0.21) * r * t, r * (1 - t * 0.83), dark.lerp(Color("#ffb86e"), sqrt(t)), true, -1, true)
+			draw_circle(c - Vector2(0.35, 0.21) * r * t, r * (1 - t * 0.83), dark.lerp(ScopeTheme.MARS_LIT, sqrt(t)), true, -1, true)
 		# Broken bands of ocher, a long rift and a tilted ice cap.
 		for band: int in range(-5, 6):
 			var path := PackedVector2Array()
