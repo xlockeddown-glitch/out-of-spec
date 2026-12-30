@@ -3,8 +3,8 @@ extends CaveJobView
 
 
 func _dress(piece: MeshInstance3D, _slot: int, finished: bool) -> void:
-	piece.scale = Vector3.ONE * 0.6
-	piece.mesh = RoundKit.made("grit_true_%s" % finished, GritSieveView._heap.bind(true, finished))
+	piece.scale = Vector3.ONE * 0.55
+	piece.mesh = RoundKit.made("cave_sieve_%s" % finished, GritSieveView._heap.bind(true, finished, 8))
 
 
 func _prompt() -> String:

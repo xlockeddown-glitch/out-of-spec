@@ -46,38 +46,44 @@ func target() -> Dictionary:
 			return {"at": _piles[slot].position, "verb": "Sift the loose grit", "action": &"interact", "grit": slot}
 	return {}
 
-static func _heap(k: RoundKit, bank: bool, done: bool) -> void:
+static func _heap(k: RoundKit, bank: bool, done: bool, detail: int = 12) -> void:
+	var simple := detail < 12
 	var sand := SAND if bank else SAND.lerp(EggRunsView.WOOD, 0.44)
-	k.ball(Vector3(1.58, 0.5 if done else 0.86, 1.39), sand, Vector3(0, 0.08, 0))
-	for i: int in 15:
-		var a := TAU * i / 15
+	k.ball(Vector3(1.58, 0.5 if done else 0.86, 1.39), sand, Vector3(0, 0.08, 0), Vector3.ZERO, detail)
+	var pebbles := 8 if simple else 15
+	for i: int in pebbles:
+		var a := TAU * i / pebbles
 		var p := Vector3(0.71 * cos(a), 0.08, 0.66 * sin(a))
-		k.ball(Vector3(0.23, 0.21, 0.28) * (0.7 + 0.16 * (i % 3)), sand.lightened(0.12 * (i % 4)), p)
+		k.ball(Vector3(0.23, 0.21, 0.28) * (0.7 + 0.16 * (i % 3)), sand.lightened(0.12 * (i % 4)), p, Vector3.ZERO, detail)
 	if bank:
 		var pipe := Vector3(-0.33, 0.36, -0.37)
-		k.ring(0.22, 0.075, BRASS, pipe, Vector3(90, 0, 0))
-		k.can(0.24, 0.24, 0.28, EDGE, pipe, Vector3(-90, 0, 0))
-		k.ball(Vector3(0.35, 0.35, 0.06), PaperPanel.INK, pipe)
+		k.ring(0.22, 0.075, BRASS, pipe, Vector3(90, 0, 0), detail if simple else 20)
+		k.can(0.24, 0.24, 0.28, EDGE, pipe, Vector3(-90, 0, 0), detail if simple else 14)
+		k.ball(Vector3(0.35, 0.35, 0.06), PaperPanel.INK, pipe, Vector3.ZERO, detail)
 	else:
 		for side: int in [-1, 1]:
 			k.box(Vector3(0.12, 0.82, 0.14), EggRunsView.WOOD, Vector3(side * 0.39, 0.39, -0.43))
 		for y: float in [0.39, 0.65]:
 			k.box(Vector3(1.13, 0.21, 0.1), BRASS, Vector3(0, y, -0.33), Vector3(0, 0, -5))
 	if not done:
-		pan(k, Vector3(0, 0.51, 0.18))
+		pan(k, Vector3(0, 0.51, 0.18), detail)
 
-static func pan(k: RoundKit, p: Vector3 = Vector3.ZERO) -> void:
+static func pan(k: RoundKit, p: Vector3 = Vector3.ZERO, detail: int = 12) -> void:
+	var simple := detail < 12
+	var rim_sides := detail if simple else 20
 	for side: int in [-1, 1]:
-		k.ring(0.126, 0.049, BRASS, p + Vector3(side * 0.56, 0.07, 0))
-	k.ring(0.46, 0.071, EDGE, p)
-	k.ring(0.48, 0.067, RIM, p + Vector3.UP * 0.09)
-	for i: int in range(-3, 4):
-		var d := i * 0.116
+		k.ring(0.126, 0.049, BRASS, p + Vector3(side * 0.56, 0.07, 0), Vector3.ZERO, rim_sides)
+	k.ring(0.46, 0.071, EDGE, p, Vector3.ZERO, rim_sides)
+	k.ring(0.48, 0.067, RIM, p + Vector3.UP * 0.09, Vector3.ZERO, rim_sides)
+	var strands := 2 if simple else 3
+	var sides := 4 if simple else 8
+	for i: int in range(-strands, strands + 1):
+		var d := i * (0.174 if simple else 0.116)
 		var w := sqrt(0.21 - d * d)
-		k.rod(p + Vector3(d, 0, -w), p + Vector3(d, 0, w), 0.014, EggRunsView.CREAM)
-		k.rod(p + Vector3(-w, 0, d), p + Vector3(w, 0, d), 0.014, EggRunsView.CREAM)
-	for i: int in 7:
-		k.ball(Vector3(0.18, 0.13, 0.16), SAND.lightened(i * 0.08), p + Vector3(0.22 * cos(i), 0.075, 0.19 * sin(i)))
+		k.rod(p + Vector3(d, 0, -w), p + Vector3(d, 0, w), 0.014, EggRunsView.CREAM, sides)
+		k.rod(p + Vector3(-w, 0, d), p + Vector3(w, 0, d), 0.014, EggRunsView.CREAM, sides)
+	for i: int in (4 if simple else 7):
+		k.ball(Vector3(0.18, 0.13, 0.16), SAND.lightened(i * 0.08), p + Vector3(0.22 * cos(i), 0.075, 0.19 * sin(i)), Vector3.ZERO, detail)
 
 static func star(k: RoundKit, tier: int) -> void:
 	var tint: Color = [BRASS, RIM, NotebookSticker.COLOURS[4], ScopeTheme.GOLD][tier]

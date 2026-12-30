@@ -40,7 +40,7 @@ static func center(cell: Vector2i) -> Vector3:
 	var bank := Vector3.BACK if cell == NORTH else Vector3.RIGHT if cell in WEST else Vector3.LEFT
 	if cell == EAST[1]:
 		bank = Vector3.FORWARD
-	return WalkArea.get_area(AREA).cell_to_world(cell) + bank * 0.45
+	return WalkArea.get_area(AREA).cell_to_world(cell) + bank * 0.5
 
 
 static func deal(farm: Node, slot: int, day: int, level: int, mode: int) -> Dictionary:
