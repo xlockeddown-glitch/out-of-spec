@@ -223,5 +223,8 @@ func walk(to: Vector3, delta: float) -> void:
 	var speed: Vector3 = get_real_velocity()
 	model.speed_mps = Vector2(speed.x, speed.z).length()
 	if CoopWalkers.rolling.has(who) and FirstWheels.wading(Vector2(global_position.x, global_position.z)):
+		# Host: count the last stretch on wheels before reporting a stop in the water.
+		if not FarmCommands.guest:
+			CoopWalkers.moved(global_position, rotation.y, model.speed_mps)
 		CoopWalkers.step_off(who)
 		model.speed_mps = 0.0

@@ -35,6 +35,7 @@ func _solid(hull: Shape3D, at: Vector3) -> void:
 	var shape := CollisionShape3D.new()
 	shape.shape = hull
 	var body := StaticBody3D.new()
+	body.input_ray_pickable = false
 	body.position = at
 	body.add_child(shape)
 	add_child(body)

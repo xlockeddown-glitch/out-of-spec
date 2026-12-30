@@ -378,3 +378,33 @@ func test_the_focus_falls_back_to_the_tab_when_the_grid_empties() -> String:
 	_free(roll)
 	_restore(snap)
 	return "" if owner == tab else "With the last slot gone the tab must take the focus."
+
+
+func test_the_focus_ring_leaves_the_item_clear() -> String:
+	var snap := _snapshot()
+	var scale_before := _root().content_scale_factor
+	var shared := ScopeTheme.theme().get_stylebox(&"focus", &"Button") as StyleBoxFlat
+	var shadow := shared.shadow_size
+	var center := shared.draw_center
+	var problem := ""
+	GameState.stone = 5
+	for scale: float in [1.0, 1.25]:
+		_root().content_scale_factor = scale
+		var roll := _roll()
+		roll.open()
+		roll._select(ToolRollUI.TAB_SUPPLIES)
+		var slot := roll._grid.get_child(0) as PanelContainer
+		slot.grab_focus()
+		var ring := slot.get_node("FocusRing") as Panel
+		var box := ring.get_theme_stylebox(&"panel") as StyleBoxFlat
+		if not ring.is_visible_in_tree() or box == null or box.shadow_size != 0 or box.draw_center:
+			problem = "The focused tile needs a hollow ring without a shadow at %s." % scale
+		elif box == shared or shared.shadow_size != shadow or shared.draw_center != center:
+			problem = "The ring changed the shared button focus style."
+		elif box.border_color != ScopeTheme.TEAL or box.get_border_width_min() != ScopeTheme.FOCUS_BORDER:
+			problem = "The focus border lost its color or width at %s." % scale
+		roll.close()
+		_free(roll)
+	_root().content_scale_factor = scale_before
+	_restore(snap)
+	return problem

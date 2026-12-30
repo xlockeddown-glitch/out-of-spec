@@ -276,6 +276,7 @@ func _voxel_part(part_name: String, kind: String, at: Vector3, size: Vector3, co
 	node.position = at
 	if solid:
 		var body := StaticBody3D.new()
+		body.input_ray_pickable = false
 		body.collision_layer = 1
 		var shape := CollisionShape3D.new()
 		var hull := BoxShape3D.new()

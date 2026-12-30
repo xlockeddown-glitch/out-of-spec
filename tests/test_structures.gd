@@ -803,3 +803,54 @@ func test_the_view_builds_every_kind_and_frees() -> String:
 	for origin: Variant in saved:
 		GameState.structures[origin] = saved[origin]
 	return "\n".join(problems)
+
+
+func test_a_saved_fence_at_the_mast_can_be_kept_or_taken_down() -> String:
+	for world_seed: int in range(1, 11):
+		var mast := Terrain.cell_at(Kites.rack(world_seed))
+		for rot: int in [0, 1]:
+			var step := Vector2i.RIGHT if rot == 0 else Vector2i.DOWN
+			if Structures.bare_ground_problem(mast + step, world_seed) != "" \
+					or Structures.bare_ground_problem(mast + step * 2, world_seed) != "":
+				continue
+			var farm: Node = _make(world_seed)
+			_level(farm, 90)
+			farm.stone = 50
+			farm.credits = 100
+			var save: Dictionary = farm.farm_to_dict()
+			save.structures[mast] = {"kind": "fence", "rot": rot, "wear": 16, "day_built": 1}
+			var why: String = farm.farm_from_dict(save)
+			if why == "":
+				why = _keep_fence(farm, mast, rot)
+			farm.free()
+			return why
+	return "No room to extend the saved fence."
+
+
+func _keep_fence(farm: Node, mast: Vector2i, rot: int) -> String:
+	var at := _at(mast)
+	if farm.structures.get(mast, {}).get("wear") != 16:
+		return "The saved fence at the mast lost its wear or disappeared."
+	if farm.repair_structure(at) != "" or farm.structures[mast].wear != 0:
+		return "The old fence at the mast must still take a repair."
+	if farm.preview_structure(at, "long_fence", rot, ME, mast) != "" or farm.upgrade_structure(at) != "":
+		return "The old fence must still be able to grow away from the mast."
+	if farm.structures[mast].kind != "long_fence" or farm.remove_structure(at) != "" or not farm.structures.is_empty():
+		return "The upgraded fence could not be taken down."
+	if farm.place_structure(at, "fence", rot) != "Keep the kite mast clear.":
+		return "Taking the fence down must give the cell back to the mast."
+	return ""
+
+
+func test_skipping_a_neighbor_does_not_let_an_upgrade_reach_the_mast() -> String:
+	# Road runs left of and above the mast (test_structures_coop holds that over many farms). A footprint that
+	# reaches the mast from another cell takes one of those first, so problem() never gets as far as the mast.
+	# Ask about the mast cell alone, as it does for each cell of an upgrade.
+	for world_seed: int in range(1, 11):
+		var mast := Terrain.cell_at(Kites.rack(world_seed))
+		for step: Vector2i in [Vector2i.LEFT, Vector2i.UP]:
+			var old := {mast + step: {"kind": "fence", "rot": 0}}
+			var why := Structures._cell_problem(mast, old, {}, {}, world_seed, mast + step)
+			if why != "Keep the kite mast clear.":
+				return "Extending a fence onto the mast gave '%s'." % why
+	return ""

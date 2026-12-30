@@ -430,3 +430,23 @@ func _kite_rows(farm: Node) -> Dictionary:
 		if str(section["title"]) == "KITES":
 			return section
 	return {}
+
+
+func test_the_mast_reservation_never_changes_ore_draws() -> String:
+	# A replacement from a lot checks site_problem. Put the mast right on its winning draw.
+	var lot: Vector2i = Structures.Lots.cells().keys()[0]
+	for world_seed: int in range(1, 11):
+		var mast: Vector2 = EnvScatter.fixed_props(world_seed)[0].at
+		var before: Array[Vector2i] = OrePocket.cells(world_seed).duplicate()
+		var grown := OrePocket.replacement(world_seed, lot, {}, {}, [])
+		if grown == OrePocket.NONE:
+			return "No replacement for seed %d." % world_seed
+		EnvScatter._spots[0] = (Vector2(grown) + Vector2.ONE * 0.5) * Terrain.CELL_M
+		OrePocket.reset()
+		var after: Array[Vector2i] = OrePocket.cells(world_seed).duplicate()
+		var again := OrePocket.replacement(world_seed, lot, {}, {}, [])
+		EnvScatter._spots[0] = mast
+		OrePocket.reset()
+		if after != before or again != grown:
+			return "The mast moved a pocket in seed %d." % world_seed
+	return ""
