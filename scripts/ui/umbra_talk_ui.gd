@@ -130,13 +130,14 @@ func _refresh() -> void:
 		_unit.text = UmbraQuests.line("speed_unit" if _ask == UmbraQuests.SPEED else "width_unit")
 	var small: bool = _ask == UmbraQuests.MINUTES and get_viewport().get_visible_rect().size.y < 440
 	_cost.visible = not small
+	# Set every time, so a bigger window or the next question gets the full page back.
+	_panel.add_theme_stylebox_override(&"panel", ScopeTheme.box(Color(_layout.panel), ScopeTheme.ENAMEL_LIP,
+		_layout.border, _layout.radius, 8 if small else int(_layout.margin)))
+	_message.custom_minimum_size.y = 0 if small else int(_layout.answer_height)
+	_speech.add_theme_font_size_override(&"font_size", 18 if small else int(_layout.text))
 	if _ask == UmbraQuests.MINUTES:
 		_unit.text = UmbraWidest.line("unit")
-		if small:
-			_panel.add_theme_stylebox_override(&"panel", ScopeTheme.box(Color(_layout.panel), ScopeTheme.ENAMEL_LIP, _layout.border, _layout.radius, 8))
-			_message.custom_minimum_size.y = 0
 		_title.visible = not small
-		_speech.add_theme_font_size_override(&"font_size", 18 if small else int(_layout.text))
 		_hint.visible = _hint.visible and (not small or UmbraQuests.waiting(state))
 		if _hint.visible and small:
 			_dial.hide()

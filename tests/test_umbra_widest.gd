@@ -206,6 +206,171 @@ func test_guest_leaves_a_reading_and_friends_race_to_finish() -> String:
 		return "" if farm.lab_xp == xp + 100 and last.commands.state.lab_xp == farm.lab_xp else "Wrong shared pay.")
 
 
+func _said(farm: Node, said: String, what: String, act: Callable) -> String:
+	var before: Dictionary = farm.umbra_state.duplicate(true)
+	var got: Dictionary = act.call()
+	if got.ok or got.said != said:
+		return "%s: %s, not '%s'." % [what, got, said]
+	return "" if farm.umbra_state == before else what + " changed the book."
+
+
+## The camp chosen and all three readings in: Hester waits for the minutes.
+func _measured(farm: Node) -> void:
+	farm.umbra_state.merge({"near_side": true, "angles": [37.4, 37.8, 38.2]}, true)
+
+
+func test_the_globe_and_minutes_need_hester_on_foot() -> String:
+	return _meters._alone(func(farm: Node, w: Node, _heard: Array[int]) -> String:
+		var me: String = farm.local_player_id
+		_start(farm)
+		for what: int in [Q.GLOBE, Q.MINUTES]:
+			if what == Q.MINUTES:
+				_measured(farm)
+			var value: float = 0.0 if what == Q.GLOBE else 48.0
+			var side: int = W.NEAR if what == Q.GLOBE else 0
+			var act: Callable = farm.umbra_answer.bind(what, value, side)
+			_desk(farm, me)
+			_meters._stand(w, me, Q.spot(Q.HESTER) + Vector2(20, 0))
+			var why: String = _said(farm, UmbraMeters.line("too_far"), "Far away", act)
+			# A rider still has a spot by the desk, so only the on-foot check stops it.
+			_desk(farm, me)
+			w.riding[me] = "rover_1"
+			if why == "":
+				why = _said(farm, UmbraMeters.line("on_foot"), "Riding", act)
+			w.riding.erase(me)
+			if why != "":
+				return why
+		return "")
+
+
+func test_only_players_choose_read_and_report() -> String:
+	return _meters._alone(func(farm: Node, _w: Node, _heard: Array[int]) -> String:
+		_start(farm)
+		farm.robots["robot_9"] = {}
+		for who: String in [farm.MANAGER_ID, "robot_9", "absent"]:
+			for act: Callable in [farm.umbra_answer.bind(Q.GLOBE, 0.0, W.NEAR, who), farm.umbra_staff.bind(-18.9, 18.9, 0, who)]:
+				var why: String = _said(farm, UmbraMeters.line("players_only"), who, act)
+				if why != "":
+					return why
+		return "")
+
+
+func test_bad_turns_sides_minutes_and_the_end_of_the_night() -> String:
+	return _meters._alone(func(farm: Node, _w: Node, _heard: Array[int]) -> String:
+		var me: String = farm.local_player_id
+		_start(farm)
+		_desk(farm, me)
+		for row: Array in [[-1.0, W.NEAR], [float(W.TURNS), W.NEAR], [0.5, W.NEAR], [NAN, W.NEAR], [0.0, 2], [0.0, -1]]:
+			var why: String = _said(farm, Q.words("unknown"), "Turn %s" % [row], farm.umbra_answer.bind(Q.GLOBE, row[0], row[1]))
+			if why != "":
+				return why
+		_measured(farm)
+		for row: Array in [[INF, 0], [-INF, 0], [NAN, 0], [48.0, 1], [48.0, -1]]:
+			var why: String = _said(farm, Q.words("unknown"), "Minutes %s" % [row], farm.umbra_answer.bind(Q.MINUTES, row[0], row[1]))
+			if why != "":
+				return why
+		var was_waiting: bool = GameClock.morning_waits
+		GameClock.morning_waits = true
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(16, 5.5)
+		var late: String = _said(farm, GameState.NO_TIME_TONIGHT, "End of night", farm.umbra_answer.bind(Q.MINUTES, 48.0, 0))
+		GameClock.morning_waits = was_waiting
+		return late)
+
+
+func test_the_staff_needs_the_right_moon_room() -> String:
+	return _meters._alone(func(farm: Node, w: Node, _heard: Array[int]) -> String:
+		var me: String = farm.local_player_id
+		_start(farm)
+		farm.umbra_state.near_side = true
+		_trip(farm, me)
+		# The pose on the ledge stays, but the place says they are no longer there.
+		for place: Array in [[], [Shuttle.PHOBOS, 1], [Shuttle.DEIMOS, 0]]:
+			if place.is_empty():
+				farm.player_places.erase(me)
+			else:
+				farm.player_places[me] = place
+			if not w.moon_poses(UmbraLedge.ROOM).has(me):
+				return "No stale pose to test with."
+			var why: String = _said(farm, W.line("away"), "At %s" % [place], farm.umbra_staff.bind(-18.9, 18.9, 0))
+			if why != "":
+				return why
+		_trip(farm, me)
+		return "" if farm.umbra_staff(-18.9, 18.9, 0).ok else "No reading from the ledge.")
+
+
+func test_no_camp_in_a_book_before_the_shadow_is_centered() -> String:
+	return _meters._alone(func(farm: Node, _w: Node, _heard: Array[int]) -> String:
+		_start(farm)
+		var saved: Dictionary = farm.farm_to_dict()
+		for stage: String in UmbraCase.ORDER.slice(0, UmbraCase.ORDER.find("centered")):
+			saved.umbra_state.merge({"stage": stage, "near_side": false}, true)
+			var control: String = UmbraCase.problem(saved.umbra_state, GameClock.elapsed_days)
+			saved.umbra_state.near_side = true
+			var got: String = UmbraCase.problem(saved.umbra_state, GameClock.elapsed_days)
+			if control != "" or got != "'umbra_state' has a bad choice of camp." or farm.farm_dict_problem(saved) == "":
+				return "Stage '%s': '%s', then '%s'." % [stage, control, got]
+		return "")
+
+
+func test_a_guest_who_loses_a_staff_reply_reads_only_once() -> String:
+	return _net._play(func(farm: Node, guest: Node) -> String:
+		_start(farm)
+		var who: String = guest.commands.state.local_player_id
+		_desk(farm, who)
+		if not _net._ask(guest, &"umbra_answer", [Q.GLOBE, 0.0, W.NEAR]).ok:
+			return "Guest couldn't choose."
+		_trip(farm, who)
+		guest.answer_timeout_ms = -1
+		var got: Array = _net._request(guest, &"umbra_staff", [-18.9, 18.9, 0])
+		guest.poll()
+		if got.size() != 1 or got[0].ok or UmbraGlobeUI.InstrumentSky.reply(got[0]).line != FarmCommands.MAYBE_DONE_TEXT:
+			return "A lost reply must say it may be done: %s." % [got]
+		guest.answer_timeout_ms = 3000
+		# The host still does it, and the book reaches the guest without the reply.
+		if not _net._both(func() -> bool: return farm.umbra_state.angles.size() == 1) or not _coop._shared(farm, [guest]):
+			return "The late reading was lost."
+		var stale: Dictionary = _net._ask(guest, &"umbra_staff", [-18.8, 18.8, 0])
+		if stale.ok or stale.said != Q.words("closed") or farm.umbra_state.angles.size() != 1:
+			return "The same reading counted twice: %s." % stale
+		var next: Dictionary = _net._ask(guest, &"umbra_staff", [-18.9, 18.9, 1])
+		return "" if next.ok and farm.umbra_state.angles.size() == 2 else "No next reading: %s." % next)
+
+
+func test_a_small_minutes_page_grows_back() -> String:
+	return await _pages._play(false, "centered", Q.spot(Q.HESTER), func() -> String:
+		var small := Vector2i(844, 390)
+		var large := Vector2i(1536, 864)
+		_pages._root().content_scale_size = small
+		_start(GameState)
+		var book := {"near_side": true, "angles": [37.4, 37.8, 38.2]}
+		_pages._book("centered", book)
+		var desk: UmbraTalkUI = await _coop._story._open_talk()
+		if desk == null:
+			return "No desk."
+		var full: Array = [int(desk._layout.margin), int(desk._layout.answer_height), int(desk._layout.text)]
+		var look := func() -> Array:
+			return [int(desk._panel.get_theme_stylebox(&"panel").get_margin(SIDE_LEFT)),
+				int(desk._message.custom_minimum_size.y), desk._speech.get_theme_font_size(&"font_size")]
+		for end: String in ["window", "answer"]:
+			_pages._root().content_scale_size = small
+			desk._changed()
+			if look.call() != [8, 0, 18]:
+				return "Not compact: %s." % [look.call()]
+			if end == "window":
+				_pages._root().content_scale_size = large
+				desk._changed()
+			else:
+				for key: Key in [KEY_4, KEY_8]:
+					_pages._root().push_input(_pages._world._press(key))
+				_tap(desk, "report", "pad")
+				await _pages._world._frames(4)
+				if GameState.umbra_stage != "sided":
+					return "Hester missed the report."
+			if look.call() != full:
+				return "Still compact after the %s: %s, not %s." % [end, look.call(), full]
+		return "")
+
+
 func _tap(page: UmbraPage, key: String, how: String) -> void:
 	page._hold_until = 0
 	page._buttons[key].grab_focus()
