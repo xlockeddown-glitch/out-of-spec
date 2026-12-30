@@ -1,0 +1,421 @@
+extends RefCounted
+## Mine carts use the farm's old quest and mining books, and the trip's shared ore.
+
+const Stall := preload("res://tests/test_bram_stall.gd")
+const Trip := preload("res://tests/test_mines_on_foot.gd")
+const Net := preload("res://tests/test_tunnel_walkers.gd")
+const Bike := preload("res://tests/test_motorcycle.gd")
+const HOST := "player_1"
+const PAL := "player_2"
+const CART := BuiltWheels.MINE_CART
+const MINE := MineDepth.ZONE
+const TRAIL := BuiltWheels.TRAIL
+const UNLOAD := &"unload_mine_cart"
+
+
+func _own(farm: Node, who: String) -> void:
+	Bike.new()._own(farm, who, TRAIL)
+	farm.built_rides[who][CART] = [0, 0.0]
+	farm._give_ride(who, CART)
+
+
+func _parts(farm: Node, who: String) -> void:
+	for id: String in ["the_gate_key", "night_shift_in_the_mine"]:
+		Bike.new()._finish_quest(farm, id)
+	var counts: Dictionary = farm.action_counts.get_or_add(who, {})
+	counts[GameState.MINE_FIND_COUNT] = {"count": 20, "xp": 0}
+	counts[GameState.SHORE_COUNT] = {"count": 8, "xp": 0}
+
+
+func test_hints_and_credit_for_what_the_farm_already_did() -> String:
+	var t := Trip.new()
+	t._start()
+	var farm := t.farm
+	var parts: Array = BuiltWheels.RIDES[CART].parts
+	if BuiltWheels.progress(farm, HOST, CART).values().max() != 0 or parts.size() != 4:
+		return t._end("Expected four missing parts.")
+	for part: Dictionary in parts:
+		if BuiltWheels.hint(farm, HOST, part) != "Reach lab level 10 for The Gate Key":
+			return t._end("Missing first step for " + part.id)
+	farm.lab_xp = farm.xp_for_level(10)
+	if BuiltWheels.hint(farm, HOST, parts[1]) != "Finish The Gate Key for Bram first":
+		return t._end("Finds need the gate.")
+	Bike.new()._finish_quest(farm, "the_gate_key")
+	if not BuiltWheels.hint(farm, HOST, parts[3]).begins_with("Visit the Colony Mine"):
+		return t._end("Night Shift needs a visit.")
+	farm._count_quest_action(HOST, "reached_colony_mine")
+	for i: int in parts.size():
+		if not ["fissures", "finds", "rockfalls", "Camp"][i] in BuiltWheels.hint(farm, HOST, parts[i]):
+			return t._end("No directions for " + parts[i].id)
+	_parts(farm, PAL)
+	if BuiltWheels.progress(farm, PAL, CART) != {"cart_tub": 1, "cart_wheels": 20, "cart_brake": 8, "cart_bars": 1}:
+		return t._end("Prior mining did not count.")
+	return t._end("" if BuiltWheels.earned(BuiltWheels.progress(farm, HOST, CART), CART) == 2 else "Only the quests are shared.")
+
+
+func test_build_and_calibrate_solo_and_as_a_guest() -> String:
+	var stall := Stall.new()
+	return await stall._at_stall(func(ui: BramStallUI) -> String:
+		var bay := BramBay.pose().origin
+		CoopWalkers.out[PAL] = [bay.x, bay.y, bay.z, 0.0, 0.0]
+		var credits: int = GameState.credits
+		for who: String in [HOST, PAL]:
+			_parts(GameState, who)
+			if FarmCommands.execute(who, &"build_ride", [CART]) == "":
+				return "Built before the Trail board."
+			Bike.new()._own(GameState, who, TRAIL)
+			for key: String in [GameState.MINE_FIND_COUNT, GameState.SHORE_COUNT]:
+				GameState.action_counts[who][key].count -= 1
+				if FarmCommands.execute(who, &"build_ride", [CART]) == "":
+					return "Built one short of " + key
+				GameState.action_counts[who][key].count += 1
+		if not stall._press(ui, "bench") or not stall._press(ui, CART) or not FirstWheels.owns(GameState.rides, HOST, CART):
+			return "Bram could not build it."
+		if FarmCommands.execute(PAL, &"build_ride", [CART]) != "" or GameState.credits != credits:
+			return "Both builds should be free."
+		for who: String in [HOST, PAL]:
+			if FarmCommands.execute(who, &"build_ride", [CART]) == "" or FarmCommands.execute(who, &"calibrate_ride", [CART, 101]) == "":
+				return "Duplicate build or impossible grade."
+			for grade: int in 4:
+				if FarmCommands.execute(who, &"calibrate_ride", [CART, [0, 60, 80, 95][grade]]) != "":
+					return "Could not calibrate for " + who
+				GameState.drain_ride(who, 9000.0, CART)
+				if GameState.built_rides[who][CART] != [grade, 0.0] or MineCart.top_mps(GameState, who) != [10.0, 10.3, 10.6, 11.0][grade]:
+					return "Wrong grade, speed or charge."
+			FarmCommands.execute(who, &"calibrate_ride", [CART, 60])
+			if MineCart.top_mps(GameState, who) != 11.0 or GameState.built_rides[who][TRAIL] != [0, 0.0]:
+				return "A worse score changed the cart or board."
+		return "")
+
+
+func _below(t: Trip, who: String, depth: int, at: Vector3, zone: String = MINE) -> void:
+	t.farm.rover_zone = zone
+	t.farm.rover_depth = depth
+	t.farm.player_places[who] = [zone, depth]
+	t.farm.rover_transforms[GameState.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, at + Vector3.RIGHT)
+	t.crew._put_in_zone(who, zone, depth, [at.x, 0.0, at.z, 0.0, 0.0])
+
+
+func _ride(t: Trip, who: String, depth: int, at: Vector3) -> bool:
+	_below(t, who, depth, at)
+	t.crew.toggle_ride(who, CART)
+	return MineCart.riding(t.crew, who)
+
+
+func test_where_and_every_depth() -> String:
+	var t := Trip.new()
+	t._start()
+	Bike.new()._own(t.farm, HOST)
+	_own(t.farm, HOST)
+	t.crew.stand(HOST, GameState.TUNNEL_PAD)
+	t.crew.toggle_ride(HOST, CART)
+	if t.crew.rolling.has(HOST) or t.crew.ride_problem(HOST, CART) == "":
+		return t._end("Rode on the farm.")
+	for zone: String in CoopWalkers.WALK_ZONES:
+		if zone == MINE:
+			continue
+		_below(t, HOST, 0, Vector3.ZERO, zone)
+		t.crew.toggle_ride(HOST, CART)
+		if t.crew.rolling.has(HOST) or t.crew.ride_problem(HOST, CART) == "":
+			return t._end("Rode in " + zone)
+	for depth: int in MineDepth.MAX_DEPTH + 1:
+		_below(t, HOST, depth, MineCart.unload_position())
+		for kind: String in [TRAIL, BuiltWheels.ATV, BuiltWheels.MOTORCYCLE]:
+			t.crew.toggle_ride(HOST, kind)
+			if t.crew.rolling.has(HOST):
+				return t._end("Rode below on " + kind)
+		t.crew.toggle_ride(HOST, CART)
+		if not MineCart.riding(t.crew, HOST) or t.crew.ride(PAL, Motorcycle.ID + HOST) == "":
+			return t._end("Wrong driver or passenger at depth %d." % depth)
+	return t._end()
+
+
+func test_real_mining_shoring_and_a_crawl_job() -> String:
+	var t := Trip.new()
+	t._start()
+	_own(t.farm, HOST)
+	var day := GameClock.get_day_index()
+	var layout := MineDepth.layout(0, 1, day)
+	var fall: Dictionary = layout.rockfalls[0]
+	t.farm.mine_props = 1
+	if not _ride(t, HOST, 1, MineDepth.rockfall_position(fall)) or t.commands.execute(HOST, &"shore_room", [fall.id, day]) != "" or t.crew.rolling.has(HOST):
+		return t._end("Did not get off to shore the room.")
+	var find: Dictionary = layout.finds[-1]
+	if not _ride(t, HOST, 1, TunnelRock.at_in(layout.grid, find.cell)) or t.commands.execute(HOST, &"take_find", [find.id, day]) != "" or t.crew.rolling.has(HOST):
+		return t._end("Did not get off for a find.")
+	var have := BuiltWheels.progress(t.farm, HOST, CART)
+	if have.cart_wheels != 1 or have.cart_brake != 1:
+		return t._end("Actual finds and props did not count.")
+	if not _ride(t, HOST, 0, MineCrawl.hub_position()):
+		return t._end("No cart by the hatch.")
+	var at := CaveCores.center(CaveCores.place(t.farm, 0, day))
+	t.crew.enter_area(HOST, MineCrawl.ID, [at.x, at.y, at.z, 0.0, 0.0])
+	if t.crew.rolling.has(HOST) or t.crew.ride_problem(HOST, CART) == "":
+		return t._end("Rode into a crawl.")
+	t.crew.toggle_ride(HOST, CART)
+	var job: Dictionary = t.commands.execute(HOST, &"cave_core_start", [0, day, MinigameSettings.Mode.STANDARD, -21])
+	return t._end("" if job.ok and not t.crew.rolling.has(HOST) else "Cave job: %s" % job)
+
+
+func test_rover_depth_bed_departure_and_disconnect() -> String:
+	var t := Trip.new()
+	t._start()
+	_own(t.farm, HOST)
+	if not _ride(t, HOST, 0, MineCart.unload_position()) or t.commands.execute(HOST, &"get_into_rover", []) != "" or t.crew.rolling.has(HOST):
+		return t._end("Boarding kept the cart.")
+	if not _ride(t, HOST, 0, MineDepth.hatch_position()) or t.commands.execute(HOST, &"change_depth", [1]) != "" or t.crew.rolling.has(HOST):
+		return t._end("Changed depth riding.")
+	t.farm.camps_open.append(MINE)
+	t.farm.camp_supplies = 1
+	if not _ride(t, HOST, 0, Camp.position(MINE)):
+		return t._end("No cart near camp.")
+	var clock := preload("res://scripts/autoload/GameClock.gd").new()
+	var beds := preload("res://scripts/autoload/CoopBeds.gd").new()
+	beds.start(t._sessions[0], clock)
+	t.farm.recall_beds = beds
+	var paused := GameClock.paused
+	GameClock.paused = false
+	var answer: String = t.commands.execute(HOST, &"go_to_bed", [])
+	GameClock.paused = paused
+	t.farm.recall_beds = null
+	beds.free()
+	clock.free()
+	if answer != "" or t.crew.rolling.has(HOST):
+		return t._end("Camp bed: " + answer)
+	if not _ride(t, HOST, 0, GameState.TUNNEL_EXIT):
+		return t._end("No cart at the gate.")
+	t.commands.execute(HOST, &"leave_zone", [])
+	if t.crew.rolling.has(HOST):
+		return t._end("Kept riding at the gate.")
+	_own(t.farm, PAL)
+	if not _ride(t, PAL, 1, MineCart.unload_position()):
+		return t._end("No guest cart.")
+	t.crew._on_player_left(PAL)
+	return t._end("" if t.crew.rolling.is_empty() else "Riding after disconnect.")
+
+
+func test_unload_and_rescue_only_bill_the_ore_since() -> String:
+	for unload: bool in [false, true]:
+		var t := Trip.new()
+		t._start()
+		_own(t.farm, HOST)
+		var day := GameClock.get_day_index()
+		t.farm._ore_at_entry = 50
+		t.farm.crystal_ore = 62
+		_below(t, HOST, 1, MineCart.unload_position() + Vector3.LEFT * 5.0)
+		if t.commands.execute(HOST, UNLOAD, [day]) == "":
+			return t._end("Unloaded away from the landing.")
+		if not _ride(t, HOST, 1, MineCart.unload_position()) or t.commands.execute(HOST, UNLOAD, [day - 1]) == "":
+			return t._end("Accepted a stale day.")
+		if unload:
+			if t.commands.execute(HOST, UNLOAD, [day]) != "" or t.farm.crystal_ore != 62 or t.farm.ore_carried_in() != 0:
+				return t._end("Saving twelve changed the count.")
+			if t.commands.execute(HOST, UNLOAD, [day]) == "" or t.farm.crystal_ore != 62:
+				return t._end("Unloaded the same ore twice.")
+		t.farm.crystal_ore += 6
+		var bill := t.farm.rescue_from_tunnels(HOST)
+		if bill != TunnelRecall.cost(100000, 6 if unload else 18) or t.crew.rolling.has(HOST) or t.farm.crystal_ore != 68 - bill.ore:
+			return t._end("Wrong rescue bill or still aboard: %s" % bill)
+		t._end()
+	return ""
+
+
+func test_guest_movement_late_join_and_unloading() -> String:
+	var net := Net.new()
+	var pair := net._pair()
+	var host: Node = pair[2]
+	var guest: Node = pair[3]
+	var farm: Node = host.farm
+	farm.walkers_node = host
+	pair[0].commands.walkers = host
+	var at := MineCart.unload_position()
+	for state: Node in [farm, guest.farm]:
+		state.rover_zone = MINE
+		state.rover_depth = 1
+		state.player_places[PAL] = [MINE, 1]
+		state.player_places[HOST] = [MINE, 1]
+		state.rover_transforms[GameState.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, at)
+	var now := Time.get_ticks_msec()
+	if host.get_out(PAL, at.x, at.z, now) != "":
+		return net._end_with("Guest could not get out.")
+	var tag := CoopWalkers.zone_tag(MINE, 1)
+	var pose := [at.x + 0.5, 0.0, at.z, 0.0, 4.0, tag + MineCart.TAG]
+	host._on_walked(PAL, pose, now + 100)
+	if host.rolling.has(PAL) or net._at(host, PAL) != at:
+		return net._end_with("Unowned cart moved.")
+	_own(farm, PAL)
+	pose[4] = 11.0
+	host._on_walked(PAL, pose, now + 200)
+	if net._at(host, PAL) != at:
+		return net._end_with("Used a better grade's speed.")
+	pose[4] = 10.0
+	host._on_walked(PAL, pose, now + 300)
+	if not MineCart.riding(host, PAL) or host._zone_tag_for(PAL) != pose[5]:
+		return net._end_with("Honest cart refused.")
+	host._reach[PAL] = [0.0, now + 300]
+	host._on_walked(PAL, [at.x + 2.0, 0.0, at.z, 0.0, 10.0, pose[5]], now + 310)
+	if net._at(host, PAL).x != pose[0]:
+		return net._end_with("The guest outran the distance budget.")
+	_own(farm, HOST)
+	host._put_in_zone(HOST, MINE, 1, pose.slice(0, 5))
+	host.toggle_ride(HOST, CART)
+	host.tick(now + 400)
+	if not net._until(func() -> bool: return MineCart.riding(guest, HOST) and guest.is_in_zone(HOST, MINE)):
+		return net._end_with("First roster missed the rider.")
+	farm._ore_at_entry = 10
+	farm.crystal_ore = 22
+	var answer := net._request(pair[1], UNLOAD, [GameClock.get_day_index()])
+	net._until(func() -> bool: return not answer.is_empty())
+	if answer != [""] or farm.crystal_ore != 22 or farm.ore_carried_in() != 0:
+		return net._end_with("Guest unload: %s" % [answer])
+	host._on_walked(PAL, [at.x, 0.0, at.z, 0.0, 4.0, tag], now + 500)
+	return net._end_with("" if not host.rolling.has(PAL) and net._at(host, PAL) == at else "Plain walking did not resume.")
+
+
+func test_save_reload_old_save_and_bad_values() -> String:
+	var t := Trip.new()
+	t._start()
+	var farm := t.farm
+	_parts(farm, HOST)
+	Bike.new()._own(farm, HOST)
+	var old := bytes_to_var(var_to_bytes(farm.farm_to_dict())) as Dictionary
+	_own(farm, HOST)
+	farm.built_rides[HOST][CART] = [3, 0.0]
+	var saved := bytes_to_var(var_to_bytes(farm.farm_to_dict())) as Dictionary
+	var why := farm.farm_from_dict(old)
+	if why != "" or FirstWheels.owns(farm.rides, HOST, CART) or BuiltWheels.earned(BuiltWheels.progress(farm, HOST, CART), CART) != 4:
+		return t._end("Old farm: " + why)
+	why = farm.farm_from_dict(saved)
+	if why != "" or farm.built_rides[HOST][CART] != [3, 0.0] or not BuiltWheels.valid(farm.rides, farm.built_rides):
+		return t._end("Cart round trip: " + why)
+	for bad: Variant in [null, [], [4, 0.0], [-1, 0.0], [1, 1.0], [0, NAN], [0, INF], [0, 0]]:
+		var broken: Dictionary = saved.duplicate(true)
+		broken.built_rides[HOST][CART] = bad
+		if farm.farm_dict_problem(broken) == "":
+			return t._end("Accepted %s." % [bad])
+	return t._end()
+
+
+class Walls extends TunnelRock:
+	func _ready() -> void:
+		_build_colliders()
+
+
+func test_driving_into_and_out_of_corners_on_every_plan() -> String:
+	var saved := SaveGame.snapshot()
+	var old := [ZoneDepth.local_depth, ZoneDepth.local_layout, ZoneDepth.local_zone]
+	GameState.new_farm()
+	_own(GameState, HOST)
+	GameState.rover_zone = MINE
+	GameState.rover_depth = 2
+	GameState.player_places[HOST] = [MINE, 2]
+	ZoneDepth.local_zone = MINE
+	ZoneDepth.local_depth = 2
+	var problem := ""
+	for plan: Dictionary in [{}] + MinePlans.PLANS:
+		ZoneDepth.local_layout = MineDepth.old_floor(1) if plan.is_empty() else MinePlans.build(plan, 1, 2)
+		var rock := Walls.new()
+		var tree: SceneTree = Engine.get_main_loop()
+		tree.root.add_child(rock)
+		problem = await _drive(rock)
+		rock.free()
+		if problem != "":
+			problem += " on " + str(plan.get("id", "original"))
+			break
+	ZoneDepth.local_depth = old[0]
+	ZoneDepth.local_layout = old[1]
+	ZoneDepth.local_zone = old[2]
+	CoopWalkers.forget()
+	SaveGame.restore(saved)
+	return problem
+
+
+func _drive(rock: TunnelRock) -> String:
+	var at := Vector3.INF
+	for cell: Vector2i in ZoneDepth._floor_cells(TunnelRock.grid(), Rect2i(1, 1, ZoneDepth.WIDTH - 2, ZoneDepth.HEIGHT - 2)):
+		if not TunnelRock.is_floor(cell + Vector2i.RIGHT) and not TunnelRock.is_floor(cell + Vector2i.DOWN) and TunnelRock.is_floor(cell + Vector2i.LEFT):
+			at = TunnelRock.at(cell)
+			break
+	if not at.is_finite():
+		return "Missing test corner"
+	var rider := TunnelWalker.new()
+	rider.grid = TunnelRock.grid()
+	rider.position = at + Vector3.LEFT * 2.0
+	rider.fallback = func() -> Vector3: return at
+	rock.add_child(rider)
+	rider.set_physics_process(false)
+	CoopWalkers._put_in_zone(HOST, MINE, 2, [at.x, 0.0, at.z, 0.0, 0.0])
+	CoopWalkers.toggle_ride(HOST, CART)
+	await rock.get_tree().physics_frame
+	var dt := rider.get_physics_process_delta_time()
+	rider.rotation.y = -PI * 0.5
+	rider.walk(Vector3.RIGHT, 0.5)
+	if rider.velocity.length() <= Walker.speed_for(true):
+		return "No faster than running"
+	rider.walk(Vector3.ZERO, dt)
+	if rider.velocity.length() <= 0.0 or rider.velocity.length() >= MineCart.top_mps(GameState, HOST):
+		return "No coasting"
+	for i: int in 60:
+		rider.walk(Vector3.RIGHT if i < 25 else Vector3(1, 0, 1).normalized(), dt)
+	var offset := rider.position - at
+	var limit := TunnelRock.CELL_M * 0.5 - MineCart.RADIUS_M
+	if absf(offset.x - limit) > 0.05 or absf(offset.z - limit) > 0.05 or rider._pace > MineCart.NUDGE_MPS:
+		return "Did not slide to a soft stop at the corner %s" % offset
+	for i: int in 30:
+		rider.walk(Vector3.LEFT, dt)
+	if rider.position.x >= at.x:
+		return "Stuck in corner"
+	var safe := rider.position
+	rider.position = at + Vector3.RIGHT * TunnelRock.CELL_M
+	rider.walk(Vector3.ZERO, dt)
+	if not rider.position.is_equal_approx(safe):
+		return "Did not recover"
+	CoopWalkers.step_off(HOST)
+	rider.walk(Vector3.LEFT, dt)
+	return "" if rider.collision_mask == TunnelWalker.TUNNEL_MASK and is_equal_approx(rider.velocity.length(), Walker.speed_for(false)) else "Changed ordinary walking"
+
+
+func test_mine_toolbar_and_landing_prompt() -> String:
+	var saved := SaveGame.snapshot()
+	var old := [ZoneDepth.local_depth, ZoneDepth.local_layout, ZoneDepth.local_zone]
+	GameState.new_farm()
+	GameState.rover_zone = MINE
+	GameState.rover_depth = 0
+	GameState.player_places[HOST] = [MINE, 0]
+	ZoneDepth.follow(0, GameState.world_seed, GameClock.get_day_index(), MINE)
+	var at := MineCart.unload_position() + Vector3.LEFT * 2.0
+	CoopWalkers._put_in_zone(HOST, MINE, 0, [at.x, 0.0, at.z, 0.0, 0.0])
+	var tree: SceneTree = Engine.get_main_loop()
+	var scene: ColonyMine = preload("res://scenes/colony_mine.tscn").instantiate()
+	tree.root.add_child(scene)
+	await tree.physics_frame
+	await tree.physics_frame
+	var errors := PackedStringArray()
+	scene._step_bar()
+	if scene._bar.tools != null:
+		errors.append("Toolbar before ownership")
+	_own(GameState, HOST)
+	scene._step_bar()
+	if scene._bar.tools == null or scene._bar.tools.slots != [FarmTools.Tool.HANDS, FarmTools.Tool.MINE_CART]:
+		errors.append("Missing cart slot")
+	else:
+		var key := InputEventKey.new()
+		key.physical_keycode = KEY_2
+		key.pressed = true
+		scene._unhandled_input(key)
+		if scene._bar.tools.picked() != FarmTools.Tool.MINE_CART:
+			errors.append("Keyboard slot")
+		GameState._ore_at_entry = GameState.crystal_ore
+		if not scene._unload_near(at).is_empty():
+			errors.append("Nothing to unload")
+		GameState.crystal_ore += 7
+		var target := scene._unload_near(at)
+		if target.is_empty() or scene._hub_verb(target) != "Unload 7 ore":
+			errors.append("No amount at landing")
+	scene.free()
+	ZoneDepth.local_depth = old[0]
+	ZoneDepth.local_layout = old[1]
+	ZoneDepth.local_zone = old[2]
+	CoopWalkers.forget()
+	SaveGame.restore(saved)
+	return ", ".join(errors)
