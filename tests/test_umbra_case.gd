@@ -61,6 +61,7 @@ func _full() -> Dictionary:
 		"strip_posts": [1, 15, 3, 8], "now": [-11.0, 10.5, -999.0, -999.0, -60.0, 60.0, -4.0, -999.0],
 		"now_pass": 22, "matched": true, "flag": -9.5, "flag_pass": 5, "seen": 15, "wait_until": NOW + 0.02,
 		"by": ["host", "guest_2"], "now_owner": ["", "", "", "guest_2"], "line_seconds": 0.0,
+		"bar_passes": [7, 9], "bars": [14.5, 21.0, 18.0, 20.25], "flag_at": NOW - 1.0,
 	}
 
 
@@ -501,7 +502,7 @@ func _broken() -> Array:
 	lost_posts.erase("strip_posts")
 	var out: Array = [extra, renamed, lost_posts]
 	# Numbers far past every limit, but finite, and none at all.
-	for key: String in ["viewers", "out", "since", "now_pass", "flag", "flag_pass", "seen", "wait_until", "line_seconds"]:
+	for key: String in ["viewers", "out", "since", "now_pass", "flag", "flag_pass", "seen", "wait_until", "line_seconds", "flag_at"]:
 		for value: float in [1.0e300, -1.0e300, 1.0e19, INF, -INF, NAN]:
 			out.append(_with(key, value))
 	for value: float in [1.0e300, 1.0e19, INF, NAN]:
@@ -531,9 +532,12 @@ func _broken() -> Array:
 			["matched", 1], ["flag", 30.1], ["flag", -30.1], ["flag", INF], ["flag", 5],
 			["flag_pass", -1], ["flag_pass", 6], ["flag_pass", 0],
 			["seen", -1], ["seen", 16],
-			["wait_until", -0.1], ["wait_until", NOW + 1.0 / 24.0 + 0.001], ["wait_until", NAN],
+			["flag_at", -0.1], ["flag_at", NOW + 1.0], ["flag_at", 3], ["wait_until", -0.1], ["wait_until", NOW + 1.0 / 24.0 + 0.001], ["wait_until", NAN],
 			["by", "host"], ["by", ["a", "b", "c", "d", "e"]], ["by", [""]], ["by", ["x".repeat(65)]], ["by", [2]],
-			["by", ["host", "host"]]]:
+			["by", ["host", "host"]], ["bar_passes", [7]], ["bar_passes", []], ["bar_passes", [9, 7]], ["bar_passes", [7, 7]],
+			["bar_passes", [7, 8]], ["bar_passes", [7, 31]], ["bar_passes", [7, 9.5]], ["bars", [14.5, 21.0, 18.0]],
+			["bars", [14.5, 21.0, 18.0, 0.0]], ["bars", [14.5, 21.0, 18.0, 120.1]], ["bars", [14.5, 21.0, 18.0, NAN]],
+			["bars", [14.5, 21.0, 18.0, "20"]]]:
 		out.append(_with(row[0], row[1]))
 	for row: Array in _each_by_its_check():
 		out.append(row[0])
@@ -597,13 +601,13 @@ func test_json_floats_come_back_as_ints() -> String:
 	for key: String in ["viewers", "out", "now_pass", "flag_pass", "seen"]:
 		if typeof(back[key]) != TYPE_INT or back[key] != _full()[key]:
 			return "'%s' came back as %s." % [key, back[key]]
-	for key: String in ["strips", "strip_posts"]:
+	for key: String in ["strips", "strip_posts", "bar_passes"]:
 		if not (back[key] as Array).all(func(value: Variant) -> bool: return value is int) or back[key] != _full()[key]:
 			return "'%s' came back as %s." % [key, back[key]]
 	var older: Dictionary = { "stage": "timed", "out": 3.0 }
 	var older_problem: String = UmbraCase.problem(older, NOW)
 	older = UmbraCase.filled(older)
-	return _first([_got("An older key set", older_problem, ""), _got("Its keys, filled", older.size(), 16),
+	return _first([_got("An older key set", older_problem, ""), _got("Its keys, filled", older.size(), 19),
 		_got("Its stage", older["stage"], "timed"), _got("Its meters", older["out"], 3)])
 
 
@@ -615,6 +619,8 @@ func test_an_empty_book_loads_before_the_first_day() -> String:
 	var old: Dictionary = UmbraCase.clean()
 	old.erase("now_owner")
 	old.erase("line_seconds")
+	old.erase("bar_passes")
+	old.erase("bars")
 	if UmbraCase.problem(old, early) != "" or UmbraCase.filled(old) != UmbraCase.clean():
 		return "A clean fourteen-field book failed on day 0."
 	var why: String = UmbraCase.problem(UmbraCase.clean(), early)

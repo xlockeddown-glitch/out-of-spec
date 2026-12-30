@@ -33,7 +33,7 @@ func _drawn(axis: PackedFloat32Array, verts: PackedVector3Array, at: Vector2) ->
 
 
 func test_the_drawn_ground_is_where_the_feet_are() -> String:
-	return await _scenes._at_each(func(_scene: WalkAreaScene, place: UmbraStonePlace, post: int) -> String:
+	return await _scenes._at_ground(func(_scene: WalkAreaScene, place: UmbraStonePlace, post: int) -> String:
 		var verts: PackedVector3Array = _shown(place, "Ground").mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 		var axis: PackedFloat32Array = UmbraGround.lines()
 		if verts.size() != axis.size() * axis.size():
@@ -72,7 +72,7 @@ func test_the_drawn_ground_is_where_the_feet_are() -> String:
 
 
 func test_the_body_has_the_grid_it_always_had() -> String:
-	return await _scenes._at_each(func(_scene: WalkAreaScene, place: UmbraStonePlace, _post: int) -> String:
+	return await _scenes._at_ground(func(_scene: WalkAreaScene, place: UmbraStonePlace, _post: int) -> String:
 		var body := place.find_child("GroundBody", true, false) as StaticBody3D
 		var faces: PackedVector3Array = ((body.get_child(0) as CollisionShape3D).shape as ConcavePolygonShape3D).get_faces()
 		var wanted: Array[float] = []
@@ -102,7 +102,7 @@ func _off_lane(at: Vector2) -> float:
 
 
 func test_the_wheels_lane_is_flat_and_free() -> String:
-	return await _scenes._at_each(func(scene: WalkAreaScene, place: UmbraStonePlace, post: int) -> String:
+	return await _scenes._at_ground(func(scene: WalkAreaScene, place: UmbraStonePlace, post: int) -> String:
 		var parts: Array = _shown(place, "Ground").mesh.surface_get_arrays(0)
 		var met: int = 0
 		for at: Vector3 in parts[Mesh.ARRAY_VERTEX] as PackedVector3Array:
@@ -165,7 +165,7 @@ func _peaks(verts: PackedVector3Array, index: PackedInt32Array) -> PackedVector3
 
 
 func test_no_rock_is_buried_in_the_drawn_dust() -> String:
-	return await _scenes._at_each(func(scene: WalkAreaScene, place: UmbraStonePlace, post: int) -> String:
+	return await _scenes._at_ground(func(scene: WalkAreaScene, place: UmbraStonePlace, post: int) -> String:
 		var form := UmbraGround.new(post, scene.area)
 		var axis: PackedFloat32Array = UmbraGround.lines()
 		var ground: PackedVector3Array = _shown(place, "Ground").mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
@@ -222,7 +222,7 @@ func _spread(numbers: PackedFloat32Array) -> float:
 
 
 func test_the_light_on_the_ground_varies_everywhere() -> String:
-	return await _scenes._at_each(func(_scene: WalkAreaScene, place: UmbraStonePlace, post: int) -> String:
+	return await _scenes._at_ground(func(_scene: WalkAreaScene, place: UmbraStonePlace, post: int) -> String:
 		var parts: Array = _shown(place, "Ground").mesh.surface_get_arrays(0)
 		var to_sun := Vector3(0.7, 0.6, 0.4).normalized()
 		# Six parts of the walkable ground: none is a flat sheet.
@@ -272,7 +272,7 @@ func _top(verts: PackedVector3Array, at: Vector2, wide: float) -> float:
 
 
 func test_each_kind_of_rock_is_there_and_out_of_the_way() -> String:
-	return await _scenes._at_each(func(scene: WalkAreaScene, place: UmbraStonePlace, post: int) -> String:
+	return await _scenes._at_ground(func(scene: WalkAreaScene, place: UmbraStonePlace, post: int) -> String:
 		var form := UmbraGround.new(post, scene.area)
 		var met: Dictionary[int, int] = {}
 		var slim: Dictionary[int, float] = {}
@@ -336,7 +336,7 @@ func _laid(form: UmbraGround, kind: int, at: Vector2, wide: float, tall: float, 
 ## The dice of the three posts are kind. These are places where they could lay a rock with other numbers: on the steepest
 ## of the rise, each turned many ways.
 func test_a_rock_on_a_slope_is_neither_buried_nor_in_the_air() -> String:
-	return await _scenes._at_each(func(scene: WalkAreaScene, _place: UmbraStonePlace, post: int) -> String:
+	return await _scenes._at_ground(func(scene: WalkAreaScene, _place: UmbraStonePlace, post: int) -> String:
 		var form := UmbraGround.new(post, scene.area)
 		var spots: Array[Array] = [[UmbraGround.SHARDS, Vector2(-12, -10), 0.7, 0.59], [UmbraGround.SHARDS, Vector2(-11.1, -11.21), 0.7, 0.59],
 			[UmbraGround.SLAB, Vector2(-10.2, -10.8), 0.95, 0.4], [UmbraGround.BOULDER, Vector2(-13.72, -4.94), 0.9, 0.6]]
@@ -369,7 +369,7 @@ func test_a_rock_on_a_slope_is_neither_buried_nor_in_the_air() -> String:
 
 ## Whoever asks first makes the ground, and past its last line it goes on as its edge.
 func test_the_ground_answers_before_it_is_drawn_and_past_its_edge() -> String:
-	return await _scenes._at_each(func(scene: WalkAreaScene, _place: UmbraStonePlace, post: int) -> String:
+	return await _scenes._at_ground(func(scene: WalkAreaScene, _place: UmbraStonePlace, post: int) -> String:
 		var drawn: float = UmbraGround.new(post, scene.area).drawn(Vector2(2.3, -5.1))
 		var form := UmbraGround.new(post, scene.area)
 		var verts: PackedVector3Array = form.ground().surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
@@ -385,7 +385,7 @@ func test_the_ground_answers_before_it_is_drawn_and_past_its_edge() -> String:
 
 
 func test_it_is_the_same_every_time() -> String:
-	return await _scenes._at_each(func(scene: WalkAreaScene, place: UmbraStonePlace, post: int) -> String:
+	return await _scenes._at_ground(func(scene: WalkAreaScene, place: UmbraStonePlace, post: int) -> String:
 		var again: Array = UmbraGround.new(post, scene.area).ground().surface_get_arrays(0)
 		var shown: Array = _shown(place, "Ground").mesh.surface_get_arrays(0)
 		for which: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR]:
@@ -410,7 +410,7 @@ func test_it_is_the_same_every_time() -> String:
 
 
 func test_the_meshes_are_whole_and_within_the_budget() -> String:
-	return await _scenes._at_each(func(scene: WalkAreaScene, place: UmbraStonePlace, _post: int) -> String:
+	return await _scenes._at_ground(func(scene: WalkAreaScene, place: UmbraStonePlace, _post: int) -> String:
 		for called: String in ["Ground", "Rocks", "Pebbles"]:
 			var why: String = _crawls._broken(_shown(place, called).mesh)
 			if why != "":
@@ -425,7 +425,8 @@ func test_the_meshes_are_whole_and_within_the_budget() -> String:
 		var surfaces: int = 0
 		var tris: int = 0
 		for shown: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
-			if shown.mesh != null:
+			# The eleven at the flag are the camp's own figures; the budget is for the place.
+			if shown.mesh != null and not (place is UmbraFlagPlace and place.people.any(func(one: NpcFigure) -> bool: return one.is_ancestor_of(shown))):
 				surfaces += shown.mesh.get_surface_count()
 				tris += shown.mesh.get_faces().size() / 3
 		if surfaces > SURFACES or tris > TRIS:

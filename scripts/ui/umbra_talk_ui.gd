@@ -59,6 +59,7 @@ func _build(column: VBoxContainer) -> void:
 	_unit.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_unit.autowrap_mode = TextServer.AUTOWRAP_OFF  # Or the row gives it the width of one letter.
 	_text(_dial, UmbraQuests.words("cost"))
+	_button(column, "card", UmbraEdge.line("card/open"), _to_card)
 	_button(column, "report", UmbraQuests.words("report"), _report)
 
 
@@ -120,6 +121,7 @@ func _refresh() -> void:
 	_buttons.name.visible = _who == UmbraQuests.HESTER and not _dial.visible and (_ask == UmbraQuests.SPEED or UmbraMeters.stage_index(state) >= UmbraCase.ORDER.find("timed"))
 	_title.visible = not _buttons.name.visible
 	_paper.visible = _dial.visible and _ask == UmbraQuests.MOON
+	_buttons["card"].visible = _ask == UmbraQuests.FLAG
 	_buttons["report"].visible = _dial.visible or (_ask == UmbraQuests.MARKS and not UmbraMeters.passed_list(state).is_empty())
 	_unit.text = UmbraQuests.words("unit_moon" if _ask == UmbraQuests.MOON else "unit_loss")
 	if _ask in [UmbraQuests.SPEED, UmbraQuests.SHADE]:
@@ -135,6 +137,14 @@ func _process(delta: float) -> void:
 	if not _closing and _until <= 0.0:
 		_until = UmbraMeters.num("look_every_s")
 		_changed()
+
+
+## The Shadow Card takes this page's place.
+func _to_card() -> void:
+	if _busy or _closing or Time.get_ticks_msec() < _hold_until:
+		return
+	tree_exited.connect(UmbraCardUI.open_for.bind(get_parent()), CONNECT_DEFERRED | CONNECT_ONE_SHOT)
+	close()
 
 
 func _report() -> void:

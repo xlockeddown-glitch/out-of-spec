@@ -8,14 +8,15 @@ const TABLE: StringName = &"umbra"
 ## Saved ids: never rename or reorder these.
 const ORDER: Array[String] = ["", "camped", "viewed", "blinked", "timed", "centered", "sided", "dark"]
 const KEYS: Array[String] = ["stage", "viewers", "out", "since", "strips", "strip_posts", "now", "now_pass",
-	"matched", "flag", "flag_pass", "seen", "wait_until", "by", "now_owner", "line_seconds"]
+	"matched", "flag", "flag_pass", "seen", "wait_until", "by", "now_owner", "line_seconds", "bar_passes", "bars", "flag_at"]
 const INT_KEYS: Array[String] = ["viewers", "out", "now_pass", "flag_pass", "seen"]
-const INT_LISTS: Array[String] = ["strips", "strip_posts"]
+const INT_LISTS: Array[String] = ["strips", "strip_posts", "bar_passes"]
 const PASSES: int = 5
 const VIEWERS: int = 11
 const MAX_VIEWER_BITS: int = 4194303
 const MAX_POST_BITS: int = 15
 const MAX_STRIPS: int = 4
+const MAX_BARS: int = 4  # Passes kept as measured, so one of the five is always left to foretell.
 const PRESSES: int = 8
 const EMPTY: float = -999.0
 const MAX_PRESS_S: float = 60.0
@@ -47,7 +48,7 @@ static func clean() -> Dictionary:
 	return {
 		"stage": "", "viewers": 0, "out": 0, "since": 0.0, "strips": [], "strip_posts": [], "now": presses,
 		"now_pass": -1, "matched": false, "flag": 0.0, "flag_pass": 0, "seen": 0, "wait_until": 0.0, "by": [],
-		"now_owner": ["", "", "", ""], "line_seconds": 0.0,
+		"now_owner": ["", "", "", ""], "line_seconds": 0.0, "bar_passes": [], "bars": [], "flag_at": 0.0,
 	}
 
 
@@ -172,13 +173,18 @@ static func can_report_width(seconds: float) -> bool:
 ## The pass to predict from two measured ones: the nearest other, at a tie the higher. 0 for
 ## two that are not two different passes.
 static func target_pass(a: int, b: int) -> int:
-	if a == b or a < 1 or a > PASSES or b < 1 or b > PASSES:
-		return 0
+	return 0 if a == b else next_pass([a, b])
+
+
+## The same for any `measured` pass numbers, never the pass `flagged` already has the flag for.
+static func next_pass(measured: Array[int], flagged: int = 0) -> int:
 	var best: int = 0
 	var best_gap: int = PASSES
+	if measured.size() < 2 or measured.any(func(one: int) -> bool: return one < 1 or one > PASSES):
+		return 0
 	for other: int in range(1, PASSES + 1):
-		var gap: int = mini(absi(other - a), absi(other - b))
-		if other != a and other != b and gap <= best_gap:
+		var gap: int = measured.map(func(one: int) -> int: return absi(other - one)).min()
+		if other not in measured and other != flagged and gap <= best_gap:
 			best = other
 			best_gap = gap
 	return best
@@ -318,8 +324,22 @@ static func problem(raw: Variant, now: float) -> String:
 		return "'umbra_state' has a bad flag."
 	if int(state["flag_pass"]) == 0 and state["flag"] != 0.0:
 		return "'umbra_state' has a flag for no pass."
+	if not _float_in(state.flag_at, 0.0, now + MAX_WAIT_DAYS + TIME_SLACK) or (int(state.flag_pass) == 0 and state.flag_at != 0.0):
+		return "'umbra_state' has a flag from no real time."
 	if not _float_in(state["wait_until"], 0.0, now + MAX_WAIT_DAYS + TIME_SLACK):
 		return "'umbra_state' waits until no real time."
+	if not _list_of(state.bar_passes, MAX_BARS) or not state.bars is Array or state.bars.size() != 2 * state.bar_passes.size():
+		return "'umbra_state' has measured bars that are no lists, too many, or not two to a pass."
+	last = -1
+	var numbers: Array[int] = []
+	for k: Variant in state.bar_passes:
+		if not _pass_by(k, -BEGUN_S, now) or int(k) <= last or UmbraSky.pass_of(int(k)) in numbers:
+			return "'umbra_state' has bars of no pass, not begun, out of order, or of one number twice."
+		last = int(k)
+		numbers.append(UmbraSky.pass_of(last))
+	for bar: Variant in state.bars:
+		if not _float_in(bar, SLACK, 2.0 * MAX_PRESS_S):
+			return "'umbra_state' has a bar of no real length."
 	if not _list_of(state["by"], MAX_PLAYERS):
 		return "'umbra_state' has a 'by' that is no list, or too long."
 	var by: Array = state["by"]

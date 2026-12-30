@@ -182,7 +182,7 @@ static func do_set(farm: Node, who: String, post: int, out: bool) -> Dictionary:
 	if writing(farm.umbra_state, now):
 		return _answer(false, line("writing"))
 	# First what has been written, so that no strip is lost with the change.
-	var state: Dictionary = kept(farm.umbra_state, now).duplicate(true)
+	var state: Dictionary = UmbraEdge.noted(kept(farm.umbra_state, now), farm.world_seed, now)
 	state["out"] = int(state["out"]) | bit if out else int(state["out"]) & ~bit
 	if out:
 		state["since"] = maxf(now, 0.0)
