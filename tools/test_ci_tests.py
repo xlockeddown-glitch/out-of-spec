@@ -133,6 +133,16 @@ class Case(unittest.TestCase):
         self.assertNotEqual(code, 0)
         self.assertLess(time.monotonic() - start, 20)
 
+    @unittest.skipUnless(sys.platform == "linux", "needs /proc and setsid")
+    def test_time_limit_ends_a_child_in_its_own_session(self):
+        engine = self.root / "engine"
+        engine.write_text("#!/bin/sh\nsetsid sleep 60 &\nexit 0\n", encoding="utf-8")
+        engine.chmod(0o755)
+        os.environ["GODOT"] = str(engine)
+        start = time.monotonic()
+        ci_tests.run_files([A], self.root / "home", io.StringIO(), 1)
+        self.assertLess(time.monotonic() - start, 20)
+
 
 if __name__ == "__main__":
     unittest.main()

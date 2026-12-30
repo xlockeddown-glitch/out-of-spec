@@ -330,6 +330,7 @@ func test_camera_prompts_answers_and_budget() -> String:
 	var paused: bool = GameClock.paused
 	GameClock.paused = true
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 12)
+	GameState.set_world_seed(424242)  # A boulder drawn beside the tree would take its prompt.
 	var farm: Node = await world._open_farm()
 	var problem: String = await _exercise(world, farm, farm._gnats)
 	world._end_farm(farm)
@@ -533,6 +534,7 @@ func test_prompts_beat_a_parked_rover_and_the_ping_map() -> String:
 	var paused: bool = GameClock.paused
 	GameClock.paused = true
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 12)
+	GameState.set_world_seed(424242)  # A boulder drawn beside the tree would take its prompt.
 	var farm: Node = await world._open_farm()
 	var problem: String = await _rover_prompts(world, farm)
 	world._end_farm(farm)

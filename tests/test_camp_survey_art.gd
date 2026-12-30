@@ -257,6 +257,18 @@ func _card(card: Node3D, expected: Vector3) -> void:
 			break
 		bent = bent or (p.x > 0.39 and p.y < -0.15 and p.z < -0.03)
 	_check(bent, "Flat dog-ear")
+	var post := _mesh(card.get_node("Post"), "post")
+	var foot := INF
+	var top := -INF
+	for p: Vector3 in post:
+		foot = minf(foot, p.y)
+		top = maxf(top, p.y)
+		if p.z > -0.015 and p.y > -0.28:
+			_errors.append("Post through the paper")
+			break
+	var ground := ClaimPatch.ground(Vector2(card.position.x, card.position.z)).y - card.position.y
+	_check(foot < ground and top > 0.28, "Card hangs in the air")
+	_check(post.size() / 3 <= 1200, "Post budget")
 
 
 func test_wonky_parts() -> String:

@@ -156,10 +156,15 @@ jobs:
     # Only a run of everything at its own commit is called plain "result".
     name: ${{ (inputs.tests || startsWith(github.ref, 'refs/heads/ci/')) && 'partial result' || inputs.ref && 'other commit result' || 'result' }}
     needs: [prepare, test]
-    if: always() && needs.prepare.result == 'success'
+    if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
+      - name: Stop if nothing could be tested
+        if: needs.prepare.result != 'success'
+        run: |
+          echo "::error::The prepare job did not finish, so no test ran."
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
