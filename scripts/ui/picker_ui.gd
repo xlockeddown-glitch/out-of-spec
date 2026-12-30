@@ -50,6 +50,11 @@ var _parts: Dictionary = {}
 var _coat_color: String = ""
 var _coat_row: HBoxContainer
 var _coat_label: Label
+var _poncho: String = ""
+var _poncho_row: HBoxContainer
+var _poncho_label: Label
+var _poncho_chip: ColorRect
+var _center: CenterContainer
 var _name_field: LineEdit
 var _rename_button: Button
 var _keyboard: PadKeyboard
@@ -88,13 +93,12 @@ func _ready() -> void:
 	theme = ScopeTheme.theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
+	_center = CenterContainer.new()
+	add_child(_center)
 	var panel := PanelContainer.new()
 	panel.theme_type_variation = ScopeTheme.SHELL
 	panel.custom_minimum_size = Vector2(PANEL_WIDTH, 0)
-	center.add_child(panel)
+	_center.add_child(panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 12)
 	panel.add_child(column)
@@ -155,6 +159,7 @@ func _ready() -> void:
 		if slot == Loadout.LOWER:
 			_add_finish_row(rows, FinishLook.SUIT)
 			_add_coat_row(rows)
+			_add_poncho_row(rows)
 	_add_finish_row(rows, FinishLook.TRACTOR)
 	GameState.loadouts_changed.connect(_show_finishes)
 	_note = PlanBoardUI._label("", ScopeTheme.CARD_INK_MUTED, 18)
@@ -198,7 +203,14 @@ func _fit() -> void:
 	var card := _scroll.get_parent() as Control
 	var around: float = _panel.get_combined_minimum_size().y - (card.get_parent() as Control).get_combined_minimum_size().y \
 			+ card.get_combined_minimum_size().y - _scroll.get_combined_minimum_size().y
-	_scroll.custom_minimum_size.y = maxf(minf(_rows.get_combined_minimum_size().y, size.y - 2.0 * SCREEN_EDGE - around), 0.0)
+	# Keep the preview and footer on screen even when the window is shorter than the preview.
+	var available := size - Vector2.ONE * (2.0 * SCREEN_EDGE)
+	var width := _panel.get_combined_minimum_size().x
+	var height := around + _preview.get_combined_minimum_size().y
+	var zoom := clampf(minf(available.x / width, available.y / height), 0.01, 1.0)
+	_center.scale = Vector2.ONE * zoom
+	_scroll.custom_minimum_size.y = clampf(available.y / zoom - around, 0.0, _rows.get_combined_minimum_size().y)
+	_center.size = size / zoom
 
 
 func _add_row(rows: VBoxContainer, slot: StringName) -> void:
@@ -351,33 +363,52 @@ func _show_finishes() -> void:
 	_preview.show_finishes(shown_finish(FinishLook.SUIT), shown_finish(FinishLook.TRACTOR))
 
 
-func _add_coat_row(rows: VBoxContainer) -> void:
-	_coat_row = HBoxContainer.new()
-	_coat_row.name = &"Row_coat_color"
-	_coat_row.add_theme_constant_override(&"separation", 12)
-	rows.add_child(_coat_row)
-	var title: Label = PlanBoardUI._label("LAB COAT COLOR", ScopeTheme.CARD_INK, 20)
+func _color_row(rows: VBoxContainer, id: String, caption: String, cycle_color: Callable, label: Label, chip: ColorRect = null) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.name = "Row_" + id
+	row.add_theme_constant_override(&"separation", 12)
+	rows.add_child(row)
+	var title: Label = PlanBoardUI._label(caption, ScopeTheme.CARD_INK, 20)
 	title.custom_minimum_size = Vector2(SLOT_WIDTH, 0)
 	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_coat_row.add_child(title)
-	var prev := Button.new()
-	prev.name = &"Prev_coat_color"
-	prev.text = "<"
-	prev.add_theme_font_size_override(&"font_size", 22)
-	prev.pressed.connect(cycle_coat_color.bind(-1))
-	_coat_row.add_child(prev)
+	row.add_child(title)
+	for step: int in [-1, 1]:
+		var turn := Button.new()
+		turn.name = ("Prev_" if step < 0 else "Next_") + id
+		turn.text = "<" if step < 0 else ">"
+		turn.add_theme_font_size_override(&"font_size", 22)
+		turn.pressed.connect(cycle_color.bind(step))
+		row.add_child(turn)
+		if step < 0:
+			if chip != null:
+				row.add_child(chip)
+			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(label)
+	row.hide()
+	return row
+
+
+func _add_coat_row(rows: VBoxContainer) -> void:
 	_coat_label = PlanBoardUI._label("", ScopeTheme.CARD_INK, 22)
 	_coat_label.name = &"CoatColorLabel"
-	_coat_label.custom_minimum_size = Vector2(PART_WIDTH, 0)
-	_coat_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_coat_row.add_child(_coat_label)
-	var next := Button.new()
-	next.name = &"Next_coat_color"
-	next.text = ">"
-	next.add_theme_font_size_override(&"font_size", 22)
-	next.pressed.connect(cycle_coat_color.bind(1))
-	_coat_row.add_child(next)
-	_coat_row.visible = false
+	_coat_row = _color_row(rows, "coat_color", "LAB COAT COLOR", cycle_coat_color, _coat_label)
+
+
+func _add_poncho_row(rows: VBoxContainer) -> void:
+	_poncho_label = ScopeTheme.label("", ScopeTheme.CARD_INK, 22)
+	_poncho_label.name = &"PonchoLabel"
+	_poncho_chip = ColorRect.new()
+	_poncho_chip.custom_minimum_size = Vector2(28, 28)
+	_poncho_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_poncho_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_poncho_row = _color_row(rows, "poncho", "PONCHO", cycle_poncho, _poncho_label, _poncho_chip)
+
+
+func cycle_poncho(step: int) -> void:
+	if _keyboard.visible or not _poncho_row.visible:
+		return
+	_poncho = Cosmetics.step_poncho(_poncho, step)
+	_show_parts()
 
 
 func cycle_coat_color(step: int) -> void:
@@ -424,6 +455,7 @@ func open() -> void:
 	var own: Dictionary = GameState.loadout_of(GameState.local_player_id)
 	_parts = (own["parts"] as Dictionary).duplicate()
 	_coat_color = str(own.get("coat_color", ""))
+	_poncho = own.poncho
 	_name_field.text = String(own["name"])
 	_note.text = ""
 	_sure_of = ""
@@ -523,7 +555,12 @@ func _show_parts() -> void:
 		_coat_row.visible = unlocked
 		_coat_label.text = Cosmetics.coat_color_name(_coat_color)
 	if _preview != null:
+		_poncho_row.visible = Cosmetics.has_poncho_unlock(GameState)
+		_poncho_label.text = Cosmetics.poncho_name(_poncho)
+		_poncho_chip.color = UmbraPeople.PONCHOS.get(_poncho, Color.TRANSPARENT)
 		_preview.show_loadout(_parts)
+		_preview.walker_model().set_coat_color(_coat_color)
+		_preview.walker_model().set_poncho(_poncho)
 
 
 ## Asks for the picked loadout and name. Returns the refusal, or "" when it was taken;
@@ -532,6 +569,8 @@ func apply() -> String:
 	# The picker can close and open again while the host answers the first request.
 	var visit: int = _visit
 	var who: String = GameState.local_player_id
+	var poncho: String = _poncho
+	var change_poncho: bool = Cosmetics.has_poncho_unlock(GameState) and poncho != GameState.poncho(who)
 	var coat: String = _coat_color
 	var change_coat: bool = Cosmetics.has_lab_coat_unlock(GameState, who) and coat != GameState.lab_coat_color(who)
 	var finishes: Array[String] = []
@@ -547,6 +586,10 @@ func apply() -> String:
 		var coat_answer: Variant = await FarmCommands.request(&"set_lab_coat_color", [coat])
 		if coat_answer is String:
 			reason = coat_answer
+	if reason == "" and change_poncho:
+		var poncho_answer: Variant = await FarmCommands.request(&"set_poncho", [poncho])
+		if poncho_answer is String:
+			reason = poncho_answer
 	for id: String in finishes:
 		if reason == "" and is_instance_valid(self):
 			reason = await _ask_finish(id)
