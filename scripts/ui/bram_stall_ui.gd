@@ -12,6 +12,8 @@ var _price: String = ""
 var _wheel_hint: String = ""
 const WHEELS := -1
 const WORKBENCH := -2
+## How long a build with no answer stays shut before it can be pressed again.
+const BUILD_RETRY_MS := 10000
 const RIDES_FINE := "She rides fine, Doc. The wrench can wait."
 const DIGGER: String = BuiltWheels.DIGGER
 const PINS_WAIT := "The pins can wait, Doc."
@@ -79,6 +81,7 @@ func _say(entry: Dictionary, answer: String) -> void:
 
 func _settle() -> void:
 	# Another player's spending says nothing about an unanswered wheel or scooter.
+	var now: int = Time.get_ticks_msec()
 	for id: String in _unknown.keys():
 		if (id == DIGGER and GameState.local_player_id in GameState.diggers) or ((id == FirstWheels.ELECTRIC or id in BuiltWheels.RIDES) and FirstWheels.owns(GameState.rides, GameState.local_player_id, id)) or (id == "cart" and GameState.carts.has(GameState.local_player_id)):
 			_uncertain.erase(id)
@@ -89,6 +92,12 @@ func _settle() -> void:
 			# A free round can always be played again. Only the best grade counts.
 			_uncertain.erase(id)
 			_unknown.erase(id)
+		elif _unknown[id].entry.action in [&"build_ride", &"build_digger"] and now - int(_unknown[id].get_or_add("since", now)) >= BUILD_RETRY_MS:
+			# The press may never have arrived. A build is free and the host refuses a second one.
+			_uncertain.erase(id)
+			_unknown.erase(id)
+			if hint in [FarmCommands.MAYBE_DONE_TEXT, ZonePresence.NO_ANSWER]:
+				hint = ""
 		elif id in BuiltWheels.RIDES or id == DIGGER or id.begins_with("wheel") or id in ["cart", FirstWheels.SCOOTER, FirstWheels.ELECTRIC]:
 			_unknown[id].mark = _mark()
 	super()
