@@ -5,6 +5,7 @@ const TRAIL := "trail"
 const ATV := "atv"
 const MOTORCYCLE := "motorcycle"
 const MINE_CART := "mine_cart"
+const CART_SPEEDS_MPS := [10.0, 10.3, 10.6, 11.0]
 const RIDES := {
 	TRAIL: {
 		"name": "Trail board",
@@ -47,14 +48,14 @@ const RIDES := {
 	MINE_CART: {
 		"name": "Mine cart",
 		"needs": TRAIL,
-		"speeds": {"path": 10.0, "open": 10.0, "limit": 12.0},
-		"tops": [10.0, 10.3, 10.6, 11.0],
+		"speeds": {"path": CART_SPEEDS_MPS[0], "open": CART_SPEEDS_MPS[0], "limit": 12.0},
+		"tops": CART_SPEEDS_MPS,
 		"ranges": [0, 0, 0, 0],
 		"parts": [
-			{"id": "cart_tub", "name": "Tub", "source": "the_gate_key", "count": 1, "hint": "Finish The Gate Key for Bram"},
+			{"id": "cart_tub", "name": "Tub", "source": "the_gate_key", "count": 1, "hint": "Mine two Lava Tubes fissures for The Gate Key"},
 			{"id": "cart_wheels", "name": "Flanged wheels", "source": "take_mine_find", "count": 20, "hint": "Pick up finds in the Colony Mine"},
 			{"id": "cart_brake", "name": "Brake", "source": "shore_room", "count": 8, "hint": "Shore up rockfalls in the Colony Mine"},
-			{"id": "cart_bars", "name": "Handlebars", "source": "night_shift_in_the_mine", "count": 1, "hint": "Finish Night Shift in the Mine"},
+			{"id": "cart_bars", "name": "Handlebars", "source": "night_shift_in_the_mine", "count": 1, "hint": "Camp and take a find for Night Shift in the Mine"},
 		],
 	},
 }
@@ -137,8 +138,12 @@ static func hint(farm: Node, who: String, part: Dictionary) -> String:
 		if farm.lab_level() < key_level:
 			return "Reach lab level %d for The Gate Key" % key_level
 		return part.hint if part.source == "the_gate_key" else "Finish The Gate Key for Bram first"
-	if part.source == "night_shift_in_the_mine" and farm.lab_level() < _quest_level(part.source):
-		return "Reach lab level %d for Night Shift in the Mine" % _quest_level(part.source)
+	if part.source == "night_shift_in_the_mine" and not farm.quest_state.has(part.source):
+		var shift: Dictionary = DataManager.get_record(&"quests", part.source, "quests")
+		if farm.lab_level() < shift.gates.lab_level:
+			return "Reach lab level %d for Night Shift in the Mine" % shift.gates.lab_level
+		if not QuestEngine.offer_holds(farm, shift.offer, []):
+			return "Visit the Colony Mine first for Night Shift in the Mine"
 	if part.source == "old_props":
 		var props_level: int = _quest_level("old_props")
 		if farm.lab_level() < props_level:
