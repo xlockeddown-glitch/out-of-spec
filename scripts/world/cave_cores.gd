@@ -12,57 +12,28 @@ const TAKEN := "Someone already joined this drill core today."
 const BUSY := "Someone else is working on that core."
 const POSE := "turn"
 
-# Open floor cells in mine_crawl, clear of spawn, hatch, lever, door, cache, nodes, meetings and marbles.
-# First group is reachable before door d0 opens; second group opens behind d0.
-const SITES: Array[Vector2i] = [
-	Vector2i(6, 3), Vector2i(2, 5), Vector2i(3, 5), Vector2i(4, 5),
-	Vector2i(6, 5), Vector2i(7, 5), Vector2i(8, 5), Vector2i(8, 3),
-	Vector2i(8, 1), Vector2i(10, 1), Vector2i(10, 2),
-]
+# Floor cells off the nodes, meetings, marbles, pool, lever, door and cache. SHALLOW ones are
+# open to everyone; DEEP ones lie behind the mine's lever door.
+const SHALLOW: Array[Vector2i] = [Vector2i(6, 3), Vector2i(2, 5), Vector2i(4, 5)]
+const DEEP: Array[Vector2i] = [Vector2i(8, 1), Vector2i(10, 1), Vector2i(8, 3), Vector2i(7, 5), Vector2i(8, 5)]
+const WALL_STEP_M := 0.55
 
 
-static func open_sites(farm: Node) -> Array[Vector2i]:
-	var state: WalkAreaState = farm.walk_area_state(AREA)
-	var cells := Meetings._open_cells(state.area, SITES, state)
-	for group: Dictionary in [Meetings.CAVES, Meetings.ROOMS]:
-		for spec: Dictionary in group.values():
-			if spec.area == state.area.id:
-				for cell: Vector2i in spec.cells:
-					cells.erase(cell)
-	var marble_slot := DripMarbles.AREAS.find(AREA)
-	if marble_slot >= 0:
-		for cell: Vector2i in DripMarbles.SITES[marble_slot]:
-			cells.erase(cell)
-	return cells
-
-
+## The day's picks never depend on the door, so opening it moves no core and only adds one.
 static func place_all(farm: Node, day: int) -> Array[Vector2i]:
-	var out: Array[Vector2i] = []
-	out.resize(COUNT)
-	out.fill(NONE)
-	var cells := open_sites(farm)
-	if cells.is_empty():
-		return out
 	var roll := ZoneDepth.stream(farm.world_seed, "cave_core_sites", 0, day)
-	var wanted := mini(2 + ZoneDepth.draw(roll, 0, 2), cells.size())
-	var pool: Array[Vector2i] = cells.duplicate()
-	var shuffled: Array[Vector2i] = []
-	for i: int in pool.size():
-		shuffled.append(pool.pop_at(ZoneDepth.draw(roll, 1 + i, pool.size())))
-	var chosen: Array[Vector2i] = []
-	# Space cores apart first so two drill cores never crowd the same tile.
-	for cell: Vector2i in shuffled:
-		if chosen.size() >= wanted:
-			break
-		if chosen.all(func(other: Vector2i) -> bool: return absi(other.x - cell.x) + absi(other.y - cell.y) >= 2):
-			chosen.append(cell)
-	for cell: Vector2i in shuffled:
-		if chosen.size() >= wanted:
-			break
-		if cell not in chosen:
-			chosen.append(cell)
-	for i: int in chosen.size():
-		out[i] = chosen[i]
+	var wanted := 2 + ZoneDepth.draw(roll, 0, 2)
+	var deep := ZoneDepth.draw(roll, 1, 2) == 1
+	var pool: Array[Vector2i] = SHALLOW.duplicate()
+	var out: Array[Vector2i] = []
+	for i: int in SHALLOW.size():
+		out.append(pool.pop_at(ZoneDepth.draw(roll, 2 + i, pool.size())))
+	if wanted < COUNT:
+		out[2] = NONE
+	elif deep:
+		var cell := DEEP[ZoneDepth.draw(roll, 5, DEEP.size())]
+		var state: WalkAreaState = farm.walk_area_state(AREA)
+		out[2] = cell if state.reachable(state.area.spawn_cell).has(cell) else NONE
 	return out
 
 
@@ -72,8 +43,26 @@ static func place(farm: Node, slot: int, day: int) -> Vector2i:
 	return place_all(farm, day)[slot]
 
 
+## A core rests against a wall, out of the walking line.
 static func center(cell: Vector2i) -> Vector3:
-	return WalkArea.get_area(AREA).cell_to_world(cell)
+	var area := WalkArea.get_area(AREA)
+	for way: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+		if area.char_at(cell + way) == WalkArea.WALL:
+			return area.cell_to_world(cell) + Vector3(way.x, 0, way.y) * WALL_STEP_M
+	return area.cell_to_world(cell)
+
+
+## A core stays joined for the whole farm, so a retired guest's passes to the host.
+static func forget_guest(farm: Node, who: String) -> void:
+	var done_by: Dictionary = farm.cave_cores.get("done", {})
+	if who not in done_by:
+		return
+	var host: Array = done_by.get_or_add(GameState.HOST_PLAYER_ID, [])
+	for slot: int in done_by[who]:
+		if slot not in host:
+			host.append(slot)
+	done_by.erase(who)
+	farm.cave_cores_changed.emit()
 
 
 static func done(farm: Node, slot: int, day: int) -> bool:
@@ -205,8 +194,7 @@ static func finish(farm: Node, who: String, ticket: int, picks: int) -> Dictiona
 	var book: Dictionary = farm.cave_cores.get_or_add("done", {})
 	book.get_or_add(who, []).append(turn.slot)
 	var before: int = farm.skill_xp("earthworks", who)
-	var source := DataManager.get_record(&"skills", "core_" + row.rarity, "xp_sources")
-	farm.give_skill_xp(source.skill, roundi(float(source.xp) * SkillPaths.xp(farm, source, who)), who)
+	farm._award_xp("core_" + row.rarity, who)
 	var answer := {"ok": true, "ticket": ticket, "xp": farm.skill_xp("earthworks", who) - before}
 	farm._cave_core_answers[who] = answer
 	farm.cave_cores_changed.emit()

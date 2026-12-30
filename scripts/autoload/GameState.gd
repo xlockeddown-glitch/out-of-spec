@@ -6668,7 +6668,7 @@ func _forget_a_guest(players: Array[String]) -> void:
 			_marble_answers.erase(player_id)
 			if marble_days.get("done", {}).erase(player_id):
 				marble_days_changed.emit()
-	CaveJobs.emit_all(self)
+			CaveJobs.forget_guest(self, player_id)
 			_mining.erase(player_id)
 			_miners.erase(player_id)
 			_pole_steps.erase(player_id)
@@ -9685,6 +9685,7 @@ func _on_day_started(day: int) -> void:
 	if not FarmCommands.guest and not sand_castles.get("plots", {}).is_empty():
 		Castles.dawn(self, day, Weather.storm_on(world_seed, day))
 	DripMarbles.reset(self)
+	CaveJobs.reset(self)
 	marble_days = KnockStones.today(marble_days, day)
 	marble_days_changed.emit()
 	CaveJobs.emit_all(self)

@@ -132,9 +132,7 @@ static func forget_guest(farm: Node, who: String) -> void:
 	for entry: Dictionary in entries().values():
 		(farm.get(entry.turns) as Dictionary).erase(who)
 		(farm.get(entry.answers) as Dictionary).erase(who)
-		var book: Dictionary = farm.get(entry.book)
-		if book.get("done", {}).erase(who):
-			farm.emit_signal(entry.signal)
+		entry.script.forget_guest(farm, who)
 
 
 static func prune_saved(out: Dictionary, day: int) -> void:

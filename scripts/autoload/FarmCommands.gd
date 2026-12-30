@@ -319,8 +319,9 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		reason = _bad_request(action, reason)
 	if reason == "" and action == &"marble_finish" and _farm()._marble_answers.get(player_id, {}).get("ticket") == arguments[0]:
 		return _farm().marble_finish(arguments[0], arguments[1], player_id)
-	var cave_replay: Variant = CaveJobs.replay_answer(_farm(), player_id, action, arguments)
-	if reason == "" and cave_replay != null:
+	# A refused request may not carry a ticket and picks to read.
+	var cave_replay: Variant = CaveJobs.replay_answer(_farm(), player_id, action, arguments) if reason == "" else null
+	if cave_replay != null:
 		return cave_replay
 	if reason == "" and action == &"knock_finish" and _farm()._knock_answers.get(player_id, {}).get("ticket") == arguments[0]:
 		return _farm().knock_finish(arguments[0], arguments[1], player_id)
