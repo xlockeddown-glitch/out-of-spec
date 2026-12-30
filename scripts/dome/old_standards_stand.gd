@@ -2,7 +2,7 @@ class_name OldStandardsStand
 extends Node3D
 ## The small stand in the dome where the old standards from the colony hab are checked, and
 ## where R-1 stays afterwards with its record (R-1 Reads Light). Hidden until R-1 is found and
-## its record in the hab's lab is read. [PLACEHOLDER] Greybox shapes and spot.
+## its record in the hab's lab is read.
 
 signal clicked
 
@@ -19,16 +19,8 @@ var _shapes: Dictionary[String, MeshInstance3D] = {}
 
 
 func _ready() -> void:
-	_box(TABLE_SIZE, Vector3(0.0, TABLE_SIZE.y / 2.0, 0.0), WOOD)
-	_box(Vector3(TABLE_SIZE.x - 0.1, 0.02, TABLE_SIZE.z - 0.1), Vector3(0.0, TABLE_SIZE.y + 0.01, 0.0), CLOTH)
+	DomeTableArt.standards(self, _shapes)
 	var top: float = TABLE_SIZE.y + 0.02
-	var weight := CylinderMesh.new()
-	weight.top_radius = 0.075
-	weight.bottom_radius = 0.075
-	weight.height = 0.16
-	_shapes["mass"] = _part(weight, Vector3(-0.22, top + 0.08, 0.0), BRASS)
-	_shapes["block"] = _box(Vector3(0.16, 0.08, 0.06), Vector3(0.02, top + 0.04, 0.0), STEEL)
-	_shapes["thermometer"] = _box(Vector3(0.03, 0.03, 0.34), Vector3(0.25, top + 0.02, 0.0), GLASS)
 	LabFloor.dress(_title, Color(0.95, 0.80, 0.45))
 	_title.position = Vector3(0.0, top + 0.34, 0.0)
 	add_child(_title)
@@ -70,21 +62,3 @@ func refresh() -> void:
 	if done:
 		_title.text = OldStandards.line("stand_done") % OldStandards.say("mass",
 			OldStandards.spec("mass", "nominal") + OldStandards.result(GameState.old_std_state, "mass").off)
-
-
-func _box(size: Vector3, at: Vector3, color: Color) -> MeshInstance3D:
-	var box := BoxMesh.new()
-	box.size = size
-	return _part(box, at, color)
-
-
-func _part(mesh: Mesh, at: Vector3, color: Color) -> MeshInstance3D:
-	var part := MeshInstance3D.new()
-	part.mesh = mesh
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = 0.6
-	part.material_override = material
-	part.position = at
-	add_child(part)
-	return part

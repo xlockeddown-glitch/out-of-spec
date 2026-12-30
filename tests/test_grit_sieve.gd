@@ -133,14 +133,20 @@ func _turns(farm: GameStateScript, finds: Array[Dictionary]) -> String:
 			return "Started or finished off foot."
 		pair[0].erase(ME)
 	# Rolling off with the pan open loses the turn, even with the right answer.
-	var held_turn := farm.grit_start(0, 3, 0)
-	if not held_turn.ok:
+	var held_turn: Dictionary = farm.grit_start(0, 3, 0)
+	if not held_turn.ok or farm._grit_turns.get(ME, {}).get("ticket") != held_turn.ticket or not w.hands_busy(ME):
 		return "No turn to roll away from."
 	farm._grit_turns[ME].from = 0
 	var answer: int = farm._grit_turns[ME].picks
+	var stone_before: int = farm.stone
+	var ore_before: int = farm.crystal_ore
 	w.rolling[ME] = "trail"
-	if farm.grit_finish(held_turn.ticket, answer).ok or ME in farm._grit_turns or farm.skill_xp("earthworks", ME):
-		return "Finished while rolling."
+	var rolled: Dictionary = farm.grit_finish(held_turn.ticket, answer)
+	if rolled.ok or rolled.reason != SieveRound.LATER or ME in farm._grit_turns or w.hands_busy(ME):
+		return "Rolling away did not cancel the live scoop."
+	if ME in farm._grit_answers or not farm.grit_sieve.is_empty() or farm.skill_xp("earthworks", ME) \
+			or farm.stone != stone_before or farm.crystal_ore != ore_before:
+		return "Rolling away paid or recorded the scoop."
 	w.rolling.erase(ME)
 	farm._fish_bites[ME] = {}
 	if farm.grit_start(0, 3, 0).ok:

@@ -540,14 +540,7 @@ func _bench(at: Vector2) -> void:
 ## Asterisk's pen. The goat stands in it and thinks.
 func _pen(at: Vector2) -> void:
 	var pen: Node3D = _group("GoatPen", at)
-	_can(Vector3(0.0, 0.04, 0.0), 2.4, 2.4, 0.08, MUSTARD.lerp(CREAM, 0.4), pen)
-	for i: int in 14:
-		var out := Vector2.from_angle(TAU * i / 14.0) * 2.55
-		var next := Vector2.from_angle(TAU * (i + 1) / 14.0) * 2.55
-		_box(Vector3(out.x, 0.45, out.y), Vector3(0.2, 0.9, 0.2), CREAM, pen)
-		for up: float in [0.4, 0.72]:
-			var rail: MeshInstance3D = _box(Vector3((out.x + next.x) * 0.5, up, (out.y + next.y) * 0.5), Vector3(0.08, 0.12, out.distance_to(next)), WOOD, pen)
-			rail.rotation.y = atan2(next.x - out.x, next.y - out.y)
+	HullabalooTownArt.pen(pen)
 	_stop(at, 2.7, 3.0)
 	var goat: Node3D = Asterisk.build()
 	var modelled: bool = goat != null
@@ -638,44 +631,7 @@ func _yard() -> void:
 			continue
 		_box(Vector3(0.0, wide * 0.4, 0.0), Vector3(wide, wide * 0.8, wide), crate[1], box)
 		_box(Vector3(0.0, wide * 0.8, 0.0), Vector3(wide * 1.1, wide * 0.14, wide * 1.1), CREAM, box)
-	if not model("wall").is_empty():
-		_flag_lines()
-		return
-	# Flags, from lamp to lamp round the front of the road, and none across it at head height.
-	var flags: Array[Color] = [MAGENTA, MUSTARD, TEAL, CREAM]
-	for i: int in range(1, LAMPS.size()):
-		var a: Vector2 = Vector2.from_angle(deg_to_rad(LAMPS[i - 1])) * LAMP_M
-		var b: Vector2 = Vector2.from_angle(deg_to_rad(LAMPS[i])) * LAMP_M
-		var many: int = 9
-		for j: int in many:
-			var share: float = (j + 0.5) / many
-			var at: Vector2 = a.lerp(b, share)
-			var flag := _flat(PackedVector2Array([Vector2(-0.22, 0.12), Vector2(0.0, -0.36), Vector2(0.22, 0.12)]),
-				Vector3(at.x, 2.45 - 1.5 * share * (1.0 - share), -at.y), flags[j % 4], self)
-			window.banner(flag, flags[j % 4])
-
-
-## The long lines: from lamp to lamp, from the tower down to the lamps, and high up from rib to rib. All the
-## flags of one color are one mesh, which the edition paints.
-func _flag_lines() -> void:
-	var inks: Array[Color] = [MAGENTA, MUSTARD, TEAL, CREAM]
-	var cloth: Array[SurfaceTool] = []
-	for i: int in inks.size() + 1:
-		cloth.append(SurfaceTool.new())
-		cloth[i].begin(Mesh.PRIMITIVE_TRIANGLES)
-		cloth[i].set_normal(Vector3.BACK)
-	for i: int in range(1, LAMPS.size()):
-		_flag_line(cloth, _lamp_top(LAMPS[i - 1]), _lamp_top(LAMPS[i]), 0.25, 9, 0.5)
-	for deg: float in TOWER_LINES:
-		var side := Vector2.from_angle(deg_to_rad(deg)) * 1.25
-		_flag_line(cloth, Vector3(side.x, 5.0, -side.y), _lamp_top(deg), 0.35, 11, 0.6)
-	for pair: Array in RIB_LINES:
-		_flag_line(cloth, _rib_tip(pair[0]), _rib_tip(pair[1]), 0.3, 9, 0.65)
-	for i: int in inks.size():
-		var flags: MeshInstance3D = _add(cloth[i].commit(), Vector3.ZERO, inks[i])
-		flags.name = "Flags%d" % i
-		window.banner(flags, inks[i])
-	_add(cloth[inks.size()].commit(), Vector3.ZERO, PLUM.darkened(0.35)).name = "FlagCords"
+	HullabalooTownArt.bunting(self, not model("wall").is_empty())
 
 
 static func _lamp_top(deg: float) -> Vector3:
@@ -689,34 +645,6 @@ static func _rib_tip(deg: float) -> Vector3:
 ## Where (right, away) is, in the town's own directions.
 static func spot_in(at: Vector2, up: float) -> Vector3:
 	return Vector3(at.x, up, -at.y)
-
-
-## One cord that sags, and the flags on it, each turned to the camera.
-func _flag_line(cloth: Array[SurfaceTool], from: Vector3, to: Vector3, sag: float, many: int, tall: float) -> void:
-	var hang := func(share: float) -> Vector3: return from.lerp(to, share) + Vector3.DOWN * sag * 4.0 * share * (1.0 - share)
-	var cord: SurfaceTool = cloth[cloth.size() - 1]
-	for j: int in many:
-		var a: Vector3 = hang.call(j / float(many))
-		var b: Vector3 = hang.call((j + 1.0) / many)
-		var thick: Vector3 = Vector3(-(b - a).y, (b - a).x, 0.0).normalized() * 0.03
-		if (b - a).x < 0.0:
-			thick = -thick
-		if thick.is_zero_approx():
-			thick = Vector3.RIGHT * 0.03
-		_face(cord, [a - thick, a + thick, b + thick])
-		_face(cord, [a - thick, b + thick, b - thick])
-		var top: Vector3 = hang.call((j + 0.5) / many) + Vector3.BACK * 0.02
-		var wide: float = tall * 0.42
-		_face(cloth[j % (cloth.size() - 1)], [top + Vector3(-wide, 0.05, 0.0), top + Vector3(wide, 0.05, 0.0), top + Vector3(0.0, -tall, 0.0)])
-
-
-## One triangle that faces the camera, whichever way its corners run.
-static func _face(into: SurfaceTool, corners: Array[Vector3]) -> void:
-	var over: Vector3 = (corners[1] - corners[0]).cross(corners[2] - corners[0])
-	if over.z > 0.0 or (is_zero_approx(over.z) and over.y > 0.0):
-		corners.reverse()  # front faces run clockwise
-	for corner: Vector3 in corners:
-		into.add_vertex(corner)
 
 
 # --- Billboards ---------------------------------------------------------------------
@@ -815,33 +743,14 @@ func _lamp_box() -> void:
 	var crate := _group("LampCrate", Lamps.AT)
 	var size := Vector3(1.3, 0.78, 0.95)
 	ClaimPatch.solid(crate, size)
-	_box(Vector3.UP * 0.36, size - Vector3(0.08, 0.12, 0.08), WOOD, crate)
-	for y: float in [0.11, 0.7]:
-		_box(Vector3.UP * y, Vector3(size.x, 0.15, size.z), TEAL, crate)
-	for x: float in [-0.53, 0.53]:
-		_box(Vector3(x, 0.4, 0.44), Vector3(0.11, 0.72, 0.08), MUSTARD, crate)
-	_box(Vector3(0, 0.41, 0.45), Vector3(0.89, 0.28, 0.04), CREAM, crate)
+	HullabalooTownArt.lamp_crate(crate)
 	_words("LAMPS", Vector3(0, 0.41, 0.48), 20, INK, crate)
-	var kit := MoonKit.new(GROUND)
-	var prev := Vector3.ZERO
-	for i: int in 19:
-		var t := TAU * i / 9.0
-		var p := Vector3(0.48 * sin(t), 0.89 + 0.105 * cos(t * 3.5), 0.34 * sin(2 * t + t / 4))
-		if i > 0:
-			kit.rod(prev, p, 0.038, INK, 3)
-		if i % 4 == 0:
-			_bulb(kit, p, i)
-		prev = p
-	_add(kit.finish(), Vector3.ZERO, INK, crate).material_override = null
 	for span: Vector2 in LAMP_SPANS:
 		_strand(span.x, span.y)
 	lamp_tag = _group("LampTag", TAG_AT)
 	ClaimPatch.solid(lamp_tag, Vector3(TAG_WIDE_M, 2.3, 0.3))
-	for x: float in [-1.45, 1.45]:
-		_box(Vector3(x, 0.55, 0), Vector3(0.14, 1.1, 0.14), WOOD, lamp_tag)
-	_box(Vector3(0, 1.55, 0.02), Vector3(TAG_WIDE_M, 1.5, 0.1), MUSTARD, lamp_tag)
-	var plate := _box(Vector3(0, 1.55, 0.06), Vector3(TAG_WIDE_M - 0.18, 1.32, 0.1), CREAM, lamp_tag)
-	menders = _words("", Vector3.BACK * 0.07, 40, INK, plate)
+	HullabalooTownArt.lamp_board(lamp_tag, TAG_WIDE_M)
+	menders = _words("", Vector3(0, 1.55, 0.13), 40, INK, lamp_tag)
 	GameState.loadouts_changed.connect(_hang)
 	GameState.lamps_changed.connect(_hang)
 	GameState.farm_loaded.connect(_hang)

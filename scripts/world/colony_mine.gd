@@ -79,8 +79,11 @@ func _build_zone() -> void:
 	if _below:
 		_seams = HandMining.zone_seams(MineDepth.ZONE, GameState.world_seed, _built_depth, _built_day)
 		_depth_props.build_finds({"finds": ZoneDepth.local_layout.finds + _seams}, _taken_today(), MineDepth.NAMES)
+		var rock := _rover.get_parent().get_node("Rock") as MineRock
 		for seam: Dictionary in _seams:
-			_set_against_rock(_depth_props.find_node(seam.id), seam.cell)
+			var marker := _depth_props.find_node(seam.id)
+			_set_against_rock(marker, seam.cell)
+			rock.show_seam(marker, _world_camera.basis.z)
 		for fall: Dictionary in ZoneDepth.local_layout.get("rockfalls", []):
 			_draw_rockfall(fall)
 		_draw_bad_air(ZoneDepth.local_layout.get("bad_air", {}))

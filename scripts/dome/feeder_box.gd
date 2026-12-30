@@ -3,8 +3,7 @@ extends Node3D
 ## The feeder box and the water tap on the lab floor (SpiderCare). One press takes the feeder cup, and
 ## then each tank is fed with one press, until the cup goes back: by itself when nobody is hungry any
 ## more, or with a press on the box. One press of the tap fills every dish. It also hangs a SpiderDish
-## in every tank. The cup is this player's alone. Built from plain shapes; places and sizes are
-## [PLACEHOLDER].
+## in every tank. The cup is this player's alone.
 
 ## What the dome should show as a toast.
 signal said(text: String)
@@ -30,7 +29,7 @@ var carrying: bool = false
 var clicks: Dictionary[String, Clickable] = {}
 ## Tank key -> [hint, verb] as the dome had them.
 var _usual: Dictionary[String, Array] = {}
-var _cup := MeshInstance3D.new()
+var _cup: MeshInstance3D
 var _box_sign: Label3D
 var _tap_sign: Label3D
 var _until_look: float = 0.0
@@ -53,15 +52,8 @@ func _ready() -> void:
 		one.position = Vector3([-0.14, 0.06, 0.13, -0.03][i], STAND.y + 0.08, [0.04, 0.09, -0.05, -0.08][i])
 		one.rotation.y = [0.6, 2.4, 4.0, 5.2][i]
 		box.add_child(one)
-	_cup.name = "Cup"
-	var cup := CylinderMesh.new()
-	cup.top_radius = 0.055
-	cup.bottom_radius = 0.042
-	cup.height = 0.1
-	_cup.mesh = cup
-	_cup.material_override = SpiderDish._paint(ScopeTheme.ENAMEL_TOP)
-	_cup.position = Vector3(0.14, STAND.y + TUB.y + 0.05, 0.06)
-	box.add_child(_cup)
+	RoundKit.node(box, "Fittings", "feeder_fittings", TankCareArt.fittings)
+	_cup = RoundKit.node(box, "Cup", "feeder_cup", TankCareArt.scoop, Vector3(0.14, STAND.y + TUB.y + 0.05, 0.06))
 	_box_sign = _sign(box)
 	box_click = _click(box, "FeederBoxClick", Vector3(STAND.x, STAND.y + TUB.y + 0.1, STAND.z))
 	box_click.clicked.connect(_on_box)

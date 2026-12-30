@@ -1,7 +1,6 @@
 class_name ShowpieceModel
 extends Node3D
-## One showpiece of Kestrel's Long List (Showpieces). The fountain, spider and moon clock are drawn by
-## ShowpieceArt; the rest are built from plain shapes until they have a model of their own.
+## One showpiece of Kestrel's Long List (Showpieces).
 ## It stands on y 0, faces +Z, and moves by itself: the fountain runs, the moon clock
 ## keeps the shuttle's timetable, the sign has a lamp after dark. press() shows what pressing it does.
 ## Only a look: nothing here is saved or sent. Every size, colour and time is a [PLACEHOLDER].
@@ -9,12 +8,7 @@ extends Node3D
 
 const CREAM: Color = ScopeTheme.ENAMEL_TOP
 const STONE: Color = ScopeTheme.ENAMEL_LIP
-const CLAY: Color = ScopeTheme.TERRA
-const CLAY_DARK: Color = ScopeTheme.TERRA_DARK
-const DARK: Color = ScopeTheme.GLASS_LINE
-const BRASS: Color = ScopeTheme.GOLD
 const INK: Color = ScopeTheme.CARD_INK
-const STEEL := Color(0.68, 0.72, 0.77)
 const LAMP_LIGHT := Color(1.0, 0.85, 0.55)
 
 ## The fountain: drops, how long each is in the air, how high it goes and how far out it lands.
@@ -117,25 +111,11 @@ func _build_footing() -> void:
 			_drum(down, ShowpieceArt.SPIDER_FOOT_M, sink_m, STONE, 24)
 		"moon_clock":
 			_drum(down, ShowpieceArt.CLOCK_FOOT_M, sink_m, STONE, 20)
-		"tall_stack":
-			_box(down, Vector3(1.2, sink_m, 0.6), STONE)
-		"farm_sign":
-			for side: float in [-2.35, 2.35]:
-				_box(down + Vector3(side, 0.0, 0.0), Vector3(0.6, sink_m, 0.6), STONE)
-		"the_click":
-			for x: float in [-1.75, 1.2]:
-				_box(down + Vector3(x, 0.0, 0.0), Vector3(0.8, sink_m, 1.1), STONE)
 
 
 # --- The six -------------------------------------------------------------------
 
 func _build_sign() -> void:
-	for side: float in [-1.0, 1.0]:
-		_box(Vector3(side * 2.35, 1.2, 0.0), Vector3(0.28, 2.4, 0.28), CLAY_DARK)
-		_box(Vector3(side * 2.35, 0.12, 0.0), Vector3(0.6, 0.24, 0.6), STONE)
-		_box(Vector3(side * 2.35, 2.48, 0.0), Vector3(0.4, 0.16, 0.4), BRASS)
-	_box(Vector3(0.0, 1.55, 0.0), Vector3(5.2, 1.25, 0.2), CLAY)
-	_box(Vector3(0.0, 1.55, 0.08), Vector3(4.9, 0.98, 0.14), CREAM)
 	_name = Label3D.new()
 	_name.name = "FarmName"
 	_name.font = ScopeTheme.display_font()
@@ -156,7 +136,7 @@ func _build_sign() -> void:
 	# It stands on the ground in front: hung over the board it would hide the name from above.
 	_lamp.position = Vector3(0.0, 0.5, 0.85)
 	add_child(_lamp)
-	_box(Vector3(0.0, 0.14, 0.8), Vector3(0.8, 0.28, 0.24), DARK)
+	ShowpieceMoreArt.build_sign(self, _lamp, sink_m)
 
 
 ## The letters as large as the board takes them.
@@ -210,12 +190,12 @@ const BLOCKS_MM: Array[int] = [900, 700, 500, 400, 300, 150, 50]
 
 
 func _build_stack() -> void:
+	ShowpieceMoreArt.build_stack(self, sink_m)
 	var y: float = 0.0
 	for i: int in BLOCKS_MM.size():
 		var tall: float = BLOCKS_MM[i] / 1000.0
 		# Wrung blocks sit a hair off each other's edge, as real ones do.
 		var off := Vector3(0.02 if i % 2 == 0 else -0.02, 0.0, 0.0)
-		_box(Vector3(0.0, y + tall / 2.0, 0.0) + off, Vector3(1.05, tall - 0.012, 0.42), STEEL if i % 2 == 0 else STEEL.darkened(0.1), 0.65)
 		if tall >= 0.15:
 			var size := Label3D.new()
 			size.text = str(BLOCKS_MM[i])
@@ -230,23 +210,11 @@ func _build_stack() -> void:
 
 
 func _build_click() -> void:
-	for x: float in [-1.75, 1.2]:
-		_box(Vector3(x, 0.55, 0.0), Vector3(0.34, 1.1, 0.7), CLAY_DARK)
-		_box(Vector3(x, 0.08, 0.0), Vector3(0.8, 0.16, 1.1), STONE)
-	# The nut it is on, and the wrench round it.
-	var nut := _drum(Vector3(-1.75, 1.35, 0.0), 0.42, 1.0, BRASS, 6)
-	nut.rotation_degrees.x = 90.0
 	_swing = Node3D.new()
 	_swing.name = "Wrench"
 	_swing.position = Vector3(-1.75, 1.35, 0.0)
 	add_child(_swing)
-	var head := _drum(Vector3.ZERO, 0.62, 0.42, STEEL, 16, _swing)
-	head.rotation_degrees.x = 90.0
-	_box(Vector3(1.75, 0.0, 0.0), Vector3(2.6, 0.26, 0.26), STEEL, 0.5, _swing)
-	_box(Vector3(2.35, 0.0, 0.0), Vector3(0.12, 0.36, 0.36), BRASS, 0.5, _swing)
-	_box(Vector3(3.45, 0.0, 0.0), Vector3(1.5, 0.4, 0.4), DARK, 0.0, _swing)
-	for i: int in 4:
-		_box(Vector3(2.95 + i * 0.33, 0.0, 0.0), Vector3(0.1, 0.44, 0.44), CLAY, 0.0, _swing)
+	ShowpieceMoreArt.build_click(self, _swing, sink_m)
 	_voice = AudioStreamPlayer.new()
 	_voice.stream = CLICK_SOUND
 	_voice.pitch_scale = 1.7
@@ -277,31 +245,29 @@ func _build_clock() -> void:
 	_arms = ShowpieceArt.build_clock(self, ARMS_M)
 
 
-# --- Shapes --------------------------------------------------------------------
+# --- Stone footings, station gifts and the moon's coins ------------------------
 
-func _box(at: Vector3, size: Vector3, color: Color, metal: float = 0.0, parent: Node3D = null) -> MeshInstance3D:
-	var mesh: Mesh = CuteLook.box_mesh(size, 0.2)
-	return _part(mesh, at, color, metal, parent)
+func _box(at: Vector3, size: Vector3, color: Color) -> MeshInstance3D:
+	return _part(CuteLook.box_mesh(size, 0.2), at, color)
 
 
-func _drum(at: Vector3, radius: float, height: float, color: Color, sides: int = 20, parent: Node3D = null) -> MeshInstance3D:
+func _drum(at: Vector3, radius: float, height: float, color: Color, sides: int = 20) -> MeshInstance3D:
 	var mesh := CylinderMesh.new()
 	mesh.top_radius = radius
 	mesh.bottom_radius = radius
 	mesh.height = height
 	mesh.radial_segments = sides
 	mesh.rings = 1
-	return _part(mesh, at, color, 0.5 if color in [BRASS, STEEL] else 0.0, parent)
+	return _part(mesh, at, color)
 
 
-func _ball(at: Vector3, radius: float, color: Color, parent: Node3D = null) -> MeshInstance3D:
-	var mesh: Mesh = TunnelLook.sphere(radius)
-	return _part(mesh, at, color, 0.5 if color == BRASS else 0.0, parent)
+func _ball(at: Vector3, radius: float, color: Color) -> MeshInstance3D:
+	return _part(TunnelLook.sphere(radius), at, color)
 
 
-func _part(mesh: Mesh, at: Vector3, color: Color, metal: float, parent: Node3D) -> MeshInstance3D:
-	var made: MeshInstance3D = TunnelLook.part(mesh, at, TunnelLook.flat_mat(color) if metal <= 0.0 else _metal(color, metal))
-	(parent if parent != null else self).add_child(made)
+func _part(mesh: Mesh, at: Vector3, color: Color) -> MeshInstance3D:
+	var made: MeshInstance3D = TunnelLook.part(mesh, at, TunnelLook.flat_mat(color))
+	add_child(made)
 	return made
 
 

@@ -147,30 +147,12 @@ func _build_dish() -> void:
 	var size: float = _glass.model_scale * minf(_glass.scale.x, _glass.scale.z)
 	_bowl.name = "WaterDish"
 	_bowl.position = _at(_spot["dish"], (float(_spot["height"]) - TankRoom.FLOOR) * _glass.scale.y * _glass.model_scale)
-	var wall := RoundKit.node(_bowl, "Stone", "spider_stoneware", _stoneware)
+	var wall := RoundKit.node(_bowl, "Stone", "spider_stoneware", TankCareArt.bowl.bind(STONE))
 	wall.scale = Vector3.ONE * size
 	_water.name = "Water"
-	_water.mesh = RoundKit.made("spider_water", _pool)
+	_water.mesh = RoundKit.made("spider_water", TankCareArt.pool.bind(WATER))
 	_bowl.add_child(_water)
 	add_child(_bowl)
-
-
-## One closed profile from the foot, around the rolled lip and back across the inside.
-static func _stoneware(k: RoundKit) -> void:
-	var lip: Color = STONE.lightened(0.24)
-	var foot: Color = STONE.darkened(0.12)
-	k.lathe([Vector2.ZERO, Vector2(0.91, 0), Vector2(1.0, 0.03), Vector2(1.08, 0.1),
-			Vector2(1.28, 0.52), Vector2(1.37, 0.56), Vector2(DISH_R, 0.63),
-			Vector2(1.37, 0.71), Vector2(1.29, DISH_H), Vector2(1.21, 0.72),
-			Vector2(1.18, 0.65), Vector2(1.0, 0.24), Vector2(0.9, 0.14), Vector2(0, 0.14)],
-			[foot, foot, foot, STONE, STONE, lip, lip, lip, lip, lip, STONE, STONE, STONE],
-			Vector3.ZERO, Vector3.ZERO, 32)
-
-
-static func _pool(k: RoundKit) -> void:
-	# The little glint around the edge is part of the water surface.
-	k.lathe([Vector2(0, -0.01), Vector2(1, -0.01), Vector2(1, 0.015), Vector2(0.94, 0.01), Vector2(0, 0.01)],
-			[WATER, WATER, WATER.lightened(0.32), WATER], Vector3.ZERO, Vector3.ZERO, 32, RoundKit.GLASS)
 
 
 ## The water follows the sloping inside wall. A dry dish shows the bare stone.

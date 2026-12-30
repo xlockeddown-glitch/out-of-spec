@@ -494,3 +494,98 @@ func check_layout(ui: OfferSheet) -> String:
 	root.size = old_window
 	root.content_scale_size = old_size
 	return error
+
+
+func test_walking_to_bram_keeps_a_round_helper_without_a_tractor() -> String:
+	var setup := preload("res://tests/test_minigame_helper.gd").new()
+	var env: Dictionary = setup._env(["player_1", "player_2"] as Array[String])
+	var farm: Node = env.gs
+	var commands: Node = env.commands
+	var walkers: Node = env.walkers
+	farm.walkers_node = walkers
+	farm.rovers_node = env.rovers
+	var who := "player_1"
+	var friend := "player_2"
+	var bay := BramBay.pose().origin
+	for player: String in [who, friend]:
+		farm.player_places[player] = [ZonePresence.FARM, 0]
+		farm.park_rover(farm.ensure_player_rover(player), Transform3D.IDENTITY)
+	walkers.stand(who, bay)
+	walkers.stand(friend, bay + Vector3.RIGHT)
+	var start: Dictionary = commands.execute(who, &"start_minigame", [CoopWatch.BRAM_BAY, friend])
+	var kept: String = commands._take_round_helper(who, CoopWatch.BRAM_BAY)
+	var service: String = commands.execute(who, &"service_wheels", [])
+	walkers.stand(who, bay + Vector3.RIGHT * 20.0)
+	var far: Dictionary = commands.execute(who, &"start_minigame", [CoopWatch.BRAM_BAY, friend])
+	setup._free_env(env)
+	if not start.get("ok", false) or start.get("helper") != friend or kept != friend:
+		return "Bram lost the helper for a round on foot: %s." % [start]
+	if service != GameState.BRAM_PARK:
+		return "Service without the tractor must ask for it, got '%s'." % service
+	if not far.get("refused", false) or far.get("reason", "") == "":
+		return "A walker 20 m away started a round at Bram's bay."
+	return ""
+
+
+func test_last_scooter_step_into_the_wash_counts_once() -> String:
+	await (Engine.get_main_loop() as SceneTree).physics_frame
+	var tractor := preload("res://tests/test_earn_tractor.gd").new()
+	return tractor._on_the_farm(GameState.TRACTOR_JOB_DONE, func(farm: Node) -> String:
+		var who: String = GameState.local_player_id
+		var walker: Walker = farm._walkers._own
+		var dry := Vector2(63, 12)
+		var wet := Vector2(63, 10)
+		for i: int in 16:
+			var middle := dry.lerp(wet, 0.5)
+			if FirstWheels.wading(middle):
+				wet = middle
+			else:
+				dry = middle
+		walker.collision_mask = 0
+		walker.global_position = Vector3(dry.x, Terrain.height(dry, GameState.dug), dry.y)
+		walker.rotation.y = 0.0
+		walker.paddle_walk = func() -> Vector3: return Vector3.FORWARD
+		CoopWalkers.stand(who, walker.global_position)
+		GameState.stone_pieces[Terrain.cell_at(dry)] = StonePieces.PAD
+		GameState._give_ride(who, FirstWheels.ELECTRIC)
+		GameState.ride_used.erase(who)
+		GameState._ride_m_left.erase(who)
+		GameState._walk_m_left.erase(who)
+		CoopWalkers.toggle_ride(who, FirstWheels.ELECTRIC)
+		if not CoopWalkers.rolling.has(who):
+			return "Could not get on the scooter beside the wash."
+		CoopWalkers.roads[who].pace = 8.0
+		var blocked: bool = RoverController.input_blocked
+		RoverController.input_blocked = false
+		walker._physics_process(1.0 / 60.0)
+		RoverController.input_blocked = blocked
+		var there := Vector2(walker.global_position.x, walker.global_position.z)
+		var step := dry.distance_to(there)
+		if not FirstWheels.wading(there) or step <= 0.0 or CoopWalkers.rolling.has(who) or walker.model.speed_mps != 0.0:
+			return "The scooter did not stop at the water's edge."
+		if not is_equal_approx(GameState.ride_used.get(who, 0.0), step) or not is_equal_approx(GameState._ride_m_left.get(who, 0.0), step):
+			return "The last %.4f m did not count once for both charge and riding." % step
+		return "" if GameState._walk_m_left.get(who, 0.0) == 0.0 else "The last ride counted again on foot.")
+
+
+## A guest steps off before sending the stop. The host sees no riding speed for this stretch.
+func test_guest_stop_in_the_wash_drains_charge_without_ride_xp() -> String:
+	var setup := preload("res://tests/test_minigame_helper.gd").new()
+	var env: Dictionary = setup._env(["player_1", "player_2"] as Array[String])
+	var farm: Node = env.gs
+	var walkers: Node = env.walkers
+	var who := "player_2"
+	var dry := Vector2(63, 12)
+	var wet := Vector2(63, 10)
+	var start := Vector3(dry.x, Terrain.height(dry, farm.dug), dry.y)
+	farm._give_ride(who, FirstWheels.ELECTRIC)
+	walkers.stand(who, start, 0)
+	walkers._on_walked(who, [start.x, start.y, start.z, 0.0, 8.0, "@electric"], 100)
+	walkers._on_walked(who, [wet.x, Terrain.height(wet, farm.dug), wet.y, 0.0, 0.0], 350)
+	var used: float = farm.ride_used.get(who, 0.0)
+	var ridden: float = farm._ride_m_left.get(who, 0.0)
+	var walked: float = farm._walk_m_left.get(who, 0.0)
+	setup._free_env(env)
+	if not FirstWheels.wading(wet) or not is_equal_approx(used, dry.distance_to(wet)):
+		return "The guest's last stretch into the wash did not drain the battery."
+	return "" if ridden == 0.0 and walked == 0.0 else "The guest's stopped pose earned riding or walking distance."

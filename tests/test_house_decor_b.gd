@@ -11,6 +11,30 @@ const OTHER: String = Fixtures.OTHER
 var _fixtures := Fixtures.new()
 
 
+func test_guest_storey_uses_the_levels_on_the_host() -> String:
+	var net := preload("res://tests/coop_farm.gd").new()
+	return net._play(func(farm: GameStateScript, guest: Node) -> String:
+		var copy: GameStateScript = guest.commands.state
+		var who: String = copy.local_player_id
+		farm.player_places[who] = [ZonePresence.DOME, 0]
+		farm.house_state["tier"] = 2
+		farm.credits = House.TIER_PRICES[3]
+		_fixtures._level(copy, "building", 55, who)
+		_fixtures._level(copy, "decorating", 40, who)
+		for levels: Vector2i in [Vector2i(54, 40), Vector2i(55, 39)]:
+			_fixtures._level(farm, "building", levels.x, who)
+			_fixtures._level(farm, "decorating", levels.y, who)
+			var reply: Variant = net._ask(guest, &"upgrade_house", [3])
+			if reply != "Needs Building 55 + Decorating 40." or farm.house_state["tier"] != 2 or farm.credits != House.TIER_PRICES[3]:
+				return "Guest upgrade at %s changed the house or wallet, or said '%s'." % [levels, reply]
+		_fixtures._level(copy, "building", 54, who)
+		_fixtures._level(farm, "building", 55, who)
+		_fixtures._level(farm, "decorating", 40, who)
+		if net._ask(guest, &"upgrade_house", [3]) != "" or farm.house_state["tier"] != 3 or farm.credits != 0:
+			return "Building 55 and Decorating 40 on the host should buy the guest a second storey."
+		return "")
+
+
 func test_guest_request_path_and_sync() -> String:
 	var host: GameStateScript = _fixtures._state()
 	var guest_state: GameStateScript = _fixtures._state()
@@ -22,7 +46,7 @@ func test_guest_request_path_and_sync() -> String:
 	host.guest_ids["decor_guest"] = OTHER  # known to the farm: their trophy fish comes back to them
 	host.player_places[OTHER] = [ZonePresence.DOME, 0]
 	_fixtures._level(host, "decorating", 40, OTHER)
-	_fixtures._level(host, "building", 70, OTHER)
+	_fixtures._level(host, "building", 55, OTHER)
 	host.dishes_held = {OTHER: {"reed_porridge": 1}}
 	var fish_id: String = _fixtures._catch(host, "gilded_koi", OTHER)
 	var host_cmd: Node = CommandsScript.new()
@@ -143,7 +167,7 @@ func test_all_decorating_training_sources_pay_at_their_unlock() -> String:
 		var gs: GameStateScript = _fixtures._state()
 		var level: int = int(row["min_level"])
 		_fixtures._level(gs, "decorating", level)
-		_fixtures._level(gs, "building", 70)
+		_fixtures._level(gs, "building", 55)
 		gs.credits = 12000
 		var before: int = gs.skill_xp("decorating", ME)
 		var refusal: String = _train(gs, source, cases[source])

@@ -141,6 +141,22 @@ func test_robot_paint_and_nameplate_edits_keep_each_other_in_either_order() -> S
 	return problem
 
 
+func _rim_is(cert: Node, tint: Color) -> bool:
+	var frame := cert.get_node("Frame") as MeshInstance3D
+	if frame.material_override != null:
+		return false
+	var corners: Dictionary = {}
+	for i: int in frame.mesh.get_surface_count():
+		var arrays: Array = frame.mesh.surface_get_arrays(i)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+		for j: int in points.size():
+			var p := points[j]
+			if absf(p.x) > 0.13 and absf(p.y) > 0.09 and p.z > 0.02 and colors[j].is_equal_approx(tint):
+				corners[Vector2(signf(p.x), signf(p.y))] = true
+	return corners.size() == 4
+
+
 func test_halfway_plaque_and_gold_border_on_wall() -> String:
 	var saved_days: float = GameClock.elapsed_days
 	GameClock.elapsed_days = 10.0
@@ -209,17 +225,13 @@ func test_halfway_plaque_and_gold_border_on_wall() -> String:
 	if problem == "" and (old_cert == null or new_cert == null or old_quest_cert == null or new_quest_cert == null):
 		problem = "Both audit and lab-quest certificates must appear on the wall."
 	if problem == "":
-		var old_mat: StandardMaterial3D = (old_cert.get_node("Frame") as MeshInstance3D).material_override as StandardMaterial3D
-		var new_mat: StandardMaterial3D = (new_cert.get_node("Frame") as MeshInstance3D).material_override as StandardMaterial3D
-		var old_q_mat: StandardMaterial3D = (old_quest_cert.get_node("Frame") as MeshInstance3D).material_override as StandardMaterial3D
-		var new_q_mat: StandardMaterial3D = (new_quest_cert.get_node("Frame") as MeshInstance3D).material_override as StandardMaterial3D
-		if old_mat.albedo_color != ScopeTheme.TERRA_DARK:
+		if not _rim_is(old_cert, ScopeTheme.TERRA_DARK):
 			problem = "Pre-99 audit certificate must keep standard frame color."
-		elif new_mat.albedo_color != ScopeTheme.GOLD:
+		elif not _rim_is(new_cert, ScopeTheme.GOLD):
 			problem = "Post-99 audit certificate must use ScopeTheme.GOLD frame color."
-		elif old_q_mat.albedo_color != ScopeTheme.TERRA_DARK:
+		elif not _rim_is(old_quest_cert, ScopeTheme.TERRA_DARK):
 			problem = "Pre-99 lab-quest certificate must keep standard frame color."
-		elif new_q_mat.albedo_color != ScopeTheme.GOLD:
+		elif not _rim_is(new_quest_cert, ScopeTheme.GOLD):
 			problem = "Post-99 lab-quest certificate must use ScopeTheme.GOLD frame color."
 	wall.free()
 	gs.free()

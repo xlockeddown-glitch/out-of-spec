@@ -625,6 +625,8 @@ const ROOMS: Dictionary[String, Array] = {
 func test_the_rock_of_the_other_rooms_is_as_it_was() -> String:
 	for id: String in ROOMS:
 		var verts: PackedVector3Array = (CrawlGround.new()._build(WalkArea.get_area(id)).ground as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		if id == LowerGallery.ID:
+			verts = verts.slice(0, ROOMS[id][0])  # The stones round its pit (PitStones) come after the rock.
 		var sum := Vector3.ZERO
 		for at: Vector3 in verts:
 			sum += Vector3(absf(at.x), at.y, absf(at.z))

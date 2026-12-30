@@ -1,7 +1,7 @@
 class_name ChetRadio
 extends Node3D
 ## The field radio in the dome that Chet calls on (Give or Take, part 1). Hidden until his envelope
-## job and Orin's survey are done; it stays afterwards. [PLACEHOLDER] Greybox shapes and spot.
+## job and Orin's survey are done; it stays afterwards.
 
 signal clicked
 
@@ -17,13 +17,8 @@ var _title := ZoomLabel.new()
 
 
 func _ready() -> void:
-	_box(TABLE_SIZE, Vector3(0.0, TABLE_SIZE.y / 2.0, 0.0), WOOD)
+	DomeTableArt.radio(self)
 	var top: float = TABLE_SIZE.y
-	_box(Vector3(0.36, 0.22, 0.18), Vector3(0.0, top + 0.11, 0.0), CASE)
-	_box(Vector3(0.16, 0.14, 0.01), Vector3(-0.07, top + 0.11, 0.095), GRILLE)
-	_box(Vector3(0.05, 0.05, 0.02), Vector3(0.10, top + 0.08, 0.10), STEEL)
-	_box(Vector3(0.03, 0.03, 0.02), Vector3(0.10, top + 0.16, 0.10), LAMP)
-	_box(Vector3(0.012, 0.34, 0.012), Vector3(0.15, top + 0.38, -0.05), STEEL)
 	LabFloor.dress(_title, Color(0.95, 0.80, 0.45))
 	_title.position = Vector3(0.0, top + 0.66, 0.0)
 	_title.text = ChetCase.line("stand_title")
@@ -65,21 +60,3 @@ func refresh() -> void:
 		click.collision_layer = 8 if visible else 0
 		if not visible and Clickable.hovered == click:
 			Clickable.hovered = null
-
-
-func _box(size: Vector3, at: Vector3, color: Color) -> MeshInstance3D:
-	var box := BoxMesh.new()
-	box.size = size
-	return _part(box, at, color)
-
-
-func _part(mesh: Mesh, at: Vector3, color: Color) -> MeshInstance3D:
-	var part := MeshInstance3D.new()
-	part.mesh = mesh
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = 0.6
-	part.material_override = material
-	part.position = at
-	add_child(part)
-	return part

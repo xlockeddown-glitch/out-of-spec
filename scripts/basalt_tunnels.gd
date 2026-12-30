@@ -313,11 +313,23 @@ func _build_zone() -> void:
 func _add_scatter() -> void:
 	var layout_data: Dictionary = ZoneDepth.local_layout if _below else {}
 	var list: Array[Dictionary] = ZoneScatter.zone_props(_zone_id(), _built_depth, GameState.world_seed, _built_day, layout_data)
-	for seam: Dictionary in _seams:
-		list = list.filter(func(prop: Dictionary) -> bool: return prop.cell != seam.cell)
+	list = scatter_by_seams(list, _seams, _world_camera.basis.z)
 	if not list.is_empty():
 		ZoneScatter.build_scatter(_rover.get_parent(), list)
 	_add_trail()
+
+
+## The camera backs up along local +Z. Keep both near edges and their corner open.
+static func scatter_by_seams(list: Array[Dictionary], seams: Array[Dictionary], toward: Vector3) -> Array[Dictionary]:
+	if seams.is_empty():
+		return list
+	var clear: Dictionary[Vector2i, bool] = {}
+	var across := Vector2i(int(signf(toward.x)), 0)
+	var along := Vector2i(0, int(signf(toward.z)))
+	for seam: Dictionary in seams:
+		for step: Vector2i in [Vector2i.ZERO, across, along, across + along]:
+			clear[seam.cell + step] = true
+	return list.filter(func(prop: Dictionary) -> bool: return not clear.has(prop.cell))
 
 
 ## The faint wayfinding trail (slice 210): from the seed, the zone's grid and what is open today, no

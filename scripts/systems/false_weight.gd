@@ -4,6 +4,7 @@ extends RefCounted
 const TABLE := Vector3(18, 0, 2)
 const REACH: float = 3.0
 const LIMIT: int = 20
+const EXTRA_SET_SOLVES: int = 30
 const DIGITS: String = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_"
 const SAVED: String = "Already saved."
 const LINES: Array[String] = [
@@ -34,7 +35,8 @@ static func answer(world: int, day: int, which: int) -> int:
 	return -1 - roll if roll < 8 or which != 1 else roll - 7
 
 static func daily(farm: Node, who: String) -> int:
-	return 2 + int(farm.skill_perk("extra_weight", who))
+	var solved: int = row(farm.false_weights, who).count
+	return 3 if solved >= EXTRA_SET_SOLVES or farm.skill_perk("extra_weight", who) > 0 else 2
 
 # Both ends rule out the same true weights. Keep the answer and both
 # original sets independent of the number of hints and extra sets.

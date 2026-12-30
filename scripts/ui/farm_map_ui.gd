@@ -26,14 +26,16 @@ const STOP_TEXT: String = "Stop leading me"
 const SKIP_TEXT: String = "Skip %s"
 const HINT: String = "%s / %s  Pick    %s / %s  Keys    %s  Close"
 
-const KINDS: Array[String] = ["home", "work", "travel", "water", "people"]
+const KINDS: Array[String] = ["home", "work", "travel", "water", "people", "today"]
 const KIND_LABELS: Dictionary = {
 	"home": "Home",
 	"work": "Work",
 	"travel": "Travel",
 	"water": "Water",
 	"people": "People",
+	"today": "Today",
 }
+const ALL_DONE := "All done for today. Nice work!"
 
 static var _map_rows_cache: Array[Dictionary] = []
 static var _map_rows_loaded: bool = false
@@ -53,7 +55,9 @@ var _lead_button: Button
 var _stop_button: Button
 var _close_button: Button
 var _rows: Array[Dictionary] = []
+var _finished_today := false
 var _row_buttons: Array[Button] = []
+var _ring := ScopeTheme.focus_box()
 var _blocked_before: bool = false
 var _focus_before: Control
 var _closing: bool = false
@@ -205,8 +209,12 @@ static func _friend_at(pid: String) -> Vector2:
 	return Vector2.INF
 
 
-## Resolved map rows from data/farm_map.json. Absent non-people are hidden; absent people stay listed as unpickable.
-static func resolved_places() -> Array[Dictionary]:
+static func _today() -> Dictionary:
+	return TodaySpots.read(GameState, GameState.local_player_id, GameClock.get_day_index())
+
+
+## Keep the farm places in their usual order, then one row for each game.
+static func resolved_places(today: Dictionary = {}) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for entry: Dictionary in map_entries():
 		var id: String = str(entry.get("id", ""))
@@ -225,6 +233,11 @@ static func resolved_places() -> Array[Dictionary]:
 			"within_m": float(where.get("within_m", QuestGuide.WITHIN_M)),
 			"present": present,
 		})
+	if today.is_empty():
+		today = _today()
+	for game: Dictionary in today.rows:
+		out.append(game.merged({"kind": "today", "present": true,
+			"label": "%s, %d of %d left" % [game.name, game.left, game.total]}))
 	return out
 
 
@@ -240,6 +253,8 @@ static func kind_color(kind: String) -> Color:
 			return ScopeTheme.SKILL_GROUPS["Lab"]
 		"people":
 			return ScopeTheme.SKILL_GROUPS["Social"]
+		"today":
+			return ScopeTheme.SKILL_GROUPS["Farm"]
 	return ScopeTheme.INK
 
 
@@ -256,6 +271,7 @@ func _ready() -> void:
 		if absf(Pads.axis_value(pad, JOY_AXIS_LEFT_X)) > DialUI.STICK_REST:
 			_stick_h_held = true
 	_root = Control.new()
+	_root.mouse_force_pass_scroll_events = false
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.add_to_group(QuestsUI.MODAL_GROUP)
 	add_child(_root)
@@ -279,6 +295,7 @@ func _ready() -> void:
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.resized.connect(_show_pick_soon)
 	right.add_child(_scroll)
 	var room: MarginContainer = FieldPanel.ring_room(_scroll)
 	_list_box = FieldPanel.stack(room, 4)
@@ -287,6 +304,10 @@ func _ready() -> void:
 	FieldPanel.says_why(_lead_button)
 	_stop_button = _shell.key(STOP_TEXT, _on_stop_pressed)
 	_close_button = _shell.close_key("CLOSE", close)
+	_ring.draw_center = false
+	_ring.shadow_size = 0
+	for button: Button in [_lead_button, _stop_button, _close_button]:
+		button.add_theme_stylebox_override(&"focus", _ring)
 	_fit()
 	_refresh()
 	_focus_first()
@@ -315,7 +336,7 @@ func _on_farm_loaded() -> void:
 func _make_legend() -> HFlowContainer:
 	_legend = HFlowContainer.new()
 	_legend.alignment = FlowContainer.ALIGNMENT_CENTER
-	_legend.add_theme_constant_override(&"h_separation", 26)
+	_legend.add_theme_constant_override(&"h_separation", 16)
 	_legend.add_theme_constant_override(&"v_separation", 4)
 	for kind: String in KINDS:
 		var item := HBoxContainer.new()
@@ -343,7 +364,8 @@ func _fit() -> void:
 	# What the panel needs besides the map stays the same at every map size.
 	_scroll.custom_minimum_size = Vector2(300.0, 120.0)
 	var around: float = _shell.panel.get_combined_minimum_size().y - _canvas.custom_minimum_size.y
-	var side: float = clampf(vp.y - around - 24.0, SIDE_MIN, minf(SIDE_MAX * _grown, vp.x * 0.55))
+	var wide := minf(vp.x * 0.55, _shell.panel.custom_minimum_size.x - _scroll.custom_minimum_size.x - 80.0)
+	var side: float = clampf(vp.y - around - 24.0, SIDE_MIN, minf(SIDE_MAX * _grown, wide))
 	_canvas.custom_minimum_size = Vector2(side, side)
 	_canvas.queue_redraw()
 
@@ -352,10 +374,13 @@ func _row_text() -> int:
 	return roundi(20 * _grown)
 
 
-func _refresh() -> void:
+func _refresh(today: Dictionary = {}) -> void:
 	if _closing or not is_inside_tree():
 		return
-	_rows = resolved_places()
+	if today.is_empty():
+		today = _today()
+	_finished_today = today.finished
+	_rows = resolved_places(today)
 	var valid_ids: Array[String] = []
 	for row: Dictionary in _rows:
 		if row["present"]:
@@ -366,6 +391,7 @@ func _refresh() -> void:
 		selected_id = valid_ids[0]
 	_rebuild_list()
 	_refresh_controls()
+	_show_pick_soon()
 	_canvas.queue_redraw()
 
 
@@ -378,11 +404,16 @@ func _rebuild_list() -> void:
 		_list_box.remove_child(child)
 		child.queue_free()
 	_row_buttons.clear()
+	var heading := false
 	for row: Dictionary in _rows:
+		if row.kind == "today" and not heading:
+			_list_box.add_child(FieldPanel.heading(KIND_LABELS.today))
+			heading = true
 		var id: String = str(row["id"])
 		var present: bool = bool(row["present"])
-		var label_text: String = str(row["name"]) if present else "%s - %s" % [str(row["name"]), NOT_HERE]
+		var label_text: String = row.get("label", row.name) if present else "%s - %s" % [str(row["name"]), NOT_HERE]
 		var btn: Button = FieldPanel.row_key(label_text, 34.0)
+		btn.add_theme_stylebox_override(&"focus", _ring)
 		btn.add_theme_font_size_override(&"font_size", _row_text())
 		btn.set_meta(&"place_id", id)
 		btn.disabled = not present
@@ -396,6 +427,9 @@ func _rebuild_list() -> void:
 		_row_buttons.append(btn)
 		if focused_id != "" and focused_id == id and not btn.disabled:
 			btn.grab_focus()
+	if _finished_today:
+		_list_box.add_child(FieldPanel.heading(KIND_LABELS.today))
+		_list_box.add_child(ScopeTheme.label(ALL_DONE))
 
 
 func _focus_first() -> void:
@@ -410,6 +444,7 @@ func _on_row_focused(id: String) -> void:
 	if selected_id != id:
 		selected_id = id
 		_refresh_controls()
+		_show_pick_soon()
 		_canvas.queue_redraw()
 
 
@@ -467,13 +502,15 @@ func _refresh_controls() -> void:
 		_lead_button.text = LEAD_TEXT
 		_lead_button.disabled = true
 	elif not show_way:
-		_status_label.text = str(picked.get("name", "")) if can_pick else ""
+		_status_label.text = picked.get("line", picked.get("name", "")) if can_pick else ""
 		_status_label.add_theme_color_override(&"font_color", ScopeTheme.INK)
 		_lead_button.text = WAY_OFF_WHY
 		_lead_button.disabled = true
 	else:
 		var pose: Dictionary = local_player_pose()
-		if can_pick and pose.has("at"):
+		if picked.has("line"):
+			_status_label.text = picked.line
+		elif can_pick and pose.has("at"):
 			_status_label.text = PlaceBearing.line(str(picked["name"]), pose["at"], picked["at"])
 		else:
 			_status_label.text = str(picked.get("name", ""))
@@ -491,8 +528,10 @@ func _on_lead_pressed() -> void:
 	var picked: Dictionary = _selected_row()
 	if not is_on_farm() or not GameSettings.show_the_way() or picked.is_empty() or not bool(picked.get("present", false)):
 		return
-	QuestGuide.lead_to(str(picked["id"]))
-	close()
+	if QuestGuide.lead_to(str(picked["id"])):
+		close()
+	else:
+		_look_again()
 
 
 func _on_stop_pressed() -> void:
@@ -520,16 +559,16 @@ func _process(delta: float) -> void:
 		_canvas.queue_redraw()
 
 
-## People walk about and leave while the map is open. The keys are made again only when somebody
-## comes or goes; if the picked one has gone, the player starts from the top of the list.
+## Moving a marker alone doesn't need new buttons.
 func _look_again() -> void:
-	var now: Array[Dictionary] = resolved_places()
-	var here: Callable = func(row: Dictionary) -> String: return "%s %s %s" % [row["id"], row["name"], row["present"]]
-	if now.map(here) == _rows.map(here):
+	var today := _today()
+	var now: Array[Dictionary] = resolved_places(today)
+	var here: Callable = func(row: Dictionary) -> String: return "%s %s %s" % [row.id, row.get("label", row.name), row.present]
+	if _finished_today == today.finished and now.map(here) == _rows.map(here):
 		_rows = now
 		return
 	var picked: String = selected_id
-	_refresh()
+	_refresh(today)
 	if selected_id != picked or get_viewport().gui_get_focus_owner() == null:
 		_focus_first()
 
@@ -669,11 +708,22 @@ class _MapCanvas extends Control:
 		var rect: Rect2 = FarmMapGround.land_rect(size)
 		var best_id: String = ""
 		var best_dist: float = FarmMapUI.PICK_RADIUS_PX
+		var on_place := false
 		for row: Dictionary in _ui._rows:
 			if not bool(row["present"]):
 				continue
+			if row.kind == "today":
+				if not on_place:
+					for at: Vector2 in row.places.values():
+						var gap := FarmMapUI.world_to_map(at, rect).distance_to(click_px)
+						if gap < best_dist:
+							best_dist = gap
+							best_id = row.id
+				continue
 			var pos: Vector2 = FarmMapUI.world_to_map(row["at"], rect)
 			var d: float = pos.distance_to(click_px)
+			if d <= (15.5 if row.id == _ui.selected_id else 9.0) * _ui._grown:
+				on_place = true
 			if d <= best_dist:
 				best_dist = d
 				best_id = str(row["id"])
@@ -685,12 +735,17 @@ class _MapCanvas extends Control:
 		var font: Font = ScopeTheme.body_font()
 		var grow: float = _ui._grown
 		_draw_compass(font, FarmMapUI.MAP_TEXT)
+		# All the small squares go down first, even the picked ones.
+		for row: Dictionary in _ui._rows:
+			if row.kind == "today":
+				for at: Vector2 in row.places.values():
+					draw_marker(self, FarmMapUI.world_to_map(at, rect), "today", 4.0 * grow, row.id == _ui.selected_id)
 		var tractor: Vector2 = FarmMapUI.own_tractor_at()
 		if tractor.is_finite():
 			_draw_tractor(FarmMapUI.world_to_map(tractor, rect), grow)
 		var picked: Dictionary = {}
 		for row: Dictionary in _ui._rows:
-			if not bool(row["present"]):
+			if not bool(row["present"]) or row.kind == "today":
 				continue
 			if str(row["id"]) == _ui.selected_id:
 				picked = row
@@ -760,6 +815,10 @@ class _MapCanvas extends Control:
 		for row: Dictionary in _ui._rows:
 			if not bool(row["present"]):
 				continue
+			if row.kind == "today":
+				for at: Vector2 in row.places.values():
+					marks.append(FarmMapUI.world_to_map(at, rect))
+				continue
 			marks.append(FarmMapUI.world_to_map(row["at"], rect))
 			var item: Dictionary = {"text": str(row["name"]), "at": row["at"], "picked": str(row["id"]) == _ui.selected_id}
 			if item["picked"]:
@@ -817,7 +876,7 @@ class _MapCanvas extends Control:
 	## light edge so it stands out on any ground.
 	static func draw_marker(canvas: CanvasItem, at: Vector2, kind: String, r: float, selected: bool) -> void:
 		var fill: Color = FarmMapUI.kind_color(kind).darkened(0.08)
-		if selected:
+		if selected and kind != "today":
 			canvas.draw_circle(at, r + 7.0, ScopeTheme.CARD_OK, true, -1.0, true)
 			canvas.draw_circle(at, r + 4.5, ScopeTheme.INK, true, -1.0, true)
 		if kind in ["water", "people"]:
@@ -826,15 +885,25 @@ class _MapCanvas extends Control:
 			if kind == "people":
 				canvas.draw_circle(at, r * 0.42, ScopeTheme.INK, true, -1.0, true)
 			return
-		var points := PackedVector2Array([Vector2(0, -1.15), Vector2(1.15, 0), Vector2(0, 1.15), Vector2(-1.15, 0)])
-		if kind == "home":
-			points = PackedVector2Array([Vector2(0, -1.2), Vector2(1.1, -0.2), Vector2(0.8, -0.2), Vector2(0.8, 0.95), Vector2(-0.8, 0.95), Vector2(-0.8, -0.2), Vector2(-1.1, -0.2)])
-		elif kind == "travel":
-			points = PackedVector2Array([Vector2(0, -1.15), Vector2(1.1, 0.85), Vector2(-1.1, 0.85)])
 		var shape := PackedVector2Array()
-		for point: Vector2 in points:
+		for point: Vector2 in outline(kind):
 			shape.append(at + point * r)
 		for wide: Array in [[2.5, ScopeTheme.CARD_INK], [1.5, ScopeTheme.INK]]:
 			for part: PackedVector2Array in Geometry2D.offset_polygon(shape, wide[0], Geometry2D.JOIN_ROUND):
 				canvas.draw_colored_polygon(part, wide[1])
 		canvas.draw_colored_polygon(shape, fill)
+		if kind == "today" and selected:
+			canvas.draw_circle(at, r * 0.6, ScopeTheme.CARD_INK)
+
+	## Round markers are drawn as circles above.
+	static func outline(kind: String) -> PackedVector2Array:
+		match kind:
+			"home":
+				return PackedVector2Array([Vector2(0, -1.2), Vector2(1.1, -0.2), Vector2(0.8, -0.2), Vector2(0.8, 0.95), Vector2(-0.8, 0.95), Vector2(-0.8, -0.2), Vector2(-1.1, -0.2)])
+			"travel":
+				return PackedVector2Array([Vector2(0, -1.15), Vector2(1.1, 0.85), Vector2(-1.1, 0.85)])
+			"work":
+				return PackedVector2Array([Vector2(0, -1.15), Vector2(1.15, 0), Vector2(0, 1.15), Vector2(-1.15, 0)])
+			"today":
+				return PackedVector2Array([Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)])
+		return PackedVector2Array()

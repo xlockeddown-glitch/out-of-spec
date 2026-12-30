@@ -374,6 +374,10 @@ static func _cell_problem(cell: Vector2i, structures: Dictionary, pieces: Dictio
 	var other: Vector2i = find_origin(cell, structures)
 	if other != NO_ORIGIN and other != skip:
 		return "Something is built here."
+	# An upgrade can keep an old footprint, but cannot grow onto the mast.
+	if other == NO_ORIGIN and (cell == Terrain.cell_at(EnvScatter.fixed_props(world_seed)[0].at)
+			or cell == Terrain.cell_at(Kites.rack(world_seed))):
+		return "Keep the kite mast clear."
 	return ""
 
 

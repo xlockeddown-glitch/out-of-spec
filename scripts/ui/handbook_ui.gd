@@ -39,6 +39,7 @@ const LINK_H: float = 40.0
 const STEP_PART: float = 0.6
 
 var _scroll: ScrollContainer
+var _right: VBoxContainer
 var _page: VBoxContainer
 var _page_scroll: ScrollContainer
 var _see_row: HFlowContainer
@@ -74,6 +75,8 @@ func _ready() -> void:
 	RoverController.input_blocked = true
 	_entries = DataManager.get_records(TABLE, "entries")
 	_build()
+	_fit()
+	get_viewport().size_changed.connect(_fit)
 	if _rows.is_empty():
 		_close_button.grab_focus()
 	else:
@@ -82,14 +85,24 @@ func _ready() -> void:
 
 ## If the scene goes while it is open, the rover gets its controls back.
 func _exit_tree() -> void:
+	_stop_fitting()
 	if visible:
 		RoverController.input_blocked = _blocked_before
 
 
+func _stop_fitting() -> void:
+	if get_viewport().size_changed.is_connected(_fit):
+		get_viewport().size_changed.disconnect(_fit)
+
+
+func _fit() -> void:
+	var room := get_viewport_rect().size - AROUND_PX
+	var height := clampf(room.y, 0.0, PAGE_HEIGHT)
+	_scroll.custom_minimum_size = Vector2(LIST_WIDTH, height)
+	_right.custom_minimum_size = Vector2(clampf(room.x, 0.0, PAGE_WIDTH), height)
+
+
 func _build() -> void:
-	var room: Vector2 = get_viewport_rect().size
-	var list_height: float = minf(PAGE_HEIGHT, room.y - AROUND_PX.y)
-	var page_width: float = minf(PAGE_WIDTH, room.x - AROUND_PX.x)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
@@ -114,7 +127,6 @@ func _build() -> void:
 	sides.add_theme_constant_override(&"separation", 28)
 	glass.add_child(sides)
 	_scroll = ScrollContainer.new()
-	_scroll.custom_minimum_size = Vector2(LIST_WIDTH, list_height)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.follow_focus = true
 	sides.add_child(_scroll)
@@ -122,9 +134,8 @@ func _build() -> void:
 	list.add_theme_constant_override(&"separation", 2)
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(list)
-	var right := VBoxContainer.new()
-	right.custom_minimum_size = Vector2(page_width, list_height)
-	sides.add_child(right)
+	_right = VBoxContainer.new()
+	sides.add_child(_right)
 	_page = VBoxContainer.new()
 	_page.add_theme_constant_override(&"separation", 16)
 	_page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -135,12 +146,12 @@ func _build() -> void:
 	_page_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_page_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_page_scroll.add_child(_page)
-	right.add_child(_page_scroll)
-	right.add_child(ScopeTheme.label(SEE_HEAD, ScopeTheme.TEAL, 18))
+	_right.add_child(_page_scroll)
+	_right.add_child(ScopeTheme.label(SEE_HEAD, ScopeTheme.TEAL, 18))
 	_see_row = HFlowContainer.new()
 	_see_row.add_theme_constant_override(&"h_separation", 14)
 	_see_row.add_theme_constant_override(&"v_separation", 10)
-	right.add_child(_see_row)
+	_right.add_child(_see_row)
 	var bottom := HBoxContainer.new()
 	bottom.add_theme_constant_override(&"separation", 12)
 	column.add_child(bottom)
@@ -197,6 +208,7 @@ func show_entry(index: int) -> void:
 		child.queue_free()
 	var word := Label.new()
 	word.text = str(entry["word"])
+	word.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	word.theme_type_variation = ScopeTheme.TITLE
 	word.add_theme_font_size_override(&"font_size", 50)
 	_page.add_child(word)
@@ -415,7 +427,7 @@ static func _is_number(value: Variant) -> bool:
 ## The right stick scrolls the page while it is held, at the pace of the phone's log. Page Up and
 ## Page Down are the same actions, and do nothing here.
 func _process(delta: float) -> void:
-	var axis: float = Input.get_axis(&"phone_scroll_up", &"phone_scroll_down")
+	var axis: float = Pads.phone_scroll_axis()
 	if not visible or PlaytestNotes.is_typing() or is_zero_approx(axis) or Pads.is_key_down(KEY_PAGEUP) or Pads.is_key_down(KEY_PAGEDOWN):
 		_stick_carry = 0.0
 		return
@@ -472,6 +484,7 @@ func _jump(letter: String) -> void:
 
 
 func close() -> void:
+	_stop_fitting()
 	RoverController.input_blocked = _blocked_before
 	hide()
 	queue_free()

@@ -370,6 +370,7 @@ func _drum(part_name: String, at: Vector3, radius: float, height: float, colour:
 	drum.position = at
 	if solid:
 		var body := StaticBody3D.new()
+		body.input_ray_pickable = false
 		body.collision_layer = 1
 		var shape := CollisionShape3D.new()
 		var hull := CylinderShape3D.new()

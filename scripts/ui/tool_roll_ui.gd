@@ -442,7 +442,10 @@ func _icon_node(item: Dictionary) -> Control:
 func _add_ring(holder: PanelContainer) -> void:
 	var ring := Panel.new()
 	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ring.add_theme_stylebox_override(&"panel", ScopeTheme.focus_box())
+	var outline := ScopeTheme.focus_box().duplicate() as StyleBoxFlat
+	outline.shadow_size = 0
+	outline.draw_center = false
+	ring.add_theme_stylebox_override(&"panel", outline)
 	ring.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	ring.name = &"FocusRing"
 	ring.hide()

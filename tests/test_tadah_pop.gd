@@ -9,8 +9,9 @@ const MOST: Dictionary[String, int] = {
 	"ground": 15000, "rocks": 15000, "house": 15000}
 const MOST_MB: float = 6.0
 ## What the whole town drew when slice 597 measured it, slice 745's lamp crate, name tag and strings, and slice
-## 753's complete chime stand. It may cost less, never more.
-const TOWN_TRIANGLES: int = 290149
+## 753's complete chime stand, 290149 in all. Slice 941 may use 45000 more for the pen, the bunting and the yard.
+## It may cost less, never more.
+const TOWN_TRIANGLES: int = 335149
 const TOWN_SURFACES: int = 320
 ## What lies on the ground may be this high where people walk.
 const FLAT_M: float = 0.0505

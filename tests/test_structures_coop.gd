@@ -436,3 +436,60 @@ func test_move_repair_and_upgrade_are_farm_commands() -> String:
 		if not action in FarmCommands.ACTIONS or not action in FarmCommands.AT_CELL or not action in CoopWalkers.ON_FOOT:
 			return "%s must be a farm command, at a cell, and allowed on foot." % action
 	return ""
+
+
+# A footprint reaching the mast from its left or above covers one of these two cells, so no such build or
+# upgrade can be tried. Should a farm ever leave one open, the mast refusal needs testing from there.
+func test_no_footprint_reaches_the_mast_from_the_left_or_above() -> String:
+	for world_seed: int in range(1, 201):
+		var mast := Terrain.cell_at(EnvScatter.fixed_props(world_seed)[0].at)
+		if Terrain.cell_at(Kites.rack(world_seed)) != mast:
+			return "Seed %d: the kite rack left the mast's cell." % world_seed
+		for step: Vector2i in [Vector2i.LEFT, Vector2i.UP]:
+			# What no digging or stonework can clear.
+			if Structures.site_problem(mast + step, world_seed) == "":
+				return "Seed %d: the cell %s of the mast is open." % [world_seed, step]
+	return ""
+
+
+func test_guest_and_preview_keep_the_kite_mast_clear() -> String:
+	var commands: Node = CommandsScript.new()
+	var farm: Node = _make()
+	commands.state = farm
+	var guest := "player_2"
+	farm.ensure_player_rover(guest)
+	BuildTests.new()._level(farm, 90, guest)
+	farm.stone = 100
+	farm.credits = 500
+	var why := ""
+	var long_pieces := 0
+	for world_seed: int in range(1, 11):
+		farm.set_world_seed(world_seed)
+		var mast := Terrain.cell_at(EnvScatter.fixed_props(world_seed)[0].at)
+		var rack := Terrain.cell_at(Kites.rack(world_seed))
+		# Road leaves no room for a footprint to reach the mast from the left or above.
+		# A long piece laid downward from it can still have clear ground for its other half.
+		for cell: Vector2i in [mast, rack]:
+			if why == "":
+				why = _mast_refusal(commands, guest, cell, "storage_crate")
+		if why == "" and Structures.bare_ground_problem(mast + Vector2i.DOWN, world_seed) == "":
+			why = _mast_refusal(commands, guest, mast, "long_fence", 1)
+			long_pieces += 1
+		if why != "":
+			break
+	if why == "" and (not farm.structures.is_empty() or farm.credits != 500 or farm.stone != 100):
+		why = "A refused build spent stock or left a building."
+	farm.free()
+	commands.free()
+	return "No farm had room for a long piece." if why == "" and long_pieces == 0 else why
+
+
+func _mast_refusal(commands: Node, guest: String, cell: Vector2i, kind: String, rot := 0) -> String:
+	var farm: Node = commands.state
+	_park(farm, guest, cell + Vector2i.LEFT * 2)
+	var at := Vector3i(cell.x, 0, cell.y)
+	var preview: String = farm.preview_structure(at, kind, rot, guest)
+	var host: String = commands.execute(guest, &"place_structure", [at, kind, rot])
+	if preview != "Keep the kite mast clear." or host != preview:
+		return "Seed %d, %s at %s: preview '%s', host '%s'." % [farm.world_seed, kind, cell, preview, host]
+	return ""

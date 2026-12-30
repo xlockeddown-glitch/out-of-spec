@@ -55,7 +55,11 @@ static func reset() -> void:
 
 
 static func is_seen(kind: StringName, player_id: String) -> bool:
-	return _config().has_section_key(SECTION, key_of(kind, player_id))
+	return seen_key(key_of(kind, player_id))
+
+
+static func seen_key(key: String) -> bool:
+	return _config().has_section_key(SECTION, key)
 
 
 ## The hint for `player_id` meeting `kind`, or "" when it was told before, the kind is
@@ -69,7 +73,7 @@ static func tell(kind: StringName, player_id: String) -> String:
 
 ## Local hints can also belong to the player across farms.
 static func first_time(key: String) -> bool:
-	if _config().has_section_key(SECTION, key):
+	if seen_key(key):
 		return false
 	_config().set_value(SECTION, key, true)
 	_config().save(path)

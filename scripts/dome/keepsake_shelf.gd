@@ -2,8 +2,7 @@ class_name KeepsakeShelf
 extends Node3D
 ## A shelf in the dome with one small object for each keepsake the local player
 ## holds (docs/design/quests_levels_story.md section 9, item 10). Click one to
-## read its text. [PLACEHOLDER] The objects are a small box or cylinder in the
-## existing greybox look until a voxel model is dropped in assets/voxels/.
+## read its text.
 ## A guest sees the keepsakes of their own quests, as the QUESTS page does.
 
 signal inspected(text: String)
@@ -13,7 +12,7 @@ const SPACING: float = 0.3
 const MAX_SHOWN: int = 5
 const PLANK_SIZE: Vector3 = Vector3(1.6, 0.05, 0.3)
 const ITEM_SIZE: Vector3 = Vector3(0.2, 0.14, 0.14)
-## Placeholder shapes by keepsake: "cylinder" for the watch, a box otherwise.
+## The two keepsakes with a round dial.
 const CYLINDER_IDS: Array[String] = ["pocket_watch", "dial_plate"]
 ## [PLACEHOLDER] What the interact key does at a keepsake, for the "[E] verb" prompt.
 const VERB: String = "Read"
@@ -67,12 +66,7 @@ func shown_ids() -> Array[String]:
 
 
 func _add_plank() -> void:
-	var plank := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = PLANK_SIZE
-	plank.mesh = box
-	plank.position = Vector3(0, -ITEM_SIZE.y / 2.0 - PLANK_SIZE.y / 2.0, 0)
-	add_child(plank)
+	RoundKit.node(self, "Plank", "wall_plank", DomeWallArt.plank, Vector3(0, -ITEM_SIZE.y / 2.0 - PLANK_SIZE.y / 2.0, 0))
 
 
 func _add_item(id: String, x: float) -> void:
@@ -80,19 +74,7 @@ func _add_item(id: String, x: float) -> void:
 	item.name = "Keepsake_" + id
 	item.position = Vector3(x, 0, 0)
 	item.add_to_group(&"keepsake_item")
-	var mesh := MeshInstance3D.new()
-	if id in CYLINDER_IDS:
-		var cyl := CylinderMesh.new()
-		cyl.top_radius = ITEM_SIZE.y / 2.0
-		cyl.bottom_radius = ITEM_SIZE.y / 2.0
-		cyl.height = 0.04
-		mesh.mesh = cyl
-		mesh.rotation = Vector3(PI / 2.0, 0, 0)
-	else:
-		var box := BoxMesh.new()
-		box.size = ITEM_SIZE
-		mesh.mesh = box
-	item.add_child(mesh)
+	DomeWallArt.keepsake(item, id)
 	var click := Clickable.new()
 	click.collision_layer = 8
 	click.collision_mask = 0
@@ -114,7 +96,8 @@ func _add_more_note(extra: int) -> void:
 	note.text = "+%d" % extra
 	note.pixel_size = 0.004
 	note.font_size = 48
-	note.position = Vector3(PLANK_SIZE.x / 2.0 + 0.1, 0, 0)
+	# At the left end: a guest tank hangs in front of the right one.
+	note.position = Vector3(-PLANK_SIZE.x / 2.0 - 0.1, 0, 0)
 	note.add_to_group(&"keepsake_item")
 	add_child(note)
 
