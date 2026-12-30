@@ -6,8 +6,8 @@ extends "res://scripts/basalt_tunnels.gd"
 
 ## Where `_build_hub_decor` stands its timber set and stencil sign (world x, z); the camp test keeps clear of them.
 ## The timber frames the way home, south of the parked rover. The sign faces the camera beside the lift.
-const DECOR_TIMBER_AT := Vector3(-1.5, 0.0, 28.2)
-const DECOR_STENCIL_AT := Vector3(-4.5, 0.0, 18.9)
+const DECOR_TIMBER_AT := MineCart.DECOR_TIMBER_AT
+const DECOR_STENCIL_AT := MineCart.DECOR_STENCIL_AT
 const CRATE: String = "crate"
 ## The hatch down into the vent maze (slice 325).
 const VENT: String = "vent_hatch"
@@ -28,12 +28,12 @@ const CHARGE_DULL_RED := Color(0.55, 0.16, 0.14)
 const CHARGE_SAFE_GREY := Color(0.45, 0.47, 0.50)
 
 ## Rockfall and prop look [PLACEHOLDER].
-const RUBBLE_SCALE: float = 2.2
+const RUBBLE_SCALE: float = MineCart.RUBBLE_SCALE
 ## How far north of its cell's middle a floor plan's sign stands [PLACEHOLDER].
-const PLAN_SIGN_BACK_M: float = 1.0
+const PLAN_SIGN_BACK_M: float = MineCart.PLAN_SIGN_BACK_M
 ## How far a seam's middle stands from the rock.
 const SEAM_OUT_M: float = 0.45
-const ARCH_SPAN_M: float = 3.0
+const ARCH_SPAN_M: float = MineCart.ARCH_SPAN_M
 const ARCH_HEIGHT_M: float = 2.2
 ## Each depth below 1 is this much darker, to a floor [PLACEHOLDER].
 const DIM_PER_LEVEL: float = 0.08
@@ -115,12 +115,12 @@ func _build_zone() -> void:
 		_build_hub_decor()
 		_rover.get_parent().add_child(CampProps.new(MineDepth.ZONE))
 		# The heater stove juts past the tent.
-		_stove_body = MineCart.obstacle(_depth_props, Camp.position(MineDepth.ZONE) + Vector3(-1.25, 0.0, 0.9), Vector3(0.5, 0.6, 0.5))
+		_stove_body = MineCart.obstacle(_depth_props, Camp.position(MineDepth.ZONE) + MineCart.STOVE_OFFSET, MineCart.STOVE_M)
 		_block_stove()
 		GameState.camps_changed.connect(_block_stove)
 	# The lift station: at the hub, and at the depths that have one (3 and 6). Broken until repaired.
 	if ZoneDepth.is_lift_depth(_built_depth, _zone_id()) or _built_depth == 0:
-		MineCart.obstacle(_depth_props, ZoneDepth.lift_position(_built_depth) + LiftBeacon.LIFT_OFFSET, Vector3(0.2, 2.4, 0.2))
+		MineCart.obstacle(_depth_props, ZoneDepth.lift_position(_built_depth) + LiftBeacon.LIFT_OFFSET, MineCart.LIFT_BEACON_M)
 		_depth_props.build_lift(_built_depth, GameState.is_lift_repaired(MineDepth.ZONE, _lift_depth()))
 		GameState.lifts_changed.connect(_on_lifts_changed)
 	_add_scatter()
@@ -167,9 +167,10 @@ func _build_hub_decor() -> void:
 	MineLook.add_head_frame(_decor, shaft)
 	ColonyMineArt.add_wall_fittings(_decor)
 	MineLook.add_winch_house(_decor, TunnelRock.at_in(MineDepth.hub_grid(), MineDepth.WINCH_CELL), 180.0)  # shutter faces north, into the yard
-	MineLook.add_timber_set(_decor, DECOR_TIMBER_AT, 7.8, 3.0, 0.0, true)
+	for timber: Array in MineCart.timber_sets(0, {}):
+		MineLook.add_timber_set(_decor, timber[0], timber[1], timber[2], timber[3], true)
 	MineLook.add_rail_track(_decor, shaft + Vector3(0.0, 0.0, -5.1), 4.0, 0.0, true)
-	MineLook.add_stencil_sign(_decor, DECOR_STENCIL_AT, "COLONY MINE 01", "ORE DRIFT // KEEP CLEAR")
+	MineLook.add_stencil_sign(_decor, MineCart.stencils(0, {})[0][0], "COLONY MINE 01", "ORE DRIFT // KEEP CLEAR")
 	_build_crawl_hatch()
 	_build_crawl_hatch(VentMaze.hub_position(), "VENT HATCH")
 
@@ -190,30 +191,29 @@ func _build_depth_decor() -> void:
 		_darken_decor()
 		return
 	# Nothing stands on the hatch (x -1.5, z 7.5, a 1.4 m disc): the first set is beyond it.
-	MineLook.add_timber_set(_decor, Vector3(0.0, 0.0, 10.5), 5.4, 2.9, 0.0, true)
-	MineLook.add_timber_set(_decor, Vector3(0.0, 0.0, -1.5), 5.4, 2.9, 0.0, false)
-	MineLook.add_timber_set(_decor, Vector3(0.0, 0.0, -10.5), 5.4, 2.9, 0.0, true)
+	var sets: Array = MineCart.timber_sets(_built_depth, {})
+	for index: int in sets.size():
+		var timber: Array = sets[index]
+		MineLook.add_timber_set(_decor, timber[0], timber[1], timber[2], timber[3], index != 1)
 	MineLook.add_rail_track(_decor, Vector3(0.0, 0.0, -2.0), 14.0, 0.0, true)
-	MineLook.add_stencil_sign(_decor, Vector3(9.6, 0.0, 13.5), "LEVEL %02d DRIFT" % _built_depth, "SHORE BEFORE ENTRY", -90.0)
+	MineLook.add_stencil_sign(_decor, MineCart.stencils(_built_depth, {})[0][0], "LEVEL %02d DRIFT" % _built_depth, "SHORE BEFORE ENTRY", -90.0)
 	_darken_decor()
 
 
 ## The same dressing on a floor plan (MinePlans), where the plan says it fits: a timber set across each
 ## passage, a track that runs as far as the ore did, and two stencil signs.
 func _build_plan_decor(plan: Dictionary) -> void:
-	var timber: Array = plan["timber"]
-	for index: int in timber.size():
-		var area: Rect2i = timber[index]
-		var turn: float = 0.0 if area.size.x > area.size.y else 90.0
-		MineLook.add_timber_set(_decor, MinePlans.middle_of(area), 5.4, 2.9, turn, index == 0 or index == timber.size() - 1)
+	var sets: Array = MineCart.timber_sets(_built_depth, ZoneDepth.local_layout)
+	for index: int in sets.size():
+		var timber: Array = sets[index]
+		MineLook.add_timber_set(_decor, timber[0], timber[1], timber[2], timber[3], index == 0 or index == sets.size() - 1)
 	var rail: Rect2i = plan["rail"]
 	var along_x: bool = rail.size.x > rail.size.y
 	var length_m: float = maxi(rail.size.x, rail.size.y) * TunnelRock.CELL_M - 1.0
 	MineLook.add_rail_track(_decor, MinePlans.middle_of(rail), length_m, 90.0 if along_x else 0.0, true)
-	MineLook.add_stencil_sign(_decor, Vector3(9.6, 0.0, 13.5), "LEVEL %02d DRIFT" % _built_depth, "SHORE BEFORE ENTRY", -90.0)
-	# Against the rock on its cell's north side, facing the camera.
-	var sign_at: Vector3 = TunnelRock.at_in(ZoneDepth._blank(), plan["sign"]) + Vector3(0.0, 0.0, -PLAN_SIGN_BACK_M)
-	MineLook.add_stencil_sign(_decor, sign_at, plan["title"], plan["line"], 0.0)
+	var spots: Array = MineCart.stencils(_built_depth, ZoneDepth.local_layout)
+	MineLook.add_stencil_sign(_decor, spots[0][0], "LEVEL %02d DRIFT" % _built_depth, "SHORE BEFORE ENTRY", spots[0][1])
+	MineLook.add_stencil_sign(_decor, spots[1][0], plan["title"], plan["line"], spots[1][1])
 
 
 ## A little darker each depth [PLACEHOLDER]: a dark slab laid over the floor decor would be
@@ -249,7 +249,7 @@ func _draw_rockfall(fall: Dictionary) -> void:
 		_rockfalls.add_child(TunnelLook.label("%s SHORED" % id.to_upper(), at + Vector3(0.0, 2.7, 0.0), TunnelLook.CRYSTAL))
 	else:
 		MineLook.add_mine_rubble(_rockfalls, at, RUBBLE_SCALE)
-		MineCart.obstacle(_rockfalls, at, Vector3(1.2, 0.7, 1.1) * RUBBLE_SCALE)
+		MineCart.obstacle(_rockfalls, at, MineCart.RUBBLE_M * RUBBLE_SCALE)
 		_rockfalls.add_child(TunnelLook.warning("%s ROCKFALL" % id.to_upper(), at + Vector3(0.0, 1.9, 0.0), TunnelLook.BROKEN_RED))
 
 
@@ -257,7 +257,7 @@ func _draw_rockfall(fall: Dictionary) -> void:
 func _block_hatch_arch() -> void:
 	var hatch := _depth_props.get_node("Hatch") as Node3D
 	for side: float in [-0.5, 0.5]:
-		MineCart.obstacle(hatch, Vector3(side * ZoneDepthProps.HATCH_ARCH_SPAN_M, 0.0, -1.25), Vector3(MineLook.TIMBER_FOOT_W, ZoneDepthProps.HATCH_ARCH_HEIGHT_M, MineLook.TIMBER_FOOT_W))
+		MineCart.obstacle(hatch, Vector3(side * ZoneDepthProps.HATCH_ARCH_SPAN_M, 0.0, MineCart.ARCH_LEG_Z_M), Vector3(MineLook.TIMBER_FOOT_W, ZoneDepthProps.HATCH_ARCH_HEIGHT_M, MineLook.TIMBER_FOOT_W))
 
 
 ## The stove stands once the camp is open.
@@ -276,7 +276,7 @@ func _draw_fan_crate(at: Vector3) -> void:
 	crate.name = "FanCrate"
 	crate.position = at
 	ColonyMineArt.add_fan_crate(crate)
-	MineCart.obstacle(crate, Vector3.ZERO, Vector3(0.8, 0.6, 0.66))
+	MineCart.obstacle(crate, Vector3.ZERO, MineCart.FAN_CRATE_M)
 	crate.add_child(TunnelLook.label("FAN CRATE", Vector3(0.0, 1.75, 0.0), MineLook.CRATE_LABEL))
 	_depth_props.add_child(crate)
 
@@ -292,7 +292,7 @@ func _draw_bad_air(pocket: Variant) -> void:
 		fan.name = "PocketFan"
 		fan.position = edge
 		ColonyMineArt.add_running_fan(fan)
-		MineCart.obstacle(fan, Vector3.ZERO, Vector3(1.0, 1.0, 0.6))
+		MineCart.obstacle(fan, Vector3.ZERO, MineCart.FAN_M)
 		fan.add_child(TunnelLook.label("FAN RUNNING", Vector3(0.0, 1.4, 0.0), TunnelLook.CRYSTAL))
 		_bad_air.add_child(fan)
 		return
@@ -358,7 +358,7 @@ func _draw_sign() -> void:
 	board.name = "NoticeSign"
 	board.position = MineDepth.sign_position()
 	_depth_props.add_child(board)
-	MineCart.obstacle(board, Vector3.ZERO, Vector3(1.94, 1.7, 0.28))
+	MineCart.obstacle(board, Vector3.ZERO, MineCart.BOARD_M)
 	MineLook.add_sign_trim(board)
 
 

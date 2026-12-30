@@ -60,7 +60,7 @@ func refresh(driving: bool) -> Array[Tool]:
 	var mining: bool = not driving and MineCart.here(CoopWalkers, who)
 	var rides: Array[Tool] = []
 	for tool: Tool in RIDES:
-		if (walking or (mining and tool == Tool.MINE_CART)) and FirstWheels.owns(GameState.rides, who, RIDES[tool]):
+		if (mining if tool == Tool.MINE_CART else walking) and FirstWheels.owns(GameState.rides, who, RIDES[tool]):
 			rides.append(tool)
 	if _mining and not mining and picked() == Tool.MINE_CART:
 		_picked.erase(false)  # of no use up on the farm

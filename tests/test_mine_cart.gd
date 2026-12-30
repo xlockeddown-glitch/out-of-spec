@@ -316,10 +316,13 @@ func test_the_cart_stops_at_solid_props_and_backs_out() -> String:
 		var hatch: Vector3 = MineDepth.hatch_position() if depth == 0 else ZoneDepth.descent_position(depth, MINE)
 		for side: float in [-1.5, 1.5]:
 			targets.append(["arch leg %.1f" % side, hatch + Vector3(side, 0.0, -1.25), Vector2(0.21, 0.21)])
-		var rover_at: Vector3 = scene._rover.global_position
-		targets.append(["rover", Vector3(rover_at.x, 0.0, rover_at.z), Vector2.ZERO])
+		var hull: CollisionShape3D = scene._rover.get_node("CollisionShape3D")
+		var box: AABB = hull.global_transform * hull.shape.get_debug_mesh().get_aabb()
+		targets.append(["rover", Vector3(box.get_center().x, 0.0, box.get_center().z), Vector2(box.size.x, box.size.z) * 0.5])
 		if depth == 0:
 			targets.append(["notice board", MineDepth.sign_position(), Vector2(0.97, 0.14)])
+			targets.append(["prop crate", MineDepth.crate_position(), Vector2(0.71, 0.7)])
+			targets.append(["fan crate", MineDepth.fan_crate_position(), Vector2(0.4, 0.33)])
 			targets.append(["timber", ColonyMine.DECOR_TIMBER_AT + Vector3.RIGHT * 3.9, Vector2(0.21, 0.21)])
 			targets.append(["lift beacon", ZoneDepth.lift_position(0) + LiftBeacon.LIFT_OFFSET, Vector2(0.1, 0.1)])
 		else:
@@ -356,8 +359,7 @@ func test_the_cart_stops_at_solid_props_and_backs_out() -> String:
 	return ", ".join(errors)
 
 
-## Drives at `target` from the first side with a clear run-up, then away again. A zero
-## size takes whatever stops the cart short of the middle.
+## Drives at `target` from the first side with a clear run-up, then away again.
 func _drive_at(scene: ColonyMine, target: Array, errors: PackedStringArray) -> void:
 	var tree: SceneTree = Engine.get_main_loop()
 	await tree.physics_frame
@@ -367,10 +369,9 @@ func _drive_at(scene: ColonyMine, target: Array, errors: PackedStringArray) -> v
 	var half: Vector2 = target[2]
 	var what: String = "%s at depth %d" % [target[0], ZoneDepth.local_depth]
 	for dir: Vector3 in [Vector3.FORWARD, Vector3.BACK, Vector3.LEFT, Vector3.RIGHT]:
-		var sized: bool = half != Vector2.ZERO
-		var reach: float = (half.x if dir.x != 0.0 else half.y) + MineCart.RADIUS_M if sized else 3.2
-		var start: Vector3 = middle - dir * (reach + (1.2 if sized else 0.0))
-		var near: Vector3 = middle - dir * (reach + 0.1) if sized else start
+		var reach: float = (half.x if dir.x != 0.0 else half.y) + MineCart.RADIUS_M
+		var start: Vector3 = middle - dir * (reach + 1.2)
+		var near: Vector3 = middle - dir * (reach + 0.1)
 		if not TunnelWalker.clear_on_floor(space, rider.grid, start, rider.hub, false, true) \
 				or not TunnelWalker.clear_on_floor(space, rider.grid, near, rider.hub, false, true):
 			continue
@@ -384,10 +385,8 @@ func _drive_at(scene: ColonyMine, target: Array, errors: PackedStringArray) -> v
 			rider.walk(dir, rider.get_physics_process_delta_time())
 		var short: float = (middle - rider.global_position).dot(dir)
 		var stopped: Vector3 = rider.global_position
-		if sized and absf(short - reach) > 0.12:
+		if absf(short - reach) > 0.12:
 			errors.append("%s: stopped %.2f from the middle, not %.2f" % [what, short, reach])
-		elif not sized and (short < MineCart.RADIUS_M or (stopped - start).dot(dir) < 0.3):
-			errors.append("%s: stopped %.2f from the middle" % [what, short])
 		rider._pace = 0.0
 		for frame: int in 120:
 			if frame % 8 == 0:
@@ -401,12 +400,19 @@ func _drive_at(scene: ColonyMine, target: Array, errors: PackedStringArray) -> v
 
 ## The local player at the landing of a built Colony Mine, the camp open. The caller
 ## snapshots and restores the game.
-func _built_mine(depth: int) -> ColonyMine:
+func _built_mine(depth: int, worked: bool = false) -> ColonyMine:
 	GameState.new_farm()
 	GameState.rover_zone = MINE
 	GameState.rover_depth = depth
 	GameState.player_places[HOST] = [MINE, depth]
 	GameState.camps_open.append(MINE)
+	if worked:  # the lifts repaired, the rooms shored and the air cleared
+		var day: int = GameClock.get_day_index()
+		var rooms: Array = MineDepth.ROCKFALL_IDS.map(func(id: String) -> String: return MineDepth.storage_id(depth, id))
+		var pockets: Array = MineDepth.BAD_AIR_IDS.map(func(id: String) -> String: return MineDepth.storage_id(depth, id))
+		GameState.lifts_repaired[MINE] = [depth]
+		GameState.rooms_shored[MINE] = {"day": day, "ids": rooms}
+		GameState.air_cleared[MINE] = {"day": day, "ids": pockets}
 	ZoneDepth.follow(depth, GameState.world_seed, GameClock.get_day_index(), MINE)
 	var at := MineCart.unload_position() + Vector3.LEFT * 2.0
 	CoopWalkers._put_in_zone(HOST, MINE, depth, [at.x, 0.0, at.z, 0.0, 0.0])
@@ -576,6 +582,84 @@ func _drive(rock: TunnelRock) -> String:
 	return "" if rider.collision_mask == TunnelWalker.TUNNEL_MASK and is_equal_approx(rider.velocity.length(), Walker.speed_for(false)) else "Changed ordinary walking"
 
 
+func test_farm_toolbar_leaves_the_cart_below() -> String:
+	var saved := SaveGame.snapshot()
+	GameState.new_farm()
+	CoopWalkers.forget()
+	Bike.new()._own(GameState, HOST)
+	_own(GameState, HOST)
+	CoopWalkers.stand(HOST, GameState.TUNNEL_PAD)
+	var tools := FarmTools.new()
+	tools.refresh(false)
+	var problem := ""
+	if tools.slots.has(FarmTools.Tool.MINE_CART) or not tools.slots.has(FarmTools.Tool.TRAIL):
+		problem = "Farm slots: %s" % [tools.slots]
+	CoopWalkers.forget()
+	SaveGame.restore(saved)
+	return problem
+
+
+func test_host_geometry_matches_the_built_mine() -> String:
+	var errors := PackedStringArray()
+	for row: Array in [[0, false], [1, false], [2, false], [3, false], [1, true], [2, true], [3, true]]:
+		var depth: int = row[0]
+		var saved := SaveGame.snapshot()
+		var old := [ZoneDepth.local_depth, ZoneDepth.local_layout, ZoneDepth.local_zone]
+		var scene: ColonyMine = await _built_mine(depth, row[1])
+		var built: Array[Rect2] = []
+		for body: StaticBody3D in scene.find_children("*", "StaticBody3D", true, false):
+			if body.collision_layer & (MineCart.PROP_LAYER | TunnelWalker.PROP_LAYER) == 0 or body.is_queued_for_deletion():
+				continue
+			var hit: CollisionShape3D = body.find_children("*", "CollisionShape3D", false, false)[0]
+			var box: AABB = hit.global_transform * AABB(-(hit.shape as BoxShape3D).size * 0.5, (hit.shape as BoxShape3D).size)
+			built.append(Rect2(box.position.x, box.position.z, box.size.x, box.size.z))
+		var told: Array[Rect2] = CoopWalkers._mine_blocks()
+		for pair: Array in [["the host is missing", built, told], ["the host invents", told, built]]:
+			for rect: Rect2 in pair[1]:
+				if not (pair[2] as Array).any(func(other: Rect2) -> bool: return rect.position.distance_to(other.position) < 0.05 and rect.size.distance_to(other.size) < 0.05):
+					errors.append("depth %d: %s %s" % [depth, pair[0], rect])
+		scene.free()
+		ZoneDepth.local_depth = old[0]
+		ZoneDepth.local_layout = old[1]
+		ZoneDepth.local_zone = old[2]
+		CoopWalkers.forget()
+		SaveGame.restore(saved)
+	return ", ".join(errors)
+
+
+func test_guest_cart_cannot_drive_through_a_post() -> String:
+	var net := Net.new()
+	var session := net._host()
+	var host := net._walkers(session)
+	var farm: Node = host.farm
+	farm.walkers_node = host
+	session.commands.walkers = host
+	farm.rover_zone = MINE
+	farm.rover_depth = 1
+	farm.player_places[PAL] = [MINE, 1]
+	farm.rover_transforms[GameState.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, MineCart.unload_position())
+	_own(farm, PAL)
+	var post: Vector3 = GameState.TUNNEL_EXIT + WayUpBeacon.PAD_OFFSET
+	post.y = 0.0
+	var tag := CoopWalkers.zone_tag(MINE, 1) + MineCart.TAG
+	var now := Time.get_ticks_msec()
+	var problem := ""
+	# Through the post, beside it, and hard against it.
+	for row: Array in [[Vector3(-1.1, 0, 0), Vector3(1.1, 0, 0), false], [Vector3(-1.1, 0, -0.9), Vector3(1.1, 0, -0.9), true], [Vector3(-1.2, 0, 0), Vector3(-0.85, 0, 0), true]]:
+		var from: Vector3 = post + row[0]
+		var to: Vector3 = post + row[1]
+		host._put_in_zone(PAL, MINE, 1, [from.x, 0.0, from.z, 0.0, 0.0])
+		host._set_ride(PAL, CART)
+		host._reach[PAL] = [20.0, now]
+		now += 100
+		host._on_walked(PAL, [to.x, 0.0, to.z, 0.0, 4.0, tag], now)
+		var moved: bool = net._at(host, PAL).is_equal_approx(to)
+		if moved != row[2]:
+			problem = "Cart from %s to %s: moved %s" % [row[0], row[1], moved]
+			break
+	return net._end_with(problem)
+
+
 func test_mine_toolbar_and_landing_prompt() -> String:
 	var saved := SaveGame.snapshot()
 	var old := [ZoneDepth.local_depth, ZoneDepth.local_layout, ZoneDepth.local_zone]
@@ -643,11 +727,17 @@ func test_mine_toolbar_and_landing_prompt() -> String:
 		if target.is_empty() or scene._hub_verb(target) != "Unload 7 ore":
 			errors.append("No amount at landing")
 		else:
-			scene._hub_near = target
-			key.physical_keycode = KEY_E
-			scene._unhandled_input(key)
-			if GameState.ore_carried_in() != 0 or MineCart.riding(CoopWalkers, HOST):
-				errors.append("Unload should win the key")
+			var ore: int = GameState.crystal_ore
+			for frame: int in 4:
+				await tree.process_frame
+			RenderingServer.frame_pre_draw.emit()  # headless draws nothing, so it never says this itself
+			if not scene._verb_prompt.visible:
+				errors.append("No unload prompt to tap")
+			_finger_tap(scene._verb_prompt.get_global_rect().get_center())
+			for frame: int in 4:
+				await tree.process_frame
+			if GameState.ore_carried_in() != 0 or GameState.crystal_ore != ore or MineCart.riding(CoopWalkers, HOST):
+				errors.append("Tapping the prompt should save the ore")
 	scene.free()
 	ZoneDepth.local_depth = old[0]
 	ZoneDepth.local_layout = old[1]

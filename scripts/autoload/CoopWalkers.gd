@@ -261,6 +261,8 @@ var _left_room: Dictionary = {}
 ## The day `in_zone` was last judged on: the rock map is redrawn each day.
 var _zone_day: int = 0
 var _grid_key: Array = []
+var _blocks: Array[Rect2] = []
+var _blocks_key: Array = []
 var _grid: PackedStringArray
 ## Host: who has asked at the hatch and may be down in B Shift, player -> true, until they climb
 ## out or leave the game (slice 420). A load keeps it: somebody may be standing down there.
@@ -1162,6 +1164,32 @@ func _zone_grid() -> PackedStringArray:
 		else:
 			_grid = ZoneDepth.grid_for(farm.rover_depth, farm.world_seed, day, farm.rover_zone, farm.basalt_cleared)
 	return _grid
+
+
+## A cart's body, not only its middle, has to pass the rock and everything solid on the way.
+func _cart_path_clear(from: Vector3, to: Vector3, riding: bool) -> bool:
+	if riding:
+		var steps: int = ceili(from.distance_to(to) / MineCart.SWEEP_STEP_M)
+		for step: int in range(1, steps):
+			if not _zone_floor(from.lerp(to, float(step) / steps), MineCart.SWEEP_RADIUS_M):
+				return false
+	return MineCart.clear_of(_mine_blocks(), from, to, MineCart.RADIUS_M - BLOCK_SLACK_M, riding)
+
+
+## The mine floor's solid dressing on the depth below, from this host's farm.
+func _mine_blocks() -> Array[Rect2]:
+	var day: int = GameClock.get_day_index()
+	var depth: int = farm.rover_depth
+	var shored: Array = MineDepth.shored_today(farm.rooms_shored, day, depth)
+	var aired: Array = MineDepth.air_cleared_today(farm.air_cleared, day, depth)
+	var camp: bool = farm.camps_open.has(MineDepth.ZONE)
+	var lift: bool = farm.is_lift_repaired(MineDepth.ZONE, farm.repaired_lift_depth(MineDepth.ZONE) if depth == 0 else depth)
+	var key: Array = [farm.world_seed, day, depth, shored.duplicate(), aired.duplicate(), camp, lift]
+	if key != _blocks_key:
+		_blocks_key = key
+		var layout: Dictionary = MineDepth.layout(farm.world_seed, depth, day, shored, aired) if depth > 0 else {}
+		_blocks = MineCart.floor_blocks(depth, layout, camp, lift)
+	return _blocks
 
 
 ## A burst may span several cells. Check the intervening floor as well as the endpoint.
@@ -2492,7 +2520,8 @@ func _zone_walked(player_id: String, pose: Array, now: int) -> void:
 		_to_correct[player_id] = true
 		_refuse(player_id, "a zone walker %.1f m away, %.1f m allowed" % [distance, left], now)
 		return
-	if absf(to.y) > ZONE_HEIGHT_M or (tagged and not _zone_floor(to, MineCart.RADIUS_M - BLOCK_SLACK_M)) or not _zone_step_clear(from, Vector3(to.x, 0.0, to.z)):
+	if absf(to.y) > ZONE_HEIGHT_M or (tagged and not _zone_floor(to, MineCart.RADIUS_M - BLOCK_SLACK_M)) or not _zone_step_clear(from, Vector3(to.x, 0.0, to.z)) \
+			or (tagged and not _cart_path_clear(from, to, MineCart.riding(self, player_id))):
 		_to_correct[player_id] = true
 		_refuse(player_id, "a zone walker in the rock or the pool at %s" % [to], now)
 		return

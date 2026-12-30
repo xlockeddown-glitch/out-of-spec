@@ -34,6 +34,10 @@ const CRATE_LABEL: Color = ScopeTheme.AMBER
 ## Timber set, rail track, lamp, and sign proportions, in metres [PLACEHOLDER].
 const TIMBER_POST_W: float = 0.26
 const TIMBER_FOOT_W: float = 0.42
+## The head-frame's two timber sets over the shaft.
+const HEAD_FRAME_HALF_M: float = 1.8
+const HEAD_FRAME_SPAN_M: float = 3.6
+const HEAD_FRAME_HEIGHT_M: float = 4.6
 const TIMBER_FOOT_H: float = 0.14
 const TIMBER_CAP_H: float = 0.28
 const TIMBER_CAP_D: float = 0.30
@@ -127,8 +131,8 @@ static func add_head_frame(parent: Node3D, at: Vector3) -> void:
 	tower.position = at
 	var timber: Material = flat_mat(TIMBER_OLD)
 	var iron: Material = flat_mat(RUST_IRON)
-	for z: float in [-1.8, 1.8]:
-		add_timber_set(tower, Vector3(0.0, 0.0, z), 3.6, 4.6, 0.0, z < 0.0)
+	for z: float in [-HEAD_FRAME_HALF_M, HEAD_FRAME_HALF_M]:
+		add_timber_set(tower, Vector3(0.0, 0.0, z), HEAD_FRAME_SPAN_M, HEAD_FRAME_HEIGHT_M, 0.0, z < 0.0)
 	for x: float in [-1.8, 1.8]:
 		tower.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.24, 0.28, 3.2)),
 				Vector3(x, 4.65, 0.0), timber))
@@ -245,7 +249,7 @@ static func add_stencil_sign(parent: Node3D, at: Vector3, title: String = "COLON
 	var rust_mat: Material = flat_mat(RUST_IRON)
 	var iron_mat: Material = flat_mat(IRON_DARK)
 
-	MineCart.obstacle(sign_node, Vector3.ZERO, Vector3(SIGN_WIDTH_M, 1.8, 0.18))
+	MineCart.obstacle(sign_node, Vector3.ZERO, Vector3(SIGN_WIDTH_M, MineCart.STENCIL_M.y, MineCart.STENCIL_M.z))
 	var post_x: float = SIGN_WIDTH_M * 0.42
 	for sx: float in [-post_x, post_x]:
 		sign_node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.18, 0.08, 0.18)), Vector3(sx, 0.04, 0.0), iron_mat))
@@ -316,7 +320,7 @@ static func build_prop_crate(at: Vector3) -> Node3D:
 	crate.name = "PropCrate"
 	crate.position = at
 	ColonyMineArt.add_shoring(crate)
-	MineCart.obstacle(crate, Vector3.ZERO, Vector3(1.42, 1.0, 1.4))
+	MineCart.obstacle(crate, Vector3.ZERO, MineCart.PROP_CRATE_M)
 	crate.add_child(TunnelLook.label("PROP CRATE", Vector3(1.0, 1.55, -1.0), CRATE_LABEL))  # Clear of the fan crate behind it.
 	return crate
 
