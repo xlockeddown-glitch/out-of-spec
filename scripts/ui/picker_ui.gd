@@ -372,6 +372,7 @@ func _color_row(rows: VBoxContainer, id: String, caption: String, cycle_color: C
 	title.custom_minimum_size = Vector2(SLOT_WIDTH, 0)
 	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(title)
+	var previous: Button
 	for step: int in [-1, 1]:
 		var turn := Button.new()
 		turn.name = ("Prev_" if step < 0 else "Next_") + id
@@ -380,10 +381,14 @@ func _color_row(rows: VBoxContainer, id: String, caption: String, cycle_color: C
 		turn.pressed.connect(cycle_color.bind(step))
 		row.add_child(turn)
 		if step < 0:
+			previous = turn
 			if chip != null:
 				row.add_child(chip)
 			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			row.add_child(label)
+		else:
+			turn.focus_neighbor_left = turn.get_path_to(previous)
+			previous.focus_neighbor_right = previous.get_path_to(turn)
 	row.hide()
 	return row
 
