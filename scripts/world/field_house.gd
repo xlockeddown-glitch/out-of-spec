@@ -36,7 +36,7 @@ func build(town: HullabalooTown, house: Node3D) -> void:
 	for pos: int in range(1, int(KnobCase.num("positions")) + 1):
 		var ray := Vector3.BACK.rotated(Vector3.UP, _angle(pos))
 		town._ball(ray * 0.4 + Vector3.UP * 0.09, Vector3.ONE * 0.075, town.TEAL, dial)
-		var label := town._words(SP811.number(KnobCase.label_at(pos), 0), ray * 0.56 + Vector3.UP * 0.1, 22, town.INK, _labels)
+		var label := town._words(SP811.number(KnobCase.label_at(pos), 0), ray * 0.57 + Vector3.UP * 0.1, 22, town.INK, _labels)
 		label.rotation.x = -PI / 2
 		label.pixel_size = 0.007
 
