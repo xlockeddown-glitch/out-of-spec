@@ -147,7 +147,7 @@ func _hear(state: Dictionary) -> void:
 		for i: int in state.now.size():
 			if state.now[i] != UmbraCase.EMPTY and state.now[i] != _heard[i]:
 				_sounds.ask(StringName("now_%d" % (i >> 1)))
-		if state.matched and not _heard_match:
+		if _post == UmbraSky.CAMP and state.matched and not _heard_match:  # only this page draws the drop
 			_sounds.ask(&"poncho")
 			_drop = UmbraCase.num("line_test/drop_s")
 	_heard = state.now.duplicate()

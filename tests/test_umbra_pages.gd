@@ -566,3 +566,37 @@ func _delayed_press() -> String:
 
 func test_local_button_at_a_delayed_host_and_load() -> String:
 	return await _play(true, "blinked", UmbraMeters.rack_at(), _delayed_press)
+
+
+## A friend drops the poncho at the rack: seen and heard on the camp's page only.
+func _friends_poncho() -> String:
+	for post: int in [UmbraSky.CAMP, UmbraSky.EAST]:
+		_book("blinked")
+		var page := UmbraNowUI.new()
+		page._post = post
+		_root().add_child(page)
+		page._sounds._hush_s = 0.0
+		var heard: Array[StringName] = []
+		page._sounds.played.connect(func(sound: StringName) -> void: heard.append(sound))
+		page._refresh()
+		_host.umbra_state = _host.umbra_state.merged({"matched": true}, true)
+		_show()
+		page._refresh()
+		page._sounds._process(0.01)
+		var here: bool = post == UmbraSky.CAMP
+		if (page._drop > 0.0) != here or (&"poncho" in heard) != here:
+			return "Post %d: drop %.2f, heard %s" % [post, page._drop, heard]
+		var shown := ""
+		for label: Label in page.find_children("*", "Label", true, false):
+			if label.is_visible_in_tree():
+				shown += label.text + "\n"
+		for sound: StringName in [&"now_0", &"poncho"]:
+			var words: String = DataManager.get_value(UmbraCase.TABLE, UmbraSounds.HEARD[sound])
+			if (here or sound == &"now_0") and words.get_slice("{", 0).strip_edges() not in shown:
+				return "Post %d: no words on screen for %s in %s" % [post, sound, shown]
+		page.free()
+	return ""
+
+
+func test_a_friends_poncho_is_only_on_the_camp_page() -> String:
+	return await _both_ways("blinked", UmbraMeters.rack_at(), _friends_poncho)

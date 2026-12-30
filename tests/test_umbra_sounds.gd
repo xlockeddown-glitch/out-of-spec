@@ -60,7 +60,48 @@ func test_music_leaves_for_the_dark_and_returns() -> String:
 	step.call(true, SceneSwitcher.FARM_SCENE)
 	if problem == "" and music.playing:
 		problem = "A track left behind in the dark kept on."
+	# A track that runs out in the dark is followed by one soon after the light.
+	step.call(false, WalkAreaScene.SCENE_PATH)
+	music.stream = load(music._file("moon"))
+	music._track = "moon"
+	music.wait = 0.0
+	music.left = 1.5
+	music.play()
+	for i: int in 40:
+		step.call(true, WalkAreaScene.SCENE_PATH)
+	if problem == "" and music.playing:
+		problem = "A track started in the dark."
+	for i: int in 4:
+		step.call(false, WalkAreaScene.SCENE_PATH)
+	if problem == "" and not music.playing:
+		problem = "The light came back and the music rested %.0f s more." % music.wait
 	music.free()
+	return problem
+
+
+func test_a_story_sound_plays_once_and_a_loop_fades_out() -> String:
+	var sounds := UmbraSounds.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(sounds)
+	sounds.set_process(false)
+	var heard: Array[StringName] = []
+	sounds.played.connect(func(sound: StringName) -> void: heard.append(sound))
+	for i: int in 6:
+		sounds._process(0.1)
+	sounds.ask(&"breath")
+	sounds.want[&"hold"] = 1.0
+	for i: int in 10:
+		sounds._process(0.1)
+	var hold: AudioStreamPlayer = sounds._loops[&"hold"]
+	var problem: String = "" if heard == [&"breath"] and hold.playing else "Expected one breath over the held note: %s" % [heard]
+	sounds.want[&"hold"] = 0.0
+	sounds._process(0.1)
+	if problem == "" and not hold.playing:
+		problem = "The held note was cut, not faded."
+	for i: int in 10:
+		sounds._process(0.1)
+	if problem == "" and hold.playing:
+		problem = "The held note never stopped."
+	sounds.free()
 	return problem
 
 

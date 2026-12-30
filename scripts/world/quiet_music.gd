@@ -115,7 +115,8 @@ func advance(delta: float, path: String, area: String, hour: float, listening: b
 		stop()
 		left = 0.0
 		if not leaving:
-			wait = rest(here, GameClock.get_day_index())
+			# A track that ran out in the dark had nobody listening: the next one comes with the light.
+			wait = AHEAD_S if dark and not yields else rest(here, GameClock.get_day_index())
 			return
 		wait = 0.0
 		_track = ""
