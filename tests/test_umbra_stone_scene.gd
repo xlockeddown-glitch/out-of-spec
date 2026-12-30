@@ -19,8 +19,8 @@ func _frames(count: int = 3) -> void:
 		await _tree().process_frame
 
 
-## Runs `check` in the open scene of each stone, with the farm at "blinked" and all put back after.
-func _at_each(check: Callable) -> String:
+## Runs `check` in the open scene of each stone, and of the flag if asked, with the farm at "blinked" and all put back after.
+func _at_each(check: Callable, flag: bool = false) -> String:
 	var held: Dictionary = _world._saved()
 	var before: Array = [WalkAreaScene.area_id, WalkAreaScene.arrive_cell, GameClock.paused, GameSettings.path,
 		ZoneDepth.arrive_at, ZoneDepth.arrive_pending, ZoneDepth.arrive_from]
@@ -31,8 +31,12 @@ func _at_each(check: Callable) -> String:
 	FarmCommands.guest = false
 	var why: String = ""
 	for post: int in UmbraStone.ID:
+		if post == UmbraSky.FLAG and not flag:
+			continue
 		var state: Dictionary = UmbraCase.clean()
 		state["stage"] = "blinked"
+		if post == UmbraSky.FLAG:
+			state.merge({"stage": "timed", "flag": 0.5, "flag_pass": 3}, true)
 		GameState.umbra_state = state
 		GameClock.elapsed_days = _pass() - 0.1
 		WalkAreaScene.area_id = UmbraStone.id_of(post)
@@ -85,6 +89,11 @@ func _drawn(place: UmbraStonePlace, days: float) -> Array[float]:
 
 func _ridge(place: UmbraStonePlace) -> float:
 	return float(place.ground_mat.get_shader_parameter(&"ridge"))
+
+
+## The ground alone, at the stones and at the flag.
+func _at_ground(check: Callable) -> String:
+	return await _at_each(check, true)
 
 
 ## The light is this post's own, not the camp's, and the ridge has it a second sooner.

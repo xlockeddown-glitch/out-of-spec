@@ -180,6 +180,13 @@ static func _before_stand_in_a_line(farm: Node) -> void:
 	farm.umbra_state["stage"] = "blinked"
 
 
+static func _before_the_shadows_edge(farm: Node) -> void:
+	_before_stand_in_a_line(farm)
+	farm.lab_xp = farm.xp_for_level(30)
+	_done(farm, "stand_in_a_line")
+	farm.umbra_state["stage"] = "timed"
+
+
 static func _before_going_up(farm: Node) -> void:
 	farm.lab_xp = farm.xp_for_level(12)
 
@@ -400,6 +407,7 @@ func _cases() -> Array:
 		["bring_a_poncho", _before_poncho, "umbra_stage", ""],
 		["blink", _before_blink, "umbra_stage", "viewed"],
 		["stand_in_a_line", _before_stand_in_a_line, "umbra_stage", "blinked"],
+		["the_shadows_edge", _before_the_shadows_edge, "umbra_stage", "timed"],
 		[ElevatorQuests.QUEST_ID, _before_going_up, "elevator_stage", ""],
 		["floor_by_floor", _before_floor, "elevator_stage", "running"],
 		[ElevatorBottom.QUEST_ID, _before_someone, "elevator_stage", "ordered"],

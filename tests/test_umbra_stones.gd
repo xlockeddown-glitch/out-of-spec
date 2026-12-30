@@ -134,8 +134,9 @@ func test_ride_refusals_and_running_farm_camp() -> String:
 	for bad_who: String in [GameState.MANAGER_ID, "absent", "test_bot"]:
 		why += _refused(UmbraSky.EAST, UmbraMeters.line("players_only"), bad_who)
 	GameState.robots.erase("test_bot")
-	for bad_post: int in [-1, UmbraSky.CAMP, UmbraSky.POSTS]:
+	for bad_post: int in [-1, UmbraSky.CAMP, UmbraSky.FLAG + 1]:
 		why += _refused(bad_post, UmbraStone.line("bad_stone"))
+	why += _refused(UmbraSky.FLAG, UmbraStone.line("shut"))
 	await _world._stand(spot + Vector2(3.5, 0.0))
 	why += _refused(UmbraSky.EAST, UmbraMeters.line("too_far"))
 	CoopWalkers.out.erase(who)
@@ -148,6 +149,7 @@ func test_ride_refusals_and_running_farm_camp() -> String:
 	FarmCommands.guest = true
 	why += _refused(UmbraSky.EAST, UmbraMeters.line("not_host"))
 	FarmCommands.guest = false
+	GameState.umbra_state.merge({"flag": 0.5, "flag_pass": 3}, true)
 	for post: int in UmbraStone.ID:
 		var answer: Dictionary = GameState.umbra_ride(post)
 		if not answer.ok:
@@ -240,6 +242,8 @@ func test_meters_at_stones_and_strips_for_all_posts() -> String:
 		walkers.leave_area(who)
 		_meters._stand(walkers, who, UmbraMeters.rack_at())
 		for post: int in UmbraStone.ID:
+			if post == UmbraSky.FLAG:
+				continue  # No meter goes there.
 			if farm.umbra_set(post, true).ok:
 				return "Post %d must be refused on farm." % post
 			var area_id: String = UmbraStone.id_of(post)
