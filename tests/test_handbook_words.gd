@@ -265,6 +265,7 @@ func _numbers() -> Array[Array]:
 		["fishing", 60, "Frost Flats ice hole (from level %s)", _own_level("spots", "frost_hole")],
 		["fishing", 60, "hot basalt pool (from level %s)", _own_level("spots", "lava_pool")],
 		["navigation", 10, "level %s", WalkAreaScene.MAP_LEVEL],
+		["metrology_theory", 60, "%s sets", FalseWeight.EXTRA_SET_SOLVES],
 		["prospecting", 10, "up from %s m", ProspectRules.survey_range(1)],
 		["prospecting", 99, "%s % chance", ProspectRules.rare_chance(99) * 100.0],
 		["decorating", 10, "Fabrication %s, the Crystal Lantern", _own_level("parts", "decor_crystal_lantern")],

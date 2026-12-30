@@ -17,6 +17,45 @@ func test_guest_solves_and_late_join_sees_both_players() -> String:
 	return _play(_share)
 
 
+func test_thirty_solves_open_the_third_set_for_each_player() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var copy: GameStateScript = guest.commands.state
+		var who: String = copy.local_player_id
+		var problem: String = _book(farm, who, 15)
+		if problem != "":
+			return problem
+		var at: Vector3 = FalseWeight.TABLE
+		farm.walkers_node.moon_moved(Shuttle.BELT, at, 0.0, 0.0)
+		farm.walkers_node._moon_walked(who, [at.x, at.y, at.z, 0.0, 0.0, WalkersScript.moon_tag(Shuttle.BELT)], Time.get_ticks_msec())
+		var day: int = GameClock.get_day_index()
+		var row: Dictionary = {"day": day, "count": 29, "neat": 0, "today": ["0sound"]}
+		farm.false_weights = {"total": 58, "rows": {HOST: row, who: row.duplicate(true)}}
+		var weights := preload("res://tests/test_false_weight.gd").new()
+		var second: Array = weights._args(farm, 1)
+		var third: Array = weights._args(farm, 2)
+		if FalseWeight.daily(farm, HOST) != 2 or _host_end.commands.execute(HOST, SOLVE, third) == "":
+			return "The farm total opened the host's third set at 29."
+		if _host_end.commands.execute(HOST, SOLVE, second) != "" or FalseWeight.daily(farm, HOST) != 3:
+			return "The host's 30th solve did not open the third set."
+		if _host_end.commands.execute(HOST, SOLVE, third) != "":
+			return "The host could not solve the third set today."
+		# Only the guest's copy says they have solved 30.
+		copy.false_weights = FalseWeight.record(farm.false_weights, who, day, 1, "neat")
+		if FalseWeight.daily(copy, who) != 3 or FalseWeight.daily(farm, who) != 2 or not _send(guest, third, false):
+			return "The guest's own count or the host's solves opened the third set at 29."
+		if not _send(guest, second, true) or FalseWeight.daily(farm, who) != 3 or not _send(guest, third, true):
+			return "The guest could not solve the third set after 30 solves."
+		for player: String in [HOST, who]:
+			if FalseWeight.row(farm.false_weights, player).count != 31 or FalseWeight.daily(farm, player) != 3:
+				return "Lost the third set for %s." % player
+			farm.player_skill_xp[player] = {"metrology_theory": farm.xp_for_level(60)}
+			if farm.skill_perk("extra_weight", player) <= 0:
+				return "Level 60 did not turn the level perk on for %s." % player
+			if FalseWeight.daily(farm, player) != 3:
+				return "The level perk and the solve count must share one extra set."
+		return "")
+
+
 func test_a_full_farm_forgets_a_solver_for_everyone() -> String:
 	return _play(func(farm: GameStateScript, guest: Node) -> String:
 		var copy: GameStateScript = guest.commands.state
@@ -45,13 +84,13 @@ func test_a_full_farm_forgets_a_solver_for_everyone() -> String:
 		return farm.farm_dict_problem(farm.farm_to_dict()))
 
 
-func _book(farm: GameStateScript, who: String) -> String:
+func _book(farm: GameStateScript, who: String, first_day: int = 0) -> String:
 	farm.credits = 5000
 	farm.shuttle_licensed = true
 	farm.lab_xp = farm.xp_for_level(40)
 	_walk(HOST, Shuttle.TERMINAL_AT)
 	_walk(who, Shuttle.TERMINAL_AT)
-	for day: int in 40:
+	for day: int in range(first_day, first_day + 40):
 		GameClock.elapsed_days = float(day) + 0.1
 		if Shuttle.haul_open(Shuttle.BELT, GameClock.elapsed_days) and not TunnelRecall.closed(GameClock.elapsed_days):
 			var cost: Dictionary = Shuttle.haul_cost(Shuttle.BELT, 2, farm.camp_supplies)
