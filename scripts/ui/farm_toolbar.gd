@@ -258,7 +258,7 @@ func _draw() -> void:
 		draw_style_box(_well, Rect2(25, 5, 50, 46))
 		var ink: Color = ScopeTheme.CARD_INK_MUTED if _off.has(tool) else ScopeTheme.CARD_INK
 		if tool != Tool.SHOVEL:
-			draw_string(ScopeTheme.display_font(), Vector2(10, 31), _slot_number(tool), HORIZONTAL_ALIGNMENT_LEFT, -1, 19 if tool in [Tool.TRAIL, Tool.ATV] else 25, ink)
+			draw_string(ScopeTheme.display_font(), Vector2(10, 31), _slot_number(tool), HORIZONTAL_ALIGNMENT_LEFT, -1, 19 if tool == Tool.TRAIL else 25, ink)
 		draw_set_transform(origin + Vector2(50, 28), _angle(tool))
 		draw_texture_rect(_picture(tool), Rect2(-22, -22, 44, 44), false)
 		draw_set_transform(origin)
@@ -343,9 +343,6 @@ static func ride_hint() -> String:
 static func _slot_number(tool: Tool) -> String:
 	if tool == Tool.TRAIL:
 		return "10"
-	if tool == Tool.ATV:
-		# No number key is left for it: wheel, click or right stick.
-		return "11"
 	if tool > 9:
 		return ""
 	return str(tool) if _has_digit(tool) else ""
