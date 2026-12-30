@@ -206,6 +206,79 @@ func _outfits(model: WalkerModel) -> String:
 	return "" if model.find_children("Poncho*", "MeshInstance3D", true, false).is_empty() else "Left wool behind."
 
 
+func test_driven_and_stood_on_rides() -> String:
+	var who: String = "rider"
+	var model := WalkerModel.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(model)
+	var rolling: Dictionary = CoopWalkers.rolling.duplicate()
+	var last: Dictionary = CoopWalkers.last_ride.duplicate()
+	var problem := _rides(model, who)
+	CoopWalkers.rolling.assign(rolling)
+	CoopWalkers.last_ride.assign(last)
+	CoopWalkers.bike_nodes.erase(who)
+	model.free()
+	return problem
+
+
+## Mounts (or steps off with ""), then runs one frame of the ride pose.
+func _mount(model: WalkerModel, who: String, kind: String, speed: float = 0.0) -> void:
+	if kind == "":
+		CoopWalkers.rolling.erase(who)
+	else:
+		CoopWalkers.rolling[who] = kind
+		CoopWalkers.last_ride[who] = kind
+	model.speed_mps = speed
+	model.show_gear(who)
+	if kind != "":
+		model._motion.ride(model, kind, 0.1)
+
+
+## A driver keeps the long front, drawn up and lifted over both thighs. Standing, it hangs.
+func _worn(model: WalkerModel, driving: bool) -> bool:
+	var front: MeshInstance3D = model._poncho_parts[0]
+	if not front.visible or model._poncho_parts[1].visible or (front.scale.y < 1.0) != driving:
+		return false
+	for side: int in 2:
+		if driving and front.get_blend_shape_value(side) < 0.5:
+			return false
+	return true
+
+
+func _rides(model: WalkerModel, who: String) -> String:
+	# Put on while already mounted, then recolored and taken off and put on again.
+	_mount(model, who, FirstWheels.ATV)
+	for id: String in ["teal", "rose", "", "plum"]:
+		model.set_poncho(id)
+		model._motion.ride(model, FirstWheels.ATV, 0.1)
+		if id != "" and not _worn(model, true):
+			return "Wrong drape after changing to %s on the ATV." % id
+	for kind: String in WalkerMotion.SAT_ON:
+		_mount(model, who, kind)
+		if not _worn(model, true):
+			return "The cloth is not over the lap on the " + kind
+		_mount(model, who, "")
+		if not _worn(model, false) or model._poncho_parts[0].get_blend_shape_value(0) != 0.0:
+			return "The driving drape stayed after the " + kind
+	for kind: String in [FirstWheels.SCOOTER, FirstWheels.BOARD, FirstWheels.ELECTRIC, FirstWheels.TRAIL]:
+		# Straight from a sat-on ride to a stood-on one and back.
+		_mount(model, who, FirstWheels.MOTORCYCLE)
+		_mount(model, who, kind)
+		if not _worn(model, false):
+			return "Still drawn up while standing on the " + kind
+		_mount(model, who, FirstWheels.ATV)
+		if not _worn(model, true):
+			return "No driving drape from the %s to the ATV." % kind
+	for kind: String in [FirstWheels.SCOOTER, FirstWheels.BOARD]:
+		_mount(model, who, "")
+		_mount(model, who, kind, 3.0)
+		if model._legs[1].rotation.x >= 0.0 or model._poncho_parts[2].get_blend_shape_value(1) <= 0.1:
+			return "The back caught the kick on the " + kind
+		_mount(model, who, "")
+		if model._poncho_parts[2].get_blend_shape_value(1) != 0.0:
+			return "The kick fold stayed after the " + kind
+	return ""
+
+
 func test_picker_reaches_the_row_and_applies_at_both_sizes() -> String:
 	var sizes := Sizes.new()
 	var root: Window = sizes._tree().root
@@ -220,8 +293,11 @@ func test_picker_reaches_the_row_and_applies_at_both_sizes() -> String:
 		picker.open()
 		if picker._poncho_row.visible or not picker._coat_row.visible:
 			return "The poncho followed the coat unlock."
-		picker.close()
 		GameState.umbra_state.stage = "dark"
+		GameState.umbra_changed.emit()
+		if not picker._poncho_row.visible:
+			return "The open picker missed the unlock."
+		picker.close()
 		picker.open()
 		for dim: Vector2i in [Vector2i(1280, 720), Vector2i(844, 390)]:
 			root.content_scale_size = dim

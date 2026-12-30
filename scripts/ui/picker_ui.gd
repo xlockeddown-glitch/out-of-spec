@@ -162,6 +162,7 @@ func _ready() -> void:
 			_add_poncho_row(rows)
 	_add_finish_row(rows, FinishLook.TRACTOR)
 	GameState.loadouts_changed.connect(_show_finishes)
+	GameState.umbra_changed.connect(_show_poncho_unlock)
 	_note = PlanBoardUI._label("", ScopeTheme.CARD_INK_MUTED, 18)
 	_note.name = &"Note"
 	_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -566,6 +567,12 @@ func _show_parts() -> void:
 		_preview.show_loadout(_parts)
 		_preview.walker_model().set_coat_color(_coat_color)
 		_preview.walker_model().set_poncho(_poncho)
+
+
+## A friend can finish the story while this is open.
+func _show_poncho_unlock() -> void:
+	if visible and _preview != null and _poncho_row.visible != Cosmetics.has_poncho_unlock(GameState):
+		_show_parts()
 
 
 ## Asks for the picked loadout and name. Returns the refusal, or "" when it was taken;

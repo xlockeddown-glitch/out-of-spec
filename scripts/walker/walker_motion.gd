@@ -113,6 +113,8 @@ const ATV_WHEEL_RADIUS_M: float = 0.215
 const ATV_SEAT_HEIGHT_M: float = 0.55
 const ATV_GRIP_LEFT := Vector3(-0.28, 0.9, -0.4)
 const ATV_GRIP_RIGHT := Vector3(0.28, 0.9, -0.4)
+## Rides the driver sits on. The others are stood on.
+const SAT_ON: Array[String] = [FirstWheels.ATV, FirstWheels.MOTORCYCLE]
 const WHEEL_RADIUS_M := {
 	FirstWheels.TRAIL: 0.18,
 	FirstWheels.ATV: ATV_WHEEL_RADIUS_M,
@@ -151,7 +153,7 @@ func ride(model: WalkerModel, kind: String, delta: float) -> void:
 	if model._stem != null:
 		model._stem.rotation = Vector3(0, _lean, 0)
 		model._wheels[0].rotation.y = _lean
-	if kind == FirstWheels.ATV or bike:
+	if kind in SAT_ON:
 		_last_speed = speed
 		if not bike or Motorcycle.STEERED_WHEELS > 1:
 			model._wheels[1].rotation.y = _lean
@@ -172,6 +174,7 @@ func ride(model: WalkerModel, kind: String, delta: float) -> void:
 			step = Vector3(sign_x * step.x, step.y + hop, step.z)
 			leg.rotation = Vector3(0.52, 0.0, sign_x * 0.18)
 			leg.position = step / model._figure.scale.y - leg.basis * sole
+			model.fold_poncho(side, leg.rotation.x)
 			var grip: Vector3 = ATV_GRIP_LEFT if side == 0 else ATV_GRIP_RIGHT
 			if bike:
 				grip = Motorcycle.GRIP_LEFT if side == 0 else Motorcycle.GRIP_RIGHT
@@ -202,6 +205,7 @@ func ride(model: WalkerModel, kind: String, delta: float) -> void:
 		# Pivot the push at the hip. The boot swings out past the deck before dipping.
 		var bend: float = 0.16 if board else (0.10 if powered else 0.0)
 		leg.rotation = Vector3(bend - 0.68 * kick, 0.0, 0.48 * kick)
+		model.fold_poncho(side, leg.rotation.x)
 		leg.position = Vector3(sign_x * (0.18 if board else 0.1), model._leg_y + lift, 0.0)
 		if not board:
 			leg.position.z = sign_x * 0.12

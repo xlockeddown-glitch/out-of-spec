@@ -35,6 +35,8 @@ const SEATED_PACK := Vector3(0.49 / FIGURE_SCALE, 0.58, 0.54)
 ## How much of their length coats keep on a seat, so the hem clears it, and the height they hang from.
 const SEATED_HEM: float = 0.72
 const COLLAR_M: float = 0.9
+## A driver's thighs lift the poncho's front, which is drawn up a little to clear the dashboard.
+const SAT_ON_HEM: float = 0.93
 ## The big round boots would sink into a seat by this much.
 const SEATED_BOOT_LIFT_M: float = 0.07
 const SEATED_LEG_RAD: float = PI / 2.0
@@ -271,6 +273,7 @@ func show_gear(who: String) -> void:
 		_rest()
 		_mounted = mounted
 	if kind == "":
+		_place_poncho()
 		if _ride_slot != null:
 			_ride_slot.hide()
 		return
@@ -287,7 +290,8 @@ func show_gear(who: String) -> void:
 		for part: Node3D in _ride_slot.find_children("wheel_*", "MeshInstance3D", true, false):
 			_wheels.append(part)
 		_stem = _ride_slot.find_child("stem", true, false) as Node3D
-	_ride_slot.visible = not held and not CoopWalkers.hands_busy(who) and not _seated and (_mounted or kind not in [FirstWheels.ATV, FirstWheels.MOTORCYCLE])
+	_place_poncho()
+	_ride_slot.visible = not held and not CoopWalkers.hands_busy(who) and not _seated and (_mounted or kind not in WalkerMotion.SAT_ON)
 	if _mounted:
 		_ride_slot.transform = Transform3D.IDENTITY
 	else:
@@ -631,11 +635,7 @@ func _pose_sip() -> void:
 ## foot `lift_m` off the ground.
 func pose_leg(side: int, angle: float, lift_m: float) -> void:
 	var leg: MeshInstance3D = _legs[side]
-	if not _poncho_parts.is_empty():
-		# Both folds relax as the foot passes under the hip.
-		var stride := clampf(sin(angle) * 4.0 * _leg_y / STEP_M, -1.0, 1.0)
-		_poncho_parts[0].set_blend_shape_value(side, maxf(stride, 0.0))
-		_poncho_parts[2].set_blend_shape_value(side, maxf(-stride, 0.0))
+	fold_poncho(side, angle)
 	leg.rotation.x = angle
 	leg.position.y = _leg_y + lift_m
 	leg.position.z = 0.0
@@ -645,6 +645,15 @@ func pose_leg(side: int, angle: float, lift_m: float) -> void:
 		var turned: AABB = leg.transform * sole
 		leg.position.y += lift_m - turned.position.y
 		leg.position.z = sole.get_center().z - turned.get_center().z - sin(angle) * _leg_y * 2.0
+
+
+## Lifts the wool's front or back out of the way of leg `side`, turned by `angle`.
+func fold_poncho(side: int, angle: float) -> void:
+	if not _poncho_parts.is_empty():
+		# Both folds relax as the foot passes under the hip.
+		var stride := clampf(sin(angle) * 4.0 * _leg_y / STEP_M, -1.0, 1.0)
+		_poncho_parts[0].set_blend_shape_value(side, maxf(stride, 0.0))
+		_poncho_parts[2].set_blend_shape_value(side, maxf(-stride, 0.0))
 
 
 ## Swings arm `side` forward by `angle` and away from the body by `outward`, with the elbow
@@ -1027,8 +1036,13 @@ func set_poncho(color_id: String) -> void:
 
 func _place_poncho() -> void:
 	if not _poncho_parts.is_empty():
-		_poncho_parts[0].visible = not _seated
+		var front: MeshInstance3D = _poncho_parts[0]
+		# The lap cut is for the passenger's level thighs. On a driver it sinks into the belly.
+		front.visible = not _seated
 		_poncho_parts[1].visible = _seated
+		var kept: float = SAT_ON_HEM if _mounted and _ride_kind in WalkerMotion.SAT_ON else 1.0
+		front.scale.y = kept
+		front.position = OperatorArt.at("poncho_front") + _upper_from_ground() + Vector3(0.0, COLLAR_M * (1.0 - kept), 0.0)
 
 
 func _cover_clothes() -> void:
