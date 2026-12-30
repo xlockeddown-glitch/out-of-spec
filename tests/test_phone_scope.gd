@@ -106,6 +106,8 @@ func _the_phone_uses_the_scope_theme() -> String:
 		problem = "The screen must be the dark Scope glass."
 	elif (band.get_theme_stylebox("panel") as StyleBoxFlat).bg_color != ScopeTheme.TERRA:
 		problem = "The band across the top must be terracotta."
+	elif (band.get_theme_stylebox("panel") as StyleBoxFlat).anti_aliasing:
+		problem = "Softened edges on so low a band turn into two lines down the phone in a small window."
 	elif hud._zero_button.theme_type_variation != ScopeTheme.PHONE_KEY_OUTLINE \
 			or (hud._zero_button.get_theme_stylebox("normal") as StyleBoxFlat).content_margin_left != 8.0:
 		problem = "The zero key must be the small outlined phone key."

@@ -253,6 +253,9 @@ static func _build() -> Theme:
 	_variation(t, PHONE_GLASS, &"PanelContainer", &"panel", box(SHADOW, GLASS_DEEP, 3, 10, 22))
 	var band := box(TERRA, TERRA_DARK, 2, 7, 0)
 	band.border_width_bottom = 4
+	# The band is thinner than its edges plus their soft rims once a small window scales it down.
+	# Its shape then turns inside out and streaks down the phone, so its edges stay hard.
+	band.anti_aliasing = false
 	_variation(t, PHONE_BAND, &"PanelContainer", &"panel", band)
 	# A cream card: putty top colour, small radius, thin dark edge [PLACEHOLDER].
 	_variation(t, PHONE_CARD, &"PanelContainer", &"panel", box(ENAMEL_TOP, CARD_INK, 2, 6, 8))
