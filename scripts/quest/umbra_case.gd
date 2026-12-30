@@ -9,8 +9,8 @@ const TABLE: StringName = &"umbra"
 const ORDER: Array[String] = ["", "camped", "viewed", "blinked", "timed", "centered", "sided", "dark"]
 const KEYS: Array[String] = ["stage", "viewers", "out", "since", "strips", "strip_posts", "now", "now_pass",
 	"matched", "flag", "flag_pass", "seen", "wait_until", "by", "now_owner", "line_seconds", "bar_passes", "bars", "flag_at",
-	"near_side", "angles"]
-const INT_KEYS: Array[String] = ["viewers", "out", "now_pass", "flag_pass", "seen"]
+	"near_side", "angles", "lux_step", "lamp", "audience", "watched", "lin_due"]
+const INT_KEYS: Array[String] = ["viewers", "out", "now_pass", "flag_pass", "seen", "lux_step", "lamp"]
 const INT_LISTS: Array[String] = ["strips", "strip_posts", "bar_passes"]
 const PASSES: int = 5
 const VIEWERS: int = 11
@@ -50,7 +50,7 @@ static func clean() -> Dictionary:
 		"stage": "", "viewers": 0, "out": 0, "since": 0.0, "strips": [], "strip_posts": [], "now": presses,
 		"now_pass": -1, "matched": false, "flag": 0.0, "flag_pass": 0, "seen": 0, "wait_until": 0.0, "by": [],
 		"now_owner": ["", "", "", ""], "line_seconds": 0.0, "bar_passes": [], "bars": [], "flag_at": 0.0,
-		"near_side": false, "angles": [],
+		"near_side": false, "angles": [], "lux_step": 0, "lamp": 0, "audience": {}, "watched": false, "lin_due": false,
 	}
 
 
@@ -61,6 +61,8 @@ static func filled(state: Dictionary) -> Dictionary:
 	out.merge(state.duplicate(true), true)
 	for key: String in INT_KEYS:
 		out[key] = int(out[key])
+	for who: String in out.audience:
+		out.audience[who] = int(out.audience[who])
 	for key: String in INT_LISTS:
 		out[key] = (out[key] as Array).map(func(value: Variant) -> int: return int(value))
 	return out
@@ -349,6 +351,8 @@ static func problem(raw: Variant, now: float) -> String:
 	for angle: Variant in state.angles:
 		if not _float_in(angle, 36.8, 38.8):
 			return "'umbra_state' has an impossible staff reading."
+	if not UmbraDark.valid(state):
+		return "'umbra_state' has a bad ledge record."
 	if not _list_of(state["by"], MAX_PLAYERS):
 		return "'umbra_state' has a 'by' that is no list, or too long."
 	var by: Array = state["by"]

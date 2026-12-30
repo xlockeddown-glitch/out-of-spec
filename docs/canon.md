@@ -160,3 +160,7 @@ In **the Frost Flats**, **the white walk** starts through the snow bank. A pair 
 ## Status palette
 
 In band `#38E1C6`, guard band `#F5A623`, out of tolerance `#FF5A5F` (`DriftingSensor`).
+
+## The Umbra Society
+
+In *Dark*, all eleven members watch Mars hide the Sun from Loveday's Ledge on Phobos. Hester Loveday counts thirty-two misses and one seen. Desmond Oakes, treasurer for sixteen years, finds the dark full and quiet. Either answer about his lamp stands. The eclipse returns on every day trip.
