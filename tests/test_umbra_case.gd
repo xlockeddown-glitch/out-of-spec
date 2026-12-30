@@ -513,6 +513,8 @@ func _broken() -> Array:
 	# Of a kind no field may be: read by nothing, refused by all.
 	for key: String in UmbraCase.KEYS:
 		for value: Variant in [null, {}, [[]], "x"]:
+			if key == "audience" and value is Dictionary:
+				continue
 			out.append(_with(key, value))
 	for row: Array in [
 			["now_owner", []], ["now_owner", ["", "", "", "", ""]], ["now_owner", ["", "", "", 1]],

@@ -51,7 +51,7 @@ func _sit() -> void:
 				held.hide()
 		var seat := 1 - i if i < 2 else i
 		var x := 4.68 - seat * 0.665 if i < 5 else -4.68 + (i - 5) * 0.67
-		person.scale = Vector3(0.58, 0.74, 0.7)
+		person.scale = Vector3(0.51, 0.74, 0.7)
 		person.position = Vector3(x, 1.14 - FigurePoses.SEAT_M * person.scale.y, 1.87)
 		person.act(FigurePoses.SIT, true)
 		person.set_process(false)
