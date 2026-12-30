@@ -132,7 +132,7 @@ static func soil(k: RoundKit, fresh: bool) -> void:
 		var at := Vector3(cos(a), 0, sin(a)) * radius * (0.95 + 0.14 * (i % 3))
 		var r := 0.08 + 0.025 * (i % 3)
 		k.lathe([Vector2.ZERO, Vector2(r, r * 0.44), Vector2(r * 0.79, r * 1.35), Vector2(0, r * 1.7)],
-				[HIDE, HIDE, CLAY], at, Vector3(0, 31 * i, 0), 6)
+				[HIDE, HIDE, CLAY], at, Vector3(0, 31 * i, 0), 5)
 
 
 ## Press each course of the rim around the same four curved corners.
