@@ -8,6 +8,7 @@ const W := preload("res://scripts/quest/umbra_widest.gd")
 var _coop := Coop.new()
 var _net := _coop._net
 var _meters := _coop._story._meters
+var _pages := _coop._story._pages
 
 
 func _start(farm: Node) -> void:
@@ -195,3 +196,85 @@ func test_guest_leaves_a_reading_and_friends_race_to_finish() -> String:
 		if got.size() != 2 or got[0].ok == got[1].ok or not _coop._shared(farm, [other, last]):
 			return "Two answers: %s." % [got]
 		return "" if farm.lab_xp == xp + 100 and last.commands.state.lab_xp == farm.lab_xp else "Wrong shared pay.")
+
+
+func _tap(page: UmbraPage, key: String, how: String) -> void:
+	page._hold_until = 0
+	page._buttons[key].grab_focus()
+	_pages._press(how, page._buttons[key].get_global_rect().get_center())
+
+
+func test_phone_globe_and_staff() -> String:
+	return await _pages._play(false, "centered", Q.spot(Q.HESTER), func() -> String:
+		_pages._root().content_scale_size = Vector2i(844, 390)
+		_start(GameState)
+		for how: String in ["key", "pad", "mouse"]:
+			_pages._root().content_scale_factor = {"key": 1.0, "pad": 1.15, "mouse": 1.25}[how]
+			_pages._book("centered")
+			var talk: UmbraTalkUI = await _coop._story._open_talk()
+			if talk == null or not talk._buttons.card.visible:
+				return "No globe at the desk."
+			_tap(talk, "card", how)
+			await _pages._world._frames(6)
+			var globe := _pages._world._tree().get_first_node_in_group(UmbraPage.GROUP) as UmbraGlobeUI
+			if globe == null:
+				return "No globe by " + how
+			var why: String = _pages._fits(globe)
+			if why != "":
+				return "Globe: " + why
+			for i: int in W.TURNS:
+				if globe._turn == 0:
+					break
+				_tap(globe, "turn", how)
+			_tap(globe, "near", how)
+			await _pages._world._frames(4)
+			why = _pages._fits(globe)
+			if why != "" or GameState.umbra_side != "near":
+				return "Globe by %s: %s" % [how, why]
+			globe.free()
+		var trip := preload("res://tests/test_umbra_ledge.gd").new()
+		var result: String = await trip._visit(_staff_page.bind(trip))
+		if result != "":
+			return result
+		_desk(GameState, GameState.local_player_id)
+		_pages._book("centered", {"near_side": true, "angles": [37.4, 37.8, 38.2]})
+		var desk: UmbraTalkUI = await _coop._story._open_talk()
+		if desk == null or not desk._dial.visible or not "37.8" in desk._speech.text:
+			return "No average at the desk."
+		if not desk.get_viewport().get_visible_rect().encloses(desk._panel.get_global_rect()):
+			return "Minutes overflow: %s" % desk._panel.get_global_rect()
+		for key: Key in [KEY_4, KEY_8]:
+			_pages._root().push_input(_pages._world._press(key))
+		_tap(desk, "report", "pad")
+		return "" if GameState.umbra_stage == "sided" else "Hester missed the report.")
+
+
+func _staff_page(trip: RefCounted) -> String:
+	_pages._book("centered", {"near_side": true})
+	var room: WalkAreaScene = trip._ledge()
+	room.walker.position = Vector3(4, 1, -3)
+	await _pages._world._frames(5)
+	if room.ledge.ring.light.dark or room.ledge.ring.counter.visible:
+		return "The scouting trip showed the dark."
+	room.use_nearest()
+	await _pages._world._frames(4)
+	var staff := _pages._world._tree().get_first_node_in_group(UmbraPage.GROUP) as UmbraStaffUI
+	if staff == null:
+		return "No staff at the rail."
+	for how: String in ["key", "pad", "mouse"]:
+		_pages._root().content_scale_factor = {"key": 1.0, "pad": 1.15, "mouse": 1.25}[how]
+		await _pages._world._frames(5)
+		var why: String = _pages._fits(staff)
+		if why != "":
+			return "Staff: " + why
+		var before: int = staff._count
+		for i: int in 4:
+			_tap(staff, "left_minus" if before != 1 else "left_plus", how)
+			_tap(staff, "right_minus" if before != 1 else "right_plus", how)
+		_tap(staff, "read", how)
+		await _pages._world._frames(4)
+		if staff._count != before + 1:
+			return "Staff by %s: %s" % [how, staff._message.text]
+	GameState.shuttle_trips.clear()
+	await _pages._world._frames(3)
+	return "" if not is_instance_valid(staff) and not RoverController.input_blocked else "Staff stayed up on recall."

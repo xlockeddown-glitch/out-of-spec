@@ -725,6 +725,8 @@ func use_nearest() -> void:
 
 
 func nearest_target() -> Dictionary:
+	if ledge != null and ledge.staff.enabled and UmbraWidest.at_staff(walker.global_position):
+		return {"call": ledge.raise_staff, "hint": ledge.staff.hint}
 	if _asleep_in_car():
 		return {"call": _get_up_from_car, "hint": _asleep_line()}
 	var best: String = ""
