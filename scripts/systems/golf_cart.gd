@@ -229,7 +229,8 @@ static func owner_of(id: String) -> String:
 
 ## Clear ground beside a sidecar. Its driver may still sit there, so that spot counts as taken.
 static func exit_beside(farm: Node, t: Transform3D) -> Vector3:
-	return _exit_from(farm, t, "", -0.7, "", null)
+	# The open side first: the sidecar takes up the near spot on the other.
+	return _exit_from(farm, t, "", 0.7, "", null)
 
 
 static func exit_at(farm: Node, who: String, passenger: bool = false) -> Vector3:

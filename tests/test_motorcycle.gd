@@ -362,17 +362,17 @@ func test_guest_passenger_and_late_joiner() -> String:
 func test_passenger_is_not_set_down_in_shallow_water() -> String:
 	var net := Net.new()
 	var w: Node = net._pair()[2]
-	# A west bank of any shallow water, facing north: a step east is in the water, a step west is open.
+	# An east bank of any shallow water, facing north: a step west is in the water, a step east is open.
 	var solids := GolfCart.solids_for(w.farm)
 	var at := Vector2.INF
 	for row: int in range(-Terrain.HALF_M * 2, Terrain.HALF_M * 2):
 		for step: int in range(-Terrain.HALF_M * 2, Terrain.HALF_M * 2):
 			var p := Vector2(step, row) * 0.5
-			var wet := p + Vector2(1.4, 0.0)
+			var wet := p + Vector2(-1.4, 0.0)
 			if at.is_finite() or FirstWheels.wading(p) or not FirstWheels.wading(wet) or Terrain.is_deep(wet):
 				continue
-			var west := Transform3D(Basis.IDENTITY, GolfCart.ground(w.farm, p + Vector2(-1.4, 0.0)))
-			if GolfCart.clear(w.farm, "", west, solids, true):
+			var east := Transform3D(Basis.IDENTITY, GolfCart.ground(w.farm, p + Vector2(1.4, 0.0)))
+			if GolfCart.clear(w.farm, "", east, solids, true):
 				at = p
 	if not at.is_finite():
 		return net._end_with("No shore found.")
@@ -428,6 +428,18 @@ func test_passenger_is_not_set_down_inside_a_body_on_the_farm() -> String:
 		return "")
 
 
+func test_passenger_gets_out_on_the_open_side() -> String:
+	var net := Net.new()
+	var w: Node = net._pair()[2]
+	for yaw: float in [0.0, PI * 0.5, PI]:
+		var bike := Transform3D(Basis(Vector3.UP, yaw), GolfCart.ground(w.farm, GolfCart.flat(AT)))
+		var at := GolfCart.exit_beside(w.farm, bike)
+		if not at.is_finite() or (bike.affine_inverse() * at).x > -1.0:
+			return net._end_with("Set down at %s, on the sidecar's side." % (bike.affine_inverse() * at))
+	return net._end_with("")
+
+
+## The host drives with a passenger aboard. Leaves the bike's place.
 func _take_pal_along(at: Vector3) -> String:
 	_own(GameState, HOST)
 	CoopWalkers.stand(HOST, at)
