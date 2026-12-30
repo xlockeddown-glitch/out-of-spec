@@ -167,6 +167,8 @@ func _workbench() -> void:
 		elif got == ride.parts.size():
 			greeting = "All here, Doc. Even the washer I dropped."
 			var built_reply := "Four parts, one board, no invoice. Accounting is unwell." if is_trail else "All four wheels on the ground, Doc. No invoice."
+			if kind == BuiltWheels.MOTORCYCLE:
+				built_reply = "Three wheels and a spare seat, Doc. Pick somebody who screams politely."
 			top.merge({"id": kind, "key": "Build it", "action": &"build_ride", "args": [kind],
 				"reply": built_reply}, true)
 		entries.append(top)

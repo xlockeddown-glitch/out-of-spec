@@ -3,15 +3,17 @@ extends RefCounted
 ## Why the driver of a cart could not get out to use a tool.
 signal seat_refused(why: String)
 ## Slot numbers stay put even when the farm hasn't found any blocks yet.
-enum Tool { HANDS = 1, PROBE, SEEDS, CHECK, STACK, SURVEY, BOARD = 7, SCOOTER = 8, ELECTRIC = 9, TRAIL = 10, ATV = 11, SHOVEL = 12 }
+enum Tool { HANDS = 1, PROBE, SEEDS, CHECK, STACK, SURVEY, BOARD = 7, SCOOTER = 8, ELECTRIC = 9, TRAIL = 10, ATV = 11, SHOVEL = 12, MOTORCYCLE = 13 }
 const NAMES: Dictionary[Tool, String] = {
 	Tool.HANDS: "Hands", Tool.PROBE: "Probe", Tool.SEEDS: "Seeds",
 	Tool.CHECK: "Check", Tool.STACK: "Stack", Tool.SURVEY: "Survey",
 	Tool.BOARD: "Board", Tool.SCOOTER: "Scooter", Tool.ELECTRIC: "Electric", Tool.TRAIL: "Trail board", Tool.ATV: "ATV",
+	Tool.MOTORCYCLE: "Motorcycle",
 	Tool.SHOVEL: "Shovel",
 }
 const RIDES: Dictionary[Tool, String] = {
 	Tool.BOARD: FirstWheels.BOARD, Tool.SCOOTER: FirstWheels.SCOOTER, Tool.ELECTRIC: FirstWheels.ELECTRIC, Tool.TRAIL: FirstWheels.TRAIL, Tool.ATV: FirstWheels.ATV,
+	Tool.MOTORCYCLE: FirstWheels.MOTORCYCLE,
 }
 const SHORTCUTS: Dictionary[StringName, Tool] = {
 	&"cycle_seed": Tool.SEEDS, &"check_block": Tool.CHECK,
