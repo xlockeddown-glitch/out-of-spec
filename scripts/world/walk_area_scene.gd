@@ -838,6 +838,7 @@ func nearest_target() -> Dictionary:
 		if slot >= 0 and _dist(area.cell_to_world(AiringCupboard.SLOTS[slot])) <= REACH_M:
 			return {"pickup": "sock", "call": _pick_sock.bind(slot), "hint": "[%s] %s" % [Controls.prompt(&"interact"), AiringCupboard.line("pickup")]}
 	var job := CaveJobs.prompt_target(cave_jobs)
+	var job_d := INF if job.is_empty() else _dist(job.at)
 	if best == "":
 		# The book only borrows E where no station or door can use it.
 		var id: String = DailyDials.PLACES.get(area.id, "")
@@ -849,23 +850,23 @@ func nearest_target() -> Dictionary:
 		if nearby_pool == "" and meeting.is_empty() and marbles != null:
 			var marble_target := marbles.target()
 			if not marble_target.is_empty():
-				return job if not job.is_empty() and _dist(job.at) < _dist(marbles.position) else marble_target
+				return job if job_d < _dist(marbles.position) else marble_target
 		var meeting_d := INF if meeting.is_empty() else _dist(cave_meeting.position)
-		if not job.is_empty() and _dist(job.at) < minf(pool_d, meeting_d):
+		if job_d < minf(pool_d, meeting_d):
 			return job
 		if nearby_pool == "" or (not meeting.is_empty() and (job.is_empty() or meeting_d <= pool_d)):
 			return meeting
 		best = nearby_pool
 		best_d = pool_d
-	elif not job.is_empty() and (best.begins_with("deposit:") or best.begins_with("fish:")):
+	elif not cave_jobs.is_empty() and (best.begins_with("deposit:") or best.begins_with("fish:")):
 		if pool_d < best_d:
 			best = nearby_pool
 			best_d = pool_d
 		if cave_meeting != null and cave_meeting.is_processing():
 			var meeting := cave_meeting.target()
-			if not meeting.is_empty() and _dist(cave_meeting.position) < minf(best_d, _dist(job.at)):
+			if not meeting.is_empty() and _dist(cave_meeting.position) < minf(best_d, job_d):
 				return meeting
-	if not job.is_empty() and _dist(job.at) < best_d:
+	if job_d < best_d:
 		return job
 	var interaction: Variant = _interactions.get(best)
 	if not interaction is Array:

@@ -96,6 +96,29 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 	return ""
 
 
+func test_busy_hands_on_asking_again_frees_the_pile() -> String:
+	return _play(_busy_again)
+
+
+func _busy_again(farm: GameStateScript, guest: Node) -> String:
+	var who: String = guest.commands.state.local_player_id
+	var day := GameClock.get_day_index()
+	var args := [0, day, Mode.STANDARD, -36]
+	_stand(farm, who, _pile(farm))
+	_stand(farm, ME, _pile(farm))
+	var turn: Variant = _ask(guest, &"cave_sieve_start", args)
+	if not turn.ok or not farm._walkers().cave_job_poses.has(who):
+		return "Guest could not start: %s" % turn
+	farm._pole_steps[who] = {"t": Time.get_ticks_msec()}
+	var again: Variant = _ask(guest, &"cave_sieve_start", args)
+	farm._pole_steps.erase(who)
+	if not _refused(again, CaveTurns.HANDS):
+		return "Busy hands on asking again: %s" % again
+	if farm.holding_turn(who) or farm._walkers().cave_job_poses.has(who):
+		return "Busy hands kept the turn or the pose."
+	return "" if farm.cave_sieve_start(0, day, Mode.OFF, ME, -37).ok else "The pile stayed held."
+
+
 func test_leave_walk_cancel_and_day_roll() -> String:
 	return _play(_interruptions)
 

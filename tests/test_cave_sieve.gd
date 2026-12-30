@@ -155,7 +155,10 @@ func test_pool_prompt_and_sieved_pile() -> String:
 	if friend_model.marble_turn.get("find", {}).get("at") != at:
 		problem = "The friend knelt toward the wrong pile."
 	var probes := [pool.lerp(at, 0.4), pool.lerp(at, 0.6)]
-	if "wet grit" in FrostTests.new()._hint_at(scene, probes[0], true) or "wet grit" not in FrostTests.new()._hint_at(scene, probes[1], true):
+	var pool_call: Callable = scene._interactions["fish:aquifer_pool"][0]
+	scene.walker.global_position = probes[0]
+	var nearer_pool: Variant = scene.nearest_target().get("call")
+	if nearer_pool != pool_call or "wet grit" not in FrostTests.new()._hint_at(scene, probes[1], true):
 		problem = "The farther pool or pile took the key."
 	var unsieved := piece.mesh
 	scene.walker.global_position = at
@@ -163,6 +166,10 @@ func test_pool_prompt_and_sieved_pile() -> String:
 	GameState.cave_sieve_changed.emit()
 	if not piece.visible or piece.mesh == unsieved or view.target().get("at") == piece.position:
 		problem = "A sieved pile disappeared or still looked ready."
+	for probe: Vector3 in probes:
+		scene.walker.global_position = probe
+		if scene.nearest_target().get("call") != pool_call:
+			problem = "The pool did not keep the key beside a sieved pile."
 	scene.free()
 	WalkAreaScene.area_id = old[0]
 	WalkAreaScene.arrive_cell = old[1]
@@ -170,6 +177,83 @@ func test_pool_prompt_and_sieved_pile() -> String:
 	CoopWalkers.cave_job_poses.assign(old[3])
 	world._put_back(saved)
 	return problem
+
+
+func test_pool_seam_and_animal_go_by_distance() -> String:
+	var world := FrostTests.World.new()
+	var saved := world._saved()
+	var old := [WalkAreaScene.area_id, WalkAreaScene.arrive_cell, GameState.cave_sieve]
+	WalkAreaScene.area_id = CaveSieve.AREA
+	GameState.cave_sieve = {}
+	GameState.walk_areas[CaveSieve.AREA] = {}
+	var scene := (load(WalkAreaScene.SCENE_PATH) as PackedScene).instantiate() as WalkAreaScene
+	GameState.get_tree().root.add_child(scene)
+	var problem := _rivals(scene)
+	scene.free()
+	WalkAreaScene.area_id = old[0]
+	WalkAreaScene.arrive_cell = old[1]
+	GameState.cave_sieve = old[2]
+	world._put_back(saved)
+	return problem
+
+
+# Stands each side of halfway between the pool and a rival, with a pile ready (but farther than both) and sieved.
+func _rivals(scene: WalkAreaScene) -> String:
+	var pool := scene.area.cell_to_world(scene.area.fishing_spots[0].cell)
+	var meeting := scene.cave_meeting
+	meeting.meeting = {"id": "aquifer_rabbits", "kind": "aquifer_rabbits"}
+	meeting.day = GameClock.get_day_index()
+	meeting.position = pool + Vector3.RIGHT * 4.0
+	var rivals := [
+		["seam", scene.area.cell_to_world(scene.area.node_in("travertine").cell), scene._interactions["deposit:travertine"][0]],
+		["animal", meeting.position, meeting._meet],
+	]
+	for rival: Array in rivals:
+		meeting.set_process(rival[0] == "animal")
+		var way: Vector3 = (rival[1] - pool).normalized()
+		for pile: String in ["ready", "sieved"]:
+			var view := scene.cave_jobs[0] as CaveSieveView
+			for piece: MeshInstance3D in view._pieces:
+				piece.visible = piece == view._pieces[1]
+			view._pieces[1].position = pool.lerp(rival[1], 0.5) + Vector3(-way.z, 0, way.x) * 2.4
+			GameState.cave_sieve = {} if pile == "ready" else {"day": view.day, "done": {"player_2": [1]}}
+			for weight: float in [0.45, 0.55]:
+				scene.walker.global_position = pool.lerp(rival[1], weight)
+				if pile == "ready" and scene.cave_jobs[0].target().is_empty():
+					return "The ready pile was out of reach beside the %s." % rival[0]
+				var want: Callable = scene._interactions["fish:aquifer_pool"][0] if weight < 0.5 else rival[2]
+				if scene.nearest_target().get("call") != want:
+					return "Pool or %s, pile %s, at %s: the farther one took the key." % [rival[0], pile, weight]
+	return ""
+
+
+func test_a_full_store_keeps_the_find_for_later() -> String:
+	return FrostTests.new()._alone(_full_store)
+
+
+func _full_store(farm: Node, me: String) -> String:
+	FrostTests.new()._stand(farm, CaveSieve.AREA, CaveSieve.center(CaveSieve.place(farm, 0, DAY)))
+	var turn: Dictionary = farm.cave_sieve_start(0, DAY, Mode.OFF, me, -51)
+	if not turn.ok:
+		return "Could not start: %s" % turn
+	var dealt := CaveSieve.deal(farm, 0, DAY, turn.level, turn.mode)
+	var picks := SieveRound.answer(dealt.row)
+	var good: String = dealt.good
+	var cap := StonePieces.MAX_STONE if good == "stone" else WalkAreaState.COUNT_MAX
+	farm.set(good, cap)
+	farm._cave_sieve_turns[me].from = 0
+	var full: Dictionary = farm.cave_sieve_finish(turn.ticket, picks, me)
+	if full.ok or full.reason != TradeRules.room_problem(farm, good, 1) or farm.get(good) != cap \
+			or farm.skill_xp("earthworks", me) != 0 or not farm.cave_sieve.is_empty():
+		return "A full store was paid or counted the pile: %s" % full
+	farm.set(good, cap - 1)
+	var paid: Dictionary = farm.cave_sieve_finish(turn.ticket, picks, me)
+	var xp: int = farm.skill_xp("earthworks", me)
+	if not paid.ok or paid.good != good or xp <= 0 or farm.get(good) != cap or farm.cave_sieve.done != {me: [0]}:
+		return "The same ticket did not pay once there was room: %s" % paid
+	farm.set(good, cap - 1)
+	farm.cave_sieve_finish(turn.ticket, picks, me)
+	return "" if farm.get(good) == cap - 1 and farm.skill_xp("earthworks", me) == xp else "Paid twice for one pile."
 
 
 func test_lost_finish_only_recovers_this_players_find() -> String:
