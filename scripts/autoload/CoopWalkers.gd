@@ -2825,7 +2825,7 @@ func _clear_side_spot(rover_id: String, slot: int, passenger: String = "") -> Ve
 	var solids := GolfCart.solids_for(farm)
 	for offset: Vector3 in FarmWalkers.seat_spots(slot) if slot >= 0 else FarmWalkers.spots_for(0):
 		var at: Vector3 = t.origin + offset.rotated(Vector3.UP, yaw)
-		if _clear_drop(at, solids):
+		if _clear_drop(at, solids) and not _bike_drop_blocked(rover_id, at):
 			return GolfCart.ground(farm, GolfCart.flat(at))
 	# Keep looking past a boxed-in rover. Try more spots on the wider rings.
 	for ring: int in range(1, Terrain.HALF_M * 2):
@@ -2834,9 +2834,14 @@ func _clear_side_spot(rover_id: String, slot: int, passenger: String = "") -> Ve
 		for step: int in steps:
 			var angle: float = TAU * float(step) / steps
 			var at := Vector3(t.origin.x + cos(angle) * radius, 0.0, t.origin.z + sin(angle) * radius)
-			if _clear_drop(at, solids):
+			if _clear_drop(at, solids) and not _bike_drop_blocked(rover_id, at):
 				return GolfCart.ground(farm, GolfCart.flat(at))
 	return GolfCart.ground(farm, GolfCart.flat(t.origin))
+
+
+## A sidecar's wider search must not come back to a spot a body on the farm already refused.
+func _bike_drop_blocked(id: String, at: Vector3) -> bool:
+	return id.begins_with(Motorcycle.ID) and GolfCart.body_at(self, GolfCart.ground(farm, GolfCart.flat(at)))
 
 
 func spot_taken(at: Vector3, skip: String = "") -> bool:

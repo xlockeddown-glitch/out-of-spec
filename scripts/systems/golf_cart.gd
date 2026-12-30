@@ -251,9 +251,23 @@ static func _exit_from(farm: Node, t: Transform3D, who: String, side: float, ski
 		if walkers.spot_taken(p, skip):
 			continue
 		var trial := Transform3D(Basis.IDENTITY, p)
-		if clear(farm, who, trial, solids, true) and (not cart or not cart.blocked(trial, true)):
+		if clear(farm, who, trial, solids, true) and not (cart.blocked(trial, true) if cart else body_at(walkers, p)):
 			return p
 	return Vector3.INF
+
+
+## True if a body on the open farm scene stands where a walker would. The farm's data can't see those.
+static func body_at(walkers: Node, p: Vector3) -> bool:
+	var scene: FarmWalkers = walkers.farm_walkers
+	if not is_instance_valid(scene) or not scene.is_inside_tree():
+		return false
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = Walker.capsule()
+	query.collision_mask = Walker.MASK
+	if scene.rover and scene.rover.ground:
+		query.exclude = [scene.rover.ground.get_rid()]
+	query.transform.origin = p + Vector3.UP * 1.12
+	return not scene.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
 
 
 static func transform_of(pose: Array) -> Transform3D:

@@ -340,6 +340,75 @@ func test_guest_passenger_and_late_joiner() -> String:
 	return net._end_with("" if mine.is_out(PAL) else "The guest was left nowhere.")
 
 
+func test_passenger_is_not_set_down_in_shallow_water() -> String:
+	var net := Net.new()
+	var w: Node = net._pair()[2]
+	# A west bank of any shallow water, facing north: a step east is in the water, a step west is open.
+	var solids := GolfCart.solids_for(w.farm)
+	var at := Vector2.INF
+	for row: int in range(-Terrain.HALF_M * 2, Terrain.HALF_M * 2):
+		for step: int in range(-Terrain.HALF_M * 2, Terrain.HALF_M * 2):
+			var p := Vector2(step, row) * 0.5
+			var wet := p + Vector2(1.4, 0.0)
+			if at.is_finite() or FirstWheels.wading(p) or not FirstWheels.wading(wet) or Terrain.is_deep(wet):
+				continue
+			var west := Transform3D(Basis.IDENTITY, GolfCart.ground(w.farm, p + Vector2(-1.4, 0.0)))
+			if GolfCart.clear(w.farm, "", west, solids, true):
+				at = p
+	if not at.is_finite():
+		return net._end_with("No shore found.")
+	var bike := Transform3D(Basis.IDENTITY, GolfCart.ground(w.farm, at))
+	var spot: Vector3 = GolfCart.exit_beside(w.farm, bike)
+	if not spot.is_finite() or FirstWheels.wading(GolfCart.flat(spot)):
+		return net._end_with("Set down in the water at %s." % spot)
+	return net._end_with("")
+
+
+func test_passenger_is_not_set_down_inside_a_body_on_the_farm() -> String:
+	return Earn.new()._on_the_farm(GameState.TRACTOR_JOB_DONE, func(farm: Node) -> String:
+		_own(GameState, PAL)
+		var at := Vector3(-18, 0, -3)
+		CoopWalkers.stand(PAL, at)
+		CoopWalkers.toggle_ride(PAL, M)
+		CoopWalkers.stand(HOST, at + Vector3.LEFT * 1.4)
+		var why: String = CoopWalkers.ride(HOST, BIKE)
+		if why != "":
+			return "Could not climb in: " + why
+		var bike := Transform3D(Basis.IDENTITY, GolfCart.ground(GameState, GolfCart.flat(at)))
+		var posts: Array[Vector3] = []
+		var free: Vector3 = GolfCart.exit_beside(GameState, bike)
+		var post := func(p: Vector3) -> void:
+			var body := StaticBody3D.new()
+			var shape := CollisionShape3D.new()
+			shape.shape = BoxShape3D.new()
+			shape.shape.size = Vector3(0.2, 2, 0.2)
+			body.add_child(shape)
+			body.position = p + Vector3.UP
+			farm.add_child(body)
+			posts.append(p)
+		post.call(free)
+		var other: Vector3 = GolfCart.exit_beside(GameState, bike)
+		if not other.is_finite() or GolfCart.flat(other).distance_to(GolfCart.flat(free)) < 0.4:
+			return "One blocked side: set down at %s." % other
+		for offset: Vector3 in FarmWalkers.SPOTS:
+			post.call(GolfCart.ground(GameState, GolfCart.flat(bike * (offset * Vector3(-0.7, 1, 0.7)))))
+		if GolfCart.exit_beside(GameState, bike).is_finite() or CoopWalkers.hop_off(HOST, 0, 0) == "":
+			return "Got out with every side blocked."
+		# A forced exit looks further, so block the places it tries first too.
+		var seat: Transform3D = CoopWalkers.vehicle(BIKE).at
+		var slot: int = CoopWalkers.seat_index(HOST)
+		for offset: Vector3 in FarmWalkers.seat_spots(slot) if slot >= 0 else FarmWalkers.spots_for(0):
+			post.call(seat.origin + offset.rotated(Vector3.UP, seat.basis.get_euler().y))
+		CoopWalkers.drop_passengers(BIKE)
+		if not CoopWalkers.is_out(HOST):
+			return "A forced exit left the passenger nowhere."
+		var spot: Vector3 = CoopWalkers.spot(CoopWalkers.out[HOST])
+		for p: Vector3 in posts:
+			if GolfCart.flat(spot).distance_to(GolfCart.flat(p)) < Walker.RADIUS_M + 0.1:
+				return "A forced exit set the passenger into a post at %s." % spot
+		return "")
+
+
 func test_sidecar_forgets_figures_that_are_done_with_it() -> String:
 	var net := Net.new()
 	var w: Node = net._pair()[2]
