@@ -246,8 +246,7 @@
   },
   "after": [
     { "quest": "blink", "lines": [
-      "Eclipse at noon. Subjects' response: none. Excellent subjects.",
-      "I have written \"it got dark\" in the lab log. Beside it I have written \"so what\"."
+      "Eclipse at noon. Subjects' response: none. Excellent subjects."
     ] }
   ],
   "quests": [

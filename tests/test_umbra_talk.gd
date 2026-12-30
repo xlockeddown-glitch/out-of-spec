@@ -260,6 +260,10 @@ func test_the_lines_fit_the_stage() -> String:
 					NpcMoods.bond(farm, UmbraTalk.TOPICS[id], who, true).fired["umbra:" + id] = pick
 			for stage: String in OPEN:
 				_at_stage(farm, stage)
+				# He can't be by the bags and beside Hester on one page.
+				var desmond: String = " ".join(_said(farm, "desmond", who)).to_lower()
+				if "by the bags" in desmond and "beside hester" in desmond:
+					return "At '%s' Desmond sits in two places: %s" % [stage, desmond]
 				for npc: String in UmbraTalk.PEOPLE:
 					for said: String in _said(farm, npc, who):
 						spoken[said.to_lower()] = true
@@ -331,6 +335,46 @@ func _back_and_forth() -> String:
 
 func test_each_page_leads_to_the_other() -> String:
 	return await _pages._play(false, "viewed", Q.spot(Q.HESTER), _back_and_forth)
+
+
+func _e_on_the_farm(farm: Node) -> String:
+	var world: RefCounted = _pages._world
+	# The people come out once the camp has settled with nobody standing in it.
+	_at_stage(GameState, "")
+	GameState.quests_changed.emit()
+	for tick: int in UmbraCamp.SETTLE_FRAMES + 3:
+		await world._tree().physics_frame
+	await world._frames(3)
+	# [stage, who, whether the quest page opens]
+	for row: Array in [["", Q.HESTER, true], ["dark", Q.HESTER, false], ["", Q.DESMOND, false], ["dark", Q.DESMOND, false]]:
+		_at_stage(GameState, row[0])
+		GameState.quests_changed.emit()
+		# On the side away from the notice board, which takes E too.
+		await world._stand(Q.spot(row[1]) + Q.spot(Q.BOARD).direction_to(Q.spot(row[1])) * 0.8)
+		await world._frames(3)
+		if farm.verb_target().get("umbra", -1) != row[1]:
+			return "At '%s', E beside %d takes %s." % [row[0], row[1], farm.verb_target()]
+		_pages._root().push_input(world._press(KEY_E))
+		await world._frames(5)
+		var quest := world._tree().get_first_node_in_group(UmbraPage.GROUP) as UmbraTalkUI
+		var talk := world._tree().get_first_node_in_group(ConversationUI.GROUP) as ConversationUI
+		if (quest != null) != row[2] or (talk != null) == row[2] or (talk != null and talk.npc_id != UmbraTalk.PEOPLE[row[1]]):
+			return "At '%s', E beside %d opened %s and %s." % [row[0], row[1], quest, talk]
+		(quest if quest != null else talk).close()
+		await world._frames(3)
+	return ""
+
+
+func test_e_beside_each_of_them_opens_the_right_page() -> String:
+	var saved: Dictionary = _pages._world._saved()
+	var farm: Node = await _pages._world._open_farm()
+	var got: Variant = await _e_on_the_farm(farm)
+	for group: StringName in [UmbraPage.GROUP, ConversationUI.GROUP]:
+		for node: Node in _pages._world._tree().get_nodes_in_group(group):
+			node.free()
+	_pages._world._end_farm(farm)
+	_pages._world._put_back(saved)
+	return got if got is String else "The test stopped early."
 
 
 func _answers_on_the_page() -> String:

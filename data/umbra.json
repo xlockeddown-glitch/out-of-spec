@@ -391,7 +391,7 @@
 		"wait": "Give me {n} min. Desmond's putting the chairs in order.",
 		"seats": "Desmond has a seating plan. Both Janes have a window. So does the cooler.",
 		"desmond": "I've put the two Janes together. If I call the wrong one, she'll be right there.",
-		"knew": "The Janes sit together. I'm by the bags, with the lamp. You know about the lamp."
+		"knew": "The Janes sit together. I've got the lamp. You know about the lamp."
 	},
 	"edge": {
 		"_note": "[PLACEHOLDER] Slice 567: The Shadow's Edge. The offer, the elbow lines (flag/off), what Hester says at the ring (lovely) and 'worked out by' are the brief's; every other line, and every number, is a draft. fit_s: how far two bars may be from what one shadow cuts. Read by UmbraEdge, UmbraCardUI, UmbraFlagPlace and UmbraCalendar.",
