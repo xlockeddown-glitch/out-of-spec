@@ -108,7 +108,18 @@ func shows_meter() -> bool:
 	return is_tapping() or (_reading_s > 0.0 and not carries)
 
 
-const WHEEL_RADIUS_M := {FirstWheels.TRAIL: 0.18, FirstWheels.BOARD: 0.11, FirstWheels.SCOOTER: 0.14, FirstWheels.ELECTRIC: 0.17}
+## ATV stand-in dimensions. The art step updates these constants for the final model.
+const ATV_WHEEL_RADIUS_M: float = 0.22
+const ATV_SEAT_HEIGHT_M: float = 0.56
+const ATV_GRIP_LEFT := Vector3(-0.28, 0.92, -0.44)
+const ATV_GRIP_RIGHT := Vector3(0.28, 0.92, -0.44)
+const WHEEL_RADIUS_M := {
+	FirstWheels.TRAIL: 0.18,
+	FirstWheels.ATV: ATV_WHEEL_RADIUS_M,
+	FirstWheels.BOARD: 0.11,
+	FirstWheels.SCOOTER: 0.14,
+	FirstWheels.ELECTRIC: 0.17,
+}
 
 
 func ride(model: WalkerModel, kind: String, delta: float) -> void:
@@ -122,14 +133,15 @@ func ride(model: WalkerModel, kind: String, delta: float) -> void:
 	_lean = 0.0 if still else move_toward(_lean, clampf(turn * 0.04, -0.17, 0.17), delta)
 	bump_s = maxf(0.0, bump_s - delta)
 	var hop: float = 0.0 if still else 0.06 * sin(PI * bump_s / 0.26)
-	if not still and kind == FirstWheels.TRAIL and speed > MOVING_MPS:
+	if not still and kind in [FirstWheels.TRAIL, FirstWheels.ATV] and speed > MOVING_MPS:
 		var road: FirstWheels = CoopWalkers.roads.get(model._carrier)
 		if road != null and model._carrier != GameState.local_player_id:
 			var at: Vector3 = model.global_position
 			road.sample(Vector2(at.x, at.z), GameState.stone_pieces, Time.get_ticks_msec())
 		if road != null and not road.path:
 			_time += delta
-			hop += absf(sin(_time * 11.0)) * minf(0.024, speed * 0.003)
+			var bounce: float = 0.016 if kind == FirstWheels.ATV else 0.024
+			hop += absf(sin(_time * 11.0)) * minf(bounce, speed * 0.003)
 	model._ride_slot.position.y = hop
 	var spin: float = -speed * delta / WHEEL_RADIUS_M[kind]
 	for wheel: Node3D in model._wheels:
@@ -137,6 +149,20 @@ func ride(model: WalkerModel, kind: String, delta: float) -> void:
 	if model._stem != null:
 		model._stem.rotation = Vector3(0, _lean, 0)
 		model._wheels[0].rotation.y = _lean
+	if kind == FirstWheels.ATV:
+		_last_speed = speed
+		var seat_y: float = (ATV_SEAT_HEIGHT_M + hop) / model._figure.scale.y
+		model._figure.rotation.y = 0.0
+		model.pose_upper(seat_y - model._leg_y, Vector3(-0.14, 0.0, _lean * 0.6), Vector3.ONE)
+		model.pose_head(Vector3(0.1, 0.0, 0.0))
+		for side: int in 2:
+			var sign_x: float = -1.0 if side == 0 else 1.0
+			var leg: Node3D = model._legs[side]
+			leg.rotation = Vector3(WalkerModel.SEATED_LEG_RAD * 0.72, 0.0, sign_x * 0.22)
+			leg.position = Vector3(sign_x * 0.22, seat_y, -0.04)
+			var grip: Vector3 = ATV_GRIP_LEFT if side == 0 else ATV_GRIP_RIGHT
+			_grip(model, side, (grip + Vector3.UP * hop) / model._figure.scale.y)
+		return
 
 	_next_kick -= delta
 	if powered or speed < MOVING_MPS or speed < _last_speed - 0.02:

@@ -836,7 +836,7 @@ func _ready() -> void:
 	_hud.get_parent().add_child(_job_board)
 	_stall = BramStallUI.new()
 	_stall.service = _service_at_stall
-	_stall.calibrate = _board_at_stall
+	_stall.calibrate = _ride_at_stall
 	_stall.calibrate_pins = _board_at_stall.bind(true)
 	_hud.get_parent().add_child(_stall)
 	for sheet: OfferSheet in [_stall, _job_board]:
@@ -3604,31 +3604,35 @@ func _show_tools(target: Dictionary) -> void:
 			off[tool] = why
 	var picked: FarmTools.Tool = _tool_for(target)
 	var line: String = ""
-	match picked:
-		FarmTools.Tool.BOARD, FarmTools.Tool.SCOOTER, FarmTools.Tool.ELECTRIC, FarmTools.Tool.TRAIL:
-			line = "Step off" if CoopWalkers.rolling.has(GameState.local_player_id) else "Ride " + FarmTools.NAMES[picked].to_lower()
-			if FirstWheels.powered(FarmTools.RIDES[picked]):
-				var percent: int = GameState.ride_percent(GameState.local_player_id, FarmTools.RIDES[picked])
-				line += ", %d %%" % percent + (" low" if percent <= 20 else "")
-		FarmTools.Tool.HANDS:
-			if not target.is_empty():
-				pass
-			elif _by_tubes() or (_rover.away_text() != "" and not CoopWalkers.away_from_own_rover()):
-				line = "Go to the rover"
-			elif not _rover_on_a_pad() or CoopWalkers.away_from_own_rover():
-				line = "Nothing in reach"
-		FarmTools.Tool.PROBE:
-			line = "Read soil probe"
-		FarmTools.Tool.SEEDS:
-			var seed: String = tools.crop
-			line = "Plant %s (%s CR)" % [GameState.crop_name(seed), SP811.integer(GameState.seed_cost(seed))]
-		FarmTools.Tool.CHECK:
-			line = "Check dish" if instrument == DISH_ID else "Check steering"
-		FarmTools.Tool.STACK:
-			line = "Wring blocks"
-		FarmTools.Tool.SURVEY:
-			var at := Vector2(_rover.global_position.x, _rover.global_position.z)
-			line = "Survey ore" if ClaimCase.survey_kind(GameState.claim_state, at) == "" else "Survey claim"
+	if picked in FarmTools.RIDES:
+		var ride_label: String = FarmTools.NAMES[picked]
+		if ride_label != ride_label.to_upper():
+			ride_label = ride_label.to_lower()
+		line = "Step off" if CoopWalkers.rolling.has(GameState.local_player_id) else "Ride " + ride_label
+		if FirstWheels.powered(FarmTools.RIDES[picked]):
+			var percent: int = GameState.ride_percent(GameState.local_player_id, FarmTools.RIDES[picked])
+			line += ", %d %%" % percent + (" low" if percent <= 20 else "")
+	else:
+		match picked:
+			FarmTools.Tool.HANDS:
+				if not target.is_empty():
+					pass
+				elif _by_tubes() or (_rover.away_text() != "" and not CoopWalkers.away_from_own_rover()):
+					line = "Go to the rover"
+				elif not _rover_on_a_pad() or CoopWalkers.away_from_own_rover():
+					line = "Nothing in reach"
+			FarmTools.Tool.PROBE:
+				line = "Read soil probe"
+			FarmTools.Tool.SEEDS:
+				var seed: String = tools.crop
+				line = "Plant %s (%s CR)" % [GameState.crop_name(seed), SP811.integer(GameState.seed_cost(seed))]
+			FarmTools.Tool.CHECK:
+				line = "Check dish" if instrument == DISH_ID else "Check steering"
+			FarmTools.Tool.STACK:
+				line = "Wring blocks"
+			FarmTools.Tool.SURVEY:
+				var at := Vector2(_rover.global_position.x, _rover.global_position.z)
+				line = "Survey ore" if ClaimCase.survey_kind(GameState.claim_state, at) == "" else "Survey claim"
 	if tools.picked() == FarmTools.Tool.SHOVEL:
 		var blocked: bool = not _shovel.pose.is_empty() and GameState.dig_problem(_shovel.pose.cell, true) != ""
 		line = off.get(FarmTools.Tool.SHOVEL, "%s %s   %s Fill" % [Controls.prompt(&"rover_dig"), "Dig blocked" if blocked else "Dig", Controls.prompt(&"rover_fill")])
@@ -3842,9 +3846,10 @@ func _use_tool(target: Dictionary) -> bool:
 	if why != "":
 		_say_now_and_then(why)
 		return true
+	if tool in FarmTools.RIDES:
+		CoopWalkers.toggle_ride(GameState.local_player_id, FarmTools.RIDES[tool])
+		return true
 	match tool:
-		FarmTools.Tool.BOARD, FarmTools.Tool.SCOOTER, FarmTools.Tool.ELECTRIC, FarmTools.Tool.TRAIL:
-			CoopWalkers.toggle_ride(GameState.local_player_id, FarmTools.RIDES[tool])
 		FarmTools.Tool.PROBE:
 			_read_probe()
 		FarmTools.Tool.SEEDS:
@@ -5007,7 +5012,11 @@ func _try_wheel_service() -> void:
 	_refresh_bram()
 
 
-func _board_at_stall(pins: bool = false) -> Array:
+func _ride_at_stall(kind: String = BuiltWheels.TRAIL) -> Array:
+	return await _board_at_stall(false, kind)
+
+
+func _board_at_stall(pins: bool = false, kind: String = BuiltWheels.TRAIL) -> Array:
 	if _torque_game == null:
 		_torque_game = TORQUE_SCENE.instantiate()
 		_hud.get_parent().add_child(_torque_game)
@@ -5019,7 +5028,11 @@ func _board_at_stall(pins: bool = false) -> Array:
 	GameClock.day_started.connect(_stall.close.unbind(1))
 	_torque_game.bucket_pins = pins
 	_torque_game.setup_hint = "Skip to keep your grade." if pins else "Skip to keep your range."
-	var score: int = await _play_torque(_torque_game, Time.get_ticks_usec(), "The digger's bucket pins" if pins else "The trail board's wheel nuts", here)
+	var ride_name: String = BuiltWheels.RIDES[kind].name
+	if ride_name != ride_name.to_upper():
+		ride_name = ride_name.to_lower()
+	var subject: String = "The digger's bucket pins" if pins else "The %s's wheel nuts" % ride_name
+	var score: int = await _play_torque(_torque_game, Time.get_ticks_usec(), subject, here)
 	if not is_inside_tree():
 		return []
 	_torque_game.setup_hint = ""

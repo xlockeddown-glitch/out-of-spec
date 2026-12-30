@@ -70,7 +70,7 @@ var rover: RoverController
 var below: bool = false
 var _ground := GroundSounds.new()
 var _roll := AudioStreamPlayer.new()
-const WHEEL_PITCH := {FirstWheels.TRAIL: 1.02, FirstWheels.BOARD: 1.4, FirstWheels.SCOOTER: 1.55, FirstWheels.ELECTRIC: 1.15}
+const WHEEL_PITCH := {FirstWheels.TRAIL: 1.02, FirstWheels.ATV: 0.85, FirstWheels.BOARD: 1.4, FirstWheels.SCOOTER: 1.55, FirstWheels.ELECTRIC: 1.15}
 var _wheels: AudioStreamPlayer
 var _hum: AudioStreamPlayer
 var _fetch_heard: Dictionary = {}
@@ -238,6 +238,7 @@ func _step_wheels(ear: Vector3, delta: float) -> void:
 	var best: String = ""
 	var loudest: float = 0.0
 	var powered: float = 0.0
+	var hum_db: float = MOTOR_DB - 12.0
 	for who: String in CoopWalkers.rolling.keys() + CoopWalkers.driving.keys():
 		if not CoopWalkers.out.has(who):
 			continue
@@ -251,9 +252,10 @@ func _step_wheels(ear: Vector3, delta: float) -> void:
 		var kind: String = CoopWalkers.rolling.get(who, "")
 		if (cart or FirstWheels.powered(kind) and GameState.ride_charge(who, kind) > 0.0) and share > powered:
 			powered = share
-			_hum.pitch_scale = 0.8 if cart else (0.87 if kind == FirstWheels.TRAIL else 1.0)
+			_hum.pitch_scale = 0.8 if cart else (0.72 if kind == FirstWheels.ATV else (0.87 if kind == FirstWheels.TRAIL else 1.0))
+			hum_db = MOTOR_DB - 15.0 if not cart and kind == FirstWheels.ATV else MOTOR_DB - 12.0
 	_hum_share = move_toward(_hum_share, powered, FADE_PER_S * delta)
-	_set_loop(_hum, _hum_share, MOTOR_DB - 12.0)
+	_set_loop(_hum, _hum_share, hum_db)
 	_wheel_sample_s -= delta
 	if best != "":
 		var pose: Array = CoopWalkers.out[best]
