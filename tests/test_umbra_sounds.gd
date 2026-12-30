@@ -145,7 +145,7 @@ func test_every_line_is_used() -> String:
 		return "Unused: " + ", ".join(unused)
 	# Words that other sections or files use don't keep a line alive, nor does an ending no code builds.
 	var dead := PackedStringArray(["dark/signal", "dark/marks", "dark/knew/999", "dark/knew/8", "meter_pages/mark_unused",
-			"talk/writing_now", "hints/writing_now", "hints/accept", "hints/slips", "society/writing_now", "line_test/on_rack", "edge/slid", "stones/title_x", "pass_light/marks"])
+			"talk/writing_now", "hints/writing_now", "hints/accept", "hints/slips", "hints/unused/cap_forgotten", "society/writing_now", "line_test/on_rack", "edge/slid", "stones/title_x", "pass_light/marks"])
 	var kept := PackedStringArray()
 	for path: String in dead:
 		if _is_used(path, files):
@@ -179,7 +179,7 @@ func _walk(table: Dictionary, at: String, files: PackedStringArray, unused: Pack
 func _is_used(path: String, files: PackedStringArray) -> bool:
 	var key: String = path.get_file()
 	if path.begins_with("hints/"):
-		return _is_hint(key, files)
+		return _is_hint(path.trim_prefix("hints/"), files)
 	for text: String in files:
 		if "\"%s\"" % path in text or "\"umbra/%s\"" % path in text or path.begins_with("meter_pages/layout/") and "_layout." + key in text:
 			return true
