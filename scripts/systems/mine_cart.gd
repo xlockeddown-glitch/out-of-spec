@@ -15,7 +15,10 @@ const GRIP_RIGHT := Vector3(0.196, 0.63, -0.28)
 ## Where the right boot rests. The left one mirrors it.
 const FOOT_REST := Vector3(0.245, 0.175, -0.07)
 
-## The rider keeps the walker's own body, so the cart fits wherever a walker does.
+## Enclose the corners of the stand-in even while turning in place.
+const RADIUS_M: float = 0.65
+const PROP_LAYER: int = 1 << 24
+const SPEED_SLACK_MPS: float = 0.15
 const TURN_RAD_S: float = 9.0
 const SPEED_UP_S: float = 0.5
 const COAST_S: float = 0.6
@@ -32,13 +35,13 @@ const NO_CART := "Build a mine cart at Bram's first."
 const NOTHING := "No new ore to unload."
 
 ## What the rider gets off for, besides what CoopWalkers.ZONE_ACTIONS lists for the mine.
-const HANDS: Array[StringName] = [&"mine_start", &"get_into_rover", &"go_to_bed", &"marble_start"]
+const HANDS: Array[StringName] = [&"mine_start", &"wobble_start", &"take_fuel_can", &"dip_fuel_tank", &"calibrate_fuel_gauge", &"get_into_rover", &"go_to_bed", &"marble_start"]
 const FROM_THE_SEAT: Array[StringName] = [&"set_rover_lights", &"unload_mine_cart"]
 
 
 ## On foot in the mine's own tunnels, not in a crawlspace.
 static func here(walkers: Node, who: String) -> bool:
-	return walkers.is_in_zone(who, MineDepth.ZONE) and not walkers.is_in_area(who)
+	return walkers.is_in_zone(who, MineDepth.ZONE) and not walkers.is_in_area(who) and walkers.beside_rover(who)
 
 
 static func riding(walkers: Node, who: String) -> bool:
@@ -91,6 +94,11 @@ static func unload_position() -> Vector3:
 	return TunnelRock.at_in(MineDepth.hub_grid(), ZoneDepth.START_CELL)
 
 
+## Mine dressing only blocks the cart. Ordinary walkers and rovers keep their masks.
+static func obstacle(parent: Node3D, at: Vector3, size: Vector3) -> void:
+	TunnelWalker.prop_box(parent, at + Vector3.UP * size.y * 0.5, size).collision_layer = PROP_LAYER
+
+
 static func near_unload(at: Vector3) -> bool:
 	var there: Vector3 = unload_position()
 	return Vector2(there.x - at.x, there.z - at.z).length() <= UNLOAD_REACH_M
@@ -100,8 +108,11 @@ static func near_unload(at: Vector3) -> bool:
 static func unload_problem(farm: Node, walkers: Node, who: String) -> String:
 	if not FirstWheels.owns(farm.rides, who, ID):
 		return NO_CART
+	walkers.prune_zone()
 	if not here(walkers, who):
 		return "Unload on foot at the mine's landing."
+	if walkers.hands_busy(who) or walkers.finders.has(who):
+		return "Free your hands first."
 	var at: Variant = farm.tunnel_actor(who)
 	if at == null or not near_unload(at):
 		return "Bring the cart to the landing first."

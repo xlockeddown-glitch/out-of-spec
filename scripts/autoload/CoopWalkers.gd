@@ -157,9 +157,6 @@ const ZONE_ACTIONS: Dictionary = {
 const NOT_HERE: String = "You can't get out here yet."
 ## The sixth element of a WALK / WALKERS pose for a zone walker: "zone:<zone id>:<depth>",
 ## with MineCart.TAG after it for someone on a mine cart.
-## No new message and no PROTOCOL bump: a build from before this takes the sixth element
-## for a WalkArea id, finds no such area and ignores the pose (guest: _on_told; host:
-## area_walked), so it only never sees a tunnel walker.
 const ZONE_TAG: String = "zone"
 const ZONE_BACK: String = ":back"
 ## WALK carries the last outdoor pose. The host supplies the maze's spawn.
@@ -544,6 +541,8 @@ func shovel_problem(who: String) -> String:
 
 func ride_problem(who: String, kind: String = "") -> String:
 	if kind == FirstWheels.MINE_CART:
+		if farm.is_camping(who):
+			return "Get up first."
 		var why: String = MineCart.place_problem(self, who)
 		return "Free your hands first." if why == "" and (finders.has(who) or hands_busy(who)) else why
 	if not on_farm(who):
@@ -2356,6 +2355,8 @@ func _drain_guest(who: String, kind: String, from: Vector3, to: Vector3, now: in
 func _ride_limit(who: String, kind: String, now: int) -> float:
 	if kind == "":
 		return BURST_MPS
+	if kind == MineCart.ID:
+		return MineCart.top_mps(farm, who) + MineCart.SPEED_SLACK_MPS
 	if FirstWheels.powered(kind) and farm.ride_charge(who, kind) == 0.0 and (rolling.get(who) != kind or now >= _flat_until.get(who, 0)):
 		return BURST_MPS
 	return FirstWheels.SPEEDS[kind].limit
@@ -2469,9 +2470,12 @@ func _zone_walked(player_id: String, pose: Array, now: int) -> void:
 	var heard: int = int(_heard_at.get(player_id, now))
 	_heard_at[player_id] = now
 	var said: Array = pose.slice(0, 5)
-	var kind: String = FirstWheels.MINE_CART
-	if not tagged or not FirstWheels.owns(farm.rides, player_id, kind) or ride_problem(player_id, kind) != "":
-		kind = ""
+	var kind: String = MineCart.ID if tagged else ""
+	if tagged and (not FirstWheels.owns(farm.rides, player_id, kind) or ride_problem(player_id, kind) != ""):
+		step_off(player_id)
+		_to_correct[player_id] = true
+		_refuse(player_id, "a mine cart this walker cannot ride", now)
+		return
 	if not is_sane(said, _ride_limit(player_id, kind, now)):
 		if tagged and is_pose(said):
 			_to_correct[player_id] = true
@@ -2488,7 +2492,7 @@ func _zone_walked(player_id: String, pose: Array, now: int) -> void:
 		_to_correct[player_id] = true
 		_refuse(player_id, "a zone walker %.1f m away, %.1f m allowed" % [distance, left], now)
 		return
-	if absf(to.y) > ZONE_HEIGHT_M or not _zone_step_clear(from, Vector3(to.x, 0.0, to.z)):
+	if absf(to.y) > ZONE_HEIGHT_M or (tagged and not _zone_floor(to, MineCart.RADIUS_M - BLOCK_SLACK_M)) or not _zone_step_clear(from, Vector3(to.x, 0.0, to.z)):
 		_to_correct[player_id] = true
 		_refuse(player_id, "a zone walker in the rock or the pool at %s" % [to], now)
 		return
@@ -2574,8 +2578,12 @@ func _on_told(poses: Dictionary, now: int = Time.get_ticks_msec()) -> void:
 		if holding or kind != "":
 			pose = pose.slice(0, 5)
 		elif pose.size() == 6 and MineCart.is_tag(pose[5]):
-			kind = FirstWheels.MINE_CART
-			pose = pose.slice(0, 5) + [MineCart.plain(pose[5])]
+			var plain: String = MineCart.plain(pose[5])
+			if zone_of_tag(plain.trim_suffix(ZONE_BACK)).is_empty():
+				step_off(player_id)
+				continue
+			kind = MineCart.ID
+			pose = pose.slice(0, 5) + [plain]
 		elif player_id == own and own_tag.ends_with(ZONE_BACK) and MineCart.riding(self, own):
 			step_off(own)  # the host sent this walker back and doesn't have it on the cart
 		if driving.has(player_id):

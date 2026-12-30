@@ -153,7 +153,7 @@ func _hung_lamps() -> Array[Vector3]:
 	return [MinePlans.middle_of(timber[0]), MinePlans.middle_of(timber[-1])]
 
 
-## Head-frame yard dressing [PLACEHOLDER]. All meshes are visual only.
+## Head-frame yard dressing [PLACEHOLDER].
 func _build_hub_decor() -> void:
 	var shaft: Vector3 = MineDepth.hatch_position()
 	MineLook.add_head_frame(_decor, shaft)
@@ -174,7 +174,7 @@ func _build_crawl_hatch(at: Vector3 = MineCrawl.hub_position(), caption: String 
 
 ## Depth dressing (every depth below the hub): timber sets along the main north-south trunk, a short
 ## abandoned rail track, dead hanging lamps, and a faded stencil sign tucked
-## against the landing wall (visual only, zero collision) [PLACEHOLDER].
+## against the landing wall [PLACEHOLDER].
 func _build_depth_decor() -> void:
 	var plan: Dictionary = MinePlans.plan_of(ZoneDepth.local_layout)
 	if not plan.is_empty():
@@ -241,6 +241,7 @@ func _draw_rockfall(fall: Dictionary) -> void:
 		_rockfalls.add_child(TunnelLook.label("%s SHORED" % id.to_upper(), at + Vector3(0.0, 2.7, 0.0), TunnelLook.CRYSTAL))
 	else:
 		MineLook.add_mine_rubble(_rockfalls, at, RUBBLE_SCALE)
+		MineCart.obstacle(_rockfalls, at, Vector3(1.2, 0.7, 1.1) * RUBBLE_SCALE)
 		_rockfalls.add_child(TunnelLook.warning("%s ROCKFALL" % id.to_upper(), at + Vector3(0.0, 1.9, 0.0), TunnelLook.BROKEN_RED))
 
 
@@ -255,6 +256,7 @@ func _draw_fan_crate(at: Vector3) -> void:
 	crate.name = "FanCrate"
 	crate.position = at
 	ColonyMineArt.add_fan_crate(crate)
+	MineCart.obstacle(crate, Vector3.ZERO, Vector3(0.8, 0.6, 0.66))
 	crate.add_child(TunnelLook.label("FAN CRATE", Vector3(0.0, 1.75, 0.0), MineLook.CRATE_LABEL))
 	_depth_props.add_child(crate)
 
@@ -270,6 +272,7 @@ func _draw_bad_air(pocket: Variant) -> void:
 		fan.name = "PocketFan"
 		fan.position = edge
 		ColonyMineArt.add_running_fan(fan)
+		MineCart.obstacle(fan, Vector3.ZERO, Vector3(1.0, 1.0, 0.6))
 		fan.add_child(TunnelLook.label("FAN RUNNING", Vector3(0.0, 1.4, 0.0), TunnelLook.CRYSTAL))
 		_bad_air.add_child(fan)
 		return
@@ -364,12 +367,14 @@ func _step_bar() -> void:
 
 
 func _cart_problem() -> String:
+	if not MineCart.riding(CoopWalkers, GameState.local_player_id) and _walkers != null and _walkers._own != null and not (_walkers._own as TunnelWalker).room_for_cart():
+		return "Move to a clear spot."
 	return FarmTools.problem(FarmTools.Tool.MINE_CART, Vector3i.ZERO, true, "")
 
 
 ## The next E press is the cart's: it is picked, and nothing in reach wants the key.
 func _cart_owns_press() -> bool:
-	return _bar != null and _bar.tools != null and _bar.tools.for_press(verb_target()) == FarmTools.Tool.MINE_CART
+	return _bar != null and _bar.tools != null and not _at_exit() and _bar.tools.for_press(verb_target()) == FarmTools.Tool.MINE_CART
 
 
 func _input(event: InputEvent) -> void:
@@ -511,7 +516,7 @@ func _mine_near() -> Dictionary:
 ## The landing, for a mine cart's owner on foot with new ore from this trip, or {}.
 func _unload_near(at: Vector3) -> Dictionary:
 	if not _on_foot() or not FirstWheels.owns(GameState.rides, GameState.local_player_id, MineCart.ID) \
-			or not MineCart.near_unload(at) or GameState.ore_carried_in() <= 0:
+			or not MineCart.near_unload(at) or GameState.ore_carried_in() <= 0 or _at_exit():
 		return {}
 	return { "kind": UNLOAD, "id": str(GameState.ore_carried_in()) }
 
@@ -650,6 +655,7 @@ func _go_crawl(id: String = MineCrawl.ID) -> void:
 	if _crawl_problem() != "":
 		_hud.push_log(("VENT HATCH: " if id == VentMaze.ID else "CRAWLSPACE: ") + _crawl_problem())
 		return
+	CoopWalkers.step_off(GameState.local_player_id)
 	_prepare_crawl(id)
 	SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
 
@@ -699,12 +705,11 @@ func _use_charge(charge_id: String) -> void:
 
 
 func _use_unload() -> void:
-	var ore: int = GameState.ore_carried_in()
-	var problem: String = await FarmCommands.request(&"unload_mine_cart", [])
+	var problem: String = await FarmCommands.request(&"unload_mine_cart", [_built_day])
 	if not is_inside_tree():
 		return
 	_told_hub = ""
-	_hud.push_log("LANDING: " + (problem if problem != "" else "%s crystal ore unloaded. It's safe now." % SP811.integer(ore)))
+	_hud.push_log("LANDING: " + (problem if problem != "" else "Your ore is safe now."))
 
 
 func _taken_today() -> Array:

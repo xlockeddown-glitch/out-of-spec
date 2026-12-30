@@ -13381,6 +13381,8 @@ func rescue_from_tunnels(player_id: String = "", tow: bool = false) -> Dictionar
 	_in_transit.erase(leaving)
 	if player_places.has(leaving) or rover_zone != "":
 		_set_place(leaving, ZonePresence.FARM, 0)
+	if rover_zone == MineDepth.ZONE and MineCart.riding(_walkers(), leaving):
+		_walkers().step_off(leaving)
 	_cold_kept.erase(leaving)  # a rescue ends the cold: no grace
 	_air_stay.erase(leaving)
 	if trip_on_foot:
@@ -17459,7 +17461,11 @@ func buy_mine_props(player_id: String = "") -> String:
 
 ## Host: a mine cart's owner leaves the ore gained on this trip at the landing, where a rescue
 ## can't take it. The farm counted that ore when it was mined, so its total stays the same.
-func unload_mine_cart(player_id: String = "") -> String:
+func unload_mine_cart(layout_day: int, player_id: String = "") -> String:
+	if layout_day != GameClock.get_day_index():
+		return "That was yesterday's floor. Look again."
+	if FarmCommands.guest:
+		return "Only the host can put the ore away."
 	var reason: String = MineCart.unload_problem(self, _walkers(), _player(player_id))
 	if reason == "":
 		_ore_at_entry = crystal_ore

@@ -343,6 +343,8 @@ static func ride_hint() -> String:
 
 
 static func _slot_number(tool: Tool) -> String:
+	if tool == Tool.MINE_CART and MineCart.here(CoopWalkers, GameState.local_player_id):
+		return "2" if _has_digit(2) else ""
 	if tool == Tool.TRAIL:
 		return "10"
 	if tool > 9:
@@ -384,6 +386,8 @@ func switch(event: InputEvent, area: Rect2, in_bay: bool) -> bool:
 		if code == KEY_0:
 			return _zero_free() and tools.pick(Tool.TRAIL)
 		if code >= KEY_1 and code <= KEY_9 and _has_digit(code - KEY_0):
+			if code == KEY_2 and Tool.MINE_CART in tools.slots and MineCart.here(CoopWalkers, GameState.local_player_id):
+				return tools.pick(Tool.MINE_CART)
 			return tools.pick(code - KEY_0)
 	var click := event as InputEventMouseButton
 	if click != null and area.has_point(click.position):

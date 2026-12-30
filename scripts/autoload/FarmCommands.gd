@@ -914,6 +914,9 @@ func problem(action: StringName, arguments: Array) -> String:
 		given = 1
 	if action == &"calibrate_digger" and (given == 0 or not arguments[0] is int or arguments[0] < 0 or arguments[0] > MinigameScore.MAX_SCORE):
 		return "'calibrate_digger' has a bad score."
+	if action == &"calibrate_ride" and arguments.size() >= 2 and arguments[0] == MineCart.ID:
+		if not arguments[1] is int or arguments[1] < MinigameScore.SKIPPED or arguments[1] > MinigameScore.MAX_SCORE:
+			return "'calibrate_ride' has a bad score."
 	if action in SCORED:
 		if given == expected.size() + 2:
 			if typeof(arguments[-1]) != TYPE_STRING:
