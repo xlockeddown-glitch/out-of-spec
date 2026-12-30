@@ -2816,6 +2816,9 @@ func _clear_side_spot(rover_id: String, slot: int, passenger: String = "") -> Ve
 		if side.is_finite():
 			return side
 		t = info.at
+	elif rover_id.begins_with(Motorcycle.ID):
+		# A sidecar with no pose at all has no place of its own, so the passenger goes to the pad.
+		t = info.at if out.has(info.owner) else Transform3D(Basis.IDENTITY, farm._pad_spot())
 	elif rovers != null and rovers.has_place(rover_id):
 		t = rovers.place(rover_id)
 	elif farm != null and farm.rover_transforms.has(rover_id):

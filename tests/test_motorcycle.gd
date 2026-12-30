@@ -428,6 +428,77 @@ func test_passenger_is_not_set_down_inside_a_body_on_the_farm() -> String:
 		return "")
 
 
+func _take_pal_along(at: Vector3) -> String:
+	_own(GameState, HOST)
+	CoopWalkers.stand(HOST, at)
+	CoopWalkers.toggle_ride(HOST, M)
+	CoopWalkers.stand(PAL, at + Vector3.LEFT * 1.4)
+	return CoopWalkers.ride(PAL, Motorcycle.ID + HOST)
+
+
+func test_leaving_the_farm_sets_the_passenger_down_beside_the_bike() -> String:
+	return Earn.new()._on_the_farm(GameState.TRACTOR_JOB_DONE, func(farm: Node) -> String:
+		var at := Vector3(-18, 0, -3)
+		var why := _take_pal_along(at)
+		if why != "":
+			return "Could not climb in: " + why
+		var root := farm.get_parent()
+		root.remove_child(farm)
+		var riding: bool = CoopWalkers.is_riding(PAL)
+		var spot: Vector3 = CoopWalkers.spot(CoopWalkers.out[PAL]) if CoopWalkers.out.has(PAL) else Vector3.INF
+		root.add_child(farm)
+		if riding or not spot.is_finite():
+			return "The passenger was not set down."
+		if GolfCart.flat(spot).distance_to(GolfCart.flat(at)) > GolfCart.REACH:
+			return "Set down at %s, far from the bike." % spot
+		return "")
+
+
+func test_a_guest_leaving_the_farm_leaves_the_placing_to_the_host() -> String:
+	var why: String = Earn.new()._on_the_farm(GameState.TRACTOR_JOB_DONE, func(farm: Node) -> String:
+		var no := _take_pal_along(Vector3(-18, 0, -3))
+		if no != "":
+			return "Could not climb in: " + no
+		# The same screen as a guest's: it has no say over its passenger.
+		FarmCommands.guest = true
+		var root := farm.get_parent()
+		root.remove_child(farm)
+		var kept: bool = CoopWalkers.is_riding(PAL) and not CoopWalkers.out.has(PAL)
+		root.add_child(farm)
+		FarmCommands.guest = false
+		return "" if kept else "The guest moved its own passenger.")
+	if why != "":
+		return why
+	# The host's side, once the guest driver is heard from in another scene.
+	var net := Net.new()
+	var w: Node = net._pair()[2]
+	_own(w.farm, PAL)
+	w.stand(PAL, AT)
+	w.toggle_ride(PAL, M)
+	w.stand(HOST, AT + Vector3.LEFT * 1.4)
+	why = w.ride(HOST, BIKE)
+	if why != "":
+		return net._end_with("Could not climb in: " + why)
+	w.enter_area(PAL, BShift.ID)
+	if w.is_riding(HOST) or not w.is_out(HOST):
+		return net._end_with("The host did not set the passenger down.")
+	var spot: Vector3 = w.spot(w.out[HOST])
+	if GolfCart.flat(spot).distance_to(GolfCart.flat(AT)) > GolfCart.REACH:
+		return net._end_with("Set down at %s, far from the bike." % spot)
+	return net._end_with("")
+
+
+func test_a_sidecar_with_no_pose_does_not_use_the_origin() -> String:
+	var net := Net.new()
+	var w: Node = net._pair()[2]
+	w.riding[PAL] = Motorcycle.ID + HOST
+	w.drop_passengers(Motorcycle.ID + HOST)
+	var spot: Vector3 = w.spot(w.out[PAL])
+	if GolfCart.flat(spot).distance_to(GolfCart.flat(w.farm._pad_spot())) > 5.0:
+		return net._end_with("Set down at %s, not by the pad." % spot)
+	return net._end_with("")
+
+
 func test_sidecar_forgets_figures_that_are_done_with_it() -> String:
 	var net := Net.new()
 	var w: Node = net._pair()[2]

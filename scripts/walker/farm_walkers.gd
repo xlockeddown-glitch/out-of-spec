@@ -91,7 +91,8 @@ func _name_tag_of(player_id: String) -> String:
 func _exit_tree() -> void:
 	CoopWalkers.cart_nodes.clear()
 	CoopWalkers.bike_nodes.clear()
-	# Whoever leaves the farm is in the rover.
+	# Whoever leaves the farm is in the rover. A sidecar empties first, while the bike has a place.
+	CoopWalkers._empty_sidecar(GameState.local_player_id)
 	CoopWalkers.out.erase(GameState.local_player_id)
 	CoopWalkers.riding.erase(GameState.local_player_id)
 
