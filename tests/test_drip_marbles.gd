@@ -119,6 +119,10 @@ func _places(scene: WalkAreaScene) -> String:
 				var before := scene.nearest_target()
 				scene.marbles = view
 				var after := scene.nearest_target()
+				# A cave job shares the floor with the bowl: the nearer of the two takes the key.
+				var job := CaveJobs.prompt_target(scene.cave_jobs)
+				if not job.is_empty() and before.get("call") == job.call and scene._dist(view.position) <= scene._dist(job.at):
+					before = {}
 				if not before.is_empty() and (before.hint != after.get("hint") or before.get("call") != after.get("call")):
 					return "Changed %s." % before.hint
 				if before.is_empty() and str(after.get("hint", "")).contains("drip marbles") and after.has("call"):

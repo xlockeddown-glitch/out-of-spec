@@ -11,8 +11,8 @@ const DIRECTIONS := ["Left", "Forward", "Right"]
 
 # Each scoop visits all three edges. The final digit is the star's position
 # among the three pieces left on the mesh. The first 1 preserves leading zeros.
-static func deal(world: int, day: int, slot: int, level: int, mode: int) -> Dictionary:
-	var base := ZoneDepth.stream(world, "sieve", slot, day)
+static func deal(world: int, day: int, slot: int, level: int, mode: int, stream: String = "sieve") -> Dictionary:
+	var base := ZoneDepth.stream(world, stream, slot, day)
 	var roll := ZoneDepth.draw(base, 0, 100)
 	var rarity := "legendary"
 	for tier: String in MugCall.TIERS:
@@ -45,3 +45,7 @@ static func answer(row: Dictionary) -> int:
 	for move: int in row.moves:
 		picks = picks * 3 + move
 	return picks
+
+
+static func find(rarity: String) -> String:
+	return "crystal_ore" if rarity in ["rare", "legendary"] else "stone"
