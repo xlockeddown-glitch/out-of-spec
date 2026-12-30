@@ -90,7 +90,7 @@ static func _off_floor(at: Vector2) -> float:
 
 func _scatter() -> void:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 565 + _post
+	rng.seed = 565 + _post + (30 if _post == UmbraSky.FLAG else 0)  # A lie of the rocks with every kind in it.
 	# Big ones on the rise round the edge, each with smaller ones at its foot.
 	var laid: int = 0
 	while laid < BIG:

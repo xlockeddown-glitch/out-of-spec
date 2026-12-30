@@ -4,7 +4,8 @@ extends RefCounted
 ## there and back, and who may ride. Words are in data/umbra.json, "stones".
 
 const ID: Dictionary[int, String] = {
-	UmbraSky.EAST: "umbra_stone_e", UmbraSky.NORTH: "umbra_stone_n", UmbraSky.SOUTH: "umbra_stone_s"}
+	UmbraSky.EAST: "umbra_stone_e", UmbraSky.NORTH: "umbra_stone_n", UmbraSky.SOUTH: "umbra_stone_s",
+	UmbraSky.FLAG: "umbra_flag"}  # Slice 567: the Society's flag, driven to like a stone.
 const STONE := Vector2i(5, 4)
 const SHELF := Vector2i(6, 3)
 const CARD := Vector2i(4, 6)
@@ -32,10 +33,14 @@ static func way(post: int) -> String:
 
 ## The post's own words: its place, and its meter's letter.
 static func word(post: int, key: String) -> String:
+	if post == UmbraSky.FLAG:
+		return UmbraEdge.line("flag/" + key)
 	return str(DataManager.get_value(UmbraCase.TABLE, "meters/posts", [])[post][key])
 
 
 static func km(post: int) -> int:
+	if post == UmbraSky.FLAG:
+		return roundi(absf(float(GameState.umbra_state.flag)))
 	var posts: Array = DataManager.get_value(UmbraCase.TABLE, "meters/posts", [])
 	return roundi(Vector2(posts[post]["east_km"], posts[post]["north_km"]).length())
 
@@ -47,6 +52,11 @@ static func stand_spot() -> Vector2:
 
 static func is_open(farm: Node) -> bool:
 	return UmbraMeters.stage_index(farm.umbra_state) >= UmbraCase.ORDER.find("blinked")
+
+
+## The rover goes to the flag as soon as one is set, and a flag is never taken away again.
+static func goes_to(farm: Node, post: int) -> bool:
+	return UmbraEdge.is_set(farm) if post == UmbraSky.FLAG else is_open(farm)
 
 
 ## Why `who` can't ride, or "". The host decides.
@@ -61,7 +71,7 @@ static func _problem(farm: Node, who: String, post: int) -> String:
 		return UmbraMeters.line("too_far")
 	if not ID.has(post):
 		return line("bad_stone")
-	return "" if is_open(farm) else line("shut")
+	return "" if goes_to(farm, post) else line("shut")
 
 
 static func enter(farm: Node, who: String, post: int) -> Dictionary:
@@ -69,13 +79,13 @@ static func enter(farm: Node, who: String, post: int) -> Dictionary:
 	if why != "":
 		return {"ok": false, "line": why}
 	farm._walkers().open_side_door(who, way(post), Time.get_ticks_msec())
-	return {"ok": true, "line": line("off")}
+	return {"ok": true, "line": UmbraEdge.line("flag/off") if post == UmbraSky.FLAG else line("off")}
 
 
 static func doors() -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
 	for post: int in ID:
-		rows.append({"id": way(post), "open": is_open, "ends": [
+		rows.append({"id": way(post), "open": goes_to.bind(post), "ends": [
 			{"area": "", "spot": AiringCupboard.spot.bind(stand_spot()), "text": word(post, "place")},
 			{"area": ID[post], "cell": ROVER, "land": LAND, "text": line("back")}]})
 	return rows
