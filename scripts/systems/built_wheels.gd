@@ -3,7 +3,6 @@ extends RefCounted
 
 const TRAIL := "trail"
 const ATV := "atv"
-const AWAY_MINES: Array[String] = ["mine_crawl", "lava_crawl", "ice_crawl", "valles_crawl", "aquifer_crawl", "olympus_crawl", "polar_crawl"]
 const RIDES := {
 	TRAIL: {
 		"name": "Trail board",
@@ -25,7 +24,7 @@ const RIDES := {
 			{"id": "frame", "name": "Frame", "source": "beacon_run", "count": 1, "hint": "Place Orin's beacons in the Lava Tubes"},
 			{"id": "axles", "name": "Axles", "source": "away_mining", "count": 10, "hint": "Mine seams by hand in zones away from the farm"},
 			{"id": "suspension", "name": "Suspension", "source": "dig", "count": 60, "hint": "Dig new ground on the farm"},
-			{"id": "steering", "name": "Steering", "source": "calibrate_player", "count": 15, "hint": "Calibrate instruments by hand at the bench"},
+			{"id": "steering", "name": "Steering", "source": "calibrate_player", "count": 15, "hint": "Calibrate by hand once an instrument is halfway to due"},
 			{"id": "battery", "name": "Battery pack", "source": "harvest_in_spec", "count": 20, "hint": "Harvest in-spec crops on the farm"},
 		],
 	},
@@ -56,8 +55,8 @@ static func count(farm: Node, who: String, source: String) -> int:
 			return int(QuestEngine.is_done(farm, source))
 		"away_mining":
 			var away_total: int = 0
-			for area: String in AWAY_MINES:
-				for node: Dictionary in HandMining.NODES.get(area, []):
+			for area: String in HandMining.NODES:
+				for node: Dictionary in HandMining.NODES[area]:
 					away_total += farm.action_count(node.source, who)
 			return away_total
 		"to_the_click":
