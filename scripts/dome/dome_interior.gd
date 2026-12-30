@@ -338,8 +338,9 @@ func _ready() -> void:
 	($CertificateWall as CertificateWall).inspected.connect(_toast)
 	var cell := TriplePointCell.new()
 	cell.name = "TriplePointCell"
-	cell.position = ($KeepsakeShelf as Node3D).position + Vector3(0.0, 0.0, -0.9)
-	cell.rotation = ($KeepsakeShelf as Node3D).rotation
+	# On the lit back wall, under the loose panel: any nearer the keepsake shelf and its last keepsake cannot be picked on foot.
+	cell.position = Vector3(-2.6, 1.78, -3.57)
+	cell.scale = Vector3.ONE * 1.5
 	add_child(cell)
 	cell.inspected.connect(_toast)
 	add_child(DomeSounds.build(self))

@@ -26,7 +26,7 @@ const COLS: int = 4
 const ROWS: int = 3
 const MAX_SHOWN: int = COLS * ROWS
 
-## [PLACEHOLDER] Primitive mesh dimensions (meters).
+## Display dimensions (meters).
 const BOARD_SIZE: Vector3 = Vector3(1.80, 1.15, 0.04)
 const PLAQUE_SIZE: Vector3 = Vector3(0.95, 0.26, 0.04)
 const HALFWAY_PLAQUE_SIZE: Vector3 = Vector3(0.88, 0.20, 0.035)
@@ -50,18 +50,8 @@ var _was_halfway: bool = false
 var _shown: Array[Dictionary] = []
 var _total_earned: int = 0
 
-var _mat_board: StandardMaterial3D
-var _mat_plaque: StandardMaterial3D
-var _mat_halfway: StandardMaterial3D
-var _mat_frame: StandardMaterial3D
-var _mat_gold_frame: StandardMaterial3D
-var _mat_paper: StandardMaterial3D
-var _mat_audit_seal: StandardMaterial3D
-var _mat_quest_seal: StandardMaterial3D
-
 
 func _ready() -> void:
-	_ensure_materials()
 	var farm: Node = _state()
 	farm.quests_changed.connect(refresh)
 	farm.farm_loaded.connect(refresh)
@@ -234,7 +224,6 @@ static func audit_index(cert: Dictionary) -> int:
 
 ## Rebuilds the wall when unlock status or the earned certificates change.
 func refresh() -> void:
-	_ensure_materials()
 	var farm: Node = _state()
 	var unlocked: bool = farm.lab_gate_open(GATE_ID)
 	var halfway: bool = unlocked and farm.lab_gate_open(HALFWAY_GATE_ID)
@@ -317,50 +306,20 @@ func _find_pad_pointer() -> DomePadPointer:
 	return null
 
 
-func _ensure_materials() -> void:
-	if _mat_board != null:
-		return
-	_mat_board = _make_material(ScopeTheme.SHADOW, 0.85)
-	_mat_plaque = _make_material(ScopeTheme.ENAMEL_INSET, 0.65)
-	_mat_halfway = _make_material(ScopeTheme.AMBER, 0.45)
-	_mat_frame = _make_material(ScopeTheme.TERRA_DARK, 0.75)
-	_mat_gold_frame = _make_material(ScopeTheme.GOLD, 0.35)
-	_mat_paper = _make_material(ScopeTheme.ENAMEL_TOP, 0.9)
-	_mat_audit_seal = _make_material(ScopeTheme.TEAL, 0.5)
-	_mat_quest_seal = _make_material(ScopeTheme.AMBER, 0.5)
-
-
-static func _make_material(color: Color, roughness: float) -> StandardMaterial3D:
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.roughness = roughness
-	return mat
-
-
 func _add_board() -> void:
-	var board := MeshInstance3D.new()
-	board.name = "Board"
-	var box := BoxMesh.new()
-	box.size = BOARD_SIZE
-	board.mesh = box
-	board.material_override = _mat_board
+	var board := RoundKit.node(self, "Board", "wall_honors", DomeWallArt.board)
 	board.add_to_group(GROUP_BOARD)
-	add_child(board)
 	_add_stand(-BOARD_SIZE.y / 2.0, BOARD_SIZE.x / 2.0 - 0.14, GROUP_BOARD)
 
 
 ## Two slim support posts from `top_y` down to the dome floor (world Y = 0).
 func _add_stand(top_y: float, half_span_x: float, group: StringName) -> void:
 	var post_h: float = maxf(position.y + top_y, 0.2)
-	var post_box := BoxMesh.new()
-	post_box.size = Vector3(0.06, post_h, 0.06)
-	for side: float in [-1.0, 1.0]:
-		var post := MeshInstance3D.new()
-		post.mesh = post_box
-		post.material_override = _mat_board
-		post.position = Vector3(side * half_span_x, top_y - post_h / 2.0, 0.0)
+	for side: int in [-1, 1]:
+		var post := RoundKit.node(self, "LeftPost" if side < 0 else "RightPost", "wall_post", DomeWallArt.post,
+			Vector3(side * half_span_x, top_y, 0))
+		post.scale.y = post_h
 		post.add_to_group(group)
-		add_child(post)
 
 
 func _add_plaque(text: String, heading: String) -> void:
@@ -368,12 +327,7 @@ func _add_plaque(text: String, heading: String) -> void:
 	plaque.name = "Plaque"
 	plaque.position = Vector3(0, 0, BOARD_SIZE.z / 2.0 + PLAQUE_SIZE.z / 2.0)
 	plaque.add_to_group(GROUP_PLAQUE)
-	var mesh := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = PLAQUE_SIZE
-	mesh.mesh = box
-	mesh.material_override = _mat_plaque
-	plaque.add_child(mesh)
+	RoundKit.node(plaque, "Backing", "wall_plaque", DomeWallArt.plaque.bind(PLAQUE_SIZE, false))
 	var label := Label3D.new()
 	label.text = heading
 	label.pixel_size = 0.003
@@ -402,29 +356,10 @@ func _add_certificate(cert: Dictionary, at: Vector3, extra: int) -> void:
 	item.position = at
 	item.add_to_group(GROUP_ITEM)
 
-	var frame := MeshInstance3D.new()
-	frame.name = "Frame"
-	var frame_box := BoxMesh.new()
-	frame_box.size = FRAME_SIZE
-	frame.mesh = frame_box
-	frame.material_override = _mat_gold_frame if bool(cert.get("gold_border", false)) else _mat_frame
-	item.add_child(frame)
-
-	var paper := MeshInstance3D.new()
-	var paper_box := BoxMesh.new()
-	paper_box.size = PAPER_SIZE
-	paper.mesh = paper_box
-	paper.material_override = _mat_paper
-	paper.position = Vector3(0, 0, FRAME_SIZE.z / 2.0 - PAPER_SIZE.z / 2.0 + 0.004)
-	item.add_child(paper)
-
-	var seal := MeshInstance3D.new()
-	var seal_box := BoxMesh.new()
-	seal_box.size = SEAL_SIZE
-	seal.mesh = seal_box
-	seal.material_override = _mat_audit_seal if str(cert.get("kind", "")) == "audit" else _mat_quest_seal
-	seal.position = Vector3(PAPER_SIZE.x * 0.28, -PAPER_SIZE.y * 0.24, FRAME_SIZE.z / 2.0 + 0.008)
-	item.add_child(seal)
+	var gold := bool(cert.get("gold_border", false))
+	var audit_seal: bool = str(cert.get("kind", "")) == "audit"
+	var key := "wall_certificate_%s_%s" % [gold, audit_seal]
+	RoundKit.node(item, "Frame", key, DomeWallArt.certificate.bind(gold, audit_seal))
 
 	var text: String = certificate_text(cert, extra)
 	var click := Clickable.new()
@@ -464,13 +399,8 @@ func _add_halfway_plaque() -> void:
 	plaque.name = "HalfwayPlaque"
 	plaque.position = Vector3(0.0, BOARD_SIZE.y / 2.0 + HALFWAY_PLAQUE_SIZE.y / 2.0 + 0.04, BOARD_SIZE.z / 2.0 + HALFWAY_PLAQUE_SIZE.z / 2.0)
 	plaque.add_to_group(GROUP_PLAQUE)
-	var mesh := MeshInstance3D.new()
-	mesh.name = "Backing"
-	var box := BoxMesh.new()
-	box.size = HALFWAY_PLAQUE_SIZE
-	mesh.mesh = box
-	mesh.material_override = _mat_halfway
-	plaque.add_child(mesh)
+	RoundKit.node(plaque, "Backing", "wall_halfway", DomeWallArt.plaque.bind(HALFWAY_PLAQUE_SIZE, true))
+	RoundKit.node(self, "Clips", "wall_clips", DomeWallArt.clips).add_to_group(GROUP_PLAQUE)
 	var label := Label3D.new()
 	label.name = "Label"
 	label.text = HALFWAY_TITLE
