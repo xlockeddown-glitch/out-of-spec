@@ -201,10 +201,8 @@ func _ball(at: Vector3, size: Vector3, color: Color, parent: Node3D = self) -> M
 	var mesh := SphereMesh.new()
 	mesh.radius = 0.5
 	mesh.height = 1.0
-	# Spend the triangles on the fence and flags. The dial dots are only a few pixels across.
-	var dot: bool = size[size.max_axis_index()] < 0.1
-	mesh.radial_segments = 8 if dot else 24
-	mesh.rings = 3 if dot else 12
+	mesh.radial_segments = 24
+	mesh.rings = 12
 	var part: MeshInstance3D = _add(mesh, at, color, parent)
 	part.scale = size
 	return part
@@ -745,33 +743,14 @@ func _lamp_box() -> void:
 	var crate := _group("LampCrate", Lamps.AT)
 	var size := Vector3(1.3, 0.78, 0.95)
 	ClaimPatch.solid(crate, size)
-	_box(Vector3.UP * 0.36, size - Vector3(0.08, 0.12, 0.08), WOOD, crate)
-	for y: float in [0.11, 0.7]:
-		_box(Vector3.UP * y, Vector3(size.x, 0.15, size.z), TEAL, crate)
-	for x: float in [-0.53, 0.53]:
-		_box(Vector3(x, 0.4, 0.44), Vector3(0.11, 0.72, 0.08), MUSTARD, crate)
-	_box(Vector3(0, 0.41, 0.45), Vector3(0.89, 0.28, 0.04), CREAM, crate)
+	HullabalooTownArt.lamp_crate(crate)
 	_words("LAMPS", Vector3(0, 0.41, 0.48), 20, INK, crate)
-	var kit := MoonKit.new(GROUND)
-	var prev := Vector3.ZERO
-	for i: int in 19:
-		var t := TAU * i / 9.0
-		var p := Vector3(0.48 * sin(t), 0.89 + 0.105 * cos(t * 3.5), 0.34 * sin(2 * t + t / 4))
-		if i > 0:
-			kit.rod(prev, p, 0.038, INK, 3)
-		if i % 4 == 0:
-			_bulb(kit, p, i)
-		prev = p
-	_add(kit.finish(), Vector3.ZERO, INK, crate).material_override = null
 	for span: Vector2 in LAMP_SPANS:
 		_strand(span.x, span.y)
 	lamp_tag = _group("LampTag", TAG_AT)
 	ClaimPatch.solid(lamp_tag, Vector3(TAG_WIDE_M, 2.3, 0.3))
-	for x: float in [-1.45, 1.45]:
-		_box(Vector3(x, 0.55, 0), Vector3(0.14, 1.1, 0.14), WOOD, lamp_tag)
-	_box(Vector3(0, 1.55, 0.02), Vector3(TAG_WIDE_M, 1.5, 0.1), MUSTARD, lamp_tag)
-	var plate := _box(Vector3(0, 1.55, 0.06), Vector3(TAG_WIDE_M - 0.18, 1.32, 0.1), CREAM, lamp_tag)
-	menders = _words("", Vector3.BACK * 0.07, 40, INK, plate)
+	HullabalooTownArt.lamp_board(lamp_tag, TAG_WIDE_M)
+	menders = _words("", Vector3(0, 1.55, 0.13), 40, INK, lamp_tag)
 	GameState.loadouts_changed.connect(_hang)
 	GameState.lamps_changed.connect(_hang)
 	GameState.farm_loaded.connect(_hang)

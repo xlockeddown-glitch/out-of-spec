@@ -53,14 +53,7 @@ func banner(flag: MeshInstance3D, ink: Color) -> void:
 
 func furnish(town: HullabalooTown) -> void:
 	market = town._group("ParcelMarket", HullabalooHub.PLACES["Junk"] + Vector2(3.5, 1.85))
-	for i: int in 3:
-		var x := (i - 1) * 0.84
-		town._can(Vector3(x, 0.27, 0), 0.37, 0.39, 0.54, town.SAGE, market)
-		for j: int in range(1 + i):
-			var at := Vector3(x, 0.68 + j * 0.28, 0)
-			town._box(at, Vector3(0.66, 0.27, 0.53), town.CREAM, market)
-			town._box(at, Vector3(0.045, 0.28, 0.54), town.WOOD, market)
-			town._box(at, Vector3(0.67, 0.28, 0.045), town.WOOD, market)
+	HullabalooTownArt.market(market)
 	paper = town._group("Confetti", HullabalooHub.PLACES["Gantry"])
 	for i: int in 48:
 		var scrap := town._box(Vector3.ZERO, Vector3(0.22, 0.025, 0.36), SCRAPS[i % SCRAPS.size()], paper)
