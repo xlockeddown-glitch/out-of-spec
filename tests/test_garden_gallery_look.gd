@@ -217,10 +217,32 @@ func test_pit_edges() -> String:
 	CrawlGround.lay(sample, area, null)
 	var ground := (sample.get_node("CrawlGround") as MeshInstance3D).mesh
 	sample.free()
-	var bank := ground.generate_triangle_mesh()
-	# The boulders are part of the ground's mesh.
+	# The boulders are part of the ground's mesh, laid last: laid again on their own, they tell which part.
+	var added := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var tints := PackedColorArray()
+	var index := PackedInt32Array()
+	PitStones.lay(area, added, normals, tints, index)
+	for point: Vector3 in added:
+		if area.char_at(area.world_to_cell(point)) != WalkArea.LEDGE:
+			return "A rim stone spills out of the pit at %s." % point
+	var arrays: Array = ground.surface_get_arrays(0)
+	var all: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var rest: int = all.size() - added.size()
+	if added.is_empty() or rest < 0 or all.slice(rest) != added:
+		return "The rim stones are not the end of the ground's mesh."
+	var rock := arrays.duplicate()
+	rock[Mesh.ARRAY_VERTEX] = all.slice(0, rest)
+	for kind: int in [Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR]:
+		rock[kind] = arrays[kind].slice(0, rest)
+	rock[Mesh.ARRAY_INDEX] = (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).slice(0, -index.size())
+	var bare := ArrayMesh.new()
+	bare.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, rock)
+	# The lip must sit on the rock itself, not on a stone's top; a stone may still hide a crystal.
+	var bank := bare.generate_triangle_mesh()
+	var covering := ground.generate_triangle_mesh()
 	var stones := PackedVector3Array()
-	for point: Vector3 in ground.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array:
+	for point: Vector3 in all:
 		if point.y > 0.16 and area.char_at(area.world_to_cell(point)) == WalkArea.LEDGE:
 			stones.append(point)
 	for y: int in area.height():
@@ -258,7 +280,7 @@ func test_pit_edges() -> String:
 					return "A pit has an unguarded side."
 				if seated.size() < 3:
 					return "A pit edge is missing its foot."
-	return _pit_crystals(area, bank)
+	return _pit_crystals(area, covering)
 
 
 ## Eight pairs and two extra companions, each seen from its tip well down its body: a stone in front would leave a tip afloat.
