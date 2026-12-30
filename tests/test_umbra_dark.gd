@@ -140,7 +140,25 @@ func test_guest_leaves_mid_scene_and_another_finishes() -> String:
 		farm.update_quests([] as Array[String], false)
 		if not _coop._shared(farm, [other]) or farm.umbra_state.audience[who] != 1 or farm.umbra_state.lamp != 2:
 			return "Guest's place or answer lost."
-		return "" if farm.lab_xp == xp + 110 and other.commands.state.lab_xp == farm.lab_xp else "Wrong shared pay.")
+		if farm.lab_xp != xp + 110 or other.commands.state.lab_xp != farm.lab_xp:
+			return "Wrong shared pay."
+		# A later trip starts the part-way reader over; a finished one keeps the end.
+		farm._fly_party([who, reader] as Array[String], Shuttle.PHOBOS, Shuttle.trip_end(GameClock.elapsed_days), false)
+		if farm.umbra_state.audience.has(who) or farm.umbra_state.audience.get(reader) != D.END:
+			return "Wrong places on the later trip: %s." % farm.umbra_state.audience
+		return "" if D.valid(farm.umbra_state) and _coop._shared(farm, [other]) else "Copies differ.")
+
+
+func test_early_lines_wait_once_the_light_is_back() -> String:
+	return _wide._meters._alone(func(farm: Node, _w: Node, _heard: Array[int]) -> String:
+		_start(farm)
+		_wide._trip(farm, farm.local_player_id)
+		GameClock.elapsed_days += 5.5 * HOUR
+		for at: int in [0, D.BITE - 1]:
+			farm.umbra_state.audience = {farm.local_player_id: at} if at > 0 else {}
+			if farm.umbra_dark(at, 0.0).ok:
+				return "Line %d played in the returned light." % at
+		return "")
 
 
 func test_old_and_invalid_saves() -> String:
@@ -152,8 +170,9 @@ func test_old_and_invalid_saves() -> String:
 		if farm.farm_from_dict(saved) != "" or not farm.umbra_state.audience.is_empty():
 			return "An old book couldn't start."
 		var old: Dictionary = saved.umbra_state
+		var who: String = farm.HOST_PLAYER_ID
 		for bad: Dictionary in [{"lamp": 3}, {"lux_step": 1.5}, {"lin_due": true}, {"lin_due": 1}, {"audience": []},
-				{"audience": {"": 4}}, {"audience": {"a": D.END}}, {"lamp": 1, "audience": {"a": D.END + 1}}]:
+				{"audience": {who: 0}}, {"audience": {who: D.END}}, {"lamp": 1, "audience": {who: D.END + 1}}]:
 			saved.umbra_state = old.merged(bad, true)
 			if farm.farm_dict_problem(saved) == "":
 				return "Loaded %s." % bad
@@ -166,6 +185,112 @@ func test_benches_and_phone() -> String:
 	return await pages._play(false, "sided", UmbraQuests.spot(0), func() -> String:
 		pages._root().content_scale_size = Vector2i(844, 390)
 		return await trip._visit(_show.bind(trip)))
+
+
+# Places the trip so the dark begins `seconds` from now. Negative is after it began.
+func _dark_in(trip: RefCounted, seconds: float) -> void:
+	var offset := UmbraRing.num("offset_h") * HOUR
+	var departure := GameClock.elapsed_days + seconds / GameClock.DEFAULT_SECONDS_PER_DAY - offset
+	GameState.shuttle_trips[trip.HOST] = {"moon": Shuttle.PHOBOS, "ends_at": Shuttle.trip_end(departure)}
+
+
+# Down and up, since a focused button would answer on the release.
+func _tap(event: InputEvent) -> void:
+	for down: bool in [true, false]:
+		var copy := event.duplicate() as InputEvent
+		copy.set(&"pressed", down)
+		_wide._pages._root().push_input(copy)
+
+
+func _key(code: Key) -> void:
+	_tap(_wide._pages._world._press(code))
+
+
+func _pad(button: JoyButton) -> void:
+	_tap(preload("res://tests/test_pad_keyboard.gd").new()._pad(button))
+
+
+func test_scene_controls_and_view() -> String:
+	var pages := _wide._pages
+	var trip := preload("res://tests/test_umbra_ledge.gd").new()
+	return await pages._play(false, "sided", UmbraQuests.spot(0), func() -> String:
+		return await trip._visit(_controls.bind(trip)))
+
+
+func _controls(trip: RefCounted) -> String:
+	var pages := _wide._pages
+	_start(GameState)
+	GameClock.elapsed_days = 10.0
+	_dark_in(trip, 50.0)
+	var room: WalkAreaScene = trip._ledge()
+	await pages._world._frames(3)
+	room.walker.position.x += 0.6
+	room._process(0.01)
+	_dark_in(trip, 8.0)
+	room._process(5.0)
+	if room.camera.rotation_degrees.x < -20:
+		return "A step before the dark lost the view."
+	room.walker.position = Vector3(3.35, room.walker.position.y, 2.8)
+	room._process(0.01)
+	if not is_equal_approx(room.camera.rotation_degrees.x, -30.0):
+		return "Walking during the bite kept the camera."
+	_dark_in(trip, -30.0)
+	GameState.umbra_state.audience.clear()
+	room._process(0.01)
+	var ui := room.ledge.performance.panel
+	for i: int in D.OFFER + 8:
+		_key(KEY_E)
+		room._process(0.01)
+	if GameState.umbra_state.audience.get(trip.HOST) != D.OFFER or GameState.umbra_state.lamp != 0 or not ui.keys.take.is_visible_in_tree():
+		return "Mashing E: %s." % GameState.umbra_state.audience
+	_key(KEY_RIGHT)
+	_key(KEY_E)
+	if GameState.umbra_state.lamp != 0:
+		return "Answered before the offer settled."
+	room._process(0.7)
+	_key(KEY_SPACE)
+	_pad(JOY_BUTTON_RIGHT_STICK)
+	if GameState.umbra_state.lamp != 0:
+		return "The hop answered."
+	_key(KEY_E)
+	if GameState.umbra_state.lamp != 1:
+		return "Left or right then E didn't take it."
+	for how: String in ["unpicked", "pad"]:
+		room._process(0.01)
+		GameState.umbra_state.lamp = 0
+		GameState.umbra_state.audience[trip.HOST] = D.OFFER
+		room._process(0.01)
+		room._process(0.7)
+		if how == "unpicked":
+			ui.keys.keep.grab_focus()
+			_key(KEY_ENTER)
+			_pad(JOY_BUTTON_A)
+			if GameState.umbra_state.lamp != 0:
+				return "Answered without choosing."
+			GameState.umbra_state.audience[trip.HOST] = D.OFFER - 1
+			room._process(0.01)
+			continue
+		_pad(JOY_BUTTON_DPAD_RIGHT)
+		_pad(JOY_BUTTON_DPAD_RIGHT)
+		_pad(JOY_BUTTON_A)
+		if GameState.umbra_state.lamp != 2:
+			return "The pad couldn't keep it."
+	room.free()
+	GameState.umbra_state.audience[trip.HOST] = D.END
+	GameState.umbra_state.watched = true
+	room = trip._ledge()
+	room._process(5.0)
+	var show := room.ledge.performance
+	if show.people.size() != 11 or show.panel.keys.next.is_visible_in_tree() or not is_equal_approx(room.camera.rotation_degrees.x, -30.0):
+		return "Only the meter is left: the Society should just sit."
+	GameState.umbra_state.audience.clear()
+	_dark_in(trip, -100.0)
+	room.walker.position = room.area.cell_to_world(UmbraLedge.LAND)
+	room._process(0.01)
+	if not show.panel.meter.is_visible_in_tree() or show.panel.readings.text != D.line("light"):
+		return "No word about a later trip."
+	_key(KEY_E)
+	return "" if trip._swaps == [SceneSwitcher.PHOBOS_SCENE] else "E at the arrival spot didn't follow the rope: %s." % [trip._swaps]
 
 
 func _show(trip: RefCounted) -> String:
@@ -213,10 +338,17 @@ func _show(trip: RefCounted) -> String:
 				return "%s at %d: %s and %s in %s." % [how, at, words, meter, screen]
 			if show.lamp.visible != (at >= D.GLOW) or (at == D.COVER and show.lamp.light_energy >= 1.0):
 				return "Wrong lamp at %d." % at
+		# Pad A leaves from the rope, so press the panel from over by the benches.
+		room.walker.position.x = 3.35
+		room.walker.position.z = 2.8
+		room._process(0.7)
 		var key: Button = ui.keys.keep
 		if ui.speech.get_global_rect().intersects(key.get_global_rect()) or not key.is_visible_in_tree():
 			return "No room for the choice."
-		key.grab_focus()
+		if how != "mouse":
+			for i: int in 8:
+				if not key.has_focus():
+					_key(KEY_RIGHT)
 		pages._press(how, key.get_global_rect().get_center())
 		await pages._world._frames(4)
 		if GameState.umbra_state.lamp != 2 or ui.speech.text != D.line("lines/25/Desmond/1"):

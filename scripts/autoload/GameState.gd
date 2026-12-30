@@ -9181,6 +9181,7 @@ func _fly_party(party: Array[String], moon: String, ends_at: float, expedition: 
 			trip["expedition"] = true
 		# This trip also puts the companion away until the passenger comes home.
 		shuttle_trips[flyer] = trip
+		UmbraDark.new_trip(self, flyer)
 		if flyer != MANAGER_ID:
 			var counts: Dictionary = action_counts.get_or_add(flyer, {}) as Dictionary
 			var reached: Dictionary = counts.get_or_add(REACHED_PREFIX + moon, { "count": 0, "xp": 0 })

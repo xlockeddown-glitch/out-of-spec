@@ -42,8 +42,17 @@ static func ready(at: int, light: Dictionary) -> bool:
 	if at >= BEAD:
 		return light.phase >= 1.0
 	if at >= VIEWERS_OFF:
+		# "Viewers off. It's safe now" is only true in full darkness.
 		return light.dark or (at >= REPLY and light.phase >= 1.0)
-	return at < BITE or light.before_s <= 10.0
+	# Once the light is back these wait for another trip.
+	return light.phase < 1.0 and (at < BITE or light.before_s <= 10.0)
+
+
+## A reader who was only part way when somebody else finished gets the whole scene next trip.
+static func new_trip(farm: Node, who: String) -> void:
+	if farm.umbra_stage == "dark" and farm.umbra_state.audience.get(who, END) < END:
+		farm.umbra_state.audience.erase(who)
+		farm.umbra_changed.emit()
 
 
 static func act(farm: Node, who: String, at: int, value: float) -> Dictionary:

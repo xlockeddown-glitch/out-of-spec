@@ -12,6 +12,7 @@ var panel: PanelScript
 var _dyes: Dictionary[StandardMaterial3D, Color] = {}
 var _watching := false
 var _moved := false
+var _bit := false
 var _tilt := 0.0
 var _start: Vector3
 var _clap := 0.0
@@ -23,7 +24,8 @@ func open(place: UmbraLedge) -> void:
 	panel = PanelScript.new()
 	place.scene.get_node("UI").add_child(panel)
 	panel.open(place, _sit)
-	if GameState.umbra_stage == "sided" and _at() < UmbraDark.END:
+	# Until the meter is read they stay seated, even for a reader who has heard it all.
+	if GameState.umbra_stage == "sided":
 		_sit()
 
 
@@ -31,10 +33,17 @@ func _at() -> int:
 	return GameState.umbra_state.audience.get(GameState.local_player_id, 0)
 
 
+# Steps taken while waiting don't count against the view of the dark.
+func _face_mars() -> void:
+	_moved = false
+	_start = ledge.scene.walker.position
+
+
 func _sit() -> void:
 	if _watching:
 		return
 	_watching = true
+	_face_mars()
 	for title: String in ["BenchWest", "BenchEast"]:
 		var center := Vector3(-3.35 if title == "BenchWest" else 3.35, 1.06, 2.05)
 		(ledge.get_node(title) as MeshInstance3D).mesh = RoundKit.made("umbra_low_" + title, UmbraLedgeArt.bench.bind(center, true))
@@ -93,6 +102,9 @@ func tick(delta: float) -> void:
 	if not _watching:
 		return
 	var walker := ledge.scene.walker
+	if not _bit and light.active and light.before_s > 0.0 and light.before_s <= 10.0:
+		_bit = true
+		_face_mars()
 	if Vector2(walker.position.x - _start.x, walker.position.z - _start.z).length() > 0.025 or walker.model.speed_mps > 0.1:
 		_moved = true
 	var tilt := 0.0 if _moved else move_toward(_tilt, 1.0 if at < UmbraDark.END else 0.0, delta)

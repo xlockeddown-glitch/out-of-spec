@@ -1,6 +1,8 @@
 extends Control
 ## Two small panels leave the sky, the benches and the way back to the rope open.
 
+const CHOICE_WAIT_S := 0.6
+
 var ledge: UmbraLedge
 var story: VBoxContainer
 var meter: VBoxContainer
@@ -14,6 +16,9 @@ var _at := -1
 var _step := -1
 var _left := 0.0
 var _busy := false
+var _asked := false
+var _asked_s := 0.0
+var _picked := false
 var _last: Array = []
 var _lines: Array = DataManager.get_value(UmbraCase.TABLE, "dark/lines", [])
 
@@ -108,8 +113,10 @@ func _tell() -> void:
 	_send(UmbraDark.LUX, float(keys.whole.text) + float(keys.tenths.text) / 10.0)
 
 
+# A tap meant for the line before must not answer for the whole farm.
 func _choose(choice: float) -> void:
-	_send(UmbraDark.OFFER, choice)
+	if _asked_s >= CHOICE_WAIT_S:
+		_send(UmbraDark.OFFER, choice)
 
 
 func _advance() -> void:
@@ -154,6 +161,8 @@ func tick(delta: float, at: int, watching: bool) -> void:
 	if not room._readout.visible or meter.get_parent().visible:
 		if room._toast_left <= 0 and not _at_rope():
 			room._hint.text = ""
+	if _asked:
+		_asked_s += delta
 	if not live or keys.take.visible or _busy or RoverController.input_blocked or QuestsUI.other_panel_open(get_tree()):
 		return
 	_left -= delta
@@ -165,6 +174,14 @@ func _refresh(live: bool, watching: bool, lamp: int) -> void:
 	var light := ledge.ring.light
 	var ask := live and _at == UmbraDark.OFFER and lamp == 0
 	var words := live and _at != UmbraDark.QUIET
+	# A new offer starts with nothing in focus, so mashing through the lines can't answer it.
+	if ask and not _asked:
+		_asked_s = 0.0
+		_picked = false
+		var held := get_viewport().gui_get_focus_owner()
+		if held != null and is_ancestor_of(held):
+			held.release_focus()
+	_asked = ask
 	keys.watch.visible = not watching and _at < UmbraDark.END
 	keys.next.visible = live and not ask
 	keys.take.visible = ask
@@ -198,7 +215,7 @@ func _refresh(live: bool, watching: bool, lamp: int) -> void:
 		column.get_parent().size.y = 0
 	if not QuestsUI.other_panel_open(get_tree()):
 		var focus := get_viewport().gui_get_focus_owner()
-		if focus == null:
+		if focus == null and not ask:
 			for key: Button in keys.values():
 				if key.is_visible_in_tree():
 					key.grab_focus()
@@ -206,7 +223,7 @@ func _refresh(live: bool, watching: bool, lamp: int) -> void:
 
 
 func _at_rope() -> bool:
-	return ledge.scene._dist(ledge.scene._side_door_clicks[UmbraLedge.DOOR].position) < 1.5
+	return ledge.scene._dist(ledge.scene._side_door_clicks[UmbraLedge.DOOR].position) <= WalkArea.REACH_M
 
 
 func _input(event: InputEvent) -> void:
@@ -221,14 +238,35 @@ func _input(event: InputEvent) -> void:
 	var index := PadPlace.button_index(stops, get_viewport().gui_get_focus_owner())
 	if event is InputEventJoypadMotion:
 		return
+	var press := event.is_action(&"ui_accept") or event.is_action(&"interact")
+	# Space is also the moon hop. The walker polls Input, so taking the event here keeps the hop.
+	# A pad button shared with E still presses, or pad players couldn't.
+	if event.is_action(&"rover_till") and not (event is InputEventJoypadButton and event.is_action(&"interact")):
+		if press:
+			get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed(&"ui_left") or event.is_action_pressed(&"ui_up") or event.is_action_pressed(&"ui_focus_prev"):
-		stops[posmod(index - 1, stops.size())].grab_focus()
+		stops[posmod(maxi(index, 0) - 1, stops.size())].grab_focus()
+		_picked = true
 	elif event.is_action_pressed(&"ui_right") or event.is_action_pressed(&"ui_down") or event.is_action_pressed(&"ui_focus_next"):
 		stops[posmod(index + 1, stops.size())].grab_focus()
-	elif event.is_action_pressed(&"interact") and _at_rope():
-		ledge.back()
-	elif event.is_action_pressed(&"ui_accept") or event.is_action_pressed(&"interact"):
-		stops[maxi(0, index)].pressed.emit()
+		_picked = true
+	elif press:
+		# Releases and repeats are taken too, so a focused button never presses itself.
+		get_viewport().set_input_as_handled()
+		if not event.is_pressed() or event.is_echo():
+			return
+		if event.is_action(&"interact") and _at_rope():
+			ledge.back()
+			return
+		var button: Button = null
+		if index >= 0:
+			button = stops[index]
+		elif not keys.take.is_visible_in_tree():
+			button = stops[0]
+		if button != null and (_picked or button not in [keys.take, keys.keep]):
+			button.pressed.emit()
+		return
 	else:
 		return
 	get_viewport().set_input_as_handled()
