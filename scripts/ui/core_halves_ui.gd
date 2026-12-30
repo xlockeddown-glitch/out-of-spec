@@ -38,7 +38,7 @@ func _init() -> void:
 
 func start(slot: int, day: int, site: Dictionary = {}) -> void:
 	_site = site
-	_cancel = _site.cancel if _site.has("cancel") else &"core_cancel"
+	_cancel = &"core_cancel" if _site.is_empty() else &"cave_core_cancel"
 	_slot = slot
 	_day = day
 	_mode = MinigameSettings.mode()
@@ -106,10 +106,10 @@ func _request() -> void:
 	_back.grab_focus()
 	_hint.text = _site.checking if _site.has("checking") else "Checking the core..."
 	_cancel_args = [_ticket if _ticket else _page_id]
-	var finish_action: StringName = _site.finish if _site.has("finish") else &"core_finish"
-	var start_action: StringName = _site.start if _site.has("start") else &"core_start"
-	var reply: Variant = await FarmCommands.request(finish_action if _ticket else start_action,
-		[_ticket, _picks] if _ticket else [_slot, _day, _mode, _page_id])
+	var action: StringName = &"core_finish" if _ticket else &"core_start"
+	if not _site.is_empty(): # the other place this screen is used: the mine's cores
+		action = &"cave_core_finish" if _ticket else &"cave_core_start"
+	var reply: Variant = await FarmCommands.request(action, [_ticket, _picks] if _ticket else [_slot, _day, _mode, _page_id])
 	_waiting = false
 	if _closed:
 		return
