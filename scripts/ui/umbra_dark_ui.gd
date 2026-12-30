@@ -60,7 +60,13 @@ func _panel(right: bool) -> VBoxContainer:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 6)
 	frame.add_child(column)
+	# A label that was hidden first measures itself with no width. Take that height back.
+	column.minimum_size_changed.connect(_shrink.bind(frame), CONNECT_DEFERRED)
 	return column
+
+
+func _shrink(frame: Control) -> void:
+	frame.size.y = 0
 
 
 func _fit() -> void:

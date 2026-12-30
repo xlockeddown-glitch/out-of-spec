@@ -35,6 +35,9 @@ func _sit() -> void:
 	if _watching:
 		return
 	_watching = true
+	for title: String in ["BenchWest", "BenchEast"]:
+		var center := Vector3(-3.35 if title == "BenchWest" else 3.35, 1.06, 2.05)
+		(ledge.get_node(title) as MeshInstance3D).mesh = RoundKit.made("umbra_low_" + title, UmbraLedgeArt.bench.bind(center, true))
 	# A folding leaf at the aisle gives the west bench room for six.
 	RoundKit.node(self, "Leaf", "umbra_leaf", func(k: RoundKit) -> void:
 		k.box(Vector3(0.8, 0.14, 0.55), UmbraLedgeArt.MOSS, Vector3(-1.38, 1.07, 1.94))
