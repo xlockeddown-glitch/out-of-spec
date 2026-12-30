@@ -497,7 +497,7 @@ func step_off(who: String) -> void:
 
 ## Host: sets the passenger down while the motorcycle's spot is still known.
 func _empty_sidecar(who: String) -> void:
-	if farm != null and not _is_guest() and Motorcycle.has_company(self, who):
+	if farm != null and Motorcycle.has_company(self, who) and not _is_guest():
 		drop_passengers(Motorcycle.ID + who)
 
 
