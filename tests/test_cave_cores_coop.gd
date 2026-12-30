@@ -44,6 +44,10 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 	_stand(farm, who, at, SingingCave.ID)
 	if _ask(guest, &"cave_core_start", args).ok:
 		return "Played in the wrong area."
+	# A request with nothing in it is refused, not read.
+	for action: StringName in [&"cave_core_start", &"cave_core_finish", &"cave_core_cancel"]:
+		if _ask(guest, action, []) is Dictionary and _ask(guest, action, []).get("ok", false):
+			return "Accepted an empty request."
 	# Both players stand at the same core: only one may hold it at a time.
 	for id: String in [ME, who]:
 		_stand(farm, id, at)
@@ -112,7 +116,7 @@ func _interruptions(farm: GameStateScript, _guest_end: Node) -> String:
 	var day := GameClock.get_day_index()
 	var walkers: Node = farm._walkers()
 	var area := WalkArea.get_area(MINE)
-	for why: String in ["cancel", "leave", "walk", "day"]:
+	for why: String in ["cancel", "leave", "walk", "gone", "day", "roll"]:
 		var cell := CaveCores.place(farm, 0, day)
 		_stand(farm, ME, CaveCores.center(cell))
 		var start := farm.cave_core_start(0, day, Mode.OFF, ME, -41)
@@ -133,6 +137,11 @@ func _interruptions(farm: GameStateScript, _guest_end: Node) -> String:
 				_stand(farm, ME, area.cell_to_world(area.spawn_cell))
 				walkers.tick(Time.get_ticks_msec())
 				_stand(farm, ME, CaveCores.center(cell))
+			"gone":
+				walkers._on_player_left(ME)
+				_stand(farm, ME, CaveCores.center(cell))
+			"roll":
+				farm._on_day_started(day)
 			"day":
 				GameClock.elapsed_days += 1.0
 				day += 1

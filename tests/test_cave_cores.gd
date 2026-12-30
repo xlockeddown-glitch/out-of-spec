@@ -30,15 +30,16 @@ func _blocked_cells(area: WalkArea) -> Dictionary:
 	var blocked: Dictionary = {}
 	blocked[area.spawn_cell] = true
 	blocked[area.hatch_cell] = true
-	for door: Dictionary in area.doors:
-		blocked[door.cell] = true
-	for lever: Dictionary in area.levers:
-		blocked[lever.cell] = true
-	for cache: Dictionary in area.caches:
-		blocked[cache.cell] = true
-	for node: Dictionary in area.nodes:
-		blocked[node.cell] = true
-	for cell: Vector2i in DripMarbles.SITES.get(area.id, []):
+	for group: Array in [area.doors, area.levers, area.caches, area.nodes, area.fishing_spots, area.ladders]:
+		for part: Dictionary in group:
+			blocked[part.cell] = true
+	blocked[Fishing.AREA_SPOT_CELLS[area.id][1]] = true
+	for group: Dictionary in [Meetings.CAVES, Meetings.ROOMS]:
+		for spec: Dictionary in group.values():
+			if spec.area == area.id:
+				for cell: Vector2i in spec.cells:
+					blocked[cell] = true
+	for cell: Vector2i in DripMarbles.SITES[DripMarbles.AREAS.find(area.id)]:
 		blocked[cell] = true
 	return blocked
 
@@ -47,53 +48,68 @@ func test_placement_many_seeds_and_days() -> String:
 	var gs := _fresh()
 	var area := WalkArea.get_area(CaveCores.AREA)
 	var blocked := _blocked_cells(area)
-	var saw_back := false
-	for open_door: bool in [false, true]:
-		if open_door:
-			var st := gs.walk_area_state(CaveCores.AREA)
-			st.levers.append("l0")
-			gs.save_walk_area(CaveCores.AREA, st)
-		var state := gs.walk_area_state(CaveCores.AREA)
-		var reach := state.reachable(area.spawn_cell)
-		for seed_value: int in [1, 42, 777, 1984, 99999]:
-			gs.set_world_seed(seed_value)
-			for day: int in [0, 1, 2, 5, 17, 40]:
-				var cells := CaveCores.place_all(gs, day)
-				var again := CaveCores.place_all(gs, day)
-				if cells != again:
-					gs.free()
-					return "Cave core placement must be deterministic."
-				var placed: Array[Vector2i] = []
-				var meetings: Array = Meetings.rooms_for_day(seed_value, day)
-				for cell: Vector2i in cells:
-					if cell == CaveCores.NONE:
-						continue
-					if area.is_solid(cell) or not reach.has(cell):
-						gs.free()
-						return "Placed core %s is blocked or unreachable." % cell
-					if blocked.has(cell):
-						gs.free()
-						return "Placed core %s overlaps a mine prop." % cell
-					for m: Dictionary in meetings:
-						if m.area == CaveCores.AREA and area.world_to_cell(m.at) == cell:
-							gs.free()
-							return "Placed core %s overlaps a cave meeting." % cell
-					for other: Vector2i in placed:
-						var dist := absi(cell.x - other.x) + absi(cell.y - other.y)
-						if dist < 2:
-							gs.free()
-							return "Two cave cores are too close: %s and %s." % [cell, other]
-					if open_door and cell.x >= 6 and cell.y >= 1 and cell != Vector2i(6, 3):
-						saw_back = true
-					if not open_door and cell.x >= 6 and cell != Vector2i(6, 3):
-						gs.free()
-						return "Core %s placed behind closed door d0." % cell
-					placed.append(cell)
+	var shut := WalkAreaState.new(area).reachable(area.spawn_cell)
+	var lever := WalkAreaState.new(area)
+	lever.levers.append("l0")
+	var opened := lever.reachable(area.spawn_cell)
+	var problems: PackedStringArray = []
+	for cell: Vector2i in CaveCores.SHALLOW + CaveCores.DEEP:
+		if area.char_at(cell) != WalkArea.FLOOR or blocked.has(cell) or not opened.has(cell) \
+				or shut.has(cell) != (cell in CaveCores.SHALLOW):
+			problems.append("Bad site %s." % cell)
+	var seen: Dictionary = {}
+	for seed_value: int in 60:
+		gs.set_world_seed(seed_value * 977 + 1)
+		for day: int in 40:
+			gs.walk_area_state(CaveCores.AREA).levers.erase("l0")
+			var before := CaveCores.place_all(gs, day)
+			var state := gs.walk_area_state(CaveCores.AREA)
+			state.levers.append("l0")
+			gs.save_walk_area(CaveCores.AREA, state)
+			var after := CaveCores.place_all(gs, day)
+			for cells: Array[Vector2i] in [before, after]:
+				var placed: Array = cells.filter(func(c: Vector2i) -> bool: return c != CaveCores.NONE)
 				if placed.size() < 2 or placed.size() > CaveCores.COUNT:
-					gs.free()
-					return "Expected 2 to %d cores, got %d." % [CaveCores.COUNT, placed.size()]
+					problems.append("Seed %d day %d placed %d." % [seed_value, day, placed.size()])
+				for i: int in placed.size():
+					for other: Vector2i in placed.slice(i + 1):
+						if absi(placed[i].x - other.x) + absi(placed[i].y - other.y) < 2:
+							problems.append("Crowded cores %s %s." % [placed[i], other])
+			for slot: int in CaveCores.COUNT:
+				if before[slot] != CaveCores.NONE and (not shut.has(before[slot]) or before[slot] != after[slot]):
+					problems.append("Seed %d day %d: the door moved or hid core %d." % [seed_value, day, slot])
+				if after[slot] != CaveCores.NONE:
+					seen[after[slot]] = true
+			state = gs.walk_area_state(CaveCores.AREA)
+			state.levers.erase("l0")
+			gs.save_walk_area(CaveCores.AREA, state)
+			if not problems.is_empty():
+				gs.free()
+				return problems[0]
+	if seen.size() != CaveCores.SHALLOW.size() + CaveCores.DEEP.size():
+		problems.append("Some core sites never come up: %s" % [seen.keys()])
 	gs.free()
-	return "" if saw_back else "Expected at least one core behind open door d0 across seeds/days."
+	return " ".join(problems)
+
+
+func test_forgotten_guest_keeps_cores_joined() -> String:
+	var gs := _fresh()
+	var day := GameClock.get_day_index()
+	gs.guest_ids = {"abc": "guest_abc"}
+	gs.cave_cores = {"day": day, "done": {"guest_abc": [1], GameState.HOST_PLAYER_ID: [0]}}
+	gs._cave_core_turns["guest_abc"] = {"ticket": 3}
+	gs._forget_a_guest([GameState.HOST_PLAYER_ID])
+	var problems: PackedStringArray = []
+	if "guest_abc" in gs.guest_ids.values() or gs._cave_core_turns.has("guest_abc") or gs.cave_cores.done.has("guest_abc"):
+		problems.append("The forgotten guest stayed.")
+	if not CaveCores.done(gs, 0, day) or not CaveCores.done(gs, 1, day):
+		problems.append("A forgotten guest reopened a core.")
+	var loaded := _fresh(1)
+	if loaded.farm_from_dict(gs.farm_to_dict()) != "" or loaded.cave_cores != gs.cave_cores:
+		problems.append("The book did not reload after forgetting a guest.")
+	gs.free()
+	loaded.free()
+	return " ".join(problems)
 
 
 func test_solo_full_job_and_farm_book_untouched() -> String:
@@ -102,7 +118,7 @@ func test_solo_full_job_and_farm_book_untouched() -> String:
 	var old_place := GameState.player_places.duplicate(true)
 	var gs := _fresh(4242)
 	var day := 3
-	GameClock.elapsed_days = float(day)
+	GameClock.elapsed_days = float(day - 1)
 	gs.player_places[gs.local_player_id] = [ZonePresence.FARM, 0]
 	gs.walkers_node = CoopWalkers
 	var cell := CaveCores.place(gs, 0, day)
@@ -143,7 +159,7 @@ func test_solo_full_job_and_farm_book_untouched() -> String:
 	var again := gs.cave_core_start(0, day, Mode.OFF, gs.local_player_id, -12)
 	if again.ok or again.reason != CaveCores.TAKEN:
 		problems.append("Done slot must refuse restart with TAKEN.")
-	GameClock.elapsed_days = float(day + 1)
+	GameClock.elapsed_days = float(day)
 	if CaveCores.done(gs, 0, day + 1):
 		problems.append("Next day must clear done state.")
 	CoopWalkers.in_area = old_walkers
@@ -158,7 +174,7 @@ func test_cancel_costs_nothing() -> String:
 	var old_walkers := CoopWalkers.in_area.duplicate(true)
 	var gs := _fresh(4242)
 	var day := 4
-	GameClock.elapsed_days = float(day)
+	GameClock.elapsed_days = float(day - 1)
 	gs.player_places[gs.local_player_id] = [ZonePresence.FARM, 0]
 	gs.walkers_node = CoopWalkers
 	var cell := CaveCores.place(gs, 0, day)
@@ -186,7 +202,7 @@ func test_save_reload_old_save_bad_values_and_reset() -> String:
 	var old_day := GameClock.elapsed_days
 	var gs := _fresh(4242)
 	var day := 6
-	GameClock.elapsed_days = float(day)
+	GameClock.elapsed_days = float(day - 1)
 	gs.cave_cores = {"day": day, "done": {GameState.HOST_PLAYER_ID: [0, 1]}}
 	var saved: Dictionary = bytes_to_var(var_to_bytes(gs.farm_to_dict()))
 	var loaded := _fresh(1)
@@ -203,15 +219,18 @@ func test_save_reload_old_save_bad_values_and_reset() -> String:
 	if err != "" or not loaded.cave_cores.is_empty():
 		problems.append("Bad cave_cores must be cleaned to {} instead of refusing the save.")
 	loaded.cave_cores = {"day": day, "done": {GameState.HOST_PLAYER_ID: [0]}}
-	loaded._cave_core_turns[GameState.HOST_PLAYER_ID] = {"ticket": 1}
+	loaded._cave_core_turns[GameState.HOST_PLAYER_ID] = {"ticket": 1, "area": CaveCores.AREA, "answer": {"mode": Mode.OFF}}
 	loaded._cave_core_answers[GameState.HOST_PLAYER_ID] = {"ok": true, "ticket": 1}
 	loaded.set_world_seed(9876)
-	if not loaded.cave_cores.is_empty() or not loaded._cave_core_turns.is_empty() or not loaded._cave_core_answers.is_empty():
-		problems.append("set_world_seed must reset cave_cores and active turns.")
-	GameClock.elapsed_days = float(day + 1)
+	if not loaded._cave_core_turns.is_empty() or not loaded._cave_core_answers.is_empty():
+		problems.append("A new world seed must drop active turns.")
+	loaded.new_farm()
+	if not loaded.cave_cores.is_empty():
+		problems.append("A new farm kept the old cores.")
+	GameClock.elapsed_days = float(day)
 	gs.cave_cores = {"day": day, "done": {GameState.HOST_PLAYER_ID: [0]}}
 	var pruned: Dictionary = gs.saved_to_dict(["cave_cores"])
-	if not pruned.cave_cores.is_empty():
+	if not pruned.cave_cores.done.is_empty():
 		problems.append("saved_to_dict must prune yesterday's cave_cores.")
 	GameClock.elapsed_days = old_day
 	gs.free()
