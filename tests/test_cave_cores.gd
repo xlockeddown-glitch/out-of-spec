@@ -336,10 +336,13 @@ func test_screen_stops_on_final_refusals() -> String:
 		host.sent.append(action)
 		if action == &"cave_core_start":
 			return {"ok": false, "reason": host.start} if host.start != "" else {"ok": true, "ticket": 5, "mode": Mode.OFF, "level": 1}
-		return {"ok": false, "reason": host.finish} if action == &"cave_core_finish" else ""
+		if action != &"cave_core_finish":
+			return ""
+		return null if host.finish == "lost" else {"ok": false, "reason": host.finish}
 	var problems: PackedStringArray = []
 	for case: Array in [["start", CaveCores.OVER], ["start", CaveCores.TAKEN], ["start", CaveCores.MOVED],
-			["finish", CaveCores.OVER], ["finish", CaveCores.TAKEN], ["finish", CaveCores.MOVED], ["start", CaveCores.BUSY]]:
+			["finish", CaveCores.OVER], ["finish", CaveCores.TAKEN], ["finish", CaveCores.MOVED], ["finish", CaveCores.LAPSED],
+			["start", CaveCores.BUSY], ["finish", "lost"]]:
 		host.start = case[1] if case[0] == "start" else ""
 		host.finish = case[1] if case[0] == "finish" else ""
 		host.sent.clear()
@@ -357,6 +360,19 @@ func test_screen_stops_on_final_refusals() -> String:
 			page._process(0.6)
 			for frame: int in 3:
 				await root.get_tree().process_frame
+		if case[1] == "lost":
+			var book: Dictionary = GameState.cave_cores.duplicate(true)
+			GameState.cave_cores = {"day": day, "done": {"player_2": [0]}}
+			page._process(0.1)
+			if page._won:
+				problems.append("Another player's join showed as mine.")
+			GameState.cave_cores = {"day": day, "done": {GameState.local_player_id: [0]}}
+			page._process(0.1)
+			if not page._won:
+				problems.append("My own join was not recovered.")
+			GameState.cave_cores = book
+			page.close()
+			continue
 		var again: bool = case[1] == CaveCores.BUSY
 		if page._hint.text != case[1] or page._retry != again or page._join.visible != again \
 				or not host.sent.has(StringName("cave_core_" + case[0])):

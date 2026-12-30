@@ -50,6 +50,21 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 		var refused: bool = not answer.get("ok", true) if answer is Dictionary else answer != "" and not answer.begins_with("No answer")
 		if not refused or farm.holding_turn(who):
 			return "Did not refuse an empty request: %s %s" % [action, answer]
+	# In range and in the mine, with rock between.
+	var rock := Vector2i.ZERO
+	for way: Vector2i in [Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP, Vector2i.RIGHT]:
+		if rock == Vector2i.ZERO and WalkArea.get_area(MINE).char_at(cell + way) == WalkArea.WALL:
+			rock = way
+	_stand(farm, who, WalkArea.get_area(MINE).cell_to_world(cell + rock))
+	var blocked: Variant = _ask(guest, &"cave_core_start", args)
+	if blocked.ok or blocked.reason != "The path to the drill core is blocked.":
+		return "Blocked path: %s" % blocked
+	_stand(farm, who, at)
+	farm._pole_steps[who] = {"t": Time.get_ticks_msec()}
+	var busy: Variant = _ask(guest, &"cave_core_start", args)
+	farm._pole_steps.erase(who)
+	if busy.ok or busy.reason != "Free your hands first.":
+		return "Busy hands: %s" % busy
 	# Both players stand at the same core: only one may hold it at a time.
 	for id: String in [ME, who]:
 		_stand(farm, id, at)
@@ -204,3 +219,45 @@ func _drops_out(farm: GameStateScript, guest: Node) -> String:
 	_stand(farm, ME, at)
 	var mine := farm.cave_core_start(0, day, Mode.OFF, ME, -62)
 	return "" if mine.ok and farm.skill_xp("earthworks", who) == 0 else "The core stayed held: %s" % mine
+
+
+func test_a_held_core_runs_out() -> String:
+	return _play(_runs_out)
+
+
+func _runs_out(farm: GameStateScript, guest: Node) -> String:
+	var who: String = guest.commands.state.local_player_id
+	var day := GameClock.get_day_index()
+	var at := CaveCores.center(CaveCores.place(farm, 0, day))
+	_stand(farm, who, at)
+	_stand(farm, ME, at)
+	# Another player asks while the first still stands there.
+	var first: Variant = _ask(guest, &"cave_core_start", [0, day, Mode.OFF, -71])
+	if not first.ok:
+		return "Guest could not start: %s" % first
+	farm._cave_core_turns[who].until = 0
+	var mine := farm.cave_core_start(0, day, Mode.OFF, ME, -72)
+	var late: Variant = _ask(guest, &"cave_core_finish", [first.ticket, 0])
+	if not mine.ok or late.ok or late.reason != CaveCores.LAPSED or farm.skill_xp("earthworks", who) > 0:
+		return "Ask by another: %s, late finish %s" % [mine, late]
+	farm.cancel_turn(ME)
+	# Finish, a repeated start and the walkers' tick each enforce it.
+	for how: String in ["finish", "start", "tick"]:
+		var turn: Variant = _ask(guest, &"cave_core_start", [0, day, Mode.OFF, -73])
+		if not turn.ok:
+			return "Could not start again before %s: %s" % [how, turn]
+		farm._cave_core_turns[who].until = 0
+		if how == "start":
+			var fresh: Variant = _ask(guest, &"cave_core_start", [0, day, Mode.OFF, -74])
+			if not fresh.ok or fresh.ticket == turn.ticket:
+				return "Kept the old turn: %s" % fresh
+			farm.cancel_turn(who)
+			continue
+		if how == "tick":
+			farm._walkers().tick(Time.get_ticks_msec())
+			if farm.holding_turn(who):
+				return "The tick kept a turn that ran out."
+		var paid: Variant = _ask(guest, &"cave_core_finish", [turn.ticket, 0])
+		if paid.ok or paid.reason != CaveCores.LAPSED or farm.holding_turn(who) or farm.skill_xp("earthworks", who) > 0:
+			return "Expired ticket on %s: %s" % [how, paid]
+	return ""
