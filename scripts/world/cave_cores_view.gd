@@ -129,5 +129,5 @@ static func site(cell: Vector2i, at: Vector3) -> Dictionary:
 		"final": CaveCores.FINAL,
 		"place": func(s: int, d: int) -> Vector2i: return CaveCores.place(GameState, s, d),
 		"near": func(who: String) -> bool: return CaveCores.near(CoopWalkers, who, {"area": CaveCores.AREA, "at": CaveCores.center(cell)}),
-		"done": func(s: int, d: int) -> bool: return CaveCores.done(GameState, s, d),
+		"done": func(s: int, d: int) -> bool: return CaveCores.done_by(GameState, GameState.local_player_id, s, d),
 	}

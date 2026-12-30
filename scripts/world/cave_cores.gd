@@ -10,9 +10,11 @@ const MOVED := "The tunnel changed. Look for the core elsewhere."
 const OVER := "That turn is over."
 const TAKEN := "Someone already joined this drill core today."
 const BUSY := "Someone else is working on that core."
+const LAPSED := "Your turn at that drill core ran out. Close this and start again."
 const POSE := "turn"
+const TURN_MS := 300000 # a held core goes back after this long, so nobody keeps it all day
 const DEAL := "cave_core" # their own CoreRoll stream, so they give away nothing about the farm's
-const FINAL: Array[String] = [OVER, TAKEN, MOVED] # asking again cannot change these
+const FINAL: Array[String] = [OVER, TAKEN, MOVED, LAPSED] # asking again cannot change these
 
 # Floor cells off the nodes, meetings, marbles, pool, lever, door and cache. SHALLOW ones are
 # open to everyone; DEEP ones lie behind the mine's lever door.
@@ -76,6 +78,21 @@ static func done(farm: Node, slot: int, day: int) -> bool:
 	return false
 
 
+## This player's own join, for the screen: done() counts anybody's.
+static func done_by(farm: Node, who: String, slot: int, day: int) -> bool:
+	return farm.cave_cores.get("day") == day and slot in farm.cave_cores.get("done", {}).get(who, [])
+
+
+static func expired(turn: Dictionary) -> bool:
+	return Time.get_ticks_msec() > turn.until
+
+
+## Frees a turn that ran out and keeps the line for its owner's finish.
+static func _lapse(farm: Node, who: String, turn: Dictionary) -> void:
+	cancel(farm, who, turn.ticket)
+	farm._cave_core_answers[who] = {"ok": false, "ticket": turn.ticket, "reason": LAPSED}
+
+
 static func near(walkers: Node, who: String, turn: Dictionary) -> bool:
 	if not walkers.is_in_area(who, turn.area):
 		return false
@@ -113,12 +130,17 @@ static func start(farm: Node, who: String, slot: int, day: int, mode: int, page:
 			or mode not in MinigameSettings.Mode.values() or page > 0:
 		return {"ok": false, "reason": OVER}
 	var held: Dictionary = farm._cave_core_turns.get(who, {})
+	if not held.is_empty() and expired(held):
+		_lapse(farm, who, held)
+		held = {}
 	if not held.is_empty() and held.slot != slot:
 		return {"ok": false, "reason": "Finish at the other drill core first."}
-	for other: String in farm._cave_core_turns:
+	for other: String in farm._cave_core_turns.keys():
 		if other != who:
 			var other_turn: Dictionary = farm._cave_core_turns[other]
-			if other_turn.day == day and other_turn.slot == slot:
+			if expired(other_turn):
+				_lapse(farm, other, other_turn)
+			elif other_turn.day == day and other_turn.slot == slot:
 				return {"ok": false, "reason": BUSY}
 	var turn := {"area": AREA, "slot": slot, "day": day, "page": page}
 	var why := _check(farm, who, turn if held.is_empty() else held)
@@ -136,6 +158,7 @@ static func start(farm: Node, who: String, slot: int, day: int, mode: int, page:
 	turn.ticket = Time.get_ticks_usec()
 	turn.answer = {"ok": true, "ticket": turn.ticket, "mode": mode, "level": level}
 	turn.from = Time.get_ticks_msec() + (0 if mode == MinigameSettings.Mode.OFF else CoreRoll.MIN_MS * row.starts.size())
+	turn.until = Time.get_ticks_msec() + TURN_MS
 	farm._cave_core_answers.erase(who)
 	farm._cave_core_turns[who] = turn
 	if mode != MinigameSettings.Mode.OFF:
@@ -168,18 +191,24 @@ static func reset(farm: Node) -> void:
 static func prune(farm: Node) -> void:
 	for who: String in farm._cave_core_turns.keys():
 		var turn: Dictionary = farm._cave_core_turns[who]
-		if turn.day != GameClock.get_day_index() or not near(farm._walkers(), who, turn):
+		if expired(turn):
+			_lapse(farm, who, turn)
+		elif turn.day != GameClock.get_day_index() or not near(farm._walkers(), who, turn):
 			cancel(farm, who, turn.ticket)
 
 
 static func finish(farm: Node, who: String, ticket: int, picks: int) -> Dictionary:
 	if FarmCommands.guest:
 		return {"ok": false, "reason": OVER}
-	if farm.cave_cores.get("day") == GameClock.get_day_index() and farm._cave_core_answers.get(who, {}).get("ticket") == ticket:
-		return farm._cave_core_answers[who].duplicate()
+	var kept: Dictionary = farm._cave_core_answers.get(who, {})
+	if kept.get("ticket") == ticket and (not kept.ok or farm.cave_cores.get("day") == GameClock.get_day_index()):
+		return kept.duplicate()
 	var turn: Dictionary = farm._cave_core_turns.get(who, {})
 	if turn.get("ticket") != ticket:
 		return {"ok": false, "reason": OVER}
+	if expired(turn):
+		_lapse(farm, who, turn)
+		return farm._cave_core_answers[who].duplicate()
 	var why := _check(farm, who, turn)
 	if why != "":
 		cancel(farm, who, ticket)
