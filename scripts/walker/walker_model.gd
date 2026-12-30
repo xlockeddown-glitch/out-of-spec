@@ -236,6 +236,17 @@ var _wheels: Array[Node3D] = []
 var _stem: Node3D
 
 
+func _exit_tree() -> void:
+	for who: String in CoopWalkers.bike_nodes.keys():
+		_forget_bike(who)
+
+
+## A newer figure's entry is left alone.
+func _forget_bike(who: String) -> void:
+	if CoopWalkers.bike_nodes.get(who) == self:
+		CoopWalkers.bike_nodes.erase(who)
+
+
 ## Only farm figures carry wheels. A friend uses the same joints and deck as this player.
 func show_gear(who: String) -> void:
 	var held: bool = CoopWalkers.finders.has(who)
@@ -244,6 +255,8 @@ func show_gear(who: String) -> void:
 	var mounted: bool = CoopWalkers.rolling.has(who)
 	if mounted and kind == FirstWheels.MOTORCYCLE:
 		CoopWalkers.bike_nodes[who] = self
+	else:
+		_forget_bike(who)
 	if mounted != _mounted or kind != _ride_kind:
 		_figure.rotation = Vector3.ZERO
 		for side: int in 2:

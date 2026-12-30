@@ -340,6 +340,41 @@ func test_guest_passenger_and_late_joiner() -> String:
 	return net._end_with("" if mine.is_out(PAL) else "The guest was left nowhere.")
 
 
+func test_sidecar_forgets_figures_that_are_done_with_it() -> String:
+	var net := Net.new()
+	var w: Node = net._pair()[2]
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	var first := WalkerModel.new(PAL)
+	var second := WalkerModel.new(PAL)
+	root.add_child(first)
+	root.add_child(second)
+	var why := ""
+	CoopWalkers.rolling[PAL] = M
+	first.show_gear(PAL)
+	CoopWalkers.rolling.erase(PAL)
+	first.show_gear(PAL)
+	if CoopWalkers.bike_nodes.has(PAL):
+		why = "Kept a figure that got off."
+	CoopWalkers.rolling[PAL] = M
+	first.show_gear(PAL)
+	second.show_gear(PAL)
+	root.remove_child(first)
+	if why == "" and CoopWalkers.bike_nodes.get(PAL) != second:
+		why = "An old figure took the newer one's entry."
+	root.remove_child(second)
+	if why == "" and CoopWalkers.bike_nodes.has(PAL):
+		why = "Kept a figure that left the tree."
+	CoopWalkers.rolling.erase(PAL)
+	for gone: Callable in [w._on_player_left.bind(PAL), w.forget]:
+		w.bike_nodes[PAL] = first
+		gone.call()
+		if why == "" and w.bike_nodes.has(PAL):
+			why = "Kept a figure after %s." % gone.get_method()
+	first.free()
+	second.free()
+	return net._end_with(why)
+
+
 func test_prompt_and_button_on_the_farm() -> String:
 	return Earn.new()._on_the_farm(GameState.TRACTOR_JOB_DONE, func(farm: Node) -> String:
 		_own(GameState, HOST)
