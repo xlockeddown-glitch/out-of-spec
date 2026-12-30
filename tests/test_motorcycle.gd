@@ -499,6 +499,26 @@ func test_a_sidecar_with_no_pose_does_not_use_the_origin() -> String:
 	return net._end_with("")
 
 
+func test_a_host_passenger_hops_off_once() -> String:
+	return Earn.new()._on_the_farm(GameState.TRACTOR_JOB_DONE, func(farm: Node) -> String:
+		var at := Vector3(-18, 0, -3)
+		_own(GameState, PAL)
+		CoopWalkers.stand(PAL, at)
+		CoopWalkers.toggle_ride(PAL, M)
+		CoopWalkers.stand(HOST, at + Vector3.LEFT * 1.4)
+		var why: String = CoopWalkers.ride(HOST, BIKE)
+		if why != "":
+			return "Could not climb in: " + why
+		var expected := GolfCart.exit_beside(GameState, CoopWalkers.vehicle(BIKE).at)
+		farm._cart_key(PAL, BIKE)
+		if CoopWalkers.is_riding(HOST) or not CoopWalkers.out.has(HOST):
+			return "The host did not get out."
+		var spot: Vector3 = CoopWalkers.spot(CoopWalkers.out[HOST])
+		if GolfCart.flat(spot).distance_to(GolfCart.flat(expected)) > 0.05:
+			return "Moved twice, to %s instead of %s." % [spot, expected]
+		return "")
+
+
 func test_sidecar_forgets_figures_that_are_done_with_it() -> String:
 	var net := Net.new()
 	var w: Node = net._pair()[2]

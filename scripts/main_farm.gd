@@ -5114,7 +5114,8 @@ func _cart_key(who: String, id: String = "") -> void:
 		if reply != "" and is_inside_tree():
 			_say_now_and_then(reply)
 		elif is_inside_tree() and hop:
-			var drop: Vector3 = CoopWalkers._clear_side_spot(id, 0)
+			# The host has placed its own walker already. Looking again would find it in the way.
+			var drop: Vector3 = CoopWalkers._clear_side_spot(id, 0) if FarmCommands.guest else CoopWalkers.spot(CoopWalkers.out[own])
 			CoopWalkers.went_hopped_off(drop.x, drop.z)
 		elif is_inside_tree():
 			CoopWalkers.went_riding(id)
