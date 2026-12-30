@@ -2,6 +2,8 @@ extends Control
 ## Two small panels leave the sky, the benches and the way back to the rope open.
 
 const CHOICE_WAIT_S := 0.6
+## Walking this far from where a choice was picked drops the pick.
+const PICK_KEPT_M := 0.5
 
 var ledge: UmbraLedge
 var story: VBoxContainer
@@ -19,6 +21,7 @@ var _busy := false
 var _asked := false
 var _asked_s := 0.0
 var _picked := false
+var _picked_from := Vector2.ZERO
 var _last: Array = []
 var _lines: Array = DataManager.get_value(UmbraCase.TABLE, "dark/lines", [])
 
@@ -143,6 +146,12 @@ func _send(at: int, value: float) -> void:
 
 
 func tick(delta: float, at: int, watching: bool) -> void:
+	# The arrows walk too, so a pick made on the way past must not answer later.
+	if _picked and _spot().distance_to(_picked_from) > PICK_KEPT_M:
+		_picked = false
+		var held := get_viewport().gui_get_focus_owner()
+		if held in [keys.take, keys.keep]:
+			held.release_focus()
 	var light := ledge.ring.light
 	var live := UmbraDark.ready(at, light) and watching
 	var lamp: int = GameState.umbra_state.lamp
@@ -222,6 +231,16 @@ func _refresh(live: bool, watching: bool, lamp: int) -> void:
 					break
 
 
+func _spot() -> Vector2:
+	return Vector2(ledge.scene.walker.position.x, ledge.scene.walker.position.z)
+
+
+func _pick(button: Button) -> void:
+	button.grab_focus()
+	_picked = true
+	_picked_from = _spot()
+
+
 func _at_rope() -> bool:
 	return ledge.scene._dist(ledge.scene._side_door_clicks[UmbraLedge.DOOR].position) <= WalkArea.REACH_M
 
@@ -238,6 +257,12 @@ func _input(event: InputEvent) -> void:
 	var index := PadPlace.button_index(stops, get_viewport().gui_get_focus_owner())
 	if event is InputEventJoypadMotion:
 		return
+	# D-pad left is the tether too. Left to pass, the GUI would also move focus with it.
+	if event is InputEventJoypadButton and event.is_action(&"moon_tether"):
+		if event.is_action_pressed(&"moon_tether"):
+			ledge.scene.walker.set_tether(not PhobosWalker.tethered)
+			get_viewport().set_input_as_handled()
+		return
 	var press := event.is_action(&"ui_accept") or event.is_action(&"interact")
 	# Space is also the moon hop. The walker polls Input, so taking the event here keeps the hop.
 	# A pad button shared with E still presses, or pad players couldn't.
@@ -246,11 +271,9 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed(&"ui_left") or event.is_action_pressed(&"ui_up") or event.is_action_pressed(&"ui_focus_prev"):
-		stops[posmod(maxi(index, 0) - 1, stops.size())].grab_focus()
-		_picked = true
+		_pick(stops[posmod(maxi(index, 0) - 1, stops.size())])
 	elif event.is_action_pressed(&"ui_right") or event.is_action_pressed(&"ui_down") or event.is_action_pressed(&"ui_focus_next"):
-		stops[posmod(index + 1, stops.size())].grab_focus()
-		_picked = true
+		_pick(stops[posmod(index + 1, stops.size())])
 	elif press:
 		# Releases and repeats are taken too, so a focused button never presses itself.
 		get_viewport().set_input_as_handled()

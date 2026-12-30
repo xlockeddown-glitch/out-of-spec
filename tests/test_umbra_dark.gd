@@ -354,3 +354,81 @@ func _show(trip: RefCounted) -> String:
 		if GameState.umbra_state.lamp != 2 or ui.speech.text != D.line("lines/25/Desmond/1"):
 			return "No reply by %s: %s." % [how, ui.speech.text]
 	return ""
+
+
+# The offer is up and settled, with the walker over by the benches.
+func _at_offer(check: Callable) -> String:
+	var pages := _wide._pages
+	var trip := preload("res://tests/test_umbra_ledge.gd").new()
+	return await pages._play(false, "sided", UmbraQuests.spot(0), func() -> String:
+		return await trip._visit(func() -> String:
+			_start(GameState)
+			GameClock.elapsed_days = 10.0
+			_dark_in(trip, -30.0)
+			var room: WalkAreaScene = trip._ledge()
+			await pages._world._frames(3)
+			GameState.umbra_state.audience[trip.HOST] = D.OFFER
+			room.walker.position = Vector3(3.35, room.walker.position.y, 2.8)
+			room._process(0.01)
+			room._process(0.7)
+			return check.call(room)))
+
+
+func test_pad_tether_passes_the_panel() -> String:
+	return await _at_offer(func(room: WalkAreaScene) -> String:
+		var ui := room.ledge.performance.panel
+		var was := PhobosWalker.tethered
+		ui.keys.take.grab_focus()
+		for focused: Button in [ui.keys.keep, ui.keys.take]:
+			focused.grab_focus()
+			var before := PhobosWalker.tethered
+			_pad(JOY_BUTTON_DPAD_LEFT)
+			if PhobosWalker.tethered == before or not focused.has_focus() or ui._picked:
+				PhobosWalker.tethered = was
+				return "D-pad left didn't just toggle the tether."
+		PhobosWalker.tethered = was
+		for button: JoyButton in [JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_UP]:
+			var held: Control = ui.get_viewport().gui_get_focus_owner()
+			_pad(button)
+			if ui.get_viewport().gui_get_focus_owner() == held:
+				return "D-pad %d didn't move." % button
+		var last: Control = ui.get_viewport().gui_get_focus_owner()
+		_key(KEY_LEFT)
+		if ui.get_viewport().gui_get_focus_owner() == last or PhobosWalker.tethered != was:
+			return "The left arrow stopped moving focus."
+		return "")
+
+
+func test_walking_away_drops_the_pick() -> String:
+	return await _at_offer(func(room: WalkAreaScene) -> String:
+		var ui := room.ledge.performance.panel
+		_key(KEY_RIGHT)
+		room.walker.position.x -= 0.3
+		room._process(0.01)
+		if not ui._picked:
+			return "A small shift dropped the pick."
+		room.walker.position.x -= 0.3
+		room._process(0.01)
+		if ui.keys.take.has_focus() or ui.keys.keep.has_focus():
+			return "A choice kept focus after walking."
+		_key(KEY_E)
+		if GameState.umbra_state.lamp != 0:
+			return "E answered after walking away."
+		_key(KEY_RIGHT)
+		_key(KEY_E)
+		return "" if GameState.umbra_state.lamp != 0 else "Couldn't pick again.")
+
+
+func test_unread_meter_still_restarts_a_part_way_reader() -> String:
+	return _wide._meters._alone(func(farm: Node, _w: Node, _heard: Array[int]) -> String:
+		_start(farm)
+		var who: String = farm.local_player_id
+		farm.umbra_state.audience = {who: D.BITE}
+		_wide._trip(farm, who)
+		D.new_trip(farm, who)
+		if farm.umbra_state.audience.get(who) != D.BITE:
+			return "Lost a place nobody had passed."
+		farm.umbra_state.lamp = 1
+		farm.umbra_state.watched = true
+		D.new_trip(farm, who)
+		return "" if farm.umbra_stage == "sided" and not farm.umbra_state.audience.has(who) else "Kept a part-way place.")
