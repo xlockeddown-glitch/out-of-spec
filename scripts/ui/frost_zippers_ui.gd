@@ -11,13 +11,13 @@ const CURL := Vector2(0, 49)
 const SIZE := Vector2(480, 250)
 
 var _page_id := -get_instance_id()
+var _site: Dictionary = {} # another place this is played (CaveJobView.site_of); empty on the farm
 var _slot: int
 var _day: int
 var _at: Vector2
 var _mode: int
 var _ticket := 0
 var _tier: String
-var _base_xp: int
 var _path: Array[int] = []
 var _pulls: Array[int] = []
 var _keys: Array[Button] = []
@@ -36,17 +36,25 @@ var _end := -1.0
 func _init() -> void:
 	_cancel = &"frost_cancel"
 
-func start(slot: int, day: int) -> void:
+func start(slot: int, day: int, site: Dictionary = {}) -> void:
+	_site = site
+	_cancel = _site.get("cancel", &"frost_cancel")
 	_slot = slot
 	_day = day
 	_mode = MinigameSettings.mode()
-	_at = FrostZippers.place(GameState, slot, day) if FarmBorders.ground_known(GameState.world_seed) else Vector2.INF
-	if not _at.is_finite():
-		close.call_deferred(FrostPeel.LATER)
-		return
-	for changed: Signal in [GameState.terrain_changed, GameState.structures_changed, GameState.crops_changed,
-			GameState.stone_changed, GameState.nails_changed, GameState.well_changed, GameState.world_seed_changed]:
-		changed.connect(_site_changed)
+	if _site.is_empty():
+		_at = FrostZippers.place(GameState, slot, day) if FarmBorders.ground_known(GameState.world_seed) else Vector2.INF
+		if not _at.is_finite():
+			close.call_deferred(FrostPeel.LATER)
+			return
+		for changed: Signal in [GameState.terrain_changed, GameState.structures_changed, GameState.crops_changed,
+				GameState.stone_changed, GameState.nails_changed, GameState.well_changed, GameState.world_seed_changed]:
+			changed.connect(_site_changed)
+	else:
+		if _site.place.call(slot, day) != _site.cell:
+			close.call_deferred(FrostPeel.LATER)
+			return
+		GameState.world_seed_changed.connect(close)
 	_seed_axes(Pads.left_stick())
 	var center := _panel.get_parent() as CenterContainer
 	center.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -58,7 +66,7 @@ func start(slot: int, day: int) -> void:
 	var stack := _track.get_parent() as VBoxContainer
 	stack.add_theme_constant_override(&"separation", 6 if small else 12)
 	_title.get_parent().get_child(1).free()
-	_title.text = "Frost Zippers"
+	_title.text = _site.get("title", "Frost Zippers")
 	_title.add_theme_font_override(&"font", NotebookUI.hand_font())
 	_title.add_theme_font_size_override(&"font_size", 20 if small else 30)
 	_title.add_theme_color_override(&"font_color", PaperPanel.STAMP)
@@ -111,41 +119,43 @@ func _request() -> void:
 		if _closed:
 			return
 	_waiting = true
-	_hint.text = "Checking the frost..."
+	_hint.text = _site.get("checking", "Checking the frost...")
 	_cancel_args = [_ticket if _ticket else _page_id]
-	var reply: Variant = await FarmCommands.request(&"frost_finish" if _ticket else &"frost_start",
+	var action: StringName = _site.get("finish", &"frost_finish") if _ticket else _site.get("start", &"frost_start")
+	var reply: Variant = await FarmCommands.request(action,
 		[_ticket, FrostPeel.picks(_pulls)] if _ticket else [_slot, _day, _mode, _page_id])
 	_waiting = false
 	if _closed:
 		return
 	_lost = not reply is Dictionary or reply.get("reason") in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT]
 	if _lost or not reply.ok:
-		_hint.text = ("No reply yet. The frost may be off." if _ticket else "No reply yet.") if _lost else reply.reason
-		if not _lost and reply.reason == FrostPeel.LATER:
+		var lost_finish: String = _site.get("lost_finish", "No reply yet. The frost may be off.")
+		_hint.text = (lost_finish if _ticket else "No reply yet.") if _lost else reply.reason
+		if not _lost and (reply.reason == FrostPeel.LATER or reply.reason in _site.get("final", [])):
 			_pending = false
 			return
 		_lift.text = "Ask again" if _lost else "Try again"
 		_lift.show()
 		_lift.grab_focus()
 	elif _ticket:
-		_finish(reply.get("xp", _base_xp))
+		_finish(reply.get("xp", -1))
 	else:
 		_ticket = reply.ticket
 		_cancel_args = [_ticket]
 		_mode = reply.mode
-		_tier = FrostPeel.rarity(GameState.world_seed, _day, _slot)
-		_base_xp = int(DataManager.get_record(&"skills", "frost_" + _tier, "xp_sources").xp)
-		_path = FrostPeel.forks(GameState.world_seed, _day, _slot, reply.level, _mode)
+		var zone: String = _site.get("deal", "")
+		_tier = FrostPeel.rarity(GameState.world_seed, _day, _slot, zone)
+		_path = FrostPeel.forks(GameState.world_seed, _day, _slot, reply.level, _mode, zone)
 		_ready_at = Time.get_ticks_msec() + FrostPeel.PULL_MS * _path.size()
 		_next()
 
 func _next() -> void:
 	var step := _pulls.size()
 	var full := step == _path.size()
-	_title.text = "Frost Zippers"
+	_title.text = _site.get("title", "Frost Zippers")
 	if not _path.is_empty():
 		_title.text += "    %d of %d" % [step, _path.size()]
-	_hint.text = GUIDE
+	_hint.text = _site.get("goal", GUIDE)
 	if full:
 		_lift.text = "Lift ribbon"
 		_hint.text = "Lift the loose ribbon of frost."
@@ -182,7 +192,9 @@ func _finish(xp: int) -> void:
 	_back.grab_focus()
 	_end = 1.0 if GameSettings.reduced_effects() else 0.0
 	var prize := "A whole spiral!" if _tier == "legendary" else ("Two ribbons!" if _tier == "rare" else "One long ribbon!")
-	_hint.text = "%s  +%d Scavenging XP" % [prize, xp]
+	_hint.text = _site.get("done_line", prize)
+	if xp >= 0:
+		_hint.text += "  +%d Scavenging XP" % xp
 	_track.queue_redraw()
 
 func _process(delta: float) -> void:
@@ -191,11 +203,14 @@ func _process(delta: float) -> void:
 	_age += delta
 	_rest = _rest and Pads.is_anything_down()
 	var who := GameState.local_player_id
-	if _age >= FrostPeel.WAIT or _day != GameClock.get_day_index() or not OldShapes.near(GameState, who, _at):
-		close("The frost will wait." if _pending else "")
+	var still_near: bool = OldShapes.near(GameState, who, _at) if _site.is_empty() else _site.near.call(who)
+	if _age >= FrostPeel.WAIT or _day != GameClock.get_day_index() or not still_near:
+		close(_site.get("later", "The frost will wait.") if _pending else "")
 		return
-	if _lost and _ticket and _day == GameState.frost_zippers.get("day") and _slot in GameState.frost_zippers.done.get(who, []):
-		_finish(_base_xp)
+	var already_done: bool = _site.done.call(_slot, _day) if not _site.is_empty() \
+			else _day == GameState.frost_zippers.get("day") and _slot in GameState.frost_zippers.done.get(who, [])
+	if _lost and _ticket and already_done:
+		_finish(-1) # the reply was lost, so the amount is not known here
 	if _end >= 0 and _end < 1:
 		_end = 1.0 if GameSettings.reduced_effects() else minf(1, _end + delta * 1.3)
 		_track.queue_redraw()

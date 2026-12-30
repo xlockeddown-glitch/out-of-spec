@@ -1,16 +1,18 @@
 class_name CaveJobs
 extends RefCounted
-## Registry of small jobs placed inside walk areas.
+## Registry of small jobs placed inside walk areas. CaveTurns runs their turns.
 ## One entry here is not all a new cave job needs. It also needs:
-## - its world script and view;
+## - its world script (places, words, deal, accepts) and a view that extends CaveJobView;
 ## - in GameState: the book, turns and answers vars, a signal, start, finish and cancel wrappers,
 ##   the book in SAVED_LATER, and turns and answers in NOT_SAVED;
 ## - its actions in FarmCommands.ACTIONS and CoopWalkers.ON_FOOT;
 ## - its signal in FarmSync.SHOWN_BY;
-## - its screen (CoreHalvesUI names the cave_core_* actions itself), and tests.
+## - its farm game's screen, which reads the view's site() in place of the farm spot, and tests.
 
 const CaveCoresScript: GDScript = preload("res://scripts/world/cave_cores.gd")
 const CaveCoresViewScript: GDScript = preload("res://scripts/world/cave_cores_view.gd")
+const CaveFrostScript: GDScript = preload("res://scripts/world/cave_frost.gd")
+const CaveFrostViewScript: GDScript = preload("res://scripts/world/cave_frost_view.gd")
 
 static var _entries: Dictionary = {}
 
@@ -30,8 +32,23 @@ static func entries() -> Dictionary:
 				"start": &"cave_core_start",
 				"finish": &"cave_core_finish",
 				"cancel": &"cave_core_cancel",
-				"pose": "turn",
+				"pose": CaveCoresScript.POSE,
 				"count": CaveCoresScript.COUNT,
+			},
+			CaveFrostScript.ID: {
+				"id": CaveFrostScript.ID,
+				"script": CaveFrostScript,
+				"view": CaveFrostViewScript,
+				"area": CaveFrostScript.AREA,
+				"book": "cave_frost",
+				"signal": &"cave_frost_changed",
+				"turns": "_cave_frost_turns",
+				"answers": "_cave_frost_answers",
+				"start": &"cave_frost_start",
+				"finish": &"cave_frost_finish",
+				"cancel": &"cave_frost_cancel",
+				"pose": CaveFrostScript.POSE,
+				"count": CaveFrostScript.COUNT,
 			},
 		}
 	return _entries
@@ -70,20 +87,20 @@ static func replay_answer(farm: Node, player_id: String, action: StringName, arg
 		if action == entry.finish:
 			var answers: Dictionary = farm.get(entry.answers)
 			if answers.get(player_id, {}).get("ticket") == arguments[0]:
-				return entry.script.finish(farm, player_id, arguments[0], arguments[1])
+				return CaveTurns.finish(farm, entry, player_id, arguments[0], arguments[1])
 	return null
 
 
 static func start(farm: Node, id: String, who: String, slot: int, day: int, mode: int, page: int = 0) -> Dictionary:
-	return job(id).script.start(farm, who, slot, day, mode, page)
+	return CaveTurns.start(farm, job(id), who, slot, day, mode, page)
 
 
 static func cancel(farm: Node, id: String, who: String, ticket: int) -> String:
-	return job(id).script.cancel(farm, who, ticket)
+	return CaveTurns.cancel(farm, job(id), who, ticket)
 
 
 static func finish(farm: Node, id: String, who: String, ticket: int, picks: int) -> Dictionary:
-	return job(id).script.finish(farm, who, ticket, picks)
+	return CaveTurns.finish(farm, job(id), who, ticket, picks)
 
 
 static func holding_turn(farm: Node, who: String) -> bool:
@@ -97,7 +114,7 @@ static func cancel_turn(farm: Node, who: String) -> void:
 	for entry: Dictionary in entries().values():
 		var turns: Dictionary = farm.get(entry.turns)
 		if who in turns:
-			entry.script.cancel(farm, who, turns[who].ticket)
+			CaveTurns.cancel(farm, entry, who, turns[who].ticket)
 
 
 static func left_area(farm: Node, who: String) -> void:
@@ -106,12 +123,12 @@ static func left_area(farm: Node, who: String) -> void:
 
 static func prune(farm: Node) -> void:
 	for entry: Dictionary in entries().values():
-		entry.script.prune(farm)
+		CaveTurns.prune(farm, entry)
 
 
 static func reset(farm: Node) -> void:
 	for entry: Dictionary in entries().values():
-		entry.script.reset(farm)
+		CaveTurns.reset(farm, entry)
 
 
 static func clear_turns(farm: Node) -> void:
@@ -138,7 +155,7 @@ static func forget_guest(farm: Node, who: String) -> void:
 	for entry: Dictionary in entries().values():
 		(farm.get(entry.turns) as Dictionary).erase(who)
 		(farm.get(entry.answers) as Dictionary).erase(who)
-		entry.script.forget_guest(farm, who)
+		CaveTurns.forget_guest(farm, entry, who)
 
 
 static func prune_saved(out: Dictionary, day: int) -> void:
@@ -161,7 +178,7 @@ static func emit_all(farm: Node) -> void:
 
 static func tell_joiner(walkers: Node, player: String) -> void:
 	for entry: Dictionary in entries().values():
-		entry.script.tell_joiner(walkers, player)
+		CaveTurns.tell_joiner(walkers, entry, player)
 
 
 static func valid_pick(message: Array) -> bool:
@@ -186,7 +203,8 @@ static func build_views(scene: Node3D) -> Array[Node3D]:
 	var built: Array[Node3D] = []
 	for entry: Dictionary in entries().values():
 		if scene.area.id == entry.area:
-			var view: Node3D = entry.view.new()
+			var view: CaveJobView = entry.view.new()
+			view.job = entry
 			scene.add_child(view)
 			built.append(view)
 	return built

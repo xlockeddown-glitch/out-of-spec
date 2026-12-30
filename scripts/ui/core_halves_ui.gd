@@ -7,7 +7,7 @@ const GOAL := "Turn the marked piece until the bands line up, then slide it left
 const SLIDE_S := 0.45
 
 var _page_id := -get_instance_id()
-var _site: Dictionary = {}
+var _site: Dictionary = {} # another place this is played (CaveJobView.site_of); empty on the farm
 var _slot: int
 var _day: int
 var _at: Vector2
@@ -38,7 +38,7 @@ func _init() -> void:
 
 func start(slot: int, day: int, site: Dictionary = {}) -> void:
 	_site = site
-	_cancel = &"core_cancel" if _site.is_empty() else &"cave_core_cancel"
+	_cancel = _site.get("cancel", &"core_cancel")
 	_slot = slot
 	_day = day
 	_mode = MinigameSettings.mode()
@@ -106,9 +106,7 @@ func _request() -> void:
 	_back.grab_focus()
 	_hint.text = _site.checking if _site.has("checking") else "Checking the core..."
 	_cancel_args = [_ticket if _ticket else _page_id]
-	var action: StringName = &"core_finish" if _ticket else &"core_start"
-	if not _site.is_empty(): # the other place this screen is used: the mine's cores
-		action = &"cave_core_finish" if _ticket else &"cave_core_start"
+	var action: StringName = _site.get("finish", &"core_finish") if _ticket else _site.get("start", &"core_start")
 	var reply: Variant = await FarmCommands.request(action, [_ticket, _picks] if _ticket else [_slot, _day, _mode, _page_id])
 	_waiting = false
 	if _closed:
@@ -126,7 +124,7 @@ func _request() -> void:
 		_join.show()
 		_join.grab_focus()
 	elif _ticket:
-		_finish()
+		_finish(reply.get("xp", -1))
 	else:
 		_ticket = reply.ticket
 		_cancel_args = [_ticket]
@@ -145,16 +143,18 @@ func _request() -> void:
 			_feedback(_site.goal if _site.has("goal") else GOAL)
 		_track.queue_redraw()
 
-func _finish() -> void:
+# A negative xp means the reply was lost, so no amount is shown.
+func _finish(xp: int) -> void:
 	_lost = false
 	_pending = false
 	_won = true
 	_join.hide()
 	_back.grab_focus()
-	var source := DataManager.get_record(GameState.SKILLS_TABLE, "core_" + _row.rarity, "xp_sources")
 	var find: String = str(_site.done_line) if _site.has("done_line") else {"common": "A whole core!", "uncommon": "A striped core!", "rare": "Forked veins!",
 		"legendary": "A perfect hex bolt!"}[_row.rarity]
-	_hint.text = "%s   +%d Earthworks XP" % [find, source.xp]
+	_hint.text = find
+	if xp >= 0:
+		_hint.text += "   +%d Earthworks XP" % xp
 	_track.queue_redraw()
 	_play(2)
 
@@ -246,7 +246,7 @@ func _process(delta: float) -> void:
 	var who := GameState.local_player_id
 	var already_done: bool = _site.done.call(_slot, _day) if _site.has("done") else (_day == GameState.core_halves.get("day") and _slot in GameState.core_halves.done.get(who, []))
 	if _lost and _ticket and already_done:
-		_finish()
+		_finish(-1)
 	var still_near: bool = _site.near.call(who) if _site.has("near") else OldShapes.near(GameState, who, _at)
 	if _age >= CoreRoll.WAIT or _day != GameClock.get_day_index() or not still_near:
 		close(CoreRoll.LATER if _pending else "")
