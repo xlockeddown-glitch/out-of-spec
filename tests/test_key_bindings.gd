@@ -438,7 +438,8 @@ func test_the_places_are_where_the_scripts_read_them() -> String:
 		if file == "main_farm.gd":
 			return "The marker is on the caves' list, but the farm reads it."
 	for file: String in read_in[&"moon_tether"]:
-		if not file.begins_with("phobos_"):
+		# Loveday's Ledge is on Phobos too.
+		if not file.begins_with("phobos_") and file != "umbra_dark_ui.gd":
 			return "The tether is on the moons' list, but %s reads it." % file
 	return ""
 
