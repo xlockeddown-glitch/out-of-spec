@@ -85,9 +85,9 @@ func _ledge() -> String:
 	first.free()
 	var room: WalkAreaScene = _visit._ledge()
 	var ledge: UmbraLedge = room.ledge
-	# One shelf and one click area. The shelf has the slope, 36 rocks, 2 seats,
-	# 8 rail spans, the staff, 3 posts and 20 lamps. The rope takes two boxes.
-	var issue := _structure(ledge, LEDGE.size() + 2, 2, 73)
+	# One shelf and two click areas, the rope and the staff. The shelf has the slope, 36 rocks, 2 seats,
+	# 8 rail spans, the staff, 3 posts and 20 lamps. The rope takes two boxes, the staff's click one.
+	var issue := _structure(ledge, LEDGE.size() + 2, 3, 74)
 	if issue != "":
 		return issue
 	var boxes: Array[AABB] = []

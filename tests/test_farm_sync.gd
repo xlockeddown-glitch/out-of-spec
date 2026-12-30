@@ -153,7 +153,21 @@ func _count(gs: GameStateScript) -> Dictionary:
 	return counts
 
 
+func test_staff_readings_are_shared_in_the_umbra_book() -> String:
+	return _as_guest(func(host: GameStateScript, guest: GameStateScript, bytes: PackedByteArray) -> String:
+		var why: String = FarmSync.join(bytes, guest)
+		if why != "":
+			return why
+		host.umbra_state = UmbraCase.clean().merged({"stage": "centered", "near_side": true, "angles": [37.4, 38.0]}, true)
+		why = FarmSync.update(FarmSync.capture(host), guest)
+		if why != "":
+			return why
+		return "" if guest.umbra_state == host.umbra_state and guest.umbra_side == "near" else "Lost the staff readings.")
+
+
 func test_every_saved_variable_has_a_signal_or_is_named_as_without() -> String:
+	if FarmSync.SHOWN_BY.get(&"umbra_changed") != ["umbra_state"]:
+		return "The staff needs the shared Umbra book."
 	if FarmSync.SHOWN_BY.get(&"diggers_changed") != ["diggers"]:
 		return "The bucket needs its own signal."
 	if FarmSync.SHOWN_BY.get(&"built_rides_changed") != ["built_rides"]:

@@ -99,7 +99,7 @@ const ON_FOOT: Array[StringName] = [
 	&"elevator_leave", &"elevator_match", &"elevator_tape", &"elevator_do", &"elevator_doze",
 	&"burrow_step",
 	&"burrow_probe", &"burrow_bed", &"burrow_settle", &"burrow_walk", &"burrow_round", &"burrow_order", &"burrow_sign",
-	&"umbra_view", &"umbra_set", &"umbra_do", &"umbra_answer", &"umbra_match", &"umbra_now",
+	&"umbra_view", &"umbra_set", &"umbra_do", &"umbra_answer", &"umbra_match", &"umbra_now", &"umbra_staff",
 	&"burrow_probe", &"burrow_bed", &"burrow_settle", &"burrow_walk", &"burrow_round", &"burrow_order", &"burrow_sign", &"burrow_last",
 	&"walk_in_step", &"on_behalf_step",
 	&"put_in_moon_jar", &"take_from_moon_jar", &"sign_moon", &"book_own_moon", &"plant_moon_flag",
@@ -176,7 +176,7 @@ const FLAT_GRACE_MS := 4000
 var _flat_until: Dictionary[String, int] = {}
 ## Metres a late message left unused, by player, up to LAG_SLACK_M.
 var _walk_spare: Dictionary[String, float] = {}
-const RIDE_TAGS := {"@board": FirstWheels.BOARD, "@scooter": FirstWheels.SCOOTER, "@electric": FirstWheels.ELECTRIC, "@trail": FirstWheels.TRAIL}
+const RIDE_TAGS := {"@board": FirstWheels.BOARD, "@scooter": FirstWheels.SCOOTER, "@electric": FirstWheels.ELECTRIC, "@trail": FirstWheels.TRAIL, "@atv": FirstWheels.ATV}
 var rolling: Dictionary[String, String] = {}
 var last_ride: Dictionary[String, String] = {}
 var roads: Dictionary[String, FirstWheels] = {}

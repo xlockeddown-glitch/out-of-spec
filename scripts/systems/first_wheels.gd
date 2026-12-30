@@ -5,10 +5,12 @@ const BOARD := "board"
 const SCOOTER := "scooter"
 const ELECTRIC := "electric"
 const TRAIL := BuiltWheels.TRAIL
+const ATV := BuiltWheels.ATV
 const ELECTRIC_CR := 240
 const RANGE_M := 2000.0
 const SPEEDS := {
 	TRAIL: BuiltWheels.RIDES[TRAIL].speeds,
+	ATV: BuiltWheels.RIDES[ATV].speeds,
 	BOARD: {"path": 8.5, "open": 5.0, "limit": 9.5},
 	SCOOTER: {"path": 10.0, "open": 6.0, "limit": 11.0},
 	ELECTRIC: {"path": 13.0, "open": 8.0, "limit": 14.0},
@@ -110,7 +112,8 @@ static func speed(kind: String, path: bool, uphill_deg: float, empty: bool = fal
 	if powered(kind) and empty:
 		return 4.0
 	var top: float = SPEEDS[kind].path if path else SPEEDS[kind].open
-	return top * (1.0 - 0.5 * clampf((uphill_deg - 12.0) / 23.0, 0.0, 1.0))
+	var loss: float = SPEEDS[kind].get("hill_loss", 0.5)
+	return top * (1.0 - loss * clampf((uphill_deg - 12.0) / 23.0, 0.0, 1.0))
 
 
 var path: bool

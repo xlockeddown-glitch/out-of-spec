@@ -18,6 +18,7 @@ const TAB := Rect2(32, 70, 36, 17)
 const PICTURES: Dictionary[Tool, Texture2D] = {
 	Tool.SHOVEL: preload("res://assets/ui/toolbar/shovel.png"),
 	Tool.TRAIL: preload("res://assets/ui/toolbar/trail.png"),
+	Tool.ATV: preload("res://assets/ui/toolbar/atv.png"),
 	Tool.HANDS: preload("res://assets/ui/toolbar/hands.png"),
 	Tool.PROBE: preload("res://assets/ui/toolbar/probe.png"),
 	Tool.CHECK: preload("res://assets/ui/toolbar/check.png"),
@@ -324,11 +325,15 @@ static func _has_digit(digit: int) -> bool:
 	return not KeyBindings.is_changed(KeyBindings.Kind.KEY, ActionsMenuUI.BUY_ACTIONS[digit - 1])
 
 
-static func _zero_free() -> bool:
+static func _key_free(code: Key) -> bool:
 	for action: StringName in KeyBindings.game_actions():
-		if KeyBindings.code_of(KeyBindings.current(KeyBindings.Kind.KEY, action)) == KEY_0:
+		if KeyBindings.code_of(KeyBindings.current(KeyBindings.Kind.KEY, action)) == code:
 			return false
 	return true
+
+
+static func _zero_free() -> bool:
+	return _key_free(KEY_0)
 
 
 static func ride_hint() -> String:
@@ -336,7 +341,11 @@ static func ride_hint() -> String:
 
 
 static func _slot_number(tool: Tool) -> String:
-	return str(tool) if tool == Tool.TRAIL or _has_digit(tool) else ""
+	if tool == Tool.TRAIL:
+		return "10"
+	if tool > 9:
+		return ""
+	return str(tool) if _has_digit(tool) else ""
 
 
 static func pick_hint(first: int, last: int, joiner: String = " / ") -> String:

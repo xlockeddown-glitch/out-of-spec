@@ -20,6 +20,7 @@ const SHELF_STEP := Vector3(1.26, 0, 0.22)
 static var returning: bool = false
 static var _return_end: float = -1.0
 var ring := UmbraRing.new()
+var staff: Clickable
 var scene: WalkAreaScene
 var seen: bool = false
 var asking: bool = false
@@ -247,6 +248,9 @@ func _trips_changed() -> void:
 func tick(delta: float) -> void:
 	if scene._leaving:
 		return
+	# A friend can finish at camp while this player is still measuring.
+	ring.suppressed = ring.suppressed or GameState._quest_open(UmbraQuests.WIDEST)
+	staff.enabled = UmbraQuests.question(GameState) == UmbraQuests.STAFF and UmbraRing.local().active
 	ring.seek()
 	scene._readout.text = GameClock.format_now() + "   " + scene.area.title
 	if scene._toast_left > 0:
@@ -256,6 +260,11 @@ func tick(delta: float) -> void:
 		rope.hint = "%s: press %s." % [line("back"), Controls.prompt(&"interact")]
 		var near := rope.enabled and scene._dist(rope.position) <= WalkArea.REACH_M
 		scene._hint.text = rope.hint if near else PhobosWalker.hint_text()
+		if staff.enabled:
+			if UmbraWidest.at_staff(scene.walker.global_position):
+				scene._hint.text = "[%s] %s" % [Controls.prompt(&"interact"), staff.verb]
+			elif not near:
+				scene._hint.text = UmbraWidest.line("find")
 	if seen or asking or SceneSwitcher.swap_pending():
 		return
 	grace += delta
@@ -445,6 +454,14 @@ func _bench(x: float) -> void:
 	RoundKit.node(self, title, "umbra_" + title, UmbraLedgeArt.bench.bind(center))
 
 
+func raise_staff() -> void:
+	if staff.enabled and not scene._busy and not scene._leaving:
+		if UmbraWidest.at_staff(scene.walker.global_position):
+			UmbraStaffUI.open_for(scene)
+		else:
+			scene._toast(UmbraMeters.line("too_far"))
+
+
 func _fittings() -> void:
 	_bench(-3.35)
 	_bench(3.35)
@@ -456,7 +473,10 @@ func _fittings() -> void:
 			_solid((tip + tips[-1]) * 0.5 - Vector3.UP * 0.56, Vector3(1.64, 1.18, 0.14))
 		tips.append(tip)
 	RoundKit.node(self, "Rail", "umbra_rail", UmbraLedgeArt.rail.bind(tips))
-	var foot := Vector3(4, height(4, -4) - 0.12, -4)
+	var at := UmbraWidest.STAFF
+	var foot := Vector3(at.x, height(at.x, at.y) - 0.12, at.y)
+	staff = scene._click(foot, UmbraWidest.line("staff"), raise_staff)
+	staff.verb = staff.hint
 	_solid(foot + Vector3.UP * 1.25, Vector3(0.22, 2.5, 0.22))
 	RoundKit.node(self, "Staff", "umbra_staff", UmbraLedgeArt.staff.bind(foot))
 	_rope(self, scene.area.cell_to_world(ROPE), SHELF_STEP)
