@@ -3,6 +3,8 @@ extends Node3D
 ## The window and the town's two editions. The shared clock also positions
 ## each scrap of paper, so a visit can begin anywhere in the shower.
 
+signal banners_changed(edition: String)
+
 const SCRAPS: Array[Color] = [HullabalooTown.CREAM, HullabalooTown.TEAL, HullabalooTown.MAGENTA, HullabalooTown.MUSTARD]
 
 var market: Node3D
@@ -34,7 +36,7 @@ func build(town: HullabalooTown, house: Node3D) -> void:
 	for pos: int in range(1, int(KnobCase.num("positions")) + 1):
 		var ray := Vector3.BACK.rotated(Vector3.UP, _angle(pos))
 		town._ball(ray * 0.4 + Vector3.UP * 0.09, Vector3.ONE * 0.075, town.TEAL, dial)
-		var label := town._words(SP811.number(KnobCase.label_at(pos), 0), ray * 0.56 + Vector3.UP * 0.1, 22, town.INK, _labels)
+		var label := town._words(SP811.number(KnobCase.label_at(pos), 0), ray * 0.57 + Vector3.UP * 0.1, 22, town.INK, _labels)
 		label.rotation.x = -PI / 2
 		label.pixel_size = 0.007
 
@@ -51,14 +53,7 @@ func banner(flag: MeshInstance3D, ink: Color) -> void:
 
 func furnish(town: HullabalooTown) -> void:
 	market = town._group("ParcelMarket", HullabalooHub.PLACES["Junk"] + Vector2(3.5, 1.85))
-	for i: int in 3:
-		var x := (i - 1) * 0.84
-		town._can(Vector3(x, 0.27, 0), 0.37, 0.39, 0.54, town.SAGE, market)
-		for j: int in range(1 + i):
-			var at := Vector3(x, 0.68 + j * 0.28, 0)
-			town._box(at, Vector3(0.66, 0.27, 0.53), town.CREAM, market)
-			town._box(at, Vector3(0.045, 0.28, 0.54), town.WOOD, market)
-			town._box(at, Vector3(0.67, 0.28, 0.045), town.WOOD, market)
+	HullabalooTownArt.market(market)
 	paper = town._group("Confetti", HullabalooHub.PLACES["Gantry"])
 	for i: int in 48:
 		var scrap := town._box(Vector3.ZERO, Vector3(0.22, 0.025, 0.36), SCRAPS[i % SCRAPS.size()], paper)
@@ -91,6 +86,7 @@ func refresh(state: Dictionary, days: float, plain: bool) -> void:
 			elif pick == "festival":
 				ink = ink.lightened(0.22)
 			_banners[i].material_override = HullabalooTown.paint(ink)
+		banners_changed.emit(pick)
 	market.visible = pick == "plain"
 	paper.visible = KnobCase.confetti(state, days)
 	if paper.visible:
