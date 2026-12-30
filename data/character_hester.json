@@ -90,7 +90,8 @@
     "disliked": [],
     "dishes": {
       "liked": {
-        "lantern_toast": "Round, and dark at the edges. You do listen."
+        "lantern_toast": "Round, and dark at the edges. You do listen.",
+        "roast_turnip": "Hot, and no cutlery needed. That's a picnic, dear."
       },
       "neutral": "Put it by the urn, dear. We'll cut it eleven ways.",
       "disliked": {

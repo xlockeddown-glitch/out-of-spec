@@ -90,7 +90,8 @@
     "disliked": ["bubble_pods"],
     "dishes": {
       "liked": {
-        "berry_broth": "It's warm. I'll hold it a while."
+        "berry_broth": "It's warm. I'll hold it a while.",
+        "colony_stew": "1 pot, 11 bowls. That's under budget. Thank you."
       },
       "neutral": "Lunch, donated. That has a column of its own. Thank you.",
       "disliked": {
