@@ -17,20 +17,19 @@ static func scoop(k: RoundKit) -> void:
 		Vector3(0.036, -0.026, 0)], 0.009, CREAM, 4)
 
 
-## The tub, bran and egg carton come with the stand. Pin a folded lid to the far rim.
+## The tub, bran and egg carton come with the stand. The far half stays under its lid.
 static func fittings(k: RoundKit) -> void:
 	k.tube([Vector3(0.222, 0.791, 0.096), Vector3(0.21, 0.822, 0.084),
 		Vector3(0.21, 0.82, 0.045), Vector3(0.21, 0.823, 0.034)], 0.0085, BRASS, 3)
-	k.rod(Vector3(-0.19, 0.807, -0.155), Vector3(0.19, 0.807, -0.155), 0.016, PLUM, 4)
 	var rows: Array[PackedVector3Array] = []
-	for edge: Vector2 in [Vector2(0, 0.797), Vector2(1, 0.804), Vector2(1, 0.821), Vector2(0, 0.83)]:
+	# How far out from the middle of the lid, and how high.
+	for cut: Vector2 in [Vector2(0, 0.803), Vector2(1, 0.803), Vector2(1.04, 0.812), Vector2(0.84, 0.823), Vector2(0, 0.827)]:
 		var row := PackedVector3Array()
-		for corner: Vector2 in [Vector2(-0.21, -0.154), Vector2(0.21, -0.154), Vector2(0.21, -0.19),
-				Vector2(0.17, -0.212), Vector2(-0.17, -0.218), Vector2(-0.21, -0.195)]:
-			var p := Vector2(0, -0.183).lerp(corner, edge.x)
-			row.append(Vector3(p.x, edge.y, p.y))
+		for corner: Vector2 in [Vector2(-0.232, -0.068), Vector2(-0.19, -0.09), Vector2(0.19, -0.09), Vector2(0.232, -0.068),
+				Vector2(0.232, 0.05), Vector2(0.19, 0.078), Vector2(-0.19, 0.078), Vector2(-0.232, 0.05)]:
+			row.append(Vector3(corner.x * cut.x, cut.y, corner.y * cut.x - 0.108))
 		rows.append(row)
-	k.skin(rows, [PLUM, BRASS, Color("#a65c40")])
+	k.skin(rows, [PLUM, BRASS, Color("#a65c40"), Color("#bd7350")])
 	for side: int in [-1, 1]:
 		k.lathe([Vector2(0, -0.022), Vector2(0.013, 0), Vector2(0, 0.022)], [BRASS, CREAM],
 			Vector3(-0.067 + side * 0.017, 0.68, 0.089), Vector3(87, side * 23, 0), 4)
@@ -62,7 +61,7 @@ static func show_tank(tank: ShowTank) -> void:
 	var out := tank.outside()
 	var bed: Color = ShowTank.PAINT[tank.id]["bed"]
 	_part(tank._frame, "Solid", key + "_frame", _frame.bind(out))
-	_part(tank._floor, "Solid", key + "_floor", _floor.bind(size, out, bed))
+	_part(tank._floor, "Solid", key + "_floor", _floor.bind(tank, out, bed))
 	_part(tank._home, "Solid", key + "_hide", _hide.bind(tank))
 	var dish_at := tank._on_floor(0.4, -0.3)
 	if tank.id == "gooty_sapphire":
@@ -153,7 +152,7 @@ static func _frame(k: RoundKit, out: Vector3) -> void:
 		ShowTank.WOOD.lightened(0.24), ShowTank.WOOD], Vector3(0, h, out.z * 0.5 - 0.023), Vector3.ZERO, 12)
 
 
-static func _floor(k: RoundKit, size: Vector3, out: Vector3, bed: Color) -> void:
+static func _floor(k: RoundKit, tank: ShowTank, out: Vector3, bed: Color) -> void:
 	var wood := ShowTank.FRAME
 	for x: int in [-1, 1]:
 		for z: int in [-1, 1]:
@@ -166,7 +165,12 @@ static func _floor(k: RoundKit, size: Vector3, out: Vector3, bed: Color) -> void
 	k.box(Vector3(0.164, 0.015, 0.049), ScopeTheme.ENAMEL_LIP, plate, Vector3(90, 0, 0), 0.023)
 	for x: int in [-1, 1]:
 		k.ball(Vector3(0.014, 0.014, 0.01), ShowTank.RIM, plate + Vector3(0.064 * x, 0, 0.009), Vector3.ZERO, 6)
-	_soil(k, size, bed)
+	_soil(k, tank.inside, bed)
+	if tank.id == "goliath_birdeater":
+		# Fallen leaves lie flat on the bed, so the close view can keep them and still fade her burrow.
+		_sprig(k, tank._on_floor(-0.42, 0.29), 0.1, 14, true)
+		_sprig(k, tank._on_floor(0.4, 0.33), 0.12, 154, true)
+		_sprig(k, tank._on_floor(0.1, -0.33), 0.11, -26, true)
 
 
 ## Bank loose soil against the sides. Keep the walking strip level under her feet.
@@ -193,9 +197,6 @@ static func _hide(k: RoundKit, tank: ShowTank) -> void:
 	match tank.id:
 		"goliath_birdeater":
 			_burrow(k, tank._on_floor(-0.27, -0.15))
-			_sprig(k, tank._on_floor(-0.42, 0.29), 0.085, 14)
-			_sprig(k, tank._on_floor(0.44, 0.29), 0.11, 154)
-			_sprig(k, tank._on_floor(-0.08, -0.33), 0.096, -26)
 			return
 		"gooty_sapphire":
 			var root := tank._on_floor(0, -0.08) + Vector3(0, -0.012, -0.064)
@@ -271,9 +272,10 @@ static func _bark(k: RoundKit, length: float, wide: float, deep: float) -> void:
 
 
 ## A folded blade with a thick midrib and a curled point.
-static func _sprig(k: RoundKit, at: Vector3, length: float, turn: float) -> void:
+static func _sprig(k: RoundKit, at: Vector3, length: float, turn: float, fallen: bool = false) -> void:
 	for i: int in 3:
-		k.frame = RoundKit.pose(at - Vector3.UP * 0.004, Vector3(i * 14 - 10, turn + (i - 1) * 48, 19 + i * 20))
+		var tilt := Vector3(i * 7 - 7, turn + (i - 1) * 34, 3 + i * 3) if fallen else Vector3(i * 14 - 10, turn + (i - 1) * 48, 19 + i * 20)
+		k.frame = RoundKit.pose(at + Vector3.UP * (0.004 + i * 0.003 if fallen else -0.004), tilt)
 		var dye := ShowTank.LEAF if i == 0 else ShowTank.LEAF_GREEN
 		var rows: Array[PackedVector3Array] = []
 		for j: int in 7:
@@ -307,6 +309,15 @@ static func _web(k: RoundKit, tank: ShowTank) -> void:
 	else:
 		k.lathe([Vector2(0.036, 0.008), Vector2(0.041, 0.038), Vector2(0.046, 0.074),
 			Vector2(0.059, 0.096)], [Color.WHITE])
+		# Threads down the funnel and round its lip, so it reads as silk when the long strands fade.
+		var lip: Array[Vector3] = []
+		for i: int in 13:
+			var way := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 12.0)
+			lip.append(way * 0.0585 + Vector3.UP * 0.095)
+			if i < 12:
+				k.rod(way * 0.041 + Vector3.UP * 0.038, way * 0.0465 + Vector3.UP * 0.074, 0.0016, Color.WHITE, 3)
+				k.rod(way * 0.0465 + Vector3.UP * 0.074, way * 0.0585 + Vector3.UP * 0.095, 0.0016, Color.WHITE, 3)
+		k.tube(lip, 0.0024, Color.WHITE, 4)
 
 
 static func _strands(k: RoundKit, tank: ShowTank) -> void:
