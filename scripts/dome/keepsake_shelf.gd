@@ -96,7 +96,8 @@ func _add_more_note(extra: int) -> void:
 	note.text = "+%d" % extra
 	note.pixel_size = 0.004
 	note.font_size = 48
-	note.position = Vector3(PLANK_SIZE.x / 2.0 + 0.1, 0, 0)
+	# At the left end: a guest tank hangs in front of the right one.
+	note.position = Vector3(-PLANK_SIZE.x / 2.0 - 0.1, 0, 0)
 	note.add_to_group(&"keepsake_item")
 	add_child(note)
 
