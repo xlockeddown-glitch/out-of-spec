@@ -247,7 +247,16 @@
 		"lowest": "Lowest: {lux} lux",
 		"down": "Down mark: {s} s",
 		"up": "Up mark: {s} s",
-		"no_strip": "Nothing written yet. Put the meters out and be anywhere: each pass writes its own strip."
+		"no_strip": "Nothing written yet. Put the meters out and be anywhere: each pass writes its own strip.",
+		"writing_now": "The meter is writing a strip."
+	},
+	"sounds": {
+		"_note": "[PLACEHOLDER] Slice 575: how far the camp and the meters are heard, and the pitch of NOW for each post.",
+		"canvas_near_m": 2.0,
+		"canvas_far_m": 7.0,
+		"meter_near_m": 2.0,
+		"meter_far_m": 7.0,
+		"now_pitch": [1.0, 1.19, 1.34, 1.5]
 	},
 	"ledge": {
 		"_note": "[PLACEHOLDER] Loveday's Ledge. The signs were finished in slice 680; the positions and presentation are drafts. The farm hours time the show. The counter models a 37.8 degree chord.",

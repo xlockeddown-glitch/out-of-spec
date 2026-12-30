@@ -86,10 +86,13 @@ func _process(delta: float) -> void:
 	listening = listening or (is_instance_valid(_door) and _door.is_heard())
 	var room := scene as WalkAreaScene
 	var area: String = room.area.id if room != null and room.area != null else ""
-	advance(delta, path, area, GameClock.get_hour(), listening or StormLook.storm_today())
+	# Read from the scene each frame, so leaving or freeing it gives the music back.
+	var dark: bool = room != null and room.ledge != null and room.ledge.ring.light.get("dark", false)
+	advance(delta, path, area, GameClock.get_hour(), listening or StormLook.storm_today(), dark)
 
 
-func advance(delta: float, path: String, area: String, hour: float, listening: bool) -> void:
+## `dark` fades a playing track without ending it, and starts none.
+func advance(delta: float, path: String, area: String, hour: float, listening: bool, dark: bool = false) -> void:
 	if TwoScreens.second:
 		if AudioServer.get_bus_index(TwoScreens.SILENT_BUS) >= 0:
 			bus = TwoScreens.SILENT_BUS
@@ -101,13 +104,13 @@ func advance(delta: float, path: String, area: String, hour: float, listening: b
 	var yields: bool = listening or EverydaySounds.screen_open()
 	if playing:
 		var leaving: bool = wanted != _track
-		_share = move_toward(_share, 0.0 if leaving or yields else 1.0, delta / CUT_S)
+		_share = move_toward(_share, 0.0 if leaving or yields or dark else 1.0, delta / CUT_S)
 		left = maxf(0.0, left - delta)
 		_elapsed += delta
 		_volume()
 		if not leaving:
 			_place = here
-		if _share > 0.0 and left > 0.0:
+		if (_share > 0.0 or (dark and not leaving and not yields)) and left > 0.0:
 			return
 		stop()
 		left = 0.0
@@ -127,7 +130,7 @@ func advance(delta: float, path: String, area: String, hour: float, listening: b
 	if GameSettings.music_volume() <= 0.0:
 		wait = maxf(ARRIVAL_S, wait - delta)
 		return
-	if yields:
+	if yields or dark:
 		# A long rest runs down to the arrival wait and is held there; a shorter wait is held as it is.
 		wait = maxf(minf(wait, ARRIVAL_S), wait - delta)
 		return

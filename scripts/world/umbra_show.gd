@@ -16,11 +16,16 @@ var _bit := false
 var _tilt := 0.0
 var _start: Vector3
 var _clap := 0.0
+var sounds := UmbraSounds.new()
+# -1 until first seen, so that joining mid-scene replays nothing.
+var _was_dark := -1
+var _was_lit := -1
 
 
 func open(place: UmbraLedge) -> void:
 	ledge = place
 	_start = place.scene.walker.position
+	add_child(sounds)
 	panel = PanelScript.new()
 	place.scene.get_node("UI").add_child(panel)
 	panel.open(place, _sit)
@@ -124,6 +129,13 @@ func tick(delta: float) -> void:
 	lamp.light_color = THROUGH if covered else WARM
 	lamp.light_energy = 0.38 if covered else 1.6
 	bulb.material_override = TunnelLook.glow_mat(lamp.light_color, lamp.light_energy)
+	if _was_dark == 0 and light.dark:
+		sounds.ask(&"breath")
+	_was_dark = int(light.dark)
+	sounds.want[&"hold"] = 1.0 if light.dark else 0.0
+	if _was_lit >= 0 and _was_lit != int(lamp.visible):
+		sounds.ask(&"lamp")
+	_was_lit = int(lamp.visible)
 	for person: NpcFigure in people:
 		person.advance(delta)
 		person._head.rotation.x = 0.34
@@ -131,6 +143,8 @@ func tick(delta: float) -> void:
 		desmond._head.rotation = Vector3(-0.42 if at in [UmbraDark.GLOW, UmbraDark.COVER] else 0.26, -0.48, 0)
 		desmond._arms[1].rotation = Vector3(0.0, 0, 1.4 if at == UmbraDark.OFFER else (0.53 if covered else 0.1))
 	if at == UmbraDark.BEAD and light.phase >= 1.0:
+		if _clap <= 0.9 and _clap + delta > 0.9:
+			sounds.ask(&"clap")
 		_clap += delta
 		if _clap > 0.9:
 			for side: int in 2:
