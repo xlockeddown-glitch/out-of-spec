@@ -214,9 +214,12 @@ func _build(area: WalkArea) -> Dictionary:
 		made.walls = CrawlWalls.build(area, tops)
 	else:
 		_rock_field(rock, tops)
+	var rock_corners: int = _index.size()
 	if area.id == LowerGallery.ID:
 		PitStones.lay(area, _verts, _normals, _tints, _index)
 	made.ground = _take()
+	# How many of the ground's first indices are the rock itself, before any stones laid on it.
+	(made.ground as ArrayMesh).set_meta(&"rock_corners", rock_corners)
 	if not water.is_empty():
 		for cell: Vector2i in water:
 			CrawlWater.sheet(area, cell, area.cell_to_world(cell), _verts, _normals, _tints, _index)

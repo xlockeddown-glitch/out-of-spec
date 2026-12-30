@@ -386,7 +386,19 @@ func crystal(base: Vector3, axis: Vector3, width: float) -> void:
 func vaults(area: WalkArea) -> void:
 	var sample := Node3D.new()
 	CrawlGround.lay(sample, area, null)
-	_rock = (sample.get_node("CrawlGround") as MeshInstance3D).mesh.generate_triangle_mesh()
+	# The pit's rim seats on the bare rock, never on top of a boulder lying on it.
+	var ground := (sample.get_node("CrawlGround") as MeshInstance3D).mesh as ArrayMesh
+	var arrays: Array = ground.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var faces := PackedVector3Array()
+	for i: int in (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).slice(0, ground.get_meta(&"rock_corners")):
+		faces.append(points[i])
+	var bare: Array = []
+	bare.resize(Mesh.ARRAY_MAX)
+	bare[Mesh.ARRAY_VERTEX] = faces
+	var rock := ArrayMesh.new()
+	rock.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, bare)
+	_rock = rock.generate_triangle_mesh()
 	sample.free()
 	frame = pose(Vector3(-13, 0, -9.213))
 	_arch(1.6, 2.28, PLUM)
