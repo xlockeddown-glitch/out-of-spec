@@ -7,6 +7,7 @@ var _title: Label
 var _speech: Label
 var _hint: Label
 var _unit: Label
+var _cost: Label
 var _dial: HBoxContainer
 var _wheels: CurioWheels
 var _paper: HBoxContainer
@@ -58,7 +59,7 @@ func _build(column: VBoxContainer) -> void:
 	_unit = _text(_dial, "", _layout.title)
 	_unit.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_unit.autowrap_mode = TextServer.AUTOWRAP_OFF  # Or the row gives it the width of one letter.
-	_text(_dial, UmbraQuests.words("cost"))
+	_cost = _text(_dial, UmbraQuests.words("cost"))
 	_button(column, "card", UmbraEdge.line("card/open"), _to_card)
 	_button(column, "report", UmbraQuests.words("report"), _report)
 
@@ -116,16 +117,31 @@ func _refresh() -> void:
 	_dial.visible = _ask in [UmbraQuests.LOSS, UmbraQuests.MOON] and UmbraQuests.paired(state)
 	if _ask == UmbraQuests.SPEED:
 		_dial.visible = not UmbraQuests.reading(state, GameState.world_seed, GameClock.elapsed_days).is_empty()
-	elif _ask == UmbraQuests.SHADE:
+	elif _ask in [UmbraQuests.SHADE, UmbraQuests.MINUTES]:
 		_dial.visible = true
 	_buttons.name.visible = _who == UmbraQuests.HESTER and not _dial.visible and (_ask == UmbraQuests.SPEED or UmbraMeters.stage_index(state) >= UmbraCase.ORDER.find("timed"))
 	_title.visible = not _buttons.name.visible
 	_paper.visible = _dial.visible and _ask == UmbraQuests.MOON
-	_buttons["card"].visible = _ask == UmbraQuests.FLAG
+	_buttons["card"].visible = _ask in [UmbraQuests.FLAG, UmbraQuests.GLOBE]
+	_buttons.card.text = UmbraWidest.line("globe") if _ask == UmbraQuests.GLOBE else UmbraEdge.line("card/open")
 	_buttons["report"].visible = _dial.visible or (_ask == UmbraQuests.MARKS and not UmbraMeters.passed_list(state).is_empty())
 	_unit.text = UmbraQuests.words("unit_moon" if _ask == UmbraQuests.MOON else "unit_loss")
 	if _ask in [UmbraQuests.SPEED, UmbraQuests.SHADE]:
 		_unit.text = UmbraQuests.line("speed_unit" if _ask == UmbraQuests.SPEED else "width_unit")
+	var small: bool = _ask == UmbraQuests.MINUTES and get_viewport().get_visible_rect().size.y < 440
+	_cost.visible = not small
+	# Set every time, so a bigger window or the next question gets the full page back.
+	_panel.add_theme_stylebox_override(&"panel", ScopeTheme.box(Color(_layout.panel), ScopeTheme.ENAMEL_LIP,
+		_layout.border, _layout.radius, 8 if small else int(_layout.margin)))
+	_message.custom_minimum_size.y = 0 if small else int(_layout.answer_height)
+	_speech.add_theme_font_size_override(&"font_size", 18 if small else int(_layout.text))
+	if _ask == UmbraQuests.MINUTES:
+		_unit.text = UmbraWidest.line("unit")
+		_title.visible = not small
+		_hint.visible = _hint.visible and (not small or UmbraQuests.waiting(state))
+		if _hint.visible and small:
+			_dial.hide()
+			_buttons.report.hide()
 	_off("report", UmbraQuests.waiting(state))
 	if changed:
 		_harmless().grab_focus()
@@ -133,17 +149,21 @@ func _refresh() -> void:
 
 func _process(delta: float) -> void:
 	super(delta)
+	# The first wrap can briefly give the panel a taller minimum before it gets its width.
+	if _ask == UmbraQuests.MINUTES and _panel.size.y > _panel.get_combined_minimum_size().y + 1.0:
+		_panel.reset_size()
 	_until -= delta
 	if not _closing and _until <= 0.0:
 		_until = UmbraMeters.num("look_every_s")
 		_changed()
 
 
-## The Shadow Card takes this page's place.
+## Hester puts the instrument in front of us.
 func _to_card() -> void:
 	if _busy or _closing or Time.get_ticks_msec() < _hold_until:
 		return
-	tree_exited.connect(UmbraCardUI.open_for.bind(get_parent()), CONNECT_DEFERRED | CONNECT_ONE_SHOT)
+	var open: Callable = UmbraGlobeUI.open_for if _ask == UmbraQuests.GLOBE else UmbraCardUI.open_for
+	tree_exited.connect(open.bind(get_parent()), CONNECT_DEFERRED | CONNECT_ONE_SHOT)
 	close()
 
 
@@ -153,7 +173,7 @@ func _report() -> void:
 
 func _request(what: int) -> Dictionary:
 	var answer: Dictionary
-	if what in [UmbraQuests.LOSS, UmbraQuests.MOON, UmbraQuests.SPEED, UmbraQuests.SHADE]:
+	if what in [UmbraQuests.LOSS, UmbraQuests.MOON, UmbraQuests.SPEED, UmbraQuests.SHADE, UmbraQuests.MINUTES]:
 		answer = await FarmCommands.request(&"umbra_answer", [what, _wheels.answer(), 0])
 		_wheels.retry()  # The next digit begins a new number.
 	else:
@@ -162,7 +182,7 @@ func _request(what: int) -> Dictionary:
 	# The changing prompt and the paid hint already have their own lines.
 	if what == UmbraQuests.HESTER and said.begins_with(UmbraQuests.words("hello")):
 		said = UmbraQuests.words("hello") + " " + UmbraQuests.words("safety")
-	elif answer.get("ok", false) and what in [UmbraQuests.HESTER, UmbraQuests.BOARD, UmbraQuests.MOON]:
+	elif answer.get("ok", false) and what in [UmbraQuests.HESTER, UmbraQuests.BOARD, UmbraQuests.MOON, UmbraQuests.MINUTES]:
 		said = ""
 	elif UmbraQuests.waiting(GameState.umbra_state) and said.begins_with(UmbraQuests.last_hint(GameState.umbra_state)):
 		said = ""

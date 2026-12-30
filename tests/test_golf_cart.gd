@@ -159,7 +159,9 @@ func test_work_from_seat() -> String:
 		return net._end_with("Tilting a dew tray from the seat.")
 	if w.session.commands.execute(PAL, &"pollen_start", [0, GameClock.get_day_index(), 3]).get("reason") != GolfCart.OUT:
 		return net._end_with("Caught pollen from the seat.")
-	if CoopWalkers.ON_FOOT.size() != 394:
+	if w.session.commands.execute(PAL, &"umbra_staff", [-18.9, 18.9, 0]).get("reason") != GolfCart.OUT:
+		return net._end_with("Raising the staff from the seat.")
+	if CoopWalkers.ON_FOOT.size() != 395:
 		return net._end_with("Review new actions for the driver's seat.")
 	for action: StringName in CoopWalkers.ON_FOOT:
 		if action not in FarmCommands.ACTIONS:

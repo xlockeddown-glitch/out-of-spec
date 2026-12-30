@@ -5,7 +5,8 @@ const PONCHO := "bring_a_poncho"
 const BLINK := "blink"
 const LINE := "stand_in_a_line"
 const EDGE := "the_shadows_edge"
-enum { HESTER, DESMOND, FIRST_MEMBER, BOARD = 11, MARKS, WATCH, LOSS, MOON, SPEED, SHADE, FLAG }
+const WIDEST := "the_wrong_side_of_the_moon"
+enum { HESTER, DESMOND, FIRST_MEMBER, BOARD = 11, MARKS, WATCH, LOSS, MOON, SPEED, SHADE, FLAG, GLOBE, STAFF, MINUTES }
 # Until blinked, seen's four validated bits are free. The high bit means loss accepted,
 # the low three keep the last paid hint even when a friend edits the marks.
 const WIDTH := 8
@@ -41,6 +42,8 @@ static func last_hint(state: Dictionary) -> String:
 		return UmbraCase.hint(LINE_HINTS[state.seen]) if state.seen >= 0 and state.seen < LINE_HINTS.size() else ""
 	if state.stage == "timed":
 		return UmbraEdge.last_hint(state)
+	if state.stage == "centered" and state.angles.size() == UmbraWidest.READS:
+		return UmbraCase.hint(UmbraWidest.HINTS[state.seen]) if state.seen < UmbraWidest.HINTS.size() else ""
 	if state.stage not in ["camped", "viewed"]:
 		return ""
 	var index: int = int(state.seen) & (WIDTH - 1)
@@ -53,6 +56,8 @@ static func _wait(state: Dictionary) -> String:
 		return line("wait").format({"n": SP811.integer(maxi(1, left))})
 	if state.stage == "timed":
 		return UmbraEdge.line("wait").format({"n": SP811.integer(maxi(1, left))})
+	if state.stage == "centered":
+		return UmbraWidest.line("wait").format({"n": SP811.integer(maxi(1, left))})
 	var key := "marks" if state.stage == "camped" else ("moon" if int(state.seen) & WIDTH else "loss")
 	return words("wait/" + key).format({"n": SP811.integer(maxi(1, left))})
 
@@ -69,6 +74,10 @@ static func question(farm: Node) -> int:
 		return SHADE if farm.umbra_state.line_seconds > 0.0 else SPEED
 	if farm.umbra_stage == "timed" and farm._quest_open(EDGE):
 		return FLAG
+	if farm.umbra_stage == "centered" and farm._quest_open(WIDEST) and QuestEngine.is_done(farm, "shuttle_exam") and QuestEngine.is_done(farm, EDGE):
+		if farm.umbra_side == "measured":
+			return MINUTES
+		return STAFF if farm.umbra_state.near_side else GLOBE
 	if farm.umbra_stage == "viewed" and farm._quest_open(BLINK):
 		return MOON if int(farm.umbra_state.seen) & WIDTH else LOSS
 	return MARKS if farm.umbra_stage == "camped" and farm._quest_open(PONCHO) else -1
@@ -85,7 +94,13 @@ static func say(farm: Node, what: int) -> String:
 	if what >= FIRST_MEMBER:
 		return words("members/%d" % (what - FIRST_MEMBER))
 	var ask: int = question(farm)
+	if state.stage == "sided":
+		return UmbraWidest.line("desmond" if what == DESMOND else "seats")
 	var pause: bool = ask >= 0 and waiting(state)
+	if ask in [GLOBE, STAFF, MINUTES]:
+		if what == DESMOND:
+			return UmbraWidest.line("desmond")
+		return _wait(state) if pause else UmbraWidest.say(state)
 	if what == DESMOND:
 		if ask in [SPEED, SHADE]:
 			return line("desmond_wait" if pause else "crossing")
@@ -188,6 +203,8 @@ static func visit(farm: Node, who: String, what: int) -> Dictionary:
 static func answer(farm: Node, who: String, what: int, value: float, second: int) -> Dictionary:
 	if what == FLAG:
 		return UmbraEdge.set_flag(farm, who, value, second)
+	if what in [GLOBE, MINUTES]:
+		return UmbraWidest.tell(farm, who, what, value, second)
 	if what not in [LOSS, MOON, SPEED, SHADE] or not is_finite(value) or second != 0:
 		return _reply(false, words("unknown"))
 	var why: String = _problem(farm, who, what)
