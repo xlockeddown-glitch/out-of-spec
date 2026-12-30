@@ -5,7 +5,7 @@ extends RefCounted
 const ID := BuiltWheels.MINE_CART
 
 const MODEL := "res://assets/voxels_cute/mine_cart.glb"
-const ICON: Texture2D = preload("res://assets/ui/toolbar/atv.png")
+const ICON: Texture2D = preload("res://assets/ui/toolbar/mine cart.png")
 const MODEL_SCALE: float = 0.1
 const WHEEL_RADIUS_M: float = 0.125
 const SEAT_HEIGHT_M: float = 0.4
