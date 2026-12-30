@@ -104,7 +104,7 @@ func _worn() -> GameStateScript:
 	gs.umbra_state = UmbraCase.with_press(UmbraCase.clean(), 7, 1, false, 2.0, "guest_2")
 	gs.umbra_state.stage = "blinked"
 	gs.umbra_state.line_seconds = 21.25
-	gs.umbra_state.merge({"bar_passes": [7], "bars": [14.5, 21.0]}, true)
+	gs.umbra_state.merge({"bar_passes": [7], "bars": [14.5, 21.0], "flag": 0.5, "flag_pass": 3, "flag_at": 4.5}, true)
 	return gs
 
 
@@ -271,7 +271,7 @@ func test_guest_has_the_hosts_farm_after_join_and_update() -> String:
 		if problem == "" and not guest.river_secret.is_empty():
 			problem = "The guest must never get the river secret (after joining)."
 		FarmCommands.guest = false
-		if guest.umbra_state.now_owner[1] != "guest_2" or not is_equal_approx(guest.umbra_state.line_seconds, 21.25) or guest.umbra_state.bars != [14.5, 21.0]:
+		if guest.umbra_state.now_owner[1] != "guest_2" or not is_equal_approx(guest.umbra_state.line_seconds, 21.25) or guest.umbra_state.bars != [14.5, 21.0] or guest.umbra_state.flag_at != 4.5:
 			problem += "Lost a stopwatch owner, a measured bar or camp time on join."
 		host.umbra_state.now_owner[1] = ""
 		host.umbra_state.line_seconds = 22.5

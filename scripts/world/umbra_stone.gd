@@ -40,7 +40,7 @@ static func word(post: int, key: String) -> String:
 
 static func km(post: int) -> int:
 	if post == UmbraSky.FLAG:
-		return roundi(absf(float(GameState.umbra_state.flag)))
+		return roundi(absf(UmbraEdge.flag_middle())) if UmbraEdge.is_set(GameState) else 0
 	var posts: Array = DataManager.get_value(UmbraCase.TABLE, "meters/posts", [])
 	return roundi(Vector2(posts[post]["east_km"], posts[post]["north_km"]).length())
 

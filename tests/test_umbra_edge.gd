@@ -5,6 +5,8 @@ extends RefCounted
 const Offers := preload("res://tests/test_load_offers.gd")
 const Coop := preload("res://tests/test_umbra_coop.gd")
 const Scenes := preload("res://tests/test_umbra_stone_scene.gd")
+const CommandsScript := preload("res://scripts/autoload/FarmCommands.gd")
+const PhoneTest := preload("res://tests/test_phone_pages.gd")
 const Q := preload("res://scripts/quest/umbra_quests.gd")
 const BOTH: int = 1 << UmbraSky.NORTH | 1 << UmbraSky.SOUTH
 ## The first window of each pass number from day 14 on.
@@ -52,9 +54,14 @@ func _desk(body: Callable) -> String:
 		return body.call(farm, w))
 
 
-## In the flag's area, on the host's own list.
-func _at_flag(w: Node, who: String) -> void:
-	w.in_area[who] = {"area": UmbraStone.id_of(UmbraSky.FLAG), "pose": _coop._stones._pose(UmbraStone.id_of(UmbraSky.FLAG), UmbraStone.LAND).slice(0, 5)}
+## Goes into the flag's area now, by the host's own books.
+func _at_flag(w: Node, who: String, post: int = UmbraSky.FLAG, cell: Vector2i = UmbraStone.LAND) -> void:
+	w.enter_area(who, UmbraStone.id_of(post), _coop._stones._pose(UmbraStone.id_of(post), cell).slice(0, 5))
+
+
+## Past every report of the ring the flag was set for.
+func _miss(farm: Node) -> void:
+	GameClock.elapsed_days = UmbraMeters._middle(UmbraEdge.next_window(farm.umbra_state.flag_pass, farm.umbra_state.flag_at)) + 0.05
 
 
 # --- Two passes, a line, a flag -----------------------------------------------------------
@@ -182,36 +189,106 @@ func test_a_missed_pass_comes_again_after_eleven_days() -> String:
 		return _meters._saves(farm))
 
 
-func test_another_number_at_once_after_a_miss_and_without_strips() -> String:
+func test_a_flag_moves_only_after_its_pass_was_missed() -> String:
 	return _desk(func(farm: Node, w: Node) -> String:
+		var who: String = farm.local_player_id
 		_strips(farm, [31, 33])
 		_tell(farm, 0.5, 3)
-		# At once, from the same two passes.
-		var target: int = UmbraEdge.target(farm.umbra_state, _rows(farm))
-		if target != 4 or not _tell(farm, 5.0, 4).ok or farm.umbra_state.flag_pass != 4 or farm.umbra_state.flag != 5.0:
-			return "The flag did not move to pass 4 but %d." % target
+		var middle: float = UmbraMeters._middle(35)
+		var before: Dictionary = farm.umbra_state.duplicate(true)
+		for days: float in [GameClock.elapsed_days, middle, middle + 16.0 / 720.0]:
+			GameClock.elapsed_days = days
+			for args: Array in [[5.0, 4], [15.0, 4], [0.5, 3]]:
+				var got: Dictionary = _tell(farm, args[0], args[1])
+				if got.ok or got.said != UmbraEdge.ride(before, days) or farm.umbra_state != before:
+					return "Day %s, %s: a flag was replaced or it cost something: %s" % [days, args, got]
+		_miss(farm)
+		if _tell(farm, 0.5, 3).ok or farm.umbra_state != before:
+			return "The same pass again."
+		_at_flag(w, "player_2")
+		var got: Dictionary = _tell(farm, 5.0, 4)
+		if got.ok or got.said != UmbraEdge.line("occupied") or farm.umbra_state != before:
+			return "The flag was pulled from under a friend: %s" % got
+		w.leave_area("player_2")
 		# A slip with a flag up leaves the flag, and whose it is.
-		var by: Array = farm.umbra_state.by.duplicate()
-		target = UmbraEdge.target(farm.umbra_state, _rows(farm))
-		if target != 3 or _tell(farm, 15.0, target).ok or farm.umbra_state.flag_pass != 4 or farm.umbra_state.by != by or not UmbraStone.goes_to(farm, UmbraSky.FLAG):
+		if UmbraEdge.target(farm.umbra_state, _rows(farm)) != 4 or _tell(farm, 15.0, 4).ok or farm.umbra_state.flag_pass != 3 or farm.umbra_state.by != before.by or farm.umbra_state.flag_at != before.flag_at:
 			return "A slip took the flag down."
 		GameClock.elapsed_days = farm.umbra_state.wait_until
-		# The strips roll out one by one; the measured bars stay, and there's always a pass to ask for.
-		for k: int in [44, 46, 55, 57, 59, 68, 70, 79, 81, 83]:
-			farm.umbra_state = UmbraCase.with_strip(UmbraEdge.noted(farm.umbra_state, farm.world_seed, GameClock.elapsed_days), k, 3 if k < 60 else BOTH)
+		if not _tell(farm, 5.0, 4).ok or farm.umbra_state.flag_pass != 4 or farm.umbra_state.flag_at != GameClock.elapsed_days or UmbraEdge.missed(farm.umbra_state, GameClock.elapsed_days):
+			return "The flag did not move to pass 4."
+		_at_flag(w, who)
+		GameClock.elapsed_days = UmbraMeters._middle(UmbraEdge.next_window(4, GameClock.elapsed_days))
+		return _meters._saves(farm) if farm.umbra_do(Q.FLAG).ok and farm.umbra_stage == "centered" else "No ring for the moved flag.")
+
+
+## The meters stay out and write by themselves. Nobody notes anything but the game.
+func test_the_strips_roll_over_while_the_meters_stand() -> String:
+	return _desk(func(farm: Node, w: Node) -> String:
+		var who: String = farm.local_player_id
+		GameClock.elapsed_days = UmbraMeters._middle(31) - 0.1
+		for post: int in [UmbraSky.NORTH, UmbraSky.SOUTH]:
+			_at_flag(w, who, post, UmbraStone.SHELF)
+			if not farm.umbra_set(post, true).ok:
+				return "No meter out at %d." % post
+		w.leave_area(who)
+		_meters._stand(w, who, Q.spot(Q.HESTER))
+		GameClock.elapsed_days = UmbraMeters._middle(33) + 0.1
+		if _numbers(farm) != [2, 1] or not _tell(farm, 0.5, 3).ok:
+			return "No flag from the meters: %s." % [_numbers(farm)]
+		for k: int in [35, 44, 46, 55, 57, 59, 68, 70, 79, 81, 83]:
 			GameClock.elapsed_days = UmbraMeters._middle(k) + 0.1
-			var rows: Array[Dictionary] = _rows(farm)
-			target = UmbraEdge.target(farm.umbra_state, rows)
-			if rows.size() < 2 or target == 0 or target in _numbers(farm) or target == farm.umbra_state.flag_pass:
-				return "After window %d: %s, asked for %d." % [k, _numbers(farm), target]
+			var asked: int = UmbraEdge.target(farm.umbra_state, _rows(farm))
+			if _rows(farm).size() < 2 or asked in _numbers(farm) + [0, 3] or k not in UmbraMeters.kept(farm.umbra_state, GameClock.elapsed_days).strips:
+				return "After window %d: %s, asked for %d." % [k, _numbers(farm), asked]
 			var saved: String = _meters._saves(farm)
 			if saved != "":
 				return saved
-		if not _tell(farm, UmbraSky.middle_km(target), target).ok:
-			return "The new flag for pass %d." % target
-		GameClock.elapsed_days = UmbraMeters._middle(UmbraEdge.next_window(target, GameClock.elapsed_days))
-		_at_flag(w, farm.local_player_id)
-		return "" if farm.umbra_do(Q.FLAG).ok and farm.umbra_stage == "centered" else "No ring for the new flag.")
+		# Taken in, the bars stay.
+		var rows: Array[Dictionary] = _rows(farm)
+		for post: int in [UmbraSky.NORTH, UmbraSky.SOUTH]:
+			_at_flag(w, who, post, UmbraStone.SHELF)
+			if not farm.umbra_set(post, false).ok:
+				return "No meter in at %d." % post
+		w.leave_area(who)
+		_meters._stand(w, who, Q.spot(Q.HESTER))
+		GameClock.elapsed_days += 30.0
+		var target: int = UmbraEdge.target(farm.umbra_state, _rows(farm))
+		if _rows(farm) != rows or not _tell(farm, UmbraSky.middle_km(target), target).ok:
+			return "The bars went with the meters: %s, %s." % [rows, _rows(farm)]
+		return _meters._saves(farm))
+
+
+func test_who_comes_after_the_ring_saw_nothing() -> String:
+	return _desk(func(farm: Node, w: Node) -> String:
+		var who: String = farm.local_player_id
+		_strips(farm, [31, 33])
+		_tell(farm, 0.5, 3)
+		var before: Dictionary = farm.umbra_state.duplicate(true)
+		# The ring ends 4 s past the middle, and clocks may be 7.5 s apart.
+		for row: Array in [[11.6, 12.0, false], [14.0, 16.0, false], [11.4, 12.0, true]]:
+			farm.umbra_state = before.duplicate(true)
+			GameClock.elapsed_days = UmbraMeters._middle(35) + row[0] / 720.0
+			_at_flag(w, who)
+			GameClock.elapsed_days = UmbraMeters._middle(35) + row[1] / 720.0
+			var got: Dictionary = farm.umbra_do(Q.FLAG)
+			if got.ok != row[2] or (not got.ok and (got.said != UmbraEdge.line("no_ring") or farm.umbra_state != before)):
+				return "In at %s s, told at %s s: %s" % [row[0], row[1], got]
+			w.leave_area(who)
+		return "")
+
+
+## A rough estimate still sends everybody to where the flag really stands.
+func test_the_way_told_is_to_the_flag_itself() -> String:
+	var held: Dictionary = GameState.umbra_state
+	var why: String = _desk(func(farm: Node, _w: Node) -> String:
+		_strips(farm, [31, 33])
+		var got: Dictionary = _tell(farm, -2.5, 3)
+		GameState.umbra_state = farm.umbra_state
+		if not got.ok or not UmbraEdge.side(0.5) in got.said or UmbraEdge.side(-2.5) in got.said or not UmbraEdge.side(0.5) in UmbraEdge.say(farm):
+			return "Sent the wrong way: %s" % got
+		return "" if UmbraStone.km(UmbraSky.FLAG) == 1 else "The rover says %d km." % UmbraStone.km(UmbraSky.FLAG))
+	GameState.umbra_state = held
+	return why
 
 
 # --- Friends ----------------------------------------------------------------------------------
@@ -271,8 +348,16 @@ func _friends(farm: Node, north: Node, skew: int) -> String:
 		return "The late friend's ring didn't count."
 	if north.commands.state.umbra_stage != "centered" or not UmbraEdge.has_calendar(late.commands.state) or farm.umbra_state.by != [who, farm.local_player_id]:
 		return "The calendar didn't reach everybody."
-	farm._walkers().leave_area(late.commands.state.local_player_id)
-	return ""
+	return _guest_home(farm, late)
+
+
+## A guest's own way back: from the rover at the flag to beside it on the farm.
+func _guest_home(farm: Node, guest: Node) -> String:
+	var who: String = guest.commands.state.local_player_id
+	var w: Node = farm._walkers()
+	w.area_walked(who, _coop._stones._pose(UmbraStone.id_of(UmbraSky.FLAG), UmbraStone.ROVER), Time.get_ticks_msec() + 10000)
+	w.leave_area(who)
+	return "" if w.is_out_on_farm(who) and ClaimCase.foot_of(farm, who).distance_to(UmbraStone.stand_spot()) < 0.1 else "The guest did not land beside the rover."
 
 
 func test_two_stones_a_leaver_a_late_friend_and_three_clocks() -> String:
@@ -281,6 +366,104 @@ func test_two_stones_a_leaver_a_late_friend_and_three_clocks() -> String:
 		if why != "":
 			return "At %d min: %s" % [skew, why]
 	return ""
+
+
+## A flag set by the host for pass 3, from passes 1 and 2.
+func _net_flag(farm: Node) -> bool:
+	_edge(farm)
+	_strips(farm, [31, 33])
+	_net._walk(farm.local_player_id, Q.spot(Q.HESTER))
+	return _tell(farm, 0.5, 3).ok
+
+
+func test_a_lost_answer_holds_nothing_up_and_pays_once() -> String:
+	return _net._play(func(farm: Node, guest: Node) -> String:
+		if not _net_flag(farm) or not _coop._ride(farm, guest, UmbraSky.FLAG):
+			return "No ride to the flag."
+		GameClock.elapsed_days = UmbraMeters._middle(35) + 5.0 / 720.0
+		_net._days[guest] = GameClock.elapsed_days
+		farm.update_quests()
+		var xp: int = farm.lab_xp
+		var timeout: int = guest.answer_timeout_ms
+		guest.answer_timeout_ms = -1
+		var got: Array = _net._request(guest, &"umbra_do", [Q.FLAG])
+		OS.delay_msec(2)
+		FarmCommands.guest = true
+		guest.poll()  # The host is silent, and the wait ends by itself.
+		FarmCommands.guest = false
+		if got.is_empty() or got[0].ok or got[0].reason != CommandsScript.MAYBE_DONE_TEXT or guest.commands._waiting:
+			return "Still waiting for a lost answer: %s" % [got]
+		guest.answer_timeout_ms = timeout
+		for i: int in 3:
+			var again: Variant = _net._ask(guest, &"umbra_do", [Q.FLAG])
+			if not again is Dictionary or not again.ok:
+				return "Try %d: %s" % [i + 1, again]
+			farm.update_quests()
+		return "" if farm.umbra_stage == "centered" and farm.lab_xp == xp + 90 else "Paid %d." % (farm.lab_xp - xp))
+
+
+func test_the_flag_waits_for_friends_but_not_for_leavers() -> String:
+	return _net._play(func(farm: Node, guest: Node) -> String:
+		var late: Node = _coop._join()
+		if late == null or not _net_flag(farm):
+			return "No flag."
+		_miss(farm)
+		var before: Dictionary = farm.umbra_state.duplicate(true)
+		var stays := func(what: String) -> String:
+			var got: Dictionary = _tell(farm, 5.0, 4)
+			return "" if got.said == UmbraEdge.line("occupied") and farm.umbra_state == before else "%s: %s" % [what, got]
+		if not _coop._ride(farm, guest, UmbraSky.FLAG):
+			return "No ride."
+		var why: String = stays.call("At the flag")
+		if why == "":
+			why = _guest_home(farm, guest)
+		if why == "" and farm._walkers().is_bound_for(UmbraStone.id_of(UmbraSky.FLAG)):
+			why = "Home, and still in the way."
+		if why != "":
+			return why
+		# One leaves in the middle of a ride.
+		if not _net._ask(guest, &"umbra_ride", [UmbraSky.FLAG]).ok:
+			return "No second ride."
+		why = stays.call("On the way")
+		if why != "":
+			return why
+		guest.leave()
+		if not _net._both(func() -> bool: return _net._host_end.players.size() == 2):
+			return "The rider never left."
+		_net._stopped.clear()
+		CoopSession.players.assign(_net._host_end.players)
+		# The other leaves from the desk. What they drew on their card was theirs alone.
+		_net._walk(late.commands.state.local_player_id, Q.spot(Q.HESTER))
+		if not _coop._shared(farm, [late]):
+			return "The late friend has another book."
+		late.leave()
+		if not _net._both(func() -> bool: return _net._host_end.players.size() == 1):
+			return "The other never left."
+		_net._stopped.clear()
+		CoopSession.players.assign(_net._host_end.players)
+		if farm.umbra_state != before:
+			return "Leaving changed the book."
+		var got: Dictionary = _tell(farm, 5.0, 4)
+		return "" if got.ok and farm.umbra_state.flag_pass == 4 else "Left behind, the host can't go on: %s" % got)
+
+
+func test_a_guest_drops_a_card_half_drawn() -> String:
+	return await _pages._play(true, "timed", Q.spot(Q.HESTER), func() -> String:
+		var host: Node = _pages._host
+		for farm: Node in [host, GameState]:
+			_edge(farm)
+		_pages._book("timed", {"strips": [7, 9], "strip_posts": [BOTH, BOTH]})
+		var before: Dictionary = host.umbra_state.duplicate(true)
+		if not UmbraCardUI.open_for(_pages._root()):
+			return "No card."
+		await _pages._world._frames(4)
+		var page := _pages._world._tree().get_first_node_in_group(UmbraPage.GROUP) as UmbraCardUI
+		_push(page, "key", "small_south")
+		if page._slides.is_empty():
+			return "Nothing drawn."
+		page.free()
+		await _pages._world._frames(2)
+		return "" if host.umbra_state == before and GameState.umbra_state == before else "A half-drawn card changed the book.")
 
 
 # --- The Shadow Card --------------------------------------------------------------------------
@@ -324,13 +507,44 @@ func _card_page() -> String:
 		await _pages._world._frames(4)
 		if GameState.umbra_state.flag_pass != 3 or GameState.umbra_state.flag != 0.5:
 			return "%s: no flag: %s" % [how, page._message.text]
-		if not is_instance_valid(page) or not "day" in page._message.text:
-			return "%s: the page doesn't say when to be there: %s" % [how, page._message.text if is_instance_valid(page) else "closed"]
-		why = _pages._fits(page)
+		if not is_instance_valid(page):
+			return "%s: the page closed." % how
+		why = _standing(page, 3)
 		if why != "":
 			return "%s, set: %s" % [how, why]
+		# Its pass goes by. Only now may it move, and by a choice of its own.
+		_miss(GameState)
+		page._refresh()
+		await _pages._world._frames(2)
+		why = _pages._fits(page)
+		if why != "" or not page._buttons.plant.visible or page._buttons.plant.disabled or not "4" in page._buttons.plant.text:
+			return "%s, missed: %s, '%s'." % [how, why, page._buttons.plant.text]
+		_push(page, how, "plant")
+		await _pages._world._frames(2)
+		if GameState.umbra_state.flag_pass != 3 or page._target != 4 or page._flag != 0.0:
+			return "%s: the choice alone moved the flag." % how
+		_push(page, how, "tab_4")
+		for i: int in 10:
+			_push(page, how, "small_north")
+		_push(page, how, "plant")
+		await _pages._world._frames(4)
+		why = _standing(page, 4)
+		if why != "" or GameState.umbra_state.flag != 5.0:
+			return "%s, moved: %s %s" % [how, why, page._message.text]
 		page.free()
 	return ""
+
+
+## The card shows the flag on its own pass, says when to ride, and has nothing live that changes it.
+func _standing(page: UmbraCardUI, number: int) -> String:
+	if GameState.umbra_state.flag_pass != number or page._tab != UmbraCardUI.FLAG_TAB or page._target != number or page._flag != UmbraSky.middle_km(number):
+		return "Pass %d at %s, not the flag." % [page._target, page._flag]
+	if page._buttons.plant.visible or UmbraCardUI.STEPS.keys().any(func(key: String) -> bool: return not page._buttons[key].disabled):
+		return "The flag can be changed by accident."
+	for word: String in [UmbraEdge.when(UmbraEdge.next_window(number, GameClock.elapsed_days)).day, "Take our rover", UmbraEdge.side(UmbraSky.middle_km(number))]:
+		if not word in page._said.text.replace("\u00a0", " "):
+			return "No '%s' in '%s'." % [word, page._said.text]
+	return _pages._fits(page)
 
 
 func _push(page: UmbraCardUI, how: String, key: String) -> void:
@@ -358,7 +572,8 @@ func test_a_patch_at_the_measured_middle_cuts_the_measured_bars() -> String:
 
 func test_the_eleven_the_ring_and_the_way_back() -> String:
 	var seen: Array[int] = [0]
-	var why: String = await Scenes.new()._at_each(func(scene: WalkAreaScene, place: UmbraStonePlace, post: int) -> String:
+	var scenes := Scenes.new()
+	var why: String = await scenes._at_each(func(scene: WalkAreaScene, place: UmbraStonePlace, post: int) -> String:
 		if post != UmbraSky.FLAG:
 			return ""
 		seen[0] += 1
@@ -382,8 +597,8 @@ func test_the_eleven_the_ring_and_the_way_back() -> String:
 			return "Nobody claps, then everybody, then Hester: %s." % [steps]
 		if GameState.umbra_stage != "centered" or not UmbraEdge.line("lovely") in flag._bubble.text:
 			return "The ring didn't count: %s." % GameState.umbra_stage
-		# The rover home is there all the same.
-		return "" if scene.find_child("UmbraStonePlace", true, false) != null and UmbraStone.goes_to(GameState, UmbraSky.FLAG) else "The flag went away.", true)
+		ZoneDepth.arrive_at = Transform3D(Basis.IDENTITY, Vector3(40.0, 1.0, 30.0))
+		return await scenes._home(scene, post), true)
 	return why if why != "" or seen[0] == 1 else "The flag's place never opened."
 
 
@@ -432,11 +647,51 @@ func test_the_calendar_and_who_signed_it() -> String:
 		return "")
 
 
+func _phone_calendar(phone: RefCounted) -> String:
+	for round: int in 2:  # The phone is made anew with each farm scene.
+		_pages._book("timed")
+		GameClock.elapsed_days = 13.0
+		var hud: FieldPhoneHUD = phone._hud()
+		await _pages._world._frames(4)
+		var card := hud.find_child("CalendarCard", true, false) as Control
+		var list := hud.find_child("UmbraCalendar", true, false) as UmbraCalendar
+		var texts := func() -> Array: return list.get_children().map(func(one: Label) -> String: return one.text)
+		var why: String = ""
+		if card == null or list == null or card.visible:
+			why = "A calendar before the ring."
+		else:
+			var older: Dictionary = bytes_to_var(var_to_bytes(GameState.farm_to_dict()))
+			_pages._book("centered", {"flag": 0.5, "flag_pass": 3, "flag_at": 12.0, "by": [GameState.local_player_id]})
+			var first: Array = texts.call()
+			if not card.visible or first.size() != 8 or not UmbraCalendar.lines(GameState, 13.0)[0] in first:
+				why = "Unlocked, it shows %s." % [first]
+			GameClock.elapsed_days = UmbraMeters._middle(31) + 1.0
+			list._until = 0.0
+			await _pages._world._frames(3)
+			var next: Array = texts.call()
+			if why == "" and (next.size() != 8 or next == first or not UmbraCalendar.lines(GameState, GameClock.elapsed_days)[0] in next):
+				why = "A day later it shows %s." % [next]
+			var loaded: String = GameState.farm_from_dict(older)
+			if why == "" and (loaded != "" or card.visible or list.get_child_count() != 0):
+				why = "Another farm has this one's calendar: %s %s" % [loaded, texts.call()]
+		phone._free(hud)
+		if why != "":
+			return "Phone %d: %s" % [round + 1, why]
+	return ""
+
+
+func test_the_calendar_on_the_live_phone() -> String:
+	var phone := PhoneTest.new()
+	return await phone._own(func() -> String:
+		return await _pages._play(false, "timed", Q.spot(Q.HESTER), _phone_calendar.bind(phone)))
+
+
 func test_a_save_from_before_the_flag_loads() -> String:
 	return _desk(func(farm: Node, _w: Node) -> String:
 		var saved: Dictionary = bytes_to_var(var_to_bytes(farm.farm_to_dict()))
 		saved.umbra_state.erase("bar_passes")
 		saved.umbra_state.erase("bars")
+		saved.umbra_state.erase("flag_at")
 		var why: String = farm.farm_dict_problem(saved)
 		if why == "":
 			why = farm.farm_from_dict(saved)

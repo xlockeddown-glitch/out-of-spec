@@ -18,6 +18,7 @@ var _slides: Dictionary[int, float] = {}  # By window: the patch's middle, km no
 var _tab: int = FLAG_TAB  # A window, or the flag.
 var _flag: float = 0.0
 var _target: int = 0
+var _moving: bool = false  # This player chose to move a flag whose pass was missed.
 var _said: Label
 var _card: Control
 var _graph: Control
@@ -100,8 +101,18 @@ func _build(column: VBoxContainer) -> void:
 		_button(keys, key, words(key), _step.bind(STEPS[key]))
 	_button(column, "plant", "", _plant)
 	_read()
-	for row: Dictionary in _rows:
-		_tab = row.k  # The oldest first.
+	if not _stands():
+		_first_tab()
+
+
+## The oldest pass first.
+func _first_tab() -> void:
+	_tab = _rows.back().k if not _rows.is_empty() else FLAG_TAB
+
+
+## The card shows the flag where it stands, and nothing on it can be changed by the way.
+func _stands() -> bool:
+	return GameState.umbra_state.flag_pass > 0 and not _moving
 
 
 func _fit() -> void:
@@ -123,15 +134,20 @@ func _sheet(parent: Control, paint: Callable, drag: Callable) -> Control:
 
 func _read() -> void:
 	_rows = UmbraEdge.measured(GameState.umbra_state, GameState.world_seed, GameClock.elapsed_days)
+	_moving = _moving and UmbraEdge.missed(GameState.umbra_state, GameClock.elapsed_days)
 	_target = UmbraEdge.target(GameState.umbra_state, _rows)
+	if _stands():
+		_target = int(GameState.umbra_state.flag_pass)
+		_flag = UmbraSky.middle_km(_target)
 	if _tab != FLAG_TAB and _row_of(_tab).is_empty():
-		_tab = _rows.back().k if not _rows.is_empty() else FLAG_TAB
+		_first_tab()
 
 
 func _refresh() -> void:
 	_read()
 	var state: Dictionary = GameState.umbra_state
-	var ready: bool = not _pair().is_empty()
+	var stands: bool = _stands()
+	var ready: bool = stands or not _pair().is_empty()
 	if not ready and _tab == FLAG_TAB and not _rows.is_empty():
 		_tab = _rows.back().k
 	for i: int in UmbraCase.MAX_BARS:
@@ -146,10 +162,11 @@ func _refresh() -> void:
 	_off(flag_key, not ready)
 	var on_flag: bool = _tab == FLAG_TAB and ready
 	for key: String in STEPS:
-		_off(key, _rows.is_empty())
-	_buttons.plant.visible = _target > 0
-	_buttons.plant.text = PlayerText.glue(words("plant").format({"side": UmbraEdge.side(_flag)}))
-	_off("plant", not on_flag or UmbraQuests.waiting(state))
+		_off(key, _rows.is_empty() or (stands and on_flag))
+	var next: int = UmbraEdge.target(state, _rows) if UmbraEdge.missed(state, GameClock.elapsed_days) else 0
+	_buttons.plant.visible = next > 0 if stands else _target > 0
+	_buttons.plant.text = PlayerText.glue(words("move").format({"pass": SP811.integer(next)}) if stands else words("plant").format({"side": UmbraEdge.side(_flag)}))
+	_off("plant", not on_flag or (not stands and UmbraQuests.waiting(state)))
 	_said.text = PlayerText.glue(_guide(on_flag))
 	_card.queue_redraw()
 	_graph.queue_redraw()
@@ -161,7 +178,12 @@ func _caption(button: Button, said: String, chosen: bool) -> void:
 
 func _guide(on_flag: bool) -> String:
 	var state: Dictionary = GameState.umbra_state
-	var why: String = UmbraEdge.need(state, _rows)
+	var why: String = "" if _stands() else UmbraEdge.need(state, _rows)
+	if on_flag and _stands():
+		var now_days: float = GameClock.elapsed_days
+		if not UmbraEdge.missed(state, now_days):
+			return UmbraEdge.ride(state, now_days)
+		return words("missed").format(UmbraEdge._flag_words(state, now_days)) if UmbraEdge.target(state, _rows) > 0 else UmbraEdge.ride(state, now_days) + " " + UmbraEdge.line("another")
 	if UmbraQuests.waiting(state):
 		return UmbraEdge.last_hint(state) + " " + UmbraQuests._wait(state)
 	if on_flag:
@@ -198,7 +220,8 @@ func _show_tab(i: int) -> void:
 
 func _step(km: float) -> void:
 	if _tab == FLAG_TAB:
-		_set_flag(_flag + km)
+		if not _stands():
+			_set_flag(_flag + km)
 	else:
 		_slide(_slides.get(_tab, 0.0) + km)
 
@@ -216,9 +239,20 @@ func _set_flag(km: float) -> void:
 
 
 func _plant() -> void:
+	if _stands():
+		# A choice of its own: from here on the card draws the line for the next pass.
+		_moving = true
+		_flag = 0.0
+		_first_tab()
+		_message.text = ""
+		_hold_until = Time.get_ticks_msec() + HOLD_MS
+		_refresh()
+		return
 	_send(func() -> Dictionary:
 		var answer: Variant = await FarmCommands.request(&"umbra_answer", [UmbraQuests.FLAG, _flag, _target])
 		var said: String = answer.said if answer is Dictionary and answer.has("said") else WellUI.said_by(answer)
+		if answer is Dictionary and answer.get("ok", false):
+			return {"line": ""}  # The card itself now says where the flag stands, and when to be there.
 		# A paid hint and its wait already stand over the card.
 		var shown: bool = UmbraQuests.waiting(GameState.umbra_state) and said.begins_with(UmbraEdge.last_hint(GameState.umbra_state))
 		return {"line": "" if shown else said})
@@ -236,7 +270,7 @@ func _drag_patch(event: InputEvent) -> void:
 
 
 func _drag_flag(event: InputEvent) -> void:
-	if _held(event) and _tab == FLAG_TAB and not _pair().is_empty():
+	if _held(event) and _tab == FLAG_TAB and not _stands() and not _pair().is_empty():
 		_set_flag((_graph.size.y / 2.0 - event.position.y) / _graph_scale())
 
 
@@ -325,7 +359,7 @@ func _draw_graph() -> void:
 	for row: Dictionary in _rows:
 		if _matched(row):
 			_graph.draw_circle(spot.call(row.pass, row.middle), 9.0, ScopeTheme.CARD_OK, true, -1.0, true)
-	if not pair.is_empty():
+	if _stands() or not pair.is_empty():
 		# The flag's foot is the place it stands for.
 		var at: Vector2 = spot.call(_target, _flag)
 		_graph.draw_circle(at, 5.0, ScopeTheme.CARD_INK, true, -1.0, true)

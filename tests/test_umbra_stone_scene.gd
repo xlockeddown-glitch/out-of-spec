@@ -226,27 +226,33 @@ func test_a_night_at_the_stone_and_the_way_back() -> String:
 			await _frames(2)
 			if not CoopWalkers.is_in_area(who, room) or not _swaps.is_empty() or scene._leaving:
 				return "Moved at %s: %s." % [hour, _swaps]
-		scene.walker.position = scene.area.cell_to_world(UmbraStone.LAND)
-		CoopWalkers.area_moved(room, scene.walker.position, 0.0, 0.0)
-		scene.use_nearest()
-		scene.use_nearest()
-		if _swaps != [SceneSwitcher.FARM_SCENE]:
-			return "The way back swapped to %s." % [_swaps]
-		scene.free()
-		await _frames(1)
-		var farm: Node = (load(SceneSwitcher.FARM_SCENE) as PackedScene).instantiate()
-		_tree().root.add_child(farm)
-		await _frames()
-		var why: String = ""
-		if not CoopWalkers.is_out_on_farm(who) or CoopWalkers.is_in_area(who):
-			why = "The host doesn't believe they are out on the farm."
-		elif ClaimCase.foot_of(GameState, who).distance_to(UmbraStone.stand_spot()) > 0.3:
-			why = "They stand at %s." % ClaimCase.foot_of(GameState, who)
-		elif not GameState.umbra_ride(post).ok:
-			why = "They can't ride out again."
-		farm.get_parent().remove_child(farm)
-		farm.free()
-		return why)
+		return await _home(scene, post))
+
+
+## The rover takes the host home from `scene`: beside it on the farm, and free to ride out again.
+func _home(scene: WalkAreaScene, post: int) -> String:
+	var who: String = GameState.local_player_id
+	scene.walker.position = scene.area.cell_to_world(UmbraStone.LAND)
+	CoopWalkers.area_moved(UmbraStone.id_of(post), scene.walker.position, 0.0, 0.0)
+	scene.use_nearest()
+	scene.use_nearest()
+	if _swaps != [SceneSwitcher.FARM_SCENE]:
+		return "The way back swapped to %s." % [_swaps]
+	scene.free()
+	await _frames(1)
+	var farm: Node = (load(SceneSwitcher.FARM_SCENE) as PackedScene).instantiate()
+	_tree().root.add_child(farm)
+	await _frames()
+	var why: String = ""
+	if not CoopWalkers.is_out_on_farm(who) or CoopWalkers.is_in_area(who):
+		why = "The host doesn't believe they are out on the farm."
+	elif ClaimCase.foot_of(GameState, who).distance_to(UmbraStone.stand_spot()) > 0.3:
+		why = "They stand at %s." % ClaimCase.foot_of(GameState, who)
+	elif not GameState.umbra_ride(post).ok:
+		why = "They can't ride out again."
+	farm.get_parent().remove_child(farm)
+	farm.free()
+	return why
 
 
 func test_now_at_the_card_only() -> String:

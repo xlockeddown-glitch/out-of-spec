@@ -105,6 +105,14 @@ static func flag_middle() -> float:
 	return UmbraSky.middle_km(pass_number) if pass_number > 0 else INF
 
 
+## The flag's pass has gone by since it was set, and nobody can report its ring any more.
+static func missed(state: Dictionary, days: float) -> bool:
+	if state.flag_pass == 0:
+		return false
+	var k: int = next_window(int(state.flag_pass), state.flag_at)
+	return k >= 0 and days > UmbraMeters._middle(k) + _skew() + UmbraMeters._days(num("ring_s") + num("retry_for_s"))
+
+
 ## "4.5 km north", "3 km south".
 static func side(km: float) -> String:
 	return line("north" if km >= 0.0 else "south").format({"km": SP811.number(absf(km), 1)})
@@ -127,8 +135,13 @@ static func when(k: int) -> Dictionary:
 
 static func _flag_words(state: Dictionary, days: float) -> Dictionary:
 	var words: Dictionary = when(next_window(int(state.flag_pass), days))
-	words.merge({"pass": SP811.integer(int(state.flag_pass)), "side": side(float(state.flag))})
+	words.merge({"pass": SP811.integer(int(state.flag_pass)), "side": side(UmbraSky.middle_km(int(state.flag_pass)))})
 	return words
+
+
+## What is said wherever a flag stands: where, when, and to take the rover.
+static func ride(state: Dictionary, days: float) -> String:
+	return line("ride").format(_flag_words(state, days))
 
 
 ## Why the card can't be drawn on yet, or "".
@@ -146,7 +159,7 @@ static func say(farm: Node) -> String:
 	if state.stage != "timed":
 		return line("after")
 	if state.flag_pass > 0:
-		return line("ride").format(_flag_words(state, GameClock.elapsed_days))
+		return ride(state, GameClock.elapsed_days)
 	var why: String = need(state, measured(state, farm.world_seed, GameClock.elapsed_days))
 	return line("ready") if why == "" else why
 
@@ -164,6 +177,11 @@ static func set_flag(farm: Node, who: String, km: float, pass_number: int) -> Di
 	if UmbraQuests.question(farm) != UmbraQuests.FLAG:
 		return UmbraQuests._reply(false, UmbraQuests.words("told" if UmbraMeters.stage_index(farm.umbra_state) > UmbraCase.ORDER.find("timed") else "closed"))
 	var now: float = GameClock.elapsed_days
+	# A flag stands until its pass was missed, and then too while somebody is out at it.
+	if is_set(farm) and not missed(farm.umbra_state, now):
+		return UmbraQuests._reply(false, ride(farm.umbra_state, now))
+	if is_set(farm) and farm._walkers().is_bound_for(UmbraStone.id_of(UmbraSky.FLAG)):
+		return UmbraQuests._reply(false, line("occupied"))
 	var rows: Array[Dictionary] = measured(farm.umbra_state, farm.world_seed, now)
 	var asked: int = target(farm.umbra_state, rows)
 	if asked == 0:
@@ -188,6 +206,7 @@ static func set_flag(farm: Node, who: String, km: float, pass_number: int) -> Di
 	state.wait_until = 0.0
 	state.flag = km
 	state.flag_pass = pass_number
+	state.flag_at = maxf(now, 0.0)
 	state.by = [who]
 	for player: String in farm.players_present():
 		var foot: Vector2 = ClaimCase.foot_of(farm, player)
@@ -198,17 +217,22 @@ static func set_flag(farm: Node, who: String, km: float, pass_number: int) -> Di
 
 # --- The ring -----------------------------------------------------------------------------
 
+## How far a guest's clock may be off the host's, in days.
+static func _skew() -> float:
+	return UmbraCase.num("line_test/skew_minutes") / 1440.0 + UmbraCase.TIME_SLACK
+
+
 ## The window whose ring a player at the flag may have just seen whole, by a clock up to the clock
 ## allowance off the host's, or -1.
 static func ring_window(state: Dictionary, days: float) -> int:
 	var k: int = UmbraMeters._nearest(days)
 	var off: float = days - UmbraMeters._middle(k)
-	var skew: float = UmbraCase.num("line_test/skew_minutes") / 1440.0 + UmbraCase.TIME_SLACK
+	var skew: float = _skew()
 	var late: float = UmbraMeters._days(num("ring_s") + num("retry_for_s"))
 	return k if state.flag_pass > 0 and UmbraSky.pass_of(k) == state.flag_pass and off >= -skew and off <= skew + late else -1
 
 
-## A player at the flag saw the ring whole. The host looks at its own clock and at where they are.
+## A player at the flag saw the ring whole. The host looks at its own clock, where they are, and since when.
 static func see_ring(farm: Node, who: String) -> Dictionary:
 	var why: String = UmbraMeters._guard(farm, who)
 	if why != "":
@@ -219,7 +243,9 @@ static func see_ring(farm: Node, who: String) -> Dictionary:
 	var walkers: Node = farm._walkers()
 	if not walkers.is_in_area(who) or walkers.in_area[who].area != UmbraStone.id_of(UmbraSky.FLAG):
 		return UmbraQuests._reply(false, line("not_there"))
-	if UmbraQuests.question(farm) != UmbraQuests.FLAG or ring_window(state, GameClock.elapsed_days) < 0:
+	var k: int = ring_window(state, GameClock.elapsed_days)
+	# Who came after the ring has seen nothing, however soon they say so.
+	if UmbraQuests.question(farm) != UmbraQuests.FLAG or k < 0 or walkers.area_since.get(who, INF) > UmbraMeters._middle(k) + UmbraMeters._days(num("ring_s")) + _skew():
 		return UmbraQuests._reply(false, line("no_ring"))
 	state.stage = "centered"
 	state.seen = 0
