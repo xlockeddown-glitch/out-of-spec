@@ -86,8 +86,12 @@ func _measure(town: HullabalooTown, ribs: bool) -> String:
 			return "%s. %s" % [path, why]
 		# Without this the colors on the points are never drawn.
 		var paint := piece.material_override as StandardMaterial3D
-		if paint == null or not paint.vertex_color_use_as_albedo or paint.albedo_color != Color.WHITE:
+		if paint == null or not paint.vertex_color_use_as_albedo:
 			return "%s does not show its own colors." % path
+		# The window dyes the four flag batches. Everything else is drawn just as it was painted.
+		var dyed := path.begins_with("Flags")
+		if dyed == (paint.albedo_color == Color.WHITE):
+			return "%s has the wrong dye over its colors." % path
 		if paint.roughness < 1 or paint.metallic_specular > 0:
 			return "%s shines, unlike the rest of the town." % path
 		art.append_array(_old._points(piece))
