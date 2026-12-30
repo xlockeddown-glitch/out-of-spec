@@ -4,12 +4,14 @@ extends RefCounted
 const Pop := preload("res://tests/test_tadah_pop.gd")
 const Visit := preload("res://tests/test_hullabaloo_town.gd")
 const GoatTrip := preload("res://tests/test_goat_boards.gd")
-const BEFORE := 290149
-const OLD_PEN := 672
-const OLD_DOTS := 4368
+## About a tenth above what the changed pieces and the dial's dots draw (35042 triangles, or 24062 when the wall
+## has no model and the flags hang low). The whole town has its own limit in test_tadah_pop.
+const MOST_NEW := 38500
+const MOST_NEW_LOW := 26500
 const EDITIONS: Array[String] = ["", "plain", "festival"]
 const PIECES: Array[String] = [
-	"GoatPen/Mat", "GoatPen/Fence", "GoatPen/Prize", "Flags0", "Flags1", "Flags2", "Flags3", "FlagCords"]
+	"GoatPen/Mat", "GoatPen/Fence", "GoatPen/Prize", "Flags0", "Flags1", "Flags2", "Flags3", "FlagCords",
+	"ParcelMarket/Parcels", "LampCrate/Crate", "LampTag/Board"]
 
 # Town axes, except for the mat and fence which are measured from the center of the pen.
 const LOW: Array[Vector3] = [
@@ -21,6 +23,11 @@ const HIGH: Array[Vector3] = [
 	Vector3(12.89166, 6.55926, 10.47839), Vector3(12.46874, 6.63333, 10.3242),
 	Vector3(13.68406, 6.77956, 10.89295)]
 const MARGIN_M := 0.03
+## The yard pieces, each in its own axes: no bigger than the plain shapes they took the place of.
+const YARD: Dictionary[String, AABB] = {
+	"ParcelMarket": AABB(Vector3(-1.2, 0, -0.36), Vector3(2.4, 1.35, 0.72)),
+	"LampCrate": AABB(Vector3(-0.62, 0, -0.45), Vector3(1.24, 1.0, 0.92)),
+	"LampTag": AABB(Vector3(-1.87, 0, -0.07), Vector3(3.74, 2.3, 0.18))}
 
 var _old := Pop.new()
 
@@ -77,17 +84,22 @@ func _measure(town: HullabalooTown, ribs: bool) -> String:
 		why = _surface(piece.mesh)
 		if why != "":
 			return "%s. %s" % [path, why]
+		# Without this the colors on the points are never drawn.
+		var paint := piece.material_override as StandardMaterial3D
+		if paint == null or not paint.vertex_color_use_as_albedo or paint.albedo_color != Color.WHITE:
+			return "%s does not show its own colors." % path
+		if paint.roughness < 1 or paint.metallic_specular > 0:
+			return "%s shines, unlike the rest of the town." % path
 		art.append_array(_old._points(piece))
 	for dot: MeshInstance3D in _dots(town):
 		art.append_array(_old._points(dot))
-	# A broken wall used to leave just 72 flags without cords.
-	var before := OLD_PEN + OLD_DOTS + (402 if ribs else 72)
-	if art.size() / 3 > before + 45000:
-		return "The changed pieces alone grew from %d triangles to %d." % [before, art.size() / 3]
+	var most := MOST_NEW if ribs else MOST_NEW_LOW
+	if art.size() / 3 > most:
+		return "The changed pieces draw %d triangles, over %d." % [art.size() / 3, most]
 	if ribs:
 		var whole := _triangles(town)
-		if whole > BEFORE:
-			return "Ta-Dah went from %d triangles to %d, including %d for the new pieces." % [BEFORE, whole, art.size() / 3]
+		if whole > Pop.TOWN_TRIANGLES:
+			return "Ta-Dah draws %d triangles, over %d." % [whole, Pop.TOWN_TRIANGLES]
 	why = _sizes(town, ribs)
 	if why != "":
 		return why
@@ -170,6 +182,13 @@ func _sizes(town: HullabalooTown, ribs: bool) -> String:
 			flags.append_array(points)
 	if not ribs and not _fits(flags, Vector3(-10.95165, 1.715, -10.80604), Vector3(10.42426, 2.4913, 10.80604)):
 		return "The low flags changed size."
+	for place: String in YARD:
+		var at := town.get_node(place) as Node3D
+		for child: Node in at.get_children():
+			if child is MeshInstance3D:
+				for p: Vector3 in _old._points(child as MeshInstance3D, at):
+					if not YARD[place].grow(MARGIN_M).has_point(p):
+						return "%s reaches out to %s." % [place, p]
 	return ""
 
 
