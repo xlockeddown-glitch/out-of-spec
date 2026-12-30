@@ -103,7 +103,6 @@ class Taken:
 	var occupied: Dictionary[Vector2i, Array]
 	var near: Dictionary[Vector2i, Array]
 	var pieces: Array[Dictionary]
-	var border_stones: Array[Dictionary] = []
 	var boxes: Array[Rect2] = []
 	## Those of `boxes` near each square of 8 m.
 	var near_boxes: Dictionary[Vector2i, Array] = {}
@@ -237,7 +236,6 @@ static func open_ground(world_seed: int) -> Taken:
 		SurfaceScatter._mark_circle(clear, BiomeData.marker(id), 5.0)
 	_open_ground = Taken.new(world_seed, clear, fill, things)
 	_open_ground.dressing = dressing
-	_open_ground.border_stones = borders.stones
 	# Include later sites even before their story opens. Opening a door cannot move a find.
 	for feet: Dictionary in [ColonyRuin.landmark_footprints(), FarmYard.landmark_footprints(), SurveyPins.landmark_footprints(),
 			BurrowEndDoor.landmark_footprints(), LandingDressing.landmark_footprints(), LabQuarterDressing.landmark_footprints(),
