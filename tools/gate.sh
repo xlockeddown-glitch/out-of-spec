@@ -262,6 +262,14 @@ else
 	problems "$run/copy.log" .
 fi
 
+if "$python" tools/check_principles_pin.py >"$run/principles.log" 2>&1 && grep -q ' 0 problem(s)' "$run/principles.log"; then
+	line "design principles" ok ""
+else
+	failed=1
+	line "design principles" FAILED "see principles.log"
+	problems "$run/principles.log" .
+fi
+
 # The parts of a full run: each test file goes to the part with the fewest bytes so far.
 parts=("")
 if [ -z "$only" ] && [ "$jobs" -gt 1 ]; then
