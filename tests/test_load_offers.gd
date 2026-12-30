@@ -187,6 +187,15 @@ static func _before_the_shadows_edge(farm: Node) -> void:
 	farm.umbra_state["stage"] = "timed"
 
 
+static func _before_widest(farm: Node) -> void:
+	_before_the_shadows_edge(farm)
+	farm.lab_xp = farm.xp_for_level(36)
+	_done(farm, "the_shadows_edge")
+	_done(farm, "shuttle_exam")
+	farm.shuttle_licensed = true
+	farm.umbra_state.stage = "centered"
+
+
 static func _before_going_up(farm: Node) -> void:
 	farm.lab_xp = farm.xp_for_level(12)
 
@@ -408,6 +417,7 @@ func _cases() -> Array:
 		["blink", _before_blink, "umbra_stage", "viewed"],
 		["stand_in_a_line", _before_stand_in_a_line, "umbra_stage", "blinked"],
 		["the_shadows_edge", _before_the_shadows_edge, "umbra_stage", "timed"],
+		["the_wrong_side_of_the_moon", _before_widest, "umbra_stage", "centered"],
 		[ElevatorQuests.QUEST_ID, _before_going_up, "elevator_stage", ""],
 		["floor_by_floor", _before_floor, "elevator_stage", "running"],
 		[ElevatorBottom.QUEST_ID, _before_someone, "elevator_stage", "ordered"],

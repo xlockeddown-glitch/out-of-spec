@@ -2392,6 +2392,21 @@
       "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 90, "phone": "It sat in the middle. We’re having the cards framed." }
     },
     {
+      "id": "the_wrong_side_of_the_moon", "kind": "story", "giver": "hester", "title": "The Wrong Side of the Moon", "scope": "farm",
+      "gates": { "lab_level": 36, "quest_done": ["the_shadows_edge", "shuttle_exam"] },
+      "offer": { "when": "always" },
+      "offer_line": "We've been to Phobos, you know. Three times. It got dark, and we thought: ordinary night.",
+      "steps": [
+        { "id": "globe", "text": "Try Hester's little globe at camp. Which side of Phobos gets to see Mars hide the Sun?",
+          "check": "state_is", "state": "umbra_side", "is": ["near", "measured"] },
+        { "id": "staff", "text": "Take a day trip to Phobos. Follow the rope to Loveday's Ledge. Use the staff three times.",
+          "check": "state_is", "state": "umbra_side", "is": ["measured"] },
+        { "id": "minutes", "text": "Back at camp, tell Hester how many minutes the Sun will spend behind Mars.",
+          "check": "state_is", "state": "umbra_stage", "is": ["sided", "dark"] }
+      ],
+      "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 100, "phone": "We have seats for the next one. All of us together, or not at all." }
+    },
+    {
       "id": "going_up", "kind": "story", "giver": "orin", "title": "Going Up", "scope": "farm",
       "gates": { "lab_level": 12 },
       "offer": { "when": "always" },

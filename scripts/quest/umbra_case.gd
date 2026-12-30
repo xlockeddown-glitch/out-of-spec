@@ -8,7 +8,8 @@ const TABLE: StringName = &"umbra"
 ## Saved ids: never rename or reorder these.
 const ORDER: Array[String] = ["", "camped", "viewed", "blinked", "timed", "centered", "sided", "dark"]
 const KEYS: Array[String] = ["stage", "viewers", "out", "since", "strips", "strip_posts", "now", "now_pass",
-	"matched", "flag", "flag_pass", "seen", "wait_until", "by", "now_owner", "line_seconds", "bar_passes", "bars", "flag_at"]
+	"matched", "flag", "flag_pass", "seen", "wait_until", "by", "now_owner", "line_seconds", "bar_passes", "bars", "flag_at",
+	"near_side", "angles"]
 const INT_KEYS: Array[String] = ["viewers", "out", "now_pass", "flag_pass", "seen"]
 const INT_LISTS: Array[String] = ["strips", "strip_posts", "bar_passes"]
 const PASSES: int = 5
@@ -49,6 +50,7 @@ static func clean() -> Dictionary:
 		"stage": "", "viewers": 0, "out": 0, "since": 0.0, "strips": [], "strip_posts": [], "now": presses,
 		"now_pass": -1, "matched": false, "flag": 0.0, "flag_pass": 0, "seen": 0, "wait_until": 0.0, "by": [],
 		"now_owner": ["", "", "", ""], "line_seconds": 0.0, "bar_passes": [], "bars": [], "flag_at": 0.0,
+		"near_side": false, "angles": [],
 	}
 
 
@@ -340,6 +342,13 @@ static func problem(raw: Variant, now: float) -> String:
 	for bar: Variant in state.bars:
 		if not _float_in(bar, SLACK, 2.0 * MAX_PRESS_S):
 			return "'umbra_state' has a bar of no real length."
+	if not state.near_side is bool or (state.near_side and state.stage not in ["centered", "sided", "dark"]):
+		return "'umbra_state' has a bad choice of camp."
+	if not _list_of(state.angles, UmbraWidest.READS) or (not state.near_side and not state.angles.is_empty()):
+		return "'umbra_state' has readings without a camp or too many readings."
+	for angle: Variant in state.angles:
+		if not _float_in(angle, 36.8, 38.8):
+			return "'umbra_state' has an impossible staff reading."
 	if not _list_of(state["by"], MAX_PLAYERS):
 		return "'umbra_state' has a 'by' that is no list, or too long."
 	var by: Array = state["by"]
