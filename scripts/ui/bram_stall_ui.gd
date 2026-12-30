@@ -441,7 +441,7 @@ func send(entry: Dictionary) -> String:
 		if MinigameSettings.mode() == MinigameSettings.Mode.OFF or not calibrate.is_valid():
 			return RIDES_FINE
 		var kind: String = entry.args[0]
-		var round_result: Array = await (calibrate.call(kind) if calibrate.get_argument_count() > 0 else calibrate.call())
+		var round_result: Array = await calibrate.call(kind)
 		if round_result.is_empty() or round_result[0] < 0:
 			return RIDES_FINE
 		var grade: int = GameState.built_rides[GameState.local_player_id][kind][0]
