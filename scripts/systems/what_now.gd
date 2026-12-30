@@ -372,8 +372,7 @@ static func _built_ride(farm: Node, who: String, shown: Array[Dictionary]) -> Di
 		var ride: Dictionary = BuiltWheels.RIDES[kind]
 		var have: Dictionary = BuiltWheels.progress(farm, who, kind)
 		if BuiltWheels.earned(have, kind) == ride.parts.size():
-			var label: String = ride.name if ride.name == ride.name.to_upper() else ride.name.to_lower()
-			return _idea("Little", kind + "/build", "Build your " + label, "Free at Bram's workbench.", "bram_bay")
+			return _idea("Little", kind + "/build", "Build your " + BuiltWheels.label(kind), "Free at Bram's workbench.", "bram_bay")
 		for part: Dictionary in ride.parts:
 			if have[part.id] < part.count:
 				var why := "%s: %s %d of %d" % [ride.name, part.name, have[part.id], part.count]

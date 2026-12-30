@@ -5,6 +5,7 @@ const PRICE := 480
 const RANGE_M := 4000.0
 const SIZE := Vector3(1.4, 1.93, 2.2)
 const SITE := Rect2i(4, -6, 5, 3)
+const ID := "cart_"
 const SEAT := Vector3(0.36, 0.62, 0.21)
 const REACH := 2.8
 const OUT := "Get out of the cart first."
@@ -218,18 +219,35 @@ func blocked(t: Transform3D, foot: bool = false, from: Transform3D = FAR) -> boo
 	return flat(t.origin).distance_to(middle) < flat(from.origin).distance_to(middle) - 0.00001
 
 
+## Whose cart or sidecar `id` is, or "" for a rover. These two share one kind of passenger seat.
+static func owner_of(id: String) -> String:
+	for prefix: String in [ID, Motorcycle.ID]:
+		if id.begins_with(prefix):
+			return id.trim_prefix(prefix)
+	return ""
+
+
+## Clear ground beside a sidecar. Its driver may still sit there, so that spot counts as taken.
+static func exit_beside(farm: Node, t: Transform3D) -> Vector3:
+	return _exit_from(farm, t, "", -0.7, "", null)
+
+
 static func exit_at(farm: Node, who: String, passenger: bool = false) -> Vector3:
 	var t: Transform3D = farm.carts[who].at
 	if farm == GameState and CoopWalkers.driving.has(who) and CoopWalkers.out.has(who):
 		t = transform_of(CoopWalkers.out[who])  # a guest's row is up to a second old
 	var cart: GolfCart = CoopWalkers.cart_nodes.get(who) if farm == GameState else null
+	var skip := who if not passenger or farm._walkers().driving.has(who) else ""
+	return _exit_from(farm, t, who, -0.7 if passenger else 0.7, skip, cart)
+
+
+static func _exit_from(farm: Node, t: Transform3D, who: String, side: float, skip: String, cart: GolfCart) -> Vector3:
 	var solids: Array[Rect2] = []
 	if not cart:
 		solids = solids_for(farm)
 	var walkers: Node = farm._walkers()
-	var skip := who if not passenger or walkers.driving.has(who) else ""
 	for offset: Vector3 in FarmWalkers.SPOTS:
-		var p := ground(farm, flat(t * (offset * Vector3(-0.7 if passenger else 0.7, 1, 0.7))))
+		var p := ground(farm, flat(t * (offset * Vector3(side, 1, 0.7))))
 		if walkers.spot_taken(p, skip):
 			continue
 		var trial := Transform3D(Basis.IDENTITY, p)
