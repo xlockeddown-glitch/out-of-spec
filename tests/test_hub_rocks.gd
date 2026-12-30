@@ -397,7 +397,8 @@ func _visit(moon: String, farm: int) -> String:
 				var box := piece.transform * piece.mesh.get_aabb()
 				if not AABB(Vector3(-1.5, 0, -1.5), Vector3(3, 1.4, 3)).grow(EPS).encloses(box):
 					error = "Tent assembly outside the camp."
-			if cost > 1200 or tent.mesh.get_aabb().size.distance_to(Vector3(2, 1.4, 2.2)) > EPS:
+			# 1,644 since the camp got the quilted bedroll of the other camps (slice 942).
+			if cost > 1700 or tent.mesh.get_aabb().size.distance_to(Vector3(2, 1.4, 2.2)) > EPS:
 				error = "Canopy size or cost %d." % cost
 			# A pole that sticks out over the ridge squashes the cloth into the size of the old tent.
 			for side: float in [-0.6, 0.6]:
