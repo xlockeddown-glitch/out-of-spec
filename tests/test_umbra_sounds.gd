@@ -1,24 +1,42 @@
 extends RefCounted
 ## The Society's sounds, the quiet for the dark, and no line left unused.
 const Places := preload("res://tests/test_place_sounds.gd")
-## Lines whose key is put together in code: how the path starts, and the code that builds it.
-const BUILT: Dictionary[String, String] = {
-	"society/members": "\"members/%d\"",
-	"meter_pages/mark_": "\"mark_%d\"", "meter_pages/shape_": "\"shape_%d\"",
-	"dark/knew/": "\"dark/knew/%d\"",
-	"widest/left_": "key + \"_minus\"", "widest/right_": "key + \"_plus\"",
-	"edge/card/": "for key: String in STEPS:",
+## Lines whose key is put together in code: how the path starts, the code that builds it, and the ends
+## that code can give. No ends means any number.
+const BUILT: Dictionary[String, Array] = {
+	"society/members": ["\"members/%d\"", [""]],
+	"society/wait/": ["words(\"wait/\" + key)", ["marks", "loss", "moon"]],
+	"society/desmond/": ["words(\"desmond/\" + ", ["first", "camped", "viewed", "paper", "blinked", "marks", "loss", "moon"]],
+	"line_test/matched": ["_record(farm, state, \"matched\")", [""]],
+	"meter_pages/mark_": ["\"mark_%d\"", ["0", "1", "3"]],
+	"meter_pages/shape_": ["\"shape_%d\"", ["0", "1", "3"]],
+	"meter_pages/steady": ["for key: String in [\"steady\", \"bottom\"]:", [""]],
+	"meter_pages/": ["for key: String in [\"down\", \"up\"]:", ["down", "up"]],
+	"dark/knew/": ["\"dark/knew/%d\"", []],
+	"widest/left_": ["key + \"_minus\"", ["minus", "plus"]], "widest/right_": ["key + \"_plus\"", ["minus", "plus"]],
+	"edge/card/": ["for key: String in STEPS:", ["big_south", "small_south", "small_north", "big_north"]],
+	"edge/card/camp": ["words(POSTS[", [""]], "edge/card/north": ["words(POSTS[", [""]], "edge/card/south": ["words(POSTS[", [""]],
+	"edge/flag/place": ["UmbraEdge.line(\"flag/\" + key)", [""]],
+	"pass_light/": ["\"pass_light/\" + key", ["title", "round", "bite", "inside", "night", "storm"]],
+	"talk/viewer/": ["UmbraTalk.value(asked + \"/say\")", ["ask", "say", "reply"]],
+	"talk/lamp/": ["UmbraTalk.value(asked + \"/say\")", ["say", "reply"]],
+	"talk/seats/": ["UmbraTalk.value(asked + \"/say\")", ["ask", "say", "reply"]],
 }
-## What the code can put at the end of a built key. A start that is not here takes any number.
-const ENDS: Dictionary[String, Array] = {
-	"society/members": [""], "meter_pages/mark_": ["0", "1", "3"], "meter_pages/shape_": ["0", "1", "3"],
-	"widest/left_": ["minus", "plus"], "widest/right_": ["minus", "plus"],
-}
-## The class that reads each section, for files that never spell the section out.
-## Any file may name a line of a section that is not here.
+## How each section is read: the call other files make, the call without a class name, and the
+## file or files in which that short call means this section.
 const READERS: Dictionary[String, Array] = {
-	"society": ["UmbraQuests"], "line_test": ["UmbraQuests"], "stones": ["UmbraStone"], "ledge": ["UmbraLedge"],
-	"meter_pages": ["UmbraMeters", "extends UmbraPage"], "dark": ["UmbraDark"], "widest": ["UmbraWidest"], "edge": ["UmbraEdge"],
+	"society/": ["UmbraQuests.words(", "words(", "class_name UmbraQuests\n"],
+	"line_test/": ["UmbraQuests.line(", "line(", "class_name UmbraQuests\n"],
+	"meter_pages/": ["UmbraMeters.line(", "line(", "class_name UmbraMeters\n", "class_name UmbraPage\n", "extends UmbraPage\n"],
+	"stones/": ["UmbraStone.line(", "line(", "class_name UmbraStone\n"],
+	"ledge/": ["UmbraLedge.line(", "line(", "class_name UmbraLedge\n"],
+	"dark/": ["UmbraDark.line(", "line(", "class_name UmbraDark\n"],
+	"widest/": ["UmbraWidest.line(", "line(", "class_name UmbraWidest\n"],
+	"edge/": ["UmbraEdge.line(", "line(", "class_name UmbraEdge\n"],
+	"edge/card/": ["UmbraCardUI.words(", "words(", "class_name UmbraCardUI\n"],
+	"edge/calendar/": ["UmbraCalendar.words(", "words(", "class_name UmbraCalendar\n"],
+	"edge/flag/": ["UmbraFlagPlace.words(", "words(", "class_name UmbraFlagPlace\n"],
+	"talk/": ["UmbraTalk.value(", "value(", "class_name UmbraTalk\n"],
 }
 
 
@@ -125,76 +143,81 @@ func test_every_line_is_used() -> String:
 	_walk(table, "", files, unused)
 	if not unused.is_empty():
 		return "Unused: " + ", ".join(unused)
-	# A name only files that never read the section use, and an ending no code builds, are still unused lines.
-	# So is a name another section shares, and a second telling of a line Desmond never says.
-	_walk({"dark": {"signal": "x", "marks": "x", "knew": {"999": "x", "8": "x"}}, "meter_pages": {"mark_unused": "x"}}, "", files, unused)
-	var dead := PackedStringArray(["dark/signal", "dark/marks", "dark/knew/999", "dark/knew/8", "meter_pages/mark_unused"])
-	return "" if unused == dead else "Missed a dead line, found only: %s" % ", ".join(unused)
+	# Words that other sections or files use don't keep a line alive, nor does an ending no code builds.
+	var dead := PackedStringArray(["dark/signal", "dark/marks", "dark/knew/999", "dark/knew/8", "meter_pages/mark_unused",
+			"talk/writing_now", "hints/writing_now", "society/writing_now", "line_test/on_rack", "edge/slid", "stones/title_x", "pass_light/marks"])
+	var kept := PackedStringArray()
+	for path: String in dead:
+		if _is_used(path, files):
+			kept.append(path)
+	return "" if kept.is_empty() else "Nothing reads these, yet they pass: " + ", ".join(kept)
 
 
 func _read(dir: String, into: PackedStringArray) -> void:
 	for file: String in DirAccess.get_files_at(dir):
 		if file.ends_with(".gd") or file.ends_with(".json"):
-			into.append(FileAccess.get_file_as_string(dir.path_join(file)))
+			var text: String = FileAccess.get_file_as_string(dir.path_join(file)).replace("\r", "")
+			if "mbra" in text:
+				into.append(text)
 	for child: String in DirAccess.get_directories_at(dir):
 		_read(dir.path_join(child), into)
 
 
-## A line is used where a file that reads its section names its key other than to define it.
 func _walk(table: Dictionary, at: String, files: PackedStringArray, unused: PackedStringArray) -> void:
 	for key: String in table:
 		var value: Variant = table[key]
-		if key.begins_with("_"):
+		if key.begins_with("_") or at + key == "limits":  # Numbers. Its slips name hints.
 			continue
 		if value is Dictionary:
 			_walk(value, at + key + "/", files, unused)
 		elif value is String or value is Array and not value.is_empty() and not value[0] is float:
-			if not _is_named(at + key, files) and not _is_built(at + key, files):
+			if not _is_used(at + key, files):
 				unused.append(at + key)
 
 
-func _is_named(path: String, files: PackedStringArray) -> bool:
-	var section: String = path.get_slice("/", 0)
-	# Quoted alone, or after the end of its own path. "line_test/marks" doesn't name dark/marks.
-	var parts: PackedStringArray = path.split("/")
-	var ends := PackedStringArray()
-	for i: int in parts.size():
-		ends.append("/".join(parts.slice(i)))
-	ends.append("umbra/" + path)
-	var named := RegEx.create_from_string("[\"]({e})\"(?!\\s*:)|_layout\\.{k}\\b".format({"e": "|".join(ends), "k": path.get_file()}))
-	if section == "dark":
-		# Other pages say "marks" in files that also use UmbraDark, so only its own reader or a full path counts.
-		var asked := RegEx.create_from_string("(UmbraDark\\.|(?<![\\w.]))line\\([^)]*\"{k}\"".format({"k": path.trim_prefix("dark/")}))
-		var whole := RegEx.create_from_string("\"(umbra/)?{p}\"".format({"p": path}))
-		for text: String in files:
-			if whole.search(text) != null:
-				return true
-			var found: RegExMatch = asked.search(text)
-			while found != null:
-				if found.get_string(1) != "" or "class_name UmbraDark\n" in text.replace("\r", ""):
-					return true
-				found = asked.search(text, found.get_end())
-		return false
+## A line is used where its whole path is written, where its section's reader asks for it, or where code builds its key.
+func _is_used(path: String, files: PackedStringArray) -> bool:
+	var key: String = path.get_file()
+	if path.begins_with("hints/"):
+		return _is_hint(key, files)
 	for text: String in files:
-		var reads: bool = not READERS.has(section) or (path if text.begins_with("{") else section + "/") in text  # data spells a path out
-		for reader: String in READERS.get(section, []):
-			reads = reads or reader in text
-		if reads and named.search(text) != null:
+		if "\"%s\"" % path in text or "\"umbra/%s\"" % path in text or path.begins_with("meter_pages/layout/") and "_layout." + key in text:
+			return true
+		for section: String in READERS:
+			if path.begins_with(section) and _asks(text, READERS[section], path.trim_prefix(section)):
+				return true
+	return _is_built(path, files)
+
+
+func _asks(text: String, reader: Array, key: String) -> bool:
+	var short: bool = reader.slice(2).any(func(mark: String) -> bool: return mark in text)
+	if not short and not reader[0] in text:
+		return false
+	var call_of := RegEx.create_from_string("(?<![\\w.])" + reader[1].replace("(", "\\("))
+	for row: String in text.split("\n"):
+		if "\"%s\"" % key in row and (reader[0] in row or short and call_of.search(row) != null):
+			return true
+	return false
+
+
+## A judge names a hint, or a slip in the limits does.
+func _is_hint(id: String, files: PackedStringArray) -> bool:
+	if "\"%s\"" % id in JSON.stringify(DataManager.get_value(UmbraCase.TABLE, "limits", {})):
+		return true
+	for text: String in files:
+		if "class_name UmbraCase\n" in text and "\"%s\"" % id in text:
 			return true
 	return false
 
 
 func _is_built(path: String, files: PackedStringArray) -> bool:
 	for start: String in BUILT:
-		if not path.begins_with(start):
-			continue
 		var end: String = path.trim_prefix(start)
-		var fits: bool = end in ENDS[start] if ENDS.has(start) else end.is_valid_int()
-		if start == "dark/knew/":
-			fits = fits and DataManager.get_value(UmbraCase.TABLE, "dark/lines/%s/Desmond" % end, null) != null
-		if start == "edge/card/":
-			fits = UmbraCardUI.STEPS.has(end)
+		if not path.begins_with(start) or not (end in BUILT[start][1] if BUILT[start][1] else end.is_valid_int()):
+			continue
+		if start == "dark/knew/" and DataManager.get_value(UmbraCase.TABLE, "dark/lines/%s/Desmond" % end, null) == null:
+			continue
 		for text: String in files:
-			if fits and BUILT[start] in text:
+			if BUILT[start][0] in text:
 				return true
 	return false

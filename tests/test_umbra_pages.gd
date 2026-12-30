@@ -220,10 +220,10 @@ func _sides(page: UmbraStripUI, k: int, timed: bool) -> String:
 		if page._plots[post].timed != timed:
 			return "The graph's times should be %s." % timed
 	var words: String = _words(page)
-	if words.contains(UmbraMeters.line("axis_seconds")) != timed:
+	if words.contains(UmbraMeters.line("axis_seconds")) != timed or not timed and RegEx.create_from_string("(?i)\\btime\\b").search(words) != null:
 		return "Unexpected time axis: %s." % words
-	if words.contains("%") or RegEx.create_from_string("(?i)pass\\s*\\d").search(words) != null:
-		return "A share or a pass number: %s." % words
+	if words.contains("%") or RegEx.create_from_string("(?i)(pass|eclipse)\\s*\\d").search(words) != null:
+		return "A share or an eclipse number: %s." % words
 	return "" if timed or RegEx.create_from_string("\\d ?s\\b").search(words) == null else "Seconds before 'blinked': %s." % words
 
 
