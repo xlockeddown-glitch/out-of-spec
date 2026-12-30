@@ -438,6 +438,20 @@ func test_move_repair_and_upgrade_are_farm_commands() -> String:
 	return ""
 
 
+# A footprint reaching the mast from its left or above covers one of these two cells, so no such build or
+# upgrade can be tried. Should a farm ever leave one open, the mast refusal needs testing from there.
+func test_no_footprint_reaches_the_mast_from_the_left_or_above() -> String:
+	for world_seed: int in range(1, 201):
+		var mast := Terrain.cell_at(EnvScatter.fixed_props(world_seed)[0].at)
+		if Terrain.cell_at(Kites.rack(world_seed)) != mast:
+			return "Seed %d: the kite rack left the mast's cell." % world_seed
+		for step: Vector2i in [Vector2i.LEFT, Vector2i.UP]:
+			# What no digging or stonework can clear.
+			if Structures.site_problem(mast + step, world_seed) == "":
+				return "Seed %d: the cell %s of the mast is open." % [world_seed, step]
+	return ""
+
+
 func test_guest_and_preview_keep_the_kite_mast_clear() -> String:
 	var commands: Node = CommandsScript.new()
 	var farm: Node = _make()

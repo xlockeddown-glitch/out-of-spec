@@ -843,7 +843,8 @@ func _keep_fence(farm: Node, mast: Vector2i, rot: int) -> String:
 
 
 func test_skipping_a_neighbor_does_not_let_an_upgrade_reach_the_mast() -> String:
-	# Road runs left of and above the mast, so problem() would stop at the old fence.
+	# Road runs left of and above the mast (test_structures_coop holds that over many farms). A footprint that
+	# reaches the mast from another cell takes one of those first, so problem() never gets as far as the mast.
 	# Ask about the mast cell alone, as it does for each cell of an upgrade.
 	for world_seed: int in range(1, 11):
 		var mast := Terrain.cell_at(Kites.rack(world_seed))
