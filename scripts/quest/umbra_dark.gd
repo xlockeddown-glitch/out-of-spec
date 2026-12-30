@@ -96,4 +96,4 @@ static func evening(farm: Node, bedtime: bool = false) -> void:
 		return
 	farm.umbra_state.lin_due = false
 	farm.umbra_changed.emit()
-	farm.post_phone("DR. LIN: " + line("lin"))
+	farm.post_phone("DR. LIN: " + line("evening"))

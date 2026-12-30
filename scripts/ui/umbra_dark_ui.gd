@@ -1,0 +1,232 @@
+extends Control
+## Two small panels leave the sky, the benches and the way back to the rope open.
+
+const D := UmbraDark
+var ledge: UmbraLedge
+var story: VBoxContainer
+var meter: VBoxContainer
+var speaker: Label
+var speech: Label
+var readings: Label
+var hint: Label
+var dial: HBoxContainer
+var keys: Dictionary[String, Button] = {}
+var _at := -1
+var _step := -1
+var _left := 0.0
+var _busy := false
+var _last: Array = []
+var _lines: Array = DataManager.get_value(UmbraCase.TABLE, "dark/lines", [])
+
+
+func open(place: UmbraLedge, watch: Callable) -> void:
+	ledge = place
+	theme = ScopeTheme.theme()
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	story = _panel(false)
+	meter = _panel(true)
+	speaker = _label(story, ScopeTheme.AMBER)
+	speech = _label(story)
+	_key(story, "watch", D.line("watch"), watch)
+	_key(story, "next", D.line("next"), _advance)
+	_key(story, "take", D.line("take"), _choose.bind(1.0))
+	_key(story, "keep", D.line("keep"), _choose.bind(2.0))
+	readings = _label(meter)
+	_key(meter, "on", UmbraMeters.line("cap_on"), _send.bind(D.CAP_ON, 0.0))
+	_key(meter, "off", UmbraMeters.line("cap_off"), _send.bind(D.CAP_OFF, 0.0))
+	dial = HBoxContainer.new()
+	meter.add_child(dial)
+	_key(dial, "whole", "0", _turn.bind("whole"))
+	var point := _label(dial)
+	point.autowrap_mode = TextServer.AUTOWRAP_OFF
+	point.text = "."
+	_key(dial, "tenths", "0", _turn.bind("tenths"))
+	_key(meter, "tell", UmbraQuests.words("report"), _tell)
+	hint = _label(meter, ScopeTheme.AMBER)
+	place.scene._hint.offset_top = -36
+	place.scene._hint.add_theme_font_size_override(&"font_size", 16)
+	resized.connect(_fit)
+	_fit()
+
+
+func _panel(right: bool) -> VBoxContainer:
+	var frame := PanelContainer.new()
+	add_child(frame)
+	frame.add_theme_stylebox_override(&"panel", ScopeTheme.box(ScopeTheme.GLASS_DEEP, ScopeTheme.GLASS_LINE, 2, 10, 10))
+	frame.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT if right else PRESET_TOP_LEFT)
+	frame.grow_horizontal = GROW_DIRECTION_BEGIN if right else GROW_DIRECTION_END
+	frame.offset_top = 8
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override(&"separation", 6)
+	frame.add_child(column)
+	return column
+
+
+func _fit() -> void:
+	var width := minf(size.x * 0.34, 430.0)
+	story.get_parent().offset_left = 8
+	story.get_parent().offset_right = width
+	meter.get_parent().offset_right = -8
+	meter.get_parent().offset_left = -minf(width, 260.0)
+	for label: Label in [speaker, speech, readings, hint]:
+		label.add_theme_font_size_override(&"font_size", 18 if size.y < 480 else 23)
+	for button: Button in keys.values():
+		button.add_theme_font_size_override(&"font_size", 16 if size.y < 480 else 20)
+
+
+func _label(parent: Control, color: Color = ScopeTheme.INK) -> Label:
+	var label := ScopeTheme.label("", color)
+	parent.add_child(label)
+	return label
+
+
+func _key(parent: Control, id: String, text: String, act: Callable) -> void:
+	var button := ScopeTheme.button(text)
+	button.theme_type_variation = ScopeTheme.PHONE_KEY
+	button.add_theme_stylebox_override(&"focus", ScopeTheme.box(Color.TRANSPARENT, ScopeTheme.TEAL, 3, 8, 0))
+	button.custom_minimum_size.y = 40
+	if id == "keep":
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	button.size_flags_horizontal = SIZE_EXPAND_FILL
+	button.pressed.connect(act)
+	parent.add_child(button)
+	keys[id] = button
+
+
+func _turn(id: String) -> void:
+	keys[id].text = str((int(keys[id].text) + 1) % 10)
+
+
+func _tell() -> void:
+	_send(D.LUX, float(keys.whole.text) + float(keys.tenths.text) / 10.0)
+
+
+func _choose(choice: float) -> void:
+	_send(D.OFFER, choice)
+
+
+func _advance() -> void:
+	_send(_at, 0.0)
+
+
+func _send(at: int, value: float) -> void:
+	if _busy or ledge.scene._leaving:
+		return
+	_busy = true
+	if at >= 0:
+		_left = 1.0
+	var answer: Dictionary = await FarmCommands.request(&"umbra_dark", [at, value])
+	if not is_inside_tree():
+		return
+	_busy = false
+	var said: String = UmbraGlobeUI.InstrumentSky.reply(answer).line
+	if at == D.LUX:
+		hint.text = said
+		hint.visible = said != ""
+		meter.get_parent().size.y = 0
+	elif said != "":
+		ledge.scene._toast(said)
+
+
+func tick(delta: float, at: int, watching: bool) -> void:
+	var light := ledge.ring.light
+	var live := D.ready(at, light) and watching
+	var lamp: int = GameState.umbra_state.lamp
+	var step: int = GameState.umbra_state.lux_step
+	var state := [at, watching, live, lamp, step, light.dark, light.phase >= 1.0]
+	if state != _last:
+		if at != _at or _last.is_empty() or live != _last[2]:
+			_left = 5.0
+		_last = state
+		_at = at
+		_step = step
+		_refresh(live, watching, lamp)
+	var room := ledge.scene
+	room._readout.visible = not (watching and at < D.END) and not keys.watch.visible
+	ledge.ring.counter.visible = light.active and room._readout.visible
+	if not room._readout.visible or meter.get_parent().visible:
+		if room._toast_left <= 0 and not _at_rope():
+			room._hint.text = ""
+	if not live or keys.take.visible or _busy or RoverController.input_blocked or QuestsUI.other_panel_open(get_tree()):
+		return
+	_left -= delta
+	if _left <= 0.0:
+		_advance()
+
+
+func _refresh(live: bool, watching: bool, lamp: int) -> void:
+	var light := ledge.ring.light
+	var ask := live and _at == D.OFFER and lamp == 0
+	var words := live and _at != D.QUIET
+	keys.watch.visible = not watching and _at < D.END
+	keys.next.visible = words and not ask
+	keys.take.visible = ask
+	keys.keep.visible = ask
+	speaker.visible = words
+	speech.visible = words
+	if words:
+		var row: Dictionary = _lines[_at]
+		speaker.text = row.keys()[0]
+		speech.text = row[speaker.text][lamp - 1] if _at == D.REPLY else row[speaker.text]
+	story.get_parent().visible = words or keys.watch.visible
+	var missed: bool = light.phase >= 1.0 and (_step != D.READ or (watching and _at < D.REPLY))
+	meter.get_parent().visible = missed or (light.dark and _step != D.READ)
+	keys.on.visible = _step == D.UNREAD and light.dark
+	keys.off.visible = _step == D.CAPPED and light.dark
+	dial.visible = _step == D.OPEN and light.dark
+	keys.tell.visible = dial.visible
+	if not dial.visible:
+		hint.hide()
+	var cap := UmbraCase.num("viewers/cap_lux")
+	var shown := UmbraMeters.line("reading")
+	readings.text = UmbraMeters.line("strips_title")
+	if missed:
+		readings.text = D.line("light")
+	elif _step >= D.CAPPED:
+		readings.text = UmbraMeters.line("cap_on") + "   " + shown.format({"value": SP811.number(cap, 1)})
+		if _step == D.OPEN:
+			readings.text += "\n" + UmbraMeters.line("cap_off") + "   " + shown.format({"value": SP811.number(cap + light.lux, 1)})
+			readings.text += "\n" + D.line("difference")
+	for column: VBoxContainer in [story, meter]:
+		column.get_parent().size.y = 0
+	if not QuestsUI.other_panel_open(get_tree()):
+		var focus := get_viewport().gui_get_focus_owner()
+		if focus == null:
+			for key: Button in keys.values():
+				if key.is_visible_in_tree():
+					key.grab_focus()
+					break
+
+
+func _at_rope() -> bool:
+	return ledge.scene._dist(ledge.scene._side_door_clicks[UmbraLedge.DOOR].position) < 1.5
+
+
+func _input(event: InputEvent) -> void:
+	if not Controls.panel_input(event) or RoverController.input_blocked or QuestsUI.other_panel_open(get_tree()):
+		return
+	if _at == D.QUIET and event.is_action_pressed(&"ui_accept") and not _at_rope() and not meter.get_parent().visible:
+		_advance()
+		get_viewport().set_input_as_handled()
+		return
+	var stops: Array[Button] = []
+	for button: Button in keys.values():
+		if button.is_visible_in_tree():
+			stops.append(button)
+	if stops.is_empty():
+		return
+	var index := PadPlace.button_index(stops, get_viewport().gui_get_focus_owner())
+	if event is InputEventJoypadMotion:
+		return
+	if event.is_action_pressed(&"ui_left") or event.is_action_pressed(&"ui_up") or event.is_action_pressed(&"ui_focus_prev"):
+		stops[posmod(index - 1, stops.size())].grab_focus()
+	elif event.is_action_pressed(&"ui_right") or event.is_action_pressed(&"ui_down") or event.is_action_pressed(&"ui_focus_next"):
+		stops[posmod(index + 1, stops.size())].grab_focus()
+	elif event.is_action_pressed(&"interact") and _at_rope():
+		ledge.back()
+	elif event.is_action_pressed(&"ui_accept") or event.is_action_pressed(&"interact"):
+		stops[maxi(0, index)].pressed.emit()
+	else:
+		return
+	get_viewport().set_input_as_handled()

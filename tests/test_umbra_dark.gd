@@ -93,7 +93,7 @@ func test_solo_recall_then_meter_and_evening() -> String:
 					return "Lost meter step %d." % at
 			if farm.umbra_stage != "dark" or farm.lab_xp != xp + 110 or farm.umbra_dark(D.LUX, 3.0).ok:
 				return "Wrong completion."
-			var said := D.line("lin")
+			var said := D.line("evening")
 			if _coop._story._called(farm, said):
 				return "Lin called before evening."
 			GameClock.elapsed_days = 12.5
@@ -158,3 +158,67 @@ func test_old_and_invalid_saves() -> String:
 			if farm.farm_dict_problem(saved) == "":
 				return "Loaded %s." % bad
 		return "")
+
+
+func test_benches_and_phone() -> String:
+	var pages := _wide._pages
+	var trip := preload("res://tests/test_umbra_ledge.gd").new()
+	return await pages._play(false, "sided", UmbraQuests.spot(0), func() -> String:
+		pages._root().content_scale_size = Vector2i(844, 390)
+		return await trip._visit(_show.bind(trip)))
+
+
+func _show(trip: RefCounted) -> String:
+	var pages := _wide._pages
+	_start(GameState)
+	var room: WalkAreaScene = trip._ledge()
+	var show := room.ledge.performance
+	if show == null or show.people.size() != 11 or RoverController.input_blocked:
+		return "Missing seats or movement locked."
+	var boxes: Array[AABB] = []
+	for person: NpcFigure in show.people:
+		var box := AABB(person.position + Vector3.UP * 0.3, Vector3.ZERO)
+		for part: MeshInstance3D in person.find_children("*", "MeshInstance3D", true, false):
+			if part.is_visible_in_tree():
+				for p: Vector3 in part.mesh.get_faces():
+					box = box.expand(part.global_transform * p)
+		if box.position.y < 0.94 or box.end.y < 1.8 or box.end.z > 2.5 or person.basis.z.normalized() != Vector3.BACK:
+			return "Seat off the bench at %s: %s" % [person.position, box]
+		for other: AABB in boxes:
+			if other.intersects(box):
+				return "Overlapping seats %s and %s" % [other, box]
+		boxes.append(box)
+	await pages._world._frames(5)
+	var ui := show.panel
+	var book: Dictionary = GameState.umbra_state
+	room._process(5.0)
+	if GameState.umbra_state.audience.get(trip.HOST) != 1 or room.camera.rotation_degrees.x < -20:
+		return "Automatic line or tilt failed."
+	room.walker.position.x += 0.6
+	room._process(0.01)
+	if not is_equal_approx(room.camera.rotation_degrees.x, -30.0):
+		return "Walking didn't release the camera."
+	for how: String in ["key", "pad", "mouse"]:
+		pages._root().content_scale_factor = {"key": 1.0, "pad": 1.15, "mouse": 1.25}[how]
+		book = GameState.umbra_state
+		book.lamp = 0
+		book.lux_step = D.OPEN
+		for at: int in [11, D.GLOW, D.COVER, D.OFFER]:
+			book.audience[trip.HOST] = at
+			await pages._world._frames(5)
+			var screen: Rect2 = ui.get_viewport_rect()
+			var words: Rect2 = ui.story.get_parent().get_global_rect()
+			var meter: Rect2 = ui.meter.get_parent().get_global_rect()
+			if not screen.encloses(words) or not screen.encloses(meter) or words.intersects(meter):
+				return "%s at %d: %s and %s in %s." % [how, at, words, meter, screen]
+			if show.lamp.visible != (at >= D.GLOW) or (at == D.COVER and show.lamp.light_energy >= 1.0):
+				return "Wrong lamp at %d." % at
+		var key: Button = ui.keys.keep
+		if ui.speech.get_global_rect().intersects(key.get_global_rect()) or not key.is_visible_in_tree():
+			return "No room for the choice."
+		key.grab_focus()
+		pages._press(how, key.get_global_rect().get_center())
+		await pages._world._frames(4)
+		if GameState.umbra_state.lamp != 2 or ui.speech.text != D.line("lines/25/Desmond/1"):
+			return "No reply by %s: %s." % [how, ui.speech.text]
+	return ""
