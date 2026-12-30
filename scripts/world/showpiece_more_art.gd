@@ -140,8 +140,8 @@ const IRON := Color("#737085")
 const SHADOW := Color("#42384e")
 
 
-static func build_stack(root: Node3D, lengths: Array[int], sink: float) -> void:
-	RoundKit.node(root, "Gauges", "long_list_gauges", _gauges.bind(lengths))
+static func build_stack(root: Node3D, sink: float) -> void:
+	RoundKit.node(root, "Gauges", "long_list_gauges", _gauges)
 	if sink > 0.01:
 		var base := RoundKit.node(root, "StackRoot", "long_list_stack_root", _stack_root)
 		base.scale.y = sink + 0.012
@@ -167,7 +167,8 @@ static func _stack_root(k: RoundKit) -> void:
 		[ShowpieceArt.STONE_DEEP, ShowpieceArt.STONE_LOW, ShowpieceArt.STONE_MID, BISCUIT])
 
 
-static func _gauges(k: RoundKit, lengths: Array[int]) -> void:
+static func _gauges(k: RoundKit) -> void:
+	var lengths := ShowpieceModel.BLOCKS_MM
 	# A stone socket with a turned-up lip on each end.
 	k.skin([_section(0, 0, 0, 0), _section(0, 0, 0.513, 0.19), _section(0, 0.038, 0.545, 0.21),
 		_section(0, 0.087, 0.539, 0.209), _section(0, 0.103, 0.502, 0.198),

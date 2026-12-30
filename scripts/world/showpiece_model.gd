@@ -190,7 +190,7 @@ const BLOCKS_MM: Array[int] = [900, 700, 500, 400, 300, 150, 50]
 
 
 func _build_stack() -> void:
-	ShowpieceMoreArt.build_stack(self, BLOCKS_MM, sink_m)
+	ShowpieceMoreArt.build_stack(self, sink_m)
 	var y: float = 0.0
 	for i: int in BLOCKS_MM.size():
 		var tall: float = BLOCKS_MM[i] / 1000.0
