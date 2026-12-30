@@ -4,7 +4,8 @@ extends RefCounted
 const PONCHO := "bring_a_poncho"
 const BLINK := "blink"
 const LINE := "stand_in_a_line"
-enum { HESTER, DESMOND, FIRST_MEMBER, BOARD = 11, MARKS, WATCH, LOSS, MOON, SPEED, SHADE }
+const EDGE := "the_shadows_edge"
+enum { HESTER, DESMOND, FIRST_MEMBER, BOARD = 11, MARKS, WATCH, LOSS, MOON, SPEED, SHADE, FLAG }
 # Until blinked, seen's four validated bits are free. The high bit means loss accepted,
 # the low three keep the last paid hint even when a friend edits the marks.
 const WIDTH := 8
@@ -38,6 +39,8 @@ static func waiting(state: Dictionary) -> bool:
 static func last_hint(state: Dictionary) -> String:
 	if state.stage == "blinked":
 		return UmbraCase.hint(LINE_HINTS[state.seen]) if state.seen >= 0 and state.seen < LINE_HINTS.size() else ""
+	if state.stage == "timed":
+		return UmbraEdge.last_hint(state)
 	if state.stage not in ["camped", "viewed"]:
 		return ""
 	var index: int = int(state.seen) & (WIDTH - 1)
@@ -48,6 +51,8 @@ static func _wait(state: Dictionary) -> String:
 	var left: int = ceili((float(state.wait_until) - GameClock.elapsed_days - UmbraCase.TIME_SLACK) * 1440.0)
 	if state.stage == "blinked":
 		return line("wait").format({"n": SP811.integer(maxi(1, left))})
+	if state.stage == "timed":
+		return UmbraEdge.line("wait").format({"n": SP811.integer(maxi(1, left))})
 	var key := "marks" if state.stage == "camped" else ("moon" if int(state.seen) & WIDTH else "loss")
 	return words("wait/" + key).format({"n": SP811.integer(maxi(1, left))})
 
@@ -62,6 +67,8 @@ static func paired(state: Dictionary) -> bool:
 static func question(farm: Node) -> int:
 	if farm.umbra_stage == "blinked" and farm._quest_open(LINE):
 		return SHADE if farm.umbra_state.line_seconds > 0.0 else SPEED
+	if farm.umbra_stage == "timed" and farm._quest_open(EDGE):
+		return FLAG
 	if farm.umbra_stage == "viewed" and farm._quest_open(BLINK):
 		return MOON if int(farm.umbra_state.seen) & WIDTH else LOSS
 	return MARKS if farm.umbra_stage == "camped" and farm._quest_open(PONCHO) else -1
@@ -83,7 +90,7 @@ static func say(farm: Node, what: int) -> String:
 		if ask in [SPEED, SHADE]:
 			return line("desmond_wait" if pause else "crossing")
 		var key: String = str(state.stage)
-		if pause:
+		if pause and ask != FLAG:
 			key = {MARKS: "marks", LOSS: "loss", MOON: "moon"}[ask]
 		elif key == "viewed" and ask == MOON:
 			key = "paper"
@@ -92,6 +99,8 @@ static func say(farm: Node, what: int) -> String:
 		return words("desmond/" + (key if key != "" else "first"))
 	if pause:
 		return _wait(state)
+	if ask == FLAG or UmbraMeters.stage_index(state) > UmbraCase.ORDER.find("timed"):
+		return UmbraEdge.say(farm)
 	if ask == SPEED:
 		return instructions(reading(state, farm.world_seed, GameClock.elapsed_days))
 	if ask == SHADE:
@@ -146,6 +155,8 @@ static func _write(farm: Node, state: Dictionary, said: String, ok: bool = true)
 
 
 static func visit(farm: Node, who: String, what: int) -> Dictionary:
+	if what == FLAG:
+		return UmbraEdge.see_ring(farm, who)
 	if what < HESTER or what > WATCH:
 		return _reply(false, words("unknown"))
 	var why: String = _problem(farm, who, what)
@@ -175,6 +186,8 @@ static func visit(farm: Node, who: String, what: int) -> Dictionary:
 
 
 static func answer(farm: Node, who: String, what: int, value: float, second: int) -> Dictionary:
+	if what == FLAG:
+		return UmbraEdge.set_flag(farm, who, value, second)
 	if what not in [LOSS, MOON, SPEED, SHADE] or not is_finite(value) or second != 0:
 		return _reply(false, words("unknown"))
 	var why: String = _problem(farm, who, what)
@@ -192,8 +205,7 @@ static func _judge(farm: Node, who: String, what: int, value: float) -> Dictiona
 	if (what == MARKS and marks.is_empty()) or (what in [LOSS, MOON] and not paired(state)):
 		return _reply(false, say(farm, HESTER))
 	if waiting(state):
-		var together: bool = float(state.wait_until) - GameClock.elapsed_days >= UmbraCase.MAX_WAIT_DAYS - UmbraCase.TIME_SLACK
-		return _reply(false, words("told") if together and who not in state.by else _wait(state))
+		return _reply(false, _not_yet(state, who))
 	var crossing: Dictionary = {}
 	if what == SPEED:
 		crossing = reading(state, farm.world_seed, GameClock.elapsed_days)
@@ -239,6 +251,12 @@ static func _judge(farm: Node, who: String, what: int, value: float) -> Dictiona
 	if done.ok:
 		farm.post_phone("DR. LIN: " + words("lin"))  # Her own line, so that the log keeps it as hers.
 	return done
+
+
+## A friend who sent the same answer in the same moment hears that it was told.
+static func _not_yet(state: Dictionary, who: String) -> String:
+	var together: bool = float(state.wait_until) - GameClock.elapsed_days >= UmbraCase.MAX_WAIT_DAYS - UmbraCase.TIME_SLACK
+	return words("told") if together and who not in state.by else _wait(state)
 
 
 static func line(key: String) -> String:
@@ -288,7 +306,7 @@ static func press(farm: Node, who: String, up: bool, at: float) -> Dictionary:
 	var post: int = UmbraSky.CAMP
 	if walkers.is_in_area(who):
 		post = UmbraStone.post_of(walkers.in_area[who].area)
-		if post < 0:
+		if post < 0 or post >= UmbraSky.POSTS:
 			return UmbraMeters._answer(false, UmbraMeters.line("on_foot"))
 		if not at_card(walkers.spot(walkers.in_area[who].pose), post):
 			return UmbraMeters._answer(false, UmbraMeters.line("too_far"))
@@ -316,7 +334,8 @@ static func press(farm: Node, who: String, up: bool, at: float) -> Dictionary:
 			return UmbraMeters._answer(false, line("order"))
 		if state.now_owner[post] != who:
 			return UmbraMeters._answer(false, line("owner"))
-	return _record(farm, UmbraCase.with_press(state, k, post, up, seconds, who), "up" if up else "down")
+	var marked: Dictionary = UmbraCase.with_press(state, k, post, up, seconds, who)
+	return _record(farm, UmbraEdge.noted(marked, farm.world_seed, host) if up else marked, "up" if up else "down")
 
 
 static func left(farm: Node, who: String) -> void:
@@ -330,14 +349,15 @@ static func left(farm: Node, who: String) -> void:
 	_write(farm, state, "")
 
 
-# Take both marks from one instrument. Strip labels stay on their printed clock.
-static func _pair(state: Dictionary, seed_value: int, k: int, post: int) -> Dictionary:
+# Take both marks from one instrument. Strip labels stay on their printed clock. Within one post
+# (`alone`) no clock needs matching.
+static func _pair(state: Dictionary, seed_value: int, k: int, post: int, alone: bool = false) -> Dictionary:
 	var down: float = state.now[2 * post]
 	var up: float = state.now[2 * post + 1]
 	if k == state.now_pass and down != UmbraCase.EMPTY and up > down:
 		return {"down": down, "up": up, "offset": 0.0, "source": line("phone")}
 	var slot: int = state.strips.find(k)
-	if not state.matched or slot < 0 or not (int(state.strip_posts[slot]) & (1 << post)):
+	if not (state.matched or alone) or slot < 0 or not (int(state.strip_posts[slot]) & (1 << post)):
 		return {}
 	var read: Dictionary = UmbraSky.read_strip(UmbraSky.strip(seed_value, k, post))
 	if not read.is_empty():

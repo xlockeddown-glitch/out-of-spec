@@ -1977,7 +1977,7 @@ func _build_white_walk_props() -> void:
 func _build_umbra_stone_props() -> void:
 	_torch.visible = false
 	CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, 0.0)
-	var place := UmbraStonePlace.new()
+	var place: UmbraStonePlace = UmbraFlagPlace.new() if area.id == UmbraStone.id_of(UmbraSky.FLAG) else UmbraStonePlace.new()
 	_root.add_child(place)
 	place.build(self)
 

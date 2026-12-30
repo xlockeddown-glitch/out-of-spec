@@ -19,8 +19,8 @@ func _frames(count: int = 3) -> void:
 		await _tree().process_frame
 
 
-## Runs `check` in the open scene of each stone, with the farm at "blinked" and all put back after.
-func _at_each(check: Callable) -> String:
+## Runs `check` in the open scene of each stone, and of the flag if asked, with the farm at "blinked" and all put back after.
+func _at_each(check: Callable, flag: bool = false) -> String:
 	var held: Dictionary = _world._saved()
 	var before: Array = [WalkAreaScene.area_id, WalkAreaScene.arrive_cell, GameClock.paused, GameSettings.path,
 		ZoneDepth.arrive_at, ZoneDepth.arrive_pending, ZoneDepth.arrive_from]
@@ -31,8 +31,12 @@ func _at_each(check: Callable) -> String:
 	FarmCommands.guest = false
 	var why: String = ""
 	for post: int in UmbraStone.ID:
+		if post == UmbraSky.FLAG and not flag:
+			continue
 		var state: Dictionary = UmbraCase.clean()
 		state["stage"] = "blinked"
+		if post == UmbraSky.FLAG:
+			state.merge({"stage": "timed", "flag": 0.5, "flag_pass": 3}, true)
 		GameState.umbra_state = state
 		GameClock.elapsed_days = _pass() - 0.1
 		WalkAreaScene.area_id = UmbraStone.id_of(post)
@@ -85,6 +89,11 @@ func _drawn(place: UmbraStonePlace, days: float) -> Array[float]:
 
 func _ridge(place: UmbraStonePlace) -> float:
 	return float(place.ground_mat.get_shader_parameter(&"ridge"))
+
+
+## The ground alone, at the stones and at the flag.
+func _at_ground(check: Callable) -> String:
+	return await _at_each(check, true)
 
 
 ## The light is this post's own, not the camp's, and the ridge has it a second sooner.
@@ -217,27 +226,33 @@ func test_a_night_at_the_stone_and_the_way_back() -> String:
 			await _frames(2)
 			if not CoopWalkers.is_in_area(who, room) or not _swaps.is_empty() or scene._leaving:
 				return "Moved at %s: %s." % [hour, _swaps]
-		scene.walker.position = scene.area.cell_to_world(UmbraStone.LAND)
-		CoopWalkers.area_moved(room, scene.walker.position, 0.0, 0.0)
-		scene.use_nearest()
-		scene.use_nearest()
-		if _swaps != [SceneSwitcher.FARM_SCENE]:
-			return "The way back swapped to %s." % [_swaps]
-		scene.free()
-		await _frames(1)
-		var farm: Node = (load(SceneSwitcher.FARM_SCENE) as PackedScene).instantiate()
-		_tree().root.add_child(farm)
-		await _frames()
-		var why: String = ""
-		if not CoopWalkers.is_out_on_farm(who) or CoopWalkers.is_in_area(who):
-			why = "The host doesn't believe they are out on the farm."
-		elif ClaimCase.foot_of(GameState, who).distance_to(UmbraStone.stand_spot()) > 0.3:
-			why = "They stand at %s." % ClaimCase.foot_of(GameState, who)
-		elif not GameState.umbra_ride(post).ok:
-			why = "They can't ride out again."
-		farm.get_parent().remove_child(farm)
-		farm.free()
-		return why)
+		return await _home(scene, post))
+
+
+## The rover takes the host home from `scene`: beside it on the farm, and free to ride out again.
+func _home(scene: WalkAreaScene, post: int) -> String:
+	var who: String = GameState.local_player_id
+	scene.walker.position = scene.area.cell_to_world(UmbraStone.LAND)
+	CoopWalkers.area_moved(UmbraStone.id_of(post), scene.walker.position, 0.0, 0.0)
+	scene.use_nearest()
+	scene.use_nearest()
+	if _swaps != [SceneSwitcher.FARM_SCENE]:
+		return "The way back swapped to %s." % [_swaps]
+	scene.free()
+	await _frames(1)
+	var farm: Node = (load(SceneSwitcher.FARM_SCENE) as PackedScene).instantiate()
+	_tree().root.add_child(farm)
+	await _frames()
+	var why: String = ""
+	if not CoopWalkers.is_out_on_farm(who) or CoopWalkers.is_in_area(who):
+		why = "The host doesn't believe they are out on the farm."
+	elif ClaimCase.foot_of(GameState, who).distance_to(UmbraStone.stand_spot()) > 0.3:
+		why = "They stand at %s." % ClaimCase.foot_of(GameState, who)
+	elif not GameState.umbra_ride(post).ok:
+		why = "They can't ride out again."
+	farm.get_parent().remove_child(farm)
+	farm.free()
+	return why
 
 
 func test_now_at_the_card_only() -> String:

@@ -129,7 +129,8 @@ func _refresh() -> void:
 	var hour: float = GameClock.get_hour()
 	var night: bool = hour <= DataManager.get_number(DayNight.CONFIG_TABLE, "dawn_hour", 0.0) \
 			or hour >= DataManager.get_number(DayNight.CONFIG_TABLE, "dusk_hour", GameClock.HOURS_PER_DAY)
-	var storm: bool = Weather.storm_on(GameState.world_seed, GameClock.get_day_index())
+	# The pass of the flag shows through the dust, or a storm would cost 11 days.
+	var storm: bool = post != UmbraSky.FLAG and Weather.storm_on(GameState.world_seed, GameClock.get_day_index())
 	var seen: Dictionary = UmbraPass.at_card(GameClock.elapsed_days, post)
 	var key: String = "night" if night else ("storm" if storm else "round")
 	night = night or storm

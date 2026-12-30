@@ -62,7 +62,7 @@ const AREA_AIRS: Dictionary[String, StringName] = {
 	AiringCupboard.ID: &"draught",  # The hill breathes.
 	WhiteWalk.ID: &"snow",
 	RelayHut.ID: &"hum",
-	"umbra_stone_e": &"wind", "umbra_stone_n": &"wind", "umbra_stone_s": &"wind",
+	"umbra_stone_e": &"wind", "umbra_stone_n": &"wind", "umbra_stone_s": &"wind", "umbra_flag": &"wind",
 	DeepLockers.ID: &"draught",
 	WinterGarden.ID: &"draught",
 	LowerGallery.ID: &"drips",

@@ -377,6 +377,16 @@ func _make_strip() -> void:
 
 
 ## Runs before any row is read again, so the new farm is not measured against the old one.
+func _calendar_label(said: String, muted: bool) -> Label:
+	var label := Label.new()
+	label.text = said
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.add_theme_font_size_override(&"font_size", scaled_font(14))
+	_ink(label, ScopeTheme.CARD_INK_MUTED if muted else ScopeTheme.CARD_INK)
+	return label
+
+
 func _forget_farm() -> void:
 	_ideas.clear()
 	_choice = {}
@@ -1832,6 +1842,12 @@ func _build_pages() -> void:
 	_ink(_message)
 	letters_rows.add_child(_message)
 	_letters_card.hide()
+
+	# Slice 567: the eclipse calendar, once the Society's flag stood in the middle.
+	var calendar_rows := _make_card("CalendarCard")
+	_comms_page.add_child(calendar_rows.get_parent())
+	calendar_rows.add_child(_card_caption(UmbraCalendar.words("title")))
+	calendar_rows.add_child(UmbraCalendar.new(_calendar_label))
 
 	# Block 2: Past messages feed (newest first, sender + game time, max 99).
 	var comms_rows := _make_card("LogCard")

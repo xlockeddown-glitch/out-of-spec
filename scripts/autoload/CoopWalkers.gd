@@ -201,6 +201,8 @@ var suit_lamps: Dictionary = {}
 ## Its own pose space: no farm ground checks, and a rover leaving the farm does not clear it.
 ## WALK and WALKERS carry the area id after the five movement values.
 var in_area: Dictionary = {}
+## Host: the farm day (GameClock.elapsed_days) on which each player came into the area they are in.
+var area_since: Dictionary[String, float] = {}
 ## Players on foot in a walkable zone (WALK_ZONES), beside the trip rover: player ->
 ## { "zone": String, "depth": int, "pose": Array }. Apart from `out` and `in_area`, so the
 ## farm never draws, counts or collides with one. Session-only: never saved. A player is
@@ -1793,6 +1795,7 @@ func forget() -> void:
 	for player_id: String in in_area:
 		_release_bench(player_id)
 	in_area.clear()
+	area_since.clear()
 	_left_room.clear()
 	_area_at.clear()
 	_side_passes.clear()
@@ -1823,6 +1826,7 @@ func forget() -> void:
 func enter_area(player_id: String, area_id: String, pose: Array = [0.0, 0.0, 0.0, 0.0, 0.0]) -> void:
 	if player_id == farm.local_player_id:
 		_leaving_room = ""
+		_side_passes.erase(player_id)  # They are in. Only a guest's pass waits for their next pose.
 	in_dome.erase(player_id)
 	park_cart(player_id)
 	step_off(player_id)
@@ -1850,6 +1854,8 @@ func enter_area(player_id: String, area_id: String, pose: Array = [0.0, 0.0, 0.0
 ## also stops or starts the canyon's suit clock (slice 531).
 func _move_area(player_id: String, to: String, move: Callable) -> void:
 	var from: String = _area_of(player_id)
+	if from != to and not _is_guest():
+		area_since[player_id] = GameClock.elapsed_days
 	if from != to and farm != null and player_id in farm._marble_turns:
 		farm.cancel_turn(player_id)
 	if from != to and farm != null and farm._mining.has(player_id):
@@ -2868,6 +2874,12 @@ func open_side_door(player_id: String, door_id: String, now: int = Time.get_tick
 	var other: Dictionary = SideRooms.other_end(entry, "")
 	_side_left.erase(player_id)
 	_side_passes[player_id] = [{ "door": door_id, "area": other["area"], "lands": SideRooms.lands(other, farm), "at": now, "from": "" }]
+
+
+## Host: somebody is in `area_id`, or went through a side door to it a moment ago.
+func is_bound_for(area_id: String, now: int = Time.get_ticks_msec()) -> bool:
+	return in_area.keys().any(func(who: String) -> bool: return is_in_area(who, area_id)) or _side_passes.values().any(
+		func(passes: Array) -> bool: return passes.any(func(one: Dictionary) -> bool: return one["area"] == area_id and now - int(one["at"]) <= ARRIVAL_MS))
 
 
 ## Guest: the host does not have this player in the room their screen shows.
