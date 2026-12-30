@@ -54,7 +54,6 @@ var _poncho: String = ""
 var _poncho_row: HBoxContainer
 var _poncho_label: Label
 var _poncho_chip: ColorRect
-var _center: CenterContainer
 var _name_field: LineEdit
 var _rename_button: Button
 var _keyboard: PadKeyboard
@@ -93,12 +92,13 @@ func _ready() -> void:
 	theme = ScopeTheme.theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	_center = CenterContainer.new()
-	add_child(_center)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(center)
 	var panel := PanelContainer.new()
 	panel.theme_type_variation = ScopeTheme.SHELL
 	panel.custom_minimum_size = Vector2(PANEL_WIDTH, 0)
-	_center.add_child(panel)
+	center.add_child(panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 12)
 	panel.add_child(column)
@@ -204,14 +204,7 @@ func _fit() -> void:
 	var card := _scroll.get_parent() as Control
 	var around: float = _panel.get_combined_minimum_size().y - (card.get_parent() as Control).get_combined_minimum_size().y \
 			+ card.get_combined_minimum_size().y - _scroll.get_combined_minimum_size().y
-	# Keep the preview and footer on screen even when the window is shorter than the preview.
-	var available := size - Vector2.ONE * (2.0 * SCREEN_EDGE)
-	var width := _panel.get_combined_minimum_size().x
-	var height := around + _preview.get_combined_minimum_size().y
-	var zoom := clampf(minf(available.x / width, available.y / height), 0.01, 1.0)
-	_center.scale = Vector2.ONE * zoom
-	_scroll.custom_minimum_size.y = clampf(available.y / zoom - around, 0.0, _rows.get_combined_minimum_size().y)
-	_center.size = size / zoom
+	_scroll.custom_minimum_size.y = maxf(minf(_rows.get_combined_minimum_size().y, size.y - 2.0 * SCREEN_EDGE - around), 0.0)
 
 
 func _add_row(rows: VBoxContainer, slot: StringName) -> void:

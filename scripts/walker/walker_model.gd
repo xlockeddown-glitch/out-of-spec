@@ -1042,7 +1042,9 @@ func _place_poncho() -> void:
 		_poncho_parts[1].visible = _seated
 		var kept: float = SAT_ON_HEM if _mounted and _ride_kind in WalkerMotion.SAT_ON else 1.0
 		front.scale.y = kept
-		front.position = OperatorArt.at("poncho_front") + _upper_from_ground() + Vector3(0.0, COLLAR_M * (1.0 - kept), 0.0)
+		# The front hangs at the body's joint, so its collar is measured from there.
+		var at: Vector3 = OperatorArt.at("poncho_front")
+		front.position = at + _upper_from_ground() + Vector3(0.0, (COLLAR_M - at.y) * (1.0 - kept), 0.0)
 
 
 func _cover_clothes() -> void:

@@ -241,7 +241,15 @@ func _worn(model: WalkerModel, driving: bool) -> bool:
 	for side: int in 2:
 		if driving and front.get_blend_shape_value(side) < 0.5:
 			return false
-	return true
+	var at: Vector3 = OperatorArt.at("poncho_front")
+	var collar: Vector3 = Vector3(0.0, WalkerModel.COLLAR_M - at.y, 0.0)
+	var hung: Transform3D = Transform3D(Basis.IDENTITY, at + model._upper_from_ground())
+	# The collar stays where it hangs. Only the hem below it draws up.
+	if not (front.transform * collar).is_equal_approx(hung * collar):
+		return false
+	var hem: Vector3 = Vector3(0.0, front.mesh.get_aabb().position.y, 0.0)
+	var drawn_up: float = (front.transform * hem).y - (hung * hem).y
+	return drawn_up > 0.01 if driving else is_zero_approx(drawn_up)
 
 
 func _rides(model: WalkerModel, who: String) -> String:
@@ -299,12 +307,14 @@ func test_picker_reaches_the_row_and_applies_at_both_sizes() -> String:
 			return "The open picker missed the unlock."
 		picker.close()
 		picker.open()
-		for dim: Vector2i in [Vector2i(1280, 720), Vector2i(844, 390)]:
-			root.content_scale_size = dim
-			await sizes._frames(6)
-			var problem := await _step(picker, sizes)
-			if problem != "":
-				return "%s: %s" % [dim, problem]
+		for text: float in GameSettings.TEXT_SIZES:
+			GameSettings.set_text_size(text)
+			for dim: Vector2i in [Vector2i(1280, 720), Vector2i(844, 390)]:
+				root.content_scale_size = GameSettings.units_for(dim)
+				await sizes._frames(6)
+				var problem := await _step(picker, sizes)
+				if problem != "":
+					return "%s at text %s: %s" % [dim, text, problem]
 		picker.cycle_poncho(-1)
 		if await picker.apply() != "" or picker.visible or GameState.poncho() != "slate":
 			return "Apply lost the last color."
