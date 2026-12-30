@@ -2,6 +2,7 @@ class_name BuiltWheels
 extends RefCounted
 
 const TRAIL := "trail"
+const ATV := "atv"
 const RIDES := {
 	TRAIL: {
 		"name": "Trail board",
@@ -12,6 +13,19 @@ const RIDES := {
 			{"id": "motor", "name": "Hub motor", "source": "to_the_click", "count": 1, "hint": "Park in Bram's bay for the wheel nuts"},
 			{"id": "crystal", "name": "Drive crystal", "source": "mine_fissure", "count": 8, "hint": "Mine crystal fissures on the farm"},
 			{"id": "tires", "name": "Fat tires", "source": "finds", "count": 12, "hint": "Mine fissures or dig seams by hand"},
+		],
+	},
+	ATV: {
+		"name": "ATV",
+		"needs": TRAIL,
+		"speeds": {"path": 12.0, "open": 11.5, "limit": 13.0, "hill_loss": 0.15},
+		"ranges": [2400, 2560, 2720, 2880],
+		"parts": [
+			{"id": "frame", "name": "Frame", "source": "beacon_run", "count": 1, "hint": "Place Orin's beacons in the Lava Tubes"},
+			{"id": "axles", "name": "Axles", "source": "away_mining", "count": 10, "hint": "Mine seams by hand in zones away from the farm"},
+			{"id": "suspension", "name": "Suspension", "source": "dig", "count": 60, "hint": "Dig new ground on the farm"},
+			{"id": "steering", "name": "Steering", "source": "calibrate_player", "count": 15, "hint": "Calibrate by hand once an instrument is halfway to due"},
+			{"id": "battery", "name": "Battery pack", "source": "harvest_in_spec", "count": 20, "hint": "Harvest in-spec crops on the farm"},
 		],
 	},
 }
@@ -37,6 +51,14 @@ static func count(farm: Node, who: String, source: String) -> int:
 			return int(QuestEngine.is_done(farm, source))
 		"brams_ore_run":
 			return int(QuestEngine.is_done(farm, source, who))
+		"beacon_run":
+			return int(QuestEngine.is_done(farm, source))
+		"away_mining":
+			var away_total: int = 0
+			for area: String in HandMining.NODES:
+				for node: Dictionary in HandMining.NODES[area]:
+					away_total += farm.action_count(node.source, who)
+			return away_total
 		"to_the_click":
 			for player: String in farm.action_counts:
 				if farm.action_count("service_wheels", player) > 0:
@@ -65,9 +87,19 @@ static func hint(farm: Node, who: String, part: Dictionary) -> String:
 			return "Ore Run: %d of %d fissures" % progress_now
 		if farm.lab_level() < quest.gates.lab_level:
 			return "Reach lab level %d for Bram's Ore Run" % quest.gates.lab_level
+	if part.source == "beacon_run":
+		var beacon: Dictionary = DataManager.get_record(&"quests", "beacon_run", "quests")
+		var need_level: int = int(beacon.get("gates", {}).get("lab_level", 5))
+		if farm.lab_level() < need_level:
+			return "Reach lab level %d for Beacon Run" % need_level
 	if part.source == "to_the_click" and not farm.wheels_due():
 		return "The nuts are due after %s m more driving" % SP811.integer(ceili(farm.wheel_service_due_m() - farm.wheel_meters))
 	return part.hint
+
+
+static func unlocked(farm: Node, who: String, kind: String) -> bool:
+	var needs: String = plan(kind).get("needs", "")
+	return needs == "" or FirstWheels.owns(farm.rides, who, needs)
 
 
 static func plan(kind: String) -> Dictionary:
@@ -108,7 +140,8 @@ static func news(before: Dictionary, after: Dictionary, kind: String = TRAIL) ->
 		if n <= before.get(part.id, n):
 			continue
 		if n == part.count:
-			lines.append("%s earned. %d of %d parts for the %s." % [part.name, earned(after, kind), ride.parts.size(), ride.name.to_lower()])
+			var label: String = ride.name if ride.name == ride.name.to_upper() else ride.name.to_lower()
+			lines.append("%s earned. %d of %d parts for the %s." % [part.name, earned(after, kind), ride.parts.size(), label])
 		else:
 			quiet = "%s %d of %d" % [part.name, n, part.count]
 	if lines.is_empty() and quiet != "":
@@ -135,16 +168,22 @@ class Watch extends Node:
 		GameState.pockets_changed.connect(_compare, CONNECT_DEFERRED)
 
 	func _reset() -> void:
-		for kind: String in [TRAIL, DIGGER]:
+		for kind: String in RIDES:
 			_before[kind] = BuiltWheels.progress(GameState, GameState.local_player_id, kind)
+		_before[DIGGER] = BuiltWheels.progress(GameState, GameState.local_player_id, DIGGER)
 
 	func _compare() -> void:
 		var who: String = GameState.local_player_id
 		if not is_inside_tree():
 			return
 		var announced := false
-		if not FirstWheels.owns(GameState.rides, who, TRAIL):
-			announced = _check(who, TRAIL, false)
+		for kind: String in RIDES:
+			if FirstWheels.owns(GameState.rides, who, kind):
+				continue
+			if not BuiltWheels.unlocked(GameState, who, kind):
+				_before[kind] = BuiltWheels.progress(GameState, who, kind)
+				continue
+			announced = _check(who, kind, announced) or announced
 		if who not in GameState.diggers:
 			_check(who, DIGGER, announced)
 
@@ -170,6 +209,9 @@ static func valid(rows: Dictionary, built: Dictionary) -> bool:
 			return false
 		for kind: Variant in rides:
 			if not kind is String or not RIDES.has(kind) or kind not in rows[who].owned:
+				return false
+			var needs: String = RIDES[kind].get("needs", "")
+			if needs != "" and needs not in rows[who].owned:
 				return false
 			var pair: Variant = rides[kind]
 			if not pair is Array or pair.size() != 2 or not pair[0] is int or pair[0] < 0 or pair[0] >= GRADES.size():

@@ -177,7 +177,7 @@ const FLAT_GRACE_MS := 4000
 var _flat_until: Dictionary[String, int] = {}
 ## Metres a late message left unused, by player, up to LAG_SLACK_M.
 var _walk_spare: Dictionary[String, float] = {}
-const RIDE_TAGS := {"@board": FirstWheels.BOARD, "@scooter": FirstWheels.SCOOTER, "@electric": FirstWheels.ELECTRIC, "@trail": FirstWheels.TRAIL}
+const RIDE_TAGS := {"@board": FirstWheels.BOARD, "@scooter": FirstWheels.SCOOTER, "@electric": FirstWheels.ELECTRIC, "@trail": FirstWheels.TRAIL, "@atv": FirstWheels.ATV}
 var rolling: Dictionary[String, String] = {}
 var last_ride: Dictionary[String, String] = {}
 var roads: Dictionary[String, FirstWheels] = {}
