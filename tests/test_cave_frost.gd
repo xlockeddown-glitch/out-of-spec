@@ -211,22 +211,96 @@ func _in_the_caves(check: Callable) -> String:
 	return result
 
 
-func test_nearer_of_strip_and_ice_hole_takes_the_key() -> String:
-	return _in_the_caves(_nearer)
+# Stands on each side of the halfway line between a strip and something else in reach of it.
+func test_nearer_takes_the_key_at_the_ice_hole() -> String:
+	return _in_the_caves(_boundary.bind("hole"))
 
 
-func _nearer(scene: WalkAreaScene) -> String:
+func test_nearer_takes_the_key_at_a_mining_node() -> String:
+	return _in_the_caves(_boundary.bind("node"))
+
+
+func test_nearer_takes_the_key_beside_the_rabbits() -> String:
+	return _in_the_caves(_boundary.bind("rabbits"))
+
+
+func _hint_at(scene: WalkAreaScene, at: Vector3, with_jobs: bool) -> String:
+	var jobs := scene.cave_jobs.duplicate()
+	if not with_jobs:
+		scene.cave_jobs.clear()
+	scene.walker.global_position = at
+	var hint := str(scene.nearest_target().get("hint", ""))
+	scene.cave_jobs.assign(jobs)
+	return hint
+
+
+func _boundary(scene: WalkAreaScene, kind: String) -> String:
 	var view: CaveFrostView = scene.cave_jobs[0]
-	var hole := scene.area.cell_to_world(scene.area.fishing_spots[0].cell)
-	for piece: MeshInstance3D in view._pieces:
-		if not piece.visible or piece.position.distance_to(hole) > WalkArea.REACH_M:
-			continue
-		var got: Array[bool] = []
-		for share: float in [0.2, 0.8]: # near the hole, then near the strip
-			scene.walker.global_position = hole.lerp(piece.position, share)
-			got.append("cave frost" in str(scene.nearest_target().get("hint", "")))
-		return "done" if got == [false, true] else "The farther one took the key: %s" % [got]
+	var spots: Array[Vector3] = []
+	match kind:
+		"hole":
+			spots.append(scene.area.cell_to_world(scene.area.fishing_spots[0].cell))
+		"node":
+			for node: Dictionary in scene.area.nodes:
+				if HandMining.available(scene.state, node, floori(GameClock.elapsed_days)):
+					spots.append(scene.area.cell_to_world(node.cell))
+		"rabbits":
+			if scene.cave_meeting != null and not scene.cave_meeting.target().is_empty():
+				return "The meeting answered from across the cave."
+			if scene.cave_meeting != null:
+				spots.append(scene.cave_meeting.position)
+	for spot: Vector3 in spots:
+		for piece: MeshInstance3D in view._pieces:
+			if not piece.visible or piece.position.distance_to(spot) > WalkArea.REACH_M:
+				continue
+			var other := _hint_at(scene, spot.lerp(piece.position, 0.45), false)
+			var frost := _hint_at(scene, piece.position, true)
+			# The other thing has to be the one the walker means, on both sides of the line.
+			if other == "" or other != _hint_at(scene, spot, false) or other != _hint_at(scene, spot.lerp(piece.position, 0.55), false) \
+					or "cave frost" not in frost or "cave frost" in other:
+				continue
+			var near := _hint_at(scene, spot.lerp(piece.position, 0.45), true)
+			var far := _hint_at(scene, spot.lerp(piece.position, 0.55), true)
+			return "done" if near == other and far == frost else "The farther one took the key: %s then %s" % [near, far]
 	return ""
+
+
+func test_a_wrong_ticket_neither_pays_nor_frees_the_strip() -> String:
+	return _alone(_wrong_ticket)
+
+
+func _wrong_ticket(gs: GameStateScript, me: String) -> String:
+	var start := gs.cave_frost_start(0, DAY, Mode.STANDARD, me, -31)
+	if not start.ok:
+		return "Could not start: %s" % start
+	var picks := _picks(gs, 0, DAY, start)
+	gs._cave_frost_turns[me].from = 0
+	var held: Dictionary = gs._cave_frost_turns[me].duplicate(true)
+	var other := gs.cave_frost_finish(start.ticket + 1, picks, me)
+	if other.ok or other.reason != CaveTurns.OVER or gs.skill_xp("scavenging", me) != 0 or not gs.cave_frost.is_empty() \
+			or gs._cave_frost_turns.get(me, {}) != held:
+		return "Another ticket changed the turn: %s" % other
+	for wrong: int in [start.ticket + 1, -32]:
+		gs.cave_frost_cancel(wrong, me)
+		if gs._cave_frost_turns.get(me, {}) != held:
+			return "Cancel %d released the turn." % wrong
+	var paid := gs.cave_frost_finish(start.ticket, picks, me)
+	return "" if paid.ok and gs.skill_xp("scavenging", me) > 0 else "The real ticket did not finish: %s" % paid
+
+
+func test_the_cave_frost_has_its_own_rarity() -> String:
+	var differs := 0
+	var seen: Dictionary = {}
+	for day: int in range(1, 401):
+		var here := FrostPeel.rarity(4242, day, 0, CaveFrost.DEAL)
+		var farm := FrostPeel.rarity(4242, day, 0)
+		differs += int(here != farm)
+		var length := FrostPeel.forks(4242, day, 0, 1, Mode.STANDARD, CaveFrost.DEAL).size()
+		if length != (18 if here == "rare" else 9):
+			return "Day %d: a %s cave strip had %d forks while the farm's was %s." % [day, here, length, farm]
+		if (here == "rare") != (farm == "rare"):
+			seen[here == "rare"] = true
+	return "" if differs > 40 and seen.size() == 2 else "The cave shares the farm's rarity: %d days differ." % differs
 
 
 func test_friend_kneels_and_a_peeled_strip_shows() -> String:
@@ -248,6 +322,93 @@ func _looks(scene: WalkAreaScene) -> String:
 	GameState.cave_frost = {"day": view.day, "done": {"player_2": [1]}}
 	GameState.cave_frost_changed.emit()
 	return "done" if piece.mesh != frosted and piece.visible and view.target().is_empty() else "A peeled strip still looked or acted frosted."
+
+
+## A lost start, "Ask again", a lost finish and the answer that follows keep one page and one ticket.
+func test_screen_asks_again_with_the_same_page_and_ticket() -> String:
+	var root := GameState.get_tree().root
+	var old := [FarmCommands.guest, FarmCommands.remote, MinigameSettings.mode(), GameState.cave_frost, CoopWalkers.in_area.duplicate(true)]
+	var day := GameClock.get_day_index()
+	var cell := CaveFrost.place(GameState, 0, day)
+	_stand(GameState, CaveFrost.AREA, CaveFrost.center(cell))
+	GameState.cave_frost = {}
+	var host := {"sent": [], "replies": [], "hold": false}
+	FarmCommands.guest = true
+	MinigameSettings.set_mode(Mode.STANDARD)
+	FarmCommands.remote = func(action: StringName, args: Array) -> Variant:
+		host.sent.append([action, args.duplicate()])
+		if action == &"cave_frost_cancel":
+			return ""
+		while host.hold:
+			await root.get_tree().process_frame
+		return host.replies.pop_front()
+	var started := {"ok": true, "ticket": 77, "mode": Mode.STANDARD, "level": 1}
+	var problems: PackedStringArray = []
+	for recovery: String in ["asked", "book"]:
+		GameState.cave_frost = {}
+		host.sent.clear()
+		host.replies = [null, started, null, {"ok": true, "ticket": 77, "xp": 13}]
+		var page := FrostZippersUI.new()
+		root.add_child(page)
+		page.set_process(false)
+		page.start(0, day, CaveFrostView.site(cell, CaveFrost.center(cell)))
+		for frame: int in 3:
+			await root.get_tree().process_frame
+		var first := [&"cave_frost_start", [0, day, Mode.STANDARD, page._page_id]]
+		if not page._lost or page._lift.text != "Ask again" or page._hint.text != "No reply yet.":
+			problems.append("A lost start looked like: " + page._hint.text)
+		page._rest = false
+		page._on_lift()
+		for frame: int in 3:
+			await root.get_tree().process_frame
+		if host.sent != [first, first] or page._ticket != 77:
+			problems.append("Asking again changed the page: %s" % [host.sent])
+		page._pulls = page._path.duplicate()
+		page._ready_at = 0
+		page._request()
+		for frame: int in 3:
+			await root.get_tree().process_frame
+		var finish := [&"cave_frost_finish", [77, FrostPeel.picks(page._path)]]
+		if not page._lost or page._lift.text != "Ask again" or page._end >= 0:
+			problems.append("A lost finish looked like: " + page._hint.text)
+		if recovery == "asked":
+			page._on_lift()
+			for frame: int in 3:
+				await root.get_tree().process_frame
+			if host.sent != [first, first, finish, finish] or "+13 Scavenging XP" not in page._hint.text:
+				problems.append("The host's answer was not shown: %s %s" % [page._hint.text, host.sent])
+		else:
+			GameState.cave_frost = {"day": day, "done": {GameState.local_player_id: [0]}}
+			page._process(0.1)
+			if page._end < 0 or "XP" in page._hint.text or page._lift.visible or host.sent != [first, first, finish]:
+				problems.append("The saved finish guessed an amount: " + page._hint.text)
+		page.close()
+	# A reply that lands after the page closed changes nothing and sends nothing more.
+	GameState.cave_frost = {}
+	host.sent.clear()
+	host.replies = [started]
+	host.hold = true
+	var late := FrostZippersUI.new()
+	root.add_child(late)
+	late.set_process(false)
+	late.start(0, day, CaveFrostView.site(cell, CaveFrost.center(cell)))
+	var page_id := late._page_id
+	late.close()
+	host.hold = false
+	if late._ticket or not late._path.is_empty():
+		problems.append("A closed page changed before the reply.")
+	for frame: int in 3:
+		if is_instance_valid(late) and (late._ticket or not late._path.is_empty()):
+			problems.append("A late reply opened a closed page.")
+		await root.get_tree().process_frame
+	if not host.replies.is_empty() or host.sent != [[&"cave_frost_start", [0, day, Mode.STANDARD, page_id]], [&"cave_frost_cancel", [page_id]]]:
+		problems.append("After closing it sent %s." % [host.sent])
+	FarmCommands.guest = old[0]
+	FarmCommands.remote = old[1]
+	MinigameSettings.set_mode(old[2])
+	GameState.cave_frost = old[3]
+	CoopWalkers.in_area = old[4]
+	return " ".join(problems)
 
 
 ## The page asks for its own commands, ends on a final refusal, and only counts this player's finish.
