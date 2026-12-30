@@ -403,11 +403,11 @@ func test_walking_away_drops_the_pick() -> String:
 	return await _at_offer(func(room: WalkAreaScene) -> String:
 		var ui := room.ledge.performance.panel
 		_key(KEY_RIGHT)
-		room.walker.position.x -= 0.3
+		room.walker.position.x -= 1.0
 		room._process(0.01)
 		if not ui._picked:
-			return "A small shift dropped the pick."
-		room.walker.position.x -= 0.3
+			return "The picking tap's own steps dropped the pick."
+		room.walker.position.x -= 1.0
 		room._process(0.01)
 		if ui.keys.take.has_focus() or ui.keys.keep.has_focus():
 			return "A choice kept focus after walking."

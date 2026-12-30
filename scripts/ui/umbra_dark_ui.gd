@@ -2,8 +2,8 @@ extends Control
 ## Two small panels leave the sky, the benches and the way back to the rope open.
 
 const CHOICE_WAIT_S := 0.6
-## Walking this far from where a choice was picked drops the pick.
-const PICK_KEPT_M := 0.5
+## Walking this far from where a choice was picked drops the pick. The picking tap itself walks up to about a metre.
+const PICK_KEPT_M := 1.5
 
 var ledge: UmbraLedge
 var story: VBoxContainer
