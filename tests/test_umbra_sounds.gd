@@ -1,6 +1,14 @@
 extends RefCounted
 ## The Society's sounds, the quiet for the dark, and no line left unused.
 const Places := preload("res://tests/test_place_sounds.gd")
+## Lines whose key is put together in code: how the path starts, and the code that builds it.
+const BUILT: Dictionary[String, String] = {
+	"society/members": "\"members/%d\"",
+	"meter_pages/mark_": "\"mark_%d\"", "meter_pages/shape_": "\"shape_%d\"",
+	"dark/knew/": "\"dark/knew/%d\"",
+	"widest/left_": "key + \"_minus\"", "widest/right_": "key + \"_plus\"",
+	"edge/card/": "for key: String in STEPS:",
+}
 
 
 func test_every_sound_has_its_words() -> String:
@@ -84,5 +92,12 @@ func _walk(table: Dictionary, at: String, text: String, unused: PackedStringArra
 			_walk(value, at + key + "/", text, unused)
 		elif value is String or value is Array and not value.is_empty() and not value[0] is float:
 			var named := RegEx.create_from_string("[\"/]%s\"(?!\\s*:)" % key)
-			if named.search(text) == null:
+			if named.search(text) == null and not _is_built(at + key, text):
 				unused.append(at + key)
+
+
+func _is_built(path: String, text: String) -> bool:
+	for start: String in BUILT:
+		if path.begins_with(start) and BUILT[start] in text:
+			return start != "edge/card/" or UmbraCardUI.STEPS.has(path.trim_prefix(start))
+	return false

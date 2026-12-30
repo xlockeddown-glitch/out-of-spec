@@ -242,7 +242,7 @@
 		"take_key": "Take in",
 		"day": "Day {day}",
 		"label": "{letter}, {place}",
-		"axis_light": "Light, in lux", "axis_time": "Time", "axis_seconds": "Time, in seconds",
+		"axis_light": "Light, in lux", "axis_seconds": "Time, in seconds",
 		"steady": "Steady: {lux} lux",
 		"lowest": "Lowest: {lux} lux",
 		"down": "Down mark: {s} s",
