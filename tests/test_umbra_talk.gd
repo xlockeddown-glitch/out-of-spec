@@ -289,7 +289,7 @@ func _press(button: Button, how: String) -> void:
 
 func _find(screen: Node, words: String) -> Button:
 	for button: Button in screen.find_children("*", "Button", true, false):
-		if button.text == words and button.is_visible_in_tree():
+		if button.text.get_slice(". ", 1) == words and button.is_visible_in_tree():  # "2. " in front is its key.
 			return button
 	return null
 
