@@ -145,7 +145,7 @@ func test_every_line_is_used() -> String:
 		return "Unused: " + ", ".join(unused)
 	# Words that other sections or files use don't keep a line alive, nor does an ending no code builds.
 	var dead := PackedStringArray(["dark/signal", "dark/marks", "dark/knew/999", "dark/knew/8", "meter_pages/mark_unused",
-			"talk/writing_now", "hints/writing_now", "society/writing_now", "line_test/on_rack", "edge/slid", "stones/title_x", "pass_light/marks"])
+			"talk/writing_now", "hints/writing_now", "hints/accept", "hints/slips", "society/writing_now", "line_test/on_rack", "edge/slid", "stones/title_x", "pass_light/marks"])
 	var kept := PackedStringArray()
 	for path: String in dead:
 		if _is_used(path, files):
@@ -202,8 +202,10 @@ func _asks(text: String, reader: Array, key: String) -> bool:
 
 ## A judge names a hint, or a slip in the limits does.
 func _is_hint(id: String, files: PackedStringArray) -> bool:
-	if "\"%s\"" % id in JSON.stringify(DataManager.get_value(UmbraCase.TABLE, "limits", {})):
-		return true
+	var limits: Dictionary = DataManager.get_value(UmbraCase.TABLE, "limits", {})
+	for limit: Variant in limits.values():
+		if limit is Dictionary and id in limit.get("slips", {}):
+			return true
 	for text: String in files:
 		if "class_name UmbraCase\n" in text and "\"%s\"" % id in text:
 			return true
