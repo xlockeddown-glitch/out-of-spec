@@ -27,7 +27,7 @@ const FINAL: Array[String] = [OVER, TAKEN, MOVED, LAPSED] # asking again cannot 
 const FIRST: Array[Vector2i] = [Vector2i(3, 2), Vector2i(3, 5)]
 const SECOND: Array[Vector2i] = [Vector2i(5, 5), Vector2i(6, 5)]
 const DEEP: Array[Vector2i] = [Vector2i(7, 1), Vector2i(8, 1), Vector2i(17, 3), Vector2i(14, 7), Vector2i(3, 9), Vector2i(5, 9)]
-const WALL_STEP_M := 0.55
+const WALL_STEP_M := 0.72
 
 
 ## The day's picks never depend on the doors, so opening one moves no strip and only adds one.
