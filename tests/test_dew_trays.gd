@@ -709,9 +709,7 @@ func test_clearance() -> String:
 							break
 					if first.is_finite() and first == clear and at != first:
 						return "Moved a clear main on %d day %d from %s to %s." % [world, day, first, at]
-					# With no room anywhere, a spare in the open may stand in for a hidden main.
-					var moved_out := not clear.is_finite() and at.is_finite() and _touches(first, gap, day) and not _touches(at, gap, day)
-					if not moved_out and at != (clear if clear.is_finite() else first):
+					if at != (clear if clear.is_finite() else first):
 						return "Wrong spare on %d day %d at %s." % [world, day, at]
 					if not at.is_finite():
 						continue

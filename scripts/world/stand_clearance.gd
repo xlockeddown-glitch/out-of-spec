@@ -20,17 +20,11 @@ static func order(world: int, day: int, slot: int, sites: Array[Vector2], count:
 	if not _orders.has(key):
 		var clear: Array[Vector2] = []
 		var crowded: Array[Vector2] = []
-		var hidden: Array[Vector2] = []
 		var reach := radius + GAP_M
 		for i: int in range(slot, sites.size(), count):
 			var at := sites[i]
-			if _room(at, reach, day):
-				clear.append(at)
-			else:
-				# With no room to spare, a crowded spot beats one under a rock.
-				(hidden if _under_rock(at, reach) else crowded).append(at)
+			(clear if _room(at, reach, day) else crowded).append(at)
 		clear.append_array(crowded)
-		clear.append_array(hidden)
 		clear.make_read_only()
 		_orders[key] = clear
 	return _orders[key]
@@ -79,16 +73,10 @@ static func _room(at: Vector2, reach: float, day: int) -> bool:
 					continue
 				if at.distance_to(Vector2(p.x, p.y)) < reach + p.z:
 					return false
-	return not _under_rock(at, reach)
-
-static func _under_rock(at: Vector2, reach: float) -> bool:
-	var bucket := Vector2i((at / 8.0).floor())
-	for z: int in range(-1, 2):
-		for x: int in range(-1, 2):
-			for rock: Dictionary in _rocks.get(bucket + Vector2i(x, z), []):
+			for rock: Dictionary in _rocks.get(cell, []):
 				if _rock_gap(at, rock.at, rock.size) < reach:
-					return true
-	return false
+					return false
+	return true
 
 # A column also hides the ground behind it. Each metre up moves its
 # silhouette one metre along both axes, away from the fixed camera.
