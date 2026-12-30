@@ -62,6 +62,7 @@ func _full() -> Dictionary:
 		"now_pass": 22, "matched": true, "flag": -9.5, "flag_pass": 5, "seen": 15, "wait_until": NOW + 0.02,
 		"by": ["host", "guest_2"], "now_owner": ["", "", "", "guest_2"], "line_seconds": 0.0,
 		"bar_passes": [7, 9], "bars": [14.5, 21.0, 18.0, 20.25], "flag_at": NOW - 1.0,
+		"near_side": false, "angles": [],
 	}
 
 

@@ -56,6 +56,8 @@ const MARKS: Dictionary[String, String] = {
 	"umbra/stones/put": "{letter}",
 	"umbra/stones/take": "{letter}",
 	"umbra/stones/out_at": "{letter} {name}",
+	"umbra/widest/minutes": "{mean}",
+	"umbra/widest/wait": "{n}",
 	"umbra/edge/north": "{km}",
 	"umbra/edge/south": "{km}",
 	"umbra/edge/one": "{pass} {pass}",
@@ -136,6 +138,8 @@ const FACT_WORDS: Array[Array] = [
 	["umbra/hints/clock_wrong_way", "2.4 seconds", 2.4, "clock of B"],
 	["umbra/society/test", "all eleven marks", 11.0, "viewers"],
 	["umbra/society/test", "one part in 32\u202f000", 32000.0, "parts of sunlight"],
+	["umbra/widest/trip", "three times", 3.0, "staff readings"],
+	["umbra/widest/home", "Three readings", 3.0, "staff readings"],
 	["umbra/society/ready", "Eleven marks", 11.0, "viewers"],
 	["umbra/society/watch", "Eleven guesses", 11.0, "guesses"],
 	["umbra/society/third", "About a third", 3.0, "one part of the light"],
@@ -170,6 +174,13 @@ const NUMBER_WORDS: String = ("zero|one|two|three|four|five|six|seven|eight|nine
 		+ "|ninth|tenth|eleventh|double|doubles|pair")
 ## Every number a line names, in digits or words. A new or changed one has to be looked at here.
 const NUMBERS: Dictionary[String, String] = {
+	"umbra/widest/tickets": "three",
+	"umbra/widest/trip": "three",
+	"umbra/widest/align": "both",
+	"umbra/widest/home": "three",
+	"umbra/widest/minutes": "360 7.65",
+	"umbra/widest/seats": "both",
+	"umbra/widest/desmond": "two one",
 	"umbra/hints/none_pass": "eleven",
 	"umbra/hints/all_pass": "one",
 	"umbra/hints/two_meters": "one one",
@@ -305,6 +316,7 @@ func _facts() -> Dictionary[String, float]:
 	var viewers: Dictionary = umbra["viewers"]
 	var knob: Dictionary = _raw("knob")
 	return {
+		"staff readings": float(UmbraWidest.READS),
 		"viewers": float((viewers["lux"] as Array).size()),
 		"parts of sunlight": snappedf(float(meters["steady_lux"]) / float(viewers["safe_lux"]), 1000.0),
 		"guesses": float(str(umbra["society"]["pool"]).replace("\n", "·").split("·", false).size()),
