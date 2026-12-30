@@ -5,8 +5,6 @@ extends Node3D
 ## spot is bare floor and nothing changes for anyone. Shows only; no rules.
 
 const CANVAS := Color(0.62, 0.55, 0.42)
-const ROLL := Color(0.28, 0.34, 0.40)
-const STEEL := Color(0.45, 0.48, 0.54)
 const DARK := Color(0.12, 0.12, 0.13)
 const EMBER := Color(0.95, 0.55, 0.2)
 ## The heater's glow [PLACEHOLDER].
@@ -37,14 +35,14 @@ func _ready() -> void:
 	if _zone in CoopWalkers.WALK_ZONES:
 		_tent_body = TunnelWalker.prop_box(_camp, Vector3(0, 0.7, 0), Vector3(2.0, 1.4, 2.2))
 	if _zone == Shuttle.DEIMOS:
-		_camp.add_child(_part(HubRocks.canopy(), Vector3(0.0, 0.7, 0.0), null))
-		_camp.add_child(_part(_box(Vector3(2.0, 0.04, 2.4)), Vector3(0.0, 0.02, 0.0), _flat(DARK)))
-		_camp.add_child(_part(_box(Vector3(0.5, 0.14, 1.6)), Vector3(1.25, 0.07, 0.0), _flat(ROLL)))
-		MoonProps.soften(_camp.get_child(-2))
-		HubRocks.fitting(_camp.get_child(-1) as MeshInstance3D, "roll")
+		# The moon fittings take their dimensions from the mount.
+		_camp.add_child(TunnelLook.part(HubRocks.canopy(), Vector3.UP * 0.7, null))
+		var mat := CuteLook.box_mesh(Vector3(2.0, 0.04, 2.4), 0.45)
+		_camp.add_child(TunnelLook.part(mat, Vector3.UP * 0.02, TunnelLook.flat_mat(DARK)))
+		RoundKit.node(_camp, "Bedroll", "far_roll", CampSurveyArt.bedroll, Vector3(1.25, 0.07, 0))
 	else:
 		FarCampArt.pitch(_camp, Camp.is_moon_camp(_zone))
-	FarCampArt.stove(_camp, _glow(EMBER, 1.4))
+	FarCampArt.stove(_camp, TunnelLook.glow_mat(EMBER, 1.4))
 	var light := OmniLight3D.new()
 	light.position = Vector3(-1.25, 0.9, 0.9)
 	light.light_color = EMBER
@@ -70,33 +68,3 @@ func show_open(open: bool) -> void:
 
 func is_shown() -> bool:
 	return _camp != null and _camp.visible
-
-
-static func _box(size: Vector3) -> Mesh:
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	return mesh
-
-
-static func _flat(color: Color) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = 0.9
-	return material
-
-
-static func _glow(color: Color, energy: float) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color.BLACK
-	material.emission_enabled = true
-	material.emission = color
-	material.emission_energy_multiplier = energy
-	return material
-
-
-static func _part(mesh: Mesh, at: Vector3, material: Material) -> MeshInstance3D:
-	var part := MeshInstance3D.new()
-	part.mesh = mesh
-	part.position = at
-	part.material_override = material
-	return part
