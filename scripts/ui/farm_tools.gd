@@ -8,8 +8,9 @@ const NAMES: Dictionary[Tool, String] = {
 	Tool.HANDS: "Hands", Tool.PROBE: "Probe", Tool.SEEDS: "Seeds",
 	Tool.CHECK: "Check", Tool.STACK: "Stack", Tool.SURVEY: "Survey",
 	Tool.BOARD: "Board", Tool.SCOOTER: "Scooter", Tool.ELECTRIC: "Electric", Tool.TRAIL: "Trail board", Tool.ATV: "ATV",
-	Tool.MOTORCYCLE: "Motorcycle",
 	Tool.SHOVEL: "Shovel",
+	# "Motorcycle" is too wide for a tile.
+	Tool.MOTORCYCLE: "Sidecar",
 }
 const RIDES: Dictionary[Tool, String] = {
 	Tool.BOARD: FirstWheels.BOARD, Tool.SCOOTER: FirstWheels.SCOOTER, Tool.ELECTRIC: FirstWheels.ELECTRIC, Tool.TRAIL: FirstWheels.TRAIL, Tool.ATV: FirstWheels.ATV,
