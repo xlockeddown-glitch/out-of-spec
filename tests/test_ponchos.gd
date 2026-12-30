@@ -181,6 +181,13 @@ func _outfits(model: WalkerModel) -> String:
 	for side: int in 2:
 		if model._poncho_parts[side + 3].get_parent() != model._arms[side]:
 			return "A shoulder did not lift with the arm."
+		model.pose_leg(side, 0.5, 0.0)
+		if model._poncho_parts[0].get_blend_shape_value(side) <= 0.0:
+			return "The hem caught a knee."
+		model.pose_leg(side, -0.5, 0.0)
+		if model._poncho_parts[2].get_blend_shape_value(side) <= 0.0:
+			return "The back caught a boot."
+		model.pose_leg(side, 0.0, 0.0)
 	for seated: bool in [true, false]:
 		model.set_seated(seated)
 		if model._poncho_parts[0].visible == seated or model._poncho_parts[1].visible != seated:
@@ -274,4 +281,15 @@ func _step(picker: PickerUI, sizes: Sizes) -> String:
 		click.button_index = MOUSE_BUTTON_LEFT
 		click.pressed = pressed
 		picker.get_viewport().push_input(click, true)
-	return "" if model.poncho() == "" else "Click did not take the poncho off."
+	if model.poncho() != "":
+		return "Click did not take the poncho off."
+	for button: Button in [next, prev]:
+		for pressed: bool in [true, false]:
+			var tap := InputEventScreenTouch.new()
+			tap.position = button.get_viewport().get_final_transform() * button.get_global_rect().get_center()
+			tap.pressed = pressed
+			Input.parse_input_event(tap)
+			await sizes._frames()
+		if model.poncho() != ("marigold" if button == next else ""):
+			return "A tap missed " + button.name
+	return ""
