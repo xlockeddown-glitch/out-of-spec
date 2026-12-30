@@ -15,6 +15,7 @@ const THROUGH_THE_CARD: Array[StringName] = [&"side_step", &"side_read", &"side_
 const CAVE_JOB_SCREENS: Dictionary[String, String] = {
 	"cave_cores": "res://scripts/ui/core_halves_ui.gd",
 	"cave_frost": "res://scripts/ui/frost_zippers_ui.gd",
+	"cave_sieve": "res://scripts/ui/grit_sieve_ui.gd",
 }
 ## Not actions, and not for a screen to call either.
 const RAW: Array[StringName] = [&"add_rover_usage", &"calibrate", &"park_rover", &"set_rover_uplink"]

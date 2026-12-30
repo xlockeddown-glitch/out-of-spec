@@ -769,10 +769,13 @@ func nearest_target() -> Dictionary:
 			best_d = d
 			best = "air:%s" % cell
 	var nearby_pool: String = ""
+	var pool_d := INF
 	for pool: Dictionary in area.fishing_spots:
 		if pool.id in Fishing.LOCAL_POOLS:
-			if _dist(area.cell_to_world(pool.cell)) <= REACH_M:
+			var d := _dist(area.cell_to_world(pool.cell))
+			if d <= REACH_M and d < pool_d:
 				nearby_pool = "fish:" + str(pool.id)
+				pool_d = d
 			continue
 		var d: float = _dist(area.cell_to_world(pool["cell"]))
 		if d <= best_d:
@@ -821,17 +824,21 @@ func nearest_target() -> Dictionary:
 	if area.has_exit():
 		var hatch_d: float = _dist(area.cell_to_world(area.hatch_cell))
 		if hatch_d <= best_d:
+			best_d = hatch_d
 			best = "hatch"
 	if area.id == WhiteWalk.ID and GameState.side_state[SupperQuest.ID].stage in SupperQuest.WALK and best != "door:" + WhiteWalk.DOOR:
 		return {"call": _look_for_light, "hint": "[%s] %s" % [Controls.prompt(&"interact"), SupperQuest.line("look")]}
 	if best == "relay_hut:table" and GameState.side_state[SupperQuest.ID].stage == "arrived":
 		return {"call": _supper.bind("table"), "hint": "[%s] %s" % [Controls.prompt(&"interact"), SupperQuest.line("sit")]}
-	if best == "":
+	if best == "" and deposit != "":
 		best = deposit
+		best_d = nearest
 	if best == "" and _cupboard != null:
 		var slot := AiringCupboard.slot(GameState)
 		if slot >= 0 and _dist(area.cell_to_world(AiringCupboard.SLOTS[slot])) <= REACH_M:
 			return {"pickup": "sock", "call": _pick_sock.bind(slot), "hint": "[%s] %s" % [Controls.prompt(&"interact"), AiringCupboard.line("pickup")]}
+	var job := CaveJobs.prompt_target(cave_jobs)
+	var job_d := INF if job.is_empty() else _dist(job.at)
 	if best == "":
 		# The book only borrows E where no station or door can use it.
 		var id: String = DailyDials.PLACES.get(area.id, "")
@@ -843,30 +850,24 @@ func nearest_target() -> Dictionary:
 		if nearby_pool == "" and meeting.is_empty() and marbles != null:
 			var marble_target := marbles.target()
 			if not marble_target.is_empty():
-				var beside := CaveJobs.prompt_target(cave_jobs) # the nearer of the two takes the key
-				return beside if not beside.is_empty() and _dist(beside.at) < _dist(marbles.position) else marble_target
-		if nearby_pool == "" and meeting.is_empty() and not cave_jobs.is_empty():
-			var cave_job := CaveJobs.prompt_target(cave_jobs)
-			if not cave_job.is_empty():
-				return cave_job
-		# A cave job beside an animal takes the key when it is the nearer of the two.
-		if not meeting.is_empty() and not cave_jobs.is_empty():
-			var job := CaveJobs.prompt_target(cave_jobs)
-			if not job.is_empty() and _dist(job.at) < _dist(cave_meeting.position):
-				return job
-		if nearby_pool == "" or not meeting.is_empty():
+				return job if job_d < _dist(marbles.position) else marble_target
+		var meeting_d := INF if meeting.is_empty() else _dist(cave_meeting.position)
+		if job_d < minf(pool_d, meeting_d):
+			return job
+		if nearby_pool == "" or (not meeting.is_empty() and (job.is_empty() or meeting_d <= pool_d)):
 			return meeting
 		best = nearby_pool
-	# A cave job beside an ore seam or a pool takes the key when it is the nearer of the two.
-	if not cave_jobs.is_empty() and (best.begins_with("deposit:") or best.begins_with("fish:")):
-		var job := CaveJobs.prompt_target(cave_jobs)
-		if not job.is_empty():
-			var rival := nearest
-			for pool: Dictionary in area.fishing_spots:
-				if best == "fish:" + str(pool.id):
-					rival = _dist(area.cell_to_world(pool.cell))
-			if _dist(job.at) < rival:
-				return job
+		best_d = pool_d
+	elif not cave_jobs.is_empty() and (best.begins_with("deposit:") or best.begins_with("fish:")):
+		if pool_d < best_d:
+			best = nearby_pool
+			best_d = pool_d
+		if cave_meeting != null and cave_meeting.is_processing():
+			var meeting := cave_meeting.target()
+			if not meeting.is_empty() and _dist(cave_meeting.position) < minf(best_d, job_d):
+				return meeting
+	if job_d < best_d:
+		return job
 	var interaction: Variant = _interactions.get(best)
 	if not interaction is Array:
 		return {}

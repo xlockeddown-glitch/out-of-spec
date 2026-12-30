@@ -90,7 +90,9 @@ func _name_tag_of(player_id: String) -> String:
 
 func _exit_tree() -> void:
 	CoopWalkers.cart_nodes.clear()
-	# Whoever leaves the farm is in the rover.
+	CoopWalkers.bike_nodes.clear()
+	# Whoever leaves the farm is in the rover. A sidecar empties first, while the bike has a place.
+	CoopWalkers._empty_sidecar(GameState.local_player_id)
 	CoopWalkers.out.erase(GameState.local_player_id)
 	CoopWalkers.riding.erase(GameState.local_player_id)
 
@@ -117,11 +119,11 @@ func _sync_carts(delta: float) -> void:
 
 
 func cart_target() -> Dictionary:
-	if not _own or GameState.carts.is_empty():
+	if not _own:
 		return {}
 	var own := GameState.local_player_id
 	if CoopWalkers.driving.has(own):
-		return {"at": _own.global_position, "verb": "Park the cart", "action": &"get_out_in", "cart": own}
+		return {"at": _own.global_position, "verb": "Park the cart", "action": &"get_out_in", "cart": own, "id": GolfCart.ID + own}
 	var best := GolfCart.REACH
 	var result := {}
 	var other := nearby_other_rover()
@@ -129,15 +131,22 @@ func cart_target() -> Dictionary:
 		best = minf(best, _own.global_position.distance_to(other.global_position))
 	if rover_in_reach():
 		best = minf(best, _own.global_position.distance_to(rover.global_position))
+	var ids: Array[String] = []
 	for who: String in GameState.carts:
-		var info := CoopWalkers.vehicle("cart_" + who)
+		ids.append(GolfCart.ID + who)
+	for who: String in CoopWalkers.rolling:
+		if who != own and Motorcycle.here(CoopWalkers, who):
+			ids.append(Motorcycle.ID + who)
+	for id: String in ids:
+		var info := CoopWalkers.vehicle(id)
+		var who: String = info.owner
 		if absf(info.speed) >= 0.5:
 			continue
 		var pos: Vector3 = info.at.origin
 		var gap := _own.global_position.distance_to(pos)
-		if gap <= best and (who == own or CoopWalkers.free_seats("cart_" + who) > 0):
+		if gap <= best and (who == own or CoopWalkers.free_seats(id) > 0):
 			best = gap
-			result = {"at": pos, "verb": "Drive the cart" if who == own else "Ride along", "action": &"get_out_in", "cart": who}
+			result = {"at": pos, "verb": "Drive the cart" if who == own else "Ride along", "action": &"get_out_in", "cart": who, "id": id}
 	return result
 
 
@@ -230,6 +239,11 @@ func _process(delta: float) -> void:
 		if CoopWalkers.cart_nodes.has(who):
 			_sync_rider(who, CoopWalkers.cart_nodes[who])
 	_show_friends(CoopWalkers.out, delta)
+	# The drivers have only now moved, and a sidecar's seat goes along with one of them.
+	for who: String in CoopWalkers.riding:
+		var figure: Variant = CoopWalkers.vehicle(CoopWalkers.riding_rover(who), _rover_node).node
+		if figure is WalkerModel and _riders.has(who):
+			_riders[who].follow(figure, 0)
 	_name_drivers()
 
 

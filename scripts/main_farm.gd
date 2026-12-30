@@ -913,7 +913,7 @@ func _flat_text() -> String:
 		return ""
 	var own: String = GameState.local_player_id
 	var rover_id: String = CoopWalkers.riding_rover(own) if CoopWalkers.is_riding(own) else _rover.rover_id
-	if rover_id.begins_with("cart_") or GameState.rover_is_away(rover_id) or not RoverFuel.is_empty(GameState.rover_fuel_liters(rover_id)):
+	if GolfCart.owner_of(rover_id) != "" or GameState.rover_is_away(rover_id) or not RoverFuel.is_empty(GameState.rover_fuel_liters(rover_id)):
 		return ""
 	return RoverController.flat_line()
 
@@ -1232,7 +1232,7 @@ func _farm_target() -> Dictionary:
 		if not water.is_empty() and water.get("spot") != Fishing.FORD_POOL:
 			return {"at": water.at, "verb": Fishing.GET_OUT, "action": &"get_out_in"}
 		var id := CoopWalkers.riding_rover(GameState.local_player_id)
-		if id.begins_with("cart_"):
+		if GolfCart.owner_of(id) != "":
 			return {"at": CoopWalkers.vehicle(id).at.origin, "verb": VERB_HOP_OFF, "action": &"get_out_in"}
 		var ride_node: RoverController = rover_node_for_id(id)
 		if ride_node != null and not GameState.rover_is_away(ride_node.rover_id):
@@ -5030,10 +5030,7 @@ func _board_at_stall(pins: bool = false, kind: String = BuiltWheels.TRAIL) -> Ar
 	GameClock.day_started.connect(_stall.close.unbind(1))
 	_torque_game.bucket_pins = pins
 	_torque_game.setup_hint = "Skip to keep your grade." if pins else "Skip to keep your range."
-	var ride_name: String = BuiltWheels.RIDES[kind].name
-	if ride_name != ride_name.to_upper():
-		ride_name = ride_name.to_lower()
-	var subject: String = "The digger's bucket pins" if pins else "The %s's wheel nuts" % ride_name
+	var subject: String = "The digger's bucket pins" if pins else "The %s's wheel nuts" % BuiltWheels.label(kind)
 	var score: int = await _play_torque(_torque_game, Time.get_ticks_usec(), subject, here)
 	if not is_inside_tree():
 		return []
@@ -5105,11 +5102,12 @@ func _go_to_dome() -> void:
 
 
 ## F: out of the stopped rover, back in from nearby, ride another rover, or hop off.
-func _cart_key(who: String) -> void:
+func _cart_key(who: String, id: String = "") -> void:
+	if id == "":
+		id = GolfCart.ID + who
 	var own := GameState.local_player_id
 	var aboard: bool = not CoopWalkers.driving.has(own)
 	var before: Array = CoopWalkers.out.get(own, [])
-	var id := "cart_" + who
 	CoopWalkers.asking = true
 	if who != own:
 		var hop := CoopWalkers.is_riding(own)
@@ -5118,7 +5116,8 @@ func _cart_key(who: String) -> void:
 		if reply != "" and is_inside_tree():
 			_say_now_and_then(reply)
 		elif is_inside_tree() and hop:
-			var drop: Vector3 = CoopWalkers._clear_side_spot(id, 0)
+			# The host has placed its own walker already. Looking again would find it in the way.
+			var drop: Vector3 = CoopWalkers._clear_side_spot(id, 0) if FarmCommands.guest else CoopWalkers.spot(CoopWalkers.out[own])
 			CoopWalkers.went_hopped_off(drop.x, drop.z)
 		elif is_inside_tree():
 			CoopWalkers.went_riding(id)
@@ -5146,8 +5145,8 @@ func _get_out_or_in() -> void:
 	var own: String = GameState.local_player_id
 	if CoopWalkers.is_riding(own):
 		var ride_id: String = CoopWalkers.riding_rover(own)
-		if ride_id.begins_with("cart_"):
-			_cart_key(ride_id.trim_prefix("cart_"))
+		if GolfCart.owner_of(ride_id) != "":
+			_cart_key(GolfCart.owner_of(ride_id), ride_id)
 			return
 		var ride_node: RoverController = rover_node_for_id(ride_id)
 		if ride_node == null or GameState.rover_is_away(ride_id):
@@ -5172,7 +5171,7 @@ func _get_out_or_in() -> void:
 	if CoopWalkers.on_foot():
 		var cart: Dictionary = _walkers.cart_target() if _walkers else {}
 		if not cart.is_empty():
-			_cart_key(cart.cart)
+			_cart_key(cart.cart, cart.id)
 			return
 		if _walkers != null and (not _walkers.rover_in_reach() or GameState.tractor_locked(_rover.rover_id)):
 			var other: RoverController = _walkers.nearby_other_rover()

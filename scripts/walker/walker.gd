@@ -153,7 +153,7 @@ func _roll(who: String, here: Vector2, to: Vector3, delta: float) -> Vector3:
 	running = false
 	var kind: String = CoopWalkers.rolling[who]
 	var empty: bool = FirstWheels.powered(kind) and GameState.ride_charge(who, kind) == 0.0
-	return forward * road.coast(kind, to.length(), uphill, delta, empty)
+	return forward * road.coast(kind, to.length(), uphill, delta, empty, Motorcycle.has_company(CoopWalkers, who))
 
 
 var cart_speed: float = 0.0

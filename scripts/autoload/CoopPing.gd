@@ -185,7 +185,7 @@ func _answer(who: String, told: Array, now: int) -> void:
 		yaw = walkers.out[who][3]
 	elif not dome:
 		var rid: String = walkers.riding_rover(who) if walkers.is_riding(who) else farm.rover_for(who)
-		var ride: Variant = walkers.vehicle(rid).at if rid.begins_with("cart_") else farm._rover_transform_now(rid)
+		var ride: Variant = farm._rover_transform_now(rid)
 		if not ride is Transform3D:
 			return
 		yaw = ride.basis.get_euler().y

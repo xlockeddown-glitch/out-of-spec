@@ -2300,6 +2300,16 @@
       7
     ]
   },
+  "motorcycle": {
+    "root": "motorcycle",
+    "parts": ["body", "emit_headlight", "stem", "wheel_0", "wheel_1", "wheel_2"],
+    "min": [-3.78894, 0.0, -7.99756],
+    "max": [12.75, 9.81, 7.99756],
+    "sha256": null,
+    "glowing_materials": ["emit_FFF4B8"],
+    "unit": 0.1,
+    "triangle_budget": 30000
+  },
   "mug_ring": {"root": "mug_ring", "parts": ["stain"], "min": [-2.5, 0.0, -2.5], "max": [2.5, 1.0, 2.5], "sha256": "ee42dd0d151a57967cf69f6d7d04889e502e2f94cc7d3c720ca554a0f84f4a5e", "glowing_materials": [], "unit": 0.025, "triangle_budget": 3000},
   "ore_fissure": {
     "root": "ore_fissure",

@@ -223,6 +223,7 @@ const ATV_MODEL := "res://assets/voxels_cute/atv.glb"
 const RIDE_MODELS := {
 	FirstWheels.TRAIL: "res://assets/voxels_cute/trail_board.glb",
 	FirstWheels.ATV: ATV_MODEL,
+	FirstWheels.MOTORCYCLE: Motorcycle.MODEL,
 	FirstWheels.BOARD: "res://assets/voxels_cute/skateboard.glb",
 	FirstWheels.SCOOTER: "res://assets/voxels_cute/kick_scooter.glb",
 	FirstWheels.ELECTRIC: "res://assets/voxels_cute/electric_scooter.glb",
@@ -235,12 +236,27 @@ var _wheels: Array[Node3D] = []
 var _stem: Node3D
 
 
+func _exit_tree() -> void:
+	for who: String in CoopWalkers.bike_nodes.keys():
+		_forget_bike(who)
+
+
+## A newer figure's entry is left alone.
+func _forget_bike(who: String) -> void:
+	if CoopWalkers.bike_nodes.get(who) == self:
+		CoopWalkers.bike_nodes.erase(who)
+
+
 ## Only farm figures carry wheels. A friend uses the same joints and deck as this player.
 func show_gear(who: String) -> void:
 	var held: bool = CoopWalkers.finders.has(who)
 	show_finder(held)
 	var kind: String = CoopWalkers.rolling.get(who, CoopWalkers.last_ride.get(who, ""))
 	var mounted: bool = CoopWalkers.rolling.has(who)
+	if mounted and kind == FirstWheels.MOTORCYCLE:
+		CoopWalkers.bike_nodes[who] = self
+	else:
+		_forget_bike(who)
 	if mounted != _mounted or kind != _ride_kind:
 		_figure.rotation = Vector3.ZERO
 		for side: int in 2:
@@ -267,7 +283,7 @@ func show_gear(who: String) -> void:
 		for part: Node3D in _ride_slot.find_children("wheel_*", "MeshInstance3D", true, false):
 			_wheels.append(part)
 		_stem = _ride_slot.find_child("stem", true, false) as Node3D
-	_ride_slot.visible = not held and not CoopWalkers.hands_busy(who) and not _seated and (_mounted or kind != FirstWheels.ATV)
+	_ride_slot.visible = not held and not CoopWalkers.hands_busy(who) and not _seated and (_mounted or kind not in [FirstWheels.ATV, FirstWheels.MOTORCYCLE])
 	if _mounted:
 		_ride_slot.transform = Transform3D.IDENTITY
 	else:

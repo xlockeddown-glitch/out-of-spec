@@ -13,6 +13,8 @@ const CaveCoresScript: GDScript = preload("res://scripts/world/cave_cores.gd")
 const CaveCoresViewScript: GDScript = preload("res://scripts/world/cave_cores_view.gd")
 const CaveFrostScript: GDScript = preload("res://scripts/world/cave_frost.gd")
 const CaveFrostViewScript: GDScript = preload("res://scripts/world/cave_frost_view.gd")
+const CaveSieveScript: GDScript = preload("res://scripts/world/cave_sieve.gd")
+const CaveSieveViewScript: GDScript = preload("res://scripts/world/cave_sieve_view.gd")
 
 static var _entries: Dictionary = {}
 
@@ -49,6 +51,21 @@ static func entries() -> Dictionary:
 				"cancel": &"cave_frost_cancel",
 				"pose": CaveFrostScript.POSE,
 				"count": CaveFrostScript.COUNT,
+			},
+			CaveSieveScript.ID: {
+				"id": CaveSieveScript.ID,
+				"script": CaveSieveScript,
+				"view": CaveSieveViewScript,
+				"area": CaveSieveScript.AREA,
+				"book": "cave_sieve",
+				"signal": &"cave_sieve_changed",
+				"turns": "_cave_sieve_turns",
+				"answers": "_cave_sieve_answers",
+				"start": &"cave_sieve_start",
+				"finish": &"cave_sieve_finish",
+				"cancel": &"cave_sieve_cancel",
+				"pose": CaveSieveScript.POSE,
+				"count": CaveSieveScript.COUNT,
 			},
 		}
 	return _entries

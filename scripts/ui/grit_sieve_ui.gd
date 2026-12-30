@@ -6,6 +6,7 @@ const INK := PaperPanel.INK
 const GOLD: Color = ScopeTheme.SKILL_GROUPS["Field"]
 const MINT: Color = NotebookSticker.COLOURS[5]
 var _page_id := -get_instance_id()
+var _site: Dictionary = {}
 var _slot: int
 var _day: int
 var _at: Vector2
@@ -32,17 +33,23 @@ func _init() -> void:
 	for i: int in 40:
 		_circle.append(Vector2.from_angle(i * TAU / 40))
 
-func start(slot: int, day: int) -> void:
+func start(slot: int, day: int, site: Dictionary = {}) -> void:
+	_site = site
+	_cancel = _site.get("cancel", &"grit_cancel")
 	_slot = slot
 	_day = day
 	_mode = MinigameSettings.mode()
-	_at = GritSieve.place(GameState, slot, day) if FarmBorders.ground_known(GameState.world_seed) else Vector2.INF
-	if not _at.is_finite():
+	if _site.is_empty():
+		_at = GritSieve.place(GameState, slot, day) if FarmBorders.ground_known(GameState.world_seed) else Vector2.INF
+		if not _at.is_finite():
+			close.call_deferred(SieveRound.LATER)
+			return
+		for changed: Signal in [GameState.terrain_changed, GameState.stone_changed, GameState.structures_changed,
+				GameState.crops_changed, GameState.nails_changed, GameState.well_changed, GameState.boulders_changed]:
+			changed.connect(_site_changed)
+	elif _site.place.call(slot, day) != _site.cell:
 		close.call_deferred(SieveRound.LATER)
 		return
-	for changed: Signal in [GameState.terrain_changed, GameState.stone_changed, GameState.structures_changed,
-			GameState.crops_changed, GameState.nails_changed, GameState.well_changed, GameState.boulders_changed]:
-		changed.connect(_site_changed)
 	GameState.world_seed_changed.connect(close)
 	_axes = {JOY_AXIS_LEFT_X: int(signf(Pads.left_stick().x)), JOY_AXIS_LEFT_Y: int(signf(Pads.left_stick().y))}
 	var center := _panel.get_parent() as CenterContainer
@@ -95,7 +102,7 @@ func _show_step(stage: String, words: String, button: String = "") -> void:
 	var changed := stage != _stage
 	_stage = stage
 	_hint.text = words
-	_title.text = "Hand sieve" if _row.is_empty() else "%s mesh    Stars %d / 3" % [SieveRound.MESH[_row.mesh], _stars]
+	_title.text = _site.get("title", "Hand sieve") if _row.is_empty() else "%s mesh    Stars %d / 3" % [SieveRound.MESH[_row.mesh], _stars]
 	var three := stage in ["rock", "pick"]
 	for i: int in 3:
 		_buttons[i].visible = three or (i == 1 and button != "")
@@ -111,18 +118,20 @@ func _request() -> void:
 	_waiting = true
 	_pending = true
 	_lost = false
-	_show_step("wait", "Checking with the host...")
+	_show_step("wait", _site.get("checking", "Checking with the host..."))
 	_cancel_args = [_ticket if _ticket else _page_id]
-	var reply: Variant = await FarmCommands.request(&"grit_finish" if _ticket else &"grit_start",
+	var action: StringName = _site.get("finish", &"grit_finish") if _ticket else _site.get("start", &"grit_start")
+	var reply: Variant = await FarmCommands.request(action,
 		[_ticket, _picks] if _ticket else [_slot, _day, _mode, _page_id])
 	_waiting = false
 	if _closed:
 		return
 	_lost = not reply is Dictionary or reply.get("reason") in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT]
 	if _lost:
-		_show_step("retry", "No reply. The host may have your picks." if _ticket else "No reply from the host.", "Ask again")
+		var lost_finish: String = _site.get("lost_finish", "No reply. The host may have your picks.")
+		_show_step("retry", lost_finish if _ticket else "No reply from the host.", "Ask again")
 	elif not reply.ok:
-		if reply.reason in [SieveRound.LATER, SieveRound.MOVED]:
+		if reply.reason in [SieveRound.LATER, SieveRound.MOVED] or reply.reason in _site.get("final", []):
 			_pending = false
 		_show_step("retry", reply.reason, "Try again" if _pending else "")
 	elif _ticket:
@@ -132,11 +141,11 @@ func _request() -> void:
 		_ticket = reply.ticket
 		_cancel_args = [_ticket]
 		_mode = reply.mode
-		_row = SieveRound.deal(GameState.world_seed, _day, _slot, reply.level, _mode)
+		_row = SieveRound.deal(GameState.world_seed, _day, _slot, reply.level, _mode, _site.get("deal", "sieve"))
 		if _mode == Mode.OFF:
 			_show_step("scoop", "Scoop the grit to collect your find.", "Scoop")
 		else:
-			_show_step("scoop", "Scoop, rock with each arrow, then pick the star.", "Scoop")
+			_show_step("scoop", _site.get("goal", "Scoop, rock with each arrow, then pick the star."), "Scoop")
 
 func _finish(words: String) -> void:
 	_lost = false
@@ -216,10 +225,14 @@ func _process(delta: float) -> void:
 	_rest = _rest and Pads.is_anything_down()
 	_age += delta
 	var who := GameState.local_player_id
-	if _lost and _ticket and _day == GameState.grit_sieve.get("day") and _slot in GameState.grit_sieve.done.get(who, []):
-		_finish("The host counted your find. You earned Earthworks XP.")
-	if _age >= SieveRound.WAIT or _day != GameClock.get_day_index() or not OldShapes.near(GameState, who, _at):
-		close(SieveRound.LATER if _pending else "")
+	if _lost and _ticket:
+		var already_done: bool = _site.done.call(_slot, _day) if not _site.is_empty() \
+			else _day == GameState.grit_sieve.get("day") and _slot in GameState.grit_sieve.done.get(who, [])
+		if already_done:
+			_finish(_site.get("done_line", "The host counted your find. You earned Earthworks XP."))
+	var near: bool = OldShapes.near(GameState, who, _at) if _site.is_empty() else _site.near.call(who)
+	if _age >= SieveRound.WAIT or _day != GameClock.get_day_index() or not near:
+		close(_site.get("later", SieveRound.LATER) if _pending else "")
 	elif _settle > 0:
 		_settle = maxf(0, _settle - delta)
 		if _settle == 0:

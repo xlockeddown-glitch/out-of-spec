@@ -3,6 +3,7 @@ extends RefCounted
 
 const TRAIL := "trail"
 const ATV := "atv"
+const MOTORCYCLE := "motorcycle"
 const RIDES := {
 	TRAIL: {
 		"name": "Trail board",
@@ -28,6 +29,19 @@ const RIDES := {
 			{"id": "battery", "name": "Battery pack", "source": "harvest_in_spec", "count": 20, "hint": "Harvest in-spec crops on the farm"},
 		],
 	},
+	MOTORCYCLE: {
+		"name": "Motorcycle",
+		"needs": ATV,
+		"speeds": {"path": 14.0, "open": 10.0, "limit": 15.0, "hill_loss": 0.4, "company": 0.92},
+		"ranges": [3000, 3200, 3400, 3600],
+		"parts": [
+			{"id": "bike_frame", "name": "Frame", "source": "old_props", "count": 1, "hint": "Finish Old Props for Bram in the Colony Mine"},
+			{"id": "bike_motor", "name": "Motor", "source": "cores", "count": 15, "hint": "Match and join split drill cores"},
+			{"id": "bike_tires", "name": "Road tires", "source": "ride_distance", "count": 100, "hint": "Ride anything with wheels on roads and paths"},
+			{"id": "bike_lamp", "name": "Headlamp", "source": "gnats", "count": 25, "hint": "Catch glow gnats at night and let them go at the jar tree"},
+			{"id": "bike_sidecar", "name": "Sidecar", "source": "laundry", "count": 10, "hint": "Peg up loose laundry on the wash lines"},
+		],
+	},
 }
 const DIGGER := "digger"
 const NO_DIGGER := "No digger on this tractor. Get out and use the shovel, or build one at Bram's."
@@ -51,8 +65,17 @@ static func count(farm: Node, who: String, source: String) -> int:
 			return int(QuestEngine.is_done(farm, source))
 		"brams_ore_run":
 			return int(QuestEngine.is_done(farm, source, who))
-		"beacon_run":
+		"beacon_run", "old_props":
 			return int(QuestEngine.is_done(farm, source))
+		"cores", "laundry":
+			var prefix: String = "core_" if source == "cores" else "wash_"
+			var joined: int = 0
+			for rarity: String in ["common", "uncommon", "rare", "legendary"]:
+				joined += farm.action_count(prefix + rarity, who)
+			return joined
+		"gnats":
+			# The action count is one per trip to the tree, whatever was in the jar.
+			return farm.gnat_books.get(who, {}).get("total", 0)
 		"away_mining":
 			var away_total: int = 0
 			for area: String in HandMining.NODES:
@@ -92,9 +115,26 @@ static func hint(farm: Node, who: String, part: Dictionary) -> String:
 		var need_level: int = int(beacon.get("gates", {}).get("lab_level", 5))
 		if farm.lab_level() < need_level:
 			return "Reach lab level %d for Beacon Run" % need_level
+	if part.source == "old_props":
+		if not QuestEngine.is_done(farm, "the_gate_key"):
+			var key_level: int = _quest_level("the_gate_key")
+			return "Reach lab level %d for The Gate Key" % key_level if farm.lab_level() < key_level else "Finish The Gate Key for Bram first"
+		var props_level: int = _quest_level("old_props")
+		if farm.lab_level() < props_level:
+			return "Reach lab level %d for Old Props" % props_level
 	if part.source == "to_the_click" and not farm.wheels_due():
 		return "The nuts are due after %s m more driving" % SP811.integer(ceili(farm.wheel_service_due_m() - farm.wheel_meters))
 	return part.hint
+
+
+static func _quest_level(id: String) -> int:
+	return int(DataManager.get_record(&"quests", id, "quests").get("gates", {}).get("lab_level", 0))
+
+
+## The name in the middle of a sentence. ATV keeps its capitals.
+static func label(kind: String) -> String:
+	var name: String = plan(kind).name
+	return name if name == name.to_upper() else name.to_lower()
 
 
 static func unlocked(farm: Node, who: String, kind: String) -> bool:
@@ -140,8 +180,7 @@ static func news(before: Dictionary, after: Dictionary, kind: String = TRAIL) ->
 		if n <= before.get(part.id, n):
 			continue
 		if n == part.count:
-			var label: String = ride.name if ride.name == ride.name.to_upper() else ride.name.to_lower()
-			lines.append("%s earned. %d of %d parts for the %s." % [part.name, earned(after, kind), ride.parts.size(), label])
+			lines.append("%s earned. %d of %d parts for the %s." % [part.name, earned(after, kind), ride.parts.size(), label(kind)])
 		else:
 			quiet = "%s %d of %d" % [part.name, n, part.count]
 	if lines.is_empty() and quiet != "":

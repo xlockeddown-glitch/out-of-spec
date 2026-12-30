@@ -309,7 +309,7 @@ func test_charge_reaches_guests() -> String:
 
 func test_coast_to_a_push() -> String:
 	for kind: String in FirstWheels.SPEEDS:
-		if FirstWheels.powered(kind) != (kind in [E, "trail", "atv"]):
+		if FirstWheels.powered(kind) != (kind in [E, "trail", "atv", "motorcycle"]):
 			return "Wrong powered ride: " + kind
 	if FirstWheels.speed(E, true, 0.0) != 13.0 or FirstWheels.speed(E, false, 0.0) != 8.0:
 		return "Wrong electric speeds."
