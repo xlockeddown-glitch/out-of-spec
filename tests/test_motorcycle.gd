@@ -352,7 +352,7 @@ func test_prompt_and_button_on_the_farm() -> String:
 		var at := Vector3(-18, 0, -3)
 		CoopWalkers.stand(PAL, at)
 		CoopWalkers.toggle_ride(PAL, M)
-		CoopWalkers.stand(HOST, at + Vector3.RIGHT * 1.8)
+		CoopWalkers.stand(HOST, at + Vector3.LEFT * 1.4)
 		farm._walkers._physics_process(0.016)
 		if farm.verb_target().get("verb") != "Ride along":
 			return "No way to ride along: %s" % farm.verb_target()
