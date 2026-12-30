@@ -221,8 +221,7 @@ func test_pit_edges() -> String:
 	var added := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var tints := PackedColorArray()
-	var index := PackedInt32Array()
-	PitStones.lay(area, added, normals, tints, index)
+	PitStones.lay(area, added, normals, tints, PackedInt32Array())
 	for point: Vector3 in added:
 		if area.char_at(area.world_to_cell(point)) != WalkArea.LEDGE:
 			return "A rim stone spills out of the pit at %s." % point
@@ -231,11 +230,15 @@ func test_pit_edges() -> String:
 	var rest: int = all.size() - added.size()
 	if added.is_empty() or rest < 0 or all.slice(rest) != added:
 		return "The rim stones are not the end of the ground's mesh."
-	var rock := arrays.duplicate()
-	rock[Mesh.ARRAY_VERTEX] = all.slice(0, rest)
-	for kind: int in [Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR]:
-		rock[kind] = arrays[kind].slice(0, rest)
-	rock[Mesh.ARRAY_INDEX] = (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).slice(0, -index.size())
+	# Every triangle that uses no stone's vertex.
+	var faces := PackedVector3Array()
+	var order: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	for i: int in range(0, order.size(), 3):
+		if maxi(order[i], maxi(order[i + 1], order[i + 2])) < rest:
+			faces.append_array(PackedVector3Array([all[order[i]], all[order[i + 1]], all[order[i + 2]]]))
+	var rock: Array = []
+	rock.resize(Mesh.ARRAY_MAX)
+	rock[Mesh.ARRAY_VERTEX] = faces
 	var bare := ArrayMesh.new()
 	bare.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, rock)
 	# The lip must sit on the rock itself, not on a stone's top; a stone may still hide a crystal.
