@@ -7,7 +7,7 @@ const GOAL := "Turn the marked piece until the bands line up, then slide it left
 const SLIDE_S := 0.45
 
 var _page_id := -get_instance_id()
-var _site: Dictionary = {}
+var _site: Dictionary = {} # another place this is played (CaveJobView.site_of); empty on the farm
 var _slot: int
 var _day: int
 var _at: Vector2
@@ -38,7 +38,7 @@ func _init() -> void:
 
 func start(slot: int, day: int, site: Dictionary = {}) -> void:
 	_site = site
-	_cancel = &"core_cancel" if _site.is_empty() else &"cave_core_cancel"
+	_cancel = _site.get("cancel", &"core_cancel")
 	_slot = slot
 	_day = day
 	_mode = MinigameSettings.mode()
@@ -106,9 +106,7 @@ func _request() -> void:
 	_back.grab_focus()
 	_hint.text = _site.checking if _site.has("checking") else "Checking the core..."
 	_cancel_args = [_ticket if _ticket else _page_id]
-	var action: StringName = &"core_finish" if _ticket else &"core_start"
-	if not _site.is_empty(): # the other place this screen is used: the mine's cores
-		action = &"cave_core_finish" if _ticket else &"cave_core_start"
+	var action: StringName = _site.get("finish", &"core_finish") if _ticket else _site.get("start", &"core_start")
 	var reply: Variant = await FarmCommands.request(action, [_ticket, _picks] if _ticket else [_slot, _day, _mode, _page_id])
 	_waiting = false
 	if _closed:
