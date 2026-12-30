@@ -20,6 +20,9 @@ func _ready() -> void:
 		_pieces.append(stone)
 	for changed: Signal in [GameState.cave_cores_changed, GameState.world_seed_changed, GameState.farm_loaded]:
 		changed.connect(layout)
+	CoopWalkers.pick_shown.connect(_pose)
+	for ended: Signal in [GameState.farm_loaded, CoopSession.lost, CoopSession.session_closed]:
+		ended.connect(_clear)
 	layout()
 
 
@@ -41,8 +44,34 @@ func layout() -> void:
 	visible = any_visible
 
 
-func show_friend(_who: String) -> void:
-	pass
+func show_friend(who: String) -> void:
+	var held: Dictionary = CoopWalkers.cave_job_poses.get(who, {})
+	if not held.is_empty():
+		_pose(who, held.area, held.id, held.phase, held.mode)
+
+
+## Kneels whoever is joining a core. Walkers keep one crawl pose, the marbles' one.
+func _pose(who: String, area: String, id: String, phase: String, mode: int) -> void:
+	if id != CaveCores.ID or area != scene.area.id:
+		return
+	var model: WalkerModel = scene.walker.model if who == GameState.local_player_id else scene.friends.get(who)
+	if not is_instance_valid(model):
+		return
+	var at := model.global_position - model.global_basis.z
+	var near := INF
+	for stone: MeshInstance3D in _pieces:
+		var gap := model.global_position.distance_to(stone.global_position)
+		if stone.visible and gap < near:
+			near = gap
+			at = stone.global_position
+	model.marble_turn = {} if phase == "" else {"phase": phase, "mode": mode, "start": Time.get_ticks_msec(),
+		"find": {"core": 0, "at": at}}
+
+
+func _clear() -> void:
+	scene.walker.model.marble_turn = {}
+	for model: WalkerModel in scene.friends.values():
+		model.marble_turn = {}
 
 
 func target() -> Dictionary:
@@ -65,7 +94,7 @@ func target() -> Dictionary:
 		best_slot = slot
 	if best_slot < 0:
 		return {}
-	return {"call": _open.bind(best_slot), "hint": "[%s] Join the mine drill core" % Controls.prompt(&"interact")}
+	return {"at": _pieces[best_slot].position, "call": _open.bind(best_slot), "hint": "[%s] Join the mine drill core" % Controls.prompt(&"interact")}
 
 
 func _open(slot: int) -> void:

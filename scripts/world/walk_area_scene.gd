@@ -849,6 +849,16 @@ func nearest_target() -> Dictionary:
 		if nearby_pool == "" or not meeting.is_empty():
 			return meeting
 		best = nearby_pool
+	# A cave job beside an ore seam or a pool takes the key when it is the nearer of the two.
+	if not cave_jobs.is_empty() and (best.begins_with("deposit:") or best.begins_with("fish:")):
+		var job := CaveJobs.prompt_target(cave_jobs)
+		if not job.is_empty():
+			var rival := nearest
+			for pool: Dictionary in area.fishing_spots:
+				if best == "fish:" + str(pool.id):
+					rival = _dist(area.cell_to_world(pool.cell))
+			if _dist(job.at) < rival:
+				return job
 	var interaction: Variant = _interactions.get(best)
 	if not interaction is Array:
 		return {}
