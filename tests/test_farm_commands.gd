@@ -452,3 +452,88 @@ func test_a_guest_far_from_the_rover_acts_on_nothing_there() -> String:
 	if str(host_dig) == CommandsScript.FAR_REFUSAL:
 		return "The host's own screen judges its own reach"
 	return "" if other and away else "Only cells, and only on the farm"
+
+
+func test_a_guest_drills_only_ore_beside_their_rover() -> String:
+	var commands: Node = _make()
+	var state: GameStateScript = commands.state
+	var rover: String = state.rover_for("player_2")
+	var problems: PackedStringArray = []
+	state.rover_transforms[rover] = Transform3D(Basis.IDENTITY, Vector3.ZERO)
+	if commands.execute("player_2", &"mine_fissure", [&"FissureA"]) or state.crystal_ore != 0:
+		problems.append("Drilled a fissure from across the farm.")
+	if commands.execute("player_2", &"hit_boulder", [&"RockA"]) != 0:
+		problems.append("Drilled a boulder from across the farm.")
+	var fissure: Vector2 = OreFissure.SPOTS[0]
+	state.rover_transforms[rover] = Transform3D(Basis.IDENTITY, Vector3(fissure.x, 0.0, fissure.y))
+	if not commands.execute("player_2", &"mine_fissure", [&"FissureA"]):
+		problems.append("A fissure under the rover should be drilled.")
+	var rock: Vector2 = FarmBoulders.position_of(&"RockA", state.world_seed)
+	var off: float = FarmBoulders.half_size(&"RockA").x + 1.5
+	state.rover_transforms[rover] = Transform3D(Basis.IDENTITY, Vector3(rock.x + off, 0.0, rock.y))
+	if commands.execute("player_2", &"hit_boulder", [&"RockA"]) != 1:
+		problems.append("A boulder in front of the rover should be drilled.")
+	_free(commands)
+	return " ".join(problems)
+
+
+func test_a_joined_guest_always_has_a_rover_pose_for_ore_reach() -> String:
+	var commands: Node = _make()
+	var state: GameStateScript = commands.state
+	var guest: String = state.let_in_guest("a-guest-key", {}, ["player_1"])
+	var rover: String = state.rover_for(guest)
+	var problems: PackedStringArray = []
+	# Joining parks a rover, so the reach check is never without a pose to judge from.
+	if guest == "" or not state.rover_transforms.has(rover):
+		problems.append("A guest joined with no rover pose.")
+	var ore: int = state.crystal_ore
+	state.rover_transforms[rover] = Transform3D(Basis.IDENTITY, Vector3.ZERO)
+	if commands.execute(guest, &"mine_fissure", [&"FissureA"]) or state.crystal_ore != ore:
+		problems.append("A joined guest drilled from across the farm.")
+	_free(commands)
+	return " ".join(problems)
+
+
+func test_guest_ore_reach_allows_for_lag_and_picks_the_right_rover() -> String:
+	var commands: Node = _make()
+	var state: GameStateScript = commands.state
+	var rover: String = state.rover_for("player_2")
+	var other: String = state.rover_for("player_3")
+	var spot: Vector2 = OreFissure.SPOTS[0]
+	var beside := Transform3D(Basis.IDENTITY, Vector3(spot.x, 0.0, spot.y))
+	var lagged := Transform3D(Basis.IDENTITY, Vector3(spot.x - 9.0, 0.0, spot.y))
+	var far := Transform3D(Basis.IDENTITY, Vector3(spot.x - 50.0, 0.0, spot.y))
+	var lent: Variant = CoopWalkers.borrowed.get("player_2")
+	var problems: PackedStringArray = []
+	var reaches := func() -> bool: return commands.is_within_reach(&"mine_fissure", [&"FissureA"], "player_2")
+	state.rover_transforms[rover] = lagged
+	if not reaches.call():
+		problems.append("A lagging pose 9 m off should still reach.")
+	state.rover_transforms[rover] = Transform3D(Basis.IDENTITY, Vector3(spot.x - 11.0, 0.0, spot.y))
+	if reaches.call():
+		problems.append("11 m is out of reach.")
+	# A borrowed tractor is the one they sit in.
+	CoopWalkers.borrowed["player_2"] = other
+	state.rover_transforms[rover] = far
+	state.rover_transforms[other] = beside
+	if not reaches.call():
+		problems.append("The borrowed tractor is beside the ore.")
+	state.rover_transforms[rover] = beside
+	state.rover_transforms[other] = far
+	if reaches.call():
+		problems.append("Their own rover does not count while they drive another.")
+	if lent == null:
+		CoopWalkers.borrowed.erase("player_2")
+	else:
+		CoopWalkers.borrowed["player_2"] = lent
+	state.rover_zone = MineDepth.ZONE  # a rover is only lent into a zone
+	state.rover_lent = true
+	state.rover_lent_from = rover
+	if reaches.call():
+		problems.append("A rover that is away reaches nothing.")
+	# An unknown name is the farm's to refuse, as before.
+	for action: StringName in [&"mine_fissure", &"hit_boulder"]:
+		if not commands.is_within_reach(action, [&"NoSuchOre"], "player_2"):
+			problems.append("%s of an unknown name was held to reach." % action)
+	_free(commands)
+	return " ".join(problems)

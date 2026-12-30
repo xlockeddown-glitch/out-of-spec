@@ -163,6 +163,7 @@ var _hint_age: float = 0.0
 var _hint_dirty: bool = true
 const CaveMeeting: GDScript = preload("res://scripts/world/cave_meeting_view.gd")
 var cave_meeting: CaveMeeting
+var marbles: DripMarblesView
 ## Day index deposits were last refreshed for. Set before the first refresh so the
 ## first guest_time_shown (guests never get day_started) does not refresh twice.
 var _deposit_day: int = -1
@@ -267,6 +268,9 @@ func _ready() -> void:
 	if area.id in HandMining.NODES or Meetings.has_room(area.id):
 		cave_meeting = CaveMeeting.new()
 		add_child(cave_meeting)
+	if area.id in DripMarbles.AREAS:
+		marbles = DripMarblesView.new()
+		add_child(marbles)
 	var greens: int = _green_nodes().size()
 	if not cache_nodes.is_empty() or _cupboard != null or greens > 0:
 		_glints = PickupGlint.new(cache_nodes.size() + 1 + greens, _show_pickups)
@@ -359,6 +363,8 @@ func _on_deposit_day(day: int) -> void:
 	# Empty rooms sleep until the host or the guest clock shows another day.
 	if cave_meeting != null and cave_meeting.meeting.is_empty():
 		cave_meeting.layout()
+	if marbles != null:
+		marbles.layout()
 	_deposit_day = day
 	_refresh_deposits()
 
@@ -372,6 +378,8 @@ func _on_guest_time_for_deposits() -> void:
 func _on_walk_areas_changed(changed_id: String) -> void:
 	if changed_id == area.id and is_inside_tree():
 		refresh()
+		if marbles != null:
+			marbles.layout()
 
 
 func _refresh_deposits() -> void:
@@ -482,7 +490,7 @@ func tick_hazards(delta: float) -> void:
 	state.air_use_mult = MealBuffs.factor(MealBuffs.SUIT_AIR, GameState.local_player_id)
 	state.tick_air_at(delta, cell)
 	if vent_map != null and vent_map.visit(cell) and vent_map.visited.size() % WalkAreaXp.EXPLORE_CELLS == 0 \
-			and WalkAreaXp.host_explored(area.id, vent_map.visited.size(), GameClock.get_day_index()):
+			and not CoopSession.is_guest() and WalkAreaXp.host_explored(area.id, vent_map.visited.size(), GameClock.get_day_index()):
 		_xp_for("explored")
 	if not area.blast.is_empty():
 		_vents.phase(state.blast_phase())
@@ -824,6 +832,8 @@ func nearest_target() -> Dictionary:
 		var meeting: Dictionary = cave_meeting.target() if cave_meeting != null and cave_meeting.is_processing() else {}
 		if nearby_pool == "" and meeting.is_empty() and echo_near() and not RoverController.input_blocked and not PlaytestNotes.is_typing():
 			return {"call": _shout, "hint": "[%s] Shout into the hole" % Controls.prompt(&"interact")}
+		if nearby_pool == "" and meeting.is_empty() and marbles != null:
+			return marbles.target()
 		if nearby_pool == "" or not meeting.is_empty():
 			return meeting
 		best = nearby_pool
@@ -1436,8 +1446,9 @@ func track_cell() -> void:
 	if level >= 0 and not level in _levels_seen:
 		_levels_seen.append(level)
 		_toast(str(area.levels[level]["name"]))
-		for what: String in WalkAreaXp.host_level(area.id, level, GameClock.get_day_index()):
-			_xp_for(what)
+		if not CoopSession.is_guest():
+			for what: String in WalkAreaXp.host_level(area.id, level, GameClock.get_day_index()):
+				_xp_for(what)
 	for plate: Dictionary in area.plates:
 		if plate["cell"] == cell:
 			_on_plate(str(plate["id"]))
@@ -1539,7 +1550,9 @@ func _xp_for_aid(object_id: String) -> void:
 		FarmCommands.request(&"use_walk_aid", [area.id, object_id])
 	else:
 		var aid := WalkAreaXp.aid(area, object_id)
-		if aid.pays != "refill" or WalkAreaXp.host_tank(area.id, aid.cell, GameClock.get_day_index()):
+		var day := GameClock.get_day_index()
+		var earned := WalkAreaXp.host_map(area.id, day) if aid.pays == "map" else WalkAreaXp.host_tank(area.id, aid.cell, day)
+		if earned:
 			_xp_for(aid.pays)
 
 
@@ -1573,6 +1586,8 @@ func _show_friend(player_id: String, pose: Array, delta: float) -> void:
 		var made := WalkerModel.new(player_id)
 		add_child(made)
 		friends[player_id] = made
+		if marbles != null:
+			marbles.show_friend(player_id)
 		share = 1.0
 		made.dress_suit(player_id)
 		made.set_name_tag(Cosmetics.name_tag_text(GameState, player_id))

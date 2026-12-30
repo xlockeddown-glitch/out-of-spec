@@ -1,7 +1,7 @@
 class_name UmbraLedgeArt
 extends RefCounted
 ## The Society takes the same quilted canvas, bent wood and moon clasps up to Phobos.
-## Camp feet sample the fixed, undug ground. Each named part has just one home.
+## Camp feet sample the fixed, undug ground. Each stone supplies its own slope.
 
 const CREAM := Color("#f5dfb7")
 const PAPER := Color("#fff1d6")
@@ -244,12 +244,59 @@ static func _meter(k: RoundKit, p: Vector3, i: int) -> void:
 	k.ball(Vector3(0.039, 0.039, 0.043), BRASS, pin, Vector3.ZERO, 6)
 
 
-static func card(k: RoundKit, part: Node3D) -> void:
+## At the stones a turned trestle carries one loose meter.
+static func shelf(k: RoundKit, drop: Callable) -> void:
+	for x: float in [-0.206, 0.206]:
+		var low: float = float(drop.call(x, 0.0))
+		k.lathe([Vector2(0, low - 0.016), Vector2(0.063, low - 0.012),
+			Vector2(0.071, low + 0.031), Vector2(0.062, low + 0.093),
+			Vector2(0.044, low + 0.119), Vector2(0.035, 0.47), Vector2(0.052, 0.79),
+			Vector2(0.069, 0.844), Vector2(0.058, 0.883), Vector2(0.068, 0.958), Vector2(0, 0.966)],
+			[IRON, BARK, PLUM, BRASS, CHESTNUT, CLAY, CHESTNUT, BISCUIT, BARK, BARK],
+			Vector3(x, 0, 0), Vector3.ZERO, 8)
+	k.tube([Vector3(-0.206, 0.72, 0), Vector3(-0.137, 0.817, 0),
+		Vector3(0, 0.858, 0), Vector3(0.137, 0.817, 0), Vector3(0.206, 0.72, 0)], 0.028, CHESTNUT)
+	# The lip swells out over the darker underside of the board.
+	var rows: Array[PackedVector3Array] = []
+	for cut: Vector2 in [Vector2(0, 0.937), Vector2(0.86, 0.937), Vector2(0.97, 0.953),
+			Vector2(1, 0.987), Vector2(0.96, 1.016), Vector2(0.85, 1.029), Vector2(0, 1.029)]:
+		var row := PackedVector3Array()
+		for i: int in 16:
+			var a: float = TAU * i / 16.0
+			var x: float = signf(cos(a)) * sqrt(absf(cos(a)))
+			var z: float = signf(sin(a)) * sqrt(absf(sin(a)))
+			row.append(Vector3(0.289 * x * cut.x, cut.y, 0.159 * z * cut.x * (1.0 + 0.06 * x)))
+		rows.append(row)
+	k.skin(rows, [BARK, CHESTNUT, CLAY, BISCUIT, CREAM, BISCUIT])
+
+
+## The dark case sits in a brass shoe. The pin and the reading stay in the same place.
+static func post_meter(k: RoundKit) -> void:
+	k.lathe([Vector2(0, 1.023), Vector2(0.097, 1.024), Vector2(0.092, 1.043),
+		Vector2(0.067, 1.061), Vector2(0.046, 1.091), Vector2(0, 1.095)],
+		[BARK, PLUM, BRASS, IRON, IRON], Vector3.ZERO, Vector3.ZERO, 10)
+	var center := Vector3(0, 1.15, 0)
+	k.lathe([Vector2(0, -0.098), Vector2(0.072, -0.084), Vector2(0.097, -0.048),
+		Vector2(0.101, 0.043), Vector2(0.096, 0.072), Vector2(0.086, 0.074),
+		Vector2(0.084, 0.06), Vector2(0, 0.06)],
+		[BARK, PLUM, IRON, BRASS, BISCUIT, IRON, UmbraCamp.WHITE], center, FACE, 12)
+	for j: int in 5:
+		var d := Vector3(cos(j * PI / 4), sin(j * PI / 4), 0)
+		var tick: Vector3 = center + Vector3.BACK * 0.063
+		k.rod(tick + d * 0.062, tick + d * 0.077, 0.005, BARK, 4)
+	var pin: Vector3 = center + Vector3.BACK * 0.075
+	k.rod(pin, pin + Vector3(0.05, 0.06, 0), 0.006, UmbraCamp.TAPE_DARK, 6)
+	k.ball(Vector3(0.032, 0.032, 0.043), BRASS, pin, Vector3.ZERO, 6)
+
+
+static func card(k: RoundKit, part: Node3D, drop: Callable = Callable()) -> void:
+	var ground: Callable = drop if drop.is_valid() else UmbraCamp._drop_of(part)
+	var sink: float = 0.012 if drop.is_valid() else 0.049
 	for foot: Vector2 in [Vector2(-0.33, 0.03), Vector2(0.33, 0.03), Vector2(0, -0.45)]:
-		var p := Vector3(foot.x, UmbraCamp._drop(part, foot.x, foot.y), foot.y)
+		var p := Vector3(foot.x, float(ground.call(foot.x, foot.y)), foot.y)
 		var hinge := Vector3(foot.x * 0.8, 1.2, 0.03)
-		k.rod(p - Vector3.UP * 0.044, hinge, 0.022, CHESTNUT, 7)
-		k.rod(p - Vector3.UP * 0.049, p.lerp(hinge, 0.11), 0.024, BARK, 7)
+		k.rod(p - Vector3.UP * (sink - 0.005), hinge, 0.022, CHESTNUT, 7)
+		k.rod(p - Vector3.UP * sink, p.lerp(hinge, 0.11), 0.024, BARK, 7)
 	k.box(Vector3(0.73, 0.083, 0.6), CLAY, Vector3(0, 0.95, 0.042), FACE, 0.087)
 	k.box(Vector3(0.633, 0.036, 0.501), PAPER, Vector3(0, 0.95, 0.094), FACE, 0.052)
 	# The center stays clear for the Sun. Two thumb screws and the little pinhole clip.
@@ -261,7 +308,11 @@ static func card(k: RoundKit, part: Node3D) -> void:
 
 # --- Northbound rover ---------------------------------------------------------
 
-static func rover(k: RoundKit, part: Node3D) -> void:
+static func rover(k: RoundKit, part: Node3D, drop: Callable = Callable()) -> void:
+	var ground: Callable = drop if drop.is_valid() else UmbraCamp._drop_of(part)
+	# Rest the tread on the bare trail and retract the dish for the drive.
+	var axle_y: float = 0.296 if drop.is_valid() else 0.271
+	var dish_y: float = 1.31 if drop.is_valid() else 1.396
 	k.box(Vector3(1.144, 0.24, 2.27), IRON, Vector3(0, 0.439, 0), Vector3.ZERO, 0.21, 0.09)
 	k.box(Vector3(1.26, 0.396, 2.234), CLAY, Vector3(0, 0.65, 0), Vector3.ZERO, 0.247, 0.131)
 	k.box(Vector3(1.222, 0.102, 2.193), CREAM, Vector3(0, 0.802, 0), Vector3.ZERO, 0.242)
@@ -269,7 +320,7 @@ static func rover(k: RoundKit, part: Node3D) -> void:
 	for side: int in [-1, 1]:
 		for z: float in [-0.8, 0.8]:
 			var x := 0.709 * side
-			var hub := Vector3(x, UmbraCamp._drop(part, x, z) + 0.271, z)
+			var hub := Vector3(x, float(ground.call(x, z)) + axle_y, z)
 			_wheel(k, hub, side)
 			_arch(k, hub, side)
 		k.tube([Vector3(0.568 * side, 0.632, -0.235), Vector3(0.7 * side, 0.612, -0.17),
@@ -283,11 +334,11 @@ static func rover(k: RoundKit, part: Node3D) -> void:
 	k.tube([Vector3(-0.472, 0.804, 0.861), Vector3(-0.469, 0.958, 0.93),
 		Vector3(0.469, 0.958, 0.93), Vector3(0.472, 0.804, 0.861)], 0.037, IRON)
 	k.can(0.112, 0.071, 0.136, PLUM, Vector3(0.3, 0.841, 0.75), Vector3.ZERO, 8)
-	k.rod(Vector3(0.3, 0.94, 0.75), Vector3(0.3, 1.406, 0.75), 0.037, BRASS)
+	k.rod(Vector3(0.3, 0.94, 0.75), Vector3(0.3, dish_y + 0.01, 0.75), 0.037, BRASS)
 	k.lathe([Vector2(0, -0.088), Vector2(0.085, -0.078), Vector2(0.163, 0.01),
 		Vector2(0.172, 0.043), Vector2(0.151, 0.05), Vector2(0.083, -0.019), Vector2(0, -0.04)],
-		[IRON, CLAY, BRASS, CREAM, PAPER, BISCUIT], Vector3(0.3, 1.396, 0.75), Vector3(63, 14, 0), 12)
-	k.ball(Vector3.ONE * 0.073, PLUM, Vector3(0.289, 1.386, 0.716), Vector3.ZERO, 7)
+		[IRON, CLAY, BRASS, CREAM, PAPER, BISCUIT], Vector3(0.3, dish_y, 0.75), Vector3(63, 14, 0), 12)
+	k.ball(Vector3.ONE * 0.073, PLUM, Vector3(0.289, dish_y - 0.01, 0.716), Vector3.ZERO, 7)
 
 
 ## A continuous wraparound windshield under a cream visor. Rounded rectangular sections narrow at the crown.

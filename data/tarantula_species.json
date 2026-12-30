@@ -83,7 +83,7 @@
     "optical_silk_yield": null,
     "lag_reduction_pct": null,
     "output": "Anti-static dust filaments",
-    "unlock": "Slows rover steering-encoder drift in the Basalt Thermal Tunnels.",
+    "unlock": "Slows steering drift while you drive on the farm.",
     "_note": "[PLACEHOLDER] Alien species. The dry set points of 27 C and 40 % RH are playtest values."
   },
   {

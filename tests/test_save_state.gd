@@ -95,6 +95,8 @@ func test_every_variable_is_saved_or_named_as_not() -> String:
 		problems.append("Old farms start without answered calls.")
 	if "rabbit_crossings" not in gs.SAVED_LATER or gs.farm_to_dict().get("rabbit_crossings") != {}:
 		return "A new farm starts with no rabbit crossings finished."
+	if "tortoise_days" not in gs.SAVED_LATER or gs.farm_to_dict().get("tortoise_days") != {}:
+		return "A new farm starts with no tortoises warmed."
 	if "dew_trays" not in gs.SAVED_LATER or gs.farm_to_dict().get("dew_trays") != {}:
 		problems.append("Old farms start with empty dew trays.")
 	if "pollen_puffs" not in gs.SAVED_LATER or gs.farm_to_dict().get("pollen_puffs") != {}:
@@ -111,6 +113,8 @@ func test_every_variable_is_saved_or_named_as_not() -> String:
 		return "Missing empty egg runs."
 	if "mug_trays" not in gs.SAVED_LATER or gs.farm_to_dict().get("mug_trays") != {}:
 		problems.append("Old farms start with no mugs returned.")
+	if "marble_days" not in gs.SAVED_LATER or gs.farm_to_dict().get("marble_days") != {}:
+		problems.append("Old farms start with no bowls finished.")
 	if "knock_stones" not in gs.SAVED_LATER or gs.farm_to_dict().get("knock_stones") != {}:
 		problems.append("Old farms start with no knock-knock stones opened.")
 	if "crockery" not in gs.SAVED_LATER or gs.farm_to_dict().get("crockery") != {}:
@@ -722,3 +726,236 @@ func test_joint_setup_lives_on_the_robot() -> String:
 		problem = "Lost or aliased a robot's paid setup."
 	gs.free()
 	return problem
+
+
+## A copy of `gs` as a later load would read it, or null when the file is refused.
+func _reloaded(gs: GameStateScript) -> GameStateScript:
+	var back: GameStateScript = _make_state()
+	if back.farm_from_dict(bytes_to_var(var_to_bytes(gs.farm_to_dict()))) == "":
+		return back
+	back.free()
+	return null
+
+
+func test_a_load_caps_waiting_animal_gifts() -> String:
+	var problems: PackedStringArray = []
+	for held: Array in [[6, 6], [7, 6], [2000000000, 6], [-3, 0]]:
+		var gs: GameStateScript = _make_state()
+		gs.animal_groups["dome_hen"] = { "trust": 0, "fed_today": false, "unfed_streak": 0, "gifts": held[0], "find_pending": false }
+		var back: GameStateScript = _reloaded(gs)
+		if back == null or back.animal_gifts_waiting("dome_hen") != held[1]:
+			problems.append("%d gifts should load as %d." % held)
+		if back != null:
+			back.free()
+		gs.free()
+	return " ".join(problems)
+
+
+func test_a_load_leaves_no_job_at_the_bench() -> String:
+	var gs: GameStateScript = _make_state()
+	gs.active_jobs.append({ "job_id": "JOB-0001", "due_day": 3, "at_bench": true })
+	var back: GameStateScript = _reloaded(gs)
+	gs.free()
+	if back == null:
+		return "The farm should load."
+	var held: bool = back.active_jobs.size() != 1 or back.active_jobs[0].has("at_bench")
+	back.free()
+	return "The job should be kept, with nobody at the bench." if held else ""
+
+
+func test_a_load_gives_an_unknown_standard_back_the_data_one() -> String:
+	var gs: GameStateScript = _make_state()
+	var real: String = gs.hygrometer.calibrated_by
+	gs.hygrometer.calibrated_by = "a_standard_long_gone"
+	var back: GameStateScript = _reloaded(gs)
+	gs.free()
+	if back == null:
+		return "The farm should load."
+	var got: String = back.hygrometer.calibrated_by
+	back.free()
+	return "" if got == real else "The hygrometer should answer to %s again, not '%s'." % [real, got]
+
+
+func test_a_load_keeps_a_lab_expansion_one_size_up() -> String:
+	var problems: PackedStringArray = []
+	for wanted: Dictionary in [{}, { "size": 0 }, { "size": 2 }]:
+		var gs: GameStateScript = _make_state()
+		gs.reset_lab()
+		gs.lab_size = 1
+		gs.lab_build = { "kind": "grow", "done_day": 9 }
+		gs.lab_build.merge(wanted)
+		var back: GameStateScript = _reloaded(gs)
+		if back == null or back.lab_build.get("size") != 2:
+			problems.append("A medium lab's expansion saved as %s should load as size 2." % wanted)
+		if back != null:
+			back.free()
+		gs.free()
+	return " ".join(problems)
+
+
+func test_a_load_drops_a_backwards_seed_advance() -> String:
+	var gs: GameStateScript = _make_state()
+	var cell := Vector3i(1, 0, 1)
+	if not gs.till(cell) or gs.plant_crop(cell) != "":
+		gs.free()
+		return "The test needs a planted cell."
+	var crop: Variant = gs.plantings[cell]["crop_id"]
+	gs.plantings[cell]["advance"] = -1000
+	gs.harvest_bin.append({ "crop_id": crop, "advance": -1000 })
+	gs.harvest_bin.append({ "crop_id": crop, "advance": 9 })
+	var back: GameStateScript = _reloaded(gs)
+	gs.free()
+	if back == null:
+		return "The farm should load."
+	var got: Array = [back.plantings[cell]["advance"], back.harvest_bin[0]["advance"], back.harvest_bin[1]["advance"]]
+	back.free()
+	return "" if got == [0, 0, 9] else "The advances loaded as %s." % [got]
+
+
+func test_a_load_drops_what_never_left_for_oirm() -> String:
+	var gs: GameStateScript = _make_state()
+	gs.at_oirm["humidity_generator"] = 5
+	gs.oirm_trips.append({ "standard_id": "humidity_generator", "sent_day": 1, "return_day": 5, "courier": true })
+	gs.at_oirm["rotary_table"] = 5
+	gs.at_oirm[GameState.HYGROMETER_ID] = 5
+	var back: GameStateScript = _reloaded(gs)
+	gs.free()
+	if back == null:
+		return "The farm should load."
+	var away: Array = back.at_oirm.keys()
+	back.free()
+	return "" if away == ["humidity_generator"] else "Only the standard with a trip should be away: %s" % [away]
+
+
+func test_only_a_standard_comes_back_from_oirm_certified() -> String:
+	var gs: GameStateScript = _make_state()
+	gs.at_oirm[GameState.HYGROMETER_ID] = 1
+	gs.at_oirm["a_standard_long_gone"] = 1
+	gs._receive_oirm_returns(2)
+	var wrong: bool = not gs.at_oirm.is_empty() or gs.certificates.has(GameState.HYGROMETER_ID)
+	gs.free()
+	return "A unit or a missing name should be dropped, not certified." if wrong else ""
+
+
+func test_a_load_never_lists_more_spools_than_are_in_stock() -> String:
+	var problems: PackedStringArray = []
+	# [ spools in stock, listed, listed after the load ]
+	for held: Array in [[0, 1, 0], [1, 0, 0], [1, 1, 1], [1, 2, 1], [-1, 1, 0]]:
+		var gs: GameStateScript = _make_state()
+		for i: int in held[1]:
+			gs._spool_species.append(&"curlyhair")
+		gs.optical_silk_spools = held[0]
+		var back: GameStateScript = _reloaded(gs)
+		if back == null or back.optical_silk_spools != maxi(0, held[0]) or back._spool_species.size() != held[2]:
+			problems.append("%d in stock with %d listed should list %d." % held)
+		if back != null:
+			back.free()
+		gs.free()
+	return " ".join(problems)
+
+
+func test_a_load_makes_the_main_tank_match_its_progress() -> String:
+	var problems: PackedStringArray = []
+	for held: Array in [[0.0, GameStateScript.MoltStage.ACTIVE], [1.0, GameStateScript.MoltStage.MOLTED]]:
+		var gs: GameStateScript = _make_state()
+		gs.molt_progress = held[0]
+		gs.molt_stage = GameStateScript.MoltStage.MOLTED
+		var back: GameStateScript = _reloaded(gs)
+		if back == null or back.molt_stage != held[1]:
+			problems.append("Silk at %s loaded as ready or not the wrong way." % held[0])
+		if back != null:
+			back.free()
+		gs.free()
+	return " ".join(problems)
+
+
+func test_a_load_trims_the_damage_marks_with_the_spools() -> String:
+	var gs: GameStateScript = _make_state()
+	for i: int in 2:
+		gs._spool_species.append(&"curlyhair")
+		gs._spool_damaged.append(true)
+	gs.optical_silk_spools = 1
+	var back: GameStateScript = _reloaded(gs)
+	gs.free()
+	if back == null:
+		return "The farm should load."
+	var got: Array = [back._spool_species.size(), back._spool_damaged.size()]
+	back.free()
+	return "" if got == [1, 1] else "Species and damage marks loaded as %s." % [got]
+
+
+func test_a_load_holds_the_main_tank_between_empty_and_ready() -> String:
+	var problems: PackedStringArray = []
+	for held: Array in [[-0.5, 0.0], [1.5, 1.0]]:
+		var gs: GameStateScript = _make_state()
+		gs.molt_progress = held[0]
+		var back: GameStateScript = _reloaded(gs)
+		if back == null or back.molt_progress != held[1]:
+			problems.append("Silk at %s should load at %s." % held)
+		if back != null:
+			back.free()
+		gs.free()
+	return " ".join(problems)
+
+
+func test_only_an_open_trip_or_the_crate_keeps_a_standard_at_oirm() -> String:
+	var gs: GameStateScript = _make_state()
+	# A trip that ended: it was closed on day 3, and nothing is waited for on day 5.
+	gs.at_oirm["humidity_generator"] = 5
+	gs.oirm_trips.append({ "standard_id": "humidity_generator", "sent_day": 1, "return_day": 3, "courier": true })
+	# A unit is no standard, whatever the trips say.
+	gs.at_oirm[GameState.HYGROMETER_ID] = 5
+	gs.oirm_trips.append({ "standard_id": GameState.HYGROMETER_ID, "sent_day": 1, "return_day": 5, "courier": true })
+	# Chet's crate is left alone, trip or none.
+	gs.at_oirm["rotary_table"] = 5
+	gs.certainty_state[ChetErrands.KEY] = { "day": 1, "sent": 1, "out": "rotary_table", "log": [], "done": 0 }
+	# put_farm(): the same repair, without the check on the made-up errands.
+	var back: GameStateScript = _make_state()
+	back.put_farm(gs.farm_to_dict())
+	var away: Array = back.at_oirm.keys()
+	gs.free()
+	back.free()
+	return "" if away == ["rotary_table"] else "Only Chet's crate should be away: %s" % [away]
+
+
+func test_a_part_or_a_guest_load_repairs_nothing() -> String:
+	var gs: GameStateScript = _make_state()
+	gs.molt_progress = 1.5
+	var problems: PackedStringArray = []
+	var part: GameStateScript = _make_state()
+	part.put_farm(gs.farm_to_dict(), { "molt_progress": 0 })
+	if part.molt_progress != 1.5:
+		problems.append("A part was repaired: %s." % part.molt_progress)
+	var held: bool = FarmCommands.guest
+	var guest: GameStateScript = _make_state()
+	FarmCommands.guest = true
+	guest.put_farm(gs.farm_to_dict())
+	FarmCommands.guest = held
+	if guest.molt_progress != 1.5:
+		problems.append("A guest repaired the host's farm: %s." % guest.molt_progress)
+	var host: GameStateScript = _make_state()
+	host.put_farm(gs.farm_to_dict())
+	if host.molt_progress != 1.0:
+		problems.append("A whole load on the host should repair: %s." % host.molt_progress)
+	for state: GameStateScript in [gs, part, guest, host]:
+		state.free()
+	return " ".join(problems)
+
+
+func test_a_load_tells_an_open_oirm_trip_from_a_finished_one() -> String:
+	var problems: PackedStringArray = []
+	for finished: bool in [true, false]:
+		var gs: GameStateScript = _make_state()
+		gs.at_oirm["humidity_generator"] = 5
+		gs.oirm_trips.append({ "standard_id": "humidity_generator", "sent_day": 1, "return_day": 5, "courier": true })
+		if finished:
+			# It came home on the day waited for, and the entry was left behind.
+			gs._receive_oirm_returns(5)
+			gs.at_oirm["humidity_generator"] = 5
+		var back: GameStateScript = _reloaded(gs)
+		if back == null or back.at_oirm.has("humidity_generator") == finished:
+			problems.append("A finished trip should be dropped and an open one kept (finished: %s)." % finished)
+		if back != null:
+			back.free()
+		gs.free()
+	return " ".join(problems)

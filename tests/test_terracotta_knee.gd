@@ -104,7 +104,7 @@ func test_molt_and_collect_count() -> String:
 		return "")
 
 
-func test_wrap_spends_one_whole_spool_and_persists_tunnel_wear() -> String:
+func test_wrap_spends_one_whole_spool_and_persists_farm_wear() -> String:
 	return await _run(func(gs: GameStateScript) -> String:
 		_offer(gs)
 		_molt(gs)
@@ -119,8 +119,7 @@ func test_wrap_spends_one_whole_spool_and_persists_tunnel_wear() -> String:
 			return "Wrapping must refuse damaged Knee silk and other species."
 		gs._add_spool(StringName(KNEE))
 		gs._add_spool(StringName(KNEE))
-		gs.rover_zone = gs.TUNNELS_ZONE
-		var baseline: float = _wear(gs, gs.TUNNEL_ROVER)
+		var baseline: float = _wear(gs, gs.ROVER)
 		var rate: float = gs.steering.usage_drift_rate
 		var xp: int = gs.lab_xp
 		if gs.wrap_steering_filaments() != "" or not QuestEngine.is_done(gs, KNEE):
@@ -132,21 +131,27 @@ func test_wrap_spends_one_whole_spool_and_persists_tunnel_wear() -> String:
 		if gs.lab_xp != xp + 50 or gs.quest_points.get(HOST, {}).get(KNEE) != 1:
 			return "The wrap must pay the quest rewards once."
 		var multiplier: float = DataManager.get_number(gs.DRIFT_TABLE, "terracotta_filaments/usage_drift_multiplier", 1.0)
-		if not is_equal_approx(_wear(gs, gs.TUNNEL_ROVER), baseline * multiplier) or gs.steering.usage_drift_rate != rate:
-			return "Tunnel driving must use the filament multiplier without changing the base rate."
-		if not is_equal_approx(_wear(gs, gs.ROVER), baseline):
-			return "The farm rover driving on the farm must use the base rate."
+		if multiplier >= 1.0 or not is_equal_approx(_wear(gs, gs.ROVER), baseline * multiplier) or gs.steering.usage_drift_rate != rate:
+			return "Farm driving must reduce drift without changing the base rate."
+		var before_push := gs.steering.error
+		gs.add_rover_usage(10.0, HOST, gs.ROVER, false)
+		if not is_equal_approx(absf(gs.steering.error - before_push), baseline):
+			return "The wrap should only help while driving."
+		gs.rover_zone = gs.TUNNELS_ZONE
+		if not is_equal_approx(_wear(gs, gs.TUNNEL_ROVER), baseline) or not is_equal_approx(_wear(gs, gs.ROVER), baseline * multiplier):
+			return "Only the tractor on the farm should get the reduction."
 		gs.rover_lent = true
 		var lent_wear: float = _wear(gs, gs.ROVER)
-		if not is_equal_approx(lent_wear, baseline * multiplier):
-			return "A farm rover lent to the tunnels must get the same reduction."
+		if not is_equal_approx(lent_wear, baseline):
+			return "A tractor lent to the tunnels must use the base rate."
+		gs.rover_zone = ""
 		var save: Dictionary = gs.farm_to_dict()
 		var problem: String = gs.farm_from_dict(save)
 		if problem != "":
 			return "The wrapped farm must load: " + problem
 		if gs.enclosure_origins.get(KNEE) != gs.ORIN_ORIGIN or not is_equal_approx(gs.terracotta_usage_multiplier(), multiplier):
 			return "The origin and wrap must round-trip through the farm save."
-		if not is_equal_approx(_wear(gs, gs.TUNNEL_ROVER), baseline * multiplier):
+		if not is_equal_approx(_wear(gs, gs.ROVER), baseline * multiplier):
 			return "The encoder must still wear at the reduced rate after loading."
 		return "")
 
@@ -207,7 +212,21 @@ func test_wrap_command_validates_arguments_and_refuses_guests() -> String:
 		return "")
 
 
-func test_wrap_multiplier_stays_in_the_tunnels() -> String:
+func test_wrap_keeps_the_spool_until_the_driver_and_tractor_are_on_the_farm() -> String:
+	return await _run(func(gs: GameStateScript) -> String:
+		_ready_to_wrap(gs)
+		gs.rover_zone = gs.TUNNELS_ZONE
+		gs.player_places[HOST] = [gs.TUNNELS_ZONE, 0]
+		if gs.wrap_steering_filaments() == "" or gs.optical_silk_spools != 1:
+			return "A walker in the tubes spent a spool."
+		gs.player_places.erase(HOST)
+		gs.rover_lent = true
+		if gs.wrap_steering_filaments() == "" or gs.optical_silk_spools != 1 or not gs.terracotta_wrap_open():
+			return "A tractor away from the farm spent a spool or closed the quest."
+		return "")
+
+
+func test_wrap_does_not_change_ice_cave_wear() -> String:
 	return await _run(func(gs: GameStateScript) -> String:
 		_ready_to_wrap(gs)
 		gs.rover_zone = IceDepth.ZONE
@@ -215,7 +234,7 @@ func test_wrap_multiplier_stays_in_the_tunnels() -> String:
 		if gs.wrap_steering_filaments() != "":
 			return "The wrap must succeed."
 		if not is_equal_approx(_wear(gs, gs.TUNNEL_ROVER), baseline):
-			return "The multiplier must not apply outside the Basalt Thermal Tunnels."
+			return "The multiplier must not apply in the Ice Caves."
 		return "")
 
 

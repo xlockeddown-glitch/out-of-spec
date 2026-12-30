@@ -44,6 +44,7 @@ signal lins_display_changed
 signal grit_sieve_changed
 signal say_again_chet_changed
 signal rabbit_crossings_changed
+signal tortoise_days_changed
 signal dew_trays_changed
 signal pollen_puffs_changed
 signal bot_baths_changed
@@ -177,6 +178,7 @@ signal structures_changed
 signal station_gifts_changed
 ## Slice 331: the house tier, placed decor or shared decor stock changed.
 signal house_changed
+signal marble_days_changed
 signal walk_areas_changed(area_id: String)  # an on-foot area's saved state changed (host: written; guest: shown)
 ## A boulder was hit or broken.
 signal boulders_changed
@@ -704,6 +706,9 @@ var _radio_answers: Dictionary[String, Dictionary] = {}
 var rabbit_crossings: Dictionary = {}
 var _rabbit_turns: Dictionary[String, Dictionary] = {}
 var _rabbit_answers: Dictionary[String, Dictionary] = {}
+var tortoise_days: Dictionary = {}
+var _tortoise_turns: Dictionary[String, Dictionary] = {}
+var _tortoise_answers: Dictionary[String, Dictionary] = {}
 var dew_trays: Dictionary = {}
 var _dew_turns: Dictionary[String, Dictionary] = {}
 var _dew_answers: Dictionary[String, Dictionary] = {}
@@ -1472,6 +1477,9 @@ var player_places: Dictionary = {}
 ## entry for the console. They reserve the rover but do not count for recall.
 ## Cleared on arrival report, player_left, farm_loaded, and day change. Not saved.
 var _in_transit: Dictionary = {}
+## Player -> when the door let them into the dome (ticks ms). Dawn drops the transit but not this.
+var _dome_granted: Dictionary = {}
+const DOME_GRANT_MS: int = 60000
 const AIRLOCK_NO_ROVER: String = "The rover is not in that zone."  # [PLACEHOLDER]
 const HOST_PLAYER_ID: String = "player_1"
 const ROVER: String = "rover_1"
@@ -1620,6 +1628,9 @@ var fish_tired: Dictionary = {}
 var _foraging: Dictionary[String, Dictionary] = {}
 var _taming: Dictionary = {}
 var _pet_bag: Dictionary = {}
+var marble_days: Dictionary = {}
+var _marble_turns: Dictionary[String, Dictionary] = {}
+var _marble_answers: Dictionary[String, Dictionary] = {}
 var _mining: Dictionary = {}
 var _miners: Dictionary = {}
 var _pole_steps: Dictionary = {}
@@ -1725,15 +1736,14 @@ func pole_color(id: String, player_id: String = "") -> String:
 ## stays with the host until the reel) or { ok: false, reason }. The rod waits on this
 ## answer, then plays the minigame and calls fish_reel with how well it went.
 func fish_bite(spot_id: String, player_id: String = "") -> Dictionary:
-	var mode: int
+	# Older casts carry no setting. Never borrow the host's.
+	var mode: int = MinigameSettings.Mode.STANDARD
 	if ":" in spot_id:
 		var parts := spot_id.split(":")
 		if parts.size() != 2 or parts[1].length() != 1 or not parts[1].is_valid_int() or parts[1].to_int() not in MinigameSettings.Mode.values():
 			return {"ok": false, "reason": "Choose a game setting."}
 		spot_id = parts[0]
 		mode = parts[1].to_int()
-	else:
-		mode = MinigameSettings.mode()
 	if holding_turn(_player(player_id)):
 		return {"ok": false, "reason": "Free your hands first."}
 	var player: String = _player(player_id)
@@ -1759,6 +1769,7 @@ func fish_bite(spot_id: String, player_id: String = "") -> Dictionary:
 	if bool(bite.get("ok", false)):
 		if quick:
 			_angling[player].erase("quick")
+		bite["mode"] = mode
 		bite["t"] = now
 		if spot_id == Fishing.PUCKER_LAKE:
 			var at: Vector3 = standing_at(player)
@@ -1796,6 +1807,7 @@ func fish_reel(quality_pm: int, player_id: String = "") -> Dictionary:
 		return {"ok": false, "reason": "Nothing on the line."}
 	var elapsed: int = Time.get_ticks_msec() - int(bite.get("t", 0))
 	if quality_pm < 0 or quality_pm > 1000 or bite.get("style", "steady") not in FishingBar.STYLES \
+			or (bite.get("mode") == MinigameSettings.Mode.OFF and quality_pm not in [0, FishingBar.OFF_SCORE]) \
 			or elapsed < Fishing.MIN_REEL_MSEC or elapsed > FishingBar.deadline(bite) or not Fishing.at_spot(self, player, bite.spot):
 		fish_cancel(player)
 		return {"ok": false, "reason": "It got away."}
@@ -2297,6 +2309,7 @@ func set_world_seed(p_seed: int) -> void:
 	rng.seed = p_seed
 	_seed_sensors()
 	if changed:
+		DripMarbles.reset(self)
 		_snow_turns.clear()
 		_brushing.clear()
 		_knocking.clear()
@@ -2309,6 +2322,7 @@ func set_world_seed(p_seed: int) -> void:
 		_grit_turns.clear()
 		_radio_turns.clear()
 		_rabbit_turns.clear()
+		_tortoise_turns.clear()
 		_dew_turns.clear()
 		for who: String in _bath_turns.keys():
 			bath_cancel(_bath_turns[who].ticket, who)
@@ -2325,6 +2339,7 @@ func set_world_seed(p_seed: int) -> void:
 		_grit_answers.clear()
 		_radio_answers.clear()
 		_rabbit_answers.clear()
+		_tortoise_answers.clear()
 		_dew_answers.clear()
 		_pollen_turns.clear()
 		_pollen_answers.clear()
@@ -2442,8 +2457,8 @@ const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "s
 	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "suit_rows", "suits_mended", "forage_taken", "survey_rows", "survey_total", "shopping_lists", "animals_met", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "showpieces", "parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "rover_grades", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving",
 	"show_tarantulas", "stray_cases",
 	"vent_spider_lost_day", "pack_wrapped",
-	"letters",
-	"snow_play", "knock_stones", "mug_trays", "egg_runs", "core_halves", "frost_zippers", "asterisk_says", "lins_display", "grit_sieve", "say_again_chet", "rabbit_crossings", "dew_trays", "pollen_puffs", "bot_baths", "wash_lines", "wobble_stacks", "puff_boats", "old_shapes", "crockery", "station_gifts", "dome_on_foot"]
+	"letters", "marble_days",
+	"snow_play", "knock_stones", "mug_trays", "egg_runs", "core_halves", "frost_zippers", "asterisk_says", "lins_display", "grit_sieve", "say_again_chet", "rabbit_crossings", "tortoise_days", "dew_trays", "pollen_puffs", "bot_baths", "wash_lines", "wobble_stacks", "puff_boats", "old_shapes", "crockery", "station_gifts", "dome_on_foot"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
@@ -2459,13 +2474,14 @@ const NOT_SAVED: Array[String] = [
 	"certainty_stage", "certainty_log",
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
 	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "pucker_refuge", "elevator_stage", "elevator_ride", "elevator_book", "elevator_second", "elevator_five", "elevator_told", "elevator_swap", "elevator_vigil", "elevator_left", "elevator_why", "elevator_plate_top", "elevator_tea", "umbra_stage", "burrow_end_stage", "maybe_yard_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
+	"_marble_turns", "_marble_answers",
 	"walk_heaters", "_foraging", "_taming", "_pet_bag", "_mining", "_miners", "_pole_steps", "_cooking", "_chefs", "_fish_bites", "_fish_last_bite", "_angling", "_idea_choice", "_map_choice", "_tank_refused", "_coffee_tickets", "_coffee_shifts", "_last_shift", "_phone_shown", "_phone_shown_ahead", "_phone_times", "_phone_unread", "phone_replay_unread", "phone_replay_times", "phone_unread_log", "phone_unread_letter", "_phone_delivery_serial",
-	"_snow_turns", "_knocking", "_knock_answers", "_mug_turns", "_mug_answers", "_egg_turns", "_egg_answers", "_grit_turns", "_grit_answers", "_display_turns", "_display_answers", "_asterisk_turns", "_asterisk_answers", "_core_turns", "_core_answers", "_frost_turns", "_frost_answers", "_radio_turns", "_radio_answers", "_rabbit_turns", "_rabbit_answers", "_dew_turns", "_dew_answers", "_pollen_turns", "_pollen_answers", "_bath_turns", "_bath_answers", "_wash_turns", "_wash_answers", "_stack_turns", "_stack_answers", "_puff_turns", "_puff_answers", "_brushing", "tray_site", "_pit_known", "_pit_at", "_pad_problems", "_last_well_pad", "_fuel_dips", "_lost_robot_work", "_cards_running", "_growing_this_step", "_sync_log_marks",
+	"_snow_turns", "_knocking", "_knock_answers", "_mug_turns", "_mug_answers", "_egg_turns", "_egg_answers", "_grit_turns", "_grit_answers", "_display_turns", "_display_answers", "_asterisk_turns", "_asterisk_answers", "_core_turns", "_core_answers", "_frost_turns", "_frost_answers", "_radio_turns", "_radio_answers", "_rabbit_turns", "_rabbit_answers", "_tortoise_turns", "_tortoise_answers", "_dew_turns", "_dew_answers", "_pollen_turns", "_pollen_answers", "_bath_turns", "_bath_answers", "_wash_turns", "_wash_answers", "_stack_turns", "_stack_answers", "_puff_turns", "_puff_answers", "_brushing", "tray_site", "_pit_known", "_pit_at", "_pad_problems", "_last_well_pad", "_fuel_dips", "_lost_robot_work", "_cards_running", "_growing_this_step", "_sync_log_marks",
 	"hygro_stage", "line_stage", "somewhere_stage",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
 	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_left_below", "_campers", "_car_sleepers", "_tea_company", "_cold_kept", "_air_stay", "_dose_carried", "_cold_opened_in", "_belt_miss_at", "_route_waits", "belt_clock",
-	"rover_in_tunnels", "player_places", "_in_transit", "settle_due", "zone_heat_trip", "_vent_pass", "_vent_pass_vents", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
+	"rover_in_tunnels", "player_places", "_in_transit", "_dome_granted", "settle_due", "zone_heat_trip", "_vent_pass", "_vent_pass_vents", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
 	"_tractor_walked_m", "_tractor_start",
 	"_truck_people", "_truck_vehicles", "_npc_vehicles", "_npc_people", "_talks", "_last_talk", "_talk_times", "_prompts", "_npc_scan_in", "_npc_detours", "_npc_detour_dirty", "_npc_detour_key", "_npc_detour_revision",
 	"_vent_spider_told_day", "corners_told_day",
@@ -2543,6 +2559,8 @@ func saved_to_dict(fields: Array, borrow: bool = false) -> Dictionary:
 			out[field] = get(field) if borrow and field not in ["npc_rounds", "crockery"] else _copy_saved(field)
 	if "star_night" in out and star_night.get("day") != GameClock.get_day_index():
 		out.star_night = {}
+	if out.has("marble_days"):
+		out.marble_days = KnockStones.today(out.marble_days, GameClock.get_day_index())
 	if out.has("knock_stones"):
 		out.knock_stones = KnockStones.today(out.knock_stones, GameClock.get_day_index())
 	if out.has("mug_trays"):
@@ -2563,6 +2581,8 @@ func saved_to_dict(fields: Array, borrow: bool = false) -> Dictionary:
 		out.say_again_chet = KnockStones.today(out.say_again_chet, GameClock.get_day_index())
 	if out.has("rabbit_crossings"):
 		out.rabbit_crossings = KnockStones.today(out.rabbit_crossings, GameClock.get_day_index())
+	if out.has("tortoise_days"):
+		out.tortoise_days = KnockStones.today(out.tortoise_days, GameClock.get_day_index())
 	if out.has("dew_trays"):
 		out.dew_trays = KnockStones.today(out.dew_trays, GameClock.get_day_index())
 	if out.has("pollen_puffs"):
@@ -2606,7 +2626,7 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 				continue
 			return "'%s' is missing." % field
 		# put_farm cleans these fields individually.
-		if field in ["dial_days", "substrate_stock", "tank_substrates", "barrel_state", "barrel_secret", "old_std_secret", "line_secret"]:
+		if field in ["tortoise_days", "marble_days", "dial_days", "substrate_stock", "tank_substrates", "barrel_state", "barrel_secret", "old_std_secret", "line_secret"]:
 			continue
 		var mine: Variant = get(field)
 		var value: Variant = data[field]
@@ -3567,6 +3587,7 @@ func restore_checked_farm(data: Dictionary) -> void:
 	_grit_turns.clear()
 	_radio_turns.clear()
 	_rabbit_turns.clear()
+	_tortoise_turns.clear()
 	_dew_turns.clear()
 	_bath_turns.clear()
 	_wash_turns.clear()
@@ -3582,6 +3603,7 @@ func restore_checked_farm(data: Dictionary) -> void:
 	_grit_answers.clear()
 	_radio_answers.clear()
 	_rabbit_answers.clear()
+	_tortoise_answers.clear()
 	_dew_answers.clear()
 	_pollen_turns.clear()
 	_pollen_answers.clear()
@@ -3593,6 +3615,8 @@ func restore_checked_farm(data: Dictionary) -> void:
 	old_shapes = OldShapes.today(old_shapes, GameClock.get_day_index())
 	_taming.clear()
 	_pet_bag.clear()
+	_marble_turns.clear()
+	_marble_answers.clear()
 	_mining.clear()
 	_miners.clear()
 	_pole_steps.clear()
@@ -3606,6 +3630,7 @@ func restore_checked_farm(data: Dictionary) -> void:
 	_map_choice = ""
 	_tank_refused = 0
 	_in_transit.clear()
+	_dome_granted.clear()
 	var cold_left: Array = _cold_left_with()
 	_prune_cold()
 	_cold_kept.clear()
@@ -3731,6 +3756,7 @@ func restore_checked_farm(data: Dictionary) -> void:
 	false_weights_changed.emit()
 	suits_changed.emit()
 	forage_changed.emit()
+	marble_days_changed.emit()
 	snow_play_changed.emit()
 	knock_stones_changed.emit()
 	mug_trays_changed.emit()
@@ -3742,6 +3768,7 @@ func restore_checked_farm(data: Dictionary) -> void:
 	grit_sieve_changed.emit()
 	say_again_chet_changed.emit()
 	rabbit_crossings_changed.emit()
+	tortoise_days_changed.emit()
 	dew_trays_changed.emit()
 	pollen_puffs_changed.emit()
 	bot_baths_changed.emit()
@@ -3887,8 +3914,12 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 		if part and not field in came:
 			continue
 		var value: Variant = data.get(field, fresh.get(field))
-		if field in ["knock_stones", "mug_trays", "egg_runs", "frost_zippers", "core_halves", "asterisk_says", "lins_display", "grit_sieve", "say_again_chet", "rabbit_crossings", "dew_trays", "pollen_puffs", "bot_baths", "wash_lines", "wobble_stacks", "puff_boats"]:
+		if field == "tortoise_days" and not KnockStones.valid(value, [HOST_PLAYER_ID] + guest_ids.values(), TortoiseSpots.COUNT):
+			value = {}
+		if field in ["knock_stones", "mug_trays", "egg_runs", "frost_zippers", "core_halves", "asterisk_says", "lins_display", "grit_sieve", "say_again_chet", "rabbit_crossings", "tortoise_days", "dew_trays", "pollen_puffs", "bot_baths", "wash_lines", "wobble_stacks", "puff_boats"]:
 			set(field, KnockStones.today(value, GameClock.get_day_index()).duplicate(true))
+		elif field == "marble_days":
+			marble_days = KnockStones.today(value, GameClock.get_day_index()).duplicate(true) if KnockStones.valid(value, [HOST_PLAYER_ID] + guest_ids.values(), DripMarbles.COUNT) else {}
 		elif field == "dial_days":
 			dial_days = DailyDials.clean(value, [HOST_PLAYER_ID] + guest_ids.values())
 		elif field == "barrel_state":
@@ -4183,7 +4214,61 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 			or owner_of_rover(carrier) not in players_present()):
 		marmalade_state.drum_at = "pad"
 		marmalade_state.last = "sealed"
+	if not part and not FarmCommands.guest:
+		_repair_loaded_values()
 	_putting_farm = false
+
+
+## A loaded save can hold values play never writes: put each back in range. An honest
+## save comes through unchanged.
+func _repair_loaded_values() -> void:
+	# Nobody is at the bench after a load.
+	for job: Dictionary in active_jobs:
+		job.erase("at_bench")
+	# A unit naming a standard the data no longer has goes back to the data's own.
+	for id: String in all_unit_ids():
+		var unit: DriftingSensor = get_sensor(id)
+		if unit.calibrated_by != "" and get_sensor(unit.calibrated_by) == null:
+			unit.calibrated_by = DriftingSensor.from_config(id).calibrated_by
+	# A lab being grown is always grown by one size.
+	if lab_build.get("kind", "") == "grow":
+		lab_build["size"] = mini(lab_size + 1, maxi(lab_sizes().size() - 1, 0))
+	# A fronted seed is never owed backwards.
+	for entries: Array in [harvest_bin, plantings.values()]:
+		for entry: Dictionary in entries:
+			if entry.has("advance"):
+				entry["advance"] = maxi(0, int(entry["advance"]))
+	# Whatever is away at OIRM is a standard on its open trip. Chet's crate is left to his own check.
+	var crate_out: String = str(ChetErrands.state_of(self).get("out", ""))
+	var due: Dictionary = {}  # standard -> the return day of its latest trip
+	for trip: Dictionary in oirm_trips:
+		if not is_sample_oirm_trip(trip):
+			due[str(trip.get("standard_id", ""))] = int(trip.get("return_day", 0))
+	for id: Variant in at_oirm.keys():
+		if str(id) == crate_out:
+			continue
+		# A trip that has ended was closed on the day it came back, not the day now waited for.
+		# A certificate from that day or later says it is home, whatever the day waited for.
+		var standard: DriftingSensor = get_sensor(str(id))
+		var certified: int = int(certificates.get(str(id), {}).get("day", -1))
+		if standard == null or standard.role != "standard" or int(due.get(str(id), -1)) != int(at_oirm[id]) or certified >= int(at_oirm[id]):
+			at_oirm.erase(id)
+	# Every listed spool is one of the spools in stock.
+	optical_silk_spools = maxi(0, optical_silk_spools)
+	if _spool_species.size() > optical_silk_spools:
+		_spool_species.resize(optical_silk_spools)
+		_spool_damaged.resize(mini(_spool_damaged.size(), optical_silk_spools))
+	# The main tank's stage follows its progress, as the side tanks' must.
+	molt_progress = clampf(molt_progress, 0.0, 1.0)
+	molt_stage = _molt_stage_at(molt_progress)
+	# No more gifts wait than the dawns ever leave.
+	var gift_days: int = maxi(1, int(animal_trust_rule("gift_cap_days", 3.0)))
+	for group_id: Variant in animal_groups:
+		var group: Variant = animal_groups[group_id]
+		if group is Dictionary and group.has("gifts"):
+			var most: int = maxi(1, int(animal_group(str(group_id)).get("gift_count", 1))) * gift_days
+			var gifts: Variant = group["gifts"]
+			group["gifts"] = clampi(int(gifts), 0, most) if gifts is int or gifts is float else 0
 
 
 func get_sensor(instrument_id: String) -> DriftingSensor:
@@ -6505,6 +6590,7 @@ func _forget_a_guest(players: Array[String]) -> void:
 			_grit_turns.erase(player_id)
 			_radio_turns.erase(player_id)
 			_rabbit_turns.erase(player_id)
+			_tortoise_turns.erase(player_id)
 			_dew_turns.erase(player_id)
 			_bath_turns.erase(player_id)
 			_wash_turns.erase(player_id)
@@ -6520,6 +6606,7 @@ func _forget_a_guest(players: Array[String]) -> void:
 			_grit_answers.erase(player_id)
 			_radio_answers.erase(player_id)
 			_rabbit_answers.erase(player_id)
+			_tortoise_answers.erase(player_id)
 			_dew_answers.erase(player_id)
 			_pollen_turns.erase(player_id)
 			_pollen_answers.erase(player_id)
@@ -6553,6 +6640,8 @@ func _forget_a_guest(players: Array[String]) -> void:
 				say_again_chet_changed.emit()
 			if rabbit_crossings.get("done", {}).erase(player_id):
 				rabbit_crossings_changed.emit()
+			if tortoise_days.get("done", {}).erase(player_id):
+				tortoise_days_changed.emit()
 			if dew_trays.get("done", {}).erase(player_id):
 				dew_trays_changed.emit()
 			if wash_lines.get("done", {}).erase(player_id):
@@ -6565,6 +6654,10 @@ func _forget_a_guest(players: Array[String]) -> void:
 			if old_shapes.get("done", {}).erase(player_id):
 				old_shapes_changed.emit()
 			tame_cancel(player_id)
+			_marble_turns.erase(player_id)
+			_marble_answers.erase(player_id)
+			if marble_days.get("done", {}).erase(player_id):
+				marble_days_changed.emit()
 			_mining.erase(player_id)
 			_miners.erase(player_id)
 			_pole_steps.erase(player_id)
@@ -9580,6 +9673,9 @@ func _on_day_started(day: int) -> void:
 	prune_snow()
 	if not FarmCommands.guest and not sand_castles.get("plots", {}).is_empty():
 		Castles.dawn(self, day, Weather.storm_on(world_seed, day))
+	DripMarbles.reset(self)
+	marble_days = KnockStones.today(marble_days, day)
+	marble_days_changed.emit()
 	knock_stones = KnockStones.today(knock_stones, day)
 	mug_trays = KnockStones.today(mug_trays, day)
 	egg_runs = KnockStones.today(egg_runs, day)
@@ -9590,6 +9686,7 @@ func _on_day_started(day: int) -> void:
 	grit_sieve = KnockStones.today(grit_sieve, day)
 	say_again_chet = KnockStones.today(say_again_chet, day)
 	rabbit_crossings = KnockStones.today(rabbit_crossings, day)
+	tortoise_days = KnockStones.today(tortoise_days, day)
 	dew_trays = KnockStones.today(dew_trays, day)
 	pollen_puffs = KnockStones.today(pollen_puffs, day)
 	bot_baths = KnockStones.today(bot_baths, day)
@@ -9607,6 +9704,7 @@ func _on_day_started(day: int) -> void:
 	grit_sieve_changed.emit()
 	say_again_chet_changed.emit()
 	rabbit_crossings_changed.emit()
+	tortoise_days_changed.emit()
 	dew_trays_changed.emit()
 	pollen_puffs_changed.emit()
 	bot_baths_changed.emit()
@@ -10549,6 +10647,10 @@ func _send_to_oirm(standard_id: String, chet: bool) -> Dictionary:
 func _receive_oirm_returns(day: int) -> void:
 	for id: Variant in at_oirm.keys():
 		if int(at_oirm[id]) <= day:
+			var sensor: DriftingSensor = get_sensor(str(id))
+			if sensor == null or sensor.role != "standard":
+				at_oirm.erase(id)  # Only a standard goes to OIRM: nothing else comes back certified.
+				continue
 			oirm_calibrate(str(id), day)
 	ChetErrands.landed(self, day)
 	_receive_ice_core_returns(day)
@@ -11239,7 +11341,7 @@ func add_rover_usage(meters: float, player_id: String = "", rover_id: String = "
 	# The Ice Caves' cold multiplies it the same way, for the driver, once the pack is past the threshold.
 	if zone_rover and rover_zone == IceDepth.ZONE:
 		heat *= IceDepth.drift_multiplier(cold_of(player_id if player_id != "" else local_player_id))
-	var filaments: float = terracotta_usage_multiplier() if zone_rover and rover_zone == TUNNELS_ZONE else 1.0
+	var filaments: float = terracotta_usage_multiplier() if count_driving and not zone_rover else 1.0
 	drain_rover_battery(rover_id, meters * SkillPaths.factor(self, "battery", player_id))
 	drain_rover_fuel(rover_id, meters * SkillPaths.factor(self, "fuel", player_id), player_id, meters * heat)
 	if count_driving:
@@ -11367,7 +11469,7 @@ func use_airlock(place: String, player_id: String = "") -> String:
 	if shuttle_trips.has(who) and Shuttle.is_away_place(place_of(who)):
 		return Shuttle.text("home_by_console_text")
 	if place == ZonePresence.DOME and place_of(who) == ZonePresence.FARM:
-		var slack: float = CoopWalkers.AREA_SLACK_M if who != local_player_id else 0.0
+		var slack: float = CoopWalkers.AREA_SLACK_M + CoopWalkers.LAG_SLACK_M if who != local_player_id else 0.0
 		var door: Dictionary = dome_door_check(who, slack)
 		if not bool(door.ok):
 			return str(door.line)
@@ -11391,6 +11493,10 @@ func use_airlock(place: String, player_id: String = "") -> String:
 			if gate != "":
 				return gate
 	_in_transit[who] = [place, depth]
+	if place == ZonePresence.DOME and place_of(who) == ZonePresence.FARM:
+		_dome_granted[who] = Time.get_ticks_msec()
+	else:
+		_dome_granted.erase(who)
 	return ""
 
 
@@ -11404,6 +11510,7 @@ func in_transit_of(player_id: String) -> Array:
 func cancel_transit(player_id: String) -> void:
 	var transit: Array = _in_transit.get(player_id, [])
 	_in_transit.erase(player_id)
+	_dome_granted.erase(player_id)
 	if not transit.is_empty() and transit[0] == ZonePresence.DOME and place_of(player_id) == ZonePresence.FARM:
 		dome_on_foot.erase(player_id)
 	if not transit.is_empty() and transit[0] == rover_zone and not rover_lent and _nobody_on_the_trip():
@@ -11457,9 +11564,17 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 	if not transit.is_empty() and transit[0] != place and place_of(player_id) == place and depth_of(player_id) == depth:
 		cancel_transit(player_id)
 		return ""
+	# A guest goes in off the farm by the door: a report alone moves nobody there.
+	if place == ZonePresence.DOME and player_id != local_player_id and place_of(player_id) == ZonePresence.FARM \
+			and (transit.is_empty() or transit[0] != place) \
+			and Time.get_ticks_msec() - int(_dome_granted.get(player_id, -DOME_GRANT_MS)) >= DOME_GRANT_MS:
+		var door: Dictionary = dome_door_check(player_id, CoopWalkers.AREA_SLACK_M + CoopWalkers.LAG_SLACK_M)
+		if not bool(door.ok):
+			return str(door.line)
 	var transit_in_zone := not transit.is_empty() and str(transit[0]) == rover_zone
 	var on_trip: bool = rover_zone != "" and (_trip_players.has(player_id) or transit_in_zone or (player_places.has(player_id) and place_of(player_id) == rover_zone))
 	_in_transit.erase(player_id)
+	_dome_granted.erase(player_id)
 	# A teammate can move the rover during the fade. Credit the reported depth below
 	# with the same check as for everyone else on the trip.
 	if transit.size() == 3 and transit[0] == place and transit[2] == "console":
@@ -11794,6 +11909,7 @@ func players_in(place: String, among: Array[String]) -> Array[String]:
 
 ## Host: a player left, or dropped.
 func forget_place(player_id: String) -> void:
+	_marble_answers.erase(player_id)
 	_knock_answers.erase(player_id)
 	_mug_answers.erase(player_id)
 	_egg_answers.erase(player_id)
@@ -11804,6 +11920,7 @@ func forget_place(player_id: String) -> void:
 	_grit_answers.erase(player_id)
 	_radio_answers.erase(player_id)
 	_rabbit_answers.erase(player_id)
+	_tortoise_answers.erase(player_id)
 	_dew_answers.erase(player_id)
 	_pollen_answers.erase(player_id)
 	_bath_answers.erase(player_id)
@@ -11828,6 +11945,7 @@ func forget_place(player_id: String) -> void:
 	if was != ZonePresence.DOME and (was != "" or transit_place == ZonePresence.DOME):
 		dome_on_foot.erase(player_id)
 	_in_transit.erase(player_id)
+	_dome_granted.erase(player_id)
 	_belt_miss_at.erase(player_id)
 	var keep_haul: bool = _haul_row_stays(player_id)
 	if not keep_haul and _debris_judged.erase(player_id):
@@ -11889,6 +12007,7 @@ func clear_other_places() -> void:
 		others = others or who != local_player_id
 	player_places.clear()
 	_in_transit.clear()
+	_dome_granted.clear()
 	if not FarmCommands.guest:
 		var staying: Dictionary = {}
 		for who: Variant in shuttle_trips:
@@ -15129,7 +15248,7 @@ func _clear_visits(keep: String = "") -> void:
 	for who: String in _coffee_shifts.keys():
 		if who != keep:
 			_coffee_forget(who)
-	for held: Dictionary in [_knocking, _knock_answers, _mug_turns, _mug_answers, _egg_turns, _egg_answers, _core_turns, _core_answers, _frost_turns, _frost_answers, _asterisk_turns, _asterisk_answers, _display_turns, _display_answers, _grit_turns, _grit_answers, _radio_turns, _radio_answers, _rabbit_turns, _rabbit_answers, _dew_turns, _dew_answers, _pollen_turns, _pollen_answers, _bath_turns, _bath_answers, _wash_turns, _wash_answers, _stack_turns, _stack_answers, _puff_turns, _puff_answers, _last_shift, _talks, _last_talk, _prompts, _cooking]:
+	for held: Dictionary in [_marble_turns, _marble_answers, _knocking, _knock_answers, _mug_turns, _mug_answers, _egg_turns, _egg_answers, _core_turns, _core_answers, _frost_turns, _frost_answers, _asterisk_turns, _asterisk_answers, _display_turns, _display_answers, _grit_turns, _grit_answers, _radio_turns, _radio_answers, _rabbit_turns, _rabbit_answers, _tortoise_turns, _tortoise_answers, _dew_turns, _dew_answers, _pollen_turns, _pollen_answers, _bath_turns, _bath_answers, _wash_turns, _wash_answers, _stack_turns, _stack_answers, _puff_turns, _puff_answers, _last_shift, _talks, _last_talk, _prompts, _cooking]:
 		for who: String in held.keys():
 			if who != keep:
 				held.erase(who)
@@ -15139,10 +15258,12 @@ func _clear_visits(keep: String = "") -> void:
 
 
 func holding_turn(who: String) -> bool:
-	return who in _knocking or who in _mug_turns or who in _egg_turns or who in _core_turns or who in _frost_turns or who in _asterisk_turns or who in _display_turns or who in _grit_turns or who in _radio_turns or who in _rabbit_turns or who in _dew_turns or who in _pollen_turns or who in _bath_turns or who in _wash_turns or who in _stack_turns or who in _puff_turns
+	return who in _marble_turns or who in _knocking or who in _mug_turns or who in _egg_turns or who in _core_turns or who in _frost_turns or who in _asterisk_turns or who in _display_turns or who in _grit_turns or who in _radio_turns or who in _rabbit_turns or who in _tortoise_turns or who in _dew_turns or who in _pollen_turns or who in _bath_turns or who in _wash_turns or who in _stack_turns or who in _puff_turns
 
 
 func cancel_turn(who: String) -> void:
+	if who in _marble_turns:
+		marble_cancel(_marble_turns[who].ticket, who)
 	if who in _bath_turns:
 		bath_cancel(_bath_turns[who].ticket, who)
 	if who in _knocking:
@@ -15167,6 +15288,8 @@ func cancel_turn(who: String) -> void:
 		radio_cancel(_radio_turns[who].ticket, who)
 	if who in _rabbit_turns:
 		rabbit_cancel(_rabbit_turns[who].ticket, who)
+	if who in _tortoise_turns:
+		tortoise_cancel(_tortoise_turns[who].ticket, who)
 	if who in _dew_turns:
 		dew_cancel(_dew_turns[who].ticket, who)
 	if who in _pollen_turns:
@@ -16263,6 +16386,18 @@ func mech_upgrade(target: String, upgrade_id: String, player_id: String = "") ->
 	if upgrade.get("target", "") != target or upgrade.is_empty():
 		return "Unknown upgrade for this equipment."
 	return MechRules.apply(self, upgrade, _player(player_id), false)
+
+
+func marble_start(slot: int, day: int, mode: int, player_id: String = "", page: int = 0) -> Dictionary:
+	return DripMarbles.start(self, _player(player_id), slot, day, mode, page)
+
+
+func marble_cancel(ticket: int, player_id: String = "") -> String:
+	return DripMarbles.cancel(self, _player(player_id), ticket)
+
+
+func marble_finish(ticket: int, picks: int, player_id: String = "") -> Dictionary:
+	return DripMarbles.finish(self, _player(player_id), ticket, picks)
 
 
 func mine_start(area_id: String, node_id: String, mode: int, player_id: String = "") -> Dictionary:
@@ -17872,7 +18007,7 @@ func collect_enclosure_spool(species_id: String, player_id: String = "", by_robo
 	if species_id == TERRACOTTA_KNEE and not by_robot:
 		var who: String = _player(player_id)
 		_count_quest_action(local_player_id if who == MANAGER_ID else who, TERRACOTTA_COLLECT_COUNT)
-	# New trips are on foot. Only suggest parking if a rover is already in the tubes.
+	# Only older trips have a rover in the tubes.
 	if species_id == VentSpider.SPECIES and not pack_wrapped and not by_robot \
 			and rover_zone == TUNNELS_ZONE and not trip_on_foot and whole_spools_of(StringName(species_id)) > 0:
 		post_phone(VentSpider.WORDS["resin"])
@@ -17932,11 +18067,15 @@ func wrap_steering_filaments(player_id: String = "") -> String:
 		return "The steering encoder is already wrapped."
 	if not terracotta_wrap_open():
 		return "Collect filaments from Orin's tank first."
+	var who: String = _player(player_id)
+	if place_of(who) != ZonePresence.FARM or rover_is_away(rover_for(who)):
+		return "Wrap the encoder with your tractor on the farm."
+	if _filament_factor() >= 1.0:
+		return "The wrap would not slow steering drift."
 	var index: int = _find_whole_spool(StringName(TERRACOTTA_KNEE))
 	if index < 0:
 		return "The encoder needs one whole Terracotta Knee spool."
 	_take_spool_at(index)
-	var who: String = _player(player_id)
 	if who == MANAGER_ID:
 		who = local_player_id
 	_count_quest_action(who, TERRACOTTA_WRAP_COUNT)
@@ -17945,11 +18084,14 @@ func wrap_steering_filaments(player_id: String = "") -> String:
 	return ""
 
 
-## Usage multiplier on the zone rover in the Basalt Thermal Tunnels.
+## Steering drift while driving on the farm.
 func terracotta_usage_multiplier() -> float:
-	if not QuestEngine.is_done(self, TERRACOTTA_KNEE):
-		return 1.0
-	return clampf(DataManager.get_number(DRIFT_TABLE, "terracotta_filaments/usage_drift_multiplier", 1.0), 0.0, 1.0)
+	return _filament_factor() if QuestEngine.is_done(self, TERRACOTTA_KNEE) else 1.0
+
+
+func _filament_factor() -> float:
+	var factor := DataManager.get_number(DRIFT_TABLE, "terracotta_filaments/usage_drift_multiplier", 1.0)
+	return factor if factor >= 0.0 and factor < 1.0 else 1.0
 
 
 # --- Relay ----------------------------------------------------------------------
@@ -22086,16 +22228,18 @@ func _check_knock_sites() -> void:
 	for who: String in _brushing.keys():
 		if not OldShapes.open(self, _brushing[who].at):
 			shape_cancel(who)
-	for game: Array in [[_knocking, KnockStones], [_mug_turns, MugTrays], [_egg_turns, EggRuns], [_core_turns, CoreHalves], [_frost_turns, FrostZippers], [_asterisk_turns, AsteriskSays], [_display_turns, LinsDisplay], [_grit_turns, GritSieve], [_radio_turns, SayAgainChet], [_rabbit_turns, RabbitCrossing], [_dew_turns, DewTrays], [_pollen_turns, PollenPuffs], [_wash_turns, WashLine], [_puff_turns, PuffBoat]]:
+	for game: Array in [[_knocking, KnockStones], [_mug_turns, MugTrays], [_egg_turns, EggRuns], [_core_turns, CoreHalves], [_frost_turns, FrostZippers], [_asterisk_turns, AsteriskSays], [_display_turns, LinsDisplay], [_grit_turns, GritSieve], [_radio_turns, SayAgainChet], [_rabbit_turns, RabbitCrossing], [_tortoise_turns, TortoiseSpots], [_dew_turns, DewTrays], [_pollen_turns, PollenPuffs], [_wash_turns, WashLine], [_puff_turns, PuffBoat]]:
 		for who: String in game[0].keys():
 			var turn: Dictionary = game[0][who]
 			var at: Vector2 = PollenPuffs.site(self, turn.slot, turn.day) if game[1] == PollenPuffs else game[1].place(self, turn.slot, turn.day)
-			if at != turn.at:
+			if at != turn.at and game[1] == TortoiseSpots:
+				TortoiseSun.moved(self, who, turn)
+			elif at != turn.at:
 				cancel_turn(who)
 
 func _prune_knocks() -> void:
 	_prune_stacks()
-	for turns: Dictionary in [_knocking, _mug_turns, _egg_turns, _core_turns, _frost_turns, _asterisk_turns, _display_turns, _grit_turns, _radio_turns, _rabbit_turns, _dew_turns, _pollen_turns, _wash_turns, _puff_turns]:
+	for turns: Dictionary in [_knocking, _mug_turns, _egg_turns, _core_turns, _frost_turns, _asterisk_turns, _display_turns, _grit_turns, _radio_turns, _rabbit_turns, _tortoise_turns, _dew_turns, _pollen_turns, _wash_turns, _puff_turns]:
 		for who: String in turns.keys():
 			var turn: Dictionary = turns[who]
 			if turn.day != GameClock.get_day_index() or Time.get_ticks_msec() > turn.until or who not in players_present() \
@@ -22129,6 +22273,9 @@ func radio_start(slot: int, day: int, mode: int, player_id: String = "", page: i
 
 func rabbit_start(slot: int, day: int, mode: int, player_id: String = "", page: int = 0) -> Dictionary:
 	return _start_turn(slot, day, mode, _player(player_id), page, RabbitCrossing, _rabbit_turns, rabbit_crossings, RabbitBridges.WAIT)
+
+func tortoise_start(slot: int, day: int, mode: int, player_id: String = "", page: int = 0) -> Dictionary:
+	return _start_turn(slot, day, mode, _player(player_id), page, TortoiseSpots, _tortoise_turns, tortoise_days, TortoiseSun.WAIT)
 
 func dew_start(slot: int, day: int, mode: int, player_id: String = "", page: int = 0) -> Dictionary:
 	return _start_turn(slot, day, mode, _player(player_id), page, DewTrays, _dew_turns, dew_trays, DewTilt.WAIT)
@@ -22198,6 +22345,8 @@ func _start_turn(slot: int, day: int, mode: int, who: String, page: int, places:
 				return {"ok": false, "reason": "Finish the other scoop first."}
 			if places == RabbitCrossing:
 				return {"ok": false, "reason": "Finish the other crossing first."}
+			if places == TortoiseSpots:
+				return {"ok": false, "reason": "Warm the other tortoise first."}
 			if places == DewTrays:
 				return {"ok": false, "reason": "Finish the other tray first."}
 			return {"ok": false, "reason": "Finish the other nest first." if places == EggRuns else "Finish the other call first."}
@@ -22284,6 +22433,8 @@ func _start_turn(slot: int, day: int, mode: int, who: String, page: int, places:
 		if play:
 			_walkers().mining_pose(who, "rabbit", RabbitCrossing.pose_id(at), "flip", mode)
 		return answer.duplicate()
+	if places == TortoiseSpots:
+		return TortoiseSun.begin(self, who, slot, day, mode, page, at, now, deadline)
 	if pollen:
 		var ticket := Time.get_ticks_usec()
 		var level := skill_level("agronomy", who)
@@ -22501,6 +22652,12 @@ func rabbit_finish(ticket: int, picks: int, player_id: String = "") -> Dictionar
 	_walkers().mining_pose(who, "rabbit", RabbitCrossing.pose_id(turn.at), "cheer")
 	rabbit_crossings_changed.emit()
 	return answer.duplicate()
+
+func tortoise_cancel(ticket: int, player_id: String = "") -> String:
+	return TortoiseSun.cancel(self, _player(player_id), ticket)
+
+func tortoise_finish(ticket: int, picks: int, player_id: String = "") -> Dictionary:
+	return TortoiseSun.finish(self, _player(player_id), ticket, picks)
 
 
 

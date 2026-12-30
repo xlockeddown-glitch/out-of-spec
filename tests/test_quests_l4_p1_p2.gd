@@ -401,6 +401,9 @@ func test_each_player_has_their_own_p1_and_a_guest_runs_none() -> String:
 		var host_xp: int = host.skill_xp("field_ops", HOST)
 		var guest_xp: int = host.skill_xp("field_ops", id)
 		for index: int in 5:
+			# The guest drives over to each fissure before drilling it.
+			var spot: Vector2 = OreFissure.SPOTS[GameStateScript.FISSURES.find(FISSURES[index])]
+			host.park_rover(host.rover_for(id), Transform3D(Basis.IDENTITY, Vector3(spot.x, 0.05, spot.y)))
 			var result: Variant = commands.execute(id, &"mine_fissure", [FISSURES[index]])
 			if result is Dictionary and result.get("refused", false):
 				return "The guest's mining was refused: %s" % [result]

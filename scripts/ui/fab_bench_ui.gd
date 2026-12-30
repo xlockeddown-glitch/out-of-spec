@@ -231,7 +231,7 @@ func _refresh() -> void:
 	_condition.text = "Condition · %.1f %%" % condition
 	_condition.add_theme_color_override(&"font_color", ScopeTheme.AMBER if condition < MechRules.WARN_AT else ScopeTheme.INK)
 	if condition < MechRules.WARN_AT:
-		_condition.text += " · Service recommended"
+		_condition.text += " · Repair to fix slow, wobbly driving." if _target() == MechRules.ROVER_TARGET else " · Service recommended"
 	var repair: bool = _jobs.selected == 0
 	var job: Dictionary = MechRules.service(GameState, _target(), player, _rover()) if repair else _jobs.get_selected_metadata()
 	var reason := MechRules.problem(GameState, job, player, repair, _rover())

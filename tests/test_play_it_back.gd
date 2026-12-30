@@ -272,6 +272,8 @@ func _silent(hub: HullabalooHub, _left: Array[String]) -> String:
 	if not section.rows[0].text.begins_with("3 tunes, 3 of 15"):
 		return "Bad notebook tally."
 	# The voices stop on their own when freed, so ask the page itself while they are alive.
+	# A note is short and a slow machine can be past the last one, so sound one now.
+	page.tap(0)
 	var sounding: Array = page.voices.filter(func(voice: AudioStreamPlayer) -> bool: return voice.playing)
 	if sounding.is_empty():
 		return "Nothing was playing to stop."

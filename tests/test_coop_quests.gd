@@ -701,3 +701,37 @@ func test_nothing_is_kept_before_the_host_s_farm_comes() -> String:
 		if profile.record()["quest_points"] != { FARM_Q: 2 }:
 			return "Once the host's farm has come it is kept."
 		return "")
+
+
+## The profile's own connection to CoopSync.farm_ready does the catch-up.
+func test_the_farm_s_arrival_keeps_what_was_earned_before_it() -> String:
+	return _run(func() -> String:
+		var farm: Node = _farm()
+		farm.local_player_id = "player_2"
+		farm.add_skill_xp("player_2", "stamina", 7, "walk_on_foot")
+		var earned: int = farm.skill_xp("stamina")
+		# Only the profile hears the signal here: the others would change scenes.
+		var held: Array = CoopSync.farm_ready.get_connections()
+		for link: Dictionary in held:
+			CoopSync.farm_ready.disconnect(link["callable"])
+		var profile: Node = ProfileScript.new()
+		profile.path = FILE
+		_profiles.append(profile)
+		(Engine.get_main_loop() as SceneTree).root.add_child(profile)
+		var session: Node = Away.new()
+		var sync: Node = Sync.new()
+		_profiles.append_array([session, sync])
+		profile.session = session
+		profile.sync = sync
+		profile.farm = farm
+		sync.here = true
+		CoopSync.farm_ready.emit()
+		for link: Dictionary in CoopSync.farm_ready.get_connections():
+			CoopSync.farm_ready.disconnect(link["callable"])
+		for link: Dictionary in held:
+			CoopSync.farm_ready.connect(link["callable"], link["flags"])
+		var read: Node = ProfileScript.new()
+		_profiles.append(read)
+		read.path = FILE
+		var kept: int = read.card()["skills"].get("stamina", 0)
+		return "" if earned > 0 and kept == earned else "The farm's arrival should keep %d XP, kept %d." % [earned, kept])

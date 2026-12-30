@@ -105,6 +105,25 @@ func test_fronted_seed_quote_is_what_is_paid() -> String:
 	return ""
 
 
+func test_a_mixed_bin_pays_each_turnip_its_own_price() -> String:
+	var fronted: Dictionary = { "crop_id": "dust_turnip", "in_spec": true, "advance": 9 }
+	var owned: Dictionary = { "crop_id": "dust_turnip", "in_spec": true }
+	for pair: Array in [[fronted, owned], [owned, fronted]]:
+		var gs: GameStateScript = GameStateScript.new()
+		for entry: Dictionary in pair:
+			gs.harvest_bin.append(entry.duplicate())
+		var value: int = gs.harvest_bin_value()
+		var before: int = gs.credits
+		var paid: int = gs.sell_harvest_to_lin()
+		var again: int = gs.sell_harvest_to_lin()
+		var credited: int = gs.credits - before
+		var left: int = gs.harvest_bin.size()
+		gs.free()
+		if value != 63 or paid != 63 or again != 0 or credited != 63 or left != 0:
+			return "A fronted and an owned turnip pay 27 and 36 CR once: %d / %d / %d / %d, %d left" % [value, paid, again, credited, left]
+	return ""
+
+
 func test_trader_batch_is_not_unit_times_count() -> String:
 	var gs: GameStateScript = GameStateScript.new()
 	gs.walk_collectibles["hydro_greens"] = 10

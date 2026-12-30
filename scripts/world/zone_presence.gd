@@ -221,6 +221,13 @@ static func report_scene(path: String, tree: SceneTree, tries: int, wait_s: floa
 		if session != _session or answer == NOT_CONNECTED:
 			break
 		_acknowledged = acknowledged_after(now, answer)
+		if FarmCommands.guest and str(now[0]) == DOME and answer is String and answer != "" and answer != NO_ANSWER:
+			# The host did not let them in: back out to the farm it has them on, once per refusal.
+			_acknowledged = []
+			if _reports == counted:
+				_latest = []
+				GameState.phone_message.emit("AIRLOCK: " + str(answer))
+				SceneSwitcher.reload_to(SceneSwitcher.FARM_SCENE)
 		if answer is String and answer != "" and answer != NO_ANSWER and str(now[0]) == BeltDepth.ZONE:
 			# Refused: the host's depth is the truth. The reason is kept as display text, prefix stripped.
 			last_refusal = BeltDepth.refusal_text(answer)

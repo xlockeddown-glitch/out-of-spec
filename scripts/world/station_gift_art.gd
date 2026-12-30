@@ -1097,10 +1097,12 @@ static func shelter_static_mesh(size: Vector2, tall: float) -> ArrayMesh:
 		k.box(Vector3(0.64, 0.075, 0.62), IRON_HI, shelf + Vector3(0.0, 0.84, 0.0), Vector3.ZERO, 0.07, 0.025)
 		k.ring(0.17, 0.018, IRON_LOW, shelf + Vector3(0.0, 0.88, 0.0), Vector3.ZERO, 12)
 		var strap := shelf + Vector3(-0.16, 1.45, -0.26)
+		# The roof's own curve at the pipe's depth, so the pipe reaches it.
+		var flue_top := Vector3(strap.x, roof_eave_y + sin(inverse_lerp(-hz + 0.01, post_front_z + 0.10, strap.z) * PI) * 0.16, strap.z)
 		var flue: Array[Vector3] = RoundKit.curve([
 			shelf + Vector3(-0.14, 0.86, -0.18),
 			strap,
-			shelf + Vector3(-0.16, tall - 0.12, -0.26),
+			flue_top,
 		], 3)
 		k.tube(flue, 0.052, IRON_LOW, 8)
 		k.ring(0.058, 0.015, IRON_HI, strap, Vector3.ZERO, 10)

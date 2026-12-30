@@ -1,25 +1,10 @@
 class_name StructuresView
 extends Node3D
-## Draws GameState.structures as plain boxes on the ground. One child per
-## structure, named by its origin cell, so a change can replace that child
-## alone. A ghost shows the cell under the build cursor. Numbers and colours
-## are [PLACEHOLDER]. No new art. A showpiece (Showpieces) is drawn by its own ShowpieceModel,
-## and pressing it says something (`said`).
+## One child per origin. A ghost shows the cell under the build cursor.
+## Showpieces have their own models and say something when pressed.
 
 signal said(text: String)
 
-## Family colours [PLACEHOLDER].
-const PALETTE: Dictionary = {
-	"fence": Color(0.55, 0.42, 0.28),
-	"path": Color(0.62, 0.60, 0.56),
-	"windbreak": Color(0.45, 0.52, 0.40),
-	"shed": Color(0.62, 0.48, 0.32),
-	"light": Color(0.72, 0.66, 0.42),
-	"greenhouse": Color(0.55, 0.75, 0.72),
-	"storage": Color(0.58, 0.40, 0.28),
-	"planter": Color(0.50, 0.50, 0.48),
-	"large": Color(0.42, 0.36, 0.30),
-}
 const GHOST_OK := Color(0.30, 0.85, 0.35, 0.45)
 const GHOST_BAD := Color(0.90, 0.25, 0.20, 0.45)
 ## Nearest lit posts at night. The rest stay dark so the frame stays cheap [PLACEHOLDER].
@@ -31,7 +16,9 @@ const NIGHT_UNTIL: float = 6.0
 
 var _nodes: Dictionary[Vector2i, Node3D] = {}
 var _shown: Dictionary[Vector2i, String] = {}
-var _materials: Dictionary = {}
+var _paths: Dictionary[Vector2i, bool] = {}
+var _fence_ground: Dictionary[Vector2i, float] = {}
+var _previews: Dictionary[bool, StandardMaterial3D] = {}
 var _ghost: Node3D
 var _ghost_key: String = ""
 
@@ -62,6 +49,23 @@ class Press extends Inspectable:
 
 ## Draws what changed. Gone structures are freed at once.
 func refresh(terrain_changed: bool = false) -> void:
+	_paths.clear()
+	_fence_ground.clear()
+	for origin: Vector2i in GameState.structures:
+		var rec: Dictionary = GameState.structures[origin]
+		var kind := str(rec.get("kind", ""))
+		var family := Structures.family_of(kind)
+		var rot := int(rec.get("rot", 0))
+		if family == "fence":
+			# Every cell of a long fence stands at the height of its middle post.
+			var ground := Terrain.height(_center(origin, Structures.footprint_size(kind, rot)), GameState.dug)
+			for cell: Vector2i in Structures.footprint(origin, kind, rot):
+				_fence_ground[cell] = ground
+		elif family == "path":
+			for cell: Vector2i in Structures.footprint(origin, kind, rot):
+				_paths[cell] = true
+	if _ghost != null:
+		_ghost_key = "refresh"
 	var gone: Array[Vector2i] = []
 	for origin: Vector2i in _nodes:
 		if not GameState.structures.has(origin):
@@ -73,17 +77,23 @@ func refresh(terrain_changed: bool = false) -> void:
 		var kind := str(rec.get("kind", ""))
 		var rot := int(rec.get("rot", 0))
 		var wear := int(rec.get("wear", 0))
-		var sig := "%s|%d|%d" % [kind, rot, wear]
+		var joins := _joins(origin, kind, rot, _fence_ground.get(origin, 0.0))
+		var sig := "%s|%d|%d|%d" % [kind, rot, StructureArt.age(kind, wear), joins]
 		if _shown.get(origin, "") == sig and _nodes.has(origin):
 			if not terrain_changed:
 				continue
 			var node: Node3D = _nodes[origin]
 			var half := Structures.height_of(kind) * 0.5
+			var fall := _low_and_high(origin, Structures.footprint_size(kind, rot))
 			if not Showpieces.has_kind(kind):
-				node.position.y = Terrain.height(Vector2(node.position.x, node.position.z), GameState.dug) + half
+				var ground := Terrain.height(Vector2(node.position.x, node.position.z), GameState.dug)
+				node.position.y = ground + half
+				var foot: MeshInstance3D = node.get_node("Foot")
+				var bed := StructureArt.footing(kind, ground - fall.x)
+				if foot.mesh != bed:
+					foot.mesh = bed
 				continue
 			# Only a change to the footing needs a new model and collision box.
-			var fall := _low_and_high(origin, Structures.footprint_size(kind, rot))
 			var model: ShowpieceModel = node.get_node("Showpiece")
 			if is_equal_approx(node.position.y, fall.y + half) and is_equal_approx(model.sink_m, fall.y - fall.x):
 				continue
@@ -126,6 +136,30 @@ func _drop(origin: Vector2i) -> void:
 	_shown.erase(origin)
 
 
+## In local order: the two ends, then the two sides of each cell along the run.
+func _joins(origin: Vector2i, kind: String, rot: int, ground: float) -> int:
+	var family := Structures.family_of(kind)
+	if family not in ["fence", "path"]:
+		return 0
+	var count := Structures.footprint_size(kind, 0).x
+	var along := Vector2i.UP if rot == 1 else Vector2i.RIGHT
+	var across := Vector2i.RIGHT if rot == 1 else Vector2i.DOWN
+	var first := origin + Vector2i.DOWN * (count - 1) if rot == 1 else origin
+	var neighbors: Array[Vector2i] = [first - along, first + along * count]
+	for i: int in count:
+		var here := first + along * i
+		neighbors.append(here - across)
+		neighbors.append(here + across)
+	var mask := 0
+	for i: int in neighbors.size():
+		var cell := neighbors[i]
+		if family == "fence" and _fence_ground.has(cell):
+			mask |= StructureArt.join_edge(i, ground - _fence_ground[cell])
+		elif family == "path" and _paths.has(cell):
+			mask |= 1 << i
+	return mask
+
+
 func _center(origin: Vector2i, size: Vector2i) -> Vector2:
 	return (Vector2(origin) + Vector2(size) * 0.5) * Terrain.CELL_M
 
@@ -150,22 +184,24 @@ func _build(origin: Vector2i, kind: String, rot: int, wear: int, ghost: bool, ok
 	var center := _center(origin, size)
 	var ground: float = Terrain.height(center, GameState.dug)
 	var sink: float = 0.0
+	var fall := _low_and_high(origin, size)
 	if Showpieces.has_kind(kind):  # wide and flat: it stands on its highest ground
-		var fall: Vector2 = _low_and_high(origin, size)
 		ground = fall.y
 		sink = fall.y - fall.x
 	var node := Node3D.new()
 	node.position = Vector3(center.x, ground + height * 0.5, center.y)
-	var mesh_instance := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(wide * 0.92, height, deep * 0.92)
-	mesh_instance.mesh = box
-	mesh_instance.material_override = _material(kind, wear, ghost, ok)
+	var solid := Vector3(wide * 0.92, height, deep * 0.92)
 	if Showpieces.has_kind(kind) and not ghost:
-		mesh_instance.free()
-		_add_showpiece(node, kind, rot, box.size, sink)
+		_add_showpiece(node, kind, rot, solid, sink)
+	elif Showpieces.has_kind(kind):  # Keep the showpiece placement guide.
+		var guide := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = solid
+		guide.mesh = box
+		guide.material_override = _preview(ok)
+		node.add_child(guide)
 	else:
-		node.add_child(mesh_instance)
+		StructureArt.add(node, kind, rot, wear, _joins(origin, kind, rot, ground), ground - fall.x, _preview(ok) if ghost else null)
 	if Structures.is_light(kind) and not ghost:
 		var lamp := OmniLight3D.new()
 		lamp.name = "Lamp"
@@ -173,7 +209,7 @@ func _build(origin: Vector2i, kind: String, rot: int, wear: int, ghost: bool, ok
 		lamp.light_energy = LAMP_ENERGY
 		lamp.omni_range = LAMP_RANGE
 		lamp.shadow_enabled = false
-		lamp.position = Vector3(0.0, height * 0.5, 0.0)
+		lamp.position = StructureArt.LIGHT - Vector3.UP * height * 0.5
 		node.add_child(lamp)
 	if Structures.blocks(kind) and not ghost:
 		var body := StaticBody3D.new()
@@ -182,7 +218,7 @@ func _build(origin: Vector2i, kind: String, rot: int, wear: int, ghost: bool, ok
 		body.collision_mask = 0
 		var shape := CollisionShape3D.new()
 		var box_shape := BoxShape3D.new()
-		box_shape.size = box.size
+		box_shape.size = solid
 		box_shape.size.y += sink  # the stone footing is solid down to the lowest ground
 		shape.position.y = -sink * 0.5
 		shape.shape = box_shape
@@ -216,29 +252,14 @@ func _add_showpiece(node: Node3D, kind: String, rot: int, size: Vector3, sink: f
 		said.emit(Showpieces.press_text(GameState, kind)))
 
 
-func _material(kind: String, wear: int, ghost: bool, ok: bool) -> StandardMaterial3D:
-	if ghost:
-		var tint: Color = GHOST_OK if ok else GHOST_BAD
-		return _shared("ghost:%s" % ok, tint, true)
-	var base: Color = PALETTE.get(Structures.family_of(kind), Color(0.6, 0.6, 0.6))
-	var worn: float = clampf(float(wear) / float(Structures.MAX_WEAR), 0.0, 1.0)
-	var color: Color = base.lerp(Color(0.35, 0.30, 0.25), worn * 0.45)
-	var glass: bool = Structures.family_of(kind) == "greenhouse"
-	if glass:
-		color.a = 0.72
-	return _shared("%s:%d:%s" % [kind, int(float(wear) / 25.0), glass], color, glass)
-
-
-func _shared(key: String, color: Color, clear: bool) -> StandardMaterial3D:
-	if _materials.has(key):
-		return _materials[key]
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = 0.9
-	if clear:
+func _preview(ok: bool) -> StandardMaterial3D:
+	if not _previews.has(ok):
+		var material := StandardMaterial3D.new()
+		material.albedo_color = GHOST_OK if ok else GHOST_BAD
+		material.roughness = 0.9
 		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_materials[key] = material
-	return material
+		_previews[ok] = material
+	return _previews[ok]
 
 
 func _night() -> bool:

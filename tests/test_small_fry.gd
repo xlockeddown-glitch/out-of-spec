@@ -202,6 +202,43 @@ func _two_lines(full: bool) -> String:
 		return "" if not farm.fish_bags[ME].has(DownstreamCase.OLD_ONE) and Fishing.basket_count(farm, ME) == 1 else "A second quest fish reached the basket.")
 
 
+func test_guest_off_reels_use_one_round_and_leave_the_hosts_line_alone() -> String:
+	var saved_mode := MinigameSettings.mode()
+	MinigameSettings.set_mode(MinigameSettings.Mode.SHARP)
+	var link := Link.new()
+	var problem := link._play(func(farm: Node, guest: Node) -> String:
+		var who: String = guest.commands.state.local_player_id
+		for player: String in [ME, who]:
+			farm.fishing_poles[player] = {"kind": "spare"}
+			link._walk(player, WestRiver.bridge_at())
+		var spot := Fishing.WEST_RIVER
+		if not farm.fish_bite(Fishing.cast_request(spot, MinigameSettings.mode()), ME).ok:
+			return "Host could not cast."
+		if farm._fish_bites[ME].mode != MinigameSettings.Mode.SHARP:
+			return "The host's cast should use Sharp."
+		# Three rounds, so the last 11 s reel is inside the host's limit whatever was rolled.
+		farm._fish_bites[ME].style = "steady"
+		farm._fish_bites[ME].special = false
+		var mine: Dictionary = farm._fish_bites[ME].duplicate()
+		var request := Fishing.cast_request(spot, MinigameSettings.Mode.OFF)
+		var before: int = farm.skill_xp("fishing", who)
+		for attempt: Array in [[2000, 1000], [11000, 750], [2000, 750]]:
+			farm._fish_last_bite.erase(who)
+			if not link._ask(guest, &"fish_bite", [request]).ok:
+				return "Guest could not cast."
+			farm._fish_bites[who].t -= attempt[0]
+			var got: Dictionary = link._ask(guest, &"fish_reel", [attempt[1]])
+			var valid: bool = attempt == [2000, 750]
+			if got.ok != valid or (farm.skill_xp("fishing", who) > before) != valid:
+				return "Wrong result or reward for an Off reel %s." % [attempt]
+			if farm._fish_bites.get(ME) != mine:
+				return "The guest changed the host's line."
+		farm._fish_bites[ME].t -= 11000
+		return "" if farm.fish_reel(1000, ME).ok else "The guest's score or time limit reached the host.")
+	MinigameSettings.set_mode(saved_mode)
+	return problem
+
+
 func test_guest_slip_uses_the_anglers_mode() -> String:
 	var link := Link.new()
 	return link._play(func(farm: Node, guest: Node) -> String:
@@ -240,7 +277,7 @@ func test_slip_keeps_the_streak_and_pays_only_once() -> String:
 		if not farm.fish_bite(spot, ME).ok:
 			return "Host could not cast"
 		var cast: int = 6
-		while Fishing.slip_line(farm.world_seed, who, GameClock.get_day_index(), cast, 0, MinigameSettings.mode(), "common", true, false) == "":
+		while Fishing.slip_line(farm.world_seed, who, GameClock.get_day_index(), cast, 0, MinigameSettings.Mode.STANDARD, "common", true, false) == "":
 			cast += 1
 		farm.action_counts[who] = {"fish_cast": {"count": cast - 1, "xp": 0}}
 		farm._angling[who] = {"spot": spot, "streak": 4}

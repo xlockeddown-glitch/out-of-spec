@@ -681,6 +681,8 @@ static func saved_problem(raw: Variant) -> String:
 			var count: Variant = (counts as Dictionary)[count_key]
 			if not count_key is String or not (count is int or count is float):
 				return "'walk_areas' counters holds a bad entry."
+			if count_key.begins_with("xp:") and not is_count(count):
+				return "Invalid exploration count."
 	return ""
 
 

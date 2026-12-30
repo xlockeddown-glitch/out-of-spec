@@ -130,6 +130,9 @@ func test_each_training_band_has_distinct_playable_sources() -> String:
 			if not reachable.has(deposit.cell):
 				problems.append("%s is unreachable in %s." % [deposit.id, area_id])
 			activities.hand_mining.append(deposit)
+	# Slice 930: drip marbles pay a little Hand Mining at any level.
+	for rarity: String in ["common", "uncommon", "rare", "legendary"]:
+		activities.hand_mining.append({"source": "marble_" + rarity, "min_level": 1})
 	for skill: String in activities:
 		var active_levels: Dictionary = {}
 		for activity: Dictionary in activities[skill]:

@@ -29,6 +29,8 @@ uniform float relief_deep = 0.0;
 // 1 paints the light on the rock as well, for crawls that have little light of their own.
 uniform float painted = 0.0;
 uniform float painted_gain = 1.0;
+// The continuous crawl mesh has its own rounded shoulders.
+uniform float soft = 0.0;
 
 // The cave floor's broken edge (CaveLedge). INSTANCE_CUSTOM: sag (m), turn, unused, 1 for a front block and 2 for a hanging rock.
 // Those darken downward and end in the backdrop's color at lost_m. 0 is off.
@@ -50,6 +52,23 @@ float noise3(vec3 p) {
 	float b = mix(hash3(i + vec3(0, 1, 0)), hash3(i + vec3(1, 1, 0)), f.x);
 	float c = mix(hash3(i + vec3(0, 0, 1)), hash3(i + vec3(1, 0, 1)), f.x);
 	float d = mix(hash3(i + vec3(0, 1, 1)), hash3(i + vec3(1, 1, 1)), f.x);
+	return mix(mix(a, b, f.y), mix(c, d, f.y), f.z);
+}
+
+// Whole-number hash: both sides of a lattice plane get the same value, so broad patches show no seam.
+float lattice(ivec3 p) {
+	uvec3 q = uvec3(p + ivec3(4096)) * uvec3(1597334673u, 3812015801u, 2798796415u);
+	uint n = (q.x ^ q.y ^ q.z) * 1597334673u;
+	return float((n ^ (n >> 16u)) & 65535u) / 65535.0;
+}
+
+float patch_noise(vec3 p) {
+	ivec3 i = ivec3(floor(p));
+	vec3 f = smoothstep(vec3(0.0), vec3(1.0), fract(p));
+	float a = mix(lattice(i), lattice(i + ivec3(1, 0, 0)), f.x);
+	float b = mix(lattice(i + ivec3(0, 1, 0)), lattice(i + ivec3(1, 1, 0)), f.x);
+	float c = mix(lattice(i + ivec3(0, 0, 1)), lattice(i + ivec3(1, 0, 1)), f.x);
+	float d = mix(lattice(i + ivec3(0, 1, 1)), lattice(i + ivec3(1, 1, 1)), f.x);
 	return mix(mix(a, b, f.y), mix(c, d, f.y), f.z);
 }
 
@@ -102,6 +121,9 @@ void fragment() {
 	face *= sign(dot(face, VIEW));
 	float wall = max(smoothstep(0.05, 0.4, world_at.y), step(0.5, edge));
 	vec3 facing = (INV_VIEW_MATRIX * vec4(face, 0.0)).xyz;
+	if (soft > 0.5 && COLOR.a > 0.5) {
+		facing = normalize(world_normal);
+	}
 	// The ground keeps its mesh's soft light, and bends it by the picture. COLOR.a is 0 on what people built.
 	float ground = (1.0 - wall) * smoothstep(0.55, 0.8, facing.y);
 	vec3 way = normalize(mix(facing, normalize(world_normal), ground));
@@ -138,18 +160,26 @@ void fragment() {
 	// Soft strata: a gentle lighter band that wanders, not ruled courses.
 	float band = sin(world_at.y * 2.2 + noise3(world_at * 0.25) * 5.0);
 	rock *= 1.0 + 0.06 * band * wall * COLOR.a;
-	// Patchy deposits pinch out along a folded stratum, with a darker rim.
-	vec3 q = world_at * vec3(0.46, 0.8, 0.46);
-	float pocket = smoothstep(0.39, 0.72, noise3(q + vec3(4.2, 0.0, 8.1)));
-	float fold = noise3(q) + 0.23 * noise3(q * 3.1) + 0.07 * noise3(q * 8.0);
-	float dist = abs(fold - 0.65);
-	float steep = 1.0 - smoothstep(0.45, 0.85, abs((INV_VIEW_MATRIX * vec4(face, 0.0)).y));
-	float width = 0.035 * pocket;
-	float deposit = pocket * wall * steep * COLOR.a;
-	rock *= 1.0 - 0.26 * deposit * (1.0 - smoothstep(width, width + 0.025, dist));
-	float vein = deposit * (1.0 - smoothstep(width * 0.45, width + 0.008, dist));
-	// Thin rock at the broken edge would be all vein.
-	vein *= edge > 0.5 ? 0.4 : 1.0;
+	float vein;
+	if (soft > 0.5) {
+		// Fill the whole pocket. The mineral fades into the stone on all sides.
+		vec3 field = world_at * vec3(0.48, 0.54, 0.48);
+		float mineral = patch_noise(field) * 0.72 + patch_noise(field * 0.61 + vec3(4.2, 0.0, 8.1)) * 0.28;
+		vein = 0.4 * smoothstep(0.46, 0.72, mineral) * wall * COLOR.a;
+	} else {
+		// Patchy deposits pinch out along a folded stratum, with a darker rim.
+		vec3 q = world_at * vec3(0.46, 0.8, 0.46);
+		float pocket = smoothstep(0.39, 0.72, noise3(q + vec3(4.2, 0.0, 8.1)));
+		float fold = noise3(q) + 0.23 * noise3(q * 3.1) + 0.07 * noise3(q * 8.0);
+		float dist = abs(fold - 0.65);
+		float steep = 1.0 - smoothstep(0.45, 0.85, abs((INV_VIEW_MATRIX * vec4(face, 0.0)).y));
+		float width = 0.035 * pocket;
+		float deposit = pocket * wall * steep * COLOR.a;
+		rock *= 1.0 - 0.26 * deposit * (1.0 - smoothstep(width, width + 0.025, dist));
+		vein = deposit * (1.0 - smoothstep(width * 0.45, width + 0.008, dist));
+		// Thin rock at the broken edge would be all vein.
+		vein *= edge > 0.5 ? 0.4 : 1.0;
+	}
 	rock = mix(rock, vein_color.rgb, vein * vein_mix);
 	ALBEDO = rock * tint.rgb;
 	EMISSION = vein_color.rgb * vein * 0.03;

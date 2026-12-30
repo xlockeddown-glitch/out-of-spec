@@ -392,7 +392,7 @@ func _on_level(state: WalkAreaState, level: int) -> Vector2i:
 	return Vector2i(-1, -1)
 
 
-func test_a_guest_s_new_level_counts_once_a_visit() -> String:
+func test_a_guest_s_new_level_counts_once_a_day() -> String:
 	var host: Node = _host()
 	var mine: Node = _walkers(host)
 	_walkers(_guest(host))
@@ -419,12 +419,16 @@ func test_a_guest_s_new_level_counts_once_a_visit() -> String:
 		_walk(mine, area, area.spawn_cell, now + turn * 50)
 	var quick: Dictionary = _gain(farm, GUEST_ID, was)
 	mine.leave_area(GUEST_ID)
-	_walk(mine, area, area.spawn_cell, now + LATER_MS)
-	var later: Dictionary = _gain(farm, GUEST_ID, was)
-	if int(quick["spelunking"]) > 4:
-		return _end_with("Going in and out must not be an XP farm: %s" % [quick])
-	if int(later["spelunking"]) != int(quick["spelunking"]) + 1:
-		return _end_with("A new visit later counts its first level again, as the host's does: %s then %s" % [quick, later])
+	if not _walk(mine, area, area.spawn_cell, now + LATER_MS):
+		return _end_with("The guest could not return.")
+	if quick != {"spelunking": 3, "navigation": 2} or _gain(farm, GUEST_ID, was) != quick:
+		return _end_with("A second visit paid for the same level.")
+	var held := GameClock.elapsed_days
+	GameClock.elapsed_days += 1.0
+	var accepted := _walk(mine, area, area.spawn_cell, now + 2 * LATER_MS)
+	GameClock.elapsed_days = held
+	if not accepted or _gain(farm, GUEST_ID, was) != {"spelunking": 4, "navigation": 2}:
+		return _end_with("The next day's first level should pay only Spelunking.")
 	return _end_with("")
 
 
@@ -470,6 +474,55 @@ func test_a_guest_s_explored_cells_pay_as_the_host_s_map_does() -> String:
 		return _end_with("The maze must be big enough to test: %d cells." % cells.size())
 	var got: Dictionary = _gain(farm, GUEST_ID, was)
 	return _end_with("" if got == { "navigation": expected, "spelunking": expected } else "%d cells pay %d each, not %s." % [cells.size(), expected, got])
+
+
+func _explore(farm: Node, who: String, area: WalkArea, cells: Array, count: int) -> void:
+	for i: int in count:
+		WalkAreaXp.walked(farm, who, area, area.cell_to_world(cells[i]), i == 0, i * 1000)
+
+
+func test_maze_xp_survives_rejoining_and_loading_without_blocking_new_steps() -> String:
+	var farm: GameStateScript = _session().commands.state
+	farm.set_world_seed(424242)
+	var key := "returning maze walker"
+	var present: Array[String] = [HOST_ID]
+	var who := farm.let_in_guest(key, {}, present, ProfileScript.no_record())
+	var area := WalkArea.get_area(VentMaze.ID)
+	farm.walk_areas[area.id] = _all_open(area)
+	var cells := farm.walk_area_state(area.id).reachable(area.spawn_cell).keys()
+	cells.erase(area.spawn_cell)
+	cells.push_front(area.spawn_cell)
+	var step := WalkAreaXp.EXPLORE_CELLS
+	if who == "" or cells.size() < 2 * step:
+		return _end_with("Need a guest and two reachable maze steps.")
+	var day := GameClock.get_day_index()
+	var was := _xp(farm, who)
+	_explore(farm, who, area, cells, step)
+	WalkAreaXp.aid_used(farm, who, area, WalkAreaXp.VENT_MAP, 30000)
+	var first := _gain(farm, who, was)
+	if first != {"navigation": 4, "spelunking": 1} or not WalkAreaXp.host_explored(area.id, step, day, farm):
+		return _end_with("A guest and host should each earn their own first step.")
+	var saved := farm.farm_to_dict()
+	var problem := farm.farm_from_dict(saved)
+	if problem != "" or farm.let_in_guest(key, {}, present, ProfileScript.no_record()) != who:
+		return _end_with("The walker could not rejoin the saved farm. " + problem)
+	_explore(farm, who, area, cells, step)
+	WalkAreaXp.aid_used(farm, who, area, WalkAreaXp.VENT_MAP, 30000)
+	if _gain(farm, who, was) != first or WalkAreaXp.host_explored(area.id, step, day, farm):
+		return _end_with("A reload paid for the same maze step or map twice.")
+	_explore(farm, who, area, cells, 2 * step)
+	if _gain(farm, who, was) != {"navigation": 5, "spelunking": 2}:
+		return _end_with("A new step should still pay after a reconnect.")
+	var held := GameClock.elapsed_days
+	GameClock.elapsed_days += 1.0
+	_explore(farm, who, area, cells, step)
+	GameClock.elapsed_days = held
+	if _gain(farm, who, was) != {"navigation": 6, "spelunking": 3}:
+		return _end_with("The first maze step should pay again tomorrow.")
+	for bad: Variant in [true, -1, 1.5, "today", INF]:
+		if WalkAreaState.saved_problem({area.id: {"counters": {"xp:player_2:explored": bad}}}) == "":
+			return _end_with("Accepted a bad maze counter.")
+	return _end_with("")
 
 
 # --- Air and the vent map: used on the presser's own screen, so the guest says so and the host checks. ---
@@ -554,7 +607,7 @@ func test_air_and_map_from_afar_outside_or_made_up_pay_nothing() -> String:
 	return _end_with("\n".join(problems))
 
 
-## The same visit that levels and cells count by: in and out at once does not start another.
+## Outside the maze, air stations still pay once a visit.
 func test_air_pays_again_on_a_new_visit_only() -> String:
 	var host: Node = _host()
 	var mine: Node = _walkers(host)

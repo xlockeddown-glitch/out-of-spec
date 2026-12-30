@@ -506,3 +506,38 @@ func test_the_dome_console_signs_draw_over_the_tank_and_the_pad_sign_floats_high
 		if entry["name"] == "FIELD CAL PAD" and float(entry["height_m"]) < PlaceLabels.PAD_HEIGHT_M:
 			return "The pad's name is low again."
 	return ""
+
+
+func test_space_drills_the_nearest_outcrop() -> String:
+	var held_guest: bool = FarmCommands.guest
+	var held_remote: Callable = FarmCommands.remote
+	var held_mined: Dictionary = GameState.mined_fissures.duplicate(true)
+	GameState.mined_fissures.clear()
+	var asked: Array = []
+	FarmCommands.cancel_wait()
+	FarmCommands.guest = true
+	FarmCommands.remote = func(action: StringName, arguments: Array) -> Variant:
+		asked.append([action, arguments.duplicate()])
+		return true
+	var rover := RoverController.new()
+	rover.rover_id = "test_rover"
+	_tree().root.add_child(rover)
+	var root := Node3D.new()
+	_tree().root.add_child(root)
+	# The farther one comes first, so taking the first in reach would show.
+	for spot: Array in [[&"FissureA", 1.5], [&"FissureB", 0.3]]:
+		var fissure := OreFissure.new()
+		fissure.fissure_id = spot[0]
+		root.add_child(fissure)
+		fissure.global_position = rover.global_position + Vector3(float(spot[1]), 0.0, 0.0)
+	rover.ore_fissures_root = root
+	rover._till_under_rover("", 0)
+	var problem: String = ""
+	if asked != [[&"mine_fissure", [&"FissureB"]]]:
+		problem = "Space must drill the nearest outcrop: %s" % [asked]
+	rover.free()
+	root.free()
+	GameState.mined_fissures.assign(held_mined)
+	FarmCommands.remote = held_remote
+	FarmCommands.guest = held_guest
+	return problem

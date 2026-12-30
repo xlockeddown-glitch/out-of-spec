@@ -372,3 +372,17 @@ func test_clicks_only_speak_on_an_open_fly() -> String:
 			return "A click on the gnat should say the line once: %s." % [seen]
 		view._no_jar_slot = 99
 		return "Took a stale gnat." if view.clicked(farm._world_camera, Vector2.ZERO, view.NO_JAR) else "")
+
+func test_tortoise_beats_an_empty_handed_gnat() -> String:
+	return await _run(func(world: World, farm: Node, view: Node) -> String:
+		HazardHints.tell(&"glow_gnats", ME)
+		var at := Vector2(-40.0, -28.0) # Clear of the parked rover.
+		view.spots[0] = at
+		await world._stand(at)
+		farm._tortoises.left.clear()
+		if farm.verb_target().get("gnat") != view.NO_JAR:
+			return "Setup: no empty-handed gnat: %s." % farm.verb_target()
+		farm._tortoises.left[0] = at
+		var target: Dictionary = farm.verb_target()
+		farm._tortoises.left.clear()
+		return "" if target.get("tortoise") == 0 else "The gnat hid the tortoise: %s." % target)

@@ -53,7 +53,7 @@ signal pinged(player_id: String, entry: Array)
 signal ping_told(player_id: String, told: Array)
 
 ## Raise it whenever two versions could disagree about the farm or the messages.
-const PROTOCOL: int = 233
+const PROTOCOL: int = 235
 const DEFAULT_PORT: int = 24711
 const MAX_PLAYERS: int = 4
 
@@ -1014,6 +1014,9 @@ func _guest_read(packet: PackedByteArray) -> bool:
 		elif message[2] == "rabbit":
 			if message[3] != str(clampi(message[3].to_int(), 0, Forage.WIDTH * Forage.WIDTH - 1)) or message[4] not in ["", "flip", "cheer"]:
 				return false
+		elif message[2] == "tortoise":
+			if message[3] != str(clampi(message[3].to_int(), 0, Forage.WIDTH * Forage.WIDTH - 1)) or message[4] not in ["", "aim", "cheer"] or message[5] == MinigameSettings.Mode.OFF:
+				return false
 		elif message[2] == "dew":
 			if message[3] != str(clampi(message[3].to_int(), 0, Forage.WIDTH * Forage.WIDTH - 1)) or message[4] not in ["", "tilt", "cheer"]:
 				return false
@@ -1048,6 +1051,9 @@ func _guest_read(packet: PackedByteArray) -> bool:
 			if not Forage.KINDS.has(kind) or slot < 0 or slot >= Forage.KINDS[kind].spots or id != "%s_%d" % [kind, slot]:
 				return false
 			if message[4] not in ["", "pick", "cheer"] and not ForageBar.BEATS.has(message[4]):
+				return false
+		elif message[3] == DripMarbles.ID and message[2] in DripMarbles.AREAS:
+			if message[4] not in ["", "roll"] or message[5] == MinigameSettings.Mode.OFF:
 				return false
 		elif not HandMining.NODES.has(message[2]) or (message[4] not in ["", "hit", "split"] and message[4] not in MiningBar.STYLES) \
 				or WalkArea.get_area(message[2]).node_in(message[3]).is_empty():

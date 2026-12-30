@@ -679,6 +679,23 @@ func test_another_rover_s_change_does_not_reset_a_controller() -> String:
 	return "" if "only != rover_id" in source else "A rover's controller ignores another rover's scoped change"
 
 
+func test_a_field_rover_s_start_keeps_this_rover_s_queued_commands() -> String:
+	var rover := RoverController.new()
+	rover.rover_id = "test_rover"
+	(Engine.get_main_loop() as SceneTree).root.add_child(rover)
+	rover.queue_command(RoverController.Command.TILL)
+	var sent: int = rover._commands.size()
+	GameState._emit_field_rover_changed()
+	var kept: int = rover._commands.size()
+	# A change to every rover still drops what was sent before it.
+	GameState.rover_place_changed.emit()
+	var left: int = rover._commands.size()
+	rover.free()
+	if sent != 1 or kept != 1 or left != 0:
+		return "Sent %d, kept %d after a field rover's start, %d after a change to all" % [sent, kept, left]
+	return ""
+
+
 func test_leaving_the_zone_reads_the_rover_where_it_is_now() -> String:
 	var gs: GameStateScript = _state()
 	var me: String = _in_dome(gs)

@@ -192,6 +192,7 @@ func test_guest_sees_knock_stones_once_per_change() -> String:
 		host.grit_sieve = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 3] } }
 		host.say_again_chet = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 3] } }
 		host.rabbit_crossings = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [1, 3] } }
+		host.tortoise_days = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 2] } }
 		host.dew_trays = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [1, 3] } }
 		host.pollen_puffs = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [1, 3] } }
 		host.bot_baths = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0] } }
@@ -200,6 +201,7 @@ func test_guest_sees_knock_stones_once_per_change() -> String:
 		host.puff_boats = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 1] } }
 		host.egg_runs = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 2] } }
 		host.mug_trays = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [1, 2] } }
+		host.marble_days = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [1, 3] } }
 		host.knock_stones = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 3] } }
 		bytes = FarmSync.capture(host)
 		for i: int in 2:
@@ -220,6 +222,8 @@ func test_guest_sees_knock_stones_once_per_change() -> String:
 				return "Guest needs both calls and one signal after update %d." % (i + 1)
 			if guest.rabbit_crossings != host.rabbit_crossings or counts.get("rabbit_crossings_changed", 0) != 1:
 				return "Guest needs both crossings and one signal after update %d." % (i + 1)
+			if guest.tortoise_days != host.tortoise_days or counts.get("tortoise_days_changed", 0) != 1:
+				return "Guest needs both tortoises and one signal after update %d." % (i + 1)
 			if guest.dew_trays != host.dew_trays or counts.get("dew_trays_changed", 0) != 1:
 				return "Guest needs both bottles and one signal after update %d." % (i + 1)
 			if guest.pollen_puffs != host.pollen_puffs or counts.get("pollen_puffs_changed", 0) != 1:
@@ -236,6 +240,8 @@ func test_guest_sees_knock_stones_once_per_change() -> String:
 				return "Guest needs both nests and one signal after update %d." % (i + 1)
 			if guest.mug_trays != host.mug_trays or counts.get("mug_trays_changed", 0) != 1:
 				return "Guest needs both returns and one signal after update %d." % (i + 1)
+			if guest.marble_days != host.marble_days or counts.get("marble_days_changed", 0) != 1:
+				return "Expected both bowls and one signal."
 			if guest.knock_stones != host.knock_stones or counts.get("knock_stones_changed", 0) != 1:
 				return "Guest needs both opened stones and one signal after update %d." % (i + 1)
 		return "")
@@ -411,6 +417,24 @@ func test_a_guest_keeps_its_own_planting_choices() -> String:
 		problem += FarmSync.update(bytes, guest)
 		if problem == "" and (guest.seed_crop_id != "mine" or guest.planting_offset_steps != -3):
 			return "A guest's own choices must stay."
+		return problem)
+
+
+func test_a_part_leaves_a_guest_its_own_planting_choices() -> String:
+	return _as_guest(func(host: GameStateScript, guest: GameStateScript, bytes: PackedByteArray) -> String:
+		var problem: String = FarmSync.join(bytes, guest)
+		guest.seed_crop_id = "mine"
+		guest.planting_offset_steps = -3
+		var marks: Dictionary = FarmSync.marks_of(FarmSync.snapshot(host))
+		host.seed_crop_id = "hosts"
+		host.planting_offset_steps = 2
+		host.credits += 5
+		var taken: Dictionary = FarmSync.snapshot(host)
+		problem += FarmSync.update_part(FarmSync.part(taken, FarmSync.marks_of(taken), marks, [], host), guest)
+		if problem == "" and guest.credits != host.credits:
+			return "The part must have reached the guest."
+		if problem == "" and (guest.seed_crop_id != "mine" or guest.planting_offset_steps != -3):
+			return "A part must leave the guest's own choices: %s %d" % [guest.seed_crop_id, guest.planting_offset_steps]
 		return problem)
 
 
