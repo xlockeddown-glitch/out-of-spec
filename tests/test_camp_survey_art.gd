@@ -257,7 +257,7 @@ func _card(card: Node3D, expected: Vector3) -> void:
 			break
 		bent = bent or (p.x > 0.39 and p.y < -0.15 and p.z < -0.03)
 	_check(bent, "Flat dog-ear")
-	var post := _mesh(card.get_node("Post"), "post")
+	var post := _mesh(card.get_node("Post"), "post " + card.name)
 	var foot := INF
 	var top := -INF
 	for p: Vector3 in post:
