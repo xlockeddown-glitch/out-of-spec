@@ -71,6 +71,9 @@ func test_the_staff_needs_the_ledge_and_a_live_day_trip() -> String:
 	return _meters._alone(func(farm: Node, w: Node, _heard: Array[int]) -> String:
 		var me: String = farm.local_player_id
 		_start(farm)
+		_trip(farm, me)
+		if farm.umbra_staff(-18.9, 18.9, 0).ok:
+			return "Read before the camp was chosen."
 		_desk(farm, me)
 		w.lines[me] = {}
 		if farm.umbra_answer(Q.GLOBE, 0.0, W.NEAR).ok:
@@ -94,6 +97,10 @@ func test_the_staff_needs_the_ledge_and_a_live_day_trip() -> String:
 		if farm.umbra_staff(-18.9, 18.9, 0).ok:
 			return "Read out of reach."
 		entry.pose[0] = 4.0
+		w.lines[me] = {}
+		if farm.umbra_staff(-18.9, 18.9, 0).ok:
+			return "Busy hands raised the staff."
+		w.lines.erase(me)
 		if not farm.umbra_staff(-18.9, 18.9, 0).ok or farm.umbra_staff(-18.9, 18.9, 0).ok:
 			return "A retry counted twice."
 		GameClock.elapsed_days = farm.shuttle_trips[me].ends_at
