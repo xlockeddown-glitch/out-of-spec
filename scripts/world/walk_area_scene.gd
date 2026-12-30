@@ -841,7 +841,8 @@ func nearest_target() -> Dictionary:
 		if nearby_pool == "" and meeting.is_empty() and marbles != null:
 			var marble_target := marbles.target()
 			if not marble_target.is_empty():
-				return marble_target
+				var beside := CaveJobs.prompt_target(cave_jobs) # the nearer of the two takes the key
+				return beside if not beside.is_empty() and _dist(beside.at) < _dist(marbles.position) else marble_target
 		if nearby_pool == "" and meeting.is_empty() and not cave_jobs.is_empty():
 			var cave_job := CaveJobs.prompt_target(cave_jobs)
 			if not cave_job.is_empty():
@@ -1613,6 +1614,7 @@ func _show_friend(player_id: String, pose: Array, delta: float) -> void:
 		var made := WalkerModel.new(player_id)
 		add_child(made)
 		friends[player_id] = made
+		made.position = at # a held pose looks for what is beside them
 		if marbles != null:
 			marbles.show_friend(player_id)
 		for view: Node3D in cave_jobs:
