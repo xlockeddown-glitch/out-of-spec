@@ -11,6 +11,8 @@ const OVER := "That turn is over."
 const TAKEN := "Someone already joined this drill core today."
 const BUSY := "Someone else is working on that core."
 const POSE := "turn"
+const DEAL := "cave_core" # their own CoreRoll stream, so they give away nothing about the farm's
+const FINAL: Array[String] = [OVER, TAKEN, MOVED] # asking again cannot change these
 
 # Floor cells off the nodes, meetings, marbles, pool, lever, door and cache. SHALLOW ones are
 # open to everyone; DEEP ones lie behind the mine's lever door.
@@ -130,7 +132,7 @@ static func start(farm: Node, who: String, slot: int, day: int, mode: int, page:
 	if farm._stack_hands_busy(who):
 		return {"ok": false, "reason": "Free your hands first."}
 	var level: int = farm.skill_level("earthworks", who)
-	var row := CoreRoll.deal(farm.world_seed, day, slot, level, mode)
+	var row := CoreRoll.deal(farm.world_seed, day, slot, level, mode, DEAL)
 	turn.ticket = Time.get_ticks_usec()
 	turn.answer = {"ok": true, "ticket": turn.ticket, "mode": mode, "level": level}
 	turn.from = Time.get_ticks_msec() + (0 if mode == MinigameSettings.Mode.OFF else CoreRoll.MIN_MS * row.starts.size())
@@ -183,7 +185,7 @@ static func finish(farm: Node, who: String, ticket: int, picks: int) -> Dictiona
 		cancel(farm, who, ticket)
 		return {"ok": false, "reason": why}
 	var mode: int = turn.answer.mode
-	var row := CoreRoll.deal(farm.world_seed, turn.day, turn.slot, turn.answer.level, mode)
+	var row := CoreRoll.deal(farm.world_seed, turn.day, turn.slot, turn.answer.level, mode, DEAL)
 	if not CoreRoll.accepts(row, mode, picks):
 		return {"ok": false, "reason": "The bands still have a kink."}
 	if Time.get_ticks_msec() < turn.from:

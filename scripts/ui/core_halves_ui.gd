@@ -117,7 +117,7 @@ func _request() -> void:
 	if _lost or not reply.ok:
 		var lost_finish: String = _site.lost_finish if _site.has("lost_finish") else "No reply yet. The core may be whole."
 		_hint.text = (lost_finish if _ticket else "No reply yet.") if _lost else reply.reason
-		if not _lost and reply.reason == CoreRoll.LATER:
+		if not _lost and (reply.reason == CoreRoll.LATER or reply.reason in _site.get("final", [])):
 			_pending = false
 			return
 		_retry = true
@@ -131,7 +131,7 @@ func _request() -> void:
 		_ticket = reply.ticket
 		_cancel_args = [_ticket]
 		_mode = reply.mode
-		_row = CoreRoll.deal(GameState.world_seed, _day, _slot, reply.level, _mode)
+		_row = CoreRoll.deal(GameState.world_seed, _day, _slot, reply.level, _mode, _site.get("deal", "core"))
 		_earliest = _age + CoreRoll.MIN_MS * _row.starts.size() / 1000.0
 		_join.show()
 		if _mode == Mode.OFF:
