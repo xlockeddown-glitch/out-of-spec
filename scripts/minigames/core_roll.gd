@@ -10,8 +10,9 @@ const FINE := 25
 
 # A row is one turn of the wheel. Each mark occurs exactly once around
 # the cylinder, so even without color there's only one way to join a cut.
-static func deal(world: int, day: int, slot: int, level: int, mode: int) -> Dictionary:
-	var base := ZoneDepth.stream(world, "core", slot, day)
+# `zone` keeps another place's cores from dealing the same cores as the farm's.
+static func deal(world: int, day: int, slot: int, level: int, mode: int, zone: String = "core") -> Dictionary:
+	var base := ZoneDepth.stream(world, zone, slot, day)
 	var face := ZoneDepth.draw(base, 0, 100)
 	var rarity := "legendary"
 	for tier: String in MugCall.TIERS:

@@ -11,6 +11,7 @@ const EAST: int = 1
 const NORTH: int = 2
 const SOUTH: int = 3
 const POSTS: int = 4  # Saved by number: never reorder the data's list.
+const FLAG: int = 4  # Slice 567: no post and no meter; where it stands is UmbraEdge.flag_middle().
 ## The windows of each SEASON that fall from 10:00 to 14:00, as pass 1, 2, ... Written out, not
 ## worked out: a changed shuttle timetable has to fail a test, not quietly give another table.
 const PASS_K: Array[int] = [7, 9, 11, 20, 22]
@@ -61,11 +62,11 @@ static func loss(d: float) -> float:
 
 ## Seconds after the camp at which the shadow is nearest to `post`.
 static func nearest_s(post: int) -> float:
-	return _post(post, "east_km") / num("sky/speed_km_s")
+	return 0.0 if post == FLAG else _post(post, "east_km") / num("sky/speed_km_s")
 
 
 static func _off_km(post: int, pass_number: int) -> float:
-	return _post(post, "north_km") - middle_km(pass_number)
+	return (UmbraEdge.flag_middle() if post == FLAG else _post(post, "north_km")) - middle_km(pass_number)
 
 
 static func bottom_loss(post: int, pass_number: int) -> float:
@@ -87,8 +88,12 @@ static func km_at_loss(share: float) -> float:
 
 ## Without noise, the seconds between a meter's two ten marks; 0 where the shadow takes less.
 static func ten_seconds(post: int, pass_number: int) -> float:
+	return bar_seconds(_off_km(post, pass_number))
+
+
+## The same for a post `off` km from the shadow's middle.
+static func bar_seconds(off: float) -> float:
 	var reach: float = km_at_loss(1.0 - num("meters/mark_share"))
-	var off: float = _off_km(post, pass_number)
 	return 2.0 * sqrt(maxf(reach * reach - off * off, 0.0)) / num("sky/speed_km_s")
 
 

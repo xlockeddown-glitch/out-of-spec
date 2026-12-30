@@ -7,6 +7,7 @@ const GOAL := "Turn the marked piece until the bands line up, then slide it left
 const SLIDE_S := 0.45
 
 var _page_id := -get_instance_id()
+var _site: Dictionary = {}
 var _slot: int
 var _day: int
 var _at: Vector2
@@ -35,19 +36,26 @@ var _sound := AudioStreamPlayer.new()
 func _init() -> void:
 	_cancel = &"core_cancel"
 
-func start(slot: int, day: int) -> void:
+func start(slot: int, day: int, site: Dictionary = {}) -> void:
+	_site = site
+	_cancel = &"core_cancel" if _site.is_empty() else &"cave_core_cancel"
 	_slot = slot
 	_day = day
 	_mode = MinigameSettings.mode()
 	add_child(_sound)
-	_at = CoreHalves.place(GameState, slot, day) if FarmBorders.ground_known(GameState.world_seed) else Vector2.INF
-	if not _at.is_finite():
+	if _site.is_empty():
+		_at = CoreHalves.place(GameState, slot, day) if FarmBorders.ground_known(GameState.world_seed) else Vector2.INF
+		if not _at.is_finite():
+			close.call_deferred(CoreRoll.LATER)
+			return
+	elif _site.has("place") and _site.place.call(slot, day) != _site.cell:
 		close.call_deferred(CoreRoll.LATER)
 		return
 	GameState.world_seed_changed.connect(close)
-	for changed: Signal in [GameState.terrain_changed, GameState.stone_changed, GameState.structures_changed,
-			GameState.crops_changed, GameState.nails_changed, GameState.well_changed]:
-		changed.connect(_site_changed)
+	if _site.is_empty():
+		for changed: Signal in [GameState.terrain_changed, GameState.stone_changed, GameState.structures_changed,
+				GameState.crops_changed, GameState.nails_changed, GameState.well_changed]:
+			changed.connect(_site_changed)
 	_axes = {JOY_AXIS_LEFT_X: int(signf(Pads.left_stick().x)), JOY_AXIS_LEFT_Y: int(signf(Pads.left_stick().y))}
 	var center := _panel.get_parent() as CenterContainer
 	center.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -59,7 +67,7 @@ func start(slot: int, day: int) -> void:
 	var stack := _track.get_parent() as VBoxContainer
 	stack.add_theme_constant_override(&"separation", 7 if small else 13)
 	_title.get_parent().get_child(1).free()
-	_title.text = "A Core in Two Places"
+	_title.text = _site.title if _site.has("title") else "A Core in Two Places"
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title.add_theme_font_override(&"font", NotebookUI.hand_font())
 	_title.add_theme_font_size_override(&"font_size", 20 if small else 31)
@@ -84,7 +92,7 @@ func start(slot: int, day: int) -> void:
 	_request()
 
 func _site_changed() -> void:
-	if _pending and not _closed and (not FarmBorders.ground_known(GameState.world_seed) or CoreHalves.place(GameState, _slot, _day) != _at):
+	if _site.is_empty() and _pending and not _closed and (not FarmBorders.ground_known(GameState.world_seed) or CoreHalves.place(GameState, _slot, _day) != _at):
 		close(CoreRoll.LATER)
 
 func _request() -> void:
@@ -96,17 +104,20 @@ func _request() -> void:
 	_down.hide()
 	_join.hide()
 	_back.grab_focus()
-	_hint.text = "Checking the core..."
+	_hint.text = _site.checking if _site.has("checking") else "Checking the core..."
 	_cancel_args = [_ticket if _ticket else _page_id]
-	var reply: Variant = await FarmCommands.request(&"core_finish" if _ticket else &"core_start",
-		[_ticket, _picks] if _ticket else [_slot, _day, _mode, _page_id])
+	var action: StringName = &"core_finish" if _ticket else &"core_start"
+	if not _site.is_empty(): # the other place this screen is used: the mine's cores
+		action = &"cave_core_finish" if _ticket else &"cave_core_start"
+	var reply: Variant = await FarmCommands.request(action, [_ticket, _picks] if _ticket else [_slot, _day, _mode, _page_id])
 	_waiting = false
 	if _closed:
 		return
 	_lost = not reply is Dictionary or reply.get("reason") in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT]
 	if _lost or not reply.ok:
-		_hint.text = ("No reply yet. The core may be whole." if _ticket else "No reply yet.") if _lost else reply.reason
-		if not _lost and reply.reason == CoreRoll.LATER:
+		var lost_finish: String = _site.lost_finish if _site.has("lost_finish") else "No reply yet. The core may be whole."
+		_hint.text = (lost_finish if _ticket else "No reply yet.") if _lost else reply.reason
+		if not _lost and (reply.reason == CoreRoll.LATER or reply.reason in _site.get("final", [])):
 			_pending = false
 			return
 		_retry = true
@@ -120,18 +131,18 @@ func _request() -> void:
 		_ticket = reply.ticket
 		_cancel_args = [_ticket]
 		_mode = reply.mode
-		_row = CoreRoll.deal(GameState.world_seed, _day, _slot, reply.level, _mode)
+		_row = CoreRoll.deal(GameState.world_seed, _day, _slot, reply.level, _mode, _site.get("deal", "core"))
 		_earliest = _age + CoreRoll.MIN_MS * _row.starts.size() / 1000.0
 		_join.show()
 		if _mode == Mode.OFF:
-			_hint.text = "Slide the pieces together."
+			_hint.text = _site.off_hint if _site.has("off_hint") else "Slide the pieces together."
 			_join.text = "Slide left"
 			_join.grab_focus()
 		else:
 			_up.show()
 			_down.show()
 			_up.grab_focus()
-			_feedback(GOAL)
+			_feedback(_site.goal if _site.has("goal") else GOAL)
 		_track.queue_redraw()
 
 func _finish() -> void:
@@ -141,7 +152,7 @@ func _finish() -> void:
 	_join.hide()
 	_back.grab_focus()
 	var source := DataManager.get_record(GameState.SKILLS_TABLE, "core_" + _row.rarity, "xp_sources")
-	var find: String = {"common": "A whole core!", "uncommon": "A striped core!", "rare": "Forked veins!",
+	var find: String = str(_site.done_line) if _site.has("done_line") else {"common": "A whole core!", "uncommon": "A striped core!", "rare": "Forked veins!",
 		"legendary": "A perfect hex bolt!"}[_row.rarity]
 	_hint.text = "%s   +%d Earthworks XP" % [find, source.xp]
 	_track.queue_redraw()
@@ -233,9 +244,11 @@ func _process(delta: float) -> void:
 	_rest = _rest and Pads.is_anything_down()
 	_age += delta
 	var who := GameState.local_player_id
-	if _lost and _ticket and _day == GameState.core_halves.get("day") and _slot in GameState.core_halves.done.get(who, []):
+	var already_done: bool = _site.done.call(_slot, _day) if _site.has("done") else (_day == GameState.core_halves.get("day") and _slot in GameState.core_halves.done.get(who, []))
+	if _lost and _ticket and already_done:
 		_finish()
-	if _age >= CoreRoll.WAIT or _day != GameClock.get_day_index() or not OldShapes.near(GameState, who, _at):
+	var still_near: bool = _site.near.call(who) if _site.has("near") else OldShapes.near(GameState, who, _at)
+	if _age >= CoreRoll.WAIT or _day != GameClock.get_day_index() or not still_near:
 		close(CoreRoll.LATER if _pending else "")
 	elif _settling and _age >= _earliest:
 		_settling = false
