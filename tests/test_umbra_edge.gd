@@ -221,6 +221,21 @@ func test_a_flag_moves_only_after_its_pass_was_missed() -> String:
 		return _meters._saves(farm) if farm.umbra_do(Q.FLAG).ok and farm.umbra_stage == "centered" else "No ring for the moved flag.")
 
 
+func test_the_hosts_own_ride_is_over_when_they_are_back() -> String:
+	return _desk(func(farm: Node, w: Node) -> String:
+		var who: String = farm.local_player_id
+		_strips(farm, [31, 33])
+		_tell(farm, 0.5, 3)
+		_miss(farm)
+		_meters._stand(w, who, UmbraStone.stand_spot())
+		if not farm.umbra_ride(UmbraSky.FLAG).ok or not w.is_bound_for(UmbraStone.id_of(UmbraSky.FLAG)):
+			return "No ride."
+		_at_flag(w, who)
+		w.leave_area(who)
+		_meters._stand(w, who, Q.spot(Q.HESTER))
+		return "" if _tell(farm, 5.0, 4).ok and farm.umbra_state.flag_pass == 4 else "Back at the desk, and still in the way.")
+
+
 ## The meters stay out and write by themselves. Nobody notes anything but the game.
 func test_the_strips_roll_over_while_the_meters_stand() -> String:
 	return _desk(func(farm: Node, w: Node) -> String:
@@ -376,7 +391,7 @@ func _net_flag(farm: Node) -> bool:
 	return _tell(farm, 0.5, 3).ok
 
 
-func test_a_lost_answer_holds_nothing_up_and_pays_once() -> String:
+func test_a_late_answer_holds_nothing_up_and_pays_once() -> String:
 	return _net._play(func(farm: Node, guest: Node) -> String:
 		if not _net_flag(farm) or not _coop._ride(farm, guest, UmbraSky.FLAG):
 			return "No ride to the flag."

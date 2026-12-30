@@ -1826,6 +1826,7 @@ func forget() -> void:
 func enter_area(player_id: String, area_id: String, pose: Array = [0.0, 0.0, 0.0, 0.0, 0.0]) -> void:
 	if player_id == farm.local_player_id:
 		_leaving_room = ""
+		_side_passes.erase(player_id)  # They are in. Only a guest's pass waits for their next pose.
 	in_dome.erase(player_id)
 	park_cart(player_id)
 	step_off(player_id)
