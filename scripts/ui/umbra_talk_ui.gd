@@ -7,6 +7,7 @@ var _title: Label
 var _speech: Label
 var _hint: Label
 var _unit: Label
+var _cost: Label
 var _dial: HBoxContainer
 var _wheels: CurioWheels
 var _paper: HBoxContainer
@@ -58,7 +59,7 @@ func _build(column: VBoxContainer) -> void:
 	_unit = _text(_dial, "", _layout.title)
 	_unit.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_unit.autowrap_mode = TextServer.AUTOWRAP_OFF  # Or the row gives it the width of one letter.
-	_text(_dial, UmbraQuests.words("cost"))
+	_cost = _text(_dial, UmbraQuests.words("cost"))
 	_button(column, "card", UmbraEdge.line("card/open"), _to_card)
 	_button(column, "report", UmbraQuests.words("report"), _report)
 
@@ -127,9 +128,10 @@ func _refresh() -> void:
 	_unit.text = UmbraQuests.words("unit_moon" if _ask == UmbraQuests.MOON else "unit_loss")
 	if _ask in [UmbraQuests.SPEED, UmbraQuests.SHADE]:
 		_unit.text = UmbraQuests.line("speed_unit" if _ask == UmbraQuests.SPEED else "width_unit")
+	var small: bool = _ask == UmbraQuests.MINUTES and get_viewport().get_visible_rect().size.y < 440
+	_cost.visible = not small
 	if _ask == UmbraQuests.MINUTES:
 		_unit.text = UmbraWidest.line("unit")
-		var small: bool = get_viewport().get_visible_rect().size.y < 440
 		if small:
 			_panel.add_theme_stylebox_override(&"panel", ScopeTheme.box(Color(_layout.panel), ScopeTheme.ENAMEL_LIP, _layout.border, _layout.radius, 8))
 			_message.custom_minimum_size.y = 0
@@ -146,6 +148,9 @@ func _refresh() -> void:
 
 func _process(delta: float) -> void:
 	super(delta)
+	# The first wrap can briefly give the panel a taller minimum before it gets its width.
+	if _ask == UmbraQuests.MINUTES and _panel.size.y > _panel.get_combined_minimum_size().y + 1.0:
+		_panel.reset_size()
 	_until -= delta
 	if not _closing and _until <= 0.0:
 		_until = UmbraMeters.num("look_every_s")

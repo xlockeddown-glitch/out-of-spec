@@ -242,8 +242,10 @@ func test_phone_globe_and_staff() -> String:
 		var desk: UmbraTalkUI = await _coop._story._open_talk()
 		if desk == null or not desk._dial.visible or not "37.8" in desk._speech.text:
 			return "No average at the desk."
+		await _pages._world._frames(6)
 		if not desk.get_viewport().get_visible_rect().encloses(desk._panel.get_global_rect()):
-			return "Minutes overflow: %s" % desk._panel.get_global_rect()
+			return "Minutes overflow: %s (minimum %s) in %s" % [desk._panel.get_global_rect(),
+				desk._panel.get_combined_minimum_size(), desk.get_viewport().get_visible_rect()]
 		for key: Key in [KEY_4, KEY_8]:
 			_pages._root().push_input(_pages._world._press(key))
 		_tap(desk, "report", "pad")
