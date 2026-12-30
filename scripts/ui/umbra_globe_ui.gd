@@ -39,6 +39,7 @@ func _refresh() -> void:
 	var done: bool = GameState.umbra_state.near_side
 	if done:
 		_turn = 0
+	_buttons.turn.visible = not done
 	for key: String in ["turn", "far", "near"]:
 		_off(key, done)
 	_guide.text = UmbraWidest.line("trip" if done else ("hidden" if _turn == 0 else "turn"))
@@ -120,6 +121,7 @@ class InstrumentSky extends Control:
 		var screen := get_viewport_rect().size
 		custom_minimum_size.y = clampf(screen.y - 118, 164, 480)
 		var small := screen.y < 410
+		page._message.custom_minimum_size.y = 0 if small else float(page._layout.answer_height)
 		var frame := page._panel.get_theme_stylebox(&"panel").duplicate() as StyleBoxFlat
 		frame.set_content_margin_all(8 if small else int(page._layout.margin))
 		page._panel.add_theme_stylebox_override(&"panel", frame)
