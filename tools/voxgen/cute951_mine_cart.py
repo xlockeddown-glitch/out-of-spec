@@ -89,11 +89,20 @@ def build() -> None:
     cup(model, pipe)
     soft(PINE, (0, .89, -.54), (2.89, .23, 3.61), .46)
     soft(PINE, (0, .89, 0), (3.44, .22, 1.96), .5)
+    # A bowed bumper guards the footwell. Brass ferrules hold a tow ring.
+    pipe(INK, [(-2.47, 1.72, -3.63), (-1.87, 1.64, -4.09), (-.7, 1.51, -4.31),
+               (.7, 1.51, -4.31), (1.87, 1.64, -4.09), (2.47, 1.72, -3.63)], .2)
+    for side in (-1, 1):
+        roll("body", GOLD, (side * .52, 1.51, -4.31), .24, .1)
+        roll("body", JADE, (side * 3.26, 1.86, 0), .67, .24)
+        roll("body", PINE, (side * 3.49, 1.86, 0), .47, .08)
+        roll("body", GOLD, (side * 3.56, 1.86, 0), .25, .08)
+    pipe(GOLD, [(.34 * sin(a), 1.34 + .31 * cos(a), -4.43 + .09 * cos(a)) for a in np.linspace(0, tau, 17)], .09)
     # The short legs fold back over the heels. Leave the front of the cushion open.
     soft(JADE, (0, 2.04, 2.27), (2.59, 1.03, .84))
     soft(JAM, (0, 3.26, 2.29), (2.76, .38, .83))
-    soft(CORAL, (0, 3.64, 2.26), (2.74, .36, .86))
-    soft(PEACH, (0, 3.62, 2.25), (2.78, .076, .88))
+    soft(CORAL, (0, 3.64, 2.41), (2.74, .36, .64))
+    soft(PEACH, (0, 3.62, 2.4), (2.78, .076, .65))
     soft(CORAL, (0, 4.13, 2.68), (2.63, .74, .41))
     for x in (-1.42, 0, 1.42):
         soft(JAM, (x, 4.42, 2.29), (.115, .115, .07), 1)
@@ -133,9 +142,9 @@ def build() -> None:
     # Bicycle bell with a thumb striker and a little finial.
     for paint, y, r, h in [(PINE, 5.4, .33, .29), (HONEY, 5.66, .52, .12),
                            (GOLD, 5.77, .47, .45), (WOOD, 6.21, .12, .09)]:
-        soft(paint, (-2.95, y, -3.97), (r, h, r), .97)
-    pipe(PINE, [(-3.1, 5.53, -3.89), (-3.57, 5.88, -3.76)], .075)
-    soft(GOLD, (-3.57, 5.88, -3.76), (.15, .15, .15), 1)
+        soft(paint, (-2.02, y, -4.48 - .42 * (y - 5.4)), (r, h, r), .97)
+    pipe(PINE, [(-2.17, 5.53, -4.56), (-2.67, 5.82, -4.65)], .075)
+    soft(GOLD, (-2.67, 5.82, -4.65), (.15, .15, .15), 1)
 
     # Riveted patch and a cut-down pick handle in brass sockets.
     soft(PINE, (4.006, 3.7, -.79), (.13, .68, 1.17), .46)
