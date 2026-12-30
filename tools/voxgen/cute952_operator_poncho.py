@@ -1,4 +1,4 @@
-"""A wool wrap for the rounded operator. Run python tools/voxgen/cute576_operator_poncho.py."""
+"""A wool wrap for the rounded operator. Run python tools/voxgen/cute952_operator_poncho.py."""
 from math import pi
 
 import numpy as np
