@@ -342,26 +342,33 @@ func test_flooded_aquifer_scene_logs_water_and_seal_hints_once() -> String:
 ## Drives one missed catch: a push toward another handhold that is overshot. Waits a
 ## frame for the scene to react, then until its walker lock (_busy) lifts. True only
 ## when the walker really counted a miss and ended on the tether.
-func _trigger_belt_miss(scene: BeltClaim) -> bool:
+func _trigger_belt_miss(scene: BeltClaim) -> String:
 	var drift: DriftWalker = scene.drift
 	if drift == null or drift.holds.size() < 2:
-		return false
+		return "no holds"
 	var misses_before: int = drift.misses
 	drift.hold_on(0)
 	if not drift.push_off(drift.holds[1] - drift.position, 1.0):
-		return false
+		return "the push was refused"
 	for _step: int in 40:
 		if drift.mode != DriftWalker.Mode.DRIFTING:
 			break
 		drift.tick(Vector3.ZERO, 0.5)
 	if drift.misses != misses_before + 1:
-		return false
+		return "%d misses, mode %d" % [drift.misses - misses_before, drift.mode]
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	var start: int = Time.get_ticks_msec()
+	var frames: int = 0
 	await tree.process_frame  # the scene may react in _process rather than in tick
 	var deadline_ms: int = Time.get_ticks_msec() + GameState.BELT_MISS_GAP_MS + BeltClaim.MISS_MARGIN_MS + 3000
 	while bool(scene.get("_busy")) and Time.get_ticks_msec() < deadline_ms:
 		await tree.process_frame
-	return not bool(scene.get("_busy")) and drift.mode == DriftWalker.Mode.TETHERED
+		frames += 1
+	if bool(scene.get("_busy")) or drift.mode != DriftWalker.Mode.TETHERED:
+		return "busy %s, mode %d, %d frames, %d ms, time scale %s, at %s, steer %s" % [scene.get("_busy"), drift.mode, frames,
+			Time.get_ticks_msec() - start, Engine.time_scale, drift.position,
+			Input.get_vector(&"rover_steer_left", &"rover_steer_right", &"rover_forward", &"rover_reverse")]
+	return ""
 
 
 ## The toast text after a miss, or null when the hint label is missing.
@@ -371,6 +378,10 @@ func _toast_of(scene: BeltClaim) -> Variant:
 
 
 func test_belt_claim_scene_toasts_drift_hint_once() -> String:
+	# What earlier tests deferred all runs in the first frame anybody waits for: minutes of it in a full
+	# run, which used up the time a miss gets. The queue empties after the signal, so two frames.
+	for _frame: int in 2:
+		await (Engine.get_main_loop() as SceneTree).process_frame
 	var snap: Dictionary = _snapshot()
 	var me: String = _prepare(snap)
 	GameState.shuttle_trips[me] = { "moon": BeltDepth.ZONE, "ends_at": GameClock.elapsed_days + 3.0, "expedition": true }
@@ -391,14 +402,16 @@ func test_belt_claim_scene_toasts_drift_hint_once() -> String:
 		return _finish(snap, [scene], "BeltClaim: _hint label was not found (renamed?).")
 
 	# Each miss is checked at once: a failed one returns before the next slow miss.
-	if not await _trigger_belt_miss(scene):
-		return _finish(snap, [scene], "BeltClaim: first missed catch did not complete.")
+	var why: String = await _trigger_belt_miss(scene)
+	if why != "":
+		return _finish(snap, [scene], "BeltClaim: first missed catch did not complete: %s." % why)
 	var first_toast: String = str(_toast_of(scene))
 	if not HazardHints.is_seen(&"drift", me) or not drift_word in first_toast:
 		return _finish(snap, [scene], "BeltClaim: first miss should toast the drift hint, got '%s'." % first_toast)
 
-	if not await _trigger_belt_miss(scene):
-		return _finish(snap, [scene], "BeltClaim: second missed catch did not complete.")
+	why = await _trigger_belt_miss(scene)
+	if why != "":
+		return _finish(snap, [scene], "BeltClaim: second missed catch did not complete: %s." % why)
 	var second_toast: String = str(_toast_of(scene))
 	if drift_word in second_toast or second_toast != wait_text:
 		return _finish(snap, [scene], "BeltClaim: second miss should toast without the drift hint, got '%s'." % second_toast)
@@ -412,16 +425,18 @@ func test_belt_claim_scene_toasts_drift_hint_once() -> String:
 	_root().add_child(reloaded)
 	if _toast_of(reloaded) == null:
 		return _finish(snap, [reloaded], "BeltClaim reload: _hint label was not found.")
-	if not await _trigger_belt_miss(reloaded):
-		return _finish(snap, [reloaded], "BeltClaim: missed catch in the reloaded scene did not complete.")
+	why = await _trigger_belt_miss(reloaded)
+	if why != "":
+		return _finish(snap, [reloaded], "BeltClaim: missed catch in the reloaded scene did not complete: %s." % why)
 	var reload_toast: String = str(_toast_of(reloaded))
 	if drift_word in reload_toast or reload_toast != wait_text:
 		return _finish(snap, [reloaded], "BeltClaim: a reloaded scene should toast a miss without the drift hint, got '%s'." % reload_toast)
 
 	# Positive control: with the seen state gone, a miss toasts the hint again.
 	_forget_hints()
-	if not await _trigger_belt_miss(reloaded):
-		return _finish(snap, [reloaded], "BeltClaim: control missed catch did not complete.")
+	why = await _trigger_belt_miss(reloaded)
+	if why != "":
+		return _finish(snap, [reloaded], "BeltClaim: control missed catch did not complete: %s." % why)
 	var control_toast: String = str(_toast_of(reloaded))
 	if not drift_word in control_toast:
 		return _finish(snap, [reloaded], "BeltClaim: a miss after clearing the seen hints should toast the drift hint, got '%s'." % control_toast)

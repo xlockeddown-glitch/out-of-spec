@@ -113,13 +113,25 @@ class Output:
         return (int(hit[1]), int(hit[2])) if hit else (0, 0)
 
 
-def kill_all(run: subprocess.Popen) -> None:
+def kill_strays(home: Path) -> None:
+    """Ends what still runs with this HOME: a child Godot starts gets a session of its own, out of killpg's reach."""
+    mark = f"HOME={home}".encode()
+    for entry in Path("/proc").glob("[0-9]*"):
+        try:
+            if int(entry.name) != os.getpid() and mark in (entry / "environ").read_bytes().split(b"\0"):
+                os.kill(int(entry.name), signal.SIGKILL)
+        except OSError:
+            pass  # ended already, or not ours to read
+
+
+def kill_all(run: subprocess.Popen, home: Path) -> None:
     """Ends the engine and every child it started; a child left alive would hold the output open."""
     if hasattr(os, "killpg"):
         try:
             os.killpg(run.pid, signal.SIGKILL)
         except ProcessLookupError:
             pass
+        kill_strays(home)
     else:
         run.kill()
 
@@ -135,7 +147,7 @@ def run_files(files: list[str], home: Path, log, limit: float = GROUP_LIMIT_S) -
          "--", "--only=" + ",".join(files)],
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
         env=env, text=True, encoding="utf-8", errors="replace", start_new_session=True)
-    killer = threading.Timer(limit, kill_all, [run])
+    killer = threading.Timer(limit, kill_all, [run, home])
     killer.start()
     for line in run.stdout:
         log.write(line)

@@ -67,6 +67,7 @@ func _card(id: String) -> Node3D:
 	card.rotation.y = atan2(to_view.x, to_view.y)
 	add_child(card)
 	RoundKit.node(card, "Tag", "wonky_tag", CampSurveyArt.tag)
+	RoundKit.node(card, "Post", "wonky_post_" + id, CampSurveyArt.card_post.bind(CARDS[id].y))
 	var words: Label3D = ClaimPatch.label(OnBehalfCase.line(GameState, "card"), 40, 0.0025)
 	words.name = "Words"
 	words.position.z = CARD_SIZE.z * 0.5 + 0.01

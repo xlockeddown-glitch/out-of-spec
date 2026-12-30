@@ -203,6 +203,13 @@ static func tag(k: RoundKit) -> void:
 	k.ball(Vector3(0.062, 0.056, 0.023), BRASS, Vector3(-0.319, 0.258, -0.005), Vector3.ZERO, 8)
 
 
+## The stake behind a tag whose middle hangs `up` metres over the ground, its foot sunk in.
+static func card_post(k: RoundKit, up: float) -> void:
+	k.tube([Vector3(0.02, -up - 0.15, -0.075), Vector3(-0.015, -up * 0.5, -0.07), Vector3(0.0, 0.34, -0.07)], 0.035, HIDE, 8)
+	k.ball(Vector3(0.1, 0.07, 0.1), CLAY, Vector3(0, 0.35, -0.07), Vector3.ZERO, 8)
+	k.ball(Vector3(0.26, 0.12, 0.22), TWINE, Vector3(0.02, -up, -0.075), Vector3.ZERO, 8)
+
+
 static func pocket_tin(k: RoundKit) -> void:
 	_press(k, Vector2(0.17, 0.12), [Vector2(0, -0.08), Vector2(0.87, -0.08), Vector2(1, -0.053),
 			Vector2(0.98, 0.043), Vector2(1, 0.076), Vector2(0, 0.076)], [PLUM, HIDE, CLAY, PEACH, HIDE])
