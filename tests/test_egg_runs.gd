@@ -875,3 +875,55 @@ func _lower_run(nest: EggRunsView.Nest) -> String:
 			if absf(tip.z - upper.z) <= 0.19 and tip.y >= upper.y - 0.092:
 				return "The shell hits the upper bed at %.2f." % t
 	return ""
+
+func test_nest_prompts_on_eight_sides() -> String:
+	var world := preload("res://tests/test_claim_world.gd").new()
+	var saved := world._saved()
+	var paused := GameClock.paused
+	GameState.new_farm()
+	GameState.set_world_seed(384)
+	GameClock.paused = true
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 12)
+	var farm: Node = await world._open_farm()
+	var problem := _nest_sides(farm)
+	world._end_farm(farm)
+	world._put_back(saved)
+	GameClock.paused = paused
+	return problem
+
+func _nest_sides(farm: Node) -> String:
+	var view: EggRunsView = farm._eggs
+	var problems: Array[String] = []
+	for slot: int in EggRuns.COUNT:
+		# Offer each spare through the same view, even on a day the main is free.
+		for at: Vector2 in EggRuns.POINTS[slot]:
+			var others: Dictionary[String, Array] = {}
+			for side: int in range(-1, 8):
+				var foot := at if side < 0 else at + Vector2.from_angle(side * TAU / 8) * 0.8
+				CoopWalkers.stand(ME, ForageView._ground(foot))
+				view.left.erase(slot)
+				_near_nest(farm, side, others)
+				view.left[slot] = at
+				var target: Dictionary = farm.verb_target()
+				if target.get("egg") != slot or target.get("action") != &"interact" or target.get("verb") != EggRunsView.PROMPT:
+					problems.append("Nest %s from %s offered %s." % [at, foot, target.get("verb", "nothing")])
+			print("Nest ", at, " other targets by side (-1 is center, 0 is east): ", others)
+		view.refresh()
+	return "\n".join(problems)
+
+func _near_nest(farm: Node, side: int, others: Dictionary[String, Array]) -> void:
+	# Ask for the runner-up and the nearby views a higher priority prompt could mask.
+	var choices: Array[Dictionary] = [farm.verb_target(), farm._prop_target(), farm._frost_pool_or_npc(),
+		farm._river_target(), farm._scenery_target(), farm._animal_in_reach(), FarmPumpUI.verb_target()]
+	for view: Node in [farm._lots, farm._forage, farm._sand, farm._knocks, farm._mugs, farm._cores, farm._frost,
+			farm._asterisk, farm._display, farm._grit, farm._radios, farm._rabbits, farm._dew, farm._pollen, farm._wash,
+			farm._boats, farm._castles, farm._kites, farm._meetings, farm._nails, farm._gnats, farm._snow]:
+		if view:
+			choices.append(view.target())
+	for other: Dictionary in choices:
+		if other.is_empty():
+			continue
+		var label := "%s at %s" % [other.get("verb", ""), other.get("at")]
+		var sides: Array = others.get_or_add(label, [])
+		if side not in sides:
+			sides.append(side)

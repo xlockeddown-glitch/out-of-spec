@@ -22357,6 +22357,9 @@ func _start_turn(slot: int, day: int, mode: int, who: String, page: int, places:
 		if wash and turn.answer.mode != MinigameSettings.Mode.OFF:
 			_walkers().mining_pose(who, "wash", WashLine.pose_id(turn), "peg", turn.answer.mode)
 		return turn.answer.duplicate(true)
+	if puff:
+		# PuffBoat.near ruled out a live line. Put away the last catch before checking hands.
+		_walkers().fishing_pose(who, "")
 	if _walkers().hands_busy(who) or who in _brushing or who in _snow_turns or who in _fish_bites \
 			or (who in _pole_steps and now - int(_pole_steps[who].t) <= Fishing.STEP_LIMIT_MS):
 		return {"ok": false, "reason": "Free your hands first."}
