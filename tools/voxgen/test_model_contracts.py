@@ -450,8 +450,8 @@ def test_contracts_file_layout_and_completeness():
     raw_text = CONTRACTS_PATH.read_text(encoding="utf-8")
     loaded = json.loads(raw_text)
     keys = list(loaded.keys())
-    assert len(keys) == 220
-    assert {"skateboard", "kick_scooter", "electric_scooter", "trail_board", "golf_cart", "atv"} <= set(keys)
+    assert len(keys) == 221
+    assert {"skateboard", "kick_scooter", "electric_scooter", "trail_board", "golf_cart", "atv", "motorcycle"} <= set(keys)
     assert keys == sorted(keys)
     assert set(ALLOWED_ROOT_DIFFS) <= set(keys)
     assert set(ALLOWED_PART_DIFFS) <= set(keys)

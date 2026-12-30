@@ -64,16 +64,19 @@ func _part(label: StringName, at: Vector3, size: Vector3, color: Color, parent: 
 func follow(tractor: Node3D, slot: int) -> void:
 	rover = tractor as RoverController
 	seat.visible = rover != null
-	if tractor is GolfCart:
-		var hips := GolfCart.SEAT
+	if tractor is GolfCart or tractor is WalkerModel:
+		var bike: bool = tractor is WalkerModel
+		var hips := Motorcycle.SIDECAR_SEAT if bike else GolfCart.SEAT
+		var size: float = Motorcycle.SIDECAR_SCALE if bike else 0.78
 		if slot < 0:
 			hips.x *= -1
-		global_transform = tractor.body.global_transform.translated_local(hips).scaled_local(Vector3.ONE * 0.78)
+		var under: Transform3D = tractor.global_transform if bike else tractor.body.global_transform
+		global_transform = under.translated_local(hips).scaled_local(Vector3.ONE * size)
 		for side: int in 2:
 			pose_arm(side, 0.84 if slot < 0 else 0.48, 0, 1.36 if slot < 0 else 0.96, 0)
 			var boot := _legs[side].get_child(1) as MeshInstance3D
 			var sole := (_figure.transform * _legs[side].transform * boot.transform * boot.get_aabb()).position.y
-			_legs[side].position.y += (-0.2 / 0.78 - sole) / FIGURE_SCALE
+			_legs[side].position.y += (-0.2 / size - sole) / FIGURE_SCALE
 		_turn = 0.0
 		return
 	if not tractor is RoverController:

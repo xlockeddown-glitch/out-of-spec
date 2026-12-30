@@ -177,7 +177,7 @@ const FLAT_GRACE_MS := 4000
 var _flat_until: Dictionary[String, int] = {}
 ## Metres a late message left unused, by player, up to LAG_SLACK_M.
 var _walk_spare: Dictionary[String, float] = {}
-const RIDE_TAGS := {"@board": FirstWheels.BOARD, "@scooter": FirstWheels.SCOOTER, "@electric": FirstWheels.ELECTRIC, "@trail": FirstWheels.TRAIL, "@atv": FirstWheels.ATV}
+const RIDE_TAGS := {"@board": FirstWheels.BOARD, "@scooter": FirstWheels.SCOOTER, "@electric": FirstWheels.ELECTRIC, "@trail": FirstWheels.TRAIL, "@atv": FirstWheels.ATV, "@motorcycle": FirstWheels.MOTORCYCLE}
 var rolling: Dictionary[String, String] = {}
 var last_ride: Dictionary[String, String] = {}
 var roads: Dictionary[String, FirstWheels] = {}
@@ -369,6 +369,8 @@ var _cart_flat_until: Dictionary[String, int] = {}
 ## The host can check the actual bodies only while its farm scene is open.
 var farm_walkers: FarmWalkers
 var cart_nodes: Dictionary[String, GolfCart] = {}
+## The figure of each motorcycle's driver on this screen. The sidecar's seat moves with it.
+var bike_nodes: Dictionary = {}
 
 
 func drive_cart(who: String, id: String, aboard: bool) -> String:
@@ -486,11 +488,18 @@ func _save_cart(who: String, t: Transform3D, speed: float, now: int) -> void:
 func step_off(who: String) -> void:
 	if driving.has(who):
 		park_cart(who)
+	_empty_sidecar(who)
 	_flat_until.erase(who)
 	if angels.erase(who) and farm != null and who in farm._snow_turns:
 		farm.snow_cancel(farm._snow_turns[who].ticket, who)
 	rolling.erase(who)
 	roads.erase(who)
+
+
+## Host: sets the passenger down while the motorcycle's spot is still known.
+func _empty_sidecar(who: String) -> void:
+	if farm != null and Motorcycle.has_company(self, who) and not _is_guest():
+		drop_passengers(Motorcycle.ID + who)
 
 
 func _set_ride(who: String, kind: String) -> void:
@@ -500,6 +509,7 @@ func _set_ride(who: String, kind: String) -> void:
 		return
 	finders.erase(who)
 	if rolling.get(who) != kind:
+		_empty_sidecar(who)
 		_flat_until.erase(who)
 		roads[who] = FirstWheels.new()
 		rolling[who] = kind
@@ -908,11 +918,19 @@ func passengers_of(rover_id: String) -> Array[String]:
 
 
 func vehicle(id: String, lookup: Callable = Callable()) -> Dictionary:
-	if id.begins_with("cart_"):
-		var who := id.trim_prefix("cart_")
+	if id.begins_with(Motorcycle.ID):
+		var rider := id.trim_prefix(Motorcycle.ID)
+		var pose: Array = out.get(rider, [])
+		var figure: Variant = bike_nodes.get(rider)
+		return {"cart": true, "word": "motorcycle", "owner": rider, "node": figure if is_instance_valid(figure) else null,
+			"seats": 1 if farm.ride_charge(rider, FirstWheels.MOTORCYCLE) > 0.0 else 0, "seat": Motorcycle.SIDECAR_SEAT,
+			"here": Motorcycle.here(self, rider), "at": Transform3D.IDENTITY if pose.is_empty() else GolfCart.transform_of(pose),
+			"speed": 0.0 if pose.is_empty() else pose[4]}
+	if id.begins_with(GolfCart.ID):
+		var who := id.trim_prefix(GolfCart.ID)
 		var live := driving.has(who) and out.has(who)
 		var cart: Dictionary = farm.carts.get(who, {})
-		return {"cart": true, "owner": who, "seats": 1, "node": cart_nodes.get(who),
+		return {"cart": true, "word": "cart", "owner": who, "seats": 1, "seat": GolfCart.SEAT, "node": cart_nodes.get(who),
 			"here": not cart.is_empty(), "at": GolfCart.transform_of(out[who]) if live else cart.get("at", Transform3D.IDENTITY),
 			"speed": out[who][4] if live else 0.0}
 	var here: bool = id != "" and rovers != null and not farm.rover_is_away(id) and rovers.has_place(id)
@@ -970,7 +988,7 @@ func rider_world_pos(player_id: String) -> Variant:
 	if not ride_info.here:
 		return null
 	if ride_info.cart:
-		return ride_info.at * GolfCart.SEAT
+		return ride_info.at * ride_info.seat
 	var slot: int = seat_index(player_id)
 	if is_inside_tree():
 		for node: Node in get_tree().get_nodes_in_group(GameState.LIVE_ROVER_GROUP):
@@ -1361,7 +1379,7 @@ func ride(player_id: String, rover_id: String) -> String:
 			return locked
 	var info := vehicle(rover_id)
 	if info.cart and (info.owner == player_id or not on_farm(player_id) or absf(info.speed) >= 0.5):
-		return "Stand beside a stopped cart."
+		return "Stand beside a stopped %s." % info.word
 	if rover_id == farm.rover_for(player_id):
 		return "That is your own rover. Get in instead."
 	if not info.here:
@@ -1388,8 +1406,8 @@ func hop_off(player_id: String, x: float, z: float, now: int = Time.get_ticks_ms
 	if not info.here:
 		return "The rover is not on the farm."
 	if absf(info.speed) >= (0.5 if info.cart else STOPPED_MPS):
-		return "Stop the cart first." if info.cart else "Stop the rover first."
-	var at := GolfCart.exit_at(farm, info.owner, true) if info.cart else Vector3(x, 0.0, z)
+		return "Stop the %s first." % info.word if info.cart else "Stop the rover first."
+	var at: Vector3 = _seat_exit(rover_id, info) if info.cart else Vector3(x, 0.0, z)
 	if not at.is_finite() or not _on_land(at):
 		return "There is no room to get out here."
 	at.y = Terrain.height(GolfCart.flat(at), farm.dug)
@@ -1652,9 +1670,16 @@ func tick(now: int) -> void:
 		if player_id != farm.local_player_id and not player_id in session.players:
 			riding.erase(player_id)
 			crew_changed = true
+	# Whatever took the motorcycle away or ran it flat, nobody stays in its sidecar.
+	if not _is_guest():
+		for bike_id: String in riding.values():
+			if bike_id.begins_with(Motorcycle.ID):
+				var bike := vehicle(bike_id)
+				if not bike.here or bike.seats == 0:
+					drop_passengers(bike_id, now)
 	if riding.has(farm.local_player_id):
 		var rover_id := riding_rover(farm.local_player_id)
-		var driver: String = vehicle(rover_id).owner if rover_id.begins_with("cart_") else driver_of(rover_id)
+		var driver: String = vehicle(rover_id).owner if GolfCart.owner_of(rover_id) != "" else driver_of(rover_id)
 		if driver != "" and driver != farm.local_player_id and not driver in session.players:
 			drop_passengers(rover_id, now)
 			crew_changed = false
@@ -1729,6 +1754,8 @@ func _on_rover_place() -> void:
 	var keep_host: bool = _tractor_job_open() and is_out_on_farm(host_id)
 	var host_pose: Variant = out[host_id] if keep_host else null
 	var host_heard: Variant = _heard_at.get(host_id) if keep_host else null
+	for who: String in rolling:
+		_empty_sidecar(who)
 	for player_id: String in out:
 		_heard_at.erase(player_id)
 		_reach.erase(player_id)  # not a zone walker's
@@ -1814,6 +1841,7 @@ func forget() -> void:
 	SideRooms.clear_arrival()
 	out.clear()
 	riding.clear()
+	bike_nodes.clear()
 	_heard_at.clear()
 	_reach.clear()
 	_corrected_at.clear()
@@ -2752,6 +2780,7 @@ func _go_in(player_id: String, keep_bath: bool = false) -> void:
 		PetFetch.cancel(farm, player_id)
 		farm.return_jar(player_id)
 	drop_cup(player_id)
+	bike_nodes.erase(player_id)
 	out.erase(player_id)
 	in_zone.erase(player_id)
 	_heard_at.erase(player_id)
@@ -2767,6 +2796,11 @@ func _near_rover_id(rover_id: String, at: Vector3) -> bool:
 	return info.here and info.at.origin.distance_to(at) <= (GolfCart.REACH if info.cart else REACH_M)
 
 
+## Clear ground beside a cart or a sidecar, for its passenger.
+func _seat_exit(id: String, info: Dictionary) -> Vector3:
+	return GolfCart.exit_beside(farm, info.at) if id.begins_with(Motorcycle.ID) else GolfCart.exit_at(farm, info.owner, true)
+
+
 func _clear_side_spot(rover_id: String, slot: int, passenger: String = "") -> Vector3:
 	# Use the same capsule and ray as a normal hop off, while the seat is still known.
 	if passenger != "" and is_instance_valid(farm_walkers) and farm_walkers.is_inside_tree():
@@ -2776,11 +2810,15 @@ func _clear_side_spot(rover_id: String, slot: int, passenger: String = "") -> Ve
 			if spot_on_farm.is_finite() and _clear_drop(spot_on_farm, []):
 				return spot_on_farm
 	var t: Transform3D = Transform3D.IDENTITY
-	if rover_id.begins_with("cart_") and vehicle(rover_id).here:
-		var side := GolfCart.exit_at(farm, vehicle(rover_id).owner, true)
+	var info := vehicle(rover_id)
+	if info.cart and info.here:
+		var side := _seat_exit(rover_id, info)
 		if side.is_finite():
 			return side
-		t = vehicle(rover_id).at
+		t = info.at
+	elif rover_id.begins_with(Motorcycle.ID):
+		# A sidecar with no pose at all has no place of its own, so the passenger goes to the pad.
+		t = info.at if out.has(info.owner) else Transform3D(Basis.IDENTITY, farm._pad_spot())
 	elif rovers != null and rovers.has_place(rover_id):
 		t = rovers.place(rover_id)
 	elif farm != null and farm.rover_transforms.has(rover_id):
@@ -2790,7 +2828,7 @@ func _clear_side_spot(rover_id: String, slot: int, passenger: String = "") -> Ve
 	var solids := GolfCart.solids_for(farm)
 	for offset: Vector3 in FarmWalkers.seat_spots(slot) if slot >= 0 else FarmWalkers.spots_for(0):
 		var at: Vector3 = t.origin + offset.rotated(Vector3.UP, yaw)
-		if _clear_drop(at, solids):
+		if _clear_drop(at, solids) and not _bike_drop_blocked(rover_id, at):
 			return GolfCart.ground(farm, GolfCart.flat(at))
 	# Keep looking past a boxed-in rover. Try more spots on the wider rings.
 	for ring: int in range(1, Terrain.HALF_M * 2):
@@ -2799,9 +2837,14 @@ func _clear_side_spot(rover_id: String, slot: int, passenger: String = "") -> Ve
 		for step: int in steps:
 			var angle: float = TAU * float(step) / steps
 			var at := Vector3(t.origin.x + cos(angle) * radius, 0.0, t.origin.z + sin(angle) * radius)
-			if _clear_drop(at, solids):
+			if _clear_drop(at, solids) and not _bike_drop_blocked(rover_id, at):
 				return GolfCart.ground(farm, GolfCart.flat(at))
 	return GolfCart.ground(farm, GolfCart.flat(t.origin))
+
+
+## A sidecar's wider search must not come back to a spot a body on the farm already refused.
+func _bike_drop_blocked(id: String, at: Vector3) -> bool:
+	return id.begins_with(Motorcycle.ID) and GolfCart.body_at(self, GolfCart.ground(farm, GolfCart.flat(at)))
 
 
 func spot_taken(at: Vector3, skip: String = "") -> bool:

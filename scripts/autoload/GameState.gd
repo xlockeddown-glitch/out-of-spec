@@ -9062,7 +9062,7 @@ func _at_terminal_for_party(player_id: String) -> bool:
 		return Shuttle.terminal_near(w.spot(w.out[player_id]), Shuttle.HOST_SLACK_M)
 	if w.is_riding(player_id):
 		var ride_id: String = w.riding_rover(player_id)
-		if ride_id.begins_with("cart_"):
+		if GolfCart.owner_of(ride_id) != "":
 			return Shuttle.terminal_near(w.vehicle(ride_id).at.origin, Shuttle.HOST_SLACK_M)
 		if not rover_is_away(ride_id):
 			return Shuttle.terminal_near(_rover_pose_now(ride_id), Shuttle.HOST_SLACK_M)
@@ -9192,6 +9192,7 @@ func _fly_party(party: Array[String], moon: String, ends_at: float, expedition: 
 		_in_transit.erase(flyer)
 		_set_place(flyer, moon, 0)
 		_trip_players.erase(flyer)
+		w._empty_sidecar(flyer)
 		w.out.erase(flyer)
 		w.leave_riding(flyer)
 		rovers.release(flyer)
@@ -9591,8 +9592,6 @@ func standing_at(player_id: String) -> Variant:
 		return w.spot(w.out[player_id])
 	if w.is_riding(player_id):
 		var ride_id: String = w.riding_rover(player_id)
-		if ride_id.begins_with("cart_"):
-			return w.vehicle(ride_id).at.origin
 		if rover_is_away(ride_id):
 			return null
 		return _rover_pose_now(ride_id)
@@ -12937,6 +12936,7 @@ func _join_field(zone_id: String, player_id: String, mouth: bool) -> String:
 		_trip_players[player_id] = true
 		if trip_on_foot:
 			_walkers().arrive_below(player_id)
+		_walkers()._empty_sidecar(player_id)
 		_walkers().out.erase(player_id)
 		post_phone(_crossing_line(zone_id, true))
 	if plan != FastTravel.JOIN:
@@ -13023,6 +13023,9 @@ func _rover_pose_now(rover_id: String) -> Variant:
 
 ## The same, with the way it faces.
 func _rover_transform_now(rover_id: String) -> Variant:
+	if GolfCart.owner_of(rover_id) != "":
+		var small: Dictionary = _walkers().vehicle(rover_id)
+		return small.at if small.here else null
 	var rovers: Node = rovers_node if rovers_node != null else CoopRovers
 	if rovers.together():
 		var heard: Variant = rovers.told_pose(rover_id)
@@ -13626,7 +13629,7 @@ func fuel_at_bram_bay(player_id: String) -> bool:
 		return at != null and _flat_near(at, bay, RoverFuel.BAY_REACH_M)
 	# A passenger is where the rover they ride is, not where their own is parked.
 	var rid: String = walkers.riding_rover(player_id) if walkers.is_riding(player_id) else walkers.borrowed.get(player_id, rover_for(player_id))
-	if rid.begins_with("cart_") or rid == "" or rover_is_away(rid):
+	if GolfCart.owner_of(rid) != "" or rid == "" or rover_is_away(rid):
 		return false
 	var parked: Variant = _rover_pose_now(rid)
 	return parked is Vector3 and _flat_near(parked, bay, RoverFuel.BAY_INSIDE_M)
@@ -13755,7 +13758,7 @@ func _ride_bench_problem(kind: String, who: String, owned: bool, tool: bool = fa
 	if owned:
 		return ""
 	if not tool and not BuiltWheels.unlocked(self, who, kind):
-		return "Build the %s first, Doc." % BuiltWheels.RIDES[BuiltWheels.RIDES[kind].needs].name.to_lower()
+		return "Build the %s first, Doc." % BuiltWheels.label(BuiltWheels.RIDES[kind].needs)
 	var have: Dictionary = BuiltWheels.progress(self, who, kind)
 	if BuiltWheels.earned(have, kind) < BuiltWheels.plan(kind).parts.size():
 		return "Still short a part, Doc."
