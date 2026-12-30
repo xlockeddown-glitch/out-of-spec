@@ -140,12 +140,22 @@ func test_build_and_calibrate_solo_and_as_a_guest() -> String:
 		if not tuned or played != [M] or GameState.built_rides[HOST][M][0] != 2 or GameState.built_rides[HOST][A][0] != 0:
 			return "The bench did not calibrate it alone: %s %s" % [played, GameState.built_rides[HOST]]
 		GameState.built_rides[HOST][M] = [0, 0.0]
+		var ranges: Array[float] = [3000.0, 3200.0, 3400.0, 3600.0]
+		for grade: int in 4:
+			GameState.built_rides[HOST][M] = [grade, 0.0]
+			GameState.drain_ride(HOST, ranges[grade] - 1.0, M)
+			if GameState.ride_charge(HOST, M) <= 0.0:
+				return "Grade %d ran flat before %d m." % [grade, ranges[grade]]
+			GameState.drain_ride(HOST, 1.0, M)
+			if GameState.ride_charge(HOST, M) != 0.0:
+				return "Grade %d still rides at %d m." % [grade, ranges[grade]]
+		GameState.built_rides[HOST][M] = [0, 0.0]
 		for who: String in [HOST, PAL]:
 			GameState.drain_ride(who, 600.0, M)
 			for grade: int in 4:
 				if FarmCommands.execute(who, TUNE, [M, [0, 60, 80, 95][grade]]) != "" or GameState.built_rides[who][M] != [grade, 600.0]:
 					return "Grade %d failed for %s." % [grade, who]
-				if not is_equal_approx(GameState.ride_charge(who, M), 1.0 - 600.0 / BuiltWheels.RIDES[M].ranges[grade]):
+				if not is_equal_approx(GameState.ride_charge(who, M), 1.0 - 600.0 / ranges[grade]):
 					return "Wrong range at grade %d." % grade
 			if FarmCommands.execute(who, TUNE, [M, 60]) != "" or GameState.built_rides[who][M][0] != 3:
 				return "A worse round lowered the grade."
@@ -276,8 +286,8 @@ func test_every_way_the_passenger_is_set_down() -> String:
 		"gate": w._put_in_zone.bind(PAL, ZoneDepth.ZONE, 0, net._pose(0.0)),
 		"dome": w._go_in.bind(PAL),
 		"flight": func() -> void:
-			w._empty_sidecar(PAL)
-			w.out.erase(PAL),
+			w.farm._fly_party([PAL] as Array[String], Shuttle.PHOBOS, GameClock.elapsed_days + 0.5, false)
+			w.farm.shuttle_trips.erase(PAL),
 		"bed": func() -> void:
 			CoopBeds.session = all[0]
 			w.farm.go_to_bed(PAL)
@@ -334,10 +344,19 @@ func test_guest_passenger_and_late_joiner() -> String:
 	late.join(net.LOCAL, all[0].port())
 	if not tell.call(func() -> bool: return last.riding.get(PAL) == id and last.rolling.get(HOST) == M):
 		return net._end_with("The late joiner sees %s, %s" % [last.riding, last.rolling])
+	var moved := AT + Vector3.LEFT * 4.0
+	mine.out[HOST] = [moved.x, moved.y, moved.z, 0.0, 0.0]
+	if not tell.call(func() -> bool: return theirs.out.has(HOST) and theirs.spot(theirs.out[HOST]).distance_to(moved) < 0.1):
+		return net._end_with("The guest never saw the ride move.")
 	mine.toggle_ride(HOST, M)
-	if not tell.call(func() -> bool: return not theirs.riding.has(PAL) and not last.riding.has(PAL)):
+	if not tell.call(func() -> bool: return not theirs.riding.has(PAL) and not last.riding.has(PAL) and theirs.out.has(PAL)):
 		return net._end_with("Somebody still sees the passenger seated.")
-	return net._end_with("" if mine.is_out(PAL) else "The guest was left nowhere.")
+	if not mine.is_out(PAL):
+		return net._end_with("The guest was left nowhere.")
+	var there: Vector3 = theirs.spot(theirs.out[PAL])
+	if there.distance_to(mine.spot(mine.out[PAL])) > 0.1 or GolfCart.flat(there).distance_to(GolfCart.flat(moved)) > GolfCart.REACH:
+		return net._end_with("The guest's screen put the passenger at %s" % there)
+	return net._end_with("")
 
 
 func test_passenger_is_not_set_down_in_shallow_water() -> String:
