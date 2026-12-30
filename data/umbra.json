@@ -289,6 +289,7 @@
 		"trip": "Take a day trip to Phobos. Follow the rope to Loveday's Ledge. Try the staff three times.",
 		"away": "The staff is on Loveday's Ledge. Follow the rope from the Phobos hub.",
 		"align": "Line up both markers where the Sun’s path meets Mars.",
+		"off": "Not on the edges yet. Nudge the markers and try again.",
 		"home": "Three readings. Bring them back to Hester.",
 		"minutes": "Average {mean}°. One orbit is 360° in 7.65 h. How many minutes behind Mars?",
 		"unit": "min",

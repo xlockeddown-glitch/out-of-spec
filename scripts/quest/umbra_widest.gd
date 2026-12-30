@@ -85,7 +85,7 @@ static func measure(farm: Node, who: String, left: float, right: float, count: i
 	if UmbraQuests.question(farm) != UmbraQuests.STAFF or count != farm.umbra_state.angles.size():
 		return UmbraQuests._reply(false, UmbraQuests.words("closed"))
 	if not is_finite(left) or not is_finite(right) or absf(left + CHORD / 2) > 1.0 or absf(right - CHORD / 2) > 1.0:
-		return UmbraQuests._reply(false, line("align"))
+		return UmbraQuests._reply(false, line("off"))
 	# Once lined up, the staff's two edges each read to half a degree.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([farm.world_seed, "umbra_staff", count])
