@@ -23,7 +23,12 @@ func test_each_tool_and_seed_has_its_own_picture() -> String:
 	var bar := FarmToolbar.new()
 	var pictures: Dictionary[String, Texture2D] = {}
 	for tool: Tool in FarmTools.NAMES:
-		if tool == Tool.SEEDS:
+		# The ATV borrows the Trail board's picture until it has its own art.
+		if tool == Tool.ATV:
+			if bar._picture(tool) != bar._picture(Tool.TRAIL):
+				bar.free()
+				return "Wrong picture for atv"
+		elif tool == Tool.SEEDS:
 			for crop: String in GameState.crop_ids():
 				bar._crop = crop
 				pictures[crop] = bar._picture(tool)

@@ -5,6 +5,10 @@ const Net := preload("res://tests/test_coop_walkers.gd")
 const Electric := preload("res://tests/test_electric_wheels.gd")
 const Built := preload("res://tests/test_built_wheels.gd")
 const Saves := preload("res://tests/test_save_state.gd")
+const Miner: GDScript = preload("res://tests/helpers/miner.gd")
+const JobCrop := preload("res://tests/test_job_crop_xp.gd")
+const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
+const CELL := Vector3i(1, 0, 2)
 const HOST := "player_1"
 const PAL := "player_2"
 const T := BuiltWheels.TRAIL
@@ -15,7 +19,7 @@ const TUNE := &"calibrate_ride"
 
 
 func _atv_parts(farm: Node, who: String) -> void:
-	farm.quest_state["beacon_run"] = {"done": 1, "steps_done": []}
+	farm.quest_state["beacon_run"] = {"accepted": 0, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": 0}
 	var counts: Dictionary = farm.action_counts.get_or_add(who, {})
 	counts["mine_stone_seam"] = {"count": 6, "xp": 0}
 	counts["mine_basalt_nodule"] = {"count": 4, "xp": 0}
@@ -74,6 +78,36 @@ func test_parts_counts_and_hints() -> String:
 	ok = ok and trail_have.size() == 4
 	farm.free()
 	return "" if ok else "ATV part counts, hints, or news failed."
+
+
+## The counts come from the same calls play uses, per player.
+func test_real_work_counts_toward_parts() -> String:
+	var jobs := JobCrop.new()
+	return jobs._run(func(gs: GameStateScript) -> String:
+		var count := func(source: String, who: String) -> int: return BuiltWheels.count(gs, who, source)
+		var why: String = Miner.mine(gs, MineCrawl.ID, "stone_seam", PAL)
+		if why != "" or count.call("away_mining", PAL) != 1 or count.call("away_mining", HOST) != 0:
+			return "Away mining by hand should count for the guest only: " + why
+		var counted: int = 1
+		for area: String in HandMining.NODES:
+			if area != MineCrawl.ID:
+				var key: String = "mine_" + str(HandMining.NODES[area][0].id)
+				gs.action_counts[PAL].get_or_add(key, {"count": 0, "xp": 0}).count += 1
+				counted += 1
+				if count.call("away_mining", PAL) != counted:
+					return "Mining in %s did not count." % area
+		why = gs.dig(Vector3i(12, 0, 12), PAL)
+		if why != "" or count.call("dig", PAL) != 1:
+			return "Digging new ground did not count: " + why
+		jobs._grow(gs, PAL)
+		if gs.harvest_crop(CELL, PAL).is_empty() or count.call("harvest_in_spec", PAL) != 1:
+			return "An in-spec harvest did not count."
+		GameClock.elapsed_days = float(gs.get_sensor(gs.SOIL_PROBE_ID).cal_due_day)
+		gs.calibrate(gs.SOIL_PROBE_ID, PAL)
+		if count.call("calibrate_player", PAL) != 1:
+			return "A due calibration by hand did not count."
+		gs.calibrate(gs.SOIL_PROBE_ID, PAL)
+		return "" if count.call("calibrate_player", PAL) == 1 else "Calibrating again at once should not count.")
 
 
 func test_cannot_build_early_and_build_calibrate_solo_and_guest() -> String:
@@ -162,8 +196,9 @@ func test_host_refuses_too_fast_swaps_and_late_joiner() -> String:
 	# Unowned @atv is refused.
 	if helper._say(w, 1.0, 12.0, "@atv", 10):
 		return net._end_with("Accepted unowned @atv pose.")
+	w.farm.guest_ids["guest"] = PAL
+	w.farm.next_player_number = 3
 	_own_atv(w.farm, PAL)
-	w._reach[PAL] = [0.0, 0]
 	# Valid ATV speed accepted; too-fast (> limit 13.0) refused.
 	if not helper._say(w, 1.2, 12.0, "@atv", 100):
 		return net._end_with("Rejected valid @atv pose.")
@@ -205,10 +240,15 @@ func test_charge_range_overnight_and_toolbar() -> String:
 		var off: Dictionary[FarmTools.Tool, String] = {}
 		bar.present(area, "", off)
 		var keys := preload("res://tests/test_toolbar.gd").new()
-		if FarmToolbar._key_free(KEY_MINUS):
-			bar.tools.pick(FarmTools.Tool.HANDS)
-			if not bar.switch(keys._key(KEY_MINUS), area, false) or bar.tools.picked() != FarmTools.Tool.ATV:
-				return "Minus key did not pick ATV."
+		# No key of its own: "-" still dips the fuel tank, and the right stick's step reaches it.
+		if FarmToolbar._slot_number(FarmTools.Tool.ATV) != "11" or FarmToolbar._slot_number(FarmTools.Tool.TRAIL) != "10":
+			return "Ride slot numbers wrong."
+		if bar.switch(keys._key(KEY_MINUS), area, false) or bar.tools.picked() == FarmTools.Tool.ATV:
+			return "Minus key was taken from the fuel tank."
+		bar.tools.pick(FarmTools.Tool.TRAIL)
+		bar.tools.step(1)
+		if bar.tools.picked() != FarmTools.Tool.ATV:
+			return "Stepping past the Trail board did not reach the ATV."
 		# Click picks ATV.
 		bar.tools.pick(FarmTools.Tool.HANDS)
 		var at: Vector2 = bar.get_global_transform() * bar.slot_rect(bar._slots.find(FarmTools.Tool.ATV)).get_center()
@@ -242,6 +282,7 @@ func test_save_reload_old_save_and_bad_values() -> String:
 	farm.guest_ids["guest"] = PAL
 	farm.next_player_number = 3
 	_atv_parts(farm, PAL)
+	farm.beacons_placed.assign(LavaHub.SPOTS.keys())
 	var old: Dictionary = farm.farm_to_dict().duplicate(true)
 	old.erase("built_rides")
 	_own_atv(farm, PAL)
@@ -250,8 +291,16 @@ func test_save_reload_old_save_and_bad_values() -> String:
 	# Old save loads and credits all 5 ATV parts from existing counts.
 	var ok: bool = farm.farm_from_dict(old) == "" and farm.built_rides.is_empty()
 	ok = ok and BuiltWheels.earned(BuiltWheels.progress(farm, PAL, A), A) == 5
+	if not ok:
+		var why: String = "Old save did not load with its ATV parts: %s %s" % [farm.farm_dict_problem(old), BuiltWheels.progress(farm, PAL, A)]
+		farm.free()
+		return why
 	# Round-trip save restores ATV grade and used meters.
 	ok = ok and farm.farm_from_dict(saved) == "" and farm.built_rides[PAL][A] == [3, 2879.5]
+	if not ok:
+		var why: String = "Round trip lost the ATV: %s" % farm.farm_dict_problem(saved)
+		farm.free()
+		return why
 	# Bad values refused: over-range, negative, NaN, INF, bad grade, ATV without Trail board.
 	for pair: Variant in [null, [], [4, 0.0], [-1, 0.0], [0, -1.0], [0, NAN], [0, INF], [0, 2400.1], [3, 2880.1]]:
 		ok = ok and farm.farm_dict_problem(saved.merged({"built_rides": {PAL: {T: [0, 0.0], A: pair}}}, true)) != ""
