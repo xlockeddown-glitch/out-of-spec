@@ -856,3 +856,41 @@ func _reload() -> String:
 	if UmbraLedge.returning:
 		return "A load kept the return landing"
 	return ""
+
+
+func test_the_music_hears_the_dark_on_the_ledge() -> String:
+	return await _visit(_quiet)
+
+
+func _quiet() -> String:
+	var room := _ledge()
+	var was: Node = _tree().current_scene
+	var volume: float = GameSettings.music_volume()
+	GameSettings.set_music_volume(0.5)
+	var world_seed: int = GameState.world_seed
+	while StormLook.storm_today():  # a storm on the farm quiets the music by itself
+		GameState.world_seed += 1
+	_tree().current_scene = room
+	QuietMusic.reset()
+	QuietMusic.set_process(false)
+	QuietMusic.stream = load(QuietMusic._file("moon"))
+	QuietMusic.left = 100.0
+	QuietMusic._track = "moon"
+	QuietMusic.play()
+	var problem := ""
+	for row: Array in [[3.5, 0.0], [5.1, 1.0], [3.5, 0.0]]:
+		GameClock.elapsed_days = row[0] * HOUR
+		room._process(0.01)
+		QuietMusic._process(1.0)
+		if problem == "" and (not QuietMusic.playing or QuietMusic._share != row[1]):
+			problem = "At hour %s the music is at %s." % [row[0], QuietMusic._share]
+	room.free()  # left in the dark
+	QuietMusic._process(1.0)
+	if problem == "" and QuietMusic._share != 1.0:
+		problem = "The dark outlived the ledge."
+	QuietMusic.reset()
+	QuietMusic.set_process(true)
+	GameState.world_seed = world_seed
+	GameSettings.set_music_volume(volume)
+	_tree().current_scene = was
+	return problem
