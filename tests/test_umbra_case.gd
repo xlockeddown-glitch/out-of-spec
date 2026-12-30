@@ -608,7 +608,8 @@ func test_json_floats_come_back_as_ints() -> String:
 	var older: Dictionary = { "stage": "timed", "out": 3.0 }
 	var older_problem: String = UmbraCase.problem(older, NOW)
 	older = UmbraCase.filled(older)
-	return _first([_got("An older key set", older_problem, ""), _got("Its keys, filled", older.size(), 19),
+	return _first([_got("An older key set", older_problem, ""), _got("Its keys, filled", older.size(), 21),
+		_got("No side yet", older.near_side, false), _got("No readings yet", older.angles, []),
 		_got("Its stage", older["stage"], "timed"), _got("Its meters", older["out"], 3)])
 
 

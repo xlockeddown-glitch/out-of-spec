@@ -171,8 +171,9 @@ func test_guest_leaves_a_reading_and_friends_race_to_finish() -> String:
 		if not _net._ask(guest, &"umbra_answer", [Q.GLOBE, 0.0, W.NEAR]).ok:
 			return "Guest couldn't choose."
 		_trip(farm, who)
-		if not _net._ask(guest, &"umbra_staff", [-18.9, 18.9, 0]).ok or not _coop._shared(farm, [guest]):
-			return "No shared reading."
+		var first: Dictionary = _net._ask(guest, &"umbra_staff", [-18.9, 18.9, 0])
+		if not first.ok or not _coop._shared(farm, [guest]):
+			return "No shared reading: %s." % first
 		var other: Node = _coop._join()
 		if other == null or other.commands.state.umbra_state != farm.umbra_state:
 			return "No reading on late join."

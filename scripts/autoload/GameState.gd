@@ -902,13 +902,13 @@ var umbra_state: Dictionary = UmbraCase.clean()
 var umbra_stage: String:
 	get:
 		return umbra_state["stage"]
-## Slice 567: "set" while the flag of The Shadow's Edge stands.
 var umbra_side: String:
 	get:
 		if umbra_stage in ["sided", "dark"] or umbra_state.angles.size() == UmbraWidest.READS:
 			return "measured"
 		return "near" if umbra_state.near_side else ""
 
+## Slice 567: "set" while the flag of The Shadow's Edge stands.
 var umbra_flag: String:
 	get:
 		return "set" if int(umbra_state["flag_pass"]) > 0 else ""
