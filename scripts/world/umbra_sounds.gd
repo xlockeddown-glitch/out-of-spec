@@ -18,7 +18,8 @@ const HEARD: Dictionary[StringName, String] = {
 	&"canvas": "society/board", &"poncho": "line_test/clocks",
 	&"now_0": "line_test/marks", &"now_1": "line_test/marks", &"now_2": "line_test/marks", &"now_3": "line_test/marks",
 	&"tick": "meter_pages/writing_now", &"scratch": "meter_pages/writing_now",
-	&"breath": "dark/lines", &"hold": "dark/lines", &"lamp": "dark/lines", &"clap": "society/clap",
+	&"breath": "dark/lines/8/Hester", &"hold": "dark/lines/8/Hester",
+	&"lamp": "dark/lines/16/Desmond", &"clap": "dark/lines/29/Hester",
 }
 
 ## Each loop's loudness to reach, 0 to 1.

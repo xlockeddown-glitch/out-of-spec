@@ -126,8 +126,10 @@ func test_every_line_is_used() -> String:
 	if not unused.is_empty():
 		return "Unused: " + ", ".join(unused)
 	# A name only files that never read the section use, and an ending no code builds, are still unused lines.
-	_walk({"dark": {"signal": "x"}, "meter_pages": {"mark_unused": "x"}}, "", files, unused)
-	return "" if unused == PackedStringArray(["dark/signal", "meter_pages/mark_unused"]) else "Missed a dead line, found only: %s" % ", ".join(unused)
+	# So is a name another section shares, and a second telling of a line Desmond never says.
+	_walk({"dark": {"signal": "x", "marks": "x", "knew": {"999": "x", "8": "x"}}, "meter_pages": {"mark_unused": "x"}}, "", files, unused)
+	var dead := PackedStringArray(["dark/signal", "dark/marks", "dark/knew/999", "dark/knew/8", "meter_pages/mark_unused"])
+	return "" if unused == dead else "Missed a dead line, found only: %s" % ", ".join(unused)
 
 
 func _read(dir: String, into: PackedStringArray) -> void:
@@ -153,7 +155,26 @@ func _walk(table: Dictionary, at: String, files: PackedStringArray, unused: Pack
 
 func _is_named(path: String, files: PackedStringArray) -> bool:
 	var section: String = path.get_slice("/", 0)
-	var named := RegEx.create_from_string("[\"/]{k}\"(?!\\s*:)|_layout\\.{k}\\b".format({"k": path.get_file()}))
+	# Quoted alone, or after the end of its own path. "line_test/marks" doesn't name dark/marks.
+	var parts: PackedStringArray = path.split("/")
+	var ends := PackedStringArray()
+	for i: int in parts.size():
+		ends.append("/".join(parts.slice(i)))
+	ends.append("umbra/" + path)
+	var named := RegEx.create_from_string("[\"]({e})\"(?!\\s*:)|_layout\\.{k}\\b".format({"e": "|".join(ends), "k": path.get_file()}))
+	if section == "dark":
+		# Other pages say "marks" in files that also use UmbraDark, so only its own reader or a full path counts.
+		var asked := RegEx.create_from_string("(UmbraDark\\.|(?<![\\w.]))line\\([^)]*\"{k}\"".format({"k": path.trim_prefix("dark/")}))
+		var whole := RegEx.create_from_string("\"(umbra/)?{p}\"".format({"p": path}))
+		for text: String in files:
+			if whole.search(text) != null:
+				return true
+			var found: RegExMatch = asked.search(text)
+			while found != null:
+				if found.get_string(1) != "" or "class_name UmbraDark\n" in text.replace("\r", ""):
+					return true
+				found = asked.search(text, found.get_end())
+		return false
 	for text: String in files:
 		var reads: bool = not READERS.has(section) or (path if text.begins_with("{") else section + "/") in text  # data spells a path out
 		for reader: String in READERS.get(section, []):
@@ -169,6 +190,8 @@ func _is_built(path: String, files: PackedStringArray) -> bool:
 			continue
 		var end: String = path.trim_prefix(start)
 		var fits: bool = end in ENDS[start] if ENDS.has(start) else end.is_valid_int()
+		if start == "dark/knew/":
+			fits = fits and DataManager.get_value(UmbraCase.TABLE, "dark/lines/%s/Desmond" % end, null) != null
 		if start == "edge/card/":
 			fits = UmbraCardUI.STEPS.has(end)
 		for text: String in files:

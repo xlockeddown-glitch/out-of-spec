@@ -449,3 +449,45 @@ func test_the_ledge_shows_what_this_player_knows_of_the_lamp() -> String:
 				if wanted == "" or ui.speech.text != wanted:
 					return "Line %d, asked %s: '%s'." % [at, asked, ui.speech.text]
 		return "")
+
+
+func test_the_ledge_shows_the_words_at_each_sound() -> String:
+	return await _at_offer(func(room: WalkAreaScene) -> String:
+		var me: String = GameState.local_player_id
+		var trip := preload("res://tests/test_umbra_ledge.gd").new()
+		var show := room.ledge.performance
+		var sounds := show.sounds
+		var heard: Array[StringName] = []
+		NpcMoods.bond(GameState, "desmond", me, true).fired["umbra:lamp"] = 2
+		# Back before the dark, with the hush over.
+		_dark_in(trip, 5.0)
+		GameState.umbra_state.audience[me] = D.VIEWERS_OFF
+		room._process(0.01)
+		for i: int in 8:
+			sounds._process(0.1)
+		if sounds.want.get(&"hold", 0.0) != 0.0 or show.panel.speech.is_visible_in_tree():
+			return "The held note or the words came before the dark."
+		sounds.played.connect(func(sound: StringName) -> void: heard.append(sound))
+		for row: Array in [[&"breath", D.VIEWERS_OFF, -5.0], [&"lamp", D.GLOW, -5.0], [&"clap", D.BEAD, -95.0]]:
+			_dark_in(trip, row[2])
+			if row[0] != &"breath":
+				# The line before is up and silent.
+				GameState.umbra_state.audience[me] = int(row[1]) - 1
+				room._process(0.01)
+				sounds._process(0.1)
+			heard.clear()
+			GameState.umbra_state.audience[me] = row[1]
+			for i: int in 12:
+				room._process(0.1)
+				sounds._process(0.1)
+				if row[0] in heard:
+					break
+			if heard != [row[0]]:
+				return "At line %d heard %s, not %s." % [row[1], heard, row[0]]
+			if not show.panel.speech.is_visible_in_tree() or show.panel.speech.text != D.line(UmbraSounds.HEARD[row[0]].trim_prefix("dark/")):
+				return "At %s the ledge shows '%s'." % [row[0], show.panel.speech.text]
+			var held: float = sounds.want.get(&"hold", 0.0)
+			if held != (0.0 if row[0] == &"clap" else 1.0) or show.lamp.visible != (row[0] == &"lamp"):
+				return "Wrong held note or lamp at %s." % row[0]
+		room._process(0.1)
+		return "" if show.people[UmbraQuests.DESMOND]._arms[0].rotation.x == 1.25 else "Nobody claps with the clap.")
