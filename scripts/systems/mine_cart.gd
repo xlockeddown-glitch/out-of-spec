@@ -1,21 +1,20 @@
 class_name MineCart
 extends RefCounted
-## The mine cart: where it runs, how it drives, and what its model decides. The model and the
-## icon are the ATV's until the cart has its own.
+## The mine cart: where it runs, how it drives, and what its model decides.
 
 const ID := BuiltWheels.MINE_CART
 
-const MODEL := "res://assets/voxels_cute/atv.glb"
+const MODEL := "res://assets/voxels_cute/mine_cart.glb"
 const ICON: Texture2D = preload("res://assets/ui/toolbar/atv.png")
-const MODEL_SCALE: float = 0.07
-const WHEEL_RADIUS_M: float = 0.15
-const SEAT_HEIGHT_M: float = 0.385
-const GRIP_LEFT := Vector3(-0.196, 0.63, -0.28)
-const GRIP_RIGHT := Vector3(0.196, 0.63, -0.28)
+const MODEL_SCALE: float = 0.1
+const WHEEL_RADIUS_M: float = 0.125
+const SEAT_HEIGHT_M: float = 0.4
+const GRIP_LEFT := Vector3(-0.208, 0.72, -0.265)
+const GRIP_RIGHT := Vector3(0.208, 0.72, -0.265)
 ## Where the right boot rests. The left one mirrors it.
-const FOOT_REST := Vector3(0.245, 0.175, -0.07)
+const FOOT_REST := Vector3(0.171, 0.27, -0.184)
 
-## Enclose the corners of the stand-in even while turning in place.
+## Enclose the whole cart even while turning in place.
 const RADIUS_M: float = 0.65
 const PROP_LAYER: int = 1 << 24
 const SPEED_SLACK_MPS: float = 0.15
