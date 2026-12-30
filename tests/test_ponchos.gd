@@ -264,6 +264,10 @@ func _rides(model: WalkerModel, who: String) -> String:
 		_mount(model, who, kind)
 		if not _worn(model, true):
 			return "The cloth is not over the lap on the " + kind
+		# The mine cart has a tub around the driver, and the hem must stop above its rim.
+		var short: bool = is_equal_approx(model._poncho_parts[0].scale.y, WalkerModel.CART_HEM)
+		if short != (kind == FirstWheels.MINE_CART):
+			return "The front has the wrong length on the " + kind
 		_mount(model, who, "")
 		if not _worn(model, false) or model._poncho_parts[0].get_blend_shape_value(0) != 0.0:
 			return "The driving drape stayed after the " + kind

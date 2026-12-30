@@ -37,6 +37,8 @@ const SEATED_HEM: float = 0.72
 const COLLAR_M: float = 0.9
 ## A driver's thighs lift the poncho's front, which is drawn up a little to clear the dashboard.
 const SAT_ON_HEM: float = 0.93
+## The mine cart's tub closes around the driver, so the front ends above its rim.
+const CART_HEM: float = 0.62
 ## The big round boots would sink into a seat by this much.
 const SEATED_BOOT_LIFT_M: float = 0.07
 const SEATED_LEG_RAD: float = PI / 2.0
@@ -1041,7 +1043,9 @@ func _place_poncho() -> void:
 		# The lap cut is for the passenger's level thighs. On a driver it sinks into the belly.
 		front.visible = not _seated
 		_poncho_parts[1].visible = _seated
-		var kept: float = SAT_ON_HEM if _mounted and _ride_kind in WalkerMotion.SAT_ON else 1.0
+		var kept: float = 1.0
+		if _mounted and _ride_kind in WalkerMotion.SAT_ON:
+			kept = CART_HEM if _ride_kind == FirstWheels.MINE_CART else SAT_ON_HEM
 		front.scale.y = kept
 		# The front hangs at the body's joint, so its collar is measured from there.
 		var at: Vector3 = OperatorArt.at("poncho_front")
