@@ -1,0 +1,196 @@
+class_name CaveJobs
+extends RefCounted
+## Registry of small jobs placed inside walk areas.
+## Adding a new cave job needs its world scripts, one entry here, its screen hook, and tests.
+
+const CaveCoresScript: GDScript = preload("res://scripts/world/cave_cores.gd")
+const CaveCoresViewScript: GDScript = preload("res://scripts/world/cave_cores_view.gd")
+
+static var _entries: Dictionary = {}
+
+
+static func entries() -> Dictionary:
+	if _entries.is_empty():
+		_entries = {
+			CaveCoresScript.ID: {
+				"id": CaveCoresScript.ID,
+				"script": CaveCoresScript,
+				"view": CaveCoresViewScript,
+				"area": CaveCoresScript.AREA,
+				"book": "cave_cores",
+				"signal": &"cave_cores_changed",
+				"turns": "_cave_core_turns",
+				"answers": "_cave_core_answers",
+				"start": &"cave_core_start",
+				"finish": &"cave_core_finish",
+				"cancel": &"cave_core_cancel",
+				"pose": "turn",
+				"count": CaveCoresScript.COUNT,
+			},
+		}
+	return _entries
+
+
+static func job(id: String) -> Dictionary:
+	return entries().get(id, {})
+
+
+static func books() -> Array[String]:
+	var out: Array[String] = []
+	for entry: Dictionary in entries().values():
+		out.append(entry.book)
+	return out
+
+
+static func has_book(field: String) -> bool:
+	for entry: Dictionary in entries().values():
+		if entry.book == field:
+			return true
+	return false
+
+
+static func is_action(action: StringName, kind: String = "") -> bool:
+	for entry: Dictionary in entries().values():
+		if kind != "":
+			if entry[kind] == action:
+				return true
+		elif action in [entry.start, entry.finish, entry.cancel]:
+			return true
+	return false
+
+
+static func replay_answer(farm: Node, player_id: String, action: StringName, arguments: Array) -> Variant:
+	for entry: Dictionary in entries().values():
+		if action == entry.finish:
+			var answers: Dictionary = farm.get(entry.answers)
+			if answers.get(player_id, {}).get("ticket") == arguments[0]:
+				return entry.script.finish(farm, player_id, arguments[0], arguments[1])
+	return null
+
+
+static func start(farm: Node, id: String, who: String, slot: int, day: int, mode: int, page: int = 0) -> Dictionary:
+	return job(id).script.start(farm, who, slot, day, mode, page)
+
+
+static func cancel(farm: Node, id: String, who: String, ticket: int) -> String:
+	return job(id).script.cancel(farm, who, ticket)
+
+
+static func finish(farm: Node, id: String, who: String, ticket: int, picks: int) -> Dictionary:
+	return job(id).script.finish(farm, who, ticket, picks)
+
+
+static func holding_turn(farm: Node, who: String) -> bool:
+	for entry: Dictionary in entries().values():
+		if who in (farm.get(entry.turns) as Dictionary):
+			return true
+	return false
+
+
+static func cancel_turn(farm: Node, who: String) -> void:
+	for entry: Dictionary in entries().values():
+		var turns: Dictionary = farm.get(entry.turns)
+		if who in turns:
+			entry.script.cancel(farm, who, turns[who].ticket)
+
+
+static func left_area(farm: Node, who: String) -> void:
+	cancel_turn(farm, who)
+
+
+static func prune(farm: Node) -> void:
+	for entry: Dictionary in entries().values():
+		entry.script.prune(farm)
+
+
+static func reset(farm: Node) -> void:
+	for entry: Dictionary in entries().values():
+		entry.script.reset(farm)
+
+
+static func clear_turns(farm: Node) -> void:
+	for entry: Dictionary in entries().values():
+		(farm.get(entry.turns) as Dictionary).clear()
+		(farm.get(entry.answers) as Dictionary).clear()
+
+
+static func clear_visits(farm: Node, keep: String = "") -> void:
+	for entry: Dictionary in entries().values():
+		for field: String in [entry.turns, entry.answers]:
+			var held: Dictionary = farm.get(field)
+			for who: String in held.keys():
+				if who != keep:
+					held.erase(who)
+
+
+static func forget_answers(farm: Node, who: String) -> void:
+	for entry: Dictionary in entries().values():
+		(farm.get(entry.answers) as Dictionary).erase(who)
+
+
+static func forget_guest(farm: Node, who: String) -> void:
+	for entry: Dictionary in entries().values():
+		(farm.get(entry.turns) as Dictionary).erase(who)
+		(farm.get(entry.answers) as Dictionary).erase(who)
+		var book: Dictionary = farm.get(entry.book)
+		if book.get("done", {}).erase(who):
+			farm.emit_signal(entry.signal)
+
+
+static func prune_saved(out: Dictionary, day: int) -> void:
+	for entry: Dictionary in entries().values():
+		if out.has(entry.book):
+			out[entry.book] = KnockStones.today(out[entry.book], day)
+
+
+static func clean_book(field: String, value: Variant, players: Array, day: int) -> Dictionary:
+	for entry: Dictionary in entries().values():
+		if entry.book == field:
+			return KnockStones.today(value, day).duplicate(true) if KnockStones.valid(value, players, entry.count) else {}
+	return {}
+
+
+static func emit_all(farm: Node) -> void:
+	for entry: Dictionary in entries().values():
+		farm.emit_signal(entry.signal)
+
+
+static func tell_joiner(walkers: Node, player: String) -> void:
+	for entry: Dictionary in entries().values():
+		entry.script.tell_joiner(walkers, player)
+
+
+static func valid_pick(message: Array) -> bool:
+	var entry := job(message[3])
+	if entry.is_empty() or message[2] != entry.area:
+		return false
+	return message[4] in ["", entry.pose] and message[5] != MinigameSettings.Mode.OFF
+
+
+static func show_pose(walkers: Node, who: String, room: String, id: String, phase: String, mode: int) -> bool:
+	var entry := job(id)
+	if entry.is_empty() or room != entry.area:
+		return false
+	if phase == entry.pose:
+		walkers.cave_job_poses[who] = {"area": room, "id": id, "phase": phase, "mode": mode}
+	else:
+		walkers.cave_job_poses.erase(who)
+	return true
+
+
+static func build_views(scene: Node3D) -> Array[Node3D]:
+	var built: Array[Node3D] = []
+	for entry: Dictionary in entries().values():
+		if scene.area.id == entry.area:
+			var view: Node3D = entry.view.new()
+			scene.add_child(view)
+			built.append(view)
+	return built
+
+
+static func prompt_target(views: Array[Node3D]) -> Dictionary:
+	for view: Node3D in views:
+		var hit: Dictionary = view.target()
+		if not hit.is_empty():
+			return hit
+	return {}

@@ -53,7 +53,7 @@ signal pinged(player_id: String, entry: Array)
 signal ping_told(player_id: String, told: Array)
 
 ## Raise it whenever two versions could disagree about the farm or the messages.
-const PROTOCOL: int = 236
+const PROTOCOL: int = 237
 const DEFAULT_PORT: int = 24711
 const MAX_PLAYERS: int = 4
 
@@ -1055,6 +1055,8 @@ func _guest_read(packet: PackedByteArray) -> bool:
 		elif message[3] == DripMarbles.ID and message[2] in DripMarbles.AREAS:
 			if message[4] not in ["", "roll"] or message[5] == MinigameSettings.Mode.OFF:
 				return false
+		elif CaveJobs.valid_pick(message):
+			pass
 		elif not HandMining.NODES.has(message[2]) or (message[4] not in ["", "hit", "split"] and message[4] not in MiningBar.STYLES) \
 				or WalkArea.get_area(message[2]).node_in(message[3]).is_empty():
 			return false

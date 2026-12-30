@@ -164,6 +164,7 @@ var _hint_dirty: bool = true
 const CaveMeeting: GDScript = preload("res://scripts/world/cave_meeting_view.gd")
 var cave_meeting: CaveMeeting
 var marbles: DripMarblesView
+var cave_jobs: Array[Node3D] = []
 ## Day index deposits were last refreshed for. Set before the first refresh so the
 ## first guest_time_shown (guests never get day_started) does not refresh twice.
 var _deposit_day: int = -1
@@ -271,6 +272,7 @@ func _ready() -> void:
 	if area.id in DripMarbles.AREAS:
 		marbles = DripMarblesView.new()
 		add_child(marbles)
+	cave_jobs = CaveJobs.build_views(self)
 	var greens: int = _green_nodes().size()
 	if not cache_nodes.is_empty() or _cupboard != null or greens > 0:
 		_glints = PickupGlint.new(cache_nodes.size() + 1 + greens, _show_pickups)
@@ -365,6 +367,8 @@ func _on_deposit_day(day: int) -> void:
 		cave_meeting.layout()
 	if marbles != null:
 		marbles.layout()
+	for view: Node3D in cave_jobs:
+		view.layout()
 	_deposit_day = day
 	_refresh_deposits()
 
@@ -380,6 +384,8 @@ func _on_walk_areas_changed(changed_id: String) -> void:
 		refresh()
 		if marbles != null:
 			marbles.layout()
+		for view: Node3D in cave_jobs:
+			view.layout()
 
 
 func _refresh_deposits() -> void:
@@ -833,7 +839,13 @@ func nearest_target() -> Dictionary:
 		if nearby_pool == "" and meeting.is_empty() and echo_near() and not RoverController.input_blocked and not PlaytestNotes.is_typing():
 			return {"call": _shout, "hint": "[%s] Shout into the hole" % Controls.prompt(&"interact")}
 		if nearby_pool == "" and meeting.is_empty() and marbles != null:
-			return marbles.target()
+			var marble_target := marbles.target()
+			if not marble_target.is_empty():
+				return marble_target
+		if nearby_pool == "" and meeting.is_empty() and not cave_jobs.is_empty():
+			var cave_job := CaveJobs.prompt_target(cave_jobs)
+			if not cave_job.is_empty():
+				return cave_job
 		if nearby_pool == "" or not meeting.is_empty():
 			return meeting
 		best = nearby_pool
@@ -1588,6 +1600,8 @@ func _show_friend(player_id: String, pose: Array, delta: float) -> void:
 		friends[player_id] = made
 		if marbles != null:
 			marbles.show_friend(player_id)
+		for view: Node3D in cave_jobs:
+			view.show_friend(player_id)
 		share = 1.0
 		made.dress_suit(player_id)
 		made.set_name_tag(Cosmetics.name_tag_text(GameState, player_id))
