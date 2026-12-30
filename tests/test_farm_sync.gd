@@ -104,6 +104,7 @@ func _worn() -> GameStateScript:
 	gs.umbra_state = UmbraCase.with_press(UmbraCase.clean(), 7, 1, false, 2.0, "guest_2")
 	gs.umbra_state.stage = "blinked"
 	gs.umbra_state.line_seconds = 21.25
+	gs.umbra_state.merge({"bar_passes": [7], "bars": [14.5, 21.0], "flag": 0.5, "flag_pass": 3, "flag_at": 4.5}, true)
 	return gs
 
 
@@ -202,6 +203,7 @@ func test_guest_sees_knock_stones_once_per_change() -> String:
 		host.egg_runs = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 2] } }
 		host.mug_trays = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [1, 2] } }
 		host.marble_days = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [1, 3] } }
+		host.cave_cores = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 1] } }
 		host.knock_stones = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 3] } }
 		bytes = FarmSync.capture(host)
 		for i: int in 2:
@@ -242,6 +244,8 @@ func test_guest_sees_knock_stones_once_per_change() -> String:
 				return "Guest needs both returns and one signal after update %d." % (i + 1)
 			if guest.marble_days != host.marble_days or counts.get("marble_days_changed", 0) != 1:
 				return "Expected both bowls and one signal."
+			if guest.cave_cores != host.cave_cores or counts.get("cave_cores_changed", 0) != 1:
+				return "Expected both cave cores and one signal."
 			if guest.knock_stones != host.knock_stones or counts.get("knock_stones_changed", 0) != 1:
 				return "Guest needs both opened stones and one signal after update %d." % (i + 1)
 		return "")
@@ -270,15 +274,16 @@ func test_guest_has_the_hosts_farm_after_join_and_update() -> String:
 		if problem == "" and not guest.river_secret.is_empty():
 			problem = "The guest must never get the river secret (after joining)."
 		FarmCommands.guest = false
-		if guest.umbra_state.now_owner[1] != "guest_2" or not is_equal_approx(guest.umbra_state.line_seconds, 21.25):
-			problem += "Lost a stopwatch owner or camp time on join."
+		if guest.umbra_state.now_owner[1] != "guest_2" or not is_equal_approx(guest.umbra_state.line_seconds, 21.25) or guest.umbra_state.bars != [14.5, 21.0] or guest.umbra_state.flag_at != 4.5:
+			problem += "Lost a stopwatch owner, a measured bar or camp time on join."
 		host.umbra_state.now_owner[1] = ""
 		host.umbra_state.line_seconds = 22.5
+		host.umbra_state.merge({"bar_passes": [9], "bars": [18.0, 20.25]}, true)
 		_play(host, 7, 5)
 		bytes = FarmSync.capture(host)
 		FarmCommands.guest = true
 		problem += FarmSync.update(bytes, guest)
-		if guest.umbra_state.now_owner[1] != "" or not is_equal_approx(guest.umbra_state.line_seconds, 22.5):
+		if guest.umbra_state.now_owner[1] != "" or not is_equal_approx(guest.umbra_state.line_seconds, 22.5) or guest.umbra_state.bar_passes != [9]:
 			problem += "Lost the change to the stopwatch owner or camp time."
 		problem += _differs(host.farm_to_dict(), guest.farm_to_dict(), "after an update", true)
 		if problem == "" and host.river_secret.is_empty():

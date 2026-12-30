@@ -2379,6 +2379,19 @@
       "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 80, "phone": "I’ve timed the disappointment. A personal best." }
     },
     {
+      "id": "the_shadows_edge", "kind": "story", "giver": "hester", "title": "The Shadow’s Edge", "scope": "farm",
+      "gates": { "lab_level": 30, "quest_done": "stand_in_a_line" },
+      "offer": { "when": "always" },
+      "offer_line": "A bullseye. If it won't cover the Sun, it can at least sit in the *middle*.",
+      "steps": [
+        { "id": "flag", "text": "Time two pass numbers at North and South Stone. Set the flag on Hester's Shadow Card.",
+          "check": "state_is", "state": "umbra_flag", "is": ["set"] },
+        { "id": "ring", "text": "Take the Society's rover to the flag. Be there when the pass with the flag's number comes.",
+          "check": "state_is", "state": "umbra_stage", "is": ["centered", "sided", "dark"] }
+      ],
+      "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 90, "phone": "It sat in the middle. We’re having the cards framed." }
+    },
+    {
       "id": "going_up", "kind": "story", "giver": "orin", "title": "Going Up", "scope": "farm",
       "gates": { "lab_level": 12 },
       "offer": { "when": "always" },
