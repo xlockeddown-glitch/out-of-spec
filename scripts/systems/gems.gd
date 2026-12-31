@@ -137,13 +137,28 @@ static func known_place(place: String) -> bool:
 	return false
 
 
+## Where a named stone is most often found. A rough stone says nothing, and a wrong name says that name's line.
+static func home_line(row: Dictionary) -> String:
+	if not row.has("named"):
+		return ""
+	return str(_data.gems.get(str(row.named), {}).get("home", ""))
+
+
+## A place listed in place_chance_pct uses that chance. The farm pocket uses pocket_chance_pct. Every other place uses seam_chance_pct.
+static func _chance(place: String) -> int:
+	var listed: Variant = _data.get("place_chance_pct", {}).get(place)
+	if listed is float or listed is int:
+		return int(listed)
+	return int(_data.pocket_chance_pct if place == POCKET_PLACE else _data.seam_chance_pct)
+
+
 ## The stone this spot holds on `day`, or {}. The same question always has the same answer.
 static func roll(world_seed: int, place: String, spot: String, day: int) -> Dictionary:
 	var total: int = 0
 	for gem: Dictionary in _data.gems.values():
 		total += int(gem.places.get(place, 0))
 	var base: int = ZoneDepth.stream(world_seed, "gem/%s/%s" % [place, spot], 0, day)
-	var chance: int = int(_data.pocket_chance_pct if place == POCKET_PLACE else _data.seam_chance_pct)
+	var chance: int = _chance(place)
 	if total <= 0 or ZoneDepth.draw(base, 0, 100) >= chance:
 		return {}
 	var pick: int = ZoneDepth.draw(base, 1, total)

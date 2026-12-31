@@ -34,6 +34,7 @@ var _card_color: Color = NotebookPaper.PAPER.lightened(0.68)
 var _panel := PanelContainer.new()
 var _list := VBoxContainer.new()
 var _chart := VBoxContainer.new()
+var _title: Label
 var _message: Label
 var _calibrated: Label
 var _tabs: Array[Button] = []
@@ -122,6 +123,15 @@ func _dress_stone(button: Button, _row_now: Dictionary, selected: bool) -> void:
 	button.set_pressed_no_signal(selected)
 
 
+## The card for one stone. `tail` is extra words on the weight line, such as a cut. The home line is only there once the stone has a name.
+func _stone_words(row: Dictionary, tail: String = "") -> String:
+	var line := "%s\n%s%s" % [Gems.label(row), Gems.carats(row), tail]
+	var home := Gems.home_line(row)
+	if home != "":
+		line += "\n" + home
+	return line
+
+
 # --- The sheet --------------------------------------------------------------------
 
 ## Called from a screen's _ready(). `tabs` holds a key and the words for each page.
@@ -147,10 +157,10 @@ func _build(group: StringName, title_words: String, tabs: Array[Array], list_wid
 	header.add_theme_constant_override(&"separation", 14)
 	column.add_child(header)
 	Art.header_badge(header)
-	var title := _text(header, title_words, NotebookPaper.CLOTH_DARK, 42)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	title.draw.connect(Art.flourish.bind(title))
+	_title = _text(header, title_words, NotebookPaper.CLOTH_DARK, 42)
+	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_title.draw.connect(Art.flourish.bind(_title))
 	for i: int in tabs.size():
 		var tab := _button(header, tabs[i][0], tabs[i][1], _turn.bind(i == 1))
 		tab.toggle_mode = true
@@ -330,7 +340,7 @@ func _list_stones() -> void:
 		if _seen != before:
 			_reset()
 	for i: int in rows.size():
-		var button := _button(_list, "stone:%d" % i, "%s\n%s" % [Gems.label(rows[i]), Gems.carats(rows[i])], _pick.bind(i))
+		var button := _button(_list, "stone:%d" % i, _stone_words(rows[i]), _pick.bind(i))
 		button.icon = Gems.picture_of(rows[i])
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
