@@ -16,7 +16,7 @@
 	"weighed_bonus_pct": 15,
 	"clean_bonus_pct": 5,
 	"cut_low": 1.8,
-	"cut_high": 3.4,
+	"cut_high": 3.0,
 	"carat_balance": {
 		"_note": "brass_tenths are the brass weights, in tenths of a carat. The rider, loss_off and the check weights are in thousandths. loss_off is how far the rider may be from level, and what the chart allows for the balance's normal uncertainty. The check puts one known weight on each pan. density_min and density_max are in hundredths and bound what a stone's card may hold.",
 		"brass_tenths": [50, 20, 20, 10, 5, 2, 2, 1],
