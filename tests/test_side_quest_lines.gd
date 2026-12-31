@@ -19,6 +19,7 @@ const ALSO: Dictionary[String, String] = {
 	"pims_big_tunnel": "main_farm olympus_hub ui/pim_map_ui",
 	"a_hands_width": "polar_hub",
 	"thousand_year_glow": "moon_hub frostline_lamps",
+	"how_thick_is_the_ice": "main_farm ui/breakfast_ui moon_hub ice_map",
 }
 
 ## Pattern, function that builds it, and only the values it can take.
@@ -49,6 +50,7 @@ const BUILT: Dictionary[String, Array] = {
 	"a_hands_width": [["tied_%s", "card", ["knot", "pompom", "pocket"]],
 		["%s", "card", ["knot", "pompom", "pocket"]]],
 	"thousand_year_glow": [["end_%s", "ending", ["years", "half", "boots"]]],
+	"how_thick_is_the_ice": [["end_%s", "ending", ["ice", "fish", "robot"]]],
 }
 
 

@@ -815,7 +815,7 @@
       "second": "At the flag the echo takes {second} ms.",
       "tap": "Tap",
       "echo": "Echo",
-      "speed": "At the hole the rock is {hole} m down. The echo takes {first} ms ({seconds} s). How fast does sound travel in this ice?",
+      "speed": "At the {hole} m hole the echo takes {first} ms ({seconds} s). How fast is sound in this ice?",
       "one_way": "You counted the {hole} m down to the rock. The sound also came back up to the pickup.",
       "divide": "The sound travels {both} m in all. Divide that distance by the time in seconds.",
       "rate": "Sound travels at {speed} m/s in this ice.",
@@ -856,6 +856,6 @@
   },
   "ice_echo": {
     "hole_m": 3.8, "hole_ms": 2.0, "flag_ms": 10.0, "speed_slip": 50, "thick_slip": 0.3,
-    "flag_m": [8, 16], "reach_m": 2.0
+    "flag_m": [11, 14.6], "reach_m": 2.0
   }
 }

@@ -19,7 +19,7 @@ static func flag() -> Vector3:
 	return Vector3(at[0], 0, at[1])
 
 static func speed() -> float:
-	return 2 * tune().hole_m / (tune().hole_ms / 1000.0)
+	return 2 * tune().hole_m * 1000.0 / tune().hole_ms
 
 static func thickness() -> float:
 	return speed() * tune().flag_ms / 2000.0

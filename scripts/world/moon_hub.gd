@@ -14,6 +14,7 @@ const SIGN_ICE: String = "ICE HATCH" # [PLACEHOLDER]
 var shelter_click: Clickable
 var clock_click: Clickable
 var lamp_click: Clickable
+var ice_click: Clickable
 var _hatch_timed_out: bool = false
 
 
@@ -74,6 +75,25 @@ func _dress_own_props() -> void:
 			_toast(GlowQuest.line("printed"))
 		else:
 			GlowQuest.open(self, true))
+	var map := preload("res://scripts/world/ice_map.gd").new()
+	add_child(map)
+	add_child(_label("PIM'S FLAG", map.position + Vector3.UP * 4.65))
+	var check := IceEchoQuest.line("inspect")
+	ice_click = _clickable(Clickable.new(), map.position + Vector3.UP * 1.45, Vector3(5.2, 3, 2.5), check, check, _near_ice)
+	ice_click.rotation = map.rotation
+	ice_click.clicked.connect(func() -> void:
+		if not _near_ice():
+			_toast(IceEchoQuest.line("near"))
+		elif GameState.side_state[IceEchoQuest.ID].stage == "":
+			_toast(IceEchoQuest.line("idle"))
+		else:
+			IceEchoQuest.open(self, true))
+
+
+func _near_ice() -> bool:
+	var at := IceEchoQuest.flag()
+	return walker != null and not _busy and not _leaving and not hatch_pending and not _hint_asleep \
+		and Vector2(walker.position.x - at.x, walker.position.z - at.z).length() <= IceEchoQuest.tune().reach_m
 
 
 func _near_lamps() -> bool:
@@ -87,7 +107,7 @@ func _clock_in_reach() -> bool:
 
 
 func _nearby_pick() -> Clickable:
-	for pick: Clickable in [clock_click, lamp_click]:
+	for pick: Clickable in [clock_click, lamp_click, ice_click]:
 		if pick != null and Clickable.hovered in [null, pick] and not RoverController.input_blocked \
 				and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()) and _can_prompt(pick):
 			return pick
