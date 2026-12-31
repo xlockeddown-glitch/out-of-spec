@@ -249,7 +249,11 @@ func test_colony_mine_draws_lost_gear_and_robot_parts_with_their_own_look() -> S
 				break
 			var toward: Vector3 = marker.position - TunnelRock.at(seam.cell)
 			var side := Vector2i(roundi(toward.x), roundi(toward.z))
-			if not is_equal_approx(toward.length(), TunnelRock.CELL_M * 0.5 - 0.45) \
+			# Behind a wall the camera looks over, the seam stands clear of the drawn rock.
+			var out_m: float = TunnelRock.CELL_M * 0.5 - 0.45
+			if side.x + side.y > 0:
+				out_m -= MineRock.SEAM_CLEAR_M
+			if not is_equal_approx(toward.length(), out_m) \
 					or not HandMining._rock_at(TunnelRock.grid(), seam.cell + side) \
 					or not marker.basis.z.is_equal_approx(-toward.normalized()):
 				problem = "Seam %s moved away from its wall." % seam.id
