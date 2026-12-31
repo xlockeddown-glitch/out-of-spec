@@ -343,7 +343,7 @@ func test_the_picker_shows_first_asks_twice_and_wears() -> String:
 		await picker.press_finish(FinishLook.SUIT)
 		picker._sure_at -= 500
 		await picker.press_finish(FinishLook.SUIT)
-		if GameState.credits != 10 or not picker._note.text.contains("holds 10"):
+		if GameState.credits != 10 or not picker._note.text.contains("You have 10 CR"):
 			steps.append("too poor")
 		picker.close()
 		picker.get_parent().remove_child(picker)

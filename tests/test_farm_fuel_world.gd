@@ -408,7 +408,7 @@ func test_buttons_grey_out_with_the_reason() -> String:
 	var problem: String = ""
 	var wanted: Dictionary[StringName, String] = {
 		&"order": "The balance is 0 CR.",
-		&"pour": "You have no fuel can in your hands.",
+		&"pour": "You aren't carrying a fuel can.",
 		&"tractor_10": "Park your tractor beside the pump.",
 		&"tractor_fill": "Park your tractor beside the pump.",
 		&"can_10": FarmPumpUI.TANK_EMPTY,

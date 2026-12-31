@@ -259,7 +259,7 @@ func _sheet(layer: CanvasLayer) -> String:
 	if not QuickStart.seen() or sheet == null or not sheet._close.has_focus():
 		return "No first sheet on foot."
 	var menu: String = ActionsMenuUI.CHORD_TEXT if Controls.shown_pad() else Controls.prompt(&"open_actions")
-	if sheet._lines.size() != 6 or sheet._lines[5].text != "Open %s, choose PHONE: TURN PAGES, then go to TASKS for WHAT NOW?" % menu \
+	if sheet._lines.size() != 6 or sheet._lines[5].text != "Not sure what to do next? Open %s, choose PHONE: TURN PAGES, and look for WHAT NOW? under TASKS." % menu \
 			or Text.new()._outside(sheet) != "":
 		return "The sheet did not fit or name the actions menu."
 	if not sheet._lines[2].text.contains(Controls.prompt(&"rover_dig")) or not sheet._lines[4].text.contains(EndDayPage.TITLE):

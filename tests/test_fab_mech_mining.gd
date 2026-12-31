@@ -212,7 +212,7 @@ func test_workshop_state_round_trips_and_old_saves_take_defaults() -> String:
 
 func test_mining_farm_command_requires_the_player_to_be_in_the_area() -> String:
 	var refusal: Variant = FarmCommands.execute("absent_workshop_test_player", &"walk_mine_node", [MineCrawl.ID, "stone_seam"])
-	return "" if refusal == "You are outside that area." else "Host accepted mining outside the area: %s" % str(refusal)
+	return "" if refusal == "You aren't in that area." else "Host accepted mining outside the area: %s" % str(refusal)
 
 
 func test_dome_bench_opens_and_craft_command_requires_the_dome() -> String:
@@ -417,7 +417,7 @@ func test_mining_command_checks_area_and_reach() -> String:
 		CoopWalkers.out[ME] = old_out
 	FarmCommands.state = previous_state
 	var problem := ""
-	if absent != "You are outside that area.":
+	if absent != "You aren't in that area.":
 		problem = "Absent mining returned '%s'." % str(absent)
 	elif far != "Too far.":
 		problem = "Far mining returned '%s'." % str(far)

@@ -27,7 +27,7 @@ const RELAXED: int = MinigameSettings.Mode.RELAXED
 const SHARP: int = MinigameSettings.Mode.SHARP
 const BONUS: String = "QUEST BONUS"
 const DONE: String = "QUEST DONE: To the Click."
-const BRAM_REFERENCE: String = "Every one of them right on the click."
+const BRAM_REFERENCE: String = "I checked them all, and every one is right on the click."
 ## The careful bot lets go this far under the line: about half a step's climb.
 const BOT_LEAD: float = 0.008
 ## A hand that lets go well early: outside the sweet spot at any Calibration.
@@ -729,7 +729,7 @@ func test_a_refused_service_takes_no_score() -> String:
 		var gs: Node = commands.state
 		var before: String = var_to_str(gs.farm_to_dict())
 		var refused: Variant = commands.execute(HOST, SERVICE, [100])
-		if not refused is String or not "The wheel nuts are not due" in refused or var_to_str(gs.farm_to_dict()) != before:
+		if not refused is String or not "The wheel nuts aren't due" in refused or var_to_str(gs.farm_to_dict()) != before:
 			return "A service that is not due is refused in words and changes nothing, whatever the score: %s" % [refused]
 		return "")
 

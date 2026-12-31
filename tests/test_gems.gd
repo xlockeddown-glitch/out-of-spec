@@ -628,3 +628,13 @@ func test_one_update_with_a_find_and_a_full_pouch_tells_the_full_pouch() -> Stri
 	Gems.tell(gs)
 	gs.free()
 	return "" if said == [Gems.FULL_TEXT] else "Said %s" % [said]
+
+
+func test_a_guest_the_farm_forgets_leaves_no_stones_behind() -> String:
+	var farm := _bare()
+	farm.guest_ids["old"] = "player_2"
+	farm.gem_state = {ME: {"stones": [_stone("ruby")]}, "player_2": {"stones": [_stone("opal")]}}
+	farm._forget_a_guest([ME] as Array[String])
+	var left: Array = farm.gem_state.keys()
+	farm.free()
+	return "" if left == [ME] else "The pouches left are %s, not only the host's." % [left]
