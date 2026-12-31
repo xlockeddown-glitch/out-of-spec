@@ -7,6 +7,7 @@ extends "res://scripts/basalt_tunnels.gd"
 ## GameState's (`cold_since`, read through `cold_of`). The white-out is a pure function of the seed
 ## and the shared clock: fog on, far finds hidden. A look [PLACEHOLDER]: no art yet.
 
+const Rope := preload("res://scripts/world/flag_rope.gd")
 const SIGN: String = "sign"
 ## The hatch down into the buried drill hut, on foot (PolarCrawl).
 const CRAWL: String = "crawl_hatch"
@@ -50,6 +51,7 @@ func _build_zone() -> void:
 		_depth_props.build_hatch(0, PolarDepth.ZONE)
 		_draw_sign()
 		_build_hub_decor()
+		_decor.add_child(Rope.new())
 		PolarCrawl.build_hub_hatch(_decor)
 		_rover.get_parent().add_child(CampProps.new(PolarDepth.ZONE))
 	_add_scatter()
@@ -160,7 +162,11 @@ func _polar_near() -> Dictionary:
 		return { "kind": SIGN, "id": "" }
 	if PolarCrawl.near_hub_hatch(at):
 		return { "kind": CRAWL, "id": "" }
-	return _camp_near()
+	var camp := _camp_near()
+	if camp.is_empty() and (_on_foot() or not _rover.is_flat()) and FlagRopeQuest.offered(GameState) \
+			and GameState.side_state[FlagRopeQuest.ID].stage != "" and GameState.within_reach(at, FlagRopeQuest.post()):
+		return {"kind": FlagRopeQuest.ID, "id": ""}
+	return camp
 
 
 ## The pack's warmth, told in the log when the player comes in, every COLD_STEP percent, and when
@@ -197,6 +203,8 @@ func _tell_hub() -> void:
 		CRAWL:
 			var shut_crawl: String = _crawl_problem()
 			_hud.push_log("DRILL HUT: press %s to climb down on foot (cold: it drains your suit)." % Controls.prompt(&"interact") if shut_crawl == "" else "DRILL HUT: " + shut_crawl)
+		FlagRopeQuest.ID:
+			_hud.push_log(FlagRopeQuest.line("verb"))
 		CAMP:
 			_tell_camp()
 
@@ -206,6 +214,8 @@ func _hub_verb(target: Dictionary) -> String:
 		return ""
 	if target.get("kind", "") == CRAWL:
 		return "Climb down into the drill hut" if _crawl_problem() == "" else ""
+	if target.get("kind") == FlagRopeQuest.ID:
+		return FlagRopeQuest.line("verb")
 	return super._hub_verb(target)
 
 
@@ -228,6 +238,8 @@ func _prepare_crawl() -> void:
 
 func _use_hub(target: Dictionary) -> void:
 	match target["kind"]:
+		FlagRopeQuest.ID:
+			SideCardUI.open_for(self, FlagRopeQuest.ID, FlagRopeQuest.card)
 		CRAWL:
 			_go_crawl()
 		SIGN:

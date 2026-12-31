@@ -129,6 +129,8 @@ func _button(parent: Control, key: String, action: Callable) -> Button:
 
 
 func _fit() -> void:
+	if not is_inside_tree():
+		return
 	var extent := get_viewport().get_visible_rect().size
 	_panel.size = Vector2(1080, 760 if _answers.visible else 440).min(extent - Vector2(24, 24))
 	_panel.position = (extent - _panel.size) / 2

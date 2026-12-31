@@ -246,6 +246,10 @@ func test_frostline_saved_stages() -> String:
 		return "The Frostline clock needs all five stages and three endings."
 	return ""
 
+func test_flag_rope_stages() -> String:
+	if SideCase.rules("a_hands_width").stages() != ["asked", "hung", "why", "worked", "tied"]:
+		return "Wrong flag rope stages."
+	return ""
 
 func test_no_real_quests() -> String:
 	if SideCase.rules("soup_for_a_spider") == null or SideCase.problem({"soup_for_a_spider": {"stage": "asked"}}, null) != "":

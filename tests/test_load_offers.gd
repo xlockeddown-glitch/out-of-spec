@@ -396,6 +396,11 @@ static func _before_wrong_stone(farm: Node) -> void:
 static func _before_pim_map(farm: Node) -> void:
 	_before_tune(farm)
 	farm.zones_unlocked.append(OlympusDepth.ZONE)
+static func _before_rope(farm: Node) -> void:
+	_before_tune(farm)
+	_done(farm, TuneQuest.ID)
+	farm.side_state[TuneQuest.ID].merge({"stage": "played", "found": 15}, true)
+	farm.zones_unlocked.append(PolarDepth.ZONE)
 
 
 func _cases() -> Array:
@@ -467,6 +472,7 @@ func _cases() -> Array:
 		["the_wrong_green_stone", _before_wrong_stone, "chet_stage"],
 		["pims_big_tunnel", _before_pim_map, "somewhere_stage", "done"],
 		["the_frostline_clock", _before_frostline, "bridge_stage", "relieved"],
+		["a_hands_width", _before_rope, "somewhere_stage", "done"],
 	]
 
 
