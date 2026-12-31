@@ -11,21 +11,8 @@ func _ready() -> void:
 	name = "NanaRover"
 	var car := QuillShip._piece(self, "Parked", PARK, QuillShip.FACE_VIEW_DEG)
 	CuteLook.add_blob_shadow(car, Vector2(1.12, 0.75))
-	QuillShip._block(car, Vector3(1.9, 0.4, 1.0), Vector3(0, 0.57, 0), NanaWorld.WOOL_GOLD)
-	QuillShip._block(car, Vector3(1.98, 0.12, 1.04), Vector3(0, 0.68, 0), QuillShip.PAPER)
-	QuillShip._block(car, Vector3(0.6, 0.3, 0.92), Vector3(-0.6, 0.88, 0), NanaWorld.WOOL_GOLD)
-	QuillShip._block(car, Vector3(0.22, 0.75, 0.85), Vector3(0.69, 1.04, 0), NanaWorld.WOOL, Vector3(0, 0, -12))
-	for z: float in [-0.55, 0.55]:
-		QuillShip._round(car, 0.11, 0.14, Vector3(-0.86, 0.86, z * 0.62), QuillShip.PAPER, Vector3(0, 0, 90))
-		for x: float in [-0.59, 0.59]:
-			var at := Vector3(x, 0.38, z)
-			QuillShip._round(car, 0.38, 0.32, at, QuillShip.DARK, FRONT)
-			QuillShip._round(car, 0.23, 0.35, at, QuillShip.STEEL, FRONT)
-			QuillShip._round(car, 0.13, 0.38, at, QuillShip.BRASS, FRONT)
-	for i: int in 3:
-		var ball := TunnelLook.sphere(0.18)
-		car.add_child(TunnelLook.part(ball, Vector3(0.34, 0.93, (i - 1) * 0.27), TunnelLook.flat_mat(NanaWorld.WOOL_GREEN)))
-	_chalk = QuillShip._block(car, Vector3(0.05, 0.14, 0.02), Vector3(0.59, 0.08, -0.72), Color.WHITE)
+	RoundKit.node(car, "Body", "nana_rover", _draw_car)
+	_chalk = QuillShip._block(car, Vector3(0.05, 0.12, 0.02), Vector3(0.59, 0.16, -0.712), Color.WHITE)
 	var face := Vector3(-0.48, 1.34, -0.42)
 	QuillShip._round(car, 0.31, 0.13, face, QuillShip.COAT, FRONT)
 	QuillShip._round(car, 0.26, 0.15, face, QuillShip.PAPER, FRONT)
@@ -51,6 +38,24 @@ func _ready() -> void:
 	GameState.side_changed.connect(_refresh)
 	GameState.farm_loaded.connect(_refresh)
 	_refresh()
+
+## A rounded tub with a woolly seat and fat tires, soft like the ship beside it.
+static func _draw_car(k: RoundKit) -> void:
+	k.box(Vector3(1.9, 0.42, 1.0), NanaWorld.WOOL_GOLD, Vector3(0, 0.58, 0), Vector3.ZERO, 0.24, 0.1)
+	k.box(Vector3(1.97, 0.1, 1.07), QuillShip.PAPER, Vector3(0, 0.71, 0), Vector3.ZERO, 0.26, 0.04)
+	k.box(Vector3(0.62, 0.4, 0.92), NanaWorld.WOOL_GOLD, Vector3(-0.6, 0.86, 0), Vector3.ZERO, 0.2, 0.14)
+	k.box(Vector3(0.52, 0.22, 0.84), NanaWorld.WOOL, Vector3(0.48, 0.84, 0), Vector3.ZERO, 0.16, 0.09)
+	k.box(Vector3(0.26, 0.72, 0.84), NanaWorld.WOOL, Vector3(0.74, 1.1, 0), Vector3(0, 0, -12), 0.12, 0.1)
+	for i: int in 3:
+		k.ball(Vector3.ONE * 0.36, NanaWorld.WOOL_GREEN, Vector3(0.38, 1.06, (i - 1) * 0.27))
+	for z: float in [-0.55, 0.55]:
+		k.ball(Vector3(0.14, 0.24, 0.24), QuillShip.PAPER, Vector3(-0.91, 0.86, z * 0.55))
+		for x: float in [-0.59, 0.59]:
+			var at := Vector3(x, 0.38, z)
+			k.can(0.38, 0.38, 0.32, QuillShip.DARK, at - Vector3(0, 0, 0.16), FRONT, 24, 0.09)
+			k.can(0.22, 0.22, 0.35, QuillShip.STEEL, at - Vector3(0, 0, 0.175), FRONT, 18, 0.03)
+			k.can(0.12, 0.12, 0.39, QuillShip.BRASS, at - Vector3(0, 0, 0.195), FRONT, 14, 0.03)
+
 
 func _refresh() -> void:
 	var row: Dictionary = GameState.side_state[SpeedingQuest.ID]
