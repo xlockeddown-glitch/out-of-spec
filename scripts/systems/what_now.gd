@@ -307,6 +307,8 @@ static func _farm(farm: Node, who: String, wanted: Array[String]) -> Dictionary:
 			if farm.is_crop_ready(cell):
 				rows.append(_idea("Farm", "crop", "Harvest the plot", farm.crop_name(farm.plantings[cell].crop_id) + " is ripe.", "farm"))
 				break
+		if rows.is_empty() and not farm.harvest_bin.is_empty():
+			rows.append(_idea("Farm", "sell", "Sell your crops to Lin", "Drive the rover into Bram's bay.", "bram_bay"))
 		if _fuel_low(farm, rover) and farm.fuel_can_at(who, rover).get("action") == &"pour_fuel":
 			rows.append(_idea("Farm", "fuel", "Pour in a fuel can", "Your tank is low.", "tractor"))
 	for group: String in farm.animal_group_ids():
@@ -323,7 +325,7 @@ static func _farm(farm: Node, who: String, wanted: Array[String]) -> Dictionary:
 	for only: String in tools:
 		var tool: String = _bench(farm, who, true, only)
 		if tool != "" and not _has(rows, "cal/" + tool):
-			rows.append(_idea("Farm", "cal/" + tool, "Check " + farm.instrument_name(tool), "Past its due date.", "cal_lab"))
+			rows.append(_idea("Farm", "cal/" + tool, "Check %s at the dome bench" % farm.instrument_name(tool), "Its check is overdue, so its readings may be wrong.", "cal_lab"))
 	# Last: whether the plant's tank holds any is for its own screen to say.
 	if (rows.is_empty() or "water" in wanted) and farm.cistern_liters <= 0 and not farm.plantings.is_empty() \
 			and WaterPlant.legal(farm).plant_deliver_farm and farm._tank_refused != tank_mark(farm):

@@ -300,6 +300,9 @@ var _idea_buttons: Array[Button] = []
 var _idea_hint: Label
 var _ideas: Array[Dictionary] = []
 var _choice: Dictionary = {}
+## The first days' idea as it was last shown, so it also goes when those days are over.
+var _led: Dictionary = {}
+var _led_line: String = ""
 var _has_pin: bool = false
 var _idea_day: int = -1
 var _idea_wait: float = 0.0
@@ -646,6 +649,8 @@ func _refresh_strip() -> void:
 	if not _jobs_active.is_empty():
 		job = PlayerText.glue(("%d jobs: " % _jobs_active.size() if _jobs_active.size() > 1 else "") + _jobs_active[0])
 	var pinned: String = _pinned_label.text if _pinned_label != null and _pinned_label.visible else ""
+	# The first days' idea keeps its own small line on the watch, as every idea does.
+	if pinned == _led_line: pinned = ""
 	# One line for the goal: the pinned step, or else the job under way. The second line takes turns.
 	var next: String = pinned if pinned != "" else job
 	# The Long Recal's own short line, whole, and only while it is the quest that leads the way.
@@ -664,7 +669,7 @@ func _refresh_strip() -> void:
 	# The arrow and watch follow one order: QuestGuide.active_target.
 	var lead: String = ""
 	if GameSettings.phone_card("step"):
-		var active: Dictionary = QuestGuide.active_target(GameState, GameState.local_player_id, _choice)
+		var active: Dictionary = _active_target()
 		match str(active.get("source", "")):
 			"errand":
 				lead = QuestGuide.errand_words()
@@ -768,7 +773,7 @@ func _focus_row(scroll: ScrollContainer, row: Control) -> void:
 
 
 func _process(delta: float) -> void:
-	if put_away or _tasks_page.is_visible_in_tree() or not _choice.is_empty():
+	if put_away or _early_days() or not _led.is_empty() or _tasks_page.is_visible_in_tree() or not _choice.is_empty():
 		_idea_wait -= delta
 		if _idea_wait <= 0.0:
 			_refresh_ideas()
@@ -1117,10 +1122,26 @@ func _map_lead_line(place_id: String) -> String:
 	return label
 
 
+func _early_days() -> bool:
+	return GameClock.get_day_index() <= int(DataManager.get_number(QuestGuide.TABLE, "early_days", 0.0))
+
+
+## On a farm's first days the top WHAT NOW? idea stands in when nothing else leads, so the
+## phone always names a next thing to do. {} later on, and with "Show the way" off.
+func early_idea() -> Dictionary:
+	if not _early_days() or not GameSettings.show_the_way() or _ideas.is_empty() or _ideas[0].kind == "Rest":
+		return {}
+	return _ideas[0]
+
+
+func _active_target() -> Dictionary:
+	return QuestGuide.active_target(GameState, GameState.local_player_id, _choice, early_idea())
+
+
 func _find_step() -> void:
 	if _pinned_label == null:
 		return
-	var active: Dictionary = QuestGuide.active_target(GameState, GameState.local_player_id, _choice)
+	var active: Dictionary = _active_target()
 	var line: String = ""
 	var map_id: String = QuestGuide.map_target()
 	if GameSettings.phone_card("step"):
@@ -1133,6 +1154,9 @@ func _find_step() -> void:
 				line = "MAP: " + _map_lead_line(map_id)
 			"idea":
 				line = NEXT + ": " + str(active.idea.text)
+			"early":
+				var idea: Dictionary = active.idea
+				line = "%s: %s - %s" % ([NEXT, idea.why, idea.text] if idea.kind == "Goal" else [NEXT, idea.text, idea.why])
 			"pin", "opening":
 				for row: Dictionary in QuestLog.of(GameState, GameState.local_player_id).open:
 					if row.id == active.quest:
@@ -1148,6 +1172,7 @@ func _find_step() -> void:
 			_stop_map_button.text = FarmMapUI.stop_text()
 	if line != "":
 		_pinned_label.text = PlayerText.glue(line)
+		_led_line = _pinned_label.text if active.source == "early" else ""
 		_update_goal_way_chip()
 
 
@@ -1214,6 +1239,7 @@ func _refresh_ideas(reopen: bool = false) -> void:
 		return
 	_idea_wait = 1.0
 	var previous: String = _choice.get("text", "")
+	var led: Dictionary = _led
 	var day: int = GameClock.get_day_index()
 	if _idea_day < 0 and GameState._idea_choice.get("day") == day:
 		_choice = GameState._idea_choice.row
@@ -1255,10 +1281,13 @@ func _refresh_ideas(reopen: bool = false) -> void:
 				fresh[at] = fresh[i]
 				fresh[i] = swap
 	_ideas = fresh
+	_led = early_idea()
 	_draw_ideas()
-	if previous != _choice.get("text", ""):
+	if previous != _choice.get("text", "") or _led != led:
 		_find_step()
 		_refresh_quests_card()
+	if _led.get("place", "") != led.get("place", ""):
+		idea_changed.emit()
 
 
 ## A row that does nothing (a pin leads, or it is the rest) is only there to be read.
@@ -1302,7 +1331,7 @@ func _refresh_quests_card() -> void:
 		return
 	var lists: Dictionary = QuestLog.of(GameState, GameState.local_player_id)
 	var open_rows: Array = lists.get(QuestLog.OPEN, [])
-	var guided_id: String = QuestGuide.active_target(GameState, GameState.local_player_id, _choice).get("quest", "")
+	var guided_id: String = _active_target().get("quest", "")
 	var pinned_id: String = QuestPin.pinned()
 	if _pinned_label.visible:
 		_tasks_pinned_label.text = _pinned_label.text
@@ -1920,6 +1949,17 @@ func enter_keys() -> bool:
 	_set_stops(Control.FOCUS_ALL)
 	_take_first_stop()
 	return true
+
+
+## Turns to the WHAT NOW? list with the keys on its first idea that does something.
+func show_ideas() -> void:
+	set_page(Page.TASKS)
+	for button: Button in _idea_buttons:
+		if button.is_visible_in_tree() and not button.disabled:
+			button.grab_focus()
+			_show_stop(button)
+			return
+	_take_first_stop()
 
 
 func leave_keys() -> void:
