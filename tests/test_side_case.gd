@@ -334,3 +334,13 @@ func test_ice_map_book() -> String:
 				or SideCase.problem({IceEchoQuest.ID: {"stage": "thick", "pick": pick}}, null) == "":
 			return "Check the timing of " + pick
 	return ""
+
+
+func test_ruler_book() -> String:
+	var rule := SideCase.rules("wendells_ruler")
+	if rule == null or rule.stages() != ["asked", "looked", "counted", "sum", "height", "kept"]:
+		return "Missing birthday ruler stages."
+	for pick: String in ["ten", "hang", "give"]:
+		if pick not in rule.picks("height") or pick not in rule.picks("kept") or pick in rule.picks("sum"):
+			return "Wrong stage for " + pick
+	return ""

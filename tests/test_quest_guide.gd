@@ -690,3 +690,10 @@ func test_ice_map_leads_to_the_ship_then_frostline() -> String:
 		if QuestGuide.place_of(IceEchoQuest.ID, step) != ("quill_ship" if step == "asked" else "shuttle_terminal"):
 			return "Wrong directions for " + step
 	return ""
+
+
+func test_ruler_stays_in_b_shift() -> String:
+	for step: String in RulerQuest.STAGES:
+		if QuestGuide.place_of(RulerQuest.ID, step) != "b_shift_hatch":
+			return "Lost the way to the birthday marks at " + step
+	return ""

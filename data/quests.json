@@ -2737,6 +2737,27 @@
           "check": "side_stage", "quest": "how_thick_is_the_ice", "is": ["mapped"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "I put our map up by the flag! Thanks for checking my math."}
+    },
+    {
+      "id": "wendells_ruler", "kind": "story", "giver": "wendell", "title": "Wendell's Ruler", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "eight_months_late"},
+      "offer": {"when": "state_is", "state": "sticks_stage", "is": ["knocked", "met", "greeted"]},
+      "offer_line": "Would you join us in B Shift, please? Juniper and I can't agree on how tall she is.",
+      "steps": [
+        {"id": "asked", "text": "Ask Wendell about Juniper's birthday marks in B Shift.",
+          "check": "side_stage", "quest": "wendells_ruler", "is": ["asked", "looked", "counted", "sum", "height", "kept"]},
+        {"id": "looked", "text": "Lay Wendell's ruler beside the steel tape.",
+          "check": "side_stage", "quest": "wendells_ruler", "is": ["looked", "counted", "sum", "height", "kept"]},
+        {"id": "counted", "text": "Count how many times Wendell laid down his ruler.",
+          "check": "side_stage", "quest": "wendells_ruler", "is": ["counted", "sum", "height", "kept"]},
+        {"id": "sum", "text": "Find how many millimeters the worn end added in all.",
+          "check": "side_stage", "quest": "wendells_ruler", "is": ["sum", "height", "kept"]},
+        {"id": "height", "text": "Work out Juniper's height in centimeters.",
+          "check": "side_stage", "quest": "wendells_ruler", "is": ["height", "kept"]},
+        {"id": "kept", "text": "Help Wendell decide what to do with his ruler.",
+          "check": "side_stage", "quest": "wendells_ruler", "is": ["kept"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Juniper drew a bird by the new mark. Thank you for checking my figures."}
     }
   ],
   "keepsakes": [
