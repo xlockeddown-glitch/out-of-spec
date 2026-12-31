@@ -3,6 +3,7 @@ extends RefCounted
 ## Rough gem stones: who finds one, the pouch, the cut and the sale. Numbers are in data/gems.json.
 
 const PATH: String = "res://data/gems.json"
+const CUT_PICTURE: String = "res://assets/ui/gems/cut_%s.png"
 const POCKET_PLACE: String = "farm_pocket"
 const FULL_TEXT: String = "Your gem pouch is full. You had to leave a rough stone behind."
 const STALE_TEXT: String = "That stone isn't there any more. Check your pouch again."
@@ -30,8 +31,11 @@ static func picture(gem: String) -> Texture2D:
 
 ## What a player's stone looks like on every screen. It follows the name they gave it, right or wrong.
 ## Before that, gems with the same rough name share one picture, so it never says which gem this is.
+## A cut stone has a picture of the finished gem.
 static func picture_of(row: Dictionary) -> Texture2D:
 	if row.has("named"):
+		if row.has("cut_grade"):
+			return load(CUT_PICTURE % row.named) as Texture2D
 		return picture(row.named)
 	var shared: String = _data.shared_icons.get(rough(row.gem), "")
 	return load(shared) as Texture2D if shared != "" else picture(row.gem)

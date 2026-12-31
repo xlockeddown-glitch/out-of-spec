@@ -434,6 +434,21 @@ func test_every_gem_has_its_own_look() -> String:
 	return ""
 
 
+func test_a_cut_stone_shows_a_picture_of_the_finished_gem() -> String:
+	var seen: Array[Texture2D] = []
+	for id: String in Gems.data().gems:
+		if not ResourceLoader.exists(Gems.CUT_PICTURE % id):
+			return "%s has no picture of the cut gem." % id
+		var stone: Dictionary = {"gem": id, "named": id, "clean": true}
+		var before: Texture2D = Gems.picture_of(stone)
+		stone["cut_grade"] = 90
+		var after: Texture2D = Gems.picture_of(stone)
+		if after == null or after == before or seen.has(after):
+			return "%s does not get its own picture once it is cut." % id
+		seen.append(after)
+	return ""
+
+
 func test_the_stand_fits_and_a_walker_reaches_it() -> String:
 	var tree := Engine.get_main_loop() as SceneTree
 	var kept: Array = [GameState.owned_standards.duplicate(true), GameState.player_places.duplicate(true), RoverController.input_blocked]
