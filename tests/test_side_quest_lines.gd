@@ -17,7 +17,7 @@ const ALSO: Dictionary[String, String] = {
 	"geralds_thirty": "main_farm",
 	"the_well_that_wandered": "number_nought number_nought_room",
 	"pims_big_tunnel": "main_farm olympus_hub ui/pim_map_ui",
-	"thousand_year_glow": "moon_hub",
+	"thousand_year_glow": "moon_hub frostline_lamps",
 }
 
 ## Pattern, function that builds it, and only the values it can take.

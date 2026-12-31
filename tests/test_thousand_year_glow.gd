@@ -125,6 +125,74 @@ func test_place_and_order() -> String:
 			return "Skipped a reading."
 		return "")
 
+func test_two_players_at_once() -> String:
+	return net._play(func(farm: Node, guest: Node) -> String:
+		Offers._before_glow(farm)
+		farm.side_quests()
+		var who: String = net._id(guest)
+		farm.side_state[ID].merge({"stage": "asked", "by": HOST}, true)
+		_base(farm, HOST)
+		_base(farm, who)
+		for i: int in 3:
+			if not farm.side_read(ID, i).ok:
+				return "The host could not take reading %d." % i
+			var again: Variant = net._ask(guest, &"side_read", [ID, i])
+			if not again is Dictionary or not again.ok or farm.side_state[ID].found != (2 << i) - 1:
+				return "A friend's second press of reading %d was refused: %s" % [i, again]
+		var days: float = GameClock.elapsed_days
+		if not farm.side_answer(ID, 160.0).ok:
+			return "The host could not answer."
+		var late: Variant = net._ask(guest, &"side_answer", [ID, 160.0])
+		if not late is Dictionary or late.ok or late.line != G.line("together") or GameClock.elapsed_days != days \
+				or farm.side_state[ID].stage != "clean" or farm.side_state[ID].found & G.HINT:
+			return "A late copy of the right answer cost an hour: %s" % [late]
+		G._last_ms -= 1000
+		var next: Variant = net._ask(guest, &"side_answer", [ID, 12.3])
+		return "" if next is Dictionary and next.ok else "The friend could not answer next: %s" % [next])
+
+func test_bars_only_on_the_last_sum_and_pages_fit() -> String:
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	var kept: Array = [root.size, root.content_scale_size, GameState.side_state[ID]]
+	var why := ""
+	for dim: Vector2i in [Vector2i(1280, 720), Vector2i(844, 390)]:
+		root.size = dim
+		root.content_scale_size = GameSettings.units_for(dim)
+		for stage: Array in [["read", 161.0], ["clean", 20.0], ["halved", 12.0]]:
+			GameState.side_state[ID] = SideCase.EMPTY.merged({"stage": stage[0], "found": G.READINGS | G.HINT, "value": stage[1]}, true)
+			var yard := Node.new()
+			root.add_child(yard)
+			G.open(yard, true)
+			var page := yard.get_child(-1) as SideCardUI
+			for i: int in 6:
+				await root.get_tree().process_frame
+			why = "No page." if page == null else _page_problem(page, stage[0] == "halved")
+			yard.free()
+			if why != "":
+				why = "%s at %s: %s" % [stage[0], dim, why]
+				break
+		if why != "":
+			break
+	root.size = kept[0]
+	root.content_scale_size = kept[1]
+	GameState.side_state[ID] = kept[2]
+	return why
+
+func _page_problem(page: SideCardUI, bars: bool) -> String:
+	if (page._actions.get_child(0) is G.Bars) != bars:
+		return "The bars are on the wrong page."
+	var root := page.get_tree().root
+	var units := root.get_visible_rect().size
+	var scale := minf(root.size.x / units.x, root.size.y / units.y)
+	var screen := root.get_visible_rect().grow(0.5)
+	if not screen.encloses(page._shell.panel.get_global_rect()):
+		return "The page is larger than the window."
+	for stop: Control in page._stops:
+		if stop.size.x * scale < 47.9 or stop.size.y * scale < 47.9:
+			return "'%s' is under 48 px: %s" % [stop.text, stop.size * scale]
+		if page._scroll.is_ancestor_of(stop) and not page._scroll.get_global_rect().grow(0.5).encloses(stop.get_global_rect()):
+			return "'%s' needs scrolling." % stop.text
+	return ""
+
 func test_resume_and_old_save() -> String:
 	return _solo(func(farm: Node) -> String:
 		if not _read(farm) or not farm.side_answer(ID, 160.0).ok:
@@ -168,13 +236,13 @@ func test_guest_at_every_step() -> String:
 					"camp":
 						farm._campers[who] = true
 						farm._beds().in_bed.append(who)
-				var denied: Variant = net._ask(guest, task[0], [ID, task[1]])
-				var woke: bool = away == "camp" and not farm.is_camping(who)
+				var denied: Variant = farm.callv(task[0], [ID, task[1], who]) if away == "camp" \
+					else net._ask(guest, task[0], [ID, task[1]])
 				farm._beds().in_bed.erase(who)
 				farm._campers.erase(who)
 				farm._in_transit.erase(who)
 				farm.player_places[who] = place
-				if woke or not denied is Dictionary or denied.ok or farm.side_state[ID] != before:
+				if not denied is Dictionary or denied.ok or farm.side_state[ID] != before:
 					return "Played during %s at %s." % [away, task]
 			var reply: Variant = net._ask(guest, task[0], [ID, task[1]])
 			var row: Dictionary = farm.side_state[ID]
@@ -194,6 +262,15 @@ func test_fizz_in_town() -> String:
 		rounds._talk(hub, "fizz", 8.0)
 		if rounds._close(hub) != "fizz" or hub.get_child(-1) is SideCardUI:
 			return "The lamp page covered another conversation."
+		var shows: Dictionary = GameState.hullabaloo_state.duplicate(true)
+		var quests: Dictionary = GameState.quest_state.duplicate(true)
+		GameState.quest_state[LoudCase.QUEST_ID] = {"steps_done": [], "done_by": []}
+		GameState.hullabaloo_state[LoudCase.KEY] = {"stage": "lent"}
+		rounds._talk(hub, "fizz", 15.5)
+		if hub.get_child(-1) is SideCardUI or rounds._close(hub) != "fizz":
+			return "The lamp page covered Fizz's words about BIG LOUD."
+		GameState.hullabaloo_state = shows
+		GameState.quest_state = quests
 		rounds._talk(hub, "fizz", 15.5)
 		var page := hub.get_child(-1) as SideCardUI
 		if page == null or page.quest != ID:

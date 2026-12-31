@@ -33,7 +33,7 @@ func _ready() -> void:
 
 func refresh() -> void:
 	var pick: String = GameState.side_state[GlowQuest.ID].pick
-	writing.text = GlowQuest.words(pick) if pick in GlowQuest.PICKS else "GLOWS FOR A THOUSAND YEARS"
+	writing.text = GlowQuest.words(pick) if pick in GlowQuest.PICKS else GlowQuest.line("old_box")
 
 static func _lamp(k: RoundKit) -> void:
 	k.can(0.4, 0.37, 0.16, FrostlineProps.DARK)

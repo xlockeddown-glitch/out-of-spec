@@ -70,7 +70,7 @@ func _dress_own_props() -> void:
 		if not _near_lamps():
 			_toast(GlowQuest.line("near"))
 		elif GameState.side_state[GlowQuest.ID].stage == "":
-			_toast(GlowQuest.line("claim"))
+			_toast(GlowQuest.line("printed"))
 		else:
 			GlowQuest.open(self, true))
 

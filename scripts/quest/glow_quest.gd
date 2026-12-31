@@ -8,6 +8,8 @@ const STAGES: Array[String] = ["asked", "read", "clean", "halved", "lasts", "box
 const PICKS: Array[String] = ["years", "half", "boots"]
 const READINGS := 7
 const HINT := 8
+static var _last_farm: int
+static var _last_ms: int = -1000
 
 static func tune() -> Dictionary:
 	return DataManager.get_value(&"side_quests", "glow")
@@ -54,8 +56,13 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 	if not FarStop.at(farm, who, ZONE, AT, 0, tune().reach_m):
 		return line("near")
 	var row: Dictionary = farm.side_state[ID]
-	if stage == "asked":
-		return "" if act == "read" and arg < 3 and row.found == (1 << arg) - 1 else no
+	# A friend's right answer has already turned the page.
+	if act == "answer" and _last_farm == farm.get_instance_id() and Time.get_ticks_msec() - _last_ms < 1000 and row.by != who:
+		return line("together")
+	# A friend may press for a reading that was just taken.
+	if act == "read" and stage in ["asked", "read"]:
+		var before: int = (1 << arg) - 1
+		return "" if arg < 3 and (row.found & before) == before else no
 	if stage == "lasts":
 		return "" if act == "choose" and arg in PICKS else no
 	if act != "answer" or stage not in ["read", "clean", "halved"]:
@@ -78,7 +85,9 @@ static func why(stage: String, value: float) -> String:
 		return words("age" if value == tune().age_years else "divide")
 	return words("count")
 
-func judge(_farm: Node, row: Dictionary, value: float) -> Dictionary:
+func judge(farm: Node, row: Dictionary, value: float) -> Dictionary:
+	_last_farm = farm.get_instance_id()
+	_last_ms = Time.get_ticks_msec()
 	match row.stage:
 		"read":
 			if value == brightness():
@@ -129,7 +138,7 @@ static func card(row: Dictionary, at_base: bool) -> Dictionary:
 			"read": page.lines = [words("beside"), words("covered"), line("clean")]
 			"clean": page.lines = [words("lamp"), line("halved")]
 			"halved": page.lines = [words("rate"), words("lasts")]
-		page.unit = "lux" if row.stage == "read" else "years"
+		page.unit = line("unit_lux" if row.stage == "read" else "unit_years")
 		if row.found & HINT:
 			page.lines.append(why(row.stage, row.value))
 	return page
@@ -143,7 +152,7 @@ class Bars extends Control:
 			var height := (size.y - 6) * light / GlowQuest.brightness()
 			draw_rect(Rect2(x + width * 0.16, size.y - height, width * 0.22, height), ScopeTheme.TEAL)
 			draw_string(ScopeTheme.body_font(), Vector2(x + width * 0.43, size.y - 6),
-				SP811.integer(light) + " lux", HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(size.y * 0.43), ScopeTheme.INK)
+				SP811.integer(light) + " " + GlowQuest.line("unit_lux"), HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(size.y * 0.43), ScopeTheme.INK)
 			x += width
 			light >>= 1
 
