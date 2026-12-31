@@ -11,7 +11,7 @@
     "3": "Works as Jig-3: it signs its own routine calibrations, and some of them come to you.",
     "alone": "Works as Jig-3 without a review plan: it signs its own routine calibrations, and nobody looks."
   },
-  "how": "Accept a PASS only if the as-found, sign ignored, is within √(MPE² − U²), the trace has gone level and the standard is good on the day you sign; from that limit up to the MPE is the guard band, where the honest word is INDETERMINATE.",
+  "how": "Accept a PASS only if the as-found error, plus or minus, is within √(MPE² − U²), the readings have stopped changing, and the standard is good on the day you sign. From that limit up to the MPE is the guard band. An error in there is too close to call: INDETERMINATE.",
   "proposed": [
     "Proposal {number}. {unit}. {verdict}. Awaiting human. I will wait. I am waiting.",
     "Proposal {number}. {unit}. {verdict}. Tap to confirm?",
@@ -67,9 +67,9 @@
     "asks": "Proposal {number}. {unit}. {verdict}. I ask every time for now."
   },
   "plan_card": {
-    "sample": "Why you see it: the review plan's count came to this one.",
-    "guard_band": "Why you see it: the robot calls it too close to call. That does not wait for the count.",
-    "fail": "Why you see it: the robot read it out of tolerance. That does not wait for the count.",
+    "sample": "Why you see it: it is this one's turn in the review plan.",
+    "guard_band": "Why you see it: the robot says it is too close to call. You always see those.",
+    "fail": "Why you see it: the robot found it out of tolerance. You always see those.",
     "second": "Why you see it: it is the second reading, after a rejection.",
     "asks": "Why you see it: the robot asks every time for now."
   },
