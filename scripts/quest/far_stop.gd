@@ -20,6 +20,9 @@ static func pose(farm: Node, who: String, zone: String, depth: int) -> Array:
 
 
 static func at(farm: Node, who: String, zone: String, spot_at: Vector3, depth: int = 0, reach: float = 9.0) -> bool:
+	# Nobody works in bed or on the way between two places.
+	if farm.is_camping(who) or farm._in_transit.has(who):
+		return false
 	var stood: Array = pose(farm, who, zone, depth)
 	if stood.is_empty():
 		return false

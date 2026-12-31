@@ -62,6 +62,7 @@ func _dress_own_props() -> void:
 	lamps.name = "PathLamps"
 	add_child(lamps)
 	var at := GlowQuest.AT + Vector3.UP * 0.75
+	add_child(_label("PATH LAMPS", GlowQuest.AT + Vector3.UP * 2.2))
 	var verb := GlowQuest.line("inspect")
 	lamp_click = _clickable(Clickable.new(), at, Vector3(2.9, 1.6, 1.4), verb, verb, _near_lamps)
 	lamp_click.rotation_degrees.y = 34

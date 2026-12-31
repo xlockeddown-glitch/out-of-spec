@@ -9,6 +9,7 @@ const FACE_Y: float = 2.7
 const FRONT := Vector3(90, 0, 0)
 const INK := Color8(31, 40, 65)
 const PAPER := Color8(255, 239, 195)
+const SIGN: String = "BASE CLOCK"
 
 
 static func dress(hub: Node3D, in_reach: Callable) -> Clickable:
@@ -17,6 +18,7 @@ static func dress(hub: Node3D, in_reach: Callable) -> Clickable:
 	root.position = AT
 	root.rotation_degrees.y = 45.0
 	hub.add_child(root)
+	hub.add_child(hub._label(SIGN, AT + Vector3.UP * 4.3))
 	var click := Clickable.new()
 	click.name = "ClockClick"
 	hub._clickable(click, AT + Vector3.UP * 2.0, Vector3(2.3, 3.9, 1.1), FrostlineClockQuest.hint(), "Read", in_reach)
