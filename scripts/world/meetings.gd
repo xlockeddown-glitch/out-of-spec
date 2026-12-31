@@ -194,7 +194,7 @@ static func record_problem(record: Variant) -> String:
 		if not who is String or who.strip_edges() == "" or not record.players[who] is Array:
 			return "'animals_met' needs a player and a list."
 		var valid: Array[String] = []
-		valid.assign(CAVES.keys() + ROOMS.keys())
+		valid.assign(CAVES.keys() + ROOMS.keys() + MoonMeetings.KINDS.keys())
 		for kind: String in KINDS:
 			for i: int in KINDS[kind].spots:
 				valid.append("%s_%d" % [kind, i])

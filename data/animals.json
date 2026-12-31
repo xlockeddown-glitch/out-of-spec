@@ -50,7 +50,41 @@
     "barrel_goat": {"name": "Goat by the barrels", "verb": "Keep it company", "lines": [
       "It leans on a barrel. The barrel doesn't mind.", "It has smelled every barrel and has a favorite. It won't say which.", "You sit down together. Something drips, slowly, on purpose."]},
     "snow_rabbits": {"name": "Rabbits in the snow", "verb": "Stand very still", "lines": [
-      "You stand very still. So do they. They're better at it.", "Two rabbits, white on white. You count them again to be sure.", "One of them thumps. It's a small sound, and the snow keeps it."]}
+      "You stand very still. So do they. They're better at it.", "Two rabbits, white on white. You count them again to be sure.", "One of them thumps. It's a small sound, and the snow keeps it."]},
+    "moon": "Somewhere on a moon.",
+    "moon_mouse": {"name": "Moon mouse", "verb": "Time a hop",
+      "ready": "The watch starts when it jumps. Stop it when the mouse lands.",
+      "stop": "Stop the watch",
+      "far": "You walked away, so the mouse stopped. Come back to time a hop.",
+      "read": "You read {read} s and the hop took {time} s.",
+      "early": "You read {read} s, but the mouse was still in the air. Try the next hop.",
+      "late": "You read {read} s, and the mouse had already landed. Try the next hop.",
+      "good_s": 0.35, "forget_s": 2.5, "wait_s": [0.9, 2.2],
+      "tries": [
+        {"id": "plain", "seconds": [3.0, 4.2], "line": "On Mars the same jump would be over in {mars} s."},
+        {"id": "spin", "seconds": [3.6, 4.8], "line": "It turned all the way around in the air and landed facing you."},
+        {"id": "wave", "seconds": [3.4, 4.6], "line": "It waved at you from the top, so you waved back."},
+        {"id": "helmet", "seconds": [3.2, 4.4], "line": "It landed on your helmet, looked around and hopped off again."},
+        {"id": "round", "seconds": [7.0, 9.0], "line": "It jumped too hard and went all the way around the moon."},
+        {"id": "asleep", "seconds": [4.4, 5.6], "line": "It fell asleep on the way down, and the landing woke it up."},
+        {"id": "feint", "seconds": [3.0, 4.4], "line": "The first time it only pretended to jump, and you didn't fall for it."}
+      ]},
+    "snow_weasel": {"name": "Snow weasel", "verb": "Watch it dig",
+      "ready": "Watch the moving snow. The weasel is under it.",
+      "choose": "Which hole is it in?",
+      "look": "Look in this hole",
+      "far": "You walked away, so the weasel came back out. Come back to watch it dig.",
+      "empty": "That hole is empty. The weasel looks out of a different one.",
+      "tries": [
+        {"id": "tall", "moves": [3, 4], "beat_s": 0.95, "line": "It stands up straight so you can measure it. It is 94 cm tall with its helmet on."},
+        {"id": "tail", "moves": [3, 5], "beat_s": 0.9, "line": "It turns around and lets you measure its tail. The tail is 40 cm long."},
+        {"id": "heap", "moves": [3, 5], "beat_s": 0.9, "line": "It comes out with a heap of snow on its helmet and doesn't notice."},
+        {"id": "backward", "moves": [4, 5], "beat_s": 0.85, "line": "It comes out facing the wrong way and looks for you over there first."},
+        {"id": "peek", "moves": [4, 5], "beat_s": 0.8, "line": "It had looked out once on the way to see if you were still watching."},
+        {"id": "sister", "moves": [3, 4], "beat_s": 0.95, "line": "There were two weasels under the snow. Its sister comes out of another hole."},
+        {"id": "asleep", "moves": [3, 4], "beat_s": 1.1, "line": "It is curled up in the hole and already asleep, so you whisper goodnight."},
+        {"id": "hurry", "moves": [5, 6], "beat_s": 0.55, "line": "It ran the whole way, and now it is out of breath."}
+      ]}
   },
   "trust": {
     "max": 5,
