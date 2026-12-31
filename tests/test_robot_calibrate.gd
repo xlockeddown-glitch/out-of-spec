@@ -63,7 +63,7 @@ func _check_gates(gs: GameStateScript) -> String:
 	var listed: Array = gs.robot_calibrate_targets(ROBOT)
 	for reason: String in gaps:
 		listed = listed + gaps[reason]
-		if TARGET in gaps[reason] and not reason.contains("under 4:1"):
+		if TARGET in gaps[reason] and not reason.contains("needs at least 4:1"):
 			return "Wrong reason: %s" % gaps
 	listed.sort()
 	var units: Array = gs.bench_unit_ids()
