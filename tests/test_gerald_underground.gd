@@ -235,19 +235,15 @@ func _talk(world: RefCounted, farm: Node) -> String:
 	keys.root = world._tree().root
 	keys._press(KEY_E)
 	await world._frames()
-	var page := Peas.Hill._card(farm)
-	if not page or page.quest != ID:
-		return "E at Posy missed the seedling."
-	page.free()
-	if not GroundfallUI.open_for(farm):
-		return "No daily talk."
 	var talk := world._tree().get_first_node_in_group(GroundfallUI.GROUP) as GroundfallUI
+	if not talk or not talk.button_for("posy"):
+		return "E at Posy should open the camp page with her daily words."
 	talk.button_for("posy").pressed.emit()
 	if not talk.button_for(ID):
 		return "No way from the daily words to the seedling."
 	talk.button_for(ID).pressed.emit()
 	await world._frames(4)
-	page = Peas.Hill._card(farm)
+	var page := Peas.Hill._card(farm)
 	if not page or not RoverController.input_blocked:
 		return "No card after the daily words."
 	page._shell.note.text = "Keep this message."

@@ -13,6 +13,8 @@ var pot := Node3D.new()
 var plant: MeshInstance3D
 var tag: Label3D
 
+var _day := 0
+
 func _ready() -> void:
 	name = "PlantLamps"
 	position = Q.stop()
@@ -31,9 +33,17 @@ func _ready() -> void:
 	tag = MaybeYardProps.words(pot, "", TAG + Vector3(0, 0.03, 0.082), NAVY, 0.0036, TILT)
 	tag.font = FrostlineClock.HANDWRITING
 	GameState.side_changed.connect(refresh)
+	GameClock.day_started.connect(_watch_day.unbind(1))
+	GameClock.guest_time_shown.connect(_watch_day)
 	refresh()
 
+## A guest gets no day_started, only the host's time.
+func _watch_day() -> void:
+	if GameClock.get_day_index() != _day:
+		refresh()
+
 func refresh() -> void:
+	_day = GameClock.get_day_index()
 	var row: Dictionary = GameState.side_state[Q.ID]
 	pot.visible = row.stage != ""
 	pot.position.x = 0.89 if row.found & Q.TIMER or row.stage == "lit" else -0.89

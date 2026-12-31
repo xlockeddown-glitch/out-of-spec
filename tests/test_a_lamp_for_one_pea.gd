@@ -169,15 +169,21 @@ func _talk(world: RefCounted, farm: Node, first: String) -> String:
 	for quest: String in [first, GeraldQuest.ID if first == ID else ID]:
 		keys._press(KEY_E)
 		await world._frames()
-		if quest == first:
-			var talk := world._tree().get_first_node_in_group(GroundfallUI.GROUP) as GroundfallUI
-			if not talk or not talk.button_for("posy"):
-				return "No daily talk at Posy."
-			talk.button_for("posy").pressed.emit()
-			if not talk.button_for(ID) or not talk.button_for(GeraldQuest.ID):
-				return "Missing choice at camp."
-			talk.button_for(first).pressed.emit()
-			await world._frames(4)
+		var talk := world._tree().get_first_node_in_group(GroundfallUI.GROUP) as GroundfallUI
+		if not talk or not talk.button_for("posy"):
+			return "No daily talk at Posy."
+		talk.button_for("dov").pressed.emit()
+		var other: String = talk._said.text
+		talk.button_for("posy").pressed.emit()
+		if talk._said.text in ["", other]:
+			return "Posy's daily words did not show."
+		var tight := await _check_fit(world, talk) if quest == first else ""
+		if tight != "":
+			return tight
+		if not talk.button_for(quest) or (quest == first and not talk.button_for(ID if first == GeraldQuest.ID else GeraldQuest.ID)):
+			return "Missing choice at camp."
+		talk.button_for(quest).pressed.emit()
+		await world._frames(4)
 		var page := Peas.Hill._card(farm)
 		if not page or page.quest != quest or not RoverController.input_blocked:
 			return "Missing offer for " + quest
@@ -195,6 +201,33 @@ func _talk(world: RefCounted, farm: Node, first: String) -> String:
 		if RoverController.input_blocked:
 			return "Camp stayed blocked."
 	return ""
+
+## One offer and two, on a computer and on a phone.
+func _check_fit(world: RefCounted, talk: GroundfallUI) -> String:
+	var root: Window = world._tree().root
+	var was := root.size
+	var why := ""
+	for size: Vector2i in [Vector2i(1280, 720), Vector2i(844, 390)]:
+		root.size = size
+		for alone: bool in [false, true]:
+			await world._frames(3)
+			talk._refresh()
+			if alone:
+				talk._buttons[GeraldQuest.ID].visible = false
+			talk._fit()
+			await world._frames(3)
+			var shown := talk.get_viewport().get_visible_rect()
+			if not shown.encloses(talk._panel.get_global_rect()):
+				why = "The camp page left the screen at %s." % size
+			for key: String in ["posy", ID] if alone else ["posy", ID, GeraldQuest.ID]:
+				var box: Rect2 = talk._buttons[key].get_global_rect()
+				if box.size.y * root.get_screen_transform().get_scale().y < 48.0 or box.end.x > talk._panel.get_global_rect().end.x:
+					why = "%s is too small or cut off at %s." % [key, size]
+	root.size = was
+	talk._refresh()
+	talk._fit()
+	await world._frames(3)
+	return why
 
 func test_stand_on_the_walked_deck() -> String:
 	return Art.Look.with_fresh_models(func() -> String:
@@ -242,8 +275,18 @@ func _check_walk(hub: MoonHub) -> String:
 	row.merge({"stage": "lit", "pick": "clover", "wait_until": GameClock.get_day_index()}, true)
 	GameState.side_changed.emit()
 	var height: float = stand.plant.scale.y
-	row.wait_until -= 1
-	GameState.side_changed.emit()
-	if stand.tag.text != "Clover" or not stand.pot.visible or stand.pot.position.x <= 0 or stand.plant.scale.y <= height:
+	var was: float = GameClock.elapsed_days
+	# A guest only sees the host's time move.
+	GameClock.elapsed_days = was + 1.0
+	GameClock.guest_time_shown.emit()
+	var guest_height: float = stand.plant.scale.y
+	GameClock.elapsed_days = was
+	stand.refresh()
+	if guest_height <= height or stand.plant.scale.y != height:
+		return "The pea did not grow for a guest."
+	GameClock.advance(1.0)
+	var grown: float = stand.plant.scale.y
+	GameClock.elapsed_days = was
+	if stand.tag.text != "Clover" or not stand.pot.visible or stand.pot.position.x <= 0 or grown <= height:
 		return "Lost the label, pink lamp or new growth."
 	return ""
