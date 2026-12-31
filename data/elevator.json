@@ -86,14 +86,14 @@
       "card": "Commissioning card. One car, one drum, one cable, passed fit to carry persons. The date has faded.",
       "port": "A brass weather port, shut. The canyon's own air is on the other side.",
       "tubes": "Speaking tubes run up into the dark. A faint draught comes back.",
-      "gauge": "The needle is stuck at TOP.",
+      "gauge": "The needle is all the way over at TOP.",
       "plate": "The plate says TOP.",
       "call": "The button clicks. Nothing answers.",
       "lever": "The drive lever, at rest.",
       "bell": "A brass bell on a spring. It is quiet.",
       "keys": "A board with two rows of brass hooks.",
       "stool": "A stool with a worn seat, for long rides.",
-      "rack": "A tidy rack of iron plates. They balance the car.",
+      "rack": "A tidy rack of iron plates. They're the car's counterweight.",
       "desk": "The guest book lies open. Beside every name it says: top floor.",
       "tube": "A speaking tube. Somebody at the other end is busy.",
       "case": "Mrs. Bell is at home, behind her bark.",
@@ -422,7 +422,7 @@
           "cricket": "Merritt's glove stays on the lid: No, dear. A live cricket bites, and her fangs are as soft as wax.",
           "tap": "Merritt's glove stays on the lid: No, dear. Tapping shakes her, and she can't get away from it."
         },
-        "tell": "When they're dying they curl up, the right way up. She's on her back, so she's only molting."
+        "tell": "When they're dying they curl up, the right way up. She's on her back, so she isn't dying. She's busy with something."
       },
       "look": {
         "before": "Mrs. Bell has turned down her cricket, and Merritt has taken it out again. She won't eat until she's done with whatever she's busy with.",
@@ -512,7 +512,7 @@
     "order": {
       "room": "That's the air in the room, dear, the air we pay for. Use the tap by the door. It reads the air outside.",
       "late": "Your bottom reading and your top one are {minutes} minutes apart. The air outside changed in between. Take them closer together.",
-      "missing": "{floor} isn't finished. Read the outside air there, and read it in the lobby at nearly the same time.",
+      "missing": "{floor} isn't finished. Before you hang its tag, read the outside air there and again in the lobby.",
       "order": "{floor} is on the wrong hook, dear. The thinner the air, the higher the floor."
     },
     "sheet": {
@@ -534,12 +534,12 @@
     "left": {
       "have": "That's how high the car goes now. How much is there above that, dear?",
       "added": "You added the two together, dear. The cable's length already includes the way to Floor 5.",
-      "off": "That isn't it, dear. Take the height of Floor 5 from the length of the cable."
+      "off": "Look at where the car stops now, dear. How much farther could it go?"
     },
     "stop": {
       "above_what": "That's how far it is above Floor 5, dear. I need the height from the lobby.",
       "added_top": "You added the last stretch to the whole length of the cable. Add it to Floor 5, dear.",
-      "off": "There's nothing at that height, dear. Add the last stretch to the height of Floor 5."
+      "off": "I need the height from the lobby, dear. Where does that last stretch begin?"
     }
   }
 }

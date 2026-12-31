@@ -35,7 +35,7 @@
   "ondine_count": "ONDINE QUILL: About half. At k = 2 it ought to be nineteen in twenty. I can't blame any one line for that. Something is wrong with the whole page.",
   "pim_count": "PIM: Borrow Ballast's range eye and read the stud yourself, lots of times. Then you'll see how much it really wobbles!",
   "ballast_reads": "BALLAST: They do wander about, don't they? I had rather hoped nobody would look.",
-  "ondine_times": "ONDINE QUILL: Every line is too small by the same number of times. That isn't a fault, that's a habit. Ask Ballast about it. Gently, please.",
+  "ondine_times": "ONDINE QUILL: Ballast has made every uncertainty too small by the same factor. I wonder how long that's been going on. Please ask gently.",
   "ballast_quiet": "BALLAST: I am busy polishing this crate. It may take me a very long time.",
   "owned": "Ballast puts down the polishing cloth.",
   "ballast_owns": "BALLAST: I divide by %s. Every morning. The eye is good to ± %s m, and I write ± %s m, because it looks so much calmer.",

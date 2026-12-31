@@ -7,14 +7,14 @@
     "fuel_dipstick": 2.6, "fuel_prover": 3.4, "reference_mass_set": 6.8, "dose_reference_source": 6.2
   },
   "crates": [
-    { "u_kg": 0, "low_kg": -1.3, "high_kg": -0.6, "step_kg": 1, "note": "“I do kilograms by feel. The feel’s very good.”" },
-    { "u_kg": 0.2, "low_kg": -1.4, "high_kg": -0.8, "step_kg": 0.5, "note": "“Fine. There’s a give-or-take on it now. It’s a small one. I didn’t want to look unsure.”" },
-    { "u_kg": 0.1, "low_kg": -0.4, "high_kg": -0.25, "step_kg": 0.1, "note": "“That was a close one! How is it still a no?” Close isn’t the test. He said how close, and it wasn’t that close." },
+    { "u_kg": 0, "low_kg": -1.3, "high_kg": -0.6, "step_kg": 1, "note": "“I do kilograms by feel. I’ve got a very good feel.”" },
+    { "u_kg": 0.2, "low_kg": -1.4, "high_kg": -0.8, "step_kg": 0.5, "note": "“Fine. There’s a give-or-take on it now. I kept it small, so I wouldn’t look unsure.”" },
+    { "u_kg": 0.1, "low_kg": -0.4, "high_kg": -0.25, "step_kg": 0.1, "note": "“That was a close one! How is it still a no?” Because he said how close he was, and he wasn’t that close." },
     { "u_kg": 0.3, "low_kg": -1.0, "high_kg": -0.6, "step_kg": 0.1, "note": "“I’m always under. I’ve been lifting with the good arm.”" },
     { "u_kg": 10, "low_kg": -1.0, "high_kg": 1.0, "step_kg": 1, "note": "“Got one! I’ve worked it out. You just say a bigger number.”" },
     { "u_kg": 20, "low_kg": -1.0, "high_kg": 1.0, "step_kg": 1, "note": "“Two in a row. I could do this with my eyes shut. I did, actually.”" },
     { "u_kg": 15, "low_kg": -1.0, "high_kg": 1.0, "step_kg": 1, "note": "“It’s true, but you couldn’t pack a rover on it, could you?” No. It would be true of nearly any crate. For packing, use the scale’s." },
-    { "u_kg": 2, "low_kg": -1.0, "high_kg": 1.0, "step_kg": 0.5, "note": "“I wrote down how far off I’d been, all seven. Then I said that. Is that cheating?” It’s the whole job." },
+    { "u_kg": 2, "low_kg": -1.0, "high_kg": 1.0, "step_kg": 0.5, "note": "“I wrote down how far off I’d been, all seven. Then I said that. Is that cheating?” No. That’s how you’re meant to do it." },
     { "u_kg": 1.5, "low_kg": -0.8, "high_kg": 0.8, "step_kg": 0.5, "note": "“I nearly said less. Then I looked at my list.”" },
     { "u_kg": 4, "guess_kg": 4, "step_kg": 1, "note": "“I said that one before I’d picked it up. It’s what I knew.”" }
   ],

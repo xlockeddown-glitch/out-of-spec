@@ -46,7 +46,7 @@
   "miss_whole": "Not yet. The ping took %s s there and back. Take all of it off and the clock comes out %s s slow, which is %s m %s. The time signal only came one way.",
   "ondine_hello": "ONDINE QUILL: Captain Ondine Quill. We are precisely at the colony. I can't speak for where the colony is.",
   "ondine_again": "ONDINE QUILL: I have never been lost. I did once arrive early at a different place.",
-  "ondine_done": "ONDINE QUILL: Two meters, give or take two. Then I am where I said I was, and somebody else isn't.",
+  "ondine_done": "ONDINE QUILL: Two meters, give or take two. Well, that leaves us with two maps that disagree.",
   "pim_hello": "PIM: I've mapped lunch. It's north of the kettle. Nana Bea was asleep in the supply pod when it fell away. She'll be furious she missed the landing.",
   "pim_again": "PIM: I'm drawing you on the map now. Hold still. No, that's worse.",
   "pim_done": "PIM: I drew your colony in. I put a question mark on it. It's a friendly one.",

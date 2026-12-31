@@ -34,7 +34,7 @@
   "final": "That was yesterday’s pick, and it stands. People have already packed.",
   "same_pick": "You’ve already picked that one.",
   "hear_quade": "QUADE: %s each way, and %s who went to bed. We would like somebody from outside to say it. If you are asking me, a ring with fewer people is still a home. We would keep the light on.",
-  "hear_dov": "DOV: Up there you need luck to stay safe. I’d bring everybody down and build a long table. But whichever you pick, somebody’s going to miss somebody. That won’t mean you got it wrong.",
+  "hear_dov": "DOV: I know the scrubbers can keep up with fewer people. I’d still bring everybody down and build a long table. But whichever you pick, somebody’s going to miss somebody. That won’t mean you got it wrong.",
   "picked_stay": "TAMSIN: The ring stays up. I’ve written it in pencil until the day’s out.",
   "picked_down": "TAMSIN: Everyone comes down. I’ve written it in pencil until the day’s out.",
   "met_stay": "%s people climb out and stand very still. One of them looks up for the ring, can’t see it in daylight, and waves anyway. Ferro hands you a box: “From Quade. She says it reads right now.”",
@@ -56,7 +56,7 @@
   "ui_card_stay": [
     "%s come down. %s stay, on a ring that now keeps up with them.",
     "The camp gets three huts. The ring crosses the sky each night.",
-    "The cost: families live in two places, and only see each other wave."
+    "The cost: families live in two places. Those on the ground wave when the ring passes overhead."
   ],
   "ui_card_down": [
     "All %s come down over a month. Most go on to other colonies.",

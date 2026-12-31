@@ -228,7 +228,7 @@ func _card(scene: WalkAreaScene, wall: MaybeRoom, pad: bool) -> String:
 		if stage in ["read", "known"]:
 			if not page._said.has(PlayerText.glue(SoupQuest.line("heat" if stage == "read" else "dial"))):
 				return "Missing question at " + stage
-			for note: String in ["A thimble of syrup: 21 J for each degree.", "The thermometer: 4.2 J for each degree.",
+			for note: String in ["A thimble of syrup needs 21 J for each degree.", "The thermometer needs 4.2 J for each degree.",
 					"Its hook says: Kept at 20 °C.", "The guest likes 30 °C, give or take 1."]:
 				if not page._said.has(PlayerText.glue(note)):
 					return "Missing note: " + note

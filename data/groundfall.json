@@ -41,7 +41,7 @@
   "why_no_pressures": "Read both pressures first: the shelter gauge and the pod’s calibration card.",
   "why_battery": "FERRO: I tried a new battery. It’s wrong by exactly the same amount, but the screen’s brighter.",
   "why_ground": "DOV: The bottle isn’t in the ground, and the bottle reads high too.",
-  "why_good": "FERRO: %s over %s is about %s. The bottle came out at %s. Thicker air puts more CO2 in front of its little lamp. So it isn’t broken, it’s just set up for the pod.",
+  "why_good": "FERRO: %s over %s is about %s. The bottle came out at %s. Thicker air puts more CO2 in front of the lamp. The monitor works. It’s still set for the pressure in the pod.",
   "sign_early": "Say why the monitor reads high first.",
   "signed": "TAMSIN: Signed. Item nine is ‘Go outside.’ I honestly didn’t think we’d get to item nine.",
   "ui_title": "The Air Card",

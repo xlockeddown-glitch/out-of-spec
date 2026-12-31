@@ -112,7 +112,7 @@ func test_the_numbers_and_the_fixed_lines() -> String:
 	if absf(DipTest.value_at(YardQuests.LAG_S) - dipped) > 0.05 or absf(DipTest.value_at(0.0) - 20.0) > 1e-6:
 		return "The dip does not reach 63.2 % after one minute."
 	var words: Dictionary = {
-		YardQuests.reading(YardQuests.PLATE): "Climbs 0.50 °C every second. Clouds want 180 °C.",
+		YardQuests.reading(YardQuests.PLATE): "The oven climbs 0.50 °C every second. Clouds want 180 °C.",
 		YardQuests.reading(YardQuests.DIP): "70.6 °C after 60 seconds. That's 63.2 % of the way.",
 		YardQuests.line("again") % YardQuests.DIPPED_C: "Stop at 70.6 °C. Dip it again.",
 		YardQuests.line("behind"): "It isn't lying! It's telling the truth about a minute ago!",

@@ -84,7 +84,7 @@
     "five_weighings": {
       "name": "Five weighings",
       "asks": "Five weighings of the %s g mass: %s g. What is the scale's bias, in g?",
-      "mistakes": { "largest": "That is the error of one weighing. Use the mean of all five." },
+      "mistakes": { "largest": "That is the error of one weighing. What do all five say together?" },
       "general": "The five readings run from %s g to %s g, and the mass is %s g. Take their mean, then take the mass away."
     },
     "two_runs": {

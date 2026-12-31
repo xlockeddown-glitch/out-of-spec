@@ -104,7 +104,7 @@ const CONTROL_RESULTS: Dictionary = {
 		&"plant_deliver"],
 	"Nobody has asked for a survey here yet.": [
 		&"survey_sight", &"survey_look", &"survey_dig", &"survey_leave_out", &"survey_answer"],
-	"Nobody has asked for the stars' opinion yet.": [
+	"Nobody has asked you to check the stars yet.": [
 		&"star_borrow", &"star_sight"],
 	"Nobody has asked you to find a pod yet.": [
 		&"ping_borrow", &"ping_look", &"ping_note", &"ping_post", &"ping_knob", &"ping_mark"],

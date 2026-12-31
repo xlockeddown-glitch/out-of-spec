@@ -42,7 +42,7 @@
   "tie_date": "Its sticker had run out",
   "tie_door": "The pencil note on the back",
   "tie_hint_seal": "That says nobody touched it. It could still have drifted by itself.",
-  "tie_hint_was": "That tells you it was drifting high, and that the dry end moved most. It doesn't say how far it had got by that night.",
+  "tie_hint_was": "That tells you which way it was drifting, and that the dry end moved most. It doesn't say how far it had got by that night.",
   "tie_hint_date": "The date only tells you nobody had checked it. It can't tell you how far out it was.",
   "tied": "At %s %% it was out by %s then, and it's out by %s now. That's %s percentage points apart, and anything up to %s could just be the measuring. So today's errors will do for that night, with some extra uncertainty for the two years.",
 

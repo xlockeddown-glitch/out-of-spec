@@ -258,7 +258,7 @@
   "friend_at": 20,
   "memory_lines": {
     "gift_liked": "People out here bring me credits. You brought me a present.",
-    "gift_disliked": "If that is more biscuit reed, the answer is still no.",
+    "gift_disliked": "If you bring more biscuit reed, the answer is still no.",
     "quest_done": "I checked the job you did for me. I did not need to.",
     "quest_declined": "You passed on my offer. That is fair, and I would ask you again.",
     "quest_ignored": "That offer ran out while I waited to hear from you. I am not upset."

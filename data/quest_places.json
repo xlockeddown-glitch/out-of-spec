@@ -227,7 +227,7 @@
   },
   "finds": {
     "soup_for_two": {"first": "Count to the first lantern.", "second": "Count to the second lantern.", "arrived": "Find the door by counting the lanterns.", "home": "Follow the rope."},
-    "the_hill_breathes": {"found": "Finding the gap with air coming out is the puzzle.", "measured": "Work out the size of the room behind the wall."},
+    "the_hill_breathes": {"found": "Finding the gap the hill breathes through is the puzzle.", "measured": "Work out the size of the room behind the wall."},
     "eight_months_late": {"aged": "Compare the two stamps.", "gathered": "Find all six parcels."},
     "twelve_hundred_tall": {"found": "Follow the shadow to find the footnote."},
     "the_tray_that_stood_still": {"named": "Work out the speed from the two pictures.", "braked": "Work out the setting for the brake."},

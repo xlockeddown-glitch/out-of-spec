@@ -94,7 +94,7 @@
       "id": "ask_rover",
       "text": "Why is your rover in a puddle?",
       "replies": {
-        "sure": "I wanted to see how deep the puddle was. I still don't know, but it's deeper than the rover.",
+        "sure": "I wanted to see how deep the puddle was. Deep enough to hold a rover, it turns out.",
         "rueful": "I said it was resting. It's stuck. There, I've said it."
       },
       "moods": ["sure", "rueful"],
