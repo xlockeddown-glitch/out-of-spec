@@ -17,8 +17,8 @@ const PROBE: String = "soil_probe"
 const BENCH: StringName = &"calibrate_at_bench"
 const BONUS_LINE: String = "QUEST BONUS"
 const DONE_LINE: String = "QUEST DONE: The Thirsty Probe. Reward: 150 CR, 1 quest point, an XP certificate (200 XP)."
-const LIN_DONE: String = "LIN: Your probe is lying to you. Was. Better."
-const LIN_REFERENCE: String = "LIN: I checked your zero against my own scale."
+const LIN_DONE: String = "LIN: Your probe was reading wrong. It is better now."
+const LIN_REFERENCE: String = "LIN: I checked your zero against my own scale, twice"
 
 
 ## Runs `body` with the host's commands on a new farm. `fixtures` replace the

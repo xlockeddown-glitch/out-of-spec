@@ -119,7 +119,7 @@ func test_clear_loose_basalt_refusals_ore_cost_and_count() -> String:
 		var gs: GameStateScript = _state()
 		# Stale day refused.
 		_rover_at(gs, 4, beside)
-		if gs.clear_loose_basalt(day - 1, HOST) != "That was yesterday's floor. Look again.":
+		if gs.clear_loose_basalt(day - 1, HOST) != "The floor has changed since yesterday. Look again.":
 			problems.append("Stale day was not refused.")
 		# Wrong depth / no loose basalt here (depth 1 has no fall).
 		_rover_at(gs, 1, ZoneDepth.start_transform().origin)

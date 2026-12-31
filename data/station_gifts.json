@@ -5,7 +5,7 @@
     "intro": "For the station, from your farm. Your name goes on a brass plate.",
     "none": "There is no such gift on the list.",
     "given": "The farm has given that one already.",
-    "short": "Needs %s CR; the wallet holds %s.",
+    "short": "That costs %s CR. You have %s CR.",
     "for_good": "It goes to %s. Given is given: it can't be taken back or sold.",
     "to_go": "%s CR to go.",
     "building": "It is going up at %s. Done by morning.",

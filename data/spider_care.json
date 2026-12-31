@@ -39,7 +39,7 @@
     "not_here": "The tarantulas are in the dome.",
     "nobody": "Nobody lives in that tank.",
     "away": "The %s is in the pairing tank.",
-    "short": "A feed is %s CR. The wallet holds %s.",
+    "short": "A feed costs %s CR. You have %s CR.",
     "one_already": "There's a roach in there already.",
     "off_food": "The %s is off her food, as they are around a molt. A live roach could hurt her, so it goes back in the box.",
     "full": "The %s isn't hungry. She lets it walk past. It goes back in the box in the morning.",

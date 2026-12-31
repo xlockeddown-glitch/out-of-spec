@@ -3647,7 +3647,7 @@ func _show_tools(target: Dictionary) -> void:
 	var who := GameState.local_player_id
 	if CoopWalkers.driving.has(who) and GameState.carts.has(who):
 		var charge := ceili(100.0 * (1.0 - GameState.carts[who].used / GolfCart.RANGE_M))
-		line = "Cart %d %%" % charge if charge else "Cart 0 %. Slow today, full tomorrow."
+		line = "Cart %d %%" % charge if charge else "Cart 0 %. Slow until tomorrow."
 	_toolbar.present(_world_view.clear_rect(), line, off)
 
 
@@ -3698,7 +3698,7 @@ func _build_block_stack() -> void:
 		return
 	var stack: Dictionary = GameState.block_stack_target(GameState.local_player_id)
 	if stack.is_empty():
-		_hud.push_log("BLOCK STACK: a stack takes two gauge blocks. Dig for more.")
+		_hud.push_log("BLOCK STACK: you need at least two gauge blocks. Dig for more.")
 		return
 	var score: int = MinigameScore.SKIPPED
 	var helper_id: String = ""
@@ -3728,7 +3728,7 @@ func _build_block_stack() -> void:
 		_hud.push_log("BLOCK STACK REFUSED: %s" % str(record["reason"]))
 		return
 	if record.get("changed", false):
-		_hud.push_log("BLOCK STACK: the length asked for changed while you worked. %s was built from %s blocks, and the try is not graded." % [
+		_hud.push_log("BLOCK STACK: Orin's length changed while you were working. You built %s from %s blocks, so this try isn't graded." % [
 			GaugeStack.length_text(int(record["target"])), SP811.integer((record["sizes"] as Array).size())])
 		return
 	var graded: String = MinigameScore.grade_text(WringTheBlocks.GAME_NAME, int(record["score"]))
@@ -4589,7 +4589,7 @@ func _adjust_setpoint(cell: Vector3i, step: int) -> void:
 	if not is_inside_tree():
 		return
 	if setpoint < 0.0:
-		_hud.push_log("SET POINT NOT MOVED.")
+		_hud.push_log("The set point didn't change.")
 	elif FarmCommands.guest:
 		# The crop itself may not have reached this copy yet.
 		_hud.push_log("Irrigation set point %s %%" % SP811.number(setpoint * 100.0, 0))
@@ -4741,7 +4741,7 @@ func _on_ore_changed(ore: int) -> void:
 		_refresh_bram()
 
 
-const NO_FIELD_STANDARD: String = "FIELD CAL PAD: no reference standard on the colony for the pad's instruments."
+const NO_FIELD_STANDARD: String = "FIELD CAL PAD: you don't have a reference standard for these instruments yet."
 
 
 func _on_rover_entered_cal_pad() -> void:
@@ -4905,7 +4905,7 @@ func _try_buy_studs() -> void:
 		if not is_inside_tree() or not _bram_bay.rover_inside:
 			return
 	if problem.is_empty():
-		_bram_line = "Studs bite. The ice won't take you anywhere now."
+		_bram_line = "Your ice studs are on, Doc. You won't slide around out there now."
 	else:
 		_bram_line = problem
 		_hud.push_log("BRAM: " + problem, true)
@@ -5011,7 +5011,7 @@ func _try_wheel_service() -> void:
 	if not _in_bay():
 		return
 	if problem.is_empty():
-		_bram_line = "Five nuts, star order, each to the click. You're good for another %s m." % SP811.integer(roundi(GameState.wheel_service_due_m()))
+		_bram_line = "You did all five nuts in star order, each to the click. You're good for another %s m." % SP811.integer(roundi(GameState.wheel_service_due_m()))
 	else:
 		_bram_line = problem
 		_hud.push_log("BRAM: " + problem, true)

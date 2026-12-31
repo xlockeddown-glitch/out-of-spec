@@ -93,7 +93,7 @@ static func start(farm: Node, who: String, slot: int, day: int, mode: int, page:
 		held.page = page
 		return held.answer.duplicate()
 	if farm._stack_hands_busy(who):
-		return {"ok": false, "reason": "Free your hands first."}
+		return {"ok": false, "reason": "Finish what you're doing first."}
 	turn.ticket = Time.get_ticks_usec()
 	turn.answer = {"ok": true, "ticket": turn.ticket, "mode": mode, "level": farm.skill_level("hand_mining", who)}
 	turn.from = Time.get_ticks_msec() + (0 if mode == MinigameSettings.Mode.OFF else 7500)
