@@ -20,6 +20,7 @@ const PICTURES: Dictionary[Tool, Texture2D] = {
 	Tool.TRAIL: preload("res://assets/ui/toolbar/trail.png"),
 	Tool.ATV: preload("res://assets/ui/toolbar/atv.png"),
 	Tool.MOTORCYCLE: preload("res://assets/ui/toolbar/sidecar.png"),
+	Tool.MINE_CART: MineCart.ICON,
 	Tool.HANDS: preload("res://assets/ui/toolbar/hands.png"),
 	Tool.PROBE: preload("res://assets/ui/toolbar/probe.png"),
 	Tool.CHECK: preload("res://assets/ui/toolbar/check.png"),
@@ -342,6 +343,8 @@ static func ride_hint() -> String:
 
 
 static func _slot_number(tool: Tool) -> String:
+	if tool == Tool.MINE_CART and MineCart.here(CoopWalkers, GameState.local_player_id):
+		return "2" if _has_digit(2) else ""
 	if tool == Tool.TRAIL:
 		return "10"
 	if tool > 9:
@@ -383,16 +386,17 @@ func switch(event: InputEvent, area: Rect2, in_bay: bool) -> bool:
 		if code == KEY_0:
 			return _zero_free() and tools.pick(Tool.TRAIL)
 		if code >= KEY_1 and code <= KEY_9 and _has_digit(code - KEY_0):
+			if code == KEY_2 and Tool.MINE_CART in tools.slots and MineCart.here(CoopWalkers, GameState.local_player_id):
+				return tools.pick(Tool.MINE_CART)
 			return tools.pick(code - KEY_0)
-	var click := event as InputEventMouseButton
-	if click != null and area.has_point(click.position):
-		if click.button_index == MOUSE_BUTTON_LEFT:
-			var at: Vector2 = get_global_transform().affine_inverse() * click.position
+	if (event is InputEventMouseButton or event is InputEventScreenTouch) and area.has_point(event.position):
+		if event is InputEventScreenTouch or event.button_index == MOUSE_BUTTON_LEFT:
+			var at: Vector2 = get_global_transform().affine_inverse() * event.position
 			if not tools.pick(_slot_at(at)):
 				return false
 			_press = 0.0 if GameSettings.reduced_effects() else PRESS
 			return true
-		elif click.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-			tools.step(1 if click.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
+		elif event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			tools.step(1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
 			return true
 	return false

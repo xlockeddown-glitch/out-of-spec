@@ -6,8 +6,8 @@ extends "res://scripts/basalt_tunnels.gd"
 
 ## Where `_build_hub_decor` stands its timber set and stencil sign (world x, z); the camp test keeps clear of them.
 ## The timber frames the way home, south of the parked rover. The sign faces the camera beside the lift.
-const DECOR_TIMBER_AT := Vector3(-1.5, 0.0, 28.2)
-const DECOR_STENCIL_AT := Vector3(-4.5, 0.0, 18.9)
+const DECOR_TIMBER_AT := MineCart.DECOR_TIMBER_AT
+const DECOR_STENCIL_AT := MineCart.DECOR_STENCIL_AT
 const CRATE: String = "crate"
 ## The hatch down into the vent maze (slice 325).
 const VENT: String = "vent_hatch"
@@ -18,6 +18,8 @@ const SIGN: String = "sign"
 const ROCKFALL: String = "rockfall"
 const BAD_AIR: String = "bad_air"
 const CHARGE: String = "old_charge"
+## The landing, where a mine cart's owner puts the trip's ore out of a rescue's reach.
+const UNLOAD: String = "unload"
 ## Bad-air haze colour & height [PLACEHOLDER].
 const BAD_AIR_HAZE_COLOR := Color(0.68, 0.82, 0.22, 0.22)
 const BAD_AIR_HAZE_HEIGHT_M: float = 2.6
@@ -26,12 +28,12 @@ const CHARGE_DULL_RED := Color(0.55, 0.16, 0.14)
 const CHARGE_SAFE_GREY := Color(0.45, 0.47, 0.50)
 
 ## Rockfall and prop look [PLACEHOLDER].
-const RUBBLE_SCALE: float = 2.2
+const RUBBLE_SCALE: float = MineCart.RUBBLE_SCALE
 ## How far north of its cell's middle a floor plan's sign stands [PLACEHOLDER].
-const PLAN_SIGN_BACK_M: float = 1.0
+const PLAN_SIGN_BACK_M: float = MineCart.PLAN_SIGN_BACK_M
 ## How far a seam's middle stands from the rock.
 const SEAM_OUT_M: float = 0.45
-const ARCH_SPAN_M: float = 3.0
+const ARCH_SPAN_M: float = MineCart.ARCH_SPAN_M
 const ARCH_HEIGHT_M: float = 2.2
 ## Each depth below 1 is this much darker, to a floor [PLACEHOLDER].
 const DIM_PER_LEVEL: float = 0.08
@@ -42,11 +44,22 @@ const DIM_FLOOR: float = 0.5
 var _built_shored: Array = []
 var _built_air_cleared: Array = []
 var _built_charges_safe: Array = []
+var _stove_body: StaticBody3D
 var _rockfalls: Node3D
 var _bad_air: Node3D
 var _charges: Node3D
 var _decor: Node3D
 var _ambience: MineAmbience
+## Hands and the mine cart, for a walker who has built one.
+var _bar: FarmToolbar
+
+
+func _ready() -> void:
+	super()
+	_bar = FarmToolbar.new()
+	_hud.get_parent().add_child(_bar)
+	# Panels stay in front of it, as on the farm.
+	_hud.get_parent().move_child(_bar, _verb_prompt.get_index())
 
 
 func _zone_id() -> String:
@@ -91,16 +104,23 @@ func _build_zone() -> void:
 			_draw_charge(charge)
 		_build_depth_decor()
 		if ZoneDepth.has_way_down(_built_depth):
-			_depth_props.build_hatch(_built_depth)
+			_depth_props.build_hatch(_built_depth, MineDepth.ZONE)
+			_block_hatch_arch()
 		GameState.finds_changed.connect(_on_finds_changed)
 	else:
 		_depth_props.build_hatch(0, MineDepth.ZONE)
+		_block_hatch_arch()
 		_draw_crate()
 		_draw_sign()
 		_build_hub_decor()
 		_rover.get_parent().add_child(CampProps.new(MineDepth.ZONE))
+		# The heater stove juts past the tent.
+		_stove_body = MineCart.obstacle(_depth_props, Camp.position(MineDepth.ZONE) + MineCart.STOVE_OFFSET, MineCart.STOVE_M)
+		_block_stove()
+		GameState.camps_changed.connect(_block_stove)
 	# The lift station: at the hub, and at the depths that have one (3 and 6). Broken until repaired.
 	if ZoneDepth.is_lift_depth(_built_depth, _zone_id()) or _built_depth == 0:
+		MineCart.obstacle(_depth_props, ZoneDepth.lift_position(_built_depth) + LiftBeacon.LIFT_OFFSET, MineCart.LIFT_BEACON_M)
 		_depth_props.build_lift(_built_depth, GameState.is_lift_repaired(MineDepth.ZONE, _lift_depth()))
 		GameState.lifts_changed.connect(_on_lifts_changed)
 	_add_scatter()
@@ -141,15 +161,16 @@ func _hung_lamps() -> Array[Vector3]:
 	return [MinePlans.middle_of(timber[0]), MinePlans.middle_of(timber[-1])]
 
 
-## Head-frame yard dressing [PLACEHOLDER]. All meshes are visual only.
+## Head-frame yard dressing [PLACEHOLDER].
 func _build_hub_decor() -> void:
 	var shaft: Vector3 = MineDepth.hatch_position()
 	MineLook.add_head_frame(_decor, shaft)
 	ColonyMineArt.add_wall_fittings(_decor)
 	MineLook.add_winch_house(_decor, TunnelRock.at_in(MineDepth.hub_grid(), MineDepth.WINCH_CELL), 180.0)  # shutter faces north, into the yard
-	MineLook.add_timber_set(_decor, DECOR_TIMBER_AT, 7.8, 3.0, 0.0, true)
+	for timber: Array in MineCart.timber_sets(0, {}):
+		MineLook.add_timber_set(_decor, timber[0], timber[1], timber[2], timber[3], true)
 	MineLook.add_rail_track(_decor, shaft + Vector3(0.0, 0.0, -5.1), 4.0, 0.0, true)
-	MineLook.add_stencil_sign(_decor, DECOR_STENCIL_AT, "COLONY MINE 01", "ORE DRIFT // KEEP CLEAR")
+	MineLook.add_stencil_sign(_decor, MineCart.stencils(0, {})[0][0], "COLONY MINE 01", "ORE DRIFT // KEEP CLEAR")
 	_build_crawl_hatch()
 	_build_crawl_hatch(VentMaze.hub_position(), "VENT HATCH")
 
@@ -162,7 +183,7 @@ func _build_crawl_hatch(at: Vector3 = MineCrawl.hub_position(), caption: String 
 
 ## Depth dressing (every depth below the hub): timber sets along the main north-south trunk, a short
 ## abandoned rail track, dead hanging lamps, and a faded stencil sign tucked
-## against the landing wall (visual only, zero collision) [PLACEHOLDER].
+## against the landing wall [PLACEHOLDER].
 func _build_depth_decor() -> void:
 	var plan: Dictionary = MinePlans.plan_of(ZoneDepth.local_layout)
 	if not plan.is_empty():
@@ -170,30 +191,29 @@ func _build_depth_decor() -> void:
 		_darken_decor()
 		return
 	# Nothing stands on the hatch (x -1.5, z 7.5, a 1.4 m disc): the first set is beyond it.
-	MineLook.add_timber_set(_decor, Vector3(0.0, 0.0, 10.5), 5.4, 2.9, 0.0, true)
-	MineLook.add_timber_set(_decor, Vector3(0.0, 0.0, -1.5), 5.4, 2.9, 0.0, false)
-	MineLook.add_timber_set(_decor, Vector3(0.0, 0.0, -10.5), 5.4, 2.9, 0.0, true)
+	var sets: Array = MineCart.timber_sets(_built_depth, {})
+	for index: int in sets.size():
+		var timber: Array = sets[index]
+		MineLook.add_timber_set(_decor, timber[0], timber[1], timber[2], timber[3], index != 1)
 	MineLook.add_rail_track(_decor, Vector3(0.0, 0.0, -2.0), 14.0, 0.0, true)
-	MineLook.add_stencil_sign(_decor, Vector3(9.6, 0.0, 13.5), "LEVEL %02d DRIFT" % _built_depth, "SHORE BEFORE ENTRY", -90.0)
+	MineLook.add_stencil_sign(_decor, MineCart.stencils(_built_depth, {})[0][0], "LEVEL %02d DRIFT" % _built_depth, "SHORE BEFORE ENTRY", -90.0)
 	_darken_decor()
 
 
 ## The same dressing on a floor plan (MinePlans), where the plan says it fits: a timber set across each
 ## passage, a track that runs as far as the ore did, and two stencil signs.
 func _build_plan_decor(plan: Dictionary) -> void:
-	var timber: Array = plan["timber"]
-	for index: int in timber.size():
-		var area: Rect2i = timber[index]
-		var turn: float = 0.0 if area.size.x > area.size.y else 90.0
-		MineLook.add_timber_set(_decor, MinePlans.middle_of(area), 5.4, 2.9, turn, index == 0 or index == timber.size() - 1)
+	var sets: Array = MineCart.timber_sets(_built_depth, ZoneDepth.local_layout)
+	for index: int in sets.size():
+		var timber: Array = sets[index]
+		MineLook.add_timber_set(_decor, timber[0], timber[1], timber[2], timber[3], index == 0 or index == sets.size() - 1)
 	var rail: Rect2i = plan["rail"]
 	var along_x: bool = rail.size.x > rail.size.y
 	var length_m: float = maxi(rail.size.x, rail.size.y) * TunnelRock.CELL_M - 1.0
 	MineLook.add_rail_track(_decor, MinePlans.middle_of(rail), length_m, 90.0 if along_x else 0.0, true)
-	MineLook.add_stencil_sign(_decor, Vector3(9.6, 0.0, 13.5), "LEVEL %02d DRIFT" % _built_depth, "SHORE BEFORE ENTRY", -90.0)
-	# Against the rock on its cell's north side, facing the camera.
-	var sign_at: Vector3 = TunnelRock.at_in(ZoneDepth._blank(), plan["sign"]) + Vector3(0.0, 0.0, -PLAN_SIGN_BACK_M)
-	MineLook.add_stencil_sign(_decor, sign_at, plan["title"], plan["line"], 0.0)
+	var spots: Array = MineCart.stencils(_built_depth, ZoneDepth.local_layout)
+	MineLook.add_stencil_sign(_decor, spots[0][0], "LEVEL %02d DRIFT" % _built_depth, "SHORE BEFORE ENTRY", spots[0][1])
+	MineLook.add_stencil_sign(_decor, spots[1][0], plan["title"], plan["line"], spots[1][1])
 
 
 ## A little darker each depth [PLACEHOLDER]: a dark slab laid over the floor decor would be
@@ -229,7 +249,20 @@ func _draw_rockfall(fall: Dictionary) -> void:
 		_rockfalls.add_child(TunnelLook.label("%s SHORED" % id.to_upper(), at + Vector3(0.0, 2.7, 0.0), TunnelLook.CRYSTAL))
 	else:
 		MineLook.add_mine_rubble(_rockfalls, at, RUBBLE_SCALE)
+		MineCart.obstacle(_rockfalls, at, MineCart.RUBBLE_M * RUBBLE_SCALE)
 		_rockfalls.add_child(TunnelLook.warning("%s ROCKFALL" % id.to_upper(), at + Vector3(0.0, 1.9, 0.0), TunnelLook.BROKEN_RED))
+
+
+## The way down's arch is drawn for every hub; only here do its legs stop a mine cart.
+func _block_hatch_arch() -> void:
+	var hatch := _depth_props.get_node("Hatch") as Node3D
+	for side: float in [-0.5, 0.5]:
+		MineCart.obstacle(hatch, Vector3(side * ZoneDepthProps.HATCH_ARCH_SPAN_M, 0.0, MineCart.ARCH_LEG_Z_M), Vector3(MineLook.TIMBER_FOOT_W, ZoneDepthProps.HATCH_ARCH_HEIGHT_M, MineLook.TIMBER_FOOT_W))
+
+
+## The stove stands once the camp is open.
+func _block_stove() -> void:
+	_stove_body.set_deferred("collision_layer", MineCart.PROP_LAYER if GameState.camps_open.has(MineDepth.ZONE) else 0)
 
 
 ## The crate that sells shoring props, with the fan crate beside it [PLACEHOLDER].
@@ -243,6 +276,7 @@ func _draw_fan_crate(at: Vector3) -> void:
 	crate.name = "FanCrate"
 	crate.position = at
 	ColonyMineArt.add_fan_crate(crate)
+	MineCart.obstacle(crate, Vector3.ZERO, MineCart.FAN_CRATE_M)
 	crate.add_child(TunnelLook.label("FAN CRATE", Vector3(0.0, 1.75, 0.0), MineLook.CRATE_LABEL))
 	_depth_props.add_child(crate)
 
@@ -258,6 +292,7 @@ func _draw_bad_air(pocket: Variant) -> void:
 		fan.name = "PocketFan"
 		fan.position = edge
 		ColonyMineArt.add_running_fan(fan)
+		MineCart.obstacle(fan, Vector3.ZERO, MineCart.FAN_M)
 		fan.add_child(TunnelLook.label("FAN RUNNING", Vector3(0.0, 1.4, 0.0), TunnelLook.CRYSTAL))
 		_bad_air.add_child(fan)
 		return
@@ -323,13 +358,79 @@ func _draw_sign() -> void:
 	board.name = "NoticeSign"
 	board.position = MineDepth.sign_position()
 	_depth_props.add_child(board)
+	MineCart.obstacle(board, Vector3.ZERO, MineCart.BOARD_M)
 	MineLook.add_sign_trim(board)
 
 
 func _process(_delta: float) -> void:
 	_process_zone(_mine_near)
+	_step_bar()
 	if _ambience != null and is_instance_valid(_ambience):
 		_ambience.set_bad_air(_below and _rover.away_text() == "" and MineDepth.in_pocket(ZoneDepth.local_layout, _rover.global_position))
+
+
+func _step_bar() -> void:
+	if _bar == null:
+		return
+	var who: String = GameState.local_player_id
+	if _moving or SceneSwitcher.is_busy() or not MineCart.here(CoopWalkers, who) or not FirstWheels.owns(GameState.rides, who, MineCart.ID):
+		_bar.tools = null
+		return
+	_bar.sync(false)
+	var off: Dictionary[FarmTools.Tool, String] = {}
+	var why: String = _cart_problem()
+	if why != "":
+		off[FarmTools.Tool.MINE_CART] = why
+	var line: String = ""
+	if _cart_owns_press():
+		line = why if why != "" else VerbPrompt.text_for("Step off" if MineCart.riding(CoopWalkers, who) else "Ride mine cart")
+	_bar.present(_world_view.clear_rect(), line, off)
+
+
+func _cart_problem() -> String:
+	if not MineCart.riding(CoopWalkers, GameState.local_player_id) and _walkers != null and _walkers._own != null and not (_walkers._own as TunnelWalker).room_for_cart():
+		return "Move to a clear spot."
+	return FarmTools.problem(FarmTools.Tool.MINE_CART, Vector3i.ZERO, true, "")
+
+
+## The next E press is the cart's: it is picked, and nothing in reach wants the key.
+func _cart_owns_press() -> bool:
+	return _bar != null and _bar.tools != null and not _at_exit() and _bar.tools.for_press(verb_target()) == FarmTools.Tool.MINE_CART
+
+
+func _input(event: InputEvent) -> void:
+	# Take a slot click before the scenery behind it can hear it.
+	if _bar == null or _bar.tools == null:
+		return
+	if event is InputEventScreenTouch and event.pressed and _bar.free_to_use() and _hub_near.get("kind") == UNLOAD \
+			and _verb_prompt.visible and _verb_prompt.get_global_rect().has_point(event.position):
+		get_viewport().set_input_as_handled()
+		_use_unload()
+	elif (event is InputEventMouseButton or event is InputEventJoypadMotion or event is InputEventScreenTouch) and _bar.switch(event, _world_view.clear_rect(), false):
+		get_viewport().set_input_as_handled()
+		if event is InputEventScreenTouch and _bar.tools.picked() == FarmTools.Tool.MINE_CART:
+			_toggle_cart()
+
+
+func _toggle_cart() -> void:
+	var why: String = _cart_problem()
+	if why != "":
+		_hud.push_log(why, true)
+	else:
+		CoopWalkers.toggle_ride(GameState.local_player_id, MineCart.ID)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _bar != null and _bar.tools != null and _bar.free_to_use() and event.is_pressed() and not event.is_echo():
+		if event is InputEventKey and _bar.switch(event, _world_view.clear_rect(), false):
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed(&"interact") and not _moving and not SceneSwitcher.is_busy() \
+				and not QuestsUI.other_panel_open(get_tree()) and _cart_owns_press():
+			get_viewport().set_input_as_handled()
+			_toggle_cart()
+			return
+	super(event)
 
 
 func _gate_name() -> String:
@@ -415,7 +516,8 @@ func _mine_near() -> Dictionary:
 			return { "kind": CRATE, "id": "" }
 		if MineDepth.near_sign(at):
 			return { "kind": SIGN, "id": "" }
-		return _camp_near()
+		var camp: Dictionary = _camp_near()
+		return camp if not camp.is_empty() else _unload_near(at)
 	if ZoneDepth.has_way_down(_built_depth) and ZoneDepth.near_descent(at, _built_depth):
 		return { "kind": HATCH, "id": "" }
 	var found: Dictionary = _nearest_find()
@@ -441,7 +543,15 @@ func _mine_near() -> Dictionary:
 			return air_near
 		"charge":
 			return charge_near
-	return {}
+	return _unload_near(at)
+
+
+## The landing, for a mine cart's owner on foot with new ore from this trip, or {}.
+func _unload_near(at: Vector3) -> Dictionary:
+	if not _on_foot() or not FirstWheels.owns(GameState.rides, GameState.local_player_id, MineCart.ID) \
+			or not MineCart.near_unload(at) or GameState.ore_carried_in() <= 0 or _at_exit():
+		return {}
+	return { "kind": UNLOAD, "id": str(GameState.ore_carried_in()) }
 
 
 func _near_station(at: Vector3) -> bool:
@@ -511,6 +621,8 @@ func _tell_hub() -> void:
 		CHARGE:
 			_hud.push_log("OLD CHARGE: press %s to make it safe." % Controls.prompt(&"interact"))
 			_tell_tip(&"charge")
+		UNLOAD:
+			_hud.push_log("LANDING: press %s to unload %s crystal ore. A rescue can't take it then." % [Controls.prompt(&"interact"), SP811.integer(int(_hub_near["id"]))])
 
 
 func _hub_verb(target: Dictionary) -> String:
@@ -539,6 +651,8 @@ func _hub_verb(target: Dictionary) -> String:
 			return "Run a fan (%d held)" % GameState.mine_fans
 		CHARGE:
 			return "Make the old charge safe"
+		UNLOAD:
+			return "Unload %s ore" % SP811.integer(int(target["id"]))
 	return super._hub_verb(target)
 
 
@@ -562,6 +676,8 @@ func _use_hub(target: Dictionary) -> void:
 			_use_fan(str(target["id"]))
 		CHARGE:
 			_use_charge(str(target["id"]))
+		UNLOAD:
+			_use_unload()
 		_:
 			super._use_hub(target)
 
@@ -572,6 +688,7 @@ func _go_crawl(id: String = MineCrawl.ID) -> void:
 	if _crawl_problem() != "":
 		_hud.push_log(("VENT HATCH: " if id == VentMaze.ID else "CRAWLSPACE: ") + _crawl_problem())
 		return
+	CoopWalkers.step_off(GameState.local_player_id)
 	_prepare_crawl(id)
 	SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
 
@@ -618,6 +735,14 @@ func _use_charge(charge_id: String) -> void:
 		return
 	_told_hub = ""
 	_hud.push_log("OLD CHARGE: " + (problem if problem != "" else "made it safe; recovered a spent detonator (+%d CR)." % MineDepth.charge_reward_credits(_built_depth)))
+
+
+func _use_unload() -> void:
+	var problem: String = await FarmCommands.request(&"unload_mine_cart", [_built_day])
+	if not is_inside_tree():
+		return
+	_told_hub = ""
+	_hud.push_log("LANDING: " + (problem if problem != "" else "Your ore is safe now."))
 
 
 func _taken_today() -> Array:

@@ -34,6 +34,10 @@ const CRATE_LABEL: Color = ScopeTheme.AMBER
 ## Timber set, rail track, lamp, and sign proportions, in metres [PLACEHOLDER].
 const TIMBER_POST_W: float = 0.26
 const TIMBER_FOOT_W: float = 0.42
+## The head-frame's two timber sets over the shaft.
+const HEAD_FRAME_HALF_M: float = 1.8
+const HEAD_FRAME_SPAN_M: float = 3.6
+const HEAD_FRAME_HEIGHT_M: float = 4.6
 const TIMBER_FOOT_H: float = 0.14
 const TIMBER_CAP_H: float = 0.28
 const TIMBER_CAP_D: float = 0.30
@@ -76,7 +80,7 @@ static func flat_mat(color: Color, roughness: float = TunnelLook.MATTE_ROUGHNESS
 
 ## Old mine timber set: twin posts with iron shoes, overhead cap beam, lagging
 ## planks, angled knee braces, rusted iron tie-plates, and optional dead hanging
-## lamp (visual only, no collision) [PLACEHOLDER].
+## lamp. The cart has to clear the posts [PLACEHOLDER].
 static func add_timber_set(parent: Node3D, at: Vector3, span_m: float, height_m: float, rot_y_deg: float = 0.0, with_lamp: bool = false) -> Node3D:
 	var frame := Node3D.new()
 	frame.name = &"TimberSet"
@@ -91,6 +95,7 @@ static func add_timber_set(parent: Node3D, at: Vector3, span_m: float, height_m:
 
 	for side: int in [-1, 1]:
 		var x: float = half * float(side)
+		MineCart.obstacle(frame, Vector3.RIGHT * x, Vector3(TIMBER_FOOT_W, height_m, TIMBER_FOOT_W))
 		frame.add_child(TunnelLook.part(TunnelLook.box(Vector3(TIMBER_FOOT_W, TIMBER_FOOT_H, TIMBER_FOOT_W)),
 				Vector3(x, TIMBER_FOOT_H * 0.5, 0.0), iron_mat))
 		frame.add_child(TunnelLook.part(TunnelLook.box(Vector3(TIMBER_POST_W, height_m, TIMBER_POST_W)),
@@ -126,8 +131,8 @@ static func add_head_frame(parent: Node3D, at: Vector3) -> void:
 	tower.position = at
 	var timber: Material = flat_mat(TIMBER_OLD)
 	var iron: Material = flat_mat(RUST_IRON)
-	for z: float in [-1.8, 1.8]:
-		add_timber_set(tower, Vector3(0.0, 0.0, z), 3.6, 4.6, 0.0, z < 0.0)
+	for z: float in [-HEAD_FRAME_HALF_M, HEAD_FRAME_HALF_M]:
+		add_timber_set(tower, Vector3(0.0, 0.0, z), HEAD_FRAME_SPAN_M, HEAD_FRAME_HEIGHT_M, 0.0, z < 0.0)
 	for x: float in [-1.8, 1.8]:
 		tower.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.24, 0.28, 3.2)),
 				Vector3(x, 4.65, 0.0), timber))
@@ -145,6 +150,7 @@ static func add_head_frame(parent: Node3D, at: Vector3) -> void:
 ## The plank hut over the winch, its shutter facing the yard [PLACEHOLDER].
 static func add_winch_house(parent: Node3D, at: Vector3, rot_y_deg: float = 0.0) -> void:
 	var house: MeshInstance3D = MoonProps.place(parent, "WinchHouse", CaveHuts.winch_house(), at, rot_y_deg)
+	MineCart.obstacle(house, Vector3.ZERO, house.get_aabb().size)
 	house.add_child(TunnelLook.label("WINCH HOUSE", Vector3(0.0, 2.95, 0.0)))
 
 
@@ -243,6 +249,7 @@ static func add_stencil_sign(parent: Node3D, at: Vector3, title: String = "COLON
 	var rust_mat: Material = flat_mat(RUST_IRON)
 	var iron_mat: Material = flat_mat(IRON_DARK)
 
+	MineCart.obstacle(sign_node, Vector3.ZERO, Vector3(SIGN_WIDTH_M, MineCart.STENCIL_M.y, MineCart.STENCIL_M.z))
 	var post_x: float = SIGN_WIDTH_M * 0.42
 	for sx: float in [-post_x, post_x]:
 		sign_node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.18, 0.08, 0.18)), Vector3(sx, 0.04, 0.0), iron_mat))
@@ -294,14 +301,15 @@ static func add_mine_rubble(parent: Node3D, at: Vector3, scale_factor: float = 1
 	return pile
 
 
-## The arch of a room that has been shored up: round logs on iron shoes, strapped and braced
-## (visual only, no collision).
+## The arch of a room that has been shored up: round logs on iron shoes, strapped and braced.
 static func add_shored_arch(parent: Node3D, at: Vector3, span_m: float, height_m: float, rot_y_deg: float = 0.0) -> Node3D:
 	var arch := Node3D.new()
 	arch.name = &"SupportArch"
 	arch.position = at
 	arch.rotation_degrees = Vector3(0.0, rot_y_deg, 0.0)
 	MineProps.shored_arch(arch, span_m, height_m)
+	for side: int in [-1, 1]:
+		MineCart.obstacle(arch, Vector3.RIGHT * span_m * 0.5 * side, Vector3(TIMBER_FOOT_W, height_m, TIMBER_FOOT_W))
 	parent.add_child(arch, true)
 	return arch
 
@@ -312,6 +320,7 @@ static func build_prop_crate(at: Vector3) -> Node3D:
 	crate.name = "PropCrate"
 	crate.position = at
 	ColonyMineArt.add_shoring(crate)
+	MineCart.obstacle(crate, Vector3.ZERO, MineCart.PROP_CRATE_M)
 	crate.add_child(TunnelLook.label("PROP CRATE", Vector3(1.0, 1.55, -1.0), CRATE_LABEL))  # Clear of the fan crate behind it.
 	return crate
 

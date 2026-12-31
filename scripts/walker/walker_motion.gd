@@ -117,6 +117,7 @@ const WHEEL_RADIUS_M := {
 	FirstWheels.TRAIL: 0.18,
 	FirstWheels.ATV: ATV_WHEEL_RADIUS_M,
 	FirstWheels.MOTORCYCLE: Motorcycle.WHEEL_RADIUS_M,
+	FirstWheels.MINE_CART: MineCart.WHEEL_RADIUS_M,
 	FirstWheels.BOARD: 0.11,
 	FirstWheels.SCOOTER: 0.14,
 	FirstWheels.ELECTRIC: 0.17,
@@ -125,6 +126,7 @@ const WHEEL_RADIUS_M := {
 
 func ride(model: WalkerModel, kind: String, delta: float) -> void:
 	var bike: bool = kind == FirstWheels.MOTORCYCLE
+	var cart: bool = kind == FirstWheels.MINE_CART
 	var board: bool = kind in [FirstWheels.BOARD, FirstWheels.TRAIL]
 	var powered: bool = FirstWheels.powered(kind) and GameState.ride_charge(model._carrier, kind) > 0.0
 	var still: bool = GameSettings.reduced_effects()
@@ -151,12 +153,13 @@ func ride(model: WalkerModel, kind: String, delta: float) -> void:
 	if model._stem != null:
 		model._stem.rotation = Vector3(0, _lean, 0)
 		model._wheels[0].rotation.y = _lean
-	if kind == FirstWheels.ATV or bike:
+	if kind == FirstWheels.ATV or bike or cart:
 		_last_speed = speed
 		if not bike or Motorcycle.STEERED_WHEELS > 1:
 			model._wheels[1].rotation.y = _lean
 		var pivot: Vector3 = model._stem.position * model._ride_slot.model_scale
-		var seat_y: float = ((Motorcycle.SEAT_HEIGHT_M if bike else ATV_SEAT_HEIGHT_M) + hop) / model._figure.scale.y
+		var seat_m: float = Motorcycle.SEAT_HEIGHT_M if bike else (MineCart.SEAT_HEIGHT_M if cart else ATV_SEAT_HEIGHT_M)
+		var seat_y: float = (seat_m + hop) / model._figure.scale.y
 		model._figure.rotation.y = 0.0
 		# The bottom of the suit sits 0.056 m below the hip joint in figure space.
 		var seat_lift: float = seat_y + 0.056 - model._hip_voxels * WalkerModel.VOXEL_M
@@ -168,13 +171,15 @@ func ride(model: WalkerModel, kind: String, delta: float) -> void:
 			# Center the bottom of the sole on the sloped rubber step.
 			var sole: Vector3 = model._soles[side].get_center()
 			sole.y = model._soles[side].position.y
-			var step: Vector3 = Motorcycle.FOOT_REST if bike else Vector3(0.35, 0.25, -0.1)
+			var step: Vector3 = Motorcycle.FOOT_REST if bike else (MineCart.FOOT_REST if cart else Vector3(0.35, 0.25, -0.1))
 			step = Vector3(sign_x * step.x, step.y + hop, step.z)
 			leg.rotation = Vector3(0.52, 0.0, sign_x * 0.18)
 			leg.position = step / model._figure.scale.y - leg.basis * sole
 			var grip: Vector3 = ATV_GRIP_LEFT if side == 0 else ATV_GRIP_RIGHT
 			if bike:
 				grip = Motorcycle.GRIP_LEFT if side == 0 else Motorcycle.GRIP_RIGHT
+			elif cart:
+				grip = MineCart.GRIP_LEFT if side == 0 else MineCart.GRIP_RIGHT
 			grip = pivot + model._stem.basis * (grip - pivot)
 			_grip(model, side, (grip + Vector3.UP * hop) / model._figure.scale.y)
 		return

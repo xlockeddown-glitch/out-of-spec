@@ -12,6 +12,8 @@ const CuteProps = preload("res://scripts/world/cute_props.gd")
 const POST_LEFT := Vector3(-1.0, 1.4, -1.0)
 const POST_RIGHT := Vector3(1.0, 1.4, -1.0)
 const POST_DOWN := Vector3(1.5, 1.0, -1.0)
+const POST_W: float = 0.36
+const POST_DOWN_W: float = 0.8
 const ORE: Color = TunnelLook.CRYSTAL
 const MINERAL: Color = TunnelLook.BRASS
 const SAMPLE: Color = TunnelLook.ICE
@@ -60,8 +62,8 @@ func build_lift(depth: int, repaired: bool) -> void:
 ## The two gantry posts stop walkers; a post that is down is wider.
 static func _lift_colliders(lift: Node3D, repaired: bool) -> void:
 	if ZoneDepth.local_zone in CoopWalkers.WALK_ZONES:
-		TunnelWalker.prop_box(lift, POST_LEFT, Vector3(0.36, 2.8, 0.36))
-		TunnelWalker.prop_box(lift, POST_RIGHT if repaired else POST_DOWN, Vector3(0.36 if repaired else 0.8, 2.6, 0.36))
+		TunnelWalker.prop_box(lift, POST_LEFT, Vector3(POST_W, 2.8, POST_W))
+		TunnelWalker.prop_box(lift, POST_RIGHT if repaired else POST_DOWN, Vector3(POST_W if repaired else POST_DOWN_W, 2.6, POST_W))
 
 
 ## The day's rockfall of a deep depth: a big rubble pile in the floor cell beside the blocked

@@ -4,6 +4,8 @@ extends RefCounted
 const TRAIL := "trail"
 const ATV := "atv"
 const MOTORCYCLE := "motorcycle"
+const MINE_CART := "mine_cart"
+const CART_SPEEDS_MPS := [10.0, 10.3, 10.6, 11.0]
 const RIDES := {
 	TRAIL: {
 		"name": "Trail board",
@@ -42,6 +44,20 @@ const RIDES := {
 			{"id": "bike_sidecar", "name": "Sidecar", "source": "laundry", "count": 10, "hint": "Peg up loose laundry on the wash lines"},
 		],
 	},
+	# Runs on a good push, so it has no range. A better grade gives it a little more speed.
+	MINE_CART: {
+		"name": "Mine cart",
+		"needs": TRAIL,
+		"speeds": {"path": CART_SPEEDS_MPS[0], "open": CART_SPEEDS_MPS[0], "limit": 12.0},
+		"tops": CART_SPEEDS_MPS,
+		"ranges": [0, 0, 0, 0],
+		"parts": [
+			{"id": "cart_tub", "name": "Tub", "source": "the_gate_key", "count": 1, "hint": "Mine two Lava Tubes fissures for The Gate Key"},
+			{"id": "cart_wheels", "name": "Flanged wheels", "source": "take_mine_find", "count": 20, "hint": "Pick up finds in the Colony Mine"},
+			{"id": "cart_brake", "name": "Brake", "source": "shore_room", "count": 8, "hint": "Shore up rockfalls in the Colony Mine"},
+			{"id": "cart_bars", "name": "Handlebars", "source": "night_shift_in_the_mine", "count": 1, "hint": "Camp and take a find for Night Shift in the Mine"},
+		],
+	},
 }
 const DIGGER := "digger"
 const NO_DIGGER := "No digger on this tractor. Get out and use the shovel, or build one at Bram's."
@@ -53,6 +69,8 @@ const TOOLS := {
 		{"id": "hoses", "name": "Hoses", "source": "short_measure", "count": 1, "hint": "Sort out the short measure at Bram's"},
 	]},
 }
+## Sources that wait for the Colony Mine's gate.
+const NEEDS_THE_MINE := ["the_gate_key", "old_props", "take_mine_find", "shore_room", "night_shift_in_the_mine"]
 const GRADES := ["Standard", "Good", "Fine", "Reference"]
 
 
@@ -65,7 +83,7 @@ static func count(farm: Node, who: String, source: String) -> int:
 			return int(QuestEngine.is_done(farm, source))
 		"brams_ore_run":
 			return int(QuestEngine.is_done(farm, source, who))
-		"beacon_run", "old_props":
+		"beacon_run", "old_props", "the_gate_key", "night_shift_in_the_mine":
 			return int(QuestEngine.is_done(farm, source))
 		"cores", "laundry":
 			var prefix: String = "core_" if source == "cores" else "wash_"
@@ -115,10 +133,18 @@ static func hint(farm: Node, who: String, part: Dictionary) -> String:
 		var need_level: int = int(beacon.get("gates", {}).get("lab_level", 5))
 		if farm.lab_level() < need_level:
 			return "Reach lab level %d for Beacon Run" % need_level
+	if part.source in NEEDS_THE_MINE and not QuestEngine.is_done(farm, "the_gate_key"):
+		var key_level: int = _quest_level("the_gate_key")
+		if farm.lab_level() < key_level:
+			return "Reach lab level %d for The Gate Key" % key_level
+		return part.hint if part.source == "the_gate_key" else "Finish The Gate Key for Bram first"
+	if part.source == "night_shift_in_the_mine" and not farm.quest_state.has(part.source):
+		var shift: Dictionary = DataManager.get_record(&"quests", part.source, "quests")
+		if farm.lab_level() < shift.gates.lab_level:
+			return "Reach lab level %d for Night Shift in the Mine" % shift.gates.lab_level
+		if not QuestEngine.offer_holds(farm, shift.offer, []):
+			return "Visit the Colony Mine first for Night Shift in the Mine"
 	if part.source == "old_props":
-		if not QuestEngine.is_done(farm, "the_gate_key"):
-			var key_level: int = _quest_level("the_gate_key")
-			return "Reach lab level %d for The Gate Key" % key_level if farm.lab_level() < key_level else "Finish The Gate Key for Bram first"
 		var props_level: int = _quest_level("old_props")
 		if farm.lab_level() < props_level:
 			return "Reach lab level %d for Old Props" % props_level

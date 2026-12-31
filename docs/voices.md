@@ -77,8 +77,8 @@ Quotes in "Sounds like" are from the game.
 - **Ballast**: proud of a full-size error. "(11 ± 3) m/s. A smidge. I'd like that put on a flag."
 - **Hush**: soft and sorry. Never lies, but rounds and changes the subject. Gives the true number if you ask twice.
 - **Odile Brack** (`odile`): a dry lifeguard with an empty beach. "No running. I can hear it with my eyes shut."
-- **Hester Loveday** (`hester`): brisk and hopeful, and counts her misses out loud. "Round, and dark at the edges. You do listen."
-- **Desmond Oakes** (`desmond`): careful, dry and kind. Says what things cost, and never that he is afraid. "I'll enter it under sundries."
+- **Hester Loveday** (`hester`): brisk, warm and hopeful, and happy to talk about the eclipses she missed. "It's round and dark at the edges, just like an eclipse! You do listen."
+- **Desmond Oakes** (`desmond`): careful, dry and kind. Says what things cost, and never that he is afraid. "I looked at the price of a bigger tent. We're keeping this tent."
 
 ## What the check can't see
 
