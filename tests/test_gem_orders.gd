@@ -81,33 +81,63 @@ func test_no_rare_gem_order_before_its_day() -> String:
 	return "" if later.has_all(RARE) else "A rare gem was never ordered."
 
 
-## The most stones of `gem` a player can turn up on the farm and at the river while one
-## order is open: every ore pocket dug as soon as it grows, and all the day's grit heaps
-## on the river bank.
-static func early_supply(gem: String) -> float:
+## The river heaps a farm really gets in a day, on average, from the places the game deals.
+static func river_heaps(seed_value: int) -> float:
+	const DAYS := 30
+	var farm: Node = GameStateScript.new()
+	farm.build_registry()
+	farm.set_world_seed(seed_value)
+	var count := 0
+	for day: int in DAYS:
+		for slot: int in GritSieve.COUNT:
+			var at := GritSieve.place(farm, slot, day)
+			if at != Vector2.INF and GritSieve.by_river(at):
+				count += 1
+	farm.free()
+	return float(count) / DAYS
+
+
+## The share of found stones that can weigh `tenths` after the cut that keeps the most.
+static func heavy_enough(tenths: int) -> float:
+	var low := int(Gems.data().carat_tenths_min)
+	var high := int(Gems.data().carat_tenths_max)
+	var good: Array = range(low, high + 1).filter(func(raw: int) -> bool: return GemCutting.kept(raw, "large", false) >= tenths)
+	return float(good.size()) / float(high - low + 1)
+
+
+## The stones that could fill `order` which a farm turns up while it is open: every ore pocket
+## dug as soon as it grows, and every heap that lies on the river bank.
+static func supply(order: Dictionary, heaps: float) -> float:
 	var days := float(GemOrders.data.duration)
-	var tries := {Gems.POCKET_PLACE: days * OrePocket.COUNT / OrePocket.REGROW_DAYS,
-		GritSieve.RIVER: days * GritSieve.COUNT}
+	var tries := {Gems.POCKET_PLACE: days * OrePocket.COUNT / OrePocket.REGROW_DAYS, GritSieve.RIVER: days * heaps}
 	var expected := 0.0
 	for place: String in GemOrders.data.early_places:
 		var total := 0.0
 		for other: Dictionary in Gems.data().gems.values():
 			total += float(other.places.get(place, 0))
 		expected += tries[place] * Gems._chance(place) / 100.0 \
-			* float(Gems.data().gems[gem].places.get(place, 0)) / total
-	return expected
+			* float(Gems.data().gems[order.gem].places.get(place, 0)) / total
+	return expected * heavy_enough(int(order.get("min_tenths", 0)))
 
 
 func test_early_orders_ask_for_stones_that_turn_up() -> String:
 	const FLOOR := 0.9
+	const POOR_FARM := 0.6
+	var heaps: Array[float] = []
+	for seed_value: int in [0, 1, 384, 983, 1953, 7, 42, 2026]:
+		heaps.append(river_heaps(seed_value))
+	var usual: float = heaps.reduce(func(sum: float, one: float) -> float: return sum + one, 0.0) / heaps.size()
+	if usual <= 0.0 or usual >= float(GritSieve.COUNT):
+		return "The river heaps were not counted: %.2f a day." % usual
 	for rows: Array in GemOrders.data.orders.values():
 		for order: Dictionary in rows:
-			var supply := early_supply(order.gem)
-			if not order.get("late", false) and supply < FLOOR:
-				return "An early order asks for %s, with %.2f expected while it is open." % [order.gem, supply]
-	for gem: String in ["ruby", "cats_eye", "emerald"]:
-		if early_supply(gem) >= FLOOR:
-			return "The floor no longer tells %s apart." % gem
+			var found: float = supply(order, usual)
+			if order.get("late", false):
+				if found >= FLOOR:
+					return "%s's %s order is common enough to come early." % [order.person, order.gem]
+			elif found < FLOOR or supply(order, heaps.min()) < POOR_FARM:
+				return "%s's early order for %s: %.2f expected while it is open, %.2f on a poor farm." % [
+					order.person, order.gem, found, supply(order, heaps.min())]
 	return ""
 
 

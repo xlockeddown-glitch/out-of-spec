@@ -8,7 +8,7 @@ const DOT: Array[String] = [
 const ROWS: int = 4
 ## The diner's header buttons and order cards. One height on every view, so opening Orders
 ## moves nothing, and enough to stay 48 pixels tall when a long page is shrunk to fit a phone.
-const TALL := 82
+const TALL := 76
 
 var buyer: String
 var _blocked: bool
@@ -153,7 +153,7 @@ func _refresh() -> void:
 		_armed = {}
 		_message.text = ""
 		_page = 0
-	_rows.add_theme_constant_override(&"separation", 10 if _orders else 16)
+	_rows.add_theme_constant_override(&"separation", 10 if _orders or _gems else 16)
 	_order_note.visible = _orders
 	_message.visible = not _orders or _message.text != ""
 	if _orders:

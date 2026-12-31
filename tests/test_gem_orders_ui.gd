@@ -130,8 +130,15 @@ func test_header_and_views_fit_at_both_sizes() -> String:
 		for view: String in ["Fish", "Dishes", "Gems", "Orders", "Fish"]:
 			_button(page, view).pressed.emit()
 			await _wait()
-			# The rows for selling are as they were: here they only have to stay on screen.
+			# The pager and the filled fish plates were small before there were orders. The Sell
+			# buttons were not, so the taller header must not push them under the limit.
 			var why := _bounds(root, page, view == "Orders")
+			if view == "Gems":
+				var sell := _button(page, "Sell ")
+				if sell == null:
+					why = "There was no Sell button."
+				elif why == "" and (root.get_stretch_transform() * sell.get_global_transform_with_canvas()).get_scale().y * sell.size.y < 48.0:
+					why = "The Sell buttons are too small."
 			for tab: Node in page._tabs.get_children():
 				if why == "" and tab is Button:
 					if header == 0.0:
@@ -173,6 +180,59 @@ func test_paging_the_hint_and_a_new_day() -> String:
 	return problem
 
 
+## No answer comes to a guest's first request. The page can't say what happened, and trying
+## again must send the same offer and fill the order once.
+func test_a_lost_answer_then_another_try() -> String:
+	var root := (Engine.get_main_loop() as SceneTree).root
+	var kept := [GameState.gem_state, GameState.gem_orders_filled, GameState.credits, FarmCommands.guest, FarmCommands.remote]
+	var who: String = GameState.local_player_id
+	var order: Dictionary = GemOrders.board(GameState.world_seed, GameClock.get_day_index())[0]
+	GameState.gem_state = {who: {"stones": [OrdersTest.stone(order.gem)]}}
+	GameState.gem_orders_filled = {}
+	var sent: Array = []
+	FarmCommands.guest = true
+	FarmCommands.remote = func(action: StringName, arguments: Array) -> Variant:
+		sent.append([action, arguments])
+		if sent.size() == 1:
+			return null
+		return GemOrders.fill(GameState, who, arguments[0], arguments[1], arguments[2])
+	var page := BuyerPage.new()
+	page.buyer = "diner"
+	root.add_child(page)
+	page._show_orders(order.id)
+	var problem := await _lost_then_filled(page, who, order, sent)
+	page.free()
+	FarmCommands.guest = kept[3]
+	FarmCommands.remote = kept[4]
+	GameState.gem_state = kept[0]
+	GameState.gem_orders_filled = kept[1]
+	GameState.credits = kept[2]
+	return problem
+
+
+func _lost_then_filled(page: CanvasLayer, who: String, order: Dictionary, sent: Array) -> String:
+	var credits: int = GameState.credits
+	var pays := GemOrders.pay(order, Gems.pouch(GameState, who)[0])
+	for turn: int in 2:
+		for press: int in 2:
+			page._gem_pause_until = 0
+			var offer := _button(page, "Give ")
+			if offer == null:
+				return "The stone could not be offered on try %d." % (turn + 1)
+			offer.pressed.emit()
+			await _wait()
+		if sent.size() != turn + 1 or sent[turn][0] != &"fill_gem_order" or sent[turn][1] != sent[0][1]:
+			return "Try %d sent the wrong request: %s" % [turn + 1, sent]
+		if turn == 0:
+			if page._message.text != "Check the board and your pouch for the result." or page._busy or not page._armed.is_empty():
+				return "A lost answer left the page saying '%s'." % page._message.text
+			if GameState.credits != credits or Gems.pouch(GameState, who).size() != 1:
+				return "A lost answer changed the farm."
+	if GameState.credits != credits + pays or not Gems.pouch(GameState, who).is_empty() or GameState.gem_orders_filled != {order.id: who}:
+		return "The second try did not fill the order once."
+	return "" if page._message.text.begins_with("You filled the order") else "The second try said '%s'." % page._message.text
+
+
 func _page_hint_day(root: Window, page: CanvasLayer, order: Dictionary) -> String:
 	var who: String = GameState.local_player_id
 	GameState.gem_orders_filled = {}
@@ -180,7 +240,7 @@ func _page_hint_day(root: Window, page: CanvasLayer, order: Dictionary) -> Strin
 	var uncut := OrdersTest.stone(order.gem)
 	uncut.erase("cut_tenths")
 	uncut.erase("cut_grade")
-	var light := OrdersTest.stone(order.gem).merged({"cut_tenths": 12}, true)
+	var light := OrdersTest.stone(order.gem).merged({"cut_tenths": 11}, true)
 	GameState.gem_state = {who: {"stones": [OrdersTest.stone("opal")]}}
 	page._show_orders(order.id)
 	if page._rows.get_child_count() != 2:
@@ -188,7 +248,7 @@ func _page_hint_day(root: Window, page: CanvasLayer, order: Dictionary) -> Strin
 	GameState.gem_state = {who: {"stones": [uncut, light]}}
 	page._refresh()
 	await _wait()
-	if not _words(page).contains("You have no stones that meet this order.\nThis one weighs 1.2 carats."):
+	if not _words(page).contains("You have no stones that meet this order.\nThis one weighs 1.1 carats."):
 		return "The hint missed the closest stone: %s" % _words(page)
 	var why := _bounds(root, page)
 	if why != "":
