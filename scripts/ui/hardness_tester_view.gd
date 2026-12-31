@@ -32,7 +32,7 @@ func _magnify() -> void:
 	camera.environment = _camera.environment
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = 1.25
-	camera.position = Vector3(0, (_rest + float(_motion.tip_y)) / 2.0, 5)
+	camera.position = Vector3(0, (_rest + float(SmithStand.models.hardness_tester.tip_y)) / 2.0, 5)
 	_front.add_child(_lens)
 	_lens.mouse_filter = MOUSE_FILTER_IGNORE
 	_lens.size = Vector2(136, 136)
@@ -73,8 +73,8 @@ func load_tool(kind: String) -> void:
 
 
 func pose(lift: float, pull: float, angle: float) -> void:
-	var travel := (float(_motion.tip_y) - _rest - float(_motion.tool_height)) * lift
+	var travel := (float(SmithStand.models.hardness_tester.tip_y) - _rest - float(_motion.tool_height)) * lift
 	table.position.y = _rest + travel
-	wheel.rotation.y = TAU * travel / float(_motion.thread_pitch)
+	wheel.rotation.y = TAU * travel / float(SmithStand.models.hardness_tester.thread_pitch)
 	lever.rotation.z = float(_motion.lever_radians) * pull
 	needle.rotation.z = angle

@@ -133,6 +133,7 @@ func start() -> void:
 	hub._busy = true
 	hub.walker.set_physics_process(false)
 	hub.walker.velocity = Vector3.ZERO
+	hub.walker.model.both_hands_held = true
 	hub.walker.model.speed_mps = 0
 	hub.walker.model.position.y = 0
 	_process(0.0)
@@ -173,6 +174,7 @@ func land() -> void:
 	hub.walker.position = Vector3(flat.x, 0, flat.y)
 	_draw_handle(_grip)
 	hub.walker.set_physics_process(true)
+	hub.walker.model.both_hands_held = false
 	hub._busy = false
 	riding = false
 

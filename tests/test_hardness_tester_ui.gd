@@ -250,10 +250,15 @@ func test_reduced_effects_keep_the_reading() -> String:
 		_start()
 		_page._hold(_page._wheel)
 		_page._process(1.0)
-		if not is_zero_approx(_page._view.wheel.rotation.y) or _page._lift <= 0:
+		if _page._view.table.position.y != _page._view._rest or not is_zero_approx(_page._view.wheel.rotation.y) or _page._lift <= 0:
 			return "The wheel should advance without spinning."
 		_page._process(3.0)
+		var view := _page._view
+		if not is_equal_approx(view.table.position.y + _page._motion.tool_height, SmithStand.models.hardness_tester.tip_y) or view.lever.rotation.z != 0:
+			return "The screw should jump to contact before the pull."
 		_page._advance()
+		if not is_equal_approx(view.lever.rotation.z, _page._motion.lever_radians):
+			return "The lever should move straight to its stop."
 		return "" if _page._stage == Stage.DONE and _at_reading(520) else "The needle should settle immediately.")
 	GameSettings.set_reduced_effects(before)
 	return result
@@ -379,4 +384,31 @@ func test_the_last_tool_on_a_full_rack_and_the_returned_row() -> String:
 		_page._process(3.0)
 		if not _at_reading(518) or not _words(_page).contains(answer):
 			return "The needle needs the row and the message needs the answer."
+		return "")
+
+
+func test_second_press_leaves_the_reading_alone() -> String:
+	return await _run(func() -> String:
+		for device: String in ["keyboard", "controller"]:
+			_start()
+			_raise()
+			await _wait()
+			_send(_root, KEY_ENTER, JOY_BUTTON_A, device)
+			if not _page._stones.back().has_focus():
+				return "The pull should leave the chosen tool in focus."
+			_page._process(3.0)
+			_send(_root, KEY_ENTER, JOY_BUTTON_A, device)
+			if _page._stage != Stage.DONE or not _at_reading(520) or _sent.size() != 1:
+				return "The second press lost the reading."
+			GameState.gem_state = {}
+		return "")
+
+
+func test_check_opens_with_a_tagged_tester() -> String:
+	return await _run(func() -> String:
+		GameState.set_tag_out(ID, true)
+		_open()
+		_page._turn(true)
+		if not _page._card.text.contains(TagOut.TAG) or _words(_page).contains("HRC") or not _at_reading(0):
+			return "A tagged tester should show its tag instead of a comparison."
 		return "")

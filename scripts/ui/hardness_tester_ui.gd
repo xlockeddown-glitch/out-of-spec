@@ -163,7 +163,7 @@ func _update() -> void:
 	_message.text = PlayerText.glue(_said if _said != "" else advice)
 	_calibrated.text = "Testing won't damage your tool. Closing early costs nothing."
 	if _check:
-		_calibrated.text = Refractometer.calibrated_text(GameState, ID, "hardness tester").replace("Last calibrated", "The tester was last calibrated")
+		_calibrated.text = Refractometer.calibrated_text(GameState, ID, "hardness tester", "The tester was last calibrated")
 		if _tag != "" and _check_words != _tag:
 			_message.text = _tag
 	_pose()
@@ -233,7 +233,6 @@ func _swing(delta: float) -> void:
 	if GameSettings.reduced_effects() or _elapsed >= float(_motion.pull_s) + float(_motion.settle_s):
 		_stage = Stage.DONE
 		_tell(_answer)
-		_fallback().grab_focus()
 	else:
 		_pose()
 
@@ -296,7 +295,12 @@ func _fallback() -> Control:
 		return _tabs[1]
 	if _wheel.visible:
 		return _wheel
-	return _action if _action.visible else _tabs[0]
+	if _action.visible:
+		return _action
+	for button: Button in _stones:
+		if button.button_pressed:
+			return button
+	return _tabs[0]
 
 
 func _stops() -> Array[Control]:
