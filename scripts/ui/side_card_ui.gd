@@ -265,8 +265,7 @@ func _fit() -> void:
 		# Beside the phone when both columns fit there. A smaller screen needs its whole width, so the
 		# card then lies over the phone until it is closed.
 		var beside: float = _phone_right()
-		if host.size.x * beside < (1040.0 if quest in [WhichWinterQuest.ID, SpeedingQuest.ID] else WIDE_ROOM):
-		if host.size.x * beside < (1040.0 if quest in [WhichWinterQuest.ID, TankQuest.ID] else WIDE_ROOM):
+		if host.size.x * beside < (1040.0 if quest in [WhichWinterQuest.ID, SpeedingQuest.ID, TankQuest.ID] else WIDE_ROOM):
 			beside = 1.0
 		center.anchor_right = beside
 		_shell.panel.custom_minimum_size.x = minf(1260, host.size.x * beside - (PHONE_GAP + 16.0 if beside < 1.0 else 32.0))

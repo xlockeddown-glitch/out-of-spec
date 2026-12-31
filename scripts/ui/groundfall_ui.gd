@@ -169,8 +169,6 @@ func _build_talk(parent: Control) -> void:
 	_peas = _row(page)
 	_button(_peas, GeraldQuest.ID, GeraldQuest.line("ask")).pressed.connect(_ask_posy.bind(GeraldQuest.open_home))
 	_button(_peas, PeaLampQuest.ID, PeaLampQuest.line("ask")).pressed.connect(_ask_posy.bind(PeaLampQuest.open_home))
-	_button(page, SorryBoltQuest.ID, SorryBoltQuest.line("ask")).pressed.connect(_ask_ferro)
-	_button(page, GeraldQuest.ID, GeraldQuest.line("ask")).pressed.connect(_ask_posy)
 	var jobs := _row(page)
 	_button(jobs, SorryBoltQuest.ID, SorryBoltQuest.line("ask")).pressed.connect(_ask_ferro.bind(SorryBoltQuest.ID, SorryBoltQuest.card.bind(true)))
 	_button(jobs, TankQuest.ID, TankQuest.line("ask")).pressed.connect(_ask_ferro.bind(TankQuest.ID, TankQuest.card))
@@ -183,8 +181,6 @@ func _ask_ferro(id: String, card: Callable) -> void:
 
 
 func _refresh_offer() -> void:
-	if _talk.visible and (_buttons[GeraldQuest.ID].visible != GeraldQuest.can_ask() \
-			or _buttons[PeaLampQuest.ID].visible != PeaLampQuest.can_ask()):
 	if _talk.visible:
 		_refresh()
 
@@ -329,8 +325,7 @@ func _draw_pick(art: Control, choice: String) -> void:
 
 ## A page that offers a side quest needs bigger words and keys on a phone.
 func _has_offer() -> bool:
-	return _talk.visible and (_buttons[SorryBoltQuest.ID].visible or _peas.visible)
-	return _talk.visible and (_buttons[SorryBoltQuest.ID].visible or _buttons[GeraldQuest.ID].visible or _buttons[TankQuest.ID].visible)
+	return _talk.visible and (_buttons[SorryBoltQuest.ID].visible or _buttons[TankQuest.ID].visible or _peas.visible)
 
 
 func _fit() -> void:
@@ -341,8 +336,7 @@ func _fit() -> void:
 	var zoom := get_viewport().get_screen_transform().get_scale().y
 	var words: int = ceili(15 / zoom) if _roomy else 0
 	var tall: float = ceilf(49.0 / zoom) if _roomy else 0.0
-	for key: String in GroundfallCase.PEOPLE + [SorryBoltQuest.ID, GeraldQuest.ID, PeaLampQuest.ID]:
-	for key: String in GroundfallCase.PEOPLE + [SorryBoltQuest.ID, GeraldQuest.ID, TankQuest.ID]:
+	for key: String in GroundfallCase.PEOPLE + [SorryBoltQuest.ID, GeraldQuest.ID, PeaLampQuest.ID, TankQuest.ID]:
 		_buttons[key].custom_minimum_size.y = maxf(50, tall)
 		_buttons[key].add_theme_font_size_override(&"font_size", maxi(SMALL, words))
 	_close.custom_minimum_size.y = maxf(52, tall)
