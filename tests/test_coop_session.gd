@@ -212,6 +212,7 @@ func test_a_command_runs_as_the_sender() -> String:
 	_guest(host)
 	var guest: Node = _guest(host)
 	var typed: Array[String] = [GameStateScript.HYGROMETER_ID]
+	host.commands.state.player_places["player_3"] = [ZonePresence.DOME, 0]
 	var got: Array = _request(guest, &"calibrate_at_bench", typed)
 	_until(func() -> bool: return not got.is_empty())
 	GameClock.elapsed_days = saved

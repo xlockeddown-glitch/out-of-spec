@@ -62,6 +62,7 @@ func test_joining_commands_and_leaving() -> String:
 		return _finish("Got %s" % [_log])
 	if not first._peer is MultiplayerPeerExtension or not host._peer is MultiplayerPeerExtension:
 		return _finish("This must not run over ENet")
+	host.commands.state.player_places["player_3"] = [ZonePresence.DOME, 0]
 	var got: Array = _request(second, &"calibrate_at_bench", [GameStateScript.HYGROMETER_ID])
 	_until(func() -> bool: return not got.is_empty())
 	GameClock.elapsed_days = saved

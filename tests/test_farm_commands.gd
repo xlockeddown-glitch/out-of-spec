@@ -66,6 +66,7 @@ func test_it_acts_for_the_named_player() -> String:
 	var commands: Node = _make()
 	commands.state.local_player_id = "player_2"
 	var mine: Dictionary = commands.request(&"calibrate_at_bench", [commands.state.HYGROMETER_ID])
+	commands.state.player_places["player_3"] = [ZonePresence.DOME, 0]
 	var theirs: Dictionary = commands.execute("player_3", &"calibrate_at_bench", [commands.state.HYGROMETER_ID])
 	GameClock.elapsed_days = saved
 	_free(commands)

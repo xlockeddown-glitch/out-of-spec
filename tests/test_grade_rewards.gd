@@ -16,6 +16,8 @@ func _make() -> Node:
 	commands.state = GameStateScript.new()
 	commands.state.build_registry()
 	commands.state.set_world_seed(77)
+	# A guest calibrates at the dome bench.
+	commands.state.player_places[GUEST] = [ZonePresence.DOME, 0]
 	return commands
 
 
