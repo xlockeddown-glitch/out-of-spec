@@ -417,6 +417,8 @@ static func _before_gerald(farm: Node) -> void:
 	_done(farm, PeasQuest.ID)
 	farm.quest_state[PeasQuest.ID].steps_done = PeasQuest.new().stages()
 	farm.side_state[PeasQuest.ID].merge({"stage": "sown", "pick": "some"}, true)
+static func _before_bolt(farm: Node) -> void:
+	_before_peas(farm)
 	farm.zones_unlocked.append(OlympusDepth.ZONE)
 
 
@@ -492,6 +494,7 @@ func _cases() -> Array:
 		["a_hands_width", _before_rope, "somewhere_stage", "done"],
 		["thousand_year_glow", _before_glow, "knob_stage", "chosen"],
 		["gerald_underground", _before_gerald, "vote_stage", "settled"],
+		["sorry_bolt", _before_bolt, "vote_stage", "settled"],
 	]
 
 

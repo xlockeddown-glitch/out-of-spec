@@ -15,6 +15,7 @@ static var KEYS: Array[String] = [
 	"a_hands_width",
 	"thousand_year_glow",
 	"gerald_underground",
+	"sorry_bolt",
 ]
 static var RULES: Dictionary = {
 	"soup_for_two": preload("res://scripts/quest/supper_quest.gd"),
@@ -38,6 +39,7 @@ static var RULES: Dictionary = {
 	"a_hands_width": preload("res://scripts/quest/flag_rope_quest.gd"),
 	"thousand_year_glow": preload("res://scripts/quest/glow_quest.gd"),
 	"gerald_underground": preload("res://scripts/quest/gerald_quest.gd"),
+	"sorry_bolt": preload("res://scripts/quest/sorry_bolt_quest.gd"),
 }
 static var test_rules: Dictionary = {}
 const EMPTY: Dictionary = {"stage": "", "found": 0, "pick": "", "value": 0.0, "wait_until": 0.0, "by": ""}

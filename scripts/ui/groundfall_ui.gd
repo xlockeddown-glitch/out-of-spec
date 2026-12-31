@@ -148,8 +148,8 @@ func _ready() -> void:
 	_camped_before = GameState.groundfall_stage == "landed"
 	if _camped_before:
 		_say(nearest_person())
-	_fit()
 	_refresh()
+	_fit()
 	_said_step = _card_step()
 	var last: Dictionary = _wrong.get("last", {})
 	_message.text = PlayerText.glue(_hint_text(last.line) if last.get("step", -1) == _card_step() else _opening())
@@ -164,8 +164,14 @@ func _build_talk(parent: Control) -> void:
 	var people: HBoxContainer = _row(page)
 	for who: String in GroundfallCase.PEOPLE:
 		_button(people, who, person_name(who)).pressed.connect(_say.bind(who))
-
 	_button(page, GeraldQuest.ID, GeraldQuest.line("ask")).pressed.connect(_ask_posy)
+	_button(page, SorryBoltQuest.ID, SorryBoltQuest.line("ask")).pressed.connect(_ask_ferro)
+
+
+func _ask_ferro() -> void:
+	var open := SideCardUI.open_for.bind(get_parent(), SorryBoltQuest.ID, SorryBoltQuest.card.bind(true))
+	tree_exited.connect(open, CONNECT_DEFERRED | CONNECT_ONE_SHOT)
+	close()
 
 
 func _refresh_offer() -> void:
@@ -315,16 +321,19 @@ func _fit() -> void:
 	if not is_inside_tree():
 		return
 	var size := get_viewport().get_visible_rect().size
-	var width := 1144.0
-	if _close and _buttons[GeraldQuest.ID].is_visible_in_tree():
+	if _close and (_buttons[SorryBoltQuest.ID].is_visible_in_tree() or _buttons[GeraldQuest.ID].is_visible_in_tree()):
 		var scale := get_viewport().get_screen_transform().get_scale().y
-		width = 780 / scale
+		var height := maxf(52, ceilf(49.0 / scale))
 		for key: Control in _stops:
 			if key is Button:
-				key.custom_minimum_size.y = maxf(52, ceilf(49 / scale))
+				key.custom_minimum_size.y = height
 				key.add_theme_font_size_override(&"font_size", maxi(SMALL, ceili(15 / scale)))
 		_said.add_theme_font_size_override(&"font_size", maxi(BODY, ceili(15 / scale)))
-	_panel.custom_minimum_size.x = minf(size.x, width) - 24.0
+		_panel.custom_minimum_size.x = minf(size.x - 24, 780 / scale)
+	else:
+		if _said:
+			_said.add_theme_font_size_override(&"font_size", BODY)
+		_panel.custom_minimum_size.x = minf(size.x, 1144.0) - 24.0
 	# The body gets the height it needs, up to what the screen has left beside the title and footer.
 	_scroll.custom_minimum_size.y = 0.0
 	var around: float = _panel.get_combined_minimum_size().y
@@ -499,6 +508,9 @@ func _refresh() -> void:
 			button.visible = stage == "called"
 		elif key == GeraldQuest.ID:
 			button.visible = stage == "landed" and GeraldQuest.can_ask()
+		elif key == SorryBoltQuest.ID:
+			button.visible = stage == "landed" and SorryBoltQuest.offered(GameState) \
+				and HillQuests.is_at(GameState, GameState.local_player_id, "ferro")
 		elif key in GroundfallCase.PEOPLE:
 			button.visible = stage == "landed"
 		elif key in GroundfallCase.reads_all():
