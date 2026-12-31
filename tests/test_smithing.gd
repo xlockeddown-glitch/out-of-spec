@@ -358,8 +358,9 @@ func test_saves_keep_tools_and_refuse_broken_ones() -> String:
 			problem = "A rack of thirteen loaded."
 		var old: Dictionary = saved.duplicate(true)
 		old.gem_state.erase(Smithing.KEY)
-		old.player_skill_xp[ME] = {"farming": 100}
-		if other.farm_from_dict(old) != "" or not other.smith_tools.is_empty() or other.skill_level("smithing", ME) != 1:
+		old.player_skill_xp[ME] = {"agronomy": 100}
+		if other.farm_from_dict(old) != "" or not other.smith_tools.is_empty() or other.skill_level("smithing", ME) != 1 \
+				or other.player_skill_xp[ME].get("agronomy") != 100:
 			problem = "An old save did not load with no tools and level 1."
 		other.free()
 		return problem)
