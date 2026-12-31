@@ -215,8 +215,10 @@ func _quiet_score(game: QuietNeedle, mode: int, trial: int, skip_point: int = -1
 
 
 func test_quiet_timing() -> String:
-	var game := QuietNeedle.new()
+	var game: QuietNeedle = QuietNeedle.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(game)
+	# These trials run without audio frames. Keep them from piling up hum playbacks.
+	game._hum.stream = null
 	var problem: String = ""
 	var rhythms: Dictionary = {}
 	var pauses: int = 0
