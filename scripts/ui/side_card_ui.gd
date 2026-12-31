@@ -210,7 +210,6 @@ func _ready() -> void:
 		room.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		_lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_actions.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		_lines.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		_shell.title.add_theme_font_size_override(&"font_size", 32)
 	get_viewport().size_changed.connect(_fit)
@@ -226,6 +225,8 @@ func _ready() -> void:
 
 ## Room kept clear between the card and the phone's edge.
 const PHONE_GAP: float = 28.0
+## The least room in which the wide card can show its words and keys side by side.
+const WIDE_ROOM: float = 800.0
 
 ## The phone drawn beside this card, or null when there is none. On the farm the world is
 ## a SubViewport and the phone sits in the HUD above it, so look from the viewport up
@@ -258,8 +259,16 @@ func _fit() -> void:
 		host.set_anchors_preset(Control.PRESET_TOP_LEFT)
 		host.scale = Vector2.ONE * zoom
 		host.size = size / zoom
-		_shell.panel.custom_minimum_size.x = minf(1260, host.size.x - 32)
+		# Beside the phone when both columns fit there. A smaller screen needs its whole width, so the
+		# card then lies over the phone until it is closed.
+		var beside: float = _phone_right()
+		if host.size.x * beside < WIDE_ROOM:
+			beside = 1.0
+		center.anchor_right = beside
+		_shell.panel.custom_minimum_size.x = minf(1260, host.size.x * beside - (PHONE_GAP + 16.0 if beside < 1.0 else 32.0))
 		_scroll.custom_minimum_size.y = minf(310, host.size.y - 226)
+		# On a short screen the keys start at the top, so long words beside them never push them out of view.
+		_actions.size_flags_vertical = Control.SIZE_SHRINK_CENTER if _scroll.custom_minimum_size.y >= 310 else Control.SIZE_SHRINK_BEGIN
 		return
 	var right: float = _phone_right()
 	center.anchor_right = right
@@ -386,9 +395,11 @@ func _refresh() -> void:
 		var unit := ScopeTheme.label(PlayerText.glue(card.unit), ScopeTheme.TEAL, 24)
 		unit.autowrap_mode = TextServer.AUTOWRAP_OFF  # A label that wraps asks for no width in a row.
 		entry.add_child(unit)
-		var pad := HFlowContainer.new()
+		var pad: Container = GridContainer.new() if _wide else HFlowContainer.new()
 		_actions.add_child(pad)
 		if _wide:
+			# Two rows of six leave the whole keypad in view on a phone.
+			pad.columns = 6
 			_number.custom_minimum_size = Vector2(112, 62)
 			pad.add_theme_constant_override(&"h_separation", 6)
 		for digit: String in "1234567890.-":
