@@ -2161,6 +2161,11 @@ func scrap_tool(tool_id: int, player_id: String = "") -> String:
 	return Smithing.scrap(self, _player(player_id), tool_id)
 
 
+## Host: reads one tool on the player's own rack with the hardness tester.
+func test_tool(tool_id: int, player_id: String = "") -> String:
+	return Smithing.test_tool(self, _player(player_id), tool_id)
+
+
 func gem_case_put(gem_stamp: String, player_id: String = "") -> String:
 	return GemCase.put(self, _player(player_id), gem_stamp)
 

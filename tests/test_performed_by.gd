@@ -143,3 +143,32 @@ func test_the_forge_records_the_local_player() -> String:
 	GameClock.elapsed_days = saved
 	gs.free()
 	return "" if ok else "The forge recorded the wrong player: '%s' '%s' %s" % [bought, reply, rack]
+
+
+func test_the_hardness_tester_records_the_local_player() -> String:
+	var saved: float = GameClock.elapsed_days
+	var gs := _make_state()
+	gs.set_world_seed(2026)
+	gs.reset_credibility()
+	gs.credits = 5000
+	gs.crystal_ore = 50
+	gs.stone = 50
+	gs.tier1_unlocked = true
+	gs.lab_xp = gs.xp_for_level(20)
+	gs.local_player_id = "player_2"
+	gs.player_places[gs.local_player_id] = [ZonePresence.DOME, 0]
+	var bought: String = gs.buy_standard(Smithing.STANDARD_ID)
+	gs.calibrate(Smithing.ID)
+	gs.get_sensor(Smithing.ID).error = 0.0
+	var block: String = gs.buy_standard(Smithing.BLOCK_ID)
+	gs.get_sensor(Smithing.TESTER_ID).error = 0.0
+	gs.forge_tool("hoe", 795, 332, 80)
+	var reply := gs.test_tool(1)
+	var rack: Array = Smithing.rows(gs, "player_2")
+	var counted: bool = gs.gem_state.get(Smithing.KEY, {}).get(Smithing.TESTED, {}).has("player_2")
+	var ok: bool = bought == "" and block == "" and Smithing.worked(reply) and rack.size() == 1 \
+			and rack[0].maker == "player_2" and rack[0].get("tested_tenths") == 520 and counted \
+			and gs.skill_xp("smithing", "player_1") == 0
+	GameClock.elapsed_days = saved
+	gs.free()
+	return "" if ok else "The tester recorded the wrong player: '%s' '%s' %s" % [block, reply, rack]

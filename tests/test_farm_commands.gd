@@ -9,7 +9,7 @@ const NO_SCREEN_YET: Array[StringName] = [
 	# Slice 375 part 1: part 2 wires the farm scene and pump UI.
 	&"order_bulk_fuel", &"pour_into_farm_tank", &"pump_into_tractor", &"pump_into_can", &"prove_pump_meter", &"adjust_pump_meter",
 	# The forge's screen comes in a later step.
-	&"forge_tool", &"reforge_tool", &"give_tool", &"scrap_tool",
+	&"forge_tool", &"reforge_tool", &"give_tool", &"scrap_tool", &"test_tool",
 ]
 ## Sent by the side quests' reading card, which gets the action from its quest (slice 600).
 const THROUGH_THE_CARD: Array[StringName] = [&"side_step", &"side_read", &"side_answer", &"side_choose"]
@@ -87,6 +87,7 @@ func test_bad_requests_are_refused() -> String:
 			[&"rover_drove", [1.0]], [&"till", [Vector3(0.0, 0.0, 0.0)]], [&"mine_fissure", ["FissureA"]],
 			[&"calibrate_at_bench", [null]],
 			[&"forge_tool", ["hoe", 795.0, 332, 80]], [&"reforge_tool", [1, INF, 332, 80]],
+			[&"test_tool", [1.5]],
 			[&"give_tool", ["1", "player_2"]], [&"scrap_tool", [1, "player_1"]],
 			[&"fill_gem_order", ["diner", "0/0", "stamp", "player_1"]],
 			[&"gem_case_put", ["stamp", "player_1"]], [&"gem_case_take", ["ruby", "stamp", "player_1"]],
