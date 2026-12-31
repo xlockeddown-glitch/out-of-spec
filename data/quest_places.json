@@ -232,7 +232,8 @@
     "gerald_underground": {"asked": "laundry_pod", "weighed": "olympus_pad", "percent": "olympus_pad", "why": "olympus_pad", "watered": "olympus_pad", "named": "olympus_pad"},
     "sorry_bolt": {"asked": "laundry_pod", "loose": "olympus_pad", "hung": "olympus_pad", "why": "olympus_pad", "worked": "olympus_pad", "tight": "olympus_pad"},
     "which_winter": {"asked": "quiet_house_door", "counted": "polar_pad", "checked": "polar_pad", "why": "polar_pad", "dated": "polar_pad", "opened": "polar_pad"},
-    "warm_for_six_hours": {"asked": "shuttle_terminal", "ran": "polar_pad", "hours": "polar_pad", "why": "polar_pad", "moved": "polar_pad", "boxed": "polar_pad"}
+    "warm_for_six_hours": {"asked": "shuttle_terminal", "ran": "polar_pad", "hours": "polar_pad", "why": "polar_pad", "moved": "polar_pad", "boxed": "polar_pad"},
+    "how_thick_is_the_ice": {"asked": "quill_ship", "tapped": "shuttle_terminal", "speed": "shuttle_terminal", "thick": "shuttle_terminal", "why": "shuttle_terminal", "mapped": "shuttle_terminal"}
   },
   "finds": {
     "soup_for_two": {"first": "Count to the first lantern.", "second": "Count to the second lantern.", "arrived": "Find the door by counting the lanterns.", "home": "Follow the rope."},

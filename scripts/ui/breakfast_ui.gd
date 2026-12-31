@@ -72,7 +72,9 @@ func _ready() -> void:
 	column.add_child(header)
 	_label(header, line("title"), ScopeTheme.INK, 34)
 	_map = _button(header, "close", _ask_about_map)
-	_map.text = PimMapQuest.line("verb")
+	var ring := ScopeTheme.focus_box()
+	ring.shadow_size = 0
+	_map.add_theme_stylebox_override("focus", ring)
 	_close = _button(header, "close", close)
 	_close.custom_minimum_size.x = 140
 	var paper := PanelContainer.new()
@@ -132,7 +134,13 @@ func _fit() -> void:
 	if not is_inside_tree():
 		return
 	var extent := get_viewport().get_visible_rect().size
-	_panel.size = Vector2(1080, 760 if _answers.visible else 440).min(extent - Vector2(24, 24))
+	var height := 760.0 if _answers.visible else 440.0
+	var units_per_pixel := 1.0 / get_viewport().get_screen_transform().get_scale().y if _map.visible else 1.0
+	for key: Button in [_map, _read, _close]:
+		key.custom_minimum_size.y = maxf(52, ceilf(48 * units_per_pixel))
+		key.add_theme_font_size_override(&"font_size", maxi(24, ceili(14 * units_per_pixel)))
+	height += (_map.custom_minimum_size.y - 52) * (2 if _read.visible else 1)
+	_panel.size = Vector2(1080, height).min(extent - Vector2(24, 24))
 	_panel.position = (extent - _panel.size) / 2
 
 
@@ -172,7 +180,8 @@ func _refresh() -> void:
 	_read.visible = not _readings[1].visible
 	_read.text = line("read_first" if _stage == "offered" else "read_next")
 	_answers.visible = _stage == "read_two"
-	_map.visible = PimMapQuest.can_ask(GameState)
+	_map.visible = PimMapQuest.can_ask(GameState) or IceEchoQuest.can_ask(GameState)
+	_map.text = IceEchoQuest.line("verb") if IceEchoQuest.can_ask(GameState) else PimMapQuest.line("verb")
 	_stops.clear()
 	if _read.visible:
 		_stops.append(_read)
@@ -199,7 +208,10 @@ func _ask_about_map() -> void:
 	_closing = true
 	scene.remove_child(self)  # first, so this page gives the controls back before the map takes them
 	queue_free()
-	PimMapUI.show_page(scene)
+	if IceEchoQuest.can_ask(GameState):
+		IceEchoQuest.open(scene, false)
+	else:
+		PimMapUI.show_page(scene)
 
 
 func _ask() -> void:

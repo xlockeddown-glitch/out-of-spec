@@ -683,3 +683,10 @@ func test_warmer_goes_from_ta_dah_to_the_ice() -> String:
 		if QuestGuide.place_of(WarmerQuest.ID, step) != ("shuttle_terminal" if step == "asked" else "polar_pad"):
 			return "Missing hand warmer directions for " + step
 	return ""
+
+
+func test_ice_map_leads_to_the_ship_then_frostline() -> String:
+	for step: String in IceEchoQuest.STAGES:
+		if QuestGuide.place_of(IceEchoQuest.ID, step) != ("quill_ship" if step == "asked" else "shuttle_terminal"):
+			return "Wrong directions for " + step
+	return ""

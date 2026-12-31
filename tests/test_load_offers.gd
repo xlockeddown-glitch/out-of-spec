@@ -440,6 +440,15 @@ static func _before_warmer(farm: Node) -> void:
 	farm.zones_unlocked.append(PolarDepth.ZONE)
 
 
+static func _before_ice_echo(farm: Node) -> void:
+	_before_pim_map(farm)
+	_done(farm, PimMapQuest.ID)
+	farm.quest_state[PimMapQuest.ID].steps_done = PimMapQuest.STAGES.duplicate()
+	farm.side_state[PimMapQuest.ID].merge({"stage": "named", "found": 15, "pick": "rock"}, true)
+	if not farm.lab_gate_open("expedition_permit"):
+		farm.lab_gates_kept.append("expedition_permit")
+
+
 func _cases() -> Array:
 	return [
 		["west_lot", _before_west, "vote_stage", ""],
@@ -515,6 +524,7 @@ func _cases() -> Array:
 		["sorry_bolt", _before_bolt, "vote_stage", "settled"],
 		["which_winter", _before_winter, "beds_stage", "settled"],
 		["warm_for_six_hours", _before_warmer, "knob_stage", "chosen"],
+		["how_thick_is_the_ice", _before_ice_echo, "somewhere_stage", "done"],
 	]
 
 

@@ -335,6 +335,8 @@ func _offer_page(world: ClaimWorld, farm: Node, who: String, quest: String) -> S
 	var why: String = await _fits(world, screen)
 	if why != "":
 		return why
+	if screen._close.get_theme_font_size(&"font_size") < GroundfallUI.BODY:
+		return "Close got smaller while the offer showed."
 	var first: Button = screen._buttons[GroundfallCase.PEOPLE[0]]
 	if world._tree().root.size.x == 844 \
 			and (first.get_theme_font_size(&"font_size") <= GroundfallUI.SMALL or first.custom_minimum_size.y <= 50.0 \

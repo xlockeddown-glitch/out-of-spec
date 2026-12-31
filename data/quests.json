@@ -2716,6 +2716,27 @@
           "check": "side_stage", "quest": "warm_for_six_hours", "is": ["boxed"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The crew just wrote back. Their hands were still warm at lunch! Thanks for testing the warmers out there."}
+    },
+    {
+      "id": "how_thick_is_the_ice", "kind": "story", "giver": "pim", "title": "How Thick Is the Ice?", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": ["colder_said_the_robot", "pims_big_tunnel"], "lab_gate": "expedition_permit"},
+      "offer": {"when": "always"},
+      "offer_line": "I drew the ice under the walk at Frostline Base. Can you check my map at the ship before I go hide?",
+      "steps": [
+        {"id": "asked", "text": "Look at Pim's ice map with him at the Quills' ship.",
+          "check": "side_stage", "quest": "how_thick_is_the_ice", "is": ["asked", "tapped", "speed", "thick", "why", "mapped"]},
+        {"id": "tapped", "text": "Read the tag and tap twice by Pim's flag south of the ice hatch at Frostline Base.",
+          "check": "side_stage", "quest": "how_thick_is_the_ice", "is": ["tapped", "speed", "thick", "why", "mapped"]},
+        {"id": "speed", "text": "Use the echo at the drill hole to find the speed of sound in the ice.",
+          "check": "side_stage", "quest": "how_thick_is_the_ice", "is": ["speed", "thick", "why", "mapped"]},
+        {"id": "thick", "text": "Work out how thick the ice is at Pim's flag.",
+          "check": "side_stage", "quest": "how_thick_is_the_ice", "is": ["thick", "why", "mapped"]},
+        {"id": "why", "text": "Tell Pim why he got twice the thickness.",
+          "check": "side_stage", "quest": "how_thick_is_the_ice", "is": ["why", "mapped"]},
+        {"id": "mapped", "text": "Choose what Pim draws below the ice on his map.",
+          "check": "side_stage", "quest": "how_thick_is_the_ice", "is": ["mapped"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "I put our map up by the flag! Thanks for checking my math."}
     }
   ],
   "keepsakes": [

@@ -960,6 +960,49 @@
       "end_ice": "FIZZ (radio): I printed your line in blue and put your test card under the lid. I'm proud of that test!",
       "end_both": "FIZZ (radio): Your two times fit side by side! I sent the first box to the crew with a thank-you note.",
       "again": "Read from the top"
+    },
+    "how_thick_is_the_ice": {
+      "title": "How Thick Is the Ice?",
+      "verb": "Check Pim's ice map",
+      "intro": "Pim unfolds his map of Frostline Base. Under the walk he's written \"{trip} m???\" in red crayon.",
+      "ask": "PIM: I got that from an echo. Mom thinks it's way too thick. Can you check? I already drew the rock in pen.",
+      "help": "Help Pim check the ice.",
+      "gear": "PIM: The base lent us a hammer plate and a pickup. Tap the plate and the pickup will hear the echo off the rock.",
+      "away": "PIM: Look for my red flag south of the ice hatch at Frostline Base. I'll be on the radio.",
+      "near": "Stand by Pim's red flag south of the ice hatch at Frostline Base.",
+      "inspect": "Check the ice",
+      "idle": "A red flag marks the spot where Pim measured the ice.",
+      "idle_ask": "Pim measured the ice here and wants someone to check it. He's at the Quills' ship.",
+      "arrive": "PIM (radio): See the old drill hole by my flag? We can check our gear there. How far down did they hit rock?",
+      "tag": "Read the tag on the drill hole.",
+      "depth": "The tag says they hit rock at {hole} m.",
+      "hole_tap": "Tap the plate by the drill hole.",
+      "first": "The echo at the drill hole comes back after {first} ms.",
+      "flag_tap": "Tap the plate at Pim's flag.",
+      "second": "At the flag the echo takes {second} ms.",
+      "tap": "Tap",
+      "echo": "Echo",
+      "speed": "At the {hole} m hole the echo takes {first} ms ({seconds} s). How fast is sound in this ice?",
+      "one_way": "You counted the {hole} m down to the rock. The sound also came back up to the pickup.",
+      "divide": "The sound travels {both} m in all. Divide that distance by the time in seconds.",
+      "rate": "Sound travels at {speed} m/s in this ice.",
+      "thick": "At the flag the echo takes {second} ms ({time} s). How thick is the ice there?",
+      "whole": "That's how far the sound went in both directions. The ice is only half that thick.",
+      "halve": "Multiply the speed by the time in seconds. Half that distance is the trip down to the rock.",
+      "why": "PIM (radio): You got {thick} m. I got {trip} m. How did I get twice as much?",
+      "twice": "You counted the trip down and back.",
+      "slow": "Sound went slower at the flag.",
+      "two": "You timed two taps.",
+      "same": "We used the same speed at both spots. The pickup timed the sound all the way back to the surface.",
+      "once": "We tapped just once at the flag. The second bump came from the echo.",
+      "draw": "PIM (radio): Oh! I counted the trip back up too. Now I've got room below the ice. What should I draw?",
+      "ice": "Mark the {thick} m of ice.",
+      "fish": "Draw a fish, just in case.",
+      "robot": "Draw the robot waving.",
+      "end_ice": "PIM (radio): I put your {thick} m right under the ice. I got to use my new blue crayon. Thanks for helping me!",
+      "end_fish": "PIM (radio): I drew your fish with a little lunch bag. I hope it likes what I packed!",
+      "end_robot": "PIM (radio): I drew the robot waving like you said. Mom waved back when I showed her!",
+      "again": "Read from the top"
     }
   },
   "big_tunnel": {
@@ -993,5 +1036,9 @@
   "warmer": {
     "power_w": 4, "warm_c": 20, "cold_c": -40, "full_wh": 24, "cold_wh": 10, "slip_h": 0.1,
     "rail_m": [-9.95, 22.8], "reach_m": 2.15
+  },
+  "ice_echo": {
+    "hole_m": 3.8, "hole_ms": 2.0, "flag_ms": 10.0, "speed_slip": 50, "thick_slip": 0.3,
+    "flag_m": [11, 14.6], "reach_m": 2.0
   }
 }

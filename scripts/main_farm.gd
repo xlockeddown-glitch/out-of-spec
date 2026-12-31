@@ -1685,6 +1685,10 @@ func _second_target() -> Dictionary:
 	if use.who == BreakfastCase.KEEPER and PimMapQuest.takes_talk(GameState):
 		use.second = "map"
 		use.verb = PimMapQuest.line("verb")
+	elif use.who == BreakfastCase.KEEPER and IceEchoQuest.can_ask(GameState) \
+			and (not BreakfastCase.has_log(GameState) or QuestPin.pinned() == IceEchoQuest.ID):
+		use.second = "ice_map"
+		use.verb = IceEchoQuest.line("verb")
 	elif use.who == BreakfastCase.KEEPER and BreakfastCase.has_log(GameState):
 		use.second = "breakfast"
 		use.verb = BreakfastCase.line("verb")
@@ -1693,6 +1697,8 @@ func _second_target() -> Dictionary:
 
 func _use_second(use: Dictionary) -> void:
 	match str(use["second"]):
+		"ice_map":
+			IceEchoQuest.open(self, false)
 		"map":
 			PimMapUI.show_page(self)
 		"breakfast":
