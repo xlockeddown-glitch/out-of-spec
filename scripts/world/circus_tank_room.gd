@@ -7,6 +7,7 @@ extends Node3D
 const ACT_HEIGHT_M: float = 8.4
 const ACT_CALM_HEIGHT_M: float = 10.0
 const BAG_TRY: int = -1
+const PAIR_YAW: float = 26.0
 const AFTER_S: float = 0.5
 
 var stage := CatchStage.new()
@@ -134,7 +135,8 @@ func _furnish() -> void:
 	# The net's edge and Zaza are solid. The ground under the net is out of bounds anyway.
 	_solid(Vector3(CatchAct.tune().net_x_m * 2.0 + 0.4, 2.0, 1.4), Vector3(0, 1.0, -0.55))
 	_solid(Vector3(0.45, 1.4, 0.45), _zaza.position + Vector3.UP * 0.7)
-	_east_shown(false)
+	for part: Node3D in _east:
+		part.visible = false
 
 
 func _solid(size: Vector3, at: Vector3) -> void:
@@ -149,9 +151,12 @@ func _solid(size: Vector3, at: Vector3) -> void:
 	add_child(body)
 
 
-func _east_shown(shown: bool) -> void:
+## Zaza's name and the key hint would lie across the net, so they go away while the act is on.
+func _people_shown(shown: bool) -> void:
+	_zaza.visible = shown
+	_scene._hint.visible = shown
 	for part: Node3D in _east:
-		part.visible = shown
+		part.visible = not shown
 
 
 func _row() -> Dictionary:
@@ -190,7 +195,7 @@ func _close_page() -> void:
 
 func _shown(attempt: int, mine: bool) -> void:
 	if mine:
-		open.call_deferred(attempt)
+		_next_frame(open.bind(attempt))
 	elif attempt != BAG_TRY:
 		_scene._toast(MindTheNetQuest.line("try_%d" % attempt))
 
@@ -233,7 +238,7 @@ static func watched(row: Dictionary) -> Array[int]:
 
 func _watch_again(card: SideCardUI) -> void:
 	card.queue_free()
-	play(watched(_row()), func() -> void: open.call_deferred())
+	play(watched(_row()), func() -> void: _next_frame(open))
 
 
 func play(shows: Array[int], after: Callable) -> void:
@@ -243,13 +248,19 @@ func play(shows: Array[int], after: Callable) -> void:
 	act.over.connect(func() -> void:
 		_end()
 		after.call())
-	# A page that is closing gives the walker back when it goes, so the act starts after it.
-	_start.call_deferred(act)
+	_next_frame(_start)
 
 
-func _start(view: ActView) -> void:
-	if act != view or not is_inside_tree():
+## A page that is closing gives the walker back when it goes, so the next one starts after it.
+func _next_frame(what: Callable) -> void:
+	if is_inside_tree():
+		get_tree().process_frame.connect(what, CONNECT_ONE_SHOT)
+
+
+func _start() -> void:
+	if act == null or act.is_inside_tree():
 		return
+	var view: ActView = act
 	add_child(view)
 	var camera := IsoCamera.new()
 	camera.ortho_size_m = ACT_CALM_HEIGHT_M if GameSettings.reduced_effects() else ACT_HEIGHT_M
@@ -259,7 +270,7 @@ func _start(view: ActView) -> void:
 	view.add_child(camera)
 	view.camera = camera
 	camera.current = true
-	_east_shown(true)
+	_people_shown(false)
 	_pose_act()
 
 
@@ -272,8 +283,7 @@ func _end() -> void:
 	else:
 		act.free()
 	act = null
-	_east_shown(false)
-	_zaza.visible = true
+	_people_shown(true)
 
 
 func _process(delta: float) -> void:
@@ -309,7 +319,6 @@ static func _length_s(attempt: int) -> float:
 func _pose_act() -> void:
 	var attempt: int = act.shows[0]
 	var wait: float = CatchAct.tune().wait_s
-	_zaza.visible = attempt == BAG_TRY or "zaza" not in CatchAct.tune().tries[attempt].who
 	if attempt == BAG_TRY:
 		stage.rest(_time, false)
 		stage.bag(act.t - wait)
@@ -319,4 +328,8 @@ func _pose_act() -> void:
 	var x: float = -1.6 if attempt == BAG_TRY else lerpf(-1.6, 0.9, smoothstep(wait, wait + 3.4, act.t))
 	if GameSettings.reduced_effects():
 		x = -0.4
-	act.camera.position = Vector3(x, 4.6, CatchAct.tune().row_z_m) + act.camera.basis.z * 40.0
+	# The bag comes lowest, so its view does too. The others leave the people on the floor out.
+	var y: float = 4.6 if attempt == BAG_TRY else 5.1
+	# Two on one bar hide each other from straight on.
+	act.camera.rotation_degrees.y = PAIR_YAW if attempt != BAG_TRY and CatchAct.tune().tries[attempt].who.size() > 1 else 0.0
+	act.camera.position = Vector3(x, y, CatchAct.tune().row_z_m) + act.camera.basis.z * 40.0

@@ -144,7 +144,7 @@ static func at(attempt: int, t: float) -> Dictionary:
 	var air: float = air_s(attempt)
 	var on: float = clampf(t - wait, 0.0, INF)
 	var out: Dictionary = {"bruno": bruno_angle(bruno_s(attempt, t)), "bar": flyer_angle(on), "net": Vector3.ZERO,
-		"gap": 0.0, "speed": 0.0}
+		"gap": 0.0}
 	if on < swing:
 		out.part = "swing" if t > wait else "stand"
 		out.along = on / swing if t > wait else clampf(t / wait, 0.0, 1.0)

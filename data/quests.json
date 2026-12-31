@@ -2849,7 +2849,7 @@
     },
     {
       "id": "mind_the_net", "kind": "story", "giver": "zaza", "title": "Mind the Net", "scope": "farm",
-      "side": true, "queue": true, "gates": {"lab_level": 10},
+      "side": true, "gates": {"lab_level": 10},
       "offer": {"when": "always"},
       "offer_line": "This is Zaza Tolliver from the circus tank by the landing field. Would you come and watch us practice?",
       "steps": [

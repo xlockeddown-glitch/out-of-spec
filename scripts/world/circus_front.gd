@@ -21,13 +21,14 @@ const STEEL := CatchStage.STEEL
 const CREAM := CatchStage.CANVAS
 const RUST := Color("#a8765a")
 
+static var _foot := Rect2(40, 100, 10, 12)
 var _body := StaticBody3D.new()
 var _waiting := PhysicsShapeQueryParameters3D.new()
 var _settle: int = UmbraCamp.SETTLE_FRAMES
 
 
 static func footprint() -> Rect2:
-	return Rect2(40, 100, 10, 12)
+	return _foot
 
 
 static func on_footprint(cell: Vector2i) -> bool:
