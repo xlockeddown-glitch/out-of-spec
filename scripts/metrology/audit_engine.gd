@@ -47,8 +47,10 @@ static func evaluate(day: int, sensors: Dictionary, prior_offences: Dictionary, 
 		# A standard's error only shows at OIRM (section 1.6): Vance checks its
 		# certificate is in date, not its reading.
 		var is_standard: bool = sensor.role == "standard"
-		var ratio: float = 0.0 if is_standard else sensor.get_error_ratio()
-		var band: int = DriftingSensor.Band.IN_BAND if is_standard else sensor.get_band()
+		# The hardness tester's audit reports the error observed against its reference.
+		var as_found: float = sensor.observed_error if instrument_id == Smithing.TESTER_ID else sensor.error
+		var ratio: float = 0.0 if is_standard else (absf(as_found) / sensor.mpe if sensor.mpe > 0.0 else INF)
+		var band: int = DriftingSensor.Band.IN_BAND if is_standard else sensor.band_for(as_found)
 		var repeats: int = int(prior_offences.get(instrument_id, 0))
 		var out_of_tolerance: bool = band == DriftingSensor.Band.OUT_OF_TOLERANCE
 		var overdue: bool = sensor.is_overdue(day)
@@ -62,7 +64,7 @@ static func evaluate(day: int, sensors: Dictionary, prior_offences: Dictionary, 
 			"instrument_id": instrument_id,
 			"standard": is_standard,
 			# A standard's true error stays hidden until OIRM measures it.
-			"as_found": null if is_standard else sensor.error,
+			"as_found": null if is_standard else as_found,
 			"unit": sensor.error_unit,
 			"mpe": sensor.mpe,
 			"ratio": ratio,

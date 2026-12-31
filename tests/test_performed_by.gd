@@ -55,7 +55,7 @@ func test_callers_name_the_player() -> String:
 				"has_skill_unlock", "skill_text", "skill_effects_text", "skill_milestone_text", "robot_build_problem", "robot_card_slots",
 				"robot_job_gate", "robot_calibrate_targets", "robot_calibrate_gaps", "job_bench_problem",
 				"job_minutes", "job_finish_day", "lin_pays", "harvest_bin_value",
-				"held_xp_certificates", "standard_price_credits", "standard_price_text", "standard_purchase_problem", "standard_discount_pct", "level_with_xp", "xp_certificate_problem", "has_had_xp_certificate", "loadout_of", "finish_worn", "rover_for", "preview_structure", "place_of", "active_pet", "pet_out_allowed", "standing_at", "lab_coat_color", "poncho"]:
+				"held_xp_certificates", "standard_price_credits", "standard_price_text", "standard_purchase_problem", "standard_discount_pct", "level_with_xp", "xp_certificate_problem", "has_had_xp_certificate", "loadout_of", "finish_worn", "rover_for", "preview_structure", "place_of", "plate_friends", "active_pet", "pet_out_allowed", "standing_at", "lab_coat_color", "poncho"]:
 			actions[str(method["name"])] = args.find("player_id") if "player_id" in args else args.find("performed_by")
 	var call_site: RegEx = RegEx.create_from_string(r"GameState\.(\w+)(?:\.bind)?\(")
 	var comment: RegEx = RegEx.create_from_string(r"(?m)(^|\s)#.*$")
@@ -123,29 +123,7 @@ func test_gem_order_records_the_local_player() -> String:
 	return "" if reply.ok and by == "player_2" else "The order recorded the wrong player: %s" % str(reply)
 
 
-func test_the_forge_records_the_local_player() -> String:
-	var saved: float = GameClock.elapsed_days
-	var gs := _make_state()
-	gs.set_world_seed(2026)
-	gs.reset_credibility()
-	gs.credits = 5000
-	gs.crystal_ore = 50
-	gs.stone = 50
-	gs.tier1_unlocked = true
-	gs.lab_xp = gs.xp_for_level(20)
-	gs.local_player_id = "player_2"
-	gs.player_places[gs.local_player_id] = [ZonePresence.DOME, 0]
-	var bought: String = gs.buy_standard(Smithing.STANDARD_ID)
-	gs.calibrate(Smithing.ID)
-	var reply := gs.forge_tool("hoe", 795, 332, 80)
-	var rack: Array = Smithing.rows(gs, "player_2")
-	var ok: bool = bought == "" and Smithing.worked(reply) and rack.size() == 1 and rack[0].maker == "player_2"
-	GameClock.elapsed_days = saved
-	gs.free()
-	return "" if ok else "The forge recorded the wrong player: '%s' '%s' %s" % [bought, reply, rack]
-
-
-func test_the_hardness_tester_records_the_local_player() -> String:
+func test_the_forge_and_tester_record_the_local_player() -> String:
 	var saved: float = GameClock.elapsed_days
 	var gs := _make_state()
 	gs.set_world_seed(2026)
@@ -162,13 +140,13 @@ func test_the_hardness_tester_records_the_local_player() -> String:
 	gs.get_sensor(Smithing.ID).error = 0.0
 	var block: String = gs.buy_standard(Smithing.BLOCK_ID)
 	gs.get_sensor(Smithing.TESTER_ID).error = 0.0
-	gs.forge_tool("hoe", 795, 332, 80)
+	var forged: String = gs.forge_tool("hoe", 795, 332, 80)
 	var reply := gs.test_tool(1)
 	var rack: Array = Smithing.rows(gs, "player_2")
 	var counted: bool = gs.gem_state.get(Smithing.KEY, {}).get(Smithing.TESTED, {}).has("player_2")
-	var ok: bool = bought == "" and block == "" and Smithing.worked(reply) and rack.size() == 1 \
+	var ok: bool = bought == "" and block == "" and Smithing.worked(forged) and Smithing.worked(reply) and rack.size() == 1 \
 			and rack[0].maker == "player_2" and rack[0].get("tested_tenths") == 520 and counted \
 			and gs.skill_xp("smithing", "player_1") == 0
 	GameClock.elapsed_days = saved
 	gs.free()
-	return "" if ok else "The tester recorded the wrong player: '%s' '%s' %s" % [block, reply, rack]
+	return "" if ok else "The forge or tester recorded the wrong player: '%s' '%s' %s" % [block, reply, rack]
