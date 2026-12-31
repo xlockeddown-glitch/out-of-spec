@@ -132,3 +132,111 @@ func test_guest_at_each_step() -> String:
 			if not net._both(func() -> bool: return guest.commands.state.side_state[ID] == farm.side_state[ID]):
 				return "Guest lost the new stage."
 		return "" if QuestEngine.is_done(guest.commands.state, ID) else "Guest missed the ending.")
+
+func test_wendell_offers_both_in_either_order() -> String:
+	var yard := Clock.Yard.new()
+	var saved := SaveGame.snapshot()
+	var root := yard._tree().root
+	var held := [root.size, root.content_scale_size, root.content_scale_aspect, Controls.last_device, GameState.player_places.duplicate(true)]
+	var why := await yard._held(func() -> String:
+		for first: bool in [true, false]:
+			root.size = Vector2i(844, 390) if first else Vector2i(1280, 720)
+			GameSettings.fill(root)
+			GameClock.elapsed_days = 5.25
+			GameState.side_state = SideCase.clean()
+			GameState.quest_state.erase(ID)
+			GameState.quest_state.erase(FrostlineClockQuest.ID)
+			Offers._before_frostline(GameState)
+			GameState.side_quests()
+			var scene := yard._scene(BShift.ID, BShift.CELLS.wendell)
+			keys._home(GameState, HOST)
+			await keys._physics()
+			var issue := await _visit(scene, first)
+			scene.free()
+			CoopWalkers.forget()
+			if issue != "":
+				return issue
+		return "")
+	root.size = held[0]
+	root.content_scale_size = held[1]
+	root.content_scale_aspect = held[2]
+	Controls.last_device = held[3]
+	GameState.player_places = held[4]
+	return why + SaveGame.restore(saved)
+
+func _visit(scene: WalkAreaScene, ruler_first: bool) -> String:
+	var room := scene.find_child("BShiftRoom", true, false) as BShiftRoom
+	if not room._people.wendell.visible or not room._people.juniper.visible:
+		return "The birthday wall has no visitors."
+	scene.use_nearest()
+	await keys._frames()
+	var labels := [RulerQuest.line("ruler"), RulerQuest.line("ask"), RulerQuest.line("clock")]
+	var clock := FrostlineClockQuest.line("ask")
+	if ruler_first:
+		labels.append(clock)
+		labels.append(RulerQuest.line("ruler"))
+	else:
+		labels.push_front(clock)
+		labels.append(RulerQuest.line("ruler"))
+	labels.append(FrostlineClockQuest.line("older"))
+	for i: int in labels.size():
+		var page := keys._page(scene)
+		if page == null:
+			return "No page for " + labels[i]
+		var why := await keys._fits(page)
+		if why == "":
+			why = await keys._use_button(page, labels[i], ["pad", "mouse", "keys"][i % 3])
+		if why != "":
+			return why
+	var usual := scene.get_tree().get_first_node_in_group(SticksUI.GROUP) as SticksUI
+	if usual == null or usual.station != "wendell" or not RoverController.input_blocked:
+		return "Wendell's usual page was lost."
+	if usual._said.text != PlayerText.glue(SticksCase.daily_line("wendell", GameClock.get_day_index())):
+		return "Wendell lost his daily words."
+	usual.free()
+	if RoverController.input_blocked or GameState.side_state[ID].stage != "asked" or GameState.side_state[FrostlineClockQuest.ID].stage != "asked":
+		return "Starting one quest lost the other or held the controls."
+	GameState.side_state[FrostlineClockQuest.ID].stage = "trip"
+	scene.use_nearest()
+	await keys._frames()
+	var page := keys._page(scene) as RulerQuest.Page
+	if not page:
+		return "The clock trip hid the ruler."
+	var answer := SideCase.words("answer")
+	var clear := SideCase.words("clear")
+	var buttons := [RulerQuest.line("compare"), "5", answer, clear, "6", answer, "3", answer, clear, "1", "8", answer,
+		"0", answer, clear, "1", "6", "3", ".", "2", answer, RulerQuest.line("hang")]
+	for i: int in buttons.size():
+		if page._scroll.get_v_scroll_bar().visible:
+			return "The page scrolls before " + buttons[i]
+		if buttons[i] == clear or i == 0 or i == buttons.size() - 1:
+			var why := await keys._fits(page)
+			if why != "":
+				return why
+		if buttons[i] == clear:
+			page._shell.note.text = "Still here."
+			GameState.side_changed.emit()
+			if page._shell.note.text != "Still here." or page._number.text == "":
+				return "Other news cleared the message or draft."
+		if page.comparison.visible:
+			var art := page.comparison
+			if not is_equal_approx(art.tick(10, true), art.tick(7, false)):
+				return "The first centimeter should line up with seven millimeters."
+		if i == 0 and ruler_first:
+			page._hold_until = 0
+			for down: bool in [true, false]:
+				var touch := InputEventScreenTouch.new()
+				touch.position = page.get_viewport().get_screen_transform() * page._actions.get_child(-1).get_global_rect().get_center()
+				touch.pressed = down
+				Input.parse_input_event(touch)
+				await keys._frames()
+			if not page.comparison.visible:
+				return "Touch did not open the comparison."
+			continue
+		var issue := await keys._use_button(page, buttons[i], ["keys", "mouse", "pad"][i % 3])
+		if issue != "":
+			return issue
+	if not room._correction.visible or not room._ruler.visible or not room._card.visible or GameState.side_state[ID].pick != "hang":
+		return "Missing new mark, card or ruler."
+	page.free()
+	return "Close left the controls held." if RoverController.input_blocked else ""

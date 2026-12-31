@@ -444,9 +444,15 @@ func _at_home(scene: WalkAreaScene, mode: String) -> String:
 	GameState.side_state[ID].stage = "trip"
 	scene.use_nearest()
 	await _frames()
-	if _page(scene) != null or scene.get_tree().get_first_node_in_group(SticksUI.GROUP) == null:
-		why = "On the way, Wendell should have his usual page."
-	scene.get_tree().get_first_node_in_group(SticksUI.GROUP).free()
+	if RulerQuest.offered(GameState):
+		page = _page(scene)
+		if page == null or page.quest != RulerQuest.ID:
+			return "On the way, Wendell should still offer his ruler."
+		why = await _use_button(page, Clock.line("older"), mode)
+	usual = scene.get_tree().get_first_node_in_group(SticksUI.GROUP) as SticksUI
+	if _page(scene) != null or usual == null:
+		return "On the way, Wendell should have his usual page."
+	usual.free()
 	GameState.side_state[ID].stage = stage
 	return why
 
