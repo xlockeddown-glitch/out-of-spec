@@ -43,7 +43,8 @@ func _with_farm(body: Callable) -> String:
 
 
 ## One whole swing at a mine crawl deposit, on the first ordinary day from `from`.
-func _swing(gs: GameStateScript, commands: Node, node_id: String, from: int, who: String = ME) -> Dictionary:
+func _swing(gs: GameStateScript, commands: Node, node_id: String, from: int, who: String = ME,
+		mode: int = MinigameSettings.Mode.STANDARD) -> Dictionary:
 	var area: WalkArea = WalkArea.get_area(MineCrawl.ID)
 	var row: Dictionary = area.node_in(node_id)
 	var day: int = from
@@ -53,12 +54,12 @@ func _swing(gs: GameStateScript, commands: Node, node_id: String, from: int, who
 	var at: Vector3 = area.cell_to_world(row.cell)
 	gs.walkers_node.in_area[who] = {"area": area.id, "pose": [at.x, at.y, at.z, 0.0, 0.0]}
 	gs.walk_areas.erase(area.id)
-	var started: Dictionary = commands.execute(who, &"mine_start", [area.id, node_id, 0])
+	var started: Dictionary = commands.execute(who, &"mine_start", [area.id, node_id, mode])
 	if not started.ok:
 		return started
 	var plain: bool = started.style == "plain"  # a practised hand: no bar, and a shorter window
-	gs._mining[who].started = Time.get_ticks_msec() - (1000 if plain else 5300)
-	return commands.execute(who, &"mine_finish", [0 if plain else 500])
+	gs._mining[who].started = Time.get_ticks_msec() - (1000 if plain or mode == MinigameSettings.Mode.OFF else 5300)
+	return commands.execute(who, &"mine_finish", [0 if plain else (MiningBar.OFF_SCORE if mode == MinigameSettings.Mode.OFF else 500)])
 
 
 func test_suit_wear_in_each_case_and_for_the_miner_only() -> String:
@@ -69,7 +70,7 @@ func test_suit_wear_in_each_case_and_for_the_miner_only() -> String:
 				return armed
 			var share: float = Smithing.share(gs, ME, "suit_wear")
 			if (share > 0.0) != (how == "gem"):
-				return "The share is %s." % share
+				return "Only a carried tool with the right gem may help; the share is %s." % share
 			for who: String in [ME, FRIEND]:
 				var before: float = MechRules.condition(gs, "suit")
 				var answer: Dictionary = _swing(gs, commands, "stone_seam", 10, who)
@@ -94,19 +95,26 @@ func test_ore_answer_is_the_stock_added() -> String:
 			if armed != "":
 				return armed
 			var seen: Dictionary = {}
+			var skipped: Dictionary = {}
 			var day: int = 10
 			for swing: int in 40:
 				gs.stone = 0
-				var answer: Dictionary = _swing(gs, commands, "stone_seam", day)
+				# Every other swing skips the mini-game.
+				var mode: int = MinigameSettings.Mode.OFF if swing % 2 == 1 else MinigameSettings.Mode.STANDARD
+				var answer: Dictionary = _swing(gs, commands, "stone_seam", day, ME, mode)
 				day = floori(GameClock.elapsed_days) + 1
 				if not answer.ok or answer.count != gs.stone:
 					return "The screen says %s and the store got %d." % [answer, gs.stone]
 				seen[answer.count] = true
+				if mode == MinigameSettings.Mode.OFF:
+					skipped[answer.count] = true
 			var want: Array = [2, 3] if how == "gem" else [2]
 			var got: Array = seen.keys()
 			got.sort()
 			if got != want:
 				return "Stone seams paid %s." % [got]
+			if skipped.size() != want.size():
+				return "Skipped swings paid %s." % [skipped.keys()]
 			xp[how] = gs.skill_xp("hand_mining", ME)
 			return "")
 		if problem != "":
@@ -200,6 +208,12 @@ func test_ore_at_a_mine_seam_is_paid_per_deposit() -> String:
 
 
 func test_water_takes_the_largest_share_present_only() -> String:
+	var problem: String = _water(20, 100)
+	return problem if problem != "" else _water(100, 20)
+
+
+## Two carriers of water gems with these grades, the host first.
+func _water(my_grade: int, their_grade: int) -> String:
 	for how: String in HOWS:
 		var problem: String = _with_farm(func(gs: GameStateScript, commands: Node) -> String:
 			gs.credits = 100000
@@ -211,17 +225,17 @@ func test_water_takes_the_largest_share_present_only() -> String:
 				gs._draw_cistern(1.0 / 24.0)
 				return 500.0 - gs.cistern_liters
 			var plain: float = drawn.call()
-			var armed := _arm(gs, commands, "water", how, ME, 20)
+			var armed := _arm(gs, commands, "water", how, ME, my_grade)
 			if armed != "" or plain <= 0.0:
 				return "Setup: %s %s" % [armed, plain]
 			var mine: float = Smithing.share(gs, ME, "water")
 			if (mine > 0.0) != (how == "gem") or not is_equal_approx(drawn.call(), plain * (1.0 - mine)):
-				return "One carrier drew %s of %s." % [drawn.call(), plain]
-			armed = _arm(gs, commands, "water", how, FRIEND, 100)
+				return "One water gem carried: the cistern drew %s, and %s with no gem." % [drawn.call(), plain]
+			armed = _arm(gs, commands, "water", how, FRIEND, their_grade)
 			var theirs: float = Smithing.share(gs, FRIEND, "water")
-			if armed != "" or (how == "gem" and theirs <= mine):
+			if armed != "" or (how == "gem" and (theirs > mine) != (their_grade > my_grade)):
 				return "Second carrier: %s %s %s" % [armed, mine, theirs]
-			return "" if is_equal_approx(drawn.call(), plain * (1.0 - maxf(mine, theirs))) else "Two carriers drew %s of %s." % [drawn.call(), plain])
+			return "" if is_equal_approx(drawn.call(), plain * (1.0 - maxf(mine, theirs))) else "Two water gems carried: only the better one counts, but the cistern drew %s, and %s with no gem." % [drawn.call(), plain])
 		if problem != "":
 			return "%s: %s" % [how, problem]
 	return ""
@@ -254,7 +268,7 @@ func test_cold_and_heat_readings() -> String:
 					return armed
 				var share: float = Smithing.share(gs, ME, kind)
 				if (share > 0.0) != (how == "gem"):
-					return "The share is %s." % share
+					return "Only a carried tool with the right gem may help; the share is %s." % share
 				for zone: String in zones:
 					var since: float = _enter(gs, ME, zone)
 					var friend_since: float = _enter(gs, FRIEND, zone)
@@ -273,7 +287,7 @@ func test_cold_and_heat_readings() -> String:
 
 
 func test_overload_waits_with_the_reading_and_leaving_banks() -> String:
-	for leave: bool in [false, true]:
+	for leave: String in ["stay", "in time", "too late"]:
 		var problem: String = _with_farm(func(gs: GameStateScript, commands: Node) -> String:
 			var armed := _arm(gs, commands, "heat")
 			if armed != "":
@@ -287,10 +301,16 @@ func test_overload_waits_with_the_reading_and_leaving_banks() -> String:
 			gs.check_olympus_heat()
 			if gs._olympus_overloaded.has(ME) or gs.cold_of(ME) >= 100.0:
 				return "Overloaded before the carrier's reading was full."
-			if leave:
-				GameClock.elapsed_days = since + slow_days - 0.001
+			if leave != "stay":
+				# Too late: the heat ran out, but no tick saw it before the player left.
+				var late: bool = leave == "too late"
+				GameClock.elapsed_days = since + slow_days + (0.00001 if late else -0.001)
 				_move(gs, ME, ZonePresence.DOME, 0)
-				return "" if not gs._olympus_overloaded.has(ME) and gs.crystal_ore == 10 else "Leaving in time lost the finds."
+				if gs._olympus_trip_finds.has(ME):
+					return "The trip's finds are still open after leaving."
+				GameClock.elapsed_days += 1.0
+				gs.check_olympus_heat()
+				return "" if gs.crystal_ore == (5 if late else 10) else "Leaving left %d ore." % gs.crystal_ore
 			GameClock.elapsed_days = since + slow_days + 0.00001
 			if not is_equal_approx(gs.cold_of(ME), 100.0):
 				return "The reading is %s." % gs.cold_of(ME)
