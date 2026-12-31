@@ -302,7 +302,7 @@ func _ready() -> void:
 	balance.clicked.connect(func() -> void: CaratBalanceUI.open_for(self))
 	var gem_wheel := GemWheelStand.new()
 	gem_wheel.name = "GemWheelStand"
-	gem_wheel.position = Vector3(6.0, 0.0, -3.1)  # [PLACEHOLDER] spot, the free north-east corner
+	gem_wheel.position = Vector3(6.4, 0.0, 4.4)  # [PLACEHOLDER] spot, by the east wall in front of the other gem stands
 	add_child(gem_wheel)
 	gem_wheel.clicked.connect(func() -> void: GemCuttingUI.open_for(self))
 	var house_ui := HouseUI.new()

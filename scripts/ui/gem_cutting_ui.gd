@@ -293,7 +293,7 @@ func _draw_cards(stage: Stage, row: Dictionary, problem: String) -> void:
 			if _check and problem == "":
 				words = _check_words() if _view.reading == _shown_flat else CHECK_HELP
 		Stage.CLEAN:
-			words = "A clean stone sells for %d%% more, and it has to be clean before you can cut it." % int(Gems.data().clean_bonus_pct)
+			words = "A clean stone sells for %d %% more, and it has to be clean before you can cut it." % int(Gems.data().clean_bonus_pct)
 		Stage.WAIT:
 			words = CLEAN_NOW if not _again else ""
 		Stage.SHAPE:
@@ -304,7 +304,7 @@ func _draw_cards(stage: Stage, row: Dictionary, problem: String) -> void:
 		Stage.DONE:
 			if row.has("cut_tenths"):
 				words = "%s\nWeight: %s carats\nCut: %s" % [Gems.label(row), SP811.number(Gems.tenths(row) / 10.0, 1), GemCutting.word(int(row.cut_grade))]
-				words += "\n\n" + ("Cutting it again makes it %d%% smaller." % int(GemCutting.numbers().recut_off_pct) if _recut.visible else "" if _sent != "" else GemCutting.too_small())
+				words += "\n\n" + ("Cutting it again makes it %d %% smaller." % int(GemCutting.numbers().recut_off_pct) if _recut.visible else "" if _sent != "" else GemCutting.too_small())
 	_card.text = PlayerText.glue(words)
 	_card.visible = words != ""
 

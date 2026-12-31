@@ -36,7 +36,7 @@
 		"peridot": { "cut": "brilliant", "balls": [[0.0, 0.94, 0.04], [0.0, -0.22, 0.74]], "colors": ["#a9e01c", "#a9e01c", "#a9e01c"], "inside": "plain" },
 		"dustrose": { "cut": "rose", "balls": [[0.0, 0.0, 0.95]], "colors": ["#ff8f78", "#c22f1f", "#ffd9c9"], "inside": "rose" },
 		"frostlight": { "cut": "rim", "balls": [[0.0, 0.94, 0.04], [0.0, -0.22, 0.74]], "colors": ["#c4e6f7", "#9df0cf", "#ffffff"], "inside": "fern" },
-		"duskglass": { "cut": "step", "corners": [[-0.52, 0.68], [0.52, 0.68], [1.02, 0.0], [0.52, -0.68], [-0.52, -0.68], [-1.02, 0.0]], "colors": ["#6a2fe0", "#f0509e", "#ffc34d"], "inside": "bands" },
+		"duskglass": { "cut": "step", "corners": [[-0.52, 0.68], [0.52, 0.68], [1.02, 0.0], [0.52, -0.68], [-0.52, -0.68], [-1.02, 0.0]], "colors": ["#6a2fe0", "#f0509e", "#ffc44e"], "inside": "bands" },
 		"tidestone": { "cut": "rim", "balls": [[0.0, -0.18, 0.78], [0.0, 0.48, 0.47]], "colors": ["#2fc7a6", "#0d7f86", "#f2fffb"], "inside": "wave" },
 		"emberheart": { "cut": "brilliant", "corners": [[0.0, 0.98], [0.42, 0.69], [0.8, 0.42], [0.44, -0.24], [0.0, -1.04], [-0.44, -0.24], [-0.8, 0.42], [-0.42, 0.69]], "colors": ["#8f240e", "#ff6a12", "#ffe27a"], "inside": "flame" },
 		"ringlight": { "cut": "rim", "balls": [[0.0, 0.0, 0.95]], "colors": ["#8d3fe0", "#dcc6ff", "#ffd267"], "inside": "rings" }
