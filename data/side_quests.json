@@ -920,11 +920,11 @@
     },
     "a_lamp_for_one_pea": {
       "title": "A Lamp for One Pea",
-      "ask": "Ask about Frostline Base.",
+      "ask": "Ask about Frostline Base",
       "intro": "POSY: I'd like to leave this pea at Frostline Base. After days on a shuttle, I always look for something green.",
       "worry": "POSY: I picked the white lamp because the base meter read higher under it. Look how pale the new leaves are.",
       "take": "Take the pot and plant meter.",
-      "away": "POSY: Here's my plant-light meter. The lamps are at the south end of Frostline Base. I'll keep my radio handy.",
+      "away": "POSY: Here's my plant-light meter. The lamps are at the south end of Frostline Base. Leave the glass on the pot so it keeps its air.",
       "near": "Stand by the plant lamps at the south end of Frostline Base.",
       "verb": "Check the plant lamps.",
       "idle": "The white lamp and the pink lamp share a timer.",

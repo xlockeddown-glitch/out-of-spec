@@ -27,6 +27,7 @@ func _ready() -> void:
 	add_child(pot)
 	RoundKit.node(pot, "Glaze", "pea_glaze", _pot)
 	plant = RoundKit.node(pot, "Pea", "pea_curl", _plant, Vector3.UP * 0.82)
+	_cover()
 	tag = MaybeYardProps.words(pot, "", TAG + Vector3(0, 0.03, 0.082), NAVY, 0.0036, TILT)
 	tag.font = FrostlineClock.HANDWRITING
 	GameState.side_changed.connect(refresh)
@@ -38,7 +39,26 @@ func refresh() -> void:
 	pot.position.x = 0.89 if row.found & Q.TIMER or row.stage == "lit" else -0.89
 	tag.text = Q.line(row.pick) if row.pick in Q.PICKS else ""
 	# SideCase dates the label with the day it was chosen.
-	plant.scale.y = 1.12 if row.stage == "lit" and GameClock.get_day_index() > row.wait_until else 1.0
+	plant.scale = Vector3(0.88, 1.0 if row.stage == "lit" and GameClock.get_day_index() > row.wait_until else 0.88, 0.88)
+
+## The moon has no air, so the pea keeps its own under glass.
+func _cover() -> void:
+	var glass := StandardMaterial3D.new()
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.albedo_color = Color(0.7, 0.95, 1, 0.16)
+	glass.roughness = 0.12
+	var wall := CylinderMesh.new()
+	wall.top_radius = 0.69
+	wall.bottom_radius = 0.69
+	wall.height = 1.26
+	wall.cap_top = false
+	wall.cap_bottom = false
+	pot.add_child(TunnelLook.part(wall, Vector3.UP * 1.47, glass))
+	var top := SphereMesh.new()
+	top.is_hemisphere = true
+	top.radius = 0.69
+	top.height = 0.34
+	pot.add_child(TunnelLook.part(top, Vector3.UP * 2.1, glass))
 
 static func _stand(k: RoundKit) -> void:
 	k.can(0.48, 0.4, 0.19, NAVY, Vector3(0, 0, -0.58))
@@ -61,6 +81,7 @@ static func _pot(k: RoundKit) -> void:
 	k.can(0.46, 0.64, 0.68, GLAZE, Vector3.UP * 0.11, Vector3.ZERO, 28, -1, RoundKit.GLASS)
 	k.ring(0.5, 0.034, BRASS, Vector3.UP * 0.21)
 	k.ring(0.62, 0.09, GLAZE.lightened(0.25), Vector3.UP * 0.78, Vector3.ZERO, 28, RoundKit.GLASS)
+	k.ring(0.68, 0.05, BRASS, Vector3.UP * 0.84)
 	k.can(0.57, 0.57, 0.04, Color8(92, 52, 53), Vector3.UP * 0.79)
 	for i: int in 13:
 		var at := Vector3(0.25 + 0.18 * sin(i * 4.0), 0.83, 0).rotated(Vector3.UP, i * 2.4)
