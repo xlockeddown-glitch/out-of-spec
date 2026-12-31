@@ -89,17 +89,11 @@ func _dress_own_props() -> void:
 			_toast(IceEchoQuest.line("idle_ask" if IceEchoQuest.can_ask(GameState) else "idle"))
 		else:
 			IceEchoQuest.open(self, true))
-
-
-func _near_ice() -> bool:
-	var at := IceEchoQuest.flag()
-	return walker != null and not _busy and not _leaving and not hatch_pending and not _hint_asleep \
-		and Vector2(walker.position.x - at.x, walker.position.z - at.z).length() <= IceEchoQuest.tune().reach_m
 	add_child(preload("res://scripts/world/pea_lamp.gd").new())
 	var stand := PeaLampQuest.stop()
 	add_child(_label("PLANT LAMPS", stand + Vector3.UP * 3.85))
-	var check := PeaLampQuest.line("verb")
-	pea_click = _clickable(Clickable.new(), stand + Vector3.UP * 1.6, Vector3(3.2, 3.2, 1.4), check, check, _near_pea)
+	var look := PeaLampQuest.line("verb")
+	pea_click = _clickable(Clickable.new(), stand + Vector3.UP * 1.6, Vector3(3.2, 3.2, 1.4), look, look, _near_pea)
 	pea_click.rotation_degrees.y = 45
 	pea_click.clicked.connect(func() -> void:
 		if not _near_pea():
@@ -108,6 +102,12 @@ func _near_ice() -> bool:
 			_toast(PeaLampQuest.line("idle"))
 		else:
 			SideCardUI.open_for(self, PeaLampQuest.ID, PeaLampQuest.card))
+
+
+func _near_ice() -> bool:
+	var at := IceEchoQuest.flag()
+	return walker != null and not _busy and not _leaving and not hatch_pending and not _hint_asleep \
+		and Vector2(walker.position.x - at.x, walker.position.z - at.z).length() <= IceEchoQuest.tune().reach_m
 
 
 func _near_pea() -> bool:
@@ -128,8 +128,7 @@ func _clock_in_reach() -> bool:
 
 
 func _nearby_pick() -> Clickable:
-	for pick: Clickable in [clock_click, lamp_click, ice_click]:
-	for pick: Clickable in [clock_click, lamp_click, pea_click]:
+	for pick: Clickable in [clock_click, lamp_click, ice_click, pea_click]:
 		if pick != null and Clickable.hovered in [null, pick] and not RoverController.input_blocked \
 				and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()) and _can_prompt(pick):
 			return pick
