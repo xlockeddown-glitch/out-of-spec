@@ -240,3 +240,9 @@ func _fresh_push(motion: InputEventJoypadMotion) -> bool:
 
 func _unhandled_input(_event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
+
+
+# `room` stays untyped: a room freed with its page cannot be passed to a Node.
+static func _hand_on(open: Callable, room: Variant) -> void:
+	if is_instance_valid(room):
+		open.call(room)

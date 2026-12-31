@@ -374,6 +374,43 @@ func _at_offer(check: Callable) -> String:
 			return check.call(room)))
 
 
+func test_a_small_window_gets_readable_words_and_finger_keys() -> String:
+	return await _at_offer(func(room: WalkAreaScene) -> String:
+		var root := (Engine.get_main_loop() as SceneTree).root
+		var kept: Array = [root.size, root.content_scale_size, CoopSession.players.duplicate()]
+		var why := _sizes(root, room)
+		CoopSession.players.assign(kept[2])
+		root.size = kept[0]
+		root.content_scale_size = kept[1]
+		return why)
+
+
+func _sizes(root: Window, room: WalkAreaScene) -> String:
+	var ui := room.ledge.performance.panel
+	var coop := room.ledge.coop
+	CoopSession.players.assign(["player_1", "player_2"])
+	for dim: Vector2i in [Vector2i(844, 390), Vector2i(1920, 1080)]:
+		root.size = dim
+		root.content_scale_size = GameSettings.units_for(dim)
+		coop._process(0.0)
+		room._process(0.01)
+		var px := PhoneZoom.pixels()
+		var small := PhoneZoom.is_small()
+		if small != (dim.x < 1000):
+			return "The window did not take the size %s." % dim
+		var banner: float = coop._strip.get_theme_font_size(&"font_size") * px
+		var said: float = ui.speech.get_theme_font_size(&"font_size") * px
+		var key: float = ui.keys.take.custom_minimum_size.y * px
+		if small and (banner < 12.0 or said < 12.0 or key < 48.0):
+			return "Too small: banner %.1f, words %.1f, key %.1f pixels." % [banner, said, key]
+		if not small and (coop._strip.get_theme_font_size(&"font_size") != CoopUI.STRIP_WORDS or ui.keys.take.custom_minimum_size.y != 40.0):
+			return "A larger window changed too."
+		var top: float = (ui.story.get_parent() as Control).offset_top
+		if small and top < coop.strip_bottom() or not small and top != 8.0:
+			return "The panel starts at %.0f under a banner ending at %.0f." % [top, coop.strip_bottom()]
+	return ""
+
+
 func test_pad_tether_passes_the_panel() -> String:
 	return await _at_offer(func(room: WalkAreaScene) -> String:
 		var ui := room.ledge.performance.panel

@@ -6,6 +6,9 @@ extends Control
 const TEAL: Color = ScopeTheme.TEAL
 const TEXT: Color = ScopeTheme.INK
 const STRIP_TOP: float = 8.0
+const STRIP_WORDS: int = 18
+## On a small window a page may ask for words of at least this many pixels of the screen.
+const SMALL_WORDS: float = 12.0
 const PANEL_WIDTH: float = 1040.0
 ## The title screen's button for joining a friend; the title menu uses these words too.
 const JOIN_BUTTON: String = "JOIN A FRIEND"
@@ -20,6 +23,9 @@ const BED_AGAIN: String = "PRESS AGAIN TO END THE DAY"
 const PUBLIC_HOW_TO: String = "search \"what is my IP\""
 ## [PLACEHOLDER] Said to a host or a player on their own: the title screen is reached by quitting.
 const JOIN_LINE: String = "To join a friend's farm instead, use SAVE AND QUIT, then start the game again and choose %s on the title screen."
+
+## Set before it is added: the line at the top is made readable on a small window.
+var readable_when_small: bool = false
 
 var _strip: Label
 var _panel: Control
@@ -54,7 +60,9 @@ var _bed_armed: bool = false
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_strip = ScopeTheme.label("", TEAL, 18)
+	_strip = ScopeTheme.label("", TEAL, STRIP_WORDS)
+	if readable_when_small:
+		_strip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_strip.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	_strip.offset_top = STRIP_TOP
 	_strip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -90,6 +98,11 @@ func _ready() -> void:
 	_panel.hide()
 
 
+## How far down the line at the top reaches. 0 while it says nothing.
+func strip_bottom() -> float:
+	return 0.0 if _strip.text == "" else STRIP_TOP + _strip.get_combined_minimum_size().y
+
+
 ## The rover this screen is with: in the tunnels, the one below (a console's field rover too).
 func _rover_here() -> String:
 	var scene: Node = get_tree().current_scene
@@ -100,6 +113,9 @@ func _rover_here() -> String:
 
 func _process(_delta: float) -> void:
 	_strip.text = strip_text(CoopSession.players, GameState.local_player_id, CoopSession.is_hosting(), CoopSync.is_too_big(), CoopBeds.in_bed, CoopRovers.driver(_rover_here()))
+	if readable_when_small:
+		var points: int = ceili(SMALL_WORDS / PhoneZoom.pixels()) if PhoneZoom.is_small() else STRIP_WORDS
+		_strip.add_theme_font_size_override(&"font_size", points)
 	if _panel.visible:
 		_refresh()
 
