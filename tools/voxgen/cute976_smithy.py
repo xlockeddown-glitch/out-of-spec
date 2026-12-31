@@ -314,14 +314,16 @@ class Tool(Smith):
             (GOLD, [(.66, -.2), (.7, -.14), (.68, -.05), (.63, .014), (radius, .014), (.55, -.1)]),
             (INK, [(.58, -.055), (.48, -.043), (.26, -.087), (0, -.108)])]:
             self.spin(color, scale*np.array(profile), at, 20, FRONT)
-        for i in range(4):
-            rot = turned(pi/4+i*pi/2, 2)
-            path = np.array([[.61, 0, -.1], [.57, 0, .049], [.41, 0, .112], [.34, 0, .1], [.313, 0, .074]])
-            if i < 2:
-                path[-2:, 0] -= .038
-            self.put(GOLD, ball(at+rot @ (scale*path[-2]), (.061*scale,)*3, 4, 6), "metal")
-            self.put(GOLD, sweep(at+scale*path @ rot.T, scale*np.array([.08, .077, .061, .056, .028]),
-                                 sides=7, normal=rot[:, 1]), "metal")
+        # At 70 degrees above and 77 below horizontal even the pear shoulders
+        # and the kite point reach r=.33. Curl over the highest measured crown
+        # near the tip (z=.24), then turn down to meet the shallow rose cut at z=.09.
+        path = np.array([[.61, 0, -.055], [.585, 0, .074], [.519, 0, .163],
+                         [.417, 0, .234], [.352, 0, .259], [.319, 0, .244],
+                         [.317, 0, .194], [.325, 0, .112], [.325, 0, .064]])
+        widths = scale*np.array([.054, .05, .042, .036, .036, .037, .032, .022, .012])
+        for angle in (70, 110, -77, -103):
+            rot = turned(angle*pi/180, 2)
+            self.put(GOLD, sweep(at+scale*path @ rot.T, widths, sides=6, normal=rot[:, 1]), "metal")
 
     def export(self, budget):
         layout = super().export(budget)
