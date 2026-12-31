@@ -366,7 +366,7 @@ func _jar(parent: Control, jar: Dictionary) -> void:
 	_ph_text = _text(card, "", 30, INK)
 	_drop = _button(card, "drop", line("jar_drop"), _drip)
 	# A mouse drips as it goes down, and runs while it stays down.
-	_drop.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
+	PressOnce.arm(_drop)
 	_drop.button_down.connect(_hold)
 	_drop.button_up.connect(_let_go)
 	_drop.focus_exited.connect(_let_go)
