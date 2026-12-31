@@ -44,7 +44,7 @@
     "trip_chip": "PARKED NEAR",
     "trip_chip_late": "TOO LATE TODAY",
     "trip_price": "FREE",
-    "trip_near": "The moon is close enough that you don't need a scheduled flight. Allow at least an hour to get home by %s.",
+    "trip_near": "The moon is close enough that you don't need a scheduled flight. The shuttle will have you home by %s.",
     "trip_first": "There is no flag on it yet.",
     "trip_book": "Fly to %s",
     "trip_none": "The farm has no moon to fly to.",
