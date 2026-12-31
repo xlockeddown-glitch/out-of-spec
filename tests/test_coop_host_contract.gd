@@ -282,13 +282,13 @@ const ROWS: Array[Dictionary] = [
 	{"site": "dome", "checks": ["place"], "reason": "Use the hydroponic trays in the dome.", "actions": {
 		&"hydro_plant": [0, "hydro_greens", 0], &"hydro_tend": [0, "top_up_solution"], &"hydro_harvest": [0],
 	}},
-	{"site": "dome", "checks": ["place"], "reason": "Use the trader in the dome.", "actions": {
+	{"site": "dome", "checks": ["place"], "reason": "Go to the trader in the dome.", "actions": {
 		&"trade_buy": ["buy_stone", 1], &"trade_sell": ["sell_greens", 1], &"trade_barter": ["barter_ore_ice", 1],
 	}},
 	{"site": "dome", "checks": ["place"], "dome_line": "SpiderCare", "actions": {
 		&"feed_spider": ["main"], &"fill_dishes": [],
 	}},
-	{"site": "dome", "checks": ["place"], "reason": "Lay substrate in a tank in the dome.",
+	{"site": "dome", "checks": ["place"], "reason": "Go to a tank in the dome to lay substrate.",
 		"args": ["main", "rust_sand"], "actions": [&"lay_substrate"]},
 	{"site": "dome", "checks": ["place"], "reason": "Kestrel takes slings at the dome airlock.",
 		"args": [], "actions": [&"sell_slings"]},
@@ -381,7 +381,7 @@ const ROWS: Array[Dictionary] = [
 	{"site": "dome", "checks": ["place"], "reason": "Use the fabrication bench in the dome.", "actions": {
 		&"fab_craft": ["service_bracket"], &"mech_repair": ["rover", Farm.ROVER],
 	}},
-	{"site": "dome", "checks": ["place"], "reason": "Use the pairing tank in the dome.",
+	{"site": "dome", "checks": ["place"], "reason": "Go to the pairing tank in the dome.",
 		"args": ["main", 24.0, 70.0], "actions": [&"start_pairing"]},
 	{"site": "moon deck", "checks": ["place"], "actions": {
 		&"enter_phobos_deep": [Shuttle.PHOBOS, "Station deck 1 is on Phobos."],
@@ -468,7 +468,7 @@ const ROWS: Array[Dictionary] = [
 	{"site": "groundfall", "checks": ["far", "nobody"], "spot": GroundfallCase.HATCH_AT, "actions": {
 		&"groundfall_step": ["meet", 0], &"groundfall_answer": ["fit", "gain", 0, 4],
 	}},
-	{"site": "house", "checks": ["place"], "reason": "Use the house in the dome.", "actions": {
+	{"site": "house", "checks": ["place"], "reason": "Go to your house in the dome to do that.", "actions": {
 		&"buy_decor": ["decor_shop_chair"], &"place_decor": ["decor_shop_chair", Vector3i.ZERO, 0],
 		&"move_decor": [Vector3i.ZERO, Vector3i(1, 0, 0), 0, "decor_shop_chair"],
 		&"remove_decor": [Vector3i.ZERO, "decor_shop_chair"], &"upgrade_house": [1],
