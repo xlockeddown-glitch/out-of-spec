@@ -255,3 +255,25 @@ func test_background_news_keeps_focus_and_scroll() -> String:
 		if root.gui_get_focus_owner() != focus_before: return "The check moved the focus."
 		if page._scroll.scroll_vertical != scroll_before: return "The check moved the scroll."
 		return "")
+
+## Every side quest from Sorry, Bolt on says so in the title before an answer can cost an hour.
+func test_questions_warn_about_the_hour() -> String:
+	var farm := preload("res://scripts/autoload/GameState.gd").new()
+	farm._set_up_farm(77)
+	var asked := 0
+	var from: int = SideCase.KEYS.find("sorry_bolt")
+	var quests: Array = SideCase.KEYS.filter(func(id: String) -> bool:
+		return SideCase.KEYS.find(id) >= from and "card" in SideCase.rules(id).get_method_list().map(func(m: Dictionary) -> String: return m.name))
+	var why := ""
+	for id: String in quests:
+		var rule := SideCase.rules(id)
+		for stage: String in rule.stages():
+			var row: Dictionary = SideCase.EMPTY.duplicate(true)
+			row.stage = stage
+			var card: Dictionary = rule.get_script().card(row)
+			if card.has("unit") or card.get("action") == &"side_answer":
+				asked += 1
+				if not card.get("cost", false):
+					why = "%s asks at %s without the warning." % [id, stage]
+	farm.free()
+	return why if why != "" else "" if asked >= 10 else "Only %d questions found in %s." % [asked, quests]
