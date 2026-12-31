@@ -57,7 +57,7 @@ run_import() {
 	export XDG_DATA_HOME=$data XDG_CONFIG_HOME=$data XDG_CACHE_HOME=$data
 
 	wanted=$(sed -n 's|^config/features=PackedStringArray("\([0-9.]*\)".*|\1|p' project.godot)
-	version=$(timeout "$STEP_LIMIT_S" "$godot" --headless --version | tr -d '\r' | tail -n 1)
+	version=$(timeout "$STEP_LIMIT_S" "$godot" --headless --version 2>/dev/null | tr -d '\r' | tail -n 1)
 	case "$version" in
 		"$wanted".*) ;;
 		"") echo "ERROR: Set GODOT to Godot $wanted (the _console.exe build on Windows)."; return 1 ;;
@@ -115,6 +115,13 @@ check() {
 check "SP 811" sp811 sp811
 check "copy and UI" copy copy_and_ui
 check "design principles" principles principles_pin
+
+# The import can write files that should have been committed.
+if ! after=$(git status --porcelain --untracked-files=all) || [ "$after" != "${changes:-}" ] || [ "$(git rev-parse HEAD)" != "$head" ]; then
+	echo "The checkout changed during the run. Look at it, commit what belongs and run this again:"
+	printf '%s\n' "$after" | head -n 8 | sed 's/^/    /'
+	failed=1
+fi
 
 echo "total $SECONDS s"
 if [ $failed -ne 0 ]; then echo "PREJOIN FAILED"; exit 1; fi
