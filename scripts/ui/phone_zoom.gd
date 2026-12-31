@@ -1,0 +1,281 @@
+class_name PhoneZoom
+extends CanvasLayer
+## Makes the pages big enough for a small screen. The pages are drawn for 1920 x 1080, and on a
+## phone their keys come out about 19 pixels high. While the window is small, this makes the open
+## page as wide as the screen, makes its keys tall enough for a finger, and shows keys to move
+## up and down, and one to close it, when the page no longer fits. On a larger window it does nothing at all.
+## A page that already sizes itself for a small screen is left alone. Every size is a [PLACEHOLDER].
+
+## A window with fewer pixels than this to a unit is a small one. 1280 x 720 has 0.67.
+const SMALL: float = 0.55
+## Below this nobody can read or tap anything (160 pixels high): it is a window without a screen.
+const TINY: float = 0.15
+## How high a key has to be, in pixels of the screen.
+const KEY: float = 48.0
+## Never larger than this, however narrow the page is.
+const MOST: float = 2.6
+const EDGE: float = 12.0
+## How often the keys are looked over again: a page makes new ones as it goes.
+const LOOK_EVERY: float = 0.2
+## For a page that is not over a game, like the title: those are not in the modal group.
+const GROUP: StringName = &"phone_zoom_page"
+## A page with this meta makes its own words and keys larger.
+const OWN_FIT: StringName = &"phone_own_fit"
+const OLD_KEY: StringName = &"phone_zoom_key"
+const OLD_PLACE: StringName = &"phone_zoom_place"
+
+var _on: bool = false  # a page that is gone leaves nothing in _host to ask
+var _host: Control
+var _panel: Control
+var _down: float = 0.0
+var _wait: float = 0.0
+var _focused: Control
+var _steered: bool = false  # the last press came from the keyboard or a pad
+var _keys := VBoxContainer.new()
+var _close_key: Button
+var _up_key: Button
+var _down_key: Button
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	process_priority = 1000  # after the page has placed itself
+	_keys.visible = false
+	_keys.add_theme_constant_override(&"separation", 24)
+	_keys.theme = ScopeTheme.theme()
+	add_child(_keys)
+	_close_key = _strip_key("Close", close_page, func(key: Button, mid: Vector2, r: float) -> void:
+		key.draw_line(mid - Vector2(r, r), mid + Vector2(r, r), ScopeTheme.INK, r * 0.4, true)
+		key.draw_line(mid + Vector2(-r, r), mid + Vector2(r, -r), ScopeTheme.INK, r * 0.4, true))
+	_up_key = _arrow(-1.0)
+	_down_key = _arrow(1.0)
+
+
+func _exit_tree() -> void:
+	_let_go()
+
+
+## How high a key has to be on a screen that has no page to make larger. 0 on a larger window.
+static func key_height() -> float:
+	return ceilf(KEY / pixels()) if is_small() else 0.0
+
+
+static func is_small() -> bool:
+	return pixels() < SMALL and pixels() > TINY
+
+
+## Pixels of the screen to a unit.
+static func pixels() -> float:
+	return (Engine.get_main_loop() as SceneTree).root.get_stretch_transform().get_scale().y
+
+
+func _process(delta: float) -> void:
+	if not is_small():
+		if _on:
+			_let_go()
+		return
+	_wait -= delta
+	if _wait <= 0.0 or not _still_open():
+		_wait = LOOK_EVERY
+		_look()
+	if _on:
+		_place()
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseButton or event is InputEventScreenTouch:
+		_steered = false
+	elif event.is_pressed() and (event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion):
+		_steered = true
+
+
+func _still_open() -> bool:
+	return is_instance_valid(_host) and is_instance_valid(_panel) and _panel.is_visible_in_tree()
+
+
+## Finds the page on top and makes its keys tall enough.
+func _look() -> void:
+	var host: Control = null
+	var panel: Control = null
+	var top: int = -1000
+	for node: Node in get_tree().get_nodes_in_group(QuestsUI.MODAL_GROUP) + get_tree().get_nodes_in_group(GROUP):
+		if node.get_viewport() != get_tree().root:
+			continue
+		var found: Control = panel_of(node)
+		if found == null:
+			continue
+		var layer: CanvasLayer = found.get_canvas_layer_node()
+		var at: int = layer.layer if layer != null else 0
+		if at >= top:
+			top = at
+			panel = found
+			host = host_of(found, node)
+			_close_key.visible = not node.is_in_group(GROUP)  # nothing lies behind the title
+	if host == null and _on or host != _host or panel != _panel:
+		_let_go()
+		_host = host
+		_panel = panel
+		_down = 0.0
+		_on = _host != null
+		if _on:
+			_host.set_meta(OLD_PLACE, _host.position)
+	if _on:
+		layer = top + 1
+		_grow_keys()
+
+
+## The largest panel of a page that does not fill the screen. Null when the page has none, or
+## when it already sizes itself.
+static func panel_of(page: Node) -> Control:
+	if page.has_meta(OWN_FIT):
+		return null
+	var from: Node = page
+	if page is Control and page.get_child_count() == 0:
+		from = page.get_parent()  # only the shade is in the group
+	if not (from is Control or from is CanvasLayer):
+		return null
+	var best: Control = null
+	var most: float = 0.0
+	var room: Vector2 = page.get_viewport().get_visible_rect().size
+	for node: Node in from.find_children("*", "Control", true, false):
+		var it := node as Control
+		if not (it is PanelContainer or it is Panel or it is NotebookPaper) or not it.is_visible_in_tree():
+			continue
+		if it.size.x >= room.x - 2.0 and it.size.y >= room.y - 2.0:
+			continue
+		if it.size.x * it.size.y > most:
+			most = it.size.x * it.size.y
+			best = it
+	if best == null:
+		return null
+	var host: Control = host_of(best, page)
+	var up: Node = best
+	while up is Control:
+		# A page may swell a little as it opens. More than that is its own fit for the screen.
+		if up != host or not host.has_meta(OLD_PLACE):
+			if absf((up as Control).scale.x - 1.0) > 0.05:
+				return null
+		if up == host:
+			break
+		up = up.get_parent()
+	return best
+
+
+## What is made larger: the page itself, or on a layer the part of it that holds the panel.
+static func host_of(panel: Control, page: Node) -> Control:
+	var host: Control = panel
+	while host != page and host.get_parent() is Control:
+		host = host.get_parent()
+	return host
+
+
+func _grow_keys() -> void:
+	var least: float = ceilf(KEY / (pixels() * _zoom()))
+	for node: Node in _panel.find_children("*", "BaseButton", true, false):
+		var key := node as BaseButton
+		# One with a place of its own is part of a picture.
+		if not key.get_parent() is Container or key.custom_minimum_size.y >= least:
+			continue
+		if not key.has_meta(OLD_KEY):
+			key.set_meta(OLD_KEY, key.custom_minimum_size.y)
+		key.custom_minimum_size.y = least
+
+
+func _zoom() -> float:
+	var room: Vector2 = _keys.get_viewport_rect().size
+	var wide: float = minf(MOST, (room.x - EDGE * 2.0) / maxf(1.0, _panel.size.x))
+	if _panel.size.y * wide > room.y - EDGE * 2.0:
+		wide = minf(MOST, (room.x - EDGE * 3.0 - KEY / pixels()) / maxf(1.0, _panel.size.x))
+	return maxf(1.0, wide)
+
+
+func _place() -> void:
+	var room: Vector2 = _keys.get_viewport_rect().size
+	var zoom: float = _zoom()
+	var side: float = KEY / pixels()
+	var inside: Rect2 = _host.get_global_transform().affine_inverse() * _panel.get_global_rect()
+	var tall: float = inside.size.y * zoom
+	var over: float = maxf(0.0, tall - (room.y - EDGE * 2.0))
+	_follow_focus(zoom, inside, room)
+	_down = clampf(_down, 0.0, over)
+	var left: float = room.x - (side + EDGE if over > 0.0 else 0.0)
+	var corner := Vector2((left - inside.size.x * zoom) / 2.0, EDGE - _down if over > 0.0 else (room.y - tall) / 2.0)
+	_host.scale = Vector2.ONE * zoom
+	get_tree().root.oversampling_override = pixels() * zoom  # or the letters are blurred
+	_host.global_position = corner - inside.position * zoom
+	_keys.visible = over > 0.0
+	if _keys.visible:
+		for key: Button in [_close_key, _up_key, _down_key]:
+			key.custom_minimum_size = Vector2(side, side * 1.3)
+		_keys.size = Vector2.ZERO
+		_keys.position = Vector2(room.x - side - EDGE, (room.y - _keys.get_combined_minimum_size().y) / 2.0)
+		_up_key.disabled = _down <= 0.0
+		_down_key.disabled = _down >= over
+
+
+## Someone who plays with keys or a pad never touches the arrows: the page follows what is picked.
+## Most pages pick CLOSE as they open, and that must not start them at the bottom.
+func _follow_focus(zoom: float, inside: Rect2, room: Vector2) -> void:
+	var now: Control = get_viewport().gui_get_focus_owner()
+	if now == _focused:
+		return
+	_focused = now
+	if not _steered or now == null or not _panel.is_ancestor_of(now):
+		return
+	var at: Rect2 = _host.get_global_transform().affine_inverse() * now.get_global_rect()
+	var top: float = (at.position.y - inside.position.y) * zoom
+	var bottom: float = top + at.size.y * zoom
+	if top < _down:
+		_down = top - EDGE
+	elif bottom > _down + room.y - EDGE * 2.0:
+		_down = bottom - room.y + EDGE * 3.0
+
+
+## Moves the page by most of a screen, so the last line read is still there.
+func move(way: float) -> void:
+	_down += way * _keys.get_viewport_rect().size.y * 0.6
+
+
+## Does what Esc does: CLOSE itself may be further down than the screen shows.
+func close_page() -> void:
+	for down: bool in [true, false]:
+		var press := InputEventAction.new()
+		press.action = &"ui_cancel"
+		press.pressed = down
+		Input.parse_input_event(press)
+
+
+func _let_go() -> void:
+	_keys.visible = false
+	if _on:
+		get_tree().root.oversampling_override = 0.0
+	if is_instance_valid(_host):
+		_host.scale = Vector2.ONE
+		if _host.has_meta(OLD_PLACE):
+			_host.position = _host.get_meta(OLD_PLACE)
+			_host.remove_meta(OLD_PLACE)
+		for node: Node in _host.find_children("*", "BaseButton", true, false):
+			if node.has_meta(OLD_KEY):
+				(node as Control).custom_minimum_size.y = node.get_meta(OLD_KEY)
+				node.remove_meta(OLD_KEY)
+	_on = false
+	_host = null
+	_panel = null
+	_focused = null
+	_steered = false
+
+
+func _arrow(way: float) -> Button:
+	return _strip_key("Move up" if way < 0.0 else "Move down", move.bind(way), func(key: Button, mid: Vector2, r: float) -> void:
+		var shade: Color = ScopeTheme.CARD_INK_MUTED if key.disabled else ScopeTheme.INK
+		key.draw_colored_polygon(PackedVector2Array([mid + Vector2(0, r * way), mid + Vector2(-r, -r * way * 0.7), mid + Vector2(r, -r * way * 0.7)]), shade))
+
+
+func _strip_key(words: String, pressed: Callable, picture: Callable) -> Button:
+	var key: Button = ScopeTheme.button("")
+	key.focus_mode = Control.FOCUS_NONE
+	key.tooltip_text = words
+	key.pressed.connect(pressed)
+	key.draw.connect(func() -> void: picture.call(key, key.size / 2.0, key.size.x * 0.24))
+	_keys.add_child(key)
+	return key

@@ -42,6 +42,7 @@ var _on_yes: Callable
 
 
 func _ready() -> void:
+	add_to_group(PhoneZoom.GROUP)
 	theme = ScopeTheme.theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var background := ColorRect.new()

@@ -68,6 +68,7 @@ var ask: Callable = func(address: String) -> String: return CoopSession.join(add
 
 
 func _ready() -> void:
+	add_to_group(PhoneZoom.GROUP)
 	# No farm's scene is open here, so a friend's farm is left for good.
 	CoopSession.leave()
 	PickerUI.offer_next = false
