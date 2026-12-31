@@ -189,7 +189,7 @@ func test_upgrades_need_gate_price_and_order() -> String:
 			_expect(problems, gs.house_state["tier"], tier - 1)
 		_level(gs, "decorating", decorating)
 		gs.credits = price - 1
-		_expect(problems, gs.upgrade_house(tier, ME), "Needs %d CR; the wallet holds %d." % [price, price - 1])
+		_expect(problems, gs.upgrade_house(tier, ME), "That costs %d CR. You have %d CR." % [price, price - 1])
 		_expect(problems, gs.credits, price - 1)
 		gs.credits = balance
 		_expect(problems, gs.upgrade_house(tier, ME), "")

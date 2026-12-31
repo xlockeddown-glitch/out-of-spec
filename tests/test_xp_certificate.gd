@@ -365,7 +365,7 @@ func _check_s1(gs: GameStateScript) -> String:
 		return "S1 is offered the morning of day 2, the kit already owned: %s" % [entry]
 	# The sale above moved Lin's mood, and her prices move with it.
 	var scale: float = gs.npc_price_scale("lin")
-	if _lines(gs, "LIN: New quest, The Thirsty Probe. Your irrigation believes whatever the soil probe tells it. Nobody has asked the soil. Set the probe's zero for me. I trust soil. Dust Turnip: from %d CR each in spec, %d CR off spec (more with Agronomy). Calibrate the soil probe against the gravimetric kit." % [roundi(36 / scale), roundi(29 / scale)]) != 1:
+	if _lines(gs, "LIN: New quest, The Thirsty Probe. The irrigation goes by whatever the soil probe tells it, and nobody has checked the probe. Would you set its zero for me? Dust Turnip: from %d CR each in spec, %d CR off spec (more with Agronomy). Calibrate the soil probe against the gravimetric kit." % [roundi(36 / scale), roundi(29 / scale)]) != 1:
 		return "Lin offers it in her own words: %s" % [gs.phone_log]
 	# A turnip sold before the probe is calibrated is not the quest's crate: the
 	# sale counts from when the calibration step is done.
@@ -408,7 +408,7 @@ func _check_s1(gs: GameStateScript) -> String:
 	if gs.quest_points != { HOST: { S1: 1 } } or gs.xp_certificates != { HOST: { S1_CERT: S1_XP } }:
 		return "S1 pays a quest point and an XP certificate: %s %s" % [gs.quest_points, gs.xp_certificates]
 	if _lines(gs, "QUEST DONE: The Thirsty Probe. Reward: 150 CR, 1 quest point, an XP certificate (200 XP).") != 1 \
-			or _lines(gs, "LIN: Your probe is lying to you. Was. Better.") != 1:
+			or _lines(gs, "LIN: Your probe was reading wrong. It is better now.") != 1:
 		return "The phone says what S1 paid, and Lin's line: %s" % [gs.phone_log]
 	if XpCertificateUI.certificate_text(S1_CERT, S1_XP) != "The Thirsty Probe (200 XP)":
 		return "The certificate is named for its quest: %s" % XpCertificateUI.certificate_text(S1_CERT, S1_XP)

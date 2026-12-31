@@ -739,7 +739,7 @@ func test_the_rover_uses_hatches_and_the_lab_gate() -> String:
 		gs.lab_xp = gs.xp_for_level(65)
 		gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, ZoneDepth.descent_position(1))
 		var two: String = gs.change_depth(2, HOST)
-		if two != "The way below depth 1 is shut. Depth 2 needs lab level 66 (the lab is level 65)." or gs.rover_depth != 1:
+		if two != "You can't go below depth 1 yet. Depth 2 needs lab level 66 (the lab is level 65)." or gs.rover_depth != 1:
 			problems.append("Depth 2 should be shut at level 65: '%s' (depth %d)." % [two, gs.rover_depth])
 		gs.lab_xp = gs.xp_for_level(66)
 		for depth: int in [2, 3]:

@@ -83,7 +83,7 @@ func _ready() -> void:
 static func tractor_line() -> String:
 	var locked: bool = GameState.local_player_id == GameState.HOST_PLAYER_ID and GameState.tractor_locked()
 	var start: String = "Fit the drive coupling first. " if locked else ""
-	return "%sDig [%s] with a shovel or digger. From the seat, till, sow and harvest [%s]. The cistern waters." % [start, Controls.prompt(&"rover_dig"), Controls.prompt(&"rover_till")]
+	return "%sDig [%s] with a shovel or digger. Sit in the tractor to till, sow and harvest [%s]. The cistern waters your crops." % [start, Controls.prompt(&"rover_dig"), Controls.prompt(&"rover_till")]
 
 
 func _refresh() -> void:
@@ -91,13 +91,13 @@ func _refresh() -> void:
 	_lines[0].text = "Walk with %s. Look for a sign by your feet." % Controls.move_prompt()
 	_lines[1].text = "Stand by someone and press %s to talk." % Controls.prompt(&"interact")
 	_lines[2].text = tractor_line()
-	_lines[3].text = "Check your tools at the dome bench before you trust them."
+	_lines[3].text = "Your instruments drift over time. Check them at the dome bench."
 	var menu: String = ActionsMenuUI.CHORD_TEXT if _pad else Controls.prompt(&"open_actions")
 	var sleep: String = Controls.short_prompt(&"end_day")
 	if sleep in ["", Controls.SHORT_MENU]:
 		sleep = menu + ", then " + EndDayPage.TITLE
 	_lines[4].text = "Sleep to save. Press %s." % sleep
-	_lines[5].text = "Open %s, choose PHONE: TURN PAGES, then go to TASKS for WHAT NOW?" % menu
+	_lines[5].text = "Not sure what to do next? Open %s, choose PHONE: TURN PAGES, and look for WHAT NOW? under TASKS." % menu
 	_close.text = "Close  [%s]" % Controls.prompt(&"ui_cancel")
 
 

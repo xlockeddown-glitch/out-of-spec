@@ -4,7 +4,7 @@ extends RefCounted
 ## `job` is the job's CaveJobs entry. Its script holds the places, the words and the deal.
 
 const OVER := "That turn is over."
-const HANDS := "Free your hands first."
+const HANDS := "Finish what you're doing first."
 const HEATER := "Your hands are full. Take the heater to the frozen door first."
 const TURN_MS := 300000 # a held place goes back after this long, so nobody keeps it all day
 

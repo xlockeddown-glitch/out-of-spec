@@ -351,7 +351,7 @@ func test_house_fits_the_largest_text_size() -> String:
 		var house := HouseUI.new()
 		screen.add_child(house)
 		house.open()
-		house._note.text = "Needs 1200 CR; the wallet holds 50."
+		house._note.text = "That costs 1200 CR. You have 50 CR."
 		for section: int in HouseUI.TAB_NAMES.size():
 			house._show_tab(section)
 			await _frames()

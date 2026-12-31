@@ -218,12 +218,12 @@ func _moved_offer(put_away: bool) -> String:
 				var offers: Array[Dictionary] = [{ "id": templates[1].id, "text": GameState.job_offer_text(templates[1]), "disabled": false }]
 				scene._hud.show_jobs(PackedStringArray(), offers, "")
 				_asked.clear()
-				_reply = "That job is gone."
+				_reply = "That offer has changed. Check the job board again."
 				button.pressed.emit()
 				_reply = null
 				if _asked != [[&"accept_job", [0, templates[0].id]]]:
 					return "The menu must send the offer it named: %s" % [_asked]
-				if scene._hud.put_away != put_away or not "JOB NOT ACCEPTED: That job is gone." in scene._hud._log_lines:
+				if scene._hud.put_away != put_away or not "JOB NOT ACCEPTED: That offer has changed. Check the job board again." in scene._hud._log_lines:
 					return "Show the host's refusal without revealing a different job."
 				return ""
 		return "No first job in Actions.")

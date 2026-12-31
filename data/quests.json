@@ -106,7 +106,7 @@
       "offer": { "when": "state_is", "state": "contract_state", "is": ["active", "complete", "fulfilled"] },
       "closed_when": { "when": "owns_standard", "standard_id": "pressure_controller" },
       "steps": [
-        { "id": "run", "text": "Finish the OIRM contract's run of on-time calibrations.",
+        { "id": "run", "text": "Do the on-time calibrations in the OIRM contract.",
           "check": "state_is", "state": "contract_state", "is": ["complete", "fulfilled"],
           "count_from": "contract_run" }
       ],
@@ -196,7 +196,7 @@
       "offer": { "when": "always" },
       "offer_line": "npcs/odalys/quests/warmly_dispatch_offer",
       "steps": [
-        { "id": "first_audit", "text": "Have your first audit on file.",
+        { "id": "first_audit", "text": "Go through your first audit.",
           "check": "count", "log": "audit_log", "where": {}, "ever": true }
       ],
       "endings": [

@@ -54,7 +54,7 @@ func test_lin_charges_the_shared_wallet_only_for_reachable_purchases() -> String
 				return "Lin refused the moss."
 		if farm.buy_substrate(SAND) != "" or farm.credits != 20 or farm.substrate_stock != {MOSS: 2, SAND: 1}:
 			return "The farm should have paid 30 + 30 + 20 CR for three beds."
-		if farm.buy_substrate(MOSS, GUEST) != "Needs 30 CR; the wallet holds 20." or farm.credits != 20 \
+		if farm.buy_substrate(MOSS, GUEST) != "That costs 30 CR. You have 20 CR." or farm.credits != 20 \
 				or farm.substrate_stock[MOSS] != 2 or changes != [70, 40, 20]:
 			return "Short wallet charged, given stock or signalled."
 		return "")
@@ -571,7 +571,7 @@ func _check_shop() -> String:
 			else:
 				await helper._press(moss)
 				if GameState.credits != 20 or GameState.substrate_stock != {MOSS: 3} \
-						or not screen.find_children("*", "Label", true, false).any(func(node: Label) -> bool: return node.text.contains("Needs 30 CR; the wallet holds 20.")):
+						or not screen.find_children("*", "Label", true, false).any(func(node: Label) -> bool: return node.text.contains("That costs 30 CR. You have 20 CR.")):
 					problems.append("Lin did not say why a short wallet bought nothing.")
 		screen.close()
 		await tree.process_frame

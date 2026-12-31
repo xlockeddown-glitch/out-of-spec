@@ -419,7 +419,7 @@ func test_the_quest_is_offered_with_a_spool_on_the_shelf() -> String:
 			return "With a spool on the shelf the morning brings the ask, and its step carries the game: %s" % [gs.quest_state]
 		if QuestEngine.has_minigame_step(gs, MinigameScore.WRING_THE_BLOCKS, "", HOST) or QuestEngine.has_minigame_step(gs, MinigameScore.SET_THE_ZERO, "", HOST):
 			return "The step carries no other game."
-		if _lines(gs, "Seat it in the relay") != 1:
+		if _lines(gs, "Seat your silk spool in the relay") != 1:
 			return "Odalys says so: %s" % [gs.phone_log]
 		return "")
 

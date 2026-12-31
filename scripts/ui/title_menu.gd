@@ -19,9 +19,9 @@ const BACK_BUTTON: String = "BACK TO THE FARM"
 const STOP_BUTTON: String = "STOP TRYING"
 const TRYING_LINE: String = "The connection was lost. Asking to come back, try %d of %d."
 const WAITING_LINE: String = "%s\nTrying again in %d s."
-const GAVE_UP_LINE: String = "%s\nTried %d times. %s asks again."
-const HERE_LINE: String = "The farm still holds your old connection open."
-const STOPPED_LINE: String = "Stopped trying. %s asks again."
+const GAVE_UP_LINE: String = "%s\nTried %d times. Press %s to try again."
+const HERE_LINE: String = "The farm hasn't closed your old connection yet."
+const STOPPED_LINE: String = "Stopped trying. Press %s to try again."
 ## [PLACEHOLDER] What NEW FARM says first when there is a farm.
 const NEW_FARM_LINE: String = "Your other farms stay as they are, under %s. Continue will open the new one."
 const NEW_PLAYTEST_LINE: String = "The saved farm will be set aside, and Continue will open the new farm instead."
@@ -401,7 +401,7 @@ func _on_join() -> void:
 	_asked = _address.text.strip_edges()
 	var problem: String = str(ask.call(_asked))
 	_set_joining(problem == "")
-	_note.text = problem if problem != "" else "Asking to join."
+	_note.text = problem if problem != "" else "Asking the host to let you in..."
 
 
 func _on_join_back() -> void:

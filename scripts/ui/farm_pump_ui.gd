@@ -282,7 +282,7 @@ static func button_states(farm: Node, who: String) -> Dictionary[StringName, Dic
 	# Pour my can into the tank.
 	var pour: String = here
 	if pour == "" and not RoverFuel.holding(can):
-		pour = "You have no fuel can in your hands."
+		pour = "You aren't carrying a fuel can."
 	elif pour == "" and FarmFuel.TANK_CAPACITY_L - tank < FarmFuel.POUR_MIN_SPACE_L:
 		pour = "The farm tank is full."
 	states[&"pour"] = { "label": "Pour my can into the tank", "reason": pour }

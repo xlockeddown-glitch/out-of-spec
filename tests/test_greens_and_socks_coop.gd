@@ -50,7 +50,7 @@ func _visit(farm: Farm, guest: Node) -> String:
 		return why
 	Finds.Hill._put(farm, "open")
 	var args: Array = [UPPER, "mint"]
-	if net._ask(guest, &"walk_mine_node", args) != "You are outside that area.":
+	if net._ask(guest, &"walk_mine_node", args) != "You aren't in that area.":
 		return "Picked from outside."
 	Finds.stand(walkers, who, UPPER, Vector2i(2, 2))
 	if net._ask(guest, &"walk_mine_node", args) != "Too far.":
