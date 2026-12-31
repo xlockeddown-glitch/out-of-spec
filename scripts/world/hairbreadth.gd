@@ -35,7 +35,7 @@ static func build() -> WalkArea:
 	area.rows = PackedStringArray([
 		"################",
 		"################",
-		"####.###..##..##",
+		"########..##..##",
 		"##............##",
 		"##.............#",
 		"#..............#",
@@ -45,7 +45,7 @@ static func build() -> WalkArea:
 		"###....####..###",
 		"################"])
 	area.nodes = [
-		_loose("coral", "Loose coral bricks", Vector2i(4, 2), 2, 1, Color("#e98672")),
+		_loose("coral", "Loose coral bricks", Vector2i(4, 3), 2, 1, Color("#e98672")),
 		_loose("sage", "Loose sage bricks", Vector2i(3, 8), 2, 1, Color("#9dbb84")),
 		_loose("blue", "Loose blue bricks", Vector2i(13, 5), 2, 1, Color("#7f9fc4")),
 		_loose("fresh", "Fresh bricks", Vector2i(13, 2), 4, 2, Color("#d97f55"))]

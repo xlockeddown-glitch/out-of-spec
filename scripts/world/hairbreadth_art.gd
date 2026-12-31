@@ -94,19 +94,21 @@ static func _block(kit: RoundKit, size: Vector3, soft: float, plain: bool = fals
 ## Only the front of a brick, for walls whose other sides nobody sees. It looks along +Y.
 static func _front(kit: RoundKit, wide: float, high: float) -> void:
 	const SOFT: float = 0.05
-	if wide > 1.2:
+	if wide > 0.9 or wide < 0.4:
 		_lidded(kit, [_four(wide, high, -SOFT), _four(wide - SOFT * 2.0, high - SOFT * 2.0, 0.0)])
 		return
 	_lidded(kit, [_eight(wide, high, SOFT, -SOFT * 1.1), _eight(wide - SOFT * 1.6, high - SOFT * 1.6, SOFT * 0.7, 0.0)])
 
 
-## One whole wave to a brick, so rows join up.
-static func _wave(kit: RoundKit, long: float, thick: float, swing: float) -> void:
-	const STEPS: int = 6
+## One whole wave to a brick, so rows join up. `open` leaves out its two small ends.
+static func _wave(kit: RoundKit, long: float, thick: float, swing: float, open: bool) -> void:
+	const STEPS: int = 5
 	var rows: Array[PackedVector3Array] = []
 	for i: int in STEPS + 3:
 		var bit: float = clampf((i - 1.0) / STEPS, 0.0, 1.0)
 		var shut: bool = i == 0 or i == STEPS + 2
+		if shut and open:
+			continue
 		var row := PackedVector3Array()
 		var x: float = (bit - 0.5) * long
 		var z: float = sin(bit * TAU) * swing
@@ -121,14 +123,14 @@ func brick(at: Vector3, tint: Color, turn: float = 0.0, size: Vector3 = Vector3(
 	var soft: float = minf(0.06, minf(size.y, size.z) * 0.22)
 	var body := Vector3(size.x - GAP, size.y - GAP * 0.5, size.z - GAP)
 	var spot: Transform3D = pose(at, tilt + Vector3(0, turn, 0))
-	var plain: bool = far or body.x < 0.72
+	var plain: bool = far or body.x < 0.74
 	_stamp(_mold("%s%s" % ["plain" if plain else "block", body], _block.bind(body, soft, plain)), spot, tint)
 	if waved:
-		wave(spot * pose(Vector3.UP * (body.y - 0.008)), size.x, tint.lightened(0.2), WAVE * size.z / DEEP, size.z * 0.17)
+		wave(spot * pose(Vector3.UP * (body.y - 0.008)), size.x, tint.lightened(0.2), WAVE * size.z / DEEP, size.z * 0.17, far)
 
 
-func wave(at: Transform3D, long: float, tint: Color, thick: float = WAVE, swing: float = 0.068) -> void:
-	_stamp(_mold("wave%.3f/%.3f/%.3f" % [long, thick, swing], _wave.bind(long, thick, swing)), at, tint)
+func wave(at: Transform3D, long: float, tint: Color, thick: float = WAVE, swing: float = 0.068, open: bool = false) -> void:
+	_stamp(_mold("wave%.3f/%.3f/%.3f/%s" % [long, thick, swing, open], _wave.bind(long, thick, swing, open)), at, tint)
 
 
 ## The same brick always has the same shade.
@@ -202,9 +204,9 @@ func window(at: Vector3, wide: float = 0.8, high: float = 0.8, frame_tint: Color
 	brick(at + Vector3(0, high - 0.03, 0.0), frame_tint, 0.0, lid, false)
 	brick(at + Vector3(0, -0.15, 0.04), frame_tint, 0.0, Vector3(wide + 0.32, 0.17, 0.36), false)
 	# A box of clay flowers on the sill.
+	lump(at + Vector3(0, 0.08, 0.13), Vector3(wide * 1.02, 0.17, 0.2), LEAF)
 	for i: int in 3:
 		var x: float = (i - 1) * wide * 0.32
-		lump(at + Vector3(x, 0.08, 0.13), Vector3(0.2, 0.17, 0.18), LEAF)
 		lump(at + Vector3(x + 0.03, 0.17, 0.17), Vector3(0.11, 0.1, 0.11), [CORAL, MUSTARD, CREAM][i])
 
 
@@ -212,7 +214,7 @@ func window(at: Vector3, wide: float = 0.8, high: float = 0.8, frame_tint: Color
 func lump(at: Vector3, size: Vector3, tint: Color) -> void:
 	_stamp(_mold("lump", func(kit: RoundKit) -> void:
 		var rows: Array[PackedVector3Array] = []
-		for step: Vector2 in [Vector2(0.38, -0.3), Vector2(0.5, 0.06), Vector2(0.32, 0.38), Vector2(0.0, 0.5)] as Array[Vector2]:
+		for step: Vector2 in [Vector2(0.48, -0.24), Vector2(0.4, 0.3), Vector2(0.0, 0.5)] as Array[Vector2]:
 			var row := PackedVector3Array()
 			for i: int in 6:
 				row.append(Vector3(cos(TAU * i / 6.0) * step.x, step.y, -sin(TAU * i / 6.0) * step.x))
@@ -309,7 +311,7 @@ func tree(at: Vector3, size: float = 1.0, leaf_tint: Color = SAGE) -> void:
 		for n: int in (1 if out == 0.0 else 4):
 			var way: float = 90.0 * n + ring_no * 24.0
 			var spot := Vector3(sin(deg_to_rad(way)), 0, cos(deg_to_rad(way))) * out
-			brick(at + Vector3.UP * y + spot, shade(leaf_tint.lightened(ring_no * 0.05), n + roundi(at.x), ring_no, 0.08), way, unit, ring_no == 3)
+			brick(at + Vector3.UP * y + spot, shade(leaf_tint.lightened(ring_no * 0.05), n + roundi(at.x), ring_no, 0.08), way, unit, ring_no == 3, Vector3.ZERO, true)
 		y += unit.y * 0.97
 
 
@@ -357,7 +359,7 @@ func kiln(at: Vector3) -> void:
 		var count: int = maxi(4, roundi(TAU * out / 0.72))
 		for n: int in count:
 			var way: float = wrapf(360.0 * (n + 0.5 * (row % 2)) / count, -180.0, 180.0)
-			if way < -62.0 or way > 150.0 or (row < 4 and absf(way) < 27.0):
+			if way < -62.0 or way > 150.0 or (row < 4 and absf(way) < 20.0):
 				continue
 			var spot := at + Vector3(sin(deg_to_rad(way)) * out, y, cos(deg_to_rad(way)) * out)
 			var long: float = snappedf(TAU * out / count, 0.02)
@@ -471,6 +473,14 @@ func pavers(at: Vector3, cell: Vector2i, tint: Color, edge: Color) -> void:
 		_stamp(_mold("paver", _paver), pose(at + spot + Vector3.UP * (lift - 0.03), Vector3(0, 0.0 if across else 90.0, 0)), shade(hue, cell.x * 8 + n, cell.y, 0.09))
 
 
+## The mortar the paving lies in: one flat strip of `cells` cells from the lower corner `at`.
+func bed(at: Vector3, cells: int) -> void:
+	var back: Vector3 = at + Vector3.UP * 0.006
+	var wide := Vector3(cells * WalkArea.CELL_M, 0, 0)
+	skin([PackedVector3Array([back, back + wide]), PackedVector3Array([back + Vector3(0, 0, WalkArea.CELL_M), back + wide + Vector3(0, 0, WalkArea.CELL_M)])] as Array[PackedVector3Array],
+		[MORTAR.lerp(CLAY, 0.4)], false, MATTE, false, true, false, true)
+
+
 static func _paver(kit: RoundKit) -> void:
 	const SOFT: float = 0.035
 	var rows: Array[PackedVector3Array] = []
@@ -532,7 +542,7 @@ func _hod() -> void:
 	for x: float in [-0.2, 0.2]:
 		box(Vector3(0.06, 0.05, 0.2), SAGE, Vector3(x, 0.76, 0.215), Vector3(90, 0, 0), 0.02, 0.02)
 	# The head is one big brick with its long side forward.
-	box(Vector3(0.86, 0.58, 0.56), skin_tint, Vector3(0, 1.1, 0.01), Vector3.ZERO, 0.17, 0.12)
+	box(Vector3(0.86, 0.58, 0.56), skin_tint, Vector3(0, 1.1, 0.01), Vector3.ZERO, 0.24, 0.2)
 	for z: float in [-0.1, 0.09]:
 		wave(pose(Vector3(0, 1.375, z)), 0.74, Color("#8c4634"), 0.085, 0.055)
 	for x: float in [-0.19, 0.19]:

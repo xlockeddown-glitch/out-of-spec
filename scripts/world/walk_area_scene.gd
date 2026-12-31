@@ -815,7 +815,7 @@ func nearest_target() -> Dictionary:
 			if distance <= nearest:
 				nearest = distance
 				deposit = "deposit:" + str(node.id)
-	if area.hub_place != "" and deposit != "":
+	if (area.hub_place != "" or area.id == Hairbreadth.ID) and deposit != "":
 		best = deposit
 		best_d = nearest
 	for door_id: String in _side_door_clicks:
@@ -1680,7 +1680,9 @@ func _build_floor_and_walls() -> void:
 					_root.add_child(wall)
 		return
 	# Floor, walls, water and rubble are drawn as a few merged meshes (slice 469); the bodies are one to a cell.
-	CrawlGround.lay(_root, area, _vents.grate)
+	# The brick town lays its own paving.
+	if area.id != Hairbreadth.ID:
+		CrawlGround.lay(_root, area, _vents.grate)
 	for y: int in area.height():
 		for x: int in area.width():
 			var cell := Vector2i(x, y)

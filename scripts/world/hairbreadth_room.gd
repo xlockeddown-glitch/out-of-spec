@@ -16,7 +16,7 @@ const PLAZA := Vector2(4.0, -0.4)
 ## Cells with a building or the channel on them. Every other solid cell by the floor is a garden.
 const BUILT: Array[Rect2i] = [Rect2i(0, 0, 16, 3), Rect2i(0, 3, 2, 6), Rect2i(4, 6, 2, 1), Rect2i(7, 6, 2, 1)]
 ## Solid cells that have paving under what stands there.
-const PAVED: Array[Rect2i] = [Rect2i(1, 3, 1, 3), Rect2i(4, 6, 2, 1), Rect2i(7, 6, 2, 1), Rect2i(12, 1, 3, 2), YARD]
+const PAVED: Array[Rect2i] = [Rect2i(1, 3, 1, 3), Rect2i(4, 6, 2, 1), Rect2i(7, 6, 2, 1), Rect2i(12, 1, 3, 2), Rect2i(4, 2, 1, 1), YARD]
 ## Where the tower goes up.
 const YARD := Rect2i(7, 8, 4, 2)
 const LAMPS: Array[Vector2i] = [Vector2i(13, 7), Vector2i(12, 10), Vector2i(2, 9), Vector2i(10, 10), Vector2i(5, 10)]
@@ -102,6 +102,12 @@ static func _light(root: Node3D, at: Vector3, tint: Color, reach: float, bright:
 
 static func _ground(art: Art, area: WalkArea) -> void:
 	for y: int in area.rows.size():
+		var from: int = 0
+		for x: int in area.width() + 1:
+			if area.is_solid(Vector2i(x, y)):
+				if x > from:
+					art.bed(area.cell_to_world(Vector2i(from, y)) - Vector3(1, 0, 1), x - from)
+				from = x + 1
 		for x: int in area.rows[y].length():
 			var cell := Vector2i(x, y)
 			if area.is_solid(cell) and not PAVED.any(func(place: Rect2i) -> bool: return place.has_point(cell)):
@@ -188,6 +194,9 @@ static func _houses(art: Art) -> void:
 
 static func _works(art: Art) -> void:
 	art.kiln(KILN)
+	# A tree in a pot closes the gap between two houses.
+	art.brick(Vector3(-7.0, 0, -5.9), Art.CREAM, 0.0, Vector3(1.1, 0.5, 0.9), true)
+	art.tree(Vector3(-7.0, 0.45, -5.9), 0.9, Art.LEAF)
 	art.rack(Vector3(13.0, 0, -5.9), -90.0)
 	art.stack(Vector3(12.9, 0, -3.7), Art.CORAL, -20.0)
 	art.channel(Vector3(-8, 0, 2), 4.0)
@@ -233,8 +242,8 @@ static func _gardens(art: Art, area: WalkArea) -> void:
 			elif pick < 3:
 				art.tree(at + Vector3(0.1, 0.25, 0.1), 0.62, [Art.LEAF, Art.SAGE, Color("#e7a2a0")][posmod(x + y, 3)])
 			else:
-				for n: int in 4:
-					var spot := at + Vector3(cos(n * 1.9 + x) * 0.55, 0.36, sin(n * 1.9 + x) * 0.5)
+				for n: int in 3:
+					var spot := at + Vector3(cos(n * 2.2 + x) * 0.55, 0.36, sin(n * 2.2 + x) * 0.5)
 					art.lump(spot, Vector3(0.52, 0.44, 0.48), Art.shade(Art.LEAF, n, x))
 					for bud: Vector3 in ([Vector3(0.1, 0.2, 0.1), Vector3(-0.13, 0.16, 0.12)] if n % 2 else [Vector3(0.03, 0.22, 0.08)]):
 						art.lump(spot + bud, Vector3.ONE * 0.16, [Art.CORAL, Art.MUSTARD, Art.CREAM][(n + x) % 3])
@@ -252,7 +261,7 @@ static func _edge(art: Art, at: Vector3, side: Vector2i, cell: Vector2i) -> void
 	var out := Vector3(side.x, 0, side.y)
 	var along := Vector3(absi(side.y), 0, absi(side.x))
 	for n: int in 2:
-		art.brick(at + out * 0.8 + along * (n - 0.5), Art.shade(Art.CORAL if n else Art.CLAY, cell.x + n, cell.y, 0.08), 0.0 if side.x == 0 else 90.0, Vector3(1.0, 0.42, 0.4))
+		art.brick(at + out * 0.8 + along * (n - 0.5), Art.shade(Art.CORAL if n else Art.CLAY, cell.x + n, cell.y, 0.08), 0.0 if side.x == 0 else 90.0, Vector3(1.0, 0.42, 0.4), true, Vector3.ZERO, true)
 
 
 static func _built(cell: Vector2i) -> bool:

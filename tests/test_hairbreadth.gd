@@ -1,0 +1,169 @@
+extends RefCounted
+## Slice 1015: the brick town behind the pump house.
+
+const H := preload("res://scripts/world/hairbreadth.gd")
+const Pace := preload("res://tests/helpers/room_pace.gd")
+const Yard := preload("res://tests/test_maybe_yard.gd")
+const Claim := preload("res://tests/test_claim_case.gd")
+const Farm := preload("res://scripts/autoload/GameState.gd")
+const HOST: String = GameState.HOST_PLAYER_ID
+
+
+func test_the_town_and_its_gate_are_sound() -> String:
+	var town: WalkArea = WalkArea.get_area(H.ID)
+	if town == null or town.problem() != "" or WalkArea.get_area(AquiferCrawl.ID).problem() != "":
+		return "The plan: %s" % (town.problem() if town else "missing")
+	var gate: Dictionary = SideRooms.door(H.GATE)
+	if gate.is_empty() or SideRooms.problem(gate) != "":
+		return "The gate: " + SideRooms.problem(gate)
+	if not SideRooms.is_open_from(gate, AquiferCrawl.ID, GameState) or not SideRooms.is_open_from(gate, H.ID, GameState):
+		return "The gate has to be open from both ends."
+	var spots: Array = town.targets().filter(func(target: Array) -> bool: return target[0] == "hairbreadth")
+	return "" if spots.size() == H.CELLS.size() else "%d spots to use." % spots.size()
+
+
+func test_every_spot_can_be_walked_to_and_clicked() -> String:
+	var yard := Yard.new()
+	return await yard._held(_walk.bind(yard))
+
+
+func _walk(yard: RefCounted) -> String:
+	var why: String = ""
+	var crawl: WalkAreaScene = yard._scene(AquiferCrawl.ID, H.ARCH)
+	await yard._physics()
+	if crawl.nearest_target().call != crawl._interactions["door:" + H.GATE][0]:
+		why = "At the arch the game offers: %s." % crawl.nearest_target().get("hint")
+	if not yard._gets_to(yard._flood(crawl, yard._flat(crawl.area.cell_to_world(H.ARCH_LAND)), 0.3), crawl.area.cell_to_world(H.ARCH), 0.3):
+		why = "Nobody can walk up to the arch."
+	crawl.free()
+	if why != "":
+		return why
+	var town: WalkAreaScene = yard._scene(H.ID)
+	await yard._physics()
+	var seen: Dictionary = yard._flood(town, yard._flat(town.walker.position), 0.3)
+	var spots: Dictionary = {H.INSIDE: "door:" + H.GATE}
+	for spot: String in H.CELLS:
+		spots[H.CELLS[spot]] = "hairbreadth:" + spot
+	for row: Dictionary in town.area.nodes:
+		spots[row.cell] = "deposit:" + row.id
+	var to_camera: Vector3 = town.camera.global_basis.z
+	for cell: Vector2i in spots:
+		var at: Vector3 = town.area.cell_to_world(cell)
+		var use: Array = town._interactions[spots[cell]]
+		# Hod is solid, so a visitor stands beside him.
+		town.walker.position = at + (Vector3(0, 0, 0.9) if cell == H.CELLS.hod else Vector3.ZERO)
+		if not yard._gets_to(seen, town.walker.position, 0.25) or town.nearest_target().get("call") != use[0]:
+			why = "%s can't be reached; the game offers %s." % [spots[cell], town.nearest_target().get("hint")]
+		if spots[cell].begins_with("door:"):
+			continue
+		var ray := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.6 + to_camera * 40, at + Vector3.UP * 0.6, 8)
+		ray.collide_with_areas = true
+		if town.get_world_3d().direct_space_state.intersect_ray(ray).get("collider") != use[1]:
+			why = "The mouse misses %s." % spots[cell]
+	for y: int in town.area.height():
+		for x: int in town.area.width():
+			if town.area.char_at(Vector2i(x, y)) == WalkArea.FLOOR and not yard._gets_to(seen, town.area.cell_to_world(Vector2i(x, y)), 0.95):
+				why = "The floor at %s is cut off." % Vector2i(x, y)
+	town._interactions["hairbreadth:hod"][0].call()
+	if town._hint.text != H.SAID.hod:
+		why = "Hod said: " + town._hint.text
+	town.free()
+	return why
+
+
+func test_no_building_hides_a_player() -> String:
+	return await Yard.new()._held(func() -> String:
+		var town: WalkAreaScene = Yard.new()._scene(H.ID)
+		var area: WalkArea = town.area
+		var form: TriangleMesh = (town._root.find_child("Solid", true, false) as MeshInstance3D).mesh.generate_triangle_mesh()
+		var to_camera: Vector3 = town.camera.global_basis.z.normalized()
+		town.free()
+		for y: int in area.height():
+			for x: int in area.width():
+				var cell := Vector2i(x, y)
+				for up: float in [0.9, 1.5]:
+					if area.char_at(cell) == WalkArea.FLOOR and not form.intersect_ray(area.cell_to_world(cell) + Vector3.UP * up, to_camera).is_empty():
+						return "Something hides a player at %s." % cell
+		return "")
+
+
+func test_the_town_costs_no_more_than_it_may() -> String:
+	var yard := Yard.new()
+	return await yard._held(func() -> String:
+		var town: WalkAreaScene = yard._scene(H.ID)
+		var faces: int = 0
+		for part: MeshInstance3D in town._root.find_children("*", "MeshInstance3D", true, false):
+			faces += part.mesh.get_faces().size() / 3
+		var lights: Array[Node] = town._root.find_children("*", "Light3D", true, false)
+		var shadows: int = lights.filter(func(light: Light3D) -> bool: return light.shadow_enabled).size()
+		town.free()
+		if faces > 60000 or lights.size() > 4 or shadows > 1:
+			return "%d triangles, %d lights, %d with shadows." % [faces, lights.size(), shadows]
+		return Pace.problem(H.ID, yard._load_us))
+
+
+func test_the_town_is_the_same_on_every_visit() -> String:
+	var yard := Yard.new()
+	return await yard._held(func() -> String:
+		var drawn: Array = []
+		for visit: int in 2:
+			Pace.forget()
+			var town: WalkAreaScene = yard._scene(H.ID)
+			drawn.append((town._root.find_child("Solid", true, false) as MeshInstance3D).mesh.surface_get_arrays(0))
+			town.free()
+		return "" if drawn[0] == drawn[1] else "The town was built differently the second time.")
+
+
+func test_loose_bricks_can_be_taken_and_come_back() -> String:
+	return Claim.new()._with_farm(_take)
+
+
+func _take(farm: Farm, _walkers: Node) -> String:
+	GameClock.elapsed_days = 3
+	for row: Dictionary in WalkArea.get_area(H.ID).nodes:
+		var had: int = farm.colony_item_count(H.BRICK)
+		var xp: int = farm.skill_xp("scavenging", HOST)
+		GameClock.elapsed_days = 3
+		if farm.walk_mine_node(H.ID, row.id, HOST) != "" or farm.colony_item_count(H.BRICK) != had + int(row.count):
+			return "Taking %s gave %d bricks." % [row.id, farm.colony_item_count(H.BRICK) - had]
+		if farm.skill_xp("scavenging", HOST) <= xp or farm.skill_xp("hand_mining", HOST) != 0:
+			return "Wrong XP for " + row.id
+		if farm.walk_mine_node(H.ID, row.id, HOST) == "":
+			return "Took %s twice in one day." % row.id
+		GameClock.elapsed_days = 2 + int(row.respawn_days)
+		if int(row.respawn_days) > 1 and farm.walk_mine_node(H.ID, row.id, HOST) == "":
+			return "%s came back early." % row.id
+		GameClock.elapsed_days = 3 + int(row.respawn_days)
+		if farm.walk_mine_node(H.ID, row.id, HOST) != "":
+			return "%s did not come back." % row.id
+	var saved: Dictionary = farm.farm_to_dict()
+	var bricks: int = farm.colony_item_count(H.BRICK)
+	if farm.farm_from_dict(saved) != "" or farm.colony_item_count(H.BRICK) != bricks:
+		return "The bricks were not saved."
+	saved.walk_areas.erase(H.ID)
+	return "" if farm.farm_from_dict(saved) == "" else "A save from before the town would not load."
+
+
+func test_taken_bricks_leave_an_empty_spot() -> String:
+	var held := SaveGame.snapshot()
+	var yard := Yard.new()
+	var why: String = await yard._held(func() -> String:
+		var town: WalkAreaScene = yard._scene(H.ID)
+		var wrong: String = ""
+		for row: Dictionary in town.area.nodes:
+			town.state.node_taken_days.erase(row.id)
+		GameState.save_walk_area(H.ID, town.state)
+		for row: Dictionary in town.area.nodes:
+			var click: Clickable = town.deposit_clicks[row.id]
+			town.walker.position = town.area.cell_to_world(row.cell)
+			var hint: String = "[%s] Pick up %s" % [Controls.prompt(&"interact"), row.display_name.to_lower()]
+			if town.nearest_target().get("hint") != hint or not click.get_node("Plant").is_visible_in_tree() or click.get_node("Sprout").visible:
+				wrong = "%s: %s" % [row.id, town.nearest_target().get("hint")]
+			town.state.node_taken_days[row.id] = floori(GameClock.elapsed_days)
+			GameState.save_walk_area(H.ID, town.state)
+			if click.enabled or click.get_node("Plant").visible or not click.get_node("Sprout").visible:
+				wrong = row.id + " still looks full after it was taken."
+		town.free()
+		return wrong)
+	SaveGame.restore(held)
+	return why
