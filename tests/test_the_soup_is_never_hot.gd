@@ -86,8 +86,9 @@ func test_wall_and_wrong_order() -> String:
 			return "Asked from across the room."
 		pose[0] -= 8
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(9, 14)
-		if farm.side_step(ID, "talk").ok:
-			return "Asked while Philippa was in the garden."
+		var gone: Dictionary = farm.side_step(ID, "talk")
+		if gone.ok or gone.line != WatchesQuest.line("away"):
+			return "Say that Philippa is in the garden: %s" % gone
 		GameClock.elapsed_days = 5
 		if not _reach(farm, 1) or farm.side_read(ID, 1).ok or not farm.side_read(ID, 0).ok:
 			return "The silver must come first."
@@ -115,8 +116,14 @@ func test_wrong_answers() -> String:
 					return "Missing explanation for %s." % miss
 				if not is_equal_approx(GameClock.elapsed_days - before, SideCase.WRONG_DAYS):
 					return "A repeat cost another hour."
-			if miss == Q.FAULT and not farm.side_answer(ID, Q.REFLECT).ok:
-				return "Could not correct the explanation."
+			if miss == Q.FAULT:
+				if not farm.side_answer(ID, Q.REFLECT).ok:
+					return "Could not correct the explanation."
+				before = GameClock.elapsed_days
+				for typed: float in [Q.COLD, Q.REFLECT, Q.FAULT]:
+					var reply: Dictionary = farm.side_answer(ID, typed)
+					if reply.ok or reply.line != Q.line("subtract") or GameClock.elapsed_days != before:
+						return "Typing %s needs the subtraction hint." % typed
 		return "" if farm.side_answer(ID, 35).ok else "Could not correct the difference.")
 
 func test_resume_and_old_book() -> String:
@@ -268,7 +275,13 @@ func _play_pages(scene: Node) -> String:
 	var root := keys._tree.root
 	scene.use_nearest()
 	var letter := keys._card(scene)
-	if letter == null or not await keys._press(letter, Q.line("switch")):
+	await keys._settle()
+	if letter == null or letter._scroll.get_v_scroll_bar().visible:
+		return "The letter page with three buttons is missing or clipped."
+	var cramped := rig._bounds(root, letter)
+	if cramped != "":
+		return "The letter page: " + cramped
+	if not await keys._press(letter, Q.line("switch")):
 		return "No soup topic."
 	var page := keys._card(scene)
 	var input := preload("res://tests/test_side_card_ui.gd").new()
@@ -284,6 +297,8 @@ func _play_pages(scene: Node) -> String:
 		var key := keys._key(page, text)
 		if key == null:
 			return "Missing " + text
+		if root.gui_get_focus_owner() == page._again:
+			return "A second press would leave the soup before " + actions[i]
 		page._hold_until = 0
 		if i % 4 < 2:
 			await rig._activate(root, key, "touch" if i % 4 == 0 else "mouse")
@@ -297,4 +312,26 @@ func _play_pages(scene: Node) -> String:
 		await keys._settle()
 	if GameState.side_state[ID].pick != "note" or keys._card(scene) != null or RoverController.input_blocked:
 		return "Could not finish and give the controls back."
+	scene.use_nearest()
+	var after := keys._card(scene)
+	if after == null or after.quest != WhichWinterQuest.ID:
+		return "After supper Philippa should ask about the winters."
+	after.free()
+	return await _other_words(root, scene)
+
+## The pages the walk above does not reach: the other suppers and the broken thermometer.
+func _other_words(root: Window, scene: Node) -> String:
+	for change: Dictionary in [{"stage": "dipped", "found": Q.HINT, "value": Q.FAULT}, {"stage": "why", "found": Q.HINT, "value": 9.0},
+			{"stage": "served", "pick": "sorry"}, {"stage": "served", "pick": "more"}]:
+		GameState.side_state[ID] = SideCase.EMPTY.duplicate(true)
+		GameState.side_state[ID].merge(change, true)
+		SideCardUI.open_for(scene, ID, Q.card)
+		await keys._settle()
+		var page := keys._card(scene)
+		if page == null or page._scroll.get_v_scroll_bar().visible:
+			return "Page missing or clipped at %s" % change
+		var problem := rig._bounds(root, page)
+		page.free()
+		if problem != "":
+			return "%s at %s" % [problem, change]
 	return ""

@@ -44,6 +44,8 @@ static func offered(farm: Node) -> bool:
 
 func place_problem(farm: Node, who: String, stage: String, act: String, arg: Variant) -> String:
 	var no := SideCase.words("refused")
+	if WatchesQuest.philippa_in_garden(farm):
+		return WatchesQuest.line("away")
 	if not offered(farm) or farm.is_camping(who) or farm._in_transit.has(who) or QuietCase.inside_problem(farm, who) != "":
 		return no
 	var pose: Array = farm._walkers().area_poses(QuietHouse.ID).get(who, [])
@@ -59,6 +61,8 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 			if act == "answer" and (arg in [COLD, REFLECT, FAULT]) == (stage == "dipped"):
 				var row: Dictionary = farm.side_state[ID]
 				return hint(stage, arg) if row.found & HINT and row.value == arg else ""
+			if act == "answer" and stage == "why":
+				return hint(stage, arg)  # A typed -1, -2 or -3 looks like one of the earlier choices.
 		"off": return "" if act == "choose" and arg in PICKS else no
 	return no
 
