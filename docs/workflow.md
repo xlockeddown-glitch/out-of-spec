@@ -41,7 +41,7 @@ Other models' output is untrusted until reviewed: run them read-only in their ow
 3. **Branch and build.** Never commit to `main` directly (agent convention). Keep commits small, with messages that say why.
 4. **Draft PR.** The description lists what changed, assumptions, placeholders and open questions.
 5. **Checks.** The PR stays a draft until all of [Before a PR leaves draft](../README.md#before-a-pr-leaves-draft) hold: Godot 0 errors and 0 warnings, tests pass, `python tools/check_sp811.py`, `python tools/check_copy_and_ui.py` and `python tools/check_principles_pin.py` report 0 problems.
-6. **Second review** by a different model than the author ([PR checks, second review and merging](decisions.md#2026-11-22-pr-checks-second-review-and-merging)). Verify each finding; fix it or answer it in the PR.
+6. **Second review** by a different model than the author ([PR checks, second review and merging](decisions.md#2026-11-22-pr-checks-second-review-and-merging)). Verify each finding; fix it or answer it in the PR. Every commit that fixes a finding says in its body, one line for each finding, what was found and why it mattered: `Finding: <what was wrong> | Why: <what it would have caused>`. List them later with `git log --grep="^Finding:"`, and when the same kind of finding comes back, add a test or a rule for it.
 
    **Before joining a batch.** Run `tools/prejoin.sh` on each slice exactly as it will be joined, right before it joins the batch. The full gate and combined tests stay the same.
 
