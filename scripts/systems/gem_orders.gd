@@ -74,8 +74,11 @@ static func problem(order: Dictionary, row: Dictionary) -> String:
 	if row.named != order.gem:
 		return "The order asks for %s." % Gems.with_article(order.gem)
 	if order.has("min_tenths") and Gems.tenths(row) < int(order.min_tenths):
-		return "This one weighs %s. The order asks for at least %s carats." % [
-			Gems.carats(row), SP811.number(float(order.min_tenths) / 10.0, 1)]
+		var least := SP811.number(float(order.min_tenths) / 10.0, 1)
+		# A rounded weight could read heavier than the order asks for.
+		if not Gems.weighed(row):
+			return "This one is too light. The order asks for at least %s carats." % least
+		return "This one weighs %s. The order asks for at least %s carats." % [Gems.carats(row), least]
 	if order.has("min_grade") and int(row.cut_grade) < int(order.min_grade):
 		return "This one has a cut grade of %d. The order asks for at least %d." % [row.cut_grade, order.min_grade]
 	return ""
