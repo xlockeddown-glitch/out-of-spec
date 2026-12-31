@@ -42,6 +42,7 @@ const BUILT: Dictionary[String, Array] = {
 	"geralds_thirty": [
 		["sown_%s", "choose", ["all", "some"]], ["grown_%s", "card", ["all", "some"]], ["posy_%s", "_peas_target", ["all", "some"]]],
 	"the_well_that_wandered": [["see_%s", "build", ["mark", "tip", "shelf", "label", "chalk", "drum", "tank"]]],
+	"the_wrong_green_stone": [["buyer_%s", "done_line", ["lin", "bram", "rick", "roz"]]],
 }
 
 
@@ -73,8 +74,8 @@ func _source(quest: String) -> String:
 
 func test_every_quest_line_has_a_caller() -> String:
 	var quests: Dictionary = DataManager.get_value(&"side_quests", "quests")
-	if quests.size() != 19 or not quests.has_all(SideCase.KEYS):
-		return "Expected all nineteen side quests."
+	if quests.size() != 20 or not quests.has_all(SideCase.KEYS):
+		return "Expected all twenty side quests."
 	if not quests.has_all(BUILT.keys()):
 		return "A line pattern names a quest that no longer exists."
 	for quest: String in quests:

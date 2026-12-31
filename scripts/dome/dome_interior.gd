@@ -289,7 +289,7 @@ func _ready() -> void:
 	chet_radio.name = "ChetRadio"
 	chet_radio.position = Vector3(4.5, 0.0, 3.4)  # [PLACEHOLDER] spot, beside the old standards
 	add_child(chet_radio)
-	chet_radio.clicked.connect(func() -> void: CertaintyUI.open_for(self) or ChetRadioUI.open_for(self))
+	chet_radio.clicked.connect(func() -> void: WrongStoneQuest.open_radio(self) or CertaintyUI.open_for(self) or ChetRadioUI.open_for(self))
 	var refractometer := RefractometerStand.new()
 	refractometer.name = "RefractometerStand"
 	refractometer.position = Vector3(5.55, 0.0, 3.4)  # [PLACEHOLDER] spot, beside the radio
@@ -314,6 +314,15 @@ func _ready() -> void:
 			_toast(Smithing.NOT_OWNED)
 		else:
 			SmithForgeUI.open_for(self))
+	var tester := HardnessTesterStand.new()
+	tester.name = "HardnessTesterStand"
+	tester.position = Vector3(-4.85, 0.0, 4.9)
+	add_child(tester)
+	tester.clicked.connect(func() -> void:
+		if not GameState.is_in_service(Smithing.TESTER_ID):
+			_toast(Smithing.TEST_NOT_OWNED)
+		else:
+			HardnessTesterUI.open_for(self))
 	var gem_case := GemCaseStand.new()
 	gem_case.name = "GemCaseStand"
 	gem_case.position = Vector3(1.76, 0.0, -2.94)

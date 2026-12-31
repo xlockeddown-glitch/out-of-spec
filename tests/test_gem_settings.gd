@@ -117,6 +117,8 @@ func test_a_guest_sets_and_takes_a_gem() -> String:
 			return "The guest's stone did not move into the tool."
 		if _works(guest, &"unset_gem", [id]) != "" or Gems.pouch(gs, friend) != [stone] or Smithing.rows(gs, friend)[0].has("gem"):
 			return "The guest did not get the stone back."
+		if _works(guest, &"carry_tool", [id]) != "" or gs.gem_state[Smithing.KEY].carried != {friend: id}:
+			return "The guest did not carry the tool."
 		_now += 1000000
 		_host_sync.tick(_now)
 		var copy: GameStateScript = guest.commands.state
@@ -159,6 +161,10 @@ func test_refusals_leave_the_pouch_and_the_tool() -> String:
 		before = _held(gs)
 		if _host_ask(commands, &"set_gem", [id, Gems.stamp(rough)]) != Smithing.ALREADY_SET or _held(gs) != before:
 			return "A second stone replaced the first."
+		if _host_ask(commands, &"unset_gem", [id], FRIEND) != Smithing.NO_TOOL or _held(gs) != before:
+			return "A guest took the stone out of the host's tool."
+		if _host_ask(commands, &"carry_tool", [id], FRIEND) != Smithing.NO_TOOL or _held(gs) != before:
+			return "A guest carried the host's tool."
 		return "")
 
 
@@ -194,6 +200,41 @@ func test_no_thermometer_and_a_full_pouch() -> String:
 		if _host_ask(commands, &"unset_gem", [id]) != "" or Gems.pouch(gs, ME).back() != stone:
 			return "A pouch with one free place did not take the stone."
 		return "")
+
+
+func test_a_farm_full_of_pouches_keeps_the_stone_in_the_tool() -> String:
+	return _local(func(gs: GameStateScript, commands: Node) -> String:
+		if not Smithing.worked(_forge(commands)):
+			return "The hoe was not forged."
+		var id: int = Smithing.rows(gs, ME)[0].id
+		Smithing.rows(gs, ME)[0]["gem"] = _cut()
+		gs.gem_state.erase(ME)
+		for i: int in Cooking.MAX_PLAYERS_SAVED:
+			gs.gem_state["player_%d" % (i + 10)] = {"stones": [_cut("opal")]}
+		var before := _held(gs)
+		if _host_ask(commands, &"unset_gem", [id]) != Smithing.NO_POUCH_ROOM or _held(gs) != before:
+			return "A stone came out with no pouch to go in."
+		gs.gem_state.erase("player_10")
+		return "" if _host_ask(commands, &"unset_gem", [id]) == "" and Gems.pouch(gs, ME) == [_cut()] else "The stone did not come out once there was room.")
+
+
+func test_only_work_that_happened_gets_a_player_out_of_bed() -> String:
+	var beds: Array[String] = CoopBeds.in_bed.duplicate()
+	var said := _local(func(gs: GameStateScript, commands: Node) -> String:
+		if not Smithing.worked(_forge(commands)):
+			return "The hoe was not forged."
+		var id: int = Smithing.rows(gs, ME)[0].id
+		var stone := _cut()
+		gs.gem_state[ME] = {"stones": [stone]}
+		for ask: Array in [[&"set_gem", [id, "gone"], [id, Gems.stamp(stone)]], [&"carry_tool", [99], [id]], [&"unset_gem", [99], [id]]]:
+			CoopBeds.in_bed.assign([ME])
+			if _host_ask(commands, ask[0], ask[1]) == "" or not ME in CoopBeds.in_bed:
+				return "A refused %s got the player out of bed." % ask[0]
+			if _host_ask(commands, ask[0], ask[2]) != "" or ME in CoopBeds.in_bed:
+				return "%s left the player in bed." % ask[0]
+		return "")
+	CoopBeds.in_bed.assign(beds)
+	return said
 
 
 func test_scrap_give_and_rework_keep_the_stone() -> String:

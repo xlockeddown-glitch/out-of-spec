@@ -37,6 +37,7 @@ const GEM_OUT_SCRAP: String = "Take the gem out before you scrap this tool."
 const GEM_OUT_GIVE: String = "Take the gem out before you give this tool away."
 const ALREADY_SET: String = "This tool already has a gem. Take it out first."
 const NOT_SET: String = "This tool has no gem in it."
+const NO_POUCH_ROOM: String = "The farm has no room for another gem pouch."
 const NOT_CUT: String = "Cut the stone before you set it in a tool."
 const CARRY_NOT_HERE: String = "You can only pick a tool to carry while you are in the dome."
 
@@ -365,7 +366,7 @@ static func unset_gem(farm: Node, who: String, tool_id: int) -> String:
 	if Gems.pouch(farm, who).size() >= Gems.limit():
 		return GemCase.FULL
 	if not Gems.can_hold_pouch(farm, who):
-		return "The farm has no room for another gem pouch."
+		return NO_POUCH_ROOM
 	var stone: Dictionary = (tool.gem as Dictionary).duplicate(true)
 	tool.erase("gem")
 	farm.gem_state.get_or_add(who, {}).get_or_add("stones", []).append(stone)
