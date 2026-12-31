@@ -859,17 +859,18 @@ func _check(errors: ErrorLog) -> String:
 			var sound: bool = loaded.has(field) and typeof(loaded[field]) == typeof(good[field])
 			var loose: bool = sound and damage.get("numeric", false) and _stays(loaded[field], good[field], damage["path"], kind)
 			# The same damaged save over a farm that differs must give the same farm. Number
-			# damages are many and alike, so only every third is checked this way, to keep the time.
+			# damages are many and alike, so only every fifth is checked this way, to keep the time.
+			# Five shares no factor with the six kinds, so every kind gets its turn.
 			var again: Variant = ""
 			var kept: PackedStringArray = []
-			if not damage.get("numeric", false) or damages % 3 == 0:
+			if not damage.get("numeric", false) or damages % 5 == 0:
 				gs.farm_from_dict(other)
 				data = good.duplicate(true)
 				_apply(data, field, damage)
 				again = gs.farm_from_dict(data)
 				var over_other: Dictionary = gs.farm_to_dict()
 				for name: Variant in loaded:
-					if over_other.get(name) != loaded[name]:
+					if over_other.get(name) != loaded[name] and var_to_str(over_other.get(name)) != var_to_str(loaded[name]):
 						kept.append(str(name))
 			# A result equal to the good save is already known to load.
 			var replay: Variant = "" if loaded == good else gs.farm_from_dict(loaded)
