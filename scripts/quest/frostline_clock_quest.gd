@@ -219,6 +219,7 @@ static func card(row: Dictionary, at_base: bool = false) -> Dictionary:
 		"trip":
 			if row.found & LOG_BIT:
 				lines.append(line("log_line").format(numbers))
+			lines.append(line("immediate"))
 			lines.append(line("trip_q"))
 			page.unit = line("unit")
 		"offset":

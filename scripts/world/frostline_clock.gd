@@ -36,9 +36,9 @@ static func show(root: Node3D, pick: String) -> void:
 	_clock(root, Vector3(0.0, FACE_Y, 0.0), right if pick == "ahead" else shown, "Clock")
 	if pick == "pair":
 		_clock(root, PAIR + Vector3(0.0, FACE_Y, 0.0), right, "ClockB")
-		_note(root, PAIR + Vector3(0.0, 0.92, 0.34), FrostlineClockQuest.kept_label("pair"))
+		_note(root, PAIR + Vector3(0.0, 0.92, -0.05), FrostlineClockQuest.kept_label("pair"))
 	elif pick == "ahead" or pick == "heard":
-		_note(root, Vector3(0.0, 0.92, 0.34), FrostlineClockQuest.kept_label(pick))
+		_note(root, Vector3(0.0, 0.92, -0.05), FrostlineClockQuest.kept_label(pick))
 
 static func _pick() -> String:
 	if not GameState.quest_state.has(FrostlineClockQuest.ID) or not QuestEngine.is_done(GameState, FrostlineClockQuest.ID):
@@ -68,6 +68,7 @@ static func _clock(root: Node3D, at: Vector3, minutes: int, node_name: String) -
 		hand.rotation.z = -TAU * hour / (12.0 if index == 0 else 1.0)
 
 static func _note(root: Node3D, at: Vector3, text: String) -> void:
-	RoundKit.node(root, "Note", "shift_tea", Art.tea_board, at)
-	var label: Label3D = MaybeYardProps.words(root, text, at + Vector3(0.0, 0.16, 0.08), Art.INK, 0.0018)
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	RoundKit.node(root, "Note", "shift_tea", Art.tea_board, at, Vector3(0.0, -90.0, 0.0))
+	var label := MaybeYardProps.words(root, text, at + Vector3(0.0, 0.0, 0.036), Art.INK, 0.0018)
+	label.width = 590.0
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
